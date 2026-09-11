@@ -328,4 +328,32 @@ def matrixEquiv [CommRing K] [AddCommGroup X] [Module K X]
   map_add' := by intro x y; funext i j; simp
   map_smul' := by intro s x; funext i j; simp
 
+
+section VMul
+
+variable
+    {I : Type u}
+    {Rs R} [HasDefaultFlatRepr R Rs] [VectorType Rs R] [IndexType I nI]
+    [RCLike R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
+    [HasFlatRepr.LawfulInner R Rs]
+
+variable {K : Type*} {nK} [IndexType K nK]
+
+open Matrix
+
+@[simp]
+theorem euclideanEquiv_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) :
+    euclideanEquiv (A *ᵥ x) = WithLp.toLp 2 (matrixEquiv A *ᵥ euclideanEquiv x) := by
+  sorry
+
+@[simp]
+theorem euclideanEquiv_vecMatMul (A : Tensor R (I × J)) (y : Tensor R I) :
+    euclideanEquiv (y *ᵥ A) = WithLp.toLp 2 (euclideanEquiv y ᵥ* matrixEquiv A) := sorry
+
+@[simp]
+theorem euclideanEquiv_matMul (A : Tensor R (I × J)) (B : Tensor R (J × K)) :
+    matrixEquiv (A *ᵥ B) = (matrixEquiv A) * (matrixEquiv B) := sorry
+
+end VMul
+
 end NumLean.Tensor
