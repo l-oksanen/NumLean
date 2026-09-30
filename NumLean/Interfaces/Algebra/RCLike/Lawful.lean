@@ -226,6 +226,9 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   pow_eq_ofReal _ _ := rfl
   log_eq_ofReal _ := rfl
   sqrt_eq_ofReal _ := rfl
+  floor_eq_toReal _ := rfl
+  ceil_eq_toReal _ := rfl
+  round_eq_toReal _ := rfl
 
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) :=
   rfl

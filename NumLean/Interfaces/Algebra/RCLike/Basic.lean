@@ -202,6 +202,23 @@ class LawfulROps (R : Type u) [ROps R] [LawfulDataROps R] : Prop extends
   pow_eq_ofReal : ∀ x y : R, ROps.pow x y = ROps.ofReal (ROps.toReal x ^ ROps.toReal y)
   log_eq_ofReal : ∀ x : R, ROps.log x = ROps.ofReal (Real.log (ROps.toReal x))
   sqrt_eq_ofReal : ∀ x : R, ROps.sqrt x = ROps.ofReal (Real.sqrt (ROps.toReal x))
+  floor_eq_toReal : ∀ x : R, ROps.floor x = Int.floor (ROps.toReal x)
+  ceil_eq_toReal : ∀ x : R, ROps.ceil x = Int.ceil (ROps.toReal x)
+  round_eq_toReal : ∀ x : R, ROps.round x = round (ROps.toReal x)
+
+namespace LawfulROps
+
+lemma floor_toReal_le {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] (x : R) :
+    ((ROps.floor x : Int) : ℝ) ≤ ROps.toReal x := by
+  rw [LawfulROps.floor_eq_toReal]
+  exact Int.floor_le _
+
+lemma toReal_lt_floor_add_one {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] (x : R) :
+    ROps.toReal x < (ROps.floor x : ℝ) + 1 := by
+  rw [LawfulROps.floor_eq_toReal]
+  exact Int.lt_floor_add_one _
+
+end LawfulROps
 
 
 end NumLean
