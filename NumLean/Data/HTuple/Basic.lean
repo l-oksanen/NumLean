@@ -170,9 +170,24 @@ inductive HTuple (α : Type u) : HTuple.Profile → Type u where
   | unit : HTuple α .unit
   | leaf (value : α) : HTuple α .leaf
   | prod {left right : HTuple.Profile} (fst : HTuple α left) (snd : HTuple α right) :
-      HTuple α (.prod left right)
+    HTuple α (.prod left right)
 
 namespace HTuple
+
+/-- Decidable equality for a fixed hierarchical profile.  It is deliberately not a global
+instance, so clients retain control over the equality decision used in finite-set expressions. -/
+def decEq {α : Type u} [DecidableEq α] : {p : Profile} → (x y : HTuple α p) → Decidable (x = y)
+  | .unit, .unit, .unit => isTrue rfl
+  | .leaf, .leaf x, .leaf y =>
+      if h : x = y then isTrue (by cases h; rfl) else isFalse (by
+        intro hxy
+        cases hxy
+        exact h rfl)
+  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ =>
+      match decEq x₀ y₀, decEq x₁ y₁ with
+      | isTrue h₀, isTrue h₁ => isTrue (by cases h₀; cases h₁; rfl)
+      | isFalse h₀, _ => isFalse (by intro h; cases h; exact h₀ rfl)
+      | _, isFalse h₁ => isFalse (by intro h; cases h; exact h₁ rfl)
 
 declare_syntax_cat htuple_stx (behavior := both)
 syntax term : htuple_stx

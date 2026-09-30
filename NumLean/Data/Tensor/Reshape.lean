@@ -8,18 +8,6 @@ public import Mathlib.Tactic.Ring
 namespace NumLean
 namespace Tensor
 
-/-- Converts `shape` into product of `Fin` types.
-
-Examples:
-  - `indexTypeOfShape h(n) = Fin n`
-  - `indexTypeOfShape h(m, n) = Fin m × Fin n`
-  - `indexTypeOfShape h((m, n), (k, l)) = (Fin m × Fin n) × (Fin k × Fin l)` -/
-def indexTypeOfShape {r} (shape : Shape r) : Type :=
-  match shape with
-  | .unit => Unit
-  | .leaf n => Fin n
-  | .prod s s' => indexTypeOfShape s × indexTypeOfShape s'
-
 /-- This class statically evaluates `indexTypeOfShape shape` and provides its result as
 `I : outParam Type`. -/
 class IndexTypeOfShape {r} (shape : Shape r) (I : outParam Type) where

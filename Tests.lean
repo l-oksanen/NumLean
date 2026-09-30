@@ -24,6 +24,7 @@ public import Tests.HVector
 public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.OrderInstances
+public import Tests.NDArray
 public import Tests.RankZeroTensor
 public import Tests.ScalarArrays
 public import Tests.ScalarRoundingEval

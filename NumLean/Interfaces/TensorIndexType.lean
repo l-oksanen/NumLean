@@ -10,6 +10,17 @@ namespace NumLean
 
 open Tensor
 
+namespace Tensor
+
+/-- Convert a shape to its recursively structured dense index type. -/
+def indexTypeOfShape {r} (shape : Shape r) : Type :=
+  match shape with
+  | .unit => Unit
+  | .leaf n => Fin n
+  | .prod s s' => indexTypeOfShape s × indexTypeOfShape s'
+
+end Tensor
+
 /-- `I` is tensor index type of given rank `rank`. -/
 class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
   (shape : outParam (Shape rank))
@@ -141,6 +152,29 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
     {p q : HTuple.Profile} {shapeI : HTuple Nat p} {shapeJ : HTuple Nat q}
     [TensorIndexType I nI p shapeI] [TensorIndexType J nJ q shapeJ] :
     TensorIndexType (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
+
+/-- The recursively computed index type of any shape carries its canonical tensor layout.
+
+This instance is useful when the shape is a runtime value: once the shape is brought into scope,
+the resulting index type is still available without requiring its profile to be known in advance. -/
+@[reducible] def indexTypeOfShapeTensorIndexType : {r : Rank} → (shape : Shape r) →
+    TensorIndexType (Tensor.indexTypeOfShape shape) shape.numel r shape
+  | _, .unit => by
+      change TensorIndexType Unit 1 .unit h()
+      infer_instance
+  | _, .leaf n => by
+      change TensorIndexType (Fin n) n .leaf h(n)
+      infer_instance
+  | _, .prod left right => by
+      letI := indexTypeOfShapeTensorIndexType left
+      letI := indexTypeOfShapeTensorIndexType right
+      change TensorIndexType (Tensor.indexTypeOfShape left × Tensor.indexTypeOfShape right)
+        (left.numel * right.numel) (.prod _ _) (.prod left right)
+      exact inferInstance
+
+instance indexTypeOfShape_tensorIndexType {r} (shape : Shape r) :
+    TensorIndexType (Tensor.indexTypeOfShape shape) shape.numel r shape :=
+  indexTypeOfShapeTensorIndexType shape
 
 end TensorIndexType
 
