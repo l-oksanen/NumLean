@@ -23,6 +23,7 @@ public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.OrderInstances
 public import Tests.ScalarArrays
+public import Tests.ScalarRoundingEval
 public import Tests.TBounds
 public import Tests.TensorNotation
 public import Tests.TupleOrderNotation
@@ -34,4 +35,5 @@ public import Tests.Visualize
 
 def main : IO Unit := do
   NumLean.Tests.Float64TensorAlgebraEval.run
+  NumLean.Tests.ScalarRoundingEval.run
   IO.println "tests done!"
