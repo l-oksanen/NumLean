@@ -36,24 +36,27 @@ Interval arithmetic and Float error analysis are out of scope.
   this plan.
 - New features come with tests under `Tests/` (run by `lake build Tests`).
 
-## Phase 1: Computable complex scalars and rounding
+## Phase 1: Computable complex scalars and rounding [done]
 
-1. `RCOps Float Complex64` in `NumLean/Data/Scalars/Complex64/Algebra.lean` is
-   marked `noncomputable`, while the analogous `RCOps Float32 Complex32` is
-   computable. Find the cause (an unnecessary annotation, or instance search
-   picking a noncomputable parent such as an instance derived from Mathlib's
-   `RCLike`) and make the instance computable. If the cause is instance
-   priorities, fix them so that no runtime instance depends on a noncomputable
-   generic one.
-2. Add rounding to the real scalar interface: `floor` and `round` (to `Int`),
-   and `ceil` if natural, as operations of `ROps` (or a small class that `ROps`
-   extends), with implementations for `Float`, `Float32` and `ℝ` (`Int.floor`,
-   `round`), and laws in the lawful real interface that pin the `ℝ` model down
-   (`floor x ≤ x < floor x + 1` through the real equivalence).
-   Runtime `Float` and `Float32` use Lean native rounding; its negative-half
-   tie behavior differs from Mathlib `round`, which is required only of lawful `ℝ`.
-3. Tests that the runtime instances evaluate (`#eval`) and agree with the
-   expected values on a few inputs, including negative numbers and halves.
+1. [done] `RCOps Float Complex64` in
+   `NumLean/Data/Scalars/Complex64/Algebra.lean` is computable: the direct
+   instance uses no unnecessary `noncomputable` annotation and is selected for
+   the runtime path.
+2. [done] `ROps` provides `floor`, `ceil`, and `round : R → Int`. `Float` and
+   `Float32` use native operations; the lawful `ℝ` instance (the priority-50
+   `RCLike`-derived instance) uses `Int.floor`, `Int.ceil`, and Mathlib
+   `round`. `LawfulROps` fixes all three operations to that `ℝ` model and
+   exposes `floor_toReal_le` and `toReal_lt_floor_add_one`. Duplicate
+   noncomputable `ℝ` scalar instances were removed.
+3. [done] `Tests/ScalarRoundingEval.lean` guards `#eval` output for `Float`,
+   `Float32`, and `Complex64`, including positive and negative values and
+   halves; its boolean checks run from the `tests` executable, and `example`s
+   check the `ℝ` laws.
+
+At exact negative halves, native `Float`/`Float32` `round` differs from
+Mathlib's `round` (for example, `-2.5` gives `-3` rather than `-2`). This is
+intentional: Float error analysis is out of scope and FMM box indices use the
+matching `floor` operation.
 
 Exit criterion: `RCOps Float Complex64` and the rounding operations on `Float`
 evaluate at runtime; the `ℝ` instances satisfy the rounding laws; everything
