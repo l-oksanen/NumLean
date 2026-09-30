@@ -68,10 +68,12 @@ builds with `lake build` and `lake build Tests`.
    GER and GEMM on interleaved complex storage, honouring the `Layout` maps of
    the interface (strided and shifted views as operands). Native kernels where
    the Float64 instance has them, following its structure.
-2. Laws: `LawfulTensorRingOps`-style statements relating the operations to the
-   `Vector ℂ` specification where the Float64 instance has analogous
-   statements (structural laws exact; arithmetic laws only where they are true
-   for the lawful model).
+2. Laws: the existing `LawfulTensorRingOps (Vector ℂ) ℂ` instance is the exact
+   specification model. `Complex64Vector` receives exact structural
+   `VectorType` and packed-storage refinement laws only; it must not receive a
+   `LawfulTensorRingOps Complex64Vector Complex64` instance or an exact
+   arithmetic refinement to `ℂ`, because Float64 rounding makes those claims
+   false.
 3. Tests: small complex GEMM/GEMV/AXPY cases against hand-computed results,
    including a strided view operand and a transposed operand.
 
