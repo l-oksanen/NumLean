@@ -4,6 +4,7 @@ public import Tests.AlgebraDeriving
 public import Tests.BTupleFold
 public import Tests.CCompiler
 public import Tests.CCompilerIRSemantics
+public import Tests.Complex64Vector
 public import Tests.DyadicInterval
 public import Tests.ExternIn
 public import Tests.Float32ArrayEval
@@ -34,6 +35,7 @@ public import Tests.Visualize
 @[expose] public section
 
 def main : IO Unit := do
+  NumLean.Tests.Complex64Vector.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.ScalarRoundingEval.run
   IO.println "tests done!"

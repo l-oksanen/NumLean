@@ -170,9 +170,9 @@ LEAN_EXPORT lean_obj_res lean_float32_array_append(lean_obj_arg a, lean_obj_arg 
     return r;
 }
 
-LEAN_EXPORT lean_obj_res numlean_float_array_replicate(size_t n, double x) {
-    size_t byte_count = n * sizeof(double);
-    lean_obj_res r = lean_alloc_sarray(1, byte_count, byte_count);
+LEAN_EXPORT lean_obj_res numlean_float_array_replicate(b_lean_obj_arg n_arg, double x) {
+    size_t n = lean_usize_of_nat(n_arg);
+    lean_obj_res r = lean_alloc_sarray(sizeof(double), n, n);
     double *out = (double*)lean_sarray_cptr(r);
     for (size_t i = 0; i < n; ++i) {
         out[i] = x;
@@ -180,15 +180,21 @@ LEAN_EXPORT lean_obj_res numlean_float_array_replicate(size_t n, double x) {
     return r;
 }
 
-LEAN_EXPORT lean_obj_res numlean_float_array_replicate2(size_t n, double x, double y) {
+LEAN_EXPORT lean_obj_res numlean_float_array_replicate2(b_lean_obj_arg n_arg, double x, double y) {
+    size_t n = lean_usize_of_nat(n_arg);
     size_t size = 2 * n;
-    size_t byte_count = size * sizeof(double);
-    lean_obj_res r = lean_alloc_sarray(1, byte_count, byte_count);
+    lean_obj_res r = lean_alloc_sarray(sizeof(double), size, size);
     double *out = (double*)lean_sarray_cptr(r);
     for (size_t i = 0; i < n; ++i) {
         out[2 * i] = x;
         out[2 * i + 1] = y;
     }
+    return r;
+}
+
+static lean_obj_res lean_float_array_reserve(lean_obj_arg a, size_t size) {
+    lean_obj_res r = lean_alloc_sarray(sizeof(double), size, size);
+    memcpy(lean_sarray_cptr(r), lean_sarray_cptr(a), size * sizeof(double));
     return r;
 }
 
@@ -208,32 +214,28 @@ LEAN_EXPORT lean_obj_res numlean_float_array_pop(lean_obj_arg a) {
     lean_obj_res r;
     if (lean_is_exclusive(a)) r = a;
     else {
-        r = lean_scalar_byte_array_reserve(a, old_size);
+        r = lean_float_array_reserve(a, old_size);
         lean_dec_ref(a);
     }
-    lean_sarray_set_size(r, old_size - sizeof(double));
+    lean_sarray_set_size(r, old_size - 1);
     return r;
 }
 
 LEAN_EXPORT lean_obj_res numlean_float_array_append(lean_obj_arg a, lean_obj_arg b) {
-    size_t a_bytes = lean_is_sarray(a) ? lean_sarray_size(a) : lean_array_size(a) * sizeof(double);
-    size_t b_bytes = lean_is_sarray(b) ? lean_sarray_size(b) : lean_array_size(b) * sizeof(double);
-    size_t new_bytes = a_bytes + b_bytes;
-    lean_obj_res r = lean_alloc_sarray(1, new_bytes, new_bytes);
+    size_t a_size = lean_is_sarray(a) ? lean_sarray_size(a) : lean_array_size(a);
+    size_t b_size = lean_is_sarray(b) ? lean_sarray_size(b) : lean_array_size(b);
+    lean_obj_res r = lean_alloc_sarray(sizeof(double), a_size + b_size, a_size + b_size);
     double *out = (double*)lean_sarray_cptr(r);
     if (lean_is_sarray(a)) {
-        memcpy(out, lean_sarray_cptr(a), a_bytes);
+        memcpy(out, lean_sarray_cptr(a), a_size * sizeof(double));
     } else {
-        size_t a_size = lean_array_size(a);
         for (size_t i = 0; i < a_size; ++i) {
             out[i] = lean_unbox_float(lean_array_get_core(a, i));
         }
     }
     if (lean_is_sarray(b)) {
-        memcpy(((uint8_t*)lean_sarray_cptr(r)) + a_bytes, lean_sarray_cptr(b), b_bytes);
+        memcpy(out + a_size, lean_sarray_cptr(b), b_size * sizeof(double));
     } else {
-        size_t a_size = a_bytes / sizeof(double);
-        size_t b_size = lean_array_size(b);
         for (size_t i = 0; i < b_size; ++i) {
             out[a_size + i] = lean_unbox_float(lean_array_get_core(b, i));
         }
