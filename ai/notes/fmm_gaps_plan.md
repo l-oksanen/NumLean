@@ -62,20 +62,31 @@ Exit criterion: `RCOps Float Complex64` and the rounding operations on `Float`
 evaluate at runtime; the `ℝ` instances satisfy the rounding laws; everything
 builds with `lake build` and `lake build Tests`.
 
-## Phase 2: Complex tensor algebra
+## Phase 2: Complex tensor algebra [done]
 
-1. `TensorRingOps Complex64Vector Complex64`: sum, AXPY, scaling, dot, GEMV,
-   GER and GEMM on interleaved complex storage, honouring the `Layout` maps of
-   the interface (strided and shifted views as operands). Native kernels where
-   the Float64 instance has them, following its structure.
-2. Laws: the existing `LawfulTensorRingOps (Vector ℂ) ℂ` instance is the exact
-   specification model. `Complex64Vector` receives exact structural
-   `VectorType` and packed-storage refinement laws only; it must not receive a
-   `LawfulTensorRingOps Complex64Vector Complex64` instance or an exact
-   arithmetic refinement to `ℂ`, because Float64 rounding makes those claims
-   false.
-3. Tests: small complex GEMM/GEMV/AXPY cases against hand-computed results,
-   including a strided view operand and a transposed operand.
+1. [done] `Complex64Vector` uses one interleaved `FloatArray`, with
+   `data.size = 2 * n`; its direct `VectorType` operations and exact
+   `toVector`/`ofVector` structural laws cover get, set, swap, push, pop,
+   append, and replicate. `FloatArray.replicate2` and its proof-facing storage
+   lemmas provide the paired representation.
+2. [done] `TensorRingOps Complex64Vector Complex64` implements sum, AXPY,
+   self-AXPY, scaling, dot, pointwise multiply, GEMV, GER, and GEMM through
+   paired-`FloatArray` native kernels. Layout offsets and strides are logical
+   complex indices and are translated to slots `2*i`/`2*i+1` only at leaf
+   accesses, so shifted, strided, and transposed views remain packed. Complex
+   products are first rounded into component locals, matching `Complex64`'s
+   specified Float64 rounding structure.
+3. [done] The existing `LawfulTensorRingOps (Vector ℂ) ℂ` instance remains the
+   exact specification model. `Complex64Vector` has structural and
+   packed-storage refinement laws only: there is deliberately no
+   `LawfulTensorRingOps Complex64Vector Complex64` instance or exact arithmetic
+   refinement to `ℂ`, because Float64 rounding makes those claims false. Tests
+   cover hand-computed dot, AXPY, GEMV, and GEMM results, including a shifted,
+   strided destination and a transposed GEMM operand.
+
+The C implementations of paired replication, pop, and append count FloatArray
+elements rather than bytes. The generic tensor API therefore evaluates these
+operations without whole-payload conversion to `Array`.
 
 Exit criterion: complex GEMM/GEMV/AXPY/dot run on `Complex64` tensors through
 the generic tensor API without converting to `Array`, with tests; everything
