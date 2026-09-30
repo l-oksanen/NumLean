@@ -339,7 +339,10 @@ theorem get_tensorGemv [LawfulRingOps K] {an xn yn : Nat}
     if h : idx ∈ ymap.rangeNat then
       let ⟨i, hi⟩ := ymap.rangeNatInv idx h
       alpha * (∑ ⟨j,hj⟩ ∈ (NumLean.entries (0...cols)).toFinset,
-        VectorType.get A (amap (i.prod j)) (by get_elem_tactic)
+        VectorType.get A (amap (i.prod j)) (by
+          apply amap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨hi, (HTuple.Range.mem_iff_le_lt.mp hj).2⟩)
           * VectorType.get x (xmap j) (by get_elem_tactic))
       +
       beta * VectorType.get y idx hidx
@@ -366,7 +369,10 @@ theorem get_tensorGemv' [LawfulRingOps K] {an xn yn : Nat}
       let ⟨i, hi⟩ := ymap.rangeNatInv idx h
       alpha * (∑ j : Fin cols.numel,
         let j := fromFin (I:=FinHTuple cols) j
-        VectorType.get A (amap (i.prod j)) (by get_elem_tactic)
+        VectorType.get A (amap (i.prod j)) (by
+          apply amap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨hi, j.isLt⟩)
           * VectorType.get x (xmap j) (by get_elem_tactic))
       +
       beta * VectorType.get y idx hidx
@@ -392,8 +398,12 @@ theorem get_tensorGer {an xn yn : Nat}
     if h : idx ∈ amap.rangeNat then
       let ⟨.prod i j, hij⟩ := amap.rangeNatInv idx h
       VectorType.get A idx hidx
-        + alpha * VectorType.get x (xmap i) (by get_elem_tactic)
-          * VectorType.get y (ymap j) (by get_elem_tactic)
+        + alpha * VectorType.get x (xmap i) (by
+            apply xmap.eval_toScalar_lt
+            simpa only [HTuple.elementwiseLT_prod] using hij |>.1)
+          * VectorType.get y (ymap j) (by
+            apply ymap.eval_toScalar_lt
+            simpa only [HTuple.elementwiseLT_prod] using hij |>.2)
     else
       VectorType.get A idx hidx := by
   rw [VectorType.get_spec, LawfulTensorRingOps.toVector_tensorGer]
@@ -417,8 +427,16 @@ theorem get_tensorGemm [LawfulRingOps K] {an bn cn : Nat}
     if h : idx ∈ cmap.rangeNat then
       let ⟨.prod i j, hij⟩ := cmap.rangeNatInv idx h
       alpha * (∑ ⟨k,hk⟩ ∈ (NumLean.entries (0...ks)).toFinset,
-        VectorType.get A (amap (i.prod k)) (by get_elem_tactic)
-          * VectorType.get B (bmap (k.prod j)) (by get_elem_tactic))
+        VectorType.get A (amap (i.prod k)) (by
+          apply amap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨(by simpa only [HTuple.elementwiseLT_prod] using hij |>.1),
+            (HTuple.Range.mem_iff_le_lt.mp hk).2⟩)
+          * VectorType.get B (bmap (k.prod j)) (by
+            apply bmap.eval_toScalar_lt
+            rw [HTuple.elementwiseLT_prod]
+            exact ⟨(HTuple.Range.mem_iff_le_lt.mp hk).2,
+              (by simpa only [HTuple.elementwiseLT_prod] using hij |>.2)⟩))
       +
       beta * VectorType.get C idx hidx
     else
@@ -444,8 +462,14 @@ theorem get_tensorGemm' [LawfulRingOps K] {an bn cn : Nat}
       let ⟨.prod i j, hij⟩ := cmap.rangeNatInv idx h
       alpha * (∑ k : Fin ks.numel,
         let k := fromFin (I := FinHTuple ks) k
-        VectorType.get A (amap (i.prod k.val)) (by get_elem_tactic)
-          * VectorType.get B (bmap (k.val.prod j)) (by get_elem_tactic))
+        VectorType.get A (amap (i.prod k.val)) (by
+          apply amap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨(by simpa only [HTuple.elementwiseLT_prod] using hij |>.1), k.isLt⟩)
+          * VectorType.get B (bmap (k.val.prod j)) (by
+            apply bmap.eval_toScalar_lt
+            rw [HTuple.elementwiseLT_prod]
+            exact ⟨k.isLt, (by simpa only [HTuple.elementwiseLT_prod] using hij |>.2)⟩))
       +
       beta * VectorType.get C idx hidx
     else

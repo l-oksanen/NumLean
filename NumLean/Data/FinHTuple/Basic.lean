@@ -15,12 +15,16 @@ open HTuple
 theorem HTuple.numel_leaf (n : Nat) : (h(n) : HTuple Nat .leaf).numel = n := rfl
 
 @[simp]
+theorem HTuple.numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
+
+@[simp]
 theorem HTuple.numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
     (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
 
 theorem HTuple.numel_eq_range_card_zero {p : Profile} (ns : HTuple Nat p) :
     ns.numel = HTuple.Range.card 0 ns := by
   induction ns with
+  | unit => rfl
   | leaf n => rfl
   | prod ns ms hns hms => simp [HTuple.numel, hns, hms]
 
@@ -121,8 +125,30 @@ def prodEquiv {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
     cases i with
     | mk i j => rfl
 
+/-- The unique bounded index of a rank-zero shape. -/
+@[inline]
+def unitEquiv : FinHTuple (h() : HTuple Nat .unit) ≃ Fin 1 where
+  toFun _ := 0
+  invFun _ := ⟨.unit, True.intro⟩
+  left_inv := by
+    intro i
+    apply ext
+    cases i with
+    | mk val h =>
+      cases val
+      rfl
+  right_inv := by
+    intro i
+    apply Fin.ext
+    change 0 = i.val
+    exact congrArg Fin.val (Fin.eq_zero i).symm
+
+@[simp]
+theorem unitEquiv_apply (i : FinHTuple (h() : HTuple Nat .unit)) : unitEquiv i = 0 := rfl
+
 /-- Canonical row-major equivalence between bounded hierarchical tuples and flat finite indices. -/
 @[inline] def equivFin : {p : Profile} → (ns : HTuple Nat p) → FinHTuple ns ≃ Fin ns.numel
+  | .unit, .unit => unitEquiv
   | .leaf, .leaf n => leafEquiv n
   | .prod _ _, .prod ns ms =>
       let f := prodEquiv ns ms
@@ -145,6 +171,11 @@ theorem equivFin_val_eq_linearIndex_zero {p : Profile} (ns : HTuple Nat p)
     (i : FinHTuple ns) :
     (equivFin ns i).val = HTuple.Range.linearIndex 0 ns i.val := by
   induction ns with
+  | unit =>
+      cases i with
+      | mk val h =>
+        cases val
+        rfl
   | leaf n =>
       cases i with
       | mk val h =>

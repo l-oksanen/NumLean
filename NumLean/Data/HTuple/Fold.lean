@@ -19,6 +19,7 @@ inner loop, so the right-most coordinate changes fastest. -/
     [FoldEntries (Std.Rco α) α inferInstance] [Fold (Std.Rco α)] :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) → (init : β) →
       ((idx : HTuple α p) → idx ∈ r → β → β) → β
+  | .unit, ⟨.unit, .unit⟩, init, f => f .unit (by exact ⟨True.intro, True.intro⟩) init
   | .leaf, ⟨.leaf lo, .leaf hi⟩, init, f =>
       Fold.fold (lo...hi) init fun idx hidx acc =>
         f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc
@@ -38,6 +39,7 @@ def foldHTupleEntries {α : Type u} [LE α] [LT α] [DecidableLT α]
     [FoldEntries (Std.Rco α) α inferInstance] :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) →
       List {idx : HTuple α p // idx ∈ r}
+  | .unit, ⟨.unit, .unit⟩ => [⟨.unit, ⟨True.intro, True.intro⟩⟩]
   | .leaf, ⟨.leaf lo, .leaf hi⟩ =>
       (NumLean.entries (lo...hi : Std.Rco α)).map fun idx =>
         ⟨.leaf idx.1, HTuple.Range.mem_iff_Valid.2 idx.2⟩
@@ -69,6 +71,7 @@ private theorem mem_foldHTupleEntries {α : Type u} [LE α] [LT α] [DecidableLT
     [LawfulFold (Std.Rco α) α inferInstance] :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) →
       (idx : {idx : HTuple α p // idx ∈ r}) → idx ∈ foldHTupleEntries r
+  | .unit, ⟨.unit, .unit⟩, ⟨.unit, _⟩ => by simp [foldHTupleEntries]
   | .leaf, ⟨.leaf lo, .leaf hi⟩, ⟨.leaf idx, hidx⟩ => by
       rw [foldHTupleEntries, List.mem_map]
       refine ⟨⟨idx, HTuple.Range.mem_iff_Valid.1 hidx⟩,
@@ -89,6 +92,7 @@ private theorem foldHTupleEntries_nodup {α : Type u} [LE α] [LT α] [Decidable
     [FoldEntries (Std.Rco α) α inferInstance] [Fold (Std.Rco α)]
     [LawfulFold (Std.Rco α) α inferInstance] :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) → (foldHTupleEntries r).Nodup
+  | .unit, ⟨.unit, .unit⟩ => by simp [foldHTupleEntries]
   | .leaf, ⟨.leaf lo, .leaf hi⟩ => by
       rw [foldHTupleEntries]
       apply List.Nodup.map
@@ -127,6 +131,7 @@ theorem foldHTuple_eq_foldl {α : Type u} {β : Type v}
       (f : (idx : HTuple α p) → idx ∈ r → β → β) →
         foldHTuple (r := r) init f =
           (foldHTupleEntries r).foldl (fun acc idx => f idx.1 idx.2 acc) init
+  | .unit, ⟨.unit, .unit⟩, init, f => rfl
   | .leaf, ⟨.leaf lo, .leaf hi⟩, init, f => by
       change Fold.fold (lo...hi) init
         (fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc) = _

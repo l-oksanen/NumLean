@@ -166,7 +166,11 @@ theorem getElem_tensorGemv [CommRing K] {an xn yn : Nat}
     =
     if h : idx ∈ ymap.rangeNat then
       let ⟨i, hi⟩ := ymap.rangeNatInv idx h
-      alpha * (∑ ⟨j,hj⟩ ∈ (NumLean.entries (0...cols)).toFinset, A[amap (i.prod j)] * x[xmap j])
+      alpha * (∑ ⟨j,hj⟩ ∈ (NumLean.entries (0...cols)).toFinset,
+        getElem A (amap (i.prod j) : Nat) (by
+          apply amap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨hi, (HTuple.Range.mem_iff_le_lt.mp hj).2⟩) * x[xmap j])
       +
       beta * y[idx]
     else
@@ -189,7 +193,10 @@ def getElem_tensorGemv' [CommRing K] {an xn yn : Nat}
       let ⟨i, hi⟩ := ymap.rangeNatInv idx h
       alpha * (∑ j : Fin cols.numel,
         let j := fromFin (I:=FinHTuple cols) j
-        A[amap (i.prod j)] * x[xmap j])
+        getElem A (amap (i.prod j) : Nat) (by
+          apply amap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨hi, j.isLt⟩) * x[xmap j])
       +
       beta * y[idx]
     else
@@ -216,7 +223,13 @@ theorem getElem_tensorGer [Add K] [Mul K] {an xn yn : Nat}
     =
     if h : idx ∈ amap.rangeNat then
       let ⟨.prod i j, hij⟩ := amap.rangeNatInv idx h
-      A[idx] + alpha * x[xmap i] * y[ymap j]
+      A[idx] + alpha *
+        getElem x (xmap i : Nat) (by
+          apply xmap.eval_toScalar_lt
+          simpa only [HTuple.elementwiseLT_prod] using hij |>.1) *
+        getElem y (ymap j : Nat) (by
+          apply ymap.eval_toScalar_lt
+          simpa only [HTuple.elementwiseLT_prod] using hij |>.2)
     else
       A[idx]
     := by
@@ -243,7 +256,16 @@ theorem getElem_tensorGemm [CommRing K]  {an bn cn : Nat}
     if h : idx ∈ cmap.rangeNat then
       let ⟨.prod i j, hij⟩ := cmap.rangeNatInv idx h
       alpha * (∑ ⟨k,hk⟩ ∈ (NumLean.entries (0...ks)).toFinset,
-                 A[amap (i.prod k)] * B[bmap (k.prod j)])
+                 getElem A (amap (i.prod k) : Nat) (by
+                   apply amap.eval_toScalar_lt
+                   rw [HTuple.elementwiseLT_prod]
+                   exact ⟨(by simpa only [HTuple.elementwiseLT_prod] using hij |>.1),
+                     (HTuple.Range.mem_iff_le_lt.mp hk).2⟩) *
+                 getElem B (bmap (k.prod j) : Nat) (by
+                   apply bmap.eval_toScalar_lt
+                   rw [HTuple.elementwiseLT_prod]
+                   exact ⟨(HTuple.Range.mem_iff_le_lt.mp hk).2,
+                     (by simpa only [HTuple.elementwiseLT_prod] using hij |>.2)⟩))
       +
       beta * C[idx]
     else
@@ -271,7 +293,14 @@ theorem getElem_tensorGemm' [CommRing K] {an bn cn : Nat}
       let ⟨.prod i j, hij⟩ := cmap.rangeNatInv idx h
       alpha * (∑ k : Fin ks.numel,
         let k := fromFin (I := FinHTuple ks) k
-        A[amap (i.prod k.val)] * B[bmap (k.val.prod j)])
+        getElem A (amap (i.prod k.val) : Nat) (by
+          apply amap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨(by simpa only [HTuple.elementwiseLT_prod] using hij |>.1), k.isLt⟩) *
+        getElem B (bmap (k.val.prod j) : Nat) (by
+          apply bmap.eval_toScalar_lt
+          rw [HTuple.elementwiseLT_prod]
+          exact ⟨k.isLt, (by simpa only [HTuple.elementwiseLT_prod] using hij |>.2)⟩))
       +
       beta * C[idx]
     else

@@ -11,36 +11,43 @@ namespace HTuple
 
 /-- Pointwise zero tuple. -/
 def zero {α : Type u} [Zero α] : {p : Profile} → HTuple α p
+  | .unit => .unit
   | .leaf => .leaf 0
   | .prod _ _ => .prod zero zero
 
 /-- Pointwise one tuple. -/
 def one {α : Type u} [One α] : {p : Profile} → HTuple α p
+  | .unit => .unit
   | .leaf => .leaf 1
   | .prod _ _ => .prod one one
 
 /-- Pointwise addition of hierarchical tuples. -/
 def add {α : Type u} [Add α] : {p : Profile} → HTuple α p → HTuple α p → HTuple α p
+  | .unit, .unit, .unit => .unit
   | .leaf, .leaf x, .leaf y => .leaf (x + y)
   | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => .prod (add x₀ y₀) (add x₁ y₁)
 
 /-- Pointwise multiplication of hierarchical tuples. -/
 def mul {α : Type u} [Mul α] : {p : Profile} → HTuple α p → HTuple α p → HTuple α p
+  | .unit, .unit, .unit => .unit
   | .leaf, .leaf x, .leaf y => .leaf (x * y)
   | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => .prod (mul x₀ y₀) (mul x₁ y₁)
 
 /-- Pointwise negation of hierarchical tuples. -/
 def neg {α : Type u} [Neg α] : {p : Profile} → HTuple α p → HTuple α p
+  | .unit, .unit => .unit
   | .leaf, .leaf x => .leaf (-x)
   | .prod _ _, .prod x₀ x₁ => .prod (neg x₀) (neg x₁)
 
 /-- Pointwise subtraction of hierarchical tuples. -/
 def sub {α : Type u} [Sub α] : {p : Profile} → HTuple α p → HTuple α p → HTuple α p
+  | .unit, .unit, .unit => .unit
   | .leaf, .leaf x, .leaf y => .leaf (x - y)
   | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => .prod (sub x₀ y₀) (sub x₁ y₁)
 
 /-- Pointwise scalar multiplication of hierarchical tuples. -/
 def smul {R : Type u} {α : Type v} [SMul R α] (r : R) : {p : Profile} → HTuple α p → HTuple α p
+  | .unit, .unit => .unit
   | .leaf, .leaf x => .leaf (r • x)
   | .prod _ _, .prod x₀ x₁ => .prod (smul r x₀) (smul r x₁)
 
@@ -48,6 +55,7 @@ def smul {R : Type u} {α : Type v} [SMul R α] (r : R) : {p : Profile} → HTup
 def coarsenMap {α : Type u} {β : Type v} (p : Profile) {q : Profile} (x : HTuple α q)
     (f : {q' : Profile} → HTuple α q' → β) [h : q.Refines p] : HTuple β p :=
   match h, x with
+  | .unit, .unit => .unit
   | .leaf _, x => .leaf (f x)
   | .prod _ _, .prod x₁ x₂ => .prod (coarsenMap _ x₁ f) (coarsenMap _ x₂ f)
 
@@ -55,6 +63,7 @@ def coarsenMap {α : Type u} {β : Type v} (p : Profile) {q : Profile} (x : HTup
 def allCoarseningsMap {α : Type u} {β : Type v} {p : Profile} (x : HTuple α p)
     (f : {q : Profile} → HTuple α q → β) : Array (Sigma fun q : Profile => HTuple β q) :=
   match x with
+  | .unit => #[⟨.leaf, .leaf (f x)⟩, ⟨.unit, .unit⟩]
   | .leaf _ => #[⟨.leaf, .leaf (f x)⟩]
   | .prod x₁ x₂ => Id.run do
       let xs₁ := allCoarseningsMap x₁ f
@@ -70,6 +79,7 @@ def coarsenMap₂ {α : Type u} {β : Type v} {γ : Type w} (p : Profile) {q : P
     (x : HTuple α q) (y : HTuple β q)
     (f : {q' : Profile} → HTuple α q' → HTuple β q' → γ) [h : q.Refines p] : HTuple γ p :=
   match h, x, y with
+  | .unit, .unit, .unit => .unit
   | .leaf _, x, y => .leaf (f x y)
   | .prod _ _, .prod x₁ x₂, .prod y₁ y₂ =>
       .prod (coarsenMap₂ _ x₁ y₁ f) (coarsenMap₂ _ x₂ y₂ f)
@@ -78,6 +88,7 @@ def coarsenMap₂ {α : Type u} {β : Type v} {γ : Type w} (p : Profile) {q : P
 def refineMap {α : Type u} {β : Type v} (q : Profile) {p : Profile} (x : HTuple α p)
     (f : α → β) [h : q.Refines p] : HTuple β q :=
   match h, x with
+  | .unit, .unit => .unit
   | .leaf q, .leaf x => HTuple.ofFn (p := q) fun _ => f x
   | .prod _ _, .prod x₁ x₂ => .prod (refineMap _ x₁ f) (refineMap _ x₂ f)
 
@@ -85,6 +96,7 @@ def refineMap {α : Type u} {β : Type v} (q : Profile) {p : Profile} (x : HTupl
 def refineMap₂ {α : Type u} {β : Type v} {γ : Type w} (q : Profile) {p : Profile}
     (x : HTuple α p) (y : HTuple β q) (f : α → β → γ) [h : q.Refines p] : HTuple γ q :=
   match h, x, y with
+  | .unit, .unit, .unit => .unit
   | .leaf _, .leaf x, y => y.map (f x)
   | .prod _ _, .prod x₁ x₂, .prod y₁ y₂ =>
       .prod (refineMap₂ _ x₁ y₁ f) (refineMap₂ _ x₂ y₂ f)
@@ -121,12 +133,14 @@ instance {α : Type u} {β : Type v} [SMul α β] {p q : Profile} [q.Refines p] 
 
 /-- The basis tuple whose selected leaf is `1` and all other leaves are `0`. -/
 def basis {α : Type u} [Zero α] [One α] : {p : Profile} → Index p → HTuple α p
+  | .unit, i => nomatch i
   | .leaf, .leaf => .leaf 1
   | .prod _ _, .left i => .prod (basis i) 0
   | .prod _ _, .right i => .prod 0 (basis i)
 
 /-- All basis tuples for a profile, arranged with the same profile. -/
 def basisTuple {α : Type u} [Zero α] [One α] : (p : Profile) → HTuple (HTuple α p) p
+  | .unit => .unit
   | .leaf => .leaf (.leaf 1)
   | .prod left right =>
       .prod
@@ -134,11 +148,17 @@ def basisTuple {α : Type u} [Zero α] [One α] : (p : Profile) → HTuple (HTup
         (map (fun x => HTuple.prod (0 : HTuple α left) x) (basisTuple (α := α) right))
 
 @[simp]
+theorem zero_unit {α : Type u} [Zero α] : (0 : HTuple α .unit) = .unit := rfl
+
+@[simp]
 theorem zero_leaf {α : Type u} [Zero α] : (0 : HTuple α .leaf) = .leaf 0 := rfl
 
 @[simp]
 theorem zero_prod {α : Type u} [Zero α] {p q : Profile} :
     (0 : HTuple α (.prod p q)) = .prod (0 : HTuple α p) (0 : HTuple α q) := rfl
+
+@[simp]
+theorem one_unit {α : Type u} [One α] : (1 : HTuple α .unit) = .unit := rfl
 
 @[simp]
 theorem one_leaf {α : Type u} [One α] : (1 : HTuple α .leaf) = .leaf 1 := rfl

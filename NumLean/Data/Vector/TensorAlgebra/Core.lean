@@ -28,7 +28,8 @@ def tensorAxpy [Add K] [Mul K] {m n : Nat} {r : Rank} {shape : Shape r} (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) : Vector K m :=
-  Layout.map ymap ys fun i yi => yi + a * xs[xmap i]
+  Layout.map ymap ys fun i yi => yi + a * getElem xs (xmap i : Nat) (by
+    simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
 def tensorAxpySelf [Add K] [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
@@ -56,7 +57,8 @@ def tensorMul [Mul K] {m n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) : Vector K m :=
-  Layout.map ymap ys fun i yi => yi * xs[xmap i]
+  Layout.map ymap ys fun i yi => yi * getElem xs (xmap i : Nat) (by
+    simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
 def tensorProd [Mul K] [One K] {n : Nat} {r : Rank} {shape : Shape r}
@@ -71,7 +73,8 @@ def tensorDiv [Div K] {m n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) : Vector K m :=
-  Layout.map ymap ys fun i yi => yi / xs[xmap i]
+  Layout.map ymap ys fun i yi => yi / getElem xs (xmap i : Nat) (by
+    simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
 def tensorInv [Inv K] {n : Nat} {r : Rank} {shape : Shape r}
@@ -90,7 +93,11 @@ def tensorGemv [Add K] [Mul K] [Zero K] {an xn yn : Nat}
     (hymap : ymap.Injective) : Vector K yn :=
   Layout.map ymap y fun i yi =>
     alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
-      acc + A[amap (i.val.prod j)] * x[xmap j])
+      acc + getElem A (amap (i.val.prod j) : Nat) (by
+        apply amap.eval_toScalar_lt
+        exact ⟨i.isLt, (HTuple.Range.mem_iff_le_lt.mp _hj).2⟩) *
+        getElem x (xmap j : Nat) (by
+          exact xmap.eval_toScalar_lt_of_mem j _hj))
     + beta * yi
 
 
@@ -104,7 +111,11 @@ def tensorGer [Add K] [Mul K] {an xn yn : Nat}
     (hamap : amap.Injective) : Vector K an :=
   Layout.map amap A fun ij Aij =>
     match ij with
-    | ⟨.prod i j, _hij⟩ => Aij + alpha * x[xmap i] * y[ymap j]
+    | ⟨.prod i j, _hij⟩ =>
+        Aij + alpha * getElem x (xmap i : Nat) (by
+          exact xmap.eval_toScalar_lt i _hij.1) *
+          getElem y (ymap j : Nat) (by
+            exact ymap.eval_toScalar_lt j _hij.2)
 
 
 /-- Matrix matrix multiplication -/
@@ -120,5 +131,10 @@ def tensorGemm [Add K] [Mul K] [Zero K] {an bn cn : Nat}
     match ij with
     | ⟨.prod i j, _hij⟩ =>
         alpha * (Fold.fold (0...ks) 0 fun k _hk acc =>
-          acc + A[amap (i.prod k)] * B[bmap (k.prod j)])
+          acc + getElem A (amap (i.prod k) : Nat) (by
+            apply amap.eval_toScalar_lt
+            exact ⟨_hij.1, (HTuple.Range.mem_iff_le_lt.mp _hk).2⟩) *
+            getElem B (bmap (k.prod j) : Nat) (by
+              apply bmap.eval_toScalar_lt
+              exact ⟨(HTuple.Range.mem_iff_le_lt.mp _hk).2, _hij.2⟩))
         + beta * Cij

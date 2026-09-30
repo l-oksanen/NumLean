@@ -17,10 +17,12 @@ variable {α : Type u}
 section Elementwise
 
 def elementwiseLT {α : Type u} [LT α] : {p : Profile} → HTuple α p → HTuple α p → Prop
+  | .unit, .unit, .unit => True
   | .leaf, .leaf x, .leaf y => x < y
   | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => elementwiseLT x₀ y₀ ∧ elementwiseLT x₁ y₁
 
 def elementwiseLE {α : Type u} [LE α] : {p : Profile} → HTuple α p → HTuple α p → Prop
+  | .unit, .unit, .unit => True
   | .leaf, .leaf x, .leaf y => x ≤ y
   | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => elementwiseLE x₀ y₀ ∧ elementwiseLE x₁ y₁
 
@@ -35,6 +37,14 @@ instance {α : Type u} [LE α] {p : Profile} : LE (ElementwiseOrder (HTuple α p
 attribute [grind_htuple_order =] elementwiseLE_iff_mk_le
 
 section ElwiseSimps
+
+@[simp, grind =, grind_htuple_order =]
+theorem elementwiseLE_unit [LE α] :
+    ((HTuple.unit : HTuple α .unit) ≤ₑ HTuple.unit) ↔ True := Iff.rfl
+
+@[simp, grind =, grind_htuple_order =]
+theorem elementwiseLT_unit [LT α] :
+    ((HTuple.unit : HTuple α .unit) <ₑ HTuple.unit) ↔ True := Iff.rfl
 
 @[simp, grind ←, grind_htuple_order ←]
 theorem elementwiseLE_leaf [LE α] {x y : α} :
@@ -102,6 +112,10 @@ end ElwiseSimps
 theorem rowMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
     (hi : i <ₑ shape) : i.rowMajorIndex shape < shape.numel := by
   induction p with
+  | unit =>
+      cases shape
+      cases i
+      simp [rowMajorIndex, numel]
   | leaf =>
       cases shape with | leaf shape =>
       cases i with | leaf i =>
@@ -127,6 +141,10 @@ theorem rowMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
 theorem colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
     (hi : i <ₑ shape) : i.colMajorIndex shape < shape.numel := by
   induction p with
+  | unit =>
+      cases shape
+      cases i
+      simp [colMajorIndex, numel]
   | leaf =>
       cases shape with | leaf shape =>
       cases i with | leaf i =>
@@ -149,6 +167,7 @@ theorem colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
 theorem rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : rowMajorUnflatten shape i <ₑ shape := by
   induction shape generalizing i with
+  | unit => simp [rowMajorUnflatten]
   | leaf n => simpa [rowMajorUnflatten] using hi
   | prod l r hl hr =>
       have hprodpos : 0 < l.numel * r.numel := by
@@ -163,6 +182,7 @@ theorem rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
 theorem colMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : colMajorUnflatten shape i <ₑ shape := by
   induction shape generalizing i with
+  | unit => simp [colMajorUnflatten]
   | leaf n => simpa [colMajorUnflatten] using hi
   | prod l r hl hr =>
       have hprodpos : 0 < l.numel * r.numel := by
@@ -177,6 +197,10 @@ theorem colMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
 theorem rowMajorIndex_rowMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : (rowMajorUnflatten shape i).rowMajorIndex shape = i := by
   induction shape generalizing i with
+  | unit =>
+      simp only [numel] at hi
+      simp [rowMajorUnflatten, rowMajorIndex]
+      omega
   | leaf n => simp [rowMajorUnflatten, rowMajorIndex]
   | prod l r hl hr =>
       have hprodpos : 0 < l.numel * r.numel := by
@@ -190,6 +214,10 @@ theorem rowMajorIndex_rowMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i 
 theorem colMajorIndex_colMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : (colMajorUnflatten shape i).colMajorIndex shape = i := by
   induction shape generalizing i with
+  | unit =>
+      simp only [numel] at hi
+      simp [colMajorUnflatten, colMajorIndex]
+      omega
   | leaf n => simp [colMajorUnflatten, colMajorIndex]
   | prod l r hl hr =>
       have hprodpos : 0 < l.numel * r.numel := by
@@ -203,6 +231,9 @@ theorem colMajorIndex_colMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i 
 theorem rowMajorUnflatten_rowMajorIndex {p : Profile} (shape i : HTuple Nat p)
     (hi : i <ₑ shape) : rowMajorUnflatten shape (i.rowMajorIndex shape) = i := by
   induction shape with
+  | unit =>
+      cases i
+      rfl
   | leaf n =>
       cases i with | leaf i => simp [rowMajorUnflatten, rowMajorIndex]
   | prod l r hl hr =>
@@ -217,6 +248,9 @@ theorem rowMajorUnflatten_rowMajorIndex {p : Profile} (shape i : HTuple Nat p)
 theorem colMajorUnflatten_colMajorIndex {p : Profile} (shape i : HTuple Nat p)
     (hi : i <ₑ shape) : colMajorUnflatten shape (i.colMajorIndex shape) = i := by
   induction shape with
+  | unit =>
+      cases i
+      rfl
   | leaf n =>
       cases i with | leaf i => simp [colMajorUnflatten, colMajorIndex]
   | prod l r hl hr =>
@@ -229,32 +263,11 @@ theorem colMajorUnflatten_colMajorIndex {p : Profile} (shape i : HTuple Nat p)
       simp [colMajorUnflatten, colMajorIndex, hdiv, Nat.mod_eq_of_lt hil, hl il hi.1, hr ir hi.2]
 
 @[grind ←, grind_htuple_order ←]
-theorem elementwise_lt_not_le {α} [LinearOrder α] {a b : HTuple α p} : (a <ₑ b) → ¬(b ≤ₑ a) := by
-  induction p
-  case leaf =>
-    have .leaf a := a
-    have .leaf b := b
-    simp
-  case prod p q hp hq =>
-    have .prod a a' := a
-    have .prod b b' := b
-    simp_all
-
-@[grind ←, grind_htuple_order ←]
-theorem elementwise_le_not_lt {α} [LinearOrder α] {a b : HTuple α p} : (a ≤ₑ b) → ¬(b <ₑ a) := by
-  induction p
-  case leaf =>
-    have .leaf a := a
-    have .leaf b := b
-    simp
-  case prod p q hp hq =>
-    have .prod a a' := a
-    have .prod b b' := b
-    simp_all
-
-@[grind ←, grind_htuple_order ←]
 theorem elementwiseLE_refl [Preorder α] {p : Profile} (x : HTuple α p) : x ≤ₑ x := by
   induction p with
+  | unit =>
+      cases x
+      exact True.intro
   | leaf =>
       cases x with | leaf x =>
       exact le_rfl
@@ -266,6 +279,11 @@ theorem elementwiseLE_refl [Preorder α] {p : Profile} (x : HTuple α p) : x ≤
 theorem elementwiseLE_trans [Preorder α] {p : Profile} {x y z : HTuple α p}
     (hxy : x ≤ₑ y) (hyz : y ≤ₑ z) : x ≤ₑ z := by
   induction p with
+  | unit =>
+      cases x
+      cases y
+      cases z
+      exact True.intro
   | leaf =>
       cases x with | leaf x =>
       cases y with | leaf y =>
@@ -277,9 +295,58 @@ theorem elementwiseLE_trans [Preorder α] {p : Profile} {x y z : HTuple α p}
       cases z with | prod z₀ z₁ =>
       exact ⟨hp hxy.1 hyz.1, hq hxy.2 hyz.2⟩
 
+/-- On a nonempty profile, a strict elementwise inequality excludes the reverse weak one.
+
+The size hypothesis is necessary: the empty tuple satisfies both relations vacuously. -/
+theorem elementwise_lt_not_le_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
+    {a b : HTuple α p} (hab : a <ₑ b) : ¬ b ≤ₑ a := by
+  induction p with
+  | unit => simp at hsize
+  | leaf =>
+      cases a with | leaf a =>
+      cases b with | leaf b =>
+      exact _root_.not_le_of_gt hab
+  | prod p q ihp ihq =>
+      cases a with | prod a₀ a₁ =>
+      cases b with | prod b₀ b₁ =>
+      intro hba
+      rcases Nat.eq_zero_or_pos p.size with hp | hp
+      · have hq : 0 < q.size := by simpa [Profile.size, hp] using hsize
+        exact ihq hq hab.2 hba.2
+      · exact ihp hp hab.1 hba.1
+
+/-- On a nonempty profile, a weak elementwise inequality excludes the reverse strict one.
+
+The size hypothesis is necessary: the empty tuple satisfies both relations vacuously. -/
+theorem elementwise_le_not_lt_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
+    {a b : HTuple α p} (hab : a ≤ₑ b) : ¬ b <ₑ a := by
+  induction p with
+  | unit => simp at hsize
+  | leaf =>
+      cases a with | leaf a =>
+      cases b with | leaf b =>
+      exact _root_.not_lt_of_ge hab
+  | prod p q ihp ihq =>
+      cases a with | prod a₀ a₁ =>
+      cases b with | prod b₀ b₁ =>
+      intro hba
+      rcases Nat.eq_zero_or_pos p.size with hp | hp
+      · have hq : 0 < q.size := by simpa [Profile.size, hp] using hsize
+        exact ihq hq hab.2 hba.2
+      · exact ihp hp hab.1 hba.1
+
 theorem elementwiseLE_iff_get [LE α] {p : Profile} {x y : HTuple α p} :
     x ≤ₑ y ↔ ∀ i : Index p, x.get i ≤ y.get i := by
   induction p with
+  | unit =>
+      cases x
+      cases y
+      change True ↔ ∀ i : Index .unit, HTuple.unit.get i ≤ HTuple.unit.get i
+      constructor
+      · intro _ i
+        exact nomatch i
+      · intro _
+        trivial
   | leaf =>
       cases x with | leaf x =>
       cases y with | leaf y =>
@@ -305,6 +372,15 @@ theorem elementwiseLE_iff_get [LE α] {p : Profile} {x y : HTuple α p} :
 theorem elementwiseLT_iff_get [LT α] {p : Profile} {x y : HTuple α p} :
     x <ₑ y ↔ ∀ i : Index p, x.get i < y.get i := by
   induction p with
+  | unit =>
+      cases x
+      cases y
+      change True ↔ ∀ i : Index .unit, HTuple.unit.get i < HTuple.unit.get i
+      constructor
+      · intro _ i
+        exact nomatch i
+      · intro _
+        trivial
   | leaf =>
       cases x with | leaf x =>
       cases y with | leaf y =>
@@ -456,6 +532,7 @@ theorem mem_rco_iff {p : Profile} [LT α] [LE α]
 
 private theorem zero_elementwiseLE_nat : {p : Profile} → (idx : HTuple Nat p) →
     (0 : HTuple Nat p) ≤ₑ idx
+  | .unit, .unit => True.intro
   | .leaf, .leaf idx => Nat.zero_le idx
   | .prod _ _, .prod idx₀ idx₁ =>
       ⟨zero_elementwiseLE_nat idx₀, zero_elementwiseLE_nat idx₁⟩
@@ -537,6 +614,14 @@ theorem mem_rco_mono {α : Type u} [Preorder α] {p : Profile}
     {lo hi lo' hi' idx : HTuple α p} :
     idx ∈ (lo...hi) → lo' ≤ₑ lo → hi ≤ₑ hi' → idx ∈ (lo'...hi') := by
   induction p with
+  | unit =>
+      intro _ _ _
+      cases lo
+      cases hi
+      cases lo'
+      cases hi'
+      cases idx
+      exact ⟨True.intro, True.intro⟩
   | leaf =>
       intro hmem hlo hhi
       cases lo with | leaf lo =>

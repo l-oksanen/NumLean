@@ -35,6 +35,7 @@ meta def subStx (hi lo : TermStx) : MacroM TermStx := do
   | _, _ => `($hi - $lo)
 
 inductive ShapeTree where
+  | unit
   | leaf (dim : TermStx) (value? : Option Nat)
   | prod (left right : ShapeTree)
 
@@ -42,11 +43,13 @@ instance : Inhabited ShapeTree where
   default := .leaf ⟨Syntax.missing⟩ none
 
 meta partial def ShapeTree.toTerm : ShapeTree → MacroM TermStx
+  | .unit => `(HTuple.unit)
   | .leaf dim _ => `(HTuple.leaf $dim)
   | .prod left right => do
       `(HTuple.prod $(← left.toTerm) $(← right.toTerm))
 
 meta partial def shapeTreeOfTerm : HTuple.Profile → TermStx → MacroM ShapeTree
+  | .unit, _shape => pure .unit
   | .leaf, shape => do
       let dim ← `(($shape).toScalar)
       pure (.leaf dim none)
@@ -57,6 +60,11 @@ meta partial def shapeTreeOfTerm : HTuple.Profile → TermStx → MacroM ShapeTr
 meta partial def shapeTreeOfExpr? (profile : HTuple.Profile) (shape : Expr) : TermElabM (Option ShapeTree) := do
   let shape ← instantiateMVars shape
   match profile with
+  | .unit =>
+      let (fn, _args) := shape.getAppFnArgs
+      if fn == ``HTuple.unit then
+        return some .unit
+      return none
   | .leaf =>
       let (fn, args) := shape.getAppFnArgs
       if fn == ``HTuple.leaf then
@@ -97,6 +105,10 @@ meta def shapeTreeOfExpr (profile : HTuple.Profile) (shape : Expr) : TermElabM S
 meta partial def shapeTreeOfIndexType? (profile : HTuple.Profile) (I : Expr) : TermElabM (Option ShapeTree) := do
   let I ← instantiateMVars I
   match profile with
+  | .unit =>
+      if I.isConstOf ``Unit then
+        return some .unit
+      return none
   | .leaf =>
       let (fn, args) := I.getAppFnArgs
       if fn == ``Fin then
@@ -237,6 +249,12 @@ meta def axisBounds (dim : TermStx) (dim? : Option Nat) (axis : TSyntax `hrange_
 meta partial def buildSlice (sourceProfile : HTuple.Profile)
     (sourceShape : ShapeTree) (axis : TSyntax `tensor_slice_axis) : MacroM SliceBuild := do
   match sourceProfile with
+  | .unit =>
+      let some axes := parseNested? axis
+        | Macro.throwErrorAt axis "expected an empty slice axis for tensor rank zero"
+      if axes.size != 0 then
+        Macro.throwErrorAt axis "tensor rank zero expects no slice axes"
+      pure { point := ← `(HTuple.unit), out? := none }
   | .leaf =>
       let some axis := singleAxis? axis
         | Macro.throwErrorAt axis "expected a slice axis for tensor rank leaf"

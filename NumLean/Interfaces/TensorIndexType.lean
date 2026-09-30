@@ -59,6 +59,19 @@ theorem toFinHTuple_fromFinHTuple (idx : FinHTuple shape) :
 
 end API
 
+/-- `Unit` is the canonical scalar-tensor index: rank zero has one entry. -/
+instance : TensorIndexTypeOfRank Unit 1 .unit h() where
+  size_eq_shape_size := rfl
+  layout := Layout.rowMajor h()
+  compact_layout := FinHTupleMap.bijective_rowMajorMap h()
+  tensorEquiv := (IndexType.equivFin (I := Unit)).trans (FinHTuple.equivFin h()).symm
+  layout_eval_tensorEquiv_eq_toFin := by
+    intro i
+    cases i
+    change (FinHTupleMap.rowMajorMap h())
+      ((FinHTuple.equivFin h()).symm ⟨0, by simp⟩) = h(0)
+    rw [FinHTupleMap.eval_rowMajorMap]
+    rfl
 
 /-- Any index type is tensor index type of rank 1. -/
 instance {I nI} [IndexType I nI] : TensorIndexTypeOfRank I nI .leaf (.leaf nI) where
@@ -88,6 +101,9 @@ instance {r} {shape : HTuple Nat r} : TensorIndexTypeOfRank (FinHTuple shape) sh
 
 /-- Default h-rank of `Fin n` is `.leaf` -/
 instance : TensorIndexType (Fin n) n .leaf (.leaf n) where
+
+/-- The canonical rank-zero tensor index is `Unit`. -/
+instance : TensorIndexType Unit 1 .unit h() where
 
 open TensorIndexTypeOfRank
 

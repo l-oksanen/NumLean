@@ -30,6 +30,7 @@ def leafValues {A : Type u} [ToString A] (n : Nat) (f : FinHTuple h(n) → A) : 
 
 partial def lines {A : Type u} [ToString A] : {p : HTuple.Profile} →
     (shape : HTuple Nat p) → (FinHTuple shape → A) → Orientation → Array String
+  | .unit, .unit, f, _ => #[bracket (toString (f ⟨.unit, True.intro⟩))]
   | .leaf, .leaf n, f, .row =>
       #[bracket (joinSep "," (leafValues n f))]
   | .leaf, .leaf n, f, .col =>
@@ -62,6 +63,7 @@ partial def lines {A : Type u} [ToString A] : {p : HTuple.Profile} →
 
 where
   matrix : {p : HTuple.Profile} → (shape : HTuple Nat p) → Orientation → Array (Array (FinHTuple shape))
+    | .unit, .unit, _ => #[#[⟨.unit, True.intro⟩]]
     | .leaf, .leaf n, .row =>
         #[((List.range n).filterMap fun i =>
           if h : i < n then some (ofNatLt i h) else none).toArray]

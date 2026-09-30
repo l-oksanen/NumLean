@@ -59,6 +59,7 @@ variable {p q : HTuple.Profile}
 
 /-- Convert a flat hierarchical vector to the structural `HTuple` representation. -/
 @[inline] def toHTuple : {p : HTuple.Profile} → HVector α p → HTuple α p
+  | .unit, _ => .unit
   | .leaf, x => .leaf (x.getFin ⟨0, by simp [HTuple.Profile.size]⟩)
   | .prod p q, x => .prod (toHTuple (left (p := p) (q := q) x)) (toHTuple (right (p := p) (q := q) x))
 
@@ -94,6 +95,7 @@ variable {p q : HTuple.Profile}
 
 @[simp] theorem get_toHTuple : {p : HTuple.Profile} → (x : HVector α p) →
     (i : HTuple.Index p) → x.toHTuple.get i = x.get i
+  | .unit, _, i => nomatch i
   | .leaf, x, .leaf => rfl
   | .prod p q, x, .left i => by
       simp [toHTuple, get_toHTuple (p := p)]
@@ -145,8 +147,9 @@ theorem ext {x y : HVector α p} (h : ∀ i : HTuple.Index p, x.get i = y.get i)
 abbrev zipWith := @map₂
 
 /-- Fold a hierarchical vector using one operation for leaves and one for products. -/
-@[inline, specialize] def fold (leaf : α → β) (prod : β → β → β) :
+@[inline, specialize] def fold [Zero β] (leaf : α → β) (prod : β → β → β) :
     {p : HTuple.Profile} → HVector α p → β
+  | .unit, _ => 0
   | .leaf, x => leaf (x.getFin ⟨0, by simp [HTuple.Profile.size]⟩)
   | .prod p q, x => prod (fold leaf prod (left (p := p) (q := q) x))
       (fold leaf prod (right (p := p) (q := q) x))

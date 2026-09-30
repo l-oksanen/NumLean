@@ -67,7 +67,8 @@ def swapSliceSelf {α} {n : Nat} {r : Rank} {shape : Shape r}
     (hmap : map.Injective) (hmap' : map'.Injective) (h : Disjoint map.range map'.range) :
     Vector α n :=
   let data' := Layout.map₂ map' map data fun _ _ y => y
-  Layout.map₂ map map' data' fun i _ _ => data[map' i]
+  Layout.map₂ map map' data' fun i _ _ =>
+    getElem data (map' i : Nat) (by simpa using map'.eval_toScalar_lt i.val i.isLt)
 
 
 set_option pp.coercions false in
@@ -79,13 +80,15 @@ theorem getElem_copySlice {K n m} {r : Rank} {shape : Shape r}
     (copySlice src srcMap dst dstMap h)[i]
     =
     if h : i ∈ dstMap.rangeNat then
-      src[srcMap (dstMap.rangeNatInv i h)]
+      getElem src (srcMap (dstMap.rangeNatInv i h) : Nat) (by
+        simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv i h).val
+          (dstMap.rangeNatInv i h).isLt)
     else
       dst[i] := by
   simp [copySlice, Id.run, bind, pure]
-  erw[Fold.fold_layout_ext (init := dst) (f := fun i h _ => src[(srcMap i)])]
-  case hmap => assumption
-  rfl
+  erw[Fold.fold_layout_ext (init := dst) (f := fun i hi _ =>
+    getElem src (srcMap i : Nat) (by simpa using srcMap.eval_toScalar_lt i hi))]
+  exact h
 
 
 open Classical in
@@ -100,7 +103,9 @@ theorem getElem_copySliceSelf {α} {m n : Nat} {r : Rank} {shape : Shape r}
     (copySliceSelf data srcMap dstMap hdst h)[j]
     =
     if hi : j ∈ dstMap.rangeNat then
-      data[srcMap (dstMap.rangeNatInv j hi)]
+      getElem data (srcMap (dstMap.rangeNatInv j hi) : Nat) (by
+        simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv j hi).val
+          (dstMap.rangeNatInv j hi).isLt)
     else
       data[j] := by
   simpa [copySliceSelf] using
@@ -120,18 +125,22 @@ theorem getElem_swapSliceSelf {α} {n : Nat} {r : Rank} {shape : Shape r}
     (swapSliceSelf data map map' hmap hmap' h)[j]
     =
     if hk : j ∈ map.rangeNat then
-      data[map' (map.rangeNatInv j hk)]
+      getElem data (map' (map.rangeNatInv j hk) : Nat) (by
+        simpa using map'.eval_toScalar_lt (map.rangeNatInv j hk).val
+          (map.rangeNatInv j hk).isLt)
     else if hk : j ∈ map'.rangeNat then
-      data[map (map'.rangeNatInv j hk)]
+      getElem data (map (map'.rangeNatInv j hk) : Nat) (by
+        simpa using map.eval_toScalar_lt (map'.rangeNatInv j hk).val
+          (map'.rangeNatInv j hk).isLt)
     else
       data[j] := by
   rw [swapSliceSelf]
   rw [Tensor.Layout.getElem_map₂ (layout := map) (layout' := map')
     (xs := Layout.map₂ map' map data fun _ _ y => y)
-    (f := fun i _ _ => data[map' i]) hmap h j hj]
+    (f := fun i _ _ => getElem data (map' i : Nat) (by
+      simpa using map'.eval_toScalar_lt i.val i.isLt)) hmap h j hj]
   by_cases hjmap : j ∈ map.rangeNat
   · simp [hjmap]
   · simp [hjmap]
     rw [Tensor.Layout.getElem_map₂ (layout := map') (layout' := map) (xs := data)
       (f := fun _ _ y => y) hmap' h.symm j hj]
-    rfl

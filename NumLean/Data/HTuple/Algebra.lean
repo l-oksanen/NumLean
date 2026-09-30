@@ -14,6 +14,10 @@ variable {R : Type v}
 /-- Extensionality for hierarchical tuples. -/
 theorem ext {p : Profile} {x y : HTuple α p} (h : ∀ i : Index p, x.get i = y.get i) : x = y := by
   induction p with
+  | unit =>
+      cases x
+      cases y
+      rfl
   | leaf =>
       cases x with | leaf xv =>
       cases y with | leaf yv =>
@@ -30,12 +34,14 @@ theorem ext {p : Profile} {x y : HTuple α p} (h : ∀ i : Index p, x.get i = y.
 @[simp]
 theorem get_zero [Zero α] {p : Profile} (i : Index p) : (0 : HTuple α p).get i = 0 := by
   induction p with
+  | unit => exact nomatch i
   | leaf => cases i; rfl
   | prod p q hp hq => cases i <;> simp [hp, hq]
 
 @[simp]
 theorem get_one [One α] {p : Profile} (i : Index p) : (1 : HTuple α p).get i = 1 := by
   induction p with
+  | unit => exact nomatch i
   | leaf => cases i; rfl
   | prod p q hp hq => cases i <;> simp [hp, hq]
 
@@ -43,6 +49,7 @@ theorem get_one [One α] {p : Profile} (i : Index p) : (1 : HTuple α p).get i =
 theorem get_add [Add α] {p : Profile} (x y : HTuple α p) (i : Index p) :
     (x + y).get i = x.get i + y.get i := by
   induction p with
+  | unit => exact nomatch i
   | leaf =>
       cases x with | leaf x =>
       cases y with | leaf y =>
@@ -57,6 +64,7 @@ theorem get_add [Add α] {p : Profile} (x y : HTuple α p) (i : Index p) :
 theorem get_mul [Mul α] {p : Profile} (x y : HTuple α p) (i : Index p) :
     (x * y).get i = x.get i * y.get i := by
   induction p with
+  | unit => exact nomatch i
   | leaf =>
       cases x with | leaf x =>
       cases y with | leaf y =>
@@ -71,6 +79,7 @@ theorem get_mul [Mul α] {p : Profile} (x y : HTuple α p) (i : Index p) :
 theorem get_neg [Neg α] {p : Profile} (x : HTuple α p) (i : Index p) :
     (-x).get i = -x.get i := by
   induction p with
+  | unit => exact nomatch i
   | leaf =>
       cases x with | leaf x =>
       cases i
@@ -83,6 +92,7 @@ theorem get_neg [Neg α] {p : Profile} (x : HTuple α p) (i : Index p) :
 theorem get_sub [Sub α] {p : Profile} (x y : HTuple α p) (i : Index p) :
     (x - y).get i = x.get i - y.get i := by
   induction p with
+  | unit => exact nomatch i
   | leaf =>
       cases x with | leaf x =>
       cases y with | leaf y =>
@@ -97,6 +107,7 @@ theorem get_sub [Sub α] {p : Profile} (x y : HTuple α p) (i : Index p) :
 theorem get_smul [SMul R α] {p : Profile} (r : R) (x : HTuple α p) (i : Index p) :
     (r • x).get i = r • x.get i := by
   induction p with
+  | unit => exact nomatch i
   | leaf =>
       cases x with | leaf x =>
       cases i
@@ -394,6 +405,7 @@ instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMon
   one_smul := by
     intro b
     induction h with
+    | unit => apply ext; intro i; exact nomatch i
     | leaf q =>
         apply ext
         intro i
@@ -404,6 +416,7 @@ instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMon
   mul_smul := by
     intro x y b
     induction h with
+    | unit => apply ext; intro i; exact nomatch i
     | leaf q =>
         cases x with | leaf x =>
         cases y with | leaf y =>
@@ -418,6 +431,7 @@ instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMon
   smul_zero := by
     intro x
     induction h with
+    | unit => apply ext; intro i; exact nomatch i
     | leaf q =>
         cases x with | leaf x =>
         apply ext
@@ -429,6 +443,7 @@ instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMon
   smul_add := by
     intro x b c
     induction h with
+    | unit => apply ext; intro i; exact nomatch i
     | leaf q =>
         cases x with | leaf x =>
         apply ext
@@ -442,6 +457,7 @@ instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMon
   add_smul := by
     intro x y b
     induction h with
+    | unit => apply ext; intro i; exact nomatch i
     | leaf q =>
         cases x with | leaf x =>
         cases y with | leaf y =>
@@ -456,6 +472,7 @@ instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMon
   zero_smul := by
     intro b
     induction h with
+    | unit => apply ext; intro i; exact nomatch i
     | leaf q =>
         apply ext
         intro i
@@ -471,6 +488,11 @@ theorem inner_smul_right {R : Type u} {S : Type v} {D : Type w}
     {p : Profile} (idx : HTuple R p) (stride : HTuple D p) (s : S) :
     HTuple.inner idx (s • stride) = s • HTuple.inner idx stride := by
   induction p with
+  | unit =>
+      cases idx
+      cases stride
+      change (0 : D) = s • 0
+      simp
   | leaf =>
       cases idx with | leaf i =>
       cases stride with | leaf stride =>
@@ -492,6 +514,9 @@ theorem inner_zero_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D]
     {p : Profile} (stride : HTuple D p) :
     HTuple.inner (0 : HTuple R p) stride = 0 := by
   induction p with
+  | unit =>
+      cases stride
+      rfl
   | leaf =>
       cases stride with | leaf s =>
       simp [HTuple.inner, HTuple.innerWith]
@@ -505,6 +530,9 @@ theorem inner_zero_right {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D
     {p : Profile} (idx : HTuple R p) :
     HTuple.inner idx (0 : HTuple D p) = 0 := by
   induction p with
+  | unit =>
+      cases idx
+      rfl
   | leaf =>
       cases idx with | leaf idx => simp [HTuple.inner, HTuple.innerWith]
   | prod p q hp hq =>
@@ -516,6 +544,12 @@ theorem inner_add_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] 
     {p : Profile} (idx idx' : HTuple R p) (stride : HTuple D p) :
     HTuple.inner (idx + idx') stride = HTuple.inner idx stride + HTuple.inner idx' stride := by
   induction p with
+  | unit =>
+      cases idx
+      cases idx'
+      cases stride
+      change (0 : D) = 0 + 0
+      simp
   | leaf =>
       cases idx with | leaf i =>
       cases idx' with | leaf j =>
@@ -537,6 +571,11 @@ theorem inner_smul_left {R : Type u} {S : Type v} {D : Type w}
     {p : Profile} (n : R) (idx : HTuple S p) (stride : HTuple D p) :
     HTuple.inner (n • idx) stride = n • HTuple.inner idx stride := by
   induction p with
+  | unit =>
+      cases idx
+      cases stride
+      change (0 : D) = n • 0
+      simp
   | leaf =>
       cases idx with | leaf i =>
       cases stride with | leaf s =>
@@ -556,6 +595,10 @@ theorem inner_map_inner {R : Type u} {S : Type v} {D : Type w}
     HTuple.inner idx (HTuple.map (fun coord => HTuple.inner coord stride) strides) =
       HTuple.inner (HTuple.inner idx strides) stride := by
   induction q with
+  | unit =>
+      cases idx
+      cases strides
+      simpa [HTuple.inner, HTuple.innerWith] using (inner_zero_left stride).symm
   | leaf =>
       cases idx with | leaf i =>
       cases strides with | leaf coord =>
@@ -574,6 +617,10 @@ theorem inner_map_prod_left {R : Type u} [Semiring R] {p q r : Profile}
     HTuple.inner idx (HTuple.map (fun x => HTuple.prod x (0 : HTuple R q)) strides) =
       HTuple.prod (HTuple.inner idx strides) 0 := by
   induction r with
+  | unit =>
+      cases idx
+      cases strides
+      rfl
   | leaf =>
       cases idx with | leaf i =>
       cases strides with | leaf stride =>
@@ -593,6 +640,10 @@ theorem inner_map_prod_right {R : Type u} [Semiring R] {p q r : Profile}
     HTuple.inner idx (HTuple.map (fun x => HTuple.prod (0 : HTuple R p) x) strides) =
       HTuple.prod 0 (HTuple.inner idx strides) := by
   induction r with
+  | unit =>
+      cases idx
+      cases strides
+      rfl
   | leaf =>
       cases idx with | leaf i =>
       cases strides with | leaf stride =>
@@ -612,6 +663,10 @@ theorem inner_map_prod_fst {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     (strides : HTuple (HTuple D (.prod q r)) p) :
     HTuple.inner idx (HTuple.map HTuple.fst strides) = (HTuple.inner idx strides).fst := by
   induction p with
+  | unit =>
+      cases idx
+      cases strides
+      rfl
   | leaf =>
       cases idx with | leaf idx =>
       cases strides with | leaf stride =>
@@ -633,6 +688,10 @@ theorem inner_map_prod_snd {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     (strides : HTuple (HTuple D (.prod q r)) p) :
     HTuple.inner idx (HTuple.map HTuple.snd strides) = (HTuple.inner idx strides).snd := by
   induction p with
+  | unit =>
+      cases idx
+      cases strides
+      simp [HTuple.inner, HTuple.innerWith]
   | leaf =>
       cases idx with | leaf idx =>
       cases strides with | leaf stride =>
@@ -655,6 +714,11 @@ theorem inner_map₂_prod {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     HTuple.inner idx (HTuple.map₂ (fun x y => HTuple.prod x y) strides₀ strides₁) =
       HTuple.prod (HTuple.inner idx strides₀) (HTuple.inner idx strides₁) := by
   induction p with
+  | unit =>
+      cases idx
+      cases strides₀
+      cases strides₁
+      simp [HTuple.inner, HTuple.innerWith]
   | leaf =>
       cases idx with | leaf idx =>
       cases strides₀ with | leaf stride₀ =>
@@ -675,6 +739,10 @@ theorem inner_map_leaf {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     {p : Profile} (idx : HTuple R p) (stride : HTuple D p) :
     HTuple.inner idx (HTuple.map HTuple.leaf stride) = HTuple.leaf (HTuple.inner idx stride) := by
   induction p with
+  | unit =>
+      cases idx
+      cases stride
+      simp [HTuple.inner, HTuple.innerWith]
   | leaf =>
       cases idx with | leaf idx =>
       cases stride with | leaf stride =>
@@ -692,6 +760,9 @@ theorem inner_map_leaf {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
 theorem inner_basisTuple {R : Type u} [Semiring R] {p : Profile} (idx : HTuple R p) :
     HTuple.inner idx (HTuple.basisTuple p) = idx := by
   induction p with
+  | unit =>
+      cases idx
+      simp [HTuple.inner, HTuple.innerWith, HTuple.basisTuple]
   | leaf =>
       cases idx with | leaf i =>
       change i • (HTuple.leaf 1 : HTuple R .leaf) = HTuple.leaf i
@@ -723,6 +794,9 @@ theorem map_inner_basisTuple {R : Type u} {D : Type v} [Semiring R] [AddCommMono
     {p : Profile} (stride : HTuple D p) :
     HTuple.map (fun coord : HTuple R p => HTuple.inner coord stride) (HTuple.basisTuple p) = stride := by
   induction p with
+  | unit =>
+      cases stride
+      rfl
   | leaf =>
       cases stride with | leaf s =>
       simp [HTuple.inner, HTuple.innerWith, HTuple.basisTuple]

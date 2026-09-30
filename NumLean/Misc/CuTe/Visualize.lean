@@ -17,6 +17,7 @@ structure ProfileVisProps where
 namespace ProfileVis
 
 def toBracketString : HTuple.Profile → String
+  | .unit => "()"
   | .leaf => "•"
   | .prod left right => "(" ++ toBracketString left ++ "," ++ toBracketString right ++ ")"
 
@@ -71,6 +72,7 @@ open NumLean.Cute
 
 /-- A total colexicographical coordinate decoder used for visualization. -/
 def coordOfLinear : {p : Profile} → (shape : Shape p) → Nat → HTuple Nat p
+  | .unit, .unit, _ => .unit
   | .leaf, _shape, i => .leaf i
   | .prod _ _, .prod shape₀ shape₁, i =>
       let n₀ := Shape.size shape₀
@@ -114,6 +116,7 @@ end CuteVis
 namespace Visualize
 
 def cuteShapeString : {p : Cute.Profile} → Cute.Shape p → String
+  | .unit, .unit => "()"
   | .leaf, .leaf n => toString n
   | .prod _ _, .prod left right =>
       "(" ++ cuteShapeString left ++ "," ++ cuteShapeString right ++ ")"

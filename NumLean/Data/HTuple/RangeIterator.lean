@@ -53,6 +53,11 @@ class ForInProfile (p : Profile) where
 
 attribute [always_inline, inline, specialize] ForInProfile.forInRangeStep
 
+@[always_inline, inline] instance : ForInProfile .unit where
+  forInRangeStep r init f :=
+    match r with
+    | ⟨.unit, .unit⟩ => f .unit (mem_iff_Valid.2 True.intro) init
+
 @[always_inline, inline] instance : ForInProfile .leaf where
   forInRangeStep r init f :=
     match r with
@@ -95,6 +100,11 @@ class FoldProfile (p : Profile) where
       (f : (idx : HTuple α p) → idx ∈ r → β → β) : β
 
 attribute [always_inline, inline, specialize] FoldProfile.foldRange
+
+@[always_inline, inline] instance : FoldProfile .unit where
+  foldRange r init f :=
+    match r with
+    | ⟨.unit, .unit⟩ => f .unit (mem_iff_Valid.2 True.intro) init
 
 @[always_inline, inline] instance : FoldProfile .leaf where
   foldRange r init f :=
@@ -152,6 +162,15 @@ class EnumForInProfile (p : Profile) where
       (f : (out : Nat × HTuple Nat p) → out ∈ (Enum.mk r : Enum p) → β → m (ForInStep β)) : m β
 
 attribute [inline, specialize] EnumForInProfile.forInEnum
+
+@[inline] instance : EnumForInProfile .unit where
+  forInEnum r init f :=
+    match r with
+    | ⟨.unit, .unit⟩ => do
+        let step ← f (0, .unit) ⟨mem_iff_Valid.2 True.intro, rfl⟩ init
+        match step with
+        | .done acc => pure acc
+        | .yield acc => pure acc
 
 @[inline] instance : EnumForInProfile .leaf where
   forInEnum r init f :=

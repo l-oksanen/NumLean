@@ -16,6 +16,7 @@ Examples:
   - `indexTypeOfShape h((m, n), (k, l)) = (Fin m × Fin n) × (Fin k × Fin l)` -/
 def indexTypeOfShape {r} (shape : Shape r) : Type :=
   match shape with
+  | .unit => Unit
   | .leaf n => Fin n
   | .prod s s' => indexTypeOfShape s × indexTypeOfShape s'
 
@@ -23,6 +24,9 @@ def indexTypeOfShape {r} (shape : Shape r) : Type :=
 `I : outParam Type`. -/
 class IndexTypeOfShape {r} (shape : Shape r) (I : outParam Type) where
   valid : indexTypeOfShape shape = I
+
+instance : IndexTypeOfShape h() Unit where
+  valid := rfl
 
 instance : IndexTypeOfShape h(n) (Fin n) where
   valid := rfl

@@ -51,7 +51,9 @@ def swapSliceSelf {n} {r : Rank} {shape : Shape r}
     (data : Float64Vector n) (map : Layout shape h(n)) (map' : Layout shape h(n)) :
     Float64Vector n :=
   let data' := Layout.map₂ map' map data fun _ _ y => y
-  Layout.map₂ map map' data' fun i _ _ => data[map' i]
+  Layout.map₂ map map' data' fun i _ _ =>
+    getElem data (map' i : Nat) (by
+      simpa using map'.eval_toScalar_lt i.val i.isLt)
 
 attribute [simp] VectorType.swap_spec
 

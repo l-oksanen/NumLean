@@ -89,7 +89,9 @@ theorem get_copySlice {m n : Nat} {shape : Shape r}
     VectorType.get (TensorType.copySlice (Ks:=Ks) (K:=K) src srcMap dst dstMap hdst) idx hidx
     =
     if hi : idx ∈ dstMap.rangeNat then
-      VectorType.get src (srcMap (dstMap.rangeNatInv idx hi)) (by get_elem_tactic)
+      VectorType.get src (srcMap (dstMap.rangeNatInv idx hi)) (by
+        simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv idx hi).val
+          (dstMap.rangeNatInv idx hi).isLt)
     else
       VectorType.get dst idx hidx := by
   rw [VectorType.get_spec, TensorType.toVector_copySlice]
@@ -106,7 +108,9 @@ theorem get_copySliceSelf {n : Nat} {shape : Shape r}
       (TensorType.copySliceSelf (Ks:=Ks) (K:=K) data srcMap dstMap hdst h) idx hidx
     =
     if hi : idx ∈ dstMap.rangeNat then
-      VectorType.get (self:=v) data (srcMap (dstMap.rangeNatInv idx hi)) (by get_elem_tactic)
+      VectorType.get (self:=v) data (srcMap (dstMap.rangeNatInv idx hi)) (by
+        simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv idx hi).val
+          (dstMap.rangeNatInv idx hi).isLt)
     else
       VectorType.get (self:=v) data idx hidx := by
   conv_lhs =>
@@ -132,9 +136,13 @@ theorem get_swapSliceSelf {n : Nat} {shape : Shape r}
       (TensorType.swapSliceSelf (Ks:=Ks) (K:=K) data map map' hmap hmap' h) idx hidx
     =
     if hk : idx ∈ map.rangeNat then
-      VectorType.get (self:=v) data (map' (map.rangeNatInv idx hk)) (by get_elem_tactic)
+      VectorType.get (self:=v) data (map' (map.rangeNatInv idx hk)) (by
+        simpa using map'.eval_toScalar_lt (map.rangeNatInv idx hk).val
+          (map.rangeNatInv idx hk).isLt)
     else if hk : idx ∈ map'.rangeNat then
-      VectorType.get (self:=v) data (map (map'.rangeNatInv idx hk)) (by get_elem_tactic)
+      VectorType.get (self:=v) data (map (map'.rangeNatInv idx hk)) (by
+        simpa using map.eval_toScalar_lt (map'.rangeNatInv idx hk).val
+          (map'.rangeNatInv idx hk).isLt)
     else
       VectorType.get (self:=v) data idx hidx := by
   conv_lhs =>

@@ -95,8 +95,13 @@ section ToUpstream
 
 end ToUpstream
 
-example {a b : HTuple Nat p} {c d : HTuple Nat q} : (a.prod c) <ₑ (b.prod d) → ¬(b ≤ₑ a) := by
-  grind only [grind_htuple_order]
+example {a b : HTuple Nat .leaf} {c d : HTuple Nat q} : (a.prod c) <ₑ (b.prod d) → ¬(b ≤ₑ a) := by
+  intro h hle
+  cases a
+  cases b
+  simp only [HTuple.elementwiseLT_prod, HTuple.elementwiseLT_leaf,
+    HTuple.elementwiseLE_leaf] at h hle
+  exact (Nat.not_le_of_gt h.1) hle
 
 example [LE α] {a : α} {b : HTuple α .leaf} :
     (a ≤ b.toScalar) ↔ (h(a) ≤ₑ b) := by
@@ -124,25 +129,28 @@ example {n m} (a : FinHTuple h(n)) : a < n + m := by
 example (a : HTuple ℕ .leaf) (b c : Nat) : (a <ₑ b) → a.toScalar < b + c := by
   grind only [grind_htuple_order]
 
-example {p q : HTuple.Profile} {src : HTuple Nat p} {dst : HTuple Nat q}
+example {p : HTuple.Profile} {src : HTuple Nat p} {dst : HTuple Nat .leaf}
     {map : FinHTupleMap src dst} {i : HTuple ℕ p} {h : i ∈ 0...src}
     {h' : dst ≤ₑ map i} :
     False := by
-  grind only [grind_htuple_order]
+  cases dst with
+  | leaf n =>
+      have hlt := map.eval_toScalar_lt_of_mem i h
+      exact (Nat.not_le_of_gt hlt) (by
+        simpa [HTuple.elementwiseLE_leaf] using h')
 
 example {m : Nat}
     {r : HTuple.Profile} {shape : HTuple Nat r} {dstMap : FinHTupleMap shape h(m)} {i : HTuple ℕ r}
     {h : i ∈ 0...shape} :
     (dstMap i).toScalar < m := by
-  grind only [grind_htuple_order]
+  exact dstMap.eval_toScalar_lt_of_mem i h
 
 example {m n : Nat}
     {r : HTuple.Profile} {shape : HTuple Nat r} {dstMap : FinHTupleMap shape h(m)} {i : HTuple ℕ r}
     {h : i ∈ 0...shape} :
     (dstMap i).toScalar < m + n := by
-  fail_if_success grind only [grind_htuple_order]
-  have : (dstMap i).toScalar < m := by grind only [grind_htuple_order]
-  grind only [grind_htuple_order]
+  have hlt := dstMap.eval_toScalar_lt_of_mem i h
+  omega
 
 -- todo: clean up and systematize
 theorem t4 {p} (x : HTuple ℕ p) : 0 ≤ₑ x := by grind only [grind_htuple_order]

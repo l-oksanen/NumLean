@@ -19,6 +19,7 @@ abbrev Profile := HTuple.Profile
 
 /-- Depth of a profile, matching the paper's HTuple depth. -/
 def profileDepth : Profile → Nat
+  | .unit => 0
   | .leaf => 0
   | .prod p q => Nat.succ (max (profileDepth p) (profileDepth q))
 
@@ -44,7 +45,7 @@ theorem profileDepth_prod (p q : Profile) :
 -- Definition 2.5
 abbrev Shape := HTuple Nat
 
-def Shape.size {p} (shape : Shape p) : Nat := shape.fold id (· * ·)
+def Shape.size {p} (shape : Shape p) : Nat := shape.numel
 
 def Shape.coarsen (q : Profile) {p : Profile} [p.Refines q] (shape : Shape p) : Shape q :=
   shape.coarsenMap q (Shape.size ·)
@@ -64,11 +65,13 @@ namespace Coord
 
 /-- Natural coordinates bounded by a shape. -/
 def InBounds : {p : Profile} → Shape p → HTuple Nat p → Prop
+  | .unit, .unit, .unit => True
   | .leaf, .leaf n, .leaf i => i < n
   | .prod _ _, .prod shape₀ shape₁, .prod i₀ i₁ => InBounds shape₀ i₀ ∧ InBounds shape₁ i₁
 
 /-- Integer coordinates bounded by a shape. -/
 def InBoundsInt : {p : Profile} → Shape p → HTuple Int p → Prop
+  | .unit, .unit, .unit => True
   | .leaf, .leaf n, .leaf i => 0 ≤ i ∧ i < n
   | .prod _ _, .prod shape₀ shape₁, .prod i₀ i₁ => InBoundsInt shape₀ i₀ ∧ InBoundsInt shape₁ i₁
 
@@ -103,6 +106,7 @@ namespace Coord
 /-- Colexicographical linear index of a natural coordinate. -/
 def linearIndex {p : Profile} {shape : Shape p} (coord : Coord shape) : Nat :=
   match p, shape, coord with
+  | .unit, .unit, ⟨.unit, _⟩ => 0
   | .leaf, .leaf _, ⟨.leaf i, _⟩ => i
   | .prod _ _, .prod shape₀ _, ⟨.prod i₀ i₁, h⟩ =>
       linearIndex ⟨i₀, h.1⟩ + Shape.size shape₀ * linearIndex ⟨i₁, h.2⟩
@@ -110,6 +114,12 @@ def linearIndex {p : Profile} {shape : Shape p} (coord : Coord shape) : Nat :=
 theorem linearIndex_lt_size {p : Profile} {shape : Shape p} (coord : Coord shape) :
     coord.linearIndex < Shape.size shape := by
   induction p with
+  | unit =>
+      cases shape
+      cases coord with
+      | mk val h =>
+        cases val
+        simp [linearIndex, Shape.size, HTuple.numel]
   | leaf =>
       cases shape with | leaf n =>
       cases coord with | mk val h =>
@@ -152,6 +162,12 @@ namespace Shape
 
 theorem size_pos_of_coord {p : Profile} {shape : Shape p} (coord : Coord shape) : 0 < size shape := by
   induction p with
+  | unit =>
+      cases shape
+      cases coord with
+      | mk val h =>
+        cases val
+        simp [Shape.size, HTuple.numel]
   | leaf =>
       cases shape with | leaf n =>
       cases coord with | mk val h =>
@@ -248,6 +264,7 @@ def eraseShape {D} {p} {shape : Shape p}
 
 For a product shape `(shape₀, shape₁)`, the left coordinate varies fastest. -/
 def colMajorStride : {p : Profile} → Shape p → HTuple Int p
+  | .unit, _ => .unit
   | .leaf, _ => .leaf 1
   | .prod _ _, .prod shape₀ shape₁ =>
       .prod (colMajorStride shape₀) ((colMajorStride shape₁).map fun s => (Shape.size shape₀ : Int) * s)
@@ -256,6 +273,7 @@ def colMajorStride : {p : Profile} → Shape p → HTuple Int p
 
 For a product shape `(shape₀, shape₁)`, the right coordinate varies fastest. -/
 def rowMajorStride : {p : Profile} → Shape p → HTuple Int p
+  | .unit, _ => .unit
   | .leaf, _ => .leaf 1
   | .prod _ _, .prod shape₀ shape₁ =>
       .prod ((rowMajorStride shape₀).map fun s => (Shape.size shape₁ : Int) * s) (rowMajorStride shape₁)

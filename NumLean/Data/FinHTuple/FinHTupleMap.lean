@@ -62,10 +62,21 @@ theorem eval_toScalar_lt {n : Nat} (f : FinHTupleMap src h(n)) (i : HTuple Nat p
     (hi : i <ₑ src) : (f i : HTuple Nat .leaf).toScalar < n := by
   simpa using f.eval_lt i hi
 
+/-- Scalar layout bound at a statically bounded coordinate. -/
+theorem eval_toScalar_lt_fin {n : Nat} (f : FinHTupleMap src h(n)) (i : FinHTuple src) :
+    (f i.val : HTuple Nat .leaf).toScalar < n := by
+  exact f.eval_toScalar_lt i.val i.isLt
+
 /-- Scalar layout bound from a zero-origin range hypothesis. -/
 theorem eval_toScalar_lt_of_mem {n : Nat} (f : FinHTupleMap src h(n)) (i : HTuple Nat p)
     (hi : i ∈ ((0 : HTuple Nat p)...src)) : (f i : HTuple Nat .leaf).toScalar < n := by
   exact f.eval_toScalar_lt i (HTuple.Range.mem_iff_le_lt.mp hi).2
+
+/-- Scalar layout bound at an entry of a zero-origin range. -/
+theorem eval_toScalar_lt_of_entry {n : Nat} (f : FinHTupleMap src h(n))
+    (i : { i : HTuple Nat p // i ∈ ((0 : HTuple Nat p)...src) }) :
+    (f i.val : HTuple Nat .leaf).toScalar < n := by
+  exact f.eval_toScalar_lt_of_mem i.val i.property
 
 /-- Contradiction form of `eval_toScalar_lt_of_mem`, matching `grind`'s negated `<` goals. -/
 theorem not_le_toScalar_of_mem {n : Nat} (f : FinHTupleMap src h(n)) (i : HTuple Nat p)
@@ -81,6 +92,8 @@ macro_rules
   | `(tactic| get_tensor_elem_tactic) =>
       `(tactic|
         first
+        | exact FinHTupleMap.eval_toScalar_lt_of_entry _ _
+        | exact FinHTupleMap.eval_toScalar_lt_fin _ _
         | exact FinHTupleMap.eval_toScalar_lt_of_mem _ _ (by assumption)
         | exact FinHTupleMap.eval_toScalar_lt_of_mem _ _
             (HTuple.Range.mem_zero_prod (by assumption) (by assumption))
