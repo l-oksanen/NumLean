@@ -1,0 +1,95 @@
+module
+
+public import NumLean
+
+@[expose] public section
+
+namespace NumLean.Tests.Complex64TensorAlgebraEval
+
+open NumLean
+
+local instance : Inhabited Complex64 := ⟨0⟩
+
+def c (re im : Float) : Complex64 := ⟨re, im⟩
+
+def vector2 (x0 x1 : Complex64) : Complex64^[2] :=
+  Tensor.ofVector (I := Fin 2) #v[x0, x1]
+
+def matrix22 (a00 a01 a10 a11 : Complex64) : Complex64^[2, 2] :=
+  Tensor.ofVector (I := Fin 2 × Fin 2) #v[a00, a01, a10, a11]
+
+def matrix23 (a00 a01 a02 a10 a11 a12 : Complex64) : Complex64^[2, 3] :=
+  Tensor.ofVector (I := Fin 2 × Fin 3) #v[a00, a01, a02, a10, a11, a12]
+
+def check (name : String) (ok : Bool) : IO Unit := do
+  unless ok do
+    throw <| IO.userError s!"Complex64 tensor algebra test failed: {name}"
+
+def x : Complex64^[2] := vector2 (c 1 2) (c 3 4)
+def y : Complex64^[2] := vector2 (c 5 6) (c 7 8)
+
+def axpy : Complex64^[2] := c 2 (-1) • x + y
+
+def matrixA : Complex64^[2, 2] :=
+  matrix22 (c 1 1) (c 2 0) (c 3 0) (c 4 (-1))
+
+def matrixB : Complex64^[2, 2] :=
+  matrix22 (c 1 0) (c 0 2) (c 3 (-1)) (c 4 0)
+
+def vectorForGemv : Complex64^[2] := vector2 (c 1 (-1)) (c 2 1)
+
+def gemv : Complex64^[2] := matrixA *ᵥ vectorForGemv
+def gemm : Complex64^[2, 2] := matrixA *ᵥ matrixB
+
+def stridedSource : Complex64^[2, 3] :=
+  ⊞ (i : Fin 2) (j : Fin 3) =>
+    let k := i.val * 3 + j.val + 1
+    c k.toFloat (k + 10).toFloat
+
+def stridedAxpy : Complex64^[6, 10] :=
+  let zeros : Complex64^[6, 10] := 0
+  let rowMap : FinHTupleMap h(2) h(6) :=
+    FinHTupleMap.strided1D 1 2 (by omega)
+  let colMap : FinHTupleMap h(3) h(10) :=
+    FinHTupleMap.strided1D 2 2 (by omega)
+  let layout : Tensor.Layout h(2, 3) h(6, 10) := rowMap.pair colMap
+  have hLayout : layout.Injective :=
+    FinHTupleMap.injective_of_pair
+      (FinHTupleMap.injective_strided1D 1 2 (by omega))
+      (FinHTupleMap.injective_strided1D 2 2 (by omega))
+  let destination := (zeros.mkView layout).toInjective hLayout
+  (destination + stridedSource).data
+
+def transposeView : Tensor.View Complex64 (Fin 3 × Fin 2) (Fin 2 × Fin 3) :=
+  let base : Complex64^[2, 3] :=
+    matrix23 (c 1 0) (c 2 0) (c 3 0) (c 4 0) (c 5 0) (c 6 0)
+  let transpose : Tensor.Layout h(3, 2) h(2, 3) :=
+    (FinHTupleMap.sndMap h(3) h(2)).prod (FinHTupleMap.fstMap h(3) h(2))
+  base.mkView transpose
+
+def transposeGemm : Complex64^[3, 2] :=
+  transposeView *ᵥ matrix22 (c 7 0) (c 8 0) (c 9 0) (c 10 0)
+
+example : LawfulTensorRingOps (Vector ℂ) ℂ := inferInstance
+
+def run : IO Unit := do
+  check "dot" <| x.dot y == c (-18) 68
+  check "AXPY first" <| axpy[0] == c 9 9
+  check "AXPY second" <| axpy[1] == c 17 13
+  check "GEMV first" <| gemv[0] == c 6 2
+  check "GEMV second" <| gemv[1] == c 12 (-1)
+  check "GEMM 00" <| gemm[0, 0] == c 7 (-1)
+  check "GEMM 01" <| gemm[0, 1] == c 6 2
+  check "GEMM 10" <| gemm[1, 0] == c 14 (-7)
+  check "GEMM 11" <| gemm[1, 1] == c 16 2
+  check "strided AXPY first" <| stridedAxpy[1, 2] == c 1 11
+  check "strided AXPY last" <| stridedAxpy[3, 6] == c 6 16
+  check "strided AXPY row stride" <| stridedAxpy[2, 2] == c 0 0
+  check "strided AXPY column stride" <| stridedAxpy[1, 3] == c 0 0
+  check "strided AXPY untouched" <| stridedAxpy[0, 0] == c 0 0
+  check "transposed GEMM 00" <| transposeGemm[0, 0] == c 43 0
+  check "transposed GEMM 01" <| transposeGemm[0, 1] == c 48 0
+  check "transposed GEMM 20" <| transposeGemm[2, 0] == c 75 0
+  check "transposed GEMM 21" <| transposeGemm[2, 1] == c 84 0
+
+end NumLean.Tests.Complex64TensorAlgebraEval
