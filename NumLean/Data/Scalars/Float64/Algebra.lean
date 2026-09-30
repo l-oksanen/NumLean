@@ -81,5 +81,8 @@ instance : ROps Float where
   pow := Float.pow
   log := Float.log
   sqrt := Float.sqrt
+  floor x := (Float.floor x).toInt64.toInt
+  ceil x := (Float.ceil x).toInt64.toInt
+  round x := (Float.round x).toInt64.toInt
 
 end NumLean

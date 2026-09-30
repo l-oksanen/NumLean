@@ -147,6 +147,9 @@ class ROps (R : Type u) extends RCOps R R where
   pow : R → R → R
   log : R → R
   sqrt : R → R
+  floor : R → Int
+  ceil : R → Int
+  round : R → Int
 
 attribute [instance 200] ROps.toRCOps
 

@@ -19,30 +19,6 @@ namespace NumLean
 instance [Norm K] : RNorm K Real where
   rnorm x := ‖x‖
 
-noncomputable instance : RCOps Real Real where
-  le := (· ≤ ·)
-  lt := (· < ·)
-  decLe := inferInstanceAs (DecidableRel (· ≤ · : Real → Real → Prop))
-  decLt := inferInstanceAs (DecidableRel (· < · : Real → Real → Prop))
-  smul x y := x * y
-  algebraMap x := x
-  make re _ := re
-  re x := x
-  im _ := 0
-  I := 0
-  cexp := Real.exp
-  csin := Real.sin
-  ccos := Real.cos
-  cpow x y := x ^ y
-
-noncomputable instance : ROps Real where
-  exp := Real.exp
-  sin := Real.sin
-  cos := Real.cos
-  pow x y := x ^ y
-  log := Real.log
-  sqrt := Real.sqrt
-
 noncomputable instance : RCOps Real Complex where
   le z w := z.re ≤ w.re ∧ z.im == w.im
   lt z w := z.re < w.re ∧ z.im == w.im

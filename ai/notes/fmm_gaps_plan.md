@@ -50,6 +50,8 @@ Interval arithmetic and Float error analysis are out of scope.
    extends), with implementations for `Float`, `Float32` and `ℝ` (`Int.floor`,
    `round`), and laws in the lawful real interface that pin the `ℝ` model down
    (`floor x ≤ x < floor x + 1` through the real equivalence).
+   Runtime `Float` and `Float32` use Lean native rounding; its negative-half
+   tie behavior differs from Mathlib `round`, which is required only of lawful `ℝ`.
 3. Tests that the runtime instances evaluate (`#eval`) and agree with the
    expected values on a few inputs, including negative numbers and halves.
 

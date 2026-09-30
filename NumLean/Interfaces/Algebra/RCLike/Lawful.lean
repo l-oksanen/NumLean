@@ -190,6 +190,9 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
   pow x y := x ^ y
   log := Real.log
   sqrt := Real.sqrt
+  floor := Int.floor
+  ceil := Int.ceil
+  round := round
 
 noncomputable instance (priority := 50) instLawfulDataROpsOfRCLikeReal :
     LawfulDataROps ℝ where
