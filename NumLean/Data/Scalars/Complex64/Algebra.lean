@@ -114,7 +114,7 @@ instance : FieldOps Complex64 where
 instance : RNorm Complex64 Float where
   rnorm := Complex64.abs
 
-noncomputable instance : RCOps Float Complex64 where
+instance : RCOps Float Complex64 where
   le z w := z.re ≤ w.re ∧ z.im == w.im
   lt z w := z.re < w.re ∧ z.im == w.im
   decLe := inferInstance
