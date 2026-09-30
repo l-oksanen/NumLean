@@ -180,6 +180,18 @@ LEAN_EXPORT lean_obj_res numlean_float_array_replicate(size_t n, double x) {
     return r;
 }
 
+LEAN_EXPORT lean_obj_res numlean_float_array_replicate2(size_t n, double x, double y) {
+    size_t size = 2 * n;
+    size_t byte_count = size * sizeof(double);
+    lean_obj_res r = lean_alloc_sarray(1, byte_count, byte_count);
+    double *out = (double*)lean_sarray_cptr(r);
+    for (size_t i = 0; i < n; ++i) {
+        out[2 * i] = x;
+        out[2 * i + 1] = y;
+    }
+    return r;
+}
+
 LEAN_EXPORT lean_obj_res numlean_float_array_pop(lean_obj_arg a) {
     if (!lean_is_sarray(a)) {
         size_t size = lean_array_size(a);
