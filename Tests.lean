@@ -26,6 +26,7 @@ public import Tests.HierarchyGraph
 public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.RankZeroTensor
+public import Tests.Ragged
 public import Tests.ScalarArrays
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
