@@ -69,5 +69,62 @@ def tensorMul {r} {m n : Nat} {shape : Shape r}
     ys := set ys (ymap i) (get ys (ymap i) * get xs (xmap i))
   return ys
 
+@[implemented_by tensorGemvImpl]
+def tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
+    (x : Complex64Vector xn) (xmap : Layout cols h(xn))
+    (y : Complex64Vector yn) (ymap : Layout rows h(yn))
+    (_hymap : ymap.Injective) : Complex64Vector yn := Id.run do
+  let mut y := y
+  for_all i in 0...rows do
+    let mut acc := 0
+    for_all j in 0...cols do
+      acc := acc + get A (amap (i.prod j)) * get x (xmap j)
+    y := set y (ymap i) (alpha * acc + beta * get y (ymap i))
+  return y
+
+@[implemented_by tensorGerImpl]
+def tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : Complex64)
+    (x : Complex64Vector xn) (xmap : Layout rows h(xn))
+    (y : Complex64Vector yn) (ymap : Layout cols h(yn))
+    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
+    (_hamap : amap.Injective) : Complex64Vector an := Id.run do
+  let mut A := A
+  for_all i in 0...rows do
+    for_all j in 0...cols do
+      A := set A (amap (i.prod j))
+        (get A (amap (i.prod j)) + alpha * get x (xmap i) * get y (ymap j))
+  return A
+
+@[implemented_by tensorGemmImpl]
+def tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod is ks) h(an))
+    (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
+    (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
+    (_hcmap : cmap.Injective) : Complex64Vector cn := Id.run do
+  let mut C := C
+  for_all i in 0...is do
+    for_all j in 0...js do
+      let mut acc := 0
+      for_all k in 0...ks do
+        acc := acc + get A (amap (i.prod k)) * get B (bmap (k.prod j))
+      C := set C (cmap (i.prod j)) (alpha * acc + beta * get C (cmap (i.prod j)))
+  return C
+
+instance : TensorRingOps Complex64Vector Complex64 where
+  tensorSum := tensorSum
+  tensorAxpy := tensorAxpy
+  tensorAxpySelf := tensorAxpySelf
+  tensorScal := tensorScal
+  tensorDot := tensorDot
+  tensorMul := tensorMul
+  tensorGemv := tensorGemv
+  tensorGer := tensorGer
+  tensorGemm := tensorGemm
+
 end Complex64Vector
 end NumLean

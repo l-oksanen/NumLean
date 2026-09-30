@@ -60,8 +60,10 @@ unsafe def tensorAxpyImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Compl
         let xIm := xs.uget (xIdx + 1) lcProof
         let yRe := ys.uget yIdx lcProof
         let yIm := ys.uget (yIdx + 1) lcProof
-        ys := ys.uset yIdx (yRe + a.re * xRe - a.im * xIm) lcProof
-        ys := ys.uset (yIdx + 1) (yIm + a.re * xIm + a.im * xRe) lcProof
+        let axRe := a.re * xRe - a.im * xIm
+        let axIm := a.re * xIm + a.im * xRe
+        ys := ys.uset yIdx (yRe + axRe) lcProof
+        ys := ys.uset (yIdx + 1) (yIm + axIm) lcProof
   return ys
 
 unsafe def tensorAxpyImpl {r} {m n : Nat} {shape : Shape r} (a : Complex64)
@@ -136,7 +138,9 @@ unsafe def tensorDotImplRec {r} (dim : Nat) (shape : Vector USize r)
         let xIm := xs.uget (xIdx + 1) lcProof
         let yRe := ys.uget yIdx lcProof
         let yIm := ys.uget (yIdx + 1) lcProof
-        acc := ⟨acc.re + xRe * yRe - xIm * yIm, acc.im + xRe * yIm + xIm * yRe⟩
+        let productRe := xRe * yRe - xIm * yIm
+        let productIm := xRe * yIm + xIm * yRe
+        acc := ⟨acc.re + productRe, acc.im + productIm⟩
   return acc
 
 unsafe def tensorDotImpl {r} {m n : Nat} {shape : Shape r}
@@ -184,6 +188,207 @@ unsafe def tensorMulImpl {r} {m n : Nat} {shape : Shape r}
   let yOff := ymap.offset.toScalar.toUSize
   let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
   let data := tensorMulImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides
+  ⟨data, lcProof⟩
+
+unsafe def tensorGemvRowsImplRec {rr rc} (dim : Nat)
+    (rows : Vector USize rr) (cols : Vector USize rc) (alpha beta : Complex64)
+    (A : FloatArray) (aOff : USize) (aRowStrides : Vector USize rr) (aColStrides : Vector USize rc)
+    (x : FloatArray) (xOff : USize) (xStrides : Vector USize rc)
+    (y : FloatArray) (yOff : USize) (yStrides : Vector USize rr) :
+    FloatArray := Id.run do
+  let mut y := y
+  if dim < rr then
+    let size := rows[dim]!
+    let aRowStride := aRowStrides[dim]!
+    let yStride := yStrides[dim]!
+    if dim < rr - 1 then
+      for_all i in 0...size do
+        y := tensorGemvRowsImplRec (dim + 1) rows cols alpha beta
+          A (aOff + i * aRowStride) aRowStrides aColStrides
+          x xOff xStrides y (yOff + i * yStride) yStrides
+    else if dim == rr - 1 then
+      for_all i in 0...size do
+        let aBase := aOff + i * aRowStride
+        let yIdx := pairIndex (yOff + i * yStride)
+        let acc := tensorDotImplRec 0 cols A aBase aColStrides x xOff xStrides 0
+        let yRe := y.uget yIdx lcProof
+        let yIm := y.uget (yIdx + 1) lcProof
+        let alphaAccRe := alpha.re * acc.re - alpha.im * acc.im
+        let alphaAccIm := alpha.re * acc.im + alpha.im * acc.re
+        let betaYRe := beta.re * yRe - beta.im * yIm
+        let betaYIm := beta.re * yIm + beta.im * yRe
+        y := y.uset yIdx (alphaAccRe + betaYRe) lcProof
+        y := y.uset (yIdx + 1) (alphaAccIm + betaYIm) lcProof
+  return y
+
+unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
+    (x : Complex64Vector xn) (xmap : Layout cols h(xn))
+    (y : Complex64Vector yn) (ymap : Layout rows h(yn))
+    (_hymap : ymap.Injective) : Complex64Vector yn :=
+  let rows := rows.toVector.map (·.toUSize)
+  let cols := cols.toVector.map (·.toUSize)
+  let aOff := amap.offset.toScalar.toUSize
+  let aRowStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
+  let aColStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let xOff := xmap.offset.toScalar.toUSize
+  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let yOff := ymap.offset.toScalar.toUSize
+  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let data := tensorGemvRowsImplRec 0 rows cols alpha beta
+    A.data aOff aRowStrides aColStrides x.data xOff xStrides y.data yOff yStrides
+  ⟨data, lcProof⟩
+
+unsafe def tensorGerColsImplRec {rc} (dim : Nat) (cols : Vector USize rc)
+    (alpha : Complex64) (xRe xIm : Float)
+    (y : FloatArray) (yOff : USize) (yStrides : Vector USize rc)
+    (A : FloatArray) (aOff : USize) (aColStrides : Vector USize rc) :
+    FloatArray := Id.run do
+  let mut A := A
+  if dim < rc then
+    let size := cols[dim]!
+    let yStride := yStrides[dim]!
+    let aColStride := aColStrides[dim]!
+    if dim < rc - 1 then
+      for_all j in 0...size do
+        A := tensorGerColsImplRec (dim + 1) cols alpha xRe xIm
+          y (yOff + j * yStride) yStrides A (aOff + j * aColStride) aColStrides
+    else if dim == rc - 1 then
+      for_all j in 0...size do
+        let yIdx := pairIndex (yOff + j * yStride)
+        let aIdx := pairIndex (aOff + j * aColStride)
+        let yRe := y.uget yIdx lcProof
+        let yIm := y.uget (yIdx + 1) lcProof
+        let aRe := A.uget aIdx lcProof
+        let aIm := A.uget (aIdx + 1) lcProof
+        let axRe := alpha.re * xRe - alpha.im * xIm
+        let axIm := alpha.re * xIm + alpha.im * xRe
+        let productRe := axRe * yRe - axIm * yIm
+        let productIm := axRe * yIm + axIm * yRe
+        A := A.uset aIdx (aRe + productRe) lcProof
+        A := A.uset (aIdx + 1) (aIm + productIm) lcProof
+  return A
+
+unsafe def tensorGerRowsImplRec {rr rc} (dim : Nat)
+    (rows : Vector USize rr) (cols : Vector USize rc) (alpha : Complex64)
+    (x : FloatArray) (xOff : USize) (xStrides : Vector USize rr)
+    (y : FloatArray) (yOff : USize) (yStrides : Vector USize rc)
+    (A : FloatArray) (aOff : USize) (aRowStrides : Vector USize rr) (aColStrides : Vector USize rc) :
+    FloatArray := Id.run do
+  let mut A := A
+  if dim < rr then
+    let size := rows[dim]!
+    let xStride := xStrides[dim]!
+    let aRowStride := aRowStrides[dim]!
+    if dim < rr - 1 then
+      for_all i in 0...size do
+        A := tensorGerRowsImplRec (dim + 1) rows cols alpha
+          x (xOff + i * xStride) xStrides y yOff yStrides
+          A (aOff + i * aRowStride) aRowStrides aColStrides
+    else if dim == rr - 1 then
+      for_all i in 0...size do
+        let xIdx := pairIndex (xOff + i * xStride)
+        let aBase := aOff + i * aRowStride
+        A := tensorGerColsImplRec 0 cols alpha (x.uget xIdx lcProof) (x.uget (xIdx + 1) lcProof)
+          y yOff yStrides A aBase aColStrides
+  return A
+
+unsafe def tensorGerImpl {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : Complex64)
+    (x : Complex64Vector xn) (xmap : Layout rows h(xn))
+    (y : Complex64Vector yn) (ymap : Layout cols h(yn))
+    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
+    (_hamap : amap.Injective) : Complex64Vector an :=
+  let rows := rows.toVector.map (·.toUSize)
+  let cols := cols.toVector.map (·.toUSize)
+  let xOff := xmap.offset.toScalar.toUSize
+  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let yOff := ymap.offset.toScalar.toUSize
+  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let aOff := amap.offset.toScalar.toUSize
+  let aRowStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
+  let aColStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let data := tensorGerRowsImplRec 0 rows cols alpha
+    x.data xOff xStrides y.data yOff yStrides A.data aOff aRowStrides aColStrides
+  ⟨data, lcProof⟩
+
+unsafe def tensorGemmJsImplRec {rj rk} (dim : Nat)
+    (js : Vector USize rj) (ks : Vector USize rk) (alpha beta : Complex64)
+    (A : FloatArray) (aOff : USize) (aKStrides : Vector USize rk)
+    (B : FloatArray) (bOff : USize) (bJStrides : Vector USize rj) (bKStrides : Vector USize rk)
+    (C : FloatArray) (cOff : USize) (cJStrides : Vector USize rj) :
+    FloatArray := Id.run do
+  let mut C := C
+  if dim < rj then
+    let size := js[dim]!
+    let bJStride := bJStrides[dim]!
+    let cJStride := cJStrides[dim]!
+    if dim < rj - 1 then
+      for_all j in 0...size do
+        C := tensorGemmJsImplRec (dim + 1) js ks alpha beta
+          A aOff aKStrides B (bOff + j * bJStride) bJStrides bKStrides
+          C (cOff + j * cJStride) cJStrides
+    else if dim == rj - 1 then
+      for_all j in 0...size do
+        let bBase := bOff + j * bJStride
+        let cIdx := pairIndex (cOff + j * cJStride)
+        let acc := tensorDotImplRec 0 ks A aOff aKStrides B bBase bKStrides 0
+        let cRe := C.uget cIdx lcProof
+        let cIm := C.uget (cIdx + 1) lcProof
+        let alphaAccRe := alpha.re * acc.re - alpha.im * acc.im
+        let alphaAccIm := alpha.re * acc.im + alpha.im * acc.re
+        let betaCRe := beta.re * cRe - beta.im * cIm
+        let betaCIm := beta.re * cIm + beta.im * cRe
+        C := C.uset cIdx (alphaAccRe + betaCRe) lcProof
+        C := C.uset (cIdx + 1) (alphaAccIm + betaCIm) lcProof
+  return C
+
+unsafe def tensorGemmIsImplRec {ri rj rk} (dim : Nat)
+    (is : Vector USize ri) (js : Vector USize rj) (ks : Vector USize rk) (alpha beta : Complex64)
+    (A : FloatArray) (aOff : USize) (aIStrides : Vector USize ri) (aKStrides : Vector USize rk)
+    (B : FloatArray) (bOff : USize) (bJStrides : Vector USize rj) (bKStrides : Vector USize rk)
+    (C : FloatArray) (cOff : USize) (cIStrides : Vector USize ri) (cJStrides : Vector USize rj) :
+    FloatArray := Id.run do
+  let mut C := C
+  if dim < ri then
+    let size := is[dim]!
+    let aIStride := aIStrides[dim]!
+    let cIStride := cIStrides[dim]!
+    if dim < ri - 1 then
+      for_all i in 0...size do
+        C := tensorGemmIsImplRec (dim + 1) is js ks alpha beta
+          A (aOff + i * aIStride) aIStrides aKStrides B bOff bJStrides bKStrides
+          C (cOff + i * cIStride) cIStrides cJStrides
+    else if dim == ri - 1 then
+      for_all i in 0...size do
+        C := tensorGemmJsImplRec 0 js ks alpha beta
+          A (aOff + i * aIStride) aKStrides B bOff bJStrides bKStrides
+          C (cOff + i * cIStride) cJStrides
+  return C
+
+unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod is ks) h(an))
+    (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
+    (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
+    (_hcmap : cmap.Injective) : Complex64Vector cn :=
+  let is := is.toVector.map (·.toUSize)
+  let js := js.toVector.map (·.toUSize)
+  let ks := ks.toVector.map (·.toUSize)
+  let aOff := amap.offset.toScalar.toUSize
+  let aIStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
+  let aKStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let bOff := bmap.offset.toScalar.toUSize
+  let bKStrides := bmap.stride.fst.toVector.map (·.toScalar.toUSize)
+  let bJStrides := bmap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let cOff := cmap.offset.toScalar.toUSize
+  let cIStrides := cmap.stride.fst.toVector.map (·.toScalar.toUSize)
+  let cJStrides := cmap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let data := tensorGemmIsImplRec 0 is js ks alpha beta
+    A.data aOff aIStrides aKStrides B.data bOff bJStrides bKStrides
+    C.data cOff cIStrides cJStrides
   ⟨data, lcProof⟩
 
 end Complex64Vector
