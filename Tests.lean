@@ -2,6 +2,7 @@ module
 
 public import Tests.AlgebraDeriving
 public import Tests.BTupleFold
+public import Tests.Bucket
 public import Tests.CCompiler
 public import Tests.CCompilerIRSemantics
 public import Tests.Complex64Vector
@@ -47,4 +48,5 @@ def main : IO Unit := do
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.ScalarArrays.run
   NumLean.Tests.Lookup.run
+  NumLean.Tests.Bucket.run
   IO.println "tests done!"
