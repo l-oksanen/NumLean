@@ -465,7 +465,7 @@ theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
 
 variable {X : Type} {Ks : Nat → Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
-  [TensorType Ks] [Inhabited K]
+  [Inhabited K]
 
 /-- Gather source values into the packed stable bucket order. -/
 def gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Tensor X (Fin n) :=

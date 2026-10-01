@@ -12,6 +12,8 @@ namespace NumLean.Tests.BucketScatter
 
 set_option backward.do.legacy false
 
+local instance : Inhabited Complex64 := ⟨0⟩
+
 /-- Contiguous source traversal for the three logical scatter visits. -/
 def sourceMap : Tensor.Layout h(3) h(3) :=
   FinHTupleMap.contiguous1D 0 (by omega)
@@ -85,9 +87,21 @@ def complexDestination : Complex64Vector 2 :=
 def complexScatter : Complex64Vector 2 :=
   Complex64Vector.tensorScatterAdd complexSource sourceMap complexDestination collisionMap
 
+/-- Bucket gathering of packed complex particle values uses the generic `VectorType` kernel,
+without requiring a full `TensorType Complex64Vector` instance. -/
+def complexBucketValues : Tensor Complex64 (Fin 5) :=
+  Tensor.ofVector #v[c 1 10, c 2 20, c 3 30, c 4 40, c 5 50]
+
+def complexBucketGatherChecks : Bool :=
+  let gathered := Bucket.valid.gather complexBucketValues
+  gathered[(0 : Fin 5)] == c 2 20 && gathered[(1 : Fin 5)] == c 1 10 &&
+    gathered[(2 : Fin 5)] == c 3 30 && gathered[(3 : Fin 5)] == c 5 50 &&
+    gathered[(4 : Fin 5)] == c 4 40
+
 def packedScatterChecks : Bool :=
   floatScatter[0] == 1 && floatScatter[1] == 10 && floatScalarScatter[0] == 7 &&
-    complexScatter[0] == c 19 32 && complexScatter[1] == c 30 40
+    complexScatter[0] == c 19 32 && complexScatter[1] == c 30 40 &&
+    complexBucketGatherChecks
 
 def bucketScatterChecks : Bool :=
   Bucket.stableBucketChecks && Bucket.emptyBucketChecks && Bucket.emptyInputChecks &&
