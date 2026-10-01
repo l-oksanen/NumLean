@@ -90,6 +90,7 @@ public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Ops
 public import NumLean.Data.Tensor.Ragged
+public import NumLean.Data.Tensor.Scatter
 public import NumLean.Data.Tensor.Rank
 public import NumLean.Data.Tensor.Shape
 public import NumLean.Data.Tensor.SliceNotation
@@ -156,6 +157,7 @@ public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorIndexType
 public import NumLean.Interfaces.TensorType
 public import NumLean.Interfaces.UntypedIndex
