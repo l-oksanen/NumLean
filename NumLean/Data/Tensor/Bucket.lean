@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Tensor.Lookup
+public import NumLean.Data.Tensor.Gather
+public import NumLean.Data.Tensor.Ragged
 import Mathlib.Order.Monotone.Basic
 
 @[expose] public section
@@ -340,6 +341,62 @@ def sourceMap (bucketed : Bucketed nBuckets n) : LookupMap n n where
 @[simp]
 theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
     (bucketed.sourceMap.get i).1 = (bucketed.permutation.get! i.1).toNat := rfl
+
+variable {X : Type} {Ks : Nat → Type} {K : Type} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
+  [TensorType Ks] [Inhabited K]
+
+/-- Gather source values into the packed stable bucket order. -/
+def gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Tensor X (Fin n) :=
+  Tensor.gather xs bucketed.sourceMap
+
+/-- Reading a gathered bucket position reads its packed permutation source. -/
+theorem gather_access (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) (i : Fin n) :
+    (bucketed.gather xs)[i] = xs[bucketed.sourceMap.get i] :=
+  Tensor.gather_access xs bucketed.sourceMap i
+
+/-- The bucket offsets satisfy the ragged CSR validator without a second runtime check. -/
+theorem offsets_valid_for_ragged (bucketed : Bucketed nBuckets n) :
+    OffsetsValid n bucketed.offsets := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [bucketed.certificate.offsets_size]
+    omega
+  · apply USize.le_antisymm
+    · rw [USize.le_iff_toNat_le, bucketed.certificate.offsets_zero]
+      exact Nat.le_refl 0
+    · rw [USize.le_iff_toNat_le]
+      exact Nat.zero_le _
+  · intro i
+    have hsize := bucketed.certificate.offsets_size
+    have hi : i.1 < nBuckets := by
+      have hi' := i.2
+      omega
+    exact bucketed.certificate.offsets_nondecreasing ⟨i.1, by omega⟩
+      ⟨i.1 + 1, by omega⟩ (Nat.le_succ _)
+  · intro i
+    have hsize := bucketed.certificate.offsets_size
+    exact bucketed.certificate.offsets_bound ⟨i.1, by omega⟩
+
+/-- The gathered values and certified CSR offsets viewed as a ragged tensor. -/
+def toRagged (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Ragged X n where
+  values := bucketed.gather xs
+  offsets := bucketed.offsets
+  valid := bucketed.offsets_valid_for_ragged
+
+/-- The ragged segment index corresponding to a bucket index. -/
+def raggedBucket (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
+    (bucket : Fin nBuckets) : Fin (bucketed.toRagged xs).segmentCount :=
+  ⟨bucket.1, by
+    simp [toRagged, Ragged.segmentCount, bucketed.certificate.offsets_size]⟩
+
+/-- Every position in a bucket's ragged CSR segment has that bucket's source key. -/
+theorem toRagged_segment_key (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
+    (bucket : Fin nBuckets) (position : Fin n)
+    (h : (bucketed.toRagged xs).start (bucketed.raggedBucket xs bucket) ≤ position.1 ∧
+      position.1 < (bucketed.toRagged xs).finish (bucketed.raggedBucket xs bucket)) :
+    (bucketed.keys.get! (bucketed.permutation.get! position.1).toNat).toNat = bucket.1 := by
+  simpa [toRagged, raggedBucket, Ragged.start, Ragged.finish] using
+    (bucketed.offset_span_iff bucket position).mp h
 
 end Bucketed
 

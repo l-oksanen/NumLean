@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Bucket
+public import NumLean.Interfaces.HasFlatRepr.Prod
 import Mathlib.Tactic
 
 @[expose] public section
@@ -8,6 +9,8 @@ import Mathlib.Tactic
 open NumLean NumLean.Tensor
 
 namespace NumLean.Tests.Bucket
+
+instance : HasDefaultFlatRepr Nat (Vector Nat) where
 
 def keys : USizeArray := USizeArray.mk #[1, 0, 1, 2, 1]
 def permutation : USizeArray := USizeArray.mk #[1, 0, 2, 4, 3]
@@ -49,6 +52,13 @@ def valid : Bucketed 3 5 where
   offsets := offsets
   certificate := validCertificate
 
+def values : Tensor Nat (Fin 5) := ⟨#v[10, 20, 30, 40, 50]⟩
+
+example : (valid.gather values)[(0 : Fin 5)] = values[valid.sourceMap.get 0] := by
+  exact valid.gather_access values 0
+
+example : (valid.toRagged values).offsets = valid.offsets := rfl
+
 example : (Bucketed.mk? 3 5 keys permutation inverse offsets).isSome := by
   simp [Bucketed.mk?, validCertificate]
 
@@ -85,6 +95,7 @@ def repeatedKeys : USizeArray := USizeArray.mk #[1, 0, 1, 0]
 def emptyBucketKeys : USizeArray := USizeArray.mk #[1, 1]
 def emptyKeys : USizeArray := USizeArray.mk #[]
 def invalidKeys : USizeArray := USizeArray.mk #[0, 2]
+def repeatedValues : Tensor Nat (Fin 4) := ⟨#v[10, 20, 30, 40]⟩
 
 def stableBucketChecks : Bool :=
   match Tensor.bucket? 2 repeatedKeys with
@@ -131,6 +142,23 @@ def bucketKernelChecks : Bool :=
   stableBucketChecks && emptyBucketChecks && emptyInputChecks &&
     !(Tensor.bucket? 2 invalidKeys).isSome
 
+def gatheredBucketChecks : Bool :=
+  match Tensor.bucket? 2 repeatedKeys with
+  | some bucketed =>
+    let gathered := bucketed.gather repeatedValues
+    let ragged := bucketed.toRagged repeatedValues
+    gathered[(0 : Fin 4)] == 20 && gathered[(1 : Fin 4)] == 40 &&
+      gathered[(2 : Fin 4)] == 10 && gathered[(3 : Fin 4)] == 30 &&
+      ragged.start (bucketed.raggedBucket repeatedValues 0) == 0 &&
+      ragged.finish (bucketed.raggedBucket repeatedValues 0) == 2 &&
+      ragged.start (bucketed.raggedBucket repeatedValues 1) == 2 &&
+      ragged.finish (bucketed.raggedBucket repeatedValues 1) == 4 &&
+      (bucketed.keys.get! (bucketed.permutation.get! 0).toNat).toNat == 0 &&
+      (bucketed.keys.get! (bucketed.permutation.get! 1).toNat).toNat == 0 &&
+      (bucketed.keys.get! (bucketed.permutation.get! 2).toNat).toNat == 1 &&
+      (bucketed.keys.get! (bucketed.permutation.get! 3).toNat).toNat == 1
+  | none => false
+
 def run : IO Unit := do
   unless checkedBucketPasses do
     throw <| IO.userError "packed Bucketed validator test failed"
@@ -142,5 +170,7 @@ def run : IO Unit := do
     throw <| IO.userError "packed empty-input bucketing test failed"
   unless !(Tensor.bucket? 2 invalidKeys).isSome do
     throw <| IO.userError "packed invalid-key bucketing test failed"
+  unless gatheredBucketChecks do
+    throw <| IO.userError "packed bucket gather and CSR segment test failed"
 
 end NumLean.Tests.Bucket
