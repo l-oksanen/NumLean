@@ -122,21 +122,40 @@ Exit criterion: arrays whose sizes are only known at runtime can be created,
 converted to and from `Tensor`, and passed to kernels written against
 `Tensor`; ragged per-segment access has bounds proofs; tests; everything builds.
 
-## Phase 4: Sorting, bucketing and scatter-add
+## Phase 4: Sorting, bucketing and scatter-add [done]
 
-1. Use bounded stable counting bucketing for integer keys (for example a box
-   or Morton index), returning packed permutation and inverse tables, proved
-   mutually inverse and stable within each key. The operation rejects keys
-   outside the supplied bucket range and produces packed CSR offsets.
-2. Accumulation through a non-injective destination layout (scatter-add,
-   segmented sum). The existing operations require injective destinations;
-   add the accumulating variant with its specification (each destination gets
-   the sum of the values mapped to it) and state the summation order used for
-   Float.
-3. Gather through a packed lookup-source map. `Tensor.Layout` deliberately
-   remains affine (offset/stride) for tensor kernels, so an arbitrary bucket
-   permutation is represented by `Tensor.LookupMap`, not by a `Layout`.
-4. Tests, including repeated keys, empty buckets and an empty input.
+1. [done] Bounded stable counting bucketing (`Tensor.Bucketed`) accepts
+   packed `USizeArray` keys and returns a packed stable permutation, its
+   inverse, a `LookupMap` source map, and checked CSR offsets. Its certificate
+   proves the tables mutually inverse, sortedness, stability, per-key spans,
+   and offset correctness; out-of-range keys and malformed offset tables are
+   rejected. Construction is a stack-safe O(n + nBuckets) counted checker,
+   including million-key runtime inputs. `USizeArray.iota` and
+   `LookupMap.identity` require proved byte-capacity bounds. `USizeArray.replicate`
+   instead accepts unrestricted `Nat`; its native allocation checks
+   representability and byte overflow, and panics on overflow.
+2. [done] `Tensor.scatterAdd` permits non-injective destination layouts. Its
+   independent specification is an ordered fold over source indices selected
+   by each destination, fixing Float's rounding order; it agrees with the
+   `Vector` model and, for commutative addition, with the initial value plus
+   the finite sum of contributions. Packed Float64 and Complex64 kernels
+   implement this operation, including rank-zero scalar layouts.
+3. [done] `Tensor.gather` uses the generic packed `VectorType.copyGather`
+   kernel and its representation law, so it works for Float64 and Complex64.
+   `Tensor.Layout` remains affine: arbitrary bucket permutations are carried
+   by `Tensor.LookupMap`, and `Bucketed.gather` uses its source map.
+   `Bucketed.toRagged` exposes the certified CSR segments, with gathered
+   access and segment/key correspondence laws.
+4. [done] Tests cover repeated keys, empty buckets, malformed offsets, empty
+   inputs, packed lookup/gather for Float64 and Complex64, rank-zero
+   scatter-add, and the packed Float bucket-to-gather-to-CSR-to-scatter-add
+   pipeline (including zero-stride destinations). The pipeline verifies
+   gathered order and per-bucket sums `[6, 0, 9, 0]`.
+
+`LookupMap` is the non-affine indirection boundary; layouts remain suitable
+for affine tensor kernels. Runtime Float/Complex operations have packed-storage
+refinement and executable coverage, while the lawful scatter specification is
+provided by the `Vector` model rather than an exact Float arithmetic law.
 
 Exit criterion: particles given by keys can be bucketed into CSR segments
 with a proved permutation, and per-particle values can be gathered and
