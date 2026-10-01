@@ -56,6 +56,11 @@ theorem cast_tensorShapeSize_roundtrip {n m : Nat} (h : n = m) (data : Ks (n * n
   cases h
   rfl
 
+theorem cast_tensorShapeSize_roundtrip_symm {n m : Nat} (h : n = m) (data : Ks (m * nX)) :
+    h ▸ (h.symm ▸ data) = data := by
+  cases h
+  rfl
+
 /-- Forget a statically known tensor index while retaining its packed storage unchanged. -/
 def toNDArray {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape]
     (xs : Tensor X I) : NDArray X :=
@@ -107,11 +112,82 @@ theorem NDArray.toTensor?_eq_none_of_shape_ne {r : Rank} {shape shape' : Shape r
     ({ rank := r, shape := shape', data } : NDArray X).toTensor? (I := I) = none := by
   simp [NDArray.toTensor?, h]
 
+/-- Converting runtime metadata which exactly matches a tensor shape succeeds, without changing
+the packed payload. -/
+theorem NDArray.toTensor?_mk_self {r : Rank} {shape : Shape r}
+    [TensorIndexType I nI r shape] (data : Ks (shape.numel * nX)) :
+    ({ rank := r, shape, data } : NDArray X).toTensor? (I := I) =
+      some { data := (tensorShapeSize (I := I)).symm ▸ data } := by
+  unfold NDArray.toTensor?
+  simp only [↓reduceDIte]
+
+/-- A successful checked conversion preserves both the runtime metadata and packed payload. -/
+theorem NDArray.toNDArray_of_toTensor?_eq_some {r : Rank} {shape : Shape r}
+    [TensorIndexType I nI r shape] (xs : NDArray X) (t : Tensor X I)
+    (h : xs.toTensor? (I := I) = some t) :
+    t.toNDArray = xs := by
+  rcases xs with ⟨runtimeRank, runtimeShape, data⟩
+  ·
+    unfold NDArray.toTensor? at h
+    dsimp at h
+    by_cases hr : runtimeRank = r
+    · rename_i hr
+      rw [dif_pos hr] at h
+      cases hr
+      dsimp at h
+      by_cases hs : runtimeShape = shape
+      ·
+        rw [dif_pos hs] at h
+        cases hs
+        dsimp at h
+        have ht := Option.some.inj h
+        subst t
+        unfold toNDArray
+        simp only [NDArray.mk.injEq]
+        constructor
+        · trivial
+        constructor
+        · rfl
+        · exact heq_of_eq
+            (cast_tensorShapeSize_roundtrip_symm (tensorShapeSize (I := I)) data)
+      · rw [dif_neg hs] at h
+        cases h
+    · rw [dif_neg hr] at h
+      cases h
+
 theorem NDArray.withTensor_eq_some {r : Rank} (xs : NDArray X) (shape : Shape r)
     (k : Tensor X (indexTypeOfShape shape) → α) (tensor : Tensor X (indexTypeOfShape shape))
     (h : xs.toTensor? (I := indexTypeOfShape shape) = some tensor) :
     xs.withTensor shape k = some (k tensor) := by
   simp [NDArray.withTensor, h]
+
+/-- A successful runtime-shape continuation receives a tensor with exactly the `NDArray`'s
+metadata and packed payload. -/
+theorem NDArray.withTensor_eq_some_data {r : Rank} (xs : NDArray X) (shape : Shape r)
+    (k : Tensor X (indexTypeOfShape shape) → α) (y : α)
+    (h : xs.withTensor shape k = some y) :
+    ∃ t, t.toNDArray = xs ∧ y = k t := by
+  unfold NDArray.withTensor at h
+  cases ht : xs.toTensor? (I := indexTypeOfShape shape) with
+  | none => simp [ht] at h
+  | some t =>
+      simp only [ht, Option.map_some, Option.some.injEq] at h
+      exact ⟨t, NDArray.toNDArray_of_toTensor?_eq_some xs t ht, h.symm⟩
+
+/-- A runtime-shape continuation is present precisely when the checked conversion succeeds. -/
+theorem NDArray.withTensor_isSome_iff {r : Rank} (xs : NDArray X) (shape : Shape r)
+    (k : Tensor X (indexTypeOfShape shape) → α) :
+    (xs.withTensor shape k).isSome ↔
+      ∃ t : Tensor X (indexTypeOfShape shape), t.toNDArray = xs := by
+  constructor
+  · intro h
+    unfold NDArray.withTensor at h
+    cases ht : xs.toTensor? (I := indexTypeOfShape shape) with
+    | none => simp [ht] at h
+    | some t =>
+        exact ⟨t, NDArray.toNDArray_of_toTensor?_eq_some xs t ht⟩
+  · rintro ⟨t, ht⟩
+    simp [NDArray.withTensor, ← ht, toTensor?_toNDArray]
 
 theorem NDArray.withTensor_toNDArray {r : Rank} {shape : Shape r}
     (xs : Tensor X (indexTypeOfShape shape))

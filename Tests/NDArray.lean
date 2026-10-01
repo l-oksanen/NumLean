@@ -30,6 +30,34 @@ example : (runtimeVector 2).bind (fun xs => xs.toTensor? (I := Fin 2)) = some (v
   unfold runtimeVector
   simp [Tensor.NDArray.mk?, Tensor.NDArray.toTensor?, vector]
 
+/-- The data law also applies to arrays constructed from runtime packed storage, rather than
+only to arrays originating from a `Tensor`. -/
+example (n : Nat) (xs : Tensor.NDArray Real) (hxs : runtimeVector n = some xs) :
+    (∃ t : Tensor Real (Fin n), t.toNDArray = xs ∧ n = t.size) ∧
+      (xs.withTensor h(n) (fun t => t.size)).isSome := by
+  unfold runtimeVector at hxs
+  simp [Tensor.NDArray.mk?, vector] at hxs
+  have hkernel : xs.withTensor h(n) (fun t => t.size) = some n := by
+    rw [← hxs]
+    let ys : Tensor.NDArray Real :=
+      { rank := hp(•), shape := h(n), data := (vector n).data }
+    let t : Tensor Real (Fin n) :=
+      { data := (Tensor.tensorShapeSize (I := Fin n)).symm ▸ (vector n).data }
+    have ht :
+        ys.toTensor? (I := Fin n) = some t := by
+      simpa [t] using
+        (Tensor.NDArray.toTensor?_mk_self (X := Real) (I := Fin n) (vector n).data)
+    calc
+      ys.withTensor h(n) (fun t => t.size) = some ((fun t => t.size) t) :=
+        Tensor.NDArray.withTensor_eq_some _ h(n) (fun t => t.size) t ht
+      _ = some n := by simp [Tensor.size]
+  have hdata :=
+    Tensor.NDArray.withTensor_eq_some_data xs h(n) (fun t => t.size) n hkernel
+  constructor
+  · exact hdata
+  · rw [Tensor.NDArray.withTensor_isSome_iff]
+    exact ⟨hdata.choose, hdata.choose_spec.1⟩
+
 example : Tensor.NDArray.mk? (X := Real) hp(•) h(2) (vector 1).data = none := by
   apply Tensor.NDArray.mk?_eq_none
   decide
