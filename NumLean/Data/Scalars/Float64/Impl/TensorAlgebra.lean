@@ -13,6 +13,42 @@ set_option backward.do.legacy false
 
 open Tensor VectorType
 
+/-- Packed ordered scatter-add.  The recursive loops visit the outer logical axes before the
+inner ones, matching `for_all i in 0...shape` and therefore fixing Float rounding order. -/
+unsafe def tensorScatterAddImplRec {r} (dim : Nat) (shape : Vector USize r)
+    (src : FloatArray) (srcOff : USize) (srcStrides : Vector USize r)
+    (dst : FloatArray) (dstOff : USize) (dstStrides : Vector USize r) :
+    FloatArray := Id.run do
+  let mut dst := dst
+  if r = 0 then
+    dst := dst.uset dstOff (dst.uget dstOff lcProof + src.uget srcOff lcProof) lcProof
+  else if dim < r then
+    let size := shape[dim]!
+    let srcStride := srcStrides[dim]!
+    let dstStride := dstStrides[dim]!
+    if dim < r - 1 then
+      for_all i in 0...size do
+        dst := tensorScatterAddImplRec (dim + 1) shape
+          src (srcOff + i * srcStride) srcStrides
+          dst (dstOff + i * dstStride) dstStrides
+    else if dim == r - 1 then
+      for_all i in 0...size do
+        let srcIdx := srcOff + i * srcStride
+        let dstIdx := dstOff + i * dstStride
+        dst := dst.uset dstIdx (dst.uget dstIdx lcProof + src.uget srcIdx lcProof) lcProof
+  return dst
+
+unsafe def tensorScatterAddImpl {r} {m n : Nat} {shape : Shape r}
+    (src : Float64Vector n) (srcMap : Layout shape h(n))
+    (dst : Float64Vector m) (dstMap : Layout shape h(m)) : Float64Vector m :=
+  let shape := shape.toVector.map (·.toUSize)
+  let srcOff := srcMap.offset.toScalar.toUSize
+  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstOff := dstMap.offset.toScalar.toUSize
+  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let data := tensorScatterAddImplRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides
+  ⟨data, lcProof⟩
+
 unsafe def tensorSumImplRec {r} (dim : Nat) (shape : Vector USize r)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r) (acc : Float) :
     Float := Id.run do

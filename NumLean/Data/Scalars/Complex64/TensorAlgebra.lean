@@ -3,6 +3,7 @@ module
 public import NumLean.Data.Scalars.Complex64.VectorType
 public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interfaces.TensorScatter
 public import NumLean.Data.Scalars.Complex64.Impl.TensorAlgebra
 
 @[expose] public section
@@ -13,6 +14,17 @@ namespace Complex64Vector
 set_option backward.do.legacy false
 
 open Tensor VectorType
+
+/-- Ordered scatter-add through arbitrary layouts.  Repeated destinations are updated in logical
+`for_all i in 0...shape` traversal order; Float-backed Complex storage has no lawful instance. -/
+@[implemented_by tensorScatterAddImpl]
+def tensorScatterAdd {r} {m n : Nat} {shape : Shape r}
+    (src : Complex64Vector n) (srcMap : Layout shape h(n))
+    (dst : Complex64Vector m) (dstMap : Layout shape h(m)) : Complex64Vector m := Id.run do
+  let mut dst := dst
+  for_all i in 0...shape do
+    dst := set dst (dstMap i) (get dst (dstMap i) + get src (srcMap i))
+  return dst
 
 @[implemented_by tensorSumImpl]
 def tensorSum {r} {n : Nat} {shape : Shape r}
@@ -125,6 +137,9 @@ instance : TensorRingOps Complex64Vector Complex64 where
   tensorGemv := tensorGemv
   tensorGer := tensorGer
   tensorGemm := tensorGemm
+
+instance : TensorScatterAddOps Complex64Vector Complex64 where
+  tensorScatterAdd := tensorScatterAdd
 
 end Complex64Vector
 end NumLean

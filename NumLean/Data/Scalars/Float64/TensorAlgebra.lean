@@ -3,6 +3,7 @@ module
 public import NumLean.Data.Scalars.Float64.TensorType
 public import NumLean.Data.Scalars.Float64.Algebra
 public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interfaces.TensorScatter
 public import NumLean.Data.Scalars.Float64.Impl.TensorAlgebra
 
 @[expose] public section
@@ -13,6 +14,20 @@ namespace Float64Vector
 set_option backward.do.legacy false
 
 open Tensor VectorType
+
+/-- Ordered scatter-add through arbitrary layouts.
+
+Repeated destinations are updated left-to-right in `for_all i in 0...shape` logical-layout
+traversal order.  This order is observable for `Float`, so Float-backed storage deliberately has
+no `LawfulTensorScatterAddOps` instance. -/
+@[implemented_by tensorScatterAddImpl]
+def tensorScatterAdd {r} {m n : Nat} {shape : Shape r}
+    (src : Float64Vector n) (srcMap : Layout shape h(n))
+    (dst : Float64Vector m) (dstMap : Layout shape h(m)) : Float64Vector m := Id.run do
+  let mut dst := dst
+  for_all i in 0...shape do
+    dst[dstMap i] := dst[dstMap i] + src[srcMap i]
+  return dst
 
 @[implemented_by tensorSumImpl]
 def tensorSum {r} {n : Nat} {shape : Shape r}
@@ -124,6 +139,9 @@ instance : TensorRingOps Float64Vector Float where
   tensorGemv := tensorGemv
   tensorGer := tensorGer
   tensorGemm := tensorGemm
+
+instance : TensorScatterAddOps Float64Vector Float where
+  tensorScatterAdd := tensorScatterAdd
 
 end Float64Vector
 end NumLean

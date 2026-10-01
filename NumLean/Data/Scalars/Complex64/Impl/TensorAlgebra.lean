@@ -16,6 +16,47 @@ open Tensor VectorType
 @[inline]
 unsafe def pairIndex (i : USize) : USize := 2 * i
 
+/-- Packed ordered scatter-add.  Traversal is outer-to-inner logical-layout order. -/
+unsafe def tensorScatterAddImplRec {r} (dim : Nat) (shape : Vector USize r)
+    (src : FloatArray) (srcOff : USize) (srcStrides : Vector USize r)
+    (dst : FloatArray) (dstOff : USize) (dstStrides : Vector USize r) :
+    FloatArray := Id.run do
+  let mut dst := dst
+  if r = 0 then
+    let srcIdx := pairIndex srcOff
+    let dstIdx := pairIndex dstOff
+    dst := dst.uset dstIdx (dst.uget dstIdx lcProof + src.uget srcIdx lcProof) lcProof
+    dst := dst.uset (dstIdx + 1)
+      (dst.uget (dstIdx + 1) lcProof + src.uget (srcIdx + 1) lcProof) lcProof
+  else if dim < r then
+    let size := shape[dim]!
+    let srcStride := srcStrides[dim]!
+    let dstStride := dstStrides[dim]!
+    if dim < r - 1 then
+      for_all i in 0...size do
+        dst := tensorScatterAddImplRec (dim + 1) shape
+          src (srcOff + i * srcStride) srcStrides
+          dst (dstOff + i * dstStride) dstStrides
+    else if dim == r - 1 then
+      for_all i in 0...size do
+        let srcIdx := pairIndex (srcOff + i * srcStride)
+        let dstIdx := pairIndex (dstOff + i * dstStride)
+        dst := dst.uset dstIdx (dst.uget dstIdx lcProof + src.uget srcIdx lcProof) lcProof
+        dst := dst.uset (dstIdx + 1)
+          (dst.uget (dstIdx + 1) lcProof + src.uget (srcIdx + 1) lcProof) lcProof
+  return dst
+
+unsafe def tensorScatterAddImpl {r} {m n : Nat} {shape : Shape r}
+    (src : Complex64Vector n) (srcMap : Layout shape h(n))
+    (dst : Complex64Vector m) (dstMap : Layout shape h(m)) : Complex64Vector m :=
+  let shape := shape.toVector.map (·.toUSize)
+  let srcOff := srcMap.offset.toScalar.toUSize
+  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstOff := dstMap.offset.toScalar.toUSize
+  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let data := tensorScatterAddImplRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides
+  ⟨data, lcProof⟩
+
 unsafe def tensorSumImplRec {r} (dim : Nat) (shape : Vector USize r)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r) (acc : Complex64) :
     Complex64 := Id.run do
