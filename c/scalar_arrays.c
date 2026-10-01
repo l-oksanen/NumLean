@@ -97,6 +97,17 @@ DEFINE_SCALAR_ARRAY(int32, int32_t, sizeof(int32_t), 0, lean_box_uint32, lean_un
 DEFINE_SCALAR_ARRAY(int64, int64_t, sizeof(int64_t), 0, lean_box_uint64, lean_unbox_uint64)
 DEFINE_SCALAR_ARRAY(usize, size_t, sizeof(size_t), 0, lean_box_usize, lean_unbox_usize)
 
+LEAN_EXPORT lean_obj_res lean_usize_array_replicate(b_lean_obj_arg n_arg, size_t x) {
+    size_t n = lean_usize_of_nat(n_arg);
+    size_t byte_count = n * sizeof(size_t);
+    lean_obj_res r = lean_alloc_sarray(1, byte_count, byte_count);
+    size_t *out = (size_t*)lean_sarray_cptr(r);
+    for (size_t i = 0; i < n; ++i) {
+        out[i] = x;
+    }
+    return r;
+}
+
 LEAN_EXPORT lean_obj_res lean_float32_array_replicate(size_t n, float x) {
     size_t byte_count = n * sizeof(float);
     lean_obj_res r = lean_alloc_sarray(1, byte_count, byte_count);

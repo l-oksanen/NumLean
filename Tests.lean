@@ -43,4 +43,5 @@ def main : IO Unit := do
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.ScalarRoundingEval.run
+  NumLean.Tests.ScalarArrays.run
   IO.println "tests done!"

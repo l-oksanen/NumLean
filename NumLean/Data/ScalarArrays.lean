@@ -158,9 +158,21 @@ instance : EmptyCollection USizeArray where emptyCollection := empty
 def push : USizeArray → USize → USizeArray
   | ⟨data⟩, x => ⟨data.push x⟩
 
+/-- A packed array containing `n` copies of `x`.
+
+The native implementation allocates scalar-array storage and fills it directly. -/
+@[extern "lean_usize_array_replicate"]
+def replicate (n : @& Nat) (x : USize) : USizeArray where
+  data := Array.replicate n x
+
 @[extern "lean_usize_array_size", tagged_return]
 def size : (@& USizeArray) → Nat
   | ⟨data⟩ => data.size
+
+@[simp]
+theorem size_replicate (n : Nat) (x : USize) :
+    (replicate n x).size = n := by
+  simp [replicate, size]
 
 @[simp]
 def usize (xs : @& USizeArray) : USize :=
@@ -173,6 +185,11 @@ def uget : (xs : @& USizeArray) → (i : USize) → i.toNat < xs.size → USize
 @[extern "lean_usize_array_fget"]
 def get : (xs : @& USizeArray) → (i : @& Nat) → (h : i < xs.size := by get_elem_tactic) → USize
   | ⟨data⟩, i, h => data[i]
+
+@[simp]
+theorem get_replicate (n i : Nat) (x : USize) (h : i < (replicate n x).size) :
+    (replicate n x).get i h = x := by
+  simp [replicate, get]
 
 @[extern "lean_usize_array_get"]
 def get! : (@& USizeArray) → (@& Nat) → USize
