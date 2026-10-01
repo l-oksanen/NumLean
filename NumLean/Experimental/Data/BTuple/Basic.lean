@@ -296,7 +296,8 @@ This is the tuple-level analogue of the canonical map `W → V ⊕ W`. -/
 
 @[simp] theorem map_id_fun {α : Type u} {p : Profile} (x : BTuple α p) :
     map (fun a => a) x = x := by
-  simpa only [id_eq] using (map_id x)
+  change map id x = x
+  exact map_id x
 
 @[simp] theorem toList_leaf {α : Type u} (a : α) : toList (.leaf a) = [a] := rfl
 

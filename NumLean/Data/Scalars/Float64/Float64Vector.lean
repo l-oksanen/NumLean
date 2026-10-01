@@ -24,20 +24,19 @@ instance {n : Nat} : GetElem (Float64Vector n) Nat Float fun _ i => i < n where
 instance {n : Nat} : SetElem (Float64Vector n) Nat Float fun _ i => i < n where
   setElem xs i x h := {
     data := xs.data.set i x (by simp_all[xs.2])
-    size_data := by have ⟨xs,h⟩ := xs; simp[FloatArray.size, FloatArray.set]; exact h
+    size_data := by simpa using xs.size_data
   }
   setElem_valid := by simp
 
 instance {n : Nat} : LawfulSetElem (Float64Vector n) Nat where
   getElem_setElem_eq := by
-    intros
-    simp only [FloatArray.set, FloatArray.get, getElem]
-    simp
+    intros xs i x h
+    change (xs.data.set i x _).get i _ = x
+    exact FloatArray.get_set_eq xs.data i x _
   getElem_setElem_neq := by
-    intros xs _ _ _ _ _ h
-    have ⟨⟨xs⟩,_⟩ := xs
-    simp only [FloatArray.set, FloatArray.get, getElem]; simp
-    rw [Array.getElem_set_ne _ _ h]
+    intros xs i j x hi hj h
+    change (xs.data.set i x _).get j _ = xs.data.get j _
+    exact FloatArray.get_set_ne xs.data x _ _ h.symm
 
 @[inline]
 def emptyWithCapacity (c : Nat) : Float64Vector 0 :=

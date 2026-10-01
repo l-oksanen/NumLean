@@ -168,7 +168,9 @@ theorem rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : rowMajorUnflatten shape i <ₑ shape := by
   induction shape generalizing i with
   | unit => simp [rowMajorUnflatten]
-  | leaf n => simpa [rowMajorUnflatten] using hi
+  | leaf n =>
+      change i < n
+      simpa [HTuple.numel] using hi
   | prod l r hl hr =>
       have hprodpos : 0 < l.numel * r.numel := by
         exact Nat.lt_of_le_of_lt (Nat.zero_le i) (by simpa [HTuple.numel] using hi)
@@ -183,7 +185,9 @@ theorem colMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : colMajorUnflatten shape i <ₑ shape := by
   induction shape generalizing i with
   | unit => simp [colMajorUnflatten]
-  | leaf n => simpa [colMajorUnflatten] using hi
+  | leaf n =>
+      change i < n
+      simpa [HTuple.numel] using hi
   | prod l r hl hr =>
       have hprodpos : 0 < l.numel * r.numel := by
         exact Nat.lt_of_le_of_lt (Nat.zero_le i) (by simpa [HTuple.numel] using hi)

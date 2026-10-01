@@ -40,8 +40,12 @@ theorem ofVector_get_re {n : Nat} (xs : Vector Complex32 n) (i : Nat)
     (h : 2 * i < (ofVector xs).data.size) :
     (ofVector xs).data[2 * i]'h =
       (xs[i]'(by rw [show (ofVector xs).data.size = 2 * n from (ofVector xs).size_eq] at h; omega)).re := by
-  change (Array.ofFn (fun j : Fin (2 * n) =>
-      if j.val % 2 = 0 then (xs[j.val / 2]'(by omega)).re else (xs[j.val / 2]'(by omega)).im))[2 * i] = _
+  change 2 * i < (Array.ofFn (fun j : Fin (2 * n) =>
+      if j.val % 2 = 0 then (xs[j.val / 2]'(by omega)).re else
+        (xs[j.val / 2]'(by omega)).im)).size at h
+  change getElem (Array.ofFn (fun j : Fin (2 * n) =>
+      if j.val % 2 = 0 then (xs[j.val / 2]'(by omega)).re else
+        (xs[j.val / 2]'(by omega)).im)) (2 * i) h = _
   rw [Array.getElem_ofFn]
   simp
 
@@ -51,8 +55,12 @@ theorem ofVector_get_im {n : Nat} (xs : Vector Complex32 n) (i : Nat)
     (ofVector xs).data[2 * i + 1]'h =
       (xs[i]'(by rw [show (ofVector xs).data.size = 2 * n from (ofVector xs).size_eq] at h; omega)).im := by
   have hodd : (2 * i + 1) % 2 ≠ 0 := by omega
-  change (Array.ofFn (fun j : Fin (2 * n) =>
-      if j.val % 2 = 0 then (xs[j.val / 2]'(by omega)).re else (xs[j.val / 2]'(by omega)).im))[2 * i + 1] = _
+  change 2 * i + 1 < (Array.ofFn (fun j : Fin (2 * n) =>
+      if j.val % 2 = 0 then (xs[j.val / 2]'(by omega)).re else
+        (xs[j.val / 2]'(by omega)).im)).size at h
+  change getElem (Array.ofFn (fun j : Fin (2 * n) =>
+      if j.val % 2 = 0 then (xs[j.val / 2]'(by omega)).re else
+        (xs[j.val / 2]'(by omega)).im)) (2 * i + 1) h = _
   rw [Array.getElem_ofFn]
   have hdiv : (2 * i + 1) / 2 = i := by omega
   simp [hdiv]

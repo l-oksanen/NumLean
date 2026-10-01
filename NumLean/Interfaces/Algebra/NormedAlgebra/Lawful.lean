@@ -46,21 +46,27 @@ instance (priority := 50) instLawfulNormedAlgebraOpsOfNormedAlgebra {K : Type u}
   smul_add := smul_add
   add_smul := add_smul
   algebraMap_zero := by
-    simpa only [instNormedAlgebraOpsOfNormedAlgebra] using map_zero (algebraMap K A)
+    change (algebraMap K A) 0 = 0
+    exact map_zero (algebraMap K A)
   algebraMap_one := by
-    simpa only [instNormedAlgebraOpsOfNormedAlgebra] using map_one (algebraMap K A)
+    change (algebraMap K A) 1 = 1
+    exact map_one (algebraMap K A)
   algebraMap_add := by
     intro r s
-    simpa only [instNormedAlgebraOpsOfNormedAlgebra] using map_add (algebraMap K A) r s
+    change (algebraMap K A) (r + s) = (algebraMap K A) r + (algebraMap K A) s
+    exact map_add (algebraMap K A) r s
   algebraMap_mul := by
     intro r s
-    simpa only [instNormedAlgebraOpsOfNormedAlgebra] using map_mul (algebraMap K A) r s
+    change (algebraMap K A) (r * s) = (algebraMap K A) r * (algebraMap K A) s
+    exact map_mul (algebraMap K A) r s
   smul_def := by
     intro r x
-    simpa only [instNormedAlgebraOpsOfNormedAlgebra] using inst.smul_def' r x
+    change r • x = (algebraMap K A) r * x
+    exact inst.smul_def' r x
   smul_commutes := by
     intro r x
-    simpa only [instNormedAlgebraOpsOfNormedAlgebra] using inst.commutes' r x
+    change (algebraMap K A) r * x = x * (algebraMap K A) r
+    exact inst.commutes' r x
   norm_smul_le := inst.norm_smul_le
 
 example {K : Type u} {A : Type v} [instK : NormedField K] [instA : NormedCommRing A]

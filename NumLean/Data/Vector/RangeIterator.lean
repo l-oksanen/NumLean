@@ -26,7 +26,6 @@ open Std Std.PRange Std.Iterators
   apply Vector.ext
   intro i hi
   simp [tail, cons]
-  rfl
 
 /-- Pointwise membership for half-open vector ranges. -/
 @[inline] def Valid {α : Type u} [LE α] [LT α] : {n : Nat} →

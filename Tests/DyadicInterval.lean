@@ -72,13 +72,6 @@ theorem sqrt2_bound_3 : (1414 / 1000 : Rat) ≤ √(2 : ℝ) ∧ √(2 : ℝ) �
         grind }
   have hstart : (√(2 : ℝ)) ∈ (⟨some 1, some 2⟩ : DyadicInterval (some 53)) := by
     simp
-    rw [Real.sqrt_le_iff]
-    constructor
-    · simpa [Dyadic.toReal_zero] using
-        Dyadic.toReal_le_toReal (show (0 : Dyadic) ≤ 2 by decide)
-    · have h2 : ((2 : Dyadic) : ℝ) = (2 : ℝ) := Dyadic.toReal_natCast 2
-      rw [h2]
-      norm_num
   have hroot : sqrtFun (√(2 : ℝ)) = 0 := by
     unfold sqrtFun
     rw [Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
@@ -126,13 +119,6 @@ theorem sqrt2_bound_15 :
         grind }
   have hstart : (√(2 : ℝ)) ∈ (⟨some 1, some 2⟩ : DyadicInterval (some 53)) := by
     simp
-    rw [Real.sqrt_le_iff]
-    constructor
-    · simpa [Dyadic.toReal_zero] using
-        Dyadic.toReal_le_toReal (show (0 : Dyadic) ≤ 2 by decide)
-    · have h2 : ((2 : Dyadic) : ℝ) = (2 : ℝ) := Dyadic.toReal_natCast 2
-      rw [h2]
-      norm_num
   have hroot : sqrtFun (√(2 : ℝ)) = 0 := by
     unfold sqrtFun
     rw [Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)]

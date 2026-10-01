@@ -112,7 +112,6 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
           have hy' : getElem (step ys i) k (hvalid (step ys i) k) = getElem ys k (hvalid ys k) := by
             simpa [step] using hy
           exact hx'.trans ((hagree k hk).trans hy'.symm))
-  change (fun xs j => getElem xs j (hvalid xs j)) ((NumLean.entries range).foldl step init) j = _
   rw [hfold]
   by_cases h : j ∈ Set.range (fun i : {i' // i' ∈ range} => imap i.1 i.2)
   · let idx := Classical.choose h
@@ -134,12 +133,7 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
           decide (a ∈ (fun j => {i : {i' // i' ∈ range} | imap i.1 i.2 = j}) j)) =
           [idx] := by
       simpa using hfilter
-    have hfolded := congrArg
-      (fun xs => (fun ys j => getElem ys j (hvalid ys j)) (List.foldl step init xs) j) hfilter'
-    change (fun xs => (fun ys j => getElem ys j (hvalid ys j)) (List.foldl step init xs) j)
-      ((NumLean.entries range).filter fun a =>
-        decide (a ∈ (fun j => {i : {i' // i' ∈ range} | imap i.1 i.2 = j}) j)) = _
-    rw [hfolded]
+    rw [hfilter']
     have hset := LawfulSetElem.getElem_setElem_eq init j
       (f idx.1 idx.2 (getElem init j (hvalid init j))) (hvalid init j)
     simpa [step, h, hidx, idx] using hset
@@ -156,12 +150,7 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
           decide (a ∈ (fun j => {i : {i' // i' ∈ range} | imap i.1 i.2 = j}) j)) =
           [] := by
       simpa using hfilter
-    have hfolded := congrArg
-      (fun xs => (fun ys j => getElem ys j (hvalid ys j)) (List.foldl step init xs) j) hfilter'
-    change (fun xs => (fun ys j => getElem ys j (hvalid ys j)) (List.foldl step init xs) j)
-      ((NumLean.entries range).filter fun a =>
-        decide (a ∈ (fun j => {i : {i' // i' ∈ range} | imap i.1 i.2 = j}) j)) = _
-    rw [hfolded]
+    rw [hfilter']
     simp [h]
 
 theorem foldl_guarded_eq_filterMap {α β : Type u} (xs : List α) (init : β)
@@ -219,7 +208,7 @@ theorem fold_ext {α ρ ι n} [m : Membership ι ρ] [FoldEntries ρ ι m] [Fold
       (entries := NumLean.entries range)
       (init := init)
       (step := step)
-      (read := fun xs (j : Fin n) => xs[j])
+      (read := fun xs (j : Fin n) => xs[j.1]'j.2)
       (deps := fun j : Fin n => {j})
       (affectors := fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1})
       (i := ⟨j, hj⟩)
@@ -228,7 +217,7 @@ theorem fold_ext {α ρ ι n} [m : Membership ι ρ] [FoldEntries ρ ι m] [Fold
         intro k hk idx hidx xs
         simp only [Set.mem_singleton_iff] at hk
         subst k
-        simp only [Set.mem_setOf_eq] at hidx
+        simp only [Set.mem_ofPred_eq] at hidx
         change (step xs idx)[j] = xs[j]'hj
         simp [step, hidx])
       (by
@@ -247,11 +236,9 @@ theorem fold_ext {α ρ ι n} [m : Membership ι ρ] [FoldEntries ρ ι m] [Fold
         · dsimp [step]
           have hread : xs[j] = ys[j] := hagree ⟨j, hj⟩ (by simp)
           simp [hidx, hread])
-  change (fun xs (j : Fin n) => xs[j])
-      ((NumLean.entries range).foldl step init) ⟨j, hj⟩ = _
   rw [hfoldFin]
   · by_cases h : j ∈ Set.range (fun i : {i' // i' ∈ range} => imap i.1 i.2)
-    · haveI : Nonempty {i' // i' ∈ range} := by
+    · have : Nonempty {i' // i' ∈ range} := by
         rcases h with ⟨i, _⟩
         exact ⟨i⟩
       let idx := invFun (fun i : {i' // i' ∈ range} => imap i.1 i.2) j
@@ -271,11 +258,9 @@ theorem fold_ext {α ρ ι n} [m : Membership ι ρ] [FoldEntries ρ ι m] [Fold
           have hbidx : imap b.1 b.2 = j := hbmem
           apply himap'
           simp [hbidx, hij]
-      change (fun xs (j : Fin n) => xs[j])
-        (((NumLean.entries range).filter fun idx' =>
+      change getElem (((NumLean.entries range).filter fun idx' =>
           @decide (idx' ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩))
-            (Classical.propDecidable _)).foldl step init)
-        ⟨j, hj⟩ = _
+            (Classical.propDecidable _)).foldl step init) j _ = _
       rw [hfilter]
       simp only [List.foldl_cons, List.foldl_nil]
       simp [step, hij, h, idx]
@@ -289,11 +274,9 @@ theorem fold_ext {α ρ ι n} [m : Membership ι ρ] [FoldEntries ρ ι m] [Fold
         have hmem : idx ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩) :=
           @of_decide_eq_true _ (Classical.propDecidable _) hidx.2
         exact h ⟨idx, hmem⟩
-      change (fun xs (j : Fin n) => xs[j])
-        (((NumLean.entries range).filter fun idx =>
+      change getElem (((NumLean.entries range).filter fun idx =>
           @decide (idx ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩))
-            (Classical.propDecidable _)).foldl step init)
-        ⟨j, hj⟩ = _
+            (Classical.propDecidable _)).foldl step init) j _ = _
       rw [hfilter]
       simp only [List.foldl_nil]
       simp [h]

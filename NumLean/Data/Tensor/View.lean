@@ -38,8 +38,8 @@ An inline vertions of the above would be:
 -/
 structure View (X : Type u) (J : Type v) (I : Type w)
     {Ks K nX} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
-    {nJ jrank jshape} [TensorIndexType J nJ jrank jshape]
-    {nI irank ishape} [TensorIndexType I nI irank ishape] where
+    {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape] where
   data : Tensor X I
   layout : Layout jshape ishape
 
@@ -55,15 +55,15 @@ of the view map `J → I` guarantees us that the every `j : J` corresponds to on
 thus avoiding any ambiguity if that wans't the case. -/
 structure InjectiveView (X : Type u) (J : Type v) (I : Type w)
     {Ks K nX} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
-    {nJ jrank jshape} [TensorIndexType J nJ jrank jshape]
-    {nI irank ishape} [TensorIndexType I nI irank ishape]
+    {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
   extends View X J I where
   injective : layout.Injective
 
 structure BijectiveView (X : Type u) (J : Type v) (I : Type w)
     {Ks K nX} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
-    {nJ jrank jshape} [TensorIndexType J nJ jrank jshape]
-    {nI irank ishape} [TensorIndexType I nI irank ishape]
+    {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
   extends InjectiveView X J I where
   bijective : layout.Bijective
 
@@ -93,9 +93,9 @@ section BasicOperations
 variable
     {R : Type} {Rs} [VectorType Rs R] [RingOps R] [TensorRingOps Rs R]
     {X : Type*} {nX} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
-    {I : Type*} {nI irank ishape} [TensorIndexType I nI irank ishape]
-    {J : Type*} {nJ jrank jshape} [TensorIndexType J nJ jrank jshape]
-    {K : Type*} {nK krank kshape} [TensorIndexType K nK krank kshape]
+    {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
+    {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {K : Type*} {nK krank kshape} [IndexType K nK] [TensorIndexType K nK krank kshape]
 
 instance : Coe (InjectiveView X J I) (View X J I) := ⟨fun x => x.toView⟩
 instance : Coe (BijectiveView X J I) (InjectiveView X J I) := ⟨fun x => x.toInjectiveView⟩
@@ -178,7 +178,7 @@ def _root_.NumLean.Tensor.toView (x : Tensor X I) : BijectiveView X I I where
 
 def _root_.NumLean.Tensor.mkView (x : Tensor X I)
     {r} {shape : Shape r} (layout : Layout shape ishape)
-    {J} [IndexTypeOfShape shape J] [TensorIndexType J nJ r shape] :
+    {J} [IndexType J nJ] [IndexTypeOfShape shape J] [TensorIndexType J nJ r shape] :
     View X J I where
   data := x
   layout := layout
@@ -282,15 +282,15 @@ end BasicOperations
 variable
     {R : Type} {Rs} [VectorType Rs R] [RingOps R] [TensorRingOps Rs R] [TensorType Rs]
     {X : Type*} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs 1]
-    {I : Type*} {nI irank ishape} [TensorIndexType I nI irank ishape]
-    {J : Type*} {nJ jrank jshape} [TensorIndexType J nJ jrank jshape]
-    {K : Type*} {nK krank kshape} [TensorIndexType K nK krank kshape]
+    {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
+    {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {K : Type*} {nK krank kshape} [IndexType K nK] [TensorIndexType K nK krank kshape]
 
-    {IX : Type*} {nIX ixrank ixshape} [TensorIndexType IX nIX ixrank ixshape]
-    {IA : Type*} {nIA iarank iashape} [TensorIndexType IA nIA iarank iashape]
-    {IY : Type*} {nIY iyrank iyshape} [TensorIndexType IY nIY iyrank iyshape]
-    {IB : Type*} {nIB ibrank ibshape} [TensorIndexType IB nIB ibrank ibshape]
-    {IC : Type*} {nIC icrank icshape} [TensorIndexType IC nIC icrank icshape]
+    {IX : Type*} {nIX ixrank ixshape} [IndexType IX nIX] [TensorIndexType IX nIX ixrank ixshape]
+    {IA : Type*} {nIA iarank iashape} [IndexType IA nIA] [TensorIndexType IA nIA iarank iashape]
+    {IY : Type*} {nIY iyrank iyshape} [IndexType IY nIY] [TensorIndexType IY nIY iyrank iyshape]
+    {IB : Type*} {nIB ibrank ibshape} [IndexType IB nIB] [TensorIndexType IB nIB ibrank ibshape]
+    {IC : Type*} {nIC icrank icshape} [IndexType IC nIC] [TensorIndexType IC nIC icrank icshape]
 
 
 

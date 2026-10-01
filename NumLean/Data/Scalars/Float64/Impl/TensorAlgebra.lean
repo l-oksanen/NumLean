@@ -15,13 +15,14 @@ open Tensor VectorType
 
 /-- Packed ordered scatter-add.  The recursive loops visit the outer logical axes before the
 inner ones, matching `for_all i in 0...shape` and therefore fixing Float rounding order. -/
-unsafe def tensorScatterAddImplRec {r} (dim : Nat) (shape : Vector USize r)
+unsafe def tensorScatterAddImplRec {r m} (dim : Nat) (shape : Vector USize r)
     (src : FloatArray) (srcOff : USize) (srcStrides : Vector USize r)
-    (dst : FloatArray) (dstOff : USize) (dstStrides : Vector USize r) :
-    FloatArray := Id.run do
+    (dst : Float64Vector m) (dstOff : USize) (dstStrides : Vector USize r) :
+    Float64Vector m := Id.run do
   let mut dst := dst
   if r = 0 then
-    dst := dst.uset dstOff (dst.uget dstOff lcProof + src.uget srcOff lcProof) lcProof
+    dst := ⟨dst.data.uset dstOff (dst.data.uget dstOff lcProof + src.uget srcOff lcProof) lcProof,
+      (FloatArray.size_uset ..).trans dst.size_data⟩
   else if dim < r then
     let size := shape[dim]!
     let srcStride := srcStrides[dim]!
@@ -35,7 +36,8 @@ unsafe def tensorScatterAddImplRec {r} (dim : Nat) (shape : Vector USize r)
       for_all i in 0...size do
         let srcIdx := srcOff + i * srcStride
         let dstIdx := dstOff + i * dstStride
-        dst := dst.uset dstIdx (dst.uget dstIdx lcProof + src.uget srcIdx lcProof) lcProof
+        dst := ⟨dst.data.uset dstIdx (dst.data.uget dstIdx lcProof + src.uget srcIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans dst.size_data⟩
   return dst
 
 unsafe def tensorScatterAddImpl {r} {m n : Nat} {shape : Shape r}
@@ -46,8 +48,7 @@ unsafe def tensorScatterAddImpl {r} {m n : Nat} {shape : Shape r}
   let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
   let dstOff := dstMap.offset.toScalar.toUSize
   let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
-  let data := tensorScatterAddImplRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides
-  ⟨data, lcProof⟩
+  tensorScatterAddImplRec 0 shape src.data srcOff srcStrides dst dstOff dstStrides
 
 unsafe def tensorSumImplRec {r} (dim : Nat) (shape : Vector USize r)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r) (acc : Float) :
@@ -71,10 +72,10 @@ unsafe def tensorSumImpl {r} {n : Nat} {shape : Shape r}
   let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
   tensorSumImplRec 0 shape xs.data xOff xStrides 0
 
-unsafe def tensorAxpyImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Float)
+unsafe def tensorAxpyImplRec {r m} (dim : Nat) (shape : Vector USize r) (a : Float)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r)
-    (ys : FloatArray) (yOff : USize) (yStrides : Vector USize r) :
-    FloatArray := Id.run do
+    (ys : Float64Vector m) (yOff : USize) (yStrides : Vector USize r) :
+    Float64Vector m := Id.run do
   let mut ys := ys
   if dim < r then
     let size := shape[dim]!
@@ -89,7 +90,8 @@ unsafe def tensorAxpyImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Float
       for_all i in 0...size do
         let xIdx := xOff + i * xStride
         let yIdx := yOff + i * yStride
-        ys := ys.uset yIdx (ys.uget yIdx lcProof + a * xs.uget xIdx lcProof) lcProof
+        ys := ⟨ys.data.uset yIdx (ys.data.uget yIdx lcProof + a * xs.uget xIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans ys.size_data⟩
   return ys
 
 unsafe def tensorAxpyImpl {r} {m n : Nat} {shape : Shape r} (a : Float)
@@ -101,8 +103,7 @@ unsafe def tensorAxpyImpl {r} {m n : Nat} {shape : Shape r} (a : Float)
   let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
   let yOff := ymap.offset.toScalar.toUSize
   let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
-  let data := tensorAxpyImplRec 0 shape a xs.data xOff xStrides ys.data yOff yStrides
-  ⟨data, lcProof⟩
+  tensorAxpyImplRec 0 shape a xs.data xOff xStrides ys yOff yStrides
 
 -- todo: this is not good implementation we can't use tensorAxpyImplRec but have to implement
 --       brand new tensorAxpySelfImplRec
@@ -114,12 +115,11 @@ unsafe def tensorAxpySelfImpl {r} {n : Nat} {shape : Shape r} (a : Float)
   let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
   let dstOff := dstMap.offset.toScalar.toUSize
   let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
-  let data := tensorAxpyImplRec 0 shape a data.data srcOff srcStrides data.data dstOff dstStrides
-  ⟨data, lcProof⟩
+  tensorAxpyImplRec 0 shape a data.data srcOff srcStrides data dstOff dstStrides
 
-unsafe def tensorScalImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Float)
-    (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r) :
-    FloatArray := Id.run do
+unsafe def tensorScalImplRec {r n} (dim : Nat) (shape : Vector USize r) (a : Float)
+    (xs : Float64Vector n) (xOff : USize) (xStrides : Vector USize r) :
+    Float64Vector n := Id.run do
   let mut xs := xs
   if dim < r then
     let size := shape[dim]!
@@ -130,7 +130,8 @@ unsafe def tensorScalImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Float
     else if dim == r - 1 then
       for_all i in 0...size do
         let xIdx := xOff + i * xStride
-        xs := xs.uset xIdx (a * xs.uget xIdx lcProof) lcProof
+        xs := ⟨xs.data.uset xIdx (a * xs.data.uget xIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans xs.size_data⟩
   return xs
 
 unsafe def tensorScalImpl {r} {n : Nat} {shape : Shape r} (a : Float)
@@ -139,8 +140,7 @@ unsafe def tensorScalImpl {r} {n : Nat} {shape : Shape r} (a : Float)
   let shape := shape.toVector.map (·.toUSize)
   let xOff := xmap.offset.toScalar.toUSize
   let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
-  let data := tensorScalImplRec 0 shape a xs.data xOff xStrides
-  ⟨data, lcProof⟩
+  tensorScalImplRec 0 shape a xs xOff xStrides
 
 unsafe def tensorDotImplRec {r} (dim : Nat) (shape : Vector USize r)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r)
@@ -171,10 +171,10 @@ unsafe def tensorDotImpl {r} {m n : Nat} {shape : Shape r}
   let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
   tensorDotImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides 0
 
-unsafe def tensorMulImplRec {r} (dim : Nat) (shape : Vector USize r)
+unsafe def tensorMulImplRec {r m} (dim : Nat) (shape : Vector USize r)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r)
-    (ys : FloatArray) (yOff : USize) (yStrides : Vector USize r) :
-    FloatArray := Id.run do
+    (ys : Float64Vector m) (yOff : USize) (yStrides : Vector USize r) :
+    Float64Vector m := Id.run do
   let mut ys := ys
   if dim < r then
     let size := shape[dim]!
@@ -189,7 +189,8 @@ unsafe def tensorMulImplRec {r} (dim : Nat) (shape : Vector USize r)
       for_all i in 0...size do
         let xIdx := xOff + i * xStride
         let yIdx := yOff + i * yStride
-        ys := ys.uset yIdx (ys.uget yIdx lcProof * xs.uget xIdx lcProof) lcProof
+        ys := ⟨ys.data.uset yIdx (ys.data.uget yIdx lcProof * xs.uget xIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans ys.size_data⟩
   return ys
 
 unsafe def tensorMulImpl {r} {m n : Nat} {shape : Shape r}
@@ -201,15 +202,14 @@ unsafe def tensorMulImpl {r} {m n : Nat} {shape : Shape r}
   let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
   let yOff := ymap.offset.toScalar.toUSize
   let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
-  let data := tensorMulImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides
-  ⟨data, lcProof⟩
+  tensorMulImplRec 0 shape xs.data xOff xStrides ys yOff yStrides
 
-unsafe def tensorGemvRowsImplRec {rr rc} (dim : Nat)
+unsafe def tensorGemvRowsImplRec {rr rc yn} (dim : Nat)
     (rows : Vector USize rr) (cols : Vector USize rc) (alpha beta : Float)
     (A : FloatArray) (aOff : USize) (aRowStrides : Vector USize rr) (aColStrides : Vector USize rc)
     (x : FloatArray) (xOff : USize) (xStrides : Vector USize rc)
-    (y : FloatArray) (yOff : USize) (yStrides : Vector USize rr) :
-    FloatArray := Id.run do
+    (y : Float64Vector yn) (yOff : USize) (yStrides : Vector USize rr) :
+    Float64Vector yn := Id.run do
   let mut y := y
   if dim < rr then
     let size := rows[dim]!
@@ -226,7 +226,8 @@ unsafe def tensorGemvRowsImplRec {rr rc} (dim : Nat)
         let aBase := aOff + i * aRowStride
         let yIdx := yOff + i * yStride
         let acc := tensorDotImplRec 0 cols A aBase aColStrides x xOff xStrides 0
-        y := y.uset yIdx (alpha * acc + beta * y.uget yIdx lcProof) lcProof
+        y := ⟨y.data.uset yIdx (alpha * acc + beta * y.data.uget yIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans y.size_data⟩
   return y
 
 unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
@@ -244,16 +245,15 @@ unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {col
   let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
   let yOff := ymap.offset.toScalar.toUSize
   let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
-  let data := tensorGemvRowsImplRec 0 rows cols alpha beta
+  tensorGemvRowsImplRec 0 rows cols alpha beta
     A.data aOff aRowStrides aColStrides
     x.data xOff xStrides
-    y.data yOff yStrides
-  ⟨data, lcProof⟩
+    y yOff yStrides
 
-unsafe def tensorGerColsImplRec {rc} (dim : Nat) (cols : Vector USize rc) (alpha xVal : Float)
+unsafe def tensorGerColsImplRec {rc an} (dim : Nat) (cols : Vector USize rc) (alpha xVal : Float)
     (y : FloatArray) (yOff : USize) (yStrides : Vector USize rc)
-    (A : FloatArray) (aOff : USize) (aColStrides : Vector USize rc) :
-    FloatArray := Id.run do
+    (A : Float64Vector an) (aOff : USize) (aColStrides : Vector USize rc) :
+    Float64Vector an := Id.run do
   let mut A := A
   if dim < rc then
     let size := cols[dim]!
@@ -268,15 +268,16 @@ unsafe def tensorGerColsImplRec {rc} (dim : Nat) (cols : Vector USize rc) (alpha
       for_all j in 0...size do
         let yIdx := yOff + j * yStride
         let aIdx := aOff + j * aColStride
-        A := A.uset aIdx (A.uget aIdx lcProof + alpha * xVal * y.uget yIdx lcProof) lcProof
+        A := ⟨A.data.uset aIdx (A.data.uget aIdx lcProof + alpha * xVal * y.uget yIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans A.size_data⟩
   return A
 
-unsafe def tensorGerRowsImplRec {rr rc} (dim : Nat)
+unsafe def tensorGerRowsImplRec {rr rc an} (dim : Nat)
     (rows : Vector USize rr) (cols : Vector USize rc) (alpha : Float)
     (x : FloatArray) (xOff : USize) (xStrides : Vector USize rr)
     (y : FloatArray) (yOff : USize) (yStrides : Vector USize rc)
-    (A : FloatArray) (aOff : USize) (aRowStrides : Vector USize rr) (aColStrides : Vector USize rc) :
-    FloatArray := Id.run do
+    (A : Float64Vector an) (aOff : USize) (aRowStrides : Vector USize rr) (aColStrides : Vector USize rc) :
+    Float64Vector an := Id.run do
   let mut A := A
   if dim < rr then
     let size := rows[dim]!
@@ -311,18 +312,17 @@ unsafe def tensorGerImpl {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols
   let aOff := amap.offset.toScalar.toUSize
   let aRowStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
   let aColStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
-  let data := tensorGerRowsImplRec 0 rows cols alpha
+  tensorGerRowsImplRec 0 rows cols alpha
     x.data xOff xStrides
     y.data yOff yStrides
-    A.data aOff aRowStrides aColStrides
-  ⟨data, lcProof⟩
+    A aOff aRowStrides aColStrides
 
-unsafe def tensorGemmJsImplRec {rj rk} (dim : Nat)
+unsafe def tensorGemmJsImplRec {rj rk cn} (dim : Nat)
     (js : Vector USize rj) (ks : Vector USize rk) (alpha beta : Float)
     (A : FloatArray) (aOff : USize) (aKStrides : Vector USize rk)
     (B : FloatArray) (bOff : USize) (bJStrides : Vector USize rj) (bKStrides : Vector USize rk)
-    (C : FloatArray) (cOff : USize) (cJStrides : Vector USize rj) :
-    FloatArray := Id.run do
+    (C : Float64Vector cn) (cOff : USize) (cJStrides : Vector USize rj) :
+    Float64Vector cn := Id.run do
   let mut C := C
   if dim < rj then
     let size := js[dim]!
@@ -339,15 +339,16 @@ unsafe def tensorGemmJsImplRec {rj rk} (dim : Nat)
         let bBase := bOff + j * bJStride
         let cIdx := cOff + j * cJStride
         let acc := tensorDotImplRec 0 ks A aOff aKStrides B bBase bKStrides 0
-        C := C.uset cIdx (alpha * acc + beta * C.uget cIdx lcProof) lcProof
+        C := ⟨C.data.uset cIdx (alpha * acc + beta * C.data.uget cIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans C.size_data⟩
   return C
 
-unsafe def tensorGemmIsImplRec {ri rj rk} (dim : Nat)
+unsafe def tensorGemmIsImplRec {ri rj rk cn} (dim : Nat)
     (is : Vector USize ri) (js : Vector USize rj) (ks : Vector USize rk) (alpha beta : Float)
     (A : FloatArray) (aOff : USize) (aIStrides : Vector USize ri) (aKStrides : Vector USize rk)
     (B : FloatArray) (bOff : USize) (bJStrides : Vector USize rj) (bKStrides : Vector USize rk)
-    (C : FloatArray) (cOff : USize) (cIStrides : Vector USize ri) (cJStrides : Vector USize rj) :
-    FloatArray := Id.run do
+    (C : Float64Vector cn) (cOff : USize) (cIStrides : Vector USize ri) (cJStrides : Vector USize rj) :
+    Float64Vector cn := Id.run do
   let mut C := C
   if dim < ri then
     let size := is[dim]!
@@ -386,11 +387,10 @@ unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
   let cOff := cmap.offset.toScalar.toUSize
   let cIStrides := cmap.stride.fst.toVector.map (·.toScalar.toUSize)
   let cJStrides := cmap.stride.snd.toVector.map (·.toScalar.toUSize)
-  let data := tensorGemmIsImplRec 0 is js ks alpha beta
+  tensorGemmIsImplRec 0 is js ks alpha beta
     A.data aOff aIStrides aKStrides
     B.data bOff bJStrides bKStrides
-    C.data cOff cIStrides cJStrides
-  ⟨data, lcProof⟩
+    C cOff cIStrides cJStrides
 
 end Float64Vector
 end NumLean

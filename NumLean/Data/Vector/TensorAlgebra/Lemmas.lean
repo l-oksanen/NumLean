@@ -16,7 +16,9 @@ theorem tensorSum_eq_sum [AddCommMonoid K] {n : Nat} {r : Rank} {shape : Shape r
     tensorSum xs xmap
     =
     ∑ i ∈ (NumLean.entries (0...shape)).toFinset, xs[xmap i] := by
-  simpa [tensorSum] using
+  rw [tensorSum]
+  change Fold.fold (0...shape) 0 (fun i _hi acc => acc + xs[xmap i]) = _
+  simpa using
     (Fold.fold_eq_sum
       (range := ((0 : Shape r)...shape))
       (f := fun i _hi => xs[xmap i])
@@ -84,7 +86,9 @@ theorem tensorDot_eq_sum [AddCommMonoid K] [Mul K] {m n : Nat} {r : Rank}
     tensorDot xs xmap ys ymap
     =
     ∑ i ∈ (NumLean.entries (0...shape)).toFinset, xs[xmap i] * ys[ymap i] := by
-  simpa [tensorDot] using
+  rw [tensorDot]
+  change Fold.fold (0...shape) 0 (fun i _hi acc => acc + xs[xmap i] * ys[ymap i]) = _
+  simpa using
     (Fold.fold_eq_sum
       (range := ((0 : Shape r)...shape))
       (f := fun i _hi => xs[xmap i] * ys[ymap i])
@@ -180,7 +184,7 @@ theorem getElem_tensorGemv [CommRing K] {an xn yn : Nat}
   · simp [tensorGemv, hymap, h]
 
 
-def getElem_tensorGemv' [CommRing K] {an xn yn : Nat}
+theorem getElem_tensorGemv' [CommRing K] {an xn yn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (alpha beta : K)
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
@@ -203,7 +207,7 @@ def getElem_tensorGemv' [CommRing K] {an xn yn : Nat}
       y[idx] := by
   rw [getElem_tensorGemv]
   by_cases h : idx ∈ ymap.rangeNat
-  · simp only [h, dif_pos]
+  · simp only [h, dite_eq_left]
     cases ymap.rangeNatInv idx h with
     | mk i hi =>
       rw [FinHTuple.sum_zeroRange_eq_fin]
@@ -226,10 +230,10 @@ theorem getElem_tensorGer [Add K] [Mul K] {an xn yn : Nat}
       A[idx] + alpha *
         getElem x (xmap i : Nat) (by
           apply xmap.eval_toScalar_lt
-          simpa only [HTuple.elementwiseLT_prod] using hij |>.1) *
+          exact hij.1) *
         getElem y (ymap j : Nat) (by
           apply ymap.eval_toScalar_lt
-          simpa only [HTuple.elementwiseLT_prod] using hij |>.2)
+          exact hij.2)
     else
       A[idx]
     := by
@@ -259,13 +263,13 @@ theorem getElem_tensorGemm [CommRing K]  {an bn cn : Nat}
                  getElem A (amap (i.prod k) : Nat) (by
                    apply amap.eval_toScalar_lt
                    rw [HTuple.elementwiseLT_prod]
-                   exact ⟨(by simpa only [HTuple.elementwiseLT_prod] using hij |>.1),
+                   exact ⟨hij.1,
                      (HTuple.Range.mem_iff_le_lt.mp hk).2⟩) *
                  getElem B (bmap (k.prod j) : Nat) (by
                    apply bmap.eval_toScalar_lt
                    rw [HTuple.elementwiseLT_prod]
                    exact ⟨(HTuple.Range.mem_iff_le_lt.mp hk).2,
-                     (by simpa only [HTuple.elementwiseLT_prod] using hij |>.2)⟩))
+                     hij.2⟩))
       +
       beta * C[idx]
     else
@@ -296,18 +300,18 @@ theorem getElem_tensorGemm' [CommRing K] {an bn cn : Nat}
         getElem A (amap (i.prod k.val) : Nat) (by
           apply amap.eval_toScalar_lt
           rw [HTuple.elementwiseLT_prod]
-          exact ⟨(by simpa only [HTuple.elementwiseLT_prod] using hij |>.1), k.isLt⟩) *
+          exact ⟨hij.1, k.isLt⟩) *
         getElem B (bmap (k.val.prod j) : Nat) (by
           apply bmap.eval_toScalar_lt
           rw [HTuple.elementwiseLT_prod]
-          exact ⟨k.isLt, (by simpa only [HTuple.elementwiseLT_prod] using hij |>.2)⟩))
+          exact ⟨k.isLt, hij.2⟩))
       +
       beta * C[idx]
     else
       C[idx] := by
   rw [getElem_tensorGemm]
   by_cases h : idx ∈ cmap.rangeNat
-  · simp only [h, dif_pos]
+  · simp only [h, dite_eq_left]
     cases cmap.rangeNatInv idx h with
     | mk ij hij =>
       cases ij with

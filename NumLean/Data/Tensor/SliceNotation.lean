@@ -129,6 +129,26 @@ meta partial def shapeTreeOfIndexType? (profile : HTuple.Profile) (I : Expr) : T
           | _, _ => return none
       return none
 
+meta partial def canonicalShapeTreeOfIndexType? (I : Expr) : TermElabM (Option (HTuple.Profile × ShapeTree)) := do
+  let I ← whnf (← instantiateMVars I)
+  if I.isConstOf ``Unit then
+    return some (.unit, .unit)
+  let (fn, args) := I.getAppFnArgs
+  if fn == ``Fin then
+    if _h : 0 < args.size then
+      let dim := args.back!
+      return some (.leaf, .leaf (← Term.exprToSyntax dim) (← natLitValue? dim))
+  if fn == ``Prod then
+    if _h : 2 ≤ args.size then
+      let leftExpr := args[args.size - 2]!
+      let rightExpr := args[args.size - 1]!
+      match ← canonicalShapeTreeOfIndexType? leftExpr,
+          ← canonicalShapeTreeOfIndexType? rightExpr with
+      | some (leftProfile, left), some (rightProfile, right) =>
+          return some (.prod leftProfile rightProfile, .prod left right)
+      | _, _ => pure ()
+  return none
+
 meta def sourceShapeTreeOf (profile : HTuple.Profile) (I _shape : Expr) : TermElabM ShapeTree := do
   match ← shapeTreeOfIndexType? profile I with
   | some tree => pure tree
@@ -348,17 +368,22 @@ meta def elabTensorSliceNotation : TermElab := fun stx expectedType? => do
       let xExpr ← elabTerm x none
       let some (_X, I) ← tensorType? (← inferType xExpr)
         | throwErrorAt x "tensor slice notation expects a `Tensor`, got{indentExpr (← inferType xExpr)}"
-      let nI ← mkFreshExprMVar (mkConst ``Nat)
-      let rank ← mkFreshExprMVar (mkConst ``HTuple.Profile)
-      let shapeType := mkAppN (mkConst ``HTuple [0]) #[mkConst ``Nat, rank]
-      let shape ← mkFreshExprMVar shapeType
-      let cls ← mkAppM ``TensorIndexType #[I, nI, rank, shape]
-      let _ ← synthInstance cls
-      let rank ← instantiateMVars rank
-      let shape ← instantiateMVars shape
-      let rankVal ← elabKnownRank rank
-      let sourceShapeTerm ← Term.exprToSyntax shape
-      let sourceShapeTree ← sourceShapeTreeOf rankVal I shape
+      let (rankVal, sourceShapeTree, sourceShapeTerm) ←
+        match ← canonicalShapeTreeOfIndexType? I with
+        | some (rankVal, sourceShapeTree) =>
+            pure (rankVal, sourceShapeTree, ← liftMacroM sourceShapeTree.toTerm)
+        | none => do
+            let nI ← mkFreshExprMVar (mkConst ``Nat)
+            let indexCls ← mkAppM ``IndexType #[I, nI]
+            let _ ← synthInstance indexCls
+            let cls ← mkAppM ``TensorIndexType #[I, nI]
+            let _ ← synthInstance cls
+            let clsArgs := cls.getAppArgs
+            let rank ← instantiateMVars clsArgs[2]!
+            let shape ← instantiateMVars clsArgs[3]!
+            let rankVal ← elabKnownRank rank
+            let sourceShapeTree ← sourceShapeTreeOf rankVal I shape
+            pure (rankVal, sourceShapeTree, ← Term.exprToSyntax shape)
       let topAxis ← liftMacroM <| mkTopAxis axes.getElems
       let built ← liftMacroM <| buildSlice rankVal sourceShapeTree topAxis
       let layoutStx ← liftMacroM <|

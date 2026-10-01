@@ -13,7 +13,8 @@ namespace Tests.TupleOrderNotation
 open NumLean
 
 example : (HTuple.leaf 0 : HTuple Nat .leaf) <ˡ HTuple.leaf 1 := by
-  sorry
+  change ([0] : List Nat) < [1]
+  decide
 
 example : (HTuple.leaf 0 : HTuple Nat .leaf) ≤ˡ HTuple.leaf 0 := by
   left
@@ -21,7 +22,8 @@ example : (HTuple.leaf 0 : HTuple Nat .leaf) ≤ˡ HTuple.leaf 0 := by
 
 example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) <ₗ
     HTuple.prod (HTuple.leaf 0) (HTuple.leaf 2) := by
-  sorry
+  change ([1, 0] : List Nat) < [2, 0]
+  decide
 
 example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) ≤ₗ
     HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) := by
@@ -30,21 +32,27 @@ example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Prof
 
 example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) <ₑ
     HTuple.prod (HTuple.leaf 1) (HTuple.leaf 2) := by
-  sorry
+  simp
 
 example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) ≤ₑ
     HTuple.prod (HTuple.leaf 0) (HTuple.leaf 2) := by
-  sorry
+  simp
 
 example : (hl(0, 1) : HPTuple Nat hlp(•, •)) <ˡ hl(0, 2) := by
-  sorry
+  change NumLean.List.lexLT
+    ((hl(0, 1) : HPTuple Nat hlp(•, •)).toList)
+    ((hl(0, 2) : HPTuple Nat hlp(•, •)).toList)
+  simp [NumLean.List.lexLT]
 
 example : (hl(0, 1) : HPTuple Nat hlp(•, •)) ≤ˡ hl(0, 1) := by
   left
   rfl
 
 example : (hl(0, 1) : HPTuple Nat hlp(•, •)) <ₗ hl(0, 2) := by
-  sorry
+  change NumLean.List.colexLT
+    ((hl(0, 1) : HPTuple Nat hlp(•, •)).toList)
+    ((hl(0, 2) : HPTuple Nat hlp(•, •)).toList)
+  simp [NumLean.List.colexLT, NumLean.List.lexLT]
 
 example : (hl(0, 1) : HPTuple Nat hlp(•, •)) ≤ₗ hl(0, 1) := by
   left

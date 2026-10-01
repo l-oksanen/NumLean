@@ -163,7 +163,7 @@ meta def inferForAllFastControlInfoNested : ControlInfoHandler := fun stx => do
     let mut defs := #[]
     for x in loopMutVars do
       let defn ← getLocalDeclFromUserName x.getId
-      Term.addTermInfo' x defn.toExpr
+      Term.addTermInfo' x.ident defn.toExpr
       discard <| Term.ensureHasType (mkSort (mi.u.succ)) defn.type
       defs := defs.push defn.toExpr
     return defs
@@ -238,7 +238,7 @@ meta def inferForAllFastControlInfoNested : ControlInfoHandler := fun stx => do
     let mut defs := #[]
     for x in loopMutVars do
       let defn ← getLocalDeclFromUserName x.getId
-      Term.addTermInfo' x defn.toExpr
+      Term.addTermInfo' x.ident defn.toExpr
       discard <| Term.ensureHasType (mkSort (mi.u.succ)) defn.type
       defs := defs.push defn.toExpr
     return defs

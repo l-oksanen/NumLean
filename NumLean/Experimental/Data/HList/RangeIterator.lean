@@ -323,9 +323,13 @@ attribute [inline, specialize] ForInProfile.forInProfileRangeStep
       let inner ← ForInProfile.forInProfileRangeStep rTail acc fun idxTail hTail acc =>
         f (HPTuple.cons idxHead idxTail) (by
           have hHead' : Valid r.lower.head.val r.upper.head.val (HPTuple.cons idxHead idxTail).head.val := by
-            simpa using hHead
+            rw [HPTuple.head_cons]
+            change Valid rHead.lower.val rHead.upper.val idxHead.val at hHead
+            simpa [rHead] using hHead
           have hTail' : Valid r.lower.tail.val r.upper.tail.val (HPTuple.cons idxHead idxTail).tail.val := by
-            simpa using hTail
+            rw [HPTuple.tail_cons]
+            change Valid rTail.lower.val rTail.upper.val idxTail.val at hTail
+            simpa [rTail] using hTail
           exact valid_node_cons (lo := r.lower) (hi := r.upper)
             (idx := HPTuple.cons idxHead idxTail) hHead' hTail') acc
       match inner with

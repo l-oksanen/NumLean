@@ -58,12 +58,12 @@ def mk? (values : Tensor X (Fin nValues)) (offsets : USizeArray) : Option (Ragge
 theorem mk?_eq_some (values : Tensor X (Fin nValues)) (offsets : USizeArray)
     (h : OffsetsValid nValues offsets) :
     mk? values offsets = some { values, offsets, valid := h } := by
-  simp only [mk?, dif_pos h]
+  simp only [mk?, dite_eq_left h]
 
 @[simp]
 theorem mk?_eq_none (values : Tensor X (Fin nValues)) (offsets : USizeArray)
     (h : ¬ OffsetsValid nValues offsets) : mk? values offsets = none := by
-  simp only [mk?, dif_neg h]
+  simp only [mk?, dite_eq_right h]
 
 /-- The number of CSR segments, one fewer than the number of boundaries. -/
 def segmentCount (xs : Ragged X nValues) : Nat := xs.offsets.size - 1
@@ -119,9 +119,11 @@ theorem segmentIndex_in_range (xs : Ragged X nValues) (i : Fin xs.segmentCount)
     xs.start i ≤ (xs.segmentIndex i j).1 ∧ (xs.segmentIndex i j).1 < xs.finish i := by
   constructor
   · simp [segmentIndex]
-  · rw [show xs.finish i = xs.start i + (xs.finish i - xs.start i) by
-      exact (Nat.add_sub_of_le (xs.start_le_end i)).symm]
-    simp [segmentIndex]
+  · change xs.start i + j.1 < xs.finish i
+    calc
+      xs.start i + j.1 < xs.start i + (xs.finish i - xs.start i) :=
+        Nat.add_lt_add_left j.2 _
+      _ = xs.finish i := Nat.add_sub_of_le (xs.start_le_end i)
 
 /-- A zero-copy contiguous view of one CSR segment. -/
 def segment (xs : Ragged X nValues) (i : Fin xs.segmentCount) :

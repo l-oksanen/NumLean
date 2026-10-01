@@ -83,51 +83,104 @@ theorem getElem_neg [CommRing K] [Neg X] [SMul K X]
   simp [- get_tensorScal, HasFlatRepr.LawfulSMul.getComp_smul, HasFlatRepr.LawfulNeg.getComp_neg, neg_def]
 
 
+@[simp]
+theorem nsmul_eq_smul [CommRing K] [TensorRingOps Ks K]
+    (n : Nat) (x : Tensor X I) :
+    Interfaces.Algebra.AddMonoidOps.nsmul n x = (n : K) • x := rfl
+
+@[simp]
+theorem zsmul_eq_smul [CommRing K] [TensorRingOps Ks K]
+    (n : Int) (x : Tensor X I) :
+    Interfaces.Algebra.AddGroupOps.zsmul n x = (n : K) • x := rfl
+
+
+instance instLawfulModuleOps
+    [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
+    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    LawfulModuleOps K (Tensor X I) where
+  mul_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, mul_smul]
+  one_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, one_smul]
+  smul_zero := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_zero, smul_zero]
+  smul_add := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_add, smul_add]
+  add_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_add, add_smul]
+  zero_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_zero, zero_smul]
+
+
+instance instLawfulAddMonoidOps
+    [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
+    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    @Interfaces.Algebra.LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
+  add_assoc := by intros; apply Tensor.ext; intro; simp only [getElem_add, add_assoc]
+  zero_add := by intros; apply Tensor.ext; intro; simp only [getElem_add, getElem_zero, zero_add]
+  add_zero := by intros; apply Tensor.ext; intro; simp only [getElem_add, getElem_zero, add_zero]
+  nsmul_zero := by
+    intro x
+    rw [nsmul_eq_smul]
+    apply Tensor.ext
+    intro i
+    simp
+  nsmul_succ := by
+    intro n x
+    rw [nsmul_eq_smul, nsmul_eq_smul]
+    apply Tensor.ext
+    intro i
+    simp only [getElem_smul, getElem_add, Nat.cast_add, Nat.cast_one, add_smul, one_smul]
+  add_comm := by intros; apply Tensor.ext; intro; simp only [getElem_add, add_comm]
+
+
 instance instAddMonoid
     [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    AddCommMonoid (Tensor X I) where
-  add_assoc := by intros; ext; simp [add_assoc]
-  zero_add := by intros; ext; simp
-  add_zero := by intros; ext; simp
-  nsmul := Interfaces.Algebra.AddMonoidOps.nsmul
-  nsmul_zero := by
+    AddCommMonoid (Tensor X I) := Interfaces.Algebra.instAddCommMonoidOfOps
+
+
+instance instLawfulAddGroupOps
+    [CommRing K] [AddCommGroup X] [Module K X] [HasFlatRepr.LawfulAddGroupOps X Ks]
+    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    @Interfaces.Algebra.LawfulAddGroupOps (Tensor X I) instAddGroupOps where
+  sub_eq_add_neg := by
+    intros
+    apply Tensor.ext
+    intro
+    simp only [getElem_sub, getElem_add, getElem_neg, sub_eq_add_neg]
+  zsmul_zero := by
     intro x
-    ext i
-    simp [_root_.NumLean.Interfaces.Algebra.AddMonoidOps.nsmul]
-  nsmul_succ := by
-    intro n x
-    ext i
-    simp [_root_.NumLean.Interfaces.Algebra.AddMonoidOps.nsmul]
-    rw [add_smul]
+    rw [zsmul_eq_smul]
+    apply Tensor.ext
+    intro i
     simp
-  add_comm := by intros; ext; simp [add_comm]
+  zsmul_succ := by
+    intro n x
+    rw [zsmul_eq_smul, zsmul_eq_smul]
+    apply Tensor.ext
+    intro i
+    simp [Nat.cast_succ, add_smul]
+  zsmul_neg := by
+    intro n x
+    rw [zsmul_eq_smul, zsmul_eq_smul]
+    apply Tensor.ext
+    intro i
+    simp only [getElem_smul, getElem_neg]
+    rw [← neg_smul]
+    congr 1
+    norm_num [Int.cast_negSucc]
+  neg_add_cancel := by
+    intros
+    apply Tensor.ext
+    intro
+    simp only [getElem_add, getElem_neg, getElem_zero, neg_add_cancel]
 
 
 instance instAddCommGroup
     [CommRing K] [AddCommGroup X] [Module K X] [HasFlatRepr.LawfulAddGroupOps X Ks]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    AddCommGroup (Tensor X I) where
-  neg_add_cancel := by intros; ext; simp
-  sub_eq_add_neg :=  by intros; ext; simp [sub_eq_add_neg]
-  zsmul :=  Interfaces.Algebra.AddGroupOps.zsmul
-  zsmul_zero' := by intro a; ext i; simp [Interfaces.Algebra.AddGroupOps.zsmul]
-  zsmul_succ' := by intro n a; ext i; simp [Interfaces.Algebra.AddGroupOps.zsmul, Nat.cast_add, add_smul]
-  zsmul_neg' := by
-    intro n a; ext i; simp [Interfaces.Algebra.AddGroupOps.zsmul]
-    rw [← neg_smul]; congr 1; ring
+    AddCommGroup (Tensor X I) := Interfaces.Algebra.instAddCommGroupOfOps
 
 
 instance instModule
     [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    Module K (Tensor X I) where
-  mul_smul := by intros; ext; simp [mul_smul]
-  one_smul := by intros; ext; simp
-  smul_zero := by intros; ext; simp
-  smul_add := by intros; ext; simp
-  add_smul := by intros; ext; simp [add_smul]
-  zero_smul := by intros; ext; simp
+    Module K (Tensor X I) := instModuleOfOps
 
 
 noncomputable
@@ -219,7 +272,7 @@ noncomputable def euclideanToFun [RCLike K] (x : Tensor X I) :
 
 open IndexType in
 def euclideanInvFun [Zero X] (x : EuclideanSpace K (Fin nI × Fin nX)) : Tensor X I :=
-  letI : Inhabited X := ⟨0⟩
+  let : Inhabited X := ⟨0⟩
   Tensor.ofFn (fun i => HasFlatRepr.fromVector Ks (.ofFn fun j => x ((toFin i),j)))
 
 open IndexType in
@@ -228,7 +281,7 @@ theorem getComp_euclideanInvFun [Zero X] (x : EuclideanSpace K (Fin nI × Fin nX
     (i : I) (j : Nat) (hj : j < nX) :
     (euclideanInvFun (X := X) (I := I) (Ks := Ks) x).getComp i j hj =
       x (toFin i, ⟨j, hj⟩) := by
-  letI : Inhabited X := ⟨0⟩
+  let : Inhabited X := ⟨0⟩
   calc
     (euclideanInvFun (X := X) (I := I) (Ks := Ks) x).getComp i j hj =
         HasFlatRepr.getComp (Ks := Ks) ((euclideanInvFun (X := X) (I := I) (Ks := Ks) x)[i]) j hj := by
@@ -329,6 +382,92 @@ def matrixEquiv [CommRing K] [AddCommGroup X] [Module K X]
   map_smul' := by intro s x; funext i j; simp
 
 
+private theorem memRangeNatCastIdLeaf (n : Nat) (i : Fin n) :
+    (i : Nat) ∈ ((Layout.id h(n)).cast h(n) h(n * 1)).rangeNat := by
+  refine ⟨⟨h(i.1), i.2⟩, ?_⟩
+  simp [Layout.id, FinHTupleMap.cast, FinHTupleMap.id, HTuple.toScalar]
+
+private theorem rangeNatInvCastIdLeaf (n : Nat) (i : Fin n)
+    (hmem : (i : Nat) ∈ ((Layout.id h(n)).cast h(n) h(n * 1)).rangeNat) :
+    ((Layout.id h(n)).cast h(n) h(n * 1)).rangeNatInv (i : Nat) hmem =
+      (⟨h(i.1), i.2⟩ : FinHTuple h(n)) := by
+  apply FinHTuple.ext
+  apply HTuple.toScalar_injective
+  have heval := ((Layout.id h(n)).cast h(n) h(n * 1)).eval_rangeNatInv (i : Nat) hmem
+  simpa [Layout.id, FinHTupleMap.cast, FinHTupleMap.id, HTuple.toScalar] using heval
+
+private abbrev rowMajorCast (m n : Nat) : Layout h(m, n) h(m * n * 1) :=
+  FinHTupleMap.cast (Layout.rowMajor h(m, n)) h(m, n) h(m * n * 1) (by simp) (by simp)
+
+private theorem rowMajorCast_mem_toFin {I J m n} [IndexType I m] [IndexType J n]
+    (i : Fin m) (j : Fin n) :
+    (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 * 1 ∈
+      (rowMajorCast m n).rangeNat := by
+  have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
+      (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
+    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+  have hmem : (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) ∈
+      (rowMajorCast m n).rangeNat := ⟨⟨h(i.1, j.1), by simp [i.2, j.2]⟩, by
+    simp [rowMajorCast, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.rowMajorMap,
+      HTupleMap.eval_rowMajorMap]⟩
+  simpa [Nat.mul_one, hidx] using hmem
+
+private theorem rowMajorCast_rangeNatInv_toFin {I J m n} [IndexType I m] [IndexType J n]
+    (i : Fin m) (j : Fin n)
+    (hmem : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 ∈
+      (rowMajorCast m n).rangeNat) :
+    (rowMajorCast m n).rangeNatInv
+        ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem =
+      (⟨h(i.1, j.1), by simp [i.2, j.2]⟩ : FinHTuple h(m, n)) := by
+  have hdst : (rowMajorCast m n).Injective := by
+    intro a b hab
+    apply FinHTupleMap.injective_rowMajorMap h(m, n)
+    apply FinHTuple.ext
+    apply HTuple.toScalar_injective
+    have hval := congrArg FinHTuple.val hab
+    simpa [rowMajorCast, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
+      FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap] using hval
+  apply hdst
+  apply FinHTuple.ext
+  apply HTuple.toScalar_injective
+  have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
+      (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
+    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+  have hlhs := (rowMajorCast m n).eval_rangeNatInv
+    ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem
+  have hrhs : (((rowMajorCast m n) (h(i.1, j.1)) : HTuple Nat .leaf).toScalar) =
+      ↑(IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)) := by
+    rw [hidx]
+    simp [rowMajorCast, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.rowMajorMap]
+  simpa [FinHTupleMap.evalFin] using hlhs.trans hrhs.symm
+
+private theorem rowMajorCast_left_offset {I J m n} [IndexType I m] [IndexType J n]
+    (i : Fin m) (j : Fin n) :
+    (((rowMajorCast m n)
+        (h(i.1).prod (fromFin (I := FinHTuple h(n)) j).val) : HTuple Nat .leaf).toScalar) =
+      offset (nX := 1) (fromFin (I := I) i, fromFin (I := J) j) := by
+  have hjidx : (fromFin (I := FinHTuple h(n)) j).val.rowMajorIndex h(n) = j.1 := by
+    rcases j with ⟨j, hj⟩
+    rfl
+  simpa [rowMajorCast, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
+    FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
+    offset, toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val,
+    HTuple.rowMajorIndex] using hjidx
+
+private theorem rowMajorCast_right_offset {I J m n} [IndexType I m] [IndexType J n]
+    (i : Fin m) (j : Fin n) :
+    (((rowMajorCast m n)
+        ((fromFin (I := FinHTuple h(m)) i).val.prod h(j.1)) : HTuple Nat .leaf).toScalar) =
+      offset (nX := 1) (fromFin (I := I) i, fromFin (I := J) j) := by
+  have hiidx : (fromFin (I := FinHTuple h(m)) i).val.rowMajorIndex h(m) = i.1 := by
+    rcases i with ⟨i, hi⟩
+    rfl
+  simpa [rowMajorCast, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
+    FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
+    offset, toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val,
+    HTuple.rowMajorIndex] using (Or.inl hiidx : _ ∨ n = 0)
+
+
 section VMul
 
 variable
@@ -341,18 +480,108 @@ variable {K : Type*} {nK} [IndexType K nK]
 
 open Matrix
 
+omit [HasFlatRepr.LawfulInner R Rs] in
+private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
+    (i : Fin nI) :
+    (A *ᵥ x)[fromFin (I := I) i] =
+      ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] * x[fromFin (I := J) j] := by
+  classical
+  simp [VMul.vmul, matVecMul, HasFlatRepr.get]
+  have h : i.1 ∈ ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNat :=
+    memRangeNatCastIdLeaf nI i
+  rw [dite_eq_left h]
+  have h' : ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNatInv i.1 h =
+      ⟨i.1, by get_elem_tactic⟩ := rangeNatInvCastIdLeaf nI i h
+  simp [h']
+  change (∑ x_1 ∈ (entries ((0 : HTuple Nat .leaf)...h(nJ))).toFinset, _) = _
+  rw [FinHTuple.sum_zeroRange_eq_fin]
+  simp only [HTuple.numel_leaf]
+  apply Finset.sum_congr rfl
+  intro j _
+  simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
+    offset, mul_one, IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap,
+    FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
+    HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+    FinHTuple.equivFin, FinHTuple.leafEquiv]
+  rfl
+
+omit [HasFlatRepr.LawfulInner R Rs] in
+private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
+    (j : Fin nJ) :
+    (x *ᵥ A)[fromFin (I := J) j] =
+      ∑ i : Fin nI, x[fromFin (I := I) i] * A[fromFin (I := I) i, fromFin (I := J) j] := by
+  classical
+  simp [VMul.vmul, vecMatMul, HasFlatRepr.get]
+  have h : j.1 ∈ ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNat :=
+    memRangeNatCastIdLeaf nJ j
+  rw [dite_eq_left h]
+  have h' : ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNatInv j.1 h =
+      ⟨j.1, by get_elem_tactic⟩ := rangeNatInvCastIdLeaf nJ j h
+  simp [h']
+  change (∑ x_1 ∈ (entries ((0 : HTuple Nat .leaf)...h(nI))).toFinset, _) = _
+  rw [FinHTuple.sum_zeroRange_eq_fin]
+  simp only [HTuple.numel_leaf]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
+    offset, mul_one, IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
+    FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
+    HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+    FinHTuple.equivFin, FinHTuple.leafEquiv]
+  rw [mul_comm]
+  rfl
+
+omit [HasFlatRepr.LawfulInner R Rs] in
+private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × K))
+    (i : Fin nI) (k : Fin nK) :
+    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
+      ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] *
+        B[fromFin (I := J) j, fromFin (I := K) k] := by
+  simp only [VMul.vmul, matMul, getElem_mk, HasFlatRepr.get]
+  rw [TensorRingOps.get_tensorGemm']
+  simp only [Nat.mul_one, one_mul, zero_mul, add_zero]
+  have hmem := rowMajorCast_mem_toFin (I := I) (J := K) i k
+  rw [dite_eq_left hmem]
+  have hinv : (rowMajorCast nI nK).rangeNatInv
+      ((IndexType.toFin (I := I × K) (fromFin (I := I) i, fromFin (I := K) k)).1)
+      (by simpa [Nat.mul_one] using hmem) =
+      (⟨h(i.1, k.1), by simp [i.2, k.2]⟩ : FinHTuple h(nI, nK)) := by
+    exact rowMajorCast_rangeNatInv_toFin (I := I) (J := K) i k
+      (by simpa [Nat.mul_one] using hmem)
+  rw [hinv]
+  apply Finset.sum_congr rfl
+  intro j _
+  congr
+  · exact rowMajorCast_left_offset (I := I) (J := J) i j
+  · exact rowMajorCast_right_offset (I := J) (J := K) j k
+
 @[simp]
 theorem euclideanEquiv_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) :
     euclideanEquiv (A *ᵥ x) = WithLp.toLp 2 (matrixEquiv A *ᵥ euclideanEquiv x) := by
-  sorry
+  ext i
+  change (A *ᵥ x)[fromFin (I := I) i] =
+    (matrixEquiv A).mulVec (toEuclidean (I := J) x) i
+  rw [getElem_matVecMul_fin]
+  simp [matrixEquiv, toEuclidean, Matrix.mulVec, dotProduct]
 
 @[simp]
 theorem euclideanEquiv_vecMatMul (A : Tensor R (I × J)) (y : Tensor R I) :
-    euclideanEquiv (y *ᵥ A) = WithLp.toLp 2 (euclideanEquiv y ᵥ* matrixEquiv A) := sorry
+    euclideanEquiv (y *ᵥ A) = WithLp.toLp 2 (euclideanEquiv y ᵥ* matrixEquiv A) := by
+  ext j
+  change (y *ᵥ A)[fromFin (I := J) j] =
+    (matrixEquiv A).vecMul (toEuclidean (I := I) y) j
+  rw [getElem_vecMatMul_fin]
+  simp [matrixEquiv, toEuclidean, Matrix.vecMul, dotProduct]
 
+omit [HasFlatRepr.LawfulInner R Rs] in
 @[simp]
 theorem euclideanEquiv_matMul (A : Tensor R (I × J)) (B : Tensor R (J × K)) :
-    matrixEquiv (A *ᵥ B) = (matrixEquiv A) * (matrixEquiv B) := sorry
+    matrixEquiv (A *ᵥ B) = (matrixEquiv A) * (matrixEquiv B) := by
+  ext i k
+  change (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
+    ((matrixEquiv A) * (matrixEquiv B)) i k
+  rw [getElem_matMul_fin]
+  simp [matrixEquiv, Matrix.mul_apply]
 
 end VMul
 

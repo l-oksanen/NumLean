@@ -1,6 +1,6 @@
 module
 
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Tactic
 
 @[expose] public section
@@ -12,9 +12,6 @@ def _root_.Dyadic.toFloat (x : Dyadic) : Float :=
   | .zero => 0
   | .ofOdd n p _ => n.toInt64.toFloat * 2 ^ (-p.toInt64.toFloat)
 
-@[coe]
-def _root_.Dyadic.toReal (x : Dyadic) : ℝ := x.toRat
-
 instance : Coe Dyadic ℝ := ⟨Dyadic.toReal⟩
 
 @[simp]
@@ -24,52 +21,15 @@ theorem Dyadic.cast_toRat_eq_toReal (x : Dyadic) : (x.toRat : ℝ) = x.toReal :=
 theorem Dyadic.toReal_zero : (0 : Dyadic).toReal = 0 := by simp [Dyadic.toReal]
 
 @[simp, grind =]
-theorem Dyadic.toReal_add (x y : Dyadic) : ((x + y : Dyadic) : ℝ) = (x : ℝ) + (y : ℝ) := by
-  change (((x + y).toRat : Rat) : ℝ) = ((x.toRat : Rat) : ℝ) + ((y.toRat : Rat) : ℝ)
-  rw [Dyadic.toRat_add, Rat.cast_add]
-
-@[simp, grind =]
 theorem Dyadic.toReal_neg (x : Dyadic) : ((-x : Dyadic) : ℝ) = -(x : ℝ) := by
   change (((-x).toRat : Rat) : ℝ) = -((x.toRat : Rat) : ℝ)
   rw [Dyadic.toRat_neg, Rat.cast_neg]
-
-@[simp, grind =]
-theorem Dyadic.toReal_mul (x y : Dyadic) : ((x * y : Dyadic) : ℝ) = (x : ℝ) * (y : ℝ) := by
-  change (((x * y).toRat : Rat) : ℝ) = ((x.toRat : Rat) : ℝ) * ((y.toRat : Rat) : ℝ)
-  rw [Dyadic.toRat_mul, Rat.cast_mul]
-
-@[simp]
-theorem Dyadic.toReal_pow (x : Dyadic) (n : Nat) : ((x ^ n : Dyadic) : ℝ) = (x : ℝ) ^ n := by
-  change (((x ^ n).toRat : Rat) : ℝ) = ((x.toRat : Rat) : ℝ) ^ n
-  rw [Dyadic.toRat_pow, Rat.cast_pow]
 
 @[simp]
 theorem Dyadic.toReal_one : (1 : Dyadic).toReal = 1 := by
   change (((1 : Dyadic).toRat : Rat) : ℝ) = 1
   rw [show (1 : Dyadic).toRat = (1 : Rat) by exact Dyadic.toRat_natCast 1]
   rw [Rat.cast_one]
-
-@[simp]
-theorem Dyadic.toReal_natCast (n : Nat) : ((n : Dyadic) : ℝ) = n := by
-  change (((n : Dyadic).toRat : Rat) : ℝ) = (n : ℝ)
-  rw [Dyadic.toRat_natCast]
-  norm_num
-
-@[simp]
-theorem Dyadic.toReal_intCast (n : Int) : ((n : Dyadic) : ℝ) = n := by
-  change (((n : Dyadic).toRat : Rat) : ℝ) = (n : ℝ)
-  rw [Dyadic.toRat_intCast]
-  norm_num
-
-theorem Dyadic.toReal_le_toReal {x y : Dyadic} (h : x ≤ y) : (x : ℝ) ≤ (y : ℝ) := by
-  change ((x.toRat : Rat) : ℝ) ≤ ((y.toRat : Rat) : ℝ)
-  rw [Rat.cast_le, Dyadic.toRat_le_toRat_iff]
-  exact h
-
-theorem Dyadic.toReal_lt_toReal {x y : Dyadic} (h : x < y) : (x : ℝ) < (y : ℝ) := by
-  change ((x.toRat : Rat) : ℝ) < ((y.toRat : Rat) : ℝ)
-  rw [Rat.cast_lt, Dyadic.toRat_lt_toRat_iff]
-  exact h
 
 def _root_.Dyadic.minD (x y : Dyadic) : Dyadic :=
   if x ≤ y then x else y
@@ -80,17 +40,15 @@ def _root_.Dyadic.maxD (x y : Dyadic) : Dyadic :=
 @[simp]
 theorem Dyadic.toReal_minD (x y : Dyadic) : ((x.minD y : Dyadic) : ℝ) = min (x : ℝ) (y : ℝ) := by
   by_cases h : x ≤ y
-  · have h' : (x : ℝ) ≤ (y : ℝ) := Dyadic.toReal_le_toReal h
-    simp [Dyadic.minD, h, min_eq_left h']
-  · have h' : (y : ℝ) ≤ (x : ℝ) := Dyadic.toReal_le_toReal ((Dyadic.le_total x y).resolve_left h)
+  · simp [Dyadic.minD, h]
+  · have h' : (y : ℝ) ≤ (x : ℝ) := Dyadic.toReal_le_toReal.mpr ((Dyadic.le_total x y).resolve_left h)
     simp [Dyadic.minD, h, min_eq_right h']
 
 @[simp]
 theorem Dyadic.toReal_maxD (x y : Dyadic) : ((x.maxD y : Dyadic) : ℝ) = max (x : ℝ) (y : ℝ) := by
   by_cases h : x ≤ y
-  · have h' : (x : ℝ) ≤ (y : ℝ) := Dyadic.toReal_le_toReal h
-    simp [Dyadic.maxD, h, max_eq_right h']
-  · have h' : (y : ℝ) ≤ (x : ℝ) := Dyadic.toReal_le_toReal ((Dyadic.le_total x y).resolve_left h)
+  · simp [Dyadic.maxD, h]
+  · have h' : (y : ℝ) ≤ (x : ℝ) := Dyadic.toReal_le_toReal.mpr ((Dyadic.le_total x y).resolve_left h)
     simp [Dyadic.maxD, h, max_eq_left h']
 
 def _root_.Dyadic.roundDown? (x : Dyadic) (prec? : Option Int) : Dyadic :=

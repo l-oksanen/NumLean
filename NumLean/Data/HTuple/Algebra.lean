@@ -155,11 +155,13 @@ instance instMonoid [Monoid α] {p : Profile} : Monoid (HTuple α p) where
     intro a
     apply ext
     intro i
+    change (HTuple.npow 0 a).get i = (1 : HTuple α p).get i
     simp [HTuple.npow]
   npow_succ := by
     intro n a
     apply ext
     intro i
+    change (HTuple.npow (n + 1) a).get i = (HTuple.npow n a * a).get i
     simp [HTuple.npow, pow_succ]
 
 /-- Pointwise commutative monoid structure on hierarchical tuples. -/
@@ -375,12 +377,12 @@ instance instSemiring [Semiring α] {p : Profile} : Semiring (HTuple α p) where
     intro a
     apply ext
     intro i
-    simp [HTuple.npow]
+    simp
   npow_succ := by
     intro n a
     apply ext
     intro i
-    simp [HTuple.npow, pow_succ]
+    simp [pow_succ]
 
 @[simp]
 theorem natCast_eq_toScalar (n : Nat) : (n.cast : HTuple ℕ .leaf).toScalar = n := by rfl
@@ -824,7 +826,7 @@ theorem map_inner_basisTuple {R : Type u} {D : Type v} [Semiring R] [AddCommMono
 /-- Regression test: the inherited integer scalar action on `HTuple` is definitionally the
 pointwise action supplied by its additive group structure. -/
 example {α : Type u} [AddCommGroup α] {p : Profile} :
-    (inferInstance : SMul Int (HTuple α p)) = SubNegMonoid.toZSMul := rfl
+    (inferInstance : SMul Int (HTuple α p)) = ZSMul.toSMul := rfl
 
 /-- Regression test: powers on `HTuple` use the shared pointwise `map` implementation. -/
 example {α : Type u} [Monoid α] {p : Profile} :

@@ -347,12 +347,12 @@ theorem Idx.sumDecode_encode (m n : Nat) (h : m + n < 2 ^ 64) (x : Idx m ⊕ Idx
   | inl a =>
     have hga : (Idx.inl m n a).val.toNat < m := a.isLt
     change Idx.sumDecode m n (Idx.inl m n a) = Sum.inl a
-    rw [Idx.sumDecode, dif_pos hga]
+    rw [Idx.sumDecode, dite_eq_left hga]
     exact congrArg Sum.inl (Idx.ext rfl)
   | inr b =>
     have hgb : ¬ (Idx.inr m n b).val.toNat < m := by rw [Idx.toNat_inr m n b h]; omega
     change Idx.sumDecode m n (Idx.inr m n b) = Sum.inr b
-    rw [Idx.sumDecode, dif_neg hgb]
+    rw [Idx.sumDecode, dite_eq_right hgb]
     refine congrArg Sum.inr (Idx.ext ?_)
     change ((Idx.inr m n b).val - m.toUInt64) % n.toUInt64 = b.val
     rw [Idx.sub_inr m n b h, UInt64.mod_toUInt64_eq_self hnlt b.isLt]
@@ -363,11 +363,11 @@ theorem Idx.sumEncode_decode (m n : Nat) (h : m + n < 2 ^ 64) (i : Idx (m + n)) 
   have hnlt : n < 2 ^ 64 := by omega
   rw [Idx.sumDecode]
   by_cases hc : i.val.toNat < m
-  · rw [dif_pos hc]
+  · rw [dite_eq_left hc]
     apply Idx.ext
     change (Idx.inl m n ⟨i.val, hc⟩).val = i.val
     rfl
-  · rw [dif_neg hc]
+  · rw [dite_eq_right hc]
     have h2 : m ≤ i.val.toNat := Nat.le_of_not_lt hc
     have hsublt : (i.val - m.toUInt64).toNat < n := by
       have hle : m.toUInt64 ≤ i.val := by

@@ -24,7 +24,7 @@ def scatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
 
 /-- Scatter-add from a scalar source view into a scalar destination view backed by packed vectors. -/
 def View.scatterAdd {m n nJ : Nat} {J : Type} {r : Rank} {shape : Shape r}
-    [TensorIndexType J nJ r shape]
+    [IndexType J nJ] [TensorIndexType J nJ r shape]
     (src : View K J (Fin n)) (dst : View K J (Fin m)) : Tensor K (Fin m) :=
   Tensor.scatterAdd src.data src.layout dst.data dst.layout
 

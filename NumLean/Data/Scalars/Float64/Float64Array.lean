@@ -17,24 +17,39 @@ theorem size_push (xs : FloatArray) (x : Float) :
 @[simp]
 theorem size_set (xs : FloatArray) (i : Nat) (x : Float) (h : i < xs.size) :
     (xs.set i x h).size = xs.size := by
-  cases xs
-  simp [FloatArray.set, FloatArray.size]
+  cases xs with
+  | mk data =>
+    change (data.set i x _).size = data.size
+    exact Array.size_set _
+
+@[simp]
+theorem size_uset (xs : FloatArray) (i : USize) (x : Float) (h : i.toNat < xs.size) :
+    (xs.uset i x h).size = xs.size := by
+  cases xs with
+  | mk data =>
+    change (data.uset i x _).size = data.size
+    exact Array.size_uset _
 
 @[simp]
 theorem get_set_eq (xs : FloatArray) (i : Nat) (x : Float) (h : i < xs.size) :
     (xs.set i x h).get i (by simp [h]) = x := by
-  cases xs
-  simp [FloatArray.set, FloatArray.get]
+  cases xs with
+  | mk data =>
+    change i < data.size at h
+    simpa only [FloatArray.set, FloatArray.get] using
+      Array.getElem_set_self (xs := data) h (v := x)
 
 theorem get_set_ne (xs : FloatArray) {i j : Nat} (x : Float) (hi : i < xs.size)
     (hj : j < (xs.set i x hi).size) (hij : j ≠ i) :
     (xs.set i x hi).get j hj = xs.get j (by simpa using hj) := by
-  cases xs
-  simp [FloatArray.set, FloatArray.get]
-  rw [Array.getElem_set]
-  have hji : i ≠ j := fun h => hij h.symm
-  simp [hji]
-  rfl
+  cases xs with
+  | mk data =>
+    change i < data.size at hi
+    change j < (data.set i x hi).size at hj
+    simp only [FloatArray.set, FloatArray.get]
+    rw [Array.getElem_set]
+    simp [Ne.symm hij]
+    rfl
 
 @[simp]
 theorem get_push_lt (xs : FloatArray) (x : Float) (i : Nat) (h : i < xs.size) :
@@ -74,14 +89,16 @@ theorem size_replicate2 (n : Nat) (x y : Float) :
 theorem get_replicate2_even (n i : Nat) (x y : Float)
     (h : 2 * i < (replicate2 n x y).size) :
     (replicate2 n x y).get (2 * i) h = x := by
-  change (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y))[2 * i] = x
+  change 2 * i < (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)).size at h
+  change getElem (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)) (2 * i) h = x
   rw [Array.getElem_ofFn]
   simp
 
 theorem get_replicate2_odd (n i : Nat) (x y : Float)
     (h : 2 * i + 1 < (replicate2 n x y).size) :
     (replicate2 n x y).get (2 * i + 1) h = y := by
-  change (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y))[2 * i + 1] = y
+  change 2 * i + 1 < (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)).size at h
+  change getElem (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)) (2 * i + 1) h = y
   rw [Array.getElem_ofFn]
   simp
 

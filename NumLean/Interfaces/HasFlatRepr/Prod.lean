@@ -83,9 +83,13 @@ def prodReplicate (n : Nat) (xy : X × Y) : Ks (n * (nX + nY)) :=
       VectorType.replicate (As := Ks) (n * (nX + nY))
         (prodGetComp (Ks := Ks) xy 0 (Nat.pos_of_ne_zero hzero))
   let dstMap : Tensor.Layout h(n, nX + nY) h(n * (nX + nY)) :=
-    Tensor.Layout.rowMajor h(n, nX + nY)
+    (Tensor.Layout.rowMajor h(n, nX + nY)).simpCast
   TensorType.copySlice (Ks := Ks) (K := K) src srcMap dst dstMap
-    (FinHTupleMap.injective_rowMajorMap h(n, nX + nY))
+    (by
+      intro a b hab
+      apply FinHTupleMap.injective_rowMajorMap h(n, nX + nY)
+      simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
+        FinHTupleMap.eval] using hab)
 
 instance : HasFlatRepr (X × Y) Ks (nX + nY) where
   toVector := prodToVector (Ks := Ks)
@@ -112,9 +116,8 @@ instance : HasFlatRepr (X × Y) Ks (nX + nY) where
     intro xy
     ext i ih
     by_cases h : i < nX
-    · change (prodToVector (Ks := Ks) (prodFromVector (Ks := Ks) xy))[i] = xy[i]
-      simp [prodToVector, prodFromVector, h]
-    · change (prodToVector (Ks := Ks) (prodFromVector (Ks := Ks) xy))[i] = xy[i]
+    · simp [prodToVector, prodFromVector, h]
+    ·
       rw [prodToVector, Vector.getElem_append_right ih (by omega)]
       simp [prodFromVector]
       have hidx : nX + (i - nX) = i := Nat.add_sub_of_le (Nat.le_of_not_gt h)
@@ -257,14 +260,30 @@ instance : HasFlatRepr (X × Y) Ks (nX + nY) where
           i * (nX + nY) + j := by
         simp
         rw [Nat.mul_comm (nX + nY) i, Nat.add_comm]
-      have hinv : (Tensor.Layout.rowMajor h(n, nX + nY)).rangeNatInv
-            (i * (nX + nY) + j) hmem =
+      let dstMap : Tensor.Layout h(n, nX + nY) h(n * (nX + nY)) :=
+        (Tensor.Layout.rowMajor h(n, nX + nY)).simpCast
+      have hdst : dstMap.Injective := by
+        intro a b hab
+        apply FinHTupleMap.injective_rowMajorMap h(n, nX + nY)
+        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
+          FinHTupleMap.eval] using hab
+      have hinv : dstMap.rangeNatInv (i * (nX + nY) + j) hmem =
           (⟨h(i, j), by get_elem_tactic⟩ : FinHTuple h(n, nX + nY)) := by
-        exact FinHTupleMap.rangeNatInv_rowMajorIndex_of_eq h(n, nX + nY) h(i, j)
-          (by get_elem_tactic) hidx.symm hmem
-      have hval := congrArg FinHTuple.val hinv
-      simp at hval
-      simp [hval, prod_get_toTensor_eq_getComp]
+        apply hdst
+        apply FinHTuple.ext
+        apply HTuple.toScalar_injective
+        have heval := dstMap.eval_rangeNatInv (i * (nX + nY) + j) hmem
+        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
+          FinHTupleMap.eval, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
+          hidx] using heval
+      have hsnd : (dstMap.rangeNatInv
+          (i * (nX + nY) + j) hmem).val.snd.toScalar = j := by
+        simpa using congrArg (fun idx => idx.val.snd.toScalar) hinv
+      simp only [FinHTupleMap.eval_snd, FinHTupleMap.id_eval,
+        prod_get_toTensor_eq_getComp]
+      change prodGetComp (Ks := Ks) xy
+        ((dstMap.rangeNatInv (i * (nX + nY) + j) hmem).val.snd.toScalar) _ = _
+      simp only [hsnd]
     · rename_i hmem
       exfalso
       have hidx : (h(i, j) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(n, nX + nY) =

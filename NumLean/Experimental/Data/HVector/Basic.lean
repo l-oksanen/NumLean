@@ -179,7 +179,7 @@ abbrev zipWith := @map₂
   · have hval : j.1 ≠ i.toFin.1 := by
       intro hval
       exact h (Fin.ext hval)
-    rw [if_neg h]
+    rw [ite_eq_right h]
     exact Vector.getElem_set_ne (xs := x.data) (x := value)
       (hi := i.toFin.2) (hj := j.2) (h := Ne.symm hval)
 

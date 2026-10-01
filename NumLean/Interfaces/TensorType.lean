@@ -145,9 +145,9 @@ theorem get_copySliceSelf {n : Nat} {shape : Shape r}
     (data := toVector data) (srcMap := srcMap)
     (dstMap := dstMap) (hdst := hdst) (h := h) idx hidx) using 1
   · by_cases hi : idx ∈ dstMap.rangeNat
-    · rw [dif_pos hi, dif_pos hi]
+    · rw [dite_eq_left hi, dite_eq_left hi]
       exact VectorType.get_spec data (srcMap (dstMap.rangeNatInv idx hi)) _
-    · rw [dif_neg hi, dif_neg hi]
+    · rw [dite_eq_right hi, dite_eq_right hi]
       exact VectorType.get_spec data idx hidx
   · get_elem_tactic
 
@@ -177,13 +177,13 @@ theorem get_swapSliceSelf {n : Nat} {shape : Shape r}
     (data := toVector data) (map := map) (map' := map')
     (hmap := hmap) (hmap' := hmap') (h := h) idx hidx) using 1
   · by_cases hk : idx ∈ map.rangeNat
-    · rw [dif_pos hk, dif_pos hk]
+    · rw [dite_eq_left hk, dite_eq_left hk]
       exact VectorType.get_spec data (map' (map.rangeNatInv idx hk)) _
-    · rw [dif_neg hk, dif_neg hk]
+    · rw [dite_eq_right hk, dite_eq_right hk]
       by_cases hk' : idx ∈ map'.rangeNat
-      · rw [dif_pos hk', dif_pos hk']
+      · rw [dite_eq_left hk', dite_eq_left hk']
         exact VectorType.get_spec data (map (map'.rangeNatInv idx hk')) _
-      · rw [dif_neg hk', dif_neg hk']
+      · rw [dite_eq_right hk', dite_eq_right hk']
         exact VectorType.get_spec data idx hidx
   · get_elem_tactic
 

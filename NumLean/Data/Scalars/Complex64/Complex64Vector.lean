@@ -199,11 +199,13 @@ theorem toVector_append (xs : Complex64Vector m) (ys : Complex64Vector n) :
   simp only [toVector, Vector.getElem_ofFn]
   by_cases him : i < m
   · rw [get_append_left]
-    simpa [toVector] using
+    change xs.get i _ = ((toVector xs) ++ (toVector ys))[i]
+    simpa only [toVector, Vector.getElem_ofFn] using
       (Vector.getElem_append_left (xs := toVector xs) (ys := toVector ys) him).symm
   · have hmi : m ≤ i := by omega
     rw [get_append_right_of_le xs ys i hi hmi]
-    simpa [toVector] using
+    change ys.get (i - m) _ = ((toVector xs) ++ (toVector ys))[i]
+    simpa only [toVector, Vector.getElem_ofFn] using
       (Vector.getElem_append_right (xs := toVector xs) (ys := toVector ys) hi hmi).symm
 
 theorem ext (xs ys : Complex64Vector n)

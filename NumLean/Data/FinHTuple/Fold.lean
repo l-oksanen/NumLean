@@ -142,16 +142,21 @@ theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
     (f : (i : HTuple ℕ r) → (i <ₑ shape) → α → α)
     (j : Nat) (hj : j < n) :
     getElem (Fold.fold (0...shape) (init := init) (fun i hi xs =>
-      xs.set (map i : Nat)
-        (f i (by grind) (getElem xs (map i) (by simpa using map.inBounds i (by grind))))
-        (by simpa using map.inBounds i (by grind)))) j hj
+      xs.set (map.eval i).toScalar
+        (f i (by grind) (getElem xs (map.eval i).toScalar (by
+          apply map.mem_rangeNat_lt
+          exact ⟨⟨i, by grind⟩, rfl⟩)))
+        (by
+          apply map.mem_rangeNat_lt
+          exact ⟨⟨i, by grind⟩, rfl⟩))) j hj
     =
     if hj : j ∈ map.rangeNat then
       let ⟨i, hi⟩ := map.rangeNatInv j hj
       f i hi init[j]
     else
       init[j] := by
-  let imap : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → Nat := fun i _ => (map i : Nat)
+  let imap : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → Nat :=
+    fun i _ => (map.eval i).toScalar
   let f' : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → α → α := fun i hi x => f i (by grind) x
   have himap : ∀ i hi, imap i hi < n := by
     intro i hi
@@ -177,13 +182,14 @@ theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
   · have hset : j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
       rw [map.mem_rangeNat_iff_mem_range_indexFun] at h
       simpa [imap, FinHTupleMap.indexFun] using h
-    haveI : Nonempty {i' // i' ∈ ((0 : HTuple Nat r)...shape)} := by
+    have : Nonempty {i' // i' ∈ ((0 : HTuple Nat r)...shape)} := by
       rcases hset with ⟨i, _⟩
       exact ⟨i⟩
     have hinv : invFun (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) j =
         ⟨(map.rangeNatInv j h).val, FinHTuple.val_mem_zero_shape _⟩ := by
-      simpa [imap, FinHTupleMap.indexFun] using map.invFun_indexFun_eq_rangeNatInv j h hmap
-    simp only [hset, h, dif_pos, hinv, f']
+      change invFun map.indexFun j = _
+      exact map.invFun_indexFun_eq_rangeNatInv j h hmap
+    simp only [hset, h, dite_eq_left, hinv, f']
   · have hset : ¬ j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
       intro hset
       apply h

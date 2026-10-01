@@ -86,24 +86,30 @@ def set : (ds : Float32Array) → (i : @& Nat) → Float32 → (h : i < ds.size 
 @[simp]
 theorem size_set (xs : Float32Array) (i : Nat) (x : Float32) (h : i < xs.size) :
     (xs.set i x h).size = xs.size := by
-  cases xs
-  simp [set, size]
+  cases xs with
+  | mk data =>
+    change (data.set i x _).size = data.size
+    exact Array.size_set _
 
 @[simp]
 theorem get_set_eq (xs : Float32Array) (i : Nat) (x : Float32) (h : i < xs.size) :
     (xs.set i x h).get i (by simp [h]) = x := by
-  cases xs
-  simp [set, get]
+  cases xs with
+  | mk data =>
+    change i < data.size at h
+    simpa only [set, get] using Array.getElem_set_self (xs := data) h (v := x)
 
 theorem get_set_ne (xs : Float32Array) {i j : Nat} (x : Float32) (hi : i < xs.size)
     (hj : j < (xs.set i x hi).size) (hij : j ≠ i) :
     (xs.set i x hi).get j hj = xs.get j (by simpa using hj) := by
-  cases xs
-  simp [set, get]
-  rw [Array.getElem_set]
-  have hji : i ≠ j := fun h => hij h.symm
-  simp [hji]
-  rfl
+  cases xs with
+  | mk data =>
+    change i < data.size at hi
+    change j < (data.set i x hi).size at hj
+    simp only [set, get]
+    rw [Array.getElem_set]
+    simp [Ne.symm hij]
+    rfl
 
 @[simp]
 theorem get_push_lt (xs : Float32Array) (x : Float32) (i : Nat) (h : i < xs.size) :
@@ -142,14 +148,16 @@ theorem size_replicate2 (n : Nat) (x y : Float32) :
 
 theorem get_replicate2_even (n i : Nat) (x y : Float32) (h : 2 * i < (replicate2 n x y).size) :
     (replicate2 n x y).get (2 * i) h = x := by
-  change (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y))[2 * i] = x
+  change 2 * i < (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)).size at h
+  change getElem (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)) (2 * i) h = x
   rw [Array.getElem_ofFn]
   simp
 
 theorem get_replicate2_odd (n i : Nat) (x y : Float32)
     (h : 2 * i + 1 < (replicate2 n x y).size) :
     (replicate2 n x y).get (2 * i + 1) h = y := by
-  change (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y))[2 * i + 1] = y
+  change 2 * i + 1 < (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)).size at h
+  change getElem (Array.ofFn (fun j : Fin (2 * n) => if j.val % 2 = 0 then x else y)) (2 * i + 1) h = y
   rw [Array.getElem_ofFn]
   simp
 

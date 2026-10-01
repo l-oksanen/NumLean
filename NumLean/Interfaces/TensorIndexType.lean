@@ -23,8 +23,7 @@ end Tensor
 
 /-- `I` is tensor index type of given rank `rank`. -/
 class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
-  (shape : outParam (Shape rank))
-    extends IndexType I n where
+  (shape : outParam (Shape rank)) [IndexType I n] where
 
   size_eq_shape_size : n = shape.numel
 
@@ -41,7 +40,7 @@ class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
 
 /-- `I` is tensor index type of canonical rank `rank`. -/
 class TensorIndexType (I : Type u) (n : outParam Nat) (rank : outParam Rank)
-  (shape : outParam (HTuple ℕ rank))
+  (shape : outParam (HTuple ℕ rank)) [IndexType I n]
     extends TensorIndexTypeOfRank I n rank shape
 
 namespace TensorIndexType
@@ -50,7 +49,7 @@ open TensorIndexTypeOfRank
 
 section API
 variable {I : Type u} {n : Nat} {rank} {shape : HTuple ℕ rank}
-    [TensorIndexType I n rank shape]
+    [IndexType I n] [TensorIndexType I n rank shape]
 
 /-- Convert a flat index type to its tensor-shaped index. -/
 def toFinHTuple (i : I) : FinHTuple shape := tensorEquiv i
@@ -93,11 +92,16 @@ instance {I nI} [IndexType I nI] : TensorIndexTypeOfRank I nI .leaf (.leaf nI) w
   layout_eval_tensorEquiv_eq_toFin := by
     intro i; simp [FinHTuple.equivFin, IndexType.equivFin]
 
-instance {r} {shape : HTuple Nat r} : TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape where
+instance finHTupleIndexType {r} {shape : HTuple Nat r} :
+    IndexType (FinHTuple shape) shape.numel where
   toFin i := (FinHTuple.equivFin shape) i
   fromFin i := (FinHTuple.equivFin shape).symm i
   left_inv := by exact Equiv.leftInverse_symm (FinHTuple.equivFin shape)
   right_inv := by exact Equiv.rightInverse_symm (FinHTuple.equivFin shape)
+
+instance {r} {shape : HTuple Nat r} :
+    @TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape
+      (finHTupleIndexType (r := r) (shape := shape)) where
   size_eq_shape_size := by simp
   layout := (FinHTupleMap.id shape).linearize
   compact_layout := by
@@ -106,8 +110,10 @@ instance {r} {shape : HTuple Nat r} : TensorIndexTypeOfRank (FinHTuple shape) sh
       (FinHTupleMap.bijective_id shape)
   tensorEquiv := Equiv.refl _
   layout_eval_tensorEquiv_eq_toFin := by
-    intros; simp
-    simp [FinHTuple.equivFin_val_eq_linearIndex_zero]
+    intro i
+    simp
+    have hto : (toFin i).val = (FinHTuple.equivFin shape i).val := rfl
+    rw [hto, FinHTuple.equivFin_val_eq_linearIndex_zero]
     exact (HTuple.Range.linearIndex_zero shape _).symm
 
 /-- Default h-rank of `Fin n` is `.leaf` -/
@@ -120,6 +126,7 @@ open TensorIndexTypeOfRank
 
 instance {I : Type u} {J : Type v} {nI nJ : Nat}
     {p q : HTuple.Profile} {shapeI : HTuple Nat p} {shapeJ : HTuple Nat q}
+    [IndexType I nI] [IndexType J nJ]
     [TensorIndexTypeOfRank I nI p shapeI] [TensorIndexTypeOfRank J nJ q shapeJ] :
     TensorIndexTypeOfRank (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
   size_eq_shape_size := by
@@ -139,19 +146,42 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
     cases ij with | mk i j =>
     have hi := layout_eval_tensorEquiv_eq_toFin (I := I) (rank := p) i
     have hj := layout_eval_tensorEquiv_eq_toFin (I := J) (rank := q) j
+    change (layout I).eval (tensorEquiv i).val = h((toFin i).val) at hi
+    change (layout J).eval (tensorEquiv j).val = h((toFin j).val) at hj
     have hprod : (toFin (i, j) : Fin (nI * nJ)) = finProdFinEquiv (toFin i, toFin j) := rfl
     rw [hprod]
-    simp [FinHTuple.prodEquiv, hi, hj]
-    change (FinHTupleMap.rowMajorMap (HTuple.prod h(nI) h(nJ)))
-        (HTuple.prod h((toFin i).val) h((toFin j).val)) =
-      h((toFin j).val + nJ * (toFin i).val)
-    rw [FinHTupleMap.eval_rowMajorMap]
+    simp [FinHTuple.prodEquiv, FinHTupleMap.eval, FinHTupleMap.pair,
+      FinHTupleMap.comp, FinHTupleMap.prod, FinHTupleMap.fstMap, FinHTupleMap.sndMap,
+      FinHTupleMap.id, FinHTupleMap.fst, FinHTupleMap.snd, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap]
+    dsimp only [FinHTupleMap.eval] at hi hj ⊢
+    rw [hi, hj]
     rfl
 
 instance {I : Type u} {J : Type v} {nI nJ : Nat}
     {p q : HTuple.Profile} {shapeI : HTuple Nat p} {shapeJ : HTuple Nat q}
+    [IndexType I nI] [IndexType J nJ]
     [TensorIndexType I nI p shapeI] [TensorIndexType J nJ q shapeJ] :
     TensorIndexType (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
+
+@[reducible] def indexTypeOfShapeIndexType : {r : Rank} → (shape : Shape r) →
+    IndexType (Tensor.indexTypeOfShape shape) shape.numel
+  | _, .unit => by
+      change IndexType Unit 1
+      infer_instance
+  | _, .leaf n => by
+      change IndexType (Fin n) n
+      infer_instance
+  | _, .prod left right => by
+      letI := indexTypeOfShapeIndexType left
+      letI := indexTypeOfShapeIndexType right
+      change IndexType (Tensor.indexTypeOfShape left × Tensor.indexTypeOfShape right)
+        (left.numel * right.numel)
+      exact inferInstance
+
+instance indexTypeOfShape_indexType {r} (shape : Shape r) :
+    IndexType (Tensor.indexTypeOfShape shape) shape.numel :=
+  indexTypeOfShapeIndexType shape
 
 /-- The recursively computed index type of any shape carries its canonical tensor layout.
 
@@ -160,12 +190,17 @@ the resulting index type is still available without requiring its profile to be 
 @[reducible] def indexTypeOfShapeTensorIndexType : {r : Rank} → (shape : Shape r) →
     TensorIndexType (Tensor.indexTypeOfShape shape) shape.numel r shape
   | _, .unit => by
+      letI := indexTypeOfShapeIndexType h()
       change TensorIndexType Unit 1 .unit h()
       infer_instance
   | _, .leaf n => by
+      letI := indexTypeOfShapeIndexType h(n)
       change TensorIndexType (Fin n) n .leaf h(n)
       infer_instance
   | _, .prod left right => by
+      letI := indexTypeOfShapeIndexType left
+      letI := indexTypeOfShapeIndexType right
+      letI := indexTypeOfShapeIndexType (.prod left right)
       letI := indexTypeOfShapeTensorIndexType left
       letI := indexTypeOfShapeTensorIndexType right
       change TensorIndexType (Tensor.indexTypeOfShape left × Tensor.indexTypeOfShape right)
@@ -174,6 +209,7 @@ the resulting index type is still available without requiring its profile to be 
 
 instance indexTypeOfShape_tensorIndexType {r} (shape : Shape r) :
     TensorIndexType (Tensor.indexTypeOfShape shape) shape.numel r shape :=
+  let _ := indexTypeOfShapeIndexType shape
   indexTypeOfShapeTensorIndexType shape
 
 end TensorIndexType

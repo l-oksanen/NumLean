@@ -42,36 +42,33 @@ def HasTDerivWithinAt (f : X → Y) (f' : E →L[𝕜] F) (s : Set X) (x : X) : 
 def HasTDerivAt (f : X → Y) (f' : E →L[𝕜] F) (x : X) : Prop :=
   HasTDerivWithinAt f f' Set.univ x
 
+end Defs
+
+section DifferentiabilityDefs
+
+variable (𝕜 : Type*) {E F X Y : Type*}
+variable [NontriviallyNormedField 𝕜]
+variable [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+variable [NormedAddCommGroup F] [NormedSpace 𝕜 F]
+variable [TopologicalSpace X]
+variable [FiberedAddTorsor E X] [FiberedAddTorsor F Y]
+
 /-- A function between fibered additive torsors is tangent differentiable within a set at a point if
 it admits a tangent derivative there. -/
-def TDifferentiableWithinAt (𝕜 : Type*) [NontriviallyNormedField 𝕜]
-    [NormedAddCommGroup E] [NormedSpace 𝕜 E]
-    [NormedAddCommGroup F] [NormedSpace 𝕜 F]
-    [TopologicalSpace X] [TopologicalSpace Y]
-    [FiberedAddTorsor E X] [FiberedAddTorsor F Y]
-    (f : X → Y) (s : Set X) (x : X) : Prop :=
+def TDifferentiableWithinAt (f : X → Y) (s : Set X) (x : X) : Prop :=
   ∃ f' : E →L[𝕜] F, HasTDerivWithinAt f f' s x
 
 /-- A function between fibered additive torsors is tangent differentiable at a point if it admits a
 tangent derivative there. -/
-def TDifferentiableAt (𝕜 : Type*) [NontriviallyNormedField 𝕜]
-    [NormedAddCommGroup E] [NormedSpace 𝕜 E]
-    [NormedAddCommGroup F] [NormedSpace 𝕜 F]
-    [TopologicalSpace X] [TopologicalSpace Y]
-    [FiberedAddTorsor E X] [FiberedAddTorsor F Y]
-    (f : X → Y) (x : X) : Prop :=
+def TDifferentiableAt (f : X → Y) (x : X) : Prop :=
   ∃ f' : E →L[𝕜] F, HasTDerivAt f f' x
 
 /-- The tangent derivative as a continuous linear map. Like `fderiv`, this returns zero if the
 derivative does not exist. -/
-noncomputable def tderiv (𝕜 : Type*) [NontriviallyNormedField 𝕜]
-    [NormedAddCommGroup E] [NormedSpace 𝕜 E]
-    [NormedAddCommGroup F] [NormedSpace 𝕜 F]
-    [FiberedAddTorsor E X] [FiberedAddTorsor F Y]
-    (f : X → Y) (x : X) : E →L[𝕜] F :=
+noncomputable def tderiv (f : X → Y) (x : X) : E →L[𝕜] F :=
   fderiv 𝕜 (fun v : E => f (v +ᵥ x) -ᵥ f x) 0
 
-end Defs
+end DifferentiabilityDefs
 
 section Basic
 
@@ -131,21 +128,25 @@ theorem HasTDerivAt.hasFDerivAt_displacement (hf : HasTDerivAt f f' x) :
 omit [TopologicalSpace Y] in
 theorem HasTDerivAt.tderiv (hf : HasTDerivAt f f' x) :
     tderiv 𝕜 f x = f' := by
-  simpa [tderiv] using hf.hasFDerivAt_displacement.fderiv
+  change fderiv 𝕜 (fun v : E => f (v +ᵥ x) -ᵥ f x) 0 = f'
+  exact hf.hasFDerivAt_displacement.fderiv
 
 omit [TopologicalSpace Y] in
 theorem HasTDerivAt.continuousAt_displacement (hf : HasTDerivAt f f' x) :
     ContinuousAt (fun v : E => f (v +ᵥ x) -ᵥ f x) 0 :=
   hf.hasFDerivAt_displacement.continuousAt
 
+omit [TopologicalSpace Y] in
 theorem HasTDerivWithinAt.tDifferentiableWithinAt (hf : HasTDerivWithinAt f f' s x) :
     TDifferentiableWithinAt 𝕜 f s x :=
   ⟨f', hf⟩
 
+omit [TopologicalSpace Y] in
 theorem HasTDerivAt.tDifferentiableAt (hf : HasTDerivAt f f' x) :
     TDifferentiableAt 𝕜 f x :=
   ⟨f', hf⟩
 
+omit [TopologicalSpace Y] in
 theorem tDifferentiableAt_iff_tDifferentiableWithinAt_univ :
     TDifferentiableAt 𝕜 f x ↔ TDifferentiableWithinAt 𝕜 f Set.univ x :=
   Iff.rfl
@@ -161,11 +162,13 @@ theorem HasTDerivAt.hasTDerivAt_tderiv (hf : HasTDerivAt f f' x) :
   rw [hf.tderiv]
   exact hf
 
+omit [TopologicalSpace Y] in
 theorem TDifferentiableAt.hasTDerivAt_tderiv (hf : TDifferentiableAt 𝕜 f x) :
     HasTDerivAt f (FiberedAddTorsor.tderiv 𝕜 f x) x := by
   rcases hf with ⟨f', hf'⟩
   exact hf'.hasTDerivAt_tderiv
 
+omit [TopologicalSpace Y] in
 theorem TDifferentiableWithinAt.mono {t : Set X}
     (hf : TDifferentiableWithinAt 𝕜 f t x) (hst : s ⊆ t) :
     TDifferentiableWithinAt 𝕜 f s x := by
@@ -184,7 +187,10 @@ theorem HasTDerivAt.continuousAt_vadd
   have hvaddY' : ContinuousAt (fun w : F => w +ᵥ f x) (disp 0) := by
     rwa [hdisp0]
   have hcomp : ContinuousAt (fun v : E => disp v +ᵥ f x) 0 :=
-    by simpa [Function.comp, disp] using hvaddY'.comp hf.continuousAt_displacement
+    by
+      convert hvaddY'.comp hf.continuousAt_displacement using 1
+      funext v
+      rfl
   have hmap : Tendsto (fun v : E => v +ᵥ x) (𝓝 (0 : E)) (𝓝 x) := by
     change Tendsto (fun v : E => v +ᵥ x) (𝓝 (0 : E)) (𝓝 ((fun v : E => v +ᵥ x) 0)) at hvaddX
     simpa [zero_vadd] using hvaddX
@@ -348,7 +354,8 @@ theorem HasTDerivAt.smul {c : X → 𝕜} {f : X → F} {c' : E →L[𝕜] 𝕜}
     {x : X} (hc : HasTDerivAt c c' x) (hf : HasTDerivAt f f' x) :
     HasTDerivAt (fun x => c x • f x) (c x • f' + c'.smulRight (f x)) x := by
   rw [hasTDerivAt_iff_comp_vadd] at hc hf ⊢
-  simpa [zero_vadd] using hc.smul hf
+  convert hc.smul hf using 1
+  all_goals simp [zero_vadd]
 
 theorem TDifferentiableAt.smul {c : X → 𝕜} {f : X → F} {x : X}
     (hc : TDifferentiableAt 𝕜 c x) (hf : TDifferentiableAt 𝕜 f x) :
@@ -370,7 +377,8 @@ theorem HasTDerivAt.mul {A : Type*} [NormedCommRing A] [NormedAlgebra 𝕜 A]
     (hc : HasTDerivAt c c' x) (hd : HasTDerivAt d d' x) :
     HasTDerivAt (fun x => c x * d x) (c x • d' + d x • c') x := by
   rw [hasTDerivAt_iff_comp_vadd (F := A)] at hc hd ⊢
-  simpa [zero_vadd] using hc.mul hd
+  convert hc.mul hd using 1
+  all_goals simp [zero_vadd]
 
 theorem TDifferentiableAt.mul {A : Type*} [NormedCommRing A] [NormedAlgebra 𝕜 A]
     {c d : X → A} {x : X}

@@ -310,7 +310,7 @@ private theorem get_cons_tail {p : Profile} {ps : List Profile} (x : HPTuple α 
       | node_cons ht hts => simp [cons, get]
 
 @[simp]
-private theorem head_cons {p : Profile} {ps : List Profile} (x : HPTuple α p)
+theorem head_cons {p : Profile} {ps : List Profile} (x : HPTuple α p)
     (xs : HPTuple α (.node ps)) :
     (cons x xs).head = x := by
   cases xs with
@@ -320,7 +320,7 @@ private theorem head_cons {p : Profile} {ps : List Profile} (x : HPTuple α p)
       | node_cons ht hts => simp [head]
 
 @[simp]
-private theorem tail_cons {p : Profile} {ps : List Profile} (x : HPTuple α p)
+theorem tail_cons {p : Profile} {ps : List Profile} (x : HPTuple α p)
     (xs : HPTuple α (.node ps)) :
     (cons x xs).tail = xs := by
   cases xs with

@@ -159,10 +159,11 @@ theorem eval_contiguous1D {len n : Nat} (off : Nat) (hb : off + len ≤ n)
 /-- Compose bounded affine maps. -/
 def comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap mid dst) (f : FinHTupleMap src mid) : FinHTupleMap src dst where
-  toHTupleMap := g.toHTupleMap.comp f.toHTupleMap
+  toHTupleMap := HTupleMap.comp g.toHTupleMap f.toHTupleMap
   inBounds := by
     intro i hi
-    simpa only [HTupleMap.eval_comp] using g.inBounds (f i) (f.inBounds i hi)
+    rw [HTupleMap.eval_comp]
+    exact g.inBounds (f.toHTupleMap.eval i) (f.inBounds i hi)
 
 @[simp]
 theorem eval_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
@@ -178,7 +179,8 @@ def compCast {mid outerSrc : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Na
   toHTupleMap := HTupleMap.comp g.toHTupleMap f.toHTupleMap
   inBounds := by
     intro i hi
-    simpa only [HTupleMap.eval_comp] using g.inBounds (f i) (hcast i hi)
+    rw [HTupleMap.eval_comp]
+    exact g.inBounds (f.toHTupleMap.eval i) (hcast i hi)
 
 @[simp]
 theorem eval_compCast {mid outerSrc : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
@@ -595,20 +597,20 @@ def range (f : FinHTupleMap src dst) : Set (HTuple Nat q) :=
 
 For very `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
 def rangeNat {m} (f : FinHTupleMap src h(m)) : Set Nat :=
-  Set.range fun i : FinHTuple src => (f i.1)
+  Set.range fun i : FinHTuple src => (f.eval i.1).toScalar
 
 /-- Scalar-valued view of a bounded map on a subtype domain, matching `Fold.fold_ext`. -/
 def indexFun {m} (f : FinHTupleMap src h(m)) : {i' // i' ∈ ((0 : HTuple Nat p)...src)} → Nat :=
-  fun i => (f i.1).toScalar
+  fun i => (f.eval i.1).toScalar
 
 /-- Tuple-valued view of a bounded map on a subtype domain, matching `Fold.fold_ext`. -/
 def tupleFun (f : FinHTupleMap src dst) : {i' // i' ∈ ((0 : HTuple Nat p)...src)} → HTuple Nat q :=
-  fun i => f i.1
+  fun i => f.eval i.1
 
 @[simp]
 theorem indexFun_apply {m} (f : FinHTupleMap src h(m))
     (i : {i' // i' ∈ ((0 : HTuple Nat p)...src)}) :
-    f.indexFun i = (f i.1).toScalar := rfl
+    f.indexFun i = (f.eval i.1).toScalar := rfl
 
 @[simp]
 theorem tupleFun_apply (f : FinHTupleMap src dst)
@@ -674,7 +676,11 @@ theorem mem_range_eval {f : FinHTupleMap src dst} {i : FinHTuple src} : f i ∈ 
 @[grind →, grind_htuple_order →]
 theorem mem_rangeNat_lt {f : FinHTupleMap src h(m)} {i : Nat} (h : i ∈ f.rangeNat) : i < m := by
   rcases h with ⟨j, rfl⟩
-  simpa using f.inBounds j.val j.isLt
+  have hb := f.inBounds j.val j.isLt
+  change f.toHTupleMap.eval j.val <ₑ h(m) at hb
+  change (f.toHTupleMap.eval j.val).toScalar < m
+  cases hfi : f.toHTupleMap.eval j.val with
+  | leaf x => simpa [hfi] using hb
 
 @[simp, grind ←, grind_htuple_order ←]
 theorem mem_rangeNat_eval {m} {f : FinHTupleMap src h(m)} {i : FinHTuple src} :

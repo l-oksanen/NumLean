@@ -14,7 +14,6 @@ open UntypedIndex
 
 variable [UntypedIndex I I' dom]
 
-@[simp]
 theorem dom_equiv (i : I) : dom (equiv i) := (equiv i).2
 
 instance : UntypedIndex (Fin n) Nat (· < n) where
@@ -28,8 +27,8 @@ instance : UntypedIndex (Fin n) Nat (· < n) where
 instance [UntypedIndex I I' idom] [UntypedIndex J J' jdom] :
     UntypedIndex (I × J) (I' × J') (fun ij => idom ij.1 ∧ jdom ij.2) where
   equiv := {
-    toFun := fun ⟨i,j⟩ => ⟨(equiv i, equiv j), by simp⟩
-    invFun := fun ⟨(i,j),h⟩ => (equiv.symm ⟨i, by simp_all⟩, equiv.symm ⟨j, by simp_all⟩)
+    toFun := fun ⟨i,j⟩ => ⟨(equiv i, equiv j), by exact ⟨dom_equiv i, dom_equiv j⟩⟩
+    invFun := fun ⟨(i,j),h⟩ => (equiv.symm ⟨i, h.1⟩, equiv.symm ⟨j, h.2⟩)
     left_inv := by intro; simp
     right_inv := by intro; simp
   }

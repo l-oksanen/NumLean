@@ -133,7 +133,8 @@ theorem ext {n : Nat} {xs ys : Float32Vector n} (h : ∀ i : Nat, (hi : i < n) �
   · intro i hi₁ hi₂
     have hin : i < n := by simpa [xsize] using hi₁
     specialize h i hin
-    simpa [Float32Array.get] using h
+    change xarray[i]'hi₁ = yarray[i]'hi₂ at h
+    exact h
 
 @[simp]
 theorem toVector_ofVector {n : Nat} (xs : Vector Float32 n) :

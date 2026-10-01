@@ -8,7 +8,7 @@ public import Lean.Elab.Command
 
 namespace NumLean.Experimental.Meta.CCompiler
 
-open Lean Lean.Elab Lean.Elab.Command Lean.Compiler
+open _root_.Lean _root_.Lean.Elab _root_.Lean.Elab.Command _root_.Lean.Compiler
 
 syntax (name := compileCCmd) "#compile_c" ident : command
 

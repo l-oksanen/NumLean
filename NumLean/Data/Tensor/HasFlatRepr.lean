@@ -85,21 +85,25 @@ instance [Inhabited K] : HasFlatRepr (Tensor X I) Ks (nI * nX) where
     exact Vector.getElem_append_left hi
   vector_get_push_eq := by
     intro n xs x i hi
-    rw [VectorType.get_eq_getElem, VectorType.append_spec, VectorType.get_eq_getElem]
-    simpa [Nat.add_sub_cancel_left] using
-      Vector.getElem_append_right (xs := VectorType.toVector xs) (ys := VectorType.toVector x.data)
-        (i := n + i) (by omega) (Nat.le_add_right n i)
+    rw [VectorType.get_append_right]
+    · simp
+    · omega
   toTensor xs := xs.data
   get_toTensor_eq_getComp := by
     intros
     rfl
   replicate n x :=
     let src : Ks (nI * nX) := x.data
-    let srcMap := Layout.id h(n, (nI * nX)) |>.snd
+    let srcMap : Layout h(n, nI * nX) h(nI * nX) := Layout.id h(n, nI * nX) |>.snd
     -- todo: ideally we can copy to uninitialized memory
     let dst : Ks (n * (nI * nX)) := VectorType.replicate (As:=Ks) (n * (nI * nX)) default
-    let dstMap := .rowMajor h(n, (nI * nX))
-    copySlice K src srcMap dst dstMap (FinHTupleMap.injective_rowMajorMap h(n, (nI * nX)))
+    let dstMap : Layout h(n, nI * nX) h(n * (nI * nX)) :=
+      (Layout.rowMajor h(n, nI * nX)).simpCast
+    copySlice K src srcMap dst dstMap (by
+      intro a b hab
+      apply FinHTupleMap.injective_rowMajorMap h(n, nI * nX)
+      simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
+        FinHTupleMap.eval] using hab)
   get_replicate := by
     intro n x i j hi hj
     simp only
@@ -110,13 +114,29 @@ instance [Inhabited K] : HasFlatRepr (Tensor X I) Ks (nI * nX) where
           i * (nI * nX) + j := by
         simp
         rw [Nat.mul_comm (nI * nX) i, Nat.add_comm]
-      have hinv : (Layout.rowMajor h(n, (nI * nX))).rangeNatInv (i * (nI * nX) + j) hmem =
+      let dstMap : Layout h(n, nI * nX) h(n * (nI * nX)) :=
+        (Layout.rowMajor h(n, nI * nX)).simpCast
+      have hdst : dstMap.Injective := by
+        intro a b hab
+        apply FinHTupleMap.injective_rowMajorMap h(n, nI * nX)
+        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
+          FinHTupleMap.eval] using hab
+      have hinv : dstMap.rangeNatInv (i * (nI * nX) + j) hmem =
           (⟨h(i, j), by get_elem_tactic⟩ : FinHTuple h(n, (nI * nX))) := by
-        exact FinHTupleMap.rangeNatInv_rowMajorIndex_of_eq h(n, (nI * nX)) h(i, j)
-          (by get_elem_tactic) hidx.symm hmem
-      have hval := congrArg FinHTuple.val hinv
-      simp at hval
-      simp [hval]
+        apply hdst
+        apply FinHTuple.ext
+        apply HTuple.toScalar_injective
+        have heval := dstMap.eval_rangeNatInv (i * (nI * nX) + j) hmem
+        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
+          FinHTupleMap.eval, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
+          hidx] using heval
+      have hsnd : (dstMap.rangeNatInv
+          (i * (nI * nX) + j) hmem).val.snd.toScalar = j := by
+        simpa using congrArg (fun idx => idx.val.snd.toScalar) hinv
+      simp only [FinHTupleMap.eval_snd, FinHTupleMap.id_eval]
+      change VectorType.get x.data
+        ((dstMap.rangeNatInv (i * (nI * nX) + j) hmem).val.snd.toScalar) _ = _
+      simp only [hsnd]
     · rename_i hmem
       exfalso
       have hidx : (h(i, j) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(n, (nI * nX)) =

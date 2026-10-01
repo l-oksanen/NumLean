@@ -24,8 +24,16 @@ instance instNumLeanMonoid [Monoid α] : Monoid (Vector α n) where
   npow := Vector.npow
   one_mul x := by ext; simp
   mul_one x := by ext; simp
-  npow_zero x := by ext; simp [Vector.npow]
-  npow_succ k x := by ext; simp [Vector.npow, pow_succ]
+  npow_zero x := by
+    apply Vector.ext
+    intro i hi
+    change (Vector.npow 0 x)[i] = (1 : Vector α n)[i]
+    simp [Vector.npow]
+  npow_succ k x := by
+    apply Vector.ext
+    intro i hi
+    change (Vector.npow (k + 1) x)[i] = (Vector.npow k x * x)[i]
+    simp [Vector.npow, pow_succ]
 
 instance instNumLeanCommMonoid [CommMonoid α] : CommMonoid (Vector α n) where
   mul_comm x y := by ext; simp; ac_rfl

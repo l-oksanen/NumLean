@@ -595,7 +595,8 @@ theorem map_id {α : Type u} {p : Profile} (x : HTuple α p) :
 @[simp]
 theorem map_id_fun {α : Type u} {p : Profile} (x : HTuple α p) :
     map (fun a => a) x = x := by
-  simpa only [id_eq] using (map_id x)
+  change map id x = x
+  exact map_id x
 
 @[simp]
 theorem map₂_leaf {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) (a : α) (b : β) :
@@ -658,11 +659,12 @@ namespace Index
 theorem toFin_ofFin : ∀ {p : Profile} (i : Fin p.size), (ofFin p i).toFin = i
   | .unit, i => Fin.elim0 i
   | .leaf, i => by
-      apply Fin.ext
-      simp [ofFin, toFin]
+      fin_cases i
+      rfl
   | .prod l r, i => by
       by_cases hlt : i.1 < l.size
-      · simp [ofFin, hlt, toFin, toFin_ofFin]
+      · apply Fin.ext
+        simp [ofFin, hlt, toFin, toFin_ofFin]
       · apply Fin.ext
         have hle : l.size ≤ i.1 := Nat.le_of_not_gt hlt
         have hright : i.1 - l.size < r.size := by
@@ -673,7 +675,7 @@ theorem toFin_ofFin : ∀ {p : Profile} (i : Fin p.size), (ofFin p i).toFin = i
         have hval : (ofFin r ⟨i.1 - l.size, hright⟩).toFin.1 = i.1 - l.size :=
           congrArg Fin.val hrec
         rw [ofFin]
-        simp only [dif_neg hlt]
+        simp only [dite_eq_right hlt]
         change l.size + (ofFin r ⟨i.1 - l.size, hright⟩).toFin.1 = i.1
         rw [hval]
         exact Nat.add_sub_of_le hle

@@ -138,7 +138,7 @@ theorem getElem_set_ne (xs : Tensor X I) (i j : I) (x : X)
         _ ≤ (IndexType.toFin i).1 * nX :=
           Nat.mul_le_mul_right nX (Nat.succ_le_of_lt hji)
         _ = offset (nX := nX) i := by simp [offset]
-  simpa [setElem_eq_set, get, set, offset] using
+  simpa [setElem_eq_set, getElem_eq_get, get, set, offset] using
     (HasFlatRepr.get_set_ne xs.data (offset (nX := nX) i) (offset (nX := nX) j) x
       (xs.offset_add_width_le_size i) hsep (xs.offset_add_width_le_size j))
 
@@ -245,7 +245,7 @@ theorem get_ofVector [Inhabited X] (xs : Vector X nI) (i : I) :
   rfl
 
 open TensorIndexType in
-instance {I nI r shape} [TensorIndexType I nI r shape] [ToString X] :
+instance {I nI r shape} [IndexType I nI] [TensorIndexType I nI r shape] [ToString X] :
     ToString (Tensor X I) where
   toString x := FinHTuple.printTensor shape (fun i => x[fromFinHTuple (I:=I) i])
 

@@ -42,7 +42,7 @@ def d := h(0,0)...h(3,5)
 example :
     Id.run (do
       let mut ok := true
-      for hmem : h(i,j) in 0...h((2:Nat), 3) do
+      for _hmem : h(i,j) in 0...h((2:Nat), 3) do
         ok := ok && (i < 2) && (j < 3)
       return ok) = true := by
   native_decide

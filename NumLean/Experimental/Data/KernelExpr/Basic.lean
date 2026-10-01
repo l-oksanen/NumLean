@@ -51,7 +51,7 @@ instance : Mul (KernelExpr R t) where mul := .mul
 instance : Div (KernelExpr R t) where div := .div
 instance : Neg (KernelExpr R t) where neg := .neg
 
-def WellFormed (boundVars : Array ((t : KernelTypeTag) × KernelType R t)) (ctx : Array (Array R)) :
+abbrev WellFormed (boundVars : Array ((t : KernelTypeTag) × KernelType R t)) (ctx : Array (Array R)) :
     KernelExpr R t -> Prop
   | .bvar t i => ∃ h : i < boundVars.size, (boundVars[i]'h).1 = t
   | .ctx arrayIndex elemIndex => arrayIndex < ctx.size ∧ WellFormed boundVars ctx elemIndex

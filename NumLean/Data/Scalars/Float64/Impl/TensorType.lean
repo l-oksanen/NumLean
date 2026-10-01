@@ -12,10 +12,10 @@ set_option backward.do.legacy false
 
 open Tensor VectorType
 
-unsafe def copySliceImplRec {r} (dim : Nat) (shape : Vector USize r)
+unsafe def copySliceImplRec {r m} (dim : Nat) (shape : Vector USize r)
     (src : FloatArray) (srcOff : USize) (srcStrides : Vector USize r)
-    (dst : FloatArray) (dstOff : USize) (dstStrides : Vector USize r) :
-    FloatArray := Id.run do
+    (dst : Float64Vector m) (dstOff : USize) (dstStrides : Vector USize r) :
+    Float64Vector m := Id.run do
   let mut dst := dst
   if dim < r then
     let size := shape[dim]!
@@ -30,7 +30,8 @@ unsafe def copySliceImplRec {r} (dim : Nat) (shape : Vector USize r)
       for_all i in 0...size do
         let srcIdx := srcOff + i * srcStride
         let dstIdx := dstOff + i * dstStride
-        dst := dst.uset dstIdx (src.uget srcIdx lcProof) lcProof
+        dst := ⟨dst.data.uset dstIdx (src.uget srcIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans dst.size_data⟩
   return dst
 
 unsafe def copySliceImpl {n m} {r : Rank} {shape : Shape r}
@@ -42,15 +43,14 @@ unsafe def copySliceImpl {n m} {r : Rank} {shape : Shape r}
   let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
   let dstOff := dstMap.offset.toScalar.toUSize
   let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
-  let data := copySliceImplRec 0 shape
+  copySliceImplRec 0 shape
     src.data srcOff srcStrides
-    dst.data dstOff dstStrides
-  ⟨data, lcProof⟩
+    dst dstOff dstStrides
 
-unsafe def copySliceSelfImplRec {r} (dim : Nat) (shape : Vector USize r)
-    (data : FloatArray) (srcOff : USize) (srcStrides : Vector USize r)
+unsafe def copySliceSelfImplRec {r n} (dim : Nat) (shape : Vector USize r)
+    (data : Float64Vector n) (srcOff : USize) (srcStrides : Vector USize r)
     (dstOff : USize) (dstStrides : Vector USize r) :
-    FloatArray := Id.run do
+    Float64Vector n := Id.run do
   let mut data := data
   if dim < r then
     let size := shape[dim]!
@@ -65,7 +65,8 @@ unsafe def copySliceSelfImplRec {r} (dim : Nat) (shape : Vector USize r)
       for_all i in 0...size do
         let srcIdx := srcOff + i * srcStride
         let dstIdx := dstOff + i * dstStride
-        data := data.uset dstIdx (data.uget srcIdx lcProof) lcProof
+        data := ⟨data.data.uset dstIdx (data.data.uget srcIdx lcProof) lcProof,
+          (FloatArray.size_uset ..).trans data.size_data⟩
   return data
 
 unsafe def copySliceSelfImpl {n} {r : Rank} {shape : Shape r}
@@ -76,15 +77,14 @@ unsafe def copySliceSelfImpl {n} {r : Rank} {shape : Shape r}
   let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
   let dstOff := dstMap.offset.toScalar.toUSize
   let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
-  let data := copySliceSelfImplRec 0 shape
-    data.data srcOff srcStrides
+  copySliceSelfImplRec 0 shape
+    data srcOff srcStrides
     dstOff dstStrides
-  ⟨data, lcProof⟩
 
-unsafe def swapSliceSelfImplRec {r} (dim : Nat) (shape : Vector USize r)
-    (data : FloatArray) (off : USize) (strides : Vector USize r)
+unsafe def swapSliceSelfImplRec {r n} (dim : Nat) (shape : Vector USize r)
+    (data : Float64Vector n) (off : USize) (strides : Vector USize r)
     (off' : USize) (strides' : Vector USize r) :
-    FloatArray := Id.run do
+    Float64Vector n := Id.run do
   let mut data := data
   if dim < r then
     let size := shape[dim]!
@@ -99,10 +99,12 @@ unsafe def swapSliceSelfImplRec {r} (dim : Nat) (shape : Vector USize r)
       for_all i in 0...size do
         let idx := off + i * stride
         let idx' := off' + i * stride'
-        let x := data.uget idx lcProof
-        let x' := data.uget idx' lcProof
-        data := data.uset idx x' lcProof
-        data := data.uset idx' x lcProof
+        let x := data.data.uget idx lcProof
+        let x' := data.data.uget idx' lcProof
+        data := ⟨data.data.uset idx x' lcProof,
+          (FloatArray.size_uset ..).trans data.size_data⟩
+        data := ⟨data.data.uset idx' x lcProof,
+          (FloatArray.size_uset ..).trans data.size_data⟩
   return data
 
 unsafe def swapSliceSelfImpl {n} {r : Rank} {shape : Shape r}
@@ -113,7 +115,6 @@ unsafe def swapSliceSelfImpl {n} {r : Rank} {shape : Shape r}
   let strides := map.stride.toVector.map (·.toScalar.toUSize)
   let off' := map'.offset.toScalar.toUSize
   let strides' := map'.stride.toVector.map (·.toScalar.toUSize)
-  let data := swapSliceSelfImplRec 0 shape
-    data.data off strides
+  swapSliceSelfImplRec 0 shape
+    data off strides
     off' strides'
-  ⟨data, lcProof⟩

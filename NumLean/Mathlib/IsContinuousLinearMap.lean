@@ -113,7 +113,7 @@ by
 -- Basic lambda calculus rules -------------------------------------------------
 --------------------------------------------------------------------------------
 
-open ContinuousLinearMap IsContinuousLinearMap
+open _root_.NumLean.ContinuousLinearMap IsContinuousLinearMap
 
 @[fun_prop]
 theorem id_rule : IsContinuousLinearMap R fun x : X => x :=
@@ -330,7 +330,7 @@ def ContinuousLinearMap.smulLeft
 
 
 @[simp]
-def ContinuousLinearMap.smul_left
+theorem ContinuousLinearMap.smul_left
   {R : Type _} [CommSemiring R]
   {X : Type _} [TopologicalSpace X] [AddCommMonoid X] [Module R X]
   {Y : Type _} [TopologicalSpace Y] [AddCommMonoid Y] [Module R Y] [ContinuousConstSMul R Y]
@@ -383,7 +383,7 @@ def ContinuousLinearMap.divRight
 
 
 @[simp]
-def ContinuousLinearMap.div_right
+theorem ContinuousLinearMap.div_right
   {R : Type _} [NontriviallyNormedField R]
   {K : Type _} [NontriviallyNormedField K] [NormedAlgebra R K]
   {X : Type _} [TopologicalSpace X] [AddCommMonoid X] [Module R X]

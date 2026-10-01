@@ -113,8 +113,7 @@ noncomputable instance (priority := 50) instLawfulRCLikeOpsOfRCLike {K : Type v}
 
 @[hierarchy_graph]
 instance (priority := 30) instStarRingOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] [LawfulNormedFieldOps K] [LawfulRCOps K] :
-    StarRing K where
+    [LawfulDataRCOps (R := ℝ) K] [LawfulRCOps K] : StarRing K where
   star_involutive := LawfulRCOps.star_star
   star_mul := LawfulRCOps.star_mul
   star_add := LawfulRCOps.star_add
@@ -131,14 +130,13 @@ instance (priority := 30) instDecidableEqOfRCOps {K : Type v} [RCOps ℝ K]
 
 @[hierarchy_graph]
 instance (priority := 30) instDenselyNormedFieldOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] [LawfulNormedFieldOps K] [LawfulRCOps K] :
-    DenselyNormedField K where
+    [LawfulDataRCOps (R := ℝ) K] [LawfulRCOps K] : DenselyNormedField K where
   lt_norm_lt := LawfulRCOps.lt_norm_lt
 
 @[reducible]
 noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] [LawfulNormedFieldOps K]
-    [LawfulNormedAlgebraOps ℝ K] [LawfulRCLikeOps K] : RCLike K where
+    [LawfulDataRCOps (R := ℝ) K] [LawfulNormedAlgebraOps ℝ K]
+    [LawfulRCLikeOps K] : RCLike K where
   algebraMap :=
     { toFun := NormedAlgebraOps.algebraMap (R := ℝ) (A := K)
       map_one' := LawfulNormedAlgebraOps.algebraMap_one
@@ -161,13 +159,17 @@ noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K]
   I_mul_I_ax := LawfulRCOps.I_mul_I
   re_add_im_ax := by
     intro z
-    simpa only using LawfulRCLikeOps.re_add_im_algebraMap_real (K := K) z
+    change NormedAlgebraOps.algebraMap (LawfulDataRCOps.reHom z) +
+      NormedAlgebraOps.algebraMap (LawfulDataRCOps.imHom z) * RCOps.I = z
+    exact LawfulRCLikeOps.re_add_im_algebraMap_real z
   ofReal_re_ax := by
     intro r
-    simpa only using LawfulRCLikeOps.ofReal_re_algebraMap_real (K := K) r
+    change LawfulDataRCOps.reHom (NormedAlgebraOps.algebraMap r) = r
+    exact LawfulRCLikeOps.ofReal_re_algebraMap_real r
   ofReal_im_ax := by
     intro r
-    simpa only using LawfulRCLikeOps.ofReal_im_algebraMap_real (K := K) r
+    change LawfulDataRCOps.imHom (NormedAlgebraOps.algebraMap r) = 0
+    exact LawfulRCLikeOps.ofReal_im_algebraMap_real r
   mul_re_ax := LawfulRCOps.mul_re
   mul_im_ax := LawfulRCOps.mul_im
   conj_re_ax := LawfulRCOps.conj_re

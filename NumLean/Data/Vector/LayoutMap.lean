@@ -41,7 +41,7 @@ theorem getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
           f (layout.rangeNatInv j h) xs[j]
         else
           xs[j] := by
-  simpa only [map] using
+  simpa only [map, FinHTupleMap.eval, SetElem.setElem] using
     Fold.fold_layout_ext (map := layout) (init := xs) (hmap := hlayout)
       (f := fun i hi xi => f ⟨i, hi⟩ xi) (j := j) (hj := hj)
 
@@ -181,7 +181,7 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
                 (layout.rangeNatInv j h).isLt))
         else
           xs[j]) := by
-          simpa using
+          simpa [FinHTupleMap.eval, SetElem.setElem] using
             (Fold.fold_layout_ext (map := layout) (init := xs) (hmap := hlayout)
               (f := fun i hi xi => f ⟨i, hi⟩ xi
                 (getElem xs (layout' i : Nat) (by simpa using layout'.eval_toScalar_lt i hi)))

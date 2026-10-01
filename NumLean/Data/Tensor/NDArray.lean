@@ -46,7 +46,7 @@ end NDArray
 variable {X : Type u} {I : Type v} {Ks : Nat → Type w} {K : Type z} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
-def tensorShapeSize {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape] :
+theorem tensorShapeSize {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape] :
     nI = shape.numel :=
   let inst : TensorIndexTypeOfRank I nI r shape := inferInstance
   inst.size_eq_shape_size
@@ -132,12 +132,12 @@ theorem NDArray.toNDArray_of_toTensor?_eq_some {r : Rank} {shape : Shape r}
     dsimp at h
     by_cases hr : runtimeRank = r
     · rename_i hr
-      rw [dif_pos hr] at h
+      rw [dite_eq_left hr] at h
       cases hr
       dsimp at h
       by_cases hs : runtimeShape = shape
       ·
-        rw [dif_pos hs] at h
+        rw [dite_eq_left hs] at h
         cases hs
         dsimp at h
         have ht := Option.some.inj h
@@ -150,9 +150,9 @@ theorem NDArray.toNDArray_of_toTensor?_eq_some {r : Rank} {shape : Shape r}
         · rfl
         · exact heq_of_eq
             (cast_tensorShapeSize_roundtrip_symm (tensorShapeSize (I := I)) data)
-      · rw [dif_neg hs] at h
+      · rw [dite_eq_right hs] at h
         cases h
-    · rw [dif_neg hr] at h
+    · rw [dite_eq_right hr] at h
       cases h
 
 theorem NDArray.withTensor_eq_some {r : Rank} (xs : NDArray X) (shape : Shape r)

@@ -1,8 +1,8 @@
 module
 
 public import Mathlib.Algebra.Group.Basic
-public import Mathlib.Algebra.AddTorsor.Defs
-public import Mathlib.Algebra.AddTorsor.Basic
+public import Mathlib.Algebra.Torsor.Defs
+public import Mathlib.Algebra.Torsor.Basic
 
 @[expose] public section
 

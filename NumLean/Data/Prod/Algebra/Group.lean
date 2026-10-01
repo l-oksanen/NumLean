@@ -15,8 +15,8 @@ instance {A B : Type _} [AddMonoidOps A] [AddMonoidOps B] : AddMonoidOps (A × B
 
 instance {A B : Type _} [AddMonoidOps A] [LawfulAddMonoidOps A]
     [AddMonoidOps B] [LawfulAddMonoidOps B] : LawfulAddMonoidOps (A × B) := by
-  letI : AddCommMonoid A := instAddCommMonoidOfOps
-  letI : AddCommMonoid B := instAddCommMonoidOfOps
+  let : AddCommMonoid A := instAddCommMonoidOfOps
+  let : AddCommMonoid B := instAddCommMonoidOfOps
   exact instLawfulAddMonoidOpsOfAddCommMonoid
 
 instance {A B : Type _} [MonoidOps A] [MonoidOps B] : MonoidOps (A × B) where
@@ -24,8 +24,8 @@ instance {A B : Type _} [MonoidOps A] [MonoidOps B] : MonoidOps (A × B) where
 
 instance {A B : Type _} [MonoidOps A] [LawfulMonoidOps A]
     [MonoidOps B] [LawfulMonoidOps B] : LawfulMonoidOps (A × B) := by
-  letI : CommMonoid A := instCommMonoidOfOps
-  letI : CommMonoid B := instCommMonoidOfOps
+  let : CommMonoid A := instCommMonoidOfOps
+  let : CommMonoid B := instCommMonoidOfOps
   exact instLawfulMonoidOpsOfCommMonoid
 
 instance {A B : Type _} [AddGroupOps A] [AddGroupOps B] : AddGroupOps (A × B) where
@@ -33,8 +33,8 @@ instance {A B : Type _} [AddGroupOps A] [AddGroupOps B] : AddGroupOps (A × B) w
 
 instance {A B : Type _} [AddGroupOps A] [LawfulAddGroupOps A]
     [AddGroupOps B] [LawfulAddGroupOps B] : LawfulAddGroupOps (A × B) := by
-  letI : AddCommGroup A := instAddCommGroupOfOps
-  letI : AddCommGroup B := instAddCommGroupOfOps
+  let : AddCommGroup A := instAddCommGroupOfOps
+  let : AddCommGroup B := instAddCommGroupOfOps
   exact instLawfulAddGroupOpsOfAddCommGroup
 
 instance {A B : Type _} [GroupOps A] [GroupOps B] : GroupOps (A × B) where
@@ -42,8 +42,8 @@ instance {A B : Type _} [GroupOps A] [GroupOps B] : GroupOps (A × B) where
 
 instance {A B : Type _} [GroupOps A] [LawfulGroupOps A]
     [GroupOps B] [LawfulGroupOps B] : LawfulGroupOps (A × B) := by
-  letI : CommGroup A := instCommGroupOfOps
-  letI : CommGroup B := instCommGroupOfOps
+  let : CommGroup A := instCommGroupOfOps
+  let : CommGroup B := instCommGroupOfOps
   exact instLawfulGroupOpsOfCommGroup
 
 example {A B : Type _} [AddCommMonoid A] [AddCommMonoid B] :

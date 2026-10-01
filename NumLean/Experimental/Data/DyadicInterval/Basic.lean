@@ -108,10 +108,10 @@ theorem le_pointwise {prec : Option Int} {i j : DyadicInterval prec} (h : i ≤ 
   cases ihi <;> cases jlo <;> simp [LE.le, le] at h
   rename_i ihi jlo
   cases ilo <;> cases jhi <;> try simp at hx hy ⊢
-  · exact hx.trans ((Dyadic.toReal_le_toReal h).trans hy)
-  · exact hx.trans ((Dyadic.toReal_le_toReal h).trans hy.1)
-  · exact hx.2.trans ((Dyadic.toReal_le_toReal h).trans hy)
-  · exact hx.2.trans ((Dyadic.toReal_le_toReal h).trans hy.1)
+  · exact hx.trans ((Dyadic.toReal_le_toReal.mpr h).trans hy)
+  · exact hx.trans ((Dyadic.toReal_le_toReal.mpr h).trans hy.1)
+  · exact hx.2.trans ((Dyadic.toReal_le_toReal.mpr h).trans hy)
+  · exact hx.2.trans ((Dyadic.toReal_le_toReal.mpr h).trans hy.1)
 
 theorem lt_pointwise {prec : Option Int} {i j : DyadicInterval prec} (h : i < j) :
     ∀ {x y : ℝ}, x ∈ i → y ∈ j → x < y := by
@@ -123,10 +123,10 @@ theorem lt_pointwise {prec : Option Int} {i j : DyadicInterval prec} (h : i < j)
   cases ihi <;> cases jlo <;> simp [LT.lt, lt] at h
   rename_i ihi jlo
   cases ilo <;> cases jhi <;> try simp at hx hy ⊢
-  · exact hx.trans_lt ((Dyadic.toReal_lt_toReal h).trans_le hy)
-  · exact hx.trans_lt ((Dyadic.toReal_lt_toReal h).trans_le hy.1)
-  · exact hx.2.trans_lt ((Dyadic.toReal_lt_toReal h).trans_le hy)
-  · exact hx.2.trans_lt ((Dyadic.toReal_lt_toReal h).trans_le hy.1)
+  · exact hx.trans_lt ((Dyadic.toReal_lt_toReal.mpr h).trans_le hy)
+  · exact hx.trans_lt ((Dyadic.toReal_lt_toReal.mpr h).trans_le hy.1)
+  · exact hx.2.trans_lt ((Dyadic.toReal_lt_toReal.mpr h).trans_le hy)
+  · exact hx.2.trans_lt ((Dyadic.toReal_lt_toReal.mpr h).trans_le hy.1)
 
 @[simp]
 theorem mem_mk {prec : Option Int} {x : ℝ} {lo hi : Option Dyadic} :
@@ -306,6 +306,7 @@ instance : Interval.LawfulNatPow (DyadicInterval prec) ℝ where
       change x ^ n ∈ natPow ({ lo := lo, hi := hi } : DyadicInterval prec) n
       by_cases h0 : n = 0
       · subst n
+        change (1 : ℝ) ∈ (1 : DyadicInterval prec)
         simpa using (Interval.LawfulOne.one_mem_interval (I := DyadicInterval prec) (R := ℝ))
       by_cases hodd : Odd n
       · cases lo with
@@ -336,7 +337,7 @@ instance : Interval.LawfulNatPow (DyadicInterval prec) ℝ where
           by_cases hhi : hi ≤ 0
           · simp [natPow, natPowEven, h0, hodd, hhi] at hx ⊢
             exact (Dyadic.roundDown?_pow_le_toReal_pow _ n prec).trans
-              (even_pow_le_even_pow_of_nonpos heven hx (by simpa using Dyadic.toReal_le_toReal hhi))
+              (even_pow_le_even_pow_of_nonpos heven hx (by simpa using Dyadic.toReal_le_toReal.mpr hhi))
           · simp [natPow, natPowEven, h0, hodd, hhi] at hx ⊢
             exact (Dyadic.roundDown?_le_toReal (0 : Dyadic) prec).trans (by simpa using heven.pow_nonneg x)
       | some lo =>
@@ -344,7 +345,7 @@ instance : Interval.LawfulNatPow (DyadicInterval prec) ℝ where
         | none =>
           by_cases hlo : (0 : Dyadic) ≤ lo
           · simp [natPow, natPowEven, h0, hodd, hlo] at hx ⊢
-            have hlo0 : 0 ≤ (lo : ℝ) := by simpa using (Dyadic.toReal_le_toReal hlo)
+            have hlo0 : 0 ≤ (lo : ℝ) := by simpa using (Dyadic.toReal_le_toReal.mpr hlo)
             exact (Dyadic.roundDown?_pow_le_toReal_pow _ n prec).trans
               (pow_le_pow_left₀ hlo0 hx n)
           · simp [natPow, natPowEven, h0, hodd, hlo] at hx ⊢
@@ -354,17 +355,17 @@ instance : Interval.LawfulNatPow (DyadicInterval prec) ℝ where
           · simp [natPow, natPowEven, h0, hodd, hhi] at hx ⊢
             constructor
             · exact (Dyadic.roundDown?_pow_le_toReal_pow _ n prec).trans
-                (even_pow_le_even_pow_of_nonpos heven hx.2 (by simpa using Dyadic.toReal_le_toReal hhi))
-            · have hx0 : x ≤ 0 := hx.2.trans (by simpa using Dyadic.toReal_le_toReal hhi)
+                (even_pow_le_even_pow_of_nonpos heven hx.2 (by simpa using Dyadic.toReal_le_toReal.mpr hhi))
+            · have hx0 : x ≤ 0 := hx.2.trans (by simpa using Dyadic.toReal_le_toReal.mpr hhi)
               exact (even_pow_le_even_pow_of_nonpos heven hx.1 hx0).trans
                 (Dyadic.toReal_pow_le_roundUp?_pow _ n prec)
           · by_cases hlo : (0 : Dyadic) ≤ lo
             · simp [natPow, natPowEven, h0, hodd, hhi, hlo] at hx ⊢
               constructor
-              · have hlo0 : 0 ≤ (lo : ℝ) := by simpa using (Dyadic.toReal_le_toReal hlo)
+              · have hlo0 : 0 ≤ (lo : ℝ) := by simpa using (Dyadic.toReal_le_toReal.mpr hlo)
                 exact (Dyadic.roundDown?_pow_le_toReal_pow _ n prec).trans
                   (pow_le_pow_left₀ hlo0 hx.1 n)
-              · have hlo0 : 0 ≤ (lo : ℝ) := by simpa using (Dyadic.toReal_le_toReal hlo)
+              · have hlo0 : 0 ≤ (lo : ℝ) := by simpa using (Dyadic.toReal_le_toReal.mpr hlo)
                 have hx0 : 0 ≤ x := hlo0.trans hx.1
                 exact (pow_le_pow_left₀ hx0 hx.2 n).trans
                   (Dyadic.toReal_pow_le_roundUp?_pow _ n prec)

@@ -98,18 +98,21 @@ example : scalar.toNDArray.toTensor? (I := Fin 1) = none := by
     scalar.toNDArray (by decide)
 
 example : scalar.toNDArray.withTensor h() (fun xs : Tensor Real Unit => xs[()]) = some 9 := by
-  simpa [scalar] using
-    (Tensor.NDArray.withTensor_toNDArray (X := Real) (shape := h()) scalar
-      (fun xs : Tensor Real Unit => xs[()]))
+  set_option backward.isDefEq.respectTransparency false in
+    simpa [scalar] using
+      (Tensor.NDArray.withTensor_toNDArray (X := Real) (shape := h()) scalar
+        (fun xs : Tensor Real Unit => xs[()]))
 
 example : (selectedShape false).withTensor h(2) vectorKernel = some 8 := by
   simpa [selectedShape] using vector_withTensor
 
-def empty : Tensor Real (Fin 0) := Tensor.replicate 1
+def empty : Tensor Real (Tensor.indexTypeOfShape h(0)) := Tensor.replicate 1
 
 example : empty.toNDArray.withTensor h(0) (fun xs => xs.size) = some 0 := by
-  simpa [empty, Tensor.size] using
-    (Tensor.NDArray.withTensor_toNDArray (X := Real) (shape := h(0)) empty
-      (fun xs : Tensor Real (Fin 0) => xs.size))
+  let k : Tensor Real (Tensor.indexTypeOfShape h(0)) → Nat := fun xs => xs.size
+  change empty.toNDArray.withTensor h(0) k = some 0
+  unfold Tensor.NDArray.withTensor
+  rw [Tensor.toTensor?_toNDArray]
+  rfl
 
 end Tests.NDArray
