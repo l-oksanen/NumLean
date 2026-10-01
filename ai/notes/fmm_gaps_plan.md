@@ -124,17 +124,18 @@ converted to and from `Tensor`, and passed to kernels written against
 
 ## Phase 4: Sorting, bucketing and scatter-add
 
-1. Sort or bucket indices by an integer key (for example a box or Morton
-   index), returning the permutation and its inverse, proved to be mutually
-   inverse and to produce keys in order (stable). Suitable for building CSR
-   segments of Phase 3 from particle keys.
+1. Use bounded stable counting bucketing for integer keys (for example a box
+   or Morton index), returning packed permutation and inverse tables, proved
+   mutually inverse and stable within each key. The operation rejects keys
+   outside the supplied bucket range and produces packed CSR offsets.
 2. Accumulation through a non-injective destination layout (scatter-add,
    segmented sum). The existing operations require injective destinations;
    add the accumulating variant with its specification (each destination gets
    the sum of the values mapped to it) and state the summation order used for
    Float.
-3. Gather through a source layout if the existing layout API does not already
-   cover it conveniently.
+3. Gather through a packed lookup-source map. `Tensor.Layout` deliberately
+   remains affine (offset/stride) for tensor kernels, so an arbitrary bucket
+   permutation is represented by `Tensor.LookupMap`, not by a `Layout`.
 4. Tests, including repeated keys, empty buckets and an empty input.
 
 Exit criterion: particles given by keys can be bucketed into CSR segments

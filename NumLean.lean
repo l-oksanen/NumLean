@@ -83,6 +83,7 @@ public import NumLean.Data.Tensor.FinIndex
 public import NumLean.Data.Tensor.HasFlatRepr
 public import NumLean.Data.Tensor.Index
 public import NumLean.Data.Tensor.Layout
+public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Ops

@@ -25,6 +25,7 @@ public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.OrderInstances
 public import Tests.NDArray
+public import Tests.Lookup
 public import Tests.RankZeroTensor
 public import Tests.Ragged
 public import Tests.ScalarArrays
@@ -44,4 +45,5 @@ def main : IO Unit := do
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.ScalarArrays.run
+  NumLean.Tests.Lookup.run
   IO.println "tests done!"

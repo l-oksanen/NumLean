@@ -108,6 +108,24 @@ LEAN_EXPORT lean_obj_res lean_usize_array_replicate(b_lean_obj_arg n_arg, size_t
     return r;
 }
 
+LEAN_EXPORT lean_obj_res lean_usize_array_iota(b_lean_obj_arg n_arg) {
+    size_t max_elements = SIZE_MAX / sizeof(size_t);
+    lean_obj_res max_elements_nat = lean_usize_to_nat(max_elements);
+    bool fits = lean_nat_le(n_arg, max_elements_nat);
+    lean_dec(max_elements_nat);
+    if (!fits) {
+        lean_internal_panic_overflow();
+    }
+    size_t n = lean_usize_of_nat(n_arg);
+    size_t byte_count = n * sizeof(size_t);
+    lean_obj_res r = lean_alloc_sarray(1, byte_count, byte_count);
+    size_t *out = (size_t*)lean_sarray_cptr(r);
+    for (size_t i = 0; i < n; ++i) {
+        out[i] = i;
+    }
+    return r;
+}
+
 LEAN_EXPORT lean_obj_res lean_float32_array_replicate(size_t n, float x) {
     size_t byte_count = n * sizeof(float);
     lean_obj_res r = lean_alloc_sarray(1, byte_count, byte_count);

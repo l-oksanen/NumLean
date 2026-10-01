@@ -165,6 +165,20 @@ The native implementation allocates scalar-array storage and fills it directly. 
 def replicate (n : @& Nat) (x : USize) : USizeArray where
   data := Array.replicate n x
 
+/-- A conservative native byte-capacity bound for packed `USize` arrays.
+
+The factor eight is valid for each supported `size_t` width. It is intentionally conservative on
+32-bit platforms; the native implementation separately checks the exact `size_t` allocation
+bound before converting `n` or multiplying byte counts. -/
+def FitsByteCapacity (n : Nat) : Prop := n * 8 < USize.size
+
+/-- The packed sequence `0, 1, ..., n - 1`.
+
+The bound prevents the native scalar-array byte count from overflowing. -/
+@[extern "lean_usize_array_iota"]
+def iota (n : @& Nat) (_ : FitsByteCapacity n) : USizeArray where
+  data := Array.ofFn fun i : Fin n => i.1.toUSize
+
 @[extern "lean_usize_array_size", tagged_return]
 def size : (@& USizeArray) → Nat
   | ⟨data⟩ => data.size
@@ -173,6 +187,10 @@ def size : (@& USizeArray) → Nat
 theorem size_replicate (n : Nat) (x : USize) :
     (replicate n x).size = n := by
   simp [replicate, size]
+
+@[simp]
+theorem size_iota (n : Nat) (hn : FitsByteCapacity n) : (iota n hn).size = n := by
+  simp [iota, size]
 
 @[simp]
 def usize (xs : @& USizeArray) : USize :=
@@ -191,9 +209,18 @@ theorem get_replicate (n i : Nat) (x : USize) (h : i < (replicate n x).size) :
     (replicate n x).get i h = x := by
   simp [replicate, get]
 
+@[simp]
+theorem get_iota (n : Nat) (hn : FitsByteCapacity n) (i : Nat) (h : i < (iota n hn).size) :
+    (iota n hn).get i h = i.toUSize := by
+  simp [iota, get]
+
 @[extern "lean_usize_array_get"]
 def get! : (@& USizeArray) → (@& Nat) → USize
   | ⟨data⟩, i => if h : i < data.size then data[i] else 0
+
+theorem get!_iota (n : Nat) (hn : FitsByteCapacity n) (i : Nat) (h : i < n) :
+    (iota n hn).get! i = i.toUSize := by
+  simp [iota, get!, h]
 
 instance : GetElem USizeArray Nat USize fun xs i => i < xs.size where
   getElem xs i h := xs.get i h
