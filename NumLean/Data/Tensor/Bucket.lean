@@ -164,11 +164,132 @@ def LinearCertificate (nBuckets n : Nat) (keys permutation inverse offsets : USi
     ((offsets.get! (bucket.1 + 1)).toNat = n ∨ bucket.1 <
       (keys.get! (permutation.get! (offsets.get! (bucket.1 + 1)).toNat).toNat).toNat))
 
+/-- Stack-safe executable presentation of `LinearCertificate`.
+
+Each bounded universal is represented by `Nat.all`, whose runtime implementation is tail
+recursive.  The accompanying equivalence keeps `LinearCertificate` as the public proposition
+and lets the checked constructor retain its proof-carrying interface. -/
+def LinearCertificateChecked (nBuckets n : Nat)
+    (keys permutation inverse offsets : USizeArray) : Prop :=
+  keys.size = n ∧
+  permutation.size = n ∧
+  inverse.size = n ∧
+  Nat.all n (fun i _ => decide ((keys.get! i).toNat < nBuckets)) = true ∧
+  Nat.all n (fun i _ => decide ((permutation.get! i).toNat < n)) = true ∧
+  Nat.all n (fun i _ => decide ((inverse.get! i).toNat < n)) = true ∧
+  Nat.all n (fun i _ => decide
+    ((inverse.get! (permutation.get! i).toNat).toNat = i)) = true ∧
+  Nat.all n (fun i _ => decide
+    ((permutation.get! (inverse.get! i).toNat).toNat = i)) = true ∧
+  Nat.all (n - 1) (fun i _ => decide
+    ((keys.get! (permutation.get! i).toNat).toNat ≤
+      (keys.get! (permutation.get! (i + 1)).toNat).toNat)) = true ∧
+  Nat.all (n - 1) (fun i _ => decide
+    ((keys.get! (permutation.get! i).toNat).toNat =
+      (keys.get! (permutation.get! (i + 1)).toNat).toNat →
+    (permutation.get! i).toNat < (permutation.get! (i + 1)).toNat)) = true ∧
+  offsets.size = nBuckets + 1 ∧
+  (offsets.get! 0).toNat = 0 ∧
+  (offsets.get! nBuckets).toNat = n ∧
+  Nat.all (nBuckets + 1) (fun i _ => decide ((offsets.get! i).toNat ≤ n)) = true ∧
+  Nat.all nBuckets (fun i _ => decide
+    ((offsets.get! i).toNat ≤ (offsets.get! (i + 1)).toNat)) = true ∧
+  Nat.all nBuckets (fun bucket _ => decide
+    (((offsets.get! bucket).toNat = 0 ∨
+      (keys.get! (permutation.get! ((offsets.get! bucket).toNat - 1)).toNat).toNat < bucket) ∧
+    ((offsets.get! bucket).toNat = n ∨ bucket ≤
+      (keys.get! (permutation.get! (offsets.get! bucket).toNat).toNat).toNat) ∧
+    ((offsets.get! (bucket + 1)).toNat = 0 ∨
+      (keys.get! (permutation.get! ((offsets.get! (bucket + 1)).toNat - 1)).toNat).toNat ≤ bucket) ∧
+    ((offsets.get! (bucket + 1)).toNat = n ∨ bucket <
+      (keys.get! (permutation.get! (offsets.get! (bucket + 1)).toNat).toNat).toNat))) = true
+
+theorem linearCertificateChecked_iff (nBuckets n : Nat)
+    (keys permutation inverse offsets : USizeArray) :
+    LinearCertificateChecked nBuckets n keys permutation inverse offsets ↔
+      LinearCertificate nBuckets n keys permutation inverse offsets := by
+  unfold LinearCertificateChecked LinearCertificate
+  constructor
+  · rintro ⟨hkeys, hpermutation, hinverse, hkeyBound, hpermutationBound, hinverseBound,
+      hinversePermutation, hpermutationInverse, hadjacentSorted, hadjacentStable, hoffsets,
+      hoffsetsZero, hoffsetsEnd, hoffsetsBound, hoffsetsAdjacent, hboundaries⟩
+    refine ⟨hkeys, hpermutation, hinverse,
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, hoffsets, hoffsetsZero, hoffsetsEnd, ?_, ?_, ?_⟩
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (keys.get! i.1).toNat < nBuckets).mp hkeyBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (permutation.get! i.1).toNat < n).mp hpermutationBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (inverse.get! i.1).toNat < n).mp hinverseBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (inverse.get! (permutation.get! i.1).toNat).toNat = i.1).mp hinversePermutation
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (permutation.get! (inverse.get! i.1).toNat).toNat = i.1).mp hpermutationInverse
+    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+        (keys.get! (permutation.get! i.1).toNat).toNat ≤
+          (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat).mp hadjacentSorted
+    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+        (keys.get! (permutation.get! i.1).toNat).toNat =
+          (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat →
+        (permutation.get! i.1).toNat < (permutation.get! (i.1 + 1)).toNat).mp hadjacentStable
+    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets + 1) fun i =>
+        (offsets.get! i.1).toNat ≤ n).mp hoffsetsBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun i =>
+        (offsets.get! i.1).toNat ≤ (offsets.get! (i.1 + 1)).toNat).mp hoffsetsAdjacent
+    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun bucket =>
+        ((offsets.get! bucket.1).toNat = 0 ∨
+          (keys.get! (permutation.get! ((offsets.get! bucket.1).toNat - 1)).toNat).toNat < bucket.1) ∧
+        ((offsets.get! bucket.1).toNat = n ∨ bucket.1 ≤
+          (keys.get! (permutation.get! (offsets.get! bucket.1).toNat).toNat).toNat) ∧
+        ((offsets.get! (bucket.1 + 1)).toNat = 0 ∨
+          (keys.get! (permutation.get! ((offsets.get! (bucket.1 + 1)).toNat - 1)).toNat).toNat ≤ bucket.1) ∧
+        ((offsets.get! (bucket.1 + 1)).toNat = n ∨ bucket.1 <
+          (keys.get! (permutation.get! (offsets.get! (bucket.1 + 1)).toNat).toNat).toNat)).mp hboundaries
+  · rintro ⟨hkeys, hpermutation, hinverse, hkeyBound, hpermutationBound, hinverseBound,
+      hinversePermutation, hpermutationInverse, hadjacentSorted, hadjacentStable, hoffsets,
+      hoffsetsZero, hoffsetsEnd, hoffsetsBound, hoffsetsAdjacent, hboundaries⟩
+    refine ⟨hkeys, hpermutation, hinverse,
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, hoffsets, hoffsetsZero, hoffsetsEnd, ?_, ?_, ?_⟩
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (keys.get! i.1).toNat < nBuckets).mpr hkeyBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (permutation.get! i.1).toNat < n).mpr hpermutationBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (inverse.get! i.1).toNat < n).mpr hinverseBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (inverse.get! (permutation.get! i.1).toNat).toNat = i.1).mpr hinversePermutation
+    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+        (permutation.get! (inverse.get! i.1).toNat).toNat = i.1).mpr hpermutationInverse
+    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+        (keys.get! (permutation.get! i.1).toNat).toNat ≤
+          (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat).mpr hadjacentSorted
+    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+        (keys.get! (permutation.get! i.1).toNat).toNat =
+          (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat →
+        (permutation.get! i.1).toNat < (permutation.get! (i.1 + 1)).toNat).mpr hadjacentStable
+    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets + 1) fun i =>
+        (offsets.get! i.1).toNat ≤ n).mpr hoffsetsBound
+    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun i =>
+        (offsets.get! i.1).toNat ≤ (offsets.get! (i.1 + 1)).toNat).mpr hoffsetsAdjacent
+    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun bucket =>
+        ((offsets.get! bucket.1).toNat = 0 ∨
+          (keys.get! (permutation.get! ((offsets.get! bucket.1).toNat - 1)).toNat).toNat < bucket.1) ∧
+        ((offsets.get! bucket.1).toNat = n ∨ bucket.1 ≤
+          (keys.get! (permutation.get! (offsets.get! bucket.1).toNat).toNat).toNat) ∧
+        ((offsets.get! (bucket.1 + 1)).toNat = 0 ∨
+          (keys.get! (permutation.get! ((offsets.get! (bucket.1 + 1)).toNat - 1)).toNat).toNat ≤ bucket.1) ∧
+        ((offsets.get! (bucket.1 + 1)).toNat = n ∨ bucket.1 <
+          (keys.get! (permutation.get! (offsets.get! (bucket.1 + 1)).toNat).toNat).toNat)).mpr hboundaries
+
 instance linearCertificateDecidable (nBuckets n : Nat)
     (keys permutation inverse offsets : USizeArray) :
     Decidable (LinearCertificate nBuckets n keys permutation inverse offsets) := by
-  unfold LinearCertificate
-  infer_instance
+  let _ : Decidable (LinearCertificateChecked nBuckets n keys permutation inverse offsets) := by
+    unfold LinearCertificateChecked
+    infer_instance
+  exact decidable_of_iff
+    (LinearCertificateChecked nBuckets n keys permutation inverse offsets)
+    (linearCertificateChecked_iff nBuckets n keys permutation inverse offsets)
 
 private theorem le_of_adjacent_le {f : Nat → Nat} {i j : Nat}
     (hstep : ∀ k, i ≤ k → k < j → f k ≤ f (k + 1)) (hij : i ≤ j) : f i ≤ f j := by
@@ -406,8 +527,12 @@ def KeysInRange (nBuckets : Nat) (keys : USizeArray) : Prop :=
 
 instance keysInRangeDecidable (nBuckets : Nat) (keys : USizeArray) :
     Decidable (KeysInRange nBuckets keys) := by
-  unfold KeysInRange
-  infer_instance
+  exact decidable_of_iff
+    (Nat.all keys.size (fun i _ => decide ((keys.get! i).toNat < nBuckets)) = true)
+    (by
+      unfold KeysInRange
+      exact nat_all_eq_true_iff_forall_fin (n := keys.size) fun i =>
+        (keys.get! i.1).toNat < nBuckets)
 
 /-- Count source keys into a packed bucket-count buffer. -/
 def bucketCounts (nBuckets : Nat) (keys : USizeArray) : USizeArray :=

@@ -142,6 +142,31 @@ def bucketKernelChecks : Bool :=
   stableBucketChecks && emptyBucketChecks && emptyInputChecks &&
     !(Tensor.bucket? 2 invalidKeys).isSome
 
+/-- A million packed keys exercises the tail-recursive runtime certificate checks used by
+`bucket?`.  The periodic distribution also leaves the final CSR boundary easy to verify. -/
+def largeKeyCount : Nat := 1000000
+def largeBucketCount : Nat := 4096
+
+def largeKeys : USizeArray :=
+  let rec loop (i : Nat) (keys : USizeArray) : USizeArray :=
+    if i < largeKeyCount then
+      loop (i + 1) (keys.set! i (i % largeBucketCount).toUSize)
+    else
+      keys
+  termination_by largeKeyCount - i
+  decreasing_by omega
+  loop 0 (USizeArray.replicate largeKeyCount 0)
+
+def largeBucketChecks : Bool :=
+  match Tensor.bucket? largeBucketCount largeKeys with
+  | some bucketed =>
+    bucketed.permutation.size == largeKeyCount &&
+      bucketed.inverse.size == largeKeyCount &&
+      bucketed.offsets.size == largeBucketCount + 1 &&
+      bucketed.offsets.get! 0 == 0 &&
+      bucketed.offsets.get! largeBucketCount == largeKeyCount.toUSize
+  | none => false
+
 def gatheredBucketChecks : Bool :=
   match Tensor.bucket? 2 repeatedKeys with
   | some bucketed =>
@@ -170,6 +195,8 @@ def run : IO Unit := do
     throw <| IO.userError "packed empty-input bucketing test failed"
   unless !(Tensor.bucket? 2 invalidKeys).isSome do
     throw <| IO.userError "packed invalid-key bucketing test failed"
+  unless largeBucketChecks do
+    throw <| IO.userError "large packed bucket stack-safety test failed"
   unless gatheredBucketChecks do
     throw <| IO.userError "packed bucket gather and CSR segment test failed"
 

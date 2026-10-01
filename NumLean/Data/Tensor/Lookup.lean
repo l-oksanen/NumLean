@@ -7,6 +7,28 @@ public import NumLean.Data.ScalarArrays
 namespace NumLean
 namespace Tensor
 
+/-- A stack-safe Boolean check for a bounded universal quantifier.
+
+`Nat.all` is compiled through its `allTR` csimp implementation, unlike the core decidable
+instance for `∀ i : Fin n`, which recursively builds a proof term of depth `n`. -/
+theorem nat_all_eq_true_iff_forall_fin {n : Nat} (p : Fin n → Prop)
+    [∀ i, Decidable (p i)] :
+    Nat.all n (fun i hi => decide (p ⟨i, hi⟩)) = true ↔ ∀ i, p i := by
+  rw [Nat.all_eq_finRange_all]
+  simp only [List.all_eq_true, decide_eq_true_eq]
+  constructor
+  · intro h i
+    simpa using h i (by simp)
+  · intro h i _
+    simpa using h i
+
+/-- The `Decidable` instance for a bounded universal quantifier backed by tail-recursive
+`Nat.all`. -/
+def decidableForallFin (p : Fin n → Prop) [∀ i, Decidable (p i)] : Decidable (∀ i, p i) :=
+  decidable_of_iff
+    (Nat.all n (fun i hi => decide (p ⟨i, hi⟩)) = true)
+    (nat_all_eq_true_iff_forall_fin p)
+
 /-- A rank-one lookup map stored as a packed table.
 
 `Layout` intentionally remains the affine offset/stride representation used by tensor kernels.
@@ -23,8 +45,17 @@ def Valid (m n : Nat) (table : USizeArray) : Prop :=
   table.size = m ∧ ∀ i : Fin m, (table.get! i.1).toNat < n
 
 instance validDecidable (m n : Nat) (table : USizeArray) : Decidable (Valid m n table) := by
+  apply decidable_of_iff
+    (table.size = m ∧ Nat.all m (fun i hi =>
+      decide ((table.get! i).toNat < n)) = true)
   unfold Valid
-  infer_instance
+  constructor
+  · rintro ⟨hsize, hbound⟩
+    exact ⟨hsize, (nat_all_eq_true_iff_forall_fin (n := m) fun i =>
+      (table.get! i.1).toNat < n).mp hbound⟩
+  · rintro ⟨hsize, hbound⟩
+    exact ⟨hsize, (nat_all_eq_true_iff_forall_fin (n := m) fun i =>
+      (table.get! i.1).toNat < n).mpr hbound⟩
 
 /-- Check a packed table before using it as a lookup map. -/
 def mk? (m n : Nat) (table : USizeArray) : Option (LookupMap m n) :=
