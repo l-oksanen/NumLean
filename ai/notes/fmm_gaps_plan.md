@@ -92,20 +92,31 @@ Exit criterion: complex GEMM/GEMV/AXPY/dot run on `Complex64` tensors through
 the generic tensor API without converting to `Array`, with tests; everything
 builds.
 
-## Phase 3: Runtime-shaped arrays and ragged data
+## Phase 3: Runtime-shaped arrays and ragged data [done]
 
-1. `NDArray X`: a tensor whose shape is runtime data, stored as
-   `rank : Rank` paired with `shape : Shape rank` (an `HTuple`), with the same
-   packed storage as `Tensor`, so that conversions are metadata-only.
-2. Conversions: `Tensor.toNDArray` (total), `NDArray.toTensor?` at a given
-   index type (checked), and `NDArray.withTensor`, which compares the runtime
-   rank and shape with a caller-chosen one and continues with a
-   `Tensor X (indexTypeOfShape shape)`. Laws: round trips, and that
-   `withTensor` passes the same data.
-3. A ragged (CSR) structure: values plus offsets with the invariant that the
-   offsets are monotone and bounded by the number of values, and access to
-   segment `i` as a view or slice with its bounds proof.
-4. Specified behaviour for rank 0 and zero-size axes; tests.
+1. [done] Rank zero has a true `HTuple` profile and uses `Unit` as its
+   canonical `TensorIndexType`; its scalar tensor get/set, flattening, ranges,
+   folds, refinement/coarsening, and ordering-exclusion laws are covered by
+   the core API and tests.
+2. [done] `Tensor.NDArray X` stores `rank : Rank`, `shape : Shape rank`, and
+   the same packed `data` representation as `Tensor`. `mk?` checks the packed
+   length; total `Tensor.toNDArray`, checked `NDArray.toTensor?`, and
+   `NDArray.withTensor` interoperate with the recursively computed
+   `indexTypeOfShape shape`, without whole-payload conversion. The round-trip,
+   mismatch, successful-conversion, and `withTensor` laws establish that a
+   successful continuation receives a tensor whose `toNDArray` is the original
+   array.
+3. [done] `Tensor.Ragged` is packed CSR data: a `Tensor X (Fin nValues)` and a
+   native `USizeArray` of checked nonempty, zero-based, monotone, bounded
+   offsets. `mk?` validates offsets; a segment is a zero-copy contiguous
+   `Tensor.View` with proved interval bounds and access/layout lemmas.
+4. [done] Tests cover runtime shapes and kernel interoperation (including
+   checked-conversion data preservation), rank-zero scalars, zero-size axes,
+   and CSR nonempty, empty, final, invalid, and zero-segment cases.
+
+`NDArray` establishes structural/packed-data equality, not a new algebraic
+lawful instance. CSR offsets deliberately remain `USizeArray` for native
+kernel compatibility rather than being converted to boxed `Array Nat`.
 
 Exit criterion: arrays whose sizes are only known at runtime can be created,
 converted to and from `Tensor`, and passed to kernels written against
