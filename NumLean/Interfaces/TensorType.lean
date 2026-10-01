@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Vector.TensorType
+public import NumLean.Data.Vector.TensorType.CopyGather
 public import NumLean.Interfaces.VectorType.Basic
 
 @[expose] public section
@@ -14,6 +15,15 @@ slices of the memory buffer `xs : Ks n`.
 
 For algebraic operations please see classes in `NumLean/Interfaces/TensorAlgebra/*` -/
 class TensorType (Ks : Nat → Type) {K : Type} [VectorType Ks K] where
+
+  /-- Copy contiguous element blocks selected from a packed, possibly non-affine source map. -/
+  copyGather {m n width : Nat}
+    (src : Ks (n * width)) (srcMap : Tensor.LookupMap m n)
+    (dst : Ks (m * width)) : Ks (m * width)
+  toVector_copyGather {m n width : Nat}
+    (src : Ks (n * width)) (srcMap : Tensor.LookupMap m n)
+    (dst : Ks (m * width)) :
+    toVector (copyGather src srcMap dst) = Vector.copyGather (toVector src) srcMap (toVector dst)
 
   /-- Copy slice of `src` and copy it to a slice of `dst`.
 
@@ -67,6 +77,8 @@ class TensorType (Ks : Nat → Type) {K : Type} [VectorType Ks K] where
 
 
 instance {α} : TensorType (Vector α) where
+  copyGather := Vector.copyGather
+  toVector_copyGather := by intros; rfl
   copySlice := Vector.copySlice
   toVector_copySlice := by intros; rfl
   copySliceSelf := Vector.copySliceSelf
@@ -80,6 +92,18 @@ open Classical Tensor VectorType
 
 variable {Ks : Nat → Type} {K : Type} [v : VectorType Ks K] [TensorType Ks (K:=K)]
 variable {r : Rank}
+
+@[simp]
+theorem get_copyGather {m n width : Nat}
+    (src : Ks (n * width)) (srcMap : Tensor.LookupMap m n)
+    (dst : Ks (m * width)) (block : Fin m) (component : Fin width) :
+    VectorType.get (TensorType.copyGather (Ks:=Ks) (K:=K) src srcMap dst)
+      (block.1 * width + component.1) (blockComponent_lt block.2 component.2)
+    =
+    VectorType.get src (srcMap.get block * width + component.1)
+      (blockComponent_lt (srcMap.get block).2 component.2) := by
+  rw [VectorType.get_spec, TensorType.toVector_copyGather, Vector.getElem_copyGather,
+    VectorType.get_spec]
 
 @[simp]
 theorem get_copySlice {m n : Nat} {shape : Shape r}

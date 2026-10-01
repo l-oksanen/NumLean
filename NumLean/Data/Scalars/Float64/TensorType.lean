@@ -58,6 +58,10 @@ def swapSliceSelf {n} {r : Rank} {shape : Shape r}
 attribute [simp] VectorType.swap_spec
 
 instance : TensorType Float64Vector where
+  copyGather src srcMap dst := VectorType.copyGather src srcMap dst
+  toVector_copyGather := by
+    intros
+    apply VectorType.toVector_copyGather
   copySlice src srcMap dst dstMap _ := Float64Vector.copySlice src srcMap dst dstMap
   toVector_copySlice := by
     intros

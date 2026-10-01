@@ -15,6 +15,7 @@ public import Tests.FloatTensor
 public import Tests.FoldEmbedding
 public import Tests.FoldFin
 public import Tests.ForAllNotation
+public import Tests.Gather
 public import Tests.GaussianPivotEval
 public import Tests.HTupleCoercions
 public import Tests.HTupleGetElemTactic
