@@ -81,8 +81,66 @@ def checkedBucketPasses : Bool :=
   (Bucketed.mk? 3 5 keys permutation inverse offsets).isSome &&
     !(Bucketed.mk? 3 5 keys permutation inverse malformedOffsets).isSome
 
+def repeatedKeys : USizeArray := USizeArray.mk #[1, 0, 1, 0]
+def emptyBucketKeys : USizeArray := USizeArray.mk #[1, 1]
+def emptyKeys : USizeArray := USizeArray.mk #[]
+def invalidKeys : USizeArray := USizeArray.mk #[0, 2]
+
+def stableBucketChecks : Bool :=
+  match Tensor.bucket? 2 repeatedKeys with
+  | some bucketed =>
+    bucketed.permutation.size == 4 &&
+      bucketed.permutation.get! 0 == 1 && bucketed.permutation.get! 1 == 3 &&
+      bucketed.permutation.get! 2 == 0 && bucketed.permutation.get! 3 == 2 &&
+      bucketed.inverse.size == 4 &&
+      bucketed.inverse.get! 0 == 2 && bucketed.inverse.get! 1 == 0 &&
+      bucketed.inverse.get! 2 == 3 && bucketed.inverse.get! 3 == 1 &&
+      bucketed.offsets.size == 3 &&
+      bucketed.offsets.get! 0 == 0 && bucketed.offsets.get! 1 == 2 &&
+      bucketed.offsets.get! 2 == 4
+  | none => false
+
+def emptyBucketChecks : Bool :=
+  match Tensor.bucket? 4 emptyBucketKeys with
+  | some bucketed =>
+    bucketed.permutation.size == 2 &&
+      bucketed.permutation.get! 0 == 0 && bucketed.permutation.get! 1 == 1 &&
+      bucketed.inverse.size == 2 &&
+      bucketed.inverse.get! 0 == 0 && bucketed.inverse.get! 1 == 1 &&
+      bucketed.offsets.size == 5 &&
+      bucketed.offsets.get! 0 == 0 && bucketed.offsets.get! 1 == 0 &&
+      bucketed.offsets.get! 2 == 2 && bucketed.offsets.get! 3 == 2 &&
+      bucketed.offsets.get! 4 == 2
+  | none => false
+
+def emptyInputChecks : Bool :=
+  match Tensor.bucket? 3 emptyKeys with
+  | some bucketed =>
+    bucketed.permutation.size == 0 && bucketed.inverse.size == 0 &&
+      bucketed.offsets.size == 4 &&
+      bucketed.offsets.get! 0 == 0 && bucketed.offsets.get! 1 == 0 &&
+      bucketed.offsets.get! 2 == 0 && bucketed.offsets.get! 3 == 0
+  | none => false
+
+example : Tensor.bucket? 2 invalidKeys = none := by
+  apply Tensor.bucket?_eq_none_of_key_out_of_range 2 invalidKeys ⟨1, by
+    simp [invalidKeys, USizeArray.size]⟩
+  simp [invalidKeys, USizeArray.get!]
+
+def bucketKernelChecks : Bool :=
+  stableBucketChecks && emptyBucketChecks && emptyInputChecks &&
+    !(Tensor.bucket? 2 invalidKeys).isSome
+
 def run : IO Unit := do
   unless checkedBucketPasses do
     throw <| IO.userError "packed Bucketed validator test failed"
+  unless stableBucketChecks do
+    throw <| IO.userError "packed stable repeated-key bucketing test failed"
+  unless emptyBucketChecks do
+    throw <| IO.userError "packed empty-bucket bucketing test failed"
+  unless emptyInputChecks do
+    throw <| IO.userError "packed empty-input bucketing test failed"
+  unless !(Tensor.bucket? 2 invalidKeys).isSome do
+    throw <| IO.userError "packed invalid-key bucketing test failed"
 
 end NumLean.Tests.Bucket

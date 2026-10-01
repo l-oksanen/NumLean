@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Lookup
+import Mathlib.Order.Monotone.Basic
 
 @[expose] public section
 
@@ -126,6 +127,170 @@ theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : USize
     mk? nBuckets n keys permutation inverse offsets = none := by
   simp [mk?, h]
 
+/-- The linear-time local checks sufficient to establish a stable-bucket certificate.
+
+Unlike `Certificate`, this uses only adjacent sorted positions and adjacent equal-key source
+positions.  The CSR clauses check the lower and upper boundary of every bucket span. -/
+def LinearCertificate (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) : Prop :=
+  keys.size = n ∧
+  permutation.size = n ∧
+  inverse.size = n ∧
+  (∀ i : Fin n, (keys.get! i.1).toNat < nBuckets) ∧
+  (∀ i : Fin n, (permutation.get! i.1).toNat < n) ∧
+  (∀ i : Fin n, (inverse.get! i.1).toNat < n) ∧
+  (∀ i : Fin n, (inverse.get! (permutation.get! i.1).toNat).toNat = i.1) ∧
+  (∀ i : Fin n, (permutation.get! (inverse.get! i.1).toNat).toNat = i.1) ∧
+  (∀ i : Fin (n - 1),
+    (keys.get! (permutation.get! i.1).toNat).toNat ≤
+      (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat) ∧
+  (∀ i : Fin (n - 1),
+    (keys.get! (permutation.get! i.1).toNat).toNat =
+      (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat →
+    (permutation.get! i.1).toNat < (permutation.get! (i.1 + 1)).toNat) ∧
+  offsets.size = nBuckets + 1 ∧
+  (offsets.get! 0).toNat = 0 ∧
+  (offsets.get! nBuckets).toNat = n ∧
+  (∀ i : Fin (nBuckets + 1), (offsets.get! i.1).toNat ≤ n) ∧
+  (∀ i : Fin nBuckets,
+    (offsets.get! i.1).toNat ≤ (offsets.get! (i.1 + 1)).toNat) ∧
+  (∀ bucket : Fin nBuckets,
+    ((offsets.get! bucket.1).toNat = 0 ∨
+      (keys.get! (permutation.get! ((offsets.get! bucket.1).toNat - 1)).toNat).toNat < bucket.1) ∧
+    ((offsets.get! bucket.1).toNat = n ∨ bucket.1 ≤
+      (keys.get! (permutation.get! (offsets.get! bucket.1).toNat).toNat).toNat) ∧
+    ((offsets.get! (bucket.1 + 1)).toNat = 0 ∨
+      (keys.get! (permutation.get! ((offsets.get! (bucket.1 + 1)).toNat - 1)).toNat).toNat ≤ bucket.1) ∧
+    ((offsets.get! (bucket.1 + 1)).toNat = n ∨ bucket.1 <
+      (keys.get! (permutation.get! (offsets.get! (bucket.1 + 1)).toNat).toNat).toNat))
+
+instance linearCertificateDecidable (nBuckets n : Nat)
+    (keys permutation inverse offsets : USizeArray) :
+    Decidable (LinearCertificate nBuckets n keys permutation inverse offsets) := by
+  unfold LinearCertificate
+  infer_instance
+
+private theorem le_of_adjacent_le {f : Nat → Nat} {i j : Nat}
+    (hstep : ∀ k, i ≤ k → k < j → f k ≤ f (k + 1)) (hij : i ≤ j) : f i ≤ f j := by
+  revert hstep
+  induction j, hij using Nat.le_induction with
+  | base =>
+    intro _
+    exact le_rfl
+  | succ k hk ih =>
+    intro hstep
+    exact (ih (fun l hil hlt => hstep l hil (by omega))).trans
+      (hstep k (by omega) (by omega))
+
+private theorem lt_of_adjacent_lt {f : Nat → Nat} {i j : Nat}
+    (hstep : ∀ k, i ≤ k → k < j → f k < f (k + 1)) (hij : i < j) : f i < f j := by
+  revert hstep
+  refine Nat.le_induction ?_ ?_ j (Nat.succ_le_iff.mpr hij)
+  · intro hstep
+    simpa using hstep i le_rfl (by omega)
+  · intro k hk ih hstep
+    exact (ih (fun l hil hlt => hstep l hil (by omega))).trans
+      (hstep k (by omega) (by omega))
+
+theorem LinearCertificate.toCertificate {nBuckets n : Nat}
+    {keys permutation inverse offsets : USizeArray}
+    (h : LinearCertificate nBuckets n keys permutation inverse offsets) :
+    Certificate nBuckets n keys permutation inverse offsets := by
+  rcases h with ⟨hkeys, hpermutation, hinverse, hkeyBound, hpermutationBound, hinverseBound,
+    hinversePermutation, hpermutationInverse, hadjacentSorted, hadjacentStable, hoffsets,
+    hoffsetsZero, hoffsetsEnd, hoffsetsBound, hoffsetsAdjacent, hboundaries⟩
+  let keyAt : Nat → Nat := fun position =>
+    (keys.get! (permutation.get! position).toNat).toNat
+  let sourceAt : Nat → Nat := fun position => (permutation.get! position).toNat
+  have keyAt_mono {i j : Nat} (hij : i ≤ j) (hj : j < n) : keyAt i ≤ keyAt j := by
+    apply le_of_adjacent_le (i := i) (j := j)
+    · intro k hik hkj
+      have hk : k < n - 1 := by omega
+      change keyAt k ≤ keyAt (k + 1)
+      simpa [keyAt] using hadjacentSorted ⟨k, hk⟩
+    · exact hij
+  have sourceAt_strict {i j : Nat} (hij : i < j) (hkeysEq : keyAt i = keyAt j)
+      (hj : j < n) : sourceAt i < sourceAt j := by
+    refine lt_of_adjacent_lt (i := i) (j := j) ?_ hij
+    intro k hik hkj
+    have hk : k < n - 1 := by omega
+    apply hadjacentStable ⟨k, hk⟩
+    have hik' : keyAt i ≤ keyAt k := keyAt_mono hik (by omega)
+    have hkj' : keyAt k ≤ keyAt j := keyAt_mono (by omega) hj
+    change keyAt k = keyAt (k + 1)
+    apply Nat.le_antisymm
+    · calc
+        keyAt k ≤ keyAt j := hkj'
+        _ = keyAt i := hkeysEq.symm
+        _ ≤ keyAt (k + 1) := keyAt_mono (by omega) (by omega)
+    · calc
+        keyAt (k + 1) ≤ keyAt j := keyAt_mono (by omega) hj
+        _ = keyAt i := hkeysEq.symm
+        _ ≤ keyAt k := hik'
+  refine ⟨hkeys, hpermutation, hinverse, hkeyBound, hpermutationBound, hinverseBound,
+    hinversePermutation, hpermutationInverse, ?_, ?_, hoffsets, hoffsetsZero, hoffsetsEnd,
+    hoffsetsBound, ?_, ?_⟩
+  · intro i j hij
+    exact keyAt_mono hij j.2
+  · intro i j hij hkeysEq
+    exact sourceAt_strict hij hkeysEq j.2
+  · intro i j hij
+    apply le_of_adjacent_le (f := fun k => (offsets.get! k).toNat) (i := i.1) (j := j.1)
+    · intro k hik hkj
+      have hk : k < nBuckets := by omega
+      simpa using hoffsetsAdjacent ⟨k, hk⟩
+    · exact hij
+  · intro bucket position
+    rcases hboundaries bucket with ⟨hbeforeStart, hatStart, hatEnd, hafterEnd⟩
+    change (offsets.get! bucket.1).toNat = 0 ∨
+      keyAt ((offsets.get! bucket.1).toNat - 1) < bucket.1 at hbeforeStart
+    change (offsets.get! bucket.1).toNat = n ∨
+      bucket.1 ≤ keyAt (offsets.get! bucket.1).toNat at hatStart
+    change (offsets.get! (bucket.1 + 1)).toNat = 0 ∨
+      keyAt ((offsets.get! (bucket.1 + 1)).toNat - 1) ≤ bucket.1 at hatEnd
+    change (offsets.get! (bucket.1 + 1)).toNat = n ∨
+      bucket.1 < keyAt (offsets.get! (bucket.1 + 1)).toNat at hafterEnd
+    constructor
+    · intro hspan
+      rcases hspan with ⟨hstart, hend⟩
+      have hlower : bucket.1 ≤ keyAt position.1 := by
+        by_cases hstartEnd : (offsets.get! bucket.1).toNat = n
+        · omega
+        · exact (hatStart.resolve_left hstartEnd).trans (keyAt_mono hstart (by omega))
+      have hupper : keyAt position.1 ≤ bucket.1 := by
+        have hlast : position.1 ≤ (offsets.get! (bucket.1 + 1)).toNat - 1 := by omega
+        have hendBound := hoffsetsBound ⟨bucket.1 + 1, by omega⟩
+        change (offsets.get! (bucket.1 + 1)).toNat ≤ n at hendBound
+        have hlastLt : (offsets.get! (bucket.1 + 1)).toNat - 1 < n := by omega
+        exact (keyAt_mono hlast hlastLt).trans (hatEnd.resolve_left (by omega))
+      exact Nat.le_antisymm hupper hlower
+    · intro hkey
+      change keyAt position.1 = bucket.1 at hkey
+      constructor
+      · by_contra hnot
+        have hposition : position.1 < (offsets.get! bucket.1).toNat := by omega
+        have hstartPositive : 0 < (offsets.get! bucket.1).toNat := by omega
+        have hprevious : position.1 ≤ (offsets.get! bucket.1).toNat - 1 := by omega
+        have hstartBound := hoffsetsBound ⟨bucket.1, by omega⟩
+        change (offsets.get! bucket.1).toNat ≤ n at hstartBound
+        have hpreviousLt : (offsets.get! bucket.1).toNat - 1 < n := by omega
+        have hle := keyAt_mono hprevious hpreviousLt
+        have hlt := hbeforeStart.resolve_left (by omega)
+        omega
+      · by_contra hnot
+        have hendPosition : (offsets.get! (bucket.1 + 1)).toNat ≤ position.1 := by omega
+        have hendLt : (offsets.get! (bucket.1 + 1)).toNat < n := by omega
+        have hle := keyAt_mono hendPosition position.2
+        have hlt := hafterEnd.resolve_left (by omega)
+        omega
+
+/-- Check raw packed bucket arrays in linear time before attaching the global certificate. -/
+def mkLinear? (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) :
+    Option (Bucketed nBuckets n) :=
+  if h : LinearCertificate nBuckets n keys permutation inverse offsets then
+    some { keys, permutation, inverse, offsets, certificate := LinearCertificate.toCertificate h }
+  else
+    none
+
 @[simp]
 theorem inverse_permutation (bucketed : Bucketed nBuckets n) (i : Fin n) :
     (bucketed.inverse.get! (bucketed.permutation.get! i.1).toNat).toNat = i.1 :=
@@ -177,5 +342,89 @@ theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
     (bucketed.sourceMap.get i).1 = (bucketed.permutation.get! i.1).toNat := rfl
 
 end Bucketed
+
+/-- All source keys are valid bucket indices. -/
+def KeysInRange (nBuckets : Nat) (keys : USizeArray) : Prop :=
+  ∀ i : Fin keys.size, (keys.get! i.1).toNat < nBuckets
+
+instance keysInRangeDecidable (nBuckets : Nat) (keys : USizeArray) :
+    Decidable (KeysInRange nBuckets keys) := by
+  unfold KeysInRange
+  infer_instance
+
+/-- Count source keys into a packed bucket-count buffer. -/
+def bucketCounts (nBuckets : Nat) (keys : USizeArray) : USizeArray :=
+  let rec loop (i : Nat) (counts : USizeArray) : USizeArray :=
+    if i < keys.size then
+      let key := (keys.get! i).toNat
+      loop (i + 1) (counts.set! key (counts.get! key + 1))
+    else
+      counts
+  termination_by keys.size - i
+  decreasing_by omega
+  loop 0 (USizeArray.replicate nBuckets 0)
+
+/-- Turn packed bucket counts into CSR offsets. -/
+def bucketOffsets (nBuckets : Nat) (counts : USizeArray) : USizeArray :=
+  let rec loop (bucket : Nat) (total : USize) (offsets : USizeArray) : USizeArray :=
+    if bucket < nBuckets then
+      loop (bucket + 1) (total + counts.get! bucket) (offsets.set! bucket total)
+    else
+      offsets.set! nBuckets total
+  termination_by nBuckets - bucket
+  decreasing_by omega
+  loop 0 0 (USizeArray.replicate (nBuckets + 1) 0)
+
+/-- Copy the first `nBuckets` CSR offsets into the packed cursor buffer. -/
+def bucketCursors (nBuckets : Nat) (offsets : USizeArray) : USizeArray :=
+  let rec loop (bucket : Nat) (cursors : USizeArray) : USizeArray :=
+    if bucket < nBuckets then
+      loop (bucket + 1) (cursors.set! bucket (offsets.get! bucket))
+    else
+      cursors
+  termination_by nBuckets - bucket
+  decreasing_by omega
+  loop 0 (USizeArray.replicate nBuckets 0)
+
+/-- Fill stable source-order permutation and inverse buffers using packed cursors. -/
+def bucketMaps (keys : USizeArray) (cursors : USizeArray) : USizeArray × USizeArray :=
+  let rec loop (source : Nat) (cursors permutation inverse : USizeArray) :
+      USizeArray × USizeArray :=
+    if source < keys.size then
+      let key := (keys.get! source).toNat
+      let position := cursors.get! key
+      loop (source + 1) (cursors.set! key (position + 1))
+        (permutation.set! position.toNat source.toUSize)
+        (inverse.set! source position)
+    else
+      (permutation, inverse)
+  termination_by keys.size - source
+  decreasing_by omega
+  loop 0 cursors (USizeArray.replicate keys.size 0) (USizeArray.replicate keys.size 0)
+
+/-- Stably bucket packed source indices by packed integer key.
+
+The kernel first validates key bounds, then uses packed count, offset, cursor, permutation, and
+inverse buffers.  The final checked constructor attaches the stable-bucketing certificate. -/
+def bucket? (nBuckets : Nat) (keys : USizeArray) : Option (Bucketed nBuckets keys.size) :=
+  if _ : KeysInRange nBuckets keys then
+    let counts := bucketCounts nBuckets keys
+    let offsets := bucketOffsets nBuckets counts
+    let cursors := bucketCursors nBuckets offsets
+    let (permutation, inverse) := bucketMaps keys cursors
+    Bucketed.mkLinear? nBuckets keys.size keys permutation inverse offsets
+  else
+    none
+
+/-- A source key outside the requested bucket range makes `bucket?` reject the input. -/
+theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : USizeArray)
+    (i : Fin keys.size) (h : nBuckets ≤ (keys.get! i.1).toNat) :
+    bucket? nBuckets keys = none := by
+  unfold bucket?
+  split
+  · next hRange =>
+    exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
+  · rfl
+
 end Tensor
 end NumLean
