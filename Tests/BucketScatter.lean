@@ -98,10 +98,54 @@ def complexBucketGatherChecks : Bool :=
     gathered[(2 : Fin 5)] == c 3 30 && gathered[(3 : Fin 5)] == c 5 50 &&
     gathered[(4 : Fin 5)] == c 4 40
 
+/-- Route every element of a ragged segment to one bucket slot through a zero-stride layout. -/
+def scatterSegmentToBucket {len : Nat} (src : Tensor.View Float (Fin len) (Fin 5))
+    (dst : Tensor Float (Fin 4)) (bucket : Fin 4) : Tensor Float (Fin 4) :=
+  let dstMap : Tensor.Layout h(len) h(4) :=
+    FinHTupleMap.const h(len) h(4) h(bucket.1) (by simp [bucket.2])
+  src.scatterAdd (dst.mkView dstMap)
+
+/-- A packed Float particle payload with repeated keys and two empty buckets. -/
+def pipelineKeys : USizeArray := USizeArray.mk #[2, 0, 2, 0, 2]
+def pipelineValues : Tensor Float (Fin 5) :=
+  { data := VectorType.fromVector #v[1, 2, 3, 4, 5] }
+def pipelineDestination : Tensor Float (Fin 4) :=
+  { data := VectorType.fromVector #v[0, 0, 0, 0] }
+
+def floatAt5 (xs : Tensor Float (Fin 5)) (i : Fin 5) : Float := xs[i]
+def floatAt4 (xs : Tensor Float (Fin 4)) (i : Fin 4) : Float := xs[i]
+
+/-- End-to-end packed Float bucket → gather → CSR segment → scatter-add evaluation. -/
+def packedBucketGatherScatterChecks : Bool :=
+  match Tensor.bucket? 4 pipelineKeys with
+  | some bucketed =>
+    let gathered := bucketed.gather pipelineValues
+    let ragged := bucketed.toRagged pipelineValues
+    let dst0 := scatterSegmentToBucket
+      (ragged.segment (bucketed.raggedBucket pipelineValues 0)) pipelineDestination 0
+    let dst1 := scatterSegmentToBucket
+      (ragged.segment (bucketed.raggedBucket pipelineValues 1)) dst0 1
+    let dst2 := scatterSegmentToBucket
+      (ragged.segment (bucketed.raggedBucket pipelineValues 2)) dst1 2
+    let dst3 := scatterSegmentToBucket
+      (ragged.segment (bucketed.raggedBucket pipelineValues 3)) dst2 3
+    let g0 := floatAt5 gathered 0
+    let g1 := floatAt5 gathered 1
+    let g2 := floatAt5 gathered 2
+    let g3 := floatAt5 gathered 3
+    let g4 := floatAt5 gathered 4
+    let d0 := floatAt4 dst3 0
+    let d1 := floatAt4 dst3 1
+    let d2 := floatAt4 dst3 2
+    let d3 := floatAt4 dst3 3
+    g0 == 2 && g1 == 4 && g2 == 1 && g3 == 3 && g4 == 5 &&
+      d0 == 6 && d1 == 0 && d2 == 9 && d3 == 0
+  | none => false
+
 def packedScatterChecks : Bool :=
   floatScatter[0] == 1 && floatScatter[1] == 10 && floatScalarScatter[0] == 7 &&
     complexScatter[0] == c 19 32 && complexScatter[1] == c 30 40 &&
-    complexBucketGatherChecks
+    complexBucketGatherChecks && packedBucketGatherScatterChecks
 
 def bucketScatterChecks : Bool :=
   Bucket.stableBucketChecks && Bucket.emptyBucketChecks && Bucket.emptyInputChecks &&
