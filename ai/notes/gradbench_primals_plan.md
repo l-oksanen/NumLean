@@ -1,0 +1,156 @@
+# GradBench primal programs as NumLean examples
+
+Workflow-allowed-paths: Tests/GradBench/, Tests.lean
+
+## Goal
+
+Write the primal (non-differentiated) program of every [GradBench](https://github.com/gradbench/gradbench)
+eval in NumLean, the way a NumLean user would want to write it, to **surface missing or awkward
+API**. The examples are probes, not products: it is expected that some of them cannot be finished
+with today's NumLean. Every place where the natural code cannot be written is recorded in the gap
+log below, precisely enough to design the missing API from it. Improving NumLean is a later plan
+built on that log; this plan does not change the library.
+
+Later (not in this plan): the same programs become the GradBench tool for NumLean (protocol
+wrapper, timings, a gradbench fork) and the benchmark and test suite of NumLeanAD.
+
+## Sources
+
+A checkout of GradBench is at `~/projects/gradbench` (read-only reference):
+
+- `evals/<eval>/README.md`: the specification, input and output of each eval.
+- `cpp/gradbench/evals/<eval>.hpp`: plain C++ reference implementations of the primal functions;
+  the closest thing to a specification in code.
+- `tools/manual/<eval>.cpp`, `python/gradbench/gradbench/tools/*/`: other implementations.
+- `tools/scilean/`: the old SciLean versions of hello, llsq, kmeans, gmm, lstm (for comparison).
+
+The primal functions: `hello.square`, `lse.primal`, `llsq.primal`, `det.primal`, `ode.primal`,
+`kmeans.cost`, `gmm.objective`, `lstm.objective`, `ba.objective`, `ht.objective`. `particle` and
+`saddle` have no plain primal (every function variant uses derivatives); here they get
+hand-written derivatives.
+
+## Rules for every eval
+
+1. **Where.** One module per eval, `Tests/GradBench/<Eval>.lean` (shared helpers in
+   `Tests/GradBench/Common.lean`), each imported by `Tests.lean`. Nothing else changes: no file
+   under `NumLean/`, no lakefile. If NumLean lacks something, that is a gap, not a library edit.
+2. **Natural code first.** Write it as close to the mathematics and to the reference as NumLean
+   allows, with NumLean's types (`Tensor`, `R^[n]`, `NDArray`, `Float`/`Float64`, …) and
+   operations (maps, folds, GEMM/GEMV, broadcasting, slicing, gather/scatter), runtime-computable
+   and reasonably fast (no conversion of whole payloads to `Array`, no per-element boxing). Use
+   generic scalars where NumLean's classes make that natural (`RealOps`/`FieldOps` style), `Float`
+   where they do not, and log that as a gap if it is one.
+3. **Every friction is a gap.** Whenever the natural code cannot be written, or only awkwardly,
+   or only slowly, add an entry to the gap log (next section) *and* keep going:
+   - a missing primitive becomes a local helper in the example, marked `-- GAP(G<n>)`, or an
+     explicit parameter of the program (e.g. `(logGamma : Float → Float)`) when it cannot be
+     written reasonably here;
+   - if the eval cannot be finished at all, implement it as far as possible (the parts that can
+     be written, built and tested), and record in the gap log exactly where and why it stops.
+     **A documented stop is a successful outcome of the step**, not a blocker.
+4. **Correctness.** Each finished primal is checked on at least one small input against an
+   independent reference value (from the C++ reference, from Python/NumPy, or computed by hand),
+   with a tolerance, in the style of the existing `Tests/` modules; the test states where its
+   reference value comes from. A stopped eval tests the parts it has.
+5. No `sorry`, `admit`, `axiom`, `native_decide`. Proofs are not the point of this plan; do not
+   write any unless trivial.
+
+## Gap log
+
+Entries are added by the phases, in this format (ids `G1`, `G2`, … in order of discovery; one
+entry per distinct missing thing; later evals that hit an existing gap add themselves to its
+`Seen in`):
+
+```
+### G<n>: <short title>
+- Seen in: <evals>
+- Kind: missing API | awkward API | missing instance/coercion | performance | missing math
+  function | elaboration/notation problem
+- Severity: blocks the eval | needs a workaround | cosmetic
+- Wanted: <the code one would like to write>
+- Exists: <what NumLean has instead, with names and files>
+- Workaround: <what the example does now, with its location>
+- Suggested API: <a concrete proposal: names, signatures, classes>
+```
+
+(no entries yet)
+
+## Phase 1: Conventions and the simple evals
+
+`hello` (`square`), `lse` (`primal`: log-sum-exp, numerically stable), `llsq` (`primal`).
+Set up `Tests/GradBench/Common.lean` with what the examples share (approximate comparison of
+floats and arrays, constructing small test inputs). These evals are mostly elementwise maps and
+reductions over vectors, so they probe the basics: creating vectors of runtime size from data,
+`max`/`exp`/`log`, sums, and how pleasant the code reads.
+
+Exit criterion: the three primals implemented and tested (or stopped and documented), the shared
+module in place, and the gap log has an entry for every friction met.
+
+## Phase 2: Determinant by minors and the ODE
+
+`det` (`primal`: determinant by expansion by minors, recursively, on an `ell × ell` matrix given
+as a flat array) and `ode` (`primal`: the explicit Runge–Kutta solution of the linear ODE system
+of `evals/ode`, `s` steps). They probe submatrix/minor extraction and index arithmetic, matrices
+built from flat runtime data, loops with state, and vector updates.
+
+Exit criterion: both primals implemented and tested (or stopped and documented), gaps logged.
+
+## Phase 3: k-means and the Gaussian mixture model
+
+`kmeans` (`cost`: sum over points of the squared distance to the nearest centroid) and `gmm`
+(`objective`: the log posterior of the GMM with the Wishart prior of `evals/gmm`, including the
+lower triangular `Q` matrices from `q`/`l` parameters, log-sum-exp over components, and the
+multivariate log-gamma). They probe pairwise distances and argmin/min reductions over an axis,
+batched small matrix operations, triangular matrices, broadcasting, and special functions
+(log-gamma).
+
+Exit criterion: both implemented and tested (or stopped and documented), gaps logged.
+
+## Phase 4: LSTM
+
+`lstm` (`objective`: the multi-layer LSTM over a text sequence of `evals/lstm`, with its
+`main_params`/`extra_params` layout and the log-softmax loss). It probes slicing a flat parameter
+vector into named blocks, sigmoid/tanh, layers and time steps as loops with state, and per-step
+reductions.
+
+Exit criterion: implemented and tested (or stopped and documented), gaps logged.
+
+## Phase 5: Bundle adjustment
+
+`ba` (`objective`: reprojection errors of all observations and the weight errors of
+`evals/ba`, with Rodrigues rotation, radial distortion, camera/point gathering by observation
+indices). It probes many small fixed-size vectors (3D points, 11-parameter cameras), gathering by
+index arrays, cross products and small vector algebra, and producing a structured output.
+
+Exit criterion: implemented and tested (or stopped and documented), gaps logged.
+
+## Phase 6: Hand tracking
+
+`ht` (`objective`: the hand model of `evals/ht`: bone transforms from pose parameters,
+4×4 homogeneous matrices composed along the bone hierarchy, linear blend skinning of the mesh,
+correspondences to data points, simple and complicated variants). The largest eval; it probes
+small matrix products in batches, hierarchical (parent-indexed) accumulation, angle-axis and
+Euler rotations, and weighted sums over sparse vertex weights.
+
+Exit criterion: implemented and tested (or stopped and documented), gaps logged.
+
+## Phase 7: Particle and saddle, with hand-written derivatives
+
+`saddle` and `particle` (`evals/saddle`, `evals/particle`): gradient descent and the charged
+particle trajectory, with the needed derivatives written by hand (closed forms), so that the
+programs run without AD. They probe iterative optimization loops with stopping criteria,
+nested optimization, and small fixed-size vector algebra. Note in the gap log which derivatives
+had to be written by hand: those are the first targets for NumLeanAD.
+
+Exit criterion: both implemented and tested (or stopped and documented), gaps logged.
+
+## Phase 8: Consolidate the gap log
+
+Go through the gap log as a whole: merge duplicates, check each entry against the current code
+(is the gap real, is the workaround still the one in the examples), and add at the top of the
+log a short **ranked summary**: the gaps ordered by how many evals they affect and how badly,
+grouped into themes (e.g. construction from data, axis reductions, small fixed-size linear
+algebra, special functions, notation), each with the suggested API. This summary is the input of
+the follow-up plan that improves NumLean.
+
+Exit criterion: no duplicate entries, every entry checked, and the ranked summary written.
