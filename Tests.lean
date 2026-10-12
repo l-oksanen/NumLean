@@ -32,6 +32,7 @@ public import Tests.NDArray
 public import Tests.Lookup
 public import Tests.RankZeroTensor
 public import Tests.Ragged
+public import Tests.RNormBridge
 public import Tests.ScalarArrays
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
