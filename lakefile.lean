@@ -54,6 +54,11 @@ lean_exe floatArrayTensorBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe complex64GemvBenchmark where
+  root := `Benchmarks.Complex64GemvBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe forAllBenchmark where
   root := `Benchmarks.ForAllBenchmark
   supportInterpreter := true
