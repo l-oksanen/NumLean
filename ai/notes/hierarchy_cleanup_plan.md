@@ -77,6 +77,11 @@ locally. Verified 2026-10-12 in a LeanFE scratch worktree with `trace.Meta.synth
   where `example : Field X := inferInstance` *fails fast* for an opaque `X` with only
   `[CommRing X]` (e.g. `set_option synthInstance.maxHeartbeats 2000`), plus the trace must not
   mention `FieldOps`.
+  *A1 done 2026-10-12:* 18 bridges scoped (incl. `instAlgebraOfOps`, `instNormedCommRingOfOps`,
+  `instModuleOfOps`). `LawfulRealModelOps` itself needs `open scoped Bridge in` (its parent
+  `LawfulTensorRingOps Rs R` takes `[CommRing R]`), so generic `[LawfulRealModel R]` code needs
+  the scope for Mathlib classes on `R`/`R^[I]` until A5. Note: `fail_if_success` swallows synth
+  timeouts; the test uses its own `#assert_no_instance` (`Tests/InstanceSearchBoundary.lean`).
 - **A2 `LawfulDataRNorm` without Mathlib parents** (rule 2). Rework `NormedGroup/Basic.lean`,
   `Lawful.lean`, and the `NormedRing`/`NormedField`/`RCLike` data classes that extend it. The
   scoped bridge builds `NormedAddCommGroup E` with `norm x := requiv (rnorm x)`. Check that
