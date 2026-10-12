@@ -25,7 +25,8 @@ structure RawComplex64 where
   im : Float
 deriving Inhabited
 
-/-- `∑ i, x[xOff + i·xStrides] * y[yOff + i·yStrides]` over the row-major multi-index `i`.
+/-- `∑ i, conj x[xOff + i·xStrides] * y[yOff + i·yStrides]` over the row-major multi-index `i`
+(sesquilinear: the first argument is conjugated).
 
 `desc = [r, shape (r), xOff, xStrides (r), yOff, yStrides (r)]`. -/
 @[extern "numlean_complex64_tensor_dot"]

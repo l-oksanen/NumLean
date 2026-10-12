@@ -148,7 +148,7 @@ end ModuleProjections
 
 section TensorInstances
 
-variable [CommRing K] [AddCommMonoid X] [Module K X]
+variable [CommRing K] [Star K] [AddCommMonoid X] [Module K X]
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 variable [HasFlatRepr.LawfulAddMonoidOps X Ks]
 

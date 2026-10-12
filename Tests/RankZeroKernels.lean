@@ -45,7 +45,8 @@ def rand (seed i : Nat) : Float :=
 
 section Generic
 
-variable {V : Nat → Type} {K : Type} [RingOps K] [VectorType V K] [TensorRingOps V K] [BEq K]
+variable {V : Nat → Type} {K : Type} [RingOps K] [Star K] [VectorType V K] [TensorRingOps V K]
+  [BEq K]
 
 def vecEq {n : Nat} (x : V n) (y : _root_.Vector K n) : Bool :=
   (toVector x).toArray == y.toArray

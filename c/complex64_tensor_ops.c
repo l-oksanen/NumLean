@@ -8,7 +8,9 @@ and strides are in complex elements.
 Every kernel reproduces the evaluation order of the Lean reference model exactly: logical
 indices are traversed in row-major (`for_all`) order, the accumulator starts at `0 + 0i`, every
 term is `acc + a * b` with `(a, b) * (c, d) = (a*c - b*d, a*d + b*c)` and the update is
-`alpha * acc + beta * y`.  Compile without FP contraction (`-ffp-contract=off`) to keep it so. */
+`alpha * acc + beta * y`.  The standalone dot is sesquilinear: its terms are `acc + conj(a) * b`
+with `conj(a, b) = (a, -b)` negated first, exactly as the reference `star a * b`.  GEMV and GEMM
+are bilinear.  Compile without FP contraction (`-ffp-contract=off`) to keep it so. */
 
 #include <lean/lean.h>
 #include <stdlib.h>
@@ -85,16 +87,19 @@ static lean_obj_res ensure_exclusive(lean_obj_arg a) {
     return lean_is_exclusive(a) ? a : lean_copy_float_array(a);
 }
 
-/* acc += sum over the row-major multi-index of `shape` (axes `dim..`) of x[i] * y[i]. */
+/* acc += sum over the row-major multi-index of `shape` (axes `dim..`) of x[i] * y[i], or of
+conj(x[i]) * y[i] when `conj` is set (the imaginary part of x is negated before the product, as
+in the reference `star x * y`). */
 static void dot_rec(size_t dim, const dims *shape,
                     const double *x, size_t xOff, const size_t *xStr,
                     const double *y, size_t yOff, const size_t *yStr,
-                    double *accRe, double *accIm) {
+                    int conj, double *accRe, double *accIm) {
     size_t rank = shape->rank;
     if (rank == 0) {
         const double *a = x + 2 * xOff, *b = y + 2 * yOff;
-        double pRe = a[0] * b[0] - a[1] * b[1];
-        double pIm = a[0] * b[1] + a[1] * b[0];
+        double aRe = a[0], aIm = conj ? -a[1] : a[1];
+        double pRe = aRe * b[0] - aIm * b[1];
+        double pIm = aRe * b[1] + aIm * b[0];
         *accRe = *accRe + pRe;
         *accIm = *accIm + pIm;
         return;
@@ -103,22 +108,31 @@ static void dot_rec(size_t dim, const dims *shape,
     size_t xs = xStr[dim], ys = yStr[dim];
     if (dim + 1 < rank) {
         for (size_t i = 0; i < n; ++i) {
-            dot_rec(dim + 1, shape, x, xOff + i * xs, xStr, y, yOff + i * ys, yStr, accRe, accIm);
+            dot_rec(dim + 1, shape, x, xOff + i * xs, xStr, y, yOff + i * ys, yStr, conj,
+                    accRe, accIm);
         }
         return;
     }
     double re = *accRe, im = *accIm;
     const double *a = x + 2 * xOff, *b = y + 2 * yOff;
     size_t xs2 = 2 * xs, ys2 = 2 * ys;
-    for (size_t i = 0; i < n; ++i) {
-        double aRe = a[0], aIm = a[1], bRe = b[0], bIm = b[1];
-        double pRe = aRe * bRe - aIm * bIm;
-        double pIm = aRe * bIm + aIm * bRe;
-        re = re + pRe;
-        im = im + pIm;
-        a += xs2;
-        b += ys2;
+#define NUMLEAN_C64_DOT_LOOP(LOAD_AIM) do { \
+        for (size_t i = 0; i < n; ++i) { \
+            double aRe = a[0], aIm = LOAD_AIM, bRe = b[0], bIm = b[1]; \
+            double pRe = aRe * bRe - aIm * bIm; \
+            double pIm = aRe * bIm + aIm * bRe; \
+            re = re + pRe; \
+            im = im + pIm; \
+            a += xs2; \
+            b += ys2; \
+        } \
+    } while (0)
+    if (conj) {
+        NUMLEAN_C64_DOT_LOOP(-a[1]);
+    } else {
+        NUMLEAN_C64_DOT_LOOP(a[1]);
     }
+#undef NUMLEAN_C64_DOT_LOOP
     *accRe = re;
     *accIm = im;
 }
@@ -204,7 +218,7 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_dot(
     const size_t *yStr = desc_take(&d, r);
     double re = 0.0, im = 0.0;
     dot_rec(0, &shape, lean_float_array_cptr(xs), xOff, xStr,
-            lean_float_array_cptr(ys), yOff, yStr, &re, &im);
+            lean_float_array_cptr(ys), yOff, yStr, 1, &re, &im);
     desc_free(&d);
     return mk_complex64(re, im);
 }
@@ -248,7 +262,7 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemv(
         size_t aBase = aOff + offset_of_linear(&rows, aRowStr, i);
         size_t yIdx = yOff + offset_of_linear(&rows, yStr, i);
         double re = 0.0, im = 0.0;
-        dot_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, &re, &im);
+        dot_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, 0, &re, &im);
         axpby_store(alphaRe, alphaIm, betaRe, betaIm, re, im, yp + 2 * yIdx);
     }
     desc_free(&d);
@@ -300,7 +314,7 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
             size_t bBase = bOff + offset_of_linear(&js, bJStr, j);
             size_t cIdx = cRow + offset_of_linear(&js, cJStr, j);
             double re = 0.0, im = 0.0;
-            dot_rec(0, &ks, ap, aBase, aKStr, bp, bBase, bKStr, &re, &im);
+            dot_rec(0, &ks, ap, aBase, aKStr, bp, bBase, bKStr, 0, &re, &im);
             axpby_store(alphaRe, alphaIm, betaRe, betaIm, re, im, cp + 2 * cIdx);
         }
     }

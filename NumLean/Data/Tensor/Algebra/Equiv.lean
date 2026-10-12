@@ -88,7 +88,7 @@ section FinvecEquiv
 
 variable
     {K Ks} [VectorType Ks K]
-    [CommRing K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+    [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
     [AddCommGroup X] [Module K X] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
     [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks]
 
@@ -140,7 +140,7 @@ section MatrixEquiv
 
 variable
     {R : Type} {Rs : Nat → Type} [HasDefaultFlatRepr R Rs] [VectorType Rs R]
-    [CommRing R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
+    [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
     {I nI} [IndexType I nI]
     {J nJ} [IndexType J nJ]

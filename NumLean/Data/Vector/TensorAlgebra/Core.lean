@@ -44,12 +44,15 @@ def tensorScal [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
   Layout.map xmap xs fun _ xi => a * xi
 
 
-def tensorDot [Add K] [Mul K] [Zero K] {m n : Nat} {r : Rank} {shape : Shape r}
+/-- Sesquilinear dot product `∑ᵢ star xᵢ * yᵢ`: conjugate-linear in the **first** argument
+(Mathlib's `Inner` convention), so on a complex scalar it is the Hermitian inner product. On a real
+scalar `star` is the identity. -/
+def tensorDot [Add K] [Mul K] [Zero K] [Star K] {m n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m)) : K := Id.run do
   let mut acc := 0
   for_all i in 0...shape do
-    acc := acc + xs[xmap i] * ys[ymap i]
+    acc := acc + star xs[xmap i] * ys[ymap i]
   return acc
 
 

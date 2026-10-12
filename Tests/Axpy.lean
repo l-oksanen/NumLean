@@ -36,13 +36,13 @@ example : Axpy ℤ (Float^[Fin 3]) := inferInstance
 -- nothing required of `X`
 example {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
     [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
-    [RingOps K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    [RingOps K] [Star K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
     LawfulAxpy K (Tensor X I) := inferInstance
 
 -- ... and over a Mathlib `CommRing` (through the Mathlib→Ops direction)
 example {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
     [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
-    [CommRing K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
     LawfulAxpy K (Tensor X I) := inferInstance
 
 -- the tensor law at the `ℝ` model

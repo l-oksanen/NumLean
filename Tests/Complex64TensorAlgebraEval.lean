@@ -73,7 +73,8 @@ def transposeGemm : Complex64^[3, 2] :=
 example : LawfulTensorRingOps (Vector ℂ) ℂ := inferInstance
 
 def run : IO Unit := do
-  check "dot" <| x.dot y == c (-18) 68
+  -- sesquilinear: conj(1+2i)(5+6i) + conj(3+4i)(7+8i) = (17-4i) + (53-4i)
+  check "dot" <| x.dot y == c 70 (-8)
   check "AXPY first" <| axpy[0] == c 9 9
   check "AXPY second" <| axpy[1] == c 17 13
   check "GEMV first" <| gemv[0] == c 6 2

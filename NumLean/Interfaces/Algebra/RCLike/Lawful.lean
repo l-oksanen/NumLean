@@ -239,6 +239,10 @@ noncomputable instance (priority := 50) instLawfulDataROpsOfRCLikeReal :
     LawfulDataROps ℝ where
   toLawfulDataRCOps := instLawfulDataRCOpsOfRCLike (K := ℝ)
 
+instance (priority := 50) instLawfulRCOpsOverOfRCLike {K : Type v} [RCLike K] :
+    LawfulRCOpsOver ℝ K where
+  requiv_eq _ := rfl
+
 noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
     LawfulROps ℝ where
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)

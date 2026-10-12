@@ -32,7 +32,7 @@ theorem one_def [One K] :
 
 section Ring
 
-variable [RingOps K] [TensorRingOps Ks K]
+variable [RingOps K] [Star K] [TensorRingOps Ks K]
 
 instance instAdd : Add (Tensor X I) := ⟨fun x y =>
   let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
@@ -101,23 +101,26 @@ instance instAddGroupOps : AddGroupOps (Tensor X I) where
 end Ring
 
 
-section ROps
+section RCOps
 
-variable [ROps K] [TensorRingOps Ks K]
+/- `RCOps R K` before `ROps R`: `R` is an `outParam` of `RCOps`, so it is fixed by `K` before the
+`ROps R` instance is searched. -/
+variable {R : Type} [RCOps R K] [ROps R] [TensorRingOps Ks K]
 
-/-- `rnorm x = sqrt ⟪x, x⟫` with the computable `Inner K (Tensor X I)` (`dot`, `VMul.lean`), the
-single source of the tensor norm: the Mathlib norm is `requiv (rnorm x)`
-(`Data/Tensor/Algebra/Lawful.lean`). -/
-instance instRNorm : RNorm (Tensor X I) K where
-  rnorm x := ROps.sqrt (inner K x x)
+/-- `rnorm x = sqrt (re ⟪x, x⟫)` with the computable sesquilinear `Inner K (Tensor X I)` (`dot`,
+`VMul.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the
+real scalar's `ROps.sqrt`. The single source of the tensor norm: the Mathlib norm is
+`requiv (rnorm x)` (`Data/Tensor/Algebra/Lawful.lean`). -/
+instance instRNorm : RNorm (Tensor X I) R where
+  rnorm x := ROps.sqrt (RCOps.re (K := K) (inner K x x))
 
 theorem rnorm_def (x : Tensor X I) :
-    RNorm.rnorm x = ROps.sqrt (x.dot (R := K) x) := rfl
+    RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (x.dot (R := K) x)) := rfl
 
-instance instNormedAddMonoidOps : NormedAddMonoidOps K (Tensor X I) where
+instance instNormedAddMonoidOps : NormedAddMonoidOps R (Tensor X I) where
 
-instance instNormedAddGroupOps : NormedAddGroupOps K (Tensor X I) where
+instance instNormedAddGroupOps : NormedAddGroupOps R (Tensor X I) where
 
-end ROps
+end RCOps
 
 end NumLean.Tensor

@@ -26,7 +26,7 @@ variable {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
 
 example (x y : Tensor X I) : inner K x y = x.dot y := rfl
 
-example (x : Tensor X I) : RNorm.rnorm x = ROps.sqrt (inner K x x) := rfl
+example (x : Tensor X I) : RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (inner K x x)) := rfl
 
 example (x : Tensor X I) : ‖x‖ = LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x) := rfl
 

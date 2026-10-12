@@ -17,10 +17,14 @@ open Tensor Interfaces Algebra
 open VectorType in
 /--
 Tensor algebra operations for a family of vector-like storage types `Ks` over scalars `K`.
+
+`[Star K]` is needed only by `tensorDot`, which is sesquilinear (`∑ star xᵢ * yᵢ`, conjugate-linear
+in the first argument, Mathlib's `Inner` convention). On real scalars `star` is the identity; all
+other operations (`tensorGemv`, `tensorGemm`, `tensorGer`, …) are bilinear.
 -/
 @[hierarchy_graph algebra_ops]
 class TensorRingOps (Ks : Nat → Type) (K : Type)
-    [RingOps K] [VectorType Ks K] where
+    [RingOps K] [Star K] [VectorType Ks K] where
 
   /-- Sum the entries selected by a tensor layout. -/
   tensorSum {r : Rank} {n : Nat} {shape : Shape r}
@@ -42,7 +46,8 @@ class TensorRingOps (Ks : Nat → Type) (K : Type)
     (xs : Ks n) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) : Ks n
 
-  /-- Dot product of two tensors sharing the same logical shape. -/
+  /-- Sesquilinear dot product `∑ star xᵢ * yᵢ` of two tensors sharing the same logical shape
+  (the first argument is conjugated). -/
   tensorDot {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Ks n) (xmap : Layout shape h(n))
     (ys : Ks m) (ymap : Layout shape h(m)) : K
@@ -86,13 +91,14 @@ open VectorType in
 /--
 Laws relating `TensorRingOps` implementations to their `Vector` counterparts.
 
-The laws only mention the scalar operations, so the class takes `[RingOps K]` (the same instance
-`TensorRingOps Ks K` is built over) and no Mathlib structure: it applies verbatim to a NumLean
-scalar (`[ROps K]`) and, through the Mathlib→Ops bridge, to a Mathlib `[CommRing K]`.
+The laws only mention the scalar operations, so the class takes `[RingOps K] [Star K]` (the same
+instances `TensorRingOps Ks K` is built over) and no Mathlib structure: it applies verbatim to a
+NumLean scalar (`[RCOps R K]`) and, through the Mathlib→Ops bridge, to a Mathlib `[CommRing K]`
+with a `[Star K]`.
 -/
 @[hierarchy_graph algebra_lawful]
 class LawfulTensorRingOps (Ks : Nat → Type) (K : Type)
-    [RingOps K] [VectorType Ks K] [TensorRingOps Ks K] : Prop where
+    [RingOps K] [Star K] [VectorType Ks K] [TensorRingOps Ks K] : Prop where
 
   tensorSum_eq_vector_tensorSum {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Ks n) (xmap : Layout shape h(n)) :
@@ -179,7 +185,7 @@ namespace TensorRingOps
 
 section VectorInstances
 
-instance {K} [RingOps K] : TensorRingOps (Vector K) K where
+instance {K} [RingOps K] [Star K] : TensorRingOps (Vector K) K where
   tensorSum := Vector.tensorSum
   tensorAxpy := Vector.tensorAxpy
   tensorAxpySelf := Vector.tensorAxpySelf
@@ -190,7 +196,7 @@ instance {K} [RingOps K] : TensorRingOps (Vector K) K where
   tensorGer := Vector.tensorGer
   tensorGemm := Vector.tensorGemm
 
-instance {K} [RingOps K] : LawfulTensorRingOps (Vector K) K where
+instance {K} [RingOps K] [Star K] : LawfulTensorRingOps (Vector K) K where
   tensorSum_eq_vector_tensorSum := by intros; rfl
   toVector_tensorAxpy := by intros; rfl
   toVector_tensorAxpySelf := by intros; rfl
@@ -211,7 +217,7 @@ section RingOps
 
 /-! Entry-wise lemmas: they only use the scalar operations, so `[RingOps K]` suffices. -/
 
-variable [RingOps K] [VectorType Ks K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+variable [RingOps K] [Star K] [VectorType Ks K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 @[simp]
 theorem get_tensorAxpy {m n : Nat} {shape : Shape r} (a : K)
@@ -416,7 +422,7 @@ section CommRing
 
 /-! Lemmas with finite sums, stated over a Mathlib `CommRing`. -/
 
-variable [CommRing K] [VectorType Ks K] [TensorRingOps Ks K]
+variable [CommRing K] [Star K] [VectorType Ks K] [TensorRingOps Ks K]
 variable [LawfulTensorRingOps Ks K]
 
 theorem tensorSum_eq_sum [LawfulRingOps K] {n : Nat} {shape : Shape r}
@@ -446,7 +452,7 @@ theorem tensorDot_eq_sum [LawfulRingOps K] {m n : Nat} {shape : Shape r}
     TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=r) xs xmap ys ymap
     =
     ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
-      VectorType.get xs (xmap i) (by get_elem_tactic)
+      star (VectorType.get xs (xmap i) (by get_elem_tactic))
         * VectorType.get ys (ymap i) (by get_elem_tactic) := by
   rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot]
   simpa [VectorType.get_spec] using
@@ -460,7 +466,7 @@ theorem tensorDot_eq_sum' [LawfulRingOps K] {m n : Nat} {shape : Shape r}
     =
     ∑ i : Fin shape.numel,
       let i := fromFin (I:=FinHTuple shape) i
-      VectorType.get xs (xmap i) (by get_elem_tactic)
+      star (VectorType.get xs (xmap i) (by get_elem_tactic))
         * VectorType.get ys (ymap i) (by get_elem_tactic) := by
   rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot]
   simpa [VectorType.get_spec] using
@@ -625,7 +631,7 @@ theorem tensorDot_id [LawfulRingOps K] {n : Nat}
     TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=.leaf) xs (Layout.id h(n)) ys (Layout.id h(n))
     =
     ∑ i ∈ (NumLean.entries (0...h(n))).toFinset,
-      VectorType.get xs i (by get_elem_tactic) * VectorType.get ys i (by get_elem_tactic) := by
+      star (VectorType.get xs i (by get_elem_tactic)) * VectorType.get ys i (by get_elem_tactic) := by
   simpa using
     (tensorDot_eq_sum (Ks:=Ks) (K:=K) (r:=.leaf) (xs := xs) (xmap := Layout.id h(n))
       (ys := ys) (ymap := Layout.id h(n)))

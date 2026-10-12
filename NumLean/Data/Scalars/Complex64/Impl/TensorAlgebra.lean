@@ -186,6 +186,36 @@ unsafe def tensorDotImplRec {r} (dim : Nat) (shape : Vector USize r)
         acc := ⟨acc.re + productRe, acc.im + productIm⟩
   return acc
 
+/-- `tensorDotImplRec` with the `x` entries conjugated: `acc + star x * y`, written as the
+reference evaluates it (`star ⟨a, b⟩ = ⟨a, -b⟩`, then the complex product), so the result is
+bit-identical to `Complex64Vector.tensorDot`. -/
+unsafe def tensorCDotImplRec {r} (dim : Nat) (shape : Vector USize r)
+    (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r)
+    (ys : FloatArray) (yOff : USize) (yStrides : Vector USize r) (acc : Complex64) :
+    Complex64 := Id.run do
+  let mut acc := acc
+  if dim < r then
+    let size := shape[dim]!
+    let xStride := xStrides[dim]!
+    let yStride := yStrides[dim]!
+    if dim < r - 1 then
+      for_all i in 0...size do
+        acc := tensorCDotImplRec (dim + 1) shape
+          xs (xOff + i * xStride) xStrides ys (yOff + i * yStride) yStrides acc
+    else if dim == r - 1 then
+      for_all i in 0...size do
+        let xIdx := pairIndex (xOff + i * xStride)
+        let yIdx := pairIndex (yOff + i * yStride)
+        let xRe := xs.uget xIdx lcProof
+        let xIm := -xs.uget (xIdx + 1) lcProof
+        let yRe := ys.uget yIdx lcProof
+        let yIm := ys.uget (yIdx + 1) lcProof
+        let productRe := xRe * yRe - xIm * yIm
+        let productIm := xRe * yIm + xIm * yRe
+        acc := ⟨acc.re + productRe, acc.im + productIm⟩
+  return acc
+
+/-- Sesquilinear dot (Lean baseline of the native kernel): `x` is conjugated. -/
 unsafe def tensorDotImpl {r} {m n : Nat} {shape : Shape r}
     (xs : Complex64Vector n) (xmap : Layout shape h(n))
     (ys : Complex64Vector m) (ymap : Layout shape h(m)) : Complex64 :=
@@ -194,7 +224,7 @@ unsafe def tensorDotImpl {r} {m n : Nat} {shape : Shape r}
   let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
   let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
-  tensorDotImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides 0
+  tensorCDotImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides 0
 
 unsafe def tensorMulImplRec {r} (dim : Nat) (shape : Vector USize r)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r)

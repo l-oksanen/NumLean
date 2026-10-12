@@ -255,6 +255,20 @@ class LawfulROps (R : Type u) [ROps R] [LawfulDataROps R] : Prop extends
     ROps.atan2 y x = ROps.ofReal (realAtan2 (ROps.toReal y) (ROps.toReal x))
   pi_eq_ofReal : ROps.pi (R := R) = ROps.ofReal Real.pi
 
+/-- A scalar `K` over the real scalar `R` reads the values in `R` (its norm, `re`, `im`) through
+`R`'s own identification with `ℝ`. Needed whenever `R`'s operations (e.g. `ROps.sqrt`) act on
+values produced by `K` (e.g. `RCOps.re`), as in the norm `sqrt (re ⟪x, x⟫)` of a tensor over `K`.
+Holds by `rfl` for `K := R` and for a Mathlib `RCLike K` over `ℝ`. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulRCOpsOver (R : Type u) (K : Type v) [RCOps R K] [ROps R] [LawfulDataROps R]
+    [LawfulDataRCOps (R := R) K] : Prop where
+  requiv_eq : ∀ r : R,
+    LawfulDataRNorm.requiv (E := K) r = LawfulDataRNorm.requiv (E := R) r
+
+instance instLawfulRCOpsOverSelf {R : Type u} [ROps R] [LawfulDataROps R] :
+    LawfulRCOpsOver R R where
+  requiv_eq _ := rfl
+
 namespace LawfulROps
 
 lemma floor_toReal_le {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] (x : R) :

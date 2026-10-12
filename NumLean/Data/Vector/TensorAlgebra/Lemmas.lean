@@ -80,30 +80,30 @@ theorem getElem_tensorScal [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K
   simp [tensorScal, hxmap]
 
 
-theorem tensorDot_eq_sum [AddCommMonoid K] [Mul K] {m n : Nat} {r : Rank}
+theorem tensorDot_eq_sum [AddCommMonoid K] [Mul K] [Star K] {m n : Nat} {r : Rank}
     {shape : Shape r} (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m)) :
     tensorDot xs xmap ys ymap
     =
-    ∑ i ∈ (NumLean.entries (0...shape)).toFinset, xs[xmap i] * ys[ymap i] := by
+    ∑ i ∈ (NumLean.entries (0...shape)).toFinset, star xs[xmap i] * ys[ymap i] := by
   rw [tensorDot]
-  change Fold.fold (0...shape) 0 (fun i _hi acc => acc + xs[xmap i] * ys[ymap i]) = _
+  change Fold.fold (0...shape) 0 (fun i _hi acc => acc + star xs[xmap i] * ys[ymap i]) = _
   simpa using
     (Fold.fold_eq_sum
       (range := ((0 : Shape r)...shape))
-      (f := fun i _hi => xs[xmap i] * ys[ymap i])
+      (f := fun i _hi => star xs[xmap i] * ys[ymap i])
       (init := (0 : K)))
 
 
 open IndexType in
-theorem tensorDot_eq_sum' [AddCommMonoid K] [Mul K] {m n : Nat} {r : Rank}
+theorem tensorDot_eq_sum' [AddCommMonoid K] [Mul K] [Star K] {m n : Nat} {r : Rank}
     {shape : Shape r} (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m)) :
     tensorDot xs xmap ys ymap
     =
     ∑ i : Fin shape.numel,
       let i := fromFin (I:=FinHTuple shape) i
-      xs[xmap i] * ys[ymap i] := by
+      star xs[xmap i] * ys[ymap i] := by
   rw [tensorDot_eq_sum]
   rw [FinHTuple.sum_zeroRange_eq_fin]
   rfl
