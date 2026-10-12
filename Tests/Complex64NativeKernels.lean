@@ -148,6 +148,10 @@ unsafe def runUnsafe : IO Unit := do
     (mkVec 35 31) (FinHTupleMap.colMajorMap h(5, 7))
     (mkVec 21 32) (FinHTupleMap.colMajorMap h(7, 3))
     (mkVec 15 33) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemmCase "transposed A and B, 6x5x9"
+    (mkVec 30 40) (FinHTupleMap.colMajorMap h(6, 5))
+    (mkVec 45 41) (FinHTupleMap.colMajorMap h(5, 9))
+    (mkVec 54 42) (FinHTupleMap.rowMajorMap h(6, 9)) (FinHTupleMap.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemmCase "strided C view"
     (mkVec 35 34) (FinHTupleMap.rowMajorMap h(5, 7))
     (mkVec 21 35) (FinHTupleMap.colMajorMap h(7, 3))
