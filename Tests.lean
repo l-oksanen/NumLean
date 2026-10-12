@@ -36,6 +36,7 @@ public import Tests.RNormBridge
 public import Tests.ScalarArrays
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
+public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
 public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
