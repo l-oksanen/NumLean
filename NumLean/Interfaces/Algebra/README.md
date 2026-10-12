@@ -78,6 +78,29 @@ This does not prove that every computational approximation is exact mathematics.
 clear contract: programs are written against operations, and theorems are proved only under lawful
 assumptions that connect those operations to standard mathematical structures.
 
+The two directions are registered differently:
+
+- **Mathlib → Ops is global.** `instRingOpsOfCommRing`, `instNormedGroupOpsOfNormedCommGroup`,
+  `instRCOpsOfRCLike`, … (priority 50) are ordinary instances, so any mathlib type can be used
+  where NumLean operations are expected.
+- **Ops → Mathlib is scoped.** `instAddCommGroupOfOps`, `instCommRingOfOps`, `instFieldOfOps`,
+  `instNormedFieldOfOps`, `instNormedAlgebraOfOps`, `instModuleOfOps`, `instStarRingOfRCOps`, … are
+  `scoped instance`s in the namespace `NumLean.Bridge`. Activate them with
+  `open scoped NumLean.Bridge` (or `open scoped NumLean.Bridge in` on a single declaration), or use
+  them as terms by full name, e.g. `NumLean.Bridge.instAddCommGroupOfOps`.
+
+The Ops → Mathlib bridges are scoped because, as global instances, they form cycles with the
+Mathlib → Ops bridges (`Field X → FieldOps X → NormedFieldOps → RCOps → RCLike X → … → Field X`).
+Every *failing* search for a mathlib class on a mathlib type (`Field X` for a ring `X`, `One ↥s`
+for a submodule `s`, …) then explores the NumLean hierarchy, often until a heartbeat timeout, and
+downstream files cannot fix this with `attribute [-instance]`. The bridges exist to show that the
+`*Ops`/`LawfulData*Ops`/`Lawful*Ops` split is faithful to mathlib (see the `example … = inst := rfl`
+round trips next to each bridge), not for global instance search. Generic code that needs mathlib
+structure should take mathlib hypotheses directly, as `Data/Tensor/Algebra/Lawful.lean` does with
+`[CommRing K]`; concrete NumLean types build their mathlib instances by applying a bridge as a term
+(`instAddCommGroup := Bridge.instAddCommGroupOfOps`). `Tests/InstanceSearchBoundary.lean` checks
+that such failing searches stay fast.
+
 ## Programming And Proving
 
 The intended workflow is:
@@ -85,7 +108,8 @@ The intended workflow is:
 1. Write programs polymorphic in the base type using `*Ops`.
 2. Instantiate those operations for concrete computational backends.
 3. Prove properties of the programs under `LawfulData*Ops` and `Lawful*Ops` assumptions.
-4. Use the mathlib bridges when standard mathematical theorems are needed.
+4. Use the mathlib bridges (`open scoped NumLean.Bridge`) when standard mathematical theorems are
+   needed.
 
 This lets the same program be used with multiple numeric representations while keeping the proof
 story explicit. A theorem does not silently assume that arbitrary operations are mathematically valid;
