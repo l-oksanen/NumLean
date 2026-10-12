@@ -23,7 +23,6 @@ class RealModelOps (R : Type) (Rs : outParam (Nat → Type)) extends
 class LawfulDataRealModelOps (R : Type) {Rs : outParam (Nat → Type)} [RealModelOps R Rs] extends
     LawfulDataROps R
 
-open scoped Bridge in
 class LawfulRealModelOps (R : Type) {Rs : outParam (Nat → Type)}
     [RealModelOps R Rs] [LawfulDataRealModelOps R] : Prop extends
     LawfulROps R,
