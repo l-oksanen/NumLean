@@ -31,6 +31,7 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.Lookup
 public import Tests.RankZeroTensor
+public import Tests.RealModel
 public import Tests.Ragged
 public import Tests.RNormBridge
 public import Tests.ScalarArrays
