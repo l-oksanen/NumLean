@@ -197,6 +197,10 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
   floor := Int.floor
   ceil := Int.ceil
   round := round
+  acos := Real.arccos
+  atan := Real.arctan
+  atan2 := realAtan2
+  pi := Real.pi
 
 noncomputable instance (priority := 50) instLawfulDataROpsOfRCLikeReal :
     LawfulDataROps ℝ where
@@ -233,6 +237,10 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   floor_eq_toReal _ := rfl
   ceil_eq_toReal _ := rfl
   round_eq_toReal _ := rfl
+  acos_eq_ofReal _ := rfl
+  atan_eq_ofReal _ := rfl
+  atan2_eq_ofReal _ _ := rfl
+  pi_eq_ofReal := rfl
 
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) :=
   rfl

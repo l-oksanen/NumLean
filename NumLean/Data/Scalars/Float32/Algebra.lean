@@ -85,6 +85,11 @@ instance : ROps Float32 where
   floor x := (Float32.floor x).toInt32.toInt
   ceil x := (Float32.ceil x).toInt32.toInt
   round x := (Float32.round x).toInt32.toInt
+  acos := Float32.acos
+  atan := Float32.atan
+  atan2 := Float32.atan2
+  -- correctly rounded binary32 value of π, bits `0x40490FDB`
+  pi := 3.1415927
 
 instance : Axpy Float32 Float32 where
   axpy a x y := a * x + y
