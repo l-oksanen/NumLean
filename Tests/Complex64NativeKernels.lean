@@ -1,0 +1,173 @@
+module
+
+public import NumLean
+
+/-! Native `Complex64` dot/GEMV/GEMM kernels (`c/complex64_tensor_ops.c`) against the `Vector`
+reference model (`NumLean.Vector.tensorDot/Gemv/Gemm`, the model of the `Lawful*` instances) and
+against the previous Lean implementations (`Complex64Vector.tensor*Impl`).
+
+Tolerance: every real and imaginary component must satisfy
+`|native - reference| ≤ 4 ε max(|reference|, 1)` with `ε = 2⁻⁵²`.  The kernels evaluate in the
+reference order without FP contraction, so the observed difference is `0`; the maximum is
+printed. -/
+
+@[expose] public section
+
+namespace NumLean.Tests.Complex64NativeKernels
+
+set_option backward.do.legacy false
+
+open NumLean Tensor
+
+local instance : Inhabited Complex64 := ⟨0⟩
+
+/-- Deterministic pseudo-random values in `[-1, 1)`. -/
+def rand (seed i : Nat) : Float :=
+  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
+  h.toFloat / 500001.5 - 1.0
+
+def mkVec (n seed : Nat) : Complex64Vector n :=
+  Complex64Vector.ofVector (_root_.Vector.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩)
+
+def eps : Float := 2.220446049250313e-16
+
+def componentDiff (a b : Float) : Float := (a - b).abs / max b.abs 1.0
+
+def complexDiff (a b : Complex64) : Float := max (componentDiff a.re b.re) (componentDiff a.im b.im)
+
+/-- Relative difference (in units of `max(|ref|, 1)`) of all entries, untouched ones included. -/
+def vecDiff {n : Nat} (got : Complex64Vector n) (ref : _root_.Vector Complex64 n) : Float := Id.run do
+  let got := got.toVector
+  let mut d := 0.0
+  for i in List.range n do
+    d := max d (complexDiff got[i]! ref[i]!)
+  return d
+
+def check (name : String) (diff : Float) : IO Unit := do
+  unless diff ≤ 4.0 * eps do
+    throw <| IO.userError s!"Complex64 native kernel test failed: {name}, relative diff {diff}"
+
+def alpha : Complex64 := ⟨0.5, -1.25⟩
+def beta : Complex64 := ⟨-0.75, 0.3⟩
+
+unsafe def dotCase {r : Rank} {m n : Nat} {shape : Shape r} (name : String)
+    (xs : Complex64Vector n) (xmap : Layout shape h(n))
+    (ys : Complex64Vector m) (ymap : Layout shape h(m)) : IO Float := do
+  let native := Complex64Vector.tensorDot xs xmap ys ymap
+  let ref := NumLean.Vector.tensorDot xs.toVector xmap ys.toVector ymap
+  let impl := Complex64Vector.tensorDotImpl xs xmap ys ymap
+  let d := max (complexDiff native ref) (complexDiff native impl)
+  check s!"dot {name}" d
+  return d
+
+unsafe def gemvCase {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (name : String)
+    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
+    (x : Complex64Vector xn) (xmap : Layout cols h(xn))
+    (y : Complex64Vector yn) (ymap : Layout rows h(yn))
+    (hymap : ymap.Injective) : IO Float := do
+  let native := Complex64Vector.tensorGemv alpha beta A amap x xmap y ymap hymap
+  let ref := NumLean.Vector.tensorGemv alpha beta A.toVector amap x.toVector xmap y.toVector ymap hymap
+  let impl := Complex64Vector.tensorGemvImpl alpha beta A amap x xmap y ymap hymap
+  let d := max (vecDiff native ref) (vecDiff native impl.toVector)
+  check s!"GEMV {name}" d
+  return d
+
+unsafe def gemmCase {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk} (name : String)
+    (A : Complex64Vector an) (amap : Layout (.prod is ks) h(an))
+    (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
+    (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
+    (hcmap : cmap.Injective) : IO Float := do
+  let native := Complex64Vector.tensorGemm alpha beta A amap B bmap C cmap hcmap
+  let ref := NumLean.Vector.tensorGemm alpha beta A.toVector amap B.toVector bmap C.toVector cmap hcmap
+  let impl := Complex64Vector.tensorGemmImpl alpha beta A amap B bmap C cmap hcmap
+  let d := max (vecDiff native ref) (vecDiff native impl.toVector)
+  check s!"GEMM {name}" d
+  return d
+
+/-- The kernel must not mutate a shared output buffer. -/
+def sharedOutputUnchanged : Bool :=
+  let A := mkVec 4 1
+  let x := mkVec 2 2
+  let y := mkVec 2 3
+  let y' := Complex64Vector.tensorGemv alpha beta A (FinHTupleMap.rowMajorMap h(2, 2))
+    x (FinHTupleMap.rowMajorMap h(2)) y (FinHTupleMap.rowMajorMap h(2))
+    (FinHTupleMap.injective_rowMajorMap _)
+  vecDiff y (mkVec 2 3).toVector == 0 && vecDiff y' y.toVector != 0
+
+unsafe def runUnsafe : IO Unit := do
+  let mut maxDiff := 0.0
+  -- dot
+  maxDiff := max maxDiff (← dotCase "contiguous 37"
+    (mkVec 37 1) (FinHTupleMap.rowMajorMap h(37)) (mkVec 37 2) (FinHTupleMap.rowMajorMap h(37)))
+  maxDiff := max maxDiff (← dotCase "strided 11"
+    (mkVec 40 3) (FinHTupleMap.strided1D 3 3 (by omega)) (mkVec 30 4)
+    (FinHTupleMap.strided1D (len := 11) 7 2 (by omega)))
+  maxDiff := max maxDiff (← dotCase "rank 2 transposed"
+    (mkVec 15 5) (FinHTupleMap.rowMajorMap h(3, 5)) (mkVec 15 6) (FinHTupleMap.colMajorMap h(3, 5)))
+  -- GEMV
+  maxDiff := max maxDiff (← gemvCase "square 10"
+    (mkVec 100 7) (FinHTupleMap.rowMajorMap h(10, 10))
+    (mkVec 10 8) (FinHTupleMap.rowMajorMap h(10))
+    (mkVec 10 9) (FinHTupleMap.rowMajorMap h(10)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemvCase "rectangular 7x13"
+    (mkVec 91 10) (FinHTupleMap.rowMajorMap h(7, 13))
+    (mkVec 13 11) (FinHTupleMap.rowMajorMap h(13))
+    (mkVec 7 12) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemvCase "transposed 7x13"
+    (mkVec 91 13) (FinHTupleMap.colMajorMap h(7, 13))
+    (mkVec 13 14) (FinHTupleMap.rowMajorMap h(13))
+    (mkVec 7 15) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemvCase "strided views 7x13"
+    (mkVec (16 * 20) 16)
+      ((FinHTupleMap.rowMajorMap h(16, 20)).comp
+        ((FinHTupleMap.strided1D (len := 7) (n := 16) 1 2 (by omega)).pair
+          (FinHTupleMap.strided1D (len := 13) (n := 20) 3 1 (by omega))))
+    (mkVec 40 17) (FinHTupleMap.strided1D 1 3 (by omega))
+    (mkVec 30 18) (FinHTupleMap.strided1D 2 4 (by omega))
+    (FinHTupleMap.injective_strided1D _ _ _))
+  maxDiff := max maxDiff (← gemvCase "batched rank 2 x rank 2"
+    (mkVec 120 19) (FinHTupleMap.rowMajorMap (h(3, 4).prod h(2, 5)))
+    (mkVec 10 20) (FinHTupleMap.rowMajorMap h(2, 5))
+    (mkVec 12 21) (FinHTupleMap.rowMajorMap h(3, 4)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemvCase "broadcast x (stride 0)"
+    (mkVec 91 22) (FinHTupleMap.rowMajorMap h(7, 13))
+    (mkVec 1 23) (FinHTupleMap.const h(13) h(1) h(0))
+    (mkVec 7 24) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _))
+  -- GEMM
+  maxDiff := max maxDiff (← gemmCase "square 10"
+    (mkVec 100 25) (FinHTupleMap.rowMajorMap h(10, 10))
+    (mkVec 100 26) (FinHTupleMap.rowMajorMap h(10, 10))
+    (mkVec 100 27) (FinHTupleMap.rowMajorMap h(10, 10)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemmCase "rectangular 5x7x3"
+    (mkVec 35 28) (FinHTupleMap.rowMajorMap h(5, 7))
+    (mkVec 21 29) (FinHTupleMap.rowMajorMap h(7, 3))
+    (mkVec 15 30) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemmCase "transposed A and B"
+    (mkVec 35 31) (FinHTupleMap.colMajorMap h(5, 7))
+    (mkVec 21 32) (FinHTupleMap.colMajorMap h(7, 3))
+    (mkVec 15 33) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemmCase "strided C view"
+    (mkVec 35 34) (FinHTupleMap.rowMajorMap h(5, 7))
+    (mkVec 21 35) (FinHTupleMap.colMajorMap h(7, 3))
+    (mkVec (12 * 11) 36)
+      ((FinHTupleMap.rowMajorMap h(12, 11)).comp
+        ((FinHTupleMap.strided1D (len := 5) (n := 12) 1 2 (by omega)).pair
+          (FinHTupleMap.strided1D (len := 3) (n := 11) 2 3 (by omega))))
+    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
+      (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_strided1D _ _ _)
+        (FinHTupleMap.injective_strided1D _ _ _))))
+  maxDiff := max maxDiff (← gemmCase "batched rank 2 everywhere"
+    (mkVec 48 37) (FinHTupleMap.rowMajorMap (h(2, 3).prod h(2, 4)))
+    (mkVec 48 38) (FinHTupleMap.rowMajorMap (h(2, 4).prod h(3, 2)))
+    (mkVec 36 39) (FinHTupleMap.rowMajorMap (h(2, 3).prod h(3, 2)))
+    (FinHTupleMap.injective_rowMajorMap _))
+  unless sharedOutputUnchanged do
+    throw <| IO.userError "Complex64 native kernel test failed: shared output buffer was mutated"
+  IO.println s!"Complex64 native kernels: max relative diff {maxDiff} (bit-exact: {maxDiff == 0}), tolerance 4 * 2^-52"
+
+@[implemented_by runUnsafe]
+opaque run : IO Unit
+
+end NumLean.Tests.Complex64NativeKernels
