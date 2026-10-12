@@ -25,27 +25,27 @@ structure RawComplex64 where
   im : Float
 deriving Inhabited
 
-/-- `∑ i, x[xOff + i·xStrides] * y[yOff + i·yStrides]` over the row-major multi-index `i`. -/
+/-- `∑ i, x[xOff + i·xStrides] * y[yOff + i·yStrides]` over the row-major multi-index `i`.
+
+`desc = [r, shape (r), xOff, xStrides (r), yOff, yStrides (r)]`. -/
 @[extern "numlean_complex64_tensor_dot"]
-opaque dot (shape : @& Array USize)
-    (xs : @& FloatArray) (xOff : USize) (xStrides : @& Array USize)
-    (ys : @& FloatArray) (yOff : USize) (yStrides : @& Array USize) : RawComplex64
+opaque dot (desc : @& Array Nat) (xs ys : @& FloatArray) : RawComplex64
 
-/-- `y[rows] := alpha * A[rows, cols] · x[cols] + beta * y[rows]`. -/
+/-- `y[rows] := alpha * A[rows, cols] · x[cols] + beta * y[rows]`.
+
+`desc = [ra, rc, rows (ra), cols (rc), aOff, aRowStrides (ra), aColStrides (rc), xOff,
+xStrides (rc), yOff, yStrides (ra)]`. -/
 @[extern "numlean_complex64_tensor_gemv"]
-opaque gemv (alphaRe alphaIm betaRe betaIm : Float)
-    (rows cols : @& Array USize)
-    (A : @& FloatArray) (aOff : USize) (aRowStrides aColStrides : @& Array USize)
-    (x : @& FloatArray) (xOff : USize) (xStrides : @& Array USize)
-    (y : FloatArray) (yOff : USize) (yStrides : @& Array USize) : FloatArray
+opaque gemv (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
+    (A x : @& FloatArray) (y : FloatArray) : FloatArray
 
-/-- `C[is, js] := alpha * A[is, ks] · B[ks, js] + beta * C[is, js]`. -/
+/-- `C[is, js] := alpha * A[is, ks] · B[ks, js] + beta * C[is, js]`.
+
+`desc = [ri, rj, rk, is (ri), js (rj), ks (rk), aOff, aIStrides (ri), aKStrides (rk), bOff,
+bKStrides (rk), bJStrides (rj), cOff, cIStrides (ri), cJStrides (rj)]`. -/
 @[extern "numlean_complex64_tensor_gemm"]
-opaque gemm (alphaRe alphaIm betaRe betaIm : Float)
-    (is js ks : @& Array USize)
-    (A : @& FloatArray) (aOff : USize) (aIStrides aKStrides : @& Array USize)
-    (B : @& FloatArray) (bOff : USize) (bKStrides bJStrides : @& Array USize)
-    (C : FloatArray) (cOff : USize) (cIStrides cJStrides : @& Array USize) : FloatArray
+opaque gemm (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
+    (A B : @& FloatArray) (C : FloatArray) : FloatArray
 
 end Complex64Vector.Native
 end NumLean

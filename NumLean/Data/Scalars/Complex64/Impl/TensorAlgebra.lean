@@ -436,12 +436,26 @@ unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
 (arbitrary ranks of every index group, offsets, arbitrary strides including `0`) and evaluate in
 the order of the reference definitions in `Complex64/TensorAlgebra.lean`. -/
 
+/-- Append the entries of an index tuple (shape or offset) in row-major axis order. -/
+def pushIndex : {p : Rank} → Array Nat → HTuple Nat p → Array Nat
+  | _, acc, .unit => acc
+  | _, acc, .leaf n => acc.push n
+  | _, acc, .prod x y => pushIndex (pushIndex acc x) y
+
+/-- Append the strides of a layout into one-dimensional storage, in row-major axis order. -/
+def pushStrides : {p : Rank} → Array Nat → HTuple (HTuple Nat .leaf) p → Array Nat
+  | _, acc, .unit => acc
+  | _, acc, .leaf s => acc.push s.toScalar
+  | _, acc, .prod x y => pushStrides (pushStrides acc x) y
+
 unsafe def tensorDotNative {r} {m n : Nat} {shape : Shape r}
     (xs : Complex64Vector n) (xmap : Layout shape h(n))
     (ys : Complex64Vector m) (ymap : Layout shape h(m)) : Complex64 :=
-  unsafeCast <| Native.dot (shape.toVector.map (·.toUSize)).toArray
-    xs.data xmap.offset.toScalar.toUSize (xmap.stride.toVector.map (·.toScalar.toUSize)).toArray
-    ys.data ymap.offset.toScalar.toUSize (ymap.stride.toVector.map (·.toScalar.toUSize)).toArray
+  let desc := Array.emptyWithCapacity (3 + 3 * r.size) |>.push r.size
+  let desc := pushIndex desc shape
+  let desc := pushStrides (pushIndex desc xmap.offset) xmap.stride
+  let desc := pushStrides (pushIndex desc ymap.offset) ymap.stride
+  unsafeCast <| Native.dot desc xs.data ys.data
 
 unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (alpha beta : Complex64)
@@ -449,14 +463,12 @@ unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
     (x : Complex64Vector xn) (xmap : Layout cols h(xn))
     (y : Complex64Vector yn) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Complex64Vector yn :=
-  ⟨Native.gemv alpha.re alpha.im beta.re beta.im
-    (rows.toVector.map (·.toUSize)).toArray (cols.toVector.map (·.toUSize)).toArray
-    A.data amap.offset.toScalar.toUSize
-      (amap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
-      (amap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray
-    x.data xmap.offset.toScalar.toUSize (xmap.stride.toVector.map (·.toScalar.toUSize)).toArray
-    y.data ymap.offset.toScalar.toUSize (ymap.stride.toVector.map (·.toScalar.toUSize)).toArray,
-    lcProof⟩
+  let desc := Array.emptyWithCapacity (5 + 3 * (ra.size + rc.size)) |>.push ra.size |>.push rc.size
+  let desc := pushIndex (pushIndex desc rows) cols
+  let desc := pushStrides (pushIndex desc amap.offset) amap.stride
+  let desc := pushStrides (pushIndex desc xmap.offset) xmap.stride
+  let desc := pushStrides (pushIndex desc ymap.offset) ymap.stride
+  ⟨Native.gemv alpha.re alpha.im beta.re beta.im desc A.data x.data y.data, lcProof⟩
 
 unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
@@ -465,19 +477,13 @@ unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
     (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
     (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
     (_hcmap : cmap.Injective) : Complex64Vector cn :=
-  ⟨Native.gemm alpha.re alpha.im beta.re beta.im
-    (is.toVector.map (·.toUSize)).toArray (js.toVector.map (·.toUSize)).toArray
-    (ks.toVector.map (·.toUSize)).toArray
-    A.data amap.offset.toScalar.toUSize
-      (amap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
-      (amap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray
-    B.data bmap.offset.toScalar.toUSize
-      (bmap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
-      (bmap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray
-    C.data cmap.offset.toScalar.toUSize
-      (cmap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
-      (cmap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray,
-    lcProof⟩
+  let desc := Array.emptyWithCapacity (6 + 3 * (ri.size + rj.size + rk.size))
+    |>.push ri.size |>.push rj.size |>.push rk.size
+  let desc := pushIndex (pushIndex (pushIndex desc is) js) ks
+  let desc := pushStrides (pushIndex desc amap.offset) amap.stride
+  let desc := pushStrides (pushIndex desc bmap.offset) bmap.stride
+  let desc := pushStrides (pushIndex desc cmap.offset) cmap.stride
+  ⟨Native.gemm alpha.re alpha.im beta.re beta.im desc A.data B.data C.data, lcProof⟩
 
 end Complex64Vector
 end NumLean
