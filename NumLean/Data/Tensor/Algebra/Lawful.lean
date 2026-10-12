@@ -42,224 +42,352 @@ theorem getElem_one [One K] [One X] [HasFlatRepr.LawfulOne X Ks] (i : I) :
 
 
 open TensorRingOps
+
+/-! ### Algebra on the flat data
+
+`+`, `-`, `•`, `-·` and `0` on `Tensor X I` act entry-wise on the flat data `Ks (nI * nX)`
+(`Ops.lean`), so their laws hold for every `X` and need only the scalar ops of `K`: the lawful
+instances below take `[RingOps K] [LawfulRingOps K]` (a NumLean scalar, or a Mathlib `CommRing`
+through the Mathlib→Ops bridge) and nothing on `X`. -/
+
+theorem data_ext {xs ys : Tensor X I}
+    (h : ∀ (k : Nat) (hk : k < nI * nX), VectorType.get xs.data k hk = VectorType.get ys.data k hk) :
+    xs = ys := by
+  rcases xs with ⟨xs⟩
+  rcases ys with ⟨ys⟩
+  simp only [mk.injEq]
+  exact VectorType.ext _ _ h
+
+section DataOps
+
+variable [RingOps K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+
+omit [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 @[simp]
-theorem getElem_add [CommRing K] [AddMonoid X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    (xs ys : Tensor X I) (i : I) :
+theorem get_data_zero (k : Nat) (hk : k < nI * nX) :
+    VectorType.get (0 : Tensor X I).data k hk = 0 := by
+  simp [zero_def, VectorType.get_spec, VectorType.replicate_spec]
+
+open scoped Bridge in
+@[simp]
+theorem get_data_add (x y : Tensor X I) (k : Nat) (hk : k < nI * nX) :
+    VectorType.get (x + y).data k hk = VectorType.get x.data k hk + VectorType.get y.data k hk := by
+  simp [-get_tensorAxpy, add_def]
+
+open scoped Bridge in
+@[simp]
+theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < nI * nX) :
+    VectorType.get (x - y).data k hk = VectorType.get x.data k hk - VectorType.get y.data k hk := by
+  simp [-get_tensorAxpy, sub_def, sub_eq_add_neg]
+
+omit [LawfulRingOps K] in
+@[simp]
+theorem get_data_smul (a : K) (x : Tensor X I) (k : Nat) (hk : k < nI * nX) :
+    VectorType.get (a • x).data k hk = a * VectorType.get x.data k hk := by
+  simp [-get_tensorScal, smul_def]
+
+open scoped Bridge in
+@[simp]
+theorem get_data_neg (x : Tensor X I) (k : Nat) (hk : k < nI * nX) :
+    VectorType.get (-x).data k hk = -VectorType.get x.data k hk := by
+  simp [-get_tensorScal, neg_def]
+
+@[simp]
+theorem getElem_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (xs ys : Tensor X I) (i : I) :
     (xs + ys)[i] = xs[i] + ys[i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro j h
-  simp [- get_tensorAxpy, HasFlatRepr.LawfulAdd.getComp_add, add_def]
-
+  simp [HasFlatRepr.LawfulAdd.getComp_add]
 
 @[simp]
-theorem getElem_sub [CommRing K] [AddCommGroup X] [SMul K X] [HasFlatRepr.LawfulSub X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    (xs ys : Tensor X I) (i : I) :
+theorem getElem_sub [Sub X] [HasFlatRepr.LawfulSub X Ks] (xs ys : Tensor X I) (i : I) :
     (xs - ys)[i] = xs[i] - ys[i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro j h
-  simp [- get_tensorAxpy, HasFlatRepr.LawfulSub.getComp_sub, sub_def, ←sub_eq_add_neg]
+  simp [HasFlatRepr.LawfulSub.getComp_sub]
 
-
+omit [LawfulRingOps K] in
 @[simp]
-theorem getElem_smul [CommRing K] [SMul K X] [HasFlatRepr.LawfulSMul K X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    (k : K) (xs : Tensor X I) (i : I) :
+theorem getElem_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (k : K) (xs : Tensor X I) (i : I) :
     (k • xs)[i] = k • xs[i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro j h
-  simp [- get_tensorScal, HasFlatRepr.LawfulSMul.getComp_smul, smul_def]
-
+  simp [HasFlatRepr.LawfulSMul.getComp_smul]
 
 @[simp]
-theorem getElem_neg [CommRing K] [Neg X] [SMul K X]
-    [HasFlatRepr.LawfulSMul K X Ks] [HasFlatRepr.LawfulNeg X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    (xs : Tensor X I) (i : I) :
+theorem getElem_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (xs : Tensor X I) (i : I) :
     (- xs)[i] = - xs[i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro j h
-  simp [- get_tensorScal, HasFlatRepr.LawfulSMul.getComp_smul, HasFlatRepr.LawfulNeg.getComp_neg, neg_def]
+  simp [HasFlatRepr.LawfulNeg.getComp_neg]
 
-
+omit [LawfulRingOps K] [LawfulTensorRingOps Ks K] in
 @[simp]
-theorem nsmul_eq_smul [CommRing K] [TensorRingOps Ks K]
-    (n : Nat) (x : Tensor X I) :
+theorem nsmul_eq_smul (n : Nat) (x : Tensor X I) :
     Interfaces.Algebra.AddMonoidOps.nsmul n x = (n : K) • x := rfl
 
+omit [LawfulRingOps K] [LawfulTensorRingOps Ks K] in
 @[simp]
-theorem zsmul_eq_smul [CommRing K] [TensorRingOps Ks K]
-    (n : Int) (x : Tensor X I) :
+theorem zsmul_eq_smul (n : Int) (x : Tensor X I) :
     Interfaces.Algebra.AddGroupOps.zsmul n x = (n : K) • x := rfl
 
+open scoped Bridge in
+instance instLawfulModuleOps : LawfulModuleOps K (Tensor X I) where
+  mul_smul := by intros; apply data_ext; intros; simp [mul_assoc]
+  one_smul := by intros; apply data_ext; intros; simp
+  smul_zero := by intros; apply data_ext; intros; simp
+  smul_add := by intros; apply data_ext; intros; simp [mul_add]
+  add_smul := by intros; apply data_ext; intros; simp [add_mul]
+  zero_smul := by intros; apply data_ext; intros; simp
 
-instance instLawfulModuleOps
-    [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    LawfulModuleOps K (Tensor X I) where
-  mul_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, mul_smul]
-  one_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, one_smul]
-  smul_zero := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_zero, smul_zero]
-  smul_add := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_add, smul_add]
-  add_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_add, add_smul]
-  zero_smul := by intros; apply Tensor.ext; intro; simp only [getElem_smul, getElem_zero, zero_smul]
-
-
-instance instLawfulAddMonoidOps
-    [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+open scoped Bridge in
+instance instLawfulAddMonoidOps :
     @Interfaces.Algebra.LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
-  add_assoc := by intros; apply Tensor.ext; intro; simp only [getElem_add, add_assoc]
-  zero_add := by intros; apply Tensor.ext; intro; simp only [getElem_add, getElem_zero, zero_add]
-  add_zero := by intros; apply Tensor.ext; intro; simp only [getElem_add, getElem_zero, add_zero]
-  nsmul_zero := by
-    intro x
-    rw [nsmul_eq_smul]
-    apply Tensor.ext
-    intro i
-    simp
-  nsmul_succ := by
-    intro n x
-    rw [nsmul_eq_smul, nsmul_eq_smul]
-    apply Tensor.ext
-    intro i
-    simp only [getElem_smul, getElem_add, Nat.cast_add, Nat.cast_one, add_smul, one_smul]
-  add_comm := by intros; apply Tensor.ext; intro; simp only [getElem_add, add_comm]
+  add_assoc := by intros; apply data_ext; intros; simp [add_assoc]
+  zero_add := by intros; apply data_ext; intros; simp
+  add_zero := by intros; apply data_ext; intros; simp
+  nsmul_zero := by intros; apply data_ext; intros; simp
+  nsmul_succ := by intros; apply data_ext; intros; simp [add_mul]
+  add_comm := by intros; apply data_ext; intros; simp [add_comm]
 
-
-instance instAddMonoid
-    [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    AddCommMonoid (Tensor X I) := Bridge.instAddCommMonoidOfOps
-
-
-instance instLawfulAddGroupOps
-    [CommRing K] [AddCommGroup X] [Module K X] [HasFlatRepr.LawfulAddGroupOps X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+open scoped Bridge in
+instance instLawfulAddGroupOps :
     @Interfaces.Algebra.LawfulAddGroupOps (Tensor X I) instAddGroupOps where
-  sub_eq_add_neg := by
-    intros
-    apply Tensor.ext
-    intro
-    simp only [getElem_sub, getElem_add, getElem_neg, sub_eq_add_neg]
-  zsmul_zero := by
-    intro x
-    rw [zsmul_eq_smul]
-    apply Tensor.ext
-    intro i
-    simp
-  zsmul_succ := by
-    intro n x
-    rw [zsmul_eq_smul, zsmul_eq_smul]
-    apply Tensor.ext
-    intro i
-    simp [Nat.cast_succ, add_smul]
+  sub_eq_add_neg := by intros; apply data_ext; intros; simp [sub_eq_add_neg]
+  zsmul_zero := by intros; apply data_ext; intros; simp
+  zsmul_succ := by intros; apply data_ext; intros; simp [add_mul]
   zsmul_neg := by
-    intro n x
-    rw [zsmul_eq_smul, zsmul_eq_smul]
-    apply Tensor.ext
-    intro i
-    simp only [getElem_smul, getElem_neg]
-    rw [← neg_smul]
-    congr 1
-    norm_num [Int.cast_negSucc]
-  neg_add_cancel := by
-    intros
-    apply Tensor.ext
-    intro
-    simp only [getElem_add, getElem_neg, getElem_zero, neg_add_cancel]
+    intros; apply data_ext; intros
+    simp only [zsmul_eq_smul, get_data_smul, get_data_neg, Int.cast_negSucc, Int.ofNat_eq_natCast]
+    push_cast
+    ring
+  neg_add_cancel := by intros; apply data_ext; intros; simp
+
+instance instAddMonoid : AddCommMonoid (Tensor X I) := Bridge.instAddCommMonoidOfOps
+
+instance instAddCommGroup : AddCommGroup (Tensor X I) := Bridge.instAddCommGroupOfOps
+
+end DataOps
 
 
-instance instAddCommGroup
-    [CommRing K] [AddCommGroup X] [Module K X] [HasFlatRepr.LawfulAddGroupOps X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    AddCommGroup (Tensor X I) := Bridge.instAddCommGroupOfOps
-
-
-instance instModule
-    [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+instance instModule [CommRing K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
     Module K (Tensor X I) := Bridge.instModuleOfOps
 
 
--- A3: this norm `√(∑ ‖xᵢ‖²)` is independent data, not `requiv (rnorm x)` with the tensor
--- `RNorm` (`sqrt (tensorDot x x)`, `Data/Tensor/Algebra/Ops.lean`); gap N16. A3 rebuilds it
--- through `Bridge.instNormedAddCommGroupOfOps` and turns this formula into a lemma.
-noncomputable
-instance [CommRing K] [NormedAddCommGroup X] [Module K X]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks] :
-    NormedAddCommGroup (Tensor X I) where
-  norm xs := Real.sqrt (∑ i : I, ‖xs[i]‖^2)
-  dist_self := by intros; simp
-  dist_comm := by
-    intros
-    simp only [← sub_eq_neg_add, getElem_sub]
-    simp only [norm_sub_rev]
-  dist_triangle := by
-    intro x y z
-    simp only [← sub_eq_neg_add, getElem_sub]
-    let toLp : Tensor X I → PiLp 2 (fun _ : I ↦ X) :=
-      fun xs ↦ WithLp.toLp 2 fun i ↦ xs[i]
-    simpa [toLp, PiLp.dist_eq_sum, PiLp.norm_eq_sum, Real.sqrt_eq_rpow, dist_eq_norm', one_div] using
-      dist_triangle (toLp x) (toLp y) (toLp z)
-  eq_of_dist_eq_zero := by
-    intro x y hxy
-    ext i
-    simp only [← sub_eq_neg_add, getElem_sub] at hxy
-    have hsum : ∑ j : I, ‖y[j] - x[j]‖ ^ 2 = 0 := by
-      exact (Real.sqrt_eq_zero (Finset.sum_nonneg fun _ _ ↦ sq_nonneg _)).mp hxy
-    have hi : ‖y[i] - x[i]‖ ^ 2 = 0 := by
-      exact (Finset.sum_eq_zero_iff_of_nonneg (fun _ _ ↦ sq_nonneg _)).mp hsum i (Finset.mem_univ i)
-    have hnorm : ‖y[i] - x[i]‖ = 0 := by
-      exact sq_eq_zero_iff.mp hi
-    exact (sub_eq_zero.mp (norm_eq_zero.mp hnorm)).symm
+/-! ### Normed tier
+
+One source per class (hierarchy cleanup, rule 3): `Inner K (Tensor X I)` is the computable `dot`
+(`VMul.lean`), `rnorm x = sqrt ⟪x, x⟫` (`Ops.lean`), and Mathlib's `NormedAddCommGroup`,
+`NormedSpace`, `InnerProductSpace` and `CompleteSpace` are built from them through the
+`NumLean.Bridge` terms: `‖x‖ = requiv (rnorm x)` and `⟪x, y⟫ = x.dot y` hold by `rfl`. The flat
+formulas (`‖x‖ = √(∑ ‖xᵢ‖²)` and friends) are lemmas.
+
+The scalar `K` is a lawful NumLean real scalar (`[ROps K] [LawfulDataROps K] [LawfulROps K]`, e.g.
+`ℝ`); nothing is required of `X` beyond its flat representation. Mathlib's view of `K` is
+`Bridge.instNormedFieldOfOps` (for `NormedSpace`) and `inferRCLike K` (for `InnerProductSpace`);
+on `ℝ` both are Mathlib's own instances at instance transparency, so the instances below are found
+at `ℝ` without opening `NumLean.Bridge`. -/
 
 section Normed
 
-variable [CommRing K] [NormedAddCommGroup X] [Module K X]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAddGroupOps X Ks]
+variable [ROps K] [LawfulDataROps K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
-theorem norm_eq_sqrt_sum (xs : Tensor X I) : ‖xs‖ = Real.sqrt (∑ i : I, ‖xs[i]‖^2) := by
+local notation "ρ" => LawfulDataRNorm.requiv (E := K)
+
+omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+open scoped Bridge in
+private theorem requiv_neg' (a : K) : ρ (-a) = -ρ a := by
+  have h := LawfulROps.requiv_add (-a) a
+  rw [neg_add_cancel, LawfulROps.requiv_zero] at h
+  linarith
+
+omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+private theorem requiv_ofReal' (r : ℝ) : ρ (ROps.ofReal (R := K) r) = r := by
+  simp [ROps.ofReal]
+
+omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+private theorem requiv_sqrt' (a : K) : ρ (ROps.sqrt a) = Real.sqrt (ρ a) := by
+  rw [LawfulROps.sqrt_eq_ofReal, requiv_ofReal']
   rfl
 
+omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+private theorem requiv_star' (a : K) : ρ (star a) = ρ a := by
+  have h := LawfulRCOps.conj_re (R := K) a
+  rwa [LawfulROps.re_eq, LawfulROps.re_eq] at h
+
+omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+/-- `‖a‖ = |requiv a|` for the norm of the scalar itself. -/
+private theorem requiv_rnorm_scalar (a : K) : ρ (RNorm.rnorm a) = |ρ a| := by
+  have hsq := LawfulRCOps.rnorm_sq_eq_def (R := K) a
+  rw [LawfulROps.re_eq, LawfulROps.im_eq_zero] at hsq
+  have hnn : 0 ≤ ρ (RNorm.rnorm a) := by
+    let _ := Bridge.instNormedFieldOfOps (R := K) (K := K)
+    exact norm_nonneg a
+  rw [← Real.sqrt_sq hnn, hsq, ← Real.sqrt_sq_eq_abs]
+  simp [ROps.toReal, sq]
+
+/-- The flat coordinates of a tensor, mapped to `ℝ` by `requiv`. An isometric linear bijection
+(`norm_flatReal`, `flatReal_add`, `flatReal_smul`, `flatRealIsometryEquiv`). -/
+noncomputable def flatReal (x : Tensor X I) : EuclideanSpace ℝ (Fin (nI * nX)) :=
+  WithLp.toLp 2 fun k => ρ (VectorType.get x.data k.1 k.2)
+
+omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+@[simp]
+theorem flatReal_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+    flatReal x k = ρ (VectorType.get x.data k.1 k.2) := rfl
+
+omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+theorem flatReal_injective : Function.Injective (flatReal (X := X) (I := I) (Ks := Ks)) := by
+  intro x y h
+  apply data_ext
+  intro k hk
+  exact (LawfulDataRNorm.requiv (E := K)).injective (congrArg (· ⟨k, hk⟩) h)
+
+omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+@[simp]
+theorem flatReal_zero : flatReal (0 : Tensor X I) = 0 := by
+  ext k; simp [LawfulROps.requiv_zero]
+
+@[simp]
+theorem flatReal_add (x y : Tensor X I) : flatReal (x + y) = flatReal x + flatReal y := by
+  ext k; simp [LawfulROps.requiv_add]
+
+@[simp]
+theorem flatReal_neg (x : Tensor X I) : flatReal (-x) = -flatReal x := by
+  ext k; simp [requiv_neg']
+
+@[simp]
+theorem flatReal_sub (x y : Tensor X I) : flatReal (x - y) = flatReal x - flatReal y := by
+  ext k; simp [sub_eq_add_neg]
+
+@[simp]
+theorem flatReal_smul (a : K) (x : Tensor X I) : flatReal (a • x) = ρ a • flatReal x := by
+  ext k; simp [LawfulROps.requiv_mul]
+
+omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+theorem flatReal_surjective : Function.Surjective (flatReal (X := X) (I := I) (Ks := Ks)) := by
+  intro w
+  refine ⟨⟨VectorType.fromVector (Vector.ofFn fun k => (LawfulDataRNorm.requiv (E := K)).symm (w k))⟩, ?_⟩
+  ext k
+  simp [VectorType.get_spec]
+
+open scoped Bridge in
+/-- The inner product `dot` in flat coordinates. -/
+theorem requiv_inner (x y : Tensor X I) :
+    ρ (inner K x y) = inner ℝ (flatReal x) (flatReal y) := by
+  rw [dot_def]
+  simp only
+  rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot, Vector.tensorDot_eq_sum']
+  have hmap : ∀ {n : Nat} (s : Finset (Fin n)) (f : Fin n → K),
+      ρ (∑ i ∈ s, f i) = ∑ i ∈ s, ρ (f i) := by
+    intro n s f
+    classical
+    induction s using Finset.induction_on with
+    | empty => simp [LawfulROps.requiv_zero]
+    | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulROps.requiv_add, ih]
+  rw [hmap]
+  simp only [PiLp.inner_apply, flatReal_apply, LawfulROps.requiv_mul]
+  apply Finset.sum_congr rfl
+  intro k _
+  simp [VectorType.get_spec]
+  rw [mul_comm]
+  rfl
+
+/-- The tensor norm in flat coordinates. -/
+theorem requiv_rnorm (x : Tensor X I) : ρ (RNorm.rnorm x) = ‖flatReal x‖ := by
+  rw [rnorm_def, requiv_sqrt']
+  change Real.sqrt (ρ (inner K x x)) = _
+  rw [requiv_inner, real_inner_self_eq_norm_sq, Real.sqrt_sq (norm_nonneg _)]
+
+instance instLawfulDataNormedAddGroupOps : LawfulDataNormedAddGroupOps (Tensor X I) where
+  requiv := LawfulDataRNorm.requiv (E := K)
+
+instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) where
+  rnorm_zero := by
+    change ρ _ = _
+    rw [requiv_rnorm, flatReal_zero, norm_zero]
+  rnorm_neg x := by
+    change ρ _ = ρ _
+    rw [requiv_rnorm, requiv_rnorm, flatReal_neg, norm_neg]
+  rnorm_add_le x y := by
+    change ρ _ ≤ ρ _ + ρ _
+    rw [requiv_rnorm, requiv_rnorm, requiv_rnorm, flatReal_add]
+    exact norm_add_le _ _
+  eq_zero_of_rnorm_eq_zero x h := by
+    change ρ _ = 0 at h
+    rw [requiv_rnorm, norm_eq_zero] at h
+    exact flatReal_injective (h.trans flatReal_zero.symm)
+
+/-- `‖x‖ := requiv (rnorm x)`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
+noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) :=
+  Bridge.instNormedAddCommGroupOfOps
+
+theorem norm_def (x : Tensor X I) : ‖x‖ = ρ (RNorm.rnorm x) := rfl
+
+theorem norm_eq_sqrt_dot (x : Tensor X I) : ‖x‖ = Real.sqrt (ρ (x.dot (R := K) x)) := by
+  rw [norm_def, rnorm_def, requiv_sqrt']
+
+theorem norm_flatReal (x : Tensor X I) : ‖flatReal x‖ = ‖x‖ := (requiv_rnorm x).symm
+
+theorem dist_flatReal (x y : Tensor X I) : dist (flatReal x) (flatReal y) = dist x y := by
+  rw [dist_eq_norm, dist_eq_norm, ← flatReal_sub, norm_flatReal]
+
+/-- Flat coordinates as an isometric bijection onto a Euclidean space. -/
+noncomputable def flatRealIsometryEquiv : Tensor X I ≃ᵢ EuclideanSpace ℝ (Fin (nI * nX)) where
+  toEquiv := Equiv.ofBijective flatReal ⟨flatReal_injective, flatReal_surjective⟩
+  isometry_toFun := Isometry.of_dist_eq fun x y => dist_flatReal x y
+
+/-- Finite tensors over a lawful real scalar are complete (gap N15). -/
+instance instCompleteSpace : CompleteSpace (Tensor X I) :=
+  flatRealIsometryEquiv.completeSpace
+
+open scoped Bridge in
+/-- `NormedSpace K` with `K`'s bridged normed field (Mathlib's `ℝ` at `K := ℝ`). -/
+noncomputable instance instNormedSpace :
+    @NormedSpace K (Tensor X I) Bridge.instNormedFieldOfOps _ :=
+  { (Bridge.instModuleOfOps : Module K (Tensor X I)) with
+    norm_smul_le := by
+      intro a x
+      rw [← norm_flatReal, ← norm_flatReal, flatReal_smul, norm_smul]
+      apply le_of_eq
+      congr 1
+      exact (requiv_rnorm_scalar a).symm }
+
+open scoped Bridge in
+/-- `InnerProductSpace K` with `inner := dot` (`toInner` is the `VMul.lean` instance) and
+`K`'s `RCLike` structure `inferRCLike K` (Mathlib's `ℝ` at `K := ℝ`). -/
+noncomputable instance instInnerProductSpace :
+    @InnerProductSpace K (Tensor X I) (inferRCLike K) _ :=
+  letI := inferRCLike K
+  { (instNormedSpace : NormedSpace K (Tensor X I)) with
+    toInner := instInnerTensor
+    norm_sq_eq_re_inner := by
+      intro x
+      change ‖x‖ ^ 2 = LawfulDataRCOps.reHom (R := K) (inner K x x)
+      rw [LawfulROps.re_eq]
+      change _ = ρ (inner K x x)
+      rw [requiv_inner, real_inner_self_eq_norm_sq, norm_flatReal]
+    conj_inner_symm := by
+      intro x y
+      apply (LawfulDataRNorm.requiv (E := K)).injective
+      change ρ (star (inner K y x)) = _
+      rw [requiv_star', requiv_inner, requiv_inner, real_inner_comm]
+    add_left := by
+      intro x y z
+      apply (LawfulDataRNorm.requiv (E := K)).injective
+      rw [LawfulROps.requiv_add, requiv_inner, requiv_inner, requiv_inner, flatReal_add,
+        inner_add_left]
+    smul_left := by
+      intro x y r
+      apply (LawfulDataRNorm.requiv (E := K)).injective
+      change ρ (inner K (r • x) y) = ρ (star r * inner K x y)
+      rw [LawfulROps.requiv_mul, requiv_star', requiv_inner, requiv_inner, flatReal_smul,
+        real_inner_smul_left] }
+
+omit [LawfulDataROps K] [LawfulROps K] [LawfulTensorRingOps Ks K] in
+theorem inner_eq_dot (x y : Tensor X I) : inner K x y = x.dot y := rfl
+
 end Normed
-
-
-noncomputable
-instance [NormedField K] [NormedAddCommGroup X] [NormedSpace K X]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks] :
-    NormedSpace K (Tensor X I) where
-  norm_smul_le := by
-    intros
-    rw [norm_eq_sqrt_sum]
-    simp [norm_smul, mul_pow, ← Finset.mul_sum]
-    rw [← norm_eq_sqrt_sum]
-
-noncomputable
-instance [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks]
-    [HasFlatRepr.LawfulInner X Ks] :
-    InnerProductSpace K (Tensor X I) where
-  inner x y := ∑ i : I, inner K x[i] y[i]
-  norm_sq_eq_re_inner := by
-    intro x
-    rw [norm_eq_sqrt_sum, Real.sq_sqrt]
-    · simp [map_sum]
-    · exact Finset.sum_nonneg fun _ _ => sq_nonneg _
-  conj_inner_symm := by
-    intro x y
-    simp [map_sum, inner_conj_symm]
-  add_left := by
-    intro x y z
-    simp [inner_add_left, Finset.sum_add_distrib]
-  smul_left := by
-    intro x y r
-    simp [inner_smul_left, Finset.mul_sum]
 
 theorem norm_getElem_sq_eq_sum_getComp [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
     [HasFlatRepr.LawfulInner X Ks] (x : Tensor X I) (i : I) :
@@ -295,7 +423,7 @@ theorem getComp_euclideanInvFun [Zero X] (x : EuclideanSpace K (Fin nI × Fin nX
       simp [HasFlatRepr.getComp_spec]
 
 open IndexType in
-def toEuclidean [RCLike K] (x : Tensor X I) : EuclideanSpace X (Fin nI) :=
+def toEuclidean (x : Tensor X I) : EuclideanSpace X (Fin nI) :=
   WithLp.toLp 2 fun i => x[fromFin (I := I) i]
 
 open IndexType in
@@ -303,12 +431,54 @@ def fromEuclidean [Zero X] (x : EuclideanSpace X (Fin nI)) : Tensor X I :=
   letI : Inhabited X := ⟨0⟩
   Tensor.ofFn fun i => x (toFin i)
 
+section NormedX
+
+/-! ### `‖x‖ = √(∑ ‖xᵢ‖²)` and the Euclidean picture, for `X` with a compatible inner product -/
+
+variable [ROps K] [LawfulDataROps K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+
+local notation "ρ" => LawfulDataRNorm.requiv (E := K)
+
+-- `RCLike K` is `inferRCLike K` (Mathlib's `RCLike ℝ` at `ℝ`, at instance transparency); it cannot be
+-- a local instance (`RCLike`'s argument is a `semiOutParam`), so it is passed explicitly.
+variable [NormedAddCommGroup X] [instX : @InnerProductSpace K X (inferRCLike K) _]
+  [@HasFlatRepr.LawfulInner X Ks K nX _ _ (inferRCLike K) _]
+
 open IndexType in
-def euclideanEquiv [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks]
-    [HasFlatRepr.LawfulInner X Ks] :
-    Tensor X I ≃ₗᵢ[K] EuclideanSpace X (Fin nI) where
+omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] [NormedAddCommGroup X]
+  [@InnerProductSpace K X (inferRCLike K) _] [@HasFlatRepr.LawfulInner X Ks K nX _ _ (inferRCLike K) _] in
+private theorem sum_flat (g : Fin (nI * nX) → ℝ) :
+    ∑ k, g k = ∑ i : I, ∑ j : Fin nX,
+      g ⟨(toFin i).1 * nX + j.1, by have := (toFin i).2; have := j.2; tbounds⟩ := by
+  rw [← (IndexType.equivFin (I := I)).symm.sum_comp, ← Fintype.sum_prod_type',
+    ← finProdFinEquiv.sum_comp]
+  apply Fintype.sum_congr
+  rintro ⟨a, j⟩
+  congr 1
+  ext
+  simp [finProdFinEquiv_apply_val, IndexType.equivFin, IndexType.toFin_fromFin, Nat.mul_comm,
+    Nat.add_comm]
+
+theorem norm_eq_sqrt_sum (xs : Tensor X I) : ‖xs‖ = Real.sqrt (∑ i : I, ‖xs[i]‖^2) := by
+  rw [← norm_flatReal xs, EuclideanSpace.norm_eq, sum_flat (I := I)]
+  congr 1
+  apply Fintype.sum_congr
+  intro i
+  rw [@norm_getElem_sq_eq_sum_getComp X I Ks K nX nI _ _ _ _ (inferRCLike K) _ _ _ xs i]
+  apply Fintype.sum_congr
+  intro j
+  change _ = (ρ (RNorm.rnorm _)) ^ 2
+  rw [requiv_rnorm_scalar, sq_abs, Real.norm_eq_abs, sq_abs]
+  rfl
+
+open IndexType in
+/-- `Tensor X I` is the Euclidean space `ℓ²(Fin nI, X)`. -/
+noncomputable def euclideanEquiv [HasFlatRepr.LawfulAdd X Ks]
+    [@HasFlatRepr.LawfulSMul K X Ks K nX _ _
+      instX.toModule.toDistribMulAction.toMulAction.toSMul _] :
+    letI := inferRCLike K; Tensor X I ≃ₗᵢ[K] EuclideanSpace X (Fin nI) :=
+  letI := inferRCLike K
+  {
   toFun := toEuclidean (X := X) (I := I) (Ks := Ks)
   invFun := fromEuclidean (X := X) (I := I) (Ks := Ks)
   left_inv := by
@@ -326,7 +496,9 @@ def euclideanEquiv [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
   map_smul' := by
     intro k x
     ext i
-    simp [toEuclidean]
+    simp only [toEuclidean]
+    rw [getElem_smul]
+    rfl
   norm_map' := by
     intro x
     change ‖toEuclidean (X := X) (I := I) (Ks := Ks) x‖ = ‖x‖
@@ -346,27 +518,26 @@ def euclideanEquiv [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
       _ = √(∑ i : I, ‖x[i]‖ ^ 2) := by
         rw [Real.sqrt_eq_rpow]
         congr 1
-        exact Equiv.sum_comp (IndexType.equivFin (I := I)).symm (fun i : I => ‖x[i]‖ ^ 2)
+        exact Equiv.sum_comp (IndexType.equivFin (I := I)).symm (fun i : I => ‖x[i]‖ ^ 2) }
 
-theorem dist_getElem_le_dist [CommRing K] [NormedAddCommGroup X] [Module K X]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAddGroupOps X Ks]
+theorem dist_getElem_le_dist [HasFlatRepr.LawfulSub X Ks]
     (i : I) (xs ys : Tensor X I) : dist xs[i] ys[i] ≤ dist xs ys := by
   classical
-  rw [dist_eq_norm', dist_eq_norm', norm_eq_sqrt_sum]
+  rw [dist_eq_norm, dist_eq_norm, norm_eq_sqrt_sum]
   simp only [getElem_sub]
   exact Real.le_sqrt_of_sq_le <|
-    Finset.single_le_sum (fun j _ ↦ sq_nonneg ‖ys[j] - xs[j]‖) (Finset.mem_univ i)
+    Finset.single_le_sum (fun j _ ↦ sq_nonneg ‖xs[j] - ys[j]‖) (Finset.mem_univ i)
 
-theorem continuous_getElem [CommRing K] [NormedAddCommGroup X] [Module K X]
-    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAddGroupOps X Ks]
+theorem continuous_getElem [HasFlatRepr.LawfulSub X Ks]
     (i : I) : Continuous fun xs : Tensor X I ↦ xs[i] := by
   rw [Metric.continuous_iff]
   intro xs ε hε
   refine ⟨ε, hε, ?_⟩
   intro ys hys
   exact lt_of_le_of_lt (dist_getElem_le_dist (i := i) ys xs) hys
+
+end NormedX
+
 
 variable {J : Type*} {nJ} [IndexType J nJ]
 
@@ -476,14 +647,12 @@ section VMul
 variable
     {I : Type u}
     {Rs R} [HasDefaultFlatRepr R Rs] [VectorType Rs R] [IndexType I nI]
-    [RCLike R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
-    [HasFlatRepr.LawfulInner R Rs]
+    [CommRing R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
 variable {K : Type*} {nK} [IndexType K nK]
 
 open Matrix
 
-omit [HasFlatRepr.LawfulInner R Rs] in
 private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
@@ -508,7 +677,6 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
-omit [HasFlatRepr.LawfulInner R Rs] in
 private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
     (j : Fin nJ) :
     (x *ᵥ A)[fromFin (I := J) j] =
@@ -534,7 +702,6 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   rw [mul_comm]
   rfl
 
-omit [HasFlatRepr.LawfulInner R Rs] in
 private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × K))
     (i : Fin nI) (k : Fin nK) :
     (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
@@ -559,8 +726,8 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × K
   · exact rowMajorCast_right_offset (I := J) (J := K) j k
 
 @[simp]
-theorem euclideanEquiv_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) :
-    euclideanEquiv (A *ᵥ x) = WithLp.toLp 2 (matrixEquiv A *ᵥ euclideanEquiv x) := by
+theorem toEuclidean_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) :
+    toEuclidean (A *ᵥ x) = WithLp.toLp 2 (matrixEquiv A *ᵥ toEuclidean x) := by
   ext i
   change (A *ᵥ x)[fromFin (I := I) i] =
     (matrixEquiv A).mulVec (toEuclidean (I := J) x) i
@@ -568,15 +735,14 @@ theorem euclideanEquiv_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) :
   simp [matrixEquiv, toEuclidean, Matrix.mulVec, dotProduct]
 
 @[simp]
-theorem euclideanEquiv_vecMatMul (A : Tensor R (I × J)) (y : Tensor R I) :
-    euclideanEquiv (y *ᵥ A) = WithLp.toLp 2 (euclideanEquiv y ᵥ* matrixEquiv A) := by
+theorem toEuclidean_vecMatMul (A : Tensor R (I × J)) (y : Tensor R I) :
+    toEuclidean (y *ᵥ A) = WithLp.toLp 2 (toEuclidean y ᵥ* matrixEquiv A) := by
   ext j
   change (y *ᵥ A)[fromFin (I := J) j] =
     (matrixEquiv A).vecMul (toEuclidean (I := I) y) j
   rw [getElem_vecMatMul_fin]
   simp [matrixEquiv, toEuclidean, Matrix.vecMul, dotProduct]
 
-omit [HasFlatRepr.LawfulInner R Rs] in
 @[simp]
 theorem euclideanEquiv_matMul (A : Tensor R (I × J)) (B : Tensor R (J × K)) :
     matrixEquiv (A *ᵥ B) = (matrixEquiv A) * (matrixEquiv B) := by

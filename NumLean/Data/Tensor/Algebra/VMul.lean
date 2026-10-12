@@ -19,7 +19,9 @@ def dot (x y : Tensor X I) : R :=
   let map := Layout.id h(nI * nX)
   tensorDot x.data map y.data map
 
-instance : Inner R (Tensor X I) where
+/-- The single `Inner R (Tensor X I)`: the computable `dot`. The tensor norm (`Ops.lean`) and
+Mathlib's `InnerProductSpace` (`Lawful.lean`) are built from it. -/
+instance instInnerTensor : Inner R (Tensor X I) where
   inner x y := x.dot y
 
 theorem dot_def (x y : Tensor X I) :

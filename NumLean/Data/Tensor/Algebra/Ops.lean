@@ -89,14 +89,18 @@ section ROps
 
 variable [ROps K] [TensorRingOps Ks K]
 
-instance : RNorm (Tensor X I) K where
-  rnorm x :=
-    let map := Layout.id h(nI * nX)
-    ROps.sqrt (tensorDot x.data map x.data map)
+/-- `rnorm x = sqrt ⟪x, x⟫` with the computable `Inner K (Tensor X I)` (`dot`, `VMul.lean`), the
+single source of the tensor norm: the Mathlib norm is `requiv (rnorm x)`
+(`Data/Tensor/Algebra/Lawful.lean`). -/
+instance instRNorm : RNorm (Tensor X I) K where
+  rnorm x := ROps.sqrt (inner K x x)
 
-instance : NormedAddMonoidOps K (Tensor X I) where
+theorem rnorm_def (x : Tensor X I) :
+    RNorm.rnorm x = ROps.sqrt (x.dot (R := K) x) := rfl
 
-instance : NormedAddGroupOps K (Tensor X I) where
+instance instNormedAddMonoidOps : NormedAddMonoidOps K (Tensor X I) where
+
+instance instNormedAddGroupOps : NormedAddGroupOps K (Tensor X I) where
 
 end ROps
 

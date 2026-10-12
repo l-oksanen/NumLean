@@ -164,9 +164,9 @@ section NormedTensorInstances
 
 noncomputable section
 
-variable [CommRing K] [NormedAddCommGroup X] [Module K X]
+-- The tensor norm needs a lawful NumLean real scalar and nothing on `X` (hierarchy cleanup A3).
+variable [ROps K] [LawfulDataROps K] [LawfulROps K]
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-variable [HasFlatRepr.LawfulAddGroupOps X Ks]
 
 set_option maxHeartbeats 20000 in
 example : NormedAddCommGroup (Tensor X I) := inferInstance
