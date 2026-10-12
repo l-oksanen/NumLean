@@ -92,6 +92,7 @@ instance : ROps Float32 where
   ceil x := (Float32.ceil x).toInt32.toInt
   round x := (Float32.round x).toInt32.toInt
   acos := Float32.acos
+  asin := Float32.asin
   atan := Float32.atan
   atan2 := Float32.atan2
   -- correctly rounded binary32 value of π, bits `0x40490FDB`

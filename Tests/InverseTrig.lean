@@ -15,7 +15,7 @@ noncomputable example (x : ℝ) : ROps.atan x = Real.arctan x := rfl
 noncomputable example (y x : ℝ) : ROps.atan2 y x = realAtan2 y x := rfl
 example (y x : ℝ) (hx : 0 < x) : ROps.atan2 y x = Real.arctan (y / x) :=
   realAtan2.of_pos hx
-example (x : ℝ) : ROps.asin x = ROps.atan2 x (ROps.sqrt (1 - x * x)) := rfl
+noncomputable example (x : ℝ) : ROps.asin x = Real.arcsin x := rfl
 
 /-- Chebyshev nodes `cos ((2i+1) π / 2n)`, written for a generic scalar. -/
 def chebNodes {R : Type} [ROps R] (n : Nat) : Array R :=
@@ -39,6 +39,10 @@ def run : IO Unit := do
   check "atan2 (-1) (-1)" <| closeF (ROps.atan2 (-1 : Float) (-1)) (-3 * pi / 4)
   check "atan2 0 (-1)" <| ROps.atan2 (0 : Float) (-1) == pi
   check "cos pi" <| closeF (ROps.cos pi) (-1)
+  check "asin 0" <| ROps.asin (0 : Float) == 0
+  check "asin (-1)" <| closeF (ROps.asin (-1 : Float)) (-pi / 2)
+  for t in [-1.2, -0.5, 0.3, 1.0, 1.5] do
+    check s!"asin (sin {t})" <| closeF (ROps.asin (ROps.sin (t : Float))) t
   check "asin 1" <| closeF (ROps.asin (1 : Float)) (pi / 2)
   check "asin (1/2)" <| closeF (ROps.asin (0.5 : Float)) (pi / 6)
   let n := 7
@@ -56,6 +60,12 @@ def run : IO Unit := do
   check "atan2_32 1 (-1)" <| closeF32 (ROps.atan2 (1 : Float32) (-1)) (3 * pi32 / 4)
   check "atan2_32 (-1) (-1)" <| closeF32 (ROps.atan2 (-1 : Float32) (-1)) (-3 * pi32 / 4)
   check "atan2_32 0 (-1)" <| ROps.atan2 (0 : Float32) (-1) == pi32
+  check "asin32 0" <| ROps.asin (0 : Float32) == 0
+  check "asin32 1" <| closeF32 (ROps.asin (1 : Float32)) (pi32 / 2)
+  check "asin32 (1/2)" <| closeF32 (ROps.asin (0.5 : Float32)) (pi32 / 6)
+  check "asin32 (-1)" <| closeF32 (ROps.asin (-1 : Float32)) (-pi32 / 2)
+  for t in [-1.2, -0.5, 0.3, 1.0, 1.5] do
+    check s!"asin32 (sin {t})" <| closeF32 (ROps.asin (ROps.sin (t : Float32))) t
   check "cos pi32" <| closeF32 (ROps.cos pi32) (-1)
 
 end NumLean.Tests.InverseTrig

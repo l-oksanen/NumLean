@@ -174,6 +174,8 @@ class ROps (R : Type u) extends RCOps R R where
   round : R → Int
   /-- Inverse cosine, values in `[0, π]` (`Real.arccos`; `acosf`/`acos` for floats). -/
   acos : R → R
+  /-- Inverse sine, values in `[-π/2, π/2]` (`Real.arcsin`; `asinf`/`asin` for floats). -/
+  asin : R → R
   /-- Inverse tangent, values in `(-π/2, π/2)` (`Real.arctan`). -/
   atan : R → R
   /-- Two-argument arctangent, **`atan2 y x` with `y` first**, as C's `atan2(y, x)`: the angle of
@@ -213,10 +215,6 @@ noncomputable def toReal {R : Type u} [ROps R] [LawfulDataROps R] (x : R) : ℝ 
 noncomputable def ofReal {R : Type u} [ROps R] [LawfulDataROps R] (x : ℝ) : R :=
   LawfulDataRNorm.requiv (E := R).symm x
 
-/-- Inverse sine, values in `[-π/2, π/2]`, derived from `atan2` (`asin x = atan2 x √(1 - x²)`). -/
-def asin {R : Type u} [ROps R] (x : R) : R :=
-  ROps.atan2 x (ROps.sqrt (1 - x * x))
-
 end ROps
 
 @[hierarchy_graph algebra_lawful]
@@ -248,6 +246,7 @@ class LawfulROps (R : Type u) [ROps R] [LawfulDataROps R] : Prop extends
   ceil_eq_toReal : ∀ x : R, ROps.ceil x = Int.ceil (ROps.toReal x)
   round_eq_toReal : ∀ x : R, ROps.round x = round (ROps.toReal x)
   acos_eq_ofReal : ∀ x : R, ROps.acos x = ROps.ofReal (Real.arccos (ROps.toReal x))
+  asin_eq_ofReal : ∀ x : R, ROps.asin x = ROps.ofReal (Real.arcsin (ROps.toReal x))
   atan_eq_ofReal : ∀ x : R, ROps.atan x = ROps.ofReal (Real.arctan (ROps.toReal x))
   /-- Total law: `atan2 y x` is the angle of `(x, y)` in `(-π, π]` (`realAtan2`, including the
   quadrant cases and `atan2 0 0 = 0`). -/
