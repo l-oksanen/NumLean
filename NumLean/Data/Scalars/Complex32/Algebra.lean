@@ -12,7 +12,7 @@ instance : NatCast Complex32 where
   natCast n := ⟨n.toFloat32, 0⟩
 
 instance : IntCast Complex32 where
-  intCast n := ⟨n.toInt32.toFloat32, 0⟩
+  intCast n := ⟨n.toFloat32, 0⟩
 
 instance : NNRatCast Complex32 where
   nnratCast q := ⟨(q : Float32), 0⟩

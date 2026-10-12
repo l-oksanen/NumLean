@@ -28,7 +28,7 @@ def ratToUnpackedFloat (spec : Format) (q : ℚ) : UnpackedFloat :=
 
 /-- Correctly rounded `ℚ → Float` (round to nearest, ties to even); see `ratToUnpackedFloat`.
 Agrees bit for bit with core's decimal literals: `((m.n : ℚ) : Float) = (m.n : Float)`. -/
-def _root_.Float.ofRat (q : ℚ) : Float :=
+def Float.ofRat (q : ℚ) : Float :=
   Float.ofModel (Float.Model.pack (ratToUnpackedFloat Float.Model.Format.binary64 q))
 
 def ratToFloat (q : ℚ) : Float :=
@@ -37,8 +37,9 @@ def ratToFloat (q : ℚ) : Float :=
 instance : NatCast Float where
   natCast n := n.toFloat
 
+/-- Core's `Int.toFloat` is correctly rounded for every `Int` (no wrap through `Int64`). -/
 instance : IntCast Float where
-  intCast n := n.toInt64.toFloat
+  intCast n := n.toFloat
 
 instance : NNRatCast Float where
   nnratCast q := ratToFloat q.1
@@ -53,13 +54,13 @@ instance : NatPow Float where
   pow x n := x ^ n.toFloat
 
 instance : Pow Float Int where
-  pow x n := x ^ n.toInt64.toFloat
+  pow x n := x ^ n.toFloat
 
 instance : SMul Nat Float where
   smul n x := n.toFloat * x
 
 instance : SMul Int Float where
-  smul n x := n.toInt64.toFloat * x
+  smul n x := n.toFloat * x
 
 instance : SMul Float Float where
   smul x y := x * y

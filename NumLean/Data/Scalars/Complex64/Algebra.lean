@@ -34,7 +34,7 @@ instance : NatCast Complex64 where
   natCast n := ⟨n.toFloat, 0⟩
 
 instance : IntCast Complex64 where
-  intCast n := ⟨n.toInt64.toFloat, 0⟩
+  intCast n := ⟨n.toFloat, 0⟩
 
 instance : NNRatCast Complex64 where
   nnratCast q := ⟨(q : Float), 0⟩

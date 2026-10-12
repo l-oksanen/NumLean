@@ -13,12 +13,13 @@ instance : Inv Float32 where
 instance : NatCast Float32 where
   natCast n := n.toFloat32
 
+/-- Core's `Int.toFloat32` is correctly rounded for every `Int` (no wrap through `Int32`). -/
 instance : IntCast Float32 where
-  intCast n := n.toInt32.toFloat32
+  intCast n := n.toFloat32
 
 /-- Correctly rounded `ℚ → Float32` (round to nearest, ties to even); see `ratToUnpackedFloat`.
 Rounds once, directly to `binary32` (no double rounding through `Float`). -/
-def _root_.Float32.ofRat (q : ℚ) : Float32 :=
+def Float32.ofRat (q : ℚ) : Float32 :=
   Float32.ofModel (Float32.Model.pack (ratToUnpackedFloat Float.Model.Format.binary32 q))
 
 def ratToFloat32 (q : ℚ) : Float32 :=
@@ -34,13 +35,13 @@ instance : NatPow Float32 where
   pow x n := x ^ n.toFloat32
 
 instance : Pow Float32 Int where
-  pow x n := x ^ n.toInt32.toFloat32
+  pow x n := x ^ n.toFloat32
 
 instance : SMul Nat Float32 where
   smul n x := n.toFloat32 * x
 
 instance : SMul Int Float32 where
-  smul n x := n.toInt32.toFloat32 * x
+  smul n x := n.toFloat32 * x
 
 instance : SMul Float32 Float32 where
   smul x y := x * y

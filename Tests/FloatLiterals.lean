@@ -24,11 +24,15 @@ example : (inferInstance : OfScientific Float32) = instOfScientificFloat32 := by
 example {R : Type} [ROps R] : OfScientific R := inferInstance
 example {R K : Type} [RCOps R K] : OfScientific K := inferInstance
 
--- the rational casts are `Float.ofRat`/`Float32.ofRat`
-example (q : ℚ) : (q : Float) = Float.ofRat q := rfl
-example (q : ℚ≥0) : (q : Float) = Float.ofRat q := rfl
-example (q : ℚ) : (q : Float32) = Float32.ofRat q := rfl
-example (q : ℚ≥0) : (q : Float32) = Float32.ofRat q := rfl
+-- the integer casts are core's correctly rounded conversions
+example (n : ℤ) : (n : Float) = n.toFloat := rfl
+example (n : ℤ) : (n : Float32) = n.toFloat32 := rfl
+
+-- the rational casts are `NumLean.Float.ofRat`/`NumLean.Float32.ofRat`
+example (q : ℚ) : (q : Float) = NumLean.Float.ofRat q := rfl
+example (q : ℚ≥0) : (q : Float) = NumLean.Float.ofRat q := rfl
+example (q : ℚ) : (q : Float32) = NumLean.Float32.ofRat q := rfl
+example (q : ℚ≥0) : (q : Float32) = NumLean.Float32.ofRat q := rfl
 
 /-- A decimal constant: as a rational, as core's `Float`/`Float32` literal, and the correctly
 rounded bit patterns. -/
@@ -114,6 +118,32 @@ def ratCases : List RatCase := [
   ⟨"-1/10", ((-1 : ℚ) / 10), 0xBFB999999999999A, 0xBDCCCCCD⟩
 ]
 
+/-- An integer and its correctly rounded bits. `IntCast Float`/`Float32` used to wrap through
+`Int64`/`Int32`; now they are core's `Int.toFloat`/`Int.toFloat32` (the model path above `2^53`
+resp. `2^24`). -/
+structure IntCase where
+  name : String
+  n : ℤ
+  bits64 : UInt64
+  bits32 : UInt32
+
+def intCases : List IntCase := [
+  ⟨"2^63", 2 ^ 63, 0x43E0000000000000, 0x5F000000⟩,
+  ⟨"2^63 + 1", 2 ^ 63 + 1, 0x43E0000000000000, 0x5F000000⟩,
+  ⟨"-(2^64)", -(2 ^ 64), 0xC3F0000000000000, 0xDF800000⟩,
+  ⟨"2^53 + 1", 2 ^ 53 + 1, 0x4340000000000000, 0x5A000000⟩,
+  ⟨"2^53 + 3", 2 ^ 53 + 3, 0x4340000000000002, 0x5A000000⟩,
+  ⟨"2^1024", 2 ^ 1024, 0x7FF0000000000000, 0x7F800000⟩,
+  ⟨"-(2^1024)", -(2 ^ 1024), 0xFFF0000000000000, 0xFF800000⟩,
+  ⟨"2^24 + 1", 2 ^ 24 + 1, 0x4170000010000000, 0x4B800000⟩,
+  ⟨"2^24 + 3", 2 ^ 24 + 3, 0x4170000030000000, 0x4B800002⟩,
+  ⟨"2^128", 2 ^ 128, 0x47F0000000000000, 0x7F800000⟩,
+  ⟨"2^63 + 2^11", 2 ^ 63 + 2 ^ 11, 0x43E0000000000001, 0x5F000000⟩,
+  ⟨"-(2^63 + 2^11 + 1)", -(2 ^ 63 + 2 ^ 11 + 1), 0xC3E0000000000001, 0xDF000000⟩,
+  ⟨"10^30", 10 ^ 30, 0x46293E5939A08CEA, 0x7149F2CA⟩,
+  ⟨"-12345678901234567890123", -12345678901234567890123, 0xC484EA15B273B38A, 0xE42750AE⟩
+]
+
 /-- The 33-digit Gauss–Kronrod node written in generic code: `OfScientific R` comes from
 `NNRatCast.toOfScientific`. Before B3 this was `0.0` at `Float` (numerator ≥ 2⁶³ wrapped). -/
 def gkNode {R : Type} [ROps R] : R := 0.991455371120812639206854697526329
@@ -139,6 +169,16 @@ def run : IO Unit := do
   for c in ratCases do
     check s!"{c.name}: (q : Float) bits" ((c.q : Float).toBits == c.bits64)
     check s!"{c.name}: (q : Float32) bits" ((c.q : Float32).toBits == c.bits32)
+  for c in intCases do
+    check s!"{c.name}: (n : Float) bits" ((c.n : Float).toBits == c.bits64)
+    check s!"{c.name}: (n : Float32) bits" ((c.n : Float32).toBits == c.bits32)
+    check s!"{c.name}: (n : Complex64).re bits" ((c.n : Complex64).re.toBits == c.bits64)
+    check s!"{c.name}: (n : Complex32).re bits" ((c.n : Complex32).re.toBits == c.bits32)
+    check s!"{c.name}: n • 1 bits" ((c.n • (1 : Float)).toBits == c.bits64)
+    if 0 ≤ c.n then
+      -- `NatCast` was already core's correctly rounded `Nat.toFloat`/`Nat.toFloat32`
+      check s!"{c.name}: (n : ℕ) : Float bits" ((c.n.toNat : Float).toBits == c.bits64)
+      check s!"{c.name}: (n : ℕ) : Float32 bits" ((c.n.toNat : Float32).toBits == c.bits32)
   -- the 33-digit node through the generic literal path
   let node : Float := gkNode
   check "gk node not zero" (node != 0)
