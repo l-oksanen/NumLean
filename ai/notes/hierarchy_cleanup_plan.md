@@ -129,11 +129,40 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
 
 - **C1 N3/P1** `ROps.instDecidableLE/LT` box floats (209 ns vs 10 ns): make the instances
   `@[inline]`/`@[reducible]` so specialization reaches `Float.decLe`; benchmark before/after.
+  - C1 done: the fix was `@[macro_inline]` on `ROps.instDecidableLE/LT` (the LCNF base phase never inlines instances during specialization, so `@[inline]`/`@[reducible]` do nothing there).
 - **C2 N11/P2** product-index `IndexType (I × J)` goes through `finProdFinEquiv` at run time
   (~60 ns/access): `@[inline]` `i * n + j` / `divMod` implementation with the lawfulness proof;
   benchmark.
 - **C3 P3** native `Complex64` `tensorGemv`/`tensorGemm` kernels in `c/` (same pattern as the
   Float64 kernels), `@[extern]` bindings, equality-with-reference tests.
+  - C3 done (branch `gaps/float-literals`, 2026-10-12):
+    - Actual state before C3: Float64 has **no** native GEMV/GEMM. `Float64Vector.tensor*` use
+      `@[implemented_by]` + `unsafe` Lean loops over `FloatArray` (`Float64/Impl/TensorAlgebra.lean`);
+      `c/` only had slice fill/copy/extract and scalar-array helpers. `Complex64Vector` had the same
+      kind of `unsafe` Lean `tensor*Impl` (not generic code).
+    - New: `c/complex64_tensor_ops.c` (`numlean_complex64_tensor_dot/gemv/gemm`) over the
+      interleaved re/im `FloatArray`; any rank per index group, offsets, any strides (incl. 0).
+      Shapes/offsets/strides go in one `Array Nat` descriptor per call. `Complex64Vector.tensorDot/
+      Gemv/Gemm` now `@[implemented_by tensor*Native]`; the Lean `tensor*Impl` stay as baselines.
+    - Bindings in `Complex64/NativeKernels.lean` (own `lean_lib`, `precompileModules`, so `#eval`
+      finds the symbols). It imports only `Init`: importing any `NumLean` module creates a Lake
+      build cycle through `NumLean:shared` (a precompiled module needs the shared lib of its
+      imports' library, which contains the importers). Hence `dot` returns `RawComplex64` (same
+      runtime layout: ctor 0, two scalar Floats) and the wrapper `unsafeCast`s it to `Complex64`.
+      Owner decision: keep this, or move `Complex64` into a small separately-precompiled lib.
+    - `libNumLeanNative` is now compiled with `-O2 -ffp-contract=off` — applies to **all** C files.
+    - The kernels keep the reference evaluation order exactly (bit-exact vs the `Vector` model,
+      tested in `Tests/Complex64NativeKernels.lean`). This caps speed: each dot is one sequential
+      add chain; GEMV/GEMM gain only from 4 independent rows/columns per block. Reordered or
+      FMA summation would be faster but no longer equal to the reference. Measured
+      (`lake exe complex64GemvBenchmark`, loaded machine): 10×10 GEMV 1.9 µs → 0.55 µs, 32×32
+      GEMM 257 → 61 µs, 256×256 GEMM 76 → 33 ms (2.3–4.2×). Small sizes are dominated by Lean-side
+      per-call overhead (descriptor, layout tuples).
+    - Found and fixed: the recursive `unsafe` kernels did nothing for rank-0 index groups (spec runs
+      once): Float64 sum/axpy/axpySelf/scal/dot/mul/gemv/ger/gemm and copySlice/copySliceSelf/
+      swapSliceSelf, Complex64 sum/axpy/axpySelf/scal/mul/ger and the dot/gemv/gemm `Impl`
+      baselines. Fixed with `Tensor.loopShape/loopStrides` (`Data/Tensor/LoopShape.lean`: rank 0 →
+      one axis of extent 1, stride 0); regression tests in `Tests/RankZeroKernels.lean`.
 
 Phase D (ports of local workarounds: N2, N5, N8, N10, N13, N19, A1–A6, D7, LeanAMR ints) is not
 part of this plan; do it when a consumer asks.
