@@ -26,6 +26,7 @@ public import Tests.HTupleRangeIterators
 public import Tests.HVector
 public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
+public import Tests.InstanceSearchBoundary
 public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.Lookup
