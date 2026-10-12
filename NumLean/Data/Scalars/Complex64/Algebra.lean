@@ -34,7 +34,7 @@ instance : NatCast Complex64 where
   natCast n := ⟨n.toFloat, 0⟩
 
 instance : IntCast Complex64 where
-  intCast n := ⟨n.toInt64.toFloat, 0⟩
+  intCast n := ⟨n.toFloat, 0⟩
 
 instance : NNRatCast Complex64 where
   nnratCast q := ⟨(q : Float), 0⟩
@@ -129,5 +129,12 @@ instance : RCOps Float Complex64 where
   csin := Complex64.sin
   ccos := Complex64.cos
   cpow z w := Complex64.exp (w * Complex64.log z)
+  machinePrec := 2.220446049250313e-16
+
+instance : Axpy Complex64 Complex64 where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy Complex64 Complex64 where
+  axpy_eq _ _ _ := rfl
 
 end NumLean

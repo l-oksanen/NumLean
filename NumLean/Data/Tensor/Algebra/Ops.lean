@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Algebra.RCLike
 public import NumLean.Interfaces.Module
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
@@ -69,6 +70,21 @@ theorem smul_def (s : K) (x : Tensor X I) :
       let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
       let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
       { data := tensorScal s x.data map hmap } := rfl
+
+instance instAxpy : Axpy K (Tensor X I) := ⟨fun a x y =>
+  let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
+  let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
+  { data := tensorAxpy a x.data map y.data map hmap }⟩
+
+theorem axpy_def (a : K) (x y : Tensor X I) :
+    Axpy.axpy a x y =
+      let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
+      let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
+      { data := tensorAxpy a x.data map y.data map hmap } := rfl
+
+instance instAxpyNat : Axpy ℕ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
+
+instance instAxpyInt : Axpy ℤ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
 
 instance instNeg : Neg (Tensor X I) :=
   ⟨fun x => (-1 : K) • x⟩

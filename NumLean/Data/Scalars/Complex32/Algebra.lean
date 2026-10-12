@@ -12,7 +12,7 @@ instance : NatCast Complex32 where
   natCast n := ⟨n.toFloat32, 0⟩
 
 instance : IntCast Complex32 where
-  intCast n := ⟨n.toInt32.toFloat32, 0⟩
+  intCast n := ⟨n.toFloat32, 0⟩
 
 instance : NNRatCast Complex32 where
   nnratCast q := ⟨(q : Float32), 0⟩
@@ -107,7 +107,14 @@ instance : RCOps Float32 Complex32 where
   csin := Complex32.sin
   ccos := Complex32.cos
   cpow z w := Complex32.exp (w * Complex32.log z)
+  machinePrec := 1.1920929e-7
 
 example : RCOps Float32 Complex32 := inferInstance
+
+instance : Axpy Complex32 Complex32 where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy Complex32 Complex32 where
+  axpy_eq _ _ _ := rfl
 
 end NumLean

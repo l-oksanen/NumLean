@@ -1,20 +1,45 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 
 @[expose] public section
 
 namespace NumLean
 
+open Float.Model in
+/-- Correctly rounded conversion of a rational to the IEEE format `spec` (round to nearest, ties
+to even), in core's logical float model.
+
+`|q.num| / q.den` is one big-integer division of the model (`UnpackedFloat.div`, the same routine
+core's `Float.ofScientific` uses for decimal literals with a negative exponent): the numerator is
+shifted so that the quotient carries all mantissa bits, the remainder gives the round/sticky
+information, and the rounding step handles subnormals. Edge cases: `0` gives `+0`; magnitudes
+beyond the largest finite value give `±∞`; magnitudes below half the smallest subnormal give a
+signed zero (`-0` for negative `q`). -/
+def ratToUnpackedFloat (spec : Format) (q : ℚ) : UnpackedFloat :=
+  if h : q.num = 0 then
+    .zero .positive
+  else
+    UnpackedFloat.div spec
+      (.finite (if q.num < 0 then .negative else .positive) q.num.natAbs 0 (Int.natAbs_pos.2 h))
+      (.finite .positive q.den 0 q.den_pos)
+
+/-- Correctly rounded `ℚ → Float` (round to nearest, ties to even); see `ratToUnpackedFloat`.
+Agrees bit for bit with core's decimal literals: `((m.n : ℚ) : Float) = (m.n : Float)`. -/
+def Float.ofRat (q : ℚ) : Float :=
+  Float.ofModel (Float.Model.pack (ratToUnpackedFloat Float.Model.Format.binary64 q))
+
 def ratToFloat (q : ℚ) : Float :=
-  q.num.toInt64.toFloat / q.den.toFloat
+  Float.ofRat q
 
 instance : NatCast Float where
   natCast n := n.toFloat
 
+/-- Core's `Int.toFloat` is correctly rounded for every `Int` (no wrap through `Int64`). -/
 instance : IntCast Float where
-  intCast n := n.toInt64.toFloat
+  intCast n := n.toFloat
 
 instance : NNRatCast Float where
   nnratCast q := ratToFloat q.1
@@ -29,13 +54,13 @@ instance : NatPow Float where
   pow x n := x ^ n.toFloat
 
 instance : Pow Float Int where
-  pow x n := x ^ n.toInt64.toFloat
+  pow x n := x ^ n.toFloat
 
 instance : SMul Nat Float where
   smul n x := n.toFloat * x
 
 instance : SMul Int Float where
-  smul n x := n.toInt64.toFloat * x
+  smul n x := n.toFloat * x
 
 instance : SMul Float Float where
   smul x y := x * y
@@ -73,6 +98,7 @@ instance : RCOps Float Float where
   csin := Float.sin
   ccos := Float.cos
   cpow := Float.pow
+  machinePrec := 2.220446049250313e-16
 
 instance : ROps Float where
   exp := Float.exp
@@ -84,5 +110,16 @@ instance : ROps Float where
   floor x := (Float.floor x).toInt64.toInt
   ceil x := (Float.ceil x).toInt64.toInt
   round x := (Float.round x).toInt64.toInt
+  acos := Float.acos
+  atan := Float.atan
+  atan2 := Float.atan2
+  -- correctly rounded binary64 value of π, bits `0x400921FB54442D18` (core has no `Float.pi`)
+  pi := 3.141592653589793
+
+instance : Axpy Float Float where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy Float Float where
+  axpy_eq _ _ _ := rfl
 
 end NumLean

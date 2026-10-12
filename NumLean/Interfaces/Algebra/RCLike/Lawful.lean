@@ -37,6 +37,7 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   csin z := complexToRCLike (Complex.sin (rclikeToComplex z))
   ccos z := complexToRCLike (Complex.cos (rclikeToComplex z))
   cpow z w := complexToRCLike (Complex.cpow (rclikeToComplex z) (rclikeToComplex w))
+  machinePrec := 0
 
 @[hierarchy_graph]
 noncomputable instance (priority := 50) instLawfulDataRCOpsOfRCLike {K : Type v}
@@ -102,6 +103,7 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   csin_eq_ofComplex := by intro z; rfl
   ccos_eq_ofComplex := by intro z; rfl
   cpow_eq_ofComplex := by intro z w; rfl
+  machinePrec_nonneg := le_refl _
 
 @[reducible]
 def partialOrderOfRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R]
@@ -228,6 +230,10 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
   floor := Int.floor
   ceil := Int.ceil
   round := round
+  acos := Real.arccos
+  atan := Real.arctan
+  atan2 := realAtan2
+  pi := Real.pi
 
 noncomputable instance (priority := 50) instLawfulDataROpsOfRCLikeReal :
     LawfulDataROps ℝ where
@@ -264,6 +270,10 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   floor_eq_toReal _ := rfl
   ceil_eq_toReal _ := rfl
   round_eq_toReal _ := rfl
+  acos_eq_ofReal _ := rfl
+  atan_eq_ofReal _ := rfl
+  atan2_eq_ofReal _ _ := rfl
+  pi_eq_ofReal := rfl
 
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) :=
   rfl

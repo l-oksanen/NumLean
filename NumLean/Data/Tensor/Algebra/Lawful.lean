@@ -141,6 +141,26 @@ instance instLawfulModuleOps : LawfulModuleOps K (Tensor X I) where
   zero_smul := by intros; apply data_ext; intros; simp
 
 open scoped Bridge in
+@[simp]
+theorem get_data_axpy (a : K) (x y : Tensor X I) (k : Nat) (hk : k < nI * nX) :
+    VectorType.get (Axpy.axpy a x y).data k hk =
+      a * VectorType.get x.data k hk + VectorType.get y.data k hk := by
+  simp [-get_tensorAxpy, axpy_def, add_comm]
+
+open scoped Bridge in
+/-- The fused tensor `axpy` computes `a • x + y`; no hypothesis on `X` (entry-wise on the flat
+data, like the other `DataOps` laws). -/
+instance instLawfulAxpy : LawfulAxpy K (Tensor X I) where
+  axpy_eq a x y := by apply data_ext; intros; simp
+
+open scoped Bridge in
+@[simp]
+theorem getElem_axpy [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
+    [HasFlatRepr.LawfulSMul K X Ks] (a : K) (xs ys : Tensor X I) (i : I) :
+    (Axpy.axpy a xs ys)[i] = a • xs[i] + ys[i] := by
+  rw [LawfulAxpy.axpy_eq, getElem_add, getElem_smul]
+
+open scoped Bridge in
 instance instLawfulAddMonoidOps :
     @Interfaces.Algebra.LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
   add_assoc := by intros; apply data_ext; intros; simp [add_assoc]
@@ -579,7 +599,7 @@ private theorem rowMajorCast_mem_toFin {I J m n} [IndexType I m] [IndexType J n]
       (rowMajorCast m n).rangeNat := by
   have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
       (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    simp [toFin, IndexType.toFin_fromFin]
   have hmem : (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) ∈
       (rowMajorCast m n).rangeNat := ⟨⟨h(i.1, j.1), by simp [i.2, j.2]⟩, by
     simp [rowMajorCast, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.rowMajorMap,
@@ -606,7 +626,7 @@ private theorem rowMajorCast_rangeNatInv_toFin {I J m n} [IndexType I m] [IndexT
   apply HTuple.toScalar_injective
   have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
       (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    simp [toFin, IndexType.toFin_fromFin]
   have hlhs := (rowMajorCast m n).eval_rangeNatInv
     ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem
   have hrhs : (((rowMajorCast m n) (h(i.1, j.1)) : HTuple Nat .leaf).toScalar) =
@@ -673,7 +693,7 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
   simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
     offset, mul_one, IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap,
     FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
-    HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+    HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin,
     FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
@@ -697,7 +717,7 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
     offset, mul_one, IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
     FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
-    HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+    HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin,
     FinHTuple.equivFin, FinHTuple.leafEquiv]
   rw [mul_comm]
   rfl
