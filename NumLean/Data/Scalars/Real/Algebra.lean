@@ -43,4 +43,19 @@ noncomputable instance : Axpy ℝ ℝ where
 instance : LawfulAxpy ℝ ℝ where
   axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
 
+/-! Rational casts and decimal literals at `ℝ` through the NumLean hierarchy are Mathlib's
+(generic `[ROps R]` code gets `OfScientific R` from Mathlib's `NNRatCast.toOfScientific`), so
+specs stated with literals are unaffected by the choice of path. -/
+
+theorem ratCast_fieldOps_real (q : ℚ) :
+    @Rat.cast ℝ (Interfaces.Algebra.FieldOps.toRatCast (K := ℝ)) q = (q : ℝ) := rfl
+
+theorem nnratCast_fieldOps_real (q : ℚ≥0) :
+    @NNRat.cast ℝ (Interfaces.Algebra.FieldOps.toNNRatCast (K := ℝ)) q = (q : ℝ) := rfl
+
+theorem ofScientific_fieldOps_real (m : ℕ) (s : Bool) (e : ℕ) :
+    @OfScientific.ofScientific ℝ
+        (@NNRatCast.toOfScientific ℝ (Interfaces.Algebra.FieldOps.toNNRatCast (K := ℝ))) m s e =
+      (OfScientific.ofScientific m s e : ℝ) := rfl
+
 end NumLean
