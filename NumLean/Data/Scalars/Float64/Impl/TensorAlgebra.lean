@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Data.Scalars.Float64.VectorType
 public import NumLean.Data.Scalars.Float64.Algebra
+public import NumLean.Data.Tensor.LoopShape
 
 @[expose] public section
 
@@ -43,11 +44,11 @@ unsafe def tensorScatterAddImplRec {r m} (dim : Nat) (shape : Vector USize r)
 unsafe def tensorScatterAddImpl {r} {m n : Nat} {shape : Shape r}
     (src : Float64Vector n) (srcMap : Layout shape h(n))
     (dst : Float64Vector m) (dstMap : Layout shape h(m)) : Float64Vector m :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let srcOff := srcMap.offset.toScalar.toUSize
-  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
   let dstOff := dstMap.offset.toScalar.toUSize
-  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   tensorScatterAddImplRec 0 shape src.data srcOff srcStrides dst dstOff dstStrides
 
 unsafe def tensorSumImplRec {r} (dim : Nat) (shape : Vector USize r)
@@ -67,9 +68,9 @@ unsafe def tensorSumImplRec {r} (dim : Nat) (shape : Vector USize r)
 
 unsafe def tensorSumImpl {r} {n : Nat} {shape : Shape r}
     (xs : Float64Vector n) (xmap : Layout shape h(n)) : Float :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   tensorSumImplRec 0 shape xs.data xOff xStrides 0
 
 unsafe def tensorAxpyImplRec {r m} (dim : Nat) (shape : Vector USize r) (a : Float)
@@ -98,11 +99,11 @@ unsafe def tensorAxpyImpl {r} {m n : Nat} {shape : Shape r} (a : Float)
     (xs : Float64Vector n) (xmap : Layout shape h(n))
     (ys : Float64Vector m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Float64Vector m :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorAxpyImplRec 0 shape a xs.data xOff xStrides ys yOff yStrides
 
 -- todo: this is not good implementation we can't use tensorAxpyImplRec but have to implement
@@ -110,11 +111,11 @@ unsafe def tensorAxpyImpl {r} {m n : Nat} {shape : Shape r} (a : Float)
 unsafe def tensorAxpySelfImpl {r} {n : Nat} {shape : Shape r} (a : Float)
     (data : Float64Vector n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Float64Vector n :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let srcOff := srcMap.offset.toScalar.toUSize
-  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
   let dstOff := dstMap.offset.toScalar.toUSize
-  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   tensorAxpyImplRec 0 shape a data.data srcOff srcStrides data dstOff dstStrides
 
 unsafe def tensorScalImplRec {r n} (dim : Nat) (shape : Vector USize r) (a : Float)
@@ -137,9 +138,9 @@ unsafe def tensorScalImplRec {r n} (dim : Nat) (shape : Vector USize r) (a : Flo
 unsafe def tensorScalImpl {r} {n : Nat} {shape : Shape r} (a : Float)
     (xs : Float64Vector n) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Float64Vector n :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   tensorScalImplRec 0 shape a xs xOff xStrides
 
 unsafe def tensorDotImplRec {r} (dim : Nat) (shape : Vector USize r)
@@ -164,11 +165,11 @@ unsafe def tensorDotImplRec {r} (dim : Nat) (shape : Vector USize r)
 unsafe def tensorDotImpl {r} {m n : Nat} {shape : Shape r}
     (xs : Float64Vector n) (xmap : Layout shape h(n))
     (ys : Float64Vector m) (ymap : Layout shape h(m)) : Float :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorDotImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides 0
 
 unsafe def tensorMulImplRec {r m} (dim : Nat) (shape : Vector USize r)
@@ -197,11 +198,11 @@ unsafe def tensorMulImpl {r} {m n : Nat} {shape : Shape r}
     (xs : Float64Vector n) (xmap : Layout shape h(n))
     (ys : Float64Vector m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Float64Vector m :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorMulImplRec 0 shape xs.data xOff xStrides ys yOff yStrides
 
 unsafe def tensorGemvRowsImplRec {rr rc yn} (dim : Nat)
@@ -236,15 +237,15 @@ unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {col
     (x : Float64Vector xn) (xmap : Layout cols h(xn))
     (y : Float64Vector yn) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Float64Vector yn :=
-  let rows := rows.toVector.map (·.toUSize)
-  let cols := cols.toVector.map (·.toUSize)
+  let rows := loopShape (rows.toVector.map (·.toUSize))
+  let cols := loopShape (cols.toVector.map (·.toUSize))
   let aOff := amap.offset.toScalar.toUSize
-  let aRowStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let aColStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let aRowStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let aColStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorGemvRowsImplRec 0 rows cols alpha beta
     A.data aOff aRowStrides aColStrides
     x.data xOff xStrides
@@ -303,15 +304,15 @@ unsafe def tensorGerImpl {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols
     (y : Float64Vector yn) (ymap : Layout cols h(yn))
     (A : Float64Vector an) (amap : Layout (.prod rows cols) h(an))
     (_hamap : amap.Injective) : Float64Vector an :=
-  let rows := rows.toVector.map (·.toUSize)
-  let cols := cols.toVector.map (·.toUSize)
+  let rows := loopShape (rows.toVector.map (·.toUSize))
+  let cols := loopShape (cols.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   let aOff := amap.offset.toScalar.toUSize
-  let aRowStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let aColStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let aRowStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let aColStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
   tensorGerRowsImplRec 0 rows cols alpha
     x.data xOff xStrides
     y.data yOff yStrides
@@ -375,18 +376,18 @@ unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
     (B : Float64Vector bn) (bmap : Layout (.prod ks js) h(bn))
     (C : Float64Vector cn) (cmap : Layout (.prod is js) h(cn))
     (_hcmap : cmap.Injective) : Float64Vector cn :=
-  let is := is.toVector.map (·.toUSize)
-  let js := js.toVector.map (·.toUSize)
-  let ks := ks.toVector.map (·.toUSize)
+  let is := loopShape (is.toVector.map (·.toUSize))
+  let js := loopShape (js.toVector.map (·.toUSize))
+  let ks := loopShape (ks.toVector.map (·.toUSize))
   let aOff := amap.offset.toScalar.toUSize
-  let aIStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let aKStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let aIStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let aKStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
   let bOff := bmap.offset.toScalar.toUSize
-  let bKStrides := bmap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let bJStrides := bmap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let bKStrides := loopStrides (bmap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let bJStrides := loopStrides (bmap.stride.snd.toVector.map (·.toScalar.toUSize))
   let cOff := cmap.offset.toScalar.toUSize
-  let cIStrides := cmap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let cJStrides := cmap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let cIStrides := loopStrides (cmap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let cJStrides := loopStrides (cmap.stride.snd.toVector.map (·.toScalar.toUSize))
   tensorGemmIsImplRec 0 is js ks alpha beta
     A.data aOff aIStrides aKStrides
     B.data bOff bJStrides bKStrides

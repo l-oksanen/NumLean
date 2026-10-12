@@ -21,8 +21,16 @@ class LawfulDataNormedFieldOps {R : outParam (Type u)} (K : Type v)
 @[hierarchy_graph algebra_lawful]
 class LawfulNormedFieldOps {R : outParam (Type u)} (K : Type v) [NormedFieldOps R K]
     [LawfulDataNormedFieldOps K] : Prop extends LawfulFieldOps K where
-  dist_eq : ∀ x y : K, dist x y = ‖-x + y‖
-  norm_mul : ∀ a b : K, ‖a * b‖ = ‖a‖ * ‖b‖
+  rnorm_zero : LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (0 : K)) = 0
+  rnorm_neg : ∀ x : K, LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (-x)) =
+    LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x)
+  rnorm_add_le : ∀ x y : K, LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (x + y)) ≤
+    LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x) +
+      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm y)
+  eq_zero_of_rnorm_eq_zero : ∀ x : K, LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x) = 0 → x = 0
+  rnorm_mul : ∀ a b : K, LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (a * b)) =
+    LawfulDataRNorm.requiv (E := K) (RNorm.rnorm a) *
+      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm b)
 
 instance (priority := 50) [RNorm K R] [FieldOps K] : NormedFieldOps R K where
 

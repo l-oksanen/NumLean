@@ -3,6 +3,8 @@ module
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.VectorType
 public import NumLean.Data.Scalars.Complex64.Algebra
+public import NumLean.Data.Scalars.Complex64.NativeKernels
+public import NumLean.Data.Tensor.LoopShape
 
 @[expose] public section
 
@@ -53,11 +55,11 @@ unsafe def tensorScatterAddImplRec {r} (dim : Nat) (shape : Vector USize r)
 unsafe def tensorScatterAddImpl {r} {m n : Nat} {shape : Shape r}
     (src : Complex64Vector n) (srcMap : Layout shape h(n))
     (dst : Complex64Vector m) (dstMap : Layout shape h(m)) : Complex64Vector m :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let srcOff := srcMap.offset.toScalar.toUSize
-  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
   let dstOff := dstMap.offset.toScalar.toUSize
-  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   tensorScatterAddImplRec 0 shape src.data srcOff srcStrides dst dstOff dstStrides
 
 unsafe def tensorSumImplRec {r} (dim : Nat) (shape : Vector USize r)
@@ -78,9 +80,9 @@ unsafe def tensorSumImplRec {r} (dim : Nat) (shape : Vector USize r)
 
 unsafe def tensorSumImpl {r} {n : Nat} {shape : Shape r}
     (xs : Complex64Vector n) (xmap : Layout shape h(n)) : Complex64 :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   tensorSumImplRec 0 shape xs.data xOff xStrides 0
 
 unsafe def tensorAxpyImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Complex64)
@@ -114,21 +116,21 @@ unsafe def tensorAxpyImpl {r} {m n : Nat} {shape : Shape r} (a : Complex64)
     (xs : Complex64Vector n) (xmap : Layout shape h(n))
     (ys : Complex64Vector m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Complex64Vector m :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorAxpyImplRec 0 shape a xs.data xOff xStrides ys yOff yStrides
 
 unsafe def tensorAxpySelfImpl {r} {n : Nat} {shape : Shape r} (a : Complex64)
     (data : Complex64Vector n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Complex64Vector n :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let srcOff := srcMap.offset.toScalar.toUSize
-  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
   let dstOff := dstMap.offset.toScalar.toUSize
-  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   tensorAxpyImplRec 0 shape a data.data srcOff srcStrides data dstOff dstStrides
 
 unsafe def tensorScalImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Complex64)
@@ -153,9 +155,9 @@ unsafe def tensorScalImplRec {r} (dim : Nat) (shape : Vector USize r) (a : Compl
 unsafe def tensorScalImpl {r} {n : Nat} {shape : Shape r} (a : Complex64)
     (xs : Complex64Vector n) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Complex64Vector n :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   tensorScalImplRec 0 shape a xs xOff xStrides
 
 unsafe def tensorDotImplRec {r} (dim : Nat) (shape : Vector USize r)
@@ -184,15 +186,45 @@ unsafe def tensorDotImplRec {r} (dim : Nat) (shape : Vector USize r)
         acc := ⟨acc.re + productRe, acc.im + productIm⟩
   return acc
 
+/-- `tensorDotImplRec` with the `x` entries conjugated: `acc + star x * y`, written as the
+reference evaluates it (`star ⟨a, b⟩ = ⟨a, -b⟩`, then the complex product), so the result is
+bit-identical to `Complex64Vector.tensorDot`. -/
+unsafe def tensorCDotImplRec {r} (dim : Nat) (shape : Vector USize r)
+    (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r)
+    (ys : FloatArray) (yOff : USize) (yStrides : Vector USize r) (acc : Complex64) :
+    Complex64 := Id.run do
+  let mut acc := acc
+  if dim < r then
+    let size := shape[dim]!
+    let xStride := xStrides[dim]!
+    let yStride := yStrides[dim]!
+    if dim < r - 1 then
+      for_all i in 0...size do
+        acc := tensorCDotImplRec (dim + 1) shape
+          xs (xOff + i * xStride) xStrides ys (yOff + i * yStride) yStrides acc
+    else if dim == r - 1 then
+      for_all i in 0...size do
+        let xIdx := pairIndex (xOff + i * xStride)
+        let yIdx := pairIndex (yOff + i * yStride)
+        let xRe := xs.uget xIdx lcProof
+        let xIm := -xs.uget (xIdx + 1) lcProof
+        let yRe := ys.uget yIdx lcProof
+        let yIm := ys.uget (yIdx + 1) lcProof
+        let productRe := xRe * yRe - xIm * yIm
+        let productIm := xRe * yIm + xIm * yRe
+        acc := ⟨acc.re + productRe, acc.im + productIm⟩
+  return acc
+
+/-- Sesquilinear dot (Lean baseline of the native kernel): `x` is conjugated. -/
 unsafe def tensorDotImpl {r} {m n : Nat} {shape : Shape r}
     (xs : Complex64Vector n) (xmap : Layout shape h(n))
     (ys : Complex64Vector m) (ymap : Layout shape h(m)) : Complex64 :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
-  tensorDotImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides 0
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
+  tensorCDotImplRec 0 shape xs.data xOff xStrides ys.data yOff yStrides 0
 
 unsafe def tensorMulImplRec {r} (dim : Nat) (shape : Vector USize r)
     (xs : FloatArray) (xOff : USize) (xStrides : Vector USize r)
@@ -223,11 +255,11 @@ unsafe def tensorMulImpl {r} {m n : Nat} {shape : Shape r}
     (xs : Complex64Vector n) (xmap : Layout shape h(n))
     (ys : Complex64Vector m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Complex64Vector m :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorMulImplRec 0 shape xs.data xOff xStrides ys yOff yStrides
 
 unsafe def tensorGemvRowsImplRec {rr rc} (dim : Nat)
@@ -267,15 +299,15 @@ unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {col
     (x : Complex64Vector xn) (xmap : Layout cols h(xn))
     (y : Complex64Vector yn) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Complex64Vector yn :=
-  let rows := rows.toVector.map (·.toUSize)
-  let cols := cols.toVector.map (·.toUSize)
+  let rows := loopShape (rows.toVector.map (·.toUSize))
+  let cols := loopShape (cols.toVector.map (·.toUSize))
   let aOff := amap.offset.toScalar.toUSize
-  let aRowStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let aColStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let aRowStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let aColStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorGemvRowsImplRec 0 rows cols alpha beta
     A.data aOff aRowStrides aColStrides x.data xOff xStrides y yOff yStrides
 
@@ -339,15 +371,15 @@ unsafe def tensorGerImpl {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols
     (y : Complex64Vector yn) (ymap : Layout cols h(yn))
     (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
     (_hamap : amap.Injective) : Complex64Vector an :=
-  let rows := rows.toVector.map (·.toUSize)
-  let cols := cols.toVector.map (·.toUSize)
+  let rows := loopShape (rows.toVector.map (·.toUSize))
+  let cols := loopShape (cols.toVector.map (·.toUSize))
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := xmap.stride.toVector.map (·.toScalar.toUSize)
+  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := ymap.stride.toVector.map (·.toScalar.toUSize)
+  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   let aOff := amap.offset.toScalar.toUSize
-  let aRowStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let aColStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let aRowStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let aColStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
   tensorGerRowsImplRec 0 rows cols alpha
     x.data xOff xStrides y.data yOff yStrides A aOff aRowStrides aColStrides
 
@@ -412,21 +444,78 @@ unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
     (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
     (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
     (_hcmap : cmap.Injective) : Complex64Vector cn :=
-  let is := is.toVector.map (·.toUSize)
-  let js := js.toVector.map (·.toUSize)
-  let ks := ks.toVector.map (·.toUSize)
+  let is := loopShape (is.toVector.map (·.toUSize))
+  let js := loopShape (js.toVector.map (·.toUSize))
+  let ks := loopShape (ks.toVector.map (·.toUSize))
   let aOff := amap.offset.toScalar.toUSize
-  let aIStrides := amap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let aKStrides := amap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let aIStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let aKStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
   let bOff := bmap.offset.toScalar.toUSize
-  let bKStrides := bmap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let bJStrides := bmap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let bKStrides := loopStrides (bmap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let bJStrides := loopStrides (bmap.stride.snd.toVector.map (·.toScalar.toUSize))
   let cOff := cmap.offset.toScalar.toUSize
-  let cIStrides := cmap.stride.fst.toVector.map (·.toScalar.toUSize)
-  let cJStrides := cmap.stride.snd.toVector.map (·.toScalar.toUSize)
+  let cIStrides := loopStrides (cmap.stride.fst.toVector.map (·.toScalar.toUSize))
+  let cJStrides := loopStrides (cmap.stride.snd.toVector.map (·.toScalar.toUSize))
   tensorGemmIsImplRec 0 is js ks alpha beta
     A.data aOff aIStrides aKStrides B.data bOff bJStrides bKStrides
     C cOff cIStrides cJStrides
+
+/-! ### Native kernels
+
+`dot`, `gemv` and `gemm` dispatch to the C kernels in `c/complex64_tensor_ops.c` (bound in
+`Complex64.NativeKernels`).  They accept the same layouts as the Lean implementations above
+(arbitrary ranks of every index group, offsets, arbitrary strides including `0`) and evaluate in
+the order of the reference definitions in `Complex64/TensorAlgebra.lean`. -/
+
+/-- Append the entries of an index tuple (shape or offset) in row-major axis order. -/
+def pushIndex : {p : Rank} → Array Nat → HTuple Nat p → Array Nat
+  | _, acc, .unit => acc
+  | _, acc, .leaf n => acc.push n
+  | _, acc, .prod x y => pushIndex (pushIndex acc x) y
+
+/-- Append the strides of a layout into one-dimensional storage, in row-major axis order. -/
+def pushStrides : {p : Rank} → Array Nat → HTuple (HTuple Nat .leaf) p → Array Nat
+  | _, acc, .unit => acc
+  | _, acc, .leaf s => acc.push s.toScalar
+  | _, acc, .prod x y => pushStrides (pushStrides acc x) y
+
+unsafe def tensorDotNative {r} {m n : Nat} {shape : Shape r}
+    (xs : Complex64Vector n) (xmap : Layout shape h(n))
+    (ys : Complex64Vector m) (ymap : Layout shape h(m)) : Complex64 :=
+  let desc := Array.emptyWithCapacity (3 + 3 * r.size) |>.push r.size
+  let desc := pushIndex desc shape
+  let desc := pushStrides (pushIndex desc xmap.offset) xmap.stride
+  let desc := pushStrides (pushIndex desc ymap.offset) ymap.stride
+  let z := Native.dot desc xs.data ys.data
+  ⟨z.re, z.im⟩
+
+unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
+    (x : Complex64Vector xn) (xmap : Layout cols h(xn))
+    (y : Complex64Vector yn) (ymap : Layout rows h(yn))
+    (_hymap : ymap.Injective) : Complex64Vector yn :=
+  let desc := Array.emptyWithCapacity (5 + 3 * (ra.size + rc.size)) |>.push ra.size |>.push rc.size
+  let desc := pushIndex (pushIndex desc rows) cols
+  let desc := pushStrides (pushIndex desc amap.offset) amap.stride
+  let desc := pushStrides (pushIndex desc xmap.offset) xmap.stride
+  let desc := pushStrides (pushIndex desc ymap.offset) ymap.stride
+  ⟨Native.gemv alpha.re alpha.im beta.re beta.im desc A.data x.data y.data, lcProof⟩
+
+unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod is ks) h(an))
+    (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
+    (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
+    (_hcmap : cmap.Injective) : Complex64Vector cn :=
+  let desc := Array.emptyWithCapacity (6 + 3 * (ri.size + rj.size + rk.size))
+    |>.push ri.size |>.push rj.size |>.push rk.size
+  let desc := pushIndex (pushIndex (pushIndex desc is) js) ks
+  let desc := pushStrides (pushIndex desc amap.offset) amap.stride
+  let desc := pushStrides (pushIndex desc bmap.offset) bmap.stride
+  let desc := pushStrides (pushIndex desc cmap.offset) cmap.stride
+  ⟨Native.gemm alpha.re alpha.im beta.re beta.im desc A.data B.data C.data, lcProof⟩
 
 end Complex64Vector
 end NumLean

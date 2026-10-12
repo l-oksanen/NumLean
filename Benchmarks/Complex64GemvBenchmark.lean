@@ -1,0 +1,91 @@
+import NumLean
+
+/-! `Complex64` GEMV/GEMM: previous Lean implementation (`Complex64Vector.tensorGemvImpl`,
+`tensorGemmImpl`) vs the native kernels (`tensorGemv`/`tensorGemm`, which dispatch to
+`c/complex64_tensor_ops.c`).  Square row-major `n × n` operands, `y := alpha * A x` with the
+output threaded through the loop so it is updated in place.
+
+Run compiled: `lake exe complex64GemvBenchmark` (running the binary directly needs
+`.lake/build/lib` on `LD_LIBRARY_PATH` for `libNumLeanNative.so`). -/
+
+open NumLean Tensor
+
+namespace Benchmarks.Complex64GemvBenchmark
+
+def rand (seed i : Nat) : Float :=
+  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
+  h.toFloat / 500001.5 - 1.0
+
+def mkVec (n seed : Nat) : Complex64Vector n :=
+  Complex64Vector.ofVector (Vector.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩)
+
+def checksum (xs : Complex64Vector n) : Float := Id.run do
+  let mut acc := 0.0
+  for i in [0:xs.data.size] do
+    acc := acc + xs.data[i]!
+  return acc
+
+def alpha : Complex64 := ⟨0.5, -0.25⟩
+def beta : Complex64 := ⟨0, 0⟩
+
+/-- Nanoseconds per call of `f`, iterated `reps` times on its own output; best of 5 trials. -/
+def timeLoop {α} (reps : Nat) (init : α) (f : α → α) : IO (Float × α) := do
+  let mut best := 0.0
+  let mut x := init
+  for trial in [0:5] do
+    let t0 ← IO.monoNanosNow
+    for _ in [0:reps] do
+      x := f x
+    let t1 ← IO.monoNanosNow
+    let t := (t1 - t0).toFloat / reps.toFloat
+    if trial == 0 || t < best then best := t
+  return (best, x)
+
+def fmt (ns : Float) : String :=
+  if ns < 1e3 then s!"{(ns * 10).round / 10} ns"
+  else if ns < 1e6 then s!"{(ns / 100).round / 10} µs"
+  else s!"{(ns / 1e5).round / 10} ms"
+
+unsafe def benchGemv (n reps : Nat) : IO Unit := do
+  let A : Complex64Vector (h(n, n).numel) := mkVec _ 1
+  let x := mkVec n 2
+  let y := mkVec n 3
+  let amap := FinHTupleMap.rowMajorMap h(n, n)
+  let vmap := FinHTupleMap.rowMajorMap h(n)
+  let hy := FinHTupleMap.injective_rowMajorMap h(n)
+  let (tImpl, yImpl) ← timeLoop reps y fun y =>
+    Complex64Vector.tensorGemvImpl alpha beta A amap x vmap y vmap hy
+  let (tNative, yNative) ← timeLoop reps y fun y =>
+    Complex64Vector.tensorGemv alpha beta A amap x vmap y vmap hy
+  IO.println s!"GEMV {n}x{n}: Lean impl {fmt tImpl}, native {fmt tNative}, \
+    speedup {(tImpl / tNative * 10).round / 10}x (checksums {checksum yImpl} / {checksum yNative})"
+
+unsafe def benchGemm (n reps : Nat) : IO Unit := do
+  let A : Complex64Vector (h(n, n).numel) := mkVec _ 1
+  let B : Complex64Vector (h(n, n).numel) := mkVec _ 2
+  let C : Complex64Vector (h(n, n).numel) := mkVec _ 3
+  let map := FinHTupleMap.rowMajorMap h(n, n)
+  let hc := FinHTupleMap.injective_rowMajorMap h(n, n)
+  let (tImpl, cImpl) ← timeLoop reps C fun C =>
+    Complex64Vector.tensorGemmImpl alpha beta A map B map C map hc
+  let (tNative, cNative) ← timeLoop reps C fun C =>
+    Complex64Vector.tensorGemm alpha beta A map B map C map hc
+  IO.println s!"GEMM {n}x{n}: Lean impl {fmt tImpl}, native {fmt tNative}, \
+    speedup {(tImpl / tNative * 10).round / 10}x (checksums {checksum cImpl} / {checksum cNative})"
+
+unsafe def runUnsafe : IO Unit := do
+  benchGemv 1 200000
+  benchGemv 10 100000
+  benchGemv 32 20000
+  benchGemv 256 400
+  benchGemm 10 20000
+  benchGemm 32 1000
+  benchGemm 256 2
+
+@[implemented_by runUnsafe]
+opaque run : IO Unit
+
+end Benchmarks.Complex64GemvBenchmark
+
+def main : IO Unit :=
+  Benchmarks.Complex64GemvBenchmark.run

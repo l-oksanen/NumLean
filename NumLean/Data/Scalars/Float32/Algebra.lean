@@ -13,11 +13,17 @@ instance : Inv Float32 where
 instance : NatCast Float32 where
   natCast n := n.toFloat32
 
+/-- Core's `Int.toFloat32` is correctly rounded for every `Int` (no wrap through `Int32`). -/
 instance : IntCast Float32 where
-  intCast n := n.toInt32.toFloat32
+  intCast n := n.toFloat32
+
+/-- Correctly rounded `ℚ → Float32` (round to nearest, ties to even); see `ratToUnpackedFloat`.
+Rounds once, directly to `binary32` (no double rounding through `Float`). -/
+def Float32.ofRat (q : ℚ) : Float32 :=
+  Float32.ofModel (Float32.Model.pack (ratToUnpackedFloat Float.Model.Format.binary32 q))
 
 def ratToFloat32 (q : ℚ) : Float32 :=
-  q.num.toInt32.toFloat32 / q.den.toFloat32
+  Float32.ofRat q
 
 instance : NNRatCast Float32 where
   nnratCast q := ratToFloat32 q.1
@@ -29,13 +35,13 @@ instance : NatPow Float32 where
   pow x n := x ^ n.toFloat32
 
 instance : Pow Float32 Int where
-  pow x n := x ^ n.toInt32.toFloat32
+  pow x n := x ^ n.toFloat32
 
 instance : SMul Nat Float32 where
   smul n x := n.toFloat32 * x
 
 instance : SMul Int Float32 where
-  smul n x := n.toInt32.toFloat32 * x
+  smul n x := n.toFloat32 * x
 
 instance : SMul Float32 Float32 where
   smul x y := x * y
@@ -73,6 +79,18 @@ instance : RCOps Float32 Float32 where
   csin := Float32.sin
   ccos := Float32.cos
   cpow := Float32.pow
+  machinePrec := 1.1920929e-7
+  -- the complex functions act on reals: the real functions (NaN where the real one is; the `ℝ`
+  -- model gives Mathlib's values, the real part of the complex function, there)
+  clog := Float32.log
+  csqrt := Float32.sqrt
+  ctan := Float32.tan
+  csinh := Float32.sinh
+  ccosh := Float32.cosh
+  ctanh := Float32.tanh
+  cabs := Float32.abs
+  -- `Complex.arg` of a real: `π` on negatives, `0` otherwise (NaN propagates)
+  carg x := if x < 0 then 3.1415927 else if x.isNaN then x else 0
 
 instance : ROps Float32 where
   exp := Float32.exp
@@ -84,5 +102,36 @@ instance : ROps Float32 where
   floor x := (Float32.floor x).toInt32.toInt
   ceil x := (Float32.ceil x).toInt32.toInt
   round x := (Float32.round x).toInt32.toInt
+  acos := Float32.acos
+  asin := Float32.asin
+  atan := Float32.atan
+  atan2 := Float32.atan2
+  -- correctly rounded binary32 value of π, bits `0x40490FDB`
+  pi := 3.1415927
+  tan := Float32.tan
+  sinh := Float32.sinh
+  cosh := Float32.cosh
+  tanh := Float32.tanh
+  asinh := Float32.asinh
+  acosh := Float32.acosh
+  atanh := Float32.atanh
+  exp2 := Float32.exp2
+  log2 := Float32.log2
+  log10 := Float32.log10
+  cbrt := Float32.cbrt
+  abs := Float32.abs
+  -- NaN-propagating (IEEE 754-2019 `maximum`/`minimum`); core's `Max Float32` is `maxOfLe`, which
+  -- returns the first operand whenever the comparison fails, so `max NaN 1 = NaN` but `max 1 NaN = 1`
+  max x y := if y.isNaN then y else if x < y then y else x
+  min x y := if y.isNaN then y else if y < x then y else x
+  isNaN := Float32.isNaN
+  isFinite := Float32.isFinite
+  isInf := Float32.isInf
+
+instance : Axpy Float32 Float32 where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy Float32 Float32 where
+  axpy_eq _ _ _ := rfl
 
 end NumLean

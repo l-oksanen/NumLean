@@ -7,12 +7,6 @@ public import NumLean.Interfaces.Algebra.NormedField.Basic
 namespace NumLean
 
 @[hierarchy_graph]
-instance (priority := 30) instNormedFieldOfOps {R K} [NormedFieldOps R K]
-    [LawfulDataNormedFieldOps K] [LawfulNormedFieldOps K] : NormedField K where
-  dist_eq := LawfulNormedFieldOps.dist_eq
-  norm_mul := LawfulNormedFieldOps.norm_mul
-
-@[hierarchy_graph]
 instance (priority := 50) instNormedFieldOpsOfNormedField {K : Type v}
     [inst : NormedField K] : NormedFieldOps ℝ K where
   rnorm x := ‖x‖
@@ -25,8 +19,7 @@ instance (priority := 50) instNormedFieldOpsOfNormedField {K : Type v}
 @[hierarchy_graph]
 instance (priority := 50) instLawfulDataNormedFieldOpsOfNormedField {K : Type v}
     [inst : NormedField K] : LawfulDataNormedFieldOps K where
-  requiv := Equiv.refl ℝ
-  rnorm_eq_norm _ := rfl
+  requiv := ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
 
 @[hierarchy_graph]
 instance (priority := 50) instLawfulNormedFieldOpsOfNormedField {K : Type v}
@@ -67,11 +60,34 @@ instance (priority := 50) instLawfulNormedFieldOpsOfNormedField {K : Type v}
   nnqsmul_def := inst.nnqsmul_def
   ratCast_def := inst.ratCast_def
   qsmul_def := inst.qsmul_def
-  dist_eq := inst.dist_eq
-  norm_mul := inst.norm_mul
+  rnorm_zero := norm_zero (E := K)
+  rnorm_neg := norm_neg
+  rnorm_add_le := norm_add_le
+  eq_zero_of_rnorm_eq_zero _ h := norm_eq_zero.mp h
+  rnorm_mul := norm_mul
 
+namespace Bridge
+
+open Interfaces.Algebra
+
+@[hierarchy_graph]
+scoped instance (priority := 30) instNormedFieldOfOps {R K} [NormedFieldOps R K]
+    [LawfulDataNormedFieldOps K] [LawfulNormedFieldOps K] : NormedField K where
+  norm x := LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x)
+  toMetricSpace := metricSpaceOfRNorm LawfulNormedFieldOps.rnorm_zero
+    LawfulNormedFieldOps.rnorm_neg LawfulNormedFieldOps.rnorm_add_le
+    LawfulNormedFieldOps.eq_zero_of_rnorm_eq_zero
+  dist_eq := rnorm_sub_eq_rnorm_neg_add LawfulNormedFieldOps.rnorm_neg
+  norm_mul := LawfulNormedFieldOps.rnorm_mul
+
+-- Round trip: the metric is rebuilt from the norm (see `instNormedAddCommGroupOfOps`).
 example {K : Type v} [inst : NormedField K] :
-    (instNormedFieldOfOps (R := ℝ) : NormedField K) = inst :=
+    (instNormedFieldOfOps (R := ℝ) : NormedField K).toNorm = inst.toNorm :=
   rfl
 
+example {K : Type v} [inst : NormedField K] :
+    (instNormedFieldOfOps (R := ℝ) : NormedField K).toField = inst.toField :=
+  rfl
+
+end Bridge
 end NumLean

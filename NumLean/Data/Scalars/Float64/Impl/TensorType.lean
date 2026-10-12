@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.TensorType
 public import NumLean.Data.Scalars.Float64.VectorType
+public import NumLean.Data.Tensor.LoopShape
 
 @[expose] public section
 
@@ -38,11 +39,11 @@ unsafe def copySliceImpl {n m} {r : Rank} {shape : Shape r}
     (src : Float64Vector n) (srcMap : Layout shape h(n))
     (dst : Float64Vector m) (dstMap : Layout shape h(m)) :
     Float64Vector m :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let srcOff := srcMap.offset.toScalar.toUSize
-  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
   let dstOff := dstMap.offset.toScalar.toUSize
-  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   copySliceImplRec 0 shape
     src.data srcOff srcStrides
     dst dstOff dstStrides
@@ -72,11 +73,11 @@ unsafe def copySliceSelfImplRec {r n} (dim : Nat) (shape : Vector USize r)
 unsafe def copySliceSelfImpl {n} {r : Rank} {shape : Shape r}
     (data : Float64Vector n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n)) :
     Float64Vector n :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let srcOff := srcMap.offset.toScalar.toUSize
-  let srcStrides := srcMap.stride.toVector.map (·.toScalar.toUSize)
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
   let dstOff := dstMap.offset.toScalar.toUSize
-  let dstStrides := dstMap.stride.toVector.map (·.toScalar.toUSize)
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   copySliceSelfImplRec 0 shape
     data srcOff srcStrides
     dstOff dstStrides
@@ -110,11 +111,11 @@ unsafe def swapSliceSelfImplRec {r n} (dim : Nat) (shape : Vector USize r)
 unsafe def swapSliceSelfImpl {n} {r : Rank} {shape : Shape r}
     (data : Float64Vector n) (map : Layout shape h(n)) (map' : Layout shape h(n)) :
     Float64Vector n :=
-  let shape := shape.toVector.map (·.toUSize)
+  let shape := loopShape (shape.toVector.map (·.toUSize))
   let off := map.offset.toScalar.toUSize
-  let strides := map.stride.toVector.map (·.toScalar.toUSize)
+  let strides := loopStrides (map.stride.toVector.map (·.toScalar.toUSize))
   let off' := map'.offset.toScalar.toUSize
-  let strides' := map'.stride.toVector.map (·.toScalar.toUSize)
+  let strides' := loopStrides (map'.stride.toVector.map (·.toScalar.toUSize))
   swapSliceSelfImplRec 0 shape
     data off strides
     off' strides'

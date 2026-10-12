@@ -72,8 +72,34 @@ def transposeGemm : Complex64^[3, 2] :=
 
 example : LawfulTensorRingOps (Vector ℂ) ℂ := inferInstance
 
+/-- Pseudo-random test vectors (deterministic, entries in `[-1, 1)` with varied magnitudes). -/
+def randVec (n seed : Nat) : Complex64^[n] :=
+  ⊞ (i : Fin n) =>
+    let f (k : Nat) : Float :=
+      let h := (seed * 2654435761 + k * 40503 + 12345) * 2246822519 % 1000003
+      h.toFloat / 500001.5 - 1.0
+    c (f (2 * i.val)) (f (2 * i.val + 1) * (10.0 : Float) ^ (seed % 3).toFloat)
+
+/-- Sesquilinearity at run time (native kernel): `⟪x, x⟫` is real (imaginary part exactly `0`:
+each term `a·b + (-b)·a` cancels exactly) and nonnegative, and `⟪x, y⟫ = conj ⟪y, x⟫` bitwise
+(the reference order makes every term of `⟪y, x⟫` the exact negated-imaginary twin). -/
+def checkSesquilinear (name : String) {n : Nat} (x y : Complex64^[n]) : IO Unit := do
+  let xx := x.dot x
+  check s!"dot self imaginary {name}" (xx.im == 0)
+  check s!"dot self nonnegative {name}" (xx.re ≥ 0)
+  let xy := x.dot y
+  let yx := y.dot x
+  check s!"dot conjugate symmetry {name}" (xy == star yx)
+
 def run : IO Unit := do
-  check "dot" <| x.dot y == c (-18) 68
+  checkSesquilinear "x y" x y
+  checkSesquilinear "rand 1" (randVec 1 1) (randVec 1 2)
+  checkSesquilinear "rand 7" (randVec 7 3) (randVec 7 4)
+  checkSesquilinear "rand 64" (randVec 64 5) (randVec 64 6)
+  checkSesquilinear "rand 257" (randVec 257 7) (randVec 257 8)
+  check "dot self nonzero" (((randVec 7 3).dot (randVec 7 3)).re > 0)
+  -- sesquilinear: conj(1+2i)(5+6i) + conj(3+4i)(7+8i) = (17-4i) + (53-4i)
+  check "dot" <| x.dot y == c 70 (-8)
   check "AXPY first" <| axpy[0] == c 9 9
   check "AXPY second" <| axpy[1] == c 17 13
   check "GEMV first" <| gemv[0] == c 6 2

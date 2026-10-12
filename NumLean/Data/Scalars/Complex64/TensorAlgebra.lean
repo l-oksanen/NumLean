@@ -62,13 +62,14 @@ def tensorScal {r} {n : Nat} {shape : Shape r} (a : Complex64)
     xs := set xs (xmap i) (a * get xs (xmap i))
   return xs
 
-@[implemented_by tensorDotImpl]
+/-- Sesquilinear dot `∑ star xᵢ * yᵢ` (the first argument is conjugated). -/
+@[implemented_by tensorDotNative]
 def tensorDot {r} {m n : Nat} {shape : Shape r}
     (xs : Complex64Vector n) (xmap : Layout shape h(n))
     (ys : Complex64Vector m) (ymap : Layout shape h(m)) : Complex64 := Id.run do
   let mut acc := 0
   for_all i in 0...shape do
-    acc := acc + xs[xmap i] * ys[ymap i]
+    acc := acc + star xs[xmap i] * ys[ymap i]
   return acc
 
 @[implemented_by tensorMulImpl]
@@ -81,7 +82,7 @@ def tensorMul {r} {m n : Nat} {shape : Shape r}
     ys := set ys (ymap i) (get ys (ymap i) * get xs (xmap i))
   return ys
 
-@[implemented_by tensorGemvImpl]
+@[implemented_by tensorGemvNative]
 def tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (alpha beta : Complex64)
     (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
@@ -110,7 +111,7 @@ def tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc
         (get A (amap (i.prod j)) + alpha * get x (xmap i) * get y (ymap j))
   return A
 
-@[implemented_by tensorGemmImpl]
+@[implemented_by tensorGemmNative]
 def tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : Complex64)

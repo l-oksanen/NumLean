@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Algebra.RCLike
 public import NumLean.Interfaces.Module
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
@@ -31,7 +32,7 @@ theorem one_def [One K] :
 
 section Ring
 
-variable [RingOps K] [TensorRingOps Ks K]
+variable [RingOps K] [Star K] [TensorRingOps Ks K]
 
 instance instAdd : Add (Tensor X I) := ⟨fun x y =>
   let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
@@ -70,6 +71,21 @@ theorem smul_def (s : K) (x : Tensor X I) :
       let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
       { data := tensorScal s x.data map hmap } := rfl
 
+instance instAxpy : Axpy K (Tensor X I) := ⟨fun a x y =>
+  let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
+  let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
+  { data := tensorAxpy a x.data map y.data map hmap }⟩
+
+theorem axpy_def (a : K) (x y : Tensor X I) :
+    Axpy.axpy a x y =
+      let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
+      let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
+      { data := tensorAxpy a x.data map y.data map hmap } := rfl
+
+instance instAxpyNat : Axpy ℕ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
+
+instance instAxpyInt : Axpy ℤ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
+
 instance instNeg : Neg (Tensor X I) :=
   ⟨fun x => (-1 : K) • x⟩
 
@@ -85,19 +101,26 @@ instance instAddGroupOps : AddGroupOps (Tensor X I) where
 end Ring
 
 
-section ROps
+section RCOps
 
-variable [ROps K] [TensorRingOps Ks K]
+/- `RCOps R K` before `ROps R`: `R` is an `outParam` of `RCOps`, so it is fixed by `K` before the
+`ROps R` instance is searched. -/
+variable {R : Type} [RCOps R K] [ROps R] [TensorRingOps Ks K]
 
-instance : RNorm (Tensor X I) K where
-  rnorm x :=
-    let map := Layout.id h(nI * nX)
-    ROps.sqrt (tensorDot x.data map x.data map)
+/-- `rnorm x = sqrt (re ⟪x, x⟫)` with the computable sesquilinear `Inner K (Tensor X I)` (`dot`,
+`VMul.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the
+real scalar's `ROps.sqrt`. The single source of the tensor norm: the Mathlib norm is
+`requiv (rnorm x)` (`Data/Tensor/Algebra/Lawful.lean`). -/
+instance instRNorm : RNorm (Tensor X I) R where
+  rnorm x := ROps.sqrt (RCOps.re (K := K) (inner K x x))
 
-instance : NormedAddMonoidOps K (Tensor X I) where
+theorem rnorm_def (x : Tensor X I) :
+    RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (x.dot (R := K) x)) := rfl
 
-instance : NormedAddGroupOps K (Tensor X I) where
+instance instNormedAddMonoidOps : NormedAddMonoidOps R (Tensor X I) where
 
-end ROps
+instance instNormedAddGroupOps : NormedAddGroupOps R (Tensor X I) where
+
+end RCOps
 
 end NumLean.Tensor

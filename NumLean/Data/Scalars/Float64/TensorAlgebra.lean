@@ -65,6 +65,8 @@ def tensorScal {r} {n : Nat} {shape : Shape r} (a : Float)
     xs[xmap i] := a * xs[xmap i]
   return xs
 
+/-- `∑ xᵢ * yᵢ`; this is the sesquilinear `∑ star xᵢ * yᵢ` of `TensorRingOps.tensorDot` because
+`star` is the identity on `Float`. -/
 @[implemented_by tensorDotImpl]
 def tensorDot {r} {m n : Nat} {shape : Shape r}
     (xs : Float64Vector n) (xmap : Layout shape h(n))

@@ -13,13 +13,16 @@ open Interfaces.Algebra Tensor TensorRingOps
 section Dot
 variable {X : Type u} {I : Type v}
     {Rs R nI} [HasDefaultFlatRepr X Rs] [VectorType Rs R] [HasFlatRepr X Rs nX] [IndexType I nI]
-    [RingOps R] [TensorRingOps Rs R]
+    [RingOps R] [Star R] [TensorRingOps Rs R]
 
 def dot (x y : Tensor X I) : R :=
   let map := Layout.id h(nI * nX)
   tensorDot x.data map y.data map
 
-instance : Inner R (Tensor X I) where
+/-- The single `Inner R (Tensor X I)`: the computable, sesquilinear `dot`
+(`⟪x, y⟫ = ∑ star xᵢ * yᵢ`, conjugate-linear in `x`, Mathlib's convention). The tensor norm
+(`Ops.lean`) and Mathlib's `InnerProductSpace` (`Lawful.lean`) are built from it. -/
+instance instInnerTensor : Inner R (Tensor X I) where
   inner x y := x.dot y
 
 theorem dot_def (x y : Tensor X I) :
@@ -35,7 +38,7 @@ section VectorMatrixMul
 
 variable {X : Type u} {I : Type v}
     {Rs R nI} [HasDefaultFlatRepr R Rs] [VectorType Rs R] [IndexType I nI]
-    [RingOps R] [TensorRingOps Rs R]
+    [RingOps R] [Star R] [TensorRingOps Rs R]
 
 variable
   {J nJ} [IndexType J nJ]

@@ -30,7 +30,7 @@ private theorem rowMajorCast2D_mem_toFin {I J m n} [IndexType I m] [IndexType J 
       (rowMajorCast2D m n).rangeNat := by
   have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
       (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    simp [toFin, IndexType.toFin_fromFin]
   have hmem : (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) ∈
       (rowMajorCast2D m n).rangeNat := ⟨⟨h(i.1, j.1), by simp [i.2, j.2]⟩, by
     simp [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.rowMajorMap,
@@ -56,7 +56,7 @@ private theorem rowMajorCast2D_rangeNatInv_toFin {I J m n} [IndexType I m] [Inde
   apply HTuple.toScalar_injective
   have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
       (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    simp [toFin, IndexType.toFin_fromFin]
   have hlhs := (rowMajorCast2D m n).eval_rangeNatInv
     ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem
   have hrhs : (((rowMajorCast2D m n) (h(i.1, j.1)) : HTuple Nat .leaf).toScalar) =
@@ -72,7 +72,7 @@ private theorem rowMajorCast2D_left_offset {I J m n} [IndexType I m] [IndexType 
       offset (nX := 1) (fromFin (I := I) i, fromFin (I := J) j) := by
   simp [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
     FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap, offset, toFin,
-    IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    IndexType.toFin_fromFin]
 
 private theorem rowMajorCast2D_right_offset {I J m n} [IndexType I m] [IndexType J n]
     (i : Fin m) (j : Fin n) :
@@ -81,14 +81,14 @@ private theorem rowMajorCast2D_right_offset {I J m n} [IndexType I m] [IndexType
       offset (nX := 1) (fromFin (I := I) i, fromFin (I := J) j) := by
   simp [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
     FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap, offset, toFin,
-    IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    IndexType.toFin_fromFin]
 
 
 section FinvecEquiv
 
 variable
     {K Ks} [VectorType Ks K]
-    [CommRing K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+    [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
     [AddCommGroup X] [Module K X] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
     [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks]
 
@@ -140,7 +140,7 @@ section MatrixEquiv
 
 variable
     {R : Type} {Rs : Nat → Type} [HasDefaultFlatRepr R Rs] [VectorType Rs R]
-    [CommRing R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
+    [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
     {I nI} [IndexType I nI]
     {J nJ} [IndexType J nJ]
@@ -167,7 +167,7 @@ theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J) (i : Fin 
   simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
         offset, mul_one, IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap,
         FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
-        HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+        HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin,
         FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
@@ -193,7 +193,7 @@ theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J)) (j : Fin 
   simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
         offset, mul_one, IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
         FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
-        HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+        HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin,
         FinHTuple.equivFin, FinHTuple.leafEquiv]
   rw [mul_comm]
   rfl

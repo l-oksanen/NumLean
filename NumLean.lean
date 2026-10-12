@@ -43,6 +43,7 @@ public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Data.Scalars.Complex64.Complex64Vector
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
+public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.VectorType
 public import NumLean.Data.Scalars.Float32
@@ -66,6 +67,8 @@ public import NumLean.Data.Scalars.Float64.TensorType
 public import NumLean.Data.Scalars.Float64.VectorType
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
+public import NumLean.Data.Scalars.Real.ComplexModel
+public import NumLean.Data.Scalars.Real.RealModel
 public import NumLean.Data.Scalars.UInt8
 public import NumLean.Data.Scalars.UInt8.Algebra
 public import NumLean.Data.Scalars.UInt8.Basic
@@ -85,6 +88,7 @@ public import NumLean.Data.Tensor.Gather
 public import NumLean.Data.Tensor.HasFlatRepr
 public import NumLean.Data.Tensor.Index
 public import NumLean.Data.Tensor.Layout
+public import NumLean.Data.Tensor.LoopShape
 public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.NDArray
@@ -106,6 +110,7 @@ public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 public import NumLean.Data.Vector.TensorType
 public import NumLean.Data.Vector.TensorType.CopySlice
 public import NumLean.Interfaces.Algebra
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.Equiv
 public import NumLean.Interfaces.Algebra.Field
 public import NumLean.Interfaces.Algebra.Field.Basic
@@ -149,7 +154,6 @@ public import NumLean.Interfaces.HasFlatRepr.Lawful
 public import NumLean.Interfaces.HasFlatRepr.Prod
 public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
-public import NumLean.Interfaces.MachinePrecision
 public import NumLean.Interfaces.Module
 public import NumLean.Interfaces.Module.Basic
 public import NumLean.Interfaces.Module.Lawful

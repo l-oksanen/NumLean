@@ -111,13 +111,25 @@ example : Neg X := inferInstance
 
 -- example : RNorm X R := inferInstance
 
+end NormedAddGroupOpsProjections
+
+section NormedAddGroupOpsBridgeProjections
+
+/-! The data layer carries no metric; it comes from the scoped bridge
+(`Bridge.instNormedAddCommGroupOfOps`). -/
+
+open scoped NumLean.Bridge
+
+variable [NormedAddGroupOps R X] [LawfulDataNormedAddGroupOps (R := R) X]
+  [LawfulNormedAddGroupOps X]
+
 set_option maxHeartbeats 600 in
 example : TopologicalSpace X := inferInstance
 
 set_option maxHeartbeats 600 in
 example : PseudoMetricSpace X := inferInstance
 
-end NormedAddGroupOpsProjections
+end NormedAddGroupOpsBridgeProjections
 
 section ModuleProjections
 
@@ -136,7 +148,7 @@ end ModuleProjections
 
 section TensorInstances
 
-variable [CommRing K] [AddCommMonoid X] [Module K X]
+variable [CommRing K] [Star K] [AddCommMonoid X] [Module K X]
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 variable [HasFlatRepr.LawfulAddMonoidOps X Ks]
 
@@ -152,9 +164,9 @@ section NormedTensorInstances
 
 noncomputable section
 
-variable [CommRing K] [NormedAddCommGroup X] [Module K X]
+-- The tensor norm needs a lawful NumLean real scalar and nothing on `X` (hierarchy cleanup A3).
+variable [ROps K] [LawfulDataROps K] [LawfulROps K]
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-variable [HasFlatRepr.LawfulAddGroupOps X Ks]
 
 set_option maxHeartbeats 20000 in
 example : NormedAddCommGroup (Tensor X I) := inferInstance
@@ -204,10 +216,12 @@ example : One R := inferInstance
 set_option maxHeartbeats 1800 in
 example : SMul R R := inferInstance
 
+open scoped Bridge in
 set_option maxHeartbeats 10000 in
 noncomputable
 example : NormedSpace R (Tensor R (Fin 10)) := inferInstance
 
+open scoped Bridge in
 set_option maxHeartbeats 3000 in
 noncomputable
 example : NormedAddGroup (Tensor R (Fin 10)) := inferInstance

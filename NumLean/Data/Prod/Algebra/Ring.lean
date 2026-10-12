@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.Algebra.Ring.Lawful
 public import NumLean.Data.Prod.Algebra.Group
 public import Mathlib.Algebra.Notation.Prod
+public import Mathlib.Algebra.Ring.Prod
 
 @[expose] public section
 
@@ -91,12 +92,12 @@ instance {A B : Type _} [RingOps A] [LawfulRingOps A]
     · exact (LawfulRingOps.intCast_negSucc (K := B) n)
 
 example {A B : Type _} [CommSemiring A] [CommSemiring B] :
-    (instCommSemiringOfOps : CommSemiring (A × B)) =
+    (NumLean.Bridge.instCommSemiringOfOps : CommSemiring (A × B)) =
       (inferInstance : CommSemiring (A × B)) :=
   rfl
 
 example {A B : Type _} [CommRing A] [CommRing B] :
-    (instCommRingOfOps : CommRing (A × B)) = (inferInstance : CommRing (A × B)) :=
+    (NumLean.Bridge.instCommRingOfOps : CommRing (A × B)) = (inferInstance : CommRing (A × B)) :=
   rfl
 
 end Algebra

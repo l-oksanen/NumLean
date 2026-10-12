@@ -38,34 +38,6 @@ instance (priority := 50) instLawfulSemiringOpsOfCommSemiring {K : Type u}
   natCast_succ := inst.natCast_succ
 
 @[hierarchy_graph]
-instance (priority := 30) instCommSemiringOfOps {K : Type u} [inst : SemiringOps K]
-    [LawfulSemiringOps K] : CommSemiring K where
-  add_assoc := LawfulAddMonoidOps.add_assoc
-  zero_add := LawfulAddMonoidOps.zero_add
-  add_zero := LawfulAddMonoidOps.add_zero
-  nsmul := inst.nsmul
-  nsmul_zero := LawfulAddMonoidOps.nsmul_zero
-  nsmul_succ := LawfulAddMonoidOps.nsmul_succ
-  add_comm := LawfulAddMonoidOps.add_comm
-  mul_assoc := LawfulMonoidOps.mul_assoc
-  one_mul := LawfulMonoidOps.one_mul
-  mul_one := LawfulMonoidOps.mul_one
-  npow := inst.npow
-  npow_zero := LawfulMonoidOps.npow_zero
-  npow_succ := LawfulMonoidOps.npow_succ
-  zero_mul := LawfulSemiringOps.zero_mul
-  mul_zero := LawfulSemiringOps.mul_zero
-  left_distrib := LawfulSemiringOps.left_distrib
-  right_distrib := LawfulSemiringOps.right_distrib
-  natCast_zero := LawfulSemiringOps.natCast_zero
-  natCast_succ := LawfulSemiringOps.natCast_succ
-  mul_comm := LawfulMonoidOps.mul_comm
-
-example {K : Type u} [inst : CommSemiring K] :
-    (instCommSemiringOfOps : CommSemiring K) = inst :=
-  rfl
-
-@[hierarchy_graph]
 instance (priority := 50) instRingOpsOfCommRing {K : Type u} [inst : CommRing K] : RingOps K where
   nsmul := inst.nsmul
   npow := inst.npow
@@ -100,8 +72,43 @@ instance (priority := 50) instLawfulRingOpsOfCommRing {K : Type u} [inst : CommR
   intCast_ofNat := inst.intCast_ofNat
   intCast_negSucc := inst.intCast_negSucc
 
+end Algebra
+end Interfaces
+
+namespace Bridge
+
+open Interfaces.Algebra
+
 @[hierarchy_graph]
-instance (priority := 30) instCommRingOfOps {K : Type u} [inst : RingOps K]
+scoped instance (priority := 30) instCommSemiringOfOps {K : Type u} [inst : SemiringOps K]
+    [LawfulSemiringOps K] : CommSemiring K where
+  add_assoc := LawfulAddMonoidOps.add_assoc
+  zero_add := LawfulAddMonoidOps.zero_add
+  add_zero := LawfulAddMonoidOps.add_zero
+  nsmul := inst.nsmul
+  nsmul_zero := LawfulAddMonoidOps.nsmul_zero
+  nsmul_succ := LawfulAddMonoidOps.nsmul_succ
+  add_comm := LawfulAddMonoidOps.add_comm
+  mul_assoc := LawfulMonoidOps.mul_assoc
+  one_mul := LawfulMonoidOps.one_mul
+  mul_one := LawfulMonoidOps.mul_one
+  npow := inst.npow
+  npow_zero := LawfulMonoidOps.npow_zero
+  npow_succ := LawfulMonoidOps.npow_succ
+  zero_mul := LawfulSemiringOps.zero_mul
+  mul_zero := LawfulSemiringOps.mul_zero
+  left_distrib := LawfulSemiringOps.left_distrib
+  right_distrib := LawfulSemiringOps.right_distrib
+  natCast_zero := LawfulSemiringOps.natCast_zero
+  natCast_succ := LawfulSemiringOps.natCast_succ
+  mul_comm := LawfulMonoidOps.mul_comm
+
+example {K : Type u} [inst : CommSemiring K] :
+    (instCommSemiringOfOps : CommSemiring K) = inst :=
+  rfl
+
+@[hierarchy_graph]
+scoped instance (priority := 30) instCommRingOfOps {K : Type u} [inst : RingOps K]
     [LawfulRingOps K] : CommRing K where
   add_assoc := LawfulAddMonoidOps.add_assoc
   zero_add := LawfulAddMonoidOps.zero_add
@@ -136,6 +143,5 @@ example {K : Type u} [inst : CommRing K] :
     (instCommRingOfOps : CommRing K) = inst :=
   rfl
 
-end Algebra
-end Interfaces
+end Bridge
 end NumLean

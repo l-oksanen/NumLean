@@ -58,7 +58,7 @@ instance : GetElem (Tensor X I) I X (fun _ _ => True) where
   getElem xs i _ := get xs i
 
 instance [UntypedIndex I I' dom] : GetElem (Tensor X I) I' X (fun _ i' => dom i') where
-  getElem xs i' h := getElem xs ((UntypedIndex.equiv (idx := I)).symm ⟨i',h⟩) .intro
+  getElem xs i' h := getElem xs ((UntypedIndex.equiv (idx := I)).invFun ⟨i',h⟩) .intro
 
 theorem getElem_eq_get (xs : Tensor X I) (i : I) :
     xs[i] = get xs i := by
@@ -97,7 +97,7 @@ instance : SetElem (Tensor X I) I X (fun _ _ => True) where
   setElem_valid := by intros; simp
 
 instance {I' dom} [ui : UntypedIndex I I' dom] : SetElem (Tensor X I) I' X (fun _ i' => dom i') where
-  setElem xs i x h := setElem xs (ui.equiv.symm ⟨i,h⟩) x
+  setElem xs i x h := setElem xs (ui.equiv.invFun ⟨i,h⟩) x
   setElem_valid := by intros; simp
 
 theorem setElem_eq_set (xs : Tensor X I) (i : I) (x : X) (h : True) :

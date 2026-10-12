@@ -1,0 +1,77 @@
+module
+
+public import NumLean
+
+@[expose] public section
+
+/-!
+Tests for `ℝ` as a library `RealModel` (hierarchy cleanup A5).
+
+Diamond checks between the two ways of obtaining NumLean operations on `ℝ` (through
+`RealModelOps ℝ (Vector ℝ)`, and through the global Mathlib → Ops instances), and between the
+tensor's Mathlib `Module` and its direct `SMul`. No `open scoped NumLean.Bridge`.
+-/
+
+namespace NumLean.Tests.RealModel
+
+open NumLean NumLean.Interfaces.Algebra
+
+/-! ## Scalar diamonds -/
+
+section Scalars
+
+-- `inferInstance` resolves through `instRealModelOpsReal` (checked with `#synth`); the other side
+-- is the global Mathlib → Ops instance, named explicitly.
+example : (inferInstance : RingOps ℝ) = (instRingOpsOfCommRing : RingOps ℝ) := rfl
+example : (inferInstance : RingOps ℝ) = (instRingOpsOfCommRing : RingOps ℝ) := by
+  with_reducible_and_instances rfl
+example : (inferInstance : AddGroupOps ℝ) = (instAddGroupOpsOfAddCommGroup : AddGroupOps ℝ) := rfl
+example : (inferInstance : AddGroupOps ℝ) = (instAddGroupOpsOfAddCommGroup : AddGroupOps ℝ) := by
+  with_reducible_and_instances rfl
+example : (inferInstance : FieldOps ℝ) = (instFieldOpsOfField : FieldOps ℝ) := rfl
+example : (inferInstance : FieldOps ℝ) = (instFieldOpsOfField : FieldOps ℝ) := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := rfl
+example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := by
+  with_reducible_and_instances rfl
+
+-- the standalone instance in `Data/Scalars/Real.lean` vs the one from `RealModelOps`
+example : (inferInstance : HasDefaultFlatRepr ℝ (Vector ℝ)) =
+    (instHasDefaultFlatReprOfRealModelOps : HasDefaultFlatRepr ℝ (Vector ℝ)) := rfl
+example : (inferInstance : HasDefaultFlatRepr ℝ (Vector ℝ)) =
+    (instHasDefaultFlatReprOfRealModelOps : HasDefaultFlatRepr ℝ (Vector ℝ)) := by
+  with_reducible_and_instances rfl
+
+end Scalars
+
+/-! ## Tensors -/
+
+section Tensors
+
+variable {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+noncomputable example : (inferInstance : Module ℝ (ℝ^[I])).toDistribMulAction.toMulAction.toSMul =
+    (Tensor.instSMul : SMul ℝ (ℝ^[I])) := rfl
+noncomputable example : (inferInstance : Module ℝ (ℝ^[I])).toDistribMulAction.toMulAction.toSMul =
+    (Tensor.instSMul : SMul ℝ (ℝ^[I])) := by
+  with_reducible_and_instances rfl
+
+noncomputable example : InnerProductSpace ℝ (ℝ^[I]) := inferInstance
+noncomputable example : NormedSpace ℝ (ℝ^[I]) := inferInstance
+example : CompleteSpace (ℝ^[I]) := inferInstance
+example : LawfulTensorRingOps (Vector ℝ) ℝ := inferInstance
+
+noncomputable example : InnerProductSpace ℝ ((ℝ^[J])^[I]) := inferInstance
+noncomputable example : NormedSpace ℝ ((ℝ^[J])^[I]) := inferInstance
+example : CompleteSpace ((ℝ^[J])^[I]) := inferInstance
+
+noncomputable example : InnerProductSpace ℝ (ℝ^[I × J]) := inferInstance
+noncomputable example : NormedSpace ℝ (ℝ^[I × J]) := inferInstance
+example : CompleteSpace (ℝ^[I × J]) := inferInstance
+
+example (x : ℝ^[I]) : inner ℝ x x = ‖x‖ ^ 2 := real_inner_self_eq_norm_sq x
+
+end Tensors
+
+end NumLean.Tests.RealModel

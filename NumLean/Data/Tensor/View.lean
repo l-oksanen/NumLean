@@ -91,7 +91,7 @@ open Interfaces.Algebra
 section BasicOperations
 
 variable
-    {R : Type} {Rs} [VectorType Rs R] [RingOps R] [TensorRingOps Rs R]
+    {R : Type} {Rs} [VectorType Rs R] [RingOps R] [Star R] [TensorRingOps Rs R]
     {X : Type*} {nX} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
     {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
     {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
@@ -280,7 +280,7 @@ end BasicOperations
 
 
 variable
-    {R : Type} {Rs} [VectorType Rs R] [RingOps R] [TensorRingOps Rs R] [TensorType Rs]
+    {R : Type} {Rs} [VectorType Rs R] [RingOps R] [Star R] [TensorRingOps Rs R] [TensorType Rs]
     {X : Type*} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs 1]
     {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
     {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]

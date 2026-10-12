@@ -1,0 +1,323 @@
+/* Native `Complex64` tensor kernels: dot, GEMV, GEMM over rank-polymorphic strided layouts.
+
+Storage: a `Complex64Vector n` is a `FloatArray` of `2 * n` doubles, element `e` at `2e` (re)
+and `2e + 1` (im).  Shapes and layouts are passed in one descriptor `Array Nat` (one allocation
+per call; the per-kernel layout of the descriptor is documented at each entry point).  Offsets
+and strides are in complex elements.
+
+Every kernel reproduces the evaluation order of the Lean reference model exactly: logical
+indices are traversed in row-major (`for_all`) order, the accumulator starts at `0 + 0i`, every
+term is `acc + a * b` with `(a, b) * (c, d) = (a*c - b*d, a*d + b*c)` and the update is
+`alpha * acc + beta * y`.  The standalone dot is sesquilinear: its terms are `acc + conj(a) * b`
+with `conj(a, b) = (a, -b)` negated first, exactly as the reference `star a * b`.  GEMV and GEMM
+are bilinear.  Compile without FP contraction (`-ffp-contract=off`) to keep it so. */
+
+#include <lean/lean.h>
+#include <stdlib.h>
+
+#define NUMLEAN_C64_STACK_DESC 64
+
+/* The descriptor, unboxed into `size_t`s (on the stack unless it is long). */
+typedef struct {
+    size_t *v;
+    size_t buf[NUMLEAN_C64_STACK_DESC];
+    size_t pos;
+} desc_reader;
+
+static void desc_init(desc_reader *d, b_lean_obj_arg arr) {
+    size_t n = lean_array_size(arr);
+    d->v = n <= NUMLEAN_C64_STACK_DESC ? d->buf : (size_t *)malloc(n * sizeof(size_t));
+    for (size_t k = 0; k < n; ++k) {
+        d->v[k] = lean_usize_of_nat(lean_array_get_core(arr, k));
+    }
+    d->pos = 0;
+}
+
+static void desc_free(desc_reader *d) {
+    if (d->v != d->buf) free(d->v);
+}
+
+static size_t desc_next(desc_reader *d) { return d->v[d->pos++]; }
+
+/* The next `n` entries. */
+static const size_t *desc_take(desc_reader *d, size_t n) {
+    const size_t *p = d->v + d->pos;
+    d->pos += n;
+    return p;
+}
+
+/* A shape of a logical index group: `rank` extents. */
+typedef struct {
+    size_t rank;
+    const size_t *v;
+} dims;
+
+static dims desc_dims(desc_reader *d, size_t rank) {
+    dims r = {rank, desc_take(d, rank)};
+    return r;
+}
+
+static size_t numel_of(const dims *shape) {
+    size_t n = 1;
+    for (size_t k = 0; k < shape->rank; ++k) n *= shape->v[k];
+    return n;
+}
+
+/* Offset of the `linear`-th row-major multi-index of `shape` under `strides`. */
+static size_t offset_of_linear(const dims *shape, const size_t *strides, size_t linear) {
+    if (shape->rank == 1) return linear * strides[0];
+    size_t off = 0;
+    for (size_t rev = 0; rev < shape->rank; ++rev) {
+        size_t k = shape->rank - 1 - rev;
+        size_t count = shape->v[k];
+        off += (linear % count) * strides[k];
+        linear /= count;
+    }
+    return off;
+}
+
+static lean_obj_res mk_complex64(double re, double im) {
+    lean_object *o = lean_alloc_ctor(0, 0, 2 * sizeof(double));
+    lean_ctor_set_float(o, 0, re);
+    lean_ctor_set_float(o, sizeof(double), im);
+    return o;
+}
+
+static lean_obj_res ensure_exclusive(lean_obj_arg a) {
+    return lean_is_exclusive(a) ? a : lean_copy_float_array(a);
+}
+
+/* acc += sum over the row-major multi-index of `shape` (axes `dim..`) of x[i] * y[i], or of
+conj(x[i]) * y[i] when `conj` is set (the imaginary part of x is negated before the product, as
+in the reference `star x * y`). */
+static void dot_rec(size_t dim, const dims *shape,
+                    const double *x, size_t xOff, const size_t *xStr,
+                    const double *y, size_t yOff, const size_t *yStr,
+                    int conj, double *accRe, double *accIm) {
+    size_t rank = shape->rank;
+    if (rank == 0) {
+        const double *a = x + 2 * xOff, *b = y + 2 * yOff;
+        double aRe = a[0], aIm = conj ? -a[1] : a[1];
+        double pRe = aRe * b[0] - aIm * b[1];
+        double pIm = aRe * b[1] + aIm * b[0];
+        *accRe = *accRe + pRe;
+        *accIm = *accIm + pIm;
+        return;
+    }
+    size_t n = shape->v[dim];
+    size_t xs = xStr[dim], ys = yStr[dim];
+    if (dim + 1 < rank) {
+        for (size_t i = 0; i < n; ++i) {
+            dot_rec(dim + 1, shape, x, xOff + i * xs, xStr, y, yOff + i * ys, yStr, conj,
+                    accRe, accIm);
+        }
+        return;
+    }
+    double re = *accRe, im = *accIm;
+    const double *a = x + 2 * xOff, *b = y + 2 * yOff;
+    size_t xs2 = 2 * xs, ys2 = 2 * ys;
+#define NUMLEAN_C64_DOT_LOOP(LOAD_AIM) do { \
+        for (size_t i = 0; i < n; ++i) { \
+            double aRe = a[0], aIm = LOAD_AIM, bRe = b[0], bIm = b[1]; \
+            double pRe = aRe * bRe - aIm * bIm; \
+            double pIm = aRe * bIm + aIm * bRe; \
+            re = re + pRe; \
+            im = im + pIm; \
+            a += xs2; \
+            b += ys2; \
+        } \
+    } while (0)
+    if (conj) {
+        NUMLEAN_C64_DOT_LOOP(-a[1]);
+    } else {
+        NUMLEAN_C64_DOT_LOOP(a[1]);
+    }
+#undef NUMLEAN_C64_DOT_LOOP
+    *accRe = re;
+    *accIm = im;
+}
+
+/* Four dots sharing one operand: acc_k += sum_i v[vOff_k + i.vStr] * s[sOff + i.sStr], k < 4.
+Each accumulator sees exactly the sequence of `dot_rec`; the four independent dependency chains
+only add instruction-level parallelism.  `v * s` equals `s * v` bitwise (IEEE `*` and `+` are
+commutative), so the shared operand may be either factor of the reference product. */
+static void dot4_rec(size_t dim, const dims *shape,
+                     const double *v, const size_t vOff[4], const size_t *vStr,
+                     const double *s, size_t sOff, const size_t *sStr,
+                     double re[4], double im[4]) {
+    size_t rank = shape->rank;
+    if (rank == 0) {
+        const double *b = s + 2 * sOff;
+        for (int k = 0; k < 4; ++k) {
+            const double *a = v + 2 * vOff[k];
+            double pRe = a[0] * b[0] - a[1] * b[1];
+            double pIm = a[0] * b[1] + a[1] * b[0];
+            re[k] = re[k] + pRe;
+            im[k] = im[k] + pIm;
+        }
+        return;
+    }
+    size_t n = shape->v[dim];
+    size_t vs = vStr[dim], ss = sStr[dim];
+    if (dim + 1 < rank) {
+        for (size_t i = 0; i < n; ++i) {
+            size_t off[4] = {vOff[0] + i * vs, vOff[1] + i * vs, vOff[2] + i * vs, vOff[3] + i * vs};
+            dot4_rec(dim + 1, shape, v, off, vStr, s, sOff + i * ss, sStr, re, im);
+        }
+        return;
+    }
+    double re0 = re[0], re1 = re[1], re2 = re[2], re3 = re[3];
+    double im0 = im[0], im1 = im[1], im2 = im[2], im3 = im[3];
+    const double *a0 = v + 2 * vOff[0], *a1 = v + 2 * vOff[1];
+    const double *a2 = v + 2 * vOff[2], *a3 = v + 2 * vOff[3];
+    const double *b = s + 2 * sOff;
+    size_t vs2 = 2 * vs, ss2 = 2 * ss;
+    for (size_t i = 0; i < n; ++i) {
+        double bRe = b[0], bIm = b[1];
+#define NUMLEAN_C64_STEP(A, RE, IM) do { \
+            double aRe = (A)[0], aIm = (A)[1]; \
+            double pRe = aRe * bRe - aIm * bIm; \
+            double pIm = aRe * bIm + aIm * bRe; \
+            RE = RE + pRe; \
+            IM = IM + pIm; \
+        } while (0)
+        NUMLEAN_C64_STEP(a0, re0, im0);
+        NUMLEAN_C64_STEP(a1, re1, im1);
+        NUMLEAN_C64_STEP(a2, re2, im2);
+        NUMLEAN_C64_STEP(a3, re3, im3);
+#undef NUMLEAN_C64_STEP
+        a0 += vs2; a1 += vs2; a2 += vs2; a3 += vs2;
+        b += ss2;
+    }
+    re[0] = re0; re[1] = re1; re[2] = re2; re[3] = re3;
+    im[0] = im0; im[1] = im1; im[2] = im2; im[3] = im3;
+}
+
+/* y = alpha * acc + beta * y at the pair `yp`. */
+static inline void axpby_store(double alphaRe, double alphaIm, double betaRe, double betaIm,
+                               double accRe, double accIm, double *yp) {
+    double yRe = yp[0], yIm = yp[1];
+    double aRe = alphaRe * accRe - alphaIm * accIm;
+    double aIm = alphaRe * accIm + alphaIm * accRe;
+    double bRe = betaRe * yRe - betaIm * yIm;
+    double bIm = betaRe * yIm + betaIm * yRe;
+    yp[0] = aRe + bRe;
+    yp[1] = aIm + bIm;
+}
+
+/* Descriptor: `[r, shape (r), xOff, xStrides (r), yOff, yStrides (r)]`. */
+LEAN_EXPORT lean_obj_res numlean_complex64_tensor_dot(
+        b_lean_obj_arg desc_arr, b_lean_obj_arg xs, b_lean_obj_arg ys) {
+    desc_reader d;
+    desc_init(&d, desc_arr);
+    size_t r = desc_next(&d);
+    dims shape = desc_dims(&d, r);
+    size_t xOff = desc_next(&d);
+    const size_t *xStr = desc_take(&d, r);
+    size_t yOff = desc_next(&d);
+    const size_t *yStr = desc_take(&d, r);
+    double re = 0.0, im = 0.0;
+    dot_rec(0, &shape, lean_float_array_cptr(xs), xOff, xStr,
+            lean_float_array_cptr(ys), yOff, yStr, 1, &re, &im);
+    desc_free(&d);
+    return mk_complex64(re, im);
+}
+
+/* y[rows] = alpha * (A[rows, cols] . x[cols]) + beta * y[rows]
+
+Descriptor: `[ra, rc, rows (ra), cols (rc), aOff, aRowStrides (ra), aColStrides (rc),
+xOff, xStrides (rc), yOff, yStrides (ra)]`. */
+LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemv(
+        double alphaRe, double alphaIm, double betaRe, double betaIm,
+        b_lean_obj_arg desc_arr, b_lean_obj_arg A, b_lean_obj_arg x, lean_obj_arg y) {
+    desc_reader d;
+    desc_init(&d, desc_arr);
+    size_t ra = desc_next(&d), rc = desc_next(&d);
+    dims rows = desc_dims(&d, ra);
+    dims cols = desc_dims(&d, rc);
+    size_t aOff = desc_next(&d);
+    const size_t *aRowStr = desc_take(&d, ra);
+    const size_t *aColStr = desc_take(&d, rc);
+    size_t xOff = desc_next(&d);
+    const size_t *xStr = desc_take(&d, rc);
+    size_t yOff = desc_next(&d);
+    const size_t *yStr = desc_take(&d, ra);
+    y = ensure_exclusive(y);
+    double *yp = lean_float_array_cptr(y);
+    const double *ap = lean_float_array_cptr(A);
+    const double *xp = lean_float_array_cptr(x);
+    size_t nRows = numel_of(&rows);
+    size_t i = 0;
+    for (; i + 4 <= nRows; i += 4) {
+        size_t aBase[4];
+        double re[4] = {0.0, 0.0, 0.0, 0.0}, im[4] = {0.0, 0.0, 0.0, 0.0};
+        for (int k = 0; k < 4; ++k) aBase[k] = aOff + offset_of_linear(&rows, aRowStr, i + k);
+        dot4_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, re, im);
+        for (int k = 0; k < 4; ++k) {
+            size_t yIdx = yOff + offset_of_linear(&rows, yStr, i + k);
+            axpby_store(alphaRe, alphaIm, betaRe, betaIm, re[k], im[k], yp + 2 * yIdx);
+        }
+    }
+    for (; i < nRows; ++i) {
+        size_t aBase = aOff + offset_of_linear(&rows, aRowStr, i);
+        size_t yIdx = yOff + offset_of_linear(&rows, yStr, i);
+        double re = 0.0, im = 0.0;
+        dot_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, 0, &re, &im);
+        axpby_store(alphaRe, alphaIm, betaRe, betaIm, re, im, yp + 2 * yIdx);
+    }
+    desc_free(&d);
+    return y;
+}
+
+/* C[is, js] = alpha * (A[is, ks] . B[ks, js]) + beta * C[is, js]
+
+Descriptor: `[ri, rj, rk, is (ri), js (rj), ks (rk), aOff, aIStrides (ri), aKStrides (rk),
+bOff, bKStrides (rk), bJStrides (rj), cOff, cIStrides (ri), cJStrides (rj)]`. */
+LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
+        double alphaRe, double alphaIm, double betaRe, double betaIm,
+        b_lean_obj_arg desc_arr, b_lean_obj_arg A, b_lean_obj_arg B, lean_obj_arg C) {
+    desc_reader d;
+    desc_init(&d, desc_arr);
+    size_t ri = desc_next(&d), rj = desc_next(&d), rk = desc_next(&d);
+    dims is = desc_dims(&d, ri);
+    dims js = desc_dims(&d, rj);
+    dims ks = desc_dims(&d, rk);
+    size_t aOff = desc_next(&d);
+    const size_t *aIStr = desc_take(&d, ri);
+    const size_t *aKStr = desc_take(&d, rk);
+    size_t bOff = desc_next(&d);
+    const size_t *bKStr = desc_take(&d, rk);
+    const size_t *bJStr = desc_take(&d, rj);
+    size_t cOff = desc_next(&d);
+    const size_t *cIStr = desc_take(&d, ri);
+    const size_t *cJStr = desc_take(&d, rj);
+    C = ensure_exclusive(C);
+    double *cp = lean_float_array_cptr(C);
+    const double *ap = lean_float_array_cptr(A);
+    const double *bp = lean_float_array_cptr(B);
+    size_t nI = numel_of(&is), nJ = numel_of(&js);
+    for (size_t i = 0; i < nI; ++i) {
+        size_t aBase = aOff + offset_of_linear(&is, aIStr, i);
+        size_t cRow = cOff + offset_of_linear(&is, cIStr, i);
+        size_t j = 0;
+        for (; j + 4 <= nJ; j += 4) {
+            size_t bBase[4];
+            double re[4] = {0.0, 0.0, 0.0, 0.0}, im[4] = {0.0, 0.0, 0.0, 0.0};
+            for (int k = 0; k < 4; ++k) bBase[k] = bOff + offset_of_linear(&js, bJStr, j + k);
+            dot4_rec(0, &ks, bp, bBase, bKStr, ap, aBase, aKStr, re, im);
+            for (int k = 0; k < 4; ++k) {
+                size_t cIdx = cRow + offset_of_linear(&js, cJStr, j + k);
+                axpby_store(alphaRe, alphaIm, betaRe, betaIm, re[k], im[k], cp + 2 * cIdx);
+            }
+        }
+        for (; j < nJ; ++j) {
+            size_t bBase = bOff + offset_of_linear(&js, bJStr, j);
+            size_t cIdx = cRow + offset_of_linear(&js, cJStr, j);
+            double re = 0.0, im = 0.0;
+            dot_rec(0, &ks, ap, aBase, aKStr, bp, bBase, bKStr, 0, &re, &im);
+            axpby_store(alphaRe, alphaIm, betaRe, betaIm, re, im, cp + 2 * cIdx);
+        }
+    }
+    desc_free(&d);
+    return C;
+}

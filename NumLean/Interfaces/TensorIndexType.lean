@@ -92,12 +92,34 @@ instance {I nI} [IndexType I nI] : TensorIndexTypeOfRank I nI .leaf (.leaf nI) w
   layout_eval_tensorEquiv_eq_toFin := by
     intro i; simp [FinHTuple.equivFin, IndexType.equivFin]
 
+/-- Bounded tuples are flat-indexed row-major. `toFin` is computed by `HTuple.rowMajorIndex`
+(equal to `FinHTuple.equivFin`, see `finHTuple_toFin_eq_equivFin`) so that compiled code does not
+build the nested `Equiv`s of `equivFin` on every access. -/
 instance finHTupleIndexType {r} {shape : HTuple Nat r} :
     IndexType (FinHTuple shape) shape.numel where
-  toFin i := (FinHTuple.equivFin shape) i
+  toFin i := ⟨i.val.rowMajorIndex shape, HTuple.rowMajorIndex_lt_numel i.2⟩
   fromFin i := (FinHTuple.equivFin shape).symm i
-  left_inv := by exact Equiv.leftInverse_symm (FinHTuple.equivFin shape)
-  right_inv := by exact Equiv.rightInverse_symm (FinHTuple.equivFin shape)
+  left_inv := by
+    intro i
+    have h : (⟨i.val.rowMajorIndex shape, HTuple.rowMajorIndex_lt_numel i.2⟩ : Fin shape.numel)
+        = FinHTuple.equivFin shape i := by
+      ext; rw [FinHTuple.equivFin_val_eq_linearIndex_zero, HTuple.Range.linearIndex_zero]
+    change (FinHTuple.equivFin shape).symm ⟨_, _⟩ = i
+    rw [h, Equiv.symm_apply_apply]
+  right_inv := by
+    intro i
+    apply Fin.ext
+    have h := FinHTuple.equivFin_val_eq_linearIndex_zero shape ((FinHTuple.equivFin shape).symm i)
+    rw [Equiv.apply_symm_apply, HTuple.Range.linearIndex_zero] at h
+    exact h.symm
+
+theorem finHTuple_toFin_eq_equivFin {r} {shape : HTuple Nat r} (i : FinHTuple shape) :
+    toFin i = FinHTuple.equivFin shape i := by
+  ext; change i.val.rowMajorIndex shape = _
+  rw [FinHTuple.equivFin_val_eq_linearIndex_zero, HTuple.Range.linearIndex_zero]
+
+theorem finHTuple_fromFin_eq_equivFin_symm {r} {shape : HTuple Nat r} (i : Fin shape.numel) :
+    (fromFin i : FinHTuple shape) = (FinHTuple.equivFin shape).symm i := rfl
 
 instance {r} {shape : HTuple Nat r} :
     @TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape
@@ -112,9 +134,7 @@ instance {r} {shape : HTuple Nat r} :
   layout_eval_tensorEquiv_eq_toFin := by
     intro i
     simp
-    have hto : (toFin i).val = (FinHTuple.equivFin shape i).val := rfl
-    rw [hto, FinHTuple.equivFin_val_eq_linearIndex_zero]
-    exact (HTuple.Range.linearIndex_zero shape _).symm
+    exact (rfl : (toFin i).val = i.val.rowMajorIndex shape).symm
 
 /-- Default h-rank of `Fin n` is `.leaf` -/
 instance : TensorIndexType (Fin n) n .leaf (.leaf n) where

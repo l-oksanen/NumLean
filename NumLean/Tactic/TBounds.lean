@@ -93,6 +93,15 @@ private meta def finBoundSource? (decl : LocalDecl) : MetaM (Option Expr) := do
   return none
 
 private meta def tboundsCore (sources : Array Expr) : TacticM Unit := do
+  -- Fast path for the trivial domain `fun _ _ => True` (`xs[i]` with `i : I` on `Tensor X I`).
+  -- `tbounds` is the most recently registered `get_elem_tactic_extensible` rule, so it runs before
+  -- core's `trivial`; without this check every such `GetElem` leaf ran the failing
+  -- `omega`/`ring_nf at *; nlinarith` chain below first (~0.45 s each, growing with the number of
+  -- hypotheses), which made statements with many leaves hit the heartbeat limit (gap N14,
+  -- `Tests/NestedTensorElaboration.lean`).
+  if (← whnfR (← instantiateMVars (← getMainTarget))).isConstOf ``True then
+    closeMainGoal `tbounds (mkConst ``True.intro)
+    return
   try
     evalTactic (← `(tactic| first
       | omega

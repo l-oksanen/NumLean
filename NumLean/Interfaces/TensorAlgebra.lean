@@ -17,10 +17,14 @@ open Tensor Interfaces Algebra
 open VectorType in
 /--
 Tensor algebra operations for a family of vector-like storage types `Ks` over scalars `K`.
+
+`[Star K]` is needed only by `tensorDot`, which is sesquilinear (`∑ star xᵢ * yᵢ`, conjugate-linear
+in the first argument, Mathlib's `Inner` convention). On real scalars `star` is the identity; all
+other operations (`tensorGemv`, `tensorGemm`, `tensorGer`, …) are bilinear.
 -/
 @[hierarchy_graph algebra_ops]
 class TensorRingOps (Ks : Nat → Type) (K : Type)
-    [RingOps K] [VectorType Ks K] where
+    [RingOps K] [Star K] [VectorType Ks K] where
 
   /-- Sum the entries selected by a tensor layout. -/
   tensorSum {r : Rank} {n : Nat} {shape : Shape r}
@@ -42,7 +46,8 @@ class TensorRingOps (Ks : Nat → Type) (K : Type)
     (xs : Ks n) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) : Ks n
 
-  /-- Dot product of two tensors sharing the same logical shape. -/
+  /-- Sesquilinear dot product `∑ star xᵢ * yᵢ` of two tensors sharing the same logical shape
+  (the first argument is conjugated). -/
   tensorDot {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Ks n) (xmap : Layout shape h(n))
     (ys : Ks m) (ymap : Layout shape h(m)) : K
@@ -85,10 +90,15 @@ class TensorRingOps (Ks : Nat → Type) (K : Type)
 open VectorType in
 /--
 Laws relating `TensorRingOps` implementations to their `Vector` counterparts.
+
+The laws only mention the scalar operations, so the class takes `[RingOps K] [Star K]` (the same
+instances `TensorRingOps Ks K` is built over) and no Mathlib structure: it applies verbatim to a
+NumLean scalar (`[RCOps R K]`) and, through the Mathlib→Ops bridge, to a Mathlib `[CommRing K]`
+with a `[Star K]`.
 -/
 @[hierarchy_graph algebra_lawful]
 class LawfulTensorRingOps (Ks : Nat → Type) (K : Type)
-    [CommRing K] [VectorType Ks K] [TensorRingOps Ks K] : Prop where
+    [RingOps K] [Star K] [VectorType Ks K] [TensorRingOps Ks K] : Prop where
 
   tensorSum_eq_vector_tensorSum {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Ks n) (xmap : Layout shape h(n)) :
@@ -175,7 +185,7 @@ namespace TensorRingOps
 
 section VectorInstances
 
-instance {K} [RingOps K] : TensorRingOps (Vector K) K where
+instance {K} [RingOps K] [Star K] : TensorRingOps (Vector K) K where
   tensorSum := Vector.tensorSum
   tensorAxpy := Vector.tensorAxpy
   tensorAxpySelf := Vector.tensorAxpySelf
@@ -186,7 +196,7 @@ instance {K} [RingOps K] : TensorRingOps (Vector K) K where
   tensorGer := Vector.tensorGer
   tensorGemm := Vector.tensorGemm
 
-instance {K} [CommRing K] : LawfulTensorRingOps (Vector K) K where
+instance {K} [RingOps K] [Star K] : LawfulTensorRingOps (Vector K) K where
   tensorSum_eq_vector_tensorSum := by intros; rfl
   toVector_tensorAxpy := by intros; rfl
   toVector_tensorAxpySelf := by intros; rfl
@@ -202,29 +212,12 @@ end VectorInstances
 open Classical VectorType IndexType
 
 variable {Ks : Nat → Type} {K : Type} {r : Rank}
-variable [CommRing K] [VectorType Ks K] [TensorRingOps Ks K]
-variable [LawfulTensorRingOps Ks K]
 
-theorem tensorSum_eq_sum [LawfulRingOps K] {n : Nat} {shape : Shape r}
-    (xs : Ks n) (xmap : Layout shape h(n)) :
-    TensorRingOps.tensorSum (Ks:=Ks) (K:=K) (r:=r) xs xmap
-    =
-    ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
-      VectorType.get xs (xmap i) (by get_elem_tactic) := by
-  rw [LawfulTensorRingOps.tensorSum_eq_vector_tensorSum]
-  simpa [VectorType.get_spec] using
-    (Vector.tensorSum_eq_sum (xs := toVector xs) xmap)
+section RingOps
 
-theorem tensorSum_eq_sum' [LawfulRingOps K] {n : Nat} {shape : Shape r}
-    (xs : Ks n) (xmap : Layout shape h(n)) :
-    TensorRingOps.tensorSum (Ks:=Ks) (K:=K) (r:=r) xs xmap
-    =
-    ∑ i : Fin shape.numel,
-      let i := fromFin (I:=FinHTuple shape) i
-      VectorType.get xs (xmap i) (by get_elem_tactic) := by
-  rw [LawfulTensorRingOps.tensorSum_eq_vector_tensorSum]
-  simpa [VectorType.get_spec] using
-    (Vector.tensorSum_eq_sum' (xs := toVector xs) xmap)
+/-! Entry-wise lemmas: they only use the scalar operations, so `[RingOps K]` suffices. -/
+
+variable [RingOps K] [Star K] [VectorType Ks K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 @[simp]
 theorem get_tensorAxpy {m n : Nat} {shape : Shape r} (a : K)
@@ -243,7 +236,6 @@ theorem get_tensorAxpy {m n : Nat} {shape : Shape r} (a : K)
   simpa only [VectorType.get_spec, HTuple.getElem_leaf] using
     (Vector.getElem_tensorAxpy (a := a) (xs := toVector xs) (xmap := xmap)
       (ys := toVector ys) (ymap := ymap) (hymap := hymap) idx hidx)
-
 
 @[simp]
 theorem get_tensorAxpySelf {n : Nat} {shape : Shape r} (a : K)
@@ -280,33 +272,6 @@ theorem get_tensorScal {n : Nat} {shape : Shape r} (a : K)
     (Vector.getElem_tensorScal (a := a) (xs := toVector xs) (xmap := xmap)
       (hxmap := hxmap) idx hidx)
 
-theorem tensorDot_eq_sum [LawfulRingOps K] {m n : Nat} {shape : Shape r}
-    (xs : Ks n) (xmap : Layout shape h(n))
-    (ys : Ks m) (ymap : Layout shape h(m)) :
-    TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=r) xs xmap ys ymap
-    =
-    ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
-      VectorType.get xs (xmap i) (by get_elem_tactic)
-        * VectorType.get ys (ymap i) (by get_elem_tactic) := by
-  rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot]
-  simpa [VectorType.get_spec] using
-    (Vector.tensorDot_eq_sum (xs := toVector xs) (xmap := xmap)
-      (ys := toVector ys) (ymap := ymap))
-
-theorem tensorDot_eq_sum' [LawfulRingOps K] {m n : Nat} {shape : Shape r}
-    (xs : Ks n) (xmap : Layout shape h(n))
-    (ys : Ks m) (ymap : Layout shape h(m)) :
-    TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=r) xs xmap ys ymap
-    =
-    ∑ i : Fin shape.numel,
-      let i := fromFin (I:=FinHTuple shape) i
-      VectorType.get xs (xmap i) (by get_elem_tactic)
-        * VectorType.get ys (ymap i) (by get_elem_tactic) := by
-  rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot]
-  simpa [VectorType.get_spec] using
-    (Vector.tensorDot_eq_sum' (xs := toVector xs) (xmap := xmap)
-      (ys := toVector ys) (ymap := ymap))
-
 @[simp]
 theorem get_tensorMul {m n : Nat} {shape : Shape r}
     (xs : Ks n) (xmap : Layout shape h(n))
@@ -324,6 +289,189 @@ theorem get_tensorMul {m n : Nat} {shape : Shape r}
   simpa only [VectorType.get_spec, HTuple.getElem_leaf] using
     (Vector.getElem_tensorMul (xs := toVector xs) (xmap := xmap)
       (ys := toVector ys) (ymap := ymap) (hymap := hymap) idx hidx)
+
+@[simp]
+theorem get_tensorGer {an xn yn : Nat}
+    {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : K)
+    (x : Ks xn) (xmap : Layout rows h(xn))
+    (y : Ks yn) (ymap : Layout cols h(yn))
+    (A : Ks an) (amap : Layout (.prod rows cols) h(an))
+    (hamap : amap.Injective) (idx : Nat) (hidx : idx < an) :
+    VectorType.get (TensorRingOps.tensorGer (Ks:=Ks) (K:=K)
+      alpha x xmap y ymap A amap hamap) idx hidx
+    =
+    if h : idx ∈ amap.rangeNat then
+      let ⟨.prod i j, hij⟩ := amap.rangeNatInv idx h
+      VectorType.get A idx hidx
+        + alpha * VectorType.get x (xmap i).toScalar (by
+            apply xmap.eval_toScalar_lt
+            exact hij.1)
+          * VectorType.get y (ymap j).toScalar (by
+            apply ymap.eval_toScalar_lt
+            exact hij.2)
+    else
+      VectorType.get A idx hidx := by
+  rw [VectorType.get_spec, LawfulTensorRingOps.toVector_tensorGer]
+  by_cases h : idx ∈ amap.rangeNat
+  · cases hinv : amap.rangeNatInv idx h with
+    | mk ij hij =>
+      cases ij with
+      | prod i j =>
+        simpa only [h, dite_true, hinv, VectorType.get_spec, HTuple.getElem_leaf] using
+          (Vector.getElem_tensorGer (alpha := alpha) (x := toVector x) (xmap := xmap)
+            (y := toVector y) (ymap := ymap) (A := toVector A) (amap := amap)
+            (hamap := hamap) idx hidx)
+  · simpa only [h, dite_false, VectorType.get_spec] using
+      (Vector.getElem_tensorGer (alpha := alpha) (x := toVector x) (xmap := xmap)
+        (y := toVector y) (ymap := ymap) (A := toVector A) (amap := amap)
+        (hamap := hamap) idx hidx)
+
+@[simp mid+1]
+theorem get_tensorAxpy_id
+    {n : Nat} (a : K)
+    (xs ys : Ks n) (idx : Nat) (hidx : idx < n) :
+    VectorType.get (TensorRingOps.tensorAxpy (Ks:=Ks) (K:=K) (r:=.leaf)
+      a xs (Layout.id h(n)) ys (Layout.id h(n)) (FinHTupleMap.injective_id h(n))) idx hidx
+    =
+    VectorType.get ys idx hidx + a * VectorType.get xs idx hidx := by
+  rw [get_tensorAxpy]
+  by_cases hi : idx ∈ (Layout.id h(n)).rangeNat
+  · have hinv : ∀ hmem : idx ∈ (Layout.id h(n)).rangeNat,
+        (↑((Layout.id h(n)).rangeNatInv idx hmem).val : Nat) = idx := by
+      intro hmem
+      simpa using (Layout.id h(n)).eval_rangeNatInv idx hmem
+    simp [hi, hinv]
+  · have hmem : idx ∈ (Layout.id h(n)).rangeNat := by
+      refine ⟨⟨h(idx), ?_⟩, ?_⟩
+      · simpa using hidx
+      · simp
+    exact False.elim (hi hmem)
+
+@[simp mid+1]
+theorem get_tensorScal_id
+    {n : Nat} (a : K)
+    (xs : Ks n) (idx : Nat) (hidx : idx < n) :
+    VectorType.get (TensorRingOps.tensorScal (Ks:=Ks) (K:=K) (r:=.leaf)
+      a xs (Layout.id h(n)) (FinHTupleMap.injective_id h(n))) idx hidx
+    =
+    a * VectorType.get xs idx hidx := by
+  rw [get_tensorScal]
+  by_cases hi : idx ∈ (Layout.id h(n)).rangeNat
+  · simp [hi]
+  · have hmem : idx ∈ (Layout.id h(n)).rangeNat := by
+      refine ⟨⟨h(idx), ?_⟩, ?_⟩
+      · simpa using hidx
+      · simp
+    exact False.elim (hi hmem)
+
+@[simp mid+1]
+theorem get_tensorMul_id
+    {n : Nat}
+    (xs ys : Ks n) (idx : Nat) (hidx : idx < n) :
+    VectorType.get (TensorRingOps.tensorMul (Ks:=Ks) (K:=K) (r:=.leaf)
+      xs (Layout.id h(n)) ys (Layout.id h(n)) (FinHTupleMap.injective_id h(n))) idx hidx
+    =
+    VectorType.get ys idx hidx * VectorType.get xs idx hidx := by
+  rw [get_tensorMul]
+  by_cases hi : idx ∈ (Layout.id h(n)).rangeNat
+  · have hinv : ∀ hmem : idx ∈ (Layout.id h(n)).rangeNat,
+        (↑((Layout.id h(n)).rangeNatInv idx hmem).val : Nat) = idx := by
+      intro hmem
+      simpa using (Layout.id h(n)).eval_rangeNatInv idx hmem
+    simp [hi, hinv]
+  · have hmem : idx ∈ (Layout.id h(n)).rangeNat := by
+      refine ⟨⟨h(idx), ?_⟩, ?_⟩
+      · simpa using hidx
+      · simp
+    exact False.elim (hi hmem)
+
+theorem get_tensorGer_rowMajor
+    {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : K)
+    (x : Ks rows.numel) (y : Ks cols.numel)
+    (A : Ks (rows.prod cols).numel)
+    (i : HTuple Nat rr) (hi : i <ₑ rows)
+    (j : HTuple Nat rc) (hj : j <ₑ cols) :
+    VectorType.get (TensorRingOps.tensorGer (Ks:=Ks) (K:=K)
+      alpha
+      x (FinHTupleMap.rowMajorMap rows)
+      y (FinHTupleMap.rowMajorMap cols)
+      A (FinHTupleMap.rowMajorMap (rows.prod cols))
+      (FinHTupleMap.injective_rowMajorMap (rows.prod cols)))
+      ((i.prod j).rowMajorIndex (rows.prod cols))
+      (HTuple.rowMajorIndex_lt_numel (by get_elem_tactic))
+    =
+    VectorType.get A ((i.prod j).rowMajorIndex (rows.prod cols))
+      (HTuple.rowMajorIndex_lt_numel (by get_elem_tactic))
+      + alpha * VectorType.get x (i.rowMajorIndex rows) (HTuple.rowMajorIndex_lt_numel hi)
+        * VectorType.get y (j.rowMajorIndex cols) (HTuple.rowMajorIndex_lt_numel hj) := by
+  rw [get_tensorGer]
+  have hij : i.prod j <ₑ rows.prod cols :=
+    HTuple.elementwiseLT_prod.mpr ⟨hi, hj⟩
+  have hmem : (i.prod j).rowMajorIndex (rows.prod cols) ∈
+      (FinHTupleMap.rowMajorMap (rows.prod cols)).rangeNat :=
+    FinHTupleMap.mem_rangeNat_rowMajorIndex (rows.prod cols) (i.prod j) hij
+  simp only [hmem, dite_true]
+  rw [FinHTupleMap.rangeNatInv_rowMajorIndex (rows.prod cols) (i.prod j) hij]
+  simp only [FinHTupleMap.eval_rowMajorMap, HTuple.coe_leaf]
+
+end RingOps
+
+section CommRing
+
+/-! Lemmas with finite sums, stated over a Mathlib `CommRing`. -/
+
+variable [CommRing K] [Star K] [VectorType Ks K] [TensorRingOps Ks K]
+variable [LawfulTensorRingOps Ks K]
+
+theorem tensorSum_eq_sum [LawfulRingOps K] {n : Nat} {shape : Shape r}
+    (xs : Ks n) (xmap : Layout shape h(n)) :
+    TensorRingOps.tensorSum (Ks:=Ks) (K:=K) (r:=r) xs xmap
+    =
+    ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
+      VectorType.get xs (xmap i) (by get_elem_tactic) := by
+  rw [LawfulTensorRingOps.tensorSum_eq_vector_tensorSum]
+  simpa [VectorType.get_spec] using
+    (Vector.tensorSum_eq_sum (xs := toVector xs) xmap)
+
+theorem tensorSum_eq_sum' [LawfulRingOps K] {n : Nat} {shape : Shape r}
+    (xs : Ks n) (xmap : Layout shape h(n)) :
+    TensorRingOps.tensorSum (Ks:=Ks) (K:=K) (r:=r) xs xmap
+    =
+    ∑ i : Fin shape.numel,
+      let i := fromFin (I:=FinHTuple shape) i
+      VectorType.get xs (xmap i) (by get_elem_tactic) := by
+  rw [LawfulTensorRingOps.tensorSum_eq_vector_tensorSum]
+  simpa [VectorType.get_spec] using
+    (Vector.tensorSum_eq_sum' (xs := toVector xs) xmap)
+
+theorem tensorDot_eq_sum [LawfulRingOps K] {m n : Nat} {shape : Shape r}
+    (xs : Ks n) (xmap : Layout shape h(n))
+    (ys : Ks m) (ymap : Layout shape h(m)) :
+    TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=r) xs xmap ys ymap
+    =
+    ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
+      star (VectorType.get xs (xmap i) (by get_elem_tactic))
+        * VectorType.get ys (ymap i) (by get_elem_tactic) := by
+  rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot]
+  simpa [VectorType.get_spec] using
+    (Vector.tensorDot_eq_sum (xs := toVector xs) (xmap := xmap)
+      (ys := toVector ys) (ymap := ymap))
+
+theorem tensorDot_eq_sum' [LawfulRingOps K] {m n : Nat} {shape : Shape r}
+    (xs : Ks n) (xmap : Layout shape h(n))
+    (ys : Ks m) (ymap : Layout shape h(m)) :
+    TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=r) xs xmap ys ymap
+    =
+    ∑ i : Fin shape.numel,
+      let i := fromFin (I:=FinHTuple shape) i
+      star (VectorType.get xs (xmap i) (by get_elem_tactic))
+        * VectorType.get ys (ymap i) (by get_elem_tactic) := by
+  rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot]
+  simpa [VectorType.get_spec] using
+    (Vector.tensorDot_eq_sum' (xs := toVector xs) (xmap := xmap)
+      (ys := toVector ys) (ymap := ymap))
 
 @[simp]
 theorem get_tensorGemv [LawfulRingOps K] {an xn yn : Nat}
@@ -383,43 +531,6 @@ theorem get_tensorGemv' [LawfulRingOps K] {an xn yn : Nat}
     (Vector.getElem_tensorGemv' (alpha := alpha) (beta := beta) (A := toVector A)
       (amap := amap) (x := toVector x) (xmap := xmap) (y := toVector y)
       (ymap := ymap) (hymap := hymap) idx hidx)
-
-@[simp]
-theorem get_tensorGer {an xn yn : Nat}
-    {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
-    (alpha : K)
-    (x : Ks xn) (xmap : Layout rows h(xn))
-    (y : Ks yn) (ymap : Layout cols h(yn))
-    (A : Ks an) (amap : Layout (.prod rows cols) h(an))
-    (hamap : amap.Injective) (idx : Nat) (hidx : idx < an) :
-    VectorType.get (TensorRingOps.tensorGer (Ks:=Ks) (K:=K)
-      alpha x xmap y ymap A amap hamap) idx hidx
-    =
-    if h : idx ∈ amap.rangeNat then
-      let ⟨.prod i j, hij⟩ := amap.rangeNatInv idx h
-      VectorType.get A idx hidx
-        + alpha * VectorType.get x (xmap i).toScalar (by
-            apply xmap.eval_toScalar_lt
-            exact hij.1)
-          * VectorType.get y (ymap j).toScalar (by
-            apply ymap.eval_toScalar_lt
-            exact hij.2)
-    else
-      VectorType.get A idx hidx := by
-  rw [VectorType.get_spec, LawfulTensorRingOps.toVector_tensorGer]
-  by_cases h : idx ∈ amap.rangeNat
-  · cases hinv : amap.rangeNatInv idx h with
-    | mk ij hij =>
-      cases ij with
-      | prod i j =>
-        simpa only [h, dite_true, hinv, VectorType.get_spec, HTuple.getElem_leaf] using
-          (Vector.getElem_tensorGer (alpha := alpha) (x := toVector x) (xmap := xmap)
-            (y := toVector y) (ymap := ymap) (A := toVector A) (amap := amap)
-            (hamap := hamap) idx hidx)
-  · simpa only [h, dite_false, VectorType.get_spec] using
-      (Vector.getElem_tensorGer (alpha := alpha) (x := toVector x) (xmap := xmap)
-        (y := toVector y) (ymap := ymap) (A := toVector A) (amap := amap)
-        (hamap := hamap) idx hidx)
 
 @[simp]
 theorem get_tensorGemm [LawfulRingOps K] {an bn cn : Nat}
@@ -515,82 +626,20 @@ theorem tensorSum_id [LawfulRingOps K] {n : Nat}
   simpa using
     (tensorSum_eq_sum (Ks:=Ks) (K:=K) (r:=.leaf) (xs := xs) (xmap := Layout.id h(n)))
 
-@[simp mid+1]
-theorem get_tensorAxpy_id
-    {n : Nat} (a : K)
-    (xs ys : Ks n) (idx : Nat) (hidx : idx < n) :
-    VectorType.get (TensorRingOps.tensorAxpy (Ks:=Ks) (K:=K) (r:=.leaf)
-      a xs (Layout.id h(n)) ys (Layout.id h(n)) (FinHTupleMap.injective_id h(n))) idx hidx
-    =
-    VectorType.get ys idx hidx + a * VectorType.get xs idx hidx := by
-  rw [get_tensorAxpy]
-  by_cases hi : idx ∈ (Layout.id h(n)).rangeNat
-  · have hinv : ∀ hmem : idx ∈ (Layout.id h(n)).rangeNat,
-        (↑((Layout.id h(n)).rangeNatInv idx hmem).val : Nat) = idx := by
-      intro hmem
-      simpa using (Layout.id h(n)).eval_rangeNatInv idx hmem
-    simp [hi, hinv]
-  · have hmem : idx ∈ (Layout.id h(n)).rangeNat := by
-      refine ⟨⟨h(idx), ?_⟩, ?_⟩
-      · simpa using hidx
-      · simp
-    exact False.elim (hi hmem)
-
-@[simp mid+1]
-theorem get_tensorScal_id
-    {n : Nat} (a : K)
-    (xs : Ks n) (idx : Nat) (hidx : idx < n) :
-    VectorType.get (TensorRingOps.tensorScal (Ks:=Ks) (K:=K) (r:=.leaf)
-      a xs (Layout.id h(n)) (FinHTupleMap.injective_id h(n))) idx hidx
-    =
-    a * VectorType.get xs idx hidx := by
-  rw [get_tensorScal]
-  by_cases hi : idx ∈ (Layout.id h(n)).rangeNat
-  · simp [hi]
-  · have hmem : idx ∈ (Layout.id h(n)).rangeNat := by
-      refine ⟨⟨h(idx), ?_⟩, ?_⟩
-      · simpa using hidx
-      · simp
-    exact False.elim (hi hmem)
-
 theorem tensorDot_id [LawfulRingOps K] {n : Nat}
     (xs ys : Ks n) :
     TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=.leaf) xs (Layout.id h(n)) ys (Layout.id h(n))
     =
     ∑ i ∈ (NumLean.entries (0...h(n))).toFinset,
-      VectorType.get xs i (by get_elem_tactic) * VectorType.get ys i (by get_elem_tactic) := by
+      star (VectorType.get xs i (by get_elem_tactic)) * VectorType.get ys i (by get_elem_tactic) := by
   simpa using
     (tensorDot_eq_sum (Ks:=Ks) (K:=K) (r:=.leaf) (xs := xs) (xmap := Layout.id h(n))
       (ys := ys) (ymap := Layout.id h(n)))
-
-
-@[simp mid+1]
-theorem get_tensorMul_id
-    {n : Nat}
-    (xs ys : Ks n) (idx : Nat) (hidx : idx < n) :
-    VectorType.get (TensorRingOps.tensorMul (Ks:=Ks) (K:=K) (r:=.leaf)
-      xs (Layout.id h(n)) ys (Layout.id h(n)) (FinHTupleMap.injective_id h(n))) idx hidx
-    =
-    VectorType.get ys idx hidx * VectorType.get xs idx hidx := by
-  rw [get_tensorMul]
-  by_cases hi : idx ∈ (Layout.id h(n)).rangeNat
-  · have hinv : ∀ hmem : idx ∈ (Layout.id h(n)).rangeNat,
-        (↑((Layout.id h(n)).rangeNatInv idx hmem).val : Nat) = idx := by
-      intro hmem
-      simpa using (Layout.id h(n)).eval_rangeNatInv idx hmem
-    simp [hi, hinv]
-  · have hmem : idx ∈ (Layout.id h(n)).rangeNat := by
-      refine ⟨⟨h(idx), ?_⟩, ?_⟩
-      · simpa using hidx
-      · simp
-    exact False.elim (hi hmem)
-
 
 private theorem vector_getElem_congr {α : Type u} {n i j : Nat} (v : Vector α n)
     (hi : i < n) (hj : j < n) (hij : i = j) : v[i]'hi = v[j]'hj := by
   subst hij
   rfl
-
 
 theorem get_tensorGemv_rowMajor [LawfulRingOps K]
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
@@ -639,38 +688,6 @@ theorem get_tensorGemv_rowMajor [LawfulRingOps K]
   apply congrArg₂ (· * ·)
   · exact vector_getElem_congr (VectorType.toVector A) _ _ (hamap j.1)
   · exact vector_getElem_congr (VectorType.toVector x) _ _ (hxmap j.1)
-
-
-theorem get_tensorGer_rowMajor
-    {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
-    (alpha : K)
-    (x : Ks rows.numel) (y : Ks cols.numel)
-    (A : Ks (rows.prod cols).numel)
-    (i : HTuple Nat rr) (hi : i <ₑ rows)
-    (j : HTuple Nat rc) (hj : j <ₑ cols) :
-    VectorType.get (TensorRingOps.tensorGer (Ks:=Ks) (K:=K)
-      alpha
-      x (FinHTupleMap.rowMajorMap rows)
-      y (FinHTupleMap.rowMajorMap cols)
-      A (FinHTupleMap.rowMajorMap (rows.prod cols))
-      (FinHTupleMap.injective_rowMajorMap (rows.prod cols)))
-      ((i.prod j).rowMajorIndex (rows.prod cols))
-      (HTuple.rowMajorIndex_lt_numel (by get_elem_tactic))
-    =
-    VectorType.get A ((i.prod j).rowMajorIndex (rows.prod cols))
-      (HTuple.rowMajorIndex_lt_numel (by get_elem_tactic))
-      + alpha * VectorType.get x (i.rowMajorIndex rows) (HTuple.rowMajorIndex_lt_numel hi)
-        * VectorType.get y (j.rowMajorIndex cols) (HTuple.rowMajorIndex_lt_numel hj) := by
-  rw [get_tensorGer]
-  have hij : i.prod j <ₑ rows.prod cols :=
-    HTuple.elementwiseLT_prod.mpr ⟨hi, hj⟩
-  have hmem : (i.prod j).rowMajorIndex (rows.prod cols) ∈
-      (FinHTupleMap.rowMajorMap (rows.prod cols)).rangeNat :=
-    FinHTupleMap.mem_rangeNat_rowMajorIndex (rows.prod cols) (i.prod j) hij
-  simp only [hmem, dite_true]
-  rw [FinHTupleMap.rangeNatInv_rowMajorIndex (rows.prod cols) (i.prod j) hij]
-  simp only [FinHTupleMap.eval_rowMajorMap, HTuple.coe_leaf]
-
 
 theorem get_tensorGemm_rowMajor [LawfulRingOps K]
     {ri rj rk : Rank}
@@ -728,5 +745,6 @@ theorem get_tensorGemm_rowMajor [LawfulRingOps K]
   · exact vector_getElem_congr (VectorType.toVector A) _ _ (hamap k.1)
   · exact vector_getElem_congr (VectorType.toVector B) _ _ (hbmap k.1)
 
+end CommRing
 
 end TensorRingOps
