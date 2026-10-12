@@ -8,8 +8,31 @@ public import NumLean.Interfaces.Algebra.RCLike.Basic
 
 namespace NumLean
 
+open Float.Model in
+/-- Correctly rounded conversion of a rational to the IEEE format `spec` (round to nearest, ties
+to even), in core's logical float model.
+
+`|q.num| / q.den` is one big-integer division of the model (`UnpackedFloat.div`, the same routine
+core's `Float.ofScientific` uses for decimal literals with a negative exponent): the numerator is
+shifted so that the quotient carries all mantissa bits, the remainder gives the round/sticky
+information, and the rounding step handles subnormals. Edge cases: `0` gives `+0`; magnitudes
+beyond the largest finite value give `±∞`; magnitudes below half the smallest subnormal give a
+signed zero (`-0` for negative `q`). -/
+def ratToUnpackedFloat (spec : Format) (q : ℚ) : UnpackedFloat :=
+  if h : q.num = 0 then
+    .zero .positive
+  else
+    UnpackedFloat.div spec
+      (.finite (if q.num < 0 then .negative else .positive) q.num.natAbs 0 (Int.natAbs_pos.2 h))
+      (.finite .positive q.den 0 q.den_pos)
+
+/-- Correctly rounded `ℚ → Float` (round to nearest, ties to even); see `ratToUnpackedFloat`.
+Agrees bit for bit with core's decimal literals: `((m.n : ℚ) : Float) = (m.n : Float)`. -/
+def _root_.Float.ofRat (q : ℚ) : Float :=
+  Float.ofModel (Float.Model.pack (ratToUnpackedFloat Float.Model.Format.binary64 q))
+
 def ratToFloat (q : ℚ) : Float :=
-  q.num.toInt64.toFloat / q.den.toFloat
+  Float.ofRat q
 
 instance : NatCast Float where
   natCast n := n.toFloat

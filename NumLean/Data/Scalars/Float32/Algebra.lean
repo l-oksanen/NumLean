@@ -16,8 +16,13 @@ instance : NatCast Float32 where
 instance : IntCast Float32 where
   intCast n := n.toInt32.toFloat32
 
+/-- Correctly rounded `ℚ → Float32` (round to nearest, ties to even); see `ratToUnpackedFloat`.
+Rounds once, directly to `binary32` (no double rounding through `Float`). -/
+def _root_.Float32.ofRat (q : ℚ) : Float32 :=
+  Float32.ofModel (Float32.Model.pack (ratToUnpackedFloat Float.Model.Format.binary32 q))
+
 def ratToFloat32 (q : ℚ) : Float32 :=
-  q.num.toInt32.toFloat32 / q.den.toFloat32
+  Float32.ofRat q
 
 instance : NNRatCast Float32 where
   nnratCast q := ratToFloat32 q.1
