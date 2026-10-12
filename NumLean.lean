@@ -67,6 +67,7 @@ public import NumLean.Data.Scalars.Float64.TensorType
 public import NumLean.Data.Scalars.Float64.VectorType
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
+public import NumLean.Data.Scalars.Real.ComplexModel
 public import NumLean.Data.Scalars.Real.RealModel
 public import NumLean.Data.Scalars.UInt8
 public import NumLean.Data.Scalars.UInt8.Algebra

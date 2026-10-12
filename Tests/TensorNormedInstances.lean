@@ -5,9 +5,10 @@ public import NumLean
 @[expose] public section
 
 /-!
-Tests for the normed tier of `Tensor X I` (hierarchy cleanup A3, rule 3).
+Tests for the normed tier of `Tensor X I` (hierarchy cleanup A3, rule 3; complex scalars A7).
 
-One source per class: `Inner K (Tensor X I)` is `dot`, `rnorm x = sqrt ⟪x, x⟫`, and Mathlib's
+One source per class: `Inner K (Tensor X I)` is the sesquilinear `dot`,
+`rnorm x = sqrt (re ⟪x, x⟫)`, and Mathlib's
 `NormedAddCommGroup`/`NormedSpace`/`InnerProductSpace`/`CompleteSpace` are built from them through
 the `NumLean.Bridge` terms. No `open scoped NumLean.Bridge` in this file.
 -/
@@ -126,5 +127,101 @@ noncomputable example {R Rs} [RealModelOps R Rs] [LawfulRealModel R] :
 example {R Rs} [RealModelOps R Rs] [LawfulRealModel R] : CompleteSpace (R^[I]) := inferInstance
 
 end RealModel
+
+/-! ## `ℝ`: the two `InnerProductSpace ℝ (ℝ^[I])` instances (real NumLean scalar via `inferRCLike`,
+and Mathlib `RCLike`) agree -/
+
+section RealDiamond
+
+variable {I : Type} {nI : Nat} [IndexType I nI]
+
+example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (inferRCLike ℝ) _) =
+    (Tensor.instInnerProductSpaceRCLike : InnerProductSpace ℝ (ℝ^[I])) := by
+  with_reducible_and_instances rfl
+
+example : (Tensor.instNormedSpace : @NormedSpace ℝ (ℝ^[I]) Bridge.instNormedFieldOfOps _) =
+    (Tensor.instNormedSpaceRCLike : NormedSpace ℝ (ℝ^[I])) := by
+  with_reducible_and_instances rfl
+
+example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, x[i] * x[i]) := by
+  rw [Tensor.norm_eq_sqrt_sum]
+  simp [sq]
+
+end RealDiamond
+
+/-! ## Generic complex scalar `K` over a real scalar `R` (step A7) -/
+
+section GenericComplex
+
+variable {X : Type} {I : Type} {Ks : Nat → Type} {K R : Type} {nX nI : Nat}
+  [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+  [RCOps R K] [ROps R] [LawfulDataROps R] [LawfulROps R]
+  [LawfulDataRCOps (R := R) K] [LawfulRCOps (R := R) K] [LawfulRCOpsOver R K]
+  [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+
+example (x y : Tensor X I) : inner K x y = x.dot y := rfl
+
+example (x : Tensor X I) : RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (inner K x x)) := rfl
+
+noncomputable example : NormedAddCommGroup (Tensor X I) := inferInstance
+example : CompleteSpace (Tensor X I) := inferInstance
+
+example (x y : Tensor X I) : star (inner K y x) = inner K x y := Tensor.star_inner x y
+example (x : Tensor X I) : ‖x‖ ^ 2 = LawfulDataRCOps.reHom (R := R) (inner K x x) :=
+  Tensor.norm_sq_eq_reHom_inner x
+
+end GenericComplex
+
+/-! ## `ℂ` (step A7): Mathlib's `InnerProductSpace ℂ (ℂ^[I])`, inner product = sesquilinear `dot` -/
+
+section Complex
+
+variable {I : Type} {nI : Nat} [IndexType I nI]
+
+noncomputable example : TensorRingOps (Vector ℂ) ℂ := inferInstance
+example : LawfulTensorRingOps (Vector ℂ) ℂ := inferInstance
+
+noncomputable example : NormedAddCommGroup (ℂ^[I]) := inferInstance
+noncomputable example : NormedSpace ℂ (ℂ^[I]) := inferInstance
+noncomputable example : InnerProductSpace ℂ (ℂ^[I]) := inferInstance
+example : CompleteSpace (ℂ^[I]) := inferInstance
+
+example (x y : ℂ^[I]) : inner ℂ x y = x.dot y := rfl
+
+example (x y : ℂ^[I]) : inner ℂ x y = x.dot y := by
+  with_reducible_and_instances rfl
+
+example (x y : ℂ^[I]) : inner ℂ x y = ∑ i : I, star x[i] * y[i] := Tensor.inner_eq_sum_star x y
+
+example (x : ℂ^[I]) : ‖x‖ = Real.sqrt (Complex.re (x.dot x)) := by
+  with_reducible_and_instances rfl
+
+example (x : ℂ^[I]) : ‖x‖ ^ 2 = RCLike.re (inner ℂ x x) := norm_sq_eq_re_inner x
+
+example (x y : ℂ^[I]) : inner ℂ y x = star (inner ℂ x y) := (inner_conj_symm y x).symm
+
+example (x : ℂ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := by
+  rw [← Real.sqrt_sq (norm_nonneg x), @norm_sq_eq_re_inner ℂ, Tensor.inner_eq_sum_star,
+    map_sum]
+  congr 1
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply]
+  simp [mul_comm]
+
+example : (inferInstance : InnerProductSpace ℂ (ℂ^[I])).toInner = Tensor.instInnerTensor := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : NormedSpace ℂ (ℂ^[I])).toModule = (inferInstance : Module ℂ (ℂ^[I])) := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : InnerProductSpace ℂ (ℂ^[I])).toNormedSpace =
+    (inferInstance : NormedSpace ℂ (ℂ^[I])) := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : NormedAddCommGroup (ℂ^[I])).toAddCommGroup =
+    (inferInstance : AddCommGroup (ℂ^[I])) := by
+  with_reducible_and_instances rfl
+
+end Complex
 
 end NumLean.Tests.TensorNormedInstances
