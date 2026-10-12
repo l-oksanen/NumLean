@@ -34,6 +34,7 @@ public import Tests.MachinePrec
 public import Tests.RankZeroTensor
 public import Tests.Ragged
 public import Tests.ScalarArrays
+public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
 public import Tests.TensorNotation

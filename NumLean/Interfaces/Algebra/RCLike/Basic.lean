@@ -168,9 +168,15 @@ instance instLE {R : Type u} [ROps R] : LE R where
 instance instLT {R : Type u} [ROps R] : LT R where
   lt := RCOps.lt (R := R) (K := R)
 
+/- `macro_inline`: the compiler never inlines instances in its base phase, where specialization
+runs, so a plain (or `@[inline]`) instance stays an opaque call and `x ≤ y` at `R = Float` boxes
+both operands and applies the `decLe` closure. Expanding to the field projection when the code is
+converted to LCNF lets specialization reduce it to `Float.decLe`. -/
+@[macro_inline]
 instance instDecidableLE {R : Type u} [ROps R] : DecidableRel (· ≤ · : R → R → Prop) :=
   RCOps.decLe (R := R) (K := R)
 
+@[macro_inline]
 instance instDecidableLT {R : Type u} [ROps R] : DecidableRel (· < · : R → R → Prop) :=
   RCOps.decLt (R := R) (K := R)
 
