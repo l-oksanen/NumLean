@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.VectorType
 public import NumLean.Data.Scalars.Complex64.Algebra
+public import NumLean.Data.Scalars.Complex64.NativeKernels
 
 @[expose] public section
 
@@ -427,6 +428,56 @@ unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
   tensorGemmIsImplRec 0 is js ks alpha beta
     A.data aOff aIStrides aKStrides B.data bOff bJStrides bKStrides
     C cOff cIStrides cJStrides
+
+/-! ### Native kernels
+
+`dot`, `gemv` and `gemm` dispatch to the C kernels in `c/complex64_tensor_ops.c` (bound in
+`Complex64.NativeKernels`).  They accept the same layouts as the Lean implementations above
+(arbitrary ranks of every index group, offsets, arbitrary strides including `0`) and evaluate in
+the order of the reference definitions in `Complex64/TensorAlgebra.lean`. -/
+
+unsafe def tensorDotNative {r} {m n : Nat} {shape : Shape r}
+    (xs : Complex64Vector n) (xmap : Layout shape h(n))
+    (ys : Complex64Vector m) (ymap : Layout shape h(m)) : Complex64 :=
+  unsafeCast <| Native.dot (shape.toVector.map (·.toUSize)).toArray
+    xs.data xmap.offset.toScalar.toUSize (xmap.stride.toVector.map (·.toScalar.toUSize)).toArray
+    ys.data ymap.offset.toScalar.toUSize (ymap.stride.toVector.map (·.toScalar.toUSize)).toArray
+
+unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
+    (x : Complex64Vector xn) (xmap : Layout cols h(xn))
+    (y : Complex64Vector yn) (ymap : Layout rows h(yn))
+    (_hymap : ymap.Injective) : Complex64Vector yn :=
+  ⟨Native.gemv alpha.re alpha.im beta.re beta.im
+    (rows.toVector.map (·.toUSize)).toArray (cols.toVector.map (·.toUSize)).toArray
+    A.data amap.offset.toScalar.toUSize
+      (amap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
+      (amap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray
+    x.data xmap.offset.toScalar.toUSize (xmap.stride.toVector.map (·.toScalar.toUSize)).toArray
+    y.data ymap.offset.toScalar.toUSize (ymap.stride.toVector.map (·.toScalar.toUSize)).toArray,
+    lcProof⟩
+
+unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (alpha beta : Complex64)
+    (A : Complex64Vector an) (amap : Layout (.prod is ks) h(an))
+    (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
+    (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
+    (_hcmap : cmap.Injective) : Complex64Vector cn :=
+  ⟨Native.gemm alpha.re alpha.im beta.re beta.im
+    (is.toVector.map (·.toUSize)).toArray (js.toVector.map (·.toUSize)).toArray
+    (ks.toVector.map (·.toUSize)).toArray
+    A.data amap.offset.toScalar.toUSize
+      (amap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
+      (amap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray
+    B.data bmap.offset.toScalar.toUSize
+      (bmap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
+      (bmap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray
+    C.data cmap.offset.toScalar.toUSize
+      (cmap.stride.fst.toVector.map (·.toScalar.toUSize)).toArray
+      (cmap.stride.snd.toVector.map (·.toScalar.toUSize)).toArray,
+    lcProof⟩
 
 end Complex64Vector
 end NumLean

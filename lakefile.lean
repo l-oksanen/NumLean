@@ -26,7 +26,7 @@ target libNumLeanNative pkg : Dynlib := do
   let objJobs ← cFiles.mapM fun cFile => do
     let srcJob ← inputFile cFile true
     let oFile := (pkg.buildDir / "c" / cFile.fileName.get!).withExtension "o"
-    buildO oFile srcJob #["-I", (← getLeanIncludeDir).toString] #["-fPIC"] "cc" getLeanTrace
+    buildO oFile srcJob #["-I", (← getLeanIncludeDir).toString] #["-fPIC", "-O2", "-ffp-contract=off"] "cc" getLeanTrace
   buildSharedLib "NumLeanNative" (pkg.sharedLibDir / nameToSharedLib "NumLeanNative")
     objJobs #[] #[] #[] "cc" getLeanTrace
 
@@ -42,6 +42,10 @@ lean_lib NumLean.Data.Scalars.Float32.Float32Array where
   precompileModules := true
 
 lean_lib NumLean.Data.Scalars.Float64.Float64Array where
+  moreLinkLibs := #[libNumLeanNative]
+  precompileModules := true
+
+lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
   precompileModules := true
 
