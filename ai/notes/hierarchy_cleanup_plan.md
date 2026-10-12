@@ -170,6 +170,47 @@ locally. Verified 2026-10-12 in a LeanFE scratch worktree with `trace.Meta.synth
   *A6 done 2026-10-12 (branch `hierarchy/axpy`):* field `RCOps.machinePrec`, law
   `LawfulRCOps.machinePrec_nonneg : 0 ≤ requiv machinePrec` (A2's `requiv` style), values as above;
   `Interfaces/MachinePrecision.lean` deleted; `Tests/MachinePrec.lean`.
+- **A7 sesquilinear `dot`** (owner decision 2026-10-12): `dot` is conjugate-linear in the first
+  argument (Mathlib's `Inner` convention), so `ℂ^[I]` is a Mathlib `InnerProductSpace ℂ` again.
+  *A7 done 2026-10-12:* Class change: `TensorRingOps Ks K [RingOps K] [Star K] [VectorType Ks K]`
+  and `LawfulTensorRingOps … [RingOps K] [Star K] …` (Mathlib's `Star`; `RCOps` already extends it,
+  so `[ROps K]`/`[RCOps R K]` contexts are unaffected; generic `[RingOps K]`/`[CommRing K]` contexts
+  using tensor ops now also need `[Star K]`). Conjugation: reference `Vector.tensorDot`
+  (`acc + star xs[i] * ys[i]`, `tensorDot_eq_sum[']` carry the `star`), `Complex64Vector.tensorDot`
+  spec, the Lean baseline (`tensorCDotImplRec`, `x` imaginary part negated before the product, as
+  the reference), and the C kernel (`dot_rec(…, conj, …)`, loop specialised per flag; GEMV/GEMM call
+  it with `conj = 0` and stay bilinear, as do `tensorGemv/Ger/Gemm`). Float64: `star = id`; the IR of
+  a `Float` `Vector.tensorDot` specialisation is identical with and without `star` (the compiler
+  even shares the lambda), so no `macro_inline` was needed. Tensor norm: `rnorm x := ROps.sqrt
+  (RCOps.re ⟪x, x⟫)` over `[RCOps R K] [ROps R]` (`RCOps` first: `R` is its outParam). New Prop class
+  `LawfulRCOpsOver R K` (`requiv (E := K) = requiv (E := R)`: `rnorm` applies `R`'s `sqrt` to `K`'s
+  `re`), instances for `K := R` and `RCLike K` over `ℝ`. `Data/Tensor/Algebra/Lawful.lean`: generic
+  section over lawful `RCOps R K` with `LawfulDataNormedAddGroupOps`/`LawfulNormedAddGroupOps`/
+  `NormedAddCommGroup`/`CompleteSpace` (via `flatKIsometryEquiv : Tensor X I ≃ᵢ PiLp 2 (Fin n → K)`
+  with the bridged complete `K`), `dot_eq_sum_data`, `star_inner`, `inner_add_left'`,
+  `inner_smul_left'`, `norm_sq_eq_reHom_inner`, `norm_smul'`. `NormedSpace`/`InnerProductSpace`
+  come in two flavours: NumLean real scalar (`inferRCLike K`, as A3; `flatReal`, `requiv_inner`,
+  `norm_eq_sqrt_sum`, `euclideanEquiv` kept real-only) and Mathlib `[RCLike K]`
+  (`instNormedSpaceRCLike`, `instInnerProductSpaceRCLike`, `inner_eq_sum_inner`,
+  `inner_eq_sum_star`). An ops-built `RCLike ℂ` cannot serve `ℂ`: the bridged metric `‖z - w‖` is not
+  defeq to Mathlib's `dist` on `ℂ` even at default transparency. At `ℝ` TC picks the `RCLike` one;
+  both agree at `with_reducible_and_instances` (tested). ℂ model: instance search always takes
+  `instRCOpsRealComplex` for `RCOps ?R ℂ` (answers of the same type are not revisited) and it had no
+  laws, so `Data/Scalars/Real/ComplexModel.lean` adds `HasDefaultFlatRepr ℂ (Vector ℂ)` and
+  `LawfulDataRCOps`/`LawfulRCOps`/`LawfulRCOpsOver` for it (FMM defines its own
+  `HasDefaultFlatRepr ℂ (Vector ℂ)` in `FMMImpl`; duplicate, harmless, can be dropped there).
+  Transparency: all existing ℝ tests (`Tests/TensorNormedInstances.lean`, `Tests/RealModel.lean`)
+  hold unchanged at `with_reducible_and_instances` (ℝ's `star`/`RCOps.re` reduce at instance
+  transparency; no literal `star` override needed); the generic-`K` test `rnorm x = sqrt ⟪x, x⟫`
+  became `sqrt (RCOps.re ⟪x, x⟫)` (`RCOps.re` is opaque for an abstract real scalar). At `ℂ`,
+  `inner ℂ x y = x.dot y`, `‖x‖ = √(re (x.dot x))`, `toInner`/`toModule`/`toNormedSpace`/
+  `toAddCommGroup` hold at `with_reducible_and_instances`. Tests: `Tests/TensorNormedInstances.lean`
+  (ℝ diamond, generic complex `K`, `ℂ`), `Tests/Complex64TensorAlgebraEval.lean` (expected dot
+  `70 - 8i`; runtime: `⟪x, x⟫` imaginary part exactly 0 and real part ≥ 0, `⟪x, y⟫ = conj ⟪y, x⟫`
+  bitwise, sizes 1–257); breaking the C kernel or the Lean baseline (no conjugation) fails
+  `Tests/Complex64NativeKernels.lean`. Downstream: SciLeanReborn's `rnorm_eq_norm_tensor` proof
+  (unfolds `instRNorm`, uses `tensorDot_eq_sum'`) will need the `star`/`RCOps.re` at `ℝ`; the
+  statement itself is now `rfl` (`Tensor.norm_def`).
 
 Gate A: `lake build NumLeanAll && lake build tests && .lake/build/bin/tests` green; the `rfl`
 tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then report to the manager
