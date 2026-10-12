@@ -14,6 +14,7 @@ public import Tests.ExternIn
 public import Tests.Float32ArrayEval
 public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures
+public import Tests.FloatLiterals
 public import Tests.FloatTensor
 public import Tests.FoldEmbedding
 public import Tests.FoldFin
@@ -49,6 +50,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
+  NumLean.Tests.FloatLiterals.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.ScalarArrays.run
