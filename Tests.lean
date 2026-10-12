@@ -33,6 +33,7 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.Lookup
 public import Tests.MachinePrec
+public import Tests.RankZeroKernels
 public import Tests.RankZeroTensor
 public import Tests.Ragged
 public import Tests.ScalarArrays
@@ -50,6 +51,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64Vector.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
+  NumLean.Tests.RankZeroKernels.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
   NumLean.Tests.FloatLiterals.run
