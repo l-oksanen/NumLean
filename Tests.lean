@@ -1,6 +1,7 @@
 module
 
 public import Tests.AlgebraDeriving
+public import Tests.Axpy
 public import Tests.BTupleFold
 public import Tests.Bucket
 public import Tests.BucketScatter
@@ -46,6 +47,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64Vector.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Float64TensorAlgebraEval.run
+  NumLean.Tests.Axpy.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.ScalarArrays.run
   NumLean.Tests.Lookup.run
