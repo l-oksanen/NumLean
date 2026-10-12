@@ -6,12 +6,6 @@ public import NumLean.Interfaces.Algebra.NormedRing.Basic
 
 namespace NumLean
 
-instance (priority := 30) instNormedCommRingOfOps {R K} [NormedRingOps R K]
-    [LawfulDataNormedRingOps K] [LawfulNormedRingOps K] : NormedCommRing K where
-  dist_eq := LawfulNormedRingOps.dist_eq
-  norm_mul_le := LawfulNormedRingOps.norm_mul_le
-  mul_comm := NumLean.Interfaces.Algebra.LawfulMonoidOps.mul_comm
-
 instance (priority := 50) instNormedRingOpsOfNormedCommRing {K : Type v}
     [inst : NormedCommRing K] : NormedRingOps ℝ K where
   rnorm x := ‖x‖
@@ -53,8 +47,19 @@ instance (priority := 50) instLawfulNormedRingOpsOfNormedCommRing {K : Type v}
   dist_eq := inst.dist_eq
   norm_mul_le := inst.norm_mul_le
 
+namespace Bridge
+
+open Interfaces.Algebra
+
+scoped instance (priority := 30) instNormedCommRingOfOps {R K} [NormedRingOps R K]
+    [LawfulDataNormedRingOps K] [LawfulNormedRingOps K] : NormedCommRing K where
+  dist_eq := LawfulNormedRingOps.dist_eq
+  norm_mul_le := LawfulNormedRingOps.norm_mul_le
+  mul_comm := NumLean.Interfaces.Algebra.LawfulMonoidOps.mul_comm
+
 example {K : Type v} [inst : NormedCommRing K] :
     (instNormedCommRingOfOps (R := ℝ) : NormedCommRing K) = inst :=
   rfl
 
+end Bridge
 end NumLean

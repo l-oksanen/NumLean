@@ -111,28 +111,33 @@ noncomputable instance (priority := 50) instLawfulRCLikeOpsOfRCLike {K : Type v}
   ofReal_re_algebraMap_real := inst.ofReal_re_ax
   ofReal_im_algebraMap_real := inst.ofReal_im_ax
 
+namespace Bridge
+
 @[hierarchy_graph]
-instance (priority := 30) instStarRingOfRCOps {K : Type v} [RCOps ℝ K]
+scoped instance (priority := 30) instStarRingOfRCOps {K : Type v} [RCOps ℝ K]
     [LawfulDataRCOps (R := ℝ) K] [LawfulRCOps K] : StarRing K where
   star_involutive := LawfulRCOps.star_star
   star_mul := LawfulRCOps.star_mul
   star_add := LawfulRCOps.star_add
 
 @[hierarchy_graph]
-instance (priority := 30) instCompleteSpaceOfRCOps {K : Type v} [RCOps ℝ K]
+scoped instance (priority := 30) instCompleteSpaceOfRCOps {K : Type v} [RCOps ℝ K]
     [LawfulDataRCOps (R := ℝ) K] : CompleteSpace K :=
   LawfulDataRCOps.completeSpace (R := ℝ) (K := K)
 
 @[hierarchy_graph]
-instance (priority := 30) instDecidableEqOfRCOps {K : Type v} [RCOps ℝ K]
+scoped instance (priority := 30) instDecidableEqOfRCOps {K : Type v} [RCOps ℝ K]
     [LawfulDataRCOps (R := ℝ) K] : DecidableEq K :=
   LawfulDataRCOps.decEq (R := ℝ) (K := K)
 
 @[hierarchy_graph]
-instance (priority := 30) instDenselyNormedFieldOfRCOps {K : Type v} [RCOps ℝ K]
+scoped instance (priority := 30) instDenselyNormedFieldOfRCOps {K : Type v} [RCOps ℝ K]
     [LawfulDataRCOps (R := ℝ) K] [LawfulRCOps K] : DenselyNormedField K where
   lt_norm_lt := LawfulRCOps.lt_norm_lt
 
+end Bridge
+
+open scoped Bridge in
 @[reducible]
 noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K]
     [LawfulDataRCOps (R := ℝ) K] [LawfulNormedAlgebraOps ℝ K]
@@ -239,9 +244,10 @@ noncomputable example [ROps ℝ] [LawfulDataROps ℝ] [LawfulROps ℝ] : RCLike 
   infer_instance
 
 
+open scoped Bridge in
 @[reducible]
 noncomputable def inferRCLike (R : Type u) [ROps R] [LawfulDataROps R] [LawfulROps R] : RCLike R :=
-  { instNormedFieldOfOps (R := R) with
+  { Bridge.instNormedFieldOfOps (R := R) with
     star_involutive := LawfulRCOps.star_star (R := R) (K := R)
     star_mul := LawfulRCOps.star_mul (R := R) (K := R)
     star_add := LawfulRCOps.star_add (R := R) (K := R)

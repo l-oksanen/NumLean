@@ -59,9 +59,16 @@ instance (priority := 50) instLawfulFieldOpsOfField {K : Type u} [inst : _root_.
   ratCast_def := inst.ratCast_def
   qsmul_def := inst.qsmul_def
 
+end Algebra
+end Interfaces
+
+namespace Bridge
+
+open Interfaces.Algebra
+
 @[hierarchy_graph]
-instance (priority := 30) instFieldOfOps {K : Type u} [inst : FieldOps K] [LawfulFieldOps K] :
-    _root_.Field K where
+scoped instance (priority := 30) instFieldOfOps {K : Type u} [inst : FieldOps K]
+    [LawfulFieldOps K] : _root_.Field K where
   mul_comm := LawfulMonoidOps.mul_comm
   div_eq_mul_inv := LawfulFieldOps.div_eq_mul_inv
   zpow := inst.zpow
@@ -82,6 +89,5 @@ example {K : Type u} [inst : _root_.Field K] :
     (instFieldOfOps : _root_.Field K) = inst :=
   rfl
 
-end Algebra
-end Interfaces
+end Bridge
 end NumLean

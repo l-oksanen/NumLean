@@ -6,14 +6,6 @@ public import NumLean.Interfaces.Algebra.NormedGroup.Basic
 
 namespace NumLean
 
-instance (priority := 30) instNormedAddCommGroupOfOps {R E} [NormedAddGroupOps R E]
-    [LawfulDataNormedAddGroupOps E] [LawfulNormedAddGroupOps E] : NormedAddCommGroup E where
-  dist_eq := LawfulNormedAddGroupOps.dist_eq
-
-instance (priority := 30) instNormedCommGroupOfOps {R E} [NormedGroupOps R E]
-    [LawfulDataNormedGroupOps E] [LawfulNormedGroupOps E] : NormedCommGroup E where
-  dist_eq := LawfulNormedGroupOps.dist_eq
-
 instance (priority := 50) instNormedAddMonoidOpsOfNormedAddCommGroup {E : Type v}
     [inst : NormedAddCommGroup E] : NormedAddMonoidOps ℝ E where
   rnorm x := ‖x‖
@@ -102,6 +94,18 @@ instance (priority := 50) instLawfulNormedGroupOpsOfNormedCommGroup {E : Type v}
   inv_mul_cancel := inst.inv_mul_cancel
   dist_eq := inst.dist_eq
 
+namespace Bridge
+
+open Interfaces.Algebra
+
+scoped instance (priority := 30) instNormedAddCommGroupOfOps {R E} [NormedAddGroupOps R E]
+    [LawfulDataNormedAddGroupOps E] [LawfulNormedAddGroupOps E] : NormedAddCommGroup E where
+  dist_eq := LawfulNormedAddGroupOps.dist_eq
+
+scoped instance (priority := 30) instNormedCommGroupOfOps {R E} [NormedGroupOps R E]
+    [LawfulDataNormedGroupOps E] [LawfulNormedGroupOps E] : NormedCommGroup E where
+  dist_eq := LawfulNormedGroupOps.dist_eq
+
 example {E : Type v} [inst : NormedAddCommGroup E] :
     (instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup E) = inst :=
   rfl
@@ -110,4 +114,5 @@ example {E : Type v} [inst : NormedCommGroup E] :
     (instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup E) = inst :=
   rfl
 
+end Bridge
 end NumLean

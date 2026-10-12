@@ -131,7 +131,7 @@ instance instLawfulAddMonoidOps
 instance instAddMonoid
     [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    AddCommMonoid (Tensor X I) := Interfaces.Algebra.instAddCommMonoidOfOps
+    AddCommMonoid (Tensor X I) := Bridge.instAddCommMonoidOfOps
 
 
 instance instLawfulAddGroupOps
@@ -174,13 +174,13 @@ instance instLawfulAddGroupOps
 instance instAddCommGroup
     [CommRing K] [AddCommGroup X] [Module K X] [HasFlatRepr.LawfulAddGroupOps X Ks]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    AddCommGroup (Tensor X I) := Interfaces.Algebra.instAddCommGroupOfOps
+    AddCommGroup (Tensor X I) := Bridge.instAddCommGroupOfOps
 
 
 instance instModule
     [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
-    Module K (Tensor X I) := instModuleOfOps
+    Module K (Tensor X I) := Bridge.instModuleOfOps
 
 
 noncomputable

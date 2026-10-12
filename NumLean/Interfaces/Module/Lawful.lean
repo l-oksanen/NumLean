@@ -27,7 +27,9 @@ instance (priority := 100) instLawfulModuleOpsOfModule {K : Type u} {X : Type v}
   add_smul := add_smul
   zero_smul := zero_smul K
 
-instance (priority := 50) instModuleOfOps {K : Type u} {X : Type v}
+namespace Bridge
+
+scoped instance (priority := 50) instModuleOfOps {K : Type u} {X : Type v}
     [SemiringOps K] [LawfulSemiringOps K] [AddMonoidOps X] [LawfulAddMonoidOps X]
     [SMul K X] [LawfulModuleOps K X] : Module K X where
   one_smul := LawfulModuleOps.one_smul
@@ -40,5 +42,7 @@ instance (priority := 50) instModuleOfOps {K : Type u} {X : Type v}
 example {K : Type u} {X : Type v} [instK : CommSemiring K] [instX : AddCommMonoid X]
     [inst : Module K X] : (instModuleOfOps : Module K X) = inst :=
   rfl
+
+end Bridge
 
 end NumLean

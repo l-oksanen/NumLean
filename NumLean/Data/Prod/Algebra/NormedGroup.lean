@@ -25,12 +25,12 @@ instance {A B : Type _} [NormedGroupOps ℝ A] [NormedGroupOps ℝ B] :
   rnorm x := max (RNorm.rnorm (R := ℝ) x.1) (RNorm.rnorm (R := ℝ) x.2)
 
 example {A B : Type _} [NormedAddCommGroup A] [NormedAddCommGroup B] :
-    (instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup (A × B)) =
+    (Bridge.instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup (A × B)) =
       Prod.normedAddCommGroup :=
   rfl
 
 example {A B : Type _} [NormedCommGroup A] [NormedCommGroup B] :
-    (instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup (A × B)) =
+    (Bridge.instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup (A × B)) =
       Prod.normedCommGroup :=
   rfl
 

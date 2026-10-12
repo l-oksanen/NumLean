@@ -23,6 +23,7 @@ class RealModelOps (R : Type) (Rs : outParam (Nat → Type)) extends
 class LawfulDataRealModelOps (R : Type) {Rs : outParam (Nat → Type)} [RealModelOps R Rs] extends
     LawfulDataROps R
 
+open scoped Bridge in
 class LawfulRealModelOps (R : Type) {Rs : outParam (Nat → Type)}
     [RealModelOps R Rs] [LawfulDataRealModelOps R] : Prop extends
     LawfulROps R,
@@ -39,15 +40,19 @@ variable {R Rs} [RealModelOps R Rs] [LawfulRealModel R]
 -- todo: move NatCast and IntCast to some *Ops
 example : AddGroupOps (Tensor R (Fin 10)) := by infer_instance
 
+open scoped Bridge in
 @[reducible]
 def hhihi : AddGroup (Tensor R (Fin 10 × Fin 10)) := by infer_instance
 
 example : SMul R (Tensor R (Fin 10)) := by infer_instance
 
+open scoped Bridge in
 noncomputable
 example : NormedAddCommGroup (Tensor R (Fin 10)) := by infer_instance
+open scoped Bridge in
 noncomputable
 example : NormedSpace R (Tensor R (Fin 10)) := by infer_instance
 
+open scoped Bridge in
 noncomputable
 example {R Rs} [RealModelOps R Rs] [LawfulRealModel R] : NormedAddCommGroup R := by infer_instance

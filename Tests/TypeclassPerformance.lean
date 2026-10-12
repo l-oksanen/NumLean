@@ -204,10 +204,12 @@ example : One R := inferInstance
 set_option maxHeartbeats 1800 in
 example : SMul R R := inferInstance
 
+open scoped Bridge in
 set_option maxHeartbeats 10000 in
 noncomputable
 example : NormedSpace R (Tensor R (Fin 10)) := inferInstance
 
+open scoped Bridge in
 set_option maxHeartbeats 3000 in
 noncomputable
 example : NormedAddGroup (Tensor R (Fin 10)) := inferInstance

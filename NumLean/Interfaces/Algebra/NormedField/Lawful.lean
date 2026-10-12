@@ -7,12 +7,6 @@ public import NumLean.Interfaces.Algebra.NormedField.Basic
 namespace NumLean
 
 @[hierarchy_graph]
-instance (priority := 30) instNormedFieldOfOps {R K} [NormedFieldOps R K]
-    [LawfulDataNormedFieldOps K] [LawfulNormedFieldOps K] : NormedField K where
-  dist_eq := LawfulNormedFieldOps.dist_eq
-  norm_mul := LawfulNormedFieldOps.norm_mul
-
-@[hierarchy_graph]
 instance (priority := 50) instNormedFieldOpsOfNormedField {K : Type v}
     [inst : NormedField K] : NormedFieldOps ℝ K where
   rnorm x := ‖x‖
@@ -70,8 +64,19 @@ instance (priority := 50) instLawfulNormedFieldOpsOfNormedField {K : Type v}
   dist_eq := inst.dist_eq
   norm_mul := inst.norm_mul
 
+namespace Bridge
+
+open Interfaces.Algebra
+
+@[hierarchy_graph]
+scoped instance (priority := 30) instNormedFieldOfOps {R K} [NormedFieldOps R K]
+    [LawfulDataNormedFieldOps K] [LawfulNormedFieldOps K] : NormedField K where
+  dist_eq := LawfulNormedFieldOps.dist_eq
+  norm_mul := LawfulNormedFieldOps.norm_mul
+
 example {K : Type v} [inst : NormedField K] :
     (instNormedFieldOfOps (R := ℝ) : NormedField K) = inst :=
   rfl
 
+end Bridge
 end NumLean
