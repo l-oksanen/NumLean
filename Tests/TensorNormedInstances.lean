@@ -67,8 +67,26 @@ example : CompleteSpace (ℝ^[I]) := inferInstance
 
 example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
 
-noncomputable example : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin nI) :=
+-- `Tensor.euclideanEquiv` itself is a computable `def`; instantiations at `ℝ` are `noncomputable`
+-- only because Mathlib's `Real.instRCLike` is.
+noncomputable example : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin nI) := Tensor.euclideanEquiv
+
+noncomputable def euclideanEquivReal : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin nI) :=
   Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I)
+
+/-- SciLeanReborn's use: completeness transported along `euclideanEquiv`, against the instance. -/
+example : CompleteSpace (ℝ^[I]) :=
+  (Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I)).toIsometryEquiv.completeSpace
+
+example : (inferInstance : CompleteSpace (ℝ^[I])) =
+    (Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I)).toIsometryEquiv.completeSpace := rfl
+
+example (x : ℝ^[I]) (i : Fin nI) :
+    Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x i = x[IndexType.fromFin (I := I) i] := rfl
+
+example (x : ℝ^[I]) (i : I) :
+    Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x (IndexType.toFin i) = x[i] := by
+  simp [Tensor.euclideanEquiv, Tensor.toEuclidean, IndexType.fromFin_toFin]
 
 example : (inferInstance : NormedAddCommGroup (ℝ^[I])).toAddCommGroup =
     (inferInstance : AddCommGroup (ℝ^[I])) := by

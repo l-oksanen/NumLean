@@ -144,7 +144,13 @@ locally. Verified 2026-10-12 in a LeanFE scratch worktree with `trace.Meta.synth
   `inferInstance`. Lost: Mathlib normed structure on `Tensor X I` for non-real `K` (e.g. `ℂ^[I]`;
   `dot` is bilinear, not sesquilinear, so it cannot be a complex inner product); the
   `euclideanEquiv_mat/vecMatMul` lemmas became `toEuclidean_*` over `[CommRing R]`.
-  `TypeclassPerformance` normed section now uses the ops hypotheses. *For A5:* the test file's
+  `TypeclassPerformance` normed section now uses the ops hypotheses. *Update 2026-10-12:*
+  euclideanEquiv & co. are in `[RCLike K]` style, owner request 2026-10-12 (`section NormedX`:
+  `[RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X] [TensorRingOps Ks K]
+  [LawfulTensorRingOps Ks K] [LawfulAddGroupOps X Ks] [LawfulInner X Ks]`, `Tensor X I` side via
+  `instInnerProductSpaceRCLike`; `euclideanEquiv` is a computable `def` again, `LawfulSMul` found
+  by search through `LawfulAddGroupOps`, no diamond; `norm_eq_sqrt_sum` via `inner_eq_sum_inner`).
+  *For A5:* the test file's
   two instances are exactly what `Data/Scalars/Real/RealModel.lean` needs; generic
   `[LawfulRealModel R]` code no longer needs the Bridge scope for `NormedAddCommGroup`/
   `CompleteSpace` of `R^[I]` (Module/`NormedSpace R` still go through `CommRing R`/bridge terms).

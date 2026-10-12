@@ -696,37 +696,23 @@ def fromEuclidean [Zero X] (x : EuclideanSpace X (Fin nI)) : Tensor X I :=
 
 section NormedX
 
-/-! ### `‖x‖ = √(∑ ‖xᵢ‖²)` and the Euclidean picture, for `X` with a compatible inner product -/
+/-! ### `‖x‖ = √(∑ ‖xᵢ‖²)` and the Euclidean picture, for `X` with a compatible Mathlib inner
+product (`Tensor X I` carries `instInnerProductSpaceRCLike`) -/
 
-variable [ROps K] [LawfulDataROps K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+variable [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
+  [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+  [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks] [HasFlatRepr.LawfulInner X Ks]
 
-local notation "ρ" => LawfulDataRNorm.requiv (E := K)
-
--- `RCLike K` is `inferRCLike K` (Mathlib's `RCLike ℝ` at `ℝ`, at instance transparency); it cannot be
--- a local instance (`RCLike`'s argument is a `semiOutParam`), so it is passed explicitly.
-variable [NormedAddCommGroup X] [instX : @InnerProductSpace K X (inferRCLike K) _]
-  [@HasFlatRepr.LawfulInner X Ks K nX _ _ (inferRCLike K) _]
-
+omit [HasFlatRepr.LawfulAddGroupOps X Ks] in
 theorem norm_eq_sqrt_sum (xs : Tensor X I) : ‖xs‖ = Real.sqrt (∑ i : I, ‖xs[i]‖^2) := by
-  rw [← norm_flatReal xs, EuclideanSpace.norm_eq, sum_fin_flat (I := I)]
+  rw [← Real.sqrt_sq (norm_nonneg xs), @norm_sq_eq_re_inner K, inner_eq_sum_inner, map_sum]
   congr 1
-  apply Fintype.sum_congr
-  intro i
-  rw [@norm_getElem_sq_eq_sum_getComp X I Ks K nX nI _ _ _ _ (inferRCLike K) _ _ _ xs i]
-  apply Fintype.sum_congr
-  intro j
-  change _ = (ρ (RNorm.rnorm _)) ^ 2
-  rw [requiv_rnorm_scalar, sq_abs, Real.norm_eq_abs, sq_abs]
-  rfl
+  refine Finset.sum_congr rfl fun i _ => ?_
+  exact (@norm_sq_eq_re_inner K _ _ _ _ xs[i]).symm
 
 open IndexType in
 /-- `Tensor X I` is the Euclidean space `ℓ²(Fin nI, X)`. -/
-noncomputable def euclideanEquiv [HasFlatRepr.LawfulAdd X Ks]
-    [@HasFlatRepr.LawfulSMul K X Ks K nX _ _
-      instX.toModule.toDistribMulAction.toMulAction.toSMul _] :
-    letI := inferRCLike K; Tensor X I ≃ₗᵢ[K] EuclideanSpace X (Fin nI) :=
-  letI := inferRCLike K
-  {
+def euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X (Fin nI) where
   toFun := toEuclidean (X := X) (I := I) (Ks := Ks)
   invFun := fromEuclidean (X := X) (I := I) (Ks := Ks)
   left_inv := by
@@ -740,7 +726,7 @@ noncomputable def euclideanEquiv [HasFlatRepr.LawfulAdd X Ks]
   map_add' := by
     intro x y
     ext i
-    simp [toEuclidean]
+    simp [toEuclidean, getElem_add]
   map_smul' := by
     intro k x
     ext i
@@ -759,25 +745,21 @@ noncomputable def euclideanEquiv [HasFlatRepr.LawfulAdd X Ks]
               ‖(toEuclidean (X := X) (I := I) (Ks := Ks) x).ofLp i‖ ^
                 (2 : ENNReal).toReal) ^
               (1 / (2 : ENNReal).toReal) := hnorm
-      _ = (∑ i : Fin nI,
-            ‖(@getElem (Tensor X I) I X (fun _ _ => True) _ x (fromFin i) True.intro)‖ ^ 2) ^
-              (1 / 2 : ℝ) := by
+      _ = (∑ i : Fin nI, ‖x[fromFin (I := I) i]‖ ^ 2) ^ (1 / 2 : ℝ) := by
         simp [toEuclidean]
       _ = √(∑ i : I, ‖x[i]‖ ^ 2) := by
         rw [Real.sqrt_eq_rpow]
         congr 1
-        exact Equiv.sum_comp (IndexType.equivFin (I := I)).symm (fun i : I => ‖x[i]‖ ^ 2) }
+        exact Equiv.sum_comp (IndexType.equivFin (I := I)).symm (fun i : I => ‖x[i]‖ ^ 2)
 
-theorem dist_getElem_le_dist [HasFlatRepr.LawfulSub X Ks]
-    (i : I) (xs ys : Tensor X I) : dist xs[i] ys[i] ≤ dist xs ys := by
+theorem dist_getElem_le_dist (i : I) (xs ys : Tensor X I) : dist xs[i] ys[i] ≤ dist xs ys := by
   classical
   rw [dist_eq_norm, dist_eq_norm, norm_eq_sqrt_sum]
   simp only [getElem_sub]
   exact Real.le_sqrt_of_sq_le <|
     Finset.single_le_sum (fun j _ ↦ sq_nonneg ‖xs[j] - ys[j]‖) (Finset.mem_univ i)
 
-theorem continuous_getElem [HasFlatRepr.LawfulSub X Ks]
-    (i : I) : Continuous fun xs : Tensor X I ↦ xs[i] := by
+theorem continuous_getElem (i : I) : Continuous fun xs : Tensor X I ↦ xs[i] := by
   rw [Metric.continuous_iff]
   intro xs ε hε
   refine ⟨ε, hε, ?_⟩
