@@ -27,8 +27,13 @@ instance : UntypedIndex (Fin n) Nat (· < n) where
 instance [UntypedIndex I I' idom] [UntypedIndex J J' jdom] :
     UntypedIndex (I × J) (I' × J') (fun ij => idom ij.1 ∧ jdom ij.2) where
   equiv := {
-    toFun := fun ⟨i,j⟩ => ⟨(equiv i, equiv j), by exact ⟨dom_equiv i, dom_equiv j⟩⟩
-    invFun := fun ⟨(i,j),h⟩ => (equiv.symm ⟨i, h.1⟩, equiv.symm ⟨j, h.2⟩)
-    left_inv := by intro; simp
-    right_inv := by intro; simp
+    -- `toFun`/`invFun` projections rather than `equiv.symm`, so compiled code does not build
+    -- `Equiv` structures and closures on every access
+    toFun := fun ⟨i,j⟩ => ⟨(equiv.toFun i, equiv.toFun j), by exact ⟨dom_equiv i, dom_equiv j⟩⟩
+    invFun := fun ⟨(i,j),h⟩ => (equiv.invFun ⟨i, h.1⟩, equiv.invFun ⟨j, h.2⟩)
+    left_inv := by intro; exact Prod.ext (equiv.left_inv _) (equiv.left_inv _)
+    right_inv := by
+      rintro ⟨⟨i, j⟩, h⟩
+      exact Subtype.ext (Prod.ext (congrArg Subtype.val (equiv.right_inv ⟨i, h.1⟩))
+        (congrArg Subtype.val (equiv.right_inv ⟨j, h.2⟩)))
   }

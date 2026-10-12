@@ -110,6 +110,11 @@ instance : ROps Float where
   floor x := (Float.floor x).toInt64.toInt
   ceil x := (Float.ceil x).toInt64.toInt
   round x := (Float.round x).toInt64.toInt
+  acos := Float.acos
+  atan := Float.atan
+  atan2 := Float.atan2
+  -- correctly rounded binary64 value of π, bits `0x400921FB54442D18` (core has no `Float.pi`)
+  pi := 3.141592653589793
 
 instance : Axpy Float Float where
   axpy a x y := a * x + y

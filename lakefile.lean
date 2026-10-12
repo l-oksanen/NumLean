@@ -59,6 +59,16 @@ lean_exe complex64GemvBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe prodIndexBenchmark where
+  root := `Benchmarks.ProdIndexBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
+lean_exe scalarCompareBenchmark where
+  root := `Benchmarks.ScalarCompareBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe forAllBenchmark where
   root := `Benchmarks.ForAllBenchmark
   supportInterpreter := true
