@@ -427,7 +427,7 @@ private theorem rowMajorCast_mem_toFin {I J m n} [IndexType I m] [IndexType J n]
       (rowMajorCast m n).rangeNat := by
   have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
       (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    simp [toFin, IndexType.toFin_fromFin]
   have hmem : (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) ∈
       (rowMajorCast m n).rangeNat := ⟨⟨h(i.1, j.1), by simp [i.2, j.2]⟩, by
     simp [rowMajorCast, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.rowMajorMap,
@@ -454,7 +454,7 @@ private theorem rowMajorCast_rangeNatInv_toFin {I J m n} [IndexType I m] [IndexT
   apply HTuple.toScalar_injective
   have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
       (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val]
+    simp [toFin, IndexType.toFin_fromFin]
   have hlhs := (rowMajorCast m n).eval_rangeNatInv
     ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem
   have hrhs : (((rowMajorCast m n) (h(i.1, j.1)) : HTuple Nat .leaf).toScalar) =
@@ -523,7 +523,7 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
   simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
     offset, mul_one, IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap,
     FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
-    HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+    HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin,
     FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
@@ -548,7 +548,7 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
     offset, mul_one, IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
     FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
-    HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin, finProdFinEquiv_apply_val,
+    HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin,
     FinHTuple.equivFin, FinHTuple.leafEquiv]
   rw [mul_comm]
   rfl
