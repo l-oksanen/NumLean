@@ -97,6 +97,25 @@ instance : ROps Float32 where
   atan2 := Float32.atan2
   -- correctly rounded binary32 value of π, bits `0x40490FDB`
   pi := 3.1415927
+  tan := Float32.tan
+  sinh := Float32.sinh
+  cosh := Float32.cosh
+  tanh := Float32.tanh
+  asinh := Float32.asinh
+  acosh := Float32.acosh
+  atanh := Float32.atanh
+  exp2 := Float32.exp2
+  log2 := Float32.log2
+  log10 := Float32.log10
+  cbrt := Float32.cbrt
+  abs := Float32.abs
+  -- NaN-propagating (IEEE 754-2019 `maximum`/`minimum`); core's `Max Float32` is `maxOfLe`, which
+  -- returns the first operand whenever the comparison fails, so `max NaN 1 = NaN` but `max 1 NaN = 1`
+  max x y := if y.isNaN then y else if x < y then y else x
+  min x y := if y.isNaN then y else if y < x then y else x
+  isNaN := Float32.isNaN
+  isFinite := Float32.isFinite
+  isInf := Float32.isInf
 
 instance : Axpy Float32 Float32 where
   axpy a x y := a * x + y

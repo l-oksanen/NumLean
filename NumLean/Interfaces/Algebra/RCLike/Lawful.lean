@@ -235,6 +235,23 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
   atan := Real.arctan
   atan2 := realAtan2
   pi := Real.pi
+  tan := Real.tan
+  sinh := Real.sinh
+  cosh := Real.cosh
+  tanh := Real.tanh
+  asinh := Real.arsinh
+  acosh := Real.arcosh
+  atanh := Real.artanh
+  exp2 x := (2 : ℝ) ^ x
+  log2 := Real.logb 2
+  log10 := Real.logb 10
+  cbrt := realCbrt
+  abs x := |x|
+  max := Max.max
+  min := Min.min
+  isNaN _ := false
+  isFinite _ := true
+  isInf _ := false
 
 noncomputable instance (priority := 50) instLawfulDataROpsOfRCLikeReal :
     LawfulDataROps ℝ where
@@ -280,6 +297,23 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   atan_eq_ofReal _ := rfl
   atan2_eq_ofReal _ _ := rfl
   pi_eq_ofReal := rfl
+  tan_eq_ofReal _ := rfl
+  sinh_eq_ofReal _ := rfl
+  cosh_eq_ofReal _ := rfl
+  tanh_eq_ofReal _ := rfl
+  asinh_eq_ofReal _ := rfl
+  acosh_eq_ofReal _ := rfl
+  atanh_eq_ofReal _ := rfl
+  exp2_eq_ofReal _ := rfl
+  log2_eq_ofReal _ := rfl
+  log10_eq_ofReal _ := rfl
+  cbrt_eq_ofReal _ := rfl
+  toReal_abs _ := rfl
+  toReal_max _ _ := rfl
+  toReal_min _ _ := rfl
+  isNaN_eq_false _ := rfl
+  isFinite_eq_true _ := rfl
+  isInf_eq_false _ := rfl
 
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) :=
   rfl

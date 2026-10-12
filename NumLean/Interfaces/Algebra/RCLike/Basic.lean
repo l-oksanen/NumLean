@@ -7,6 +7,10 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Arctan
+public import Mathlib.Analysis.SpecialFunctions.Arsinh
+public import Mathlib.Analysis.SpecialFunctions.Arcosh
+public import Mathlib.Analysis.SpecialFunctions.Artanh
+public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import NumLean.Interfaces.Algebra.NormedAlgebra
 
 @[expose] public section
@@ -159,6 +163,12 @@ noncomputable def realAtan2 (y x : ℝ) : ℝ :=
   else if y < 0 then -(Real.pi / 2)
   else 0
 
+/-- The real cube root, odd and total: `realCbrt x = sign x * |x| ^ (1/3)` (`Real.rpow` alone is
+not the cube root for negative arguments). It is the value that `LawfulROps.cbrt_eq_ofReal`
+prescribes; Mathlib has no `Real.cbrt`. -/
+noncomputable def realCbrt (x : ℝ) : ℝ :=
+  if x < 0 then -((-x) ^ (1 / 3 : ℝ)) else x ^ (1 / 3 : ℝ)
+
 @[hierarchy_graph algebra_ops]
 class ROps (R : Type u) extends RCOps R R where
   -- decLL : DecidableLT R
@@ -183,6 +193,47 @@ class ROps (R : Type u) extends RCOps R R where
   atan2 : R → R → R
   /-- The constant `π` (the correctly rounded value for floating point types). -/
   pi : R
+  -- trigonometric and hyperbolic functions
+  /-- Tangent (`Real.tan`; `tan`/`tanf` for floats). -/
+  tan : R → R
+  /-- Hyperbolic sine (`Real.sinh`). -/
+  sinh : R → R
+  /-- Hyperbolic cosine (`Real.cosh`). -/
+  cosh : R → R
+  /-- Hyperbolic tangent (`Real.tanh`). -/
+  tanh : R → R
+  /-- Inverse hyperbolic sine (`Real.arsinh`). -/
+  asinh : R → R
+  /-- Inverse hyperbolic cosine, values in `[0, ∞)` on the domain `[1, ∞)` (`Real.arcosh`;
+  floats give NaN below `1`, `Real.arcosh` some junk value). -/
+  acosh : R → R
+  /-- Inverse hyperbolic tangent on `(-1, 1)` (`Real.artanh`, which is `0` outside `(-1, 1)`;
+  floats give `±∞` at `±1` and NaN beyond). -/
+  atanh : R → R
+  -- exponentials, logarithms and roots in other bases
+  /-- `2 ^ x` (`Real.rpow`; `exp2`/`exp2f` for floats). -/
+  exp2 : R → R
+  /-- Base-2 logarithm (`Real.logb 2`). -/
+  log2 : R → R
+  /-- Base-10 logarithm (`Real.logb 10`). -/
+  log10 : R → R
+  /-- Real cube root, defined for negative arguments too (`NumLean.realCbrt`). -/
+  cbrt : R → R
+  -- absolute value, max, min
+  /-- Absolute value (`|·|`; `fabs` for floats). -/
+  abs : R → R
+  /-- Maximum. On floats NaN propagates: `max x y` is NaN if `x` or `y` is (IEEE 754-2019
+  `maximum`, not C's `fmax`); signed zeros are not ordered (`max (-0) 0` is either zero). -/
+  max : R → R → R
+  /-- Minimum, NaN-propagating on floats like `max`. -/
+  min : R → R → R
+  -- floating point classification; constant (`false`, `true`, `false`) on exact models like `ℝ`
+  /-- Is `x` a NaN? Lets generic code detect divergence without the `x != x` trick. -/
+  isNaN : R → Bool
+  /-- Is `x` neither infinite nor NaN? -/
+  isFinite : R → Bool
+  /-- Is `x` `+∞` or `-∞`? -/
+  isInf : R → Bool
 
 attribute [instance 200] ROps.toRCOps
 
@@ -253,6 +304,26 @@ class LawfulROps (R : Type u) [ROps R] [LawfulDataROps R] : Prop extends
   atan2_eq_ofReal : ∀ y x : R,
     ROps.atan2 y x = ROps.ofReal (realAtan2 (ROps.toReal y) (ROps.toReal x))
   pi_eq_ofReal : ROps.pi (R := R) = ROps.ofReal Real.pi
+  tan_eq_ofReal : ∀ x : R, ROps.tan x = ROps.ofReal (Real.tan (ROps.toReal x))
+  sinh_eq_ofReal : ∀ x : R, ROps.sinh x = ROps.ofReal (Real.sinh (ROps.toReal x))
+  cosh_eq_ofReal : ∀ x : R, ROps.cosh x = ROps.ofReal (Real.cosh (ROps.toReal x))
+  tanh_eq_ofReal : ∀ x : R, ROps.tanh x = ROps.ofReal (Real.tanh (ROps.toReal x))
+  asinh_eq_ofReal : ∀ x : R, ROps.asinh x = ROps.ofReal (Real.arsinh (ROps.toReal x))
+  acosh_eq_ofReal : ∀ x : R, ROps.acosh x = ROps.ofReal (Real.arcosh (ROps.toReal x))
+  atanh_eq_ofReal : ∀ x : R, ROps.atanh x = ROps.ofReal (Real.artanh (ROps.toReal x))
+  exp2_eq_ofReal : ∀ x : R, ROps.exp2 x = ROps.ofReal ((2 : ℝ) ^ ROps.toReal x)
+  log2_eq_ofReal : ∀ x : R, ROps.log2 x = ROps.ofReal (Real.logb 2 (ROps.toReal x))
+  log10_eq_ofReal : ∀ x : R, ROps.log10 x = ROps.ofReal (Real.logb 10 (ROps.toReal x))
+  /-- Total law through `realCbrt` (odd cube root). -/
+  cbrt_eq_ofReal : ∀ x : R, ROps.cbrt x = ROps.ofReal (realCbrt (ROps.toReal x))
+  toReal_abs : ∀ x : R, ROps.toReal (ROps.abs x) = |ROps.toReal x|
+  toReal_max : ∀ x y : R,
+    ROps.toReal (ROps.max x y) = Max.max (ROps.toReal x) (ROps.toReal y)
+  toReal_min : ∀ x y : R,
+    ROps.toReal (ROps.min x y) = Min.min (ROps.toReal x) (ROps.toReal y)
+  isNaN_eq_false : ∀ x : R, ROps.isNaN x = false
+  isFinite_eq_true : ∀ x : R, ROps.isFinite x = true
+  isInf_eq_false : ∀ x : R, ROps.isInf x = false
 
 /-- A scalar `K` over the real scalar `R` reads the values in `R` (its norm, `re`, `im`) through
 `R`'s own identification with `ℝ`. Needed whenever `R`'s operations (e.g. `ROps.sqrt`) act on
@@ -296,5 +367,34 @@ theorem of_neg_of_neg {y x : ℝ} (hx : x < 0) (hy : y < 0) :
   simp [realAtan2, hx, hx.not_gt, hy.not_ge]
 
 end realAtan2
+
+namespace realCbrt
+
+theorem of_nonneg {x : ℝ} (hx : 0 ≤ x) : realCbrt x = x ^ (1 / 3 : ℝ) := by
+  simp [realCbrt, hx.not_gt]
+
+theorem of_neg {x : ℝ} (hx : x < 0) : realCbrt x = -((-x) ^ (1 / 3 : ℝ)) := by
+  simp [realCbrt, hx]
+
+theorem pow_three (x : ℝ) : realCbrt x ^ 3 = x := by
+  have h : ∀ y : ℝ, 0 ≤ y → (y ^ (1 / 3 : ℝ)) ^ 3 = y := fun y hy => by
+    rw [← Real.rpow_mul_natCast hy]
+    norm_num
+  by_cases hx : x < 0
+  · rw [of_neg hx, neg_pow, h _ (by linarith)]
+    ring
+  · exact (of_nonneg (not_lt.mp hx)).symm ▸ h x (not_lt.mp hx)
+
+theorem pow_three_cbrt (x : ℝ) : realCbrt (x ^ 3) = x := by
+  have h : ∀ y : ℝ, 0 ≤ y → (y ^ 3) ^ (1 / 3 : ℝ) = y := fun y hy => by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul hy]
+    norm_num
+  by_cases hx : x < 0
+  · have : x ^ 3 < 0 := Odd.pow_neg (by decide) hx
+    rw [of_neg this, ← Odd.neg_pow (by decide), h (-x) (by linarith), neg_neg]
+  · have hx' := not_lt.mp hx
+    rw [of_nonneg (pow_nonneg hx' 3), h x hx']
+
+end realCbrt
 
 end NumLean

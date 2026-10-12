@@ -38,6 +38,7 @@ public import Tests.Lookup
 public import Tests.MachinePrec
 public import Tests.RankZeroKernels
 public import Tests.RankZeroTensor
+public import Tests.RealFunctions
 public import Tests.RealModel
 public import Tests.Ragged
 public import Tests.RNormBridge
@@ -63,6 +64,7 @@ def main : IO Unit := do
   NumLean.Tests.Axpy.run
   NumLean.Tests.FloatLiterals.run
   NumLean.Tests.InverseTrig.run
+  NumLean.Tests.RealFunctions.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.ScalarArrays.run
