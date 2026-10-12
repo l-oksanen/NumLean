@@ -113,6 +113,41 @@ locally. Verified 2026-10-12 in a LeanFE scratch worktree with `trace.Meta.synth
   `CompleteSpace (Tensor ℝ I)` (gap N15, from `euclideanEquiv`). Keep `norm_eq_sqrt_sum`,
   `euclideanEquiv` and everything downstream of them working (they become lemmas about the new
   definitions). `rfl` tests of rule 6.
+  *A3 done 2026-10-12:* Chain: `Inner K (Tensor X I)` = `instInnerTensor` (`dot`, `VMul.lean`) →
+  `rnorm x := ROps.sqrt (inner K x x)` (`Ops.lean`) → `LawfulDataNormedAddGroupOps` (`requiv` of
+  `K`) + `LawfulNormedAddGroupOps` → `instNormedAddCommGroup := Bridge.instNormedAddCommGroupOfOps`
+  → `instNormedSpace : @NormedSpace K _ Bridge.instNormedFieldOfOps _` (module =
+  `Bridge.instModuleOfOps`) → `instInnerProductSpace : @InnerProductSpace K _ (inferRCLike K) _`
+  (`toInner := instInnerTensor`); `instCompleteSpace` generic (N15) via
+  `flatRealIsometryEquiv : Tensor X I ≃ᵢ EuclideanSpace ℝ (Fin (nI*nX))`. Formulas are lemmas
+  through `flatReal x k = requiv x.data[k]`: `requiv_inner`, `requiv_rnorm`, `norm_flatReal`,
+  `norm_eq_sqrt_sum`; `euclideanEquiv`/`dist_getElem_le_dist`/`continuous_getElem` kept (X with
+  `@InnerProductSpace K X (inferRCLike K) _` + `LawfulInner`; `euclideanEquiv`'s type is
+  `letI := inferRCLike K; … ≃ₗᵢ[K] …`). Hypothesis style: `[ROps K] [LawfulDataROps K]
+  [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]`, **nothing on `X`**; the
+  algebra laws (`instLawful{AddMonoid,AddGroup,Module}Ops`, `instAddMonoid`, `instAddCommGroup`)
+  are X-free too and need only `[RingOps K] [LawfulRingOps K]`; `instModule` keeps `[CommRing K]`.
+  Wrinkle (a) removed at the root: `LawfulTensorRingOps` now takes `[RingOps K]` (its laws only
+  use ops), the `Vector` instance needs only `[RingOps K]`, `LawfulRealModelOps` no longer needs
+  `open scoped Bridge`. Wrinkle (b): Mathlib's view of `K` is a bridge *term* in the instance
+  type (`Bridge.instNormedFieldOfOps`, `inferRCLike K`), not an `[RCLike K]` hypothesis (that
+  would give two `RingOps K`); TC unifies these terms with `ℝ`'s instances, which needed
+  `inferRCLike`'s ℝ-action written via `requiv.invFun` (`Equiv.symm` is not reducible). `RCLike`
+  has a `semiOutParam`, so `inferRCLike` cannot be a local instance. Tests
+  (`Tests/TensorNormedInstances.lean`, no `open scoped Bridge`): generic `K` `inner = dot`,
+  `‖x‖ = requiv (rnorm x)`, `dist x y = ‖x - y‖`, `toAddCommGroup = instAddCommGroup` by `rfl`;
+  at `ℝ` (global instances alone, and again with a scoped `RealModelOps ℝ (Vector ℝ)` +
+  `LawfulRealModel ℝ := {}`, which elaborate) `inner ℝ x y = x.dot y`, `‖x‖ = √(x.dot x)`,
+  `toAddCommGroup`, `toModule`, `toInner`, `InnerProductSpace.toNormedSpace` all at
+  `with_reducible_and_instances rfl`; `NormedSpace`/`InnerProductSpace`/`CompleteSpace ℝ^[I]`,
+  `LawfulTensorRingOps (Vector ℝ) ℝ` and generic-`RealModel` `NormedAddCommGroup R^[I]` by
+  `inferInstance`. Lost: Mathlib normed structure on `Tensor X I` for non-real `K` (e.g. `ℂ^[I]`;
+  `dot` is bilinear, not sesquilinear, so it cannot be a complex inner product); the
+  `euclideanEquiv_mat/vecMatMul` lemmas became `toEuclidean_*` over `[CommRing R]`.
+  `TypeclassPerformance` normed section now uses the ops hypotheses. *For A5:* the test file's
+  two instances are exactly what `Data/Scalars/Real/RealModel.lean` needs; generic
+  `[LawfulRealModel R]` code no longer needs the Bridge scope for `NormedAddCommGroup`/
+  `CompleteSpace` of `R^[I]` (Module/`NormedSpace R` still go through `CommRing R`/bridge terms).
 - **A4 `Axpy`** (rule 5): new file `Interfaces/Algebra/Axpy.lean` (+ `Lawful`), instances in
   `Data/Scalars/*/Algebra.lean`, `Data/Tensor/Algebra/Ops.lean` (tensorAxpy with `Layout.id`, same
   pattern as `instAdd`), `Data/Prod/Algebra/Group.lean`; `LawfulAxpy` proofs; export from `NumLean`.
