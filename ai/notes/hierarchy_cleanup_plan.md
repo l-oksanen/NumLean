@@ -87,6 +87,25 @@ locally. Verified 2026-10-12 in a LeanFE scratch worktree with `trace.Meta.synth
   scoped bridge builds `NormedAddCommGroup E` with `norm x := requiv (rnorm x)`. Check that
   `ℝ`'s instances still type-check (`requiv := Equiv.refl ℝ`, `rnorm x := ‖x‖`) and add the
   reducibility test of rule 6.
+  *A2 done 2026-10-12:* `LawfulDataRNorm` = `requiv` only (`LawfulDataRCOps.completeSpace` gone
+  too). Laws on `requiv (rnorm x)`: `LawfulNormedAddGroupOps`/`LawfulNormedRingOps`/
+  `LawfulNormedFieldOps` get `rnorm_zero`, `rnorm_neg`, `rnorm_add_le`, `eq_zero_of_rnorm_eq_zero`
+  (+ `rnorm_mul_le` ring, `rnorm_mul` field); `LawfulNormedGroupOps` `rnorm_one'`, `rnorm_inv'`,
+  `rnorm_mul_le'`, `eq_one_of_rnorm_eq_zero'`; `LawfulNormedAlgebraOps.rnorm_smul_le`;
+  `LawfulRCOps.lt_rnorm_lt`, `rnorm_sq_eq_def`, `complete` (Cauchy sequences, was the
+  `CompleteSpace` data field); `LawfulROps.rnorm_ofReal`. Monoid variants: no norm laws (none
+  bridged). Bridges: `norm x := requiv (rnorm x)`, `toMetricSpace := Bridge.metricSpaceOfRNorm …`
+  with `dist x y := requiv (rnorm (x - y))` (`x / y` multiplicatively) — `ℝ`'s convention, not
+  Mathlib's `-x + y` constructors, so on `ℝ` the bridged `NormedAddCommGroup`/`NormedCommRing`/
+  `NormedField`/`DenselyNormedField`/`rclikeOfRCOps ℝ` equal Mathlib's **at
+  `with_reducible_and_instances`** (needs the literal `requiv := ⟨fun x => x, fun x => x, …⟩`; with
+  `Equiv.refl` only default-transparency `rfl` held). `Tests/RNormBridge.lean`. For an arbitrary
+  Mathlib type the metric is no longer defeq (only `.toNorm` and the algebra round-trip by `rfl`):
+  generic `= inst` tests were weakened accordingly (incl. `Prod`, `NormedAlgebra`, `rclikeOfRCOps K`).
+  *For A3:* the `Tensor` `NormedAddCommGroup` (`Data/Tensor/Algebra/Lawful.lean`, `-- A3:` comment)
+  is untouched independent data; its rebuilt metric will be `‖x - y‖`, so `PiLp`-style `dist`
+  lemmas become propositional. `norm_eq_requiv_rnorm` (Mathlib groups) and
+  `norm_eq_requiv_rnorm_of_rclike` are the `rfl` theorems replacing `rnorm_eq_norm`.
 - **A3 `Tensor` Mathlib instances from the ops** (rule 3), in `Data/Tensor/Algebra/Lawful.lean`
   and `Ops.lean`/`VMul.lean`: single `Inner`, `rnorm` from it, `LawfulNormedAddGroupOps (Tensor X I)`
   (triangle inequality via the sum formula and `PiLp`, as the current proof does), then
