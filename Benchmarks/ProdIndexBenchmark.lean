@@ -23,6 +23,14 @@ def sumTensor (m n : Nat) (x : Tensor Float (Fin m × Fin n)) (bias : Float) : F
       acc := acc + x[((⟨i, hi.2.1⟩ : Fin m), (⟨j, hj.2.1⟩ : Fin n))]
   return acc
 
+/-- Same sum with untyped `Nat × Nat` indices (`UntypedIndex` path). -/
+def sumTensorNat (m n : Nat) (x : Tensor Float (Fin m × Fin n)) (bias : Float) : Float := Id.run do
+  let mut acc := bias
+  for hi : i in [0:m] do
+    for hj : j in [0:n] do
+      acc := acc + x[(i, j)]'⟨hi.2.1, hj.2.1⟩
+  return acc
+
 /-- Same sum through the nested product `Fin a × (Fin b × Fin c)`. -/
 def sumTensor3 (a b c : Nat) (x : Tensor Float (Fin a × (Fin b × Fin c))) (bias : Float) :
     Float := Id.run do
@@ -81,6 +89,7 @@ def run (m n reps : Nat) : IO Unit := do
   IO.println s!"m = {m}, n = {n}, reps = {reps}"
   timeIt "flat FloatArray i*n+j      " reps (m * n) fun r => sumFlat m n flat (Float.ofNat r)
   timeIt "Tensor x[(i, j)]           " reps (m * n) fun r => sumTensor m n x (Float.ofNat r)
+  timeIt "Tensor x[(i, j)] Nat idx   " reps (m * n) fun r => sumTensorNat m n x (Float.ofNat r)
   timeIt "flat (i*b+j)*c+k           " reps (m * b * c) fun r =>
     sumFlat3 m b c flat (Float.ofNat r)
   timeIt "Tensor x[(i, j, k)] nested " reps (m * b * c) fun r =>
