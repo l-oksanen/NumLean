@@ -42,11 +42,19 @@ mathematical rather than operational. Examples include:
 
 - an equivalence with `ℝ` used to interpret a computational real type;
 - functions into `ℝ` used to state real and complex semantics;
-- topology, distance, norm, or completeness data;
 - decidable equality or other auxiliary structure needed by a mathlib class.
 
 This layer is intentionally narrow. It should contain data needed to state the laws, not a whole
-mathlib structure when smaller data is enough.
+mathlib structure when smaller data is enough. In particular no mathlib data class is a parent of a
+`LawfulData*` class: a parent would be a global instance tried on every search for that class, and
+it would be independent data tied to the operations only by a law. For norms the data layer
+(`LawfulDataRNorm`) holds only `requiv : R ≃ ℝ`; the norm laws (`rnorm_add_le`, `rnorm_neg`,
+`rnorm_mul`, completeness, …) are stated in the `Lawful*Ops` classes on `requiv (rnorm x)`, and
+mathlib's `Norm`, `MetricSpace` and `NormedAddCommGroup`/`NormedField`/… are built from it inside
+`NumLean.Bridge` with `‖x‖ := requiv (rnorm x)` and `dist x y := requiv (rnorm (x - y))` (the
+convention of mathlib's `ℝ`, so the bridges reproduce `ℝ`'s instances definitionally). The norm and
+metric are only reachable as projections of the bridged structures; there is no separate `Norm` or
+`MetricSpace` bridge.
 
 ### `Lawful*Ops`
 
