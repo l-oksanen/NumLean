@@ -32,12 +32,24 @@ example : Axpy Float (Float^[3, 4]) := inferInstance
 example : Axpy ℕ (Float^[Fin 3]) := inferInstance
 example : Axpy ℤ (Float^[Fin 3]) := inferInstance
 
--- the lawful instance for tensors over a generic ring (no `ℝ` tensor model in this branch)
+-- the lawful instance for tensors over a generic NumLean ring scalar: entry-wise on the flat data,
+-- nothing required of `X`
 example {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
     [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
-    [CommRing K] [AddMonoid X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
-    [HasFlatRepr.LawfulSMul K X Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    [RingOps K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
     LawfulAxpy K (Tensor X I) := inferInstance
+
+-- ... and over a Mathlib `CommRing` (through the Mathlib→Ops direction)
+example {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
+    [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+    [CommRing K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    LawfulAxpy K (Tensor X I) := inferInstance
+
+-- the tensor law at the `ℝ` model
+example : LawfulAxpy ℝ (ℝ^[Fin 3]) := inferInstance
+example (a : ℝ) (x y : ℝ^[Fin 3]) : Axpy.axpy a x y = a • x + y := LawfulAxpy.axpy_eq a x y
+example (a : ℝ) (x y : ℝ^[Fin 3]) : Axpy.axpy a x y = a • x + y := by simp
+example (a : ℝ) (x y : ℝ^[Fin 3]) (i : Fin 3) : (Axpy.axpy a x y)[i] = a * x[i] + y[i] := by simp
 
 -- opt-in unfused implementation
 example : @LawfulAxpy Float Float _ _ (Axpy.ofSMulAdd Float Float) :=

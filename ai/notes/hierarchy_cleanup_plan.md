@@ -151,6 +151,11 @@ locally. Verified 2026-10-12 in a LeanFE scratch worktree with `trace.Meta.synth
 - **A4 `Axpy`** (rule 5): new file `Interfaces/Algebra/Axpy.lean` (+ `Lawful`), instances in
   `Data/Scalars/*/Algebra.lean`, `Data/Tensor/Algebra/Ops.lean` (tensorAxpy with `Layout.id`, same
   pattern as `instAdd`), `Data/Prod/Algebra/Group.lean`; `LawfulAxpy` proofs; export from `NumLean`.
+  *A4 done 2026-10-12 (branch `hierarchy/axpy`, via `gaps/float-literals`):* `Axpy`/`LawfulAxpy`
+  in `Interfaces/Algebra/Axpy.lean` (no default instance; opt-in `Axpy.ofSMulAdd`); scalar, `Prod`
+  and `Tensor` instances (`instAxpy` via `tensorAxpy`, `instAxpyNat/Int`); `Tests/Axpy.lean`. At
+  integration `get_data_axpy`/`instLawfulAxpy`/`getElem_axpy` were restated in A3's `DataOps`
+  style (`[RingOps K] [LawfulRingOps K]`, proof on the flat data, nothing required of `X`).
 - **A5 ℝ model** (gap N1): `Data/Scalars/Real/RealModel.lean` with
   `noncomputable instance : RealModelOps ℝ (Vector ℝ)` and `LawfulRealModel ℝ` (all fields
   inferred, as SciLeanReborn's `Basic.lean` does), diamond `rfl` tests (`RingOps ℝ` via `ROps`
@@ -162,6 +167,9 @@ locally. Verified 2026-10-12 in a LeanFE scratch worktree with `trace.Meta.synth
   complex scalars inherit from their real part; delete the `MachinePrecision` class and its
   imports (nothing uses it); README/manual note: "compare with `machinePrec · scale`, never with
   `0` or bare `machinePrec`".
+  *A6 done 2026-10-12 (branch `hierarchy/axpy`):* field `RCOps.machinePrec`, law
+  `LawfulRCOps.machinePrec_nonneg : 0 ≤ requiv machinePrec` (A2's `requiv` style), values as above;
+  `Interfaces/MachinePrecision.lean` deleted; `Tests/MachinePrec.lean`.
 
 Gate A: `lake build NumLeanAll && lake build tests && .lake/build/bin/tests` green; the `rfl`
 tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then report to the manager
@@ -185,6 +193,9 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
   `Float.ofScientific` through the runtime's correctly rounded parser) and `OfScientific R` for
   NumLean scalars via `ROps`/`RCOps` (low priority instance so `Float`/`ℝ` keep theirs), with the
   law at `ℝ`. Tests with the 35-digit Gauss–Kronrod node that currently gives `0.0`.
+  - B3 done: correctly rounded `NumLean.Float.ofRat`/`NumLean.Float32.ofRat` behind
+    `RatCast`/`NNRatCast`, correctly rounded `IntCast`; rational casts/literals at `ℝ` through
+    `FieldOps` are Mathlib's (`rfl`); `Tests/FloatLiterals.lean` (bit-exact).
 
 ## Phase C: performance (independent of B; measured in `Benchmarks/`, compiled, as FMM did)
 
@@ -194,6 +205,9 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
 - **C2 N11/P2** product-index `IndexType (I × J)` goes through `finProdFinEquiv` at run time
   (~60 ns/access): `@[inline]` `i * n + j` / `divMod` implementation with the lawfulness proof;
   benchmark.
+  - C2 done: `IndexType (I × J)` by inline row-major arithmetic; `UntypedIndex` via
+    `equiv.invFun`; direct `IndexType` for `Sum`, `Bool`, `FinHTuple.toFin` (no `Equiv` at run
+    time); `prodIndexBenchmark`.
 - **C3 P3** native `Complex64` `tensorGemv`/`tensorGemm` kernels in `c/` (same pattern as the
   Float64 kernels), `@[extern]` bindings, equality-with-reference tests.
   - C3 done (branch `gaps/float-literals`, 2026-10-12):
@@ -227,3 +241,22 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
 
 Phase D (ports of local workarounds: N2, N5, N8, N10, N13, N19, A1–A6, D7, LeanAMR ints) is not
 part of this plan; do it when a consumer asks.
+
+## Integration (2026-10-12)
+
+`gaps/float-literals` (A4, A6, B2, B3, C1, C2, C3) merged into `hierarchy/cleanup` (A1, A2, A3,
+A5). Only textual conflict: `Data/Tensor/Algebra/Lawful.lean` (A3's rewritten `DataOps` section vs
+A4's `getElem_axpy`/`instLawfulAxpy` and the old `CommRing`-based instances). Resolved by keeping
+A3's instances and re-adding the Axpy laws in A3 style: `get_data_axpy` (flat data, `[RingOps K]`),
+`instLawfulAxpy : LawfulAxpy K (Tensor X I)` with no hypothesis on `X`, and `getElem_axpy` derived
+from it. Auto-merged and checked by hand: `RCLike/Basic.lean` (A2/A3 + `machinePrec`, B2 fields
+and laws, `realAtan2`, `asin`, C1 `@[macro_inline]`), `RCLike/Lawful.lean` (ℝ instances get
+`machinePrec := 0`, `acos/atan/atan2/pi` with `rfl` laws), `Tensor/Algebra/Ops.lean` (`instAxpy*`
+land in A3's `[RingOps K]` section), `Prod/Algebra/Group.lean`, `NumLean.lean`, `Tests.lean`,
+`lakefile.lean`, this plan (missing A4/A6/B3/C2 done notes added). `Tests/Axpy.lean`: generic
+lawful example restated over `[RingOps K]` (plus a `CommRing` variant), `LawfulAxpy ℝ (ℝ^[Fin 3])`
+and the `axpy_eq` law at `ℝ`. Status: `lake build NumLeanAll`, `lake test` (all registered tests
+run) and `lake build prodIndexBenchmark scalarCompareBenchmark complex64GemvBenchmark` green;
+acceptance greps clean (priority-30 instances all `scoped`, no `extends Norm`/`MetricSpace` under
+`Interfaces/`, no `MachinePrecision`, one `inner`/`rnorm` source on `Tensor`).
+`Tests/TensorReshape.lean` is not imported by `Tests.lean` (pre-existing, already so at `73d2d9d`).
