@@ -183,6 +183,27 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
   (`set_option trace.profiler true`, `trace.Meta.isDefEq`) and fix the cause (candidates:
   `IndexType`/`UntypedIndex` instances needing `@[reducible]`, two `SMul ℝ (ℝ^[J])` paths). Add it
   as a test either way.
+  - B1 done (2026-10-12, branch `gaps/n14`): **fixed by a `True` fast path in `tbounds`**
+    (`NumLean/Tactic/TBounds.lean`). After Phase A the statements already elaborated at default
+    heartbeats, but expensively. The cause was none of the suspects: every `GetElem` leaf runs
+    `get_elem_tactic`, and its most recently registered extension, `tbounds`, ran first even on the
+    trivial domain `fun _ _ => True` (`xs[i]`, `i : Fin n`; `ys[i][k]`, `k : J`). There its
+    `omega` alternatives fail, then it builds bound facts and runs `ring_nf at *; nlinarith`, which
+    also fails, before core's `trivial` closes the goal. That costs ~0.45 s per leaf, growing with
+    the hypotheses in context. ℝ and `Float` cost the same, so the ℝ model and the `SMul` paths
+    are not involved. `#count_heartbeats` for the componentwise statement: 29 065 after Phase A, ~900
+    with the fix. For the `Interp1D.eval_linear` shape (componentwise, `StrictMono`/`≤`
+    hypotheses): 49 463 → ~1 150, and 127 807 against the pre-cleanup NumLean `435337e` (run from
+    the existing SciLeanReborn/main-checkout oleans, nothing rebuilt). So the real theorem
+    (heavier LHS + proof) crossed 200 000. Phase A's share (2.6–2.8×) came from A1: `nlinarith`'s
+    preprocessing fires failing `CommRing ℕ`/`CommSemiring Prop/Type`/`Semifield ℕ` searches,
+    which used to explore the global Ops→Mathlib bridges. Re-opening the bridge scope now adds only
+    ~10%. Side finding: each `X^[J]` is a choice node with Mathlib's `f^[n]` (`Nat.iterate`), and
+    the dead branch fires failing coercion searches (`CoeT Type J ℕ`). This is measurable in
+    traces, but its heartbeat cost is negligible. `Tests/NestedTensorElaboration.lean` (ℝ and
+    `Float`: both N14 statements, neighbours, theorem shapes) runs under `maxHeartbeats 10000`.
+    SciLeanReborn's `GAP(N14)` workarounds (`Nodes`/`Vals`, `Tensor.get`) can be dropped after the
+    bump.
 - **B2 N17** `acos`, `atan`, `atan2` on `ROps` with laws (`acos_eq`, `atan_eq` through `requiv`
   and `Real.arccos`/`Real.arctan`), instances `Float` (`Float.acos`, `Float.atan`, `Float.atan2`),
   `Float32`, `ℝ`; `pi : R` derived (`2 * acos 0`) or as a field with law `pi = requiv⁻¹ Real.pi`.
