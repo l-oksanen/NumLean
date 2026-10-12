@@ -111,13 +111,25 @@ example : Neg X := inferInstance
 
 -- example : RNorm X R := inferInstance
 
+end NormedAddGroupOpsProjections
+
+section NormedAddGroupOpsBridgeProjections
+
+/-! The data layer carries no metric; it comes from the scoped bridge
+(`Bridge.instNormedAddCommGroupOfOps`). -/
+
+open scoped NumLean.Bridge
+
+variable [NormedAddGroupOps R X] [LawfulDataNormedAddGroupOps (R := R) X]
+  [LawfulNormedAddGroupOps X]
+
 set_option maxHeartbeats 600 in
 example : TopologicalSpace X := inferInstance
 
 set_option maxHeartbeats 600 in
 example : PseudoMetricSpace X := inferInstance
 
-end NormedAddGroupOpsProjections
+end NormedAddGroupOpsBridgeProjections
 
 section ModuleProjections
 

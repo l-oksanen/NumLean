@@ -14,8 +14,7 @@ instance (priority := 50) instNormedRingOpsOfNormedCommRing {K : Type v}
 
 instance (priority := 50) instLawfulDataNormedRingOpsOfNormedCommRing {K : Type v}
     [inst : NormedCommRing K] : LawfulDataNormedRingOps K where
-  requiv := Equiv.refl ℝ
-  rnorm_eq_norm _ := rfl
+  requiv := ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
 
 instance (priority := 50) instLawfulNormedRingOpsOfNormedCommRing {K : Type v}
     [inst : NormedCommRing K] : LawfulNormedRingOps K where
@@ -44,8 +43,11 @@ instance (priority := 50) instLawfulNormedRingOpsOfNormedCommRing {K : Type v}
   neg_add_cancel := inst.neg_add_cancel
   intCast_ofNat := inst.intCast_ofNat
   intCast_negSucc := inst.intCast_negSucc
-  dist_eq := inst.dist_eq
-  norm_mul_le := inst.norm_mul_le
+  rnorm_zero := norm_zero (E := K)
+  rnorm_neg := norm_neg
+  rnorm_add_le := norm_add_le
+  eq_zero_of_rnorm_eq_zero _ h := norm_eq_zero.mp h
+  rnorm_mul_le := norm_mul_le
 
 namespace Bridge
 
@@ -53,12 +55,21 @@ open Interfaces.Algebra
 
 scoped instance (priority := 30) instNormedCommRingOfOps {R K} [NormedRingOps R K]
     [LawfulDataNormedRingOps K] [LawfulNormedRingOps K] : NormedCommRing K where
-  dist_eq := LawfulNormedRingOps.dist_eq
-  norm_mul_le := LawfulNormedRingOps.norm_mul_le
+  norm x := LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x)
+  toMetricSpace := metricSpaceOfRNorm LawfulNormedRingOps.rnorm_zero
+    LawfulNormedRingOps.rnorm_neg LawfulNormedRingOps.rnorm_add_le
+    LawfulNormedRingOps.eq_zero_of_rnorm_eq_zero
+  dist_eq := rnorm_sub_eq_rnorm_neg_add LawfulNormedRingOps.rnorm_neg
+  norm_mul_le := LawfulNormedRingOps.rnorm_mul_le
   mul_comm := NumLean.Interfaces.Algebra.LawfulMonoidOps.mul_comm
 
+-- Round trip: the metric is rebuilt from the norm (see `instNormedAddCommGroupOfOps`).
 example {K : Type v} [inst : NormedCommRing K] :
-    (instNormedCommRingOfOps (R := ℝ) : NormedCommRing K) = inst :=
+    (instNormedCommRingOfOps (R := ℝ) : NormedCommRing K).toNorm = inst.toNorm :=
+  rfl
+
+example {K : Type v} [inst : NormedCommRing K] :
+    (instNormedCommRingOfOps (R := ℝ) : NormedCommRing K).toRing = inst.toRing :=
   rfl
 
 end Bridge

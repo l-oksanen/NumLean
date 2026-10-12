@@ -33,7 +33,6 @@ attribute [instance 200] RCOps.toNormedFieldOps RCOps.toNormedAlgebraOps RCOps.t
 @[hierarchy_graph algebra_lawful]
 class LawfulDataRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
     extends LawfulDataNormedFieldOps K where
-  completeSpace : CompleteSpace K
   decEq : DecidableEq K
   reHom : K → ℝ
   imHom : K → ℝ
@@ -74,7 +73,15 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
   star_star : ∀ z : K, star (star z) = z
   star_mul : ∀ z w : K, star (z * w) = star w * star z
   star_add : ∀ z w : K, star (z + w) = star z + star w
-  lt_norm_lt : ∀ x y : ℝ, 0 ≤ x → x < y → ∃ a : K, x < ‖a‖ ∧ ‖a‖ < y
+  lt_rnorm_lt : ∀ x y : ℝ, 0 ≤ x → x < y → ∃ a : K,
+    x < LawfulDataRNorm.requiv (E := K) (RNorm.rnorm a) ∧
+      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm a) < y
+  /-- Completeness for the metric `requiv (rnorm (x - y))`, stated on sequences. -/
+  complete : ∀ u : ℕ → K,
+    (∀ ε > 0, ∃ N : ℕ, ∀ m ≥ N, ∀ n ≥ N,
+      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (u m - u n)) < ε) →
+    ∃ a : K, ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N,
+      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (u n - a)) < ε
   I_re : LawfulDataRCOps.reHom (R := R) (RCOps.I (R := R) (K := K)) = 0
   I_mul_I : RCOps.I (R := R) (K := K) = 0 ∨
     RCOps.I (R := R) (K := K) * RCOps.I (R := R) (K := K) = -1
@@ -103,7 +110,7 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
   conj_im : ∀ z : K, LawfulDataRCOps.imHom (R := R) (star z) =
     -LawfulDataRCOps.imHom (R := R) z
   conj_I : star (RCOps.I (R := R) (K := K)) = -RCOps.I (R := R) (K := K)
-  norm_sq_eq_def : ∀ z : K, ‖z‖ ^ 2 =
+  rnorm_sq_eq_def : ∀ z : K, LawfulDataRNorm.requiv (E := K) (RNorm.rnorm z) ^ 2 =
     LawfulDataRCOps.reHom (R := R) z * LawfulDataRCOps.reHom (R := R) z +
       LawfulDataRCOps.imHom (R := R) z * LawfulDataRCOps.imHom (R := R) z
   mul_im_I : ∀ z : K,
@@ -182,7 +189,8 @@ end ROps
 class LawfulROps (R : Type u) [ROps R] [LawfulDataROps R] : Prop extends
     LawfulRCOps (R := R) R where
   algebraMap_eq_self : ∀ x : R, NormedAlgebraOps.algebraMap (R := R) (A := R) x = x
-  norm_ofReal : ∀ x : ℝ, ‖ROps.ofReal (R := R) x‖ = ‖x‖
+  rnorm_ofReal : ∀ x : ℝ,
+    LawfulDataRNorm.requiv (E := R) (RNorm.rnorm (ROps.ofReal (R := R) x)) = ‖x‖
   requiv_zero : LawfulDataRNorm.requiv (E := R) (0 : R) = 0
   requiv_one : LawfulDataRNorm.requiv (E := R) (1 : R) = 1
   requiv_add : ∀ x y : R, LawfulDataRNorm.requiv (E := R) (x + y) =

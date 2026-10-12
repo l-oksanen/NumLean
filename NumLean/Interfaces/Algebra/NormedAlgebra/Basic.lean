@@ -33,6 +33,8 @@ class LawfulNormedAlgebraOps {RR : outParam (Type u)} {RA : outParam (Type v)}
   smul_commutes : ∀ r : R, ∀ x : A,
     NormedAlgebraOps.algebraMap (R := R) (A := A) r * x =
       x * NormedAlgebraOps.algebraMap (R := R) (A := A) r
-  norm_smul_le : ∀ r : R, ∀ x : A, ‖r • x‖ ≤ ‖r‖ * ‖x‖
+  rnorm_smul_le : ∀ r : R, ∀ x : A, LawfulDataRNorm.requiv (E := A) (RNorm.rnorm (r • x)) ≤
+    LawfulDataRNorm.requiv (E := R) (RNorm.rnorm r) *
+      LawfulDataRNorm.requiv (E := A) (RNorm.rnorm x)
 
 end NumLean

@@ -13,11 +13,15 @@ class NormedAddMonoidOps (R : outParam (Type u)) (E : Type v) extends RNorm E R,
 
 attribute [instance 200] NormedAddMonoidOps.toRNorm NormedAddMonoidOps.toAddMonoidOps
 
+/-- Data layer of a norm with values in `R`: only the identification `requiv : R ≃ ℝ`.
+
+No Mathlib class is a parent: the norm laws live in the `Lawful*` classes, stated on
+`requiv (rnorm x)`, and Mathlib's `Norm`/`MetricSpace`/`NormedAddCommGroup` are built from them
+by the scoped bridges in `NumLean.Bridge` (`‖x‖ := requiv (rnorm x)`,
+`dist x y := requiv (rnorm (x - y))`). -/
 @[hierarchy_graph algebra_lawful]
-class LawfulDataRNorm {R : outParam (Type u)} (E : Type v) [RNorm E R] extends
-    Norm E, MetricSpace E where
+class LawfulDataRNorm {R : outParam (Type u)} (E : Type v) [RNorm E R] where
   requiv : R ≃ ℝ
-  rnorm_eq_norm : ∀ x : E, ‖x‖ = requiv (RNorm.rnorm (R := R) x)
 
 @[hierarchy_graph algebra_lawful]
 class LawfulDataNormedAddMonoidOps {R : outParam (Type u)} (E : Type v)
@@ -55,7 +59,13 @@ class LawfulDataNormedAddGroupOps {R : outParam (Type u)} (E : Type v)
 class LawfulNormedAddGroupOps {R : outParam (Type u)} (E : Type v)
     [NormedAddGroupOps R E] [LawfulDataNormedAddGroupOps E] : Prop extends
     LawfulAddGroupOps E where
-  dist_eq : ∀ x y : E, dist x y = ‖-x + y‖
+  rnorm_zero : LawfulDataRNorm.requiv (E := E) (RNorm.rnorm (0 : E)) = 0
+  rnorm_neg : ∀ x : E, LawfulDataRNorm.requiv (E := E) (RNorm.rnorm (-x)) =
+    LawfulDataRNorm.requiv (E := E) (RNorm.rnorm x)
+  rnorm_add_le : ∀ x y : E, LawfulDataRNorm.requiv (E := E) (RNorm.rnorm (x + y)) ≤
+    LawfulDataRNorm.requiv (E := E) (RNorm.rnorm x) +
+      LawfulDataRNorm.requiv (E := E) (RNorm.rnorm y)
+  eq_zero_of_rnorm_eq_zero : ∀ x : E, LawfulDataRNorm.requiv (E := E) (RNorm.rnorm x) = 0 → x = 0
 
 @[hierarchy_graph algebra_ops]
 class NormedGroupOps (R : outParam (Type u)) (E : Type v) extends NormedMonoidOps R E,
@@ -70,6 +80,12 @@ class LawfulDataNormedGroupOps {R : outParam (Type u)} (E : Type v)
 @[hierarchy_graph algebra_lawful]
 class LawfulNormedGroupOps {R : outParam (Type u)} (E : Type v) [NormedGroupOps R E]
     [LawfulDataNormedGroupOps E] : Prop extends LawfulGroupOps E where
-  dist_eq : ∀ x y : E, dist x y = ‖x⁻¹ * y‖
+  rnorm_one' : LawfulDataRNorm.requiv (E := E) (RNorm.rnorm (1 : E)) = 0
+  rnorm_inv' : ∀ x : E, LawfulDataRNorm.requiv (E := E) (RNorm.rnorm x⁻¹) =
+    LawfulDataRNorm.requiv (E := E) (RNorm.rnorm x)
+  rnorm_mul_le' : ∀ x y : E, LawfulDataRNorm.requiv (E := E) (RNorm.rnorm (x * y)) ≤
+    LawfulDataRNorm.requiv (E := E) (RNorm.rnorm x) +
+      LawfulDataRNorm.requiv (E := E) (RNorm.rnorm y)
+  eq_one_of_rnorm_eq_zero' : ∀ x : E, LawfulDataRNorm.requiv (E := E) (RNorm.rnorm x) = 0 → x = 1
 
 end NumLean

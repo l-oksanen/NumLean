@@ -44,7 +44,7 @@ instance (priority := 50) instLawfulNormedAlgebraOpsOfNormedAlgebra {K : Type u}
     intro r x
     change (algebraMap K A) r * x = x * (algebraMap K A) r
     exact inst.commutes' r x
-  norm_smul_le := inst.norm_smul_le
+  rnorm_smul_le := inst.norm_smul_le
 
 namespace Bridge
 
@@ -71,16 +71,18 @@ scoped instance (priority := 30) instNormedAlgebraOfOps {RR RA R A}
     [LawfulDataNormedFieldOps R] [LawfulNormedFieldOps R]
     [LawfulDataNormedRingOps A] [LawfulNormedRingOps A] [LawfulNormedAlgebraOps R A] :
     NormedAlgebra R A where
-  norm_smul_le := LawfulNormedAlgebraOps.norm_smul_le
+  norm_smul_le := LawfulNormedAlgebraOps.rnorm_smul_le
 
 example {K : Type u} {A : Type v} [instK : NormedField K] [instA : NormedCommRing A]
     [inst : NormedAlgebra K A] :
     (instAlgebraOfOps (RR := ℝ) (RA := ℝ) : Algebra K A) = inst.toAlgebra :=
   rfl
 
+-- `NormedAlgebra K A` itself mentions the bridged `NormedField K`, whose metric is rebuilt from
+-- the norm, so the round trip is checked on the underlying algebra.
 example {K : Type u} {A : Type v} [instK : NormedField K] [instA : NormedCommRing A]
     [inst : NormedAlgebra K A] :
-    (instNormedAlgebraOfOps (RR := ℝ) (RA := ℝ) : NormedAlgebra K A) = inst :=
+    (instNormedAlgebraOfOps (RR := ℝ) (RA := ℝ) (R := K) (A := A)).toAlgebra = inst.toAlgebra :=
   rfl
 
 end Bridge

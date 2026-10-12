@@ -183,6 +183,9 @@ instance instModule
     Module K (Tensor X I) := Bridge.instModuleOfOps
 
 
+-- A3: this norm `√(∑ ‖xᵢ‖²)` is independent data, not `requiv (rnorm x)` with the tensor
+-- `RNorm` (`sqrt (tensorDot x x)`, `Data/Tensor/Algebra/Ops.lean`); gap N16. A3 rebuilds it
+-- through `Bridge.instNormedAddCommGroupOfOps` and turns this formula into a lemma.
 noncomputable
 instance [CommRing K] [NormedAddCommGroup X] [Module K X]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
