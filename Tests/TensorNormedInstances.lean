@@ -95,12 +95,9 @@ example (i : I) : Continuous fun x : ℝ^[I] => x[i] := Tensor.continuous_getEle
 
 end RealGlobal
 
-/-! ## `ℝ` as a `RealModel` (local stand-in for step A5's library instance) -/
+/-! ## `ℝ` as a `RealModel` (library instances, step A5) -/
 
 section RealModel
-
-noncomputable scoped instance instRealModelOpsReal : RealModelOps ℝ (Vector ℝ) where
-noncomputable scoped instance instLawfulRealModelReal : LawfulRealModel ℝ := {}
 
 variable {I : Type} {nI : Nat} [IndexType I nI]
 
