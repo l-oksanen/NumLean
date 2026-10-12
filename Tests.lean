@@ -29,6 +29,7 @@ public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.OrderInstances
 public import Tests.NDArray
+public import Tests.InverseTrig
 public import Tests.Lookup
 public import Tests.MachinePrec
 public import Tests.RankZeroTensor
@@ -50,6 +51,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
+  NumLean.Tests.InverseTrig.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.ScalarArrays.run

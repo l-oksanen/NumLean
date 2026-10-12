@@ -118,6 +118,7 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
 - **B2 N17** `acos`, `atan`, `atan2` on `ROps` with laws (`acos_eq`, `atan_eq` through `requiv`
   and `Real.arccos`/`Real.arctan`), instances `Float` (`Float.acos`, `Float.atan`, `Float.atan2`),
   `Float32`, `ℝ`; `pi : R` derived (`2 * acos 0`) or as a field with law `pi = requiv⁻¹ Real.pi`.
+  - B2 done: fields `acos atan atan2 pi` on `ROps` (`atan2 y x`, y first); laws `acos_eq_ofReal`, `atan_eq_ofReal`, `pi_eq_ofReal`, and the total `atan2_eq_ofReal` via `realAtan2` (case analysis, `(-π, π]`, `atan2 0 0 = 0`); instances `Float`, `Float32` (literal π, core has no `Float.pi`), `ℝ`; derived `ROps.asin`; `Tests/InverseTrig.lean`.
 - **B3 N4** correctly rounded decimal literals: `RatCast Float` today is
   `num.toInt64.toFloat / den.toFloat` (1 ulp off for 17-digit constants, wraps for numerators
   ≥ 2⁶³). Provide a correctly rounded `Float.ofRat` (big-integer scaling + one division, or
@@ -129,6 +130,7 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
 
 - **C1 N3/P1** `ROps.instDecidableLE/LT` box floats (209 ns vs 10 ns): make the instances
   `@[inline]`/`@[reducible]` so specialization reaches `Float.decLe`; benchmark before/after.
+  - C1 done: the fix was `@[macro_inline]` on `ROps.instDecidableLE/LT` (the LCNF base phase never inlines instances during specialization, so `@[inline]`/`@[reducible]` do nothing there).
 - **C2 N11/P2** product-index `IndexType (I × J)` goes through `finProdFinEquiv` at run time
   (~60 ns/access): `@[inline]` `i * n + j` / `divMod` implementation with the lawfulness proof;
   benchmark.
