@@ -32,6 +32,7 @@ public import Tests.HierarchyGraph
 public import Tests.InstanceSearchBoundary
 public import Tests.OrderInstances
 public import Tests.NDArray
+public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
 public import Tests.Lookup
 public import Tests.MachinePrec
