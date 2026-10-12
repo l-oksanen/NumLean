@@ -486,7 +486,8 @@ unsafe def tensorDotNative {r} {m n : Nat} {shape : Shape r}
   let desc := pushIndex desc shape
   let desc := pushStrides (pushIndex desc xmap.offset) xmap.stride
   let desc := pushStrides (pushIndex desc ymap.offset) ymap.stride
-  unsafeCast <| Native.dot desc xs.data ys.data
+  let z := Native.dot desc xs.data ys.data
+  ⟨z.re, z.im⟩
 
 unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (alpha beta : Complex64)
