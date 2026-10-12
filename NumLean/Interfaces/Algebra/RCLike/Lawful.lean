@@ -273,31 +273,37 @@ noncomputable example [ROps ℝ] [LawfulDataROps ℝ] [LawfulROps ℝ] : RCLike 
 
 
 open scoped Bridge in
+/-- The `RCLike` structure of a lawful real scalar, built from its ops by the bridges.
+
+The `ℝ`-action is spelled `(requiv).invFun r * x` rather than `ROps.ofReal r * x`
+(`= requiv.symm r * x`): `Equiv.symm` is not reducible, `Equiv.invFun` is a projection, so on `ℝ`
+(literal `requiv := ⟨fun x => x, …⟩`) `inferRCLike ℝ` is Mathlib's `RCLike ℝ` at instance
+transparency and instances stated over `inferRCLike R` apply at `ℝ`. -/
 @[reducible]
 noncomputable def inferRCLike (R : Type u) [ROps R] [LawfulDataROps R] [LawfulROps R] : RCLike R :=
   { Bridge.instNormedFieldOfOps (R := R) with
     star_involutive := LawfulRCOps.star_star (R := R) (K := R)
     star_mul := LawfulRCOps.star_mul (R := R) (K := R)
     star_add := LawfulRCOps.star_add (R := R) (K := R)
-    smul := fun r x => ROps.ofReal (R := R) r * x
+    smul := fun r x => (LawfulDataRNorm.requiv (E := R)).invFun r * x
     algebraMap :=
-      { toFun := ROps.ofReal (R := R)
+      { toFun := (LawfulDataRNorm.requiv (E := R)).invFun
         map_one' := by
           apply (LawfulDataRNorm.requiv (E := R)).injective
-          simpa [ROps.ofReal] using (LawfulROps.requiv_one (R := R)).symm
+          simpa using (LawfulROps.requiv_one (R := R)).symm
         map_mul' := by
           intro x y
           apply (LawfulDataRNorm.requiv (E := R)).injective
           rw [LawfulROps.requiv_mul]
-          simp [ROps.ofReal]
+          simp
         map_zero' := by
           apply (LawfulDataRNorm.requiv (E := R)).injective
-          simpa [ROps.ofReal] using (LawfulROps.requiv_zero (R := R)).symm
+          simpa using (LawfulROps.requiv_zero (R := R)).symm
         map_add' := by
           intro x y
           apply (LawfulDataRNorm.requiv (E := R)).injective
           rw [LawfulROps.requiv_add]
-          simp [ROps.ofReal] }
+          simp }
     commutes' := by
       intro r x
       exact mul_comm _ _
@@ -351,6 +357,9 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [LawfulDataROps R] [LawfulRO
 
 noncomputable example {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] : RCLike R :=
   inferRCLike R
+
+example : inferRCLike ℝ = (inferInstance : RCLike ℝ) := by
+  with_reducible_and_instances rfl
 
 
 end NumLean
