@@ -37,6 +37,7 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   csin z := complexToRCLike (Complex.sin (rclikeToComplex z))
   ccos z := complexToRCLike (Complex.cos (rclikeToComplex z))
   cpow z w := complexToRCLike (Complex.cpow (rclikeToComplex z) (rclikeToComplex w))
+  machinePrec := 0
 
 @[hierarchy_graph]
 noncomputable instance (priority := 50) instLawfulDataRCOpsOfRCLike {K : Type v}
@@ -91,6 +92,7 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   csin_eq_ofComplex := by intro z; rfl
   ccos_eq_ofComplex := by intro z; rfl
   cpow_eq_ofComplex := by intro z w; rfl
+  machinePrec_nonneg := le_refl _
 
 @[reducible]
 def partialOrderOfRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R]

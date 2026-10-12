@@ -107,6 +107,7 @@ instance : RCOps Float32 Complex32 where
   csin := Complex32.sin
   ccos := Complex32.cos
   cpow z w := Complex32.exp (w * Complex32.log z)
+  machinePrec := 1.1920929e-7
 
 example : RCOps Float32 Complex32 := inferInstance
 

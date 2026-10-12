@@ -27,6 +27,9 @@ class RCOps (R : outParam (Type u)) (K : Type v) extends NormedFieldOps R K,
   csin : K → K
   ccos : K → K
   cpow : K → K → K
+  /-- Machine precision of the real scalar of `K` (unit roundoff scale): generic code tests for
+  zero by comparing with `machinePrec * scale`, never with `0`. It is `0` for exact models like `ℝ`. -/
+  machinePrec : R
 
 attribute [instance 200] RCOps.toNormedFieldOps RCOps.toNormedAlgebraOps RCOps.toStar RCOps.toBEq
 
@@ -122,6 +125,7 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
   cpow_eq_ofComplex : ∀ z w : K, RCOps.cpow z w =
     RCOps.ofComplex (R := R) (K := K)
       (Complex.cpow (RCOps.toComplex (R := R) z) (RCOps.toComplex (R := R) w))
+  machinePrec_nonneg : 0 ≤ LawfulDataRNorm.requiv (E := K) (RCOps.machinePrec (R := R) (K := K))
 
 @[hierarchy_graph algebra_lawful]
 class LawfulRCLikeOps (K : Type v) [RCOps ℝ K]

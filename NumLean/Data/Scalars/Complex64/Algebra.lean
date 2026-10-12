@@ -129,6 +129,7 @@ instance : RCOps Float Complex64 where
   csin := Complex64.sin
   ccos := Complex64.cos
   cpow z w := Complex64.exp (w * Complex64.log z)
+  machinePrec := 2.220446049250313e-16
 
 instance : Axpy Complex64 Complex64 where
   axpy a x y := a * x + y

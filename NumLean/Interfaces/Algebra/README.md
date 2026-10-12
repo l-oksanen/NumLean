@@ -99,3 +99,15 @@ real model.
 At minimum, the standard real numbers provide the reference model. This anchors the hierarchy: there
 is at least one model where the operations behave exactly as expected, and other implementations can
 state and prove the same contract when appropriate.
+
+## Testing For Zero In Generic Code
+
+Every `RCOps R K` carries `machinePrec : R`, the machine precision of the real scalar of `K`
+(`Float`: `2⁻⁵²`, `Float32`: `2⁻²³`, complex scalars inherit it from their real part; at `ℝ`
+and every `RCLike`-derived instance it is `0`). Its law is `0 ≤ requiv machinePrec`.
+
+To decide whether a quantity is zero in code generic in the scalar, compare with
+`machinePrec * scale`, where `scale` is the natural magnitude of the quantity (for example the
+norm of the inputs it was computed from). Never test `x == 0`, and never use a bare
+`|x| ≤ machinePrec`, which is wrong whenever the data are not of size one. At `ℝ` the threshold is
+`0`, so the specifications stay exact.

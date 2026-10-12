@@ -73,6 +73,7 @@ instance : RCOps Float32 Float32 where
   csin := Float32.sin
   ccos := Float32.cos
   cpow := Float32.pow
+  machinePrec := 1.1920929e-7
 
 instance : ROps Float32 where
   exp := Float32.exp

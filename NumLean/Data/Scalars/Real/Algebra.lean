@@ -35,6 +35,7 @@ noncomputable instance : RCOps Real Complex where
   csin := Complex.sin
   ccos := Complex.cos
   cpow x y := x ^ y
+  machinePrec := 0
 
 noncomputable instance : Axpy ℝ ℝ where
   axpy a x y := a * x + y

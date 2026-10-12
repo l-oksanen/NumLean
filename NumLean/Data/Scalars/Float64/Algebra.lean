@@ -74,6 +74,7 @@ instance : RCOps Float Float where
   csin := Float.sin
   ccos := Float.cos
   cpow := Float.pow
+  machinePrec := 2.220446049250313e-16
 
 instance : ROps Float where
   exp := Float.exp
