@@ -7,6 +7,7 @@ public import Tests.Bucket
 public import Tests.BucketScatter
 public import Tests.CCompiler
 public import Tests.CCompilerIRSemantics
+public import Tests.ComplexFunctions
 public import Tests.Complex64Vector
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
@@ -65,6 +66,7 @@ def main : IO Unit := do
   NumLean.Tests.FloatLiterals.run
   NumLean.Tests.InverseTrig.run
   NumLean.Tests.RealFunctions.run
+  NumLean.Tests.ComplexFunctions.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.ScalarArrays.run

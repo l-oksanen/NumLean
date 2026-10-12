@@ -285,6 +285,38 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
     (all `float`/`u8`); no `@[macro_inline]` needed (plain field projections, no instance
     wrapper). `Tests/RealFunctions.lean` (ℝ `rfl` per field; runtime at `Float`/`Float32`;
     glibc `cbrt 27` is not exactly `3`, so that one is checked with a tolerance).
+- **B5** complex-scalar interface completed (owner request 2026-10-12).
+  - B5 done (2026-10-12): `RCOps` fields appended after `machinePrec`: `clog csqrt ctan csinh
+    ccosh ctanh : K → K`, `cabs carg : K → R`. Inverse trig skipped: Mathlib has `Complex.arctan`
+    but no complex `arcsin`/`arccos`, so `casin cacos catan` are left out (`catan` could be added
+    against `Complex.arctan` later). Laws in `LawfulRCOps` in `ofComplex (Complex.F (toComplex z))`
+    style: `clog/ctan/csinh/ccosh/ctanh_eq_ofComplex` (`Complex.log/tan/sinh/cosh/tanh`),
+    `csqrt_eq_ofComplex` against `NumLean.complexSqrt z := z ^ (1/2 : ℂ)` (Mathlib has no
+    `Complex.sqrt`), `cabs_eq : requiv (cabs z) = ‖toComplex z‖` (`Complex.abs` is gone in this
+    Mathlib), `carg_eq : requiv (carg z) = Complex.arg (toComplex z)`. No law is
+    domain-restricted: like `LawfulROps.log_eq_ofReal` they are total with Mathlib's values, and on
+    the `ℝ` instance (generic `instRCOpsOfRCLike`, fields `complexToRCLike (F (rclikeToComplex z))`,
+    laws `rfl`) the real part of the principal branch is the real function everywhere; proved
+    `RCOps.clog_real/csqrt_real/ctan_real/csinh_real/ccosh_real/ctanh_real/cabs_real/carg_real`
+    (`clog x = Real.log x`, `csqrt x = Real.sqrt x` incl. `x < 0`, `cabs x = |x|`,
+    `carg x = if x < 0 then π else 0`) in `RCLike/Lawful.lean`. Proved `complexSqrt.zero`,
+    `complexSqrt.mul_self : complexSqrt z * complexSqrt z = z` (`cpow_add`), and
+    `complexSqrt.ofReal_nonneg : 0 ≤ x → complexSqrt x = Real.sqrt x`. `cpow` law unchanged
+    (`Complex.cpow`, so `0 ^ w = if w = 0 then 1 else 0`). Instances: `ℂ` (Mathlib functions,
+    laws `rfl` in `ComplexModel.lean`); `Float`/`Float32` real functions (`Float.log/sqrt/tan/…`,
+    `cabs = abs`, `carg x = if x < 0 then π else if x.isNaN then x else 0`; NaN where the real
+    function is, as for `log`); `Complex64`/`Complex32` (`Algebra.lean`, old `Complex32` functions
+    moved there from `Basic.lean`): `abs` = scaled hypot `m * sqrt (1 + (s/m)²)` with C-`hypot`
+    inf/NaN rules (also the `rnorm` now; `abs ⟨3,4⟩ = 5` exactly), `arg = atan2 im re` (sign of a
+    zero `im` picks the side of the cut), `log = ⟨log abs, arg⟩`, Kahan `sqrt`
+    (`t = sqrt (|re|/2 + abs/2)`, `⟨t, im/2t⟩` or `⟨|im|/2t, copysign t im⟩`; `re = 0` exactly on
+    negative reals), `tan = (sin x cos x + i sinh y cosh y) / (cos² x + sinh² y)` (no cancellation
+    at the poles) with an asymptotic branch for `|y| > 20` (`> 10` for `Complex32`), `tanh` its
+    mirror (`tanh ⟨1e3, 0⟩ = 1` exactly), `sinh/cosh` by components, `pow z w = if z = 0 then
+    (if w = 0 then 1 else 0) else exp (w * log z)` (Mathlib's convention, so `0 ^ w = 0` also for
+    `re w < 0`, where C gives `∞`; `-0` counts as `0`). Note `-(⟨-1, 0⟩)`-style negation produces
+    `im = -0`, which lands on the `-π` side of the cut. `Tests/ComplexFunctions.lean` (`rfl` laws at
+    `ℂ`, `ℝ` lemmas; runtime at `Complex64`/`Complex32`/`Float`/`Float32`).
 
 ## Phase C: performance (independent of B; measured in `Benchmarks/`, compiled, as FMM did)
 

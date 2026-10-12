@@ -38,6 +38,14 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   ccos z := complexToRCLike (Complex.cos (rclikeToComplex z))
   cpow z w := complexToRCLike (Complex.cpow (rclikeToComplex z) (rclikeToComplex w))
   machinePrec := 0
+  clog z := complexToRCLike (Complex.log (rclikeToComplex z))
+  csqrt z := complexToRCLike (complexSqrt (rclikeToComplex z))
+  ctan z := complexToRCLike (Complex.tan (rclikeToComplex z))
+  csinh z := complexToRCLike (Complex.sinh (rclikeToComplex z))
+  ccosh z := complexToRCLike (Complex.cosh (rclikeToComplex z))
+  ctanh z := complexToRCLike (Complex.tanh (rclikeToComplex z))
+  cabs z := ‖rclikeToComplex z‖
+  carg z := Complex.arg (rclikeToComplex z)
 
 @[hierarchy_graph]
 noncomputable instance (priority := 50) instLawfulDataRCOpsOfRCLike {K : Type v}
@@ -104,6 +112,14 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   ccos_eq_ofComplex := by intro z; rfl
   cpow_eq_ofComplex := by intro z w; rfl
   machinePrec_nonneg := le_refl _
+  clog_eq_ofComplex _ := rfl
+  csqrt_eq_ofComplex _ := rfl
+  ctan_eq_ofComplex _ := rfl
+  csinh_eq_ofComplex _ := rfl
+  ccosh_eq_ofComplex _ := rfl
+  ctanh_eq_ofComplex _ := rfl
+  cabs_eq _ := rfl
+  carg_eq _ := rfl
 
 @[reducible]
 def partialOrderOfRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R]
@@ -314,6 +330,60 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   isNaN_eq_false _ := rfl
   isFinite_eq_true _ := rfl
   isInf_eq_false _ := rfl
+
+/-! The complex functions of the `ℝ` instance are the real parts of Mathlib's complex functions on
+the real line, which are the real functions (also for negative arguments: `Real.log x = log |x|`
+and `Real.sqrt x = 0` are the real parts of the principal branches). The float instances use the
+real functions directly, NaN where those are. -/
+
+theorem complexToRCLike_real (z : ℂ) : complexToRCLike (K := ℝ) z = z.re := by
+  simp [complexToRCLike, RCLike.I_to_real]
+
+theorem rclikeToComplex_real (x : ℝ) : rclikeToComplex x = (x : ℂ) := by
+  apply Complex.ext <;> simp [rclikeToComplex]
+
+namespace RCOps
+theorem clog_real (x : ℝ) : RCOps.clog (R := ℝ) x = Real.log x := by
+  change complexToRCLike (Complex.log (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, Complex.log_ofReal_re]
+
+theorem csqrt_real (x : ℝ) : RCOps.csqrt (R := ℝ) x = Real.sqrt x := by
+  change complexToRCLike (complexSqrt (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, complexSqrt,
+    show (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) by push_cast; rfl, Complex.cpow_ofReal_re]
+  rcases lt_or_ge x 0 with hx | hx
+  · rw [Complex.arg_ofReal_of_neg hx, Real.sqrt_eq_zero'.mpr hx.le]
+    simp [show Real.pi * 2⁻¹ = Real.pi / 2 by ring]
+  · rw [Complex.arg_ofReal_of_nonneg hx, Real.sqrt_eq_rpow]
+    simp [abs_of_nonneg hx]
+
+theorem ctan_real (x : ℝ) : RCOps.ctan (R := ℝ) x = Real.tan x := by
+  change complexToRCLike (Complex.tan (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_tan, Complex.ofReal_re]
+
+theorem csinh_real (x : ℝ) : RCOps.csinh (R := ℝ) x = Real.sinh x := by
+  change complexToRCLike (Complex.sinh (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_sinh, Complex.ofReal_re]
+
+theorem ccosh_real (x : ℝ) : RCOps.ccosh (R := ℝ) x = Real.cosh x := by
+  change complexToRCLike (Complex.cosh (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_cosh, Complex.ofReal_re]
+
+theorem ctanh_real (x : ℝ) : RCOps.ctanh (R := ℝ) x = Real.tanh x := by
+  change complexToRCLike (Complex.tanh (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_tanh, Complex.ofReal_re]
+
+theorem cabs_real (x : ℝ) : RCOps.cabs (R := ℝ) x = |x| := by
+  change ‖rclikeToComplex x‖ = _
+  rw [rclikeToComplex_real, Complex.norm_real, Real.norm_eq_abs]
+
+theorem carg_real (x : ℝ) : RCOps.carg (R := ℝ) x = if x < 0 then Real.pi else 0 := by
+  change Complex.arg (rclikeToComplex x) = _
+  rw [rclikeToComplex_real]
+  split_ifs with hx
+  · exact Complex.arg_ofReal_of_neg hx
+  · exact Complex.arg_ofReal_of_nonneg (not_lt.mp hx)
+end RCOps
 
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) :=
   rfl

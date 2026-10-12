@@ -10,11 +10,37 @@ namespace NumLean
 
 namespace Complex64
 
-protected def abs (z : Complex64) : Float :=
-  Float.sqrt (z.re * z.re + z.im * z.im)
+/-- The sign bit of `x` is set (negative numbers, `-0`, negative NaNs). -/
+@[inline] def signBit (x : Float) : Bool := x.toBits >>> 63 == 1
 
+/-- `|t|` with the sign of `s` (C `copysign`). -/
+@[inline] def copySign (t s : Float) : Float := if signBit s then -t.abs else t.abs
+
+/-- Modulus by a scaled hypot: `m * sqrt (1 + (s / m) ^ 2)` with `m = max |re| |im|` and
+`s = min |re| |im|`, so nothing overflows or underflows before the result does
+(`abs ⟨3, 4⟩ = 5` exactly). As C `hypot`: `∞` if a part is infinite (even if the other is NaN),
+otherwise NaN if a part is NaN; `0` at `0`. -/
+protected def abs (z : Complex64) : Float :=
+  let a := z.re.abs
+  let b := z.im.abs
+  if a.isInf || b.isInf then Float.inf
+  else if a.isNaN || b.isNaN then a + b
+  else
+    let m := if a < b then b else a
+    let s := if a < b then a else b
+    if m == 0 then 0
+    else
+      let r := s / m
+      m * Float.sqrt (1 + r * r)
+
+/-- Principal argument `atan2 im re`, in `[-π, π]`; the sign of a zero imaginary part selects the
+side of the branch cut (`arg ⟨-1, 0⟩ = π`, `arg ⟨-1, -0⟩ = -π`). -/
+protected def arg (z : Complex64) : Float :=
+  Float.atan2 z.im z.re
+
+/-- Principal logarithm `⟨log (abs z), arg z⟩`. -/
 protected def log (z : Complex64) : Complex64 :=
-  ⟨Float.log z.abs, Float.atan2 z.im z.re⟩
+  ⟨Float.log z.abs, z.arg⟩
 
 protected def exp (z : Complex64) : Complex64 :=
   let r := Float.exp z.re
@@ -27,6 +53,68 @@ protected def sin (z : Complex64) : Complex64 :=
 protected def cos (z : Complex64) : Complex64 :=
   ⟨Float.cos z.re * Float.cosh z.im,
     -(Float.sin z.re * Float.sinh z.im)⟩
+
+/-- Principal square root (Kahan): `t = sqrt ((|re| + abs z) / 2)`; for `re ≥ 0` the result is
+`⟨t, im / (2 t)⟩`, for `re < 0` it is `⟨|im| / (2 t), ±t⟩` with the sign of `im`, so the real part
+of the root of a negative real is exactly `0` and no cancellation occurs. `sqrt ⟨x, ±∞⟩ = ⟨∞, ±∞⟩`,
+`sqrt ⟨±0, y⟩ = ⟨0, y⟩` for `y = ±0`. -/
+protected def sqrt (z : Complex64) : Complex64 :=
+  let x := z.re
+  let y := z.im
+  if y.isInf then ⟨Float.inf, y⟩
+  else if x == 0 && y == 0 then ⟨0, y⟩
+  else
+    let t := Float.sqrt (x.abs * 0.5 + z.abs * 0.5)
+    if signBit x then ⟨y.abs / (2 * t), copySign t y⟩
+    else ⟨t, y / (2 * t)⟩
+
+protected def sinh (z : Complex64) : Complex64 :=
+  ⟨Float.sinh z.re * Float.cos z.im, Float.cosh z.re * Float.sin z.im⟩
+
+protected def cosh (z : Complex64) : Complex64 :=
+  ⟨Float.cosh z.re * Float.cos z.im, Float.sinh z.re * Float.sin z.im⟩
+
+/-- `tan (x + iy) = (sin x cos x + i sinh y cosh y) / (cos² x + sinh² y)`: the denominator
+`|cos z|²` is a sum of squares (no cancellation near the poles, unlike `cos 2x + cosh 2y`). For
+`|y| > 20` the imaginary part is `±1` to working precision and the real part is
+`4 sin x cos x e^(-2|y|)`, which avoids `sinh² y` overflowing. -/
+protected def tan (z : Complex64) : Complex64 :=
+  let x := z.re
+  let y := z.im
+  let sx := Float.sin x
+  let cx := Float.cos x
+  if y.abs > 20 then
+    ⟨4 * sx * cx * Float.exp (-2 * y.abs), copySign 1 y⟩
+  else
+    let sy := Float.sinh y
+    let cy := Float.cosh y
+    let d := cx * cx + sy * sy
+    ⟨sx * cx / d, sy * cy / d⟩
+
+/-- `tanh (x + iy) = (sinh x cosh x + i sin y cos y) / (sinh² x + cos² y)`, and for `|x| > 20`
+`⟨±1, 4 sin y cos y e^(-2|x|)⟩` (no overflow: `tanh ⟨1e3, 0⟩ = 1`). Mirror image of `tan`. -/
+protected def tanh (z : Complex64) : Complex64 :=
+  let x := z.re
+  let y := z.im
+  let sy := Float.sin y
+  let cy := Float.cos y
+  if x.abs > 20 then
+    ⟨copySign 1 x, 4 * sy * cy * Float.exp (-2 * x.abs)⟩
+  else
+    let sx := Float.sinh x
+    let cx := Float.cosh x
+    let d := sx * sx + cy * cy
+    ⟨sx * cx / d, sy * cy / d⟩
+
+/-- `z ^ w = exp (w * log z)` through the principal `log`, and at `z = 0` Mathlib's convention
+`0 ^ w = if w = 0 then 1 else 0` (`Complex.cpow`; so `0 ^ w = 0` also for `re w < 0`, where C's
+`cpow` gives `∞`). `-0` counts as `0`. -/
+protected def pow (z w : Complex64) : Complex64 :=
+  if z.re == 0 && z.im == 0 then
+    if w.re == 0 && w.im == 0 then ⟨1, 0⟩ else ⟨0, 0⟩
+  else
+    let l := z.log
+    Complex64.exp ⟨w.re * l.re - w.im * l.im, w.re * l.im + w.im * l.re⟩
 
 end Complex64
 
@@ -128,8 +216,16 @@ instance : RCOps Float Complex64 where
   cexp := Complex64.exp
   csin := Complex64.sin
   ccos := Complex64.cos
-  cpow z w := Complex64.exp (w * Complex64.log z)
+  cpow := Complex64.pow
   machinePrec := 2.220446049250313e-16
+  clog := Complex64.log
+  csqrt := Complex64.sqrt
+  ctan := Complex64.tan
+  csinh := Complex64.sinh
+  ccosh := Complex64.cosh
+  ctanh := Complex64.tanh
+  cabs := Complex64.abs
+  carg := Complex64.arg
 
 instance : Axpy Complex64 Complex64 where
   axpy a x y := a * x + y

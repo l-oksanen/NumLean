@@ -17,6 +17,11 @@ public import NumLean.Interfaces.Algebra.NormedAlgebra
 
 namespace NumLean
 
+/-- The principal complex square root `z ^ (1/2)` (`Complex.cpow`, branch cut along the negative
+real axis, `re ≥ 0`). It is the value that `LawfulRCOps.csqrt_eq_ofComplex` prescribes; Mathlib has
+no `Complex.sqrt`. -/
+noncomputable def complexSqrt (z : ℂ) : ℂ := z ^ (1 / 2 : ℂ)
+
 @[hierarchy_graph algebra_ops]
 class RCOps (R : outParam (Type u)) (K : Type v) extends NormedFieldOps R K,
     NormedAlgebraOps R K, Star K, BEq K where
@@ -35,6 +40,27 @@ class RCOps (R : outParam (Type u)) (K : Type v) extends NormedFieldOps R K,
   /-- Machine precision of the real scalar of `K` (unit roundoff scale): generic code tests for
   zero by comparing with `machinePrec * scale`, never with `0`. It is `0` for exact models like `ℝ`. -/
   machinePrec : R
+  -- logarithm, square root, remaining trigonometric and hyperbolic functions; on real scalars
+  -- (`K = R`) these are the real functions (`clog = log`, `csqrt = sqrt`, `ctan = tan`, …)
+  /-- Principal logarithm `log ‖z‖ + i arg z`, imaginary part in `(-π, π]` (`Complex.log`). -/
+  clog : K → K
+  /-- Principal square root, `re ≥ 0`, branch cut along the negative real axis
+  (`NumLean.complexSqrt z = z ^ (1/2)`; Mathlib has no `Complex.sqrt`). -/
+  csqrt : K → K
+  /-- Tangent (`Complex.tan`). -/
+  ctan : K → K
+  /-- Hyperbolic sine (`Complex.sinh`). -/
+  csinh : K → K
+  /-- Hyperbolic cosine (`Complex.cosh`). -/
+  ccosh : K → K
+  /-- Hyperbolic tangent (`Complex.tanh`). -/
+  ctanh : K → K
+  -- modulus and argument, valued in the real scalar
+  /-- Modulus `‖z‖` (`abs` on real scalars). -/
+  cabs : K → R
+  /-- Principal argument in `(-π, π]` (`Complex.arg`, `carg 0 = 0`); on real scalars
+  `if x < 0 then π else 0`. -/
+  carg : K → R
 
 attribute [instance 200] RCOps.toNormedFieldOps RCOps.toNormedAlgebraOps RCOps.toStar RCOps.toBEq
 
@@ -138,6 +164,22 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
     RCOps.ofComplex (R := R) (K := K)
       (Complex.cpow (RCOps.toComplex (R := R) z) (RCOps.toComplex (R := R) w))
   machinePrec_nonneg : 0 ≤ LawfulDataRNorm.requiv (E := K) (RCOps.machinePrec (R := R) (K := K))
+  clog_eq_ofComplex : ∀ z : K, RCOps.clog z =
+    RCOps.ofComplex (R := R) (K := K) (Complex.log (RCOps.toComplex (R := R) z))
+  csqrt_eq_ofComplex : ∀ z : K, RCOps.csqrt z =
+    RCOps.ofComplex (R := R) (K := K) (complexSqrt (RCOps.toComplex (R := R) z))
+  ctan_eq_ofComplex : ∀ z : K, RCOps.ctan z =
+    RCOps.ofComplex (R := R) (K := K) (Complex.tan (RCOps.toComplex (R := R) z))
+  csinh_eq_ofComplex : ∀ z : K, RCOps.csinh z =
+    RCOps.ofComplex (R := R) (K := K) (Complex.sinh (RCOps.toComplex (R := R) z))
+  ccosh_eq_ofComplex : ∀ z : K, RCOps.ccosh z =
+    RCOps.ofComplex (R := R) (K := K) (Complex.cosh (RCOps.toComplex (R := R) z))
+  ctanh_eq_ofComplex : ∀ z : K, RCOps.ctanh z =
+    RCOps.ofComplex (R := R) (K := K) (Complex.tanh (RCOps.toComplex (R := R) z))
+  cabs_eq : ∀ z : K,
+    LawfulDataRNorm.requiv (E := K) (RCOps.cabs z) = ‖RCOps.toComplex (R := R) z‖
+  carg_eq : ∀ z : K,
+    LawfulDataRNorm.requiv (E := K) (RCOps.carg z) = Complex.arg (RCOps.toComplex (R := R) z)
 
 @[hierarchy_graph algebra_lawful]
 class LawfulRCLikeOps (K : Type v) [RCOps ℝ K]
@@ -367,6 +409,23 @@ theorem of_neg_of_neg {y x : ℝ} (hx : x < 0) (hy : y < 0) :
   simp [realAtan2, hx, hx.not_gt, hy.not_ge]
 
 end realAtan2
+
+namespace complexSqrt
+
+theorem zero : complexSqrt 0 = 0 := by
+  simp [complexSqrt]
+
+theorem mul_self (z : ℂ) : complexSqrt z * complexSqrt z = z := by
+  by_cases hz : z = 0
+  · simp [hz, zero]
+  · rw [complexSqrt, ← Complex.cpow_add _ _ hz]
+    norm_num
+
+theorem ofReal_nonneg {x : ℝ} (hx : 0 ≤ x) : complexSqrt (x : ℂ) = (Real.sqrt x : ℂ) := by
+  rw [complexSqrt, Real.sqrt_eq_rpow, Complex.ofReal_cpow hx]
+  norm_num
+
+end complexSqrt
 
 namespace realCbrt
 

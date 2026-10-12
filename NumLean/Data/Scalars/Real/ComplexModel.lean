@@ -59,7 +59,15 @@ noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :
     cexp_eq_ofComplex _ := rfl
     csin_eq_ofComplex _ := rfl
     ccos_eq_ofComplex _ := rfl
-    cpow_eq_ofComplex _ _ := rfl }
+    cpow_eq_ofComplex _ _ := rfl
+    clog_eq_ofComplex _ := rfl
+    csqrt_eq_ofComplex _ := rfl
+    ctan_eq_ofComplex _ := rfl
+    csinh_eq_ofComplex _ := rfl
+    ccosh_eq_ofComplex _ := rfl
+    ctanh_eq_ofComplex _ := rfl
+    cabs_eq _ := rfl
+    carg_eq _ := rfl }
 
 instance instLawfulRCOpsOverRealComplex : LawfulRCOpsOver ℝ ℂ where
   requiv_eq _ := rfl

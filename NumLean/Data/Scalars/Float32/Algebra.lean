@@ -80,6 +80,17 @@ instance : RCOps Float32 Float32 where
   ccos := Float32.cos
   cpow := Float32.pow
   machinePrec := 1.1920929e-7
+  -- the complex functions act on reals: the real functions (NaN where the real one is; the `ℝ`
+  -- model gives Mathlib's values, the real part of the complex function, there)
+  clog := Float32.log
+  csqrt := Float32.sqrt
+  ctan := Float32.tan
+  csinh := Float32.sinh
+  ccosh := Float32.cosh
+  ctanh := Float32.tanh
+  cabs := Float32.abs
+  -- `Complex.arg` of a real: `π` on negatives, `0` otherwise (NaN propagates)
+  carg x := if x < 0 then 3.1415927 else if x.isNaN then x else 0
 
 instance : ROps Float32 where
   exp := Float32.exp
