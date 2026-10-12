@@ -94,6 +94,28 @@ theorem zsmul_eq_smul [CommRing K] [TensorRingOps Ks K]
     Interfaces.Algebra.AddGroupOps.zsmul n x = (n : K) • x := rfl
 
 
+theorem getElem_axpy [CommRing K] [AddMonoid X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
+    [HasFlatRepr.LawfulSMul K X Ks]
+    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+    (a : K) (xs ys : Tensor X I) (i : I) :
+    (Axpy.axpy a xs ys)[i] = a • xs[i] + ys[i] := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro j h
+  simp [- get_tensorAxpy, HasFlatRepr.LawfulAdd.getComp_add, HasFlatRepr.LawfulSMul.getComp_smul,
+    axpy_def]
+  exact add_comm _ _
+
+
+instance instLawfulAxpy
+    [CommRing K] [AddMonoid X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
+    [HasFlatRepr.LawfulSMul K X Ks]
+    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
+    LawfulAxpy K (Tensor X I) where
+  axpy_eq a x y := by
+    apply Tensor.ext; intro i
+    simp only [getElem_axpy, getElem_add, getElem_smul]
+
+
 instance instLawfulModuleOps
     [CommRing K] [AddCommMonoid X] [Module K X] [HasFlatRepr.LawfulAddMonoidOps X Ks]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :

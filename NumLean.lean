@@ -106,6 +106,7 @@ public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 public import NumLean.Data.Vector.TensorType
 public import NumLean.Data.Vector.TensorType.CopySlice
 public import NumLean.Interfaces.Algebra
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.Equiv
 public import NumLean.Interfaces.Algebra.Field
 public import NumLean.Interfaces.Algebra.Field.Basic

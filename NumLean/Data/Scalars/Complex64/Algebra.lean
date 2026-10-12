@@ -130,4 +130,10 @@ instance : RCOps Float Complex64 where
   ccos := Complex64.cos
   cpow z w := Complex64.exp (w * Complex64.log z)
 
+instance : Axpy Complex64 Complex64 where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy Complex64 Complex64 where
+  axpy_eq _ _ _ := rfl
+
 end NumLean

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.Group.Lawful
+public import NumLean.Interfaces.Algebra.Axpy
 public import Mathlib.Algebra.Group.Prod
 public import Mathlib.Algebra.Notation.Prod
 
@@ -45,6 +46,14 @@ instance {A B : Type _} [GroupOps A] [LawfulGroupOps A]
   let : CommGroup A := instCommGroupOfOps
   let : CommGroup B := instCommGroupOfOps
   exact instLawfulGroupOpsOfCommGroup
+
+instance {R : Type _} {A B : Type _} [Axpy R A] [Axpy R B] : Axpy R (A × B) where
+  axpy a x y := ⟨Axpy.axpy a x.1 y.1, Axpy.axpy a x.2 y.2⟩
+
+instance {R : Type _} {A B : Type _} [SMul R A] [Add A] [Axpy R A] [LawfulAxpy R A]
+    [SMul R B] [Add B] [Axpy R B] [LawfulAxpy R B] : LawfulAxpy R (A × B) where
+  axpy_eq a x y := by
+    refine Prod.ext ?_ ?_ <;> simp [Axpy.axpy, LawfulAxpy.axpy_eq]
 
 example {A B : Type _} [AddCommMonoid A] [AddCommMonoid B] :
     (instAddCommMonoidOfOps : AddCommMonoid (A × B)) =

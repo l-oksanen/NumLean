@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 
 public import Mathlib.Analysis.RCLike.Basic
@@ -34,5 +35,11 @@ noncomputable instance : RCOps Real Complex where
   csin := Complex.sin
   ccos := Complex.cos
   cpow x y := x ^ y
+
+noncomputable instance : Axpy ℝ ℝ where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy ℝ ℝ where
+  axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
 
 end NumLean

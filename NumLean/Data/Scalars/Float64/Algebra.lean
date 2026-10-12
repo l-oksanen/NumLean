@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 
 @[expose] public section
@@ -84,5 +85,11 @@ instance : ROps Float where
   floor x := (Float.floor x).toInt64.toInt
   ceil x := (Float.ceil x).toInt64.toInt
   round x := (Float.round x).toInt64.toInt
+
+instance : Axpy Float Float where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy Float Float where
+  axpy_eq _ _ _ := rfl
 
 end NumLean
