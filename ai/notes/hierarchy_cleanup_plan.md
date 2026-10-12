@@ -265,6 +265,26 @@ tests of rule 6 pass; grep shows no global Ops→Mathlib instance left. Then rep
   - B3 done: correctly rounded `NumLean.Float.ofRat`/`NumLean.Float32.ofRat` behind
     `RatCast`/`NNRatCast`, correctly rounded `IntCast`; rational casts/literals at `ℝ` through
     `FieldOps` are Mathlib's (`rfl`); `Tests/FloatLiterals.lean` (bit-exact).
+- **B4 N10/N5** real-scalar interface covers core `Float`'s math API (owner request 2026-10-12).
+  - B4 done (2026-10-12): `ROps` fields appended after `pi`: `tan sinh cosh tanh asinh acosh
+    atanh exp2 log2 log10 cbrt abs max min isNaN isFinite isInf` (`frExp`/`scaleB` skipped:
+    representation-level). Laws in `LawfulROps` in `ofReal (… (toReal x))` style against Mathlib:
+    `Real.tan/sinh/cosh/tanh/arsinh`, `Real.arcosh`, `Real.artanh` (both exist in this Mathlib,
+    `Analysis/SpecialFunctions/Arcosh|Artanh`, so no NumLean defs needed), `exp2 x = 2 ^ x`
+    (`Real.rpow`), `Real.logb 2`/`Real.logb 10`; `toReal_abs`, `toReal_max`, `toReal_min` in
+    `toReal` form; `isNaN_eq_false`, `isFinite_eq_true`, `isInf_eq_false`. Only `cbrt` uses a
+    NumLean real function: `realCbrt x = if x < 0 then -((-x) ^ (1/3)) else x ^ (1/3)` (odd,
+    total), proved `realCbrt.pow_three : realCbrt x ^ 3 = x`, `realCbrt.pow_three_cbrt :
+    realCbrt (x ^ 3) = x`, `of_nonneg`, `of_neg`. Instances: ℝ (all `rfl`), `Float`/`Float32`
+    (core externs; `abs` = `Float.abs` = `fabs`). `max`/`min` on floats are NaN-propagating
+    (IEEE 754-2019 `maximum`/`minimum`, NumPy `maximum`, Julia `max`):
+    `max x y := if y.isNaN then y else if x < y then y else x`, not core's `Max Float`
+    (`maxOfLe`, asymmetric: `max NaN 1 = NaN`, `max 1 NaN = 1`); signed zeros are not ordered.
+    IR check: generic `[ROps R]` code with `isFinite`/`abs`/`max` specialised at `Float` compiles
+    to unboxed `Float.isFinite x_1`, `Float.abs x_1`, `Float.isNaN x_2`, `Float.decLt x_5 x_2`
+    (all `float`/`u8`); no `@[macro_inline]` needed (plain field projections, no instance
+    wrapper). `Tests/RealFunctions.lean` (ℝ `rfl` per field; runtime at `Float`/`Float32`;
+    glibc `cbrt 27` is not exactly `3`, so that one is checked with a tolerance).
 
 ## Phase C: performance (independent of B; measured in `Benchmarks/`, compiled, as FMM did)
 
