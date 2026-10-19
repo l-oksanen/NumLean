@@ -1,0 +1,191 @@
+# Vector-space operations: products, real action on complex data, `AdjointSpace` (2026-10-19)
+
+Owner decisions of 2026-10-19 (Tomáš). This note is the brief for every step; read it fully before
+touching code, together with `NumLean/Interfaces/Algebra/README.md` and the design rules of
+`ai/notes/hierarchy_cleanup_plan.md`, which still hold. Never `lake update`, never `lake clean`,
+never build Mathlib (it is cached).
+
+## Why
+
+SciLeanReborn will generalize its algorithms from `R^[I]` to general vector spaces `X`. Examples are
+Krylov methods, explicit and implicit ODE solvers, quadrature and interpolation values, root finding
+and optimization. Typical `X` are tensors, nested tensors, products such as Navier–Stokes `(u, p)`,
+and complex tensors (Schrödinger: real time, complex state). Generic code will take the existing
+mixins, for example:
+
+```lean
+-- ODE: only the real action is needed, so complex states work too
+{R Rs} [RealModelOps R Rs] {X} [AddGroupOps X] [SMul R X] [Axpy R X] [RNorm X R]
+-- Krylov over K (real or complex)
+{R K} [RCOps R K] {X} [AddGroupOps X] [SMul K X] [Axpy K X] [Inner K X]
+```
+
+**There is no `VectorSpaceOps` class, and there will be none.** The design rule "no bundled
+normed-module tier" holds. A bundle (or `class abbrev`, probed on v4.34.1) is an ordinary structure
+class. Its parent projections are instances, and the scalar `K` is not determined by
+`AddGroupOps X`. With `[VSOps Float X] [VSOps Complex64 X]`, `AddGroupOps X` was found through
+`VSOps ?K X` from whichever came first. The overlapping-instances linter then timed out
+(`mk` ↔ projections loop).
+
+Gaps found by `#synth` on 2026-10-19:
+
+- `SMul Float (Complex64^[3])`, `Inner Float (Complex64^[3])`, `Axpy Float Complex64`: missing.
+  Complex tensors act only over their storage scalar.
+- `Axpy R R` for `[RealModelOps R Rs]`: missing, so an abstract real scalar is not a vector space
+  over itself.
+- Products: `AddGroupOps`, `Axpy` and `HasFlatRepr` exist. `RNorm` exists only at `ℝ`, as the max
+  norm, written out again in four instances (`Data/Prod/Algebra/NormedGroup.lean`). There is no
+  `Inner` on `X × Y`. Mathlib has none either: `Inner ℝ (ℝ × ℝ)`, `Inner ℝ (Fin 3 → ℝ)` and
+  `Inner ℝ (WithLp 2 (ℝ × ℝ))` all fail to synthesize.
+- `instance [Norm K] : RNorm K Real` (`Data/Scalars/Real/Algebra.lean`, auto-named
+  `instRNormRealOfNorm`) makes "`rnorm` = Mathlib norm" a global rule for every type with a Mathlib
+  `Norm`. Nothing refers to it by name. With it erased in a test file, `RNorm ℝ ℝ`, `RNorm ℂ ℝ`,
+  `RNorm (ℝ^[3]) ℝ`, `RNorm (ℂ^[3]) ℝ` and the product `NormedAddGroupOps` still resolve through
+  their own instances. On `ℝ^[n]` the two paths agree today (`with_reducible_and_instances rfl`
+  passes). An L2 `RNorm` on products would create a second, numerically different instance at `ℝ`.
+- `SMul ℝ (ℂ^[3])` resolves through Mathlib (restriction of scalars from `Module ℂ`).
+  `Inner ℝ (ℂ^[3])` does not resolve.
+
+## Design rules (fixed)
+
+1. **Mixins, one instance per (operation, scalar, type).** Ops that depend on a scalar are
+   `SMul K X`, `Axpy K X` and Mathlib's `Inner K X`. Ops that do not depend on it are
+   `AddGroupOps X` and `RNorm X R` (`R` is the real scalar, an outParam). No new bundled data
+   class.
+2. **No generic instance that derives one scalar's operations from another's** (restriction of
+   scalars, real from complex through `algebraMap`/`re`). At `K = R` such an instance duplicates the
+   direct one without being definitionally equal to it. Real-on-complex instances are given per
+   concrete storage (`Complex64`, `Complex32`), where the storage scalar is syntactically different
+   from the real one. At `ℂ`, Mathlib's instances are used, never a second NumLean one.
+3. **Model bundles fill fields from existing instances** (`toAxpy := inferInstance`), never by
+   writing an operation again.
+4. **Where Mathlib has an instance, NumLean reuses it** (`Prod`'s `Add`/`Zero`/`Neg`/`SMul`, the
+   ℂ restriction of scalars, `Inner ℝ ℝ`). Where Mathlib has none, NumLean owns exactly one: `Inner`
+   and `RNorm` on `X × Y`.
+5. **`RNorm` is NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`.** On a
+   product it is L2, `rnorm (x, y) = sqrt (rnorm x ^ 2 + rnorm y ^ 2)`, while Mathlib's `‖·‖` on
+   `X × Y` stays the max norm (topology only). On tensors and scalars the two still agree
+   (existing lemmas). `instRNormRealOfNorm` becomes a `def` (`RNorm.ofNorm`), never an instance.
+6. **Laws are Props only.** The inner-product contract is `AdjointSpace`, as a **Prop mixin**:
+   `class AdjointSpace (𝕜 E) [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E] [Inner 𝕜 E] : Prop`.
+   Its fields are the `InnerProductSpace.Core` laws for the given `Inner` (conjugate symmetry,
+   additivity and `smul` in the first argument, nonnegativity, definiteness) and the topological
+   equivalence `∃ c d > 0, c‖x‖² ≤ re⟪x,x⟫ ≤ d‖x‖²`. `‖x‖₂ := √(re ⟪x, x⟫)` is a `def`. `Inner` is
+   never a field, and there is no global `[AdjointSpace 𝕜 E] → Inner 𝕜 E` instance. Every type keeps
+   its single `Inner` instance.
+7. **Defeq discipline.** Round-trip tests use `with_reducible_and_instances rfl`, the transparency of
+   instance unification, not plain `rfl`. Existing `Prod` round trips are upgraded or, where they
+   asserted the removed max `rnorm`, deleted.
+8. Style: full types, no `abbrev` for class bundles; `module`/`public import`/`@[expose]` as in
+   the surrounding files; keep `@[hierarchy_graph …]` on new classes; comment density as in the
+   surrounding code.
+
+## Phase 1: Products: L2 `RNorm`, `Inner`; `RNorm.ofNorm` as a def
+
+- Turn `instRNormRealOfNorm` (`Data/Scalars/Real/Algebra.lean`) into `def RNorm.ofNorm`, not an
+  instance. Fix every place that silently relied on it while elaborating (build `NumLeanAll` and
+  `Tests`), by giving the type its own instance or by using `RNorm.ofNorm` as a term. Record the
+  fixed places in this note.
+- `Data/Prod/Algebra/NormedGroup.lean`: one generic `instance [RNorm A R] [RNorm B R] [ROps R] :
+  RNorm (A × B) R` with `rnorm x := ROps.sqrt (a * a + b * b)` (`a`, `b` the component norms), over
+  any real scalar `R` (so `Float^[3] × Float^[2]` gets a norm). The `Normed*Ops R (A × B)` instances
+  get their `RNorm` parent from it, not by writing `rnorm` again. Remove the `max` versions and the
+  bridge round trips that compared the bridged norm with `Prod.normedAddCommGroup`. Prove the
+  `LawfulNormedAddGroupOps` laws for the product, including the triangle inequality of the L2
+  combination. Check `Data/Prod/Algebra/{NormedRing,NormedField}.lean`, which build on the norm:
+  keep them consistent with the new `RNorm`, or remove them if a law no longer holds. Record which,
+  and why.
+- `Data/Prod/Algebra/Inner.lean` (new): `instance [Inner K A] [Inner K B] [Add K] : Inner K (A × B)`,
+  `inner x y := inner K x.1 y.1 + inner K x.2 y.2`, written with projections, not a pattern match.
+  At `ℝ`/`ℂ` components prove `inner_prod_def`, and `requiv (rnorm x) ^ 2 = re ⟪x, x⟫` when both
+  components satisfy it.
+- `Tests/VectorSpaceDiamonds.lean` (new, imported by `Tests.lean`): for `Float^[3] × Float^[2]`,
+  `ℝ^[3] × ℝ^[2]`, `(ℝ^[3] × ℝ^[2]) × ℝ` and `Complex64^[3] × Complex64^[2]`, the products from
+  this phase must have exactly one route each. Check `#synth` and `with_reducible_and_instances rfl`
+  between every path to `Add`, `Zero`, `Neg`, `SMul K`, `SMul ℕ`, `SMul ℤ`, `Axpy K`, `Inner K` and
+  `RNorm`. Show that at `ℝ` the product's `rnorm` is the L2 value while `‖·‖` is the max (a concrete
+  `norm_num` example). Also show that `RNorm (A × B) ℝ` has no second instance.
+
+Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not an instance. The
+product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond
+tests pass.
+
+## Phase 2: `AdjointSpace` as a Prop mixin in NumLean
+
+The class exists as a data class in NumLeanAD (`NumLeanAD/Mathlib/AdjointSpace/{Basic,Adjoint,
+Submodule,Calculus}.lean`, about 1000 lines; ported from PhysLib's `InnerProductSpace'`). Read it
+there (read-only). **Do not edit NumLeanAD**; it will switch to the NumLean version in a later
+change.
+
+- `NumLean/Mathlib/AdjointSpace/` (new, next to `FiberedAddTorsor`) with the four files, restructured
+  per rule 6.
+  - `AdjointSpace 𝕜 E` takes `[Inner 𝕜 E]` and has only Prop fields.
+  - `def AdjointSpace.toCore : InnerProductSpace.Core 𝕜 E` (with `toInner := inferInstance`), so
+    that the existing proofs keep their shape.
+  - `def norm₂` with the `‖x‖₂` notation.
+  - The `WithLp 2 E` translation: a scoped L2 norm and inner product, `toL2`/`fromL2`.
+  - Instances (all Props):
+    - `InnerProductSpace 𝕜 E → AdjointSpace 𝕜 E`;
+    - `AdjointSpace 𝕜 (E × F)` for the Phase 1 `Inner`;
+    - `AdjointSpace 𝕜 (ι → E)` for a pi `Inner`. Mathlib has none; add it in the same file under
+      rule 4, with the same defeq tests.
+  - The adjoint operator, submodule and calculus material, ported.
+  - No `sorry`.
+- Tensor link: `AdjointSpace 𝕜 (Tensor X I)` follows from its `InnerProductSpace`. Add lemmas
+  `requiv (rnorm x) = ‖x‖₂` for tensors and products at ℝ/ℂ.
+- Tests: `AdjointSpace ℝ (ℝ^[3] × ℝ^[2])` and `AdjointSpace ℂ (ℂ^[3] × ℂ^[2])` synthesize. The
+  `Inner` they use is the single Phase 1 instance (`with_reducible_and_instances rfl`).
+  `toInnerProductSpaceWithL2` agrees with Mathlib's `WithLp 2 (E × F)` inner product on products.
+
+Exit criterion: the four modules build without `sorry`, the instances and tests above pass, and
+`NumLean.lean`/`NumLeanAll.lean` import them.
+
+## Phase 3: Real action on complex data; scalars as vector spaces
+
+- Concrete instances per complex storage (rule 2), for `Complex64` (over `Float`) and `Complex32`
+  (over `Float32`):
+  - Scalars: `Axpy Float Complex64` and `Inner Float Complex64`
+    (`⟪a, b⟫ = a.re * b.re + a.im * b.im`).
+  - Tensors whose storage is the complex vector type (generic in `X` and `I`): `SMul Float`,
+    `Axpy Float` and `Inner Float` (`re` of the complex `dot`).
+
+  Implement them with native kernels on the interleaved real data, next to
+  `Data/Scalars/Complex64/NativeKernels.lean`: real scaling and real axpy over `2n` floats, and the
+  real inner product as a real dot over `2n` floats. Add benchmarks (in `Benchmarks/`, compiled)
+  against the route through the complex scalar; the native route must not be slower. Prove the laws at the lawful level as the
+  existing complex instances do.
+- ℂ level: find out why `Inner ℝ (ℂ^[3])` does not resolve while `SMul ℝ (ℂ^[3])` does. If a Mathlib
+  restriction instance (`InnerProductSpace.complexToReal` or similar) exists and is blocked, make it
+  fire; do not add a second NumLean instance (rule 2). If Mathlib has none, record that in this note
+  and add none.
+- `Axpy R R` for abstract real scalars: add `Axpy R R` to `RealModelOps` as a parent. Each concrete
+  model fills it from the existing instance (`Axpy Float Float`, `Axpy ℝ ℝ`, …; rule 3). There is
+  no complex model bundle class (`Data/Scalars/Real/ComplexModel.lean` only has `ℂ` instances); do
+  not add one. Test: `#synth Axpy R R` under `[RealModelOps R Rs]`, and
+  `with_reducible_and_instances rfl` between the bundle route and the concrete instance for `Float`
+  and `ℝ`.
+- Hygiene: `RCOps Float Complex64` (and `Complex32`) takes its `smul` from the existing
+  `SMul Float Complex64` instance instead of writing it again.
+- Extend `Tests/VectorSpaceDiamonds.lean`:
+  - `Float^[3]`: `SMul Float` has exactly one instance, the storage one. The new real-on-complex
+    instance must not apply.
+  - `Complex64^[3]`: one `SMul Float` and one `SMul Complex64`, with the scalar-tower law
+    `r • x = (algebraMap r : Complex64) • x` as a lemma at the lawful level.
+  - `Inner Float x y = re (Inner Complex64 x y)` as a lemma.
+
+Exit criterion: the instances exist with native kernels, benchmarks recorded in this note, laws
+proved, the diamond tests pass, and `Axpy R R` resolves for abstract `R`.
+
+## Phase 4: Documentation, audit, downstream notes
+
+- `NumLean/Interfaces/Algebra/README.md`: a section "Vector spaces" with the eight rules above, the
+  generic signatures from *Why*, and the product/`AdjointSpace` convention (`RNorm` = Hilbert norm,
+  `‖·‖` = Mathlib's topology).
+- Audit: grep for instances that build one scalar's ops from another's (`algebraMap`, `re`, `ofReal`
+  inside `instance` bodies) and for remaining plain-`rfl` round trips on `Prod`. Fix them, or list
+  them with the reason they are safe.
+- Findings for the owner: every public instance removed or changed (the `max` product norms,
+  `instRNormRealOfNorm`, …) with its replacement. Downstream projects (SciLeanReborn, LeanFMM,
+  LeanFEM, NumLeanAD) are not edited by this plan; the owner checks their builds after the merge.
+
+Exit criterion: README section written, audit list in this note, Findings complete.
