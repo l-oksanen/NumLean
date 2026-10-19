@@ -28,7 +28,7 @@ noncomputable instance : RCOps Real Complex where
   lt z w := z.re < w.re ∧ z.im == w.im
   decLe := inferInstance
   decLt := inferInstance
-  smul r z := (r : Complex) * z
+  smul r z := r • z
   algebraMap r := r
   make := Complex.mk
   re := Complex.re

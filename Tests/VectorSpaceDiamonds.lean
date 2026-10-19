@@ -320,6 +320,12 @@ example : (inferInstance : RCOps Float Complex64).toNormedAlgebraOps.toSMul =
 example : (inferInstance : RCOps Float32 Complex32).toNormedAlgebraOps.toSMul =
     instSMulFloat32Complex32 := by with_reducible_and_instances rfl
 
+example : (inferInstance : RCOps ℝ ℂ).toNormedAlgebraOps.toSMul =
+    (Algebra.toSMul : SMul ℝ ℂ) := by with_reducible_and_instances rfl
+
+example : NormedAlgebraOps.algebraMap (R := ℝ) (A := ℂ) = ⇑(algebraMap ℝ ℂ) := by
+  with_reducible_and_instances rfl
+
 end RealOnComplexScalars
 
 /-! ### Real action on `Complex64` tensors
