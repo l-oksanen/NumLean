@@ -15,7 +15,6 @@ open NumLean
 
 -- scalars
 example : Axpy Float Float := inferInstance
-example : LawfulAxpy Float Float := inferInstance
 example : Axpy Float32 Float32 := inferInstance
 example : Axpy Complex64 Complex64 := inferInstance
 example : Axpy Complex32 Complex32 := inferInstance
@@ -24,7 +23,7 @@ example : LawfulAxpy ℝ ℝ := inferInstance
 
 -- no global default instance
 example : Axpy Float (Float × Float) := inferInstance
-example : LawfulAxpy Float (Float × Float) := inferInstance
+example : LawfulAxpy ℝ (ℝ × ℝ) := inferInstance
 
 -- tensors
 example : Axpy Float (Float^[Fin 3]) := inferInstance
@@ -52,8 +51,8 @@ example (a : ℝ) (x y : ℝ^[Fin 3]) : Axpy.axpy a x y = a • x + y := by simp
 example (a : ℝ) (x y : ℝ^[Fin 3]) (i : Fin 3) : (Axpy.axpy a x y)[i] = a * x[i] + y[i] := by simp
 
 -- opt-in unfused implementation
-example : @LawfulAxpy Float Float _ _ (Axpy.ofSMulAdd Float Float) :=
-  Axpy.lawfulAxpy_ofSMulAdd Float Float
+example {R X : Type} [SMul R X] [Add X] : @LawfulAxpy R X _ _ (Axpy.ofSMulAdd R X) :=
+  Axpy.lawfulAxpy_ofSMulAdd R X
 
 def flat4 (x : Float^[4]) : Array Float :=
   #[x[0], x[1], x[2], x[3]]

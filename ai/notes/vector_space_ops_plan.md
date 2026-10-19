@@ -335,6 +335,30 @@ Exit criterion: `NumLeanAll` and `Tests` build, and all of the following hold:
 - The diamond tests pass.
 - `Axpy R R` resolves for abstract `R`.
 
+### Phase 3 notes
+
+**Findings (removed by rule 9).**
+- Removed `instance : LawfulAxpy Float Float` (`Data/Scalars/Float64/Algebra.lean`),
+  `LawfulAxpy Float32 Float32` (`Float32/Algebra.lean`), `LawfulAxpy Complex64 Complex64`
+  (`Complex64/Algebra.lean`) and `LawfulAxpy Complex32 Complex32` (`Complex32/Algebra.lean`). The
+  `Axpy` data instances stay.
+- `Tests/Axpy.lean`: dropped `example : LawfulAxpy Float Float`; `LawfulAxpy Float (Float × Float)`
+  became `LawfulAxpy ℝ (ℝ × ℝ)` (the generic `Prod` instance stays covered); the
+  `Axpy.lawfulAxpy_ofSMulAdd` example is now generic in `{R X} [SMul R X] [Add X]`. The
+  `Axpy Float …` data examples and the runtime `run` checks stay (finite-data checks).
+- Downstream: projects that use `LawfulAxpy` at these types (or `simp [LawfulAxpy.axpy_eq]` there)
+  lose it; they are not checked here. Nothing in NumLean used them.
+- Audit of `NumLean/`, `Tests/`, `Benchmarks/` found no other arithmetic law or lemma on float
+  types. Kept, reviewed:
+  - `LawfulSetElem (Float64Vector n)` and the `Float64Array`/`Float32Vector`/`Complex64Vector`
+    size, `getElem`, `set`, `push`, `append` lemmas, `Float64Vector.fold_equiv`: container facts.
+  - Generic `HasFlatRepr` scalar `Lawful{Add,Mul,SMul,…} R Rs` instances
+    (`Interfaces/HasFlatRepr/Lawful.lean`): component access on a scalar, the same operation on both
+    sides, generic in `R`.
+  - `LawfulTensorRingOps (Vector K) K` and the `Vector` scatter lemmas: generic reference model.
+  - `Tests/FloatLiterals.lean` cast `rfl`s: they identify the cast instance, not arithmetic.
+  - Experimental `HasKernelExpr` rules: DSL denotation, the same Float operation on both sides.
+
 ## Phase 4: Documentation, audit, downstream notes
 
 - `NumLean/Interfaces/Algebra/README.md`: a section "Vector spaces" with the nine rules above, the

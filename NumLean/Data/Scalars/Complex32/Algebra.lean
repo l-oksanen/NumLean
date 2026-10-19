@@ -232,7 +232,4 @@ example : RCOps Float32 Complex32 := inferInstance
 instance : Axpy Complex32 Complex32 where
   axpy a x y := a * x + y
 
-instance : LawfulAxpy Complex32 Complex32 where
-  axpy_eq _ _ _ := rfl
-
 end NumLean
