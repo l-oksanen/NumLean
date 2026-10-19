@@ -322,4 +322,44 @@ example : (inferInstance : RCOps Float32 Complex32).toNormedAlgebraOps.toSMul =
 
 end RealOnComplexScalars
 
+/-! ### Real action on `Complex64` tensors
+
+`Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the new real action and the storage
+instance. On `Float^[3]` the real action does not apply: the storage is not `Complex64Vector`. -/
+
+section RealOnComplexTensors
+
+#synth SMul Float (Complex64^[3])
+#synth Axpy Float (Complex64^[3])
+#synth Inner Float (Complex64^[3])
+#synth SMul Complex64 (Complex64^[3])
+
+example : (inferInstance : SMul Float (Complex64^[3])) = Tensor.instSMulFloatComplex64 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy Float (Complex64^[3])) = Tensor.instAxpyFloatComplex64 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Float (Complex64^[3])) = Tensor.instInnerFloatComplex64 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : SMul Complex64 (Complex64^[3])) = Tensor.instSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Complex64 (Complex64^[3])) = Tensor.instInnerTensor := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : SMul Float (Float^[3])) = Tensor.instSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Float (Float^[3])) = Tensor.instInnerTensor := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
+  with_reducible_and_instances rfl
+
+-- The real action needs `Complex64Vector` storage, which `Float` does not have.
+#assert_no_instance HasDefaultFlatRepr Float Complex64Vector
+
+-- Through the products.
+#synth SMul Float (Complex64^[3] × Complex64^[2])
+#synth Axpy Float (Complex64^[3] × Complex64^[2])
+#synth Inner Float (Complex64^[3] × Complex64^[2])
+
+end RealOnComplexTensors
+
 end NumLean.Tests.VectorSpaceDiamonds
