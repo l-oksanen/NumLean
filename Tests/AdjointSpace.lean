@@ -114,6 +114,14 @@ example (x y : WithLp 2 (ℂ^[3] × ℂ^[2])) :
 
 end WithLpProd
 
+/-! ## Adjoint of a linear map -/
+
+example : HasAdjoint ℝ (fun x : ℝ^[3] × ℝ^[2] => x.1) (fun y => (y, 0)) :=
+  hasAdjoint_id.fst
+
+example : adjoint ℝ (fun x : ℝ^[3] × ℝ^[2] => x.1) = fun y => (y, 0) :=
+  (hasAdjoint_id.fst : HasAdjoint ℝ (fun x : ℝ^[3] × ℝ^[2] => x.1) (fun y => (y, 0))).adjoint
+
 /-! ## `AdjointSpace` does not give back the data -/
 
 section NoDataFromProp

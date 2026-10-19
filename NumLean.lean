@@ -168,6 +168,7 @@ public import NumLean.Interfaces.TensorType
 public import NumLean.Interfaces.UntypedIndex
 public import NumLean.Interfaces.VectorType.Basic
 public import NumLean.Mathlib.AdjointSpace
+public import NumLean.Mathlib.AdjointSpace.Adjoint
 public import NumLean.Mathlib.AdjointSpace.Basic
 public import NumLean.Mathlib.Calculus
 public import NumLean.Mathlib.Calculus.TDeriv
