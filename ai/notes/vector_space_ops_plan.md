@@ -284,7 +284,7 @@ Phase 2 notes:
   `instAdjointSpaceProd`, `instAdjointSpacePi` and `instInnerPi`. NumLeanAD's root
   `AdjointSpace`/`norm₂`/`HasAdjoint` coexist with the `NumLean.` versions until NumLeanAD switches.
 
-## Phase 3: Real action on complex data; scalars as vector spaces
+## Phase 3: Real action on complex data; scalars as vector spaces [done]
 
 Owner decision (2026-10-19), replacing the earlier "prove the laws at the lawful level" text: see
 design rule 9. Proofs only at Mathlib's ℝ and ℂ (and `ℝ^[I]`, `ℂ^[I]`).
@@ -384,6 +384,48 @@ accumulator, index order) was slower than the complex route at n = 1024 and 6553
 kernel now sums in four lanes (lane `j` takes `k ≡ j (mod 4)`, result `(l₀ + l₁) + (l₂ + l₃)`); the
 Lean reference `Complex64Vector.realDot` and `Tests/Complex64NativeKernels.lean` state the same
 order. Scal and axpy are memory bound and unchanged.
+
+**ℂ level.** Mathlib has a restriction `InnerProductSpace.complexToReal`
+(`Mathlib/Analysis/InnerProductSpace/Basic.lean`), but it is a `def` on purpose: as an instance it
+would be a diamond with `PiLp.innerProductSpace` on `ℂ^n`. So `Inner ℝ (ℂ^[3])` does not resolve
+(`#assert_no_instance`), while `SMul ℝ (ℂ^[3])` does, through the instance
+`NormedSpace.complexToReal`. NumLean adds no instance (rule 2). In `Tests/VectorSpaceDiamonds.lean`
+(section "ℂ level"), `complexTensor_real_smul_eq` (`r • x = algebraMap ℝ ℂ r • x`, from
+`algebraMap_smul`) needs no restriction, and `complexTensor_real_inner_eq_re`
+(`inner ℝ x y = re (inner ℂ x y)`, from `real_inner_eq_re_inner`) uses
+`attribute [local instance] InnerProductSpace.complexToReal` in its own section. At Complex64 the
+same relations are `#eval` checks on finite data only (`Tests/RealOnComplexEval.lean`).
+
+**Complex32 deferral.** Only the scalar instances (`Axpy Float32 Complex32`,
+`Inner Float32 Complex32`) and the `RCOps` smul hygiene are done. Tensor instances wait until
+`Complex32Vector` has a tensor stack (`Complex32^[3]` does not elaborate today).
+
+**Files and main declarations.**
+- `Data/Scalars/{Complex64,Complex32}/Algebra.lean`: `instAxpyFloatComplex64`,
+  `instInnerFloatComplex64`, `instAxpyFloat32Complex32`, `instInnerFloat32Complex32`; the `RCOps`
+  instances take `smul` from the `SMul` instance.
+- `c/complex64_tensor_ops.c`, `Complex64/NativeKernels.lean`, `Complex64/TensorAlgebra.lean`,
+  `Complex64/Impl/TensorAlgebra.lean`: `Complex64Vector.realScal`, `realAxpy`, `realDot` (native,
+  with per-element reference definitions, no lemmas).
+- `Data/Scalars/Complex64/RealAction.lean`: `Tensor.instSMulFloatComplex64`,
+  `Tensor.instAxpyFloatComplex64`, `Tensor.instInnerFloatComplex64`.
+- `Interfaces/RealModel.lean`, `Float64/RealModel.lean`, `Real/RealModel.lean`: `Axpy R R` parent
+  of `RealModelOps`, filled with `toAxpy := inferInstance`.
+- Tests: `Tests/RealOnComplexEval.lean` (build-time `#eval` checks), `Tests/VectorSpaceDiamonds.lean`,
+  `Tests/RealModel.lean`, `Tests/Complex64NativeKernels.lean`, `Tests/Axpy.lean`;
+  `Benchmarks/Complex64GemvBenchmark.lean`.
+
+**New global instances (for the Phase 4 Findings).** The four scalar instances above, the three
+`Tensor.inst*FloatComplex64` instances, and the new parent projection `RealModelOps.toAxpy`
+(`Axpy R R` from any `[RealModelOps R Rs]`). No instance was changed or removed besides the four
+`LawfulAxpy` instances (rule 9), and no `Inner ℝ (ℂ^[n])` instance was added.
+
+**Exit criterion check.** `NumLeanAll` and `Tests` build. The Complex64 scalar and tensor
+instances exist with native kernels, are `#eval`-checked against the complex route, and have
+benchmarks above. The Complex32 scalar instances exist. `RCOps` takes `smul` from the `SMul`
+instance. No arithmetic law or lemma exists on float types. The tower law and
+`inner ℝ = re inner ℂ` are proved at `ℂ^[3]`. The diamond tests pass. `Axpy R R` resolves for
+abstract `[RealModelOps R Rs]`.
 
 ## Phase 4: Documentation, audit, downstream notes
 

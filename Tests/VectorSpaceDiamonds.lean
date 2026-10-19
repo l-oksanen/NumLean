@@ -362,4 +362,33 @@ example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
 
 end RealOnComplexTensors
 
+/-! ## Phase 3: the ℂ level
+
+`SMul ℝ (ℂ^[3])` comes from Mathlib's restriction of scalars (`NormedSpace.complexToReal`).
+`Inner ℝ (ℂ^[3])` does not resolve: Mathlib makes `InnerProductSpace.complexToReal` a deliberate
+`def` (it would be a diamond with `PiLp.innerProductSpace`), and NumLean adds no instance (rule 2).
+The inner-product relation is proved with the restriction as a local instance. -/
+
+section ComplexLevel
+
+#synth SMul ℝ (ℂ^[3])
+
+set_option synthInstance.maxHeartbeats 2000 in
+#assert_no_instance Inner ℝ (ℂ^[3])
+
+theorem complexTensor_real_smul_eq (r : ℝ) (x : ℂ^[3]) : r • x = (algebraMap ℝ ℂ r) • x :=
+  (algebraMap_smul ℂ r x).symm
+
+section LocalRestriction
+
+attribute [local instance] InnerProductSpace.complexToReal
+
+theorem complexTensor_real_inner_eq_re (x y : ℂ^[3]) :
+    inner ℝ x y = RCLike.re (inner ℂ x y) :=
+  real_inner_eq_re_inner ℂ x y
+
+end LocalRestriction
+
+end ComplexLevel
+
 end NumLean.Tests.VectorSpaceDiamonds
