@@ -444,7 +444,7 @@ instance. No arithmetic law or lemma exists on float types. The tower law and
 `inner ℝ = re inner ℂ` are proved at `ℂ^[3]`. The diamond tests pass. `Axpy R R` resolves for
 abstract `[RealModelOps R Rs]`.
 
-## Phase 4: Documentation, audit, downstream notes
+## Phase 4: Documentation, audit, downstream notes [done]
 
 - `NumLean/Interfaces/Algebra/README.md`: a section "Vector spaces" with the nine rules above, the
   generic signatures from *Why*, and the product/`AdjointSpace` convention (`RNorm` = Hilbert norm,
@@ -506,3 +506,89 @@ Plain `rfl` that stays:
 - Plain-`rfl` round trips not on `Prod` are outside this audit and left as they are:
   `Tests/RealModel.lean` (~lines 25–55), `Tests/RNormBridge.lean`, `RCLike/Lawful.lean`
   `rclikeOfRCOps ℝ`, `HTuple/Algebra.lean` `ZSMul.toSMul`.
+
+**Findings for the owner.** One list of everything this plan removed or changed in `NumLean/`
+(checked against `git diff f331317 HEAD -- NumLean`; the per-phase findings above stay as the
+detailed record). Downstream projects are not edited by this plan; the owner checks their builds
+after the merge.
+
+*Removed or changed (public)*
+- The four `max` instances `Normed{AddMonoid,AddGroup,Monoid,Group}Ops ℝ (A × B)` were anonymous;
+  Lean derives the names `NumLean.instNormed{AddMonoid,AddGroup,Monoid,Group}OpsRealProd` (derived,
+  not read from the old source; checked by declaring the same signatures in a scratch file). They
+  are replaced by the field-free `instNormed{AddMonoid,AddGroup,Monoid,Group}OpsProd`, generic over
+  any `ROps R`, whose `RNorm` parent is the L2 `instRNormProd`.
+- `NormedRingOps ℝ (A × B)` and `NormedFieldOps ℝ (A × B)` (derived names
+  `instNormedRingOpsRealProd`, `instNormedFieldOpsRealProd`) → `instNormedRingOpsProd`,
+  `instNormedFieldOpsProd`, generic over `R`. `LawfulNormedFieldOps` on products never held and
+  still does not.
+- `instRNormRealOfNorm` (`instance [Norm K] : RNorm K Real`) → `RNorm.ofNorm (K) [Norm K] : RNorm K ℝ`,
+  a non-instance `@[instance_reducible] def`. Code that needs "`rnorm` = Mathlib norm" at a type
+  without its own `RNorm` writes `RNorm.ofNorm K` (or `letI`). Nothing in NumLean or its tests
+  relied on it.
+- Semantic change: `rnorm` on products is now L2, `sqrt (rnorm x ^ 2 + rnorm y ^ 2)`. Values and
+  tolerances of any norm taken on a product change (`rnorm (3, 4) = 5` instead of `4` at `ℝ × ℝ`),
+  and `requiv (rnorm x) = ‖x‖` no longer holds on products, because Mathlib's `‖·‖` is still the max
+  norm. Use `requiv (rnorm x) = ‖x‖₂` (`requiv_rnorm_prod_eq_norm₂`). The bridged
+  `NormedAddGroupOps ℝ (A × B)` from `Prod.normedAddCommGroup` (max) still exists as
+  `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)` but is shadowed.
+- `LawfulNormedGroupOps` on products is lost (it resolved through the max bridge), with no
+  replacement. `LawfulNormedAddGroupOps` (`instLawfulNormedAddGroupOpsProd`) and
+  `LawfulNormedRingOps` (`instLawfulNormedRingOpsProd`) are restored for the L2 norm.
+- `LawfulAxpy` removed on `Float`, `Float32`, `Complex64`, `Complex32` (`LawfulAxpy X X` for each; no
+  replacement, rule 9). The `Axpy` data instances stay.
+- `RealModelOps` has a new parent `Axpy R R` (`RealModelOps.toAxpy`). **Lean fills it
+  automatically:** a `RealModelOps` instance written with `where`/`{}` and no `toAxpy` still elaborates
+  when `Axpy R R` resolves for the concrete scalar (checked with
+  `instance : RealModelOps Float64 Float64Vector := {}` in a scratch file against this tree). The
+  in-tree instances (`Float64/RealModel.lean`, `Real/RealModel.lean`) nevertheless say
+  `toAxpy := inferInstance` explicitly (rule 3). A downstream instance for a scalar without an
+  `Axpy R R` instance must provide one or give `toAxpy`.
+- The `smul` fields of `RCOps Float Complex64`, `RCOps Float32 Complex32` and `RCOps ℝ ℂ` now come from
+  the `SMul` instances (`r • z`) instead of being written out (`⟨r * z.re, r * z.im⟩`,
+  `(r : ℂ) * z`). Definitional rewrites: the values do not change.
+- Plain-`rfl` product bridge round trips in `Data/Prod/Algebra/{Group,Ring}.lean` are now
+  `with_reducible_and_instances rfl` (examples, not public declarations).
+
+*New global instances and classes*
+- Products: `instRNormProd`, `instInnerProd`, `instLawfulDataRNormProd`, `instLawfulRNormOverProd`,
+  `instLawfulNormedAddGroupOpsProd`, `instLawfulNormedRingOpsProd` (and the supporting
+  `instNormed*OpsProd`, `instLawfulData*Prod`, `instLawfulNormedAddMonoidOpsProd`).
+- The class `LawfulRNormOver R E` with `instLawfulRNormOverOfLawfulRCOpsOver`, `Tensor.instLawfulRNormOver`
+  and (priority 50) `instLawfulRNormOverOfNormedAddCommGroup`.
+- `NumLean.instAdjointSpaceOfInnerProductSpace`, `instAdjointSpaceProd`, `instAdjointSpacePi`.
+- `instInnerPi`: a new global `Inner K (ι → E)` (`∑ i, inner (x i) (y i)`, `[Fintype ι] [AddCommMonoid K]`).
+  Mathlib has an `Inner` only on `WithLp 2 (ι → E)`, so this can clash with downstream code that
+  defines its own pi inner product on `ι → E`.
+- Real-on-complex: `Axpy Float Complex64`, `Inner Float Complex64`, `Axpy Float32 Complex32`,
+  `Inner Float32 Complex32` (anonymous, scalar level) and `Tensor.instSMulFloatComplex64`,
+  `Tensor.instAxpyFloatComplex64`, `Tensor.instInnerFloatComplex64`.
+- The parent projection `RealModelOps.toAxpy` (`Axpy R R` from any `[RealModelOps R Rs]`).
+- NumLeanAD's root `AdjointSpace`, `norm₂`, `HasAdjoint`, `adjoint` coexist with the `NumLean.`
+  versions of the same names until NumLeanAD switches (it does not require NumLean today).
+
+**Downstream grep hints** (read-only, 2026-10-19; `.lake` and `.agentcall` excluded; not builds).
+LeanFMM was not found; `~/Documents/FastMultipoleMethod` was read instead. All four directories
+were readable. The hits are hints, not failures.
+- SciLeanReborn (requires `../NumLean`): no hits for `instRNormRealOfNorm`, `LawfulAxpy`,
+  `AdjointSpace`, `HasAdjoint`, the old product auto-names, `LawfulNormedGroupOps`, a pi `Inner`
+  or an `instance … RealModelOps`. 152 uses of `[RealModelOps R Rs]` as a hypothesis (unaffected: the
+  new `Axpy R R` parent only adds an instance), `class ValueSpace … extends AddGroupOps Y, SMul R Y,
+  RNorm Y R` (`Basic.lean`) with its tensor and scalar instances, and `RNorm.rnorm` on tensors
+  (`Quadrature/…/Adaptive.lean`, `LinearAlgebra`): scalars and tensors keep `requiv (rnorm x) = ‖x‖`.
+  No `rnorm` on a product found. Check: the `ValueSpace` instances if a product is ever added, and
+  the 11 `Axpy` mentions for a clash with the new `RealModelOps.toAxpy`.
+- LeanFEM (requires `../NumLean`): no hits for any removed name. 109 `[RealModelOps R Rs]`
+  hypotheses (unaffected), no `RealModelOps`/`Inner` instances, no `rnorm`. 17 `attribute [local
+  instance]` lines are about finiteness instances, not NumLean ones.
+- FastMultipoleMethod (requires `../NumLean`): no hits for any removed name, no `RealModelOps`. 14
+  `RNorm.rnorm (R := Float)` uses on `Complex64` values (`FMMImplTests/Main.lean`,
+  `Spec/Flat/*`): scalar `RNorm`, unaffected.
+- NumLeanAD: its `lakefile.lean` requires only Mathlib, so its build does not see this plan. Its own
+  `AdjointSpace` (a data class with `instance [AdjointSpace 𝕜 E] : Inner 𝕜 E`, `local instance :
+  Inner 𝕜 (E × F)` in `Mathlib/AdjointSpace/Basic.lean:385`), `norm₂`, `HasAdjoint` and `adjoint`
+  (about 520 / 160 / 420 mentions) are the pre-port versions; once it imports NumLean it must drop
+  them for the `NumLean.` ones (Prop mixin over a given `Inner`, no `Inner` instance from it).
+
+**Exit criterion check.** README section written (`NumLean/Interfaces/Algebra/README.md`,
+"Vector spaces"), audit list in this note (Phase 4 notes, **Audit**), Findings complete (above).
