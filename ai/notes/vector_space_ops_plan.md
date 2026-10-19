@@ -46,6 +46,8 @@ Gaps found by `#synth` on 2026-10-19:
 - `SMul ℝ (ℂ^[3])` resolves through Mathlib (restriction of scalars from `Module ℂ`).
   `Inner ℝ (ℂ^[3])` does not resolve.
 
+(The Complex64 and `Axpy R R` gaps were closed in Phase 3; see its notes.)
+
 ## Design rules (fixed)
 
 1. **Mixins, one instance per (operation, scalar, type).** Ops that depend on a scalar are
@@ -323,7 +325,8 @@ design rule 9. Proofs only at Mathlib's ℝ and ℂ (and `ℝ^[I]`, `ℂ^[I]`).
 7. **Diamond tests** in `Tests/VectorSpaceDiamonds.lean`:
    - `Float^[3]`: one `SMul Float`, the storage `Tensor.instSMul`; the new instance does not apply.
    - `Complex64^[3]`: one `SMul Float` and one `SMul Complex64`.
-   - Tower law and inner relation at Complex64 by `#eval` only.
+   - Tower law and inner relation at Complex64 by `#eval` only (done; the `ℂ^[3]` versions are
+    proved).
 
 Exit criterion: `NumLeanAll` and `Tests` build, and all of the following hold:
 - The Complex64 scalar and tensor real-on-complex instances exist with native kernels, are
@@ -395,6 +398,20 @@ would be a diamond with `PiLp.innerProductSpace` on `ℂ^n`. So `Inner ℝ (ℂ^
 (`inner ℝ x y = re (inner ℂ x y)`, from `real_inner_eq_re_inner`) uses
 `attribute [local instance] InnerProductSpace.complexToReal` in its own section. At Complex64 the
 same relations are `#eval` checks on finite data only (`Tests/RealOnComplexEval.lean`).
+
+**Kernels and checks (conventions for later phases).**
+- The C kernels are built with `-ffp-contract=off` (lakefile). Even so, rule 9 holds: no statement
+  about their rounding is made, only the `#eval` checks below.
+- `Tensor.instAxpyFloatComplex64` passes `y.data` as the owned argument, so it mutates `y` when it
+  is exclusive (like `Tensor.instAxpy`); scal and axpy copy through `ensure_exclusive` otherwise.
+  The `#eval` checks confirm shared inputs stay unchanged.
+- The checks are build-time `#eval`s (a failing check fails the build) in
+  `Tests/RealOnComplexEval.lean` and `Tests/Complex64NativeKernels.lean`, on n = 0, 1, 3 (or 7), 37.
+  In a `module` test file the interpreter needs `import meta NumLean` (`public meta import NumLean`)
+  to find the IR of the library definitions. Scal and axpy are compared exactly per component, the
+  dot exactly on small-integer data and within a relative tolerance on pseudo-random data.
+- The Phase 3 gaps listed under *Why* (`SMul`/`Inner`/`Axpy` Float on Complex64, `Axpy R R`) are now
+  closed; `Inner ℝ (ℂ^[3])` stays unresolved by design.
 
 **Complex32 deferral.** Only the scalar instances (`Axpy Float32 Complex32`,
 `Inner Float32 Complex32`) and the `RCOps` smul hygiene are done. Tensor instances wait until
