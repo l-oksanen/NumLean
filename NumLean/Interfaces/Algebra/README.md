@@ -143,3 +143,94 @@ To decide whether a quantity is zero in code generic in the scalar, compare with
 norm of the inputs it was computed from). Never test `x == 0`, and never use a bare
 `|x| ≤ machinePrec`, which is wrong whenever the data are not of size one. At `ℝ` the threshold is
 `0`, so the specifications stay exact.
+
+## Vector spaces
+
+### What generic vector-space code takes
+
+Code that is generic in a vector space `X` takes small mixins, one per operation it uses, and no
+bundle. An ODE solver needs only the real action, so complex states work too:
+
+```lean
+{R Rs} [RealModelOps R Rs] {X} [AddGroupOps X] [SMul R X] [Axpy R X] [RNorm X R]
+```
+
+A Krylov method works over a real or complex scalar `K`:
+
+```lean
+{R K} [RCOps R K] {X} [AddGroupOps X] [SMul K X] [Axpy K X] [Inner K X]
+```
+
+There is no `VectorSpaceOps` (normed-module) class. A bundle, including a `class abbrev`, is an
+ordinary structure class whose parent projections are instances, and the scalar is not determined by
+`AddGroupOps X`. With `[VSOps Float X] [VSOps Complex64 X]` in scope, `AddGroupOps X` is found
+through `VSOps ?K X` from whichever hypothesis comes first, and the overlapping-instances linter
+times out on the loop between the constructor and its projections. The mixins avoid this: each
+hypothesis names its scalar, and the scalar-independent ones carry none.
+
+### Conventions
+
+1. **Mixins, one instance per (operation, scalar, type).** The operations that depend on the scalar
+   are `SMul K X`, `Axpy K X` and `Inner K X`. The ones that do not are `AddGroupOps X` and
+   `RNorm X R`, where `R`, the real scalar, is an `outParam`. There is no further bundled data class.
+2. **No generic instance derives one scalar's operations from another's** (restriction of scalars,
+   or a real action through `algebraMap`/`re`). At `K = R` such an instance would duplicate the
+   direct one without being definitionally equal to it. Real-on-complex instances are given per
+   storage type, where the storage scalar is syntactically different from the real one:
+   `Axpy Float Complex64`, `Inner Float Complex64`, `Axpy Float32 Complex32`,
+   `Inner Float32 Complex32`, and on `Complex64` tensors `Tensor.instSMulFloatComplex64`,
+   `Tensor.instAxpyFloatComplex64`, `Tensor.instInnerFloatComplex64`. At `ℂ` the instances of
+   Mathlib are used, never a second NumLean one: `SMul ℝ (ℂ^[n])` comes from
+   `NormedSpace.complexToReal`. `Inner ℝ (ℂ^[n])` is deliberately not an instance, because Mathlib
+   makes `InnerProductSpace.complexToReal` a `def` (as an instance it would be a diamond with
+   `PiLp.innerProductSpace`). Activate it locally with
+   `attribute [local instance] InnerProductSpace.complexToReal`; see `complexTensor_real_inner_eq_re`
+   in `Tests/VectorSpaceDiamonds.lean`.
+3. **Model bundles fill their fields from existing instances** and never write an operation again:
+   `RealModelOps.toAxpy := inferInstance` (so `Axpy R R` holds for every `[RealModelOps R Rs]`), and
+   the `smul` field of `RCOps` takes the `SMul` instance of the scalar.
+4. **Mathlib is reused where it has an instance** (`Prod`'s `Add`/`Zero`/`Neg`/`SMul`, the
+   restriction of scalars from `ℂ`, `Inner ℝ ℝ`). Where Mathlib has none, NumLean owns exactly one:
+   `instInnerProd` (`Inner K (A × B)`), `instRNormProd` (`RNorm (A × B) R`) and `instInnerPi`
+   (`Inner K (ι → E)`; Mathlib has an `Inner` only on `WithLp 2 (ι → E)`).
+5. **`RNorm` is NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`.** It is not
+   derived from `Norm`: `RNorm.ofNorm` builds an `RNorm K ℝ` from a `Norm K`, but it is an opt-in
+   `def`, not an instance.
+6. **Laws are Props only.** The inner product contract is `NumLean.AdjointSpace 𝕜 E`, a `Prop`
+   mixin over a given `[Inner 𝕜 E]`. Its fields are the laws of `InnerProductSpace.Core` for that
+   `Inner` and the equivalence of `re ⟪x, x⟫` with `‖x‖²` (`inner_top_equiv_norm`).
+   `AdjointSpace.toCore` repackages them as an `InnerProductSpace.Core` and `norm₂ 𝕜 x =
+   √(re ⟪x, x⟫)` is the Hilbert norm (local notation `‖x‖₂` in sections that fix `𝕜`). The
+   instances on `WithLp 2 E` (`toNormWithL2`, `toInnerWithL2`, `toInnerProductSpaceWithL2`, …) are
+   scoped in `NumLean.AdjointSpace`. `Inner` is never a field and no instance produces it from
+   `AdjointSpace`, so every type keeps a single `Inner` instance.
+7. **Defeq discipline.** Round trips between two routes to the same class are checked at the
+   transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`. The
+   diamond matrix (every path to `Add`, `Zero`, `Neg`, `SMul K`, `SMul ℕ`, `SMul ℤ`, `Axpy K`,
+   `Inner K`, `RNorm` on the product and tensor types) is in `Tests/VectorSpaceDiamonds.lean`.
+8. **Style.** Full types are written out, class bundles are not `abbrev`s, `@[hierarchy_graph …]`
+   stays on new classes, and the files use `module`/`public import`/`@[expose]` like their
+   neighbours.
+9. **No proofs about floating-point arithmetic; laws only at `ℝ`/`ℂ`.** Kernels or the compiler may
+   fuse a multiply-add or reorder operations, so not even `axpy a x y = a * x + y` is stated for
+   floats. `Float`, `Float32`, `Complex64`, `Complex32` and their tensors get data instances and
+   `#eval` checks on finite data (`Tests/RealOnComplexEval.lean`), but no `Lawful*`/`LawfulData*`
+   arithmetic instances, spec lemmas or `rfl` facts about their operations. Container and indexing
+   facts (e.g. `LawfulSetElem (Float64Vector n)`) are not arithmetic and stay.
+
+### Products and `AdjointSpace`
+
+On `A × B`, `rnorm` is the L2 norm, `rnorm (x, y) = sqrt (rnorm x ^ 2 + rnorm y ^ 2)`, over any
+`ROps R` (`instRNormProd`), while Mathlib's `‖·‖` stays the max norm and is used only for the
+topology. At `ℝ × ℝ`, `rnorm (3, 4) = 5` but `‖(3, 4)‖ = 4`.
+
+So `requiv (rnorm x) = ‖x‖` holds on scalars and tensors but not on products. There
+`requiv (rnorm x) = ‖x‖₂` (`requiv_rnorm_prod_eq_norm₂`; for tensors `Tensor.requiv_rnorm_eq_norm₂`).
+
+`AdjointSpace 𝕜 (E × F)` (`instAdjointSpaceProd`) is stated for `instInnerProd` with Mathlib's max
+norm, and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm.
+`AdjointSpace.inner_top_equiv_norm` is the equivalence of the Hilbert norm `‖x‖₂` with that norm.
+
+The Mathlib → Ops bridges applied to `Prod.normedAddCommGroup` still give a max-norm
+`NormedAddGroupOps ℝ (A × B)`, reachable as `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.
+It is shadowed in instance search by the default-priority product instances, which have the L2 norm.
