@@ -148,6 +148,15 @@ example : (inferInstance : LawfulDataRNorm (ℝ^[3] × ℝ^[2])) =
     (inferInstance : LawfulDataNormedAddGroupOps (ℝ^[3] × ℝ^[2])).toLawfulDataRNorm := by
   with_reducible_and_instances rfl
 
+#synth LawfulNormedRingOps (ℝ × ℝ)
+#synth LawfulNormedRingOps ((ℝ × ℝ) × ℝ)
+
+example : (inferInstance : LawfulDataNormedRingOps (ℝ × ℝ)) =
+    @instLawfulDataNormedRingOpsProd ℝ ℝ ℝ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
+    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by with_reducible_and_instances rfl
+
 end ProdLawful
 
 /-! ## The product `Inner` -/

@@ -118,7 +118,13 @@ Phase 1 notes:
   explicit default-priority instance. Without it, `NormedRingOps ℝ (ℝ × ℝ)` would depend on the
   order of two priority-50 candidates, the generic L2 one and the max one from
   `instNormedRingOpsOfNormedCommRing`. `rnorm_mul_le` holds for L2, because
-  |a₁b₁|² + |a₂b₂|² ≤ (|a₁|² + |a₂|²)(|b₁|² + |b₂|²).
+  |a₁b₁|² + |a₂b₂|² ≤ (|a₁|² + |a₂|²)(|b₁|² + |b₂|²). The laws are proved in
+  `NormedRing.lean` (`instLawfulDataNormedRingOpsProd`, `instLawfulNormedRingOpsProd`, with the
+  same binders as `instLawfulNormedAddGroupOpsProd`; real helper `sqrt_sq_add_sq_le_mul`). This
+  restores `LawfulNormedRingOps` on products, which had resolved through
+  `instLawfulNormedRingOpsOfNormedCommRing` for the max norm and stopped resolving when the max
+  instance was removed; the `[LawfulNormedRingOps A]` consumers in `NormedAlgebra/Lawful.lean`
+  apply to products again.
 - `NormedFieldOps` on products is kept as operations only (`instNormedFieldOpsProd`).
   `LawfulNormedFieldOps` never held on a product: zero divisors break `LawfulFieldOps`, and
   `rnorm_mul` fails on `(1, 0) * (0, 1)` for both the max and the L2 norm.
@@ -173,7 +179,8 @@ Findings for Phase 4 (public instances removed or changed in Phase 1):
   multiplicative one is not restored in Phase 1.
 - New class `LawfulRNormOver R E` (see above).
 - `LawfulNormedFieldOps` on products never held (kept as operations only); `NormedRingOps` on
-  products is kept with the L2 norm.
+  products is kept with the L2 norm, and `LawfulNormedRingOps` is proved for it
+  (`instLawfulNormedRingOpsProd`).
 
 Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not an instance. The
 product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond
