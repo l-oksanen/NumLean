@@ -264,10 +264,16 @@ Phase 2 notes:
   `Tensor/Algebra.lean` umbrella). Main declarations: `NumLean.AdjointSpace`, `AdjointSpace.toCore`,
   `norm₂`, `HasAdjoint`, `adjoint`, `fderivInnerCLM'`, `HasFDerivAt.inner'`,
   `DifferentiableAt.inner'`, `AdjointSpaceSubmodule.*`, and the primed inner lemmas.
+- `Adjoint.lean`: `HasAdjoint` needs only the `Inner`s; lemmas that do not use the laws
+  (`congr_adj`, `hasAdjoint_id`, `comp`, …) are generalised with `omit` rather than carrying unused
+  `AdjointSpace`/normed section variables (no `unusedSectionVars` warnings). `prodMk`/`fst`/`snd`
+  go through `inner_prod_def`. `Calculus.lean` adds `[Inner ℝ F]` to its section variables, and
+  `Submodule.lean` is ported unchanged. NumLeanAD's `_root_.adjoint` is `NumLean.adjoint`.
 - Tensor link: `AdjointSpace K (Tensor X I)` comes from `instInnerProductSpaceRCLike` through the
   generic instance. `Tensor.requiv_rnorm_eq_norm₂` (from `norm₂_eq_norm`) and
   `requiv_rnorm_prod_eq_norm₂` (from Phase 1's `requiv_rnorm_prod_sq`, with `hA`, `hB` such as
-  `Tensor.norm_sq_eq_reHom_inner`) are tested at `ℝ^[3]`, `ℂ^[3]`, `ℝ^[3] × ℝ^[2]`, `ℂ^[3] × ℂ^[2]`.
+  `Tensor.norm_sq_eq_reHom_inner`) are tested at `ℝ^[3]`, `ℂ^[3]`, `ℝ^[3] × ℝ^[2]`, `ℂ^[3] × ℂ^[2]`; the nested `(ℝ^[3] × ℝ^[2]) × ℝ` is only checked to synthesize, with no `requiv`
+  example.
 - Findings for Phase 4: the new global instances are `instAdjointSpaceOfInnerProductSpace`,
   `instAdjointSpaceProd`, `instAdjointSpacePi` and `instInnerPi`. NumLeanAD's root
   `AdjointSpace`/`norm₂`/`HasAdjoint` coexist with the `NumLean.` versions until NumLeanAD switches.
