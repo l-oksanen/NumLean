@@ -129,6 +129,12 @@ Phase 1 notes:
 - Consequence: `LawfulNormedAddGroupOps`/`LawfulNormedGroupOps` on products of Mathlib normed groups
   no longer resolve through the bridge (the norm is now L2). The additive one comes back in a later
   step of this phase (L2 laws for the product); the multiplicative one goes to the Phase 4 findings.
+- `LawfulRNormOver R E` (`RCLike/Basic.lean`, after `LawfulRCOpsOver`) is a Prop mixin saying
+  `requiv (E := E) r = requiv (E := R) r` for `r : R`. Every `LawfulDataRNorm E` carries its own
+  `R ≃ ℝ`, so without it the norm values of the components of a product (in `R`) cannot be compared
+  with `R`'s own `requiv`, which `ROps.sqrt` and `+`/`*` on `R` act through. The L2 product laws
+  need it. Instances: scalars through `LawfulRCOpsOver` (`ℝ`, `ℂ`, `K := R`), tensors
+  (`Tensor.instLawfulRNormOver`) and Mathlib normed groups over `ℝ` (priority 50, `rfl`).
 
 Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not an instance. The
 product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond

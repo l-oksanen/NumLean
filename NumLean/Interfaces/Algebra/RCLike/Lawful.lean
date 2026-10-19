@@ -277,6 +277,10 @@ instance (priority := 50) instLawfulRCOpsOverOfRCLike {K : Type v} [RCLike K] :
     LawfulRCOpsOver ℝ K where
   requiv_eq _ := rfl
 
+instance (priority := 50) instLawfulRNormOverOfNormedAddCommGroup {E : Type v}
+    [NormedAddCommGroup E] : LawfulRNormOver ℝ E where
+  requiv_eq _ := rfl
+
 noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
     LawfulROps ℝ where
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)

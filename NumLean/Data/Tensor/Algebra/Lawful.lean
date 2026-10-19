@@ -387,6 +387,10 @@ theorem flatK_zero : flatK (0 : Tensor X I) = 0 := by
 instance instLawfulDataNormedAddGroupOps : LawfulDataNormedAddGroupOps (Tensor X I) where
   requiv := LawfulDataRNorm.requiv (E := K)
 
+omit [LawfulROps R] [LawfulRCOps (R := R) K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+instance instLawfulRNormOver : LawfulRNormOver R (Tensor X I) where
+  requiv_eq := LawfulRCOpsOver.requiv_eq (K := K)
+
 open scoped Bridge in
 instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) where
   rnorm_zero := by

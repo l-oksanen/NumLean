@@ -121,4 +121,12 @@ example : @RNorm.rnorm (ℝ × ℝ) ℝ
 
 end HiddenBridge
 
+/-! ## Norm values are read through the real scalar's own `requiv` -/
+
+#synth LawfulRNormOver ℝ ℝ
+#synth LawfulRNormOver ℝ ℂ
+#synth LawfulRNormOver ℝ (ℝ^[3])
+#synth LawfulRNormOver ℝ (ℂ^[3])
+#synth LawfulRNormOver ℝ (Fin 3 → ℝ)
+
 end NumLean.Tests.VectorSpaceDiamonds
