@@ -129,4 +129,24 @@ end HiddenBridge
 #synth LawfulRNormOver ℝ (ℂ^[3])
 #synth LawfulRNormOver ℝ (Fin 3 → ℝ)
 
+/-! ## The L2 norm on a product is lawful -/
+
+section ProdLawful
+
+#synth LawfulNormedAddGroupOps (ℝ^[3] × ℝ^[2])
+#synth LawfulNormedAddGroupOps ((ℝ^[3] × ℝ^[2]) × ℝ)
+#synth LawfulNormedAddGroupOps (ℝ × ℝ)
+#synth LawfulNormedAddGroupOps ((Fin 3 → ℝ) × ℝ^[2])
+
+example : (inferInstance : LawfulDataNormedAddGroupOps (ℝ × ℝ)) =
+    @instLawfulDataNormedAddGroupOpsProd ℝ ℝ ℝ _ _ _ _ := by with_reducible_and_instances rfl
+example : (inferInstance : LawfulDataNormedAddGroupOps ((Fin 3 → ℝ) × ℝ^[2])) =
+    @instLawfulDataNormedAddGroupOpsProd ℝ _ _ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : LawfulDataRNorm (ℝ^[3] × ℝ^[2])) =
+    (inferInstance : LawfulDataNormedAddGroupOps (ℝ^[3] × ℝ^[2])).toLawfulDataRNorm := by
+  with_reducible_and_instances rfl
+
+end ProdLawful
+
 end NumLean.Tests.VectorSpaceDiamonds

@@ -135,6 +135,14 @@ Phase 1 notes:
   with `R`'s own `requiv`, which `ROps.sqrt` and `+`/`*` on `R` act through. The L2 product laws
   need it. Instances: scalars through `LawfulRCOpsOver` (`ℝ`, `ℂ`, `K := R`), tensors
   (`Tensor.instLawfulRNormOver`) and Mathlib normed groups over `ℝ` (priority 50, `rfl`).
+- L2 laws on products (`Data/Prod/Algebra/NormedGroup.lean`): the product's `LawfulDataRNorm` is
+  `R`'s own `requiv` (`instLawfulDataRNormProd`), so `LawfulRNormOver R (A × B)` holds by `rfl` and
+  nested products compose. `requiv_rnorm_prod` gives `√(‖x.1‖² + ‖x.2‖²)` when both components
+  satisfy `LawfulRNormOver R`; `instLawfulNormedAddGroupOpsProd` proves the laws from it, the
+  bridged component normed groups and Minkowski in `ℝ²` (`sqrt_sq_add_sq_le`). This restores
+  `LawfulNormedAddGroupOps` on products, now for the L2 norm (e.g. `ℝ × ℝ`,
+  `(Fin 3 → ℝ) × ℝ^[2]`). The binder `[LawfulRNormOver R A]` comes after `[ROps R]
+  [LawfulDataROps R]`, which its type needs.
 
 Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not an instance. The
 product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond
