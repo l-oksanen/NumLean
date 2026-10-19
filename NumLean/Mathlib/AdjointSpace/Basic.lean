@@ -288,6 +288,167 @@ scoped instance [CompleteSpace E] : CompleteSpace (WithLp 2 E) := by
 
 end AdjointSpace
 
+open scoped NumLean.AdjointSpace
+open NumLean.AdjointSpace
+
+local postfix:90 "†" => starRingEnd _
+
+/-!
+
+## C. Basic properties of the inner product
+
+-/
+
+variable (𝕜) in
+lemma ext_inner_left' {x y : E} (h : ∀ v, ⟪v, x⟫ = ⟪v, y⟫) : x = y :=
+  (WithLp.equiv 2 E).symm.injective <| ext_inner_left (E := WithLp 2 E) 𝕜 <| by
+  simpa [← ofLp_inner_left] using fun v => h (WithLp.ofLp v)
+
+variable (𝕜) in
+lemma ext_inner_right' {x y : E} (h : ∀ v, ⟪x, v⟫ = ⟪y, v⟫) : x = y :=
+  (WithLp.equiv 2 E).symm.injective <| ext_inner_right (E := WithLp 2 E) 𝕜 <| by
+  intro v
+  rw [toLp_inner_left, toLp_inner_left]
+  exact h (WithLp.ofLp v)
+
+@[simp]
+lemma inner_conj_symm' (x y : E) : ⟪y, x⟫† = ⟪x, y⟫ :=
+  inner_conj_symm (E:=WithLp 2 E) _ _
+
+lemma inner_smul_left' (x y : E) (r : 𝕜) : ⟪r • x, y⟫ = r† * ⟪x, y⟫ :=
+  inner_smul_left (E:=WithLp 2 E) _ _ r
+
+lemma inner_smul_right' (x y : E) (r : 𝕜) : ⟪x, r • y⟫ = r * ⟪x, y⟫ :=
+  inner_smul_right (E:=WithLp 2 E) _ _ r
+
+@[simp]
+lemma inner_zero_left' (x : E) : ⟪0, x⟫ = 0 :=
+  inner_zero_left (E:=WithLp 2 E) _
+
+@[simp]
+lemma inner_zero_right' (x : E) : ⟪x, 0⟫ = 0 :=
+  inner_zero_right (E:=WithLp 2 E) _
+
+lemma inner_add_left' (x y z : E) : ⟪x + y, z⟫ = ⟪x, z⟫ + ⟪y, z⟫ :=
+  inner_add_left (E:=WithLp 2 E) _ _ _
+
+lemma inner_add_right' (x y z : E) : ⟪x, y + z⟫ = ⟪x, y⟫ + ⟪x, z⟫ :=
+  inner_add_right (E:=WithLp 2 E) _ _ _
+
+lemma inner_sub_left' (x y z : E) : ⟪x - y, z⟫ = ⟪x, z⟫ - ⟪y, z⟫ :=
+  inner_sub_left (E:=WithLp 2 E) _ _ _
+
+lemma inner_sub_right' (x y z : E) : ⟪x, y - z⟫ = ⟪x, y⟫ - ⟪x, z⟫ :=
+  inner_sub_right (E:=WithLp 2 E) _ _ _
+
+@[simp]
+lemma inner_neg_left' (x y : E) : ⟪-x, y⟫ = -⟪x, y⟫ :=
+  inner_neg_left (E:=WithLp 2 E) _ _
+
+@[simp]
+lemma inner_neg_right' (x y : E) : ⟪x, -y⟫ = -⟪x, y⟫ :=
+  inner_neg_right (E:=WithLp 2 E) _ _
+
+@[simp]
+lemma inner_self_eq_zero' {x : E} : ⟪x, x⟫ = 0 ↔ x = 0 := by
+  erw [inner_self_eq_zero (E:=WithLp 2 E)]
+  simp
+
+@[simp]
+lemma inner_sum' {ι : Type*} [Fintype ι] (x : E) (g : ι → E) :
+    ⟪x, ∑ i, g i⟫ = ∑ i, ⟪x, g i⟫ := by
+  have h1 := inner_sum (𝕜 := 𝕜) (E:=WithLp 2 E) (x := WithLp.toLp 2 x)
+    (f := fun i => WithLp.toLp 2 (g i))
+  convert h1 (Finset.univ)
+  rw [← ofLp_inner_left]
+  simp only
+  congr
+  change _ = (WithLp.linearEquiv 2 𝕜 E) _
+  simp
+
+@[fun_prop]
+lemma Continuous.inner' {α} [TopologicalSpace α] (f g : α → E)
+    (hf : Continuous f) (hg : Continuous g) : Continuous (fun a => ⟪f a, g a⟫) :=
+  have hf : Continuous (fun x => toL2 𝕜 (f x)) := by fun_prop
+  have hg : Continuous (fun x => toL2 𝕜 (g x)) := by fun_prop
+  Continuous.inner (𝕜:=𝕜) (E:=WithLp 2 E) hf hg
+
 end AdjointSpace
+
+section Real
+
+variable
+  {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] [Inner ℝ F] [AdjointSpace ℝ F]
+
+open scoped NumLean.AdjointSpace
+open NumLean.AdjointSpace
+
+local notation "⟪" x ", " y "⟫" => inner ℝ x y
+
+local notation "‖" x "‖₂" => norm₂ ℝ x
+
+lemma real_inner_self_nonneg' {x : F} : 0 ≤ re (⟪x, x⟫) :=
+  real_inner_self_nonneg (F:=WithLp 2 F)
+
+lemma real_inner_comm' (x y : F) : ⟪y, x⟫ = ⟪x, y⟫ :=
+  real_inner_comm (F:=WithLp 2 F) _ _
+
+@[fun_prop]
+lemma ContDiffAt.inner' {f g : E → F} {x : E}
+    (hf : ContDiffAt ℝ n f x) (hg : ContDiffAt ℝ n g x) :
+    ContDiffAt ℝ n (fun x => ⟪f x, g x⟫) x :=
+  have hf : ContDiffAt ℝ n (fun x => toL2 ℝ (f x)) x := by fun_prop
+  have hg : ContDiffAt ℝ n (fun x => toL2 ℝ (g x)) x := by fun_prop
+  hf.inner ℝ hg
+
+@[fun_prop]
+lemma ContDiff.inner' {f g : E → F}
+    (hf : ContDiff ℝ n f) (hg : ContDiff ℝ n g) :
+    ContDiff ℝ n (fun x => ⟪f x, g x⟫) :=
+  have hf : ContDiff ℝ n (fun x => toL2 ℝ (f x)) := by fun_prop
+  have hg : ContDiff ℝ n (fun x => toL2 ℝ (g x)) := by fun_prop
+  hf.inner ℝ hg
+
+end Real
+
+section BoundedBilinear
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [Inner ℝ E] [AdjointSpace ℝ E]
+
+open scoped NumLean.AdjointSpace
+open NumLean.AdjointSpace
+
+local notation "⟪" x ", " y "⟫" => inner ℝ x y
+
+local notation "‖" x "‖₂" => norm₂ ℝ x
+
+lemma isBoundedBilinearMap_inner' :
+    IsBoundedBilinearMap ℝ fun p : E × E => ⟪p.1, p.2⟫ where
+  add_left := inner_add_left'
+  smul_left := fun r x y => by
+    simpa using inner_smul_left' x y r
+  add_right := inner_add_right'
+  smul_right := fun r x y => by
+    simpa using inner_smul_right' x y r
+  bound := by
+    obtain ⟨c, d, hc, hd, h⟩ := AdjointSpace.inner_top_equiv_norm (𝕜 := ℝ) (E := E)
+    have hnorm₂ : ∀ x : E, ‖x‖₂ ≤ √d * ‖x‖ := by
+      intro x
+      apply le_of_sq_le_sq _ (by positivity)
+      rw [mul_pow, Real.sq_sqrt hd.le, norm₂_sq_eq_re_inner (𝕜 := ℝ)]
+      simpa using (h x).2
+    refine ⟨d, hd, fun x y => ?_⟩
+    have h1 : ‖⟪x, y⟫‖ ≤ ‖x‖₂ * ‖y‖₂ := by
+      have := norm_inner_le_norm (𝕜 := ℝ) (E := WithLp 2 E) (WithLp.toLp 2 x) (WithLp.toLp 2 y)
+      exact this
+    calc ‖⟪x, y⟫‖ ≤ ‖x‖₂ * ‖y‖₂ := h1
+      _ ≤ (√d * ‖x‖) * (√d * ‖y‖) :=
+        mul_le_mul (hnorm₂ x) (hnorm₂ y) (norm₂_nonneg _) (by positivity)
+      _ = d * ‖x‖ * ‖y‖ := by
+        rw [show (√d * ‖x‖) * (√d * ‖y‖) = (√d * √d) * ‖x‖ * ‖y‖ by ring,
+          Real.mul_self_sqrt hd.le]
+
+end BoundedBilinear
 
 end NumLean
