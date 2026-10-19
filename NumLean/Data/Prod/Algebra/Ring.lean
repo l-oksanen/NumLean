@@ -93,12 +93,11 @@ instance {A B : Type _} [RingOps A] [LawfulRingOps A]
 
 example {A B : Type _} [CommSemiring A] [CommSemiring B] :
     (NumLean.Bridge.instCommSemiringOfOps : CommSemiring (A × B)) =
-      (inferInstance : CommSemiring (A × B)) :=
-  rfl
+      (inferInstance : CommSemiring (A × B)) := by with_reducible_and_instances rfl
 
 example {A B : Type _} [CommRing A] [CommRing B] :
-    (NumLean.Bridge.instCommRingOfOps : CommRing (A × B)) = (inferInstance : CommRing (A × B)) :=
-  rfl
+    (NumLean.Bridge.instCommRingOfOps : CommRing (A × B)) = (inferInstance : CommRing (A × B)) := by
+  with_reducible_and_instances rfl
 
 end Algebra
 end Interfaces

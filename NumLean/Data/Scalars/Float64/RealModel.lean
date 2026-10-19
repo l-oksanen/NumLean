@@ -8,3 +8,4 @@ public import NumLean.Interfaces.RealModel
 namespace NumLean
 
 instance : RealModelOps Float64 Float64Vector where
+  toAxpy := inferInstance

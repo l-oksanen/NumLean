@@ -517,5 +517,19 @@ unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
   let desc := pushStrides (pushIndex desc cmap.offset) cmap.stride
   ⟨Native.gemm alpha.re alpha.im beta.re beta.im desc A.data B.data C.data, lcProof⟩
 
+/-! ### Real action
+
+`realScal`, `realAxpy` and `realDot` run over the whole interleaved storage (`re` and `im` are
+treated alike), so they take no layout. -/
+
+unsafe def realScalNative {n : Nat} (a : Float) (xs : Complex64Vector n) : Complex64Vector n :=
+  ⟨Native.realScal a xs.data, lcProof⟩
+
+unsafe def realAxpyNative {n : Nat} (a : Float) (xs ys : Complex64Vector n) : Complex64Vector n :=
+  ⟨Native.realAxpy a xs.data ys.data, lcProof⟩
+
+unsafe def realDotNative {n : Nat} (xs ys : Complex64Vector n) : Float :=
+  Native.realDot xs.data ys.data
+
 end Complex64Vector
 end NumLean

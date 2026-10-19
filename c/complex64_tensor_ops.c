@@ -321,3 +321,52 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
     desc_free(&d);
     return C;
 }
+
+/* Real scaling, real axpy and real dot over the whole interleaved storage (`2n` doubles).  The
+real action of `a : Float` on `Complex64Vector` acts on `re` and `im` alike, so the layout of the
+complex elements is irrelevant: the loops run contiguously over `lean_float_array_size` entries.
+Each entry is a single IEEE operation (no FMA: compile with `-ffp-contract=off`).  The owned
+output array is updated in place when it is exclusive and copied otherwise. */
+
+/* xs[k] := a * xs[k] */
+LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(double a, lean_obj_arg xs) {
+    xs = ensure_exclusive(xs);
+    size_t n = lean_sarray_size(xs);
+    double *p = lean_float_array_cptr(xs);
+    for (size_t k = 0; k < n; ++k) p[k] = a * p[k];
+    return xs;
+}
+
+/* ys[k] := ys[k] + a * xs[k] */
+LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
+        double a, b_lean_obj_arg xs, lean_obj_arg ys) {
+    ys = ensure_exclusive(ys);
+    size_t n = lean_sarray_size(ys);
+    const double *x = lean_float_array_cptr(xs);
+    double *y = lean_float_array_cptr(ys);
+    for (size_t k = 0; k < n; ++k) y[k] = y[k] + a * x[k];
+    return ys;
+}
+
+/* sum_k xs[k] * ys[k] with four independent accumulators: lane j sums the products with
+k = j (mod 4) in index order, starting from 0, and the result is ((l0 + l1) + (l2 + l3)).  One
+accumulator would be a single dependency chain of `2n` additions (latency bound); the four lanes
+make the kernel throughput bound and need no reassociation by the compiler.  The Lean reference
+`Complex64Vector.realDot` states the same order. */
+LEAN_EXPORT double numlean_complex64_real_dot(b_lean_obj_arg xs, b_lean_obj_arg ys) {
+    size_t n = lean_sarray_size(xs);
+    const double *x = lean_float_array_cptr(xs);
+    const double *y = lean_float_array_cptr(ys);
+    double l0 = 0.0, l1 = 0.0, l2 = 0.0, l3 = 0.0;
+    size_t k = 0;
+    for (; k + 4 <= n; k += 4) {
+        l0 = l0 + x[k] * y[k];
+        l1 = l1 + x[k + 1] * y[k + 1];
+        l2 = l2 + x[k + 2] * y[k + 2];
+        l3 = l3 + x[k + 3] * y[k + 3];
+    }
+    if (k < n) { l0 = l0 + x[k] * y[k]; ++k; }
+    if (k < n) { l1 = l1 + x[k] * y[k]; ++k; }
+    if (k < n) { l2 = l2 + x[k] * y[k]; ++k; }
+    return (l0 + l1) + (l2 + l3);
+}

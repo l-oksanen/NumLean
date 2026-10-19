@@ -1,5 +1,6 @@
 module
 
+public import Tests.AdjointSpace
 public import Tests.AlgebraDeriving
 public import Tests.Axpy
 public import Tests.BTupleFold
@@ -52,6 +53,8 @@ public import Tests.TensorNotation
 public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
 public import Tests.VectorRangeIterators
+public import Tests.RealOnComplexEval
+public import Tests.VectorSpaceDiamonds
 public import Tests.Visualize
 
 @[expose] public section
@@ -63,6 +66,7 @@ def main : IO Unit := do
   NumLean.Tests.RankZeroKernels.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
+  NumLean.Tests.RealOnComplexEval.run
   NumLean.Tests.FloatLiterals.run
   NumLean.Tests.InverseTrig.run
   NumLean.Tests.RealFunctions.run

@@ -22,6 +22,7 @@ public import NumLean.Data.Idx
 public import NumLean.Data.Prod
 public import NumLean.Data.Prod.Algebra.Field
 public import NumLean.Data.Prod.Algebra.Group
+public import NumLean.Data.Prod.Algebra.Inner
 public import NumLean.Data.Prod.Algebra.NormedField
 public import NumLean.Data.Prod.Algebra.NormedGroup
 public import NumLean.Data.Prod.Algebra.NormedRing
@@ -44,6 +45,7 @@ public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Data.Scalars.Complex64.Complex64Vector
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.NativeKernels
+public import NumLean.Data.Scalars.Complex64.RealAction
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.VectorType
 public import NumLean.Data.Scalars.Float32
@@ -79,6 +81,7 @@ public import NumLean.Data.Sigma
 public import NumLean.Data.Tensor
 public import NumLean.Data.Tensor.Algebra
 public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Data.Tensor.Algebra.AdjointSpace
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Data.Tensor.Basic
@@ -166,6 +169,11 @@ public import NumLean.Interfaces.TensorIndexType
 public import NumLean.Interfaces.TensorType
 public import NumLean.Interfaces.UntypedIndex
 public import NumLean.Interfaces.VectorType.Basic
+public import NumLean.Mathlib.AdjointSpace
+public import NumLean.Mathlib.AdjointSpace.Adjoint
+public import NumLean.Mathlib.AdjointSpace.Basic
+public import NumLean.Mathlib.AdjointSpace.Calculus
+public import NumLean.Mathlib.AdjointSpace.Submodule
 public import NumLean.Mathlib.Calculus
 public import NumLean.Mathlib.Calculus.TDeriv
 public import NumLean.Mathlib.FiberedAddTorsor

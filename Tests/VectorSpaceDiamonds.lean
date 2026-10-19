@@ -1,0 +1,400 @@
+module
+
+public import NumLean
+public import Tests.InstanceSearchBoundary
+
+@[expose] public section
+
+/-!
+Diamond tests for the vector-space operations (Phase 1).
+-/
+
+namespace NumLean.Tests.VectorSpaceDiamonds
+
+/-! ## `RNorm (A × B) ℝ` has no second instance
+
+No `RNorm` is derived from Mathlib's `Norm`, and the max route of the Mathlib→Ops bridge is hidden
+by the product instances. -/
+
+section NoNormBridge
+
+variable {A B : Type} [Norm A] [Norm B]
+
+set_option synthInstance.maxHeartbeats 2000
+
+#assert_no_instance RNorm A ℝ
+#assert_no_instance RNorm (A × B) ℝ
+
+end NoNormBridge
+
+section HiddenBridge
+
+example : (inferInstance : NormedAddGroupOps ℝ (ℝ × ℝ)) =
+    @instNormedAddGroupOpsProd ℝ ℝ ℝ _ _ _ := by with_reducible_and_instances rfl
+
+example : @RNorm.rnorm (ℝ × ℝ) ℝ
+    (instNormedAddGroupOpsOfNormedAddCommGroup (E := ℝ × ℝ)).toRNorm ((3 : ℝ), (4 : ℝ)) = 4 := by
+  show ‖((3 : ℝ), (4 : ℝ))‖ = 4
+  rw [Prod.norm_def]
+  norm_num
+
+end HiddenBridge
+
+/-! ## The scalar and array norms still resolve -/
+
+#synth RNorm ℝ ℝ
+#synth RNorm ℂ ℝ
+#synth RNorm (ℝ^[3]) ℝ
+#synth RNorm (ℂ^[3]) ℝ
+
+example (x : ℝ) : (RNorm.ofNorm ℝ).rnorm x = ‖x‖ := rfl
+
+/-! ## The product norm is one L2 `RNorm` over any real scalar -/
+
+section ProdRNorm
+
+#synth RNorm (Float^[3] × Float^[2]) Float
+#synth RNorm (ℝ^[3] × ℝ^[2]) ℝ
+#synth RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ
+#synth RNorm (Complex64^[3] × Complex64^[2]) Float
+
+example : (inferInstance : RNorm (Float^[3] × Float^[2]) Float) =
+    @instRNormProd Float _ _ _ _ _ := by with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ^[3] × ℝ^[2]) ℝ) = @instRNormProd ℝ _ _ _ _ _ := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ) = @instRNormProd ℝ _ _ _ _ _ := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
+    @instRNormProd Float _ _ _ _ _ := by with_reducible_and_instances rfl
+
+end ProdRNorm
+
+/-! ## The paths to `RNorm` on a product agree -/
+
+section ProdRNormPaths
+
+example : (inferInstance : RNorm (Float^[3] × Float^[2]) Float) =
+    (inferInstance : NormedAddMonoidOps Float (Float^[3] × Float^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Float^[3] × Float^[2]) Float) =
+    (inferInstance : NormedAddGroupOps Float (Float^[3] × Float^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ^[3] × ℝ^[2]) ℝ) =
+    (inferInstance : NormedAddMonoidOps ℝ (ℝ^[3] × ℝ^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ^[3] × ℝ^[2]) ℝ) =
+    (inferInstance : NormedAddGroupOps ℝ (ℝ^[3] × ℝ^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ) =
+    (inferInstance : NormedAddMonoidOps ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ) =
+    (inferInstance : NormedAddGroupOps ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
+    (inferInstance : NormedAddMonoidOps Float (Complex64^[3] × Complex64^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
+    (inferInstance : NormedAddGroupOps Float (Complex64^[3] × Complex64^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
+    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+
+end ProdRNormPaths
+
+/-! ## At `ℝ` the product's `rnorm` is L2 while `‖·‖` is the max -/
+
+example : RNorm.rnorm ((3 : ℝ), (4 : ℝ)) = 5 := by
+  rw [rnorm_prod_def]
+  have h3 : RNorm.rnorm (3 : ℝ) = 3 := by
+    show ‖(3 : ℝ)‖ = 3
+    norm_num
+  have h4 : RNorm.rnorm (4 : ℝ) = 4 := by
+    show ‖(4 : ℝ)‖ = 4
+    norm_num
+  simp only [h3, h4]
+  show Real.sqrt (3 * 3 + 4 * 4) = 5
+  rw [show (3 * 3 + 4 * 4 : ℝ) = 5 ^ 2 by norm_num]
+  exact Real.sqrt_sq (by norm_num)
+
+example : ‖((3 : ℝ), (4 : ℝ))‖ = 4 := by
+  rw [Prod.norm_def]
+  norm_num
+
+/-! ## Norm values are read through the real scalar's own `requiv` -/
+
+#synth LawfulRNormOver ℝ ℝ
+#synth LawfulRNormOver ℝ ℂ
+#synth LawfulRNormOver ℝ (ℝ^[3])
+#synth LawfulRNormOver ℝ (ℂ^[3])
+#synth LawfulRNormOver ℝ (Fin 3 → ℝ)
+
+/-! ## The L2 norm on a product is lawful -/
+
+section ProdLawful
+
+#synth LawfulNormedAddGroupOps (ℝ^[3] × ℝ^[2])
+#synth LawfulNormedAddGroupOps ((ℝ^[3] × ℝ^[2]) × ℝ)
+#synth LawfulNormedAddGroupOps (ℝ × ℝ)
+#synth LawfulNormedAddGroupOps ((Fin 3 → ℝ) × ℝ^[2])
+
+example : (inferInstance : LawfulDataNormedAddGroupOps (ℝ × ℝ)) =
+    @instLawfulDataNormedAddGroupOpsProd ℝ ℝ ℝ _ _ _ _ := by with_reducible_and_instances rfl
+example : (inferInstance : LawfulDataNormedAddGroupOps ((Fin 3 → ℝ) × ℝ^[2])) =
+    @instLawfulDataNormedAddGroupOpsProd ℝ _ _ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : LawfulDataRNorm (ℝ^[3] × ℝ^[2])) =
+    (inferInstance : LawfulDataNormedAddGroupOps (ℝ^[3] × ℝ^[2])).toLawfulDataRNorm := by
+  with_reducible_and_instances rfl
+
+#synth LawfulNormedRingOps (ℝ × ℝ)
+#synth LawfulNormedRingOps ((ℝ × ℝ) × ℝ)
+
+example : (inferInstance : LawfulDataNormedRingOps (ℝ × ℝ)) =
+    @instLawfulDataNormedRingOpsProd ℝ ℝ ℝ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
+    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by with_reducible_and_instances rfl
+
+end ProdLawful
+
+/-! ## The product `Inner` -/
+
+#synth Inner Float (Float^[3] × Float^[2])
+#synth Inner ℝ (ℝ^[3] × ℝ^[2])
+#synth Inner ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)
+#synth Inner Complex64 (Complex64^[3] × Complex64^[2])
+
+section ProdInnerNorm
+
+theorem tensor_requiv_rnorm_sq_real (a : ℝ^[3]) :
+    LawfulDataRNorm.requiv (E := ℝ^[3]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℝ) a
+
+theorem tensor_requiv_rnorm_sq_real' (a : ℝ^[2]) :
+    LawfulDataRNorm.requiv (E := ℝ^[2]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℝ) a
+
+theorem tensor_requiv_rnorm_sq_complex (a : ℂ^[3]) :
+    LawfulDataRNorm.requiv (E := ℂ^[3]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℂ) a
+
+theorem tensor_requiv_rnorm_sq_complex' (a : ℂ^[2]) :
+    LawfulDataRNorm.requiv (E := ℂ^[2]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℂ) a
+
+example (x : ℝ^[3] × ℝ^[2]) :
+    LawfulDataRNorm.requiv (E := ℝ^[3] × ℝ^[2]) (RNorm.rnorm x) ^ 2 =
+      RCLike.re (inner ℝ x x) :=
+  requiv_rnorm_prod_sq (𝕜 := ℝ) tensor_requiv_rnorm_sq_real tensor_requiv_rnorm_sq_real' x
+
+example (x : ℂ^[3] × ℂ^[2]) :
+    LawfulDataRNorm.requiv (E := ℂ^[3] × ℂ^[2]) (RNorm.rnorm x) ^ 2 =
+      RCLike.re (inner ℂ x x) :=
+  requiv_rnorm_prod_sq (𝕜 := ℂ) tensor_requiv_rnorm_sq_complex tensor_requiv_rnorm_sq_complex' x
+
+end ProdInnerNorm
+
+/-! ## The matrix of routes
+
+For each product `P` (scalar `K`, real scalar `R`) every operation found by instance search has
+one route, and the other paths to it agree with it at instance transparency. The `RNorm` and
+`Inner` routes are checked above; here are `Add`, `Zero`, `Neg`, `SMul K`, `SMul ℕ`, `SMul ℤ` and
+`Axpy K`. -/
+
+local macro "prod_routes " P:term " : " K:term ", " R:term : command => `(
+  section
+  #synth Add $P
+  #synth Zero $P
+  #synth Neg $P
+  #synth SMul $K $P
+  #synth SMul ℕ $P
+  #synth SMul ℤ $P
+  #synth Axpy $K $P
+  example : (inferInstance : Add $P) = (inferInstance : AddMonoidOps $P).toAdd := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Add $P) =
+      (inferInstance : AddGroupOps $P).toAddMonoidOps.toAdd := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Add $P) =
+      (inferInstance : NormedAddGroupOps $R $P).toAddGroupOps.toAddMonoidOps.toAdd := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) = (inferInstance : AddMonoidOps $P).toZero := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) =
+      (inferInstance : AddGroupOps $P).toAddMonoidOps.toZero := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) =
+      (inferInstance : NormedAddGroupOps $R $P).toAddGroupOps.toAddMonoidOps.toZero := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Neg $P) = (inferInstance : AddGroupOps $P).toNeg := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Neg $P) =
+      (inferInstance : NormedAddGroupOps $R $P).toAddGroupOps.toNeg := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul $K $P) = @Prod.instSMul $K _ _ _ _ := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℕ $P) = ⟨(inferInstance : AddMonoidOps $P).nsmul⟩ := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℤ $P) = ⟨(inferInstance : AddGroupOps $P).zsmul⟩ := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Axpy $K $P) = @Interfaces.Algebra.instAxpyProd $K _ _ _ _ := by
+    with_reducible_and_instances rfl
+  end)
+
+/- The same operations through Mathlib's `AddCommGroup` and `Module ℝ` (at `ℝ`, where Mathlib has
+instances on the arrays). -/
+local macro "prod_mathlib_routes " P:term : command => `(
+  section
+  example : (inferInstance : Add $P) =
+      (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toAddMonoid.toAddSemigroup.toAdd
+      := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) =
+      (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toAddMonoid.toAddZeroClass.toZero
+      := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Neg $P) =
+      (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toNeg := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℝ $P) =
+      (inferInstance : Module ℝ $P).toDistribMulAction.toMulAction.toSMul := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℕ $P) =
+      @NSMul.toSMul $P
+        (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toAddMonoid.toNSMul := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℤ $P) =
+      @ZSMul.toSMul $P (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toZSMul := by
+    with_reducible_and_instances rfl
+  end)
+
+prod_routes (Float^[3] × Float^[2]) : Float, Float
+prod_routes (ℝ^[3] × ℝ^[2]) : ℝ, ℝ
+prod_routes ((ℝ^[3] × ℝ^[2]) × ℝ) : ℝ, ℝ
+prod_routes (Complex64^[3] × Complex64^[2]) : Complex64, Float
+
+prod_mathlib_routes (ℝ^[3] × ℝ^[2])
+prod_mathlib_routes ((ℝ^[3] × ℝ^[2]) × ℝ)
+
+/-! ### `Inner` and `Axpy` against the component instances
+
+At `ℝ` the component `Inner` is also Mathlib's `InnerProductSpace.toInner`, and the product `Inner`
+is `instInnerProd` of the component ones. -/
+
+example : (inferInstance : Inner ℝ (ℝ^[3])) =
+    (inferInstance : InnerProductSpace ℝ (ℝ^[3])).toInner := by with_reducible_and_instances rfl
+
+example : (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2])) =
+    @instInnerProd ℝ _ _ (inferInstance : InnerProductSpace ℝ (ℝ^[3])).toInner
+      (inferInstance : InnerProductSpace ℝ (ℝ^[2])).toInner _ := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : Inner ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)) =
+    @instInnerProd ℝ _ _ (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2]))
+      (inferInstance : InnerProductSpace ℝ ℝ).toInner _ := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : Inner Float (Float^[3] × Float^[2])) =
+    @instInnerProd Float _ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : Inner Complex64 (Complex64^[3] × Complex64^[2])) =
+    @instInnerProd Complex64 _ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2])) =
+    @instInnerProd ℝ _ _ _ _ _ := by with_reducible_and_instances rfl
+
+/-! ## Phase 3: real-on-complex scalar operations -/
+
+section RealOnComplexScalars
+
+#synth Axpy Float Complex64
+#synth Inner Float Complex64
+#synth Axpy Float32 Complex32
+#synth Inner Float32 Complex32
+
+example : (inferInstance : RCOps Float Complex64).toNormedAlgebraOps.toSMul =
+    instSMulFloatComplex64 := by with_reducible_and_instances rfl
+
+example : (inferInstance : RCOps Float32 Complex32).toNormedAlgebraOps.toSMul =
+    instSMulFloat32Complex32 := by with_reducible_and_instances rfl
+
+example : (inferInstance : RCOps ℝ ℂ).toNormedAlgebraOps.toSMul =
+    (Algebra.toSMul : SMul ℝ ℂ) := by with_reducible_and_instances rfl
+
+example : NormedAlgebraOps.algebraMap (R := ℝ) (A := ℂ) = ⇑(algebraMap ℝ ℂ) := by
+  with_reducible_and_instances rfl
+
+end RealOnComplexScalars
+
+/-! ### Real action on `Complex64` tensors
+
+`Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the new real action and the storage
+instance. On `Float^[3]` the real action does not apply: the storage is not `Complex64Vector`. -/
+
+section RealOnComplexTensors
+
+#synth SMul Float (Complex64^[3])
+#synth Axpy Float (Complex64^[3])
+#synth Inner Float (Complex64^[3])
+#synth SMul Complex64 (Complex64^[3])
+
+example : (inferInstance : SMul Float (Complex64^[3])) = Tensor.instSMulFloatComplex64 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy Float (Complex64^[3])) = Tensor.instAxpyFloatComplex64 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Float (Complex64^[3])) = Tensor.instInnerFloatComplex64 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : SMul Complex64 (Complex64^[3])) = Tensor.instSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Complex64 (Complex64^[3])) = Tensor.instInnerTensor := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : SMul Float (Float^[3])) = Tensor.instSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Float (Float^[3])) = Tensor.instInnerTensor := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
+  with_reducible_and_instances rfl
+
+-- The real action needs `Complex64Vector` storage, which `Float` does not have.
+#assert_no_instance HasDefaultFlatRepr Float Complex64Vector
+
+-- Through the products.
+#synth SMul Float (Complex64^[3] × Complex64^[2])
+#synth Axpy Float (Complex64^[3] × Complex64^[2])
+#synth Inner Float (Complex64^[3] × Complex64^[2])
+
+end RealOnComplexTensors
+
+/-! ## Phase 3: the ℂ level
+
+`SMul ℝ (ℂ^[3])` comes from Mathlib's restriction of scalars (`NormedSpace.complexToReal`).
+`Inner ℝ (ℂ^[3])` does not resolve: Mathlib makes `InnerProductSpace.complexToReal` a deliberate
+`def` (it would be a diamond with `PiLp.innerProductSpace`), and NumLean adds no instance (rule 2).
+The inner-product relation is proved with the restriction as a local instance. -/
+
+section ComplexLevel
+
+#synth SMul ℝ (ℂ^[3])
+
+set_option synthInstance.maxHeartbeats 2000 in
+#assert_no_instance Inner ℝ (ℂ^[3])
+
+theorem complexTensor_real_smul_eq (r : ℝ) (x : ℂ^[3]) : r • x = (algebraMap ℝ ℂ r) • x :=
+  (algebraMap_smul ℂ r x).symm
+
+section LocalRestriction
+
+attribute [local instance] InnerProductSpace.complexToReal
+
+theorem complexTensor_real_inner_eq_re (x y : ℂ^[3]) :
+    inner ℝ x y = RCLike.re (inner ℂ x y) :=
+  real_inner_eq_re_inner ℂ x y
+
+end LocalRestriction
+
+end ComplexLevel
+
+end NumLean.Tests.VectorSpaceDiamonds

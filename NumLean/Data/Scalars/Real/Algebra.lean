@@ -17,15 +17,18 @@ public import Mathlib.Analysis.Complex.Exponential
 
 namespace NumLean
 
-instance [Norm K] : RNorm K Real where
-  rnorm x := ‖x‖
+/-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
+NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`. -/
+@[instance_reducible]
+def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
+  ⟨fun x => ‖x‖⟩
 
 noncomputable instance : RCOps Real Complex where
   le z w := z.re ≤ w.re ∧ z.im == w.im
   lt z w := z.re < w.re ∧ z.im == w.im
   decLe := inferInstance
   decLt := inferInstance
-  smul r z := (r : Complex) * z
+  smul r z := r • z
   algebraMap r := r
   make := Complex.mk
   re := Complex.re

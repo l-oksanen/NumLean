@@ -150,7 +150,4 @@ instance : ROps Float where
 instance : Axpy Float Float where
   axpy a x y := a * x + y
 
-instance : LawfulAxpy Float Float where
-  axpy_eq _ _ _ := rfl
-
 end NumLean

@@ -74,4 +74,29 @@ example (x : ℝ^[I]) : inner ℝ x x = ‖x‖ ^ 2 := real_inner_self_eq_norm_s
 
 end Tensors
 
+/-! ## `Axpy R R` is a parent of `RealModelOps` -/
+
+section AxpyParent
+
+section Abstract
+variable {R : Type} {Rs : Nat → Type} [RealModelOps R Rs]
+
+set_option maxHeartbeats 1800 in
+#synth Axpy R R
+
+set_option maxHeartbeats 1800 in
+example : Axpy R R := inferInstance
+end Abstract
+
+example : (RealModelOps.toAxpy : Axpy Float Float) = instAxpyFloat := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy Float Float) = instAxpyFloat := by
+  with_reducible_and_instances rfl
+example : (RealModelOps.toAxpy : Axpy ℝ ℝ) = instAxpyReal := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy ℝ ℝ) = instAxpyReal := by
+  with_reducible_and_instances rfl
+
+end AxpyParent
+
 end NumLean.Tests.RealModel

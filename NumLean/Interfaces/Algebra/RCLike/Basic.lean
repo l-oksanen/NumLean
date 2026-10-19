@@ -381,6 +381,21 @@ instance instLawfulRCOpsOverSelf {R : Type u} [ROps R] [LawfulDataROps R] :
     LawfulRCOpsOver R R where
   requiv_eq _ := rfl
 
+/-- A normed `E` with norm values in the real scalar `R` reads those values through `R`'s own
+identification with `ℝ`. Needed whenever `R`'s operations (e.g. `ROps.sqrt`) act on norms produced
+by `E`, as in the L2 norm of a product. Holds by `rfl` for `E := R` and for a Mathlib normed group
+over `ℝ`; `instLawfulRNormOverOfLawfulRCOpsOver` covers the scalars. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulRNormOver (R : Type u) (E : Type v) [RNorm E R] [ROps R] [LawfulDataROps R]
+    [LawfulDataRNorm E] : Prop where
+  requiv_eq : ∀ r : R,
+    LawfulDataRNorm.requiv (E := E) r = LawfulDataRNorm.requiv (E := R) r
+
+instance instLawfulRNormOverOfLawfulRCOpsOver {R : Type u} {K : Type v} [RCOps R K] [ROps R]
+    [LawfulDataROps R] [LawfulDataRCOps (R := R) K] [LawfulRCOpsOver R K] :
+    LawfulRNormOver R K where
+  requiv_eq := LawfulRCOpsOver.requiv_eq
+
 namespace LawfulROps
 
 lemma floor_toReal_le {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] (x : R) :

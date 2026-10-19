@@ -3,6 +3,7 @@ module
 public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Data.Scalars.Float64.Algebra
 public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import Mathlib.Analysis.InnerProductSpace.Defs
 
 @[expose] public section
 
@@ -207,7 +208,7 @@ instance : RCOps Float Complex64 where
   lt z w := z.re < w.re ∧ z.im == w.im
   decLe := inferInstance
   decLt := inferInstance
-  smul r z := ⟨r * z.re, r * z.im⟩
+  smul r z := r • z
   algebraMap r := ⟨r, 0⟩
   make re im := ⟨re, im⟩
   re := Complex64.re
@@ -230,7 +231,12 @@ instance : RCOps Float Complex64 where
 instance : Axpy Complex64 Complex64 where
   axpy a x y := a * x + y
 
-instance : LawfulAxpy Complex64 Complex64 where
-  axpy_eq _ _ _ := rfl
+/-- Real axpy on the components: `a • x + y` without going through `algebraMap a : Complex64`. -/
+instance : Axpy Float Complex64 where
+  axpy a x y := ⟨a * x.re + y.re, a * x.im + y.im⟩
+
+/-- The real inner product on `ℝ²`: `re (star a * b)`. -/
+instance : Inner Float Complex64 where
+  inner a b := a.re * b.re + a.im * b.im
 
 end NumLean

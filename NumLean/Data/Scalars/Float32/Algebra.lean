@@ -131,7 +131,4 @@ instance : ROps Float32 where
 instance : Axpy Float32 Float32 where
   axpy a x y := a * x + y
 
-instance : LawfulAxpy Float32 Float32 where
-  axpy_eq _ _ _ := rfl
-
 end NumLean

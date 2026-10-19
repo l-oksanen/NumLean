@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public meta import NumLean
 
 /-! Native `Complex64` dot/GEMV/GEMM kernels (`c/complex64_tensor_ops.c`) against the `Vector`
 reference model (`NumLean.Vector.tensorDot/Gemv/Gemm`, the model of the `Lawful*` instances) and
@@ -173,5 +174,65 @@ unsafe def runUnsafe : IO Unit := do
 
 @[implemented_by runUnsafe]
 opaque run : IO Unit
+
+/-! ### Real scal/axpy/dot kernels
+
+`realScal`, `realAxpy` and `realDot` are compared with the route through the complex scalar on the
+identity layout and with an independent per-element computation through `toVector`.  Scal and axpy
+must agree exactly (`==` per component, so `±0` agree) on finite data; the dot is summed in a
+different order than the complex route and is checked within the tolerance above.  The checks run
+when this module is elaborated, so a failure fails `lake build Tests`. -/
+
+def realA : Float := -0.6875
+
+def componentsEq {n : Nat} (got : Complex64Vector n) (ref : _root_.Vector Complex64 n) : Bool :=
+  let got := got.toVector
+  (List.range n).all fun i => got[i]!.re == ref[i]!.re && got[i]!.im == ref[i]!.im
+
+unsafe def realCase (n : Nat) : IO Unit := do
+  let xs := mkVec n 51
+  let ys := mkVec n 52
+  let lay : Layout h(n) h(n) := FinHTupleMap.rowMajorMap h(n)
+  let inj := FinHTupleMap.injective_rowMajorMap h(n)
+  let fail (what : String) : IO Unit :=
+    throw <| IO.userError s!"Complex64 real kernel test failed: {what}, n = {n}"
+  -- scal
+  let scal := Complex64Vector.realScal realA xs
+  unless componentsEq scal (Complex64Vector.tensorScal ⟨realA, 0⟩ xs lay inj).toVector do
+    fail "scal against the complex route"
+  unless componentsEq scal
+      (_root_.Vector.ofFn fun i => ⟨realA * xs.toVector[i].re, realA * xs.toVector[i].im⟩) do
+    fail "scal against the per-element computation"
+  -- axpy
+  let axpy := Complex64Vector.realAxpy realA xs ys
+  unless componentsEq axpy (Complex64Vector.tensorAxpy ⟨realA, 0⟩ xs lay ys lay inj).toVector do
+    fail "axpy against the complex route"
+  unless componentsEq axpy
+      (_root_.Vector.ofFn fun i => ⟨ys.toVector[i].re + realA * xs.toVector[i].re,
+        ys.toVector[i].im + realA * xs.toVector[i].im⟩) do
+    fail "axpy against the per-element computation"
+  -- shared inputs are not mutated
+  unless componentsEq xs (mkVec n 51).toVector && componentsEq ys (mkVec n 52).toVector do
+    fail "a shared input was mutated"
+  -- dot
+  let dot := Complex64Vector.realDot xs ys
+  let viaComplex := (Complex64Vector.tensorDot xs lay ys lay).re
+  unless componentDiff dot viaComplex ≤ 4.0 * eps * (n.toFloat + 1.0) do
+    fail s!"dot against the complex route ({dot} vs {viaComplex})"
+  let comp (v : Complex64Vector n) (k : Nat) : Float := v.data[k]!
+  let lane (j : Nat) : Float :=
+    (List.range (2 * n)).foldl (fun acc k => if k % 4 == j then acc + comp xs k * comp ys k else acc) 0.0
+  let manual := (lane 0 + lane 1) + (lane 2 + lane 3)
+  unless dot == manual do
+    fail s!"dot against the per-element computation ({dot} vs {manual})"
+
+unsafe def runReal : IO Unit := do
+  for n in [0, 1, 7, 37] do
+    realCase n
+
+@[implemented_by runReal]
+opaque realChecks : IO Unit
+
+#eval realChecks
 
 end NumLean.Tests.Complex64NativeKernels
