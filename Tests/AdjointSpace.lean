@@ -122,6 +122,11 @@ example : HasAdjoint ℝ (fun x : ℝ^[3] × ℝ^[2] => x.1) (fun y => (y, 0)) :
 example : adjoint ℝ (fun x : ℝ^[3] × ℝ^[2] => x.1) = fun y => (y, 0) :=
   (hasAdjoint_id.fst : HasAdjoint ℝ (fun x : ℝ^[3] × ℝ^[2] => x.1) (fun y => (y, 0))).adjoint
 
+/-! ## Calculus -/
+
+example (x : ℝ^[3] × ℝ^[2]) : DifferentiableAt ℝ (fun x : ℝ^[3] × ℝ^[2] => inner ℝ x x) x := by
+  fun_prop
+
 /-! ## `AdjointSpace` does not give back the data -/
 
 section NoDataFromProp
