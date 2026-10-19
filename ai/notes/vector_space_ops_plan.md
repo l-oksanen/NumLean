@@ -143,6 +143,37 @@ Phase 1 notes:
   `LawfulNormedAddGroupOps` on products, now for the L2 norm (e.g. `ℝ × ℝ`,
   `(Fin 3 → ℝ) × ℝ^[2]`). The binder `[LawfulRNormOver R A]` comes after `[ROps R]
   [LawfulDataROps R]`, which its type needs.
+- `Data/Prod/Algebra/Inner.lean`: `instInnerProd` (projections, `[Add K]`), `inner_prod_def` and
+  `requiv_rnorm_prod_sq` (`requiv (rnorm x) ^ 2 = re ⟪x, x⟫` for a product whose components satisfy
+  it); applied to `ℝ^[3] × ℝ^[2]` over `ℝ` and `ℂ^[3] × ℂ^[2]` over `ℂ` in the tests.
+- Diamond tests (`Tests/VectorSpaceDiamonds.lean`): for `Float^[3] × Float^[2]`,
+  `ℝ^[3] × ℝ^[2]`, `(ℝ^[3] × ℝ^[2]) × ℝ` and `Complex64^[3] × Complex64^[2]`, `#synth` finds one
+  instance each of `Add` (`Prod.instAdd`), `Zero`, `Neg`, `SMul K` (`Prod.instSMul`), `SMul ℕ`,
+  `SMul ℤ`, `Axpy K` (`instAxpyProd`), `Inner K` (`instInnerProd`) and `RNorm P R`
+  (`instRNormProd`). `with_reducible_and_instances rfl` holds between each and its other paths:
+  `AddMonoidOps`/`AddGroupOps`/`NormedAddGroupOps R` parents, the `NormedAdd{Monoid,Group}Ops`
+  `toRNorm`, and at `ℝ` Mathlib's `AddCommGroup`, `Module ℝ`, `NSMul.toSMul`, `ZSMul.toSMul` and
+  `InnerProductSpace.toInner`. No instance had to be changed to make them agree.
+
+Findings for Phase 4 (public instances removed or changed in Phase 1):
+
+- The four `max` instances `NormedAddMonoidOps`/`NormedAddGroupOps`/`NormedMonoidOps`/
+  `NormedGroupOps ℝ (A × B)` and the `NormedRingOps`/`NormedFieldOps` ones in
+  `Data/Prod/Algebra/Normed*.lean` are replaced by the field-free generic `instNormed*OpsProd`
+  over any `ROps R`, whose `rnorm` is the single L2 `instRNormProd`. Mathlib's `‖·‖` on `A × B`
+  stays the max norm.
+- The four bridge round-trip examples against `Prod.normedAddCommGroup`/`Prod.normedCommGroup`
+  are deleted (they asserted the max `rnorm`).
+- `instRNormRealOfNorm` (instance) → `RNorm.ofNorm` (def); nothing in the build relied on it.
+- The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` still give a max-norm
+  `NormedAddGroupOps ℝ (A × B)`, hidden from instance search by the default-priority product
+  instances; reachable as `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.
+- `LawfulNormedGroupOps` on products no longer resolves through the bridge. The additive
+  `LawfulNormedAddGroupOps` comes back for the L2 norm (`instLawfulNormedAddGroupOpsProd`). The
+  multiplicative one is not restored in Phase 1.
+- New class `LawfulRNormOver R E` (see above).
+- `LawfulNormedFieldOps` on products never held (kept as operations only); `NormedRingOps` on
+  products is kept with the L2 norm.
 
 Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not an instance. The
 product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond

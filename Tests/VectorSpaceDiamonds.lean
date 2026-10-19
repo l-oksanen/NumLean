@@ -11,7 +11,10 @@ Diamond tests for the vector-space operations (Phase 1).
 
 namespace NumLean.Tests.VectorSpaceDiamonds
 
-/-! ## `RNorm` is not derived from Mathlib's `Norm` -/
+/-! ## `RNorm (A × B) ℝ` has no second instance
+
+No `RNorm` is derived from Mathlib's `Norm`, and the max route of the Mathlib→Ops bridge is hidden
+by the product instances. -/
 
 section NoNormBridge
 
@@ -23,6 +26,19 @@ set_option synthInstance.maxHeartbeats 2000
 #assert_no_instance RNorm (A × B) ℝ
 
 end NoNormBridge
+
+section HiddenBridge
+
+example : (inferInstance : NormedAddGroupOps ℝ (ℝ × ℝ)) =
+    @instNormedAddGroupOpsProd ℝ ℝ ℝ _ _ _ := by with_reducible_and_instances rfl
+
+example : @RNorm.rnorm (ℝ × ℝ) ℝ
+    (instNormedAddGroupOpsOfNormedAddCommGroup (E := ℝ × ℝ)).toRNorm ((3 : ℝ), (4 : ℝ)) = 4 := by
+  show ‖((3 : ℝ), (4 : ℝ))‖ = 4
+  rw [Prod.norm_def]
+  norm_num
+
+end HiddenBridge
 
 /-! ## The scalar and array norms still resolve -/
 
@@ -106,21 +122,6 @@ example : ‖((3 : ℝ), (4 : ℝ))‖ = 4 := by
   rw [Prod.norm_def]
   norm_num
 
-/-! ## The max route through the Mathlib bridge is hidden -/
-
-section HiddenBridge
-
-example : (inferInstance : NormedAddGroupOps ℝ (ℝ × ℝ)) =
-    @instNormedAddGroupOpsProd ℝ ℝ ℝ _ _ _ := by with_reducible_and_instances rfl
-
-example : @RNorm.rnorm (ℝ × ℝ) ℝ
-    (instNormedAddGroupOpsOfNormedAddCommGroup (E := ℝ × ℝ)).toRNorm ((3 : ℝ), (4 : ℝ)) = 4 := by
-  show ‖((3 : ℝ), (4 : ℝ))‖ = 4
-  rw [Prod.norm_def]
-  norm_num
-
-end HiddenBridge
-
 /-! ## Norm values are read through the real scalar's own `requiv` -/
 
 #synth LawfulRNormOver ℝ ℝ
@@ -185,5 +186,114 @@ example (x : ℂ^[3] × ℂ^[2]) :
   requiv_rnorm_prod_sq (𝕜 := ℂ) tensor_requiv_rnorm_sq_complex tensor_requiv_rnorm_sq_complex' x
 
 end ProdInnerNorm
+
+/-! ## The matrix of routes
+
+For each product `P` (scalar `K`, real scalar `R`) every operation found by instance search has
+one route, and the other paths to it agree with it at instance transparency. The `RNorm` and
+`Inner` routes are checked above; here are `Add`, `Zero`, `Neg`, `SMul K`, `SMul ℕ`, `SMul ℤ` and
+`Axpy K`. -/
+
+local macro "prod_routes " P:term " : " K:term ", " R:term : command => `(
+  section
+  #synth Add $P
+  #synth Zero $P
+  #synth Neg $P
+  #synth SMul $K $P
+  #synth SMul ℕ $P
+  #synth SMul ℤ $P
+  #synth Axpy $K $P
+  example : (inferInstance : Add $P) = (inferInstance : AddMonoidOps $P).toAdd := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Add $P) =
+      (inferInstance : AddGroupOps $P).toAddMonoidOps.toAdd := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Add $P) =
+      (inferInstance : NormedAddGroupOps $R $P).toAddGroupOps.toAddMonoidOps.toAdd := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) = (inferInstance : AddMonoidOps $P).toZero := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) =
+      (inferInstance : AddGroupOps $P).toAddMonoidOps.toZero := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) =
+      (inferInstance : NormedAddGroupOps $R $P).toAddGroupOps.toAddMonoidOps.toZero := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Neg $P) = (inferInstance : AddGroupOps $P).toNeg := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Neg $P) =
+      (inferInstance : NormedAddGroupOps $R $P).toAddGroupOps.toNeg := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul $K $P) = @Prod.instSMul $K _ _ _ _ := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℕ $P) = ⟨(inferInstance : AddMonoidOps $P).nsmul⟩ := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℤ $P) = ⟨(inferInstance : AddGroupOps $P).zsmul⟩ := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Axpy $K $P) = @Interfaces.Algebra.instAxpyProd $K _ _ _ _ := by
+    with_reducible_and_instances rfl
+  end)
+
+/- The same operations through Mathlib's `AddCommGroup` and `Module ℝ` (at `ℝ`, where Mathlib has
+instances on the arrays). -/
+local macro "prod_mathlib_routes " P:term : command => `(
+  section
+  example : (inferInstance : Add $P) =
+      (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toAddMonoid.toAddSemigroup.toAdd
+      := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Zero $P) =
+      (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toAddMonoid.toAddZeroClass.toZero
+      := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : Neg $P) =
+      (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toNeg := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℝ $P) =
+      (inferInstance : Module ℝ $P).toDistribMulAction.toMulAction.toSMul := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℕ $P) =
+      @NSMul.toSMul $P
+        (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toAddMonoid.toNSMul := by
+    with_reducible_and_instances rfl
+  example : (inferInstance : SMul ℤ $P) =
+      @ZSMul.toSMul $P (inferInstance : AddCommGroup $P).toAddGroup.toSubNegMonoid.toZSMul := by
+    with_reducible_and_instances rfl
+  end)
+
+prod_routes (Float^[3] × Float^[2]) : Float, Float
+prod_routes (ℝ^[3] × ℝ^[2]) : ℝ, ℝ
+prod_routes ((ℝ^[3] × ℝ^[2]) × ℝ) : ℝ, ℝ
+prod_routes (Complex64^[3] × Complex64^[2]) : Complex64, Float
+
+prod_mathlib_routes (ℝ^[3] × ℝ^[2])
+prod_mathlib_routes ((ℝ^[3] × ℝ^[2]) × ℝ)
+
+/-! ### `Inner` and `Axpy` against the component instances
+
+At `ℝ` the component `Inner` is also Mathlib's `InnerProductSpace.toInner`, and the product `Inner`
+is `instInnerProd` of the component ones. -/
+
+example : (inferInstance : Inner ℝ (ℝ^[3])) =
+    (inferInstance : InnerProductSpace ℝ (ℝ^[3])).toInner := by with_reducible_and_instances rfl
+
+example : (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2])) =
+    @instInnerProd ℝ _ _ (inferInstance : InnerProductSpace ℝ (ℝ^[3])).toInner
+      (inferInstance : InnerProductSpace ℝ (ℝ^[2])).toInner _ := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : Inner ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)) =
+    @instInnerProd ℝ _ _ (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2]))
+      (inferInstance : InnerProductSpace ℝ ℝ).toInner _ := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : Inner Float (Float^[3] × Float^[2])) =
+    @instInnerProd Float _ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : Inner Complex64 (Complex64^[3] × Complex64^[2])) =
+    @instInnerProd Complex64 _ _ _ _ _ := by with_reducible_and_instances rfl
+
+example : (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2])) =
+    @instInnerProd ℝ _ _ _ _ _ := by with_reducible_and_instances rfl
 
 end NumLean.Tests.VectorSpaceDiamonds
