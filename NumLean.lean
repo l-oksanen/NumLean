@@ -22,6 +22,7 @@ public import NumLean.Data.Idx
 public import NumLean.Data.Prod
 public import NumLean.Data.Prod.Algebra.Field
 public import NumLean.Data.Prod.Algebra.Group
+public import NumLean.Data.Prod.Algebra.Inner
 public import NumLean.Data.Prod.Algebra.NormedField
 public import NumLean.Data.Prod.Algebra.NormedGroup
 public import NumLean.Data.Prod.Algebra.NormedRing

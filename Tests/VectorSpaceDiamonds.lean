@@ -149,4 +149,41 @@ example : (inferInstance : LawfulDataRNorm (ℝ^[3] × ℝ^[2])) =
 
 end ProdLawful
 
+/-! ## The product `Inner` -/
+
+#synth Inner Float (Float^[3] × Float^[2])
+#synth Inner ℝ (ℝ^[3] × ℝ^[2])
+#synth Inner ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)
+#synth Inner Complex64 (Complex64^[3] × Complex64^[2])
+
+section ProdInnerNorm
+
+theorem tensor_requiv_rnorm_sq_real (a : ℝ^[3]) :
+    LawfulDataRNorm.requiv (E := ℝ^[3]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℝ) a
+
+theorem tensor_requiv_rnorm_sq_real' (a : ℝ^[2]) :
+    LawfulDataRNorm.requiv (E := ℝ^[2]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℝ) a
+
+theorem tensor_requiv_rnorm_sq_complex (a : ℂ^[3]) :
+    LawfulDataRNorm.requiv (E := ℂ^[3]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℂ) a
+
+theorem tensor_requiv_rnorm_sq_complex' (a : ℂ^[2]) :
+    LawfulDataRNorm.requiv (E := ℂ^[2]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
+  exact Tensor.norm_sq_eq_reHom_inner (K := ℂ) a
+
+example (x : ℝ^[3] × ℝ^[2]) :
+    LawfulDataRNorm.requiv (E := ℝ^[3] × ℝ^[2]) (RNorm.rnorm x) ^ 2 =
+      RCLike.re (inner ℝ x x) :=
+  requiv_rnorm_prod_sq (𝕜 := ℝ) tensor_requiv_rnorm_sq_real tensor_requiv_rnorm_sq_real' x
+
+example (x : ℂ^[3] × ℂ^[2]) :
+    LawfulDataRNorm.requiv (E := ℂ^[3] × ℂ^[2]) (RNorm.rnorm x) ^ 2 =
+      RCLike.re (inner ℂ x x) :=
+  requiv_rnorm_prod_sq (𝕜 := ℂ) tensor_requiv_rnorm_sq_complex tensor_requiv_rnorm_sq_complex' x
+
+end ProdInnerNorm
+
 end NumLean.Tests.VectorSpaceDiamonds
