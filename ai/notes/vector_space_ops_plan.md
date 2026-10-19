@@ -457,3 +457,52 @@ abstract `[RealModelOps R Rs]`.
   LeanFEM, NumLeanAD) are not edited by this plan; the owner checks their builds after the merge.
 
 Exit criterion: README section written, audit list in this note, Findings complete.
+
+### Phase 4 notes
+
+**Audit.** Method: grep `NumLean/`, `Tests/`, `Benchmarks/` for `algebraMap`, `ofReal` and coercions,
+`re`/`RCOps.re`/`RCLike.re`/`reHom`, `restrictScalars`/`complexToReal`/`IsScalarTower` inside
+`instance` bodies; and for `Prod`/`×` round trips (`inferInstance = …`) proved by plain `rfl`.
+The question for each hit: does an instance build one scalar's action or ops out of another's, so
+that two syntactically different routes to the same structure could appear?
+
+Fixed in s2:
+- `instRCOpsRealComplex`: `smul r z := r • z` (Mathlib's `SMul ℝ ℂ`, was `(r : ℂ) * z`); diamond
+  tests against `Algebra.toSMul` and `⇑(algebraMap ℝ ℂ)` in `Tests/VectorSpaceDiamonds.lean`.
+- The six product bridge round trips in `Data/Prod/Algebra/{Group,Ring}.lean` now use
+  `with_reducible_and_instances rfl`.
+
+Safe:
+- Mathlib→Ops bridges `instRCOpsOfRCLike` (`smul := inst.smul`, `algebraMap := algebraMap ℝ K`,
+  `re := RCLike.re`: Mathlib's own structure, priority 50) and `instNormedAlgebraOpsOfNormedAlgebra`
+  (`smul := inst.smul`).
+- Scoped Ops→Mathlib bridge `instAlgebraOfOps` (not global; agreement with `inst.toAlgebra` is a
+  theorem in `NormedAlgebra/Lawful.lean`) and the reducible def `inferRCLike` (its `smul` is
+  spelled via `requiv.invFun` on purpose, so that it is Mathlib's `RCLike ℝ` at instance transparency;
+  see its docstring). Neither is a global instance.
+- Per-storage instances `SMul`/`Axpy`/`Inner Float Complex64`, the Float32/Complex32 ones,
+  `RCOps Float Complex64`/`RCOps Float32 Complex32` (`algebraMap r := ⟨r, 0⟩`, `re`), and
+  `Tensor.inst{SMul,Axpy,Inner}FloatComplex64` (rule 2: the storage scalar is syntactically
+  different from the real one; `smul` taken from the `SMul` instance, tested).
+- `RCOps Float Float`, `RCOps Float32 Float32` (same scalar, identity `algebraMap`/`re`).
+- `instRCOpsRealComplex`'s `algebraMap r := r` and `re := Complex.re` (the operations this instance
+  defines; `algebraMap` agrees with `algebraMap ℝ ℂ` at instance transparency, tested in s2).
+- `Tensor.instRNorm` (`Data/Tensor/Algebra/Ops.lean`, `sqrt (re ⟪x, x⟫_K)`): the single
+  scalar-independent `RNorm` of the type, not a second action.
+- Prop instances using `re`/`reHom`/`algebraMap`/`ofReal` only in proofs or fields of Prop classes:
+  `Tensor.instInnerProductSpace`/`instInnerProductSpaceRCLike`, `instAdjointSpaceProd`/
+  `instAdjointSpacePi`, `instLawfulDataRCOpsRealComplex`, `instLawfulRCOpsRealComplex` (`Real/ComplexModel.lean`, Prop-valued, derived from the `RCLike` bridge),
+  `instLawfulROpsOfRCLikeReal`, `instLawful*OfRCLike`, `HTuple.instIsScalarTower`.
+- `Tests/VectorSpaceDiamonds.lean`'s `attribute [local instance] InnerProductSpace.complexToReal`:
+  local to one test section.
+
+Plain `rfl` that stays:
+- The `WithLp 2 (E × F)` agreement examples in `Tests/AdjointSpace.lean`: they do not hold at
+  instance transparency (two `Seminormed` paths, `WithLp.fst` a plain def); see the Phase 2 notes.
+- Unfolding lemmas, not round trips: `inner_prod_def`, `rnorm_prod_def`, `FiberedAddTorsor`
+  `prod_vadd`/`prod_vsub`/`mprod_*`, `IndexType.fromFin_prod`, `Prod/Fold.lean`, `Prod/Order.lean`,
+  `Data/Sigma.lean` (Sigma, not Prod).
+- Type-notation and data tests in `Tests/TensorNotation.lean`, `Tests/TensorReshape.lean`.
+- Plain-`rfl` round trips not on `Prod` are outside this audit and left as they are:
+  `Tests/RealModel.lean` (~lines 25–55), `Tests/RNormBridge.lean`, `RCLike/Lawful.lean`
+  `rclikeOfRCOps ℝ`, `HTuple/Algebra.lean` `ZSMul.toSMul`.
