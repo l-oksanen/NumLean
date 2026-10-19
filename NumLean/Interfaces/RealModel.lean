@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.Algebra.RNorm
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
+public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.VectorType.Basic
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorType
@@ -17,7 +18,8 @@ class RealModelOps (R : Type) (Rs : outParam (Nat → Type)) extends
   -- lawful data structure operations
   VectorType Rs R,
   TensorType Rs,
-  TensorRingOps Rs R
+  TensorRingOps Rs R,
+  Axpy R R
 
 
 class LawfulDataRealModelOps (R : Type) {Rs : outParam (Nat → Type)} [RealModelOps R Rs] extends

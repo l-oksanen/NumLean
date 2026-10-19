@@ -7,8 +7,9 @@ public import NumLean.Interfaces.RealModel
 
 namespace NumLean
 
-/-- `ℝ` as a NumLean real model, with Mathlib's `Vector ℝ` as the vector type. All fields inferred. -/
+/-- `ℝ` as a NumLean real model, with Mathlib's `Vector ℝ` as the vector type. All fields inferred, `axpy` from `instAxpyReal`. -/
 noncomputable instance instRealModelOpsReal : RealModelOps ℝ (Vector ℝ) where
+  toAxpy := inferInstance
 
 noncomputable instance instLawfulRealModelReal : LawfulRealModel ℝ := {}
 
