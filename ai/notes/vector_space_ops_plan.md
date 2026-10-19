@@ -458,6 +458,11 @@ abstract `[RealModelOps R Rs]`.
 
 Exit criterion: README section written, audit list in this note, Findings complete.
 
+Status: done; all items above hold and the exit criterion is met. The README section is
+"Vector spaces" in `NumLean/Interfaces/Algebra/README.md`; the audit and the Findings are in the
+Phase 4 notes below. This closes the plan: the remaining work is the owner's downstream build check
+after the merge.
+
 ### Phase 4 notes
 
 **Audit.** Method: grep `NumLean/`, `Tests/`, `Benchmarks/` for `algebraMap`, `ofReal` and coercions,
