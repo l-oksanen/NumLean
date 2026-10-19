@@ -79,6 +79,12 @@ Gaps found by `#synth` on 2026-10-19:
 8. Style: full types, no `abbrev` for class bundles; `module`/`public import`/`@[expose]` as in
    the surrounding files; keep `@[hierarchy_graph …]` on new classes; comment density as in the
    surrounding code.
+9. **No proofs about floating-point arithmetic; laws only at ℝ/ℂ.** Kernels or the compiler may fuse
+   multiply-add or reorder operations, so not even `axpy a x y = a * x + y` is stated for floats.
+   `Float`, `Float32`, `Complex64`, `Complex32` and their tensors get data instances and `#eval`
+   checks on finite data only: no `Lawful*`/`LawfulData*` arithmetic instances, spec lemmas or `rfl`
+   facts about their operations. Container and indexing facts (e.g. `LawfulSetElem (Float64Vector n)`)
+   are not arithmetic and stay.
 
 ## Phase 1: Products: L2 `RNorm`, `Inner`; `RNorm.ofNorm` as a def [done]
 
@@ -280,43 +286,58 @@ Phase 2 notes:
 
 ## Phase 3: Real action on complex data; scalars as vector spaces
 
-- Concrete instances per complex storage (rule 2), for `Complex64` (over `Float`) and `Complex32`
-  (over `Float32`):
-  - Scalars: `Axpy Float Complex64` and `Inner Float Complex64`
-    (`⟪a, b⟫ = a.re * b.re + a.im * b.im`).
-  - Tensors whose storage is the complex vector type (generic in `X` and `I`): `SMul Float`,
-    `Axpy Float` and `Inner Float` (`re` of the complex `dot`).
+Owner decision (2026-10-19), replacing the earlier "prove the laws at the lawful level" text: see
+design rule 9. Proofs only at Mathlib's ℝ and ℂ (and `ℝ^[I]`, `ℂ^[I]`).
 
-  Implement them with native kernels on the interleaved real data, next to
-  `Data/Scalars/Complex64/NativeKernels.lean`: real scaling and real axpy over `2n` floats, and the
-  real inner product as a real dot over `2n` floats. Add benchmarks (in `Benchmarks/`, compiled)
-  against the route through the complex scalar; the native route must not be slower. Prove the laws at the lawful level as the
-  existing complex instances do.
-- ℂ level: find out why `Inner ℝ (ℂ^[3])` does not resolve while `SMul ℝ (ℂ^[3])` does. If a Mathlib
-  restriction instance (`InnerProductSpace.complexToReal` or similar) exists and is blocked, make it
-  fire; do not add a second NumLean instance (rule 2). If Mathlib has none, record that in this note
-  and add none.
-- `Axpy R R` for abstract real scalars: add `Axpy R R` to `RealModelOps` as a parent. Each concrete
-  model fills it from the existing instance (`Axpy Float Float`, `Axpy ℝ ℝ`, …; rule 3). There is
-  no complex model bundle class (`Data/Scalars/Real/ComplexModel.lean` only has `ℂ` instances); do
-  not add one. Test: `#synth Axpy R R` under `[RealModelOps R Rs]`, and
-  `with_reducible_and_instances rfl` between the bundle route and the concrete instance for `Float`
-  and `ℝ`.
-- Hygiene: `RCOps Float Complex64` (and `Complex32`) takes its `smul` from the existing
-  `SMul Float Complex64` instance instead of writing it again.
-- Extend `Tests/VectorSpaceDiamonds.lean`:
-  - `Float^[3]`: `SMul Float` has exactly one instance, the storage one. The new real-on-complex
-    instance must not apply.
-  - `Complex64^[3]`: one `SMul Float` and one `SMul Complex64`, with the scalar-tower law
-    `r • x = (algebraMap r : Complex64) • x` as a lemma at the lawful level.
-  - `Inner Float x y = re (Inner Complex64 x y)` as a lemma.
+1. **Complex64** (rule 2, per storage).
+   - Scalars: `Axpy Float Complex64` (`⟨a * x.re + y.re, a * x.im + y.im⟩`) and
+     `Inner Float Complex64` (`a.re * b.re + a.im * b.im`).
+   - Tensors with `Complex64Vector` storage (generic in `X`, `I`): `SMul Float`, `Axpy Float`,
+     `Inner Float` (= `re` of the complex dot). They use native C kernels over the `2n`
+     interleaved floats (externs in `Complex64/NativeKernels.lean`, C in `c/`).
+   - Checks: `#eval` checks against the route through the complex scalar
+     (`algebraMap r : Complex64`). Benchmarks go in the existing compiled `complex64GemvBenchmark`
+     exe (`Benchmarks/Complex64GemvBenchmark.lean`; the lakefile is fixed), recorded in this note;
+     the native route must not be slower. No lemmas.
+2. **Remove** `LawfulAxpy` on `Float`/`Float32`/`Complex64`/`Complex32` and any other arithmetic
+   law instance or lemma on float types. List the removals and their downstream users in the
+   Phase 3 Findings.
+3. **ℂ level.** `SMul ℝ (ℂ^[3])` resolves through Mathlib's instance `NormedSpace.complexToReal`.
+   `Inner ℝ (ℂ^[3])` does not resolve because Mathlib makes `InnerProductSpace.complexToReal` a
+   `def` on purpose (`Mathlib/Analysis/InnerProductSpace/Basic.lean`, diamond with
+   `PiLp.innerProductSpace`). NumLean adds no instance (rule 2). The tower law
+   `r • x = algebraMap ℝ ℂ r • x` and `inner ℝ x y = re (inner ℂ x y)` are proved at `ℂ^[3]` in
+   `Tests/VectorSpaceDiamonds.lean`, using Mathlib's restriction locally. At Complex64 there are
+   only `#eval` checks.
+4. **Complex32**: `Axpy Float32 Complex32`, `Inner Float32 Complex32` and the `RCOps` smul hygiene
+   only. Tensor instances are deferred until `Complex32Vector` has a tensor stack (`Complex32^[3]`
+   does not elaborate today).
+5. **`Axpy R R` for abstract real scalars**: add `Axpy R R` to `RealModelOps` as a parent. Each
+   concrete model fills it from the existing instance (`Axpy Float Float`, `Axpy ℝ ℝ`, …; rule 3).
+   There is no complex model bundle class (`Data/Scalars/Real/ComplexModel.lean` only has `ℂ`
+   instances); do not add one. Test: `#synth Axpy R R` under `[RealModelOps R Rs]`, and
+   `with_reducible_and_instances rfl` between the bundle route and the concrete instance for
+   `Float` and `ℝ`.
+6. **Hygiene**: `RCOps Float Complex64` (and `Complex32`) takes its `smul` from the existing
+   `SMul Float Complex64` instance instead of writing it again.
+7. **Diamond tests** in `Tests/VectorSpaceDiamonds.lean`:
+   - `Float^[3]`: one `SMul Float`, the storage `Tensor.instSMul`; the new instance does not apply.
+   - `Complex64^[3]`: one `SMul Float` and one `SMul Complex64`.
+   - Tower law and inner relation at Complex64 by `#eval` only.
 
-Exit criterion: the instances exist with native kernels, benchmarks recorded in this note, laws
-proved, the diamond tests pass, and `Axpy R R` resolves for abstract `R`.
+Exit criterion: `NumLeanAll` and `Tests` build, and all of the following hold:
+- The Complex64 scalar and tensor real-on-complex instances exist with native kernels, are
+  `#eval`-checked against the complex route, and have benchmarks recorded here.
+- The Complex32 scalar instances exist.
+- `RCOps` takes `smul` from the `SMul` instance.
+- No arithmetic law or lemma exists on float types (removals in Findings).
+- The tower law and `inner ℝ = re inner ℂ` are proved at `ℂ^[3]`.
+- The diamond tests pass.
+- `Axpy R R` resolves for abstract `R`.
 
 ## Phase 4: Documentation, audit, downstream notes
 
-- `NumLean/Interfaces/Algebra/README.md`: a section "Vector spaces" with the eight rules above, the
+- `NumLean/Interfaces/Algebra/README.md`: a section "Vector spaces" with the nine rules above, the
   generic signatures from *Why*, and the product/`AdjointSpace` convention (`RNorm` = Hilbert norm,
   `‖·‖` = Mathlib's topology).
 - Audit: grep for instances that build one scalar's ops from another's (`algebraMap`, `re`, `ofReal`
