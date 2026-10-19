@@ -222,6 +222,25 @@ change.
 Exit criterion: the four modules build without `sorry`, the instances and tests above pass, and
 `NumLean.lean`/`NumLeanAll.lean` import them.
 
+Phase 2 notes:
+
+- Everything is in `namespace NumLean` (`NumLean.AdjointSpace`, `NumLean.norm₂`), as in
+  `Mathlib/FiberedAddTorsor`.
+- `AdjointSpace 𝕜 E` is a `Prop` class over `[Inner 𝕜 E]` with the five `InnerProductSpace.Core`
+  laws (`conj_inner_symm`, `re_inner_nonneg`, `add_left`, `smul_left`, `definite`) and
+  `inner_top_equiv_norm`. There is no `Norm₂` class and no `core` field; no instance gives
+  `Inner` or `InnerProductSpace.Core` from it (`Tests/AdjointSpace.lean` asserts the latter).
+- `norm₂ (𝕜) (x) := √(re ⟪x, x⟫)` takes `𝕜` explicitly (not determined by `x`). The notation
+  `‖x‖₂` is *local* (`local notation "‖" x "‖₂" => norm₂ 𝕜 x`) in each section that fixes `𝕜`,
+  like `⟪x, y⟫`; a global one cannot name `𝕜`. `norm₂_sq_eq_re_inner` replaces the old field.
+- `AdjointSpace.toCore` is `@[reducible]`, so `toCore.toInner` is the given `Inner` at instance
+  transparency (`with_reducible_and_instances rfl`). Ported proofs use it as `let`/`letI` where
+  NumLeanAD wrote `hE.core`.
+- All `WithLp 2 E` instances (`toNormWithL2`, `toInnerWithL2`, `toNormedAddCommGroupWithL2`,
+  `toNormedSpaceWithL2`, `toInnerProductSpaceWithL2`, `CompleteSpace`) are `scoped` in
+  `NumLean.AdjointSpace`; `open NumLean.AdjointSpace` (or `open scoped`) to use them.
+  `norm_withLp2_eq_norm₂` holds by `rfl` without `|·|`.
+
 ## Phase 3: Real action on complex data; scalars as vector spaces
 
 - Concrete instances per complex storage (rule 2), for `Complex64` (over `Float`) and `Complex32`

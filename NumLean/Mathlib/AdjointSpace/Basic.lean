@@ -1,0 +1,293 @@
+/-
+Copyright (c) 2025 Tomas Skrivan. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Tomas Skrivan
+-/
+module
+
+public import Mathlib.Analysis.InnerProductSpace.Calculus
+public import Mathlib.Analysis.InnerProductSpace.ProdL2
+public import NumLean.Meta.HierarchyGraph
+
+/-!
+
+# Adjoint space
+
+In this module we define the type class `AdjointSpace 𝕜 E` which is a
+generalization of `InnerProductSpace 𝕜 E`, as it does not require the condition `‖x‖^2 = ⟪x,x⟫`
+but instead the condition `∃ (c > 0) (d > 0), c • ‖x‖^2 ≤ ⟪x,x⟫ ≤ d • ‖x‖^2`.
+Instead `E` is equipped with a L₂ norm `norm₂ 𝕜 x = √(re ⟪x,x⟫)`.
+
+This allows us to define the inner product space structure on product types `E × F` and
+pi types `ι → E`, which would otherwise not be possible due to the use of max norm on these types.
+
+`AdjointSpace 𝕜 E` is a `Prop` mixin over a given `[Inner 𝕜 E]`: its fields are the laws of
+`InnerProductSpace.Core` for that `Inner` plus the topological equivalence of norms. It carries
+no data, and there is no instance deriving `Inner 𝕜 E` or `InnerProductSpace.Core 𝕜 E` from it;
+every type keeps its single `Inner` instance. `AdjointSpace.toCore` repackages the laws as a
+`InnerProductSpace.Core` when a proof needs it.
+
+We define the following maps:
+
+- `InnerProductSpace 𝕜 E → AdjointSpace 𝕜 E` where `norm₂ 𝕜 x = ‖x‖`.
+- `AdjointSpace 𝕜 E → InnerProductSpace 𝕜 (WithLp 2 E)` which uses the fact that the norm
+  defined on `WithLp 2 E` is L₂ norm. These instances are `scoped` in `NumLean.AdjointSpace`.
+
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+open RCLike ComplexConjugate
+
+/-- L₂ norm `√(re ⟪x, x⟫)` of `x` w.r.t. the given `Inner 𝕜 E`.
+
+The scalar `𝕜` is explicit as it is not determined by `x`. The notation `‖x‖₂` for `norm₂ 𝕜 x` is
+declared locally (like `⟪x, y⟫`) in the sections that fix `𝕜`; there is no global one. -/
+noncomputable def norm₂ (𝕜 : Type*) {E : Type*} [RCLike 𝕜] [Inner 𝕜 E] (x : E) : ℝ :=
+  √(re (inner 𝕜 x x))
+
+/-- Effectively as `InnerProductSpace 𝕜 E` but it does not requires that `‖x‖^2 = ⟪x,x⟫`. It is
+only required that they are equivalent `∃ (c > 0) (d > 0), c • ‖x‖^2 ≤ ⟪x,x⟫ ≤ d • ‖x‖^2`. The main
+purpose of this class is to provide inner product space structure on product types `ExF` and
+pi types `ι → E` without using `WithLp` gadget.
+
+The class is a `Prop` over a given `Inner 𝕜 E`. If you want to access L₂ norm use
+`norm₂ 𝕜 x = √(re ⟪x,x⟫)`.
+
+This class induces `InnerProductSpace 𝕜 (WithLp 2 E)` (scoped instances in `NumLean.AdjointSpace`)
+which equips `‖·‖` on `X` with L₂ norm. This is very useful when translating results from
+`InnerProductSpace` to `AdjointSpace` together with `toL2 : E →L[𝕜] (WithLp 2 E)` and
+`fromL2 : (WithLp 2 E) →L[𝕜] E`.
+
+In short we have these implications:
+```
+  InnerProductSpace 𝕜 E → AdjointSpace 𝕜 E
+  AdjointSpace 𝕜 E → InnerProductSpace 𝕜 (WithLp 2 E)
+```
+
+The reason behind this type class is that with current mathlib design the requirement
+`‖x‖^2 = ⟪x,x⟫` prevents us to give inner product space structure on product type `E×F` and pi
+type `ι → E` as they are equipped with max norm. One has to work with `WithLp 2 (E×F)` and
+`WithLp 2 (ι → E)`. This places quite a bit inconvenience on users in certain scenarios.
+In particular, the main motivation behind this class is to make computations of `adjFDeriv` and
+`gradient` easy.
+-/
+@[hierarchy_graph algebra_lawful]
+class AdjointSpace (𝕜 : Type*) (E : Type*) [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+    [Inner 𝕜 E] : Prop where
+  /-- Conjugate symmetry of the inner product. -/
+  conj_inner_symm : ∀ x y : E, conj (inner 𝕜 y x) = inner 𝕜 x y
+  /-- Nonnegativity of `re ⟪x, x⟫`. -/
+  re_inner_nonneg : ∀ x : E, 0 ≤ re (inner 𝕜 x x)
+  /-- Additivity in the first argument. -/
+  add_left : ∀ x y z : E, inner 𝕜 (x + y) z = inner 𝕜 x z + inner 𝕜 y z
+  /-- Conjugate homogeneity in the first argument. -/
+  smul_left : ∀ (x y : E) (r : 𝕜), inner 𝕜 (r • x) y = conj r * inner 𝕜 x y
+  /-- Definiteness of the inner product. -/
+  definite : ∀ x : E, inner 𝕜 x x = 0 → x = 0
+  /-- Norm induced by inner product is topologically equivalent to the given norm on E. -/
+  inner_top_equiv_norm : ∃ c d : ℝ,
+    0 < c ∧ 0 < d ∧
+    ∀ x : E, (c • ‖x‖^2 ≤ re (inner 𝕜 x x)) ∧ (re (inner 𝕜 x x) ≤ d • ‖x‖^2)
+
+section BasicInstances
+
+/-- The laws of an `AdjointSpace` as `InnerProductSpace.Core`, for the given `Inner`.
+
+It is reducible so that `toCore.toInner` is the given `Inner` at instance transparency. It is not
+an instance. -/
+@[reducible]
+def AdjointSpace.toCore {𝕜 : Type*} {E : Type*} [RCLike 𝕜] [NormedAddCommGroup E]
+    [NormedSpace 𝕜 E] [Inner 𝕜 E] [h : AdjointSpace 𝕜 E] : InnerProductSpace.Core 𝕜 E where
+  toInner := inferInstance
+  conj_inner_symm := h.conj_inner_symm
+  re_inner_nonneg := h.re_inner_nonneg
+  add_left := h.add_left
+  smul_left := h.smul_left
+  definite := h.definite
+
+variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*}
+
+local notation "‖" x "‖₂" => norm₂ 𝕜 x
+
+lemma norm₂_nonneg [Inner 𝕜 E] (x : E) : 0 ≤ ‖x‖₂ := Real.sqrt_nonneg _
+
+lemma norm₂_sq_eq_re_inner [NormedAddCommGroup E] [NormedSpace 𝕜 E] [Inner 𝕜 E]
+    [AdjointSpace 𝕜 E] (x : E) : ‖x‖₂ ^ 2 = re (inner 𝕜 x x) :=
+  Real.sq_sqrt (AdjointSpace.re_inner_nonneg x)
+
+lemma norm₂_eq_norm [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] (x : E) : ‖x‖₂ = ‖x‖ := by
+  rw [norm₂, ← norm_sq_eq_re_inner (𝕜 := 𝕜), Real.sqrt_sq (norm_nonneg _)]
+
+set_option backward.isDefEq.respectTransparency false in
+instance instAdjointSpaceOfInnerProductSpace [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] :
+    AdjointSpace 𝕜 E where
+  conj_inner_symm := inner_conj_symm
+  re_inner_nonneg := fun x => by rw [← norm_sq_eq_re_inner (𝕜 := 𝕜)]; positivity
+  add_left := inner_add_left
+  smul_left := inner_smul_left
+  definite := fun x h => inner_self_eq_zero.1 h
+  inner_top_equiv_norm := by
+    refine ⟨1, 1, one_pos, one_pos, fun x => ?_⟩
+    rw [← norm_sq_eq_re_inner (𝕜 := 𝕜)]
+    simp
+
+end BasicInstances
+
+section AdjointSpace
+
+variable
+  {𝕜 : Type*} [RCLike 𝕜]
+  {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E] [Inner 𝕜 E] [hE : AdjointSpace 𝕜 E]
+
+local notation "⟪" x ", " y "⟫" => inner 𝕜 x y
+
+local notation "‖" x "‖₂" => norm₂ 𝕜 x
+
+namespace AdjointSpace
+/-!
+
+## B. Deriving the inner product structure on `WithLp 2 E` from `AdjointSpace 𝕜 E`
+
+All instances are `scoped` in `NumLean.AdjointSpace`: `WithLp 2 E` has its own norm and inner
+product in Mathlib, and these must not be picked up unless the namespace is opened.
+
+-/
+
+/-- Attach L₂ norm to `WithLp 2 E` -/
+noncomputable
+scoped instance toNormWithL2 : Norm (WithLp 2 E) where
+  norm x := norm₂ 𝕜 (WithLp.ofLp x)
+
+/-- Attach inner product to `WithLp 2 E` -/
+noncomputable
+scoped instance toInnerWithL2 : Inner 𝕜 (WithLp 2 E) where
+  inner x y := ⟪WithLp.ofLp x, WithLp.ofLp y⟫
+
+/-- Attach normed group structure to `WithLp 2 E` with L₂ norm. -/
+noncomputable
+scoped instance toNormedAddCommGroupWithL2 : NormedAddCommGroup (WithLp 2 E) :=
+  letI core : InnerProductSpace.Core (𝕜:=𝕜) (F:=E) := AdjointSpace.toCore
+  {
+  dist_self x := core.toNormedAddCommGroup.dist_self (WithLp.ofLp x)
+  dist_comm x y := core.toNormedAddCommGroup.dist_comm (WithLp.ofLp x) (WithLp.ofLp y)
+  dist_triangle x y z := core.toNormedAddCommGroup.dist_triangle (WithLp.ofLp x)
+    (WithLp.ofLp y) (WithLp.ofLp z)
+  eq_of_dist_eq_zero {x y} := by
+    intro h
+    exact (WithLp.ofLp_injective 2) (core.toNormedAddCommGroup.eq_of_dist_eq_zero
+      (x := WithLp.ofLp x) (y := WithLp.ofLp y) h)
+  }
+
+omit [NormedAddCommGroup E] [NormedSpace 𝕜 E] hE in
+lemma norm_withLp2_eq_norm₂ (x : WithLp 2 E) : ‖x‖ = norm₂ 𝕜 (WithLp.ofLp x) := rfl
+
+/-- Attach normed space structure to `WithLp 2 E` with L₂ norm. -/
+noncomputable
+scoped instance toNormedSpaceWithL2 : NormedSpace 𝕜 (WithLp 2 E) where
+  norm_smul_le := by
+    let core : PreInnerProductSpace.Core (𝕜:=𝕜) (F:=E) := AdjointSpace.toCore.toCore
+    intro a x
+    exact (InnerProductSpace.Core.toNormedSpace (c := core)).norm_smul_le a (WithLp.ofLp x)
+
+/-- Attach inner product space structure to `WithLp 2 E`. -/
+noncomputable
+scoped instance toInnerProductSpaceWithL2 : InnerProductSpace 𝕜 (WithLp 2 E) where
+  norm_sq_eq_re_inner := by
+    intro x
+    exact norm₂_sq_eq_re_inner (𝕜 := 𝕜) (WithLp.ofLp x)
+  conj_inner_symm x y := hE.conj_inner_symm (WithLp.ofLp x) (WithLp.ofLp y)
+  add_left x y z := hE.add_left _ _ _
+  smul_left x y r := hE.smul_left (WithLp.ofLp x) (WithLp.ofLp y) r
+
+variable (𝕜) in
+/-- Continuous linear map from `E` to `WithLp 2 E`.
+
+This map is continuous because we require topological equivalence between `‖·‖` and `‖·‖₂`. -/
+noncomputable
+def toL2 : E →L[𝕜] WithLp 2 E where
+  toFun := (WithLp.equiv 2 _).symm
+  map_add' := by simp
+  map_smul' := by simp
+  cont := by
+    apply IsBoundedLinearMap.continuous (𝕜:=𝕜)
+    constructor
+    · constructor <;> simp
+    · obtain ⟨c,d,hc,hd,h⟩ := AdjointSpace.inner_top_equiv_norm (𝕜:=𝕜) (E:=E)
+      use √d
+      constructor
+      · apply Real.sqrt_pos.2 hd
+      · intro x
+        have h := Real.sqrt_le_sqrt (h x).2
+        simp [smul_eq_mul] at h
+        exact h
+
+variable (𝕜) in
+/-- Continuous linear map from `WithLp 2 E` to `E`.
+
+This map is continuous because we require topological equivalence between `‖·‖` and `‖·‖₂`.
+-/
+noncomputable
+def fromL2 : WithLp 2 E →L[𝕜] E where
+  toFun := (WithLp.equiv 2 _)
+  map_add' := by simp
+  map_smul' := by simp
+  cont := by
+    apply IsBoundedLinearMap.continuous (𝕜:=𝕜)
+    constructor
+    · constructor <;> simp
+    · obtain ⟨c,d,hc,hd,h⟩ := AdjointSpace.inner_top_equiv_norm (𝕜:=𝕜) (E:=E)
+      use (√c)⁻¹
+      have hc : 0 < √c := Real.sqrt_pos.2 hc
+      constructor
+      · apply inv_pos.2 hc
+      · intro x
+        have h := Real.sqrt_le_sqrt (h ((WithLp.equiv 2 E) x)).1
+        simp [smul_eq_mul] at h
+        apply (le_inv_mul_iff₀' hc).2
+        convert h using 1
+        · simp only [WithLp.equiv_apply]
+          ring
+        · rfl
+
+lemma fromL2_inner_left (x : WithLp 2 E) (y : E) : ⟪fromL2 𝕜 x, y⟫ = ⟪x, toL2 𝕜 y⟫ := rfl
+
+lemma ofLp_inner_left (x : E) (y : WithLp 2 E) : ⟪WithLp.ofLp y, x⟫ = ⟪y, WithLp.toLp 2 x⟫ := by
+  exact fromL2_inner_left y x
+
+lemma toL2_inner_left (x : E) (y : WithLp 2 E) : ⟪toL2 𝕜 x, y⟫ = ⟪x, fromL2 𝕜 y⟫ := rfl
+
+lemma toLp_inner_left (x : WithLp 2 E) (y : E) : ⟪WithLp.toLp 2 y, x⟫ = ⟪y, WithLp.ofLp x⟫ := by
+  exact toL2_inner_left y x
+
+@[simp]
+lemma toL2_fromL2 (x : WithLp 2 E) : toL2 𝕜 (fromL2 𝕜 x) = x := rfl
+@[simp]
+lemma fromL2_toL2 (x : E) : fromL2 𝕜 (toL2 𝕜 x) = x := rfl
+
+variable (𝕜 E) in
+/-- Continuous linear equivalence between `WithLp 2 E` and `E` under `AdjointSpace 𝕜 E`. -/
+noncomputable
+def equivL2 : (WithLp 2 E) ≃L[𝕜] E where
+  toFun := fromL2 𝕜
+  invFun := toL2 𝕜
+  map_add' := (fromL2 𝕜).1.1.2
+  map_smul' := (fromL2 𝕜).1.2
+  left_inv := by intro _; rfl
+  right_inv := by intro _; rfl
+  continuous_toFun := (fromL2 𝕜).2
+  continuous_invFun := (toL2 𝕜).2
+
+scoped instance [CompleteSpace E] : CompleteSpace (WithLp 2 E) := by
+  have e := (equivL2 𝕜 E)
+  have he := ContinuousLinearEquiv.isUniformEmbedding e
+  apply (completeSpace_congr (α:=WithLp 2 E) (β:=E) (e:=e) he).2
+  infer_instance
+
+end AdjointSpace
+
+end AdjointSpace
+
+end NumLean
