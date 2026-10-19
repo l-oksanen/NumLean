@@ -517,6 +517,66 @@ instance instAdjointSpaceProd : AdjointSpace 𝕜 (E × F) where
             _ ≤ d₁ * ‖x‖ ^ 2 + d₁ * ‖x‖ ^ 2 := by gcongr <;> exact h₁₂ x
             _ ≤ _ := by ring_nf; gcongr <;> simp
 
+/-- The inner product on a pi type is the sum of the component inner products.
+
+Mathlib has an `Inner` only on `WithLp 2 (ι → E)` and none on `ι → E`, so NumLean owns this one
+(design rule 4), like `instInnerProd`. -/
+instance instInnerPi {K ι E : Type*} [Fintype ι] [Inner K E] [AddCommMonoid K] :
+    Inner K (ι → E) where
+  inner x y := ∑ i, inner K (x i) (y i)
+
+theorem inner_pi_def {𝕜 ι E : Type*} [RCLike 𝕜] [Fintype ι] [Inner 𝕜 E] (x y : ι → E) :
+    inner 𝕜 x y = ∑ i, inner 𝕜 (x i) (y i) := rfl
+
+open ComplexConjugate RCLike in
+/-- `ι → E` with the pi `Inner` `instInnerPi` and Mathlib's sup norm is an `AdjointSpace` when `E`
+is. -/
+instance instAdjointSpacePi {ι : Type*} [Fintype ι] : AdjointSpace 𝕜 (ι → E) where
+  conj_inner_symm x y := by
+    simp only [inner_pi_def, map_sum, AdjointSpace.conj_inner_symm]
+  re_inner_nonneg x := by
+    rw [inner_pi_def, map_sum]
+    exact Finset.sum_nonneg fun i _ => AdjointSpace.re_inner_nonneg (x i)
+  add_left x y z := by
+    simp only [inner_pi_def, Pi.add_apply, AdjointSpace.add_left, Finset.sum_add_distrib]
+  smul_left x y r := by
+    simp only [inner_pi_def, Pi.smul_apply, AdjointSpace.smul_left, Finset.mul_sum]
+  definite x h := by
+    rw [inner_pi_def] at h
+    have hre : ∀ i, 0 ≤ re (inner 𝕜 (x i) (x i)) := fun i => AdjointSpace.re_inner_nonneg (x i)
+    have h0 : ∑ i, re (inner 𝕜 (x i) (x i)) = 0 := by rw [← map_sum, h, map_zero]
+    have hz := (Finset.sum_eq_zero_iff_of_nonneg fun i _ => hre i).1 h0
+    funext i
+    have him : im (inner 𝕜 (x i) (x i)) = 0 := conj_eq_iff_im.1 (AdjointSpace.conj_inner_symm _ _)
+    have : inner 𝕜 (x i) (x i) = 0 :=
+      RCLike.ext (by simpa using hz i (Finset.mem_univ i)) (by simpa using him)
+    exact AdjointSpace.definite _ this
+  inner_top_equiv_norm := by
+    obtain ⟨c, d, hc, hd, h⟩ := AdjointSpace.inner_top_equiv_norm (𝕜 := 𝕜) (E := E)
+    rcases isEmpty_or_nonempty ι with hι | hι
+    · refine ⟨1, 1, one_pos, one_pos, fun x => ?_⟩
+      simp [inner_pi_def, Subsingleton.elim x 0]
+    · refine ⟨c, Fintype.card ι * d, hc, by positivity, fun x => ?_⟩
+      obtain ⟨i, -, hi⟩ := Finset.exists_mem_eq_sup (Finset.univ : Finset ι)
+        Finset.univ_nonempty (fun i => ‖x i‖₊)
+      have hxi : ‖x‖ = ‖x i‖ := by
+        simp only [Pi.norm_def]
+        rw [hi]
+        simp
+      have hj : ∀ j, ‖x j‖ ≤ ‖x i‖ := fun j => hxi ▸ norm_le_pi_norm x j
+      have hre : ∀ j, 0 ≤ re (inner 𝕜 (x j) (x j)) := fun j => AdjointSpace.re_inner_nonneg (x j)
+      rw [inner_pi_def, map_sum, hxi]
+      constructor
+      · exact (h (x i)).1.trans
+          (Finset.single_le_sum (f := fun j => re (inner 𝕜 (x j) (x j)))
+            (fun j _ => hre j) (Finset.mem_univ i))
+      · calc ∑ j, re (inner 𝕜 (x j) (x j)) ≤ ∑ j, d * ‖x i‖ ^ 2 := by
+              refine Finset.sum_le_sum fun j _ => (h (x j)).2.trans ?_
+              simp only [smul_eq_mul]
+              gcongr
+              exact hj j
+          _ = _ := by simp [smul_eq_mul]; ring
+
 end Constructions
 
 end NumLean

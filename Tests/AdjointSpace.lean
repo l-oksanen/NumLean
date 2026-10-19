@@ -54,6 +54,25 @@ example : (AdjointSpace.toCore (𝕜 := ℝ) (E := ℝ^[3] × ℝ^[2])).toInner 
 example : (AdjointSpace.toCore (𝕜 := ℂ) (E := ℂ^[3] × ℂ^[2])).toInner =
     @instInnerProd ℂ _ _ _ _ _ := by with_reducible_and_instances rfl
 
+/-! ## Pi types: `Inner` and `AdjointSpace 𝕜 (ι → E)` for `instInnerPi` -/
+
+#synth Inner ℝ (Fin 3 → ℝ)
+#synth Inner ℂ (Fin 2 → ℂ^[3])
+
+example : (inferInstance : Inner ℝ (Fin 3 → ℝ)) =
+    @instInnerPi ℝ (Fin 3) ℝ _ (inferInstance : InnerProductSpace ℝ ℝ).toInner _ := by
+  with_reducible_and_instances rfl
+
+example : (inferInstance : Inner ℂ (Fin 2 → ℂ^[3])) =
+    @instInnerPi ℂ (Fin 2) (ℂ^[3]) _ (inferInstance : InnerProductSpace ℂ (ℂ^[3])).toInner _ := by
+  with_reducible_and_instances rfl
+
+#synth AdjointSpace ℝ (Fin 3 → ℝ)
+#synth AdjointSpace ℂ (Fin 2 → ℂ^[3])
+#synth AdjointSpace ℝ ((Fin 3 → ℝ) × ℝ^[2])
+
+example : @AdjointSpace ℝ (Fin 3 → ℝ) _ _ _ (@instInnerPi ℝ (Fin 3) ℝ _ _ _) := inferInstance
+
 /-! ## `toInnerProductSpaceWithL2` on `WithLp 2 (E × F)` agrees with Mathlib's -/
 
 /-! The two `Inner` structures agree as instances (default transparency) and pointwise. Neither

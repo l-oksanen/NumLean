@@ -251,6 +251,14 @@ Phase 2 notes:
   (the two `WithLp 2 (E × F)` instances reach `Seminormed` through different paths, and `WithLp.fst`
   is a plain def), so `Tests/AdjointSpace.lean` uses `rfl`.
 
+- New global instance `instInnerPi {K ι E : Type*} [Fintype ι] [Inner K E] [AddCommMonoid K] :
+  Inner K (ι → E)`, `inner x y := ∑ i, inner K (x i) (y i)`, with `inner_pi_def` (`rfl`). Mathlib
+  has an `Inner` only on `WithLp 2 (ι → E)`, so `Inner ℝ (Fin 3 → ℝ)` did not synthesize (rule 4).
+  `instAdjointSpacePi : AdjointSpace 𝕜 (ι → E)` uses it with Mathlib's sup norm (`Pi.normedSpace`);
+  `inner_top_equiv_norm` has `c`, `card ι * d` and a maximizing index, with `c = d = 1` for empty
+  `ι`. The tests check that the pi `Inner` on `Fin 3 → ℝ` and `Fin 2 → ℂ^[3]` is `instInnerPi` over
+  the component `Inner` (`with_reducible_and_instances rfl`).
+
 ## Phase 3: Real action on complex data; scalars as vector spaces
 
 - Concrete instances per complex storage (rule 2), for `Complex64` (over `Float`) and `Complex32`
