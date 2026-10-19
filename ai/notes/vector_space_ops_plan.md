@@ -241,6 +241,16 @@ Phase 2 notes:
   `NumLean.AdjointSpace`; `open NumLean.AdjointSpace` (or `open scoped`) to use them.
   `norm_withLp2_eq_norm₂` holds by `rfl` without `|·|`.
 
+- `instAdjointSpaceProd : AdjointSpace 𝕜 (E × F)` is stated for `instInnerProd` with Mathlib's max
+  norm and `Prod.normedSpace`; the laws are componentwise and `inner_top_equiv_norm` is NumLeanAD's
+  proof (`c = min c₁ c₂`, `d = 2 * max d₁ d₂`). No second product `Inner`, no `prod_inner_apply'`.
+- Agreement of `AdjointSpace.toInnerProductSpaceWithL2 (E := E × F)` with Mathlib's
+  `WithLp.instProdInnerProductSpace` (generic `InnerProductSpace` components, and `ℝ^[3] × ℝ^[2]`,
+  `ℂ^[3] × ℂ^[2]`): the equality of the two `toInner` and the pointwise equality of `inner`
+  both hold by `rfl` (default transparency). Neither holds at `with_reducible_and_instances rfl`
+  (the two `WithLp 2 (E × F)` instances reach `Seminormed` through different paths, and `WithLp.fst`
+  is a plain def), so `Tests/AdjointSpace.lean` uses `rfl`.
+
 ## Phase 3: Real action on complex data; scalars as vector spaces
 
 - Concrete instances per complex storage (rule 2), for `Complex64` (over `Float`) and `Complex32`

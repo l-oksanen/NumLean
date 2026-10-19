@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.InnerProductSpace.Calculus
 public import Mathlib.Analysis.InnerProductSpace.ProdL2
+public import NumLean.Data.Prod.Algebra.Inner
 public import NumLean.Meta.HierarchyGraph
 
 /-!
@@ -450,5 +451,72 @@ lemma isBoundedBilinearMap_inner' :
           Real.mul_self_sqrt hd.le]
 
 end BoundedBilinear
+
+section Constructions
+
+variable
+  {𝕜 : Type*} [RCLike 𝕜]
+  {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E] [Inner 𝕜 E] [AdjointSpace 𝕜 E]
+  {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F] [Inner 𝕜 F] [AdjointSpace 𝕜 F]
+
+local notation "⟪" x ", " y "⟫" => inner 𝕜 x y
+
+open ComplexConjugate RCLike in
+/-- `E × F` with the product `Inner` `instInnerProd` and Mathlib's (max) norm is an `AdjointSpace`
+when both factors are. -/
+instance instAdjointSpaceProd : AdjointSpace 𝕜 (E × F) where
+  conj_inner_symm x y := by
+    simp only [inner_prod_def, map_add, AdjointSpace.conj_inner_symm]
+  re_inner_nonneg x := by
+    rw [inner_prod_def, map_add]
+    exact add_nonneg (AdjointSpace.re_inner_nonneg x.1) (AdjointSpace.re_inner_nonneg x.2)
+  add_left x y z := by
+    simp only [inner_prod_def, Prod.fst_add, Prod.snd_add, AdjointSpace.add_left]
+    ring
+  smul_left x y r := by
+    simp only [inner_prod_def, Prod.smul_fst, Prod.smul_snd, AdjointSpace.smul_left]
+    ring
+  definite x h := by
+    rw [inner_prod_def] at h
+    have h₁ := AdjointSpace.re_inner_nonneg (𝕜 := 𝕜) x.1
+    have h₂ := AdjointSpace.re_inner_nonneg (𝕜 := 𝕜) x.2
+    have him₁ : im (⟪x.1, x.1⟫) = 0 := conj_eq_iff_im.1 (AdjointSpace.conj_inner_symm _ _)
+    have him₂ : im (⟪x.2, x.2⟫) = 0 := conj_eq_iff_im.1 (AdjointSpace.conj_inner_symm _ _)
+    have hre : re (⟪x.1, x.1⟫) + re (⟪x.2, x.2⟫) = 0 := by rw [← map_add, h, map_zero]
+    have z₁ : ⟪x.1, x.1⟫ = 0 := RCLike.ext (by simp; linarith) (by simpa using him₁)
+    have z₂ : ⟪x.2, x.2⟫ = 0 := RCLike.ext (by simp; linarith) (by simpa using him₂)
+    exact Prod.ext (AdjointSpace.definite _ z₁) (AdjointSpace.definite _ z₂)
+  inner_top_equiv_norm := by
+    obtain ⟨c₁, d₁, hc₁, hd₁, h₁⟩ := AdjointSpace.inner_top_equiv_norm (𝕜 := 𝕜) (E := E)
+    have h₁₁ := fun x => (h₁ x).1
+    have h₁₂ := fun x => (h₁ x).2
+    obtain ⟨c₂, d₂, hc₂, hd₂, h₂⟩ := AdjointSpace.inner_top_equiv_norm (𝕜 := 𝕜) (E := F)
+    have h₂₁ := fun x => (h₂ x).1
+    have h₂₂ := fun x => (h₂ x).2
+    refine ⟨min c₁ c₂, 2 * max d₁ d₂, by positivity, by positivity, ?_⟩
+    intro (x, y)
+    have : 0 ≤ re ⟪y, y⟫ := AdjointSpace.re_inner_nonneg y
+    have : 0 ≤ re ⟪x, x⟫ := AdjointSpace.re_inner_nonneg x
+    simp only [Prod.norm_mk, smul_eq_mul, inner_prod_def, map_add]
+    constructor
+    · by_cases h : ‖x‖ ≤ ‖y‖
+      · have : max ‖x‖ ‖y‖ ≤ ‖y‖ := by simp [h]
+        calc _ ≤ c₂ * ‖y‖ ^ 2 := by gcongr; simp
+            _ ≤ re ⟪y, y⟫ := h₂₁ y
+            _ ≤ _ := by simpa
+      · have : max ‖x‖ ‖y‖ ≤ ‖x‖ := by simp at h; simp; linarith
+        calc _ ≤ c₁ * ‖x‖ ^ 2 := by gcongr; simp
+            _ ≤ re ⟪x, x⟫ := h₁₁ x
+            _ ≤ _ := by simpa
+    · by_cases h : re ⟪x, x⟫ ≤ re ⟪y, y⟫
+      · calc _ ≤ re ⟪y, y⟫ + re ⟪y, y⟫ := by simp [h]
+            _ ≤ d₂ * ‖y‖ ^ 2 + d₂ * ‖y‖ ^ 2 := by gcongr <;> exact h₂₂ y
+            _ ≤ _ := by ring_nf; gcongr <;> simp
+      · have h : re ⟪y, y⟫ ≤ re ⟪x, x⟫ := by linarith
+        calc _ ≤ re ⟪x, x⟫ + re ⟪x, x⟫ := by simp [h]
+            _ ≤ d₁ * ‖x‖ ^ 2 + d₁ * ‖x‖ ^ 2 := by gcongr <;> exact h₁₂ x
+            _ ≤ _ := by ring_nf; gcongr <;> simp
+
+end Constructions
 
 end NumLean

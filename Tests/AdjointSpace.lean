@@ -39,6 +39,62 @@ example : IsBoundedBilinearMap ℝ fun p : ℝ^[3] × ℝ^[3] => inner ℝ p.1 p
 example (f g : ℝ → ℝ^[3]) (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g) :
     ContDiff ℝ 2 fun t => inner ℝ (f t) (g t) := by fun_prop
 
+/-! ## Products: `AdjointSpace 𝕜 (E × F)` for the Phase 1 `instInnerProd` -/
+
+#synth AdjointSpace ℝ (ℝ^[3] × ℝ^[2])
+#synth AdjointSpace ℂ (ℂ^[3] × ℂ^[2])
+#synth AdjointSpace ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)
+
+/-- The `Inner` used is the single Phase 1 instance. -/
+example : @AdjointSpace ℝ (ℝ^[3] × ℝ^[2]) _ _ _ (@instInnerProd ℝ _ _ _ _ _) := inferInstance
+example : @AdjointSpace ℂ (ℂ^[3] × ℂ^[2]) _ _ _ (@instInnerProd ℂ _ _ _ _ _) := inferInstance
+
+example : (AdjointSpace.toCore (𝕜 := ℝ) (E := ℝ^[3] × ℝ^[2])).toInner =
+    @instInnerProd ℝ _ _ _ _ _ := by with_reducible_and_instances rfl
+example : (AdjointSpace.toCore (𝕜 := ℂ) (E := ℂ^[3] × ℂ^[2])).toInner =
+    @instInnerProd ℂ _ _ _ _ _ := by with_reducible_and_instances rfl
+
+/-! ## `toInnerProductSpaceWithL2` on `WithLp 2 (E × F)` agrees with Mathlib's -/
+
+/-! The two `Inner` structures agree as instances (default transparency) and pointwise. Neither
+holds at `with_reducible_and_instances`: the two `WithLp 2 (E × F)` instances have different
+`Seminormed` structure paths and `WithLp.fst`/`snd` are plain defs. -/
+
+section WithLpProd
+
+open scoped NumLean.AdjointSpace
+
+example {𝕜 E F : Type} [RCLike 𝕜] [NormedAddCommGroup E] [InnerProductSpace 𝕜 E]
+    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] :
+    (AdjointSpace.toInnerProductSpaceWithL2 (𝕜 := 𝕜) (E := E × F)).toInner =
+      (WithLp.instProdInnerProductSpace (𝕜 := 𝕜) (E := E) (F := F)).toInner := rfl
+
+example : (AdjointSpace.toInnerProductSpaceWithL2 (𝕜 := ℝ) (E := ℝ^[3] × ℝ^[2])).toInner =
+    (WithLp.instProdInnerProductSpace (𝕜 := ℝ) (E := ℝ^[3]) (F := ℝ^[2])).toInner := rfl
+
+example : (AdjointSpace.toInnerProductSpaceWithL2 (𝕜 := ℂ) (E := ℂ^[3] × ℂ^[2])).toInner =
+    (WithLp.instProdInnerProductSpace (𝕜 := ℂ) (E := ℂ^[3]) (F := ℂ^[2])).toInner := rfl
+
+example {𝕜 E F : Type} [RCLike 𝕜] [NormedAddCommGroup E] [InnerProductSpace 𝕜 E]
+    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] (x y : WithLp 2 (E × F)) :
+    @inner 𝕜 _ (AdjointSpace.toInnerProductSpaceWithL2 (𝕜 := 𝕜) (E := E × F)).toInner x y =
+      @inner 𝕜 _ (WithLp.instProdInnerProductSpace (𝕜 := 𝕜) (E := E) (F := F)).toInner x y := by
+  rfl
+
+example (x y : WithLp 2 (ℝ^[3] × ℝ^[2])) :
+    @inner ℝ _ (AdjointSpace.toInnerProductSpaceWithL2 (𝕜 := ℝ) (E := ℝ^[3] × ℝ^[2])).toInner x y =
+      @inner ℝ _ (WithLp.instProdInnerProductSpace (𝕜 := ℝ) (E := ℝ^[3]) (F := ℝ^[2])).toInner
+        x y := by
+  rfl
+
+example (x y : WithLp 2 (ℂ^[3] × ℂ^[2])) :
+    @inner ℂ _ (AdjointSpace.toInnerProductSpaceWithL2 (𝕜 := ℂ) (E := ℂ^[3] × ℂ^[2])).toInner x y =
+      @inner ℂ _ (WithLp.instProdInnerProductSpace (𝕜 := ℂ) (E := ℂ^[3]) (F := ℂ^[2])).toInner
+        x y := by
+  rfl
+
+end WithLpProd
+
 /-! ## `AdjointSpace` does not give back the data -/
 
 section NoDataFromProp
