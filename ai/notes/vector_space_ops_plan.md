@@ -110,6 +110,25 @@ Phase 1 notes:
 
 - `instRNormRealOfNorm` became `RNorm.ofNorm`; the build of `NumLeanAll` and `Tests` showed no
   place that relied on it (none fixed).
+- Products (`Data/Prod/Algebra/Normed*.lean`): `instRNormProd` is the only place that writes
+  `rnorm` on `A × B` (L2, over any `ROps R`). `Normed{AddMonoid,AddGroup,Monoid,Group}Ops` on
+  products have no fields and take `RNorm` from it; the `max` versions and the four bridge round
+  trips against `Prod.normedAddCommGroup`/`Prod.normedCommGroup` are gone.
+- `NormedRingOps` on products is kept and consistent: `instNormedRingOpsProd` has no fields and is an
+  explicit default-priority instance. Without it, `NormedRingOps ℝ (ℝ × ℝ)` would depend on the
+  order of two priority-50 candidates, the generic L2 one and the max one from
+  `instNormedRingOpsOfNormedCommRing`. `rnorm_mul_le` holds for L2, because
+  |a₁b₁|² + |a₂b₂|² ≤ (|a₁|² + |a₂|²)(|b₁|² + |b₂|²).
+- `NormedFieldOps` on products is kept as operations only (`instNormedFieldOpsProd`).
+  `LawfulNormedFieldOps` never held on a product: zero divisors break `LawfulFieldOps`, and
+  `rnorm_mul` fails on `(1, 0) * (0, 1)` for both the max and the L2 norm.
+- Hidden max route: the Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup`
+  still give a max-norm `NormedAddGroupOps ℝ (A × B)`
+  (`instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`). The default-priority product
+  instances hide it from instance search; `Tests/VectorSpaceDiamonds.lean` shows both.
+- Consequence: `LawfulNormedAddGroupOps`/`LawfulNormedGroupOps` on products of Mathlib normed groups
+  no longer resolve through the bridge (the norm is now L2). The additive one comes back in a later
+  step of this phase (L2 laws for the product); the multiplicative one goes to the Phase 4 findings.
 
 Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not an instance. The
 product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond

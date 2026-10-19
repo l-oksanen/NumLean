@@ -1,14 +1,16 @@
 module
 
 public import NumLean.Interfaces.Algebra.NormedField.Lawful
+public import NumLean.Data.Prod.Algebra.NormedRing
 public import NumLean.Data.Prod.Algebra.Field
 
 @[expose] public section
 
 namespace NumLean
 
-instance {A B : Type _} [NormedFieldOps ℝ A] [NormedFieldOps ℝ B] :
-    NormedFieldOps ℝ (A × B) where
-  rnorm x := max (RNorm.rnorm (R := ℝ) x.1) (RNorm.rnorm (R := ℝ) x.2)
+/- Operations only: `LawfulNormedFieldOps` never held on a product (zero divisors break
+`LawfulFieldOps`, and `rnorm_mul` fails on `(1, 0) * (0, 1)` for both the max and the L2 norm). -/
+instance instNormedFieldOpsProd {R A B : Type _} [NormedFieldOps R A] [NormedFieldOps R B]
+    [ROps R] : NormedFieldOps R (A × B) where
 
 end NumLean

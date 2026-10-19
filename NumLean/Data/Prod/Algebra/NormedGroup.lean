@@ -1,49 +1,50 @@
 module
 
 public import NumLean.Interfaces.Algebra.NormedGroup.Lawful
+public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Data.Prod.Algebra.Group
 public import Mathlib.Analysis.Normed.Group.Constructions
 
 @[expose] public section
 
+/-!
+# Norm on a product
+
+`rnorm` on `A × B` is the L2 combination `sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2)` of the component norms, for
+any real scalar `R` with `ROps R` (so `Float^[3] × Float^[2]` has a norm). `instRNormProd` is the
+single place that writes it. The `Normed*Ops R (A × B)` instances have no fields: their `RNorm`
+parent comes from `instRNormProd` and the algebra from the `Prod` instances of `Group.lean`.
+
+Mathlib's `‖·‖` on `A × B` stays the max norm (design rule 5), so the two differ on products.
+The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` give a max-norm
+`NormedAddGroupOps ℝ (A × B)`. The default-priority instances below hide it from instance search;
+it is still reachable as the term `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.
+-/
+
 namespace NumLean
 
-instance {A B : Type _} [NormedAddMonoidOps ℝ A] [NormedAddMonoidOps ℝ B] :
-    NormedAddMonoidOps ℝ (A × B) where
-  rnorm x := max (RNorm.rnorm (R := ℝ) x.1) (RNorm.rnorm (R := ℝ) x.2)
+/- Component instances before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by the
+components before the `ROps R` instance is searched. -/
+instance instRNormProd {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] : RNorm (A × B) R where
+  rnorm x :=
+    let a := RNorm.rnorm x.1
+    let b := RNorm.rnorm x.2
+    ROps.sqrt (a * a + b * b)
 
-instance {A B : Type _} [NormedAddGroupOps ℝ A] [NormedAddGroupOps ℝ B] :
-    NormedAddGroupOps ℝ (A × B) where
-  rnorm x := max (RNorm.rnorm (R := ℝ) x.1) (RNorm.rnorm (R := ℝ) x.2)
+theorem rnorm_prod_def {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] (x : A × B) :
+    RNorm.rnorm x =
+      ROps.sqrt (RNorm.rnorm x.1 * RNorm.rnorm x.1 + RNorm.rnorm x.2 * RNorm.rnorm x.2) := rfl
 
-instance {A B : Type _} [NormedMonoidOps ℝ A] [NormedMonoidOps ℝ B] :
-    NormedMonoidOps ℝ (A × B) where
-  rnorm x := max (RNorm.rnorm (R := ℝ) x.1) (RNorm.rnorm (R := ℝ) x.2)
+instance instNormedAddMonoidOpsProd {R A B : Type _} [NormedAddMonoidOps R A]
+    [NormedAddMonoidOps R B] [ROps R] : NormedAddMonoidOps R (A × B) where
 
-instance {A B : Type _} [NormedGroupOps ℝ A] [NormedGroupOps ℝ B] :
-    NormedGroupOps ℝ (A × B) where
-  rnorm x := max (RNorm.rnorm (R := ℝ) x.1) (RNorm.rnorm (R := ℝ) x.2)
+instance instNormedAddGroupOpsProd {R A B : Type _} [NormedAddGroupOps R A]
+    [NormedAddGroupOps R B] [ROps R] : NormedAddGroupOps R (A × B) where
 
--- The bridged metric is rebuilt from the norm (`dist x y = ‖x - y‖`), not `Prod`'s `max` of the
--- component distances, so the round trip is checked on the norm and the algebra.
-example {A B : Type _} [NormedAddCommGroup A] [NormedAddCommGroup B] :
-    (Bridge.instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup (A × B)).toNorm =
-      Prod.normedAddCommGroup.toNorm :=
-  rfl
+instance instNormedMonoidOpsProd {R A B : Type _} [NormedMonoidOps R A] [NormedMonoidOps R B]
+    [ROps R] : NormedMonoidOps R (A × B) where
 
-example {A B : Type _} [NormedAddCommGroup A] [NormedAddCommGroup B] :
-    (Bridge.instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup (A × B)).toAddCommGroup =
-      Prod.normedAddCommGroup.toAddCommGroup :=
-  rfl
-
-example {A B : Type _} [NormedCommGroup A] [NormedCommGroup B] :
-    (Bridge.instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup (A × B)).toNorm =
-      Prod.normedCommGroup.toNorm :=
-  rfl
-
-example {A B : Type _} [NormedCommGroup A] [NormedCommGroup B] :
-    (Bridge.instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup (A × B)).toCommGroup =
-      Prod.normedCommGroup.toCommGroup :=
-  rfl
+instance instNormedGroupOpsProd {R A B : Type _} [NormedGroupOps R A] [NormedGroupOps R B]
+    [ROps R] : NormedGroupOps R (A × B) where
 
 end NumLean

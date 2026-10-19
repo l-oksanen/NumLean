@@ -33,4 +33,92 @@ end NoNormBridge
 
 example (x : ℝ) : (RNorm.ofNorm ℝ).rnorm x = ‖x‖ := rfl
 
+/-! ## The product norm is one L2 `RNorm` over any real scalar -/
+
+section ProdRNorm
+
+#synth RNorm (Float^[3] × Float^[2]) Float
+#synth RNorm (ℝ^[3] × ℝ^[2]) ℝ
+#synth RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ
+#synth RNorm (Complex64^[3] × Complex64^[2]) Float
+
+example : (inferInstance : RNorm (Float^[3] × Float^[2]) Float) =
+    @instRNormProd Float _ _ _ _ _ := by with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ^[3] × ℝ^[2]) ℝ) = @instRNormProd ℝ _ _ _ _ _ := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ) = @instRNormProd ℝ _ _ _ _ _ := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
+    @instRNormProd Float _ _ _ _ _ := by with_reducible_and_instances rfl
+
+end ProdRNorm
+
+/-! ## The paths to `RNorm` on a product agree -/
+
+section ProdRNormPaths
+
+example : (inferInstance : RNorm (Float^[3] × Float^[2]) Float) =
+    (inferInstance : NormedAddMonoidOps Float (Float^[3] × Float^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Float^[3] × Float^[2]) Float) =
+    (inferInstance : NormedAddGroupOps Float (Float^[3] × Float^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ^[3] × ℝ^[2]) ℝ) =
+    (inferInstance : NormedAddMonoidOps ℝ (ℝ^[3] × ℝ^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ^[3] × ℝ^[2]) ℝ) =
+    (inferInstance : NormedAddGroupOps ℝ (ℝ^[3] × ℝ^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ) =
+    (inferInstance : NormedAddMonoidOps ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ((ℝ^[3] × ℝ^[2]) × ℝ) ℝ) =
+    (inferInstance : NormedAddGroupOps ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
+    (inferInstance : NormedAddMonoidOps Float (Complex64^[3] × Complex64^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
+    (inferInstance : NormedAddGroupOps Float (Complex64^[3] × Complex64^[2])).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
+    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+
+end ProdRNormPaths
+
+/-! ## At `ℝ` the product's `rnorm` is L2 while `‖·‖` is the max -/
+
+example : RNorm.rnorm ((3 : ℝ), (4 : ℝ)) = 5 := by
+  rw [rnorm_prod_def]
+  have h3 : RNorm.rnorm (3 : ℝ) = 3 := by
+    show ‖(3 : ℝ)‖ = 3
+    norm_num
+  have h4 : RNorm.rnorm (4 : ℝ) = 4 := by
+    show ‖(4 : ℝ)‖ = 4
+    norm_num
+  simp only [h3, h4]
+  show Real.sqrt (3 * 3 + 4 * 4) = 5
+  rw [show (3 * 3 + 4 * 4 : ℝ) = 5 ^ 2 by norm_num]
+  exact Real.sqrt_sq (by norm_num)
+
+example : ‖((3 : ℝ), (4 : ℝ))‖ = 4 := by
+  rw [Prod.norm_def]
+  norm_num
+
+/-! ## The max route through the Mathlib bridge is hidden -/
+
+section HiddenBridge
+
+example : (inferInstance : NormedAddGroupOps ℝ (ℝ × ℝ)) =
+    @instNormedAddGroupOpsProd ℝ ℝ ℝ _ _ _ := by with_reducible_and_instances rfl
+
+example : @RNorm.rnorm (ℝ × ℝ) ℝ
+    (instNormedAddGroupOpsOfNormedAddCommGroup (E := ℝ × ℝ)).toRNorm ((3 : ℝ), (4 : ℝ)) = 4 := by
+  show ‖((3 : ℝ), (4 : ℝ))‖ = 4
+  rw [Prod.norm_def]
+  norm_num
+
+end HiddenBridge
+
 end NumLean.Tests.VectorSpaceDiamonds
