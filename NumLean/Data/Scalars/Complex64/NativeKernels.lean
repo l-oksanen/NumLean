@@ -48,5 +48,19 @@ bKStrides (rk), bJStrides (rj), cOff, cIStrides (ri), cJStrides (rj)]`. -/
 opaque gemm (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
     (A B : @& FloatArray) (C : FloatArray) : FloatArray
 
+/-- `a * xs[k]` for every `k` of the interleaved `re, im` array (`2n` floats): the real action of
+`a` on a `Complex64Vector`.  Reuses `xs` when it is exclusive. -/
+@[extern "numlean_complex64_real_scal"]
+opaque realScal (a : Float) (xs : FloatArray) : FloatArray
+
+/-- `ys[k] + a * xs[k]` for every `k` of the interleaved arrays, without fused multiply-add.
+Reuses `ys` when it is exclusive. -/
+@[extern "numlean_complex64_real_axpy"]
+opaque realAxpy (a : Float) (xs : @& FloatArray) (ys : FloatArray) : FloatArray
+
+/-- `∑ₖ xs[k] * ys[k]` over the interleaved arrays, accumulated from `0` in index order. -/
+@[extern "numlean_complex64_real_dot"]
+opaque realDot (xs ys : @& FloatArray) : Float
+
 end Complex64Vector.Native
 end NumLean

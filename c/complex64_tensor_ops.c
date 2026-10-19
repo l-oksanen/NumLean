@@ -321,3 +321,39 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
     desc_free(&d);
     return C;
 }
+
+/* Real scaling, real axpy and real dot over the whole interleaved storage (`2n` doubles).  The
+real action of `a : Float` on `Complex64Vector` acts on `re` and `im` alike, so the layout of the
+complex elements is irrelevant: the loops run contiguously over `lean_float_array_size` entries.
+Each entry is a single IEEE operation (no FMA: compile with `-ffp-contract=off`).  The owned
+output array is updated in place when it is exclusive and copied otherwise. */
+
+/* xs[k] := a * xs[k] */
+LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(double a, lean_obj_arg xs) {
+    xs = ensure_exclusive(xs);
+    size_t n = lean_sarray_size(xs);
+    double *p = lean_float_array_cptr(xs);
+    for (size_t k = 0; k < n; ++k) p[k] = a * p[k];
+    return xs;
+}
+
+/* ys[k] := ys[k] + a * xs[k] */
+LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
+        double a, b_lean_obj_arg xs, lean_obj_arg ys) {
+    ys = ensure_exclusive(ys);
+    size_t n = lean_sarray_size(ys);
+    const double *x = lean_float_array_cptr(xs);
+    double *y = lean_float_array_cptr(ys);
+    for (size_t k = 0; k < n; ++k) y[k] = y[k] + a * x[k];
+    return ys;
+}
+
+/* sum_k xs[k] * ys[k], accumulated from 0 in index order */
+LEAN_EXPORT double numlean_complex64_real_dot(b_lean_obj_arg xs, b_lean_obj_arg ys) {
+    size_t n = lean_sarray_size(xs);
+    const double *x = lean_float_array_cptr(xs);
+    const double *y = lean_float_array_cptr(ys);
+    double acc = 0.0;
+    for (size_t k = 0; k < n; ++k) acc = acc + x[k] * y[k];
+    return acc;
+}
