@@ -192,7 +192,7 @@ Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not
 product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond
 tests pass.
 
-## Phase 2: `AdjointSpace` as a Prop mixin in NumLean
+## Phase 2: `AdjointSpace` as a Prop mixin in NumLean [done]
 
 The class exists as a data class in NumLeanAD (`NumLeanAD/Mathlib/AdjointSpace/{Basic,Adjoint,
 Submodule,Calculus}.lean`, about 1000 lines; ported from PhysLib's `InnerProductSpace'`). Read it
@@ -258,6 +258,19 @@ Phase 2 notes:
   `inner_top_equiv_norm` has `c`, `card ι * d` and a maximizing index, with `c = d = 1` for empty
   `ι`. The tests check that the pi `Inner` on `Fin 3 → ℝ` and `Fin 2 → ℂ^[3]` is `instInnerPi` over
   the component `Inner` (`with_reducible_and_instances rfl`).
+- Files: `NumLean/Mathlib/AdjointSpace/{Basic,Adjoint,Calculus,Submodule}.lean` (umbrella
+  `NumLean.Mathlib.AdjointSpace`, all imported by `NumLean.lean`), and
+  `NumLean/Data/Tensor/Algebra/AdjointSpace.lean` (imported by `NumLean.lean` only, not by the
+  `Tensor/Algebra.lean` umbrella). Main declarations: `NumLean.AdjointSpace`, `AdjointSpace.toCore`,
+  `norm₂`, `HasAdjoint`, `adjoint`, `fderivInnerCLM'`, `HasFDerivAt.inner'`,
+  `DifferentiableAt.inner'`, `AdjointSpaceSubmodule.*`, and the primed inner lemmas.
+- Tensor link: `AdjointSpace K (Tensor X I)` comes from `instInnerProductSpaceRCLike` through the
+  generic instance. `Tensor.requiv_rnorm_eq_norm₂` (from `norm₂_eq_norm`) and
+  `requiv_rnorm_prod_eq_norm₂` (from Phase 1's `requiv_rnorm_prod_sq`, with `hA`, `hB` such as
+  `Tensor.norm_sq_eq_reHom_inner`) are tested at `ℝ^[3]`, `ℂ^[3]`, `ℝ^[3] × ℝ^[2]`, `ℂ^[3] × ℂ^[2]`.
+- Findings for Phase 4: the new global instances are `instAdjointSpaceOfInnerProductSpace`,
+  `instAdjointSpaceProd`, `instAdjointSpacePi` and `instInnerPi`. NumLeanAD's root
+  `AdjointSpace`/`norm₂`/`HasAdjoint` coexist with the `NumLean.` versions until NumLeanAD switches.
 
 ## Phase 3: Real action on complex data; scalars as vector spaces
 

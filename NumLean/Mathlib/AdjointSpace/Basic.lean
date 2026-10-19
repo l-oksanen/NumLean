@@ -577,6 +577,22 @@ instance instAdjointSpacePi {ι : Type*} [Fintype ι] : AdjointSpace 𝕜 (ι �
               exact hj j
           _ = _ := by simp [smul_eq_mul]; ring
 
+/-- The product `requiv (rnorm x)` is `‖x‖₂` when it is on the components. -/
+theorem requiv_rnorm_prod_eq_norm₂ {A B : Type _} [RNorm A ℝ] [RNorm B ℝ]
+    [LawfulDataRNorm A] [LawfulDataRNorm B] [LawfulRNormOver ℝ A] [LawfulRNormOver ℝ B]
+    [Inner 𝕜 A] [Inner 𝕜 B]
+    (hA : ∀ a : A, LawfulDataRNorm.requiv (E := A) (RNorm.rnorm a) ^ 2 =
+      RCLike.re (inner 𝕜 a a))
+    (hB : ∀ b : B, LawfulDataRNorm.requiv (E := B) (RNorm.rnorm b) ^ 2 =
+      RCLike.re (inner 𝕜 b b))
+    (x : A × B) :
+    LawfulDataRNorm.requiv (E := A × B) (RNorm.rnorm x) = norm₂ 𝕜 x := by
+  have h := requiv_rnorm_prod_sq (𝕜 := 𝕜) hA hB x
+  have hnn : 0 ≤ LawfulDataRNorm.requiv (E := A × B) (RNorm.rnorm x) := by
+    rw [requiv_rnorm_prod (R := ℝ)]
+    exact Real.sqrt_nonneg _
+  rw [norm₂, ← h, Real.sqrt_sq hnn]
+
 end Constructions
 
 end NumLean

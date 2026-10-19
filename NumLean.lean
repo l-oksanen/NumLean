@@ -80,6 +80,7 @@ public import NumLean.Data.Sigma
 public import NumLean.Data.Tensor
 public import NumLean.Data.Tensor.Algebra
 public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Data.Tensor.Algebra.AdjointSpace
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Data.Tensor.Basic
