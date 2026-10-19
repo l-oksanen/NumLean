@@ -1,0 +1,157 @@
+# Storage: `ArrayType`, `Buffer K` over `ByteArray`, static flat representations (2026-10-19)
+
+Owner decisions of 2026-10-19 (Tomáš). This note is the brief for every step; read it fully before
+touching code, together with `NumLean/Interfaces/README.md` and the design rules of
+`ai/notes/hierarchy_cleanup_plan.md` and `ai/notes/vector_space_ops_plan.md`, which still hold.
+Never `lake update`, never `lake clean`, never build Mathlib (it is cached).
+
+## Why
+
+- `VectorType As A` is indexed by size (`As : Nat → Type`). Size stability is visible in every
+  signature, but the size lives in types: `Tensor X I` stores `Ks (nI * nX)`, and at `X = K`,
+  `I = Fin n` that is `Ks (n * 1)`, which is not definitionally `Ks n` for a variable `n`.
+- Every scalar has its own storage stack (`FloatArray`/`Float64Vector`, `Float32Array`,
+  `Complex64Vector`, `Complex32Vector`, `ByteVector`), each with its own `VectorType`,
+  `HasFlatRepr` and C kernels. Arrays of `UInt16/32/64`, `Int*` or mixed records need yet another
+  stack each. `Complex32` has no tensor stack at all.
+- Element access has no `USize` path (`uget`/`uset` are commented out in `VectorType`).
+
+The goal is one byte-level storage, `Buffer K`, an unsized `ArrayType` with its laws included, and
+`Tensor` as the only sized array (a vector of length `n` is `K^[n] = Tensor K (Fin n)`).
+
+## Probe results (2026-10-19, Lean v4.34.1, `-O3`; scratch code, not in the repo)
+
+- **`@[extern c inline "…"]` exists and works.** The C emitter pastes the pattern at the call site
+  (`#1`, `#2`, … are the arguments), so typed element access on a `ByteArray` costs no function
+  call. Example that compiled and ran:
+  `@[extern c inline "({ double d_; __builtin_memcpy(&d_, lean_sarray_cptr(#1) + (#2)*8, 8); d_; })"]`.
+- **Speed.** Element-wise axpy loop written in Lean, 4096 floats × 20000 repetitions:
+  `FloatArray.uget/uset` 60 ms; `ByteArray` + inline `memcpy` 60 ms; `ByteArray` + inline
+  `double*` 64 ms; `ByteArray` + address-derived 32-byte alignment shift 78 ms (+30%); a custom
+  external object 80–90 ms. Sum loops were identical for all variants.
+- **Interpreter.** Lean emits the `___boxed` wrapper for an inline extern itself, so `#eval` works
+  once the module's shared library is loaded, which `precompileModules := true` already does.
+- **A user structure cannot be extern-represented.** `attribute [extern …] S.mk / S.data` is
+  accepted but ignored by code generation: `s.data` compiled to a raw projection, and `⟨#[…]⟩` and
+  `Inhabited` compiled to a static `Array` literal. Only the builtin `ByteArray`/`FloatArray` are
+  special-cased (`LCNF.builtinRuntimeTypes`, `ToMono`).
+- **Alignment.** `ByteArray` and `FloatArray` are the same `lean_sarray_object`; data starts at
+  offset 24 of an 8-byte-aligned object, so data is 8-byte aligned and never more, for both.
+- **Float bits are provable.** In v4.34.1, `Float` is logically `Float.Model` (a `UInt64` whose NaN
+  patterns are the canonical NaN); `Float.toBits` and `Float.ofBits` are real definitions (externs
+  only at runtime). So `Float.ofBits (Float.toBits x) = x` holds in the logic. Core has no lemma
+  for it; the missing piece is that `ofBits` (unpack then pack) is the identity on a valid pattern.
+
+## Design rules (fixed)
+
+1. **`ArrayType` includes its laws.** Storage laws (read-after-write, frame, size, push/pop/append,
+   extensionality) are about moving bits, not arithmetic, and must hold for every element type,
+   `Float` included. No Ops/Lawful split for storage. (The arithmetic hierarchy keeps its split,
+   and NumLean still proves nothing about floating-point arithmetic.)
+2. **`ArrayType` is unsized.** `ArrayType (Ks : Type) (K : outParam Type)` with `size`; indices
+   carry bound proofs (`get xs i (h : i < size xs)`, `uget xs (i : USize) (h : i.toNat < size xs)`,
+   with `uget xs i h = get xs i.toNat h`). Sizes are Props, never type indices. Size-stable APIs are
+   stated on `Tensor`, where the size is in the type.
+3. **`Buffer K` is a quotient of `ByteArray`.** The relation is "same number of elements and the
+   same decoded elements". Padding bytes and non-canonical NaN patterns are invisible, so
+   extensionality and `ofArray ∘ toArray = id` hold for every `K`. Quotients are erased at runtime,
+   so a `Buffer K` is a `ByteArray`. There is no `Buffer K → ByteArray` in the logic; a
+   reinterpreting view is an explicitly `unsafe` function documented with core's NaN caveat
+   (runtime keeps NaN payloads, the logic canonicalizes them).
+4. **Element encodings are static.** `class ByteRepr (X : Type) (n : outParam Nat)` (name may be
+   adjusted) with `read : (bs : ByteArray) → (off : Nat) → off + n ≤ bs.size → X` and
+   `write : (bs : ByteArray) → Nat → X → … → ByteArray`, with laws: read-after-write returns the
+   value, write leaves other bytes and the size unchanged. Laws only in the read-after-write
+   direction; never `write (read bs) = bs`. Require `0 < n` for `Buffer` (no zero-sized
+   elements). Per-value sizes (e.g. `Nat`) are out of scope; do not design anything that rules
+   them out later (they would be a separate class for sequential storage and serialization).
+5. **Layout is C-style.** Each type has a size and an alignment; product fields sit at multiples of
+   their alignment, padding is explicit as `Uninitialized k` (`def Uninitialized (k : Nat) := Unit`,
+   `k` bytes, reads `()`, writes nothing), and the struct size is padded to a multiple of its
+   largest alignment. Padding bytes may be left uninitialized at runtime (the quotient hides them).
+   Element bytes may not: an allocation's logical content must equal what the runtime produces
+   modulo the relation, so there is no "uninitialized elements" allocation.
+6. **Fast paths are `@[extern c inline]`.** For `Float`, `Float32`, `UInt8/16/32/64`,
+   `Int8/16/32/64`: typed `uget`/`uset` on the buffer as inline C (`memcpy` at a computed offset;
+   the write path checks `lean_is_exclusive` and calls `lean_copy_byte_array` otherwise). Logical
+   bodies are `Quot.lift`s of `ByteRepr.read`/`write`. Composite types (products, `Complex*`) read
+   through their components' fast paths. No alignment shift in element access.
+7. **Alignment beyond 8 bytes is the kernels' job.** C kernels must not assume more than 8-byte
+   alignment: peel to alignment or use unaligned SIMD loads. Absolute 16/32/64-byte alignment would
+   need a core runtime change (aligned scalar-array allocation); record it, do not work around it
+   (no external objects, no shifted layouts).
+8. **No axioms.** The `Float`/`Float32` round trips are proved from `Float.Model`/`Float32.Model`.
+   If the pack/unpack lemma turns out to be infeasible, stop for a decision instead of adding an
+   axiom or `sorry`.
+9. **No speed regression.** Every removed `FloatArray`-based path is replaced by one that is not
+   slower, measured by the compiled benchmarks in `Benchmarks/` (5% tolerance, numbers recorded in
+   this note).
+
+## Phase 1: Bit-level foundations, `ByteRepr`, `Buffer K`
+
+- `Float.ofBits (Float.toBits x) = x` and the `Float32` analogue, proved from the core models
+  (the key lemma: unpacking then packing a valid pattern is the identity). Put them where the
+  scalar files live (e.g. `Data/Scalars/Float64/Bits.lean`, `Data/Scalars/Float32/Bits.lean`),
+  written so that they could be upstreamed to core. This may be the hardest proof of the plan; see
+  rule 8.
+- `ByteRepr` (rule 4) with instances for `UInt8/16/32/64`, `Int8/16/32/64`, `Float`, `Float32`,
+  `Complex64`, `Complex32`, `Uninitialized k`, and products with C-style layout (rule 5). Little
+  endian is the native order on every supported platform; the laws do not mention it.
+- `Buffer K` as the quotient (rule 3), with `size`, `get`/`uget`, `set`/`uset`, `push`, `pop`,
+  `replicate`, `append`, `swap`, `emptyWithCapacity`, the spec views `toArray : Buffer K → Array K`
+  and `ofArray`, and the laws. Inline externs for the scalar fast paths (rule 6).
+- Tests (`Tests/Buffer.lean`, imported by `Tests.lean`): `#eval` round trips for every scalar type,
+  products with padding (`Float × Int8` is 16 bytes), copy-on-write on a shared buffer, NaN and
+  ±0 stored and read back.
+- Benchmark (`Benchmarks/`, compiled exe): element loops (sum, axpy) on `Buffer Float` against
+  `FloatArray.uget/uset`, `n = 4096` and `n = 10^7`. Rule 9 applies.
+
+Exit criterion: everything above builds without `sorry` or axioms, tests pass, benchmark numbers
+recorded here. Nothing existing is removed yet.
+
+## Phase 2: `ArrayType` and `Tensor` on unsized storage
+
+- `ArrayType Ks K` (rules 1–2) replacing `VectorType`, with the laws stated against the spec view
+  `toArray`/`ofArray` (left and right inverse, so extensionality holds). Instances: `Buffer K` for
+  every `ByteRepr K`, and `Array K` (the spec storage used at `ℝ`/`ℂ`).
+- `HasFlatRepr X Ks nX` (static `nX`) over `ArrayType`: `get`/`set`/`push`/`replicate` with offset
+  bounds against `size`. Port `Prod`, `Sigma`, `Equiv` and `Deriving`.
+- `Tensor X I` stores `data : Ks` and `size_data : size data = nI * nX`. `K^[n]` is
+  `Tensor K (Fin n)`. Add `Tensor.uget`/`uset` taking a flat `USize` index with
+  `i.toNat < size`.
+- Default storages (`HasDefaultFlatRepr`): `Buffer Float` for `Float`, `Buffer Float32`,
+  `Buffer Complex64`, `Buffer Complex32`, `Buffer UInt8`, and new ones for the other integer types;
+  `Array ℝ`/`Array ℂ` where they are today.
+
+Exit criterion: `Tensor` and `HasFlatRepr` build on `ArrayType`; the tensor indexing lemmas
+(`get`/`set`/ext) are proved for every storage; tests updated. The old `VectorType` and the
+`FloatArray` stacks may still exist in this phase only if the algebra layer still needs them;
+Phase 3 removes them.
+
+## Phase 3: `TensorType`/`TensorRingOps` on `Tensor`, kernels on `Buffer`, removal
+
+- `TensorType` and `TensorRingOps` operations stated on `Tensor` (`K^[n]` with layouts), so size
+  stability stays in the signatures; each instance proves the size equation in its definition.
+- Port the C kernels (`c/float_array_tensor_ops.c`, `c/complex64_tensor_ops.c`,
+  `c/float32_array.c`, `c/scalar_arrays.c`) to take the buffer's `ByteArray` (`lean_sarray_cptr`,
+  rule 7). `Complex32` gets its tensor stack from the generic `Buffer` path.
+- Remove `VectorType`, `Float64Array`/`Float64Vector`, `Float32Array`/`Float32Vector`,
+  `Complex64Vector`, `Complex32Vector`, `ByteVector` and their `lean_lib` targets in
+  `lakefile.lean`. Benchmarks (`FloatArrayTensorBenchmark`, `Complex64GemvBenchmark`) move to the
+  new storage; rule 9 applies to each.
+- The vector-space instances (real-on-complex `SMul`/`Axpy`/`Inner` for `Complex64`, and their
+  deferred `Complex32` tensor instances) move to the new storage; add the `Complex32` tensor ones.
+
+Exit criterion: no `FloatArray`, `VectorType` or per-scalar vector type left outside the
+`unsafe` views; all tests and benchmarks pass with numbers recorded.
+
+## Phase 4: Documentation, audit, downstream and upstream notes
+
+- `NumLean/Interfaces/README.md`: storage section (rules 1–7, the quotient, `uget`, inline
+  externs, alignment policy).
+- Audit: no axioms, no `sorry`, every `unsafe` view documented.
+- Findings for downstream (do not edit them): SciLeanReborn (about 20 of 254 files use
+  `VectorType`/`HasFlatRepr`/`FloatArray`), NumLeanAD, LeanFMM, LeanFEM: what breaks and the
+  replacement for each use.
+- Upstream candidates, each with a short rationale: the `Float.Model` pack/unpack lemmas (core);
+  an attribute that makes a user type extern-represented; aligned scalar-array allocation.
