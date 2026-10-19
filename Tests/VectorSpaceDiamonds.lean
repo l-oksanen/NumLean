@@ -305,4 +305,21 @@ example : (inferInstance : Inner Complex64 (Complex64^[3] × Complex64^[2])) =
 example : (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2])) =
     @instInnerProd ℝ _ _ _ _ _ := by with_reducible_and_instances rfl
 
+/-! ## Phase 3: real-on-complex scalar operations -/
+
+section RealOnComplexScalars
+
+#synth Axpy Float Complex64
+#synth Inner Float Complex64
+#synth Axpy Float32 Complex32
+#synth Inner Float32 Complex32
+
+example : (inferInstance : RCOps Float Complex64).toNormedAlgebraOps.toSMul =
+    instSMulFloatComplex64 := by with_reducible_and_instances rfl
+
+example : (inferInstance : RCOps Float32 Complex32).toNormedAlgebraOps.toSMul =
+    instSMulFloat32Complex32 := by with_reducible_and_instances rfl
+
+end RealOnComplexScalars
+
 end NumLean.Tests.VectorSpaceDiamonds
