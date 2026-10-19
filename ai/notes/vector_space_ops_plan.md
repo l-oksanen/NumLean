@@ -80,7 +80,7 @@ Gaps found by `#synth` on 2026-10-19:
    the surrounding files; keep `@[hierarchy_graph …]` on new classes; comment density as in the
    surrounding code.
 
-## Phase 1: Products: L2 `RNorm`, `Inner`; `RNorm.ofNorm` as a def
+## Phase 1: Products: L2 `RNorm`, `Inner`; `RNorm.ofNorm` as a def [done]
 
 - Turn `instRNormRealOfNorm` (`Data/Scalars/Real/Algebra.lean`) into `def RNorm.ofNorm`, not an
   instance. Fix every place that silently relied on it while elaborating (build `NumLeanAll` and
@@ -108,8 +108,12 @@ Gaps found by `#synth` on 2026-10-19:
 
 Phase 1 notes:
 
-- `instRNormRealOfNorm` became `RNorm.ofNorm`; the build of `NumLeanAll` and `Tests` showed no
-  place that relied on it (none fixed).
+Status: done; all items above hold and the exit criterion is met.
+
+- `instRNormRealOfNorm` became `@[instance_reducible] def RNorm.ofNorm (K : Type u) [Norm K] :
+  RNorm K ℝ` (`Data/Scalars/Real/Algebra.lean`); the build of `NumLeanAll` and `Tests` showed no
+  place that relied on it (none fixed). `Tests/VectorSpaceDiamonds.lean` has `#assert_no_instance`
+  for `RNorm A ℝ` and `RNorm (A × B) ℝ` under `[Norm A] [Norm B]`.
 - Products (`Data/Prod/Algebra/Normed*.lean`): `instRNormProd` is the only place that writes
   `rnorm` on `A × B` (L2, over any `ROps R`). `Normed{AddMonoid,AddGroup,Monoid,Group}Ops` on
   products have no fields and take `RNorm` from it; the `max` versions and the four bridge round
@@ -133,8 +137,8 @@ Phase 1 notes:
   (`instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`). The default-priority product
   instances hide it from instance search; `Tests/VectorSpaceDiamonds.lean` shows both.
 - Consequence: `LawfulNormedAddGroupOps`/`LawfulNormedGroupOps` on products of Mathlib normed groups
-  no longer resolve through the bridge (the norm is now L2). The additive one comes back in a later
-  step of this phase (L2 laws for the product); the multiplicative one goes to the Phase 4 findings.
+  no longer resolve through the bridge (the norm is now L2). The additive one is restored for L2
+  (`instLawfulNormedAddGroupOpsProd`, below); the multiplicative one goes to the Phase 4 findings.
 - `LawfulRNormOver R E` (`RCLike/Basic.lean`, after `LawfulRCOpsOver`) is a Prop mixin saying
   `requiv (E := E) r = requiv (E := R) r` for `r : R`. Every `LawfulDataRNorm E` carries its own
   `R ≃ ℝ`, so without it the norm values of the components of a product (in `R`) cannot be compared
@@ -156,7 +160,8 @@ Phase 1 notes:
   `ℝ^[3] × ℝ^[2]`, `(ℝ^[3] × ℝ^[2]) × ℝ` and `Complex64^[3] × Complex64^[2]`, `#synth` finds one
   instance each of `Add` (`Prod.instAdd`), `Zero`, `Neg`, `SMul K` (`Prod.instSMul`), `SMul ℕ`,
   `SMul ℤ`, `Axpy K` (`instAxpyProd`), `Inner K` (`instInnerProd`) and `RNorm P R`
-  (`instRNormProd`). `with_reducible_and_instances rfl` holds between each and its other paths:
+  (`instRNormProd`); the file also shows `rnorm (3,4) = 5` next to `‖(3,4)‖ = 4` at `ℝ × ℝ`.
+  `with_reducible_and_instances rfl` holds between each and its other paths:
   `AddMonoidOps`/`AddGroupOps`/`NormedAddGroupOps R` parents, the `NormedAdd{Monoid,Group}Ops`
   `toRNorm`, and at `ℝ` Mathlib's `AddCommGroup`, `Module ℝ`, `NSMul.toSMul`, `ZSMul.toSMul` and
   `InnerProductSpace.toInner`. No instance had to be changed to make them agree.
@@ -170,7 +175,8 @@ Findings for Phase 4 (public instances removed or changed in Phase 1):
   stays the max norm.
 - The four bridge round-trip examples against `Prod.normedAddCommGroup`/`Prod.normedCommGroup`
   are deleted (they asserted the max `rnorm`).
-- `instRNormRealOfNorm` (instance) → `RNorm.ofNorm` (def); nothing in the build relied on it.
+- `instRNormRealOfNorm` (instance) → `RNorm.ofNorm` (non-instance def, `(K : Type u) [Norm K] :
+  RNorm K ℝ`); nothing in the build relied on it.
 - The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` still give a max-norm
   `NormedAddGroupOps ℝ (A × B)`, hidden from instance search by the default-priority product
   instances; reachable as `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.
