@@ -58,7 +58,9 @@ Reuses `ys` when it is exclusive. -/
 @[extern "numlean_complex64_real_axpy"]
 opaque realAxpy (a : Float) (xs : @& FloatArray) (ys : FloatArray) : FloatArray
 
-/-- `∑ₖ xs[k] * ys[k]` over the interleaved arrays, accumulated from `0` in index order. -/
+/-- `∑ₖ xs[k] * ys[k]` over the interleaved arrays, with four independent accumulators: lane `j`
+sums the products with `k ≡ j (mod 4)` in index order from `0`, and the result is
+`(l₀ + l₁) + (l₂ + l₃)`. -/
 @[extern "numlean_complex64_real_dot"]
 opaque realDot (xs ys : @& FloatArray) : Float
 

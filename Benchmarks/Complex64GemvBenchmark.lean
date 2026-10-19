@@ -5,6 +5,13 @@ import NumLean
 `c/complex64_tensor_ops.c`).  Square row-major `n × n` operands, `y := alpha * A x` with the
 output threaded through the loop so it is updated in place.
 
+It also compares the real action on `Complex64^[n]` (`Tensor.instSMulFloatComplex64`,
+`instAxpyFloatComplex64`, `instInnerFloatComplex64`, native kernels over the `2n` interleaved
+floats) with the route through the complex scalar (`algebraMap r : Complex64`, i.e. the complex
+`tensorScal`/`tensorAxpy`/`tensorDot`): `r • x`, `Axpy.axpy r x y` and `inner Float x y` against
+`RCOps.re (inner Complex64 x y)`.  Scal and axpy thread their output through the loop so the update
+is in place; the dot threads an accumulator.
+
 Run compiled: `lake exe complex64GemvBenchmark` (running the binary directly needs
 `.lake/build/lib` on `LD_LIBRARY_PATH` for `libNumLeanNative.so`). -/
 
@@ -73,6 +80,53 @@ unsafe def benchGemm (n reps : Nat) : IO Unit := do
   IO.println s!"GEMM {n}x{n}: Lean impl {fmt tImpl}, native {fmt tNative}, \
     speedup {(tImpl / tNative * 10).round / 10}x (checksums {checksum cImpl} / {checksum cNative})"
 
+/-! ### Real action on `Complex64^[n]` against the complex-scalar route -/
+
+local instance : Inhabited Complex64 := ⟨0⟩
+
+def mkTensor (n seed : Nat) : Complex64^[n] :=
+  Tensor.ofFn fun i : Fin n => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩
+
+def tensorChecksum (x : Complex64^[n]) : Float := checksum x.data
+
+def report (op : String) (n : Nat) (tComplex tNative : Float) (cComplex cNative : Float) :
+    IO Unit :=
+  IO.println s!"{op} n = {n}: complex route {fmt tComplex}, native {fmt tNative}, \
+    speedup {(tComplex / tNative * 100).round / 100}x (checksums {cComplex} / {cNative})"
+
+/-- The real factor is close to `1` so that the threaded output stays finite and normal. -/
+def realFactor : Float := 0.9999999
+
+def benchRealScal (n reps : Nat) : IO Unit := do
+  let r := realFactor
+  let c : Complex64 := NormedAlgebraOps.algebraMap r
+  let x := mkTensor n 1
+  let (tComplex, xComplex) ← timeLoop reps x fun x => c • x
+  let (tNative, xNative) ← timeLoop reps x fun x => r • x
+  report "scal" n tComplex tNative (tensorChecksum xComplex) (tensorChecksum xNative)
+
+def benchRealAxpy (n reps : Nat) : IO Unit := do
+  let r := 1e-9
+  let c : Complex64 := NormedAlgebraOps.algebraMap r
+  let x := mkTensor n 1
+  let y := mkTensor n 2
+  let (tComplex, yComplex) ← timeLoop reps y fun y => Axpy.axpy c x y
+  let (tNative, yNative) ← timeLoop reps y fun y => Axpy.axpy r x y
+  report "axpy" n tComplex tNative (tensorChecksum yComplex) (tensorChecksum yNative)
+
+def benchRealInner (n reps : Nat) : IO Unit := do
+  let x := mkTensor n 1
+  let y := mkTensor n 2
+  let (tComplex, sComplex) ← timeLoop reps 0.0 fun s =>
+    s + RCOps.re (R := Float) (inner Complex64 x y)
+  let (tNative, sNative) ← timeLoop reps 0.0 fun s => s + inner Float x y
+  report "inner" n tComplex tNative sComplex sNative
+
+def benchRealAction (n reps : Nat) : IO Unit := do
+  benchRealScal n reps
+  benchRealAxpy n reps
+  benchRealInner n reps
+
 unsafe def runUnsafe : IO Unit := do
   benchGemv 1 200000
   benchGemv 10 100000
@@ -81,6 +135,9 @@ unsafe def runUnsafe : IO Unit := do
   benchGemm 10 20000
   benchGemm 32 1000
   benchGemm 256 2
+  benchRealAction 16 200000
+  benchRealAction 1024 20000
+  benchRealAction 65536 400
 
 @[implemented_by runUnsafe]
 opaque run : IO Unit

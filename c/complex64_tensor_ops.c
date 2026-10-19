@@ -348,12 +348,25 @@ LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
     return ys;
 }
 
-/* sum_k xs[k] * ys[k], accumulated from 0 in index order */
+/* sum_k xs[k] * ys[k] with four independent accumulators: lane j sums the products with
+k = j (mod 4) in index order, starting from 0, and the result is ((l0 + l1) + (l2 + l3)).  One
+accumulator would be a single dependency chain of `2n` additions (latency bound); the four lanes
+make the kernel throughput bound and need no reassociation by the compiler.  The Lean reference
+`Complex64Vector.realDot` states the same order. */
 LEAN_EXPORT double numlean_complex64_real_dot(b_lean_obj_arg xs, b_lean_obj_arg ys) {
     size_t n = lean_sarray_size(xs);
     const double *x = lean_float_array_cptr(xs);
     const double *y = lean_float_array_cptr(ys);
-    double acc = 0.0;
-    for (size_t k = 0; k < n; ++k) acc = acc + x[k] * y[k];
-    return acc;
+    double l0 = 0.0, l1 = 0.0, l2 = 0.0, l3 = 0.0;
+    size_t k = 0;
+    for (; k + 4 <= n; k += 4) {
+        l0 = l0 + x[k] * y[k];
+        l1 = l1 + x[k + 1] * y[k + 1];
+        l2 = l2 + x[k + 2] * y[k + 2];
+        l3 = l3 + x[k + 3] * y[k + 3];
+    }
+    if (k < n) { l0 = l0 + x[k] * y[k]; ++k; }
+    if (k < n) { l1 = l1 + x[k] * y[k]; ++k; }
+    if (k < n) { l2 = l2 + x[k] * y[k]; ++k; }
+    return (l0 + l1) + (l2 + l3);
 }

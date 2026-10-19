@@ -359,6 +359,32 @@ Exit criterion: `NumLeanAll` and `Tests` build, and all of the following hold:
   - `Tests/FloatLiterals.lean` cast `rfl`s: they identify the cast instance, not arithmetic.
   - Experimental `HasKernelExpr` rules: DSL denotation, the same Float operation on both sides.
 
+**Benchmarks (native real action vs the complex-scalar route).** 2026-10-19, `Complex64^[n]`,
+`Benchmarks/Complex64GemvBenchmark.lean`, best of 5 trials, output threaded through the loop (the
+dot threads an accumulator). Command: `lake build complex64GemvBenchmark && lake exe
+complex64GemvBenchmark`. "Complex route" is `algebraMap r • x`, `Axpy.axpy (algebraMap r) x y`,
+`RCOps.re (inner Complex64 x y)`; "native" is the `Float` instance over the `2n` interleaved floats.
+Checksums of both routes agree.
+
+| op    | n     | complex route | native   | speedup |
+|-------|-------|---------------|----------|---------|
+| scal  | 16    | 163.5 ns      | 26.2 ns  | 6.2x    |
+| axpy  | 16    | 219.3 ns      | 27.9 ns  | 7.9x    |
+| inner | 16    | 182.5 ns      | 24.5 ns  | 7.5x    |
+| scal  | 1024  | 1.7 µs        | 857.7 ns | 2.0x    |
+| axpy  | 1024  | 2.1 µs        | 968.5 ns | 2.2x    |
+| inner | 1024  | 1.7 µs        | 497.1 ns | 3.4x    |
+| scal  | 65536 | 100.8 µs      | 56.9 µs  | 1.8x    |
+| axpy  | 65536 | 127.2 µs      | 99.3 µs  | 1.3x    |
+| inner | 65536 | 100.8 µs      | 62.9 µs  | 1.6x    |
+
+The native route is faster in every case. The first version of the `realDot` kernel (one
+accumulator, index order) was slower than the complex route at n = 1024 and 65536 (0.93x and
+0.84x): a single dependency chain of `2n` additions against two chains in the complex dot. The
+kernel now sums in four lanes (lane `j` takes `k ≡ j (mod 4)`, result `(l₀ + l₁) + (l₂ + l₃)`); the
+Lean reference `Complex64Vector.realDot` and `Tests/Complex64NativeKernels.lean` state the same
+order. Scal and axpy are memory bound and unchanged.
+
 ## Phase 4: Documentation, audit, downstream notes
 
 - `NumLean/Interfaces/Algebra/README.md`: a section "Vector spaces" with the nine rules above, the

@@ -133,7 +133,7 @@ def tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
 Reference definitions of the native kernels `Native.realScal/realAxpy/realDot`
 (`c/complex64_tensor_ops.c`).  They are documentation only: NumLean states no laws about
 floating-point arithmetic (design rule 9).  The kernels act on `re` and `im` alike and the dot
-accumulates `re` then `im` of each element in index order. -/
+sums the products of the interleaved components in four lanes. -/
 
 /-- `a • xs`: `a` times every component. -/
 @[implemented_by realScalNative]
@@ -147,11 +147,15 @@ def realAxpy {n : Nat} (a : Float) (xs ys : Complex64Vector n) : Complex64Vector
   ofVector (_root_.Vector.ofFn fun i =>
     ⟨(ys.toVector[i]).re + a * (xs.toVector[i]).re, (ys.toVector[i]).im + a * (xs.toVector[i]).im⟩)
 
-/-- `∑ᵢ xᵢ.re * yᵢ.re + xᵢ.im * yᵢ.im`, accumulated from `0` in the order `re₀, im₀, re₁, …`. -/
+/-- `∑ₖ xs[k] * ys[k]` over the interleaved components (`re₀, im₀, re₁, …`), summed in four lanes:
+lane `j` takes the `k ≡ j (mod 4)` in index order from `0`, and the result is
+`(l₀ + l₁) + (l₂ + l₃)`. -/
 @[implemented_by realDotNative]
 def realDot {n : Nat} (xs ys : Complex64Vector n) : Float :=
-  (List.finRange n).foldl (fun acc i =>
-    (acc + (xs.toVector[i]).re * (ys.toVector[i]).re) + (xs.toVector[i]).im * (ys.toVector[i]).im) 0.0
+  let lane (j : Nat) : Float :=
+    (List.range (2 * n)).foldl (fun acc k =>
+      if k % 4 = j then acc + xs.data[k]! * ys.data[k]! else acc) 0.0
+  (lane 0 + lane 1) + (lane 2 + lane 3)
 
 instance : TensorRingOps Complex64Vector Complex64 where
   tensorSum := tensorSum

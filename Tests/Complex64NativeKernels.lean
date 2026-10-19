@@ -219,8 +219,10 @@ unsafe def realCase (n : Nat) : IO Unit := do
   let viaComplex := (Complex64Vector.tensorDot xs lay ys lay).re
   unless componentDiff dot viaComplex ≤ 4.0 * eps * (n.toFloat + 1.0) do
     fail s!"dot against the complex route ({dot} vs {viaComplex})"
-  let manual := (List.range n).foldl (fun acc i =>
-    (acc + xs.toVector[i]!.re * ys.toVector[i]!.re) + xs.toVector[i]!.im * ys.toVector[i]!.im) 0.0
+  let comp (v : Complex64Vector n) (k : Nat) : Float := v.data[k]!
+  let lane (j : Nat) : Float :=
+    (List.range (2 * n)).foldl (fun acc k => if k % 4 == j then acc + comp xs k * comp ys k else acc) 0.0
+  let manual := (lane 0 + lane 1) + (lane 2 + lane 3)
   unless dot == manual do
     fail s!"dot against the per-element computation ({dot} vs {manual})"
 
