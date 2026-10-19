@@ -52,6 +52,7 @@ public import Tests.TensorNotation
 public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
 public import Tests.VectorRangeIterators
+public import Tests.VectorSpaceDiamonds
 public import Tests.Visualize
 
 @[expose] public section

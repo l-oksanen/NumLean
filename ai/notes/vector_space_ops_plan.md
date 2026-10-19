@@ -106,6 +106,11 @@ Gaps found by `#synth` on 2026-10-19:
   `RNorm`. Show that at `ℝ` the product's `rnorm` is the L2 value while `‖·‖` is the max (a concrete
   `norm_num` example). Also show that `RNorm (A × B) ℝ` has no second instance.
 
+Phase 1 notes:
+
+- `instRNormRealOfNorm` became `RNorm.ofNorm`; the build of `NumLeanAll` and `Tests` showed no
+  place that relied on it (none fixed).
+
 Exit criterion: `NumLeanAll` and `Tests` build, and `instRNormRealOfNorm` is not an instance. The
 product has one L2 `RNorm` over any real `R` and one `Inner`, both lawful at ℝ, and the diamond
 tests pass.
