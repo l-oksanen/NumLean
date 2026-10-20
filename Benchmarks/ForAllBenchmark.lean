@@ -251,8 +251,7 @@ def statsHTupleUInt64ForAll (xs : FloatArray) : Stats := Id.run do
 /-! ### `Buffer Float` variants
 
 The same statistics loops over the packed `Buffer Float` payload of `Float^[…]`; the `FloatArray`
-rows above stay as the baseline. The `get!` rows read with `Buffer.getD xs i 0.0`, which is what
-`FloatArray.get!` does at run time (`lean_float_array_get` returns `0.0` out of bounds). -/
+rows above stay as the baseline. The `get!` rows read through `bgetD` (a checked `Buffer.get`). -/
 
 def makeBuffer (n salt : Nat) : Buffer Float :=
   Buffer.ofFn n fun i =>
@@ -260,6 +259,9 @@ def makeBuffer (n salt : Nat) : Buffer Float :=
 
 theorem makeBuffer_size (n salt : Nat) : (makeBuffer n salt).size = n := by
   simp [makeBuffer]
+
+@[inline] def bgetD (xs : Buffer Float) (i : Nat) : Float :=
+  if h : i < xs.size then xs.get i h else 0.0
 
 partial def statsTailLoopBuf (xs : Buffer Float) (i : Nat)
     (sum norm2 max min : Float) : Stats :=
@@ -372,7 +374,7 @@ def statsRank3NatForBuf (xs : Buffer Float) : Stats := Id.run do
     for j in 0...rank3Dim do
       for k in 0...rank3Dim do
         let flat := (i * rank3Dim + j) * rank3Dim + k
-        let x := xs.getD flat 0.0
+        let x := bgetD xs flat
         sum := sum + x
         norm2 := norm2 + x * x
         max := if max < x then x else max
@@ -388,7 +390,7 @@ def statsRank3UInt64ForBuf (xs : Buffer Float) : Stats := Id.run do
     for j in ((0 : UInt64)...rank3DimUInt64) do
       for k in ((0 : UInt64)...rank3DimUInt64) do
         let flat := (i * rank3DimUInt64 + j) * rank3DimUInt64 + k
-        let x := xs.getD flat.toNat 0.0
+        let x := bgetD xs flat.toNat
         sum := sum + x
         norm2 := norm2 + x * x
         max := if max < x then x else max
@@ -401,7 +403,7 @@ partial def statsRank3NatTailLoopBuf (xs : Buffer Float) (i j k : Nat)
     if j < rank3Dim then
       if k < rank3Dim then
         let flat := (i * rank3Dim + j) * rank3Dim + k
-        let x := xs.getD flat 0.0
+        let x := bgetD xs flat
         statsRank3NatTailLoopBuf xs i j (k + 1)
           (sum + x)
           (norm2 + x * x)
@@ -423,7 +425,7 @@ partial def statsRank3UInt64TailLoopBuf (xs : Buffer Float) (i j k : UInt64)
     if j < rank3DimUInt64 then
       if k < rank3DimUInt64 then
         let flat := (i * rank3DimUInt64 + j) * rank3DimUInt64 + k
-        let x := xs.getD flat.toNat 0.0
+        let x := bgetD xs flat.toNat
         statsRank3UInt64TailLoopBuf xs i j (k + 1)
           (sum + x)
           (norm2 + x * x)
@@ -448,7 +450,7 @@ def statsHTupleNatForAllBuf (xs : Buffer Float) : Stats := Id.run do
   let mut min := 2.0
   for_all h(i, j, k) in 0...shape do
     let flat := (i * rank3Dim + j) * rank3Dim + k
-    let x := xs.getD flat 0.0
+    let x := bgetD xs flat
     sum := sum + x
     norm2 := norm2 + x * x
     max := if max < x then x else max
@@ -464,7 +466,7 @@ def statsHTupleUInt64ForAllBuf (xs : Buffer Float) : Stats := Id.run do
   let mut min := 2.0
   for_all h(i, j, k) in 0...shape do
     let flat := (i * rank3DimUInt64 + j) * rank3DimUInt64 + k
-    let x := xs.getD flat.toNat 0.0
+    let x := bgetD xs flat.toNat
     sum := sum + x
     norm2 := norm2 + x * x
     max := if max < x then x else max
@@ -481,44 +483,18 @@ def printBenchHeader : IO Unit := do
 def printBenchRow (index range n method total perRun checksum : String) : IO Unit := do
   IO.println s!"{padRight 34 method}{padRight 16 range}{padRight 10 index}{padRight 10 n}{padRight 12 total}{padRight 18 perRun}{checksum}"
 
-/-- Times the `FloatArray` body `base` and the `Buffer Float` body `buf` of one row pair, `runs`
-times each after one warm-up run of each, alternately run by run (`base` first in even runs, `buf`
-first in odd runs), each run on the nanosecond clock. Prints the `base` row, then the `buf` row
-(`method ++ " [Buffer Float]"`). The pairing is what makes their ratio a measurement: the
-benchmark machine's P-core clock moves between 1.6 and 3.6 GHz within one execution (power
-limits shared with other processes), so two rows timed one after the other differed by up to 1.7
-on identical machine code. -/
-def timePair (index range n method : String) (runs : Nat) (base buf : Nat → IO Float) :
-    IO Unit := do
+def timeRun (index range n method : String) (runs : Nat) (body : Nat → IO Float) : IO Unit := do
   let warmToken ← IO.monoMsNow
-  let mut guardBase ← base warmToken
-  let mut guardBuf ← buf warmToken
-  let mut nsBase := 0
-  let mut nsBuf := 0
+  let warm ← body warmToken
+  let start ← IO.monoMsNow
+  let mut guard := warm
   for run in [0:runs] do
     let token ← IO.monoMsNow
-    if run % 2 == 0 then
-      let t0 ← IO.monoNanosNow
-      guardBase ← base (token + run)
-      let t1 ← IO.monoNanosNow
-      guardBuf ← buf (token + run)
-      let t2 ← IO.monoNanosNow
-      nsBase := nsBase + (t1 - t0)
-      nsBuf := nsBuf + (t2 - t1)
-    else
-      let t0 ← IO.monoNanosNow
-      guardBuf ← buf (token + run)
-      let t1 ← IO.monoNanosNow
-      guardBase ← base (token + run)
-      let t2 ← IO.monoNanosNow
-      nsBuf := nsBuf + (t1 - t0)
-      nsBase := nsBase + (t2 - t1)
-  -- total in whole ms, ms per run from the nanosecond clock (ns resolution)
-  let perRun (ns : Nat) : Float := if runs == 0 then 0.0 else Float.ofNat ns / 1e6 / Float.ofNat runs
-  printBenchRow index range n method s!"{nsBase / 1000000}ms" s!"{perRun nsBase}ms/run"
-    s!"{guardBase}"
-  printBenchRow index range n s!"{method} [Buffer Float]" s!"{nsBuf / 1000000}ms"
-    s!"{perRun nsBuf}ms/run" s!"{guardBuf}"
+    guard ← body (token + run)
+  let stop ← IO.monoMsNow
+  let elapsed := stop - start
+  let perRun := if runs == 0 then 0.0 else Float.ofNat elapsed / Float.ofNat runs
+  printBenchRow index range n method s!"{elapsed}ms" s!"{perRun}ms/run" s!"{guard}"
 
 def run : IO Unit := do
   IO.println "for_all benchmark payload: FloatArray (baseline) and Buffer Float statistics"
@@ -530,92 +506,80 @@ def run : IO Unit := do
     simpa [xs] using makeFloatArray_size arraySize salt
   let bxs := makeBuffer arraySize salt
   have hbxs : bxs.size = arraySize := makeBuffer_size arraySize salt
-  timePair "Nat" "0...n" s!"{arraySize}" "tail recursive" 64
-    (fun token =>
-      let s := statsTail xs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsTailBuf bxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "Nat" "0...n" s!"{arraySize}" "direct for" 64
-    (fun token =>
-      let s := statsFor xs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsForBuf bxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "Nat" "0...n" s!"{arraySize}" "for_all" 64
-    (fun token =>
-      let s := statsForAll xs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsForAllBuf bxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "UInt64" "0...n" s!"{arraySize}" "tail recursive" 64
-    (fun token =>
-      let s := statsUInt64Tail xs hxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsUInt64TailBuf bxs hbxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "UInt64" "0...n" s!"{arraySize}" "direct for" 64
-    (fun token =>
-      let s := statsUInt64For xs hxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsUInt64ForBuf bxs hbxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "UInt64" "0...n" s!"{arraySize}" "for_all" 64
-    (fun token =>
-      let s := statsUInt64ForAll xs hxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsUInt64ForAllBuf bxs hbxs
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
+  timeRun "Nat" "0...n" s!"{arraySize}" "tail recursive" 64 fun token =>
+    let s := statsTail xs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...n" s!"{arraySize}" "tail recursive [Buffer Float]" 64 fun token =>
+    let s := statsTailBuf bxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...n" s!"{arraySize}" "direct for" 64 fun token =>
+    let s := statsFor xs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...n" s!"{arraySize}" "direct for [Buffer Float]" 64 fun token =>
+    let s := statsForBuf bxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...n" s!"{arraySize}" "for_all" 64 fun token =>
+    let s := statsForAll xs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...n" s!"{arraySize}" "for_all [Buffer Float]" 64 fun token =>
+    let s := statsForAllBuf bxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...n" s!"{arraySize}" "tail recursive" 64 fun token =>
+    let s := statsUInt64Tail xs hxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...n" s!"{arraySize}" "tail recursive [Buffer Float]" 64 fun token =>
+    let s := statsUInt64TailBuf bxs hbxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...n" s!"{arraySize}" "direct for" 64 fun token =>
+    let s := statsUInt64For xs hxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...n" s!"{arraySize}" "direct for [Buffer Float]" 64 fun token =>
+    let s := statsUInt64ForBuf bxs hbxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...n" s!"{arraySize}" "for_all" 64 fun token =>
+    let s := statsUInt64ForAll xs hxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...n" s!"{arraySize}" "for_all [Buffer Float]" 64 fun token =>
+    let s := statsUInt64ForAllBuf bxs hbxs
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
   let tensor := makeFloatArray rank3Size (salt + 1)
   let btensor := makeBuffer rank3Size (salt + 1)
-  timePair "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "tail recursive" 64
-    (fun token =>
-      let s := statsRank3NatTail tensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsRank3NatTailBuf btensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "direct nested" 64
-    (fun token =>
-      let s := statsRank3NatFor tensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsRank3NatForBuf btensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "for_all" 64
-    (fun token =>
-      let s := statsHTupleNatForAll tensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsHTupleNatForAllBuf btensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "tail recursive" 64
-    (fun token =>
-      let s := statsRank3UInt64Tail tensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsRank3UInt64TailBuf btensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "direct nested" 64
-    (fun token =>
-      let s := statsRank3UInt64For tensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsRank3UInt64ForBuf btensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-  timePair "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "for_all" 64
-    (fun token =>
-      let s := statsHTupleUInt64ForAll tensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
-    (fun token =>
-      let s := statsHTupleUInt64ForAllBuf btensor
-      pure (s.checksum + Float.ofNat (token % 7) * 0.000001))
+  timeRun "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "tail recursive" 64 fun token =>
+    let s := statsRank3NatTail tensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "tail recursive [Buffer Float]" 64 fun token =>
+    let s := statsRank3NatTailBuf btensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "direct nested" 64 fun token =>
+    let s := statsRank3NatFor tensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "direct nested [Buffer Float]" 64 fun token =>
+    let s := statsRank3NatForBuf btensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "for_all" 64 fun token =>
+    let s := statsHTupleNatForAll tensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "Nat" "0...h(n,n,n)" s!"{rank3Dim}" "for_all [Buffer Float]" 64 fun token =>
+    let s := statsHTupleNatForAllBuf btensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "tail recursive" 64 fun token =>
+    let s := statsRank3UInt64Tail tensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "tail recursive [Buffer Float]" 64 fun token =>
+    let s := statsRank3UInt64TailBuf btensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "direct nested" 64 fun token =>
+    let s := statsRank3UInt64For tensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "direct nested [Buffer Float]" 64 fun token =>
+    let s := statsRank3UInt64ForBuf btensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "for_all" 64 fun token =>
+    let s := statsHTupleUInt64ForAll tensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
+  timeRun "UInt64" "0...h(n,n,n)" s!"{rank3Dim}" "for_all [Buffer Float]" 64 fun token =>
+    let s := statsHTupleUInt64ForAllBuf btensor
+    pure (s.checksum + Float.ofNat (token % 7) * 0.000001)
 
 end Benchmarks.ForAllBenchmark
 
