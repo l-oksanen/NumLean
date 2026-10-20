@@ -250,6 +250,16 @@ Allocate-then-overwrite was forced to zero-fill first. `NumLean/Data/Buffer/InPl
   `n = 10^7` (3.1 vs 4.1 µs at 4096); `ofUFn` copy 22 ms, `ofFn` 30 ms, `push` loop 160 ms;
   allocating `zipWith` axpy 21 ms; `zipWithInPlace` axpy = hand-written `uget`/`uset` loop (4.1 vs
   5.2 µs at 4096, equal at `10^7`).
+- **Fast literals (owner, 2026-10-20, done by hand on core):** `NumLean/Data/Scalars/FastLiterals.lean`
+  (Init only, precompiled): `Float`/`Float32` literals and `Nat` conversions are `@[extern c inline]`
+  at run time (core's exact fast path, core's code otherwise; bit-identical, `Tests/FastLiterals.lean`),
+  through high-priority instances (instance-transparency equal to core's) and `@[csimp]` lemmas; with
+  literal arguments the C compiler folds them to constants. `Complex64`/`Complex32` get high-priority
+  `OfScientific` instances (`⟨literal, 0⟩`). `FieldOps` has an `OfScientific K` parent (priority 1100,
+  default = Mathlib's `NNRatCast.toOfScientific`, law `LawfulFieldOps.ofScientific_def`), so generic
+  code uses the type's own literals; at ℝ/ℂ it is Mathlib's definitionally (`norm_num`, `ring`,
+  `linarith` unaffected). New `FieldOps` instances keep the default unless the type has its own
+  literals; scalar instances set `ofScientific := OfScientific.ofScientific`.
 - **Core pitfall (upstream candidate):** in Lean v4.34.1 `Float.ofScientific` (float literals)
   and `Float.ofNat`/`Nat.toFloat` are implemented in Lean through `Float.Model`, about 100 ns per
   call, and a literal that specialisation substitutes into a loop is recomputed at every element

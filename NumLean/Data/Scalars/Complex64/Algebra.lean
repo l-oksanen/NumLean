@@ -199,6 +199,8 @@ instance : GroupOps Complex64 where
 instance : FieldOps Complex64 where
   nnqsmul q z := (q : Complex64) * z
   qsmul q z := (q : Complex64) * z
+  -- the type's own (fast) literals, not the `NNRatCast` default
+  ofScientific := OfScientific.ofScientific
 
 instance : RNorm Complex64 Float where
   rnorm := Complex64.abs

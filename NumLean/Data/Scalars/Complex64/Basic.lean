@@ -10,4 +10,11 @@ namespace NumLean
 structure Complex64 where
   (re im : Float64)
 
+/-- Decimal literals: the real part is the `Float64` literal (fast, see
+`NumLean.Data.Scalars.FastLiterals`), the imaginary part zero. This replaces Mathlib's
+`NNRatCast.toOfScientific` path (a `Rat` built with a gcd, then `Float.ofRat`), so it is not
+definitionally equal to it; NumLean proves nothing about `Complex64`. -/
+instance (priority := high) instOfScientificComplex64 : OfScientific Complex64 :=
+  ⟨fun m s e => ⟨OfScientific.ofScientific m s e, 0⟩⟩
+
 end NumLean

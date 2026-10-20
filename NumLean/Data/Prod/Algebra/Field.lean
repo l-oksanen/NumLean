@@ -14,6 +14,7 @@ instance {A B : Type _} [FieldOps A] [FieldOps B] : FieldOps (A × B) where
   ratCast q := ⟨Rat.cast q, Rat.cast q⟩
   nnqsmul q a := ⟨FieldOps.nnqsmul q a.1, FieldOps.nnqsmul q a.2⟩
   qsmul q a := ⟨FieldOps.qsmul q a.1, FieldOps.qsmul q a.2⟩
+  ofScientific m s e := ⟨OfScientific.ofScientific m s e, OfScientific.ofScientific m s e⟩
 
 end Algebra
 end Interfaces

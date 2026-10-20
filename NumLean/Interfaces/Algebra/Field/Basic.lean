@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Algebra.Field.Defs
+public import Mathlib.Algebra.Order.Ring.Unbundled.Rat
 public import NumLean.Interfaces.Algebra.Ring.Basic
 
 @[expose] public section
@@ -9,10 +10,20 @@ namespace NumLean
 namespace Interfaces
 namespace Algebra
 
+/-- Field operations. Decimal literals are a field (`OfScientific K` parent) so that generic code
+uses the type's own literals (for `Float` the fast ones of `NumLean.Data.Scalars.FastLiterals`)
+instead of Mathlib's `NNRatCast.toOfScientific`, which builds a `Rat` (with a gcd) and casts it. The
+default is Mathlib's instance itself, so at Mathlib fields (ℝ, ℂ) the two agree definitionally;
+`LawfulFieldOps.ofScientific_def` relates them in general. -/
 @[hierarchy_graph algebra_ops]
-class FieldOps (K : Type u) extends RingOps K, GroupOps K, NNRatCast K, RatCast K where
+class FieldOps (K : Type u) extends RingOps K, GroupOps K, NNRatCast K, RatCast K, OfScientific K where
   nnqsmul : ℚ≥0 → K → K
   qsmul : ℚ → K → K
+  ofScientific m s e := @OfScientific.ofScientific K NNRatCast.toOfScientific m s e
+
+-- above Mathlib's `NNRatCast.toOfScientific` (priority 1000), so that literals in generic code do
+-- not depend on the order of declarations
+attribute [instance 1100] FieldOps.toOfScientific
 
 instance [inst : FieldOps K] : SMul ℚ≥0 K := ⟨inst.nnqsmul⟩
 instance [inst : FieldOps K] : SMul ℚ K := ⟨inst.qsmul⟩
@@ -32,6 +43,10 @@ class LawfulFieldOps (K : Type u) [FieldOps K] : Prop extends LawfulRingOps K wh
   nnqsmul_def : ∀ (q : ℚ≥0) (a : K), FieldOps.nnqsmul q a = NNRat.cast q * a
   ratCast_def : ∀ q : ℚ, (Rat.cast q : K) = Int.cast q.num / Nat.cast q.den
   qsmul_def : ∀ (q : ℚ) (a : K), FieldOps.qsmul q a = Rat.cast q * a
+  /-- Decimal literals are the casts of their rationals (Mathlib's `NNRatCast.toOfScientific`). -/
+  ofScientific_def : ∀ (m : Nat) (s : Bool) (e : Nat),
+    (OfScientific.ofScientific m s e : K) = @OfScientific.ofScientific K NNRatCast.toOfScientific m s e := by
+    intros; rfl
 
 end Algebra
 end Interfaces

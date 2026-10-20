@@ -14,6 +14,7 @@ public import Tests.Complex64NativeKernels
 public import Tests.Float32ArrayEval
 public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures
+public import Tests.FastLiterals
 public import Tests.FloatLiterals
 public import Tests.FloatTensor
 public import Tests.FoldEmbedding
