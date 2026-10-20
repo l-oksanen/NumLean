@@ -278,6 +278,18 @@ it changes); the phase ends with `lake build NumLeanAll Tests` and the benchmark
     `ArrayType`, no `ArrayType` instance on `FloatArray`/`Float64Vector`/`Complex64Vector`, no
     compatibility aliases. Old code is ported or deleted, never bridged.
 
+`NumLean/Experimental/` is removed (owner, 2026-10-20: maintaining it slows the refactor down;
+kept on branch `archive/experimental`, commit `6c1677f`), with `NumLeanExperimental.lean` and the
+tests that only exercised it (C compiler, KernelExpr, HList/HVector, BTuple, DyadicInterval). Further
+readings (owner, 2026-10-20): `Int32Array`/`Int64Array`/`USizeArray` (`Data/ScalarArrays.lean`) stay
+(not on the removal list); of `c/scalar_arrays.c` only the Float/Float32 functions go; the unused
+`c/float_array_tensor_ops.c` (with its `_test.c`) and the empty `c/float32_array.c` are deleted, not
+ported; benchmarks may keep core `FloatArray` as their comparison baseline.
+`ForAllBenchmark` and `FloatArrayTensorBenchmark` were already broken before this phase (stale
+names from an earlier rename: `TensorIndex`, `Shape`, `HTuple.Range.valid_zero_shape_iff_inBounds`;
+they are not in the workflow's build targets); this phase fixes or ports them, since the exit
+criterion requires every benchmark executable to build.
+
 Use the in-place and uninitialised operations of `NumLean/Data/Buffer/InPlace.lean` (Phase 1
 notes) for tensor construction and element-wise ops: never zero-fill and then overwrite, never build
 by `push` where the size is known. Float constants in kernels are run-time arguments (core pitfall
@@ -315,7 +327,8 @@ Work in dependency order (suggested; the planner refines it):
 9. Tests updated: every test module that used the removed types runs on the new storage.
 
 Exit criterion: `lake build NumLeanAll Tests` and every benchmark executable build; tests pass;
-no `FloatArray`, `VectorType` or per-scalar vector type left outside the `unsafe` views; no
+no `FloatArray`, `VectorType` or per-scalar vector type left outside the `unsafe` views and the
+benchmark baselines; no
 transitional code (rule 10); benchmark numbers recorded, none more than 5% slower.
 
 ## Phase 3: Documentation, audit, downstream and upstream notes

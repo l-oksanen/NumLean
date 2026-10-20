@@ -32,8 +32,6 @@ target libNumLeanNative pkg : Dynlib := do
 
 lean_lib NumLean where
 
-lean_lib NumLeanExperimental where
-
 @[default_target]
 lean_lib NumLeanAll where
 
@@ -94,14 +92,10 @@ lean_lib Tests.TensorIndexIteratorCompiler where
 
 lean_lib Tests.HTupleRangeIterators where
 
-lean_lib Tests.HVector where
-
 lean_lib Tests.VectorRangeIterators where
 
 lean_lib Tests.TupleOrderNotation where
 
 lean_lib Tests.ForAllNotation where
-
-lean_lib Tests.CCompiler where
 
 lean_lib Tests where
