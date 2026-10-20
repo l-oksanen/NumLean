@@ -7,6 +7,7 @@ public import Tests.BTupleFold
 public import Tests.Bucket
 public import Tests.ByteRepr
 public import Tests.BucketScatter
+public import Tests.Buffer
 public import Tests.CCompiler
 public import Tests.CCompilerIRSemantics
 public import Tests.ComplexFunctions
@@ -78,4 +79,5 @@ def main : IO Unit := do
   NumLean.Tests.Lookup.run
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run
+  NumLean.Tests.Buffer.run
   IO.println "tests done!"
