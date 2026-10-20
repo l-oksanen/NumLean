@@ -377,42 +377,6 @@ lemmas, and the `*_eq` reads. The only instance so far is `Array K` (`toArray = 
 `uget`/`uset` are `Array.uget`/`Array.uset`); `Buffer K` follows. Axioms of the main lemmas:
 `propext`, `Quot.sound` (the `Array` instance and `flatten_block_index` also `Classical.choice`).
 
-**`Buffer.ofFnBlocks m w f`** (`NumLean/Data/Buffer/InPlace.lean`, step s4): the `Buffer`
-implementation of `ArrayType.ofFnBlocks`, with `ofFnBlocksInPlace (xs : Buffer (Uninitialized n))
-f (h : xs.size = m * w)` (fills the memory of `xs` when exclusive, like `ofFnInPlace`).
-The logical definition is a verified nested loop over the bytes: `ofFnBlocks.loop` over blocks
-(`USize` block index `i` and first element `k = i * w`, stopping at `k < m * w`, so `w = 0`
-or `m = 0` never enters the loop and `w.toUSize` is only used when `w ≤ m * w`) with
-`let fi := f i` before `ofFnBlocks.inner`, which writes `fi j` at element `k + j` with
-`uwriteElem`. Spec fallback `ofArray (Array.ofFn (flatten f))` only for `m * w ≥ USize.size`;
-`ofFnBlocksBytes_congr` justifies the `unsafe` body (`Bytes.unshareUninit`, loop called directly).
-Laws: `size_ofFnBlocks`, `get_ofFnBlocks` (at `i * w + j`), `toArray_ofFnBlocks`
-(`= Array.ofFn (ArrayType.flatten f)`), and the same for `ofFnBlocksInPlace`. Axioms: `propext`,
-`Classical.choice`, `Quot.sound`.
-
-C check (2026-10-20, `lake env lean -c` on a scratch file outside the repo, `Buffer Float`,
-`w = 2` and `w = 3`). Outer and inner loops are both `goto` loops. Per block there is one
-`lean_usize_add` for `i` and one for `k`. Per element there is `j + 1`, `base + j`, `<< 3` and the
-inline `memcpy` write. There is no boxing, no `lean_apply_*` and no allocation per element, and
-nothing else happens per element when `f` ignores its indices (`fun _ _ => a`). The inner loop is
-specialised twice: its first iteration is peeled into a non-looping copy, an artefact of the
-specialiser. The setup is `lean_nat_mul` twice for the byte count, `lean_usize_of_nat`, the
-uninitialised allocation and `unshareUninit`. The loops also pass the irrelevant `Nat` arguments
-`n` and `w` through without using them.
-
-Two costs remain, and they come from the interface `f : Fin m → Fin w → K`, not from the loop:
-- A body that uses `j.val` pays `lean_usize_to_nat` once per element. A test such as
-  `j.val = 0` adds an inline `lean_nat_dec_eq`. Both act on scalars: no call, no allocation.
-- **The per-block hoist does not survive compilation.** The LCNF `simp` pass eta-expands every
-  local function whose type has more arrows than parameters. So the caller's
-  `fun i => let s := e i; fun j => …` becomes `fun i j => let s := e i; …` before the loop is
-  specialised, and `e i` runs once per element: with `e` an expensive function there is one call
-  of `e` per element inside the inner loop. The `let fi := f i` in the loop cannot prevent
-  this. A two-stage form, `f : Fin m → α` for the block value and `g : α → Fin w → K` for the
-  components, does keep one evaluation per block. In a scratch test the block value is computed
-  in the outer loop and passed unboxed (`double`) to the specialised inner loop. Changing the
-  `ArrayType.ofFnBlocks` signature is left to the owner (decision raised in s4).
-
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
