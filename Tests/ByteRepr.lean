@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Interfaces.ByteRepr
+public import NumLean.Data.ByteRepr.Native
+public meta import NumLean.Data.ByteRepr.Native
 
 @[expose] public section
 
@@ -44,5 +46,217 @@ example (bs : ByteArray) (x : Uninitialized 3 × Uninitialized 8)
 example (bs : ByteArray) (i : USize) (h : i.toNat * 3 + 3 ≤ bs.size) :
     ByteRepr.uread (X := Uninitialized 3) bs i h = ByteRepr.read bs (i.toNat * 3) h :=
   ByteRepr.uread_eq
+
+/-! ### Native scalar access (`NumLean/Data/ByteRepr/Native.lean`)
+
+Write then read at an unaligned offset, compared bit for bit (`toBits` for floats), and the native
+memcpy against the logical little-endian codec `readLE`/`writeLE`. -/
+
+open NumLean.Bytes
+
+/-- 32 zero bytes. -/
+def zeros : ByteArray := ⟨Array.replicate 32 0⟩
+
+/-- 32 bytes without structure. -/
+def noise : ByteArray := ⟨(Array.range 32).map fun i => (i * 37 + 11).toUInt8⟩
+
+/-- Write `x` at `off`, read it back, as bits. -/
+def rtUInt16 (bs : ByteArray) (off : Nat) (x : UInt16) : Option UInt16 :=
+  if h : off + 2 ≤ bs.size then
+    some (readUInt16 (writeUInt16 bs off x h) off (by simpa using h))
+  else none
+
+/-- Same through the element-indexed functions at index `i`. -/
+def urtUInt16 (bs : ByteArray) (i : USize) (x : UInt16) : Option UInt16 :=
+  if h : i.toNat * 2 + 2 ≤ bs.size then
+    some (ureadUInt16 (uwriteUInt16 bs i x h) i (by simpa using h))
+  else none
+
+/-- The native read agrees with the logical codec. -/
+def agreeReadUInt16 (bs : ByteArray) (off : Nat) : Bool :=
+  if h : off + 2 ≤ bs.size then
+    readUInt16 bs off h == UInt16.ofNat (readLE bs off 2 h)
+  else false
+
+/-- The native write agrees with the logical codec. -/
+def agreeWriteUInt16 (bs : ByteArray) (off : Nat) (x : UInt16) : Bool :=
+  if h : off + 2 ≤ bs.size then
+    (writeUInt16 bs off x h).data == (writeLE bs off 2 (x.toNat) h).data
+  else false
+
+/-- Write `x` at `off`, read it back, as bits. -/
+def rtUInt32 (bs : ByteArray) (off : Nat) (x : UInt32) : Option UInt32 :=
+  if h : off + 4 ≤ bs.size then
+    some (readUInt32 (writeUInt32 bs off x h) off (by simpa using h))
+  else none
+
+/-- Same through the element-indexed functions at index `i`. -/
+def urtUInt32 (bs : ByteArray) (i : USize) (x : UInt32) : Option UInt32 :=
+  if h : i.toNat * 4 + 4 ≤ bs.size then
+    some (ureadUInt32 (uwriteUInt32 bs i x h) i (by simpa using h))
+  else none
+
+/-- The native read agrees with the logical codec. -/
+def agreeReadUInt32 (bs : ByteArray) (off : Nat) : Bool :=
+  if h : off + 4 ≤ bs.size then
+    readUInt32 bs off h == UInt32.ofNat (readLE bs off 4 h)
+  else false
+
+/-- The native write agrees with the logical codec. -/
+def agreeWriteUInt32 (bs : ByteArray) (off : Nat) (x : UInt32) : Bool :=
+  if h : off + 4 ≤ bs.size then
+    (writeUInt32 bs off x h).data == (writeLE bs off 4 (x.toNat) h).data
+  else false
+
+/-- Write `x` at `off`, read it back, as bits. -/
+def rtUInt64 (bs : ByteArray) (off : Nat) (x : UInt64) : Option UInt64 :=
+  if h : off + 8 ≤ bs.size then
+    some (readUInt64 (writeUInt64 bs off x h) off (by simpa using h))
+  else none
+
+/-- Same through the element-indexed functions at index `i`. -/
+def urtUInt64 (bs : ByteArray) (i : USize) (x : UInt64) : Option UInt64 :=
+  if h : i.toNat * 8 + 8 ≤ bs.size then
+    some (ureadUInt64 (uwriteUInt64 bs i x h) i (by simpa using h))
+  else none
+
+/-- The native read agrees with the logical codec. -/
+def agreeReadUInt64 (bs : ByteArray) (off : Nat) : Bool :=
+  if h : off + 8 ≤ bs.size then
+    readUInt64 bs off h == UInt64.ofNat (readLE bs off 8 h)
+  else false
+
+/-- The native write agrees with the logical codec. -/
+def agreeWriteUInt64 (bs : ByteArray) (off : Nat) (x : UInt64) : Bool :=
+  if h : off + 8 ≤ bs.size then
+    (writeUInt64 bs off x h).data == (writeLE bs off 8 (x.toNat) h).data
+  else false
+
+/-- Write `x` at `off`, read it back, as bits. -/
+def rtFloat32 (bs : ByteArray) (off : Nat) (x : Float32) : Option UInt32 :=
+  if h : off + 4 ≤ bs.size then
+    some ((readFloat32 (writeFloat32 bs off x h) off (by simpa using h)).toBits)
+  else none
+
+/-- Same through the element-indexed functions at index `i`. -/
+def urtFloat32 (bs : ByteArray) (i : USize) (x : Float32) : Option UInt32 :=
+  if h : i.toNat * 4 + 4 ≤ bs.size then
+    some ((ureadFloat32 (uwriteFloat32 bs i x h) i (by simpa using h)).toBits)
+  else none
+
+/-- The native read agrees with the logical codec. -/
+def agreeReadFloat32 (bs : ByteArray) (off : Nat) : Bool :=
+  if h : off + 4 ≤ bs.size then
+    (readFloat32 bs off h).toBits == UInt32.ofNat (readLE bs off 4 h)
+  else false
+
+/-- The native write agrees with the logical codec. -/
+def agreeWriteFloat32 (bs : ByteArray) (off : Nat) (x : Float32) : Bool :=
+  if h : off + 4 ≤ bs.size then
+    (writeFloat32 bs off x h).data == (writeLE bs off 4 (x.toBits.toNat) h).data
+  else false
+
+/-- Write `x` at `off`, read it back, as bits. -/
+def rtFloat (bs : ByteArray) (off : Nat) (x : Float) : Option UInt64 :=
+  if h : off + 8 ≤ bs.size then
+    some ((readFloat (writeFloat bs off x h) off (by simpa using h)).toBits)
+  else none
+
+/-- Same through the element-indexed functions at index `i`. -/
+def urtFloat (bs : ByteArray) (i : USize) (x : Float) : Option UInt64 :=
+  if h : i.toNat * 8 + 8 ≤ bs.size then
+    some ((ureadFloat (uwriteFloat bs i x h) i (by simpa using h)).toBits)
+  else none
+
+/-- The native read agrees with the logical codec. -/
+def agreeReadFloat (bs : ByteArray) (off : Nat) : Bool :=
+  if h : off + 8 ≤ bs.size then
+    (readFloat bs off h).toBits == UInt64.ofNat (readLE bs off 8 h)
+  else false
+
+/-- The native write agrees with the logical codec. -/
+def agreeWriteFloat (bs : ByteArray) (off : Nat) (x : Float) : Bool :=
+  if h : off + 8 ≤ bs.size then
+    (writeFloat bs off x h).data == (writeLE bs off 8 (x.toBits.toNat) h).data
+  else false
+
+#guard rtUInt16 zeros 3 0xBEEF == some 0xBEEF
+#guard rtUInt32 zeros 3 0xDEADBEEF == some 0xDEADBEEF
+#guard rtUInt64 zeros 3 0x0123456789ABCDEF == some 0x0123456789ABCDEF
+#guard urtUInt16 zeros 5 0xBEEF == some 0xBEEF
+#guard urtUInt32 zeros 5 0xDEADBEEF == some 0xDEADBEEF
+#guard urtUInt64 zeros 3 0x0123456789ABCDEF == some 0x0123456789ABCDEF
+#guard rtUInt32 zeros 28 1 == some 1
+#guard rtUInt32 zeros 29 1 == none
+
+-- `Float`: ordinary values, `-0`, `+∞`, `NaN`
+#guard rtFloat zeros 3 1.5 == some (1.5 : Float).toBits
+#guard rtFloat zeros 3 (-0.0) == some 0x8000000000000000
+#guard rtFloat zeros 3 0.0 == some 0
+#guard rtFloat zeros 3 (1.0 / 0.0) == some 0x7FF0000000000000
+#guard rtFloat zeros 3 (-1.0 / 0.0) == some 0xFFF0000000000000
+#guard urtFloat zeros 1 (-0.0) == some 0x8000000000000000
+#guard match rtFloat zeros 3 (0.0 / 0.0) with
+  | some b => (Float.ofBits b).isNaN
+  | none => false
+#guard match urtFloat zeros 3 (0.0 / 0.0) with
+  | some b => (Float.ofBits b).isNaN
+  | none => false
+
+-- `Float32`
+#guard rtFloat32 zeros 3 1.5 == some (1.5 : Float32).toBits
+#guard rtFloat32 zeros 3 (-0.0) == some 0x80000000
+#guard rtFloat32 zeros 3 (1.0 / 0.0) == some 0x7F800000
+#guard urtFloat32 zeros 7 (-0.0) == some 0x80000000
+#guard match rtFloat32 zeros 3 (0.0 / 0.0) with
+  | some b => (Float32.ofBits b).isNaN
+  | none => false
+
+-- native access agrees with the logical codec
+#guard (List.range 31).all (agreeReadUInt16 noise)
+#guard (List.range 29).all (agreeReadUInt32 noise)
+#guard (List.range 25).all (agreeReadUInt64 noise)
+#guard (List.range 29).all (agreeReadFloat32 noise)
+#guard (List.range 25).all (agreeReadFloat noise)
+#guard (List.range 31).all fun off => agreeWriteUInt16 noise off 0xA1B2
+#guard (List.range 29).all fun off => agreeWriteUInt32 noise off 0xA1B2C3D4
+#guard (List.range 25).all fun off => agreeWriteUInt64 noise off 0xA1B2C3D4E5F60718
+#guard (List.range 29).all fun off => agreeWriteFloat32 noise off (-2.5)
+#guard (List.range 25).all fun off => agreeWriteFloat noise off 3.25
+
+-- byte order is little endian
+#guard readUInt32 ⟨#[1, 0, 0, 0]⟩ 0 (by decide) == 1
+#guard readUInt32 ⟨#[0, 0, 0, 1]⟩ 0 (by decide) == 0x01000000
+#guard readUInt16 ⟨#[0xAA, 0x01, 0x02]⟩ 1 (by decide) == 0x0201
+#guard (writeUInt32 ⟨#[0, 0, 0, 0, 0]⟩ 1 0x04030201 (by decide)).data == #[0, 1, 2, 3, 4]
+#guard (writeUInt64 ⟨Array.replicate 8 0⟩ 0 0x0807060504030201 (by decide)).data
+  == #[1, 2, 3, 4, 5, 6, 7, 8]
+
+-- `uread` after `uwrite` at two element indices
+def uTwo (bs : ByteArray) (i j : USize) : Option (UInt32 × UInt32) :=
+  if h : i.toNat * 4 + 4 ≤ bs.size ∧ j.toNat * 4 + 4 ≤ bs.size then
+    let b := uwriteUInt32 (uwriteUInt32 bs i 7 h.1) j 9 (by rw [size_uwriteUInt32]; exact h.2)
+    have hb : b.size = bs.size := by
+      simp only [b, size_uwriteUInt32]
+    some (ureadUInt32 b i (by rw [hb]; exact h.1), ureadUInt32 b j (by rw [hb]; exact h.2))
+  else none
+
+#guard uTwo zeros 1 2 == some (7, 9)
+#guard uTwo zeros 3 3 == some (9, 9)
+#guard uTwo zeros 7 8 == none
+
+-- copy-on-write: writing into an array that is still used afterwards leaves the original intact
+def cowTest (bs : ByteArray) : Option (Bool × Bool × Bool) :=
+  if h : 3 + 4 ≤ bs.size then
+    let b := writeUInt32 bs 3 0xDEADBEEF h
+    if h' : (0 : USize).toNat * 8 + 8 ≤ bs.size then
+      let c := uwriteUInt64 bs 0 0x0102030405060708 h'
+      some (bs.data == zeros.data, b.data != bs.data, c.data != bs.data)
+    else none
+  else none
+
+#guard cowTest zeros == some (true, true, true)
+-- a fresh (exclusive) array is updated in place and still holds the right contents
+#guard rtUInt32 ⟨Array.replicate 32 0⟩ 3 0xDEADBEEF == some 0xDEADBEEF
 
 end NumLean.Tests.ByteRepr

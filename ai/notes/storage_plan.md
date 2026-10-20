@@ -122,6 +122,14 @@ Settled in Phase 1:
   `max aX aY`, size padded to it (`ByteRepr.prodSize`). `X × Y × Z = X × (Y × Z)` is a nested
   struct, so `Float × Int8 × Int8` is 16 bytes with the inner pair of size 2.
   `roundUp a b = a + (b - a % b) % b` so that `roundUp a 0 = a`.
+- The inline-C scalar access lives in `NumLean/Data/ByteRepr/Native.lean`, which imports only `Init`
+  and is a `lean_lib ... where precompileModules := true` (a precompiled module may not import a
+  `NumLean` module: Lake cycle through `NumLean:shared`). Its `___boxed` wrappers are what the
+  interpreter calls in `#eval`/`#guard`. Per `T` in `UInt16/32/64`, `Float32`, `Float` there are
+  `readT`/`writeT` (byte offset `Nat`, `lean_unbox`) and `ureadT`/`uwriteT` (`USize` element index),
+  with logical bodies from the little-endian codec `readLE`/`writeLE`, so `uread_eq`/`uwrite_eq` are
+  `rfl`; `size_writeT`/`size_uwriteT` are proved. `UInt8` uses core's `ByteArray` access; `Int*`
+  reuse the unsigned functions.
 - Padding is never written or read; `Uninitialized k` (`ByteRepr (Uninitialized k) k`, align 1)
   models it.
 

@@ -49,6 +49,9 @@ lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
   precompileModules := true
 
+lean_lib NumLean.Data.ByteRepr.Native where
+  precompileModules := true
+
 lean_exe floatArrayTensorBenchmark where
   root := `Benchmarks.FloatArrayTensorBenchmark
   supportInterpreter := true
