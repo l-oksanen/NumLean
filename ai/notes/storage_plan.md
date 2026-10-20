@@ -670,6 +670,23 @@ allocation per element (the `Nat` axis tests and the range object are per axis p
 `TensorRingOps`, calling `TensorScatterAddOps.tensorScatterAdd` directly at a concrete storage does not
 elaborate (the `[Add K]` binder of the method is not filled in); call it under instance binders.
 
+**Views** (step s16; `NumLean/Data/Tensor/View.lean`; `SliceNotation.lean` elaborates unchanged).
+`View`, `InjectiveView`, `BijectiveView` take `[ArrayType Ks K]`. The data movement and arithmetic
+(`InjectiveView.set`/`fill`/`+`/`-`/`neg`/`•`, `View.dot`/`sum`, `vecMatMulAdd`/`matVecMulAdd`/
+`matMulAdd`) run the scalar kernels (`TensorType.copySlice`, `TensorRingOps.*`) on `Tensor.flat` of
+the data with the `nX`-expanded linearised layouts as before, and rebuild the tensor with
+`Tensor.ofFlat` (no copy); the section variables need `[HasDefaultFlatRepr R Rs]` for the scalar
+type. `fill` builds its source with `(Tensor.replicate x).flat`; `vecMatMul`/`matVecMul`/`matMul`
+start from `Tensor.ofFlat (Tensor.replicate 0)` (the zero accumulator is the gemv/gemm input, one
+write per element). **`View.extract`** no longer does `replicate default` + `copySlice`: it is one
+`Tensor.ofFn` over the flat components, each read from `x.data.flat` through the linearised layout
+at the multi-index of the flat position (`fromFin`, `Layout` evaluation), then `Tensor.ofFlat`. So
+nothing is filled and overwritten and `extract` needs no `[Inhabited]`/`[TensorType]`; the price is
+the layout evaluation (div/mod per axis) per element instead of the strided `USize` loop of
+`copySlice`. A fast version would need a gather-by-layout constructor in `TensorType` (new method
+and law); not added. Checked on `Buffer Float` (temporary test, removed): identity and transposed
+views extract to the expected flat contents.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
