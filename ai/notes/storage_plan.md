@@ -470,6 +470,34 @@ outside the repo with a local `instance : HasDefaultFlatRepr Float (Buffer Float
   then the same inline memcpy read/write; the only `lean_nat_*` are the `Nat` loop counter's own
   `lean_nat_dec_lt`/`lean_nat_add`. A kernel that wants no `Nat` at all uses `uget`/`uset`.
 
+**`TensorType Ks`** (`NumLean/Interfaces/TensorType.lean`, step s9). `class TensorType (Ks : Type)
+{K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]`; the last binder makes `Tensor K (Fin n)`
+(`K^[n]`) live in `Ks`. Methods take and return `Tensor K (Fin n)`, so sizes stay in the signatures:
+- `copyGather {m n width} (src : Tensor K (Fin (n * width))) (srcMap : Tensor.LookupMap m n) :
+  Tensor K (Fin (m * width))`: **no destination argument** (the spec ignored it); the output is
+  allocated without a fill. `Vector.copyGather src map` (`NumLean/Data/Vector/TensorType/CopyGather.lean`)
+  and `Vector.getElem_copyGather` lost their `dst` too; the `VectorType.copyGather*` loops are deleted.
+- `copySlice src srcMap dst dstMap hdst`, `copySliceSelf data srcMap dstMap hdst h`,
+  `swapSliceSelf data map map' hmap hmap' h`: same layout arguments as before.
+- Laws against the `Vector` specs through `Tensor.toVector`: `toVector_copyGather :
+  (copyGather src srcMap).toVector = Vector.copyGather src.toVector srcMap`, and
+  `toVector_copySlice/_copySliceSelf/_swapSliceSelf` the same way.
+- Derived `@[simp]` read lemmas on `Nat` indices `xs[idx]'h` (through `UntypedIndex (Fin n) Nat`):
+  `TensorType.getElem_copyGather` (at `block * width + component`), `getElem_copySlice`,
+  `getElem_copySliceSelf`, `getElem_swapSliceSelf` (replacing the `VectorType.get` forms
+  `get_*`). Helper in `Tensor/Basic.lean`: `Tensor.getElem_nat_eq_getElem_toVector`.
+- The `TensorType (Vector α)` instance is deleted.
+
+Generic instance (`NumLean/Data/ArrayType/TensorType.lean`): `instance [ArrayType Ks K]
+[HasDefaultFlatRepr K Ks] : TensorType Ks`, lawful for every storage (`Buffer Float` included).
+`ArrayType.copyGather` is `ArrayType.ofFnBlocks m width srcMap.get (fun b j => ArrayType.get
+src.data (b * width + j) _)` (block value = source block, no fill); `ArrayType.copySlice`,
+`copySliceSelf` and `swapSliceSelf` are logically the `Vector` `for_all` specs run through
+`Tensor.toVector`/`Tensor.ofVector`, so their laws are `Tensor.toVector_ofVector`. Helper
+`Tensor.getElem_eq_arrayType_get` (entry `i` of a scalar tensor is `ArrayType.get data i`). The
+`USize` implementations (`implemented_by`) are the next step. Axioms of the laws: `propext`,
+`Classical.choice`, `Quot.sound`.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`

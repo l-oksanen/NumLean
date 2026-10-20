@@ -251,6 +251,11 @@ theorem ofVector_toVector (xs : Tensor X I) : ofVector (toVector xs) = xs := by
 theorem toVector_injective : Function.Injective (toVector (X := X) (I := I)) := fun a b h => by
   rw [← ofVector_toVector a, ← ofVector_toVector b, h]
 
+/-- A `Nat` index into a tensor over `Fin n` reads the specification vector. -/
+theorem getElem_nat_eq_getElem_toVector {n : Nat} (xs : Tensor X (Fin n)) (idx : Nat) (hidx : idx < n) :
+    xs[idx]'hidx = xs.toVector[idx] := by
+  rw [getElem_toVector]; rfl
+
 /-! ### Flat views and flat access
 
 The scalar components of a tensor are a tensor of scalars: `flat` and `ofFlat` reinterpret the same

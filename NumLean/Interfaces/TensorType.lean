@@ -1,61 +1,62 @@
 module
 
+public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Vector.TensorType
 public import NumLean.Data.Vector.TensorType.CopyGather
-public import NumLean.Interfaces.VectorType.Basic
 
 @[expose] public section
 
 namespace NumLean
 
-open VectorType Tensor in
-/-- `Ks` supports tensor operations that move data around like copying or swapping tensor shaped
-slices of the memory buffer `xs : Ks n`.
+open Tensor in
+/-- Tensors of scalars `Tensor K (Fin n)` stored in `Ks` support operations that move data around,
+like copying or swapping tensor shaped slices.
+
+The operations take and return `Tensor K (Fin n)`, so the sizes stay in the signatures; the laws
+are stated against the `Vector` specifications through `Tensor.toVector`.
 
 For algebraic operations please see classes in `NumLean/Interfaces/TensorAlgebra/*` -/
-class TensorType (Ks : Nat → Type) {K : Type} [VectorType Ks K] where
+class TensorType (Ks : Type) {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] where
 
-  /-- Copy contiguous element blocks selected from a packed, possibly non-affine source map. -/
+  /-- Copy contiguous element blocks selected from a packed, possibly non-affine source map.
+  Block `i` of the result is block `srcMap.get i` of `src`; the result is allocated without a
+  fill. -/
   copyGather {m n width : Nat}
-    (src : Ks (n * width)) (srcMap : Tensor.LookupMap m n)
-    (dst : Ks (m * width)) : Ks (m * width)
+    (src : Tensor K (Fin (n * width))) (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width))
   toVector_copyGather {m n width : Nat}
-    (src : Ks (n * width)) (srcMap : Tensor.LookupMap m n)
-    (dst : Ks (m * width)) :
-    toVector (copyGather src srcMap dst) = Vector.copyGather (toVector src) srcMap (toVector dst)
+    (src : Tensor K (Fin (n * width))) (srcMap : Tensor.LookupMap m n) :
+    (copyGather src srcMap).toVector = Vector.copyGather src.toVector srcMap
 
   /-- Copy slice of `src` and copy it to a slice of `dst`.
 
   It is required that the source and destination locations are disjoint such that this can be
   executed in parallel without causing data races. -/
   copySlice {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Ks n) (srcMap : Layout shape h(n))
-    (dst : Ks m) (dstMap : Layout shape h(m))
-    (hdst : dstMap.Injective) : Ks m
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
+    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
+    (hdst : dstMap.Injective) : Tensor K (Fin m)
   toVector_copySlice {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Ks n) (srcMap : Layout shape h(n))
-    (dst : Ks m) (dstMap : Layout shape h(m))
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
+    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
     (hdst : dstMap.Injective) :
-    toVector (copySlice src srcMap dst dstMap hdst)
+    (copySlice src srcMap dst dstMap hdst).toVector
     =
-    Vector.copySlice (toVector src) srcMap
-                     (toVector dst) dstMap hdst
+    Vector.copySlice src.toVector srcMap dst.toVector dstMap hdst
 
   /-- Copy slice of `data` and copy it back to `data` somewhere else.
 
   It is required that the source and destination locations are disjoint such that this can be
   executed in parallel without causing data races. -/
   copySliceSelf {n : Nat} {r : Rank} {shape : Shape r}
-    (data : Ks n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
-    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) : Ks n
-  toVector_copySliceSelf {m n : Nat} {r : Rank} {shape : Shape r}
-    (data : Ks n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+    (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n)
+  toVector_copySliceSelf {n : Nat} {r : Rank} {shape : Shape r}
+    (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) :
-    toVector (copySliceSelf data srcMap dstMap hdst h)
+    (copySliceSelf data srcMap dstMap hdst h).toVector
     =
-    Vector.copySliceSelf (toVector data) srcMap dstMap hdst h
-
+    Vector.copySliceSelf data.toVector srcMap dstMap hdst h
 
   -- right now we don't have a good infrastracture to reason about it easily so we postpone
   -- requiring it for now
@@ -66,125 +67,89 @@ class TensorType (Ks : Nat → Type) {K : Type} [VectorType Ks K] where
 
   /-- Swap two slices in `data`. -/
   swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
-    (data : Ks n) (map : Layout shape h(n)) (map' : Layout shape h(n))
-    (hmap : map.Injective) (hmap' : map'.Injective) (h : Disjoint map.range map'.range) : Ks n
-  toVector_swapSliceSelf {m n : Nat} {r : Rank} {shape : Shape r}
-    (data : Ks n) (map : Layout shape h(n)) (map' : Layout shape h(n))
+    (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
     (hmap : map.Injective) (hmap' : map'.Injective) (h : Disjoint map.range map'.range) :
-    toVector (swapSliceSelf data map map' hmap hmap' h)
+    Tensor K (Fin n)
+  toVector_swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
+    (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
+    (hmap : map.Injective) (hmap' : map'.Injective) (h : Disjoint map.range map'.range) :
+    (swapSliceSelf data map map' hmap hmap' h).toVector
     =
-    Vector.swapSliceSelf (toVector data) map map' hmap hmap' h
-
-
-instance {α} : TensorType (Vector α) where
-  copyGather := Vector.copyGather
-  toVector_copyGather := by intros; rfl
-  copySlice := Vector.copySlice
-  toVector_copySlice := by intros; rfl
-  copySliceSelf := Vector.copySliceSelf
-  toVector_copySliceSelf := by intros; rfl
-  swapSliceSelf := Vector.swapSliceSelf
-  toVector_swapSliceSelf := by intros; rfl
+    Vector.swapSliceSelf data.toVector map map' hmap hmap' h
 
 namespace TensorType
 
-open Classical Tensor VectorType
+open Classical Tensor
 
-variable {Ks : Nat → Type} {K : Type} [v : VectorType Ks K] [TensorType Ks (K:=K)]
+variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [TensorType Ks]
 variable {r : Rank}
 
 @[simp]
-theorem get_copyGather {m n width : Nat}
-    (src : Ks (n * width)) (srcMap : Tensor.LookupMap m n)
-    (dst : Ks (m * width)) (block : Fin m) (component : Fin width) :
-    VectorType.get (TensorType.copyGather (Ks:=Ks) (K:=K) src srcMap dst)
-      (block.1 * width + component.1) (blockComponent_lt block.2 component.2)
+theorem getElem_copyGather {m n width : Nat}
+    (src : Tensor K (Fin (n * width))) (srcMap : Tensor.LookupMap m n)
+    (block : Fin m) (component : Fin width) :
+    (copyGather src srcMap)[block.1 * width + component.1]'(blockComponent_lt block.2 component.2)
     =
-    VectorType.get src (srcMap.get block * width + component.1)
-      (blockComponent_lt (srcMap.get block).2 component.2) := by
-  rw [VectorType.get_spec, TensorType.toVector_copyGather, Vector.getElem_copyGather,
-    VectorType.get_spec]
+    src[(srcMap.get block).1 * width + component.1]'(blockComponent_lt (srcMap.get block).2
+      component.2) := by
+  rw [getElem_nat_eq_getElem_toVector, toVector_copyGather, Vector.getElem_copyGather,
+    getElem_nat_eq_getElem_toVector]
 
 @[simp]
-theorem get_copySlice {m n : Nat} {shape : Shape r}
-    (src : Ks n) (srcMap : Layout shape h(n))
-    (dst : Ks m) (dstMap : Layout shape h(m))
+theorem getElem_copySlice {m n : Nat} {shape : Shape r}
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
+    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
     (hdst : dstMap.Injective) (idx : Nat) (hidx : idx < m) :
-    VectorType.get (TensorType.copySlice (Ks:=Ks) (K:=K) src srcMap dst dstMap hdst) idx hidx
+    (copySlice src srcMap dst dstMap hdst)[idx]'hidx
     =
     if hi : idx ∈ dstMap.rangeNat then
-      VectorType.get src (srcMap (dstMap.rangeNatInv idx hi)) (by
+      src[(srcMap (dstMap.rangeNatInv idx hi) : Nat)]'(by
         simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv idx hi).val
           (dstMap.rangeNatInv idx hi).isLt)
     else
-      VectorType.get dst idx hidx := by
-  rw [VectorType.get_spec, TensorType.toVector_copySlice]
-  simpa only [VectorType.get_spec] using
-    (Vector.getElem_copySlice (src := toVector src) (srcMap := srcMap)
-      (dst := toVector dst) (dstMap := dstMap) (h := hdst) idx hidx)
+      dst[idx]'hidx := by
+  rw [getElem_nat_eq_getElem_toVector, toVector_copySlice, Vector.getElem_copySlice]
+  split <;> rw [getElem_nat_eq_getElem_toVector]
 
 @[simp]
-theorem get_copySliceSelf {n : Nat} {shape : Shape r}
-    (data : Ks n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+theorem getElem_copySliceSelf {n : Nat} {shape : Shape r}
+    (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
     (idx : Nat) (hidx : idx < n) :
-    VectorType.get (self:=v)
-      (TensorType.copySliceSelf (Ks:=Ks) (K:=K) data srcMap dstMap hdst h) idx hidx
+    (copySliceSelf data srcMap dstMap hdst h)[idx]'hidx
     =
     if hi : idx ∈ dstMap.rangeNat then
-      VectorType.get (self:=v) data (srcMap (dstMap.rangeNatInv idx hi)) (by
+      data[(srcMap (dstMap.rangeNatInv idx hi) : Nat)]'(by
         simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv idx hi).val
           (dstMap.rangeNatInv idx hi).isLt)
     else
-      VectorType.get (self:=v) data idx hidx := by
-  conv_lhs =>
-    rw [@VectorType.get_spec Ks K v n
-      (TensorType.copySliceSelf (Ks:=Ks) (K:=K) data srcMap dstMap hdst h) idx hidx]
-  rw [TensorType.toVector_copySliceSelf]
-  convert (Vector.getElem_copySliceSelf (α := K) (m := n) (n := n) (r := r) (shape := shape)
-    (data := toVector data) (srcMap := srcMap)
-    (dstMap := dstMap) (hdst := hdst) (h := h) idx hidx) using 1
-  · by_cases hi : idx ∈ dstMap.rangeNat
-    · rw [dite_eq_left hi, dite_eq_left hi]
-      exact VectorType.get_spec data (srcMap (dstMap.rangeNatInv idx hi)) _
-    · rw [dite_eq_right hi, dite_eq_right hi]
-      exact VectorType.get_spec data idx hidx
-  · get_elem_tactic
+      data[idx]'hidx := by
+  rw [getElem_nat_eq_getElem_toVector, toVector_copySliceSelf,
+    Vector.getElem_copySliceSelf (m := n)]
+  split <;> rw [getElem_nat_eq_getElem_toVector]
 
 @[simp]
-theorem get_swapSliceSelf {n : Nat} {shape : Shape r}
-    (data : Ks n) (map : Layout shape h(n)) (map' : Layout shape h(n))
+theorem getElem_swapSliceSelf {n : Nat} {shape : Shape r}
+    (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
     (hmap : map.Injective) (hmap' : map'.Injective) (h : Disjoint map.range map'.range)
     (idx : Nat) (hidx : idx < n) :
-    VectorType.get (self:=v)
-      (TensorType.swapSliceSelf (Ks:=Ks) (K:=K) data map map' hmap hmap' h) idx hidx
+    (swapSliceSelf data map map' hmap hmap' h)[idx]'hidx
     =
     if hk : idx ∈ map.rangeNat then
-      VectorType.get (self:=v) data (map' (map.rangeNatInv idx hk)) (by
+      data[(map' (map.rangeNatInv idx hk) : Nat)]'(by
         simpa using map'.eval_toScalar_lt (map.rangeNatInv idx hk).val
           (map.rangeNatInv idx hk).isLt)
     else if hk : idx ∈ map'.rangeNat then
-      VectorType.get (self:=v) data (map (map'.rangeNatInv idx hk)) (by
+      data[(map (map'.rangeNatInv idx hk) : Nat)]'(by
         simpa using map.eval_toScalar_lt (map'.rangeNatInv idx hk).val
           (map'.rangeNatInv idx hk).isLt)
     else
-      VectorType.get (self:=v) data idx hidx := by
-  conv_lhs =>
-    rw [@VectorType.get_spec Ks K v n
-      (TensorType.swapSliceSelf (Ks:=Ks) (K:=K) data map map' hmap hmap' h) idx hidx]
-  rw [TensorType.toVector_swapSliceSelf]
-  convert (Vector.getElem_swapSliceSelf (α := K) (n := n) (r := r) (shape := shape)
-    (data := toVector data) (map := map) (map' := map')
-    (hmap := hmap) (hmap' := hmap') (h := h) idx hidx) using 1
-  · by_cases hk : idx ∈ map.rangeNat
-    · rw [dite_eq_left hk, dite_eq_left hk]
-      exact VectorType.get_spec data (map' (map.rangeNatInv idx hk)) _
-    · rw [dite_eq_right hk, dite_eq_right hk]
-      by_cases hk' : idx ∈ map'.rangeNat
-      · rw [dite_eq_left hk', dite_eq_left hk']
-        exact VectorType.get_spec data (map (map'.rangeNatInv idx hk')) _
-      · rw [dite_eq_right hk', dite_eq_right hk']
-        exact VectorType.get_spec data idx hidx
-  · get_elem_tactic
+      data[idx]'hidx := by
+  rw [getElem_nat_eq_getElem_toVector, toVector_swapSliceSelf, Vector.getElem_swapSliceSelf]
+  split
+  · rw [getElem_nat_eq_getElem_toVector]
+  · split <;> rw [getElem_nat_eq_getElem_toVector]
 
 end TensorType
+
+end NumLean
