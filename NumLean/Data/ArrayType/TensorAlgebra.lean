@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Data.ArrayType.Impl.TensorAlgebra
 
 /-!
 # `TensorRingOps` for every `ArrayType`
@@ -12,10 +13,14 @@ operations are the `Vector` specifications of `NumLean/Data/Vector/TensorAlgebra
 reductions on `Tensor.toVector`; the scalar constants `0` of the accumulators are evaluated once
 per call, outside the loops.
 
+Every operation runs as an `unsafe` `USize`-stride loop over `ArrayType.uget`/`uset`
+(`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`), attached with `@[implemented_by]`; the loops
+visit the elements in the order of the `for_all` loops, so they add in the same order.
+
 The instance has `low` priority so that storage-specific instances (the `Complex64` native
 kernels) take precedence. `LawfulTensorRingOps` is registered only at the specification storage
 `Array K` (`ℝ`, `ℂ`): the float storages `Buffer Float` etc. deliberately have no lawful instance,
-because their run-time loops (next step) add in the order of the `for_all` loop, which differs
+because their run-time loops add in the order of the `for_all` loop, which differs
 from any reordered mathematical sum.
 -/
 
@@ -30,11 +35,13 @@ open Tensor Interfaces Algebra
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K]
 
 /-- Sum the entries selected by a layout: `Vector.tensorSum`. -/
+@[implemented_by tensorSumImpl]
 def tensorSum {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
   Vector.tensorSum xs.toVector xmap
 
 /-- `ys[ymap i] := ys[ymap i] + a * xs[xmap i]`. -/
+@[implemented_by tensorAxpyImpl]
 def tensorAxpy {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -42,24 +49,28 @@ def tensorAxpy {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
   ofVector (Vector.tensorAxpy a xs.toVector xmap ys.toVector ymap hymap)
 
 /-- `data[dstMap i] := data[dstMap i] + a * data[srcMap i]`. -/
+@[implemented_by tensorAxpySelfImpl]
 def tensorAxpySelf {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
   ofVector (Vector.tensorAxpySelf a data.toVector srcMap dstMap hdst h)
 
 /-- `xs[xmap i] := a * xs[xmap i]`. -/
+@[implemented_by tensorScalImpl]
 def tensorScal {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) : Tensor K (Fin n) :=
   ofVector (Vector.tensorScal a xs.toVector xmap hxmap)
 
 /-- The sesquilinear dot product `∑ star xᵢ * yᵢ`: `Vector.tensorDot`. -/
+@[implemented_by tensorDotImpl]
 def tensorDot [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : K :=
   Vector.tensorDot xs.toVector xmap ys.toVector ymap
 
 /-- `ys[ymap i] := ys[ymap i] * xs[xmap i]`. -/
+@[implemented_by tensorMulImpl]
 def tensorMul {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -67,6 +78,7 @@ def tensorMul {r : Rank} {m n : Nat} {shape : Shape r}
   ofVector (Vector.tensorMul xs.toVector xmap ys.toVector ymap hymap)
 
 /-- `y[ymap i] := alpha * ∑ⱼ A[amap (i, j)] * x[xmap j] + beta * y[ymap i]`. -/
+@[implemented_by tensorGemvImpl]
 def tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (alpha beta : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -76,6 +88,7 @@ def tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape r
   ofVector (Vector.tensorGemv alpha beta A.toVector amap x.toVector xmap y.toVector ymap hymap)
 
 /-- `A[amap (i, j)] := A[amap (i, j)] + alpha * x[xmap i] * y[ymap j]`. -/
+@[implemented_by tensorGerImpl]
 def tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
     (alpha : K)
     (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
@@ -85,6 +98,7 @@ def tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc
   ofVector (Vector.tensorGer alpha x.toVector xmap y.toVector ymap A.toVector amap hamap)
 
 /-- `C[cmap (i, j)] := alpha * ∑ₖ A[amap (i, k)] * B[bmap (k, j)] + beta * C[cmap (i, j)]`. -/
+@[implemented_by tensorGemmImpl]
 def tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : K)

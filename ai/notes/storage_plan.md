@@ -602,8 +602,50 @@ operations that need it take `[Star K]` (`tensorDot`); the accumulator `0` of th
 evaluated once per call. `instLawfulTensorRingOpsArray : LawfulTensorRingOps (Array K) K` for
 `[HasDefaultFlatRepr K (Array K)] [RingOps K] [Star K]` is the only lawful instance: `Buffer`
 storages have none (checked: `LawfulTensorRingOps (Buffer K) K` does not synthesise, while
-`TensorRingOps (Buffer K) K` does). These are the logical definitions only: as with the
-data-moving ops of s9 each call goes through `Vector`, the `USize` `implemented_by` loops follow.
+`TensorRingOps (Buffer K) K` does).
+
+Run-time bodies (step s14, `NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`): all nine operations
+have an `@[implemented_by]` `unsafe` loop over `ArrayType.uget`/`uset` (`tensorSumImpl` …
+`tensorGemmImpl`), porting the former `Float64Vector` kernels generically. `USize` offsets and
+strides from `loopShape`/`loopStrides`, `lcProof` bounds; the axes before the last loop with
+`for_all` and recurse (`sumRec`, `dotRec`, `mulAddRec`, `axpyRec`, `axpySelfRec`, `scalRec`,
+`mulRec`, `gemvRowsRec`, `gerRowsRec`/`gerColsRec`, `gemmRowsRec`/`gemmColsRec`), the last axis is
+a count-down loop advancing the offsets by their strides (`…Strided`). Outer axes first, as the
+`for_all` loops, so reductions add in the specification's order; each element is combined exactly
+as in the `Vector` spec (`yᵢ + a * xᵢ`, `acc + star xᵢ * yᵢ`, `acc + A * x` without `star` for the
+inner sums of gemv/gemm, `alpha * acc + beta * yᵢ`, `Aᵢⱼ + (alpha * xᵢ) * yⱼ`). Constants are
+arguments: the accumulator `0` is passed in by the wrappers (`tensorSum`, `tensorDot`) or once per
+call as `zero` (gemv/gemm inner sums), `alpha * xᵢ` of ger once per row. `tensorAxpySelf` reads
+its sources from the buffer being updated (`axpySelfStrided`; disjointness makes that the original
+values), so the buffer stays exclusive; the old `Float64Vector` version passed the payload as a
+second argument, which forced a copy on the first write. Every loop `@[specialize]`, every
+wrapper `@[inline]`; the result tensor via `tensorOfData` (s10).
+
+C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s14c -c` on a scratch file outside
+the repo with local `HasDefaultFlatRepr Float (Buffer Float)`/`HasDefaultFlatRepr Complex64 (Buffer
+Complex64)`, calls through `instTensorRingOpsOfArrayType`). No `lean_apply_*` in the file; every
+loop specialised:
+- `tensorAxpy` at `Buffer Float`: bare `goto` loop: `lean_usize_dec_eq` on the count, two `<< 3`,
+  two inline `memcpy` reads, `lean_float_mul`/`lean_float_add` on unboxed `double` (`a` unboxed),
+  one inline `memcpy` write (with the `lean_is_exclusive` check), two `lean_usize_add`,
+  `lean_usize_sub`. At `Buffer Complex64`: `<< 4`, four 8-byte reads, the complex product written
+  out as four `lean_float_mul` and `sub`/`add` on `double`s, two 8-byte writes; `a` stays a boxed
+  `Complex64` read by `lean_ctor_get_float` per element (no allocation). No `lean_nat_*`, boxing or
+  allocation per element in either.
+- `tensorDot` at `Buffer Float`: returns `double`; per element two `lean_usize_add`, two `<< 3`, two
+  inline `memcpy` reads, `lean_float_mul`, `lean_float_add` (`star` on `Float` compiles away).
+- `tensorGemv` at `Buffer Float`: the inner sum (`mulAddStrided`) is the same loop as the dot;
+  the row loop (`gemvRowsStrided`) calls it once per row and does `alpha * acc + beta * y` on
+  `double`s with one inline read and write per row. Per row, not per element: the `Nat` axis tests of
+  `mulAddRec` (`dim + 1 < r`, `shape[dim]!`). Per call: the `loopShape`/`loopStrides` vectors.
+These match the shape of the former `Float64Vector` kernels (which multiplied `i * stride` per
+element; the new loops add the stride instead).
+
+Usability note: `TensorRingOps.tensorAxpy …` at a concrete storage does not elaborate as written (the
+class's `[RingOps K] [Star K]` parameters are implicit `{}` binders of the projections and stay
+unassigned while the instance is searched); the scratch file passed them as `inferInstance`. The
+derived tensor operations of later steps should go through binders `[TensorRingOps Ks K]` or
+supply them.
 
 ### Phase 2 baseline (before the storage switch)
 
