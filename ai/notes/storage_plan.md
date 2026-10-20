@@ -87,7 +87,7 @@ The goal is one byte-level storage, `Buffer K`, an unsized `ArrayType` with its 
    slower, measured by the compiled benchmarks in `Benchmarks/` (5% tolerance, numbers recorded in
    this note).
 
-## Phase 1: Bit-level foundations, `ByteRepr`, `Buffer K`
+## Phase 1: Bit-level foundations, `ByteRepr`, `Buffer K` [done]
 
 - `Float.ofBits (Float.toBits x) = x` and the `Float32` analogue, proved from the core models
   (the key lemma: unpacking then packing a valid pattern is the identity). Put them where the
@@ -110,7 +110,8 @@ Settled in Phase 1:
 
 - `ByteRepr X n` (`NumLean/Interfaces/ByteRepr.lean`, no Mathlib) has `align : Nat` as a class
   field; the product layout reads it (`alignOf X`).
-- `read_congr_offset` is a law: a read depends only on its `n` bytes, wherever they are
+- `read_congr_offset` is a law (it replaced the plain `read_congr` field; `ByteRepr.read_congr` remains
+  as a theorem): a read depends only on its `n` bytes, wherever they are
   (`(∀ j < n, bs[off + j]? = bs'[off' + j]?) → read bs off = read bs' off'`). Its same-offset case
   `read_congr` gives `read_write_of_disjoint` (the written value may have another type `W`, as
   needed for products) and the frame laws of `Buffer`; the offset independence is what makes
@@ -138,6 +139,39 @@ Settled in Phase 1:
   reuse the unsigned functions.
 - Padding is never written or read; `Uninitialized k` (`ByteRepr (Uninitialized k) k`, align 1)
   models it.
+- Float bits are done, with no axioms: `Float.ofBits_toBits`, `Float32.ofBits_toBits` (`@[simp]`) and
+  `toBits_injective` in `Data/Scalars/Float64/Bits.lean` and `Float32/Bits.lean`. These import only
+  `Init` and are in core style. The key lemma `Float.Model.UnpackedFloat.pack_unpack` is generic in
+  the `Format`; the `Float32` file reuses it.
+- Instances: `UInt8/16/32/64`, `Int8/16/32/64` (through the unsigned ones), `Float`, `Float32` (all
+  with `align` = size), `Complex64` (16 bytes, align 8: `re` at `off`, `im` at `off + 8`) and
+  `Complex32` (8 bytes, align 4), in `Data/ByteRepr/Scalars.lean` (aggregator `Data/ByteRepr.lean`).
+  Complex types keep the default `uread`/`uwrite`; `Int*` override them through the unsigned ones.
+- Native helpers in `Data/ByteRepr/Native.lean` (laws in `Lemmas.lean`): `Bytes.zeros`,
+  `Bytes.shrink` (logically `extract 0 m`), `Bytes.pushZeros` (logically `bs ++ zeros k`), all
+  `@[extern c inline]` and exclusive-aware.
+- `Buffer K` (`Data/Buffer/Basic.lean`, `Ops.lean`; aggregator `Data/Buffer.lean`, no Mathlib) is
+  `Quot (Buffer.Rel K)`, `Rel a b := a.size / n = b.size / n ∧ ∀ i below both, read at i * n agree`.
+  `get`/`uget`/`set`/`uset` are `@[inline]` and go through the combinator `Buffer.liftIdx` (a
+  `Quot.hrecOn`); `push`/`pop`/`append`/`replicate`/`swap` follow. `ofByteArray` (`Quot.mk`) is the
+  logical constructor; `unsafeToByteArray` is the only reinterpreting view (`unsafe`, documented).
+  `toArray`/`ofArray` are the spec views; `ofArray` allocates with `Bytes.zeros`, never through
+  `Array UInt8`. `replicate` for `m ≥ USize.size` falls back to `ofArray (Array.replicate m x)`
+  (unreachable in practice).
+- Laws proved: `size_*`, `get_set_eq/ne`, `get_push_lt/eq`, `get_append_left/right`, `get_replicate`,
+  `get_pop`, `toArray_set/swap/push/pop/append/replicate`, `uget_eq_get`, `uset_eq_set`,
+  `toArray_ofArray`, `ofArray_toArray`, `ext`, `toArray_injective`, `Buffer.ind`. `#print axioms`
+  shows only `propext`, `Classical.choice`, `Quot.sound`.
+- Compiled code checked from the generated C: `uget`/`uset` on `Buffer Float` are the bare inline
+  memcpy (with the `lean_is_exclusive` check for writes), with no allocation, closure or `lean_nat_*`;
+  `push` must take its offset from the original `bs.size` (computing `t.size` after `pushZeros`
+  forces an `inc_ref` and a copy). Methodology for later phases: compile a scratch file with
+  `lake env lean -c` and read the C.
+- Tests are in `Tests/ByteRepr.lean` and `Tests/Buffer.lean` (both imported by `Tests.lean`); test-only
+  `Inhabited Complex64/Complex32` instances are `local instance`.
+
+Status: all items above are done (the gate passed; `lake build NumLeanAll Tests bufferBenchmark`
+succeeds, benchmark numbers below). Nothing existing is removed yet.
 
 Exit criterion: everything above builds without `sorry` or axioms, tests pass, benchmark numbers
 recorded here. Nothing existing is removed yet.
