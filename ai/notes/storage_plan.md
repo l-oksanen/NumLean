@@ -696,6 +696,20 @@ views extract to the expected flat contents.
 gone). `Ragged` and `Bucket` only change binders (`Ks : Type`, `[ArrayType Ks K]`); `Bucket` drops
 `[Inhabited K]`.
 
+**Tensor arithmetic** (step s18; `NumLean/Data/Tensor/Algebra/Ops.lean`, `VMul.lean`). Binders:
+`{Ks : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]` (the scalar default repr is needed for
+`Tensor.flat`/`ofFlat`; `TensorRingOps Ks K` needs `Ks : Type`). `instZero`/`instOne` are
+`ArrayType.replicate (nI * nX) 0/1` with `size_data := ArrayType.size_replicate ..` (`zero_def`,
+`one_def` are `rfl`). `+`, `-`, `•`, `Axpy`, `Neg`, `AddMonoidOps`/`AddGroupOps`, `RNorm` and the
+normed ops keep their definitions: the kernels run on `x.flat` with `Layout.id h(nI * nX)` and the
+result is `Tensor.ofFlat` of the kernel output (no copy; `flat`/`ofFlat` are free at run time since a
+`Tensor` is its `data`). The operand order of `+`/`-` (`tensorAxpy 1 y.flat _ x.flat _`) is kept, so the
+left operand is updated in place when exclusive; `add_def`, `sub_def`, `smul_def`, `axpy_def`,
+`neg_def`, `rnorm_def` are `rfl`. VMul: `dot x y := tensorDot x.flat map y.flat map` with the single
+`Inner` instance and `dot_def`; `vecMatMul`/`matVecMul`/`matMul` take `Tensor R _` operands, start
+from `Tensor.replicate 0` for the output (read by `beta = 0`, so it must hold finite values) and
+return `ofFlat (tensorGemv/tensorGemm …)`; the `VMul` instances are unchanged.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
