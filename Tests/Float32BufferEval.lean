@@ -1,0 +1,27 @@
+module
+
+public import NumLean.Data.Scalars.Float32
+public meta import NumLean.Data.Scalars.Float32
+public import NumLean.Data.Tensor.Algebra.Ops
+public meta import NumLean.Data.Tensor.Algebra.Ops
+
+/-! `#eval` on packed `Float32` storage: `Buffer Float32` and `Float32^[n]`. -/
+
+@[expose] public section
+
+open NumLean
+
+/-- info: #[1.000000, 2.000000, 3.000000] -/
+#guard_msgs in
+#eval (Buffer.ofArray #[(1 : Float32), 2, 3]).toArray
+
+/-- info: #[0.000000, 0.500000, 1.000000] -/
+#guard_msgs in
+#eval (Tensor.ofFn (I := Fin 3) fun i => (i.val.toFloat32 : Float32) / 2).toVector.toArray
+
+/-- info: #[11.000000, 22.000000, 33.000000] -/
+#guard_msgs in
+#eval
+  let x : Tensor Float32 (Fin 3) := Tensor.ofFn fun i => (i.val + 1).toFloat32
+  let y : Tensor Float32 (Fin 3) := Tensor.ofFn fun i => 10 * (i.val + 1).toFloat32
+  (x + y).toVector.toArray

@@ -5,7 +5,7 @@ public meta import NumLean
 
 /-! Native `Complex64` dot/GEMV/GEMM kernels (`c/complex64_tensor_ops.c`) against the `Vector`
 reference model (`NumLean.Vector.tensorDot/Gemv/Gemm`, the model of the `Lawful*` instances) and
-against the previous Lean implementations (`Complex64Vector.tensor*Impl`).
+against the generic `USize` loops (`ArrayType.tensorDot/Gemv/Gemm` at `Buffer Complex64`).
 
 Tolerance: every real and imaginary component must satisfy
 `|native - reference| ≤ 4 ε max(|reference|, 1)` with `ε = 2⁻⁵²`.  The kernels evaluate in the
@@ -27,8 +27,8 @@ def rand (seed i : Nat) : Float :=
   let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
   h.toFloat / 500001.5 - 1.0
 
-def mkVec (n seed : Nat) : Complex64Vector n :=
-  Complex64Vector.ofVector (_root_.Vector.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩)
+def mkVec (n seed : Nat) : Tensor Complex64 (Fin n) :=
+  Tensor.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩
 
 def eps : Float := 2.220446049250313e-16
 
@@ -37,7 +37,8 @@ def componentDiff (a b : Float) : Float := (a - b).abs / max b.abs 1.0
 def complexDiff (a b : Complex64) : Float := max (componentDiff a.re b.re) (componentDiff a.im b.im)
 
 /-- Relative difference (in units of `max(|ref|, 1)`) of all entries, untouched ones included. -/
-def vecDiff {n : Nat} (got : Complex64Vector n) (ref : _root_.Vector Complex64 n) : Float := Id.run do
+def vecDiff {n : Nat} (got : Tensor Complex64 (Fin n)) (ref : _root_.Vector Complex64 n) : Float :=
+  Id.run do
   let got := got.toVector
   let mut d := 0.0
   for i in List.range n do
@@ -51,38 +52,38 @@ def check (name : String) (diff : Float) : IO Unit := do
 def alpha : Complex64 := ⟨0.5, -1.25⟩
 def beta : Complex64 := ⟨-0.75, 0.3⟩
 
-unsafe def dotCase {r : Rank} {m n : Nat} {shape : Shape r} (name : String)
-    (xs : Complex64Vector n) (xmap : Layout shape h(n))
-    (ys : Complex64Vector m) (ymap : Layout shape h(m)) : IO Float := do
-  let native := Complex64Vector.tensorDot xs xmap ys ymap
+def dotCase {r : Rank} {m n : Nat} {shape : Shape r} (name : String)
+    (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) : IO Float := do
+  let native := Complex64.tensorDot xs xmap ys ymap
   let ref := NumLean.Vector.tensorDot xs.toVector xmap ys.toVector ymap
-  let impl := Complex64Vector.tensorDotImpl xs xmap ys ymap
+  let impl := ArrayType.tensorDot xs xmap ys ymap
   let d := max (complexDiff native ref) (complexDiff native impl)
   check s!"dot {name}" d
   return d
 
-unsafe def gemvCase {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+def gemvCase {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (name : String)
-    (A : Complex64Vector an) (amap : Layout (.prod rows cols) h(an))
-    (x : Complex64Vector xn) (xmap : Layout cols h(xn))
-    (y : Complex64Vector yn) (ymap : Layout rows h(yn))
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor Complex64 (Fin yn)) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) : IO Float := do
-  let native := Complex64Vector.tensorGemv alpha beta A amap x xmap y ymap hymap
+  let native := Complex64.tensorGemv alpha beta A amap x xmap y ymap hymap
   let ref := NumLean.Vector.tensorGemv alpha beta A.toVector amap x.toVector xmap y.toVector ymap hymap
-  let impl := Complex64Vector.tensorGemvImpl alpha beta A amap x xmap y ymap hymap
+  let impl := ArrayType.tensorGemv alpha beta A amap x xmap y ymap hymap
   let d := max (vecDiff native ref) (vecDiff native impl.toVector)
   check s!"GEMV {name}" d
   return d
 
-unsafe def gemmCase {an bn cn : Nat} {ri rj rk : Rank}
+def gemmCase {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk} (name : String)
-    (A : Complex64Vector an) (amap : Layout (.prod is ks) h(an))
-    (B : Complex64Vector bn) (bmap : Layout (.prod ks js) h(bn))
-    (C : Complex64Vector cn) (cmap : Layout (.prod is js) h(cn))
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod is ks) h(an))
+    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+    (C : Tensor Complex64 (Fin cn)) (cmap : Layout (.prod is js) h(cn))
     (hcmap : cmap.Injective) : IO Float := do
-  let native := Complex64Vector.tensorGemm alpha beta A amap B bmap C cmap hcmap
+  let native := Complex64.tensorGemm alpha beta A amap B bmap C cmap hcmap
   let ref := NumLean.Vector.tensorGemm alpha beta A.toVector amap B.toVector bmap C.toVector cmap hcmap
-  let impl := Complex64Vector.tensorGemmImpl alpha beta A amap B bmap C cmap hcmap
+  let impl := ArrayType.tensorGemm alpha beta A amap B bmap C cmap hcmap
   let d := max (vecDiff native ref) (vecDiff native impl.toVector)
   check s!"GEMM {name}" d
   return d
@@ -92,12 +93,12 @@ def sharedOutputUnchanged : Bool :=
   let A := mkVec 4 1
   let x := mkVec 2 2
   let y := mkVec 2 3
-  let y' := Complex64Vector.tensorGemv alpha beta A (FinHTupleMap.rowMajorMap h(2, 2))
+  let y' := Complex64.tensorGemv alpha beta A (FinHTupleMap.rowMajorMap h(2, 2))
     x (FinHTupleMap.rowMajorMap h(2)) y (FinHTupleMap.rowMajorMap h(2))
     (FinHTupleMap.injective_rowMajorMap _)
   vecDiff y (mkVec 2 3).toVector == 0 && vecDiff y' y.toVector != 0
 
-unsafe def runUnsafe : IO Unit := do
+def runKernels : IO Unit := do
   let mut maxDiff := 0.0
   -- dot
   maxDiff := max maxDiff (← dotCase "contiguous 37"
@@ -172,8 +173,7 @@ unsafe def runUnsafe : IO Unit := do
     throw <| IO.userError "Complex64 native kernel test failed: shared output buffer was mutated"
   IO.println s!"Complex64 native kernels: max relative diff {maxDiff} (bit-exact: {maxDiff == 0}), tolerance 4 * 2^-52"
 
-@[implemented_by runUnsafe]
-opaque run : IO Unit
+def run : IO Unit := runKernels
 
 /-! ### Real scal/axpy/dot kernels
 
@@ -185,11 +185,12 @@ when this module is elaborated, so a failure fails `lake build Tests`. -/
 
 def realA : Float := -0.6875
 
-def componentsEq {n : Nat} (got : Complex64Vector n) (ref : _root_.Vector Complex64 n) : Bool :=
+def componentsEq {n : Nat} (got : Tensor Complex64 (Fin n)) (ref : _root_.Vector Complex64 n) :
+    Bool :=
   let got := got.toVector
   (List.range n).all fun i => got[i]!.re == ref[i]!.re && got[i]!.im == ref[i]!.im
 
-unsafe def realCase (n : Nat) : IO Unit := do
+def realCase (n : Nat) : IO Unit := do
   let xs := mkVec n 51
   let ys := mkVec n 52
   let lay : Layout h(n) h(n) := FinHTupleMap.rowMajorMap h(n)
@@ -197,15 +198,15 @@ unsafe def realCase (n : Nat) : IO Unit := do
   let fail (what : String) : IO Unit :=
     throw <| IO.userError s!"Complex64 real kernel test failed: {what}, n = {n}"
   -- scal
-  let scal := Complex64Vector.realScal realA xs
-  unless componentsEq scal (Complex64Vector.tensorScal ⟨realA, 0⟩ xs lay inj).toVector do
+  let scal := Tensor.realScal realA xs
+  unless componentsEq scal (ArrayType.tensorScal ⟨realA, 0⟩ xs lay inj).toVector do
     fail "scal against the complex route"
   unless componentsEq scal
       (_root_.Vector.ofFn fun i => ⟨realA * xs.toVector[i].re, realA * xs.toVector[i].im⟩) do
     fail "scal against the per-element computation"
   -- axpy
-  let axpy := Complex64Vector.realAxpy realA xs ys
-  unless componentsEq axpy (Complex64Vector.tensorAxpy ⟨realA, 0⟩ xs lay ys lay inj).toVector do
+  let axpy := Tensor.realAxpy realA xs ys
+  unless componentsEq axpy (ArrayType.tensorAxpy ⟨realA, 0⟩ xs lay ys lay inj).toVector do
     fail "axpy against the complex route"
   unless componentsEq axpy
       (_root_.Vector.ofFn fun i => ⟨ys.toVector[i].re + realA * xs.toVector[i].re,
@@ -215,18 +216,19 @@ unsafe def realCase (n : Nat) : IO Unit := do
   unless componentsEq xs (mkVec n 51).toVector && componentsEq ys (mkVec n 52).toVector do
     fail "a shared input was mutated"
   -- dot
-  let dot := Complex64Vector.realDot xs ys
-  let viaComplex := (Complex64Vector.tensorDot xs lay ys lay).re
+  let dot := Tensor.realDot xs ys
+  let viaComplex := (Complex64.tensorDot xs lay ys lay).re
   unless componentDiff dot viaComplex ≤ 4.0 * eps * (n.toFloat + 1.0) do
     fail s!"dot against the complex route ({dot} vs {viaComplex})"
-  let comp (v : Complex64Vector n) (k : Nat) : Float := v.data[k]!
+  let comp (v : Tensor Complex64 (Fin n)) (k : Nat) : Float :=
+    if k % 2 == 0 then v.toVector[k / 2]!.re else v.toVector[k / 2]!.im
   let lane (j : Nat) : Float :=
     (List.range (2 * n)).foldl (fun acc k => if k % 4 == j then acc + comp xs k * comp ys k else acc) 0.0
   let manual := (lane 0 + lane 1) + (lane 2 + lane 3)
   unless dot == manual do
     fail s!"dot against the per-element computation ({dot} vs {manual})"
 
-unsafe def runReal : IO Unit := do
+def runReal : IO Unit := do
   for n in [0, 1, 7, 37] do
     realCase n
 

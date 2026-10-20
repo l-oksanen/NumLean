@@ -10,7 +10,7 @@ open NumLean NumLean.Tensor
 
 namespace NumLean.Tests.Bucket
 
-instance : HasDefaultFlatRepr Nat (Vector Nat) where
+instance : HasDefaultFlatRepr Nat (Array Nat) where
 
 def keys : USizeArray := USizeArray.mk #[1, 0, 1, 2, 1]
 def permutation : USizeArray := USizeArray.mk #[1, 0, 2, 4, 3]
@@ -52,7 +52,7 @@ def valid : Bucketed 3 5 where
   offsets := offsets
   certificate := validCertificate
 
-def values : Tensor Nat (Fin 5) := ⟨#v[10, 20, 30, 40, 50]⟩
+def values : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
 
 example : (valid.gather values)[(0 : Fin 5)] = values[valid.sourceMap.get 0] := by
   exact valid.gather_access values 0
@@ -95,7 +95,7 @@ def repeatedKeys : USizeArray := USizeArray.mk #[1, 0, 1, 0]
 def emptyBucketKeys : USizeArray := USizeArray.mk #[1, 1]
 def emptyKeys : USizeArray := USizeArray.mk #[]
 def invalidKeys : USizeArray := USizeArray.mk #[0, 2]
-def repeatedValues : Tensor Nat (Fin 4) := ⟨#v[10, 20, 30, 40]⟩
+def repeatedValues : Tensor Nat (Fin 4) := Tensor.ofVector #v[10, 20, 30, 40]
 
 def stableBucketChecks : Bool :=
   match Tensor.bucket? 2 repeatedKeys with

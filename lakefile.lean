@@ -83,9 +83,6 @@ lean_exe tests where
   root := `Tests
   moreLinkLibs := #[libNumLeanNative]
 
-lean_lib Tests.Float32ArrayEval where
-  precompileModules := true
-
 lean_lib Tests.TensorIndexRangeIterators where
 
 lean_lib Tests.TensorIndexIteratorCompiler where
