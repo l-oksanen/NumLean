@@ -8,8 +8,8 @@ public import NumLean.Data.Tensor.LoopShape
 # Run-time bodies of the generic `TensorRingOps` instance
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
-logical definitions in `NumLean/Data/ArrayType/TensorAlgebra.lean`. They port the former
-`Float64Vector` kernels to every storage:
+logical definitions in `NumLean/Data/ArrayType/TensorAlgebra.lean`. They port the earlier
+`Float`-specific kernels to every storage:
 
 * Offsets and strides are `USize`, from `loopShape`/`loopStrides` of the layouts; bounds are
   `lcProof` (the layouts are in bounds, and arrays have fewer than `USize.size` elements at run

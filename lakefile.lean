@@ -35,14 +35,6 @@ lean_lib NumLean where
 @[default_target]
 lean_lib NumLeanAll where
 
-lean_lib NumLean.Data.Scalars.Float32.Float32Array where
-  moreLinkLibs := #[libNumLeanNative]
-  precompileModules := true
-
-lean_lib NumLean.Data.Scalars.Float64.Float64Array where
-  moreLinkLibs := #[libNumLeanNative]
-  precompileModules := true
-
 lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
   precompileModules := true
