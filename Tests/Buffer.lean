@@ -209,6 +209,30 @@ def sharedMap : Bool :=
 #guard toL (Buffer.zipWith (fun (x : UInt8) (y : Float) => y + x.toFloat)
   (Buffer.ofArray #[1, 2, 3]) (Buffer.ofArray #[10, 20])) == [11, 22]
 
+-- `ofFnBlocks`: element `i * w + j` is `f i j`
+#guard toL (Buffer.ofFnBlocks 3 1 fun i _ => (i.val.toFloat + 0.5 : Float)) == [0.5, 1.5, 2.5]
+#guard toL (Buffer.ofFnBlocks 2 3 fun i j => (10 * i.val + j.val).toUInt32)
+  == [0, 1, 2, 10, 11, 12]
+#guard toL (Buffer.ofFnBlocks 3 2 fun i =>
+  let x := i.val.toFloat
+  fun j => if j.val = 0 then x else -x) == [0, -0, 1, -1, 2, -2]
+#guard (Buffer.ofFnBlocks 0 3 fun _ _ => (1 : Float)).size == 0
+#guard (Buffer.ofFnBlocks 4 0 fun _ _ => (1 : Float)).size == 0
+-- blocks of a composite element type
+#guard toL (Buffer.ofFnBlocks 2 2 fun i j => ((i.val.toFloat, j.val.toInt8) : Float × Int8))
+  == [(0, 0), (0, 1), (1, 0), (1, 1)]
+-- in the memory of an exclusive buffer, and into fresh memory when it is shared
+def refillBlocks (xs : Buffer Float) : Buffer Float :=
+  if h : xs.size = 2 * 2 then
+    Buffer.ofFnBlocksInPlace xs.toUninit (fun i j : Fin 2 => (i.val * 2 + j.val).toFloat)
+      (by simpa using h)
+  else xs
+#guard toL (refillBlocks (Buffer.ofArray #[7, 7, 7, 7])) == [0, 1, 2, 3]
+def sharedRefillBlocks : Bool :=
+  let xs : Buffer Float := Buffer.ofArray #[1, 2, 3, 4]
+  toL (refillBlocks xs) == [0, 1, 2, 3] && toL xs == [1, 2, 3, 4]
+#guard sharedRefillBlocks
+
 -- laws of the in-place operations
 example (m : Nat) (f : Fin m → Float) : (Buffer.ofFn m f).toArray = Array.ofFn f :=
   Buffer.toArray_ofFn m f
@@ -218,5 +242,13 @@ example (xs : Buffer (Uninitialized 8)) (x : Float) :
     Buffer.replicateInPlace xs x = Buffer.replicate xs.size x :=
   Buffer.replicateInPlace_eq xs x
 example (xs ys : Buffer (Uninitialized 4)) (h : xs.size = ys.size) : xs = ys := Buffer.uninit_ext h
+example (m w : Nat) (f : Fin m → Fin w → Float) : (Buffer.ofFnBlocks m w f).size = m * w := by
+  simp
+example (m w : Nat) (f : Fin m → Fin w → Float) (i : Fin m) (j : Fin w)
+    (h : i.val * w + j.val < (Buffer.ofFnBlocks m w f).size) :
+    (Buffer.ofFnBlocks m w f).get (i.val * w + j.val) h = f i j := by simp
+example (m w : Nat) (f : Fin m → Fin w → Float) :
+    (Buffer.ofFnBlocks m w f).toArray = Array.ofFn (ArrayType.flatten f) :=
+  Buffer.toArray_ofFnBlocks m w f
 
 end NumLean.Tests.Buffer

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Buffer.Ops
+public import NumLean.Interfaces.ArrayType
 
 /-!
 # `Buffer K`: uninitialised memory and in-place construction
@@ -20,13 +21,17 @@ without initialisation.
   index, writing an element of another type of the same byte size at the same bytes (in place when
   the buffer is exclusive; otherwise reading the old and writing a fresh uninitialised buffer).
   `mapInPlace` and `zipWithInPlace` are built on it; `map` and `zipWith` allocate.
+* `ofFnBlocksInPlace` / `ofFnBlocks` build `m` blocks of `w` elements (element `i * w + j` is
+  `f i j`) with a nested loop that binds `f i` once per block. The compiler eta-expands a caller's
+  `fun i => let s := …; fun j => …` into a function of two arguments, so work shared by a block is
+  still done once per element (see the Phase 2 notes of `ai/notes/storage_plan.md`).
 
-The logical definitions are the verified `ofUFn.loop` and `mapUIdx.loop` over the representing
-bytes. The `unsafe` implementations choose which memory these loops start from (reused, or fresh
-and uninitialised), which yields the same buffer because a loop's result does not depend on the
-bytes it overwrites (`ofFnBytes_congr`, `mapIdxBytes_congr`), and they call the loop directly
-(arrays have fewer than `USize.size` elements at run time), so the spec fallback for
-`m ≥ USize.size` is not compiled. The loops are
+The logical definitions are the verified `ofUFn.loop`, `ofFnBlocks.loop` and `mapUIdx.loop` over
+the representing bytes. The `unsafe` implementations choose which memory these loops start from
+(reused, or fresh and uninitialised), which yields the same buffer because a loop's result does not
+depend on the bytes it overwrites (`ofFnBytes_congr`, `ofFnBlocksBytes_congr`,
+`mapIdxBytes_congr`), and they call the loop directly (arrays have fewer than `USize.size` elements
+at run time), so the spec fallback for `m ≥ USize.size` is not compiled. The loops are
 `@[specialize]`d on the element function, and the wrappers are `@[inline]`.
 -/
 
@@ -622,6 +627,273 @@ theorem replicateInPlace_eq (xs : Buffer (Uninitialized n)) (x : K) :
     replicateInPlace xs x = replicate xs.size x := by
   rw [replicate, ← uninit_ext (xs := xs) (size_uninit xs.size).symm]
 
+/-! ### Block-wise construction -/
+
+omit [NeZero n] in
+theorem toNat_add_of_lt_size {a b : USize} (h : a.toNat + b.toNat < USize.size) :
+    (a + b).toNat = a.toNat + b.toNat := by
+  rw [USize.toNat_add]; exact Nat.mod_eq_of_lt h
+
+/-- Writes `g j` at the elements `base + j` for `j, j + 1, …, w - 1` of `bs`. -/
+@[specialize] def ofFnBlocks.inner {w : Nat} (g : Fin w → K) (wu : USize) (hwu : wu.toNat = w)
+    (base : USize) (hbu : base.toNat + w ≤ USize.size) (j : USize) (bs : ByteArray)
+    (hs : (base.toNat + w) * n ≤ bs.size) : ByteArray :=
+  if hj : j < wu then
+    have hj' : j.toNat < w := hwu ▸ USize.lt_iff_toNat_lt.mp hj
+    have he : (base + j).toNat = base.toNat + j.toNat := toNat_add_of_lt_size (by omega)
+    inner g wu hwu base hbu (j + 1)
+      (uwriteElem bs (base + j) (g ⟨j.toNat, hj'⟩)
+        (by rw [he]; exact Nat.le_trans (mul_add_le_mul n (Nat.add_lt_add_left hj' _)) hs))
+      (by rw [size_uwriteElem]; exact hs)
+  else
+    bs
+termination_by w - j.toNat
+decreasing_by
+  have := toNat_add_one_of_lt hj
+  omega
+
+omit [NeZero n] in
+theorem size_ofFnBlocks_inner {w : Nat} (g : Fin w → K) (wu : USize) (hwu : wu.toNat = w)
+    (base : USize) (hbu : base.toNat + w ≤ USize.size) (j : USize) (bs : ByteArray)
+    (hs : (base.toNat + w) * n ≤ bs.size) :
+    (ofFnBlocks.inner g wu hwu base hbu j bs hs).size = bs.size := by
+  fun_induction ofFnBlocks.inner with
+  | case1 j bs hs hj hj' he ih => rw [ih, size_uwriteElem]
+  | case2 => rfl
+
+omit [NeZero n] in
+/-- `ofFnBlocks.inner` does not change the elements below `base`. -/
+theorem read_ofFnBlocks_inner_of_lt {w : Nat} (g : Fin w → K) (wu : USize) (hwu : wu.toNat = w)
+    (base : USize) (hbu : base.toNat + w ≤ USize.size) (j : USize) (bs : ByteArray)
+    (hs : (base.toNat + w) * n ≤ bs.size) {e : Nat} (he : e < base.toNat)
+    (h : e * n + n ≤ (ofFnBlocks.inner g wu hwu base hbu j bs hs).size)
+    (h' : e * n + n ≤ bs.size) :
+    (read (ofFnBlocks.inner g wu hwu base hbu j bs hs) (e * n) h : K) = read bs (e * n) h' := by
+  fun_induction ofFnBlocks.inner with
+  | case1 j bs hs hj hj' hbj ih =>
+    rw [ih h (by simpa using h')]
+    simp only [uwriteElem_eq]
+    exact read_write_of_disjoint (W := K) _ _ (Or.inl (mul_add_le_mul n (by omega)))
+  | case2 => rfl
+
+omit [NeZero n] in
+/-- After `ofFnBlocks.inner` from `j`, element `base + b` (`b < w`) is `g b` if it was for
+`b < j`. -/
+theorem read_ofFnBlocks_inner {w : Nat} (g : Fin w → K) (wu : USize) (hwu : wu.toNat = w)
+    (base : USize) (hbu : base.toNat + w ≤ USize.size) (j : USize) (bs : ByteArray)
+    (hs : (base.toNat + w) * n ≤ bs.size) {b : Nat} (hb : b < w)
+    (hbs : ∀ (_ : b < j.toNat) (h' : (base.toNat + b) * n + n ≤ bs.size),
+      (read bs ((base.toNat + b) * n) h' : K) = g ⟨b, hb⟩)
+    (h : (base.toNat + b) * n + n ≤ (ofFnBlocks.inner g wu hwu base hbu j bs hs).size) :
+    (read (ofFnBlocks.inner g wu hwu base hbu j bs hs) ((base.toNat + b) * n) h : K) =
+      g ⟨b, hb⟩ := by
+  fun_induction ofFnBlocks.inner with
+  | case1 j bs hs hj hj' hbj ih =>
+    apply ih
+    intro hb' h'
+    rw [toNat_add_one_of_lt hj] at hb'
+    simp only [uwriteElem_eq]
+    by_cases hbj' : b = j.toNat
+    · subst hbj'
+      rw [read_eq_of_offset_eq (off' := (base + j).toNat * n) (by rw [hbj]) _
+        (by simpa [hbj] using h'), read_write]
+    · rw [read_write_of_disjoint (W := K) _ _ (mul_add_le_or n (by omega))]
+      exact hbs (by omega) (by simpa using h')
+  | case2 j bs hs hj =>
+    have : ¬ j.toNat < w := fun h => hj (USize.lt_iff_toNat_lt.mpr (hwu ▸ h))
+    exact hbs (by omega) h
+
+/-- Writes the blocks `i, i + 1, …` below `m` (`f i j` at element `i * w + j`) of `bs`, where
+`k = i * w` is the first element of block `i` and `mu = m * w` the number of elements. `f i` is
+bound once per block. -/
+@[specialize] def ofFnBlocks.loop {m w : Nat} (f : Fin m → Fin w → K) (mu : USize)
+    (hmu : mu.toNat = m * w) (wu : USize) (hwu : wu.toNat = w) (i k : USize)
+    (hk : k.toNat = i.toNat * w) (bs : ByteArray) (hs : m * w * n ≤ bs.size) : ByteArray :=
+  if hlt : k < mu then
+    have hkm : k.toNat < m * w := hmu ▸ USize.lt_iff_toNat_lt.mp hlt
+    have hi : i.toNat < m := Nat.lt_of_mul_lt_mul_right (hk ▸ hkm)
+    have hkw : k.toNat + w ≤ m * w := by
+      rw [hk, ← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hi
+    have hmu' : m * w < USize.size := hmu ▸ mu.toNat_lt_size
+    let fi := f ⟨i.toNat, hi⟩
+    loop f mu hmu wu hwu (i + 1) (k + wu) (by
+        have hw : 0 < w := Nat.pos_of_ne_zero fun h => by simp [h] at hkm
+        have hi1 : i < mu := USize.lt_iff_toNat_lt.mpr (by
+          rw [hmu]; exact Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hw) (hk ▸ hkm))
+        rw [toNat_add_of_lt_size (by omega), toNat_add_one_of_lt hi1, hwu, Nat.succ_mul, hk])
+      (ofFnBlocks.inner fi wu hwu k (by omega) 0 bs (Nat.le_trans (Nat.mul_le_mul_right _ hkw) hs))
+      (by rw [size_ofFnBlocks_inner]; exact hs)
+  else
+    bs
+termination_by m * w - k.toNat
+decreasing_by
+  have hw : 0 < w := Nat.pos_of_ne_zero fun h => by simp [h] at hkm
+  rw [toNat_add_of_lt_size (by omega), hwu]
+  omega
+
+omit [NeZero n] in
+theorem size_ofFnBlocks_loop {m w : Nat} (f : Fin m → Fin w → K) (mu : USize)
+    (hmu : mu.toNat = m * w) (wu : USize) (hwu : wu.toNat = w) (i k : USize)
+    (hk : k.toNat = i.toNat * w) (bs : ByteArray) (hs : m * w * n ≤ bs.size) :
+    (ofFnBlocks.loop f mu hmu wu hwu i k hk bs hs).size = bs.size := by
+  fun_induction ofFnBlocks.loop with
+  | case1 i k hk bs hs hlt hkm hi hkw hmu' fi ih => rw [ih, size_ofFnBlocks_inner]
+  | case2 => rfl
+
+omit [NeZero n] in
+/-- After `ofFnBlocks.loop` from block `i`, element `a * w + b` is `f a b` if it was for
+`a < i`. -/
+theorem read_ofFnBlocks_loop {m w : Nat} (f : Fin m → Fin w → K) (mu : USize)
+    (hmu : mu.toNat = m * w) (wu : USize) (hwu : wu.toNat = w) (i k : USize)
+    (hk : k.toNat = i.toNat * w) (bs : ByteArray) (hs : m * w * n ≤ bs.size) {a b : Nat}
+    (ha : a < m) (hb : b < w)
+    (hbs : ∀ (_ : a < i.toNat) (h' : (a * w + b) * n + n ≤ bs.size),
+      (read bs ((a * w + b) * n) h' : K) = f ⟨a, ha⟩ ⟨b, hb⟩)
+    (h : (a * w + b) * n + n ≤ (ofFnBlocks.loop f mu hmu wu hwu i k hk bs hs).size) :
+    (read (ofFnBlocks.loop f mu hmu wu hwu i k hk bs hs) ((a * w + b) * n) h : K) =
+      f ⟨a, ha⟩ ⟨b, hb⟩ := by
+  fun_induction ofFnBlocks.loop with
+  | case1 i k hk bs hs hlt hkm hi hkw hmu' fi ih =>
+    have hw : 0 < w := Nat.pos_of_ne_zero fun h => by simp [h] at hkm
+    have hi1 : i < mu := USize.lt_iff_toNat_lt.mpr (by
+      rw [hmu]; exact Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hw) (hk ▸ hkm))
+    apply ih
+    intro ha' h'
+    rw [toNat_add_one_of_lt hi1] at ha'
+    by_cases hai : a = i.toNat
+    · subst hai
+      have hoff : (i.toNat * w + b) * n = (k.toNat + b) * n := by rw [hk]
+      rw [read_eq_of_offset_eq hoff _ (by rw [← hoff]; simpa using h')]
+      exact read_ofFnBlocks_inner (f ⟨i.toNat, hi⟩) wu hwu k _ 0 bs _ hb
+        (fun h => absurd h (by simp)) _
+    · have hlt' : a * w + b < k.toNat := by
+        rw [hk]
+        calc a * w + b < a * w + w := by omega
+          _ = (a + 1) * w := (Nat.succ_mul ..).symm
+          _ ≤ i.toNat * w := Nat.mul_le_mul_right _ (by omega)
+      rw [read_ofFnBlocks_inner_of_lt _ _ _ _ _ _ _ _ hlt' _ (by simpa [size_ofFnBlocks_inner] using h')]
+      exact hbs (by omega) _
+  | case2 i k hk bs hs hlt =>
+    have hkm : ¬ k.toNat < m * w := fun h => hlt (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
+    have : m ≤ i.toNat := by
+      rw [hk] at hkm
+      exact Nat.le_of_mul_le_mul_right (by omega) (Nat.lt_of_le_of_lt (Nat.zero_le _) hb)
+    exact hbs (by omega) h
+
+/-- `f` written block-wise over `bs` when `bs` holds exactly `m * w` elements. The spec fallback
+is for sizes that no allocation can hold. -/
+@[inline] def ofFnBlocksBytes {m w : Nat} (f : Fin m → Fin w → K) (bs : ByteArray) : Buffer K :=
+  if hs : bs.size / n = m * w then
+    if hm : m * w < USize.size ∧ w < USize.size then
+      ofByteArray (ofFnBlocks.loop f (USize.ofNatLT (m * w) hm.1) USize.toNat_ofNatLT
+        (USize.ofNatLT w hm.2) USize.toNat_ofNatLT 0 0 (by simp) bs
+        (hs ▸ Nat.div_mul_le_self _ _))
+    else
+      ofArray (Array.ofFn (ArrayType.flatten f))
+  else
+    ofArray #[]
+
+theorem size_ofFnBlocksBytes {m w : Nat} (f : Fin m → Fin w → K) (bs : ByteArray)
+    (hs : bs.size / n = m * w) : (ofFnBlocksBytes f bs).size = m * w := by
+  rw [ofFnBlocksBytes, dite_eq_left hs]
+  split
+  · simp [size_ofFnBlocks_loop, hs]
+  · simp
+
+/-- Element `e = i * w + j` of `ofFnBlocksBytes` is `f i j`. -/
+theorem get_ofFnBlocksBytes {m w : Nat} (f : Fin m → Fin w → K) (bs : ByteArray)
+    (hs : bs.size / n = m * w) (e : Nat) (he : e < m * w) :
+    ∀ h : e < (ofFnBlocksBytes f bs).size,
+      (ofFnBlocksBytes f bs).get e h = ArrayType.flatten f ⟨e, he⟩ := by
+  by_cases hm : m * w < USize.size ∧ w < USize.size
+  · rw [ofFnBlocksBytes, dite_eq_left hs, dite_eq_left hm]
+    intro h
+    rw [get_ofByteArray]
+    have ha := ArrayType.div_lt_of_lt_mul' he
+    have hb := ArrayType.mod_lt_of_lt_mul' he
+    have hoff : e * n = (e / w * w + e % w) * n := by rw [Nat.div_add_mod']
+    rw [read_eq_of_offset_eq hoff _ (by rw [← hoff]; exact mul_add_le_of_lt_div h)]
+    exact read_ofFnBlocks_loop f _ _ _ _ 0 0 _ bs _ ha hb (fun h => absurd h (by simp)) _
+  · rw [ofFnBlocksBytes, dite_eq_left hs, dite_eq_right hm]
+    intro h
+    rw [get_ofArray]
+    simp
+
+/-- The result of `ofFnBlocksBytes` depends only on the number of elements of `bs`. -/
+theorem ofFnBlocksBytes_congr {m w : Nat} (f : Fin m → Fin w → K) {a b : ByteArray}
+    (hab : a.size / n = b.size / n) : ofFnBlocksBytes f a = ofFnBlocksBytes f b := by
+  by_cases ha : a.size / n = m * w
+  · have hb : b.size / n = m * w := hab ▸ ha
+    refine ext_get ((size_ofFnBlocksBytes f a ha).trans (size_ofFnBlocksBytes f b hb).symm)
+      fun e hea heb => ?_
+    have he : e < m * w := size_ofFnBlocksBytes f a ha ▸ hea
+    rw [get_ofFnBlocksBytes f a ha e he, get_ofFnBlocksBytes f b hb e he]
+  · rw [ofFnBlocksBytes, ofFnBlocksBytes, dite_eq_right ha, dite_eq_right fun hb => ha (hab.trans hb)]
+
+/-- `ofFnBlocksInPlace` without the run-time choice of memory. -/
+@[inline] def ofFnBlocksInPlaceCore (xs : Buffer (Uninitialized n)) {m w : Nat}
+    (f : Fin m → Fin w → K) : Buffer K :=
+  Quot.lift (ofFnBlocksBytes f) (fun _ _ h => ofFnBlocksBytes_congr f h.1) xs
+
+/-- Reuses the memory of `xs` when it is exclusive, else starts from a fresh uninitialised
+allocation of the same size, and runs the loop directly: at run time `m * w < USize.size` and `xs`
+holds `m * w` elements, so `ofFnBlocksBytes` would take this branch. When `m * w = 0` the loop does
+not start, so `w.toUSize` is only used when `w ≤ m * w`. -/
+@[inline] unsafe def ofFnBlocksInPlaceImpl (xs : Buffer (Uninitialized n)) {m w : Nat}
+    (f : Fin m → Fin w → K) (_h : xs.size = m * w) : Buffer K :=
+  ofByteArray (ofFnBlocks.loop f (m * w).toUSize lcProof w.toUSize lcProof 0 0 lcProof
+    (Bytes.unshareUninit (unsafeToByteArray xs)) lcProof)
+
+/-- Fills the uninitialised buffer `xs` of `m * w` elements block-wise: element `i * w + j` is
+`f i j`. In the memory of `xs` when it is exclusive. -/
+@[implemented_by ofFnBlocksInPlaceImpl] def ofFnBlocksInPlace (xs : Buffer (Uninitialized n))
+    {m w : Nat} (f : Fin m → Fin w → K) (_h : xs.size = m * w) : Buffer K :=
+  ofFnBlocksInPlaceCore xs f
+
+/-- `m` blocks of width `w`: element `i * w + j` is `f i j`. One uninitialised allocation, each
+element written once; the loop binds `f i` once per block. -/
+@[inline] def ofFnBlocks (m w : Nat) (f : Fin m → Fin w → K) : Buffer K :=
+  ofFnBlocksInPlace (uninit (m * w)) f (size_uninit _)
+
+/-! #### Laws -/
+
+@[simp] theorem size_ofFnBlocksInPlace (xs : Buffer (Uninitialized n)) {m w : Nat}
+    (f : Fin m → Fin w → K) (h : xs.size = m * w) : (ofFnBlocksInPlace xs f h).size = m * w := by
+  induction xs using Buffer.ind with | _ bs => exact size_ofFnBlocksBytes f bs h
+
+theorem get_ofFnBlocksInPlace_flatten (xs : Buffer (Uninitialized n)) {m w : Nat}
+    (f : Fin m → Fin w → K) (h : xs.size = m * w) (e : Nat)
+    (he : e < (ofFnBlocksInPlace xs f h).size) :
+    (ofFnBlocksInPlace xs f h).get e he = ArrayType.flatten f ⟨e, by simpa using he⟩ := by
+  induction xs using Buffer.ind with | _ bs => exact get_ofFnBlocksBytes f bs h e _ he
+
+@[simp] theorem get_ofFnBlocksInPlace (xs : Buffer (Uninitialized n)) {m w : Nat}
+    (f : Fin m → Fin w → K) (h : xs.size = m * w) (i : Fin m) (j : Fin w)
+    (hij : i.val * w + j.val < (ofFnBlocksInPlace xs f h).size) :
+    (ofFnBlocksInPlace xs f h).get (i.val * w + j.val) hij = f i j :=
+  (get_ofFnBlocksInPlace_flatten ..).trans (ArrayType.flatten_block_index f i j)
+
+theorem toArray_ofFnBlocksInPlace (xs : Buffer (Uninitialized n)) {m w : Nat}
+    (f : Fin m → Fin w → K) (h : xs.size = m * w) :
+    (ofFnBlocksInPlace xs f h).toArray = Array.ofFn (ArrayType.flatten f) := by
+  apply Array.ext
+  · simp
+  · intro e h₁ h₂
+    rw [getElem_toArray, get_ofFnBlocksInPlace_flatten, Array.getElem_ofFn]
+
+@[simp] theorem size_ofFnBlocks (m w : Nat) (f : Fin m → Fin w → K) :
+    (ofFnBlocks m w f).size = m * w :=
+  size_ofFnBlocksInPlace ..
+
+@[simp] theorem get_ofFnBlocks (m w : Nat) (f : Fin m → Fin w → K) (i : Fin m) (j : Fin w)
+    (h : i.val * w + j.val < (ofFnBlocks m w f).size) :
+    (ofFnBlocks m w f).get (i.val * w + j.val) h = f i j :=
+  get_ofFnBlocksInPlace ..
+
+/-- Element `k` of `ofFnBlocks m w f` is `f (k / w) (k % w)`. -/
+theorem toArray_ofFnBlocks (m w : Nat) (f : Fin m → Fin w → K) :
+    (ofFnBlocks m w f).toArray = Array.ofFn (ArrayType.flatten f) :=
+  toArray_ofFnBlocksInPlace ..
 
 end Buffer
 
