@@ -14,7 +14,8 @@ an array of `X`:
 * `read` / `write` access `n` bytes at a byte offset, with bounds proofs;
 * `size_write`, `read_write`, `getElem?_write_of_disjoint`: the size is unchanged, reading what was
   written returns it, and other bytes are unchanged;
-* `read_congr`: a read depends only on its `n` bytes;
+* `read_congr_offset`: a read depends only on its `n` bytes, not on their offset (`read_congr` is
+  the same-offset case);
 * `align`: the alignment of `X`, data used by the C-style layout of products;
 * `uread` / `uwrite`: element-indexed `USize` fast paths. They default to `read`/`write` at
   `i * n`. Scalar instances override them with inline C.
@@ -47,9 +48,11 @@ class ByteRepr (X : Type) (n : outParam Nat) where
     read (write bs off x h) off (by simpa [size_write] using h) = x
   getElem?_write_of_disjoint : ∀ {bs off x h j},
     j < off ∨ off + n ≤ j → (write bs off x h)[j]? = bs[j]?
-  /-- A read depends only on its `n` bytes. -/
-  read_congr : ∀ {bs bs' : ByteArray} {off : Nat} {h : off + n ≤ bs.size} {h' : off + n ≤ bs'.size},
-    (∀ j, off ≤ j → j < off + n → bs[j]? = bs'[j]?) → read bs off h = read bs' off h'
+  /-- A read depends only on its `n` bytes, wherever they are: the encoding does not depend on
+  the offset. -/
+  read_congr_offset : ∀ {bs bs' : ByteArray} {off off' : Nat} {h : off + n ≤ bs.size}
+    {h' : off' + n ≤ bs'.size},
+    (∀ j, j < n → bs[off + j]? = bs'[off' + j]?) → read bs off h = read bs' off' h'
   /-- Read element `i`, i.e. the bytes at `i * n`. -/
   uread : (bs : ByteArray) → (i : USize) → i.toNat * n + n ≤ bs.size → X :=
     fun bs i h => read bs (i.toNat * n) h
@@ -76,6 +79,12 @@ abbrev alignOf (X : Type) {n : Nat} [ByteRepr X n] : Nat := align (X := X)
 section Laws
 
 variable {X : Type} {n : Nat} [ByteRepr X n]
+
+/-- A read depends only on its `n` bytes. -/
+theorem read_congr {bs bs' : ByteArray} {off : Nat} {h : off + n ≤ bs.size}
+    {h' : off + n ≤ bs'.size} (hj : ∀ j, off ≤ j → j < off + n → bs[j]? = bs'[j]?) :
+    read (X := X) bs off h = read bs' off h' :=
+  read_congr_offset fun j hj' => hj (off + j) (Nat.le_add_right _ _) (Nat.add_lt_add_left hj' _)
 
 /-- Reading outside the range written by `write` is unaffected by the write. The written value
 may have a different type `W`, encoded in `m` bytes. -/
@@ -148,7 +157,7 @@ instance (k : Nat) : ByteRepr (Uninitialized k) k where
   size_write := rfl
   read_write := rfl
   getElem?_write_of_disjoint _ := rfl
-  read_congr _ := rfl
+  read_congr_offset _ := rfl
 
 namespace ByteRepr
 
@@ -200,12 +209,14 @@ instance (X Y : Type) {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY] :
     have h₂ := le_prodSize_snd nX (alignOf X) nY (alignOf Y)
     exact (ByteRepr.getElem?_write_of_disjoint (by omega)).trans
       (ByteRepr.getElem?_write_of_disjoint (by omega))
-  read_congr := by
-    intro bs bs' off h h' hj
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
     have h₁ := le_prodSize_fst nX (alignOf X) nY (alignOf Y)
     have h₂ := le_prodSize_snd nX (alignOf X) nY (alignOf Y)
     refine Prod.ext ?_ ?_
-    · exact ByteRepr.read_congr fun j hj₁ hj₂ => hj j hj₁ (by omega)
-    · exact ByteRepr.read_congr fun j hj₁ hj₂ => hj j (by omega) (by omega)
+    · exact ByteRepr.read_congr_offset fun j hj' => hj j (by omega)
+    · exact ByteRepr.read_congr_offset fun j hj' => by
+        have := hj (roundUp nX (alignOf Y) + j) (by omega)
+        rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
 
 end NumLean

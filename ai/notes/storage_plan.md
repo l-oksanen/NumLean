@@ -110,9 +110,15 @@ Settled in Phase 1:
 
 - `ByteRepr X n` (`NumLean/Interfaces/ByteRepr.lean`, no Mathlib) has `align : Nat` as a class
   field; the product layout reads it (`alignOf X`).
-- `read_congr` is a law: a read depends only on its `n` bytes in `[off, off + n)`. It gives
-  `read_write_of_disjoint` (the written value may have another type `W`, as needed for products)
-  and will give the frame laws of `Buffer`.
+- `read_congr_offset` is a law: a read depends only on its `n` bytes, wherever they are
+  (`(∀ j < n, bs[off + j]? = bs'[off' + j]?) → read bs off = read bs' off'`). Its same-offset case
+  `read_congr` gives `read_write_of_disjoint` (the written value may have another type `W`, as
+  needed for products) and the frame laws of `Buffer`; the offset independence is what makes
+  byte concatenation a correct `Buffer.append` (s8; with only `read_congr`, an instance storing
+  `x xor (off % 2)` is lawful but breaks `toArray_append`).
+- `Buffer.push`/`pop`/`append` work on the representative cut to whole elements
+  (`Bytes.shrink`, in place when exclusive and a no-op when the size is already exact);
+  `Bytes.pushZeros` grows in place or into capacity `2 * size + k`, so `push` is amortised `O(1)`.
 - `uread`/`uwrite` are class fields with defaults `read`/`write` at `i.toNat * n`, with the
   equations `uread_eq`/`uwrite_eq` proved by `rfl` for the defaults. Scalar instances override
   them with inline C; composites keep the defaults.

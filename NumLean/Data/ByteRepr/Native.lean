@@ -59,6 +59,19 @@ def zeros : (k : @& Nat) → ByteArray
   | 0 => .empty
   | k + 1 => (zeros k).push 0
 
+/-- The first `m` bytes of `bs`. At run time the size is set in place when `bs` is exclusive, the
+prefix is copied otherwise, and `bs` is returned unchanged when `m = bs.size`. -/
+@[extern c inline "({ lean_object* b_ = (#1); size_t m_ = lean_unbox(#2); if (m_ < lean_sarray_size(b_)) { if (lean_is_exclusive(b_)) { lean_sarray_set_size(b_, m_); } else { lean_object* r_ = lean_alloc_sarray(1, m_, m_); __builtin_memcpy(lean_sarray_cptr(r_), lean_sarray_cptr(b_), m_); lean_dec_ref(b_); b_ = r_; } } b_; })"]
+def shrink (bs : ByteArray) (m : @& Nat) (_h : m ≤ bs.size) : ByteArray :=
+  bs.extract 0 m
+
+/-- `bs` followed by `k` zero bytes. At run time the bytes are added in place when `bs` is exclusive
+and has the capacity; otherwise the bytes are copied into an array of capacity `2 * bs.size + k`,
+so repeated calls are amortised `O(k)`. -/
+@[extern c inline "({ if (!lean_is_scalar(#2)) lean_internal_panic_out_of_memory(); lean_object* b_ = (#1); size_t k_ = lean_unbox(#2); size_t s_ = lean_sarray_size(b_); if (!lean_is_exclusive(b_) || lean_sarray_capacity(b_) - s_ < k_) { lean_object* r_ = lean_alloc_sarray(1, s_, 2 * s_ + k_); __builtin_memcpy(lean_sarray_cptr(r_), lean_sarray_cptr(b_), s_); lean_dec_ref(b_); b_ = r_; } __builtin_memset(lean_sarray_cptr(b_) + s_, 0, k_); lean_sarray_set_size(b_, s_ + k_); b_; })"]
+def pushZeros (bs : ByteArray) (k : @& Nat) : ByteArray :=
+  bs ++ zeros k
+
 /-! ### `UInt16` -/
 
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 2); v_; })"]

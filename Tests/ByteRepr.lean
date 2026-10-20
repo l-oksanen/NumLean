@@ -341,4 +341,38 @@ def urtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize) (x
 #guard (ByteRepr.write zeros 0 ((1.5 : Float), (-1 : Int8)) (by decide : 0 + 16 ≤ zeros.size)).data.extract 8 16
   == #[0xFF, 0, 0, 0, 0, 0, 0, 0]
 
+-- native allocation helpers: `zeros`, `shrink`, `pushZeros`
+def shrinkList (bs : ByteArray) (m : Nat) : Option (List UInt8) :=
+  if h : m ≤ bs.size then some (Bytes.shrink bs m h).toList else none
+
+/-- Shrinks a freshly built (exclusive) array, then grows it again. -/
+def shrinkFresh (k m : Nat) : Option (List UInt8) :=
+  let bs := (List.range k).foldl (fun b i => b.push i.toUInt8) ByteArray.empty
+  if h : m ≤ bs.size then some (Bytes.pushZeros (Bytes.shrink bs m h) 2).toList else none
+
+/-- Repeated `pushZeros` and `push` on an exclusive array. -/
+def pushZerosLoop (k : Nat) : ByteArray :=
+  (List.range k).foldl (fun b i => (Bytes.pushZeros b 3).push i.toUInt8) ByteArray.empty
+
+#guard (Bytes.zeros 5).toList == [0, 0, 0, 0, 0]
+#guard (Bytes.zeros 0).size == 0
+#guard shrinkList noise 5 == some (noise.toList.take 5)
+#guard shrinkList noise 32 == some noise.toList
+#guard shrinkList noise 0 == some []
+#guard shrinkList noise 33 == none
+#guard shrinkFresh 10 4 == some [0, 1, 2, 3, 0, 0]
+#guard shrinkFresh 10 10 == some [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 0]
+#guard (Bytes.pushZeros noise 4).toList == noise.toList ++ [0, 0, 0, 0]
+#guard (Bytes.pushZeros noise 0).toList == noise.toList
+#guard (Bytes.pushZeros ByteArray.empty 3).toList == [0, 0, 0]
+#guard (pushZerosLoop 3).toList == [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2]
+#guard (pushZerosLoop 1000).size == 4000
+#guard (pushZerosLoop 1000)[3999]! == (999 : Nat).toUInt8
+-- copy-on-write: the shared `noise` is unchanged after `shrink` and `pushZeros`
+#guard
+  let a := Bytes.pushZeros noise 4
+  let b := shrinkList noise 3
+  a.size == 36 && b == some (noise.toList.take 3) && noise.size == 32 &&
+    noise.toList == ((Array.range 32).map fun i => (i * 37 + 11).toUInt8).toList
+
 end NumLean.Tests.ByteRepr

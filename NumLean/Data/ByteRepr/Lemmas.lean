@@ -8,7 +8,7 @@ public import NumLean.Data.Scalars.Float32.Bits
 # Lemmas for the little-endian codec and the native scalar accessors
 
 The statements are in the shape of the laws of `NumLean.ByteRepr` (`read_write`,
-`getElem?_write_of_disjoint`, `read_congr`), so that every instance field is a one-liner.
+`getElem?_write_of_disjoint`, `read_congr_offset`), so that every instance field is a one-liner.
 -/
 
 @[expose] public section
@@ -46,6 +46,26 @@ theorem getElem?_set_of_ne (bs : ByteArray) (i j : Nat) (v : UInt8) (h : i < bs.
     (hij : i ≠ j) : (bs.set i v h)[j]? = bs[j]? := by
   rw [set_eq_set!, getElem?_set!_of_ne _ _ _ _ hij]
 
+theorem getElem?_append_left (a b : ByteArray) {j : Nat} (hj : j < a.size) :
+    (a ++ b)[j]? = a[j]? := by
+  rw [getElem?_pos (a ++ b) j (by rw [size_append]; omega), getElem?_pos a j hj,
+    getElem_append_left hj]
+
+theorem getElem?_append_right (a b : ByteArray) (j : Nat) :
+    (a ++ b)[a.size + j]? = b[j]? := by
+  by_cases hj : j < b.size
+  · rw [getElem?_pos (a ++ b) _ (by rw [size_append]; omega), getElem?_pos b j hj,
+      getElem_append_right (by omega)]
+    simp
+  · rw [getElem?_neg (a ++ b) _ (by rw [size_append]; omega), getElem?_neg b j hj]
+
+theorem getElem?_extract_zero (bs : ByteArray) {m j : Nat} (hj : j < m) :
+    (bs.extract 0 m)[j]? = bs[j]? := by
+  by_cases hb : j < bs.size
+  · rw [getElem?_pos _ j (by rw [size_extract]; omega), getElem?_pos bs j hb, getElem_extract]
+    simp
+  · rw [getElem?_neg _ j (by rw [size_extract]; omega), getElem?_neg bs j hb]
+
 end ByteArray
 
 namespace NumLean.Bytes
@@ -55,6 +75,23 @@ namespace NumLean.Bytes
 @[simp] theorem size_zeros : ∀ k : Nat, (zeros k).size = k
   | 0 => rfl
   | k + 1 => by rw [zeros, ByteArray.size_push, size_zeros k]
+
+/-! ### `shrink` and `pushZeros` -/
+
+@[simp] theorem size_shrink (bs : ByteArray) (m : Nat) (h : m ≤ bs.size) :
+    (shrink bs m h).size = m := by
+  simp [shrink, Nat.min_eq_left h]
+
+theorem getElem?_shrink (bs : ByteArray) (m : Nat) (h : m ≤ bs.size) {j : Nat} (hj : j < m) :
+    (shrink bs m h)[j]? = bs[j]? :=
+  ByteArray.getElem?_extract_zero bs hj
+
+@[simp] theorem size_pushZeros (bs : ByteArray) (k : Nat) : (pushZeros bs k).size = bs.size + k := by
+  simp [pushZeros]
+
+theorem getElem?_pushZeros_of_lt (bs : ByteArray) (k : Nat) {j : Nat} (hj : j < bs.size) :
+    (pushZeros bs k)[j]? = bs[j]? :=
+  ByteArray.getElem?_append_left _ _ hj
 
 /-! ### The codec -/
 
@@ -79,6 +116,25 @@ theorem readLE_congr : ∀ (k : Nat) {bs bs' : ByteArray} {off : Nat}
       exact Option.some.inj this
     rw [readLE, readLE, h₀,
       readLE_congr k (fun j h₁ h₂ => hj j (by omega) (by omega))]
+
+/-- `readLE` depends only on its `k` bytes, wherever they are. -/
+theorem readLE_congr_offset : ∀ (k : Nat) {bs bs' : ByteArray} {off off' : Nat}
+    {h : off + k ≤ bs.size} {h' : off' + k ≤ bs'.size},
+    (∀ j, j < k → bs[off + j]? = bs'[off' + j]?) → readLE bs off k h = readLE bs' off' k h'
+  | 0, _, _, _, _, _, _, _ => rfl
+  | k + 1, bs, bs', off, off', h, h', hj => by
+    have h₀ : bs[off]'(by omega) = bs'[off']'(by omega) := by
+      have := hj 0 (by omega)
+      simp only [Nat.add_zero] at this
+      rw [getElem?_pos _ _ (by omega), getElem?_pos _ _ (by omega)] at this
+      exact Option.some.inj this
+    have ih : readLE bs (off + 1) k (by omega) = readLE bs' (off' + 1) k (by omega) :=
+      readLE_congr_offset k fun j hj' => by
+        have := hj (j + 1) (by omega)
+        have e : off + (j + 1) = off + 1 + j := by omega
+        have e' : off' + (j + 1) = off' + 1 + j := by omega
+        rwa [e, e'] at this
+    rw [readLE, readLE, h₀, ih]
 
 /-- Reading back what `writeLE` wrote gives the value modulo `256 ^ k`. -/
 theorem readLE_writeLE : ∀ (k : Nat) (bs : ByteArray) (off v : Nat) (h : off + k ≤ bs.size)
@@ -131,6 +187,12 @@ theorem readUInt16_congr {bs bs' : ByteArray} {off : Nat} {h : off + 2 ≤ bs.si
   unfold readUInt16
   rw [readLE_congr 2 hj]
 
+theorem readUInt16_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 2 ≤ bs.size}
+    {h' : off' + 2 ≤ bs'.size} (hj : ∀ j, j < 2 → bs[off + j]? = bs'[off' + j]?) :
+    readUInt16 bs off h = readUInt16 bs' off' h' := by
+  unfold readUInt16
+  rw [readLE_congr_offset 2 hj]
+
 /-! ### `UInt32` -/
 
 theorem readUInt32_writeUInt32 {bs : ByteArray} {off : Nat} {x : UInt32}
@@ -154,6 +216,12 @@ theorem readUInt32_congr {bs bs' : ByteArray} {off : Nat} {h : off + 4 ≤ bs.si
     readUInt32 bs off h = readUInt32 bs' off h' := by
   unfold readUInt32
   rw [readLE_congr 4 hj]
+
+theorem readUInt32_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 4 ≤ bs.size}
+    {h' : off' + 4 ≤ bs'.size} (hj : ∀ j, j < 4 → bs[off + j]? = bs'[off' + j]?) :
+    readUInt32 bs off h = readUInt32 bs' off' h' := by
+  unfold readUInt32
+  rw [readLE_congr_offset 4 hj]
 
 /-! ### `UInt64` -/
 
@@ -179,6 +247,12 @@ theorem readUInt64_congr {bs bs' : ByteArray} {off : Nat} {h : off + 8 ≤ bs.si
   unfold readUInt64
   rw [readLE_congr 8 hj]
 
+theorem readUInt64_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 8 ≤ bs.size}
+    {h' : off' + 8 ≤ bs'.size} (hj : ∀ j, j < 8 → bs[off + j]? = bs'[off' + j]?) :
+    readUInt64 bs off h = readUInt64 bs' off' h' := by
+  unfold readUInt64
+  rw [readLE_congr_offset 8 hj]
+
 /-! ### `Float32` -/
 
 theorem readFloat32_writeFloat32 {bs : ByteArray} {off : Nat} {x : Float32}
@@ -203,6 +277,12 @@ theorem readFloat32_congr {bs bs' : ByteArray} {off : Nat} {h : off + 4 ≤ bs.s
   unfold readFloat32
   rw [readLE_congr 4 hj]
 
+theorem readFloat32_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 4 ≤ bs.size}
+    {h' : off' + 4 ≤ bs'.size} (hj : ∀ j, j < 4 → bs[off + j]? = bs'[off' + j]?) :
+    readFloat32 bs off h = readFloat32 bs' off' h' := by
+  unfold readFloat32
+  rw [readLE_congr_offset 4 hj]
+
 /-! ### `Float` -/
 
 theorem readFloat_writeFloat {bs : ByteArray} {off : Nat} {x : Float}
@@ -226,5 +306,11 @@ theorem readFloat_congr {bs bs' : ByteArray} {off : Nat} {h : off + 8 ≤ bs.siz
     readFloat bs off h = readFloat bs' off h' := by
   unfold readFloat
   rw [readLE_congr 8 hj]
+
+theorem readFloat_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 8 ≤ bs.size}
+    {h' : off' + 8 ≤ bs'.size} (hj : ∀ j, j < 8 → bs[off + j]? = bs'[off' + j]?) :
+    readFloat bs off h = readFloat bs' off' h' := by
+  unfold readFloat
+  rw [readLE_congr_offset 8 hj]
 
 end NumLean.Bytes

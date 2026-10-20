@@ -42,9 +42,10 @@ instance : ByteRepr UInt8 1 where
   getElem?_write_of_disjoint := by
     intro bs off x h j hj
     rw [ByteArray.getElem?_set_of_ne _ _ _ _ _ (by omega)]
-  read_congr := by
-    intro bs bs' off h h' hj
-    have := hj off (Nat.le_refl _) (by omega)
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
+    have := hj 0 (by omega)
+    simp only [Nat.add_zero] at this
     rw [getElem?_pos _ _ (by omega), getElem?_pos _ _ (by omega)] at this
     exact Option.some.inj this
   uread bs i h := bs.uget i (by omega)
@@ -64,7 +65,7 @@ instance : ByteRepr UInt16 2 where
   size_write := size_writeUInt16 ..
   read_write := readUInt16_writeUInt16
   getElem?_write_of_disjoint := getElem?_writeUInt16_of_disjoint
-  read_congr := readUInt16_congr
+  read_congr_offset := readUInt16_congr_offset
   uread := ureadUInt16
   uwrite := uwriteUInt16
 
@@ -75,7 +76,7 @@ instance : ByteRepr UInt32 4 where
   size_write := size_writeUInt32 ..
   read_write := readUInt32_writeUInt32
   getElem?_write_of_disjoint := getElem?_writeUInt32_of_disjoint
-  read_congr := readUInt32_congr
+  read_congr_offset := readUInt32_congr_offset
   uread := ureadUInt32
   uwrite := uwriteUInt32
 
@@ -86,7 +87,7 @@ instance : ByteRepr UInt64 8 where
   size_write := size_writeUInt64 ..
   read_write := readUInt64_writeUInt64
   getElem?_write_of_disjoint := getElem?_writeUInt64_of_disjoint
-  read_congr := readUInt64_congr
+  read_congr_offset := readUInt64_congr_offset
   uread := ureadUInt64
   uwrite := uwriteUInt64
 
@@ -97,7 +98,7 @@ instance : ByteRepr Float32 4 where
   size_write := size_writeFloat32 ..
   read_write := readFloat32_writeFloat32
   getElem?_write_of_disjoint := getElem?_writeFloat32_of_disjoint
-  read_congr := readFloat32_congr
+  read_congr_offset := readFloat32_congr_offset
   uread := ureadFloat32
   uwrite := uwriteFloat32
 
@@ -108,7 +109,7 @@ instance : ByteRepr Float 8 where
   size_write := size_writeFloat ..
   read_write := readFloat_writeFloat
   getElem?_write_of_disjoint := getElem?_writeFloat_of_disjoint
-  read_congr := readFloat_congr
+  read_congr_offset := readFloat_congr_offset
   uread := ureadFloat
   uwrite := uwriteFloat
 
@@ -124,9 +125,9 @@ instance : ByteRepr Int8 1 where
   getElem?_write_of_disjoint := by
     intro bs off x h j hj
     exact ByteRepr.getElem?_write_of_disjoint (X := UInt8) hj
-  read_congr := by
-    intro bs bs' off h h' hj
-    exact congrArg Int8.ofUInt8 (ByteRepr.read_congr (X := UInt8) hj)
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
+    exact congrArg Int8.ofUInt8 (ByteRepr.read_congr_offset (X := UInt8) hj)
   uread bs i h := Int8.ofUInt8 (ByteRepr.uread (X := UInt8) bs i h)
   uwrite bs i x h := ByteRepr.uwrite bs i x.toUInt8 h
   uread_eq := by
@@ -148,9 +149,9 @@ instance : ByteRepr Int16 2 where
   getElem?_write_of_disjoint := by
     intro bs off x h j hj
     exact ByteRepr.getElem?_write_of_disjoint (X := UInt16) hj
-  read_congr := by
-    intro bs bs' off h h' hj
-    exact congrArg Int16.ofUInt16 (ByteRepr.read_congr (X := UInt16) hj)
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
+    exact congrArg Int16.ofUInt16 (ByteRepr.read_congr_offset (X := UInt16) hj)
   uread bs i h := Int16.ofUInt16 (ByteRepr.uread (X := UInt16) bs i h)
   uwrite bs i x h := ByteRepr.uwrite bs i x.toUInt16 h
   uread_eq := by
@@ -172,9 +173,9 @@ instance : ByteRepr Int32 4 where
   getElem?_write_of_disjoint := by
     intro bs off x h j hj
     exact ByteRepr.getElem?_write_of_disjoint (X := UInt32) hj
-  read_congr := by
-    intro bs bs' off h h' hj
-    exact congrArg Int32.ofUInt32 (ByteRepr.read_congr (X := UInt32) hj)
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
+    exact congrArg Int32.ofUInt32 (ByteRepr.read_congr_offset (X := UInt32) hj)
   uread bs i h := Int32.ofUInt32 (ByteRepr.uread (X := UInt32) bs i h)
   uwrite bs i x h := ByteRepr.uwrite bs i x.toUInt32 h
   uread_eq := by
@@ -196,9 +197,9 @@ instance : ByteRepr Int64 8 where
   getElem?_write_of_disjoint := by
     intro bs off x h j hj
     exact ByteRepr.getElem?_write_of_disjoint (X := UInt64) hj
-  read_congr := by
-    intro bs bs' off h h' hj
-    exact congrArg Int64.ofUInt64 (ByteRepr.read_congr (X := UInt64) hj)
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
+    exact congrArg Int64.ofUInt64 (ByteRepr.read_congr_offset (X := UInt64) hj)
   uread bs i h := Int64.ofUInt64 (ByteRepr.uread (X := UInt64) bs i h)
   uwrite bs i x h := ByteRepr.uwrite bs i x.toUInt64 h
   uread_eq := by
@@ -228,11 +229,13 @@ instance : ByteRepr Complex64 16 where
     intro bs off x h j hj
     exact (ByteRepr.getElem?_write_of_disjoint (X := Float) (by omega)).trans
       (ByteRepr.getElem?_write_of_disjoint (X := Float) (by omega))
-  read_congr := by
-    intro bs bs' off h h' hj
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
     exact congrArgTwo Complex64.mk
-      (ByteRepr.read_congr (X := Float) fun j hj₁ hj₂ => hj j hj₁ (by omega))
-      (ByteRepr.read_congr (X := Float) fun j hj₁ hj₂ => hj j (by omega) (by omega))
+      (ByteRepr.read_congr_offset (X := Float) fun j hj' => hj j (by omega))
+      (ByteRepr.read_congr_offset (X := Float) fun j hj' => by
+        have := hj (8 + j) (by omega)
+        rwa [← Nat.add_assoc, ← Nat.add_assoc] at this)
 
 instance : ByteRepr Complex32 8 where
   align := 4
@@ -254,10 +257,12 @@ instance : ByteRepr Complex32 8 where
     intro bs off x h j hj
     exact (ByteRepr.getElem?_write_of_disjoint (X := Float32) (by omega)).trans
       (ByteRepr.getElem?_write_of_disjoint (X := Float32) (by omega))
-  read_congr := by
-    intro bs bs' off h h' hj
+  read_congr_offset := by
+    intro bs bs' off off' h h' hj
     exact congrArgTwo Complex32.mk
-      (ByteRepr.read_congr (X := Float32) fun j hj₁ hj₂ => hj j hj₁ (by omega))
-      (ByteRepr.read_congr (X := Float32) fun j hj₁ hj₂ => hj j (by omega) (by omega))
+      (ByteRepr.read_congr_offset (X := Float32) fun j hj' => hj j (by omega))
+      (ByteRepr.read_congr_offset (X := Float32) fun j hj' => by
+        have := hj (4 + j) (by omega)
+        rwa [← Nat.add_assoc, ← Nat.add_assoc] at this)
 
 end NumLean
