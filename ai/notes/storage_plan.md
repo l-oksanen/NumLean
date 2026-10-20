@@ -142,6 +142,29 @@ Settled in Phase 1:
 Exit criterion: everything above builds without `sorry` or axioms, tests pass, benchmark numbers
 recorded here. Nothing existing is removed yet.
 
+### Phase 1 benchmark: `Buffer Float` against `FloatArray` (rule 9)
+
+`Benchmarks/BufferBenchmark.lean`, `lake exe bufferBenchmark`. The same loop for both storages
+(`USize` index, `uget`/`uset`, exclusive output, data built outside the timed region); sum, and
+axpy `y[i] := 0.5 * x[i] + y[i]` with `y` threaded through the repetitions. Date 2026-10-20, Lean
+v4.34.1, default `lake` build, 12th Gen Intel Core i7-1280P (18 threads, laptop, not
+pinned). Median of 7 runs of the executable, ms per run (`n = 4096`: 20000 repetitions;
+`n = 10^7`: 10 repetitions):
+
+| loop | n | Buffer | FloatArray | Buffer / FloatArray |
+|------|---|--------|------------|---------------------|
+| sum  | 4096 | 0.005888 | 0.005793 | 1.016 |
+| axpy | 4096 | 0.004561 | 0.004502 | 1.013 |
+| sum  | 10^7 | 15.058 | 14.838 | 1.015 |
+| axpy | 10^7 | 16.568 | 16.837 | 0.984 |
+
+The ratios of the minima are 1.026, 0.999, 1.011, 0.997; the spread between runs is about ±3%.
+Buffer is within the 5% tolerance everywhere. The generated C (`.lake/build/ir/Benchmarks/BufferBenchmark.c`)
+of the Buffer loops is a `goto` loop with `lean_usize_dec_lt`, the inline `__builtin_memcpy` read
+(`lean_sarray_cptr(xs) + i * 8`), `lean_float_add`/`lean_float_mul` and, in axpy, the inline
+`lean_is_exclusive` check plus memcpy write; no calls, allocations, closures or `lean_nat_*` per
+element.
+
 ## Phase 2: `ArrayType` and `Tensor` on unsized storage
 
 - `ArrayType Ks K` (rules 1–2) replacing `VectorType`, with the laws stated against the spec view
