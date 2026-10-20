@@ -376,8 +376,8 @@ turns `(toArray xs)[i]` into `get`), `ext` (equal sizes, equal `get`s), `ext_toA
 `get_of_eq`, `get_eq_of_toArray` (read through an equation for `toArray`; use it instead of
 rewriting `toArray xs` inside `(toArray xs)[i]`, which is a dependent rewrite). Simp: the
 `toArray_*` fields, `uget_eq`, `uset_eq` (so `uget`/`uset` normalise to `get`/`set`), the `size_*`
-lemmas, and the `*_eq` reads. The only instance so far is `Array K` (`toArray = ofArray = id`,
-`uget`/`uset` are `Array.uget`/`Array.uset`); `Buffer K` follows. Axioms of the main lemmas:
+lemmas, and the `*_eq` reads. Instances: `Array K` (`toArray = ofArray = id`,
+`uget`/`uset` are `Array.uget`/`Array.uset`) and `Buffer K` (below). Axioms of the main lemmas:
 `propext`, `Quot.sound` (the `Array` instance and `flatten_block_index` also `Classical.choice`).
 
 **`Buffer.ofFnBlocks m w f g`** (`NumLean/Data/Buffer/InPlace.lean`, step s4): the `Buffer`
@@ -407,6 +407,32 @@ exclusivity check); no `lean_nat_*`, boxing, `lean_apply_*` or allocation. A bod
 interface; `fun x _ => x` has none). Setup: two `lean_nat_mul` for the byte count, one
 `lean_usize_of_nat`, the uninitialised allocation and `unshareUninit`. The loops pass the unused
 `Nat` arguments `n` and `w` through (no reference counting per iteration).
+
+**`ArrayType (Buffer K) K`** (`NumLean/Data/Buffer/ArrayType.lean`, step s5, imported by the
+aggregator `NumLean.Data.Buffer`; Mathlib-free). `@[inline] instance [ByteRepr K n] [NeZero n]`:
+every method is the `Buffer` function itself (`toArray`, `ofArray`, `size`, `get`, `uget`, `set`,
+`uset`, `push`, `pop`, `append`, `swap`, `emptyWithCapacity`, and from `InPlace.lean` the
+uninitialised `replicate`, `ofFn`, `ofFnBlocks`); every law field is an existing `Buffer` lemma
+(`toArray_set`, `uset_eq_set`, `toArray_ofFnBlocks`, …), so no new proofs were needed except the two
+`ofFnBlocks` law fields (one `simp` each, from `toArray_ofFnBlocks`/`get_ofFnBlocks`). Tests: `trace`
+in `Tests/ArrayType.lean` runs every class operation generically and is `#guard`ed at `Buffer Float`,
+`Buffer Int8` and `Buffer (Float × Int8)`, plus a `USize` `uget` sum loop at `Buffer Float`/`Array Float`.
+
+C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s5check -c` on a scratch file
+outside the repo): a sum loop and an axpy loop written generically against `ArrayType.uget`/`uset`
+(`@[specialize] unsafe def`, `USize` index, `lcProof` bounds), instantiated at `Buffer Float` and
+`Buffer Complex64`. The generic (unspecialised) versions go through the dictionary
+(`lean_apply_*`, `lean_box_usize`), as expected; the **specialised ones are bare `goto` loops**:
+- `Buffer Float` sum: `lean_usize_dec_lt`, `lean_usize_add` for `i + 1`, `lean_usize_shift_left i 3`
+  and an inline `__builtin_memcpy(&v, lean_sarray_cptr(xs) + off, 8)` read, `lean_float_add`; the
+  accumulator is an unboxed `double`.
+- `Buffer Float` axpy: two inline memcpy reads at the same offset, `lean_float_mul`/`add`, and one
+  inline memcpy write with the exclusivity check (`lean_is_exclusive`, else `lean_copy_byte_array`).
+- `Buffer Complex64`: the same with offsets `i << 4` and `+ 8`: two memcpy reads per element and two
+  memcpy writes for axpy (each with the exclusivity check, which is a no-op after the first).
+- In none of the four: `lean_apply_*`, `lean_nat_*`, boxing, or allocation from the buffer access.
+  The only allocation is in my scratch `Complex64` *sum accumulator* (a heap `@[unbox]` structure,
+  reused in place with `lean_is_exclusive`); the buffer path itself allocates nothing.
 
 ### Phase 2 baseline (before the storage switch)
 

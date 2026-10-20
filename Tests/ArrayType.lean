@@ -2,12 +2,15 @@ module
 
 public import NumLean.Interfaces.ArrayType
 public meta import NumLean.Interfaces.ArrayType
+public import NumLean.Data.Buffer
+public meta import NumLean.Data.Buffer
 
 @[expose] public section
 
 /-!
 Checks of `ArrayType` (`NumLean/Interfaces/ArrayType.lean`): the generic lemmas apply at an
-arbitrary storage, and the `Array K` instance computes.
+arbitrary storage, and the `Array K` and `Buffer K` (`NumLean/Data/Buffer/ArrayType.lean`)
+instances compute.
 -/
 
 namespace NumLean.Tests.ArrayType
@@ -85,5 +88,69 @@ example : size (#[1, 2, 3] : Array Nat) = 3 := rfl
 example (a : Array Nat) : toArray (ofArray (Ks := Array Nat) a) = a := toArray_ofArray a
 
 end Array
+
+section Buffer
+
+/-- Every operation of the class on `ofArray #[a, b, c]`, each result as the list of elements. The
+whole check goes through `ArrayType.*` only; it is instantiated at `Buffer K` below. -/
+def trace {Ks K : Type} [ArrayType Ks K] (a b c : K) : List (Array K) :=
+  let xs : Ks := ArrayType.ofArray #[a, b, c]
+  let vals := #[a, b, c, a]
+  [ ArrayType.toArray xs,
+    ArrayType.toArray (ArrayType.push xs a),
+    ArrayType.toArray (ArrayType.pop xs),
+    ArrayType.toArray (ArrayType.append xs xs),
+    ArrayType.toArray (if h : 1 < ArrayType.size xs then ArrayType.set xs 1 a h else xs),
+    ArrayType.toArray (if h : (2 : USize).toNat < ArrayType.size xs then ArrayType.uset xs 2 a h
+      else xs),
+    ArrayType.toArray (if h : 0 < ArrayType.size xs then
+      if h' : 2 < ArrayType.size xs then ArrayType.swap xs 0 2 h h' else xs else xs),
+    ArrayType.toArray (ArrayType.replicate (Ks := Ks) 3 b),
+    ArrayType.toArray (ArrayType.emptyWithCapacity (Ks := Ks) 8),
+    ArrayType.toArray (ArrayType.ofFn (Ks := Ks) 4 fun i => vals.getD i.val a),
+    ArrayType.toArray (ArrayType.ofFnBlocks (Ks := Ks) 2 2 (fun i => i.val)
+      fun v j => vals.getD (v * 2 + j.val) a),
+    #[if h : 1 < ArrayType.size xs then ArrayType.get xs 1 h else a,
+      if h : (2 : USize).toNat < ArrayType.size xs then ArrayType.uget xs 2 h else a] ]
+
+/-- Expected result of `trace a b c`. -/
+def expected {K : Type} (a b c : K) : List (Array K) :=
+  [ #[a, b, c], #[a, b, c, a], #[a, b], #[a, b, c, a, b, c], #[a, a, c], #[a, b, a], #[c, b, a],
+    #[b, b, b], #[], #[a, b, c, a], #[a, b, c, a], #[b, c] ]
+
+-- `Buffer Float`
+#guard trace (Ks := Buffer Float) 1.5 (-2.25) 1e300 == expected 1.5 (-2.25) 1e300
+-- `Buffer Int8`
+#guard trace (Ks := Buffer Int8) (-128) 0 127 == expected (-128) 0 127
+-- `Buffer (Float × Int8)`, a 16-byte element with padding
+#guard trace (Ks := Buffer (Float × Int8)) (1.5, -128) (-0.5, 0) (2.5e100, 127)
+  == expected (1.5, -128) (-0.5, 0) (2.5e100, 127)
+
+#guard ArrayType.size (ArrayType.ofArray (Ks := Buffer Float) #[1, 2, 3]) == 3
+#guard ArrayType.size (ArrayType.emptyWithCapacity (Ks := Buffer Int8) 8) == 0
+#guard ArrayType.size (ArrayType.ofFnBlocks (Ks := Buffer (Float × Int8)) 3 5 (fun i => i.val)
+  fun _ _ => (0, 0)) == 15
+
+/-- A sum through `ArrayType.uget` at a `USize` index, as the tensor kernels will do it. -/
+def usum {Ks : Type} [ArrayType Ks Float] (xs : Ks) : Float :=
+  go xs 0 0
+where
+  go (xs : Ks) (i : Nat) (acc : Float) : Float :=
+    if h : i.toUSize.toNat < ArrayType.size xs then
+      if i < ArrayType.size xs then go xs (i + 1) (acc + ArrayType.uget xs i.toUSize h) else acc
+    else acc
+  termination_by ArrayType.size xs - i
+  decreasing_by omega
+
+#guard usum (ArrayType.ofFn (Ks := Buffer Float) 100 fun i => i.val.toFloat) == 4950
+#guard usum (ArrayType.ofArray (Ks := Array Float) #[0.5, 0.25, 0.25]) == 1
+
+-- Updating through the class: the shared original is unchanged.
+#guard
+  let xs : Buffer Float := ArrayType.ofFn 3 fun i => i.val.toFloat
+  let ys := if h : (1 : USize).toNat < ArrayType.size xs then ArrayType.uset xs 1 9 h else xs
+  ArrayType.toArray xs == #[0, 1, 2] && ArrayType.toArray ys == #[0, 9, 2]
+
+end Buffer
 
 end NumLean.Tests.ArrayType
