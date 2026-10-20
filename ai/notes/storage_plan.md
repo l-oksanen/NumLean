@@ -568,6 +568,27 @@ C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s11check -c`, 
 - `Tensor.ofFn` of nested tensors: the outer `ofFnBlocks` loop calls the element function once per
   block (`lean_apply_1` of the user's `f`, which is the function itself).
 
+**`TensorRingOps`/`LawfulTensorRingOps` on `Tensor`** (`NumLean/Interfaces/TensorAlgebra.lean`, step
+s12). `class TensorRingOps (Ks : Type) (K : Type) [RingOps K] [Star K] [ArrayType Ks K]
+[HasDefaultFlatRepr K Ks]` (names and parameter order unchanged, `@[hierarchy_graph algebra_ops]`).
+`tensorSum`, `tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorDot`, `tensorMul`, `tensorGemv`,
+`tensorGer`, `tensorGemm` have the same implicit sizes, `Layout` arguments and injectivity/
+disjointness hypotheses, but take and return `Tensor K (Fin n)` instead of `Ks n`
+(e.g. `tensorAxpy a (xs : Tensor K (Fin n)) xmap (ys : Tensor K (Fin m)) ymap hymap : Tensor K (Fin m)`;
+`tensorSum`/`tensorDot` return `K`). `LawfulTensorRingOps` (same names as before) states each law
+through `Tensor.toVector`: `(tensorAxpy a xs xmap ys ymap h).toVector = Vector.tensorAxpy a
+xs.toVector xmap ys.toVector ymap h`, `tensorSum xs xmap = Vector.tensorSum xs.toVector xmap`,
+`tensorDot xs xmap ys ymap = Vector.tensorDot xs.toVector xmap ys.toVector ymap`, likewise for
+`AxpySelf`, `Scal`, `Mul`, `Gemv`, `Ger`, `Gemm`. The derived lemmas keep their names and are
+`getElem` lemmas on `Tensor K (Fin n)` with `Nat` indices: `get_tensorAxpy`, `get_tensorAxpySelf`,
+`get_tensorScal`, `get_tensorMul`, `get_tensorGer`, the `_id` variants, `get_tensorGer_rowMajor`,
+`tensorSum_eq_sum(')`, `tensorDot_eq_sum(')`, `get_tensorGemv(')`, `get_tensorGemm(')`,
+`tensorSum_id`, `tensorDot_id`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor`; the read side is
+`(op ...)[idx]'hidx`, proved through `Tensor.getElem_nat_eq_getElem_toVector` and the `Vector`
+lemmas. The `TensorRingOps (Vector K) K` / `LawfulTensorRingOps (Vector K) K` instances and the
+`VectorType` import are gone. The instances for `Float`, `Float32`, `Complex64` and the generic
+`ArrayType` one come in later steps.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
