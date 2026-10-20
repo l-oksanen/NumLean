@@ -199,45 +199,59 @@ of the Buffer loops is a `goto` loop with `lean_usize_dec_lt`, the inline `__bui
 `lean_is_exclusive` check plus memcpy write; no calls, allocations, closures or `lean_nat_*` per
 element.
 
-## Phase 2: `ArrayType` and `Tensor` on unsized storage
+## Phase 2: Storage switch: `ArrayType`, `Tensor`, algebra and kernels on `Buffer`, removal
 
-- `ArrayType Ks K` (rules 1–2) replacing `VectorType`, with the laws stated against the spec view
-  `toArray`/`ofArray` (left and right inverse, so extensionality holds). Instances: `Buffer K` for
-  every `ByteRepr K`, and `Array K` (the spec storage used at `ℝ`/`ℂ`).
-- `HasFlatRepr X Ks nX` (static `nX`) over `ArrayType`: `get`/`set`/`push`/`replicate` with offset
-  bounds against `size`. Port `Prod`, `Sigma`, `Equiv` and `Deriving`.
-- `Tensor X I` stores `data : Ks` and `size_data : size data = nI * nX`. `K^[n]` is
-  `Tensor K (Fin n)`. Add `Tensor.uget`/`uset` taking a flat `USize` index with
-  `i.toNat < size`.
-- Default storages (`HasDefaultFlatRepr`): `Buffer Float` for `Float`, `Buffer Float32`,
-  `Buffer Complex64`, `Buffer Complex32`, `Buffer UInt8`, and new ones for the other integer types;
-  `Array ℝ`/`Array ℂ` where they are today.
+Workflow-step-build: changed
 
-Exit criterion: `Tensor` and `HasFlatRepr` build on `ArrayType`; the tensor indexing lemmas
-(`get`/`set`/ext) are proved for every storage; tests updated. The old `VectorType` and the
-`FloatArray` stacks may still exist in this phase only if the algebra layer still needs them;
-Phase 3 removes them.
+Owner decision 2026-10-20: the former Phases 2 and 3 are one phase. Changing the storage under
+`Tensor` breaks the algebra layer until it is restated, and keeping the library building between
+the two would need throwaway bridges (a sized view `{xs : Ks // size xs = n}` with a derived
+`VectorType`, temporary `ArrayType` instances on `FloatArray`). This phase is a disruptive
+refactor instead: the library may be broken between its steps (each step builds only the modules
+it changes); the phase ends with `lake build NumLeanAll Tests` and the benchmarks building.
 
-## Phase 3: `TensorType`/`TensorRingOps` on `Tensor`, kernels on `Buffer`, removal
+10. **No transitional code.** No sized view of `ArrayType`, no `VectorType` instance derived from
+    `ArrayType`, no `ArrayType` instance on `FloatArray`/`Float64Vector`/`Complex64Vector`, no
+    compatibility aliases. Old code is ported or deleted, never bridged.
 
-- `TensorType` and `TensorRingOps` operations stated on `Tensor` (`K^[n]` with layouts), so size
-  stability stays in the signatures; each instance proves the size equation in its definition.
-- Port the C kernels (`c/float_array_tensor_ops.c`, `c/complex64_tensor_ops.c`,
-  `c/float32_array.c`, `c/scalar_arrays.c`) to take the buffer's `ByteArray` (`lean_sarray_cptr`,
-  rule 7). `Complex32` gets its tensor stack from the generic `Buffer` path.
-- Remove `VectorType`, `Float64Array`/`Float64Vector`, `Float32Array`/`Float32Vector`,
-  `Complex64Vector`, `Complex32Vector`, `ByteVector` and their `lean_lib` targets in
-  `lakefile.lean`. Benchmarks (`FloatArrayTensorBenchmark`, `Complex64GemvBenchmark`) move to the
-  new storage; rule 9 applies to each.
-- The vector-space instances (real-on-complex `SMul`/`Axpy`/`Inner` for `Complex64`, and their
-  deferred `Complex32` tensor instances) move to the new storage; add the `Complex32` tensor ones.
+Work in dependency order (suggested; the planner refines it):
 
-Exit criterion: no `FloatArray`, `VectorType` or per-scalar vector type left outside the
-`unsafe` views; all tests and benchmarks pass with numbers recorded.
+1. `ArrayType Ks K` (rules 1–2) replacing `VectorType`, with the laws stated against the spec view
+   `toArray`/`ofArray` (left and right inverse, so extensionality holds). Instances: `Buffer K` for
+   every `ByteRepr K`, and `Array K` (the spec storage used at `ℝ`/`ℂ`).
+2. `HasFlatRepr X Ks nX` (static `nX`) over `ArrayType`: `get`/`set`/`push`/`replicate` with offset
+   bounds against `size`. Port `Prod`, `Sigma`, `Equiv` and `Deriving`.
+3. `Tensor X I` stores `data : Ks` and `size_data : size data = nI * nX`. `K^[n]` is
+   `Tensor K (Fin n)`. Add `Tensor.uget`/`uset` taking a flat `USize` index with
+   `i.toNat < size`. Port the tensor modules (View, Reshape, Gather, Scatter, NDArray, Ragged,
+   Bucket, HasFlatRepr) and prove the indexing lemmas (`get`/`set`/ext) for every storage.
+4. Default storages (`HasDefaultFlatRepr`): `Buffer Float` for `Float`, `Buffer Float32`,
+   `Buffer Complex64`, `Buffer Complex32`, `Buffer UInt8`, and new ones for the other integer
+   types; `Array ℝ`/`Array ℂ` where they are today.
+5. `TensorType`, `TensorRingOps`, `TensorScatterAddOps` and `RealModelOps` stated on `Tensor`
+   (`K^[n]` with layouts), so size stability stays in the signatures; each instance proves the
+   size equation in its definition. One generic instance for every `ArrayType Ks K` (logically
+   `for_all` loops, `implemented_by` `USize`-stride loops over `uget`/`uset`, lawful at
+   `Array ℝ`/`Array ℂ`); `Complex32` gets its tensor stack from it.
+6. Port the C kernels (`c/float_array_tensor_ops.c`, `c/complex64_tensor_ops.c`,
+   `c/float32_array.c`, `c/scalar_arrays.c`) to take the buffer's `ByteArray`
+   (`lean_sarray_cptr`, rule 7) and use them for the `Float`/`Float32`/`Complex64` instances where
+   they are used today (dot, gemv, gemm, the real action on `Complex64` tensors).
+7. The vector-space instances (real-on-complex `SMul`/`Axpy`/`Inner` for `Complex64`, and the
+   deferred `Complex32` tensor instances) on the new storage; add the `Complex32` tensor ones.
+8. Remove `VectorType`, `Float64Array`/`Float64Vector`, `Float32Array`/`Float32Vector`,
+   `Complex64Vector`, `Complex32Vector`, `ByteVector` and their `lean_lib` targets in
+   `lakefile.lean`. Benchmarks (`FloatArrayTensorBenchmark`, `Complex64GemvBenchmark`) move to the
+   new storage; rule 9 applies to each (numbers recorded here).
+9. Tests updated: every test module that used the removed types runs on the new storage.
 
-## Phase 4: Documentation, audit, downstream and upstream notes
+Exit criterion: `lake build NumLeanAll Tests` and every benchmark executable build; tests pass;
+no `FloatArray`, `VectorType` or per-scalar vector type left outside the `unsafe` views; no
+transitional code (rule 10); benchmark numbers recorded, none more than 5% slower.
 
-- `NumLean/Interfaces/README.md`: storage section (rules 1–7, the quotient, `uget`, inline
+## Phase 3: Documentation, audit, downstream and upstream notes
+
+- `NumLean/Interfaces/README.md`: storage section (rules 1–7 and 10, the quotient, `uget`, inline
   externs, alignment policy).
 - Audit: no axioms, no `sorry`, every `unsafe` view documented.
 - Findings for downstream (do not edit them): SciLeanReborn (about 20 of 254 files use
