@@ -12,8 +12,8 @@ namespace NumLean
 
 This supports derived instances for structures and representation-equivalent types. -/
 @[reducible, inline]
-def HasFlatRepr.ofEquiv (Ks : Nat → Type v) (equiv : X ≃ Y)
-    [VectorType Ks K] [inst : HasFlatRepr X Ks n] : HasFlatRepr Y Ks n where
+def HasFlatRepr.ofEquiv (Ks : Type v) (equiv : X ≃ Y)
+    [ArrayType Ks K] [inst : HasFlatRepr X Ks n] : HasFlatRepr Y Ks n where
   toVector y := HasFlatRepr.toVector (Ks := Ks) (equiv.symm y)
   fromVector v := equiv (HasFlatRepr.fromVector (Ks := Ks) (X := X) v)
   left_inv := by
@@ -34,31 +34,43 @@ def HasFlatRepr.ofEquiv (Ks : Nat → Type v) (equiv : X ≃ Y)
     intro y i k h
     simp [inst.setComp_spec]
   get ks off h := equiv (HasFlatRepr.get (X := X) ks off h)
-  getComp_get_eq_vector_get := by
-    intro n ks off i hoff hi
+  getComp_get_eq_array_get := by
+    intro ks off i hoff hi
     rw [Equiv.symm_apply_apply]
-    exact inst.getComp_get_eq_vector_get ks off i hoff hi
+    exact inst.getComp_get_eq_array_get ks off i hoff hi
   set ks off y h := HasFlatRepr.set (X := X) ks off (equiv.symm y) h
-  vector_get_set_eq := by
-    intro n ks off i y hoff hi
-    exact inst.vector_get_set_eq ks off i (equiv.symm y) hoff hi
-  vector_get_set_ne := by
-    intro n ks off i y hoff hi hi'
-    exact inst.vector_get_set_ne ks off i (equiv.symm y) hoff hi hi'
+  size_set := by
+    intro ks off y hoff
+    exact inst.size_set ks off (equiv.symm y) hoff
+  array_get_set_eq := by
+    intro ks off i y hoff hi
+    exact inst.array_get_set_eq ks off i (equiv.symm y) hoff hi
+  array_get_set_ne := by
+    intro ks off i y hoff hi hi'
+    exact inst.array_get_set_ne ks off i (equiv.symm y) hoff hi hi'
   push ks y := HasFlatRepr.push (X := X) ks (equiv.symm y)
-  vector_get_push_lt := by
-    intro n ks y i hi
-    exact inst.vector_get_push_lt ks (equiv.symm y) i hi
-  vector_get_push_eq := by
-    intro n ks y i hi
-    exact inst.vector_get_push_eq ks (equiv.symm y) i hi
-  toTensor y := HasFlatRepr.toTensor (Ks := Ks) (equiv.symm y)
-  get_toTensor_eq_getComp := by
-    intro y i h
-    exact inst.get_toTensor_eq_getComp (equiv.symm y) i h
+  size_push := by
+    intro ks y
+    exact inst.size_push ks (equiv.symm y)
+  array_get_push_lt := by
+    intro ks y i hi
+    exact inst.array_get_push_lt ks (equiv.symm y) i hi
+  array_get_push_eq := by
+    intro ks y i hi
+    exact inst.array_get_push_eq ks (equiv.symm y) i hi
   replicate n y := HasFlatRepr.replicate (Ks := Ks) n (equiv.symm y)
-  get_replicate := by
+  size_replicate := by
+    intro n y
+    exact inst.size_replicate n (equiv.symm y)
+  array_get_replicate := by
     intro n y i j hi hj
-    exact inst.get_replicate n (equiv.symm y) i j hi hj
+    exact inst.array_get_replicate n (equiv.symm y) i j hi hj
+  ofFn n f := HasFlatRepr.ofFn (X := X) (Ks := Ks) n (equiv.symm ∘ f)
+  size_ofFn := by
+    intro n f
+    exact inst.size_ofFn n (equiv.symm ∘ f)
+  array_get_ofFn := by
+    intro n f i j hi hj
+    exact inst.array_get_ofFn n (equiv.symm ∘ f) i j hi hj
 
 end NumLean
