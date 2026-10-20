@@ -243,8 +243,7 @@ Allocate-then-overwrite was forced to zero-fill first. `NumLean/Data/Buffer/InPl
   offset arithmetic: in a specialised loop `n` is a run-time `Nat` argument, the field of the
   inlined instance is a literal. `ByteRepr.readElem`/`writeElem` (`Nat` index) and composite
   `read`/`write` convert to `USize` once and use the `USize` path; `Buffer.get`/`set` use them.
-- Generated C checked: `get`/`set`/`read` are one `lean_usize_of_nat` (since Phase 2 s31 a plain
-  `lean_unbox`, `Bytes.unboxIndex`, as core's `lean_float_array_fget`) then `USize` arithmetic; all
+- Generated C checked: `get`/`set`/`read` are one `lean_usize_of_nat` then `USize` arithmetic; all
   loops are `goto` loops with literal shifts/offsets and inline memcpys; the dispatcher of an
   in-place op is `size >> k`, one `lean_is_exclusive`, the loop.
 - Benchmarks (2026-10-20, machine loaded): `replicate` 9.3 ms vs 16.2 ms zero-fill-then-write at
@@ -773,9 +772,6 @@ instance, the real `HasDefaultFlatRepr Float (Buffer Float)` and generic instanc
   `realAxpy` and `realDot` take the element count `n : USize` (in complex elements, `2n` doubles)
   and never read `lean_sarray_size`. Descriptors, evaluation orders and the four-lane `realDot`
   scheme are unchanged. Compiles with `-Wall -Wextra` without warnings. The Lean wrappers follow.
-  (s31: the wrappers `Tensor.realScalNative/realAxpyNative/realDotNative` are `@[inline]` and pass
-  `elemCount bs = bs.usize / 16`, i.e. `Buffer.size = nI * nX`, so a call is one size load, a shift
-  and the kernel call; the C file aligns its loops to 64 bytes, see the Phase 2 results.)
 - `Complex32` tensors (`Complex32/HasFlatRepr.lean`, `Complex32/RealAction.lean`):
   `HasDefaultFlatRepr Complex32 (Buffer Complex32)`; `TensorType`, `TensorRingOps` and
   `TensorScatterAddOps` are the generic instances. The real action of `Float32` on every tensor in

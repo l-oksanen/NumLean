@@ -251,8 +251,7 @@ def statsHTupleUInt64ForAll (xs : FloatArray) : Stats := Id.run do
 /-! ### `Buffer Float` variants
 
 The same statistics loops over the packed `Buffer Float` payload of `Float^[…]`; the `FloatArray`
-rows above stay as the baseline. The `get!` rows read with `Buffer.getD xs i 0.0`, which is what
-`FloatArray.get!` does at run time (`lean_float_array_get` returns `0.0` out of bounds). -/
+rows above stay as the baseline. The `get!` rows read through `bgetD` (a checked `Buffer.get`). -/
 
 def makeBuffer (n salt : Nat) : Buffer Float :=
   Buffer.ofFn n fun i =>
@@ -260,6 +259,9 @@ def makeBuffer (n salt : Nat) : Buffer Float :=
 
 theorem makeBuffer_size (n salt : Nat) : (makeBuffer n salt).size = n := by
   simp [makeBuffer]
+
+@[inline] def bgetD (xs : Buffer Float) (i : Nat) : Float :=
+  if h : i < xs.size then xs.get i h else 0.0
 
 partial def statsTailLoopBuf (xs : Buffer Float) (i : Nat)
     (sum norm2 max min : Float) : Stats :=
@@ -372,7 +374,7 @@ def statsRank3NatForBuf (xs : Buffer Float) : Stats := Id.run do
     for j in 0...rank3Dim do
       for k in 0...rank3Dim do
         let flat := (i * rank3Dim + j) * rank3Dim + k
-        let x := xs.getD flat 0.0
+        let x := bgetD xs flat
         sum := sum + x
         norm2 := norm2 + x * x
         max := if max < x then x else max
@@ -388,7 +390,7 @@ def statsRank3UInt64ForBuf (xs : Buffer Float) : Stats := Id.run do
     for j in ((0 : UInt64)...rank3DimUInt64) do
       for k in ((0 : UInt64)...rank3DimUInt64) do
         let flat := (i * rank3DimUInt64 + j) * rank3DimUInt64 + k
-        let x := xs.getD flat.toNat 0.0
+        let x := bgetD xs flat.toNat
         sum := sum + x
         norm2 := norm2 + x * x
         max := if max < x then x else max
@@ -401,7 +403,7 @@ partial def statsRank3NatTailLoopBuf (xs : Buffer Float) (i j k : Nat)
     if j < rank3Dim then
       if k < rank3Dim then
         let flat := (i * rank3Dim + j) * rank3Dim + k
-        let x := xs.getD flat 0.0
+        let x := bgetD xs flat
         statsRank3NatTailLoopBuf xs i j (k + 1)
           (sum + x)
           (norm2 + x * x)
@@ -423,7 +425,7 @@ partial def statsRank3UInt64TailLoopBuf (xs : Buffer Float) (i j k : UInt64)
     if j < rank3DimUInt64 then
       if k < rank3DimUInt64 then
         let flat := (i * rank3DimUInt64 + j) * rank3DimUInt64 + k
-        let x := xs.getD flat.toNat 0.0
+        let x := bgetD xs flat.toNat
         statsRank3UInt64TailLoopBuf xs i j (k + 1)
           (sum + x)
           (norm2 + x * x)
@@ -448,7 +450,7 @@ def statsHTupleNatForAllBuf (xs : Buffer Float) : Stats := Id.run do
   let mut min := 2.0
   for_all h(i, j, k) in 0...shape do
     let flat := (i * rank3Dim + j) * rank3Dim + k
-    let x := xs.getD flat 0.0
+    let x := bgetD xs flat
     sum := sum + x
     norm2 := norm2 + x * x
     max := if max < x then x else max
@@ -464,7 +466,7 @@ def statsHTupleUInt64ForAllBuf (xs : Buffer Float) : Stats := Id.run do
   let mut min := 2.0
   for_all h(i, j, k) in 0...shape do
     let flat := (i * rank3DimUInt64 + j) * rank3DimUInt64 + k
-    let x := xs.getD flat.toNat 0.0
+    let x := bgetD xs flat.toNat
     sum := sum + x
     norm2 := norm2 + x * x
     max := if max < x then x else max

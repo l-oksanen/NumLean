@@ -86,23 +86,6 @@ contents are not copied: the caller overwrites them). -/
 @[extern c inline "({ lean_object* b_ = (#1); if (!lean_is_exclusive(b_)) { size_t s_ = lean_sarray_size(b_); lean_dec_ref(b_); b_ = lean_alloc_sarray(1, s_, s_); } b_; })"]
 unsafe opaque unshareUninit (bs : ByteArray) : ByteArray
 
-/-! ### Element indices
-
-Run-time helpers for the `unsafe` implementations of `ByteRepr.readElem`/`writeElem` and
-`Buffer.getD`/`get!` at a `Nat` index, with the cost of core's `lean_float_array_fget`/`get`. They
-have no logical model, so they are `unsafe`. -/
-
-/-- `i` as a `USize` by `lean_unbox`, without the big-number test of `USize.ofNat`. Correct when
-`i` is a scalar, e.g. an element index of a byte array (`i < bs.size < 2^63` at run time). -/
-@[extern c inline "lean_unbox(#1)"]
-unsafe opaque unboxIndex (i : @& Nat) : USize
-
-/-- Whether `i < bs.size / n`, i.e. `i` is an element index of `bs` for elements of `n` bytes, in
-scalar arithmetic: `false` for a big number `i` or for `n = 0`. With a constant `n` the division
-is a shift. (A `__builtin_expect` hint made the loops of `forAllBenchmark` slightly slower.) -/
-@[extern c inline "((#3) != 0 && lean_is_scalar(#2) && lean_unbox(#2) < lean_sarray_size(#1) / (#3))"]
-unsafe opaque ltSizeDiv (bs : @& ByteArray) (i : @& Nat) (n : USize) : Bool
-
 /-! ### `UInt16` -/
 
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 2); v_; })"]

@@ -1,7 +1,6 @@
 module
 
 public import Init.Data.ByteArray
-public import NumLean.Data.ByteRepr.Native
 
 @[expose] public section
 
@@ -116,23 +115,20 @@ theorem uwriteElem_eq {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : 
     {h : i.toNat * n + n ≤ bs.size} : uwriteElem bs i x h = write bs (i.toNat * n) x h :=
   rfl
 
-/-- `ureadElem` at a `Nat` index: one conversion to `USize`, then the `USize` path. The conversion
-is `lean_unbox` (`Bytes.unboxIndex`), as in core's `lean_float_array_fget`: by `_h`, `i` is below
-the size of a byte array, so a scalar at run time (with `n = 0` the index does not matter). -/
+/-- `ureadElem` at a `Nat` index: one conversion to `USize`, then the `USize` path. -/
 @[inline] unsafe def readElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : Nat)
     (_h : i * n + n ≤ bs.size) : X :=
-  ureadElem bs (NumLean.Bytes.unboxIndex i) lcProof
+  ureadElem bs i.toUSize lcProof
 
 /-- Element `i` (a `Nat` index): the `n` bytes at `i * n`. -/
 @[implemented_by readElemImpl] def readElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
     (i : Nat) (h : i * n + n ≤ bs.size) : X :=
   read bs (i * n) h
 
-/-- `uwriteElem` at a `Nat` index: one conversion to `USize` (`lean_unbox`, as in
-`readElemImpl`), then the `USize` path. -/
+/-- `uwriteElem` at a `Nat` index: one conversion to `USize`, then the `USize` path. -/
 @[inline] unsafe def writeElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : Nat)
     (x : X) (_h : i * n + n ≤ bs.size) : ByteArray :=
-  uwriteElem bs (NumLean.Bytes.unboxIndex i) x lcProof
+  uwriteElem bs i.toUSize x lcProof
 
 /-- Write element `i` (a `Nat` index): the `n` bytes at `i * n`. -/
 @[implemented_by writeElemImpl] def writeElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
