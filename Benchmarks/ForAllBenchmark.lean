@@ -1,6 +1,7 @@
 import NumLean.Meta.ForAll
+import NumLean.Data.Tensor.Shape
 
-open NumLean TensorIndex Meta.ForAll
+open NumLean NumLean.Tensor Meta.ForAll
 
 namespace Benchmarks.ForAllBenchmark
 
@@ -17,6 +18,9 @@ def Stats.checksum (s : Stats) : Float :=
 def arraySize : Nat := 1000000
 
 def uint64ArraySize : UInt64 := UInt64.ofNat arraySize
+
+theorem uint64ArraySize_toNat : uint64ArraySize.toNat = arraySize := by
+  simp [uint64ArraySize, arraySize]
 
 def rank3Dim : Nat := 100
 
@@ -89,7 +93,7 @@ def statsUInt64ForAll (xs : FloatArray) (hxs : xs.size = arraySize) : Stats := I
   for_all h : i in ((0 : UInt64)...uint64ArraySize) do
     have hi : i.toNat < xs.size := by
       have hlt : i.toNat < uint64ArraySize.toNat := UInt64.lt_iff_toNat_lt.mp h.2
-      have hupper : uint64ArraySize.toNat = arraySize := by native_decide
+      have hupper : uint64ArraySize.toNat = arraySize := uint64ArraySize_toNat
       omega
     let x := xs.get i.toNat hi
     sum := sum + x
@@ -103,7 +107,7 @@ partial def statsUInt64TailLoop (xs : FloatArray) (hxs : xs.size = arraySize)
   if h : i < uint64ArraySize then
     have hi : i.toNat < xs.size := by
       have hlt : i.toNat < uint64ArraySize.toNat := UInt64.lt_iff_toNat_lt.mp h
-      have hupper : uint64ArraySize.toNat = arraySize := by native_decide
+      have hupper : uint64ArraySize.toNat = arraySize := uint64ArraySize_toNat
       omega
     let x := xs.get i.toNat hi
     statsUInt64TailLoop xs hxs (i + 1)
@@ -125,7 +129,7 @@ def statsUInt64For (xs : FloatArray) (hxs : xs.size = arraySize) : Stats := Id.r
   for h : i in ((0 : UInt64)...uint64ArraySize) do
     have hi : i.toNat < xs.size := by
       have hlt : i.toNat < uint64ArraySize.toNat := UInt64.lt_iff_toNat_lt.mp h.2
-      have hupper : uint64ArraySize.toNat = arraySize := by native_decide
+      have hupper : uint64ArraySize.toNat = arraySize := uint64ArraySize_toNat
       omega
     let x := xs.get i.toNat hi
     sum := sum + x
@@ -228,7 +232,7 @@ def statsHTupleNatForAll (xs : FloatArray) : Stats := Id.run do
 
 set_option backward.do.legacy false in
 def statsHTupleUInt64ForAll (xs : FloatArray) : Stats := Id.run do
-  let shape : TIndex UInt64 _ := h(rank3DimUInt64, rank3DimUInt64, rank3DimUInt64)
+  let shape : HTuple UInt64 _ := h(rank3DimUInt64, rank3DimUInt64, rank3DimUInt64)
   let mut sum := 0.0
   let mut norm2 := 0.0
   let mut max := -1.0

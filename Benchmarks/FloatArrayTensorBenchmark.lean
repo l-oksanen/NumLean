@@ -1,8 +1,9 @@
 import NumLean.Data.HTuple.RangeIterator
 import NumLean.Data.Vector.RangeIterator
 import NumLean.Meta.ForAll
+import NumLean.Data.Tensor.Shape
 
-open NumLean TensorIndex
+open NumLean NumLean.Tensor
 
 namespace Benchmarks.FloatArrayTensorBenchmark
 
@@ -72,6 +73,36 @@ theorem flat3_lt {d0 d1 d2 i j k : Nat}
     _ ≤ (d0 * d1) * d2 := Nat.mul_le_mul_right d2 hprefixSucc
     _ = d0 * d1 * d2 := by rw [Nat.mul_assoc]
 
+theorem shape3_bounds {d0 d1 d2 i j k : Nat} {idx : Shape _}
+    (e : idx = h(i, j, k)) (h : idx ∈ ((0 : Shape _)...h(d0, d1, d2))) :
+    i < d0 ∧ j < d1 ∧ k < d2 := by
+  subst e
+  have hv := HTuple.Range.mem_iff_Valid.mp h
+  exact ⟨(Std.Rco.mem_iff.mp hv.1).2, (Std.Rco.mem_iff.mp hv.2.1).2,
+    (Std.Rco.mem_iff.mp hv.2.2).2⟩
+
+theorem vector_tail_head3 (v : Vector Nat 3) : v.tail.head = v[1] := by
+  simp only [Vector.head, Vector.tail, Vector.getElem_cast]
+  rw [Vector.getElem_extract (by omega)]
+
+theorem vector_tail_tail_head3 (v : Vector Nat 3) : v.tail.tail.head = v[2] := by
+  simp only [Vector.head, Vector.tail, Vector.getElem_cast]
+  rw [Vector.getElem_extract (by omega)]
+  simp only [Vector.getElem_cast]
+  rw [Vector.getElem_extract (by omega)]
+
+theorem vector3_bounds {d0 d1 d2 : Nat} {lo hi idx : Vector Nat 3}
+    (hhi : hi = Vector.ofFn fun i : Fin 3 => match i.1 with | 0 => d0 | 1 => d1 | _ => d2)
+    (h : idx ∈ lo...hi) : idx[0] < d0 ∧ idx[1] < d1 ∧ idx[2] < d2 := by
+  obtain ⟨h0, h1, h2, -⟩ := (h : Vector.Range.Valid lo hi idx)
+  have h0 := (Std.Rco.mem_iff.mp h0).2
+  have h1 := (Std.Rco.mem_iff.mp h1).2
+  have h2 := (Std.Rco.mem_iff.mp h2).2
+  subst hhi
+  simp only [vector_tail_head3, vector_tail_tail_head3, Vector.getElem_ofFn] at h1 h2
+  simp only [Vector.head, Vector.getElem_ofFn] at h0
+  exact ⟨h0, h1, h2⟩
+
 def matmulDirect (n token : Nat) (a b : FloatArray)
     (ha : a.size = n * n) (hb : b.size = n * n) : FloatArray := Id.run do
   let mut c := FloatArray.mk (Array.replicate (n * n) 0.0)
@@ -105,26 +136,26 @@ def matmulHTupleRange (n token : Nat) (a b : FloatArray)
   let mut c := FloatArray.mk (Array.replicate (n * n) 0.0)
   let bias := Float.ofNat (token % 7) * 0.000001
   for h : idx in (0 : Shape (.prod .leaf .leaf))...shape do
-    have hbounds := (HTuple.Range.valid_zero_shape_iff_inBounds (shape := shape) (idx := idx)).mp h
-    let .prod (.leaf i) (.leaf j) := idx
-    let row := i
-    let col := j
-    let mut acc := bias
-    for hk : k in 0...n do
-      have hkLt : k < n := by
-        simp only [Membership.mem] at hk
-        omega
-      have hi : row < n := hbounds.1
-      have hj : col < n := hbounds.2
-      have haIdx : row * n + k < a.size := by
-        rw [ha]
-        nlinarith
-      have hbIdx : k * n + col < b.size := by
-        rw [hb]
-        nlinarith
-      acc := acc + a.get (row * n + k) haIdx * b.get (k * n + col) hbIdx
-    let out := row * n + col
-    c := fset c out acc
+    match idx, HTuple.Range.mem_iff_Valid.mp h with
+    | .prod (.leaf i) (.leaf j), hbounds =>
+      let row := i
+      let col := j
+      let mut acc := bias
+      for hk : k in 0...n do
+        have hkLt : k < n := by
+          simp only [Membership.mem] at hk
+          omega
+        have hi : row < n := (Std.Rco.mem_iff.mp hbounds.1).2
+        have hj : col < n := (Std.Rco.mem_iff.mp hbounds.2).2
+        have haIdx : row * n + k < a.size := by
+          rw [ha]
+          nlinarith
+        have hbIdx : k * n + col < b.size := by
+          rw [hb]
+          nlinarith
+        acc := acc + a.get (row * n + k) haIdx * b.get (k * n + col) hbIdx
+      let out := row * n + col
+      c := fset c out acc
   return c
 
 def inner3Direct (d0 d1 d2 token : Nat) (a b : FloatArray)
@@ -156,41 +187,45 @@ def inner3HTupleRange (d0 d1 d2 token : Nat) (a b : FloatArray)
     (ha : a.size = d0 * d1 * d2) (hb : b.size = d0 * d1 * d2) : Float := Id.run do
   let shape : Shape _ := h(d0, d1, d2)
   let mut acc := Float.ofNat (token % 7) * 0.000001
-  for h : h(i,j,k) in 0...shape do
-    have hbounds := HTuple.Range.valid_zero_shape_iff_inBounds.mp h
-    have hi : i < d0 := hbounds.1
-    have hj : j < d1 := hbounds.2.1
-    have hk : k < d2 := hbounds.2.2
-    let flat := (i * d1 + j) * d2 + k
-    have hflat : flat < a.size := by
-      rw [ha]
-      exact flat3_lt hi hj hk
-    have hflatB : flat < b.size := by
-      rw [hb]
-      exact flat3_lt hi hj hk
-    acc := acc + a.get flat hflat * b.get flat hflatB
+  for h : idx in 0...shape do
+    match hidx : idx with
+    | h(i,j,k) =>
+      have hbounds := shape3_bounds hidx h
+      have hi : i < d0 := hbounds.1
+      have hj : j < d1 := hbounds.2.1
+      have hk : k < d2 := hbounds.2.2
+      let flat := (i * d1 + j) * d2 + k
+      have hflat : flat < a.size := by
+        rw [ha]
+        exact flat3_lt hi hj hk
+      have hflatB : flat < b.size := by
+        rw [hb]
+        exact flat3_lt hi hj hk
+      acc := acc + a.get flat hflat * b.get flat hflatB
   return acc
 
 def inner3HTupleEnumRange (d0 d1 d2 token : Nat) (a b : FloatArray)
     (ha : a.size = d0 * d1 * d2) (hb : b.size = d0 * d1 * d2) : Float := Id.run do
   let shape : Shape _ := h(d0, d1, d2)
   let mut acc := Float.ofNat (token % 7) * 0.000001
-  for h : (linIdx, h(i,j,k)) in (0...shape).enum do
-    have hbounds := HTuple.Range.valid_zero_shape_iff_inBounds.mp h.1
-    have hi : i < d0 := hbounds.1
-    have hj : j < d1 := hbounds.2.1
-    have hk : k < d2 := hbounds.2.2
-    let flat := (i * d1 + j) * d2 + k
-    have hflat : flat < a.size := by
-      rw [ha]
-      exact flat3_lt hi hj hk
-    have hflatB : flat < b.size := by
-      rw [hb]
-      exact flat3_lt hi hj hk
-    acc := acc + a.get flat hflat * b.get flat hflatB
+  for h : out in (0...shape).enum do
+    match hout : out.2 with
+    | h(i,j,k) =>
+      have hbounds := shape3_bounds hout h.1
+      have hi : i < d0 := hbounds.1
+      have hj : j < d1 := hbounds.2.1
+      have hk : k < d2 := hbounds.2.2
+      let flat := (i * d1 + j) * d2 + k
+      have hflat : flat < a.size := by
+        rw [ha]
+        exact flat3_lt hi hj hk
+      have hflatB : flat < b.size := by
+        rw [hb]
+        exact flat3_lt hi hj hk
+      acc := acc + a.get flat hflat * b.get flat hflatB
   return acc
 
-def inner3DirectUInt64Uget (d0 d1 d2 token : Nat) (a b : FloatArray)
+unsafe def inner3DirectUInt64Uget (d0 d1 d2 token : Nat) (a b : FloatArray)
     (_ha : a.size = d0 * d1 * d2) (_hb : b.size = d0 * d1 * d2) : Float := Id.run do
   let d0u := UInt64.ofNat d0
   let d1u := UInt64.ofNat d1
@@ -201,24 +236,24 @@ def inner3DirectUInt64Uget (d0 d1 d2 token : Nat) (a b : FloatArray)
       for k in 0...d2u do
         let flat := (i * d1u + j) * d2u + k
         let flatIdx := flat.toUSize
-        acc := acc + a.uget flatIdx (by sorry) * b.uget flatIdx (by sorry)
+        acc := acc + a.uget flatIdx lcProof * b.uget flatIdx lcProof
   return acc
 
-def inner3HTupleUInt64RangeUget (d0 d1 d2 token : Nat) (a b : FloatArray)
+unsafe def inner3HTupleUInt64RangeUget (d0 d1 d2 token : Nat) (a b : FloatArray)
     (_ha : a.size = d0 * d1 * d2) (_hb : b.size = d0 * d1 * d2) : Float := Id.run do
-  let shape : TIndex UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
+  let shape : HTuple UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
   let d1u := UInt64.ofNat d1
   let d2u := UInt64.ofNat d2
   let mut acc := Float.ofNat (token % 7) * 0.000001
   for h(i,j,k) in 0...shape do
     let flat := (i * d1u + j) * d2u + k
     let flatIdx := flat.toUSize
-    acc := acc + a.uget flatIdx (by sorry) * b.uget flatIdx (by sorry)
+    acc := acc + a.uget flatIdx lcProof * b.uget flatIdx lcProof
   return acc
 
-def inner3HTupleUInt64ShapeDirectUget (d0 d1 d2 token : Nat) (a b : FloatArray)
+unsafe def inner3HTupleUInt64ShapeDirectUget (d0 d1 d2 token : Nat) (a b : FloatArray)
     (_ha : a.size = d0 * d1 * d2) (_hb : b.size = d0 * d1 * d2) : Float := Id.run do
-  let shape : TIndex UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
+  let shape : HTuple UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
   let h(d0u,d1u,d2u) := shape
   let mut acc := Float.ofNat (token % 7) * 0.000001
   for i in 0...d0u do
@@ -226,34 +261,34 @@ def inner3HTupleUInt64ShapeDirectUget (d0 d1 d2 token : Nat) (a b : FloatArray)
       for k in 0...d2u do
         let flat := (i * d1u + j) * d2u + k
         let flatIdx := flat.toUSize
-        acc := acc + a.uget flatIdx (by sorry) * b.uget flatIdx (by sorry)
+        acc := acc + a.uget flatIdx lcProof * b.uget flatIdx lcProof
   return acc
 
-def inner3HTupleUInt64FoldRangeUget (d0 d1 d2 token : Nat) (a b : FloatArray)
+unsafe def inner3HTupleUInt64FoldRangeUget (d0 d1 d2 token : Nat) (a b : FloatArray)
     (_ha : a.size = d0 * d1 * d2) (_hb : b.size = d0 * d1 * d2) : Float :=
-  let shape : TIndex UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
+  let shape : HTuple UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
   let d1u := UInt64.ofNat d1
   let d2u := UInt64.ofNat d2
   let init := Float.ofNat (token % 7) * 0.000001
   HTuple.Range.foldRange (0...shape) init fun h(i,j,k) _ acc =>
     let flat := (i * d1u + j) * d2u + k
     let flatIdx := flat.toUSize
-    acc + a.uget flatIdx (by sorry) * b.uget flatIdx (by sorry)
+    acc + a.uget flatIdx lcProof * b.uget flatIdx lcProof
 
 set_option backward.do.legacy false in
-def inner3HTupleUInt64ForAllUget (d0 d1 d2 token : Nat) (a b : FloatArray)
+unsafe def inner3HTupleUInt64ForAllUget (d0 d1 d2 token : Nat) (a b : FloatArray)
     (_ha : a.size = d0 * d1 * d2) (_hb : b.size = d0 * d1 * d2) : Float := Id.run do
-  let shape : TIndex UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
+  let shape : HTuple UInt64 _ := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
   let d1u := UInt64.ofNat d1
   let d2u := UInt64.ofNat d2
   let mut acc := Float.ofNat (token % 7) * 0.000001
   for_all h(i,j,k) in 0...shape do
     let flat := (i * d1u + j) * d2u + k
     let flatIdx := flat.toUSize
-    acc := acc + a.uget flatIdx (by sorry) * b.uget flatIdx (by sorry)
+    acc := acc + a.uget flatIdx lcProof * b.uget flatIdx lcProof
   return acc
 
-def inner3HTupleUInt64FoldStepRangeUget (d0 d1 d2 token : Nat) (a b : FloatArray)
+unsafe def inner3HTupleUInt64FoldStepRangeUget (d0 d1 d2 token : Nat) (a b : FloatArray)
     (_ha : a.size = d0 * d1 * d2) (_hb : b.size = d0 * d1 * d2) : Float :=
   let shape := h(UInt64.ofNat d0, UInt64.ofNat d1, UInt64.ofNat d2)
   let d1u := UInt64.ofNat d1
@@ -265,7 +300,7 @@ def inner3HTupleUInt64FoldStepRangeUget (d0 d1 d2 token : Nat) (a b : FloatArray
       | .yield acc =>
           let flat := (i * d1u + j) * d2u + k
           let flatIdx := flat.toUSize
-          .yield (acc + a.uget flatIdx (by sorry) * b.uget flatIdx (by sorry))) with
+          .yield (acc + a.uget flatIdx lcProof * b.uget flatIdx lcProof)) with
   | .done acc => acc
   | .yield acc => acc
 
@@ -283,7 +318,7 @@ def inner3VectorRange (d0 d1 d2 token : Nat) (a b : FloatArray)
     let j := idx[1]
     let k := idx[2]
     have hbounds : i < d0 ∧ j < d1 ∧ k < d2 := by
-      simpa [lo, hi, i, j, k, Membership.mem, Vector.Range.Valid, Vector.head, Vector.tail] using h
+      exact vector3_bounds rfl h
     have hi : i < d0 := hbounds.1
     have hj : j < d1 := hbounds.2.1
     have hk : k < d2 := hbounds.2.2
@@ -307,13 +342,13 @@ def inner3VectorEnumRange (d0 d1 d2 token : Nat) (a b : FloatArray)
     | _ => d2
   let r := lo...hi
   let mut acc := Float.ofNat (token % 7) * 0.000001
-  for h : (linIdx, idx) in r.enum do
+  for h : out in r.enum do
+    let idx := out.2
     let i := idx[0]
     let j := idx[1]
     let k := idx[2]
     have hbounds : i < d0 ∧ j < d1 ∧ k < d2 := by
-      simpa [Std.Rco.enum, Std.Rco.HasEnum.enum, Std.Rco.instHasEnumRcoVector, r, lo, hi,
-        i, j, k, Membership.mem, Vector.Range.Valid, Vector.head, Vector.tail] using h.1
+      exact vector3_bounds (lo := lo) (hi := hi) rfl h.1
     have hi : i < d0 := hbounds.1
     have hj : j < d1 := hbounds.2.1
     have hk : k < d2 := hbounds.2.2
@@ -355,37 +390,37 @@ def inner3HTupleEnumRangeChecksum (a b : FloatArray)
     (token : Nat) : Float :=
   inner3HTupleEnumRange rank3Dim0 rank3Dim1 rank3Dim2 token a b ha hb
 
-def inner3DirectUInt64UgetChecksum (a b : FloatArray)
+unsafe def inner3DirectUInt64UgetChecksum (a b : FloatArray)
     (ha : a.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (hb : b.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (token : Nat) : Float :=
   inner3DirectUInt64Uget rank3Dim0 rank3Dim1 rank3Dim2 token a b ha hb
 
-def inner3HTupleUInt64RangeUgetChecksum (a b : FloatArray)
+unsafe def inner3HTupleUInt64RangeUgetChecksum (a b : FloatArray)
     (ha : a.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (hb : b.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (token : Nat) : Float :=
   inner3HTupleUInt64RangeUget rank3Dim0 rank3Dim1 rank3Dim2 token a b ha hb
 
-def inner3HTupleUInt64ShapeDirectUgetChecksum (a b : FloatArray)
+unsafe def inner3HTupleUInt64ShapeDirectUgetChecksum (a b : FloatArray)
     (ha : a.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (hb : b.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (token : Nat) : Float :=
   inner3HTupleUInt64ShapeDirectUget rank3Dim0 rank3Dim1 rank3Dim2 token a b ha hb
 
-def inner3HTupleUInt64FoldRangeUgetChecksum (a b : FloatArray)
+unsafe def inner3HTupleUInt64FoldRangeUgetChecksum (a b : FloatArray)
     (ha : a.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (hb : b.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (token : Nat) : Float :=
   inner3HTupleUInt64FoldRangeUget rank3Dim0 rank3Dim1 rank3Dim2 token a b ha hb
 
-def inner3HTupleUInt64ForAllUgetChecksum (a b : FloatArray)
+unsafe def inner3HTupleUInt64ForAllUgetChecksum (a b : FloatArray)
     (ha : a.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (hb : b.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (token : Nat) : Float :=
   inner3HTupleUInt64ForAllUget rank3Dim0 rank3Dim1 rank3Dim2 token a b ha hb
 
-def inner3HTupleUInt64FoldStepRangeUgetChecksum (a b : FloatArray)
+unsafe def inner3HTupleUInt64FoldStepRangeUgetChecksum (a b : FloatArray)
     (ha : a.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (hb : b.size = rank3Dim0 * rank3Dim1 * rank3Dim2)
     (token : Nat) : Float :=
@@ -403,7 +438,7 @@ def inner3VectorEnumRangeChecksum (a b : FloatArray)
     (token : Nat) : Float :=
   inner3VectorEnumRange rank3Dim0 rank3Dim1 rank3Dim2 token a b ha hb
 
-def run : IO Unit := do
+unsafe def run : IO Unit := do
   IO.println s!"FloatArray iterator benchmark payload: matmul={matrixSize}x{matrixSize}, dense-inner3={rank3Dim0}x{rank3Dim1}x{rank3Dim2}"
   IO.println "Comparisons are direct nested dimension loops vs HTuple range loops."
   IO.println "Inputs and per-run scalars depend on runtime IO.monoMsNow tokens to avoid compile-time folding."
@@ -437,5 +472,5 @@ def run : IO Unit := do
 
 end Benchmarks.FloatArrayTensorBenchmark
 
-def main : IO Unit :=
+unsafe def main : IO Unit :=
   Benchmarks.FloatArrayTensorBenchmark.run
