@@ -1,20 +1,20 @@
 module
 
-public import NumLean.Data.Scalars.Complex32.VectorType
--- import NumLean.Data.Scalars.Float32.VectorType
--- import NumLean.Data.Scalars.UInt8.VectorType
+public import NumLean.Data.Buffer
+public import NumLean.Data.Scalars.Complex32.Basic
+public import NumLean.Data.Scalars.Complex32.Algebra
 public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Data.ArrayType.TensorType
+public import NumLean.Data.ArrayType.TensorAlgebra
+public import NumLean.Data.ArrayType.TensorScatter
 
 @[expose] public section
 
 namespace NumLean
 
--- instance : HasDefaultFlatRepr Complex32 Complex32Vector 1 where
-
--- implement this once Float32Vector is properly defined
--- instance : HasFlatRepr Complex32 Float32Vector 2 := sorry
-
--- implement this once ByteVector is properly defined
--- instance : HasFlatRepr Complex32 ByteVector 8 := sorry
+/-- Tensors of `Complex32` are stored in packed `Buffer Complex32` (interleaved `re, im` floats,
+8 bytes per element). Their `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the
+generic `ArrayType` instances. -/
+instance : HasDefaultFlatRepr Complex32 (Buffer Complex32) where
 
 end NumLean

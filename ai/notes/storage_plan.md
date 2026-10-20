@@ -772,6 +772,25 @@ instance, the real `HasDefaultFlatRepr Float (Buffer Float)` and generic instanc
   `realAxpy` and `realDot` take the element count `n : USize` (in complex elements, `2n` doubles)
   and never read `lean_sarray_size`. Descriptors, evaluation orders and the four-lane `realDot`
   scheme are unchanged. Compiles with `-Wall -Wextra` without warnings. The Lean wrappers follow.
+- `Complex32` tensors (`Complex32/HasFlatRepr.lean`, `Complex32/RealAction.lean`):
+  `HasDefaultFlatRepr Complex32 (Buffer Complex32)`; `TensorType`, `TensorRingOps` and
+  `TensorScatterAddOps` are the generic instances. The real action of `Float32` on every tensor in
+  `Buffer Complex32`, generic in `X`, `I` (`[HasDefaultFlatRepr X (Buffer Complex32)]
+  [HasFlatRepr X (Buffer Complex32) nX]`), with no C kernel: `SMul Float32` is `Buffer.mapInPlace`,
+  `Axpy Float32` is `Buffer.zipWithInPlace` written at `y` (both in place when exclusive), and
+  `Inner Float32` is `realDot32`, logically a `Fin.foldl` over `Buffer.get` and at run time
+  (`implemented_by`) the `unsafe` `@[specialize]` loop `realDot32Loop` over a `USize` counter and
+  `Buffer.uget`, accumulating `acc + (re x * re y + im x * im y)` element by element from `0` in index
+  order. C check (scratch file `lake env lean --root=… -c`, `scal`/`axpy`/`dotC` at
+  `Tensor Complex32 (Fin n)`, plus the library's own `RealAction.c`): the `a • x` and `axpy`
+  element loops are specialised `goto` loops: `lean_usize_dec_lt`, `lean_usize_add`, a shift by 3,
+  four 4-byte inline `memcpy` reads (two for `x`, two for `y`) and two 4-byte `memcpy` writes (with
+  the `lean_is_exclusive` check) on unboxed `float`s, `lean_float32_mul`/`add`; `a` is an unboxed
+  `float` argument. `realDot32Loop` has two `memcpy` reads per operand, four `float32` flops and a
+  `float` accumulator. No `lean_nat_*`, boxing, `lean_apply_*` or allocation per element; per call
+  one `lean_nat_mul` (`nI * nX`) and, when `x` is shared, the single result allocation. `Complex32^[3]`
+  elaborates with `+`, `•` (`Complex32` and `Float32`), `Axpy Float32` and `inner Float32` (an
+  `example` in `RealAction.lean`). `Complex32Vector` and `Complex32/VectorType` are deleted.
 
 ### Phase 2 baseline (before the storage switch)
 
