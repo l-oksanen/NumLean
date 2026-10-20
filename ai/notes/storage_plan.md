@@ -494,9 +494,44 @@ Generic instance (`NumLean/Data/ArrayType/TensorType.lean`): `instance [ArrayTyp
 src.data (b * width + j) _)` (block value = source block, no fill); `ArrayType.copySlice`,
 `copySliceSelf` and `swapSliceSelf` are logically the `Vector` `for_all` specs run through
 `Tensor.toVector`/`Tensor.ofVector`, so their laws are `Tensor.toVector_ofVector`. Helper
-`Tensor.getElem_eq_arrayType_get` (entry `i` of a scalar tensor is `ArrayType.get data i`). The
-`USize` implementations (`implemented_by`) are the next step. Axioms of the laws: `propext`,
-`Classical.choice`, `Quot.sound`.
+`Tensor.getElem_eq_arrayType_get` (entry `i` of a scalar tensor is `ArrayType.get data i`). Axioms
+of the laws: `propext`, `Classical.choice`, `Quot.sound`.
+
+Run-time bodies (step s10, `NumLean/Data/ArrayType/Impl/TensorType.lean`): every method has an
+`@[implemented_by]` `unsafe` loop over `ArrayType.uget`/`uset` (the logical definitions and laws are
+unchanged). `copySliceImpl`/`copySliceSelfImpl`/`swapSliceSelfImpl` port the `Float64Vector`
+kernels generically: `USize` offsets and strides from `loopShape`/`loopStrides`, the axes before
+the last loop with `for_all` and recurse (`copySliceRec`, `copySliceSelfRec`, `swapSliceSelfRec`,
+`@[specialize]`), the last axis is a count-down `USize` loop advancing both offsets by their strides
+(`copyStrided`, `copyStridedSelf`, `swapStrided`, `@[specialize]`). `copyGatherImpl` is one
+`ArrayType.ofFnBlocks` on uninitialised memory: block value `srcMap.table.uget i * width`
+(`USize`), components `ArrayType.uget src.data (base + j)`. The result tensor is built by
+`tensorOfData` (a separate `unsafe` function with `size_data := lcProof`; a `lcProof` whose type
+mentions the `unsafe` loops is abstracted into an auxiliary theorem that the kernel rejects with
+"deep recursion").
+
+C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s10c -c` on a scratch file outside
+the repo with local `HasDefaultFlatRepr Float (Buffer Float)` and `HasDefaultFlatRepr Complex64
+(Buffer Complex64)`; `TensorType.copySlice`, `copyGather`, `swapSliceSelf`, `copySliceSelf` called
+through the generic instance). Everything is specialised to the storage (no `lean_apply_*` in the
+file):
+- `copySlice` at `Buffer Float`: the last-axis loop is a bare `goto` loop: `lean_usize_dec_eq` on
+  the count, two `lean_usize_add` (offsets), two `<< 3`, one inline `memcpy` read and one inline
+  `memcpy` write (with the `lean_is_exclusive` check), unboxed `double`, `lean_usize_sub` on the
+  count. At `Buffer Complex64` the same with `<< 4` and two 8-byte reads and writes (re, im). No
+  `lean_nat_*`, boxing, `lean_apply_*` or allocation per element. `swapSliceSelf`/`copySliceSelf`
+  likewise (two reads, two writes per pair for the swap).
+- Per row (outer axes, through `for_all` over a `USize` range): `lean_usize_mul`/`add` for the row
+  offsets, and per call of an outer axis one range object (`lean_alloc_ctor(0, 2, 0)`) and the
+  `Nat` axis tests `dim + 1 < r` (`lean_nat_add`/`dec_lt`), `shape[dim]!` reads; per call: the
+  `loopShape`/`loopStrides` vectors (`Array.mapMUnsafe`). Same as the old `Float64Vector` kernels.
+- `copyGather` at `Buffer Float`/`Buffer Complex64`: the nested `ofFnBlocks` loops of s4. Per block:
+  `lean_usize_array_uget` of the table and one `lean_usize_mul`. Per element: the inline `memcpy`
+  read from `src` and write to the fresh buffer, plus a scalar `lean_usize_to_nat`/`lean_usize_of_nat`
+  pair: the `Fin width` component index of the `ofFnBlocks` interface is converted back to `USize`
+  (`j.val.toUSize`; no heap allocation, small values are tagged scalars). Removing it would need a
+  `USize`-indexed variant of `ArrayType.ofFnBlocks` (an API change, not done). Setup: one
+  uninitialised allocation (`lean_alloc_sarray`, no fill).
 
 ### Phase 2 baseline (before the storage switch)
 

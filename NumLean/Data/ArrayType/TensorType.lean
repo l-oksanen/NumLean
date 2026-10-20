@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.TensorType
+public import NumLean.Data.ArrayType.Impl.TensorType
 
 /-!
 # `TensorType` for every `ArrayType`
@@ -12,8 +13,10 @@ storage `Ks` of scalars `K` (`Buffer Float`, `Array ℝ`, …) and is lawful for
   value is the source block `srcMap.get i`, the components are read from `src`.
 * `copySlice`, `copySliceSelf` and `swapSliceSelf` are logically the `for_all` loops of the
   `Vector` specifications (`Vector.copySlice`, …), run on `Tensor.toVector` and turned back with
-  `Tensor.ofVector`; their laws are `Tensor.toVector_ofVector`. The `USize` implementations follow
-  separately.
+  `Tensor.ofVector`; their laws are `Tensor.toVector_ofVector`.
+
+Every operation runs as an `unsafe` `USize` loop over `ArrayType.uget`/`uset`
+(`NumLean/Data/ArrayType/Impl/TensorType.lean`), attached with `@[implemented_by]`.
 -/
 
 @[expose] public section
@@ -33,7 +36,7 @@ theorem _root_.NumLean.Tensor.getElem_eq_arrayType_get {n : Nat} (xs : Tensor K 
 
 /-- Block `i` of the result is block `srcMap.get i` of `src`: one `ofFnBlocks`, nothing is filled
 first. -/
-@[inline]
+@[implemented_by copyGatherImpl]
 def copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
   { data := ArrayType.ofFnBlocks m width srcMap.get fun b j =>
@@ -56,6 +59,7 @@ theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
 
 /-- `dst[dstMap i] := src[srcMap i]` for every `i` of the shape: the `for_all` loop of
 `Vector.copySlice`. -/
+@[implemented_by copySliceImpl]
 def copySlice {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
@@ -63,12 +67,14 @@ def copySlice {m n : Nat} {r : Rank} {shape : Shape r}
   ofVector (Vector.copySlice src.toVector srcMap dst.toVector dstMap hdst)
 
 /-- `data[dstMap i] := data[srcMap i]` for every `i` of the shape: `Vector.copySliceSelf`. -/
+@[implemented_by copySliceSelfImpl]
 def copySliceSelf {n : Nat} {r : Rank} {shape : Shape r}
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
   ofVector (Vector.copySliceSelf data.toVector srcMap dstMap hdst h)
 
 /-- Swap `data[map i]` and `data[map' i]` for every `i` of the shape: `Vector.swapSliceSelf`. -/
+@[implemented_by swapSliceSelfImpl]
 def swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
     (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
     (hmap : map.Injective) (hmap' : map'.Injective) (h : Disjoint map.range map'.range) :

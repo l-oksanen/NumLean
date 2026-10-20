@@ -1,0 +1,169 @@
+module
+
+public import NumLean.Interfaces.TensorType
+public import NumLean.Data.Tensor.LoopShape
+
+/-!
+# Run-time bodies of the generic `TensorType` instance
+
+`unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
+logical definitions in `NumLean/Data/ArrayType/TensorType.lean`. Offsets and strides are `USize`
+(from `loopShape`/`loopStrides` of the layouts), bounds are `lcProof`: the layouts are in bounds by
+the hypotheses of the logical definitions, and arrays have fewer than `USize.size` elements at run
+time. The loops are `@[specialize]`d, so at a concrete storage (`Buffer Float`, …) the element
+access is the storage's inline `uget`/`uset`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace ArrayType
+
+open Tensor
+
+set_option backward.do.legacy false
+
+variable {Ks : Type} {K : Type} [ArrayType Ks K]
+
+/-- Copies `count` elements: `dst[dstIdx + k * dstStride] := src[srcIdx + k * srcStride]` for
+`k < count`, advancing both offsets by their strides. -/
+@[specialize] unsafe def copyStrided (src : Ks) (srcIdx srcStride : USize) (dst : Ks)
+    (dstIdx dstStride : USize) (count : USize) : Ks :=
+  if count == 0 then
+    dst
+  else
+    copyStrided src (srcIdx + srcStride) srcStride
+      (ArrayType.uset dst dstIdx (ArrayType.uget src srcIdx lcProof) lcProof)
+      (dstIdx + dstStride) dstStride (count - 1)
+
+/-- `copySlice` from axis `dim` on: the axes before the last loop over their extent, the last one
+is `copyStrided`. -/
+@[specialize] unsafe def copySliceRec {r : Nat} (dim : Nat) (shape : Vector USize r)
+    (src : Ks) (srcOff : USize) (srcStrides : Vector USize r)
+    (dst : Ks) (dstOff : USize) (dstStrides : Vector USize r) : Ks := Id.run do
+  let mut dst := dst
+  if dim + 1 < r then
+    let size := shape[dim]!
+    let srcStride := srcStrides[dim]!
+    let dstStride := dstStrides[dim]!
+    for_all i in 0...size do
+      dst := copySliceRec (dim + 1) shape
+               src (srcOff + i * srcStride) srcStrides
+               dst (dstOff + i * dstStride) dstStrides
+  else if dim < r then
+    dst := copyStrided src srcOff srcStrides[dim]! dst dstOff dstStrides[dim]! shape[dim]!
+  return dst
+
+/-- Copies `count` elements of `data`:
+`data[dstIdx + k * dstStride] := data[srcIdx + k * srcStride]` for `k < count` (the source and
+destination elements are disjoint). -/
+@[specialize] unsafe def copyStridedSelf (data : Ks) (srcIdx srcStride dstIdx dstStride : USize)
+    (count : USize) : Ks :=
+  if count == 0 then
+    data
+  else
+    copyStridedSelf
+      (ArrayType.uset data dstIdx (ArrayType.uget data srcIdx lcProof) lcProof)
+      (srcIdx + srcStride) srcStride (dstIdx + dstStride) dstStride (count - 1)
+
+/-- `copySliceSelf` from axis `dim` on. -/
+@[specialize] unsafe def copySliceSelfRec {r : Nat} (dim : Nat) (shape : Vector USize r)
+    (data : Ks) (srcOff : USize) (srcStrides : Vector USize r)
+    (dstOff : USize) (dstStrides : Vector USize r) : Ks := Id.run do
+  let mut data := data
+  if dim + 1 < r then
+    let size := shape[dim]!
+    let srcStride := srcStrides[dim]!
+    let dstStride := dstStrides[dim]!
+    for_all i in 0...size do
+      data := copySliceSelfRec (dim + 1) shape
+                data (srcOff + i * srcStride) srcStrides
+                (dstOff + i * dstStride) dstStrides
+  else if dim < r then
+    data := copyStridedSelf data srcOff srcStrides[dim]! dstOff dstStrides[dim]! shape[dim]!
+  return data
+
+/-- Swaps `count` pairs of elements of `data`: `data[idx + k * stride]` and
+`data[idx' + k * stride']` for `k < count` (the two sets are disjoint). -/
+@[specialize] unsafe def swapStrided (data : Ks) (idx stride idx' stride' : USize)
+    (count : USize) : Ks :=
+  if count == 0 then
+    data
+  else
+    let x := ArrayType.uget data idx lcProof
+    let x' := ArrayType.uget data idx' lcProof
+    let data := ArrayType.uset data idx x' lcProof
+    let data := ArrayType.uset data idx' x lcProof
+    swapStrided data (idx + stride) stride (idx' + stride') stride' (count - 1)
+
+/-- `swapSliceSelf` from axis `dim` on. -/
+@[specialize] unsafe def swapSliceSelfRec {r : Nat} (dim : Nat) (shape : Vector USize r)
+    (data : Ks) (off : USize) (strides : Vector USize r)
+    (off' : USize) (strides' : Vector USize r) : Ks := Id.run do
+  let mut data := data
+  if dim + 1 < r then
+    let size := shape[dim]!
+    let stride := strides[dim]!
+    let stride' := strides'[dim]!
+    for_all i in 0...size do
+      data := swapSliceSelfRec (dim + 1) shape
+                data (off + i * stride) strides
+                (off' + i * stride') strides'
+  else if dim < r then
+    data := swapStrided data off strides[dim]! off' strides'[dim]! shape[dim]!
+  return data
+
+variable [HasDefaultFlatRepr K Ks]
+
+/-- One `ofFnBlocks` on uninitialised memory: the block value is the first source element of the
+block (`srcMap` entry times `width`, as a `USize`), the components are `uget`s from it. -/
+@[inline] unsafe def copyGatherImpl {m n width : Nat} (src : Tensor K (Fin (n * width)))
+    (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
+  let w := width.toUSize
+  { data := ArrayType.ofFnBlocks m width
+      (fun i => srcMap.table.uget i.val.toUSize lcProof * w)
+      (fun base j => ArrayType.uget src.data (base + j.val.toUSize) lcProof)
+    size_data := by simp }
+
+/-- `d` as a tensor of `m` scalars, trusting that it holds `m` elements (the `unsafe` loops below
+keep the size of their storage). A separate function, so the size proof does not mention the
+`unsafe` loops. -/
+@[inline] unsafe def tensorOfData {m : Nat} (d : Ks) : Tensor K (Fin m) :=
+  { data := d, size_data := lcProof }
+
+@[inline] unsafe def copySliceImpl {m n : Nat} {r : Rank} {shape : Shape r}
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
+    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
+    (_hdst : dstMap.Injective) : Tensor K (Fin m) :=
+  let shape := loopShape (shape.toVector.map (·.toUSize))
+  let srcOff := srcMap.offset.toScalar.toUSize
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
+  let dstOff := dstMap.offset.toScalar.toUSize
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
+  tensorOfData (copySliceRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides)
+
+@[inline] unsafe def copySliceSelfImpl {n : Nat} {r : Rank} {shape : Shape r}
+    (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+    (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
+  let shape := loopShape (shape.toVector.map (·.toUSize))
+  let srcOff := srcMap.offset.toScalar.toUSize
+  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
+  let dstOff := dstMap.offset.toScalar.toUSize
+  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
+  tensorOfData (copySliceSelfRec 0 shape data.data srcOff srcStrides dstOff dstStrides)
+
+@[inline] unsafe def swapSliceSelfImpl {n : Nat} {r : Rank} {shape : Shape r}
+    (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
+    (_hmap : map.Injective) (_hmap' : map'.Injective) (_h : Disjoint map.range map'.range) :
+    Tensor K (Fin n) :=
+  let shape := loopShape (shape.toVector.map (·.toUSize))
+  let off := map.offset.toScalar.toUSize
+  let strides := loopStrides (map.stride.toVector.map (·.toScalar.toUSize))
+  let off' := map'.offset.toScalar.toUSize
+  let strides' := loopStrides (map'.stride.toVector.map (·.toScalar.toUSize))
+  tensorOfData (swapSliceSelfRec 0 shape data.data off strides off' strides')
+
+end ArrayType
+
+end NumLean
