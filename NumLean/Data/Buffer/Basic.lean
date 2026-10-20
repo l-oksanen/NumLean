@@ -90,7 +90,7 @@ theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = 
 
 /-- Element `i`. -/
 @[inline] def get (xs : Buffer K) (i : Nat) (h : i < xs.size) : K :=
-  liftIdx (fun i => i) (fun bs i h => read bs (i * n) (mul_add_le_of_lt_div h))
+  liftIdx (fun i => i) (fun bs i h => readElem bs i (mul_add_le_of_lt_div h))
     (fun _ _ hab i ha hb => hab.2 i ha hb) xs i h
 
 /-- Element `i`, with a `USize` index. -/

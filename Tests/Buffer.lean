@@ -160,4 +160,63 @@ example (m : Nat) (x : Float32) : (Buffer.replicate m x).size = m := by simp
 example (xs : Buffer Float) (i : Nat) (x : Float) (h : i < xs.size) :
     (xs.set i x h).size = xs.size := by simp
 
+/-! ### Uninitialised memory and in-place construction -/
+
+def toL {K : Type} {n : Nat} [ByteRepr K n] [NeZero n] (b : Buffer K) : List K := b.toArray.toList
+
+-- `ofFn`, `ofUFn`, `replicate`
+#guard toL (Buffer.ofFn 5 fun i : Fin 5 => (i.val.toFloat * 1.5 : Float)) == [0, 1.5, 3, 4.5, 6]
+#guard toL (Buffer.ofUFn 4 fun i _ => (i.toUInt32 * 3 : UInt32)) == [0, 3, 6, 9]
+#guard toL (Buffer.replicate 3 (2.5 : Float)) == [2.5, 2.5, 2.5]
+#guard (Buffer.replicate 0 (1 : UInt8)).size == 0
+#guard toL (Buffer.ofFn 3 fun i : Fin 3 => ((i.val.toFloat, i.val.toInt8) : Float × Int8))
+  == [(0, 0), (1, 1), (2, 2)]
+#guard (toL (Buffer.ofFn 2 fun i : Fin 2 => Complex64.mk i.val.toFloat (-i.val.toFloat))).map
+  (fun z => (z.re, z.im)) == [(0, 0), (1, -1)]
+
+-- reuse the memory of a buffer: `toUninit` then fill
+def refill (xs : Buffer Float) : Buffer Float :=
+  Buffer.ofFnInPlace xs.toUninit (fun i : Fin xs.size => i.val.toFloat) (by simp)
+#guard toL (refill (Buffer.ofArray #[7, 7, 7])) == [0, 1, 2]
+-- an element type of the same byte size reuses the bytes (Float → UInt64, 8 bytes)
+#guard toL (Buffer.replicateInPlace (Buffer.ofArray #[(1 : Float), 2]).toUninit (5 : UInt64)) == [5, 5]
+-- a shared buffer is left intact: the fill goes to fresh memory
+def sharedRefill : Bool :=
+  let xs : Buffer Float := Buffer.ofArray #[1, 2, 3]
+  let ys := Buffer.replicateInPlace xs.toUninit (9 : Float)
+  toL xs == [1, 2, 3] && toL ys == [9, 9, 9]
+#guard sharedRefill
+#guard (Buffer.uninit 6 : Buffer (Uninitialized 8)).size == 6
+
+-- in-place maps (same byte size) and allocating maps
+#guard toL (Buffer.mapInPlace (fun x : Float => x * x) (Buffer.ofArray #[1, 2, 3])) == [1, 4, 9]
+#guard toL (Buffer.mapInPlace (fun x : Float => x.toUInt64) (Buffer.ofArray #[1.5, 2.5])) == [1, 2]
+#guard toL (Buffer.mapIdxInPlace (Buffer.ofArray #[(10 : Int32), 20, 30]) fun i x => x + i.val.toInt32)
+  == [10, 21, 32]
+#guard (toL (Buffer.mapInPlace (fun p : Float × Int8 => Complex64.mk p.1 p.2.toInt64.toFloat)
+    (Buffer.ofArray #[((1.5 : Float), (-2 : Int8)), (3, 4)]))).map (fun z => (z.re, z.im))
+  == [(1.5, -2), (3, 4)]
+def axpyIP (a : Float) (xs ys : Buffer Float) : Buffer Float :=
+  if h : ys.size = xs.size then Buffer.zipWithInPlace (fun x y => a * x + y) xs ys h else xs
+#guard toL (axpyIP 2 (Buffer.ofArray #[1, 2, 3]) (Buffer.ofArray #[10, 20, 30])) == [12, 24, 36]
+-- shared input of an in-place map stays intact
+def sharedMap : Bool :=
+  let xs : Buffer Float := Buffer.ofArray #[1, 2, 3]
+  let ys := Buffer.mapInPlace (fun x : Float => -x) xs
+  toL xs == [1, 2, 3] && toL ys == [-1, -2, -3]
+#guard sharedMap
+#guard toL (Buffer.map (fun x : Float => x.toFloat32) (Buffer.ofArray #[1, 2])) == [1, 2]
+#guard toL (Buffer.zipWith (fun (x : UInt8) (y : Float) => y + x.toFloat)
+  (Buffer.ofArray #[1, 2, 3]) (Buffer.ofArray #[10, 20])) == [11, 22]
+
+-- laws of the in-place operations
+example (m : Nat) (f : Fin m → Float) : (Buffer.ofFn m f).toArray = Array.ofFn f :=
+  Buffer.toArray_ofFn m f
+example (xs : Buffer Float) (f : Float → Float) (i : Nat) (h : i < (Buffer.mapInPlace f xs).size) :
+    (Buffer.mapInPlace f xs).get i h = f (xs.get i (by simpa using h)) := by simp
+example (xs : Buffer (Uninitialized 8)) (x : Float) :
+    Buffer.replicateInPlace xs x = Buffer.replicate xs.size x :=
+  Buffer.replicateInPlace_eq xs x
+example (xs ys : Buffer (Uninitialized 4)) (h : xs.size = ys.size) : xs = ys := Buffer.uninit_ext h
+
 end NumLean.Tests.Buffer

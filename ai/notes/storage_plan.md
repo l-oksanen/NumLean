@@ -219,6 +219,44 @@ of the Buffer loops is a `goto` loop with `lean_usize_dec_lt`, the inline `__bui
 `lean_is_exclusive` check plus memcpy write; no calls, allocations, closures or `lean_nat_*` per
 element.
 
+### Uninitialised memory and in-place construction (owner, 2026-10-20)
+
+Allocate-then-overwrite was forced to zero-fill first. `NumLean/Data/Buffer/InPlace.lean`:
+
+- `Buffer (Uninitialized n)` is determined by its size (`uninit_ext`). `toUninit : Buffer K →
+  Buffer (Uninitialized n)` gives up the elements and keeps the memory (free); `uninit m` allocates
+  without writing (`Bytes.allocUninit`, `unsafe opaque`, used only in `implemented_by` bodies).
+- `ofUFnInPlace`/`ofFnInPlace (xs : Buffer (Uninitialized n)) (f) (h : xs.size = m)` fill in the
+  memory of `xs` when exclusive, else in fresh uninitialised memory (`Bytes.unshareUninit`: the old
+  bytes are never copied); `ofUFn`, `ofFn`, `replicateInPlace`, `replicate` on top (the old
+  zero-fill `replicate` is gone).
+- `mapUIdxInPlace`/`mapIdxInPlace`/`mapInPlace`/`zipWithInPlace`: element `K → L` of the same byte
+  size, written at the bytes it was read from, in place when exclusive; when shared they read the
+  old buffer and write a fresh uninitialised one (no copy first). `map`/`zipWith` allocate (any
+  sizes).
+- Logical definitions are verified loops (`ofUFn.loop`, `mapUIdx.loop`, `@[specialize]`) over the
+  representing bytes; laws `size_*`, `get_*`, `toArray_ofFn`, `replicateInPlace_eq`. The `unsafe`
+  implementations only choose the starting memory and call the loop directly (sound by
+  `ofFnBytes_congr`/`mapIdxBytes_congr`: the result does not depend on the overwritten bytes), so no
+  size check and no closure for the unreachable `m ≥ USize.size` spec fallback is compiled.
+- `ByteRepr.nUSize` (field, default `n.toUSize`, no law) is the element size for the run-time
+  offset arithmetic: in a specialised loop `n` is a run-time `Nat` argument, the field of the
+  inlined instance is a literal. `ByteRepr.readElem`/`writeElem` (`Nat` index) and composite
+  `read`/`write` convert to `USize` once and use the `USize` path; `Buffer.get`/`set` use them.
+- Generated C checked: `get`/`set`/`read` are one `lean_usize_of_nat` then `USize` arithmetic; all
+  loops are `goto` loops with literal shifts/offsets and inline memcpys; the dispatcher of an
+  in-place op is `size >> k`, one `lean_is_exclusive`, the loop.
+- Benchmarks (2026-10-20, machine loaded): `replicate` 9.3 ms vs 16.2 ms zero-fill-then-write at
+  `n = 10^7` (3.1 vs 4.1 µs at 4096); `ofUFn` copy 22 ms, `ofFn` 30 ms, `push` loop 160 ms;
+  allocating `zipWith` axpy 21 ms; `zipWithInPlace` axpy = hand-written `uget`/`uset` loop (4.1 vs
+  5.2 µs at 4096, equal at `10^7`).
+- **Core pitfall (upstream candidate):** in Lean v4.34.1 `Float.ofScientific` (float literals)
+  and `Float.ofNat`/`Nat.toFloat` are implemented in Lean through `Float.Model`, about 100 ns per
+  call, and a literal that specialisation substitutes into a loop is recomputed at every element
+  (seen as `l_Float_ofScientific` in the loop body: 1.1 s instead of 21 ms for an axpy with a
+  literal `0.5`). Kernels must take such constants as run-time arguments or hoist them; use
+  `UInt64.toFloat`, not `Nat.toFloat`, in loops.
+
 Real axpy on `Buffer Complex64` (2026-10-20) against the same loop on a `FloatArray` with `re, im`
 interleaved (the `Complex64Vector` layout), two runs while other workflow builds were running:
 `n = 2048` × 20000: 88/90 ms (Buffer) vs 87/93 ms (FloatArray); `n = 5·10^6` × 10: 152/147 ms vs
@@ -239,6 +277,11 @@ it changes); the phase ends with `lake build NumLeanAll Tests` and the benchmark
 10. **No transitional code.** No sized view of `ArrayType`, no `VectorType` instance derived from
     `ArrayType`, no `ArrayType` instance on `FloatArray`/`Float64Vector`/`Complex64Vector`, no
     compatibility aliases. Old code is ported or deleted, never bridged.
+
+Use the in-place and uninitialised operations of `NumLean/Data/Buffer/InPlace.lean` (Phase 1
+notes) for tensor construction and element-wise ops: never zero-fill and then overwrite, never build
+by `push` where the size is known. Float constants in kernels are run-time arguments (core pitfall
+in the Phase 1 notes).
 
 Work in dependency order (suggested; the planner refines it):
 

@@ -197,6 +197,68 @@ def runComplex (n runs : Nat) : IO Unit := do
   report s!"axpyC  FloatArray n={n}" runs (stop - start)
     (if h : zs.toNat ≤ z.size then sumFA z zs h 0 0.0 else 0.0)
 
+/-! ### Allocation and in-place construction -/
+
+/-- `m` copies of `x` on zeroed memory: the zero fill followed by one write per element (what
+`replicate` did before uninitialised allocation). -/
+def replicateZeroed (m : Nat) (x : Float) : Buffer Float :=
+  Buffer.replicateInPlace (Buffer.ofByteArray (Bytes.zeros (m * 8)) : Buffer (Uninitialized 8)) x
+
+def axpyZip (a : Float) (x y : Buffer Float) : Buffer Float :=
+  if h : x.size = y.size then Buffer.zipWithInPlace (fun yi xi => a * xi + yi) y x h else y
+
+def bufSum (xs : Buffer Float) : Float :=
+  let mu := xs.size.toUSize
+  if h : mu.toNat ≤ xs.size then sumBuf xs mu h 0 0.0 else 0.0
+
+/-- Time `runs` constructions; each result is consumed (its sum) so that none is optimised away. -/
+def buildBench (name : String) (n runs : Nat) (build : Nat → Buffer Float) : IO Unit := do
+  let mut acc := 0.0
+  let start ← IO.monoNanosNow
+  for run in [0:runs] do
+    let b := build run
+    acc := acc + (if h : 0 < b.size then b.get 0 h else 0.0)
+  let stop ← IO.monoNanosNow
+  report s!"{name} n={n}" runs (stop - start) acc
+
+/-- `a` is a run-time argument and `r` is converted with `UInt64.toFloat` on purpose: in Lean
+v4.34.1 `Float.ofScientific` (float literals) and `Float.ofNat`/`Nat.toFloat` are implemented in
+Lean through `Float.Model`, about 100 ns per call, and a literal that specialisation substitutes
+into a loop is recomputed at every element. -/
+def runInit (n runs : Nat) (a : Float) : IO Unit := do
+  buildBench "replicate (uninit)  " n runs fun r => Buffer.replicate n r.toFloat
+  buildBench "replicate (zeroed)  " n runs fun r => replicateZeroed n r.toFloat
+  let src := makeBuf n 3
+  buildBench "ofFn  (copy of src) " n runs fun _ => Buffer.ofFn n fun i =>
+    if h : i.val < src.size then src.get i h else 0
+  buildBench "ofUFn (copy of src) " n runs fun _ => Buffer.ofUFn n fun i _ =>
+    if h : i.toNat < src.size then src.uget i h else 0
+  buildBench "push  (copy of src) " n runs fun _ => Id.run do
+    let mut b : Buffer Float := Buffer.emptyWithCapacity n
+    for i in [0:n] do
+      b := b.push (if h : i < src.size then src.get i h else 0)
+    return b
+  -- element-wise axpy into a fresh buffer: `zipWith`, against `uget`/`uset` into a copy
+  let xb := makeBuf n 1
+  let yb := makeBuf n 2
+  buildBench "zipWith (allocating)" n runs fun r =>
+    Buffer.zipWith (fun yi xi => a * xi + yi + r.toUInt64.toFloat) yb xb
+  -- in place: `zipWithInPlace` against the hand-written `uget`/`uset` loop
+  let mut y := makeBuf n 4
+  let start ← IO.monoNanosNow
+  for _ in [0:runs] do
+    y := axpyZip a xb y
+  let stop ← IO.monoNanosNow
+  report s!"axpy   zipWithInPlace n={n}" runs (stop - start) (bufSum y)
+  let mu := xb.size.toUSize
+  have hxb : mu.toNat ≤ xb.size := toUSize_toNat_le _
+  let mut z := makeBuf n 5
+  let start ← IO.monoNanosNow
+  for _ in [0:runs] do
+    z := if h : mu.toNat ≤ z.size then axpyBuf a xb mu hxb z h 0 else z
+  let stop ← IO.monoNanosNow
+  report s!"axpy   uget/uset      n={n}" runs (stop - start) (bufSum z)
+
 end Benchmarks.BufferBenchmark
 
 open Benchmarks.BufferBenchmark in
@@ -206,3 +268,6 @@ def main : IO Unit := do
   runSize 10000000 10
   runComplex 2048 20000
   runComplex 5000000 10
+  let a ← pure (0.5 : Float)
+  runInit 4096 20000 a
+  runInit 10000000 10 a

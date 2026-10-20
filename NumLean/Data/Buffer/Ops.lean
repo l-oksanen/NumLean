@@ -9,8 +9,8 @@ public import NumLean.Data.Buffer.Basic
 in place when the buffer is exclusive and copies the bytes otherwise. Respect of `Buffer.Rel`
 follows from `size_write`, `read_write`, the frame law and `read_congr` of the class.
 
-`push`, `pop`, `append` and `replicate` change the size, through the native helpers
-`Bytes.shrink`, `Bytes.pushZeros` and `Bytes.zeros`: `push` is amortised `O(1)` and `pop` is in
+`push`, `pop` and `append` change the size, through the native helpers
+`Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean.Data.Buffer.InPlace`): `push` is amortised `O(1)` and `pop` is in
 place on an exclusive buffer. `append` concatenates bytes, which relies on `read_congr_offset`
 (a read does not depend on the offset of its bytes).
 -/
@@ -55,7 +55,7 @@ protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteAr
 /-- Replace element `i` by `x`. -/
 @[inline] def set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) : Buffer K :=
   liftIdx (ι := Nat × K) Prod.fst
-    (fun bs p h => ofByteArray (write bs (p.1 * n) p.2 (mul_add_le_of_lt_div h)))
+    (fun bs p h => ofByteArray (writeElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
     (fun _ _ hab p _ _ => Quot.sound (rel_write hab p.1 p.2 _ _)) xs (i, x) h
 
 /-- Replace element `i` by `x`, with a `USize` index. -/
@@ -311,55 +311,6 @@ theorem toNat_add_one_of_lt {i m : USize} (h : i < m) : (i + 1).toNat = i.toNat 
   rw [USize.toNat_add, USize.toNat_one]
   exact Nat.mod_eq_of_lt (by have := m.toNat_lt_two_pow_numBits; omega)
 
-/-- Write `x` at the elements `i, i+1, …, m - 1` of `bs`. -/
-def replicate.loop (m : USize) (x : K) (i : USize) (bs : ByteArray)
-    (hs : bs.size = m.toNat * n) : ByteArray :=
-  if hi : i < m then
-    have hi' : i.toNat < m.toNat := USize.lt_iff_toNat_lt.mp hi
-    loop m x (i + 1) (uwriteElem bs i x (hs ▸ mul_add_le_mul n hi')) (by rw [size_uwriteElem]; exact hs)
-  else
-    bs
-termination_by m.toNat - i.toNat
-decreasing_by
-  have := toNat_add_one_of_lt hi
-  omega
-
-/-- `m` copies of `x`: `m * n` zeroed bytes and a `uwriteElem` loop. The `ofArray` branch is only
-taken for `m ≥ USize.size`, which no allocation can hold. -/
-def replicate (m : Nat) (x : K) : Buffer K :=
-  if hm : m < USize.size then
-    ofByteArray (replicate.loop (USize.ofNatLT m hm) x 0 (Bytes.zeros (m * n)) (by simp))
-  else
-    ofArray (Array.replicate m x)
-
-omit [NeZero n] in
-theorem size_replicate_loop (m : USize) (x : K) (i : USize) (bs : ByteArray)
-    (hs : bs.size = m.toNat * n) : (replicate.loop m x i bs hs).size = bs.size := by
-  fun_induction replicate.loop with
-  | case1 i bs hs hi hi' ih => rw [ih, size_uwriteElem]
-  | case2 => rfl
-
-omit [NeZero n] in
-/-- After `replicate.loop` from `i`, every element is `x` if the elements below `i` were. -/
-theorem read_replicate_loop (m : USize) (x : K) (i : USize) (bs : ByteArray)
-    (hs : bs.size = m.toNat * n) {k : Nat} (hk : k < m.toNat)
-    (hbs : ∀ (_ : k < i.toNat) (h' : k * n + n ≤ bs.size), (read bs (k * n) h' : K) = x)
-    (h : k * n + n ≤ (replicate.loop m x i bs hs).size) :
-    (read (replicate.loop m x i bs hs) (k * n) h : K) = x := by
-  fun_induction replicate.loop with
-  | case1 i bs hs hi hi' ih =>
-    apply ih
-    intro hk' h'
-    rw [toNat_add_one_of_lt hi] at hk'
-    simp only [uwriteElem_eq]
-    by_cases hki : k = i.toNat
-    · subst hki; exact read_write
-    · rw [read_write_of_disjoint (W := K) _ _ (mul_add_le_or n hki)]
-      exact hbs (by omega) (by simpa using h')
-  | case2 i bs hs hi =>
-    have : ¬ i.toNat < m.toNat := fun h => hi (USize.lt_iff_toNat_lt.mpr h)
-    exact hbs (by omega) h
-
 /-! ### Laws of the size-changing operations -/
 
 @[simp] theorem size_push (xs : Buffer K) (x : K) : (xs.push x).size = xs.size + 1 := by
@@ -431,31 +382,6 @@ theorem toArray_append (xs ys : Buffer K) :
     split
     · exact get_append_left _ _ _ _
     · exact get_append_right _ _ (by omega) _
-
-@[simp] theorem size_replicate (m : Nat) (x : K) : (replicate m x).size = m := by
-  unfold replicate
-  split
-  · simp [size_replicate_loop, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
-  · simp
-
-@[simp] theorem get_replicate (m : Nat) (x : K) {i : Nat} (h : i < (replicate m x).size) :
-    (replicate m x).get i h = x := by
-  revert h
-  unfold replicate
-  split
-  · intro h
-    exact read_replicate_loop _ x 0 _ _
-      (by simpa [size_replicate_loop, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)] using h)
-      (fun h => absurd h (by simp)) _
-  · intro h
-    rw [get_ofArray]
-    simp
-
-theorem toArray_replicate (m : Nat) (x : K) : (replicate m x).toArray = Array.replicate m x := by
-  apply Array.ext
-  · simp
-  · intro i h₁ h₂
-    simp
 
 end Buffer
 

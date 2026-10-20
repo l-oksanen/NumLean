@@ -72,6 +72,20 @@ so repeated calls are amortised `O(k)`. -/
 def pushZeros (bs : ByteArray) (k : @& Nat) : ByteArray :=
   bs ++ zeros k
 
+/-! ### Uninitialised allocation
+
+These have no logical model (their bytes are indeterminate), so they are `unsafe` and used only in
+`implemented_by` bodies of `Buffer`, where a quotient hides the bytes that are never read. -/
+
+/-- `k` bytes, not initialised: one allocation, no `memset`. -/
+@[extern c inline "({ if (!lean_is_scalar(#1)) lean_internal_panic_out_of_memory(); size_t k_ = lean_unbox(#1); lean_alloc_sarray(1, k_, k_); })"]
+unsafe opaque allocUninit (k : @& Nat) : ByteArray
+
+/-- `bs` itself when it is exclusive, otherwise a new uninitialised array of the same size (the
+contents are not copied: the caller overwrites them). -/
+@[extern c inline "({ lean_object* b_ = (#1); if (!lean_is_exclusive(b_)) { size_t s_ = lean_sarray_size(b_); lean_dec_ref(b_); b_ = lean_alloc_sarray(1, s_, s_); } b_; })"]
+unsafe opaque unshareUninit (bs : ByteArray) : ByteArray
+
 /-! ### `UInt16` -/
 
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 2); v_; })"]

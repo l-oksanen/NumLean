@@ -233,15 +233,32 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     (h : off.toNat + 16 ≤ bs.size) : ByteArray :=
   ByteRepr.write (ByteRepr.write bs off.toNat x.re (by omega)) (off.toNat + 8) x.im (by simp; omega)
 
+/-- `Complex64.uread` at `off.toUSize`: one conversion, then `USize` offsets. -/
+@[inline] unsafe def Complex64.readImpl (bs : ByteArray) (off : Nat) (_h : off + 16 ≤ bs.size) : Complex64 :=
+  Complex64.uread bs off.toUSize lcProof
+
+/-- `read` of `Complex64` at a `Nat` offset: `re` at `off`, `im` at `off + 8`. -/
+@[implemented_by Complex64.readImpl] def Complex64.read (bs : ByteArray) (off : Nat)
+    (h : off + 16 ≤ bs.size) : Complex64 :=
+  ⟨ByteRepr.read (X := Float) bs off (by omega), ByteRepr.read (X := Float) bs (off + 8) (by omega)⟩
+
+/-- `Complex64.uwrite` at `off.toUSize`: one conversion, then `USize` offsets. -/
+@[inline] unsafe def Complex64.writeImpl (bs : ByteArray) (off : Nat) (x : Complex64)
+    (_h : off + 16 ≤ bs.size) : ByteArray :=
+  Complex64.uwrite bs off.toUSize x lcProof
+
+/-- `write` of `Complex64` at a `Nat` offset. -/
+@[implemented_by Complex64.writeImpl] def Complex64.write (bs : ByteArray) (off : Nat) (x : Complex64)
+    (h : off + 16 ≤ bs.size) : ByteArray :=
+  ByteRepr.write (ByteRepr.write bs off x.re (by omega)) (off + 8) x.im (by simp; omega)
+
 @[inline] instance : ByteRepr Complex64 16 where
   align := 8
-  read bs off h :=
-    ⟨ByteRepr.read (X := Float) bs off (by omega), ByteRepr.read (X := Float) bs (off + 8) (by omega)⟩
-  write bs off x h :=
-    ByteRepr.write (ByteRepr.write bs off x.re (by omega)) (off + 8) x.im (by simp; omega)
+  read := Complex64.read
+  write := Complex64.write
   uread := Complex64.uread
   uwrite := Complex64.uwrite
-  size_write := by intros; simp
+  size_write := by intros; simp [Complex64.write]
   read_write := by
     intro bs off x h
     cases x with
@@ -284,15 +301,32 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     (h : off.toNat + 8 ≤ bs.size) : ByteArray :=
   ByteRepr.write (ByteRepr.write bs off.toNat x.re (by omega)) (off.toNat + 4) x.im (by simp; omega)
 
+/-- `Complex32.uread` at `off.toUSize`: one conversion, then `USize` offsets. -/
+@[inline] unsafe def Complex32.readImpl (bs : ByteArray) (off : Nat) (_h : off + 8 ≤ bs.size) : Complex32 :=
+  Complex32.uread bs off.toUSize lcProof
+
+/-- `read` of `Complex32` at a `Nat` offset: `re` at `off`, `im` at `off + 4`. -/
+@[implemented_by Complex32.readImpl] def Complex32.read (bs : ByteArray) (off : Nat)
+    (h : off + 8 ≤ bs.size) : Complex32 :=
+  ⟨ByteRepr.read (X := Float32) bs off (by omega), ByteRepr.read (X := Float32) bs (off + 4) (by omega)⟩
+
+/-- `Complex32.uwrite` at `off.toUSize`: one conversion, then `USize` offsets. -/
+@[inline] unsafe def Complex32.writeImpl (bs : ByteArray) (off : Nat) (x : Complex32)
+    (_h : off + 8 ≤ bs.size) : ByteArray :=
+  Complex32.uwrite bs off.toUSize x lcProof
+
+/-- `write` of `Complex32` at a `Nat` offset. -/
+@[implemented_by Complex32.writeImpl] def Complex32.write (bs : ByteArray) (off : Nat) (x : Complex32)
+    (h : off + 8 ≤ bs.size) : ByteArray :=
+  ByteRepr.write (ByteRepr.write bs off x.re (by omega)) (off + 4) x.im (by simp; omega)
+
 @[inline] instance : ByteRepr Complex32 8 where
   align := 4
-  read bs off h :=
-    ⟨ByteRepr.read (X := Float32) bs off (by omega), ByteRepr.read (X := Float32) bs (off + 4) (by omega)⟩
-  write bs off x h :=
-    ByteRepr.write (ByteRepr.write bs off x.re (by omega)) (off + 4) x.im (by simp; omega)
+  read := Complex32.read
+  write := Complex32.write
   uread := Complex32.uread
   uwrite := Complex32.uwrite
-  size_write := by intros; simp
+  size_write := by intros; simp [Complex32.write]
   read_write := by
     intro bs off x h
     cases x with

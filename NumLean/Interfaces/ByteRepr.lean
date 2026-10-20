@@ -65,6 +65,11 @@ class ByteRepr (X : Type) (n : outParam Nat) where
   uwrite : (bs : ByteArray) → (off : USize) → X → off.toNat + n ≤ bs.size → ByteArray :=
     fun bs off x h => write bs off.toNat x h
   uwrite_eq : ∀ {bs off x h}, uwrite bs off x h = write bs off.toNat x h := by intros; rfl
+  /-- `n` as a `USize`, for the offset arithmetic of the `unsafe` run-time implementations
+  (`ureadElem`, `Buffer` loops). It is data with no law; instances keep the default. Being a field
+  of the (inlined) instance, it is a literal in specialised loops, where `n` itself is a run-time
+  `Nat` argument. -/
+  nUSize : USize := n.toUSize
 
 namespace ByteRepr
 
@@ -85,7 +90,7 @@ the `USize` arithmetic therefore lives in `unsafe` implementations (`implemented
 /-- `uread` at byte offset `i * n`, computed in `USize`. -/
 @[inline] unsafe def ureadElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
     (_h : i.toNat * n + n ≤ bs.size) : X :=
-  uread bs (i * n.toUSize) lcProof
+  uread bs (i * nUSize (X := X)) lcProof
 
 /-- Element `i`: the `n` bytes at `i * n`. -/
 @[implemented_by ureadElemImpl] def ureadElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
@@ -95,7 +100,7 @@ the `USize` arithmetic therefore lives in `unsafe` implementations (`implemented
 /-- `uwrite` at byte offset `i * n`, computed in `USize`. -/
 @[inline] unsafe def uwriteElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
     (x : X) (_h : i.toNat * n + n ≤ bs.size) : ByteArray :=
-  uwrite bs (i * n.toUSize) x lcProof
+  uwrite bs (i * nUSize (X := X)) x lcProof
 
 /-- Write element `i`: the `n` bytes at `i * n`. -/
 @[implemented_by uwriteElemImpl] def uwriteElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
@@ -109,6 +114,26 @@ theorem ureadElem_eq {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : U
 theorem uwriteElem_eq {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : USize} {x : X}
     {h : i.toNat * n + n ≤ bs.size} : uwriteElem bs i x h = write bs (i.toNat * n) x h :=
   rfl
+
+/-- `ureadElem` at a `Nat` index: one conversion to `USize`, then the `USize` path. -/
+@[inline] unsafe def readElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : Nat)
+    (_h : i * n + n ≤ bs.size) : X :=
+  ureadElem bs i.toUSize lcProof
+
+/-- Element `i` (a `Nat` index): the `n` bytes at `i * n`. -/
+@[implemented_by readElemImpl] def readElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
+    (i : Nat) (h : i * n + n ≤ bs.size) : X :=
+  read bs (i * n) h
+
+/-- `uwriteElem` at a `Nat` index: one conversion to `USize`, then the `USize` path. -/
+@[inline] unsafe def writeElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : Nat)
+    (x : X) (_h : i * n + n ≤ bs.size) : ByteArray :=
+  uwriteElem bs i.toUSize x lcProof
+
+/-- Write element `i` (a `Nat` index): the `n` bytes at `i * n`. -/
+@[implemented_by writeElemImpl] def writeElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
+    (i : Nat) (x : X) (h : i * n + n ≤ bs.size) : ByteArray :=
+  write bs (i * n) x h
 
 @[simp] theorem size_uwriteElem {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : USize}
     {x : X} {h : i.toNat * n + n ≤ bs.size} : (uwriteElem bs i x h).size = bs.size :=
@@ -241,14 +266,14 @@ namespace ByteRepr
 variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
 
 /-- `read` of the pair `{ X fst; Y snd; }` at `off`. -/
-@[inline] def prodRead (bs : ByteArray) (off : Nat)
+@[inline] def prodReadSpec (bs : ByteArray) (off : Nat)
     (h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
   (read bs off (by have := le_prodSize_fst nX (alignOf X) nY (alignOf Y); omega),
     read bs (off + roundUp nX (alignOf Y))
       (by have := le_prodSize_snd nX (alignOf X) nY (alignOf Y); omega))
 
 /-- `write` of the pair `{ X fst; Y snd; }` at `off`. -/
-@[inline] def prodWrite (bs : ByteArray) (off : Nat) (x : X × Y)
+@[inline] def prodWriteSpec (bs : ByteArray) (off : Nat) (x : X × Y)
     (h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
   write (write bs off x.1 (by have := le_prodSize_fst nX (alignOf X) nY (alignOf Y); omega))
     (off + roundUp nX (alignOf Y)) x.2
@@ -262,7 +287,7 @@ variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
 /-- `uread` of a pair: logically `prodRead` at `off.toNat`. -/
 @[implemented_by prodUreadImpl] def prodUread (bs : ByteArray) (off : USize)
     (h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
-  prodRead bs off.toNat h
+  prodReadSpec bs off.toNat h
 
 /-- The components' `uwrite` at `off` and `off + roundUp nX (alignOf Y)`, in `USize`. -/
 @[inline] unsafe def prodUwriteImpl (bs : ByteArray) (off : USize) (x : X × Y)
@@ -272,7 +297,27 @@ variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
 /-- `uwrite` of a pair: logically `prodWrite` at `off.toNat`. -/
 @[implemented_by prodUwriteImpl] def prodUwrite (bs : ByteArray) (off : USize) (x : X × Y)
     (h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
-  prodWrite bs off.toNat x h
+  prodWriteSpec bs off.toNat x h
+
+/-- `prodUread` at `off.toUSize`: one conversion, then `USize` offsets. -/
+@[inline] unsafe def prodReadImpl (bs : ByteArray) (off : Nat)
+    (_h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
+  prodUread bs off.toUSize lcProof
+
+/-- `read` of a pair at a `Nat` offset; at run time `prodUread`. -/
+@[implemented_by prodReadImpl] def prodRead (bs : ByteArray) (off : Nat)
+    (h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
+  prodReadSpec bs off h
+
+/-- `prodUwrite` at `off.toUSize`: one conversion, then `USize` offsets. -/
+@[inline] unsafe def prodWriteImpl (bs : ByteArray) (off : Nat) (x : X × Y)
+    (_h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
+  prodUwrite bs off.toUSize x lcProof
+
+/-- `write` of a pair at a `Nat` offset; at run time `prodUwrite`. -/
+@[implemented_by prodWriteImpl] def prodWrite (bs : ByteArray) (off : Nat) (x : X × Y)
+    (h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
+  prodWriteSpec bs off x h
 
 end ByteRepr
 
@@ -287,7 +332,7 @@ arithmetic into constants. -/
   write := prodWrite
   uread := prodUread
   uwrite := prodUwrite
-  size_write := by simp [prodWrite]
+  size_write := by simp [prodWrite, prodWriteSpec]
   read_write := by
     intro bs off x h
     refine Prod.ext ?_ ?_
