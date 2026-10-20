@@ -687,6 +687,15 @@ the layout evaluation (div/mod per axis) per element instead of the strided `USi
 and law); not added. Checked on `Buffer Float` (temporary test, removed): identity and transposed
 views extract to the expected flat contents.
 
+**Gather, scatter, ragged, bucket** (step s17). `Tensor.gather xs map := ofFlat (TensorType.copyGather
+(width := nX) xs.flat map)`: the result is allocated by the kernel (no destination, no `[Inhabited K]`);
+`gather_access` is proved from `TensorType.getElem_copyGather` and `Tensor.getElem_eq_arrayType_get`
+(so `Gather.lean` imports `NumLean.Data.ArrayType.TensorType`). Binders: `[ArrayType Ks K]
+[HasDefaultFlatRepr K Ks] [TensorType Ks]`. `Tensor.scatterAdd` is the restated
+`TensorScatterAddOps.tensorScatterAdd` on `Tensor K (Fin n)` directly (the layout casts to `n * 1` are
+gone). `Ragged` and `Bucket` only change binders (`Ks : Type`, `[ArrayType Ks K]`); `Bucket` drops
+`[Inhabited K]`.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`

@@ -463,9 +463,9 @@ def sourceMap (bucketed : Bucketed nBuckets n) : LookupMap n n where
 theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
     (bucketed.sourceMap.get i).1 = (bucketed.permutation.get! i.1).toNat := rfl
 
-variable {X : Type} {Ks : Nat → Type} {K : Type} {nX : Nat}
-  [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
-  [Inhabited K]
+variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
 /-- Gather source values into the packed stable bucket order. -/
 def gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Tensor X (Fin n) :=
