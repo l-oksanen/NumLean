@@ -14,10 +14,13 @@ public import NumLean.Data.Scalars.Complex32.Basic
 * `Int8/16/32/64` through the unsigned accessors; `IntN.ofUIntN`/`toUIntN` are the identity at
   run time.
 * `Complex64` (`re` at `off`, `im` at `off + 8`) and `Complex32` (`re` at `off`, `im` at
-  `off + 4`) read and write their components through `Float`/`Float32`. Their `uread`/`uwrite`
-  keep the defaults.
+  `off + 4`) read and write their components through `Float`/`Float32`; their `uread`/`uwrite`
+  use the components' inline accessors at `off` and `off + 8` (`+ 4`) in `USize` (`unsafe`
+  implementations, see `ByteRepr.ureadElemImpl` for why that is sound at run time).
 
-For all of them the alignment is the size (a complex number aligns like its component).
+For all of them the alignment is the size (a complex number aligns like its component). The
+instances are `@[inline]`, so that loops over a `Buffer` see the fields (inline-C accessors,
+literal sizes and alignments) instead of calling them through the instance structure.
 -/
 
 @[expose] public section
@@ -30,7 +33,7 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     (hb : b = b') : f a b = f a' b' := by
   subst ha hb; rfl
 
-instance : ByteRepr UInt8 1 where
+@[inline] instance : ByteRepr UInt8 1 where
   align := 1
   read bs off h := bs[off]'(by omega)
   write bs off x h := bs.set off x (by omega)
@@ -58,7 +61,7 @@ instance : ByteRepr UInt8 1 where
     apply ByteArray.ext
     simp [ByteArray.uset, ByteArray.set, Array.uset]
 
-instance : ByteRepr UInt16 2 where
+@[inline] instance : ByteRepr UInt16 2 where
   align := 2
   read := readUInt16
   write := writeUInt16
@@ -69,7 +72,7 @@ instance : ByteRepr UInt16 2 where
   uread := ureadUInt16
   uwrite := uwriteUInt16
 
-instance : ByteRepr UInt32 4 where
+@[inline] instance : ByteRepr UInt32 4 where
   align := 4
   read := readUInt32
   write := writeUInt32
@@ -80,7 +83,7 @@ instance : ByteRepr UInt32 4 where
   uread := ureadUInt32
   uwrite := uwriteUInt32
 
-instance : ByteRepr UInt64 8 where
+@[inline] instance : ByteRepr UInt64 8 where
   align := 8
   read := readUInt64
   write := writeUInt64
@@ -91,7 +94,7 @@ instance : ByteRepr UInt64 8 where
   uread := ureadUInt64
   uwrite := uwriteUInt64
 
-instance : ByteRepr Float32 4 where
+@[inline] instance : ByteRepr Float32 4 where
   align := 4
   read := readFloat32
   write := writeFloat32
@@ -102,7 +105,7 @@ instance : ByteRepr Float32 4 where
   uread := ureadFloat32
   uwrite := uwriteFloat32
 
-instance : ByteRepr Float 8 where
+@[inline] instance : ByteRepr Float 8 where
   align := 8
   read := readFloat
   write := writeFloat
@@ -113,7 +116,7 @@ instance : ByteRepr Float 8 where
   uread := ureadFloat
   uwrite := uwriteFloat
 
-instance : ByteRepr Int8 1 where
+@[inline] instance : ByteRepr Int8 1 where
   align := 1
   read bs off h := Int8.ofUInt8 (ByteRepr.read (X := UInt8) bs off h)
   write bs off x h := ByteRepr.write bs off x.toUInt8 h
@@ -137,7 +140,7 @@ instance : ByteRepr Int8 1 where
     intros
     exact ByteRepr.uwrite_eq
 
-instance : ByteRepr Int16 2 where
+@[inline] instance : ByteRepr Int16 2 where
   align := 2
   read bs off h := Int16.ofUInt16 (ByteRepr.read (X := UInt16) bs off h)
   write bs off x h := ByteRepr.write bs off x.toUInt16 h
@@ -161,7 +164,7 @@ instance : ByteRepr Int16 2 where
     intros
     exact ByteRepr.uwrite_eq
 
-instance : ByteRepr Int32 4 where
+@[inline] instance : ByteRepr Int32 4 where
   align := 4
   read bs off h := Int32.ofUInt32 (ByteRepr.read (X := UInt32) bs off h)
   write bs off x h := ByteRepr.write bs off x.toUInt32 h
@@ -185,7 +188,7 @@ instance : ByteRepr Int32 4 where
     intros
     exact ByteRepr.uwrite_eq
 
-instance : ByteRepr Int64 8 where
+@[inline] instance : ByteRepr Int64 8 where
   align := 8
   read bs off h := Int64.ofUInt64 (ByteRepr.read (X := UInt64) bs off h)
   write bs off x h := ByteRepr.write bs off x.toUInt64 h
@@ -209,12 +212,35 @@ instance : ByteRepr Int64 8 where
     intros
     exact ByteRepr.uwrite_eq
 
-instance : ByteRepr Complex64 16 where
+/-- `re` and `im` through `ureadFloat` at `off` and `off + 8`, in `USize`. -/
+@[inline] unsafe def Complex64.ureadImpl (bs : ByteArray) (off : USize) (_h : off.toNat + 16 ≤ bs.size) :
+    Complex64 :=
+  ⟨ureadFloat bs off lcProof, ureadFloat bs (off + 8) lcProof⟩
+
+/-- `uread` of `Complex64`: logically the two `Float` reads at `off.toNat` and `off.toNat + 8`. -/
+@[implemented_by Complex64.ureadImpl] def Complex64.uread (bs : ByteArray) (off : USize)
+    (h : off.toNat + 16 ≤ bs.size) : Complex64 :=
+  ⟨ByteRepr.read (X := Float) bs off.toNat (by omega),
+    ByteRepr.read (X := Float) bs (off.toNat + 8) (by omega)⟩
+
+/-- `re` and `im` through `uwriteFloat` at `off` and `off + 8`, in `USize`. -/
+@[inline] unsafe def Complex64.uwriteImpl (bs : ByteArray) (off : USize) (x : Complex64)
+    (_h : off.toNat + 16 ≤ bs.size) : ByteArray :=
+  uwriteFloat (uwriteFloat bs off x.re lcProof) (off + 8) x.im lcProof
+
+/-- `uwrite` of `Complex64`: logically the two `Float` writes at `off.toNat` and `off.toNat + 8`. -/
+@[implemented_by Complex64.uwriteImpl] def Complex64.uwrite (bs : ByteArray) (off : USize) (x : Complex64)
+    (h : off.toNat + 16 ≤ bs.size) : ByteArray :=
+  ByteRepr.write (ByteRepr.write bs off.toNat x.re (by omega)) (off.toNat + 8) x.im (by simp; omega)
+
+@[inline] instance : ByteRepr Complex64 16 where
   align := 8
   read bs off h :=
     ⟨ByteRepr.read (X := Float) bs off (by omega), ByteRepr.read (X := Float) bs (off + 8) (by omega)⟩
   write bs off x h :=
     ByteRepr.write (ByteRepr.write bs off x.re (by omega)) (off + 8) x.im (by simp; omega)
+  uread := Complex64.uread
+  uwrite := Complex64.uwrite
   size_write := by intros; simp
   read_write := by
     intro bs off x h
@@ -237,12 +263,35 @@ instance : ByteRepr Complex64 16 where
         have := hj (8 + j) (by omega)
         rwa [← Nat.add_assoc, ← Nat.add_assoc] at this)
 
-instance : ByteRepr Complex32 8 where
+/-- `re` and `im` through `ureadFloat32` at `off` and `off + 4`, in `USize`. -/
+@[inline] unsafe def Complex32.ureadImpl (bs : ByteArray) (off : USize) (_h : off.toNat + 8 ≤ bs.size) :
+    Complex32 :=
+  ⟨ureadFloat32 bs off lcProof, ureadFloat32 bs (off + 4) lcProof⟩
+
+/-- `uread` of `Complex32`: logically the two `Float32` reads at `off.toNat` and `off.toNat + 4`. -/
+@[implemented_by Complex32.ureadImpl] def Complex32.uread (bs : ByteArray) (off : USize)
+    (h : off.toNat + 8 ≤ bs.size) : Complex32 :=
+  ⟨ByteRepr.read (X := Float32) bs off.toNat (by omega),
+    ByteRepr.read (X := Float32) bs (off.toNat + 4) (by omega)⟩
+
+/-- `re` and `im` through `uwriteFloat32` at `off` and `off + 4`, in `USize`. -/
+@[inline] unsafe def Complex32.uwriteImpl (bs : ByteArray) (off : USize) (x : Complex32)
+    (_h : off.toNat + 8 ≤ bs.size) : ByteArray :=
+  uwriteFloat32 (uwriteFloat32 bs off x.re lcProof) (off + 4) x.im lcProof
+
+/-- `uwrite` of `Complex32`: logically the two `Float32` writes at `off.toNat` and `off.toNat + 4`. -/
+@[implemented_by Complex32.uwriteImpl] def Complex32.uwrite (bs : ByteArray) (off : USize) (x : Complex32)
+    (h : off.toNat + 8 ≤ bs.size) : ByteArray :=
+  ByteRepr.write (ByteRepr.write bs off.toNat x.re (by omega)) (off.toNat + 4) x.im (by simp; omega)
+
+@[inline] instance : ByteRepr Complex32 8 where
   align := 4
   read bs off h :=
     ⟨ByteRepr.read (X := Float32) bs off (by omega), ByteRepr.read (X := Float32) bs (off + 4) (by omega)⟩
   write bs off x h :=
     ByteRepr.write (ByteRepr.write bs off x.re (by omega)) (off + 4) x.im (by simp; omega)
+  uread := Complex32.uread
+  uwrite := Complex32.uwrite
   size_write := by intros; simp
   read_write := by
     intro bs off x h

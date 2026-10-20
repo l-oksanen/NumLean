@@ -17,8 +17,12 @@ an array of `X`:
 * `read_congr_offset`: a read depends only on its `n` bytes, not on their offset (`read_congr` is
   the same-offset case);
 * `align`: the alignment of `X`, data used by the C-style layout of products;
-* `uread` / `uwrite`: element-indexed `USize` fast paths. They default to `read`/`write` at
-  `i * n`. Scalar instances override them with inline C.
+* `uread` / `uwrite`: the fast paths at a `USize` byte offset. They default to `read`/`write` at
+  `off.toNat`. Scalar instances override them with inline C; products (and the complex types)
+  compose their components' fast paths at `USize` offsets, so no `Nat` arithmetic and no boxing
+  happens at run time;
+* `ureadElem` / `uwriteElem`: element `i`, i.e. `uread`/`uwrite` at byte offset `i * n`, the
+  access used by `Buffer`.
 
 Laws only go in the read-after-write direction. There is deliberately no `write (read bs) = bs`:
 padding bytes and non-canonical `NaN` patterns are not preserved by `read`.
@@ -53,22 +57,62 @@ class ByteRepr (X : Type) (n : outParam Nat) where
   read_congr_offset : ∀ {bs bs' : ByteArray} {off off' : Nat} {h : off + n ≤ bs.size}
     {h' : off' + n ≤ bs'.size},
     (∀ j, j < n → bs[off + j]? = bs'[off' + j]?) → read bs off h = read bs' off' h'
-  /-- Read element `i`, i.e. the bytes at `i * n`. -/
-  uread : (bs : ByteArray) → (i : USize) → i.toNat * n + n ≤ bs.size → X :=
-    fun bs i h => read bs (i.toNat * n) h
-  uread_eq : ∀ {bs i h}, uread bs i h = read bs (i.toNat * n) h := by intros; rfl
-  /-- Write element `i`, i.e. the bytes at `i * n`. -/
-  uwrite : (bs : ByteArray) → (i : USize) → X → i.toNat * n + n ≤ bs.size → ByteArray :=
-    fun bs i x h => write bs (i.toNat * n) x h
-  uwrite_eq : ∀ {bs i x h}, uwrite bs i x h = write bs (i.toNat * n) x h := by intros; rfl
+  /-- `read` at a `USize` byte offset. -/
+  uread : (bs : ByteArray) → (off : USize) → off.toNat + n ≤ bs.size → X :=
+    fun bs off h => read bs off.toNat h
+  uread_eq : ∀ {bs off h}, uread bs off h = read bs off.toNat h := by intros; rfl
+  /-- `write` at a `USize` byte offset. -/
+  uwrite : (bs : ByteArray) → (off : USize) → X → off.toNat + n ≤ bs.size → ByteArray :=
+    fun bs off x h => write bs off.toNat x h
+  uwrite_eq : ∀ {bs off x h}, uwrite bs off x h = write bs off.toNat x h := by intros; rfl
 
 namespace ByteRepr
 
 attribute [simp] size_write
 
-@[simp] theorem size_uwrite {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : USize} {x : X}
-    {h : i.toNat * n + n ≤ bs.size} : (uwrite bs i x h).size = bs.size := by
+@[simp] theorem size_uwrite {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {off : USize}
+    {x : X} {h : off.toNat + n ≤ bs.size} : (uwrite bs off x h).size = bs.size := by
   rw [uwrite_eq, size_write]
+
+/-! ### `USize` offsets at run time
+
+The logic has no bound on `ByteArray.size`, so `USize` offset arithmetic (`off + c`, `i * n`)
+cannot be proved not to wrap. At run time it cannot wrap: a byte array has fewer than
+`USize.size` bytes, and every offset below is at most its size. As in core's `Array.forIn'Unsafe`,
+the `USize` arithmetic therefore lives in `unsafe` implementations (`implemented_by`, with
+`lcProof` for the bounds), and the logical definitions use `Nat` offsets. -/
+
+/-- `uread` at byte offset `i * n`, computed in `USize`. -/
+@[inline] unsafe def ureadElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
+    (_h : i.toNat * n + n ≤ bs.size) : X :=
+  uread bs (i * n.toUSize) lcProof
+
+/-- Element `i`: the `n` bytes at `i * n`. -/
+@[implemented_by ureadElemImpl] def ureadElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
+    (i : USize) (h : i.toNat * n + n ≤ bs.size) : X :=
+  read bs (i.toNat * n) h
+
+/-- `uwrite` at byte offset `i * n`, computed in `USize`. -/
+@[inline] unsafe def uwriteElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
+    (x : X) (_h : i.toNat * n + n ≤ bs.size) : ByteArray :=
+  uwrite bs (i * n.toUSize) x lcProof
+
+/-- Write element `i`: the `n` bytes at `i * n`. -/
+@[implemented_by uwriteElemImpl] def uwriteElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray)
+    (i : USize) (x : X) (h : i.toNat * n + n ≤ bs.size) : ByteArray :=
+  write bs (i.toNat * n) x h
+
+theorem ureadElem_eq {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : USize}
+    {h : i.toNat * n + n ≤ bs.size} : ureadElem (X := X) bs i h = read bs (i.toNat * n) h :=
+  rfl
+
+theorem uwriteElem_eq {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : USize} {x : X}
+    {h : i.toNat * n + n ≤ bs.size} : uwriteElem bs i x h = write bs (i.toNat * n) x h :=
+  rfl
+
+@[simp] theorem size_uwriteElem {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : USize}
+    {x : X} {h : i.toNat * n + n ≤ bs.size} : (uwriteElem bs i x h).size = bs.size :=
+  size_write
 
 /-- Size in bytes of an element of `X`. -/
 abbrev byteSize (X : Type) {n : Nat} [ByteRepr X n] : Nat := n
@@ -103,7 +147,18 @@ end Laws
 /-! ### Rounding up to a multiple -/
 
 /-- Round `a` up to the next multiple of `b`; `roundUp a 0 = a`. -/
-def roundUp (a b : Nat) : Nat := a + (b - a % b) % b
+@[inline] def roundUp (a b : Nat) : Nat := a + (b - a % b) % b
+
+/-- `roundUp` without `%` (`a % b = a - b * (a / b)`): the compiler folds `+`, `-`, `*`, `/` of
+literals but not `%`, so with this form a layout offset such as `roundUp 8 (alignOf Int8)` is a
+constant in the generated code. -/
+@[inline] def roundUpImpl (a b : Nat) : Nat :=
+  let m := b - (a - b * (a / b))
+  a + (m - b * (m / b))
+
+@[csimp] theorem roundUp_eq_roundUpImpl : @roundUp = @roundUpImpl := by
+  funext a b
+  simp only [roundUp, roundUpImpl, Nat.mod_eq_sub_mul_div]
 
 @[simp] theorem roundUp_zero_right (a : Nat) : roundUp a 0 = a := by
   simp [roundUp]
@@ -150,7 +205,7 @@ instance (k : Nat) : Inhabited (Uninitialized k) := inferInstanceAs (Inhabited U
 instance (k : Nat) : DecidableEq (Uninitialized k) := inferInstanceAs (DecidableEq Unit)
 instance (k : Nat) : Repr (Uninitialized k) := ⟨fun _ _ => "Uninitialized"⟩
 
-instance (k : Nat) : ByteRepr (Uninitialized k) k where
+@[inline] instance (k : Nat) : ByteRepr (Uninitialized k) k where
   align := 1
   read _ _ _ := ()
   write bs _ _ _ := bs
@@ -165,7 +220,7 @@ namespace ByteRepr
 
 /-- Size of the C struct `{ X fst; Y snd; }` with fields of sizes `nX`, `nY` and alignments
 `aX`, `aY`: `snd` sits at `roundUp nX aY` and the total is padded to `max aX aY`. -/
-def prodSize (nX aX nY aY : Nat) : Nat :=
+@[inline] def prodSize (nX aX nY aY : Nat) : Nat :=
   roundUp (roundUp nX aY + nY) (max aX aY)
 
 theorem le_prodSize_fst (nX aX nY aY : Nat) : nX ≤ prodSize nX aX nY aY :=
@@ -181,21 +236,58 @@ instance (nX aX nY aY : Nat) [NeZero nX] : NeZero (prodSize nX aX nY aY) :=
 
 end ByteRepr
 
+namespace ByteRepr
+
+variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
+
+/-- `read` of the pair `{ X fst; Y snd; }` at `off`. -/
+@[inline] def prodRead (bs : ByteArray) (off : Nat)
+    (h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
+  (read bs off (by have := le_prodSize_fst nX (alignOf X) nY (alignOf Y); omega),
+    read bs (off + roundUp nX (alignOf Y))
+      (by have := le_prodSize_snd nX (alignOf X) nY (alignOf Y); omega))
+
+/-- `write` of the pair `{ X fst; Y snd; }` at `off`. -/
+@[inline] def prodWrite (bs : ByteArray) (off : Nat) (x : X × Y)
+    (h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
+  write (write bs off x.1 (by have := le_prodSize_fst nX (alignOf X) nY (alignOf Y); omega))
+    (off + roundUp nX (alignOf Y)) x.2
+    (by have := le_prodSize_snd nX (alignOf X) nY (alignOf Y); simp; omega)
+
+/-- The components' `uread` at `off` and `off + roundUp nX (alignOf Y)`, in `USize`. -/
+@[inline] unsafe def prodUreadImpl (bs : ByteArray) (off : USize)
+    (_h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
+  (uread bs off lcProof, uread bs (off + (roundUp nX (alignOf Y)).toUSize) lcProof)
+
+/-- `uread` of a pair: logically `prodRead` at `off.toNat`. -/
+@[implemented_by prodUreadImpl] def prodUread (bs : ByteArray) (off : USize)
+    (h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
+  prodRead bs off.toNat h
+
+/-- The components' `uwrite` at `off` and `off + roundUp nX (alignOf Y)`, in `USize`. -/
+@[inline] unsafe def prodUwriteImpl (bs : ByteArray) (off : USize) (x : X × Y)
+    (_h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
+  uwrite (uwrite bs off x.1 lcProof) (off + (roundUp nX (alignOf Y)).toUSize) x.2 lcProof
+
+/-- `uwrite` of a pair: logically `prodWrite` at `off.toNat`. -/
+@[implemented_by prodUwriteImpl] def prodUwrite (bs : ByteArray) (off : USize) (x : X × Y)
+    (h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
+  prodWrite bs off.toNat x h
+
+end ByteRepr
+
 open ByteRepr in
 /-- C layout of a pair: `fst` at offset `0`, `snd` at `roundUp nX (alignOf Y)`. Padding is never
-touched. -/
-instance (X Y : Type) {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY] :
+touched. `@[inline]` so that the compiler sees the components' instances and folds the layout
+arithmetic into constants. -/
+@[inline] instance (X Y : Type) {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY] :
     ByteRepr (X × Y) (prodSize nX (alignOf X) nY (alignOf Y)) where
   align := max (alignOf X) (alignOf Y)
-  read bs off h := (ByteRepr.read bs off (by have := le_prodSize_fst nX (alignOf X) nY (alignOf Y); omega),
-    ByteRepr.read bs (off + roundUp nX (alignOf Y))
-      (by have := le_prodSize_snd nX (alignOf X) nY (alignOf Y); omega))
-  write bs off x h :=
-    ByteRepr.write
-      (ByteRepr.write bs off x.1 (by have := le_prodSize_fst nX (alignOf X) nY (alignOf Y); omega))
-      (off + roundUp nX (alignOf Y)) x.2
-      (by have := le_prodSize_snd nX (alignOf X) nY (alignOf Y); simp; omega)
-  size_write := by simp
+  read := prodRead
+  write := prodWrite
+  uread := prodUread
+  uwrite := prodUwrite
+  size_write := by simp [prodWrite]
   read_write := by
     intro bs off x h
     refine Prod.ext ?_ ?_

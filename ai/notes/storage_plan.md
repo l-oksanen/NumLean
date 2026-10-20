@@ -120,9 +120,21 @@ Settled in Phase 1:
 - `Buffer.push`/`pop`/`append` work on the representative cut to whole elements
   (`Bytes.shrink`, in place when exclusive and a no-op when the size is already exact);
   `Bytes.pushZeros` grows in place or into capacity `2 * size + k`, so `push` is amortised `O(1)`.
-- `uread`/`uwrite` are class fields with defaults `read`/`write` at `i.toNat * n`, with the
-  equations `uread_eq`/`uwrite_eq` proved by `rfl` for the defaults. Scalar instances override
-  them with inline C; composites keep the defaults.
+- `uread`/`uwrite` are class fields at a **`USize` byte offset** (owner, 2026-10-20; first they
+  were element-indexed, which left composites on the slow `Nat` path): defaults `read`/`write` at
+  `off.toNat`, equations `uread_eq`/`uwrite_eq` (`rfl` for the defaults). Scalars override them with
+  inline C; products, `Complex64` and `Complex32` compose their components' `uread`/`uwrite` at
+  `off` and `off + roundUp …` (`+ 8`/`+ 4`). The element index lives only in
+  `ByteRepr.ureadElem`/`uwriteElem` (byte offset `i * n`), which `Buffer.uget`/`uset`/`replicate`
+  use; `ureadElem_eq`/`uwriteElem_eq` are `rfl` against `read`/`write` at `i.toNat * n`.
+- `USize` offset arithmetic (`off + c`, `i * n`) cannot be proved not to wrap, since the logic
+  has no bound on `ByteArray.size`. As in core's `Array.forIn'Unsafe` it lives in `unsafe`
+  `implemented_by` bodies with `lcProof` (sound at run time: arrays are smaller than `USize.size`);
+  the logical definitions use `Nat` offsets. No axioms in the logic.
+- Everything on the access path is `@[inline]`: all `ByteRepr` instances (incl. products),
+  `roundUp`, `prodSize`. `roundUp` has a `@[csimp]` form without `%` (`roundUpImpl`), because the
+  compiler's constant folder handles `+ - * /` of literals but not `%`; with it, layout offsets are
+  literals in the C.
 - `n = 0` is allowed in `ByteRepr`; `Buffer` requires `[NeZero n]`. `prodSize` is a plain def with
   `instance [NeZero nX] : NeZero (prodSize nX aX nY aY)`.
 - Products are C structs: `fst` at `0`, `snd` at `roundUp nX (alignOf Y)`, alignment
@@ -133,7 +145,7 @@ Settled in Phase 1:
   and is a `lean_lib ... where precompileModules := true` (a precompiled module may not import a
   `NumLean` module: Lake cycle through `NumLean:shared`). Its `___boxed` wrappers are what the
   interpreter calls in `#eval`/`#guard`. Per `T` in `UInt16/32/64`, `Float32`, `Float` there are
-  `readT`/`writeT` (byte offset `Nat`, `lean_unbox`) and `ureadT`/`uwriteT` (`USize` element index),
+  `readT`/`writeT` (byte offset `Nat`, `lean_unbox`) and `ureadT`/`uwriteT` (`USize` byte offset),
   with logical bodies from the little-endian codec `readLE`/`writeLE`, so `uread_eq`/`uwrite_eq` are
   `rfl`; `size_writeT`/`size_uwriteT` are proved. `UInt8` uses core's `ByteArray` access; `Int*`
   reuse the unsigned functions.
@@ -146,7 +158,7 @@ Settled in Phase 1:
 - Instances: `UInt8/16/32/64`, `Int8/16/32/64` (through the unsigned ones), `Float`, `Float32` (all
   with `align` = size), `Complex64` (16 bytes, align 8: `re` at `off`, `im` at `off + 8`) and
   `Complex32` (8 bytes, align 4), in `Data/ByteRepr/Scalars.lean` (aggregator `Data/ByteRepr.lean`).
-  Complex types keep the default `uread`/`uwrite`; `Int*` override them through the unsigned ones.
+  `Int*` override `uread`/`uwrite` through the unsigned ones.
 - Native helpers in `Data/ByteRepr/Native.lean` (laws in `Lemmas.lean`): `Bytes.zeros`,
   `Bytes.shrink` (logically `extract 0 m`), `Bytes.pushZeros` (logically `bs ++ zeros k`), all
   `@[extern c inline]` and exclusive-aware.
@@ -167,6 +179,14 @@ Settled in Phase 1:
   `push` must take its offset from the original `bs.size` (computing `t.size` after `pushZeros`
   forces an `inc_ref` and a copy). Methodology for later phases: compile a scratch file with
   `lake env lean -c` and read the C.
+- Rechecked 2026-10-20 after the byte-offset change, element loops on `Buffer Float`,
+  `Buffer Complex64`, `Buffer Complex32`, `Buffer (Float × Int8)`, `Buffer (Int8 × Int16 × Int32)`:
+  offsets are `USize` shifts/multiplies by literals (`i << 4`, `i * 12`) plus literal field
+  offsets (`+ 8`; `+ 4`, `+ 8` for the triple), reads and writes are the inline memcpys
+  (`lean_byte_array_uget/uset` for one-byte fields), no `lean_nat_*`, no boxing, no closures
+  (`lean_apply_*`), no `Prod`/`Complex` allocation. Before the `@[inline]` instances and the
+  `roundUp` `csimp`, products went through `lean_apply_3` on the instance structure with boxed
+  results and per-element `Nat` layout arithmetic.
 - Tests are in `Tests/ByteRepr.lean` and `Tests/Buffer.lean` (both imported by `Tests.lean`); test-only
   `Inhabited Complex64/Complex32` instances are `local instance`.
 
@@ -198,6 +218,12 @@ of the Buffer loops is a `goto` loop with `lean_usize_dec_lt`, the inline `__bui
 (`lean_sarray_cptr(xs) + i * 8`), `lean_float_add`/`lean_float_mul` and, in axpy, the inline
 `lean_is_exclusive` check plus memcpy write; no calls, allocations, closures or `lean_nat_*` per
 element.
+
+Real axpy on `Buffer Complex64` (2026-10-20) against the same loop on a `FloatArray` with `re, im`
+interleaved (the `Complex64Vector` layout), two runs while other workflow builds were running:
+`n = 2048` × 20000: 88/90 ms (Buffer) vs 87/93 ms (FloatArray); `n = 5·10^6` × 10: 152/147 ms vs
+157/149 ms. Equal within noise; `Float` numbers unchanged by the byte-offset change (axpy 4096:
+81/88 vs 82/80 ms; 10^7: 161/170 vs 160/172 ms).
 
 ## Phase 2: Storage switch: `ArrayType`, `Tensor`, algebra and kernels on `Buffer`, removal
 

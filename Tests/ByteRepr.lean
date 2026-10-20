@@ -45,9 +45,12 @@ example (bs : ByteArray) (x : Uninitialized 3 × Uninitialized 8)
   ByteRepr.read_write
 
 -- the `USize` fast paths agree with `read`/`write`
-example (bs : ByteArray) (i : USize) (h : i.toNat * 3 + 3 ≤ bs.size) :
-    ByteRepr.uread (X := Uninitialized 3) bs i h = ByteRepr.read bs (i.toNat * 3) h :=
+example (bs : ByteArray) (off : USize) (h : off.toNat + 3 ≤ bs.size) :
+    ByteRepr.uread (X := Uninitialized 3) bs off h = ByteRepr.read bs off.toNat h :=
   ByteRepr.uread_eq
+example (bs : ByteArray) (i : USize) (h : i.toNat * 3 + 3 ≤ bs.size) :
+    ByteRepr.ureadElem (X := Uninitialized 3) bs i h = ByteRepr.read bs (i.toNat * 3) h :=
+  ByteRepr.ureadElem_eq
 
 /-! ### Native scalar access (`NumLean/Data/ByteRepr/Native.lean`)
 
@@ -68,10 +71,10 @@ def rtUInt16 (bs : ByteArray) (off : Nat) (x : UInt16) : Option UInt16 :=
     some (readUInt16 (writeUInt16 bs off x h) off (by simpa using h))
   else none
 
-/-- Same through the element-indexed functions at index `i`. -/
-def urtUInt16 (bs : ByteArray) (i : USize) (x : UInt16) : Option UInt16 :=
-  if h : i.toNat * 2 + 2 ≤ bs.size then
-    some (ureadUInt16 (uwriteUInt16 bs i x h) i (by simpa using h))
+/-- Same through the `USize`-offset functions at byte offset `off`. -/
+def urtUInt16 (bs : ByteArray) (off : USize) (x : UInt16) : Option UInt16 :=
+  if h : off.toNat + 2 ≤ bs.size then
+    some (ureadUInt16 (uwriteUInt16 bs off x h) off (by simpa using h))
   else none
 
 /-- The native read agrees with the logical codec. -/
@@ -92,10 +95,10 @@ def rtUInt32 (bs : ByteArray) (off : Nat) (x : UInt32) : Option UInt32 :=
     some (readUInt32 (writeUInt32 bs off x h) off (by simpa using h))
   else none
 
-/-- Same through the element-indexed functions at index `i`. -/
-def urtUInt32 (bs : ByteArray) (i : USize) (x : UInt32) : Option UInt32 :=
-  if h : i.toNat * 4 + 4 ≤ bs.size then
-    some (ureadUInt32 (uwriteUInt32 bs i x h) i (by simpa using h))
+/-- Same through the `USize`-offset functions at byte offset `off`. -/
+def urtUInt32 (bs : ByteArray) (off : USize) (x : UInt32) : Option UInt32 :=
+  if h : off.toNat + 4 ≤ bs.size then
+    some (ureadUInt32 (uwriteUInt32 bs off x h) off (by simpa using h))
   else none
 
 /-- The native read agrees with the logical codec. -/
@@ -116,10 +119,10 @@ def rtUInt64 (bs : ByteArray) (off : Nat) (x : UInt64) : Option UInt64 :=
     some (readUInt64 (writeUInt64 bs off x h) off (by simpa using h))
   else none
 
-/-- Same through the element-indexed functions at index `i`. -/
-def urtUInt64 (bs : ByteArray) (i : USize) (x : UInt64) : Option UInt64 :=
-  if h : i.toNat * 8 + 8 ≤ bs.size then
-    some (ureadUInt64 (uwriteUInt64 bs i x h) i (by simpa using h))
+/-- Same through the `USize`-offset functions at byte offset `off`. -/
+def urtUInt64 (bs : ByteArray) (off : USize) (x : UInt64) : Option UInt64 :=
+  if h : off.toNat + 8 ≤ bs.size then
+    some (ureadUInt64 (uwriteUInt64 bs off x h) off (by simpa using h))
   else none
 
 /-- The native read agrees with the logical codec. -/
@@ -140,10 +143,10 @@ def rtFloat32 (bs : ByteArray) (off : Nat) (x : Float32) : Option UInt32 :=
     some ((readFloat32 (writeFloat32 bs off x h) off (by simpa using h)).toBits)
   else none
 
-/-- Same through the element-indexed functions at index `i`. -/
-def urtFloat32 (bs : ByteArray) (i : USize) (x : Float32) : Option UInt32 :=
-  if h : i.toNat * 4 + 4 ≤ bs.size then
-    some ((ureadFloat32 (uwriteFloat32 bs i x h) i (by simpa using h)).toBits)
+/-- Same through the `USize`-offset functions at byte offset `off`. -/
+def urtFloat32 (bs : ByteArray) (off : USize) (x : Float32) : Option UInt32 :=
+  if h : off.toNat + 4 ≤ bs.size then
+    some ((ureadFloat32 (uwriteFloat32 bs off x h) off (by simpa using h)).toBits)
   else none
 
 /-- The native read agrees with the logical codec. -/
@@ -164,10 +167,10 @@ def rtFloat (bs : ByteArray) (off : Nat) (x : Float) : Option UInt64 :=
     some ((readFloat (writeFloat bs off x h) off (by simpa using h)).toBits)
   else none
 
-/-- Same through the element-indexed functions at index `i`. -/
-def urtFloat (bs : ByteArray) (i : USize) (x : Float) : Option UInt64 :=
-  if h : i.toNat * 8 + 8 ≤ bs.size then
-    some ((ureadFloat (uwriteFloat bs i x h) i (by simpa using h)).toBits)
+/-- Same through the `USize`-offset functions at byte offset `off`. -/
+def urtFloat (bs : ByteArray) (off : USize) (x : Float) : Option UInt64 :=
+  if h : off.toNat + 8 ≤ bs.size then
+    some ((ureadFloat (uwriteFloat bs off x h) off (by simpa using h)).toBits)
   else none
 
 /-- The native read agrees with the logical codec. -/
@@ -234,13 +237,15 @@ def agreeWriteFloat (bs : ByteArray) (off : Nat) (x : Float) : Bool :=
 #guard (writeUInt64 ⟨Array.replicate 8 0⟩ 0 0x0807060504030201 (by decide)).data
   == #[1, 2, 3, 4, 5, 6, 7, 8]
 
--- `uread` after `uwrite` at two element indices
+-- `ureadElem` after `uwriteElem` at two element indices (byte offsets `4 * i`, `4 * j`)
 def uTwo (bs : ByteArray) (i j : USize) : Option (UInt32 × UInt32) :=
   if h : i.toNat * 4 + 4 ≤ bs.size ∧ j.toNat * 4 + 4 ≤ bs.size then
-    let b := uwriteUInt32 (uwriteUInt32 bs i 7 h.1) j 9 (by rw [size_uwriteUInt32]; exact h.2)
+    let b := ByteRepr.uwriteElem (ByteRepr.uwriteElem bs i (7 : UInt32) h.1) j (9 : UInt32)
+      (by rw [ByteRepr.size_uwriteElem]; exact h.2)
     have hb : b.size = bs.size := by
-      simp only [b, size_uwriteUInt32]
-    some (ureadUInt32 b i (by rw [hb]; exact h.1), ureadUInt32 b j (by rw [hb]; exact h.2))
+      simp only [b, ByteRepr.size_uwriteElem]
+    some (ByteRepr.ureadElem (X := UInt32) b i (by rw [hb]; exact h.1),
+      ByteRepr.ureadElem (X := UInt32) b j (by rw [hb]; exact h.2))
   else none
 
 #guard uTwo zeros 1 2 == some (7, 9)
@@ -251,7 +256,7 @@ def uTwo (bs : ByteArray) (i j : USize) : Option (UInt32 × UInt32) :=
 def cowTest (bs : ByteArray) : Option (Bool × Bool × Bool) :=
   if h : 3 + 4 ≤ bs.size then
     let b := writeUInt32 bs 3 0xDEADBEEF h
-    if h' : (0 : USize).toNat * 8 + 8 ≤ bs.size then
+    if h' : (0 : USize).toNat + 8 ≤ bs.size then
       let c := uwriteUInt64 bs 0 0x0102030405060708 h'
       some (bs.data == zeros.data, b.data != bs.data, c.data != bs.data)
     else none
@@ -278,11 +283,18 @@ def rtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (off : Nat) (x 
     some (ByteRepr.read (ByteRepr.write bs off x h) off (by simpa using h))
   else none
 
-/-- Same through the element-indexed `uwrite`/`uread`. -/
-def urtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize) (x : X) :
+/-- Same through the `USize`-offset `uwrite`/`uread` at byte offset `off`. -/
+def urtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (off : USize) (x : X) :
+    Option X :=
+  if h : off.toNat + n ≤ bs.size then
+    some (ByteRepr.uread (ByteRepr.uwrite bs off x h) off (by simpa using h))
+  else none
+
+/-- Same through the element-indexed `uwriteElem`/`ureadElem` at element `i`. -/
+def urtElem {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize) (x : X) :
     Option X :=
   if h : i.toNat * n + n ≤ bs.size then
-    some (ByteRepr.uread (ByteRepr.uwrite bs i x h) i (by simpa [ByteRepr.uwrite_eq] using h))
+    some (ByteRepr.ureadElem (ByteRepr.uwriteElem bs i x h) i (by simpa using h))
   else none
 
 #guard rtClass zeros 3 (0xAB : UInt8) == some 0xAB
@@ -314,7 +326,12 @@ def urtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize) (x
 #guard urtClass zeros 3 (-7 : Int64) == some (-7)
 #guard urtClass zeros 3 (2.5 : Float) == some 2.5
 #guard urtClass zeros 3 (-2.5 : Float32) == some (-2.5)
-#guard urtClass zeros 4 (-2 : Int64) == none
+#guard urtClass zeros 25 (-2 : Int64) == none
+#guard urtClass zeros 24 (-2 : Int64) == some (-2)
+-- element-indexed: element `i` at byte `i * n`
+#guard urtElem zeros 3 (-7 : Int64) == some (-7)
+#guard urtElem zeros 4 (-2 : Int64) == none
+#guard urtElem zeros 7 (0xDEADBEEF : UInt32) == some 0xDEADBEEF
 
 -- complex numbers
 #guard (rtClass zeros 3 (Complex64.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
@@ -325,6 +342,15 @@ def urtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize) (x
   == some (1.5, -2.5)
 #guard (urtClass zeros 2 (Complex32.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
   == some (1.5, -2.5)
+#guard (urtElem zeros 1 (Complex64.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
+  == some (1.5, -2.5)
+#guard (urtElem zeros 3 (Complex32.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
+  == some (1.5, -2.5)
+#guard (urtElem zeros 2 (Complex64.mk 1.5 (-2.5))).isNone
+-- the fast path writes the same bytes as `write` (re at `off`, im at `off + 8`)
+#guard (if h : (3 : USize).toNat + 16 ≤ zeros.size then
+    (ByteRepr.uwrite zeros 3 (Complex64.mk 1.5 (-2.5)) h).data ==
+      (ByteRepr.write zeros 3 (Complex64.mk 1.5 (-2.5)) (by decide)).data else false)
 #guard (rtClass zeros 3 (Complex64.mk (-0.0) (1.0 / 0.0))).map (fun z => (z.re.toBits, z.im.toBits))
   == some (0x8000000000000000, 0x7FF0000000000000)
 -- the complex layout is `re`, `im` side by side, little endian
@@ -337,6 +363,15 @@ def urtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize) (x
 #guard rtClass zeros 3 ((1.5 : Float32), (-100 : Int8)) == some (1.5, -100)
 #guard rtClass zeros 3 ((7 : Int8), (-300 : Int16), (-70000 : Int32)) == some (7, -300, -70000)
 #guard urtClass zeros 1 ((1.5 : Float), (-100 : Int8)) == some (1.5, -100)
+#guard urtClass zeros 5 ((7 : Int8), (-300 : Int16), (-70000 : Int32)) == some (7, -300, -70000)
+#guard urtElem zeros 1 ((1.5 : Float), (-100 : Int8)) == some (1.5, -100)
+#guard urtElem zeros 1 ((7 : Int8), (-300 : Int16), (-70000 : Int32)) == some (7, -300, -70000)
+#guard urtElem zeros 2 ((7 : Int8), (-300 : Int16), (-70000 : Int32)) == none
+#guard urtElem zeros 2 ((1.5 : Float), (-100 : Int8)) == none
+-- the fast path writes the same bytes as `write`, padding untouched
+#guard (if h : (16 : USize).toNat + 16 ≤ zeros.size then
+    (ByteRepr.uwrite zeros 16 ((1.5 : Float), (-1 : Int8)) h).data ==
+      (ByteRepr.write zeros 16 ((1.5 : Float), (-1 : Int8)) (by decide)).data else false)
 -- the padding of `Float × Int8` is untouched: the array is zero outside the written bytes
 #guard (ByteRepr.write zeros 0 ((1.5 : Float), (-1 : Int8)) (by decide : 0 + 16 ≤ zeros.size)).data.extract 8 16
   == #[0xFF, 0, 0, 0, 0, 0, 0, 0]

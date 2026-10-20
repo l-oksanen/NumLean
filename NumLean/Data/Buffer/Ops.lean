@@ -5,7 +5,7 @@ public import NumLean.Data.Buffer.Basic
 /-!
 # `Buffer K`: updates and size-changing operations
 
-`set`, `uset` and `swap` write through `ByteRepr.write`/`ByteRepr.uwrite`. At run time the write is
+`set`, `uset` and `swap` write through `ByteRepr.write`/`ByteRepr.uwriteElem`. At run time the write is
 in place when the buffer is exclusive and copies the bytes otherwise. Respect of `Buffer.Rel`
 follows from `size_write`, `read_write`, the frame law and `read_congr` of the class.
 
@@ -61,9 +61,9 @@ protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteAr
 /-- Replace element `i` by `x`, with a `USize` index. -/
 @[inline] def uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) : Buffer K :=
   liftIdx (ι := USize × K) (fun p => p.1.toNat)
-    (fun bs p h => ofByteArray (uwrite bs p.1 p.2 (mul_add_le_of_lt_div h)))
+    (fun bs p h => ofByteArray (uwriteElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
     (fun _ _ hab p _ _ => Quot.sound (by
-      simp only [uwrite_eq]
+      simp only [uwriteElem_eq]
       exact rel_write hab p.1.toNat p.2 _ _)) xs (i, x) h
 
 theorem set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
@@ -75,7 +75,7 @@ theorem set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
 theorem uset_ofByteArray (bs : ByteArray) (i : USize) (x : K)
     (h : i.toNat < (ofByteArray bs : Buffer K).size) :
     (ofByteArray bs : Buffer K).uset i x h =
-      ofByteArray (uwrite bs i x (mul_add_le_of_lt_div h)) :=
+      ofByteArray (uwriteElem bs i x (mul_add_le_of_lt_div h)) :=
   rfl
 
 /-- Exchange elements `i` and `j`: both are read, then both are written. -/
@@ -103,7 +103,7 @@ theorem uset_ofByteArray (bs : ByteArray) (i : USize) (x : K)
 theorem uset_eq_set (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) :
     xs.uset i x h = xs.set i.toNat x h := by
   induction xs using Buffer.ind with | _ bs => ?_
-  exact congrArg ofByteArray uwrite_eq
+  exact congrArg ofByteArray uwriteElem_eq
 
 @[simp] theorem get_set_eq (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size)
     (h' : i < (xs.set i x h).size) : (xs.set i x h).get i h' = x := by
@@ -316,7 +316,7 @@ def replicate.loop (m : USize) (x : K) (i : USize) (bs : ByteArray)
     (hs : bs.size = m.toNat * n) : ByteArray :=
   if hi : i < m then
     have hi' : i.toNat < m.toNat := USize.lt_iff_toNat_lt.mp hi
-    loop m x (i + 1) (uwrite bs i x (hs ▸ mul_add_le_mul n hi')) (by rw [size_uwrite]; exact hs)
+    loop m x (i + 1) (uwriteElem bs i x (hs ▸ mul_add_le_mul n hi')) (by rw [size_uwriteElem]; exact hs)
   else
     bs
 termination_by m.toNat - i.toNat
@@ -324,7 +324,7 @@ decreasing_by
   have := toNat_add_one_of_lt hi
   omega
 
-/-- `m` copies of `x`: `m * n` zeroed bytes and a `uwrite` loop. The `ofArray` branch is only
+/-- `m` copies of `x`: `m * n` zeroed bytes and a `uwriteElem` loop. The `ofArray` branch is only
 taken for `m ≥ USize.size`, which no allocation can hold. -/
 def replicate (m : Nat) (x : K) : Buffer K :=
   if hm : m < USize.size then
@@ -336,7 +336,7 @@ omit [NeZero n] in
 theorem size_replicate_loop (m : USize) (x : K) (i : USize) (bs : ByteArray)
     (hs : bs.size = m.toNat * n) : (replicate.loop m x i bs hs).size = bs.size := by
   fun_induction replicate.loop with
-  | case1 i bs hs hi hi' ih => rw [ih, size_uwrite]
+  | case1 i bs hs hi hi' ih => rw [ih, size_uwriteElem]
   | case2 => rfl
 
 omit [NeZero n] in
@@ -351,7 +351,7 @@ theorem read_replicate_loop (m : USize) (x : K) (i : USize) (bs : ByteArray)
     apply ih
     intro hk' h'
     rw [toNat_add_one_of_lt hi] at hk'
-    simp only [uwrite_eq]
+    simp only [uwriteElem_eq]
     by_cases hki : k = i.toNat
     · subst hki; exact read_write
     · rw [read_write_of_disjoint (W := K) _ _ (mul_add_le_or n hki)]

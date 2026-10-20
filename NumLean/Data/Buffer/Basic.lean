@@ -11,7 +11,8 @@ bytes (beyond the last whole element), padding bytes and non-canonical `NaN` pat
 invisible, so extensionality (`Buffer.ext`) and `ofArray ∘ toArray = id` hold for every `K`.
 
 Quotients are erased at run time, so a `Buffer K` is a `ByteArray`. Element access goes through
-`ByteRepr.read` / `ByteRepr.uread`, which are inline-C memcpys for the scalar types. There is no
+`ByteRepr.read` / `ByteRepr.ureadElem` (`uread` at the `USize` byte offset `i * n`), inline-C memcpys
+for the scalar types and compositions of them for products and complex numbers. There is no
 `Buffer K → ByteArray` in the logic; `Buffer.unsafeToByteArray` is the reinterpreting view.
 
 The spec views are `Buffer.toArray` and `Buffer.ofArray`.
@@ -94,8 +95,8 @@ theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = 
 
 /-- Element `i`, with a `USize` index. -/
 @[inline] def uget (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) : K :=
-  liftIdx USize.toNat (fun bs i h => uread bs i (mul_add_le_of_lt_div h))
-    (fun _ _ hab i ha hb => by simpa only [uread_eq] using hab.2 i.toNat ha hb) xs i h
+  liftIdx USize.toNat (fun bs i h => ureadElem bs i (mul_add_le_of_lt_div h))
+    (fun _ _ hab i ha hb => hab.2 i.toNat ha hb) xs i h
 
 theorem get_ofByteArray (bs : ByteArray) (i : Nat) (h : i < (ofByteArray bs : Buffer K).size) :
     (ofByteArray bs : Buffer K).get i h = read bs (i * n) (mul_add_le_of_lt_div h) :=
@@ -104,7 +105,7 @@ theorem get_ofByteArray (bs : ByteArray) (i : Nat) (h : i < (ofByteArray bs : Bu
 @[simp] theorem uget_eq_get (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) :
     xs.uget i h = xs.get i.toNat h := by
   induction xs using Quot.ind
-  exact uread_eq
+  exact ureadElem_eq
 
 /-- The elements as an `Array`: the spec view. -/
 def toArray (xs : Buffer K) : Array K :=

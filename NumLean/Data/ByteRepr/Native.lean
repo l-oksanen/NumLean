@@ -9,10 +9,10 @@ Typed, unaligned element access to a `ByteArray` for `UInt16/32/64`, `Float32` a
 `@[extern c inline]` memcpys at a computed offset (no function call, no boxing). `UInt8` needs
 nothing: core's `ByteArray.get/set/uget/uset` are the fast path.
 
-For each `T` there are four functions: `readT`/`writeT` at a byte offset (a `Nat`), and
-`ureadT`/`uwriteT` at an element index (a `USize`, byte offset `i * k`). The logical bodies are the
-little-endian codec `readLE`/`writeLE`; the `U` variants are defined through the offset ones, so
-`ByteRepr.uread_eq`/`uwrite_eq` hold by `rfl`.
+For each `T` there are four functions: `readT`/`writeT` at a `Nat` byte offset, and
+`ureadT`/`uwriteT` at a `USize` byte offset (no boxing, no `Nat` arithmetic). The logical bodies
+are the little-endian codec `readLE`/`writeLE`; the `U` variants are defined through the `Nat`
+ones at `off.toNat`, so `ByteRepr.uread_eq`/`uwrite_eq` hold by `rfl`.
 
 * Little endian is the native byte order on every supported platform, so the memcpy and the
   logical codec agree.
@@ -82,14 +82,14 @@ def readUInt16 (bs : @& ByteArray) (off : @& Nat) (h : off + 2 ≤ bs.size) : UI
 def writeUInt16 (bs : ByteArray) (off : @& Nat) (x : UInt16) (h : off + 2 ≤ bs.size) : ByteArray :=
   writeLE bs off 2 (x.toNat) h
 
-@[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2) * 2, 2); v_; })"]
-def ureadUInt16 (bs : @& ByteArray) (i : USize) (h : i.toNat * 2 + 2 ≤ bs.size) : UInt16 :=
-  readUInt16 bs (i.toNat * 2) h
+@[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 2); v_; })"]
+def ureadUInt16 (bs : @& ByteArray) (off : USize) (h : off.toNat + 2 ≤ bs.size) : UInt16 :=
+  readUInt16 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t i_ = (#2); uint16_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + i_ * 2, &v_, 2); b_; })"]
-def uwriteUInt16 (bs : ByteArray) (i : USize) (x : UInt16) (h : i.toNat * 2 + 2 ≤ bs.size) :
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint16_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 2); b_; })"]
+def uwriteUInt16 (bs : ByteArray) (off : USize) (x : UInt16) (h : off.toNat + 2 ≤ bs.size) :
     ByteArray :=
-  writeUInt16 bs (i.toNat * 2) x h
+  writeUInt16 bs off.toNat x h
 
 /-! ### `UInt32` -/
 
@@ -101,14 +101,14 @@ def readUInt32 (bs : @& ByteArray) (off : @& Nat) (h : off + 4 ≤ bs.size) : UI
 def writeUInt32 (bs : ByteArray) (off : @& Nat) (x : UInt32) (h : off + 4 ≤ bs.size) : ByteArray :=
   writeLE bs off 4 (x.toNat) h
 
-@[extern c inline "({ uint32_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2) * 4, 4); v_; })"]
-def ureadUInt32 (bs : @& ByteArray) (i : USize) (h : i.toNat * 4 + 4 ≤ bs.size) : UInt32 :=
-  readUInt32 bs (i.toNat * 4) h
+@[extern c inline "({ uint32_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 4); v_; })"]
+def ureadUInt32 (bs : @& ByteArray) (off : USize) (h : off.toNat + 4 ≤ bs.size) : UInt32 :=
+  readUInt32 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t i_ = (#2); uint32_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + i_ * 4, &v_, 4); b_; })"]
-def uwriteUInt32 (bs : ByteArray) (i : USize) (x : UInt32) (h : i.toNat * 4 + 4 ≤ bs.size) :
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint32_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
+def uwriteUInt32 (bs : ByteArray) (off : USize) (x : UInt32) (h : off.toNat + 4 ≤ bs.size) :
     ByteArray :=
-  writeUInt32 bs (i.toNat * 4) x h
+  writeUInt32 bs off.toNat x h
 
 /-! ### `UInt64` -/
 
@@ -120,14 +120,14 @@ def readUInt64 (bs : @& ByteArray) (off : @& Nat) (h : off + 8 ≤ bs.size) : UI
 def writeUInt64 (bs : ByteArray) (off : @& Nat) (x : UInt64) (h : off + 8 ≤ bs.size) : ByteArray :=
   writeLE bs off 8 (x.toNat) h
 
-@[extern c inline "({ uint64_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2) * 8, 8); v_; })"]
-def ureadUInt64 (bs : @& ByteArray) (i : USize) (h : i.toNat * 8 + 8 ≤ bs.size) : UInt64 :=
-  readUInt64 bs (i.toNat * 8) h
+@[extern c inline "({ uint64_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 8); v_; })"]
+def ureadUInt64 (bs : @& ByteArray) (off : USize) (h : off.toNat + 8 ≤ bs.size) : UInt64 :=
+  readUInt64 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t i_ = (#2); uint64_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + i_ * 8, &v_, 8); b_; })"]
-def uwriteUInt64 (bs : ByteArray) (i : USize) (x : UInt64) (h : i.toNat * 8 + 8 ≤ bs.size) :
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint64_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
+def uwriteUInt64 (bs : ByteArray) (off : USize) (x : UInt64) (h : off.toNat + 8 ≤ bs.size) :
     ByteArray :=
-  writeUInt64 bs (i.toNat * 8) x h
+  writeUInt64 bs off.toNat x h
 
 /-! ### `Float32` -/
 
@@ -139,14 +139,14 @@ def readFloat32 (bs : @& ByteArray) (off : @& Nat) (h : off + 4 ≤ bs.size) : F
 def writeFloat32 (bs : ByteArray) (off : @& Nat) (x : Float32) (h : off + 4 ≤ bs.size) : ByteArray :=
   writeLE bs off 4 (x.toBits.toNat) h
 
-@[extern c inline "({ float v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2) * 4, 4); v_; })"]
-def ureadFloat32 (bs : @& ByteArray) (i : USize) (h : i.toNat * 4 + 4 ≤ bs.size) : Float32 :=
-  readFloat32 bs (i.toNat * 4) h
+@[extern c inline "({ float v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 4); v_; })"]
+def ureadFloat32 (bs : @& ByteArray) (off : USize) (h : off.toNat + 4 ≤ bs.size) : Float32 :=
+  readFloat32 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t i_ = (#2); float v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + i_ * 4, &v_, 4); b_; })"]
-def uwriteFloat32 (bs : ByteArray) (i : USize) (x : Float32) (h : i.toNat * 4 + 4 ≤ bs.size) :
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); float v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
+def uwriteFloat32 (bs : ByteArray) (off : USize) (x : Float32) (h : off.toNat + 4 ≤ bs.size) :
     ByteArray :=
-  writeFloat32 bs (i.toNat * 4) x h
+  writeFloat32 bs off.toNat x h
 
 /-! ### `Float` -/
 
@@ -158,14 +158,14 @@ def readFloat (bs : @& ByteArray) (off : @& Nat) (h : off + 8 ≤ bs.size) : Flo
 def writeFloat (bs : ByteArray) (off : @& Nat) (x : Float) (h : off + 8 ≤ bs.size) : ByteArray :=
   writeLE bs off 8 (x.toBits.toNat) h
 
-@[extern c inline "({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2) * 8, 8); v_; })"]
-def ureadFloat (bs : @& ByteArray) (i : USize) (h : i.toNat * 8 + 8 ≤ bs.size) : Float :=
-  readFloat bs (i.toNat * 8) h
+@[extern c inline "({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 8); v_; })"]
+def ureadFloat (bs : @& ByteArray) (off : USize) (h : off.toNat + 8 ≤ bs.size) : Float :=
+  readFloat bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t i_ = (#2); double v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + i_ * 8, &v_, 8); b_; })"]
-def uwriteFloat (bs : ByteArray) (i : USize) (x : Float) (h : i.toNat * 8 + 8 ≤ bs.size) :
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); double v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
+def uwriteFloat (bs : ByteArray) (off : USize) (x : Float) (h : off.toNat + 8 ≤ bs.size) :
     ByteArray :=
-  writeFloat bs (i.toNat * 8) x h
+  writeFloat bs off.toNat x h
 
 /-! ### Writes preserve the size -/
 
@@ -173,40 +173,40 @@ def uwriteFloat (bs : ByteArray) (i : USize) (x : Float) (h : i.toNat * 8 + 8 �
     (writeUInt16 bs off x h).size = bs.size :=
   size_writeLE ..
 
-@[simp] theorem size_uwriteUInt16 (bs : ByteArray) (i : USize) (x : UInt16)
-    (h : i.toNat * 2 + 2 ≤ bs.size) : (uwriteUInt16 bs i x h).size = bs.size :=
+@[simp] theorem size_uwriteUInt16 (bs : ByteArray) (off : USize) (x : UInt16)
+    (h : off.toNat + 2 ≤ bs.size) : (uwriteUInt16 bs off x h).size = bs.size :=
   size_writeUInt16 ..
 
 @[simp] theorem size_writeUInt32 (bs : ByteArray) (off : Nat) (x : UInt32) (h : off + 4 ≤ bs.size) :
     (writeUInt32 bs off x h).size = bs.size :=
   size_writeLE ..
 
-@[simp] theorem size_uwriteUInt32 (bs : ByteArray) (i : USize) (x : UInt32)
-    (h : i.toNat * 4 + 4 ≤ bs.size) : (uwriteUInt32 bs i x h).size = bs.size :=
+@[simp] theorem size_uwriteUInt32 (bs : ByteArray) (off : USize) (x : UInt32)
+    (h : off.toNat + 4 ≤ bs.size) : (uwriteUInt32 bs off x h).size = bs.size :=
   size_writeUInt32 ..
 
 @[simp] theorem size_writeUInt64 (bs : ByteArray) (off : Nat) (x : UInt64) (h : off + 8 ≤ bs.size) :
     (writeUInt64 bs off x h).size = bs.size :=
   size_writeLE ..
 
-@[simp] theorem size_uwriteUInt64 (bs : ByteArray) (i : USize) (x : UInt64)
-    (h : i.toNat * 8 + 8 ≤ bs.size) : (uwriteUInt64 bs i x h).size = bs.size :=
+@[simp] theorem size_uwriteUInt64 (bs : ByteArray) (off : USize) (x : UInt64)
+    (h : off.toNat + 8 ≤ bs.size) : (uwriteUInt64 bs off x h).size = bs.size :=
   size_writeUInt64 ..
 
 @[simp] theorem size_writeFloat32 (bs : ByteArray) (off : Nat) (x : Float32) (h : off + 4 ≤ bs.size) :
     (writeFloat32 bs off x h).size = bs.size :=
   size_writeLE ..
 
-@[simp] theorem size_uwriteFloat32 (bs : ByteArray) (i : USize) (x : Float32)
-    (h : i.toNat * 4 + 4 ≤ bs.size) : (uwriteFloat32 bs i x h).size = bs.size :=
+@[simp] theorem size_uwriteFloat32 (bs : ByteArray) (off : USize) (x : Float32)
+    (h : off.toNat + 4 ≤ bs.size) : (uwriteFloat32 bs off x h).size = bs.size :=
   size_writeFloat32 ..
 
 @[simp] theorem size_writeFloat (bs : ByteArray) (off : Nat) (x : Float) (h : off + 8 ≤ bs.size) :
     (writeFloat bs off x h).size = bs.size :=
   size_writeLE ..
 
-@[simp] theorem size_uwriteFloat (bs : ByteArray) (i : USize) (x : Float)
-    (h : i.toNat * 8 + 8 ≤ bs.size) : (uwriteFloat bs i x h).size = bs.size :=
+@[simp] theorem size_uwriteFloat (bs : ByteArray) (off : USize) (x : Float)
+    (h : off.toNat + 8 ≤ bs.size) : (uwriteFloat bs off x h).size = bs.size :=
   size_writeFloat ..
 
 end NumLean.Bytes

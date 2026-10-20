@@ -1,7 +1,11 @@
 import NumLean.Data.Buffer
+import NumLean.Data.ByteRepr.Scalars
 
 /-!
 Element loops on `Buffer Float` against `FloatArray`: sum and axpy `y[i] := a * x[i] + y[i]`.
+Also the real axpy on `Buffer Complex64` against the same loop on a `FloatArray` holding `re, im`
+interleaved (the layout of `Complex64Vector`), which checks the composed `uread`/`uwrite` of
+`Complex64`.
 
 Both storages use the same loop with a `USize` index and `uget`/`uset`; the accumulator and the
 output are exclusive. The data is initialised outside the timed region.
@@ -49,6 +53,41 @@ partial def axpyFA (a : Float) (x : FloatArray) (n : USize) (hx : n.toNat ≤ x.
     axpyFA a x n hx (y.uset i v (by omega)) (by rw [size_uset_floatArray]; exact hy) (i + 1)
   else y
 
+partial def axpyBufC (a : Float) (x : Buffer Complex64) (n : USize) (hx : n.toNat ≤ x.size)
+    (y : Buffer Complex64) (hy : n.toNat ≤ y.size) (i : USize) : Buffer Complex64 :=
+  if h : i < n then
+    have hi := USize.lt_iff_toNat_lt.mp h
+    let u := Buffer.uget x i (by omega)
+    let w := Buffer.uget y i (by omega)
+    axpyBufC a x n hx (Buffer.uset y i ⟨a * u.re + w.re, a * u.im + w.im⟩ (by omega))
+      (by simpa using hy) (i + 1)
+  else y
+
+/-- The same on interleaved floats: `re` at `x[j]`, `im` at `x[j+1]`, `j = 0, 2, 4, …` below `m`
+(the number of floats). -/
+partial def axpyFAC (a : Float) (x : FloatArray) (m : USize) (hx : m.toNat ≤ x.size)
+    (y : FloatArray) (hy : m.toNat ≤ y.size) (j : USize) : FloatArray :=
+  if h : j + 1 < m then
+    have h1 := USize.lt_iff_toNat_lt.mp h
+    if h0 : j < m then
+      have h0 := USize.lt_iff_toNat_lt.mp h0
+      let re := a * x.uget j (by omega) + y.uget j (by omega)
+      let im := a * x.uget (j + 1) (by omega) + y.uget (j + 1) (by omega)
+      let y' := y.uset j re (by omega)
+      have hy' : m.toNat ≤ y'.size := by rw [size_uset_floatArray]; exact hy
+      axpyFAC a x m hx (y'.uset (j + 1) im (by omega)) (by rw [size_uset_floatArray]; exact hy')
+        (j + 2)
+    else y
+  else y
+
+partial def sumBufC (xs : Buffer Complex64) (n : USize) (hn : n.toNat ≤ xs.size) (i : USize)
+    (acc : Float) : Float :=
+  if h : i < n then
+    have hi := USize.lt_iff_toNat_lt.mp h
+    let z := Buffer.uget xs i (by omega)
+    sumBufC xs n hn (i + 1) (acc + z.re + z.im)
+  else acc
+
 /-! ### Data -/
 
 def value (i salt : Nat) : Float := Float.ofNat ((i * 17 + salt * 31 + 13) % 1024) / 1024.0
@@ -63,6 +102,12 @@ def makeFA (n salt : Nat) : FloatArray := Id.run do
   let mut xs := FloatArray.emptyWithCapacity n
   for i in [0:n] do
     xs := xs.push (value i salt)
+  return xs
+
+def makeBufC (n salt : Nat) : Buffer Complex64 := Id.run do
+  let mut xs : Buffer Complex64 := Buffer.emptyWithCapacity n
+  for i in [0:n] do
+    xs := xs.push ⟨value (2 * i) salt, value (2 * i + 1) salt⟩
   return xs
 
 /-! ### Harness -/
@@ -121,6 +166,37 @@ def runSize (n runs : Nat) : IO Unit := do
   let stop ← IO.monoNanosNow
   report s!"axpy   FloatArray n={n}" runs (stop - start) (if h : mu.toNat ≤ z.size then sumFA z mu h 0 0.0 else 0.0)
 
+def runComplex (n runs : Nat) : IO Unit := do
+  let a : Float := 0.5
+  let xb := makeBufC n 1
+  let yb := makeBufC n 2
+  let xf := makeFA (2 * n) 1
+  let yf := makeFA (2 * n) 2
+  let m := min (min xb.size yb.size) (min (xf.size / 2) (yf.size / 2))
+  let mu := m.toUSize
+  have hmu : mu.toNat ≤ m := toUSize_toNat_le m
+  have hxb : mu.toNat ≤ xb.size := Nat.le_trans hmu (by simp only [m]; omega)
+  have hyb : mu.toNat ≤ yb.size := Nat.le_trans hmu (by simp only [m]; omega)
+  let m2 := 2 * m
+  let mu2 := m2.toUSize
+  have hmu2 : mu2.toNat ≤ m2 := toUSize_toNat_le m2
+  have hxf : mu2.toNat ≤ xf.size := Nat.le_trans hmu2 (by simp only [m2, m]; omega)
+  have hyf : mu2.toNat ≤ yf.size := Nat.le_trans hmu2 (by simp only [m2, m]; omega)
+  let mut y := axpyBufC a xb mu hxb yb hyb 0
+  let start ← IO.monoNanosNow
+  for _ in [0:runs] do
+    y := if h : mu.toNat ≤ y.size then axpyBufC a xb mu hxb y h 0 else y
+  let stop ← IO.monoNanosNow
+  report s!"axpyC  Buffer    n={n}" runs (stop - start) (if h : mu.toNat ≤ y.size then sumBufC y mu h 0 0.0 else 0.0)
+  let mut z := axpyFAC a xf mu2 hxf yf hyf 0
+  let start ← IO.monoNanosNow
+  for _ in [0:runs] do
+    z := if h : mu2.toNat ≤ z.size then axpyFAC a xf mu2 hxf z h 0 else z
+  let stop ← IO.monoNanosNow
+  let zs := z.size.toUSize
+  report s!"axpyC  FloatArray n={n}" runs (stop - start)
+    (if h : zs.toNat ≤ z.size then sumFA z zs h 0 0.0 else 0.0)
+
 end Benchmarks.BufferBenchmark
 
 open Benchmarks.BufferBenchmark in
@@ -128,3 +204,5 @@ def main : IO Unit := do
   IO.println s!"{padRight 34 "name"}{padRight 12 "total"}{padRight 18 "per-run"}checksum"
   runSize 4096 20000
   runSize 10000000 10
+  runComplex 2048 20000
+  runComplex 5000000 10
