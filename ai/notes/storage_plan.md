@@ -589,6 +589,22 @@ lemmas. The `TensorRingOps (Vector K) K` / `LawfulTensorRingOps (Vector K) K` in
 `VectorType` import are gone. The instances for `Float`, `Float32`, `Complex64` and the generic
 `ArrayType` one come in later steps.
 
+**Generic `TensorRingOps`** (`NumLean/Data/ArrayType/TensorAlgebra.lean`, step s13).
+`instance (priority := low) instTensorRingOpsOfArrayType {Ks K} [ArrayType Ks K] [HasDefaultFlatRepr K
+Ks] [RingOps K] [Star K] : TensorRingOps Ks K`. **Priority `low`**, so that storage-specific
+instances (the `Complex64` native kernels, the later `Float`/`Float32` ones at default priority) are
+chosen over it. The nine operations are `ArrayType.tensorSum` … `ArrayType.tensorGemm`: the `Vector`
+specifications (`Vector.tensorAxpy`, …) run through `Tensor.toVector`/`Tensor.ofVector`, with the
+refinement equations `ArrayType.tensorSum_eq`, `toVector_tensorAxpy`, `toVector_tensorAxpySelf`,
+`toVector_tensorScal`, `tensorDot_eq`, `toVector_tensorMul`, `toVector_tensorGemv`,
+`toVector_tensorGer`, `toVector_tensorGemm` (each `rfl` or `Tensor.toVector_ofVector`). Only the
+operations that need it take `[Star K]` (`tensorDot`); the accumulator `0` of the reductions is
+evaluated once per call. `instLawfulTensorRingOpsArray : LawfulTensorRingOps (Array K) K` for
+`[HasDefaultFlatRepr K (Array K)] [RingOps K] [Star K]` is the only lawful instance: `Buffer`
+storages have none (checked: `LawfulTensorRingOps (Buffer K) K` does not synthesise, while
+`TensorRingOps (Buffer K) K` does). These are the logical definitions only: as with the
+data-moving ops of s9 each call goes through `Vector`, the `USize` `implemented_by` loops follow.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`

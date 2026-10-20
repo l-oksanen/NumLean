@@ -1,0 +1,194 @@
+module
+
+public import NumLean.Interfaces.TensorAlgebra
+
+/-!
+# `TensorRingOps` for every `ArrayType`
+
+One generic instance serves every storage `Ks` of scalars `K` with `[RingOps K] [Star K]`. The
+operations are the `Vector` specifications of `NumLean/Data/Vector/TensorAlgebra/Core.lean` (the
+`for_all` loops) run through `Tensor.toVector`/`Tensor.ofVector`, so each refinement equation is
+`Tensor.toVector_ofVector`. The reductions `tensorSum` and `tensorDot` are the `Vector`
+reductions on `Tensor.toVector`; the scalar constants `0` of the accumulators are evaluated once
+per call, outside the loops.
+
+The instance has `low` priority so that storage-specific instances (the `Complex64` native
+kernels) take precedence. `LawfulTensorRingOps` is registered only at the specification storage
+`Array K` (`ℝ`, `ℂ`): the float storages `Buffer Float` etc. deliberately have no lawful instance,
+because their run-time loops (next step) add in the order of the `for_all` loop, which differs
+from any reordered mathematical sum.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace ArrayType
+
+open Tensor Interfaces Algebra
+
+variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K]
+
+/-- Sum the entries selected by a layout: `Vector.tensorSum`. -/
+def tensorSum {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
+  Vector.tensorSum xs.toVector xmap
+
+/-- `ys[ymap i] := ys[ymap i] + a * xs[xmap i]`. -/
+def tensorAxpy {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
+    (hymap : ymap.Injective) : Tensor K (Fin m) :=
+  ofVector (Vector.tensorAxpy a xs.toVector xmap ys.toVector ymap hymap)
+
+/-- `data[dstMap i] := data[dstMap i] + a * data[srcMap i]`. -/
+def tensorAxpySelf {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+    (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
+  ofVector (Vector.tensorAxpySelf a data.toVector srcMap dstMap hdst h)
+
+/-- `xs[xmap i] := a * xs[xmap i]`. -/
+def tensorScal {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (hxmap : xmap.Injective) : Tensor K (Fin n) :=
+  ofVector (Vector.tensorScal a xs.toVector xmap hxmap)
+
+/-- The sesquilinear dot product `∑ star xᵢ * yᵢ`: `Vector.tensorDot`. -/
+def tensorDot [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : K :=
+  Vector.tensorDot xs.toVector xmap ys.toVector ymap
+
+/-- `ys[ymap i] := ys[ymap i] * xs[xmap i]`. -/
+def tensorMul {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
+    (hymap : ymap.Injective) : Tensor K (Fin m) :=
+  ofVector (Vector.tensorMul xs.toVector xmap ys.toVector ymap hymap)
+
+/-- `y[ymap i] := alpha * ∑ⱼ A[amap (i, j)] * x[xmap j] + beta * y[ymap i]`. -/
+def tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (alpha beta : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
+    (hymap : ymap.Injective) : Tensor K (Fin yn) :=
+  ofVector (Vector.tensorGemv alpha beta A.toVector amap x.toVector xmap y.toVector ymap hymap)
+
+/-- `A[amap (i, j)] := A[amap (i, j)] + alpha * x[xmap i] * y[ymap j]`. -/
+def tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : K)
+    (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn))
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (hamap : amap.Injective) : Tensor K (Fin an) :=
+  ofVector (Vector.tensorGer alpha x.toVector xmap y.toVector ymap A.toVector amap hamap)
+
+/-- `C[cmap (i, j)] := alpha * ∑ₖ A[amap (i, k)] * B[bmap (k, j)] + beta * C[cmap (i, j)]`. -/
+def tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (alpha beta : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod is ks) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+    (hcmap : cmap.Injective) : Tensor K (Fin cn) :=
+  ofVector (Vector.tensorGemm alpha beta A.toVector amap B.toVector bmap C.toVector cmap hcmap)
+
+/-! ### Refinement equations -/
+
+theorem tensorSum_eq {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
+    tensorSum xs xmap = Vector.tensorSum xs.toVector xmap := rfl
+
+theorem toVector_tensorAxpy {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
+    (tensorAxpy a xs xmap ys ymap hymap).toVector =
+      Vector.tensorAxpy a xs.toVector xmap ys.toVector ymap hymap :=
+  toVector_ofVector _
+
+theorem toVector_tensorAxpySelf {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+    (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) :
+    (tensorAxpySelf a data srcMap dstMap hdst h).toVector =
+      Vector.tensorAxpySelf a data.toVector srcMap dstMap hdst h :=
+  toVector_ofVector _
+
+theorem toVector_tensorScal {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
+    (tensorScal a xs xmap hxmap).toVector = Vector.tensorScal a xs.toVector xmap hxmap :=
+  toVector_ofVector _
+
+theorem tensorDot_eq [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
+    tensorDot xs xmap ys ymap = Vector.tensorDot xs.toVector xmap ys.toVector ymap := rfl
+
+theorem toVector_tensorMul {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
+    (tensorMul xs xmap ys ymap hymap).toVector =
+      Vector.tensorMul xs.toVector xmap ys.toVector ymap hymap :=
+  toVector_ofVector _
+
+theorem toVector_tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (alpha beta : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hymap : ymap.Injective) :
+    (tensorGemv alpha beta A amap x xmap y ymap hymap).toVector =
+      Vector.tensorGemv alpha beta A.toVector amap x.toVector xmap y.toVector ymap hymap :=
+  toVector_ofVector _
+
+theorem toVector_tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : K)
+    (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn))
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an)) (hamap : amap.Injective) :
+    (tensorGer alpha x xmap y ymap A amap hamap).toVector =
+      Vector.tensorGer alpha x.toVector xmap y.toVector ymap A.toVector amap hamap :=
+  toVector_ofVector _
+
+theorem toVector_tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (alpha beta : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod is ks) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn)) (hcmap : cmap.Injective) :
+    (tensorGemm alpha beta A amap B bmap C cmap hcmap).toVector =
+      Vector.tensorGemm alpha beta A.toVector amap B.toVector bmap C.toVector cmap hcmap :=
+  toVector_ofVector _
+
+end ArrayType
+
+open Interfaces Algebra in
+/-- The tensor algebra operations on every storage of scalars. Low priority: storage-specific
+instances (the `Complex64` native kernels) take precedence. -/
+instance (priority := low) instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
+    [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] : TensorRingOps Ks K where
+  tensorSum := ArrayType.tensorSum
+  tensorAxpy := ArrayType.tensorAxpy
+  tensorAxpySelf := ArrayType.tensorAxpySelf
+  tensorScal := ArrayType.tensorScal
+  tensorDot := ArrayType.tensorDot
+  tensorMul := ArrayType.tensorMul
+  tensorGemv := ArrayType.tensorGemv
+  tensorGer := ArrayType.tensorGer
+  tensorGemm := ArrayType.tensorGemm
+
+open Interfaces Algebra in
+/-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no lawful
+instance for `Buffer` storages. -/
+instance instLawfulTensorRingOpsArray {K : Type} [HasDefaultFlatRepr K (Array K)] [RingOps K]
+    [Star K] : LawfulTensorRingOps (Array K) K where
+  tensorSum_eq_vector_tensorSum _ _ := ArrayType.tensorSum_eq ..
+  toVector_tensorAxpy := ArrayType.toVector_tensorAxpy
+  toVector_tensorAxpySelf := ArrayType.toVector_tensorAxpySelf
+  toVector_tensorScal := ArrayType.toVector_tensorScal
+  tensorDot_eq_vector_tensorDot := ArrayType.tensorDot_eq
+  toVector_tensorMul := ArrayType.toVector_tensorMul
+  toVector_tensorGemv := ArrayType.toVector_tensorGemv
+  toVector_tensorGer := ArrayType.toVector_tensorGer
+  toVector_tensorGemm := ArrayType.toVector_tensorGemm
+
+end NumLean
