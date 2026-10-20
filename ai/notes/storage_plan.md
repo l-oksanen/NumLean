@@ -356,10 +356,13 @@ law):
   `swap xs i j hi hj`: `toArray_swap`.
 - `replicate m x`: `toArray_replicate`; `emptyWithCapacity c`: `toArray_emptyWithCapacity` (`= #[]`);
   `ofFn m (f : Fin m → K)`: `toArray_ofFn : toArray (ofFn m f) = Array.ofFn f`.
-- `ofFnBlocks n w (f : Fin n → Fin w → K)`: laws `toArray_ofFnBlocks_size` (size `n * w`) and
-  `getElem_toArray_ofFnBlocks` (element `i * w + j` is `f i j`). Contract: an implementation
-  evaluates `f i` once per block and allocates without a fill. The data field has a default
-  (`ofFn (n * w) (ArrayType.flatten f)`, with `/` and `%`); a default for the two law fields is not
+- `ofFnBlocks n w {α : Type} (f : Fin n → α) (g : α → Fin w → K)` (two-stage, owner decision
+  s4: `α` is a binder of the field in universe 0, no extra class universe): laws
+  `toArray_ofFnBlocks_size` (size `n * w`) and `getElem_toArray_ofFnBlocks` (element `i * w + j`
+  is `g (f i) j`). Contract: an implementation evaluates the block value `f i` once per block and
+  the component extraction `g` once per element, and allocates without a fill (`HasFlatRepr` uses
+  `f` = the element function, `g` = the component extraction). The data field has a default
+  (`ofFn (n * w) (ArrayType.flatten f g)`, with `/` and `%`); a default for the two law fields is not
   possible (the default tactic of a field cannot name the other fields in an instance), so an
   instance that keeps the default proves them with
   `ArrayType.toArray_size_ofFnBlocks_default`/`getElem_toArray_ofFnBlocks_default` from its
@@ -376,6 +379,34 @@ rewriting `toArray xs` inside `(toArray xs)[i]`, which is a dependent rewrite). 
 lemmas, and the `*_eq` reads. The only instance so far is `Array K` (`toArray = ofArray = id`,
 `uget`/`uset` are `Array.uget`/`Array.uset`); `Buffer K` follows. Axioms of the main lemmas:
 `propext`, `Quot.sound` (the `Array` instance and `flatten_block_index` also `Classical.choice`).
+
+**`Buffer.ofFnBlocks m w f g`** (`NumLean/Data/Buffer/InPlace.lean`, step s4): the `Buffer`
+implementation of `ArrayType.ofFnBlocks`, with `ofFnBlocksInPlace (xs : Buffer (Uninitialized n))
+f g (h : xs.size = m * w)` (fills the memory of `xs` when exclusive, like `ofFnInPlace`). The
+logical definition is a verified nested loop over the bytes: `ofFnBlocks.loop` over blocks (`USize`
+block index `i` and first element `k = i * w`, stopping at `k < m * w`, so `w = 0` or `m = 0` never
+enters the loop and `w.toUSize` is only used when `w ≤ m * w`) binds `let x := f i` and calls
+`ofFnBlocks.inner g x`, which writes `g x j` at element `k + j` with `uwriteElem`. Spec fallback
+`ofArray (Array.ofFn (flatten f g))` only for `m * w ≥ USize.size`; `ofFnBlocksBytes_congr`
+justifies the `unsafe` body (`Bytes.unshareUninit`, loop called directly). Laws:
+`size_ofFnBlocks`, `get_ofFnBlocks` (at `i * w + j`, `= g (f i) j`), `toArray_ofFnBlocks`
+(`= Array.ofFn (ArrayType.flatten f g)`), and the same for `ofFnBlocksInPlace`. Axioms: `propext`,
+`Classical.choice`, `Quot.sound`.
+
+C check (owner standard 3; 2026-10-20, `lake env lean --root=… -c` on a scratch file outside the
+repo, `Buffer Float`): `Buffer.ofFnBlocks m 2 (fun i => expensive (s * i.val.toFloat)) fun x j =>
+if j.val = 0 then x else -x` and `Buffer.ofFnBlocks m 3 (fun _ => a) fun x _ => x`. Both loops are
+specialised `goto` loops; the outer one calls the inner one directly once per block. **The block
+value is computed once per block**: `expensive` is called in the outer loop and passed as an
+unboxed `double` to the inner loop (the two-stage signature fixes the per-element evaluation of the
+s4 first attempt, where the compiler eta-expanded `fun i => let s := …; fun j => …`). Per block:
+two `lean_usize_add` (`i + 1`, `k + w`) plus what `f` does (here `lean_usize_to_nat` for
+`i.val`). Per element: `j + 1`, `base + j`, `<< 3` and the inline `memcpy` write (with its
+exclusivity check); no `lean_nat_*`, boxing, `lean_apply_*` or allocation. A body that inspects
+`j.val` adds a scalar `lean_usize_to_nat` and `lean_nat_dec_eq` per element (the `Fin w`
+interface; `fun x _ => x` has none). Setup: two `lean_nat_mul` for the byte count, one
+`lean_usize_of_nat`, the uninitialised allocation and `unshareUninit`. The loops pass the unused
+`Nat` arguments `n` and `w` through (no reference counting per iteration).
 
 ### Phase 2 baseline (before the storage switch)
 

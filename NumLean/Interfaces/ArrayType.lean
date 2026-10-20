@@ -43,12 +43,15 @@ theorem block_index_lt {n w : Nat} (i : Fin n) (j : Fin w) : i.val * w + j.val <
     _ = (i.val + 1) * w := (Nat.succ_mul ..).symm
     _ ≤ n * w := Nat.mul_le_mul_right _ i.2
 
-/-- The flat function of `ofFnBlocks`: element `k` is entry `k % w` of block `k / w`. -/
-def flatten {n w : Nat} {K : Type _} (f : Fin n → Fin w → K) (k : Fin (n * w)) : K :=
-  f ⟨k.val / w, div_lt_of_lt_mul' k.2⟩ ⟨k.val % w, mod_lt_of_lt_mul' k.2⟩
+/-- The flat function of `ofFnBlocks`: element `k` is component `k % w` of the block value
+`f (k / w)`. -/
+def flatten {n w : Nat} {α : Type} {K : Type _} (f : Fin n → α) (g : α → Fin w → K)
+    (k : Fin (n * w)) : K :=
+  g (f ⟨k.val / w, div_lt_of_lt_mul' k.2⟩) ⟨k.val % w, mod_lt_of_lt_mul' k.2⟩
 
-theorem flatten_block_index {n w : Nat} {K : Type _} (f : Fin n → Fin w → K) (i : Fin n) (j : Fin w) :
-    flatten f ⟨i.val * w + j.val, block_index_lt i j⟩ = f i j := by
+theorem flatten_block_index {n w : Nat} {α : Type} {K : Type _} (f : Fin n → α)
+    (g : α → Fin w → K) (i : Fin n) (j : Fin w) :
+    flatten f g ⟨i.val * w + j.val, block_index_lt i j⟩ = g (f i) j := by
   have hw : 0 < w := Nat.lt_of_le_of_lt (Nat.zero_le _) j.2
   have h1 : (i.val * w + j.val) / w = i.val := by
     rw [Nat.mul_comm, Nat.mul_add_div hw, Nat.div_eq_of_lt j.2, Nat.add_zero]
@@ -60,16 +63,17 @@ theorem flatten_block_index {n w : Nat} {K : Type _} (f : Fin n → Fin w → K)
 proved `toArray_ofFn`: `toArray_ofFnBlocks_size := ArrayType.toArray_size_ofFnBlocks_default h`. -/
 theorem toArray_size_ofFnBlocks_default {Ks : Type u} {K : Type _} {toArray : Ks → Array K}
     {ofFn : (m : Nat) → (Fin m → K) → Ks} (h : ∀ m f, toArray (ofFn m f) = Array.ofFn f)
-    (n w : Nat) (f : Fin n → Fin w → K) : (toArray (ofFn (n * w) (flatten f))).size = n * w := by
+    (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K) :
+    (toArray (ofFn (n * w) (flatten f g))).size = n * w := by
   rw [h]; simp
 
 theorem getElem_toArray_ofFnBlocks_default {Ks : Type u} {K : Type _} {toArray : Ks → Array K}
     {ofFn : (m : Nat) → (Fin m → K) → Ks} (h : ∀ m f, toArray (ofFn m f) = Array.ofFn f)
-    (n w : Nat) (f : Fin n → Fin w → K) (i : Fin n) (j : Fin w) :
-    (toArray (ofFn (n * w) (flatten f)))[i.val * w + j.val]'(by
-      rw [toArray_size_ofFnBlocks_default h]; exact block_index_lt i j) = f i j := by
+    (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K) (i : Fin n) (j : Fin w) :
+    (toArray (ofFn (n * w) (flatten f g)))[i.val * w + j.val]'(by
+      rw [toArray_size_ofFnBlocks_default h]; exact block_index_lt i j) = g (f i) j := by
   simp only [h, Array.getElem_ofFn]
-  exact flatten_block_index f i j
+  exact flatten_block_index f g i j
 
 end ArrayType
 
@@ -125,16 +129,18 @@ class ArrayType (Ks : Type u) (K : outParam (Type w)) where
   ofFn (m : Nat) (f : Fin m → K) : Ks
   toArray_ofFn (m : Nat) (f : Fin m → K) : toArray (ofFn m f) = Array.ofFn f
 
-  /-- `n` blocks of width `w`: element `i * w + j` is `f i j`. Implementations evaluate `f i`
-  once per block (so `f i` may be an expensive closure that returns a cheap one) and allocate
-  without a fill. The default goes through `ofFn (n * w)` and evaluates `f` at every element. -/
-  ofFnBlocks (n w : Nat) (f : Fin n → Fin w → K) : Ks :=
-    ofFn (n * w) (ArrayType.flatten f)
-  toArray_ofFnBlocks_size (n w : Nat) (f : Fin n → Fin w → K) :
-    (toArray (ofFnBlocks n w f)).size = n * w
-  getElem_toArray_ofFnBlocks (n w : Nat) (f : Fin n → Fin w → K) (i : Fin n) (j : Fin w) :
-    (toArray (ofFnBlocks n w f))[i.val * w + j.val]'(by
-      rw [toArray_ofFnBlocks_size]; exact ArrayType.block_index_lt i j) = f i j
+  /-- `n` blocks of width `w`: element `i * w + j` is `g (f i) j`, component `j` of the block
+  value `f i`. Implementations evaluate `f i` once per block and `g` once per element (so `f` may
+  be expensive and `g` a cheap extraction) and allocate without a fill. The default goes through
+  `ofFn (n * w)` and evaluates `f` at every element. -/
+  ofFnBlocks (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K) : Ks :=
+    ofFn (n * w) (ArrayType.flatten f g)
+  toArray_ofFnBlocks_size (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K) :
+    (toArray (ofFnBlocks n w f g)).size = n * w
+  getElem_toArray_ofFnBlocks (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K)
+    (i : Fin n) (j : Fin w) :
+    (toArray (ofFnBlocks n w f g))[i.val * w + j.val]'(by
+      rw [toArray_ofFnBlocks_size]; exact ArrayType.block_index_lt i j) = g (f i) j
 
 attribute [simp] ArrayType.toArray_ofArray ArrayType.ofArray_toArray ArrayType.uget_eq
   ArrayType.uset_eq ArrayType.toArray_set ArrayType.toArray_push ArrayType.toArray_pop
@@ -214,8 +220,8 @@ theorem get_eq_getElem (xs : Ks) (i : Nat) (h : i < size xs) :
 @[simp] theorem size_ofFn (m : Nat) (f : Fin m → K) : size (ofFn (Ks := Ks) m f) = m := by
   rw [size_eq, toArray_ofFn]; simp
 
-@[simp] theorem size_ofFnBlocks (n w : Nat) (f : Fin n → Fin w → K) :
-    size (ofFnBlocks (Ks := Ks) n w f) = n * w := by
+@[simp] theorem size_ofFnBlocks (n w : Nat) {α : Type} (f : Fin n → α)
+    (g : α → Fin w → K) : size (ofFnBlocks (Ks := Ks) n w f g) = n * w := by
   rw [size_eq, toArray_ofFnBlocks_size]
 
 /-! ### Extensionality -/
@@ -342,10 +348,10 @@ theorem get_swap_ne (xs : Ks) (i j : Nat) (hi : i < size xs) (hj : j < size xs) 
     get (ofArray a : Ks) i h = a[i]'(by simpa using h) :=
   get_eq_of_toArray (toArray_ofArray a) i h _
 
-theorem get_ofFnBlocks (n w : Nat) (f : Fin n → Fin w → K) (i : Fin n) (j : Fin w)
-    (h : i.val * w + j.val < size (ofFnBlocks (Ks := Ks) n w f)) :
-    get (ofFnBlocks (Ks := Ks) n w f) (i.val * w + j.val) h = f i j := by
-  rw [get_eq]; exact getElem_toArray_ofFnBlocks n w f i j
+theorem get_ofFnBlocks (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K)
+    (i : Fin n) (j : Fin w) (h : i.val * w + j.val < size (ofFnBlocks (Ks := Ks) n w f g)) :
+    get (ofFnBlocks (Ks := Ks) n w f g) (i.val * w + j.val) h = g (f i) j := by
+  rw [get_eq]; exact getElem_toArray_ofFnBlocks n w f g i j
 
 /-- `get` only depends on the index, not on the bound proof or the representation of the index. -/
 theorem get_congr (xs : Ks) {i j : Nat} (hij : i = j) (hi : i < size xs) (hj : j < size xs) :
