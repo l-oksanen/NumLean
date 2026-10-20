@@ -233,13 +233,6 @@ def sharedRefillBlocks : Bool :=
   toL (refillBlocks xs) == [0, 1, 2, 3] && toL xs == [1, 2, 3, 4]
 #guard sharedRefillBlocks
 
--- checked reads: `getD`, `get!`
-#guard (Buffer.ofArray #[(1.5 : Float), 2.5]).getD 1 0 == 2.5
-#guard (Buffer.ofArray #[(1.5 : Float), 2.5]).getD 2 7 == 7
-#guard (Buffer.ofArray #[(1 : UInt16), 2, 3]).getD 0 9 == 1
-#guard (Buffer.ofArray #[(1.5 : Float), 2.5]).get! 0 == 1.5
-example (xs : Buffer Float) (i : Nat) (h : i < xs.size) : xs.getD i 0 = xs.get i h := by simp [h]
-
 -- laws of the in-place operations
 example (m : Nat) (f : Fin m → Float) : (Buffer.ofFn m f).toArray = Array.ofFn f :=
   Buffer.toArray_ofFn m f

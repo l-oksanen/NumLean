@@ -251,8 +251,7 @@ def statsHTupleUInt64ForAll (xs : FloatArray) : Stats := Id.run do
 /-! ### `Buffer Float` variants
 
 The same statistics loops over the packed `Buffer Float` payload of `Float^[…]`; the `FloatArray`
-rows above stay as the baseline. The `get!` rows read through `bgetD`, i.e. `Buffer.get!` (checked,
-like `FloatArray.get!`). -/
+rows above stay as the baseline. The `get!` rows read through `bgetD` (a checked `Buffer.get`). -/
 
 def makeBuffer (n salt : Nat) : Buffer Float :=
   Buffer.ofFn n fun i =>
@@ -262,11 +261,7 @@ theorem makeBuffer_size (n salt : Nat) : (makeBuffer n salt).size = n := by
   simp [makeBuffer]
 
 @[inline] def bgetD (xs : Buffer Float) (i : Nat) : Float :=
-  xs.get! i
-
-/-- `Buffer.getD xs i 0.0` (inlined) for the tail-recursive loops, whose state is in registers. -/
-@[inline] def bgetDInl (xs : Buffer Float) (i : Nat) : Float :=
-  xs.getD i 0.0
+  if h : i < xs.size then xs.get i h else 0.0
 
 partial def statsTailLoopBuf (xs : Buffer Float) (i : Nat)
     (sum norm2 max min : Float) : Stats :=
@@ -408,7 +403,7 @@ partial def statsRank3NatTailLoopBuf (xs : Buffer Float) (i j k : Nat)
     if j < rank3Dim then
       if k < rank3Dim then
         let flat := (i * rank3Dim + j) * rank3Dim + k
-        let x := bgetDInl xs flat
+        let x := bgetD xs flat
         statsRank3NatTailLoopBuf xs i j (k + 1)
           (sum + x)
           (norm2 + x * x)
@@ -430,7 +425,7 @@ partial def statsRank3UInt64TailLoopBuf (xs : Buffer Float) (i j k : UInt64)
     if j < rank3DimUInt64 then
       if k < rank3DimUInt64 then
         let flat := (i * rank3DimUInt64 + j) * rank3DimUInt64 + k
-        let x := bgetDInl xs flat.toNat
+        let x := bgetD xs flat.toNat
         statsRank3UInt64TailLoopBuf xs i j (k + 1)
           (sum + x)
           (norm2 + x * x)
