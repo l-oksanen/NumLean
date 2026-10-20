@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Data.ByteRepr.Lemmas
 public import NumLean.Data.ByteRepr.Native
 public import NumLean.Data.FinHTuple
 public import NumLean.Data.FinHTuple.Basic
