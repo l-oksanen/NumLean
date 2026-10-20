@@ -141,6 +141,31 @@ The result is not a function of the buffer in the logic, which is why this view 
   the bytes of a `NaN` element may differ between buffers that are equal. -/
 unsafe def unsafeToByteArray (xs : Buffer K) : ByteArray := unsafeCast xs
 
+/-- `getD` at run time: one scalar bounds test and the unchecked read, both inline C (like core's
+`FloatArray.get!`), so the check costs no `Nat` arithmetic. Inlined: the right choice in tight
+loops. In a `for` loop over a tuple of accumulators the inlined bounds branch can keep the compiler
+from reusing the cells of the loop state; `get!` is not inlined for that case. -/
+@[inline] unsafe def getDImpl (xs : Buffer K) (i : Nat) (d : K) : K :=
+  let bs := unsafeToByteArray xs
+  if Bytes.ltSizeDiv bs i (nUSize (X := K)) then ureadElem bs (Bytes.unboxIndex i) lcProof else d
+
+/-- Element `i`, or `d` when `i` is out of bounds. -/
+@[implemented_by getDImpl] def getD (xs : Buffer K) (i : Nat) (d : K) : K :=
+  if h : i < xs.size then xs.get i h else d
+
+/-- `get!` at run time: as `getDImpl`, with a panic out of bounds. Not inlined (a single call in
+the caller, specialised to `K`): a panic branch inlined into a `for` loop over a tuple of
+accumulators keeps the compiler from reusing the cells of the loop state (one allocation per
+element). -/
+@[noinline, specialize] unsafe def getBangImpl [Inhabited K] (xs : Buffer K) (i : Nat) : K :=
+  let bs := unsafeToByteArray xs
+  if Bytes.ltSizeDiv bs i (nUSize (X := K)) then ureadElem bs (Bytes.unboxIndex i) lcProof
+  else panic! "index out of bounds"
+
+/-- Element `i`; out of bounds it panics and returns `default` (as `FloatArray.get!`). -/
+@[implemented_by getBangImpl] def get! [Inhabited K] (xs : Buffer K) (i : Nat) : K :=
+  xs.getD i default
+
 /-! ### Laws -/
 
 @[simp] theorem size_toArray (xs : Buffer K) : xs.toArray.size = xs.size :=
@@ -168,6 +193,17 @@ theorem ext {xs ys : Buffer K} (h : xs.toArray = ys.toArray) : xs = ys := by
 
 theorem toArray_injective : Function.Injective (toArray : Buffer K → Array K) :=
   fun _ _ => ext
+
+@[simp] theorem getD_of_lt (xs : Buffer K) {i : Nat} (d : K) (h : i < xs.size) :
+    xs.getD i d = xs.get i h := by
+  simp [getD, h]
+
+@[simp] theorem getD_of_le (xs : Buffer K) {i : Nat} (d : K) (h : xs.size ≤ i) :
+    xs.getD i d = d := by
+  simp [getD, Nat.not_lt.mpr h]
+
+theorem get!_eq_getD [Inhabited K] (xs : Buffer K) (i : Nat) : xs.get! i = xs.getD i default :=
+  rfl
 
 omit [NeZero n] in
 theorem size_ofArray_loop (a : Array K) (i : Nat) (bs : ByteArray) (hs : bs.size = a.size * n) :

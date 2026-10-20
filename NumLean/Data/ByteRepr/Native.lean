@@ -86,6 +86,22 @@ contents are not copied: the caller overwrites them). -/
 @[extern c inline "({ lean_object* b_ = (#1); if (!lean_is_exclusive(b_)) { size_t s_ = lean_sarray_size(b_); lean_dec_ref(b_); b_ = lean_alloc_sarray(1, s_, s_); } b_; })"]
 unsafe opaque unshareUninit (bs : ByteArray) : ByteArray
 
+/-! ### Element indices
+
+Run-time helpers for the `unsafe` implementations of `ByteRepr.readElem`/`writeElem` and
+`Buffer.getD`: they have no logical model, so they are `unsafe`. -/
+
+/-- `i` as a `USize` by `lean_unbox`, without the big-number check of `USize.ofNat`. Correct only
+when `i` is a small scalar, e.g. an index into a byte array (`i ≤ bs.size < 2^63` at run time). -/
+@[extern c inline "lean_unbox(#1)"]
+unsafe opaque unboxIndex (i : @& Nat) : USize
+
+/-- Whether `i` is an element index of `bs` for elements of `n` bytes (`i < bs.size / n`), on
+scalars: `false` for a big number `i` or for `n = 0`. With a constant `n` the division folds to a
+shift; the C compiler is told that the test usually succeeds. -/
+@[extern c inline "__builtin_expect((#3) != 0 && lean_is_scalar(#2) && lean_unbox(#2) < lean_sarray_size(#1) / (#3), 1)"]
+unsafe opaque ltSizeDiv (bs : @& ByteArray) (i : @& Nat) (n : USize) : Bool
+
 /-! ### `UInt16` -/
 
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 2); v_; })"]

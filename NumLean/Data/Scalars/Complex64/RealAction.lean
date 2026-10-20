@@ -11,7 +11,8 @@ public import NumLean.Data.Tensor.Algebra.Ops
 `SMul Float`, `Axpy Float` and `Inner Float` on every tensor stored in `Buffer Complex64`, generic
 in the element type `X` and the index type `I` (rule 2). Logically they are `Buffer` loops over the
 `nI * nX` complex elements (`mapInPlace`, `zipWithInPlace`, a fold); at run time they are the native
-kernels `Native.realScal/realAxpy/realDot` over the interleaved `re, im` data.
+kernels `Native.realScal/realAxpy/realDot` over the interleaved `re, im` data, with the element
+count taken from the byte size of the storage (`elemCount`, `USize` arithmetic).
 
 NumLean states no laws about floating-point arithmetic (design rule 9), so there are none here; the
 agreement with the route through the complex scalar is checked on finite data in
@@ -27,16 +28,22 @@ A separate function, so the size proof does not mention `unsafe` code. -/
 @[inline] unsafe def ofBytesUnchecked (bs : ByteArray) : Tensor X I :=
   { data := Buffer.ofByteArray bs, size_data := lcProof }
 
-unsafe def realScalNative (a : Float) (x : Tensor X I) : Tensor X I :=
-  ofBytesUnchecked (Complex64.Native.realScal a (nI * nX).toUSize (Buffer.unsafeToByteArray x.data))
+/-- The number of complex elements of `bs`, from its byte size in `USize` arithmetic (no `Nat`
+operation per call): `bs.size / 16`, which is `nI * nX` for the storage of a tensor. -/
+@[inline] unsafe def elemCount (bs : ByteArray) : USize :=
+  bs.usize / ByteRepr.nUSize (X := Complex64)
 
-unsafe def realAxpyNative (a : Float) (x y : Tensor X I) : Tensor X I :=
-  ofBytesUnchecked (Complex64.Native.realAxpy a (nI * nX).toUSize (Buffer.unsafeToByteArray x.data)
-    (Buffer.unsafeToByteArray y.data))
+@[inline] unsafe def realScalNative (a : Float) (x : Tensor X I) : Tensor X I :=
+  let bs := Buffer.unsafeToByteArray x.data
+  ofBytesUnchecked (Complex64.Native.realScal a (elemCount bs) bs)
 
-unsafe def realDotNative (x y : Tensor X I) : Float :=
-  Complex64.Native.realDot (nI * nX).toUSize (Buffer.unsafeToByteArray x.data)
-    (Buffer.unsafeToByteArray y.data)
+@[inline] unsafe def realAxpyNative (a : Float) (x y : Tensor X I) : Tensor X I :=
+  let bs := Buffer.unsafeToByteArray y.data
+  ofBytesUnchecked (Complex64.Native.realAxpy a (elemCount bs) (Buffer.unsafeToByteArray x.data) bs)
+
+@[inline] unsafe def realDotNative (x y : Tensor X I) : Float :=
+  let bs := Buffer.unsafeToByteArray x.data
+  Complex64.Native.realDot (elemCount bs) bs (Buffer.unsafeToByteArray y.data)
 
 /-- The storage of a tensor holds `nI * nX` complex elements. -/
 theorem size_data_complex64 (x : Tensor X I) : x.data.size = nI * nX := x.size_data
