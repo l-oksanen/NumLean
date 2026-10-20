@@ -987,6 +987,49 @@ versions of step s1). Date 2026-10-20.
 | Float matVecMul n=256 | 83.28 µs | 78.66 µs | 1.08 |
 | Float matMul n=128 | 3.862 ms | 3.494 ms | 1.09 |
 
+### Phase 2 results (after the storage switch)
+
+Rule 9 comparison of the switched library with the baseline above. Date 2026-10-20.
+
+- **Machine and toolchain:** as for the baseline: 12th Gen Intel Core i7-1280P laptop, Linux
+  7.0.0-38, Lean v4.34.1, default `lake` builds, other workflow builds running.
+- **Why the recorded baseline is not compared directly.** The i7-1280P is a hybrid CPU: CPUs 0–11
+  are the threads of the six P-cores, 12–19 are E-cores (the workflow's affinity is 0–17). An
+  unpinned run lands on either kind, and runs of identical code differed by up to a factor 2
+  between runs (the spreads of 1.2–1.6 above). A 5% criterion needs old and new measured in one
+  session, which the baseline subsection allows.
+- **Output resolution (s31.1).** Two benchmarks printed too coarsely for 5%:
+  `Benchmarks/Complex64GemvBenchmark.lean` printed 2 significant digits (`1.3 µs`, steps of 8%),
+  `Benchmarks/FloatArrayTensorBenchmark.lean` timed with `IO.monoMsNow` (rows of 125–300 µs in
+  62.5 µs steps). Now `fmt` prints ns with one decimal below `1e3 ns`, µs with three decimals below
+  `1e6 ns` and ms with three decimals above, and `timeRun` takes its start and stop times from
+  `IO.monoNanosNow` (per-run time still in ms, now at ns resolution; the `IO.monoMsNow` salt and
+  tokens, the loops and the checksums are unchanged). Row labels are unchanged.
+- **Baseline executables.** Rebuilt in a scratch copy outside the repository from the sources of
+  commit `7c810dd` (the library of `2cec23b` plus the s2 benchmark), extracted with `git archive`,
+  with `.lake/packages` linked to the shared package directory (no Mathlib rebuild). The copy
+  differs from `7c810dd` only by the same two output patches, applied identically to its
+  `Complex64GemvBenchmark.lean` and `FloatArrayTensorBenchmark.lean` (checked with `diff -rq`).
+- **Method.** Per round and executable, the baseline (B) and the Phase 2 (N) executable run back
+  to back, the order alternating between rounds. Both are pinned to the same P-core thread with
+  `taskset -c 10`, each with `LD_LIBRARY_PATH` set to its own `.lake/build/lib`. Each pair starts
+  once the 1-minute load average is below 6, waiting at most 5 minutes. At least 5 rounds of all
+  seven executables. Rows are parsed by label as for the baseline.
+- **Columns:** recorded baseline (the median in the tables above); baseline median this session;
+  Phase 2 median; **paired ratio** = median over the rounds `r` of `N_r / B_r` (slow phases of the
+  machine cancel); **ratio of minima** = minimum of N over minimum of B (in `tensorOpsBenchmark`
+  the minima of the per-trial minima); spread `max/min` over the rounds, B / N. Rows that exist only
+  after the switch (the `[Buffer Float]` rows of `forAllBenchmark` and `floatArrayTensorBenchmark`)
+  have no baseline row: for them the same-run ratio to their `FloatArray` row, as the median over
+  the rounds of `Buffer_r / FloatArray_r` and as the ratio of their minima.
+- **Criterion.** A row of a replaced path is a regression when both its paired ratio and its ratio
+  of minima exceed 1.05, confirmed by 3 extra rounds of its executable. For rows that exist only
+  after the switch the same test applies to their same-run ratios. Reference rows are rows of
+  code this phase did not change (core `FloatArray` loops, scalar code, the `FloatArray` rows of
+  `bufferBenchmark`); the range of their ratios is the noise band of the method.
+
+The tables follow, one per executable.
+
 ## Phase 3: Documentation, audit, downstream and upstream notes
 
 - `NumLean/Interfaces/README.md`: storage section (rules 1–7 and 10, the quotient, `uget`, inline

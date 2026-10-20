@@ -51,10 +51,19 @@ def timeLoop {α} (reps : Nat) (init : α) (f : α → α) : IO (Float × α) :=
     if trial == 0 || t < best then best := t
   return (best, x)
 
+/-- `x ≥ 0` rounded to `d` decimals and printed with exactly `d` decimals. -/
+def fixedDecimals (x : Float) (d : Nat) : String :=
+  let p := 10 ^ d
+  let k := (x * p.toFloat).round.toUInt64.toNat
+  let frac := toString (k % p)
+  s!"{k / p}.{"".pushn '0' (d - frac.length)}{frac}"
+
+/-- A time in nanoseconds with at least 4 significant digits from `100 ns` on: ns with one decimal
+below `1e3 ns`, µs with three decimals below `1e6 ns`, ms with three decimals above. -/
 def fmt (ns : Float) : String :=
-  if ns < 1e3 then s!"{(ns * 10).round / 10} ns"
-  else if ns < 1e6 then s!"{(ns / 100).round / 10} µs"
-  else s!"{(ns / 1e5).round / 10} ms"
+  if ns < 1e3 then s!"{fixedDecimals ns 1} ns"
+  else if ns < 1e6 then s!"{fixedDecimals (ns / 1e3) 3} µs"
+  else s!"{fixedDecimals (ns / 1e6) 3} ms"
 
 def benchGemv (n reps : Nat) : IO Unit := do
   let A : Tensor Complex64 (Fin (h(n, n).numel)) := mkVec _ 1

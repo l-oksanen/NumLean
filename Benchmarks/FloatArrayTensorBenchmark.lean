@@ -46,14 +46,16 @@ def printBenchRow (name total perRun checksum : String) : IO Unit := do
 def timeRun (name : String) (runs : Nat) (body : Nat → IO Float) : IO Unit := do
   let warmToken ← IO.monoMsNow
   let warm ← body warmToken
-  let start ← IO.monoMsNow
+  let start ← IO.monoNanosNow
   let mut guard := warm
   for run in [0:runs] do
     let token ← IO.monoMsNow
     guard ← body (token + run)
-  let stop ← IO.monoMsNow
-  let elapsed := stop - start
-  let perRun := if runs == 0 then 0.0 else Float.ofNat elapsed / Float.ofNat runs
+  let stop ← IO.monoNanosNow
+  let elapsedNs := stop - start
+  let elapsed := elapsedNs / 1000000
+  -- ms per run from the nanosecond clock (printed with 6 decimals: ns resolution)
+  let perRun := if runs == 0 then 0.0 else Float.ofNat elapsedNs / 1e6 / Float.ofNat runs
   printBenchRow name s!"{elapsed}ms" s!"{perRun}ms/run" s!"{guard}"
 
 @[inline] def fset (xs : FloatArray) (i : Nat) (x : Float) : FloatArray :=
