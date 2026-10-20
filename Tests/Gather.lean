@@ -10,8 +10,8 @@ open NumLean NumLean.Tensor
 
 namespace NumLean.Tests.Gather
 
-instance : HasDefaultFlatRepr Nat (Vector Nat) where
-instance : HasDefaultFlatRepr (Nat × Nat) (Vector Nat) where
+instance : HasDefaultFlatRepr Nat (Array Nat) where
+instance : HasDefaultFlatRepr (Nat × Nat) (Array Nat) where
 
 def nonAffineMap : LookupMap 3 5 where
   table := USizeArray.mk #[4, 1, 3]
@@ -27,8 +27,8 @@ def pairMap : LookupMap 2 3 where
     intro i
     fin_cases i <;> simp [USizeArray.get!]
 
-def scalars : Tensor Nat (Fin 5) := ⟨#v[10, 20, 30, 40, 50]⟩
-def pairs : Tensor (Nat × Nat) (Fin 3) := ⟨#v[10, 11, 20, 21, 30, 31]⟩
+def scalars : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
+def pairs : Tensor (Nat × Nat) (Fin 3) := Tensor.ofFn fun i => (10 * (i.val + 1), 10 * (i.val + 1) + 1)
 
 /-- A lookup map can select elements in an order no affine view can express. -/
 example : (Tensor.gather scalars nonAffineMap)[(0 : Fin 3)] = scalars[nonAffineMap.get 0] := by

@@ -10,8 +10,8 @@ open NumLean
 
 namespace FloatTensor
 
-instance : HasDefaultFlatRepr Nat (Vector Nat) where
-instance : HasDefaultFlatRepr Int (Vector Int) where
+instance : HasDefaultFlatRepr Nat (Array Nat) where
+instance : HasDefaultFlatRepr Int (Array Int) where
 
 /-- info: ⊞[1, 2, 3] : ℕ^[3] -/
 #guard_msgs in

@@ -16,19 +16,20 @@ def vector (n : Nat) : Tensor Real (Fin n) := Tensor.replicate 4
 def runtimeVector (n : Nat) : Option (Tensor.NDArray Real) :=
   Tensor.NDArray.mk? hp(•) h(n) (vector n).data
 
+/-- The packed storage of `vector n` has the size of the runtime shape `h(n)`. -/
+theorem size_vector (n : Nat) : ArrayType.size (vector n).data = h(n).numel * 1 := by
+  rw [(vector n).size_data]
+  simp [HTuple.numel]
+
 example (n : Nat) : runtimeVector n ≠ none := by
   unfold runtimeVector
-  unfold Tensor.NDArray.mk?
-  split
-  · exact Option.some_ne_none _
-  · rename_i h
-    exfalso
-    apply h
-    rfl
+  rw [Tensor.NDArray.mk?_eq_some _ _ _ (size_vector n)]
+  exact Option.some_ne_none _
 
 example : (runtimeVector 2).bind (fun xs => xs.toTensor? (I := Fin 2)) = some (vector 2) := by
   unfold runtimeVector
-  simp [Tensor.NDArray.mk?, Tensor.NDArray.toTensor?, vector]
+  rw [Tensor.NDArray.mk?_eq_some _ _ _ (size_vector 2)]
+  simp [Tensor.NDArray.toTensor?, vector]
 
 /-- The data law also applies to arrays constructed from runtime packed storage, rather than
 only to arrays originating from a `Tensor`. -/
@@ -36,20 +37,18 @@ example (n : Nat) (xs : Tensor.NDArray Real) (hxs : runtimeVector n = some xs) :
     (∃ t : Tensor Real (Fin n), t.toNDArray = xs ∧ n = t.size) ∧
       (xs.withTensor h(n) (fun t => t.size)).isSome := by
   unfold runtimeVector at hxs
-  simp [Tensor.NDArray.mk?, vector] at hxs
+  rw [Tensor.NDArray.mk?_eq_some _ _ _ (size_vector n)] at hxs
+  have hxs := Option.some.inj hxs
   have hkernel : xs.withTensor h(n) (fun t => t.size) = some n := by
     rw [← hxs]
     let ys : Tensor.NDArray Real :=
-      { rank := hp(•), shape := h(n), data := (vector n).data }
-    let t : Tensor Real (Fin n) :=
-      { data := (Tensor.tensorShapeSize (I := Fin n)).symm ▸ (vector n).data }
+      { rank := hp(•), shape := h(n), data := (vector n).data, size_data := size_vector n }
     have ht :
-        ys.toTensor? (I := Fin n) = some t := by
-      simpa [t] using
-        (Tensor.NDArray.toTensor?_mk_self (X := Real) (I := Fin n) (vector n).data)
+        ys.toTensor? (I := Fin n) = some (vector n) :=
+      Tensor.NDArray.toTensor?_mk_self (X := Real) (I := Fin n) (vector n).data (size_vector n)
     calc
-      ys.withTensor h(n) (fun t => t.size) = some ((fun t => t.size) t) :=
-        Tensor.NDArray.withTensor_eq_some _ h(n) (fun t => t.size) t ht
+      ys.withTensor h(n) (fun t => t.size) = some ((fun t => t.size) (vector n)) :=
+        Tensor.NDArray.withTensor_eq_some _ h(n) (fun t => t.size) (vector n) ht
       _ = some n := by simp [Tensor.size]
   have hdata :=
     Tensor.NDArray.withTensor_eq_some_data xs h(n) (fun t => t.size) n hkernel
@@ -67,7 +66,7 @@ example (n : Nat) : (vector n).toNDArray.toTensor? (I := Fin n) = some (vector n
 
 example : (vector 1).toNDArray.toTensor? (I := Fin 2) = none := by
   exact Tensor.NDArray.toTensor?_eq_none_of_shape_ne (X := Real) (I := Fin 2)
-    (shape := h(2)) (shape' := h(1)) (vector 1).data (by
+    (shape := h(2)) (shape' := h(1)) (vector 1).data (size_vector 1) (by
       intro h
       have h' := congrArg HTuple.toScalar h
       norm_num at h')

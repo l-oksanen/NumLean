@@ -12,9 +12,9 @@ structure Float3 where
   z : Float
 #derive_has_flat_repr Float3
 
-def float3ToVector (x : Float3) := HasFlatRepr.toVector (Ks := Vector Float) x
+def float3ToVector (x : Float3) := HasFlatRepr.toVector (Ks := Array Float) x
 
-def float3Get (x : Float3) := fun i : Fin 3 => HasFlatRepr.getComp (Ks := Vector Float) x i (by grind)
+def float3Get (x : Float3) := fun i : Fin 3 => HasFlatRepr.getComp (Ks := Array Float) x i (by grind)
 
 def float3Get' (x : Float3) (i : Fin 3) :=
   match i with
@@ -28,8 +28,8 @@ structure Vec3 (X : Type u) where
   z : X
 #derive_has_flat_repr Vec3
 
-example : HasFlatRepr (Vec3 A) (Vector A) 3 := inferInstance
-example : HasFlatRepr (Vec3 (Vec3 A)) (Vector A) 9 := inferInstance
+example {A : Type} : HasFlatRepr (Vec3 A) (Array A) 3 := inferInstance
+example {A : Type} : HasFlatRepr (Vec3 (Vec3 A)) (Array A) 9 := inferInstance
 
 -- structure Mat3 (X : Type u) where
 --   r0 : Vec3 X
@@ -39,8 +39,8 @@ example : HasFlatRepr (Vec3 (Vec3 A)) (Vector A) 9 := inferInstance
 
 -- variable (A : Type)
 
--- example : HasFlatRepr (Mat3 A) (Vector A) 9 := inferInstance
--- example : HasFlatRepr (Mat3 (Vec3 A)) (Vector A) 27 := inferInstance
+-- example : HasFlatRepr (Mat3 A) (Array A) 9 := inferInstance
+-- example : HasFlatRepr (Mat3 (Vec3 A)) (Array A) 27 := inferInstance
 
 structure SizedVec3 (m : Nat) (X : Type) where
   x : X

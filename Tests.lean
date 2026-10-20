@@ -9,10 +9,11 @@ public import Tests.ByteRepr
 public import Tests.BucketScatter
 public import Tests.Buffer
 public import Tests.ComplexFunctions
-public import Tests.Complex64Vector
+public import Tests.Complex64Buffer
+public import Tests.Complex32Tensor
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
-public import Tests.Float32ArrayEval
+public import Tests.Float32BufferEval
 public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures
 public import Tests.FastLiterals
@@ -29,6 +30,7 @@ public import Tests.HTupleRangeIterators
 public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.InstanceSearchBoundary
+public import Tests.IntegerTensors
 public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
@@ -57,12 +59,14 @@ public import Tests.Visualize
 @[expose] public section
 
 def main : IO Unit := do
-  NumLean.Tests.Complex64Vector.run
+  NumLean.Tests.Complex64Buffer.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
   NumLean.Tests.RankZeroKernels.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
+  NumLean.Tests.IntegerTensors.run
+  NumLean.Tests.Complex32Tensor.run
   NumLean.Tests.RealOnComplexEval.run
   NumLean.Tests.FloatLiterals.run
   NumLean.Tests.InverseTrig.run
