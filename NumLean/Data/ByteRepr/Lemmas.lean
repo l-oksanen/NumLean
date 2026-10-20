@@ -50,6 +50,12 @@ end ByteArray
 
 namespace NumLean.Bytes
 
+/-! ### Zeroed allocation -/
+
+@[simp] theorem size_zeros : ∀ k : Nat, (zeros k).size = k
+  | 0 => rfl
+  | k + 1 => by rw [zeros, ByteArray.size_push, size_zeros k]
+
 /-! ### The codec -/
 
 /-- Bytes outside `[off, off + k)` are unchanged by `writeLE`. -/

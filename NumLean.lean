@@ -1,5 +1,7 @@
 module
 
+public import NumLean.Data.Buffer
+public import NumLean.Data.Buffer.Basic
 public import NumLean.Data.ByteRepr
 public import NumLean.Data.ByteRepr.Lemmas
 public import NumLean.Data.ByteRepr.Native

@@ -50,6 +50,15 @@ theorem size_writeLE : ∀ (bs : ByteArray) (off k v : Nat) (h : off + k ≤ bs.
   | bs, off, k + 1, v, h => by
     rw [writeLE, size_writeLE _ _ _ _ _, ByteArray.size_set!]
 
+/-! ### Zeroed allocation -/
+
+/-- `k` zero bytes. At run time one allocation and a `memset` (core has no zeroed `ByteArray`
+allocation); the logical body is a `push` loop. -/
+@[extern c inline "({ if (!lean_is_scalar(#1)) lean_internal_panic_out_of_memory(); size_t k_ = lean_unbox(#1); lean_object* r_ = lean_alloc_sarray(1, k_, k_); __builtin_memset(lean_sarray_cptr(r_), 0, k_); r_; })"]
+def zeros : (k : @& Nat) → ByteArray
+  | 0 => .empty
+  | k + 1 => (zeros k).push 0
+
 /-! ### `UInt16` -/
 
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 2); v_; })"]

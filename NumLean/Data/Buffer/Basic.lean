@@ -1,0 +1,231 @@
+module
+
+public import NumLean.Data.ByteRepr
+
+/-!
+# `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
+
+`Buffer K` is the quotient of `ByteArray` by `Buffer.Rel K`: two byte arrays are identified when
+they hold the same number of elements and decode to the same element at every index. Trailing
+bytes (beyond the last whole element), padding bytes and non-canonical `NaN` patterns are therefore
+invisible, so extensionality (`Buffer.ext`) and `ofArray ∘ toArray = id` hold for every `K`.
+
+Quotients are erased at run time, so a `Buffer K` is a `ByteArray`. Element access goes through
+`ByteRepr.read` / `ByteRepr.uread`, which are inline-C memcpys for the scalar types. There is no
+`Buffer K → ByteArray` in the logic; `Buffer.unsafeToByteArray` is the reinterpreting view.
+
+The spec views are `Buffer.toArray` and `Buffer.ofArray`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+open ByteRepr
+
+namespace Buffer
+
+/-- Element `i` of a byte array with `s / n` elements of `n` bytes fits in it. -/
+theorem mul_add_le_of_lt_div {i s n : Nat} (h : i < s / n) : i * n + n ≤ s := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp at h
+  · have := (Nat.le_div_iff_mul_le hn).mp h
+    rwa [Nat.succ_mul] at this
+
+/-- Element `i < m` of `m` elements of `n` bytes ends within `m * n` bytes. -/
+theorem mul_add_le_mul {i m : Nat} (n : Nat) (h : i < m) : i * n + n ≤ m * n := by
+  have := Nat.mul_le_mul_right n h
+  rwa [Nat.succ_mul] at this
+
+/-- Two byte arrays represent the same buffer of `K`: they hold the same number of elements and
+the elements decoded at `i * n` agree. -/
+def Rel (K : Type) {n : Nat} [ByteRepr K n] (a b : ByteArray) : Prop :=
+  a.size / n = b.size / n ∧
+    ∀ i (ha : i < a.size / n) (hb : i < b.size / n),
+      (read a (i * n) (mul_add_le_of_lt_div ha) : K) = read b (i * n) (mul_add_le_of_lt_div hb)
+
+end Buffer
+
+/-- Packed array of elements of `K`, each stored in `n` bytes as given by `ByteRepr K n`.
+At run time it is a `ByteArray`. -/
+def Buffer (K : Type) {n : Nat} [ByteRepr K n] [NeZero n] : Type := Quot (Buffer.Rel K)
+
+namespace Buffer
+
+variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
+
+/-- The buffer whose elements are decoded from `bs`; trailing bytes are ignored. -/
+@[inline] def ofByteArray (bs : ByteArray) : Buffer K := Quot.mk _ bs
+
+/-- Number of elements. -/
+@[inline] def size (xs : Buffer K) : Nat :=
+  Quot.lift (fun bs : ByteArray => bs.size / n) (fun _ _ h => h.1) xs
+
+@[simp] theorem size_ofByteArray (bs : ByteArray) : (ofByteArray bs : Buffer K).size = bs.size / n :=
+  rfl
+
+theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = t)
+    {F : (i : ι) → idx i < s → α} {G : (i : ι) → idx i < t → α}
+    (h : ∀ i hs ht, F i hs = G i ht) : F ≍ G := by
+  subst hst
+  exact heq_of_eq (funext fun i => funext fun hs => h i hs hs)
+
+/-- Lift a bounded access on the bytes to the buffer. The index `i : ι` is in bounds when
+`idx i < size xs`. This is the single dependent lift used by `get` and `uget`; it is erased to
+`f bs i h` at run time. -/
+@[inline] def liftIdx {ι α : Type} (idx : ι → Nat)
+    (f : (bs : ByteArray) → (i : ι) → idx i < bs.size / n → α)
+    (hf : ∀ a b, Rel K a b → ∀ i ha hb, f a i ha = f b i hb)
+    (xs : Buffer K) : (i : ι) → idx i < xs.size → α :=
+  Quot.hrecOn (motive := fun xs : Buffer K => (i : ι) → idx i < xs.size → α) xs f
+    (fun a b h => heq_of_size_eq h.1 (hf a b h))
+
+@[simp] theorem liftIdx_ofByteArray {ι α : Type} (idx : ι → Nat)
+    (f : (bs : ByteArray) → (i : ι) → idx i < bs.size / n → α)
+    (hf : ∀ a b, Rel K a b → ∀ i ha hb, f a i ha = f b i hb)
+    (bs : ByteArray) (i : ι) (h : idx i < (ofByteArray bs : Buffer K).size) :
+    liftIdx idx f hf (ofByteArray bs) i h = f bs i h :=
+  rfl
+
+/-- Element `i`. -/
+@[inline] def get (xs : Buffer K) (i : Nat) (h : i < xs.size) : K :=
+  liftIdx (fun i => i) (fun bs i h => read bs (i * n) (mul_add_le_of_lt_div h))
+    (fun _ _ hab i ha hb => hab.2 i ha hb) xs i h
+
+/-- Element `i`, with a `USize` index. -/
+@[inline] def uget (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) : K :=
+  liftIdx USize.toNat (fun bs i h => uread bs i (mul_add_le_of_lt_div h))
+    (fun _ _ hab i ha hb => by simpa only [uread_eq] using hab.2 i.toNat ha hb) xs i h
+
+theorem get_ofByteArray (bs : ByteArray) (i : Nat) (h : i < (ofByteArray bs : Buffer K).size) :
+    (ofByteArray bs : Buffer K).get i h = read bs (i * n) (mul_add_le_of_lt_div h) :=
+  rfl
+
+@[simp] theorem uget_eq_get (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) :
+    xs.uget i h = xs.get i.toNat h := by
+  induction xs using Quot.ind
+  exact uread_eq
+
+/-- The elements as an `Array`: the spec view. -/
+def toArray (xs : Buffer K) : Array K :=
+  Array.ofFn fun i : Fin xs.size => xs.get i i.2
+
+/-- Write the elements `a[i], a[i+1], …` at `i * n, (i+1) * n, …` of `bs`. -/
+def ofArray.loop (a : Array K) (i : Nat) (bs : ByteArray) (hs : bs.size = a.size * n) :
+    ByteArray :=
+  if hi : i < a.size then
+    loop a (i + 1) (write bs (i * n) a[i] (hs ▸ mul_add_le_mul n hi)) (by rw [size_write]; exact hs)
+  else
+    bs
+termination_by a.size - i
+
+/-- The buffer with the elements of `a`: `a.size * n` zeroed bytes with each element written. -/
+def ofArray (a : Array K) : Buffer K :=
+  ofByteArray (ofArray.loop a 0 (Bytes.zeros (a.size * n)) (Bytes.size_zeros _))
+
+/-- Empty buffer with room for `c` elements. -/
+@[inline] def emptyWithCapacity (c : Nat) : Buffer K :=
+  ofByteArray (ByteArray.emptyWithCapacity (c * n))
+
+instance : Inhabited (Buffer K) := ⟨emptyWithCapacity 0⟩
+
+instance [Repr K] : Repr (Buffer K) where
+  reprPrec xs p := Repr.addAppParen ("NumLean.Buffer.ofArray " ++ reprArg xs.toArray) p
+
+/-- The bytes of the buffer, reinterpreted.
+
+The result is not a function of the buffer in the logic, which is why this view is `unsafe`:
+* padding bytes and trailing bytes are not part of the buffer and may be uninitialised;
+* as for `Float.toBits`, the runtime keeps `NaN` payloads while the logic canonicalises them, so
+  the bytes of a `NaN` element may differ between buffers that are equal. -/
+unsafe def unsafeToByteArray (xs : Buffer K) : ByteArray := unsafeCast xs
+
+/-! ### Laws -/
+
+@[simp] theorem size_toArray (xs : Buffer K) : xs.toArray.size = xs.size :=
+  Array.size_ofFn
+
+theorem get_eq_getElem_toArray (xs : Buffer K) (i : Nat) (h : i < xs.size) :
+    xs.get i h = xs.toArray[i]'(by simpa using h) := by
+  simp [toArray]
+
+@[simp] theorem getElem_toArray (xs : Buffer K) (i : Nat) (h : i < xs.toArray.size) :
+    xs.toArray[i] = xs.get i (by simpa using h) :=
+  (get_eq_getElem_toArray ..).symm
+
+theorem ext_get {xs ys : Buffer K} (hs : xs.size = ys.size)
+    (h : ∀ i (hx : i < xs.size) (hy : i < ys.size), xs.get i hx = ys.get i hy) : xs = ys := by
+  induction xs using Quot.ind with | mk a => ?_
+  induction ys using Quot.ind with | mk b => ?_
+  exact Quot.sound ⟨hs, h⟩
+
+theorem ext {xs ys : Buffer K} (h : xs.toArray = ys.toArray) : xs = ys := by
+  have hs : xs.size = ys.size := by simpa using congrArg Array.size h
+  refine ext_get hs fun i hx hy => ?_
+  rw [get_eq_getElem_toArray, get_eq_getElem_toArray]
+  simp only [h]
+
+theorem toArray_injective : Function.Injective (toArray : Buffer K → Array K) :=
+  fun _ _ => ext
+
+omit [NeZero n] in
+theorem size_ofArray_loop (a : Array K) (i : Nat) (bs : ByteArray) (hs : bs.size = a.size * n) :
+    (ofArray.loop a i bs hs).size = bs.size := by
+  fun_induction ofArray.loop with
+  | case1 i bs hs hi ih => rw [ih, size_write]
+  | case2 => rfl
+
+omit [NeZero n] in
+/-- `ofArray.loop` from `j` leaves the elements below `j` unchanged. -/
+theorem read_ofArray_loop_of_lt (a : Array K) (j : Nat) (bs : ByteArray)
+    (hs : bs.size = a.size * n) {i : Nat} (hij : i < j)
+    (h : i * n + n ≤ (ofArray.loop a j bs hs).size) (h' : i * n + n ≤ bs.size) :
+    (read (ofArray.loop a j bs hs) (i * n) h : K) = read bs (i * n) h' := by
+  fun_induction ofArray.loop with
+  | case1 j bs hs hj ih =>
+    rw [ih (by omega) h (by rw [size_write]; exact h')]
+    exact read_write_of_disjoint _ _ (Or.inl (mul_add_le_mul n hij))
+  | case2 => rfl
+
+omit [NeZero n] in
+/-- `ofArray.loop` from `j ≤ i` writes `a[i]` at element `i`. -/
+theorem read_ofArray_loop_of_le (a : Array K) (j : Nat) (bs : ByteArray)
+    (hs : bs.size = a.size * n) {i : Nat} (hji : j ≤ i) (hi : i < a.size)
+    (h : i * n + n ≤ (ofArray.loop a j bs hs).size) :
+    (read (ofArray.loop a j bs hs) (i * n) h : K) = a[i] := by
+  fun_induction ofArray.loop with
+  | case1 j bs hs hj ih =>
+    rcases Nat.lt_or_eq_of_le hji with hlt | rfl
+    · exact ih hlt h
+    · rw [read_ofArray_loop_of_lt _ _ _ _ (Nat.lt_succ_self _) _
+        (by rw [size_write, hs]; exact mul_add_le_mul n hi)]
+      exact read_write
+  | case2 j bs hs hj => exact absurd (Nat.lt_of_le_of_lt hji hi) hj
+
+@[simp] theorem size_ofArray (a : Array K) : (ofArray a).size = a.size := by
+  show (ofArray.loop a 0 _ _).size / n = a.size
+  rw [size_ofArray_loop, Bytes.size_zeros, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
+
+theorem get_ofArray (a : Array K) (i : Nat) (h : i < (ofArray a).size) :
+    (ofArray a).get i h = a[i]'(by simpa using h) :=
+  read_ofArray_loop_of_le _ _ _ _ (Nat.zero_le i) _ _
+
+@[simp] theorem toArray_ofArray (a : Array K) : (ofArray a).toArray = a := by
+  apply Array.ext
+  · simp
+  · intro i h₁ h₂
+    simp [get_ofArray]
+
+@[simp] theorem ofArray_toArray (xs : Buffer K) : ofArray xs.toArray = xs :=
+  ext (toArray_ofArray _)
+
+@[simp] theorem size_emptyWithCapacity (c : Nat) : (emptyWithCapacity c : Buffer K).size = 0 :=
+  Nat.zero_div n
+
+@[simp] theorem toArray_emptyWithCapacity (c : Nat) :
+    (emptyWithCapacity c : Buffer K).toArray = #[] :=
+  Array.size_eq_zero_iff.mp (by simp)
+
+end Buffer
+
+end NumLean
