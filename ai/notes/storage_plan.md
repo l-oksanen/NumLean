@@ -434,6 +434,42 @@ outside the repo): a sum loop and an axpy loop written generically against `Arra
   The only allocation is in my scratch `Complex64` *sum accumulator* (a heap `@[unbox]` structure,
   reused in place with `lean_is_exclusive`); the buffer path itself allocates nothing.
 
+**`Tensor X I` on `ArrayType`** (`NumLean/Data/Tensor/Basic.lean`, step s8). `structure Tensor X I
+{Ks K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]` has
+`data : Ks` and `size_data : ArrayType.size data = nI * nX` (a Prop; `K^[n]` is `Tensor K (Fin n)`
+with `size = n * 1`). API:
+- Unchanged names, restated: `offset`, `size`, `shape`, `rank`, `get`, both `GetElem`/`SetElem`
+  instances, `getElem_eq_get`, `getElem_mk` (now takes the size proof), `getComp`
+  (`ArrayType.get`), `getComp_getElem_eq_get`, `set` (size kept by `HasFlatRepr.size_set`),
+  `getElem_set_eq/ne`, `LawfulSetElem`, `ext`, `extComp`, `replicate`, `getElem_replicate`,
+  `Inhabited`, `ofVector`, `get_ofVector`, `ToString`. New helpers: `offset_add_width_le_nI_mul`,
+  `offset_add_width_le_size`, `index_lt_size`.
+- `ofFn f := ⟨HasFlatRepr.ofFn nI (fun k => f (fromFin k)), _⟩`: no `[Inhabited X]`, no fill and
+  overwrite; `getElem_ofFn`. `ofVector` no longer needs `[Inhabited X]` (`getElem_ofVector`).
+- Spec view: `toVector xs := Vector.ofFn fun k => xs[(fromFin k : I)]`, `getElem_toVector`,
+  `toVector_ofVector`, `ofVector_toVector`, `toVector_injective`.
+- Flat views (need `[HasDefaultFlatRepr K Ks]`): `flat : Tensor X I → Tensor K (Fin (nI * nX))` and
+  `ofFlat` share `data` (only the size proof changes; both `@[inline]`); `data_flat`, `data_ofFlat`,
+  `flat_ofFlat`, `ofFlat_flat` (all `rfl`); `getElem_flat : (flat xs)[k] = ArrayType.get xs.data k _`.
+- Flat access: `@[inline] Tensor.uget xs (i : USize) (h : i.toNat < nI * nX) : K` and `Tensor.uset xs
+  i x h : Tensor X I` (through `ArrayType.uget`/`uset`), with `uget_eq`, `data_uset`,
+  `uget_uset_eq/ne`, `uget_eq_getElem_flat` and `flat_uset : flat (xs.uset i x h) = set (flat xs)
+  ⟨i.toNat, h⟩ x`.
+- In statements `xs[i]` needs the index type spelled out when `I` is not fixed by the tensor (the
+  `UntypedIndex` instance makes `I'` ambiguous): write `(ofVector (I := I) xs)[i]`, `xs[(fromFin k : I)]`.
+
+C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s8check -c` on a scratch file
+outside the repo with a local `instance : HasDefaultFlatRepr Float (Buffer Float) := {}`), loops at
+`Tensor Float (Fin n)`:
+- `uget` sum loop and `uset`/`uget` scale loop (`USize` index, `unsafe` with `lcProof`): bare `goto`
+  loops: `lean_usize_dec_lt`, `lean_usize_add`, `lean_usize_shift_left i 3`, one inline
+  `__builtin_memcpy` read (and write with the `lean_is_exclusive` check), unboxed `double` accumulator
+  and scalar. No `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.
+- The element forms `xs[(⟨i, _⟩ : Fin n)]` and `xs.set ⟨i, _⟩ (a * xs.get ⟨i, _⟩)` with a `Nat` loop
+  index: the element offset `toFin i * nX` is folded to `lean_usize_of_nat i` and a shift (`nX = 1`),
+  then the same inline memcpy read/write; the only `lean_nat_*` are the `Nat` loop counter's own
+  `lean_nat_dec_lt`/`lean_nat_add`. A kernel that wants no `Nat` at all uses `uget`/`uset`.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`

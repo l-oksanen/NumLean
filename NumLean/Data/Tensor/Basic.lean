@@ -7,7 +7,7 @@ public import NumLean.Interfaces.IndexType
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorIndexType
 public import NumLean.Interfaces.UntypedIndex
-public import NumLean.Interfaces.VectorType.Basic
+public import NumLean.Interfaces.ArrayType
 public import NumLean.Meta.ForAll.Notation
 public import NumLean.Tactic.TBounds
 
@@ -17,17 +17,18 @@ namespace NumLean
 
 /-- A length-indexed tensor storing one `X` value for every index in `I`.
 
-The underlying vector stores scalar components, so its scalar length is `nI * nX`, where `nI`
-is the cardinality of the index type and `nX` is the flat scalar width of each `X`. -/
+The underlying storage `Ks` is unsized; the tensor remembers that it holds the scalar components
+of `nI` values of width `nX`: `size_data : ArrayType.size data = nI * nX`. -/
 structure Tensor (X : Type u) (I : Type v)
-    {Ks K nX nI} [HasDefaultFlatRepr X Ks] [VectorType Ks K]
+    {Ks K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
     [HasFlatRepr X Ks nX] [IndexType I nI] where
-  data : Ks (nI * nX)
+  data : Ks
+  size_data : ArrayType.size data = nI * nX
 
 namespace Tensor
 
 variable {X : Type u} {I : Type v}
-    {Ks K nX nI} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+    {Ks K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
 /-! ### Preliminary definitions and theorems -/
 
@@ -42,10 +43,19 @@ def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := shape
 
 def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := r
 
-theorem offset_add_width_le_size (_xs : Tensor X I) (i : I) :
-    offset (nX := nX) i + nX ≤ nI * nX := by
+theorem offset_add_width_le_nI_mul (i : I) : offset (nX := nX) i + nX ≤ nI * nX := by
   have hi := (toFin i).2
   simp [offset]
+  tbounds
+
+theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
+    offset (nX := nX) i + nX ≤ ArrayType.size xs.data := by
+  rw [xs.size_data]; exact offset_add_width_le_nI_mul i
+
+theorem index_lt_size (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
+    (toFin i).1 * nX + j < ArrayType.size xs.data := by
+  rw [xs.size_data]
+  have hi := (toFin i).2
   tbounds
 
 /-! ### Indexing -/
@@ -65,32 +75,32 @@ theorem getElem_eq_get (xs : Tensor X I) (i : I) :
   rfl
 
 @[simp]
-theorem getElem_mk (xs : Ks (nI * nX)) (i : I) :
-    (Tensor.mk (X:=X) (I:=I) xs)[i]
+theorem getElem_mk (xs : Ks) (hxs : ArrayType.size xs = nI * nX) (i : I) :
+    (Tensor.mk (X:=X) (I:=I) xs hxs)[i]
     =
     HasFlatRepr.get xs ((toFin i).1 * nX) (by
       have hi := (toFin i).2
+      rw [hxs]
       tbounds) := by
   rfl
 
-def getComp (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :=
-  VectorType.get xs.data ((toFin i).1 * nX + j) (by have := (toFin i).2; tbounds)
+def getComp (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) : K :=
+  ArrayType.get xs.data ((toFin i).1 * nX + j) (xs.index_lt_size i j hj)
 
 @[simp]
 theorem getComp_getElem_eq_get (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
     HasFlatRepr.getComp (Ks := Ks) xs[i] j hj
     =
-    VectorType.get xs.data ((toFin i).1 * nX + j) (by
-      have hi := (toFin i).2
-      tbounds) := by
-  rw[getElem_eq_get];
-  simp [get, HasFlatRepr.getComp_get_eq_vector_get, offset]
-  --
+    ArrayType.get xs.data ((toFin i).1 * nX + j) (xs.index_lt_size i j hj) := by
+  rw [getElem_eq_get]
+  simp [get, HasFlatRepr.getComp_get_eq_array_get, offset]
+
 /-! ### Setting -/
 
 @[inline]
 def set (xs : Tensor X I) (i : I) (x : X) : Tensor X I :=
-  { data := HasFlatRepr.set xs.data (offset (nX := nX) i) x (xs.offset_add_width_le_size i) }
+  { data := HasFlatRepr.set xs.data (offset (nX := nX) i) x (xs.offset_add_width_le_size i)
+    size_data := by rw [HasFlatRepr.size_set]; exact xs.size_data }
 
 instance : SetElem (Tensor X I) I X (fun _ _ => True) where
   setElem xs i x _ := set xs i x
@@ -153,22 +163,18 @@ instance : LawfulSetElem (Tensor X I) I where
 
 @[ext]
 theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
-  rcases xs with ⟨xs⟩
-  rcases ys with ⟨ys⟩
+  rcases xs with ⟨xs, hxs⟩
+  rcases ys with ⟨ys, hys⟩
   simp only [mk.injEq]
-  apply VectorType.ext
-  intro k hk
-  by_cases hnX : nX = 0
-  · simp [hnX] at hk
-  · have hnXpos : 0 < nX := Nat.pos_of_ne_zero hnX
-    have hi : k / nX < nI := by
-      rw [Nat.div_lt_iff_lt_mul hnXpos]
-      simpa [Nat.mul_comm] using hk
-    have hj : k % nX < nX := Nat.mod_lt k hnXpos
-    let i : I := IndexType.fromFin ⟨k / nX, hi⟩
-    have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x (k % nX) hj) (h i)
-    simpa [i, getElem_eq_get, get, offset, HasFlatRepr.getComp_get_eq_vector_get,
-      Nat.div_add_mod, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using hcomp
+  apply HasFlatRepr.array_ext (nX := nX) xs ys hxs hys
+  intro k j hk hj
+  have hnX : 0 < nX := Nat.lt_of_le_of_lt (Nat.zero_le j) hj
+  have hi : k < nI := by
+    have : (k + 1) * nX ≤ nI * nX := by rw [Nat.succ_mul]; exact hk
+    exact Nat.lt_of_succ_le (Nat.le_of_mul_le_mul_right this hnX)
+  have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x j hj)
+    (h (IndexType.fromFin ⟨k, hi⟩))
+  simpa [IndexType.toFin_fromFin] using hcomp
 
 theorem extComp {xs ys : Tensor X I}
     (h : (i : I) → (j : Nat) → (hj : j < nX) →
@@ -182,67 +188,157 @@ theorem extComp {xs ys : Tensor X I}
 
 /-! ### Construction -/
 
-def replicate (x : X) : Tensor X I := { data := HasFlatRepr.replicate (Ks := Ks) nI x }
+def replicate (x : X) : Tensor X I :=
+  { data := HasFlatRepr.replicate (Ks := Ks) nI x, size_data := HasFlatRepr.size_replicate nI x }
 
 @[simp]
 theorem getElem_replicate (x : X) (i : I) :
     (replicate (X := X) (I := I) x)[i] = x := by
-  simp [replicate]
+  simp only [getElem_eq_get, get, replicate, offset]
+  exact HasFlatRepr.get_replicate_eq nI x _ (toFin i).2
 
 instance [Inhabited X] : Inhabited (Tensor X I) where
   default := replicate default
 
-
-def ofFn [Inhabited X] (f : I → X) : Tensor X I := Id.run do
-  let mut r := replicate (I:=I) default
-  for_all h : idx in 0...nI do
-    let i := fromFin ⟨idx, h.2⟩
-    r[i] := f i
-  return r
+/-- The tensor with entry `f i` at `i`: one `HasFlatRepr.ofFn`, nothing is filled first. -/
+@[inline]
+def ofFn (f : I → X) : Tensor X I :=
+  { data := HasFlatRepr.ofFn (Ks := Ks) nI fun k => f (fromFin k)
+    size_data := HasFlatRepr.size_ofFn nI _ }
 
 @[simp]
-theorem getElem_ofFn [Inhabited X] (f : I → X) (i : I) : (ofFn f)[i] = f i := by
-  classical
-  unfold ofFn
-  simp [Id.run]
-  change (Fold.fold (0...nI) (replicate (I:=I) default) (fun idx h xs =>
-    setElem xs (fromFin ⟨idx, by simpa [Std.Rco.mem_iff] using h⟩)
-      (f (fromFin ⟨idx, by simpa [Std.Rco.mem_iff] using h⟩)) True.intro))[i] = f i
-  let imap : (idx : Nat) → idx ∈ (0...nI : Std.Rco Nat) → I := fun idx h =>
-    fromFin ⟨idx, by simpa [Std.Rco.mem_iff] using h⟩
-  let update : (idx : Nat) → idx ∈ (0...nI : Std.Rco Nat) → X → X := fun idx h _ =>
-    f (imap idx h)
-  have hinj : Function.Injective (fun idx : {idx // idx ∈ (0...nI : Std.Rco Nat)} =>
-      imap idx.1 idx.2) := by
-    intro a b h
-    apply Subtype.ext
-    have hfin := congrArg (fun j : I => (toFin j).1) h
-    simpa [imap, IndexType.toFin_fromFin] using hfin
-  have hfold := Fold.fold_getElem_setElem_ext
-      (range := (0...nI : Std.Rco Nat))
-      (init := replicate (I:=I) default)
-      (imap := imap)
-      (f := update)
-      (j := i)
-      (hvalid := fun _ _ => True.intro)
-      (himap' := hinj)
-  have hi : i ∈ Set.range (fun idx : {idx // idx ∈ (0...nI : Std.Rco Nat)} => imap idx.1 idx.2) := by
-    exact ⟨⟨(toFin i).1, by simp [Std.Rco.mem_iff, (toFin i).2]⟩, by
-      simp [imap, IndexType.fromFin_toFin]⟩
-  rw [hfold]
-  simp only [hi, ↓reduceDIte]
-  have hchoose := Classical.choose_spec hi
-  simpa [imap] using congrArg f hchoose
+theorem getElem_ofFn (f : I → X) (i : I) : (ofFn f)[i] = f i := by
+  simp only [getElem_eq_get, get, ofFn, offset]
+  rw [HasFlatRepr.get_ofFn nI _ _ (toFin i).2]
+  simp [IndexType.fromFin_toFin]
 
-def ofVector [Inhabited X] (xs : Vector X nI) : Tensor X I :=
+def ofVector (xs : Vector X nI) : Tensor X I :=
   ofFn fun i => xs[IndexType.toFin i]
 
 @[simp]
-theorem get_ofVector [Inhabited X] (xs : Vector X nI) (i : I) :
+theorem get_ofVector (xs : Vector X nI) (i : I) :
     get (ofVector xs) i = xs[(IndexType.toFin i).1]'(IndexType.toFin i).2 := by
   rw [← getElem_eq_get]
   rw [ofVector, getElem_ofFn]
   rfl
+
+@[simp]
+theorem getElem_ofVector (xs : Vector X nI) (i : I) :
+    (ofVector (I := I) xs)[i] = xs[(IndexType.toFin i).1]'(IndexType.toFin i).2 := by
+  rw [getElem_eq_get]; exact get_ofVector xs i
+
+/-! ### The specification view -/
+
+/-- The values of the tensor, in the order of `toFin`. -/
+def toVector (xs : Tensor X I) : Vector X nI :=
+  Vector.ofFn fun k => xs[(fromFin k : I)]
+
+@[simp]
+theorem getElem_toVector (xs : Tensor X I) (k : Nat) (hk : k < nI) :
+    (toVector xs)[k] = xs[(fromFin ⟨k, hk⟩ : I)] := by
+  simp [toVector]
+
+@[simp]
+theorem toVector_ofVector (xs : Vector X nI) : toVector (ofVector (I := I) xs) = xs := by
+  ext k hk
+  simp [IndexType.toFin_fromFin]
+
+@[simp]
+theorem ofVector_toVector (xs : Tensor X I) : ofVector (toVector xs) = xs := by
+  ext i
+  simp [IndexType.fromFin_toFin]
+
+theorem toVector_injective : Function.Injective (toVector (X := X) (I := I)) := fun a b h => by
+  rw [← ofVector_toVector a, ← ofVector_toVector b, h]
+
+/-! ### Flat views and flat access
+
+The scalar components of a tensor are a tensor of scalars: `flat` and `ofFlat` reinterpret the same
+storage, only the size proof changes. `uget` and `uset` read and write a component by its flat
+`USize` index. -/
+
+section Flat
+
+variable [HasDefaultFlatRepr K Ks]
+
+/-- The scalar components of `xs`, in storage order, as a tensor of scalars. -/
+@[inline]
+def flat (xs : Tensor X I) : Tensor K (Fin (nI * nX)) :=
+  { data := xs.data, size_data := by rw [xs.size_data, Nat.mul_one] }
+
+/-- Group a tensor of scalars into values of `X`. -/
+@[inline]
+def ofFlat (xs : Tensor K (Fin (nI * nX))) : Tensor X I :=
+  { data := xs.data, size_data := by have := xs.size_data; rwa [Nat.mul_one] at this }
+
+@[simp] theorem data_flat (xs : Tensor X I) : (flat xs).data = xs.data := rfl
+
+@[simp] theorem data_ofFlat (xs : Tensor K (Fin (nI * nX))) :
+    (ofFlat (X := X) (I := I) xs).data = xs.data := rfl
+
+@[simp]
+theorem flat_ofFlat (xs : Tensor K (Fin (nI * nX))) : flat (ofFlat (X := X) (I := I) xs) = xs :=
+  rfl
+
+@[simp]
+theorem ofFlat_flat (xs : Tensor X I) : ofFlat (flat xs) = xs := rfl
+
+/-- Component `k` of `xs` is element `k` of its storage. -/
+theorem getElem_flat (xs : Tensor X I) (k : Fin (nI * nX)) :
+    (flat xs)[(k : Fin (nI * nX))] = ArrayType.get xs.data k.1 (by rw [xs.size_data]; exact k.2) := by
+  simp [getElem_eq_get, get, flat, offset, IndexType.toFin]
+  rfl
+
+end Flat
+
+/-- Component `i` of the storage, by a `USize` index. -/
+@[inline]
+def uget (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) : K :=
+  ArrayType.uget xs.data i (by rw [xs.size_data]; exact h)
+
+/-- Replace component `i` of the storage, by a `USize` index. -/
+@[inline]
+def uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) : Tensor X I :=
+  { data := ArrayType.uset xs.data i x (by rw [xs.size_data]; exact h)
+    size_data := by rw [ArrayType.size_uset]; exact xs.size_data }
+
+theorem uget_eq (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
+    xs.uget i h = ArrayType.get xs.data i.toNat (by rw [xs.size_data]; exact h) := by
+  simp [uget]
+
+theorem data_uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
+    (xs.uset i x h).data = ArrayType.set xs.data i.toNat x (by rw [xs.size_data]; exact h) := by
+  simp [uset]
+
+theorem size_uset_data (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
+    ArrayType.size (xs.uset i x h).data = nI * nX := (xs.uset i x h).size_data
+
+theorem uget_uset_eq (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
+    (xs.uset i x h).uget i h = x := by
+  simp [uget, uset]
+
+theorem uget_uset_ne (xs : Tensor X I) (i j : USize) (x : K) (hi : i.toNat < nI * nX)
+    (hj : j.toNat < nI * nX) (hij : i ≠ j) :
+    (xs.uset i x hi).uget j hj = xs.uget j hj := by
+  simp only [uget, uset]
+  exact ArrayType.uget_uset_ne _ _ _ _ _ hij _
+
+section Flat
+
+variable [HasDefaultFlatRepr K Ks]
+
+theorem uget_eq_getElem_flat (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
+    xs.uget i h = (flat xs)[(⟨i.toNat, h⟩ : Fin (nI * nX))] := by
+  rw [getElem_flat, uget_eq]
+
+theorem flat_uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
+    flat (xs.uset i x h) = set (flat xs) (⟨i.toNat, h⟩ : Fin (nI * nX)) x := by
+  have hoff : offset (nX := 1) (⟨i.toNat, h⟩ : Fin (nI * nX)) = i.toNat := by
+    simp [offset, IndexType.toFin]
+  simp only [flat, set, uset, Tensor.mk.injEq, hoff]
+  exact ArrayType.uset_eq (Ks := Ks) xs.data i x _
+
+end Flat
 
 open TensorIndexType in
 instance {I nI r shape} [IndexType I nI] [TensorIndexType I nI r shape] [ToString X] :
