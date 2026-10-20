@@ -710,6 +710,17 @@ left operand is updated in place when exclusive; `add_def`, `sub_def`, `smul_def
 from `Tensor.replicate 0` for the output (read by `beta = 0`, so it must hold finite values) and
 return `ofFlat (tensorGemv/tensorGemm …)`; the `VMul` instances are unchanged.
 
+**Tensor equivalences and `AdjointSpace`** (step s20; `NumLean/Data/Tensor/Algebra/Equiv.lean`,
+`AdjointSpace.lean`). Binders `{Ks : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]`. `finvecEquiv`
+(inverse `Tensor.ofFn`, no `Inhabited X`), `finvecEquiv_zero/add/neg/sub/smul`, the public
+`getElem_matVecMul_fin`/`getElem_vecMatMul_fin`/`getElem_matMul_fin` and `finvecEquiv_vecMatMul/
+matVecMul/matMul` keep their names and statements; their proofs are those of the private `…_fin`
+lemmas of `Lawful.lean` (s19), i.e. through the flat views (`getElem_ofFlat_scalar`,
+`getElem_eq_getElem_flat_scalar`, `get_tensorGemv`/`get_tensorGemm'`) with the layout helper
+lemmas copied as private lemmas of `Equiv.lean`. `requiv_rnorm_eq_norm₂` is unchanged apart from
+binders. The aggregators `NumLean.Data.Tensor.Algebra` and `NumLean.Data.Tensor` (including `Notation`
+and `Ops`) build.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
