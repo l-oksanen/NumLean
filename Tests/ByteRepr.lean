@@ -3,6 +3,8 @@ module
 public import NumLean.Interfaces.ByteRepr
 public import NumLean.Data.ByteRepr.Native
 public meta import NumLean.Data.ByteRepr.Native
+public import NumLean.Data.ByteRepr.Scalars
+public meta import NumLean.Data.ByteRepr.Scalars
 
 @[expose] public section
 
@@ -258,5 +260,85 @@ def cowTest (bs : ByteArray) : Option (Bool × Bool × Bool) :=
 #guard cowTest zeros == some (true, true, true)
 -- a fresh (exclusive) array is updated in place and still holds the right contents
 #guard rtUInt32 ⟨Array.replicate 32 0⟩ 3 0xDEADBEEF == some 0xDEADBEEF
+
+/-! ### Scalar instances -/
+
+example : ByteRepr.byteSize (Float × Int8) = 16 := rfl
+example : ByteRepr.byteSize (Int8 × Float) = 16 := rfl
+example : ByteRepr.byteSize Complex64 = 16 := rfl
+example : ByteRepr.byteSize Complex32 = 8 := rfl
+example : ByteRepr.byteSize (Float32 × Int8) = 8 := rfl
+example : ByteRepr.byteSize (Int8 × Int16 × Int32) = 12 := rfl
+example : ByteRepr.alignOf (Float × Int8) = 8 := rfl
+example : ByteRepr.alignOf Complex32 = 4 := rfl
+
+/-- Write `x` at `off` through the class, read it back. -/
+def rtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (off : Nat) (x : X) : Option X :=
+  if h : off + n ≤ bs.size then
+    some (ByteRepr.read (ByteRepr.write bs off x h) off (by simpa using h))
+  else none
+
+/-- Same through the element-indexed `uwrite`/`uread`. -/
+def urtClass {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize) (x : X) :
+    Option X :=
+  if h : i.toNat * n + n ≤ bs.size then
+    some (ByteRepr.uread (ByteRepr.uwrite bs i x h) i (by simpa [ByteRepr.uwrite_eq] using h))
+  else none
+
+#guard rtClass zeros 3 (0xAB : UInt8) == some 0xAB
+#guard rtClass zeros 3 (0xBEEF : UInt16) == some 0xBEEF
+#guard rtClass zeros 3 (0xDEADBEEF : UInt32) == some 0xDEADBEEF
+#guard rtClass zeros 3 (0x0123456789ABCDEF : UInt64) == some 0x0123456789ABCDEF
+#guard rtClass zeros 3 (-1 : Int8) == some (-1)
+#guard rtClass zeros 3 (-128 : Int8) == some (-128)
+#guard rtClass zeros 3 (127 : Int8) == some 127
+#guard rtClass zeros 3 (-2 : Int16) == some (-2)
+#guard rtClass zeros 3 (-32768 : Int16) == some (-32768)
+#guard rtClass zeros 3 (32767 : Int16) == some 32767
+#guard rtClass zeros 3 (-123456 : Int32) == some (-123456)
+#guard rtClass zeros 3 (-2147483648 : Int32) == some (-2147483648)
+#guard rtClass zeros 3 (2147483647 : Int32) == some 2147483647
+#guard rtClass zeros 3 (-9007199254740993 : Int64) == some (-9007199254740993)
+#guard rtClass zeros 3 (-9223372036854775808 : Int64) == some (-9223372036854775808)
+#guard rtClass zeros 3 (9223372036854775807 : Int64) == some 9223372036854775807
+#guard rtClass zeros 3 (1.5 : Float) == some 1.5
+#guard rtClass zeros 3 (-1.5 : Float32) == some (-1.5)
+#guard (rtClass zeros 3 (-0.0 : Float)).map (·.toBits) == some 0x8000000000000000
+#guard (rtClass zeros 3 (0.0 / 0.0 : Float32)).any (·.isNaN)
+
+#guard urtClass zeros 1 (0xAB : UInt8) == some 0xAB
+#guard urtClass zeros 5 (0xBEEF : UInt16) == some 0xBEEF
+#guard urtClass zeros 5 (-7 : Int8) == some (-7)
+#guard urtClass zeros 5 (-7 : Int16) == some (-7)
+#guard urtClass zeros 5 (-7 : Int32) == some (-7)
+#guard urtClass zeros 3 (-7 : Int64) == some (-7)
+#guard urtClass zeros 3 (2.5 : Float) == some 2.5
+#guard urtClass zeros 3 (-2.5 : Float32) == some (-2.5)
+#guard urtClass zeros 4 (-2 : Int64) == none
+
+-- complex numbers
+#guard (rtClass zeros 3 (Complex64.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
+  == some (1.5, -2.5)
+#guard (rtClass zeros 3 (Complex32.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
+  == some (1.5, -2.5)
+#guard (urtClass zeros 1 (Complex64.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
+  == some (1.5, -2.5)
+#guard (urtClass zeros 2 (Complex32.mk 1.5 (-2.5))).map (fun z => (z.re, z.im))
+  == some (1.5, -2.5)
+#guard (rtClass zeros 3 (Complex64.mk (-0.0) (1.0 / 0.0))).map (fun z => (z.re.toBits, z.im.toBits))
+  == some (0x8000000000000000, 0x7FF0000000000000)
+-- the complex layout is `re`, `im` side by side, little endian
+#guard (ByteRepr.write zeros 0 (Complex32.mk 1.0 2.0) (by decide : 0 + 8 ≤ zeros.size)).data.extract 0 8
+  == #[0, 0, 0x80, 0x3F, 0, 0, 0, 0x40]
+
+-- products with padding
+#guard rtClass zeros 3 ((1.5 : Float), (-100 : Int8)) == some (1.5, -100)
+#guard rtClass zeros 3 ((-100 : Int8), (1.5 : Float)) == some (-100, 1.5)
+#guard rtClass zeros 3 ((1.5 : Float32), (-100 : Int8)) == some (1.5, -100)
+#guard rtClass zeros 3 ((7 : Int8), (-300 : Int16), (-70000 : Int32)) == some (7, -300, -70000)
+#guard urtClass zeros 1 ((1.5 : Float), (-100 : Int8)) == some (1.5, -100)
+-- the padding of `Float × Int8` is untouched: the array is zero outside the written bytes
+#guard (ByteRepr.write zeros 0 ((1.5 : Float), (-1 : Int8)) (by decide : 0 + 16 ≤ zeros.size)).data.extract 8 16
+  == #[0xFF, 0, 0, 0, 0, 0, 0, 0]
 
 end NumLean.Tests.ByteRepr
