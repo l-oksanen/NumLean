@@ -647,6 +647,29 @@ unassigned while the instance is searched); the scratch file passed them as `inf
 derived tensor operations of later steps should go through binders `[TensorRingOps Ks K]` or
 supply them.
 
+**`TensorScatterAddOps` on `Tensor`** (steps s15; `NumLean/Interfaces/TensorScatter.lean`,
+`NumLean/Data/ArrayType/TensorScatter.lean`). `class TensorScatterAddOps (Ks : Type) (K : Type) [Add K]
+[ArrayType Ks K] [HasDefaultFlatRepr K Ks]` with `tensorScatterAdd {m n r shape} (src : Tensor K (Fin
+n)) srcMap (dst : Tensor K (Fin m)) dstMap : Tensor K (Fin m)` (no injectivity of `dstMap`);
+`LawfulTensorScatterAddOps` states `(tensorScatterAdd src srcMap dst dstMap).toVector =
+Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap`, and `TensorScatterAddOps.
+toVector_tensorScatterAdd` restates it for a lawful instance. The `Vector` instances are deleted.
+Generic `instance (priority := low) instTensorScatterAddOpsOfArrayType` (same priority reasoning as
+`TensorRingOps`): the logical `ArrayType.tensorScatterAdd` is `ofVector (Vector.tensorScatterAdd …)`,
+`@[implemented_by tensorScatterAddImpl]` with the `unsafe` `@[specialize]` loops `scatterRec` (outer
+axes, `for_all`) and `scatterStrided` (last axis, count-down, `ArrayType.uget`/`uset`), a port of the
+`Float64Vector` kernel. `instLawfulTensorScatterAddOpsArray` is the only lawful instance (`Array K`),
+float storages stay without one (the accumulation order is observable).
+
+C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s15check -c`, `Buffer Float`, the
+method called under `[TensorScatterAddOps Ks K]` binders): `scatterStrided` is a bare `goto` loop:
+`lean_usize_dec_eq` on the count, two `lean_usize_shift_left` by 3, two inline memcpy reads (dst, src),
+`lean_float_add` on unboxed doubles, one inline memcpy write with the exclusivity check,
+`lean_usize_add`/`sub` for the offsets and counter. No `lean_nat_*`, boxing, `lean_apply_*` or
+allocation per element (the `Nat` axis tests and the range object are per axis pass). As with
+`TensorRingOps`, calling `TensorScatterAddOps.tensorScatterAdd` directly at a concrete storage does not
+elaborate (the `[Add K]` binder of the method is not filled in); call it under instance binders.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
