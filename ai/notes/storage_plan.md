@@ -735,6 +735,37 @@ instances and `instLawfulTensorRingOpsArray`), `instHasDefaultFlatReprComplex : 
 (Array ℂ)` (`Real/ComplexModel.lean`). Examples in `Real/RealModel.lean`: `NormedAddCommGroup` and
 `InnerProductSpace` of `Tensor ℝ (Fin 3)` and `Tensor ℂ (Fin 3)`.
 
+**`Float` and `Float32` on `Buffer`** (step s22). `instance : HasDefaultFlatRepr Float (Buffer Float)`
+(`Float64/HasFlatRepr.lean`), `instance : RealModelOps Float64 (Buffer Float)` with `toAxpy :=
+inferInstance` (`Float64/RealModel.lean`), `instance : HasDefaultFlatRepr Float32 (Buffer Float32)`
+(`Float32/HasFlatRepr.lean`). `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the generic
+`ArrayType` instances; the two `HasFlatRepr` files import `NumLean/Data/ArrayType/TensorType`,
+`TensorAlgebra` and `TensorScatter`, so the aggregators `Float64`/`Float32` provide them. There is no
+lawful instance at `Buffer` storages (as before). Deleted: `Float64/{Float64Array,Float64Vector,VectorType,
+TensorType,TensorAlgebra}.lean`, `Float64/Impl/{TensorType,TensorAlgebra}.lean`,
+`Float32/{Float32Array,Float32Vector,VectorType}.lean`; `c/float_array_tensor_ops.c`, its `_test.c`
+and the empty `c/float32_array.c`; in `c/scalar_arrays.c` the `float32` instance of
+`DEFINE_SCALAR_ARRAY` and `lean_float32_array_{replicate,replicate2,pop,append}`,
+`numlean_float_array_{replicate,replicate2,pop,append}` and `lean_float_array_reserve` (the
+Int32/Int64/USize functions stay). `lakefile.lean` (the `Float32Array`/`Float64Array` `lean_lib`s) and
+`NumLean.lean` are left to the library step; `libNumLeanNative` and `Complex64.NativeKernels` build
+with the reduced C.
+
+End-to-end C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s22check -c`, scratch file
+with `Tensor Float (Fin n)`: `x + y`, `a • x`, `inner Float x y`, `x[i]`, `Tensor.ofFn`; no local
+instance, the real `HasDefaultFlatRepr Float (Buffer Float)` and generic instances):
+- `x + y` (`axpyStrided`): bare `goto` loop: `lean_usize_dec_eq` on the count, two shifts by 3, two inline
+  memcpy reads, `lean_float_mul`/`add`, one inline memcpy write with the exclusivity check, `USize`
+  add/sub of the offsets and counter.
+- `a • x` (`scalStrided`): the same with one read, one multiply, one write.
+- `inner Float x y` (`dotStrided`): returns an unboxed `double` accumulator; per element two reads, a
+  multiply and an add (`star` compiled away).
+- `x[i]`: `lean_usize_of_nat i`, shift by 3, one inline memcpy read (the offset `toFin i * nX` folded).
+- `Tensor.ofFn`: `Buffer.ofUFn.loop` specialised: per element `lean_usize_to_nat`/`Nat`-to-`Float` of
+  the user's body (`i.val.toFloat`) and an inline memcpy write; no allocation.
+- No `lean_apply_*` anywhere in the specialised code, no boxing or allocation per element. The
+  `lean_nat_*` that remain are the per-axis `dim < r` tests of the `…Rec` functions (per axis pass).
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
