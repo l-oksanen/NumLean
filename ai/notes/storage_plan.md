@@ -341,6 +341,42 @@ no `FloatArray`, `VectorType` or per-scalar vector type left outside the `unsafe
 benchmark baselines; no
 transitional code (rule 10); benchmark numbers recorded, none more than 5% slower.
 
+### Settled in Phase 2
+
+**`ArrayType Ks K`** (`NumLean/Interfaces/ArrayType.lean`, no Mathlib, `K` an `outParam`; tests in
+`Tests/ArrayType.lean`). Unsized, laws included; every law is against `toArray`. Fields (operation,
+law):
+
+- `toArray`, `ofArray`: `toArray_ofArray`, `ofArray_toArray` (bijection; `ext_toArray`).
+- `size`: `size_eq : size xs = (toArray xs).size`.
+- `get xs i (h : i < size xs)`: `get_eq` (`= (toArray xs)[i]`); `uget xs (i : USize) (h : i.toNat < size xs)`:
+  `uget_eq : uget xs i h = get xs i.toNat h`.
+- `set xs i x h`: `toArray_set`; `uset xs i x h`: `uset_eq : uset xs i x h = set xs i.toNat x h`.
+- `push`: `toArray_push`; `pop` (nothing if empty): `toArray_pop`; `append`: `toArray_append`;
+  `swap xs i j hi hj`: `toArray_swap`.
+- `replicate m x`: `toArray_replicate`; `emptyWithCapacity c`: `toArray_emptyWithCapacity` (`= #[]`);
+  `ofFn m (f : Fin m → K)`: `toArray_ofFn : toArray (ofFn m f) = Array.ofFn f`.
+- `ofFnBlocks n w (f : Fin n → Fin w → K)`: laws `toArray_ofFnBlocks_size` (size `n * w`) and
+  `getElem_toArray_ofFnBlocks` (element `i * w + j` is `f i j`). Contract: an implementation
+  evaluates `f i` once per block and allocates without a fill. The data field has a default
+  (`ofFn (n * w) (ArrayType.flatten f)`, with `/` and `%`); a default for the two law fields is not
+  possible (the default tactic of a field cannot name the other fields in an instance), so an
+  instance that keeps the default proves them with
+  `ArrayType.toArray_size_ofFnBlocks_default`/`getElem_toArray_ofFnBlocks_default` from its
+  `toArray_ofFn` (see the `Array K` instance).
+
+Derived (namespace `ArrayType`): `toArray_injective`/`ofArray_injective`/`..._surjective`,
+`ArrayType.ind`, `size_*` for every operation (simp), `get_eq_getElem`, `getElem_toArray` (simp,
+turns `(toArray xs)[i]` into `get`), `ext` (equal sizes, equal `get`s), `ext_toArray`,
+`get_set_eq/ne/set`, `uget_uset_eq/ne`, `get_push/_lt/_eq`, `get_pop`, `get_append_left/right`,
+`get_swap/_left/_right/_ne`, `get_replicate`, `get_ofFn`, `get_ofArray`, `get_ofFnBlocks`,
+`get_of_eq`, `get_eq_of_toArray` (read through an equation for `toArray`; use it instead of
+rewriting `toArray xs` inside `(toArray xs)[i]`, which is a dependent rewrite). Simp: the
+`toArray_*` fields, `uget_eq`, `uset_eq` (so `uget`/`uset` normalise to `get`/`set`), the `size_*`
+lemmas, and the `*_eq` reads. The only instance so far is `Array K` (`toArray = ofArray = id`,
+`uget`/`uset` are `Array.uget`/`Array.uset`); `Buffer K` follows. Axioms of the main lemmas:
+`propext`, `Quot.sound` (the `Array` instance and `flatten_block_index` also `Classical.choice`).
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
