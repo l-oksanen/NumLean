@@ -1,7 +1,11 @@
 /* Native `Complex64` tensor kernels: dot, GEMV, GEMM over rank-polymorphic strided layouts.
 
-Storage: a `Complex64Vector n` is a `FloatArray` of `2 * n` doubles, element `e` at `2e` (re)
-and `2e + 1` (im).  Shapes and layouts are passed in one descriptor `Array Nat` (one allocation
+Storage: the `ByteArray` of a `Buffer Complex64`, 16 bytes per element: the interleaved doubles
+`re, im` (little endian, the `ByteRepr` layout of `Complex64`), element `e` at doubles `2e` (re)
+and `2e + 1` (im).  The array is read through `(double *) lean_sarray_cptr(..)`: a Lean object's
+payload is 8-byte aligned, which is all that is assumed.  The byte size of an array is never used
+to derive an element count (a `Buffer` may carry trailing bytes): the kernels with no descriptor
+take the count as an argument.  Shapes and layouts are passed in one descriptor `Array Nat` (one allocation
 per call; the per-kernel layout of the descriptor is documented at each entry point).  Offsets
 and strides are in complex elements.
 
@@ -84,8 +88,10 @@ static lean_obj_res mk_complex64(double re, double im) {
 }
 
 static lean_obj_res ensure_exclusive(lean_obj_arg a) {
-    return lean_is_exclusive(a) ? a : lean_copy_float_array(a);
+    return lean_is_exclusive(a) ? a : lean_copy_byte_array(a);
 }
+
+static inline double *doubles(lean_obj_arg a) { return (double *)lean_sarray_cptr(a); }
 
 /* acc += sum over the row-major multi-index of `shape` (axes `dim..`) of x[i] * y[i], or of
 conj(x[i]) * y[i] when `conj` is set (the imaginary part of x is negated before the product, as
@@ -217,8 +223,8 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_dot(
     size_t yOff = desc_next(&d);
     const size_t *yStr = desc_take(&d, r);
     double re = 0.0, im = 0.0;
-    dot_rec(0, &shape, lean_float_array_cptr(xs), xOff, xStr,
-            lean_float_array_cptr(ys), yOff, yStr, 1, &re, &im);
+    dot_rec(0, &shape, doubles(xs), xOff, xStr,
+            doubles(ys), yOff, yStr, 1, &re, &im);
     desc_free(&d);
     return mk_complex64(re, im);
 }
@@ -243,9 +249,9 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemv(
     size_t yOff = desc_next(&d);
     const size_t *yStr = desc_take(&d, ra);
     y = ensure_exclusive(y);
-    double *yp = lean_float_array_cptr(y);
-    const double *ap = lean_float_array_cptr(A);
-    const double *xp = lean_float_array_cptr(x);
+    double *yp = doubles(y);
+    const double *ap = doubles(A);
+    const double *xp = doubles(x);
     size_t nRows = numel_of(&rows);
     size_t i = 0;
     for (; i + 4 <= nRows; i += 4) {
@@ -292,9 +298,9 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
     const size_t *cIStr = desc_take(&d, ri);
     const size_t *cJStr = desc_take(&d, rj);
     C = ensure_exclusive(C);
-    double *cp = lean_float_array_cptr(C);
-    const double *ap = lean_float_array_cptr(A);
-    const double *bp = lean_float_array_cptr(B);
+    double *cp = doubles(C);
+    const double *ap = doubles(A);
+    const double *bp = doubles(B);
     size_t nI = numel_of(&is), nJ = numel_of(&js);
     for (size_t i = 0; i < nI; ++i) {
         size_t aBase = aOff + offset_of_linear(&is, aIStr, i);
@@ -322,51 +328,50 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
     return C;
 }
 
-/* Real scaling, real axpy and real dot over the whole interleaved storage (`2n` doubles).  The
-real action of `a : Float` on `Complex64Vector` acts on `re` and `im` alike, so the layout of the
-complex elements is irrelevant: the loops run contiguously over `lean_float_array_size` entries.
-Each entry is a single IEEE operation (no FMA: compile with `-ffp-contract=off`).  The owned
-output array is updated in place when it is exclusive and copied otherwise. */
+/* Real scaling, real axpy and real dot over the first `n` complex elements, i.e. `2n` doubles of
+the interleaved storage.  The real action of `a : Float` on a `Buffer Complex64` acts on `re` and
+`im` alike, so the layout of the complex elements is irrelevant: the loops run contiguously.
+The count `n` (in complex elements) is an argument, never derived from the byte size.  Each entry
+is a single IEEE operation (no FMA: compile with `-ffp-contract=off`).  The owned output array is
+updated in place when it is exclusive and copied otherwise.  Only the first `2n` doubles are
+touched. */
 
-/* xs[k] := a * xs[k] */
-LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(double a, lean_obj_arg xs) {
+/* xs[k] := a * xs[k], k < 2n */
+LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(double a, size_t n, lean_obj_arg xs) {
     xs = ensure_exclusive(xs);
-    size_t n = lean_sarray_size(xs);
-    double *p = lean_float_array_cptr(xs);
-    for (size_t k = 0; k < n; ++k) p[k] = a * p[k];
+    double *p = doubles(xs);
+    for (size_t k = 0; k < 2 * n; ++k) p[k] = a * p[k];
     return xs;
 }
 
-/* ys[k] := ys[k] + a * xs[k] */
+/* ys[k] := ys[k] + a * xs[k], k < 2n */
 LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
-        double a, b_lean_obj_arg xs, lean_obj_arg ys) {
+        double a, size_t n, b_lean_obj_arg xs, lean_obj_arg ys) {
     ys = ensure_exclusive(ys);
-    size_t n = lean_sarray_size(ys);
-    const double *x = lean_float_array_cptr(xs);
-    double *y = lean_float_array_cptr(ys);
-    for (size_t k = 0; k < n; ++k) y[k] = y[k] + a * x[k];
+    const double *x = doubles(xs);
+    double *y = doubles(ys);
+    for (size_t k = 0; k < 2 * n; ++k) y[k] = y[k] + a * x[k];
     return ys;
 }
 
-/* sum_k xs[k] * ys[k] with four independent accumulators: lane j sums the products with
+/* sum_{k<2n} xs[k] * ys[k] with four independent accumulators: lane j sums the products with
 k = j (mod 4) in index order, starting from 0, and the result is ((l0 + l1) + (l2 + l3)).  One
 accumulator would be a single dependency chain of `2n` additions (latency bound); the four lanes
-make the kernel throughput bound and need no reassociation by the compiler.  The Lean reference
-`Complex64Vector.realDot` states the same order. */
-LEAN_EXPORT double numlean_complex64_real_dot(b_lean_obj_arg xs, b_lean_obj_arg ys) {
-    size_t n = lean_sarray_size(xs);
-    const double *x = lean_float_array_cptr(xs);
-    const double *y = lean_float_array_cptr(ys);
+make the kernel throughput bound and need no reassociation by the compiler. */
+LEAN_EXPORT double numlean_complex64_real_dot(size_t n, b_lean_obj_arg xs, b_lean_obj_arg ys) {
+    size_t m = 2 * n;
+    const double *x = doubles(xs);
+    const double *y = doubles(ys);
     double l0 = 0.0, l1 = 0.0, l2 = 0.0, l3 = 0.0;
     size_t k = 0;
-    for (; k + 4 <= n; k += 4) {
+    for (; k + 4 <= m; k += 4) {
         l0 = l0 + x[k] * y[k];
         l1 = l1 + x[k + 1] * y[k + 1];
         l2 = l2 + x[k + 2] * y[k + 2];
         l3 = l3 + x[k + 3] * y[k + 3];
     }
-    if (k < n) { l0 = l0 + x[k] * y[k]; ++k; }
-    if (k < n) { l1 = l1 + x[k] * y[k]; ++k; }
-    if (k < n) { l2 = l2 + x[k] * y[k]; ++k; }
+    if (k < m) { l0 = l0 + x[k] * y[k]; ++k; }
+    if (k < m) { l1 = l1 + x[k] * y[k]; ++k; }
+    if (k < m) { l2 = l2 + x[k] * y[k]; ++k; }
     return (l0 + l1) + (l2 + l3);
 }

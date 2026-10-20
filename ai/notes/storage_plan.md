@@ -765,6 +765,13 @@ instance, the real `HasDefaultFlatRepr Float (Buffer Float)` and generic instanc
   the user's body (`i.val.toFloat`) and an inline memcpy write; no allocation.
 - No `lean_apply_*` anywhere in the specialised code, no boxing or allocation per element. The
   `lean_nat_*` that remain are the per-axis `dim < r` tests of the `…Rec` functions (per axis pass).
+- `Complex64` native kernels (`c/complex64_tensor_ops.c`, `Complex64/NativeKernels.lean`, now
+  namespace `NumLean.Complex64.Native`) take the `ByteArray` of a `Buffer Complex64`: borrowed
+  inputs read through `(double *) lean_sarray_cptr`, outputs of `gemv`/`gemm`/`realScal`/`realAxpy`
+  reused when `lean_is_exclusive` and copied with `lean_copy_byte_array` otherwise. `realScal`,
+  `realAxpy` and `realDot` take the element count `n : USize` (in complex elements, `2n` doubles)
+  and never read `lean_sarray_size`. Descriptors, evaluation orders and the four-lane `realDot`
+  scheme are unchanged. Compiles with `-Wall -Wextra` without warnings. The Lean wrappers follow.
 
 ### Phase 2 baseline (before the storage switch)
 
