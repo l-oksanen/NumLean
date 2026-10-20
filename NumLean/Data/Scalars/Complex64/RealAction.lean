@@ -8,9 +8,10 @@ public import NumLean.Data.Tensor.Algebra.Ops
 
 /-! # The real action on `Complex64` tensors
 
-`SMul Float`, `Axpy Float` and `Inner Float` on every tensor whose storage is `Complex64Vector`,
-generic in the element type `X` and the index type `I` (rule 2).  They run the native kernels
-`Complex64Vector.realScal/realAxpy/realDot` over the interleaved `re, im` data.
+`SMul Float`, `Axpy Float` and `Inner Float` on every tensor stored in `Buffer Complex64`, generic
+in the element type `X` and the index type `I` (rule 2). Logically they are `Buffer` loops over the
+`nI * nX` complex elements (`mapInPlace`, `zipWithInPlace`, a fold); at run time they are the native
+kernels `Native.realScal/realAxpy/realDot` over the interleaved `re, im` data.
 
 NumLean states no laws about floating-point arithmetic (design rule 9), so there are none here; the
 agreement with the route through the complex scalar is checked on finite data in
@@ -19,18 +20,64 @@ agreement with the route through the complex scalar is checked on finite data in
 namespace NumLean.Tensor
 
 variable {X : Type u} {I : Type v} {nX nI : Nat}
-  [HasDefaultFlatRepr X Complex64Vector] [HasFlatRepr X Complex64Vector nX] [IndexType I nI]
+  [HasDefaultFlatRepr X (Buffer Complex64)] [HasFlatRepr X (Buffer Complex64) nX] [IndexType I nI]
+
+/-- `d` as a tensor, trusting that it holds `nI * nX` elements (the native kernels keep the size).
+A separate function, so the size proof does not mention `unsafe` code. -/
+@[inline] unsafe def ofBytesUnchecked (bs : ByteArray) : Tensor X I :=
+  { data := Buffer.ofByteArray bs, size_data := lcProof }
+
+unsafe def realScalNative (a : Float) (x : Tensor X I) : Tensor X I :=
+  ofBytesUnchecked (Complex64.Native.realScal a (nI * nX).toUSize (Buffer.unsafeToByteArray x.data))
+
+unsafe def realAxpyNative (a : Float) (x y : Tensor X I) : Tensor X I :=
+  ofBytesUnchecked (Complex64.Native.realAxpy a (nI * nX).toUSize (Buffer.unsafeToByteArray x.data)
+    (Buffer.unsafeToByteArray y.data))
+
+unsafe def realDotNative (x y : Tensor X I) : Float :=
+  Complex64.Native.realDot (nI * nX).toUSize (Buffer.unsafeToByteArray x.data)
+    (Buffer.unsafeToByteArray y.data)
+
+/-- The storage of a tensor holds `nI * nX` complex elements. -/
+theorem size_data_complex64 (x : Tensor X I) : x.data.size = nI * nX := x.size_data
+
+/-- `a` times both components of every complex element. -/
+@[implemented_by realScalNative]
+def realScal (a : Float) (x : Tensor X I) : Tensor X I :=
+  { data := Buffer.mapInPlace (fun z : Complex64 => ⟨a * z.re, a * z.im⟩) x.data
+    size_data := (Buffer.size_mapInPlace ..).trans x.size_data_complex64 }
+
+/-- `y + a • x` componentwise, written at the bytes of `y`. -/
+@[implemented_by realAxpyNative]
+def realAxpy (a : Float) (x y : Tensor X I) : Tensor X I :=
+  { data := Buffer.zipWithInPlace (fun (v w : Complex64) => ⟨v.re + a * w.re, v.im + a * w.im⟩)
+      y.data x.data (x.size_data_complex64.trans y.size_data_complex64.symm)
+    size_data := (Buffer.size_zipWithInPlace ..).trans y.size_data_complex64 }
+
+/-- `∑ₖ re xₖ * re yₖ + im xₖ * im yₖ` over the interleaved components `re₀, im₀, re₁, …`, summed
+in the four lanes of the native kernel: lane `j` takes the components `k ≡ j (mod 4)` in index
+order, and the result is `(l₀ + l₁) + (l₂ + l₃)`. Element `i` puts its `re` product in lane `0`
+(`i` even) or `2` (`i` odd) and its `im` product in lane `1` or `3`. -/
+@[implemented_by realDotNative]
+def realDot (x y : Tensor X I) : Float :=
+  let lanes := Fin.foldl (nI * nX) (fun (l : Float × Float × Float × Float) k =>
+      let a := x.data.get k.1 (by rw [x.size_data_complex64]; exact k.2)
+      let b := y.data.get k.1 (by rw [y.size_data_complex64]; exact k.2)
+      if k.1 % 2 = 0 then (l.1 + a.re * b.re, l.2.1 + a.im * b.im, l.2.2.1, l.2.2.2)
+      else (l.1, l.2.1, l.2.2.1 + a.re * b.re, l.2.2.2 + a.im * b.im))
+    (0.0, 0.0, 0.0, 0.0)
+  (lanes.1 + lanes.2.1) + (lanes.2.2.1 + lanes.2.2.2)
 
 /-- `r • x` scales every real component of the interleaved data by `r`. -/
 instance instSMulFloatComplex64 : SMul Float (Tensor X I) :=
-  ⟨fun r x => { data := Complex64Vector.realScal r x.data }⟩
+  ⟨realScal⟩
 
 /-- `axpy a x y = y + a • x`; like `Tensor.instAxpy` it mutates `y` when it can. -/
 instance instAxpyFloatComplex64 : Axpy Float (Tensor X I) :=
-  ⟨fun a x y => { data := Complex64Vector.realAxpy a x.data y.data }⟩
+  ⟨realAxpy⟩
 
 /-- The real part of the sesquilinear complex `dot`: `∑ re x * re y + im x * im y`. -/
 instance instInnerFloatComplex64 : Inner Float (Tensor X I) :=
-  ⟨fun x y => Complex64Vector.realDot x.data y.data⟩
+  ⟨realDot⟩
 
 end NumLean.Tensor

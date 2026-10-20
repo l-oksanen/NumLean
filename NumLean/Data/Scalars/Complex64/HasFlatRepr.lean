@@ -1,19 +1,20 @@
 module
 
-public import NumLean.Data.Scalars.Complex64.VectorType
-public import NumLean.Data.Scalars.Float64.VectorType
-public import NumLean.Data.Scalars.UInt8.VectorType
+public import NumLean.Data.Buffer
+public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Data.ArrayType.TensorType
+public import NumLean.Data.ArrayType.TensorAlgebra
+public import NumLean.Data.ArrayType.TensorScatter
 
 @[expose] public section
 
 namespace NumLean
 
-
-instance : HasDefaultFlatRepr Complex64 Complex64Vector where
-
--- instance instHasFlatReprFloatComplex64Vector : HasFlatRepr Float Complex64Vector 2
--- instance instHasFlatReprComplex64FloatVector : HasFlatRepr Complex64 FloatVector 2
--- instance instHasFlatReprComplex64ByteVector : HasFlatRepr Complex64 ByteVector 16
+/-- Tensors of `Complex64` are stored in packed `Buffer Complex64` (interleaved `re, im` doubles,
+16 bytes per element). Their `TensorType` and `TensorScatterAddOps` are the generic `ArrayType`
+instances; `TensorRingOps` is the generic one with the native `dot`/`gemv`/`gemm`
+(`Complex64/TensorAlgebra.lean`). -/
+instance : HasDefaultFlatRepr Complex64 (Buffer Complex64) where
 
 end NumLean

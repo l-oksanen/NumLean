@@ -10,7 +10,8 @@ alignment, and update the output argument in place when it is exclusive and copy
 Offsets and strides are in complex elements, with one stride array per logical index group.
 The byte size of an array is never used as an element count, since a `Buffer` may carry trailing
 bytes: `realScal`, `realAxpy` and `realDot` take the number `n` of complex elements.  The kernels follow the
-evaluation order of the Lean reference implementations in `Complex64/TensorAlgebra.lean`.
+evaluation order of the `Vector` specifications
+(`Data/Vector/TensorAlgebra/Core.lean`) that are the logical bodies of the `Complex64` operations.
 
 This module imports only `Init` so that it can be precompiled (`lakefile.lean`; a precompiled
 module may not import modules of the `NumLean` library) and the externs are available to the
