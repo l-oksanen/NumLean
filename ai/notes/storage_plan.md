@@ -434,6 +434,39 @@ outside the repo): a sum loop and an axpy loop written generically against `Arra
   The only allocation is in my scratch `Complex64` *sum accumulator* (a heap `@[unbox]` structure,
   reused in place with `lean_is_exclusive`); the buffer path itself allocates nothing.
 
+**`Buffer.getD`/`Buffer.get!`** (`NumLean/Data/Buffer/Basic.lean`, section "Checked access at a
+`Nat` index", step s31.3): the counterparts of `FloatArray.getD`/`get!`.
+- `getD (xs : Buffer K) (i : Nat) (d : K) : K := if h : i < xs.size then xs.get i h else d` and
+  `get! [Inhabited K] xs i := xs.getD i default`; laws `getD_of_lt`, `getD_of_le` (both `@[simp]`)
+  and `get!_eq_getD` (`rfl`). Out of bounds both return the default without a panic, like core's
+  `lean_float_array_get`. Tests in `Tests/Buffer.lean`: in bounds, out of bounds, index `2 ^ 70`,
+  `UInt16`, `Float × Int8`, `get!`.
+- Run time (`implemented_by`): `getDImpl`/`getBangImpl`, `@[noinline, specialize] unsafe`, compute
+  `if Bytes.ltSizeDiv bs i nUSize then ureadElem bs (Bytes.unboxIndex i) lcProof else d` on
+  `bs := unsafeToByteArray xs` (`get!`: `default` only in the else branch). New in
+  `NumLean/Data/ByteRepr/Native.lean`: `Bytes.unboxIndex i` (`lean_unbox`) and `Bytes.ltSizeDiv bs i n`
+  (`n != 0 && lean_is_scalar(i) && lean_unbox(i) < lean_sarray_size(bs) / n`, no `__builtin_expect`).
+  `@[noinline]` is deliberate: it keeps the bounds branch out of the Lean IR of the caller (an
+  inlined branch in a `for` loop over a tuple of accumulators cost the loop the reuse of its state
+  cells, an allocation per element, `c28dd63`). Lean only stops inlining: clang still inlines the
+  specialisation, which is in the caller's C file (the linked `forAllBenchmark` has no call to it).
+- C check (2026-10-21, scratch file outside the repository, `lake env lean -c`; the rank-3
+  tail-recursive `UInt64` loop over `Buffer Float` with `getD`, the same with `get!`, and a rank-3
+  `for` loop): the loop calls the specialised `getDImpl`, whose body is one `lean_is_scalar` test, a
+  compare against `lean_sarray_size(bs) / 8` (a shift), `lean_unbox` and the inline `memcpy` read;
+  per element no `lean_nat_*`, boxing, `lean_apply_*` or allocation besides the benchmark's own
+  `flat.toNat` (`lean_uint64_to_nat`, also in the `FloatArray` loop). The `for` loop keeps the
+  reset/reuse of its state cells. In the linked benchmark the machine code of every `getD` loop is
+  the one of its `FloatArray` counterpart (`lean_float_array_get`) except for the bound: `mov
+  size; shr $3; cmp` instead of one `cmp size, i` (the `ByteArray` stores its size in bytes).
+- Cost of that bound: 6–7% in the tightest loop (see the s31.3 table under Phase 2 results, row
+  `tail recursive 0...h(n,n,n) UInt64`, ~1.5 ns per element). A C microbenchmark (outside the
+  repository) built from the exact Lean-generated C of the two loops reproduces it (1.05–1.07; an
+  identical copy of the `FloatArray` loop: 0.99–1.00), and no form of the bound removes it:
+  multiplying (`i < SIZE_MAX / n && i * n + n <= size`, or the unguarded `i * n + n <= size`),
+  `__builtin_expect` (same machine code) and `get!` (no `0.0` materialised) all measure 1.05–1.07.
+  The loop is limited by front-end throughput and the extra ALU op is there in every form.
+
 **`Tensor X I` on `ArrayType`** (`NumLean/Data/Tensor/Basic.lean`, step s8). `structure Tensor X I
 {Ks K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]` has
 `data : Ks` and `size_data : ArrayType.size data = nI * nX` (a Prop; `K^[n]` is `Tensor K (Fin n)`
@@ -1149,6 +1182,9 @@ The tables follow, one per executable; they pool all valid rounds (8; `forAllBen
 
 #### `forAllBenchmark` (7 paired rounds)
 
+The `[Buffer Float]` rows of this table are from s31.2 (checked reads through the benchmark-local
+`bgetD`, rows timed one after the other); they are superseded by the s31.3 table after it.
+
 | row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
 |---|---|---|---|---|---|---|---|
 | tail recursive 0...n Nat n=1000000 *(reference)* | 6.656 ms | 3.672 ms | 3.328 ms | 0.913 | 1.283 | 8.80 / 4.49 | – |
@@ -1175,6 +1211,52 @@ The tables follow, one per executable; they pool all valid rounds (8; `forAllBen
 | direct nested [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 116.6 ms | – | – | – / 6.65 | 1.649; 1.720 |
 | for_all 0...h(n,n,n) UInt64 n=100 *(reference)* | 217.5 ms | 106.2 ms | 150.1 ms | 0.955 | 0.893 | 7.08 / 2.88 | – |
 | for_all [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 145.8 ms | – | – | – / 7.39 | 1.261; 1.292 |
+
+**s31.3: `Buffer.getD` and paired timing (2026-10-21 01:27–01:45, CPU 10).** The six checked reads
+of the `[Buffer Float]` rows are now `xs.getD flat 0.0` (library `Buffer.getD`, see 'Settled in
+Phase 2'); `bgetD` is deleted. Only the worktree's executable was run, 5 times, pinned with
+`taskset -c 10`, each run gated as above (CPUs 10 and 11 below 15% busy over 3 s, load average
+below 6; every run had wall = user time, so none was preempted).
+
+- **Iteration 1** (rows timed one after the other, as in s31.2): the four `bgetD` regressions were
+  gone, but the same-run ratios still moved by up to 1.7 between runs on identical machine code
+  (`direct for 0...n UInt64`: 0.78–1.70). A per-second monitor of CPU 10 during a run showed the
+  cause: its clock moved between 1.6 and 3.6 GHz within one execution (power limits shared with
+  the other workflows' builds; CPU 11 idle). Rows of one pair run seconds apart, so they saw
+  different clocks. Two rows were above 1.05 by noise: `direct nested 0...h(n,n,n) Nat` 1.090 (its
+  machine code is the `FloatArray` loop's plus one `shr`) and `direct for 0...n Nat` 1.066 (no
+  `getD`).
+- **Iteration 2** (the table): `Benchmarks/ForAllBenchmark.lean` now times each `FloatArray` /
+  `[Buffer Float]` pair with `timePair`. Its two bodies run alternately, run by run, and each order
+  is used in half of the runs. Every run is timed on the nanosecond clock. The labels, loops,
+  64 runs and checksums are unchanged. Each pair now sees the same clock: per-run ratios vary by
+  1–5% where they varied by up to 80%.
+  Columns: medians over the 5 runs; **same-run ratio** = median over runs of `Buffer_r /
+  FloatArray_r`; ratio of the minima; range of the per-run ratios; spread `max/min` over runs.
+
+| row (`FloatArray` vs `[Buffer Float]`) | `FloatArray` | `[Buffer Float]` | same-run ratio | ratio of minima | per-run ratios | spread FA / Buf |
+|---|---|---|---|---|---|---|
+| tail recursive 0...n Nat n=1000000 | 2.9 ms | 2.899 ms | 1.000 | 0.987 | 0.987–1.001 | 1.29 / 1.30 |
+| direct for 0...n Nat n=1000000 | 35.34 ms | 36.76 ms | 1.040 | 1.036 | 1.024–1.041 | 1.64 / 1.65 |
+| for_all 0...n Nat n=1000000 | 34.8 ms | 35.27 ms | 1.007 | 1.008 | 0.970–1.014 | 3.00 / 2.99 |
+| tail recursive 0...n UInt64 n=1000000 | 1.541 ms | 1.547 ms | 1.004 | 1.004 | 1.000–1.006 | 3.15 / 3.15 |
+| direct for 0...n UInt64 n=1000000 | 63.26 ms | 60.59 ms | 0.964 | 0.966 | 0.954–0.996 | 2.88 / 2.97 |
+| for_all 0...n UInt64 n=1000000 | 58.85 ms | 57.9 ms | 0.986 | 0.986 | 0.984–1.002 | 3.81 / 3.86 |
+| tail recursive 0...h(n,n,n) Nat n=100 | 7.122 ms | 7.405 ms | 1.032 | 1.008 | 1.008–1.040 | 3.36 / 3.41 |
+| direct nested 0...h(n,n,n) Nat n=100 | 61.89 ms | 61.88 ms | 0.996 | 0.996 | 0.989–1.004 | 3.49 / 3.48 |
+| for_all 0...h(n,n,n) Nat n=100 | 124.1 ms | 126.2 ms | 1.016 | 1.016 | 1.000–1.049 | 2.23 / 2.30 |
+| **tail recursive 0...h(n,n,n) UInt64 n=100** | 1.517 ms | 1.62 ms | **1.068** | **1.067** | 1.066–1.075 | 1.75 / 1.77 |
+| direct nested 0...h(n,n,n) UInt64 n=100 | 36.11 ms | 36.23 ms | 1.003 | 1.005 | 0.997–1.041 | 1.58 / 1.57 |
+| for_all 0...h(n,n,n) UInt64 n=100 | 91.5 ms | 92.43 ms | 1.010 | 1.010 | 1.008–1.018 | 1.66 / 1.67 |
+
+11 of the 12 rows are within 1.05 on both ratios. **`tail recursive [Buffer Float] 0...h(n,n,n)
+UInt64` is not: 1.068 / 1.067**, the same in every run. Its loop (about 1.5 ns, 4–5 cycles, per
+element) is the `FloatArray` loop's machine code with `mov size; shr $3; cmp` for the bound instead
+of one `cmp size, i`. The `ByteArray` holds its size in bytes, and clang cannot hoist the load out of
+the loop (it is conditional and the object pointer is not known dereferenceable). The C
+microbenchmark of 'Settled in Phase 2' (`Buffer.getD`) reproduces the 1.05–1.07 for every form of
+the bound, so a third iteration was not run. Allocation, boxing and `Nat` arithmetic are ruled out
+by the C check. The cost is one ALU op per checked read, which only a loop this tight shows.
 
 #### `floatArrayTensorBenchmark` (8 paired rounds)
 
@@ -1291,11 +1373,18 @@ in brackets.
   extern `FloatArray.get!` (`lean_float_array_get`). In the generated C the inlined branch costs
   the loop the reset/reuse of the tuple's cells: three constructor allocations and four boxed
   `Float`s per element (`c28dd63`). `Buffer` has no `get!`/`getD` of its own.
+  **Fixed in s31.3** by `Buffer.getD` (s31.3 table: 0.996, 1.003, 1.016; minima 0.996, 1.005,
+  1.016).
 - `forAllBenchmark` **`tail recursive [Buffer Float] 0...h(n,n,n) UInt64`**: same-run 1.153,
   minima 1.183 (1.142, 1.183). Path: the same `bgetD` in a tail-recursive loop (state in
   registers, no allocation): per element the bound test on boxed `Nat`s (`lean_byte_array_size`,
   `lean_nat_shiftr`, `lean_nat_dec_lt`) and `lean_usize_of_nat`, against one scalar compare in
-  `lean_float_array_get`.
+  `lean_float_array_get`. **Still open after s31.3: 1.068, minima 1.067** (paired timing, every
+  run 1.066–1.075). Path now: `xs.getD flat.toNat 0.0` → the specialised `Buffer.getDImpl`, which
+  clang inlines into the loop. The machine code differs from the `FloatArray` loop only in the
+  bound: `mov size; shr $3; cmp` against one `cmp size, i`. The `ByteArray` stores its size in
+  bytes, and no form of the bound avoids the extra op (C microbenchmark, 'Settled in Phase 2'). So
+  the row cannot reach 1.05 without changing the storage's size field or the benchmark's loop.
 
 **Flagged in one view only (first 5 rounds or pooled; not confirmed):** `argMax Tensor R` (pooled
 1.176, 1.044; first 5 1.179, 1.146; path `x[i]` → `Buffer.get` → `readElem` as above), `Tensor x[(i, j, k)] nested`
@@ -1305,7 +1394,9 @@ in brackets.
 1.091, 1.071) and `matmul HTuple range [Buffer Float]` (1.077, 1.049; 1.089, 1.067), both reading
 with `Buffer.get` → `readElem`; `direct for [Buffer Float] 0...n Nat` (1.062, 1.074; 1.084,
 0.997); `for_all [Buffer Float] 0...n Nat` (0.990, 1.087; 1.055, 1.120); `for_all [Buffer Float]
-0...h(n,n,n) UInt64` (1.261, 1.292; 0.949, 1.215), the last one also through `bgetD`. Every other
+0...h(n,n,n) UInt64` (1.261, 1.292; 0.949, 1.215), the last one also through `bgetD`. The three
+`forAllBenchmark` rows are within 1.05 in the s31.3 table (1.040, 1.007, 1.010; minima 1.036,
+1.008, 1.010). Every other
 replaced-path row is at most 1.05 on at least one ratio; `Tensor.ofFn` (0.23–0.26), the `Float32`
 and `Complex64` element loops (0.60–0.78) and the generic Lean GEMV/GEMM (0.49–0.92) are much faster.
 
@@ -1313,6 +1404,12 @@ and `Complex64` element loops (0.60–0.78) and the generic Lean GEMV/GEMM (0.49
 baseline by more than 5% (the native real axpy at n = 16, GEMM 256 native, `Tensor` element reads
 and writes at a `Nat` index, and four checked-read loops of `forAllBenchmark`); 10 more are
 borderline at this session's noise.
+
+**Status after s31.3 (2026-10-21):** 6 confirmed rows remain: the native real axpy at n = 16, GEMM
+256 native, the two `Tensor` element reads and the element write at a `Nat` index, and
+`forAllBenchmark`'s `tail recursive [Buffer Float] 0...h(n,n,n) UInt64` (1.068). The last is the
+byte-size bound of `Buffer.getD`, one ALU op per checked read (see above). 7 rows remain
+borderline: the three `forAllBenchmark` ones are within 1.05 now.
 
 ## Phase 3: Documentation, audit, downstream and upstream notes
 
