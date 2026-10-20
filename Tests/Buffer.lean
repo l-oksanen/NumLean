@@ -160,6 +160,18 @@ example (m : Nat) (x : Float32) : (Buffer.replicate m x).size = m := by simp
 example (xs : Buffer Float) (i : Nat) (x : Float) (h : i < xs.size) :
     (xs.set i x h).size = xs.size := by simp
 
+-- checked reads at a `Nat` index: `getD`, `get!` (the run-time fast paths)
+#guard (Buffer.ofArray #[(1.5 : Float), 2.5]).getD 1 0 == 2.5
+#guard (Buffer.ofArray #[(1.5 : Float), 2.5]).getD 2 7 == 7
+#guard (Buffer.ofArray #[(1.5 : Float), 2.5]).getD (2 ^ 70) 7 == 7
+#guard (Buffer.ofArray #[(1 : UInt16), 2, 3]).getD 2 9 == 3
+#guard (Buffer.ofArray #[((1.5 : Float), (-3 : Int8)), (2.5, 4)]).getD 1 (0, 0) == (2.5, 4)
+#guard (Buffer.ofArray #[(1.5 : Float), 2.5]).get! 0 == 1.5
+#guard (Buffer.ofArray #[(1 : UInt64), 2, 3]).get! 2 == 3
+example (xs : Buffer Float) (i : Nat) (h : i < xs.size) : xs.getD i 0 = xs.get i h := by simp [h]
+example (xs : Buffer Float) (i : Nat) (h : xs.size ≤ i) : xs.get! i = default := by
+  simp [Buffer.get!_eq_getD, h]
+
 /-! ### Uninitialised memory and in-place construction -/
 
 def toL {K : Type} {n : Nat} [ByteRepr K n] [NeZero n] (b : Buffer K) : List K := b.toArray.toList

@@ -19,6 +19,16 @@ are bilinear.  Compile without FP contraction (`-ffp-contract=off`) to keep it s
 #include <lean/lean.h>
 #include <stdlib.h>
 
+/* With GCC, every loop below starts at a 64-byte boundary (clang has no such pragma; it would need
+`-mllvm -align-loops=64` in the build flags).  The inner loops are a few instructions long; on
+cores with a decoded-uop cache (Intel Golden Cove, the P-cores of the benchmark machine) such a
+loop costs about one cycle more per iteration when it straddles a 64-byte boundary, so without the
+alignment its speed depended on where the linker placed it (real axpy of 16 elements: 1.4 times
+slower straddling than aligned, measured on the same machine in one session). */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize ("align-loops=64")
+#endif
+
 #define NUMLEAN_C64_STACK_DESC 64
 
 /* The descriptor, unboxed into `size_t`s (on the stack unless it is long). */
