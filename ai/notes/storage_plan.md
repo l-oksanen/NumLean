@@ -106,6 +106,25 @@ The goal is one byte-level storage, `Buffer K`, an unsized `ArrayType` with its 
 - Benchmark (`Benchmarks/`, compiled exe): element loops (sum, axpy) on `Buffer Float` against
   `FloatArray.uget/uset`, `n = 4096` and `n = 10^7`. Rule 9 applies.
 
+Settled in Phase 1:
+
+- `ByteRepr X n` (`NumLean/Interfaces/ByteRepr.lean`, no Mathlib) has `align : Nat` as a class
+  field; the product layout reads it (`alignOf X`).
+- `read_congr` is a law: a read depends only on its `n` bytes in `[off, off + n)`. It gives
+  `read_write_of_disjoint` (the written value may have another type `W`, as needed for products)
+  and will give the frame laws of `Buffer`.
+- `uread`/`uwrite` are class fields with defaults `read`/`write` at `i.toNat * n`, with the
+  equations `uread_eq`/`uwrite_eq` proved by `rfl` for the defaults. Scalar instances override
+  them with inline C; composites keep the defaults.
+- `n = 0` is allowed in `ByteRepr`; `Buffer` requires `[NeZero n]`. `prodSize` is a plain def with
+  `instance [NeZero nX] : NeZero (prodSize nX aX nY aY)`.
+- Products are C structs: `fst` at `0`, `snd` at `roundUp nX (alignOf Y)`, alignment
+  `max aX aY`, size padded to it (`ByteRepr.prodSize`). `X × Y × Z = X × (Y × Z)` is a nested
+  struct, so `Float × Int8 × Int8` is 16 bytes with the inner pair of size 2.
+  `roundUp a b = a + (b - a % b) % b` so that `roundUp a 0 = a`.
+- Padding is never written or read; `Uninitialized k` (`ByteRepr (Uninitialized k) k`, align 1)
+  models it.
+
 Exit criterion: everything above builds without `sorry` or axioms, tests pass, benchmark numbers
 recorded here. Nothing existing is removed yet.
 

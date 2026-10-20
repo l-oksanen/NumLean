@@ -5,6 +5,7 @@ public import Tests.AlgebraDeriving
 public import Tests.Axpy
 public import Tests.BTupleFold
 public import Tests.Bucket
+public import Tests.ByteRepr
 public import Tests.BucketScatter
 public import Tests.CCompiler
 public import Tests.CCompilerIRSemantics
