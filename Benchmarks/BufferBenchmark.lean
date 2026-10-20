@@ -4,7 +4,7 @@ import NumLean.Data.ByteRepr.Scalars
 /-!
 Element loops on `Buffer Float` against `FloatArray`: sum and axpy `y[i] := a * x[i] + y[i]`.
 Also the real axpy on `Buffer Complex64` against the same loop on a `FloatArray` holding `re, im`
-interleaved (the layout of `Complex64Vector`), which checks the composed `uread`/`uwrite` of
+interleaved (the byte layout of `Buffer Complex64`), which checks the composed `uread`/`uwrite` of
 `Complex64`.
 
 Both storages use the same loop with a `USize` index and `uget`/`uset`; the accumulator and the

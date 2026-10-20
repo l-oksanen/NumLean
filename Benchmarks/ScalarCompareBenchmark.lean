@@ -9,7 +9,7 @@ Before the fix every generic `a ≤ b` at `Float` boxed both operands and called
 `ROps.instDecidableLE` closure.
 
 Values are generated in the loop (`x := x + dx`) so that no storage format influences the result;
-the `Tensor` rows read from a `Float^[n]` (flat `FloatArray`) instead.
+the `Tensor` rows read from a `Float^[n]` (packed `Buffer Float`) instead; the `FloatArray` row is the baseline.
 Sizes come from the command line so nothing is constant-folded.
 
 Run with `lake exe scalarCompareBenchmark [n] [reps]`.
@@ -74,7 +74,7 @@ def arithFloat (n : Nat) (x0 dx : Float) : Float := Id.run do
   return acc
 
 /-- Running maximum through a comparison, as in pivot search: generic over `Tensor R (Fin n)`. -/
-def argMax {R : Type} [ROps R] {Ks K nX} [HasDefaultFlatRepr R Ks] [VectorType Ks K]
+def argMax {R : Type} [ROps R] {Ks K nX} [HasDefaultFlatRepr R Ks] [ArrayType Ks K]
     [HasFlatRepr R Ks nX] {n : Nat} (x : Tensor R (Fin n)) (h : 0 < n) : Nat := Id.run do
   let mut best := x[(⟨0, h⟩ : Fin n)]
   let mut k := 0
