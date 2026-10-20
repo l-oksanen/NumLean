@@ -63,6 +63,10 @@ namespace ByteRepr
 
 attribute [simp] size_write
 
+@[simp] theorem size_uwrite {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : USize} {x : X}
+    {h : i.toNat * n + n ≤ bs.size} : (uwrite bs i x h).size = bs.size := by
+  rw [uwrite_eq, size_write]
+
 /-- Size in bytes of an element of `X`. -/
 abbrev byteSize (X : Type) {n : Nat} [ByteRepr X n] : Nat := n
 
