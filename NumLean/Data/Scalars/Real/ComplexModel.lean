@@ -20,8 +20,8 @@ mentioning the order, `make`, `algebraMap` or the complex functions are those of
 
 namespace NumLean
 
-/-- Packed tensors of complex numbers use `Vector ℂ`. -/
-instance instHasDefaultFlatReprComplex : HasDefaultFlatRepr ℂ (Vector ℂ) where
+/-- Tensors of complex numbers use `Array ℂ`, the specification storage. -/
+instance instHasDefaultFlatReprComplex : HasDefaultFlatRepr ℂ (Array ℂ) where
 
 noncomputable instance instLawfulDataRCOpsRealComplex : LawfulDataRCOps (R := ℝ) ℂ :=
   { instLawfulDataRCOpsOfRCLike (K := ℂ) with }

@@ -721,6 +721,20 @@ lemmas copied as private lemmas of `Equiv.lean`. `requiv_rnorm_eq_norm₂` is un
 binders. The aggregators `NumLean.Data.Tensor.Algebra` and `NumLean.Data.Tensor` (including `Notation`
 and `Ops`) build.
 
+**`RealModelOps`, `ℝ` and `ℂ` on `Array`** (step s21). `class RealModelOps (R : Type) (Rs : outParam
+Type) extends ROps R, ArrayType Rs R, HasDefaultFlatRepr R Rs, TensorType Rs, TensorRingOps Rs R,
+Axpy R R`. `HasDefaultFlatRepr R Rs` is now a parent (it has no fields): `TensorType Rs` needs it to be
+stated, and the old stand-alone `instance [RealModelOps R Rs] : HasDefaultFlatRepr R Rs` is replaced by
+the parent projection, so `Rs` is still the default storage of `R`. `LawfulRealModelOps` extends
+`LawfulROps R, LawfulTensorRingOps Rs R` (unchanged shape), `LawfulDataRealModelOps`/`LawfulRealModel`
+likewise; the examples at the end of `Interfaces/RealModel.lean` (`AddGroupOps`, `SMul`,
+`NormedAddCommGroup`, `NormedSpace` of `R^[10]`) elaborate unchanged. `HasDefaultFlatRepr ℝ (Array ℝ)`
+(`Data/Scalars/Real.lean`), `instRealModelOpsReal : RealModelOps ℝ (Array ℝ)` and
+`instLawfulRealModelReal` (`Real/RealModel.lean`, from the generic `TensorType`/`TensorRingOps`
+instances and `instLawfulTensorRingOpsArray`), `instHasDefaultFlatReprComplex : HasDefaultFlatRepr ℂ
+(Array ℂ)` (`Real/ComplexModel.lean`). Examples in `Real/RealModel.lean`: `NormedAddCommGroup` and
+`InnerProductSpace` of `Tensor ℝ (Fin 3)` and `Tensor ℂ (Fin 3)`.
+
 ### Phase 2 baseline (before the storage switch)
 
 Reference numbers of rule 9 for the end of this phase: the library at commit `2cec23b`
