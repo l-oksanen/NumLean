@@ -160,6 +160,9 @@ existing transfer (`euclideanEquiv`, `matrixEquiv`) composed with `toReal`; `sci
   `Compare`, `Sqrt`, `OfScientific` (+ `round_exact`, `ofNat_exact`, `mul/div_finite_err`).
   **Dedupe with the storage plan's Phase 1 bit lemmas** (`Data/Scalars/Float64/Bits.lean`,
   `Float.ofBits (Float.toBits x) = x`): use one set of pack/unpack lemmas.
+  Arrangement (s9): `Float64/Bits.lean` stays `Init`-only and keeps pack-then-unpack
+  (`pack_unpack`, `toNat_one_append`); `IEEE/Pack.lean` imports it and adds unpack-then-pack,
+  reusing `toNat_one_append`.
 
 Planner decision (2026-10-21): the toolkit is stated against the hypothesis structure
 `NumLean.Rounding.IsRoundingModel toReal IsFinite u η` (no data, no class, no NumLean types).
