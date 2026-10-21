@@ -16,9 +16,6 @@ the order of two priority-50 candidates, the generic L2 one and the max one from
 instance instNormedRingOpsProd {R A B : Type _} [NormedRingOps R A] [NormedRingOps R B]
     [ROps R] : NormedRingOps R (A × B) where
 
-instance instLawfulDataNormedRingOpsProd {R A B : Type _} [NormedRingOps R A]
-    [NormedRingOps R B] [ROps R] [LawfulDataROps R] : LawfulDataNormedRingOps (A × B) where
-
 /-- Submultiplicativity of the L2 combination: for `0 ≤ uᵢ ≤ aᵢ bᵢ`,
 `√(u₁² + u₂²) ≤ √(a₁² + a₂²) √(b₁² + b₂²)`, since
 `(a₁b₁)² + (a₂b₂)² ≤ (a₁² + a₂²)(b₁² + b₂²)`. -/
@@ -32,37 +29,36 @@ theorem sqrt_sq_add_sq_le_mul {u₁ u₂ a₁ a₂ b₁ b₂ : ℝ} (hu₁ : 0 �
   nlinarith [sq_nonneg a₁, sq_nonneg a₂, sq_nonneg b₁, sq_nonneg b₂, mul_nonneg (sq_nonneg a₁)
     (sq_nonneg b₂), mul_nonneg (sq_nonneg a₂) (sq_nonneg b₁)]
 
-/- The component bounds come from the bridged normed rings, where `‖a‖ = requiv (rnorm a)` by
-`rfl`. `LawfulRNormOver R A` needs `ROps R`, so it comes after the real scalar's instances. -/
+/- The component bounds come from the bridged normed rings, where `‖a‖ = toReal (rnorm a)` by
+`rfl`. -/
 open scoped Bridge in
 instance instLawfulNormedRingOpsProd {R A B : Type _} [NormedRingOps R A]
-    [LawfulDataNormedRingOps A] [LawfulNormedRingOps A] [NormedRingOps R B]
-    [LawfulDataNormedRingOps B] [LawfulNormedRingOps B] [ROps R] [LawfulDataROps R]
-    [LawfulROps R] [LawfulRNormOver R A] [LawfulRNormOver R B] :
+    [NormedRingOps R B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedRingOps A]
+    [LawfulNormedRingOps B] :
     LawfulNormedRingOps (A × B) where
   toLawfulRingOps := inferInstance
   rnorm_zero := by
-    rw [requiv_rnorm_prod]
+    rw [toReal_rnorm_prod]
     change Real.sqrt (‖(0 : A)‖ ^ 2 + ‖(0 : B)‖ ^ 2) = 0
     simp
   rnorm_neg x := by
-    rw [requiv_rnorm_prod, requiv_rnorm_prod]
+    rw [toReal_rnorm_prod, toReal_rnorm_prod]
     change Real.sqrt (‖-x.1‖ ^ 2 + ‖-x.2‖ ^ 2) = Real.sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2)
     rw [norm_neg, norm_neg]
   rnorm_add_le x y := by
-    rw [requiv_rnorm_prod, requiv_rnorm_prod, requiv_rnorm_prod]
+    rw [toReal_rnorm_prod, toReal_rnorm_prod, toReal_rnorm_prod]
     change Real.sqrt (‖x.1 + y.1‖ ^ 2 + ‖x.2 + y.2‖ ^ 2) ≤
       Real.sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2) + Real.sqrt (‖y.1‖ ^ 2 + ‖y.2‖ ^ 2)
     exact sqrt_sq_add_sq_le (norm_nonneg _) (norm_nonneg _) (norm_nonneg _) (norm_nonneg _)
       (norm_nonneg _) (norm_nonneg _) (norm_add_le _ _) (norm_add_le _ _)
   eq_zero_of_rnorm_eq_zero x h := by
-    rw [requiv_rnorm_prod] at h
+    rw [toReal_rnorm_prod] at h
     change Real.sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2) = 0 at h
     rw [Real.sqrt_eq_zero (by positivity), add_eq_zero_iff_of_nonneg (by positivity)
       (by positivity), sq_eq_zero_iff, sq_eq_zero_iff, norm_eq_zero, norm_eq_zero] at h
     exact Prod.ext h.1 h.2
   rnorm_mul_le x y := by
-    rw [requiv_rnorm_prod, requiv_rnorm_prod, requiv_rnorm_prod]
+    rw [toReal_rnorm_prod, toReal_rnorm_prod, toReal_rnorm_prod]
     change Real.sqrt (‖x.1 * y.1‖ ^ 2 + ‖x.2 * y.2‖ ^ 2) ≤
       Real.sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2) * Real.sqrt (‖y.1‖ ^ 2 + ‖y.2‖ ^ 2)
     exact sqrt_sq_add_sq_le_mul (norm_nonneg _) (norm_nonneg _) (norm_mul_le _ _)
