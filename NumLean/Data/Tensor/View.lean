@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Data.ArrayType.Impl.TensorType
 public import NumLean.Data.Tensor.Reshape
 public import NumLean.Interfaces.Algebra.MatrixOps
 public import NumLean.Interfaces.TensorAlgebra
@@ -107,13 +108,26 @@ namespace View
 
 variable [TensorType Rs]
 
+/-- The layout of the flat components of `x.extract` into the flat components of `x.data`: the
+linearised layout of the view, extended by the components of one element. -/
+def extractMap (x : View X J I) : Layout (jshape.prod h(nX)) h(nI * nX) :=
+  have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
+  ((x.layout.pair (.id h(nX))).linearize).cast _ _ rfl (by simp [← hi])
+
+/-- `View.extract` at run time: the components of the result are gathered by
+`ArrayType.layoutGatherImpl`, one block per row of the last axis. The block offset is computed once
+per row, each element is an `ArrayType.uget` at a `USize` offset; there is no `Nat` arithmetic per
+element. -/
+@[inline] unsafe def extractImpl (x : View X J I) : Tensor X J :=
+  Tensor.ofFlat (ArrayType.layoutGatherImpl x.data.flat x.extractMap)
+
 /-- The values of the view as a fresh tensor: one `Tensor.ofFn` over the flat components, each
-read through the linearised layout. Nothing is allocated and then overwritten. -/
+read through the linearised layout at the multi-index of its flat position. This is the logical
+definition; at run time it is `extractImpl`, a `USize`-stride gather on uninitialised memory. -/
+@[implemented_by extractImpl]
 def extract (x : View X J I) : Tensor X J :=
   have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank:= jrank)
-  have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
-  let srcMap : Layout (jshape.prod h(nX)) h(nI * nX) :=
-    ((x.layout.pair (.id h(nX))).linearize).cast _ _ rfl (by simp [← hi])
+  let srcMap := x.extractMap
   Tensor.ofFlat (Tensor.ofFn (I := Fin (nJ * nX)) fun k =>
     let idx : FinHTuple (jshape.prod h(nX)) :=
       fromFin (I := FinHTuple (jshape.prod h(nX))) (Fin.cast (by simp [← hj]) k)

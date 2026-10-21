@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Data.Tensor.Gather
+public import NumLean
+public meta import NumLean
 public import NumLean.Interfaces.HasFlatRepr.Prod
 import Mathlib.Tactic
 
@@ -43,5 +45,86 @@ example : (Tensor.gather pairs pairMap)[(0 : Fin 2)] = pairs[pairMap.get 0] := b
 
 example : (Tensor.gather pairs pairMap)[(1 : Fin 2)] = pairs[pairMap.get 1] := by
   exact Tensor.gather_access pairs pairMap 1
+
+
+/-! ### `View.extract` at run time
+
+`View.extract` is `implemented_by` a `USize`-stride gather on uninitialised memory
+(`ArrayType.layoutGatherImpl`). These `#guard`s run that gather on packed storage and compare it
+with the layout read off element by element: the identity view, a transposed view and a strided
+view, on `Buffer Float`, on `Buffer Complex64` and on `Float × Float` elements (two components per
+element, so the stride of the component axis is not the last stride of the index layout). -/
+
+/-- `x` agrees with `f` on every index. -/
+def agrees {X : Type} {Ks K nX} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+    {a b : Nat} (x : Tensor X (Fin a × Fin b)) (f : Fin a → Fin b → X) (eq : X → X → Bool) :
+    Bool :=
+  (List.finRange a).all fun i => (List.finRange b).all fun j => eq x[(i, j)] (f i j)
+
+/-- `10 * i + j` as a `Float`. -/
+def entry (i j : Nat) : Float := 10.0 * i.toFloat + j.toFloat
+
+def mat : Tensor Float (Fin 3 × Fin 4) := Tensor.ofFn fun p => entry p.1.val p.2.val
+
+def big : Tensor Float (Fin 6 × Fin 10) := Tensor.ofFn fun p => entry p.1.val p.2.val
+
+def idView : View Float (Fin 3 × Fin 4) (Fin 3 × Fin 4) := mat.mkView (Layout.id h(3, 4))
+
+/-- The transpose of `mat`: `(j, i) ↦ mat (i, j)`. -/
+def transposeView : View Float (Fin 4 × Fin 3) (Fin 3 × Fin 4) :=
+  mat.mkView ((FinHTupleMap.sndMap h(4) h(3)).prod (FinHTupleMap.fstMap h(4) h(3)))
+
+/-- Rows `1, 3` and columns `2, 4, 6` of `big`: `(i, j) ↦ big (1 + 2 i, 2 + 2 j)`. -/
+def stridedLayout : Layout h(2, 3) h(6, 10) :=
+  (FinHTupleMap.strided1D 1 2 (by omega) : FinHTupleMap h(2) h(6)).pair
+    (FinHTupleMap.strided1D 2 2 (by omega) : FinHTupleMap h(3) h(10))
+
+def stridedView : View Float (Fin 2 × Fin 3) (Fin 6 × Fin 10) := big.mkView stridedLayout
+
+#guard agrees idView.extract (fun i j => entry i.val j.val) (· == ·)
+#guard agrees transposeView.extract (fun j i => entry i.val j.val) (· == ·)
+#guard agrees stridedView.extract (fun i j => entry (1 + 2 * i.val) (2 + 2 * j.val)) (· == ·)
+
+-- The extracted tensor is a fresh tensor of the right size.
+#guard ArrayType.size transposeView.extract.data == 12
+#guard ArrayType.size stridedView.extract.data == 6
+
+-- Extracting twice is the identity on the values.
+#guard agrees ((transposeView.extract).mkView (Layout.id h(4, 3)) :
+    View Float (Fin 4 × Fin 3) (Fin 4 × Fin 3)).extract
+  (fun j i => entry i.val j.val) (· == ·)
+
+/-- `Complex64` elements: two doubles per element. -/
+def cplx (i j : Nat) : Complex64 := ⟨entry i j, -entry j i⟩
+
+def cbig : Tensor Complex64 (Fin 6 × Fin 10) := Tensor.ofFn fun p => cplx p.1.val p.2.val
+
+def cstridedView : View Complex64 (Fin 2 × Fin 3) (Fin 6 × Fin 10) := cbig.mkView stridedLayout
+
+def ctransposeView : View Complex64 (Fin 10 × Fin 6) (Fin 6 × Fin 10) :=
+  cbig.mkView ((FinHTupleMap.sndMap h(10) h(6)).prod (FinHTupleMap.fstMap h(10) h(6)))
+
+#guard agrees cstridedView.extract (fun i j => cplx (1 + 2 * i.val) (2 + 2 * j.val))
+  (fun a b => a.re == b.re && a.im == b.im)
+#guard agrees ctransposeView.extract (fun j i => cplx i.val j.val)
+  (fun a b => a.re == b.re && a.im == b.im)
+
+/-- Pair elements (`nX = 2`): the component axis is the last axis of the flat layout. -/
+instance : HasDefaultFlatRepr (Float × Float) (Buffer Float) where
+
+def pbig : Tensor (Float × Float) (Fin 6 × Fin 10) :=
+  Tensor.ofFn fun p => (entry p.1.val p.2.val, entry p.2.val p.1.val)
+
+def pstridedView : View (Float × Float) (Fin 2 × Fin 3) (Fin 6 × Fin 10) :=
+  pbig.mkView stridedLayout
+
+def ptransposeView : View (Float × Float) (Fin 10 × Fin 6) (Fin 6 × Fin 10) :=
+  pbig.mkView ((FinHTupleMap.sndMap h(10) h(6)).prod (FinHTupleMap.fstMap h(10) h(6)))
+
+#guard agrees pstridedView.extract
+  (fun i j => (entry (1 + 2 * i.val) (2 + 2 * j.val), entry (2 + 2 * j.val) (1 + 2 * i.val)))
+  (fun a b => a.1 == b.1 && a.2 == b.2)
+#guard agrees ptransposeView.extract (fun j i => (entry i.val j.val, entry j.val i.val))
+  (fun a b => a.1 == b.1 && a.2 == b.2)
 
 end NumLean.Tests.Gather

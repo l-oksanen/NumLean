@@ -728,14 +728,35 @@ the data with the `nX`-expanded linearised layouts as before, and rebuild the te
 `Tensor.ofFlat` (no copy); the section variables need `[HasDefaultFlatRepr R Rs]` for the scalar
 type. `fill` builds its source with `(Tensor.replicate x).flat`; `vecMatMul`/`matVecMul`/`matMul`
 start from `Tensor.ofFlat (Tensor.replicate 0)` (the zero accumulator is the gemv/gemm input, one
-write per element). **`View.extract`** no longer does `replicate default` + `copySlice`: it is one
-`Tensor.ofFn` over the flat components, each read from `x.data.flat` through the linearised layout
-at the multi-index of the flat position (`fromFin`, `Layout` evaluation), then `Tensor.ofFlat`. So
-nothing is filled and overwritten and `extract` needs no `[Inhabited]`/`[TensorType]`; the price is
-the layout evaluation (div/mod per axis) per element instead of the strided `USize` loop of
-`copySlice`. A fast version would need a gather-by-layout constructor in `TensorType` (new method
-and law); not added. Checked on `Buffer Float` (temporary test, removed): identity and transposed
-views extract to the expected flat contents.
+write per element). **`View.extract`** (s16, run-time body redone in fix-1-1). The logical definition is one `Tensor.ofFn`
+over the flat components, each read from `x.data.flat` through the linearised layout `View.extractMap`
+at the multi-index of the flat position (`fromFin`, `Layout` evaluation), then `Tensor.ofFlat`; it
+needs no `[Inhabited]`/`[TensorType]` and nothing is filled and overwritten. Evaluating that per
+element is `Nat` div/mod per axis, so `extract` is `@[implemented_by View.extractImpl]`, which calls
+the generic `ArrayType.layoutGatherImpl` (`Data/ArrayType/Impl/TensorType.lean`; no new `TensorType`
+method was needed). `layoutGatherImpl src map` is one `ArrayType.ofFnBlocks` on uninitialised memory
+with one block per row of the last axis of the layout's source shape (for `extract` that is the
+component axis of length `nX`; rank 0 is one block of one element via `loopShape`/`loopStrides`).
+The block value is the `USize` source offset of the row: `layoutBlockBase` splits the block number
+over the extents of the leading axes (`USize` `/` and `%`, once per row) and adds index times stride to
+the layout offset. The element function is `ArrayType.uget src.data (base + j * lastStride)`. The
+number of rows is a `Nat.fold` over the extents, once per call. The result is wrapped with
+`tensorOfData` (size proof `lcProof`, as for the other `unsafe` loops).
+C check (scratch file `/tmp/fix11/Scratch.lean`, `lake env lean -c`, `Buffer Float`, `extract` of a
+transposed and of a strided view): the element loop is the specialised
+`Buffer.ofFnBlocks.inner`, a bare `goto` loop with `lean_usize_dec_lt`, `lean_usize_add`, `lean_usize_mul`
+by the last stride, a shift by 3, one inline `memcpy` read from the source, and one inline `memcpy`
+write with the exclusivity check. There is no `lean_nat_*` (no `Nat` div/mod/mul/add), no
+`lean_apply_*`, no allocation per element; `Nat` appears only per row (`layoutBlockBase` is called
+once per block) and per call (row count). One pair remains per element, as in `copyGatherImpl`
+(s10): `ofFnBlocks` hands over the component index as a `Fin w`, so the body does
+`lean_usize_to_nat`/`lean_usize_of_nat` of `j`. Compiled with `cc -O3`, the pair is a sign test on
+`j` and a shift (no call on the hot path; the bignum branches are cold), which is the only extra over
+the plain `USize` loop. A `USize`-indexed `ofFnBlocks` would remove it (API change, not made).
+Tests (`Tests/Gather.lean`, `#guard`s run by the build): identity, transposed and strided views of a
+`Buffer Float` tensor, a strided and a transposed view of a `Buffer Complex64` tensor, and of
+`Float × Float` elements (`nX = 2`, so the component axis is a real axis of the layout), each
+compared with the element read off the layout by hand; plus the sizes, and a second `extract`.
 
 **Gather, scatter, ragged, bucket** (step s17). `Tensor.gather xs map := ofFlat (TensorType.copyGather
 (width := nX) xs.flat map)`: the result is allocated by the kernel (no destination, no `[Inhabited K]`);

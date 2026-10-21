@@ -132,6 +132,36 @@ keep the size of their storage). A separate function, so the size proof does not
 @[inline] unsafe def tensorOfData {m : Nat} (d : Ks) : Tensor K (Fin m) :=
   { data := d, size_data := lcProof }
 
+/-- The source offset of the first element of block `b` of `layoutGatherImpl`: `b` is split over the
+extents of the axes `0 … d - 1` (the last of them varying fastest), and the offset is advanced by
+the index times the stride of each. Per block, not per element. -/
+unsafe def layoutBlockBase {r : Nat} (ext strides : Vector USize r) (d : Nat) (b base : USize) :
+    USize :=
+  if d == 0 then
+    base
+  else
+    let d := d - 1
+    let e := ext[d]!
+    layoutBlockBase ext strides d (b / e) (base + (b % e) * strides[d]!)
+
+/-- All elements of the layout `map` on `src`, in row-major order of its source shape:
+element `k` is `src[map idx]` for the multi-index `idx` of `k`. One `ofFnBlocks` on uninitialised
+memory with one block per row of the last axis: the block value is the `USize` offset of the row
+(computed once per row), and each element is an `ArrayType.uget` at the offset plus `j` times the
+stride of the last axis. Trusts that the layout is in bounds (it is, by its type) and that `m` is
+the number of elements of `shape`. -/
+@[inline] unsafe def layoutGatherImpl {n m : Nat} {r : Rank} {shape : Shape r}
+    (src : Tensor K (Fin n)) (map : Layout shape h(n)) : Tensor K (Fin m) :=
+  let ext := loopShape (shape.toVector.map (·.toUSize))
+  let strides := loopStrides (map.stride.toVector.map (·.toScalar.toUSize))
+  let off := map.offset.toScalar.toUSize
+  let last := (max r.size 1) - 1
+  let rows := Nat.fold last (fun d _ rows => rows * ext[d]!.toNat) 1
+  let lastStride := strides[last]!
+  tensorOfData (ArrayType.ofFnBlocks rows ext[last]!.toNat
+    (fun b => layoutBlockBase ext strides last b.val.toUSize off)
+    (fun base j => ArrayType.uget src.data (base + j.val.toUSize * lastStride) lcProof))
+
 @[inline] unsafe def copySliceImpl {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
