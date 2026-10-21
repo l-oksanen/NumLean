@@ -188,6 +188,7 @@ public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType
 public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorType
+public import NumLean.Interfaces.ToReal
 public import NumLean.Interfaces.UntypedIndex
 public import NumLean.Mathlib.AdjointSpace
 public import NumLean.Mathlib.AdjointSpace.Adjoint

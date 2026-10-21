@@ -272,6 +272,17 @@ Exit criterion: library, tests and benchmarks build; no `LawfulData*` class carr
 `reHom`, `imHom` or `decEq`; `LawfulRCOpsOver` is gone; the Mathlib instances on `ℝ^[I]`/`ℂ^[I]`
 are unchanged in statement; downstream breakage listed for Phase 6.
 
+Phase 2 conventions (planner, 2026-10-21): `ToReal` lives in `NumLean/Interfaces/ToReal.lean`,
+because the normed tier below `ROps` needs it. `ToReal.ofReal` is `Function.invFun toReal`.
+`LawfulROps.requiv R : R ≃ ℝ` has `toFun := toReal` and `invFun := ToReal.ofReal` (the plan's
+`Equiv.ofBijective`, with `ofReal` as the inverse). `LawfulROps` gets the law `toReal_bijective`;
+`requiv_zero/one/add/mul` become `toReal_zero/one/add/mul`, and `requiv_le` becomes
+`le_iff_toReal_le`. `reHom z` becomes `toReal (RCOps.re z)` and `imHom z` becomes
+`toReal (RCOps.im z)`. Theorems named `requiv_*` and `*_reHom_*` are renamed `toReal_*` and
+`*_toReal_re_*`. `LawfulRNormOver` is deleted along with `LawfulRCOpsOver` (both vacuous with one
+`toReal`). `decEq` becomes `Classical.decEq`. `inferRCLike ℝ` is Mathlib's `RCLike ℝ` only
+propositionally, because `ofReal` on ℝ is `Function.invFun id`.
+
 ## Phase 3: Rounding interfaces, `floor` refactor, scalar instances
 
 Workflow-step-build: changed
