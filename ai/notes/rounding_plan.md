@@ -613,6 +613,27 @@ the `Float` bounds with concrete constants (prototype `Float.gemv_err`).
 - The complex `√2 γ₂` multiply (a Phase 5 item, prototype `Cx.mul_err`) is proved in Phase 4,
   because the complex kernels need it.
 
+**Complex kernel bounds** (`LawfulRoundingComplexTensorRingOps`, norm form, fields `tensor*_error_le`).
+Notation: `z̃ = RCOps.toComplex z`; `u`, `η`, `γ k` as above; `μ := √2 γ₂` (relative error of a complex
+product), `κ := √2 (2 (1+u) η)` (its absolute error); `N` the inner length (`numel` of the summed
+shape); `P := √2 (1 + γ(N-1)) N (2 (1+u) η)`. Every field assumes the computed value is finite (real and
+imaginary part). Bounds on `‖computed~ - exact‖`:
+
+| kernel | side condition | exact value | bound |
+|---|---|---|---|
+| `tensorSum` | `(N-1) u < 1` | `Σ x̃ᵢ` | `γ(N-1) Σ ‖x̃ᵢ‖` |
+| `tensorDot` | `(N+2) u < 1` | `Σ conj(x̃ᵢ) ỹᵢ` | `√2 γ(N+1) Σ ‖x̃ᵢ‖‖ỹᵢ‖ + P` (prototype `Cx.cdot_err`) |
+| `tensorScal` | `2u < 1` | `ã x̃` | `μ ‖ã‖‖x̃‖ + κ` |
+| `tensorMul` | `2u < 1` | `ỹ x̃` | `μ ‖ỹ‖‖x̃‖ + κ` |
+| `tensorAxpy`, `tensorAxpySelf` | `2u < 1` | `ỹ + ã x̃` | `((1+u)(1+μ) - 1) ‖ã‖‖x̃‖ + u ‖ỹ‖ + (1+u) κ` |
+| `tensorGer` | `2u < 1` | `Ã + α̃ x̃ ỹ` | `((1+u)(1+μ)² - 1) ‖α̃‖‖x̃‖‖ỹ‖ + u ‖Ã‖ + (1+u)((1+μ)‖ỹ‖ + 1) κ` |
+| `tensorGemv`, `tensorGemm` | `(N+2) u < 1` | `α̃ Σⱼ Ãᵢⱼ x̃ⱼ + β̃ ỹᵢ` | `((1+u)(1+μ)(1+√2 γ(N+1)) - 1) ‖α̃‖ Σⱼ ‖Ãᵢⱼ‖‖x̃ⱼ‖ + ((1+u)(1+μ) - 1) ‖β̃‖‖ỹᵢ‖ + (1+u)((1+μ) ‖α̃‖ P + 2κ)` |
+
+These are what the norm-level compositions give: a complex product errs by `μ ‖·‖‖·‖ + κ`
+(`LawfulRoundingRCOps.re_mul_error_le`/`im_mul_error_le` combined in norm), a complex addition with
+approximate operands by `(1+u) E + u ‖exact‖`. A step that proves a field may tighten a constant only
+if it records the change here.
+
 ## Phase 5: Derived results
 
 - Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
