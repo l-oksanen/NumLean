@@ -47,17 +47,16 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   cabs z := ‖rclikeToComplex z‖
   carg z := Complex.arg (rclikeToComplex z)
 
-@[hierarchy_graph]
-noncomputable instance (priority := 50) instLawfulDataRCOpsOfRCLike {K : Type v}
-    [inst : RCLike K] : LawfulDataRCOps (R := ℝ) K where
-  requiv := ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
-  decEq := inferInstance
-  reHom z := RCLike.re z
-  imHom z := RCLike.im z
-
 /-- On an `RCLike` type the NumLean norm is the Mathlib norm, definitionally. -/
-theorem norm_eq_requiv_rnorm_of_rclike {K : Type v} [RCLike K] (x : K) :
-    ‖x‖ = LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (R := ℝ) x) :=
+theorem norm_eq_toReal_rnorm_of_rclike {K : Type v} [RCLike K] (x : K) :
+    ‖x‖ = toReal (RNorm.rnorm (R := ℝ) x) :=
+  rfl
+
+/-- `RCOps.ofComplex` on an `RCLike` type is `complexToRCLike`: `ToReal.ofReal` is the identity
+on `ℝ`. -/
+theorem ofComplex_real_eq {K : Type v} [RCLike K] (z : ℂ) :
+    RCOps.ofComplex (R := ℝ) (K := K) z = complexToRCLike z := by
+  simp only [RCOps.ofComplex, ToReal.ofReal_real]
   rfl
 
 @[hierarchy_graph]
@@ -67,8 +66,6 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   le_trans := RCLike.toPartialOrder.le_trans
   lt_iff_le_not_ge := RCLike.toPartialOrder.lt_iff_le_not_ge
   le_antisymm := RCLike.toPartialOrder.le_antisymm
-  reHom_apply _ := rfl
-  imHom_apply _ := rfl
   re_zero := RCLike.re.map_zero
   re_add := RCLike.re.map_add
   im_zero := RCLike.im.map_zero
@@ -107,23 +104,23 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   rnorm_sq_eq_def := inst.norm_sq_eq_def_ax
   mul_im_I := inst.mul_im_I_ax
   le_iff_re_im := inst.le_iff_re_im
-  cexp_eq_ofComplex := by intro z; rfl
-  csin_eq_ofComplex := by intro z; rfl
-  ccos_eq_ofComplex := by intro z; rfl
-  cpow_eq_ofComplex := by intro z w; rfl
+  cexp_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  csin_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  ccos_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  cpow_eq_ofComplex _ _ := (ofComplex_real_eq _).symm
   machinePrec_nonneg := le_refl _
-  clog_eq_ofComplex _ := rfl
-  csqrt_eq_ofComplex _ := rfl
-  ctan_eq_ofComplex _ := rfl
-  csinh_eq_ofComplex _ := rfl
-  ccosh_eq_ofComplex _ := rfl
-  ctanh_eq_ofComplex _ := rfl
+  clog_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  csqrt_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  ctan_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  csinh_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  ccosh_eq_ofComplex _ := (ofComplex_real_eq _).symm
+  ctanh_eq_ofComplex _ := (ofComplex_real_eq _).symm
   cabs_eq _ := rfl
   carg_eq _ := rfl
 
 @[reducible]
-def partialOrderOfRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R]
-    [LawfulDataRCOps (R := R) K] [LawfulRCOps (R := R) K] : PartialOrder K where
+def partialOrderOfRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R] [ToReal R]
+    [LawfulRCOps (R := R) K] : PartialOrder K where
   le := RCOps.le (R := R)
   lt := RCOps.lt (R := R)
   le_refl := LawfulRCOps.le_refl (R := R)
@@ -133,51 +130,40 @@ def partialOrderOfRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R]
 
 @[hierarchy_graph]
 noncomputable instance (priority := 50) instLawfulRCLikeOpsOfRCLike {K : Type v}
-    [inst : RCLike K] : LawfulRCLikeOps K where
-  re_apply _ := rfl
-  im_apply _ := rfl
-  re_add_im_algebraMap_real := inst.re_add_im_ax
-  ofReal_re_algebraMap_real := inst.ofReal_re_ax
-  ofReal_im_algebraMap_real := inst.ofReal_im_ax
+    [RCLike K] : LawfulRCLikeOps K where
 
 namespace Bridge
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instStarRingOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] [LawfulRCOps K] : StarRing K where
+    [LawfulRCOps K] : StarRing K where
   star_involutive := LawfulRCOps.star_star
   star_mul := LawfulRCOps.star_mul
   star_add := LawfulRCOps.star_add
 
 /-- `LawfulRCOps.complete` is completeness of the bridged metric
-`dist x y = requiv (rnorm (x - y))`. -/
-theorem completeSpace_of_lawfulRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R]
-    [LawfulDataRCOps (R := R) K] [LawfulRCOps (R := R) K] : CompleteSpace K := by
+`dist x y = toReal (rnorm (x - y))`. -/
+theorem completeSpace_of_lawfulRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R] [ToReal R]
+    [LawfulRCOps (R := R) K] : CompleteSpace K := by
   refine Metric.complete_of_cauchySeq_tendsto fun u hu => ?_
   obtain ⟨a, ha⟩ := LawfulRCOps.complete (R := R) u fun ε hε => Metric.cauchySeq_iff.1 hu ε hε
   exact ⟨a, Metric.tendsto_atTop.2 ha⟩
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instCompleteSpaceOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] [LawfulRCOps K] : CompleteSpace K :=
+    [LawfulRCOps K] : CompleteSpace K :=
   completeSpace_of_lawfulRCOps (R := ℝ)
 
 @[hierarchy_graph]
-scoped instance (priority := 30) instDecidableEqOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] : DecidableEq K :=
-  LawfulDataRCOps.decEq (R := ℝ) (K := K)
-
-@[hierarchy_graph]
 scoped instance (priority := 30) instDenselyNormedFieldOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] [LawfulRCOps K] : DenselyNormedField K where
+    [LawfulRCOps K] : DenselyNormedField K where
   lt_norm_lt := LawfulRCOps.lt_rnorm_lt
 
 end Bridge
 
 open scoped Bridge in
 @[reducible]
-noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] [LawfulNormedAlgebraOps ℝ K]
+noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K] [LawfulNormedAlgebraOps ℝ K]
     [LawfulRCLikeOps K] : RCLike K where
   algebraMap :=
     { toFun := NormedAlgebraOps.algebraMap (R := ℝ) (A := K)
@@ -187,41 +173,31 @@ noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K]
       map_add' := LawfulNormedAlgebraOps.algebraMap_add }
   commutes' := LawfulNormedAlgebraOps.smul_commutes
   smul_def' := LawfulNormedAlgebraOps.smul_def
-  norm_smul_le := LawfulNormedAlgebraOps.rnorm_smul_le
+  norm_smul_le r x := LawfulNormedAlgebraOps.rnorm_smul_le (R := ℝ) (A := K) r x
   re :=
-    { toFun := LawfulDataRCOps.reHom (R := ℝ)
+    { toFun := fun z => toReal (RCOps.re (R := ℝ) z)
       map_zero' := LawfulRCOps.re_zero
       map_add' := LawfulRCOps.re_add }
   im :=
-    { toFun := LawfulDataRCOps.imHom (R := ℝ)
+    { toFun := fun z => toReal (RCOps.im (R := ℝ) z)
       map_zero' := LawfulRCOps.im_zero
       map_add' := LawfulRCOps.im_add }
   I := RCOps.I (R := ℝ) (K := K)
-  I_re_ax := LawfulRCOps.I_re
+  I_re_ax := LawfulRCOps.I_re (R := ℝ) (K := K)
   I_mul_I_ax := LawfulRCOps.I_mul_I
-  re_add_im_ax := by
-    intro z
-    change NormedAlgebraOps.algebraMap (LawfulDataRCOps.reHom z) +
-      NormedAlgebraOps.algebraMap (LawfulDataRCOps.imHom z) * RCOps.I = z
-    exact LawfulRCLikeOps.re_add_im_algebraMap_real z
-  ofReal_re_ax := by
-    intro r
-    change LawfulDataRCOps.reHom (NormedAlgebraOps.algebraMap r) = r
-    exact LawfulRCLikeOps.ofReal_re_algebraMap_real r
-  ofReal_im_ax := by
-    intro r
-    change LawfulDataRCOps.imHom (NormedAlgebraOps.algebraMap r) = 0
-    exact LawfulRCLikeOps.ofReal_im_algebraMap_real r
-  mul_re_ax := LawfulRCOps.mul_re
-  mul_im_ax := LawfulRCOps.mul_im
-  conj_re_ax := LawfulRCOps.conj_re
-  conj_im_ax := LawfulRCOps.conj_im
+  re_add_im_ax := LawfulRCOps.re_add_im_algebraMap
+  ofReal_re_ax := LawfulRCOps.ofReal_re_algebraMap
+  ofReal_im_ax := LawfulRCOps.ofReal_im_algebraMap
+  mul_re_ax z w := LawfulRCOps.mul_re (R := ℝ) (K := K) z w
+  mul_im_ax z w := LawfulRCOps.mul_im (R := ℝ) (K := K) z w
+  conj_re_ax z := LawfulRCOps.conj_re (R := ℝ) (K := K) z
+  conj_im_ax z := LawfulRCOps.conj_im (R := ℝ) (K := K) z
   conj_I_ax := LawfulRCOps.conj_I
   norm_sq_eq_def_ax := LawfulRCOps.rnorm_sq_eq_def
-  mul_im_I_ax := LawfulRCOps.mul_im_I
+  mul_im_I_ax z := LawfulRCOps.mul_im_I (R := ℝ) (K := K) z
   toPartialOrder := partialOrderOfRCOps (R := ℝ) (K := K)
   le_iff_re_im := LawfulRCOps.le_iff_re_im
-  toDecidableEq := inferInstance
+  toDecidableEq := Classical.decEq K
 
 -- Round trip: the metric is rebuilt from the norm (see `Bridge.instNormedAddCommGroupOfOps`), so
 -- for an arbitrary `RCLike K` only the norm and the algebra come back definitionally; for `ℝ` the
@@ -269,28 +245,17 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
   isFinite _ := true
   isInf _ := false
 
-noncomputable instance (priority := 50) instLawfulDataROpsOfRCLikeReal :
-    LawfulDataROps ℝ where
-  toLawfulDataRCOps := instLawfulDataRCOpsOfRCLike (K := ℝ)
-
-instance (priority := 50) instLawfulRCOpsOverOfRCLike {K : Type v} [RCLike K] :
-    LawfulRCOpsOver ℝ K where
-  requiv_eq _ := rfl
-
-instance (priority := 50) instLawfulRNormOverOfNormedAddCommGroup {E : Type v}
-    [NormedAddCommGroup E] : LawfulRNormOver ℝ E where
-  requiv_eq _ := rfl
-
 noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
     LawfulROps ℝ where
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
   algebraMap_eq_self _ := rfl
-  rnorm_ofReal _ := rfl
-  requiv_zero := rfl
-  requiv_one := rfl
-  requiv_add _ _ := rfl
-  requiv_mul _ _ := rfl
-  requiv_le _ _ := Iff.rfl
+  toReal_bijective := Function.bijective_id
+  rnorm_ofReal x := by rw [ToReal.ofReal_real]; rfl
+  toReal_zero := rfl
+  toReal_one := rfl
+  toReal_add _ _ := rfl
+  toReal_mul _ _ := rfl
+  le_iff_toReal_le _ _ := Iff.rfl
   re_eq _ := rfl
   im_eq_zero _ := rfl
   I_eq_zero := by
@@ -303,31 +268,31 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   lt_iff_toReal_lt := by
     intro x y
     rfl
-  exp_eq_ofReal _ := rfl
-  sin_eq_ofReal _ := rfl
-  cos_eq_ofReal _ := rfl
-  pow_eq_ofReal _ _ := rfl
-  log_eq_ofReal _ := rfl
-  sqrt_eq_ofReal _ := rfl
+  exp_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  sin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  cos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  pow_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
+  log_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  sqrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
   floor_eq_toReal _ := rfl
   ceil_eq_toReal _ := rfl
   round_eq_toReal _ := rfl
-  acos_eq_ofReal _ := rfl
-  asin_eq_ofReal _ := rfl
-  atan_eq_ofReal _ := rfl
-  atan2_eq_ofReal _ _ := rfl
-  pi_eq_ofReal := rfl
-  tan_eq_ofReal _ := rfl
-  sinh_eq_ofReal _ := rfl
-  cosh_eq_ofReal _ := rfl
-  tanh_eq_ofReal _ := rfl
-  asinh_eq_ofReal _ := rfl
-  acosh_eq_ofReal _ := rfl
-  atanh_eq_ofReal _ := rfl
-  exp2_eq_ofReal _ := rfl
-  log2_eq_ofReal _ := rfl
-  log10_eq_ofReal _ := rfl
-  cbrt_eq_ofReal _ := rfl
+  acos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  asin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  atan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  atan2_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
+  pi_eq_ofReal := by simp only [ToReal.ofReal_real]; rfl
+  tan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  sinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  cosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  tanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  asinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  acosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  atanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  exp2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  log2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  log10_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  cbrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
   toReal_abs _ := rfl
   toReal_max _ _ := rfl
   toReal_min _ _ := rfl
@@ -389,45 +354,44 @@ theorem carg_real (x : ℝ) : RCOps.carg (R := ℝ) x = if x < 0 then Real.pi el
   · exact Complex.arg_ofReal_of_nonneg (not_lt.mp hx)
 end RCOps
 
-example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) :=
-  rfl
+example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) := by
+  with_reducible_and_instances rfl
 
-noncomputable example [ROps ℝ] [LawfulDataROps ℝ] [LawfulROps ℝ] : RCLike ℝ := by
+noncomputable example [ROps ℝ] [LawfulROps ℝ] : RCLike ℝ := by
   infer_instance
 
 
 open scoped Bridge in
-/-- The `RCLike` structure of a lawful real scalar, built from its ops by the bridges.
-
-The `ℝ`-action is spelled `(requiv).invFun r * x` rather than `ROps.ofReal r * x`
-(`= requiv.symm r * x`): `Equiv.symm` is not reducible, `Equiv.invFun` is a projection, so on `ℝ`
-(literal `requiv := ⟨fun x => x, …⟩`) `inferRCLike ℝ` is Mathlib's `RCLike ℝ` at instance
-transparency and instances stated over `inferRCLike R` apply at `ℝ`. -/
+/-- The `RCLike` structure of a lawful real scalar, built from its ops by the bridges. The
+`ℝ`-action and `algebraMap` are `ToReal.ofReal`, the inverse of the bijection `toReal`. At `R := ℝ`
+this is not Mathlib's `RCLike ℝ` at instance transparency, because `ToReal.ofReal` is
+`Function.invFun toReal` there, not the identity; its norm, field and `re` parts are, see the
+examples below. -/
 @[reducible]
-noncomputable def inferRCLike (R : Type u) [ROps R] [LawfulDataROps R] [LawfulROps R] : RCLike R :=
+noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : RCLike R :=
   { Bridge.instNormedFieldOfOps (R := R) with
     star_involutive := LawfulRCOps.star_star (R := R) (K := R)
     star_mul := LawfulRCOps.star_mul (R := R) (K := R)
     star_add := LawfulRCOps.star_add (R := R) (K := R)
-    smul := fun r x => (LawfulDataRNorm.requiv (E := R)).invFun r * x
+    smul := fun r x => ToReal.ofReal r * x
     algebraMap :=
-      { toFun := (LawfulDataRNorm.requiv (E := R)).invFun
+      { toFun := ToReal.ofReal
         map_one' := by
-          apply (LawfulDataRNorm.requiv (E := R)).injective
-          simpa using (LawfulROps.requiv_one (R := R)).symm
+          apply LawfulROps.toReal_injective
+          rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_one]
         map_mul' := by
           intro x y
-          apply (LawfulDataRNorm.requiv (E := R)).injective
-          rw [LawfulROps.requiv_mul]
-          simp
+          apply LawfulROps.toReal_injective
+          rw [LawfulROps.toReal_mul, LawfulROps.toReal_ofReal, LawfulROps.toReal_ofReal,
+            LawfulROps.toReal_ofReal]
         map_zero' := by
-          apply (LawfulDataRNorm.requiv (E := R)).injective
-          simpa using (LawfulROps.requiv_zero (R := R)).symm
+          apply LawfulROps.toReal_injective
+          rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_zero]
         map_add' := by
           intro x y
-          apply (LawfulDataRNorm.requiv (E := R)).injective
-          rw [LawfulROps.requiv_add]
-          simp }
+          apply LawfulROps.toReal_injective
+          rw [LawfulROps.toReal_add, LawfulROps.toReal_ofReal, LawfulROps.toReal_ofReal,
+            LawfulROps.toReal_ofReal] }
     commutes' := by
       intro r x
       exact mul_comm _ _
@@ -437,17 +401,17 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [LawfulDataROps R] [LawfulRO
     norm_smul_le := by
       intro r x
       calc
-        ‖ROps.ofReal (R := R) r * x‖ ≤ ‖ROps.ofReal (R := R) r‖ * ‖x‖ :=
+        ‖(ToReal.ofReal r : R) * x‖ ≤ ‖(ToReal.ofReal r : R)‖ * ‖x‖ :=
           norm_mul_le _ _
         _ = ‖r‖ * ‖x‖ := congrArg (· * ‖x‖) (LawfulROps.rnorm_ofReal r)
     complete := (Bridge.completeSpace_of_lawfulRCOps (R := R) (K := R)).complete
     lt_norm_lt := LawfulRCOps.lt_rnorm_lt
     re :=
-      { toFun := LawfulDataRCOps.reHom (R := R)
+      { toFun := fun z => toReal (RCOps.re (R := R) z)
         map_zero' := LawfulRCOps.re_zero
         map_add' := LawfulRCOps.re_add }
     im :=
-      { toFun := LawfulDataRCOps.imHom (R := R)
+      { toFun := fun z => toReal (RCOps.im (R := R) z)
         map_zero' := LawfulRCOps.im_zero
         map_add' := LawfulRCOps.im_add }
     I := RCOps.I (R := R) (K := R)
@@ -455,18 +419,21 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [LawfulDataROps R] [LawfulRO
     I_mul_I_ax := LawfulRCOps.I_mul_I
     re_add_im_ax := by
       intro z
-      change ROps.ofReal (LawfulDataRCOps.reHom (R := R) z) +
-          ROps.ofReal (LawfulDataRCOps.imHom (R := R) z) * RCOps.I (R := R) (K := R) = z
-      rw [LawfulROps.re_eq, LawfulROps.im_eq_zero, LawfulROps.I_eq_zero]
-      simp [ROps.toReal, ROps.ofReal]
+      change (ToReal.ofReal (toReal (RCOps.re (R := R) z)) : R) +
+          ToReal.ofReal (toReal (RCOps.im (R := R) z)) * RCOps.I (R := R) (K := R) = z
+      have h0 : (ToReal.ofReal 0 : R) = 0 := by
+        apply LawfulROps.toReal_injective
+        rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_zero]
+      rw [LawfulROps.re_eq, LawfulROps.im_eq_zero, LawfulROps.I_eq_zero,
+        LawfulROps.ofReal_toReal, h0]
+      simp
     ofReal_re_ax := by
       intro r
-      change LawfulDataRCOps.reHom (R := R) (ROps.ofReal (R := R) r) = r
-      rw [LawfulROps.re_eq]
-      simp [ROps.toReal, ROps.ofReal]
+      change toReal (RCOps.re (R := R) (ToReal.ofReal r : R)) = r
+      rw [LawfulROps.re_eq, LawfulROps.toReal_ofReal]
     ofReal_im_ax := by
       intro r
-      change LawfulDataRCOps.imHom (R := R) (ROps.ofReal (R := R) r) = 0
+      change toReal (RCOps.im (R := R) (ToReal.ofReal r : R)) = 0
       rw [LawfulROps.im_eq_zero]
     mul_re_ax := LawfulRCOps.mul_re
     mul_im_ax := LawfulRCOps.mul_im
@@ -477,13 +444,20 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [LawfulDataROps R] [LawfulRO
     mul_im_I_ax := LawfulRCOps.mul_im_I
     toPartialOrder := partialOrderOfRCOps (R := R) (K := R)
     le_iff_re_im := LawfulRCOps.le_iff_re_im
-    toDecidableEq := LawfulDataRCOps.decEq (R := R) (K := R) }
+    toDecidableEq := Classical.decEq R }
 
-noncomputable example {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] : RCLike R :=
+noncomputable example {R : Type u} [ROps R] [ToReal R] [LawfulROps R] : RCLike R :=
   inferRCLike R
 
-example : inferRCLike ℝ = (inferInstance : RCLike ℝ) := by
+-- `inferRCLike ℝ` is not Mathlib's `RCLike ℝ` (its `ℝ`-action is `ToReal.ofReal`, which is
+-- `Function.invFun`), but its norm, field and real part are.
+example : (inferRCLike ℝ).toNorm = (inferInstance : RCLike ℝ).toNorm := by
   with_reducible_and_instances rfl
 
+example : (inferRCLike ℝ).toField = (inferInstance : RCLike ℝ).toField := by
+  with_reducible_and_instances rfl
+
+example : (inferRCLike ℝ).re = (inferInstance : RCLike ℝ).re := by
+  with_reducible_and_instances rfl
 
 end NumLean
