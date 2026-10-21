@@ -1712,16 +1712,17 @@ same-run ratios), so no extra rounds were needed. The closest rows are `direct f
 s31.4 are fixed by `Bytes.unboxIndex` in `ByteRepr.readElemImpl`/`writeElemImpl` (s31.5). Noise
 band of the reference rows: paired 0.973–1.106, minima 0.975–1.026.
 
-## Phase 3: Documentation, audit, downstream and upstream notes
+## Phase 3: Documentation, audit, downstream and upstream notes [done]
 
-- `NumLean/Interfaces/README.md`: storage section (rules 1–7 and 10, the quotient, `uget`, inline
-  externs, alignment policy).
-- Audit: no axioms, no `sorry`, every `unsafe` view documented.
-- Findings for downstream (do not edit them): SciLeanReborn (about 20 of 254 files use
-  `VectorType`/`HasFlatRepr`/`FloatArray`), NumLeanAD, LeanFMM, LeanFEM: what breaks and the
-  replacement for each use.
-- Upstream candidates, each with a short rationale: the `Float.Model` pack/unpack lemmas (core);
-  an attribute that makes a user type extern-represented; aligned scalar-array allocation.
+- [done] `NumLean/Interfaces/README.md`: storage section (rules 1–7 and 10, the quotient, `uget`,
+  inline externs, alignment policy).
+- [done] Audit: no axioms, no `sorry`, every `unsafe` view documented (`Tests/Audit.lean`).
+- [done] Findings for downstream (do not edit them): SciLeanReborn (20 of 254 files name
+  `VectorType`/`HasFlatRepr`/`FloatArray`; 106 break, 101 of them through the `ℕ → Type` binder),
+  NumLeanAD, LeanFMM, LeanFEM: what breaks and the replacement for each use.
+- [done] Upstream candidates, each with a short rationale: the `Float.Model` pack/unpack lemmas
+  (core); an attribute that makes a user type extern-represented; aligned scalar-array allocation.
+  Where each is recorded: 'Status of Phase 3'.
 
 ### Settled in Phase 3
 
@@ -1762,6 +1763,8 @@ code, the float bits and the audit, and the list of `unsafe` views with their fi
 
 Read-only findings for the downstream projects (SciLeanReborn, NumLeanAD, LeanFMM, LeanFEM), which
 build against `master` (`d11b7cc`) through `path = "../NumLean"`. They are not edited here.
+All four surveys are by reading only (no build); the replacements are not checked by a compiler,
+and the run-time checks (`scileantests`, `fmmtest`, `fmmbench`) are to be run when a project is ported.
 
 #### Breaking changes of the storage switch
 
@@ -1947,20 +1950,22 @@ in a docstring (see §2, run-time story). No code.
 
 ##### 4. Summary
 
-- **Files that break: 107 of 254**: the 101 files with a `: ℕ → Type` binder (99 with
+- **Files that break: 106 of 254**: the 101 files with a `: ℕ → Type` binder (99 with
   `Rs : ℕ → Type` plus `[RealModelOps R Rs]`, 2 with `Ks : ℕ → Type`: Arnoldi, Lanczos) together with
-  the 20 files that name the storage types (14 of the 20 are among the 99). `ODE/Internal/Impl/Vec.lean`
-  is one of the 99. The other 147 files compile unchanged by this reading; the unknown among them is
+  the 5 files that name the storage types outside that set (the grep union of the two sets is
+  101 + 20 - 14 = 107; the sixth file outside the binder set, `SciLeanRebornTests/ODE.lean`, only
+  mentions `FloatArray` in comments, (C) of §1, and does not break). `ODE/Internal/Impl/Vec.lean`
+  is one of the 99. The other 148 files compile unchanged by this reading; the unknown among them is
   whether `Spec` proofs at `ℝ` are sensitive to the storage under `ℝ^[n]` changing from `Vector ℝ` to
   `Array ℝ` (they use only the `Tensor.*` API, so a failure is not expected).
-- **Uses:** 151 `Rs : ℕ → Type` binders and 2 `Ks : ℕ → Type` (mechanical); 20 occurrences of
-  `(Vector ℝ)` in 6 files (`CompactLele` 2, `Poisson` 2, `FiniteDifferences/Internal/Spec/Stencils` 2,
-  `DirectSpec` 2, `Spec/Tridiagonal` 6, `ODE/Internal/Spec/Vec` 2 lines: mechanical `Vector ℝ` →
-  `Array ℝ`) and `Vector ℝ` as an explicit argument in Arnoldi (`Ks := …`, `As := …`) and ODE `Spec/Vec`
-  (`(Ks := Vector ℝ)`); 6 occurrences of `VectorType` on 5 lines of Arnoldi/Lanczos (proofs to
+- **Uses:** 151 `Rs : ℕ → Type` binders and 2 `Ks : ℕ → Type` (mechanical); 20 lines with
+  `Vector ℝ` in 7 files (`CompactLele` 2, `Poisson` 2, `FiniteDifferences/Internal/Spec/Stencils` 2,
+  `DirectSpec` 2, `Arnoldi` 2, `Spec/Tridiagonal` 6, `ODE/Internal/Spec/Vec` 4: mechanical
+  `Vector ℝ` → `Array ℝ`), among them the explicit arguments in Arnoldi (`Ks := …`, `As := …`) and ODE
+  `Spec/Vec` (`(Ks := Vector ℝ)`, 2 of its 4 lines); 6 occurrences of `VectorType` on 5 lines of Arnoldi/Lanczos (proofs to
   redo); 2 definitions in ODE `Impl/Vec.lean` (`axpy`, `copyInto`) to rewrite with `flat`/`ofFlat`.
-- **Effort:** mechanical: a `sed` of the `Rs`/`Ks` binder over 101 files and of `Vector ℝ` over 8
-  files. Hand work: the two ODE definitions, and six proofs to redo: `axpy_eq`, `copyInto_eq` (ODE
+- **Effort:** mechanical: a `sed` of the `Rs`/`Ks` binder over 101 files and of `Vector ℝ` over 7
+  files (the 6 above and Arnoldi). Hand work: the two ODE definitions, and six proofs to redo: `axpy_eq`, `copyInto_eq` (ODE
   `Spec/Vec.lean`), `curry_uncurry`, `curry_zero`, `get_zero_nested` (Arnoldi), `uncurry_curry`
   (Lanczos), the last two to four of which should shrink to `rfl`/`simp`. Then one build of the
   whole project, one run of `lake exe scileantests` (ODE memory tests) and re-measured benchmarks.
