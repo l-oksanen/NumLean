@@ -13,7 +13,7 @@ public import NumLean.Interfaces.HasFlatRepr
 before the generic `instRCOpsOfRCLike`, and an answer of the same type is never revisited), so its
 laws are stated here: with them `ℂ^[I]` gets the tensor norm, `NormedAddCommGroup`,
 `CompleteSpace` and, with Mathlib's `RCLike ℂ`, `InnerProductSpace ℂ`
-(`Data/Tensor/Algebra/Lawful.lean`). The norm data (`requiv`, `reHom`, `imHom`) and all laws not
+(`Data/Tensor/Algebra/Lawful.lean`). The map `toReal` and all laws not
 mentioning the order, `make`, `algebraMap` or the complex functions are those of
 `instRCOpsOfRCLike`.
 -/
@@ -23,8 +23,13 @@ namespace NumLean
 /-- Tensors of complex numbers use `Array ℂ`, the specification storage. -/
 instance instHasDefaultFlatReprComplex : HasDefaultFlatRepr ℂ (Array ℂ) where
 
-noncomputable instance instLawfulDataRCOpsRealComplex : LawfulDataRCOps (R := ℝ) ℂ :=
-  { instLawfulDataRCOpsOfRCLike (K := ℂ) with }
+/-- On `ℂ` over `ℝ`, `toComplex` is the identity. -/
+theorem toComplex_complex (z : ℂ) : RCOps.toComplex (R := ℝ) z = z := rfl
+
+/-- On `ℂ` over `ℝ`, `ofComplex` is the identity (`make` is `Complex.mk`, so this is eta). -/
+theorem ofComplex_complex (z : ℂ) : RCOps.ofComplex (R := ℝ) (K := ℂ) z = z := by
+  simp only [RCOps.ofComplex, ToReal.ofReal_real]
+  rfl
 
 noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :=
   { instLawfulRCOpsOfRCLike (K := ℂ) with
@@ -56,20 +61,18 @@ noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :
     le_iff_re_im {z w} := by
       change (z.re ≤ w.re ∧ (z.im == w.im) = true) ↔ z.re ≤ w.re ∧ z.im = w.im
       rw [beq_iff_eq]
-    cexp_eq_ofComplex _ := rfl
-    csin_eq_ofComplex _ := rfl
-    ccos_eq_ofComplex _ := rfl
-    cpow_eq_ofComplex _ _ := rfl
-    clog_eq_ofComplex _ := rfl
-    csqrt_eq_ofComplex _ := rfl
-    ctan_eq_ofComplex _ := rfl
-    csinh_eq_ofComplex _ := rfl
-    ccosh_eq_ofComplex _ := rfl
-    ctanh_eq_ofComplex _ := rfl
+    cexp_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    csin_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    ccos_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    cpow_eq_ofComplex _ _ := by
+      rw [toComplex_complex, toComplex_complex, ofComplex_complex]; rfl
+    clog_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    csqrt_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    ctan_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    csinh_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    ccosh_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    ctanh_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
     cabs_eq _ := rfl
     carg_eq _ := rfl }
-
-instance instLawfulRCOpsOverRealComplex : LawfulRCOpsOver ℝ ℂ where
-  requiv_eq _ := rfl
 
 end NumLean
