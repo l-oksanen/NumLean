@@ -127,4 +127,92 @@ theorem underflowBound_eq_two_zpow : underflowBound Float = 2 ^ (-1075 : ℤ) :=
     div_eq_iff (by norm_num), ← zpow_add_one₀ (by norm_num)]
   norm_num
 
+/-! ## The standard model
+
+Each law is stated as the corresponding field of `LawfulRoundingROps Float`. -/
+
+section StandardModel
+
+theorem isFinite_add {a b : Float} (h : ROps.isFinite (a + b) = true) :
+    ROps.isFinite a = true ∧ ROps.isFinite b = true := by
+  have hc := add_isCanonical (spec := .binary64) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  rw [isFinite_eq, unpack_add] at h
+  rw [unpack_pack_of_isFinite hc h] at h
+  exact isFinite_of_isFinite_add _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
+
+theorem isFinite_sub {a b : Float} (h : ROps.isFinite (a - b) = true) :
+    ROps.isFinite a = true ∧ ROps.isFinite b = true := by
+  have hc := sub_isCanonical (spec := .binary64) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  rw [isFinite_eq, unpack_sub] at h
+  rw [unpack_pack_of_isFinite hc h] at h
+  exact isFinite_of_isFinite_sub _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
+
+theorem isFinite_mul {a b : Float} (h : ROps.isFinite (a * b) = true) :
+    ROps.isFinite a = true ∧ ROps.isFinite b = true := by
+  have hc := mul_isCanonical (spec := .binary64) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  rw [isFinite_eq, unpack_mul] at h
+  rw [unpack_pack_of_isFinite hc h] at h
+  exact isFinite_of_isFinite_mul _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
+
+theorem add_error_le {a b : Float} (h : ROps.isFinite (a + b) = true) :
+    |toReal (a + b) - (toReal a + toReal b)| ≤ unitRoundoff Float * |toReal a + toReal b| := by
+  have hc := add_isCanonical (spec := .binary64) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  rw [isFinite_eq, unpack_add] at h
+  have e := unpack_pack_of_isFinite hc h
+  rw [e] at h
+  rw [unitRoundoff_eq, toReal_def, toReal_def, toReal_def, unpack_add, e]
+  exact toReal_add_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
+
+theorem sub_error_le {a b : Float} (h : ROps.isFinite (a - b) = true) :
+    |toReal (a - b) - (toReal a - toReal b)| ≤ unitRoundoff Float * |toReal a - toReal b| := by
+  have hc := sub_isCanonical (spec := .binary64) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  rw [isFinite_eq, unpack_sub] at h
+  have e := unpack_pack_of_isFinite hc h
+  rw [e] at h
+  rw [unitRoundoff_eq, toReal_def, toReal_def, toReal_def, unpack_sub, e]
+  exact toReal_sub_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
+
+theorem mul_error_le {a b : Float} (h : ROps.isFinite (a * b) = true) :
+    |toReal (a * b) - toReal a * toReal b| ≤
+      unitRoundoff Float * |toReal a * toReal b| + underflowBound Float := by
+  have hc := mul_isCanonical (spec := .binary64) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  rw [isFinite_eq, unpack_mul] at h
+  have e := unpack_pack_of_isFinite hc h
+  rw [e] at h
+  rw [unitRoundoff_eq, underflowBound_eq, toReal_def, toReal_def, toReal_def, unpack_mul, e]
+  exact toReal_mul_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
+
+theorem div_error_le {a b : Float} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true)
+    (h : ROps.isFinite (a / b) = true) :
+    |toReal (a / b) - toReal a / toReal b| ≤
+      unitRoundoff Float * |toReal a / toReal b| + underflowBound Float := by
+  have hc := div_isCanonical (spec := .binary64) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  rw [isFinite_eq, unpack_div] at h
+  have e := unpack_pack_of_isFinite hc h
+  rw [e] at h
+  rw [unitRoundoff_eq, underflowBound_eq, toReal_def, toReal_def, toReal_def, unpack_div, e]
+  exact toReal_div_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) ha hb h
+
+theorem isFinite_sqrt {a : Float} (h : ROps.isFinite (ROps.sqrt a) = true) :
+    ROps.isFinite a = true := by
+  have hc := sqrt_isCanonical (spec := .binary64) _ (unpack_isCanonical a)
+  change ROps.isFinite a.sqrt = true at h
+  rw [isFinite_eq, unpack_sqrt] at h
+  rw [unpack_pack_of_isFinite hc h] at h
+  exact isFinite_of_isFinite_sqrt _ (unpack_isCanonical a) h
+
+theorem sqrt_error_le {a : Float} (h : ROps.isFinite (ROps.sqrt a) = true) :
+    |toReal (ROps.sqrt a) - Real.sqrt (toReal a)| ≤
+      unitRoundoff Float * Real.sqrt (toReal a) + underflowBound Float := by
+  have hc := sqrt_isCanonical (spec := .binary64) _ (unpack_isCanonical a)
+  change ROps.isFinite a.sqrt = true at h
+  rw [isFinite_eq, unpack_sqrt] at h
+  have e := unpack_pack_of_isFinite hc h
+  rw [e] at h
+  change |toReal a.sqrt - Real.sqrt (toReal a)| ≤ _
+  rw [unitRoundoff_eq, underflowBound_eq, toReal_def, toReal_def, unpack_sqrt, e]
+  exact toReal_sqrt_error_le _ (unpack_isCanonical a) h
+
+end StandardModel
+
 end NumLean.Float
