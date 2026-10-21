@@ -77,6 +77,7 @@ public import NumLean.Data.Scalars.Float64.HasFlatRepr
 public import NumLean.Data.Scalars.Float64.RealModel
 public import NumLean.Data.Scalars.IEEE
 public import NumLean.Data.Scalars.IEEE.Compare
+public import NumLean.Data.Scalars.IEEE.Floor
 public import NumLean.Data.Scalars.IEEE.Mantissa
 public import NumLean.Data.Scalars.IEEE.OfScientific
 public import NumLean.Data.Scalars.IEEE.Ops
