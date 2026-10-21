@@ -186,6 +186,8 @@ public import NumLean.Interfaces.Module.Basic
 public import NumLean.Interfaces.Module.Lawful
 public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
+public import NumLean.Interfaces.Rounding
+public import NumLean.Interfaces.Rounding.ROps
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType
