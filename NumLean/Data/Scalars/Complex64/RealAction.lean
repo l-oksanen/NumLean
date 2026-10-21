@@ -24,24 +24,45 @@ variable {X : Type u} {I : Type v} {nX nI : Nat}
   [HasDefaultFlatRepr X (Buffer Complex64)] [HasFlatRepr X (Buffer Complex64) nX] [IndexType I nI]
 
 /-- `d` as a tensor, trusting that it holds `nI * nX` elements (the native kernels keep the size).
-A separate function, so the size proof does not mention `unsafe` code. -/
+A separate function, so the size proof does not mention `unsafe` code.
+The caller must supply `nI * nX` complex elements: the native kernels keep the size, which is
+trusted through `lcProof`. -/
 @[inline] unsafe def ofBytesUnchecked (bs : ByteArray) : Tensor X I :=
   { data := Buffer.ofByteArray bs, size_data := lcProof }
 
 /-- The number of complex elements of the bytes `bs` of a tensor's storage: `bs.size / 16`, which
 is `Buffer.size` (trailing bytes are dropped by the division), i.e. `nI * nX`. Computed in `USize`
-(a load and a shift), so a call does no `Nat` arithmetic. -/
+(a load and a shift), so a call does no `Nat` arithmetic.
+Sound because the byte size is below `USize.size`, so the quotient is exact; it equals `nI * nX`
+for the storage of a tensor. -/
 @[inline] unsafe def elemCount (bs : ByteArray) : USize :=
   bs.usize / ByteRepr.nUSize (X := Complex64)
 
+/-- Run-time body of `realScal`, attached with `@[implemented_by]`: the native kernel
+`Complex64.Native.realScal` on the interleaved `re, im` bytes (`Buffer.unsafeToByteArray`,
+no copy), with the element count `elemCount` of the byte size. Trusts that the kernel keeps
+the size and layout, so the result is `ofBytesUnchecked`. The kernel only computes on the
+decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray` does not
+reach the logic. -/
 @[inline] unsafe def realScalNative (a : Float) (x : Tensor X I) : Tensor X I :=
   let bs := Buffer.unsafeToByteArray x.data
   ofBytesUnchecked (Complex64.Native.realScal a (elemCount bs) bs)
 
+/-- Run-time body of `realAxpy`, attached with `@[implemented_by]`: the native kernel
+`Complex64.Native.realAxpy` on the interleaved `re, im` bytes (`Buffer.unsafeToByteArray`,
+no copy), with the element count `elemCount` of the byte size. Trusts that the kernel keeps
+the size and layout of `y`, so the result is `ofBytesUnchecked`. The kernel only computes on
+the decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray` does
+not reach the logic. -/
 @[inline] unsafe def realAxpyNative (a : Float) (x y : Tensor X I) : Tensor X I :=
   let bs := Buffer.unsafeToByteArray y.data
   ofBytesUnchecked (Complex64.Native.realAxpy a (elemCount bs) (Buffer.unsafeToByteArray x.data) bs)
 
+/-- Run-time body of `realDot`, attached with `@[implemented_by]`: the native kernel
+`Complex64.Native.realDot` on the interleaved `re, im` bytes (`Buffer.unsafeToByteArray`, no
+copy), with the element count `elemCount` of the byte size. The result is a `Float`. The
+kernel only computes on the decoded `re`/`im` values, so the NaN-payload caveat of
+`Buffer.unsafeToByteArray` does not reach the logic. -/
 @[inline] unsafe def realDotNative (x y : Tensor X I) : Float :=
   let bs := Buffer.unsafeToByteArray x.data
   Complex64.Native.realDot (elemCount bs) bs (Buffer.unsafeToByteArray y.data)

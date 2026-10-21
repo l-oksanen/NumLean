@@ -33,6 +33,13 @@ def pushStrides : {p : Rank} → Array Nat → HTuple (HTuple Nat .leaf) p → A
   | _, acc, .leaf s => acc.push s.toScalar
   | _, acc, .prod x y => pushStrides (pushStrides acc x) y
 
+/-- Run-time body of `tensorDot`, attached with `@[implemented_by]`: it passes the `ByteArray`s
+of the buffers (`Buffer.unsafeToByteArray`, no copy) to the C kernel `Native.dot` with a
+descriptor of the shapes, offsets and strides. Trusts that the kernel keeps the size and
+layout of the storage and reads only 16-byte `Complex64` elements inside the layouts, which
+are in bounds by their types. The result is a scalar. The kernel only computes on the
+decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray` does not
+reach the logic. -/
 unsafe def tensorDotNative {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) : Complex64 :=
@@ -43,6 +50,14 @@ unsafe def tensorDotNative {r : Rank} {m n : Nat} {shape : Shape r}
   let z := Native.dot desc (Buffer.unsafeToByteArray xs.data) (Buffer.unsafeToByteArray ys.data)
   ⟨z.re, z.im⟩
 
+/-- Run-time body of `tensorGemv`, attached with `@[implemented_by]`: it passes the `ByteArray`s
+of the buffers (`Buffer.unsafeToByteArray`, no copy) to the C kernel `Native.gemv` with a
+descriptor of the shapes, offsets and strides. Trusts that the kernel keeps the size and
+layout of the storage and reads only 16-byte `Complex64` elements inside the layouts, which
+are in bounds by their types. The result bytes are wrapped by `tensorOfData`
+(`Buffer.ofByteArray`), which trusts that the size of `y` is kept. The kernel only computes
+on the decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray`
+does not reach the logic. -/
 unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (alpha beta : Complex64)
     (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -58,6 +73,14 @@ unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
     (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray x.data)
     (Buffer.unsafeToByteArray y.data)))
 
+/-- Run-time body of `tensorGemm`, attached with `@[implemented_by]`: it passes the `ByteArray`s
+of the buffers (`Buffer.unsafeToByteArray`, no copy) to the C kernel `Native.gemm` with a
+descriptor of the shapes, offsets and strides. Trusts that the kernel keeps the size and
+layout of the storage and reads only 16-byte `Complex64` elements inside the layouts, which
+are in bounds by their types. The result bytes are wrapped by `tensorOfData`
+(`Buffer.ofByteArray`), which trusts that the size of `C` is kept. The kernel only computes
+on the decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray`
+does not reach the logic. -/
 unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : Complex64)

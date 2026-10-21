@@ -15,6 +15,8 @@ syntax applyRuleSetErase := "-" term:max
 syntax applyRuleSetArg := applyRuleSetErase <|> term
 syntax applyRuleSetArgs := "[" applyRuleSetArg,* "]"
 
+/-- Evaluates an elaborated `Expr` to an `ApplyRuleSets` `Config` with the interpreter; `unsafe`
+because evaluating an `Expr` (`evalExpr`) is. -/
 unsafe def evalApplyRuleSetsConfigUnsafe (e : Expr) : TermElabM Config :=
   Meta.evalExpr' (safety := .unsafe) Config ``Config e
 

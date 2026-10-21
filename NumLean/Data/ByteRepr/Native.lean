@@ -77,12 +77,15 @@ def pushZeros (bs : ByteArray) (k : @& Nat) : ByteArray :=
 These have no logical model (their bytes are indeterminate), so they are `unsafe` and used only in
 `implemented_by` bodies of `Buffer`, where a quotient hides the bytes that are never read. -/
 
-/-- `k` bytes, not initialised: one allocation, no `memset`. -/
+/-- `k` bytes, not initialised: one allocation, no `memset`.
+Sound because the bytes are only reachable through the `Buffer` quotient, which hides them until
+the `Uninitialized` buffer is filled; every consumer writes all `k` bytes before a read. -/
 @[extern c inline "({ if (!lean_is_scalar(#1)) lean_internal_panic_out_of_memory(); size_t k_ = lean_unbox(#1); lean_alloc_sarray(1, k_, k_); })"]
 unsafe opaque allocUninit (k : @& Nat) : ByteArray
 
 /-- `bs` itself when it is exclusive, otherwise a new uninitialised array of the same size (the
-contents are not copied: the caller overwrites them). -/
+contents are not copied: the caller overwrites them).
+Sound under the same condition as `allocUninit`: the caller writes every byte before a read. -/
 @[extern c inline "({ lean_object* b_ = (#1); if (!lean_is_exclusive(b_)) { size_t s_ = lean_sarray_size(b_); lean_dec_ref(b_); b_ = lean_alloc_sarray(1, s_, s_); } b_; })"]
 unsafe opaque unshareUninit (bs : ByteArray) : ByteArray
 
@@ -92,13 +95,17 @@ Run-time helpers for the `unsafe` implementations of `Buffer.getD`/`get!` at a `
 the cost of core's `lean_float_array_get`. They have no logical model, so they are `unsafe`. -/
 
 /-- `i` as a `USize` by `lean_unbox`, without the big-number test of `USize.ofNat`. Correct when
-`i` is a scalar, e.g. an element index of a byte array (`i < bs.size < 2^63` at run time). -/
+`i` is a scalar, e.g. an element index of a byte array (`i < bs.size < 2^63` at run time).
+Sound only when `i` is a scalar, which the callers guarantee by a preceding bounds test
+(`ltSizeDiv`) or by their size hypothesis. -/
 @[extern c inline "lean_unbox(#1)"]
 unsafe opaque unboxIndex (i : @& Nat) : USize
 
 /-- Whether `i < bs.size / n`, i.e. `i` is an element index of `bs` for elements of `n` bytes, in
 scalar arithmetic: `false` for a big number `i` or for `n = 0`. With a constant `n` the division
-is a shift. (A `__builtin_expect` hint made the loops of `forAllBenchmark` slightly slower.) -/
+is a shift. (A `__builtin_expect` hint made the loops of `forAllBenchmark` slightly slower.)
+Total: the big-number and `n = 0` cases return `false`, so the `unboxIndex` and read after a `true`
+are in range. -/
 @[extern c inline "((#3) != 0 && lean_is_scalar(#2) && lean_unbox(#2) < lean_sarray_size(#1) / (#3))"]
 unsafe opaque ltSizeDiv (bs : @& ByteArray) (i : @& Nat) (n : USize) : Bool
 

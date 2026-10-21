@@ -88,7 +88,9 @@ cannot be proved not to wrap. At run time it cannot wrap: a byte array has fewer
 the `USize` arithmetic therefore lives in `unsafe` implementations (`implemented_by`, with
 `lcProof` for the bounds), and the logical definitions use `Nat` offsets. -/
 
-/-- `uread` at byte offset `i * n`, computed in `USize`. -/
+/-- `uread` at byte offset `i * n`, computed in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def ureadElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
     (_h : i.toNat * n + n ≤ bs.size) : X :=
   uread bs (i * nUSize (X := X)) lcProof
@@ -98,7 +100,9 @@ the `USize` arithmetic therefore lives in `unsafe` implementations (`implemented
     (i : USize) (h : i.toNat * n + n ≤ bs.size) : X :=
   read bs (i.toNat * n) h
 
-/-- `uwrite` at byte offset `i * n`, computed in `USize`. -/
+/-- `uwrite` at byte offset `i * n`, computed in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def uwriteElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
     (x : X) (_h : i.toNat * n + n ≤ bs.size) : ByteArray :=
   uwrite bs (i * nUSize (X := X)) x lcProof
@@ -118,7 +122,9 @@ theorem uwriteElem_eq {X : Type} {n : Nat} [ByteRepr X n] {bs : ByteArray} {i : 
 
 /-- `ureadElem` at a `Nat` index: one conversion to `USize`, then the `USize` path. The conversion
 is `lean_unbox` (`Bytes.unboxIndex`), as in core's `lean_float_array_fget`: by `_h`, `i` is below
-the size of a byte array, so a scalar at run time (with `n = 0` the index does not matter). -/
+the size of a byte array, so a scalar at run time (with `n = 0` the index does not matter).
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def readElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : Nat)
     (_h : i * n + n ≤ bs.size) : X :=
   ureadElem bs (NumLean.Bytes.unboxIndex i) lcProof
@@ -129,7 +135,9 @@ the size of a byte array, so a scalar at run time (with `n = 0` the index does n
   read bs (i * n) h
 
 /-- `uwriteElem` at a `Nat` index: one conversion to `USize` (`lean_unbox`, as in
-`readElemImpl`), then the `USize` path. -/
+`readElemImpl`), then the `USize` path.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def writeElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : Nat)
     (x : X) (_h : i * n + n ≤ bs.size) : ByteArray :=
   uwriteElem bs (NumLean.Bytes.unboxIndex i) x lcProof
@@ -283,7 +291,9 @@ variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
     (off + roundUp nX (alignOf Y)) x.2
     (by have := le_prodSize_snd nX (alignOf X) nY (alignOf Y); simp; omega)
 
-/-- The components' `uread` at `off` and `off + roundUp nX (alignOf Y)`, in `USize`. -/
+/-- The components' `uread` at `off` and `off + roundUp nX (alignOf Y)`, in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def prodUreadImpl (bs : ByteArray) (off : USize)
     (_h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
   (uread bs off lcProof, uread bs (off + (roundUp nX (alignOf Y)).toUSize) lcProof)
@@ -293,7 +303,9 @@ variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
     (h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
   prodReadSpec bs off.toNat h
 
-/-- The components' `uwrite` at `off` and `off + roundUp nX (alignOf Y)`, in `USize`. -/
+/-- The components' `uwrite` at `off` and `off + roundUp nX (alignOf Y)`, in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def prodUwriteImpl (bs : ByteArray) (off : USize) (x : X × Y)
     (_h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
   uwrite (uwrite bs off x.1 lcProof) (off + (roundUp nX (alignOf Y)).toUSize) x.2 lcProof
@@ -303,7 +315,9 @@ variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
     (h : off.toNat + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
   prodWriteSpec bs off.toNat x h
 
-/-- `prodUread` at `off.toUSize`: one conversion, then `USize` offsets. -/
+/-- `prodUread` at `off.toUSize`: one conversion, then `USize` offsets.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def prodReadImpl (bs : ByteArray) (off : Nat)
     (_h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
   prodUread bs off.toUSize lcProof
@@ -313,7 +327,9 @@ variable {X Y : Type} {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY]
     (h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : X × Y :=
   prodReadSpec bs off h
 
-/-- `prodUwrite` at `off.toUSize`: one conversion, then `USize` offsets. -/
+/-- `prodUwrite` at `off.toUSize`: one conversion, then `USize` offsets.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def prodWriteImpl (bs : ByteArray) (off : Nat) (x : X × Y)
     (_h : off + prodSize nX (alignOf X) nY (alignOf Y) ≤ bs.size) : ByteArray :=
   prodUwrite bs off.toUSize x lcProof

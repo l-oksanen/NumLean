@@ -138,7 +138,10 @@ instance [Repr K] : Repr (Buffer K) where
 The result is not a function of the buffer in the logic, which is why this view is `unsafe`:
 * padding bytes and trailing bytes are not part of the buffer and may be uninitialised;
 * as for `Float.toBits`, the runtime keeps `NaN` payloads while the logic canonicalises them, so
-  the bytes of a `NaN` element may differ between buffers that are equal. -/
+  the bytes of a `NaN` element may differ between buffers that are equal.
+Sound only for callers that decode the bytes with `ByteRepr` reads inside the buffer, or pass them to
+a C kernel that computes on the decoded values (so that the `NaN` caveat does not reach the logic)
+and keeps the size and layout; it is never used to define a logical value from the raw bytes. -/
 unsafe def unsafeToByteArray (xs : Buffer K) : ByteArray := unsafeCast xs
 
 /-! ### Checked access at a `Nat` index
@@ -150,7 +153,9 @@ bounds test (`Bytes.ltSizeDiv`, the test of core's `lean_float_array_get`) and t
 specialisation, which the C compiler inlines (it is in the same C file). Like the extern
 `FloatArray.get!`, the call is opaque to the Lean compiler: an inlined bounds branch in a `for`
 loop over a tuple of accumulators keeps it from reusing the cells of the loop state, which then
-costs an allocation per element. -/
+costs an allocation per element.
+Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof` bound of
+`ureadElem` holds and the index is a scalar below the byte size, as `Bytes.unboxIndex` needs. -/
 @[noinline, specialize] unsafe def getDImpl (xs : Buffer K) (i : Nat) (d : K) : K :=
   let bs := unsafeToByteArray xs
   if Bytes.ltSizeDiv bs i (nUSize (X := K)) then ureadElem bs (Bytes.unboxIndex i) lcProof else d
@@ -161,7 +166,9 @@ costs an allocation per element. -/
 
 /-- `get!` at run time: as `getDImpl`, with `default` evaluated only out of bounds (a closed term
 such as `default : Float` passed as the argument `d` would be read from its lazily initialised cell
-at every call). -/
+at every call).
+Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof` bound of
+`ureadElem` holds and the index is a scalar below the byte size, as `Bytes.unboxIndex` needs. -/
 @[noinline, specialize] unsafe def getBangImpl [Inhabited K] (xs : Buffer K) (i : Nat) : K :=
   let bs := unsafeToByteArray xs
   if Bytes.ltSizeDiv bs i (nUSize (X := K)) then ureadElem bs (Bytes.unboxIndex i) lcProof

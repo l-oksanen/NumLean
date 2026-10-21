@@ -64,6 +64,12 @@ end Loops
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Add K]
 
+/-- Run-time body of `ArrayType.tensorScatterAdd` (ordered scatter-add through two layouts),
+attached with `@[implemented_by]`. Offsets and strides are `USize` (from
+`loopShape`/`loopStrides`) and elements are read with `ArrayType.uget`/`uset` with `lcProof`
+bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in
+range by the layout hypotheses of the logical function. The result is wrapped by
+`tensorOfData`, which trusts that the size of `dst` is kept. -/
 @[inline] unsafe def tensorScatterAddImpl {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m) :=

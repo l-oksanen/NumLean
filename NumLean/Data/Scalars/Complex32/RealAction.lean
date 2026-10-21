@@ -49,6 +49,10 @@ bound `i.toNat < n` holds because the arrays are smaller than `USize.size` at ru
     realDot32Loop x y n (i + 1) (acc + (a.re * b.re + a.im * b.im))
   else acc
 
+/-- Run-time body of `realDot32`, attached with `@[implemented_by]`: `realDot32Loop` over the
+`nI * nX` complex elements with a `USize` counter. Sound because arrays have fewer than
+`USize.size` elements, so `(nI * nX).toUSize` does not wrap, and the loop reads below it
+(the `lcProof` bounds of `Buffer.uget`). -/
 unsafe def realDot32Impl (x y : Tensor X I) : Float32 :=
   realDot32Loop x.data y.data (nI * nX).toUSize 0 0
 

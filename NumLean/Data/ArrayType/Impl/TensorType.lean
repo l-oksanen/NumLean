@@ -117,7 +117,10 @@ destination elements are disjoint). -/
 variable [HasDefaultFlatRepr K Ks]
 
 /-- One `ofFnBlocks` on uninitialised memory: the block value is the first source element of the
-block (`srcMap` entry times `width`, as a `USize`), the components are `uget`s from it. -/
+block (`srcMap` entry times `width`, as a `USize`), the components are `uget`s from it.
+Sound because the table entries are below `n` by the type of `srcMap`, so every `uget` is in range, and
+arrays have fewer than `USize.size` elements, so `entry * width + j` does not wrap; the size `m * width`
+is that of the `ofFnBlocks` it fills. -/
 @[inline] unsafe def copyGatherImpl {m n width : Nat} (src : Tensor K (Fin (n * width)))
     (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
   let w := width.toUSize
@@ -162,6 +165,12 @@ the number of elements of `shape`. -/
     (fun b => layoutBlockBase ext strides last b.val.toUSize off)
     (fun base j => ArrayType.uget src.data (base + j.val.toUSize * lastStride) lcProof))
 
+/-- Run-time body of `ArrayType.copySlice` (copy of a layout of `src` into a layout of `dst`),
+attached with `@[implemented_by]`. Offsets and strides are `USize` (from
+`loopShape`/`loopStrides`) and elements are read with `ArrayType.uget`/`uset` with `lcProof`
+bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in
+range by the layout hypotheses of the logical function. The result is wrapped by
+`tensorOfData`, which trusts that the size of `dst` is kept. -/
 @[inline] unsafe def copySliceImpl {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
@@ -173,6 +182,13 @@ the number of elements of `shape`. -/
   let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   tensorOfData (copySliceRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides)
 
+/-- Run-time body of `ArrayType.copySliceSelf` (copy between two disjoint layouts of one
+storage), attached with `@[implemented_by]`. Offsets and strides are `USize` (from
+`loopShape`/`loopStrides`) and elements are read with `ArrayType.uget`/`uset` with `lcProof`
+bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in
+range by the layout hypotheses of the logical function. The result is wrapped by
+`tensorOfData`, which trusts that the size is kept; disjointness makes the in-place copy
+agree with the logical function. -/
 @[inline] unsafe def copySliceSelfImpl {n : Nat} {r : Rank} {shape : Shape r}
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
@@ -183,6 +199,13 @@ the number of elements of `shape`. -/
   let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   tensorOfData (copySliceSelfRec 0 shape data.data srcOff srcStrides dstOff dstStrides)
 
+/-- Run-time body of `ArrayType.swapSliceSelf` (swap of two disjoint layouts of one storage),
+attached with `@[implemented_by]`. Offsets and strides are `USize` (from
+`loopShape`/`loopStrides`) and elements are read with `ArrayType.uget`/`uset` with `lcProof`
+bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in
+range by the layout hypotheses of the logical function. The result is wrapped by
+`tensorOfData`, which trusts that the size is kept; disjointness makes the in-place swap
+agree with the logical function. -/
 @[inline] unsafe def swapSliceSelfImpl {n : Nat} {r : Rank} {shape : Shape r}
     (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
     (_hmap : map.Injective) (_hmap' : map'.Injective) (_h : Disjoint map.range map'.range) :

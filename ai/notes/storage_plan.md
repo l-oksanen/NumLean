@@ -1744,3 +1744,11 @@ placeholders occur only in commented-out code: `NumLean/Misc/VerifiedTensor.lean
 The tests use no native-code decision tactic: the checks formerly written with it
 (`Tests/ForAllNotation.lean`, `Tests/HTupleCoercions.lean`, `Tests/HTupleRangeIterators.lean`,
 `Tests/VectorRangeIterators.lean`) are `#guard`s.
+Every `unsafe` declaration of `NumLean/` (90, in 15 files) has its own docstring that names the
+logical definition it implements (or its purpose) and the run-time assumption that makes it sound
+(`USize` offsets with `lcProof` bounds, sizes trusted through `tensorOfData`/`ofBytesUnchecked`, C
+kernels that keep size and layout). The reinterpreting views are `Buffer.unsafeToByteArray`,
+`tensorOfData`, `Complex64` `ofBytesUnchecked` and `elemCount`, `Bytes.allocUninit`,
+`Bytes.unshareUninit`, `Bytes.unboxIndex` and `Bytes.ltSizeDiv`; code that passes
+`unsafeToByteArray` to C states that the kernel only computes on the decoded values, so the NaN
+payload caveat does not reach the logic.

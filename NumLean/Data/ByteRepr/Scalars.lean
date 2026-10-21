@@ -212,7 +212,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     intros
     exact ByteRepr.uwrite_eq
 
-/-- `re` and `im` through `ureadFloat` at `off` and `off + 8`, in `USize`. -/
+/-- `re` and `im` through `ureadFloat` at `off` and `off + 8`, in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex64.ureadImpl (bs : ByteArray) (off : USize) (_h : off.toNat + 16 ≤ bs.size) :
     Complex64 :=
   ⟨ureadFloat bs off lcProof, ureadFloat bs (off + 8) lcProof⟩
@@ -223,7 +225,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
   ⟨ByteRepr.read (X := Float) bs off.toNat (by omega),
     ByteRepr.read (X := Float) bs (off.toNat + 8) (by omega)⟩
 
-/-- `re` and `im` through `uwriteFloat` at `off` and `off + 8`, in `USize`. -/
+/-- `re` and `im` through `uwriteFloat` at `off` and `off + 8`, in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex64.uwriteImpl (bs : ByteArray) (off : USize) (x : Complex64)
     (_h : off.toNat + 16 ≤ bs.size) : ByteArray :=
   uwriteFloat (uwriteFloat bs off x.re lcProof) (off + 8) x.im lcProof
@@ -233,7 +237,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     (h : off.toNat + 16 ≤ bs.size) : ByteArray :=
   ByteRepr.write (ByteRepr.write bs off.toNat x.re (by omega)) (off.toNat + 8) x.im (by simp; omega)
 
-/-- `Complex64.uread` at `off.toUSize`: one conversion, then `USize` offsets. -/
+/-- `Complex64.uread` at `off.toUSize`: one conversion, then `USize` offsets.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex64.readImpl (bs : ByteArray) (off : Nat) (_h : off + 16 ≤ bs.size) : Complex64 :=
   Complex64.uread bs off.toUSize lcProof
 
@@ -242,7 +248,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     (h : off + 16 ≤ bs.size) : Complex64 :=
   ⟨ByteRepr.read (X := Float) bs off (by omega), ByteRepr.read (X := Float) bs (off + 8) (by omega)⟩
 
-/-- `Complex64.uwrite` at `off.toUSize`: one conversion, then `USize` offsets. -/
+/-- `Complex64.uwrite` at `off.toUSize`: one conversion, then `USize` offsets.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex64.writeImpl (bs : ByteArray) (off : Nat) (x : Complex64)
     (_h : off + 16 ≤ bs.size) : ByteArray :=
   Complex64.uwrite bs off.toUSize x lcProof
@@ -280,7 +288,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
         have := hj (8 + j) (by omega)
         rwa [← Nat.add_assoc, ← Nat.add_assoc] at this)
 
-/-- `re` and `im` through `ureadFloat32` at `off` and `off + 4`, in `USize`. -/
+/-- `re` and `im` through `ureadFloat32` at `off` and `off + 4`, in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex32.ureadImpl (bs : ByteArray) (off : USize) (_h : off.toNat + 8 ≤ bs.size) :
     Complex32 :=
   ⟨ureadFloat32 bs off lcProof, ureadFloat32 bs (off + 4) lcProof⟩
@@ -291,7 +301,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
   ⟨ByteRepr.read (X := Float32) bs off.toNat (by omega),
     ByteRepr.read (X := Float32) bs (off.toNat + 4) (by omega)⟩
 
-/-- `re` and `im` through `uwriteFloat32` at `off` and `off + 4`, in `USize`. -/
+/-- `re` and `im` through `uwriteFloat32` at `off` and `off + 4`, in `USize`.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex32.uwriteImpl (bs : ByteArray) (off : USize) (x : Complex32)
     (_h : off.toNat + 8 ≤ bs.size) : ByteArray :=
   uwriteFloat32 (uwriteFloat32 bs off x.re lcProof) (off + 4) x.im lcProof
@@ -301,7 +313,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     (h : off.toNat + 8 ≤ bs.size) : ByteArray :=
   ByteRepr.write (ByteRepr.write bs off.toNat x.re (by omega)) (off.toNat + 4) x.im (by simp; omega)
 
-/-- `Complex32.uread` at `off.toUSize`: one conversion, then `USize` offsets. -/
+/-- `Complex32.uread` at `off.toUSize`: one conversion, then `USize` offsets.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex32.readImpl (bs : ByteArray) (off : Nat) (_h : off + 8 ≤ bs.size) : Complex32 :=
   Complex32.uread bs off.toUSize lcProof
 
@@ -310,7 +324,9 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
     (h : off + 8 ≤ bs.size) : Complex32 :=
   ⟨ByteRepr.read (X := Float32) bs off (by omega), ByteRepr.read (X := Float32) bs (off + 4) (by omega)⟩
 
-/-- `Complex32.uwrite` at `off.toUSize`: one conversion, then `USize` offsets. -/
+/-- `Complex32.uwrite` at `off.toUSize`: one conversion, then `USize` offsets.
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
+`USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def Complex32.writeImpl (bs : ByteArray) (off : Nat) (x : Complex32)
     (_h : off + 8 ≤ bs.size) : ByteArray :=
   Complex32.uwrite bs off.toUSize x lcProof

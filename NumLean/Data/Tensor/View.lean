@@ -117,7 +117,9 @@ def extractMap (x : View X J I) : Layout (jshape.prod h(nX)) h(nI * nX) :=
 /-- `View.extract` at run time: the components of the result are gathered by
 `ArrayType.layoutGatherImpl`, one block per row of the last axis. The block offset is computed once
 per row, each element is an `ArrayType.uget` at a `USize` offset; there is no `Nat` arithmetic per
-element. -/
+element.
+Sound because the layout `extractMap` is in bounds by its type and arrays have fewer than
+`USize.size` elements; the size of the result is that of the gathered blocks (`tensorOfData`). -/
 @[inline] unsafe def extractImpl (x : View X J I) : Tensor X J :=
   Tensor.ofFlat (ArrayType.layoutGatherImpl x.data.flat x.extractMap)
 

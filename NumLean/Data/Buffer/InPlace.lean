@@ -59,7 +59,10 @@ number of uninitialised elements. Free at run time. -/
 @[simp] theorem size_toUninit (xs : Buffer K) : xs.toUninit.size = xs.size := by
   induction xs using Buffer.ind with | _ bs => rfl
 
-/-- `m * n` bytes, not written. -/
+/-- Run-time body of `uninit`, attached with `@[implemented_by]`: `m * n` bytes from
+`Bytes.allocUninit`, not written. Sound because the logical definition is `m * n` zero bytes and the
+`Uninitialized` elements carry no data, so no operation can tell the two apart; `Buffer.ofByteArray`
+takes the size `m * n` from the allocation, which `allocUninit` makes exact. -/
 @[inline] unsafe def uninitImpl (m : Nat) : Buffer (Uninitialized n) :=
   ofByteArray (Bytes.allocUninit (m * n))
 

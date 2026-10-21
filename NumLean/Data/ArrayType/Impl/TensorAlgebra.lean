@@ -364,6 +364,11 @@ section Wrappers
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K]
 
+/-- Run-time body of `ArrayType.tensorSum` (sum of the elements of a layout), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. -/
 @[inline] unsafe def tensorSumImpl {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
   let shape := loopShape (shape.toVector.map (·.toUSize))
@@ -371,6 +376,12 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   sumRec 0 shape xs.data xOff xStrides 0
 
+/-- Run-time body of `ArrayType.tensorAxpy` (`y + a • x` through two layouts), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
+of `ys` is kept. -/
 @[inline] unsafe def tensorAxpyImpl {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -382,6 +393,13 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorOfData (axpyRec 0 shape a xs.data xOff xStrides ys.data yOff yStrides)
 
+/-- Run-time body of `ArrayType.tensorAxpySelf` (axpy within one storage), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
+is kept; the disjointness hypothesis makes the in-place updates agree with the logical
+function. -/
 @[inline] unsafe def tensorAxpySelfImpl {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
@@ -392,6 +410,12 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
   tensorOfData (axpySelfRec 0 shape a data.data srcOff srcStrides dstOff dstStrides)
 
+/-- Run-time body of `ArrayType.tensorScal` (scaling through a layout), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
+is kept. -/
 @[inline] unsafe def tensorScalImpl {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Tensor K (Fin n) :=
@@ -400,6 +424,11 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
   tensorOfData (scalRec 0 shape a xs.data xOff xStrides)
 
+/-- Run-time body of `ArrayType.tensorDot` (inner product of two layouts), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. -/
 @[inline] unsafe def tensorDotImpl [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : K :=
@@ -410,6 +439,12 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   dotRec 0 shape xs.data xOff xStrides ys.data yOff yStrides 0
 
+/-- Run-time body of `ArrayType.tensorMul` (pointwise product into the layout of `ys`), attached
+with `@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`)
+and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because
+arrays have fewer than `USize.size` elements and the offsets stay in range by the layout
+hypotheses of the logical function. The result is wrapped by `tensorOfData`, which trusts
+that the size of `ys` is kept. -/
 @[inline] unsafe def tensorMulImpl {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -421,6 +456,12 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
   tensorOfData (mulRec 0 shape xs.data xOff xStrides ys.data yOff yStrides)
 
+/-- Run-time body of `ArrayType.tensorGemv` (`beta • y + alpha • A x`), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
+of `y` is kept. -/
 @[inline] unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
     {cols : Shape rc} (alpha beta : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -439,6 +480,12 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   tensorOfData (gemvRowsRec 0 rows cols alpha beta 0 A.data aOff aRowStrides aColStrides
     x.data xOff xStrides y.data yOff yStrides)
 
+/-- Run-time body of `ArrayType.tensorGer` (rank-one update of `A`), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
+of `A` is kept. -/
 @[inline] unsafe def tensorGerImpl {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr}
     {cols : Shape rc} (alpha : K)
     (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
@@ -457,6 +504,12 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Ring
   tensorOfData (gerRowsRec 0 rows cols alpha x.data xOff xStrides y.data yOff yStrides
     A.data aOff aRowStrides aColStrides)
 
+/-- Run-time body of `ArrayType.tensorGemm` (`beta • C + alpha • A B`), attached with
+`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
+elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
+of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
+of `C` is kept. -/
 @[inline] unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : K)
