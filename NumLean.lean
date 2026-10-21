@@ -87,6 +87,7 @@ public import NumLean.Data.Scalars.IEEE.Sqrt
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
+public import NumLean.Data.Scalars.Real.Rounding
 public import NumLean.Data.Scalars.Real.ComplexModel
 public import NumLean.Data.Scalars.Real.RealModel
 public import NumLean.Data.Scalars.UInt8

@@ -57,6 +57,7 @@ public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
 public import Tests.VectorRangeIterators
 public import Tests.RealOnComplexEval
+public import Tests.Rounding
 public import Tests.VectorSpaceDiamonds
 public import Tests.Visualize
 
