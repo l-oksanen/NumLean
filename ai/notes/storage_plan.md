@@ -2316,3 +2316,81 @@ NumLean dependency the manifest lacks, and slated for deletion on the plan's bra
 revived: 6 binder lines (`VectorType` → `ArrayType`, add `HasDefaultFlatRepr K Ks`), plus adding
 `require NumLean from "../NumLean"` and the module globs, which is a project decision. No simplification
 from the switch.
+
+
+### Upstream candidates
+
+Four items for Lean core, each with the NumLean code that stands in for it and what NumLean could
+drop. None is needed for the library to work today.
+
+**1. The `Float.Model` pack/unpack lemmas.**
+- *Rationale.* In v4.34.1 `Float` is logically `Float.Model`, a `UInt64` whose NaN patterns are the
+  canonical NaN, and `Float.toBits`/`Float.ofBits` are real definitions, so `Float.ofBits
+  (Float.toBits x) = x` holds in the logic. Core states no such lemma, so nobody can reason about
+  a round trip through the bits (a codec, a hash, a serialiser) without reproving the pack/unpack
+  step. The proof needs `Init` only.
+- *Stand-in today.* `NumLean/Data/Scalars/Float64/Bits.lean`: `Float.Model.UnpackedFloat.pack_unpack`
+  (generic in the `Format`, with its helpers `Sign.toBitVec_ofBitVec`, `packComponents_unpack`,
+  `toNat_one_append`), `Float.Model.ofBits_toBits`, `Float.ofBits_toBits`, `Float.toBits_injective`.
+  `NumLean/Data/Scalars/Float32/Bits.lean`: `Float32.Model.ofBits_toBits`, `Float32.ofBits_toBits`
+  (reusing `pack_unpack`), `Float32.toBits_injective`. Both files import only `Init` and are in core
+  style, so they could be moved over as they are.
+- *What NumLean could drop.* The two `Bits.lean` files (the `ByteRepr Float`/`Float32` instances
+  would import the core lemmas). The `Float.Model` unfolding stays in core.
+
+**2. An attribute that makes a user structure extern-represented.**
+- *Rationale.* `attribute [extern …] S.mk / S.data` is accepted but ignored by code generation:
+  `s.data` compiles to a raw projection, and `⟨#[…]⟩` and `Inhabited` compile to a static `Array`
+  literal. Only `ByteArray` and `FloatArray` are special-cased (`LCNF.builtinRuntimeTypes`,
+  `ToMono`). A way to declare "this structure has the run-time representation of that
+  builtin" (or to register a builtin runtime type from a user package) would let a typed buffer or
+  tensor type have its own representation without a cast.
+- *Stand-in today.* `Buffer K` in `NumLean/Data/Buffer/Basic.lean` is a quotient over `ByteArray`
+  and is reinterpreted at run time by `Buffer.unsafeToByteArray` (an `unsafeCast`), with the
+  `implemented_by` bodies in `Buffer/InPlace.lean`, `Data/ArrayType/Impl/*` and
+  `Data/Tensor/HasFlatRepr.lean`/`View.lean`. The `unsafe` declarations are listed in the Audit
+  paragraph of 'Settled in Phase 3'.
+- *What NumLean could drop or simplify.* `unsafeToByteArray` and the views that exist only to reach
+  the bytes (`tensorOfData`, `ofBytesUnchecked`, `elemCount`) would become ordinary projections with
+  a logical model, and the `lcProof` size claims behind them could shrink.
+
+**3. Aligned scalar-array allocation.**
+- *Rationale.* A `sarray` has its data at offset 24 of an 8-byte-aligned object, so the data is 8-byte
+  aligned and never more, for `ByteArray` and `FloatArray` alike. Design rule 7 therefore makes
+  every wide kernel peel or use unaligned loads. An allocation primitive for 16/32/64-byte
+  alignment (a `ByteArray.mkEmpty` variant with an alignment argument, kept by `push`/`extract`)
+  would let SIMD kernels assume alignment.
+- *Stand-in today.* The alignment policy of `NumLean/Interfaces/README.md` (Storage section) and the
+  C kernels under `c/` that use unaligned loads; `Bytes.allocUninit` in `NumLean/Data/ByteRepr/Native.lean` is the
+  uninitialised allocation point, where an aligned variant would go.
+- *What NumLean could drop or simplify.* The peel loops in the kernels, and the measured penalty
+  of an address-derived 32-byte shift (+30% on the sum loop in the alignment probe at the top of this note).
+
+**4. Items the note already flags.**
+- *Fast `Float.ofScientific`/`Nat.toFloat`* (Phase 1, 'Core pitfall'). Both are implemented in Lean
+  through `Float.Model`, about 100 ns per call, and a literal that specialisation substitutes into
+  a loop is recomputed at every element (1.1 s instead of 21 ms for an axpy with the literal
+  `0.5`). Core should use its exact fast path (the C `double` conversion where it is exact).
+  Stand-in: `NumLean/Data/Scalars/FastLiterals.lean` (`floatOfScientificFast`, `floatOfNatFast`,
+  `float32OfScientificFast`, `float32OfNatFast` and the high-priority `instOfScientificFloatFast`,
+  `instOfNatFloatFast` and their `Float32` versions; bit-identical, `Tests/FastLiterals.lean`).
+  NumLean could drop the file and the `FieldOps` `OfScientific` parent workaround.
+- *Byte-sized `ByteArray` bound.* Optional. `ByteArray` stores its size in bytes, so the checked
+  `Nat`-index read `Buffer.getD` needs `mov size; shr $3; cmp` instead of the single `cmp size, i`
+  of `lean_float_array_get`; this is the accepted rule-9 exception (about 1.07 on one
+  `forAllBenchmark` row). It could only be removed by a core change such as an element-size-aware
+  scalar array, so it is a candidate only if the owner wants the exception gone.
+
+### Status of Phase 3
+
+| Phase 3 item | Recorded in |
+|---|---|
+| README storage section (rules 1–7 and 10, the quotient, `uget`, inline externs, alignment policy) | `NumLean/Interfaces/README.md`, `## Storage`; summary under 'Settled in Phase 3' (README) |
+| Audit: no postulates, no unfinished proofs, every `unsafe` view documented | `Tests/Audit.lean` (build-time check, imported by `Tests.lean`); the tests use no native-code decision tactic (`#guard`s); docstrings with the trust assumption on every `unsafe` declaration; the Audit paragraph of 'Settled in Phase 3' |
+| Downstream findings: SciLeanReborn, LeanFMM, LeanFEM, NumLeanAD | `### Downstream findings`: the catalogue of breaking changes, then `#### SciLeanReborn`, `#### LeanFMM (FastMultipoleMethod)`, `#### LeanFEM`, `#### NumLeanAD` |
+| Upstream candidates | `### Upstream candidates` above |
+
+**Open for a later plan (owner decision).** A `USize`-indexed `ofFnBlocks`/`ofUFn` in `ArrayType`,
+noted in Phase 2. It is an API change. It would remove the accepted per-element `Fin`↔`USize`
+conversion in `copyGatherImpl`, `layoutGatherImpl` and `readBlockImpl`, the known deviation from rule
+11, point 1.
