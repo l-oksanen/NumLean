@@ -2176,3 +2176,143 @@ reads `../NumLean` from the working tree).
   kernels on `ByteArray`; `Array ℂ`); A3 is answered by the explicit `ByteRepr Complex64 16` layout;
   A6 is half answered (`ByteRepr` products give a packed `Float3` buffer, `VecOf` is still local);
   A2 is unchanged; the size casts of `ofCoords`/`toCoords` disappear.
+
+#### LeanFEM
+
+Survey of `/home/tskrivan/Documents/LeanFEM` (package `LeanFE`), branch `master`, commit `840ee46`
+(clean tree; 265 tracked `.lean` files; libraries `LeanFE`, `LeanFETests`; executables `inventory`,
+`leanfetests`, `leanfebench`). Read-only (`git ls-files`, `grep`, file reads, no `lake`); nothing was
+built, so the replacements follow from the catalogue (labels `R*`, `C*`, `U*` above) and are to be tried
+by a build. Paths are relative to the LeanFEM root.
+
+**Dependencies.** `lakefile.toml` requires `NumLean` and `SciLeanReborn` by path, but **no source file
+imports SciLeanReborn**: the only occurrence of the name in 265 files is the sentence "the library does
+not depend on SciLeanReborn" in `LeanFE/Basic.lean:6`. So none of its breakages comes through
+SciLeanReborn's code; they are all direct NumLean breakages (the SciLeanReborn subsection above matters
+only if LeanFEM starts to import it). `lake` still resolves `../SciLeanReborn` from the manifest, which
+needs no change. The code imports `NumLean` and `NumLean.Interfaces.RealModel` (`Basic.lean:1-2`).
+
+**Names no removed storage type.** The greps `VectorType|HasFlatRepr|HasDefaultFlatRepr|FloatArray|
+Float64Vector|Float32Vector|Complex64Vector|ByteVector|Float64Array|Float32Array|ArrayType|Buffer` have no
+match in any file (R1–R8 do not occur). `Vector ℝ`/`Vector ℂ` as a storage (R9): none. Direct calls of
+`TensorRingOps.*`/`TensorType.*`/`TensorScatterAddOps`/`copyGather`/`copySlice`: none. `Tensor.mk`, `.data`
+of a tensor, `toVector`/`ofVector`, `uget`/`uset`, `NDArray`, `View`: none. Of the `Tensor` API only
+`Tensor.ofFn` (105 uses, all in `LeanFETests/`) and `Tensor.getElem_ofFn` (19) occur, and the notation
+`Float^[…]` (53 hits, all in `LeanFETests/`), `x[i]` and the literal `⊞[1.0, 2, 3]`
+(`LeanFETests/Main.lean:27`): all of these are unchanged (U1, U2, C3; `Tensor.ofFn` lost its
+`[Inhabited X]`).
+
+**What breaks: the `Rs` binder (C6).** 23 files bind `{Rs : ℕ → Type} [RealModelOps R Rs]` (105
+occurrences; 26 files mention `RealModelOps`). The class is now `RealModelOps R (Rs : outParam Type)`, so
+each signature is a type error. Replacement: `{Rs : ℕ → Type}` → `{Rs : Type}` (a `sed`; `Rs` is an
+`outParam`, so call sites at `Float` and `ℝ` find `RealModelOps Float (Buffer Float)` and
+`RealModelOps ℝ (Array ℝ)`; `NumLean.instRealModelOpsReal` and `NumLean.instLawfulRealModelReal` still
+exist, the first now at `Array ℝ`).
+
+| File | `Rs : ℕ → Type` binders | Note |
+|---|---|---|
+| `LeanFE/Assembly.lean` | 36 | the `abbrev` re-exports (lines 192-394) |
+| `LeanFE/Assembly/Impl/{Assemble 1, CG 2, CSR 2, Dirichlet 2, Facet 1, Kernel 3}.lean` | 11 | `variable` lines and the structures `CGResult`, `CSR`, `ReducedSystem`, `BilinearForm`, `LinearForm` |
+| `LeanFE/Basic.lean` | 1 | docstring only (line 10, the sentence about the convention); no code |
+| `LeanFE/Element.lean` | 1 | line 1251, `[NumLean.RealModelOps R Rs]` |
+| `LeanFE/Element/Impl/{Tabulate, Transform}.lean` | 2 | `variable` |
+| `LeanFE/Examples/Poisson.lean` | 3 | `PoissonProblem`, `PoissonSolution` |
+| `LeanFE/Mesh.lean` | 15 | |
+| `LeanFE/Mesh/Impl/{Constructions 1, Geometry 1, Glue 1, Mesh 2}.lean` | 5 | `MeshData` |
+| `LeanFE/Quadrature.lean` | 11 | |
+| `LeanFE/Quadrature/Impl/{GaussJacobi 2, Rule 2}.lean` | 4 | `Rule1D`, `Rule` |
+| `LeanFE/Space.lean` | 10 | |
+| `LeanFE/Space/Impl/{Boundary 4, Dofs 2}.lean` | 6 | `Constraints`, `SpaceData` |
+
+The 3 other files that mention `RealModelOps` are docstrings (`Element/Spec/Transform.lean:14`,
+`Mesh/Impl/Props.lean:20`, `Quadrature/Spec/GaussJacobi.lean:12`, all about
+`NumLean.instRealModelOpsReal`): no change. So 22 files need the edit (`Basic.lean` only has the
+docstring sentence to update). The Spec and Theory code at `R := ℝ` (no `Rs` binder) uses the Impl
+functions at `ℝ`; it needs no source change by this reading, since only the storage under `ℝ^[I]`
+changed from `Vector ℝ` to `Array ℝ` and the code never names it.
+
+**Other points.**
+1. **`[Inhabited]` (C3).** 73 `letI : Inhabited R := ⟨0⟩` in 15 `Impl/` files (`Assembly/Impl/*`,
+   `Element/Impl/*`, …) were there for `Tensor.ofFn`/`gather`. They keep compiling and can be deleted
+   later; no break.
+2. **Scientific literals (C11, C12).** `LeanFE/Basic.lean:29-31` declares
+   `instance (priority := low) instOfScientificOfRatCast {R} [RatCast R] : OfScientific R` and says
+   "`ROps` has no `OfScientific`". `FieldOps` now extends `OfScientific` (the instance `FieldOps.toOfScientific`
+   has priority 1100, defaulting to Mathlib's), so at every `[RealModelOps R Rs]` the generic literal
+   `1e-12` (`Examples/Poisson.lean:86`, `Quadrature/Impl/GaussJacobi.lean:72`) is found through `FieldOps`
+   before the low-priority LeanFE instance; at `ℝ` the two agree definitionally with Mathlib's, at
+   `Float` literals are the fast ones. No break is expected; the LeanFE instance becomes dead for
+   `ROps` scalars and its docstring is out of date. The Spec lemmas about `jacobiEval`/`newtonLoop` that
+   unfold a literal are the first thing to recheck.
+3. **Build setup.** `leanfetests` and `leanfebench` use `moreLinkArgs = ["-L../NumLean/.lake/build/lib",
+   "-lNumLeanNative", "-Wl,-rpath,…/NumLean/.lake/build/lib"]`: `libNumLeanNative` is still built from
+   `c/` on this branch (R13 removed only Float-array C that no source of LeanFEM names). No source of
+   LeanFEM refers to a `numlean_*`/`lean_*` symbol or to `Complex64.Native`. No change.
+4. **Run-time story.** The tests (`LeanFETests/Impl/*`: assembly, solver, mesh, quadrature) run at
+   `Float`, now on `Buffer Float` storage with the generic `ArrayType` loops. Their results are numeric
+   checks, not bit-exact comparisons against the old storage by this reading; `leanfetests` and
+   `leanfebench` (Poisson convergence) must be run once after the port.
+
+**Summary.** 22 of 265 files break (23 bind `Rs : ℕ → Type`, one of them only in a docstring), all
+through one mechanical binder change: 105 occurrences (104 in code). No proof is expected to need
+rewriting by this reading; the tests need no source change. Effort: one `sed` over 22 files, one full
+build, one run of `leanfetests`/`leanfebench`; about an hour. Breakage through SciLeanReborn: none (no
+import). The switch simplifies nothing visible except that the 73 `letI : Inhabited R` become
+removable.
+
+#### NumLeanAD
+
+Survey of `/home/tskrivan/Documents/NumLeanAD`, branch `master`, commit `5156f8b` (90 tracked `.lean`
+files). Read-only; nothing was built. **Its working tree is not clean, and was not before this survey**:
+`git status --short` lists ` M NumLeanAD/Tactic/FwdDeriv2/Normalize.lean`, ` D Tests/#FwdDeriv2RevBenchmarks.lean#`,
+` D ai/notes/data_synth_retention.md` and four untracked entries; it is identical before and after the
+survey (the survey changed nothing there).
+
+**Is the code that names the storage types part of its build? No.**
+1. `lakefile.lean` requires **only Mathlib** (`require mathlib from git … @ "v4.34.1"`); `lake-manifest.json`
+   lists mathlib, its dependencies and the package `NumLeanAD` itself, and no `NumLean`.
+2. Its two libraries are `NumLeanAD` (`roots := #[`NumLeanAD]`, `globs := #[Glob.one `NumLeanAD]`) and
+   `NumLeanADTests` (same with `NumLeanADTests`); both are `default_target`s. `Glob.one` takes only the
+   root module. `NumLeanAD.lean` is `module` / `public import Mathlib` and nothing else;
+   `NumLeanADTests.lean` imports `NumLeanAD` and states `x + 0 = x`. So `lake build` compiles two modules
+   that import only Mathlib. `Main.lean` imports only Mathlib; `Tests.lean` imports `NumLeanAD`.
+3. No module imports `HasVecFwdDeriv` or `HasVecRevDeriv` (`git ls-files '*.lean' | xargs grep` finds
+   only the two files themselves), and no root imports `NumLeanAD.AD.*`. 88 of the 90 files are not
+   reachable from any root; they import `NumLean.Mathlib.Calculus.TDeriv`,
+   `NumLean.Mathlib.FiberedAddTorsor.Topology`, `NumLean.Data.Tensor` (the two `HasVec*` files) and
+   would need NumLean on the module path, which the manifest does not provide.
+4. History: commit `c73e155` (2026-10-04) added `NumLean` as a path dependency for "Phase 6"; commit
+   `631f3e4` (2026-10-06, "Fresh start: fast data_synth plan") removed it and shrank the roots to the
+   two files above; `5156f8b` archived the previous plan. `.lake/packages/NumLean` is a stale clone of
+   NumLean at `89d65bf` (2026-07-07, it has `NumLean/Interfaces/VectorType`), git-ignored (`/.lake`) and
+   not in the manifest; `.lake/build/lib/lean/NumLeanAD/AD/` holds `.olean`s of `HasFwdDeriv`,
+   `HasRevDeriv`, `HasVecRevDeriv`, … from the period in which NumLean was required, and none of
+   `HasVecFwdDeriv`.
+5. The current plan (`ai/notes/data_synth_fast_plan.md`, created 2026-10-06) lists "NumLean's `tderiv` /
+   torsor calculus" under "Not goals", and its phase-0 step (agentcall worktrees
+   `.agentcall/data-synth-fast-plan-*`, branches not merged into `master`) deletes `NumLeanAD/AD/`
+   including `HasVecFwdDeriv`/`HasVecRevDeriv`, `NumLeanAD/Tactic/` and `Tests/`.
+
+So **the storage switch does not break the NumLeanAD build** (the files are outside it) and breaks
+nothing that is built; the two files are dormant and, on the plan's own branches, scheduled for removal.
+Nothing else in the project names a removed or changed storage API (`VectorType`, `HasFlatRepr`,
+`HasDefaultFlatRepr`, `TensorRingOps`, `TensorType`, `FloatArray`, `RealModelOps`, `^[` appear in no
+other file); `HasFwdDeriv.lean`, `HasRevDeriv.lean`, `FiberedAddTorsor/Pi.lean` import only
+`NumLean.Mathlib.*` modules, which the switch did not touch.
+
+**If the two files are revived** (the replacement per use; `Ks` is auto-bound there, the lakefile does
+not set `autoImplicit := false`):
+
+| File:lines | Use | Breaks (label) | Replacement |
+|---|---|---|---|
+| `NumLeanAD/AD/HasVecFwdDeriv.lean:15-17` | `[VectorType Ks K] [IndexType I nI] [HasFlatRepr TX Ks nTX] [HasDefaultFlatRepr TX Ks] [HasFlatRepr TY Ks nTY] [HasDefaultFlatRepr TY Ks]` | R1, C1: `VectorType` is gone and `Ks` was `Nat → Type` | `[ArrayType Ks K]`; the `HasFlatRepr`/`HasDefaultFlatRepr` binders keep their form, with `Ks : Type` unsized (auto-bound as such); `[Inhabited TY]` (line 20) is no longer needed for `TY^[I]`/`⊞ (i : I) => …` (C3) and can stay or go |
+| same, 3, 27 | `import NumLean.Data.Tensor`; `TX^[I]`, `⊞ (i : I) => f' xdx.2[i]` (27) | none | unchanged (U1, U2): `Tensor`, the notation and `x[i]` keep their meaning |
+| `NumLeanAD/AD/HasVecRevDeriv.lean:15-18` | `[VectorType Ks K] … [HasFlatRepr TX Ks nTX] [HasDefaultFlatRepr TX Ks] [Inhabited TX] … [RCLike K] [TensorRingOps Ks K]` | R1, C1, C5: `TensorRingOps Ks K` now takes `[ArrayType Ks K] [HasDefaultFlatRepr K Ks]` | `[ArrayType Ks K] [HasDefaultFlatRepr K Ks]` before `[TensorRingOps Ks K]` (the scalar storage default must be a binder now); `[Inhabited TX]` (C3) removable |
+| same, 4, 28 | `import NumLean.Data.Tensor`; `dx + ⊞ (i : I) => _root_.adjoint K f' dy[i]` (28) | none expected | the `+` on `TX^[I]` is the tensor `Add` through `TensorRingOps Ks K` (`Data/Tensor/Algebra/Ops.lean`, U3) |
+
+**Summary.** Files in the build that break: 0. Files that name the storage types: 2 (`HasVecFwdDeriv`,
+`HasVecRevDeriv`), 8 binder lines in all; dormant (outside both libraries, not importable without a
+NumLean dependency the manifest lacks, and slated for deletion on the plan's branches). Effort if
+revived: 6 binder lines (`VectorType` → `ArrayType`, add `HasDefaultFlatRepr K Ks`), plus adding
+`require NumLean from "../NumLean"` and the module globs, which is a project decision. No simplification
+from the switch.
