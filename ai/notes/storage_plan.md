@@ -247,6 +247,20 @@ Allocate-then-overwrite was forced to zero-fill first. `NumLean/Data/Buffer/InPl
 - Generated C checked: `get`/`set`/`read` are one `lean_usize_of_nat` then `USize` arithmetic; all
   loops are `goto` loops with literal shifts/offsets and inline memcpys; the dispatcher of an
   in-place op is `size >> k`, one `lean_is_exclusive`, the loop.
+- Since Phase 2 step s31.5, `readElemImpl`/`writeElemImpl` convert the `Nat` index with
+  `NumLean.Bytes.unboxIndex i` (`lean_unbox`, as core's `lean_float_array_fget`/`fset`) instead of
+  `i.toUSize` (`lean_usize_of_nat`: a scalar test and a branch to the big-number case). Sound at
+  run time: by the bound hypothesis `i * n + n ≤ bs.size`, `i` is below the size of a byte array,
+  hence a scalar (with `n = 0` the index does not matter: the offset is `i * 0`).
+  `NumLean/Interfaces/ByteRepr.lean` now imports `NumLean.Data.ByteRepr.Native` (which imports only
+  `Init`). C check (2026-10-21, scratch file outside the repository, `lake env lean -c`): the
+  element read of `s := s + x[(⟨i, h⟩ : Fin n)]` on `Float^[n]` is `lean_unbox(i)`,
+  `lean_usize_shift_left` by 3 and one inline memcpy read; the write `x[(⟨i, h⟩ : Fin n)] := v` is
+  `lean_unbox(i)`, the shift and the inline memcpy write with the `lean_is_exclusive` check;
+  `x[(i, j)]` on `Tensor Float (Fin m × Fin n)` computes the row-major offset `n * i + j` in `Nat`
+  (`lean_nat_mul`, `lean_nat_add`), then `lean_unbox`, the shift and the read. No
+  `lean_usize_of_nat`, boxing, `lean_apply_*` or allocation per element; the other `lean_nat_*` are
+  the `[0:n]` loop counter's own (`lean_nat_dec_lt`, `lean_nat_add`).
 - Benchmarks (2026-10-20, machine loaded): `replicate` 9.3 ms vs 16.2 ms zero-fill-then-write at
   `n = 10^7` (3.1 vs 4.1 µs at 4096); `ofUFn` copy 22 ms, `ofFn` 30 ms, `push` loop 160 ms;
   allocating `zipWith` axpy 21 ms; `zipWithInPlace` axpy = hand-written `uget`/`uset` loop (4.1 vs
@@ -1119,7 +1133,8 @@ Rule 9 comparison of the switched library with the baseline above. Date 2026-10-
   code this phase did not change (core `FloatArray` loops, scalar code, the `FloatArray` rows of
   `bufferBenchmark`); the range of their ratios is the noise band of the method.
 
-**Run (s31.2), 2026-10-20 23:42 to 2026-10-21 01:20, HEAD = s31.1 (`3689e24`).** Both sides were
+**First run (s31.2), 2026-10-20 23:42 to 2026-10-21 01:20, HEAD = s31.1 (`3689e24`; its tables are
+replaced by the final run below, its findings are the regression list).** Both sides were
 up to date (`lake build` of the seven executables in the worktree, `lake build --no-build` in the
 copy); the copy differed from `7c810dd` only by the two output patches. Deviations from the method
 above, all forced by the machine during the run:
@@ -1142,82 +1157,94 @@ above, all forced by the machine during the run:
   alternation with a 5 s pause before every run, so the 8 rounds are balanced (4 baseline-first,
   4 Phase 2-first; `forAllBenchmark` 3 and 4). They ran for all seven executables.
 
-The tables follow, one per executable; they pool all valid rounds (8; `forAllBenchmark` 7).
+**Final run (s31.5), 2026-10-21 09:23 to 09:49, on the final code:** HEAD = s31.4 (`ff7a000`) plus
+the `ByteRepr.readElemImpl`/`writeElemImpl` index conversion of s31.5 (`Bytes.unboxIndex`, see the
+Phase 1 `ByteRepr` notes). The seven executables were rebuilt (`lake build` with no warnings); the
+baseline copy differed from `7c810dd` only by the two s31.1 output patches (`diff -rq` against
+`git archive 7c810dd`) and was up to date (`lake build --no-build`). Method as above with the
+s31.2 adjustments: 5 paired rounds of all seven executables, back to back per round, the order
+alternating (rounds 1, 3, 5 baseline first), both pinned with `taskset -c 11`, each pair gated
+(CPUs 10 and 11 below 15% busy over 3 s and load average below 6, at most 10 minutes), a 5 s pause
+before every run, `timeout 900` per run, in the background. The load average was 1.2–3.7, no
+suspend (journal), and every run longer than 2 s had a CPU share (user + system over wall) of at
+least 0.92 (the lowest `scalarCompareBenchmark`, 2.7 s with start-up; all others at least 0.97).
+No replaced-path row had both ratios above 1.05, so no extra rounds were needed.
 
-#### `bufferBenchmark` (8 paired rounds)
+The tables follow, one per executable (the final run). Within `complex64GemvBenchmark` and
+`forAllBenchmark` the records of the s31.4 and s31.3 fix iterations follow the final table.
 
-| row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
-|---|---|---|---|---|---|---|---|
-| sum Buffer n=4096 | 6.025 µs | 2.817 µs | 3.627 µs | 1.100 | 1.053 | 5.19 / 2.53 | 0.990; 1.015 |
-| sum FloatArray n=4096 *(reference)* | 5.875 µs | 2.825 µs | 3.581 µs | 1.072 | 1.147 | 4.95 / 2.85 | – |
-| axpy Buffer n=4096 | 5.502 µs | 2.639 µs | 3.414 µs | 1.061 | 1.148 | 6.60 / 3.71 | 0.978; 0.981 |
-| axpy FloatArray n=4096 *(reference)* | 5.657 µs | 2.715 µs | 3.471 µs | 1.055 | 1.140 | 6.08 / 3.10 | – |
-| sum Buffer n=10000000 | 16.4 ms | 8.645 ms | 9.238 ms | 1.026 | 1.020 | 4.32 / 2.09 | 1.019; 1.013 |
-| sum FloatArray n=10000000 *(reference)* | 16.34 ms | 8.682 ms | 9.29 ms | 1.021 | 1.056 | 4.53 / 2.03 | – |
-| axpy Buffer n=10000000 | 20.32 ms | 11.55 ms | 11.9 ms | 1.007 | 0.979 | 3.77 / 1.83 | 0.972; 0.984 |
-| axpy FloatArray n=10000000 *(reference)* | 19.96 ms | 12.02 ms | 12.74 ms | 1.001 | 0.998 | 3.70 / 1.91 | – |
-| axpyC Buffer n=2048 | 4.486 µs | 2.584 µs | 2.641 µs | 1.022 | 1.311 | 5.16 / 2.57 | 1.043; 1.038 |
-| axpyC FloatArray n=2048 *(reference)* | 4.343 µs | 2.4 µs | 2.531 µs | 1.018 | 1.244 | 4.54 / 2.67 | – |
-| axpyC Buffer n=5000000 | 18.75 ms | 11.6 ms | 11.25 ms | 0.975 | 0.939 | 2.76 / 1.92 | 0.970; 0.961 |
-| axpyC FloatArray n=5000000 *(reference)* | 19.14 ms | 11.84 ms | 11.48 ms | 0.961 | 1.005 | 2.54 / 2.01 | – |
-| replicate (uninit) n=4096 *(Phase 1 code)* | 3.142 µs | 1.858 µs | 1.799 µs | 0.940 | 1.188 | 3.69 / 2.72 | – |
-| replicate (zeroed) n=4096 *(Phase 1 code)* | 4.483 µs | 2.52 µs | 2.439 µs | 1.015 | 1.182 | 3.01 / 2.71 | – |
-| ofFn (copy of src) n=4096 *(Phase 1 code)* | 11.96 µs | 7.04 µs | 6.689 µs | 1.003 | 1.155 | 3.12 / 2.84 | – |
-| ofUFn (copy of src) n=4096 *(Phase 1 code)* | 8.876 µs | 5.074 µs | 4.972 µs | 1.033 | 1.177 | 3.18 / 3.12 | – |
-| push (copy of src) n=4096 *(Phase 1 code)* | 27.14 µs | 14.58 µs | 14.48 µs | 1.033 | 1.155 | 3.11 / 2.89 | – |
-| zipWith (allocating) n=4096 *(Phase 1 code)* | 6.294 µs | 3.462 µs | 3.507 µs | 1.037 | 1.134 | 3.41 / 4.48 | – |
-| axpy zipWithInPlace n=4096 *(Phase 1 code)* | 4.253 µs | 2.348 µs | 2.391 µs | 1.042 | 1.151 | 3.65 / 4.93 | – |
-| axpy uget/uset n=4096 *(Phase 1 code)* | 5.721 µs | 3.013 µs | 3.05 µs | 1.033 | 1.168 | 3.63 / 4.57 | – |
-| replicate (uninit) n=10000000 *(Phase 1 code)* | 10.98 ms | 7.011 ms | 7.063 ms | 1.037 | 1.061 | 2.24 / 2.88 | – |
-| replicate (zeroed) n=10000000 *(Phase 1 code)* | 18.59 ms | 11.72 ms | 11.65 ms | 1.010 | 1.065 | 2.12 / 2.65 | – |
-| ofFn (copy of src) n=10000000 *(Phase 1 code)* | 32.13 ms | 18.59 ms | 18.42 ms | 1.057 | 1.146 | 3.41 / 5.38 | – |
-| ofUFn (copy of src) n=10000000 *(Phase 1 code)* | 23.76 ms | 14.28 ms | 13.82 ms | 1.042 | 1.151 | 3.37 / 5.81 | – |
-| push (copy of src) n=10000000 *(Phase 1 code)* | 163.1 ms | 99.07 ms | 91.5 ms | 0.992 | 1.188 | 8.34 / 6.43 | – |
-| zipWith (allocating) n=10000000 *(Phase 1 code)* | 23.82 ms | 13.8 ms | 14.21 ms | 1.049 | 1.019 | 12.75 / 3.70 | – |
-| axpy zipWithInPlace n=10000000 *(Phase 1 code)* | 32.37 ms | 21.06 ms | 21.41 ms | 1.047 | 1.108 | 9.20 / 3.18 | – |
-| axpy uget/uset n=10000000 *(Phase 1 code)* | 33.31 ms | 22.13 ms | 21.86 ms | 1.018 | 1.126 | 11.44 / 3.42 | – |
-
-#### `complex64GemvBenchmark` (8 paired rounds)
-
-This table is from s31.2; it is superseded by the s31.4 table after it.
+#### `bufferBenchmark` (final: 5 paired rounds, s31.5)
 
 | row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
 |---|---|---|---|---|---|---|---|
-| GEMV 1x1 / Lean impl | 580.8 ns | 347.9 ns | 174.1 ns | 0.492 | 0.549 | 3.61 / 2.06 | – |
-| GEMV 1x1 / native | 260.5 ns | 160.1 ns | 131.9 ns | 0.798 | 0.874 | 3.40 / 2.07 | – |
-| GEMV 10x10 / Lean impl | 1.6 µs | 1.013 µs | 514.7 ns | 0.507 | 0.570 | 2.93 / 2.02 | – |
-| GEMV 10x10 / native | 482.9 ns | 312.4 ns | 270.1 ns | 0.920 | 1.184 | 2.59 / 1.66 | – |
-| GEMV 32x32 / Lean impl | 7.2 µs | 4.712 µs | 2.912 µs | 0.743 | 0.869 | 2.42 / 1.63 | – |
-| GEMV 32x32 / native | 2 µs | 1.309 µs | 1.097 µs | 0.986 | 1.161 | 2.27 / 1.64 | – |
-| GEMV 256x256 / Lean impl | 253 µs | 162.6 µs | 119.3 µs | 0.818 | 1.006 | 2.00 / 1.64 | – |
-| GEMV 256x256 / native | 101.4 µs | 68.83 µs | 53.83 µs | 0.919 | 1.173 | 2.00 / 1.63 | – |
-| GEMM 10x10 / Lean impl | 11.9 µs | 7.686 µs | 3.889 µs | 0.597 | 0.722 | 1.91 / 1.60 | – |
-| GEMM 10x10 / native | 2.7 µs | 1.805 µs | 1.519 µs | 0.978 | 1.031 | 1.83 / 1.67 | – |
-| GEMM 32x32 / Lean impl | 212 µs | 137.6 µs | 85.98 µs | 0.736 | 0.785 | 1.77 / 1.74 | – |
-| GEMM 32x32 / native | 58.5 µs | 35.08 µs | 33.05 µs | 0.974 | 1.011 | 1.95 / 1.79 | – |
-| GEMM 256x256 / Lean impl | 66.9 ms | 37.84 ms | 34.81 ms | 0.918 | 0.927 | 1.70 / 1.98 | – |
-| GEMM 256x256 / native | 26.7 ms | 15.47 ms | 16.67 ms | 1.133 | 1.120 | 1.67 / 1.89 | – |
-| scal n = 16 / complex route | 243.1 ns | 139.2 ns | 111 ns | 0.810 | 0.782 | 1.62 / 1.94 | – |
-| scal n = 16 / native | 62.2 ns | 32.75 ns | 26.15 ns | 0.793 | 0.810 | 1.79 / 1.93 | – |
-| axpy n = 16 / complex route | 319.6 ns | 177.2 ns | 108.8 ns | 0.609 | 0.603 | 1.68 / 1.82 | – |
-| axpy n = 16 / native | 40.3 ns | 24.35 ns | 36.75 ns | 1.416 | 1.293 | 1.75 / 2.29 | – |
-| inner n = 16 / complex route | 266.6 ns | 159.1 ns | 147.8 ns | 0.942 | 0.989 | 1.92 / 1.85 | – |
-| inner n = 16 / native | 38.9 ns | 24.05 ns | 24.75 ns | 1.043 | 1.087 | 1.95 / 1.87 | – |
-| scal n = 1024 / complex route | 2.7 µs | 1.59 µs | 1.321 µs | 0.829 | 0.835 | 1.95 / 2.01 | – |
-| scal n = 1024 / native | 1.6 µs | 1.023 µs | 766.5 ns | 0.728 | 0.734 | 1.83 / 2.12 | – |
-| axpy n = 1024 / complex route | 3.3 µs | 1.746 µs | 1.621 µs | 0.830 | 0.795 | 1.83 / 2.15 | – |
-| axpy n = 1024 / native | 1.5 µs | 787.7 ns | 858.7 ns | 0.998 | 0.919 | 1.67 / 2.21 | – |
-| inner n = 1024 / complex route | 2.7 µs | 1.389 µs | 1.462 µs | 0.962 | 0.857 | 1.58 / 2.31 | – |
-| inner n = 1024 / native | 795.7 ns | 411.2 ns | 429.4 ns | 0.983 | 0.867 | 1.59 / 2.19 | – |
-| scal n = 65536 / complex route | 155.1 µs | 83.72 µs | 76.57 µs | 0.874 | 0.767 | 1.61 / 2.12 | – |
-| scal n = 65536 / native | 98.2 µs | 51.62 µs | 48.6 µs | 0.871 | 0.755 | 1.63 / 2.02 | – |
-| axpy n = 65536 / complex route | 200.6 µs | 110 µs | 112.5 µs | 0.993 | 0.809 | 1.65 / 2.24 | – |
-| axpy n = 65536 / native | 149.2 µs | 88.03 µs | 93.22 µs | 1.041 | 0.985 | 1.66 / 2.03 | – |
-| inner n = 65536 / complex route | 158.3 µs | 91.05 µs | 103.8 µs | 1.047 | 1.001 | 1.68 / 2.03 | – |
-| inner n = 65536 / native | 106.5 µs | 57.84 µs | 72.41 µs | 1.088 | 0.996 | 2.02 / 2.09 | – |
+| sum Buffer n=4096 | 6.025 µs | 4.484 µs | 3.738 µs | 0.833 | 0.846 | 1.05 / 1.22 | 1.008; 1.004 |
+| sum FloatArray n=4096 *(reference)* | 5.875 µs | 3.697 µs | 3.716 µs | 1.005 | 1.000 | 1.00 / 1.01 | – |
+| axpy Buffer n=4096 | 5.502 µs | 3.396 µs | 3.413 µs | 1.005 | 0.995 | 1.01 / 1.19 | 1.001; 0.994 |
+| axpy FloatArray n=4096 *(reference)* | 5.657 µs | 3.408 µs | 3.414 µs | 1.002 | 0.997 | 1.01 / 1.18 | – |
+| sum Buffer n=10000000 | 16.4 ms | 11.73 ms | 12.05 ms | 1.017 | 0.995 | 1.16 / 1.20 | 1.011; 1.003 |
+| sum FloatArray n=10000000 *(reference)* | 16.34 ms | 11.69 ms | 11.82 ms | 1.009 | 1.003 | 1.14 / 1.16 | – |
+| axpy Buffer n=10000000 | 20.32 ms | 13.39 ms | 13.44 ms | 1.062 | 1.009 | 1.24 / 1.28 | 0.983; 0.982 |
+| axpy FloatArray n=10000000 *(reference)* | 19.96 ms | 13.31 ms | 13.61 ms | 1.082 | 1.019 | 1.21 / 1.40 | – |
+| axpyC Buffer n=2048 | 4.486 µs | 2.757 µs | 2.828 µs | 1.032 | 1.011 | 1.02 / 1.12 | 1.040; 1.055 |
+| axpyC FloatArray n=2048 *(reference)* | 4.343 µs | 2.665 µs | 2.666 µs | 1.006 | 0.992 | 1.02 / 1.18 | – |
+| axpyC Buffer n=5000000 | 18.75 ms | 12.84 ms | 12.97 ms | 1.042 | 1.005 | 1.12 / 1.33 | 0.995; 0.995 |
+| axpyC FloatArray n=5000000 *(reference)* | 19.14 ms | 12.78 ms | 13.19 ms | 1.106 | 1.005 | 1.23 / 1.44 | – |
+| replicate (uninit) n=4096 *(Phase 1 code)* | 3.142 µs | 1.946 µs | 1.955 µs | 1.003 | 1.003 | 1.01 / 1.18 | – |
+| replicate (zeroed) n=4096 *(Phase 1 code)* | 4.483 µs | 2.741 µs | 2.721 µs | 0.972 | 0.999 | 1.08 / 1.04 | – |
+| ofFn (copy of src) n=4096 *(Phase 1 code)* | 11.96 µs | 7.579 µs | 5.758 µs | 0.753 | 0.752 | 1.03 / 1.03 | – |
+| ofUFn (copy of src) n=4096 *(Phase 1 code)* | 8.876 µs | 5.695 µs | 5.705 µs | 1.002 | 1.002 | 1.01 / 1.02 | – |
+| push (copy of src) n=4096 *(Phase 1 code)* | 27.14 µs | 16.54 µs | 16.86 µs | 1.017 | 1.013 | 1.05 / 1.03 | – |
+| zipWith (allocating) n=4096 *(Phase 1 code)* | 6.294 µs | 3.935 µs | 3.942 µs | 1.003 | 1.003 | 1.01 / 1.12 | – |
+| axpy zipWithInPlace n=4096 *(Phase 1 code)* | 4.253 µs | 2.666 µs | 2.667 µs | 1.002 | 1.000 | 1.02 / 1.16 | – |
+| axpy uget/uset n=4096 *(Phase 1 code)* | 5.721 µs | 3.397 µs | 3.399 µs | 1.005 | 1.007 | 1.04 / 1.18 | – |
+| replicate (uninit) n=10000000 *(Phase 1 code)* | 10.98 ms | 7.985 ms | 7.447 ms | 0.882 | 0.941 | 1.44 / 1.58 | – |
+| replicate (zeroed) n=10000000 *(Phase 1 code)* | 18.59 ms | 12.23 ms | 12.53 ms | 0.965 | 0.996 | 1.54 / 1.52 | – |
+| ofFn (copy of src) n=10000000 *(Phase 1 code)* | 32.13 ms | 20.4 ms | 15.01 ms | 0.744 | 0.758 | 1.09 / 1.07 | – |
+| ofUFn (copy of src) n=10000000 *(Phase 1 code)* | 23.76 ms | 14.29 ms | 14.28 ms | 1.005 | 0.996 | 1.03 / 1.04 | – |
+| push (copy of src) n=10000000 *(Phase 1 code)* | 163.1 ms | 103.4 ms | 102.9 ms | 0.997 | 0.997 | 1.02 / 1.02 | – |
+| zipWith (allocating) n=10000000 *(Phase 1 code)* | 23.82 ms | 13.84 ms | 13.85 ms | 1.007 | 1.003 | 1.41 / 1.26 | – |
+| axpy zipWithInPlace n=10000000 *(Phase 1 code)* | 32.37 ms | 20.53 ms | 20.31 ms | 0.986 | 0.992 | 1.15 / 1.04 | – |
+| axpy uget/uset n=10000000 *(Phase 1 code)* | 33.31 ms | 20.57 ms | 20.49 ms | 0.996 | 0.989 | 1.19 / 1.08 | – |
 
-**s31.4: the native rows after the real-action wrappers, their loop alignment and the packed GEMM
-(2026-10-21 09:14–09:18, CPU 10).** Method as above: the worktree's executable and the baseline
+#### `complex64GemvBenchmark` (final: 5 paired rounds, s31.5)
+
+| row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
+|---|---|---|---|---|---|---|---|
+| GEMV 1x1 / Lean impl | 580.8 ns | 361.1 ns | 222.7 ns | 0.619 | 0.619 | 1.02 / 1.05 | – |
+| GEMV 1x1 / native | 260.5 ns | 166.9 ns | 165.1 ns | 0.990 | 0.990 | 1.01 / 1.03 | – |
+| GEMV 10x10 / Lean impl | 1.6 µs | 1.026 µs | 635.2 ns | 0.620 | 0.621 | 1.01 / 1.02 | – |
+| GEMV 10x10 / native | 482.9 ns | 303.8 ns | 300.5 ns | 0.990 | 0.989 | 1.02 / 1.03 | – |
+| GEMV 32x32 / Lean impl | 7.2 µs | 4.596 µs | 3.423 µs | 0.744 | 0.741 | 1.01 / 1.01 | – |
+| GEMV 32x32 / native | 2 µs | 1.299 µs | 1.34 µs | 1.032 | 1.032 | 1.03 / 1.01 | – |
+| GEMV 256x256 / Lean impl | 253 µs | 166.6 µs | 144.5 µs | 0.865 | 0.870 | 1.01 / 1.04 | – |
+| GEMV 256x256 / native | 101.4 µs | 65.62 µs | 65.94 µs | 1.005 | 0.999 | 1.02 / 1.05 | – |
+| GEMM 10x10 / Lean impl | 11.9 µs | 7.535 µs | 4.611 µs | 0.612 | 0.609 | 1.01 / 1.02 | – |
+| GEMM 10x10 / native | 2.7 µs | 1.773 µs | 1.751 µs | 0.988 | 0.988 | 1.05 / 1.01 | – |
+| GEMM 32x32 / Lean impl | 212 µs | 137.5 µs | 103 µs | 0.747 | 0.747 | 1.01 / 1.01 | – |
+| GEMM 32x32 / native | 58.5 µs | 37.27 µs | 36.19 µs | 0.972 | 0.976 | 1.04 / 1.01 | – |
+| GEMM 256x256 / Lean impl | 66.9 ms | 43.23 ms | 39.09 ms | 0.900 | 0.900 | 1.27 / 1.22 | – |
+| GEMM 256x256 / native | 26.7 ms | 17.17 ms | 16.27 ms | 0.948 | 0.948 | 1.32 / 1.01 | – |
+| scal n = 16 / complex route | 243.1 ns | 158.3 ns | 124.2 ns | 0.783 | 0.785 | 1.01 / 1.01 | – |
+| scal n = 16 / native | 62.2 ns | 35.5 ns | 27.8 ns | 0.779 | 0.795 | 1.18 / 1.01 | – |
+| axpy n = 16 / complex route | 319.6 ns | 210.8 ns | 127.1 ns | 0.600 | 0.600 | 1.01 / 1.01 | – |
+| axpy n = 16 / native | 40.3 ns | 27 ns | 26.5 ns | 0.981 | 0.974 | 1.01 / 1.02 | – |
+| inner n = 16 / complex route | 266.6 ns | 175.2 ns | 165.8 ns | 0.942 | 0.933 | 1.02 / 1.02 | – |
+| inner n = 16 / native | 38.9 ns | 26.1 ns | 24.8 ns | 0.958 | 0.950 | 1.02 / 1.02 | – |
+| scal n = 1024 / complex route | 2.7 µs | 1.723 µs | 1.533 µs | 0.890 | 0.890 | 1.03 / 1.05 | – |
+| scal n = 1024 / native | 1.6 µs | 1.019 µs | 854.3 ns | 0.841 | 0.874 | 1.07 / 1.00 | – |
+| axpy n = 1024 / complex route | 3.3 µs | 2.113 µs | 1.851 µs | 0.879 | 0.878 | 1.01 / 1.10 | – |
+| axpy n = 1024 / native | 1.5 µs | 965.7 ns | 962.5 ns | 0.995 | 0.995 | 1.00 / 1.19 | – |
+| inner n = 1024 / complex route | 2.7 µs | 1.726 µs | 1.658 µs | 0.960 | 0.960 | 1.02 / 1.00 | – |
+| inner n = 1024 / native | 795.7 ns | 505.2 ns | 507.7 ns | 1.006 | 1.005 | 1.02 / 1.17 | – |
+| scal n = 65536 / complex route | 155.1 µs | 101.8 µs | 90.32 µs | 0.884 | 0.895 | 1.02 / 1.05 | – |
+| scal n = 65536 / native | 98.2 µs | 64.77 µs | 55.28 µs | 0.867 | 0.857 | 1.09 / 1.08 | – |
+| axpy n = 65536 / complex route | 200.6 µs | 130.5 µs | 122.9 µs | 0.942 | 0.904 | 1.02 / 1.18 | – |
+| axpy n = 65536 / native | 149.2 µs | 99.86 µs | 100.1 µs | 1.001 | 0.973 | 1.02 / 1.10 | – |
+| inner n = 65536 / complex route | 158.3 µs | 101.1 µs | 101.2 µs | 1.003 | 1.003 | 1.01 / 1.01 | – |
+| inner n = 65536 / native | 106.5 µs | 63.3 µs | 63.59 µs | 1.004 | 1.005 | 1.02 / 1.01 | – |
+
+**Fix iteration s31.4 (superseded by the final table above): the native rows after the
+real-action wrappers, their loop alignment and the packed GEMM (2026-10-21 09:14–09:18, CPU 10).** Method as above: the worktree's executable and the baseline
 copy back to back per round, the order alternating, both pinned with `taskset -c 10` and their own
 `LD_LIBRARY_PATH`, each pair gated (CPUs 10 and 11 below 15% busy over 3 s, load average below 6;
 the load average was 1.5–3.4), a 5 s pause before every run, `timeout 900` per run; 7 rounds, one
@@ -1274,63 +1301,64 @@ native` (1.038, 1.038) and `inner n = 16 / native` (1.038, 1.031). **`GEMM 256x2
 depends on the page backing of its operands. **`axpy n = 16 / native`**: paired 0.985, minima
 0.993 (1.416, 1.293 in s31.2; 1.092, 1.082 in the first s31.4 attempt with the wrappers alone).
 
-#### `prodIndexBenchmark` (8 paired rounds)
+#### `prodIndexBenchmark` (final: 5 paired rounds, s31.5)
 
 | row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
 |---|---|---|---|---|---|---|---|
-| flat FloatArray i*n+j *(reference)* | 6.442 ns | 3.314 ns | 3.452 ns | 1.163 | 1.187 | 2.16 / 2.26 | – |
-| Tensor x[(i, j)] | 5.887 ns | 3.128 ns | 3.459 ns | 1.215 | 1.317 | 2.26 / 2.42 | – |
-| Tensor x[(i, j)] Nat idx | 5.967 ns | 3.235 ns | 3.509 ns | 1.193 | 1.396 | 2.34 / 2.22 | – |
-| flat (i*b+j)*c+k *(reference)* | 15.36 ns | 8.6 ns | 9.362 ns | 1.125 | 1.167 | 2.08 / 2.23 | – |
-| Tensor x[(i, j, k)] nested | 17.1 ns | 9.184 ns | 9.821 ns | 1.109 | 1.149 | 2.16 / 2.19 | – |
-| flat via finProdFinEquiv *(reference)* | 82.89 ns | 46.96 ns | 52.6 ns | 1.129 | 1.166 | 2.12 / 2.31 | – |
+| flat FloatArray i*n+j *(reference)* | 6.442 ns | 4.199 ns | 4.305 ns | 1.020 | 1.013 | 1.08 / 1.11 | – |
+| Tensor x[(i, j)] | 5.887 ns | 4.111 ns | 4.157 ns | 1.011 | 0.994 | 1.13 / 1.13 | – |
+| Tensor x[(i, j)] Nat idx | 5.967 ns | 3.973 ns | 4.037 ns | 1.019 | 0.993 | 1.06 / 1.14 | – |
+| flat (i*b+j)*c+k *(reference)* | 15.36 ns | 10.76 ns | 11.19 ns | 1.028 | 1.026 | 1.08 / 1.07 | – |
+| Tensor x[(i, j, k)] nested | 17.1 ns | 11.03 ns | 10.96 ns | 0.978 | 0.980 | 1.06 / 1.11 | – |
+| flat via finProdFinEquiv *(reference)* | 82.89 ns | 56.14 ns | 57.7 ns | 1.021 | 1.019 | 1.05 / 1.04 | – |
 
-#### `scalarCompareBenchmark` (8 paired rounds)
-
-| row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
-|---|---|---|---|---|---|---|---|
-| x ≤ t Float *(reference)* | 16.48 ns | 8.829 ns | 8.759 ns | 0.995 | 1.014 | 1.97 / 2.11 | – |
-| x ≤ t generic R *(reference)* | 16.39 ns | 9.395 ns | 9.551 ns | 1.103 | 1.068 | 1.82 / 1.96 | – |
-| x < t ∨ == Float *(reference)* | 16.25 ns | 9.319 ns | 9.732 ns | 1.016 | 1.012 | 2.06 / 1.90 | – |
-| x < t ∨ == generic R *(reference)* | 16.77 ns | 9.805 ns | 9.878 ns | 1.003 | 1.004 | 2.44 / 1.83 | – |
-| arith Float *(reference)* | 46.83 ns | 28.16 ns | 29.43 ns | 0.991 | 0.836 | 3.14 / 1.92 | – |
-| arith generic R *(reference)* | 47.3 ns | 29.03 ns | 32.23 ns | 1.064 | 0.850 | 2.45 / 2.28 | – |
-| argMax FloatArray *(reference)* | 5.625 ns | 3.536 ns | 4.216 ns | 1.108 | 1.019 | 2.27 / 2.32 | – |
-| argMax Tensor R | 7.529 ns | 4.661 ns | 5.87 ns | 1.176 | 1.044 | 2.12 / 2.38 | – |
-
-#### `forAllBenchmark` (7 paired rounds)
-
-The `[Buffer Float]` rows of this table are from s31.2 (checked reads through the benchmark-local
-`bgetD`, rows timed one after the other); they are superseded by the s31.3 table after it.
+#### `scalarCompareBenchmark` (final: 5 paired rounds, s31.5)
 
 | row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
 |---|---|---|---|---|---|---|---|
-| tail recursive 0...n Nat n=1000000 *(reference)* | 6.656 ms | 3.672 ms | 3.328 ms | 0.913 | 1.283 | 8.80 / 4.49 | – |
-| tail recursive [Buffer Float] 0...n Nat n=1000000 | – | – | 3.484 ms | – | – | – / 5.56 | 1.011; 0.871 |
-| direct for 0...n Nat n=1000000 *(reference)* | 81.27 ms | 48.89 ms | 44.12 ms | 0.935 | 0.879 | 7.05 / 6.71 | – |
-| direct for [Buffer Float] 0...n Nat n=1000000 | – | – | 49.5 ms | – | – | – / 3.96 | 1.062; 1.074 |
-| for_all 0...n Nat n=1000000 *(reference)* | 81.66 ms | 46.69 ms | 51.06 ms | 0.938 | 1.047 | 6.33 / 3.27 | – |
-| for_all [Buffer Float] 0...n Nat n=1000000 | – | – | 51.31 ms | – | – | – / 2.26 | 0.990; 1.087 |
-| tail recursive 0...n UInt64 n=1000000 *(reference)* | 2.906 ms | 2 ms | 1.781 ms | 0.821 | 1.159 | 6.96 / 2.58 | – |
-| tail recursive [Buffer Float] 0...n UInt64 n=1000000 | – | – | 1.75 ms | – | – | – / 2.58 | 0.982; 0.963 |
-| direct for 0...n UInt64 n=1000000 *(reference)* | 82.08 ms | 61.31 ms | 52.34 ms | 0.899 | 0.899 | 3.99 / 4.36 | – |
-| direct for [Buffer Float] 0...n UInt64 n=1000000 | – | – | 55.33 ms | – | – | – / 6.21 | 1.044; 1.294 |
-| for_all 0...n UInt64 n=1000000 *(reference)* | 82 ms | 53.7 ms | 63.08 ms | 1.320 | 1.552 | 4.43 / 7.73 | – |
-| for_all [Buffer Float] 0...n UInt64 n=1000000 | – | – | 55.44 ms | – | – | – / 5.74 | 0.881; 1.184 |
-| tail recursive 0...h(n,n,n) Nat n=100 *(reference)* | 12.73 ms | 7.484 ms | 8.719 ms | 1.529 | 1.746 | 4.22 / 9.14 | – |
-| tail recursive [Buffer Float] 0...h(n,n,n) Nat n=100 | – | – | 9.469 ms | – | – | – / 10.29 | 1.019; 1.004 |
-| direct nested 0...h(n,n,n) Nat n=100 *(reference)* | 86.19 ms | 44.67 ms | 70.44 ms | 1.673 | 1.777 | 4.22 / 7.99 | – |
-| direct nested [Buffer Float] 0...h(n,n,n) Nat n=100 | – | – | 115.6 ms | – | – | – / 3.52 | 1.684; 1.818 |
-| for_all 0...h(n,n,n) Nat n=100 *(reference)* | 203.7 ms | 119.1 ms | 121.8 ms | 1.023 | 1.412 | 4.97 / 1.66 | – |
-| for_all [Buffer Float] 0...h(n,n,n) Nat n=100 | – | – | 176.3 ms | – | – | – / 4.02 | 1.264; 1.164 |
-| tail recursive 0...h(n,n,n) UInt64 n=100 *(reference)* | 2.953 ms | 1.438 ms | 2 ms | 1.391 | 1.281 | 11.91 / 3.74 | – |
-| tail recursive [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 2.203 ms | – | – | – / 3.65 | 1.153; 1.183 |
-| direct nested 0...h(n,n,n) UInt64 n=100 *(reference)* | 84.78 ms | 40.73 ms | 59.89 ms | 1.236 | 1.045 | 8.55 / 6.94 | – |
-| direct nested [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 116.6 ms | – | – | – / 6.65 | 1.649; 1.720 |
-| for_all 0...h(n,n,n) UInt64 n=100 *(reference)* | 217.5 ms | 106.2 ms | 150.1 ms | 0.955 | 0.893 | 7.08 / 2.88 | – |
-| for_all [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 145.8 ms | – | – | – / 7.39 | 1.261; 1.292 |
+| x ≤ t Float *(reference)* | 16.48 ns | 10.53 ns | 10.66 ns | 1.010 | 0.994 | 1.01 / 1.04 | – |
+| x ≤ t generic R *(reference)* | 16.39 ns | 10.53 ns | 10.69 ns | 1.004 | 0.995 | 1.04 / 1.04 | – |
+| x < t ∨ == Float *(reference)* | 16.25 ns | 10.67 ns | 10.7 ns | 1.000 | 0.990 | 1.03 / 1.08 | – |
+| x < t ∨ == generic R *(reference)* | 16.77 ns | 10.47 ns | 10.77 ns | 1.024 | 1.004 | 1.03 / 1.05 | – |
+| arith Float *(reference)* | 46.83 ns | 30.09 ns | 29.74 ns | 0.988 | 0.975 | 1.05 / 1.07 | – |
+| arith generic R *(reference)* | 47.3 ns | 30.43 ns | 29.92 ns | 0.997 | 0.993 | 1.05 / 1.07 | – |
+| argMax FloatArray *(reference)* | 5.625 ns | 3.683 ns | 3.717 ns | 1.002 | 1.002 | 1.08 / 1.03 | – |
+| argMax Tensor R | 7.529 ns | 5.155 ns | 5.031 ns | 1.002 | 1.025 | 1.07 / 1.05 | – |
 
-**s31.3: `Buffer.getD` and paired timing (2026-10-21 01:27–01:45, CPU 10).** The six checked reads
+#### `forAllBenchmark` (final: 5 paired rounds, s31.5)
+
+The `[Buffer Float]` rows read through `Buffer.getD`/`get!` and are timed alternately with their
+`FloatArray` row (`timePair`, s31.3), so their same-run ratios compare the two in one process.
+
+| row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
+|---|---|---|---|---|---|---|---|
+| tail recursive 0...n Nat n=1000000 *(reference)* | 6.656 ms | 4.172 ms | 4.266 ms | 1.015 | 1.005 | 1.02 / 1.04 | – |
+| tail recursive [Buffer Float] 0...n Nat n=1000000 | – | – | 4.28 ms | – | – | – / 1.04 | 1.000; 1.000 |
+| direct for 0...n Nat n=1000000 *(reference)* | 81.27 ms | 48.92 ms | 48.26 ms | 0.991 | 0.979 | 1.01 / 1.03 | – |
+| direct for [Buffer Float] 0...n Nat n=1000000 | – | – | 50.57 ms | – | – | – / 1.03 | 1.050; 1.051 |
+| for_all 0...n Nat n=1000000 *(reference)* | 81.66 ms | 49.66 ms | 48.52 ms | 0.980 | 0.981 | 1.02 / 1.02 | – |
+| for_all [Buffer Float] 0...n Nat n=1000000 | – | – | 49.15 ms | – | – | – / 1.02 | 1.006; 1.007 |
+| tail recursive 0...n UInt64 n=1000000 *(reference)* | 2.906 ms | 1.844 ms | 1.864 ms | 1.000 | 1.005 | 1.22 / 1.03 | – |
+| tail recursive [Buffer Float] 0...n UInt64 n=1000000 | – | – | 1.839 ms | – | – | – / 1.04 | 0.998; 0.999 |
+| direct for 0...n UInt64 n=1000000 *(reference)* | 82.08 ms | 51.56 ms | 50.58 ms | 0.981 | 0.987 | 1.02 / 1.02 | – |
+| direct for [Buffer Float] 0...n UInt64 n=1000000 | – | – | 51.09 ms | – | – | – / 1.02 | 1.009; 1.009 |
+| for_all 0...n UInt64 n=1000000 *(reference)* | 82 ms | 49.61 ms | 49.67 ms | 0.999 | 0.999 | 1.01 / 1.02 | – |
+| for_all [Buffer Float] 0...n UInt64 n=1000000 | – | – | 49.42 ms | – | – | – / 1.02 | 0.996; 0.997 |
+| tail recursive 0...h(n,n,n) Nat n=100 *(reference)* | 12.73 ms | 7.938 ms | 8.092 ms | 1.017 | 1.008 | 1.01 / 1.12 | – |
+| tail recursive [Buffer Float] 0...h(n,n,n) Nat n=100 | – | – | 8.393 ms | – | – | – / 1.12 | 1.031; 1.030 |
+| direct nested 0...h(n,n,n) Nat n=100 *(reference)* | 86.19 ms | 51.48 ms | 51.21 ms | 0.993 | 0.992 | 1.02 / 1.05 | – |
+| direct nested [Buffer Float] 0...h(n,n,n) Nat n=100 | – | – | 51.59 ms | – | – | – / 1.07 | 1.008; 1.010 |
+| for_all 0...h(n,n,n) Nat n=100 *(reference)* | 203.7 ms | 125.5 ms | 127.2 ms | 1.017 | 1.013 | 1.01 / 1.03 | – |
+| for_all [Buffer Float] 0...h(n,n,n) Nat n=100 | – | – | 127.4 ms | – | – | – / 1.03 | 1.003; 0.999 |
+| tail recursive 0...h(n,n,n) UInt64 n=100 *(reference)* | 2.953 ms | 1.844 ms | 1.853 ms | 1.005 | 1.004 | 1.01 / 1.00 | – |
+| tail recursive [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 1.944 ms | – | – | – / 1.02 | 1.046; 1.040 |
+| direct nested 0...h(n,n,n) UInt64 n=100 *(reference)* | 84.78 ms | 51.33 ms | 50.63 ms | 0.986 | 0.978 | 1.02 / 1.02 | – |
+| direct nested [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 51.8 ms | – | – | – / 1.02 | 1.024; 1.023 |
+| for_all 0...h(n,n,n) UInt64 n=100 *(reference)* | 217.5 ms | 132 ms | 133.5 ms | 1.015 | 1.005 | 1.01 / 1.03 | – |
+| for_all [Buffer Float] 0...h(n,n,n) UInt64 n=100 | – | – | 130.1 ms | – | – | – / 1.02 | 0.973; 0.976 |
+
+**Fix iteration s31.3 (superseded by the final table above): `Buffer.getD` and paired timing
+(2026-10-21 01:27–01:45, CPU 10).** The six checked reads
 of the `[Buffer Float]` rows are now `xs.getD flat 0.0` (library `Buffer.getD`, see 'Settled in
 Phase 2'); `bgetD` is deleted. Only the worktree's executable was run, 5 times, pinned with
 `taskset -c 10`, each run gated as above (CPUs 10 and 11 below 15% busy over 3 s, load average
@@ -1376,81 +1404,86 @@ microbenchmark of 'Settled in Phase 2' (`Buffer.getD`) reproduces the 1.05–1.0
 the bound, so a third iteration was not run. Allocation, boxing and `Nat` arithmetic are ruled out
 by the C check. The cost is one ALU op per checked read, which only a loop this tight shows.
 
-#### `floatArrayTensorBenchmark` (8 paired rounds)
+#### `floatArrayTensorBenchmark` (final: 5 paired rounds, s31.5)
 
 | row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
 |---|---|---|---|---|---|---|---|
-| matmul direct nested loops *(reference)* | 66.5 ms | 35.79 ms | 28.67 ms | 0.909 | 1.170 | 2.28 / 2.24 | – |
-| matmul direct nested loops [Buffer Float] | – | – | 32.41 ms | – | – | – / 2.33 | 1.089; 1.045 |
-| matmul HTuple range *(reference)* | 67 ms | 36.6 ms | 30.56 ms | 0.863 | 1.102 | 2.38 / 2.38 | – |
-| matmul HTuple range [Buffer Float] | – | – | 32.43 ms | – | – | – / 2.67 | 1.077; 1.049 |
-| dense inner3 direct nested loops *(reference)* | 2.016 ms | 1.108 ms | 905.3 µs | 0.873 | 1.045 | 2.50 / 2.74 | – |
-| dense inner3 direct nested loops [Buffer Float] | – | – | 941.9 µs | – | – | – / 3.00 | 1.040; 1.023 |
-| dense inner3 direct UInt64 uget loops *(reference)* | 281.2 µs | 163.2 µs | 132.5 µs | 0.891 | 1.033 | 2.58 / 2.83 | – |
-| dense inner3 direct UInt64 uget loops [Buffer Float] | – | – | 132.6 µs | – | – | – / 2.77 | 1.001; 1.043 |
-| dense inner3 HTuple range *(reference)* | 4.438 ms | 2.722 ms | 2.228 ms | 0.937 | 1.038 | 2.48 / 3.20 | – |
-| dense inner3 HTuple range [Buffer Float] | – | – | 2.21 ms | – | – | – / 3.60 | 1.004; 0.945 |
-| dense inner3 HTuple enum range *(reference)* | 4.844 ms | 2.892 ms | 2.543 ms | 0.986 | 1.096 | 2.69 / 3.01 | – |
-| dense inner3 HTuple enum range [Buffer Float] | – | – | 2.727 ms | – | – | – / 2.95 | 1.035; 0.967 |
-| dense inner3 HTuple UInt64 uget range *(reference)* | 2.891 ms | 1.716 ms | 1.679 ms | 1.026 | 1.133 | 3.23 / 3.26 | – |
-| dense inner3 HTuple UInt64 uget range [Buffer Float] | – | – | 1.625 ms | – | – | – / 3.54 | 0.978; 0.975 |
-| dense inner3 HTuple UInt64 foldRange uget *(reference)* | 281.2 µs | 171 µs | 162.1 µs | 0.982 | 1.048 | 3.11 / 2.97 | – |
-| dense inner3 HTuple UInt64 foldRange uget [Buffer Float] | – | – | 161.9 µs | – | – | – / 3.27 | 1.000; 1.002 |
-| dense inner3 HTuple UInt64 for_all uget *(reference)* | 29.27 ms | 16.38 ms | 15.27 ms | 0.953 | 0.985 | 3.25 / 2.48 | – |
-| dense inner3 HTuple UInt64 for_all uget [Buffer Float] | – | – | 14.41 ms | – | – | – / 2.67 | 0.952; 0.973 |
-| dense inner3 HTuple UInt64 foldStepRange uget *(reference)* | 2.891 ms | 1.627 ms | 1.34 ms | 0.855 | 0.808 | 2.76 / 2.74 | – |
-| dense inner3 HTuple UInt64 foldStepRange uget [Buffer Float] | – | – | 1.343 ms | – | – | – / 2.73 | 1.004; 1.007 |
-| dense inner3 HTuple UInt64 shape direct uget *(reference)* | 296.9 µs | 165.2 µs | 133.5 µs | 0.865 | 0.801 | 2.66 / 2.76 | – |
-| dense inner3 HTuple UInt64 shape direct uget [Buffer Float] | – | – | 132.5 µs | – | – | – / 2.97 | 0.996; 0.926 |
-| dense inner3 Vector range *(reference)* | 47.11 ms | 29.25 ms | 21.7 ms | 0.857 | 0.814 | 2.53 / 2.61 | – |
-| dense inner3 Vector range [Buffer Float] | – | – | 21.83 ms | – | – | – / 1.94 | 1.004; 1.202 |
-| dense inner3 Vector enum range *(reference)* | 47.83 ms | 24.91 ms | 23.43 ms | 0.951 | 1.068 | 2.76 / 2.15 | – |
-| dense inner3 Vector enum range [Buffer Float] | – | – | 24.62 ms | – | – | – / 2.87 | 1.000; 0.884 |
+| matmul direct nested loops *(reference)* | 66.5 ms | 41.84 ms | 41.62 ms | 0.994 | 0.996 | 1.03 / 1.02 | – |
+| matmul direct nested loops [Buffer Float] | – | – | 41.77 ms | – | – | – / 1.01 | 1.002; 1.003 |
+| matmul HTuple range *(reference)* | 67 ms | 42.06 ms | 41.74 ms | 0.995 | 0.995 | 1.05 / 1.01 | – |
+| matmul HTuple range [Buffer Float] | – | – | 41.65 ms | – | – | – / 1.01 | 0.999; 1.000 |
+| dense inner3 direct nested loops *(reference)* | 2.016 ms | 1.253 ms | 1.277 ms | 1.010 | 1.008 | 1.04 / 1.11 | – |
+| dense inner3 direct nested loops [Buffer Float] | – | – | 1.303 ms | – | – | – / 1.12 | 1.032; 1.034 |
+| dense inner3 direct UInt64 uget loops *(reference)* | 281.2 µs | 184.1 µs | 184.2 µs | 1.007 | 1.013 | 1.11 / 1.22 | – |
+| dense inner3 direct UInt64 uget loops [Buffer Float] | – | – | 183.4 µs | – | – | – / 1.19 | 0.986; 0.988 |
+| dense inner3 HTuple range *(reference)* | 4.438 ms | 2.933 ms | 2.92 ms | 1.004 | 1.004 | 1.10 / 1.08 | – |
+| dense inner3 HTuple range [Buffer Float] | – | – | 2.909 ms | – | – | – / 1.09 | 0.976; 0.973 |
+| dense inner3 HTuple enum range *(reference)* | 4.844 ms | 3.041 ms | 3.186 ms | 1.002 | 0.997 | 1.08 / 1.08 | – |
+| dense inner3 HTuple enum range [Buffer Float] | – | – | 2.999 ms | – | – | – / 1.06 | 0.975; 0.994 |
+| dense inner3 HTuple UInt64 uget range *(reference)* | 2.891 ms | 1.799 ms | 1.83 ms | 1.014 | 1.022 | 1.08 / 1.11 | – |
+| dense inner3 HTuple UInt64 uget range [Buffer Float] | – | – | 1.829 ms | – | – | – / 1.13 | 0.992; 0.979 |
+| dense inner3 HTuple UInt64 foldRange uget *(reference)* | 281.2 µs | 182.8 µs | 182.8 µs | 1.002 | 1.008 | 1.07 / 1.14 | – |
+| dense inner3 HTuple UInt64 foldRange uget [Buffer Float] | – | – | 182.3 µs | – | – | – / 1.18 | 0.999; 0.989 |
+| dense inner3 HTuple UInt64 for_all uget *(reference)* | 29.27 ms | 18.47 ms | 18.05 ms | 0.973 | 0.981 | 1.06 / 1.16 | – |
+| dense inner3 HTuple UInt64 for_all uget [Buffer Float] | – | – | 18.55 ms | – | – | – / 1.55 | 1.015; 1.004 |
+| dense inner3 HTuple UInt64 foldStepRange uget *(reference)* | 2.891 ms | 1.807 ms | 1.817 ms | 1.002 | 1.012 | 1.09 / 1.72 | – |
+| dense inner3 HTuple UInt64 foldStepRange uget [Buffer Float] | – | – | 1.822 ms | – | – | – / 1.77 | 1.003; 0.994 |
+| dense inner3 HTuple UInt64 shape direct uget *(reference)* | 296.9 µs | 182 µs | 181.9 µs | 0.992 | 0.992 | 1.06 / 1.05 | – |
+| dense inner3 HTuple UInt64 shape direct uget [Buffer Float] | – | – | 182.4 µs | – | – | – / 1.02 | 1.003; 1.003 |
+| dense inner3 Vector range *(reference)* | 47.11 ms | 29.74 ms | 29.81 ms | 0.978 | 0.983 | 1.04 / 1.15 | – |
+| dense inner3 Vector range [Buffer Float] | – | – | 29.21 ms | – | – | – / 1.04 | 1.003; 1.004 |
+| dense inner3 Vector enum range *(reference)* | 47.83 ms | 29.68 ms | 29.05 ms | 0.982 | 0.983 | 1.02 / 1.03 | – |
+| dense inner3 Vector enum range [Buffer Float] | – | – | 29.53 ms | – | – | – / 1.02 | 1.007; 1.008 |
 
-#### `tensorOpsBenchmark` (8 paired rounds)
+#### `tensorOpsBenchmark` (final: 5 paired rounds, s31.5)
 
 | row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
 |---|---|---|---|---|---|---|---|
-| Float Tensor.ofFn n=4096 | 142.2 µs | 76.8 µs | 22.26 µs | 0.263 | 0.264 | 1.96 / 2.33 | – |
-| Float sum x[i] n=4096 | 15.42 µs | 8.62 µs | 9.783 µs | 1.007 | 1.175 | 2.30 / 2.06 | – |
-| Float set x[i] := v n=4096 | 17.01 µs | 9.325 µs | 12.24 µs | 1.268 | 1.165 | 1.82 / 2.16 | – |
-| Float x + y n=4096 | 5.708 µs | 3.235 µs | 3.647 µs | 1.035 | 1.071 | 1.70 / 2.13 | – |
-| Float a • x n=4096 | 4.317 µs | 2.487 µs | 2.465 µs | 0.953 | 0.908 | 1.67 / 2.12 | – |
-| Float Axpy.axpy a x y n=4096 | 6.154 µs | 3.313 µs | 3.295 µs | 0.979 | 0.969 | 1.62 / 2.21 | – |
-| Float inner Float x y n=4096 | 6.28 µs | 3.427 µs | 3.488 µs | 0.984 | 1.006 | 1.71 / 1.94 | – |
-| Float32 sum x[i] n=4096 | 23.83 µs | 13.84 µs | 8.287 µs | 0.609 | 0.729 | 1.77 / 1.74 | – |
-| Float32 set x[i] := v n=4096 | 29.94 µs | 16.85 µs | 11.03 µs | 0.646 | 0.868 | 2.39 / 1.75 | – |
-| Complex64 sum x[i] n=4096 | 20.77 µs | 12.1 µs | 8.049 µs | 0.664 | 0.769 | 2.53 / 1.90 | – |
-| Complex64 set x[i] := v n=4096 | 28.63 µs | 16.92 µs | 11.82 µs | 0.775 | 0.690 | 3.98 / 2.09 | – |
-| Complex64 x + y n=4096 | 12.24 µs | 7.221 µs | 7.008 µs | 0.959 | 0.991 | 2.79 / 2.58 | – |
-| Complex64 c • x n=4096 | 11.38 µs | 5.885 µs | 6.512 µs | 0.990 | 0.919 | 1.89 / 2.63 | – |
-| Float Tensor.ofFn n=1000000 | 34.99 ms | 25.7 ms | 5.727 ms | 0.231 | 0.237 | 2.41 / 2.19 | – |
-| Float sum x[i] n=1000000 | 3.432 ms | 2.267 ms | 2.471 ms | 1.027 | 1.151 | 3.22 / 2.33 | – |
-| Float set x[i] := v n=1000000 | 4.217 ms | 2.203 ms | 3.184 ms | 1.132 | 1.293 | 3.33 / 2.32 | – |
-| Float x + y n=1000000 | 1.524 ms | 859 µs | 1.054 ms | 1.029 | 1.187 | 4.47 / 2.18 | – |
-| Float a • x n=1000000 | 1.06 ms | 642.6 µs | 676.1 µs | 0.871 | 0.957 | 4.61 / 2.11 | – |
-| Float Axpy.axpy a x y n=1000000 | 1.561 ms | 876.9 µs | 1.071 ms | 0.990 | 1.118 | 4.23 / 2.20 | – |
-| Float inner Float x y n=1000000 | 1.463 ms | 856.3 µs | 1.038 ms | 0.990 | 1.172 | 4.35 / 2.07 | – |
-| Float32 sum x[i] n=1000000 | 5.887 ms | 3.473 ms | 2.488 ms | 0.601 | 0.703 | 3.23 / 2.02 | – |
-| Float32 set x[i] := v n=1000000 | 7.223 ms | 4.102 ms | 3.042 ms | 0.615 | 0.668 | 2.14 / 2.30 | – |
-| Complex64 sum x[i] n=1000000 | 5.234 ms | 2.892 ms | 2.31 ms | 0.701 | 0.681 | 1.91 / 2.33 | – |
-| Complex64 set x[i] := v n=1000000 | 7.071 ms | 4.017 ms | 2.991 ms | 0.692 | 0.649 | 2.07 / 2.38 | – |
-| Complex64 x + y n=1000000 | 3.386 ms | 2.214 ms | 2.447 ms | 1.048 | 1.043 | 1.95 / 3.32 | – |
-| Complex64 c • x n=1000000 | 2.551 ms | 1.67 ms | 1.811 ms | 0.930 | 1.027 | 2.33 / 3.44 | – |
-| Float matVecMul n=256 | 83.28 µs | 49.8 µs | 59.32 µs | 0.919 | 1.031 | 2.27 / 2.75 | – |
-| Float matMul n=128 | 3.862 ms | 2.187 ms | 2.656 ms | 0.935 | 1.013 | 2.19 / 2.84 | – |
+| Float Tensor.ofFn n=4096 | 142.2 µs | 86.44 µs | 20.77 µs | 0.240 | 0.241 | 1.31 / 1.03 | – |
+| Float sum x[i] n=4096 | 15.42 µs | 9.68 µs | 9.509 µs | 0.982 | 0.973 | 1.01 / 1.01 | – |
+| Float set x[i] := v n=4096 | 17.01 µs | 10.64 µs | 9.011 µs | 0.847 | 0.848 | 1.03 / 1.01 | – |
+| Float x + y n=4096 | 5.708 µs | 3.605 µs | 3.531 µs | 0.972 | 0.960 | 1.11 / 1.02 | – |
+| Float a • x n=4096 | 4.317 µs | 2.718 µs | 2.373 µs | 0.873 | 0.874 | 1.03 / 1.00 | – |
+| Float Axpy.axpy a x y n=4096 | 6.154 µs | 3.612 µs | 3.436 µs | 0.946 | 0.938 | 1.11 / 1.02 | – |
+| Float inner Float x y n=4096 | 6.28 µs | 3.894 µs | 3.813 µs | 0.979 | 0.979 | 1.02 / 1.02 | – |
+| Float32 sum x[i] n=4096 | 23.83 µs | 15.03 µs | 9.689 µs | 0.645 | 0.645 | 1.02 / 1.01 | – |
+| Float32 set x[i] := v n=4096 | 29.94 µs | 18.77 µs | 9.623 µs | 0.513 | 0.512 | 1.00 / 1.00 | – |
+| Complex64 sum x[i] n=4096 | 20.77 µs | 13.69 µs | 8.353 µs | 0.610 | 0.613 | 1.01 / 1.00 | – |
+| Complex64 set x[i] := v n=4096 | 28.63 µs | 18.37 µs | 10.51 µs | 0.572 | 0.570 | 1.01 / 1.01 | – |
+| Complex64 x + y n=4096 | 12.24 µs | 7.879 µs | 7.132 µs | 0.905 | 0.922 | 1.14 / 1.02 | – |
+| Complex64 c • x n=4096 | 11.38 µs | 6.496 µs | 5.746 µs | 0.884 | 0.896 | 1.09 / 1.01 | – |
+| Float Tensor.ofFn n=1000000 | 34.99 ms | 22.01 ms | 5.085 ms | 0.231 | 0.235 | 1.26 / 1.01 | – |
+| Float sum x[i] n=1000000 | 3.432 ms | 2.375 ms | 2.346 ms | 0.989 | 0.965 | 1.02 / 1.01 | – |
+| Float set x[i] := v n=1000000 | 4.217 ms | 2.676 ms | 2.267 ms | 0.847 | 0.864 | 1.02 / 1.01 | – |
+| Float x + y n=1000000 | 1.524 ms | 950.8 µs | 934.9 µs | 0.981 | 0.983 | 1.13 / 1.01 | – |
+| Float a • x n=1000000 | 1.06 ms | 730.3 µs | 617.9 µs | 0.843 | 0.935 | 1.04 / 1.01 | – |
+| Float Axpy.axpy a x y n=1000000 | 1.561 ms | 953.8 µs | 934.1 µs | 0.979 | 1.020 | 1.18 / 1.01 | – |
+| Float inner Float x y n=1000000 | 1.463 ms | 929.3 µs | 923.3 µs | 0.997 | 1.001 | 1.03 / 1.01 | – |
+| Float32 sum x[i] n=1000000 | 5.887 ms | 3.681 ms | 2.376 ms | 0.646 | 0.648 | 1.03 / 1.00 | – |
+| Float32 set x[i] := v n=1000000 | 7.223 ms | 4.588 ms | 2.314 ms | 0.504 | 0.503 | 1.01 / 1.01 | – |
+| Complex64 sum x[i] n=1000000 | 5.234 ms | 3.328 ms | 2.028 ms | 0.609 | 0.614 | 1.01 / 1.00 | – |
+| Complex64 set x[i] := v n=1000000 | 7.071 ms | 4.541 ms | 2.574 ms | 0.569 | 0.586 | 1.04 / 1.01 | – |
+| Complex64 x + y n=1000000 | 3.386 ms | 2.148 ms | 2.083 ms | 0.964 | 0.981 | 1.11 / 1.01 | – |
+| Complex64 c • x n=1000000 | 2.551 ms | 1.612 ms | 1.419 ms | 0.883 | 0.907 | 1.12 / 1.02 | – |
+| Float matVecMul n=256 | 83.28 µs | 52.62 µs | 46.97 µs | 0.893 | 0.891 | 1.06 / 1.00 | – |
+| Float matMul n=128 | 3.862 ms | 2.396 ms | 2.157 ms | 0.900 | 0.904 | 1.07 / 1.00 | – |
 
-**Noise band** (reference rows, pooled rounds): paired ratio 0.82–1.67, ratio of minima 0.80–1.78,
-dominated by `forAllBenchmark`. There the Phase 2 executable runs 2.5 times longer than the
-baseline (it has the extra `[Buffer Float]` rows), so its late `FloatArray` rows ran under
-sustained throttling: paired 0.82–1.67, minima 0.88–1.78. Without `forAllBenchmark` the band is
-paired 0.86–1.16, minima 0.80–1.24: `bufferBenchmark` 0.96–1.07 (minima 1.00–1.24),
-`scalarCompareBenchmark` 0.99–1.11 (0.84–1.07), `floatArrayTensorBenchmark` 0.86–1.03
-(0.80–1.17), and `prodIndexBenchmark` 1.13–1.16 (1.17–1.19): its unchanged `flat …` rows ran 13–17%
-slower on the Phase 2 side throughout this session. The extra rounds alone had a band of 0.66–2.82.
-At this noise a 5% difference cannot be decided from the baseline comparison alone. The same-run
-ratios (a `[Buffer Float]` row against the `FloatArray` row next to it in the same process) do not
-see the machine's state and are the reliable numbers for those rows.
+**Noise band (final run):** the 41 reference rows (code this phase did not change) have paired
+ratios 0.973–1.106 and ratios of minima 0.975–1.026. Per executable: `bufferBenchmark` 1.002–1.106
+(minima 0.992–1.019; its two upper rows, `axpy FloatArray n=10000000` 1.082 and `axpyC FloatArray
+n=5000000` 1.106, are memory-bound and moved 0.82–1.35 between rounds), `prodIndexBenchmark`
+1.020–1.028 (1.013–1.026), `scalarCompareBenchmark` 0.988–1.024 (0.975–1.004), `forAllBenchmark`
+0.980–1.017 (0.978–1.013), `floatArrayTensorBenchmark` 0.973–1.014 (0.981–1.022). So the remaining
+noise of the old-vs-new comparison is a few percent on the paired ratio of compute-bound rows and
+about 10% on memory-bound rows; the ratio of minima stays within 3%. The same-run ratios of
+`forAllBenchmark` (a `[Buffer Float]` row timed alternately with its `FloatArray` row in one
+process) move by at most 2% between rounds; those of `floatArrayTensorBenchmark`, whose rows are
+timed one after the other, by up to 34% (the clock drift of s31.3), so for them the median over
+rounds and the ratio of minima are the numbers to read.
+
+The first run (s31.2) had a band of paired 0.82–1.67 and minima 0.80–1.78 (without
+`forAllBenchmark` 0.86–1.16 and 0.80–1.24): a suspend, throttling after the resume and a loaded
+machine (load average up to 17), so 5% could not be decided from its old-vs-new ratios.
 
 **Exceptions to rule 9 (owner decision 2026-10-21).** Policy, in the owner's words: "A later
 rule-9 row whose residual of a few percent is forced by the representation in the same way, shown
@@ -1472,9 +1505,10 @@ exceptions:
   code equal to the `FloatArray` loop apart from the bound; every form of the bound measures
   1.05–1.07, an identical copy of the `FloatArray` loop 0.99–1.00).
 
-**Regressions (rule 9 open).** These replaced-path rows have both ratios above 1.05 in the first 5
-rounds and in the pooled 8 rounds (the 3 extra rounds confirm). Pooled values first, first 5 rounds
-in brackets.
+**Regressions found by the first run (s31.2), all resolved.** These replaced-path rows had both
+ratios above 1.05 in the first 5 rounds and in the pooled 8 rounds of s31.2 (the 3 extra rounds
+confirmed). s31.2 pooled values first, its first 5 rounds in brackets; each entry ends with its fix
+and its numbers in the final run (s31.5 tables).
 
 - `complex64GemvBenchmark` **`axpy n = 16 / native`**: paired 1.416, minima 1.293 (1.428, 1.208).
   Path: `Axpy.axpy (r : Float) x y` on `Complex64^[16]` → `Tensor.instAxpyFloatComplex64` →
@@ -1488,6 +1522,7 @@ in brackets.
   `elemCount` and the per-function loop alignment of the three real-action kernels (see 'Settled
   in Phase 2'). The wrappers alone left it at 1.092, 1.082 (first s31.4 attempt `1b4378d`): the
   cause was the loop placement (C microbenchmark: 1.39–1.48 straddling, 0.95 aligned).
+  **Final: 0.981, minima 0.974.**
 - `complex64GemvBenchmark` **`GEMM 256x256 / native`**: paired 1.133, minima 1.120 (1.145, 1.059).
   Path: `Complex64.tensorGemm` → `Complex64.tensorGemmNative` → `numlean_complex64_tensor_gemm`
   (`dot4_rec`, the B operand read down columns with a 4 KB stride), operands built by `Tensor.ofFn`
@@ -1503,7 +1538,8 @@ in brackets.
   kernels on the same objects: 1.000). **Fixed in s31.4** (owner decision 2026-10-21, option C)
   by packing each 4-column panel of B into a contiguous scratch buffer before the loop over the
   rows, bit-identical results, `Buffer`'s allocation unchanged: paired 0.950, minima 0.952 (s31.4
-  table), and the same 16.4 ms with THP disabled (baseline 19.5–20.5 ms).
+  table), and the same 16.4 ms with THP disabled (baseline 19.5–20.5 ms). **Final: 0.948, minima
+  0.948** (16.27 ms against 17.17 ms).
 - `prodIndexBenchmark` **`Tensor x[(i, j)]`**: paired 1.215, minima 1.317 (1.171, 1.317); and
   **`Tensor x[(i, j)] Nat idx`**: 1.193, 1.396 (1.160, 1.396). Path: `x[(i, j)]` on
   `Float^[m, n]` → `Tensor.get` → `HasFlatRepr.get` (scalar) → `ArrayType.get` → `Buffer.get` →
@@ -1511,10 +1547,17 @@ in brackets.
   branch) → inline memcpy read; before: `lean_float_array_fget` (`lean_unbox`). Divided by the
   same round's `flat …` reference rows (1.13–1.16 here) the paired ratios are 1.057 and 1.036, the
   1.05–1.06 seen in the quieter runs of `c28dd63`.
+  **Fixed in s31.5** by converting the index with `Bytes.unboxIndex` (`lean_unbox`) in
+  `readElemImpl` (Phase 1 `ByteRepr` notes): the inner loop of `sumTensor` now differs from the
+  baseline's generated C only in the form of the read (`lean_unbox`, a shift and an inline memcpy
+  against `lean_float_array_fget`, which is `lean_unbox` and an indexed load). **Final: 1.011,
+  minima 0.994 and 1.019, 0.993** (the `flat …` reference rows 1.020–1.028).
 - `tensorOpsBenchmark` **`Float set x[i] := v n=4096`**: paired 1.268, minima 1.165 (1.158, 1.110).
   Path: `x[i] := v` on `Float^[n]` → `Tensor.set` → `HasFlatRepr.set` → `ArrayType.set` →
   `Buffer.set` → `ByteRepr.writeElem` (`writeElemImpl`: `lean_usize_of_nat`) → inline memcpy write
   with the exclusivity check; before: `lean_float_array_fset` (`lean_unbox`).
+  **Fixed in s31.5** by `Bytes.unboxIndex` in `writeElemImpl`. **Final: 0.847, minima 0.848**
+  (n = 10^6: 0.847, 0.864).
 - `forAllBenchmark` **`direct nested [Buffer Float] 0...h(n,n,n) Nat`**: same-run 1.684, minima
   1.818 (1.975, 1.818); **`… UInt64`**: 1.649, 1.720 (1.693, 1.738); **`for_all [Buffer Float]
   0...h(n,n,n) Nat`**: 1.264, 1.164 (1.257, 1.325). Path: the benchmark's checked read `bgetD xs i`
@@ -1525,7 +1568,7 @@ in brackets.
   the loop the reset/reuse of the tuple's cells: three constructor allocations and four boxed
   `Float`s per element (`c28dd63`). `Buffer` has no `get!`/`getD` of its own.
   **Fixed in s31.3** by `Buffer.getD` (s31.3 table: 0.996, 1.003, 1.016; minima 0.996, 1.005,
-  1.016).
+  1.016). **Final: 1.008, 1.024, 1.003; minima 1.010, 1.023, 0.999** (same-run).
 - `forAllBenchmark` **`tail recursive [Buffer Float] 0...h(n,n,n) UInt64`**: same-run 1.153,
   minima 1.183 (1.142, 1.183). Path: the same `bgetD` in a tail-recursive loop (state in
   registers, no allocation): per element the bound test on boxed `Nat`s (`lean_byte_array_size`,
@@ -1536,7 +1579,9 @@ in brackets.
   bound: `mov size; shr $3; cmp` against one `cmp size, i`. The `ByteArray` stores its size in
   bytes, and no form of the bound avoids the extra op (C microbenchmark, 'Settled in Phase 2').
   This row is an **accepted exception to rule 9 (owner, 2026-10-21, option A)**, not open: see
-  "Exceptions to rule 9" above.
+  "Exceptions to rule 9" above. **Final: 1.046, minima 1.040** (same-run; per round 1.040–1.060),
+  so within 1.05 in the final run; the exception stays recorded because its cause (the extra
+  `shr`) is unchanged.
 
 **Flagged in one view only (first 5 rounds or pooled; not confirmed):** `argMax Tensor R` (pooled
 1.176, 1.044; first 5 1.179, 1.146; path `x[i]` → `Buffer.get` → `readElem` as above), `Tensor x[(i, j, k)] nested`
@@ -1551,6 +1596,20 @@ with `Buffer.get` → `readElem`; `direct for [Buffer Float] 0...n Nat` (1.062, 
 1.008, 1.010). Every other
 replaced-path row is at most 1.05 on at least one ratio; `Tensor.ofFn` (0.23–0.26), the `Float32`
 and `Complex64` element loops (0.60–0.78) and the generic Lean GEMV/GEMM (0.49–0.92) are much faster.
+Final values (s31.5) of these rows: `argMax Tensor R` 1.002, 1.025; `Tensor x[(i, j, k)] nested`
+0.978, 0.980; `Float set x[i] := v n=1000000` 0.847, 0.864; `Complex64 x + y n=1000000` 0.964,
+0.981; `inner n = 16 / native` 0.958, 0.950; same-run: `matmul direct nested loops [Buffer Float]`
+1.002, 1.003; `matmul HTuple range [Buffer Float]` 0.999, 1.000; `for_all [Buffer Float] 0...n Nat`
+1.006, 1.007; `for_all [Buffer Float] 0...h(n,n,n) UInt64` 0.973, 0.976; and **`direct for [Buffer
+Float] 0...n Nat` 1.050 (1.0498), minima 1.051 (1.0512)**, per round 1.043–1.053 (s31.3: 1.040,
+1.036). This is the closest row of the final run: by the criterion it is not a regression (its
+paired ratio is not above 1.05), but only just. Its loop's machine code is identical to the
+`FloatArray` loop's (`objdump` of both specialised loops in the `forAllBenchmark` executable, 471
+lines each, equal after normalising addresses: the read is `movsd 0x18(%rax,%rcx,8)` in both;
+the generated C differs only in the form of the read, `lean_float_array_fget` against `lean_unbox`,
+a shift and an inline memcpy). So the 5% is placement (the two loops start at different addresses,
+`…090` and `…5c0`, and read different buffers), not code. The loop costs about 50 ns per element
+(it resets and reuses its state tuple each element), the same work on both sides.
 
 **Status (2026-10-21):** rule 9 is open: 9 replaced-path rows are confirmed slower than the
 baseline by more than 5% (the native real axpy at n = 16, GEMM 256 native, `Tensor` element reads
@@ -1572,6 +1631,17 @@ set x[i] := v n=4096`. `axpy n = 16 / native` (0.985, 0.993) and `GEMM 256x256 /
 table. 1 row is an accepted exception to rule 9 (`forAllBenchmark`'s `tail recursive [Buffer
 Float] 0...h(n,n,n) UInt64 n=100`). 6 rows remain borderline (the 7 after s31.3 less `inner n = 16
 / native`, 1.038 and 1.031 in the s31.4 table). Rule 9 stays open for the 3 confirmed rows.
+
+**Phase 2 rule 9: no replaced path more than 5% slower** (2026-10-21, final run s31.5 on the final
+code: 5 paired rounds of all seven benchmark executables against the baseline copy of `7c810dd`,
+back to back with alternating order, pinned to one P-core thread (`taskset -c 11`), gated on both
+threads of the core idle and load average below 6; tables above). Every replaced-path row has a
+paired ratio or a ratio of minima of at most 1.05 (rows that exist only after the switch: their
+same-run ratios), so no extra rounds were needed. The closest rows are `direct for [Buffer Float]
+0...n Nat` (1.050, 1.051; machine code identical to the `FloatArray` loop) and `tail recursive
+[Buffer Float] 0...h(n,n,n) UInt64` (1.046, 1.040; the accepted exception). The 3 rows open after
+s31.4 are fixed by `Bytes.unboxIndex` in `ByteRepr.readElemImpl`/`writeElemImpl` (s31.5). Noise
+band of the reference rows: paired 0.973–1.106, minima 0.975–1.026.
 
 ## Phase 3: Documentation, audit, downstream and upstream notes
 
