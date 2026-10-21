@@ -4,6 +4,7 @@ public import NumLean.Mathlib.Rounding.Approx
 public import NumLean.Mathlib.Rounding.Backward
 public import NumLean.Mathlib.Rounding.ExpLog
 public import NumLean.Mathlib.Rounding.Gamma
+public import NumLean.Mathlib.Rounding.Loop
 public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Rounding.Norm
 public import NumLean.Mathlib.Rounding.Sqrt
