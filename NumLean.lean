@@ -133,6 +133,7 @@ public import NumLean.Data.Vector.Ops
 public import NumLean.Data.Vector.RangeIterator
 public import NumLean.Data.Vector.TensorAlgebra
 public import NumLean.Data.Vector.TensorAlgebra.Core
+public import NumLean.Data.Vector.TensorAlgebra.Foldl
 public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 public import NumLean.Data.Vector.TensorScatter
 public import NumLean.Data.Vector.TensorType
