@@ -82,8 +82,9 @@ Prototype map (source → target) is in each phase.
 
 ## Names (audit of 2026-10-21; confirmed by Tomáš the same day)
 
-Prototype names were chosen for a standalone library; in NumLean they must follow the three-layer
-convention of `Interfaces/Algebra/README.md` (`*Ops` / `LawfulData*Ops` / `Lawful*Ops`), avoid
+Prototype names were chosen for a standalone library; in NumLean they must follow the
+convention of `Interfaces/Algebra/README.md` (since Phase 2: operations `*Ops`, the map `ToReal R`,
+laws `Lawful*Ops`, Prop only; there is no `LawfulData*` layer any more), avoid
 generic names at the `NumLean` level, and reuse what `ROps` already has.
 
 **Interfaces** (`NumLean/Interfaces/Rounding/`)
@@ -295,6 +296,31 @@ propositionally; the `InnerProductSpace` diamond test now compares `toInner`, th
 examples at `ℂ` close by `simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl` instead of `rfl`,
 and the `NormedSpace`/norm round trips still close by `with_reducible_and_instances rfl`.
 `Tests/ToReal.lean` covers the new class.
+
+Signatures Phase 2 settled (later phases follow them):
+- `LawfulNormedAddMonoidOps`/`LawfulNormedMonoidOps` take no `ToReal`; `LawfulNormedAddGroupOps`,
+  `LawfulNormedGroupOps`, `LawfulNormedRingOps`, `LawfulNormedFieldOps`, `LawfulRCOps`, `LawfulROps`,
+  `LawfulRealModelOps`, `LawfulRealModel` take `[ToReal R]`; `LawfulNormedAlgebraOps` takes
+  `[ToReal RR] [ToReal RA]`. Norm laws read `toReal (rnorm x)`. `LawfulRCLikeOps` has no fields.
+  `LawfulRealModel` extends `LawfulRealModelOps`. Bridges take `[RNorm E R] [ToReal R]`.
+- In instance and theorem signatures `[ToReal R]` comes before the lawful classes that need it
+  (the component classes mention it), e.g. `[ROps R] [ToReal R] [LawfulROps R]` on `Prod`/tensor
+  instances.
+- `LawfulROps R [ROps R] [ToReal R]` extends `LawfulRCOps (R := R) R`. Phase 2 added the law
+  `toReal_bijective`; its other laws are stated on `toReal`: `toReal_zero/one/add/mul`,
+  `le_iff_toReal_le`, `lt_iff_toReal_lt`, `re_eq`, `im_eq_zero`, `rnorm_ofReal`, and the
+  `*_eq_ofReal` laws with `ToReal.ofReal`. `algebraMap_eq_self`, `I_eq_zero`, `make_eq_re`,
+  `floor/ceil/round_eq_toReal`, `toReal_abs/max/min`, `isNaN_eq_false`, `isFinite_eq_true` and
+  `isInf_eq_false` are kept as they were. Derived: `toReal_injective/surjective`, `toReal_ofReal`,
+  `ofReal_toReal`, `toReal_sqrt`, `floor_toReal_le`, `toReal_lt_floor_add_one`.
+  `ToReal.ofReal_real` is the `ℝ` case of `ofReal`.
+- `RCOps.toComplex z` is built from `toReal (re z)`, `toReal (im z)`; `RCOps.ofComplex` from
+  `ToReal.ofReal`; `rclikeOfRCOps` uses `Classical.decEq` and `inferRCLike` uses `ToReal.ofReal` for
+  the action and `algebraMap`. At `K := ℝ` only `Bridge.instNormedFieldOfOps` (norm, `NormedSpace`)
+  is Mathlib's instance at instance transparency; the `InnerProductSpace` found is
+  `instInnerProductSpaceRCLike`.
+- Tests use `Tensor.norm_sq_eq_toReal_re_inner`, `toReal_rnorm_prod_sq`, `Tensor.toReal_rnorm_eq_norm₂`
+  and `toReal_rnorm_prod_eq_norm₂`.
 
 ## Phase 3: Rounding interfaces, `floor` refactor, scalar instances
 
