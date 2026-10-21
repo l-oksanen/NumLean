@@ -1,12 +1,16 @@
 module
 
+public meta import NumLean.Data.Scalars.Float32.Rounding
+public import NumLean.Data.Scalars.Float32.Rounding
+public meta import NumLean.Data.Scalars.Float64.Rounding
+public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Real.Rounding
 public import NumLean.Mathlib.Rounding.SumTree
 
 @[expose] public section
 
 /-!
-# Tests of the exact rounding instances at `ℝ` and `ℂ`
+# Tests of the rounding instances at `ℝ`, `ℂ`, `Float` and `Float32`
 -/
 
 namespace NumLean.Tests.Rounding
@@ -32,5 +36,50 @@ example {α : Type} (f : α → ℝ) (t : NumLean.Rounding.SumTree α) :
   have h0 : NumLean.Rounding.gamma 0 t.depth = 0 := by simp [Rounding.gamma]
   rw [h0, zero_mul] at h
   exact le_antisymm h (abs_nonneg _)
+
+/-! ## `Float` and `Float32` -/
+
+example : LawfulRoundingROps Float := inferInstance
+example : LawfulRoundingROps Float32 := inferInstance
+
+example : unitRoundoff Float = 2 ^ (-53 : ℤ) := Float.unitRoundoff_eq_two_zpow
+example : unitRoundoff Float32 = 2 ^ (-24 : ℤ) := Float32.unitRoundoff_eq_two_zpow
+example : underflowBound Float = 2 ^ (-1075 : ℤ) := Float.underflowBound_eq_two_zpow
+example : underflowBound Float32 = 2 ^ (-150 : ℤ) := Float32.underflowBound_eq_two_zpow
+
+/-- Finiteness is a decidable `Bool` equation: `decide` proves it for a literal. -/
+example : ROps.isFinite (1 : Float) = true := by decide
+example : ROps.isFinite (1 : Float32) = true := by decide
+
+/-- Using a bound at run time: test `isFinite` (compiled to C `isfinite`) and get the proof in the
+`then` branch. The sum comes with its error bound. -/
+def safeAdd (a b : Float) :
+    Option {r : Float // |toReal r - (toReal a + toReal b)| ≤
+      unitRoundoff Float * |toReal a + toReal b|} :=
+  if h : ROps.isFinite (a + b) = true then
+    some ⟨a + b, LawfulRoundingROps.add_error_le h⟩
+  else none
+
+#guard (safeAdd 1 2).isSome
+#guard (safeAdd 1e308 1e308).isNone
+#guard (safeAdd 1 (0 / 0)).isNone
+
+/-- The toolkit's summation bound at `Float`, through `isRoundingModel`: in any summation order,
+if the computed sum is finite its error is at most `γ_d Σ |xᵢ|`. -/
+example {α : Type} (f : α → Float) (t : NumLean.Rounding.SumTree α)
+    (hfin : ROps.isFinite (t.eval f) = true) (hd : (t.depth : ℝ) * unitRoundoff Float < 1) :
+    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
+      NumLean.Rounding.gamma (unitRoundoff Float) t.depth *
+        t.sumLeaves (fun a => |toReal (f a)|) :=
+  NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float)) t
+    hfin hd
+
+example {α : Type} (f : α → Float32) (t : NumLean.Rounding.SumTree α)
+    (hfin : ROps.isFinite (t.eval f) = true) (hd : (t.depth : ℝ) * unitRoundoff Float32 < 1) :
+    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
+      NumLean.Rounding.gamma (unitRoundoff Float32) t.depth *
+        t.sumLeaves (fun a => |toReal (f a)|) :=
+  NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float32)) t
+    hfin hd
 
 end NumLean.Tests.Rounding

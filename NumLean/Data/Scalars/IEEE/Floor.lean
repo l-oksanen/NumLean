@@ -482,10 +482,105 @@ theorem isFinite_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec 
     | zero s' => rfl
     | finite s' m' e' hm' => exact isFinite_normalize _ _ _
 
+/-- `x - ⌊x⌋` does not overflow on `pack`, for `x ≥ 0`: it is below `1`, so its exponent is
+non-positive. -/
+theorem unpack_pack_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x)
+    (hf : x.isFinite = true) (h0 : 0 ≤ toReal x) (hfit : FitsExponentRange spec 0) :
+    unpack spec (pack spec (sub spec x (floorToIntegral spec x))) =
+      sub spec x (floorToIntegral spec x) := by
+  have hrc := sub_isCanonical x _ hx (floorToIntegral_isCanonical x hx)
+  have hrf := isFinite_sub_floorToIntegral x hx hf
+  have hv := toReal_sub_floorToIntegral x hx hf h0
+  have hlo : 0 ≤ toReal x - ⌊toReal x⌋ := by linarith [Int.floor_le (toReal x)]
+  have hhi : toReal x - ⌊toReal x⌋ < 1 := by linarith [Int.lt_floor_add_one (toReal x)]
+  generalize sub spec x (floorToIntegral spec x) = r at hrc hrf hv
+  rw [← hv] at hlo hhi
+  cases r with
+  | infinity => simp [isFinite] at hrf
+  | notANumber => simp [isFinite] at hrf
+  | zero s => exact unpack_pack_zero s
+  | finite s m e hm =>
+    apply unpack_pack_finite_of_fitsExponentRange hrc
+    refine FitsExponentRange.mono ?_ hfit
+    by_contra hpos
+    have hpos : 0 < e := by omega
+    have hm1 : (1 : ℝ) ≤ m := by exact_mod_cast hm
+    have he1 : (1 : ℝ) ≤ 2 ^ e := one_le_zpow₀ (by norm_num) hpos.le
+    have hmpos : (0 : ℝ) < m * 2 ^ e := by positivity
+    cases s with
+    | negative => simp only [toReal, Sign.toReal] at hlo; linarith
+    | positive =>
+      simp only [toReal, Sign.toReal, one_mul] at hhi
+      nlinarith
+
+
 theorem fitsExponentRange_zero_binary32 : FitsExponentRange .binary32 0 := by
   unfold FitsExponentRange; decide
 
 theorem fitsExponentRange_zero_binary64 : FitsExponentRange .binary64 0 := by
   unfold FitsExponentRange; decide
+
+/-! ## Truncation to an integer (core's `roundToInt`)
+
+Core's `UnpackedFloat.toUInt64`, which `Float.toUInt64` unfolds to, truncates toward zero
+(`roundToInt`). For a positive float that is `floorInt`. -/
+
+theorem ExtendedMantissa.mantissa_shiftRight (em : ExtendedMantissa) (n : ℕ) :
+    (em >>> n).mantissa = em.mantissa / 2 ^ n := by
+  induction n with
+  | zero => rw [pow_zero, Nat.div_one]; rfl
+  | succ n ih =>
+    show (ExtendedMantissa.shiftRightOne ((em >>> n))).mantissa = _
+    change (em >>> n).mantissa / 2 = _
+    rw [ih, Nat.div_div_eq_div_mul, ← pow_succ]
+
+/-- Truncation of a positive float is its floor. -/
+theorem roundToInt_positive (m : ℕ) (e : ℤ) (hm : 0 < m) :
+    roundToInt .positive m e = (UnpackedFloat.finite .positive m e hm).floorInt := by
+  unfold roundToInt decreaseExponent shiftToExponent
+  simp only [ExtendedMantissa.ofMantissaAndAccuracy]
+  rw [ExtendedMantissa.mantissa_shiftRight]
+  simp only [UnpackedFloat.floorInt, Sign.apply]
+  by_cases he : 0 ≤ e
+  · simp only [he, ↓reduceIte, Nat.shiftLeft_eq]
+    have h1 : (e - ((e - 0).toNat : ℤ)) = 0 := by omega
+    rw [h1]
+    simp
+  · simp only [he, ↓reduceIte]
+    have h1 : (e - 0).toNat = 0 := by omega
+    have h2 : (0 - (e - ((0 : ℕ) : ℤ))).toNat = (-e).toNat := by omega
+    rw [h1, h2]
+    simp [Nat.shiftLeft_eq]
+
+
+/-- For `1 ≤ x < 2⁶³`, core's truncation `UnpackedFloat.toUInt64` is `⌊x⌋`. -/
+theorem toNat_toUInt64_eq_floor (x : UnpackedFloat) (h1 : 1 ≤ toReal x)
+    (h2 : toReal x < 2 ^ 63) : x.toUInt64.toNat = (⌊toReal x⌋).toNat := by
+  have hfl : 1 ≤ ⌊toReal x⌋ := Int.le_floor.mpr (by simpa using h1)
+  have hfl2 : ⌊toReal x⌋ < 2 ^ 63 := Int.floor_lt.mpr (by exact_mod_cast h2)
+  cases x with
+  | infinity => simp [toReal] at h1; norm_num at h1
+  | notANumber => simp [toReal] at h1; norm_num at h1
+  | zero => simp [toReal] at h1; norm_num at h1
+  | finite s m e hm =>
+    cases s with
+    | negative =>
+      exfalso
+      have : (0 : ℝ) < m * 2 ^ e := by positivity
+      simp only [toReal, Sign.toReal] at h1
+      linarith
+    | positive =>
+      have hr : roundToInt .positive m e = ⌊toReal (.finite .positive m e hm)⌋ := by
+        rw [roundToInt_positive m e hm, floorInt_eq_floor]
+      show (UInt64.ofNatClamp (roundToInt .positive m e).toNat).toNat = _
+      rw [hr]
+      have hlt : (⌊toReal (UnpackedFloat.finite .positive m e hm)⌋).toNat < UInt64.size := by
+        have : ((⌊toReal (UnpackedFloat.finite .positive m e hm)⌋).toNat : ℤ) < 2 ^ 63 := by
+          rw [Int.toNat_of_nonneg (by omega)]; exact hfl2
+        have : (⌊toReal (UnpackedFloat.finite .positive m e hm)⌋).toNat < 2 ^ 63 := by
+          exact_mod_cast this
+        show _ < 2 ^ 64
+        omega
+      exact UInt64.toNat_ofNatClamp_of_lt hlt
 
 end Float.Model.UnpackedFloat

@@ -526,4 +526,198 @@ theorem pi_error_le : |toReal (ROps.pi : Float32) - Real.pi| ≤ unitRoundoff Fl
 
 end Literals
 
+/-! ## The rounding family -/
+
+section RoundingFamily
+
+theorem unpack_pack_toModel_unpack (a : Float32) :
+    UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32 a.toModel.unpack) = a.toModel.unpack :=
+  UnpackedFloat.unpack_pack_unpack _ _
+
+theorem unpack_exactFloor_eq (a : Float32) :
+    (exactFloor a).toModel.unpack = floorToIntegral .binary32 a.toModel.unpack := by
+  rw [unpack_exactFloor]
+  exact unpack_pack_floorToIntegral _ (unpack_isCanonical a) fitsExponentRange_zero_binary32
+    (unpack_pack_toModel_unpack a)
+
+theorem unpack_exactCeil_eq (a : Float32) :
+    (exactCeil a).toModel.unpack = ceilToIntegral .binary32 a.toModel.unpack := by
+  rw [unpack_exactCeil]
+  exact unpack_pack_ceilToIntegral _ (unpack_isCanonical a) fitsExponentRange_zero_binary32
+    (unpack_pack_toModel_unpack a)
+
+theorem unpack_exactRound_eq (a : Float32) :
+    (exactRound a).toModel.unpack = roundToIntegral .binary32 a.toModel.unpack := by
+  rw [unpack_exactRound]
+  exact unpack_pack_roundToIntegral _ (unpack_isCanonical a) fitsExponentRange_zero_binary32
+    (unpack_pack_toModel_unpack a)
+
+theorem isFinite_floor {x : Float32} : ROps.isFinite (ROps.floor x) = ROps.isFinite x := by
+  change ROps.isFinite (exactFloor x) = _
+  rw [isFinite_eq, isFinite_eq, unpack_exactFloor_eq,
+    isFinite_floorToIntegral _ (unpack_isCanonical x)]
+
+theorem floor_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+    toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ) := by
+  change toReal (exactFloor x) = _
+  simp only [toReal_def]
+  rw [unpack_exactFloor_eq, toReal_floorToIntegral _ (unpack_isCanonical x)]
+
+theorem isFinite_ceil {x : Float32} : ROps.isFinite (ROps.ceil x) = ROps.isFinite x := by
+  change ROps.isFinite (exactCeil x) = _
+  rw [isFinite_eq, isFinite_eq, unpack_exactCeil_eq,
+    isFinite_ceilToIntegral _ (unpack_isCanonical x)]
+
+theorem ceil_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+    toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ) := by
+  change toReal (exactCeil x) = _
+  simp only [toReal_def]
+  rw [unpack_exactCeil_eq, toReal_ceilToIntegral _ (unpack_isCanonical x)]
+
+theorem isFinite_round {x : Float32} : ROps.isFinite (ROps.round x) = ROps.isFinite x := by
+  change ROps.isFinite (exactRound x) = _
+  rw [isFinite_eq, isFinite_eq, unpack_exactRound_eq,
+    isFinite_roundToIntegral _ (unpack_isCanonical x)]
+
+theorem round_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+    toReal (ROps.round x) = (realRound (toReal x) : ℝ) := by
+  change toReal (exactRound x) = _
+  simp only [toReal_def]
+  rw [unpack_exactRound_eq, toReal_roundToIntegral _ (unpack_isCanonical x)]
+  unfold realRound
+  split_ifs <;> simp
+
+theorem sub_floor_exact {x : Float32} (hx : ROps.isFinite x = true) (h0 : 0 ≤ toReal x) :
+    toReal (x - ROps.floor x) = toReal x - (⌊toReal x⌋ : ℝ) := by
+  change toReal (x - exactFloor x) = _
+  have hxf : x.toModel.unpack.isFinite = true := by rwa [isFinite_eq] at hx
+  have h0' : 0 ≤ x.toModel.unpack.toReal := h0
+  simp only [toReal_def]
+  rw [unpack_sub, unpack_exactFloor_eq,
+    unpack_pack_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0' fitsExponentRange_zero_binary32,
+    toReal_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0']
+
+theorem floorInt_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+    ROps.floorInt x = ⌊toReal x⌋ := by
+  change x.toModel.unpack.floorInt = _
+  exact floorInt_eq_floor _
+
+private theorem unpack_one : (1 : Float32).toModel.unpack =
+    .finite .positive 8388608 (-23) (by norm_num) := rfl
+
+private theorem isFinite_one : ROps.isFinite (1 : Float32) = true := by
+  rw [isFinite_eq, unpack_one]; rfl
+
+private theorem toReal_one : toReal (1 : Float32) = 1 := by
+  rw [toReal_def, unpack_one]
+  simp only [UnpackedFloat.toReal, Sign.toReal, one_mul]
+  rw [show ((8388608 : ℕ) : ℝ) = 2 ^ (23 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
+  norm_num
+
+private theorem unpack_two63 : two63.toModel.unpack =
+    .finite .positive 8388608 (40) (by norm_num) := rfl
+
+private theorem isFinite_two63 : ROps.isFinite two63 = true := by
+  rw [isFinite_eq, unpack_two63]; rfl
+
+private theorem toReal_two63 : toReal two63 = 2 ^ 63 := by
+  rw [toReal_def, unpack_two63]
+  simp only [UnpackedFloat.toReal, Sign.toReal, one_mul]
+  rw [show ((8388608 : ℕ) : ℝ) = 2 ^ (23 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
+  norm_num
+
+theorem cellIndex_exact {x : Float32} {n : ℕ} (hx : ROps.isFinite x = true) :
+    (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ)) := by
+  change (((cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = _
+  have hfl : floorInt x = ⌊toReal x⌋ := floorInt_exact hx
+  unfold cellIndex
+  by_cases h1 : 1 ≤ x
+  · have h1' : 1 ≤ toReal x := by
+      have := (le_iff_toReal_le isFinite_one hx).mp h1
+      rwa [toReal_one] at this
+    have hge : 1 ≤ ⌊toReal x⌋ := Int.le_floor.mpr (by simpa using h1')
+    simp only [h1, ↓reduceIte]
+    by_cases h2 : x < two63
+    · have h2' : toReal x < 2 ^ 63 := by
+        have := (lt_iff_toReal_lt hx isFinite_two63).mp h2
+        rwa [toReal_two63] at this
+      have h3 : x.toUInt64.toNat = (⌊toReal x⌋).toNat :=
+        toNat_toUInt64_eq_floor x.toModel.unpack h1' h2'
+      simp only [h2, ↓reduceIte]
+      rw [h3]
+      omega
+    · simp only [h2, ↓reduceIte, show x.isFinite = true from hx]
+      rw [hfl]
+      omega
+  · have h1' : ¬ 1 ≤ toReal x := by
+      intro h
+      exact h1 ((le_iff_toReal_le isFinite_one hx).mpr (by rwa [toReal_one]))
+    have hlt : ⌊toReal x⌋ < 1 := Int.floor_lt.mpr (by simpa using not_le.mp h1')
+    simp only [h1, ↓reduceIte]
+    omega
+
+theorem cellIndex_of_isNaN {x : Float32} {n : ℕ} (h : ROps.isNaN x = true) :
+    ((ROps.cellIndex x n : Fin (n + 1)) : ℕ) = 0 := by
+  change ((cellIndex x n : Fin (n + 1)) : ℕ) = 0
+  have hu : x.toModel.unpack = .notANumber := by
+    change x.toModel.unpack.isNaN = true at h
+    generalize x.toModel.unpack = u at h ⊢
+    cases u <;> simp_all [UnpackedFloat.isNaN]
+  have h1 : ¬ 1 ≤ x := by
+    intro h1
+    simp only [LE.le, Float32.le, decide_eq_true_eq] at h1
+    change (1 : Float32).toModel.unpack.le x.toModel.unpack = true at h1
+    rw [hu, unpack_one] at h1
+    simp [UnpackedFloat.le, UnpackedFloat.compare] at h1
+  unfold cellIndex
+  simp only [h1, ↓reduceIte]
+
+end RoundingFamily
+
 end NumLean.Float32
+
+namespace NumLean
+
+/-- `Float32` satisfies the standard model of floating-point arithmetic (Higham §2.2) with
+`u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`, for every IEEE-conforming evaluation. Proved
+from Lean core's logical model `Float32.Model`; the compiled code calls the C operators, which Lean
+already trusts to match the model. -/
+instance : LawfulRoundingROps Float32 where
+  machinePrec_nonneg := by rw [Float32.toReal_machinePrec]; positivity
+  minSubnormal_nonneg := by rw [Float32.toReal_minSubnormal]; positivity
+  isFinite_add := NumLean.Float32.isFinite_add
+  isFinite_sub := NumLean.Float32.isFinite_sub
+  isFinite_mul := NumLean.Float32.isFinite_mul
+  add_error_le := NumLean.Float32.add_error_le
+  sub_error_le := NumLean.Float32.sub_error_le
+  mul_error_le := NumLean.Float32.mul_error_le
+  div_error_le := NumLean.Float32.div_error_le
+  isFinite_sqrt := NumLean.Float32.isFinite_sqrt
+  sqrt_error_le := NumLean.Float32.sqrt_error_le
+  toReal_zero := NumLean.Float32.toReal_zero
+  zero_add_exact := NumLean.Float32.zero_add_exact
+  isFinite_neg := NumLean.Float32.isFinite_neg
+  neg_exact := NumLean.Float32.neg_exact
+  isFinite_abs := NumLean.Float32.isFinite_abs
+  abs_exact := NumLean.Float32.abs_exact
+  le_iff_toReal_le := NumLean.Float32.le_iff_toReal_le
+  lt_iff_toReal_lt := NumLean.Float32.lt_iff_toReal_lt
+  isFinite_max := NumLean.Float32.isFinite_max
+  max_exact := NumLean.Float32.max_exact
+  isFinite_min := NumLean.Float32.isFinite_min
+  min_exact := NumLean.Float32.min_exact
+  isFinite_floor := NumLean.Float32.isFinite_floor
+  floor_exact := NumLean.Float32.floor_exact
+  isFinite_ceil := NumLean.Float32.isFinite_ceil
+  ceil_exact := NumLean.Float32.ceil_exact
+  isFinite_round := NumLean.Float32.isFinite_round
+  round_exact := NumLean.Float32.round_exact
+  sub_floor_exact := NumLean.Float32.sub_floor_exact
+  floorInt_exact := NumLean.Float32.floorInt_exact
+  cellIndex_exact := NumLean.Float32.cellIndex_exact
+  cellIndex_of_isNaN := NumLean.Float32.cellIndex_of_isNaN
+  ofScientific_error_le := NumLean.Float32.ofScientific_error_le
+  isFinite_pi := NumLean.Float32.isFinite_pi
+  pi_error_le := NumLean.Float32.pi_error_le
+
+end NumLean
