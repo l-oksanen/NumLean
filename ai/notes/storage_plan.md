@@ -1973,3 +1973,206 @@ in a docstring (see §2, run-time story). No code.
   `letI : Inhabited` and the 32 `[Inhabited …]` binder lines in 11 files (those that serve
   `ofFn`/`gather`) become removable; the tensor algebra at `Float` now runs through the generic
   `ArrayType` loops and the fast float literals with no source change.
+
+#### LeanFMM (FastMultipoleMethod)
+
+Survey of `/home/tskrivan/Documents/FastMultipoleMethod` (the repository of the plan's "LeanFMM"),
+branch `master`, commit `4fa2fa9` (clean tree; 114 tracked `.lean` files; libraries
+`FastMultipoleMethod`, `FMMImpl`, `FMMImplTests`; `lakefile.toml` requires NumLean by
+`path = "../NumLean"`). Read-only: `git ls-files`, `grep`, file reads; no `lake`. Nothing was built:
+the replacements follow from the catalogue (labels `R*`, `C*`, `U*` above) and the code, and are to
+be tried by a build. Paths are relative to the FastMultipoleMethod root.
+
+##### 1. The 25 files that name the removed types
+
+The grep `VectorType|HasFlatRepr|FloatArray|Float64Vector` has 25 files with 70 `VectorType`, 23
+`HasFlatRepr`, 10 `FloatArray` and 6 `Float64Vector` words; `Interact.lean` names only
+`HasDefaultFlatRepr` (60 occurrences of that class in all) and is added below as the 26th.
+`FMMImpl` is generic in the storage: every signature has the same four binders, so almost all of the
+uses are one pattern.
+
+(A) **The binder pattern (R1, C1, C5, C6, C7).** `{Cs : ℕ → Type} [HasDefaultFlatRepr C Cs]
+[VectorType Cs C] [TensorRingOps Cs C] [Inhabited C]` (and the same with `Rs`, `Vs`/`K`/`nV`,
+`Ps`/`K`/`nP`: `[VectorType Vs K] [HasFlatRepr V Vs nV]`). 51 binders `X : ℕ → Type` in 21 files; 50
+`[VectorType …]` binders in the same files. After the switch `Cs : Type` and the class is
+`ArrayType`: `{Cs : Type} [ArrayType Cs C] [HasDefaultFlatRepr C Cs] [TensorRingOps Cs C]`
+(`TensorRingOps`/`TensorType` need `[ArrayType Ks K] [HasDefaultFlatRepr K Ks]`, which the binder
+list already has, in this order), `{Vs : Type} [ArrayType Vs K] [HasFlatRepr V Vs nV]`. `[Inhabited C]`
+stays (it is used for `Array.getD default`, not for storage). Mechanical: `sed` of `ℕ → Type` →
+`Type` and `VectorType` → `ArrayType` on the binder lines. `[HasFlatRepr R Rs 1]`, `[HasFlatRepr V Rs 3]`
+(`Potentials.lean`, `RealField3D.lean`) keep their meaning: the scalar instance is generic over
+`ArrayType`. The files and lines:
+
+| File | Lines |
+|---|---|
+| `FastMultipoleMethod/Basic.lean` | 45 (`[VectorType Rs R] [TensorRingOps Rs R] [TensorType Rs]`, `{Rs : ℕ → Type}` at 44) |
+| `FastMultipoleMethod/Potentials.lean` | 40-42, 61-65, 80-84 (three theorems/defs) |
+| `FastMultipoleMethod/Impl/Flat/Laplace2D.lean` | 31-32, 37 (`structure Sources` binders) |
+| `FastMultipoleMethod/Impl/Flat/Laplace3D.lean` | 35-39, 47-48 (`structure Sources`) |
+| `FastMultipoleMethod/Impl/Flat/RealField.lean`, `RealField3D.lean` | 21-24; 24-29 |
+| `FastMultipoleMethod/Impl/Flat/Tree.lean` | 75-76, 168-169 |
+| `FastMultipoleMethod/Impl/Laplace2D/Ops.lean` | 28-29 |
+| `FastMultipoleMethod/Impl/Laplace3D/Ops.lean` | 31-32, 708-709 (`M2LFactors`), 727-728 (`M2LCache`), 733-734, 1004-1005 |
+| `FastMultipoleMethod/Spec/Flat/Evaluation.lean` | 58, 114 |
+| `FastMultipoleMethod/Spec/Flat/EvaluationWrites.lean` | 97 |
+| `FastMultipoleMethod/Spec/Flat/M2LBatchRefinement.lean` | 205, 456 |
+| `FastMultipoleMethod/Spec/Flat/TreeBuild.lean`, `TreeCoverage.lean`, `TreeShape.lean`, `Upward.lean` | 43-44; 55, 218; 203, 537-538; 15 |
+| `FMMImplTests/Laplace3DFMM.lean`, `Laplace3DOps.lean`, `Laplace3DStyles.lean`, `Main.lean` | 359-363; 787-788, 1066-1067; 48-49, 516-517, 761-762; 499-500 |
+
+(B) **`FastMultipoleMethod/Impl/VecOf.lean` (21 `VectorType`, 4 `HasFlatRepr`, 5 `Float64Vector`, 1
+`FloatArray`): the local `VecOf` and the hand-written storage of `Float3`.** Breaks: (i)
+`Float3.replicateData : Float64Vector (n * 3)` built from `Array.ofFn` and `FloatArray.size` (R3);
+(ii) `instHasDefaultFlatReprFloat3 : HasDefaultFlatRepr Float3 Float64Vector` (R3, C7); (iii)
+`instHasFlatReprFloat3 : HasFlatRepr Float3 Float64Vector 3` with the fields `get`/`set`/`push` on
+`VectorType.get/set/push`, `getComp_get_eq_vector_get`, `vector_get_set_eq/ne`,
+`vector_get_push_lt/eq`, `toTensor`, `get_toTensor_eq_getComp`, `replicate`, `get_replicate` (R1,
+R10, C1); (iv) the `VecOf` section binders `{Rs : Nat → Type} [VectorType Rs K] [Inhabited K] [TensorType Rs]`
+(R1, C5); (v) `ofCoords`/`toCoords` with `Nat.mul_one dim ▸ x.data` (C2, C8).
+   Replacement (recommended, **route A**: keep `Float3` as three scalars over the scalar storage):
+   1. `instHasDefaultFlatReprFloat3 : HasDefaultFlatRepr Float3 (Buffer Float)` (the same default
+      as `Float`, so `Float3^[n]` and `(Float^[3])^[n]` share one packed `Buffer Float`).
+   2. `instHasFlatReprFloat3 {Ks : Type} [ArrayType Ks Float] : HasFlatRepr Float3 Ks 3`
+      (generic in the storage, which the old one could not be). Field by field: `get` with
+      `ArrayType.get ks off _` (the bound is now `off + 3 ≤ ArrayType.size ks`); `getComp_get_eq_array_get`
+      (no `n`); `set` as three `ArrayType.set`s plus the new `size_set` (`by intros; simp`);
+      `array_get_set_eq`/`array_get_set_ne` as the old proofs with `ArrayType.get_set_ne`; `push` as
+      three `ArrayType.push`es plus `size_push`; `array_get_push_lt/eq`; **delete** `toTensor`,
+      `get_toTensor_eq_getComp` (R10); `replicate n p := ArrayType.ofFnBlocks n 3 (fun _ => p)
+      (fun q j => q.comp j)` with `size_replicate`, `array_get_replicate`; **new** field `ofFn n f :=
+      ArrayType.ofFnBlocks n 3 f (fun q j => q.comp j)` with `size_ofFn`, `array_get_ofFn` (the
+      pattern of NumLean's `prodOfFn`, `Interfaces/HasFlatRepr/Prod.lean`). `Float3.replicateData`
+      and its `FloatArray.size` simp go away (the blocks are written without a fill, C2).
+   3. `VecOf` variables: `{Rs : Type} [ArrayType Rs K] [HasDefaultFlatRepr R Rs] [HasFlatRepr R Rs 1]
+      [HasDefaultFlatRepr V Rs] [HasFlatRepr V Rs dim]`; drop `[Inhabited K] [TensorType Rs]` (not needed
+      by the two conversions).
+   4. `ofCoords x := ⟨x.data, by rw [x.size_data, Nat.mul_one]⟩` and `toCoords v := ⟨v.data, by rw
+      [v.size_data, Nat.mul_one]⟩` (or `Tensor.ofFlat`/`flat` composed with `Tensor.reindex` if a lemma
+      is wanted). **Zero-copy is kept and is simpler**: the result holds the same `data` object (a
+      `Buffer Float`, a `ByteArray` at run time), and the size cast `▸` (erased before) is a proof
+      field now. The check `Laplace3D.noCopyCheck` (`FMMImplTests/Laplace3D.lean:98-108`) compares
+      `bufferAddr x.data` with `bufferAddr v.data`: it stays valid and must be re-run.
+
+   **Route B (the product layout, optional, closes more of GAP A6 but is not a port):** `ByteRepr
+   Float3 24` with `align := 8`, `read`/`write`/`uread`/`uwrite` delegating to the product instance of
+   `Float × Float × Float` (offsets `0, 8, 16`; the laws transport by `read_write` etc.), and
+   `HasDefaultFlatRepr Float3 (Buffer Float3)`. Then `Float3^[n]` is a `Buffer Float3` (24 bytes per
+   point, the same bytes as route A), the hand-written `HasFlatRepr` disappears (the scalar instance
+   `HasFlatRepr Float3 (Buffer Float3) 1` applies), and element reads are one fast path
+   (`uget`/`uread`). Cost: `ofCoords`/`toCoords` relate `(Float^[3])^[n]` over `Buffer Float` and
+   `V^[n]` over `Buffer Float3`, two different storages, so their generic type
+   `[HasDefaultFlatRepr V Rs]` no longer holds, and a zero-copy retag needs `Buffer.unsafeToByteArray`
+   with `Buffer.ofByteArray` (the `unsafe` views of the README), not a plain function. That is a
+   design change of `VecOf`, to be decided by the project, not by the port. The `ByteRepr` delegation
+   must also be checked in the generated C (rule 11.3: no pair allocated per read).
+
+(C) **`FastMultipoleMethod/Impl/Real.lean:11, 31-38` (R9, C1, C7).** `HasDefaultFlatRepr
+(EuclideanSpace ℝ (Fin 3)) (Vector ℝ)`, `HasFlatRepr (EuclideanSpace ℝ (Fin 3)) (Vector ℝ) 3`,
+`inferInstanceAs (HasFlatRepr (ℝ × ℝ × ℝ) (Vector ℝ) (1 + (1 + 1)))` and
+`HasFlatRepr.ofEquiv (Vector ℝ) …`: `Vector ℝ` → `Array ℝ` (four places and the docstring at 11,
+`Vector ℂ` → `Array ℂ`). `HasFlatRepr.ofEquiv` and the product instance exist over `ArrayType`
+(`Interfaces/HasFlatRepr/Equiv.lean`, `Prod.lean`); expected to go through unchanged.
+
+(D) **`FastMultipoleMethod/Spec/Flat/Interact.lean:374`** `let _ : HasDefaultFlatRepr C (Vector C) :=
+{}`: `Vector C` → `Array C` (R9, C7); `Array C` is an `ArrayType` for every `C`, so the local
+instance is valid as before.
+
+(E) **`FloatArray` in benchmark and test code: no break.** `FMMImplTests/Bench.lean` (6: `loopF`,
+`FloatArray.mk` baselines of a pair loop) and `FMMImplTests/Laplace3DTime.lean:285-286` (3: an output
+accumulator) use core's `FloatArray` as a plain array; NumLean removed only its own storage on it
+(R3), not the core type. `FMMImplTests/ImplementationChecks.lean:60` mentions `Float64Vector (n * 3)`
+in a docstring: update the text to `Buffer Float`.
+
+##### 2. Indirect breakage
+
+1. **`(Cs := Vector ℂ)` named arguments (R9, C7): 153 occurrences in 14 files**, not named by the grep
+   above: `Spec/Flat/DownwardRefinement.lean` (30), `Spec/Laplace2D/KernelSpec.lean` (33),
+   `Spec/Laplace2D/OpsSpec.lean` (28), `Spec/Flat/Laplace2D/EvaluationRefinement.lean` (15),
+   `Spec/Flat/M2LBatchRefinement.lean` (15), `Spec/Flat/TreeGeometry.lean` (8),
+   `Spec/Flat/UpwardRefinement.lean` (7), `Spec/Laplace2D/FlatField.lean` (4),
+   `Spec/Flat/Laplace2D/ErrorBound.lean` (3), `Spec/Flat/NearRefinement.lean` (3),
+   `Spec/Laplace2D/Method.lean` (3), `Spec/Flat/Downward.lean` (1), `Spec/Flat/KernelSpec.lean` (1),
+   `FMMImplTests/PublicContractChecks.lean` (2). `Vector ℂ` is no `ArrayType`: replace by
+   `(Cs := Array ℂ)` (the spec storage of `ℂ`; `HasDefaultFlatRepr ℂ (Array ℂ)`, `TensorRingOps`,
+   `LawfulTensorRingOps` at `Array ℂ` exist). Mechanical `sed`. One more named argument:
+   `(As := Float64Vector)` in `VecOf.lean:120`, deleted with `toTensor`.
+2. **`.data.data.size` on tensors (C2, R3), tests only:** `FMMImplTests/Laplace3D.lean:102, 399`,
+   `FMMImplTests/Laplace3DFMM.lean:465` (twice): `x.data.data.size` reads the `FloatArray` inside
+   `Float64Vector`. Replacement: `ArrayType.size x.data` (number of `Float`s, the same number). The
+   `bufferAddr v.data` calls (`ptrAddrUnsafe`, `Laplace3D.lean:35-38, 79-103`) apply to a `Buffer`
+   now, which is the `ByteArray` object: unchanged.
+3. **Ruled out by grep:** `Tensor.mk`/anonymous constructors and `{ data := … }` (the only `.data` uses
+   are the ones above and `VecOf`); direct `TensorRingOps.*`/`TensorType.*`/`copyGather`/`copySlice`
+   calls (none: the kernels are reached through `Tensor` operators); `RealModelOps` (not used);
+   `Float64`/`Complex64Vector`/`Float32Vector`/`ByteVector` names (none); NumLean `Native` or
+   `numlean_*` C symbols (none, see §3); `h ▸` casts on storage (only `VecOf` and Nat-bound casts
+   `hnW ▸ h` in `Impl/Laplace3D/Ops.lean:454-457, 550-551`, which are on indices and unaffected).
+4. **Tensor API proofs that unfold NumLean definitions:** `Spec/Flat/KernelSpec.lean:174, 182`
+   `simp [asMatrix, Tensor.reindex, Tensor.getElem_eq_get, Tensor.get, Tensor.offset, …]` unfolds
+   `Tensor.reindex`, whose body changed (no `matching_size ▸`, C8), and `Tensor.get`/`offset` (same
+   definitions). Expected to still close (the new definition is simpler), but this is the one place
+   to check first. `Tensor.setElem_eq_set`, `Tensor.getElem_set_eq/ne`, `Tensor.getElem_eq_get`
+   (`KernelSpec.lean:47-61`, `Spec/Laplace2D/KernelSpec.lean`) are kept (U2).
+5. **`[Inhabited …]` (C3):** the `[Inhabited C] [Inhabited R] [Inhabited P]` binders and the local
+   `instInhabitedComplex64` (`Impl/ComplexOf.lean:28`, `Bench.lean:4`) were partly there for
+   `Tensor.ofFn`/`gather`; they are now unnecessary for storage but still serve `Array.getD default`
+   (`S.nodes.getD j default`, `Inhabited Node`), so they stay.
+6. **Run-time story (not verified):** performance and in-place behaviour were measured on
+   `Float64Vector`/`Complex64Vector` (`PERFORMANCE.md`, e.g. line 188 "`Tensor Complex64` access as fast
+   as `FloatArray`", the A/B tests `p2pAB` in `FMMImplTests/Main.lean`, `fmmbench`). After the switch
+   `Tensor Float`/`Float3`/`Complex64` access is `ArrayType.uget`/`get` on a `Buffer` (inline `memcpy`
+   at a computed offset); NumLean's own benchmarks show no row more than 5% slower, but the FMM was not
+   measured. Needs `lake build fmmtest fmmbench` and a run of `fmmtest` (`noCopyCheck`, the in-place
+   checks of `Laplace3DOps`/`Laplace3DStyles`) and `fmmbench` (P2P at 6.4 ns per pair, 2D FMM 4 s at
+   10⁶ points); `PLAN.md:293` and `PERFORMANCE.md` mention `FloatArray`/"packed `Complex64` vectors"
+   and need a wording update.
+
+##### 3. Build setup and C use
+
+`lakefile.toml`: `moreLinkArgs = ["-L../NumLean/.lake/build/lib", "-lNumLeanNative",
+"-Wl,-rpath,/home/tskrivan/Documents/NumLean/.lake/build/lib"]` for `fmmtest`, `fmmbench`, `fmmcmp`. On
+this branch `libNumLeanNative` is still built (target `libNumLeanNative` of the NumLean lakefile, from
+`c/complex64_tensor_ops.c` and `c/scalar_arrays.c`) and installs under `.lake/build/lib` as before: no
+change needed. No Lean source of the project refers to a `numlean_*`/`lean_*` symbol or to
+`Complex64Vector.Native` (the native `dot`/`gemv`/`gemm` are reached through `TensorRingOps`, instance
+`instTensorRingOpsBufferComplex64`), so the symbols that changed (R13, C10: `Complex64.Native` on
+`ByteArray`) are invisible to the project. Removed C (R13) was never linked by name. The NumLean
+`lean_lib`s with `precompileModules` that are new (`NumLean.Data.ByteRepr.Native`,
+`NumLean.Data.Scalars.FastLiterals`) need nothing in the project's lakefile; the `@[extern c inline]`
+accessors are compiled into the project's own C. NumLean must be rebuilt from this branch (the project
+reads `../NumLean` from the working tree).
+
+##### 4. `NUMLEAN_GAPS.md` (not edited): items the switch affects
+
+| Item | Status in the file | Effect of the switch |
+|---|---|---|
+| P3 native Complex64 dot/GEMV/GEMM ("FIXED upstream in `ad1570b`") | refers to `Complex64Vector`, `Impl/TensorAlgebra.lean` | the kernels are now `NumLean.Complex64.Native.dot/gemv/gemm` on `ByteArray` (C10), reached through `instTensorRingOpsBufferComplex64` (`Data/Scalars/Complex64/TensorAlgebra.lean`) over `Buffer Complex64`; the FMM calls them only through `TensorRingOps`/`matMul`, so it is unchanged; wording of the row ("not native kernels", "Impl/TensorAlgebra.lean") is out of date, the fix stays |
+| A1 `HasDefaultFlatRepr ℂ (Vector ℂ)` ("FIXED upstream") | `Vector ℂ` | now `HasDefaultFlatRepr ℂ (Array ℂ)` (`Data/Scalars/Real/ComplexModel.lean`, C7); the 153 `(Cs := Vector ℂ)` of §2.1 follow |
+| A2 no `Inhabited Complex64` | open, local instance | unchanged: NumLean has still no `Inhabited Complex64` (only `RawComplex64` derives it); the need shrinks because `Tensor.ofFn`/`gather`/`View.extract` no longer take `[Inhabited]` (C3), but `Array.getD default` still needs it |
+| A3 two-component flat representation of `Complex64` over `FloatVector` | commented out, "no `re`/`im` by `getComp`" | the layout is now explicit and proved: `ByteRepr Complex64 16` (interleaved `re`, `im`, 8-byte aligned, C-layout) and `Buffer Complex64`; there is still no `HasFlatRepr Complex64 (Buffer Float) 2` (a different storage), so `getComp` still gives the element, not `re`/`im`; the FMM does not need it (kernels read `re`/`im` of elements) |
+| A6 vector type per scalar and dimension (`Float3`, `VecOf`) | open, local | `VecOf` is still not in NumLean. The storage half is now expressible natively: `ByteRepr Float3 24` (the product layout `Float × Float × Float`) gives `Buffer Float3`, 24 bytes per point; route A/B of §1(B). The class `VecOf` (component access, `+`, `−`, dot, norms) and the `ofCoords`/`toCoords` zero-copy link remain the project's |
+| P1, P2 | FIXED upstream | unaffected (`ROps` comparisons, product indexing) |
+| A4, A5, D2–D5, D8–D11 | design/API items | unaffected |
+| D1 `NDArray`/`withTensor` | implement | `NDArray` now carries `data : Ks` and `size_data` (C8); the FMM does not use it |
+| D6 native complex `TensorRingOps` | implement | done as P3 |
+| D7 sorting/bucketing | implement (the FMM partitions by hand) | `Tensor.Bucketed` exists (`Data/Tensor/Bucket.lean`, U6, no `[Inhabited]` now); the FMM's `Impl/Flat/Tree.lean` `partition`/`gatherKey` on `ByteArray` keys are its own |
+
+##### 5. Summary
+
+- **Files that break: 37 of 114** by this reading. The union of the greps (the 25 files of the
+  task, the 21 files with a `ℕ → Type` binder, the 14 files with `(Cs := Vector ℂ)`, the 3 test files
+  with `.data.data.size`) is 39 files; `Interact.lean` (`Vector C`) is the 40th; three of them do
+  not break (`Bench.lean`, `Laplace3DTime.lean` use core `FloatArray`; `ImplementationChecks.lean`
+  has only a docstring). The other 74 files compile unchanged by this reading.
+- **Uses:** 51 `ℕ → Type` binders and 70 `VectorType` words (mechanical, 21 files); 153
+  `(Cs := Vector ℂ)` (mechanical, 14 files); `Vector ℝ`/`Vector ℂ`/`Vector C` in `Real.lean` (5) and
+  `Interact.lean` (1); 6 `.data.data.size` in 3 test files; the `VecOf.lean` `Float3` instance (one
+  hand-written instance of 12 fields to port, plus `replicateData`, `ofCoords`, `toCoords`).
+- **Effort:** two `sed` scripts (binders; `Vector ℂ`/`ℝ`) over about 35 files; one hand port of
+  `VecOf.lean` (the `HasFlatRepr Float3` fields, about 100 lines, routine proofs by `simp`); six test
+  lines; then one full build and the runs of `fmmtest` and `fmmbench`. Rough size: half a day, of
+  which the build and the performance runs are most. Route B (`ByteRepr Float3 24`) is an additional
+  design decision, not needed for the port.
+- **Gaps the switch closes or changes:** none is closed outright. P3 and A1 change form (native
+  kernels on `ByteArray`; `Array ℂ`); A3 is answered by the explicit `ByteRepr Complex64 16` layout;
+  A6 is half answered (`ByteRepr` products give a packed `Float3` buffer, `VecOf` is still local);
+  A2 is unchanged; the size casts of `ofCoords`/`toCoords` disappear.
