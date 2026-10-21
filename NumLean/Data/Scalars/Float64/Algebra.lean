@@ -3,7 +3,6 @@ module
 public import NumLean.Interfaces.Algebra.RNorm
 public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.RCLike.Basic
-public import NumLean.Data.Scalars.Float64.Floor
 
 @[expose] public section
 
@@ -121,13 +120,9 @@ instance : ROps Float where
   pow := Float.pow
   log := Float.log
   sqrt := Float.sqrt
-  floor := NumLean.Float.exactFloor
-  ceil := NumLean.Float.exactCeil
-  round := NumLean.Float.exactRound
-  floorInt := NumLean.Float.floorInt
-  cellIndex := NumLean.Float.cellIndex
-  -- `2⁻¹⁰⁷⁴`
-  minSubnormal := Float.ofBits 1
+  floor x := (Float.floor x).toInt64.toInt
+  ceil x := (Float.ceil x).toInt64.toInt
+  round x := (Float.round x).toInt64.toInt
   acos := Float.acos
   asin := Float.asin
   atan := Float.atan
