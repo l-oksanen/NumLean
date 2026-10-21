@@ -44,6 +44,23 @@ theorem sum_map_affine {α : Type*} (l : List α) (c K : ℝ) (f : α → ℝ) :
 variable {α : Type*} {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
+omit [Zero R] in
+/-- A finite loop result has a finite initial value and finite terms (non-finite values propagate
+through `+`). -/
+theorem IsRoundingModel.isFinite_of_isFinite_foldl_add (hR : IsRoundingModel toReal IsFinite u η)
+    (l : List α) (h : α → R) (init : R)
+    (hfin : IsFinite (l.foldl (fun acc a => acc + h a) init)) :
+    IsFinite init ∧ ∀ a ∈ l, IsFinite (h a) := by
+  induction l generalizing init with
+  | nil => exact ⟨hfin, fun _ h => by simp at h⟩
+  | cons a as ih =>
+    obtain ⟨h1, h2⟩ := ih (init + h a) hfin
+    obtain ⟨h3, h4⟩ := hR.isFinite_add h1
+    refine ⟨h3, fun b hb => ?_⟩
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact h4
+    · exact h2 b hb
+
 /-- **Loop summation of approximate terms.** If each computed term `h a` approximates `g a`
 within `ε a`, the loop `acc := 0; acc := acc + h a` approximates `Σ g a` within
 `γ_{N-1} Σ (|g a| + ε a) + Σ ε a` (the first addition `0 + h a₀` is exact). -/

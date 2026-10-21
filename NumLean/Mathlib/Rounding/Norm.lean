@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Complex.Norm
 
 * `euclid_norm_le_of_abs_le`: entrywise bounds give a bound on the Euclidean norm.
 * `cnorm_le`, `abs_add_abs_le_cnorm`: real lemmas on complex moduli.
+* `norm_list_sum_map_le`, `norm_mk_list_sum_le`, `norm_le_mul_list_sum_norm_of_abs_le`: Minkowski over a list sum.
 -/
 
 namespace NumLean.Rounding
@@ -95,5 +96,67 @@ theorem abs_add_abs_le_cnorm (a b c d : ℝ) :
   rw [abs_mul, abs_mul]
   nlinarith [sq_nonneg (|a| * |d| - |b| * |c|), sq_abs a, sq_abs b, sq_abs c, sq_abs d,
     abs_nonneg a, abs_nonneg b, abs_nonneg c, abs_nonneg d]
+
+/-- The real (imaginary) part of a list sum is the list sum of the real (imaginary) parts. -/
+theorem re_list_sum_map {α : Type*} (l : List α) (f : α → ℂ) :
+    (l.map f).sum.re = (l.map fun a => (f a).re).sum := by
+  induction l with
+  | nil => simp
+  | cons a as ih => simp [ih]
+
+theorem im_list_sum_map {α : Type*} (l : List α) (f : α → ℂ) :
+    (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
+  induction l with
+  | nil => simp
+  | cons a as ih => simp [ih]
+
+/-- Triangle inequality for a list sum. -/
+theorem norm_list_sum_map_le {α E : Type*} [SeminormedAddCommGroup E] (l : List α) (f : α → E) :
+    ‖(l.map f).sum‖ ≤ (l.map fun a => ‖f a‖).sum := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+    simp only [List.map_cons, List.sum_cons]
+    exact (norm_add_le _ _).trans (by linarith)
+
+/-- **Minkowski for a list sum**: `‖Σ fₐ + i Σ gₐ‖ ≤ Σ ‖fₐ + i gₐ‖`. -/
+theorem norm_mk_list_sum_le {α : Type*} (l : List α) (f g : α → ℝ) :
+    ‖(⟨(l.map f).sum, (l.map g).sum⟩ : ℂ)‖ ≤ (l.map fun a => ‖(⟨f a, g a⟩ : ℂ)‖).sum := by
+  induction l with
+  | nil => simp [show (⟨0, 0⟩ : ℂ) = 0 from rfl]
+  | cons a as ih =>
+    simp only [List.map_cons, List.sum_cons]
+    have h : (⟨f a + (as.map f).sum, g a + (as.map g).sum⟩ : ℂ)
+        = ⟨f a, g a⟩ + ⟨(as.map f).sum, (as.map g).sum⟩ := by apply Complex.ext <;> simp
+    rw [h]
+    exact (norm_add_le _ _).trans (by linarith)
+
+/-- **Componentwise sum bounds give a norm bound.** If `|e.re| ≤ c Σ |re zₐ|` and
+`|e.im| ≤ c Σ |im zₐ|` with `0 ≤ c`, then `‖e‖ ≤ c Σ ‖zₐ‖`. -/
+theorem norm_le_mul_list_sum_norm_of_abs_le {α : Type*} (e : ℂ) {c : ℝ} (hc : 0 ≤ c)
+    (l : List α) (z : α → ℂ) (hre : |e.re| ≤ c * (l.map fun a => |(z a).re|).sum)
+    (him : |e.im| ≤ c * (l.map fun a => |(z a).im|).sum) :
+    ‖e‖ ≤ c * (l.map fun a => ‖z a‖).sum := by
+  have hs : ∀ g : α → ℝ, 0 ≤ (l.map fun a => |g a|).sum := fun g =>
+    List.sum_nonneg fun x hx => by
+      obtain ⟨a, -, rfl⟩ := List.mem_map.mp hx
+      exact abs_nonneg _
+  have h1 := norm_le_norm_add_norm_of_abs_le e
+    (c * (l.map fun a => |(z a).re|).sum) (c * (l.map fun a => |(z a).im|).sum) 0 0
+    (mul_nonneg hc (hs _)) (mul_nonneg hc (hs _)) le_rfl le_rfl (by simpa using hre)
+    (by simpa using him)
+  have h2 : ‖(⟨c * (l.map fun a => |(z a).re|).sum, c * (l.map fun a => |(z a).im|).sum⟩ : ℂ)‖
+      = c * ‖(⟨(l.map fun a => |(z a).re|).sum, (l.map fun a => |(z a).im|).sum⟩ : ℂ)‖ := by
+    have := norm_mk_mul_abs c hc ⟨(l.map fun a => |(z a).re|).sum, (l.map fun a => |(z a).im|).sum⟩
+    simpa [abs_of_nonneg (hs _)] using this
+  have h3 := norm_mk_list_sum_le l (fun a => |(z a).re|) (fun a => |(z a).im|)
+  have h4 : (l.map fun a => ‖(⟨|(z a).re|, |(z a).im|⟩ : ℂ)‖).sum = (l.map fun a => ‖z a‖).sum := by
+    congr 1
+    refine List.map_congr_left fun a _ => ?_
+    simpa using norm_mk_mul_abs 1 zero_le_one (z a)
+  have h0 : ‖(⟨0, 0⟩ : ℂ)‖ = 0 := by simp [show (⟨0, 0⟩ : ℂ) = 0 from rfl]
+  rw [h0, add_zero, h2] at h1
+  rw [h4] at h3
+  exact h1.trans (mul_le_mul_of_nonneg_left h3 hc)
 
 end NumLean.Rounding
