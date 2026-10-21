@@ -114,7 +114,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
     integer is exact, so the two agree bit for bit, signed zeros included (`ceil (-0.3) = -0`);
     only the `NaN` payload differs, and the model identifies it. `Tests/ExactFloor.lean` pins the
     logical bodies to the C bits in the kernel and compares the compiled path and the model
-    at run time.
+    at run time. A proved replacement (bit manipulation on `toBits` with `@[csimp]`) was measured
+    and rejected by rule 7: it is 1.2–1.9× slower than the C call (plan note, Phase 3 benchmark).
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.

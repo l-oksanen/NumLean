@@ -14,8 +14,8 @@ Inputs: `n` pseudo-random values (xorshift) in a `FloatArray`, in two distributi
 results are accumulated in a `Float` (`Float32`), integer results in an `Int64` (rule 7: a bignum
 accumulator dominates the measurement).
 
-Run with `lake exe floorBenchmark [n] [runs] [order]`; `order` (0 or 1) selects which side runs
-first in the first run. `Benchmarks/floorBenchmark.sh` runs it pinned and gated.
+Run with `lake exe floorBenchmark [n] [runs] [order] [rows]`; `order` (0 or 1) selects which side
+runs first in the first run, `rows = cand` runs only the candidate bit-manipulation rows. `Benchmarks/floorBenchmark.sh` runs it pinned and gated.
 -/
 
 open NumLean
@@ -124,6 +124,52 @@ def makeData (n : Nat) : FloatArray × FloatArray := Id.run do
     ((q ^^^ mask) - mask - c).toInt64.toFloat
   else Float.floor x
 
+/-- Benchmark-only candidate `ceil`, the same branch-free scheme: for `1 ≤ |x| < 2⁵²` the
+carry `c` is `1` for a positive `x` with a nonzero fraction; everything else falls back to C
+`ceil`. Not used by the library. -/
+@[inline] def ceilBitsF (x : Float) : Float :=
+  let b := x.toBits
+  let E := (b >>> 52) &&& 0x7FF
+  if E - 1023 < 52 then
+    let M := (b &&& 0xFFFFFFFFFFFFF) ||| 0x10000000000000
+    let k := 1075 - E
+    let s := b >>> 63
+    let frac := M &&& ((1 <<< k) - 1)
+    let c := (s ^^^ (1 : UInt64)) &&& ((frac ||| (0 - frac)) >>> 63)
+    let q := M >>> k
+    let mask := 0 - s
+    ((q ^^^ mask) - mask + c).toInt64.toFloat
+  else Float.ceil x
+
+/-- Benchmark-only candidate `round` (halves away from zero, the prototype's `roundBits`
+returning a `Float`): for `1/2 ≤ |x| < 2⁵²` the magnitude is `(M + 2^(k-1)) >>> k` with
+`k = 1075 - E ∈ [1, 53]`; everything else falls back to C `round`. Not used by the library. -/
+@[inline] def roundBitsF (x : Float) : Float :=
+  let b := x.toBits
+  let E := (b >>> 52) &&& 0x7FF
+  if E - 1022 < 53 then
+    let M := (b &&& 0xFFFFFFFFFFFFF) ||| 0x10000000000000
+    let k := 1075 - E
+    let q := (M + (1 <<< (k - 1))) >>> k
+    let mask := (0 : UInt64) - (b >>> 63)
+    ((q ^^^ mask) - mask).toInt64.toFloat
+  else Float.round x
+
+/-- Number of inputs (the data and a few tricky values) on which a candidate and the C function
+differ bitwise; the candidate rows are only meaningful when it is `0`. -/
+def candMismatches (xs : FloatArray) (cand ref : Float → Float) : Nat := Id.run do
+  let tricky : List Float := [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 0.49999999999999994,
+    -0.49999999999999994, 1.0, -1.0, 4503599627370495.5, -4503599627370495.5,
+    4503599627370496.0, -4503599627370497.0, 0.3, -0.3, 0.0, -0.0, 1e-310, -1e-310, 1e300,
+    -1e300, 1.0 / 0.0, -1.0 / 0.0, 0.0 / 0.0]
+  let mut bad := 0
+  for x in tricky do
+    if (cand x).toBits != (ref x).toBits then bad := bad + 1
+  for i in [0:xs.size] do
+    let x := xs.get! i
+    if (cand x).toBits != (ref x).toBits then bad := bad + 1
+  return bad
+
 /-! ## Timing -/
 
 def median (a : Array Nat) : Nat :=
@@ -165,6 +211,22 @@ def timePair (name : String) (n runs order : Nat) (base new : Nat → IO Float) 
 /-- Checksum of an `Int64` sum, perturbed by the run token. -/
 def gi (v : Int64) (t : Nat) : Float := v.toInt.toNat.toFloat + t.toFloat * 1e-9
 def gf (v : Float) (t : Nat) : Float := v + t.toFloat * 1e-9
+
+/-- Candidate bit-manipulation `floor`/`ceil`/`round` returning a `Float`, each against the
+`ROps` projection (the C call), after checking that they agree with C bitwise. -/
+def runCand (xs : FloatArray) (runs order : Nat) : IO Unit := do
+  let n := xs.size
+  let get : Nat → Float := fun i => xs.get! i
+  IO.println s!"cand mismatches vs C: floor {candMismatches xs floorBitsF Float.floor} ceil {candMismatches xs ceilBitsF Float.ceil} round {candMismatches xs roundBitsF Float.round}"
+  timePair "cand floorBitsF (base: ROps.floor)" n runs order
+    (fun t => pure (gf (sumFloorG n get) t))
+    (fun t => pure (gf (sumFloat floorBitsF n get) t))
+  timePair "cand ceilBitsF  (base: ROps.ceil) " n runs order
+    (fun t => pure (gf (sumCeilG n get) t))
+    (fun t => pure (gf (sumFloat ceilBitsF n get) t))
+  timePair "cand roundBitsF (base: ROps.round)" n runs order
+    (fun t => pure (gf (sumRoundG n get) t))
+    (fun t => pure (gf (sumFloat roundBitsF n get) t))
 
 def runDist (label : String) (xs : FloatArray) (runs order : Nat) : IO Unit := do
   let n := xs.size
@@ -210,19 +272,24 @@ def runDist (label : String) (xs : FloatArray) (runs order : Nat) : IO Unit := d
   timePair "info cellIndex (vs old floor)" n runs order
     (fun t => pure (gi (sumIntOld oldFloor n get) t))
     (fun t => pure (gf (sumCellIndexG n get).toFloat t))
-  -- candidate: bit-manipulation floor returning a Float, against the new C-floor projection
-  timePair "cand floorBitsF (base: ROps.floor)" n runs order
-    (fun t => pure (gf (sumFloorG n get) t))
-    (fun t => pure (gf (sumFloat floorBitsF n get) t))
+  runCand xs runs order
 
 def run (args : List String) : IO Unit := do
   let n := (args.getD 0 "10000000").toNat!
   let runs := (args.getD 1 "16").toNat!
   let order := (args.getD 2 "0").toNat!
+  let rows := args.getD 3 "all"
   IO.println "floor/ceil/round benchmark: old `(Float.floor x).toInt64.toInt` body vs ROps.floor"
   let (xs, ys) := makeData n
-  runDist "random signs, |x| < 1e6" xs runs order
-  runDist "positive, 1 <= x < 1e6" ys runs order
+  if rows == "cand" then
+    -- only the candidate rows (`lake exe floorBenchmark n runs order cand`)
+    IO.println s!"--- random signs, |x| < 1e6: n = {n}, runs = {runs}, order = {order} (ns/element)"
+    runCand xs runs order
+    IO.println s!"--- positive, 1 <= x < 1e6: n = {n}, runs = {runs}, order = {order} (ns/element)"
+    runCand ys runs order
+  else
+    runDist "random signs, |x| < 1e6" xs runs order
+    runDist "positive, 1 <= x < 1e6" ys runs order
 
 end Benchmarks.FloorBenchmark
 

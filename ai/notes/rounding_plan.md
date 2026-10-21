@@ -434,6 +434,40 @@ is a call of `NumLean.Float.floorInt` per element (model code, then `lean_int64_
 `cellIndex` loop calls `NumLean.Float.cellIndex` and converts its index with `lean_uint64_of_nat`
 (the index is a small `Nat`, a scalar: no allocation).
 
+**Proved bit-level compiled path: measured, not adopted (s15).** Three benchmark-only candidates sit in
+`Benchmarks/FloorBenchmark.lean`: `floorBitsF` (the prototype's branch-free `floorBitsBF`, returning
+`Int64.toFloat q`), `ceilBitsF` (the same scheme with the carry for positive `x`) and `roundBitsF`
+(`(M + 2^(k-1)) >>> k`, the prototype's `roundBits`). Each covers `1 ≤ |x| < 2⁵²` (`round`: `1/2 ≤ |x|`)
+and falls back to C outside that range. In `lake exe floorBenchmark n runs order cand` each candidate is
+timed against the `ROps` projection, which is the C call, and checked bitwise against C on all `2·10⁷`
+inputs and 25 tricky values (ties, `0.49999999999999994`, `±(2⁵² - 1/2)`, `2⁵²`, signed zeros,
+subnormals, `±1e300`, `±∞`, NaN). There were 0 mismatches in every round. The run used
+`Benchmarks/floorBenchmark.sh /tmp/s15bench 8 10000000 10 11 cand`: 8 rounds, `n = 10⁷`, 10 runs per row,
+pinned to CPU 11. The gate never opened within its 10 minutes (other workflows: load 1.6–17), so every
+round ran ungated. Rounds 1 and 4 had CPUs 10/11 busy (97–100 %, wall 135–158 s against 52–60 s) and are
+left out below. Including them changes no ratio by more than 0.01. Columns as in the table above
+(`base` = C call through `ROps`, `new` = candidate):
+
+| row | C min / med | candidate min / med | cand/C (mins; median of ratios; range) |
+|---|---|---|---|
+| `floorBitsF`, random signs | 4.32 / 5.47 | 7.93 / 9.99 | 1.835; 1.828; 1.821–1.845 |
+| `ceilBitsF`, random signs | 4.37 / 5.50 | 8.25 / 10.23 | 1.887; 1.862; 1.857–1.917 |
+| `roundBitsF`, random signs | 7.17 / 7.50 | 8.32 / 8.68 | 1.161; 1.158; 1.148–1.174 |
+| `floorBitsF`, positive | 4.23 / 5.50 | 7.85 / 10.04 | 1.855; 1.828; 1.812–1.956 |
+| `ceilBitsF`, positive | 4.29 / 5.17 | 8.09 / 10.08 | 1.885; 1.867; 1.797–2.044 |
+| `roundBitsF`, positive | 6.05 / 7.44 | 6.88 / 8.60 | 1.136; 1.158; 1.129–1.185 |
+
+All three bit paths are slower than today's body: floor and ceil about 1.85×, round 1.16×. That is
+before the outer ranges, which a proved version would also need in bit code instead of the C
+fallback. Rule 7 therefore rejects them. `NumLean.Float.exactFloor`, `exactCeil` and `exactRound`
+keep their documented trusted `implemented_by` C calls (listed in `NumLean/Interfaces/README.md`).
+No `@[csimp]` proof was written, and no `Float64/FloorBits.lean` exists. The reason is speed, not
+the proof: glibc's `floor`/`ceil` dispatch to SSE4.1 `roundsd`, a single instruction (this machine's
+`libm.so.6` exports them as IFUNCs with `roundsd $0x9`/`$0xa` bodies; `round` is a plain 150-byte function), which no
+integer sequence of 15–20 operations plus `cvtsi2sd` can beat. `round` has no `roundsd` mode for
+ties away from zero, so libm's `round` is itself integer code, and the candidate comes closer.
+`Float32` was not tried, since the same argument applies to `floorf`/`ceilf`/`roundf`.
+
 ## Phase 4: Kernel bounds (`LawfulRoundingTensorRingOps`)
 
 - Law class: componentwise bounds for the `TensorRingOps` kernels, as in the prototype

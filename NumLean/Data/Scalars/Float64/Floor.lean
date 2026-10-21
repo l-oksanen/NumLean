@@ -17,7 +17,8 @@ them with `.binary32`.
   compiled code is C `floor`/`ceil`/`round`. This is trusted run-time code: IEEE `floor`/`ceil`/
   `round` are exact, so the C result is the model's bit for bit, signed zeros included
   (`floor 0.3 = +0`, `ceil (-0.3) = -0`, `round (-0.3) = -0`). NaN payloads are identified by the
-  model.
+  model. The C call stays because a bit-manipulation path on `toBits`, which could be proved equal
+  to the body, is slower (`Benchmarks/FloorBenchmark.lean`, rule 7 of the rounding plan).
 * `NumLean.Float.floorInt`: the exact `⌊x⌋ : Int` without saturation; `0` for NaN and `±∞`. Model
   code, off the hot path.
 * `NumLean.Float.cellIndex`: `⌊x⌋` clamped to `[0, n]`, with a fast path without `Int`.

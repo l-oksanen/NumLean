@@ -1,12 +1,13 @@
 #!/bin/bash
 # Pinned, gated runs of `floorBenchmark` (rule 7 of ai/notes/rounding_plan.md).
-# usage: Benchmarks/floorBenchmark.sh OUTDIR [ROUNDS=8] [N=10000000] [RUNS=16] [CPU=11]
+# usage: Benchmarks/floorBenchmark.sh OUTDIR [ROUNDS=8] [N=10000000] [RUNS=16] [CPU=11] [ROWS=all]
+# (ROWS=cand runs only the candidate bit-manipulation rows.)
 # Each round waits (up to 10 min) until both threads of CPU's core are idle (/proc/stat over 3 s)
 # and the 1-minute load average is below 6, then runs the executable pinned to CPU. The two sides
 # of every pair alternate run by run; the side that starts the first run alternates with the round
 # (`order` = round mod 2), so use an even number of rounds.
 set -u
-out=${1:?output directory}; rounds=${2:-8}; n=${3:-10000000}; runs=${4:-16}; cpu=${5:-11}
+out=${1:?output directory}; rounds=${2:-8}; n=${3:-10000000}; runs=${4:-16}; cpu=${5:-11}; rows=${6:-all}
 exe=.lake/build/bin/floorBenchmark
 core=$(cat /sys/devices/system/cpu/cpu$cpu/topology/thread_siblings_list)   # e.g. 10-11 or 10,11
 cpus=$(echo "$core" | tr ',' '\n' | awk -F- 'NF==2{for(i=$1;i<=$2;i++)print i;next}{print}')
@@ -32,6 +33,6 @@ for ((r=0; r<rounds; r++)); do
   done
   echo "round $r order $((r%2)) gate: load=$load$state" | tee "$out/round$r.state"
   /usr/bin/time -f "wall %e user %U sys %S" -o "$out/round$r.time" \
-    env LD_LIBRARY_PATH=.lake/build/lib taskset -c $cpu $exe $n $runs $((r%2)) > "$out/round$r.txt"
+    env LD_LIBRARY_PATH=.lake/build/lib taskset -c $cpu $exe $n $runs $((r%2)) $rows > "$out/round$r.txt"
   echo "load after: $(cut -d' ' -f1-3 /proc/loadavg)  $(cat $out/round$r.time)" | tee -a "$out/round$r.state"
 done
