@@ -1752,3 +1752,8 @@ kernels that keep size and layout). The reinterpreting views are `Buffer.unsafeT
 `Bytes.unshareUninit`, `Bytes.unboxIndex` and `Bytes.ltSizeDiv`; code that passes
 `unsafeToByteArray` to C states that the kernel only computes on the decoded values, so the NaN
 payload caveat does not reach the logic.
+
+**README.** `NumLean/Interfaces/README.md` has a `## Storage` section: the layers (`ByteRepr`,
+`Buffer` as a quotient, `ArrayType` with `uget`/`uset`, `HasFlatRepr`, `Tensor`, the algebra
+classes), the inline-extern fast paths and how to check one, the alignment policy, no transitional
+code, the float bits and the audit, and the list of `unsafe` views with their files.
