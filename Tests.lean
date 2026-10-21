@@ -14,6 +14,7 @@ public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
+public import Tests.ExactFloor
 public import Tests.Float32BufferEval
 public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures

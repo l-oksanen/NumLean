@@ -66,11 +66,13 @@ public import NumLean.Data.Scalars.Float32
 public import NumLean.Data.Scalars.Float32.Algebra
 public import NumLean.Data.Scalars.Float32.Basic
 public import NumLean.Data.Scalars.Float32.Bits
+public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float32.HasFlatRepr
 public import NumLean.Data.Scalars.Float64
 public import NumLean.Data.Scalars.Float64.Algebra
 public import NumLean.Data.Scalars.Float64.Basic
 public import NumLean.Data.Scalars.Float64.Bits
+public import NumLean.Data.Scalars.Float64.Floor
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
 public import NumLean.Data.Scalars.Float64.RealModel
 public import NumLean.Data.Scalars.IEEE

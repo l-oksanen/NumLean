@@ -107,6 +107,14 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/Tensor/HasFlatRepr.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`,
     `NumLean/Data/Scalars/Complex64/Impl/TensorAlgebra.lean` and
     `NumLean/Data/Scalars/Complex32/RealAction.lean`.
+  - `Float.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and the
+    `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
+    (`Float.Model.UnpackedFloat.floorToIntegral` & co.), the compiled code is C
+    `floor`/`ceil`/`round` (`floorf`/`ceilf`/`roundf`) through `implemented_by`. IEEE rounding to an
+    integer is exact, so the two agree bit for bit, signed zeros included (`ceil (-0.3) = -0`);
+    only the `NaN` payload differs, and the model identifies it. `Tests/ExactFloor.lean` pins the
+    logical bodies to the C bits in the kernel and compares the compiled path and the model
+    at run time.
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
