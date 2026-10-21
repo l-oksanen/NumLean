@@ -49,7 +49,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `Tensor`. Every `ArrayType` gets generic low-priority instances
     (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
     (`NumLean/Data/Scalars/Complex64/`). Lawful instances exist only at `Array` storage
-    (`ArrayType.instLawfulTensorRingOpsArray`); NumLean proves nothing about floating-point
+    (`instLawfulTensorRingOpsArray`); NumLean proves nothing about floating-point
     arithmetic.
 
 ### Run-time fast paths
