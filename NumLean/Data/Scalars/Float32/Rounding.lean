@@ -2,6 +2,8 @@ module
 
 public import NumLean.Data.Scalars.IEEE
 public import NumLean.Data.Scalars.Float32.Algebra
+public import Mathlib.Analysis.Real.Pi.Bounds
+public import Mathlib.Tactic.IntervalCases
 public import NumLean.Interfaces.Rounding
 
 @[expose] public section
@@ -362,5 +364,166 @@ theorem min_exact {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFin
     exact (min_eq_left (not_lt.mp (fun h' => h ((lt_iff_toReal_lt hb ha).mpr h')))).symm
 
 end ExactOperations
+
+/-! ## Decimal literals and `π` -/
+
+section Literals
+
+private theorem eta_aux (a b : ℝ) (ha : 0 < a) (hb : 0 < b) (h : 4 * b ≤ a) :
+    2 * a⁻¹ ≤ b⁻¹ / 2 := by
+  rw [show 2 * a⁻¹ = 2 / a by ring, show b⁻¹ / 2 = 1 / (2 * b) by field_simp,
+    div_le_div_iff₀ ha (by positivity)]
+  linarith
+
+private theorem pow10_bound (k n : ℕ) (h : k + 2 ≤ n) : (4 : ℝ) * 2 ^ k ≤ 10 ^ n := by
+  rw [show (4 : ℝ) = 2 ^ 2 by norm_num, ← pow_add]
+  exact le_trans (pow_le_pow_left₀ (by norm_num) (by norm_num) _)
+    (pow_le_pow_right₀ (by norm_num) (by omega))
+
+private theorem pow10_of_unpack {x : Float32} {M : ℕ} {E : ℤ} {hM : 0 < M} {e : ℕ}
+    (hx : x.toModel.unpack = .finite .positive M E hM) (hv : (M : ℝ) * 2 ^ E = 10 ^ e) :
+    ROps.isFinite x = true ∧ toReal x = 10 ^ e := by
+  rw [isFinite_eq, toReal_def, hx]
+  exact ⟨rfl, by simpa [UnpackedFloat.toReal, Sign.toReal] using hv⟩
+
+/-- The table of exact powers of ten used by `Float32.ofScientific`. -/
+private theorem pow10 (e : ℕ) (h : e ≤ 10) (h' : e < Float32.exactlyRepresentablePowersOfTen.size) :
+    ROps.isFinite (Float32.exactlyRepresentablePowersOfTen[e]'h') = true ∧
+      toReal (Float32.exactlyRepresentablePowersOfTen[e]'h') = 10 ^ e := by
+  interval_cases e
+  · exact pow10_of_unpack (M := 8388608) (E := -23) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 10485760) (E := -20) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 13107200) (E := -17) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 16384000) (E := -14) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 10240000) (E := -10) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 12800000) (E := -7) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 16000000) (E := -4) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 10000000) (E := 0) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 12500000) (E := 3) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 15625000) (E := 6) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+  · exact pow10_of_unpack (M := 9765625) (E := 10) (hM := by norm_num)
+      (by simp only [Float32.exactlyRepresentablePowersOfTen, List.getElem_toArray,
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+
+/-- `n` converts exactly for `n < 2^24`. -/
+private theorem ofNat_small (n : ℕ) (hn : n < 2 ^ 24) :
+    ROps.isFinite n.toUInt64.toFloat32 = true ∧ toReal n.toUInt64.toFloat32 = n := by
+  have hn' : n.toUInt64.toNat = n := by
+    simp only [Nat.toUInt64]; exact Nat.mod_eq_of_lt (by omega)
+  have hlog : n.log2 + 1 ≤ Format.binary32.mantissaBits := by
+    rcases Nat.eq_zero_or_pos n with h | h
+    · subst h; simp [Format.mantissaBits]
+    · have := (Nat.log2_lt h.ne').mpr (show n < 2 ^ 24 from hn)
+      simp only [Format.mantissaBits]; omega
+  have hc := ofNat_isCanonical (spec := .binary32) n
+  have hv := ofNat_exact (spec := .binary32) n hlog
+  have hfin := isFinite_ofNat (spec := .binary32) n
+  rw [isFinite_eq, toReal_def]
+  change (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
+    (UnpackedFloat.ofNat .binary32 n.toUInt64.toNat))).isFinite = true ∧
+    UnpackedFloat.toReal (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
+      (UnpackedFloat.ofNat .binary32 n.toUInt64.toNat))) = _
+  rw [hn']
+  generalize hx : UnpackedFloat.ofNat .binary32 n = x at hc hv hfin ⊢
+  cases x with
+  | infinity s => simp [UnpackedFloat.isFinite] at hfin
+  | notANumber => simp [UnpackedFloat.isFinite] at hfin
+  | zero s => exact ⟨by rw [unpack_pack_zero]; rfl, by rw [unpack_pack_zero]; exact hv⟩
+  | finite s m e hm =>
+    have hu := unpack_pack_finite_of_lt hc 24 ?_
+      (by norm_num [Format.exponentBias, Format.mantissaBits])
+    · rw [hu]; exact ⟨rfl, hv⟩
+    · have : Sign.toReal s * m * 2 ^ e = (n : ℝ) := hv
+      have hpos : (0 : ℝ) < m * 2 ^ e := by positivity
+      have hs : Sign.toReal s = 1 := by
+        cases s
+        · simp [Sign.toReal] at this; nlinarith [(by positivity : (0 : ℝ) ≤ n)]
+        · rfl
+      rw [hs, one_mul] at this
+      rw [this]; exact_mod_cast (show n < 2 ^ 24 from hn)
+
+theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
+    (h : ROps.isFinite (OfScientific.ofScientific m s e : Float32) = true) :
+    |toReal (OfScientific.ofScientific m s e : Float32) - scientificValue m s e| ≤
+      unitRoundoff Float32 * |scientificValue m s e| + underflowBound Float32 := by
+  change ROps.isFinite (Float32.ofScientific m s e) = true at h
+  change |toReal (Float32.ofScientific m s e) - scientificValue m s e| ≤ _
+  unfold Float32.ofScientific at h ⊢
+  by_cases hfast : m < 2 ^ 23 ∧ e ≤ 10
+  · simp only [hfast, and_self, ↓reduceDIte] at h ⊢
+    obtain ⟨hxf, hxv⟩ := ofNat_small m (lt_of_lt_of_le hfast.1 (by norm_num))
+    obtain ⟨hyf, hyv⟩ := pow10 e hfast.2 (by
+      simp [Float32.exactlyRepresentablePowersOfTen]; omega)
+    cases s
+    · simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
+      have := mul_error_le h
+      rwa [hxv, hyv, show (m : ℝ) * 10 ^ e = scientificValue m false e by
+        simp [scientificValue]] at this
+    · simp only [↓reduceIte] at h ⊢
+      have := div_error_le hxf hyf h
+      rwa [hxv, hyv, show (m : ℝ) / 10 ^ e = scientificValue m true e by
+        simp [scientificValue, zpow_neg, div_eq_mul_inv]] at this
+  · simp only [hfast, ↓reduceDIte] at h ⊢
+    rw [isFinite_eq] at h
+    change (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
+      (UnpackedFloat.ofScientific .binary32 m _))).isFinite = true at h
+    have hc := ofScientific_isCanonical (spec := .binary32) m
+      (if s = true then Int.negOfNat e else Int.ofNat e)
+    have e' := unpack_pack_of_isFinite hc h
+    rw [e'] at h
+    have hη : 2 * (10 : ℝ) ^ (-((2 ^ Format.binary32.exponentBits : ℕ) + 1 : ℤ)) ≤
+        (2 : ℝ) ^ Format.binary32.minExponent / 2 := by
+      have h : (4 : ℝ) * 2 ^ 149 ≤ 10 ^ 257 := pow10_bound 149 257 (by norm_num)
+      have := eta_aux _ _ (by positivity) (by positivity) h
+      convert this using 1 <;> norm_num [Format.minExponent, Format.mantissaBits, zpow_neg]
+    have := toReal_ofScientific_error_le (spec := .binary32) m
+      (if s = true then Int.negOfNat e else Int.ofNat e) hη h
+    have hsv : (m : ℝ) * 10 ^ (if s = true then Int.negOfNat e else Int.ofNat e) =
+        scientificValue m s e := by
+      cases s <;> simp [scientificValue, Int.negOfNat_eq]
+    rw [hsv] at this
+    rw [unitRoundoff_eq, underflowBound_eq, toReal_def]
+    change |UnpackedFloat.toReal (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
+      (UnpackedFloat.ofScientific .binary32 m _))) - _| ≤ _
+    rw [e']
+    exact this
+
+private theorem unpack_pi :
+    (ROps.pi : Float32).toModel.unpack = .finite .positive 13176795 (-22) (by norm_num) :=
+  rfl
+
+theorem isFinite_pi : ROps.isFinite (ROps.pi : Float32) = true := by
+  rw [isFinite_eq, unpack_pi]
+  rfl
+
+theorem pi_error_le : |toReal (ROps.pi : Float32) - Real.pi| ≤ unitRoundoff Float32 * Real.pi := by
+  rw [unitRoundoff_eq_two_zpow, toReal_def, unpack_pi]
+  have h1 := Real.pi_gt_d20
+  have h2 := Real.pi_lt_d20
+  simp only [UnpackedFloat.toReal, Sign.toReal, one_mul]
+  rw [abs_le]
+  constructor <;> norm_num <;> nlinarith
+
+end Literals
 
 end NumLean.Float32
