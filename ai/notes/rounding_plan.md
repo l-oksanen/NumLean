@@ -349,6 +349,91 @@ Workflow-step-build: changed
 Exit criterion: library, tests and benchmarks build; laws proved for all five scalar types;
 `floor` benchmark recorded; no `sorry`/axioms.
 
+### Phase 3 benchmark: `floor`/`ceil`/`round` (rule 7)
+
+`Benchmarks/FloorBenchmark.lean` (`lake exe floorBenchmark [n] [runs] [order]`; runner
+`Benchmarks/floorBenchmark.sh`). Inputs: `n = 10⁷` xorshift values in a `FloatArray`, two
+distributions (random signs with `|x| < 1e6`; positive `1 ≤ x < 1e6`). Today's bodies are rebuilt in
+the benchmark (`(Float.floor x).toInt64.toInt`, `Float32`: `.toInt32.toInt`, `@[inline]`) and
+accumulated as `Int64`; the new `ROps.floor`/`ceil`/`round` are called from generic `[ROps R]` loops
+(`@[specialize]`, `R := Float`/`Float32`) and accumulated in a `Float`/`Float32`. Both sides of a
+pair run alternately run by run (`timePair`).
+
+**Machine and protocol.** i7-1280P, pinned `taskset -c 11` (odd thread of the P-core 10/11), 8 rounds
+of 10 runs per row, the side that starts the first run alternating with the round (even
+rounds `base` first). Before every round the script waited until CPUs 10 and 11 were idle (0–3 % over
+3 s) and the 1-minute load was below 6: load 1.8–2.6 at the start of each round (4.85 after the
+last), wall time ≈ user time (83–96 s per round, so no contention), no suspend in the journal.
+Min = minimum over rounds of the per-run minimum, med = median over rounds of the per-run median;
+the ratio columns are `new/old`: ratio of the minima, and median over rounds of the ratio of the
+medians (paired, so it is robust to the clock moving 1.6–3.6 GHz); range = smallest and largest
+round ratio. ns per element.
+
+| row (old = today's body, new = `ROps` projection) | old min / med | new min / med | new/old (mins; median of ratios; range) |
+|---|---|---|---|
+| `floor` Float, random signs | 9.99 / 10.73 | 4.87 / 5.19 | 0.487; 0.492; 0.478–0.500 |
+| `ceil` Float | 10.01 / 10.74 | 4.85 / 5.23 | 0.485; 0.490; 0.475–0.497 |
+| `round` Float | 14.12 / 15.40 | 6.72 / 7.31 | 0.476; 0.476; 0.462–0.481 |
+| `floor` Float32 | 8.17 / 8.71 | 4.80 / 5.12 | 0.587; 0.589; 0.571–0.599 |
+| `ceil` Float32 | 8.16 / 8.76 | 4.78 / 5.27 | 0.586; 0.587; 0.584–0.625 |
+| `round` Float32 | 12.86 / 13.51 | 7.57 / 8.07 | 0.589; 0.588; 0.571–0.609 |
+| integer use `(ROps.floor x).toInt64`, Float | 9.97 / 10.42 | 8.63 / 9.05 | 0.866; 0.873; 0.862–0.892 |
+| integer use `(ROps.floor x).toInt64`, Float32 | 8.34 / 9.28 | 8.85 / 9.93 | 1.062; 1.068; 1.043–1.073 |
+| reference: `Float.floor` direct vs generic `ROps.floor` | 4.90 / 5.48 | 4.93 / 5.46 | 1.005; 1.007; 0.992–1.023 |
+| info: `ROps.floorInt` (n/100 elements) vs old `floor` | 9.63 / 11.13 | 2441 / 2753 | 253; 247; 239–248 |
+| info: `ROps.cellIndex x 1000000` vs old `floor` | 9.95 / 10.98 | 17.89 / 19.57 | 1.80; 1.79; 1.76–1.85 |
+| candidate bit-manipulation `floorBitsF` vs `ROps.floor` (Float) | 4.91 / 5.43 | 8.93 / 10.06 | 1.82; 1.85; 1.81–1.87 |
+| `floor` Float, positive `1 ≤ x < 1e6` | 10.00 / 10.87 | 4.87 / 5.33 | 0.487; 0.486; 0.483–0.491 |
+| `ceil` Float | 10.00 / 10.97 | 4.89 / 5.33 | 0.489; 0.489; 0.478–0.494 |
+| `round` Float | 14.24 / 15.38 | 6.75 / 7.33 | 0.474; 0.476; 0.466–0.488 |
+| `floor` Float32 | 8.34 / 8.81 | 4.89 / 5.09 | 0.586; 0.583; 0.567–0.590 |
+| `ceil` Float32 | 8.37 / 8.92 | 4.89 / 5.19 | 0.585; 0.589; 0.567–0.596 |
+| `round` Float32 | 12.90 / 14.33 | 7.56 / 8.27 | 0.586; 0.587; 0.572–0.589 |
+| integer use, Float | 10.00 / 11.12 | 8.62 / 9.56 | 0.862; 0.863; 0.850–0.867 |
+| integer use, Float32 | 8.17 / 9.07 | 8.90 / 9.73 | 1.089; 1.067; 1.050–1.121 |
+| reference `Float.floor` direct vs generic | 4.85 / 5.49 | 4.89 / 5.49 | 1.008; 0.996; 0.991–1.004 |
+| info: `floorInt` (n/100) | 9.66 / 11.12 | 1985 / 2245 | 206; 202; 197–208 |
+| info: `cellIndex x 1000000` | 9.79 / 10.74 | 9.94 / 10.78 | 1.016; 1.017; 0.972–1.043 |
+| candidate `floorBitsF` vs `ROps.floor` | 4.72 / 5.09 | 8.68 / 9.37 | 1.84; 1.84; 1.83–1.89 |
+
+(The first twelve rows are the random-sign distribution, the last eleven the positive one.)
+A supplementary run at `n = 10⁶` (the data fits the cache; two gated rounds, the third round was
+interrupted by other builds at load 35 and discarded) gave the same ratios: floor/ceil/round Float
+0.47–0.50, Float32 0.57–0.60, integer use 0.86 and 1.07, generic vs direct 1.00, `cellIndex` 1.79
+(random signs) and 1.02 (positive), candidate 1.84.
+
+**Verdict.** The new `ROps.floor`/`ceil`/`round` at `Float` and `Float32` are about **2× (Float)
+and 1.7× (Float32) faster** than today's bodies when the float result is used (`new/old` 0.47–0.49
+and 0.57–0.60), because the old body converts every element to an `Int` and back
+(`lean_int64_to_int`, `lean_int64_of_int`), the new one is one libm call. Called from generic
+code the projection is the reference: the compiler even emits one shared loop for generic
+`ROps.floor` and for `Float.floor` called directly (ratio 1.00). As an integer, `(ROps.floor x).toInt64`
+is 14 % faster at `Float` (0.86) and **6–7 % slower at `Float32`** (1.06–1.09, about 0.5 ns per
+element): `Float32.toInt64` is `lean_float32_to_int64`, which promotes to `double` and clamps to
+the `Int64` range, while today's body clamps in `Int32` and widens the small `Int`; this is the
+price of dropping the `±2³¹` saturation of `Float32.floor`, and the absolute cost is below the
+cost of the `floorf` call itself. No other regression. Informational: `ROps.floorInt` is model
+code at about 2 µs per element (200–250× today's floor), so it must stay off hot paths (it is
+documented as such); `cellIndex` costs the same as today's floor when the branch `1 ≤ x` is
+predictable (1.02, positive data) and 1.8× when half of the values are below `1` in random order
+(branch mispredictions; today's body is branch free), which is the interpolation case
+(clamped coordinates are mostly in range). The candidate bit-manipulation floor returning a `Float`
+(prototype `floorBitsBF`, adapted) is **1.8× slower** than the C `floor` call (8.7–8.9 vs
+4.7–4.9 ns), so a bit-level compiled path is not worth proving: `ROps.floor` stays the trusted C call
+via `implemented_by` (Phase 3, s1).
+
+**C check** (`.lake/build/ir/Benchmarks/FloorBenchmark.c`). Every specialised loop is
+`lean_float_array_get`, one call, one add and `lean_nat_add` on the counter: the `Float` loops call
+`floor`/`ceil`/`round` on an unboxed `double` and add into an unboxed `double`; the `Float32` loops
+call `floorf`/`ceilf`/`roundf` on a `float` obtained by `lean_float_to_float32` and use
+`lean_float32_add`; the integer-use loops add `lean_float_to_int64`/`lean_float32_to_int64` into a
+`uint64_t`. There is no `lean_alloc*`, `lean_box*` or boxed closure call inside a loop. Today's
+bodies, in contrast, call `lean_int64_to_int` and `lean_int64_of_int` per element (no allocation for
+`|x| < 1e6`, since small `Int`s are scalars, but a conversion and a branch each). `ROps.floorInt`
+is a call of `NumLean.Float.floorInt` per element (model code, then `lean_int64_of_int`), and the
+`cellIndex` loop calls `NumLean.Float.cellIndex` and converts its index with `lean_uint64_of_nat`
+(the index is a small `Nat`, a scalar: no allocation).
+
 ## Phase 4: Kernel bounds (`LawfulRoundingTensorRingOps`)
 
 - Law class: componentwise bounds for the `TensorRingOps` kernels, as in the prototype
