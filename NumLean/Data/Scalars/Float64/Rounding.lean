@@ -215,4 +215,152 @@ theorem sqrt_error_le {a : Float} (h : ROps.isFinite (ROps.sqrt a) = true) :
 
 end StandardModel
 
+/-! ## Exact operations -/
+
+section ExactOperations
+
+theorem unpack_eq (a : Float) :
+    a.toModel.unpack = UnpackedFloat.unpack .binary64 a.toModel.toBits.toBitVec := rfl
+
+theorem unpack_zero : (0 : Float).toModel.unpack = .zero .positive := rfl
+
+theorem toReal_zero : toReal (0 : Float) = 0 := by
+  rw [toReal_def, unpack_zero]
+  rfl
+
+theorem isNaN_eq_false_of_isFinite {a : Float} (h : ROps.isFinite a = true) :
+    a.isNaN = false := by
+  change a.toModel.unpack.isFinite = true at h
+  change a.toModel.unpack.isNaN = false
+  generalize a.toModel.unpack = x at h ⊢
+  cases x <;> simp_all [UnpackedFloat.isFinite, UnpackedFloat.isNaN]
+
+theorem zero_add_exact {a : Float} (h : ROps.isFinite (0 + a) = true) :
+    toReal (0 + a) = toReal a := by
+  rw [isFinite_eq, unpack_add, unpack_zero] at h
+  rw [toReal_def, toReal_def, unpack_add, unpack_zero]
+  have hb := unpack_eq a
+  generalize a.toModel.unpack = x at hb h ⊢
+  cases x with
+  | infinity s => simp [UnpackedFloat.add, unpack_pack_infinity, UnpackedFloat.isFinite] at h
+  | notANumber => simp [UnpackedFloat.add, unpack_pack_nan, UnpackedFloat.isFinite] at h
+  | zero s =>
+    simp only [UnpackedFloat.add]
+    split <;> simp [UnpackedFloat.toReal]
+  | finite s m e hm =>
+    simp only [UnpackedFloat.add]
+    rw [unpack_pack_resign .binary64 _ hb.symm s]
+
+theorem isFinite_neg {a : Float} : ROps.isFinite (-a) = ROps.isFinite a := by
+  rw [isFinite_eq, isFinite_eq, unpack_neg]
+  have hb := unpack_eq a
+  generalize a.toModel.unpack = x at hb ⊢
+  cases x with
+  | infinity s => simp [UnpackedFloat.neg, unpack_pack_infinity, UnpackedFloat.isFinite]
+  | notANumber => simp [UnpackedFloat.neg, unpack_pack_nan, UnpackedFloat.isFinite]
+  | zero s => simp [UnpackedFloat.neg, unpack_pack_zero, UnpackedFloat.isFinite]
+  | finite s m e hm =>
+    simp only [UnpackedFloat.neg]
+    rw [unpack_pack_resign .binary64 _ hb.symm (-s)]
+    rfl
+
+theorem neg_exact {a : Float} (h : ROps.isFinite a = true) : toReal (-a) = -toReal a := by
+  rw [toReal_def, toReal_def, unpack_neg]
+  rw [isFinite_eq] at h
+  have hb := unpack_eq a
+  generalize a.toModel.unpack = x at hb h ⊢
+  cases x with
+  | infinity s => simp [UnpackedFloat.isFinite] at h
+  | notANumber => simp [UnpackedFloat.isFinite] at h
+  | zero s => simp [UnpackedFloat.neg, unpack_pack_zero, UnpackedFloat.toReal]
+  | finite s m e hm =>
+    simp only [UnpackedFloat.neg]
+    rw [unpack_pack_resign .binary64 _ hb.symm (-s)]
+    simp only [UnpackedFloat.toReal, Sign.toReal_neg]
+    ring
+
+theorem isFinite_abs {a : Float} : ROps.isFinite (ROps.abs a) = ROps.isFinite a := by
+  change ROps.isFinite a.abs = _
+  rw [isFinite_eq, isFinite_eq, unpack_abs]
+  have hb := unpack_eq a
+  generalize a.toModel.unpack = x at hb ⊢
+  cases x with
+  | infinity s => simp [UnpackedFloat.abs, unpack_pack_infinity, UnpackedFloat.isFinite]
+  | notANumber => simp [UnpackedFloat.abs, unpack_pack_nan, UnpackedFloat.isFinite]
+  | zero s => simp [UnpackedFloat.abs, unpack_pack_zero, UnpackedFloat.isFinite]
+  | finite s m e hm =>
+    simp only [UnpackedFloat.abs]
+    rw [unpack_pack_resign .binary64 _ hb.symm .positive]
+    rfl
+
+theorem abs_exact {a : Float} (h : ROps.isFinite a = true) :
+    toReal (ROps.abs a) = |toReal a| := by
+  change toReal a.abs = _
+  rw [toReal_def, toReal_def, unpack_abs]
+  rw [isFinite_eq] at h
+  have hb := unpack_eq a
+  generalize a.toModel.unpack = x at hb h ⊢
+  cases x with
+  | infinity s => simp [UnpackedFloat.isFinite] at h
+  | notANumber => simp [UnpackedFloat.isFinite] at h
+  | zero s => simp [UnpackedFloat.abs, unpack_pack_zero, UnpackedFloat.toReal]
+  | finite s m e hm =>
+    simp only [UnpackedFloat.abs]
+    rw [unpack_pack_resign .binary64 _ hb.symm .positive]
+    simp only [UnpackedFloat.toReal, abs_mul, Sign.abs_toReal, one_mul]
+    rw [abs_of_nonneg (by positivity : (0 : ℝ) ≤ m), abs_of_nonneg (by positivity : (0 : ℝ) ≤ 2 ^ e)]
+    simp [Sign.toReal]
+
+theorem le_iff_toReal_le {a b : Float} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+    a ≤ b ↔ toReal a ≤ toReal b := by
+  simp only [LE.le, Float.le, decide_eq_true_eq]
+  change a.toModel.unpack.le b.toModel.unpack = true ↔ _
+  exact UnpackedFloat.le_iff_toReal_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) ha hb
+
+theorem lt_iff_toReal_lt {a b : Float} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+    a < b ↔ toReal a < toReal b := by
+  simp only [LT.lt, Float.lt, decide_eq_true_eq]
+  change a.toModel.unpack.lt b.toModel.unpack = true ↔ _
+  exact UnpackedFloat.lt_iff_toReal_lt _ _ (unpack_isCanonical a) (unpack_isCanonical b) ha hb
+
+theorem max_eq_of_isFinite {a b : Float} (hb : ROps.isFinite b = true) :
+    ROps.max a b = if a < b then b else a := by
+  change (if b.isNaN then b else if a < b then b else a) = _
+  rw [isNaN_eq_false_of_isFinite hb]
+  simp
+
+theorem min_eq_of_isFinite {a b : Float} (hb : ROps.isFinite b = true) :
+    ROps.min a b = if b < a then b else a := by
+  change (if b.isNaN then b else if b < a then b else a) = _
+  rw [isNaN_eq_false_of_isFinite hb]
+  simp
+
+theorem isFinite_max {a b : Float} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+    ROps.isFinite (ROps.max a b) = true := by
+  rw [max_eq_of_isFinite hb]
+  split <;> assumption
+
+theorem max_exact {a b : Float} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+    toReal (ROps.max a b) = max (toReal a) (toReal b) := by
+  rw [max_eq_of_isFinite hb]
+  split
+  · next h => exact (max_eq_right (((lt_iff_toReal_lt ha hb).mp h).le)).symm
+  · next h =>
+    exact (max_eq_left (not_lt.mp (fun h' => h ((lt_iff_toReal_lt ha hb).mpr h')))).symm
+
+theorem isFinite_min {a b : Float} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+    ROps.isFinite (ROps.min a b) = true := by
+  rw [min_eq_of_isFinite hb]
+  split <;> assumption
+
+theorem min_exact {a b : Float} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+    toReal (ROps.min a b) = min (toReal a) (toReal b) := by
+  rw [min_eq_of_isFinite hb]
+  split
+  · next h => exact (min_eq_right (((lt_iff_toReal_lt hb ha).mp h).le)).symm
+  · next h =>
+    exact (min_eq_left (not_lt.mp (fun h' => h ((lt_iff_toReal_lt hb ha).mpr h')))).symm
+
+end ExactOperations
+
 end NumLean.Float
