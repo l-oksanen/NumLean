@@ -195,6 +195,7 @@ public import NumLean.Interfaces.Rounding
 public import NumLean.Interfaces.Rounding.Elem
 public import NumLean.Interfaces.Rounding.RCOps
 public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Interfaces.Rounding.TensorRingOps
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType

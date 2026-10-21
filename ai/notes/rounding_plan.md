@@ -591,6 +591,28 @@ of the candidates with C is checked inside the benchmark.
 Exit criterion: law instances for every scalar storage, no `sorry`/axioms; a test file instantiates
 the `Float` bounds with concrete constants (prototype `Float.gemv_err`).
 
+**Phase 4 conventions (planner, 2026-10-22).**
+
+- Two law classes: `LawfulRoundingTensorRingOps` (`NumLean/Interfaces/Rounding/TensorRingOps.lean`)
+  for `ROps` scalars, and `LawfulRoundingComplexTensorRingOps` (step s9) for `RCOps` scalars in norm
+  form, because a complex product is not one rounding and the shapes of the bounds differ.
+- The statements use tuple-indexed entries (`out[(ymap i : Nat)]` for `i : FinHTuple shape`, and
+  `amap`/`cmap` of `i.prod j` for ger/gemv/gemm, with `FinHTuple.prod`) and exact sums over
+  `Fin numel` (`∑ j : Fin s.numel, let j := fromFin j; …`), as in `tensorSum_eq_sum'` /
+  `get_tensorGemv'`; no flat `idx` with `rangeNatInv`.
+- Each field assumes the computed value is finite; `u := unitRoundoff R`, `η := underflowBound R`,
+  `γ k := Rounding.gamma u k`. The laws hold for every IEEE evaluation (a binary tree with `N` leaves
+  has depth ≤ `N - 1`, so the `γ (N-1)` bounds hold for every summation order, rule 5), with C
+  kernels compiled with `-ffp-contract=off`.
+- The generic proofs take `hstar : ∀ a : R, star a = a` (and `rnorm` takes `hre`), discharged per
+  instance.
+- The `rnorm` bound is a derived theorem (`Tensor.rnorm_error_le`), not a field.
+- Untouched destination entries are not stated.
+- `TensorScatterAddOps` is not covered: it is not a `TensorRingOps` kernel, and its accumulation
+  into colliding indices is order-dependent.
+- The complex `√2 γ₂` multiply (a Phase 5 item, prototype `Cx.mul_err`) is proved in Phase 4,
+  because the complex kernels need it.
+
 ## Phase 5: Derived results
 
 - Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
