@@ -17,6 +17,9 @@ are exact too, for canonical `x`: the result is canonical, finite exactly when `
 value `⌊toReal x⌋` (resp. `⌈toReal x⌉`, the rounded value), and survives `pack` and `unpack`. A
 float with exponent `e < 0` has `|toReal x| < 2^(p-1)`, so its integer part has at most `p`
 significant bits and `normalize` does not round.
+
+The fractional part is exact for `x ≥ 0`: `toReal (sub spec x (floorToIntegral spec x)) =
+toReal x - ⌊toReal x⌋` (`toReal_sub_floorToIntegral`).
 -/
 
 namespace Float.Model.UnpackedFloat
@@ -112,26 +115,11 @@ theorem roundInt_eq (x : UnpackedFloat) :
 /-- Normalizing an integer of at most `p` significant bits at exponent `0` is exact. -/
 theorem toReal_normalize_zero (M : ℤ) (zs : Sign) (hb : M.natAbs.log2 + 1 ≤ spec.mantissaBits) :
     toReal (UnpackedFloat.normalize spec M 0 zs) = M := by
-  have hmin : spec.minExponent ≤ 0 := le_of_lt (Format.minExponent_neg spec)
-  unfold UnpackedFloat.normalize
-  rcases lt_trichotomy M 0 with h | h | h
-  · rw [Int.compare_eq_lt.mpr h]
-    have hpos : 0 < (-M).toNat := by omega
-    have hn : (-M).toNat = M.natAbs := by omega
-    have := round_exact (spec := spec) .negative (-M).toNat 0 hpos hmin (by rw [hn]; exact hb)
-    have hc : (((-M).toNat : ℕ) : ℝ) = -M := by
-      have : ((-M).toNat : ℤ) = -M := Int.toNat_of_nonneg (by omega)
-      exact_mod_cast this
-    simp only [this, hc, Sign.toReal]; simp
-  · subst h; rw [Int.compare_eq_eq.mpr rfl]; simp [toReal]
-  · rw [Int.compare_eq_gt.mpr h]
-    have hpos : 0 < M.toNat := by omega
-    have hn : M.toNat = M.natAbs := by omega
-    have := round_exact (spec := spec) .positive M.toNat 0 hpos hmin (by rw [hn]; exact hb)
-    have hc : ((M.toNat : ℕ) : ℝ) = M := by
-      have : (M.toNat : ℤ) = M := Int.toNat_of_nonneg (by omega)
-      exact_mod_cast this
-    simp only [this, hc, Sign.toReal]; simp
+  have hlt : M.natAbs < 2 ^ spec.mantissaBits := by
+    rcases Nat.eq_zero_or_pos M.natAbs with h | h
+    · rw [h]; positivity
+    · exact lt_of_lt_of_le (log2_bounds h.ne').2 (Nat.pow_le_pow_right (by norm_num) hb)
+  rw [toReal_normalize_of_natAbs_lt M 0 zs (le_of_lt (Format.minExponent_neg spec)) hlt]; simp
 
 theorem isFinite_normalize (M e : ℤ) (zs : Sign) :
     (UnpackedFloat.normalize spec M e zs).isFinite = true := by
@@ -402,6 +390,97 @@ theorem unpack_pack_roundToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x
     (h0 : FitsExponentRange spec 0) (hrt : unpack spec (pack spec x) = x) :
     unpack spec (pack spec (roundToIntegral spec x)) = roundToIntegral spec x := by
   rw [roundToIntegral_eq_viaInt]; exact unpack_pack_viaInt intSpec_round x hx h0 hrt
+
+/-! ## The fractional part `x - ⌊x⌋` is exact for `x ≥ 0`
+
+For `x ≥ 1` both `x` and `⌊x⌋ ≥ 1` have exponents above `-p`, so `x - ⌊x⌋ < 1` is below `2^p`
+units of the smaller exponent and `sub` does not round (`toReal_sub_finite_of_abs_lt`). For
+`x < 1` the floor is a zero and `sub` returns `x`. For negative `x` the statement is false:
+`-2⁻⁶⁰ - ⌊-2⁻⁶⁰⌋ = 1 - 2⁻⁶⁰` rounds to `1` in `binary64`. -/
+
+private theorem abs_toReal_finite (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) :
+    |toReal (.finite s m e hm)| = m * 2 ^ e := by
+  simp only [toReal, abs_mul, Sign.abs_toReal, one_mul, Nat.abs_cast,
+    abs_of_pos (by positivity : (0 : ℝ) < 2 ^ e)]
+
+/-- A canonical float of absolute value at least `1` has an exponent above `-p`. -/
+private theorem neg_mantissaBits_lt_of_one_le_abs {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
+    (hc : IsCanonical spec (.finite s m e hm)) (h : 1 ≤ |toReal (.finite s m e hm)|) :
+    -(spec.mantissaBits : ℤ) < e := by
+  by_contra hle
+  have h1 : (m : ℝ) < 2 ^ spec.mantissaBits := by exact_mod_cast hc.2.1
+  have h2 : (2 : ℝ) ^ ((spec.mantissaBits : ℤ) + e) ≤ 1 :=
+    zpow_le_one_of_nonpos₀ (by norm_num) (by omega)
+  rw [zpow_add₀ (by norm_num : (2 : ℝ) ≠ 0), zpow_natCast] at h2
+  rw [abs_toReal_finite] at h
+  have : (m : ℝ) * 2 ^ e < 2 ^ spec.mantissaBits * 2 ^ e :=
+    mul_lt_mul_of_pos_right h1 (by positivity)
+  linarith
+
+theorem toReal_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x)
+    (hf : x.isFinite = true) (h0 : 0 ≤ toReal x) :
+    toReal (sub spec x (floorToIntegral spec x)) = toReal x - ⌊toReal x⌋ := by
+  have hrc := floorToIntegral_isCanonical x hx
+  have hrf : (floorToIntegral spec x).isFinite = true := (isFinite_floorToIntegral x hx).trans hf
+  have hrv := toReal_floorToIntegral x hx
+  generalize floorToIntegral spec x = r at hrc hrf hrv ⊢
+  cases x with
+  | infinity => simp [isFinite] at hf
+  | notANumber => simp [isFinite] at hf
+  | zero s =>
+    cases r with
+    | infinity => simp [isFinite] at hrf
+    | notANumber => simp [isFinite] at hrf
+    | zero s' => simp only [UnpackedFloat.sub]; split <;> simp [toReal]
+    | finite s' m' e' hm' =>
+      simp only [UnpackedFloat.sub]; rw [← hrv]; simp [toReal, Sign.toReal_neg]
+  | finite s m e hm =>
+    cases r with
+    | infinity => simp [isFinite] at hrf
+    | notANumber => simp [isFinite] at hrf
+    | zero s' => simp only [UnpackedFloat.sub]; rw [← hrv]; simp [toReal]
+    | finite s' m' e' hm' =>
+      rw [toReal_sub_finite_of_abs_lt hx hrc, hrv]
+      set v := toReal (.finite s m e hm)
+      have hF0 : (⌊v⌋ : ℝ) ≠ 0 := by
+        rw [← hrv]; intro h
+        have := abs_toReal_finite s' m' e' hm'
+        rw [h, abs_zero] at this
+        have : (0 : ℝ) < m' * 2 ^ e' := by positivity
+        linarith
+      have hF1 : (1 : ℝ) ≤ ⌊v⌋ := by
+        have : (0 : ℤ) ≤ ⌊v⌋ := Int.floor_nonneg.mpr h0
+        have : ⌊v⌋ ≠ 0 := fun h => hF0 (by rw [h]; simp)
+        exact_mod_cast (show (1 : ℤ) ≤ ⌊v⌋ by omega)
+      have he' := neg_mantissaBits_lt_of_one_le_abs hrc
+        (by rw [hrv, abs_of_pos (by linarith)]; exact hF1)
+      have he := neg_mantissaBits_lt_of_one_le_abs hx
+        (by rw [abs_of_nonneg h0]; linarith [Int.floor_le v])
+      have hpow : (1 : ℝ) ≤ 2 ^ ((spec.mantissaBits : ℤ) + min e e') :=
+        one_le_zpow₀ (by norm_num) (by omega)
+      rw [abs_of_nonneg (by linarith [Int.floor_le v])]
+      linarith [Int.lt_floor_add_one v]
+
+/-- `x - floorToIntegral x` is finite for finite `x`. -/
+theorem isFinite_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x)
+    (hf : x.isFinite = true) : (sub spec x (floorToIntegral spec x)).isFinite = true := by
+  have hrf : (floorToIntegral spec x).isFinite = true := (isFinite_floorToIntegral x hx).trans hf
+  generalize floorToIntegral spec x = r at hrf ⊢
+  cases x with
+  | infinity => simp [isFinite] at hf
+  | notANumber => simp [isFinite] at hf
+  | zero s =>
+    cases r with
+    | infinity => simp [isFinite] at hrf
+    | notANumber => simp [isFinite] at hrf
+    | zero s' => simp only [UnpackedFloat.sub]; split <;> rfl
+    | finite s' m' e' hm' => rfl
+  | finite s m e hm =>
+    cases r with
+    | infinity => simp [isFinite] at hrf
+    | notANumber => simp [isFinite] at hrf
+    | zero s' => rfl
+    | finite s' m' e' hm' => exact isFinite_normalize _ _ _
 
 theorem fitsExponentRange_zero_binary32 : FitsExponentRange .binary32 0 := by
   unfold FitsExponentRange; decide

@@ -7,7 +7,10 @@ public import NumLean.Data.Scalars.IEEE.Pack
 # The arithmetic operations of `UnpackedFloat`
 
 For canonical inputs, `add`, `sub`, `mul`, `div` and `neg` return canonical results that satisfy
-the standard model, and non-finite inputs give non-finite results (except `x / ∞ = 0`).
+the standard model, and non-finite inputs give non-finite results (except `x / ∞ = 0`). Rounding
+is exact on mantissas of at most `p` bits (`round_exact`, `toReal_normalize_of_natAbs_lt`), so
+`add` and `sub` are exact when the exact result is below `2^p` units of the smaller exponent
+(`toReal_sub_finite_of_abs_lt`).
 -/
 
 namespace Float.Model.UnpackedFloat
@@ -101,6 +104,29 @@ theorem abs_toReal_round_sub_le (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m)
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (m * 2 ^ e) :=
   (round_spec s m e hm he).2
 
+/-- Rounding is exact when the mantissa fits. -/
+theorem round_exact (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec.minExponent ≤ e)
+    (hb : m.log2 + 1 ≤ spec.mantissaBits) :
+    toReal (UnpackedFloat.round spec s m e) = s.toReal * (m * 2 ^ e) := by
+  unfold UnpackedFloat.round decreaseExponent
+  simp only
+  generalize ht : spec.targetExponent (totalExponent m e) = t
+  have hte : t ≤ e := by
+    rw [← ht, targetExponent_eq, totalExponent_eq]
+    exact max_le (by omega) he
+  generalize hk : (e - t).toNat = k
+  have hk' : (k : ℤ) = e - t := by rw [← hk]; exact Int.toNat_of_nonneg (by omega)
+  have hm' : 0 < m <<< k := by rw [Nat.shiftLeft_eq]; positivity
+  have htot : totalExponent (m <<< k) (e - k) = totalExponent m e := by
+    rw [totalExponent_eq, totalExponent_eq, Nat.shiftLeft_eq, log2_mul_pow hm.ne']
+    push_cast; ring
+  have hval : ((m <<< k : ℕ) : ℝ) * (2 : ℝ) ^ (e - k) = m * 2 ^ e := by
+    rw [Nat.shiftLeft_eq, zpow_sub₀ (by norm_num)]; push_cast
+    rw [zpow_natCast]; field_simp
+  have hle : e - k ≤ spec.targetExponent (totalExponent (m <<< k) (e - k)) := by
+    rw [htot, ht]; omega
+  rw [toReal_roundWithAccuracy_exact spec s (m <<< k) (e - k) hm' (by rw [htot, ht]; omega), hval]
+
 private theorem normalize_spec (M : ℤ) (e : ℤ) (zs : Sign) (he : spec.minExponent ≤ e) :
     IsCanonical spec (UnpackedFloat.normalize spec M e zs) ∧
     |toReal (UnpackedFloat.normalize spec M e zs) - (M : ℝ) * 2 ^ e|
@@ -142,6 +168,42 @@ theorem abs_toReal_normalize_sub_le (M : ℤ) (e : ℤ) (zs : Sign) (he : spec.m
     |toReal (UnpackedFloat.normalize spec M e zs) - (M : ℝ) * 2 ^ e|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |(M : ℝ) * 2 ^ e| :=
   (normalize_spec M e zs he).2
+
+/-- `normalize` is exact on an integer below `2^p` in absolute value, at an exponent
+`≥ minExponent`. -/
+theorem toReal_normalize_of_natAbs_lt (M : ℤ) (e : ℤ) (zs : Sign) (he : spec.minExponent ≤ e)
+    (hM : M.natAbs < 2 ^ spec.mantissaBits) :
+    toReal (UnpackedFloat.normalize spec M e zs) = M * 2 ^ e := by
+  have hb : ∀ n : ℕ, 0 < n → n < 2 ^ spec.mantissaBits → n.log2 + 1 ≤ spec.mantissaBits :=
+    fun n hn h => by have := (Nat.log2_lt hn.ne').mpr h; omega
+  unfold UnpackedFloat.normalize
+  rcases lt_trichotomy M 0 with h | h | h
+  · rw [Int.compare_eq_lt.mpr h]
+    have hpos : 0 < (-M).toNat := by omega
+    have hc : (((-M).toNat : ℕ) : ℝ) = -M := by
+      have : ((-M).toNat : ℤ) = -M := Int.toNat_of_nonneg (by omega)
+      exact_mod_cast this
+    rw [round_exact .negative _ e hpos he (hb _ hpos (by omega)), hc]
+    simp [Sign.toReal]
+  · subst h; rw [Int.compare_eq_eq.mpr rfl]; simp [toReal]
+  · rw [Int.compare_eq_gt.mpr h]
+    have hpos : 0 < M.toNat := by omega
+    have hc : ((M.toNat : ℕ) : ℝ) = M := by
+      have : (M.toNat : ℤ) = M := Int.toNat_of_nonneg (by omega)
+      exact_mod_cast this
+    rw [round_exact .positive _ e hpos he (hb _ hpos (by omega)), hc]
+    simp [Sign.toReal]
+
+/-- `|M · 2^e| < 2^(p + e)` bounds the integer `M` below `2^p`. -/
+private theorem natAbs_lt_of_abs_mul_lt (M e : ℤ)
+    (h : |(M : ℝ) * 2 ^ e| < (2 : ℝ) ^ ((spec.mantissaBits : ℤ) + e)) :
+    M.natAbs < 2 ^ spec.mantissaBits := by
+  rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ e),
+    zpow_add₀ (by norm_num : (2 : ℝ) ≠ 0), zpow_natCast] at h
+  have h' : ((M.natAbs : ℕ) : ℝ) < ((2 ^ spec.mantissaBits : ℕ) : ℝ) := by
+    rw [Nat.cast_natAbs, Int.cast_abs]; push_cast
+    exact lt_of_mul_lt_mul_right h (by positivity)
+  exact_mod_cast h'
 
 /-! ## Arithmetic -/
 private theorem shift_val (m : ℕ) (e t : ℤ) (h : t ≤ e) :
@@ -188,6 +250,25 @@ theorem toReal_add_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x + toReal y| :=
   ((add_spec x y hx hy).2 h).2.2
 
+/-- `add` of two finite floats is exact when the exact sum is below `2^p` units of the
+smaller exponent (the aligned integer sum then fits the mantissa). -/
+theorem toReal_add_finite_of_abs_lt {s₁ : Sign} {m₁ : ℕ} {e₁ : ℤ} {hm₁ : 0 < m₁} {s₂ : Sign}
+    {m₂ : ℕ} {e₂ : ℤ} {hm₂ : 0 < m₂} (hx : IsCanonical spec (.finite s₁ m₁ e₁ hm₁))
+    (hy : IsCanonical spec (.finite s₂ m₂ e₂ hm₂))
+    (h : |toReal (.finite s₁ m₁ e₁ hm₁) + toReal (.finite s₂ m₂ e₂ hm₂)|
+      < (2 : ℝ) ^ ((spec.mantissaBits : ℤ) + min e₁ e₂)) :
+    toReal (UnpackedFloat.add spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
+      = toReal (.finite s₁ m₁ e₁ hm₁) + toReal (.finite s₂ m₂ e₂ hm₂) := by
+  simp only [UnpackedFloat.add]
+  have hM : (((s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 +
+      s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1 : ℤ) : ℝ)) * 2 ^ (min e₁ e₂)
+      = toReal (.finite s₁ m₁ e₁ hm₁) + toReal (.finite s₂ m₂ e₂ hm₂) := by
+    simp only [decreaseExponent, Int.cast_add, Sign.cast_apply, toReal]
+    rw [add_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
+      shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
+  rw [← hM] at h ⊢
+  exact toReal_normalize_of_natAbs_lt _ _ _ (le_min hx.1 hy.1) (natAbs_lt_of_abs_mul_lt _ _ h)
+
 
 private theorem sub_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.sub spec x y) ∧
@@ -226,6 +307,25 @@ theorem toReal_sub_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
     |toReal (UnpackedFloat.sub spec x y) - (toReal x - toReal y)|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x - toReal y| :=
   ((sub_spec x y hx hy).2 h).2.2
+
+/-- `sub` of two finite floats is exact when the exact difference is below `2^p` units of the
+smaller exponent (the aligned integer difference then fits the mantissa). -/
+theorem toReal_sub_finite_of_abs_lt {s₁ : Sign} {m₁ : ℕ} {e₁ : ℤ} {hm₁ : 0 < m₁} {s₂ : Sign}
+    {m₂ : ℕ} {e₂ : ℤ} {hm₂ : 0 < m₂} (hx : IsCanonical spec (.finite s₁ m₁ e₁ hm₁))
+    (hy : IsCanonical spec (.finite s₂ m₂ e₂ hm₂))
+    (h : |toReal (.finite s₁ m₁ e₁ hm₁) - toReal (.finite s₂ m₂ e₂ hm₂)|
+      < (2 : ℝ) ^ ((spec.mantissaBits : ℤ) + min e₁ e₂)) :
+    toReal (UnpackedFloat.sub spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
+      = toReal (.finite s₁ m₁ e₁ hm₁) - toReal (.finite s₂ m₂ e₂ hm₂) := by
+  simp only [UnpackedFloat.sub]
+  have hM : (((s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 -
+      s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1 : ℤ) : ℝ)) * 2 ^ (min e₁ e₂)
+      = toReal (.finite s₁ m₁ e₁ hm₁) - toReal (.finite s₂ m₂ e₂ hm₂) := by
+    simp only [decreaseExponent, Int.cast_sub, Sign.cast_apply, toReal]
+    rw [sub_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
+      shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
+  rw [← hM] at h ⊢
+  exact toReal_normalize_of_natAbs_lt _ _ _ (le_min hx.1 hy.1) (natAbs_lt_of_abs_mul_lt _ _ h)
 
 private theorem mul_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.mul spec x y) ∧

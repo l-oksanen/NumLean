@@ -14,29 +14,6 @@ namespace Float.Model.UnpackedFloat
 
 variable {spec : Format}
 
-/-- Rounding is exact when the mantissa fits. -/
-theorem round_exact (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec.minExponent ≤ e)
-    (hb : m.log2 + 1 ≤ spec.mantissaBits) :
-    toReal (UnpackedFloat.round spec s m e) = s.toReal * (m * 2 ^ e) := by
-  unfold UnpackedFloat.round decreaseExponent
-  simp only
-  generalize ht : spec.targetExponent (totalExponent m e) = t
-  have hte : t ≤ e := by
-    rw [← ht, targetExponent_eq, totalExponent_eq]
-    exact max_le (by omega) he
-  generalize hk : (e - t).toNat = k
-  have hk' : (k : ℤ) = e - t := by rw [← hk]; exact Int.toNat_of_nonneg (by omega)
-  have hm' : 0 < m <<< k := by rw [Nat.shiftLeft_eq]; positivity
-  have htot : totalExponent (m <<< k) (e - k) = totalExponent m e := by
-    rw [totalExponent_eq, totalExponent_eq, Nat.shiftLeft_eq, log2_mul_pow hm.ne']
-    push_cast; ring
-  have hval : ((m <<< k : ℕ) : ℝ) * (2 : ℝ) ^ (e - k) = m * 2 ^ e := by
-    rw [Nat.shiftLeft_eq, zpow_sub₀ (by norm_num)]; push_cast
-    rw [zpow_natCast]; field_simp
-  have hle : e - k ≤ spec.targetExponent (totalExponent (m <<< k) (e - k)) := by
-    rw [htot, ht]; omega
-  rw [toReal_roundWithAccuracy_exact spec s (m <<< k) (e - k) hm' (by rw [htot, ht]; omega), hval]
-
 theorem isFinite_round (s : Sign) (m : ℕ) (e : ℤ) :
     (UnpackedFloat.round spec s m e).isFinite = true := by
   unfold UnpackedFloat.round; simp only; exact isFinite_roundWithAccuracy _ _ _ _ _
