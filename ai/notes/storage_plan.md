@@ -280,7 +280,8 @@ Allocate-then-overwrite was forced to zero-fill first. `NumLean/Data/Buffer/InPl
   call, and a literal that specialisation substitutes into a loop is recomputed at every element
   (seen as `l_Float_ofScientific` in the loop body: 1.1 s instead of 21 ms for an axpy with a
   literal `0.5`). Kernels must take such constants as run-time arguments or hoist them; use
-  `UInt64.toFloat`, not `Nat.toFloat`, in loops.
+  `UInt64.toFloat`, not `Nat.toFloat`, in loops. (Superseded at run time by the fast literals
+  above: `FastLiterals` removes the pitfall, so this stays only as an upstream note.)
 
 Real axpy on `Buffer Complex64` (2026-10-20) against the same loop on a `FloatArray` with `re, im`
 interleaved (the `Complex64Vector` layout), two runs while other workflow builds were running:
@@ -288,7 +289,7 @@ interleaved (the `Complex64Vector` layout), two runs while other workflow builds
 157/149 ms. Equal within noise; `Float` numbers unchanged by the byte-offset change (axpy 4096:
 81/88 vs 82/80 ms; 10^7: 161/170 vs 160/172 ms).
 
-## Phase 2: Storage switch: `ArrayType`, `Tensor`, algebra and kernels on `Buffer`, removal
+## Phase 2: Storage switch: `ArrayType`, `Tensor`, algebra and kernels on `Buffer`, removal [done]
 
 Workflow-step-build: changed
 
@@ -302,6 +303,18 @@ it changes); the phase ends with `lake build NumLeanAll Tests` and the benchmark
 10. **No transitional code.** No sized view of `ArrayType`, no `VectorType` instance derived from
     `ArrayType`, no `ArrayType` instance on `FloatArray`/`Float64Vector`/`Complex64Vector`, no
     compatibility aliases. Old code is ported or deleted, never bridged.
+11. **Fast-path standard (owner, 2026-10-20; "owner standard 1–3" in the C checks below).** It
+    binds all new storage/tensor code, on top of the `ByteRepr` fast paths of Phase 1 (core commit
+    a871c6b, not to be redone):
+    1. *Owner standard 1.* `USize` index/offset fast paths go through `ByteRepr.ureadElem`/
+       `uwriteElem` or `Buffer.uget`/`uset`, never `Nat` arithmetic per element. The `USize` offset
+       arithmetic lives in `unsafe` `implemented_by` bodies with `lcProof` (core's `forIn'Unsafe`
+       pattern; arrays are smaller than `USize.size` at run time); the logic keeps `Nat` offsets.
+    2. *Owner standard 2.* Instances on the access path are `@[inline]`, and layout arithmetic is
+       foldable (no `%` at run time; see the `roundUpImpl` `csimp`).
+    3. *Owner standard 3.* For every new fast path, compile a scratch file with `lake env lean -c`,
+       check that the element loop has no `lean_nat_*`, boxing, `lean_apply_*` or allocation per
+       element, and record the result in this note.
 
 `NumLean/Experimental/` is removed (owner, 2026-10-20: maintaining it slows the refactor down;
 kept on branch `archive/experimental`, commit `6c1677f`), with `NumLeanExperimental.lean` and the
@@ -317,8 +330,11 @@ criterion requires every benchmark executable to build.
 
 Use the in-place and uninitialised operations of `NumLean/Data/Buffer/InPlace.lean` (Phase 1
 notes) for tensor construction and element-wise ops: never zero-fill and then overwrite, never build
-by `push` where the size is known. Float constants in kernels are run-time arguments (core pitfall
-in the Phase 1 notes).
+by `push` where the size is known. Float constants in kernels can be plain literals: with the fast
+literals of core (commit ca94951, Phase 1 notes) they are compile-time constants. Generic code
+writes `(0.5 : R)` through `FieldOps.toOfScientific`, never `NNRat.cast`/`Rat.cast`; a new
+`FieldOps` instance for a type with its own literals sets `ofScientific := OfScientific.ofScientific`,
+otherwise it keeps the default (lawful instances need nothing: the default proof is `rfl`).
 
 Work in dependency order (suggested; the planner refines it):
 
@@ -357,6 +373,26 @@ benchmark baselines; no
 transitional code (rule 10); benchmark numbers recorded, none more than 5% slower.
 
 ### Settled in Phase 2
+
+**Status: all items above are done** (the gate passed, 2026-10-21). `lake build NumLeanAll Tests` and
+the seven benchmark executables build with no warnings, `lake exe tests` prints `tests done!`; the
+removed types (`VectorType`, `Float64Vector`, `Float32Vector`, `Complex64Vector`, `Complex32Vector`,
+`ByteVector` and the `FloatArray` stacks) and their `lean_lib` targets are gone, nothing is bridged
+(rule 10), and `FloatArray` remains only in benchmark baseline rows. Rule 9 holds on the final code
+(final run s31.5, tables and the one accepted exception below). The gate's three findings are fixed:
+`View.extract` has a `USize` run-time body (fix-1-1), nested-tensor `get` is `Tensor.readBlock`
+(fix-1-2), and `Tests/TensorReshape.lean` builds on `Array Float` and is imported by `Tests.lean`
+(fix-1-3). One scalar `Fin`↔`USize` conversion per element remains in the `ofFnBlocks` loops of
+`copyGatherImpl`, `layoutGatherImpl` and `readBlockImpl`. It is a known deviation from rule 11,
+point 1 (owner standard 1: no `Nat` arithmetic per element), accepted at the gate as in s10: it acts
+on scalars, allocates nothing and is a sign test and a shift under `cc -O3`. Removing it needs a
+`USize`-indexed `ofFnBlocks`/`ofUFn` in `ArrayType` (an API change, candidate for Phase 3 or a later
+plan).
+Tests (s28–s29, fix-1-3): all test modules run on the new storage; `Tests.lean` imports
+`Tests.ArrayType`, `Tests.Complex64Buffer`, `Tests.Complex32Tensor`, `Tests.IntegerTensors`,
+`Tests.Float32BufferEval` and `Tests.TensorReshape` (the old `Tests.Complex64Vector` and
+`Tests.Float32ArrayEval` are renamed to the Buffer ones); native-kernel tests compare bit-exactly
+with the `Vector` reference and the generic loops.
 
 **`ArrayType Ks K`** (`NumLean/Interfaces/ArrayType.lean`, no Mathlib, `K` an `outParam`; tests in
 `Tests/ArrayType.lean`). Unsized, laws included; every law is against `toArray`. Fields (operation,
@@ -646,8 +682,8 @@ xs.toVector xmap ys.toVector ymap h`, `tensorSum xs xmap = Vector.tensorSum xs.t
 `tensorSum_id`, `tensorDot_id`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor`; the read side is
 `(op ...)[idx]'hidx`, proved through `Tensor.getElem_nat_eq_getElem_toVector` and the `Vector`
 lemmas. The `TensorRingOps (Vector K) K` / `LawfulTensorRingOps (Vector K) K` instances and the
-`VectorType` import are gone. The instances for `Float`, `Float32`, `Complex64` and the generic
-`ArrayType` one come in later steps.
+`VectorType` import are gone. The instances for the generic `ArrayType` storage (s13), `Float`,
+`Float32` (generic instance on `Buffer`, s22) and `Complex64` (s25) are below.
 
 **Generic `TensorRingOps`** (`NumLean/Data/ArrayType/TensorAlgebra.lean`, step s13).
 `instance (priority := low) instTensorRingOpsOfArrayType {Ks K} [ArrayType Ks K] [HasDefaultFlatRepr K
@@ -828,9 +864,9 @@ TensorType,TensorAlgebra}.lean`, `Float64/Impl/{TensorType,TensorAlgebra}.lean`,
 and the empty `c/float32_array.c`; in `c/scalar_arrays.c` the `float32` instance of
 `DEFINE_SCALAR_ARRAY` and `lean_float32_array_{replicate,replicate2,pop,append}`,
 `numlean_float_array_{replicate,replicate2,pop,append}` and `lean_float_array_reserve` (the
-Int32/Int64/USize functions stay). `lakefile.lean` (the `Float32Array`/`Float64Array` `lean_lib`s) and
-`NumLean.lean` are left to the library step; `libNumLeanNative` and `Complex64.NativeKernels` build
-with the reduced C.
+Int32/Int64/USize functions stay). The `Float32Array`/`Float64Array` `lean_lib`s of `lakefile.lean`
+and the stale imports of `NumLean.lean` were removed in s27; `libNumLeanNative` and
+`Complex64.NativeKernels` build with the reduced C.
 
 End-to-end C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s22check -c`, scratch file
 with `Tensor Float (Fin n)`: `x + y`, `a • x`, `inner Float x y`, `x[i]`, `Tensor.ofFn`; no local
@@ -1641,6 +1677,8 @@ the generated C differs only in the form of the read, `lean_float_array_fget` ag
 a shift and an inline memcpy). So the 5% is placement (the two loops start at different addresses,
 `…090` and `…5c0`, and read different buffers), not code. The loop costs about 50 ns per element
 (it resets and reuses its state tuple each element), the same work on both sides.
+
+**Interim statuses (superseded by the final status below).**
 
 **Status (2026-10-21):** rule 9 is open: 9 replaced-path rows are confirmed slower than the
 baseline by more than 5% (the native real axpy at n = 16, GEMM 256 native, `Tensor` element reads
