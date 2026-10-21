@@ -11,12 +11,15 @@ public import NumLean.Interfaces.Rounding.RCOpsLoop
 # Complex kernel bounds of the generic `ArrayType` kernels (norm form)
 
 The statements of the fields `tensorSum_error_le`, `tensorDot_error_le`, `tensorScal_error_le`,
-`tensorMul_error_le`, `tensorAxpy_error_le`, `tensorAxpySelf_error_le` and `tensorGer_error_le` of
+`tensorMul_error_le`, `tensorAxpy_error_le`, `tensorAxpySelf_error_le`, `tensorGer_error_le`,
+`tensorGemv_error_le` and `tensorGemm_error_le` of
 `LawfulRoundingComplexTensorRingOps`, for the generic definitions `ArrayType.tensorSum`, … (the
 logical bodies of the generic `TensorRingOps` instance and of the `Complex64` native kernels).
 The sum and dot are left folds (`Vector.tensorSum_eq_foldl`, `Vector.tensorDot_eq_foldl`) bounded
 by the complex list lemmas of `RCOpsLoop`; the elementwise kernels are rewritten with the
-tuple-indexed `Vector.getElem_tensor*_eval` and bounded by the scalar norm lemmas of `RCOpsNorm`.
+tuple-indexed `Vector.getElem_tensor*_eval` and bounded by the scalar norm lemmas of `RCOpsNorm`;
+the gemv/gemm entries are `Vector.getElem_tensorGemv_eq_foldl`/`getElem_tensorGemm_eq_foldl` and
+`LawfulRoundingRCOps.norm_affine_foldl_mul_error_le`.
 `tensorDot` needs no `hstar`: it is sesquilinear, with exact value `∑ conj x̃ᵢ ỹᵢ`.
 -/
 
@@ -293,6 +296,137 @@ theorem tensorGer_norm_error_le {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr
     mul_nonneg (Real.sqrt_nonneg _) (Rounding.gamma_nonneg hu (n := 2) (by simpa using hu2))
   nlinarith [mul_le_mul_of_nonneg_left h2 (by linarith : (0 : ℝ) ≤ 1 + unitRoundoff R),
     mul_le_mul_of_nonneg_left h5 hu]
+
+theorem tensorGemv_norm_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+  (alpha beta : K)
+  (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+  (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+  (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
+  (hymap : ymap.Injective) (i : FinHTuple rows) :
+  (ROps.isFinite (RCOps.re ((ArrayType.tensorGemv alpha beta A amap x xmap
+      y ymap hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
+    ROps.isFinite (RCOps.im ((ArrayType.tensorGemv alpha beta A amap x xmap
+      y ymap hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+  (((cols.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1) →
+  ‖RCOps.toComplex ((ArrayType.tensorGemv alpha beta A amap x xmap y ymap
+        hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
+      (RCOps.toComplex alpha *
+          (∑ j : Fin cols.numel,
+            let j := fromFin (I := FinHTuple cols) j
+            RCOps.toComplex (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
+              RCOps.toComplex (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) +
+        RCOps.toComplex beta * RCOps.toComplex (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))‖ ≤
+    ((1 + unitRoundoff R) * (1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) 2) *
+          (1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (cols.numel + 1)) - 1) *
+        ‖RCOps.toComplex alpha‖ *
+        (∑ j : Fin cols.numel,
+          let j := fromFin (I := FinHTuple cols) j
+          ‖RCOps.toComplex (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ *
+            ‖RCOps.toComplex (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖) +
+      ((1 + unitRoundoff R) * (1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) 2) - 1) *
+        ‖RCOps.toComplex beta‖ *
+        ‖RCOps.toComplex (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ +
+      (1 + unitRoundoff R) *
+        ((1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) 2) * ‖RCOps.toComplex alpha‖ *
+            (Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (cols.numel - 1)) * cols.numel *
+              (2 * (1 + unitRoundoff R) * underflowBound R))) +
+          2 * (Real.sqrt 2 * (2 * (1 + unitRoundoff R) * underflowBound R))) := by
+  intro hfin hn
+  obtain ⟨hre, him⟩ := hfin
+  rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemv,
+    Vector.getElem_tensorGemv_eq_foldl] at hre him ⊢
+  have key := LawfulRoundingRCOps.norm_affine_foldl_mul_error_le
+    (NumLean.entries ((0 : Shape rc)...cols))
+    (fun a => A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))
+    (fun a => x.toVector[(xmap (FinHTuple.ofEntry a) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))
+    alpha beta (y.toVector[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
+    hre him (by rwa [FinHTuple.length_entries_zeroRange])
+  rw [FinHTuple.length_entries_zeroRange] at key
+  rw [FinHTuple.sum_map_entries_zeroRange cols (fun a =>
+    RCOps.toComplex (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _)) *
+    RCOps.toComplex (x.toVector[(xmap (FinHTuple.ofEntry a) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _)))] at key
+  rw [FinHTuple.sum_map_entries_zeroRange cols (fun a =>
+    ‖RCOps.toComplex (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))‖ *
+    ‖RCOps.toComplex (x.toVector[(xmap (FinHTuple.ofEntry a) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))‖)] at key
+  convert key using 6
+  · exact congrArg₂ (fun a b => RCOps.toComplex a * RCOps.toComplex b)
+      (Tensor.getElem_nat_eq_getElem_toVector A _ _) (Tensor.getElem_nat_eq_getElem_toVector x _ _)
+  · exact Tensor.getElem_nat_eq_getElem_toVector y _ _
+  · exact congrArg₂ (fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖)
+      (Tensor.getElem_nat_eq_getElem_toVector A _ _) (Tensor.getElem_nat_eq_getElem_toVector x _ _)
+  · exact Tensor.getElem_nat_eq_getElem_toVector y _ _
+
+theorem tensorGemm_norm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {js : Shape rj}
+  {ks : Shape rk}
+  (alpha beta : K)
+  (A : Tensor K (Fin an)) (amap : Layout (.prod is ks) h(an))
+  (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+  (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+  (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js) :
+  (ROps.isFinite (RCOps.re ((ArrayType.tensorGemm alpha beta A amap B bmap
+      C cmap hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
+    ROps.isFinite (RCOps.im ((ArrayType.tensorGemm alpha beta A amap B bmap
+      C cmap hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+  (((ks.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1) →
+  ‖RCOps.toComplex ((ArrayType.tensorGemm alpha beta A amap B bmap C cmap
+        hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
+      (RCOps.toComplex alpha *
+          (∑ k : Fin ks.numel,
+            let k := fromFin (I := FinHTuple ks) k
+            RCOps.toComplex (A[(amap (i.prod k) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
+              RCOps.toComplex (B[(bmap (k.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) +
+        RCOps.toComplex beta * RCOps.toComplex (C[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))‖ ≤
+    ((1 + unitRoundoff R) * (1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) 2) *
+          (1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (ks.numel + 1)) - 1) *
+        ‖RCOps.toComplex alpha‖ *
+        (∑ k : Fin ks.numel,
+          let k := fromFin (I := FinHTuple ks) k
+          ‖RCOps.toComplex (A[(amap (i.prod k) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ *
+            ‖RCOps.toComplex (B[(bmap (k.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖) +
+      ((1 + unitRoundoff R) * (1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) 2) - 1) *
+        ‖RCOps.toComplex beta‖ *
+        ‖RCOps.toComplex (C[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ +
+      (1 + unitRoundoff R) *
+        ((1 + Real.sqrt 2 * Rounding.gamma (unitRoundoff R) 2) * ‖RCOps.toComplex alpha‖ *
+            (Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (ks.numel - 1)) * ks.numel *
+              (2 * (1 + unitRoundoff R) * underflowBound R))) +
+          2 * (Real.sqrt 2 * (2 * (1 + unitRoundoff R) * underflowBound R))) := by
+  intro hfin hn
+  obtain ⟨hre, him⟩ := hfin
+  rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemm,
+    Vector.getElem_tensorGemm_eq_foldl] at hre him ⊢
+  have key := LawfulRoundingRCOps.norm_affine_foldl_mul_error_le
+    (NumLean.entries ((0 : Shape rk)...ks))
+    (fun a => A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))
+    (fun a => B.toVector[(bmap ((FinHTuple.ofEntry a).prod j) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))
+    alpha beta (C.toVector[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
+    hre him (by rwa [FinHTuple.length_entries_zeroRange])
+  rw [FinHTuple.length_entries_zeroRange] at key
+  rw [FinHTuple.sum_map_entries_zeroRange ks (fun a =>
+    RCOps.toComplex (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _)) *
+    RCOps.toComplex (B.toVector[(bmap ((FinHTuple.ofEntry a).prod j) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _)))] at key
+  rw [FinHTuple.sum_map_entries_zeroRange ks (fun a =>
+    ‖RCOps.toComplex (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))‖ *
+    ‖RCOps.toComplex (B.toVector[(bmap ((FinHTuple.ofEntry a).prod j) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _))‖)] at key
+  convert key using 6
+  · exact congrArg₂ (fun a b => RCOps.toComplex a * RCOps.toComplex b)
+      (Tensor.getElem_nat_eq_getElem_toVector A _ _) (Tensor.getElem_nat_eq_getElem_toVector B _ _)
+  · exact Tensor.getElem_nat_eq_getElem_toVector C _ _
+  · exact congrArg₂ (fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖)
+      (Tensor.getElem_nat_eq_getElem_toVector A _ _) (Tensor.getElem_nat_eq_getElem_toVector B _ _)
+  · exact Tensor.getElem_nat_eq_getElem_toVector C _ _
 
 end ArrayType
 
