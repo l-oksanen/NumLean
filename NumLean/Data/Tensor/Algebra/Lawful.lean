@@ -257,12 +257,12 @@ theorem sum_fin_flat {M : Type*} [AddCommMonoid M] (g : Fin (nI * nX) → M) :
 One source per class (hierarchy cleanup, rule 3): `Inner K (Tensor X I)` is the computable,
 sesquilinear `dot` (`VMul.lean`, `⟪x, y⟫ = ∑ star xᵢ * yᵢ`), `rnorm x = sqrt (re ⟪x, x⟫)`
 (`Ops.lean`), and Mathlib's `NormedAddCommGroup`, `NormedSpace`, `InnerProductSpace` and
-`CompleteSpace` are built from them through the `NumLean.Bridge` terms: `‖x‖ = requiv (rnorm x)`
+`CompleteSpace` are built from them through the `NumLean.Bridge` terms: `‖x‖ = toReal (rnorm x)`
 and `⟪x, y⟫ = x.dot y` hold by `rfl`. The flat formulas (`‖x‖ = √(∑ ‖xᵢ‖²)` and friends) are
 lemmas.
 
 The scalar `K` is a lawful NumLean scalar over a lawful real scalar `R`
-(`[RCOps R K] [ROps R] … [LawfulRCOpsOver R K]`): a real scalar (`K := R`, e.g. `ℝ`) or a complex
+(`[RCOps R K] [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]`; the one `toReal` of `R` reads the norms and the real and imaginary parts): a real scalar (`K := R`, e.g. `ℝ`) or a complex
 one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat representation.
 `NormedAddCommGroup` and `CompleteSpace` are generic in `K`. Mathlib's `NormedSpace K`/
 `InnerProductSpace K` need Mathlib's view of `K` as a normed field/`RCLike`, given in two ways:
@@ -275,32 +275,22 @@ one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat represen
 section Normed
 
 /- `RCOps R K` first: `R` is an `outParam`, fixed by `K` before `ROps R` is searched. -/
-variable {R : Type} [RCOps R K] [ROps R] [LawfulDataROps R] [LawfulROps R]
-  [LawfulDataRCOps (R := R) K] [LawfulRCOps (R := R) K] [LawfulRCOpsOver R K]
+variable {R : Type} [RCOps R K] [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
 
-local notation "ρ" => LawfulDataRNorm.requiv (E := K)
-local notation "reK" => LawfulDataRCOps.reHom (R := R) (K := K)
-local notation "imK" => LawfulDataRCOps.imHom (R := R) (K := K)
-
-omit [LawfulRCOps (R := R) K] in
-private theorem requiv_sqrt_of_over (a : R) : ρ (ROps.sqrt a) = Real.sqrt (ρ a) := by
-  simp only [LawfulRCOpsOver.requiv_eq (K := K)]
-  rw [LawfulROps.sqrt_eq_ofReal]
-  simp [ROps.ofReal, ROps.toReal]
-
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
-private theorem reK_star_mul_self (a : K) : reK (star a * a) = ρ (RNorm.rnorm a) ^ 2 := by
+omit [LawfulROps R] in
+private theorem reK_star_mul_self (a : K) :
+    toReal (RCOps.re (R := R) (star a * a)) = toReal (RNorm.rnorm (R := R) a) ^ 2 := by
   rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im, LawfulRCOps.rnorm_sq_eq_def]
   ring
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 private theorem star_zero' : star (0 : K) = 0 := by
   open scoped Bridge in
   have h := LawfulRCOps.star_add (R := R) (0 : K) 0
   rw [add_zero] at h
   exact left_eq_add.mp h
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 private theorem star_sum' {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
     star (∑ k ∈ s, f k) = ∑ k ∈ s, star (f k) := by
@@ -310,10 +300,10 @@ private theorem star_sum' {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
   | insert a s ha ih =>
     rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.star_add, ih]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 private theorem reK_sum {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
-    reK (∑ k ∈ s, f k) = ∑ k ∈ s, reK (f k) := by
+    toReal (RCOps.re (R := R) (∑ k ∈ s, f k)) = ∑ k ∈ s, toReal (RCOps.re (R := R) (f k)) := by
   classical
   induction s using Finset.induction_on with
   | empty => simp [LawfulRCOps.re_zero]
@@ -322,7 +312,7 @@ private theorem reK_sum {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
 
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 /-- Conjugate symmetry of the sesquilinear `dot`: `star ⟪y, x⟫ = ⟪x, y⟫`. -/
 theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
@@ -332,7 +322,7 @@ theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
   intro k _
   rw [LawfulRCOps.star_mul, LawfulRCOps.star_star, mul_comm]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 theorem inner_add_left' (x y z : Tensor X I) :
     inner K (x + y) z = inner K x z + inner K y z := by
@@ -342,7 +332,7 @@ theorem inner_add_left' (x y z : Tensor X I) :
   intro k _
   rw [get_data_add, LawfulRCOps.star_add, add_mul]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 theorem inner_smul_left' (a : K) (x y : Tensor X I) :
     inner K (a • x) y = star a * inner K x y := by
@@ -352,22 +342,24 @@ theorem inner_smul_left' (a : K) (x y : Tensor X I) :
   intro k _
   rw [get_data_smul, LawfulRCOps.star_mul, mul_comm (star _) (star a), mul_assoc]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 /-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat data. -/
-theorem reHom_inner_self (x : Tensor X I) :
-    reK (inner K x x) =
-      ∑ k : Fin (nI * nX), ρ (RNorm.rnorm (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2 := by
-  change reK (x.dot x) = _
+theorem toReal_re_inner_self (x : Tensor X I) :
+    toReal (RCOps.re (R := R) (inner K x x)) =
+      ∑ k : Fin (nI * nX),
+        toReal (RNorm.rnorm (R := R) (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2 := by
+  change toReal (RCOps.re (R := R) (x.dot x)) = _
   rw [dot_eq_sum_data, reK_sum]
   simp only [reK_star_mul_self]
 
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
-theorem requiv_rnorm_eq_sqrt_sum (x : Tensor X I) :
-    ρ (RNorm.rnorm x) =
+theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
+    toReal (RNorm.rnorm (R := R) x) =
       Real.sqrt
-        (∑ k : Fin (nI * nX), ρ (RNorm.rnorm (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2) := by
-  rw [rnorm_def, requiv_sqrt_of_over, ← LawfulRCOps.reHom_apply]
-  exact congrArg Real.sqrt (reHom_inner_self x)
+        (∑ k : Fin (nI * nX),
+          toReal (RNorm.rnorm (R := R) (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2) := by
+  rw [rnorm_def, LawfulROps.toReal_sqrt]
+  exact congrArg Real.sqrt (toReal_re_inner_self x)
 
 /-- The flat data as a vector of the Euclidean space `ℓ²(Fin (nI * nX), K)` (with the bridged
 normed field `K`): an isometric linear bijection (`norm_flatK`). -/
@@ -375,8 +367,8 @@ def flatK (x : Tensor X I) : PiLp 2 (fun _ : Fin (nI * nX) => K) :=
   WithLp.toLp 2 fun k => ArrayType.get x.data k.1 (x.lt_size_data k.2)
 
 open scoped Bridge in
-theorem norm_flatK (x : Tensor X I) : ‖flatK x‖ = ρ (RNorm.rnorm x) := by
-  rw [requiv_rnorm_eq_sqrt_sum, PiLp.norm_eq_of_L2]
+theorem norm_flatK (x : Tensor X I) : ‖flatK x‖ = toReal (RNorm.rnorm (R := R) x) := by
+  rw [toReal_rnorm_eq_sqrt_sum, PiLp.norm_eq_of_L2]
   rfl
 
 omit [HasDefaultFlatRepr K Ks] in
@@ -393,75 +385,65 @@ theorem flatK_surjective : Function.Surjective (flatK (X := X) (I := I) (Ks := K
   ext k
   simp [flatK]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 theorem flatK_add (x y : Tensor X I) : flatK (x + y) = flatK x + flatK y := by
   ext k; simp [flatK]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 theorem flatK_neg (x : Tensor X I) : flatK (-x) = -flatK x := by
   ext k; simp [flatK]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
+omit [LawfulROps R] in
 open scoped Bridge in
 theorem flatK_sub (x y : Tensor X I) : flatK (x - y) = flatK x - flatK y := by
   ext k; simp [flatK]
 
-omit [ROps R] [LawfulDataROps R] [LawfulROps R] [LawfulDataRCOps (R := R) K]
-  [LawfulRCOps (R := R) K] [LawfulRCOpsOver R K] in
+omit [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K] in
 open scoped Bridge in
 theorem flatK_smul (a : K) (x : Tensor X I) : flatK (a • x) = a • flatK x := by
   ext k; simp [flatK]
 
-omit [HasDefaultFlatRepr K Ks] [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K]
-  [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [LawfulROps R] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 open scoped Bridge in
 theorem flatK_zero : flatK (0 : Tensor X I) = 0 := by
   ext k; simp [flatK]
 
-instance instLawfulDataNormedAddGroupOps : LawfulDataNormedAddGroupOps (Tensor X I) where
-  requiv := LawfulDataRNorm.requiv (E := K)
-
-omit [LawfulROps R] [LawfulRCOps (R := R) K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-instance instLawfulRNormOver : LawfulRNormOver R (Tensor X I) where
-  requiv_eq := LawfulRCOpsOver.requiv_eq (K := K)
-
 open scoped Bridge in
 instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) where
   rnorm_zero := by
-    change ρ _ = _
     rw [← norm_flatK, flatK_zero, norm_zero]
   rnorm_neg x := by
-    change ρ _ = ρ _
     rw [← norm_flatK, ← norm_flatK, flatK_neg, norm_neg]
   rnorm_add_le x y := by
-    change ρ _ ≤ ρ _ + ρ _
     rw [← norm_flatK, ← norm_flatK, ← norm_flatK, flatK_add]
     exact norm_add_le _ _
   eq_zero_of_rnorm_eq_zero x h := by
-    change ρ _ = 0 at h
+    change toReal (RNorm.rnorm (R := R) _) = 0 at h
     rw [← norm_flatK, norm_eq_zero] at h
     exact flatK_injective (h.trans flatK_zero.symm)
 
-/-- `‖x‖ := requiv (rnorm x)`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
+/-- `‖x‖ := toReal (rnorm x)`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
 noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) :=
   Bridge.instNormedAddCommGroupOfOps
 
-theorem norm_def (x : Tensor X I) : ‖x‖ = ρ (RNorm.rnorm x) := rfl
+theorem norm_def (x : Tensor X I) : ‖x‖ = toReal (RNorm.rnorm (R := R) x) := rfl
 
 theorem norm_eq_sqrt_re_dot (x : Tensor X I) :
-    ‖x‖ = Real.sqrt (ρ (RCOps.re (K := K) (x.dot (R := K) x))) := by
-  rw [norm_def, rnorm_def, requiv_sqrt_of_over]
+    ‖x‖ = Real.sqrt (toReal (RCOps.re (R := R) (K := K) (x.dot (R := K) x))) := by
+  rw [norm_def, rnorm_def, LawfulROps.toReal_sqrt]
 
 /-- `‖x‖² = re ⟪x, x⟫`. -/
-theorem norm_sq_eq_reHom_inner (x : Tensor X I) : ‖x‖ ^ 2 = reK (inner K x x) := by
-  rw [norm_def, requiv_rnorm_eq_sqrt_sum, reHom_inner_self,
+theorem norm_sq_eq_toReal_re_inner (x : Tensor X I) :
+    ‖x‖ ^ 2 = toReal (RCOps.re (R := R) (inner K x x)) := by
+  rw [norm_def, toReal_rnorm_eq_sqrt_sum, toReal_re_inner_self,
     Real.sq_sqrt (Finset.sum_nonneg fun _ _ => sq_nonneg _)]
 
 open scoped Bridge in
-/-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `requiv (rnorm a)` of `K`. -/
-theorem norm_smul' (a : K) (x : Tensor X I) : ‖a • x‖ = ρ (RNorm.rnorm a) * ‖x‖ := by
+/-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `toReal (rnorm a)` of `K`. -/
+theorem norm_smul' (a : K) (x : Tensor X I) :
+    ‖a • x‖ = toReal (RNorm.rnorm (R := R) a) * ‖x‖ := by
   rw [norm_def, norm_def, ← norm_flatK, ← norm_flatK, flatK_smul, norm_smul]
   rfl
 
@@ -481,8 +463,8 @@ instance instCompleteSpace : CompleteSpace (Tensor X I) :=
   haveI : CompleteSpace K := Bridge.completeSpace_of_lawfulRCOps (R := R)
   flatKIsometryEquiv.completeSpace
 
-omit [ROps R] [LawfulDataROps R] [LawfulROps R] [LawfulDataRCOps (R := R) K]
-  [LawfulRCOps (R := R) K] [LawfulRCOpsOver R K] [LawfulTensorRingOps Ks K] in
+omit [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
+  [LawfulTensorRingOps Ks K] in
 theorem inner_eq_dot (x y : Tensor X I) : inner K x y = x.dot y := rfl
 
 end Normed
@@ -491,116 +473,114 @@ end Normed
 
 section NormedReal
 
-variable [ROps K] [LawfulDataROps K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-
-local notation "ρ" => LawfulDataRNorm.requiv (E := K)
+variable [ROps K] [ToReal K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 open scoped Bridge in
-private theorem requiv_neg' (a : K) : ρ (-a) = -ρ a := by
-  have h := LawfulROps.requiv_add (-a) a
-  rw [neg_add_cancel, LawfulROps.requiv_zero] at h
+private theorem toReal_neg' (a : K) : toReal (-a) = -toReal a := by
+  have h := LawfulROps.toReal_add (-a) a
+  rw [neg_add_cancel, LawfulROps.toReal_zero] at h
   linarith
 
-omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-private theorem requiv_ofReal' (r : ℝ) : ρ (ROps.ofReal (R := K) r) = r := by
-  simp [ROps.ofReal]
+omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+private theorem toReal_ofReal' (r : ℝ) : toReal (ToReal.ofReal r : K) = r :=
+  LawfulROps.toReal_ofReal r
 
 omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-private theorem requiv_star' (a : K) : ρ (star a) = ρ a := by
+private theorem toReal_star' (a : K) : toReal (star a) = toReal a := by
   have h := LawfulRCOps.conj_re (R := K) a
   rwa [LawfulROps.re_eq, LawfulROps.re_eq] at h
 
 omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-/-- `‖a‖ = |requiv a|` for the norm of the scalar itself. -/
-private theorem requiv_rnorm_scalar (a : K) : ρ (RNorm.rnorm a) = |ρ a| := by
+/-- `‖a‖ = |toReal a|` for the norm of the scalar itself. -/
+private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a| := by
   have hsq := LawfulRCOps.rnorm_sq_eq_def (R := K) a
   rw [LawfulROps.re_eq, LawfulROps.im_eq_zero] at hsq
-  have hnn : 0 ≤ ρ (RNorm.rnorm a) := by
+  have hnn : 0 ≤ toReal (RNorm.rnorm a) := by
     let _ := Bridge.instNormedFieldOfOps (R := K) (K := K)
     exact norm_nonneg a
   rw [← Real.sqrt_sq hnn, hsq, ← Real.sqrt_sq_eq_abs]
-  simp [ROps.toReal, sq]
+  simp [sq]
 
-/-- The flat coordinates of a tensor over a real scalar, mapped to `ℝ` by `requiv`. An isometric
+/-- The flat coordinates of a tensor over a real scalar, mapped to `ℝ` by `toReal`. An isometric
 linear bijection (`norm_flatReal`, `flatReal_add`, `flatReal_smul`, `flatRealIsometryEquiv`). -/
 noncomputable def flatReal (x : Tensor X I) : EuclideanSpace ℝ (Fin (nI * nX)) :=
-  WithLp.toLp 2 fun k => ρ (ArrayType.get x.data k.1 (x.lt_size_data k.2))
+  WithLp.toLp 2 fun k => toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2))
 
-omit [HasDefaultFlatRepr K Ks] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [ROps K] [LawfulROps K] [TensorRingOps Ks K]
+  [LawfulTensorRingOps Ks K] in
 @[simp]
 theorem flatReal_apply (x : Tensor X I) (k : Fin (nI * nX)) :
-    flatReal x k = ρ (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
+    flatReal x k = toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
 
-omit [HasDefaultFlatRepr K Ks] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 theorem flatReal_injective : Function.Injective (flatReal (X := X) (I := I) (Ks := Ks)) := by
   intro x y h
   apply data_ext
   intro k hk
-  exact (LawfulDataRNorm.requiv (E := K)).injective (congrArg (· ⟨k, hk⟩) h)
+  exact LawfulROps.toReal_injective (congrArg (· ⟨k, hk⟩) h)
 
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 @[simp]
 theorem flatReal_zero : flatReal (0 : Tensor X I) = 0 := by
-  ext k; simp [LawfulROps.requiv_zero]
+  ext k; simp [LawfulROps.toReal_zero]
 
 @[simp]
 theorem flatReal_add (x y : Tensor X I) : flatReal (x + y) = flatReal x + flatReal y := by
-  ext k; simp [LawfulROps.requiv_add]
+  ext k; simp [LawfulROps.toReal_add]
 
 @[simp]
 theorem flatReal_neg (x : Tensor X I) : flatReal (-x) = -flatReal x := by
-  ext k; simp [requiv_neg']
+  ext k; simp [toReal_neg']
 
 @[simp]
 theorem flatReal_sub (x y : Tensor X I) : flatReal (x - y) = flatReal x - flatReal y := by
   ext k; simp [sub_eq_add_neg]
 
 @[simp]
-theorem flatReal_smul (a : K) (x : Tensor X I) : flatReal (a • x) = ρ a • flatReal x := by
-  ext k; simp [LawfulROps.requiv_mul]
+theorem flatReal_smul (a : K) (x : Tensor X I) : flatReal (a • x) = toReal a • flatReal x := by
+  ext k; simp [LawfulROps.toReal_mul]
 
-omit [HasDefaultFlatRepr K Ks] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 theorem flatReal_surjective : Function.Surjective (flatReal (X := X) (I := I) (Ks := Ks)) := by
   intro w
-  refine ⟨⟨ArrayType.ofFn (nI * nX) fun k => (LawfulDataRNorm.requiv (E := K)).symm (w k),
+  refine ⟨⟨ArrayType.ofFn (nI * nX) fun k => ToReal.ofReal (w k),
     ArrayType.size_ofFn ..⟩, ?_⟩
   ext k
-  simp
+  simp [LawfulROps.toReal_ofReal]
 
 open scoped Bridge in
 /-- The inner product `dot` in flat coordinates (`star` is the identity on a real scalar). -/
-theorem requiv_inner (x y : Tensor X I) :
-    ρ (inner K x y) = inner ℝ (flatReal x) (flatReal y) := by
-  change ρ (x.dot y) = _
+theorem toReal_inner (x y : Tensor X I) :
+    toReal (inner K x y) = inner ℝ (flatReal x) (flatReal y) := by
+  change toReal (x.dot y) = _
   rw [dot_eq_sum_data]
   have hmap : ∀ {n : Nat} (s : Finset (Fin n)) (f : Fin n → K),
-      ρ (∑ i ∈ s, f i) = ∑ i ∈ s, ρ (f i) := by
+      toReal (∑ i ∈ s, f i) = ∑ i ∈ s, toReal (f i) := by
     intro n s f
     classical
     induction s using Finset.induction_on with
-    | empty => simp [LawfulROps.requiv_zero]
-    | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulROps.requiv_add, ih]
+    | empty => simp [LawfulROps.toReal_zero]
+    | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulROps.toReal_add, ih]
   rw [hmap]
-  simp only [PiLp.inner_apply, flatReal_apply, LawfulROps.requiv_mul, requiv_star']
+  simp only [PiLp.inner_apply, flatReal_apply, LawfulROps.toReal_mul, toReal_star']
   apply Finset.sum_congr rfl
   intro k _
   simp [mul_comm]
 
 /-- The tensor norm in flat coordinates. -/
-theorem requiv_rnorm (x : Tensor X I) : ρ (RNorm.rnorm x) = ‖flatReal x‖ := by
-  rw [← norm_def, ← sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _), norm_sq_eq_reHom_inner,
+theorem toReal_rnorm (x : Tensor X I) : toReal (RNorm.rnorm x) = ‖flatReal x‖ := by
+  rw [← norm_def, ← sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _), norm_sq_eq_toReal_re_inner,
     LawfulROps.re_eq]
-  change ρ (inner K x x) = _
-  rw [requiv_inner, real_inner_self_eq_norm_sq]
+  rw [toReal_inner, real_inner_self_eq_norm_sq]
 
-theorem norm_eq_sqrt_dot (x : Tensor X I) : ‖x‖ = Real.sqrt (ρ (x.dot (R := K) x)) := by
-  have h : ρ (x.dot (R := K) x) = ‖x‖ ^ 2 := by
-    rw [norm_sq_eq_reHom_inner, LawfulROps.re_eq]
+theorem norm_eq_sqrt_dot (x : Tensor X I) : ‖x‖ = Real.sqrt (toReal (x.dot (R := K) x)) := by
+  have h : toReal (x.dot (R := K) x) = ‖x‖ ^ 2 := by
+    rw [norm_sq_eq_toReal_re_inner, LawfulROps.re_eq]
     rfl
   rw [h, Real.sqrt_sq (norm_nonneg _)]
 
-theorem norm_flatReal (x : Tensor X I) : ‖flatReal x‖ = ‖x‖ := (requiv_rnorm x).symm
+theorem norm_flatReal (x : Tensor X I) : ‖flatReal x‖ = ‖x‖ := (toReal_rnorm x).symm
 
 theorem dist_flatReal (x y : Tensor X I) : dist (flatReal x) (flatReal y) = dist x y := by
   rw [dist_eq_norm, dist_eq_norm, ← flatReal_sub, norm_flatReal]
@@ -627,7 +607,7 @@ noncomputable instance instInnerProductSpace :
     @InnerProductSpace K (Tensor X I) (inferRCLike K) _ :=
   -- The laws are elaborated before `inferRCLike K` is in scope (with it, `RCOps ?R K` and `Zero K`
   -- would also be found through `RCLike K`).
-  have norm_sq := norm_sq_eq_reHom_inner (R := K) (X := X) (I := I) (Ks := Ks)
+  have norm_sq := norm_sq_eq_toReal_re_inner (R := K) (X := X) (I := I) (Ks := Ks)
   have conj_symm := star_inner (R := K) (X := X) (I := I) (Ks := Ks)
   have add_left := inner_add_left' (R := K) (X := X) (I := I) (Ks := Ks)
   have smul_left := inner_smul_left' (R := K) (X := X) (I := I) (Ks := Ks)
@@ -661,7 +641,7 @@ noncomputable instance instNormedSpaceRCLike : NormedSpace K (Tensor X I) :=
 noncomputable instance instInnerProductSpaceRCLike : InnerProductSpace K (Tensor X I) :=
   { (instNormedSpaceRCLike : NormedSpace K (Tensor X I)) with
     toInner := instInnerTensor
-    norm_sq_eq_re_inner := norm_sq_eq_reHom_inner
+    norm_sq_eq_re_inner := norm_sq_eq_toReal_re_inner
     conj_inner_symm := star_inner
     add_left := inner_add_left'
     smul_left := fun x y r => inner_smul_left' r x y }

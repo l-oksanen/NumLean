@@ -111,7 +111,7 @@ variable {R : Type} [HasDefaultFlatRepr K Ks] [RCOps R K] [ROps R] [TensorRingOp
 /-- `rnorm x = sqrt (re ⟪x, x⟫)` with the computable sesquilinear `Inner K (Tensor X I)` (`dot`,
 `VMul.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the
 real scalar's `ROps.sqrt`. The single source of the tensor norm: the Mathlib norm is
-`requiv (rnorm x)` (`Data/Tensor/Algebra/Lawful.lean`). -/
+`toReal (rnorm x)` (`Data/Tensor/Algebra/Lawful.lean`). -/
 instance instRNorm : RNorm (Tensor X I) R where
   rnorm x := ROps.sqrt (RCOps.re (K := K) (inner K x x))
 
