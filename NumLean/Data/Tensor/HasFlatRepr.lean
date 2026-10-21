@@ -101,6 +101,25 @@ theorem get_writeBlock_of_mem (src ks : Ls) (off j k : Nat) (hk : k < j)
 
 end WriteBlock
 
+/-! ### Reading a block -/
+
+/-- Run-time body of `readBlock`: one `ArrayType.ofFnBlocks` on uninitialised memory with a single
+block, whose value is the `USize` offset (computed once); each component is an `ArrayType.uget` at
+the offset plus `k`, with no `Nat` arithmetic per element. The block lies in range by the
+hypothesis of `readBlock`, and arrays have fewer than `USize.size` elements. -/
+@[inline] unsafe def readBlockImpl (ks : Ks) (off : Nat) (_h : off + nI * nX ≤ ArrayType.size ks) :
+    Tensor X I :=
+  { data := ArrayType.ofFnBlocks 1 (nI * nX) (fun _ => off.toUSize)
+      (fun base k => ArrayType.uget ks (base + k.val.toUSize) lcProof)
+    size_data := lcProof }
+
+/-- The sub-tensor stored at the components `off, …, off + nI * nX - 1` of `ks`. Run time:
+`readBlockImpl`. -/
+@[implemented_by readBlockImpl]
+def readBlock (ks : Ks) (off : Nat) (h : off + nI * nX ≤ ArrayType.size ks) : Tensor X I :=
+  { data := ArrayType.ofFn (nI * nX) fun k => ArrayType.get ks (off + k.1) (by omega)
+    size_data := by simp }
+
 /-! ### The instance -/
 
 /-- Component `j` of a tensor: element `j` of its storage. -/
@@ -124,10 +143,8 @@ instance instHasFlatReprTensor : HasFlatRepr (Tensor X I) Ks (nI * nX) where
     simp only [Tensor.mk.injEq]
     apply ArrayType.toArray_injective
     simp
-  get ks off h :=
-    { data := ArrayType.ofFn (nI * nX) fun k => ArrayType.get ks (off + k.1) (by omega)
-      size_data := by simp }
-  getComp_get_eq_array_get := by intros; simp
+  get ks off h := readBlock ks off h
+  getComp_get_eq_array_get := by intros; simp [readBlock]
   set ks off x h := writeBlock x.data ks off (nI * nX)
   size_set := by intros; simp
   array_get_set_eq := by

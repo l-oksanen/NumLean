@@ -588,7 +588,8 @@ file):
 - `instance : HasDefaultFlatRepr (Tensor X I) Ks` and `instHasFlatReprTensor : HasFlatRepr (Tensor X I)
   Ks (nI * nX)` for `Ks : Type` (universe 0, because `ArrayType.ofFnBlocks` takes the block type
   `Tensor X I : Type`). No `[Inhabited K]`, no `[TensorType Ks]`. `getComp xs i = ArrayType.get
-  xs.data i`; `get ks off` is one `ArrayType.ofFn (nI * nX) (fun k => ArrayType.get ks (off + k))`;
+  xs.data i`; `get ks off` is `Tensor.readBlock ks off h` (logically one `ArrayType.ofFn (nI * nX) (fun k =>
+  ArrayType.get ks (off + k))`, run time `readBlockImpl`, see the C check);
   `push` is `ArrayType.append ks x.data`; `replicate` and `ofFn` are `ArrayType.ofFnBlocks n (nI * nX)
   f Tensor.blockComp` (the sub-tensor is evaluated once, nothing is filled); `set` is
   `Tensor.writeBlock x.data ks off (nI * nX)`. All laws proved (`toVector`/`fromVector` are
@@ -601,8 +602,15 @@ file):
   `data_curry`, `data_uncurry` are `rfl`); no `TensorType`/`Inhabited` binders. `NDArray` stores
   `data : Ks` and `size_data : size data = shape.numel * nX`; `mk?` checks the size, `toNDArray`/
   `toTensor?` need no casts (`size_data_of_shape_eq` carries the shape equation).
-- Checked by `#guard`s in a temporary test (nested `Tensor (Tensor Float (Fin 2)) (Fin 3)` at
-  `Buffer Float`: `ofFn`, `get`, `set`, `replicate`, `push`, `reindex`, `uncurry`; removed afterwards).
+- `Tensor.readBlock ks off h` (the `get` of the instance) is `@[implemented_by readBlockImpl]`: one
+  `ArrayType.ofFnBlocks 1 (nI * nX) (fun _ => off.toUSize) (fun base k => ArrayType.uget ks (base + k.val.toUSize)
+  lcProof)` on uninitialised memory, the offset computed once, `size_data := lcProof` (the block lies
+  in range by the hypothesis; arrays are smaller than `USize.size`). The logical body is the
+  `ArrayType.ofFn` with `ArrayType.get`.
+- Checked by `#guard`s (`Tests/FloatTensor.lean`, nested `Tensor (Tensor Float (Fin 3)) (Fin 4)` at
+  `Buffer Float`: every component through `nested[i][j]`, and a row updated by `set` without touching the
+  original). Earlier (s11) also by a temporary test of `ofFn`, `set`, `replicate`, `push`, `reindex`,
+  `uncurry`.
 
 C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s11check -c`, `Buffer Float`):
 - `Tensor.writeBlock` (through `Tensor.set` of a `Tensor (Tensor Float (Fin 4)) (Fin 8)`): a bare
@@ -610,11 +618,13 @@ C check (owner standard 3; 2026-10-20, `lake env lean --root=/tmp/s11check -c`, 
   read, one inline memcpy write with the exclusivity check, `lean_usize_add` for the counter. No
   `lean_nat_*`, boxing, `lean_apply_*` or allocation per element. The row offset `i * nX` is one
   `lean_nat_mul` + `lean_usize_of_nat` per call.
-- `Tensor.get` of a row (`ArrayType.ofFn` = `Buffer.ofUFn.loop`): inline memcpy read and write per
-  element, but the read index `off + k` is Nat arithmetic on scalars (`lean_usize_to_nat`,
-  `lean_nat_add`, `lean_usize_of_nat`) per element, because `ArrayType.ofFn` hands the element
-  function a `Fin` index. No heap allocation. Removing it needs a `USize`-indexed `ofUFn` in
-  `ArrayType` (an API change; not made, same remark as `copyGather` in s10).
+- `Tensor.get` of a row (fix-1-2, scratch `/tmp/fix12/Scratch.lean`, `m[i]` on `Tensor (Tensor Float
+  (Fin 4)) (Fin 8)`): the element loop is the specialised `Buffer.ofFnBlocks.inner`: `lean_usize_dec_lt`,
+  two `lean_usize_add`, a shift by 3, one inline memcpy read and one inline memcpy write with the
+  exclusivity check. No `lean_nat_*` (the earlier `lean_nat_add` is gone), no `lean_apply_*`, no
+  allocation per element. The `lean_usize_to_nat`/`lean_usize_of_nat` pair of the component index
+  (`ofFnBlocks` hands it over as a `Fin`, as in `copyGatherImpl`) remains: scalars, no call on the
+  hot path after `cc -O3`. Per call: one `lean_nat_mul` for the row offset `i * nX`.
 - `Tensor.ofFn` of nested tensors: the outer `ofFnBlocks` loop calls the element function once per
   block (`lean_apply_1` of the user's `f`, which is the function itself).
 
