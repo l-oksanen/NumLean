@@ -1828,3 +1828,148 @@ Additions that do not break a downstream build but are new API: `Interfaces/Byte
 `Impl/` loops), `Data/Scalars/{Integers,FastLiterals}.lean`,
 `Data/Scalars/Float64/Bits.lean`, `Float32/Bits.lean` (`Float.ofBits_toBits`),
 `Data/Scalars/Complex32/RealAction.lean`; `Data/Tensor/Reshape.lean`, `Data/Vector/LayoutMap.lean`, `Data/Vector/TensorScatter.lean`, `Data/Vector/TensorType/CopyGather.lean` and `Interfaces/Fold/Fin.lean` are newly listed in `NumLean.lean`.
+
+#### SciLeanReborn
+
+Survey of `/home/tskrivan/Documents/SciLeanReborn`, branch `master`, commit `f8418f9` (clean tree; 254
+tracked `.lean` files; `lakefile.toml` requires NumLean by `path = "../NumLean"`). Read-only: `git
+ls-files`, `grep` and file reads, no `lake`. Nothing was built, so the replacements below are
+derived from the catalogue (labels `R*`, `C*`, `U*` above) and from reading the code, not checked by
+a compiler; the proofs marked "redo" must be tried. Paths are relative to the SciLeanReborn root.
+
+##### 1. The 20 files that name removed or changed storage types
+
+The grep `VectorType|HasFlatRepr|HasDefaultFlatRepr|FloatArray|Float64Vector|Float32Vector|Float64Array|Complex64Vector|Complex32Vector|ByteVector|Float32Array`
+matches 44 lines in 20 files. `Float64Vector`, `Float32Vector`, `Float64Array`, `Complex64Vector`,
+`Complex32Vector`, `ByteVector`, `Float32Array` do not occur at all. 8 of the 20 files break through
+their own uses (A); 11 only through the `{Rs : ℕ → Type}` binder of §2 (B); 1 does not break (C).
+
+(A) Files with uses that need an edit:
+
+| File:lines | Use | Breaks (label) | Replacement |
+|---|---|---|---|
+| `FiniteDifferences/Internal/Spec/CompactLele.lean:38-39` | `[HasDefaultFlatRepr Y (Vector ℝ)] [HasFlatRepr Y (Vector ℝ) nY]` | `Vector ℝ` is no `ArrayType` any more (R9, C1, C7): the binder does not elaborate | `Vector ℝ` → `Array ℝ` (the spec storage of `ℝ`, `ℂ`; the instance `RealModelOps ℝ (Array ℝ)` is the one the `Impl` terms use) |
+| `FiniteDifferences/Internal/Spec/Poisson.lean:140-141` | same two binders | R9, C1, C7 | same |
+| `FiniteDifferences/Internal/Spec/Stencils.lean:58-59` | same two binders on `writeLoop_get` (`HasFlatRepr X (Vector ℝ) nX`) | R9, C1, C7 | same |
+| `LinearAlgebra/DirectSpec.lean:145, 172` | same two binders on `solveTridiagonal_isSome_of_dominant` and the cyclic one | R9, C1, C7 | same |
+| `LinearAlgebra/Internal/Spec/Tridiagonal.lean:56, 86, 407-408, 723-724` | the same binders on three `variable` lines and two theorems | R9, C1, C7 | same; the proofs use only `Tensor.getElem_*`, `Tensor.getElem_ofFn`, `Tensor.getElem_set_*` (all kept, U2, C3), so no proof change is expected |
+| `LinearAlgebra/Internal/Spec/Arnoldi.lean:54-55` | `{Ks : ℕ → Type} [VectorType Ks K] [TensorType Ks] [Inhabited K]` on the `Curry` section | R1, C5, C8: `Ks : ℕ → Type` and `VectorType` are gone; `curry`/`uncurry` need no `TensorType`/`Inhabited` | `{Ks : Type} [ArrayType Ks K]`, drop `[TensorType Ks] [Inhabited K]` |
+| same, 59-62 | `cast_cast_data (h : a = b) (h' : b = a) (d : Ks a) : h' ▸ h ▸ d = d` and its use in `curry_uncurry` (`cases x with \| mk d`, `congrArg Tensor.mk`) | C2, C8: no size index, no casts; `Tensor.mk` takes a size proof | delete `cast_cast_data`; `curry_uncurry` is `rfl` or `by cases x; rfl` (`Tensor.data_curry`/`data_uncurry` are `rfl`, the size field is a proof). Redo, simpler |
+| same, 70-77 | `curry_zero` via `h ▸ VectorType.replicate (As := Ks) a 0 = VectorType.replicate b 0` | R1, C2: sized `replicate` and casts gone | `Tensor.ext`-style proof: both storages are `ArrayType.replicate _ 0` of sizes `nI * nJ * nX` and `nI * (nJ * nX)`, equal by `Nat.mul_assoc` (`simp [Tensor.zero_def, Nat.mul_assoc]` is the first thing to try). Redo |
+| same, 218-223 | `get_zero_nested`: `HasFlatRepr.ext (Ks := Vector ℝ)`, `show _ = VectorType.get (VectorType.replicate (As := Vector ℝ) (nI * 1) 0) j h` | R1, R2, R9: `VectorType.get/replicate` and `Vector ℝ` gone | `(Ks := Array ℝ)`; `ArrayType.get (ArrayType.replicate _ 0) j h` is closed by `ArrayType.get_replicate` (the bound `h` now reads `j < ArrayType.size …`). Redo |
+| `LinearAlgebra/Internal/Spec/Lanczos.lean:44-46, 54` | the same `Curry` binders and `uncurry_curry` with `cast_cast_data` | R1, C5, C8 | as Arnoldi: binders, `uncurry_curry` by `rfl`; the `open … (cast_cast_data)` line goes |
+| `ODE/Internal/Spec/Vec.lean:25, 28-32, 40` | `HasFlatRepr.ext (Ks := Vector ℝ)`, `HasFlatRepr.getComp (Vector ℝ) (a * x[i]) 0 hj = … := rfl`, `- TensorRingOps.get_tensorAxpy, TensorRingOps.get_tensorAxpy_id`, `get_copySlice` (docstring) | R9 for `Vector ℝ`; C4/C5: `get_tensorAxpy_id` and `getElem_copySlice` (renamed from `get_copySlice`) are now statements about `Tensor K (Fin n)` read with `[ ]`; the spec goes through `ofFlat` | `(Ks := Array ℝ)`, `getComp (Array ℝ)`; the two theorems `axpy_eq`, `copyInto_eq` must be redone on top of the new `Impl.ODE.axpy`/`copyInto` (see the `ODE/Internal/Impl/Vec.lean` row in §2): one step `(ofFlat T)[i] = T[(toFin i).1]` (`rfl`; NumLean has it as a private lemma `getElem_ofFlat_scalar` in `Tensor/Algebra/Equiv.lean`), then `get_tensorAxpy_id` / `getElem_copySlice` |
+
+(B) Files whose uses are the generic binders `[HasDefaultFlatRepr Y Rs] [HasFlatRepr Y Rs nY]` and keep
+working (same class heads, C1 changes only the field layout): `Interpolation/Basic.lean:25`,
+`Interpolation/Internal/Impl/{Barycentric:37, Chebyshev:24, Interp1D:31, Interp2D:21, Piecewise:35,
+Spline:51}.lean`, `Interpolation/Types.lean:45, 56`, `LinearAlgebra/Direct.lean:91-92, 103-104`,
+`LinearAlgebra/Internal/Impl/Tridiagonal.lean:39, 79`, `SciLeanRebornTests/LinearAlgebra.lean:485`
+(`triRow`). They break only because `Rs` is declared `ℕ → Type` in the same signatures (C6, §2);
+after `{Rs : Type}` the `HasFlatRepr Y Rs nY` binders elaborate unchanged, and they never use the
+fields of `HasFlatRepr`. `SciLeanRebornTests/LinearAlgebra.lean:484` also has `{Rs : ℕ → Type}`
+on `triRow`.
+
+(C) `SciLeanRebornTests/ODE.lean:2293` and `:2317` mention `FloatArray` and `tensorAxpyImpl`/`copySliceImpl`
+in a docstring (see §2, run-time story). No code.
+
+##### 2. Indirect breakage in the other files
+
+1. **`{Rs : ℕ → Type} [RealModelOps R Rs]` (C6): the dominant breakage.** 99 files bind it (the 99
+   files that mention `RealModelOps`; 151 occurrences of `Rs : ℕ → Type` plus 2 of `Ks : ℕ → Type`,
+   the latter in the Arnoldi/Lanczos rows above; the 2 `Ks` files may or may not also bind `Rs`): the class `RealModelOps R (Rs : outParam Type)` no
+   longer takes `ℕ → Type`, so every one of these signatures is a type error. Distribution
+   (files): `FiniteDifferences` 16, `Interpolation` 10, `LinearAlgebra` 25, `ODE` 19,
+   `Optimization` 11, `Quadrature` 8, `RootFinding` 8, `SciLeanReborn/Basic.lean` (the two
+   `ValueSpace` instances, lines 40-44, and the docstring at line 12), one test file. Replacement:
+   `{Rs : ℕ → Type}` → `{Rs : Type}`, mechanical (`sed`), no other change at the binder. `Rs` is an
+   `outParam`, so call sites at `Float` and `ℝ` still find `RealModelOps Float (Buffer Float)` and
+   `RealModelOps ℝ (Array ℝ)`.
+2. **`ODE/Internal/Impl/Vec.lean:34, 43` (C2, C5, C4): the `Tensor` constructor over class results.**
+   `axpy` and `copyInto` build `{ data := TensorRingOps.tensorAxpy a x.data map y.data map hmap }` and
+   `{ data := TensorType.copySlice (K := R) x.data map dst.data map hmap }`: `x.data` is no longer
+   a sized `Tensor`-like vector, the methods take and return `Tensor R (Fin (nI * 1))`, and `Tensor.mk`
+   needs `size_data`. Replacement: `Tensor.ofFlat (TensorRingOps.tensorAxpy a x.flat map y.flat map
+   hmap)` and `Tensor.ofFlat (TensorType.copySlice x.flat map dst.flat map hmap)` (the same
+   idiom as NumLean's `Tensor/Algebra/Ops.lean`, `View.lean`); `flat`/`ofFlat` reinterpret the same
+   storage, so the in-place behaviour documented in the file (unique `y` is reused) is kept in
+   principle. The `NumLean has no user-level axpy (GAP(N7))` and `no Tensor.copy (GAP(N8))`
+   comments stay true.
+3. **Uses ruled out by grep** (no match in the 254 files): `Tensor.mk` with an anonymous
+   constructor outside Arnoldi/Lanczos/ODE `Vec`; `.data` of a tensor outside ODE `Vec`; direct
+   `TensorRingOps.*`/`TensorType.*`/`TensorScatterAddOps.*` calls outside ODE `Vec` (the other hits are
+   docstrings); `copyGather` or `copySlice` with a destination (the only `copySlice` call is the
+   ODE `Vec` one, which has a destination by design and keeps it, C4 concerns only `copyGather`);
+   `[TensorType …]`/`[TensorRingOps …]`/`[LawfulTensorRingOps …]` binders (only the two `[TensorType Ks]`
+   of Arnoldi/Lanczos); `LawfulRealModelOps`/`LawfulDataRealModelOps`; `HasFlatRepr.toTensor`,
+   `vector_ext`, `get_toTensor` (R10); `Float64Vector`/`FloatArray` in code; `NumLean.Experimental`
+   imports (SciLeanReborn imports `NumLean` and `NumLean.Interfaces.RealModel` only, `Basic.lean:3-4`);
+   `GetElem` on a raw storage (no `Buffer`/`ArrayType`/`ByteArray` in the sources).
+4. **`[Inhabited …]` (C3).** 106 `letI : Inhabited R := ⟨0⟩` (or `Y`) in 28 files and 32 lines with
+   `[Inhabited ℝ]`/`[Inhabited K]` binders (11 files) in the Spec theorems of Arnoldi, GMRES, Lanczos, Ritz,
+   Spline, Adaptive exist for `Tensor.ofFn`, `ofVector`, `gather`, `View.extract`. They keep
+   compiling (an instance that is no longer needed is harmless), so they are not a break; they can be
+   deleted in a later cleanup, except where an `Inhabited` instance serves `getElem!` or `Array`
+   lemmas (the `Adaptive.lean`/`Fixed.lean`/`Dense.lean` `Array` lemmas), which are not storage.
+5. **Lemma names SciLeanReborn uses from NumLean** (47 qualified names `Tensor.*`, `TensorRingOps.*`,
+   `TensorType.*`, `HasFlatRepr.*`, `IndexType.*`, `NDArray.*`, `View.*`, `Layout.*`): each exists in the
+   branch (checked by grep for the last component). The ones whose statement changed are
+   `Tensor.get_ofVector` (no `[Inhabited X]`), `TensorRingOps.get_tensorAxpy_id`, `get_tensorAxpy`
+   (now `getElem` on `Tensor`, C5/C13) and `get_copySlice` (renamed `getElem_copySlice`, C4): all
+   used only in `ODE/Internal/Spec/Vec.lean` (§1) and, for `get_ofVector`, in
+   `FiniteDifferences/Internal/Spec/{Compact,SSP}.lean` and `ODE/Internal/Spec/Tableau.lean`
+   (~30 `rw [Tensor.get_ofVector]`, which still apply: the lemma only lost its instance argument).
+6. **`h ▸` casts on sized storage**: only `cast_cast_data` (Arnoldi, §1); all other `▸` are on
+   scalars and propositions. **`Tensor.ofFn` internals**: no `unfold Tensor.ofFn`/`simp [Tensor.ofFn]`
+   (only `Tensor.getElem_ofFn`, kept). **Run-time story (not verified):** the ODE memory tests of
+   `SciLeanRebornTests/ODE.lean` (`testHeatMemory`, around lines 2280-2330) assert that no buffer is
+   allocated per step (page faults; `axpy`/`copyInto` run in place on unique buffers), and print the
+   small-allocation counts (99 per RK4 step, 286/283 per Dormand–Prince attempt, "5 in
+   `tensorAxpyImpl`/`copySliceImpl`", "6 per `axpy`/`copyInto`"). With the generic loops of
+   `Data/ArrayType/Impl/` (`ArrayType.tensorAxpyImpl`, `copySliceImpl`) the page-fault assertion must
+   hold if `flat`/`ofFlat` keep the buffer unique; the printed counts will differ and the docstring
+   (names and numbers) is to be updated. This is the one place where the run-time story is not
+   settled by reading and needs `lake exe scileantests` after the port. `bench/` and `reference/`
+   hold timings of the old storage and must be re-measured.
+
+##### 3. Things that do not break
+
+- The `deriving`/instance machinery of SciLeanReborn: no `HasFlatRepr` instance or `deriving` in the
+  sources (the 30 `HasFlatRepr` hits are binders, §1(B)).
+- All uses of the tensor API in the `Impl` code at `Float` and in the `Spec`/`Theory` code at `ℝ`:
+  `X^[…]` types, `x[i]`, `x[i] := v`, `Tensor.get`/`set`/`ofFn`/`ofVector`, `Tensor.getElem_*`
+  lemmas, `+`, `-`, `•`, `inner`, `matVecMul`, `*ᵥ`, `Axpy.axpy`, norms (U1–U4, U6); `for_all`/
+  `for_all_fast` loops and `Layout`/`FinHTuple` (U5).
+- Mathlib-side `Theory/` files (no NumLean storage), the scalar instances (`Float`, `ℝ`, `ℂ`; U7), the
+  executables' link line (`-lNumLeanNative` is still built; the scalar-array C remains, U8, R13).
+- Literal handling (C11, C12): `Float` literals now go through the fast instances; SciLeanReborn needs
+  no change, and `FieldOps` instances in SciLeanReborn: none.
+
+##### 4. Summary
+
+- **Files that break: 107 of 254**: the 101 files with a `: ℕ → Type` binder (99 with
+  `Rs : ℕ → Type` plus `[RealModelOps R Rs]`, 2 with `Ks : ℕ → Type`: Arnoldi, Lanczos) together with
+  the 20 files that name the storage types (14 of the 20 are among the 99). `ODE/Internal/Impl/Vec.lean`
+  is one of the 99. The other 147 files compile unchanged by this reading; the unknown among them is
+  whether `Spec` proofs at `ℝ` are sensitive to the storage under `ℝ^[n]` changing from `Vector ℝ` to
+  `Array ℝ` (they use only the `Tensor.*` API, so a failure is not expected).
+- **Uses:** 151 `Rs : ℕ → Type` binders and 2 `Ks : ℕ → Type` (mechanical); 20 occurrences of
+  `(Vector ℝ)` in 6 files (`CompactLele` 2, `Poisson` 2, `FiniteDifferences/Internal/Spec/Stencils` 2,
+  `DirectSpec` 2, `Spec/Tridiagonal` 6, `ODE/Internal/Spec/Vec` 2 lines: mechanical `Vector ℝ` →
+  `Array ℝ`) and `Vector ℝ` as an explicit argument in Arnoldi (`Ks := …`, `As := …`) and ODE `Spec/Vec`
+  (`(Ks := Vector ℝ)`); 6 occurrences of `VectorType` on 5 lines of Arnoldi/Lanczos (proofs to
+  redo); 2 definitions in ODE `Impl/Vec.lean` (`axpy`, `copyInto`) to rewrite with `flat`/`ofFlat`.
+- **Effort:** mechanical: a `sed` of the `Rs`/`Ks` binder over 101 files and of `Vector ℝ` over 8
+  files. Hand work: the two ODE definitions, and six proofs to redo: `axpy_eq`, `copyInto_eq` (ODE
+  `Spec/Vec.lean`), `curry_uncurry`, `curry_zero`, `get_zero_nested` (Arnoldi), `uncurry_curry`
+  (Lanczos), the last two to four of which should shrink to `rfl`/`simp`. Then one build of the
+  whole project, one run of `lake exe scileantests` (ODE memory tests) and re-measured benchmarks.
+  Rough size: about one hour of mechanical edits plus one to two hours of proofs and the run-time
+  check.
+- **Simplifications from the switch:** `cast_cast_data`, the `h ▸` size casts and the
+  `Ks : ℕ → Type` binders with `[TensorType Ks] [Inhabited K]` in the Arnoldi/Lanczos `Curry`
+  sections disappear (`curry`/`uncurry` reuse the storage; `data_curry`/`data_uncurry` are `rfl`);
+  the `GAP(N19)` note about missing `curry`/`uncurry` lemmas is partly answered by them; the 106
+  `letI : Inhabited` and the 32 `[Inhabited …]` binder lines in 11 files (those that serve
+  `ofFn`/`gather`) become removable; the tensor algebra at `Float` now runs through the generic
+  `ArrayType` loops and the fast float literals with no source change.
