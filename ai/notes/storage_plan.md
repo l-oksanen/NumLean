@@ -808,6 +808,27 @@ instance, the real `HasDefaultFlatRepr Float (Buffer Float)` and generic instanc
   `realAxpy` and `realDot` take the element count `n : USize` (in complex elements, `2n` doubles)
   and never read `lean_sarray_size`. Descriptors, evaluation orders and the four-lane `realDot`
   scheme are unchanged. Compiles with `-Wall -Wextra` without warnings. The Lean wrappers follow.
+  - Real-action wrappers (step s31.4, `Complex64/RealAction.lean`): `realScalNative`,
+    `realAxpyNative` and `realDotNative` are `@[inline]`, and the element count is
+    `elemCount bs := bs.usize / ByteRepr.nUSize (X := Complex64)` of the storage's bytes (`=
+    Buffer.size = nI * nX`; trailing bytes are dropped by the division) instead of
+    `(nI * nX).toUSize`, which cost one `lean_nat_mul` and one `lean_usize_of_nat` per call. C check
+    (2026-10-21, scratch file outside the repository, `lake env lean -c`; `a • x`, `Axpy.axpy a x y`
+    and `inner Float x y` at `Complex64^[n]`, and `a • x` at `Tensor Complex64 (Fin m × Fin n)`):
+    each compiles to `lean_sarray_size`, `lean_usize_shift_right` by 4 and the kernel call, with no
+    `lean_nat_*`, no copy and no `lean_apply_*` in the file; the closures of
+    `Benchmarks/Complex64GemvBenchmark.lean` are the same.
+  - Loop alignment (step s31.4, `c/complex64_tensor_ops.c`): `numlean_complex64_real_scal`,
+    `real_axpy` and `real_dot` carry `NUMLEAN_ALIGN_LOOPS`, i.e.
+    `__attribute__((optimize("align-loops=64")))` under GCC (empty for other compilers), so their
+    inner loops (23, 31 and 52 bytes) start at a 64-byte boundary. Reason: in the s31.4 build the
+    31-byte `real_axpy` loop straddled a 64-byte boundary (at `0x60b0`–`0x60cf`, the baseline's at
+    `0x9050`–`0x906e` did not), and a C microbenchmark that loads both builds of
+    `libNumLeanNative.so` into one process and calls their kernels alternately on the same objects
+    measured the 16-element axpy at 27.2–27.9 ns against the baseline's 19.0 ns (1.39–1.48), and at
+    1.11–1.15 for 1024 elements. Aligned: 18.0 ns (0.95) and 952 ns (0.995). The attribute is per
+    function: the file-wide `#pragma GCC optimize` of `c28dd63` changed the code of every kernel and
+    slowed the GEMM. GEMV/GEMM code is unchanged.
 - `Complex32` tensors (`Complex32/HasFlatRepr.lean`, `Complex32/RealAction.lean`):
   `HasDefaultFlatRepr Complex32 (Buffer Complex32)`; `TensorType`, `TensorRingOps` and
   `TensorScatterAddOps` are the generic instances. The real action of `Float32` on every tensor in
@@ -1124,6 +1145,8 @@ The tables follow, one per executable; they pool all valid rounds (8; `forAllBen
 
 #### `complex64GemvBenchmark` (8 paired rounds)
 
+This table is from s31.2; it is superseded by the s31.4 table after it.
+
 | row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N | same run vs `FloatArray` (paired; minima) |
 |---|---|---|---|---|---|---|---|
 | GEMV 1x1 / Lean impl | 580.8 ns | 347.9 ns | 174.1 ns | 0.492 | 0.549 | 3.61 / 2.06 | – |
@@ -1158,6 +1181,93 @@ The tables follow, one per executable; they pool all valid rounds (8; `forAllBen
 | axpy n = 65536 / native | 149.2 µs | 88.03 µs | 93.22 µs | 1.041 | 0.985 | 1.66 / 2.03 | – |
 | inner n = 65536 / complex route | 158.3 µs | 91.05 µs | 103.8 µs | 1.047 | 1.001 | 1.68 / 2.03 | – |
 | inner n = 65536 / native | 106.5 µs | 57.84 µs | 72.41 µs | 1.088 | 0.996 | 2.02 / 2.09 | – |
+
+**s31.4: the native rows after the wrapper change and the loop alignment (2026-10-21, CPU 10).**
+Method as above: the worktree's executable and the baseline copy back to back per round, the order
+alternating, both pinned with `taskset -c 10` and their own `LD_LIBRARY_PATH`, each pair gated
+(CPUs 10 and 11 below 15% busy over 3 s, load average below 6), a 5 s pause before every run; 7
+rounds per iteration, `timeout 900` per run. Two build-and-measure iterations:
+
+- **Iteration 1** (06:07–06:11; HEAD plus the `@[inline]`/`elemCount` wrappers of
+  `Complex64/RealAction.lean`, see 'Settled in Phase 2'). Spreads were 1.01–1.05 where s31.2 had
+  1.6–3.6. Three rows had both ratios above 1.05: `axpy n = 16 / native` 1.092, 1.082 (per round
+  29–36 ns against the baseline's 27 ns), `GEMM 256x256 / native` 1.094, 1.096 (18.86 ms against
+  17.25 ms in every round) and `GEMV 1x1 / native` 1.054, 1.058 (175.5 ns against 166.7 ns).
+- **Iteration 2** (08:23–08:26, after a suspend of the laptop between the iterations; plus the
+  per-function loop alignment of the three real-action kernels). The table; load average 1.3–2.1,
+  every run's user time at least 0.99 of its wall time.
+
+| row | recorded baseline | baseline, this session | Phase 2 | paired ratio | ratio of minima | spread B / N |
+|---|---|---|---|---|---|---|
+| GEMV 1x1 / Lean impl | 580.8 ns | 359.3 ns | 225.8 ns | 0.628 | 0.625 | 1.01 / 1.01 |
+| GEMV 1x1 / native | 260.5 ns | 166.9 ns | 173.9 ns | 1.042 | 1.046 | 1.01 / 1.01 |
+| GEMV 10x10 / Lean impl | 1.6 µs | 1.02 µs | 637.7 ns | 0.625 | 0.625 | 1.01 / 1.01 |
+| GEMV 10x10 / native | 482.9 ns | 303.3 ns | 316.3 ns | 1.044 | 1.046 | 1.06 / 1.01 |
+| GEMV 32x32 / Lean impl | 7.2 µs | 4.588 µs | 3.434 µs | 0.748 | 0.749 | 1.01 / 1.00 |
+| GEMV 32x32 / native | 2 µs | 1.295 µs | 1.305 µs | 1.007 | 1.007 | 1.01 / 1.00 |
+| GEMV 256x256 / Lean impl | 253 µs | 166.2 µs | 144.1 µs | 0.867 | 0.869 | 1.05 / 1.01 |
+| GEMV 256x256 / native | 101.4 µs | 65.44 µs | 65.49 µs | 1.001 | 0.999 | 1.05 / 1.01 |
+| GEMM 10x10 / Lean impl | 11.9 µs | 7.557 µs | 4.589 µs | 0.605 | 0.606 | 1.06 / 1.01 |
+| GEMM 10x10 / native | 2.7 µs | 1.771 µs | 1.772 µs | 0.998 | 0.999 | 1.06 / 1.01 |
+| GEMM 32x32 / Lean impl | 212 µs | 137.6 µs | 103 µs | 0.749 | 0.749 | 1.06 / 1.01 |
+| GEMM 32x32 / native | 58.5 µs | 37.1 µs | 37.21 µs | 1.004 | 1.007 | 1.06 / 1.01 |
+| GEMM 256x256 / Lean impl | 66.9 ms | 42.97 ms | 38.66 ms | 0.900 | 0.902 | 1.06 / 1.01 |
+| **GEMM 256x256 / native** | 26.7 ms | 17.11 ms | 18.81 ms | **1.098** | **1.098** | 1.06 / 1.01 |
+| scal n = 16 / complex route | 243.1 ns | 159.6 ns | 123.5 ns | 0.775 | 0.777 | 1.01 / 1.01 |
+| scal n = 16 / native | 62.2 ns | 39.8 ns | 26.4 ns | 0.663 | 0.744 | 1.17 / 1.03 |
+| axpy n = 16 / complex route | 319.6 ns | 210.3 ns | 128.1 ns | 0.610 | 0.608 | 1.03 / 1.01 |
+| **axpy n = 16 / native** | 40.3 ns | 27 ns | 26.8 ns | **0.993** | **0.996** | 1.09 / 1.03 |
+| inner n = 16 / complex route | 266.6 ns | 176.1 ns | 178.4 ns | 1.005 | 1.011 | 1.07 / 1.03 |
+| inner n = 16 / native | 38.9 ns | 26.1 ns | 26.5 ns | 1.015 | 1.027 | 1.07 / 1.02 |
+| scal n = 1024 / complex route | 2.7 µs | 1.724 µs | 1.532 µs | 0.889 | 0.889 | 1.06 / 1.01 |
+| scal n = 1024 / native | 1.6 µs | 999.9 ns | 856 ns | 0.853 | 0.872 | 1.06 / 1.01 |
+| axpy n = 1024 / complex route | 3.3 µs | 2.11 µs | 1.851 µs | 0.878 | 0.878 | 1.01 / 1.00 |
+| axpy n = 1024 / native | 1.5 µs | 966.6 ns | 961.3 ns | 0.995 | 0.996 | 1.06 / 1.00 |
+| inner n = 1024 / complex route | 2.7 µs | 1.732 µs | 1.733 µs | 1.002 | 1.005 | 1.01 / 1.00 |
+| inner n = 1024 / native | 795.7 ns | 504.2 ns | 502.6 ns | 0.998 | 0.997 | 1.06 / 1.01 |
+| scal n = 65536 / complex route | 155.1 µs | 100.7 µs | 90.07 µs | 0.894 | 0.897 | 1.01 / 1.00 |
+| scal n = 65536 / native | 98.2 µs | 62.26 µs | 54.04 µs | 0.868 | 0.879 | 1.29 / 1.00 |
+| axpy n = 65536 / complex route | 200.6 µs | 126.9 µs | 122 µs | 0.971 | 0.963 | 1.58 / 1.03 |
+| axpy n = 65536 / native | 149.2 µs | 98.66 µs | 98.59 µs | 1.006 | 1.002 | 1.34 / 1.04 |
+| inner n = 65536 / complex route | 158.3 µs | 101.1 µs | 101.7 µs | 1.006 | 1.010 | 1.06 / 1.00 |
+| inner n = 65536 / native | 106.5 µs | 63.16 µs | 63.68 µs | 1.011 | 1.010 | 1.07 / 1.02 |
+
+Every row but one has both ratios at most 1.05 (`GEMV 10x10 / native` and `GEMV 1x1 / native` are
+the closest: 1.044, 1.046 and 1.042, 1.046). `axpy n = 16 / native` went from 1.092 to 0.993 by
+the alignment. **`GEMM 256x256 / native` is not fixed: 1.098, 1.098**, the same in every round.
+Diagnosis (scratch programs outside the repository):
+
+- **Not the kernel.** The C microbenchmark of 'Settled in Phase 2' (both builds of
+  `libNumLeanNative.so` in one process, the same objects) measures the GEMM 256 kernels equal:
+  16.884 / 16.883 ms, 17.891 / 17.901 ms, 16.827 / 16.795 ms (three runs, baseline / Phase 2). Its
+  hot loop (`dot4_rec`, 179 bytes) starts at 32 mod 64 in both libraries of iteration 2. The
+  kernel's source differs from the baseline's only in `doubles()` (`git diff 7c810dd HEAD --
+  c/complex64_tensor_ops.c`), and the Lean wrapper and the benchmark closure compile to the same C.
+- **Not a copy and not the data offsets.** An `LD_PRELOAD` probe of `numlean_complex64_tensor_gemm`
+  in the two benchmark executables: on both sides A, B and C are page-aligned objects with the
+  payload at 24 mod 64 and 24 mod 4096, and C is exclusive (`rc 1`), so `ensure_exclusive` does not
+  copy. The one difference is the capacity: the baseline's `FloatArray`s were grown by doubling
+  (`Complex64Vector.ofVector`, capacity 262142 doubles, an allocation of 2 MB), `Buffer.ofFn`
+  allocates exactly the 1 MB.
+- **The page backing.** Both executables allocate these objects from a mimalloc arena (one 1 GB
+  mapping with `MADV_HUGEPAGE`; the machine's THP mode is `madvise`). The GEMM reads B down its
+  columns, one 4 KB row apart, so it is bound by the TLB unless B is on 2 MB pages. Placement of the
+  exact-size operands decides which of their 2 MB regions get huge pages at first touch:
+  - with the operands' 2 MB regions collapsed into huge pages once before the first call
+    (`madvise(MADV_COLLAPSE)` in the probe), the two sides are equal: Phase 2 16.80, 16.83, 16.85,
+    16.84 ms, baseline 16.86, 16.82, 16.79 ms (one run 17.86). The collapse added 2 MB of huge pages
+    on the Phase 2 side (`AnonHugePages` of the arena 12288 → 14336 kB): one 2 MB region of the
+    operands had been on 4 KB pages. On the baseline it added 4 MB without changing the time (the
+    untouched tails of the doubled capacities).
+  - with THP disabled for the process (`prctl(PR_SET_THP_DISABLE)`), both are on 4 KB pages and
+    within 2%: 22.11 / 22.02 ms and 23.56 / 23.10 ms (Phase 2 / baseline).
+  - without either: 18.78, 18.82 ms against 17.16, 17.15 ms.
+
+So the residual is caused by where the allocator puts `Buffer`'s exact-size 1 MB allocations relative
+to 2 MB huge-page boundaries, not by the kernel. The allocation and alignment policy of `Buffer` is
+the owner's topic (step s31.4), so it was not changed; the row is reported as a blocker. It is not an
+exception of the kind accepted for rule 9 (it is about 10%, and it is not an extra operation in
+otherwise equal machine code).
 
 #### `prodIndexBenchmark` (8 paired rounds)
 
@@ -1369,6 +1479,10 @@ in brackets.
   65536 is at 1.00 and 1.04 (paired). The reverted attempt `c28dd63` also found its 6-instruction
   C loop straddling a 64-byte boundary in `libNumLeanNative.so` (1.4 times slower on a P-core than
   aligned, equal on an E-core).
+  **Fixed in s31.4** (s31.4 table: paired 0.993, minima 0.996) by the inline wrappers with
+  `elemCount` and the per-function loop alignment of the three real-action kernels (see 'Settled
+  in Phase 2'). The wrappers alone left it at 1.092, 1.082: the cause was the loop placement (C
+  microbenchmark: 1.39–1.48 straddling, 0.95 aligned).
 - `complex64GemvBenchmark` **`GEMM 256x256 / native`**: paired 1.133, minima 1.120 (1.145, 1.059).
   Path: `Complex64.tensorGemm` → `Complex64.tensorGemmNative` → `numlean_complex64_tensor_gemm`
   (`dot4_rec`, the B operand read down columns with a 4 KB stride), operands built by `Tensor.ofFn`
@@ -1376,6 +1490,13 @@ in brackets.
   how it takes the data pointers (`(double *) lean_sarray_cptr`) and in the copy function, and the
   Lean wrapper compiles to the same C as before (`c28dd63`); the other native GEMV/GEMM rows have
   paired ratios of at most 0.99.
+  **Still open after s31.4: 1.098, minima 1.098**, the same in every round. Cause: the page
+  backing of the exact-size 1 MB `Buffer` operands in the allocator's arena (one 2 MB region of them
+  on 4 KB pages, where the baseline's doubled 2 MB `FloatArray` capacities placed the operands on
+  huge pages), not the kernel. With the same page backing the two sides are equal (operands
+  collapsed into huge pages: 16.80–16.85 against 16.79–16.86 ms; THP disabled: within 2%; the
+  kernels on the same objects: 1.000). Not changed, because the allocation and alignment policy of
+  `Buffer` is the owner's topic: reported as a blocker (s31.4 table and diagnosis).
 - `prodIndexBenchmark` **`Tensor x[(i, j)]`**: paired 1.215, minima 1.317 (1.171, 1.317); and
   **`Tensor x[(i, j)] Nat idx`**: 1.193, 1.396 (1.160, 1.396). Path: `x[(i, j)]` on
   `Float^[m, n]` → `Tensor.get` → `HasFlatRepr.get` (scalar) → `ArrayType.get` → `Buffer.get` →
@@ -1414,8 +1535,8 @@ in brackets.
 1.176, 1.044; first 5 1.179, 1.146; path `x[i]` → `Buffer.get` → `readElem` as above), `Tensor x[(i, j, k)] nested`
 (1.109, 1.149; 1.004, 1.149; normalised 0.980), `Float set x[i] := v n=1000000` (1.132, 1.293;
 0.975, 1.241), `Complex64 x + y n=1000000` (1.048, 1.043; 1.102, 1.096), `inner n = 16 / native`
-(1.043, 1.087; 0.985, 0.985); same-run: `matmul direct nested loops [Buffer Float]` (1.089, 1.045;
-1.091, 1.071) and `matmul HTuple range [Buffer Float]` (1.077, 1.049; 1.089, 1.067), both reading
+(1.043, 1.087; 0.985, 0.985; within 1.05 in the s31.4 table: 1.015, 1.027); same-run: `matmul
+direct nested loops [Buffer Float]` (1.089, 1.045; 1.091, 1.071) and `matmul HTuple range [Buffer Float]` (1.077, 1.049; 1.089, 1.067), both reading
 with `Buffer.get` → `readElem`; `direct for [Buffer Float] 0...n Nat` (1.062, 1.074; 1.084,
 0.997); `for_all [Buffer Float] 0...n Nat` (0.990, 1.087; 1.055, 1.120); `for_all [Buffer Float]
 0...h(n,n,n) UInt64` (1.261, 1.292; 0.949, 1.215), the last one also through `bgetD`. The three
@@ -1436,6 +1557,15 @@ n=4096`. 1 row is an accepted exception to rule 9: `forAllBenchmark`'s `tail rec
 Float] 0...h(n,n,n) UInt64 n=100` (1.068, the byte-size bound of `Buffer.getD`; see "Exceptions to
 rule 9" above). 7 rows remain borderline; the three `forAllBenchmark` ones are within 1.05 in the
 s31.3 table. Rule 9 stays open for the 5 confirmed rows.
+
+**Status after s31.4 (2026-10-21):** 4 confirmed rows remain open: `GEMM 256x256 / native` (1.098,
+the page backing of `Buffer`'s exact-size allocations, an owner topic; see the s31.4 diagnosis), the
+two `Tensor` element reads at a `Nat` index (`Tensor x[(i, j)]` and `Tensor x[(i, j)] Nat idx`), and
+the element write `Float set x[i] := v n=4096`. `axpy n = 16 / native` is fixed (0.993, 0.996). 1
+row is an accepted exception to rule 9 (`forAllBenchmark`'s `tail recursive [Buffer Float]
+0...h(n,n,n) UInt64 n=100`). 6 rows remain borderline; `inner n = 16 / native` is within 1.05 in
+the s31.4 table, and every other `complex64GemvBenchmark` row has both ratios at most 1.05 there.
+Rule 9 stays open for the 4 confirmed rows.
 
 ## Phase 3: Documentation, audit, downstream and upstream notes
 
