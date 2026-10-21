@@ -171,6 +171,55 @@ Phase 3 proves `IsRoundingModel (toReal : R → ℝ) (fun x => ROps.isFinite x =
 it. The prototype's `RoundingModelZero` laws are passed as separate hypotheses where Phase 4 needs
 them.
 
+Status: Phase 1 done (2026-10-21). `Tests/Audit.lean` guards `SumTree.eval_error_le`,
+`gamma_add_le`, `toReal_add_error_le` and `toReal_ofScientific_error_le`.
+
+Name map, prototype (`LeanRounding`) → NumLean, for porting Phases 3–5. Toolkit names are in
+`NumLean.Rounding` (`NumLean/Mathlib/Rounding/`) and take `hR : IsRoundingModel toReal IsFinite u η`
+explicitly; `u R`/`η R` become `u`/`η`; `isFinite_add`, `add_err`, `mul_err`, … become
+`hR.isFinite_add`, `hR.add_error_le`, `hR.mul_error_le`, …
+
+| Prototype | NumLean |
+|---|---|
+| `RoundingModel R` (class) | `IsRoundingModel toReal IsFinite u η` (Prop structure) |
+| `add_err`, `sub_err`, `mul_err`, `div_err` | `IsRoundingModel.add_error_le`, `sub_error_le`, `mul_error_le`, `div_error_le` |
+| `add_delta`, `sub_delta`, `exists_delta` | `IsRoundingModel.toReal_add_eq_mul_one_add`, `toReal_sub_eq_mul_one_add`, `exists_eq_mul_one_add_of_abs_sub_le` |
+| `mul_lt_one_of_le` | `natCast_mul_lt_one_of_le` |
+| `SumTree.sumBy`, `size` | `SumTree.sumLeaves`, `numLeaves` (`sumBy_*` → `sumLeaves_*`) |
+| `eval_err` | `SumTree.eval_error_le` |
+| `leftComb`, `halving` | `SumTree.sequential`, `SumTree.pairwise` (`depth_halving` → `depth_pairwise_le`) |
+| `foldl_err`, `halving_err` | `SumTree.foldl_add_error_le`, `SumTree.pairwise_error_le` |
+| `add_approx(')`, `mul_approx(')` | `add_error_le_of_approx(_right)`, `mul_error_le_of_approx(_right)` |
+| `affine_approx` (BLAS) | `affine_error_le_of_approx` |
+| `SumTree.approx_err` | `SumTree.eval_error_le_of_approx` |
+| `gamma_add_two` (stated with `u R`) | `gamma_add_two` (explicit `u`) |
+| `backward_of_forward` | `exists_backward_of_forward` |
+| `euclid_norm_le_of_abs_le`, `cnorm_le`, `abs_add_abs_le_cnorm` | same names (`Norm.lean`) |
+| `sqrt_perturb` | `abs_sqrt_sub_sqrt_le_of_perturb` (`abs_sqrt_sub_sqrt_le_sqrt/_div` unchanged) |
+| `exp_perturb`, `exp_perturb_rel` | `exp_sub_exp_le_of_perturb`, `exp_sub_exp_le_mul_of_perturb` |
+| `abs_log_sub_log_le`, `log_sum_exp_shift` | same names (`ExpLog.lean`); `exp_sub_one_le_mul_exp`, `mul_exp_neg_half_le` take the real explicitly |
+| `RoundingModelZero` | not ported; its laws are separate hypotheses |
+
+IEEE (`NumLean/Data/Scalars/IEEE/`, namespace `Float.Model.UnpackedFloat`):
+
+| Prototype | NumLean |
+|---|---|
+| `signVal`, `val`, `Canonical`, `IsNum x` | `Sign.toReal`, `toReal`, `IsCanonical`, `x.isFinite = true` |
+| `EMValid`, `EMValid.exact/ofFraction/ofSqrt` | `ExtendedMantissa.Approximates`, `approximates_exact/ofFraction/approximates_sqrt` |
+| `EMValid.mantissa_eq_of_int`, `roundedMantissa_of_exact` | `Approximates.mantissa_eq_of_natCast`, `roundedMantissa_mk_false_false` |
+| `roundWithAccuracy_spec` (conjunction) | private; public projections `roundWithAccuracy_isCanonical`, `abs_toReal_roundWithAccuracy_sub_le`, `isFinite_roundWithAccuracy` |
+| `roundWithAccuracy_exact`, `half_ulp_le'` | `toReal_roundWithAccuracy_exact`, `half_ulp_le_of_le_targetExponent` |
+| `unpack_canonical` | `unpack_isCanonical` |
+| `NoOverflow`, `noOverflow_of_unpack` | `FitsExponentRange`, `fitsExponentRange_of_unpack_eq_finite` |
+| `unpack_pack_finite_eq`, `unpack_pack_of_lt` | `unpack_pack_finite_of_fitsExponentRange`, `unpack_pack_finite_of_lt` |
+| `round_spec`, `normalize_spec`, `add_spec`, `sub_spec`, `mul_spec`, `div_spec`, `neg_spec`, `sqrt_spec` | private conjunctions; public `*_isCanonical`, `isFinite_of_isFinite_*`, `toReal_{add,sub,mul,div,sqrt}_error_le`, `abs_toReal_{round,normalize}_sub_le`, `toReal_neg`, `isFinite_neg` |
+| `divCore_spec`, `sqrtCore_spec` | `exists_approximates_divCore`, `exists_approximates_sqrtCore` |
+| `compare` correctness | `compare_eq_some_compare_toReal`, `le_iff_toReal_le`, `lt_iff_toReal_lt` (finite hypotheses explicit) |
+| `round_exact`, `ofNat_exact` | `round_exact` (value equation; canonicity by `round_isCanonical`), `ofNat_exact` (+ `ofNat_isCanonical`) |
+| `mul_finite_err`, `div_finite_err` | `toReal_mul_finite_error_le`, `toReal_div_finite_error_le` (+ `*_finite_isCanonical`) |
+| `ofScientific` correctness | `toReal_ofScientific_error_le` (+ `ofScientific_isCanonical`) |
+| `unpack_pack_resign` | `unpack_pack_resign` |
+
 Exit criterion: everything builds inside the `NumLean` library without `sorry` or axioms; no
 existing API changed.
 
