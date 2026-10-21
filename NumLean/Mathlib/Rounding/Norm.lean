@@ -60,6 +60,33 @@ theorem cnorm_le (e : ℂ) (P Q K : ℝ) (hP : 0 ≤ P) (hQ : 0 ≤ Q) (hK : 0 �
   rw [h2] at h1
   exact h1.trans ((norm_add_le _ _).trans (by rw [h3, h4]))
 
+/-- **Minkowski for componentwise bounds.** If `|e.re| ≤ a₁ + b₁` and `|e.im| ≤ a₂ + b₂` with
+nonnegative `aᵢ`, `bᵢ`, then `‖e‖ ≤ ‖a₁ + a₂ i‖ + ‖b₁ + b₂ i‖`. -/
+theorem norm_le_norm_add_norm_of_abs_le (e : ℂ) (a₁ a₂ b₁ b₂ : ℝ) (ha₁ : 0 ≤ a₁) (ha₂ : 0 ≤ a₂)
+    (hb₁ : 0 ≤ b₁) (hb₂ : 0 ≤ b₂) (hre : |e.re| ≤ a₁ + b₁) (him : |e.im| ≤ a₂ + b₂) :
+    ‖e‖ ≤ ‖(⟨a₁, a₂⟩ : ℂ)‖ + ‖(⟨b₁, b₂⟩ : ℂ)‖ := by
+  have h1 : ‖e‖ ≤ ‖(⟨a₁ + b₁, a₂ + b₂⟩ : ℂ)‖ := by
+    rw [Complex.norm_def, Complex.norm_def]
+    apply Real.sqrt_le_sqrt
+    simp only [Complex.normSq_apply]
+    have := abs_nonneg e.re; have := abs_nonneg e.im
+    nlinarith [sq_abs e.re, sq_abs e.im, abs_mul_abs_self e.re, abs_mul_abs_self e.im]
+  have h2 : (⟨a₁ + b₁, a₂ + b₂⟩ : ℂ) = ⟨a₁, a₂⟩ + ⟨b₁, b₂⟩ := by apply Complex.ext <;> simp
+  rw [h2] at h1
+  exact h1.trans (norm_add_le _ _)
+
+/-- The norm of the vector of scaled absolute values of the parts of `e` is `t ‖e‖`. -/
+theorem norm_mk_mul_abs (t : ℝ) (ht : 0 ≤ t) (e : ℂ) :
+    ‖(⟨t * |e.re|, t * |e.im|⟩ : ℂ)‖ = t * ‖e‖ := by
+  rw [Complex.norm_def, Complex.norm_def, Complex.normSq_apply, Complex.normSq_apply]
+  have : t * |e.re| * (t * |e.re|) + t * |e.im| * (t * |e.im|)
+      = t ^ 2 * (e.re * e.re + e.im * e.im) := by
+    have h1 := abs_mul_abs_self e.re
+    have h2 := abs_mul_abs_self e.im
+    nlinarith [h1, h2]
+  simp only [this]
+  rw [Real.sqrt_mul (by positivity), Real.sqrt_sq ht]
+
 /-- `|ac| + |bd| ≤ |a + bi| |c + di|` (Cauchy–Schwarz). -/
 theorem abs_add_abs_le_cnorm (a b c d : ℝ) :
     |a * c| + |b * d| ≤ Real.sqrt (a ^ 2 + b ^ 2) * Real.sqrt (c ^ 2 + d ^ 2) := by

@@ -639,7 +639,9 @@ if it records the change here.
 - Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
   entrywise, sup-norm and `EuclideanSpace` forms of matrix–vector and matrix–matrix products,
   backward forms `fl(x·y) = (x+Δx)·y + e`, `fl(Ax) = (A+ΔA)x + e` (prototype `Matrix.lean`).
-- Complex multiply `√2 γ₂` (prototype `Cx.mul_err`).
+- Complex multiply `√2 γ₂` (prototype `Cx.mul_err`): **done in Phase 4** (s10),
+  `LawfulRoundingRCOps.norm_mul_error_le` in `NumLean/Interfaces/Rounding/RCOpsNorm.lean`, together with
+  the norm lemmas for addition and multiplication with approximate operands; nothing is left for Phase 5.
 - `logsumexp`/`softmax`: naive and max-shifted, both bound versions (uniform `ε` and spread `A`),
   from `ElementaryFnAccuracy` (prototype `Softmax.lean`, `SoftmaxShift.lean`). If NumLean has (or
   should have) `logsumexp`/`softmax` operations, prove the bounds for them; otherwise keep them as
