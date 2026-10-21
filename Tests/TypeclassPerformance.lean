@@ -95,7 +95,7 @@ end NormedAddCommGroupProjections
 
 section NormedAddGroupOpsProjections
 
-variable [NormedAddGroupOps R X] [LawfulDataNormedAddGroupOps (R := R) X]
+variable [NormedAddGroupOps R X]
 
 set_option maxHeartbeats 600 in
 example : Zero X := inferInstance
@@ -115,13 +115,12 @@ end NormedAddGroupOpsProjections
 
 section NormedAddGroupOpsBridgeProjections
 
-/-! The data layer carries no metric; it comes from the scoped bridge
+/-! The operations carry no metric; it comes from the scoped bridge
 (`Bridge.instNormedAddCommGroupOfOps`). -/
 
 open scoped NumLean.Bridge
 
-variable [NormedAddGroupOps R X] [LawfulDataNormedAddGroupOps (R := R) X]
-  [LawfulNormedAddGroupOps X]
+variable [NormedAddGroupOps R X] [ToReal R] [LawfulNormedAddGroupOps X]
 
 set_option maxHeartbeats 600 in
 example : TopologicalSpace X := inferInstance
@@ -165,7 +164,7 @@ section NormedTensorInstances
 noncomputable section
 
 -- The tensor norm needs a lawful NumLean real scalar and nothing on `X` (hierarchy cleanup A3).
-variable [ROps K] [LawfulDataROps K] [LawfulROps K]
+variable [ROps K] [ToReal K] [LawfulROps K]
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 set_option maxHeartbeats 20000 in
@@ -202,7 +201,7 @@ end RealModelOpsProjections
 
 section RealModelProjections
 
-variable {R Rs} [RealModelOps R Rs] [LawfulRealModel R]
+variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R]
 
 set_option maxHeartbeats 1800 in
 example : Add R := inferInstance

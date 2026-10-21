@@ -48,6 +48,7 @@ public import Tests.ScalarArrays
 public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
+public import Tests.ToReal
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
 public import Tests.TensorReshape

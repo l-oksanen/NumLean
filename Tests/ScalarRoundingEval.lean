@@ -67,16 +67,16 @@ def complex64Checks : Bool :=
   RCOps.re (R := Float) (K := Complex64) z == 1.5 &&
     RCOps.im (R := Float) (K := Complex64) z == -2.25
 
-example (x : ℝ) : ((ROps.floor x : Int) : ℝ) ≤ ROps.toReal x :=
+example (x : ℝ) : ((ROps.floor x : Int) : ℝ) ≤ toReal x :=
   LawfulROps.floor_toReal_le x
 
-example (x : ℝ) : ROps.toReal x < (ROps.floor x : ℝ) + 1 :=
+example (x : ℝ) : toReal x < (ROps.floor x : ℝ) + 1 :=
   LawfulROps.toReal_lt_floor_add_one x
 
-example (x : ℝ) : ROps.floor x = Int.floor (ROps.toReal x) :=
+example (x : ℝ) : ROps.floor x = Int.floor (toReal x) :=
   LawfulROps.floor_eq_toReal x
 
-example (x : ℝ) : ROps.round x = round (ROps.toReal x) :=
+example (x : ℝ) : ROps.round x = round (toReal x) :=
   LawfulROps.round_eq_toReal x
 
 example : Int.floor (-5 / 2 : ℝ) = -3 := by
