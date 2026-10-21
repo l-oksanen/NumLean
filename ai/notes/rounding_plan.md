@@ -54,11 +54,11 @@ Prototype map (source → target) is in each phase.
      through `+ - *`; `toReal machinePrec = 2u`; `IsFinite x ↔ isFinite x = true`.
      (Prototype: `RoundingModel` + `RoundingModelZero` + `RoundingModelBasic`.)
    * `LawfulRoundingRCOps K` — complex scalars through their real and imaginary parts.
-   * `RoundingElemBudget R` (tier 3, an **assumption**, no instance for `Float`/`Float32`):
+   * `ElementaryFnAccuracy R` (was `RoundingElemBudget`; tier 3, an **assumption**, no instance for `Float`/`Float32`):
      each transcendental `f` of `ROps` (exp, exp2, log, log2, log10, pow, sin, cos, tan, asin,
      acos, atan, atan2, sinh, cosh, tanh, asinh, acosh, atanh, cbrt) is within
-     `budget f · u · |f x| + η` of the Mathlib function (a `k`-ulp libm gives `budget = 2k`).
-     Core makes these opaque libm calls, so theorems take `[RoundingElemBudget Float]` as a
+     `ulpBudget f · u · |f x| + η` of the Mathlib function (a `k`-ulp libm gives `ulpBudget = 2k`).
+     Core makes these opaque libm calls, so theorems take `[ElementaryFnAccuracy Float]` as a
      hypothesis. `ℝ` is an instance with budget `0`.
    * `LawfulRoundingTensorRingOps` (Phase 4) — the kernel bounds as laws.
 4. **`floor`, `ceil`, `round : R → R`** (decided 2026-10-21; today they are `R → Int`): NumPy/C
@@ -324,7 +324,7 @@ Signatures Phase 2 settled (later phases follow them):
 - Tests use `Tensor.norm_sq_eq_toReal_re_inner`, `toReal_rnorm_prod_sq`, `Tensor.toReal_rnorm_eq_norm₂`
   and `toReal_rnorm_prod_eq_norm₂`.
 
-## Phase 3: Rounding interfaces, `floor` refactor, scalar instances
+## Phase 3: Rounding interfaces, `floor` refactor, scalar instances [done]
 
 Workflow-step-build: changed
 
@@ -343,7 +343,7 @@ Workflow-step-build: changed
 - Instances: `ℝ` (everything exact, `toReal = id`), `Float`, `Float32` (from Phase 1;
   prototype `LeanRounding/Float.lean`, `FloatBasic.lean`, `Decide.lean`, `Round.lean`),
   `Complex64`, `Complex32` (componentwise; prototype `Complex.lean` `Cx` = NumLean's formulas).
-  Decidable `IsFinite` instances. Exact fractional part: `toReal (x - floor x) =
+  Finiteness is `ROps.isFinite x = true` (no class; `decide` proves it for literals). Exact fractional part: `toReal (x - floor x) =
   toReal x - ⌊toReal x⌋` for finite `x` (new, small; needed by interpolation).
 
 Exit criterion: library, tests and benchmarks build; laws proved for all five scalar types;
@@ -378,6 +378,42 @@ ScalarRoundingEval}.lean`. The benchmark is recorded below.
   (`re_mul_error_le`, `im_mul_error_le` with `γ₂ (|ac| + |bd|) + 2 (1 + u) η`, plus the finiteness
   laws), because by rule 1 an exact formula would fix the evaluation order without FMA; the bounds
   hold with or without FMA.
+- `ElementaryFnAccuracy R` (`Interfaces/Rounding/Elem.lean`): `ulpBudget : ElementaryFn → ℝ` and
+  `ulpBudget₂ : ElementaryFn₂ → ℝ` (nonnegative), laws `error_le`/`error_le₂` (finite argument and
+  finite result; `ulpBudget · u |f x| + η`), and the named forms `exp_error_le`, `log_error_le`,
+  `sin_error_le`, `cos_error_le`, `pow_error_le` derived from them. No instance for `Float`/`Float32`
+  (libm is opaque); `ℝ` has budget `0`.
+- Standard model at the scalars: `LawfulRoundingROps.isRoundingModel` (built from the arithmetic
+  laws) feeds the Phase 1 toolkit; `toReal_add_eq_mul_one_add`, `toReal_sub_eq_mul_one_add`,
+  `toReal_sub_floor_nonneg`/`_lt_one` are derived. `unitRoundoff` is `2⁻⁵³` at `Float`, `2⁻²⁴` at
+  `Float32`; `underflowBound` is `2⁻¹⁰⁷⁵`, `2⁻¹⁵⁰` (`unitRoundoff_eq_two_zpow`,
+  `underflowBound_eq_two_zpow`). Run-time use: test `ROps.isFinite` of the result, then the bound
+  applies (`Tests/Rounding.lean`, `safeAdd`).
+- `ToReal Float`/`Float32` (`Data/Scalars/{Float64,Float32}/Rounding.lean`) is noncomputable,
+  `x.toModel.unpack.toReal`; those two modules and the `Complex*/Rounding.lean` ones import Mathlib
+  and are not in the `Float64.lean`/`Float32.lean` aggregates. The `unpack_add/sub/mul/div/sqrt/neg/
+  abs/exactFloor/exactCeil/exactRound` lemmas hold by `rfl`; the `Float` laws are proved from the
+  generic `IEEE/` lemmas through them. Literals: the fast path of core's `ofScientific` reuses
+  `mul_error_le`/`div_error_le`, the slow path `toReal_ofScientific_error_le`; `pi` is checked
+  against `Real.pi_gt_d20`/`pi_lt_d20`.
+- Generic `IEEE/Floor.lean`: `floorInt_eq_floor`, `ceilInt_eq_ceil`, `roundInt_eq` hold for every
+  `UnpackedFloat`; for canonical `x`: `*_isCanonical`, `isFinite_*`, `toReal_*` (`⌊·⌋`, `⌈·⌉`, the
+  half-away-from-zero form) and `unpack_pack_*` for `floorToIntegral`/`ceilToIntegral`/
+  `roundToIntegral`. `unpack_pack_*` needs two extra hypotheses, `FitsExponentRange spec 0` (proved
+  for binary32/64) and `unpack spec (pack spec x) = x`: without them a canonical `x` with a large
+  exponent overflows on `pack`, and a small exponent range lets a rounding result overflow. Also
+  `toReal_sub_floorToIntegral` (`x - ⌊x⌋` is exact for `0 ≤ toReal x`, `isFinite_sub_floorToIntegral`,
+  `unpack_pack_sub_floorToIntegral`), `roundToInt_positive` and `toNat_toUInt64_eq_floor` (core's
+  `toUInt64` truncation is `⌊x⌋` for `1 ≤ x < 2⁶³`, the fast path of `cellIndex`).
+- Exactness-of-rounding lemmas in `IEEE/Ops.lean` (public): `toReal_normalize_of_natAbs_lt`,
+  `toReal_add_finite_of_abs_lt`, `toReal_sub_finite_of_abs_lt` (`add`/`sub` of canonical finite
+  floats is exact when `|x ∓ y| < 2^(p + min e₁ e₂)`); `round_exact` moved there from
+  `OfScientific.lean`, unchanged. `Rounding.IsRoundingModel.mul_sub_mul_error_le` and
+  `mul_add_mul_error_le` (`Mathlib/Rounding/Approx.lean`, hypothesis `2u < 1`, bound
+  `γ₂ (|pq| + |rs|) + 2 (1 + u) η`) serve the complex multiplication laws.
+- The `ROps` rounding changes: `ℝ`'s `round` rounds halves away from zero; `Float32` `floor` no longer
+  saturates at `±2³¹`; integer use `(ROps.floor x).toInt64` is 6–9 % slower at `Float32` (see the
+  benchmark), 14 % faster at `Float`.
 - Compiled path of `floor`/`ceil`/`round`: for both `Float` and `Float32` the logical body is the
   exact model function and the compiled code is C `floor`/`ceil`/`round` (`floorf`/…) through a
   trusted `implemented_by`. A proved `@[csimp]` bit-manipulation path was measured for both formats
@@ -562,7 +598,7 @@ the `Float` bounds with concrete constants (prototype `Float.gemv_err`).
   backward forms `fl(x·y) = (x+Δx)·y + e`, `fl(Ax) = (A+ΔA)x + e` (prototype `Matrix.lean`).
 - Complex multiply `√2 γ₂` (prototype `Cx.mul_err`).
 - `logsumexp`/`softmax`: naive and max-shifted, both bound versions (uniform `ε` and spread `A`),
-  from `RoundingElemBudget` (prototype `Softmax.lean`, `SoftmaxShift.lean`). If NumLean has (or
+  from `ElementaryFnAccuracy` (prototype `Softmax.lean`, `SoftmaxShift.lean`). If NumLean has (or
   should have) `logsumexp`/`softmax` operations, prove the bounds for them; otherwise keep them as
   documented example algorithms under `NumLean/Rounding/`.
 - Interpolation: the clamped cell index and the exact fractional part give the 1-D linear
