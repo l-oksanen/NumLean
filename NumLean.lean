@@ -198,6 +198,7 @@ public import NumLean.Mathlib.IsContinuousLinearMap
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Model
+public import NumLean.Mathlib.Rounding.SumOrders
 public import NumLean.Mathlib.Rounding.SumTree
 public import NumLean.Meta
 public import NumLean.Meta.Deriving.Algebra
