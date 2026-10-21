@@ -334,25 +334,10 @@ the interleaved storage.  The real action of `a : Float` on a `Buffer Complex64`
 The count `n` (in complex elements) is an argument, never derived from the byte size.  Each entry
 is a single IEEE operation (no FMA: compile with `-ffp-contract=off`).  The owned output array is
 updated in place when it is exclusive and copied otherwise.  Only the first `2n` doubles are
-touched.
-
-The three loops are a few instructions long.  On cores with a decoded-uop cache (Intel Golden
-Cove, the P-cores of the benchmark machine) such a loop costs extra cycles per iteration when it
-straddles a 64-byte boundary, so without alignment its speed depends on where the linker places it
-(the real axpy of 16 elements was 1.4 times slower straddling than not, in one process on the same
-data).  With GCC each of these three functions starts its loops at a 64-byte boundary; the
-attribute is per function, so the code of the other kernels is unchanged (a file-wide
-`#pragma GCC optimize` slowed the GEMM).  Other compilers ignore it (no attribute). */
-
-#if defined(__GNUC__) && !defined(__clang__)
-#define NUMLEAN_ALIGN_LOOPS __attribute__((optimize("align-loops=64")))
-#else
-#define NUMLEAN_ALIGN_LOOPS
-#endif
+touched. */
 
 /* xs[k] := a * xs[k], k < 2n */
-NUMLEAN_ALIGN_LOOPS LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(
-        double a, size_t n, lean_obj_arg xs) {
+LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(double a, size_t n, lean_obj_arg xs) {
     xs = ensure_exclusive(xs);
     double *p = doubles(xs);
     for (size_t k = 0; k < 2 * n; ++k) p[k] = a * p[k];
@@ -360,7 +345,7 @@ NUMLEAN_ALIGN_LOOPS LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(
 }
 
 /* ys[k] := ys[k] + a * xs[k], k < 2n */
-NUMLEAN_ALIGN_LOOPS LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
+LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
         double a, size_t n, b_lean_obj_arg xs, lean_obj_arg ys) {
     ys = ensure_exclusive(ys);
     const double *x = doubles(xs);
@@ -373,8 +358,7 @@ NUMLEAN_ALIGN_LOOPS LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
 k = j (mod 4) in index order, starting from 0, and the result is ((l0 + l1) + (l2 + l3)).  One
 accumulator would be a single dependency chain of `2n` additions (latency bound); the four lanes
 make the kernel throughput bound and need no reassociation by the compiler. */
-NUMLEAN_ALIGN_LOOPS LEAN_EXPORT double numlean_complex64_real_dot(
-        size_t n, b_lean_obj_arg xs, b_lean_obj_arg ys) {
+LEAN_EXPORT double numlean_complex64_real_dot(size_t n, b_lean_obj_arg xs, b_lean_obj_arg ys) {
     size_t m = 2 * n;
     const double *x = doubles(xs);
     const double *y = doubles(ys);
