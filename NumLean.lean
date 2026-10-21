@@ -74,10 +74,12 @@ public import NumLean.Data.Scalars.Float64.Bits
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
 public import NumLean.Data.Scalars.Float64.RealModel
 public import NumLean.Data.Scalars.IEEE
+public import NumLean.Data.Scalars.IEEE.Compare
 public import NumLean.Data.Scalars.IEEE.Mantissa
 public import NumLean.Data.Scalars.IEEE.Ops
 public import NumLean.Data.Scalars.IEEE.Pack
 public import NumLean.Data.Scalars.IEEE.Round
+public import NumLean.Data.Scalars.IEEE.Sqrt
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
