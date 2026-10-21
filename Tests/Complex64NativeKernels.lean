@@ -169,6 +169,15 @@ def runKernels : IO Unit := do
     (mkVec 48 38) (FinHTupleMap.rowMajorMap (h(2, 4).prod h(3, 2)))
     (mkVec 36 39) (FinHTupleMap.rowMajorMap (h(2, 3).prod h(3, 2)))
     (FinHTupleMap.injective_rowMajorMap _))
+  -- more than 64 `k`: the packed panels of B are allocated, not on the stack
+  maxDiff := max maxDiff (← gemmCase "long k 3x70x9, transposed B"
+    (mkVec 210 43) (FinHTupleMap.rowMajorMap h(3, 70))
+    (mkVec 630 44) (FinHTupleMap.colMajorMap h(70, 9))
+    (mkVec 27 45) (FinHTupleMap.rowMajorMap h(3, 9)) (FinHTupleMap.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemmCase "long rank 2 k 3x(7x10)x5"
+    (mkVec 210 46) (FinHTupleMap.rowMajorMap (h(3).prod h(7, 10)))
+    (mkVec 350 47) (FinHTupleMap.rowMajorMap (h(7, 10).prod h(5)))
+    (mkVec 15 48) (FinHTupleMap.rowMajorMap h(3, 5)) (FinHTupleMap.injective_rowMajorMap _))
   unless sharedOutputUnchanged do
     throw <| IO.userError "Complex64 native kernel test failed: shared output buffer was mutated"
   IO.println s!"Complex64 native kernels: max relative diff {maxDiff} (bit-exact: {maxDiff == 0}), tolerance 4 * 2^-52"
