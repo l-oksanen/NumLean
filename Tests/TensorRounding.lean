@@ -5,6 +5,7 @@ public import NumLean.Data.Scalars.Complex64.TensorRounding
 public import NumLean.Data.Scalars.Float32.TensorRounding
 public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Scalars.Real.TensorRounding
+public import NumLean.Data.Tensor.Algebra.Rounding
 
 @[expose] public section
 
@@ -147,5 +148,25 @@ theorem complex_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
   rw [h0, h0] at h
   simp only [zero_mul, mul_zero, add_zero] at h
   exact sub_eq_zero.mp (norm_le_zero_iff.mp h)
+
+/-- The `rnorm` of a `Float` tensor with the constants filled in (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`):
+`rnorm x = sqrt (re ⟪x, x⟫)` errs by at most `(2 γ_N + u (1 + 2 γ_N)) ‖x‖ + (1 + u) √(2 (1 + γ_{N-1}) N η) + η`,
+`N = nI * nX` the number of scalar components. -/
+theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buffer Float) nX]
+    [IndexType I nI] [HasDefaultFlatRepr X (Buffer Float)] (x : Tensor X I)
+    (hfin : ROps.isFinite (RNorm.rnorm x : Float) = true)
+    (hn : (((nI * nX : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
+    |toReal (RNorm.rnorm x : Float) -
+        Real.sqrt (∑ k : Fin (nI * nX),
+          toReal ((x.flat : Tensor Float (Fin (nI * nX)))[k]) ^ 2)| ≤
+      (2 * Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX) +
+          2 ^ (-53 : ℤ) * (1 + 2 * Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX))) *
+        Real.sqrt (∑ k : Fin (nI * nX),
+          toReal ((x.flat : Tensor Float (Fin (nI * nX)))[k]) ^ 2) +
+      (1 + 2 ^ (-53 : ℤ)) * Real.sqrt (2 * ((1 + Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX - 1)) *
+        (nI * nX : ℕ) * 2 ^ (-1075 : ℤ))) + 2 ^ (-1075 : ℤ) := by
+  have := Tensor.rnorm_error_le (Ks := Buffer Float) (R := Float) (fun _ => rfl) x hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 end NumLean.Tests.TensorRounding

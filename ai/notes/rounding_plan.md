@@ -634,6 +634,17 @@ These are what the norm-level compositions give: a complex product errs by `μ �
 approximate operands by `(1+u) E + u ‖exact‖`. A step that proves a field may tighten a constant only
 if it records the change here.
 
+**`rnorm` bound** (derived theorems in `NumLean/Data/Tensor/Algebra/Rounding.lean`, not fields).
+`Tensor.instRNorm` is `rnorm x = ROps.sqrt (RCOps.re (x.dot x))`; with `N = nI * nX` the number of
+scalar components, `Tensor.rnorm_error_le` (real storage scalar, `LawfulRoundingTensorRingOps`,
+`re a = a`, `N u < 1`, `rnorm x` finite) gives, for `s = Σₖ toReal (x.flat[k])²`,
+`|toReal (rnorm x) - √s| ≤ (2 γ N + u (1 + 2 γ N)) √s + (1 + u) √(2 (1 + γ(N-1)) N η) + η`
+(prototype `BLAS.nrm2_err`). `Tensor.rnorm_error_le_complex`
+(`LawfulRoundingComplexTensorRingOps`, `(N+2) u < 1`, `s = Σₖ ‖x̃ₖ‖²`) has the same shape with
+`γ' = √2 γ(N+1)` in place of `γ N` and `D = √2 (1 + γ(N-1)) N (2 (1+u) η)` in place of
+`(1 + γ(N-1)) N η`: `(2 γ' + u (1 + 2 γ')) √s + (1 + u) √(2 D) + η`. It assumes the finiteness of
+`im (x.dot x)` as well, since `rnorm x` finite only gives the real part.
+
 ## Phase 5: Derived results
 
 - Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
