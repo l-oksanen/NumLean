@@ -20,7 +20,7 @@ def sum2 : Nat := Id.run do
     acc := acc + i * 10 + j
   return acc
 
-example : sum2 = 36 := by native_decide
+#guard sum2 = 36
 
 def sum2WithProof : Nat := Id.run do
   let shape := h((2:Nat), 3)
@@ -30,7 +30,7 @@ def sum2WithProof : Nat := Id.run do
     acc := acc + i * 10 + j
   return acc
 
-example : sum2WithProof = 36 := by native_decide
+#guard sum2WithProof = 36
 
 def sum2TwoAcc : Nat × Nat := Id.run do
   let shape := h((2:Nat), 3)
@@ -41,7 +41,7 @@ def sum2TwoAcc : Nat × Nat := Id.run do
     count := count + 1
   return (sum, count)
 
-example : sum2TwoAcc = (36, 6) := by native_decide
+#guard sum2TwoAcc = (36, 6)
 
 def sumMapIndexWithoutNamedProof : Nat := Id.run do
   let shape := h((2:Nat), 3)
@@ -52,7 +52,7 @@ def sumMapIndexWithoutNamedProof : Nat := Id.run do
     acc := acc + idx.rowMajorIndex shape
   return acc
 
-example : sumMapIndexWithoutNamedProof = 15 := by native_decide
+#guard sumMapIndexWithoutNamedProof = 15
 
 def sumUInt64 : Nat := Id.run do
   let mut acc := 0
@@ -60,7 +60,7 @@ def sumUInt64 : Nat := Id.run do
     acc := acc + i.toNat
   return acc
 
-example : sumUInt64 = 6 := by native_decide
+#guard sumUInt64 = 6
 
 def sumUInt64TwoAcc : Nat × Nat := Id.run do
   let mut sum : Nat := 0
@@ -70,7 +70,7 @@ def sumUInt64TwoAcc : Nat × Nat := Id.run do
     count := count + 1
   return (sum, count)
 
-example : sumUInt64TwoAcc = (6, 4) := by native_decide
+#guard sumUInt64TwoAcc = (6, 4)
 
 def sumUInt64Fast : Nat := Id.run do
   let mut acc := 0
@@ -78,7 +78,7 @@ def sumUInt64Fast : Nat := Id.run do
     acc := acc + i.toNat
   return acc
 
-example : sumUInt64Fast = 6 := by native_decide
+#guard sumUInt64Fast = 6
 
 def sumContinue : Nat := Id.run do
   let mut acc := 0
@@ -89,7 +89,7 @@ def sumContinue : Nat := Id.run do
     acc := acc + 10
   return acc
 
-example : sumContinue = 25 := by native_decide
+#guard sumContinue = 25
 
 def sumContinueTwoAcc : Nat × Nat := Id.run do
   let mut sum : Nat := 0
@@ -101,7 +101,7 @@ def sumContinueTwoAcc : Nat × Nat := Id.run do
     count := count + 1
   return (sum, count)
 
-example : sumContinueTwoAcc = (4, 2) := by native_decide
+#guard sumContinueTwoAcc = (4, 2)
 
 def sumContinueFast : Nat := Id.run do
   let mut acc := 0
@@ -111,7 +111,7 @@ def sumContinueFast : Nat := Id.run do
     acc := acc + i
   return acc
 
-example : sumContinueFast = 4 := by native_decide
+#guard sumContinueFast = 4
 
 def sumInt : Int := Id.run do
   let mut acc := 0
@@ -119,7 +119,7 @@ def sumInt : Int := Id.run do
     acc := acc + i
   return acc
 
-example : sumInt = 0 := by native_decide
+#guard sumInt = 0
 
 /--
 info: (let acc := 0;

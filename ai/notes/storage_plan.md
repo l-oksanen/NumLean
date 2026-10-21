@@ -1741,6 +1741,6 @@ placeholders occur only in commented-out code: `NumLean/Misc/VerifiedTensor.lean
 `NumLean/Data/Vector/TensorType/CopySlice.lean:72` and `:108`,
 `NumLean/Data/FinHTuple/FinHTupleMap.lean:324` and `:913`,
 `NumLean/Data/HTuple/RangeIteratorSpec.lean:48` and `:61`, `NumLean/Interfaces/Fold/Filter.lean:89`.
-Four test modules still use the native-code decision tactic (`Tests/ForAllNotation.lean`,
-`Tests/HTupleCoercions.lean`, `Tests/HTupleRangeIterators.lean`,
-`Tests/VectorRangeIterators.lean`); step s2 removes them.
+The tests use no native-code decision tactic: the checks formerly written with it
+(`Tests/ForAllNotation.lean`, `Tests/HTupleCoercions.lean`, `Tests/HTupleRangeIterators.lean`,
+`Tests/VectorRangeIterators.lean`) are `#guard`s.

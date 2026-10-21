@@ -30,9 +30,9 @@ end HTupleLeaf
 
 section ToString
 
-example : toString h((2, 3), 4, 5) = "h((2,3),4,5)" := by native_decide
+#guard toString h((2, 3), 4, 5) = "h((2,3),4,5)"
 
-example : toString hp((•, •), •, •) = "hp((•,•),•,•)" := by native_decide
+#guard toString hp((•, •), •, •) = "hp((•,•),•,•)"
 
 end ToString
 
