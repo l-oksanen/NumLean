@@ -163,4 +163,79 @@ theorem eval_error_le_of_approx (hR : IsRoundingModel toReal IsFinite u η)
 
 end SumTree
 
+/-- `fl(fl(pq) - fl(rs))` (the real part of a complex product): error at most
+`γ₂ (|pq| + |rs|) + 2 (1 + u) η`. -/
+theorem IsRoundingModel.mul_sub_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
+    {p q r s : R} (h : IsFinite (p * q - r * s)) (hu2 : (2 : ℝ) * u < 1) :
+    |toReal (p * q - r * s) - (toReal p * toReal q - toReal r * toReal s)|
+      ≤ gamma u 2 * (|toReal p * toReal q| + |toReal r * toReal s|) + 2 * (1 + u) * η := by
+  have hu := hR.u_nonneg
+  have hη := hR.η_nonneg
+  obtain ⟨h1, h2⟩ := hR.isFinite_sub h
+  have e1 := hR.mul_error_le h1
+  have e2 := hR.mul_error_le h2
+  have e3 := hR.sub_error_le h
+  have hγ := gamma_add_two (k := 0) hu (by simpa using hu2)
+  simp only [gamma_zero, add_zero, mul_one, zero_add] at hγ
+  set A := toReal p * toReal q
+  set B := toReal r * toReal s
+  set F := toReal (p * q)
+  set G := toReal (r * s)
+  have t1 : |F - G| ≤ |A| + |B| + (u * |A| + η) + (u * |B| + η) := by
+    have := abs_sub (F - A) (G - B)
+    have := abs_sub_le F A G
+    calc |F - G| = |(F - A) - (G - B) + (A - B)| := by ring_nf
+      _ ≤ |F - A| + |G - B| + (|A| + |B|) := by
+          refine (abs_add_le _ _).trans (add_le_add (abs_sub _ _) (abs_sub _ _))
+      _ ≤ _ := by linarith
+  have t2 : |toReal (p * q - r * s) - (A - B)| ≤
+      u * |F - G| + (u * |A| + η) + (u * |B| + η) := by
+    calc |toReal (p * q - r * s) - (A - B)|
+        = |(toReal (p * q - r * s) - (F - G)) + ((F - A) - (G - B))| := by ring_nf
+      _ ≤ |toReal (p * q - r * s) - (F - G)| + (|F - A| + |G - B|) :=
+          (abs_add_le _ _).trans (add_le_add le_rfl (abs_sub _ _))
+      _ ≤ _ := by linarith
+  have t3 : u * |F - G| ≤ u * (|A| + |B| + (u * |A| + η) + (u * |B| + η)) :=
+    mul_le_mul_of_nonneg_left t1 hu
+  have c1 : ((1 + u) ^ 2 - 1) * (|A| + |B|) ≤ gamma u 2 * (|A| + |B|) :=
+    mul_le_mul_of_nonneg_right hγ (by positivity)
+  nlinarith [abs_nonneg A, abs_nonneg B]
+
+/-- `fl(fl(pq) + fl(rs))` (the imaginary part of a complex product): error at most
+`γ₂ (|pq| + |rs|) + 2 (1 + u) η`. -/
+theorem IsRoundingModel.mul_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
+    {p q r s : R} (h : IsFinite (p * q + r * s)) (hu2 : (2 : ℝ) * u < 1) :
+    |toReal (p * q + r * s) - (toReal p * toReal q + toReal r * toReal s)|
+      ≤ gamma u 2 * (|toReal p * toReal q| + |toReal r * toReal s|) + 2 * (1 + u) * η := by
+  have hu := hR.u_nonneg
+  have hη := hR.η_nonneg
+  obtain ⟨h1, h2⟩ := hR.isFinite_add h
+  have e1 := hR.mul_error_le h1
+  have e2 := hR.mul_error_le h2
+  have e3 := hR.add_error_le h
+  have hγ := gamma_add_two (k := 0) hu (by simpa using hu2)
+  simp only [gamma_zero, add_zero, mul_one, zero_add] at hγ
+  set A := toReal p * toReal q
+  set B := toReal r * toReal s
+  set F := toReal (p * q)
+  set G := toReal (r * s)
+  have t1 : |F + G| ≤ |A| + |B| + (u * |A| + η) + (u * |B| + η) := by
+    calc |F + G| = |(F - A) + (G - B) + (A + B)| := by ring_nf
+      _ ≤ |F - A| + |G - B| + (|A| + |B|) :=
+          (abs_add_le _ _).trans (add_le_add (abs_add_le _ _) (abs_add_le _ _))
+      _ ≤ _ := by linarith
+  have t2 : |toReal (p * q + r * s) - (A + B)| ≤
+      u * |F + G| + (u * |A| + η) + (u * |B| + η) := by
+    calc |toReal (p * q + r * s) - (A + B)|
+        = |(toReal (p * q + r * s) - (F + G)) + ((F - A) + (G - B))| := by ring_nf
+      _ ≤ |toReal (p * q + r * s) - (F + G)| + (|F - A| + |G - B|) :=
+          (abs_add_le _ _).trans (add_le_add le_rfl (abs_add_le _ _))
+      _ ≤ _ := by linarith
+  have t3 : u * |F + G| ≤ u * (|A| + |B| + (u * |A| + η) + (u * |B| + η)) :=
+    mul_le_mul_of_nonneg_left t1 hu
+  have c1 : ((1 + u) ^ 2 - 1) * (|A| + |B|) ≤ gamma u 2 * (|A| + |B|) :=
+    mul_le_mul_of_nonneg_right hγ (by positivity)
+  nlinarith [abs_nonneg A, abs_nonneg B]
+
+
 end NumLean.Rounding

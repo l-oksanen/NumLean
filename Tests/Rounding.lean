@@ -1,5 +1,7 @@
 module
 
+public import NumLean.Data.Scalars.Complex32.Rounding
+public import NumLean.Data.Scalars.Complex64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
 public meta import NumLean.Data.Scalars.Float64.Rounding
@@ -81,5 +83,23 @@ example {α : Type} (f : α → Float32) (t : NumLean.Rounding.SumTree α)
         t.sumLeaves (fun a => |toReal (f a)|) :=
   NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float32)) t
     hfin hd
+
+/-! ## `Complex64` and `Complex32` -/
+
+example : LawfulRoundingRCOps (R := Float) Complex64 := inferInstance
+example : LawfulRoundingRCOps (R := Float32) Complex32 := inferInstance
+
+/-- The real part of a `Complex64` product with the constants of `Float` filled in: `u = 2⁻⁵³`,
+`η = 2⁻¹⁰⁷⁵`. -/
+example (z w : Complex64) (h : ROps.isFinite (RCOps.re (R := Float) (z * w)) = true) :
+    |toReal (RCOps.re (R := Float) (z * w)) -
+        (toReal (RCOps.re (R := Float) z) * toReal (RCOps.re (R := Float) w) -
+          toReal (RCOps.im (R := Float) z) * toReal (RCOps.im (R := Float) w))| ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) 2 *
+          (|toReal (RCOps.re (R := Float) z) * toReal (RCOps.re (R := Float) w)| +
+            |toReal (RCOps.im (R := Float) z) * toReal (RCOps.im (R := Float) w)|) +
+        2 * (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
+  have := LawfulRoundingRCOps.re_mul_error_le (R := Float) z w h
+  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 end NumLean.Tests.Rounding
