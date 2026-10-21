@@ -192,6 +192,26 @@ prescribes; Mathlib has no `Real.cbrt`. -/
 noncomputable def realCbrt (x : ℝ) : ℝ :=
   if x < 0 then -((-x) ^ (1 / 3 : ℝ)) else x ^ (1 / 3 : ℝ)
 
+/-- Round to the nearest integer, halves away from zero (C's `round`): `⌊x + 1/2⌋` for `x ≥ 0` and
+`-⌊-x + 1/2⌋` for `x < 0`. It is the value that `LawfulROps.toReal_round` prescribes. Mathlib's
+`round` rounds halves up instead (`round (-5/2 : ℝ) = -2`, while `realRound (-5/2) = -3`). -/
+noncomputable def realRound (x : ℝ) : ℤ := if 0 ≤ x then ⌊x + 1 / 2⌋ else -⌊-x + 1 / 2⌋
+
+theorem realRound_of_nonneg {x : ℝ} (hx : 0 ≤ x) : realRound x = ⌊x + 1 / 2⌋ := by
+  simp [realRound, hx]
+
+theorem realRound_of_neg {x : ℝ} (hx : x < 0) : realRound x = -⌊-x + 1 / 2⌋ := by
+  simp [realRound, hx.not_ge]
+
+/-- Rounding halves away from zero is odd. -/
+theorem realRound_neg (x : ℝ) : realRound (-x) = -realRound x := by
+  rcases lt_trichotomy x 0 with h | h | h
+  · rw [realRound_of_nonneg (by linarith : 0 ≤ -x), realRound_of_neg h]; simp
+  · subst h
+    have : ⌊(2⁻¹ : ℝ)⌋ = 0 := by rw [Int.floor_eq_iff]; norm_num
+    simp [realRound, this]
+  · rw [realRound_of_neg (by linarith : -x < 0), realRound_of_nonneg h.le, neg_neg]
+
 @[hierarchy_graph algebra_ops]
 class ROps (R : Type u) extends RCOps R R where
   -- decLL : DecidableLT R
@@ -202,9 +222,25 @@ class ROps (R : Type u) extends RCOps R R where
   pow : R → R → R
   log : R → R
   sqrt : R → R
-  floor : R → Int
-  ceil : R → Int
-  round : R → Int
+  /-- Round down to an integer, as `floor`/`numpy.floor`: exact on finite values (and keeps the sign
+  of a zero result on floats: `floor (-0) = -0`); NaN and `±∞` pass through. -/
+  floor : R → R
+  /-- Round up to an integer, as `ceil`/`numpy.ceil`: exact on finite values (`ceil (-0.3) = -0` on
+  floats); NaN and `±∞` pass through. -/
+  ceil : R → R
+  /-- Round to the nearest integer, halves away from zero, as `round`/`numpy.round` of C (not
+  Mathlib's `round`, which rounds halves up; see `realRound`): exact on finite values; NaN and `±∞`
+  pass through. -/
+  round : R → R
+  /-- The exact integer `⌊x⌋`, with no saturation: `0` for NaN and `±∞`. Code off the hot path
+  (see `cellIndex` for the clamped index). -/
+  floorInt : R → Int
+  /-- The cell index `⌊x⌋` clamped to `[0, n]`, for interpolation: NaN and `-∞` give `0`, `+∞`
+  gives `n`. -/
+  cellIndex : R → (n : Nat) → Fin (n + 1)
+  /-- The smallest positive subnormal number (NumPy's `finfo.smallest_subnormal`); `0` on exact
+  models, which have no subnormals. -/
+  minSubnormal : R
   /-- Inverse cosine, values in `[0, π]` (`Real.arccos`; `acosf`/`acos` for floats). -/
   acos : R → R
   /-- Inverse sine, values in `[-π/2, π/2]` (`Real.arcsin`; `asinf`/`asin` for floats). -/
@@ -306,9 +342,14 @@ class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
   pow_eq_ofReal : ∀ x y : R, ROps.pow x y = ToReal.ofReal (toReal x ^ toReal y)
   log_eq_ofReal : ∀ x : R, ROps.log x = ToReal.ofReal (Real.log (toReal x))
   sqrt_eq_ofReal : ∀ x : R, ROps.sqrt x = ToReal.ofReal (Real.sqrt (toReal x))
-  floor_eq_toReal : ∀ x : R, ROps.floor x = Int.floor (toReal x)
-  ceil_eq_toReal : ∀ x : R, ROps.ceil x = Int.ceil (toReal x)
-  round_eq_toReal : ∀ x : R, ROps.round x = round (toReal x)
+  toReal_floor : ∀ x : R, toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ)
+  toReal_ceil : ∀ x : R, toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ)
+  /-- Halves round away from zero (`realRound`, not Mathlib's `round`). -/
+  toReal_round : ∀ x : R, toReal (ROps.round x) = (realRound (toReal x) : ℝ)
+  floorInt_eq : ∀ x : R, ROps.floorInt x = ⌊toReal x⌋
+  cellIndex_eq : ∀ (x : R) (n : ℕ),
+    (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ))
+  toReal_minSubnormal : toReal (ROps.minSubnormal (R := R)) = 0
   acos_eq_ofReal : ∀ x : R, ROps.acos x = ToReal.ofReal (Real.arccos (toReal x))
   asin_eq_ofReal : ∀ x : R, ROps.asin x = ToReal.ofReal (Real.arcsin (toReal x))
   atan_eq_ofReal : ∀ x : R, ROps.atan x = ToReal.ofReal (Real.arctan (toReal x))
@@ -365,12 +406,12 @@ noncomputable def requiv : R ≃ ℝ where
 theorem toReal_sqrt (x : R) : toReal (ROps.sqrt x) = Real.sqrt (toReal x) := by
   rw [LawfulROps.sqrt_eq_ofReal, toReal_ofReal]
 
-lemma floor_toReal_le (x : R) : ((ROps.floor x : Int) : ℝ) ≤ toReal x := by
-  rw [LawfulROps.floor_eq_toReal]
+lemma toReal_floor_le (x : R) : toReal (ROps.floor x) ≤ toReal x := by
+  rw [LawfulROps.toReal_floor]
   exact Int.floor_le _
 
-lemma toReal_lt_floor_add_one (x : R) : toReal x < (ROps.floor x : ℝ) + 1 := by
-  rw [LawfulROps.floor_eq_toReal]
+lemma toReal_lt_toReal_floor_add_one (x : R) : toReal x < toReal (ROps.floor x) + 1 := by
+  rw [LawfulROps.toReal_floor]
   exact Int.lt_floor_add_one _
 
 end LawfulROps
