@@ -10,7 +10,8 @@ The generic `ArrayType` instance (`instTensorRingOpsOfArrayType`, low priority) 
 `tensorGemv` and `tensorGemm` replaced by the C kernels of `c/complex64_tensor_ops.c`: their
 logical bodies are the generic ones, their run-time bodies the native wrappers of
 `Complex64/Impl/TensorAlgebra.lean`. `TensorType` and `TensorScatterAddOps` are the generic
-instances. Float-backed storage has no lawful instance. -/
+instances. Float-backed storage has no exact lawful instance, only the rounding-error laws
+(`LawfulRoundingComplexTensorRingOps`). -/
 
 @[expose] public section
 

@@ -48,9 +48,11 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
   - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`) is stated on
     `Tensor`. Every `ArrayType` gets generic low-priority instances
     (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
-    (`NumLean/Data/Scalars/Complex64/`). Lawful instances exist only at `Array` storage
-    (`instLawfulTensorRingOpsArray`); NumLean proves nothing about floating-point
-    arithmetic.
+    (`NumLean/Data/Scalars/Complex64/`). Exact lawful instances exist only at `Array` storage
+    (`instLawfulTensorRingOpsArray`); the float storages have rounding-error laws
+    (`LawfulRoundingTensorRingOps`/`LawfulRoundingComplexTensorRingOps`: a-priori bounds valid for
+    every summation order and only when compiled with `-ffp-contract=off`) and still no exact
+    lawful instance.
 
 ### Run-time fast paths
 

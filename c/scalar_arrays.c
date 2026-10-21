@@ -1,3 +1,7 @@
+/* The rounding theorems (`LawfulRoundingTensorRingOps` and `LawfulRoundingComplexTensorRingOps`),
+which the native kernels inherit through their Lean logical bodies, depend on compiling without FP
+contraction (`-ffp-contract=off`, no FMA), so the flag must stay. */
+
 #include <lean/lean.h>
 #include <stdint.h>
 #include <string.h>

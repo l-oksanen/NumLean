@@ -19,8 +19,9 @@ visit the elements in the order of the `for_all` loops, so they add in the same 
 
 The instance has `low` priority so that storage-specific instances (the `Complex64` native
 kernels) take precedence. `LawfulTensorRingOps` is registered only at the specification storage
-`Array K` (`ℝ`, `ℂ`): the float storages `Buffer Float` etc. deliberately have no lawful instance,
-because their run-time loops add in the order of the `for_all` loop, which differs
+`Array K` (`ℝ`, `ℂ`): the float storages `Buffer Float` etc. deliberately have no exact lawful instance
+(they have the rounding-error laws `LawfulRoundingTensorRingOps`/`LawfulRoundingComplexTensorRingOps`
+instead), because their run-time loops add in the order of the `for_all` loop, which differs
 from any reordered mathematical sum.
 -/
 
@@ -191,8 +192,8 @@ instance (priority := low) instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [
   tensorGemm := ArrayType.tensorGemm
 
 open Interfaces Algebra in
-/-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no lawful
-instance for `Buffer` storages. -/
+/-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no exact lawful
+instance for `Buffer` storages (see the rounding laws). -/
 instance instLawfulTensorRingOpsArray {K : Type} [HasDefaultFlatRepr K (Array K)] [RingOps K]
     [Star K] : LawfulTensorRingOps (Array K) K where
   tensorSum_eq_vector_tensorSum _ _ := ArrayType.tensorSum_eq ..

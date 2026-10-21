@@ -572,7 +572,20 @@ there is no `Float32/FloorBits.lean` and no `@[csimp]` theorem. Run-time agreeme
 compiled C path with the model for `Float32` stays in `Tests/ExactFloor.lean` (s1), and the agreement
 of the candidates with C is checked inside the benchmark.
 
-## Phase 4: Kernel bounds (`LawfulRoundingTensorRingOps`)
+## Phase 4: Kernel bounds (`LawfulRoundingTensorRingOps`) [done]
+
+**Status (done).** New modules: `Interfaces/Rounding/{TensorRingOps,ComplexTensorRingOps,RCOpsNorm,RCOpsLoop}`,
+`Mathlib/Rounding/{Loop,Kernels}` (pure ℝ toolkit), `Data/Vector/TensorAlgebra/Foldl` (loop-shape lemmas),
+`Data/ArrayType/{TensorRounding,ComplexTensorRounding}` (generic proofs), the `TensorRounding` modules of
+`Float64`, `Float32`, `Complex64`, `Complex32`, `Real` (instances), and `Data/Tensor/Algebra/Rounding`
+(`rnorm` bounds). Two classes: `LawfulRoundingTensorRingOps` (componentwise) and
+`LawfulRoundingComplexTensorRingOps` (norm form). Instances: `Buffer Float`, `Buffer Float32`, `Array ℝ`
+(exact), `Buffer Complex64`, `Buffer Complex32`, `Array ℂ`. Tests: `Tests/TensorRounding.lean`
+(`Float.tensorGemv_err`, `Float.tensorDot_err`, `Float.rnorm_err`, `Complex64.tensorDot_err`, exactness at ℝ/ℂ).
+Scatter-add has no law field (order-dependent; nothing is stated for it). Decisions: bounds hold for every
+summation order; the complex bounds are in norm form with `√2 γ` constants; `rnorm_error_le_complex` takes
+the extra hypothesis `hfin_im`; rule 5 (`-ffp-contract=off`) is documented in the C files, the lakefile and
+the Interfaces README.
 
 - Law class: componentwise bounds for the `TensorRingOps` kernels, as in the prototype
   `LeanRounding/BLAS.lean` (with `RoundingModelZero`): `tensorSum` `γₙ₋₁ Σ|xᵢ|`; `tensorDot`
