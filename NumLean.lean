@@ -73,6 +73,8 @@ public import NumLean.Data.Scalars.Float64.Basic
 public import NumLean.Data.Scalars.Float64.Bits
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
 public import NumLean.Data.Scalars.Float64.RealModel
+public import NumLean.Data.Scalars.IEEE
+public import NumLean.Data.Scalars.IEEE.Mantissa
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
