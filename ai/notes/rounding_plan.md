@@ -60,7 +60,8 @@ Prototype map (source → target) is in each phase.
      `ulpBudget f · u · |f x| + η` of the Mathlib function (a `k`-ulp libm gives `ulpBudget = 2k`).
      Core makes these opaque libm calls, so theorems take `[ElementaryFnAccuracy Float]` as a
      hypothesis. `ℝ` is an instance with budget `0`.
-   * `LawfulRoundingTensorRingOps` (Phase 4) — the kernel bounds as laws.
+   * `LawfulRoundingTensorRingOps` (Phase 4, done) — the kernel bounds as laws, for real scalars;
+     `LawfulRoundingComplexTensorRingOps` for complex scalars (norm form).
 4. **`floor`, `ceil`, `round : R → R`** (decided 2026-10-21; today they are `R → Int`): NumPy/C
    semantics, exact for every finite value (`toReal (floor x) = ⌊toReal x⌋`), NaN/±∞ pass through;
    at `ℝ` they are `⌊x⌋`, `⌈x⌉`, round-half-away-from-zero, as reals. Interpolation gets a clamped
@@ -625,6 +626,27 @@ the `Float` bounds with concrete constants (prototype `Float.gemv_err`).
   into colliding indices is order-dependent.
 - The complex `√2 γ₂` multiply (a Phase 5 item, prototype `Cx.mul_err`) is proved in Phase 4,
   because the complex kernels need it.
+
+**Settled in Phase 4 (names and signatures).**
+
+- Proof architecture: pure-ℝ toolkit (`Mathlib/Rounding/Loop`: `foldl_zero_add_error_le`,
+  `foldl_zero_add_mul_error_le`, `foldl_zero_add_error_le_of_gamma_two`; `Kernels`: `add_mul_error_le`,
+  `add_mul_mul_error_le`, `affine_foldl_mul_error_le`) over list loops `l.foldl (fun acc a => acc + h a) 0`;
+  loop-shape lemmas `Vector.tensorSum_eq_foldl`, `tensorDot_eq_foldl`, `getElem_tensorGemv_eq_foldl`,
+  `getElem_tensorGemm_eq_foldl` over `entries (0...shape)` (only `Add`/`Mul`/`Zero`/`Star`, no `CommRing`);
+  generic theorems `ArrayType.tensor*_error_le` and `tensor*_norm_error_le`, which are the class fields
+  verbatim, so every instance is a one-line application. New helpers `FinHTuple.prod`, `FinHTuple.ofEntry`,
+  `FinHTuple.sum_map_entries_zeroRange`.
+- Index validity in statements and proofs is `FinHTupleMap.eval_toScalar_lt_fin _ _` (`get_elem_tactic` times
+  out on gemv/gemm/ger entries).
+- `hstar` is needed only by the real `tensorDot` proof; the complex dot has the exact value
+  `Σ conj x̃ᵢ ỹᵢ` and needs no `hstar`. Complex finiteness is the conjunction of `re` and `im` finite.
+- Instances live in `Data/Scalars/{Float64,Float32,Complex64,Complex32,Real}/TensorRounding.lean`, are
+  imported from `NumLean.lean` only (not from the scalar aggregates). `Buffer Complex64` uses the native
+  `TensorRingOps`; its kernels unfold definitionally to the `ArrayType` bodies, so the generic proofs apply
+  without change. The `Array ℂ` exactness test is stated for `ArrayType.tensorDot` (the body of the kernel),
+  because `TensorRingOps.tensorDot` at `Array ℂ` leaves `RingOps ℂ`/`Star ℂ` arguments unresolved in a header.
+- The `TensorScatter.lean` docstring "no lawful instance" stays correct: scatter-add has no rounding law.
 
 **Complex kernel bounds** (`LawfulRoundingComplexTensorRingOps`, norm form, fields `tensor*_error_le`).
 Notation: `z̃ = RCOps.toComplex z`; `u`, `η`, `γ k` as above; `μ := √2 γ₂` (relative error of a complex
