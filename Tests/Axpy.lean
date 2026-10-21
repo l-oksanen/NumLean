@@ -33,14 +33,16 @@ example : Axpy ℤ (Float^[Fin 3]) := inferInstance
 
 -- the lawful instance for tensors over a generic NumLean ring scalar: entry-wise on the flat data,
 -- nothing required of `X`
-example {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
-    [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+example {X : Type} {I : Type} {Ks : Type} {K : Type} {nX nI : Nat}
+    [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
+    [IndexType I nI]
     [RingOps K] [Star K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
     LawfulAxpy K (Tensor X I) := inferInstance
 
 -- ... and over a Mathlib `CommRing` (through the Mathlib→Ops direction)
-example {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
-    [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+example {X : Type} {I : Type} {Ks : Type} {K : Type} {nX nI : Nat}
+    [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
+    [IndexType I nI]
     [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
     LawfulAxpy K (Tensor X I) := inferInstance
 

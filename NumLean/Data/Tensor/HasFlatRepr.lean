@@ -1,7 +1,21 @@
 module
 
 public import NumLean.Data.Tensor.Basic
-public import NumLean.Interfaces.TensorType
+
+/-!
+# Tensors as elements of tensors
+
+`Tensor X I` is a value with `nI * nX` scalar components, stored in the same storage `Ks` as `X`.
+A tensor of tensors is therefore one flat storage, and `Tensor.curry`/`uncurry` (in
+`NumLean/Data/Tensor/Reshape.lean`) reinterpret it without copying.
+
+* `get` builds the sub-tensor with one `ArrayType.ofFn`, `replicate` and `ofFn` with one
+  `ArrayType.ofFnBlocks` (each sub-tensor is evaluated once, nothing is filled first);
+* `set` writes the block with `Tensor.writeBlock`, a `USize` loop of `ArrayType.uset` at run time;
+* `push` appends the storage of the sub-tensor.
+
+The instance needs `Ks : Type` (the block type of `ArrayType.ofFnBlocks` lives in universe 0).
+-/
 
 @[expose] public section
 
@@ -10,142 +24,159 @@ namespace NumLean
 namespace Tensor
 
 variable {X : Type u} {I : Type v}
-    {Ks K nX nI} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI] [TensorType Ks]
+    {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+    [IndexType I nI]
 
-instance : HasDefaultFlatRepr (Tensor X I) Ks where
+/-! ### Writing a block in place -/
 
-open TensorType Tensor in
-instance [Inhabited K] : HasFlatRepr (Tensor X I) Ks (nI * nX) where
-  toVector x := VectorType.toVector x.data
-  fromVector x := { data := VectorType.fromVector (As := Ks) x }
-  left_inv := by intros _; simp
-  right_inv := by intros _; simp
-  getComp xs i h := VectorType.get xs.data i h
-  getComp_spec := by intros; simp [← VectorType.get_spec]
-  setComp xs i x h := { data := VectorType.set xs.data i x h }
-  setComp_spec := by intros; simp [← VectorType.set_spec]
-  get {n} xs i h :=
-    let src := xs
-    let srcMap := Layout.contiguous1D (len := nI * nX) (n := n) i h
-    -- todo: ideally we can copy to uninitialized memory
-    let dst : Ks (nI * nX) := VectorType.replicate (As:=Ks) (nI * nX) default
-    let dstMap := Layout.id h(nI * nX)
-    { data := copySlice K src srcMap dst dstMap (by grind) }
-  getComp_get_eq_vector_get := by
-    intro n xs off i hoff hi
-    simp only
-    rw [TensorType.get_copySlice]
+section WriteBlock
+
+variable {Ls : Type} {L : Type w} [ArrayType Ls L]
+
+/-- `ks[off + j] := src[j]` for `j` from the current index to `m`, with `USize` offsets. -/
+@[specialize] unsafe def writeBlockLoop (src : Ls) (off m : USize) (ks : Ls) (j : USize) : Ls :=
+  if j < m then
+    writeBlockLoop src off m (ArrayType.uset ks (off + j) (ArrayType.uget src j lcProof) lcProof)
+      (j + 1)
+  else ks
+
+/-- Run-time body of `writeBlock`: the bounds hold at every call, and arrays have fewer than
+`USize.size` elements. -/
+@[inline] unsafe def writeBlockImpl (src ks : Ls) (off m : Nat) : Ls :=
+  writeBlockLoop src off.toUSize m.toUSize ks 0
+
+/-- Write `src[0], …, src[j - 1]` at `off, …, off + j - 1` of `ks` (positions out of range are
+skipped, the callers keep everything in range). Run time: `writeBlockImpl`. -/
+@[implemented_by writeBlockImpl]
+def writeBlock (src ks : Ls) (off : Nat) : Nat → Ls
+  | 0 => ks
+  | j + 1 =>
+    let ks' := writeBlock src ks off j
+    if h : j < ArrayType.size src ∧ off + j < ArrayType.size ks' then
+      ArrayType.set ks' (off + j) (ArrayType.get src j h.1) h.2
+    else ks'
+
+@[simp] theorem size_writeBlock (src ks : Ls) (off j : Nat) :
+    ArrayType.size (writeBlock src ks off j) = ArrayType.size ks := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    simp only [writeBlock]
+    split <;> simp [ih]
+
+/-- Positions outside the written block are unchanged. -/
+theorem get_writeBlock_of_not_mem (src ks : Ls) (off j i : Nat) (hi : i < ArrayType.size ks)
+    (h : i < off ∨ off + j ≤ i) :
+    ArrayType.get (writeBlock src ks off j) i (by simpa using hi) = ArrayType.get ks i hi := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    simp only [writeBlock]
     split
-    · rename_i hmem
-      have hinv := (Layout.id h(nI * nX)).eval_rangeNatInv i hmem
-      simp only [FinHTupleMap.id_eval] at hinv
-      simp [FinHTupleMap.eval_contiguous1D, hinv]
-    · rename_i hmem
-      exfalso
-      exact hmem ⟨⟨h(i), hi⟩, by simp⟩
-  set {n} xs off x h :=
-    let src := x.data
-    let srcMap := Layout.id h(nI * nX)
-    let dst := xs
-    let dstMap := Layout.contiguous1D (len := nI * nX) (n := n) off h
-    copySlice K src srcMap dst dstMap (by grind)
-  vector_get_set_eq := by
-    intro n xs off i x hoff hi
-    simp only
-    rw [TensorType.get_copySlice]
-    simp only [FinHTupleMap.id_eval]
+    · rename_i hb
+      rw [ArrayType.get_set_ne _ _ _ _ _ (by omega)]
+      exact ih (by omega)
+    · exact ih (by omega)
+
+/-- Position `off + k` of the written block is `src[k]`. -/
+theorem get_writeBlock_of_mem (src ks : Ls) (off j k : Nat) (hk : k < j)
+    (hj : j ≤ ArrayType.size src) (hoff : off + j ≤ ArrayType.size ks)
+    (hi : off + k < ArrayType.size ks) :
+    ArrayType.get (writeBlock src ks off j) (off + k) (by simpa using hi) =
+      ArrayType.get src k (by omega) := by
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    simp only [writeBlock]
+    have hb : j < ArrayType.size src ∧ off + j < ArrayType.size (writeBlock src ks off j) := by
+      simp only [size_writeBlock]; omega
     split
-    · rename_i hmem
-      have hinv := (Layout.contiguous1D (len := nI * nX) (n := n) off hoff).eval_rangeNatInv i hmem
-      simp [FinHTupleMap.eval_contiguous1D] at hinv
-      have hidx : ((Layout.contiguous1D (len := nI * nX) (n := n) off hoff).rangeNatInv i hmem).val.toScalar = i - off := by
-        omega
-      simp [hidx]
-    · rename_i hmem
-      exfalso
-      exact hmem ⟨⟨h(i - off), by grind⟩, by simp [FinHTupleMap.eval_contiguous1D]; omega⟩
-  vector_get_set_ne := by
-    intro n xs off i x hoff hi hi'
-    simp only
-    rw [TensorType.get_copySlice]
-    simp only [FinHTupleMap.id_eval]
-    split
-    · rename_i hmem
-      have hinv := (Layout.contiguous1D (len := nI * nX) (n := n) off hoff).eval_rangeNatInv i hmem
-      simp [FinHTupleMap.eval_contiguous1D] at hinv
-      have hlt : ((Layout.contiguous1D (len := nI * nX) (n := n) off hoff).rangeNatInv i hmem).val.toScalar < nI * nX := by
-        simpa using
-          (Layout.contiguous1D (len := nI * nX) (n := n) off hoff).rangeNatInv_lt_src i hmem
-      omega
-    · rfl
-  push xs x := VectorType.append xs x.data
-  vector_get_push_lt := by
-    intro n xs x i hi
-    rw [VectorType.get_eq_getElem, VectorType.append_spec, VectorType.get_eq_getElem]
-    exact Vector.getElem_append_left hi
-  vector_get_push_eq := by
-    intro n xs x i hi
-    rw [VectorType.get_append_right]
-    · simp
-    · omega
-  toTensor xs := xs.data
-  get_toTensor_eq_getComp := by
-    intros
-    rfl
-  replicate n x :=
-    let src : Ks (nI * nX) := x.data
-    let srcMap : Layout h(n, nI * nX) h(nI * nX) := Layout.id h(n, nI * nX) |>.snd
-    -- todo: ideally we can copy to uninitialized memory
-    let dst : Ks (n * (nI * nX)) := VectorType.replicate (As:=Ks) (n * (nI * nX)) default
-    let dstMap : Layout h(n, nI * nX) h(n * (nI * nX)) :=
-      (Layout.rowMajor h(n, nI * nX)).simpCast
-    copySlice K src srcMap dst dstMap (by
-      intro a b hab
-      apply FinHTupleMap.injective_rowMajorMap h(n, nI * nX)
-      simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
-        FinHTupleMap.eval] using hab)
-  get_replicate := by
+    · by_cases hkj : k = j
+      · subst hkj
+        simp
+      · rw [ArrayType.get_set_ne _ _ _ _ _ (by omega)]
+        exact ih (by omega) (by omega) (by omega)
+    · rename_i hb'
+      exact absurd hb hb'
+
+end WriteBlock
+
+/-! ### Reading a block -/
+
+/-- Run-time body of `readBlock`: one `ArrayType.ofFnBlocks` on uninitialised memory with a single
+block, whose value is the `USize` offset (computed once); each component is an `ArrayType.uget` at
+the offset plus `k`, with no `Nat` arithmetic per element. The block lies in range by the
+hypothesis of `readBlock`, and arrays have fewer than `USize.size` elements.
+The size of the result, `nI * nX`, is the number of components `ofFnBlocks` writes (`size_data` by
+`lcProof`). -/
+@[inline] unsafe def readBlockImpl (ks : Ks) (off : Nat) (_h : off + nI * nX ≤ ArrayType.size ks) :
+    Tensor X I :=
+  { data := ArrayType.ofFnBlocks 1 (nI * nX) (fun _ => off.toUSize)
+      (fun base k => ArrayType.uget ks (base + k.val.toUSize) lcProof)
+    size_data := lcProof }
+
+/-- The sub-tensor stored at the components `off, …, off + nI * nX - 1` of `ks`. Run time:
+`readBlockImpl`. -/
+@[implemented_by readBlockImpl]
+def readBlock (ks : Ks) (off : Nat) (h : off + nI * nX ≤ ArrayType.size ks) : Tensor X I :=
+  { data := ArrayType.ofFn (nI * nX) fun k => ArrayType.get ks (off + k.1) (by omega)
+    size_data := by simp }
+
+/-! ### The instance -/
+
+/-- Component `j` of a tensor: element `j` of its storage. -/
+@[inline] def blockComp (t : Tensor X I) (j : Fin (nI * nX)) : K :=
+  ArrayType.get t.data j.1 (by rw [t.size_data]; exact j.2)
+
+instance instHasDefaultFlatReprTensor : HasDefaultFlatRepr (Tensor X I) Ks where
+
+instance instHasFlatReprTensor : HasFlatRepr (Tensor X I) Ks (nI * nX) where
+  toVector x := ⟨ArrayType.toArray x.data, by simp [x.size_data]⟩
+  fromVector v := ⟨ArrayType.ofArray v.toArray, by simp⟩
+  left_inv := by intro x; simp
+  right_inv := by intro v; simp
+  getComp xs i h := ArrayType.get xs.data i (by rw [xs.size_data]; exact h)
+  getComp_spec := by intros; simp
+  setComp xs i x h :=
+    { data := ArrayType.set xs.data i x (by rw [xs.size_data]; exact h)
+      size_data := by simp [xs.size_data] }
+  setComp_spec := by
+    intro xs i x h
+    simp only [Tensor.mk.injEq]
+    apply ArrayType.toArray_injective
+    simp
+  get ks off h := readBlock ks off h
+  getComp_get_eq_array_get := by intros; simp [readBlock]
+  set ks off x h := writeBlock x.data ks off (nI * nX)
+  size_set := by intros; simp
+  array_get_set_eq := by
+    intro ks off i x hoff hi
+    obtain ⟨k, rfl⟩ : ∃ k, i = off + k := ⟨i - off, by omega⟩
+    have := get_writeBlock_of_mem x.data ks off (nI * nX) k (by omega)
+      (by rw [x.size_data]) hoff (by omega)
+    simpa using this
+  array_get_set_ne := by
+    intro ks off i x hoff hi hi'
+    exact get_writeBlock_of_not_mem x.data ks off (nI * nX) i hi' (by omega)
+  push ks x := ArrayType.append ks x.data
+  size_push := by intros; simp [Tensor.size_data]
+  array_get_push_lt := by
+    intro ks x i hi
+    exact ArrayType.get_append_left ks x.data hi _
+  array_get_push_eq := by
+    intro ks x i hi
+    rw [ArrayType.get_append_right ks x.data (Nat.le_add_right _ _) _]
+    exact ArrayType.get_congr _ (by omega) _ _
+  replicate n x := ArrayType.ofFnBlocks n (nI * nX) (fun _ => x) blockComp
+  size_replicate := by intros; simp
+  array_get_replicate := by
     intro n x i j hi hj
-    simp only
-    rw [TensorType.get_copySlice]
-    split
-    · rename_i hmem
-      have hidx : (h(i, j) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(n, (nI * nX)) =
-          i * (nI * nX) + j := by
-        simp
-        rw [Nat.mul_comm (nI * nX) i, Nat.add_comm]
-      let dstMap : Layout h(n, nI * nX) h(n * (nI * nX)) :=
-        (Layout.rowMajor h(n, nI * nX)).simpCast
-      have hdst : dstMap.Injective := by
-        intro a b hab
-        apply FinHTupleMap.injective_rowMajorMap h(n, nI * nX)
-        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
-          FinHTupleMap.eval] using hab
-      have hinv : dstMap.rangeNatInv (i * (nI * nX) + j) hmem =
-          (⟨h(i, j), by get_elem_tactic⟩ : FinHTuple h(n, (nI * nX))) := by
-        apply hdst
-        apply FinHTuple.ext
-        apply HTuple.toScalar_injective
-        have heval := dstMap.eval_rangeNatInv (i * (nI * nX) + j) hmem
-        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
-          FinHTupleMap.eval, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
-          hidx] using heval
-      have hsnd : (dstMap.rangeNatInv
-          (i * (nI * nX) + j) hmem).val.snd.toScalar = j := by
-        simpa using congrArg (fun idx => idx.val.snd.toScalar) hinv
-      simp only [FinHTupleMap.eval_snd, FinHTupleMap.id_eval]
-      change VectorType.get x.data
-        ((dstMap.rangeNatInv (i * (nI * nX) + j) hmem).val.snd.toScalar) _ = _
-      simp only [hsnd]
-    · rename_i hmem
-      exfalso
-      have hidx : (h(i, j) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(n, (nI * nX)) =
-          i * (nI * nX) + j := by
-        simp
-        rw [Nat.mul_comm (nI * nX) i, Nat.add_comm]
-      exact hmem (hidx ▸
-        FinHTupleMap.mem_rangeNat_rowMajorIndex h(n, (nI * nX)) h(i, j) (by get_elem_tactic))
-
+    exact ArrayType.get_ofFnBlocks n (nI * nX) (fun _ => x) blockComp ⟨i, hi⟩ ⟨j, hj⟩ _
+  ofFn n f := ArrayType.ofFnBlocks n (nI * nX) f blockComp
+  size_ofFn := by intros; simp
+  array_get_ofFn := by
+    intro n f i j hi hj
+    exact ArrayType.get_ofFnBlocks n (nI * nX) f blockComp ⟨i, hi⟩ ⟨j, hj⟩ _
 
 end Tensor
 

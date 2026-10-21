@@ -18,9 +18,22 @@ open Tensor
 
 
 variable {X : Type u} {I : Type v}
-  {Ks K nX nI} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+  {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [IndexType I nI] [HasDefaultFlatRepr K Ks]
+
+omit [HasDefaultFlatRepr K Ks] in
+/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
+theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
+  x.size_data ▸ hk
+
+omit [HasDefaultFlatRepr K Ks] in
+/-- Two tensors of the same type have storages of the same size. -/
+theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
+    (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data := by
+  rw [y.size_data]; rw [x.size_data] at hk; exact hk
 
 
+omit [HasDefaultFlatRepr K Ks] in
 @[simp]
 theorem getElem_zero [Zero K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (i : I) :
     (0 : Tensor X I)[i] = 0 := by
@@ -31,6 +44,7 @@ theorem getElem_zero [Zero K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (i : I) :
   rfl
 
 
+omit [HasDefaultFlatRepr K Ks] in
 @[simp]
 theorem getElem_one [One K] [One X] [HasFlatRepr.LawfulOne X Ks] (i : I) :
     (1 : Tensor X I)[i] = 1 := by
@@ -45,52 +59,67 @@ open TensorRingOps
 
 /-! ### Algebra on the flat data
 
-`+`, `-`, `•`, `-·` and `0` on `Tensor X I` act entry-wise on the flat data `Ks (nI * nX)`
-(`Ops.lean`), so their laws hold for every `X` and need only the scalar ops of `K`: the lawful
+`+`, `-`, `•`, `-·` and `0` on `Tensor X I` act entry-wise on the storage `data : Ks` (through
+`Tensor.flat`, `Ops.lean`), so their laws hold for every `X` and need only the scalar ops of `K`: the lawful
 instances below take `[RingOps K] [LawfulRingOps K]` (a NumLean scalar, or a Mathlib `CommRing`
 through the Mathlib→Ops bridge) and nothing on `X`. -/
 
+/-- Element `k` of the storage is entry `k` of the flat view. -/
+theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
+    ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
+  (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
+
+omit [HasDefaultFlatRepr K Ks] in
 theorem data_ext {xs ys : Tensor X I}
-    (h : ∀ (k : Nat) (hk : k < nI * nX), VectorType.get xs.data k hk = VectorType.get ys.data k hk) :
+    (h : ∀ (k : Nat) (hk : k < nI * nX),
+      ArrayType.get xs.data k (xs.lt_size_data hk) = ArrayType.get ys.data k (ys.lt_size_data hk)) :
     xs = ys := by
-  rcases xs with ⟨xs⟩
-  rcases ys with ⟨ys⟩
+  rcases xs with ⟨xs, hxs⟩
+  rcases ys with ⟨ys, hys⟩
   simp only [mk.injEq]
-  exact VectorType.ext _ _ h
+  exact ArrayType.ext (hxs.trans hys.symm) fun k hk => h k (hxs ▸ hk)
 
 section DataOps
 
 variable [RingOps K] [Star K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
-omit [Star K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [Star K] [LawfulRingOps K] [TensorRingOps Ks K]
+  [LawfulTensorRingOps Ks K] in
 @[simp]
-theorem get_data_zero (k : Nat) (hk : k < nI * nX) :
-    VectorType.get (0 : Tensor X I).data k hk = 0 := by
-  simp [zero_def, VectorType.get_spec, VectorType.replicate_spec]
+theorem get_data_zero (k : Nat) (hk : k < ArrayType.size (0 : Tensor X I).data) :
+    ArrayType.get (0 : Tensor X I).data k hk = 0 := by
+  simp [zero_def]
 
 open scoped Bridge in
 @[simp]
-theorem get_data_add (x y : Tensor X I) (k : Nat) (hk : k < nI * nX) :
-    VectorType.get (x + y).data k hk = VectorType.get x.data k hk + VectorType.get y.data k hk := by
-  simp [-get_tensorAxpy, add_def]
+theorem get_data_add (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x + y).data) :
+    ArrayType.get (x + y).data k hk =
+      ArrayType.get x.data k (lt_size_data_of x hk) +
+        ArrayType.get y.data k (lt_size_data_of y hk) := by
+  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
+  simp only [add_def, flat_ofFlat, get_tensorAxpy_id, one_mul]
 
 open scoped Bridge in
 @[simp]
-theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < nI * nX) :
-    VectorType.get (x - y).data k hk = VectorType.get x.data k hk - VectorType.get y.data k hk := by
-  simp [-get_tensorAxpy, sub_def, sub_eq_add_neg]
+theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x - y).data) :
+    ArrayType.get (x - y).data k hk =
+      ArrayType.get x.data k (lt_size_data_of x hk) -
+        ArrayType.get y.data k (lt_size_data_of y hk) := by
+  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
+  simp only [sub_def, flat_ofFlat, get_tensorAxpy_id, neg_one_mul, sub_eq_add_neg]
 
 omit [LawfulRingOps K] in
 @[simp]
-theorem get_data_smul (a : K) (x : Tensor X I) (k : Nat) (hk : k < nI * nX) :
-    VectorType.get (a • x).data k hk = a * VectorType.get x.data k hk := by
-  simp [-get_tensorScal, smul_def]
+theorem get_data_smul (a : K) (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (a • x).data) :
+    ArrayType.get (a • x).data k hk = a * ArrayType.get x.data k (lt_size_data_of x hk) := by
+  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat]
+  simp only [smul_def, flat_ofFlat, get_tensorScal_id]
 
 open scoped Bridge in
 @[simp]
-theorem get_data_neg (x : Tensor X I) (k : Nat) (hk : k < nI * nX) :
-    VectorType.get (-x).data k hk = -VectorType.get x.data k hk := by
-  simp [-get_tensorScal, neg_def]
+theorem get_data_neg (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (-x).data) :
+    ArrayType.get (-x).data k hk = -ArrayType.get x.data k (lt_size_data_of x hk) := by
+  simp only [neg_def, get_data_smul, neg_one_mul]
 
 @[simp]
 theorem getElem_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (xs ys : Tensor X I) (i : I) :
@@ -142,10 +171,13 @@ instance instLawfulModuleOps : LawfulModuleOps K (Tensor X I) where
 
 open scoped Bridge in
 @[simp]
-theorem get_data_axpy (a : K) (x y : Tensor X I) (k : Nat) (hk : k < nI * nX) :
-    VectorType.get (Axpy.axpy a x y).data k hk =
-      a * VectorType.get x.data k hk + VectorType.get y.data k hk := by
-  simp [-get_tensorAxpy, axpy_def, add_comm]
+theorem get_data_axpy (a : K) (x y : Tensor X I) (k : Nat)
+    (hk : k < ArrayType.size (Axpy.axpy a x y).data) :
+    ArrayType.get (Axpy.axpy a x y).data k hk =
+      a * ArrayType.get x.data k (lt_size_data_of x hk) +
+        ArrayType.get y.data k (lt_size_data_of y hk) := by
+  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
+  simp only [axpy_def, flat_ofFlat, get_tensorAxpy_id, add_comm]
 
 open scoped Bridge in
 /-- The fused tensor `axpy` computes `a • x + y`; no hypothesis on `X` (entry-wise on the flat
@@ -191,11 +223,12 @@ open scoped Bridge in
 /-- The sesquilinear `dot` as a sum over the flat data: `⟪x, y⟫ = ∑ₖ star xₖ * yₖ`. -/
 theorem dot_eq_sum_data (x y : Tensor X I) :
     x.dot (R := K) y =
-      ∑ k : Fin (nI * nX), star (VectorType.get x.data k.1 k.2) * VectorType.get y.data k.1 k.2 := by
-  rw [dot, LawfulTensorRingOps.tensorDot_eq_vector_tensorDot, Vector.tensorDot_eq_sum']
-  apply Finset.sum_congr rfl
-  intro k _
-  simp [VectorType.get_spec]
+      ∑ k : Fin (nI * nX), star (ArrayType.get x.data k.1 (x.lt_size_data k.2)) *
+        ArrayType.get y.data k.1 (y.lt_size_data k.2) := by
+  rw [dot, TensorRingOps.tensorDot_eq_sum']
+  refine Finset.sum_congr rfl fun k _ => ?_
+  simp only [get_data_eq_getElem_flat]
+  simp [FinHTuple.equivFin, FinHTuple.leafEquiv, IndexType.fromFin]
   rfl
 
 end DataOps
@@ -323,7 +356,7 @@ omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
 /-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat data. -/
 theorem reHom_inner_self (x : Tensor X I) :
     reK (inner K x x) =
-      ∑ k : Fin (nI * nX), ρ (RNorm.rnorm (VectorType.get x.data k.1 k.2)) ^ 2 := by
+      ∑ k : Fin (nI * nX), ρ (RNorm.rnorm (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2 := by
   change reK (x.dot x) = _
   rw [dot_eq_sum_data, reK_sum]
   simp only [reK_star_mul_self]
@@ -331,31 +364,34 @@ theorem reHom_inner_self (x : Tensor X I) :
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
 theorem requiv_rnorm_eq_sqrt_sum (x : Tensor X I) :
     ρ (RNorm.rnorm x) =
-      Real.sqrt (∑ k : Fin (nI * nX), ρ (RNorm.rnorm (VectorType.get x.data k.1 k.2)) ^ 2) := by
+      Real.sqrt
+        (∑ k : Fin (nI * nX), ρ (RNorm.rnorm (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2) := by
   rw [rnorm_def, requiv_sqrt_of_over, ← LawfulRCOps.reHom_apply]
   exact congrArg Real.sqrt (reHom_inner_self x)
 
 /-- The flat data as a vector of the Euclidean space `ℓ²(Fin (nI * nX), K)` (with the bridged
 normed field `K`): an isometric linear bijection (`norm_flatK`). -/
 def flatK (x : Tensor X I) : PiLp 2 (fun _ : Fin (nI * nX) => K) :=
-  WithLp.toLp 2 fun k => VectorType.get x.data k.1 k.2
+  WithLp.toLp 2 fun k => ArrayType.get x.data k.1 (x.lt_size_data k.2)
 
 open scoped Bridge in
 theorem norm_flatK (x : Tensor X I) : ‖flatK x‖ = ρ (RNorm.rnorm x) := by
   rw [requiv_rnorm_eq_sqrt_sum, PiLp.norm_eq_of_L2]
   rfl
 
+omit [HasDefaultFlatRepr K Ks] in
 theorem flatK_injective : Function.Injective (flatK (X := X) (I := I) (Ks := Ks)) := by
   intro x y h
   apply data_ext
   intro k hk
   exact congrArg (fun v : PiLp 2 (fun _ : Fin (nI * nX) => K) => v ⟨k, hk⟩) h
 
+omit [HasDefaultFlatRepr K Ks] in
 theorem flatK_surjective : Function.Surjective (flatK (X := X) (I := I) (Ks := Ks)) := by
   intro w
-  refine ⟨⟨VectorType.fromVector (Vector.ofFn fun k => w k)⟩, ?_⟩
+  refine ⟨⟨ArrayType.ofFn (nI * nX) fun k => w k, ArrayType.size_ofFn ..⟩, ?_⟩
   ext k
-  simp [flatK, VectorType.get_spec]
+  simp [flatK]
 
 omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] in
 open scoped Bridge in
@@ -378,8 +414,8 @@ open scoped Bridge in
 theorem flatK_smul (a : K) (x : Tensor X I) : flatK (a • x) = a • flatK x := by
   ext k; simp [flatK]
 
-omit [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K] [TensorRingOps Ks K]
-  [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [LawfulDataROps R] [LawfulROps R] [LawfulRCOpsOver R K]
+  [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 open scoped Bridge in
 theorem flatK_zero : flatK (0 : Tensor X I) = 0 := by
   ext k; simp [flatK]
@@ -489,21 +525,21 @@ private theorem requiv_rnorm_scalar (a : K) : ρ (RNorm.rnorm a) = |ρ a| := by
 /-- The flat coordinates of a tensor over a real scalar, mapped to `ℝ` by `requiv`. An isometric
 linear bijection (`norm_flatReal`, `flatReal_add`, `flatReal_smul`, `flatRealIsometryEquiv`). -/
 noncomputable def flatReal (x : Tensor X I) : EuclideanSpace ℝ (Fin (nI * nX)) :=
-  WithLp.toLp 2 fun k => ρ (VectorType.get x.data k.1 k.2)
+  WithLp.toLp 2 fun k => ρ (ArrayType.get x.data k.1 (x.lt_size_data k.2))
 
-omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 @[simp]
 theorem flatReal_apply (x : Tensor X I) (k : Fin (nI * nX)) :
-    flatReal x k = ρ (VectorType.get x.data k.1 k.2) := rfl
+    flatReal x k = ρ (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
 
-omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 theorem flatReal_injective : Function.Injective (flatReal (X := X) (I := I) (Ks := Ks)) := by
   intro x y h
   apply data_ext
   intro k hk
   exact (LawfulDataRNorm.requiv (E := K)).injective (congrArg (· ⟨k, hk⟩) h)
 
-omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 @[simp]
 theorem flatReal_zero : flatReal (0 : Tensor X I) = 0 := by
   ext k; simp [LawfulROps.requiv_zero]
@@ -524,12 +560,13 @@ theorem flatReal_sub (x y : Tensor X I) : flatReal (x - y) = flatReal x - flatRe
 theorem flatReal_smul (a : K) (x : Tensor X I) : flatReal (a • x) = ρ a • flatReal x := by
   ext k; simp [LawfulROps.requiv_mul]
 
-omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [HasDefaultFlatRepr K Ks] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 theorem flatReal_surjective : Function.Surjective (flatReal (X := X) (I := I) (Ks := Ks)) := by
   intro w
-  refine ⟨⟨VectorType.fromVector (Vector.ofFn fun k => (LawfulDataRNorm.requiv (E := K)).symm (w k))⟩, ?_⟩
+  refine ⟨⟨ArrayType.ofFn (nI * nX) fun k => (LawfulDataRNorm.requiv (E := K)).symm (w k),
+    ArrayType.size_ofFn ..⟩, ?_⟩
   ext k
-  simp [VectorType.get_spec]
+  simp
 
 open scoped Bridge in
 /-- The inner product `dot` in flat coordinates (`star` is the identity on a real scalar). -/
@@ -647,8 +684,8 @@ theorem inner_eq_sum_inner [NormedAddCommGroup X] [InnerProductSpace K X]
 end NormedRCLike
 
 /-- `⟪x, y⟫ = ∑ᵢ star xᵢ * yᵢ` for a tensor of `RCLike` scalars (e.g. `ℂ^[I]`). -/
-theorem inner_eq_sum_star {𝕜 : Type} {𝕜s : Nat → Type} [RCLike 𝕜] [HasDefaultFlatRepr 𝕜 𝕜s]
-    [VectorType 𝕜s 𝕜] [HasFlatRepr 𝕜 𝕜s 1] [TensorRingOps 𝕜s 𝕜] [LawfulTensorRingOps 𝕜s 𝕜]
+theorem inner_eq_sum_star {𝕜 : Type} {𝕜s : Type} [RCLike 𝕜] [HasDefaultFlatRepr 𝕜 𝕜s]
+    [ArrayType 𝕜s 𝕜] [TensorRingOps 𝕜s 𝕜] [LawfulTensorRingOps 𝕜s 𝕜]
     [HasFlatRepr.LawfulInner 𝕜 𝕜s] (x y : Tensor 𝕜 I) :
     inner 𝕜 x y = ∑ i : I, star x[i] * y[i] := by
   rw [inner_eq_sum_inner]
@@ -656,6 +693,7 @@ theorem inner_eq_sum_star {𝕜 : Type} {𝕜s : Nat → Type} [RCLike 𝕜] [Ha
   rw [RCLike.inner_apply, mul_comm]
   rfl
 
+omit [HasDefaultFlatRepr K Ks] in
 theorem norm_getElem_sq_eq_sum_getComp [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
     [HasFlatRepr.LawfulInner X Ks] (x : Tensor X I) (i : I) :
     ‖x[i]‖ ^ 2 = ∑ j : Fin nX, ‖x.getComp i j.1 j.2‖ ^ 2 := by
@@ -673,6 +711,7 @@ def euclideanInvFun [Zero X] (x : EuclideanSpace K (Fin nI × Fin nX)) : Tensor 
   let : Inhabited X := ⟨0⟩
   Tensor.ofFn (fun i => HasFlatRepr.fromVector Ks (.ofFn fun j => x ((toFin i),j)))
 
+omit [HasDefaultFlatRepr K Ks] in
 open IndexType in
 @[simp]
 theorem getComp_euclideanInvFun [Zero X] (x : EuclideanSpace K (Fin nI × Fin nX))
@@ -880,19 +919,35 @@ section VMul
 
 variable
     {I : Type u}
-    {Rs R} [HasDefaultFlatRepr R Rs] [VectorType Rs R] [IndexType I nI]
+    {Rs : Type} {R} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [IndexType I nI]
     [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
 variable {K : Type*} {nK} [IndexType K nK]
 
 open Matrix
 
+omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
+/-- Entry `i` of a tensor of scalars regrouped from its flat view. -/
+private theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+    (T : Tensor R (Fin (n * 1))) (i : I') :
+    (ofFlat (X := R) (I := I') T)[i] = T[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
+omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
+/-- Entry `i` of a tensor of scalars is entry `toFin i` of its flat view. -/
+private theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+    (A : Tensor R I') (i : I') :
+    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
 private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] * x[fromFin (I := J) j] := by
   classical
-  simp [VMul.vmul, matVecMul, HasFlatRepr.get]
+  simp only [VMul.vmul, matVecMul]
+  rw [getElem_ofFlat_scalar, get_tensorGemv]
+  simp only [IndexType.toFin_fromFin]
   have h : i.1 ∈ ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNat :=
     memRangeNatCastIdLeaf nI i
   rw [dite_eq_left h]
@@ -904,11 +959,10 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
   simp only [HTuple.numel_leaf]
   apply Finset.sum_congr rfl
   intro j _
-  simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
-    offset, mul_one, IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap,
-    FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
-    HTuple.rowMajorIndex, HTuple.leaf_toScalar, toFin,
-    FinHTuple.equivFin, FinHTuple.leafEquiv]
+  rw [getElem_eq_getElem_flat_scalar A, getElem_eq_getElem_flat_scalar x]
+  simp [IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap, FinHTupleMap.cast,
+    FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod, HTuple.rowMajorIndex,
+    HTuple.leaf_toScalar, toFin, FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
 private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
@@ -916,7 +970,9 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
     (x *ᵥ A)[fromFin (I := J) j] =
       ∑ i : Fin nI, x[fromFin (I := I) i] * A[fromFin (I := I) i, fromFin (I := J) j] := by
   classical
-  simp [VMul.vmul, vecMatMul, HasFlatRepr.get]
+  simp only [VMul.vmul, vecMatMul]
+  rw [getElem_ofFlat_scalar, get_tensorGemv]
+  simp only [IndexType.toFin_fromFin]
   have h : j.1 ∈ ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNat :=
     memRangeNatCastIdLeaf nJ j
   rw [dite_eq_left h]
@@ -928,8 +984,8 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   simp only [HTuple.numel_leaf]
   apply Finset.sum_congr rfl
   intro i _
-  simp [HTuple.numel_leaf, getElem, get, HasFlatRepr.get,
-    offset, mul_one, IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
+  rw [getElem_eq_getElem_flat_scalar A, getElem_eq_getElem_flat_scalar x]
+  simp [IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
     FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
     HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin,
     FinHTuple.equivFin, FinHTuple.leafEquiv]
@@ -941,23 +997,20 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × K
     (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] *
         B[fromFin (I := J) j, fromFin (I := K) k] := by
-  simp only [VMul.vmul, matMul, getElem_mk, HasFlatRepr.get]
-  rw [TensorRingOps.get_tensorGemm']
-  simp only [Nat.mul_one, one_mul, zero_mul, add_zero]
-  have hmem := rowMajorCast_mem_toFin (I := I) (J := K) i k
-  rw [dite_eq_left hmem]
-  have hinv : (rowMajorCast nI nK).rangeNatInv
-      ((IndexType.toFin (I := I × K) (fromFin (I := I) i, fromFin (I := K) k)).1)
-      (by simpa [Nat.mul_one] using hmem) =
-      (⟨h(i.1, k.1), by simp [i.2, k.2]⟩ : FinHTuple h(nI, nK)) := by
-    exact rowMajorCast_rangeNatInv_toFin (I := I) (J := K) i k
-      (by simpa [Nat.mul_one] using hmem)
-  rw [hinv]
+  simp only [VMul.vmul, matMul]
+  rw [getElem_ofFlat_scalar, TensorRingOps.get_tensorGemm']
+  simp only [one_mul, zero_mul, add_zero]
+  have hmem : (IndexType.toFin (I := I × K) (fromFin (I := I) i, fromFin (I := K) k)).1 ∈
+      (rowMajorCast nI nK).rangeNat := by
+    simpa [Nat.mul_one] using rowMajorCast_mem_toFin (I := I) (J := K) i k
+  rw [dite_eq_left hmem, rowMajorCast_rangeNatInv_toFin (I := I) (J := K) i k hmem]
   apply Finset.sum_congr rfl
   intro j _
-  congr
-  · exact rowMajorCast_left_offset (I := I) (J := J) i j
-  · exact rowMajorCast_right_offset (I := J) (J := K) j k
+  rw [getElem_eq_getElem_flat_scalar A, getElem_eq_getElem_flat_scalar B]
+  simp only [HTuple.getElem_leaf]
+  congr 2
+  · exact (rowMajorCast_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)
+  · exact (rowMajorCast_right_offset (I := J) (J := K) j k).trans (Nat.mul_one _)
 
 @[simp]
 theorem toEuclidean_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) :

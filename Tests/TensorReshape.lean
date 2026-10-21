@@ -8,7 +8,7 @@ open NumLean
 
 namespace Tests.TensorReshape
 
-instance : HasDefaultFlatRepr Float (Vector Float) where
+instance : HasDefaultFlatRepr Float (Array Float) where
 
 example (x : Tensor Float (Fin 6)) : Tensor Float (Fin 2 × Fin 3) :=
   x.reindex (J := Fin 2 × Fin 3)

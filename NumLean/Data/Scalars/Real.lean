@@ -7,4 +7,5 @@ public import NumLean.Interfaces.HasFlatRepr
 
 open NumLean
 
-instance : HasDefaultFlatRepr ℝ (Vector ℝ) where
+/-- Tensors of reals are stored in `Array ℝ`, the specification storage. -/
+instance : HasDefaultFlatRepr ℝ (Array ℝ) where

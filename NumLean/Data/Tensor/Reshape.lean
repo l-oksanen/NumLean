@@ -28,12 +28,12 @@ macro "valid_reshape_tactic" : tactic =>
   `(tactic| (first | simp | decide | ring | (simp; ring) | (cbv; ring)))
 
 variable {X : Type u} {I : Type v} {J : Type w}
-    {Ks K nX nI nJ} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
+    {Ks : Type} {K nX nI nJ} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
 /-- Reinterpret tensor storage with a directly supplied new index type of the same cardinality. -/
 def reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I)
     (matching_size : nI = nJ := by valid_reshape_tactic) : Tensor X J :=
-  { data := matching_size ▸ x.data }
+  { data := x.data, size_data := by rw [x.size_data, matching_size] }
 
 /-- Reshape tensor given `shape : Shape r` which is usually given as `h(n₁, ..., nᵣ)` where
 `n₁, ..., nᵣ` are the dimension sizes of the new shape.
@@ -54,20 +54,25 @@ def reshape [IndexType I nI] {r : Rank} (x : Tensor X I) (shape : Shape r)
 /-- View a product-index tensor as an outer tensor of inner tensors.
 
 This is a zero-copy reinterpretation of the same row-major storage. -/
-def curry [IndexType I nI] [IndexType J nJ] [TensorType Ks] [Inhabited K]
+def curry [IndexType I nI] [IndexType J nJ]
     (x : Tensor X (I × J)) : Tensor (Tensor X J) I :=
-  { data :=
-      have h : (nI * nJ) * nX = nI * (nJ * nX) := by ring
-      h ▸ x.data }
+  { data := x.data, size_data := by rw [x.size_data, Nat.mul_assoc] }
 
 /-- View an outer tensor of inner tensors as one product-index tensor.
 
 This is a zero-copy reinterpretation of the same row-major storage. -/
-def uncurry [IndexType I nI] [IndexType J nJ] [TensorType Ks] [Inhabited K]
+def uncurry [IndexType I nI] [IndexType J nJ]
     (x : Tensor (Tensor X J) I) : Tensor X (I × J) :=
-  { data :=
-      have h : nI * (nJ * nX) = (nI * nJ) * nX := by ring
-      h ▸ x.data }
+  { data := x.data, size_data := by rw [x.size_data, Nat.mul_assoc] }
+
+@[simp] theorem data_reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) :
+    (x.reindex (J := J) h).data = x.data := rfl
+
+@[simp] theorem data_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) :
+    x.curry.data = x.data := rfl
+
+@[simp] theorem data_uncurry [IndexType I nI] [IndexType J nJ] (x : Tensor (Tensor X J) I) :
+    x.uncurry.data = x.data := rfl
 
 end Tensor
 end NumLean

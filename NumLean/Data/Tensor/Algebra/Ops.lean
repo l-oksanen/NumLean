@@ -14,25 +14,26 @@ namespace NumLean.Tensor
 open Tensor TensorRingOps
 
 variable {X : Type u} {I : Type v}
-  {Ks K nX nI} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+  {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [IndexType I nI]
 
 instance instZero [Zero K] : Zero (Tensor X I) :=
-  ⟨{ data := VectorType.replicate (nI * nX) 0 }⟩
+  ⟨{ data := ArrayType.replicate (nI * nX) 0, size_data := ArrayType.size_replicate .. }⟩
 
 theorem zero_def [Zero K] :
     (0 : Tensor X I) =
-      { data := VectorType.replicate (nI * nX) 0 } := rfl
+      { data := ArrayType.replicate (nI * nX) 0, size_data := ArrayType.size_replicate .. } := rfl
 
 instance instOne [One K] : One (Tensor X I) :=
-  ⟨{ data := VectorType.replicate (nI * nX) 1 }⟩
+  ⟨{ data := ArrayType.replicate (nI * nX) 1, size_data := ArrayType.size_replicate .. }⟩
 
 theorem one_def [One K] :
     (1 : Tensor X I) =
-      { data := VectorType.replicate (nI * nX) 1 } := rfl
+      { data := ArrayType.replicate (nI * nX) 1, size_data := ArrayType.size_replicate .. } := rfl
 
 section Ring
 
-variable [RingOps K] [Star K] [TensorRingOps Ks K]
+variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
 
 instance instAdd : Add (Tensor X I) := ⟨fun x y =>
   let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
@@ -41,46 +42,46 @@ instance instAdd : Add (Tensor X I) := ⟨fun x y =>
   -- `tensorAxpy` mutates the second argument if it can, but in expressions like
   -- `x₁ + x₂ + x₃ + x₄` the left operand is usually temporari thus mutable. This is because
   -- that expression is associated as `((x₁ + x₂) + x₃) + x₄` by default
-  { data := tensorAxpy (1 : K) y.data map x.data map hmap }⟩
+  ofFlat (tensorAxpy (1 : K) y.flat map x.flat map hmap)⟩
 
 theorem add_def (x y : Tensor X I) :
     x + y =
       let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
       let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      { data := tensorAxpy (1 : K) y.data map x.data map hmap } := rfl
+      ofFlat (tensorAxpy (1 : K) y.flat map x.flat map hmap) := rfl
 
 instance instSub : Sub (Tensor X I) := ⟨fun x y =>
   let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
   let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-  { data := tensorAxpy (-1 : K) y.data map x.data map hmap }⟩
+  ofFlat (tensorAxpy (-1 : K) y.flat map x.flat map hmap)⟩
 
 theorem sub_def (x y : Tensor X I) :
     x - y =
       let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
       let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      { data := tensorAxpy (-1 : K) y.data map x.data map hmap } := rfl
+      ofFlat (tensorAxpy (-1 : K) y.flat map x.flat map hmap) := rfl
 
 instance instSMul : SMul K (Tensor X I) := ⟨fun s x =>
   let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
   let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-  { data := tensorScal s x.data map hmap }⟩
+  ofFlat (tensorScal s x.flat map hmap)⟩
 
 theorem smul_def (s : K) (x : Tensor X I) :
     s • x =
       let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
       let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      { data := tensorScal s x.data map hmap } := rfl
+      ofFlat (tensorScal s x.flat map hmap) := rfl
 
 instance instAxpy : Axpy K (Tensor X I) := ⟨fun a x y =>
   let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
   let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-  { data := tensorAxpy a x.data map y.data map hmap }⟩
+  ofFlat (tensorAxpy a x.flat map y.flat map hmap)⟩
 
 theorem axpy_def (a : K) (x y : Tensor X I) :
     Axpy.axpy a x y =
       let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
       let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      { data := tensorAxpy a x.data map y.data map hmap } := rfl
+      ofFlat (tensorAxpy a x.flat map y.flat map hmap) := rfl
 
 instance instAxpyNat : Axpy ℕ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
 
@@ -105,7 +106,7 @@ section RCOps
 
 /- `RCOps R K` before `ROps R`: `R` is an `outParam` of `RCOps`, so it is fixed by `K` before the
 `ROps R` instance is searched. -/
-variable {R : Type} [RCOps R K] [ROps R] [TensorRingOps Ks K]
+variable {R : Type} [HasDefaultFlatRepr K Ks] [RCOps R K] [ROps R] [TensorRingOps Ks K]
 
 /-- `rnorm x = sqrt (re ⟪x, x⟫)` with the computable sesquilinear `Inner K (Tensor X I)` (`dot`,
 `VMul.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the

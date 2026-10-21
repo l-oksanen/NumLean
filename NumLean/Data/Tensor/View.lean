@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Data.ArrayType.Impl.TensorType
 public import NumLean.Data.Tensor.Reshape
 public import NumLean.Interfaces.Algebra.MatrixOps
 public import NumLean.Interfaces.TensorAlgebra
@@ -37,7 +38,7 @@ An inline vertions of the above would be:
 ```
 -/
 structure View (X : Type u) (J : Type v) (I : Type w)
-    {Ks K nX} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
+    {Ks K nX} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
     {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
     {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape] where
   data : Tensor X I
@@ -54,14 +55,14 @@ InjectiveView is required when we want to mutate the underlining data. Injectivi
 of the view map `J → I` guarantees us that the every `j : J` corresponds to only a single `data[i]`
 thus avoiding any ambiguity if that wans't the case. -/
 structure InjectiveView (X : Type u) (J : Type v) (I : Type w)
-    {Ks K nX} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
+    {Ks K nX} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
     {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
     {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
   extends View X J I where
   injective : layout.Injective
 
 structure BijectiveView (X : Type u) (J : Type v) (I : Type w)
-    {Ks K nX} [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
+    {Ks K nX} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
     {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
     {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
   extends InjectiveView X J I where
@@ -91,7 +92,8 @@ open Interfaces.Algebra
 section BasicOperations
 
 variable
-    {R : Type} {Rs} [VectorType Rs R] [RingOps R] [Star R] [TensorRingOps Rs R]
+    {R : Type} {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [RingOps R] [Star R]
+    [TensorRingOps Rs R]
     {X : Type*} {nX} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
     {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
     {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
@@ -106,17 +108,34 @@ namespace View
 
 variable [TensorType Rs]
 
-open TensorType in
-def extract [Inhabited R] (x : View X J I) : Tensor X J :=
-  have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank:= jrank)
+/-- The layout of the flat components of `x.extract` into the flat components of `x.data`: the
+linearised layout of the view, extended by the components of one element. -/
+def extractMap (x : View X J I) : Layout (jshape.prod h(nX)) h(nI * nX) :=
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
-  let srcData := x.data.data
-  let srcMap  := (x.layout.pair (.id h(nX))).linearize
-  let dstData := VectorType.replicate (As := Rs) (nJ * nX) (default : R)
-  let dstMap  := (Layout.id (jshape.prod h(nX))).linearize
-  let data := copySlice R x.data.data (srcMap.cast _ _ rfl (by simp [← hi]))
-                          dstData (dstMap.cast _ _ rfl (by simp [←hj])) (by grind)
-  { data := data }
+  ((x.layout.pair (.id h(nX))).linearize).cast _ _ rfl (by simp [← hi])
+
+/-- `View.extract` at run time: the components of the result are gathered by
+`ArrayType.layoutGatherImpl`, one block per row of the last axis. The block offset is computed once
+per row, each element is an `ArrayType.uget` at a `USize` offset; there is no `Nat` arithmetic per
+element.
+Sound because the layout `extractMap` is in bounds by its type and arrays have fewer than
+`USize.size` elements; the size of the result is that of the gathered blocks (`tensorOfData`). -/
+@[inline] unsafe def extractImpl (x : View X J I) : Tensor X J :=
+  Tensor.ofFlat (ArrayType.layoutGatherImpl x.data.flat x.extractMap)
+
+/-- The values of the view as a fresh tensor: one `Tensor.ofFn` over the flat components, each
+read through the linearised layout at the multi-index of its flat position. This is the logical
+definition; at run time it is `extractImpl`, a `USize`-stride gather on uninitialised memory. -/
+@[implemented_by extractImpl]
+def extract (x : View X J I) : Tensor X J :=
+  have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank:= jrank)
+  let srcMap := x.extractMap
+  Tensor.ofFlat (Tensor.ofFn (I := Fin (nJ * nX)) fun k =>
+    let idx : FinHTuple (jshape.prod h(nX)) :=
+      fromFin (I := FinHTuple (jshape.prod h(nX))) (Fin.cast (by simp [← hj]) k)
+    have hlt : (srcMap idx : Nat) < nI * nX := by
+      simpa using srcMap.eval_toScalar_lt idx.val idx.isLt
+    x.data.flat.get (⟨(srcMap idx : Nat), hlt⟩ : Fin (nI * nX)))
 
 end View
 
@@ -130,22 +149,22 @@ def set (dst : InjectiveView X J I) (src : View X J K) : InjectiveView X J I :=
   let dstMap := (dst.layout.pair (.id h(nX))).linearize
   have hk := TensorIndexTypeOfRank.size_eq_shape_size (I := K) (rank:= krank)
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
-  let data := copySlice R
-    src.data.data (srcMap.cast _ _ rfl (by simp [← hk]))
-    dst.data.data (dstMap.cast _ _ rfl (by simp [← hi])) (by grind)
-  { data := {data}, layout := dst.layout, injective := dst.injective }
+  let data := copySlice
+    src.data.flat (srcMap.cast _ _ rfl (by simp [← hk]))
+    dst.data.flat (dstMap.cast _ _ rfl (by simp [← hi])) (by grind)
+  { data := Tensor.ofFlat data, layout := dst.layout, injective := dst.injective }
 
 open TensorType in
 def fill (dst : InjectiveView X J I) (x : X) : InjectiveView X J I :=
   have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank:= jrank)
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
-  let srcData := HasFlatRepr.replicate (Ks := Rs) nJ x
+  let srcData := (Tensor.replicate (I := J) x).flat
   let srcMap := (Layout.id (jshape.prod h(nX))).linearize
   let dstMap := (dst.layout.pair (.id h(nX))).linearize
-  let data := copySlice R
+  let data := copySlice
     srcData (srcMap.cast _ _ rfl (by simp [← hj]))
-    dst.data.data (dstMap.cast _ _ rfl (by simp [← hi])) (by grind)
-  { data := {data}, layout := dst.layout, injective := dst.injective }
+    dst.data.flat (dstMap.cast _ _ rfl (by simp [← hi])) (by grind)
+  { data := Tensor.ofFlat data, layout := dst.layout, injective := dst.injective }
 
 def toBijective (x : InjectiveView X J I) (h : x.layout.Bijective) : BijectiveView X J I where
   data := x.data
@@ -194,9 +213,9 @@ instance : HAdd (InjectiveView X J I) (View X J K) (InjectiveView X J I) where
     have hk := TensorIndexTypeOfRank.size_eq_shape_size (I := K) (rank:= krank)
     have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
     let data := tensorAxpy (1 : R)
-      y.data.data (ymap.cast _ _ rfl (by simp [← hk]))
-      x.data.data (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
-    { data := {data}, layout := x.layout, injective := x.injective }
+      y.data.flat (ymap.cast _ _ rfl (by simp [← hk]))
+      x.data.flat (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
+    { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
 instance : HAdd (InjectiveView X J I) (InjectiveView X J K) (InjectiveView X J I) where
   hAdd x y := HAdd.hAdd x (y.toView : View X J K)
@@ -220,9 +239,9 @@ instance : HSub (InjectiveView X J I) (View X J K) (InjectiveView X J I) where
     have hk := TensorIndexTypeOfRank.size_eq_shape_size (I := K) (rank:= krank)
     have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
     let data := tensorAxpy (- 1 : R) (shape := jshape.prod h(nX))
-      y.data.data (ymap.cast _ _ rfl (by simp [← hk]))
-      x.data.data (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
-    { data := {data}, layout := x.layout, injective := x.injective }
+      y.data.flat (ymap.cast _ _ rfl (by simp [← hk]))
+      x.data.flat (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
+    { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
 instance : HSub (InjectiveView X J I) (InjectiveView X J K) (InjectiveView X J I) where
   hSub x y := x - y.toView
@@ -244,8 +263,8 @@ instance : Neg (InjectiveView X J I) where
     let xmap := (x.layout.pair (.id h(nX))).linearize
     have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
     let data := tensorScal (-1 : R)
-      x.data.data (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
-    { data := {data}, layout := x.layout, injective := x.injective }
+      x.data.flat (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
+    { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
 
 instance : SMul R (InjectiveView X J I) where
@@ -253,8 +272,8 @@ instance : SMul R (InjectiveView X J I) where
     let xmap := (x.layout.pair (.id h(nX))).linearize
     have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
     let data := tensorScal a
-      x.data.data (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
-    { data := {data}, layout := x.layout, injective := x.injective }
+      x.data.flat (xmap.cast _ _ rfl (by simp [← hi])) (by grind)
+    { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
 
 namespace View
@@ -264,15 +283,15 @@ def dot (x : View X J I) (y : View X J K) : R :=
   let ymap := (y.layout.pair (.id h(nX))).linearize
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
   have hk := TensorIndexTypeOfRank.size_eq_shape_size (I := K) (rank:= krank)
-  TensorRingOps.tensorDot x.data.data (xmap.cast _ _ rfl (by simp [← hi]))
-    y.data.data (ymap.cast _ _ rfl (by simp [← hk]))
+  TensorRingOps.tensorDot x.data.flat (xmap.cast _ _ rfl (by simp [← hi]))
+    y.data.flat (ymap.cast _ _ rfl (by simp [← hk]))
 
 def sum (x : View X J I) : X :=
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
   HasFlatRepr.fromVector (Ks := Rs) <| Vector.ofFn fun c : Fin nX =>
     let cmap : Layout jshape h(nX) := FinHTupleMap.const jshape h(nX) h(c.1) (by simp [c.2])
     let xmap := (x.layout.prod cmap).linearize
-    TensorRingOps.tensorSum x.data.data (xmap.cast _ _ rfl (by simp [← hi]))
+    TensorRingOps.tensorSum x.data.flat (xmap.cast _ _ rfl (by simp [← hi]))
 
 end View
 
@@ -280,7 +299,8 @@ end BasicOperations
 
 
 variable
-    {R : Type} {Rs} [VectorType Rs R] [RingOps R] [Star R] [TensorRingOps Rs R] [TensorType Rs]
+    {R : Type} {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [RingOps R] [Star R]
+    [TensorRingOps Rs R] [TensorType Rs]
     {X : Type*} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs 1]
     {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
     {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
@@ -312,10 +332,10 @@ def vecMatMulAdd (x : View X I IX) (A : View X (I × J) IA) (y : InjectiveView X
   have hia := TensorIndexTypeOfRank.size_eq_shape_size (I := IA) (rank:= iarank)
   have hiy := TensorIndexTypeOfRank.size_eq_shape_size (I := IY) (rank:= iyrank)
   let data := TensorRingOps.tensorGemv (1 : R) 1
-    A.data.data (amap.cast _ _ rfl (by simp [← hia]))
-    x.data.data (xmap.cast _ _ rfl (by simp [← hix]))
-    y.data.data (ymap.cast _ _ rfl (by simp [← hiy])) (by grind)
-  { data := {data}, layout := y.layout, injective := y.injective }
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
+    x.data.flat (xmap.cast _ _ rfl (by simp [← hix]))
+    y.data.flat (ymap.cast _ _ rfl (by simp [← hiy])) (by grind)
+  { data := Tensor.ofFlat data, layout := y.layout, injective := y.injective }
 
 
 -- A *ᵥ y + x
@@ -328,10 +348,10 @@ def matVecMulAdd (A : View X (I × J) IA) (y : View X J IY) (x : InjectiveView X
   have hiy := TensorIndexTypeOfRank.size_eq_shape_size (I := IY) (rank:= iyrank)
   have hix := TensorIndexTypeOfRank.size_eq_shape_size (I := IX) (rank:= ixrank)
   let data := TensorRingOps.tensorGemv (1 : R) 1
-    A.data.data (amap.cast _ _ rfl (by simp [← hia]))
-    y.data.data (ymap.cast _ _ rfl (by simp [← hiy]))
-    x.data.data (xmap.cast _ _ rfl (by simp [← hix])) (by grind)
-  { data := {data}, layout := x.layout, injective := x.injective }
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
+    y.data.flat (ymap.cast _ _ rfl (by simp [← hiy]))
+    x.data.flat (xmap.cast _ _ rfl (by simp [← hix])) (by grind)
+  { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
 
 -- A *ᵥ B + C
@@ -344,10 +364,10 @@ def matMulAdd (A : View X (I × J) IA) (B : View X (J × K) IB) (C : InjectiveVi
   have hib := TensorIndexTypeOfRank.size_eq_shape_size (I := IB) (rank:= ibrank)
   have hic := TensorIndexTypeOfRank.size_eq_shape_size (I := IC) (rank:= icrank)
   let data := TensorRingOps.tensorGemm (1 : R) 1
-    A.data.data (amap.cast _ _ rfl (by simp [← hia]))
-    B.data.data (bmap.cast _ _ rfl (by simp [← hib]))
-    C.data.data (cmap.cast _ _ rfl (by simp [← hic])) (by grind)
-  { data := {data}, layout := C.layout, injective := C.injective }
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
+    B.data.flat (bmap.cast _ _ rfl (by simp [← hib]))
+    C.data.flat (cmap.cast _ _ rfl (by simp [← hic])) (by grind)
+  { data := Tensor.ofFlat data, layout := C.layout, injective := C.injective }
 
 
 
@@ -357,21 +377,21 @@ namespace View
 
 def vecMatMul (x : View X I IX) (A : View X (I × J) IA) : Tensor X J :=
   let dst : InjectiveView X J J :=
-    { data := { data := VectorType.replicate (As := Rs) (nJ * 1) (0 : R) }
+    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nJ * 1)) (0 : R))
       layout := .id jshape
       injective := by grind }
   (InjectiveView.vecMatMulAdd x A dst).data
 
 def matVecMul (A : View X (I × J) IA) (y : View X J IY) : Tensor X I :=
   let dst : InjectiveView X I I :=
-    { data := { data := VectorType.replicate (As := Rs) (nI * 1) (0 : R) }
+    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nI * 1)) (0 : R))
       layout := .id ishape
       injective := by grind }
   (InjectiveView.matVecMulAdd A y dst).data
 
 def matMul (A : View X (I × J) IA) (B : View X (J × K) IB) : Tensor X (I × K) :=
   let dst : InjectiveView X (I × K) (I × K) :=
-    { data := { data := VectorType.replicate (As := Rs) ((nI * nK) * 1) (0 : R) }
+    { data := Tensor.ofFlat (Tensor.replicate (I := Fin ((nI * nK) * 1)) (0 : R))
       layout := .id (ishape.prod kshape)
       injective := by grind }
   (InjectiveView.matMulAdd A B dst).data

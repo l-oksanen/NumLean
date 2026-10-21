@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.Float64.TensorAlgebra
+public import NumLean.Data.Scalars.Float64
 
 @[expose] public section
 
@@ -8,7 +8,7 @@ namespace NumLean.Tests.Float64TensorAlgebraFailures
 
 set_option backward.do.legacy false
 
-open Tensor VectorType
+open Tensor
 
 /--
 error: Application type mismatch: The argument
@@ -23,10 +23,10 @@ in the application
 #guard_msgs in
 def tensorGemvBadA {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (alpha beta : Float)
-    (A : Float64Vector an) (amap : Layout (.prod rows cols) h(an))
-    (x : Float64Vector xn) (xmap : Layout cols h(xn))
-    (y : Float64Vector yn) (ymap : Layout rows h(yn))
-    (_hymap : ymap.Injective) : Float64Vector yn :=
+    (A : Tensor Float (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor Float (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor Float (Fin yn)) (ymap : Layout rows h(yn))
+    (_hymap : ymap.Injective) : Tensor Float (Fin yn) :=
   let _ := fun (j : Shape rc) => amap (j.prod j)
   y
 
@@ -43,10 +43,10 @@ in the application
 #guard_msgs in
 def tensorGerBadA {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
     (alpha : Float)
-    (x : Float64Vector xn) (xmap : Layout rows h(xn))
-    (y : Float64Vector yn) (ymap : Layout cols h(yn))
-    (A : Float64Vector an) (amap : Layout (.prod rows cols) h(an))
-    (_hamap : amap.Injective) : Float64Vector an :=
+    (x : Tensor Float (Fin xn)) (xmap : Layout rows h(xn))
+    (y : Tensor Float (Fin yn)) (ymap : Layout cols h(yn))
+    (A : Tensor Float (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (_hamap : amap.Injective) : Tensor Float (Fin an) :=
   let _ := fun (j : Shape rc) => amap (j.prod j)
   A
 
@@ -64,10 +64,10 @@ in the application
 def tensorGemmBadA {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : Float)
-    (A : Float64Vector an) (amap : Layout (.prod is ks) h(an))
-    (B : Float64Vector bn) (bmap : Layout (.prod ks js) h(bn))
-    (C : Float64Vector cn) (cmap : Layout (.prod is js) h(cn))
-    (_hcmap : cmap.Injective) : Float64Vector cn :=
+    (A : Tensor Float (Fin an)) (amap : Layout (.prod is ks) h(an))
+    (B : Tensor Float (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+    (C : Tensor Float (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+    (_hcmap : cmap.Injective) : Tensor Float (Fin cn) :=
   let _ := fun (k : Shape rk) => amap (k.prod k)
   C
 
@@ -85,10 +85,10 @@ in the application
 def tensorGemmBadB {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : Float)
-    (A : Float64Vector an) (amap : Layout (.prod is ks) h(an))
-    (B : Float64Vector bn) (bmap : Layout (.prod ks js) h(bn))
-    (C : Float64Vector cn) (cmap : Layout (.prod is js) h(cn))
-    (_hcmap : cmap.Injective) : Float64Vector cn :=
+    (A : Tensor Float (Fin an)) (amap : Layout (.prod is ks) h(an))
+    (B : Tensor Float (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+    (C : Tensor Float (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+    (_hcmap : cmap.Injective) : Tensor Float (Fin cn) :=
   let _ := fun (i : Shape ri) (j : Shape rj) => bmap (i.prod j)
   C
 
@@ -106,10 +106,10 @@ in the application
 def tensorGemmBadC {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : Float)
-    (A : Float64Vector an) (amap : Layout (.prod is ks) h(an))
-    (B : Float64Vector bn) (bmap : Layout (.prod ks js) h(bn))
-    (C : Float64Vector cn) (cmap : Layout (.prod is js) h(cn))
-    (_hcmap : cmap.Injective) : Float64Vector cn :=
+    (A : Tensor Float (Fin an)) (amap : Layout (.prod is ks) h(an))
+    (B : Tensor Float (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+    (C : Tensor Float (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+    (_hcmap : cmap.Injective) : Tensor Float (Fin cn) :=
   let _ := fun (j : Shape rj) => cmap (j.prod j)
   C
 

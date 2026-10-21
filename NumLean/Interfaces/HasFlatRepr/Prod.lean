@@ -2,7 +2,6 @@ module
 
 public import NumLean.Data.Prod
 public import NumLean.Interfaces.HasFlatRepr.Basic
-public import NumLean.Interfaces.TensorType
 
 @[expose] public section
 
@@ -10,8 +9,8 @@ namespace NumLean
 
 namespace HasFlatRepr
 
-variable {X : Type u} {Y : Type v} {Ks : Nat → Type} {K : Type} {nX nY : Nat}
-  [VectorType Ks K] [TensorType Ks (K := K)] [HasFlatRepr X Ks nX] [HasFlatRepr Y Ks nY]
+variable {X : Type} {Y : Type} {Ks : Type} {K : Type} {nX nY : Nat}
+  [ArrayType Ks K] [HasFlatRepr X Ks nX] [HasFlatRepr Y Ks nY]
 
 def prodToVector (xy : X × Y) : Vector K (nX + nY) :=
   HasFlatRepr.toVector (Ks := Ks) xy.1 ++ HasFlatRepr.toVector (Ks := Ks) xy.2
@@ -26,12 +25,10 @@ def prodGetComp (xy : X × Y) (i : Nat) (h : i < nX + nY) : K :=
   else
     HasFlatRepr.getComp (Ks := Ks) xy.2 (i - nX) (by omega)
 
-omit [TensorType Ks] in
 theorem prod_getComp_left (xy : X × Y) (i : Nat) (h : i < nX + nY) (hi : i < nX) :
     prodGetComp (Ks := Ks) xy i h = HasFlatRepr.getComp (Ks := Ks) xy.1 i hi := by
   simp [prodGetComp, hi]
 
-omit [TensorType Ks] in
 theorem prod_getComp_right (xy : X × Y) (i : Nat) (h : i < nX + nY) (hi : ¬ i < nX) :
     prodGetComp (Ks := Ks) xy i h = HasFlatRepr.getComp (Ks := Ks) xy.2 (i - nX) (by omega) := by
   simp [prodGetComp, hi]
@@ -42,54 +39,31 @@ def prodSetComp (xy : X × Y) (i : Nat) (k : K) (h : i < nX + nY) : X × Y :=
   else
     (xy.1, HasFlatRepr.setComp (Ks := Ks) xy.2 (i - nX) k (by omega))
 
-def prodGet {n : Nat} (ks : Ks n) (off : Nat) (h : off + (nX + nY) ≤ n) : X × Y :=
+def prodGet (ks : Ks) (off : Nat) (h : off + (nX + nY) ≤ ArrayType.size ks) : X × Y :=
   (HasFlatRepr.get (X := X) ks off (by omega),
    HasFlatRepr.get (X := Y) ks (off + nX) (by omega))
 
-def prodSet {n : Nat} (ks : Ks n) (off : Nat) (xy : X × Y) (h : off + (nX + nY) ≤ n) : Ks n :=
-  let ks := HasFlatRepr.set (X := X) ks off xy.1 (by omega)
-  HasFlatRepr.set (X := Y) ks (off + nX) xy.2 (by omega)
+/-- Write the first component at `off`, then the second at `off + nX`. -/
+def prodSet (ks : Ks) (off : Nat) (xy : X × Y) (h : off + (nX + nY) ≤ ArrayType.size ks) : Ks :=
+  HasFlatRepr.set (X := Y) (HasFlatRepr.set (X := X) ks off xy.1 (by omega)) (off + nX) xy.2
+    (by have := HasFlatRepr.size_set (X := X) ks off xy.1 (by omega); omega)
 
-def prodToTensor (xy : X × Y) : Ks (nX + nY) :=
-  VectorType.append (HasFlatRepr.toTensor (Ks := Ks) xy.1) (HasFlatRepr.toTensor (Ks := Ks) xy.2)
+/-- Push the first component, then the second. -/
+def prodPush (ks : Ks) (xy : X × Y) : Ks :=
+  HasFlatRepr.push (X := Y) (HasFlatRepr.push (X := X) ks xy.1) xy.2
 
-omit [TensorType Ks] in
-theorem prod_get_toTensor_eq_getComp (xy : X × Y) (i : Nat) (hi : i < nX + nY) :
-    VectorType.get (prodToTensor (Ks := Ks) xy) i hi = prodGetComp (Ks := Ks) xy i hi := by
-  rcases xy with ⟨x, y⟩
-  by_cases hleft : i < nX
-  · rw [prod_getComp_left (Ks := Ks) (x, y) i hi hleft]
-    dsimp [prodToTensor]
-    rw [VectorType.get_append_left]
-    rw [HasFlatRepr.get_toTensor_eq_getComp]
-  · rw [prod_getComp_right (Ks := Ks) (x, y) i hi hleft]
-    dsimp [prodToTensor]
-    rw [VectorType.get_append_right]
-    · rw [HasFlatRepr.get_toTensor_eq_getComp]
-    · omega
+theorem size_prodPush (ks : Ks) (xy : X × Y) :
+    ArrayType.size (prodPush (Ks := Ks) ks xy) = ArrayType.size ks + (nX + nY) := by
+  simp only [prodPush, HasFlatRepr.size_push]
+  omega
 
--- todo: this could be improved, I think   `(kx ++ x) ++ y` is better than `ks ++ (x ++ y)`
-def prodPush {n : Nat} (ks : Ks n) (xy : X × Y) : Ks (n + (nX + nY)) :=
-  VectorType.append ks (prodToTensor (Ks := Ks) xy)
+/-- The block extraction used by `ofFn` and `replicate`: component `j` of an element. -/
+def prodBlock (xy : X × Y) (j : Fin (nX + nY)) : K :=
+  prodGetComp (Ks := Ks) xy j.1 j.2
 
-def prodReplicate (n : Nat) (xy : X × Y) : Ks (n * (nX + nY)) :=
-  let src : Ks (nX + nY) := prodToTensor (Ks := Ks) xy
-  let srcMap : Tensor.Layout h(n, nX + nY) h(nX + nY) :=
-    FinHTupleMap.sndMap h(n) h(nX + nY)
-  let dst : Ks (n * (nX + nY)) :=
-    if hzero : nX + nY = 0 then
-      cast (by simp [hzero]) (VectorType.emptyWithCapacity (As := Ks) 0)
-    else
-      VectorType.replicate (As := Ks) (n * (nX + nY))
-        (prodGetComp (Ks := Ks) xy 0 (Nat.pos_of_ne_zero hzero))
-  let dstMap : Tensor.Layout h(n, nX + nY) h(n * (nX + nY)) :=
-    (Tensor.Layout.rowMajor h(n, nX + nY)).simpCast
-  TensorType.copySlice (Ks := Ks) (K := K) src srcMap dst dstMap
-    (by
-      intro a b hab
-      apply FinHTupleMap.injective_rowMajorMap h(n, nX + nY)
-      simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
-        FinHTupleMap.eval] using hab)
+/-- `n` elements, each stored as a block of `nX + nY` components. -/
+def prodOfFn (n : Nat) (f : Fin n → X × Y) : Ks :=
+  ArrayType.ofFnBlocks (Ks := Ks) n (nX + nY) f (prodBlock (Ks := Ks))
 
 instance : HasFlatRepr (X × Y) Ks (nX + nY) where
   toVector := prodToVector (Ks := Ks)
@@ -193,105 +167,80 @@ instance : HasFlatRepr (X × Y) Ks (nX + nY) where
           rw [Vector.getElem_set]
           simp [show i ≠ nX + j by omega]
   get := prodGet (Ks := Ks)
-  getComp_get_eq_vector_get := by
-    intro n ks off i hoff hi
+  getComp_get_eq_array_get := by
+    intro ks off i hoff hi
     by_cases hleft : i < nX
     · rw [prod_getComp_left (Ks := Ks) (prodGet (Ks := Ks) ks off hoff) i hi hleft]
       change HasFlatRepr.getComp (Ks := Ks) (HasFlatRepr.get (X := X) ks off (by omega)) i hleft =
-        VectorType.get ks (off + i) (by grind)
-      rw [HasFlatRepr.getComp_get_eq_vector_get]
+        ArrayType.get ks (off + i) (by grind)
+      rw [HasFlatRepr.getComp_get_eq_array_get]
     · rw [prod_getComp_right (Ks := Ks) (prodGet (Ks := Ks) ks off hoff) i hi hleft]
       change HasFlatRepr.getComp (Ks := Ks) (HasFlatRepr.get (X := Y) ks (off + nX) (by omega))
-          (i - nX) (by omega) = VectorType.get ks (off + i) (by grind)
-      rw [HasFlatRepr.getComp_get_eq_vector_get]
-      congr 1
-      omega
+          (i - nX) (by omega) = ArrayType.get ks (off + i) (by grind)
+      rw [HasFlatRepr.getComp_get_eq_array_get]
+      exact ArrayType.get_congr _ (by omega) _ _
   set := prodSet (Ks := Ks)
-  vector_get_set_eq := by
-    intro n ks off i xy hoff hi
+  size_set := by
+    intro ks off xy hoff
+    simp only [prodSet, HasFlatRepr.size_set]
+  array_get_set_eq := by
+    intro ks off i xy hoff hi
     rcases xy with ⟨x, y⟩
     dsimp [prodSet]
     by_cases hleft : i < off + nX
-    · rw [HasFlatRepr.vector_get_set_ne (X := Y)]
-      · rw [HasFlatRepr.vector_get_set_eq (X := X)]
-        rotate_left
-        · exact And.intro (by omega) (by omega)
-        rw [prod_getComp_left (Ks := Ks) (x, y) (i - off) (by omega) (by omega)]
-      · omega
-      · omega
-    · rw [HasFlatRepr.vector_get_set_eq (X := Y)]
-      rotate_left
-      · exact And.intro (by omega) (by omega)
+    · rw [HasFlatRepr.array_get_set_ne (X := Y) _ _ _ _ _ (Or.inl hleft)]
+      · rw [HasFlatRepr.array_get_set_eq (X := X) _ _ _ _ _ (And.intro (by omega) (by omega))]
+        exact (prod_getComp_left (Ks := Ks) (x, y) (i - off) (by omega) (by omega)).symm
+      · have := HasFlatRepr.size_set (X := X) ks off x (by omega)
+        omega
+    · rw [HasFlatRepr.array_get_set_eq (X := Y) _ _ _ _ _ (And.intro (by omega) (by omega))]
       rw [prod_getComp_right (Ks := Ks) (x, y) (i - off) (by omega) (by omega)]
       congr 1
       omega
-  vector_get_set_ne := by
-    intro n ks off i xy hoff hi hi'
+  array_get_set_ne := by
+    intro ks off i xy hoff hi hi'
     rcases xy with ⟨x, y⟩
     dsimp [prodSet]
-    rw [HasFlatRepr.vector_get_set_ne (X := Y)]
-    · rw [HasFlatRepr.vector_get_set_ne (X := X)]
-      · grind
-    · grind
-    · exact hi'
+    rw [HasFlatRepr.array_get_set_ne (X := Y) _ _ _ _ _ (by omega)]
+    · rw [HasFlatRepr.array_get_set_ne (X := X) _ _ _ _ _ (by omega) hi']
+    · have := HasFlatRepr.size_set (X := X) ks off x (by omega)
+      omega
   push := prodPush (Ks := Ks)
-  vector_get_push_lt := by
-    intro n ks xy i hi
+  size_push := size_prodPush (Ks := Ks)
+  array_get_push_lt := by
+    intro ks xy i hi
     dsimp [prodPush]
-    rw [VectorType.get_append_left]
-  vector_get_push_eq := by
-    intro n ks xy i hi
+    have h1 := HasFlatRepr.size_push (X := X) ks xy.1
+    rw [HasFlatRepr.array_get_push_lt (X := Y) _ _ _ (by omega),
+      HasFlatRepr.array_get_push_lt (X := X) _ _ _ hi]
+  array_get_push_eq := by
+    intro ks xy i hi
     dsimp [prodPush]
-    rw [VectorType.get_append_right]
-    · simpa [Nat.add_sub_cancel_left] using prod_get_toTensor_eq_getComp (Ks := Ks) xy i hi
-    · omega
-  toTensor := prodToTensor (Ks := Ks)
-  get_toTensor_eq_getComp := by
-    intro xy i hi
-    exact prod_get_toTensor_eq_getComp (Ks := Ks) xy i hi
-  replicate := prodReplicate (Ks := Ks)
-  get_replicate := by
+    have h1 := HasFlatRepr.size_push (X := X) ks xy.1
+    by_cases hleft : i < nX
+    · rw [HasFlatRepr.array_get_push_lt (X := Y) _ _ _ (by omega),
+        HasFlatRepr.array_get_push_eq (X := X) _ _ _ hleft]
+      exact (prod_getComp_left (Ks := Ks) xy i hi hleft).symm
+    · have := HasFlatRepr.array_get_push_eq (X := Y) (HasFlatRepr.push (X := X) ks xy.1) xy.2
+        (i - nX) (by omega)
+      rw [prod_getComp_right (Ks := Ks) xy i hi hleft, ← this]
+      exact ArrayType.get_congr _ (by omega) _ _
+  replicate n xy := prodOfFn (Ks := Ks) n fun _ => xy
+  size_replicate := by
+    intro n xy
+    simp [prodOfFn]
+  array_get_replicate := by
     intro n xy i j hi hj
-    rw [prodReplicate]
-    rw [TensorType.get_copySlice]
-    split
-    · rename_i hmem
-      have hidx : (h(i, j) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(n, nX + nY) =
-          i * (nX + nY) + j := by
-        simp
-        rw [Nat.mul_comm (nX + nY) i, Nat.add_comm]
-      let dstMap : Tensor.Layout h(n, nX + nY) h(n * (nX + nY)) :=
-        (Tensor.Layout.rowMajor h(n, nX + nY)).simpCast
-      have hdst : dstMap.Injective := by
-        intro a b hab
-        apply FinHTupleMap.injective_rowMajorMap h(n, nX + nY)
-        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
-          FinHTupleMap.eval] using hab
-      have hinv : dstMap.rangeNatInv (i * (nX + nY) + j) hmem =
-          (⟨h(i, j), by get_elem_tactic⟩ : FinHTuple h(n, nX + nY)) := by
-        apply hdst
-        apply FinHTuple.ext
-        apply HTuple.toScalar_injective
-        have heval := dstMap.eval_rangeNatInv (i * (nX + nY) + j) hmem
-        simpa [dstMap, FinHTupleMap.simpCast, FinHTupleMap.cast, FinHTupleMap.evalFin,
-          FinHTupleMap.eval, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
-          hidx] using heval
-      have hsnd : (dstMap.rangeNatInv
-          (i * (nX + nY) + j) hmem).val.snd.toScalar = j := by
-        simpa using congrArg (fun idx => idx.val.snd.toScalar) hinv
-      simp only [FinHTupleMap.eval_snd, FinHTupleMap.id_eval,
-        prod_get_toTensor_eq_getComp]
-      change prodGetComp (Ks := Ks) xy
-        ((dstMap.rangeNatInv (i * (nX + nY) + j) hmem).val.snd.toScalar) _ = _
-      simp only [hsnd]
-    · rename_i hmem
-      exfalso
-      have hidx : (h(i, j) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(n, nX + nY) =
-          i * (nX + nY) + j := by
-        simp
-        rw [Nat.mul_comm (nX + nY) i, Nat.add_comm]
-      exact hmem (hidx ▸
-        FinHTupleMap.mem_rangeNat_rowMajorIndex h(n, nX + nY) h(i, j) (by get_elem_tactic))
+    exact ArrayType.get_ofFnBlocks (Ks := Ks) n (nX + nY) (fun _ => xy)
+      (prodBlock (Ks := Ks)) ⟨i, hi⟩ ⟨j, hj⟩ _
+  ofFn := prodOfFn (Ks := Ks)
+  size_ofFn := by
+    intro n f
+    simp [prodOfFn]
+  array_get_ofFn := by
+    intro n f i j hi hj
+    exact ArrayType.get_ofFnBlocks (Ks := Ks) n (nX + nY) f
+      (prodBlock (Ks := Ks)) ⟨i, hi⟩ ⟨j, hj⟩ _
 
 end HasFlatRepr
 

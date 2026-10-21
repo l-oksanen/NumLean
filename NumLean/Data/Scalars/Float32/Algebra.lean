@@ -57,6 +57,8 @@ instance : GroupOps Float32 where
 instance : FieldOps Float32 where
   nnqsmul q x := (q : Float32) * x
   qsmul q x := (q : Float32) * x
+  -- the type's own (fast) literals, not the `NNRatCast` default
+  ofScientific := OfScientific.ofScientific
 
 instance : Star Float32 where
   star x := x

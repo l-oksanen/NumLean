@@ -21,8 +21,8 @@ open NumLean
 
 section Generic
 
-variable {X : Type} {I : Type} {Ks : Nat → Type} {K : Type} {nX nI : Nat}
-  [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+variable {X : Type} {I : Type} {Ks : Type} {K : Type} {nX nI : Nat}
+  [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [IndexType I nI]
   [ROps K] [LawfulDataROps K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 example (x y : Tensor X I) : inner K x y = x.dot y := rfl
@@ -120,7 +120,7 @@ section RealModel
 
 variable {I : Type} {nI : Nat} [IndexType I nI]
 
-example : LawfulTensorRingOps (Vector ℝ) ℝ := inferInstance
+example : LawfulTensorRingOps (Array ℝ) ℝ := inferInstance
 
 example (x y : ℝ^[I]) : inner ℝ x y = x.dot y := by
   with_reducible_and_instances rfl
@@ -171,8 +171,8 @@ end RealDiamond
 
 section GenericComplex
 
-variable {X : Type} {I : Type} {Ks : Nat → Type} {K R : Type} {nX nI : Nat}
-  [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+variable {X : Type} {I : Type} {Ks : Type} {K R : Type} {nX nI : Nat}
+  [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [IndexType I nI]
   [RCOps R K] [ROps R] [LawfulDataROps R] [LawfulROps R]
   [LawfulDataRCOps (R := R) K] [LawfulRCOps (R := R) K] [LawfulRCOpsOver R K]
   [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
@@ -196,8 +196,8 @@ section Complex
 
 variable {I : Type} {nI : Nat} [IndexType I nI]
 
-noncomputable example : TensorRingOps (Vector ℂ) ℂ := inferInstance
-example : LawfulTensorRingOps (Vector ℂ) ℂ := inferInstance
+noncomputable example : TensorRingOps (Array ℂ) ℂ := inferInstance
+example : LawfulTensorRingOps (Array ℂ) ℂ := inferInstance
 
 noncomputable example : NormedAddCommGroup (ℂ^[I]) := inferInstance
 noncomputable example : NormedSpace ℂ (ℂ^[I]) := inferInstance

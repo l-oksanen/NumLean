@@ -8,8 +8,6 @@ namespace NumLean.Tests.Complex64TensorAlgebraEval
 
 open NumLean
 
-local instance : Inhabited Complex64 := ⟨0⟩
-
 def c (re im : Float) : Complex64 := ⟨re, im⟩
 
 def vector2 (x0 x1 : Complex64) : Complex64^[2] :=
@@ -70,7 +68,7 @@ def transposeView : Tensor.View Complex64 (Fin 3 × Fin 2) (Fin 2 × Fin 3) :=
 def transposeGemm : Complex64^[3, 2] :=
   transposeView *ᵥ matrix22 (c 7 0) (c 8 0) (c 9 0) (c 10 0)
 
-example : LawfulTensorRingOps (Vector ℂ) ℂ := inferInstance
+example : LawfulTensorRingOps (Array ℂ) ℂ := inferInstance
 
 /-- Pseudo-random test vectors (deterministic, entries in `[-1, 1)` with varied magnitudes). -/
 def randVec (n seed : Nat) : Complex64^[n] :=

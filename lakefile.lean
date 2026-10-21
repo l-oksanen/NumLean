@@ -32,27 +32,27 @@ target libNumLeanNative pkg : Dynlib := do
 
 lean_lib NumLean where
 
-lean_lib NumLeanExperimental where
-
 @[default_target]
 lean_lib NumLeanAll where
 
-lean_lib NumLean.Data.Scalars.Float32.Float32Array where
-  moreLinkLibs := #[libNumLeanNative]
-  precompileModules := true
-
-lean_lib NumLean.Data.Scalars.Float64.Float64Array where
-  moreLinkLibs := #[libNumLeanNative]
-  precompileModules := true
-
 lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
+  precompileModules := true
+
+lean_lib NumLean.Data.ByteRepr.Native where
+  precompileModules := true
+
+lean_lib NumLean.Data.Scalars.FastLiterals where
   precompileModules := true
 
 lean_exe floatArrayTensorBenchmark where
   root := `Benchmarks.FloatArrayTensorBenchmark
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
+
+lean_exe bufferBenchmark where
+  root := `Benchmarks.BufferBenchmark
+  supportInterpreter := true
 
 lean_exe complex64GemvBenchmark where
   root := `Benchmarks.Complex64GemvBenchmark
@@ -69,6 +69,11 @@ lean_exe scalarCompareBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe tensorOpsBenchmark where
+  root := `Benchmarks.TensorOpsBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe forAllBenchmark where
   root := `Benchmarks.ForAllBenchmark
   supportInterpreter := true
@@ -78,23 +83,16 @@ lean_exe tests where
   root := `Tests
   moreLinkLibs := #[libNumLeanNative]
 
-lean_lib Tests.Float32ArrayEval where
-  precompileModules := true
-
 lean_lib Tests.TensorIndexRangeIterators where
 
 lean_lib Tests.TensorIndexIteratorCompiler where
 
 lean_lib Tests.HTupleRangeIterators where
 
-lean_lib Tests.HVector where
-
 lean_lib Tests.VectorRangeIterators where
 
 lean_lib Tests.TupleOrderNotation where
 
 lean_lib Tests.ForAllNotation where
-
-lean_lib Tests.CCompiler where
 
 lean_lib Tests where

@@ -8,9 +8,8 @@ public import NumLean.Interfaces.TensorScatter
 namespace NumLean
 namespace Tensor
 
-variable {Ks : Nat → Type} {K : Type} [Add K] [VectorType Ks K]
-  [HasDefaultFlatRepr K Ks] [HasFlatRepr K Ks 1]
-  [TensorScatterAddOps Ks K]
+variable {Ks : Type} {K : Type} [Add K] [ArrayType Ks K]
+  [HasDefaultFlatRepr K Ks] [TensorScatterAddOps Ks K]
 
 /-- Scatter-add scalar tensor values through arbitrary source and destination layouts.
 
@@ -19,8 +18,7 @@ order. -/
 def scatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m) :=
-  { data := TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K)
-      src.data (srcMap.cast _ _ rfl (by simp)) dst.data (dstMap.cast _ _ rfl (by simp)) }
+  TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap
 
 /-- Scatter-add from a scalar source view into a scalar destination view backed by packed vectors. -/
 def View.scatterAdd {m n nJ : Nat} {J : Type} {r : Rank} {shape : Shape r}

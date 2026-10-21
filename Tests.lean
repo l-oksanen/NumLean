@@ -2,36 +2,36 @@ module
 
 public import Tests.AdjointSpace
 public import Tests.AlgebraDeriving
+public import Tests.Audit
+public import Tests.ArrayType
 public import Tests.Axpy
-public import Tests.BTupleFold
 public import Tests.Bucket
+public import Tests.ByteRepr
 public import Tests.BucketScatter
-public import Tests.CCompiler
-public import Tests.CCompilerIRSemantics
+public import Tests.Buffer
 public import Tests.ComplexFunctions
-public import Tests.Complex64Vector
+public import Tests.Complex64Buffer
+public import Tests.Complex32Tensor
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
-public import Tests.DyadicInterval
-public import Tests.ExternIn
-public import Tests.Float32ArrayEval
+public import Tests.Float32BufferEval
 public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures
+public import Tests.FastLiterals
 public import Tests.FloatLiterals
 public import Tests.FloatTensor
 public import Tests.FoldEmbedding
 public import Tests.FoldFin
 public import Tests.ForAllNotation
 public import Tests.Gather
-public import Tests.GaussianPivotEval
 public import Tests.HTupleCoercions
 public import Tests.HTupleGetElemTactic
 public import Tests.HTupleProfileRefines
 public import Tests.HTupleRangeIterators
-public import Tests.HVector
 public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.InstanceSearchBoundary
+public import Tests.IntegerTensors
 public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
@@ -50,6 +50,7 @@ public import Tests.ScalarRoundingEval
 public import Tests.TBounds
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
+public import Tests.TensorReshape
 public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
 public import Tests.VectorRangeIterators
@@ -60,12 +61,14 @@ public import Tests.Visualize
 @[expose] public section
 
 def main : IO Unit := do
-  NumLean.Tests.Complex64Vector.run
+  NumLean.Tests.Complex64Buffer.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
   NumLean.Tests.RankZeroKernels.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
+  NumLean.Tests.IntegerTensors.run
+  NumLean.Tests.Complex32Tensor.run
   NumLean.Tests.RealOnComplexEval.run
   NumLean.Tests.FloatLiterals.run
   NumLean.Tests.InverseTrig.run
@@ -77,4 +80,5 @@ def main : IO Unit := do
   NumLean.Tests.Lookup.run
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run
+  NumLean.Tests.Buffer.run
   IO.println "tests done!"

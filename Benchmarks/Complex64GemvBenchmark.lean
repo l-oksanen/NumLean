@@ -1,13 +1,15 @@
 import NumLean
 
-/-! `Complex64` GEMV/GEMM: previous Lean implementation (`Complex64Vector.tensorGemvImpl`,
-`tensorGemmImpl`) vs the native kernels (`tensorGemv`/`tensorGemm`, which dispatch to
-`c/complex64_tensor_ops.c`).  Square row-major `n × n` operands, `y := alpha * A x` with the
-output threaded through the loop so it is updated in place.
+/-! `Complex64` GEMV/GEMM on `Tensor Complex64 (Fin _)` (storage `Buffer Complex64`): the generic
+`USize`-stride Lean loops (`ArrayType.tensorGemv`/`tensorGemm`, the methods of
+`instTensorRingOpsOfArrayType`) vs the native-backed instance (`Complex64.tensorGemv`/`tensorGemm`,
+the methods of `instTensorRingOpsBufferComplex64`, which dispatch to `c/complex64_tensor_ops.c`).
+Square row-major `n × n` operands, `y := alpha * A x` with the output threaded through the loop so
+it is updated in place.
 
 It also compares the real action on `Complex64^[n]` (`Tensor.instSMulFloatComplex64`,
 `instAxpyFloatComplex64`, `instInnerFloatComplex64`, native kernels over the `2n` interleaved
-floats) with the route through the complex scalar (`algebraMap r : Complex64`, i.e. the complex
+doubles of the buffer) with the route through the complex scalar (`algebraMap r : Complex64`, i.e. the complex
 `tensorScal`/`tensorAxpy`/`tensorDot`): `r • x`, `Axpy.axpy r x y` and `inner Float x y` against
 `RCOps.re (inner Complex64 x y)`.  Scal and axpy thread their output through the loop so the update
 is in place; the dot threads an accumulator.
@@ -23,13 +25,14 @@ def rand (seed i : Nat) : Float :=
   let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
   h.toFloat / 500001.5 - 1.0
 
-def mkVec (n seed : Nat) : Complex64Vector n :=
-  Complex64Vector.ofVector (Vector.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩)
+def mkVec (n seed : Nat) : Tensor Complex64 (Fin n) :=
+  Tensor.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩
 
-def checksum (xs : Complex64Vector n) : Float := Id.run do
+def checksum {n : Nat} (xs : Tensor Complex64 (Fin n)) : Float := Id.run do
   let mut acc := 0.0
-  for i in [0:xs.data.size] do
-    acc := acc + xs.data[i]!
+  for h : i in [0:n] do
+    let z := xs[(⟨i, h.2.1⟩ : Fin n)]
+    acc := acc + z.re + z.im
   return acc
 
 def alpha : Complex64 := ⟨0.5, -0.25⟩
@@ -48,46 +51,53 @@ def timeLoop {α} (reps : Nat) (init : α) (f : α → α) : IO (Float × α) :=
     if trial == 0 || t < best then best := t
   return (best, x)
 
-def fmt (ns : Float) : String :=
-  if ns < 1e3 then s!"{(ns * 10).round / 10} ns"
-  else if ns < 1e6 then s!"{(ns / 100).round / 10} µs"
-  else s!"{(ns / 1e5).round / 10} ms"
+/-- `x ≥ 0` rounded to `d` decimals and printed with exactly `d` decimals. -/
+def fixedDecimals (x : Float) (d : Nat) : String :=
+  let p := 10 ^ d
+  let k := (x * p.toFloat).round.toUInt64.toNat
+  let frac := toString (k % p)
+  s!"{k / p}.{"".pushn '0' (d - frac.length)}{frac}"
 
-unsafe def benchGemv (n reps : Nat) : IO Unit := do
-  let A : Complex64Vector (h(n, n).numel) := mkVec _ 1
+/-- A time in nanoseconds with at least 4 significant digits from `100 ns` on: ns with one decimal
+below `1e3 ns`, µs with three decimals below `1e6 ns`, ms with three decimals above. -/
+def fmt (ns : Float) : String :=
+  if ns < 1e3 then s!"{fixedDecimals ns 1} ns"
+  else if ns < 1e6 then s!"{fixedDecimals (ns / 1e3) 3} µs"
+  else s!"{fixedDecimals (ns / 1e6) 3} ms"
+
+def benchGemv (n reps : Nat) : IO Unit := do
+  let A : Tensor Complex64 (Fin (h(n, n).numel)) := mkVec _ 1
   let x := mkVec n 2
   let y := mkVec n 3
   let amap := FinHTupleMap.rowMajorMap h(n, n)
   let vmap := FinHTupleMap.rowMajorMap h(n)
   let hy := FinHTupleMap.injective_rowMajorMap h(n)
   let (tImpl, yImpl) ← timeLoop reps y fun y =>
-    Complex64Vector.tensorGemvImpl alpha beta A amap x vmap y vmap hy
+    ArrayType.tensorGemv alpha beta A amap x vmap y vmap hy
   let (tNative, yNative) ← timeLoop reps y fun y =>
-    Complex64Vector.tensorGemv alpha beta A amap x vmap y vmap hy
+    Complex64.tensorGemv alpha beta A amap x vmap y vmap hy
   IO.println s!"GEMV {n}x{n}: Lean impl {fmt tImpl}, native {fmt tNative}, \
     speedup {(tImpl / tNative * 10).round / 10}x (checksums {checksum yImpl} / {checksum yNative})"
 
-unsafe def benchGemm (n reps : Nat) : IO Unit := do
-  let A : Complex64Vector (h(n, n).numel) := mkVec _ 1
-  let B : Complex64Vector (h(n, n).numel) := mkVec _ 2
-  let C : Complex64Vector (h(n, n).numel) := mkVec _ 3
+def benchGemm (n reps : Nat) : IO Unit := do
+  let A : Tensor Complex64 (Fin (h(n, n).numel)) := mkVec _ 1
+  let B : Tensor Complex64 (Fin (h(n, n).numel)) := mkVec _ 2
+  let C : Tensor Complex64 (Fin (h(n, n).numel)) := mkVec _ 3
   let map := FinHTupleMap.rowMajorMap h(n, n)
   let hc := FinHTupleMap.injective_rowMajorMap h(n, n)
   let (tImpl, cImpl) ← timeLoop reps C fun C =>
-    Complex64Vector.tensorGemmImpl alpha beta A map B map C map hc
+    ArrayType.tensorGemm alpha beta A map B map C map hc
   let (tNative, cNative) ← timeLoop reps C fun C =>
-    Complex64Vector.tensorGemm alpha beta A map B map C map hc
+    Complex64.tensorGemm alpha beta A map B map C map hc
   IO.println s!"GEMM {n}x{n}: Lean impl {fmt tImpl}, native {fmt tNative}, \
     speedup {(tImpl / tNative * 10).round / 10}x (checksums {checksum cImpl} / {checksum cNative})"
 
 /-! ### Real action on `Complex64^[n]` against the complex-scalar route -/
 
-local instance : Inhabited Complex64 := ⟨0⟩
-
 def mkTensor (n seed : Nat) : Complex64^[n] :=
   Tensor.ofFn fun i : Fin n => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩
 
-def tensorChecksum (x : Complex64^[n]) : Float := checksum x.data
+def tensorChecksum {n : Nat} (x : Complex64^[n]) : Float := checksum x
 
 def report (op : String) (n : Nat) (tComplex tNative : Float) (cComplex cNative : Float) :
     IO Unit :=
@@ -127,7 +137,7 @@ def benchRealAction (n reps : Nat) : IO Unit := do
   benchRealAxpy n reps
   benchRealInner n reps
 
-unsafe def runUnsafe : IO Unit := do
+def run : IO Unit := do
   benchGemv 1 200000
   benchGemv 10 100000
   benchGemv 32 20000
@@ -138,9 +148,6 @@ unsafe def runUnsafe : IO Unit := do
   benchRealAction 16 200000
   benchRealAction 1024 20000
   benchRealAction 65536 400
-
-@[implemented_by runUnsafe]
-opaque run : IO Unit
 
 end Benchmarks.Complex64GemvBenchmark
 

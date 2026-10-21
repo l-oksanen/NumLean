@@ -1,12 +1,17 @@
 module
 
-public import Init.Data.FloatArray.Basic
+public import Init.Data.ByteArray.Basic
 
 /-! Raw bindings to the native `Complex64` kernels in `c/complex64_tensor_ops.c`.
 
-The arrays are the interleaved `re, im` storage of `Complex64Vector`; offsets and strides are in
-complex elements, with one stride array per logical index group.  The kernels follow the
-evaluation order of the Lean reference implementations in `Complex64/TensorAlgebra.lean`.
+The arrays are the `ByteArray` payloads of `Buffer Complex64`: interleaved `re, im` doubles, 16
+bytes per element.  The kernels read them in place (borrowed `@&` inputs) assuming only 8-byte
+alignment, and update the output argument in place when it is exclusive and copy it otherwise.
+Offsets and strides are in complex elements, with one stride array per logical index group.
+The byte size of an array is never used as an element count, since a `Buffer` may carry trailing
+bytes: `realScal`, `realAxpy` and `realDot` take the number `n` of complex elements.  The kernels follow the
+evaluation order of the `Vector` specifications
+(`Data/Vector/TensorAlgebra/Core.lean`) that are the logical bodies of the `Complex64` operations.
 
 This module imports only `Init` so that it can be precompiled (`lakefile.lean`; a precompiled
 module may not import modules of the `NumLean` library) and the externs are available to the
@@ -17,7 +22,7 @@ wrapper in `Complex64/Impl/TensorAlgebra.lean` rebuilds the `Complex64` from its
 @[expose] public section
 
 namespace NumLean
-namespace Complex64Vector.Native
+namespace Complex64.Native
 
 /-- Same runtime representation as `NumLean.Complex64`. -/
 structure RawComplex64 where
@@ -30,7 +35,7 @@ deriving Inhabited
 
 `desc = [r, shape (r), xOff, xStrides (r), yOff, yStrides (r)]`. -/
 @[extern "numlean_complex64_tensor_dot"]
-opaque dot (desc : @& Array Nat) (xs ys : @& FloatArray) : RawComplex64
+opaque dot (desc : @& Array Nat) (xs ys : @& ByteArray) : RawComplex64
 
 /-- `y[rows] := alpha * A[rows, cols] · x[cols] + beta * y[rows]`.
 
@@ -38,7 +43,7 @@ opaque dot (desc : @& Array Nat) (xs ys : @& FloatArray) : RawComplex64
 xStrides (rc), yOff, yStrides (ra)]`. -/
 @[extern "numlean_complex64_tensor_gemv"]
 opaque gemv (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
-    (A x : @& FloatArray) (y : FloatArray) : FloatArray
+    (A x : @& ByteArray) (y : ByteArray) : ByteArray
 
 /-- `C[is, js] := alpha * A[is, ks] · B[ks, js] + beta * C[is, js]`.
 
@@ -46,23 +51,24 @@ opaque gemv (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
 bKStrides (rk), bJStrides (rj), cOff, cIStrides (ri), cJStrides (rj)]`. -/
 @[extern "numlean_complex64_tensor_gemm"]
 opaque gemm (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
-    (A B : @& FloatArray) (C : FloatArray) : FloatArray
+    (A B : @& ByteArray) (C : ByteArray) : ByteArray
 
-/-- `a * xs[k]` for every `k` of the interleaved `re, im` array (`2n` floats): the real action of
-`a` on a `Complex64Vector`.  Reuses `xs` when it is exclusive. -/
+/-- `a * xs[k]` for the first `2n` doubles `k` of the interleaved `re, im` bytes (`n` complex
+elements): the real action of `a` on a `Buffer Complex64`.  Reuses `xs` when it is exclusive. -/
 @[extern "numlean_complex64_real_scal"]
-opaque realScal (a : Float) (xs : FloatArray) : FloatArray
+opaque realScal (a : Float) (n : USize) (xs : ByteArray) : ByteArray
 
-/-- `ys[k] + a * xs[k]` for every `k` of the interleaved arrays, without fused multiply-add.
-Reuses `ys` when it is exclusive. -/
+/-- `ys[k] + a * xs[k]` for the first `2n` doubles `k` of the interleaved arrays (`n` complex
+elements), without fused multiply-add.  Reuses `ys` when it is exclusive. -/
 @[extern "numlean_complex64_real_axpy"]
-opaque realAxpy (a : Float) (xs : @& FloatArray) (ys : FloatArray) : FloatArray
+opaque realAxpy (a : Float) (n : USize) (xs : @& ByteArray) (ys : ByteArray) : ByteArray
 
-/-- `∑ₖ xs[k] * ys[k]` over the interleaved arrays, with four independent accumulators: lane `j`
+/-- `∑ₖ xs[k] * ys[k]` over the first `2n` doubles of the interleaved arrays (`n` complex
+elements), with four independent accumulators: lane `j`
 sums the products with `k ≡ j (mod 4)` in index order from `0`, and the result is
 `(l₀ + l₁) + (l₂ + l₃)`. -/
 @[extern "numlean_complex64_real_dot"]
-opaque realDot (xs ys : @& FloatArray) : Float
+opaque realDot (n : USize) (xs ys : @& ByteArray) : Float
 
-end Complex64Vector.Native
+end Complex64.Native
 end NumLean

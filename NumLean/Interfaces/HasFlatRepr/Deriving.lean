@@ -17,7 +17,7 @@ open Lean Elab Command Term Meta
 
 namespace HasFlatRepr
 
-instance instUnit {K : Type v} {Ks : Nat → Type w} [VectorType Ks K] : HasFlatRepr Unit Ks 0 where
+instance instUnit {K : Type v} {Ks : Type w} [ArrayType Ks K] : HasFlatRepr Unit Ks 0 where
   toVector _ := #v[]
   fromVector _ := ()
   left_inv := by intro x; cases x; rfl
@@ -30,20 +30,23 @@ instance instUnit {K : Type v} {Ks : Nat → Type w} [VectorType Ks K] : HasFlat
   setComp _ i _ h := by omega
   setComp_spec := by intro _ i _ h; omega
   get _ _ _ := ()
-  getComp_get_eq_vector_get := by intro _ _ _ i _ hi; omega
+  getComp_get_eq_array_get := by intro _ _ i _ hi; omega
   set ks _ _ _ := ks
-  vector_get_set_eq := by intro _ _ _ _ _ _ hi; omega
-  vector_get_set_ne := by intro _ _ _ _ _ _ _ hi'; rfl
-  push {n} ks _ := by
-    simpa using ks
-  vector_get_push_lt := by
-    intro n ks _ i hi
+  size_set := by intros; rfl
+  array_get_set_eq := by intro _ _ _ _ _ hi; omega
+  array_get_set_ne := by intro _ _ _ _ _ _ hi'; rfl
+  push ks _ := ks
+  size_push := by intros; rfl
+  array_get_push_lt := by
+    intro ks _ i hi
     rfl
-  vector_get_push_eq := by intro _ _ _ i hi; omega
-  toTensor _ := VectorType.emptyWithCapacity (As := Ks) 0
-  get_toTensor_eq_getComp := by intro _ i hi; omega
-  replicate _ _ := VectorType.emptyWithCapacity (As := Ks) 0
-  get_replicate := by intro _ _ _ j _ hj; omega
+  array_get_push_eq := by intro _ _ i hi; omega
+  replicate _ _ := ArrayType.emptyWithCapacity (Ks := Ks) 0
+  size_replicate := by intros; simp
+  array_get_replicate := by intro _ _ _ j _ hj; omega
+  ofFn _ _ := ArrayType.emptyWithCapacity (Ks := Ks) 0
+  size_ofFn := by intros; simp
+  array_get_ofFn := by intro _ _ _ j _ hj; omega
 
 namespace Deriving
 
@@ -118,8 +121,8 @@ meta def mkHasFlatReprType (x ks n k : Expr) : TermElabM Expr := do
   let u ← mkFreshLevelMVar
   let v ← mkFreshLevelMVar
   let w ← mkFreshLevelMVar
-  let vectorTypeInst ← synthInstance (← mkAppM ``VectorType #[ks, k])
-  return mkAppN (mkConst ``HasFlatRepr [u, v, w]) #[x, ks, n, k, vectorTypeInst]
+  let arrayTypeInst ← synthInstance (← mkAppM ``ArrayType #[ks, k])
+  return mkAppN (mkConst ``HasFlatRepr [u, v, w]) #[x, ks, n, k, arrayTypeInst]
 
 meta def mkHasFlatReprLength (x ks k : Expr) : TermElabM Expr := do
   let n ← mkFreshExprMVar (some (mkConst ``Nat))
@@ -133,7 +136,7 @@ meta def mkHasFlatReprLength (x ks k : Expr) : TermElabM Expr := do
   instantiateMVars n
 
 meta def mkConcreteHasFlatReprLength (x k : Expr) : TermElabM Expr := do
-  let ks ← mkAppM ``Vector #[k]
+  let ks ← mkAppM ``Array #[k]
   let same ← isDefEq x k
   if same then
     return mkRawNatLit 1
@@ -170,7 +173,7 @@ meta def scalarCandidates : Array Name :=
   #[`Float, `Float32, `UInt8, `Real]
 
 meta def chooseConcreteScalarAndLength
-    (indVal : InductiveVal) (argNames : Array Name) : TermElabM (Term × Term × Term) := do
+    (indVal : InductiveVal) (argNames : Array Name) : TermElabM (Term × Term) := do
   forallBoundedTelescope indVal.type indVal.numParams fun params _ => do
     let fieldTypes ← ctorFieldTypesForParams indVal params
     let subst ← params.mapIdxM fun i param => do
@@ -183,7 +186,7 @@ meta def chooseConcreteScalarAndLength
           let k := Lean.mkConst scalarName
           let n ← mkConcreteFieldLengthSum fieldTypes k
           let kStx ← `($(mkCIdent scalarName):ident)
-          return (kStx, ← `(Vector $kStx), ← natExprToSyntax subst n)
+          return (kStx, ← natExprToSyntax subst n)
         catch _ => pure ()
     throwError "deriving HasFlatRepr could not synthesize field representations \
       for any candidate scalar"
@@ -192,9 +195,11 @@ meta def mkHasFlatReprInstanceNoTypeParam (indVal : InductiveVal) : TermElabM Co
   let argNames ← mkInductArgNames indVal
   let binders ← mkImplicitBinders argNames
   let indType ← mkInductiveApp indVal argNames
-  let (_k, ks, n) ← chooseConcreteScalarAndLength indVal argNames
+  let (k, n) ← chooseConcreteScalarAndLength indVal argNames
+  let ksName ← mkFreshUserName `Ks
+  let ks := mkIdent ksName
   `(command|
-    instance $binders:implicitBinder*
+    instance $binders:implicitBinder* {$ks:ident : Type} [$(mkCIdent ``ArrayType) $ks $k]
         : $(mkCIdent ``HasFlatRepr) $indType $ks $n :=
       $(mkCIdent ``HasFlatRepr.ofEquiv) $ks (proxy_equiv% $indType))
 
@@ -210,7 +215,7 @@ meta def mkHasFlatReprInstanceOneTypeParam
   let nName ← mkFreshUserName `n
   let indType ← mkInductiveApp indVal argNames
   let n ← forallBoundedTelescope indVal.type indVal.numParams fun params _ => do
-    let ksTypeStx : Term ← `(Nat → Type)
+    let ksTypeStx : Term ← `(Type)
     let ksType ← elabType ksTypeStx
     withLocalDeclD ksName ksType fun ks => do
       withLocalDeclD kName (mkSort Level.one) fun k => do
@@ -226,21 +231,20 @@ meta def mkHasFlatReprInstanceOneTypeParam
             let n ← sumNatExprs (fieldTypes.map fun _ => nX)
             natExprToSyntax subst n
           else
-            let vectorTypeInst ← mkAppM ``VectorType #[ks, k]
-            withLocalDeclD `instVectorType vectorTypeInst fun instVectorType => do
-              let instVectorTypeDecl ← instVectorType.fvarId!.getDecl
+            let arrayTypeInst ← mkAppM ``ArrayType #[ks, k]
+            withLocalDeclD `instArrayType arrayTypeInst fun instArrayType => do
+              let instArrayTypeDecl ← instArrayType.fvarId!.getDecl
               let instType ← mkHasFlatReprType x ks nX k
               withLocalDeclD `inst instType fun inst => do
                 let instDecl ← inst.fvarId!.getDecl
-                let n ← withLocalInstances [instVectorTypeDecl, instDecl] <|
+                let n ← withLocalInstances [instArrayTypeDecl, instDecl] <|
                   mkFieldLengthSumWithBase fieldTypes x nX ks k
                 natExprToSyntax subst n
   `(command|
     instance $binders:implicitBinder*
-        {$(mkIdent ksName):ident : Nat → Type} {$(mkIdent kName):ident : Type} {$(mkIdent nName):ident : Nat}
-        [$(mkCIdent ``VectorType) $(mkIdent ksName) $(mkIdent kName)]
+        {$(mkIdent ksName):ident : Type} {$(mkIdent kName):ident : Type} {$(mkIdent nName):ident : Nat}
+        [$(mkCIdent ``ArrayType) $(mkIdent ksName) $(mkIdent kName)]
         [$(mkCIdent ``HasFlatRepr) $(mkIdent xName) $(mkIdent ksName) $(mkIdent nName) (K := $(mkIdent kName))]
-        [$(mkCIdent ``TensorType) $(mkIdent ksName)]
         : $(mkCIdent ``HasFlatRepr) $indType $(mkIdent ksName) $n (K := $(mkIdent kName)) :=
       $(mkCIdent ``HasFlatRepr.ofEquiv) $(mkIdent ksName) (proxy_equiv% $indType))
 

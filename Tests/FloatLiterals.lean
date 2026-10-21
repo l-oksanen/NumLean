@@ -15,8 +15,9 @@ namespace NumLean.Tests.FloatLiterals
 
 open NumLean
 
--- `Float`/`Float32` keep core's literal instances; generic scalars get Mathlib's
--- `NNRatCast.toOfScientific`, which goes through the (now correctly rounded) `NNRatCast`.
+-- `Float`/`Float32` literals are the fast instances of `FastLiterals`, equal to core's at instance
+-- transparency; generic scalars get `FieldOps.toOfScientific`, i.e. the type's own literals (at
+-- Mathlib fields the `NNRatCast` path, through the correctly rounded `NNRatCast`).
 example : (inferInstance : OfScientific Float) = instOfScientificFloat := by
   with_reducible_and_instances rfl
 example : (inferInstance : OfScientific Float32) = instOfScientificFloat32 := by
@@ -145,7 +146,8 @@ def intCases : List IntCase := [
 ]
 
 /-- The 33-digit Gauss–Kronrod node written in generic code: `OfScientific R` comes from
-`NNRatCast.toOfScientific`. Before B3 this was `0.0` at `Float` (numerator ≥ 2⁶³ wrapped). -/
+`FieldOps.toOfScientific` (before 2026-10-20 from `NNRatCast.toOfScientific`). Before B3 this was
+`0.0` at `Float` (numerator ≥ 2⁶³ wrapped). -/
 def gkNode {R : Type} [ROps R] : R := 0.991455371120812639206854697526329
 
 def gkNodeC {R K : Type} [RCOps R K] : K := 0.991455371120812639206854697526329

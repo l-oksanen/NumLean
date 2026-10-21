@@ -1,53 +1,44 @@
 module
 
 public import NumLean.Data.Vector.TensorScatter
-public import NumLean.Interfaces.VectorType.Basic
+public import NumLean.Data.Tensor.Basic
 
 @[expose] public section
 
 namespace NumLean
 
-open Tensor VectorType
+open Tensor
 
-/-- Implementations of ordered scatter-add on vector-like tensor storage.
+/-- Implementations of ordered scatter-add on tensors of scalars `Tensor K (Fin n)` stored in `Ks`.
 
 No injectivity requirement is imposed on `dstMap`: each logical visit adds to the current
 destination payload in traversal order. -/
-class TensorScatterAddOps (Ks : Nat → Type) (K : Type) [Add K] [VectorType Ks K] where
+class TensorScatterAddOps (Ks : Type) (K : Type) [Add K] [ArrayType Ks K]
+    [HasDefaultFlatRepr K Ks] where
   tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Ks n) (srcMap : Layout shape h(n))
-    (dst : Ks m) (dstMap : Layout shape h(m)) : Ks m
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
+    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m)
 
 /-- Refinement laws for ordered scatter-add implementations. -/
-class LawfulTensorScatterAddOps (Ks : Nat → Type) (K : Type)
-    [Add K] [VectorType Ks K] [TensorScatterAddOps Ks K] : Prop where
+class LawfulTensorScatterAddOps (Ks : Type) (K : Type)
+    [Add K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [TensorScatterAddOps Ks K] : Prop where
   toVector_tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Ks n) (srcMap : Layout shape h(n))
-    (dst : Ks m) (dstMap : Layout shape h(m)) :
-    toVector (TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap) =
-      Vector.tensorScatterAdd (toVector src) srcMap (toVector dst) dstMap
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
+    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
+    (TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap).toVector =
+      Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap
 
 namespace TensorScatterAddOps
 
-instance {K : Type} [Add K] : TensorScatterAddOps (Vector K) K where
-  tensorScatterAdd := Vector.tensorScatterAdd
-
-instance {K : Type} [Add K] : LawfulTensorScatterAddOps (Vector K) K where
-  toVector_tensorScatterAdd := by intros; rfl
-
-end TensorScatterAddOps
-
-namespace TensorScatterAddOps
-
-variable {Ks : Nat → Type} {K : Type} [Add K] [VectorType Ks K]
+variable {Ks : Type} {K : Type} [Add K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
   [TensorScatterAddOps Ks K] [LawfulTensorScatterAddOps Ks K]
 
 /-- A lawful implementation refines exactly to the ordered Vector fold. -/
 theorem toVector_tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Ks n) (srcMap : Layout shape h(n))
-    (dst : Ks m) (dstMap : Layout shape h(m)) :
-    toVector (tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap) =
-      Vector.tensorScatterAdd (toVector src) srcMap (toVector dst) dstMap :=
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
+    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
+    (tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap).toVector =
+      Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap :=
   LawfulTensorScatterAddOps.toVector_tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap
 
 end TensorScatterAddOps

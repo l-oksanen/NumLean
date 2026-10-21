@@ -36,16 +36,16 @@ theorem offsetsValid?_eq_true (nValues : Nat) (offsets : USizeArray) :
 /-- Packed CSR ragged data. `values` and `offsets` retain their native packed representations;
 only segment metadata is computed when a segment view is requested. -/
 structure Ragged (X : Type u) (nValues : Nat)
-    {Ks : Nat → Type v} {K : Type w} {nX : Nat}
-    [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX] where
+    {Ks : Type v} {K : Type w} {nX : Nat}
+    [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
   values : Tensor X (Fin nValues)
   offsets : USizeArray
   valid : OffsetsValid nValues offsets
 
 namespace Ragged
 
-variable {X : Type u} {nValues : Nat} {Ks : Nat → Type v} {K : Type w} {nX : Nat}
-  [HasDefaultFlatRepr X Ks] [VectorType Ks K] [HasFlatRepr X Ks nX]
+variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
 /-- Check native CSR offsets before constructing a ragged tensor. -/
 def mk? (values : Tensor X (Fin nValues)) (offsets : USizeArray) : Option (Ragged X nValues) :=

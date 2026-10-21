@@ -12,8 +12,6 @@ namespace NumLean.Tests.BucketScatter
 
 set_option backward.do.legacy false
 
-local instance : Inhabited Complex64 := ⟨0⟩
-
 /-- Contiguous source traversal for the three logical scatter visits. -/
 def sourceMap : Tensor.Layout h(3) h(3) :=
   FinHTupleMap.contiguous1D 0 (by omega)
@@ -66,29 +64,28 @@ example : Vector.tensorScatterAddAt #v[1, 2, 3] sourceMap #v[10, 20] collisionMa
   exact Vector.tensorScatterAddAt_eq_initial_add_contributionSum
     #v[1, 2, 3] sourceMap #v[10, 20] collisionMap 0
 
-def floatSource : Float64Vector 3 := VectorType.fromVector #v[1e16, -1e16, 1]
-def floatDestination : Float64Vector 2 := VectorType.fromVector #v[0, 10]
+def floatSource : Tensor Float (Fin 3) := Tensor.ofVector #v[1e16, -1e16, 1]
+def floatDestination : Tensor Float (Fin 2) := Tensor.ofVector #v[0, 10]
 
 /-- The result is one only for the documented left-to-right logical traversal:
 `((0 + 1e16) + -1e16) + 1`. -/
-def floatScatter : Float64Vector 2 :=
-  Float64Vector.tensorScatterAdd floatSource sourceMap floatDestination collisionMap
+def floatScatter : Tensor Float (Fin 2) :=
+  Tensor.scatterAdd floatSource sourceMap floatDestination collisionMap
 
-def floatScalarScatter : Float64Vector 1 :=
-  Float64Vector.tensorScatterAdd (VectorType.fromVector #v[4]) scalarMap
-    (VectorType.fromVector #v[3]) scalarMap
+def floatScalarScatter : Tensor Float (Fin 1) :=
+  Tensor.scatterAdd (Tensor.ofVector #v[4]) scalarMap (Tensor.ofVector #v[3]) scalarMap
 
 def c (re im : Float) : Complex64 := ⟨re, im⟩
 
-def complexSource : Complex64Vector 3 :=
-  Complex64Vector.ofVector #v[c 1 2, c 3 4, c 5 6]
-def complexDestination : Complex64Vector 2 :=
-  Complex64Vector.ofVector #v[c 10 20, c 30 40]
-def complexScatter : Complex64Vector 2 :=
-  Complex64Vector.tensorScatterAdd complexSource sourceMap complexDestination collisionMap
+def complexSource : Tensor Complex64 (Fin 3) :=
+  Tensor.ofVector #v[c 1 2, c 3 4, c 5 6]
+def complexDestination : Tensor Complex64 (Fin 2) :=
+  Tensor.ofVector #v[c 10 20, c 30 40]
+def complexScatter : Tensor Complex64 (Fin 2) :=
+  Tensor.scatterAdd complexSource sourceMap complexDestination collisionMap
 
-/-- Bucket gathering of packed complex particle values uses the generic `VectorType` kernel,
-without requiring a full `TensorType Complex64Vector` instance. -/
+/-- Bucket gathering of packed complex particle values uses the generic `TensorType` kernel at
+`Buffer Complex64`. -/
 def complexBucketValues : Tensor Complex64 (Fin 5) :=
   Tensor.ofVector #v[c 1 10, c 2 20, c 3 30, c 4 40, c 5 50]
 
@@ -108,9 +105,9 @@ def scatterSegmentToBucket {len : Nat} (src : Tensor.View Float (Fin len) (Fin 5
 /-- A packed Float particle payload with repeated keys and two empty buckets. -/
 def pipelineKeys : USizeArray := USizeArray.mk #[2, 0, 2, 0, 2]
 def pipelineValues : Tensor Float (Fin 5) :=
-  { data := VectorType.fromVector #v[1, 2, 3, 4, 5] }
+  Tensor.ofVector #v[1, 2, 3, 4, 5]
 def pipelineDestination : Tensor Float (Fin 4) :=
-  { data := VectorType.fromVector #v[0, 0, 0, 0] }
+  Tensor.ofVector #v[0, 0, 0, 0]
 
 def floatAt5 (xs : Tensor Float (Fin 5)) (i : Fin 5) : Float := xs[i]
 def floatAt4 (xs : Tensor Float (Fin 4)) (i : Fin 4) : Float := xs[i]

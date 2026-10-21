@@ -8,7 +8,7 @@ namespace NumLean
 namespace Tensor
 
 /-- Loop extents of one index group for the recursive `unsafe` kernels behind
-`@[implemented_by]` (`Float64Vector`, `Complex64Vector`).
+`@[implemented_by]` (the generic `ArrayType` loops of `NumLean/Data/ArrayType/Impl/`).
 
 Those kernels loop over the axes `0 … r-1` of a group, which visits nothing for `r = 0`.  A rank-0
 group has exactly one index (`for_all i in 0...h()` runs once), so it is presented as one axis of

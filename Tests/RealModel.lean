@@ -8,7 +8,7 @@ public import NumLean
 Tests for `ℝ` as a library `RealModel` (hierarchy cleanup A5).
 
 Diamond checks between the two ways of obtaining NumLean operations on `ℝ` (through
-`RealModelOps ℝ (Vector ℝ)`, and through the global Mathlib → Ops instances), and between the
+`RealModelOps ℝ (Array ℝ)`, and through the global Mathlib → Ops instances), and between the
 tensor's Mathlib `Module` and its direct `SMul`. No `open scoped NumLean.Bridge`.
 -/
 
@@ -36,11 +36,11 @@ example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := rf
 example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := by
   with_reducible_and_instances rfl
 
--- the standalone instance in `Data/Scalars/Real.lean` vs the one from `RealModelOps`
-example : (inferInstance : HasDefaultFlatRepr ℝ (Vector ℝ)) =
-    (instHasDefaultFlatReprOfRealModelOps : HasDefaultFlatRepr ℝ (Vector ℝ)) := rfl
-example : (inferInstance : HasDefaultFlatRepr ℝ (Vector ℝ)) =
-    (instHasDefaultFlatReprOfRealModelOps : HasDefaultFlatRepr ℝ (Vector ℝ)) := by
+-- the standalone instance in `Data/Scalars/Real.lean` vs the parent of `RealModelOps`
+example : (inferInstance : HasDefaultFlatRepr ℝ (Array ℝ)) =
+    (RealModelOps.toHasDefaultFlatRepr : HasDefaultFlatRepr ℝ (Array ℝ)) := rfl
+example : (inferInstance : HasDefaultFlatRepr ℝ (Array ℝ)) =
+    (RealModelOps.toHasDefaultFlatRepr : HasDefaultFlatRepr ℝ (Array ℝ)) := by
   with_reducible_and_instances rfl
 
 end Scalars
@@ -60,7 +60,7 @@ noncomputable example : (inferInstance : Module ℝ (ℝ^[I])).toDistribMulActio
 noncomputable example : InnerProductSpace ℝ (ℝ^[I]) := inferInstance
 noncomputable example : NormedSpace ℝ (ℝ^[I]) := inferInstance
 example : CompleteSpace (ℝ^[I]) := inferInstance
-example : LawfulTensorRingOps (Vector ℝ) ℝ := inferInstance
+example : LawfulTensorRingOps (Array ℝ) ℝ := inferInstance
 
 noncomputable example : InnerProductSpace ℝ ((ℝ^[J])^[I]) := inferInstance
 noncomputable example : NormedSpace ℝ ((ℝ^[J])^[I]) := inferInstance
@@ -79,7 +79,7 @@ end Tensors
 section AxpyParent
 
 section Abstract
-variable {R : Type} {Rs : Nat → Type} [RealModelOps R Rs]
+variable {R : Type} {Rs : Type} [RealModelOps R Rs]
 
 set_option maxHeartbeats 1800 in
 #synth Axpy R R

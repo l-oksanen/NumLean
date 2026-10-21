@@ -331,7 +331,7 @@ end RealOnComplexScalars
 /-! ### Real action on `Complex64` tensors
 
 `Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the new real action and the storage
-instance. On `Float^[3]` the real action does not apply: the storage is not `Complex64Vector`. -/
+instance. On `Float^[3]` the real action does not apply: the storage is not `Buffer Complex64`. -/
 
 section RealOnComplexTensors
 
@@ -358,13 +358,40 @@ example : (inferInstance : Inner Float (Float^[3])) = Tensor.instInnerTensor := 
 example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
   with_reducible_and_instances rfl
 
--- The real action needs `Complex64Vector` storage, which `Float` does not have.
-#assert_no_instance HasDefaultFlatRepr Float Complex64Vector
+-- The real action needs `Buffer Complex64` storage, which `Float` does not have.
+#assert_no_instance HasDefaultFlatRepr Float (Buffer Complex64)
 
 -- Through the products.
 #synth SMul Float (Complex64^[3] × Complex64^[2])
 #synth Axpy Float (Complex64^[3] × Complex64^[2])
 #synth Inner Float (Complex64^[3] × Complex64^[2])
+
+/-! ### Real action on `Complex32` tensors
+
+`Complex32^[3]` has one `SMul Float32` (the real action of `Complex32/RealAction.lean`) and one
+`SMul Complex32` (the storage-generic tensor instance), as `Complex64^[3]` above. -/
+
+#synth SMul Float32 (Complex32^[3])
+#synth Axpy Float32 (Complex32^[3])
+#synth Inner Float32 (Complex32^[3])
+#synth SMul Complex32 (Complex32^[3])
+
+example : (inferInstance : SMul Float32 (Complex32^[3])) =
+    Tensor.instSMulFloat32Complex32Tensor := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy Float32 (Complex32^[3])) =
+    Tensor.instAxpyFloat32Complex32Tensor := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Float32 (Complex32^[3])) =
+    Tensor.instInnerFloat32Complex32Tensor := by
+  with_reducible_and_instances rfl
+example : (inferInstance : SMul Complex32 (Complex32^[3])) = Tensor.instSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Inner Complex32 (Complex32^[3])) = Tensor.instInnerTensor := by
+  with_reducible_and_instances rfl
+
+-- The real action needs `Buffer Complex32` storage, which `Float32` does not have.
+#assert_no_instance HasDefaultFlatRepr Float32 (Buffer Complex32)
 
 end RealOnComplexTensors
 

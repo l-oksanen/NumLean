@@ -1,0 +1,388 @@
+module
+
+public import NumLean.Data.Buffer.Basic
+
+/-!
+# `Buffer K`: updates and size-changing operations
+
+`set`, `uset` and `swap` write through `ByteRepr.write`/`ByteRepr.uwriteElem`. At run time the write is
+in place when the buffer is exclusive and copies the bytes otherwise. Respect of `Buffer.Rel`
+follows from `size_write`, `read_write`, the frame law and `read_congr` of the class.
+
+`push`, `pop` and `append` change the size, through the native helpers
+`Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean.Data.Buffer.InPlace`): `push` is amortised `O(1)` and `pop` is in
+place on an exclusive buffer. `append` concatenates bytes, which relies on `read_congr_offset`
+(a read does not depend on the offset of its bytes).
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+open ByteRepr
+
+namespace Buffer
+
+variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
+
+/-- Distinct elements occupy disjoint byte ranges. -/
+theorem mul_add_le_or {i k : Nat} (n : Nat) (h : k ≠ i) :
+    k * n + n ≤ i * n ∨ i * n + n ≤ k * n := by
+  rcases Nat.lt_or_gt_of_ne h with hk | hk
+  · exact Or.inl (mul_add_le_mul n hk)
+  · exact Or.inr (mul_add_le_mul n hk)
+
+omit [NeZero n] in
+/-- Writing the same element at the same index respects `Rel`. -/
+theorem rel_write {a b : ByteArray} (hab : Rel K a b) (i : Nat) (x : K)
+    (ha : i * n + n ≤ a.size) (hb : i * n + n ≤ b.size) :
+    Rel K (write a (i * n) x ha) (write b (i * n) x hb) := by
+  refine ⟨by simpa using hab.1, fun k hka hkb => ?_⟩
+  have hka' : k < a.size / n := by simpa using hka
+  have hkb' : k < b.size / n := by simpa using hkb
+  by_cases hki : k = i
+  · subst hki
+    rw [read_write, read_write]
+  · have hd := mul_add_le_or n hki
+    rw [read_write_of_disjoint (W := K) _ _ hd, read_write_of_disjoint (W := K) _ _ hd]
+    exact hab.2 k hka' hkb'
+
+/-- Induction on the representing byte array. -/
+protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteArray bs))
+    (xs : Buffer K) : motive xs :=
+  Quot.ind h xs
+
+/-- Replace element `i` by `x`. -/
+@[inline] def set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) : Buffer K :=
+  liftIdx (ι := Nat × K) Prod.fst
+    (fun bs p h => ofByteArray (writeElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
+    (fun _ _ hab p _ _ => Quot.sound (rel_write hab p.1 p.2 _ _)) xs (i, x) h
+
+/-- Replace element `i` by `x`, with a `USize` index. -/
+@[inline] def uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) : Buffer K :=
+  liftIdx (ι := USize × K) (fun p => p.1.toNat)
+    (fun bs p h => ofByteArray (uwriteElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
+    (fun _ _ hab p _ _ => Quot.sound (by
+      simp only [uwriteElem_eq]
+      exact rel_write hab p.1.toNat p.2 _ _)) xs (i, x) h
+
+theorem set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
+    (h : i < (ofByteArray bs : Buffer K).size) :
+    (ofByteArray bs : Buffer K).set i x h =
+      ofByteArray (write bs (i * n) x (mul_add_le_of_lt_div h)) :=
+  rfl
+
+theorem uset_ofByteArray (bs : ByteArray) (i : USize) (x : K)
+    (h : i.toNat < (ofByteArray bs : Buffer K).size) :
+    (ofByteArray bs : Buffer K).uset i x h =
+      ofByteArray (uwriteElem bs i x (mul_add_le_of_lt_div h)) :=
+  rfl
+
+/-- Exchange elements `i` and `j`: both are read, then both are written. -/
+@[inline] def swap (xs : Buffer K) (i j : Nat) (hi : i < xs.size) (hj : j < xs.size) : Buffer K :=
+  let a := xs.get i hi
+  let b := xs.get j hj
+  (xs.set i b hi).set j a (by
+    have : (xs.set i b hi).size = xs.size := by
+      induction xs using Buffer.ind with | _ bs => ?_
+      simp [set_ofByteArray]
+    rw [this]; exact hj)
+
+/-! ### Laws -/
+
+@[simp] theorem size_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
+    (xs.set i x h).size = xs.size := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  simp [set_ofByteArray]
+
+@[simp] theorem size_uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) :
+    (xs.uset i x h).size = xs.size := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  simp [uset_ofByteArray]
+
+theorem uset_eq_set (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) :
+    xs.uset i x h = xs.set i.toNat x h := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact congrArg ofByteArray uwriteElem_eq
+
+@[simp] theorem get_set_eq (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size)
+    (h' : i < (xs.set i x h).size) : (xs.set i x h).get i h' = x := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact read_write
+
+theorem get_set_ne (xs : Buffer K) (i j : Nat) (x : K) (h : i < xs.size) (hij : j ≠ i)
+    (hj : j < (xs.set i x h).size) :
+    (xs.set i x h).get j hj = xs.get j (by simpa using hj) := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact read_write_of_disjoint (W := K) _ _ (mul_add_le_or n hij)
+
+theorem toArray_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
+    (xs.set i x h).toArray = xs.toArray.set i x (by simpa using h) := by
+  apply Array.ext
+  · simp
+  · intro j hj₁ hj₂
+    simp only [getElem_toArray, Array.getElem_set]
+    by_cases hij : i = j
+    · subst hij; simp
+    · simp only [hij, ↓reduceIte]
+      rw [get_set_ne _ _ _ _ _ (Ne.symm hij)]
+
+@[simp] theorem size_swap (xs : Buffer K) (i j : Nat) (hi : i < xs.size) (hj : j < xs.size) :
+    (xs.swap i j hi hj).size = xs.size := by
+  simp [swap]
+
+theorem toArray_swap (xs : Buffer K) (i j : Nat) (hi : i < xs.size) (hj : j < xs.size) :
+    (xs.swap i j hi hj).toArray =
+      xs.toArray.swap i j (by simpa using hi) (by simpa using hj) := by
+  simp only [swap, toArray_set, Array.swap, get_eq_getElem_toArray]
+
+/-! ### Size-changing operations
+
+The representing bytes may have trailing bytes after the last whole element, so `push` and
+`append` first cut them off (`trimBytes`, in place for an exclusive array). -/
+
+omit [NeZero n] in
+/-- Reading at equal offsets gives equal values. -/
+theorem read_eq_of_offset_eq {bs : ByteArray} {off off' : Nat} (e : off = off')
+    (h : off + n ≤ bs.size) (h' : off' + n ≤ bs.size) :
+    (read bs off h : K) = read bs off' h' := by
+  subst e; rfl
+
+/-- The bytes of the whole elements of `bs`, i.e. its first `bs.size / n * n` bytes. -/
+@[inline] def trimBytes (n : Nat) (bs : ByteArray) : ByteArray :=
+  Bytes.shrink bs (bs.size / n * n) (Nat.div_mul_le_self _ _)
+
+@[simp] theorem size_trimBytes (n : Nat) (bs : ByteArray) :
+    (trimBytes n bs).size = bs.size / n * n :=
+  Bytes.size_shrink ..
+
+omit [NeZero n] in
+theorem read_trimBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n)
+    (h : i * n + n ≤ (trimBytes n bs).size) :
+    (read (trimBytes n bs) (i * n) h : K) = read bs (i * n) (mul_add_le_of_lt_div hi) :=
+  read_congr fun _ _ hj =>
+    Bytes.getElem?_shrink _ _ _ (Nat.lt_of_lt_of_le hj (mul_add_le_mul n hi))
+
+/-- `bs` cut to its whole elements, followed by `x`. -/
+@[inline] def pushBytes (bs : ByteArray) (x : K) : ByteArray :=
+  -- the offset is computed from `bs`, so that the trimmed array stays exclusive for `pushZeros`
+  write (Bytes.pushZeros (trimBytes n bs) n) (bs.size / n * n) x (by simp)
+
+omit [NeZero n] in
+@[simp] theorem size_pushBytes (bs : ByteArray) (x : K) :
+    (pushBytes bs x).size = bs.size / n * n + n := by
+  simp [pushBytes]
+
+theorem size_pushBytes_div (bs : ByteArray) (x : K) :
+    (pushBytes bs x).size / n = bs.size / n + 1 := by
+  rw [size_pushBytes, ← Nat.succ_mul, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
+
+omit [NeZero n] in
+theorem read_pushBytes_lt (bs : ByteArray) (x : K) {i : Nat} (hi : i < bs.size / n)
+    (h : i * n + n ≤ (pushBytes bs x).size) :
+    (read (pushBytes bs x) (i * n) h : K) = read bs (i * n) (mul_add_le_of_lt_div hi) := by
+  have hle := mul_add_le_mul n hi
+  have hd : i * n + n ≤ (trimBytes n bs).size := by simpa using hle
+  refine (read_write_of_disjoint (W := K) (bs := Bytes.pushZeros (trimBytes n bs) n)
+    (off := bs.size / n * n) (by simp) (by rw [Bytes.size_pushZeros]; omega)
+    (Or.inl hle)).trans ?_
+  refine (read_congr (bs' := trimBytes n bs) (h' := hd) fun j _ hj =>
+    Bytes.getElem?_pushZeros_of_lt _ _ (by omega)).trans ?_
+  exact read_trimBytes bs hi hd
+
+omit [NeZero n] in
+theorem read_pushBytes_eq (bs : ByteArray) (x : K) {i : Nat} (hi : i = bs.size / n)
+    (h : i * n + n ≤ (pushBytes bs x).size) :
+    (read (pushBytes bs x) (i * n) h : K) = x := by
+  refine (read_eq_of_offset_eq (off' := bs.size / n * n) (by rw [hi]) h (by simp)).trans ?_
+  exact read_write
+
+/-- Append `x`. Amortised `O(1)`: the bytes grow in place when the buffer is exclusive. -/
+@[inline] def push (xs : Buffer K) (x : K) : Buffer K :=
+  Quot.lift (fun bs => ofByteArray (pushBytes bs x)) (fun a b hab => Quot.sound (by
+    have hs := hab.1
+    refine ⟨by rw [size_pushBytes_div, size_pushBytes_div, hs], fun i ha hb => ?_⟩
+    have := size_pushBytes_div a x
+    have := size_pushBytes_div b x
+    by_cases hi : i < a.size / n
+    · rw [read_pushBytes_lt _ _ hi, read_pushBytes_lt _ _ (hab.1 ▸ hi)]
+      exact hab.2 i hi (hab.1 ▸ hi)
+    · rw [read_pushBytes_eq _ _ (by omega), read_pushBytes_eq _ _ (by omega)])) xs
+
+theorem push_ofByteArray (bs : ByteArray) (x : K) :
+    (ofByteArray bs : Buffer K).push x = ofByteArray (pushBytes bs x) :=
+  rfl
+
+/-- The first `bs.size / n - 1` elements of `bs`. -/
+@[inline] def popBytes (n : Nat) (bs : ByteArray) : ByteArray :=
+  Bytes.shrink bs ((bs.size / n - 1) * n)
+    (Nat.le_trans (Nat.mul_le_mul_right n (Nat.sub_le _ _)) (Nat.div_mul_le_self _ _))
+
+theorem size_popBytes_div (bs : ByteArray) : (popBytes n bs).size / n = bs.size / n - 1 := by
+  simp only [popBytes, Bytes.size_shrink]
+  rw [Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
+
+omit [NeZero n] in
+theorem read_popBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n - 1)
+    (h : i * n + n ≤ (popBytes n bs).size) :
+    (read (popBytes n bs) (i * n) h : K) = read bs (i * n) (mul_add_le_of_lt_div (by omega)) :=
+  read_congr fun _ _ hj =>
+    Bytes.getElem?_shrink _ _ _ (Nat.lt_of_lt_of_le hj (mul_add_le_mul n hi))
+
+/-- Remove the last element (nothing if empty). In place when the buffer is exclusive. -/
+@[inline] def pop (xs : Buffer K) : Buffer K :=
+  Quot.lift (fun bs => ofByteArray (popBytes n bs)) (fun a b hab => Quot.sound (by
+    have hs := hab.1
+    refine ⟨by rw [size_popBytes_div, size_popBytes_div, hs], fun i ha hb => ?_⟩
+    have := size_popBytes_div (n := n) a
+    have := size_popBytes_div (n := n) b
+    rw [read_popBytes _ (by omega), read_popBytes _ (by omega)]
+    exact hab.2 i (by omega) (by omega))) xs
+
+theorem pop_ofByteArray (bs : ByteArray) :
+    (ofByteArray bs : Buffer K).pop = ofByteArray (popBytes n bs) :=
+  rfl
+
+/-- The whole elements of `a` followed by the whole elements of `b`. -/
+@[inline] def appendBytes (n : Nat) (a b : ByteArray) : ByteArray :=
+  trimBytes n a ++ trimBytes n b
+
+theorem size_appendBytes_div (a b : ByteArray) :
+    (appendBytes n a b).size / n = a.size / n + b.size / n := by
+  simp only [appendBytes, ByteArray.size_append, size_trimBytes]
+  rw [← Nat.add_mul, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
+
+omit [NeZero n] in
+theorem read_appendBytes_left (a b : ByteArray) {i : Nat} (hi : i < a.size / n)
+    (h : i * n + n ≤ (appendBytes n a b).size) :
+    (read (appendBytes n a b) (i * n) h : K) = read a (i * n) (mul_add_le_of_lt_div hi) := by
+  have hd : i * n + n ≤ (trimBytes n a).size := by simpa using mul_add_le_mul n hi
+  refine (read_congr (bs' := trimBytes n a) (h' := hd) fun j _ hj =>
+    ByteArray.getElem?_append_left _ _ (by omega)).trans ?_
+  exact read_trimBytes a hi hd
+
+omit [NeZero n] in
+theorem read_appendBytes_right (a b : ByteArray) {i : Nat} (hi₁ : a.size / n ≤ i)
+    (hi₂ : i - a.size / n < b.size / n) (h : i * n + n ≤ (appendBytes n a b).size) :
+    (read (appendBytes n a b) (i * n) h : K) =
+      read b ((i - a.size / n) * n) (mul_add_le_of_lt_div hi₂) := by
+  have hd : (i - a.size / n) * n + n ≤ (trimBytes n b).size := by
+    simpa using mul_add_le_mul n hi₂
+  have hoff : i * n = (trimBytes n a).size + (i - a.size / n) * n := by
+    rw [size_trimBytes, ← Nat.add_mul, Nat.add_sub_cancel' hi₁]
+  refine (read_congr_offset (bs' := trimBytes n b) (h' := hd) fun j _ => ?_).trans ?_
+  · rw [hoff, Nat.add_assoc]
+    exact ByteArray.getElem?_append_right _ _ _
+  · exact read_trimBytes b hi₂ hd
+
+/-- The elements of `xs` followed by the elements of `ys`. -/
+@[inline] def append (xs ys : Buffer K) : Buffer K :=
+  Quot.lift (fun a => Quot.lift (fun b => ofByteArray (appendBytes n a b))
+    (fun b b' hb => Quot.sound (by
+      have hs := hb.1
+      refine ⟨by rw [size_appendBytes_div, size_appendBytes_div, hs], fun i hi hi' => ?_⟩
+      have := size_appendBytes_div (n := n) a b
+      have := size_appendBytes_div (n := n) a b'
+      by_cases h₁ : i < a.size / n
+      · rw [read_appendBytes_left _ _ h₁, read_appendBytes_left _ _ h₁]
+      · rw [read_appendBytes_right _ _ (by omega) (by omega),
+          read_appendBytes_right _ _ (by omega) (by omega)]
+        exact hb.2 _ (by omega) (by omega))) ys)
+    (fun a a' ha => by
+      induction ys using Buffer.ind with | _ b => ?_
+      exact Quot.sound (by
+        have hs := ha.1
+        refine ⟨by rw [size_appendBytes_div, size_appendBytes_div, hs], fun i hi hi' => ?_⟩
+        have := size_appendBytes_div (n := n) a b
+        have := size_appendBytes_div (n := n) a' b
+        by_cases h₁ : i < a.size / n
+        · rw [read_appendBytes_left _ _ h₁, read_appendBytes_left _ _ (ha.1 ▸ h₁)]
+          exact ha.2 i h₁ (ha.1 ▸ h₁)
+        · rw [read_appendBytes_right _ _ (by omega) (by omega),
+            read_appendBytes_right _ _ (by omega) (by omega)]
+          simp only [hs])) xs
+
+theorem append_ofByteArray (a b : ByteArray) :
+    (ofByteArray a : Buffer K).append (ofByteArray b) = ofByteArray (appendBytes n a b) :=
+  rfl
+
+theorem toNat_add_one_of_lt {i m : USize} (h : i < m) : (i + 1).toNat = i.toNat + 1 := by
+  have hi' : i.toNat < m.toNat := USize.lt_iff_toNat_lt.mp h
+  rw [USize.toNat_add, USize.toNat_one]
+  exact Nat.mod_eq_of_lt (by have := m.toNat_lt_two_pow_numBits; omega)
+
+/-! ### Laws of the size-changing operations -/
+
+@[simp] theorem size_push (xs : Buffer K) (x : K) : (xs.push x).size = xs.size + 1 := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact size_pushBytes_div bs x
+
+theorem get_push_lt (xs : Buffer K) (x : K) {i : Nat} (hi : i < xs.size)
+    (h : i < (xs.push x).size) : (xs.push x).get i h = xs.get i hi := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact read_pushBytes_lt bs x hi _
+
+@[simp] theorem get_push_eq (xs : Buffer K) (x : K) (h : xs.size < (xs.push x).size) :
+    (xs.push x).get xs.size h = x := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact read_pushBytes_eq bs x rfl _
+
+theorem toArray_push (xs : Buffer K) (x : K) : (xs.push x).toArray = xs.toArray.push x := by
+  apply Array.ext
+  · simp
+  · intro i h₁ h₂
+    simp only [getElem_toArray, Array.getElem_push, size_toArray]
+    split
+    · exact get_push_lt _ _ _ _
+    · have : i = xs.size := by simp at h₁; omega
+      subst this; simp
+
+@[simp] theorem size_pop (xs : Buffer K) : xs.pop.size = xs.size - 1 := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact size_popBytes_div bs
+
+theorem get_pop (xs : Buffer K) {i : Nat} (h : i < xs.pop.size) :
+    xs.pop.get i h = xs.get i (by simp at h; omega) := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact read_popBytes bs (by simpa using h) _
+
+theorem toArray_pop (xs : Buffer K) : xs.pop.toArray = xs.toArray.pop := by
+  apply Array.ext
+  · simp
+  · intro i h₁ h₂
+    simp only [getElem_toArray, Array.getElem_pop]
+    exact get_pop _ _
+
+@[simp] theorem size_append (xs ys : Buffer K) : (xs.append ys).size = xs.size + ys.size := by
+  induction xs using Buffer.ind with | _ a => ?_
+  induction ys using Buffer.ind with | _ b => ?_
+  exact size_appendBytes_div a b
+
+theorem get_append_left (xs ys : Buffer K) {i : Nat} (hi : i < xs.size)
+    (h : i < (xs.append ys).size) : (xs.append ys).get i h = xs.get i hi := by
+  induction xs using Buffer.ind with | _ a => ?_
+  induction ys using Buffer.ind with | _ b => ?_
+  exact read_appendBytes_left a b hi _
+
+theorem get_append_right (xs ys : Buffer K) {i : Nat} (hi : xs.size ≤ i)
+    (h : i < (xs.append ys).size) :
+    (xs.append ys).get i h = ys.get (i - xs.size) (by simp at h; omega) := by
+  induction xs using Buffer.ind with | _ a => ?_
+  induction ys using Buffer.ind with | _ b => ?_
+  have := size_appendBytes_div (n := n) a b
+  exact read_appendBytes_right a b hi
+    (by simp only [append_ofByteArray, size_ofByteArray] at h hi ⊢; omega) _
+
+theorem toArray_append (xs ys : Buffer K) :
+    (xs.append ys).toArray = xs.toArray ++ ys.toArray := by
+  apply Array.ext
+  · simp
+  · intro i h₁ h₂
+    simp only [getElem_toArray, Array.getElem_append, size_toArray]
+    split
+    · exact get_append_left _ _ _ _
+    · exact get_append_right _ _ (by omega) _
+
+end Buffer
+
+end NumLean

@@ -216,7 +216,7 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    floats. `Float`, `Float32`, `Complex64`, `Complex32` and their tensors get data instances and
    `#eval` checks on finite data (`Tests/RealOnComplexEval.lean`), but no `Lawful*`/`LawfulData*`
    arithmetic instances, spec lemmas or `rfl` facts about their operations. Container and indexing
-   facts (e.g. `LawfulSetElem (Float64Vector n)`) are not arithmetic and stay.
+   facts (e.g. `LawfulSetElem` of a tensor in `Buffer Float`) are not arithmetic and stay.
 
 ### Products and `AdjointSpace`
 

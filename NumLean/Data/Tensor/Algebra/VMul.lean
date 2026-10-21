@@ -12,12 +12,12 @@ open Interfaces.Algebra Tensor TensorRingOps
 
 section Dot
 variable {X : Type u} {I : Type v}
-    {Rs R nI} [HasDefaultFlatRepr X Rs] [VectorType Rs R] [HasFlatRepr X Rs nX] [IndexType I nI]
-    [RingOps R] [Star R] [TensorRingOps Rs R]
+    {Rs : Type} {R nX nI} [HasDefaultFlatRepr X Rs] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+    [HasFlatRepr X Rs nX] [IndexType I nI] [RingOps R] [Star R] [TensorRingOps Rs R]
 
 def dot (x y : Tensor X I) : R :=
   let map := Layout.id h(nI * nX)
-  tensorDot x.data map y.data map
+  tensorDot x.flat map y.flat map
 
 /-- The single `Inner R (Tensor X I)`: the computable, sesquilinear `dot`
 (`⟪x, y⟫ = ∑ star xᵢ * yᵢ`, conjugate-linear in `x`, Mathlib's convention). The tensor norm
@@ -29,7 +29,7 @@ theorem dot_def (x y : Tensor X I) :
     Inner.inner R x y
     =
     let map := Layout.id h(nI * nX)
-    tensorDot x.data map y.data map := by rfl
+    tensorDot x.flat map y.flat map := by rfl
 
 end Dot
 
@@ -37,7 +37,7 @@ end Dot
 section VectorMatrixMul
 
 variable {X : Type u} {I : Type v}
-    {Rs R nI} [HasDefaultFlatRepr R Rs] [VectorType Rs R] [IndexType I nI]
+    {Rs : Type} {R nI} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [IndexType I nI]
     [RingOps R] [Star R] [TensorRingOps Rs R]
 
 variable
@@ -50,8 +50,8 @@ def vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) : Tensor R J :=
     Layout.colMajor h(nJ, nI) |>.cast _ _ rfl (by simp; ring)
   let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
   let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  { data := tensorGemv (1 : R) 0 (rows := h(nJ)) (cols := h(nI))
-              A.data amap x.data xmap (VectorType.replicate _ 0) ymap (by grind) }
+  ofFlat (tensorGemv (1 : R) 0 (rows := h(nJ)) (cols := h(nI))
+    A.flat amap x.flat xmap (Tensor.replicate (I := Fin (nJ * 1)) (0 : R)) ymap (by grind))
 
 instance : VMul (Tensor R I) (Tensor R (I × J)) (Tensor R J) where
   vmul x A := vecMatMul x A
@@ -61,8 +61,8 @@ def matVecMul (A : Tensor R (I × J)) (y : Tensor R J)  : Tensor R I :=
   let amap : Layout h(nI, nJ) h(nI * nJ * 1) := Layout.rowMajor h(nI, nJ) |>.cast _ _
   let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
   let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  { data := tensorGemv (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
-              A.data amap y.data ymap (VectorType.replicate _ 0) xmap (by grind) }
+  ofFlat (tensorGemv (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
+    A.flat amap y.flat ymap (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) xmap (by grind))
 
 instance : VMul (Tensor R (I × J)) (Tensor R J) (Tensor R I) where
   vmul A y := matVecMul A y
@@ -72,10 +72,10 @@ def matMul (A : Tensor R (I × J)) (B : Tensor R (J × K))  : Tensor R (I × K) 
   let amap := Layout.rowMajor h(nI, nJ)
   let bmap := Layout.rowMajor h(nJ, nK)
   let cmap := Layout.rowMajor h(nI, nK)
-  { data := tensorGemm (1 : R) 0
-       A.data (amap.cast h(nI, nJ) _)
-       B.data (bmap.cast h(nJ, nK) _)
-       (VectorType.replicate _ 0) (cmap.cast h(nI, nK) _) (by grind) }
+  ofFlat (tensorGemm (1 : R) 0
+    A.flat (amap.cast h(nI, nJ) _)
+    B.flat (bmap.cast h(nJ, nK) _)
+    (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R)) (cmap.cast h(nI, nK) _) (by grind))
 
 instance : VMul (Tensor R (I × J)) (Tensor R (J × K)) (Tensor R (I × K)) where
   vmul A B := matMul A B

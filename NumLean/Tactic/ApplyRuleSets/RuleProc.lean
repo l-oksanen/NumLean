@@ -37,6 +37,8 @@ meta def registerRuleProcPattern (declName : Name) (pattern : Expr) (levelParams
 meta def getRuleProcDecl? (declName : Name) : CoreM (Option RuleProcDecl) := do
   return (ruleProcDeclExt.getState (← getEnv)).get? declName
 
+/-- Evaluates an `Expr` of type `RuleProc` with the interpreter; `unsafe` because evaluating an
+`Expr` (`evalExpr`) is. -/
 unsafe def evalRuleProcImpl (proc : Expr) : MetaM RuleProc := do
   Meta.evalExpr RuleProc (mkConst ``RuleProc) proc (safety := .unsafe)
 
