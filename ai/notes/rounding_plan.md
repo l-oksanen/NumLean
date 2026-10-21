@@ -139,7 +139,7 @@ existing transfer (`euclideanEquiv`, `matrixEquiv`) composed with `toReal`; `sci
 `scientificValue`; `floorU`/`ceilU`/`roundU` → the model bodies of `ROps.floor`/`ceil`/`round`;
 `floorInt`/`ceilInt`/`roundInt` keep their names; `cellIndex` for the interpolation index.
 
-## Phase 1: Error-analysis toolkit and the `Float.Model` proofs
+## Phase 1: Error-analysis toolkit and the `Float.Model` proofs [done]
 
 - Pure `ℝ` toolkit (no NumLean types) under `NumLean/Mathlib/Rounding/`:
   `Gamma` (γₙ, `gamma_succ`, `gamma_add_two`, `gamma_add_le`), `SumTree` (`eval_err`),
@@ -148,10 +148,11 @@ existing transfer (`euclideanEquiv`, `matrixEquiv`) composed with `toReal`; `sci
   `Complex.lean` (`cnorm_le`, `abs_add_abs_le_cnorm`), `BLAS.lean` (`sqrt_perturb`,
   `abs_sqrt_sub_sqrt_*`), `Softmax*.lean` (`abs_log_sub_log_le`, `exp_perturb`,
   `exp_perturb_rel`, `log_sum_exp_shift`).
-  These are stated over an abstract rounding model; put the abstract model class
-  (`RoundingModel`-like, on `Add Sub Mul Div` only) here too if the toolkit needs it, or state the
-  toolkit directly against `LawfulRoundingROps` in Phase 3 — the planner decides, but the toolkit
-  must not depend on `Tensor`.
+  These are stated over an abstract rounding model, which lives here too (`Model.lean`, decided
+  below); the toolkit does not depend on `Tensor` or any NumLean module. Done: `Model`, `Gamma`,
+  `SumTree`, `SumOrders`, `Approx`, `Backward`, `Norm`, `Sqrt`, `ExpLog` (aggregate
+  `NumLean/Mathlib/Rounding.lean`); the Mathlib-equivalent check was done only for the `sqrt`
+  lemmas (none found).
 - `Float.Model` proofs under `NumLean/Data/Scalars/IEEE/` (prototype `LeanRounding/IEEE/*`,
   generic in `Format`, so they serve `Float` and `Float32`): `Mantissa` (round/sticky validity,
   round-to-nearest-even ≤ ½), `Round` (`roundWithAccuracy` canonical and within ½ ulp, exact case,
@@ -163,6 +164,9 @@ existing transfer (`euclideanEquiv`, `matrixEquiv`) composed with `toReal`; `sci
   Arrangement (s9): `Float64/Bits.lean` stays `Init`-only and keeps pack-then-unpack
   (`pack_unpack`, `toNat_one_append`); `IEEE/Pack.lean` imports it and adds unpack-then-pack,
   reusing `toNat_one_append`.
+  Done: `Mantissa`, `Round`, `Pack`, `Ops`, `Compare`, `Sqrt`, `OfScientific` (aggregate
+  `NumLean/Data/Scalars/IEEE.lean`), all generic in `Format`. `Float64/Bits.lean` changed only in
+  a docstring.
 
 Planner decision (2026-10-21): the toolkit is stated against the hypothesis structure
 `NumLean.Rounding.IsRoundingModel toReal IsFinite u η` (no data, no class, no NumLean types).
@@ -170,6 +174,24 @@ Phase 3 proves `IsRoundingModel (toReal : R → ℝ) (fun x => ROps.isFinite x =
 (unitRoundoff R) (underflowBound R)` from `LawfulRoundingROps` and applies the toolkit lemmas to
 it. The prototype's `RoundingModelZero` laws are passed as separate hypotheses where Phase 4 needs
 them.
+
+Shape of the IEEE bounds, for Phase 3 (instantiating `IsRoundingModel` for `Float`/`Float32`):
+the relative constant is `u = 2 ^ (-mantissaBits)` and the absolute one is
+`η = 2 ^ minExponent / 2`. `toReal_{add,sub}_error_le` are relative (`≤ u |exact|`, no `η`);
+`toReal_{mul,div,sqrt}_error_le`, the `*_finite_*` bounds and `toReal_ofScientific_error_le` add `η`.
+Hypotheses, by group:
+(a) `toReal_{add,sub,mul,sqrt}_error_le` take canonical operands (`IsCanonical`, from
+`unpack_isCanonical`) and a finite result (`isFinite_of_isFinite_*` gives finiteness of the
+operands back); `toReal_div_error_le` also takes finite `x` and `y`.
+(b) `toReal_mul_finite_error_le` and `toReal_div_finite_error_le` are stated directly on
+`.finite s m e hm` operands with `0 < m₁`, `0 < m₂`, no canonicity or finiteness hypothesis;
+`mul_finite` also takes `he : e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂))`.
+(c) `toReal_ofScientific_error_le` has no float operands: it takes the prototype's `hη` and a
+finite result.
+(d) `toReal_neg` takes nothing (no canonicity).
+`round_spec`-style conjunctions, `stage2`, `finish`, `roundWithAccuracy_spec` and the small
+`Pack` helpers (`allOnes_ne_zero`, `zero_ne_allOnes`, `packedNaN_mantissa_ne_zero`) are private: a
+later phase that needs one makes it public instead of re-proving it.
 
 Status: Phase 1 done (2026-10-21). `Tests/Audit.lean` guards `SumTree.eval_error_le`,
 `gamma_add_le`, `toReal_add_error_le` and `toReal_ofScientific_error_le`.
