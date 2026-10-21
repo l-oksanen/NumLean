@@ -17,11 +17,6 @@ instance (priority := 50) instNormedFieldOpsOfNormedField {K : Type v}
   qsmul := inst.qsmul
 
 @[hierarchy_graph]
-instance (priority := 50) instLawfulDataNormedFieldOpsOfNormedField {K : Type v}
-    [inst : NormedField K] : LawfulDataNormedFieldOps K where
-  requiv := ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
-
-@[hierarchy_graph]
 instance (priority := 50) instLawfulNormedFieldOpsOfNormedField {K : Type v}
     [inst : NormedField K] : LawfulNormedFieldOps K where
   add_assoc := inst.add_assoc
@@ -72,8 +67,8 @@ open Interfaces.Algebra
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instNormedFieldOfOps {R K} [NormedFieldOps R K]
-    [LawfulDataNormedFieldOps K] [LawfulNormedFieldOps K] : NormedField K where
-  norm x := LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x)
+    [ToReal R] [LawfulNormedFieldOps K] : NormedField K where
+  norm x := toReal (RNorm.rnorm x)
   toMetricSpace := metricSpaceOfRNorm LawfulNormedFieldOps.rnorm_zero
     LawfulNormedFieldOps.rnorm_neg LawfulNormedFieldOps.rnorm_add_le
     LawfulNormedFieldOps.eq_zero_of_rnorm_eq_zero
