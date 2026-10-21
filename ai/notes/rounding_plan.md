@@ -161,6 +161,13 @@ existing transfer (`euclideanEquiv`, `matrixEquiv`) composed with `toReal`; `sci
   **Dedupe with the storage plan's Phase 1 bit lemmas** (`Data/Scalars/Float64/Bits.lean`,
   `Float.ofBits (Float.toBits x) = x`): use one set of pack/unpack lemmas.
 
+Planner decision (2026-10-21): the toolkit is stated against the hypothesis structure
+`NumLean.Rounding.IsRoundingModel toReal IsFinite u η` (no data, no class, no NumLean types).
+Phase 3 proves `IsRoundingModel (toReal : R → ℝ) (fun x => ROps.isFinite x = true)
+(unitRoundoff R) (underflowBound R)` from `LawfulRoundingROps` and applies the toolkit lemmas to
+it. The prototype's `RoundingModelZero` laws are passed as separate hypotheses where Phase 4 needs
+them.
+
 Exit criterion: everything builds inside the `NumLean` library without `sorry` or axioms; no
 existing API changed.
 

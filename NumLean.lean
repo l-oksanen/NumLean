@@ -195,6 +195,9 @@ public import NumLean.Mathlib.FiberedAddTorsor.MProd
 public import NumLean.Mathlib.FiberedAddTorsor.Prod
 public import NumLean.Mathlib.FiberedAddTorsor.Topology
 public import NumLean.Mathlib.IsContinuousLinearMap
+public import NumLean.Mathlib.Rounding
+public import NumLean.Mathlib.Rounding.Gamma
+public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Meta
 public import NumLean.Meta.Deriving.Algebra
 public import NumLean.Meta.ExposedProxyType
