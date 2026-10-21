@@ -1,5 +1,7 @@
 module
 
 public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Interfaces.Rounding.Elem
+public import NumLean.Interfaces.Rounding.RCOps
 
 @[expose] public section
