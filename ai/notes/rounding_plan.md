@@ -466,7 +466,38 @@ the proof: glibc's `floor`/`ceil` dispatch to SSE4.1 `roundsd`, a single instruc
 `libm.so.6` exports them as IFUNCs with `roundsd $0x9`/`$0xa` bodies; `round` is a plain 150-byte function), which no
 integer sequence of 15–20 operations plus `cvtsi2sd` can beat. `round` has no `roundsd` mode for
 ties away from zero, so libm's `round` is itself integer code, and the candidate comes closer.
-`Float32` was not tried, since the same argument applies to `floorf`/`ceilf`/`roundf`.
+
+**The same for `Float32` (s16).** `Benchmarks/FloorBenchmark.lean` also has the `Float32` mirrors
+`floorBitsF32`, `ceilBitsF32` and `roundBitsF32` on `Float32.toBits : UInt32` (exponent field
+`(b >>> 23) &&& 0xFF`, bias 127; `floor`/`ceil` for `1 ≤ |x| < 2²³`, `round` for `1/2 ≤ |x| < 2²³`;
+integer `q` converted by `Int32.toFloat32`; C `floorf`/`ceilf`/`roundf` outside), run in the same
+`cand` mode against the `ROps` projection (the C call) on the data converted to `Float32`. They agree
+with C bitwise on all `10⁷` converted inputs and 25 tricky values (ties, `0.49999997`, `±(2²³ - 1/2)`,
+`2²³`, signed zeros, subnormals, `±1e30`, `±∞`, NaN): 0 mismatches in every round.
+`Benchmarks/floorBenchmark.sh /tmp/s16bench 8 10000000 10 11 cand` with `GATE_TRIES=4` (new
+environment variable of the script): 8 rounds, `n = 10⁷`, 10 runs per row, pinned to CPU 11. The
+sibling thread CPU 10 was never idle (4–23 % busy, so every round is marked UNGATED), but the load was
+1.3–2.8 before and 1.8–3.6 after each round and wall time equals user time (68–76 s), and every
+ratio is paired. All eight rounds are kept. Columns as in the `Float` table (`C` = `floorf`
+through `ROps`, candidate in the last columns):
+
+| row | C min / med | candidate min / med | cand/C (mins; median of ratios; range) |
+|---|---|---|---|
+| `floorBitsF32`, random signs | 4.32 / 5.50 | 7.66 / 9.51 | 1.774; 1.736; 1.728–1.791 |
+| `ceilBitsF32`, random signs | 4.36 / 5.50 | 8.43 / 10.51 | 1.932; 1.909; 1.863–1.934 |
+| `roundBitsF32`, random signs | 6.74 / 8.59 | 7.18 / 9.13 | 1.065; 1.072; 1.059–1.088 |
+| `floorBitsF32`, positive | 4.22 / 5.08 | 7.50 / 8.74 | 1.778; 1.738; 1.706–1.805 |
+| `ceilBitsF32`, positive | 4.29 / 5.42 | 8.30 / 10.40 | 1.934; 1.909; 1.857–1.941 |
+| `roundBitsF32`, positive | 6.73 / 7.91 | 7.13 / 8.61 | 1.060; 1.077; 1.056–1.109 |
+
+(The `Float` rows of the same runs, for comparison: `floorBitsF` 1.83, `ceilBitsF` 1.86–1.87,
+`roundBitsF` 1.15.) The outcome is the `Float` one: floor and ceil 1.7–1.9× slower, round 1.06–1.08×
+slower, and that before the outer ranges, which a proved version would also need in bit code. Rule 7
+rejects them, so `NumLean.Float32.exactFloor`, `exactCeil` and `exactRound` keep their documented
+trusted `implemented_by` C calls (`floorf`/`ceilf`/`roundf`), exactly as the `Float` functions do;
+there is no `Float32/FloorBits.lean` and no `@[csimp]` theorem. Run-time agreement of the
+compiled C path with the model for `Float32` stays in `Tests/ExactFloor.lean` (s1), and the agreement
+of the candidates with C is checked inside the benchmark.
 
 ## Phase 4: Kernel bounds (`LawfulRoundingTensorRingOps`)
 

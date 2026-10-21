@@ -170,6 +170,76 @@ def candMismatches (xs : FloatArray) (cand ref : Float → Float) : Nat := Id.ru
     if (cand x).toBits != (ref x).toBits then bad := bad + 1
   return bad
 
+/-- `Float32.floor` (or a candidate) over the data converted to `Float32`, `Float32` accumulator. -/
+@[specialize] def sumFloat32 (f : Float32 → Float32) (n : Nat) (get : Nat → Float32) : Float32 :=
+  Id.run do
+    let mut acc : Float32 := 0
+    for i in [0:n] do
+      acc := acc + f (get i)
+    return acc
+
+/-- Benchmark-only `Float32` candidate `floor`: for `1 ≤ |x| < 2²³` (exponent field
+`E - 127 < 23`) the integer `q` is computed branch-free on `toBits : UInt32` and converted by
+`Int32.toFloat32`; everything else falls back to C `floorf`. Not used by the library. -/
+@[inline] def floorBitsF32 (x : Float32) : Float32 :=
+  let b := x.toBits
+  let E := (b >>> 23) &&& 0xFF
+  if E - 127 < 23 then
+    let M := (b &&& 0x7FFFFF) ||| 0x800000
+    let k := 150 - E
+    let s := b >>> 31
+    let frac := M &&& ((1 <<< k) - 1)
+    let c := s &&& ((frac ||| (0 - frac)) >>> 31)
+    let q := M >>> k
+    let mask := 0 - s
+    ((q ^^^ mask) - mask - c).toInt32.toFloat32
+  else Float32.floor x
+
+/-- Benchmark-only `Float32` candidate `ceil`: the carry `c` is `1` for a positive `x` with a
+nonzero fraction; everything else falls back to C `ceilf`. -/
+@[inline] def ceilBitsF32 (x : Float32) : Float32 :=
+  let b := x.toBits
+  let E := (b >>> 23) &&& 0xFF
+  if E - 127 < 23 then
+    let M := (b &&& 0x7FFFFF) ||| 0x800000
+    let k := 150 - E
+    let s := b >>> 31
+    let frac := M &&& ((1 <<< k) - 1)
+    let c := (s ^^^ (1 : UInt32)) &&& ((frac ||| (0 - frac)) >>> 31)
+    let q := M >>> k
+    let mask := 0 - s
+    ((q ^^^ mask) - mask + c).toInt32.toFloat32
+  else Float32.ceil x
+
+/-- Benchmark-only `Float32` candidate `round` (halves away from zero): for `1/2 ≤ |x| < 2²³`
+the magnitude is `(M + 2^(k-1)) >>> k` with `k = 150 - E ∈ [1, 24]`; everything else falls back to
+C `roundf`. -/
+@[inline] def roundBitsF32 (x : Float32) : Float32 :=
+  let b := x.toBits
+  let E := (b >>> 23) &&& 0xFF
+  if E - 126 < 24 then
+    let M := (b &&& 0x7FFFFF) ||| 0x800000
+    let k := 150 - E
+    let q := (M + (1 <<< (k - 1))) >>> k
+    let mask := (0 : UInt32) - (b >>> 31)
+    ((q ^^^ mask) - mask).toInt32.toFloat32
+  else Float32.round x
+
+/-- `candMismatches` for `Float32`: the data converted to `Float32` and tricky values (ties,
+`0.49999997`, `±(2²³ - 1/2)`, `2²³`, signed zeros, subnormals, `±1e30`, `±∞`, NaN). -/
+def candMismatches32 (xs : FloatArray) (cand ref : Float32 → Float32) : Nat := Id.run do
+  let tricky : List Float32 := [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, Float32.ofBits 0x3EFFFFFF,
+    Float32.ofBits 0xBEFFFFFF, 1.0, -1.0, 8388607.5, -8388607.5, 8388608.0, -8388609.0, 0.3, -0.3,
+    0.0, -0.0, Float32.ofBits 1, Float32.ofBits 0x80000001, 1e30, -1e30, 1.0 / 0.0, -1.0 / 0.0,
+    0.0 / 0.0]
+  let mut bad := 0
+  for x in tricky do
+    if (cand x).toBits != (ref x).toBits then bad := bad + 1
+  for i in [0:xs.size] do
+    let x := (xs.get! i).toFloat32
+    if (cand x).toBits != (ref x).toBits then bad := bad + 1
+  return bad
+
 /-! ## Timing -/
 
 def median (a : Array Nat) : Nat :=
@@ -227,6 +297,17 @@ def runCand (xs : FloatArray) (runs order : Nat) : IO Unit := do
   timePair "cand roundBitsF (base: ROps.round)" n runs order
     (fun t => pure (gf (sumRoundG n get) t))
     (fun t => pure (gf (sumFloat roundBitsF n get) t))
+  let get32 : Nat → Float32 := fun i => (xs.get! i).toFloat32
+  IO.println s!"cand32 mismatches vs C: floor {candMismatches32 xs floorBitsF32 Float32.floor} ceil {candMismatches32 xs ceilBitsF32 Float32.ceil} round {candMismatches32 xs roundBitsF32 Float32.round}"
+  timePair "cand floorBitsF32 (base: ROps.floor)" n runs order
+    (fun t => pure (gf (sumFloorG n get32).toFloat t))
+    (fun t => pure (gf (sumFloat32 floorBitsF32 n get32).toFloat t))
+  timePair "cand ceilBitsF32  (base: ROps.ceil) " n runs order
+    (fun t => pure (gf (sumCeilG n get32).toFloat t))
+    (fun t => pure (gf (sumFloat32 ceilBitsF32 n get32).toFloat t))
+  timePair "cand roundBitsF32 (base: ROps.round)" n runs order
+    (fun t => pure (gf (sumRoundG n get32).toFloat t))
+    (fun t => pure (gf (sumFloat32 roundBitsF32 n get32).toFloat t))
 
 def runDist (label : String) (xs : FloatArray) (runs order : Nat) : IO Unit := do
   let n := xs.size

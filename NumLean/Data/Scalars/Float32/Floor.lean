@@ -8,7 +8,9 @@ public import NumLean.Data.Scalars.Float64.Floor
 # Exact `floor`/`ceil`/`round` on `Float32`
 
 The `Float32` analogue of `NumLean/Data/Scalars/Float64/Floor.lean`, with the same generic model
-functions in `Format.binary32`. The compiled code is C `floorf`/`ceilf`/`roundf`.
+functions in `Format.binary32`. The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float`, a
+bit-manipulation path on `toBits : UInt32` that could be proved equal to the body is slower
+(`Benchmarks/FloorBenchmark.lean`, rule 7 of the rounding plan), so the C call stays.
 -/
 
 @[expose] public section

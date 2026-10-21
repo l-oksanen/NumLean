@@ -2,8 +2,9 @@
 # Pinned, gated runs of `floorBenchmark` (rule 7 of ai/notes/rounding_plan.md).
 # usage: Benchmarks/floorBenchmark.sh OUTDIR [ROUNDS=8] [N=10000000] [RUNS=16] [CPU=11] [ROWS=all]
 # (ROWS=cand runs only the candidate bit-manipulation rows.)
-# Each round waits (up to 10 min) until both threads of CPU's core are idle (/proc/stat over 3 s)
-# and the 1-minute load average is below 6, then runs the executable pinned to CPU. The two sides
+# Each round waits (up to GATE_TRIES tries of about 16 s; default 40, about 10 min) until both
+# threads of the core of CPU are idle (/proc/stat over 3 s) and the 1-minute load average is
+# below 6, then runs the executable pinned to CPU. The two sides
 # of every pair alternate run by run; the side that starts the first run alternates with the round
 # (`order` = round mod 2), so use an even number of rounds.
 set -u
@@ -28,7 +29,7 @@ for ((r=0; r<rounds; r++)); do
     for c in $cpus; do b=$(busy $c); state="$state cpu$c=${b}%"; [ "$b" -gt 3 ] && ok=0; done
     awk "BEGIN{exit !($load < 6)}" || ok=0
     [ $ok = 1 ] && break
-    tries=$((tries+1)); [ $tries -ge 40 ] && { state="$state UNGATED"; break; }
+    tries=$((tries+1)); [ $tries -ge ${GATE_TRIES:-40} ] && { state="$state UNGATED"; break; }
     sleep 10
   done
   echo "round $r order $((r%2)) gate: load=$load$state" | tee "$out/round$r.state"
