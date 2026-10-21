@@ -245,7 +245,7 @@ IEEE (`NumLean/Data/Scalars/IEEE/`, namespace `Float.Model.UnpackedFloat`):
 Exit criterion: everything builds inside the `NumLean` library without `sorry` or axioms; no
 existing API changed.
 
-## Phase 2: `ToReal` replaces the `LawfulData*` layer of the real/complex scalars (closes N21)
+## Phase 2: `ToReal` replaces the `LawfulData*` layer of the real/complex scalars (closes N21) [done]
 
 Workflow-step-build: changed
 
@@ -282,6 +282,19 @@ because the normed tier below `ROps` needs it. `ToReal.ofReal` is `Function.invF
 `*_toReal_re_*`. `LawfulRNormOver` is deleted along with `LawfulRCOpsOver` (both vacuous with one
 `toReal`). `decEq` becomes `Classical.decEq`. `inferRCLike ℝ` is Mathlib's `RCLike ℝ` only
 propositionally, because `ofReal` on ℝ is `Function.invFun id`.
+
+Status: Phase 2 done (2026-10-21). Deleted: `LawfulDataRNorm`, `LawfulDataNormed*Ops`,
+`LawfulDataROps`, `LawfulDataRCOps`, `LawfulDataRealModelOps`, `LawfulRCOpsOver`, `LawfulRNormOver`,
+`ROps.toReal`/`ROps.ofReal`, and all their instances (Mathlib, `Prod`, tensor, `ℂ`). Renamed:
+`requiv_*` → `toReal_*`, `requiv_le` → `le_iff_toReal_le`, `reHom z`/`imHom z` →
+`toReal (RCOps.re z)`/`toReal (RCOps.im z)`, `norm_eq_requiv_rnorm` → `norm_eq_toReal_rnorm`,
+`requiv_rnorm_prod*` → `toReal_rnorm_prod*`, `Tensor.requiv_*` → `Tensor.toReal_*`.
+`LawfulROps.requiv` is a definition (`toReal` with inverse `ToReal.ofReal`). Defeq tests changed:
+`ofReal` on `ℝ` is `Function.invFun`, so `inferRCLike ℝ` equals Mathlib's `RCLike ℝ` only
+propositionally; the `InnerProductSpace` diamond test now compares `toInner`, the `*_eq_ofComplex`
+examples at `ℂ` close by `simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl` instead of `rfl`,
+and the `NormedSpace`/norm round trips still close by `with_reducible_and_instances rfl`.
+`Tests/ToReal.lean` covers the new class.
 
 ## Phase 3: Rounding interfaces, `floor` refactor, scalar instances
 
@@ -349,8 +362,31 @@ Exit criterion: builds, no `sorry`/axioms; each result has a `Float` example wit
   `isFinite` at run time to discharge the finiteness hypothesis), what the bounds mean
   (consistency in precision; worst-case, typically `~√n` pessimistic for sums).
 - Audit: no axioms beyond the standard three, no `sorry`, no `native_decide`.
-- Downstream findings (do not edit them): the `ToReal` change of Phase 2 (SciLeanReborn,
-  LeanFEM, LeanFMM, NumLeanAD uses of `LawfulData*`, `requiv`, `toReal`); LeanFMM (`FMMImplTests/Laplace3DAccuracy.lean` uses
+- Phase 2 migration table, old → new (downstream, do not edit them):
+  - `[LawfulDataROps R]`, `[LawfulDataRCOps K]`, `[LawfulDataRNorm E]`, `[LawfulDataNormed*Ops E]`,
+    `[LawfulDataRealModelOps R]` → `[ToReal R]` on the scalar;
+  - `[LawfulRCOpsOver R K]`, `[LawfulRNormOver R E]` → nothing;
+  - `LawfulDataRNorm.requiv (E := E) x` → `toReal x`;
+  - `reHom z`/`imHom z` → `toReal (RCOps.re z)` / `toReal (RCOps.im z)`;
+  - `ROps.toReal` → `toReal`, `ROps.ofReal` → `ToReal.ofReal`;
+  - `LawfulROps.requiv_*` → `toReal_*`, `requiv_le` → `le_iff_toReal_le`;
+  - theorem renames: `norm_eq_requiv_rnorm` → `norm_eq_toReal_rnorm`, `requiv_rnorm_prod*` →
+    `toReal_rnorm_prod*`, `requiv_rnorm_prod_eq_norm₂` → `toReal_rnorm_prod_eq_norm₂`,
+    `Tensor.requiv_inner` → `Tensor.toReal_inner`, `Tensor.requiv_rnorm` → `Tensor.toReal_rnorm`,
+    `Tensor.requiv_rnorm_eq_norm₂` → `Tensor.toReal_rnorm_eq_norm₂`,
+    `Tensor.norm_sq_eq_requiv_re_inner` → `Tensor.norm_sq_eq_toReal_re_inner`;
+  - `LawfulRealModel` users add `[ToReal R]`;
+  - `inferRCLike ℝ` is no longer instance-defeq to Mathlib's `RCLike ℝ`.
+  Affected files (read-only grep of `LawfulData|requiv|ROps.toReal|LawfulRCOpsOver|LawfulRNormOver|
+  reHom|imHom` over `~/Documents`, excluding `.lake`, vendored `packages`/`deps` copies of NumLean):
+  SciLeanReborn: none in its own sources; only the agent worktree
+  `.agentcall/scilean-reborn-generalization-plan-phase-1/SciLeanRebornTests/Generalization/Probe.lean`
+  (a comment mentioning `requiv`). LeanFEM: none in its main sources; the agent scratch worktree
+  `.agentcall/scratch-valuespace/` has `LeanFE/Element.lean` (`NumLean.LawfulDataRNorm.toNorm`),
+  `LeanFE/Element/Theory/Classical/Specialization.lean`, `LeanFETests/Regression/BoundaryExtension.lean`,
+  `LeanFETests/Regression/RelativeExactness.lean`. NumLeanAD: none. LeanFMM
+  (`FastMultipoleMethod`): none.
+- Further downstream findings (do not edit them): LeanFMM (`FMMImplTests/Laplace3DAccuracy.lean` uses
   `Float.floor … toInt64`), SciLeanReborn, LeanFEM, LeanAMR uses of `floor`/`ceil`/`round`;
   NumLeanManual chapter outline.
 - Upstream candidates: core lemmas that `Float.Model` ops round correctly (the `IEEE/` proofs),

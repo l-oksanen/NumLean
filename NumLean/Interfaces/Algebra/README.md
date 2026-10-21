@@ -1,10 +1,11 @@
 # Algebra Interfaces
 
-NumLean splits algebraic interfaces into three layers:
+NumLean splits algebraic interfaces into three parts:
 
 1. `*Ops`: computational operations used by programs.
-2. `LawfulData*Ops`: extra data needed to state lawfulness, usually noncomputable.
-3. `Lawful*Ops`: propositions proving that the operations satisfy the expected laws.
+2. `ToReal R`: the one noncomputable map `toReal : R → ℝ` from a real scalar to the real number it
+   represents, needed to state the laws.
+3. `Lawful*Ops`: propositions (`Prop` only) proving that the operations satisfy the expected laws.
 
 The goal is to let users write executable, polymorphic code against small operation classes, then
 prove properties only when those operations are known to be lawful.
@@ -18,13 +19,13 @@ For example, a program can be written with assumptions like:
 Theorems about that program can add the lawful assumptions:
 
 ```lean
-{R : Type} [ROps R] [LawfulDataROps R] [LawfulROps R]
+{R : Type} [ROps R] [ToReal R] [LawfulROps R]
 ```
 
 This keeps computational code independent from proof-only structure while still allowing theorem
 statements to recover the usual mathematical meaning.
 
-## Why Three Layers?
+## Why Three Parts?
 
 ### `*Ops`
 
@@ -35,31 +36,35 @@ These classes should be usable for concrete computational types such as machine 
 types, or other efficient representations. They should not require proofs or noncomputable structure
 just to run a program.
 
-### `LawfulData*Ops`
+### `ToReal`
 
-Some laws need extra data before they can even be stated. This data is often noncomputable or
-mathematical rather than operational. Examples include:
+Laws need to talk about the real number a value stands for. All of it is determined by one map on
+the real scalar, `class ToReal (R : Type u) where toReal : R → ℝ` (`Interfaces/ToReal.lean`); for
+`ℝ` it is `fun x => x`. The map is noncomputable data, so it is not a field of `ROps`. Law classes
+take `[ToReal R]` as a *parameter*, never as a parent (Mathlib's mixin pattern), for three reasons:
+it is noncomputable, so it must stay out of the operations; the exact laws here and the rounding
+laws of Phase 3 share the same map; and a single `ToReal ℝ` path gives no diamond at `ℝ`.
 
-- an equivalence with `ℝ` used to interpret a computational real type;
-- functions into `ℝ` used to state real and complex semantics;
-- decidable equality or other auxiliary structure needed by a mathlib class.
+The exact model is "`toReal` is a bijective field/order homomorphism": `LawfulROps.toReal_bijective`
+together with `toReal_zero/one/add/mul` and `le_iff_toReal_le`. `LawfulROps.requiv R : R ≃ ℝ` is a
+definition (`toFun := toReal`, `invFun := ToReal.ofReal`), and `ToReal.ofReal` is its inverse
+(`Function.invFun toReal`). For complex scalars `RCOps.toComplex z` is built from
+`toReal (RCOps.re z)` and `toReal (RCOps.im z)`. No mathlib data class is a parent of anything
+here: a parent would be a global instance tried on every search for that class. The norm laws
+(`rnorm_add_le`, `rnorm_neg`, `rnorm_mul`, completeness, …) are stated in the `Lawful*Ops` classes
+on `toReal (rnorm x)`, and mathlib's `Norm`, `MetricSpace` and
+`NormedAddCommGroup`/`NormedField`/… are built from it inside `NumLean.Bridge` with
+`‖x‖ := toReal (rnorm x)` and `dist x y := toReal (rnorm (x - y))` (the convention of mathlib's `ℝ`,
+so the bridges reproduce `ℝ`'s instances definitionally). The norm and metric are only reachable as
+projections of the bridged structures; there is no separate `Norm` or `MetricSpace` bridge.
 
-This layer is intentionally narrow. It should contain data needed to state the laws, not a whole
-mathlib structure when smaller data is enough. In particular no mathlib data class is a parent of a
-`LawfulData*` class: a parent would be a global instance tried on every search for that class, and
-it would be independent data tied to the operations only by a law. For norms the data layer
-(`LawfulDataRNorm`) holds only `requiv : R ≃ ℝ`; the norm laws (`rnorm_add_le`, `rnorm_neg`,
-`rnorm_mul`, completeness, …) are stated in the `Lawful*Ops` classes on `requiv (rnorm x)`, and
-mathlib's `Norm`, `MetricSpace` and `NormedAddCommGroup`/`NormedField`/… are built from it inside
-`NumLean.Bridge` with `‖x‖ := requiv (rnorm x)` and `dist x y := requiv (rnorm (x - y))` (the
-convention of mathlib's `ℝ`, so the bridges reproduce `ℝ`'s instances definitionally). The norm and
-metric are only reachable as projections of the bridged structures; there is no separate `Norm` or
-`MetricSpace` bridge.
+`inferRCLike ℝ` agrees with Mathlib's `RCLike ℝ` only propositionally (`ofReal` on `ℝ` is
+`Function.invFun`), so `InnerProductSpace ℝ (ℝ^[I])` comes from `instInnerProductSpaceRCLike`.
 
 ### `Lawful*Ops`
 
 The `Lawful*Ops` classes are proof-only propositions. They say that the operations from `*Ops`,
-interpreted through the data from `LawfulData*Ops`, satisfy the expected algebraic and analytic laws.
+interpreted through `toReal`, satisfy the expected algebraic and analytic laws.
 
 This includes laws such as associativity, distributivity, compatibility of norms, real/complex
 semantics, and compatibility with scalar actions.
@@ -70,7 +75,7 @@ For the main algebraic concepts, NumLean provides bridges between the NumLean in
 corresponding mathlib class:
 
 ```lean
-Ops + LawfulDataOps + LawfulOps  <->  mathlib concept
+Ops + ToReal + LawfulOps  <->  mathlib concept
 ```
 
 For example, lawful NumLean structures can be turned into mathlib structures such as rings, fields,
@@ -78,7 +83,7 @@ normed fields, normed algebras, and `RCLike`-style structures. Conversely, exist
 structures can be used to populate the corresponding NumLean operations and laws.
 
 These bridges are important because they give confidence that the operations in `*Ops` mean what the
-user expects. If a type has operations, lawful data, and lawful proofs, then those operations can be
+user expects. If a type has operations, `ToReal`, and lawful proofs, then those operations can be
 viewed as an instance of the corresponding standard mathlib concept. In the other direction, standard
 mathlib models, especially `ℝ` and `ℂ`, induce NumLean operations with the expected behavior.
 
@@ -102,7 +107,7 @@ Mathlib → Ops bridges (`Field X → FieldOps X → NormedFieldOps → RCOps �
 Every *failing* search for a mathlib class on a mathlib type (`Field X` for a ring `X`, `One ↥s`
 for a submodule `s`, …) then explores the NumLean hierarchy, often until a heartbeat timeout, and
 downstream files cannot fix this with `attribute [-instance]`. The bridges exist to show that the
-`*Ops`/`LawfulData*Ops`/`Lawful*Ops` split is faithful to mathlib (see the `example … = inst := rfl`
+`*Ops`/`ToReal`/`Lawful*Ops` split is faithful to mathlib (see the `example … = inst := rfl`
 round trips next to each bridge), not for global instance search. Generic code that needs mathlib
 structure should take mathlib hypotheses directly, as `Data/Tensor/Algebra/Lawful.lean` does with
 `[CommRing K]`; concrete NumLean types build their mathlib instances by applying a bridge as a term
@@ -115,7 +120,7 @@ The intended workflow is:
 
 1. Write programs polymorphic in the base type using `*Ops`.
 2. Instantiate those operations for concrete computational backends.
-3. Prove properties of the programs under `LawfulData*Ops` and `Lawful*Ops` assumptions.
+3. Prove properties of the programs under `ToReal` and `Lawful*Ops` assumptions.
 4. Use the mathlib bridges (`open scoped NumLean.Bridge`) when standard mathematical theorems are
    needed.
 
@@ -123,7 +128,7 @@ This lets the same program be used with multiple numeric representations while k
 story explicit. A theorem does not silently assume that arbitrary operations are mathematically valid;
 it asks for the corresponding lawful structure.
 
-For real-like models, this pattern is expressed by classes such as `ROps`, `LawfulDataROps`, and
+For real-like models, this pattern is expressed by classes such as `ROps`, `ToReal`, and
 `LawfulROps`, and by higher-level bundles such as `RealModelOps` and `LawfulRealModelOps`. Users can
 write programs against `RealModelOps`, then prove their properties assuming the corresponding lawful
 real model.
@@ -136,7 +141,7 @@ state and prove the same contract when appropriate.
 
 Every `RCOps R K` carries `machinePrec : R`, the machine precision of the real scalar of `K`
 (`Float`: `2⁻⁵²`, `Float32`: `2⁻²³`, complex scalars inherit it from their real part; at `ℝ`
-and every `RCLike`-derived instance it is `0`). Its law is `0 ≤ requiv machinePrec`.
+and every `RCLike`-derived instance it is `0`). Its law is `0 ≤ toReal machinePrec`.
 
 To decide whether a quantity is zero in code generic in the scalar, compare with
 `machinePrec * scale`, where `scale` is the natural magnitude of the quantity (for example the
@@ -214,7 +219,7 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
 9. **No proofs about floating-point arithmetic; laws only at `ℝ`/`ℂ`.** Kernels or the compiler may
    fuse a multiply-add or reorder operations, so not even `axpy a x y = a * x + y` is stated for
    floats. `Float`, `Float32`, `Complex64`, `Complex32` and their tensors get data instances and
-   `#eval` checks on finite data (`Tests/RealOnComplexEval.lean`), but no `Lawful*`/`LawfulData*`
+   `#eval` checks on finite data (`Tests/RealOnComplexEval.lean`), but no `Lawful*`
    arithmetic instances, spec lemmas or `rfl` facts about their operations. Container and indexing
    facts (e.g. `LawfulSetElem` of a tensor in `Buffer Float`) are not arithmetic and stay.
 
@@ -224,8 +229,8 @@ On `A × B`, `rnorm` is the L2 norm, `rnorm (x, y) = sqrt (rnorm x ^ 2 + rnorm y
 `ROps R` (`instRNormProd`), while Mathlib's `‖·‖` stays the max norm and is used only for the
 topology. At `ℝ × ℝ`, `rnorm (3, 4) = 5` but `‖(3, 4)‖ = 4`.
 
-So `requiv (rnorm x) = ‖x‖` holds on scalars and tensors but not on products. There
-`requiv (rnorm x) = ‖x‖₂` (`requiv_rnorm_prod_eq_norm₂`; for tensors `Tensor.requiv_rnorm_eq_norm₂`).
+So `toReal (rnorm x) = ‖x‖` holds on scalars and tensors but not on products. There
+`toReal (rnorm x) = ‖x‖₂` (`toReal_rnorm_prod_eq_norm₂`; for tensors `Tensor.toReal_rnorm_eq_norm₂`).
 
 `AdjointSpace 𝕜 (E × F)` (`instAdjointSpaceProd`) is stated for `instInnerProd` with Mathlib's max
 norm, and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm.
