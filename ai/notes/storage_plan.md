@@ -1722,3 +1722,25 @@ band of the reference rows: paired 0.973–1.106, minima 0.975–1.026.
   replacement for each use.
 - Upstream candidates, each with a short rationale: the `Float.Model` pack/unpack lemmas (core);
   an attribute that makes a user type extern-represented; aligned scalar-array allocation.
+
+### Settled in Phase 3
+
+**Audit.** `Tests/Audit.lean` (imported by `Tests.lean`) runs at build time, silently on success,
+and checks with `Lean.collectAxioms` that every safe constant defined in `NumLean` or `NumLean.*`
+(by `getModuleIdxFor?`; `NumLeanAll` and `Tests.*` are excluded, `unsafe` constants are skipped:
+they are the run-time bodies behind `implemented_by`) depends only on `propext`,
+`Classical.choice` and `Quot.sound`. This catches `sorryAx`, `Lean.ofReduceBool`/
+`Lean.trustCompiler`, `lcProof` in safe code and declared postulates. It checks 8899 constants and
+finds no violation. Guards: a lower bound of 5000 checked constants, the presence of
+`NumLean.Buffer.ext`, `NumLean.ArrayType.ext` and `Float.ofBits_toBits`, and a negative test that
+the per-constant check flags `Lean.ofReduceBool` and `sorryAx` (and not `Nat.add_comm`). Limitation:
+private declarations of imported modules are not visible in the importing module; they are covered
+through the precomputed lists of the public declarations that use them. Unfinished-proof
+placeholders occur only in commented-out code: `NumLean/Misc/VerifiedTensor.lean:102`,
+`NumLean/Data/Vector/TensorAlgebra/Lemmas.lean:131`,
+`NumLean/Data/Vector/TensorType/CopySlice.lean:72` and `:108`,
+`NumLean/Data/FinHTuple/FinHTupleMap.lean:324` and `:913`,
+`NumLean/Data/HTuple/RangeIteratorSpec.lean:48` and `:61`, `NumLean/Interfaces/Fold/Filter.lean:89`.
+Four test modules still use the native-code decision tactic (`Tests/ForAllNotation.lean`,
+`Tests/HTupleCoercions.lean`, `Tests/HTupleRangeIterators.lean`,
+`Tests/VectorRangeIterators.lean`); step s2 removes them.

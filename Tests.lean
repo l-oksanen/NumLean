@@ -2,6 +2,7 @@ module
 
 public import Tests.AdjointSpace
 public import Tests.AlgebraDeriving
+public import Tests.Audit
 public import Tests.ArrayType
 public import Tests.Axpy
 public import Tests.Bucket
