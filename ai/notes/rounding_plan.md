@@ -64,9 +64,11 @@ Prototype map (source → target) is in each phase.
 4. **`floor`, `ceil`, `round : R → R`** (decided 2026-10-21; today they are `R → Int`): NumPy/C
    semantics, exact for every finite value (`toReal (floor x) = ⌊toReal x⌋`), NaN/±∞ pass through;
    at `ℝ` they are `⌊x⌋`, `⌈x⌉`, round-half-away-from-zero, as reals. Interpolation gets a clamped
-   index operation `cellIndex (s : R) (n : Nat) : Fin (n+1)`-style (exact name/shape decided in
-   Phase 3; law `= clamp ⌊s⌋ 0 n`, NaN → 0), and an exact `floorInt : R → Int` may exist off the hot
-   path. This also fixes `Float32` floor saturating at `±2³¹` (`toInt32`).
+   index field `cellIndex : R → (n : Nat) → Fin (n + 1)` (law `cellIndex_eq`:
+   `↑↑(cellIndex x n) = max 0 (min ⌊toReal x⌋ n)`; NaN and `-∞` give `0`, `+∞` gives `n`), and
+   there are an exact `floorInt : R → Int` off the hot path (`0` on NaN/±∞, law `floorInt_eq`) and
+   `minSubnormal : R` (`0` at `ℝ`). Laws: `toReal_floor`/`toReal_ceil`/`toReal_round`, the last
+   through `NumLean.realRound`. This also fixes `Float32` floor saturating at `±2³¹` (`toInt32`).
 5. **Order-independence is what makes the native kernels covered.** Every summation bound holds
    for any summation tree (any binary tree with `n` leaves has depth `≤ n - 1`), so the bounds
    proved for the Lean bodies also hold for the blocked/vectorized C kernels, provided the C code
