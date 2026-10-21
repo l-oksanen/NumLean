@@ -349,6 +349,43 @@ Workflow-step-build: changed
 Exit criterion: library, tests and benchmarks build; laws proved for all five scalar types;
 `floor` benchmark recorded; no `sorry`/axioms.
 
+**Status: done.** New modules: `NumLean/Interfaces/Rounding/{ROps,Elem,RCOps}.lean` (aggregate
+`Interfaces/Rounding.lean`); `Data/Scalars/IEEE/Floor.lean` (exactness of the model `floor`/`ceil`/
+`round`, and of `x - floor x`); `Data/Scalars/{Float64,Float32}/Floor.lean` (`exactFloor` & co.,
+`floorInt`, `cellIndex`); `Data/Scalars/{Real,Float64,Float32,Complex64,Complex32}/Rounding.lean`
+(the instances: `LawfulRoundingROps` for `ℝ`, `Float`, `Float32`, `ElementaryFnAccuracy ℝ`,
+`LawfulRoundingRCOps` for `ℂ`, `Complex64`, `Complex32`; `ToReal Float`/`Float32`, `unitRoundoff`
+and `underflowBound` values); `Benchmarks/FloorBenchmark.lean`; tests `Tests/{ExactFloor,Rounding,
+ScalarRoundingEval}.lean`. The benchmark is recorded below.
+
+**Decisions settled in this phase.**
+- Names: `Float.Model.UnpackedFloat.floorInt`/`ceilInt`/`roundInt` and `floorToIntegral`/
+  `ceilToIntegral`/`roundToIntegral` (model level); `NumLean.Float.exactFloor`/`exactCeil`/
+  `exactRound` (and `Float32`); `ROps.floorInt`, `ROps.cellIndex`, `ROps.minSubnormal`;
+  `NumLean.realRound` (halves away from zero) for the `ℝ` instance and the law `toReal_round`.
+- `cellIndex : R → (n : ℕ) → Fin (n + 1)`, law `cellIndex_eq`
+  (`↑↑(cellIndex x n) = max 0 (min ⌊toReal x⌋ n)`; NaN and `-∞` give `0`, `+∞` gives `n`).
+- `LawfulRoundingROps` laws (`Interfaces/Rounding/ROps.lean`): `isFinite_add/sub/mul`,
+  `add/sub/mul/div_error_le` (the `IsRoundingModel` fields), `isFinite_sqrt`, `sqrt_error_le`,
+  exact `toReal_zero`, `zero_add_exact`, `neg`, `abs`, `max`, `min`, `≤`, `<`; the rounding family
+  `floor_exact`/`ceil_exact`/`round_exact` with `isFinite_*`, `floorInt_exact`, `cellIndex_exact`,
+  `cellIndex_of_isNaN`; `ofScientific_error_le`, `isFinite_pi`, `pi_error_le`; and
+  `sub_floor_exact : isFinite x → 0 ≤ toReal x → toReal (x - floor x) = toReal x - ⌊toReal x⌋`. The
+  hypothesis `0 ≤ toReal x` is needed: for `x = -2⁻⁶⁰`, `floor x = -1` and `x - floor x = 1 - 2⁻⁶⁰`
+  rounds to `1`.
+- `LawfulRoundingRCOps` (`Interfaces/Rounding/RCOps.lean`): exact component laws for `0`, `make`,
+  `+`, `-`, negation and `star` (`re_add`, …, `im_star`), and multiplication **as bounds only**
+  (`re_mul_error_le`, `im_mul_error_le` with `γ₂ (|ac| + |bd|) + 2 (1 + u) η`, plus the finiteness
+  laws), because by rule 1 an exact formula would fix the evaluation order without FMA; the bounds
+  hold with or without FMA.
+- Compiled path of `floor`/`ceil`/`round`: for both `Float` and `Float32` the logical body is the
+  exact model function and the compiled code is C `floor`/`ceil`/`round` (`floorf`/…) through a
+  trusted `implemented_by`. A proved `@[csimp]` bit-manipulation path was measured for both formats
+  and rejected by rule 7 (1.05–1.9× slower, see the benchmark); no `csimp` proof exists.
+  `Tests/ExactFloor.lean` pins the logical bodies to the C bits and compares the compiled path with
+  the model. `floorInt` and `cellIndex` have no trusted code besides the fast path of `cellIndex`
+  (proved, `toNat_toUInt64_eq_floor`).
+
 ### Phase 3 benchmark: `floor`/`ceil`/`round` (rule 7)
 
 `Benchmarks/FloorBenchmark.lean` (`lake exe floorBenchmark [n] [runs] [order]`; runner
@@ -564,6 +601,14 @@ Exit criterion: builds, no `sorry`/axioms; each result has a `Float` example wit
   `LeanFE/Element/Theory/Classical/Specialization.lean`, `LeanFETests/Regression/BoundaryExtension.lean`,
   `LeanFETests/Regression/RelativeExactness.lean`. NumLeanAD: none. LeanFMM
   (`FastMultipoleMethod`): none.
+- Phase 3 migration table, old → new (downstream, do not edit them):
+  - `ROps.floor/ceil/round : R → Int` became `R → R`; use `ROps.floorInt x` for `⌊x⌋ : ℤ`
+    (`ROps.floorInt (ROps.ceil x)` for `⌈x⌉`) and `ROps.cellIndex x n` for clamped indices;
+  - `LawfulROps.floor_eq_toReal`/`ceil_eq_toReal`/`round_eq_toReal` → `toReal_floor`/`toReal_ceil`/
+    `toReal_round`; `floor_toReal_le` → `toReal_floor_le`; `toReal_lt_floor_add_one` →
+    `toReal_lt_toReal_floor_add_one`;
+  - `ROps.round` at `ℝ` now rounds halves away from zero (`realRound`), not up as Mathlib's `round`;
+  - downstream `ROps` instances must add `floorInt`, `cellIndex` and `minSubnormal`.
 - Further downstream findings (do not edit them): LeanFMM (`FMMImplTests/Laplace3DAccuracy.lean` uses
   `Float.floor … toInt64`), SciLeanReborn, LeanFEM, LeanAMR uses of `floor`/`ceil`/`round`;
   NumLeanManual chapter outline.

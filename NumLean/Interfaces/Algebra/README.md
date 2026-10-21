@@ -149,6 +149,19 @@ norm of the inputs it was computed from). Never test `x == 0`, and never use a b
 `|x| ≤ machinePrec`, which is wrong whenever the data are not of size one. At `ℝ` the threshold is
 `0`, so the specifications stay exact.
 
+## Rounding family, `floorInt`, `cellIndex`, `minSubnormal`
+
+Next to `machinePrec`, `ROps` carries `minSubnormal : R` (the smallest positive subnormal, `0` at
+`ℝ`, which has none). `floor`, `ceil` and `round` are `R → R`, as in C and NumPy: exact on finite
+values (`toReal (floor x) = ⌊toReal x⌋`, signed zeros kept on floats), NaN and `±∞` pass through,
+`round` takes halves away from zero (`realRound`; Mathlib's `round` takes them up). Code off the hot
+path that needs an integer uses `floorInt : R → Int` (exact, `0` on NaN and `±∞`; `floorInt (ceil x)`
+is `⌈x⌉`). Interpolation uses `cellIndex x n : Fin (n + 1)`, the clamped `⌊x⌋` in `[0, n]` (NaN and
+`-∞` give `0`, `+∞` gives `n`). The exact laws are `LawfulROps.toReal_floor`, `toReal_ceil`,
+`toReal_round`, `floorInt_eq`, `cellIndex_eq`, `toReal_minSubnormal`. The rounding *error* laws
+(`unitRoundoff`, `underflowBound`, `x - floor x`, `ElementaryFnAccuracy`, complex multiplication)
+live in `NumLean/Interfaces/Rounding/`.
+
 ## Vector spaces
 
 ### What generic vector-space code takes
