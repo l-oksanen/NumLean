@@ -1,0 +1,266 @@
+# Rounding: finite-precision guarantees in NumLean, out of the box (2026-10-21)
+
+Owner decisions of 2026-10-20/21 (Tomáš). This note is the brief for every step; read it fully
+before touching code, together with `NumLean/Interfaces/README.md` and the design rules of
+`ai/notes/storage_plan.md`, `ai/notes/hierarchy_cleanup_plan.md` and
+`ai/notes/vector_space_ops_plan.md`, which still hold except where this note says otherwise.
+Never `lake update`, never `lake clean`, never build Mathlib (it is cached).
+
+**Starts after the storage plan is merged** (merged 2026-10-21 as `9d3345a`) (kernel bodies on `Buffer`/`Tensor` are the target
+of Phase 4).
+
+## Why
+
+People ask what NumLean guarantees in finite precision. The answer this plan builds: a-priori
+rounding-error bounds, stated on the native `Float`/`Float32` that NumLean runs, at zero run-time
+cost. Every bound has the form `|computed - exact| ≤ C(data, n) u + C'(data, n) η` with explicit
+constants, so running the same program in higher precision provably converges to the exact
+(`ℝ`) answer; the `ℝ` instance (`u = η = 0`) is that limit.
+
+All mathematics already exists and is proved (no `sorry`, standard axioms only) in the
+standalone prototype `~/Documents/LeanRounding` at commit `1d7c43f` (toolchain v4.34.1, Mathlib
+as NumLean). This plan **ports** it into NumLean; it does not redesign the mathematics. Keep the
+proofs; adapt names, namespaces (`NumLean`), and the interfaces (`ElemOps` → `ROps`/`RCOps`).
+Prototype map (source → target) is in each phase.
+
+## Design rules (fixed)
+
+1. **Which Float facts are allowed** (revised 2026-10-21; supersedes "NumLean proves nothing about
+   floating-point arithmetic"): a fact about `Float`, `Float32`, `Complex64`, `Complex32` or their
+   tensors is allowed iff it holds for every IEEE-conforming evaluation, whatever the order and
+   with or without FMA. Allowed: rounding-error bounds against `toReal` that hold for any
+   summation tree; exactness of `neg`, `abs`, `max`/`min`, comparisons, `floor`/`ceil`/`round`,
+   `0 + a`; NaN/finiteness protection. Not allowed: algebraic identities that pin the evaluation
+   (associativity, distributivity, `axpy a x y = a * x + y`, `Lawful*` arithmetic instances,
+   `rfl` spec lemmas). Exact algebra stays at `ℝ`/`ℂ`.
+2. **A-priori bounds only.** Nothing in this plan changes run-time behaviour or adds run-time
+   work, except the `floor`/`ceil`/`round` refactor (Phase 3), which must be at least as fast as
+   today (benchmark, rule 7).
+3. **The standard model is an interface**, in `NumLean/Interfaces/Rounding/`, as laws on the
+   existing operation classes (`Lawful*` naming, `NumLean/Interfaces/README.md`):
+   * `ToReal R` (data class, decided 2026-10-21): `toReal : R → ℝ`, the exact real number a
+     value represents (`0` for NaN and ±∞). Noncomputable, so it cannot be a field of `ROps` (the `Float` instance
+     would become noncomputable). **It is a parameter, not a parent**: law classes take
+     `[ToReal R]` (Mathlib's mixin pattern) and do not `extends` it, because both the exact laws
+     and the rounding laws use the same `toReal` and `ℝ` has both; with `extends`, `ℝ` would get
+     two `ToReal` paths (a diamond). Phase 2 also moves the exact hierarchy onto it.
+   * `LawfulRoundingROps R [ROps R] [ToReal R] : Prop` — laws only;
+     `unitRoundoff R := toReal machinePrec / 2`, `underflowBound R := toReal minSubnormal / 2`
+     (`minSubnormal : R` a new computable `ROps` constant, NumPy `finfo.smallest_subnormal`, `0` at
+     `ℝ`), finiteness is `ROps.isFinite x = true`;
+     `|fl(a ∘ b) - a ∘ b| ≤ u |a ∘ b|` for `+ -` (no `η`), `+ η` for `* /`; `sqrt` (`u √x + η`);
+     exact `neg`, `abs`, `max`, `min`, `≤`, `<`, `floor`, `ceil`, `round`, `0 + a`, `toReal 0 = 0`;
+     literals (`OfScientific`) correctly rounded; `pi` within `u π`; non-finite values propagate
+     through `+ - *`; `toReal machinePrec = 2u`; `IsFinite x ↔ isFinite x = true`.
+     (Prototype: `RoundingModel` + `RoundingModelZero` + `RoundingModelBasic`.)
+   * `LawfulRoundingRCOps K` — complex scalars through their real and imaginary parts.
+   * `RoundingElemBudget R` (tier 3, an **assumption**, no instance for `Float`/`Float32`):
+     each transcendental `f` of `ROps` (exp, exp2, log, log2, log10, pow, sin, cos, tan, asin,
+     acos, atan, atan2, sinh, cosh, tanh, asinh, acosh, atanh, cbrt) is within
+     `budget f · u · |f x| + η` of the Mathlib function (a `k`-ulp libm gives `budget = 2k`).
+     Core makes these opaque libm calls, so theorems take `[RoundingElemBudget Float]` as a
+     hypothesis. `ℝ` is an instance with budget `0`.
+   * `LawfulRoundingTensorRingOps` (Phase 4) — the kernel bounds as laws.
+4. **`floor`, `ceil`, `round : R → R`** (decided 2026-10-21; today they are `R → Int`): NumPy/C
+   semantics, exact for every finite value (`toReal (floor x) = ⌊toReal x⌋`), NaN/±∞ pass through;
+   at `ℝ` they are `⌊x⌋`, `⌈x⌉`, round-half-away-from-zero, as reals. Interpolation gets a clamped
+   index operation `cellIndex (s : R) (n : Nat) : Fin (n+1)`-style (exact name/shape decided in
+   Phase 3; law `= clamp ⌊s⌋ 0 n`, NaN → 0), and an exact `floorInt : R → Int` may exist off the hot
+   path. This also fixes `Float32` floor saturating at `±2³¹` (`toInt32`).
+5. **Order-independence is what makes the native kernels covered.** Every summation bound holds
+   for any summation tree (any binary tree with `n` leaves has depth `≤ n - 1`), so the bounds
+   proved for the Lean bodies also hold for the blocked/vectorized C kernels, provided the C code
+   has no FMA contraction: keep `-ffp-contract=off` on every C file and add a comment saying the
+   rounding theorems depend on it.
+6. **Trust statement** (README): proofs are about Lean core's logical model `Float.Model`; the
+   compiled code calls the C operators, which Lean already trusts to match the model. The tier-3
+   functions are assumptions. Nothing else is trusted; no axioms.
+7. **Benchmarks** (as in the storage plan): any change on a run-time path (only `floor`/`ceil`/
+   `round` here) needs paired before/after numbers recorded in this note. Accumulate in `Int64` or
+   `Float` in benchmark loops: Lean's small `Int` is only 32-bit, and a bignum accumulator
+   dominated the first prototype measurements.
+
+## Names (audit of 2026-10-21; confirmed by Tomáš the same day)
+
+Prototype names were chosen for a standalone library; in NumLean they must follow the three-layer
+convention of `Interfaces/Algebra/README.md` (`*Ops` / `LawfulData*Ops` / `Lawful*Ops`), avoid
+generic names at the `NumLean` level, and reuse what `ROps` already has.
+
+**Interfaces** (`NumLean/Interfaces/Rounding/`)
+
+| prototype | NumLean | why |
+|---|---|---|
+| `RoundingModel` + `RoundingModelZero` + `RoundingModelBasic` | `ToReal R` (data: `toReal`) + `LawfulRoundingROps R [ROps R] [ToReal R] : Prop` | `toReal` is noncomputable, so not in `ROps`; a parameter, not a parent, so the exact laws and the rounding laws share one `toReal` without a diamond |
+| field `toReal` | `toReal`, from the class `ToReal R` (decided 2026-10-21) | Lean's `ToString`/`toString` pattern and Mathlib's `ENNReal.toReal`/`EReal.toReal` (which also send non-finite values to `0`); replaces today's `ROps.toReal`, so its 41 uses keep reading the same |
+| field `IsFinite` | none: `ROps.isFinite x = true` | `ROps` already has `isFinite : R → Bool`; drops `Decide.lean` |
+| field `u` | none: `unitRoundoff R := toReal machinePrec / 2` (a definition) | `ROps.machinePrec` is the machine epsilon already; no second constant |
+| field `η` | none: **new computable `ROps` constant `minSubnormal : R`** (NumPy `finfo.smallest_subnormal`; `0` for `ℝ`), `underflowBound R := toReal minSubnormal / 2` | computable constants belong in `ROps`, like `machinePrec`; useful to users too |
+| `RoundingModelElem`, `budget`, `UnaryFn`/`BinaryFn` | `ElementaryFnAccuracy R`, `ulpBudget`, `ElementaryFn` / `ElementaryFn₂` | "elementary functions" is the libm/IEEE term; says it is about accuracy; no `Lawful` prefix because it is an assumption with no `Float` instance |
+| `ElemOps` | none: `ROps` | the mirror disappears |
+| `Cx`, `toC`, `IsFin` | `RCOps K` with `re`/`im`; `toComplex`; `isFinite (re z) ∧ isFinite (im z)` | reuse `RCOps` |
+| — | `LawfulRoundingRCOps K`, `LawfulRoundingTensorRingOps` | Prop-only: `toComplex z` is defined from `toReal` of `re`/`im` |
+
+**Law and theorem names**: `*_error_le` for every `|computed - exact| ≤ bound` statement
+(`add_error_le`, `tensorDot_error_le`, `tensorGemv_error_le`, `logSumExp_error_le`), `*_backward`
+for backward forms (`tensorDot_backward`), `*_exact` for exactness (`floor_exact`, `neg_exact`,
+`zero_add_exact`), `lt_iff_toReal_lt` (mirrors `LawfulROps.lt_iff_toReal_lt`),
+`toReal_add_eq_mul_one_add` for the `(1 + δ)` forms. Drop the prototype's `_err`, `_spec`,
+`_core`, `_rel` suffixes: `_rel` versions become the main ones, the uniform-`ε` versions get the
+suffix `_of_huge_spread` (or are dropped).
+
+**Toolkit** (`NumLean/Mathlib/Rounding/`, namespace `NumLean.Rounding`)
+
+| prototype | NumLean | why |
+|---|---|---|
+| `gamma` | `Rounding.gamma` (notation `γ[n]` optional) | `gamma` alone clashes with the Gamma function |
+| `SumTree`, `eval`, `sumBy`, `depth`, `size` | `Rounding.SumTree`, `eval`, `sumLeaves`, `depth`, `numLeaves` | `sumBy` is vague |
+| `leftComb`, `halving` | `SumTree.sequential`, `SumTree.pairwise` | name the summation order |
+| `approx_err`, `add_approx`, `mul_approx`, `affine_approx` | `SumTree.eval_error_le_of_approx`, `add_error_le_of_approx`, `mul_error_le_of_approx`, `affine_error_le_of_approx` | consistent `_error_le` |
+| `backward_of_forward` | `exists_backward_of_forward` | it is an existence statement |
+| `exp_perturb`, `exp_perturb_rel` | `exp_sub_exp_le_of_perturb`, `exp_sub_exp_le_mul_of_perturb` | say what is bounded |
+
+**IEEE internals** (`NumLean/Data/Scalars/IEEE/`): extend core's namespaces so they can be
+upstreamed: `UnpackedFloat.toReal` (prototype `val`), `UnpackedFloat.IsCanonical spec`
+(`Canonical`), `ExtendedMantissa.Approximates em w` (`EMValid`), `UnpackedFloat.FitsExponentRange`
+(`NoOverflow`), `UnpackedFloat.Sign.toReal` (`signVal`); `IsNum` is dropped for core's
+`isFinite = true`; `sgnInt` is dropped for `Sign.apply`; `finish`, `stage2`, `float_pow10`,
+`pow10_bound`, `eta_aux`, `two63` become `private`. Theorems in core style:
+`roundWithAccuracy_isCanonical`, `abs_toReal_roundWithAccuracy_sub_le`, `toReal_add_error_le`, ….
+
+**Error constants of algorithms**: no free-floating `thetaExp`, `dExp`, `epsShift`, `thetaShift`,
+`thetaShiftRel`, `rhoShift`, `dotUnderflow`; put them in the algorithm's namespace with what they
+measure: `LogSumExp.termError`, `LogSumExp.sumRelError`, `LogSumExp.shiftPerturbation`,
+`tensorDot.underflowError` (or inline the expression in the statement when it is short).
+
+**Algorithms and helpers**: `lseShift`/`softmaxShift` → `logSumExp`/`softmax` (the stable ones are
+the default); `lse`/`softmax` (naive) → `logSumExpNaive`/`softmaxNaive` in examples only;
+`vmax` → the tensor max reduction NumLean provides (add one if missing); `rvec`/`rmat` → the
+existing transfer (`euclideanEquiv`, `matrixEquiv`) composed with `toReal`; `sciVal` →
+`scientificValue`; `floorU`/`ceilU`/`roundU` → the model bodies of `ROps.floor`/`ceil`/`round`;
+`floorInt`/`ceilInt`/`roundInt` keep their names; `cellIndex` for the interpolation index.
+
+## Phase 1: Error-analysis toolkit and the `Float.Model` proofs
+
+- Pure `ℝ` toolkit (no NumLean types) under `NumLean/Mathlib/Rounding/`:
+  `Gamma` (γₙ, `gamma_succ`, `gamma_add_two`, `gamma_add_le`), `SumTree` (`eval_err`),
+  `SumOrders` (left-to-right, pairwise), `Approx` (`add_approx`, `mul_approx`, `approx_err`), the
+  real lemmas from `Matrix.lean` (`backward_of_forward`, `euclid_norm_le_of_abs_le`),
+  `Complex.lean` (`cnorm_le`, `abs_add_abs_le_cnorm`), `BLAS.lean` (`sqrt_perturb`,
+  `abs_sqrt_sub_sqrt_*`), `Softmax*.lean` (`abs_log_sub_log_le`, `exp_perturb`,
+  `exp_perturb_rel`, `log_sum_exp_shift`).
+  These are stated over an abstract rounding model; put the abstract model class
+  (`RoundingModel`-like, on `Add Sub Mul Div` only) here too if the toolkit needs it, or state the
+  toolkit directly against `LawfulRoundingROps` in Phase 3 — the planner decides, but the toolkit
+  must not depend on `Tensor`.
+- `Float.Model` proofs under `NumLean/Data/Scalars/IEEE/` (prototype `LeanRounding/IEEE/*`,
+  generic in `Format`, so they serve `Float` and `Float32`): `Mantissa` (round/sticky validity,
+  round-to-nearest-even ≤ ½), `Round` (`roundWithAccuracy` canonical and within ½ ulp, exact case,
+  `half_ulp_le*`), `Pack` (unpack canonical, pack/unpack round trip, overflow → ∞,
+  `noOverflow_of_unpack`, `unpack_pack_resign`), `Ops` (add/sub/mul/div/neg, `round`/`normalize`),
+  `Compare`, `Sqrt`, `OfScientific` (+ `round_exact`, `ofNat_exact`, `mul/div_finite_err`).
+  **Dedupe with the storage plan's Phase 1 bit lemmas** (`Data/Scalars/Float64/Bits.lean`,
+  `Float.ofBits (Float.toBits x) = x`): use one set of pack/unpack lemmas.
+
+Exit criterion: everything builds inside the `NumLean` library without `sorry` or axioms; no
+existing API changed.
+
+## Phase 2: `ToReal` replaces the `LawfulData*` layer of the real/complex scalars (closes N21)
+
+Workflow-step-build: changed
+
+Today the exact hierarchy stores noncomputable data in `LawfulData*` classes: `requiv : R ≃ ℝ`
+in `LawfulDataRNorm E` (one copy per normed type `E`), `reHom`, `imHom`, `decEq` in
+`LawfulDataRCOps K`, and `LawfulRCOpsOver R K` only exists to say two copies of `requiv` agree.
+All of it is determined by one map on the real scalar.
+
+- Add `ToReal R` (`NumLean/Interfaces/ToReal.lean` or next to `ROps`): `toReal : R → ℝ`.
+- Exact laws take `[ToReal R]` as a parameter: "exact model" = `toReal` is a bijective
+  field/order homomorphism (law `toReal_bijective` plus the existing laws with `toReal` in
+  place of `requiv`). `requiv` becomes a definition (`Equiv.ofBijective`), `ROps.toReal` becomes
+  the class field `toReal` (call sites keep reading `toReal`).
+- Complex scalars: `reHom z = toReal (re z)`, `imHom z = toReal (im z)` become definitions
+  (`toComplex z : ℂ`); `decEq` becomes `Classical.decEq` inside proofs; `LawfulRCOpsOver` is
+  deleted. Normed types `E` use the `ToReal R` of their scalar instead of their own `requiv`.
+- Where a `LawfulData*` class becomes empty, delete it; keep the `Lawful*` (Prop) classes. Update
+  `NumLean/Interfaces/Algebra/README.md` (three layers → operations, `ToReal`, laws).
+- About 17 files mention `LawfulDataROps`/`LawfulDataRCOps`/`LawfulDataRNorm`; tensor instances
+  (`ℝ^[I]`, `ℂ^[I]` `InnerProductSpace`, …) and the transfer lemmas (`euclideanEquiv`,
+  `matrixEquiv`) must keep working.
+
+Exit criterion: library, tests and benchmarks build; no `LawfulData*` class carries `requiv`,
+`reHom`, `imHom` or `decEq`; `LawfulRCOpsOver` is gone; the Mathlib instances on `ℝ^[I]`/`ℂ^[I]`
+are unchanged in statement; downstream breakage listed for Phase 6.
+
+## Phase 3: Rounding interfaces, `floor` refactor, scalar instances
+
+Workflow-step-build: changed
+
+- Classes of rule 3 (scalar part) in `NumLean/Interfaces/Rounding/` (`ROps.lean`, `Elem.lean`,
+  `RCOps.lean`).
+- `ROps.floor`/`ceil`/`round : R → R` (rule 4) in `Interfaces/Algebra/RCLike/Basic.lean`; update
+  `LawfulROps.floor_eq_toReal` (→ `toReal (floor x) = ⌊toReal x⌋`) and the lemmas using it
+  (`floor_toReal_le`, …), `Tests/ScalarRoundingEval.lean`, and every caller. Add the clamped
+  index operation and its law, and `floorInt` if wanted.
+  Implementation for `Float`/`Float32`: the logical body is the exact model function (prototype
+  `LeanRounding/Round.lean` `floorU`/`ceilU`/`roundU`, adapted to return a float); the compiled
+  path is a branch-free bit manipulation on `toBits` (prototype `LeanRounding/FloorImpl.lean`,
+  `floorBitsBF`: same speed as today's `(Float.floor x).toInt64.toInt` within 0.4 ns, see
+  `Bench/Floor2.lean`), proved equal to the body — or C `floor` via `implemented_by` if the proof
+  is out of reach, documented as trusted (IEEE floor is exact). Rule 7 benchmark.
+- Instances: `ℝ` (everything exact, `toReal = id`), `Float`, `Float32` (from Phase 1;
+  prototype `LeanRounding/Float.lean`, `FloatBasic.lean`, `Decide.lean`, `Round.lean`),
+  `Complex64`, `Complex32` (componentwise; prototype `Complex.lean` `Cx` = NumLean's formulas).
+  Decidable `IsFinite` instances. Exact fractional part: `toReal (x - floor x) =
+  toReal x - ⌊toReal x⌋` for finite `x` (new, small; needed by interpolation).
+
+Exit criterion: library, tests and benchmarks build; laws proved for all five scalar types;
+`floor` benchmark recorded; no `sorry`/axioms.
+
+## Phase 4: Kernel bounds (`LawfulRoundingTensorRingOps`)
+
+- Law class: componentwise bounds for the `TensorRingOps` kernels, as in the prototype
+  `LeanRounding/BLAS.lean` (with `RoundingModelZero`): `tensorSum` `γₙ₋₁ Σ|xᵢ|`; `tensorDot`
+  `γₙ Σ|xᵢyᵢ| + (1+γₙ₋₁) n η` (complex: `√2 γₙ₊₁ Σ|xᵢ||yᵢ| + …`, prototype `Cx.cdot_err`);
+  `tensorScal`/`tensorMul` `u|·| + η`; `tensorAxpy` `γ₂(|ax| + |y|) + (1+u)η`;
+  `tensorGemv`/`tensorGemm` `γₙ₊₂(|α| Σ|A x| + |β y|) + …`; `tensorGer` `γ₃(…)`; `rnorm`
+  `(2γₙ + u(1+2γₙ))‖x‖ + …`. `ℝ` instance: exact (`u = η = 0`).
+- Proofs for the `Float`, `Float32`, `Complex64`, `Complex32` instances from the Lean reference
+  bodies (`for_all i in 0...shape do acc := acc + …`): one lemma per loop shape that the
+  `for_all` loop equals a left fold over the row-major index list, then the prototype's
+  `loopSum_err` applies. Reuse `NumLean/Interfaces/Fold` lemmas where they fit.
+  Kernels whose Lean body is not a plain accumulation (e.g. scatter-add, order-dependent): state
+  only what holds for every order, or leave out with a note.
+- Rule 5: `-ffp-contract=off` comment in the C files; README sentence.
+
+Exit criterion: law instances for every scalar storage, no `sorry`/axioms; a test file instantiates
+the `Float` bounds with concrete constants (prototype `Float.gemv_err`).
+
+## Phase 5: Derived results
+
+- Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
+  entrywise, sup-norm and `EuclideanSpace` forms of matrix–vector and matrix–matrix products,
+  backward forms `fl(x·y) = (x+Δx)·y + e`, `fl(Ax) = (A+ΔA)x + e` (prototype `Matrix.lean`).
+- Complex multiply `√2 γ₂` (prototype `Cx.mul_err`).
+- `logsumexp`/`softmax`: naive and max-shifted, both bound versions (uniform `ε` and spread `A`),
+  from `RoundingElemBudget` (prototype `Softmax.lean`, `SoftmaxShift.lean`). If NumLean has (or
+  should have) `logsumexp`/`softmax` operations, prove the bounds for them; otherwise keep them as
+  documented example algorithms under `NumLean/Rounding/`.
+- Interpolation: the clamped cell index and the exact fractional part give the 1-D linear
+  interpolation bound (continuity across nodes: a cell flip near a node costs only `L·|ŝ - s|`).
+
+Exit criterion: builds, no `sorry`/axioms; each result has a `Float` example with constants.
+
+## Phase 6: Documentation, audit, downstream notes
+
+- `NumLean/Interfaces/README.md`: "Finite-precision guarantees" section — rule 1, the three tiers,
+  the trust statement (rule 6), `-ffp-contract=off` (rule 5), how to use a bound (check
+  `isFinite` at run time to discharge the finiteness hypothesis), what the bounds mean
+  (consistency in precision; worst-case, typically `~√n` pessimistic for sums).
+- Audit: no axioms beyond the standard three, no `sorry`, no `native_decide`.
+- Downstream findings (do not edit them): the `ToReal` change of Phase 2 (SciLeanReborn,
+  LeanFEM, LeanFMM, NumLeanAD uses of `LawfulData*`, `requiv`, `toReal`); LeanFMM (`FMMImplTests/Laplace3DAccuracy.lean` uses
+  `Float.floor … toInt64`), SciLeanReborn, LeanFEM, LeanAMR uses of `floor`/`ceil`/`round`;
+  NumLeanManual chapter outline.
+- Upstream candidates: core lemmas that `Float.Model` ops round correctly (the `IEEE/` proofs),
+  a provable `Float.floor`.
+- Retire the prototype: LeanRounding README points to NumLean.
