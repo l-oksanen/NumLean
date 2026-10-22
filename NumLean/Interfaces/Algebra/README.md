@@ -46,9 +46,11 @@ it is noncomputable, so it must stay out of the operations; the exact laws here 
 laws of Phase 3 share the same map; and a single `ToReal ℝ` path gives no diamond at `ℝ`.
 
 The exact model is "`toReal` is a bijective field/order homomorphism": `LawfulROps.toReal_bijective`
-together with `toReal_zero/one/add/mul` and `le_iff_toReal_le`. `LawfulROps.requiv R : R ≃ ℝ` is a
+together with `toReal_zero/add/mul` (`toReal_one` and the order laws are derived; for `LawfulRCOps`
+the order is `le_iff_re_im`). `LawfulROps.requiv R : R ≃ ℝ` is a
 definition (`toFun := toReal`, `invFun := ToReal.ofReal`), and `ToReal.ofReal` is its inverse
-(`Function.invFun toReal`). For complex scalars `RCOps.toComplex z` is built from
+(`ToReal.ofReal` is a field of `ToReal`; `Function.invFun` builds it for the float types, and at `ℝ` it
+is the identity). For complex scalars `RCOps.toComplex z` is built from
 `toReal (RCOps.re z)` and `toReal (RCOps.im z)`. No mathlib data class is a parent of anything
 here: a parent would be a global instance tried on every search for that class. The norm laws
 (`rnorm_add_le`, `rnorm_neg`, `rnorm_mul`, completeness, …) are stated in the `Lawful*Ops` classes
@@ -58,8 +60,8 @@ on `toReal (rnorm x)`, and mathlib's `Norm`, `MetricSpace` and
 so the bridges reproduce `ℝ`'s instances definitionally). The norm and metric are only reachable as
 projections of the bridged structures; there is no separate `Norm` or `MetricSpace` bridge.
 
-`inferRCLike ℝ` agrees with Mathlib's `RCLike ℝ` only propositionally (`ofReal` on `ℝ` is
-`Function.invFun`), so `InnerProductSpace ℝ (ℝ^[I])` comes from `instInnerProductSpaceRCLike`.
+`inferRCLike ℝ` is Mathlib's `RCLike ℝ` (`ToReal.ofReal` on `ℝ` is the identity, so this holds by
+`with_reducible_and_instances rfl`).
 
 ### `Lawful*Ops`
 
@@ -141,7 +143,8 @@ state and prove the same contract when appropriate.
 
 Every `RCOps R K` carries `machinePrec : R`, the machine precision of the real scalar of `K`
 (`Float`: `2⁻⁵²`, `Float32`: `2⁻²³`, complex scalars inherit it from their real part; at `ℝ`
-and every `RCLike`-derived instance it is `0`). Its law is `0 ≤ toReal machinePrec`.
+and every `RCLike`-derived instance it is `0`). Its laws are `LawfulROps.toReal_machinePrec` (`0` at
+exact models) and `LawfulRoundingROps.unitRoundoff_nonneg` (rounding models).
 
 To decide whether a quantity is zero in code generic in the scalar, compare with
 `machinePrec * scale`, where `scale` is the natural magnitude of the quantity (for example the
