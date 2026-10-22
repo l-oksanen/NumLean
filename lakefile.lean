@@ -86,6 +86,11 @@ lean_exe forAllBenchmark where
   root := `Benchmarks.ForAllBenchmark
   supportInterpreter := true
 
+lean_exe ndArrayPushBenchmark where
+  root := `Benchmarks.NDArrayPushBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 @[test_driver]
 lean_exe tests where
   root := `Tests

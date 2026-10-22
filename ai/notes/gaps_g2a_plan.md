@@ -66,6 +66,64 @@ except in the leading axis (`Tensor.Shape.leading`, `withLeading`, `SameExceptLe
 the Batteries regression module builds; the `NDArray.push` bench is flat in the size; the removed
 names table is complete (empty is fine).
 
+### Phase 1 bench: `NDArray.push`
+
+`Benchmarks/NDArrayPushBenchmark.lean` (`lean_exe ndArrayPushBenchmark`) builds an array of `N`
+elements by `N` pushes from an empty one (storage growth included), `10⁷ / N` builds per row, best of
+8 trials; the three methods are timed one after the other with the order rotating per trial, in one
+process. Reference rows: `ArrayType.push` on `Buffer Float` and `FloatArray.push`. The result of each
+build (size, last element) is consumed. The timed unit is a `@[noinline]` `IO` function, since a pure
+`let g := work ...` between two `IO.monoNanosNow` calls is moved out of the timed region by the
+compiler (the first version printed 4·10⁻⁶ ns per push).
+
+Machine state (2026-10-22): i7-1280P, `LD_LIBRARY_PATH=.lake/build/lib taskset -c 11`, gated on
+load1 < 6 (5.38 at the start, 4.95–4.65 during and after) and CPUs 10/11 under 5% busy over 3 s;
+10.7 s wall, 10.6 s user; no suspend.
+
+| N | NDArray ns/push | `Buffer Float` ns/push | `FloatArray` ns/push | NDArray/Buffer |
+|---|---|---|---|---|
+| 10³ | 10.6 | 7.1 | 7.0 | 1.50 |
+| 10⁴ | 10.7 | 6.7 | 6.6 | 1.60 |
+| 10⁵ | 10.3 | 6.8 | 6.6 | 1.51 |
+| 10⁶ | 10.4 | 6.9 | 6.7 | 1.51 |
+| 10⁷ | 11.1 | 7.5 | 7.4 | 1.47 |
+
+`NDArray.append` of two 10⁶-element arrays (first one shared, so its storage is copied once): 1.1 ns
+per result element.
+
+Result: ns/push is flat in `N` (10.3–11.1; the growth of the storage is amortised, nothing is
+proportional to `N`). The ratio to `Buffer` is 1.5, not 1.3: a constant extra of about 3.5 ns per
+push, which is the work of the structure around the storage (exclusivity checks and field loads of
+the `NDArray` and of its rank-1 shape, the `n + 1` of the shape). Three versions were measured: the first
+`push` (`h(xs.shape.numel + 1)`) called `HTuple.numel` and allocated a shape per push, 19–26 ns (3.2–4.2×);
+matching `rank`/`shape` in two branches allocated the structure per push, 15–16 ns (2.3–3.0×);
+the present `push` (`pushShape`, one `match` on the shape, one constructor site) reuses the structure
+and the shape cell, 10–11 ns (1.5×).
+
+C check of `.lake/build/ir/Benchmarks/NDArrayPushBenchmark.c`, the `buildNDArray` loop: the payload
+reaches `Bytes.pushZeros` exclusive (the only `lean_inc` of `data` is in the branch where the `NDArray`
+itself is shared; in the loop the structure is `lean_is_exclusive` and is reused with `lean_ctor_set`);
+the in-place `lean_sarray_set_size` shrink and the `pushZeros` growth (`2 * s + k` capacity) are the
+same code as in the `Buffer` row, there is no copy of the `ByteArray` per push except that growth,
+and there is no `lean_box_float` and no `lean_apply_*` in the loop (the `Float` goes to
+`__builtin_memcpy` as a `double`). `NDArray.append` (`appendIfSame`): when the first array is
+exclusive its data is not `lean_inc`ed and `lean_byte_array_copy_slice` writes into it after the
+capacity growth; the shapes are only read.
+
+**The 1.3 target was not met.** The ratio stays at 1.47–1.60; the exit criterion asks for a flat
+`push`, which holds (10.3–11.1 ns at every N), and the remaining constant is accepted. A last attempt
+to remove it measured where it sits. Two temporary rows, in the same process and alternated with the
+others, ran a plain structure `{rank, shape, data : Buffer Float}` (not kept in the bench): replacing
+only `data` per push (`W0`) took 1.10–1.28× the `Buffer` row, so the structure, its exclusivity
+check and its field stores cost about 1 ns; additionally replacing the rank-1 shape with
+`NDArray.pushShape` (`W1`) took 1.48–1.64×, the same as `NDArray.push`. The remaining ~2.4 ns is the
+shape update: in the C (the loop of `buildNDArray`) one `lean_obj_tag` test, one `lean_is_exclusive`
+test, the load of the old size, the checked `lean_nat_add` and the store, per push. `size_data` is a
+proof and `rank` a boxed constant, so neither costs a load or a store beyond the field write. The shape
+size cannot be derived from the storage size without dividing by `nX` (not valid for `nX = 0`), and
+not updating the shape would not be `push`. So nothing more is gained without changing the layout of
+`NDArray`.
+
 ### Removed names
 
 | Old | New | Note |

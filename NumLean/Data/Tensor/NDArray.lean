@@ -58,18 +58,30 @@ def emptyWithCapacity (c : Nat) : NDArray X :=
 
 instance : Inhabited (NDArray X) := ⟨emptyWithCapacity 0⟩
 
+/-- The shape `h(s.numel + 1)` of an array of shape `s` after a push. A rank-1 shape is updated in
+place (without walking the shape), which keeps the compiled `push` loop free of allocations. -/
+@[inline]
+def pushShape : {r : Rank} → Shape r → Shape hp(•)
+  | _, .leaf n => .leaf (n + 1)
+  | _, s => .leaf (s.numel + 1)
+
+theorem pushShape_eq {r : Rank} (s : Shape r) : pushShape s = h(s.numel + 1) := by
+  cases s <;> rfl
+
 /-- Add one element at the end. On a rank-1 array this is the push of the storage; any other
 array is first read as its flattened rank-1 storage (like NumPy's `append` without an axis), so
 `push` is total and needs no proof in a build loop. The result has rank 1 and shape
 `h(xs.shape.numel + 1)`. -/
 @[inline]
 def push (xs : NDArray X) (x : X) : NDArray X :=
-  { rank := hp(•)
-    shape := h(xs.shape.numel + 1)
-    data := HasFlatRepr.push xs.data x
-    size_data := by
-      rw [HasFlatRepr.size_push, xs.size_data]
-      simp [HTuple.numel, Nat.add_mul] }
+  match xs with
+  | { shape, data, size_data, .. } =>
+    { rank := hp(•)
+      shape := pushShape shape
+      data := HasFlatRepr.push data x
+      size_data := by
+        rw [HasFlatRepr.size_push, size_data, pushShape_eq]
+        simp [HTuple.numel, Nat.add_mul] }
 
 /-- Concatenate two arrays along the leading axis. The shapes must agree except in the size of
 that axis; the rank and the other axes are those of `xs`. -/
@@ -91,7 +103,7 @@ def append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) : NDArr
 @[simp] theorem rank_push (xs : NDArray X) (x : X) : (xs.push x).rank = hp(•) := rfl
 
 @[simp] theorem shape_push (xs : NDArray X) (x : X) :
-    (xs.push x).shape = h(xs.shape.numel + 1) := rfl
+    (xs.push x).shape = h(xs.shape.numel + 1) := pushShape_eq xs.shape
 
 @[simp] theorem data_push (xs : NDArray X) (x : X) :
     (xs.push x).data = HasFlatRepr.push xs.data x := rfl
