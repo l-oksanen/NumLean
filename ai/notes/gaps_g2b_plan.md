@@ -249,26 +249,26 @@ user 3.77 s; before 2: load1 3.24, CPU 10 5%, CPU 11 0%, wall 3.43 s, user 3.40 
 no suspend; the gate opened at the 16th and 20th three-second probe, CPU 10 being 25–30% busy with
 other workflows in between, CPU 11 0%).
 
-| variant | w | before 1 | before 2 | ref 1 | ref 2 | ratio 1 | ratio 2 | after 1 | after 2 | ref after 1 | ref after 2 | ratio after 1 | ratio after 2 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| (a) for_all_fast USize, 1 acc | 8 | 6.43 | 5.46 | 1.44 | 1.23 | 4.47 | 4.44 | | | | | | |
-| (c) for_all USize, 1 acc | 8 | 6.58 | 4.96 | 1.44 | 1.06 | 4.57 | 4.68 | | | | | | |
-| (e) for_all_fast UInt64, 1 acc | 8 | 6.93 | 6.08 | 1.44 | 1.26 | 4.81 | 4.83 | | | | | | |
-| (b) for_all_fast USize, acc + ys | 8 | 13.72 | 12.19 | 4.16 | 3.48 | 3.30 | 3.50 | | | | | | |
-| (d) for_all USize, acc + ys | 8 | 33.29 | 30.44 | 4.14 | 3.71 | 8.04 | 8.20 | | | | | | |
-| (f) for_all_fast UInt64, acc + ys | 8 | 13.74 | 12.42 | 4.00 | 3.46 | 3.44 | 3.59 | | | | | | |
-| (a) for_all_fast USize, 1 acc | 16 | 3.35 | 3.13 | 1.44 | 1.34 | 2.33 | 2.34 | | | | | | |
-| (c) for_all USize, 1 acc | 16 | 3.55 | 3.30 | 1.44 | 1.34 | 2.47 | 2.46 | | | | | | |
-| (e) for_all_fast UInt64, 1 acc | 16 | 3.73 | 3.44 | 1.44 | 1.34 | 2.59 | 2.57 | | | | | | |
-| (b) for_all_fast USize, acc + ys | 16 | 7.88 | 6.80 | 3.26 | 2.86 | 2.42 | 2.38 | | | | | | |
-| (d) for_all USize, acc + ys | 16 | 25.92 | 23.53 | 3.22 | 2.71 | 8.05 | 8.68 | | | | | | |
-| (f) for_all_fast UInt64, acc + ys | 16 | 7.91 | 6.84 | 3.22 | 2.90 | 2.46 | 2.36 | | | | | | |
-| (a) for_all_fast USize, 1 acc | 128 | 1.53 | 1.50 | 1.44 | 1.39 | 1.06 | 1.08 | | | | | | |
-| (c) for_all USize, 1 acc | 128 | 1.53 | 1.42 | 1.44 | 1.34 | 1.06 | 1.06 | | | | | | |
-| (e) for_all_fast UInt64, 1 acc | 128 | 1.52 | 1.41 | 1.44 | 1.34 | 1.06 | 1.05 | | | | | | |
-| (b) for_all_fast USize, acc + ys | 128 | 3.65 | 3.12 | 2.71 | 2.30 | 1.35 | 1.36 | | | | | | |
-| (d) for_all USize, acc + ys | 128 | 18.88 | 17.19 | 2.52 | 2.30 | 7.49 | 7.47 | | | | | | |
-| (f) for_all_fast UInt64, acc + ys | 128 | 3.33 | 3.08 | 2.49 | 2.30 | 1.34 | 1.34 | | | | | | |
+| variant | w | before 1 | before 2 | ref 1 | ref 2 | ratio 1 | ratio 2 | after 1 | after 2 | ref after 1 | ref after 2 | ratio after 1 | ratio after 2 | after/before 1 | after/before 2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| (a) for_all_fast USize, 1 acc | 8 | 6.43 | 5.46 | 1.44 | 1.23 | 4.47 | 4.44 | 1.40 | 1.34 | 1.43 | 1.34 | 0.98 | 1.00 | 0.22 | 0.23 |
+| (c) for_all USize, 1 acc | 8 | 6.58 | 4.96 | 1.44 | 1.06 | 4.57 | 4.68 | 1.44 | 1.34 | 1.44 | 1.34 | 1.00 | 1.00 | 0.22 | 0.21 |
+| (e) for_all_fast UInt64, 1 acc | 8 | 6.93 | 6.08 | 1.44 | 1.26 | 4.81 | 4.83 | 1.99 | 1.85 | 1.44 | 1.34 | 1.38 | 1.38 | 0.29 | 0.29 |
+| (b) for_all_fast USize, acc + ys | 8 | 13.72 | 12.19 | 4.16 | 3.48 | 3.30 | 3.50 | 8.47 | 7.80 | 4.02 | 3.73 | 2.11 | 2.09 | 0.64 | 0.60 |
+| (d) for_all USize, acc + ys | 8 | 33.29 | 30.44 | 4.14 | 3.71 | 8.04 | 8.20 | 24.11 | 24.10 | 3.74 | 3.68 | 6.45 | 6.55 | 0.80 | 0.80 |
+| (f) for_all_fast UInt64, acc + ys | 8 | 13.74 | 12.42 | 4.00 | 3.46 | 3.44 | 3.59 | 8.67 | 8.61 | 3.74 | 3.74 | 2.32 | 2.30 | 0.67 | 0.64 |
+| (a) for_all_fast USize, 1 acc | 16 | 3.35 | 3.13 | 1.44 | 1.34 | 2.33 | 2.34 | 1.34 | 1.34 | 1.34 | 1.34 | 1.00 | 1.00 | 0.43 | 0.43 |
+| (c) for_all USize, 1 acc | 16 | 3.55 | 3.30 | 1.44 | 1.34 | 2.47 | 2.46 | 1.34 | 1.34 | 1.34 | 1.34 | 1.00 | 1.00 | 0.40 | 0.41 |
+| (e) for_all_fast UInt64, 1 acc | 16 | 3.73 | 3.44 | 1.44 | 1.34 | 2.59 | 2.57 | 1.59 | 1.59 | 1.34 | 1.34 | 1.19 | 1.19 | 0.46 | 0.46 |
+| (b) for_all_fast USize, acc + ys | 16 | 7.88 | 6.80 | 3.26 | 2.86 | 2.42 | 2.38 | 4.76 | 5.31 | 2.98 | 3.22 | 1.60 | 1.65 | 0.66 | 0.69 |
+| (d) for_all USize, acc + ys | 16 | 25.92 | 23.53 | 3.22 | 2.71 | 8.05 | 8.68 | 20.20 | 20.78 | 2.89 | 3.00 | 6.99 | 6.93 | 0.87 | 0.80 |
+| (f) for_all_fast UInt64, acc + ys | 16 | 7.91 | 6.84 | 3.22 | 2.90 | 2.46 | 2.36 | 5.05 | 5.65 | 2.90 | 3.13 | 1.74 | 1.81 | 0.71 | 0.76 |
+| (a) for_all_fast USize, 1 acc | 128 | 1.53 | 1.50 | 1.44 | 1.39 | 1.06 | 1.08 | 1.34 | 1.44 | 1.28 | 1.44 | 1.05 | 1.00 | 0.99 | 0.93 |
+| (c) for_all USize, 1 acc | 128 | 1.53 | 1.42 | 1.44 | 1.34 | 1.06 | 1.06 | 1.26 | 1.37 | 1.26 | 1.44 | 1.00 | 0.95 | 0.94 | 0.90 |
+| (e) for_all_fast UInt64, 1 acc | 128 | 1.52 | 1.41 | 1.44 | 1.34 | 1.06 | 1.05 | 1.29 | 1.37 | 1.26 | 1.34 | 1.02 | 1.02 | 0.97 | 0.97 |
+| (b) for_all_fast USize, acc + ys | 128 | 3.65 | 3.12 | 2.71 | 2.30 | 1.35 | 1.36 | 2.44 | 2.63 | 2.17 | 2.32 | 1.12 | 1.13 | 0.83 | 0.83 |
+| (d) for_all USize, acc + ys | 128 | 18.88 | 17.19 | 2.52 | 2.30 | 7.49 | 7.47 | 16.29 | 16.58 | 2.30 | 2.31 | 7.08 | 7.18 | 0.95 | 0.96 |
+| (f) for_all_fast UInt64, acc + ys | 128 | 3.33 | 3.08 | 2.49 | 2.30 | 1.34 | 1.34 | 2.66 | 2.65 | 2.25 | 2.29 | 1.18 | 1.16 | 0.88 | 0.86 |
 
 "ratio" is the variant over its own reference in the same round.
 
@@ -284,7 +284,7 @@ the `MProd` state (d) is 7.5–8.7× the reference at every `w`: the generic `fo
 the state as a boxed `MProd` and boxes the `Float` on every iteration (below), a cost per cell, not
 per row, so it does not shrink with `w`.
 
-C of the current loops (`.lake/build/ir/Benchmarks/ShortRowBenchmark.c` of the build above; the
+C of the loops *before* Phase 2 (`.lake/build/ir/Benchmarks/ShortRowBenchmark.c` of the build above; the
 lines are quoted verbatim, `...` marks omitted lines of the same function). The loop specialised on
 the `for_all_fast` body of (a) reads `upper` out of the range object on every iteration:
 
@@ -405,6 +405,131 @@ v___x_551_ = lean_float_add(v_acc_544_, v___x_550_);
 `lean_apply_*` appears in the generated file only in the generic `sweep*` functions (never
 called) and in the `timePair` closures (once per pass); the passes call `rowFast` etc. directly
 through the specialised `sweep*___at___…` loops.
+
+#### After (s2, s3)
+
+`lake build shortRowBenchmark` on the code after s2 and s3, the bench source unchanged (binary md5
+`a11333a2…`, `.lake/build/ir/Benchmarks/ShortRowBenchmark.c` md5 `5cfc9bca…`); the same command, no
+arguments (16 trials, `w = 8 16 128`), the same gate (load1 < 6, CPUs 10 and 11 both ≤ 5% busy over
+3 s), `/usr/bin/time`. After 1: load1 2.04, CPU 10 5%, CPU 11 0%, wall 2.71 s, user 2.68 s; after 2:
+load1 2.92, CPU 10 4%, CPU 11 0%, wall 2.83 s, user 2.80 s (wall = user in both). Both gates opened at
+the first probe. The "ratio after" columns are the variant over its own reference of the same round;
+"after/before" is `ratio after / ratio before` of the same round (each row normalised by its paired
+reference, so the clock differences between rounds drop out). The checksums of the variants and
+their references agree in both rounds, as before.
+
+Reading the "after" columns:
+
+- **(a), (c), (e) at `w = 8` and `16`.** (a) and (c) are at their reference (ratio 0.98–1.00): 1.34–1.44
+  ns/cell, the `fadd` latency of the single accumulator, down from 6.4 / 5.5 (a) and 6.6 / 5.0 (c)
+  at `w = 8` and from 3.4 / 3.1 and 3.6 / 3.3 at `w = 16` (after/before 0.21–0.23 and 0.40–0.43). At
+  `w = 128` all three are within 5% of the reference (0.95–1.05; before 1.05–1.08).
+- **Cost per cell against LeanAMR's ~2 ns/cell gap.** The gap is the variant minus its reference. For
+  `for_all_fast` over `USize` with one accumulator (a) the gap is −0.03 / 0.00 ns/cell at `w = 8` (before
+  5.0 / 4.2) and 0.00 / 0.00 at `w = 16` (before 1.9 / 1.8): the whole ~2 ns/cell of LeanAMR's 8–16 cell
+  rows is gone. The cost per cell itself is 1.40 / 1.34 at `w = 8` and 1.34 / 1.34 at `w = 16`, below
+  the ~2 ns/cell gap. `for_all` (c) is the same: gap 0.00 at both widths.
+- **(e), the `UInt64` loop.** 1.38 × the reference at `w = 8` (gap 0.55 / 0.51 ns/cell) and 1.19 ×
+  at `w = 16` (0.25 / 0.25); 1.02 at `w = 128`. More than 10% above the reference, so the cause, from the
+  C: the per-iteration loop is as tight as (a)'s (`lean_uint64_dec_lt`, `lean_uint64_to_usize` is a
+  no-op cast, no object), the difference is per row, at the call site. `rowFast64` has an extra
+  `lean_obj_once` and `lean_nat_dec_lt` on the buffer size: `uget` at `i.toUSize` needs a proof that
+  the `UInt64` index fits, which the row check turns into a second `Nat` comparison against 2⁶⁴ (the
+  quoted lines), on top of the `lean_uint64_to_nat`/`lean_nat_dec_le` that (a) also does. That is
+  ~0.5 / ~0.25 ns/cell × 8 / 16 cells = ~4 ns per row, constant in `w`, matching the table (0.03 ns/cell at `w = 128`). No
+  range, no box, no allocation is involved.
+- **(b), (f).** 2.1–2.3 × the reference at `w = 8`, 1.6–1.8 × at `w = 16`, 1.12–1.18 × at `w = 128`
+  (before 3.3–3.6, 2.4 and 1.35: after/before 0.60–0.67, 0.66–0.76, 0.83–0.88). The `MProd` loop
+  still returns its final state as a fresh pair with a boxed `Float` (`lean_box_float` and
+  `lean_alloc_ctor` at the loop *exit*, not the entry) and `rowFastB` takes it apart again with two
+  `lean_ctor_get`, `lean_inc`s and a `lean_unbox_float`; the reference returns only the buffer.
+  That is a cost per row, not per cell: the gap is 4.1–4.9 ns/cell at `w = 8`, 1.8–2.5 at `w = 16`
+  and 0.3–0.4 at `w = 128`, i.e. ~35–40 ns per row in each case. It is not a range allocation and not
+  a per-iteration cost; it is the result pair of the `MProd` path, which s2 did not change.
+- **(d), `for_all` with the state `acc + ys`.** 6.5–7.2 × the reference at every `w` (before 7.5–8.7;
+  after/before 0.80–0.96). Unchanged in kind: the loop keeps the state as a boxed `MProd` and
+  does a `lean_unbox_float`, a `lean_box_float` and a pair reuse on every iteration (quoted below), a
+  per-cell cost that the bound parameter does not touch (gap 14–20 ns/cell at every `w`).
+
+C of the loops after the change (`.lake/build/ir/Benchmarks/ShortRowBenchmark.c` of the build above;
+lines quoted verbatim, checked against the file by a script). The `for_all_fast` loop of (a): `upper`
+is a `size_t` parameter, there is no `lean_ctor_get` and the test is a register compare:
+
+```c
+LEAN_EXPORT double lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast_spec__0___redArg(lean_object* v_xs_63_, size_t v_upper_64_, size_t v_i_65_, double v_acc_66_){
+v___x_67_ = lean_usize_dec_lt(v_i_65_, v_upper_64_);
+v_acc_73_ = lean_float_add(v_acc_66_, v___x_72_);
+```
+
+its call site (`rowFast`) passes `v_hi_86_` directly: no `lean_box_usize`, no `lean_alloc_ctor`, no range:
+
+```c
+LEAN_EXPORT double lp_NumLean_Benchmarks_ShortRowBenchmark_rowFast(lean_object* v_xs_84_, size_t v_lo_85_, size_t v_hi_86_, double v_acc0_87_){
+v___x_93_ = lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast_spec__0___redArg(v_xs_84_, v_hi_86_, v_lo_85_, v_acc0_87_);
+```
+
+`for_all` (c), loop and call site (the same):
+
+```c
+LEAN_EXPORT double lp_NumLean_NumLean_foldRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowAll_spec__0___redArg(lean_object* v_xs_231_, size_t v_upper_232_, size_t v_i_233_, double v_acc_234_){
+v___x_235_ = lean_usize_dec_lt(v_i_233_, v_upper_232_);
+v_acc_241_ = lean_float_add(v_acc_234_, v___x_240_);
+```
+
+```c
+LEAN_EXPORT double lp_NumLean_Benchmarks_ShortRowBenchmark_rowAll(lean_object* v_xs_252_, size_t v_lo_253_, size_t v_hi_254_, double v_acc0_255_){
+v___x_261_ = lp_NumLean_NumLean_foldRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowAll_spec__0___redArg(v_xs_252_, v_hi_254_, v_lo_253_, v_acc0_255_);
+```
+
+(e), the `UInt64` loop with an unboxed `uint64_t` bound, and the call site with the extra size check
+that costs the per-row time (`lean_obj_once` / `lean_nat_dec_lt`):
+
+```c
+LEAN_EXPORT double lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast64_spec__0___redArg(lean_object* v_xs_381_, uint64_t v_upper_382_, uint64_t v_i_383_, double v_acc_384_){
+v___x_385_ = lean_uint64_dec_lt(v_i_383_, v_upper_382_);
+v_acc_392_ = lean_float_add(v_acc_384_, v___x_391_);
+```
+
+```c
+LEAN_EXPORT double lp_NumLean_Benchmarks_ShortRowBenchmark_rowFast64(lean_object* v_xs_406_, uint64_t v_lo_407_, uint64_t v_hi_408_, double v_acc0_409_){
+v___x_410_ = lean_uint64_to_nat(v_hi_408_);
+v___x_415_ = lean_obj_once(&lp_NumLean_Benchmarks_ShortRowBenchmark_rowFast64___closed__0, &lp_NumLean_Benchmarks_ShortRowBenchmark_rowFast64___closed__0_once, _init_lp_NumLean_Benchmarks_ShortRowBenchmark_rowFast64___closed__0);
+v___x_416_ = lean_nat_dec_lt(v___x_413_, v___x_415_);
+v___x_417_ = lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast64_spec__0___redArg(v_xs_406_, v_hi_408_, v_lo_407_, v_acc0_409_);
+```
+
+(b), the `MProd` loop: `upper` is a `size_t` and the test is a register compare; the allocation
+(`lean_box_float`, `lean_alloc_ctor`) is the result pair at the exit of the loop, and the caller
+unpacks it:
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeMProd2Loop___at___00Benchmarks_ShortRowBenchmark_rowFastB_spec__1___redArg(lean_object* v_xs_150_, size_t v_upper_151_, size_t v_i_152_, double v_b_153_, lean_object* v_g_154_){
+v___x_161_ = lean_usize_dec_lt(v_i_152_, v_upper_151_);
+v___x_162_ = lean_box_float(v_b_153_);
+v___x_163_ = lean_alloc_ctor(0, 2, 0);
+```
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_Benchmarks_ShortRowBenchmark_rowFastB(lean_object* v_xs_184_, lean_object* v_ys0_185_, size_t v_lo_186_, size_t v_hi_187_){
+v___x_199_ = lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeMProd2Loop___at___00Benchmarks_ShortRowBenchmark_rowFastB_spec__1___redArg(v_xs_184_, v_hi_187_, v_lo_186_, v_acc_193_, v_ys0_185_);
+v_fst_200_ = lean_ctor_get(v___x_199_, 0);
+v___x_202_ = lean_unbox_float(v_fst_200_);
+```
+
+(d), the `for_all` loop of the `MProd` state: the bound is unboxed, the state is still a boxed pair
+per iteration:
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_foldRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowAllB_spec__0___redArg(lean_object* v_xs_291_, size_t v_upper_292_, size_t v_i_293_, lean_object* v_acc_294_){
+v___x_295_ = lean_usize_dec_lt(v_i_293_, v_upper_292_);
+v_fst_296_ = lean_ctor_get(v_acc_294_, 0);
+v___x_306_ = lean_unbox_float(v_fst_296_);
+v___x_313_ = lean_box_float(v_acc_307_);
+v_reuseFailAlloc_317_ = lean_alloc_ctor(0, 2, 0);
+```
+
+None of the loops contains `lean_ctor_get` of a range (the `lean_ctor_get`s above are on the state
+pair), and `lean_box_usize` / `lean_box_uint64` occur in the file only in the generic `sweepSum`, `sweepSum64`, `sweepBuf` and `sweepBuf64` (the never-called, unspecialised versions: they box `lo`, `hi` to call the row closure by `lean_apply_4`); the `rowFast`, `rowAll`, `rowFast64`, `rowFastB` and `rowAllB` call sites contain no `lean_alloc_ctor` for a range: the only allocation at a loop entry or exit is the result pair of the `MProd` path. The non-`redArg` wrappers still list `xs` and `hupper` (`lean_object*`), but nothing calls them. No code was changed in this step.
 
 
 ### Removed names
