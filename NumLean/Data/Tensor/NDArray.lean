@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Data.Tensor.Append
 public import NumLean.Data.Tensor.Reshape
 
 @[expose] public section
@@ -253,6 +254,64 @@ theorem NDArray.withTensor_toNDArray {r : Rank} {shape : Shape r}
     (k : Tensor X (indexTypeOfShape shape) → α) :
     xs.toNDArray.withTensor shape k = some (k xs) := by
   simp [NDArray.withTensor, toTensor?_toNDArray]
+
+/-! ### Growth and the checked conversion
+
+If an `NDArray` converts to a tensor `t`, then pushing onto it (or appending to it) converts to the
+tensor `t.push x` (`t.append u`, `t.appendRows u`) of `Tensor/Append.lean`: the old elements keep
+their indices and the new ones come after them, as `Tensor.getElem_push_castSucc`, `getElem_push_last`,
+`getElem_append_castAdd`, `getElem_append_natAdd` and the `appendRows` versions state. -/
+
+section Growth
+
+variable {n m : Nat}
+
+theorem NDArray.toTensor?_emptyWithCapacity (c : Nat) :
+    (NDArray.emptyWithCapacity (X := X) c).toTensor? (I := Fin 0) =
+      some (Tensor.mk (X := X) (I := Fin 0) (ArrayType.emptyWithCapacity (c * nX))
+        (by simp)) := by
+  exact NDArray.toTensor?_mk_self (I := Fin 0) (X := X) _ (by simp [HTuple.numel])
+
+theorem NDArray.toTensor?_push {xs : NDArray X} {t : Tensor X (Fin n)}
+    (h : xs.toTensor? (I := Fin n) = some t) (x : X) :
+    (xs.push x).toTensor? (I := Fin (n + 1)) = some (t.push x) := by
+  have hx := NDArray.toNDArray_of_toTensor?_eq_some xs t h
+  subst hx
+  exact toTensor?_toNDArray (t.push x)
+
+theorem NDArray.withTensor_push {xs : NDArray X} {t : Tensor X (Fin n)}
+    (h : xs.toTensor? (I := Fin n) = some t) (x : X)
+    (k : Tensor X (Fin (n + 1)) → α) :
+    (xs.push x).withTensor h(n + 1) k = some (k (t.push x)) :=
+  congrArg (Option.map k) (NDArray.toTensor?_push h x)
+
+theorem NDArray.toTensor?_append {xs ys : NDArray X} {t : Tensor X (Fin m)}
+    {u : Tensor X (Fin n)} (ht : xs.toTensor? (I := Fin m) = some t)
+    (hu : ys.toTensor? (I := Fin n) = some u) (hxy : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys hxy).toTensor? (I := Fin (m + n)) = some (t.append u) := by
+  have hx := NDArray.toNDArray_of_toTensor?_eq_some xs t ht
+  have hy := NDArray.toNDArray_of_toTensor?_eq_some ys u hu
+  subst hx hy
+  exact toTensor?_toNDArray (t.append u)
+
+theorem NDArray.withTensor_append {xs ys : NDArray X} {t : Tensor X (Fin m)}
+    {u : Tensor X (Fin n)} (ht : xs.toTensor? (I := Fin m) = some t)
+    (hu : ys.toTensor? (I := Fin n) = some u) (hxy : xs.shape.SameExceptLeading ys.shape)
+    (k : Tensor X (Fin (m + n)) → α) :
+    (xs.append ys hxy).withTensor h(m + n) k = some (k (t.append u)) :=
+  congrArg (Option.map k) (NDArray.toTensor?_append ht hu hxy)
+
+theorem NDArray.toTensor?_appendRows {J : Type v} {nJ : Nat} {q : Rank} {sJ : Shape q}
+    [IndexType J nJ] [TensorIndexType J nJ q sJ] {xs ys : NDArray X} {t : Tensor X (Fin m × J)}
+    {u : Tensor X (Fin n × J)} (ht : xs.toTensor? (I := Fin m × J) = some t)
+    (hu : ys.toTensor? (I := Fin n × J) = some u) (hxy : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys hxy).toTensor? (I := Fin (m + n) × J) = some (t.appendRows u) := by
+  have hx := NDArray.toNDArray_of_toTensor?_eq_some xs t ht
+  have hy := NDArray.toNDArray_of_toTensor?_eq_some ys u hu
+  subst hx hy
+  exact toTensor?_toNDArray (t.appendRows u)
+
+end Growth
 
 end Tensor
 end NumLean

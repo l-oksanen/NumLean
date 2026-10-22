@@ -184,6 +184,44 @@ example : ¬ Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(2, 4) := by
 
 example : ¬ Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(2) := by decide
 
+/-! ### Building by `push` and reading back -/
+
+/-- `[0, 1, …, n - 1]` as an `NDArray`, built by `n` pushes from the empty array. -/
+def buildByPush (n : Nat) : NDArray Float := Id.run do
+  let mut xs : NDArray Float := NDArray.emptyWithCapacity 0
+  for i in [0:n] do
+    xs := xs.push i.toFloat
+  return xs
+
+-- Every one of the 10⁶ entries, read back through `withTensor`, is its index.
+#guard ((buildByPush 1000000).withTensor h(1000000) fun (t : Tensor Float (Fin 1000000)) =>
+  Nat.all 1000000 fun i hi => t[(⟨i, hi⟩ : Fin 1000000)] == i.toFloat) == some true
+
+/-- Three pushes from the empty array are the tensor `((e.push a).push b).push c`. -/
+example (a b c : Float) :
+    let e : Tensor Float (Fin 0) :=
+      ⟨ArrayType.emptyWithCapacity (0 * 1), by simp⟩
+    ((((NDArray.emptyWithCapacity 0 : NDArray Float).push a).push b).push c).toTensor?
+        (I := Fin 3) = some (((e.push a).push b).push c) :=
+  NDArray.toTensor?_push (NDArray.toTensor?_push (NDArray.toTensor?_push
+    (NDArray.toTensor?_emptyWithCapacity 0) a) b) c
+
+/-- … and its entries are `a`, `b`, `c`. -/
+example (a b c : Float) (e : Tensor Float (Fin 0)) :
+    let t := ((e.push a).push b).push c
+    t[(0 : Fin 3)] = a ∧ t[(1 : Fin 3)] = b ∧ t[(2 : Fin 3)] = c := by
+  refine ⟨?_, ?_, ?_⟩
+  · exact (Tensor.getElem_push_castSucc _ c (Fin.castSucc (0 : Fin 1))).trans
+      ((Tensor.getElem_push_castSucc _ b (0 : Fin 1)).trans (Tensor.getElem_push_last e a))
+  · exact (Tensor.getElem_push_castSucc _ c (Fin.last 1)).trans (Tensor.getElem_push_last _ b)
+  · exact Tensor.getElem_push_last _ c
+
+-- Appending a `1×3` to a `2×3` array is the tensor `appendRows`.
+example (t : Tensor Float (Fin 2 × Fin 3)) (u : Tensor Float (Fin 1 × Fin 3)) :
+    (t.toNDArray.append u.toNDArray (show Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(1, 3) by decide)).toTensor? (I := Fin 3 × Fin 3) =
+      some (t.appendRows u) :=
+  NDArray.toTensor?_appendRows (Tensor.toTensor?_toNDArray _) (Tensor.toTensor?_toNDArray _) _
+
 end Growth
 
 end Tests.NDArray
