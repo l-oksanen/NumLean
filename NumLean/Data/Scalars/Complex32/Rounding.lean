@@ -11,7 +11,7 @@ public import NumLean.Interfaces.Rounding
 # `Complex32` and the standard model
 
 `Complex32` is a pair of `Float32`s, and `+`, `-`, negation, `star` and `make` act componentwise, so the
-componentwise laws of `LawfulRoundingRCOps` hold by `rfl`. Multiplication is NumLean's formula
+componentwise laws (fields of `RCOps` and `ComplexPairOps`) hold by `rfl`. Multiplication is NumLean's formula
 `⟨a * c - b * d, a * d + b * c⟩`; its bounds are the toolkit's `mul_sub_mul_error_le` and
 `mul_add_mul_error_le` at `Float32`, with `2 u < 1` for `u = unitRoundoff Float32`.
 -/
@@ -27,18 +27,6 @@ private theorem two_mul_unitRoundoff_lt_one : (2 : ℝ) * unitRoundoff Float32 <
 end Complex32
 
 instance : LawfulRoundingRCOps (R := Float32) Complex32 where
-  re_zero := rfl
-  im_zero := rfl
-  re_make _ _ := rfl
-  im_make _ _ := rfl
-  re_add _ _ := rfl
-  im_add _ _ := rfl
-  re_sub _ _ := rfl
-  im_sub _ _ := rfl
-  re_neg _ := rfl
-  im_neg _ := rfl
-  re_star _ := rfl
-  im_star _ := rfl
   isFinite_of_isFinite_re_mul z w h := by
     change ROps.isFinite (z.re * w.re - z.im * w.im) = true at h
     obtain ⟨h1, h2⟩ := Float32.isFinite_sub h

@@ -35,39 +35,40 @@ universe u v w
 variable {R : Type u} {K : Type v} [ROps R] [ToReal R] [RCOps R K] [LawfulRoundingROps R]
   [LawfulRoundingRCOps K] {α : Type w}
 
-omit [ROps R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
+omit [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 private theorem toComplex_re (z : K) : (RCOps.toComplex z).re = toReal (RCOps.re z) := rfl
-omit [ROps R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
+omit [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 private theorem toComplex_im (z : K) : (RCOps.toComplex z).im = toReal (RCOps.im z) := rfl
 
-omit [LawfulRoundingROps R] in
+omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 theorem re_foldl_add_init (l : List α) (t : α → K) (init : K) :
     RCOps.re (l.foldl (fun acc a => acc + t a) init) =
       l.foldl (fun acc a => acc + RCOps.re (t a)) (RCOps.re init) := by
   induction l generalizing init with
   | nil => rfl
-  | cons a as ih => simp only [List.foldl_cons]; rw [ih, re_add]
+  | cons a as ih => simp only [List.foldl_cons]; rw [ih, RCOps.re_add]
 
-omit [LawfulRoundingROps R] in
+omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 theorem im_foldl_add_init (l : List α) (t : α → K) (init : K) :
     RCOps.im (l.foldl (fun acc a => acc + t a) init) =
       l.foldl (fun acc a => acc + RCOps.im (t a)) (RCOps.im init) := by
   induction l generalizing init with
   | nil => rfl
-  | cons a as ih => simp only [List.foldl_cons]; rw [ih, im_add]
+  | cons a as ih => simp only [List.foldl_cons]; rw [ih, RCOps.im_add]
 
-omit [LawfulRoundingROps R] in
+omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 /-- The real part of a loop from `0` is the loop of the real parts. -/
 theorem re_foldl_add (l : List α) (t : α → K) :
     RCOps.re (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + RCOps.re (t a)) 0 := by
-  rw [re_foldl_add_init, re_zero]
+  rw [re_foldl_add_init, RCOps.re_zero]
 
-omit [LawfulRoundingROps R] in
+omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 /-- The imaginary part of a loop from `0` is the loop of the imaginary parts. -/
 theorem im_foldl_add (l : List α) (t : α → K) :
     RCOps.im (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + RCOps.im (t a)) 0 := by
-  rw [im_foldl_add_init, im_zero]
+  rw [im_foldl_add_init, RCOps.im_zero]
 
+omit [LawfulRoundingRCOps K] in
 /-- **Complex loop sum**: `‖fl(Σ tₐ) - Σ t̃ₐ‖ ≤ γ(N-1) Σ ‖t̃ₐ‖` when the result is finite. -/
 theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
     (hre : ROps.isFinite (RCOps.re (l.foldl (fun acc a => acc + t a) 0)) = true)
@@ -176,16 +177,17 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
   gcongr
   exact sqrt_sq_add_sq_le hγ hP0 hQ0 hT1 hT2
 
+omit [LawfulRoundingRCOps K] in
 /-- A value with finite imaginary part represents its conjugate after `star`:
 `(star z)~ = conj z̃` (`re_star`, `im_star`, exact negation). -/
-theorem toComplex_star (z : K) (h : ROps.isFinite (RCOps.im z) = true) :
+theorem toComplex_star [ComplexPairOps R K] (z : K) (h : ROps.isFinite (RCOps.im z) = true) :
     RCOps.toComplex (star z) = (starRingEnd ℂ) (RCOps.toComplex z) := by
   apply Complex.ext
-  · simp [toComplex_re, re_star]
-  · simp [toComplex_im, im_star, LawfulRoundingROps.neg_exact h]
+  · simp [toComplex_re, RCOps.re_star]
+  · simp [toComplex_im, ComplexPairOps.im_star, LawfulRoundingROps.neg_exact h]
 
 /-- A term `star x * y` with a finite real or imaginary part has `im x` finite. -/
-private theorem isFinite_im_of_star_mul (x y : K)
+private theorem isFinite_im_of_star_mul [ComplexPairOps R K] (x y : K)
     (h : ROps.isFinite (RCOps.re (star x * y)) = true ∨
       ROps.isFinite (RCOps.im (star x * y)) = true) :
     ROps.isFinite (RCOps.im x) = true := by
@@ -193,13 +195,13 @@ private theorem isFinite_im_of_star_mul (x y : K)
     rcases h with h | h
     · exact (isFinite_of_isFinite_re_mul _ _ h).2.1
     · exact (isFinite_of_isFinite_im_mul _ _ h).2.1
-  rwa [im_star, LawfulRoundingROps.isFinite_neg] at h'
+  rwa [ComplexPairOps.im_star, LawfulRoundingROps.isFinite_neg] at h'
 
 /-- **Complex loop dot product** (prototype `Cx.cdot_err`): for the terms `star xₐ * yₐ` and
 `(N + 2) u < 1`,
 `‖fl(Σ conj xₐ yₐ) - Σ conj x̃ₐ ỹₐ‖ ≤ √2 γ(N+1) Σ ‖x̃ₐ‖ ‖ỹₐ‖ + √2 ((1 + γ(N-1)) N (2 (1 + u) η))`
 when the result is finite. -/
-theorem norm_foldl_zero_add_star_mul_error_le (l : List α) (x y : α → K)
+theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α) (x y : α → K)
     (hre : ROps.isFinite (RCOps.re (l.foldl (fun acc a => acc + star (x a) * y a) 0)) = true)
     (him : ROps.isFinite (RCOps.im (l.foldl (fun acc a => acc + star (x a) * y a) 0)) = true)
     (hn : ((l.length + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
@@ -252,12 +254,12 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
     have := natCast_mul_lt_one_of_le hu (m := 2) (by omega) hn; simpa using this
   have hγ2 := gamma_nonneg hu (n := 2) (by simpa using hu2)
   set loop := l.foldl (fun acc a => acc + p a * q a) 0
-  rw [re_add] at hre
-  rw [im_add] at him
+  rw [RCOps.re_add] at hre
+  rw [RCOps.im_add] at him
   have ⟨hre1, hre2⟩ := LawfulRoundingROps.isFinite_add hre
   have ⟨him1, him2⟩ := LawfulRoundingROps.isFinite_add him
-  rw [← re_add] at hre
-  rw [← im_add] at him
+  rw [← RCOps.re_add] at hre
+  rw [← RCOps.im_add] at him
   have hloop := isFinite_of_isFinite_re_mul al loop hre1
   set S := (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum
   set T := (l.map fun a => ‖RCOps.toComplex (p a)‖ * ‖RCOps.toComplex (q a)‖).sum

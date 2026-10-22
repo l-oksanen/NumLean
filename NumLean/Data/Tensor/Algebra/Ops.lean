@@ -104,9 +104,9 @@ end Ring
 
 section RCOps
 
-/- `RCOps R K` before `ROps R`: `R` is an `outParam` of `RCOps`, so it is fixed by `K` before the
-`ROps R` instance is searched. -/
-variable {R : Type} [HasDefaultFlatRepr K Ks] [RCOps R K] [ROps R] [TensorRingOps Ks K]
+/- `ROps R` comes first because `RCOps R K` takes its `FieldOps R`. Instance search still fixes
+`R` from `K` first: `R` is an `outParam` of `RCOps`, and the `ROps R` goal waits for it. -/
+variable {R : Type} [HasDefaultFlatRepr K Ks] [ROps R] [RCOps R K] [TensorRingOps Ks K]
 
 /-- `rnorm x = sqrt (re ⟪x, x⟫)` with the computable sesquilinear `Inner K (Tensor X I)` (`dot`,
 `VMul.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the

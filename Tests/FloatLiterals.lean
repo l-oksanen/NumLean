@@ -23,7 +23,7 @@ example : (inferInstance : OfScientific Float) = instOfScientificFloat := by
 example : (inferInstance : OfScientific Float32) = instOfScientificFloat32 := by
   with_reducible_and_instances rfl
 example {R : Type} [ROps R] : OfScientific R := inferInstance
-example {R K : Type} [RCOps R K] : OfScientific K := inferInstance
+example {R K : Type} [FieldOps R] [RCOps R K] : OfScientific K := inferInstance
 
 -- the integer casts are core's correctly rounded conversions
 example (n : ℤ) : (n : Float) = n.toFloat := rfl
@@ -150,7 +150,7 @@ def intCases : List IntCase := [
 `0.0` at `Float` (numerator ≥ 2⁶³ wrapped). -/
 def gkNode {R : Type} [ROps R] : R := 0.991455371120812639206854697526329
 
-def gkNodeC {R K : Type} [RCOps R K] : K := 0.991455371120812639206854697526329
+def gkNodeC {R K : Type} [FieldOps R] [RCOps R K] : K := 0.991455371120812639206854697526329
 
 def smallLit {R : Type} [ROps R] : R := 1.5e-3
 

@@ -22,8 +22,15 @@ real axis, `re ≥ 0`). It is the value that `LawfulRCOps.csqrt_eq_ofComplex` pr
 no `Complex.sqrt`. -/
 noncomputable def complexSqrt (z : ℂ) : ℂ := z ^ (1 / 2 : ℂ)
 
+/-- The operations of a real or complex scalar `K` over its real scalar `R`, whose arithmetic
+`[FieldOps R]` is a parameter (for `ROps R`, `K = R`, it is the `FieldOps R` parent).
+
+Besides the data, the class states the laws that hold for every instance, floats and complex floats
+included, literally (no `toReal`, no order, no exactness), with default proofs `by intros; rfl`. The
+laws of the imaginary part that real scalars break are in `ComplexPairOps`; the ones floats break
+are in `LawfulRCOps` and `LawfulRoundingRCOps`. -/
 @[hierarchy_graph algebra_ops]
-class RCOps (R : outParam (Type u)) (K : Type v) extends NormedFieldOps R K,
+class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFieldOps R K,
     NormedAlgebraOps R K, Star K, BEq K where
   le : K → K → Prop
   lt : K → K → Prop
@@ -61,30 +68,59 @@ class RCOps (R : outParam (Type u)) (K : Type v) extends NormedFieldOps R K,
   /-- Principal argument in `(-π, π]` (`Complex.arg`, `carg 0 = 0`); on real scalars
   `if x < 0 then π else 0`. -/
   carg : K → R
+  -- laws that hold for every instance (stated literally; the defaults are `rfl`)
+  rnorm_eq_cabs : ∀ z : K, RNorm.rnorm z = cabs z := by intros; rfl
+  /-- The real action is componentwise. (Not `algebraMap r * z`: that differs for complex floats
+  with `±∞`, NaN or signed zeros.) -/
+  smul_eq_make : ∀ (r : R) (z : K), r • z = make (r * re z) (r * im z) := by intros; rfl
+  re_make : ∀ a b : R, re (make a b) = a := by intros; rfl
+  make_re_im : ∀ z : K, make (re z) (im z) = z := by intros; rfl
+  algebraMap_eq_make : ∀ r : R, algebraMap r = make r 0 := by intros; rfl
+  star_eq_make : ∀ z : K, star z = make (re z) (-im z) := by intros; rfl
+  re_zero : re (0 : K) = 0 := by intros; rfl
+  re_add : ∀ z w : K, re (z + w) = re z + re w := by intros; rfl
+  re_sub : ∀ z w : K, re (z - w) = re z - re w := by intros; rfl
+  re_neg : ∀ z : K, re (-z) = -re z := by intros; rfl
+  re_star : ∀ z : K, re (star z) = re z := by intros; rfl
+  im_zero : im (0 : K) = 0 := by intros; rfl
+  im_add : ∀ z w : K, im (z + w) = im z + im w := by intros; rfl
+  im_sub : ∀ z w : K, im (z - w) = im z - im w := by intros; rfl
 
 attribute [instance 200] RCOps.toNormedFieldOps RCOps.toNormedAlgebraOps RCOps.toStar RCOps.toBEq
 
 namespace RCOps
 
 /-- The complex number that `z` represents: real and imaginary parts read through `toReal`. -/
-noncomputable def toComplex {R : outParam (Type u)} {K : Type v} [RCOps R K] [ToReal R]
-    (z : K) : ℂ :=
-  ⟨toReal (RCOps.re (R := R) z), toReal (RCOps.im (R := R) z)⟩
+noncomputable def toComplex {R : outParam (Type u)} {K : Type v} [FieldOps R] [RCOps R K]
+    [ToReal R] (z : K) : ℂ :=
+  ⟨toReal (RCOps.re z), toReal (RCOps.im z)⟩
 
 /-- The value of `K` that represents the complex number `z` (an arbitrary preimage of
 `toReal` on each part if `toReal` is not surjective). -/
-noncomputable def ofComplex {R : outParam (Type u)} {K : Type v} [RCOps R K] [ToReal R]
-    [Zero R] (z : ℂ) : K :=
+noncomputable def ofComplex {R : outParam (Type u)} {K : Type v} [FieldOps R] [RCOps R K]
+    [ToReal R] (z : ℂ) : K :=
   RCOps.make (R := R) (K := K) (ToReal.ofReal z.re) (ToReal.ofReal z.im)
 
 end RCOps
+
+/-- The laws of a complex pair `K = R × R` (`re` and `im` are the two components) that hold for
+every instance, complex floats included, stated literally with default proofs `by intros; rfl`.
+
+They are false on real scalars (`K = R`), so they are not fields of `RCOps`: there `im` is the
+constant `+0`, so `im (make a b) = +0 ≠ b`, and `-(+0) = -0` on floats, so `im (-z) = +0` is not
+`-im z`. Instances: `Complex64`, `Complex32`, `ℂ`. -/
+@[hierarchy_graph algebra_ops]
+class ComplexPairOps (R : outParam (Type u)) (K : Type v) [FieldOps R] [RCOps R K] : Prop where
+  im_make : ∀ a b : R, RCOps.im (RCOps.make (K := K) a b) = b := by intros; rfl
+  im_neg : ∀ z : K, RCOps.im (-z) = -RCOps.im z := by intros; rfl
+  im_star : ∀ z : K, RCOps.im (star z) = -RCOps.im z := by intros; rfl
 
 /-- The laws of the complex-like scalar `K` over the real scalar `R`, which `toReal` identifies
 with `ℝ`: the real and imaginary parts `toReal (re z)`, `toReal (im z)` are `K`'s `ℝ`-valued
 coordinates (`RCOps.toComplex`). -/
 @[hierarchy_graph algebra_lawful]
-class LawfulRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
-    [Zero R] [ToReal R] : Prop extends LawfulNormedFieldOps K where
+class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
+    [ToReal R] : Prop extends LawfulNormedFieldOps K where
   le_refl : ∀ x : K, RCOps.le (R := R) x x
   le_trans : ∀ x y z : K, RCOps.le (R := R) x y → RCOps.le (R := R) y z →
     RCOps.le (R := R) x z
@@ -213,7 +249,7 @@ theorem realRound_neg (x : ℝ) : realRound (-x) = -realRound x := by
   · rw [realRound_of_neg (by linarith : -x < 0), realRound_of_nonneg h.le, neg_neg]
 
 @[hierarchy_graph algebra_ops]
-class ROps (R : Type u) extends RCOps R R where
+class ROps (R : Type u) extends FieldOps R, RCOps R R where
   -- decLL : DecidableLT R
   -- decLE : DecidableLE R
   exp : R → R
@@ -294,7 +330,7 @@ class ROps (R : Type u) extends RCOps R R where
   /-- Is `x` `+∞` or `-∞`? -/
   isInf : R → Bool
 
-attribute [instance 200] ROps.toRCOps
+attribute [instance 200] ROps.toFieldOps ROps.toRCOps
 
 namespace ROps
 

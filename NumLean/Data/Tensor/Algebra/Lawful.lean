@@ -258,7 +258,7 @@ and `⟪x, y⟫ = x.dot y` hold by `rfl`. The flat formulas (`‖x‖ = √(∑ 
 lemmas.
 
 The scalar `K` is a lawful NumLean scalar over a lawful real scalar `R`
-(`[RCOps R K] [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]`; the one `toReal` of `R` reads the norms and the real and imaginary parts): a real scalar (`K := R`, e.g. `ℝ`) or a complex
+(`[ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]`; the one `toReal` of `R` reads the norms and the real and imaginary parts): a real scalar (`K := R`, e.g. `ℝ`) or a complex
 one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat representation.
 `NormedAddCommGroup` and `CompleteSpace` are generic in `K`. Mathlib's `NormedSpace K`/
 `InnerProductSpace K` need Mathlib's view of `K` as a normed field/`RCLike`, given in two ways:
@@ -273,8 +273,9 @@ one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat represen
 
 section Normed
 
-/- `RCOps R K` first: `R` is an `outParam`, fixed by `K` before `ROps R` is searched. -/
-variable {R : Type} [RCOps R K] [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
+/- `ROps R` before `RCOps R K`, which takes its `FieldOps R`. Instance search still fixes `R` from
+`K` first: `R` is an `outParam` of `RCOps`, and the `ROps R` goal waits for it. -/
+variable {R : Type} [ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
 
 omit [LawfulROps R] in
 private theorem reK_star_mul_self (a : K) :
@@ -399,7 +400,7 @@ open scoped Bridge in
 theorem flatK_sub (x y : Tensor X I) : flatK (x - y) = flatK x - flatK y := by
   ext k; simp [flatK]
 
-omit [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K] in
+omit [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K] in
 open scoped Bridge in
 theorem flatK_smul (a : K) (x : Tensor X I) : flatK (a • x) = a • flatK x := by
   ext k; simp [flatK]
@@ -462,7 +463,7 @@ instance instCompleteSpace : CompleteSpace (Tensor X I) :=
   haveI : CompleteSpace K := Bridge.completeSpace_of_lawfulRCOps (R := R)
   flatKIsometryEquiv.completeSpace
 
-omit [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
+omit [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
   [LawfulTensorRingOps Ks K] in
 theorem inner_eq_dot (x y : Tensor X I) : inner K x y = x.dot y := rfl
 

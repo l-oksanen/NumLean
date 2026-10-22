@@ -32,6 +32,7 @@ open Tensor Interfaces Algebra IndexType
 variable {Ks : Type} {K : Type} {R : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [ROps R]
   [ToReal R] [RCOps R K] [LawfulRoundingROps R] [LawfulRoundingRCOps K]
 
+omit [LawfulRoundingRCOps K] in
 theorem tensorSum_norm_error_le {r : Rank} {n : Nat} {shape : Shape r}
   (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
   (ROps.isFinite (RCOps.re (ArrayType.tensorSum xs xmap)) = true ∧
@@ -60,7 +61,7 @@ theorem tensorSum_norm_error_le {r : Rank} {n : Nat} {shape : Shape r}
   · exact congrArg RCOps.toComplex (Tensor.getElem_nat_eq_getElem_toVector xs _ _)
   · exact congrArg (fun z => ‖RCOps.toComplex z‖) (Tensor.getElem_nat_eq_getElem_toVector xs _ _)
 
-theorem tensorDot_norm_error_le {r : Rank} {m n : Nat} {shape : Shape r}
+theorem tensorDot_norm_error_le [ComplexPairOps R K] {r : Rank} {m n : Nat} {shape : Shape r}
   (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
   (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
   (ROps.isFinite (RCOps.re (ArrayType.tensorDot xs xmap ys ymap)) = true ∧
@@ -180,8 +181,8 @@ theorem tensorAxpy_norm_error_le {r : Rank} {m n : Nat} {shape : Shape r} (a : K
       Vector.getElem_tensorAxpy_eval, Tensor.getElem_nat_eq_getElem_toVector,
       Tensor.getElem_nat_eq_getElem_toVector]
   rw [e] at hre him ⊢
-  have hre2 := (LawfulRoundingROps.isFinite_add (by rwa [LawfulRoundingRCOps.re_add] at hre)).2
-  have him2 := (LawfulRoundingROps.isFinite_add (by rwa [LawfulRoundingRCOps.im_add] at him)).2
+  have hre2 := (LawfulRoundingROps.isFinite_add (by rwa [RCOps.re_add] at hre)).2
+  have him2 := (LawfulRoundingROps.isFinite_add (by rwa [RCOps.im_add] at him)).2
   have h1 := LawfulRoundingRCOps.norm_mul_error_le _ _ hre2 him2 hu2
   have h2 := LawfulRoundingRCOps.norm_add_error_le_of_approx_right _ _
     (RCOps.toComplex (a) * RCOps.toComplex (xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) hre him
@@ -223,8 +224,8 @@ theorem tensorAxpySelf_norm_error_le {r : Rank} {n : Nat} {shape : Shape r} (a :
       Vector.getElem_tensorAxpySelf_eval, Tensor.getElem_nat_eq_getElem_toVector,
       Tensor.getElem_nat_eq_getElem_toVector]
   rw [e] at hre him ⊢
-  have hre2 := (LawfulRoundingROps.isFinite_add (by rwa [LawfulRoundingRCOps.re_add] at hre)).2
-  have him2 := (LawfulRoundingROps.isFinite_add (by rwa [LawfulRoundingRCOps.im_add] at him)).2
+  have hre2 := (LawfulRoundingROps.isFinite_add (by rwa [RCOps.re_add] at hre)).2
+  have him2 := (LawfulRoundingROps.isFinite_add (by rwa [RCOps.im_add] at him)).2
   have h1 := LawfulRoundingRCOps.norm_mul_error_le _ _ hre2 him2 hu2
   have h2 := LawfulRoundingRCOps.norm_add_error_le_of_approx_right _ _
     (RCOps.toComplex (a) * RCOps.toComplex (data[(srcMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) hre him
@@ -274,8 +275,8 @@ theorem tensorGer_norm_error_le {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr
       Vector.getElem_tensorGer_eval, Tensor.getElem_nat_eq_getElem_toVector,
       Tensor.getElem_nat_eq_getElem_toVector, Tensor.getElem_nat_eq_getElem_toVector]
   rw [e] at hre him ⊢
-  have hre' := (LawfulRoundingROps.isFinite_add (by rwa [LawfulRoundingRCOps.re_add] at hre)).2
-  have him' := (LawfulRoundingROps.isFinite_add (by rwa [LawfulRoundingRCOps.im_add] at him)).2
+  have hre' := (LawfulRoundingROps.isFinite_add (by rwa [RCOps.re_add] at hre)).2
+  have him' := (LawfulRoundingROps.isFinite_add (by rwa [RCOps.im_add] at him)).2
   obtain ⟨hre1, him1, -, -⟩ := LawfulRoundingRCOps.isFinite_of_isFinite_re_mul _ _ hre'
   have h1 := LawfulRoundingRCOps.norm_mul_error_le alpha (x[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) hre1 him1 hu2
   have h2 := LawfulRoundingRCOps.norm_mul_error_le_of_approx (alpha * x[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) (y[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))

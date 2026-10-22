@@ -180,6 +180,29 @@ end
 
 end NormedTensorInstances
 
+section ROpsFieldOps
+
+/- `ROps R extends FieldOps R, RCOps R R`, and `RCOps R R` takes that `FieldOps R`: the two paths to
+the arithmetic of `R` are one, so generic `[ROps R]` code has a single `+`. -/
+variable {R : Type} [ROps R]
+
+example (x y : R) : x + y = x + y := rfl
+
+example : (ROps.toFieldOps : FieldOps R) = (inferInstance : FieldOps R) := rfl
+
+example (x y : R) :
+    @HAdd.hAdd R R R (@instHAdd R ROps.toFieldOps.toAdd) x y =
+      @HAdd.hAdd R R R (@instHAdd R (RCOps.toNormedFieldOps (K := R)).toAdd) x y := by
+  with_reducible_and_instances rfl
+
+set_option maxHeartbeats 600 in
+example : FieldOps R := inferInstance
+
+set_option maxHeartbeats 600 in
+example : Add R := inferInstance
+
+end ROpsFieldOps
+
 section RealModelOpsProjections
 
 variable {R Rs} [RealModelOps R Rs]

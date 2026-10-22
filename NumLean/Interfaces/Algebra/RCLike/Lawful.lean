@@ -46,6 +46,30 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   ctanh z := complexToRCLike (Complex.tanh (rclikeToComplex z))
   cabs z := ‖rclikeToComplex z‖
   carg z := Complex.arg (rclikeToComplex z)
+  rnorm_eq_cabs z := by
+    rw [Complex.norm_eq_sqrt_sq_add_sq, ← Real.sqrt_sq (norm_nonneg z), RCLike.norm_sq_eq_def]
+    simp [rclikeToComplex, sq]
+  smul_eq_make r z := by
+    change r • z = (algebraMap ℝ K) (r * RCLike.re z) + (algebraMap ℝ K) (r * RCLike.im z) * RCLike.I
+    rw [Algebra.smul_def, map_mul, map_mul, mul_assoc, ← mul_add]
+    exact congrArg _ (RCLike.re_add_im_ax z).symm
+  re_make a b := by simp
+  make_re_im := RCLike.re_add_im_ax
+  algebraMap_eq_make r := by
+    change (algebraMap ℝ K) r = (algebraMap ℝ K) r + (algebraMap ℝ K) 0 * RCLike.I
+    simp
+  star_eq_make z := by
+    change star z = (algebraMap ℝ K) (RCLike.re z) + (algebraMap ℝ K) (-RCLike.im z) * RCLike.I
+    rw [map_neg, neg_mul, ← sub_eq_add_neg]
+    exact RCLike.conj_eq_re_sub_im z
+  re_zero := map_zero RCLike.re
+  re_add := map_add RCLike.re
+  re_sub := map_sub RCLike.re
+  re_neg := map_neg RCLike.re
+  re_star := RCLike.conj_re
+  im_zero := map_zero RCLike.im
+  im_add := map_add RCLike.im
+  im_sub := map_sub RCLike.im
 
 /-- On an `RCLike` type the NumLean norm is the Mathlib norm, definitionally. -/
 theorem norm_eq_toReal_rnorm_of_rclike {K : Type v} [RCLike K] (x : K) :
@@ -119,7 +143,7 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   carg_eq _ := rfl
 
 @[reducible]
-def partialOrderOfRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R] [ToReal R]
+def partialOrderOfRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToReal R]
     [LawfulRCOps (R := R) K] : PartialOrder K where
   le := RCOps.le (R := R)
   lt := RCOps.lt (R := R)
@@ -143,7 +167,7 @@ scoped instance (priority := 30) instStarRingOfRCOps {K : Type v} [RCOps ℝ K]
 
 /-- `LawfulRCOps.complete` is completeness of the bridged metric
 `dist x y = toReal (rnorm (x - y))`. -/
-theorem completeSpace_of_lawfulRCOps {R : Type u} {K : Type v} [RCOps R K] [Zero R] [ToReal R]
+theorem completeSpace_of_lawfulRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToReal R]
     [LawfulRCOps (R := R) K] : CompleteSpace K := by
   refine Metric.complete_of_cauchySeq_tendsto fun u hu => ?_
   obtain ⟨a, ha⟩ := LawfulRCOps.complete (R := R) u fun ε hε => Metric.cauchySeq_iff.1 hu ε hε

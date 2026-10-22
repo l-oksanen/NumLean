@@ -132,7 +132,7 @@ section Complex
 
 variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasFlatRepr X Ks nX]
-  [IndexType I nI] [RCOps R K] [ROps R] [ToReal R] [TensorRingOps Ks K] [LawfulRoundingROps R]
+  [IndexType I nI] [ROps R] [RCOps R K] [ToReal R] [TensorRingOps Ks K] [LawfulRoundingROps R]
   [LawfulRoundingComplexTensorRingOps Ks K]
 
 theorem rnorm_error_le_complex (x : Tensor X I)

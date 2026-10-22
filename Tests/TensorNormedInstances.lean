@@ -176,7 +176,7 @@ section GenericComplex
 
 variable {X : Type} {I : Type} {Ks : Type} {K R : Type} {nX nI : Nat}
   [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [IndexType I nI]
-  [RCOps R K] [ROps R] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
+  [ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
   [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 example (x y : Tensor X I) : inner K x y = x.dot y := rfl
