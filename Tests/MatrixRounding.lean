@@ -53,11 +53,11 @@ example (x : ℝ^[3]) : toRealVec x = finvecEquiv (K := ℝ) (Ks := Array ℝ) x
   simp [Tensor.getElem_ofFn]
   rfl
 
-/-- `gemvUnderflow` at `Float` and `α = 1`: nonnegative once `(N - 1) 2⁻⁵³ < 1`. -/
-example (N : ℕ) (hn : ((N - 1 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+/-- `gemvUnderflow` at `Float` and `α = 1`: nonnegative once `(N - 1) u < 1`. -/
+example (N : ℕ) (hn : Rounding.GammaValid (unitRoundoff Float) (N - 1)) :
     0 ≤ Rounding.gemvUnderflow (unitRoundoff Float) (underflowBound Float) N 1 :=
   Rounding.gemvUnderflow_nonneg LawfulRoundingROps.unitRoundoff_nonneg
-    LawfulRoundingROps.underflowBound_nonneg zero_le_one (by rwa [Float.unitRoundoff_eq_two_zpow])
+    LawfulRoundingROps.underflowBound_nonneg zero_le_one hn
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in

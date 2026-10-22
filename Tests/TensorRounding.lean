@@ -12,9 +12,10 @@ public import NumLean.Data.Tensor.Algebra.Rounding
 /-!
 # Tests of the kernel bounds `LawfulRoundingTensorRingOps`
 
-The instances at `Buffer Float`, `Buffer Float32` and `Array ℝ`, the `Float` bounds of `tensorGemv`
-and `tensorDot` with the constants filled in (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`; prototype `Float.gemv_err`),
-and the exact `ℝ` case.
+The instances at `Buffer Float`, `Buffer Float32` and `Array ℝ`, one `Float` bound per kernel with
+the constants filled in (`tensorGemv`, `tensorDot`, the `Complex64` `tensorDot`, `rnorm`;
+`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`; prototype `Float.gemv_err`), the identity-layout dot through its named
+constants, and the exact `ℝ` case.
 -/
 
 namespace NumLean.Tests.TensorRounding
@@ -120,21 +121,13 @@ example {n : Nat} (xs ys : Tensor ℝ (Fin n)) :
       ∑ k : Fin n, star xs[k] * ys[k] :=
   TensorRingOps.tensorDot_id_eq_sum xs ys
 
-/-- `tensorDot` at the identity layouts of `Float` vectors with the constants filled in
-(`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`): the sums are over `Fin n`. -/
+/-- `tensorDot` at the identity layouts of `Float` vectors, through its named constants
+(`Rounding.loopUnderflow`): the sums are over `Fin n`. -/
 example {n : Nat} (xs ys : Tensor Float (Fin n))
     (hfin : ROps.IsFinite (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float)
       xs (Layout.id h(n)) ys (Layout.id h(n))))
-    (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
-    |toReal (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float)
-          xs (Layout.id h(n)) ys (Layout.id h(n))) -
-        ∑ k : Fin n, toReal xs[k] * toReal ys[k]| ≤
-      Rounding.gamma (2 ^ (-53 : ℤ)) n * ∑ k : Fin n, |toReal xs[k] * toReal ys[k]| +
-        (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ) := by
-  have := LawfulRoundingTensorRingOps.tensorDot_id_error_le (Ks := Buffer Float) (R := Float)
-    xs ys hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
-  simp only [Rounding.loopUnderflow] at this
-  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+    (hn : Rounding.GammaValid (unitRoundoff Float) n) :=
+  LawfulRoundingTensorRingOps.tensorDot_id_error_le (Ks := Buffer Float) (R := Float) xs ys hfin hn
 
 /-- The `rnorm` of a `Float` tensor with the constants filled in (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`):
 `rnorm x = sqrt (re ⟪x, x⟫)` errs by at most `((1 + u)(1 + 2 γ_N) - 1) ‖x‖ + (1 + u) √D + η` with

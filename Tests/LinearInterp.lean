@@ -14,7 +14,8 @@ public meta import NumLean
 The real interpolant at a node, the cell index of a node and inside a cell, and the cell-flip
 Lipschitz bound at `n = 3`; the algorithm `linearInterp` evaluated on a `Float^[4]` table (inside a
 cell, at a node, at the last node and out of range, where the clamped cell index keeps it
-memory-safe); and its error bounds at `Float` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in.
+memory-safe); its error bound at `Float` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in, and the
+cell-flip version through the named constants.
 -/
 
 namespace NumLean.Tests.LinearInterp
@@ -81,18 +82,14 @@ theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : 
   rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 /-- The cell flip at `Float`: against the interpolant at any real `σ ∈ [0, n]`, for example the
-exact coordinate that the computed `s` approximates, the bound of `Float.linearInterp_err` gets
-the extra term `L |s - σ|`. -/
-theorem Float.linearInterp_err_of_perturb {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L σ : ℝ}
+exact coordinate that the computed `s` approximates, the bound of `linearInterp_error_le` gets the
+extra term `L |s - σ|`; stated through its named constants. -/
+example {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L σ : ℝ}
     (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ)
     (hσn : σ ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
+    (hg : GammaValid (unitRoundoff Float) 3)
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
-    (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤
-      L * |toReal s - σ| + Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) +
-        (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
-  have := linearInterp_error_le_of_perturb f s hs h0 hsn hσ0 hσn hfin
-    (by norm_num [Rounding.GammaValid, Float.unitRoundoff_eq_two_zpow]) hM hL hL0
-  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+    (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :=
+  linearInterp_error_le_of_perturb f s hs h0 hsn hσ0 hσn hfin hg hM hL hL0
 
 end NumLean.Tests.LinearInterp
