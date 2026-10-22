@@ -12,7 +12,8 @@ public import NumLean.Data.Tensor.Notation
 # Tests of the real images of float tensors
 
 `toRealMatrix` at `Float^[2, 3]`, the public `Float.toReal_one`, the bridge lemmas to the exact
-transfer `finvecEquiv`/`matrixEquiv`, and `matVecMul.underflowError` at `Float`.
+transfer `finvecEquiv`/`matrixEquiv`, `matVecMul.underflowError` at `Float`, and the entrywise
+`A *ᵥ x` bound at `Float` with the constants filled in.
 -/
 
 namespace NumLean.Tests.MatrixRounding
@@ -55,5 +56,22 @@ example (x : ℝ^[3]) : toRealVec x = finvecEquiv (K := ℝ) (Ks := Array ℝ) x
 example (N : ℕ) (hn : ((N - 1 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     0 ≤ matVecMul.underflowError Float N :=
   matVecMul.underflowError_nonneg Float N (by rwa [Float.unitRoundoff_eq_two_zpow])
+
+open Matrix in
+/-- `A *ᵥ x` on `Float^[m, n]` with the constants filled in: if entry `i` of the computed product
+is finite and `(n + 2) 2⁻⁵³ < 1`, it is within
+`γ_{n+2} (|A| |x|)ᵢ + ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η` of `(A x)ᵢ`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
+theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : Fin m)
+    (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    |toRealVec (A *ᵥ x) i - (toRealMatrix A *ᵥ toRealVec x) i| ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
+          ((toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|) i +
+        ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
+          2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
+  have := matVecMul_error_le Float.toReal_one A x i hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] at this
 
 end NumLean.Tests.MatrixRounding

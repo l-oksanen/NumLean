@@ -158,14 +158,14 @@ variable
 
 omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
 /-- Entry `i` of a tensor of scalars regrouped from its flat view. -/
-private theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
     (T : Tensor R (Fin (n * 1))) (i : I') :
     (ofFlat (X := R) (I := I') T)[i] = T[(toFin i).1]'(by have := (toFin i).2; omega) :=
   rfl
 
 omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
 /-- Entry `i` of a tensor of scalars is entry `toFin i` of its flat view. -/
-private theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
     (A : Tensor R I') (i : I') :
     A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
   rfl

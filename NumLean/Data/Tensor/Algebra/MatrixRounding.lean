@@ -19,6 +19,12 @@ theorems of Phase 5 are stated against these.
 
 `matVecMul.underflowError R N` is the underflow term of the `tensorGemv`/`tensorGemm` law at
 `α = 1`, `β = 0` (`matVecMul` and `matMul` are those kernels with `y = replicate 0`).
+
+`matVecMul_error_le` is the entrywise bound of `A *ᵥ x` against `toRealMatrix A *ᵥ toRealVec x`
+(prototype `Matrix.matvec_err`), from the gemv law through `matVecMul_entry_error_le`, which states
+it with sums over `Fin nJ` of the tensor entries. The index lemmas `getElem_matVecMul_eq_tensorGemv`,
+`getElem_flat_rowMajor_cast` and `getElem_flat_layout_id_cast` read the law's flat entries at the
+layouts of `matVecMul` as tensor entries.
 -/
 
 namespace NumLean.Tensor
@@ -76,5 +82,106 @@ theorem matVecMul.underflowError_nonneg (R : Type) [ROps R] [ToReal R] [LawfulRo
   have hγ := Rounding.gamma_nonneg hu hn
   unfold matVecMul.underflowError
   positivity
+
+section MatVecMul
+
+open TensorRingOps
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+  {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+/-- `fromFin` of the leaf tuple `FinHTuple h(n)` wraps the index. -/
+theorem fromFin_finHTuple_leaf (n : Nat) (j : Fin n) :
+    fromFin (I := FinHTuple h(n)) j = ⟨h(j.1), j.2⟩ :=
+  rfl
+
+/-- The flat view of a vector at the vector layout of `matVecMul` (the identity on `h(nJ)`, cast
+to `h(nJ * 1)`) is the entry `fromFin j`. -/
+theorem getElem_flat_layout_id_cast (x : Tensor R J) (j : Fin nJ) :
+    x.flat[(((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
+        (fromFin (I := FinHTuple h(nJ)) j).val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
+      x[fromFin (I := J) j] := by
+  rw [getElem_eq_getElem_flat_scalar x]
+  apply getElem_nat_congr
+  simp [fromFin_finHTuple_leaf, toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
+    HTuple.toScalar]
+
+/-- The flat view of a matrix at the matrix layout of `matVecMul` (row-major on `h(nI, nJ)`, cast
+to `h(nI * nJ * 1)`) is the entry `(fromFin i, fromFin j)`. -/
+theorem getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : Fin nI) (j : Fin nJ) :
+    A.flat[(((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
+        ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (fromFin (I := FinHTuple h(nJ)) j)).val :
+          Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
+      A[fromFin (I := I) i, fromFin (I := J) j] := by
+  rw [getElem_eq_getElem_flat_scalar A]
+  apply getElem_nat_congr
+  simp [fromFin_finHTuple_leaf, toFin_fromFin, toFin_prod, Layout.rowMajor,
+    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+    HTuple.leaf_toScalar, FinHTuple.prod]
+
+variable [ROps R] [TensorRingOps Rs R]
+
+/-- Entry `fromFin i` of `A *ᵥ x` is entry `⟨h(i), _⟩` of the `tensorGemv` call of `matVecMul`,
+at its output layout. -/
+theorem getElem_matVecMul_eq_tensorGemv (A : Tensor R (I × J)) (x : Tensor R J) (i : Fin nI) :
+    (A *ᵥ x)[fromFin (I := I) i] =
+      (tensorGemv (Ks := Rs) (K := R) (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
+        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
+        x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
+        (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
+        (by grind))[(((Layout.id h(nI)).cast h(nI) h(nI * 1))
+          (⟨h(i.1), i.2⟩ : FinHTuple h(nI)).val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+  simp only [VMul.vmul, matVecMul]
+  rw [getElem_ofFlat_scalar]
+  apply getElem_nat_congr
+  simp [toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id, HTuple.toScalar]
+
+variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
+
+/-- The `tensorGemv` law at `α = 1`, `β = 0` for entry `i` of `A *ᵥ x`, with the sums over
+`Fin nJ` of the tensor entries. -/
+theorem matVecMul_entry_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
+    (x : Tensor R J) (i : Fin nI) (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    |toReal (A *ᵥ x)[fromFin (I := I) i] -
+        ∑ j : Fin nJ,
+          toReal (A[fromFin (I := I) i, fromFin (I := J) j]) * toReal (x[fromFin (I := J) j])| ≤
+      Rounding.gamma (unitRoundoff R) (nJ + 2) *
+          ∑ j : Fin nJ,
+            |toReal (A[fromFin (I := I) i, fromFin (I := J) j])| * |toReal (x[fromFin (I := J) j])| +
+        matVecMul.underflowError R nJ := by
+  have hlaw := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Rs) (R := R) (1 : R) 0
+    (rows := h(nI)) (cols := h(nJ))
+    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
+    x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
+    (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
+    (by grind) ⟨h(i.1), i.2⟩ (by rwa [← getElem_matVecMul_eq_tensorGemv]) hn
+  rw [← getElem_matVecMul_eq_tensorGemv] at hlaw
+  simp only [h1, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero,
+    mul_one] at hlaw
+  convert hlaw using 3
+  · exact Finset.sum_congr rfl fun j _ => by
+      rw [getElem_flat_rowMajor_cast]
+      exact congrArg _ (congrArg toReal (getElem_flat_layout_id_cast x j)).symm
+  all_goals try rfl
+  exact Finset.sum_congr rfl fun j _ => by
+    rw [getElem_flat_rowMajor_cast, abs_mul]
+    exact congrArg _ (congrArg (|toReal ·|) (getElem_flat_layout_id_cast x j)).symm
+
+open Matrix in
+/-- Entrywise error of `A *ᵥ x` against Mathlib's `toRealMatrix A *ᵥ toRealVec x` (prototype
+`Matrix.matvec_err`): `|fl(A x)ᵢ - (A x)ᵢ| ≤ γ(N+2) (|A| |x|)ᵢ + matVecMul.underflowError R N`,
+`N = nJ`. The constant is `γ(N+2)`, not `γN`, because `matVecMul` is `tensorGemv 1 0` with
+`y = replicate 0`. -/
+theorem matVecMul_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (x : Tensor R J)
+    (i : Fin nI) (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    |toRealVec (A *ᵥ x) i - (toRealMatrix A *ᵥ toRealVec x) i| ≤
+      Rounding.gamma (unitRoundoff R) (nJ + 2) *
+          ((toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|) i +
+        matVecMul.underflowError R nJ := by
+  simpa [Matrix.mulVec, dotProduct] using matVecMul_entry_error_le h1 A x i hfin hn
+
+end MatVecMul
 
 end NumLean.Tensor
