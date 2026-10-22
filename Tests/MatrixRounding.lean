@@ -11,7 +11,7 @@ public import NumLean.Data.Tensor.Notation
 /-!
 # Tests of the real images of float tensors
 
-`toRealMatrix` at `Float^[2, 3]`, the public `Float.toReal_one`, the bridge lemmas to the exact
+`toRealMatrix` at `Float^[2, 3]`, the public `LawfulRoundingROps.toReal_one`, the bridge lemmas to the exact
 transfer `finvecEquiv`/`matrixEquiv`, `Rounding.gemvUnderflow` at `Float`, and the dot, `A *ᵥ x`
 and `A *ᵥ B` bounds at `Float` with the constants filled in (one test per kernel); the norm and
 backward forms are instantiated at `Float` with their named constants.
@@ -28,11 +28,11 @@ example (A : Float^[2, 3]) (i : Fin 2) (j : Fin 3) :
 example (x : Float^[3]) (i : Fin 3) : toRealVec x i = toReal (x[fromFin (I := Fin 3) i]) := by
   simp
 
-example : toReal (1 : Float) = 1 := Float.toReal_one
+example : toReal (1 : Float) = 1 := LawfulRoundingROps.toReal_one
 
-example : toReal (1 : Float32) = 1 := NumLean.Float32.toReal_one
+example : toReal (1 : Float32) = 1 := LawfulRoundingROps.toReal_one
 
-example : ROps.IsFinite (1 : Float) := Float.isFinite_one
+example : ROps.IsFinite (1 : Float) := IEEEBinary.isFinite_one
 
 /-- The bridge lemma used at a real tensor: `toReal` is the identity, so the real image of a real
 matrix is its `matrixEquiv` image. -/

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.Round
-public import NumLean.Data.Scalars.Float64.Bits
+public import NumLean.Data.Scalars.IEEE.Bits
 @[expose] public section
 
 /-!
@@ -9,7 +9,7 @@ public import NumLean.Data.Scalars.Float64.Bits
 
 `unpack` produces canonical floats, and `pack` followed by `unpack` returns a canonical float
 unchanged unless it overflows to infinity. The converse direction, `pack` after `unpack`, is in
-`NumLean.Data.Scalars.Float64.Bits` (`pack_unpack`).
+`NumLean.Data.Scalars.IEEE.Bits` (`pack_unpack`).
 -/
 
 namespace Float.Model.UnpackedFloat
@@ -102,6 +102,17 @@ private theorem packedNaN_mantissa_ne_zero (spec : Format) :
 /-- The biased exponent of a finite float does not overflow. -/
 def FitsExponentRange (spec : Format) (e : ℤ) : Prop :=
   (e + spec.exponentBias + spec.mantissaBitsWithoutImplicit).toNat + 1 < 2 ^ spec.exponentBits
+
+/-- The integers of `p` bits do not overflow iff `p ≤ emax + 1`; this holds for binary16/32/64/128. -/
+theorem fitsExponentRange_zero_iff (spec : Format) :
+    FitsExponentRange spec 0 ↔ spec.mantissaBits ≤ spec.exponentBias + 1 := by
+  have h2 : 2 ^ spec.exponentBits = 2 * 2 ^ (spec.exponentBits - 1) := by
+    obtain ⟨k, hk⟩ : ∃ k, spec.exponentBits = k + 1 := ⟨spec.exponentBits - 1, by have := spec.he; omega⟩
+    rw [hk]; simp [pow_succ, mul_comm]
+  have h3 : 0 < 2 ^ (spec.exponentBits - 1) := Nat.two_pow_pos _
+  unfold FitsExponentRange Format.exponentBias Format.mantissaBits
+  rw [h2]
+  omega
 
 theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
     (hc : IsCanonical spec (.finite s m e hm)) (hno : FitsExponentRange spec e) :

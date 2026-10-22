@@ -49,6 +49,26 @@ example {α : Type} (f : α → ℝ) (t : NumLean.Rounding.SumTree α) :
 example : LawfulRoundingROps Float := inferInstance
 example : LawfulRoundingROps Float32 := inferInstance
 
+/-! ### The `IEEEBinary` layer at `Float` -/
+
+example : IEEEBinary Float := inferInstance
+noncomputable example : ToReal Float := inferInstance
+example : IEEEBinary.format Float = .binary64 := rfl
+
+/-- A generic lemma of the layer, used at `Float`. -/
+example {a b : Float} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+    toReal (ROps.max a b) = max (toReal a) (toReal b) := IEEEBinary.max_exact ha hb
+
+/-! ### The `IEEEBinary` layer at `Float32` -/
+
+example : IEEEBinary Float32 := inferInstance
+noncomputable example : ToReal Float32 := inferInstance
+example : IEEEBinary.format Float32 = .binary32 := rfl
+
+/-- A generic lemma of the layer, used at `Float32`. -/
+example {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+    toReal (ROps.min a b) = min (toReal a) (toReal b) := IEEEBinary.min_exact ha hb
+
 example : unitRoundoff Float = 2 ^ (-53 : ℤ) := Float.unitRoundoff_eq_two_zpow
 example : unitRoundoff Float32 = 2 ^ (-24 : ℤ) := Float32.unitRoundoff_eq_two_zpow
 example : underflowBound Float = 2 ^ (-1075 : ℤ) := Float.underflowBound_eq_two_zpow

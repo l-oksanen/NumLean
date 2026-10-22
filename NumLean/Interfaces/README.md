@@ -95,7 +95,8 @@ There is no `FloatArray`-based storage, no sized view of `ArrayType`, and no com
 ### Float bits and postulates
 
 `Float.ofBits_toBits` and `Float32.ofBits_toBits` are proved from the core `Float.Model`/
-`Float32.Model`. The library depends only on `propext`, `Classical.choice` and `Quot.sound`;
+`Float32.Model`, through the generic `UnpackedFloat.pack_unpack` (`NumLean/Data/Scalars/IEEE/Bits.lean`,
+which imports only `Init`; `Float64/Bits.lean` and `Float32/Bits.lean` only specialise it). The library depends only on `propext`, `Classical.choice` and `Quot.sound`;
 `Tests/Audit.lean` checks this for every safe `NumLean.*` constant at build time.
 
 ### `unsafe` views and trusted run-time code
@@ -123,7 +124,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/Scalars/Complex32/RealAction.lean`.
   - `Float.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and the
     `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
-    (`Float.Model.UnpackedFloat.floorToIntegral` & co.), the compiled code is C
+    (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic
+    `NumLean/Data/Scalars/IEEE/Floor.lean`), the compiled code is C
     `floor`/`ceil`/`round` (`floorf`/`ceilf`/`roundf`) through `implemented_by`. IEEE rounding to an
     integer is exact, so the two agree bit for bit, signed zeros included (`ceil (-0.3) = -0`);
     only the `NaN` payload differs, and the model identifies it. `Tests/ExactFloor.lean` pins the
@@ -152,6 +154,17 @@ this is the summary.
     (`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at
     `Float32` (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
     `NumLean/Data/Scalars/Float64/Rounding.lean` and `NumLean/Data/Scalars/Float32/Rounding.lean`.
+  - Where the scalar instances come from. `Float` and `Float32` are IEEE binary floats through core's
+    model, stated once as the class `IEEEBinary F` (`NumLean/Data/Scalars/IEEE/Binary.lean`): the
+    format, the unpacking and the definitional facts that hold by `rfl`. Every law (the standard
+    model, the exact operations, the constants, the rounding family, `cellIndex`, the generic part of
+    the decimal-literal laws) is proved once, in the namespace `NumLean.IEEEBinary`.
+    `ToReal Float` and `ToReal Float32` are the generic `IEEEBinary.instToReal`, and
+    `LawfulRoundingROps Float`/`Float32` are `LawfulRoundingROps.ofIEEEBinary`. Users state their
+    results with `LawfulRoundingROps` (the intended API); the `IEEEBinary.*` lemmas are for code that
+    works with the model. The instances `IEEEBinary Float`/`Float32` are in `Float64/Rounding.lean`/
+    `Float32/Rounding.lean`, which also hold what differs per type: the numeric `u`/`η` equations, the
+    table of powers of ten behind `ofScientific` and the bits of `π`.
   - `γ k = k u / (1 - k u)` is `NumLean.Rounding.gamma u k` (`NumLean/Mathlib/Rounding/Gamma.lean`),
     valid when `Rounding.GammaValid u k` (`k u < 1`); its lemmas are `gamma_succ`,
     `one_add_pow_sub_one_le_gamma`, `le_gamma` and `gamma_zero_left`.
@@ -223,6 +236,9 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
 **Classes and instances.**
 
   - `LawfulRoundingROps`: `ℝ`, `Float`, `Float32` (`NumLean/Data/Scalars/Real/Rounding.lean`, `Float64/Rounding.lean`, `Float32/Rounding.lean`).
+    `Float` and `Float32` are `LawfulRoundingROps.ofIEEEBinary` over the layer `IEEEBinary`
+    (`NumLean/Data/Scalars/IEEE/Binary.lean`), with their `IEEEBinary` instances in the same two
+    files; their `ToReal` is the generic `IEEEBinary.instToReal`.
   - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Real/Rounding.lean`, `Complex64/Rounding.lean`, `Complex32/Rounding.lean`, same directory).
     Complex multiplication is given as bounds only (its real and imaginary parts are two roundings
     each, and the exact formula would fix an evaluation). The norm form is
@@ -290,6 +306,11 @@ rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanS
 (correct rounding of the operations, floor, `OfScientific`, `sqrt`) are in
 `NumLean/Data/Scalars/IEEE/`, generic in the format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`,
 the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.underflowBound`.
+`IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
+once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegral`/
+`roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Bits.lean` has
+`pack_unpack` (the generic core of `Float.ofBits_toBits`); `IEEE/OfRat.lean` has
+`ratToUnpackedFloat`, the correctly rounded conversion of a rational.
 
 **Examples at `Float`**, one constants-filled test per kernel with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the
 others through the named constants: `Tests/Rounding.lean`,

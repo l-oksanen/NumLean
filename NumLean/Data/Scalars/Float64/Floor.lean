@@ -4,14 +4,14 @@ public import Init.Data.Float.Float
 public import Init.Data.Float.Model.Float
 public import Init.Data.Float.Model.Unpacked.Round
 public import NumLean.Data.Scalars.Float64.Basic
+public import NumLean.Data.Scalars.IEEE.Floor
 
 /-!
 # Exact `floor`/`ceil`/`round` on `Float`
 
-The generic part extends core's `Float.Model.UnpackedFloat` with the exact integer
-`floorInt`/`ceilInt`/`roundInt` and the IEEE 754 `roundToIntegral*` operations
-(`floorToIntegral`, `ceilToIntegral`, `roundToIntegral`), in any `Format`. `Float32/Floor.lean` uses
-them with `.binary32`.
+The model functions `UnpackedFloat.floorToIntegral`/`ceilToIntegral`/`roundToIntegral` and
+`floorInt`/`ceilInt`/`roundInt` are in `NumLean/Data/Scalars/IEEE/Floor.lean`, which this file
+imports.
 
 * `NumLean.Float.exactFloor`, `exactCeil`, `exactRound`: logical body is the model function; the
   compiled code is C `floor`/`ceil`/`round`. This is trusted run-time code: IEEE `floor`/`ceil`/
@@ -22,52 +22,9 @@ them with `.binary32`.
 * `NumLean.Float.floorInt`: the exact `⌊x⌋ : Int` without saturation; `0` for NaN and `±∞`. Model
   code, off the hot path.
 * `NumLean.Float.cellIndex`: `⌊x⌋` clamped to `[0, n]`, with a fast path without `Int`.
-
-This file only imports `Init` and the fast-literals module, so it could be upstreamed to core.
 -/
 
 @[expose] public section
-
-namespace Float.Model.UnpackedFloat
-
-/-- The integer floor `⌊x⌋` of an unpacked float; `0` for zero, `±∞` and `NaN`. -/
-def floorInt : UnpackedFloat → Int
-  | .finite s m e _ =>
-    if 0 ≤ e then s.apply m * 2 ^ e.toNat else s.apply m / (2 ^ (-e).toNat : Nat)
-  | _ => 0
-
-/-- The integer ceiling `⌈x⌉` of an unpacked float; `0` for zero, `±∞` and `NaN`. -/
-def ceilInt : UnpackedFloat → Int
-  | .finite s m e _ =>
-    if 0 ≤ e then s.apply m * 2 ^ e.toNat else -(-s.apply m / (2 ^ (-e).toNat : Nat))
-  | _ => 0
-
-/-- The integer nearest to an unpacked float, ties away from zero (C `round`); `0` for zero, `±∞`
-and `NaN`. -/
-def roundInt : UnpackedFloat → Int
-  | .finite s m e _ =>
-    if 0 ≤ e then s.apply m * 2 ^ e.toNat
-    else s.apply ((2 * m + 2 ^ (-e).toNat) / 2 ^ ((-e).toNat + 1))
-  | _ => 0
-
-/-- IEEE 754 `roundToIntegral` towards `-∞`. A finite float with a non-negative exponent is already
-integral and is returned unchanged; a zero result keeps the sign of the argument. Zero, infinities
-and `NaN` are returned unchanged. -/
-def floorToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
-  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.floorInt 0 s
-  | x => x
-
-/-- IEEE 754 `roundToIntegral` towards `+∞`; see `floorToIntegral`. -/
-def ceilToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
-  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.ceilInt 0 s
-  | x => x
-
-/-- IEEE 754 `roundToIntegral` to nearest, ties away from zero; see `floorToIntegral`. -/
-def roundToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
-  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.roundInt 0 s
-  | x => x
-
-end Float.Model.UnpackedFloat
 
 namespace NumLean.Float
 
