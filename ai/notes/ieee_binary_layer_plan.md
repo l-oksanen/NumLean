@@ -183,11 +183,11 @@ from `IEEEBinary.unitRoundoff_eq`/`underflowBound_eq`).
 over the format). Build `LawfulRoundingROps Float32` with `LawfulRoundingROps.ofIEEEBinary`,
 passing the three per-type laws (`ofScientific_error_le`, `isFinite_pi`, `pi_error_le`); delete
 `Float32`'s direct `ToReal` instance at the same time. The generic `ToReal` is noncomputable, so
-test examples that use it are `noncomputable example`. Minor open point, not blocking:
-`toReal_machinePrec`/`toReal_minSubnormal` still carry the old `(R := F)` binder; `(ROps.machinePrec
-: F)` would read better, change it if a step touches them.
+test examples that use it are `noncomputable example`. Minor open point (closed in
+Phase 2): `toReal_machinePrec`/`toReal_minSubnormal` carried the old `(R := F)` binder; they now
+write `(ROps.machinePrec : F)`.
 
-## Phase 2: `Float32`, the generic `Floor` code, documentation
+## Phase 2: `Float32`, the generic `Floor` code, documentation [done]
 
 Workflow-step-build: changed
 
@@ -198,7 +198,7 @@ Workflow-step-build: changed
   `IEEE/Floor.lean`; one `fitsExponentRange_zero` over the format; the `cellIndex` argument once.
 - Docs: module docstrings of the touched files; `NumLean/Interfaces/README.md` (where the scalar
   rounding instances come from); a `### Removed names` table in this note (old public name → its
-  replacement) for the downstream bumps.
+  replacement) for the downstream bumps. (Done: see "Phase 2 record".)
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; both float types go
 through `IEEEBinary`; no per-type copy of a generic lemma remains (check: normalise the two
@@ -207,7 +207,16 @@ through `IEEEBinary`; no per-type copy of a generic lemma remains (check: normal
 
 ### Phase 2 record
 
-Phase 2 is built and awaits the gate; this record is not the gate's verdict.
+Phase 2 passed its gate: the exit criterion holds item by item (`lake build NumLeanAll Tests`, 3653
+jobs, no warnings; both float types go through `IEEEBinary`; no per-type copy of a generic lemma;
+`Float32` imports no `Float64` module; line counts and the removed-names table below). Known and
+not blocking: the per-type `Rounding.lean` files stay above rule 2's target of about 80 lines (the
+remainder is the literal table, see "Line counts"); a few lines run past 100 characters
+(`Float32/Floor.lean` line 11, the `pack_unpack` sentence in `Interfaces/README.md`, and the
+docstring and `obtain` line of `fitsExponentRange_zero_iff` in `IEEE/Pack.lean`), to wrap when a
+later step touches those files. The `cellIndex` argument (`toNat_toUInt64_eq_floor`) exists once
+and is used only by `IEEEBinary.cellIndex_exact`; the per-type `cellIndex` definitions are
+compiled run-time code (rule 6) and stay per type.
 
 #### Removed names
 
