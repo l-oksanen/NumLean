@@ -22,6 +22,38 @@ namespace NumLean
 /-- The exact real value of a `Float`: `0` for NaN and `±∞`. -/
 noncomputable instance : ToReal Float := ToReal.invFunOfZero fun x => x.toModel.unpack.toReal
 
+/-- `Float` is IEEE 754 `binary64` through core's model `Float.Model`: every field is an `rfl`
+unfolding of `x.toModel.unpack`. -/
+instance : IEEEBinary Float where
+  format := .binary64
+  unpack x := x.toModel.unpack
+  exists_unpack_eq x := ⟨x.toModel.toBits.toBitVec, rfl⟩
+  unpack_add _ _ := rfl
+  unpack_sub _ _ := rfl
+  unpack_mul _ _ := rfl
+  unpack_div _ _ := rfl
+  unpack_sqrt _ := rfl
+  unpack_neg _ := rfl
+  unpack_abs _ := rfl
+  unpack_floor _ := rfl
+  unpack_ceil _ := rfl
+  unpack_round _ := rfl
+  floorInt_eq _ := rfl
+  isFinite_eq _ := rfl
+  isNaN_eq _ := rfl
+  le_iff _ _ := decide_eq_true_iff
+  lt_iff _ _ := decide_eq_true_iff
+  max_def _ _ := rfl
+  min_def _ _ := rfl
+  unpack_zero := rfl
+  unpack_one := rfl
+  unpack_machinePrec := rfl
+  unpack_minSubnormal := rfl
+  fitsExponentRange_zero := Float.Model.UnpackedFloat.fitsExponentRange_zero_binary64
+  two63 := NumLean.Float.two63
+  unpack_two63 := rfl
+  cellIndex_def _ _ := rfl
+
 end NumLean
 
 namespace NumLean.Float
