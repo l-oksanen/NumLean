@@ -2,7 +2,10 @@ module
 
 public import NumLean.Data.Scalars.Float32.Basic
 public import NumLean.Data.Scalars.Float32.Floor
-public import NumLean.Data.Scalars.Float64.Algebra
+public import NumLean.Data.Scalars.IEEE.OfRat
+public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra.Axpy
+public import NumLean.Interfaces.Algebra.RCLike.Basic
 
 @[expose] public section
 

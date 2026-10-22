@@ -1,14 +1,13 @@
 module
 
 public import Init.Data.Float.Float32
-public import NumLean.Data.Scalars.Float64.Bits
+public import NumLean.Data.Scalars.IEEE.Bits
 
 /-!
 # `Float32.ofBits` is a left inverse of `Float32.toBits`
 
-The `Float32` analogue of `NumLean/Data/Scalars/Float64/Bits.lean`, from the generic
-`Float.Model.UnpackedFloat.pack_unpack`. This file only imports `Init` (and the `Float` file), so
-it could be upstreamed to core.
+From the generic `Float.Model.UnpackedFloat.pack_unpack` of `NumLean/Data/Scalars/IEEE/Bits.lean`.
+This file only imports `Init` and that file, so it could be upstreamed to core.
 -/
 
 @[expose] public section

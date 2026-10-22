@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.Round
-public import NumLean.Data.Scalars.Float64.Bits
+public import NumLean.Data.Scalars.IEEE.Bits
 @[expose] public section
 
 /-!
@@ -9,7 +9,7 @@ public import NumLean.Data.Scalars.Float64.Bits
 
 `unpack` produces canonical floats, and `pack` followed by `unpack` returns a canonical float
 unchanged unless it overflows to infinity. The converse direction, `pack` after `unpack`, is in
-`NumLean.Data.Scalars.Float64.Bits` (`pack_unpack`).
+`NumLean.Data.Scalars.IEEE.Bits` (`pack_unpack`).
 -/
 
 namespace Float.Model.UnpackedFloat
