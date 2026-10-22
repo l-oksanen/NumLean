@@ -138,4 +138,48 @@ bench and a contiguous-copy bench recorded here (before/after); generated C chec
 
 ### Removed names
 
-(filled by the plan)
+`NumLean/Data/ScalarArrays.lean`, `c/scalar_arrays.c` and `Tests/ScalarArrays.lean` are deleted
+(`libNumLeanNative` collects `c/*.c`, so the lakefile needs no edit; the target stays for the
+`Complex64` kernels). The C symbols `lean_{int32,int64,usize}_array_*` and
+`lean_mk_empty_{int32,int64,usize}_array` are gone. There is no `GetElem` and no `BEq` on `Buffer`:
+compare through `toArray`.
+
+For `A ∈ {Int32Array, Int64Array, USizeArray}` with element `E ∈ {Int32, Int64, USize}`, the
+replacement is on `Buffer Int32` / `Buffer Int64` / `Buffer UInt64` (the old `USizeArray` elements
+`USize` become `UInt64`; convert with `UInt64.toUSize`/`USize.toUInt64`):
+
+| removed | replacement |
+|---|---|
+| `A.mk`, `A.data` (structure over `Array E`) | `Buffer.ofArray`, `Buffer.toArray` |
+| `A.ext`, derived `BEq A` | `Buffer.ext` (from `xs.toArray = ys.toArray`); compare through `toArray` |
+| `A.emptyWithCapacity` | `Buffer.emptyWithCapacity` / `ArrayType.emptyWithCapacity` |
+| `Inhabited A` | the `Inhabited (Buffer K)` instance |
+| `A.empty`, `EmptyCollection A` | `Buffer.emptyWithCapacity 0` (or `ArrayType.emptyWithCapacity 0`); `Buffer` has no `EmptyCollection` instance and no `Buffer.empty` |
+| `A.push` | `Buffer.push` (`ArrayType.push`) |
+| `A.size` | `Buffer.size` |
+| `A.usize` | `xs.size.toUSize` |
+| `A.uget` | `Buffer.uget` |
+| `A.get`, `A.get!`, `GetElem A Nat E`, `GetElem A USize E` | `Buffer.get`, `Buffer.get!` (`Buffer.getD`); no `xs[i]` notation |
+| `A.uset`, `A.set`, `A.set!` | `Buffer.uset`, `Buffer.set`, `Buffer.set!` (new, see below) |
+| `USizeArray.replicate` | `Buffer.replicate` |
+| `USizeArray.iota n hn` | `Buffer.ofFn n fun i => i.1.toUInt64` |
+| `USizeArray.FitsByteCapacity` | `n < 2 ^ 64` (the `Buffer UInt64` capacity bound is `n * 8` bytes; no hypothesis is needed for building) |
+| `USizeArray.size_replicate`, `size_iota`, `get_replicate`, `get_iota`, `get!_iota` | the `Buffer` lemmas `size_replicate`, `size_ofFn`, `get_replicate`, `get_ofFn`, `get!_eq_getD` with `getD_of_lt` |
+| `Tests.ScalarArrays` | removed; the same behaviour is tested in `Tests/Buffer.lean` |
+
+Changed signatures (the type is now `Buffer UInt64`, the elements `UInt64`; the names are kept):
+`LookupMap.table`, `Ragged.offsets`, `Bucketed.keys`/`permutation`/`inverse`/`offsets`,
+`OffsetsValid`, `Bucketed.Certificate`/`LinearCertificate`/`mk?`/`mkLinear?`, `KeysInRange`, the
+`bucket*` kernels (`bucketCounts`, `bucketOffsets`, `bucketCursors`, `bucketMaps`, `bucket?`),
+`LookupMap.mk?`, `Ragged.mk?`, `copyGatherImpl`. `LookupMap.identity` has the hypothesis
+`n < 2 ^ 64` instead of `USizeArray.FitsByteCapacity n`.
+
+Added in this phase: `ArrayType.reserve`, `ArrayType.toArray_reserve` (with `size_reserve`,
+`reserve_eq_self`, `get_reserve`), `Bytes.reserve` (inline C extern in `ByteRepr/Native.lean`, with
+`Bytes.reserve_eq`), `Buffer.reserve` (with `reserve_eq`, `toArray_reserve`), `Buffer.set!` (with
+`set!_eq_set`, `set!_of_le`, `size_set!`, `toArray_set!`), and the simp lemmas `getD_ofArray`,
+`get!_ofArray` (and `get_ofArray` now `@[simp]`).
+
+Rule 5 choice: no index of this phase uses `UInt32`. Bucket keys are bounded only by an arbitrary
+`nBuckets`, and offsets and permutation entries by an arbitrary `n`; nothing proves they are below
+2³², so they are `UInt64`.

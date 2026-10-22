@@ -349,8 +349,7 @@ others through the named constants: `Tests/Rounding.lean`,
 Every summation bound holds for any summation tree: a tree with `n` leaves has depth at most `n - 1`,
 and the bound is `γ` of the depth. So the blocked and vectorized C kernels are covered as well as the
 Lean bodies, provided no FMA contraction happens. The C files are compiled with `-ffp-contract=off`.
-The flag stays in `lakefile.lean`, and the C files (`c/scalar_arrays.c`,
-`c/complex64_tensor_ops.c`) say so in a comment.
+The flag stays in `lakefile.lean`, and the C file `c/complex64_tensor_ops.c` says so in a comment.
 
 ### How to use a bound
 

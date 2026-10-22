@@ -49,7 +49,6 @@ public import Tests.RealFunctions
 public import Tests.RealModel
 public import Tests.Ragged
 public import Tests.RNormBridge
-public import Tests.ScalarArrays
 public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
@@ -85,7 +84,6 @@ def main : IO Unit := do
   NumLean.Tests.ComplexFunctions.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
-  NumLean.Tests.ScalarArrays.run
   NumLean.Tests.Lookup.run
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run

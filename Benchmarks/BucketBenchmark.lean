@@ -32,13 +32,13 @@ namespace Benchmarks.BucketBenchmark
 
 /-! ### Input helpers (the only code that names the index array type) -/
 
-abbrev Idx := USizeArray
+abbrev Idx := Buffer UInt64
 
 /-- The array `#[f 0, …, f (n - 1)]` (filled in place; no `push`). -/
 def idxOfFn (n : Nat) (f : Nat → Nat) : Idx := Id.run do
-  let mut a : Idx := USizeArray.replicate n 0
+  let mut a : Idx := Buffer.replicate n 0
   for i in [0:n] do
-    a := a.set! i (f i).toUSize
+    a := a.set! i (f i).toUInt64
   return a
 
 def idxSize (a : Idx) : Nat := a.size
