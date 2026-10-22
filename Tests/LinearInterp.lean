@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Tensor.Notation
-public import NumLean.Mathlib.Rounding.LinearInterp
+public import NumLean.Mathlib.Analysis.LinearInterp
 public import NumLean.Rounding.LinearInterp
 public meta import NumLean
 
@@ -21,23 +21,24 @@ namespace NumLean.Tests.LinearInterp
 
 open NumLean Rounding Tensor
 
-example (f : Fin 4 → ℝ) : realLinearInterp f 2 = f 2 := by
-  simpa using realLinearInterp_natCast f 2
+example (f : Fin 4 → ℝ) : Real.linearInterp f 2 = f 2 := by
+  simpa using Real.linearInterp_natCast f 2
 
-example : nextNode (3 : Fin 4) = 3 := rfl
+example : Fin.clamp (3 + 1) 3 = (3 : Fin 4) := by decide
 
-example : nextNode (1 : Fin 4) = 2 := rfl
+example : Fin.clamp (1 + 1) 3 = (2 : Fin 4) := by decide
 
-example : ((realCellIndex (5 / 2) 3 : ℕ) : ℤ) = 2 := by
-  rw [realCellIndex_eq_floor (by norm_num) (by norm_num)]
-  norm_num [Int.floor_eq_iff]
+example : (Fin.clamp ⌊(5 / 2 : ℝ)⌋₊ 3 : ℕ) = 2 := by
+  rw [Real.val_clamp_floor (by norm_num)]
+  norm_num [Nat.floor_eq_iff]
 
 /-- The cell-flip bound at `n = 3`: nodes whose consecutive values differ by at most `L` give an
 `L`-Lipschitz interpolant on `[0, 3]`, also across the node `1`. -/
-example (f : Fin 4 → ℝ) (L : ℝ) (hL : ∀ j : Fin 3, |f j.succ - f j.castSucc| ≤ L) :
-    |realLinearInterp f (11 / 10) - realLinearInterp f (9 / 10)| ≤ L * (1 / 5) := by
-  have := abs_realLinearInterp_sub_le f hL (s := 11 / 10) (σ := 9 / 10)
-    (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+example (f : Fin 4 → ℝ) (L : NNReal) (hL : ∀ j : Fin 3, |f j.succ - f j.castSucc| ≤ L) :
+    |Real.linearInterp f (11 / 10) - Real.linearInterp f (9 / 10)| ≤ L * (1 / 5) := by
+  have := (Real.linearInterp_lipschitzOnWith f hL).dist_le_mul (11 / 10) ⟨by norm_num, by norm_num⟩
+    (9 / 10) ⟨by norm_num, by norm_num⟩
+  simp only [Real.dist_eq] at this
   norm_num at this ⊢
   exact this
 
@@ -73,7 +74,7 @@ theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : 
     (hfin : ROps.IsFinite (linearInterp f s))
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
+    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) + (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
   have := linearInterp_error_le f s hs h0 hsn hfin
     (by norm_num [Rounding.GammaValid, Float.unitRoundoff_eq_two_zpow]) hM hL hL0
@@ -87,7 +88,7 @@ theorem Float.linearInterp_err_of_perturb {n : ℕ} (f : Float^[n + 1]) (s : Flo
     (hσn : σ ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤
+    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤
       L * |toReal s - σ| + Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) +
         (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
   have := linearInterp_error_le_of_perturb f s hs h0 hsn hσ0 hσn hfin

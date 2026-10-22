@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Interfaces.Rounding
-public import NumLean.Mathlib.Rounding.LinearInterp
+public import NumLean.Mathlib.Analysis.LinearInterp
 
 @[expose] public section
 
@@ -13,9 +13,9 @@ public import NumLean.Mathlib.Rounding.LinearInterp
 coordinate `s`: with `k = cellIndex s n` (the clamped `⌊s⌋`, so that every `s`, even `NaN` or `±∞`,
 indexes safely) and the fractional part `t = s - floor s`, it returns `f[k] + t * (f[k'] - f[k])`
 with `k'` the next node. The real counterpart and its Lipschitz bound are the toolkit of
-`NumLean/Mathlib/Rounding/LinearInterp.lean`.
+`NumLean/Mathlib/Analysis/LinearInterp.lean`.
 
-For `s ∈ [0, n]` the cell index is `⌊s⌋` (`cellIndex_eq_realCellIndex`) and the fractional part is
+For `s ∈ [0, n]` the cell index is `⌊s⌋` (`cellIndex_eq_clamp_floor`) and the fractional part is
 exact (`sub_floor_exact`), so only the three arithmetic operations round. With `|f j| ≤ M` and
 consecutive differences at most `L` (`0 ≤ L`):
 
@@ -40,7 +40,7 @@ clamped to `[0, n]`, so every `s`, finite or not, is memory-safe. -/
 @[inline] def linearInterp {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R) : R :=
   let k := ROps.cellIndex s n
   let t := s - ROps.floor s
-  f[k] + t * (f[nextNode k] - f[k])
+  f[k] + t * (f[Fin.clamp (k + 1) n] - f[k])
 
 end Def
 
@@ -50,11 +50,11 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToRe
   [LawfulRoundingROps R]
 
 /-- For finite `s` the computed cell index is the real one. -/
-theorem cellIndex_eq_realCellIndex {s : R} {n : ℕ} (hs : ROps.IsFinite s) :
-    ROps.cellIndex s n = realCellIndex (toReal s) n := by
+theorem cellIndex_eq_clamp_floor {s : R} {n : ℕ} (hs : ROps.IsFinite s) :
+    ROps.cellIndex s n = Fin.clamp ⌊toReal s⌋₊ n := by
   apply Fin.ext
   have h := LawfulRoundingROps.cellIndex_exact (n := n) hs
-  simp only [realCellIndex]
+  rw [Fin.coe_clamp, ← Int.floor_toNat]
   omega
 
 variable {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R)
@@ -67,15 +67,15 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
     (hsn : toReal s ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hu : GammaValid (unitRoundoff R) 3) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
+    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
       Rounding.gamma (unitRoundoff R) 3 * (M + L) + (1 + unitRoundoff R) * underflowBound R := by
   have hu0 := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hγ3 := Rounding.one_add_pow_sub_one_le_gamma hu0 hu
   set k := ROps.cellIndex s n with hk
-  have hkr : k = realCellIndex (toReal s) n := cellIndex_eq_realCellIndex hs
+  have hkr : k = Fin.clamp ⌊toReal s⌋₊ n := cellIndex_eq_clamp_floor hs
   set a := f[k] with ha
-  set b := f[nextNode k] with hb
+  set b := f[Fin.clamp (k + 1) n] with hb
   set t := s - ROps.floor s with ht
   change ROps.IsFinite (a + t * (b - a)) at hfin
   obtain ⟨-, hp⟩ := LawfulRoundingROps.isFinite_add hfin
@@ -83,12 +83,12 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
   obtain ⟨haf, -⟩ := LawfulRoundingROps.isFinite_sub hdf
   -- the exact fractional part
   have hτ : toReal t = toReal s - ((k : ℕ) : ℝ) := by
-    rw [ht, LawfulRoundingROps.sub_floor_exact hs h0, hkr,
-      realCellIndex_cast_eq_floor h0 hsn]
+    rw [ht, LawfulRoundingROps.sub_floor_exact hs h0, hkr, Real.val_clamp_floor hsn,
+      natCast_floor_eq_intCast_floor h0]
   have hτ0 : 0 ≤ toReal t := by
-    rw [hτ, hkr]; linarith [realCellIndex_le h0 hsn]
+    rw [hτ, hkr]; linarith [Real.val_clamp_floor_le h0 hsn]
   have hτ1 : toReal t ≤ 1 := by
-    rw [hτ, hkr]; linarith [sub_realCellIndex_le_one h0 hsn]
+    rw [hτ, hkr]; linarith [Real.sub_val_clamp_floor_le_one hsn]
   -- the three roundings
   have e1 := LawfulRoundingROps.sub_error_le hdf
   have e2 := LawfulRoundingROps.mul_error_le hp
@@ -125,9 +125,9 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
     nlinarith [mul_nonneg hτ0 (abs_nonneg Δ), mul_nonneg hu0 hη, abs_nonneg A,
       mul_nonneg (mul_nonneg hτ0 (abs_nonneg Δ)) hu0, mul_nonneg hu0 (abs_nonneg A)]
   -- the size of the exact terms
-  have hsz := abs_realLinearInterp_le_of_le (fun j : Fin (n + 1) => toReal f[j]) hL hL0 hM h0 hsn
-  have hint : realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s) = A + τ * Δ := by
-    simp only [realLinearInterp]
+  have hsz := Real.abs_linearInterp_le_of_le (fun j : Fin (n + 1) => toReal f[j]) hL hL0 hM h0 hsn
+  have hint : Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s) = A + τ * Δ := by
+    simp only [Real.linearInterp]
     rw [hτ, ← hkr]
   have hsz' : |A| + τ * |Δ| ≤ M + L := by
     have := hsz
@@ -152,14 +152,17 @@ theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
     (hfin : ROps.IsFinite (linearInterp f s)) (hu : GammaValid (unitRoundoff R) 3)
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤
+    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤
       L * |toReal s - σ| + Rounding.gamma (unitRoundoff R) 3 * (M + L) +
         (1 + unitRoundoff R) * underflowBound R := by
   have h1 := linearInterp_error_le f s hs h0 hsn hfin hu hM hL hL0
-  have h2 := abs_realLinearInterp_sub_le (fun j : Fin (n + 1) => toReal f[j]) hL h0 hsn hσ0 hσn
+  have h2 := (Real.linearInterp_lipschitzOnWith (fun j : Fin (n + 1) => toReal f[j])
+    (L := L.toNNReal) (fun j => by simpa [Real.coe_toNNReal _ hL0] using hL j)).dist_le_mul
+    (toReal s) ⟨h0, hsn⟩ σ ⟨hσ0, hσn⟩
+  simp only [Real.dist_eq, Real.coe_toNNReal _ hL0] at h2
   have := abs_sub_le (toReal (linearInterp f s))
-    (realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s))
-    (realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) σ)
+    (Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s))
+    (Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) σ)
   linarith
 
 end Bounds

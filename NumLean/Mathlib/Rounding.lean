@@ -1,10 +1,8 @@
 module
 
 public import NumLean.Mathlib.Rounding.Approx
-public import NumLean.Mathlib.Rounding.ExpLog
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
-public import NumLean.Mathlib.Rounding.LinearInterp
 public import NumLean.Mathlib.Rounding.Loop
 public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Rounding.SumOrders

@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Interfaces.Rounding
-public import NumLean.Mathlib.Rounding.ExpLog
+public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog
 public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
@@ -218,7 +218,7 @@ theorem logSumExpNaive_error_le {n : ℕ} (x : Tensor R (Fin n))
   have hs0 : 0 < ŝ := lt_of_lt_of_le hM hMs
   have hδ : |Real.log ŝ - Real.log S| ≤
       (LogSumExpNaive.sumRelError R n * S + Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) n) / M := by
-    refine (abs_log_sub_log_le hs0 hS).trans ?_
+    refine (Real.abs_log_sub_log_le hs0 hS).trans ?_
     have h0 : 0 ≤ LogSumExpNaive.sumRelError R n * S + Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) n := by
       have := LogSumExpNaive.sumRelError_nonneg R hn
       have := Rounding.loopUnderflow_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R))
@@ -378,7 +378,7 @@ theorem exp_sub_error_le_of_huge_spread {m x : R} (hmx : toReal x ≤ toReal m)
     (hu2 : unitRoundoff R ≤ 1 / 2) :
     |toReal (ROps.exp (x - m)) - Real.exp (toReal x - toReal m)| ≤ termErrorOfHugeSpread R := by
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
-  obtain ⟨hdp, hexp⟩ := Rounding.exp_sub_exp_le_of_perturb (t := toReal x - toReal m)
+  obtain ⟨hdp, hexp⟩ := Real.exp_sub_exp_le_of_perturb (t := toReal x - toReal m)
     (d := toReal (x - m)) (by linarith) hu hu2 (LawfulRoundingROps.sub_error_le hd)
   have h1 := ElementaryFnAccuracy.exp_error_le hd he
   have hd1 : Real.exp (toReal (x - m)) ≤ 1 := Real.exp_le_one_iff.mpr hdp
@@ -404,7 +404,7 @@ theorem exp_sub_error_le {m x : R} {A : ℝ} (hmx : toReal x ≤ toReal m)
   set t := toReal x - toReal m
   have ht : t ≤ 0 := by linarith
   have hta : |t| ≤ A := by rw [abs_of_nonpos ht]; linarith
-  have hp := Rounding.exp_sub_exp_le_mul_of_perturb (d := toReal (x - m)) ht hu
+  have hp := Real.exp_sub_exp_le_mul_of_perturb (d := toReal (x - m)) ht hu
     (LawfulRoundingROps.sub_error_le hd)
   have hρ : unitRoundoff R * |t| * Real.exp (unitRoundoff R * |t|) ≤ shiftPerturbation R A := by
     unfold shiftPerturbation
@@ -606,7 +606,7 @@ theorem logSumExp_error_le_of_sum_error_le (θ : ℝ) (hθ0 : 0 ≤ θ) (hθ : �
   have hs0' : 0 < ŝ := lt_of_lt_of_le (by nlinarith) hs0
   set δ := θ / (1 - θ)
   have hδ : |Real.log ŝ - Real.log S| ≤ δ := by
-    refine (Rounding.abs_log_sub_log_le hs0' hS).trans ?_
+    refine (Real.abs_log_sub_log_le hs0' hS).trans ?_
     have hmin : (1 - θ) * S ≤ min ŝ S := le_min hs0 (by nlinarith)
     calc |ŝ - S| / min ŝ S ≤ θ * S / ((1 - θ) * S) :=
           div_le_div₀ (by positivity) herr (by nlinarith) hmin
@@ -627,7 +627,7 @@ theorem logSumExp_error_le_of_sum_error_le (θ : ℝ) (hθ0 : 0 ≤ θ) (hθ : �
   have hadd := LawfulRoundingROps.add_error_le hfin
   change |toReal (logSumExp x) - (toReal m + l)| ≤ unitRoundoff R * |toReal m + l| at hadd
   have hL : Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i])) = toReal m + Real.log S :=
-    Rounding.log_sum_exp_shift (fun i : Fin (n + 1) => toReal x[i]) (toReal m) hS
+    Real.log_sum_exp_shift (fun i : Fin (n + 1) => toReal x[i]) (toReal m)
   rw [hL]
   have h2 : |toReal m + l| ≤ |toReal m + Real.log S| + |l - Real.log S| := by
     have := abs_add_le (toReal m + Real.log S) (l - Real.log S)
