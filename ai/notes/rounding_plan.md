@@ -21,7 +21,9 @@ All mathematics already exists and is proved (no `sorry`, standard axioms only) 
 standalone prototype `~/Documents/LeanRounding` at commit `1d7c43f` (toolchain v4.34.1, Mathlib
 as NumLean). This plan **ports** it into NumLean; it does not redesign the mathematics. Keep the
 proofs; adapt names, namespaces (`NumLean`), and the interfaces (`ElemOps` → `ROps`/`RCOps`).
-Prototype map (source → target) is in each phase.
+Prototype map (source → target) is in each phase; the complete module map is `### Prototype module map`
+in Phase 6. The prototype directory is deleted by the owner after Phase 6 (decision of 2026-10-22):
+nothing in it is edited and it gets no README pointing to NumLean.
 
 ## Design rules (fixed)
 
