@@ -696,6 +696,9 @@ huge spread); `abs_realLinearInterp_sub_le`, `linearInterp_error_le`, `linearInt
 Decisions settled:
 - the matrix forms carry `γ(N+2)` and `matVecMul.underflowError`, because `*ᵥ` is gemv/gemm with
   `α = 1`, `β = 0` on `y = replicate 0`;
+- the sup/Euclidean/Frobenius forms take `hfin` for all entries and a size hypothesis `hn`
+  (so that `γ` is defined and the underflow term is nonnegative); `toRealVec_eq_finvecEquiv` and
+  `toRealMatrix_eq_matrixEquiv` link `toRealVec`/`toRealMatrix` to the existing transfer;
 - the hypothesis `h1 : toReal (1 : R) = 1`; `Float.toReal_one` and `Float32.toReal_one` are public;
 - `getElem_ofFlat_scalar` and `getElem_eq_getElem_flat_scalar` of `Equiv.lean` are public;
 - the matrix `EuclideanSpace`-style form is the Frobenius norm (`matMul_frobenius_error_le`, last term
@@ -703,20 +706,27 @@ Decisions settled:
 - logsumexp/softmax are example algorithms in `NumLean/Rounding/` (NumLean has no such operations;
   promoting them to operations is left to the owner), with `Tensor.maxEntry` as the new max reduction;
 - interpolation: unit grid `0, …, n`, clamped `cellIndex`, `nextNode = min (k+1) n`, exact `s - floor s`
-  on `[0, n]`; the interpolation bounds take the extra hypothesis `0 ≤ L` (false for `n = 0` without it).
+  on `[0, n]`; the interpolation bounds (and `abs_realLinearInterp_le_of_le`) take the extra hypothesis
+  `0 ≤ L` (false for `n = 0` without it; for `n ≥ 1` it follows from the Lipschitz hypothesis);
+- the backward forms are `Rounding.exists_backward_of_forward` applied per entry/row, with
+  `Δx i = θ i * x i`, `ΔA i j = θ i j * A i j`; the Float examples call the generic theorems by their
+  full names (`NumLean.Tensor.dot_backward`, …);
+- tests importing `Tensor.maxEntry` evals need `meta NumLean`; the `exp`/`log` budgets stay symbolic
+  (`ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp`/`.log`) in the Float examples.
 Left for Phase 6: the README mention of the derived results (matrix, logsumexp/softmax, interpolation).
 
-- Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
+- [done] Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
   entrywise, sup-norm and `EuclideanSpace` forms of matrix–vector and matrix–matrix products,
   backward forms `fl(x·y) = (x+Δx)·y + e`, `fl(Ax) = (A+ΔA)x + e` (prototype `Matrix.lean`).
 - Complex multiply `√2 γ₂` (prototype `Cx.mul_err`): **done in Phase 4** (s10),
   `LawfulRoundingRCOps.norm_mul_error_le` in `NumLean/Interfaces/Rounding/RCOpsNorm.lean`, together with
   the norm lemmas for addition and multiplication with approximate operands; nothing is left for Phase 5.
-- `logsumexp`/`softmax`: naive and max-shifted, both bound versions (uniform `ε` and spread `A`),
-  from `ElementaryFnAccuracy` (prototype `Softmax.lean`, `SoftmaxShift.lean`). If NumLean has (or
+- [done] `logsumexp`/`softmax`: naive and max-shifted, both bound versions (uniform `ε` and spread `A`;
+  the naive ones have one bound each, as in the prototype), from `ElementaryFnAccuracy` (prototype
+  `Softmax.lean`, `SoftmaxShift.lean`). If NumLean has (or
   should have) `logsumexp`/`softmax` operations, prove the bounds for them; otherwise keep them as
   documented example algorithms under `NumLean/Rounding/`.
-- Interpolation: the clamped cell index and the exact fractional part give the 1-D linear
+- [done] Interpolation: the clamped cell index and the exact fractional part give the 1-D linear
   interpolation bound (continuity across nodes: a cell flip near a node costs only `L·|ŝ - s|`).
 
 ### Phase 5 conventions (planner, 2026-10-22)
@@ -746,9 +756,10 @@ Left for Phase 6: the README mention of the derived results (matrix, logsumexp/s
 3. **Interpolation.** Toolkit `Rounding.realCellIndex`, `Rounding.nextNode` and
    `Rounding.realLinearInterp` in `Mathlib/Rounding/LinearInterp.lean`; example algorithm
    `Rounding.linearInterp` in `NumLean/Rounding/LinearInterp.lean`. Nodes are `f : R^[n+1]` at unit
-   spacing and the coordinate is `s ∈ [0, n]`. The algorithm computes `k = cellIndex s n` and
-   `t = s - floor s` (exact), then returns `f[k] + t * (f[nextNode k] - f[k])`. Bounds:
-   `γ 3 (M + L) + (1 + u) η`, plus `L |s - σ|` for a perturbed coordinate.
+   spacing and the coordinate is `s ∈ [0, n]` (the clamped index keeps every `s` memory-safe). The
+   algorithm computes `k = cellIndex s n` and `t = s - floor s` (exact), then returns `f[k] + t * (f[nextNode k] - f[k])`. Bounds:
+   `γ 3 (M + L) + (1 + u) η` (hypothesis `0 ≤ L` added), plus `L |s - σ|` for a perturbed coordinate
+   (`linearInterp_error_le`, `linearInterp_error_le_of_perturb`).
 4. **Float examples** go in `Tests/MatrixRounding.lean`, `Tests/LogSumExp.lean` and
    `Tests/LinearInterp.lean`, named `Float.<theorem>_err`, with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`
    (`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`).
