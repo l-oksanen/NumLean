@@ -143,6 +143,8 @@ instance : Neg Complex64 where
 instance : Zero Complex64 where
   zero := ⟨0, 0⟩
 
+instance : Inhabited Complex64 := ⟨0⟩
+
 instance : One Complex64 where
   one := ⟨1, 0⟩
 
@@ -231,6 +233,8 @@ instance : RCOps Float Complex64 where
   carg := Complex64.arg
 
 instance : ComplexPairOps Float Complex64 where
+
+instance : ComplexOf Float Complex64 where
 
 instance : Axpy Complex64 Complex64 where
   axpy a x y := a * x + y

@@ -143,6 +143,8 @@ instance : Neg Complex32 where
 instance : Zero Complex32 where
   zero := ⟨0, 0⟩
 
+instance : Inhabited Complex32 := ⟨0⟩
+
 instance : One Complex32 where
   one := ⟨1, 0⟩
 
@@ -231,6 +233,8 @@ instance : RCOps Float32 Complex32 where
   carg := Complex32.arg
 
 instance : ComplexPairOps Float32 Complex32 where
+
+instance : ComplexOf Float32 Complex32 where
 
 example : RCOps Float32 Complex32 := inferInstance
 

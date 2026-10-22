@@ -51,6 +51,8 @@ noncomputable instance : RCOps Real Complex where
 
 instance : ComplexPairOps Real Complex where
 
+instance : ComplexOf ℝ ℂ where
+
 noncomputable instance : Axpy ℝ ℝ where
   axpy a x y := a * x + y
 

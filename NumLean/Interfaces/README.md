@@ -205,6 +205,8 @@ classes with default proofs `by intros; rfl`, and are never hypotheses of a theo
   - `ComplexPairOps R K`, a Prop mixin: `im (make a b) = b`, `im (-z) = -im z`,
     `im (star z) = -im z`. They are true for complex pairs and false on real scalars, where `im` is
     the constant `+0` and `-(+0) = -0`.
+  - `ComplexOf R C`, a fieldless Prop marker making `C` an output of `R` (`RCOps R C` determines
+    `R` from `C`, not `C` from `R`). Binder pattern: `{C : Type} [ComplexOf R C] [RCOps R C]`.
 
 `LawfulRCOps` and `LawfulROps` keep the `toReal` laws; `LawfulRoundingROps` has the single field
 `isRoundingModel` (below) and `toReal_one`, and every exact `LawfulROps` is a `LawfulRoundingROps`
