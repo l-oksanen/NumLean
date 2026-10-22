@@ -25,15 +25,15 @@ open NumLean NumLean.Rounding Tensor
 #guard_msgs in
 #eval (⊞[1.0, -3, 7.5, 2] : Float^[4]).maxEntry
 
-example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.isFinite x[i] = true) :
-    ROps.isFinite x.maxEntry = true :=
+example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ROps.IsFinite x.maxEntry :=
   isFinite_maxEntry x hx
 
-example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.isFinite x[i] = true)
+example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i])
     (i : Fin (n + 1)) : toReal x[i] ≤ toReal x.maxEntry :=
   toReal_le_toReal_maxEntry x hx i
 
-example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.isFinite x[i] = true) :
+example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] :=
   exists_toReal_maxEntry_eq x hx
 
@@ -55,8 +55,8 @@ exponentials and the result are finite, `(n - 1) 2⁻⁵³ < 1` and `M = (1 - θ
 `η = 2⁻¹⁰⁷⁵`, `θ = γ_{n-1} (1 + b u) + b u`, `D = (1 + γ_{n-1}) n η` and `b`, `b'` the `exp`
 and `log` budgets. -/
 theorem Float.logSumExpNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n])
-    (hx : ∀ i : Fin n, ROps.isFinite x[i] = true) (hs : ROps.isFinite (sumExp x) = true)
-    (hfin : ROps.isFinite (logSumExpNaive x) = true)
+    (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite (sumExp x))
+    (hfin : ROps.IsFinite (logSumExpNaive x))
     (hn : ((n - 1 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)
     (hM : 0 < (1 - (Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1) *
           (1 + ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ)) +
@@ -87,8 +87,8 @@ theorem Float.logSumExpNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Flo
 `Float.logSumExpNaive_err`, plus the finiteness of the entry): with `E = exp xᵢ`,
 `|fl(softmax x i) - E / S| ≤ (1 + u) ((b u + θ) E S + η S + E D) / (M S) + u (E / S) + η`. -/
 theorem Float.softmaxNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n])
-    (hx : ∀ i : Fin n, ROps.isFinite x[i] = true) (hs : ROps.isFinite (sumExp x) = true)
-    (i : Fin n) (hfin : ROps.isFinite (softmaxNaive x)[i] = true)
+    (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite (sumExp x))
+    (i : Fin n) (hfin : ROps.IsFinite (softmaxNaive x)[i])
     (hn : ((n - 1 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)
     (hM : 0 < (1 - (Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1) *
           (1 + ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ)) +
@@ -145,8 +145,8 @@ shifted differences and the sum are finite and `n 2⁻⁵³ < 1`, then `S' = Σ 
 `ε = (b + 1) 2⁻⁵³ + 2⁻¹⁰⁷⁵`, `b` the `exp` budget. -/
 theorem Float.sumExpSub_err_of_huge_spread [ElementaryFnAccuracy Float] {n : ℕ}
     (x : Float^[n + 1])
-    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
-    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
+    (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
+    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
     (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
       |toReal (sumExpSub x x.maxEntry) -
@@ -173,8 +173,8 @@ theorem Float.sumExpSub_err_of_huge_spread [ElementaryFnAccuracy Float] {n : ℕ
 `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
 theorem Float.sumExpSub_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1]) {A : ℝ}
     (hA0 : 0 ≤ A) (hA : ∀ i : Fin (n + 1), toReal x.maxEntry - toReal x[i] ≤ A)
-    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
-    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
+    (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
+    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
     (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
       |toReal (sumExpSub x x.maxEntry) -
@@ -202,9 +202,9 @@ differences, the sum and the result are finite, `n 2⁻⁵³ < 1` and `θ < 1`, 
 `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`, `θ = γ_n (1 + (n+1) ε) + (n+1) ε`, `ε = (b + 1) u + η` and `b`, `b'`
 the `exp` and `log` budgets. -/
 theorem Float.logSumExp_err_of_huge_spread [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1])
-    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
-    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
-    (hfin : ROps.isFinite (logSumExp x) = true) (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1)
+    (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
+    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
+    (hfin : ROps.IsFinite (logSumExp x)) (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1)
     (hθ : (Rounding.gamma (2 ^ (-53 : ℤ)) n *
         (1 +
           ((n + 1 : ℕ) : ℝ) *
@@ -250,9 +250,9 @@ theorem Float.logSumExp_err_of_huge_spread [ElementaryFnAccuracy Float] {n : ℕ
 `θ`, `ε` as in `Float.logSumExp_err_of_huge_spread`):
 `|fl(softmax x i) - pᵢ| ≤ (1 + u) (ε + θ pᵢ)/(1 - θ) + u pᵢ + η`. -/
 theorem Float.softmax_err_of_huge_spread [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1])
-    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
-    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
-    (i : Fin (n + 1)) (hfin : ROps.isFinite (softmax x)[i] = true)
+    (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
+    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
+    (i : Fin (n + 1)) (hfin : ROps.IsFinite (softmax x)[i])
     (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1)
     (hθ : (Rounding.gamma (2 ^ (-53 : ℤ)) n *
         (1 +
@@ -300,9 +300,9 @@ theorem Float.softmax_err_of_huge_spread [ElementaryFnAccuracy Float] {n : ℕ} 
 `θ = γ_n (1 + ε) + ε + (1 + γ_n) (n+1) η`, `ε = b u (1 + ρ) + ρ` and `ρ = u A e^(u A)`. -/
 theorem Float.logSumExp_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1]) (A : ℝ)
     (hA0 : 0 ≤ A) (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
-    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
-    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
-    (hfin : ROps.isFinite (logSumExp x) = true) (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1)
+    (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
+    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
+    (hfin : ROps.IsFinite (logSumExp x)) (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1)
     (hθ : (Rounding.gamma (2 ^ (-53 : ℤ)) n *
         (1 +
           (ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ) *
@@ -351,9 +351,9 @@ theorem Float.logSumExp_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n
 `|fl(softmax x i) - pᵢ| ≤ (1 + u) ((ε + θ) pᵢ + η)/(1 - θ) + u pᵢ + η`. -/
 theorem Float.softmax_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1]) (A : ℝ)
     (hA0 : 0 ≤ A) (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
-    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
-    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
-    (i : Fin (n + 1)) (hfin : ROps.isFinite (softmax x)[i] = true)
+    (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
+    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
+    (i : Fin (n + 1)) (hfin : ROps.IsFinite (softmax x)[i])
     (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1)
     (hθ : (Rounding.gamma (2 ^ (-53 : ℤ)) n *
         (1 +

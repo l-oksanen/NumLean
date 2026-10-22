@@ -27,13 +27,11 @@ through `re`/`im`: finiteness of the parts and the error bounds of `re (z * w)` 
 @[hierarchy_graph algebra_lawful]
 class LawfulRoundingRCOps {R : outParam (Type u)} (K : Type v) [ROps R] [ToReal R]
     [RCOps R K] : Prop where
-  isFinite_of_isFinite_re_mul : ∀ z w : K, ROps.isFinite (RCOps.re (z * w)) = true →
-    ROps.isFinite (RCOps.re z) = true ∧ ROps.isFinite (RCOps.im z) = true ∧
-    ROps.isFinite (RCOps.re w) = true ∧ ROps.isFinite (RCOps.im w) = true
-  isFinite_of_isFinite_im_mul : ∀ z w : K, ROps.isFinite (RCOps.im (z * w)) = true →
-    ROps.isFinite (RCOps.re z) = true ∧ ROps.isFinite (RCOps.im z) = true ∧
-    ROps.isFinite (RCOps.re w) = true ∧ ROps.isFinite (RCOps.im w) = true
-  re_mul_error_le : ∀ z w : K, ROps.isFinite (RCOps.re (z * w)) = true →
+  isFinite_of_isFinite_re_mul : ∀ z w : K, ROps.IsFinite (RCOps.re (z * w)) →
+    RCOps.IsFinite z ∧ RCOps.IsFinite w
+  isFinite_of_isFinite_im_mul : ∀ z w : K, ROps.IsFinite (RCOps.im (z * w)) →
+    RCOps.IsFinite z ∧ RCOps.IsFinite w
+  re_mul_error_le : ∀ z w : K, ROps.IsFinite (RCOps.re (z * w)) →
     |toReal (RCOps.re (z * w)) -
         (toReal (RCOps.re z) * toReal (RCOps.re w) -
           toReal (RCOps.im z) * toReal (RCOps.im w))| ≤
@@ -41,7 +39,7 @@ class LawfulRoundingRCOps {R : outParam (Type u)} (K : Type v) [ROps R] [ToReal 
           (|toReal (RCOps.re z) * toReal (RCOps.re w)| +
             |toReal (RCOps.im z) * toReal (RCOps.im w)|) +
         2 * (1 + unitRoundoff R) * underflowBound R
-  im_mul_error_le : ∀ z w : K, ROps.isFinite (RCOps.im (z * w)) = true →
+  im_mul_error_le : ∀ z w : K, ROps.IsFinite (RCOps.im (z * w)) →
     |toReal (RCOps.im (z * w)) -
         (toReal (RCOps.re z) * toReal (RCOps.im w) +
           toReal (RCOps.im z) * toReal (RCOps.re w))| ≤

@@ -50,7 +50,7 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToRe
   [LawfulRoundingROps R]
 
 /-- For finite `s` the computed cell index is the real one. -/
-theorem cellIndex_eq_realCellIndex {s : R} {n : ℕ} (hs : ROps.isFinite s = true) :
+theorem cellIndex_eq_realCellIndex {s : R} {n : ℕ} (hs : ROps.IsFinite s) :
     ROps.cellIndex s n = realCellIndex (toReal s) n := by
   apply Fin.ext
   have h := LawfulRoundingROps.cellIndex_exact (n := n) hs
@@ -72,8 +72,8 @@ variable {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R)
 `|fl(interp f s) - interp(f, s)| ≤ γ₃ (M + L) + (1 + u) η`, `u = unitRoundoff R`,
 `η = underflowBound R`, for node values bounded by `M` and consecutive differences by `L`. The
 hypothesis `0 ≤ L` is only needed for `n = 0`, where `hL` is vacuous. -/
-theorem linearInterp_error_le {M L : ℝ} (hs : ROps.isFinite s = true) (h0 : 0 ≤ toReal s)
-    (hsn : toReal s ≤ n) (hfin : ROps.isFinite (linearInterp f s) = true)
+theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s)
+    (hsn : toReal s ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hu : 3 * unitRoundoff R < 1) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
     |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
@@ -87,7 +87,7 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.isFinite s = true) (h0 : 0 
   set a := f[k] with ha
   set b := f[nextNode k] with hb
   set t := s - ROps.floor s with ht
-  change ROps.isFinite (a + t * (b - a)) = true at hfin
+  change ROps.IsFinite (a + t * (b - a)) at hfin
   obtain ⟨-, hp⟩ := LawfulRoundingROps.isFinite_add hfin
   obtain ⟨htf, hdf⟩ := LawfulRoundingROps.isFinite_mul hp
   obtain ⟨haf, -⟩ := LawfulRoundingROps.isFinite_sub hdf
@@ -157,9 +157,9 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.isFinite s = true) (h0 : 0 
 /-- **Cell flip** (`linearInterp_error_le` against any real coordinate): for `σ ∈ [0, n]`, for
 example the exact coordinate that the computed `s` approximates,
 `|fl(interp f s) - interp(f, σ)| ≤ L |s - σ| + γ₃ (M + L) + (1 + u) η`. -/
-theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.isFinite s = true)
+theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
     (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ) (hσn : σ ≤ n)
-    (hfin : ROps.isFinite (linearInterp f s) = true) (hu : 3 * unitRoundoff R < 1)
+    (hfin : ROps.IsFinite (linearInterp f s)) (hu : 3 * unitRoundoff R < 1)
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
     |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤

@@ -16,8 +16,8 @@ are `a c - b d` and `a d + b c`, each with two roundings), so the real constants
 componentwise statement would fix an evaluation. The bounds hold for every IEEE evaluation, with or
 without FMA, and for every summation order (a tree with `N` leaves has depth ≤ `N - 1`).
 
-Notation: `z̃ := RCOps.toComplex z`; a value `v` is finite when `ROps.isFinite (RCOps.re v) = true`
-and `ROps.isFinite (RCOps.im v) = true`; `u := unitRoundoff R`, `η := underflowBound R`,
+Notation: `z̃ := RCOps.toComplex z`; a value `v` is finite (`RCOps.IsFinite v`) when
+`ROps.IsFinite (RCOps.re v)` and `ROps.IsFinite (RCOps.im v)`; `u := unitRoundoff R`, `η := underflowBound R`,
 `γ k := Rounding.gamma u k`, `μ := √2 * γ 2` (relative error of a complex product, from
 `LawfulRoundingRCOps.re_mul_error_le`/`im_mul_error_le`) and `κ := √2 * (2 * (1 + u) * η)` (its
 absolute error). A complex product errs by at most `μ ‖·‖ ‖·‖ + κ`, and a complex addition of
@@ -43,8 +43,7 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
   /-- `‖fl(Σ xᵢ) - Σ xᵢ‖ ≤ γ(N-1) Σ ‖xᵢ‖`. -/
   tensorSum_error_le {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
-    (ROps.isFinite (RCOps.re (TensorRingOps.tensorSum (Ks := Ks) (K := K) xs xmap)) = true ∧
-      ROps.isFinite (RCOps.im (TensorRingOps.tensorSum (Ks := Ks) (K := K) xs xmap)) = true) →
+    RCOps.IsFinite (TensorRingOps.tensorSum (Ks := Ks) (K := K) xs xmap) →
     (((shape.numel - 1 : ℕ) : ℝ) * unitRoundoff R < 1) →
     ‖RCOps.toComplex (TensorRingOps.tensorSum (Ks := Ks) (K := K) xs xmap) -
         ∑ j : Fin shape.numel,
@@ -60,9 +59,7 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
   tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
-    (ROps.isFinite (RCOps.re (TensorRingOps.tensorDot (Ks := Ks) (K := K) xs xmap ys ymap)) = true ∧
-      ROps.isFinite (RCOps.im (TensorRingOps.tensorDot (Ks := Ks) (K := K) xs xmap ys ymap)) =
-        true) →
+    RCOps.IsFinite (TensorRingOps.tensorDot (Ks := Ks) (K := K) xs xmap ys ymap) →
     (((shape.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1) →
     ‖RCOps.toComplex (TensorRingOps.tensorDot (Ks := Ks) (K := K) xs xmap ys ymap) -
         ∑ j : Fin shape.numel,
@@ -81,10 +78,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
   tensorScal_error_le {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (i : FinHTuple shape) :
-    (ROps.isFinite (RCOps.re ((TensorRingOps.tensorScal (Ks := Ks) (K := K) a xs xmap
-        hxmap)[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
-      ROps.isFinite (RCOps.im ((TensorRingOps.tensorScal (Ks := Ks) (K := K) a xs xmap
-        hxmap)[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+    RCOps.IsFinite ((TensorRingOps.tensorScal (Ks := Ks) (K := K) a xs xmap
+        hxmap)[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (2 * unitRoundoff R < 1) →
     ‖RCOps.toComplex ((TensorRingOps.tensorScal (Ks := Ks) (K := K) a xs xmap
         hxmap)[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -98,10 +93,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (i : FinHTuple shape) :
-    (ROps.isFinite (RCOps.re ((TensorRingOps.tensorMul (Ks := Ks) (K := K) xs xmap ys ymap
-        hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
-      ROps.isFinite (RCOps.im ((TensorRingOps.tensorMul (Ks := Ks) (K := K) xs xmap ys ymap
-        hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+    RCOps.IsFinite ((TensorRingOps.tensorMul (Ks := Ks) (K := K) xs xmap ys ymap
+        hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (2 * unitRoundoff R < 1) →
     ‖RCOps.toComplex ((TensorRingOps.tensorMul (Ks := Ks) (K := K) xs xmap ys ymap
         hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -117,10 +110,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (i : FinHTuple shape) :
-    (ROps.isFinite (RCOps.re ((TensorRingOps.tensorAxpy (Ks := Ks) (K := K) a xs xmap ys ymap
-        hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
-      ROps.isFinite (RCOps.im ((TensorRingOps.tensorAxpy (Ks := Ks) (K := K) a xs xmap ys ymap
-        hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+    RCOps.IsFinite ((TensorRingOps.tensorAxpy (Ks := Ks) (K := K) a xs xmap ys ymap
+        hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (2 * unitRoundoff R < 1) →
     ‖RCOps.toComplex ((TensorRingOps.tensorAxpy (Ks := Ks) (K := K) a xs xmap ys ymap
         hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -138,10 +129,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
     (i : FinHTuple shape) :
-    (ROps.isFinite (RCOps.re ((TensorRingOps.tensorAxpySelf (Ks := Ks) (K := K) a data srcMap dstMap
-        hdst h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
-      ROps.isFinite (RCOps.im ((TensorRingOps.tensorAxpySelf (Ks := Ks) (K := K) a data srcMap dstMap
-        hdst h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+    RCOps.IsFinite ((TensorRingOps.tensorAxpySelf (Ks := Ks) (K := K) a data srcMap dstMap
+        hdst h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (2 * unitRoundoff R < 1) →
     ‖RCOps.toComplex ((TensorRingOps.tensorAxpySelf (Ks := Ks) (K := K) a data srcMap dstMap hdst
           h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -161,10 +150,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn))
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (hamap : amap.Injective) (i : FinHTuple rows) (j : FinHTuple cols) :
-    (ROps.isFinite (RCOps.re ((TensorRingOps.tensorGer (Ks := Ks) (K := K) alpha x xmap y ymap A amap
-        hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
-      ROps.isFinite (RCOps.im ((TensorRingOps.tensorGer (Ks := Ks) (K := K) alpha x xmap y ymap A amap
-        hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+    RCOps.IsFinite ((TensorRingOps.tensorGer (Ks := Ks) (K := K) alpha x xmap y ymap A amap
+        hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (2 * unitRoundoff R < 1) →
     ‖RCOps.toComplex ((TensorRingOps.tensorGer (Ks := Ks) (K := K) alpha x xmap y ymap A amap
           hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -190,10 +177,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) (i : FinHTuple rows) :
-    (ROps.isFinite (RCOps.re ((TensorRingOps.tensorGemv (Ks := Ks) (K := K) alpha beta A amap x xmap
-        y ymap hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
-      ROps.isFinite (RCOps.im ((TensorRingOps.tensorGemv (Ks := Ks) (K := K) alpha beta A amap x xmap
-        y ymap hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+    RCOps.IsFinite ((TensorRingOps.tensorGemv (Ks := Ks) (K := K) alpha beta A amap x xmap
+        y ymap hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (((cols.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1) →
     ‖RCOps.toComplex ((TensorRingOps.tensorGemv (Ks := Ks) (K := K) alpha beta A amap x xmap y ymap
           hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -227,10 +212,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
     (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn))
     (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js) :
-    (ROps.isFinite (RCOps.re ((TensorRingOps.tensorGemm (Ks := Ks) (K := K) alpha beta A amap B bmap
-        C cmap hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true ∧
-      ROps.isFinite (RCOps.im ((TensorRingOps.tensorGemm (Ks := Ks) (K := K) alpha beta A amap B bmap
-        C cmap hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) = true) →
+    RCOps.IsFinite ((TensorRingOps.tensorGemm (Ks := Ks) (K := K) alpha beta A amap B bmap
+        C cmap hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (((ks.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1) →
     ‖RCOps.toComplex ((TensorRingOps.tensorGemm (Ks := Ks) (K := K) alpha beta A amap B bmap C cmap
           hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -

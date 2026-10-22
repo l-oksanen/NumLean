@@ -129,12 +129,12 @@ class ElementaryFnAccuracy (R : Type u) [ROps R] [ToReal R] where
   ulpBudget₂ : ElementaryFn₂ → ℝ
   ulpBudget_nonneg : ∀ f, 0 ≤ ulpBudget f
   ulpBudget₂_nonneg : ∀ f, 0 ≤ ulpBudget₂ f
-  error_le (f : ElementaryFn) {x : R} : ROps.isFinite x = true →
-    ROps.isFinite (f.eval x) = true →
+  error_le (f : ElementaryFn) {x : R} : ROps.IsFinite x →
+    ROps.IsFinite (f.eval x) →
     |toReal (f.eval x) - f.evalReal (toReal x)| ≤
       ulpBudget f * unitRoundoff R * |f.evalReal (toReal x)| + underflowBound R
-  error_le₂ (f : ElementaryFn₂) {x y : R} : ROps.isFinite x = true → ROps.isFinite y = true →
-    ROps.isFinite (f.eval x y) = true →
+  error_le₂ (f : ElementaryFn₂) {x y : R} : ROps.IsFinite x → ROps.IsFinite y →
+    ROps.IsFinite (f.eval x y) →
     |toReal (f.eval x y) - f.evalReal (toReal x) (toReal y)| ≤
       ulpBudget₂ f * unitRoundoff R * |f.evalReal (toReal x) (toReal y)| + underflowBound R
 
@@ -142,28 +142,28 @@ namespace ElementaryFnAccuracy
 
 variable {R : Type u} [ROps R] [ToReal R] [ElementaryFnAccuracy R]
 
-theorem exp_error_le {x : R} (hx : ROps.isFinite x = true) (h : ROps.isFinite (ROps.exp x) = true) :
+theorem exp_error_le {x : R} (hx : ROps.IsFinite x) (h : ROps.IsFinite (ROps.exp x)) :
     |toReal (ROps.exp x) - Real.exp (toReal x)| ≤
       ulpBudget R ElementaryFn.exp * unitRoundoff R * |Real.exp (toReal x)| + underflowBound R :=
   error_le ElementaryFn.exp hx h
 
-theorem log_error_le {x : R} (hx : ROps.isFinite x = true) (h : ROps.isFinite (ROps.log x) = true) :
+theorem log_error_le {x : R} (hx : ROps.IsFinite x) (h : ROps.IsFinite (ROps.log x)) :
     |toReal (ROps.log x) - Real.log (toReal x)| ≤
       ulpBudget R ElementaryFn.log * unitRoundoff R * |Real.log (toReal x)| + underflowBound R :=
   error_le ElementaryFn.log hx h
 
-theorem sin_error_le {x : R} (hx : ROps.isFinite x = true) (h : ROps.isFinite (ROps.sin x) = true) :
+theorem sin_error_le {x : R} (hx : ROps.IsFinite x) (h : ROps.IsFinite (ROps.sin x)) :
     |toReal (ROps.sin x) - Real.sin (toReal x)| ≤
       ulpBudget R ElementaryFn.sin * unitRoundoff R * |Real.sin (toReal x)| + underflowBound R :=
   error_le ElementaryFn.sin hx h
 
-theorem cos_error_le {x : R} (hx : ROps.isFinite x = true) (h : ROps.isFinite (ROps.cos x) = true) :
+theorem cos_error_le {x : R} (hx : ROps.IsFinite x) (h : ROps.IsFinite (ROps.cos x)) :
     |toReal (ROps.cos x) - Real.cos (toReal x)| ≤
       ulpBudget R ElementaryFn.cos * unitRoundoff R * |Real.cos (toReal x)| + underflowBound R :=
   error_le ElementaryFn.cos hx h
 
-theorem pow_error_le {x y : R} (hx : ROps.isFinite x = true) (hy : ROps.isFinite y = true)
-    (h : ROps.isFinite (ROps.pow x y) = true) :
+theorem pow_error_le {x y : R} (hx : ROps.IsFinite x) (hy : ROps.IsFinite y)
+    (h : ROps.IsFinite (ROps.pow x y)) :
     |toReal (ROps.pow x y) - toReal x ^ toReal y| ≤
       ulpBudget₂ R ElementaryFn₂.pow * unitRoundoff R * |toReal x ^ toReal y| + underflowBound R :=
   error_le₂ ElementaryFn₂.pow hx hy h

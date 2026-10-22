@@ -37,9 +37,9 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToRe
 
 /-- The loop invariant of `maxEntry`: starting from a finite `m₀`, the fold of `max` over finite
 `y` is finite, bounds `m₀` and every `yᵢ`, and equals `m₀` or some `yᵢ`. -/
-theorem foldl_max_spec {n : ℕ} (y : Fin n → R) (hy : ∀ i, ROps.isFinite (y i) = true) (m₀ : R)
-    (h₀ : ROps.isFinite m₀ = true) :
-    ROps.isFinite (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = true ∧
+theorem foldl_max_spec {n : ℕ} (y : Fin n → R) (hy : ∀ i, ROps.IsFinite (y i)) (m₀ : R)
+    (h₀ : ROps.IsFinite m₀) :
+    ROps.IsFinite (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) ∧
       toReal m₀ ≤ toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) ∧
       (∀ i, toReal (y i) ≤ toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀)) ∧
       (toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal m₀ ∨
@@ -66,18 +66,18 @@ theorem foldl_max_spec {n : ℕ} (y : Fin n → R) (hy : ∀ i, ROps.isFinite (y
 
 variable {n : ℕ} (x : Tensor R (Fin (n + 1)))
 
-theorem isFinite_maxEntry (hx : ∀ i : Fin (n + 1), ROps.isFinite x[i] = true) :
-    ROps.isFinite x.maxEntry = true :=
+theorem isFinite_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ROps.IsFinite x.maxEntry :=
   (foldl_max_spec (fun i => x[i.succ]) (fun i => hx _) _ (hx 0)).1
 
-theorem toReal_le_toReal_maxEntry (hx : ∀ i : Fin (n + 1), ROps.isFinite x[i] = true) (i : Fin (n + 1)) :
+theorem toReal_le_toReal_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
     toReal x[i] ≤ toReal x.maxEntry := by
   obtain ⟨-, h0, hall, -⟩ := foldl_max_spec (fun i => x[i.succ]) (fun i => hx _) _ (hx 0)
   refine Fin.cases ?_ (fun i => ?_) i
   · exact h0
   · exact hall i
 
-theorem exists_toReal_maxEntry_eq (hx : ∀ i : Fin (n + 1), ROps.isFinite x[i] = true) :
+theorem exists_toReal_maxEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] := by
   obtain ⟨-, -, -, h⟩ := foldl_max_spec (fun i => x[i.succ]) (fun i => hx _) _ (hx 0)
   rcases h with h | ⟨i, hi⟩

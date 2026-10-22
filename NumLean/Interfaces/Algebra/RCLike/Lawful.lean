@@ -391,7 +391,7 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   toReal_max _ _ := rfl
   toReal_min _ _ := rfl
   isNaN_eq_false _ := rfl
-  isFinite_eq_true _ := rfl
+  isFinite _ := rfl
   isInf_eq_false _ := rfl
 
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) := by

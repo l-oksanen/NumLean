@@ -14,7 +14,7 @@ public import NumLean.Mathlib.Rounding.Gamma
 real result, as in the prototype `LeanRounding/BLAS.lean`.
 
 Notation in the statements: `u := unitRoundoff R`, `η := underflowBound R`, `γ k := Rounding.gamma u k`,
-finiteness `ROps.isFinite v = true`. Every field assumes the **computed value is finite** (and, where
+finiteness `ROps.IsFinite v`. Every field assumes the **computed value is finite** (and, where
 `γ k` appears, that `k * u < 1`). Exact sums are written as in
 `TensorRingOps.tensorSum_eq_sum'` and `get_tensorGemv'`: `∑ j : Fin s.numel, let j := fromFin j; …`.
 Entries of tensor outputs are addressed by index tuples: for `i : FinHTuple shape` the entry of
@@ -45,7 +45,7 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
   /-- `|fl(Σ xᵢ) - Σ xᵢ| ≤ γ(N-1) Σ |xᵢ|`. -/
   tensorSum_error_le {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n)) :
-    ROps.isFinite (TensorRingOps.tensorSum (Ks := Ks) (K := R) xs xmap) = true →
+    ROps.IsFinite (TensorRingOps.tensorSum (Ks := Ks) (K := R) xs xmap) →
     (((shape.numel - 1 : ℕ) : ℝ) * unitRoundoff R < 1) →
     |toReal (TensorRingOps.tensorSum (Ks := Ks) (K := R) xs xmap) -
         ∑ j : Fin shape.numel,
@@ -60,7 +60,7 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
   tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor R (Fin m)) (ymap : Layout shape h(m)) :
-    ROps.isFinite (TensorRingOps.tensorDot (Ks := Ks) (K := R) xs xmap ys ymap) = true →
+    ROps.IsFinite (TensorRingOps.tensorDot (Ks := Ks) (K := R) xs xmap ys ymap) →
     ((shape.numel : ℝ) * unitRoundoff R < 1) →
     |toReal (TensorRingOps.tensorDot (Ks := Ks) (K := R) xs xmap ys ymap) -
         ∑ j : Fin shape.numel,
@@ -78,8 +78,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
   tensorScal_error_le {r : Rank} {n : Nat} {shape : Shape r} (a : R)
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (i : FinHTuple shape) :
-    ROps.isFinite ((TensorRingOps.tensorScal (Ks := Ks) (K := R) a xs xmap hxmap)[(xmap i : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)) = true →
+    ROps.IsFinite ((TensorRingOps.tensorScal (Ks := Ks) (K := R) a xs xmap hxmap)[(xmap i : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     |toReal ((TensorRingOps.tensorScal (Ks := Ks) (K := R) a xs xmap hxmap)[(xmap i : Nat)]'
           (FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         toReal a * toReal (xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| ≤
@@ -91,8 +91,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor R (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (i : FinHTuple shape) :
-    ROps.isFinite ((TensorRingOps.tensorMul (Ks := Ks) (K := R) xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = true →
+    ROps.IsFinite ((TensorRingOps.tensorMul (Ks := Ks) (K := R) xs xmap ys ymap
+      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     |toReal ((TensorRingOps.tensorMul (Ks := Ks) (K := R) xs xmap ys ymap
       hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         toReal (ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
@@ -106,8 +106,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor R (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (i : FinHTuple shape) :
-    ROps.isFinite ((TensorRingOps.tensorAxpy (Ks := Ks) (K := R) a xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = true →
+    ROps.IsFinite ((TensorRingOps.tensorAxpy (Ks := Ks) (K := R) a xs xmap ys ymap
+      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (2 * unitRoundoff R < 1) →
     |toReal ((TensorRingOps.tensorAxpy (Ks := Ks) (K := R) a xs xmap ys ymap
       hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -124,8 +124,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     (data : Tensor R (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
     (i : FinHTuple shape) :
-    ROps.isFinite ((TensorRingOps.tensorAxpySelf (Ks := Ks) (K := R) a data srcMap dstMap hdst
-      h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = true →
+    ROps.IsFinite ((TensorRingOps.tensorAxpySelf (Ks := Ks) (K := R) a data srcMap dstMap hdst
+      h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (2 * unitRoundoff R < 1) →
     |toReal ((TensorRingOps.tensorAxpySelf (Ks := Ks) (K := R) a data srcMap dstMap hdst
       h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -143,8 +143,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     (y : Tensor R (Fin yn)) (ymap : Layout cols h(yn))
     (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (hamap : amap.Injective) (i : FinHTuple rows) (j : FinHTuple cols) :
-    ROps.isFinite ((TensorRingOps.tensorGer (Ks := Ks) (K := R) alpha x xmap y ymap A amap
-      hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = true →
+    ROps.IsFinite ((TensorRingOps.tensorGer (Ks := Ks) (K := R) alpha x xmap y ymap A amap
+      hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (3 * unitRoundoff R < 1) →
     |toReal ((TensorRingOps.tensorGer (Ks := Ks) (K := R) alpha x xmap y ymap A amap
       hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -167,8 +167,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor R (Fin yn)) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) (i : FinHTuple rows) :
-    ROps.isFinite ((TensorRingOps.tensorGemv (Ks := Ks) (K := R) alpha beta A amap x xmap y ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = true →
+    ROps.IsFinite ((TensorRingOps.tensorGemv (Ks := Ks) (K := R) alpha beta A amap x xmap y ymap
+      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (((cols.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1) →
     |toReal ((TensorRingOps.tensorGemv (Ks := Ks) (K := R) alpha beta A amap x xmap y ymap
           hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
@@ -196,8 +196,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     (B : Tensor R (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
     (C : Tensor R (Fin cn)) (cmap : Layout (.prod is js) h(cn))
     (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js) :
-    ROps.isFinite ((TensorRingOps.tensorGemm (Ks := Ks) (K := R) alpha beta A amap B bmap C cmap
-      hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = true →
+    ROps.IsFinite ((TensorRingOps.tensorGemm (Ks := Ks) (K := R) alpha beta A amap B bmap C cmap
+      hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) →
     (((ks.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1) →
     |toReal ((TensorRingOps.tensorGemm (Ks := Ks) (K := R) alpha beta A amap B bmap C cmap
           hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -

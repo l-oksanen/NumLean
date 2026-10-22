@@ -367,6 +367,17 @@ attribute [instance 200] ROps.toFieldOps ROps.toRCOps
 
 namespace ROps
 
+/-- `x` is finite: neither infinite nor NaN (`ROps.isFinite x = true`); every value of an exact
+model is. The `Prop` form of the `Bool` test, in which the rounding laws are stated. -/
+def IsFinite {R : Type u} [ROps R] (x : R) : Prop := ROps.isFinite x = true
+
+instance {R : Type u} [ROps R] (x : R) : Decidable (IsFinite x) :=
+  instDecidableEqBool (ROps.isFinite x) true
+
+@[simp] theorem isFinite_eq_true_iff {R : Type u} [ROps R] {x : R} :
+    ROps.isFinite x = true ↔ IsFinite x :=
+  Iff.rfl
+
 instance instLE {R : Type u} [ROps R] : LE R where
   le := RCOps.le (R := R) (K := R)
 
@@ -391,6 +402,13 @@ theorem re_eq {R : Type u} [ROps R] (x : R) : RCOps.re x = x := by
   exact (ROps.make_eq _ _).symm.trans h
 
 end ROps
+
+/-- A complex scalar is finite when both parts are. -/
+def RCOps.IsFinite {R : Type u} {K : Type v} [ROps R] [RCOps R K] (z : K) : Prop :=
+  ROps.IsFinite (RCOps.re z) ∧ ROps.IsFinite (RCOps.im z)
+
+instance {R : Type u} {K : Type v} [ROps R] [RCOps R K] (z : K) : Decidable (RCOps.IsFinite z) :=
+  inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The exact model of a real scalar: `toReal` is a bijective field and order homomorphism onto
 `ℝ`, and every operation is the real function read through it (`ToReal.ofReal` is its inverse). -/
@@ -443,7 +461,8 @@ class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
   toReal_min : ∀ x y : R,
     toReal (ROps.min x y) = Min.min (toReal x) (toReal y)
   isNaN_eq_false : ∀ x : R, ROps.isNaN x = false
-  isFinite_eq_true : ∀ x : R, ROps.isFinite x = true
+  /-- Every value of the exact model is finite. -/
+  isFinite : ∀ x : R, ROps.IsFinite x
   isInf_eq_false : ∀ x : R, ROps.isInf x = false
 
 namespace LawfulROps

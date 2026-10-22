@@ -25,7 +25,7 @@ noncomputable example (x : ℝ) : ROps.abs x = |x| := rfl
 noncomputable example (x y : ℝ) : ROps.max x y = max x y := rfl
 noncomputable example (x y : ℝ) : ROps.min x y = min x y := rfl
 example (x : ℝ) : ROps.isNaN x = false := rfl
-example (x : ℝ) : ROps.isFinite x = true := rfl
+example (x : ℝ) : ROps.IsFinite x := rfl
 example (x : ℝ) : ROps.isInf x = false := rfl
 
 def check (name : String) (ok : Bool) : IO Unit := do

@@ -31,7 +31,7 @@ example : toReal (1 : Float) = 1 := Float.toReal_one
 
 example : toReal (1 : Float32) = 1 := NumLean.Float32.toReal_one
 
-example : ROps.isFinite (1 : Float) = true := Float.isFinite_one
+example : ROps.IsFinite (1 : Float) := Float.isFinite_one
 
 /-- The bridge lemma used at a real tensor: `toReal` is the identity, so the real image of a real
 matrix is its `matrixEquiv` image. -/
@@ -62,7 +62,7 @@ open Matrix in
 is finite and `(n + 2) 2⁻⁵³ < 1`, it is within
 `γ_{n+2} (|A| |x|)ᵢ + ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η` of `(A x)ᵢ`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
 theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : Fin m)
-    (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hfin : ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     |toRealVec (A *ᵥ x) i - (toRealMatrix A *ᵥ toRealVec x) i| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
@@ -77,7 +77,7 @@ theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : 
 open Matrix in
 /-- Sup-norm form of `Float.matVecMul_err`, constants filled in. -/
 theorem Float.matVecMul_sup_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
-    (hfin : ∀ i : Fin m, ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     ‖toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x‖ ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
@@ -92,7 +92,7 @@ theorem Float.matVecMul_sup_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
 open Matrix in
 /-- `EuclideanSpace` form of `Float.matVecMul_err`, constants filled in. -/
 theorem Float.matVecMul_euclidean_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
-    (hfin : ∀ i : Fin m, ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     ‖(WithLp.toLp 2 (toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x) :
         EuclideanSpace ℝ (Fin m))‖ ≤
@@ -112,7 +112,7 @@ of the computed product is finite and `(n + 2) 2⁻⁵³ < 1`, it is within
 `γ_{n+2} (|A| |B|)ᵢₖ + ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η` of `(A B)ᵢₖ`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
 theorem Float.matMul_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p]) (i : Fin m)
     (k : Fin p)
-    (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]) = true)
+    (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     |toRealMatrix (A *ᵥ B) i k - (toRealMatrix A * toRealMatrix B) i k| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
@@ -132,7 +132,7 @@ open Matrix in
 /-- Elementwise sup-norm form of `Float.matMul_err`, constants filled in. -/
 theorem Float.matMul_sup_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
     (hfin : ∀ (i : Fin m) (k : Fin p),
-      ROps.isFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]) = true)
+      ROps.IsFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
@@ -154,7 +154,7 @@ open Matrix in
 /-- Frobenius form of `Float.matMul_err`, constants filled in. -/
 theorem Float.matMul_frobenius_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
     (hfin : ∀ (i : Fin m) (k : Fin p),
-      ROps.isFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]) = true)
+      ROps.IsFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
@@ -171,7 +171,7 @@ end Frobenius
 /-- `x.dot y` on `Float^[n]` with the constants filled in: if the computed dot product is finite
 and `n 2⁻⁵³ < 1`, it is within `γ_n |x|·|y| + (1 + γ_{n-1}) n η` of `x·y`, `u = 2⁻⁵³`,
 `η = 2⁻¹⁰⁷⁵`. -/
-theorem Float.dot_err {n : Nat} (x y : Float^[n]) (hfin : ROps.isFinite (x.dot y) = true)
+theorem Float.dot_err {n : Nat} (x y : Float^[n]) (hfin : ROps.IsFinite (x.dot y))
     (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     |toReal (x.dot y) - dotProduct (toRealVec x) (toRealVec y)| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) n *
@@ -181,7 +181,7 @@ theorem Float.dot_err {n : Nat} (x y : Float^[n]) (hfin : ROps.isFinite (x.dot y
   rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 /-- Backward form of `Float.dot_err`: `fl(x·y) = (x + Δx)·y + e`, `|Δxᵢ| ≤ γ_n |xᵢ|`. -/
-theorem Float.dot_backward {n : Nat} (x y : Float^[n]) (hfin : ROps.isFinite (x.dot y) = true)
+theorem Float.dot_backward {n : Nat} (x y : Float^[n]) (hfin : ROps.IsFinite (x.dot y))
     (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     ∃ Δx : Fin n → ℝ, (∀ i, |Δx i| ≤ Rounding.gamma (2 ^ (-53 : ℤ)) n * |toRealVec x i|) ∧
       ∃ e : ℝ, |e| ≤ (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ) ∧
@@ -193,7 +193,7 @@ open Matrix in
 /-- Backward form of `Float.matVecMul_err`: `fl(A x) = (A + ΔA) x + e` with
 `|ΔAᵢⱼ| ≤ γ_{n+2} |Aᵢⱼ|` and `|eᵢ| ≤ ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η`. -/
 theorem Float.matVecMul_backward {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
-    (hfin : ∀ i : Fin m, ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     ∃ ΔA : Matrix (Fin m) (Fin n) ℝ,
       (∀ i j, |ΔA i j| ≤ Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) * |toRealMatrix A i j|) ∧

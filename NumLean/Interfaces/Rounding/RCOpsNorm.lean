@@ -45,7 +45,7 @@ private theorem norm_toComplex (z : K) :
 /-- **Complex multiply** (prototype `Cx.mul_err`): `‖(z * w)~ - z̃ * w̃‖ ≤ √2 γ₂ ‖z̃‖ ‖w̃‖ + √2 (2 (1 + u) η)`
 when `z * w` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le (z w : K)
-    (hre : ROps.isFinite (RCOps.re (z * w)) = true) (him : ROps.isFinite (RCOps.im (z * w)) = true)
+    (hre : ROps.IsFinite (RCOps.re (z * w))) (him : ROps.IsFinite (RCOps.im (z * w)))
     (hu2 : (2 : ℝ) * unitRoundoff R < 1) :
     ‖RCOps.toComplex (z * w) - RCOps.toComplex z * RCOps.toComplex w‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) 2 * ‖RCOps.toComplex z‖ * ‖RCOps.toComplex w‖ +
@@ -85,7 +85,7 @@ omit [LawfulRoundingRCOps K] in
 /-- Addition with an approximate right operand: `‖(a + b)~ - (ã + c)‖ ≤ (1 + u) ‖b̃ - c‖ + u ‖ã + c‖`
 when `a + b` is finite. -/
 theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ)
-    (hre : ROps.isFinite (RCOps.re (a + b)) = true) (him : ROps.isFinite (RCOps.im (a + b)) = true) :
+    (hre : ROps.IsFinite (RCOps.re (a + b))) (him : ROps.IsFinite (RCOps.im (a + b))) :
     ‖RCOps.toComplex (a + b) - (RCOps.toComplex a + c)‖ ≤
       (1 + unitRoundoff R) * ‖RCOps.toComplex b - c‖ + unitRoundoff R * ‖RCOps.toComplex a + c‖ := by
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -128,7 +128,7 @@ omit [LawfulRoundingRCOps K] in
 /-- Addition with two approximate operands:
 `‖(a + b)~ - (c + d)‖ ≤ (1 + u) (‖ã - c‖ + ‖b̃ - d‖) + u ‖c + d‖` when `a + b` is finite. -/
 theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ)
-    (hre : ROps.isFinite (RCOps.re (a + b)) = true) (him : ROps.isFinite (RCOps.im (a + b)) = true) :
+    (hre : ROps.IsFinite (RCOps.re (a + b))) (him : ROps.IsFinite (RCOps.im (a + b))) :
     ‖RCOps.toComplex (a + b) - (c + d)‖ ≤
       (1 + unitRoundoff R) * (‖RCOps.toComplex a - c‖ + ‖RCOps.toComplex b - d‖) +
         unitRoundoff R * ‖c + d‖ := by
@@ -172,7 +172,7 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ)
 `‖(a * b)~ - c * b̃‖ ≤ μ (‖c‖ + E) ‖b̃‖ + κ + E ‖b̃‖` when `a * b` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le_of_approx (a b : K) (c : ℂ) {E : ℝ}
     (ha : ‖RCOps.toComplex a - c‖ ≤ E)
-    (hre : ROps.isFinite (RCOps.re (a * b)) = true) (him : ROps.isFinite (RCOps.im (a * b)) = true)
+    (hre : ROps.IsFinite (RCOps.re (a * b))) (him : ROps.IsFinite (RCOps.im (a * b)))
     (hu2 : (2 : ℝ) * unitRoundoff R < 1) :
     ‖RCOps.toComplex (a * b) - c * RCOps.toComplex b‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) 2 * (‖c‖ + E) * ‖RCOps.toComplex b‖ +
@@ -200,7 +200,7 @@ theorem norm_mul_error_le_of_approx (a b : K) (c : ℂ) {E : ℝ}
 `‖(b * a)~ - b̃ * c‖ ≤ μ ‖b̃‖ (‖c‖ + E) + κ + ‖b̃‖ E` when `b * a` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le_of_approx_right (a b : K) (c : ℂ) {E : ℝ}
     (ha : ‖RCOps.toComplex a - c‖ ≤ E)
-    (hre : ROps.isFinite (RCOps.re (b * a)) = true) (him : ROps.isFinite (RCOps.im (b * a)) = true)
+    (hre : ROps.IsFinite (RCOps.re (b * a))) (him : ROps.IsFinite (RCOps.im (b * a)))
     (hu2 : (2 : ℝ) * unitRoundoff R < 1) :
     ‖RCOps.toComplex (b * a) - RCOps.toComplex b * c‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) 2 * ‖RCOps.toComplex b‖ * (‖c‖ + E) +

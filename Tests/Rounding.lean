@@ -55,15 +55,15 @@ example : underflowBound Float = 2 ^ (-1075 : ℤ) := Float.underflowBound_eq_tw
 example : underflowBound Float32 = 2 ^ (-150 : ℤ) := Float32.underflowBound_eq_two_zpow
 
 /-- Finiteness is a decidable `Bool` equation: `decide` proves it for a literal. -/
-example : ROps.isFinite (1 : Float) = true := by decide
-example : ROps.isFinite (1 : Float32) = true := by decide
+example : ROps.IsFinite (1 : Float) := by decide
+example : ROps.IsFinite (1 : Float32) := by decide
 
 /-- Using a bound at run time: test `isFinite` (compiled to C `isfinite`) and get the proof in the
 `then` branch. The sum comes with its error bound. -/
 def safeAdd (a b : Float) :
     Option {r : Float // |toReal r - (toReal a + toReal b)| ≤
       unitRoundoff Float * |toReal a + toReal b|} :=
-  if h : ROps.isFinite (a + b) = true then
+  if h : ROps.IsFinite (a + b) then
     some ⟨a + b, LawfulRoundingROps.add_error_le h⟩
   else none
 
@@ -74,7 +74,7 @@ def safeAdd (a b : Float) :
 /-- The toolkit's summation bound at `Float`, through `isRoundingModel`: in any summation order,
 if the computed sum is finite its error is at most `γ_d Σ |xᵢ|`. -/
 example {α : Type} (f : α → Float) (t : NumLean.Rounding.SumTree α)
-    (hfin : ROps.isFinite (t.eval f) = true) (hd : (t.depth : ℝ) * unitRoundoff Float < 1) :
+    (hfin : ROps.IsFinite (t.eval f)) (hd : (t.depth : ℝ) * unitRoundoff Float < 1) :
     |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
       NumLean.Rounding.gamma (unitRoundoff Float) t.depth *
         t.sumLeaves (fun a => |toReal (f a)|) :=
@@ -82,7 +82,7 @@ example {α : Type} (f : α → Float) (t : NumLean.Rounding.SumTree α)
     hfin hd
 
 example {α : Type} (f : α → Float32) (t : NumLean.Rounding.SumTree α)
-    (hfin : ROps.isFinite (t.eval f) = true) (hd : (t.depth : ℝ) * unitRoundoff Float32 < 1) :
+    (hfin : ROps.IsFinite (t.eval f)) (hd : (t.depth : ℝ) * unitRoundoff Float32 < 1) :
     |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
       NumLean.Rounding.gamma (unitRoundoff Float32) t.depth *
         t.sumLeaves (fun a => |toReal (f a)|) :=
@@ -96,7 +96,7 @@ example : LawfulRoundingRCOps (R := Float32) Complex32 := inferInstance
 
 /-- The real part of a `Complex64` product with the constants of `Float` filled in: `u = 2⁻⁵³`,
 `η = 2⁻¹⁰⁷⁵`. -/
-example (z w : Complex64) (h : ROps.isFinite (RCOps.re (R := Float) (z * w)) = true) :
+example (z w : Complex64) (h : ROps.IsFinite (RCOps.re (R := Float) (z * w))) :
     |toReal (RCOps.re (R := Float) (z * w)) -
         (toReal (RCOps.re (R := Float) z) * toReal (RCOps.re (R := Float) w) -
           toReal (RCOps.im (R := Float) z) * toReal (RCOps.im (R := Float) w))| ≤

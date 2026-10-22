@@ -69,8 +69,8 @@ example (f : Fin 4 → ℝ) (L : ℝ) (hL : ∀ j : Fin 3, |f j.succ - f j.castS
 `s ∈ [0, n]` and a finite result, node values bounded by `M` and consecutive differences by `L`,
 `|fl(interp f s) - interp(f, s)| ≤ γ₃ (M + L) + (1 + u) η`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
 theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : ℝ}
-    (hs : ROps.isFinite s = true) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n)
-    (hfin : ROps.isFinite (linearInterp f s) = true)
+    (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n)
+    (hfin : ROps.IsFinite (linearInterp f s))
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
     |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
@@ -83,8 +83,8 @@ theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : 
 exact coordinate that the computed `s` approximates, the bound of `Float.linearInterp_err` gets
 the extra term `L |s - σ|`. -/
 theorem Float.linearInterp_err_of_perturb {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L σ : ℝ}
-    (hs : ROps.isFinite s = true) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ)
-    (hσn : σ ≤ n) (hfin : ROps.isFinite (linearInterp f s) = true)
+    (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ)
+    (hσn : σ ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
     |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤

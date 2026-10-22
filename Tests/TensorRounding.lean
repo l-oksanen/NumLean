@@ -37,9 +37,9 @@ theorem Float.tensorGemv_err {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {
     (x : Tensor Float (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor Float (Fin yn)) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) (i : FinHTuple rows)
-    (hfin : ROps.isFinite ((TensorRingOps.tensorGemv (Ks := Buffer Float) (K := Float)
+    (hfin : ROps.IsFinite ((TensorRingOps.tensorGemv (Ks := Buffer Float) (K := Float)
       alpha beta A amap x xmap y ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = true)
+      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
     (hn : (((cols.numel + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     |toReal ((TensorRingOps.tensorGemv (Ks := Buffer Float) (K := Float)
           alpha beta A amap x xmap y ymap
@@ -67,8 +67,8 @@ theorem Float.tensorGemv_err {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {
 theorem Float.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor Float (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor Float (Fin m)) (ymap : Layout shape h(m))
-    (hfin : ROps.isFinite (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float)
-      xs xmap ys ymap) = true)
+    (hfin : ROps.IsFinite (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float)
+      xs xmap ys ymap))
     (hn : ((shape.numel : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     |toReal (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float) xs xmap ys ymap) -
         ∑ j : Fin shape.numel,
@@ -109,10 +109,8 @@ theorem real_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
 theorem Complex64.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m))
-    (hfin : ROps.isFinite (RCOps.re (TensorRingOps.tensorDot (Ks := Buffer Complex64)
-        (K := Complex64) xs xmap ys ymap)) = true ∧
-      ROps.isFinite (RCOps.im (TensorRingOps.tensorDot (Ks := Buffer Complex64)
-        (K := Complex64) xs xmap ys ymap)) = true)
+    (hfin : RCOps.IsFinite (TensorRingOps.tensorDot (Ks := Buffer Complex64)
+        (K := Complex64) xs xmap ys ymap))
     (hn : (((shape.numel + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     ‖RCOps.toComplex (TensorRingOps.tensorDot (Ks := Buffer Complex64) (K := Complex64)
           xs xmap ys ymap) -
@@ -154,7 +152,7 @@ theorem complex_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
 `N = nI * nX` the number of scalar components. -/
 theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buffer Float) nX]
     [IndexType I nI] [HasDefaultFlatRepr X (Buffer Float)] (x : Tensor X I)
-    (hfin : ROps.isFinite (RNorm.rnorm x : Float) = true)
+    (hfin : ROps.IsFinite (RNorm.rnorm x : Float))
     (hn : (((nI * nX : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     |toReal (RNorm.rnorm x : Float) -
         Real.sqrt (∑ k : Fin (nI * nX),

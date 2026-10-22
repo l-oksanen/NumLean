@@ -269,15 +269,15 @@ The flag stays in `lakefile.lean`, and the C files (`c/scalar_arrays.c`,
 
 ### How to use a bound
 
-Each bound assumes that the computed result is finite (`ROps.isFinite r = true`). Test it at run time
-(`isFinite` is compiled to C `isfinite`) and pass the proof along. `safeAdd` is compiled in
+Each bound assumes that the computed result is finite (`ROps.IsFinite r`). Test it at run time
+(`ROps.IsFinite` is decided by `isFinite`, compiled to C `isfinite`) and pass the proof along. `safeAdd` is compiled in
 `Tests/Rounding.lean`, with the `#guard`s that check it:
 
 ```lean
 def safeAdd (a b : Float) :
     Option {r : Float // |toReal r - (toReal a + toReal b)| ≤
       unitRoundoff Float * |toReal a + toReal b|} :=
-  if h : ROps.isFinite (a + b) = true then
+  if h : ROps.IsFinite (a + b) then
     some ⟨a + b, LawfulRoundingROps.add_error_le h⟩
   else none
 ```

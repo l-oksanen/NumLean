@@ -71,8 +71,8 @@ theorem im_foldl_add (l : List α) (t : α → K) :
 omit [LawfulRoundingRCOps K] in
 /-- **Complex loop sum**: `‖fl(Σ tₐ) - Σ t̃ₐ‖ ≤ γ(N-1) Σ ‖t̃ₐ‖` when the result is finite. -/
 theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
-    (hre : ROps.isFinite (RCOps.re (l.foldl (fun acc a => acc + t a) 0)) = true)
-    (him : ROps.isFinite (RCOps.im (l.foldl (fun acc a => acc + t a) 0)) = true)
+    (hre : ROps.IsFinite (RCOps.re (l.foldl (fun acc a => acc + t a) 0)))
+    (him : ROps.IsFinite (RCOps.im (l.foldl (fun acc a => acc + t a) 0)))
     (hn : ((l.length - 1 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖RCOps.toComplex (l.foldl (fun acc a => acc + t a) 0) -
         (l.map fun a => RCOps.toComplex (t a)).sum‖ ≤
@@ -107,8 +107,8 @@ private theorem sqrt_sq_add_sq_le {γ A B T : ℝ} (hγ : 0 ≤ γ) (hA : 0 ≤ 
 `‖fl(Σ pₐ qₐ) - Σ p̃ₐ q̃ₐ‖ ≤ √2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + √2 ((1 + γ(N-1)) N (2 (1 + u) η))`
 when the result is finite. -/
 theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
-    (hre : ROps.isFinite (RCOps.re (l.foldl (fun acc a => acc + p a * q a) 0)) = true)
-    (him : ROps.isFinite (RCOps.im (l.foldl (fun acc a => acc + p a * q a) 0)) = true)
+    (hre : ROps.IsFinite (RCOps.re (l.foldl (fun acc a => acc + p a * q a) 0)))
+    (him : ROps.IsFinite (RCOps.im (l.foldl (fun acc a => acc + p a * q a) 0)))
     (hn : ((l.length + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖RCOps.toComplex (l.foldl (fun acc a => acc + p a * q a) 0) -
         (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum‖ ≤
@@ -176,7 +176,7 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
 omit [LawfulRoundingRCOps K] in
 /-- A value with finite imaginary part represents its conjugate after `star`:
 `(star z)~ = conj z̃` (`re_star`, `im_star`, exact negation). -/
-theorem toComplex_star [ComplexPairOps R K] (z : K) (h : ROps.isFinite (RCOps.im z) = true) :
+theorem toComplex_star [ComplexPairOps R K] (z : K) (h : ROps.IsFinite (RCOps.im z)) :
     RCOps.toComplex (star z) = (starRingEnd ℂ) (RCOps.toComplex z) := by
   apply Complex.ext
   · simp [toComplex_re, RCOps.re_star]
@@ -184,13 +184,13 @@ theorem toComplex_star [ComplexPairOps R K] (z : K) (h : ROps.isFinite (RCOps.im
 
 /-- A term `star x * y` with a finite real or imaginary part has `im x` finite. -/
 private theorem isFinite_im_of_star_mul [ComplexPairOps R K] (x y : K)
-    (h : ROps.isFinite (RCOps.re (star x * y)) = true ∨
-      ROps.isFinite (RCOps.im (star x * y)) = true) :
-    ROps.isFinite (RCOps.im x) = true := by
-  have h' : ROps.isFinite (RCOps.im (star x)) = true := by
+    (h : ROps.IsFinite (RCOps.re (star x * y)) ∨
+      ROps.IsFinite (RCOps.im (star x * y))) :
+    ROps.IsFinite (RCOps.im x) := by
+  have h' : ROps.IsFinite (RCOps.im (star x)) := by
     rcases h with h | h
-    · exact (isFinite_of_isFinite_re_mul _ _ h).2.1
-    · exact (isFinite_of_isFinite_im_mul _ _ h).2.1
+    · exact (isFinite_of_isFinite_re_mul _ _ h).1.2
+    · exact (isFinite_of_isFinite_im_mul _ _ h).1.2
   rwa [ComplexPairOps.im_star, LawfulRoundingROps.isFinite_neg] at h'
 
 /-- **Complex loop dot product** (prototype `Cx.cdot_err`): for the terms `star xₐ * yₐ` and
@@ -198,8 +198,8 @@ private theorem isFinite_im_of_star_mul [ComplexPairOps R K] (x y : K)
 `‖fl(Σ conj xₐ yₐ) - Σ conj x̃ₐ ỹₐ‖ ≤ √2 γ(N+1) Σ ‖x̃ₐ‖ ‖ỹₐ‖ + √2 ((1 + γ(N-1)) N (2 (1 + u) η))`
 when the result is finite. -/
 theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α) (x y : α → K)
-    (hre : ROps.isFinite (RCOps.re (l.foldl (fun acc a => acc + star (x a) * y a) 0)) = true)
-    (him : ROps.isFinite (RCOps.im (l.foldl (fun acc a => acc + star (x a) * y a) 0)) = true)
+    (hre : ROps.IsFinite (RCOps.re (l.foldl (fun acc a => acc + star (x a) * y a) 0)))
+    (him : ROps.IsFinite (RCOps.im (l.foldl (fun acc a => acc + star (x a) * y a) 0)))
     (hn : ((l.length + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖RCOps.toComplex (l.foldl (fun acc a => acc + star (x a) * y a) 0) -
         (l.map fun a => (starRingEnd ℂ) (RCOps.toComplex (x a)) * RCOps.toComplex (y a)).sum‖ ≤
@@ -208,7 +208,7 @@ theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α)
         Real.sqrt 2 * ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
           (2 * (1 + unitRoundoff R) * underflowBound R)) := by
   have hR := LawfulRoundingROps.isRoundingModel (R := R)
-  have hfin : ∀ a ∈ l, ROps.isFinite (RCOps.im (x a)) = true := by
+  have hfin : ∀ a ∈ l, ROps.IsFinite (RCOps.im (x a)) := by
     rw [re_foldl_add] at hre
     intro a ha
     exact isFinite_im_of_star_mul _ _
@@ -228,8 +228,8 @@ theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α)
 `‖fl(…) - (α̃ Σ p̃ₐ q̃ₐ + β̃ ỹ)‖ ≤ ((1 + u)(1 + μ)(1 + √2 γ(N+1)) - 1) ‖α̃‖ Σ ‖p̃ₐ‖ ‖q̃ₐ‖
 + ((1 + u)(1 + μ) - 1) ‖β̃‖ ‖ỹ‖ + (1 + u)((1 + μ) ‖α̃‖ (√2 (1 + γ(N-1)) N (2 (1 + u) η)) + 2 κ)`. -/
 theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y : K)
-    (hre : ROps.isFinite (RCOps.re (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)) = true)
-    (him : ROps.isFinite (RCOps.im (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)) = true)
+    (hre : ROps.IsFinite (RCOps.re (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)))
+    (him : ROps.IsFinite (RCOps.im (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)))
     (hn : ((l.length + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖RCOps.toComplex (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y) -
         (RCOps.toComplex al * (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum +
@@ -270,7 +270,7 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
     exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
   -- the loop
   have hD : ‖RCOps.toComplex loop - S‖ ≤ E :=
-    norm_foldl_zero_add_mul_error_le l p q hloop.2.2.1 hloop.2.2.2 hn
+    norm_foldl_zero_add_mul_error_le l p q hloop.2.1 hloop.2.2 hn
   -- the two products
   have h1 := norm_mul_error_le_of_approx_right loop al S hD hre1 him1 hu2
   have h2 := norm_mul_error_le be y hre2 him2 hu2

@@ -123,7 +123,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
 omit [LawfulRoundingROps R] in
 /-- The `tensorDot` law for `x.dot y`, with the sums over `Fin nI` of the tensor entries. -/
-theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = true)
+theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : (nI : ℝ) * unitRoundoff R < 1) :
     |toReal (x.dot y) - ∑ j : Fin nI, toReal (x[fromFin (I := I) j]) * toReal (y[fromFin (I := I) j])| ≤
       Rounding.gamma (unitRoundoff R) nI *
@@ -154,7 +154,7 @@ theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = 
 omit [LawfulRoundingROps R] in
 /-- Dot product against Mathlib's `dotProduct` (prototype `dot_err`):
 `|fl(x·y) - x·y| ≤ γ N |x|·|y| + (1 + γ(N-1)) N η`, `N = nI`. -/
-theorem dot_error_le (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = true)
+theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : (nI : ℝ) * unitRoundoff R < 1) :
     |toReal (x.dot y) - dotProduct (toRealVec x) (toRealVec y)| ≤
       Rounding.gamma (unitRoundoff R) nI *
@@ -164,7 +164,7 @@ theorem dot_error_le (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = true)
 
 /-- Backward form of `dot_error_le` (prototype `dot_backward`): `fl(x·y) = (x + Δx)·y + e` with
 `|Δxᵢ| ≤ γ N |xᵢ|` and `|e| ≤ (1 + γ(N-1)) N η`. -/
-theorem dot_backward (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = true)
+theorem dot_backward (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : (nI : ℝ) * unitRoundoff R < 1) :
     ∃ Δx : Fin nI → ℝ, (∀ i, |Δx i| ≤ Rounding.gamma (unitRoundoff R) nI * |toRealVec x i|) ∧
       ∃ e : ℝ, |e| ≤ (1 + Rounding.gamma (unitRoundoff R) (nI - 1)) * nI * underflowBound R ∧
@@ -246,7 +246,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 /-- The `tensorGemv` law at `α = 1`, `β = 0` for entry `i` of `A *ᵥ x`, with the sums over
 `Fin nJ` of the tensor entries. -/
 theorem matVecMul_entry_error_le (A : Tensor R (I × J))
-    (x : Tensor R J) (i : Fin nI) (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (x : Tensor R J) (i : Fin nI) (hfin : ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     |toReal (A *ᵥ x)[fromFin (I := I) i] -
         ∑ j : Fin nJ,
@@ -279,7 +279,7 @@ open Matrix in
 `N = nJ`. The constant is `γ(N+2)`, not `γN`, because `matVecMul` is `tensorGemv 1 0` with
 `y = replicate 0`. -/
 theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
-    (i : Fin nI) (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (i : Fin nI) (hfin : ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     |toRealVec (A *ᵥ x) i - (toRealMatrix A *ᵥ toRealVec x) i| ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
@@ -297,7 +297,7 @@ private theorem matVecMul_abs_nonneg (A : Tensor R (I × J)) (x : Tensor R J) (i
 open Matrix in
 /-- Sup-norm form of `matVecMul_error_le` (prototype `matvec_err_sup`). -/
 theorem matVecMul_sup_error_le (A : Tensor R (I × J)) (x : Tensor R J)
-    (hfin : ∀ i : Fin nI, ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (hfin : ∀ i : Fin nI, ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x‖ ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
@@ -317,7 +317,7 @@ open Matrix in
 /-- `EuclideanSpace` form of `matVecMul_error_le` (prototype `matvec_err_euclid`). -/
 theorem matVecMul_euclidean_error_le (A : Tensor R (I × J))
     (x : Tensor R J)
-    (hfin : ∀ i : Fin nI, ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (hfin : ∀ i : Fin nI, ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖(WithLp.toLp 2 (toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x) :
         EuclideanSpace ℝ (Fin nI))‖ ≤
@@ -336,7 +336,7 @@ open Matrix in
 /-- Backward form of `matVecMul_error_le` (prototype `matvec_backward`): `fl(A x) = (A + ΔA) x + e`
 with `|ΔAᵢⱼ| ≤ γ(N+2) |Aᵢⱼ|` and `|eᵢ| ≤ matVecMul.underflowError R N`, `N = nJ`. -/
 theorem matVecMul_backward (A : Tensor R (I × J)) (x : Tensor R J)
-    (hfin : ∀ i : Fin nI, ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (hfin : ∀ i : Fin nI, ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ∃ ΔA : Matrix (Fin nI) (Fin nJ) ℝ,
       (∀ i j, |ΔA i j| ≤ Rounding.gamma (unitRoundoff R) (nJ + 2) * |toRealMatrix A i j|) ∧
@@ -397,7 +397,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 `Fin nJ` of the tensor entries. -/
 theorem matMul_entry_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK)
-    (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
+    (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     |toReal ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) -
         ∑ j : Fin nJ, toReal (A[fromFin (I := I) i, fromFin (I := J) j]) *
@@ -431,7 +431,7 @@ open Matrix in
 `matMul` is `tensorGemm 1 0` with `C = replicate 0`, hence `γ(N+2)`. -/
 theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
     (i : Fin nI) (k : Fin nK)
-    (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
+    (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     |toRealMatrix (A *ᵥ B) i k - (toRealMatrix A * toRealMatrix B) i k| ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
@@ -454,7 +454,7 @@ open Matrix in
 /-- Elementwise sup-norm form of `matMul_error_le` (prototype `matmul_err_sup`). -/
 theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
     (hfin : ∀ (i : Fin nI) (k : Fin nK),
-      ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
+      ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
@@ -482,7 +482,7 @@ open Matrix in
 theorem matMul_frobenius_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × K))
     (hfin : ∀ (i : Fin nI) (k : Fin nK),
-      ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
+      ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *

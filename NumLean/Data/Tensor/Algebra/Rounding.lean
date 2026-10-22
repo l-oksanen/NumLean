@@ -66,7 +66,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
   [LawfulRoundingTensorRingOps Ks R]
 
 theorem rnorm_error_le (x : Tensor X I)
-    (hfin : ROps.isFinite (RNorm.rnorm x : R) = true)
+    (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hn : (((nI * nX : ℕ) : ℝ) * unitRoundoff R < 1)) :
     |toReal (RNorm.rnorm x : R) -
         Real.sqrt (∑ k : Fin (nI * nX), toReal ((x.flat : Tensor R (Fin (nI * nX)))[k]) ^ 2)| ≤
@@ -136,8 +136,8 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
   [LawfulRoundingComplexTensorRingOps Ks K]
 
 theorem rnorm_error_le_complex (x : Tensor X I)
-    (hfin : ROps.isFinite (RNorm.rnorm x : R) = true)
-    (hfin_im : ROps.isFinite (RCOps.im (x.dot x : K)) = true)
+    (hfin : ROps.IsFinite (RNorm.rnorm x : R))
+    (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : ((nI * nX + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     |toReal (RNorm.rnorm x : R) -
         Real.sqrt (∑ k : Fin (nI * nX),

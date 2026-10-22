@@ -28,17 +28,17 @@ end Complex32
 
 instance : LawfulRoundingRCOps (R := Float32) Complex32 where
   isFinite_of_isFinite_re_mul z w h := by
-    change ROps.isFinite (z.re * w.re - z.im * w.im) = true at h
+    change ROps.IsFinite (z.re * w.re - z.im * w.im) at h
     obtain ⟨h1, h2⟩ := Float32.isFinite_sub h
     obtain ⟨hzr, hwr⟩ := Float32.isFinite_mul h1
     obtain ⟨hzi, hwi⟩ := Float32.isFinite_mul h2
-    exact ⟨hzr, hzi, hwr, hwi⟩
+    exact ⟨⟨hzr, hzi⟩, hwr, hwi⟩
   isFinite_of_isFinite_im_mul z w h := by
-    change ROps.isFinite (z.re * w.im + z.im * w.re) = true at h
+    change ROps.IsFinite (z.re * w.im + z.im * w.re) at h
     obtain ⟨h1, h2⟩ := Float32.isFinite_add h
     obtain ⟨hzr, hwi⟩ := Float32.isFinite_mul h1
     obtain ⟨hzi, hwr⟩ := Float32.isFinite_mul h2
-    exact ⟨hzr, hzi, hwr, hwi⟩
+    exact ⟨⟨hzr, hzi⟩, hwr, hwi⟩
   re_mul_error_le z w h :=
     (LawfulRoundingROps.isRoundingModel (R := Float32)).mul_sub_mul_error_le
       (p := z.re) (q := w.re) (r := z.im) (s := w.im) h Complex32.two_mul_unitRoundoff_lt_one

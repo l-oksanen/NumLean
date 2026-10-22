@@ -32,8 +32,8 @@ noncomputable instance : ElementaryFnAccuracy ℝ where
 private theorem gamma_zero_two : Rounding.gamma 0 2 = 0 := by simp [Rounding.gamma]
 
 noncomputable instance : LawfulRoundingRCOps (R := ℝ) ℂ where
-  isFinite_of_isFinite_re_mul _ _ _ := ⟨rfl, rfl, rfl, rfl⟩
-  isFinite_of_isFinite_im_mul _ _ _ := ⟨rfl, rfl, rfl, rfl⟩
+  isFinite_of_isFinite_re_mul _ _ _ := ⟨⟨rfl, rfl⟩, rfl, rfl⟩
+  isFinite_of_isFinite_im_mul _ _ _ := ⟨⟨rfl, rfl⟩, rfl, rfl⟩
   re_mul_error_le z w _ := by
     simp only [unitRoundoff_real, underflowBound_real, gamma_zero_two, zero_mul, mul_zero,
       add_zero, abs_nonpos_iff, sub_eq_zero]

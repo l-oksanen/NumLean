@@ -30,7 +30,7 @@ open Float.Model Float.Model.UnpackedFloat
 
 theorem toReal_def (x : Float32) : toReal x = x.toModel.unpack.toReal := rfl
 
-theorem isFinite_eq (x : Float32) : ROps.isFinite x = x.toModel.unpack.isFinite := rfl
+theorem isFinite_iff (x : Float32) : ROps.IsFinite x ↔ x.toModel.unpack.isFinite = true := Iff.rfl
 
 theorem unpack_isCanonical (x : Float32) : IsCanonical .binary32 x.toModel.unpack :=
   UnpackedFloat.unpack_isCanonical _ _
@@ -135,80 +135,80 @@ Each law is stated as the corresponding field of `LawfulRoundingROps Float32`. -
 
 section StandardModel
 
-theorem isFinite_add {a b : Float32} (h : ROps.isFinite (a + b) = true) :
-    ROps.isFinite a = true ∧ ROps.isFinite b = true := by
+theorem isFinite_add {a b : Float32} (h : ROps.IsFinite (a + b)) :
+    ROps.IsFinite a ∧ ROps.IsFinite b := by
   have hc := add_isCanonical (spec := .binary32) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
-  rw [isFinite_eq, unpack_add] at h
+  rw [isFinite_iff, unpack_add] at h
   rw [unpack_pack_of_isFinite hc h] at h
   exact isFinite_of_isFinite_add _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
 
-theorem isFinite_sub {a b : Float32} (h : ROps.isFinite (a - b) = true) :
-    ROps.isFinite a = true ∧ ROps.isFinite b = true := by
+theorem isFinite_sub {a b : Float32} (h : ROps.IsFinite (a - b)) :
+    ROps.IsFinite a ∧ ROps.IsFinite b := by
   have hc := sub_isCanonical (spec := .binary32) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
-  rw [isFinite_eq, unpack_sub] at h
+  rw [isFinite_iff, unpack_sub] at h
   rw [unpack_pack_of_isFinite hc h] at h
   exact isFinite_of_isFinite_sub _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
 
-theorem isFinite_mul {a b : Float32} (h : ROps.isFinite (a * b) = true) :
-    ROps.isFinite a = true ∧ ROps.isFinite b = true := by
+theorem isFinite_mul {a b : Float32} (h : ROps.IsFinite (a * b)) :
+    ROps.IsFinite a ∧ ROps.IsFinite b := by
   have hc := mul_isCanonical (spec := .binary32) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
-  rw [isFinite_eq, unpack_mul] at h
+  rw [isFinite_iff, unpack_mul] at h
   rw [unpack_pack_of_isFinite hc h] at h
   exact isFinite_of_isFinite_mul _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
 
-theorem add_error_le {a b : Float32} (h : ROps.isFinite (a + b) = true) :
+theorem add_error_le {a b : Float32} (h : ROps.IsFinite (a + b)) :
     |toReal (a + b) - (toReal a + toReal b)| ≤ unitRoundoff Float32 * |toReal a + toReal b| := by
   have hc := add_isCanonical (spec := .binary32) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
-  rw [isFinite_eq, unpack_add] at h
+  rw [isFinite_iff, unpack_add] at h
   have e := unpack_pack_of_isFinite hc h
   rw [e] at h
   rw [unitRoundoff_eq, toReal_def, toReal_def, toReal_def, unpack_add, e]
   exact toReal_add_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
 
-theorem sub_error_le {a b : Float32} (h : ROps.isFinite (a - b) = true) :
+theorem sub_error_le {a b : Float32} (h : ROps.IsFinite (a - b)) :
     |toReal (a - b) - (toReal a - toReal b)| ≤ unitRoundoff Float32 * |toReal a - toReal b| := by
   have hc := sub_isCanonical (spec := .binary32) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
-  rw [isFinite_eq, unpack_sub] at h
+  rw [isFinite_iff, unpack_sub] at h
   have e := unpack_pack_of_isFinite hc h
   rw [e] at h
   rw [unitRoundoff_eq, toReal_def, toReal_def, toReal_def, unpack_sub, e]
   exact toReal_sub_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
 
-theorem mul_error_le {a b : Float32} (h : ROps.isFinite (a * b) = true) :
+theorem mul_error_le {a b : Float32} (h : ROps.IsFinite (a * b)) :
     |toReal (a * b) - toReal a * toReal b| ≤
       unitRoundoff Float32 * |toReal a * toReal b| + underflowBound Float32 := by
   have hc := mul_isCanonical (spec := .binary32) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
-  rw [isFinite_eq, unpack_mul] at h
+  rw [isFinite_iff, unpack_mul] at h
   have e := unpack_pack_of_isFinite hc h
   rw [e] at h
   rw [unitRoundoff_eq, underflowBound_eq, toReal_def, toReal_def, toReal_def, unpack_mul, e]
   exact toReal_mul_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) h
 
-theorem div_error_le {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true)
-    (h : ROps.isFinite (a / b) = true) :
+theorem div_error_le {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (h : ROps.IsFinite (a / b)) :
     |toReal (a / b) - toReal a / toReal b| ≤
       unitRoundoff Float32 * |toReal a / toReal b| + underflowBound Float32 := by
   have hc := div_isCanonical (spec := .binary32) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
-  rw [isFinite_eq, unpack_div] at h
+  rw [isFinite_iff, unpack_div] at h
   have e := unpack_pack_of_isFinite hc h
   rw [e] at h
   rw [unitRoundoff_eq, underflowBound_eq, toReal_def, toReal_def, toReal_def, unpack_div, e]
   exact toReal_div_error_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) ha hb h
 
-theorem isFinite_sqrt {a : Float32} (h : ROps.isFinite (ROps.sqrt a) = true) :
-    ROps.isFinite a = true := by
+theorem isFinite_sqrt {a : Float32} (h : ROps.IsFinite (ROps.sqrt a)) :
+    ROps.IsFinite a := by
   have hc := sqrt_isCanonical (spec := .binary32) _ (unpack_isCanonical a)
-  change ROps.isFinite a.sqrt = true at h
-  rw [isFinite_eq, unpack_sqrt] at h
+  change ROps.IsFinite a.sqrt at h
+  rw [isFinite_iff, unpack_sqrt] at h
   rw [unpack_pack_of_isFinite hc h] at h
   exact isFinite_of_isFinite_sqrt _ (unpack_isCanonical a) h
 
-theorem sqrt_error_le {a : Float32} (h : ROps.isFinite (ROps.sqrt a) = true) :
+theorem sqrt_error_le {a : Float32} (h : ROps.IsFinite (ROps.sqrt a)) :
     |toReal (ROps.sqrt a) - Real.sqrt (toReal a)| ≤
       unitRoundoff Float32 * Real.sqrt (toReal a) + underflowBound Float32 := by
   have hc := sqrt_isCanonical (spec := .binary32) _ (unpack_isCanonical a)
-  change ROps.isFinite a.sqrt = true at h
-  rw [isFinite_eq, unpack_sqrt] at h
+  change ROps.IsFinite a.sqrt at h
+  rw [isFinite_iff, unpack_sqrt] at h
   have e := unpack_pack_of_isFinite hc h
   rw [e] at h
   change |toReal a.sqrt - Real.sqrt (toReal a)| ≤ _
@@ -230,16 +230,16 @@ theorem toReal_zero : toReal (0 : Float32) = 0 := by
   rw [toReal_def, unpack_zero]
   rfl
 
-theorem isNaN_eq_false_of_isFinite {a : Float32} (h : ROps.isFinite a = true) :
+theorem isNaN_eq_false_of_isFinite {a : Float32} (h : ROps.IsFinite a) :
     a.isNaN = false := by
   change a.toModel.unpack.isFinite = true at h
   change a.toModel.unpack.isNaN = false
   generalize a.toModel.unpack = x at h ⊢
   cases x <;> simp_all [UnpackedFloat.isFinite, UnpackedFloat.isNaN]
 
-theorem zero_add_exact {a : Float32} (h : ROps.isFinite (0 + a) = true) :
+theorem zero_add_exact {a : Float32} (h : ROps.IsFinite (0 + a)) :
     toReal (0 + a) = toReal a := by
-  rw [isFinite_eq, unpack_add, unpack_zero] at h
+  rw [isFinite_iff, unpack_add, unpack_zero] at h
   rw [toReal_def, toReal_def, unpack_add, unpack_zero]
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb h ⊢
@@ -253,8 +253,8 @@ theorem zero_add_exact {a : Float32} (h : ROps.isFinite (0 + a) = true) :
     simp only [UnpackedFloat.add]
     rw [unpack_pack_resign .binary32 _ hb.symm s]
 
-theorem isFinite_neg {a : Float32} : ROps.isFinite (-a) = ROps.isFinite a := by
-  rw [isFinite_eq, isFinite_eq, unpack_neg]
+theorem isFinite_neg {a : Float32} : ROps.IsFinite (-a) ↔ ROps.IsFinite a := by
+  rw [isFinite_iff, isFinite_iff, unpack_neg]
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb ⊢
   cases x with
@@ -266,9 +266,9 @@ theorem isFinite_neg {a : Float32} : ROps.isFinite (-a) = ROps.isFinite a := by
     rw [unpack_pack_resign .binary32 _ hb.symm (-s)]
     rfl
 
-theorem neg_exact {a : Float32} (h : ROps.isFinite a = true) : toReal (-a) = -toReal a := by
+theorem neg_exact {a : Float32} (h : ROps.IsFinite a) : toReal (-a) = -toReal a := by
   rw [toReal_def, toReal_def, unpack_neg]
-  rw [isFinite_eq] at h
+  rw [isFinite_iff] at h
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb h ⊢
   cases x with
@@ -281,9 +281,9 @@ theorem neg_exact {a : Float32} (h : ROps.isFinite a = true) : toReal (-a) = -to
     simp only [UnpackedFloat.toReal, Sign.toReal_neg]
     ring
 
-theorem isFinite_abs {a : Float32} : ROps.isFinite (ROps.abs a) = ROps.isFinite a := by
-  change ROps.isFinite a.abs = _
-  rw [isFinite_eq, isFinite_eq, unpack_abs]
+theorem isFinite_abs {a : Float32} : ROps.IsFinite (ROps.abs a) ↔ ROps.IsFinite a := by
+  change ROps.IsFinite a.abs ↔ _
+  rw [isFinite_iff, isFinite_iff, unpack_abs]
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb ⊢
   cases x with
@@ -295,11 +295,11 @@ theorem isFinite_abs {a : Float32} : ROps.isFinite (ROps.abs a) = ROps.isFinite 
     rw [unpack_pack_resign .binary32 _ hb.symm .positive]
     rfl
 
-theorem abs_exact {a : Float32} (h : ROps.isFinite a = true) :
+theorem abs_exact {a : Float32} (h : ROps.IsFinite a) :
     toReal (ROps.abs a) = |toReal a| := by
   change toReal a.abs = _
   rw [toReal_def, toReal_def, unpack_abs]
-  rw [isFinite_eq] at h
+  rw [isFinite_iff] at h
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb h ⊢
   cases x with
@@ -313,36 +313,36 @@ theorem abs_exact {a : Float32} (h : ROps.isFinite a = true) :
     rw [abs_of_nonneg (by positivity : (0 : ℝ) ≤ m), abs_of_nonneg (by positivity : (0 : ℝ) ≤ 2 ^ e)]
     simp [Sign.toReal]
 
-theorem le_iff_toReal_le {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+theorem le_iff_toReal_le {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     a ≤ b ↔ toReal a ≤ toReal b := by
   simp only [LE.le, Float32.le, decide_eq_true_eq]
   change a.toModel.unpack.le b.toModel.unpack = true ↔ _
   exact UnpackedFloat.le_iff_toReal_le _ _ (unpack_isCanonical a) (unpack_isCanonical b) ha hb
 
-theorem lt_iff_toReal_lt {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+theorem lt_iff_toReal_lt {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     a < b ↔ toReal a < toReal b := by
   simp only [LT.lt, Float32.lt, decide_eq_true_eq]
   change a.toModel.unpack.lt b.toModel.unpack = true ↔ _
   exact UnpackedFloat.lt_iff_toReal_lt _ _ (unpack_isCanonical a) (unpack_isCanonical b) ha hb
 
-theorem max_eq_of_isFinite {a b : Float32} (hb : ROps.isFinite b = true) :
+theorem max_eq_of_isFinite {a b : Float32} (hb : ROps.IsFinite b) :
     ROps.max a b = if a < b then b else a := by
   change (if b.isNaN then b else if a < b then b else a) = _
   rw [isNaN_eq_false_of_isFinite hb]
   simp
 
-theorem min_eq_of_isFinite {a b : Float32} (hb : ROps.isFinite b = true) :
+theorem min_eq_of_isFinite {a b : Float32} (hb : ROps.IsFinite b) :
     ROps.min a b = if b < a then b else a := by
   change (if b.isNaN then b else if b < a then b else a) = _
   rw [isNaN_eq_false_of_isFinite hb]
   simp
 
-theorem isFinite_max {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
-    ROps.isFinite (ROps.max a b) = true := by
+theorem isFinite_max {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+    ROps.IsFinite (ROps.max a b) := by
   rw [max_eq_of_isFinite hb]
   split <;> assumption
 
-theorem max_exact {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+theorem max_exact {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     toReal (ROps.max a b) = max (toReal a) (toReal b) := by
   rw [max_eq_of_isFinite hb]
   split
@@ -350,12 +350,12 @@ theorem max_exact {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFin
   · next h =>
     exact (max_eq_left (not_lt.mp (fun h' => h ((lt_iff_toReal_lt ha hb).mpr h')))).symm
 
-theorem isFinite_min {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
-    ROps.isFinite (ROps.min a b) = true := by
+theorem isFinite_min {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+    ROps.IsFinite (ROps.min a b) := by
   rw [min_eq_of_isFinite hb]
   split <;> assumption
 
-theorem min_exact {a b : Float32} (ha : ROps.isFinite a = true) (hb : ROps.isFinite b = true) :
+theorem min_exact {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     toReal (ROps.min a b) = min (toReal a) (toReal b) := by
   rw [min_eq_of_isFinite hb]
   split
@@ -382,13 +382,13 @@ private theorem pow10_bound (k n : ℕ) (h : k + 2 ≤ n) : (4 : ℝ) * 2 ^ k �
 
 private theorem pow10_of_unpack {x : Float32} {M : ℕ} {E : ℤ} {hM : 0 < M} {e : ℕ}
     (hx : x.toModel.unpack = .finite .positive M E hM) (hv : (M : ℝ) * 2 ^ E = 10 ^ e) :
-    ROps.isFinite x = true ∧ toReal x = 10 ^ e := by
-  rw [isFinite_eq, toReal_def, hx]
+    ROps.IsFinite x ∧ toReal x = 10 ^ e := by
+  rw [isFinite_iff, toReal_def, hx]
   exact ⟨rfl, by simpa [UnpackedFloat.toReal, Sign.toReal] using hv⟩
 
 /-- The table of exact powers of ten used by `Float32.ofScientific`. -/
 private theorem pow10 (e : ℕ) (h : e ≤ 10) (h' : e < Float32.exactlyRepresentablePowersOfTen.size) :
-    ROps.isFinite (Float32.exactlyRepresentablePowersOfTen[e]'h') = true ∧
+    ROps.IsFinite (Float32.exactlyRepresentablePowersOfTen[e]'h') ∧
       toReal (Float32.exactlyRepresentablePowersOfTen[e]'h') = 10 ^ e := by
   interval_cases e
   · exact pow10_of_unpack (M := 8388608) (E := -23) (hM := by norm_num)
@@ -427,7 +427,7 @@ private theorem pow10 (e : ℕ) (h : e ≤ 10) (h' : e < Float32.exactlyRepresen
 
 /-- `n` converts exactly for `n < 2^24`. -/
 private theorem ofNat_small (n : ℕ) (hn : n < 2 ^ 24) :
-    ROps.isFinite n.toUInt64.toFloat32 = true ∧ toReal n.toUInt64.toFloat32 = n := by
+    ROps.IsFinite n.toUInt64.toFloat32 ∧ toReal n.toUInt64.toFloat32 = n := by
   have hn' : n.toUInt64.toNat = n := by
     simp only [Nat.toUInt64]; exact Nat.mod_eq_of_lt (by omega)
   have hlog : n.log2 + 1 ≤ Format.binary32.mantissaBits := by
@@ -438,7 +438,7 @@ private theorem ofNat_small (n : ℕ) (hn : n < 2 ^ 24) :
   have hc := ofNat_isCanonical (spec := .binary32) n
   have hv := ofNat_exact (spec := .binary32) n hlog
   have hfin := isFinite_ofNat (spec := .binary32) n
-  rw [isFinite_eq, toReal_def]
+  rw [isFinite_iff, toReal_def]
   change (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
     (UnpackedFloat.ofNat .binary32 n.toUInt64.toNat))).isFinite = true ∧
     UnpackedFloat.toReal (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
@@ -463,10 +463,10 @@ private theorem ofNat_small (n : ℕ) (hn : n < 2 ^ 24) :
       rw [this]; exact_mod_cast (show n < 2 ^ 24 from hn)
 
 theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
-    (h : ROps.isFinite (OfScientific.ofScientific m s e : Float32) = true) :
+    (h : ROps.IsFinite (OfScientific.ofScientific m s e : Float32)) :
     |toReal (OfScientific.ofScientific m s e : Float32) - scientificValue m s e| ≤
       unitRoundoff Float32 * |scientificValue m s e| + underflowBound Float32 := by
-  change ROps.isFinite (Float32.ofScientific m s e) = true at h
+  change ROps.IsFinite (Float32.ofScientific m s e) at h
   change |toReal (Float32.ofScientific m s e) - scientificValue m s e| ≤ _
   unfold Float32.ofScientific at h ⊢
   by_cases hfast : m < 2 ^ 23 ∧ e ≤ 10
@@ -484,7 +484,7 @@ theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
       rwa [hxv, hyv, show (m : ℝ) / 10 ^ e = scientificValue m true e by
         simp [scientificValue, zpow_neg, div_eq_mul_inv]] at this
   · simp only [hfast, ↓reduceDIte] at h ⊢
-    rw [isFinite_eq] at h
+    rw [isFinite_iff] at h
     change (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
       (UnpackedFloat.ofScientific .binary32 m _))).isFinite = true at h
     have hc := ofScientific_isCanonical (spec := .binary32) m
@@ -512,8 +512,8 @@ private theorem unpack_pi :
     (ROps.pi : Float32).toModel.unpack = .finite .positive 13176795 (-22) (by norm_num) :=
   rfl
 
-theorem isFinite_pi : ROps.isFinite (ROps.pi : Float32) = true := by
-  rw [isFinite_eq, unpack_pi]
+theorem isFinite_pi : ROps.IsFinite (ROps.pi : Float32) := by
+  rw [isFinite_iff, unpack_pi]
   rfl
 
 theorem pi_error_le : |toReal (ROps.pi : Float32) - Real.pi| ≤ unitRoundoff Float32 * Real.pi := by
@@ -552,34 +552,34 @@ theorem unpack_exactRound_eq (a : Float32) :
   exact unpack_pack_roundToIntegral _ (unpack_isCanonical a) fitsExponentRange_zero_binary32
     (unpack_pack_toModel_unpack a)
 
-theorem isFinite_floor {x : Float32} : ROps.isFinite (ROps.floor x) = ROps.isFinite x := by
-  change ROps.isFinite (exactFloor x) = _
-  rw [isFinite_eq, isFinite_eq, unpack_exactFloor_eq,
+theorem isFinite_floor {x : Float32} : ROps.IsFinite (ROps.floor x) ↔ ROps.IsFinite x := by
+  change ROps.IsFinite (exactFloor x) ↔ _
+  rw [isFinite_iff, isFinite_iff, unpack_exactFloor_eq,
     isFinite_floorToIntegral _ (unpack_isCanonical x)]
 
-theorem floor_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+theorem floor_exact {x : Float32} (_hx : ROps.IsFinite x) :
     toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ) := by
   change toReal (exactFloor x) = _
   simp only [toReal_def]
   rw [unpack_exactFloor_eq, toReal_floorToIntegral _ (unpack_isCanonical x)]
 
-theorem isFinite_ceil {x : Float32} : ROps.isFinite (ROps.ceil x) = ROps.isFinite x := by
-  change ROps.isFinite (exactCeil x) = _
-  rw [isFinite_eq, isFinite_eq, unpack_exactCeil_eq,
+theorem isFinite_ceil {x : Float32} : ROps.IsFinite (ROps.ceil x) ↔ ROps.IsFinite x := by
+  change ROps.IsFinite (exactCeil x) ↔ _
+  rw [isFinite_iff, isFinite_iff, unpack_exactCeil_eq,
     isFinite_ceilToIntegral _ (unpack_isCanonical x)]
 
-theorem ceil_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+theorem ceil_exact {x : Float32} (_hx : ROps.IsFinite x) :
     toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ) := by
   change toReal (exactCeil x) = _
   simp only [toReal_def]
   rw [unpack_exactCeil_eq, toReal_ceilToIntegral _ (unpack_isCanonical x)]
 
-theorem isFinite_round {x : Float32} : ROps.isFinite (ROps.round x) = ROps.isFinite x := by
-  change ROps.isFinite (exactRound x) = _
-  rw [isFinite_eq, isFinite_eq, unpack_exactRound_eq,
+theorem isFinite_round {x : Float32} : ROps.IsFinite (ROps.round x) ↔ ROps.IsFinite x := by
+  change ROps.IsFinite (exactRound x) ↔ _
+  rw [isFinite_iff, isFinite_iff, unpack_exactRound_eq,
     isFinite_roundToIntegral _ (unpack_isCanonical x)]
 
-theorem round_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+theorem round_exact {x : Float32} (_hx : ROps.IsFinite x) :
     toReal (ROps.round x) = (realRound (toReal x) : ℝ) := by
   change toReal (exactRound x) = _
   simp only [toReal_def]
@@ -587,17 +587,17 @@ theorem round_exact {x : Float32} (_hx : ROps.isFinite x = true) :
   unfold realRound
   split_ifs <;> simp
 
-theorem sub_floor_exact {x : Float32} (hx : ROps.isFinite x = true) (h0 : 0 ≤ toReal x) :
+theorem sub_floor_exact {x : Float32} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
     toReal (x - ROps.floor x) = toReal x - (⌊toReal x⌋ : ℝ) := by
   change toReal (x - exactFloor x) = _
-  have hxf : x.toModel.unpack.isFinite = true := by rwa [isFinite_eq] at hx
+  have hxf : x.toModel.unpack.isFinite = true := by rwa [isFinite_iff] at hx
   have h0' : 0 ≤ x.toModel.unpack.toReal := h0
   simp only [toReal_def]
   rw [unpack_sub, unpack_exactFloor_eq,
     unpack_pack_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0' fitsExponentRange_zero_binary32,
     toReal_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0']
 
-theorem floorInt_exact {x : Float32} (_hx : ROps.isFinite x = true) :
+theorem floorInt_exact {x : Float32} (_hx : ROps.IsFinite x) :
     ROps.floorInt x = ⌊toReal x⌋ := by
   change x.toModel.unpack.floorInt = _
   exact floorInt_eq_floor _
@@ -605,8 +605,8 @@ theorem floorInt_exact {x : Float32} (_hx : ROps.isFinite x = true) :
 private theorem unpack_one : (1 : Float32).toModel.unpack =
     .finite .positive 8388608 (-23) (by norm_num) := rfl
 
-theorem isFinite_one : ROps.isFinite (1 : Float32) = true := by
-  rw [isFinite_eq, unpack_one]; rfl
+theorem isFinite_one : ROps.IsFinite (1 : Float32) := by
+  rw [isFinite_iff, unpack_one]; rfl
 
 theorem toReal_one : toReal (1 : Float32) = 1 := by
   rw [toReal_def, unpack_one]
@@ -617,8 +617,8 @@ theorem toReal_one : toReal (1 : Float32) = 1 := by
 private theorem unpack_two63 : two63.toModel.unpack =
     .finite .positive 8388608 (40) (by norm_num) := rfl
 
-private theorem isFinite_two63 : ROps.isFinite two63 = true := by
-  rw [isFinite_eq, unpack_two63]; rfl
+private theorem isFinite_two63 : ROps.IsFinite two63 := by
+  rw [isFinite_iff, unpack_two63]; rfl
 
 private theorem toReal_two63 : toReal two63 = 2 ^ 63 := by
   rw [toReal_def, unpack_two63]
@@ -626,7 +626,7 @@ private theorem toReal_two63 : toReal two63 = 2 ^ 63 := by
   rw [show ((8388608 : ℕ) : ℝ) = 2 ^ (23 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
   norm_num
 
-theorem cellIndex_exact {x : Float32} {n : ℕ} (hx : ROps.isFinite x = true) :
+theorem cellIndex_exact {x : Float32} {n : ℕ} (hx : ROps.IsFinite x) :
     (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ)) := by
   change (((cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = _
   have hfl : floorInt x = ⌊toReal x⌋ := floorInt_exact hx
