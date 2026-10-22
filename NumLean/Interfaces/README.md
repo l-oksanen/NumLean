@@ -122,3 +122,97 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
+
+## Finite-precision guarantees
+
+The native `Float`, `Float32`, `Complex64`, `Complex32` and their tensors carry a-priori
+error bounds against the exact real result, with no run-time cost (nothing is computed or checked
+unless the user chooses to). The plan and its measurements are in `ai/notes/rounding_plan.md`;
+this is the summary.
+
+### What is stated
+
+  - A bound has the form `|toReal computed - exact| ≤ C(data, n) u + C'(data, n) η`.
+  - `toReal` comes from `ToReal R` (`NumLean/Interfaces/ToReal.lean`): the exact real number a value
+    represents, `0` for `NaN` and `±∞`.
+  - `u := unitRoundoff R = toReal machinePrec / 2` and `η := underflowBound R = toReal minSubnormal / 2`
+    (`NumLean/Interfaces/Rounding/ROps.lean`). They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float`
+    (`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at
+    `Float32` (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
+    `NumLean/Data/Scalars/Float64/Rounding.lean` and `NumLean/Data/Scalars/Float32/Rounding.lean`.
+  - `γ k = k u / (1 - k u)` is `NumLean.Rounding.gamma u k` (`NumLean/Mathlib/Rounding/Gamma.lean`).
+
+### Which facts are allowed (plan rule 1)
+
+A fact about a float type is allowed iff it holds for every IEEE-conforming evaluation, in any
+order, with or without FMA. So the library states:
+
+  - bounds against `toReal`;
+  - exactness of `neg`, `abs`, `max`, `min`, the comparisons, `floor`, `ceil`, `round` and `0 + a`;
+  - finiteness facts.
+
+It never states an algebraic identity that would pin the evaluation (associativity,
+`axpy a x y = a * x + y`, `rfl` spec lemmas). There are no exact `Lawful*` arithmetic instances at
+float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage).
+
+### The three tiers
+
+  - **Tier 1, the standard model** for `+ - * /`: relative error `u` for `+ -`, relative `u` plus
+    absolute `η` for `* /`. Proved for `Float` and `Float32`.
+  - **Tier 2**: `sqrt`; the exact operations above (together with `floorInt`, `cellIndex` and
+    `x - floor x`); correctly rounded literals (`OfScientific`) and `pi`. Also proved.
+  - Tiers 1 and 2 are the class `LawfulRoundingROps` (`NumLean/Interfaces/Rounding/ROps.lean`).
+    Complex scalars use `LawfulRoundingRCOps` (`NumLean/Interfaces/Rounding/RCOps.lean`); tensors use
+    `LawfulRoundingTensorRingOps` and `LawfulRoundingComplexTensorRingOps`
+    (`NumLean/Interfaces/Rounding/TensorRingOps.lean`,
+    `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean`).
+  - **Tier 3, the elementary functions** (`exp`, `log`, `sin`, `pow`, ...): `ElementaryFnAccuracy R`
+    (`NumLean/Interfaces/Rounding/Elem.lean`), with one `ulpBudget` per function. It is an
+    assumption and has no `Float` or `Float32` instance, because core calls opaque libm. Theorems
+    that use these functions take `[ElementaryFnAccuracy Float]` as a hypothesis. `ℝ` is an instance
+    with budget `0`.
+
+### Trust
+
+  - The proofs are about Lean core's logical model of the floats, `Float.Model` (and `Float32.Model`).
+  - The compiled code calls the C operators. Lean already trusts them to agree with that model; this
+    library adds no assumption there.
+  - The tier-3 functions are assumptions, as above.
+  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round`, see
+    [`unsafe` views and trusted run-time code](#unsafe-views-and-trusted-run-time-code).
+  - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
+
+### Order independence and `-ffp-contract=off` (plan rule 5)
+
+Every summation bound holds for any summation tree: a tree with `n` leaves has depth at most `n - 1`,
+and the bound is `γ` of the depth. So the blocked and vectorized C kernels are covered as well as the
+Lean bodies, provided no FMA contraction happens. The C files are compiled with `-ffp-contract=off`.
+The flag stays in `lakefile.lean`, and the C files (`c/scalar_arrays.c`,
+`c/complex64_tensor_ops.c`) say so in a comment.
+
+### How to use a bound
+
+Each bound assumes that the computed result is finite (`ROps.isFinite r = true`). Test it at run time
+(`isFinite` is compiled to C `isfinite`) and pass the proof along. `safeAdd` is compiled in
+`Tests/Rounding.lean`, with the `#guard`s that check it:
+
+```lean
+def safeAdd (a b : Float) :
+    Option {r : Float // |toReal r - (toReal a + toReal b)| ≤
+      unitRoundoff Float * |toReal a + toReal b|} :=
+  if h : ROps.isFinite (a + b) = true then
+    some ⟨a + b, LawfulRoundingROps.add_error_le h⟩
+  else none
+```
+
+Side conditions such as `(n + 2) u < 1` are closed by `norm_num` after rewriting `u` with
+`Float.unitRoundoff_eq_two_zpow` (or the `Float32` version).
+
+### What the bounds mean
+
+  - **Consistency in precision.** The constants depend only on the data and `n`. As `u, η → 0` the
+    computed result converges to the exact `ℝ` result, and the `ℝ` and `Array ℝ` instances
+    (`u = η = 0`) are that limit.
+  - **Worst case.** For sums `γ (n - 1) ≈ n u`, while typical (random-like) rounding errors grow like
+    `√n u`, so the bounds are about `√n` pessimistic.
+  - **Nothing is claimed when the result is not finite.**
