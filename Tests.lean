@@ -37,6 +37,7 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
+public import Tests.LogSumExp
 public import Tests.Lookup
 public import Tests.MachinePrec
 public import Tests.MatrixRounding
