@@ -371,6 +371,9 @@ namespace ROps
 model is. The `Prop` form of the `Bool` test, in which the rounding laws are stated. -/
 def IsFinite {R : Type u} [ROps R] (x : R) : Prop := ROps.isFinite x = true
 
+/-- `macro_inline` for the same reason as `instDecidableLE` below: `if IsFinite x then …` must
+specialize to the `isFinite` test (C `isfinite`) instead of an opaque instance call. -/
+@[macro_inline]
 instance {R : Type u} [ROps R] (x : R) : Decidable (IsFinite x) :=
   instDecidableEqBool (ROps.isFinite x) true
 
@@ -407,6 +410,7 @@ end ROps
 def RCOps.IsFinite {R : Type u} {K : Type v} [ROps R] [RCOps R K] (z : K) : Prop :=
   ROps.IsFinite (RCOps.re z) ∧ ROps.IsFinite (RCOps.im z)
 
+@[macro_inline]
 instance {R : Type u} {K : Type v} [ROps R] [RCOps R K] (z : K) : Decidable (RCOps.IsFinite z) :=
   inferInstanceAs (Decidable (_ ∧ _))
 

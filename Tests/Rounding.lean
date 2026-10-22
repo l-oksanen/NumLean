@@ -54,7 +54,7 @@ example : unitRoundoff Float32 = 2 ^ (-24 : ℤ) := Float32.unitRoundoff_eq_two_
 example : underflowBound Float = 2 ^ (-1075 : ℤ) := Float.underflowBound_eq_two_zpow
 example : underflowBound Float32 = 2 ^ (-150 : ℤ) := Float32.underflowBound_eq_two_zpow
 
-/-- Finiteness is a decidable `Bool` equation: `decide` proves it for a literal. -/
+/-- `IsFinite` is a decidable `Prop` (decided by the `Bool` test `isFinite`): `decide` proves it for a literal. -/
 example : ROps.IsFinite (1 : Float) := by decide
 example : ROps.IsFinite (1 : Float32) := by decide
 
