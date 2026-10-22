@@ -119,4 +119,77 @@ theorem Float.softmaxNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float
   simpa only [LogSumExpNaive.sumRelError, LogSumExpNaive.sumAbsError,
     Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] using this
 
+/-- info: 1000.000000 -/
+#guard_msgs in
+#eval logSumExp (⊞[1000.0, 0, -5] : Float^[3])
+
+/-- info: inf -/
+#guard_msgs in
+#eval logSumExpNaive (⊞[1000.0, 0, -5] : Float^[3])
+
+/-- info: 1.000000 -/
+#guard_msgs in
+#eval (softmax (⊞[1000.0, 0, -5] : Float^[3]))[(0 : Fin 3)]
+
+/-- info: 0.000000 -/
+#guard_msgs in
+#eval (softmax (⊞[1000.0, 0, -5] : Float^[3]))[(2 : Fin 3)]
+
+/-- info: 0.665241 -/
+#guard_msgs in
+#eval (softmax (⊞[0.0, 1, 2] : Float^[3]))[(2 : Fin 3)]
+
+/-- The shifted sum on `Float^[n + 1]`, uniform version, with the constants filled in: if the
+shifted differences and the sum are finite and `n 2⁻⁵³ < 1`, then `S' = Σ exp (xᵢ - m) ≥ 1` and
+`|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'` with `θ = γ_n (1 + (n+1) ε) + (n+1) ε`,
+`ε = (b + 1) 2⁻⁵³ + 2⁻¹⁰⁷⁵`, `b` the `exp` budget. -/
+theorem Float.sumExpSub_err_of_huge_spread [ElementaryFnAccuracy Float] {n : ℕ}
+    (x : Float^[n + 1])
+    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
+    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
+    (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
+      |toReal (sumExpSub x x.maxEntry) -
+          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
+        (Rounding.gamma (2 ^ (-53 : ℤ)) n *
+              (1 + ((n + 1 : ℕ) : ℝ) *
+                ((ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp + 1) * 2 ^ (-53 : ℤ) +
+                  2 ^ (-1075 : ℤ))) +
+            ((n + 1 : ℕ) : ℝ) *
+              ((ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp + 1) * 2 ^ (-53 : ℤ) +
+                2 ^ (-1075 : ℤ))) *
+          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) := by
+  have hu : (2 : ℝ) ^ (-53 : ℤ) ≤ 1 / 2 := by
+    rw [zpow_neg, zpow_ofNat]
+    exact inv_le_of_inv_le₀ (by norm_num) (by norm_num)
+  have := LogSumExp.sumExpSub_error_le_of_huge_spread x hd hs
+    (by rwa [Float.unitRoundoff_eq_two_zpow]) (by rwa [Float.unitRoundoff_eq_two_zpow])
+  simpa only [LogSumExp.sumRelErrorOfHugeSpread, LogSumExp.termErrorOfHugeSpread,
+    Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow, Nat.add_sub_cancel] using this
+
+/-- The shifted sum on `Float^[n + 1]`, spread version, with the constants filled in: for
+`A ≥ max xᵢ - xᵢ`, `S' ≥ 1` and `|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'` with
+`θ = γ_n (1 + ε) + ε + (1 + γ_n) (n+1) η`, `ε = b u (1 + ρ) + ρ`, `ρ = u A e^{u A}`,
+`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
+theorem Float.sumExpSub_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1]) {A : ℝ}
+    (hA0 : 0 ≤ A) (hA : ∀ i : Fin (n + 1), toReal x.maxEntry - toReal x[i] ≤ A)
+    (hd : ∀ i : Fin (n + 1), ROps.isFinite (x[i] - x.maxEntry) = true)
+    (hs : ROps.isFinite (sumExpSub x x.maxEntry) = true)
+    (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
+      |toReal (sumExpSub x x.maxEntry) -
+          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
+        (Rounding.gamma (2 ^ (-53 : ℤ)) n *
+              (1 + (ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ) *
+                    (1 + 2 ^ (-53 : ℤ) * A * Real.exp (2 ^ (-53 : ℤ) * A)) +
+                  2 ^ (-53 : ℤ) * A * Real.exp (2 ^ (-53 : ℤ) * A))) +
+            (ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ) *
+                (1 + 2 ^ (-53 : ℤ) * A * Real.exp (2 ^ (-53 : ℤ) * A)) +
+              2 ^ (-53 : ℤ) * A * Real.exp (2 ^ (-53 : ℤ) * A)) +
+            (1 + Rounding.gamma (2 ^ (-53 : ℤ)) n) * ((n + 1 : ℕ) : ℝ) * 2 ^ (-1075 : ℤ)) *
+          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) := by
+  have := LogSumExp.sumExpSub_error_le x hA0 hA hd hs (by rwa [Float.unitRoundoff_eq_two_zpow])
+  simpa only [LogSumExp.sumRelError, LogSumExp.termError, LogSumExp.shiftPerturbation,
+    Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow, Nat.add_sub_cancel] using this
+
 end NumLean.Tests.LogSumExp
