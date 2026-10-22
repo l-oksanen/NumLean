@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Data.ArrayType.Impl.TensorAlgebra
+public import NumLean.Data.Vector.TensorAlgebra.Foldl
 
 /-!
 # `TensorRingOps` for every `ArrayType`
@@ -173,6 +174,96 @@ theorem toVector_tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
     (tensorGemm alpha beta A amap B bmap C cmap hcmap).toVector =
       Vector.tensorGemm alpha beta A.toVector amap B.toVector bmap C.toVector cmap hcmap :=
   toVector_ofVector _
+
+/-! ### The kernels at layout positions
+
+The reductions are left folds from `0` over the entries of `0...shape`, and the elementwise kernels
+are one expression at each position of the output layout, all in `Tensor.atLayout`. -/
+
+theorem tensorSum_eq_foldl {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
+    tensorSum xs xmap = (NumLean.entries ((0 : Shape r)...shape)).foldl
+      (fun acc a => acc + xs.atLayout xmap (FinHTuple.ofEntry a)) 0 := by
+  rw [tensorSum_eq, Vector.tensorSum_eq_foldl]
+  simp only [atLayout_eq_getElem_toVector]
+  rfl
+
+theorem tensorDot_eq_foldl [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
+    tensorDot xs xmap ys ymap = (NumLean.entries ((0 : Shape r)...shape)).foldl
+      (fun acc a => acc + star (xs.atLayout xmap (FinHTuple.ofEntry a)) *
+        ys.atLayout ymap (FinHTuple.ofEntry a)) 0 := by
+  rw [tensorDot_eq, Vector.tensorDot_eq_foldl]
+  simp only [atLayout_eq_getElem_toVector]
+  rfl
+
+theorem getElem_tensorScal_eval {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
+    (i : FinHTuple shape) :
+    (tensorScal a xs xmap hxmap).atLayout xmap i = a * xs.atLayout xmap i := by
+  simp only [atLayout_eq_getElem_toVector, toVector_tensorScal, Vector.getElem_tensorScal_eval]
+
+theorem getElem_tensorMul_eval {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
+    (i : FinHTuple shape) :
+    (tensorMul xs xmap ys ymap hymap).atLayout ymap i = ys.atLayout ymap i * xs.atLayout xmap i := by
+  simp only [atLayout_eq_getElem_toVector, toVector_tensorMul, Vector.getElem_tensorMul_eval]
+
+theorem getElem_tensorAxpy_eval {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
+    (i : FinHTuple shape) :
+    (tensorAxpy a xs xmap ys ymap hymap).atLayout ymap i =
+      ys.atLayout ymap i + a * xs.atLayout xmap i := by
+  simp only [atLayout_eq_getElem_toVector, toVector_tensorAxpy, Vector.getElem_tensorAxpy_eval]
+
+theorem getElem_tensorAxpySelf_eval {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+    (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) (i : FinHTuple shape) :
+    (tensorAxpySelf a data srcMap dstMap hdst h).atLayout dstMap i =
+      data.atLayout dstMap i + a * data.atLayout srcMap i := by
+  simp only [atLayout_eq_getElem_toVector, toVector_tensorAxpySelf,
+    Vector.getElem_tensorAxpySelf_eval]
+
+theorem getElem_tensorGer_eval {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : K)
+    (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn))
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an)) (hamap : amap.Injective)
+    (i : FinHTuple rows) (j : FinHTuple cols) :
+    (tensorGer alpha x xmap y ymap A amap hamap).atLayout amap (i.prod j) =
+      A.atLayout amap (i.prod j) + alpha * x.atLayout xmap i * y.atLayout ymap j := by
+  simp only [atLayout_eq_getElem_toVector, toVector_tensorGer, Vector.getElem_tensorGer_eval]
+
+theorem getElem_tensorGemv_eval {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
+    {cols : Shape rc} (alpha beta : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hymap : ymap.Injective)
+    (i : FinHTuple rows) :
+    (tensorGemv alpha beta A amap x xmap y ymap hymap).atLayout ymap i =
+      alpha * (NumLean.entries ((0 : Shape rc)...cols)).foldl
+        (fun acc a => acc + A.atLayout amap (i.prod (FinHTuple.ofEntry a)) *
+          x.atLayout xmap (FinHTuple.ofEntry a)) 0 +
+      beta * y.atLayout ymap i := by
+  simp only [atLayout_eq_getElem_toVector, toVector_tensorGemv,
+    Vector.getElem_tensorGemv_eq_foldl]
+
+theorem getElem_tensorGemm_eval {an bn cn : Nat} {ri rj rk : Rank}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk} (alpha beta : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod is ks) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn)) (hcmap : cmap.Injective)
+    (i : FinHTuple is) (j : FinHTuple js) :
+    (tensorGemm alpha beta A amap B bmap C cmap hcmap).atLayout cmap (i.prod j) =
+      alpha * (NumLean.entries ((0 : Shape rk)...ks)).foldl
+        (fun acc a => acc + A.atLayout amap (i.prod (FinHTuple.ofEntry a)) *
+          B.atLayout bmap ((FinHTuple.ofEntry a).prod j)) 0 +
+      beta * C.atLayout cmap (i.prod j) := by
+  simp only [atLayout_eq_getElem_toVector, toVector_tensorGemm,
+    Vector.getElem_tensorGemm_eq_foldl]
 
 end ArrayType
 

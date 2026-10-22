@@ -184,7 +184,8 @@ theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
     x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
     (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
-    (by grind) ⟨h(i.1), i.2⟩ (by rwa [← getElem_matVecMul_eq_tensorGemv]) hn
+    (by grind) ⟨h(i.1), i.2⟩ (by rwa [atLayout_def, ← getElem_matVecMul_eq_tensorGemv]) hn
+  simp only [atLayout_def] at hlaw
   rw [← getElem_matVecMul_eq_tensorGemv] at hlaw
   simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
   convert hlaw using 3
@@ -324,7 +325,8 @@ theorem matMul_entry_error_le (A : Tensor R (I × J))
     B.flat ((Layout.rowMajor h(nJ, nK)).cast h(nJ, nK) h(nJ * nK * 1))
     (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R))
     ((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
-    (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [← getElem_matMul_eq_tensorGemm]) hn
+    (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [atLayout_def, ← getElem_matMul_eq_tensorGemm]) hn
+  simp only [atLayout_def] at hlaw
   rw [← getElem_matMul_eq_tensorGemm] at hlaw
   simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
   convert hlaw using 3

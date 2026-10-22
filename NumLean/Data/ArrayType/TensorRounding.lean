@@ -11,16 +11,17 @@ public import NumLean.Mathlib.Rounding.Loop
 /-!
 # Rounding bounds of the generic `ArrayType` kernels
 
-`ArrayType.tensorSum` and `ArrayType.tensorDot` are the logical bodies of the generic
-`TensorRingOps` instance (and of the `Complex64` native kernels): the `Vector` specifications,
-which are left folds from `0` over `NumLean.entries (0...shape)` (`Vector.tensorSum_eq_foldl`,
-`Vector.tensorDot_eq_foldl`). The bounds are the fields `tensorSum_error_le` and
-`tensorDot_error_le` of `LawfulRoundingTensorRingOps`, proved from the loop toolkit
-`NumLean/Mathlib/Rounding/Loop.lean`. `tensorDot` uses `star x = x` (`ROps.star_eq`).
+`ArrayType.lawfulRoundingTensorRingOps` proves `LawfulRoundingTensorRingOps Ks R` for the generic
+`TensorRingOps` instance `instTensorRingOpsOfArrayType`, at every storage `Ks` of a real scalar `R`
+with `LawfulRoundingROps R`. The `Float`, `Float32` and `ℝ` instances are this proof.
 
-The elementwise kernels `tensorScal`, `tensorMul`, `tensorAxpy`, `tensorAxpySelf` and `tensorGer`
-are bounded at the tuple-indexed entries (`Vector.getElem_tensor*_eval`) by the single-step
-bounds of `NumLean/Mathlib/Rounding/Kernels.lean`.
+The reductions `tensorSum` and `tensorDot` are left folds from `0` over the entries of `0...shape`
+(`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`), bounded by the loop toolkit
+`NumLean/Mathlib/Rounding/Loop.lean`; `tensorDot` uses `star x = x` (`ROps.star_eq`). The loop sums
+over entries become the `Fin` sums of the laws by `FinHTuple.sum_map_entries_ofEntry`. The
+elementwise kernels are one expression at each output position (`ArrayType.getElem_tensor*_eval`),
+bounded by the single-step bounds of `NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are
+an affine loop (`Rounding.affine_foldl_mul_error_le`).
 -/
 
 namespace NumLean
@@ -32,300 +33,77 @@ open Tensor Interfaces Algebra IndexType
 variable {Ks R : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks] [ROps R] [ToReal R]
   [LawfulRoundingROps R]
 
-theorem tensorSum_error_le {r : Rank} {n : Nat} {shape : Shape r}
-    (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
-    (hfin : ROps.IsFinite (ArrayType.tensorSum xs xmap))
-    (hn : Rounding.GammaValid (unitRoundoff R) (shape.numel - 1)) :
-    |toReal (ArrayType.tensorSum xs xmap) -
-        ∑ j : Fin shape.numel,
-          let j := fromFin (I := FinHTuple shape) j
-          toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| ≤
-      Rounding.gamma (unitRoundoff R) (shape.numel - 1) *
-        ∑ j : Fin shape.numel,
-          let j := fromFin (I := FinHTuple shape) j
-          |toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| := by
-  rw [ArrayType.tensorSum_eq, Vector.tensorSum_eq_foldl] at hfin ⊢
-  have key := Rounding.foldl_zero_add_error_le LawfulRoundingROps.isRoundingModel
-    (NumLean.entries ((0 : Shape r)...shape))
-    (fun i => xs.toVector[xmap i.1]) hfin (by rwa [FinHTuple.length_entries_zeroRange])
-  rw [FinHTuple.length_entries_zeroRange] at key
-  rw [FinHTuple.sum_map_entries_zeroRange shape (fun i => toReal xs.toVector[xmap i.1])] at key
-  rw [FinHTuple.sum_map_entries_zeroRange shape (fun i => |toReal xs.toVector[xmap i.1]|)] at key
-  convert key using 4 
-  · exact congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector xs _ _)
-  · exact congrArg (|toReal ·|) (Tensor.getElem_nat_eq_getElem_toVector xs _ _)
-
-theorem tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
-    (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
-    (ys : Tensor R (Fin m)) (ymap : Layout shape h(m))
-    (hfin : ROps.IsFinite (ArrayType.tensorDot xs xmap ys ymap))
-    (hn : Rounding.GammaValid (unitRoundoff R) shape.numel) :
-    |toReal (ArrayType.tensorDot xs xmap ys ymap) -
-        ∑ j : Fin shape.numel,
-          let j := fromFin (I := FinHTuple shape) j
-          toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-            toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| ≤
-      Rounding.gamma (unitRoundoff R) shape.numel *
-          (∑ j : Fin shape.numel,
-            let j := fromFin (I := FinHTuple shape) j
-            |toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-              toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) shape.numel := by
-  rw [ArrayType.tensorDot_eq, Vector.tensorDot_eq_foldl] at hfin ⊢
-  simp only [ROps.star_eq] at hfin ⊢
-  have key := Rounding.foldl_zero_add_mul_error_le LawfulRoundingROps.isRoundingModel
-    (NumLean.entries ((0 : Shape r)...shape))
-    (fun i => xs.toVector[xmap i.1]) (fun i => ys.toVector[ymap i.1]) hfin
-    (by rwa [FinHTuple.length_entries_zeroRange])
-  dsimp only [Rounding.dotLoop] at key
-  rw [FinHTuple.length_entries_zeroRange] at key
-  rw [FinHTuple.sum_map_entries_zeroRange shape
-    (fun i => toReal xs.toVector[xmap i.1] * toReal ys.toVector[ymap i.1])] at key
-  rw [FinHTuple.sum_map_entries_zeroRange shape
-    (fun i => |toReal xs.toVector[xmap i.1] * toReal ys.toVector[ymap i.1]|)] at key
-  convert key using 4
-  · exact congrArg₂ (· * ·) (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector xs _ _))
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector ys _ _))
-  · exact congrArg₂ (fun a b => |a * b|) (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector xs _ _))
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector ys _ _))
-
-theorem tensorScal_error_le {r : Rank} {n : Nat} {shape : Shape r} (a : R)
-    (xs : Tensor R (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
-    (i : FinHTuple shape)
-    (hfin : ROps.IsFinite ((ArrayType.tensorScal a xs xmap hxmap)[(xmap i : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _))) :
-    |toReal ((ArrayType.tensorScal a xs xmap hxmap)[(xmap i : Nat)]'
-          (FinHTupleMap.eval_toScalar_lt_fin _ _)) -
-        toReal a * toReal (xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| ≤
-      unitRoundoff R * |toReal a * toReal (xs[(xmap i : Nat)]'
-        (FinHTupleMap.eval_toScalar_lt_fin _ _))| +
-        underflowBound R := by
-  have e : (ArrayType.tensorScal a xs xmap hxmap)[(xmap i : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)
-      = a * xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-    rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorScal,
-      Vector.getElem_tensorScal_eval, Tensor.getElem_nat_eq_getElem_toVector]
-  rw [e] at hfin ⊢
-  exact LawfulRoundingROps.mul_error_le hfin
-
-theorem tensorMul_error_le {r : Rank} {m n : Nat} {shape : Shape r}
-    (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
-    (ys : Tensor R (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
-    (i : FinHTuple shape)
-    (hfin : ROps.IsFinite ((ArrayType.tensorMul xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) :
-    |toReal ((ArrayType.tensorMul xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
-        toReal (ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-          toReal (xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| ≤
-      unitRoundoff R * |toReal (ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-          toReal (xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| +
-        underflowBound R := by
-  have e : (ArrayType.tensorMul xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-      = ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-        * xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-    rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorMul,
-      Vector.getElem_tensorMul_eval, Tensor.getElem_nat_eq_getElem_toVector,
-      Tensor.getElem_nat_eq_getElem_toVector]
-  rw [e] at hfin ⊢
-  exact LawfulRoundingROps.mul_error_le hfin
-
-theorem tensorAxpy_error_le {r : Rank} {m n : Nat} {shape : Shape r} (a : R)
-    (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
-    (ys : Tensor R (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
-    (i : FinHTuple shape)
-    (hfin : ROps.IsFinite ((ArrayType.tensorAxpy a xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hu : Rounding.GammaValid (unitRoundoff R) 2) :
-    |toReal ((ArrayType.tensorAxpy a xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
-        (toReal (ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) +
-          toReal a * toReal (xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))| ≤
-      Rounding.gamma (unitRoundoff R) 2 *
-          (|toReal a * toReal (xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| +
-            |toReal (ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        (1 + unitRoundoff R) * underflowBound R := by
-  have e : (ArrayType.tensorAxpy a xs xmap ys ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-      = ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-        + a * xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-    rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorAxpy,
-      Vector.getElem_tensorAxpy_eval, Tensor.getElem_nat_eq_getElem_toVector,
-      Tensor.getElem_nat_eq_getElem_toVector]
-  rw [e] at hfin ⊢
-  exact LawfulRoundingROps.isRoundingModel.add_mul_error_le hfin hu
-
-theorem tensorAxpySelf_error_le {r : Rank} {n : Nat} {shape : Shape r} (a : R)
-    (data : Tensor R (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
-    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
-    (i : FinHTuple shape)
-    (hfin : ROps.IsFinite ((ArrayType.tensorAxpySelf a data srcMap dstMap hdst
-      h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hu : Rounding.GammaValid (unitRoundoff R) 2) :
-    |toReal ((ArrayType.tensorAxpySelf a data srcMap dstMap hdst
-      h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
-        (toReal (data[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) +
-          toReal a * toReal (data[(srcMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))| ≤
-      Rounding.gamma (unitRoundoff R) 2 *
-          (|toReal a * toReal (data[(srcMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| +
-            |toReal (data[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        (1 + unitRoundoff R) * underflowBound R := by
-  have e : (ArrayType.tensorAxpySelf a data srcMap dstMap hdst
-      h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-      = data[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-        + a * data[(srcMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-    rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorAxpySelf,
-      Vector.getElem_tensorAxpySelf_eval, Tensor.getElem_nat_eq_getElem_toVector,
-      Tensor.getElem_nat_eq_getElem_toVector]
-  rw [e] at hfin ⊢
-  exact LawfulRoundingROps.isRoundingModel.add_mul_error_le hfin hu
-
-theorem tensorGer_error_le {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
-    (alpha : R)
-    (x : Tensor R (Fin xn)) (xmap : Layout rows h(xn))
-    (y : Tensor R (Fin yn)) (ymap : Layout cols h(yn))
-    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (hamap : amap.Injective) (i : FinHTuple rows) (j : FinHTuple cols)
-    (hfin : ROps.IsFinite ((ArrayType.tensorGer alpha x xmap y ymap A amap
-      hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hu : Rounding.GammaValid (unitRoundoff R) 3) :
-    |toReal ((ArrayType.tensorGer alpha x xmap y ymap A amap
-      hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
-        (toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) +
-          toReal alpha * toReal (x[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-            toReal (y[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))| ≤
-      Rounding.gamma (unitRoundoff R) 3 *
-          (|toReal alpha * toReal (x[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-              toReal (y[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| +
-            |toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        (1 + unitRoundoff R) *
-          ((1 + unitRoundoff R) *
-              |toReal (y[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| + 1) *
-          underflowBound R := by
-  have e : (ArrayType.tensorGer alpha x xmap y ymap A amap
-      hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-      = A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-        + alpha * x[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
-          * y[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-    rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGer,
-      Vector.getElem_tensorGer_eval, Tensor.getElem_nat_eq_getElem_toVector,
-      Tensor.getElem_nat_eq_getElem_toVector, Tensor.getElem_nat_eq_getElem_toVector]
-  rw [e] at hfin ⊢
-  exact LawfulRoundingROps.isRoundingModel.add_mul_mul_error_le hfin hu
-
-theorem tensorGemv_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : R)
-    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn))
-    (y : Tensor R (Fin yn)) (ymap : Layout rows h(yn))
-    (hymap : ymap.Injective) (i : FinHTuple rows)
-    (hfin : ROps.IsFinite ((ArrayType.tensorGemv alpha beta A amap x xmap y ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hn : Rounding.GammaValid (unitRoundoff R) (cols.numel + 2)) :
-    |toReal ((ArrayType.tensorGemv alpha beta A amap x xmap y ymap
-          hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
-        (toReal alpha *
-            (∑ j : Fin cols.numel,
-              let j := fromFin (I := FinHTuple cols) j
-              toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-                toReal (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) +
-          toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))| ≤
-      Rounding.gamma (unitRoundoff R) (cols.numel + 2) *
-          (|toReal alpha| *
-              (∑ j : Fin cols.numel,
-                let j := fromFin (I := FinHTuple cols) j
-                |toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-                  toReal (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-            |toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) cols.numel |toReal alpha| := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemv,
-    Vector.getElem_tensorGemv_eq_foldl] at hfin ⊢
-  have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
-    (NumLean.entries ((0 : Shape rc)...cols))
-    (fun a => A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _))
-    (fun a => x.toVector[(xmap (FinHTuple.ofEntry a) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _))
-    alpha beta (y.toVector[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
-    hfin (by rwa [FinHTuple.length_entries_zeroRange])
-  dsimp only [Rounding.dotLoop] at key
-  rw [FinHTuple.length_entries_zeroRange] at key
-  rw [FinHTuple.sum_map_entries_zeroRange cols (fun a =>
-    toReal (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-    toReal (x.toVector[(xmap (FinHTuple.ofEntry a) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)))] at key
-  rw [FinHTuple.sum_map_entries_zeroRange cols (fun a =>
-    |toReal (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-    toReal (x.toVector[(xmap (FinHTuple.ofEntry a) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _))|)] at key
-  convert key using 6
-  · exact congrArg₂ (· * ·) (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector A _ _))
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector x _ _))
-  · exact Tensor.getElem_nat_eq_getElem_toVector y _ _
-  · exact congrArg₂ (fun a b => |a * b|)
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector A _ _))
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector x _ _))
-  · exact congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector y _ _)
-
-theorem tensorGemm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {js : Shape rj}
-    {ks : Shape rk}
-    (alpha beta : R)
-    (A : Tensor R (Fin an)) (amap : Layout (.prod is ks) h(an))
-    (B : Tensor R (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
-    (C : Tensor R (Fin cn)) (cmap : Layout (.prod is js) h(cn))
-    (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js)
-    (hfin : ROps.IsFinite ((ArrayType.tensorGemm alpha beta A amap B bmap C cmap
-      hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hn : Rounding.GammaValid (unitRoundoff R) (ks.numel + 2)) :
-    |toReal ((ArrayType.tensorGemm alpha beta A amap B bmap C cmap
-          hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
-        (toReal alpha *
-            (∑ k : Fin ks.numel,
-              let k := fromFin (I := FinHTuple ks) k
-              toReal (A[(amap (i.prod k) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-                toReal (B[(bmap (k.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) +
-          toReal beta * toReal (C[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))| ≤
-      Rounding.gamma (unitRoundoff R) (ks.numel + 2) *
-          (|toReal alpha| *
-              (∑ k : Fin ks.numel,
-                let k := fromFin (I := FinHTuple ks) k
-                |toReal (A[(amap (i.prod k) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-                  toReal (B[(bmap (k.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-            |toReal beta * toReal (C[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) ks.numel |toReal alpha| := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemm,
-    Vector.getElem_tensorGemm_eq_foldl] at hfin ⊢
-  have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
-    (NumLean.entries ((0 : Shape rk)...ks))
-    (fun a => A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _))
-    (fun a => B.toVector[(bmap ((FinHTuple.ofEntry a).prod j) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _))
-    alpha beta (C.toVector[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
-    hfin (by rwa [FinHTuple.length_entries_zeroRange])
-  dsimp only [Rounding.dotLoop] at key
-  rw [FinHTuple.length_entries_zeroRange] at key
-  rw [FinHTuple.sum_map_entries_zeroRange ks (fun a =>
-    toReal (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-    toReal (B.toVector[(bmap ((FinHTuple.ofEntry a).prod j) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)))] at key
-  rw [FinHTuple.sum_map_entries_zeroRange ks (fun a =>
-    |toReal (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-    toReal (B.toVector[(bmap ((FinHTuple.ofEntry a).prod j) : Nat)]'
-      (FinHTupleMap.eval_toScalar_lt_fin _ _))|)] at key
-  convert key using 6
-  · exact congrArg₂ (· * ·) (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector A _ _))
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector B _ _))
-  · exact Tensor.getElem_nat_eq_getElem_toVector C _ _
-  · exact congrArg₂ (fun a b => |a * b|)
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector A _ _))
-      (congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector B _ _))
-  · exact congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector C _ _)
+/-- The rounding laws of the generic `ArrayType` kernels over a real scalar. -/
+theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
+  tensorSum_error_le {r _ shape} xs xmap := by
+    intro N u γ s x hfin hn
+    have e : s = _ := tensorSum_eq_foldl xs xmap
+    rw [e] at hfin ⊢
+    have key := Rounding.foldl_zero_add_error_le LawfulRoundingROps.isRoundingModel
+      (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
+      hfin (by rwa [FinHTuple.length_entries_zeroRange])
+    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry shape x,
+      FinHTuple.sum_map_entries_ofEntry shape (fun j => |x j|)] at key
+  tensorDot_error_le {r _ _ shape} xs xmap ys ymap := by
+    intro N u η γ s p hfin hn
+    have e : s = _ := tensorDot_eq_foldl xs xmap ys ymap
+    simp only [e, ROps.star_eq] at hfin ⊢
+    have key := Rounding.foldl_zero_add_mul_error_le LawfulRoundingROps.isRoundingModel
+      (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
+      (fun a => ys.atLayout ymap (FinHTuple.ofEntry a)) hfin
+      (by rwa [FinHTuple.length_entries_zeroRange])
+    dsimp only at key
+    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry shape p,
+      FinHTuple.sum_map_entries_ofEntry shape (fun j => |p j|)] at key
+  tensorScal_error_le a xs xmap hxmap i := by
+    intro u η out exact hfin
+    have e : out = _ := getElem_tensorScal_eval a xs xmap hxmap i
+    rw [e] at hfin ⊢
+    exact LawfulRoundingROps.mul_error_le hfin
+  tensorMul_error_le xs xmap ys ymap hymap i := by
+    intro u η out exact hfin
+    have e : out = _ := getElem_tensorMul_eval xs xmap ys ymap hymap i
+    rw [e] at hfin ⊢
+    exact LawfulRoundingROps.mul_error_le hfin
+  tensorAxpy_error_le a xs xmap ys ymap hymap i := by
+    intro u η γ out ax y hfin hu
+    have e : out = _ := getElem_tensorAxpy_eval a xs xmap ys ymap hymap i
+    rw [e] at hfin ⊢
+    exact LawfulRoundingROps.isRoundingModel.add_mul_error_le hfin hu
+  tensorAxpySelf_error_le a data srcMap dstMap hdst h i := by
+    intro u η γ out ax y hfin hu
+    have e : out = _ := getElem_tensorAxpySelf_eval a data srcMap dstMap hdst h i
+    rw [e] at hfin ⊢
+    exact LawfulRoundingROps.isRoundingModel.add_mul_error_le hfin hu
+  tensorGer_error_le alpha x xmap y ymap A amap hamap i j := by
+    intro u η γ out αxy a hfin hu
+    have e : out = _ := getElem_tensorGer_eval alpha x xmap y ymap A amap hamap i j
+    rw [e] at hfin ⊢
+    exact LawfulRoundingROps.isRoundingModel.add_mul_mul_error_le hfin hu
+  tensorGemv_error_le {_ _ _ _ rc _ cols} alpha beta A amap x xmap y ymap hymap i := by
+    intro N u η γ out p βy hfin hn
+    have e : out = _ := getElem_tensorGemv_eval alpha beta A amap x xmap y ymap hymap i
+    rw [e] at hfin ⊢
+    have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+      (NumLean.entries ((0 : Shape rc)...cols))
+      (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
+      (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha beta (y.atLayout ymap i)
+      hfin (by rwa [FinHTuple.length_entries_zeroRange])
+    dsimp only at key
+    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry cols p,
+      FinHTuple.sum_map_entries_ofEntry cols (fun j => |p j|)] at key
+  tensorGemm_error_le {_ _ _ _ _ rk _ _ ks} alpha beta A amap B bmap C cmap hcmap i j := by
+    intro N u η γ out p βc hfin hn
+    have e : out = _ := getElem_tensorGemm_eval alpha beta A amap B bmap C cmap hcmap i j
+    rw [e] at hfin ⊢
+    have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+      (NumLean.entries ((0 : Shape rk)...ks))
+      (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
+      (fun a => B.atLayout bmap ((FinHTuple.ofEntry a).prod j)) alpha beta (C.atLayout cmap (i.prod j))
+      hfin (by rwa [FinHTuple.length_entries_zeroRange])
+    dsimp only at key
+    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks p,
+      FinHTuple.sum_map_entries_ofEntry ks (fun j => |p j|)] at key
 
 end ArrayType
 

@@ -266,6 +266,22 @@ theorem getElem_nat_congr {n : Nat} (xs : Tensor X (Fin n)) {a b : Nat} (h : a =
     (ha : a < n) (hb : b < n) : xs[a]'ha = xs[b]'hb := by
   subst h; rfl
 
+/-- The entry of `xs` at the image `m i` of the index tuple `i` under a layout `m` into `h(n)`:
+`xs[(m i : Nat)]`, with the bound from the layout. The kernel laws address their operands with it.
+(`Tensor.at` is not possible: `at` is a keyword.) -/
+def atLayout {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n)) (m : Layout shape h(n))
+    (i : FinHTuple shape) : X :=
+  xs[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+
+theorem atLayout_def {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n))
+    (m : Layout shape h(n)) (i : FinHTuple shape) :
+    xs.atLayout m i = xs[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := rfl
+
+theorem atLayout_eq_getElem_toVector {n : Nat} {r : Rank} {shape : Shape r}
+    (xs : Tensor X (Fin n)) (m : Layout shape h(n)) (i : FinHTuple shape) :
+    xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) :=
+  getElem_nat_eq_getElem_toVector xs _ _
+
 /-! ### Flat views and flat access
 
 The scalar components of a tensor are a tensor of scalars: `flat` and `ofFlat` reinterpret the same

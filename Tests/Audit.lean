@@ -79,7 +79,7 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
       ``NumLean.instLawfulRoundingTensorRingOpsBufferFloat,
       ``NumLean.instLawfulRoundingComplexTensorRingOpsBufferComplex64Float,
       ``Float.Model.UnpackedFloat.toReal_floorToIntegral,
-      ``NumLean.ArrayType.tensorGemv_error_le, ``NumLean.Tensor.rnorm_error_le,
+      ``NumLean.ArrayType.lawfulRoundingTensorRingOps, ``NumLean.Tensor.rnorm_error_le,
       ``NumLean.Tensor.matVecMul_error_le, ``NumLean.Tensor.dot_backward,
       ``NumLean.Rounding.logSumExp_error_le_of_huge_spread,
       ``NumLean.Rounding.linearInterp_error_le] do
