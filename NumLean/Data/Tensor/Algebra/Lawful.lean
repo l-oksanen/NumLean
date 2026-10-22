@@ -476,20 +476,12 @@ section NormedReal
 variable [ROps K] [ToReal K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-open scoped Bridge in
-private theorem toReal_neg' (a : K) : toReal (-a) = -toReal a := by
-  have h := LawfulROps.toReal_add (-a) a
-  rw [neg_add_cancel, LawfulROps.toReal_zero] at h
-  linarith
-
-omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 private theorem toReal_ofReal' (r : ℝ) : toReal (ToReal.ofReal r : K) = r :=
   LawfulROps.toReal_ofReal r
 
-omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 private theorem toReal_star' (a : K) : toReal (star a) = toReal a := by
-  have h := LawfulRCOps.conj_re (R := K) a
-  rwa [LawfulROps.re_eq, LawfulROps.re_eq] at h
+  rw [ROps.star_eq]
 
 omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 /-- `‖a‖ = |toReal a|` for the norm of the scalar itself. -/
@@ -512,15 +504,15 @@ theorem toRn_injective : Function.Injective (toRn (X := X) (I := I) (Ks := Ks)) 
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 @[simp]
 theorem toRn_zero : toRn (0 : Tensor X I) = 0 := by
-  ext k; simp [LawfulROps.toReal_zero]
+  ext k; simp [LawfulRCOps.toReal_zero (K := K)]
 
 @[simp]
 theorem toRn_add (x y : Tensor X I) : toRn (x + y) = toRn x + toRn y := by
-  ext k; simp [LawfulROps.toReal_add]
+  ext k; simp [LawfulRCOps.toReal_add (K := K)]
 
 @[simp]
 theorem toRn_neg (x : Tensor X I) : toRn (-x) = -toRn x := by
-  ext k; simp [toReal_neg']
+  ext k; simp [LawfulRCOps.toReal_neg (K := K)]
 
 @[simp]
 theorem toRn_sub (x y : Tensor X I) : toRn (x - y) = toRn x - toRn y := by
@@ -549,8 +541,8 @@ theorem toReal_inner (x y : Tensor X I) :
     intro n s f
     classical
     induction s using Finset.induction_on with
-    | empty => simp [LawfulROps.toReal_zero]
-    | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulROps.toReal_add, ih]
+    | empty => simp [LawfulRCOps.toReal_zero (K := K)]
+    | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.toReal_add (K := K), ih]
   rw [hmap]
   simp only [PiLp.inner_apply, toRn_apply, LawfulROps.toReal_mul, toReal_star']
   apply Finset.sum_congr rfl

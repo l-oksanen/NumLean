@@ -1,12 +1,18 @@
-# Namind convention
+# Naming convention
 
-
-  - `XOps A` means that type `A` provides same operations as `X`
+  - `XOps A` means that type `A` provides the same operations as `X`
   - `XArrayOps As` means that `As` provides array bulk `X` operations
   - `XTensorOps As` means that `As` provides tensor bulk `X` operations
-    - if there operations are purely algorithimical, like copying data around then they are usually required to be lawful
-    - if the operations are mathematical like addition then then are not required to be lawful and a separate class is usually created
-  - `LawfulXOps A` means that `X` like-operations on `A` behaves as expected
+  - `XOps` classes carry the data and the laws that hold for every instance, floats included. The
+    laws are stated literally (no `toReal`, no order, no exactness), with default proofs
+    `by intros; rfl`, like `ArrayType`, which has no `LawfulArrayType` (e.g. `RCOps.re_add`,
+    `ROps.star_eq`).
+  - `LawfulXOps A` classes carry only the laws that floats violate: exact arithmetic, order, and
+    anything NaN or `±∞` breaks (e.g. `LawfulRCOps.toComplex_mul`).
+  - Laws that hold for every instance of a subfamily go in a small Prop mixin, e.g.
+    `ComplexPairOps` (`im (make a b) = b`, true for complex pairs, false on real scalars).
+  - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
+    classes above.
 
 ## Storage
 

@@ -117,22 +117,18 @@ class ComplexPairOps (R : outParam (Type u)) (K : Type v) [FieldOps R] [RCOps R 
 
 /-- The laws of the complex-like scalar `K` over the real scalar `R`, which `toReal` identifies
 with `ℝ`: the real and imaginary parts `toReal (re z)`, `toReal (im z)` are `K`'s `ℝ`-valued
-coordinates (`RCOps.toComplex`). -/
+coordinates (`RCOps.toComplex`). The componentwise laws of `re` (`re_add`, …) are the literal
+`RCOps` laws, read through the additive `toReal` (`LawfulRCOps.re_add` and friends below). -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
     [ToReal R] : Prop extends LawfulNormedFieldOps K where
-  le_refl : ∀ x : K, RCOps.le (R := R) x x
-  le_trans : ∀ x y z : K, RCOps.le (R := R) x y → RCOps.le (R := R) y z →
-    RCOps.le (R := R) x z
-  lt_iff_le_not_ge : ∀ x y : K,
-    RCOps.lt (R := R) x y ↔ RCOps.le (R := R) x y ∧ ¬ RCOps.le (R := R) y x
-  le_antisymm : ∀ x y : K, RCOps.le (R := R) x y → RCOps.le (R := R) y x → x = y
-  re_zero : toReal (RCOps.re (R := R) (0 : K)) = 0
-  re_add : ∀ z w : K, toReal (RCOps.re (R := R) (z + w)) =
-    toReal (RCOps.re (R := R) z) + toReal (RCOps.re (R := R) w)
-  im_zero : toReal (RCOps.im (R := R) (0 : K)) = 0
-  im_add : ∀ z w : K, toReal (RCOps.im (R := R) (z + w)) =
-    toReal (RCOps.im (R := R) z) + toReal (RCOps.im (R := R) w)
+  toReal_zero : toReal (0 : R) = 0
+  toReal_add : ∀ x y : R, toReal (x + y) = toReal x + toReal y
+  toReal_neg : ∀ x : R, toReal (-x) = -toReal x
+  le_refl : ∀ x : K, RCOps.le x x
+  le_trans : ∀ x y z : K, RCOps.le x y → RCOps.le y z → RCOps.le x z
+  lt_iff_le_not_ge : ∀ x y : K, RCOps.lt x y ↔ RCOps.le x y ∧ ¬ RCOps.le y x
+  le_antisymm : ∀ x y : K, RCOps.le x y → RCOps.le y x → x = y
   star_star : ∀ z : K, star (star z) = z
   star_mul : ∀ z w : K, star (z * w) = star w * star z
   star_add : ∀ z w : K, star (z + w) = star z + star w
@@ -144,73 +140,89 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
       toReal (RNorm.rnorm (u m - u n)) < ε) →
     ∃ a : K, ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N,
       toReal (RNorm.rnorm (u n - a)) < ε
-  I_re : toReal (RCOps.re (R := R) (RCOps.I (R := R) (K := K))) = 0
-  I_mul_I : RCOps.I (R := R) (K := K) = 0 ∨
-    RCOps.I (R := R) (K := K) * RCOps.I (R := R) (K := K) = -1
-  re_add_im : ∀ z : K,
-    RCOps.make (R := R) (K := K) (RCOps.re (R := R) z) (RCOps.im (R := R) z) = z
+  I_re : toReal (RCOps.re (RCOps.I : K)) = 0
+  I_mul_I : (RCOps.I : K) = 0 ∨ (RCOps.I : K) * RCOps.I = -1
   re_add_im_algebraMap : ∀ z : K,
-    NormedAlgebraOps.algebraMap (R := R) (A := K) (RCOps.re (R := R) z) +
-      NormedAlgebraOps.algebraMap (R := R) (A := K) (RCOps.im (R := R) z) *
-        RCOps.I (R := R) (K := K) = z
-  ofReal_re : ∀ r : R, toReal (RCOps.re (R := R)
-    (RCOps.make (R := R) (K := K) r 0)) = toReal r
-  ofReal_im : ∀ r : R, toReal (RCOps.im (R := R)
-    (RCOps.make (R := R) (K := K) r 0)) = 0
-  ofReal_re_algebraMap : ∀ r : R, toReal (RCOps.re (R := R)
-    (NormedAlgebraOps.algebraMap (R := R) (A := K) r)) = toReal r
-  ofReal_im_algebraMap : ∀ r : R, toReal (RCOps.im (R := R)
-    (NormedAlgebraOps.algebraMap (R := R) (A := K) r)) = 0
-  mul_re : ∀ z w : K, toReal (RCOps.re (R := R) (z * w)) =
-    toReal (RCOps.re (R := R) z) * toReal (RCOps.re (R := R) w) -
-      toReal (RCOps.im (R := R) z) * toReal (RCOps.im (R := R) w)
-  mul_im : ∀ z w : K, toReal (RCOps.im (R := R) (z * w)) =
-    toReal (RCOps.re (R := R) z) * toReal (RCOps.im (R := R) w) +
-      toReal (RCOps.im (R := R) z) * toReal (RCOps.re (R := R) w)
-  conj_re : ∀ z : K, toReal (RCOps.re (R := R) (star z)) =
-    toReal (RCOps.re (R := R) z)
-  conj_im : ∀ z : K, toReal (RCOps.im (R := R) (star z)) =
-    -toReal (RCOps.im (R := R) z)
-  conj_I : star (RCOps.I (R := R) (K := K)) = -RCOps.I (R := R) (K := K)
+    (NormedAlgebraOps.algebraMap (RCOps.re z) : K) +
+      NormedAlgebraOps.algebraMap (RCOps.im z) * RCOps.I = z
+  ofReal_im : ∀ r : R, toReal (RCOps.im (RCOps.make (K := K) r 0)) = 0
+  /-- Multiplication is complex multiplication of the represented values. -/
+  toComplex_mul : ∀ z w : K, RCOps.toComplex (z * w) = RCOps.toComplex z * RCOps.toComplex w
+  /-- Not derivable from the `RCOps` laws for a general `K`: `star z = make (re z) (-im z)`, but
+  `toReal (im (make a b))` is `toReal b` on complex pairs (`ComplexPairOps.im_make`) and `0` on
+  real scalars, where `im` is constant; no law covers both. -/
+  conj_im : ∀ z : K, toReal (RCOps.im (star z)) = -toReal (RCOps.im z)
+  conj_I : star (RCOps.I : K) = -RCOps.I
   rnorm_sq_eq_def : ∀ z : K, toReal (RNorm.rnorm z) ^ 2 =
-    toReal (RCOps.re (R := R) z) * toReal (RCOps.re (R := R) z) +
-      toReal (RCOps.im (R := R) z) * toReal (RCOps.im (R := R) z)
+    toReal (RCOps.re z) * toReal (RCOps.re z) + toReal (RCOps.im z) * toReal (RCOps.im z)
   mul_im_I : ∀ z : K,
-    toReal (RCOps.im (R := R) z) *
-        toReal (RCOps.im (R := R) (RCOps.I (R := R) (K := K))) =
-      toReal (RCOps.im (R := R) z)
-  le_iff_re_im : ∀ {z w : K}, RCOps.le (R := R) z w ↔
-    toReal (RCOps.re (R := R) z) ≤ toReal (RCOps.re (R := R) w) ∧
-      toReal (RCOps.im (R := R) z) = toReal (RCOps.im (R := R) w)
-  cexp_eq_ofComplex : ∀ z : K, RCOps.cexp z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.exp (RCOps.toComplex (R := R) z))
-  csin_eq_ofComplex : ∀ z : K, RCOps.csin z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.sin (RCOps.toComplex (R := R) z))
-  ccos_eq_ofComplex : ∀ z : K, RCOps.ccos z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.cos (RCOps.toComplex (R := R) z))
-  cpow_eq_ofComplex : ∀ z w : K, RCOps.cpow z w =
-    RCOps.ofComplex (R := R) (K := K)
-      (Complex.cpow (RCOps.toComplex (R := R) z) (RCOps.toComplex (R := R) w))
-  machinePrec_nonneg : 0 ≤ toReal (RCOps.machinePrec (R := R) (K := K))
-  clog_eq_ofComplex : ∀ z : K, RCOps.clog z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.log (RCOps.toComplex (R := R) z))
-  csqrt_eq_ofComplex : ∀ z : K, RCOps.csqrt z =
-    RCOps.ofComplex (R := R) (K := K) (complexSqrt (RCOps.toComplex (R := R) z))
-  ctan_eq_ofComplex : ∀ z : K, RCOps.ctan z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.tan (RCOps.toComplex (R := R) z))
-  csinh_eq_ofComplex : ∀ z : K, RCOps.csinh z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.sinh (RCOps.toComplex (R := R) z))
-  ccosh_eq_ofComplex : ∀ z : K, RCOps.ccosh z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.cosh (RCOps.toComplex (R := R) z))
-  ctanh_eq_ofComplex : ∀ z : K, RCOps.ctanh z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.tanh (RCOps.toComplex (R := R) z))
-  cabs_eq : ∀ z : K, toReal (RCOps.cabs z) = ‖RCOps.toComplex (R := R) z‖
-  carg_eq : ∀ z : K, toReal (RCOps.carg z) = Complex.arg (RCOps.toComplex (R := R) z)
+    toReal (RCOps.im z) * toReal (RCOps.im (RCOps.I : K)) = toReal (RCOps.im z)
+  le_iff_re_im : ∀ {z w : K}, RCOps.le z w ↔
+    toReal (RCOps.re z) ≤ toReal (RCOps.re w) ∧ toReal (RCOps.im z) = toReal (RCOps.im w)
+  cexp_eq_ofComplex : ∀ z : K,
+    RCOps.cexp z = RCOps.ofComplex (Complex.exp (RCOps.toComplex z))
+  csin_eq_ofComplex : ∀ z : K,
+    RCOps.csin z = RCOps.ofComplex (Complex.sin (RCOps.toComplex z))
+  ccos_eq_ofComplex : ∀ z : K,
+    RCOps.ccos z = RCOps.ofComplex (Complex.cos (RCOps.toComplex z))
+  cpow_eq_ofComplex : ∀ z w : K,
+    RCOps.cpow z w = RCOps.ofComplex (Complex.cpow (RCOps.toComplex z) (RCOps.toComplex w))
+  machinePrec_nonneg : 0 ≤ toReal (RCOps.machinePrec (K := K))
+  clog_eq_ofComplex : ∀ z : K,
+    RCOps.clog z = RCOps.ofComplex (Complex.log (RCOps.toComplex z))
+  csqrt_eq_ofComplex : ∀ z : K,
+    RCOps.csqrt z = RCOps.ofComplex (complexSqrt (RCOps.toComplex z))
+  ctan_eq_ofComplex : ∀ z : K,
+    RCOps.ctan z = RCOps.ofComplex (Complex.tan (RCOps.toComplex z))
+  csinh_eq_ofComplex : ∀ z : K,
+    RCOps.csinh z = RCOps.ofComplex (Complex.sinh (RCOps.toComplex z))
+  ccosh_eq_ofComplex : ∀ z : K,
+    RCOps.ccosh z = RCOps.ofComplex (Complex.cosh (RCOps.toComplex z))
+  ctanh_eq_ofComplex : ∀ z : K,
+    RCOps.ctanh z = RCOps.ofComplex (Complex.tanh (RCOps.toComplex z))
+  cabs_eq : ∀ z : K, toReal (RCOps.cabs z) = ‖RCOps.toComplex z‖
+  carg_eq : ∀ z : K, toReal (RCOps.carg z) = Complex.arg (RCOps.toComplex z)
 
-/-- The laws of a complex-like scalar over `ℝ` itself. `toReal` on `ℝ` is the identity, so the
-real and imaginary parts and the embedding of `ℝ` need no laws beyond `LawfulRCOps`. -/
-@[hierarchy_graph algebra_lawful]
-class LawfulRCLikeOps (K : Type v) [RCOps ℝ K] : Prop extends LawfulRCOps K
+namespace LawfulRCOps
+
+variable {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToReal R] [LawfulRCOps K]
+
+theorem re_zero : toReal (RCOps.re (0 : K)) = 0 := by
+  rw [RCOps.re_zero, toReal_zero (K := K)]
+
+theorem re_add (z w : K) :
+    toReal (RCOps.re (z + w)) = toReal (RCOps.re z) + toReal (RCOps.re w) := by
+  rw [RCOps.re_add, toReal_add (K := K)]
+
+theorem im_zero : toReal (RCOps.im (0 : K)) = 0 := by
+  rw [RCOps.im_zero, toReal_zero (K := K)]
+
+theorem im_add (z w : K) :
+    toReal (RCOps.im (z + w)) = toReal (RCOps.im z) + toReal (RCOps.im w) := by
+  rw [RCOps.im_add, toReal_add (K := K)]
+
+omit [LawfulRCOps K] in
+theorem conj_re (z : K) : toReal (RCOps.re (star z)) = toReal (RCOps.re z) := by
+  rw [RCOps.re_star]
+
+omit [LawfulRCOps K] in
+theorem ofReal_re_algebraMap (r : R) :
+    toReal (RCOps.re (NormedAlgebraOps.algebraMap r : K)) = toReal r := by
+  rw [RCOps.algebraMap_eq_make, RCOps.re_make]
+
+theorem ofReal_im_algebraMap (r : R) :
+    toReal (RCOps.im (NormedAlgebraOps.algebraMap r : K)) = 0 := by
+  rw [RCOps.algebraMap_eq_make, ofReal_im]
+
+theorem mul_re (z w : K) : toReal (RCOps.re (z * w)) =
+    toReal (RCOps.re z) * toReal (RCOps.re w) - toReal (RCOps.im z) * toReal (RCOps.im w) :=
+  by simpa [RCOps.toComplex] using congrArg Complex.re (toComplex_mul z w)
+
+theorem mul_im (z w : K) : toReal (RCOps.im (z * w)) =
+    toReal (RCOps.re z) * toReal (RCOps.im w) + toReal (RCOps.im z) * toReal (RCOps.re w) :=
+  by simpa [RCOps.toComplex] using congrArg Complex.im (toComplex_mul z w)
+
+end LawfulRCOps
 
 /-- The angle of the point `(x, y)` in `(-π, π]` by case analysis (`atan2 y x`, `y` first), with
 `realAtan2 0 0 = 0`. It is the value that `LawfulROps.atan2_eq_ofReal` prescribes; there are no
@@ -387,9 +399,7 @@ class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
     LawfulRCOps (R := R) R where
   toReal_bijective : Function.Bijective (toReal : R → ℝ)
   rnorm_ofReal : ∀ x : ℝ, toReal (RNorm.rnorm (ToReal.ofReal x : R)) = ‖x‖
-  toReal_zero : toReal (0 : R) = 0
   toReal_one : toReal (1 : R) = 1
-  toReal_add : ∀ x y : R, toReal (x + y) = toReal x + toReal y
   toReal_mul : ∀ x y : R, toReal (x * y) = toReal x * toReal y
   le_iff_toReal_le : ∀ x y : R, x ≤ y ↔ toReal x ≤ toReal y
   lt_iff_toReal_lt : ∀ {x y : R}, x < y ↔ toReal x < toReal y
@@ -465,7 +475,7 @@ theorem re_eq (x : R) : toReal (RCOps.re x) = toReal x := by
   rw [show RCOps.re x = x from ROps.re_eq x]
 
 theorem im_eq_zero (x : R) : toReal (RCOps.im x) = 0 := by
-  rw [show RCOps.im x = 0 from ROps.im_eq_zero x, toReal_zero]
+  rw [show RCOps.im x = 0 from ROps.im_eq_zero x, LawfulRCOps.toReal_zero (K := R)]
 
 theorem toReal_sqrt (x : R) : toReal (ROps.sqrt x) = Real.sqrt (toReal x) := by
   rw [LawfulROps.sqrt_eq_ofReal, toReal_ofReal]

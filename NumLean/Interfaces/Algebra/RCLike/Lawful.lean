@@ -86,14 +86,13 @@ theorem ofComplex_real_eq {K : Type v} [RCLike K] (z : ℂ) :
 @[hierarchy_graph]
 noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
     [inst : RCLike K] : LawfulRCOps K where
+  toReal_zero := rfl
+  toReal_add _ _ := rfl
+  toReal_neg _ := rfl
   le_refl := RCLike.toPartialOrder.le_refl
   le_trans := RCLike.toPartialOrder.le_trans
   lt_iff_le_not_ge := RCLike.toPartialOrder.lt_iff_le_not_ge
   le_antisymm := RCLike.toPartialOrder.le_antisymm
-  re_zero := RCLike.re.map_zero
-  re_add := RCLike.re.map_add
-  im_zero := RCLike.im.map_zero
-  im_add := RCLike.im.map_add
   lt_rnorm_lt := inst.lt_norm_lt
   complete u hu := by
     have hc : CauchySeq u := Metric.cauchySeq_iff.2 fun ε hε => by
@@ -105,24 +104,16 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
     exact ⟨N, fun n hn => by have h := hN n hn; rwa [dist_eq_norm] at h⟩
   I_re := inst.I_re_ax
   I_mul_I := inst.I_mul_I_ax
-  re_add_im := inst.re_add_im_ax
   re_add_im_algebraMap := inst.re_add_im_ax
-  ofReal_re := by
-    intro r
-    change RCLike.re ((algebraMap ℝ K) r + (algebraMap ℝ K) 0 * RCLike.I) = r
-    simp [inst.ofReal_re_ax]
   ofReal_im := by
     intro r
     change RCLike.im ((algebraMap ℝ K) r + (algebraMap ℝ K) 0 * RCLike.I) = 0
     simp [inst.ofReal_im_ax]
-  ofReal_re_algebraMap := inst.ofReal_re_ax
-  ofReal_im_algebraMap := inst.ofReal_im_ax
-  mul_re := inst.mul_re_ax
-  mul_im := inst.mul_im_ax
+  toComplex_mul z w := Complex.ext (by rw [Complex.mul_re]; exact inst.mul_re_ax z w)
+    (by rw [Complex.mul_im]; exact inst.mul_im_ax z w)
   star_star := star_star
   star_mul := star_mul
   star_add := StarRing.star_add
-  conj_re := inst.conj_re_ax
   conj_im := inst.conj_im_ax
   conj_I := inst.conj_I_ax
   rnorm_sq_eq_def := inst.norm_sq_eq_def_ax
@@ -151,10 +142,6 @@ def partialOrderOfRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToRe
   le_trans := LawfulRCOps.le_trans (R := R)
   lt_iff_le_not_ge := LawfulRCOps.lt_iff_le_not_ge (R := R)
   le_antisymm := LawfulRCOps.le_antisymm (R := R)
-
-@[hierarchy_graph]
-noncomputable instance (priority := 50) instLawfulRCLikeOpsOfRCLike {K : Type v}
-    [RCLike K] : LawfulRCLikeOps K where
 
 namespace Bridge
 
@@ -188,7 +175,7 @@ end Bridge
 open scoped Bridge in
 @[reducible]
 noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K] [LawfulNormedAlgebraOps ℝ K]
-    [LawfulRCLikeOps K] : RCLike K where
+    [LawfulRCOps K] : RCLike K where
   algebraMap :=
     { toFun := NormedAlgebraOps.algebraMap (R := ℝ) (A := K)
       map_one' := LawfulNormedAlgebraOps.algebraMap_one
@@ -369,9 +356,7 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
   toReal_bijective := Function.bijective_id
   rnorm_ofReal x := by rw [ToReal.ofReal_real]; rfl
-  toReal_zero := rfl
   toReal_one := rfl
-  toReal_add _ _ := rfl
   toReal_mul _ _ := rfl
   le_iff_toReal_le _ _ := Iff.rfl
   lt_iff_toReal_lt := by
@@ -446,11 +431,11 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : 
             LawfulROps.toReal_ofReal]
         map_zero' := by
           apply LawfulROps.toReal_injective
-          rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_zero]
+          rw [LawfulROps.toReal_ofReal, LawfulRCOps.toReal_zero (K := R)]
         map_add' := by
           intro x y
           apply LawfulROps.toReal_injective
-          rw [LawfulROps.toReal_add, LawfulROps.toReal_ofReal, LawfulROps.toReal_ofReal,
+          rw [LawfulRCOps.toReal_add (K := R), LawfulROps.toReal_ofReal, LawfulROps.toReal_ofReal,
             LawfulROps.toReal_ofReal] }
     commutes' := by
       intro r x
@@ -483,7 +468,7 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : 
           ToReal.ofReal (toReal (RCOps.im (R := R) z)) * RCOps.I (R := R) (K := R) = z
       have h0 : (ToReal.ofReal 0 : R) = 0 := by
         apply LawfulROps.toReal_injective
-        rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_zero]
+        rw [LawfulROps.toReal_ofReal, LawfulRCOps.toReal_zero (K := R)]
       rw [LawfulROps.re_eq, LawfulROps.im_eq_zero,
         show RCOps.I (R := R) (K := R) = 0 from ROps.I_eq_zero,
         LawfulROps.ofReal_toReal, h0]

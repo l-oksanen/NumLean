@@ -59,7 +59,7 @@ theorem toReal_rnorm_prod {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] [ToR
     toReal (RNorm.rnorm x) =
       Real.sqrt (toReal (RNorm.rnorm x.1) ^ 2 + toReal (RNorm.rnorm x.2) ^ 2) := by
   change toReal (ROps.sqrt _) = _
-  rw [LawfulROps.toReal_sqrt, LawfulROps.toReal_add, LawfulROps.toReal_mul,
+  rw [LawfulROps.toReal_sqrt, LawfulRCOps.toReal_add (K := R), LawfulROps.toReal_mul,
     LawfulROps.toReal_mul, sq, sq]
 
 /-- Minkowski's inequality in `ℝ²`, with monotonicity: the L2 combination of two nonnegative

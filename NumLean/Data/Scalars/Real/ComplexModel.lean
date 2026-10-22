@@ -52,12 +52,8 @@ noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :
       obtain ⟨h3, -⟩ := hwz
       rw [beq_iff_eq] at h2
       exact Complex.ext (le_antisymm h1 h3) h2
-    re_add_im z := Complex.eta z
     re_add_im_algebraMap z := Complex.re_add_im z
-    ofReal_re _ := rfl
     ofReal_im _ := rfl
-    ofReal_re_algebraMap r := Complex.ofReal_re r
-    ofReal_im_algebraMap r := Complex.ofReal_im r
     le_iff_re_im {z w} := by
       change (z.re ≤ w.re ∧ (z.im == w.im) = true) ↔ z.re ≤ w.re ∧ z.im = w.im
       rw [beq_iff_eq]
