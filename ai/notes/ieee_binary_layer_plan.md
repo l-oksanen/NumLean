@@ -77,8 +77,10 @@ the `Float64` files), **C6** (`toReal_of_unpack_pack`: one 4-line template copie
 - Constructor `LawfulRoundingROps.ofIEEEBinary` (a `def` used by the two instances), unless the
   generic instance `[IEEEBinary F] → LawfulRoundingROps F` turns out diamond-free and cheap for
   instance search; the planner checks and records which, the gate reviews it.
+  **Chosen in Phase 1 (pending the owner's review):** both names as proposed; the constructor was chosen (see "Phase 1
+  record"). `IEEEBinary.format` takes `F` explicitly (`format F`).
 
-## Phase 1: The layer, and `Float` through it
+## Phase 1: The layer, and `Float` through it [done]
 
 Workflow-step-build: changed
 
@@ -144,6 +146,46 @@ the per-type literal table (`pow10`, `ofNat_small`, `ofScientific_error_le`) and
 most of the remainder, and the rest is the instance (about 30 lines) plus the docstrings. The
 layer is 620 lines, one copy for both float types, so if `Float32` ends near 270 lines too, the
 total is about 1160 lines against 1462 today (an estimate, not measured).
+
+**Status.** Phase 1 is done and gated: `lake build NumLeanAll Tests` passes with no new warnings,
+no `sorry`/`axiom`/`native_decide`. The layer holds the four sections once, in `NumLean.IEEEBinary`
+(constants, standard model with the single C6 lemma `toReal_of_unpack_pack`, exact operations with
+`max_exact`/`min_exact` from `lt_iff_toReal_lt` and the NaN guard (A7), the rounding family with
+`floorInt` and `cellIndex`), under the same names as the old per-type lemmas. `Float32` keeps its
+direct `ToReal` instance and has no `IEEEBinary` instance yet, so there is no diamond; `Float` has
+no `LawfulROps`. Tests: `Tests/Rounding.lean` checks the layer at `Float`; `Tests/Audit.lean`
+requires `NumLean.instIEEEBinaryFloat` and `NumLean.IEEEBinary.add_error_le`.
+
+**Removed names so far** (rule 3; the Phase 2 table starts from these). The old per-type
+`NumLean.Float.*` theorems whose name changed, or that have no direct replacement, are listed
+below. All other old per-type theorems (`add_error_le`, `max_exact`, `floor_exact`,
+`cellIndex_exact`, `toReal_def`, `isFinite_iff`, `unpack_add/…/abs`, `unpack_zero`,
+`unpack_machinePrec`, …) keep their names under `IEEEBinary`, as lemmas or class fields.
+
+| Old | Replacement |
+|---|---|
+| `Float.isFinite_add/sub/mul` | `LawfulRoundingROps.isFinite_add/sub/mul` |
+| `Float.toReal_one` | `LawfulRoundingROps.toReal_one` |
+| `Float.isFinite_one` | `IEEEBinary.isFinite_one` |
+| `Float.gammaValid_two` | `IEEEBinary.gammaValid_two` |
+| `Float.unpack_exactFloor/unpack_exactCeil/unpack_exactRound` | class fields `IEEEBinary.unpack_floor/unpack_ceil/unpack_round` |
+| `Float.unpack_exactFloor_eq/unpack_exactCeil_eq/unpack_exactRound_eq` | `IEEEBinary.unpack_floor_eq/unpack_ceil_eq/unpack_round_eq` |
+| `Float.unpack_pack_toModel_unpack` | `IEEEBinary.unpack_pack_unpack` |
+| `Float.unpack_eq` (`a.toModel.unpack = UnpackedFloat.unpack .binary64 a.toModel.toBits.toBitVec`) | none; the nearest is the class field `IEEEBinary.exists_unpack_eq` |
+| direct `ToReal Float` instance | `IEEEBinary.instToReal` (low priority, noncomputable, same body) |
+
+Kept per type in `Float64/Rounding.lean`: `Float.ofScientific_error_le`, `isFinite_pi`,
+`pi_error_le`, `unitRoundoff_eq_two_zpow`, `underflowBound_eq_two_zpow` (the last two now proved
+from `IEEEBinary.unitRoundoff_eq`/`underflowBound_eq`).
+
+**For Phase 2.** Mirror `instance : IEEEBinary Float`: every field `rfl`, except `le_iff`/`lt_iff`
+(`decide_eq_true_iff`) and `fitsExponentRange_zero` (the binary32 lemma, until it becomes one lemma
+over the format). Build `LawfulRoundingROps Float32` with `LawfulRoundingROps.ofIEEEBinary`,
+passing the three per-type laws (`ofScientific_error_le`, `isFinite_pi`, `pi_error_le`); delete
+`Float32`'s direct `ToReal` instance at the same time. The generic `ToReal` is noncomputable, so
+test examples that use it are `noncomputable example`. Minor open point, not blocking:
+`toReal_machinePrec`/`toReal_minSubnormal` still carry the old `(R := F)` binder; `(ROps.machinePrec
+: F)` would read better, change it if a step touches them.
 
 ## Phase 2: `Float32`, the generic `Floor` code, documentation
 
