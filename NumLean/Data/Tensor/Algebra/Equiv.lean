@@ -1,6 +1,9 @@
 module
 
 public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Data.Scalars.Real
+public import NumLean.Data.Scalars.Real.Algebra
+public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.Tensor.Algebra.VMul
 
 @[expose] public section
@@ -355,3 +358,24 @@ theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J ×
 end
 
 end IndexLemmas
+
+section RealImage
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
+  {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+/-- `toRealVec` is the exact transfer `finvecEquiv` of the entrywise `toReal` tensor. -/
+theorem toRealVec_eq_finvecEquiv (x : Tensor R I) :
+    toRealVec x = finvecEquiv (K := ℝ) (Ks := Array ℝ)
+      (Tensor.ofFn (fun i => toReal x[i]) : Tensor ℝ I) := by
+  ext i
+  simp [finvecEquiv, toRealVec]
+
+/-- `toRealMatrix` is the exact transfer `matrixEquiv` of the entrywise `toReal` tensor. -/
+theorem toRealMatrix_eq_matrixEquiv (A : Tensor R (I × J)) :
+    toRealMatrix A = matrixEquiv (K := ℝ) (Ks := Array ℝ)
+      (Tensor.ofFn (fun ij => toReal (A[ij])) : Tensor ℝ (I × J)) := by
+  ext i j
+  simp [matrixEquiv, toRealMatrix]
+
+end RealImage
