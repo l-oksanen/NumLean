@@ -30,23 +30,27 @@ value semantics). Later: `DynTensor` (static rank, dynamic sizes; with SciLean N
 4. **Readable statements**, named binders before the colon, shared binders in `variable`
    (project rules).
 
-## Phase 1: `Inhabited Complex64`, `ComplexOf`, `NDArray.push`, the `ByteArray` clash
+## Phase 1: `Inhabited Complex64`, `ComplexOf`, `NDArray.push`, the `ByteArray` clash [done]
 
-- **A2.** `Inhabited Complex64` (and `Complex32`) next to the scalar definitions (`default := 0`).
-- **A5.** `class ComplexOf (R : Type) (C : outParam Type) : Prop` (no fields: a marker that makes
+- **A2 (done).** `Inhabited Complex64` (and `Complex32`) next to the scalar definitions (`default := 0`).
+- **A5 (done).** `class ComplexOf (R : Type) (C : outParam Type) : Prop` (no fields: a marker that makes
   `C` an output of `R`; `RCOps R C` stays the operations class), instances `ComplexOf Float
   Complex64`, `ComplexOf Float32 Complex32`, `ComplexOf ℝ ℂ`; docstring with the intended binder
   pattern `{C : Type} [ComplexOf R C] [RCOps R C]` and why `RCOps Float ?C` alone cannot work
   (`ROps R` extends `RCOps R R`). FMM's local copy (`FastMultipoleMethod/Impl/ComplexOf.lean`) is
   the reference. Not in scope: splitting a lighter `ComplexOps` out of `RCOps` (FMM D10).
-- **LeanAMR 18.** A growable `NDArray` along the leading axis: `NDArray.push` (one element `x : X`
+  Landed as specified: the marker is tagged `@[hierarchy_graph algebra_ops]`, the instances sit next
+  to the `ComplexPairOps` instances, `Tests/ComplexOf.lean` uses it with `C` inferred (at `ℝ` as a
+  `noncomputable example`), and the README has a bullet. `Inhabited Complex64`/`Complex32` sit after
+  their `Zero` instances.
+- **LeanAMR 18 (done).** A growable `NDArray` along the leading axis: `NDArray.push` (one element `x : X`
   onto a rank-1 array) and `NDArray.append` (two arrays whose shapes agree except in the leading
   dimension), through `ArrayType.push`/`append` of the storage, with the `size_data` invariant
   proved and `withTensor`/`toTensor?` lemmas for the result (the old elements and the new one at
   their indices). Amortized: no copy beyond the storage's own growth. A test builds an
   `NDArray Float` of 10⁶ elements by `push` and reads it back through `withTensor`; the bench
   reports ns per push (must not grow with the size).
-- **Clash with Batteries.** `NumLean/Data/ByteRepr/Lemmas.lean` declares `ByteArray.size_set` (and
+- **Clash with Batteries (done).** `NumLean/Data/ByteRepr/Lemmas.lean` declares `ByteArray.size_set` (and
   neighbours) at the root, where `Batteries.Data.ByteArray` declares a lemma of the same name:
   every downstream file importing both fails ("environment already contains"). Move NumLean's
   `ByteArray` lemmas into `NumLean.ByteArray` (or drop those Batteries/core already provide), and
@@ -62,7 +66,25 @@ returns a rank-1 array of shape `h(xs.shape.numel + 1)`. `NDArray.append (xs ys 
 except in the leading axis (`Tensor.Shape.leading`, `withLeading`, `SameExceptLeading`); with
 `NDArray.emptyWithCapacity` and `Inhabited` it makes an `NDArray` growable.
 
-**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; the four items are in;
+Vocabulary added for it. `Tensor.Shape` (`Tensor/Shape.lean`): `leading`, `withLeading`, the
+inductive Prop `SameExceptLeading` (shapes of possibly different profiles) with a `Decidable`
+instance (`decSameExceptLeading`), `SameExceptLeading.rank_eq`, `numel_withLeading_leading_add`.
+`leading_withLeading` needs `HasLeadingAxis r` (the leftmost leaf of the profile is not `unit`; for
+`unit` the `leading` is 0), so it is `leading_withLeading (hr : HasLeadingAxis r) s n`. Tensor level
+(`Tensor/Append.lean`, built directly on `HasFlatRepr.push` and `ArrayType.append`; `HasFlatRepr` got
+`get_append_left`/`get_append_right` for it): `Tensor.push`, `Tensor.append`, `Tensor.appendRows`
+with the `getElem` lemmas `getElem_push_castSucc`, `getElem_push_last`, `getElem_append_castAdd`,
+`getElem_append_natAdd`, `getElem_appendRows_castAdd`, `getElem_appendRows_natAdd`, and `@[simp]`
+`data_*` lemmas. `NDArray` (`Tensor/NDArray.lean`): `emptyWithCapacity`, `Inhabited`, `push`,
+`append`, all `@[inline]` with `size_data` proved, `@[simp]` `rfl` lemmas `rank_*`/`shape_*`/`data_*`;
+the checked conversion is covered by `toTensor?_emptyWithCapacity`, `toTensor?_push`,
+`withTensor_push`, `toTensor?_append` (rank 1, `Fin m`/`Fin n` to `Fin (m + n)`), `withTensor_append`,
+`toTensor?_appendRows` (`Fin m × J`, `Fin n × J` to `Fin (m + n) × J`; takes `[IndexType J nJ]`
+next to `[TensorIndexType J nJ q sJ]`), stated cast-free in terms of `Tensor.push`/`append`/
+`appendRows`. `Tests/NDArray.lean` builds an `NDArray Float` of 10⁶ elements by `push` and checks all
+entries through `withTensor` (`buildByPush`, about 9 s for the module).
+
+**Exit criterion (met):** `lake build NumLeanAll Tests` passes with no new warnings; the four items are in;
 the Batteries regression module builds; the `NDArray.push` bench is flat in the size; the removed
 names table is complete (empty is fine).
 
@@ -199,4 +221,16 @@ clash). `SciLean.*` from `NumLean/Meta/RewriteBy.lean` would clash with SciLean 
 imported. Moving the IEEE model layer under `NumLean.` is not done in G2a; it is a candidate for C2.
 
 **Removed names.** The table above covers s2 (the nine `ByteArray` names) and s3 (the Float bit lemma
-names); no other name was removed or renamed in Phase 1 so far.
+names); no other name was removed or renamed in Phase 1. One existing-API change besides the table:
+`NumLean/Data/Scalars/IEEE/Bits.lean` now has `public import Batteries.Data.Float.Lemmas` (it keeps
+only `toNat_one_append`; the round trip is Batteries' `pack_unpack_of_valid`), so NumLean depends on
+that Batteries module; `Float.Model.ofBits_toBits`/`Float32.Model.ofBits_toBits` are reproved with it
+and `Float.toBits_injective` is kept.
+
+**State after Phase 1.** All four items are in; `lake build NumLeanAll Tests` passes (3772 jobs), and
+the step reports state no new warnings. The `NDArray.push` target of 1.3× `Buffer` was missed (1.5×)
+and the constant is accepted, as the bench section says; removing it would need a change to the
+`NDArray` layout, which no plan schedules yet. Moving the IEEE model layer under `NumLean.` is a
+candidate for C2 (see Risks above); `SciLean.*` in `NumLean/Meta/RewriteBy.lean` would clash with
+SciLean itself if both are imported, and no plan moves it yet. The table above and
+`Tests/BatteriesCompat.lean` exist for the downstream bumps.
