@@ -52,57 +52,41 @@ def All (p : α → Prop) : SumTree α → Prop
   | leaf a => p a
   | node l r => l.All p ∧ r.All p
 
+/-- The leaves, left to right. -/
+def leaves : SumTree α → List α
+  | leaf a => [a]
+  | node l r => l.leaves ++ r.leaves
+
 /-! ## Real sums over trees -/
 
-theorem sumLeaves_add (g h : α → ℝ) (t : SumTree α) :
-    t.sumLeaves (fun a => g a + h a) = t.sumLeaves g + t.sumLeaves h := by
+/-- The exact sum over a tree is the list sum over its leaves, so Mathlib's list lemmas
+(`List.sum_map_add`, `List.le_sum_of_subadditive`, …) apply. -/
+theorem sumLeaves_eq (g : α → ℝ) (t : SumTree α) : t.sumLeaves g = (t.leaves.map g).sum := by
   induction t with
-  | leaf a => rfl
-  | node l r ihl ihr => simp only [sumLeaves, ihl, ihr]; ring
+  | leaf a => simp [sumLeaves, leaves]
+  | node l r ihl ihr => simp [sumLeaves, leaves, ihl, ihr]
 
-theorem sumLeaves_sub (g h : α → ℝ) (t : SumTree α) :
-    t.sumLeaves (fun a => g a - h a) = t.sumLeaves g - t.sumLeaves h := by
+theorem numLeaves_eq (t : SumTree α) : t.numLeaves = t.leaves.length := by
   induction t with
-  | leaf a => rfl
-  | node l r ihl ihr => simp only [sumLeaves, ihl, ihr]; ring
+  | leaf a => simp [numLeaves, leaves]
+  | node l r ihl ihr => simp [numLeaves, leaves, ihl, ihr]
 
-theorem sumLeaves_mul (c : ℝ) (g : α → ℝ) (t : SumTree α) :
-    t.sumLeaves (fun a => c * g a) = c * t.sumLeaves g := by
+/-- `p` holds at every leaf iff it holds for every element of `leaves`. -/
+theorem all_iff_forall_mem_leaves {p : α → Prop} (t : SumTree α) :
+    t.All p ↔ ∀ a ∈ t.leaves, p a := by
   induction t with
-  | leaf a => rfl
-  | node l r ihl ihr => simp only [sumLeaves, ihl, ihr]; ring
+  | leaf a => simp [All, leaves]
+  | node l r ihl ihr => simp [All, leaves, ihl, ihr, or_imp, forall_and]
 
-theorem sumLeaves_const (c : ℝ) (t : SumTree α) : t.sumLeaves (fun _ => c) = t.numLeaves * c := by
-  induction t with
-  | leaf a => simp [sumLeaves, numLeaves]
-  | node l r ihl ihr => simp only [sumLeaves, numLeaves, ihl, ihr]; push_cast; ring
+/-- The triangle inequality for the exact sum over a tree. -/
+theorem abs_sumLeaves_le (g : α → ℝ) (t : SumTree α) :
+    |t.sumLeaves g| ≤ t.sumLeaves (fun a => |g a|) := by
+  simpa [sumLeaves_eq, List.map_map, Function.comp_def] using
+    List.le_sum_of_subadditive (abs : ℝ → ℝ) abs_zero.le abs_add_le (t.leaves.map g)
 
-theorem sumLeaves_mono {g h : α → ℝ} {t : SumTree α} (hgh : t.All fun a => g a ≤ h a) :
-    t.sumLeaves g ≤ t.sumLeaves h := by
-  induction t with
-  | leaf a => exact hgh
-  | node l r ihl ihr => exact add_le_add (ihl hgh.1) (ihr hgh.2)
-
-theorem sumLeaves_nonneg {g : α → ℝ} (hg : ∀ a, 0 ≤ g a) (t : SumTree α) : 0 ≤ t.sumLeaves g := by
-  induction t with
-  | leaf a => exact hg a
-  | node l r ihl ihr => exact add_nonneg ihl ihr
-
-theorem abs_sumLeaves_le (g : α → ℝ) (t : SumTree α) : |t.sumLeaves g| ≤ t.sumLeaves (fun a => |g a|) := by
-  induction t with
-  | leaf a => exact le_rfl
-  | node l r ihl ihr => exact (abs_add_le _ _).trans (add_le_add ihl ihr)
-
-theorem All.of_forall {p : α → Prop} (h : ∀ a, p a) (t : SumTree α) : t.All p := by
-  induction t with
-  | leaf a => exact h a
-  | node l r ihl ihr => exact ⟨ihl, ihr⟩
-
-theorem All.imp {p q : α → Prop} (h : ∀ a, p a → q a) {t : SumTree α} (ht : t.All p) :
-    t.All q := by
-  induction t with
-  | leaf a => exact h a ht
-  | node l r ihl ihr => exact ⟨ihl ht.1, ihr ht.2⟩
+theorem sumLeaves_abs_nonneg (g : α → ℝ) (t : SumTree α) : 0 ≤ t.sumLeaves (fun a => |g a|) := by
+  rw [sumLeaves_eq]
+  exact List.sum_nonneg (by simp)
 
 /-! ## Floating-point summation -/
 
@@ -143,8 +127,8 @@ theorem eval_error_le (hR : IsRoundingModel toReal IsFinite u η)
     set Al := l.sumLeaves (fun a => |toReal (f a)|)
     set Ar := r.sumLeaves (fun a => |toReal (f a)|)
     have hγ := gamma_nonneg hu hk'
-    have hAl : 0 ≤ Al := sumLeaves_nonneg (fun _ => abs_nonneg _) l
-    have hAr : 0 ≤ Ar := sumLeaves_nonneg (fun _ => abs_nonneg _) r
+    have hAl : 0 ≤ Al := sumLeaves_abs_nonneg _ l
+    have hAr : 0 ≤ Ar := sumLeaves_abs_nonneg _ r
     have el' : |a - Sl| ≤ gamma u k * Al :=
       el.trans (mul_le_mul_of_nonneg_right (gamma_mono hu (le_max_left _ _) hk') hAl)
     have er' : |b - Sr| ≤ gamma u k * Ar :=
@@ -173,6 +157,43 @@ theorem eval_error_le (hR : IsRoundingModel toReal IsFinite u η)
       _ = (gamma u k + u + u * gamma u k) * (Al + Ar) := by ring
       _ ≤ gamma u (k + 1) * (Al + Ar) :=
           mul_le_mul_of_nonneg_right (by linarith [hstep]) (add_nonneg hAl hAr)
+
+theorem sumLeaves_sub (g h : α → ℝ) (t : SumTree α) :
+    t.sumLeaves (fun a => g a - h a) = t.sumLeaves g - t.sumLeaves h := by
+  simp only [sumLeaves_eq]
+  induction t.leaves with
+  | nil => simp
+  | cons a as ih => simp only [List.map_cons, List.sum_cons, ih]; ring
+
+/-- **Summing approximate terms in any order.** Leaves are computed values `f a` approximating
+`g a` within `ε a`. -/
+theorem eval_error_le_of_approx (hR : IsRoundingModel toReal IsFinite u η)
+    {f : α → R} (g ε : α → ℝ) (t : SumTree α)
+    (hleaf : t.All fun a => IsFinite (f a) → |toReal (f a) - g a| ≤ ε a)
+    (hfin : IsFinite (t.eval f)) (hd : GammaValid u t.depth) :
+    |toReal (t.eval f) - t.sumLeaves g|
+      ≤ gamma u t.depth * t.sumLeaves (fun a => |g a| + ε a) + t.sumLeaves ε := by
+  have hu := hR.u_nonneg
+  have hγ := gamma_nonneg hu hd
+  have hleaf' : ∀ a ∈ t.leaves, |toReal (f a) - g a| ≤ ε a := fun a ha =>
+    (all_iff_forall_mem_leaves t).1 hleaf a ha ((all_iff_forall_mem_leaves t).1 (all_isFinite hR hfin) a ha)
+  have hsum := eval_error_le hR t hfin hd
+  have hdiff : |t.sumLeaves (fun a => toReal (f a)) - t.sumLeaves g| ≤ t.sumLeaves ε := by
+    rw [← sumLeaves_sub]
+    refine (abs_sumLeaves_le _ t).trans ?_
+    rw [sumLeaves_eq, sumLeaves_eq]
+    exact List.sum_le_sum hleaf'
+  have habs : t.sumLeaves (fun a => |toReal (f a)|) ≤ t.sumLeaves (fun a => |g a| + ε a) := by
+    rw [sumLeaves_eq, sumLeaves_eq]
+    refine List.sum_le_sum fun a ha => ?_
+    have := abs_sub_abs_le_abs_sub (toReal (f a)) (g a)
+    linarith [hleaf' a ha]
+  calc |toReal (t.eval f) - t.sumLeaves g|
+      ≤ |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))|
+          + |t.sumLeaves (fun a => toReal (f a)) - t.sumLeaves g| := abs_sub_le _ _ _
+    _ ≤ gamma u t.depth * t.sumLeaves (fun a => |g a| + ε a) + t.sumLeaves ε := by
+        gcongr
+        exact hsum.trans (mul_le_mul_of_nonneg_left habs hγ)
 
 end SumTree
 

@@ -109,21 +109,6 @@ theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ)
     (by simpa [toComplex_re, toComplex_im] using e2)
   rwa [Rounding.norm_mk_mul_abs _ (by positivity), Rounding.norm_mk_mul_abs _ hu] at hk
 
-omit [RCOps R K] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
-private theorem abs_sub_add_le {u fl p q c d : ℝ} (hu : 0 ≤ u) (h : |fl - (p + q)| ≤ u * |p + q|) :
-    |fl - (c + d)| ≤ (1 + u) * |p - c| + (1 + u) * |q - d| + u * |c + d| := by
-  have h1 : |p + q| ≤ |c + d| + |p - c| + |q - d| := by
-    have := abs_add_le (p - c + (q - d)) (c + d)
-    have h2 := abs_add_le (p - c) (q - d)
-    rw [show p - c + (q - d) + (c + d) = p + q by ring] at this
-    linarith
-  have h3 : |fl - (c + d)| ≤ |fl - (p + q)| + |p - c| + |q - d| := by
-    have := abs_add_le (fl - (p + q)) (p - c + (q - d))
-    have h2 := abs_add_le (p - c) (q - d)
-    rw [show fl - (p + q) + (p - c + (q - d)) = fl - (c + d) by ring] at this
-    linarith
-  nlinarith [mul_le_mul_of_nonneg_left h1 hu, abs_nonneg (p - c), abs_nonneg (q - d)]
-
 omit [LawfulRoundingRCOps K] in
 /-- Addition with two approximate operands:
 `‖(a + b)~ - (c + d)‖ ≤ (1 + u) (‖ã - c‖ + ‖b̃ - d‖) + u ‖c + d‖` when `a + b` is finite. -/
@@ -133,16 +118,25 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ)
       (1 + unitRoundoff R) * (‖RCOps.toComplex a - c‖ + ‖RCOps.toComplex b - d‖) +
         unitRoundoff R * ‖c + d‖ := by
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
-  have e1 := abs_sub_add_le (c := c.re) (d := d.re) hu
-    (by
-      have := LawfulRoundingROps.add_error_le (a := RCOps.re a) (b := RCOps.re b)
-        (by rwa [RCOps.re_add] at hre)
-      rwa [← RCOps.re_add] at this)
-  have e2 := abs_sub_add_le (c := c.im) (d := d.im) hu
-    (by
-      have := LawfulRoundingROps.add_error_le (a := RCOps.im a) (b := RCOps.im b)
-        (by rwa [RCOps.im_add] at him)
-      rwa [← RCOps.im_add] at this)
+  have hR := LawfulRoundingROps.isRoundingModel (R := R)
+  have e1 : |toReal (RCOps.re (a + b)) - (c.re + d.re)| ≤
+      (1 + unitRoundoff R) * |toReal (RCOps.re a) - c.re| +
+        (1 + unitRoundoff R) * |toReal (RCOps.re b) - d.re| + unitRoundoff R * |c.re + d.re| := by
+    have := add_error_le_of_approx_both hR (a := RCOps.re a) (b := RCOps.re b) (x := c.re)
+      (y := d.re) (E := |toReal (RCOps.re a) - c.re|) (F := |toReal (RCOps.re b) - d.re|)
+      le_rfl le_rfl
+      (by rwa [RCOps.re_add] at hre)
+    rw [← RCOps.re_add] at this
+    linarith
+  have e2 : |toReal (RCOps.im (a + b)) - (c.im + d.im)| ≤
+      (1 + unitRoundoff R) * |toReal (RCOps.im a) - c.im| +
+        (1 + unitRoundoff R) * |toReal (RCOps.im b) - d.im| + unitRoundoff R * |c.im + d.im| := by
+    have := add_error_le_of_approx_both hR (a := RCOps.im a) (b := RCOps.im b) (x := c.im)
+      (y := d.im) (E := |toReal (RCOps.im a) - c.im|) (F := |toReal (RCOps.im b) - d.im|)
+      le_rfl le_rfl
+      (by rwa [RCOps.im_add] at him)
+    rw [← RCOps.im_add] at this
+    linarith
   have hk := Rounding.norm_le_norm_add_norm_of_abs_le
     (RCOps.toComplex (a + b) - (c + d))
     ((1 + unitRoundoff R) * |(RCOps.toComplex a - c).re| +

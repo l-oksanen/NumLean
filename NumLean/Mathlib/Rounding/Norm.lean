@@ -11,7 +11,7 @@ public import Mathlib.Analysis.Matrix.Normed
 * `euclid_norm_le_of_abs_le`: entrywise bounds give a bound on the Euclidean norm.
 * `frobenius_norm_le_of_abs_le`: the same for the Frobenius norm of a matrix.
 * `cnorm_le`, `abs_add_abs_le_cnorm`: real lemmas on complex moduli.
-* `norm_list_sum_map_le`, `norm_mk_list_sum_le`, `norm_le_mul_list_sum_norm_of_abs_le`: Minkowski over a list sum.
+* `norm_mk_list_sum_le`, `norm_le_mul_list_sum_norm_of_abs_le`: Minkowski over a list sum.
 -/
 
 namespace NumLean.Rounding
@@ -128,28 +128,6 @@ theorem abs_add_abs_le_cnorm (a b c d : ℝ) :
   rw [abs_mul, abs_mul]
   nlinarith [sq_nonneg (|a| * |d| - |b| * |c|), sq_abs a, sq_abs b, sq_abs c, sq_abs d,
     abs_nonneg a, abs_nonneg b, abs_nonneg c, abs_nonneg d]
-
-/-- The real (imaginary) part of a list sum is the list sum of the real (imaginary) parts. -/
-theorem re_list_sum_map {α : Type*} (l : List α) (f : α → ℂ) :
-    (l.map f).sum.re = (l.map fun a => (f a).re).sum := by
-  induction l with
-  | nil => simp
-  | cons a as ih => simp [ih]
-
-theorem im_list_sum_map {α : Type*} (l : List α) (f : α → ℂ) :
-    (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
-  induction l with
-  | nil => simp
-  | cons a as ih => simp [ih]
-
-/-- Triangle inequality for a list sum. -/
-theorem norm_list_sum_map_le {α E : Type*} [SeminormedAddCommGroup E] (l : List α) (f : α → E) :
-    ‖(l.map f).sum‖ ≤ (l.map fun a => ‖f a‖).sum := by
-  induction l with
-  | nil => simp
-  | cons a as ih =>
-    simp only [List.map_cons, List.sum_cons]
-    exact (norm_add_le _ _).trans (by linarith)
 
 /-- **Minkowski for a list sum**: `‖Σ fₐ + i Σ gₐ‖ ≤ Σ ‖fₐ + i gₐ‖`. -/
 theorem norm_mk_list_sum_le {α : Type*} (l : List α) (f g : α → ℝ) :

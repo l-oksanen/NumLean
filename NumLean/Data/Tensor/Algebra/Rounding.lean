@@ -53,11 +53,6 @@ theorem layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel (h(N) : HTuple Nat _)
   simp [fromFin, FinHTuple.equivFin]
   rfl
 
-theorem conj_mul_self_eq (z : ℂ) : (starRingEnd ℂ) z * z = ((‖z‖ ^ 2 : ℝ) : ℂ) := by
-  rw [Complex.conj_mul']
-  push_cast
-  rfl
-
 section Real
 
 variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
@@ -170,8 +165,10 @@ theorem rnorm_error_le_complex (x : Tensor X I)
         have hj := getElem_layout_eq_fin (x.flat : Tensor K (Fin (nI * nX))) (Layout.id h(nI * nX))
           (fromFin j) (show Fin (nI * nX) from j) (layout_id_fromFin (nI * nX) j)
         have hz := congrArg RCOps.toComplex hj
-        exact (conj_mul_self_eq _).symm.trans
-          (congrArg₂ (fun a b => (starRingEnd ℂ) a * b) hz.symm hz.symm)
+        refine Eq.trans ?_ (congrArg₂ (fun a b => (starRingEnd ℂ) a * b) hz.symm hz.symm)
+        rw [Complex.conj_mul']
+        push_cast
+        rfl
     · rfl
     · exact (Finset.sum_congr rfl fun j _ => by
         have hj := getElem_layout_eq_fin (x.flat : Tensor K (Fin (nI * nX))) (Layout.id h(nI * nX))

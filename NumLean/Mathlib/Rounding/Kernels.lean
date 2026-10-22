@@ -22,14 +22,6 @@ namespace NumLean.Rounding
 variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
-theorem abs_sum_map_le_sum_map_abs {β : Type*} (l : List β) (f : β → ℝ) :
-    |(l.map f).sum| ≤ (l.map fun a => |f a|).sum := by
-  induction l with
-  | nil => simp
-  | cons a as ih =>
-    simp only [List.map_cons, List.sum_cons]
-    exact (abs_add_le _ _).trans (by linarith)
-
 /-- `axpy`: `y + a * x` with two roundings. -/
 theorem IsRoundingModel.add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     {a x y : R} (hfin : IsFinite (y + a * x)) (hu2 : GammaValid u 2) :
@@ -110,7 +102,9 @@ theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
   set a := (l.map fun a => toReal (p a) * toReal (q a)).sum with hadef
   have haS : |a| ≤ S := by
     rw [hadef, hSdef]
-    exact abs_sum_map_le_sum_map_abs l _
+    simpa [List.map_map, Function.comp_def] using
+      List.le_sum_of_subadditive (abs : ℝ → ℝ) abs_zero.le abs_add_le
+        (l.map fun a => toReal (p a) * toReal (q a))
   have hS : 0 ≤ S := le_trans (abs_nonneg _) haS
   have hg2 := gamma_add_two (k := l.length) hu hn
   have hg0 := gamma_nonneg hu hn0

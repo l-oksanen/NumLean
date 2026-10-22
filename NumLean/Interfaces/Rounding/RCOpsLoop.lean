@@ -85,9 +85,13 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
   have e2 := foldl_zero_add_error_le hR l (fun a => RCOps.im (t a)) him hn
   rw [← re_foldl_add] at e1
   rw [← im_foldl_add] at e2
+  have hsre (f : α → ℂ) : (l.map f).sum.re = (l.map fun a => (f a).re).sum := by
+    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.reAddGroupHom (l.map f)
+  have hsim (f : α → ℂ) : (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
+    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.imAddGroupHom (l.map f)
   refine norm_le_mul_list_sum_norm_of_abs_le _ hγ l _ ?_ ?_
-  · simpa [re_list_sum_map, toComplex_re] using e1
-  · simpa [im_list_sum_map, toComplex_im] using e2
+  · simpa [hsre, toComplex_re] using e1
+  · simpa [hsim, toComplex_im] using e2
 
 omit [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 private theorem sqrt_sq_add_sq_le {γ A B T : ℝ} (hγ : 0 ≤ γ) (hA : 0 ≤ A) (hB : 0 ≤ B)
@@ -160,6 +164,10 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     List.sum_nonneg fun x hx => by
       obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
       positivity
+  have hsre (f : α → ℂ) : (l.map f).sum.re = (l.map fun a => (f a).re).sum := by
+    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.reAddGroupHom (l.map f)
+  have hsim (f : α → ℂ) : (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
+    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.imAddGroupHom (l.map f)
   have hcn := cnorm_le (RCOps.toComplex (l.foldl (fun acc a => acc + p a * q a) 0) -
       (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum)
     (gamma (unitRoundoff R) (l.length + 1) * (l.map fun i => |a i * c i| + |b i * d i|).sum)
@@ -167,8 +175,8 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
       (2 * (1 + unitRoundoff R) * underflowBound R))
     (by positivity) (by positivity) (by have := gamma_nonneg hu hn0; positivity)
-    (by simpa [re_list_sum_map, Complex.mul_re, toComplex_re, toComplex_im] using e1)
-    (by simpa [im_list_sum_map, Complex.mul_im, toComplex_re, toComplex_im] using e2)
+    (by simpa [hsre, Complex.mul_re, toComplex_re, toComplex_im] using e1)
+    (by simpa [hsim, Complex.mul_im, toComplex_re, toComplex_im] using e2)
   refine hcn.trans ?_
   gcongr
   exact sqrt_sq_add_sq_le hγ hP0 hQ0 hT1 hT2
@@ -266,7 +274,10 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
   set γ' := Real.sqrt 2 * gamma (unitRoundoff R) (l.length + 1)
   set E := γ' * T + κN
   have hST : ‖S‖ ≤ T := by
-    refine (norm_list_sum_map_le l _).trans (le_of_eq ?_)
+    have h := List.le_sum_of_subadditive (norm : ℂ → ℝ) norm_zero.le norm_add_le
+      (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a))
+    rw [List.map_map] at h
+    refine h.trans (le_of_eq ?_)
     exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
   -- the loop
   have hD : ‖RCOps.toComplex loop - S‖ ≤ E :=

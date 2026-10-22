@@ -35,12 +35,6 @@ end SumTree
 
 section Loop
 
-theorem sum_map_affine {α : Type*} (l : List α) (c K : ℝ) (f : α → ℝ) :
-    (l.map fun a => c * f a + K).sum = c * (l.map f).sum + l.length * K := by
-  induction l with
-  | nil => simp
-  | cons a as ih => simp only [List.map_cons, List.sum_cons, ih, List.length_cons]; push_cast; ring
-
 variable {α : Type*} {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
@@ -141,10 +135,11 @@ theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     exact abs_nonneg _)
   have e1 : (l.map fun a => |toReal (p a) * toReal (q a)|
       + (u * |toReal (p a) * toReal (q a)| + η)).sum = (1 + u) * Y + l.length * η := by
-    rw [← sum_map_affine]
-    exact congrArg List.sum (List.map_congr_left fun a _ => by ring)
+    simp [hYdef, List.sum_map_add, List.sum_map_mul_left]
+    ring
   have e2 : (l.map fun a => u * |toReal (p a) * toReal (q a)| + η).sum
-      = u * Y + l.length * η := sum_map_affine ..
+      = u * Y + l.length * η := by
+    simp [hYdef, List.sum_map_add, List.sum_map_mul_left]
   rw [e1, e2] at this
   have hγ := gamma_nonneg hu hn'
   refine this.trans ?_
@@ -186,9 +181,10 @@ theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFini
     have : (l.map fun a => |g a| + (gamma u 2 * P a + K)).sum
         ≤ (l.map fun a => (1 + gamma u 2) * P a + K).sum :=
       List.sum_le_sum fun a ha => by have := hg a ha; linarith
-    exact this.trans (le_of_eq (sum_map_affine ..))
-  have e2 : (l.map fun a => gamma u 2 * P a + K).sum = gamma u 2 * S + l.length * K :=
-    sum_map_affine ..
+    refine this.trans (le_of_eq ?_)
+    simp [hS, List.sum_map_add, List.sum_map_mul_left]
+  have e2 : (l.map fun a => gamma u 2 * P a + K).sum = gamma u 2 * S + l.length * K := by
+    simp [hS, List.sum_map_add, List.sum_map_mul_left]
   rw [e2] at this
   have h3 := mul_le_mul_of_nonneg_left e1 hγ
   refine this.trans ?_
