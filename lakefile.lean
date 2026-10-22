@@ -91,6 +91,11 @@ lean_exe ndArrayPushBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe bucketBenchmark where
+  root := `Benchmarks.BucketBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 @[test_driver]
 lean_exe tests where
   root := `Tests

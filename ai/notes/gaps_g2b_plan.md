@@ -45,6 +45,40 @@ Workflow-step-build: changed
 public name and its replacement; bench numbers recorded here. Stop after this phase for the owner's
 review.
 
+### Phase 1 bench: Bucket/Ragged/Lookup
+
+`Benchmarks/BucketBenchmark.lean` (`lake build bucketBenchmark`), the code as it is on `USizeArray`
+(commit 3cf85aa plus the bench), N = 10⁶ keys/elements, 4096 buckets, M = 10⁵ segments. Only the
+input helpers (`Idx`, `idxOfFn`, `idxSize`, `idxAt`, `mkKeys`, `mkTable`, `mkOffsets`) name the index
+array type; the port changes only them, and the "after" run uses the identical file. Each trial
+times every row once, the order rotating per trial; a row reports the best of 8 trials, in ns per
+unit (`bucketOffsets+bucketCursors` is 1000 repetitions per timed call, per bucket).
+
+Command (i7-1280P, P-core thread 11):
+`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/bucketBenchmark`.
+Machine state: each run started only when load1 < 6 and CPUs 10 and 11 were both ≤ 5% busy over 3 s
+(round 1: load1 3.99, CPU 10 4%, CPU 11 0%; round 2: load1 3.74, CPU 10 5%, CPU 11 0%); wall 10.6 s
+and 10.8 s against user 10.3 s and 10.8 s (no suspend). CPU 10 was 24–28% busy right after each run
+(other workflows), CPU 11 stayed at 0%. A third round never found the gate open and was dropped.
+Between the two rounds every row moved by 0–4% except the reference row (+6.5%), so compare ratios
+to the reference row.
+
+| row | unit | before, round 1 | before, round 2 |
+|---|---|---|---|
+| `Tensor.bucket? 4096 keys` (whole) | ns/key | 445.0 | 460.8 |
+| `bucketCounts` | ns/key | 32.3 | 33.2 |
+| `bucketOffsets` + `bucketCursors` | ns/bucket | 26.2 | 26.9 |
+| `bucketMaps` | ns/key | 57.4 | 57.1 |
+| `Bucketed.mkLinear?` | ns/key | 354.6 | 354.1 |
+| `LookupMap.mk? N N table` | ns/entry | 25.3 | 25.8 |
+| `Tensor.gather` of a `Float^[N]` | ns/element | 11.7 | 12.1 |
+| `Ragged.mk?` (`OffsetsValid`) | ns/offset | 102.2 | 102.5 |
+| pass of `finish i - start i` over all segments | ns/segment | 16.6 | 16.7 |
+| reference: sum of a `FloatArray` of N | ns/element | 2.72 | 2.90 |
+
+`offsetsValidDecidable` ran at M = 10⁵ without a stack overflow, so M was not reduced. The whole
+`bucket?` is dominated by `mkLinear?` (80%): the certificate check costs six times the bucketing.
+
 ## Phase 2: Loop bounds and contiguous copies
 
 - **Gap 4.** `for_all_fast` over a `USize` range (`forAllInRcoNativeLoop`) takes the `Std.Rco` object:
