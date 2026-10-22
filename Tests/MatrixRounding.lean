@@ -74,4 +74,36 @@ theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : 
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
 
+open Matrix in
+/-- Sup-norm form of `Float.matVecMul_err`, constants filled in. -/
+theorem Float.matVecMul_sup_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
+    (hfin : ∀ i : Fin m, ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    ‖toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x‖ ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
+          ‖(toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|‖ +
+        ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
+          2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
+  have := matVecMul_sup_error_le Float.toReal_one A x hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] at this
+
+open Matrix in
+/-- `EuclideanSpace` form of `Float.matVecMul_err`, constants filled in. -/
+theorem Float.matVecMul_euclidean_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
+    (hfin : ∀ i : Fin m, ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    ‖(WithLp.toLp 2 (toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x) :
+        EuclideanSpace ℝ (Fin m))‖ ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
+          ‖(WithLp.toLp 2 ((toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|) :
+            EuclideanSpace ℝ (Fin m))‖ +
+        Real.sqrt m * (((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
+          2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
+  have := matVecMul_euclidean_error_le Float.toReal_one A x hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] at this
+
 end NumLean.Tests.MatrixRounding
