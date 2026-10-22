@@ -175,8 +175,8 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
       (2 * (1 + unitRoundoff R) * underflowBound R))
     (by positivity) (by positivity) (by have := gamma_nonneg hu hn0; positivity)
-    (by simpa [hsre, Complex.mul_re, toComplex_re, toComplex_im] using e1)
-    (by simpa [hsim, Complex.mul_im, toComplex_re, toComplex_im] using e2)
+    (by simpa [hsre, Complex.mul_re, toComplex_re, toComplex_im, loopUnderflow] using e1)
+    (by simpa [hsim, Complex.mul_im, toComplex_re, toComplex_im, loopUnderflow] using e2)
   refine hcn.trans ?_
   gcongr
   exact sqrt_sq_add_sq_le hγ hP0 hQ0 hT1 hT2

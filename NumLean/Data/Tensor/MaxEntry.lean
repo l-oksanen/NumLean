@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
 
@@ -35,34 +36,18 @@ section Spec
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
   [LawfulRoundingROps R]
 
-/-- The loop invariant of `maxEntry`: starting from a finite `m₀`, the fold of `max` over finite
-`y` is finite, bounds `m₀` and every `yᵢ`, and equals `m₀` or some `yᵢ`. -/
+/-- The loop invariant of `maxEntry`, the toolkit's `Rounding.foldl_max_spec` for `ROps.max`: starting
+from a finite `m₀`, the fold of `max` over finite `y` is finite, bounds `m₀` and every `yᵢ`, and
+equals `m₀` or some `yᵢ`. -/
 theorem foldl_max_spec {n : ℕ} (y : Fin n → R) (hy : ∀ i, ROps.IsFinite (y i)) (m₀ : R)
     (h₀ : ROps.IsFinite m₀) :
     ROps.IsFinite (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) ∧
       toReal m₀ ≤ toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) ∧
       (∀ i, toReal (y i) ≤ toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀)) ∧
       (toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal m₀ ∨
-        ∃ i, toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal (y i)) := by
-  induction n generalizing m₀ with
-  | zero => simp [Fin.foldl_zero, h₀]
-  | succ n ih =>
-    rw [Fin.foldl_succ]
-    have hm := LawfulRoundingROps.isFinite_max h₀ (hy 0)
-    have hmx := LawfulRoundingROps.max_exact h₀ (hy 0)
-    obtain ⟨hf, hle, hall, hor⟩ := ih (fun i => y i.succ) (fun i => hy i.succ) _ hm
-    refine ⟨hf, ?_, ?_, ?_⟩
-    · exact (le_max_left _ _).trans (hmx ▸ hle)
-    · intro i
-      refine Fin.cases ?_ (fun i => ?_) i
-      · exact (le_max_right _ _).trans (hmx ▸ hle)
-      · exact hall i
-    · rcases hor with h | ⟨i, hi⟩
-      · rw [h, hmx]
-        rcases le_total (toReal m₀) (toReal (y 0)) with hl | hl
-        · exact Or.inr ⟨0, max_eq_right hl⟩
-        · exact Or.inl (max_eq_left hl)
-      · exact Or.inr ⟨i.succ, hi⟩
+        ∃ i, toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal (y i)) :=
+  Rounding.foldl_max_spec (toReal := toReal) (IsFinite := (ROps.IsFinite ·))
+    LawfulRoundingROps.isFinite_max LawfulRoundingROps.max_exact y hy m₀ h₀
 
 variable {n : ℕ} (x : Tensor R (Fin (n + 1)))
 

@@ -78,9 +78,9 @@ theorem Float.logSumExpNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Flo
         ElementaryFnAccuracy.ulpBudget Float ElementaryFn.log * 2 ^ (-53 : ℤ) *
           |Real.log (∑ i : Fin n, Real.exp (toReal x[i]))| + 2 ^ (-1075 : ℤ) := by
   have := logSumExpNaive_error_le x hx hs hfin (by rwa [Float.unitRoundoff_eq_two_zpow]) (by
-    simpa only [LogSumExpNaive.sumRelError, LogSumExpNaive.sumAbsError,
+    simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
       Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] using hM)
-  simpa only [LogSumExpNaive.sumRelError, LogSumExpNaive.sumAbsError,
+  simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
     Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] using this
 
 /-- `softmaxNaive` on `Float^[n]` with the constants filled in (same hypotheses and constants as
@@ -114,9 +114,9 @@ theorem Float.softmaxNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float
         2 ^ (-53 : ℤ) * (Real.exp (toReal x[i]) / ∑ j : Fin n, Real.exp (toReal x[j])) +
         2 ^ (-1075 : ℤ) := by
   have := softmaxNaive_error_le x hx hs i hfin (by rwa [Float.unitRoundoff_eq_two_zpow]) (by
-    simpa only [LogSumExpNaive.sumRelError, LogSumExpNaive.sumAbsError,
+    simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
       Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] using hM)
-  simpa only [LogSumExpNaive.sumRelError, LogSumExpNaive.sumAbsError,
+  simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
     Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] using this
 
 /-- info: 1000.000000 -/
@@ -189,7 +189,7 @@ theorem Float.sumExpSub_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n
             (1 + Rounding.gamma (2 ^ (-53 : ℤ)) n) * ((n + 1 : ℕ) : ℝ) * 2 ^ (-1075 : ℤ)) *
           ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) := by
   have := LogSumExp.sumExpSub_error_le x hA0 hA hd hs (by rwa [Float.unitRoundoff_eq_two_zpow])
-  simpa only [LogSumExp.sumRelError, LogSumExp.termError, LogSumExp.shiftPerturbation,
+  simpa only [LogSumExp.sumRelError, Rounding.loopUnderflow, LogSumExp.termError, LogSumExp.shiftPerturbation,
     Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow, Nat.add_sub_cancel] using this
 
 /-- `unitRoundoff Float ≤ 1/2`, the hypothesis `u ≤ 1/2` of the uniform-spread bounds. -/
@@ -339,10 +339,10 @@ theorem Float.logSumExp_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n
               Real.log (n + 1) +
             2 ^ (-1075 : ℤ)) := by
   have := logSumExp_error_le x A hA0 hA hd hs hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
-    (by simpa only [LogSumExp.sumRelError, LogSumExp.termError, LogSumExp.shiftPerturbation,
+    (by simpa only [LogSumExp.sumRelError, Rounding.loopUnderflow, LogSumExp.termError, LogSumExp.shiftPerturbation,
       Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow,
       Nat.add_sub_cancel] using hθ)
-  simpa only [LogSumExp.sumRelError, LogSumExp.termError, LogSumExp.shiftPerturbation,
+  simpa only [LogSumExp.sumRelError, Rounding.loopUnderflow, LogSumExp.termError, LogSumExp.shiftPerturbation,
     Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow,
     Nat.add_sub_cancel] using this
 
@@ -393,10 +393,10 @@ theorem Float.softmax_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n +
         2 ^ (-53 : ℤ) * (Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])) +
         2 ^ (-1075 : ℤ) := by
   have := softmax_error_le x A hA0 hA hd hs i hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
-    (by simpa only [LogSumExp.sumRelError, LogSumExp.termError, LogSumExp.shiftPerturbation,
+    (by simpa only [LogSumExp.sumRelError, Rounding.loopUnderflow, LogSumExp.termError, LogSumExp.shiftPerturbation,
       Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow,
       Nat.add_sub_cancel] using hθ)
-  simpa only [LogSumExp.sumRelError, LogSumExp.termError, LogSumExp.shiftPerturbation,
+  simpa only [LogSumExp.sumRelError, Rounding.loopUnderflow, LogSumExp.termError, LogSumExp.shiftPerturbation,
     Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow,
     Nat.add_sub_cancel] using this
 

@@ -98,9 +98,7 @@ theorem real_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
   have h := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Array ℝ) (R := ℝ)
     xs xmap ys ymap rfl (by rw [unitRoundoff_real]; simp [Rounding.GammaValid])
   rw [unitRoundoff_real, underflowBound_real] at h
-  have h0 : ∀ k, Rounding.gamma (0 : ℝ) k = 0 := fun k => by simp [Rounding.gamma]
-  rw [h0, h0] at h
-  simp only [zero_mul, mul_zero, add_zero] at h
+  simp only [Rounding.loopUnderflow, Rounding.gamma_zero_left, zero_mul, mul_zero, add_zero] at h
   exact sub_eq_zero.mp (abs_nonpos_iff.mp h)
 
 /-- `tensorDot` on `Buffer Complex64` (the native kernel) with the constants filled in

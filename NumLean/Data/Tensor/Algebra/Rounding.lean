@@ -68,8 +68,9 @@ theorem rnorm_error_le (x : Tensor X I)
       (2 * Rounding.gamma (unitRoundoff R) (nI * nX) +
           unitRoundoff R * (1 + 2 * Rounding.gamma (unitRoundoff R) (nI * nX))) *
         Real.sqrt (∑ k : Fin (nI * nX), toReal ((x.flat : Tensor R (Fin (nI * nX)))[k]) ^ 2) +
-      (1 + unitRoundoff R) * Real.sqrt (2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
-        (nI * nX : ℕ) * underflowBound R)) + underflowBound R := by
+      (1 + unitRoundoff R) *
+        Real.sqrt (2 * Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) (nI * nX)) +
+      underflowBound R := by
   rw [rnorm_def] at hfin ⊢
   rw [ROps.re_eq] at hfin ⊢
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -82,8 +83,7 @@ theorem rnorm_error_le (x : Tensor X I)
   set s₀ := ∑ k : Fin (nI * nX), toReal ((x.flat : Tensor R (Fin (nI * nX)))[k]) ^ 2 with hs₀
   have hd' : |toReal (x.dot x) - s₀| ≤
       Rounding.gamma (unitRoundoff R) (nI * nX) * s₀ +
-        (1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) * ((nI * nX : ℕ) : ℝ) *
-          underflowBound R := by
+        Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) (nI * nX) := by
     convert hd using 3
     · rfl
     · exact (Finset.sum_congr rfl fun j _ => by
@@ -102,12 +102,10 @@ theorem rnorm_error_le (x : Tensor X I)
   have hs₀' : 0 ≤ s₀ := Finset.sum_nonneg fun _ _ => sq_nonneg _
   have hγ := Rounding.gamma_nonneg hu hn
   have hγ0 := Rounding.gamma_nonneg hu hn0
-  have hD : 0 ≤ (1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) * ((nI * nX : ℕ) : ℝ) *
-      underflowBound R := by positivity
+  have hD := Rounding.loopUnderflow_nonneg hu hη hn0
   have hp := Rounding.abs_sqrt_sub_sqrt_le_of_perturb _ s₀ _ _ hs₀' hγ hD hd'
   set E := 2 * Rounding.gamma (unitRoundoff R) (nI * nX) * Real.sqrt s₀ +
-    Real.sqrt (2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) * ((nI * nX : ℕ) : ℝ) *
-      underflowBound R))
+    Real.sqrt (2 * (Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) (nI * nX)))
   set s := toReal (x.dot x)
   have hss : Real.sqrt s ≤ Real.sqrt s₀ + E := by
     have := (abs_le.mp hp).2; linarith
@@ -117,8 +115,7 @@ theorem rnorm_error_le (x : Tensor X I)
   have : unitRoundoff R * Real.sqrt s ≤ unitRoundoff R * (Real.sqrt s₀ + E) :=
     mul_le_mul_of_nonneg_left hss hu
   have hS := Real.sqrt_nonneg s₀
-  have hSD := Real.sqrt_nonneg (2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
-    ((nI * nX : ℕ) : ℝ) * underflowBound R))
+  have hSD := Real.sqrt_nonneg (2 * (Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) (nI * nX)))
   nlinarith
 
 end Real

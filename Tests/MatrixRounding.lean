@@ -12,7 +12,7 @@ public import NumLean.Data.Tensor.Notation
 # Tests of the real images of float tensors
 
 `toRealMatrix` at `Float^[2, 3]`, the public `Float.toReal_one`, the bridge lemmas to the exact
-transfer `finvecEquiv`/`matrixEquiv`, `matVecMul.underflowError` at `Float`, and the entrywise
+transfer `finvecEquiv`/`matrixEquiv`, `Rounding.gemvUnderflow` at `Float`, and the entrywise
 `A *ᵥ x` and `A *ᵥ B` bounds at `Float` with the constants filled in.
 -/
 
@@ -52,10 +52,11 @@ example (x : ℝ^[3]) : toRealVec x = finvecEquiv (K := ℝ) (Ks := Array ℝ) x
   simp [Tensor.getElem_ofFn]
   rfl
 
-/-- `matVecMul.underflowError` at `Float`: nonnegative once `(N - 1) 2⁻⁵³ < 1`. -/
+/-- `gemvUnderflow` at `Float` and `α = 1`: nonnegative once `(N - 1) 2⁻⁵³ < 1`. -/
 example (N : ℕ) (hn : ((N - 1 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
-    0 ≤ matVecMul.underflowError Float N :=
-  matVecMul.underflowError_nonneg Float N (by rwa [Float.unitRoundoff_eq_two_zpow])
+    0 ≤ Rounding.gemvUnderflow (unitRoundoff Float) (underflowBound Float) N 1 :=
+  Rounding.gemvUnderflow_nonneg LawfulRoundingROps.unitRoundoff_nonneg
+    LawfulRoundingROps.underflowBound_nonneg zero_le_one (by rwa [Float.unitRoundoff_eq_two_zpow])
 
 open Matrix in
 /-- `A *ᵥ x` on `Float^[m, n]` with the constants filled in: if entry `i` of the computed product
@@ -71,8 +72,8 @@ theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : 
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := matVecMul_error_le A x i hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
-    Float.underflowBound_eq_two_zpow] at this
+  simpa [Rounding.gemvUnderflow, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] using this
 
 open Matrix in
 /-- Sup-norm form of `Float.matVecMul_err`, constants filled in. -/
@@ -86,8 +87,8 @@ theorem Float.matVecMul_sup_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := matVecMul_sup_error_le A x hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
-    Float.underflowBound_eq_two_zpow] at this
+  simpa [Rounding.gemvUnderflow, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] using this
 
 open Matrix in
 /-- `EuclideanSpace` form of `Float.matVecMul_err`, constants filled in. -/
@@ -103,8 +104,8 @@ theorem Float.matVecMul_euclidean_err {m n : Nat} (A : Float^[m, n]) (x : Float^
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
   have := matVecMul_euclidean_error_le A x hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
-    Float.underflowBound_eq_two_zpow] at this
+  simpa [Rounding.gemvUnderflow, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] using this
 
 open Matrix in
 /-- `A *ᵥ B` on `Float^[m, n]` and `Float^[n, p]` with the constants filled in: if entry `(i, k)`
@@ -121,8 +122,8 @@ theorem Float.matMul_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p]) (i 
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := matMul_error_le A B i k hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
-    Float.underflowBound_eq_two_zpow] at this
+  simpa [Rounding.gemvUnderflow, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] using this
 
 section Sup
 
@@ -141,8 +142,8 @@ theorem Float.matMul_sup_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
   have := matMul_sup_error_le A B hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
-    Float.underflowBound_eq_two_zpow] at this
+  simpa [Rounding.gemvUnderflow, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] using this
 
 end Sup
 
@@ -163,8 +164,8 @@ theorem Float.matMul_frobenius_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
   have := matMul_frobenius_error_le A B hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
-    Float.underflowBound_eq_two_zpow] at this
+  simpa [Rounding.gemvUnderflow, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] using this
 
 end Frobenius
 
@@ -203,7 +204,7 @@ theorem Float.matVecMul_backward {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
         toRealVec (A *ᵥ x) = (toRealMatrix A + ΔA) *ᵥ toRealVec x + e := by
   have := NumLean.Tensor.matVecMul_backward A x hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
-    Float.underflowBound_eq_two_zpow] at this
+  simpa [Rounding.gemvUnderflow, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] using this
 
 end NumLean.Tests.MatrixRounding

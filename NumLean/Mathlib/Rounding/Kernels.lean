@@ -80,18 +80,30 @@ theorem IsRoundingModel.add_mul_mul_error_le (hR : IsRoundingModel toReal IsFini
 
 variable {α : Type*}
 
+/-- The underflow term of one `gemv`/`gemm` entry `α * (Σ pₐ qₐ) + β * y` over `N` terms, with
+`a = |α|`: `((1 + u)² (1 + γ_{N-1}) a N + 2 (1 + u)) η`. -/
+noncomputable def gemvUnderflow (u η : ℝ) (N : ℕ) (a : ℝ) : ℝ :=
+  ((1 + u) ^ 2 * (1 + gamma u (N - 1)) * a * N + 2 * (1 + u)) * η
+
+theorem gemvUnderflow_nonneg {u η a : ℝ} {N : ℕ} (hu : 0 ≤ u) (hη : 0 ≤ η) (ha : 0 ≤ a)
+    (hn : GammaValid u (N - 1)) : 0 ≤ gemvUnderflow u η N a := by
+  have := gamma_nonneg hu hn
+  unfold gemvUnderflow
+  positivity
+
 /-- **`gemv`/`gemm` entry**: `α * (Σ pₐ qₐ) + β * y`, the sum a left-to-right loop from `0`. -/
 theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (l : List α) (p q : α → R) (al be y : R)
-    (hfin : IsFinite (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y))
+    (hfin : IsFinite (al * dotLoop l p q + be * y))
     (hn : GammaValid u (l.length + 2)) :
-    |toReal (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)
+    let N := l.length
+    let γ := gamma u (N + 2)
+    |toReal (al * dotLoop l p q + be * y)
         - (toReal al * (l.map fun a => toReal (p a) * toReal (q a)).sum
           + toReal be * toReal y)|
-      ≤ gamma u (l.length + 2) * (|toReal al| * (l.map fun a => |toReal (p a) * toReal (q a)|).sum
-          + |toReal be * toReal y|)
-        + ((1 + u) ^ 2 * (1 + gamma u (l.length - 1)) * |toReal al| * l.length
-          + 2 * (1 + u)) * η := by
+      ≤ γ * (|toReal al| * (l.map fun a => |toReal (p a) * toReal (q a)|).sum
+          + |toReal be * toReal y|) + gemvUnderflow u η N |toReal al| := by
+  dsimp only
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
   have hn0 : GammaValid u l.length := GammaValid.mono hu (by omega) hn
@@ -111,6 +123,8 @@ theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
   have hg2' : (1 + u) ^ 2 - 1 ≤ gamma u (l.length + 2) := by nlinarith
   have hαa : |toReal al * a| ≤ |toReal al| * S := by
     rw [abs_mul]; exact mul_le_mul_of_nonneg_left haS (abs_nonneg _)
+  unfold gemvUnderflow
+  unfold loopUnderflow at this
   refine this.trans ?_
   set c := |toReal al|
   have hc : 0 ≤ c := abs_nonneg _

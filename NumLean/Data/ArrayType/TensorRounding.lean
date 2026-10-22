@@ -70,14 +70,14 @@ theorem tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
             let j := fromFin (I := FinHTuple shape) j
             |toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
               toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        (1 + Rounding.gamma (unitRoundoff R) (shape.numel - 1)) * shape.numel *
-          underflowBound R := by
+        Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) shape.numel := by
   rw [ArrayType.tensorDot_eq, Vector.tensorDot_eq_foldl] at hfin ⊢
   simp only [ROps.star_eq] at hfin ⊢
   have key := Rounding.foldl_zero_add_mul_error_le LawfulRoundingROps.isRoundingModel
     (NumLean.entries ((0 : Shape r)...shape))
     (fun i => xs.toVector[xmap i.1]) (fun i => ys.toVector[ymap i.1]) hfin
     (by rwa [FinHTuple.length_entries_zeroRange])
+  dsimp only [Rounding.dotLoop] at key
   rw [FinHTuple.length_entries_zeroRange] at key
   rw [FinHTuple.sum_map_entries_zeroRange shape
     (fun i => toReal xs.toVector[xmap i.1] * toReal ys.toVector[ymap i.1])] at key
@@ -238,8 +238,7 @@ theorem tensorGemv_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
                 |toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
                   toReal (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
             |toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        ((1 + unitRoundoff R) ^ 2 * (1 + Rounding.gamma (unitRoundoff R) (cols.numel - 1)) *
-            |toReal alpha| * cols.numel + 2 * (1 + unitRoundoff R)) * underflowBound R := by
+        Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) cols.numel |toReal alpha| := by
   rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemv,
     Vector.getElem_tensorGemv_eq_foldl] at hfin ⊢
   have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
@@ -250,6 +249,7 @@ theorem tensorGemv_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
       (FinHTupleMap.eval_toScalar_lt_fin _ _))
     alpha beta (y.toVector[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
     hfin (by rwa [FinHTuple.length_entries_zeroRange])
+  dsimp only [Rounding.dotLoop] at key
   rw [FinHTuple.length_entries_zeroRange] at key
   rw [FinHTuple.sum_map_entries_zeroRange cols (fun a =>
     toReal (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
@@ -295,8 +295,7 @@ theorem tensorGemm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {
                 |toReal (A[(amap (i.prod k) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
                   toReal (B[(bmap (k.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
             |toReal beta * toReal (C[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-        ((1 + unitRoundoff R) ^ 2 * (1 + Rounding.gamma (unitRoundoff R) (ks.numel - 1)) *
-            |toReal alpha| * ks.numel + 2 * (1 + unitRoundoff R)) * underflowBound R := by
+        Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) ks.numel |toReal alpha| := by
   rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemm,
     Vector.getElem_tensorGemm_eq_foldl] at hfin ⊢
   have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
@@ -307,6 +306,7 @@ theorem tensorGemm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {
       (FinHTupleMap.eval_toScalar_lt_fin _ _))
     alpha beta (C.toVector[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
     hfin (by rwa [FinHTuple.length_entries_zeroRange])
+  dsimp only [Rounding.dotLoop] at key
   rw [FinHTuple.length_entries_zeroRange] at key
   rw [FinHTuple.sum_map_entries_zeroRange ks (fun a =>
     toReal (A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'

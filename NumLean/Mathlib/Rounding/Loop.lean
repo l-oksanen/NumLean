@@ -38,6 +38,19 @@ section Loop
 variable {α : Type*} {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
+/-- The left-to-right dot product loop `acc := 0; acc := acc + p a * q a`. -/
+def dotLoop (l : List α) (p q : α → R) : R := l.foldl (fun acc a => acc + p a * q a) 0
+
+/-- The underflow term `(1 + γ_{N-1}) N η` of a sum of `N` rounded products: each product errs by
+`η` absolutely, and the `N - 1` additions amplify the sum of these errors by `1 + γ_{N-1}`. -/
+noncomputable def loopUnderflow (u η : ℝ) (N : ℕ) : ℝ := (1 + gamma u (N - 1)) * N * η
+
+theorem loopUnderflow_nonneg {u η : ℝ} {N : ℕ} (hu : 0 ≤ u) (hη : 0 ≤ η)
+    (hn : GammaValid u (N - 1)) : 0 ≤ loopUnderflow u η N := by
+  have := gamma_nonneg hu hn
+  unfold loopUnderflow
+  positivity
+
 /-- A finite loop result has a finite initial value and finite terms (non-finite values propagate
 through `+`). -/
 theorem IsRoundingModel.isFinite_of_isFinite_foldl_add (hR : IsRoundingModel toReal IsFinite u η)
@@ -113,16 +126,17 @@ theorem foldl_zero_add_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (fun _ => 0) (fun a _ _ => by simp) hfin hn
   simpa using this
 
-/-- **Loop dot product.** For the terms `p a * q a`, `GammaValid u N`:
+/-- **Loop dot product.** For the terms `p a * q a`, `N = l.length` and `GammaValid u N`:
 `|fl(Σ pₐ qₐ) - Σ pₐ qₐ| ≤ γ_N Σ |pₐ qₐ| + (1 + γ_{N-1}) N η`. -/
 theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (l : List α) (p q : α → R)
-    (hfin : IsFinite (l.foldl (fun acc a => acc + p a * q a) 0))
+    (hfin : IsFinite (dotLoop l p q))
     (hn : GammaValid u l.length) :
-    |toReal (l.foldl (fun acc a => acc + p a * q a) 0)
-        - (l.map fun a => toReal (p a) * toReal (q a)).sum|
-      ≤ gamma u l.length * (l.map fun a => |toReal (p a) * toReal (q a)|).sum
-        + (1 + gamma u (l.length - 1)) * l.length * η := by
+    let N := l.length
+    let γ := gamma u N
+    |toReal (dotLoop l p q) - (l.map fun a => toReal (p a) * toReal (q a)).sum|
+      ≤ γ * (l.map fun a => |toReal (p a) * toReal (q a)|).sum + loopUnderflow u η N := by
+  intro N γ
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
   have hn' : GammaValid u (l.length - 1) := GammaValid.mono hu (by omega) hn
@@ -142,6 +156,7 @@ theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     simp [hYdef, List.sum_map_add, List.sum_map_mul_left]
   rw [e1, e2] at this
   have hγ := gamma_nonneg hu hn'
+  unfold loopUnderflow
   refine this.trans ?_
   rcases Nat.eq_zero_or_pos l.length with h0 | hpos
   · have : l = [] := List.length_eq_zero_iff.mp h0
@@ -161,8 +176,10 @@ theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFini
     (hleaf : ∀ a ∈ l, IsFinite (h a) → |toReal (h a) - g a| ≤ gamma u 2 * P a + K)
     (hfin : IsFinite (l.foldl (fun acc a => acc + h a) 0))
     (hn : GammaValid u (l.length + 2)) :
+    let N := l.length
     |toReal (l.foldl (fun acc a => acc + h a) 0) - (l.map g).sum|
-      ≤ gamma u (l.length + 1) * (l.map P).sum + (1 + gamma u (l.length - 1)) * l.length * K := by
+      ≤ gamma u (N + 1) * (l.map P).sum + loopUnderflow u K N := by
+  intro N
   have hu := hR.u_nonneg
   have hn1 : GammaValid u (l.length - 1) := GammaValid.mono hu (by omega) hn
   have hu2 : GammaValid u 2 := GammaValid.mono hu (by omega) hn
@@ -187,6 +204,7 @@ theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFini
     simp [hS, List.sum_map_add, List.sum_map_mul_left]
   rw [e2] at this
   have h3 := mul_le_mul_of_nonneg_left e1 hγ
+  unfold loopUnderflow
   refine this.trans ?_
   rcases Nat.eq_zero_or_pos l.length with h0 | hpos
   · have : l = [] := List.length_eq_zero_iff.mp h0
@@ -201,5 +219,42 @@ theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFini
     nlinarith
 
 end Loop
+
+section Max
+
+variable {R : Type*} {toReal : R → ℝ} {IsFinite : R → Prop} {mx : R → R → R}
+
+/-- **The max loop.** A `max` that preserves finiteness and is exact on finite operands
+(`toReal (mx a b) = max (toReal a) (toReal b)`) folded over finite `y` from a finite `m₀` is finite,
+bounds `m₀` and every `yᵢ`, and equals `m₀` or some `yᵢ`. -/
+theorem foldl_max_spec (hfin : ∀ {a b : R}, IsFinite a → IsFinite b → IsFinite (mx a b))
+    (hexact : ∀ {a b : R}, IsFinite a → IsFinite b → toReal (mx a b) = max (toReal a) (toReal b))
+    {n : ℕ} (y : Fin n → R) (hy : ∀ i, IsFinite (y i)) (m₀ : R) (h₀ : IsFinite m₀) :
+    IsFinite (Fin.foldl n (fun m i => mx m (y i)) m₀) ∧
+      toReal m₀ ≤ toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) ∧
+      (∀ i, toReal (y i) ≤ toReal (Fin.foldl n (fun m i => mx m (y i)) m₀)) ∧
+      (toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) = toReal m₀ ∨
+        ∃ i, toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) = toReal (y i)) := by
+  induction n generalizing m₀ with
+  | zero => simp [Fin.foldl_zero, h₀]
+  | succ n ih =>
+    rw [Fin.foldl_succ]
+    have hm := hfin h₀ (hy 0)
+    have hmx := hexact h₀ (hy 0)
+    obtain ⟨hf, hle, hall, hor⟩ := ih (fun i => y i.succ) (fun i => hy i.succ) _ hm
+    refine ⟨hf, ?_, ?_, ?_⟩
+    · exact (le_max_left _ _).trans (hmx ▸ hle)
+    · intro i
+      refine Fin.cases ?_ (fun i => ?_) i
+      · exact (le_max_right _ _).trans (hmx ▸ hle)
+      · exact hall i
+    · rcases hor with h | ⟨i, hi⟩
+      · rw [h, hmx]
+        rcases le_total (toReal m₀) (toReal (y 0)) with hl | hl
+        · exact Or.inr ⟨0, max_eq_right hl⟩
+        · exact Or.inl (max_eq_left hl)
+      · exact Or.inr ⟨i.succ, hi⟩
+
+end Max
 
 end NumLean.Rounding
