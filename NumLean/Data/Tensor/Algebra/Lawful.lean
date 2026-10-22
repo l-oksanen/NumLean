@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Algebra.Ops
+public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.Module.Lawful
@@ -20,11 +21,6 @@ open Tensor
 variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [IndexType I nI] [HasDefaultFlatRepr K Ks]
-
-omit [HasDefaultFlatRepr K Ks] in
-/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
-theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
-  x.size_data ▸ hk
 
 omit [HasDefaultFlatRepr K Ks] in
 /-- Two tensors of the same type have storages of the same size. -/
@@ -505,19 +501,8 @@ private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a
   rw [← Real.sqrt_sq hnn, hsq, ← Real.sqrt_sq_eq_abs]
   simp [sq]
 
-/-- The flat coordinates of a tensor over a real scalar, mapped to `ℝ` by `toReal`. An isometric
-linear bijection (`norm_flatReal`, `flatReal_add`, `flatReal_smul`, `flatRealIsometryEquiv`). -/
-noncomputable def flatReal (x : Tensor X I) : EuclideanSpace ℝ (Fin (nI * nX)) :=
-  WithLp.toLp 2 fun k => toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2))
-
-omit [HasDefaultFlatRepr K Ks] [ROps K] [LawfulROps K] [TensorRingOps Ks K]
-  [LawfulTensorRingOps Ks K] in
-@[simp]
-theorem flatReal_apply (x : Tensor X I) (k : Fin (nI * nX)) :
-    flatReal x k = toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
-
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-theorem flatReal_injective : Function.Injective (flatReal (X := X) (I := I) (Ks := Ks)) := by
+theorem toRn_injective : Function.Injective (toRn (X := X) (I := I) (Ks := Ks)) := by
   intro x y h
   apply data_ext
   intro k hk
@@ -525,27 +510,27 @@ theorem flatReal_injective : Function.Injective (flatReal (X := X) (I := I) (Ks 
 
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 @[simp]
-theorem flatReal_zero : flatReal (0 : Tensor X I) = 0 := by
+theorem toRn_zero : toRn (0 : Tensor X I) = 0 := by
   ext k; simp [LawfulROps.toReal_zero]
 
 @[simp]
-theorem flatReal_add (x y : Tensor X I) : flatReal (x + y) = flatReal x + flatReal y := by
+theorem toRn_add (x y : Tensor X I) : toRn (x + y) = toRn x + toRn y := by
   ext k; simp [LawfulROps.toReal_add]
 
 @[simp]
-theorem flatReal_neg (x : Tensor X I) : flatReal (-x) = -flatReal x := by
+theorem toRn_neg (x : Tensor X I) : toRn (-x) = -toRn x := by
   ext k; simp [toReal_neg']
 
 @[simp]
-theorem flatReal_sub (x y : Tensor X I) : flatReal (x - y) = flatReal x - flatReal y := by
+theorem toRn_sub (x y : Tensor X I) : toRn (x - y) = toRn x - toRn y := by
   ext k; simp [sub_eq_add_neg]
 
 @[simp]
-theorem flatReal_smul (a : K) (x : Tensor X I) : flatReal (a • x) = toReal a • flatReal x := by
+theorem toRn_smul (a : K) (x : Tensor X I) : toRn (a • x) = toReal a • toRn x := by
   ext k; simp [LawfulROps.toReal_mul]
 
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-theorem flatReal_surjective : Function.Surjective (flatReal (X := X) (I := I) (Ks := Ks)) := by
+theorem toRn_surjective : Function.Surjective (toRn (X := X) (I := I) (Ks := Ks)) := by
   intro w
   refine ⟨⟨ArrayType.ofFn (nI * nX) fun k => ToReal.ofReal (w k),
     ArrayType.size_ofFn ..⟩, ?_⟩
@@ -555,7 +540,7 @@ theorem flatReal_surjective : Function.Surjective (flatReal (X := X) (I := I) (K
 open scoped Bridge in
 /-- The inner product `dot` in flat coordinates (`star` is the identity on a real scalar). -/
 theorem toReal_inner (x y : Tensor X I) :
-    toReal (inner K x y) = inner ℝ (flatReal x) (flatReal y) := by
+    toReal (inner K x y) = inner ℝ (toRn x) (toRn y) := by
   change toReal (x.dot y) = _
   rw [dot_eq_sum_data]
   have hmap : ∀ {n : Nat} (s : Finset (Fin n)) (f : Fin n → K),
@@ -566,13 +551,13 @@ theorem toReal_inner (x y : Tensor X I) :
     | empty => simp [LawfulROps.toReal_zero]
     | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulROps.toReal_add, ih]
   rw [hmap]
-  simp only [PiLp.inner_apply, flatReal_apply, LawfulROps.toReal_mul, toReal_star']
+  simp only [PiLp.inner_apply, toRn_apply, LawfulROps.toReal_mul, toReal_star']
   apply Finset.sum_congr rfl
   intro k _
   simp [mul_comm]
 
 /-- The tensor norm in flat coordinates. -/
-theorem toReal_rnorm (x : Tensor X I) : toReal (RNorm.rnorm x) = ‖flatReal x‖ := by
+theorem toReal_rnorm (x : Tensor X I) : toReal (RNorm.rnorm x) = ‖toRn x‖ := by
   rw [← norm_def, ← sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _), norm_sq_eq_toReal_re_inner,
     LawfulROps.re_eq]
   rw [toReal_inner, real_inner_self_eq_norm_sq]
@@ -583,15 +568,15 @@ theorem norm_eq_sqrt_dot (x : Tensor X I) : ‖x‖ = Real.sqrt (toReal (x.dot (
     rfl
   rw [h, Real.sqrt_sq (norm_nonneg _)]
 
-theorem norm_flatReal (x : Tensor X I) : ‖flatReal x‖ = ‖x‖ := (toReal_rnorm x).symm
+theorem norm_toRn (x : Tensor X I) : ‖toRn x‖ = ‖x‖ := (toReal_rnorm x).symm
 
-theorem dist_flatReal (x y : Tensor X I) : dist (flatReal x) (flatReal y) = dist x y := by
-  rw [dist_eq_norm, dist_eq_norm, ← flatReal_sub, norm_flatReal]
+theorem dist_toRn (x y : Tensor X I) : dist (toRn x) (toRn y) = dist x y := by
+  rw [dist_eq_norm, dist_eq_norm, ← toRn_sub, norm_toRn]
 
 /-- Flat coordinates as an isometric bijection onto a Euclidean space. -/
-noncomputable def flatRealIsometryEquiv : Tensor X I ≃ᵢ EuclideanSpace ℝ (Fin (nI * nX)) where
-  toEquiv := Equiv.ofBijective flatReal ⟨flatReal_injective, flatReal_surjective⟩
-  isometry_toFun := Isometry.of_dist_eq fun x y => dist_flatReal x y
+noncomputable def toRnIsometryEquiv : Tensor X I ≃ᵢ EuclideanSpace ℝ (Fin (nI * nX)) where
+  toEquiv := Equiv.ofBijective toRn ⟨toRn_injective, toRn_surjective⟩
+  isometry_toFun := Isometry.of_dist_eq fun x y => dist_toRn x y
 
 open scoped Bridge in
 /-- `NormedSpace K` with `K`'s bridged normed field (Mathlib's `ℝ` at `K := ℝ`). -/

@@ -42,10 +42,10 @@ noncomputable example : @NormedSpace K (Tensor X I) Bridge.instNormedFieldOfOps 
 noncomputable example : @InnerProductSpace K (Tensor X I) (inferRCLike K) _ := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance
 
-example (x : Tensor X I) : ‖x‖ = ‖Tensor.flatReal x‖ := (Tensor.norm_flatReal x).symm
+example (x : Tensor X I) : ‖x‖ = ‖Tensor.toRn x‖ := (Tensor.norm_toRn x).symm
 example (x y : Tensor X I) :
     toReal (inner K x y) =
-      inner ℝ (Tensor.flatReal x) (Tensor.flatReal y) := Tensor.toReal_inner x y
+      inner ℝ (Tensor.toRn x) (Tensor.toRn y) := Tensor.toReal_inner x y
 
 end Generic
 
@@ -105,7 +105,7 @@ example : (inferInstance : InnerProductSpace ℝ (ℝ^[I])).toNormedSpace =
     (inferInstance : NormedSpace ℝ (ℝ^[I])) := by
   with_reducible_and_instances rfl
 
-example (x y : ℝ^[I]) : inner ℝ x y = inner ℝ (Tensor.flatReal x) (Tensor.flatReal y) :=
+example (x y : ℝ^[I]) : inner ℝ x y = inner ℝ (Tensor.toRn x) (Tensor.toRn y) :=
   Tensor.toReal_inner x y
 
 example (i : I) (x y : ℝ^[I]) : dist x[i] y[i] ≤ dist x y := Tensor.dist_getElem_le_dist i x y
