@@ -306,7 +306,7 @@ Signatures Phase 2 settled (later phases follow them):
 - `LawfulNormedAddMonoidOps`/`LawfulNormedMonoidOps` take no `ToReal`; `LawfulNormedAddGroupOps`,
   `LawfulNormedGroupOps`, `LawfulNormedRingOps`, `LawfulNormedFieldOps`, `LawfulRCOps`, `LawfulROps`,
   `LawfulRealModelOps`, `LawfulRealModel` take `[ToReal R]`; `LawfulNormedAlgebraOps` takes
-  `[ToReal RR] [ToReal RA]`. Norm laws read `toReal (rnorm x)`. `LawfulRCLikeOps` has no fields.
+  `[ToReal RR] [ToReal RA]`. Norm laws read `toReal (rnorm x)`. `LawfulRCLikeOps` has no fields. (superseded by review round 1)
   `LawfulRealModel` extends `LawfulRealModelOps`. Bridges take `[RNorm E R] [ToReal R]`.
 - In instance and theorem signatures `[ToReal R]` comes before the lawful classes that need it
   (the component classes mention it), e.g. `[ROps R] [ToReal R] [LawfulROps R]` on `Prod`/tensor
@@ -620,7 +620,7 @@ the `Float` bounds with concrete constants (prototype `Float.gemv_err`).
   `γ k := Rounding.gamma u k`. The laws hold for every IEEE evaluation (a binary tree with `N` leaves
   has depth ≤ `N - 1`, so the `γ (N-1)` bounds hold for every summation order, rule 5), with C
   kernels compiled with `-ffp-contract=off`.
-- The generic proofs take `hstar : ∀ a : R, star a = a` (and `rnorm` takes `hre`), discharged per
+- The generic proofs take `hstar : ∀ a : R, star a = a` (and `rnorm` takes `hre`), discharged per (superseded by review round 1)
   instance.
 - The `rnorm` bound is a derived theorem (`Tensor.rnorm_error_le`), not a field.
 - Untouched destination entries are not stated.
@@ -641,7 +641,7 @@ the `Float` bounds with concrete constants (prototype `Float.gemv_err`).
   `FinHTuple.sum_map_entries_zeroRange`.
 - Index validity in statements and proofs is `FinHTupleMap.eval_toScalar_lt_fin _ _` (`get_elem_tactic` times
   out on gemv/gemm/ger entries).
-- `hstar` is needed only by the real `tensorDot` proof; the complex dot has the exact value
+- `hstar` is needed only by the real `tensorDot` proof; the complex dot has the exact value (superseded by review round 1)
   `Σ conj x̃ᵢ ỹᵢ` and needs no `hstar`. Complex finiteness is the conjunction of `re` and `im` finite.
 - Instances live in `Data/Scalars/{Float64,Float32,Complex64,Complex32,Real}/TensorRounding.lean`, are
   imported from `NumLean.lean` only (not from the scalar aggregates). `Buffer Complex64` uses the native
@@ -1117,13 +1117,13 @@ read-only, and what replaced it. Paths are relative to `NumLean/` unless marked 
 | `LeanRounding/SumOrders.lean` | `Mathlib/Rounding/SumOrders.lean` | same name |
 | `LeanRounding/Approx.lean` | `Mathlib/Rounding/Approx.lean` | same name |
 | `LeanRounding/Dot.lean` | `Mathlib/Rounding/Loop.lean`, `Mathlib/Rounding/Kernels.lean` | loop sums and dot; the dot over a summation tree is covered through the loop bound |
-| `LeanRounding/BLAS.lean` | `Mathlib/Rounding/{Loop,Kernels,Sqrt}.lean`, `Interfaces/Rounding/TensorRingOps.lean`, `Data/ArrayType/TensorRounding.lean`, `Data/Tensor/Algebra/Rounding.lean` | the standalone `Fin n → R` model is gone; bounds are now fields of `LawfulRoundingTensorRingOps` proved for the real kernel bodies; `nrm2` is `rnorm` in `Data/Tensor/Algebra/Rounding.lean`; `RoundingModelZero` (`0 + a` exact) is no longer a separate class, the kernels take it as the hypothesis `hzero_add` (`Mathlib/Rounding/Loop.lean`) and `LawfulRoundingROps` supplies it |
+| `LeanRounding/BLAS.lean` | `Mathlib/Rounding/{Loop,Kernels,Sqrt}.lean`, `Interfaces/Rounding/TensorRingOps.lean`, `Data/ArrayType/TensorRounding.lean`, `Data/Tensor/Algebra/Rounding.lean` | the standalone `Fin n → R` model is gone; bounds are now fields of `LawfulRoundingTensorRingOps` proved for the real kernel bodies; `nrm2` is `rnorm` in `Data/Tensor/Algebra/Rounding.lean`; `RoundingModelZero` (`0 + a` exact) is no longer a separate class, the kernels take it as the hypothesis `hzero_add` (`Mathlib/Rounding/Loop.lean`) and `LawfulRoundingROps` supplies it (superseded by review round 1) |
 | `LeanRounding/Matrix.lean` | `Mathlib/Rounding/{Backward,Norm}.lean`, `Data/Tensor/Algebra/MatrixRounding.lean` | matrix, backward and norm forms against `*ᵥ`/`*` |
 | `LeanRounding/Complex.lean` | `Interfaces/Rounding/{RCOps,RCOpsNorm,RCOpsLoop,ComplexTensorRingOps}.lean`, `Data/ArrayType/ComplexTensorRounding.lean`, `Data/Scalars/Complex64/Rounding.lean`, `Data/Scalars/Complex32/Rounding.lean` | the pair model `Cx` is replaced by the real `Complex64`/`Complex32` instances |
 | `LeanRounding/Ops.lean` (`ElemOps`) | `Interfaces/Rounding/ROps.lean`, `Interfaces/Rounding/Elem.lean` | `ElemOps` is `ROps` itself; tier-3 is `ElementaryFnAccuracy` in `Elem.lean` |
 | `LeanRounding/Float.lean` | `Data/Scalars/Float64/Rounding.lean`, `Data/Scalars/Float32/Rounding.lean` | `LawfulRoundingROps Float`/`Float32` |
 | `LeanRounding/FloatBasic.lean` | `Data/Scalars/Float64/Rounding.lean`, `Data/Scalars/Float32/Rounding.lean` | `sqrt`, `abs`, comparisons, `max`/`min`, literals, `pi` laws |
-| `LeanRounding/Decide.lean` | not ported | one definition, `IsFinite x ↔ x.isFinite = true`; `ROps.isFinite` is the finiteness predicate everywhere |
+| `LeanRounding/Decide.lean` | not ported | one definition, `IsFinite x ↔ x.isFinite = true`; `ROps.isFinite` is the finiteness predicate everywhere (superseded by review round 1) |
 | `LeanRounding/Round.lean` | `Data/Scalars/IEEE/Floor.lean`, `Data/Scalars/Float64/Floor.lean`, `Data/Scalars/Float32/Floor.lean`, `Tests/ExactFloor.lean` | exactness of floor/ceil/round on the model |
 | `LeanRounding/FloorImpl.lean` | not ported | the bit-level `floorBits` path was rejected by rule 7 (1.05–1.9× slower than the C call); the candidates are kept in `Benchmarks/FloorBenchmark.lean`; the `floorToIntegral` model bodies live in `IEEE/Floor.lean` |
 | `LeanRounding/Softmax.lean` | `Mathlib/Rounding/ExpLog.lean`, `Rounding/LogSumExp.lean` | naive versions |
@@ -1144,3 +1144,84 @@ NumLean modules with no prototype counterpart: `Mathlib/Rounding/LinearInterp.le
 `Data/ArrayType/TensorRounding.lean` as generic kernels, `Data/Scalars/IEEE/Floor.lean` beyond the
 prototype's `Round`, the instances `Data/Scalars/{Float64,Float32}/TensorRounding.lean` and
 `Data/Scalars/Complex*/TensorRounding.lean`, and `Tests/Audit.lean`.
+
+
+## Review round 1 (Tomáš, 2026-10-22)
+
+Review comments on PR #5 (comment-373). Commit 8e2eef4 already renames `flatReal` to `toRn` and moves it to
+`Data/Tensor/Algebra/ToRn.lean` (only `[ToReal K]`); the steps below build on it.
+
+### Principles
+
+1. `XOps` classes carry the data plus every law that holds for all instances, floats included, stated
+   literally (no `toReal`, no order, no exactness) with default proofs `by intros; rfl`, like `ArrayType`
+   without `LawfulArrayType`. `Lawful*` classes carry only the laws floats violate. A law is never a
+   hypothesis of a theorem.
+2. Statements are readable: `let`-named constants, Mathlib images (`‖toRn x‖`, `toRealMatrix A *ᵥ …`)
+   instead of index sums, `IsFinite x` instead of `isFinite x = true`, no `(R := R) (K := R)` noise.
+3. No duplicates, neither inside the PR nor of Mathlib.
+4. Everything lives in the file it belongs to.
+5. Missing vocabulary gets added (names for constants, maps, index expressions).
+
+### Out of scope (separate plans after the merge)
+
+- The generic IEEE-binary layer that removes the Float64/Float32 and Complex64/32 copies, including generic
+  `max/min_exact`, `toReal_of_unpack_pack`, and moving `UnpackedFloat.floorInt…` out of Float64.
+- The NumLean-wide redesign of the Tensor ↔ Mathlib equivalences. In this round only `toCn` and the move of
+  `toRealVec`/`toRealMatrix` touch the equivalences.
+
+### Design decisions of this round
+
+- `RCOps (R : outParam _) (K) [FieldOps R]` takes R's arithmetic as an instance parameter, and
+  `ROps R extends FieldOps R, RCOps R R`. Lean merges the two `FieldOps R` paths (checked on a mock).
+- The laws that are false on real scalars (`im (make a b) = b`, `im (-z) = -im z`, `im (star z) = -im z`;
+  `im` is the constant `+0` and `-(+0) = -0`) live in the Prop mixin `ComplexPairOps R K`.
+- `RCOps` gets the literal laws `rnorm z = cabs z`, `smul r z = make (r * re z) (r * im z)`,
+  `re (make a b) = a`, `make (re z) (im z) = z`, `algebraMap r = make r 0`, `star z = make (re z) (-im z)`,
+  `re_zero/re_add/re_sub/re_neg/re_star`, `im_zero/im_add/im_sub`. `ROps` gets `im x = 0`, `make x y = x`,
+  `I = 0`, `algebraMap x = x`, `smul x y = x * y`, `star x = x`, `cabs x = abs x`, and `cexp/csin/…` equal the
+  real ones. The redundant `LawfulROps`/`LawfulRCOps` fields become theorems.
+- `hre`, `hstar`, `h1 : toReal 1 = 1` (a `toReal_one` field of `LawfulRoundingROps`), `hzero`/`hzero_add`
+  (fields of `IsRoundingModel`) and `hη` (one format lemma) disappear from the statements.
+- `LawfulRoundingROps` has one field `isRoundingModel`; a generic instance `LawfulROps → LawfulRoundingROps`
+  with `u = η = 0` replaces the copied fields. `LawfulRCLikeOps` is deleted.
+- `ElementaryFn`: one theorem `LawfulROps.eval_eq_ofReal` proved by `cases f` replaces the 18 `*_eq_ofReal`
+  fields.
+- New names: `ROps.IsFinite`, `RCOps.IsFinite`, `UnpackedFloat.IsFinite` (Prop, `Decidable`, simp lemma
+  `isFinite_eq_true_iff`), `Rounding.GammaValid u n`, `Tensor.atLayout xs m i` (`at` is a Lean keyword, so
+  `Tensor.at` is not possible), `cmulRelErr`, `cmulAbsErr`, `cdotAbsErr`, `Rounding.loopUnderflow`,
+  `Rounding.gemvUnderflow`, `Rounding.dotLoop`, `Format.unitRoundoff`, `Format.underflowBound`, `toCn`,
+  `toComplexVec`, `toComplexMatrix`, `ROps.machinePrec R`.
+- The non-rounding real-analysis files (`Norm`, `Sqrt`, `ExpLog`, `Backward`, `LinearInterp`) move to
+  `NumLean/Mathlib/Analysis/…` (namespaces `Real`/`Complex`), and `Data/Scalars/IEEE/Basic.lean` is created
+  for the scattered `Sign.*`/`Format.*` lemmas.
+- `foldl_max_spec` moves to `Mathlib/Rounding/Loop.lean` in toolkit form.
+
+### Step list
+
+
+- r2: `RCOps`/`ROps` get the literal laws and the `FieldOps` instance parameter; `ComplexPairOps` mixin; ℝ/ℂ and Float instances.
+- r3: `LawfulROps`/`LawfulRCOps` fields that are now redundant become theorems; update the naming rule in `Interfaces/README.md`.
+- r4: `ElementaryFn`: `LawfulROps.eval_eq_ofReal` by `cases f`; delete the 18 fields.
+- r5: `LawfulRoundingROps`: field `isRoundingModel`, `toReal_one`, generic instance `LawfulROps → LawfulRoundingROps`; delete `LawfulRCLikeOps`.
+- r6: `IsRoundingModel` gets the `hzero`/`hzero_add` fields; remove them from `Loop.lean` and `Kernels.lean`.
+- r7: `ROps.IsFinite`, `RCOps.IsFinite`, `UnpackedFloat.IsFinite`; restate laws and theorems with them.
+- r8: Remove `hre`, `hstar`, `h1`, `hη` hypotheses from the statements.
+- r9: `ROps.machinePrec R`; drop `(R := R) (K := R)` noise.
+- r10: `Format.unitRoundoff`, `Format.underflowBound`, and `IEEE/Basic.lean` with the scattered `Sign.*`/`Format.*` lemmas.
+- r11: `Rounding.GammaValid`, factored gamma lemmas (`gamma_succ`, `one_add_pow_sub_one_le_gamma`, `le_gamma`, `gamma_zero_left`), `affine_error_le_of_approx`.
+- r12: Named error constants `loopUnderflow`, `gemvUnderflow`, `dotLoop`, `cmulRelErr`, `cmulAbsErr`, `cdotAbsErr`.
+- r13: `toCn`, `toRn_apply'`, `norm_toRn_sq`, `toRealVec_eq_toRn`, `toComplexVec`, `toComplexMatrix` in `ToRn.lean`; move `toRealVec`/`toRealMatrix` there.
+- r14: `Tensor.atLayout` and the generic Tensor index/layout lemmas moved to their files (`Basic`, `Layout`, `FinHTuple`, `Equiv`).
+- r15: `tensorDot_id_error_le` (real and complex) and `tensorDot_id_eq_sum` next to the general law.
+- r16: Restate `rnorm_error_le` and `rnorm_error_le_complex` in the target style; shared `toReal_sqrt_sub_sqrt_le`.
+- r17: Restate the complex tensor kernel bounds (`ComplexTensorRingOps`, `RCOpsLoop`, `RCOps.re_mul_error_le`).
+- r18: Restate the real `TensorRingOps` bounds, `Kernels.lean` and `Loop.lean` bounds with named constants.
+- r19: Restate the matrix theorems with `toRealVec`/`toRealMatrix`; entry-form twins become private or inline.
+- r20: Dedupe `ArrayType/(Complex)TensorRounding.lean`: prove instance fields directly; `getElem_tensorX_eval`, `sum_entries_toVector_eq`.
+- r21: Replace duplicates of Mathlib lemmas by Mathlib's (list the names checked).
+- r22: Remove duplicates within the PR (`Approx.lean`, `Norm.lean`, private copies, `sqrt_sq_add_sq_le` clash).
+- r23: Move the non-rounding analysis files to `NumLean/Mathlib/Analysis/…`; Mathlib forms (`LipschitzOnWith`, `‖(⟨a, b⟩ : ℂ)‖`, `[Nonempty ι]`).
+- r24: Move scattered helpers to their files (`scientificValue`, reference functions, `foldl_max_spec`, `re_foldl_add*`, `SumTree.eval_error_le_of_approx`, `FinHTuple.ofEntry`, generic ℕ/ℤ/ℝ facts).
+- r25: Small cleanups in `Real/Rounding.lean` and `Real/ComplexModel.lean`.
+- r26: Tests: one constants-filled test per kernel, the rest via named constants; final audit and build.
