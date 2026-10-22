@@ -76,7 +76,8 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
       ``Float.Model.UnpackedFloat.toReal_ofScientific_error_le,
       -- Phases 3–5: instances, kernel bounds, derived results.
       ``NumLean.LawfulRoundingROps.isRoundingModel, ``NumLean.instLawfulRoundingROpsFloat,
-      ``NumLean.instIEEEBinaryFloat, ``NumLean.IEEEBinary.add_error_le,
+      ``NumLean.instIEEEBinaryFloat, ``NumLean.instIEEEBinaryFloat32,
+      ``NumLean.instLawfulRoundingROpsFloat32, ``NumLean.IEEEBinary.add_error_le,
       ``NumLean.instLawfulRoundingTensorRingOpsBufferFloat,
       ``NumLean.instLawfulRoundingComplexTensorRingOpsBufferComplex64Float,
       ``Float.Model.UnpackedFloat.toReal_floorToIntegral,

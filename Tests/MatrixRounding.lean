@@ -30,7 +30,7 @@ example (x : Float^[3]) (i : Fin 3) : toRealVec x i = toReal (x[fromFin (I := Fi
 
 example : toReal (1 : Float) = 1 := LawfulRoundingROps.toReal_one
 
-example : toReal (1 : Float32) = 1 := NumLean.Float32.toReal_one
+example : toReal (1 : Float32) = 1 := LawfulRoundingROps.toReal_one
 
 example : ROps.IsFinite (1 : Float) := IEEEBinary.isFinite_one
 
