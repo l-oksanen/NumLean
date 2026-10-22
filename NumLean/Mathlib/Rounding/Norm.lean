@@ -2,12 +2,14 @@ module
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.Complex.Norm
+public import Mathlib.Analysis.Matrix.Normed
 @[expose] public section
 
 /-!
 # Norm bounds from entrywise bounds
 
 * `euclid_norm_le_of_abs_le`: entrywise bounds give a bound on the Euclidean norm.
+* `frobenius_norm_le_of_abs_le`: the same for the Frobenius norm of a matrix.
 * `cnorm_le`, `abs_add_abs_le_cnorm`: real lemmas on complex moduli.
 * `norm_list_sum_map_le`, `norm_mk_list_sum_le`, `norm_le_mul_list_sum_norm_of_abs_le`: Minkowski over a list sum.
 -/
@@ -39,6 +41,36 @@ theorem euclid_norm_le_of_abs_le {m : ℕ} (e w : Fin m → ℝ) (c d : ℝ) (hc
     abs_of_nonneg hd]
   have h1 : ‖(WithLp.toLp 2 (fun _ => (1 : ℝ)) : EuclideanSpace ℝ (Fin m))‖ = Real.sqrt m := by
     simp [EuclideanSpace.norm_eq]
+  rw [h1, mul_comm d]
+
+open scoped Matrix.Norms.Frobenius in
+/-- Entrywise bounds `|Eᵢⱼ| ≤ c Wᵢⱼ + d` give `‖E‖_F ≤ c ‖W‖_F + √(m p) d`: the matrix analogue of
+`euclid_norm_le_of_abs_le`. -/
+theorem frobenius_norm_le_of_abs_le {m p : ℕ} (E W : Matrix (Fin m) (Fin p) ℝ) (c d : ℝ)
+    (hc : 0 ≤ c) (hd : 0 ≤ d) (hw : ∀ i j, 0 ≤ W i j) (h : ∀ i j, |E i j| ≤ c * W i j + d) :
+    ‖E‖ ≤ c * ‖W‖ + Real.sqrt (m * p) * d := by
+  have hmono : ‖E‖ ≤ ‖(Matrix.of fun i j => c * W i j + d : Matrix (Fin m) (Fin p) ℝ)‖ := by
+    simp only [Matrix.frobenius_norm_def, Real.rpow_two]
+    rw [← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow]
+    apply Real.sqrt_le_sqrt
+    apply Finset.sum_le_sum; intro i _
+    apply Finset.sum_le_sum; intro j _
+    simp only [Real.norm_eq_abs, sq_abs, Matrix.of_apply]
+    have := h i j
+    have h0 : 0 ≤ c * W i j + d := by have := hw i j; positivity
+    nlinarith [abs_nonneg (E i j), sq_abs (E i j)]
+  refine hmono.trans ?_
+  have hsplit : (Matrix.of fun i j => c * W i j + d : Matrix (Fin m) (Fin p) ℝ)
+      = c • W + d • (Matrix.of fun _ _ => (1 : ℝ) : Matrix (Fin m) (Fin p) ℝ) := by
+    ext i j; simp
+  rw [hsplit]
+  refine (norm_add_le _ _).trans ?_
+  rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg hc,
+    abs_of_nonneg hd]
+  have h1 : ‖(Matrix.of fun _ _ => (1 : ℝ) : Matrix (Fin m) (Fin p) ℝ)‖ = Real.sqrt (m * p) := by
+    simp only [Matrix.frobenius_norm_def, Real.rpow_two]
+    rw [← Real.sqrt_eq_rpow]
+    simp
   rw [h1, mul_comm d]
 
 

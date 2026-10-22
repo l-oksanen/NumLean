@@ -124,4 +124,48 @@ theorem Float.matMul_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p]) (i 
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
 
+section Sup
+
+open scoped Matrix.Norms.Elementwise
+
+open Matrix in
+/-- Elementwise sup-norm form of `Float.matMul_err`, constants filled in. -/
+theorem Float.matMul_sup_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
+    (hfin : ∀ (i : Fin m) (k : Fin p),
+      ROps.isFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]) = true)
+    (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
+          ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ +
+        (((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
+          2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
+  have := matMul_sup_error_le Float.toReal_one A B hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] at this
+
+end Sup
+
+section Frobenius
+
+open scoped Matrix.Norms.Frobenius
+
+open Matrix in
+/-- Frobenius form of `Float.matMul_err`, constants filled in. -/
+theorem Float.matMul_frobenius_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
+    (hfin : ∀ (i : Fin m) (k : Fin p),
+      ROps.isFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]) = true)
+    (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
+          ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ +
+        Real.sqrt (m * p) * (((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
+          2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
+  have := matMul_frobenius_error_le Float.toReal_one A B hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] at this
+
+end Frobenius
+
 end NumLean.Tests.MatrixRounding
