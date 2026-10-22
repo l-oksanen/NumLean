@@ -39,10 +39,17 @@ def Certificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UI
       position.1 < (offsets.get! (bucket.1 + 1)).toNat)
     ↔ (keys.get! (permutation.get! position.1).toNat).toNat = bucket.1)
 
-instance certificateDecidable (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+/-- The compiler does not specialise the body of an `instance` declaration, which would leave the
+`Buffer.get!` of the checker generic (a boxed `UInt64` and a call per element), so the decision
+procedure is a `def` and the instance only names it. -/
+def decideCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (Certificate nBuckets n keys permutation inverse offsets) := by
   unfold Certificate
   infer_instance
+
+instance certificateDecidable (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+    Decidable (Certificate nBuckets n keys permutation inverse offsets) :=
+  decideCertificate nBuckets n keys permutation inverse offsets
 
 namespace Certificate
 
@@ -281,7 +288,8 @@ theorem linearCertificateChecked_iff (nBuckets n : Nat)
         ((offsets.get! (bucket.1 + 1)).toNat = n ∨ bucket.1 <
           (keys.get! (permutation.get! (offsets.get! (bucket.1 + 1)).toNat).toNat).toNat)).mpr hboundaries
 
-instance linearCertificateDecidable (nBuckets n : Nat)
+/-- The decision procedure of the instance of the same name, as a `def` (see `decideCertificate`). -/
+def decideLinearCertificate (nBuckets n : Nat)
     (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (LinearCertificate nBuckets n keys permutation inverse offsets) := by
   let _ : Decidable (LinearCertificateChecked nBuckets n keys permutation inverse offsets) := by
@@ -290,6 +298,11 @@ instance linearCertificateDecidable (nBuckets n : Nat)
   exact decidable_of_iff
     (LinearCertificateChecked nBuckets n keys permutation inverse offsets)
     (linearCertificateChecked_iff nBuckets n keys permutation inverse offsets)
+
+instance linearCertificateDecidable (nBuckets n : Nat)
+    (keys permutation inverse offsets : Buffer UInt64) :
+    Decidable (LinearCertificate nBuckets n keys permutation inverse offsets) :=
+  decideLinearCertificate nBuckets n keys permutation inverse offsets
 
 private theorem le_of_adjacent_le {f : Nat → Nat} {i j : Nat}
     (hstep : ∀ k, i ≤ k → k < j → f k ≤ f (k + 1)) (hij : i ≤ j) : f i ≤ f j := by
@@ -525,7 +538,8 @@ end Bucketed
 def KeysInRange (nBuckets : Nat) (keys : Buffer UInt64) : Prop :=
   ∀ i : Fin keys.size, (keys.get! i.1).toNat < nBuckets
 
-instance keysInRangeDecidable (nBuckets : Nat) (keys : Buffer UInt64) :
+/-- The decision procedure of the instance of the same name, as a `def` (see `decideCertificate`). -/
+def decideKeysInRange (nBuckets : Nat) (keys : Buffer UInt64) :
     Decidable (KeysInRange nBuckets keys) := by
   exact decidable_of_iff
     (Nat.all keys.size (fun i _ => decide ((keys.get! i).toNat < nBuckets)) = true)
@@ -533,6 +547,10 @@ instance keysInRangeDecidable (nBuckets : Nat) (keys : Buffer UInt64) :
       unfold KeysInRange
       exact nat_all_eq_true_iff_forall_fin (n := keys.size) fun i =>
         (keys.get! i.1).toNat < nBuckets)
+
+instance keysInRangeDecidable (nBuckets : Nat) (keys : Buffer UInt64) :
+    Decidable (KeysInRange nBuckets keys) :=
+  decideKeysInRange nBuckets keys
 
 /-- Count source keys into a packed bucket-count buffer. -/
 def bucketCounts (nBuckets : Nat) (keys : Buffer UInt64) : Buffer UInt64 :=

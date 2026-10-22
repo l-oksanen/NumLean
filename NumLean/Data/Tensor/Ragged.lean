@@ -20,10 +20,17 @@ def OffsetsValid (nValues : Nat) (offsets : Buffer UInt64) : Prop :=
     (offsets.get! i.1).toNat ≤ (offsets.get! (i.1 + 1)).toNat) ∧
   (∀ i : Fin offsets.size, (offsets.get! i.1).toNat ≤ nValues)
 
-instance offsetsValidDecidable (nValues : Nat) (offsets : Buffer UInt64) :
+/-- The compiler does not specialise the body of an `instance` declaration, which would leave the
+`Buffer.get!` of the checker generic (a boxed `UInt64` and a call per element), so the decision
+procedure is a `def` and the instance only names it. -/
+def decideOffsetsValid (nValues : Nat) (offsets : Buffer UInt64) :
     Decidable (OffsetsValid nValues offsets) := by
   unfold OffsetsValid
   infer_instance
+
+instance offsetsValidDecidable (nValues : Nat) (offsets : Buffer UInt64) :
+    Decidable (OffsetsValid nValues offsets) :=
+  decideOffsetsValid nValues offsets
 
 /-- Runtime validator for native CSR boundaries. -/
 def offsetsValid? (nValues : Nat) (offsets : Buffer UInt64) : Bool :=
@@ -68,13 +75,28 @@ theorem mk?_eq_none (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64)
 /-- The number of CSR segments, one fewer than the number of boundaries. -/
 def segmentCount (xs : Ragged X nValues) : Nat := xs.offsets.size - 1
 
+end Ragged
+
+/-- Boundary `i` as a `Nat`. A function of its own, not inlined: inside the definitions of `Ragged`,
+which are generic in the element type and its instances, the compiler does not specialise
+`Buffer.get!`, and the read would be a generic call that boxes the `UInt64`. -/
+@[noinline] def offsetNat (offsets : Buffer UInt64) (i : Nat) : Nat := (offsets.get! i).toNat
+
+@[simp] theorem offsetNat_eq (offsets : Buffer UInt64) (i : Nat) :
+    offsetNat offsets i = (offsets.get! i).toNat := rfl
+
+namespace Ragged
+
+variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
 /-- The first packed value index in a segment. -/
 def start (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat :=
-  (xs.offsets.get! i.1).toNat
+  offsetNat xs.offsets i.1
 
 /-- The exclusive packed value index after a segment. -/
 def finish (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat :=
-  (xs.offsets.get! (i.1 + 1)).toNat
+  offsetNat xs.offsets (i.1 + 1)
 
 @[simp]
 theorem start_eq_offset (xs : Ragged X nValues) (i : Fin xs.segmentCount) :

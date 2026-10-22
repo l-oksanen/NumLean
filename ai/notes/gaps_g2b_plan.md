@@ -66,18 +66,64 @@ and 10.8 s against user 10.3 s and 10.8 s (no suspend). CPU 10 was 24–28% busy
 Between the two rounds every row moved by 0–4% except the reference row (+6.5%), so compare ratios
 to the reference row.
 
-| row | unit | before, round 1 | before, round 2 |
-|---|---|---|---|
-| `Tensor.bucket? 4096 keys` (whole) | ns/key | 445.0 | 460.8 |
-| `bucketCounts` | ns/key | 32.3 | 33.2 |
-| `bucketOffsets` + `bucketCursors` | ns/bucket | 26.2 | 26.9 |
-| `bucketMaps` | ns/key | 57.4 | 57.1 |
-| `Bucketed.mkLinear?` | ns/key | 354.6 | 354.1 |
-| `LookupMap.mk? N N table` | ns/entry | 25.3 | 25.8 |
-| `Tensor.gather` of a `Float^[N]` | ns/element | 11.7 | 12.1 |
-| `Ragged.mk?` (`OffsetsValid`) | ns/offset | 102.2 | 102.5 |
-| pass of `finish i - start i` over all segments | ns/segment | 16.6 | 16.7 |
-| reference: sum of a `FloatArray` of N | ns/element | 2.72 | 2.90 |
+| row | unit | before 1 | before 2 | after 1 | after 2 | after/before, normalised |
+|---|---|---|---|---|---|---|
+| `Tensor.bucket? 4096 keys` (whole) | ns/key | 445.0 | 460.8 | 127.0 | 103.6 | 0.27 / 0.26 |
+| `bucketCounts` | ns/key | 32.3 | 33.2 | 4.46 | 4.02 | 0.13 / 0.14 |
+| `bucketOffsets` + `bucketCursors` | ns/bucket | 26.2 | 26.9 | 8.47 | 7.22 | 0.30 / 0.31 |
+| `bucketMaps` | ns/key | 57.4 | 57.1 | 13.2 | 11.1 | 0.22 / 0.23 |
+| `Bucketed.mkLinear?` | ns/key | 354.6 | 354.1 | 106.3 | 79.9 | 0.28 / 0.26 |
+| `LookupMap.mk? N N table` | ns/entry | 25.3 | 25.8 | 5.79 | 5.02 | 0.21 / 0.23 |
+| `Tensor.gather` of a `Float^[N]` | ns/element | 11.7 | 12.1 | 10.2 | 9.11 | 0.82 / 0.88 |
+| `Ragged.mk?` (`OffsetsValid`) | ns/offset | 102.2 | 102.5 | 80.3 | 71.1 | 0.74 / 0.81 |
+| pass of `finish i - start i` over all segments | ns/segment | 16.6 | 16.7 | 12.9 | 10.6 | 0.73 / 0.74 |
+| reference: sum of a `FloatArray` of N | ns/element | 2.72 | 2.90 | 2.90 | 2.49 | 1 |
+
+"before" is the `USizeArray` code (s1), "after" the `Buffer UInt64` code (Phase 1), the same file
+with only the input helpers changed. Comparison method: round *k* of "after" against round *k* of
+"before", each row divided by the reference row of its own round (the last column: after/before of
+those ratios; the raw ratios differ by at most 0.1 because the reference row moved by +7% and
+−14%). All the machine states passed the s1 gate (load1 < 6, CPUs 10 and 11 ≤ 5% busy over 3 s
+before the run: after 1 load1 5.21, CPU 10 5%, CPU 11 0%; after 2 load1 2.91, CPU 10 5%, CPU 11 0%;
+wall 3.2 s and 2.7 s against user 3.2 s and 2.7 s). No row is slower: every row is 0.13–0.88 of
+its before value, far outside the 0–4% noise of the before rounds, so the stronger comparison of the
+old binary against the new one (a scratch build of cc32a6e) was not needed.
+
+First after-run, before the fixes below (one round, same gate): the kernels were already faster
+(`bucketCounts` 4.5, `bucketMaps` 13.1 ns/key) but the certificate checks were 3.5× slower than
+before (`mkLinear?` 1251, `LookupMap.mk?` 77.7, `Ragged.mk?` 276 ns). Cause, in the generated C:
+the compiler does not specialise the body of an `instance` declaration, so the `Buffer.get!` in the
+`Nat.all` closures of `certificateDecidable`, `linearCertificateDecidable`, `keysInRangeDecidable`,
+`validDecidable` and `offsetsValidDecidable` stayed the generic `getBangImpl` (a boxed `UInt64` per
+read, one call per element); the same read inside the definitions of `Ragged`, which are generic in
+the element type, stayed generic too. Fixes: the decision procedures are plain `def`s
+(`decideCertificate`, `decideLinearCertificate`, `decideKeysInRange`, `LookupMap.decideValid`,
+`decideOffsetsValid`) and the instances only name them; `Ragged.start`/`finish` read through the
+non-generic `Tensor.offsetNat` (`@[noinline]`, with the simp lemma `offsetNat_eq`). Instance names,
+statements and proofs are unchanged.
+
+C check (`.lake/build/ir/NumLean/Data/…`, after the fixes): in `Tensor/Bucket.c`, `Tensor/Lookup.c`,
+`Tensor/Ragged.c` and `ArrayType/Impl/TensorType.c` there is no call of the generic
+`getBangImpl___redArg`; every `Buffer UInt64` read is the specialised `getBangImpl___at___…` of the
+same C file (one scalar bounds test, `lean_unbox(i) < lean_sarray_size(xs) / 8`, an inline 8-byte
+`memcpy`) and every write the specialised `setBangImpl` (the same test, an inline copy-if-shared
+block and 8-byte `memcpy`); `lean_apply_*` is absent from `Bucket.c` and `Ragged.c` (the one in
+`Lookup.c` is the generic `decidableForallFin`, which the `Buffer` checkers do not use). The only
+`lean_box_uint64` left in the three tensor files are in the `___boxed` wrappers of the decision
+procedures. The table read of `copyGatherImpl` is the inline `__builtin_memcpy(&v_, …, 8)` plus
+`lean_uint64_to_usize` (s6, scratch gather); `TensorType.c` itself contains `copyGatherImpl` only as
+an `@[inline]` body that is expanded at its call sites.
+
+**State after Phase 1.** `USizeArray`, `Int32Array` and `Int64Array`, `NumLean/Data/ScalarArrays.lean`,
+`c/scalar_arrays.c` and `Tests/ScalarArrays.lean` are deleted; `Bucket`, `Ragged`, `Lookup`,
+`copyGatherImpl` and their tests (`Tests/Bucket`, `Ragged`, `Lookup`, `BucketScatter`, `Gather`) are on
+`Buffer UInt64` with the certificates and their proofs kept; `ArrayType.reserve` (law
+`toArray_reserve`) is implemented by `Buffer.reserve` through the inline C `Bytes.reserve`; `Buffer.set!`
+(fast path) and the literal-reading lemmas `get!_ofArray`/`getD_ofArray` are new; the removed-names
+table is filled. The three benches: Bucket/Ragged/Lookup (s1 and this step) shows every row faster, from
+0.88 to 0.13 of the old time; `reserve` (s3) shows `push` with `reserve` 11–23% faster than without
+and equal to `emptyWithCapacity N`; the C of all three was checked. `lake build NumLeanAll Tests` and
+`lake exe tests` pass with no new warnings.
 
 `offsetsValidDecidable` ran at M = 10⁵ without a stack overflow, so M was not reduced. The whole
 `bucket?` is dominated by `mkLinear?` (80%): the certificate check costs six times the bucketing.

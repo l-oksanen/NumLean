@@ -45,7 +45,10 @@ namespace LookupMap
 def Valid (m n : Nat) (table : Buffer UInt64) : Prop :=
   table.size = m ∧ ∀ i : Fin m, (table.get! i.1).toNat < n
 
-instance validDecidable (m n : Nat) (table : Buffer UInt64) : Decidable (Valid m n table) := by
+/-- The compiler does not specialise the body of an `instance` declaration, which would leave the
+`Buffer.get!` of the checker generic (a boxed `UInt64` and a call per element), so the decision
+procedure is a `def` and the instance only names it. -/
+def decideValid (m n : Nat) (table : Buffer UInt64) : Decidable (Valid m n table) := by
   apply decidable_of_iff
     (table.size = m ∧ Nat.all m (fun i hi =>
       decide ((table.get! i).toNat < n)) = true)
@@ -57,6 +60,9 @@ instance validDecidable (m n : Nat) (table : Buffer UInt64) : Decidable (Valid m
   · rintro ⟨hsize, hbound⟩
     exact ⟨hsize, (nat_all_eq_true_iff_forall_fin (n := m) fun i =>
       (table.get! i.1).toNat < n).mpr hbound⟩
+
+instance validDecidable (m n : Nat) (table : Buffer UInt64) : Decidable (Valid m n table) :=
+  decideValid m n table
 
 /-- Check a packed table before using it as a lookup map. -/
 def mk? (m n : Nat) (table : Buffer UInt64) : Option (LookupMap m n) :=
