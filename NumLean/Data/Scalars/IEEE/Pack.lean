@@ -9,21 +9,12 @@ public import NumLean.Data.Scalars.IEEE.Bits
 
 `unpack` produces canonical floats, and `pack` followed by `unpack` returns a canonical float
 unchanged unless it overflows to infinity. The converse direction, `pack` after `unpack`, is in
-`NumLean.Data.Scalars.IEEE.Bits` (`pack_unpack`).
+Batteries (`pack_unpack_of_valid`, in `Batteries.Data.Float.Lemmas`).
 -/
 
 namespace Float.Model.UnpackedFloat
 
 variable {spec : Format}
-
-theorem unpackSign_packComponents {s : Sign} {E : BitVec spec.exponentBits}
-    {M : BitVec spec.mantissaBitsWithoutImplicit} :
-    unpackSign (packComponents spec s E M) = s.toBitVec := by
-  ext i hi
-  have : i = 0 := by omega
-  subst this
-  simp [unpackSign, packComponents, BitVec.getLsbD_eq_getElem, BitVec.getLsbD_append,
-    BitVec.getElem_append]
 
 private theorem allOnes_ne_zero (spec : Format) : (-1#spec.exponentBits) ≠ 0#_ := by
   have := spec.he

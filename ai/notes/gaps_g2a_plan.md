@@ -72,3 +72,9 @@ names table is complete (empty is fine).
 | `ByteArray.getElem?_append_right` | `NumLean.ByteArray.getElem?_append_right` | moved into the `NumLean` namespace; statement unchanged |
 | `ByteArray.getElem?_extract_zero` | `NumLean.ByteArray.getElem?_extract_zero` | moved into the `NumLean` namespace; statement unchanged |
 | `ByteArray.size_set` (NumLean's) | Batteries' `ByteArray.size_set` (index is a `Fin`), or `NumLean.ByteArray.set_eq_set!` plus core's `ByteArray.size_set!` | dropped: it clashed with Batteries' lemma of the same name |
+| `Float.Model.UnpackedFloat.pack_unpack` (NumLean's statement, `spec.Valid b → pack spec (unpack spec b) = b`) | `Float.Model.UnpackedFloat.pack_unpack_of_valid` (Batteries) | Batteries' own `pack_unpack` has a different statement |
+| `Float.Model.UnpackedFloat.packComponents_unpack` | `Float.Model.UnpackedFloat.packComponents_unpackSign_unpackExponent_unpackMantissa` (Batteries) | |
+| `Float.ofBits_toBits`, `Float32.ofBits_toBits` | same names, now Batteries' | identical statement, `@[simp]` |
+| `Float.Model.UnpackedFloat.Sign.ofBitVec_toBitVec` | same name, now Batteries' | identical, `@[simp]` |
+| `Float.Model.UnpackedFloat.Sign.toBitVec_ofBitVec` | same name, now Batteries' | identical, now `@[simp]` |
+| `Float.Model.UnpackedFloat.unpackSign_packComponents` | same name, now Batteries' | takes `(s e m)` explicitly, `@[simp]` |

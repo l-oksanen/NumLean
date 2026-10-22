@@ -5,6 +5,7 @@ public import Tests.AlgebraDeriving
 public import Tests.Audit
 public import Tests.ArrayType
 public import Tests.Axpy
+public import Tests.BatteriesCompat
 public import Tests.Bucket
 public import Tests.ByteRepr
 public import Tests.BucketScatter
