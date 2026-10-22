@@ -9,7 +9,7 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 Bounds on `|√a - √b|` used to propagate rounding errors through `Real.sqrt`.
 -/
 
-namespace NumLean.Rounding
+namespace Real
 
 theorem abs_sqrt_sub_sqrt_le_sqrt (a b : ℝ) (hb : 0 ≤ b) :
     |Real.sqrt a - Real.sqrt b| ≤ Real.sqrt |a - b| := by
@@ -68,4 +68,4 @@ theorem abs_sqrt_sub_sqrt_le_of_perturb (s s₀ γ D : ℝ) (hs₀ : 0 ≤ s₀)
     have : Real.sqrt |s - s₀| ≤ Real.sqrt (2 * D) := Real.sqrt_le_sqrt (by linarith)
     nlinarith [mul_nonneg (mul_nonneg (by norm_num : (0:ℝ) ≤ 2) hγ) hS]
 
-end NumLean.Rounding
+end Real

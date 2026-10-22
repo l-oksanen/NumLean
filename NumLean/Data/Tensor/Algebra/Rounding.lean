@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Interfaces.Rounding
-public import NumLean.Mathlib.Rounding.Sqrt
+public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 
 @[expose] public section
 
@@ -12,7 +12,7 @@ public import NumLean.Mathlib.Rounding.Sqrt
 `Tensor.instRNorm` is `rnorm x = ROps.sqrt (RCOps.re (x.dot x))`, `x.dot x` the sesquilinear
 `tensorDot x.flat id x.flat id` over the `N = nI * nX` scalar components of `x`. The bound is the
 prototype `BLAS.nrm2_err`: the dot law bounds `|fl(x·x) - s|` with `s = ∑ ‖xₖ‖²`, the square root
-is correctly rounded (`sqrt_error_le`), and `Rounding.abs_sqrt_sub_sqrt_le_of_perturb` turns
+is correctly rounded (`sqrt_error_le`), and `Real.abs_sqrt_sub_sqrt_le_of_perturb` turns
 `|s' - s| ≤ γ s + D` into `|√s' - √s| ≤ 2 γ √s + √(2 D)`. The result is a **derived theorem**, not a
 field of the kernel law classes.
 
@@ -103,7 +103,7 @@ theorem rnorm_error_le (x : Tensor X I)
   have hγ := Rounding.gamma_nonneg hu hn
   have hγ0 := Rounding.gamma_nonneg hu hn0
   have hD := Rounding.loopUnderflow_nonneg hu hη hn0
-  have hp := Rounding.abs_sqrt_sub_sqrt_le_of_perturb _ s₀ _ _ hs₀' hγ hD hd'
+  have hp := Real.abs_sqrt_sub_sqrt_le_of_perturb _ s₀ _ _ hs₀' hγ hD hd'
   set E := 2 * Rounding.gamma (unitRoundoff R) (nI * nX) * Real.sqrt s₀ +
     Real.sqrt (2 * (Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) (nI * nX)))
   set s := toReal (x.dot x)
@@ -189,7 +189,7 @@ theorem rnorm_error_le_complex (x : Tensor X I)
   have hγ0 := Rounding.gamma_nonneg hu hn0
   have hD : 0 ≤ Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
       ((nI * nX : ℕ) : ℝ) * (2 * (1 + unitRoundoff R) * underflowBound R)) := by positivity
-  have hp := Rounding.abs_sqrt_sub_sqrt_le_of_perturb _ s₀ _ _ hs₀' hγ hD hre'
+  have hp := Real.abs_sqrt_sub_sqrt_le_of_perturb _ s₀ _ _ hs₀' hγ hD hre'
   set E := 2 * (Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (nI * nX + 1)) * Real.sqrt s₀ +
     Real.sqrt (2 * (Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
       ((nI * nX : ℕ) : ℝ) * (2 * (1 + unitRoundoff R) * underflowBound R))))

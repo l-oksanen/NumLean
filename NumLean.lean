@@ -224,6 +224,9 @@ public import NumLean.Mathlib.AdjointSpace.Adjoint
 public import NumLean.Mathlib.AdjointSpace.Basic
 public import NumLean.Mathlib.AdjointSpace.Calculus
 public import NumLean.Mathlib.AdjointSpace.Submodule
+public import NumLean.Mathlib.Analysis.Backward
+public import NumLean.Mathlib.Analysis.Normed.AbsBounds
+public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 public import NumLean.Mathlib.Calculus
 public import NumLean.Mathlib.Calculus.TDeriv
 public import NumLean.Mathlib.FiberedAddTorsor
@@ -235,15 +238,12 @@ public import NumLean.Mathlib.FiberedAddTorsor.Topology
 public import NumLean.Mathlib.IsContinuousLinearMap
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Approx
-public import NumLean.Mathlib.Rounding.Backward
 public import NumLean.Mathlib.Rounding.ExpLog
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.LinearInterp
 public import NumLean.Mathlib.Rounding.Loop
 public import NumLean.Mathlib.Rounding.Model
-public import NumLean.Mathlib.Rounding.Norm
-public import NumLean.Mathlib.Rounding.Sqrt
 public import NumLean.Mathlib.Rounding.SumOrders
 public import NumLean.Mathlib.Rounding.SumTree
 public import NumLean.Meta

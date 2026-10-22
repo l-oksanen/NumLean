@@ -4,7 +4,7 @@ public import NumLean.Data.Tensor.Algebra.Equiv
 public import NumLean.Data.Tensor.Algebra.Rounding
 public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Interfaces.Rounding
-public import NumLean.Mathlib.Rounding.Backward
+public import NumLean.Mathlib.Analysis.Backward
 
 @[expose] public section
 
@@ -158,7 +158,7 @@ theorem dot_backward (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hγ := Rounding.gamma_nonneg hu hn
   have hD := Rounding.loopUnderflow_nonneg hu hη (Rounding.GammaValid.mono hu (Nat.sub_le nI 1) hn)
-  obtain ⟨θ, hθ, e, he, hF⟩ := Rounding.exists_backward_of_forward
+  obtain ⟨θ, hθ, e, he, hF⟩ := Real.exists_backward_of_forward
     (fun i => toRealVec x i * toRealVec y i) (toReal (x.dot y)) _ _ hγ hD
     (by simpa [dotProduct, abs_mul] using dot_error_le x y hfin hn)
   refine ⟨fun i => θ i * toRealVec x i, fun i => ?_, e, he, ?_⟩
@@ -309,14 +309,16 @@ theorem matVecMul_euclidean_error_le (A : Tensor R (I × J))
           ‖(WithLp.toLp 2 ((toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|) :
             EuclideanSpace ℝ (Fin nI))‖ +
         Real.sqrt nI * Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 :=
-  Rounding.euclid_norm_le_of_abs_le _ _ _ _
-    (Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn)
-    (Rounding.gemvUnderflow_nonneg (N := nJ)
-      (LawfulRoundingROps.unitRoundoff_nonneg (R := R))
-      (LawfulRoundingROps.underflowBound_nonneg (R := R)) zero_le_one
-      (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
-    (matVecMul_abs_nonneg A x)
-    fun i => matVecMul_error_le A x i (hfin i) hn
+  by
+    have := EuclideanSpace.norm_le_of_abs_le _ _ _ _
+        (Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn)
+        (Rounding.gemvUnderflow_nonneg (N := nJ)
+          (LawfulRoundingROps.unitRoundoff_nonneg (R := R))
+          (LawfulRoundingROps.underflowBound_nonneg (R := R)) zero_le_one
+          (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
+        (matVecMul_abs_nonneg A x)
+        fun i => matVecMul_error_le A x i (hfin i) hn
+    rwa [Fintype.card_fin] at this
 
 open Matrix in
 /-- Backward form of `matVecMul_error_le` (prototype `matvec_backward`): `fl(A x) = (A + ΔA) x + e`
@@ -336,7 +338,7 @@ theorem matVecMul_backward (A : Tensor R (I × J)) (x : Tensor R J)
   have hrow : ∀ i : Fin nI, ∃ θ : Fin nJ → ℝ, (∀ j, |θ j| ≤ Rounding.gamma (unitRoundoff R) (nJ + 2)) ∧
       ∃ e : ℝ, |e| ≤ Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 ∧
         toRealVec (A *ᵥ x) i = ∑ j, toRealMatrix A i j * toRealVec x j * (1 + θ j) + e := fun i =>
-    Rounding.exists_backward_of_forward (fun j => toRealMatrix A i j * toRealVec x j) _ _ _ hγ hη
+    Real.exists_backward_of_forward (fun j => toRealMatrix A i j * toRealVec x j) _ _ _ hγ hη
       (by simpa [Matrix.mulVec, dotProduct, abs_mul] using matVecMul_error_le A x i (hfin i) hn)
   choose θ hθ e he hF using hrow
   refine ⟨Matrix.of fun i j => θ i j * toRealMatrix A i j, fun i j => ?_, e, he, ?_⟩
@@ -477,14 +479,16 @@ theorem matMul_frobenius_error_le (A : Tensor R (I × J))
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ +
         Real.sqrt (nI * nK) * Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 :=
-  Rounding.frobenius_norm_le_of_abs_le _ _ _ _
-    (Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn)
-    (Rounding.gemvUnderflow_nonneg (N := nJ)
-      (LawfulRoundingROps.unitRoundoff_nonneg (R := R))
-      (LawfulRoundingROps.underflowBound_nonneg (R := R)) zero_le_one
-      (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
-    (matMul_abs_nonneg A B)
-    fun i k => matMul_error_le A B i k (hfin i k) hn
+  by
+    have := Matrix.frobenius_norm_le_of_abs_le _ _ _ _
+        (Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn)
+        (Rounding.gemvUnderflow_nonneg (N := nJ)
+          (LawfulRoundingROps.unitRoundoff_nonneg (R := R))
+          (LawfulRoundingROps.underflowBound_nonneg (R := R)) zero_le_one
+          (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
+        (matMul_abs_nonneg A B)
+        fun i k => matMul_error_le A B i k (hfin i k) hn
+    rwa [Fintype.card_fin, Fintype.card_fin] at this
 
 end Frobenius
 

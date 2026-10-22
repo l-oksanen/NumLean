@@ -89,22 +89,9 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
     simpa [List.map_map, Function.comp_def] using map_list_sum Complex.reAddGroupHom (l.map f)
   have hsim (f : α → ℂ) : (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
     simpa [List.map_map, Function.comp_def] using map_list_sum Complex.imAddGroupHom (l.map f)
-  refine norm_le_mul_list_sum_norm_of_abs_le _ hγ l _ ?_ ?_
+  refine Complex.norm_le_mul_list_sum_norm_of_abs_le _ hγ l _ ?_ ?_
   · simpa [hsre, toComplex_re] using e1
   · simpa [hsim, toComplex_im] using e2
-
-omit [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
-private theorem sqrt_sq_add_sq_le {γ A B T : ℝ} (hγ : 0 ≤ γ) (hA : 0 ≤ A) (hB : 0 ≤ B)
-    (hAT : A ≤ T) (hBT : B ≤ T) :
-    Real.sqrt ((γ * A) ^ 2 + (γ * B) ^ 2) ≤ Real.sqrt 2 * γ * T := by
-  have hT : 0 ≤ T := hA.trans hAT
-  have : (γ * A) ^ 2 + (γ * B) ^ 2 ≤ (Real.sqrt 2 * γ * T) ^ 2 := by
-    rw [mul_pow, mul_pow, mul_pow, mul_pow, Real.sq_sqrt (by norm_num)]
-    have := pow_le_pow_left₀ hA hAT 2
-    have := pow_le_pow_left₀ hB hBT 2
-    nlinarith [sq_nonneg γ]
-  calc Real.sqrt _ ≤ Real.sqrt ((Real.sqrt 2 * γ * T) ^ 2) := Real.sqrt_le_sqrt this
-    _ = _ := Real.sqrt_sq (by positivity)
 
 /-- **Complex loop product sum** (prototype `Cx.cdot_err` without conjugation): for the terms
 `p a * q a` and `(N + 2) u < 1`,
@@ -145,16 +132,15 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
   rw [← re_foldl_add] at e1
   rw [← im_foldl_add] at e2
   set T := (l.map fun i => ‖RCOps.toComplex (p i)‖ * ‖RCOps.toComplex (q i)‖).sum
-  have hnorm : ∀ z : K, ‖RCOps.toComplex z‖ =
-      Real.sqrt (toReal (RCOps.re z) ^ 2 + toReal (RCOps.im z) ^ 2) := fun z => by
-    rw [Complex.norm_def, Complex.normSq_apply, toComplex_re, toComplex_im]; congr 1; ring
   have hT1 : (l.map fun i => |a i * c i| + |b i * d i|).sum ≤ T :=
-    List.sum_le_sum fun i _ => by
-      rw [hnorm, hnorm]; exact abs_add_abs_le_cnorm (a i) (b i) (c i) (d i)
+    List.sum_le_sum fun i _ => Complex.abs_mul_add_abs_mul_le_norm_mul_norm (a i) (b i) (c i) (d i)
   have hT2 : (l.map fun i => |a i * d i| + |b i * c i|).sum ≤ T :=
     List.sum_le_sum fun i _ => by
-      rw [hnorm, hnorm, add_comm (toReal (RCOps.re (q i)) ^ 2)]
-      exact abs_add_abs_le_cnorm (a i) (b i) (d i) (c i)
+      have hswap : ‖(⟨d i, c i⟩ : ℂ)‖ = ‖RCOps.toComplex (q i)‖ := by
+        rw [Complex.norm_eq_sqrt_sq_add_sq, Complex.norm_eq_sqrt_sq_add_sq, add_comm]
+        rfl
+      rw [← hswap]
+      exact Complex.abs_mul_add_abs_mul_le_norm_mul_norm (a i) (b i) (d i) (c i)
   have hγ := gamma_nonneg hu hn1
   have hP0 : 0 ≤ (l.map fun i => |a i * c i| + |b i * d i|).sum :=
     List.sum_nonneg fun x hx => by
@@ -168,18 +154,24 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     simpa [List.map_map, Function.comp_def] using map_list_sum Complex.reAddGroupHom (l.map f)
   have hsim (f : α → ℂ) : (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
     simpa [List.map_map, Function.comp_def] using map_list_sum Complex.imAddGroupHom (l.map f)
-  have hcn := cnorm_le (RCOps.toComplex (l.foldl (fun acc a => acc + p a * q a) 0) -
+  have hK0 : 0 ≤ (1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
+      (2 * (1 + unitRoundoff R) * underflowBound R) := by
+    have := gamma_nonneg hu hn0; positivity
+  have hcn := Complex.norm_le_norm_add_norm_of_abs_le (RCOps.toComplex (l.foldl (fun acc a => acc + p a * q a) 0) -
       (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum)
     (gamma (unitRoundoff R) (l.length + 1) * (l.map fun i => |a i * c i| + |b i * d i|).sum)
     (gamma (unitRoundoff R) (l.length + 1) * (l.map fun i => |a i * d i| + |b i * c i|).sum)
     ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
       (2 * (1 + unitRoundoff R) * underflowBound R))
-    (by positivity) (by positivity) (by have := gamma_nonneg hu hn0; positivity)
+    ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
+      (2 * (1 + unitRoundoff R) * underflowBound R))
+    (by positivity) (by positivity) hK0 hK0
     (by simpa [hsre, Complex.mul_re, toComplex_re, toComplex_im, loopUnderflow] using e1)
     (by simpa [hsim, Complex.mul_im, toComplex_re, toComplex_im, loopUnderflow] using e2)
   refine hcn.trans ?_
+  rw [Complex.norm_mk_self hK0]
   gcongr
-  exact sqrt_sq_add_sq_le hγ hP0 hQ0 hT1 hT2
+  exact Complex.norm_mk_mul_le_sqrt_two_mul hγ hP0 hQ0 hT1 hT2
 
 omit [LawfulRoundingRCOps K] in
 /-- A value with finite imaginary part represents its conjugate after `star`:

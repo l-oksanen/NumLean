@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interfaces.Rounding.RCOps
 public import NumLean.Mathlib.Rounding.Approx
-public import NumLean.Mathlib.Rounding.Norm
+public import NumLean.Mathlib.Analysis.Normed.AbsBounds
 
 @[expose] public section
 
@@ -37,11 +37,6 @@ private theorem toComplex_re (z : K) : (RCOps.toComplex z).re = toReal (RCOps.re
 omit [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 private theorem toComplex_im (z : K) : (RCOps.toComplex z).im = toReal (RCOps.im z) := rfl
 
-omit [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
-private theorem norm_toComplex (z : K) :
-    ‖RCOps.toComplex z‖ = Real.sqrt (toReal (RCOps.re z) ^ 2 + toReal (RCOps.im z) ^ 2) := by
-  rw [Complex.norm_def, Complex.normSq_apply, toComplex_re, toComplex_im]; congr 1; ring
-
 /-- **Complex multiply** (prototype `Cx.mul_err`): `‖(z * w)~ - z̃ * w̃‖ ≤ √2 γ₂ ‖z̃‖ ‖w̃‖ + √2 (2 (1 + u) η)`
 when `z * w` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le (z w : K)
@@ -58,16 +53,22 @@ theorem norm_mul_error_le (z w : K)
   set a := toReal (RCOps.re z); set b := toReal (RCOps.im z)
   set c := toReal (RCOps.re w); set d := toReal (RCOps.im w)
   have hK : 0 ≤ 2 * (1 + unitRoundoff R) * underflowBound R := by positivity
-  have hb := cnorm_le (RCOps.toComplex (z * w) - RCOps.toComplex z * RCOps.toComplex w)
+  have hb := Complex.norm_le_norm_add_norm_of_abs_le
+    (RCOps.toComplex (z * w) - RCOps.toComplex z * RCOps.toComplex w)
     (gamma (unitRoundoff R) 2 * (|a * c| + |b * d|))
-    (gamma (unitRoundoff R) 2 * (|a * d| + |b * c|)) _ (by positivity) (by positivity) hK
+    (gamma (unitRoundoff R) 2 * (|a * d| + |b * c|)) _ _ (by positivity) (by positivity) hK hK
     (by simp only [Complex.sub_re, Complex.mul_re, toComplex_re, toComplex_im]; exact hre')
     (by simp only [Complex.sub_im, Complex.mul_im, toComplex_re, toComplex_im]; exact him')
   refine hb.trans ?_
+  rw [Complex.norm_mk_self hK]
   gcongr
   have hzw : ‖RCOps.toComplex z‖ * ‖RCOps.toComplex w‖ =
       Real.sqrt ((a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2)) := by
-    rw [norm_toComplex, norm_toComplex, ← Real.sqrt_mul (by positivity)]
+    rw [Complex.norm_eq_sqrt_sq_add_sq, Complex.norm_eq_sqrt_sq_add_sq,
+      ← Real.sqrt_mul (by positivity)]
+    rfl
+  rw [Complex.norm_eq_sqrt_sq_add_sq]
+  dsimp only
   rw [mul_assoc (Real.sqrt 2 * _), hzw, mul_comm (Real.sqrt 2) _, mul_assoc,
     ← Real.sqrt_mul (by norm_num)]
   rw [show (gamma (unitRoundoff R) 2 * (|a * c| + |b * d|)) ^ 2 +
@@ -98,7 +99,7 @@ theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ)
     (E := |toReal (RCOps.im b) - c.im|) le_rfl him
   rw [← RCOps.re_add] at e1
   rw [← RCOps.im_add] at e2
-  have hk := Rounding.norm_le_norm_add_norm_of_abs_le
+  have hk := Complex.norm_le_norm_add_norm_of_abs_le
     (RCOps.toComplex (a + b) - (RCOps.toComplex a + c))
     ((1 + unitRoundoff R) * |(RCOps.toComplex b - c).re|)
     ((1 + unitRoundoff R) * |(RCOps.toComplex b - c).im|)
@@ -107,7 +108,7 @@ theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ)
     (by positivity) (by positivity) (by positivity) (by positivity)
     (by simpa [toComplex_re, toComplex_im] using e1)
     (by simpa [toComplex_re, toComplex_im] using e2)
-  rwa [Rounding.norm_mk_mul_abs _ (by positivity), Rounding.norm_mk_mul_abs _ hu] at hk
+  rwa [Complex.norm_mk_mul_abs _ (by positivity), Complex.norm_mk_mul_abs _ hu] at hk
 
 omit [LawfulRoundingRCOps K] in
 /-- Addition with two approximate operands:
@@ -137,7 +138,7 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ)
       (by rwa [RCOps.im_add] at him)
     rw [← RCOps.im_add] at this
     linarith
-  have hk := Rounding.norm_le_norm_add_norm_of_abs_le
+  have hk := Complex.norm_le_norm_add_norm_of_abs_le
     (RCOps.toComplex (a + b) - (c + d))
     ((1 + unitRoundoff R) * |(RCOps.toComplex a - c).re| +
       (1 + unitRoundoff R) * |(RCOps.toComplex b - d).re|)
@@ -147,7 +148,7 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ)
     (by positivity) (by positivity) (by positivity) (by positivity)
     (by simpa [toComplex_re, toComplex_im] using e1)
     (by simpa [toComplex_re, toComplex_im] using e2)
-  have hk2 := Rounding.norm_le_norm_add_norm_of_abs_le
+  have hk2 := Complex.norm_le_norm_add_norm_of_abs_le
     (⟨(1 + unitRoundoff R) * |(RCOps.toComplex a - c).re| +
       (1 + unitRoundoff R) * |(RCOps.toComplex b - d).re|,
       (1 + unitRoundoff R) * |(RCOps.toComplex a - c).im| +
@@ -158,8 +159,8 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ)
     ((1 + unitRoundoff R) * |(RCOps.toComplex b - d).im|)
     (by positivity) (by positivity) (by positivity) (by positivity)
     (by rw [abs_of_nonneg (by positivity)]) (by rw [abs_of_nonneg (by positivity)])
-  rw [Rounding.norm_mk_mul_abs _ (by positivity), Rounding.norm_mk_mul_abs _ (by positivity)] at hk2
-  rw [Rounding.norm_mk_mul_abs _ hu] at hk
+  rw [Complex.norm_mk_mul_abs _ (by positivity), Complex.norm_mk_mul_abs _ (by positivity)] at hk2
+  rw [Complex.norm_mk_mul_abs _ hu] at hk
   linarith
 
 /-- Multiplication with an approximate left operand, `‖ã - c‖ ≤ E`:

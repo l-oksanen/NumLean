@@ -10,7 +10,7 @@ A forward error bound `|F - Σ vᵢ| ≤ γ Σ |vᵢ| + D` can always be written
 `|θᵢ| ≤ γ` of the summands plus an absolute part `≤ D`.
 -/
 
-namespace NumLean.Rounding
+namespace Real
 
 /-- **Forward ⇒ backward.** If `|F - Σ vᵢ| ≤ γ Σ |vᵢ| + D`, then `F = Σ vᵢ (1 + θᵢ) + e` with
 `|θᵢ| ≤ γ` and `|e| ≤ D`. -/
@@ -67,4 +67,4 @@ theorem exists_backward_of_forward {ι : Type*} [Fintype ι] (v : ι → ℝ) (F
           div_mul_cancel₀ e₁ hSpos.ne']
       rw [this]; ring
 
-end NumLean.Rounding
+end Real
