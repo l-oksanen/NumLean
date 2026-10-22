@@ -6,6 +6,7 @@ public import NumLean.Data.Scalars.Float64
 public import NumLean.Data.Tensor.Append
 public meta import NumLean.Data.Scalars.Float64
 public meta import NumLean.Data.Tensor.Append
+public meta import NumLean.Data.Tensor.NDArray
 
 @[expose] public section
 
@@ -151,5 +152,38 @@ def m12 : Tensor Float (Fin 1 × Fin 2) := Tensor.ofFn fun (_, j) => 100.0 + j.v
   ArrayType.size a.data == 6 && (List.finRange 2).all fun i => (List.finRange 2).all fun j =>
     a[(i.castAdd 1, j)] == m22[(i, j)] && a[((0 : Fin 1).natAdd 2, j)] == m12[((0 : Fin 1), j)]
   && a[((2 : Fin 3), (1 : Fin 2))] == 101.0
+
+/-! ### Growing an `NDArray` along the leading axis -/
+
+section Growth
+
+open Tensor
+
+-- `push` onto the empty array.
+#guard
+  let a := ((NDArray.emptyWithCapacity 4 : NDArray Float).push 1.0).push 2.0
+  a.rank == hp(•) && a.shape.leading == 2 && a.shape.numel == 2 && ArrayType.size a.data == 2
+
+-- `Inhabited` is the empty array.
+#guard (default : NDArray Float).shape.numel == 0
+
+def m23 : Tensor Float (Fin 2 × Fin 3) := Tensor.ofFn fun (i, j) => 3.0 * i.val.toFloat + j.val.toFloat
+
+def m43 : Tensor Float (Fin 4 × Fin 3) := Tensor.ofFn fun (i, j) => 100.0 + 3.0 * i.val.toFloat + j.val.toFloat
+
+-- `append` of a `2×3` and a `4×3` array is `6×3`.
+#guard
+  let a := m23.toNDArray.append m43.toNDArray (by decide)
+  a.shape.leading == 6 && a.shape.numel == 18 && ArrayType.size a.data == 18
+    && (a.toTensor? (I := Fin 6 × Fin 3)).isSome
+
+-- `SameExceptLeading` is decidable.
+example : Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(4, 3) := by decide
+
+example : ¬ Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(2, 4) := by decide
+
+example : ¬ Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(2) := by decide
+
+end Growth
 
 end Tests.NDArray

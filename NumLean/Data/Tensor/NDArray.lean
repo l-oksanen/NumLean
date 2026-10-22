@@ -11,7 +11,10 @@ namespace Tensor
 
 Unlike `Tensor X I`, an `NDArray X` does not require its index type to be known until a caller
 checks its runtime shape.  Its payload is a `Ks` storage whose size is the packed scalar length,
-so constructing an `NDArray` never entails conversion through `Array`. -/
+so constructing an `NDArray` never entails conversion through `Array`.
+
+An `NDArray` grows along its leading axis through the storage's own `push` and `append`
+(`NDArray.push`, `NDArray.append`): amortised, nothing is copied beyond the storage's growth. -/
 structure NDArray (X : Type u)
     {Ks : Type v} {K : Type w} {nX : Nat}
     [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
@@ -42,6 +45,65 @@ theorem mk?_eq_some (rank : Rank) (shape : Shape rank) (data : Ks)
 theorem mk?_eq_none {rank : Rank} {shape : Shape rank} (data : Ks)
     (h : ArrayType.size data ≠ shape.numel * nX) : mk? (X := X) rank shape data = none := by
   simp [mk?, h]
+
+/-! ### Growing along the leading axis -/
+
+/-- The empty rank-1 array, with room for `c` elements. -/
+@[inline]
+def emptyWithCapacity (c : Nat) : NDArray X :=
+  { rank := hp(•)
+    shape := h(0)
+    data := ArrayType.emptyWithCapacity (c * nX)
+    size_data := by simp [HTuple.numel] }
+
+instance : Inhabited (NDArray X) := ⟨emptyWithCapacity 0⟩
+
+/-- Add one element at the end. On a rank-1 array this is the push of the storage; any other
+array is first read as its flattened rank-1 storage (like NumPy's `append` without an axis), so
+`push` is total and needs no proof in a build loop. The result has rank 1 and shape
+`h(xs.shape.numel + 1)`. -/
+@[inline]
+def push (xs : NDArray X) (x : X) : NDArray X :=
+  { rank := hp(•)
+    shape := h(xs.shape.numel + 1)
+    data := HasFlatRepr.push xs.data x
+    size_data := by
+      rw [HasFlatRepr.size_push, xs.size_data]
+      simp [HTuple.numel, Nat.add_mul] }
+
+/-- Concatenate two arrays along the leading axis. The shapes must agree except in the size of
+that axis; the rank and the other axes are those of `xs`. -/
+@[inline]
+def append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) : NDArray X :=
+  { rank := xs.rank
+    shape := xs.shape.withLeading (xs.shape.leading + ys.shape.leading)
+    data := ArrayType.append xs.data ys.data
+    size_data := by
+      rw [ArrayType.size_append, xs.size_data, ys.size_data,
+        Shape.numel_withLeading_leading_add h, Nat.add_mul] }
+
+@[simp] theorem rank_emptyWithCapacity (c : Nat) :
+    (emptyWithCapacity (X := X) c).rank = hp(•) := rfl
+
+@[simp] theorem shape_emptyWithCapacity (c : Nat) :
+    (emptyWithCapacity (X := X) c).shape = h(0) := rfl
+
+@[simp] theorem rank_push (xs : NDArray X) (x : X) : (xs.push x).rank = hp(•) := rfl
+
+@[simp] theorem shape_push (xs : NDArray X) (x : X) :
+    (xs.push x).shape = h(xs.shape.numel + 1) := rfl
+
+@[simp] theorem data_push (xs : NDArray X) (x : X) :
+    (xs.push x).data = HasFlatRepr.push xs.data x := rfl
+
+@[simp] theorem rank_append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys h).rank = xs.rank := rfl
+
+@[simp] theorem shape_append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys h).shape = xs.shape.withLeading (xs.shape.leading + ys.shape.leading) := rfl
+
+@[simp] theorem data_append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys h).data = ArrayType.append xs.data ys.data := rfl
 
 end NDArray
 

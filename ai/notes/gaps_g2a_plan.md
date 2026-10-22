@@ -55,6 +55,13 @@ value semantics). Later: `DynTensor` (static rank, dynamic sizes; with SciLean N
   `namespace ByteArray`/`FloatArray`/`Array`/… blocks) against Batteries and Mathlib names; list
   what was found in this note.
 
+**Chosen signatures (LeanAMR 18).** `NDArray.push (xs : NDArray X) (x : X) : NDArray X` is total: it
+reads any array as its flattened rank-1 storage (like NumPy's `append` without an axis) and
+returns a rank-1 array of shape `h(xs.shape.numel + 1)`. `NDArray.append (xs ys : NDArray X)
+(h : xs.shape.SameExceptLeading ys.shape) : NDArray X` takes a decidable proof that the shapes agree
+except in the leading axis (`Tensor.Shape.leading`, `withLeading`, `SameExceptLeading`); with
+`NDArray.emptyWithCapacity` and `Inhabited` it makes an `NDArray` growable.
+
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; the four items are in;
 the Batteries regression module builds; the `NDArray.push` bench is flat in the size; the removed
 names table is complete (empty is fine).
