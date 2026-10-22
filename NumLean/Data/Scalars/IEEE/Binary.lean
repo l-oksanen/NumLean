@@ -103,8 +103,8 @@ class IEEEBinary (F : Type) [ROps F] where
   /-- `minSubnormal` is the smallest positive subnormal `2 ^ format.minExponent`. -/
   unpack_minSubnormal : unpack (ROps.minSubnormal (R := F)) =
     .finite .positive 1 format.minExponent Nat.one_pos
-  /-- The exponent `0` fits the exponent range of the format (true for `binary32` and `binary64`,
-  not for every format), so integral values of the rounding family survive `pack`. -/
+  /-- The exponent `0` fits the exponent range of the format (`fitsExponentRange_zero_iff`: true
+  for `binary16/32/64/128`, not for every format), so integral values of the rounding family survive `pack`. -/
   fitsExponentRange_zero : UnpackedFloat.FitsExponentRange format 0
   /-- The constant `2 ^ 63` that `ROps.cellIndex` compares with. -/
   two63 : F

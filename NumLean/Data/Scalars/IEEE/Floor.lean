@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.OfScientific
-public import NumLean.Data.Scalars.Float64.Floor
+public import Init.Data.Float.Model.Unpacked.Round
 public import Mathlib.Data.Rat.Floor
 public import NumLean.Mathlib.Data.Int.Abs
 public import NumLean.Mathlib.Data.Int.Floor
@@ -10,8 +10,9 @@ public import NumLean.Mathlib.Data.Int.Floor
 /-!
 # `floor`, `ceil` and `round` in `Float.Model` are exact
 
-`UnpackedFloat.floorInt`/`ceilInt`/`roundInt` (`NumLean/Data/Scalars/Float64/Floor.lean`) are the
-integer floor, ceiling and round-half-away-from-zero of `toReal x`, for every `x` (`toReal` is `0`
+This file defines the model functions `UnpackedFloat.floorInt`/`ceilInt`/`roundInt` and the IEEE 754
+`roundToIntegral*` operations `floorToIntegral`, `ceilToIntegral`, `roundToIntegral`, in any
+`Format`, and proves them exact. `floorInt`/`ceilInt`/`roundInt` are the integer floor, ceiling and round-half-away-from-zero of `toReal x`, for every `x` (`toReal` is `0`
 off the finite values, and so are the integers).
 
 The IEEE `roundToIntegral*` operations `floorToIntegral`, `ceilToIntegral` and `roundToIntegral`
@@ -27,6 +28,45 @@ toReal x - ⌊toReal x⌋` (`toReal_sub_floorToIntegral`).
 namespace Float.Model.UnpackedFloat
 
 variable {spec : Format}
+
+/-! ## The model functions -/
+
+/-- The integer floor `⌊x⌋` of an unpacked float; `0` for zero, `±∞` and `NaN`. -/
+def floorInt : UnpackedFloat → Int
+  | .finite s m e _ =>
+    if 0 ≤ e then s.apply m * 2 ^ e.toNat else s.apply m / (2 ^ (-e).toNat : Nat)
+  | _ => 0
+
+/-- The integer ceiling `⌈x⌉` of an unpacked float; `0` for zero, `±∞` and `NaN`. -/
+def ceilInt : UnpackedFloat → Int
+  | .finite s m e _ =>
+    if 0 ≤ e then s.apply m * 2 ^ e.toNat else -(-s.apply m / (2 ^ (-e).toNat : Nat))
+  | _ => 0
+
+/-- The integer nearest to an unpacked float, ties away from zero (C `round`); `0` for zero, `±∞`
+and `NaN`. -/
+def roundInt : UnpackedFloat → Int
+  | .finite s m e _ =>
+    if 0 ≤ e then s.apply m * 2 ^ e.toNat
+    else s.apply ((2 * m + 2 ^ (-e).toNat) / 2 ^ ((-e).toNat + 1))
+  | _ => 0
+
+/-- IEEE 754 `roundToIntegral` towards `-∞`. A finite float with a non-negative exponent is already
+integral and is returned unchanged; a zero result keeps the sign of the argument. Zero, infinities
+and `NaN` are returned unchanged. -/
+def floorToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
+  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.floorInt 0 s
+  | x => x
+
+/-- IEEE 754 `roundToIntegral` towards `+∞`; see `floorToIntegral`. -/
+def ceilToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
+  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.ceilInt 0 s
+  | x => x
+
+/-- IEEE 754 `roundToIntegral` to nearest, ties away from zero; see `floorToIntegral`. -/
+def roundToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
+  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.roundInt 0 s
+  | x => x
 
 /-! ## The integer functions -/
 
@@ -319,7 +359,7 @@ private theorem unpack_pack_viaInt {f G} (h : IntSpec f G) (x : UnpackedFloat)
 /-! ### The public statements
 
 `unpack_pack_*` needs `FitsExponentRange spec 0` (integers of `p` bits are in range; it holds for
-`binary32` and `binary64`, see `fitsExponentRange_zero_binary32`) and that `x` itself survives
+`binary32` and `binary64`, see `fitsExponentRange_zero_iff`) and that `x` itself survives
 `pack` and `unpack`. -/
 
 theorem floorToIntegral_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x) :
@@ -496,12 +536,6 @@ theorem unpack_pack_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical sp
       simp only [toReal, Sign.toReal, one_mul] at hhi
       nlinarith
 
-
-theorem fitsExponentRange_zero_binary32 : FitsExponentRange .binary32 0 := by
-  unfold FitsExponentRange; decide
-
-theorem fitsExponentRange_zero_binary64 : FitsExponentRange .binary64 0 := by
-  unfold FitsExponentRange; decide
 
 /-! ## Truncation to an integer (core's `roundToInt`)
 

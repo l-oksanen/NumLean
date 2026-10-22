@@ -525,19 +525,19 @@ theorem unpack_pack_toModel_unpack (a : Float32) :
 theorem unpack_exactFloor_eq (a : Float32) :
     (exactFloor a).toModel.unpack = floorToIntegral .binary32 a.toModel.unpack := by
   rw [unpack_exactFloor]
-  exact unpack_pack_floorToIntegral _ (unpack_isCanonical a) fitsExponentRange_zero_binary32
+  exact unpack_pack_floorToIntegral _ (unpack_isCanonical a) ((fitsExponentRange_zero_iff _).2 (by decide))
     (unpack_pack_toModel_unpack a)
 
 theorem unpack_exactCeil_eq (a : Float32) :
     (exactCeil a).toModel.unpack = ceilToIntegral .binary32 a.toModel.unpack := by
   rw [unpack_exactCeil]
-  exact unpack_pack_ceilToIntegral _ (unpack_isCanonical a) fitsExponentRange_zero_binary32
+  exact unpack_pack_ceilToIntegral _ (unpack_isCanonical a) ((fitsExponentRange_zero_iff _).2 (by decide))
     (unpack_pack_toModel_unpack a)
 
 theorem unpack_exactRound_eq (a : Float32) :
     (exactRound a).toModel.unpack = roundToIntegral .binary32 a.toModel.unpack := by
   rw [unpack_exactRound]
-  exact unpack_pack_roundToIntegral _ (unpack_isCanonical a) fitsExponentRange_zero_binary32
+  exact unpack_pack_roundToIntegral _ (unpack_isCanonical a) ((fitsExponentRange_zero_iff _).2 (by decide))
     (unpack_pack_toModel_unpack a)
 
 theorem isFinite_floor {x : Float32} : ROps.IsFinite (ROps.floor x) ↔ ROps.IsFinite x := by
@@ -582,7 +582,7 @@ theorem sub_floor_exact {x : Float32} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal 
   have h0' : 0 ≤ x.toModel.unpack.toReal := h0
   simp only [toReal_def]
   rw [unpack_sub, unpack_exactFloor_eq,
-    unpack_pack_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0' fitsExponentRange_zero_binary32,
+    unpack_pack_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0' ((fitsExponentRange_zero_iff _).2 (by decide)),
     toReal_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0']
 
 theorem floorInt_exact {x : Float32} (_hx : ROps.IsFinite x) :

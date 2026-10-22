@@ -50,7 +50,8 @@ instance : IEEEBinary Float where
   unpack_one := rfl
   unpack_machinePrec := rfl
   unpack_minSubnormal := rfl
-  fitsExponentRange_zero := Float.Model.UnpackedFloat.fitsExponentRange_zero_binary64
+  fitsExponentRange_zero :=
+    (Float.Model.UnpackedFloat.fitsExponentRange_zero_iff _).2 (by decide)
   two63 := NumLean.Float.two63
   unpack_two63 := rfl
   cellIndex_def _ _ := rfl
