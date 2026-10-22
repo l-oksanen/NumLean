@@ -37,7 +37,7 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
   align := 1
   read bs off h := bs[off]'(by omega)
   write bs off x h := bs.set off x (by omega)
-  size_write := by intros; simp [ByteArray.size_set]
+  size_write := by intros; simp [ByteArray.set_eq_set!]
   read_write := by
     intro bs off x h
     have : off < bs.size := by omega

@@ -61,4 +61,14 @@ names table is complete (empty is fine).
 
 ### Removed names
 
-(filled by the plan)
+| Old | New | Note |
+|---|---|---|
+| `ByteArray.set_eq_set!` | `NumLean.ByteArray.set_eq_set!` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.getElem?_set!_self` | `NumLean.ByteArray.getElem?_set!_self` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.getElem?_set!_of_ne` | `NumLean.ByteArray.getElem?_set!_of_ne` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.getElem?_set_self` | `NumLean.ByteArray.getElem?_set_self` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.getElem?_set_of_ne` | `NumLean.ByteArray.getElem?_set_of_ne` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.getElem?_append_left` | `NumLean.ByteArray.getElem?_append_left` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.getElem?_append_right` | `NumLean.ByteArray.getElem?_append_right` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.getElem?_extract_zero` | `NumLean.ByteArray.getElem?_extract_zero` | moved into the `NumLean` namespace; statement unchanged |
+| `ByteArray.size_set` (NumLean's) | Batteries' `ByteArray.size_set` (index is a `Fin`), or `NumLean.ByteArray.set_eq_set!` plus core's `ByteArray.size_set!` | dropped: it clashed with Batteries' lemma of the same name |
