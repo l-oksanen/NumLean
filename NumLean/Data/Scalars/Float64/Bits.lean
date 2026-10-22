@@ -12,7 +12,8 @@ and packs it again, and unpacking then packing a valid bit pattern (one whose `N
 canonical `NaN`) is the identity, generically in the `Format`
 (`Float.Model.UnpackedFloat.pack_unpack`).
 
-This file only imports `Init`, so it could be upstreamed to core.
+This file only imports `Init`, so it could be upstreamed to core. The converse direction (`unpack`
+after `pack`, canonical unpacking, overflow) is in `NumLean.Data.Scalars.IEEE.Pack`.
 -/
 
 @[expose] public section

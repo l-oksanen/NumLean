@@ -15,7 +15,11 @@ computed in another order: GEMM goes panel by panel), the accumulator starts at 
 term is `acc + a * b` with `(a, b) * (c, d) = (a*c - b*d, a*d + b*c)` and the update is
 `alpha * acc + beta * y`.  The standalone dot is sesquilinear: its terms are `acc + conj(a) * b`
 with `conj(a, b) = (a, -b)` negated first, exactly as the reference `star a * b`.  GEMV and GEMM
-are bilinear.  Compile without FP contraction (`-ffp-contract=off`) to keep it so. */
+are bilinear.  Compile without FP contraction (`-ffp-contract=off`) to keep it so.
+
+The rounding theorems (`LawfulRoundingTensorRingOps`, `LawfulRoundingComplexTensorRingOps`), which
+the native kernels inherit through their Lean logical bodies, depend on compiling without FP
+contraction (`-ffp-contract=off`, no FMA): the flag must stay. */
 
 #include <lean/lean.h>
 #include <stdlib.h>
@@ -456,7 +460,9 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
 the interleaved storage.  The real action of `a : Float` on a `Buffer Complex64` acts on `re` and
 `im` alike, so the layout of the complex elements is irrelevant: the loops run contiguously.
 The count `n` (in complex elements) is an argument, never derived from the byte size.  Each entry
-is a single IEEE operation (no FMA: compile with `-ffp-contract=off`).  The owned output array is
+is a single IEEE operation (no FMA: compile with `-ffp-contract=off`; the rounding theorems
+`LawfulRoundingTensorRingOps` and `LawfulRoundingComplexTensorRingOps` depend on it, so the flag must
+stay).  The owned output array is
 updated in place when it is exclusive and copied otherwise.  Only the first `2n` doubles are
 touched.
 

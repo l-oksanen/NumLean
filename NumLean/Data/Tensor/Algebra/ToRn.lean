@@ -1,0 +1,220 @@
+module
+
+public import NumLean.Data.Tensor.Algebra.Ops
+public import NumLean.Interfaces.ToReal
+public import Mathlib.Analysis.InnerProductSpace.PiL2
+
+@[expose] public section
+
+/-!
+# The exact real image `toRn` of a tensor
+
+`toRn x : EuclideanSpace ℝ (Fin (nI * nX))` is the flat data of `x` read through `toReal`, and
+`toCn x : EuclideanSpace ℂ (Fin (nI * nX))` the same through `RCOps.toComplex`. They need only
+`ToReal` (and `RCOps` for `toCn`), so finite-precision bounds
+(`Data/Tensor/Algebra/Rounding.lean`) state their exact reference value with them. In the exact
+model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_smul`,
+`toRnIsometryEquiv` in `Data/Tensor/Algebra/Lawful.lean`).
+
+* `toRn_apply'`, `toCn_apply'`: the coordinates through the flat view `x.flat[k]`;
+* `norm_toRn_sq`, `norm_toCn_sq`, `norm_toRn_eq_sqrt`: the norm as a sum over the flat entries;
+  they are `simp` lemmas from right to left, so `simp` turns `∑ k, toReal (x.flat[k]) ^ 2` and its
+  square root into `‖toRn x‖ ^ 2` and `‖toRn x‖`;
+* `toRealVec`, `toRealMatrix`, `toComplexVec`, `toComplexMatrix`: the entries of a vector or
+  matrix tensor as a `Fin nI → ℝ` / `Matrix (Fin nI) (Fin nJ) ℝ` (or `ℂ`), which Mathlib's
+  `*ᵥ`, `dotProduct` and `*` act on; `toRealVec_eq_toRn` relates the vector to `toRn`. The lemmas
+  that they are the `finvecEquiv`/`matrixEquiv` images are in `Data/Tensor/Algebra/Equiv.lean`;
+* `|A|` for a real matrix, the entrywise absolute value, with `Matrix.abs_apply`: Mathlib has no
+  entrywise lattice order on `Matrix`, so the instance `Matrix.EntrywiseOrder.instLattice` is
+  *scoped* (`open scoped Matrix.EntrywiseOrder`), like the norms `Matrix.Norms.*`. On `Fin n → ℝ`
+  `|v|` is Mathlib's, with `Pi.abs_apply`;
+* `toEuclid v`, the vector `v : Fin n → ℝ` as a point of `EuclideanSpace ℝ (Fin n)`, so that
+  Euclidean norms of `toRealVec` expressions are `‖toEuclid v‖`.
+-/
+
+namespace Matrix
+
+namespace EntrywiseOrder
+
+/-- The entrywise lattice order on real matrices (so that `|A|` is the entrywise absolute value).
+Mathlib has none on `Matrix` (only the Loewner order, scoped in `MatrixOrder`), so this instance
+is scoped: `open scoped Matrix.EntrywiseOrder`. -/
+scoped instance instLattice {m n : Type*} : Lattice (Matrix m n ℝ) :=
+  inferInstanceAs (Lattice (m → n → ℝ))
+
+end EntrywiseOrder
+
+open scoped EntrywiseOrder in
+/-- The entries of `|A|` are the absolute values of the entries of `A`. -/
+@[simp]
+theorem abs_apply {m n : Type*} (A : Matrix m n ℝ) (i : m) (j : n) : |A| i j = |A i j| := rfl
+
+end Matrix
+
+namespace NumLean.Tensor
+
+open Tensor
+
+variable {X : Type u} {I : Type v}
+  {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [IndexType I nI]
+
+/-- A real vector as a point of `EuclideanSpace ℝ (Fin n)`: the Euclidean norm `‖toEuclid v‖` of
+`v : Fin n → ℝ` is `√(∑ i, v i ^ 2)`. -/
+abbrev toEuclid {n : ℕ} (v : Fin n → ℝ) : EuclideanSpace ℝ (Fin n) := WithLp.toLp 2 v
+
+@[simp]
+theorem toEuclid_apply {n : ℕ} (v : Fin n → ℝ) (i : Fin n) : toEuclid v i = v i := rfl
+
+/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
+theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
+  x.size_data ▸ hk
+
+variable [ToReal K]
+
+/-- The flat coordinates of a tensor, mapped to `ℝ` by `toReal`. -/
+noncomputable def toRn (x : Tensor X I) : EuclideanSpace ℝ (Fin (nI * nX)) :=
+  WithLp.toLp 2 fun k => toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2))
+
+@[simp]
+theorem toRn_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+    toRn x k = toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
+
+section Flat
+
+variable [HasDefaultFlatRepr K Ks]
+
+/-- The coordinates of `toRn` through the flat view `x.flat`. -/
+theorem toRn_apply' (x : Tensor X I) (k : Fin (nI * nX)) :
+    toRn x k = toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) := by
+  rw [toRn_apply, getElem_flat]
+
+/-- The squared norm of `toRn x` is the sum of the squares of the flat entries. `simp` rewrites
+the sum into `‖toRn x‖ ^ 2`. -/
+@[simp ←]
+theorem norm_toRn_sq (x : Tensor X I) :
+    ‖toRn x‖ ^ 2 = ∑ k : Fin (nI * nX), toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) ^ 2 := by
+  rw [EuclideanSpace.norm_sq_eq]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [toRn_apply', Real.norm_eq_abs, sq_abs]
+
+/-- `‖toRn x‖` is the square root of the sum of the squares of the flat entries. `simp` rewrites
+the square root into `‖toRn x‖`. -/
+@[simp ←]
+theorem norm_toRn_eq_sqrt (x : Tensor X I) :
+    ‖toRn x‖ = √(∑ k : Fin (nI * nX), toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) ^ 2) := by
+  rw [← norm_toRn_sq, Real.sqrt_sq (norm_nonneg _)]
+
+end Flat
+
+end NumLean.Tensor
+
+namespace NumLean.Tensor
+
+open Tensor
+
+section Complex
+
+variable {X : Type u} {I : Type v} {R : Type} [FieldOps R]
+  {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [IndexType I nI] [RCOps R K] [ToReal R]
+
+/-- The flat coordinates of a tensor over a complex scalar, mapped to `ℂ` by `RCOps.toComplex`. -/
+noncomputable def toCn (x : Tensor X I) : EuclideanSpace ℂ (Fin (nI * nX)) :=
+  WithLp.toLp 2 fun k => RCOps.toComplex (ArrayType.get x.data k.1 (x.lt_size_data k.2))
+
+@[simp]
+theorem toCn_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+    toCn x k = RCOps.toComplex (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
+
+variable [HasDefaultFlatRepr K Ks]
+
+/-- The coordinates of `toCn` through the flat view `x.flat`. -/
+theorem toCn_apply' (x : Tensor X I) (k : Fin (nI * nX)) :
+    toCn x k = RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k]) := by
+  rw [toCn_apply, getElem_flat]
+
+/-- The squared norm of `toCn x` is the sum of the squared moduli of the flat entries. `simp`
+rewrites the sum into `‖toCn x‖ ^ 2`. -/
+@[simp ←]
+theorem norm_toCn_sq (x : Tensor X I) :
+    ‖toCn x‖ ^ 2 =
+      ∑ k : Fin (nI * nX), ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2 := by
+  rw [EuclideanSpace.norm_sq_eq]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [toCn_apply']
+
+/-- `‖toCn x‖` is the square root of the sum of the squared moduli of the flat entries. -/
+@[simp ←]
+theorem norm_toCn_eq_sqrt (x : Tensor X I) :
+    ‖toCn x‖ =
+      √(∑ k : Fin (nI * nX), ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2) := by
+  rw [← norm_toCn_sq, Real.sqrt_sq (norm_nonneg _)]
+
+end Complex
+
+/-! ### Vectors and matrices
+
+The entries of a vector tensor `x : Tensor R I` and of a matrix tensor `A : Tensor R (I × J)`, read
+through `toReal` (resp. `RCOps.toComplex`) as a function `Fin nI → ℝ` and a Mathlib `Matrix`, so
+that `*ᵥ`, `dotProduct` and `*` apply to them. -/
+
+section Entries
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+  {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+section Real
+
+variable [ToReal R]
+
+/-- The exact real values of the entries of a vector tensor. -/
+noncomputable def toRealVec (x : Tensor R I) : Fin nI → ℝ :=
+  fun i => toReal x[fromFin (I := I) i]
+
+/-- The exact real values of the entries of a matrix tensor. -/
+noncomputable def toRealMatrix (A : Tensor R (I × J)) : Matrix (Fin nI) (Fin nJ) ℝ :=
+  Matrix.of fun i j => toReal (A[fromFin (I := I) i, fromFin (I := J) j])
+
+@[simp]
+theorem toRealVec_apply (x : Tensor R I) (i : Fin nI) :
+    toRealVec x i = toReal x[fromFin (I := I) i] := rfl
+
+@[simp]
+theorem toRealMatrix_apply (A : Tensor R (I × J)) (i : Fin nI) (j : Fin nJ) :
+    toRealMatrix A i j = toReal (A[fromFin (I := I) i, fromFin (I := J) j]) := rfl
+
+/-- A vector tensor is a tensor with one scalar per entry, `nX = 1`; its `toRn` is `toRealVec`
+up to the cast `nI * 1 = nI`. -/
+theorem toRealVec_eq_toRn (x : Tensor R I) (i : Fin nI) :
+    toRealVec x i = toRn x (Fin.cast (Nat.mul_one nI).symm i) := by
+  rw [toRn_apply, toRealVec_apply, getElem_eq_get]
+  simp [Tensor.get, offset, HasFlatRepr.get, IndexType.toFin_fromFin]
+
+end Real
+
+section Complex
+
+variable {R' : Type} [FieldOps R'] [RCOps R' R] [ToReal R']
+
+/-- The complex values of the entries of a vector tensor over a complex scalar. -/
+noncomputable def toComplexVec (x : Tensor R I) : Fin nI → ℂ :=
+  fun i => RCOps.toComplex x[fromFin (I := I) i]
+
+/-- The complex values of the entries of a matrix tensor over a complex scalar. -/
+noncomputable def toComplexMatrix (A : Tensor R (I × J)) : Matrix (Fin nI) (Fin nJ) ℂ :=
+  Matrix.of fun i j => RCOps.toComplex (A[fromFin (I := I) i, fromFin (I := J) j])
+
+@[simp]
+theorem toComplexVec_apply (x : Tensor R I) (i : Fin nI) :
+    toComplexVec x i = RCOps.toComplex x[fromFin (I := I) i] := rfl
+
+@[simp]
+theorem toComplexMatrix_apply (A : Tensor R (I × J)) (i : Fin nI) (j : Fin nJ) :
+    toComplexMatrix A i j = RCOps.toComplex (A[fromFin (I := I) i, fromFin (I := J) j]) := rfl
+
+end Complex
+
+end Entries
+
+end NumLean.Tensor

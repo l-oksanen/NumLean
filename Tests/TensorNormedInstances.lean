@@ -23,13 +23,13 @@ section Generic
 
 variable {X : Type} {I : Type} {Ks : Type} {K : Type} {nX nI : Nat}
   [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [IndexType I nI]
-  [ROps K] [LawfulDataROps K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+  [ROps K] [ToReal K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 example (x y : Tensor X I) : inner K x y = x.dot y := rfl
 
 example (x : Tensor X I) : RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (inner K x x)) := rfl
 
-example (x : Tensor X I) : ‖x‖ = LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x) := rfl
+example (x : Tensor X I) : ‖x‖ = toReal (RNorm.rnorm x) := rfl
 
 example (x y : Tensor X I) : dist x y = ‖x - y‖ := rfl
 
@@ -42,10 +42,10 @@ noncomputable example : @NormedSpace K (Tensor X I) Bridge.instNormedFieldOfOps 
 noncomputable example : @InnerProductSpace K (Tensor X I) (inferRCLike K) _ := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance
 
-example (x : Tensor X I) : ‖x‖ = ‖Tensor.flatReal x‖ := (Tensor.norm_flatReal x).symm
+example (x : Tensor X I) : ‖x‖ = ‖Tensor.toRn x‖ := (Tensor.norm_toRn x).symm
 example (x y : Tensor X I) :
-    LawfulDataRNorm.requiv (E := K) (inner K x y) =
-      inner ℝ (Tensor.flatReal x) (Tensor.flatReal y) := Tensor.requiv_inner x y
+    toReal (inner K x y) =
+      inner ℝ (Tensor.toRn x) (Tensor.toRn y) := Tensor.toReal_inner x y
 
 end Generic
 
@@ -105,8 +105,8 @@ example : (inferInstance : InnerProductSpace ℝ (ℝ^[I])).toNormedSpace =
     (inferInstance : NormedSpace ℝ (ℝ^[I])) := by
   with_reducible_and_instances rfl
 
-example (x y : ℝ^[I]) : inner ℝ x y = inner ℝ (Tensor.flatReal x) (Tensor.flatReal y) :=
-  Tensor.requiv_inner x y
+example (x y : ℝ^[I]) : inner ℝ x y = inner ℝ (Tensor.toRn x) (Tensor.toRn y) :=
+  Tensor.toReal_inner x y
 
 example (i : I) (x y : ℝ^[I]) : dist x[i] y[i] ≤ dist x y := Tensor.dist_getElem_le_dist i x y
 
@@ -139,10 +139,10 @@ example : (inferInstance : NormedAddCommGroup (ℝ^[I])).toAddCommGroup =
 example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
 
 /-- Generic `RealModel` code sees the tensor normed space without `open scoped NumLean.Bridge`. -/
-noncomputable example {R Rs} [RealModelOps R Rs] [LawfulRealModel R] :
+noncomputable example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] :
     NormedAddCommGroup (R^[I]) := inferInstance
 
-example {R Rs} [RealModelOps R Rs] [LawfulRealModel R] : CompleteSpace (R^[I]) := inferInstance
+example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] : CompleteSpace (R^[I]) := inferInstance
 
 end RealModel
 
@@ -153,6 +153,8 @@ section RealDiamond
 
 variable {I : Type} {nI : Nat} [IndexType I nI]
 
+-- `ToReal.ofReal` is the identity on `ℝ`, so `inferRCLike ℝ` is Mathlib's `RCLike ℝ` and the two
+-- `InnerProductSpace` structures agree at instance transparency.
 example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (inferRCLike ℝ) _) =
     (Tensor.instInnerProductSpaceRCLike : InnerProductSpace ℝ (ℝ^[I])) := by
   with_reducible_and_instances rfl
@@ -173,8 +175,7 @@ section GenericComplex
 
 variable {X : Type} {I : Type} {Ks : Type} {K R : Type} {nX nI : Nat}
   [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [IndexType I nI]
-  [RCOps R K] [ROps R] [LawfulDataROps R] [LawfulROps R]
-  [LawfulDataRCOps (R := R) K] [LawfulRCOps (R := R) K] [LawfulRCOpsOver R K]
+  [ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
   [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 example (x y : Tensor X I) : inner K x y = x.dot y := rfl
@@ -185,8 +186,8 @@ noncomputable example : NormedAddCommGroup (Tensor X I) := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance
 
 example (x y : Tensor X I) : star (inner K y x) = inner K x y := Tensor.star_inner x y
-example (x : Tensor X I) : ‖x‖ ^ 2 = LawfulDataRCOps.reHom (R := R) (inner K x x) :=
-  Tensor.norm_sq_eq_reHom_inner x
+example (x : Tensor X I) : ‖x‖ ^ 2 = toReal (RCOps.re (R := R) (inner K x x)) :=
+  Tensor.norm_sq_eq_toReal_re_inner x
 
 end GenericComplex
 

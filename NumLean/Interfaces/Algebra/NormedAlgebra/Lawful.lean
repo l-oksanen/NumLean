@@ -53,8 +53,8 @@ open Interfaces.Algebra
 @[hierarchy_graph]
 scoped instance (priority := 30) instAlgebraOfOps {RR RA R A}
     [NormedFieldOps RR R] [NormedRingOps RA A] [NormedAlgebraOps R A]
-    [LawfulDataNormedFieldOps R] [LawfulNormedFieldOps R]
-    [LawfulDataNormedRingOps A] [LawfulNormedRingOps A] [LawfulNormedAlgebraOps R A] :
+    [ToReal RR] [LawfulNormedFieldOps R]
+    [ToReal RA] [LawfulNormedRingOps A] [LawfulNormedAlgebraOps R A] :
     Algebra R A where
   algebraMap :=
     { toFun := NormedAlgebraOps.algebraMap (R := R) (A := A)
@@ -68,8 +68,8 @@ scoped instance (priority := 30) instAlgebraOfOps {RR RA R A}
 @[hierarchy_graph]
 scoped instance (priority := 30) instNormedAlgebraOfOps {RR RA R A}
     [NormedFieldOps RR R] [NormedRingOps RA A] [NormedAlgebraOps R A]
-    [LawfulDataNormedFieldOps R] [LawfulNormedFieldOps R]
-    [LawfulDataNormedRingOps A] [LawfulNormedRingOps A] [LawfulNormedAlgebraOps R A] :
+    [ToReal RR] [LawfulNormedFieldOps R]
+    [ToReal RA] [LawfulNormedRingOps A] [LawfulNormedAlgebraOps R A] :
     NormedAlgebra R A where
   norm_smul_le := LawfulNormedAlgebraOps.rnorm_smul_le
 

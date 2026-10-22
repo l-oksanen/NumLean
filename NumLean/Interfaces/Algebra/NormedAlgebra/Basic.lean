@@ -2,6 +2,7 @@ module
 
 public import Mathlib.Analysis.Normed.Module.Basic
 public import NumLean.Interfaces.Algebra.NormedField
+public import NumLean.Interfaces.ToReal
 
 @[expose] public section
 
@@ -16,7 +17,7 @@ attribute [instance 200] NormedAlgebraOps.toSMul
 @[hierarchy_graph algebra_lawful]
 class LawfulNormedAlgebraOps {RR : outParam (Type u)} {RA : outParam (Type v)}
     (R : Type w) (A : Type x) [NormedFieldOps RR R] [NormedRingOps RA A]
-    [NormedAlgebraOps R A] [LawfulDataNormedFieldOps R] [LawfulDataNormedRingOps A] : Prop where
+    [NormedAlgebraOps R A] [ToReal RR] [ToReal RA] : Prop where
   smul_zero : ∀ r : R, r • (0 : A) = 0
   zero_smul : ∀ x : A, (0 : R) • x = 0
   one_smul : ∀ x : A, (1 : R) • x = x
@@ -33,8 +34,8 @@ class LawfulNormedAlgebraOps {RR : outParam (Type u)} {RA : outParam (Type v)}
   smul_commutes : ∀ r : R, ∀ x : A,
     NormedAlgebraOps.algebraMap (R := R) (A := A) r * x =
       x * NormedAlgebraOps.algebraMap (R := R) (A := A) r
-  rnorm_smul_le : ∀ r : R, ∀ x : A, LawfulDataRNorm.requiv (E := A) (RNorm.rnorm (r • x)) ≤
-    LawfulDataRNorm.requiv (E := R) (RNorm.rnorm r) *
-      LawfulDataRNorm.requiv (E := A) (RNorm.rnorm x)
+  rnorm_smul_le : ∀ r : R, ∀ x : A, toReal (RNorm.rnorm (r • x)) ≤
+    toReal (RNorm.rnorm r) *
+      toReal (RNorm.rnorm x)
 
 end NumLean

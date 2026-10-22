@@ -105,6 +105,12 @@ def leafEquiv (n : Nat) : FinHTuple h(n) ≃ Fin n where
         rfl
   right_inv := by intro i; rfl
 
+/-- The pair of bounded tuples as a bounded tuple over the product shape. -/
+@[inline]
+def prod {p q : Profile} {ns : HTuple Nat p} {ms : HTuple Nat q}
+    (i : FinHTuple ns) (j : FinHTuple ms) : FinHTuple (HTuple.prod ns ms) :=
+  ⟨.prod i.val j.val, ⟨i.2, j.2⟩⟩
+
 /-- Bounded tuples over a product are pairs of bounded tuples. -/
 @[inline, simps]
 def prodEquiv {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :

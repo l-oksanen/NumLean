@@ -256,6 +256,53 @@ theorem getElem_nat_eq_getElem_toVector {n : Nat} (xs : Tensor X (Fin n)) (idx :
     xs[idx]'hidx = xs.toVector[idx] := by
   rw [getElem_toVector]; rfl
 
+/-- A `Fin` index into a tensor over `Fin n` is the `Nat` index. -/
+theorem getElem_fin_eq_getElem_nat {n : Nat} (xs : Tensor X (Fin n)) (k : Fin n) :
+    xs[k] = xs[(k.val : Nat)]'k.isLt := by
+  rw [getElem_nat_eq_getElem_toVector, getElem_toVector]
+  rfl
+
+theorem getElem_nat_congr {n : Nat} (xs : Tensor X (Fin n)) {a b : Nat} (h : a = b)
+    (ha : a < n) (hb : b < n) : xs[a]'ha = xs[b]'hb := by
+  subst h; rfl
+
+/-- The entry of `xs` at the image `m i` of the index tuple `i` under a layout `m` into `h(n)`:
+`xs[(m i : Nat)]`, with the bound from the layout. The kernel laws address their operands with it.
+(`Tensor.at` is not possible: `at` is a keyword.) -/
+def atLayout {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n)) (m : Layout shape h(n))
+    (i : FinHTuple shape) : X :=
+  xs[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+
+theorem atLayout_def {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n))
+    (m : Layout shape h(n)) (i : FinHTuple shape) :
+    xs.atLayout m i = xs[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := rfl
+
+theorem atLayout_eq_getElem_toVector {n : Nat} {r : Rank} {shape : Shape r}
+    (xs : Tensor X (Fin n)) (m : Layout shape h(n)) (i : FinHTuple shape) :
+    xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) :=
+  getElem_nat_eq_getElem_toVector xs _ _
+
+/-- At the identity layout, the entry at `fromFin j` is the entry `k` whenever `j = k`. -/
+theorem atLayout_id_fromFin {n : Nat} (xs : Tensor X (Fin n))
+    (j : Fin (HTuple.numel (h(n) : HTuple Nat _))) (k : Fin n) (hk : j.val = k.val) :
+    xs.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j) = xs[k] :=
+  (getElem_nat_congr xs ((layout_id_fromFin n j).trans hk) _ k.isLt).trans
+    (getElem_fin_eq_getElem_nat xs k).symm
+
+/-- **Reindexing at the identity layout.** A sum over `Fin shape.numel` of entries read at the
+identity layout `Layout.id h(n)` through `fromFin` is the sum over `Fin n` of the entries. It is
+the step that turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over `Fin n`. -/
+theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] {n : Nat} (xs ys : Tensor X (Fin n))
+    (f : X → X → M) :
+    ∑ j : Fin (HTuple.numel (h(n) : HTuple Nat _)),
+        f (xs.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j))
+          (ys.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j)) =
+      ∑ k : Fin n, f xs[k] ys[k] :=
+  Fintype.sum_equiv (finCongr (by simp)) _ _ fun j => by
+    rw [atLayout_id_fromFin xs j (Fin.cast (by simp) j) rfl,
+      atLayout_id_fromFin ys j (Fin.cast (by simp) j) rfl]
+    rfl
+
 /-! ### Flat views and flat access
 
 The scalar components of a tensor are a tensor of scalars: `flat` and `ofFlat` reinterpret the same

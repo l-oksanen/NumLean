@@ -122,13 +122,12 @@ example : ‖((3 : ℝ), (4 : ℝ))‖ = 4 := by
   rw [Prod.norm_def]
   norm_num
 
-/-! ## Norm values are read through the real scalar's own `requiv` -/
+/-! ## Norm values are read through the one `toReal` of the real scalar
 
-#synth LawfulRNormOver ℝ ℝ
-#synth LawfulRNormOver ℝ ℂ
-#synth LawfulRNormOver ℝ (ℝ^[3])
-#synth LawfulRNormOver ℝ (ℂ^[3])
-#synth LawfulRNormOver ℝ (Fin 3 → ℝ)
+There is no per-type copy of the identification with `ℝ`, so the only instance to agree on is
+`ToReal ℝ`. -/
+
+example : (inferInstance : ToReal ℝ) = instToRealReal := rfl
 
 /-! ## The L2 norm on a product is lawful -/
 
@@ -139,20 +138,8 @@ section ProdLawful
 #synth LawfulNormedAddGroupOps (ℝ × ℝ)
 #synth LawfulNormedAddGroupOps ((Fin 3 → ℝ) × ℝ^[2])
 
-example : (inferInstance : LawfulDataNormedAddGroupOps (ℝ × ℝ)) =
-    @instLawfulDataNormedAddGroupOpsProd ℝ ℝ ℝ _ _ _ _ := by with_reducible_and_instances rfl
-example : (inferInstance : LawfulDataNormedAddGroupOps ((Fin 3 → ℝ) × ℝ^[2])) =
-    @instLawfulDataNormedAddGroupOpsProd ℝ _ _ _ _ _ _ := by with_reducible_and_instances rfl
-
-example : (inferInstance : LawfulDataRNorm (ℝ^[3] × ℝ^[2])) =
-    (inferInstance : LawfulDataNormedAddGroupOps (ℝ^[3] × ℝ^[2])).toLawfulDataRNorm := by
-  with_reducible_and_instances rfl
-
 #synth LawfulNormedRingOps (ℝ × ℝ)
 #synth LawfulNormedRingOps ((ℝ × ℝ) × ℝ)
-
-example : (inferInstance : LawfulDataNormedRingOps (ℝ × ℝ)) =
-    @instLawfulDataNormedRingOpsProd ℝ ℝ ℝ _ _ _ _ := by with_reducible_and_instances rfl
 
 example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
     (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by with_reducible_and_instances rfl
@@ -168,31 +155,31 @@ end ProdLawful
 
 section ProdInnerNorm
 
-theorem tensor_requiv_rnorm_sq_real (a : ℝ^[3]) :
-    LawfulDataRNorm.requiv (E := ℝ^[3]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
-  exact Tensor.norm_sq_eq_reHom_inner (K := ℝ) a
+theorem tensor_toReal_rnorm_sq_real (a : ℝ^[3]) :
+    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
+  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℝ) a
 
-theorem tensor_requiv_rnorm_sq_real' (a : ℝ^[2]) :
-    LawfulDataRNorm.requiv (E := ℝ^[2]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
-  exact Tensor.norm_sq_eq_reHom_inner (K := ℝ) a
+theorem tensor_toReal_rnorm_sq_real' (a : ℝ^[2]) :
+    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
+  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℝ) a
 
-theorem tensor_requiv_rnorm_sq_complex (a : ℂ^[3]) :
-    LawfulDataRNorm.requiv (E := ℂ^[3]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
-  exact Tensor.norm_sq_eq_reHom_inner (K := ℂ) a
+theorem tensor_toReal_rnorm_sq_complex (a : ℂ^[3]) :
+    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
+  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℂ) a
 
-theorem tensor_requiv_rnorm_sq_complex' (a : ℂ^[2]) :
-    LawfulDataRNorm.requiv (E := ℂ^[2]) (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
-  exact Tensor.norm_sq_eq_reHom_inner (K := ℂ) a
+theorem tensor_toReal_rnorm_sq_complex' (a : ℂ^[2]) :
+    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
+  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℂ) a
 
 example (x : ℝ^[3] × ℝ^[2]) :
-    LawfulDataRNorm.requiv (E := ℝ^[3] × ℝ^[2]) (RNorm.rnorm x) ^ 2 =
+    toReal (RNorm.rnorm x) ^ 2 =
       RCLike.re (inner ℝ x x) :=
-  requiv_rnorm_prod_sq (𝕜 := ℝ) tensor_requiv_rnorm_sq_real tensor_requiv_rnorm_sq_real' x
+  toReal_rnorm_prod_sq (𝕜 := ℝ) tensor_toReal_rnorm_sq_real tensor_toReal_rnorm_sq_real' x
 
 example (x : ℂ^[3] × ℂ^[2]) :
-    LawfulDataRNorm.requiv (E := ℂ^[3] × ℂ^[2]) (RNorm.rnorm x) ^ 2 =
+    toReal (RNorm.rnorm x) ^ 2 =
       RCLike.re (inner ℂ x x) :=
-  requiv_rnorm_prod_sq (𝕜 := ℂ) tensor_requiv_rnorm_sq_complex tensor_requiv_rnorm_sq_complex' x
+  toReal_rnorm_prod_sq (𝕜 := ℂ) tensor_toReal_rnorm_sq_complex tensor_toReal_rnorm_sq_complex' x
 
 end ProdInnerNorm
 

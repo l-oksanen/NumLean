@@ -230,6 +230,8 @@ instance : RCOps Float Complex64 where
   cabs := Complex64.abs
   carg := Complex64.arg
 
+instance : ComplexPairOps Float Complex64 where
+
 instance : Axpy Complex64 Complex64 where
   axpy a x y := a * x + y
 

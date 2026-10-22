@@ -319,3 +319,76 @@ theorem getElem_tensorGemm' [CommRing K] {an bn cn : Nat}
         simp [FinHTuple.sum_zeroRange_eq_fin]
         rfl
   · simp [h]
+
+/-! ## Elementwise kernels at tuple indices -/
+
+theorem getElem_tensorAxpy_eval [Add K] [Mul K] {m n : Nat} {r : Rank} {shape : Shape r} (a : K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (ys : Vector K m) (ymap : Layout shape h(m))
+    (hymap : ymap.Injective) (i : FinHTuple shape) :
+    (tensorAxpy a xs xmap ys ymap hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+    =
+    ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+      + a * xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+  have hmem : (ymap i : Nat) ∈ ymap.rangeNat := by simp
+  rw [getElem_tensorAxpy]
+  simp only [hmem, ↓reduceDIte]
+  simp only [FinHTupleMap.rangeNatInv_eval _ _ hymap]
+  rfl
+
+theorem getElem_tensorAxpySelf_eval [Add K] [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
+    (data : Vector K n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
+    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) (i : FinHTuple shape) :
+    (tensorAxpySelf a data srcMap dstMap hdst h)[(dstMap i : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _)
+    =
+    data[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+      + a * data[(srcMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+  have hmem : (dstMap i : Nat) ∈ dstMap.rangeNat := by simp
+  rw [getElem_tensorAxpySelf]
+  simp only [hmem, ↓reduceDIte]
+  simp only [FinHTupleMap.rangeNatInv_eval _ _ hdst]
+  rfl
+
+theorem getElem_tensorScal_eval [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (hxmap : xmap.Injective) (i : FinHTuple shape) :
+    (tensorScal a xs xmap hxmap)[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+    =
+    a * xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+  have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
+  rw [getElem_tensorScal]
+  simp only [hmem, ↓reduceDIte]
+
+theorem getElem_tensorMul_eval [Mul K] {m n : Nat} {r : Rank} {shape : Shape r}
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (ys : Vector K m) (ymap : Layout shape h(m))
+    (hymap : ymap.Injective) (i : FinHTuple shape) :
+    (tensorMul xs xmap ys ymap hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+    =
+    ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+      * xs[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+  have hmem : (ymap i : Nat) ∈ ymap.rangeNat := by simp
+  rw [getElem_tensorMul]
+  simp only [hmem, ↓reduceDIte]
+  simp only [FinHTupleMap.rangeNatInv_eval _ _ hymap]
+  rfl
+
+theorem getElem_tensorGer_eval [Add K] [Mul K] {an xn yn : Nat}
+    {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+    (alpha : K)
+    (x : Vector K xn) (xmap : Layout rows h(xn))
+    (y : Vector K yn) (ymap : Layout cols h(yn))
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (hamap : amap.Injective) (i : FinHTuple rows) (j : FinHTuple cols) :
+    (tensorGer alpha x xmap y ymap A amap hamap)[(amap (i.prod j) : Nat)]'
+      (FinHTupleMap.eval_toScalar_lt_fin _ _)
+    =
+    A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+      + alpha * x[(xmap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+        * y[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+  have hmem : (amap (i.prod j) : Nat) ∈ amap.rangeNat := by simp
+  rw [getElem_tensorGer]
+  simp only [hmem, ↓reduceDIte]
+  rw [FinHTupleMap.rangeNatInv_eval _ _ hamap]
+  rfl

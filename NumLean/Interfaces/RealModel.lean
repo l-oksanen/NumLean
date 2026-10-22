@@ -26,21 +26,18 @@ class RealModelOps (R : Type) (Rs : outParam Type) extends
   Axpy R R
 
 
-class LawfulDataRealModelOps (R : Type) {Rs : outParam Type} [RealModelOps R Rs] extends
-    LawfulDataROps R
-
 class LawfulRealModelOps (R : Type) {Rs : outParam Type}
-    [RealModelOps R Rs] [LawfulDataRealModelOps R] : Prop extends
+    [RealModelOps R Rs] [ToReal R] : Prop extends
     LawfulROps R,
     LawfulTensorRingOps Rs R
 
-class LawfulRealModel (R : semiOutParam Type) {Rs : outParam Type} [RealModelOps R Rs] extends
-    LawfulDataRealModelOps R, LawfulRealModelOps R
+class LawfulRealModel (R : semiOutParam Type) {Rs : outParam Type} [RealModelOps R Rs]
+    [ToReal R] : Prop extends LawfulRealModelOps R
 
 -- if you introduce RealModelOps, we attach Rs to R as the default storage: the parent
 -- `RealModelOps.toHasDefaultFlatRepr` is an instance.
 
-variable {R Rs} [RealModelOps R Rs] [LawfulRealModel R]
+variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R]
 
 -- todo: move NatCast and IntCast to some *Ops
 example : AddGroupOps (Tensor R (Fin 10)) := by infer_instance
@@ -60,4 +57,5 @@ example : NormedSpace R (Tensor R (Fin 10)) := by infer_instance
 
 open scoped Bridge in
 noncomputable
-example {R Rs} [RealModelOps R Rs] [LawfulRealModel R] : NormedAddCommGroup R := by infer_instance
+example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] :
+    NormedAddCommGroup R := by infer_instance

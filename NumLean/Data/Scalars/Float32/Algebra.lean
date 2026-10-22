@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.Float32.Basic
+public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float64.Algebra
 
 @[expose] public section
@@ -101,9 +102,13 @@ instance : ROps Float32 where
   pow := Float32.pow
   log := Float32.log
   sqrt := Float32.sqrt
-  floor x := (Float32.floor x).toInt32.toInt
-  ceil x := (Float32.ceil x).toInt32.toInt
-  round x := (Float32.round x).toInt32.toInt
+  floor := NumLean.Float32.exactFloor
+  ceil := NumLean.Float32.exactCeil
+  round := NumLean.Float32.exactRound
+  floorInt := NumLean.Float32.floorInt
+  cellIndex := NumLean.Float32.cellIndex
+  -- `2⁻¹⁴⁹`
+  minSubnormal := Float32.ofBits 1
   acos := Float32.acos
   asin := Float32.asin
   atan := Float32.atan

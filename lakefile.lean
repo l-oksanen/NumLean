@@ -26,6 +26,9 @@ target libNumLeanNative pkg : Dynlib := do
   let objJobs ← cFiles.mapM fun cFile => do
     let srcJob ← inputFile cFile true
     let oFile := (pkg.buildDir / "c" / cFile.fileName.get!).withExtension "o"
+    -- Keep `-ffp-contract=off`: the rounding theorems (`LawfulRoundingTensorRingOps`,
+    -- `LawfulRoundingComplexTensorRingOps`) that the native kernels inherit through their Lean
+    -- logical bodies assume single IEEE operations (no FMA).
     buildO oFile srcJob #["-I", (← getLeanIncludeDir).toString] #["-fPIC", "-O2", "-ffp-contract=off"] "cc" getLeanTrace
   buildSharedLib "NumLeanNative" (pkg.sharedLibDir / nameToSharedLib "NumLeanNative")
     objJobs #[] #[] #[] "cc" getLeanTrace
@@ -66,6 +69,11 @@ lean_exe prodIndexBenchmark where
 
 lean_exe scalarCompareBenchmark where
   root := `Benchmarks.ScalarCompareBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
+lean_exe floorBenchmark where
+  root := `Benchmarks.FloorBenchmark
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 

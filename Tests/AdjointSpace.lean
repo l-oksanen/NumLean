@@ -127,25 +127,25 @@ example : adjoint ℝ (fun x : ℝ^[3] × ℝ^[2] => x.1) = fun y => (y, 0) :=
 example (x : ℝ^[3] × ℝ^[2]) : DifferentiableAt ℝ (fun x : ℝ^[3] × ℝ^[2] => inner ℝ x x) x := by
   fun_prop
 
-/-! ## `requiv (rnorm x) = ‖x‖₂` -/
+/-! ## `toReal (rnorm x) = ‖x‖₂` -/
 
 example (x : ℝ^[3]) :
-    LawfulDataRNorm.requiv (E := ℝ^[3]) (RNorm.rnorm x) = norm₂ ℝ x :=
-  Tensor.requiv_rnorm_eq_norm₂ x
+    toReal (RNorm.rnorm x) = norm₂ ℝ x :=
+  Tensor.toReal_rnorm_eq_norm₂ x
 
 example (x : ℂ^[3]) :
-    LawfulDataRNorm.requiv (E := ℂ^[3]) (RNorm.rnorm x) = norm₂ ℂ x :=
-  Tensor.requiv_rnorm_eq_norm₂ x
+    toReal (RNorm.rnorm x) = norm₂ ℂ x :=
+  Tensor.toReal_rnorm_eq_norm₂ x
 
 example (x : ℝ^[3] × ℝ^[2]) :
-    LawfulDataRNorm.requiv (E := ℝ^[3] × ℝ^[2]) (RNorm.rnorm x) = norm₂ ℝ x :=
-  requiv_rnorm_prod_eq_norm₂ (𝕜 := ℝ) Tensor.norm_sq_eq_reHom_inner
-    Tensor.norm_sq_eq_reHom_inner x
+    toReal (RNorm.rnorm x) = norm₂ ℝ x :=
+  toReal_rnorm_prod_eq_norm₂ (𝕜 := ℝ) Tensor.norm_sq_eq_toReal_re_inner
+    Tensor.norm_sq_eq_toReal_re_inner x
 
 example (x : ℂ^[3] × ℂ^[2]) :
-    LawfulDataRNorm.requiv (E := ℂ^[3] × ℂ^[2]) (RNorm.rnorm x) = norm₂ ℂ x :=
-  requiv_rnorm_prod_eq_norm₂ (𝕜 := ℂ) Tensor.norm_sq_eq_reHom_inner
-    Tensor.norm_sq_eq_reHom_inner x
+    toReal (RNorm.rnorm x) = norm₂ ℂ x :=
+  toReal_rnorm_prod_eq_norm₂ (𝕜 := ℂ) Tensor.norm_sq_eq_toReal_re_inner
+    Tensor.norm_sq_eq_toReal_re_inner x
 
 /-! ## `AdjointSpace` does not give back the data -/
 

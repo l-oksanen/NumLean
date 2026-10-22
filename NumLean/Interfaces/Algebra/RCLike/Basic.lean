@@ -12,18 +12,21 @@ public import Mathlib.Analysis.SpecialFunctions.Arcosh
 public import Mathlib.Analysis.SpecialFunctions.Artanh
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import NumLean.Interfaces.Algebra.NormedAlgebra
+public import NumLean.Mathlib.Analysis.SpecialFunctions.Reference
 
 @[expose] public section
 
 namespace NumLean
 
-/-- The principal complex square root `z ^ (1/2)` (`Complex.cpow`, branch cut along the negative
-real axis, `re ≥ 0`). It is the value that `LawfulRCOps.csqrt_eq_ofComplex` prescribes; Mathlib has
-no `Complex.sqrt`. -/
-noncomputable def complexSqrt (z : ℂ) : ℂ := z ^ (1 / 2 : ℂ)
+/-- The operations of a real or complex scalar `K` over its real scalar `R`, whose arithmetic
+`[FieldOps R]` is a parameter (for `ROps R`, `K = R`, it is the `FieldOps R` parent).
 
+Besides the data, the class states the laws that hold for every instance, floats and complex floats
+included, literally (no `toReal`, no order, no exactness), with default proofs `by intros; rfl`. The
+laws of the imaginary part that real scalars break are in `ComplexPairOps`; the ones floats break
+are in `LawfulRCOps` and `LawfulRoundingRCOps`. -/
 @[hierarchy_graph algebra_ops]
-class RCOps (R : outParam (Type u)) (K : Type v) extends NormedFieldOps R K,
+class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFieldOps R K,
     NormedAlgebraOps R K, Star K, BEq K where
   le : K → K → Prop
   lt : K → K → Prop
@@ -61,158 +64,202 @@ class RCOps (R : outParam (Type u)) (K : Type v) extends NormedFieldOps R K,
   /-- Principal argument in `(-π, π]` (`Complex.arg`, `carg 0 = 0`); on real scalars
   `if x < 0 then π else 0`. -/
   carg : K → R
+  -- laws that hold for every instance (stated literally; the defaults are `rfl`)
+  rnorm_eq_cabs : ∀ z : K, RNorm.rnorm z = cabs z := by intros; rfl
+  /-- The real action is componentwise. (Not `algebraMap r * z`: that differs for complex floats
+  with `±∞`, NaN or signed zeros.) -/
+  smul_eq_make : ∀ (r : R) (z : K), r • z = make (r * re z) (r * im z) := by intros; rfl
+  re_make : ∀ a b : R, re (make a b) = a := by intros; rfl
+  make_re_im : ∀ z : K, make (re z) (im z) = z := by intros; rfl
+  algebraMap_eq_make : ∀ r : R, algebraMap r = make r 0 := by intros; rfl
+  star_eq_make : ∀ z : K, star z = make (re z) (-im z) := by intros; rfl
+  re_zero : re (0 : K) = 0 := by intros; rfl
+  re_add : ∀ z w : K, re (z + w) = re z + re w := by intros; rfl
+  re_sub : ∀ z w : K, re (z - w) = re z - re w := by intros; rfl
+  re_neg : ∀ z : K, re (-z) = -re z := by intros; rfl
+  re_star : ∀ z : K, re (star z) = re z := by intros; rfl
+  im_zero : im (0 : K) = 0 := by intros; rfl
+  im_add : ∀ z w : K, im (z + w) = im z + im w := by intros; rfl
+  im_sub : ∀ z w : K, im (z - w) = im z - im w := by intros; rfl
 
 attribute [instance 200] RCOps.toNormedFieldOps RCOps.toNormedAlgebraOps RCOps.toStar RCOps.toBEq
 
-@[hierarchy_graph algebra_lawful]
-class LawfulDataRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
-    extends LawfulDataNormedFieldOps K where
-  decEq : DecidableEq K
-  reHom : K → ℝ
-  imHom : K → ℝ
-
 namespace RCOps
 
-noncomputable def toComplex {R : outParam (Type u)} {K : Type v} [RCOps R K]
-    [LawfulDataRCOps (R := R) K] (z : K) : ℂ where
-  re := LawfulDataRCOps.reHom (R := R) z
-  im := LawfulDataRCOps.imHom (R := R) z
+/-- The complex number that `z` represents: real and imaginary parts read through `toReal`. -/
+noncomputable def toComplex {R : outParam (Type u)} {K : Type v} [FieldOps R] [RCOps R K]
+    [ToReal R] (z : K) : ℂ :=
+  ⟨toReal (RCOps.re z), toReal (RCOps.im z)⟩
 
-noncomputable def ofComplex {R : outParam (Type u)} {K : Type v} [RCOps R K]
-    [LawfulDataRCOps (R := R) K] (z : ℂ) : K :=
-  RCOps.make (R := R) (K := K) (LawfulDataRNorm.requiv (E := K).symm z.re)
-    (LawfulDataRNorm.requiv (E := K).symm z.im)
+/-- The value of `K` that represents the complex number `z` (an arbitrary preimage of
+`toReal` on each part if `toReal` is not surjective). -/
+noncomputable def ofComplex {R : outParam (Type u)} {K : Type v} [FieldOps R] [RCOps R K]
+    [ToReal R] (z : ℂ) : K :=
+  RCOps.make (R := R) (K := K) (ToReal.ofReal z.re) (ToReal.ofReal z.im)
+
+section
+
+variable {R : Type u} {K : Type v} [FieldOps R] [RCOps R K]
+
+@[simp]
+theorem toComplex_re [ToReal R] (z : K) : (toComplex z).re = toReal (re z) := rfl
+
+@[simp]
+theorem toComplex_im [ToReal R] (z : K) : (toComplex z).im = toReal (im z) := rfl
+
+/-- The real part of a loop is the loop of the real parts (`re_add`), from any start. -/
+theorem re_foldl_add_init {α : Type*} (l : List α) (t : α → K) (init : K) :
+    re (l.foldl (fun acc a => acc + t a) init) =
+      l.foldl (fun acc a => acc + re (t a)) (re init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons a as ih => simp only [List.foldl_cons]; rw [ih, re_add]
+
+/-- The imaginary part of a loop is the loop of the imaginary parts (`im_add`), from any start. -/
+theorem im_foldl_add_init {α : Type*} (l : List α) (t : α → K) (init : K) :
+    im (l.foldl (fun acc a => acc + t a) init) =
+      l.foldl (fun acc a => acc + im (t a)) (im init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons a as ih => simp only [List.foldl_cons]; rw [ih, im_add]
+
+/-- The real part of a loop from `0` is the loop of the real parts. -/
+theorem re_foldl_add {α : Type*} (l : List α) (t : α → K) :
+    re (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + re (t a)) 0 := by
+  rw [re_foldl_add_init, re_zero]
+
+/-- The imaginary part of a loop from `0` is the loop of the imaginary parts. -/
+theorem im_foldl_add {α : Type*} (l : List α) (t : α → K) :
+    im (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + im (t a)) 0 := by
+  rw [im_foldl_add_init, im_zero]
+
+end
 
 end RCOps
 
+/-- The laws of a complex pair `K = R × R` (`re` and `im` are the two components) that hold for
+every instance, complex floats included, stated literally with default proofs `by intros; rfl`.
+
+They are false on real scalars (`K = R`), so they are not fields of `RCOps`: there `im` is the
+constant `+0`, so `im (make a b) = +0 ≠ b`, and `-(+0) = -0` on floats, so `im (-z) = +0` is not
+`-im z`. Instances: `Complex64`, `Complex32`, `ℂ`. -/
+@[hierarchy_graph algebra_ops]
+class ComplexPairOps (R : outParam (Type u)) (K : Type v) [FieldOps R] [RCOps R K] : Prop where
+  im_make : ∀ a b : R, RCOps.im (RCOps.make (K := K) a b) = b := by intros; rfl
+  im_neg : ∀ z : K, RCOps.im (-z) = -RCOps.im z := by intros; rfl
+  im_star : ∀ z : K, RCOps.im (star z) = -RCOps.im z := by intros; rfl
+
+/-- The laws of the complex-like scalar `K` over the real scalar `R`, which `toReal` identifies
+with `ℝ`: the real and imaginary parts `toReal (re z)`, `toReal (im z)` are `K`'s `ℝ`-valued
+coordinates (`RCOps.toComplex`). The componentwise laws of `re` (`re_add`, …) are the literal
+`RCOps` laws, read through the additive `toReal` (`LawfulRCOps.re_add` and friends below). -/
 @[hierarchy_graph algebra_lawful]
-class LawfulRCOps {R : outParam (Type u)} (K : Type v) [RCOps R K]
-    [Zero R] [LawfulDataRCOps (R := R) K] : Prop extends LawfulNormedFieldOps K where
-  le_refl : ∀ x : K, RCOps.le (R := R) x x
-  le_trans : ∀ x y z : K, RCOps.le (R := R) x y → RCOps.le (R := R) y z →
-    RCOps.le (R := R) x z
-  lt_iff_le_not_ge : ∀ x y : K,
-    RCOps.lt (R := R) x y ↔ RCOps.le (R := R) x y ∧ ¬ RCOps.le (R := R) y x
-  le_antisymm : ∀ x y : K, RCOps.le (R := R) x y → RCOps.le (R := R) y x → x = y
-  reHom_apply : ∀ z : K, LawfulDataRCOps.reHom (R := R) z =
-    LawfulDataRNorm.requiv (E := K) (RCOps.re (R := R) z)
-  imHom_apply : ∀ z : K, LawfulDataRCOps.imHom (R := R) z =
-    LawfulDataRNorm.requiv (E := K) (RCOps.im (R := R) z)
-  re_zero : LawfulDataRCOps.reHom (R := R) (0 : K) = 0
-  re_add : ∀ z w : K, LawfulDataRCOps.reHom (R := R) (z + w) =
-    LawfulDataRCOps.reHom (R := R) z + LawfulDataRCOps.reHom (R := R) w
-  im_zero : LawfulDataRCOps.imHom (R := R) (0 : K) = 0
-  im_add : ∀ z w : K, LawfulDataRCOps.imHom (R := R) (z + w) =
-    LawfulDataRCOps.imHom (R := R) z + LawfulDataRCOps.imHom (R := R) w
+class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
+    [ToReal R] : Prop extends LawfulNormedFieldOps K where
+  toReal_zero : toReal (0 : R) = 0
+  toReal_add : ∀ x y : R, toReal (x + y) = toReal x + toReal y
+  toReal_neg : ∀ x : R, toReal (-x) = -toReal x
+  le_refl : ∀ x : K, RCOps.le x x
+  le_trans : ∀ x y z : K, RCOps.le x y → RCOps.le y z → RCOps.le x z
+  lt_iff_le_not_ge : ∀ x y : K, RCOps.lt x y ↔ RCOps.le x y ∧ ¬ RCOps.le y x
+  le_antisymm : ∀ x y : K, RCOps.le x y → RCOps.le y x → x = y
   star_star : ∀ z : K, star (star z) = z
   star_mul : ∀ z w : K, star (z * w) = star w * star z
   star_add : ∀ z w : K, star (z + w) = star z + star w
   lt_rnorm_lt : ∀ x y : ℝ, 0 ≤ x → x < y → ∃ a : K,
-    x < LawfulDataRNorm.requiv (E := K) (RNorm.rnorm a) ∧
-      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm a) < y
-  /-- Completeness for the metric `requiv (rnorm (x - y))`, stated on sequences. -/
+    x < toReal (RNorm.rnorm a) ∧ toReal (RNorm.rnorm a) < y
+  /-- Completeness for the metric `toReal (rnorm (x - y))`, stated on sequences. -/
   complete : ∀ u : ℕ → K,
     (∀ ε > 0, ∃ N : ℕ, ∀ m ≥ N, ∀ n ≥ N,
-      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (u m - u n)) < ε) →
+      toReal (RNorm.rnorm (u m - u n)) < ε) →
     ∃ a : K, ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N,
-      LawfulDataRNorm.requiv (E := K) (RNorm.rnorm (u n - a)) < ε
-  I_re : LawfulDataRCOps.reHom (R := R) (RCOps.I (R := R) (K := K)) = 0
-  I_mul_I : RCOps.I (R := R) (K := K) = 0 ∨
-    RCOps.I (R := R) (K := K) * RCOps.I (R := R) (K := K) = -1
-  re_add_im : ∀ z : K,
-    RCOps.make (R := R) (K := K) (RCOps.re (R := R) z) (RCOps.im (R := R) z) = z
+      toReal (RNorm.rnorm (u n - a)) < ε
+  I_re : toReal (RCOps.re (RCOps.I : K)) = 0
+  I_mul_I : (RCOps.I : K) = 0 ∨ (RCOps.I : K) * RCOps.I = -1
   re_add_im_algebraMap : ∀ z : K,
-    NormedAlgebraOps.algebraMap (R := R) (A := K) (RCOps.re (R := R) z) +
-      NormedAlgebraOps.algebraMap (R := R) (A := K) (RCOps.im (R := R) z) *
-        RCOps.I (R := R) (K := K) = z
-  ofReal_re : ∀ r : R, LawfulDataRCOps.reHom (R := R)
-    (RCOps.make (R := R) (K := K) r 0) = LawfulDataRNorm.requiv (E := K) r
-  ofReal_im : ∀ r : R, LawfulDataRCOps.imHom (R := R)
-    (RCOps.make (R := R) (K := K) r 0) = 0
-  ofReal_re_algebraMap : ∀ r : R, LawfulDataRCOps.reHom (R := R)
-    (NormedAlgebraOps.algebraMap (R := R) (A := K) r) = LawfulDataRNorm.requiv (E := K) r
-  ofReal_im_algebraMap : ∀ r : R, LawfulDataRCOps.imHom (R := R)
-    (NormedAlgebraOps.algebraMap (R := R) (A := K) r) = 0
-  mul_re : ∀ z w : K, LawfulDataRCOps.reHom (R := R) (z * w) =
-    LawfulDataRCOps.reHom (R := R) z * LawfulDataRCOps.reHom (R := R) w -
-      LawfulDataRCOps.imHom (R := R) z * LawfulDataRCOps.imHom (R := R) w
-  mul_im : ∀ z w : K, LawfulDataRCOps.imHom (R := R) (z * w) =
-    LawfulDataRCOps.reHom (R := R) z * LawfulDataRCOps.imHom (R := R) w +
-      LawfulDataRCOps.imHom (R := R) z * LawfulDataRCOps.reHom (R := R) w
-  conj_re : ∀ z : K, LawfulDataRCOps.reHom (R := R) (star z) =
-    LawfulDataRCOps.reHom (R := R) z
-  conj_im : ∀ z : K, LawfulDataRCOps.imHom (R := R) (star z) =
-    -LawfulDataRCOps.imHom (R := R) z
-  conj_I : star (RCOps.I (R := R) (K := K)) = -RCOps.I (R := R) (K := K)
-  rnorm_sq_eq_def : ∀ z : K, LawfulDataRNorm.requiv (E := K) (RNorm.rnorm z) ^ 2 =
-    LawfulDataRCOps.reHom (R := R) z * LawfulDataRCOps.reHom (R := R) z +
-      LawfulDataRCOps.imHom (R := R) z * LawfulDataRCOps.imHom (R := R) z
+    (NormedAlgebraOps.algebraMap (RCOps.re z) : K) +
+      NormedAlgebraOps.algebraMap (RCOps.im z) * RCOps.I = z
+  ofReal_im : ∀ r : R, toReal (RCOps.im (RCOps.make (K := K) r 0)) = 0
+  /-- Multiplication is complex multiplication of the represented values. -/
+  toComplex_mul : ∀ z w : K, RCOps.toComplex (z * w) = RCOps.toComplex z * RCOps.toComplex w
+  /-- Not derivable from the `RCOps` laws for a general `K`: `star z = make (re z) (-im z)`, but
+  `toReal (im (make a b))` is `toReal b` on complex pairs (`ComplexPairOps.im_make`) and `0` on
+  real scalars, where `im` is constant; no law covers both. -/
+  conj_im : ∀ z : K, toReal (RCOps.im (star z)) = -toReal (RCOps.im z)
+  conj_I : star (RCOps.I : K) = -RCOps.I
+  rnorm_sq_eq_def : ∀ z : K, toReal (RNorm.rnorm z) ^ 2 =
+    toReal (RCOps.re z) * toReal (RCOps.re z) + toReal (RCOps.im z) * toReal (RCOps.im z)
   mul_im_I : ∀ z : K,
-    LawfulDataRCOps.imHom (R := R) z *
-        LawfulDataRCOps.imHom (R := R) (RCOps.I (R := R) (K := K)) =
-      LawfulDataRCOps.imHom (R := R) z
-  le_iff_re_im : ∀ {z w : K}, RCOps.le (R := R) z w ↔
-    LawfulDataRCOps.reHom (R := R) z ≤ LawfulDataRCOps.reHom (R := R) w ∧
-      LawfulDataRCOps.imHom (R := R) z = LawfulDataRCOps.imHom (R := R) w
-  cexp_eq_ofComplex : ∀ z : K, RCOps.cexp z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.exp (RCOps.toComplex (R := R) z))
-  csin_eq_ofComplex : ∀ z : K, RCOps.csin z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.sin (RCOps.toComplex (R := R) z))
-  ccos_eq_ofComplex : ∀ z : K, RCOps.ccos z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.cos (RCOps.toComplex (R := R) z))
-  cpow_eq_ofComplex : ∀ z w : K, RCOps.cpow z w =
-    RCOps.ofComplex (R := R) (K := K)
-      (Complex.cpow (RCOps.toComplex (R := R) z) (RCOps.toComplex (R := R) w))
-  machinePrec_nonneg : 0 ≤ LawfulDataRNorm.requiv (E := K) (RCOps.machinePrec (R := R) (K := K))
-  clog_eq_ofComplex : ∀ z : K, RCOps.clog z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.log (RCOps.toComplex (R := R) z))
-  csqrt_eq_ofComplex : ∀ z : K, RCOps.csqrt z =
-    RCOps.ofComplex (R := R) (K := K) (complexSqrt (RCOps.toComplex (R := R) z))
-  ctan_eq_ofComplex : ∀ z : K, RCOps.ctan z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.tan (RCOps.toComplex (R := R) z))
-  csinh_eq_ofComplex : ∀ z : K, RCOps.csinh z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.sinh (RCOps.toComplex (R := R) z))
-  ccosh_eq_ofComplex : ∀ z : K, RCOps.ccosh z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.cosh (RCOps.toComplex (R := R) z))
-  ctanh_eq_ofComplex : ∀ z : K, RCOps.ctanh z =
-    RCOps.ofComplex (R := R) (K := K) (Complex.tanh (RCOps.toComplex (R := R) z))
-  cabs_eq : ∀ z : K,
-    LawfulDataRNorm.requiv (E := K) (RCOps.cabs z) = ‖RCOps.toComplex (R := R) z‖
-  carg_eq : ∀ z : K,
-    LawfulDataRNorm.requiv (E := K) (RCOps.carg z) = Complex.arg (RCOps.toComplex (R := R) z)
+    toReal (RCOps.im z) * toReal (RCOps.im (RCOps.I : K)) = toReal (RCOps.im z)
+  le_iff_re_im : ∀ {z w : K}, RCOps.le z w ↔
+    toReal (RCOps.re z) ≤ toReal (RCOps.re w) ∧ toReal (RCOps.im z) = toReal (RCOps.im w)
+  cexp_eq_ofComplex : ∀ z : K,
+    RCOps.cexp z = RCOps.ofComplex (Complex.exp (RCOps.toComplex z))
+  csin_eq_ofComplex : ∀ z : K,
+    RCOps.csin z = RCOps.ofComplex (Complex.sin (RCOps.toComplex z))
+  ccos_eq_ofComplex : ∀ z : K,
+    RCOps.ccos z = RCOps.ofComplex (Complex.cos (RCOps.toComplex z))
+  cpow_eq_ofComplex : ∀ z w : K,
+    RCOps.cpow z w = RCOps.ofComplex (Complex.cpow (RCOps.toComplex z) (RCOps.toComplex w))
+  machinePrec_nonneg : 0 ≤ toReal (RCOps.machinePrec (K := K))
+  clog_eq_ofComplex : ∀ z : K,
+    RCOps.clog z = RCOps.ofComplex (Complex.log (RCOps.toComplex z))
+  csqrt_eq_ofComplex : ∀ z : K,
+    RCOps.csqrt z = RCOps.ofComplex (complexSqrt (RCOps.toComplex z))
+  ctan_eq_ofComplex : ∀ z : K,
+    RCOps.ctan z = RCOps.ofComplex (Complex.tan (RCOps.toComplex z))
+  csinh_eq_ofComplex : ∀ z : K,
+    RCOps.csinh z = RCOps.ofComplex (Complex.sinh (RCOps.toComplex z))
+  ccosh_eq_ofComplex : ∀ z : K,
+    RCOps.ccosh z = RCOps.ofComplex (Complex.cosh (RCOps.toComplex z))
+  ctanh_eq_ofComplex : ∀ z : K,
+    RCOps.ctanh z = RCOps.ofComplex (Complex.tanh (RCOps.toComplex z))
+  cabs_eq : ∀ z : K, toReal (RCOps.cabs z) = ‖RCOps.toComplex z‖
+  carg_eq : ∀ z : K, toReal (RCOps.carg z) = Complex.arg (RCOps.toComplex z)
 
-@[hierarchy_graph algebra_lawful]
-class LawfulRCLikeOps (K : Type v) [RCOps ℝ K]
-    [LawfulDataRCOps (R := ℝ) K] extends LawfulRCOps K where
-  re_apply : ∀ z : K, RCOps.re (R := ℝ) z = LawfulDataRCOps.reHom (R := ℝ) z
-  im_apply : ∀ z : K, RCOps.im (R := ℝ) z = LawfulDataRCOps.imHom (R := ℝ) z
-  re_add_im_algebraMap_real : ∀ z : K,
-    NormedAlgebraOps.algebraMap (R := ℝ) (A := K) (LawfulDataRCOps.reHom (R := ℝ) z) +
-      NormedAlgebraOps.algebraMap (R := ℝ) (A := K) (LawfulDataRCOps.imHom (R := ℝ) z) *
-        RCOps.I (R := ℝ) (K := K) = z
-  ofReal_re_algebraMap_real : ∀ r : ℝ,
-    LawfulDataRCOps.reHom (R := ℝ) (NormedAlgebraOps.algebraMap (R := ℝ) (A := K) r) = r
-  ofReal_im_algebraMap_real : ∀ r : ℝ,
-    LawfulDataRCOps.imHom (R := ℝ) (NormedAlgebraOps.algebraMap (R := ℝ) (A := K) r) = 0
+namespace LawfulRCOps
 
-/-- The angle of the point `(x, y)` in `(-π, π]` by case analysis (`atan2 y x`, `y` first), with
-`realAtan2 0 0 = 0`. It is the value that `LawfulROps.atan2_eq_ofReal` prescribes; there are no
-signed zeros in `ℝ`, so the `atan2 (±0) (-0)` corner cases of C do not exist at the model level. -/
-noncomputable def realAtan2 (y x : ℝ) : ℝ :=
-  if 0 < x then Real.arctan (y / x)
-  else if x < 0 then (if 0 ≤ y then Real.arctan (y / x) + Real.pi else Real.arctan (y / x) - Real.pi)
-  else if 0 < y then Real.pi / 2
-  else if y < 0 then -(Real.pi / 2)
-  else 0
+variable {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToReal R] [LawfulRCOps K]
 
-/-- The real cube root, odd and total: `realCbrt x = sign x * |x| ^ (1/3)` (`Real.rpow` alone is
-not the cube root for negative arguments). It is the value that `LawfulROps.cbrt_eq_ofReal`
-prescribes; Mathlib has no `Real.cbrt`. -/
-noncomputable def realCbrt (x : ℝ) : ℝ :=
-  if x < 0 then -((-x) ^ (1 / 3 : ℝ)) else x ^ (1 / 3 : ℝ)
+theorem re_zero : toReal (RCOps.re (0 : K)) = 0 := by
+  rw [RCOps.re_zero, toReal_zero (K := K)]
+
+theorem re_add (z w : K) :
+    toReal (RCOps.re (z + w)) = toReal (RCOps.re z) + toReal (RCOps.re w) := by
+  rw [RCOps.re_add, toReal_add (K := K)]
+
+theorem im_zero : toReal (RCOps.im (0 : K)) = 0 := by
+  rw [RCOps.im_zero, toReal_zero (K := K)]
+
+theorem im_add (z w : K) :
+    toReal (RCOps.im (z + w)) = toReal (RCOps.im z) + toReal (RCOps.im w) := by
+  rw [RCOps.im_add, toReal_add (K := K)]
+
+omit [LawfulRCOps K] in
+theorem conj_re (z : K) : toReal (RCOps.re (star z)) = toReal (RCOps.re z) := by
+  rw [RCOps.re_star]
+
+omit [LawfulRCOps K] in
+theorem ofReal_re_algebraMap (r : R) :
+    toReal (RCOps.re (NormedAlgebraOps.algebraMap r : K)) = toReal r := by
+  rw [RCOps.algebraMap_eq_make, RCOps.re_make]
+
+theorem ofReal_im_algebraMap (r : R) :
+    toReal (RCOps.im (NormedAlgebraOps.algebraMap r : K)) = 0 := by
+  rw [RCOps.algebraMap_eq_make, ofReal_im]
+
+theorem mul_re (z w : K) : toReal (RCOps.re (z * w)) =
+    toReal (RCOps.re z) * toReal (RCOps.re w) - toReal (RCOps.im z) * toReal (RCOps.im w) :=
+  by simpa [RCOps.toComplex] using congrArg Complex.re (toComplex_mul z w)
+
+theorem mul_im (z w : K) : toReal (RCOps.im (z * w)) =
+    toReal (RCOps.re z) * toReal (RCOps.im w) + toReal (RCOps.im z) * toReal (RCOps.re w) :=
+  by simpa [RCOps.toComplex] using congrArg Complex.im (toComplex_mul z w)
+
+end LawfulRCOps
 
 @[hierarchy_graph algebra_ops]
-class ROps (R : Type u) extends RCOps R R where
+class ROps (R : Type u) extends FieldOps R, RCOps R R where
   -- decLL : DecidableLT R
   -- decLE : DecidableLE R
   exp : R → R
@@ -221,9 +268,25 @@ class ROps (R : Type u) extends RCOps R R where
   pow : R → R → R
   log : R → R
   sqrt : R → R
-  floor : R → Int
-  ceil : R → Int
-  round : R → Int
+  /-- Round down to an integer, as `floor`/`numpy.floor`: exact on finite values (and keeps the sign
+  of a zero result on floats: `floor (-0) = -0`); NaN and `±∞` pass through. -/
+  floor : R → R
+  /-- Round up to an integer, as `ceil`/`numpy.ceil`: exact on finite values (`ceil (-0.3) = -0` on
+  floats); NaN and `±∞` pass through. -/
+  ceil : R → R
+  /-- Round to the nearest integer, halves away from zero, as `round`/`numpy.round` of C (not
+  Mathlib's `round`, which rounds halves up; see `realRound`): exact on finite values; NaN and `±∞`
+  pass through. -/
+  round : R → R
+  /-- The exact integer `⌊x⌋`, with no saturation: `0` for NaN and `±∞`. Code off the hot path
+  (see `cellIndex` for the clamped index). -/
+  floorInt : R → Int
+  /-- The cell index `⌊x⌋` clamped to `[0, n]`, for interpolation: NaN and `-∞` give `0`, `+∞`
+  gives `n`. -/
+  cellIndex : R → (n : Nat) → Fin (n + 1)
+  /-- The smallest positive subnormal number (NumPy's `finfo.smallest_subnormal`); `0` on exact
+  models, which have no subnormals. -/
+  minSubnormal : R
   /-- Inverse cosine, values in `[0, π]` (`Real.arccos`; `acosf`/`acos` for floats). -/
   acos : R → R
   /-- Inverse sine, values in `[-π/2, π/2]` (`Real.arcsin`; `asinf`/`asin` for floats). -/
@@ -276,13 +339,45 @@ class ROps (R : Type u) extends RCOps R R where
   isFinite : R → Bool
   /-- Is `x` `+∞` or `-∞`? -/
   isInf : R → Bool
+  -- laws that hold for every instance (stated literally; the defaults are `rfl`): a real scalar
+  -- is its own complex scalar with zero imaginary part, and the complex functions are the real ones
+  im_eq_zero : ∀ x : R, RCOps.im x = 0 := by intros; rfl
+  make_eq : ∀ x y : R, RCOps.make x y = x := by intros; rfl
+  I_eq_zero : RCOps.I (K := R) = 0 := by intros; rfl
+  algebraMap_eq : ∀ x : R, NormedAlgebraOps.algebraMap (R := R) (A := R) x = x := by intros; rfl
+  /-- The `ℝ`-action of `NormedAlgebraOps` (not the `Mul.toSMul` that `•` finds first). -/
+  smul_eq_mul : ∀ x y : R, (NormedAlgebraOps.toSMul (R := R) (A := R)).smul x y = x * y := by
+    intros; rfl
+  star_eq : ∀ x : R, star x = x := by intros; rfl
+  cabs_eq_abs : ∀ x : R, RCOps.cabs x = abs x := by intros; rfl
+  cexp_eq_exp : ∀ x : R, RCOps.cexp x = exp x := by intros; rfl
+  csin_eq_sin : ∀ x : R, RCOps.csin x = sin x := by intros; rfl
+  ccos_eq_cos : ∀ x : R, RCOps.ccos x = cos x := by intros; rfl
+  cpow_eq_pow : ∀ x y : R, RCOps.cpow x y = pow x y := by intros; rfl
+  clog_eq_log : ∀ x : R, RCOps.clog x = log x := by intros; rfl
+  csqrt_eq_sqrt : ∀ x : R, RCOps.csqrt x = sqrt x := by intros; rfl
+  ctan_eq_tan : ∀ x : R, RCOps.ctan x = tan x := by intros; rfl
+  csinh_eq_sinh : ∀ x : R, RCOps.csinh x = sinh x := by intros; rfl
+  ccosh_eq_cosh : ∀ x : R, RCOps.ccosh x = cosh x := by intros; rfl
+  ctanh_eq_tanh : ∀ x : R, RCOps.ctanh x = tanh x := by intros; rfl
 
-attribute [instance 200] ROps.toRCOps
-
-@[hierarchy_graph algebra_lawful]
-class LawfulDataROps (R : Type u) [ROps R] extends LawfulDataRCOps (R := R) R
+attribute [instance 200] ROps.toFieldOps ROps.toRCOps
 
 namespace ROps
+
+/-- `x` is finite: neither infinite nor NaN (`ROps.isFinite x = true`); every value of an exact
+model is. The `Prop` form of the `Bool` test, in which the rounding laws are stated. -/
+def IsFinite {R : Type u} [ROps R] (x : R) : Prop := ROps.isFinite x = true
+
+/-- `macro_inline` for the same reason as `instDecidableLE` below: `if IsFinite x then …` must
+specialize to the `isFinite` test (C `isfinite`) instead of an opaque instance call. -/
+@[macro_inline]
+instance {R : Type u} [ROps R] (x : R) : Decidable (IsFinite x) :=
+  instDecidableEqBool (ROps.isFinite x) true
+
+@[simp] theorem isFinite_eq_true_iff {R : Type u} [ROps R] {x : R} :
+    ROps.isFinite x = true ↔ IsFinite x :=
+  Iff.rfl
 
 instance instLE {R : Type u} [ROps R] : LE R where
   le := RCOps.le (R := R) (K := R)
@@ -302,173 +397,138 @@ instance instDecidableLE {R : Type u} [ROps R] : DecidableRel (· ≤ · : R →
 instance instDecidableLT {R : Type u} [ROps R] : DecidableRel (· < · : R → R → Prop) :=
   RCOps.decLt (R := R) (K := R)
 
-noncomputable def toReal {R : Type u} [ROps R] [LawfulDataROps R] (x : R) : ℝ :=
-  LawfulDataRNorm.requiv (E := R) x
-
-noncomputable def ofReal {R : Type u} [ROps R] [LawfulDataROps R] (x : ℝ) : R :=
-  LawfulDataRNorm.requiv (E := R).symm x
+/-- The real part of a real scalar is itself (from `make_re_im` and `make_eq`). -/
+theorem re_eq {R : Type u} [ROps R] (x : R) : RCOps.re x = x := by
+  have h := RCOps.make_re_im (R := R) (K := R) x
+  exact (ROps.make_eq _ _).symm.trans h
 
 end ROps
 
+/-- A complex scalar is finite when both parts are. -/
+def RCOps.IsFinite {R : Type u} {K : Type v} [ROps R] [RCOps R K] (z : K) : Prop :=
+  ROps.IsFinite (RCOps.re z) ∧ ROps.IsFinite (RCOps.im z)
+
+@[macro_inline]
+instance {R : Type u} {K : Type v} [ROps R] [RCOps R K] (z : K) : Decidable (RCOps.IsFinite z) :=
+  inferInstanceAs (Decidable (_ ∧ _))
+
+/-- The exact model of a real scalar: `toReal` is a bijective field and order homomorphism onto
+`ℝ`, and every operation is the real function read through it (`ToReal.ofReal` is its inverse). -/
 @[hierarchy_graph algebra_lawful]
-class LawfulROps (R : Type u) [ROps R] [LawfulDataROps R] : Prop extends
+class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
     LawfulRCOps (R := R) R where
-  algebraMap_eq_self : ∀ x : R, NormedAlgebraOps.algebraMap (R := R) (A := R) x = x
-  rnorm_ofReal : ∀ x : ℝ,
-    LawfulDataRNorm.requiv (E := R) (RNorm.rnorm (ROps.ofReal (R := R) x)) = ‖x‖
-  requiv_zero : LawfulDataRNorm.requiv (E := R) (0 : R) = 0
-  requiv_one : LawfulDataRNorm.requiv (E := R) (1 : R) = 1
-  requiv_add : ∀ x y : R, LawfulDataRNorm.requiv (E := R) (x + y) =
-    LawfulDataRNorm.requiv (E := R) x + LawfulDataRNorm.requiv (E := R) y
-  requiv_mul : ∀ x y : R, LawfulDataRNorm.requiv (E := R) (x * y) =
-    LawfulDataRNorm.requiv (E := R) x * LawfulDataRNorm.requiv (E := R) y
-  requiv_le : ∀ x y : R, x ≤ y ↔
-    LawfulDataRNorm.requiv (E := R) x ≤ LawfulDataRNorm.requiv (E := R) y
-  re_eq : ∀ x : R, LawfulDataRCOps.reHom (R := R) x = ROps.toReal x
-  im_eq_zero : ∀ x : R, LawfulDataRCOps.imHom (R := R) x = 0
-  I_eq_zero : RCOps.I (R := R) (K := R) = 0
-  make_eq_re : ∀ x y : R, RCOps.make (R := R) (K := R) x y = x
-  lt_iff_toReal_lt : ∀ {x y : R}, x < y ↔ ROps.toReal x < ROps.toReal y
-  exp_eq_ofReal : ∀ x : R, ROps.exp x = ROps.ofReal (Real.exp (ROps.toReal x))
-  sin_eq_ofReal : ∀ x : R, ROps.sin x = ROps.ofReal (Real.sin (ROps.toReal x))
-  cos_eq_ofReal : ∀ x : R, ROps.cos x = ROps.ofReal (Real.cos (ROps.toReal x))
-  pow_eq_ofReal : ∀ x y : R, ROps.pow x y = ROps.ofReal (ROps.toReal x ^ ROps.toReal y)
-  log_eq_ofReal : ∀ x : R, ROps.log x = ROps.ofReal (Real.log (ROps.toReal x))
-  sqrt_eq_ofReal : ∀ x : R, ROps.sqrt x = ROps.ofReal (Real.sqrt (ROps.toReal x))
-  floor_eq_toReal : ∀ x : R, ROps.floor x = Int.floor (ROps.toReal x)
-  ceil_eq_toReal : ∀ x : R, ROps.ceil x = Int.ceil (ROps.toReal x)
-  round_eq_toReal : ∀ x : R, ROps.round x = round (ROps.toReal x)
-  acos_eq_ofReal : ∀ x : R, ROps.acos x = ROps.ofReal (Real.arccos (ROps.toReal x))
-  asin_eq_ofReal : ∀ x : R, ROps.asin x = ROps.ofReal (Real.arcsin (ROps.toReal x))
-  atan_eq_ofReal : ∀ x : R, ROps.atan x = ROps.ofReal (Real.arctan (ROps.toReal x))
+  toReal_bijective : Function.Bijective (toReal : R → ℝ)
+  rnorm_ofReal : ∀ x : ℝ, toReal (RNorm.rnorm (ToReal.ofReal x : R)) = ‖x‖
+  toReal_mul : ∀ x y : R, toReal (x * y) = toReal x * toReal y
+  /-- The exact model has no rounding: `unitRoundoff R = 0` (`toReal_zero` and `toReal_add` come from
+  `LawfulRCOps`; `toReal_one`, `toReal_sub`, `toReal_div` and the order laws are derived). -/
+  toReal_machinePrec : toReal (ROps.machinePrec (R := R)) = 0
+  exp_eq_ofReal : ∀ x : R, ROps.exp x = ToReal.ofReal (Real.exp (toReal x))
+  sin_eq_ofReal : ∀ x : R, ROps.sin x = ToReal.ofReal (Real.sin (toReal x))
+  cos_eq_ofReal : ∀ x : R, ROps.cos x = ToReal.ofReal (Real.cos (toReal x))
+  pow_eq_ofReal : ∀ x y : R, ROps.pow x y = ToReal.ofReal (toReal x ^ toReal y)
+  log_eq_ofReal : ∀ x : R, ROps.log x = ToReal.ofReal (Real.log (toReal x))
+  sqrt_eq_ofReal : ∀ x : R, ROps.sqrt x = ToReal.ofReal (Real.sqrt (toReal x))
+  toReal_floor : ∀ x : R, toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ)
+  toReal_ceil : ∀ x : R, toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ)
+  /-- Halves round away from zero (`realRound`, not Mathlib's `round`). -/
+  toReal_round : ∀ x : R, toReal (ROps.round x) = (realRound (toReal x) : ℝ)
+  floorInt_eq : ∀ x : R, ROps.floorInt x = ⌊toReal x⌋
+  cellIndex_eq : ∀ (x : R) (n : ℕ),
+    (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ))
+  toReal_minSubnormal : toReal (ROps.minSubnormal (R := R)) = 0
+  acos_eq_ofReal : ∀ x : R, ROps.acos x = ToReal.ofReal (Real.arccos (toReal x))
+  asin_eq_ofReal : ∀ x : R, ROps.asin x = ToReal.ofReal (Real.arcsin (toReal x))
+  atan_eq_ofReal : ∀ x : R, ROps.atan x = ToReal.ofReal (Real.arctan (toReal x))
   /-- Total law: `atan2 y x` is the angle of `(x, y)` in `(-π, π]` (`realAtan2`, including the
   quadrant cases and `atan2 0 0 = 0`). -/
   atan2_eq_ofReal : ∀ y x : R,
-    ROps.atan2 y x = ROps.ofReal (realAtan2 (ROps.toReal y) (ROps.toReal x))
-  pi_eq_ofReal : ROps.pi (R := R) = ROps.ofReal Real.pi
-  tan_eq_ofReal : ∀ x : R, ROps.tan x = ROps.ofReal (Real.tan (ROps.toReal x))
-  sinh_eq_ofReal : ∀ x : R, ROps.sinh x = ROps.ofReal (Real.sinh (ROps.toReal x))
-  cosh_eq_ofReal : ∀ x : R, ROps.cosh x = ROps.ofReal (Real.cosh (ROps.toReal x))
-  tanh_eq_ofReal : ∀ x : R, ROps.tanh x = ROps.ofReal (Real.tanh (ROps.toReal x))
-  asinh_eq_ofReal : ∀ x : R, ROps.asinh x = ROps.ofReal (Real.arsinh (ROps.toReal x))
-  acosh_eq_ofReal : ∀ x : R, ROps.acosh x = ROps.ofReal (Real.arcosh (ROps.toReal x))
-  atanh_eq_ofReal : ∀ x : R, ROps.atanh x = ROps.ofReal (Real.artanh (ROps.toReal x))
-  exp2_eq_ofReal : ∀ x : R, ROps.exp2 x = ROps.ofReal ((2 : ℝ) ^ ROps.toReal x)
-  log2_eq_ofReal : ∀ x : R, ROps.log2 x = ROps.ofReal (Real.logb 2 (ROps.toReal x))
-  log10_eq_ofReal : ∀ x : R, ROps.log10 x = ROps.ofReal (Real.logb 10 (ROps.toReal x))
+    ROps.atan2 y x = ToReal.ofReal (realAtan2 (toReal y) (toReal x))
+  pi_eq_ofReal : ROps.pi (R := R) = ToReal.ofReal Real.pi
+  tan_eq_ofReal : ∀ x : R, ROps.tan x = ToReal.ofReal (Real.tan (toReal x))
+  sinh_eq_ofReal : ∀ x : R, ROps.sinh x = ToReal.ofReal (Real.sinh (toReal x))
+  cosh_eq_ofReal : ∀ x : R, ROps.cosh x = ToReal.ofReal (Real.cosh (toReal x))
+  tanh_eq_ofReal : ∀ x : R, ROps.tanh x = ToReal.ofReal (Real.tanh (toReal x))
+  asinh_eq_ofReal : ∀ x : R, ROps.asinh x = ToReal.ofReal (Real.arsinh (toReal x))
+  acosh_eq_ofReal : ∀ x : R, ROps.acosh x = ToReal.ofReal (Real.arcosh (toReal x))
+  atanh_eq_ofReal : ∀ x : R, ROps.atanh x = ToReal.ofReal (Real.artanh (toReal x))
+  exp2_eq_ofReal : ∀ x : R, ROps.exp2 x = ToReal.ofReal ((2 : ℝ) ^ toReal x)
+  log2_eq_ofReal : ∀ x : R, ROps.log2 x = ToReal.ofReal (Real.logb 2 (toReal x))
+  log10_eq_ofReal : ∀ x : R, ROps.log10 x = ToReal.ofReal (Real.logb 10 (toReal x))
   /-- Total law through `realCbrt` (odd cube root). -/
-  cbrt_eq_ofReal : ∀ x : R, ROps.cbrt x = ROps.ofReal (realCbrt (ROps.toReal x))
-  toReal_abs : ∀ x : R, ROps.toReal (ROps.abs x) = |ROps.toReal x|
+  cbrt_eq_ofReal : ∀ x : R, ROps.cbrt x = ToReal.ofReal (realCbrt (toReal x))
+  toReal_abs : ∀ x : R, toReal (ROps.abs x) = |toReal x|
   toReal_max : ∀ x y : R,
-    ROps.toReal (ROps.max x y) = Max.max (ROps.toReal x) (ROps.toReal y)
+    toReal (ROps.max x y) = Max.max (toReal x) (toReal y)
   toReal_min : ∀ x y : R,
-    ROps.toReal (ROps.min x y) = Min.min (ROps.toReal x) (ROps.toReal y)
+    toReal (ROps.min x y) = Min.min (toReal x) (toReal y)
   isNaN_eq_false : ∀ x : R, ROps.isNaN x = false
-  isFinite_eq_true : ∀ x : R, ROps.isFinite x = true
+  /-- Every value of the exact model is finite. -/
+  isFinite : ∀ x : R, ROps.IsFinite x
   isInf_eq_false : ∀ x : R, ROps.isInf x = false
-
-/-- A scalar `K` over the real scalar `R` reads the values in `R` (its norm, `re`, `im`) through
-`R`'s own identification with `ℝ`. Needed whenever `R`'s operations (e.g. `ROps.sqrt`) act on
-values produced by `K` (e.g. `RCOps.re`), as in the norm `sqrt (re ⟪x, x⟫)` of a tensor over `K`.
-Holds by `rfl` for `K := R` and for a Mathlib `RCLike K` over `ℝ`. -/
-@[hierarchy_graph algebra_lawful]
-class LawfulRCOpsOver (R : Type u) (K : Type v) [RCOps R K] [ROps R] [LawfulDataROps R]
-    [LawfulDataRCOps (R := R) K] : Prop where
-  requiv_eq : ∀ r : R,
-    LawfulDataRNorm.requiv (E := K) r = LawfulDataRNorm.requiv (E := R) r
-
-instance instLawfulRCOpsOverSelf {R : Type u} [ROps R] [LawfulDataROps R] :
-    LawfulRCOpsOver R R where
-  requiv_eq _ := rfl
-
-/-- A normed `E` with norm values in the real scalar `R` reads those values through `R`'s own
-identification with `ℝ`. Needed whenever `R`'s operations (e.g. `ROps.sqrt`) act on norms produced
-by `E`, as in the L2 norm of a product. Holds by `rfl` for `E := R` and for a Mathlib normed group
-over `ℝ`; `instLawfulRNormOverOfLawfulRCOpsOver` covers the scalars. -/
-@[hierarchy_graph algebra_lawful]
-class LawfulRNormOver (R : Type u) (E : Type v) [RNorm E R] [ROps R] [LawfulDataROps R]
-    [LawfulDataRNorm E] : Prop where
-  requiv_eq : ∀ r : R,
-    LawfulDataRNorm.requiv (E := E) r = LawfulDataRNorm.requiv (E := R) r
-
-instance instLawfulRNormOverOfLawfulRCOpsOver {R : Type u} {K : Type v} [RCOps R K] [ROps R]
-    [LawfulDataROps R] [LawfulDataRCOps (R := R) K] [LawfulRCOpsOver R K] :
-    LawfulRNormOver R K where
-  requiv_eq := LawfulRCOpsOver.requiv_eq
 
 namespace LawfulROps
 
-lemma floor_toReal_le {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] (x : R) :
-    ((ROps.floor x : Int) : ℝ) ≤ ROps.toReal x := by
-  rw [LawfulROps.floor_eq_toReal]
-  exact Int.floor_le _
+variable {R : Type u} [ROps R] [ToReal R] [LawfulROps R]
 
-lemma toReal_lt_floor_add_one {R : Type u} [ROps R] [LawfulDataROps R] [LawfulROps R] (x : R) :
-    ROps.toReal x < (ROps.floor x : ℝ) + 1 := by
-  rw [LawfulROps.floor_eq_toReal]
-  exact Int.lt_floor_add_one _
+theorem toReal_injective : Function.Injective (toReal : R → ℝ) :=
+  (LawfulROps.toReal_bijective (R := R)).1
+
+theorem toReal_surjective : Function.Surjective (toReal : R → ℝ) :=
+  (LawfulROps.toReal_bijective (R := R)).2
+
+theorem toReal_ofReal (x : ℝ) : toReal (ToReal.ofReal x : R) = x :=
+  ToReal.toReal_ofReal toReal_surjective x
+
+theorem ofReal_toReal (x : R) : ToReal.ofReal (toReal x) = x :=
+  ToReal.ofReal_toReal toReal_injective x
+
+variable (R) in
+/-- The identification of `R` with `ℝ` by `toReal`. -/
+noncomputable def requiv : R ≃ ℝ where
+  toFun := toReal
+  invFun := ToReal.ofReal
+  left_inv := ofReal_toReal
+  right_inv := toReal_ofReal
+
+omit [LawfulROps R] in
+theorem re_eq (x : R) : toReal (RCOps.re x) = toReal x := by
+  rw [show RCOps.re x = x from ROps.re_eq x]
+
+theorem im_eq_zero (x : R) : toReal (RCOps.im x) = 0 := by
+  rw [show RCOps.im x = 0 from ROps.im_eq_zero x, LawfulRCOps.toReal_zero (K := R)]
+
+theorem toReal_sqrt (x : R) : toReal (ROps.sqrt x) = Real.sqrt (toReal x) := by
+  rw [LawfulROps.sqrt_eq_ofReal, toReal_ofReal]
+
+open scoped Bridge in
+/-- `toReal` is a ring homomorphism from `R`, with the field structure of `R` from its ops
+(`Bridge`), to `ℝ`; so `toReal_one`, `toReal_sub`, `toReal_div` follow. -/
+noncomputable def toRealHom : R →+* ℝ where
+  toFun := toReal
+  map_zero' := LawfulRCOps.toReal_zero (K := R)
+  map_add' := LawfulRCOps.toReal_add (K := R)
+  map_mul' := toReal_mul
+  map_one' := by
+    obtain ⟨x, hx⟩ := toReal_surjective (R := R) 1
+    have h := toReal_mul x 1
+    rw [mul_one, hx, one_mul] at h
+    exact h.symm
+
+open scoped Bridge in
+theorem toRealHom_apply (x : R) : toRealHom x = toReal x := rfl
+
+open scoped Bridge in
+theorem toReal_one_eq : toReal (1 : R) = 1 := (toRealHom (R := R)).map_one
+
+open scoped Bridge in
+theorem toReal_sub (x y : R) : toReal (x - y) = toReal x - toReal y :=
+  map_sub (toRealHom (R := R)) x y
+
+open scoped Bridge in
+theorem toReal_div (x y : R) : toReal (x / y) = toReal x / toReal y :=
+  map_div₀ (toRealHom (R := R)) x y
 
 end LawfulROps
-
-namespace realAtan2
-
-theorem of_pos {y x : ℝ} (hx : 0 < x) : realAtan2 y x = Real.arctan (y / x) := by
-  simp [realAtan2, hx]
-
-theorem of_neg_of_nonneg {y x : ℝ} (hx : x < 0) (hy : 0 ≤ y) :
-    realAtan2 y x = Real.arctan (y / x) + Real.pi := by
-  simp [realAtan2, hx, hx.not_gt, hy]
-
-theorem of_neg_of_neg {y x : ℝ} (hx : x < 0) (hy : y < 0) :
-    realAtan2 y x = Real.arctan (y / x) - Real.pi := by
-  simp [realAtan2, hx, hx.not_gt, hy.not_ge]
-
-end realAtan2
-
-namespace complexSqrt
-
-theorem zero : complexSqrt 0 = 0 := by
-  simp [complexSqrt]
-
-theorem mul_self (z : ℂ) : complexSqrt z * complexSqrt z = z := by
-  by_cases hz : z = 0
-  · simp [hz, zero]
-  · rw [complexSqrt, ← Complex.cpow_add _ _ hz]
-    norm_num
-
-theorem ofReal_nonneg {x : ℝ} (hx : 0 ≤ x) : complexSqrt (x : ℂ) = (Real.sqrt x : ℂ) := by
-  rw [complexSqrt, Real.sqrt_eq_rpow, Complex.ofReal_cpow hx]
-  norm_num
-
-end complexSqrt
-
-namespace realCbrt
-
-theorem of_nonneg {x : ℝ} (hx : 0 ≤ x) : realCbrt x = x ^ (1 / 3 : ℝ) := by
-  simp [realCbrt, hx.not_gt]
-
-theorem of_neg {x : ℝ} (hx : x < 0) : realCbrt x = -((-x) ^ (1 / 3 : ℝ)) := by
-  simp [realCbrt, hx]
-
-theorem pow_three (x : ℝ) : realCbrt x ^ 3 = x := by
-  have h : ∀ y : ℝ, 0 ≤ y → (y ^ (1 / 3 : ℝ)) ^ 3 = y := fun y hy => by
-    rw [← Real.rpow_mul_natCast hy]
-    norm_num
-  by_cases hx : x < 0
-  · rw [of_neg hx, neg_pow, h _ (by linarith)]
-    ring
-  · exact (of_nonneg (not_lt.mp hx)).symm ▸ h x (not_lt.mp hx)
-
-theorem pow_three_cbrt (x : ℝ) : realCbrt (x ^ 3) = x := by
-  have h : ∀ y : ℝ, 0 ≤ y → (y ^ 3) ^ (1 / 3 : ℝ) = y := fun y hy => by
-    rw [← Real.rpow_natCast, ← Real.rpow_mul hy]
-    norm_num
-  by_cases hx : x < 0
-  · have : x ^ 3 < 0 := Odd.pow_neg (by decide) hx
-    rw [of_neg this, ← Odd.neg_pow (by decide), h (-x) (by linarith), neg_neg]
-  · have hx' := not_lt.mp hx
-    rw [of_nonneg (pow_nonneg hx' 3), h x hx']
-
-end realCbrt
 
 end NumLean

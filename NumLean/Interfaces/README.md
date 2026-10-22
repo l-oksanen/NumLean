@@ -1,12 +1,18 @@
-# Namind convention
+# Naming convention
 
-
-  - `XOps A` means that type `A` provides same operations as `X`
+  - `XOps A` means that type `A` provides the same operations as `X`
   - `XArrayOps As` means that `As` provides array bulk `X` operations
   - `XTensorOps As` means that `As` provides tensor bulk `X` operations
-    - if there operations are purely algorithimical, like copying data around then they are usually required to be lawful
-    - if the operations are mathematical like addition then then are not required to be lawful and a separate class is usually created
-  - `LawfulXOps A` means that `X` like-operations on `A` behaves as expected
+  - `XOps` classes carry the data and the laws that hold for every instance, floats included. The
+    laws are stated literally (no `toReal`, no order, no exactness), with default proofs
+    `by intros; rfl`, like `ArrayType`, which has no `LawfulArrayType` (e.g. `RCOps.re_add`,
+    `ROps.star_eq`).
+  - `LawfulXOps A` classes carry only the laws that floats violate: exact arithmetic, order, and
+    anything NaN or `±∞` breaks (e.g. `LawfulRCOps.toComplex_mul`).
+  - Laws that hold for every instance of a subfamily go in a small Prop mixin, e.g.
+    `ComplexPairOps` (`im (make a b) = b`, true for complex pairs, false on real scalars).
+  - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
+    classes above.
 
 ## Storage
 
@@ -44,13 +50,21 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     storage, with `nX` static.
   - **`Tensor X I`** (`NumLean/Data/Tensor/Basic.lean`): `data : Ks` and `size_data : ArrayType.size
     data = nI * nX`; `K^[n]` is `Tensor K (Fin n)`. Sizes are in types only here. `Tensor.uget` and
-    `Tensor.uset` are flat `USize` access to the storage.
+    `Tensor.uset` are flat `USize` access to the storage. `Tensor.atLayout xs m i` is the entry
+    `xs[m i]` of a flat tensor through a layout, with the bound proof built in (`atLayout_def`),
+    which the kernel laws use. The flat scalars of a tensor have exact real images,
+    `toRn x : EuclideanSpace ℝ (Fin (nI * nX))` and `toCn x` over `ℂ`, and
+    `toRealVec`/`toRealMatrix`/`toComplexVec`/`toComplexMatrix` for vectors and matrices
+    (`NumLean/Data/Tensor/Algebra/ToRn.lean`; `toRealVec_eq_finvecEquiv` and
+    `toRealMatrix_eq_matrixEquiv` in `Algebra/Equiv.lean`).
   - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`) is stated on
     `Tensor`. Every `ArrayType` gets generic low-priority instances
     (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
-    (`NumLean/Data/Scalars/Complex64/`). Lawful instances exist only at `Array` storage
-    (`instLawfulTensorRingOpsArray`); NumLean proves nothing about floating-point
-    arithmetic.
+    (`NumLean/Data/Scalars/Complex64/`). Exact lawful instances exist only at `Array` storage
+    (`instLawfulTensorRingOpsArray`); the float storages have rounding-error laws
+    (`LawfulRoundingTensorRingOps`/`LawfulRoundingComplexTensorRingOps`: a-priori bounds valid for
+    every summation order and only when compiled with `-ffp-contract=off`) and still no exact
+    lawful instance. See [Finite-precision guarantees](#finite-precision-guarantees).
 
 ### Run-time fast paths
 
@@ -107,6 +121,233 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/Tensor/HasFlatRepr.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`,
     `NumLean/Data/Scalars/Complex64/Impl/TensorAlgebra.lean` and
     `NumLean/Data/Scalars/Complex32/RealAction.lean`.
+  - `Float.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and the
+    `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
+    (`Float.Model.UnpackedFloat.floorToIntegral` & co.), the compiled code is C
+    `floor`/`ceil`/`round` (`floorf`/`ceilf`/`roundf`) through `implemented_by`. IEEE rounding to an
+    integer is exact, so the two agree bit for bit, signed zeros included (`ceil (-0.3) = -0`);
+    only the `NaN` payload differs, and the model identifies it. `Tests/ExactFloor.lean` pins the
+    logical bodies to the C bits in the kernel and compares the compiled path and the model
+    at run time. A proved replacement (bit manipulation on `toBits` with `@[csimp]`) was measured
+    and rejected by rule 7 for both formats: it is 1.05–1.9× slower than the C call (plan note, Phase 3
+    benchmark).
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
+
+## Finite-precision guarantees
+
+The native `Float`, `Float32`, `Complex64`, `Complex32` and their tensors carry a-priori
+error bounds against the exact real result, with no run-time cost (nothing is computed or checked
+unless the user chooses to). The plan and its measurements are in `ai/notes/rounding_plan.md`;
+this is the summary.
+
+### What is stated
+
+  - A bound has the form `|toReal computed - exact| ≤ C(data, n) u + C'(data, n) η`.
+  - `toReal` comes from `ToReal R` (`NumLean/Interfaces/ToReal.lean`): the exact real number a value
+    represents, `0` for `NaN` and `±∞`.
+  - `u := unitRoundoff R = toReal machinePrec / 2` and `η := underflowBound R = toReal minSubnormal / 2`
+    (`NumLean/Interfaces/Rounding/ROps.lean`). They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float`
+    (`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at
+    `Float32` (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
+    `NumLean/Data/Scalars/Float64/Rounding.lean` and `NumLean/Data/Scalars/Float32/Rounding.lean`.
+  - `γ k = k u / (1 - k u)` is `NumLean.Rounding.gamma u k` (`NumLean/Mathlib/Rounding/Gamma.lean`),
+    valid when `Rounding.GammaValid u k` (`k u < 1`); its lemmas are `gamma_succ`,
+    `one_add_pow_sub_one_le_gamma`, `le_gamma` and `gamma_zero_left`.
+  - Finiteness is the `Prop` `ROps.IsFinite x` (`RCOps.IsFinite z` for both parts of a complex
+    scalar; `UnpackedFloat.IsFinite` in the model proofs), decidable by the `Bool` test `isFinite`.
+  - Statements name their constants with `let` and state the exact side through Mathlib images
+    (`‖toRn x‖`, `toRealMatrix A *ᵥ toRealVec x`, `|toRealMatrix A| *ᵥ |toRealVec x|`). The error
+    constants that recur have names: `Rounding.loopUnderflow u η N = (1 + γ(N-1)) N η`,
+    `Rounding.gemvUnderflow` (gemv and gemm), `Rounding.dotLoop`, and for complex scalars
+    `cmulRelErr R = √2 γ 2`, `cmulAbsErr R = √2 (2 (1 + u) η)` and `cdotAbsErr R N`
+    (`NumLean/Interfaces/Rounding/RCOps.lean`). `Format.unitRoundoff` and `Format.underflowBound`
+    (`NumLean/Data/Scalars/IEEE/Basic.lean`) are the same constants for the model proofs.
+
+### Which facts are allowed (plan rule 1)
+
+A fact about a float type is allowed iff it holds for every IEEE-conforming evaluation, in any
+order, with or without FMA. So the library states:
+
+  - bounds against `toReal`;
+  - exactness of `neg`, `abs`, `max`, `min`, the comparisons, `floor`, `ceil`, `round` and `0 + a`;
+  - finiteness facts.
+
+It never states an algebraic identity that would pin the evaluation (associativity,
+`axpy a x y = a * x + y`, `rfl` spec lemmas). There are no exact `Lawful*` arithmetic instances at
+float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage).
+
+The facts that do hold for every evaluation, floats included, are literal fields of the `XOps`
+classes with default proofs `by intros; rfl`, and are never hypotheses of a theorem:
+
+  - `RCOps` (`NumLean/Interfaces/Algebra/RCLike/Basic.lean`): `rnorm z = cabs z`,
+    `smul r z = make (r * re z) (r * im z)`, `re (make a b) = a`, `make (re z) (im z) = z`,
+    `algebraMap r = make r 0`, `star z = make (re z) (-im z)`, and `re`/`im` of `0`, `+`, `-`;
+    `re` of `neg` and `star`. `RCOps (R : outParam _) K [FieldOps R]` takes the arithmetic of `R`
+    as an instance parameter.
+  - `ROps` (`ROps R extends FieldOps R, RCOps R R`): `im x = 0`, `make x y = x`, `I = 0`,
+    `algebraMap x = x`, `smul x y = x * y`, `star x = x`, `cabs x = abs x`, and `cexp`, `csin`, ...
+    equal the real functions. `ROps.re_eq : re x = x` is a theorem.
+  - `ComplexPairOps R K`, a Prop mixin: `im (make a b) = b`, `im (-z) = -im z`,
+    `im (star z) = -im z`. They are true for complex pairs and false on real scalars, where `im` is
+    the constant `+0` and `-(+0) = -0`.
+
+`LawfulRCOps` and `LawfulROps` keep the `toReal` laws; `LawfulRoundingROps` has the single field
+`isRoundingModel` (below) and `toReal_one`, and every exact `LawfulROps` is a `LawfulRoundingROps`
+with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
+
+### The three tiers
+
+  - **Tier 1, the standard model** for `+ - * /`: relative error `u` for `+ -`, relative `u` plus
+    absolute `η` for `* /`. Proved for `Float` and `Float32`.
+  - **Tier 2**: `sqrt`; the exact operations above (together with `floorInt`, `cellIndex` and
+    `x - floor x`); correctly rounded literals (`OfScientific`) and `pi`. Also proved.
+  - Tiers 1 and 2 are the class `LawfulRoundingROps` (`NumLean/Interfaces/Rounding/ROps.lean`).
+    Its field `isRoundingModel : Rounding.IsRoundingModel toReal ROps.IsFinite ...`
+    (`NumLean/Mathlib/Rounding/Model.lean`) holds the standard-model laws, `toReal 0 = 0` and the
+    exactness of `0 + a`; the old names (`add_error_le`, `isFinite_add`, `zero_add_exact`, ...) are
+    theorems derived from it.
+    Complex scalars use `LawfulRoundingRCOps` (`NumLean/Interfaces/Rounding/RCOps.lean`); tensors use
+    `LawfulRoundingTensorRingOps` and `LawfulRoundingComplexTensorRingOps`
+    (`NumLean/Interfaces/Rounding/TensorRingOps.lean`,
+    `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean`).
+  - **Tier 3, the elementary functions** (`exp`, `log`, `sin`, `pow`, ...): `ElementaryFnAccuracy R`
+    (`NumLean/Interfaces/Rounding/Elem.lean`), with one `ulpBudget` per function. It is an
+    assumption and has no `Float` or `Float32` instance, because core calls opaque libm. Theorems
+    that use these functions take `[ElementaryFnAccuracy Float]` as a hypothesis. `ℝ` is an instance
+    with budget `0`.
+
+### What is covered
+
+**Classes and instances.**
+
+  - `LawfulRoundingROps`: `ℝ`, `Float`, `Float32` (`NumLean/Data/Scalars/Real/Rounding.lean`, `Float64/Rounding.lean`, `Float32/Rounding.lean`).
+  - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Real/Rounding.lean`, `Complex64/Rounding.lean`, `Complex32/Rounding.lean`, same directory).
+    Complex multiplication is given as bounds only (its real and imaginary parts are two roundings
+    each, and the exact formula would fix an evaluation). The norm form is
+    `LawfulRoundingRCOps.norm_mul_error_le` (`NumLean/Interfaces/Rounding/RCOpsNorm.lean`):
+    `‖(z * w)~ - z̃ * w̃‖ ≤ cmulRelErr R ‖z̃‖ ‖w̃‖ + cmulAbsErr R`.
+  - `ElementaryFnAccuracy ℝ` is the only tier-3 instance.
+  - Kernels, `LawfulRoundingTensorRingOps` (componentwise; instances `Buffer Float`, `Buffer Float32`,
+    exact at `Array ℝ`) and `LawfulRoundingComplexTensorRingOps` (norm form; instances
+    `Buffer Complex64`, `Buffer Complex32`, `Array ℂ`). The instances are in the
+    `TensorRounding.lean` modules next to them (`Real/`, `Float64/`, `Float32/`, `Complex64/`, `Complex32/`).
+  - The real kernel fields (`NumLean/Interfaces/Rounding/TensorRingOps.lean`), `N` the number of
+    summed terms, with the leading bound of each (the class docstrings have the full statements):
+      - `tensorSum`: `γ(N-1) Σ |xᵢ|`;
+      - `tensorDot`: `γ N Σ |xᵢ yᵢ| + loopUnderflow u η N` (at identity layouts over `Fin N`,
+        `tensorDot_id_error_le` and the exact `tensorDot_id_eq_sum`);
+      - `tensorScal` and `tensorMul`: `u |·| + η` per entry;
+      - `tensorAxpy` (and `tensorAxpySelf`): `γ 2 (|a xᵢ| + |yᵢ|) + (1 + u) η`;
+      - `tensorGer`: `γ 3 (|α xᵢ yⱼ| + |Aᵢⱼ|) + …η`;
+      - `tensorGemv` and `tensorGemm`: `γ(N+2) (|α| Σⱼ |Aᵢⱼ xⱼ| + |β yᵢ|) + gemvUnderflow u η N |α|`.
+    Each field names its constants with `let` and reads the entries with `Tensor.atLayout`. All of
+    them are proved once, for every storage, by `ArrayType.lawfulRoundingTensorRingOps` and
+    `ArrayType.lawfulRoundingComplexTensorRingOps`.
+  - The complex bounds are in norm form with `√2 γ` constants (a complex product errs by at most
+    `μ ‖·‖ ‖·‖ + κ` with `μ = cmulRelErr R`, `κ = cmulAbsErr R`; a dot product adds
+    `cdotAbsErr R N`). The exact constants are in the
+    docstrings of `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean` and in the plan note.
+
+**The norm.** `Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex`
+(`NumLean/Data/Tensor/Algebra/Rounding.lean`) bound `RNorm.rnorm x = √(x·x)` against the exact
+Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and `γ = gamma u N`,
+`|toReal (rnorm x) - ‖toRn x‖| ≤ ((1 + u)(1 + 2γ) - 1) ‖toRn x‖ + (1 + u) √D + η`,
+`D = 2 (1 + gamma u (N-1)) N η`; the complex form is against `‖toCn x‖`. Both end in
+`LawfulRoundingROps.toReal_sqrt_sub_sqrt_le`.
+
+**Derived results.**
+
+  - Matrix forms against Mathlib's `*ᵥ`, `*` and `dotProduct`, on `toRealVec`/`toRealMatrix`
+    (`NumLean/Data/Tensor/Algebra/MatrixRounding.lean`): `Tensor.matVecMul_error_le` (entrywise
+    `γ(N+2) (|A| |x|)ᵢ + …η`), `Tensor.matVecMul_sup_error_le`, `Tensor.matVecMul_euclidean_error_le`,
+    `Tensor.matMul_error_le`, `Tensor.matMul_sup_error_le`, `Tensor.matMul_frobenius_error_le`,
+    `Tensor.dot_error_le`; the hypotheses are `ROps.IsFinite` and `Rounding.GammaValid`; and the
+    backward forms `Tensor.dot_backward` (`fl(x·y) = (x + Δx)·y + e`,
+    `|Δxᵢ| ≤ γ N |xᵢ|`) and `Tensor.matVecMul_backward` (`fl(A x) = (A + ΔA) x + e`).
+  - `logSumExp` and `softmax` are example algorithms, not operations
+    (`NumLean/Rounding/LogSumExp.lean`, namespace `NumLean.Rounding`). They are max-shifted, with
+    `Tensor.maxEntry` (`NumLean/Data/Tensor/MaxEntry.lean`). The naive versions `logSumExpNaive` and
+    `softmaxNaive` are there too. The bounds `logSumExp_error_le`, `softmax_error_le`,
+    `logSumExp_error_le_of_huge_spread`, `softmax_error_le_of_huge_spread`, `logSumExpNaive_error_le`
+    and `softmaxNaive_error_le` take `[ElementaryFnAccuracy R]` (tier 3).
+  - 1-D linear interpolation is `Rounding.linearInterp` (`NumLean/Rounding/LinearInterp.lean`): the
+    clamped `ROps.cellIndex`, the exact fractional part `s - floor s`, and
+    `linearInterp_error_le` (`γ 3 (M + L) + (1 + u) η`) and `linearInterp_error_le_of_perturb`
+    (the same against the interpolant at a nearby real, plus `L |s - σ|`, the cell flip).
+
+**The toolkit.** `NumLean/Mathlib/Rounding/` is pure `ℝ` and contains the rounding: `IsRoundingModel`,
+`gamma`, `SumTree` (with `leaves` and the orders `sequential` and `pairwise`), the approximation
+lemmas, `Loop` and `Kernels` (`dotLoop`, `loopUnderflow`, `gemvUnderflow`). The bridge
+`LawfulRoundingROps.isRoundingModel` lets a user's algorithm apply it. The analysis that needs no
+rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanSpace`, `Matrix` and
+`Complex` norm bounds from entrywise bounds), `SpecialFunctions/{Sqrt,ExpLog}.lean`,
+`Backward.lean` and `LinearInterp.lean` (`Real.linearInterp`, with `Fin.clamp` cells and
+`linearInterp_lipschitzOnWith`). The total reference functions that Mathlib lacks (`realAtan2`,
+`realCbrt`, `realRound`, `complexSqrt`) are in `Analysis/SpecialFunctions/Reference.lean` and
+`scientificValue` is in `NumLean/Mathlib/Data/Real/Scientific.lean`. The `Float.Model` proofs
+(correct rounding of the operations, floor, `OfScientific`, `sqrt`) are in
+`NumLean/Data/Scalars/IEEE/`, generic in the format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`,
+the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.underflowBound`.
+
+**Examples at `Float`**, one constants-filled test per kernel with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the
+others through the named constants: `Tests/Rounding.lean`,
+`Tests/TensorRounding.lean`, `Tests/MatrixRounding.lean`, `Tests/LogSumExp.lean`,
+`Tests/LinearInterp.lean`.
+
+**Not covered.**
+
+  - `TensorScatterAddOps`: accumulation into colliding indices is order-dependent, so it has no law.
+  - Complex division.
+  - FMA: core has no model of it. The bounds hold with or without it for the Lean bodies, but the C
+    kernels must not contract (above).
+  - Compensated (Kahan) summation.
+  - libm accuracy: tier 3 is assumed, not proved.
+  - `ROps.floorInt` is model code, about 2 µs per element, so it stays off hot paths;
+    `ROps.cellIndex` is the fast clamped index.
+
+### Trust
+
+  - The proofs are about Lean core's logical model of the floats, `Float.Model` (and `Float32.Model`).
+  - The compiled code calls the C operators. Lean already trusts them to agree with that model; this
+    library adds no assumption there.
+  - The tier-3 functions are assumptions, as above.
+  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round`, see
+    [`unsafe` views and trusted run-time code](#unsafe-views-and-trusted-run-time-code).
+  - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
+
+### Order independence and `-ffp-contract=off` (plan rule 5)
+
+Every summation bound holds for any summation tree: a tree with `n` leaves has depth at most `n - 1`,
+and the bound is `γ` of the depth. So the blocked and vectorized C kernels are covered as well as the
+Lean bodies, provided no FMA contraction happens. The C files are compiled with `-ffp-contract=off`.
+The flag stays in `lakefile.lean`, and the C files (`c/scalar_arrays.c`,
+`c/complex64_tensor_ops.c`) say so in a comment.
+
+### How to use a bound
+
+Each bound assumes that the computed result is finite (`ROps.IsFinite r`). Test it at run time
+(`ROps.IsFinite` is decided by `isFinite`, compiled to C `isfinite`) and pass the proof along. `safeAdd` is compiled in
+`Tests/Rounding.lean`, with the `#guard`s that check it:
+
+```lean
+def safeAdd (a b : Float) :
+    Option {r : Float // |toReal r - (toReal a + toReal b)| ≤
+      unitRoundoff Float * |toReal a + toReal b|} :=
+  if h : ROps.IsFinite (a + b) then
+    some ⟨a + b, LawfulRoundingROps.add_error_le h⟩
+  else none
+```
+
+Side conditions such as `(n + 2) u < 1` are closed by `norm_num` after rewriting `u` with
+`Float.unitRoundoff_eq_two_zpow` (or the `Float32` version).
+
+### What the bounds mean
+
+  - **Consistency in precision.** The constants depend only on the data and `n`. As `u, η → 0` the
+    computed result converges to the exact `ℝ` result, and the `ℝ` and `Array ℝ` instances
+    (`u = η = 0`) are that limit.
+  - **Worst case.** For sums `γ (n - 1) ≈ n u`, while typical (random-like) rounding errors grow like
+    `√n u`, so the bounds are about `√n` pessimistic.
+  - **Nothing is claimed when the result is not finite.**

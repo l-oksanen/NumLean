@@ -19,17 +19,14 @@ instance instInnerProd {K A B : Type _} [Inner K A] [Inner K B] [Add K] : Inner 
 theorem inner_prod_def {𝕜 A B : Type _} [RCLike 𝕜] [Inner 𝕜 A] [Inner 𝕜 B] (x y : A × B) :
     inner 𝕜 x y = inner 𝕜 x.1 y.1 + inner 𝕜 x.2 y.2 := rfl
 
-/-- If both components satisfy `requiv (rnorm a) ^ 2 = re ⟪a, a⟫`, so does the product, with the
+/-- If both components satisfy `toReal (rnorm a) ^ 2 = re ⟪a, a⟫`, so does the product, with the
 L2 `rnorm` of `instRNormProd`. -/
-theorem requiv_rnorm_prod_sq {𝕜 A B : Type _} [RCLike 𝕜] [RNorm A ℝ] [RNorm B ℝ]
-    [LawfulDataRNorm A] [LawfulDataRNorm B] [LawfulRNormOver ℝ A] [LawfulRNormOver ℝ B]
+theorem toReal_rnorm_prod_sq {𝕜 A B : Type _} [RCLike 𝕜] [RNorm A ℝ] [RNorm B ℝ]
     [Inner 𝕜 A] [Inner 𝕜 B]
-    (hA : ∀ a : A, LawfulDataRNorm.requiv (E := A) (RNorm.rnorm a) ^ 2 =
-      RCLike.re (inner 𝕜 a a))
-    (hB : ∀ b : B, LawfulDataRNorm.requiv (E := B) (RNorm.rnorm b) ^ 2 =
-      RCLike.re (inner 𝕜 b b))
+    (hA : ∀ a : A, toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner 𝕜 a a))
+    (hB : ∀ b : B, toReal (RNorm.rnorm b) ^ 2 = RCLike.re (inner 𝕜 b b))
     (x : A × B) :
-    LawfulDataRNorm.requiv (E := A × B) (RNorm.rnorm x) ^ 2 = RCLike.re (inner 𝕜 x x) := by
-  rw [requiv_rnorm_prod, Real.sq_sqrt (by positivity), hA, hB, inner_prod_def, map_add]
+    toReal (RNorm.rnorm x) ^ 2 = RCLike.re (inner 𝕜 x x) := by
+  rw [toReal_rnorm_prod, Real.sq_sqrt (by positivity), hA, hB, inner_prod_def, map_add]
 
 end NumLean

@@ -109,6 +109,31 @@ theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
           simp [e, zeroRangeEquivFlatFin]
         simp [hfin, equivZeroRange]
 
+section EntriesZeroRange
+
+open Classical
+
+/-- An entry of the enumeration `entries (0...ns)` as a bounded tuple. -/
+@[inline]
+def ofEntry {p : HTuple.Profile} {ns : HTuple Nat p}
+    (j : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)}) : FinHTuple ns :=
+  ⟨j.1, (HTuple.Range.mem_iff_le_lt.mp j.2).2⟩
+
+theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+    (ns : HTuple Nat p) (g : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
+    ((NumLean.entries ((0 : HTuple Nat p)...ns)).map g).sum =
+      ∑ i : Fin ns.numel,
+        let idx := (equivFin ns).symm i
+        g ⟨idx, val_mem_zero_shape idx⟩ := by
+  rw [← sum_zeroRange_eq_fin,
+    ← List.sum_toFinset _ (LawfulFold.entries_nodup.{0, 0, 0} ((0 : HTuple Nat p)...ns))]
+
+theorem length_entries_zeroRange {p : HTuple.Profile} (ns : HTuple Nat p) :
+    (NumLean.entries ((0 : HTuple Nat p)...ns)).length = ns.numel := by
+  have h := sum_map_entries_zeroRange ns (fun _ => (1 : ℕ))
+  simpa using h
+
+end EntriesZeroRange
 
 end FinHTuple
 

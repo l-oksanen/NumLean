@@ -14,6 +14,7 @@ public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
+public import Tests.ExactFloor
 public import Tests.Float32BufferEval
 public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures
@@ -36,8 +37,11 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
+public import Tests.LogSumExp
+public import Tests.LinearInterp
 public import Tests.Lookup
 public import Tests.MachinePrec
+public import Tests.MatrixRounding
 public import Tests.RankZeroKernels
 public import Tests.RankZeroTensor
 public import Tests.RealFunctions
@@ -48,6 +52,7 @@ public import Tests.ScalarArrays
 public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
+public import Tests.ToReal
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
 public import Tests.TensorReshape
@@ -55,6 +60,8 @@ public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
 public import Tests.VectorRangeIterators
 public import Tests.RealOnComplexEval
+public import Tests.Rounding
+public import Tests.TensorRounding
 public import Tests.VectorSpaceDiamonds
 public import Tests.Visualize
 

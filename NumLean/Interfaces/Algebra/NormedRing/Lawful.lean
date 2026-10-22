@@ -12,10 +12,6 @@ instance (priority := 50) instNormedRingOpsOfNormedCommRing {K : Type v}
   zsmul := inst.zsmul
   intCast := inst.intCast
 
-instance (priority := 50) instLawfulDataNormedRingOpsOfNormedCommRing {K : Type v}
-    [inst : NormedCommRing K] : LawfulDataNormedRingOps K where
-  requiv := ⟨fun x => x, fun x => x, fun _ => rfl, fun _ => rfl⟩
-
 instance (priority := 50) instLawfulNormedRingOpsOfNormedCommRing {K : Type v}
     [inst : NormedCommRing K] : LawfulNormedRingOps K where
   add_assoc := inst.add_assoc
@@ -54,8 +50,8 @@ namespace Bridge
 open Interfaces.Algebra
 
 scoped instance (priority := 30) instNormedCommRingOfOps {R K} [NormedRingOps R K]
-    [LawfulDataNormedRingOps K] [LawfulNormedRingOps K] : NormedCommRing K where
-  norm x := LawfulDataRNorm.requiv (E := K) (RNorm.rnorm x)
+    [ToReal R] [LawfulNormedRingOps K] : NormedCommRing K where
+  norm x := toReal (RNorm.rnorm x)
   toMetricSpace := metricSpaceOfRNorm LawfulNormedRingOps.rnorm_zero
     LawfulNormedRingOps.rnorm_neg LawfulNormedRingOps.rnorm_add_le
     LawfulNormedRingOps.eq_zero_of_rnorm_eq_zero

@@ -230,6 +230,8 @@ instance : RCOps Float32 Complex32 where
   cabs := Complex32.abs
   carg := Complex32.arg
 
+instance : ComplexPairOps Float32 Complex32 where
+
 example : RCOps Float32 Complex32 := inferInstance
 
 instance : Axpy Complex32 Complex32 where

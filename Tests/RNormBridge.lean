@@ -8,11 +8,11 @@ public import Tests.InstanceSearchBoundary
 /-!
 Defeq tests for the norm bridge (hierarchy cleanup A2).
 
-`LawfulDataRNorm` holds only `requiv : R ≃ ℝ`; the Mathlib norm and metric are *built* by the
-scoped bridges in `NumLean.Bridge` as `‖x‖ := requiv (rnorm x)` and
-`dist x y := requiv (rnorm (x - y))`. On `ℝ` the Mathlib→Ops instances use the literal
-`requiv := ⟨fun x => x, fun x => x, _, _⟩` (not `Equiv.refl ℝ`, which is not reducible), so the
-bridged structures are `ℝ`'s own instances already at instance transparency.
+`ToReal R` holds only `toReal : R → ℝ`; the Mathlib norm and metric are *built* by the
+scoped bridges in `NumLean.Bridge` as `‖x‖ := toReal (rnorm x)` and
+`dist x y := toReal (rnorm (x - y))`. On `ℝ` the instance is the literal `ToReal ℝ := ⟨fun x => x⟩`
+(not `id`, which is not reducible), so the bridged structures are `ℝ`'s own instances already at
+instance transparency.
 -/
 
 namespace NumLean.Tests.RNormBridge
@@ -39,7 +39,7 @@ example (x y : ℝ) :
     @dist ℝ (Bridge.instNormedAddCommGroupOfOps (R := ℝ)).toDist x y = dist x y := by
   with_reducible_and_instances rfl
 
-example (x : ℝ) : ‖x‖ = LawfulDataRNorm.requiv (E := ℝ) (RNorm.rnorm x) := by
+example (x : ℝ) : ‖x‖ = toReal (RNorm.rnorm (R := ℝ) x) := by
   with_reducible_and_instances rfl
 
 example :
@@ -72,11 +72,11 @@ example {K : Type} [RCLike K] (x : K) :
     @Norm.norm K (rclikeOfRCOps K).toNorm x = ‖x‖ := by
   with_reducible_and_instances rfl
 
-/-! ## The data layer alone carries no Mathlib norm or metric -/
+/-! ## The operations and `ToReal` alone carry no Mathlib norm or metric -/
 
 section DataOnly
 
-variable {R X : Type} [NormedAddGroupOps R X] [LawfulDataNormedAddGroupOps X]
+variable {R X : Type} [NormedAddGroupOps R X] [ToReal R]
 
 set_option synthInstance.maxHeartbeats 2000
 

@@ -25,7 +25,9 @@ What is covered and what is not:
   `Lean.collectAxioms` of an imported constant is a lookup of the list stored with its module.
 
 The check is guarded against passing vacuously: it asserts a lower bound on the number of checked
-constants and that a few known declarations were among them, and a negative test shows that the
+constants and that known declarations were among them (basic ext lemmas, the Phase 1 toolkit, and
+the Phase 3–5 results: the `Float` rounding instances, `floorToIntegral` exactness, the kernel,
+`rnorm`, matrix, backward, `logSumExp` and interpolation bounds), and a negative test shows that the
 per-constant check flags a postulate.
 -/
 
@@ -68,7 +70,19 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
   -- Guards against a vacuous pass.
   if names.size < 5000 then
     throwError "audit checked only {names.size} constants, expected thousands"
-  for n in [``NumLean.Buffer.ext, ``NumLean.ArrayType.ext, ``Float.ofBits_toBits] do
+  for n in [``NumLean.Buffer.ext, ``NumLean.ArrayType.ext, ``Float.ofBits_toBits,
+      ``NumLean.Rounding.SumTree.eval_error_le, ``NumLean.Rounding.gamma_add_le,
+      ``Float.Model.UnpackedFloat.toReal_add_error_le,
+      ``Float.Model.UnpackedFloat.toReal_ofScientific_error_le,
+      -- Phases 3–5: instances, kernel bounds, derived results.
+      ``NumLean.LawfulRoundingROps.isRoundingModel, ``NumLean.instLawfulRoundingROpsFloat,
+      ``NumLean.instLawfulRoundingTensorRingOpsBufferFloat,
+      ``NumLean.instLawfulRoundingComplexTensorRingOpsBufferComplex64Float,
+      ``Float.Model.UnpackedFloat.toReal_floorToIntegral,
+      ``NumLean.ArrayType.lawfulRoundingTensorRingOps, ``NumLean.Tensor.rnorm_error_le,
+      ``NumLean.Tensor.matVecMul_error_le, ``NumLean.Tensor.dot_backward,
+      ``NumLean.Rounding.logSumExp_error_le_of_huge_spread,
+      ``NumLean.Rounding.linearInterp_error_le] do
     unless names.contains n do
       throwError "audit did not check `{n}`"
 
