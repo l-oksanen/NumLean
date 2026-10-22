@@ -45,6 +45,9 @@ Workflow-step-build: changed
 public name and its replacement; bench numbers recorded here. Stop after this phase for the owner's
 review.
 
+Detail settled in s2: `Bytes.reserve` is an `@[extern c inline]` in `NumLean/Data/ByteRepr/Native.lean`
+(next to `Bytes.pushZeros`), not a function in `c/`; no `Tensor`/`NDArray` `reserve`.
+
 ### Phase 1 bench: Bucket/Ragged/Lookup
 
 `Benchmarks/BucketBenchmark.lean` (`lake build bucketBenchmark`), the code as it is on `USizeArray`

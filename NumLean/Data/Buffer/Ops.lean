@@ -213,6 +213,16 @@ theorem push_ofByteArray (bs : ByteArray) (x : K) :
     (ofByteArray bs : Buffer K).push x = ofByteArray (pushBytes bs x) :=
   rfl
 
+/-- Room for at least `m` elements, the elements unchanged. In place when the buffer is exclusive
+and has the capacity, otherwise one allocation and a `memcpy`. -/
+@[inline] def reserve (xs : Buffer K) (m : Nat) : Buffer K :=
+  Quot.lift (fun bs => ofByteArray (Bytes.reserve bs (m * n)))
+    (fun _ _ hab => Quot.sound hab) xs
+
+@[simp] theorem reserve_eq (xs : Buffer K) (m : Nat) : xs.reserve m = xs := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  rfl
+
 /-- The first `bs.size / n - 1` elements of `bs`. -/
 @[inline] def popBytes (n : Nat) (bs : ByteArray) : ByteArray :=
   Bytes.shrink bs ((bs.size / n - 1) * n)
@@ -336,6 +346,9 @@ theorem toArray_push (xs : Buffer K) (x : K) : (xs.push x).toArray = xs.toArray.
     · exact get_push_lt _ _ _ _
     · have : i = xs.size := by simp at h₁; omega
       subst this; simp
+
+theorem toArray_reserve (xs : Buffer K) (m : Nat) : (xs.reserve m).toArray = xs.toArray := by
+  rw [reserve_eq]
 
 @[simp] theorem size_pop (xs : Buffer K) : xs.pop.size = xs.size - 1 := by
   induction xs using Buffer.ind with | _ bs => ?_

@@ -59,6 +59,13 @@ example (xs ys : Ks) (i : Nat) (hi : i < size xs) (h : i < size (append xs ys)) 
 example (xs : Ks) (i j : Nat) (hi : i < size xs) (hj : j < size xs)
     (hk : i < size (swap xs i j hi hj)) : get (swap xs i j hi hj) i hk = get xs j hj := by simp
 
+example (xs : Ks) (m : Nat) : size (reserve xs m) = size xs := by simp
+
+example (xs : Ks) (m : Nat) : toArray (reserve xs m) = toArray xs := toArray_reserve xs m
+
+example (xs : Ks) (m i : Nat) (h : i < size (reserve xs m)) :
+    get (reserve xs m) i h = get xs i (by simpa using h) := by simp
+
 end Generic
 
 section Array
@@ -150,6 +157,41 @@ where
   let xs : Buffer Float := ArrayType.ofFn 3 fun i => i.val.toFloat
   let ys := if h : (1 : USize).toNat < ArrayType.size xs then ArrayType.uset xs 1 9 h else xs
   ArrayType.toArray xs == #[0, 1, 2] && ArrayType.toArray ys == #[0, 9, 2]
+
+/-- `reserve`, then pushes: the elements are those pushed, whatever the capacity asked for. -/
+def pushAfterReserve {Ks K : Type} [ArrayType Ks K] (a : Array K) (x y : K) (m : Nat) :
+    Array K :=
+  let xs : Ks := ArrayType.reserve (ArrayType.ofArray a) m
+  toArray (ArrayType.push (ArrayType.push xs x) y)
+
+#guard pushAfterReserve (Ks := Array Nat) #[1, 2, 3] 4 5 0 == #[1, 2, 3, 4, 5]
+#guard pushAfterReserve (Ks := Array Nat) #[1, 2, 3] 4 5 100 == #[1, 2, 3, 4, 5]
+#guard pushAfterReserve (Ks := Buffer UInt64) #[1, 2, 3] 4 5 0 == #[1, 2, 3, 4, 5]
+#guard pushAfterReserve (Ks := Buffer UInt64) #[1, 2, 3] 4 5 1000 == #[1, 2, 3, 4, 5]
+
+/-- Reserving a shared array leaves the original unchanged (the copy path), reserving an exclusive
+one keeps its elements (the in-place and the growing path). -/
+def reserveShared {Ks K : Type} [ArrayType Ks K] (a : Array K) (x : K) (m : Nat) :
+    Array K × Array K :=
+  let xs : Ks := ArrayType.ofArray a
+  let ys := ArrayType.push (ArrayType.reserve xs m) x
+  (toArray xs, toArray ys)
+
+#guard reserveShared (Ks := Array Nat) #[1, 2, 3] 9 50 == (#[1, 2, 3], #[1, 2, 3, 9])
+#guard reserveShared (Ks := Buffer UInt64) #[1, 2, 3] 9 50 == (#[1, 2, 3], #[1, 2, 3, 9])
+#guard reserveShared (Ks := Buffer UInt64) #[1, 2, 3] 9 0 == (#[1, 2, 3], #[1, 2, 3, 9])
+#guard reserveShared (Ks := Buffer Float) #[1.5, 2.5] 9 50 == (#[1.5, 2.5], #[1.5, 2.5, 9])
+
+/-- Reserve for `m` elements, then push `m` of them: the elements are those pushed. -/
+def reserveThenFill (m : Nat) : Array UInt64 :=
+  let xs : Buffer UInt64 := ArrayType.reserve (ArrayType.emptyWithCapacity 0) m
+  toArray (Id.run do
+    let mut xs := xs
+    for i in [0:m] do
+      xs := ArrayType.push xs i.toUInt64
+    return xs)
+
+#guard reserveThenFill 1000 == Array.ofFn (n := 1000) fun i => i.val.toUInt64
 
 end Buffer
 

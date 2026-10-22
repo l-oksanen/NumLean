@@ -264,4 +264,23 @@ example (m w : Nat) (f : Fin m → Nat) (g : Nat → Fin w → Float) :
     (Buffer.ofFnBlocks m w f g).toArray = Array.ofFn (ArrayType.flatten f g) :=
   Buffer.toArray_ofFnBlocks m w f g
 
+-- `Buffer.reserve`: the elements are unchanged, the original of a shared buffer too
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).reserve 100) == [1, 2, 3]
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).reserve 0) == [1, 2, 3]
+#guard toL ((Buffer.ofArray #[(1.5 : Float), 2.5]).reserve 7) == [1.5, 2.5]
+#guard toL ((Buffer.ofArray #[((1 : Float), (2 : Int8))]).reserve 7) == [(1, 2)]
+#guard ((Buffer.emptyWithCapacity 0 : Buffer UInt64).reserve 10).size == 0
+def sharedReserve : Bool :=
+  let xs : Buffer UInt64 := Buffer.ofArray #[1, 2, 3]
+  let ys := (xs.reserve 100).push 4
+  toL xs == [1, 2, 3] && toL ys == [1, 2, 3, 4]
+#guard sharedReserve
+def reservedPushes : Bool :=
+  let xs : Buffer UInt64 := (Buffer.ofArray #[1, 2, 3]).reserve 10
+  toL ((xs.push 4).push 5) == [1, 2, 3, 4, 5]
+#guard reservedPushes
+example (xs : Buffer Float) (m : Nat) : xs.reserve m = xs := Buffer.reserve_eq xs m
+example (xs : Buffer Float) (m : Nat) : (xs.reserve m).toArray = xs.toArray :=
+  Buffer.toArray_reserve xs m
+
 end NumLean.Tests.Buffer

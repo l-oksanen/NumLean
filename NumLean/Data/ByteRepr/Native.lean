@@ -72,6 +72,14 @@ so repeated calls are amortised `O(k)`. -/
 def pushZeros (bs : ByteArray) (k : @& Nat) : ByteArray :=
   bs ++ zeros k
 
+/-- `bs` with room for at least `k` bytes; the bytes are unchanged. At run time `bs` itself when it
+is exclusive and its capacity is at least `k`; otherwise the bytes are copied into an array of
+capacity `max k bs.size` (core has `emptyWithCapacity` but no `reserve` of an existing array). -/
+@[extern c inline "({ if (!lean_is_scalar(#2)) lean_internal_panic_out_of_memory(); lean_object* b_ = (#1); size_t k_ = lean_unbox(#2); size_t s_ = lean_sarray_size(b_); if (!lean_is_exclusive(b_) || lean_sarray_capacity(b_) < k_) { lean_object* r_ = lean_alloc_sarray(1, s_, k_ > s_ ? k_ : s_); __builtin_memcpy(lean_sarray_cptr(r_), lean_sarray_cptr(b_), s_); lean_dec_ref(b_); b_ = r_; } b_; })"]
+def reserve (bs : ByteArray) (k : @& Nat) : ByteArray := bs
+
+theorem reserve_eq (bs : ByteArray) (k : Nat) : reserve bs k = bs := rfl
+
 /-! ### Uninitialised allocation
 
 These have no logical model (their bytes are indeterminate), so they are `unsafe` and used only in

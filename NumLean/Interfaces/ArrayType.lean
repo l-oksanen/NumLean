@@ -18,8 +18,8 @@ Instances: `Array K` (the specification storage, used at `ℝ` and `ℂ`) here, 
 `ByteRepr K` in `NumLean.Data.Buffer`.
 
 The operations are the ones that have a fast `USize`/in-place implementation in `Buffer`: `get`,
-`uget`, `set`, `uset`, `push`, `pop`, `append`, `swap`, `replicate`, `emptyWithCapacity`, `ofFn`
-and the blockwise `ofFnBlocks`. `uset`, `set` and the other updates are in place when the storage
+`uget`, `set`, `uset`, `push`, `pop`, `append`, `swap`, `replicate`, `emptyWithCapacity`, `reserve`,
+`ofFn` and the blockwise `ofFnBlocks`. `uset`, `set` and the other updates are in place when the storage
 is exclusive.
 -/
 
@@ -125,6 +125,12 @@ class ArrayType (Ks : Type u) (K : outParam (Type w)) where
   emptyWithCapacity (c : Nat) : Ks
   toArray_emptyWithCapacity (c : Nat) : toArray (emptyWithCapacity c) = #[]
 
+  /-- Room for at least `m` elements afterwards, the elements unchanged: in place when `xs` is
+  exclusive and its capacity already suffices. Storages without a notion of capacity keep the
+  default, the identity. -/
+  reserve (xs : Ks) (m : Nat) : Ks := xs
+  toArray_reserve (xs : Ks) (m : Nat) : toArray (reserve xs m) = toArray xs := by intros; rfl
+
   /-- Build from a function, without writing anything else first. -/
   ofFn (m : Nat) (f : Fin m → K) : Ks
   toArray_ofFn (m : Nat) (f : Fin m → K) : toArray (ofFn m f) = Array.ofFn f
@@ -145,7 +151,7 @@ class ArrayType (Ks : Type u) (K : outParam (Type w)) where
 attribute [simp] ArrayType.toArray_ofArray ArrayType.ofArray_toArray ArrayType.uget_eq
   ArrayType.uset_eq ArrayType.toArray_set ArrayType.toArray_push ArrayType.toArray_pop
   ArrayType.toArray_append ArrayType.toArray_swap ArrayType.toArray_replicate
-  ArrayType.toArray_emptyWithCapacity ArrayType.toArray_ofFn
+  ArrayType.toArray_emptyWithCapacity ArrayType.toArray_ofFn ArrayType.toArray_reserve
 
 namespace ArrayType
 
@@ -217,6 +223,9 @@ theorem get_eq_getElem (xs : Ks) (i : Nat) (h : i < size xs) :
 @[simp] theorem size_emptyWithCapacity (c : Nat) : size (emptyWithCapacity (Ks := Ks) c) = 0 := by
   rw [size_eq, toArray_emptyWithCapacity]; rfl
 
+@[simp] theorem size_reserve (xs : Ks) (m : Nat) : size (reserve xs m) = size xs := by
+  rw [size_eq, toArray_reserve, size_eq]
+
 @[simp] theorem size_ofFn (m : Nat) (f : Fin m → K) : size (ofFn (Ks := Ks) m f) = m := by
   rw [size_eq, toArray_ofFn]; simp
 
@@ -227,6 +236,13 @@ theorem get_eq_getElem (xs : Ks) (i : Nat) (h : i < size xs) :
 /-! ### Extensionality -/
 
 theorem ext_toArray {xs ys : Ks} (h : toArray xs = toArray ys) : xs = ys := toArray_injective h
+
+@[simp] theorem reserve_eq_self (xs : Ks) (m : Nat) : reserve xs m = xs :=
+  ext_toArray (toArray_reserve xs m)
+
+@[simp] theorem get_reserve (xs : Ks) (m i : Nat) (h : i < size (reserve xs m)) :
+    get (reserve xs m) i h = get xs i (by simpa using h) := by
+  simp
 
 /-- Storages with the same size and the same elements are equal. -/
 @[ext (iff := false)] theorem ext {xs ys : Ks} (hs : size xs = size ys)
