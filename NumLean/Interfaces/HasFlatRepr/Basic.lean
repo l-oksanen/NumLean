@@ -242,6 +242,24 @@ theorem get_push_lt (ks : Ks) (off : Nat) (x : X) (hoff : off + nX ≤ ArrayType
     grind
   rw [array_get_push_lt (ks := ks) (x := x) (i := off + i) hlt]
 
+theorem get_append_left (ks ls : Ks) (off : Nat) (hoff : off + nX ≤ ArrayType.size ks) :
+    get (X := X) (ArrayType.append ks ls) off (by rw [ArrayType.size_append]; grind) =
+      get (X := X) ks off hoff := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro i hi
+  rw [getComp_get_eq_array_get, getComp_get_eq_array_get]
+  exact ArrayType.get_append_left ks ls (by grind) _
+
+theorem get_append_right (ks ls : Ks) (off : Nat) (hoff : ArrayType.size ks ≤ off)
+    (hoff' : off + nX ≤ ArrayType.size ks + ArrayType.size ls) :
+    get (X := X) (ArrayType.append ks ls) off (by rw [ArrayType.size_append]; exact hoff') =
+      get (X := X) ls (off - ArrayType.size ks) (by grind) := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro i hi
+  rw [getComp_get_eq_array_get, getComp_get_eq_array_get]
+  rw [ArrayType.get_append_right ks ls (by grind) _]
+  exact ArrayType.get_congr _ (by grind) _ _
+
 @[simp]
 theorem get_replicate_eq (n : Nat) (x : X) (i : Nat) (hi : i < n) :
     get (X := X) (replicate (Ks := Ks) n x) (i * nX)

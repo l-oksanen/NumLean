@@ -2,6 +2,10 @@ module
 
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Scalars.Real
+public import NumLean.Data.Scalars.Float64
+public import NumLean.Data.Tensor.Append
+public meta import NumLean.Data.Scalars.Float64
+public meta import NumLean.Data.Tensor.Append
 
 @[expose] public section
 
@@ -113,5 +117,39 @@ example : empty.toNDArray.withTensor h(0) (fun xs => xs.size) = some 0 := by
   unfold Tensor.NDArray.withTensor
   rw [Tensor.toTensor?_toNDArray]
   rfl
+
+/-! ### Growing a tensor: `push`, `append`, `appendRows` at `Float` -/
+
+def v3 : Tensor Float (Fin 3) := Tensor.ofFn fun i => i.val.toFloat + 1.0
+
+def v2 : Tensor Float (Fin 2) := Tensor.ofFn fun i => 10.0 * (i.val.toFloat + 1.0)
+
+-- The vector `[1, 2, 3]` with `7` pushed.
+#guard
+  let ys := v3.push 7.0
+  ArrayType.size ys.data == 4 && ys[(0 : Fin 4)] == 1.0 && ys[(1 : Fin 4)] == 2.0
+    && ys[(2 : Fin 4)] == 3.0 && ys[(3 : Fin 4)] == 7.0
+
+-- Pushing onto the empty vector.
+#guard
+  let ys := (Tensor.ofFn (X := Float) (I := Fin 0) fun i => i.elim0).push 5.0
+  ArrayType.size ys.data == 1 && ys[(0 : Fin 1)] == 5.0
+
+-- `[1, 2, 3]` followed by `[10, 20]`.
+#guard
+  let ys := v3.append v2
+  ArrayType.size ys.data == 5 && ys[(0 : Fin 5)] == 1.0 && ys[(2 : Fin 5)] == 3.0
+    && ys[(3 : Fin 5)] == 10.0 && ys[(4 : Fin 5)] == 20.0
+
+def m22 : Tensor Float (Fin 2 × Fin 2) := Tensor.ofFn fun (i, j) => 2.0 * i.val.toFloat + j.val.toFloat
+
+def m12 : Tensor Float (Fin 1 × Fin 2) := Tensor.ofFn fun (_, j) => 100.0 + j.val.toFloat
+
+-- A `2×2` matrix with a `1×2` row below it.
+#guard
+  let a := m22.appendRows m12
+  ArrayType.size a.data == 6 && (List.finRange 2).all fun i => (List.finRange 2).all fun j =>
+    a[(i.castAdd 1, j)] == m22[(i, j)] && a[((0 : Fin 1).natAdd 2, j)] == m12[((0 : Fin 1), j)]
+  && a[((2 : Fin 3), (1 : Fin 2))] == 101.0
 
 end Tests.NDArray

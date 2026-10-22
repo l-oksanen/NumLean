@@ -120,6 +120,7 @@ public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.MatrixRounding
 public import NumLean.Data.Tensor.Algebra.Rounding
 public import NumLean.Data.Tensor.Algebra.VMul
+public import NumLean.Data.Tensor.Append
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Bucket
 public import NumLean.Data.Tensor.FinIndex
