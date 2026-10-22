@@ -122,7 +122,7 @@ theorem toReal_normalize_zero (M : ℤ) (zs : Sign) (hb : M.natAbs.log2 + 1 ≤ 
   rw [toReal_normalize_of_natAbs_lt M 0 zs (le_of_lt (Format.minExponent_neg spec)) hlt]; simp
 
 theorem isFinite_normalize (M e : ℤ) (zs : Sign) :
-    (UnpackedFloat.normalize spec M e zs).isFinite = true := by
+    (UnpackedFloat.normalize spec M e zs).IsFinite := by
   unfold UnpackedFloat.normalize
   split
   · exact isFinite_round _ _ _
@@ -159,7 +159,7 @@ finite float with that value, which `pack` and `unpack` preserve if the exponent
 theorem normalize_zero_facts (M : ℤ) (zs : Sign)
     (hM : |(M : ℝ)| ≤ ((2 ^ (spec.mantissaBits - 1) : ℕ) : ℝ)) :
     IsCanonical spec (UnpackedFloat.normalize spec M 0 zs) ∧
-    (UnpackedFloat.normalize spec M 0 zs).isFinite = true ∧
+    (UnpackedFloat.normalize spec M 0 zs).IsFinite ∧
     toReal (UnpackedFloat.normalize spec M 0 zs) = M ∧
     (FitsExponentRange spec 0 →
       unpack spec (pack spec (UnpackedFloat.normalize spec M 0 zs)) =
@@ -182,8 +182,8 @@ theorem normalize_zero_facts (M : ℤ) (zs : Sign)
   have hfin := isFinite_normalize (spec := spec) M 0 zs
   generalize hr : UnpackedFloat.normalize spec M 0 zs = r at hcan hval hfin
   cases r with
-  | infinity => simp [isFinite] at hfin
-  | notANumber => simp [isFinite] at hfin
+  | infinity => simp [IsFinite, isFinite] at hfin
+  | notANumber => simp [IsFinite, isFinite] at hfin
   | zero => exact unpack_pack_zero _
   | finite s' m' t hm' =>
     have he : t ≤ 0 := by
@@ -300,12 +300,12 @@ private theorem viaInt_isCanonical {f G} (h : IntSpec f G) (x : UnpackedFloat)
   | _ => exact trivial
 
 private theorem isFinite_viaInt {f G} (_h : IntSpec f G) (x : UnpackedFloat)
-    (hx : IsCanonical spec x) : (viaInt spec f x).isFinite = x.isFinite := by
+    (hx : IsCanonical spec x) : (viaInt spec f x).IsFinite ↔ x.IsFinite := by
   cases x with
   | finite s m e hm =>
     by_cases he : 0 ≤ e
     · rw [viaInt_of_nonneg he]
-    · rw [viaInt_of_neg he]; exact isFinite_normalize _ _ _
+    · rw [viaInt_of_neg he]; exact iff_of_true (isFinite_normalize _ _ _) rfl
   | _ => rfl
 
 private theorem toReal_viaInt {f G} (h : IntSpec f G) (x : UnpackedFloat)
@@ -344,7 +344,7 @@ theorem floorToIntegral_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x
   rw [floorToIntegral_eq_viaInt]; exact viaInt_isCanonical intSpec_floor x hx
 
 theorem isFinite_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x) :
-    (floorToIntegral spec x).isFinite = x.isFinite := by
+    (floorToIntegral spec x).IsFinite ↔ x.IsFinite := by
   rw [floorToIntegral_eq_viaInt]; exact isFinite_viaInt intSpec_floor x hx
 
 theorem toReal_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x) :
@@ -361,7 +361,7 @@ theorem ceilToIntegral_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x)
   rw [ceilToIntegral_eq_viaInt]; exact viaInt_isCanonical intSpec_ceil x hx
 
 theorem isFinite_ceilToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x) :
-    (ceilToIntegral spec x).isFinite = x.isFinite := by
+    (ceilToIntegral spec x).IsFinite ↔ x.IsFinite := by
   rw [ceilToIntegral_eq_viaInt]; exact isFinite_viaInt intSpec_ceil x hx
 
 theorem toReal_ceilToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x) :
@@ -378,7 +378,7 @@ theorem roundToIntegral_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x
   rw [roundToIntegral_eq_viaInt]; exact viaInt_isCanonical intSpec_round x hx
 
 theorem isFinite_roundToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x) :
-    (roundToIntegral spec x).isFinite = x.isFinite := by
+    (roundToIntegral spec x).IsFinite ↔ x.IsFinite := by
   rw [roundToIntegral_eq_viaInt]; exact isFinite_viaInt intSpec_round x hx
 
 theorem toReal_roundToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x) :
@@ -418,26 +418,26 @@ private theorem neg_mantissaBits_lt_of_one_le_abs {s : Sign} {m : ℕ} {e : ℤ}
   linarith
 
 theorem toReal_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x)
-    (hf : x.isFinite = true) (h0 : 0 ≤ toReal x) :
+    (hf : x.IsFinite) (h0 : 0 ≤ toReal x) :
     toReal (sub spec x (floorToIntegral spec x)) = toReal x - ⌊toReal x⌋ := by
   have hrc := floorToIntegral_isCanonical x hx
-  have hrf : (floorToIntegral spec x).isFinite = true := (isFinite_floorToIntegral x hx).trans hf
+  have hrf : (floorToIntegral spec x).IsFinite := (isFinite_floorToIntegral x hx).2 hf
   have hrv := toReal_floorToIntegral x hx
   generalize floorToIntegral spec x = r at hrc hrf hrv ⊢
   cases x with
-  | infinity => simp [isFinite] at hf
-  | notANumber => simp [isFinite] at hf
+  | infinity => simp [IsFinite, isFinite] at hf
+  | notANumber => simp [IsFinite, isFinite] at hf
   | zero s =>
     cases r with
-    | infinity => simp [isFinite] at hrf
-    | notANumber => simp [isFinite] at hrf
+    | infinity => simp [IsFinite, isFinite] at hrf
+    | notANumber => simp [IsFinite, isFinite] at hrf
     | zero s' => simp only [UnpackedFloat.sub]; split <;> simp [toReal]
     | finite s' m' e' hm' =>
       simp only [UnpackedFloat.sub]; rw [← hrv]; simp [toReal, Sign.toReal_neg]
   | finite s m e hm =>
     cases r with
-    | infinity => simp [isFinite] at hrf
-    | notANumber => simp [isFinite] at hrf
+    | infinity => simp [IsFinite, isFinite] at hrf
+    | notANumber => simp [IsFinite, isFinite] at hrf
     | zero s' => simp only [UnpackedFloat.sub]; rw [← hrv]; simp [toReal]
     | finite s' m' e' hm' =>
       rw [toReal_sub_finite_of_abs_lt hx hrc, hrv]
@@ -463,29 +463,29 @@ theorem toReal_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x)
 
 /-- `x - floorToIntegral x` is finite for finite `x`. -/
 theorem isFinite_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x)
-    (hf : x.isFinite = true) : (sub spec x (floorToIntegral spec x)).isFinite = true := by
-  have hrf : (floorToIntegral spec x).isFinite = true := (isFinite_floorToIntegral x hx).trans hf
+    (hf : x.IsFinite) : (sub spec x (floorToIntegral spec x)).IsFinite := by
+  have hrf : (floorToIntegral spec x).IsFinite := (isFinite_floorToIntegral x hx).2 hf
   generalize floorToIntegral spec x = r at hrf ⊢
   cases x with
-  | infinity => simp [isFinite] at hf
-  | notANumber => simp [isFinite] at hf
+  | infinity => simp [IsFinite, isFinite] at hf
+  | notANumber => simp [IsFinite, isFinite] at hf
   | zero s =>
     cases r with
-    | infinity => simp [isFinite] at hrf
-    | notANumber => simp [isFinite] at hrf
+    | infinity => simp [IsFinite, isFinite] at hrf
+    | notANumber => simp [IsFinite, isFinite] at hrf
     | zero s' => simp only [UnpackedFloat.sub]; split <;> rfl
     | finite s' m' e' hm' => rfl
   | finite s m e hm =>
     cases r with
-    | infinity => simp [isFinite] at hrf
-    | notANumber => simp [isFinite] at hrf
+    | infinity => simp [IsFinite, isFinite] at hrf
+    | notANumber => simp [IsFinite, isFinite] at hrf
     | zero s' => rfl
     | finite s' m' e' hm' => exact isFinite_normalize _ _ _
 
 /-- `x - ⌊x⌋` does not overflow on `pack`, for `x ≥ 0`: it is below `1`, so its exponent is
 non-positive. -/
 theorem unpack_pack_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical spec x)
-    (hf : x.isFinite = true) (h0 : 0 ≤ toReal x) (hfit : FitsExponentRange spec 0) :
+    (hf : x.IsFinite) (h0 : 0 ≤ toReal x) (hfit : FitsExponentRange spec 0) :
     unpack spec (pack spec (sub spec x (floorToIntegral spec x))) =
       sub spec x (floorToIntegral spec x) := by
   have hrc := sub_isCanonical x _ hx (floorToIntegral_isCanonical x hx)
@@ -496,8 +496,8 @@ theorem unpack_pack_sub_floorToIntegral (x : UnpackedFloat) (hx : IsCanonical sp
   generalize sub spec x (floorToIntegral spec x) = r at hrc hrf hv
   rw [← hv] at hlo hhi
   cases r with
-  | infinity => simp [isFinite] at hrf
-  | notANumber => simp [isFinite] at hrf
+  | infinity => simp [IsFinite, isFinite] at hrf
+  | notANumber => simp [IsFinite, isFinite] at hrf
   | zero s => exact unpack_pack_zero s
   | finite s m e hm =>
     apply unpack_pack_finite_of_fitsExponentRange hrc

@@ -86,6 +86,7 @@ public import NumLean.Data.Scalars.Float64.RealModel
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Scalars.IEEE
+public import NumLean.Data.Scalars.IEEE.Basic
 public import NumLean.Data.Scalars.IEEE.Compare
 public import NumLean.Data.Scalars.IEEE.Floor
 public import NumLean.Data.Scalars.IEEE.Mantissa

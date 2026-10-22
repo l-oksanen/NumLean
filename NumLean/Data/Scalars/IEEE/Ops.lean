@@ -214,7 +214,7 @@ private theorem shift_val (m : ℕ) (e t : ℤ) (h : t ≤ e) :
 
 private theorem add_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.add spec x y) ∧
-    ((UnpackedFloat.add spec x y).isFinite = true → x.isFinite = true ∧ y.isFinite = true ∧
+    ((UnpackedFloat.add spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
       |toReal (UnpackedFloat.add spec x y) - (toReal x + toReal y)|
         ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x + toReal y|) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.add]
@@ -230,7 +230,7 @@ private theorem add_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
         s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1) (min e₁ e₂) .positive hmin
     rw [hM] at this
     exact ⟨this.1, fun _ => ⟨rfl, rfl, this.2⟩⟩
-  all_goals (try split) <;> simp [isFinite, IsCanonical, toReal]
+  all_goals (try split) <;> simp [IsFinite, isFinite, IsCanonical, toReal]
   all_goals first | exact ⟨hx, by positivity⟩ | exact ⟨hy, by positivity⟩
 
 theorem add_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
@@ -239,13 +239,13 @@ theorem add_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
 
 /-- A finite result has finite operands. -/
 theorem isFinite_of_isFinite_add (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) (h : (UnpackedFloat.add spec x y).isFinite = true) :
-    x.isFinite = true ∧ y.isFinite = true :=
+    (hy : IsCanonical spec y) (h : (UnpackedFloat.add spec x y).IsFinite) :
+    x.IsFinite ∧ y.IsFinite :=
   let h := (add_spec x y hx hy).2 h
   ⟨h.1, h.2.1⟩
 
 theorem toReal_add_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) (h : (UnpackedFloat.add spec x y).isFinite = true) :
+    (hy : IsCanonical spec y) (h : (UnpackedFloat.add spec x y).IsFinite) :
     |toReal (UnpackedFloat.add spec x y) - (toReal x + toReal y)|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x + toReal y| :=
   ((add_spec x y hx hy).2 h).2.2
@@ -272,7 +272,7 @@ theorem toReal_add_finite_of_abs_lt {s₁ : Sign} {m₁ : ℕ} {e₁ : ℤ} {hm�
 
 private theorem sub_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.sub spec x y) ∧
-    ((UnpackedFloat.sub spec x y).isFinite = true → x.isFinite = true ∧ y.isFinite = true ∧
+    ((UnpackedFloat.sub spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
       |toReal (UnpackedFloat.sub spec x y) - (toReal x - toReal y)|
         ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x - toReal y|) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.sub]
@@ -288,7 +288,7 @@ private theorem sub_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
         s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1) (min e₁ e₂) .positive hmin
     rw [hM] at this
     exact ⟨this.1, fun _ => ⟨rfl, rfl, this.2⟩⟩
-  all_goals (try split) <;> simp [isFinite, IsCanonical, toReal]
+  all_goals (try split) <;> simp [IsFinite, isFinite, IsCanonical, toReal]
   all_goals first | exact ⟨hx, by positivity⟩ | exact ⟨hy, by positivity⟩
 
 theorem sub_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
@@ -297,13 +297,13 @@ theorem sub_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
 
 /-- A finite result has finite operands. -/
 theorem isFinite_of_isFinite_sub (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).isFinite = true) :
-    x.isFinite = true ∧ y.isFinite = true :=
+    (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).IsFinite) :
+    x.IsFinite ∧ y.IsFinite :=
   let h := (sub_spec x y hx hy).2 h
   ⟨h.1, h.2.1⟩
 
 theorem toReal_sub_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).isFinite = true) :
+    (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).IsFinite) :
     |toReal (UnpackedFloat.sub spec x y) - (toReal x - toReal y)|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x - toReal y| :=
   ((sub_spec x y hx hy).2 h).2.2
@@ -329,7 +329,7 @@ theorem toReal_sub_finite_of_abs_lt {s₁ : Sign} {m₁ : ℕ} {e₁ : ℤ} {hm�
 
 private theorem mul_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.mul spec x y) ∧
-    ((UnpackedFloat.mul spec x y).isFinite = true → x.isFinite = true ∧ y.isFinite = true ∧
+    ((UnpackedFloat.mul spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
       |toReal (UnpackedFloat.mul spec x y) - toReal x * toReal y|
         ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x * toReal y|
           + (2 : ℝ) ^ spec.minExponent / 2) := by
@@ -365,7 +365,7 @@ private theorem mul_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
     refine ⟨hs.1, fun _ => ⟨rfl, rfl, ?_⟩⟩
     rw [habs, hv]
     exact hs.2.trans hh
-  all_goals simp [isFinite, IsCanonical, toReal]
+  all_goals simp [IsFinite, isFinite, IsCanonical, toReal]
   all_goals positivity
 
 theorem mul_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
@@ -374,13 +374,13 @@ theorem mul_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
 
 /-- A finite result has finite operands. -/
 theorem isFinite_of_isFinite_mul (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) (h : (UnpackedFloat.mul spec x y).isFinite = true) :
-    x.isFinite = true ∧ y.isFinite = true :=
+    (hy : IsCanonical spec y) (h : (UnpackedFloat.mul spec x y).IsFinite) :
+    x.IsFinite ∧ y.IsFinite :=
   let h := (mul_spec x y hx hy).2 h
   ⟨h.1, h.2.1⟩
 
 theorem toReal_mul_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) (h : (UnpackedFloat.mul spec x y).isFinite = true) :
+    (hy : IsCanonical spec y) (h : (UnpackedFloat.mul spec x y).IsFinite) :
     |toReal (UnpackedFloat.mul spec x y) - toReal x * toReal y|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x * toReal y|
         + (2 : ℝ) ^ spec.minExponent / 2 :=
@@ -449,7 +449,7 @@ theorem exists_approximates_divCore (m₁ : ℕ) (e₁ : ℤ) (m₂ : ℕ) (e₂
 
 private theorem div_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.div spec x y) ∧
-    (x.isFinite = true → y.isFinite = true → (UnpackedFloat.div spec x y).isFinite = true →
+    (x.IsFinite → y.IsFinite → (UnpackedFloat.div spec x y).IsFinite →
       |toReal (UnpackedFloat.div spec x y) - toReal x / toReal y|
         ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x / toReal y|
           + (2 : ℝ) ^ spec.minExponent / 2) := by
@@ -474,7 +474,7 @@ private theorem div_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
     refine ⟨hs.1, fun _ _ _ => ?_⟩
     rw [habs, hv]
     exact hs.2.trans hh
-  all_goals simp [isFinite, IsCanonical, toReal]
+  all_goals simp [IsFinite, isFinite, IsCanonical, toReal]
   all_goals positivity
 
 theorem div_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
@@ -482,8 +482,8 @@ theorem div_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
   (div_spec x y hx hy).1
 
 theorem toReal_div_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) (hxf : x.isFinite = true) (hyf : y.isFinite = true)
-    (h : (UnpackedFloat.div spec x y).isFinite = true) :
+    (hy : IsCanonical spec y) (hxf : x.IsFinite) (hyf : y.IsFinite)
+    (h : (UnpackedFloat.div spec x y).IsFinite) :
     |toReal (UnpackedFloat.div spec x y) - toReal x / toReal y|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x / toReal y|
         + (2 : ℝ) ^ spec.minExponent / 2 :=
@@ -493,8 +493,8 @@ theorem neg_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x) :
     IsCanonical spec x.neg := by
   cases x <;> simp_all [UnpackedFloat.neg, IsCanonical]
 
-theorem isFinite_neg (x : UnpackedFloat) : x.neg.isFinite = true ↔ x.isFinite = true := by
-  cases x <;> simp [UnpackedFloat.neg, isFinite]
+theorem isFinite_neg (x : UnpackedFloat) : x.neg.IsFinite ↔ x.IsFinite := by
+  cases x <;> simp [UnpackedFloat.neg, IsFinite, isFinite]
 
 theorem toReal_neg (x : UnpackedFloat) : toReal x.neg = -toReal x := by
   cases x <;> simp [UnpackedFloat.neg, toReal]
@@ -502,15 +502,15 @@ theorem toReal_neg (x : UnpackedFloat) : toReal x.neg = -toReal x := by
 /-! ## Packing results -/
 
 theorem unpack_pack_of_isFinite {r : UnpackedFloat} (hr : IsCanonical spec r)
-    (h : (UnpackedFloat.unpack spec (UnpackedFloat.pack spec r)).isFinite = true) :
+    (h : (UnpackedFloat.unpack spec (UnpackedFloat.pack spec r)).IsFinite) :
     UnpackedFloat.unpack spec (UnpackedFloat.pack spec r) = r := by
   cases r with
-  | notANumber => rw [unpack_pack_nan] at h; simp [isFinite] at h
-  | infinity s => rw [unpack_pack_infinity] at h; simp [isFinite] at h
+  | notANumber => rw [unpack_pack_nan] at h; simp [IsFinite, isFinite] at h
+  | infinity s => rw [unpack_pack_infinity] at h; simp [IsFinite, isFinite] at h
   | zero s => exact unpack_pack_zero s
   | finite s m e hm =>
     rcases unpack_pack_finite hr with h' | h'
     · exact h'
-    · rw [h'] at h; simp [isFinite] at h
+    · rw [h'] at h; simp [IsFinite, isFinite] at h
 
 end Float.Model.UnpackedFloat

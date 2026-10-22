@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Data.Scalars.IEEE.Basic
 public import NumLean.Data.Scalars.IEEE.Compare
 public import NumLean.Data.Scalars.IEEE.Floor
 public import NumLean.Data.Scalars.IEEE.Mantissa

@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Data.Scalars.IEEE.Basic
 public import NumLean.Data.Scalars.IEEE.Mantissa
 @[expose] public section
 
@@ -258,7 +259,7 @@ theorem abs_toReal_roundWithAccuracy_sub_le (spec : Format) (s : Sign) (m : ℕ)
   (roundWithAccuracy_spec spec s m e acc w hw he).2
 
 theorem isFinite_roundWithAccuracy (spec : Format) (s : Sign) (m : ℕ) (e : ℤ) (acc : Accuracy) :
-    (roundWithAccuracy spec s m e acc).isFinite = true := by
+    (roundWithAccuracy spec s m e acc).IsFinite := by
   rw [roundWithAccuracy_eq]
   unfold finish
   dsimp only

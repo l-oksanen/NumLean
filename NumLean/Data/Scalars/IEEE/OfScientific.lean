@@ -15,10 +15,10 @@ namespace Float.Model.UnpackedFloat
 variable {spec : Format}
 
 theorem isFinite_round (s : Sign) (m : ℕ) (e : ℤ) :
-    (UnpackedFloat.round spec s m e).isFinite = true := by
+    (UnpackedFloat.round spec s m e).IsFinite := by
   unfold UnpackedFloat.round; simp only; exact isFinite_roundWithAccuracy _ _ _ _ _
 
-theorem isFinite_ofNat (n : ℕ) : (UnpackedFloat.ofNat spec n).isFinite = true := by
+theorem isFinite_ofNat (n : ℕ) : (UnpackedFloat.ofNat spec n).IsFinite := by
   unfold UnpackedFloat.ofNat UnpackedFloat.ofInt UnpackedFloat.normalize
   split
   · exact isFinite_round _ _ _
@@ -151,7 +151,7 @@ for tiny exponents. -/
 private theorem ofScientific_spec (m : ℕ) (e : ℤ) :
     IsCanonical spec (UnpackedFloat.ofScientific spec m e) ∧
     (2 * (10 : ℝ) ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ)) ≤ (2 : ℝ) ^ spec.minExponent / 2 →
-      (UnpackedFloat.ofScientific spec m e).isFinite = true →
+      (UnpackedFloat.ofScientific spec m e).IsFinite →
       |toReal (UnpackedFloat.ofScientific spec m e) - m * (10 : ℝ) ^ e|
         ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |m * (10 : ℝ) ^ e|
           + (2 : ℝ) ^ spec.minExponent / 2) := by
@@ -163,7 +163,7 @@ private theorem ofScientific_spec (m : ℕ) (e : ℤ) :
   simp only [hm, ↓reduceDIte]
   have hm0 : 0 < m := Nat.pos_of_ne_zero hm
   by_cases hbig : e > 2 ^ spec.exponentBits
-  · simp only [hbig, ↓reduceIte]; exact ⟨trivial, fun _ h => by simp [isFinite] at h⟩
+  · simp only [hbig, ↓reduceIte]; exact ⟨trivial, fun _ h => by simp [IsFinite, isFinite] at h⟩
   simp only [hbig, ↓reduceIte]
   by_cases htiny : e < -((2 ^ spec.exponentBits : ℤ) + m.log2)
   · simp only [htiny, ↓reduceIte]
@@ -232,7 +232,7 @@ theorem ofScientific_isCanonical (m : ℕ) (e : ℤ) :
 for tiny exponents. -/
 theorem toReal_ofScientific_error_le (m : ℕ) (e : ℤ)
     (hη : 2 * (10 : ℝ) ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ)) ≤ (2 : ℝ) ^ spec.minExponent / 2)
-    (h : (UnpackedFloat.ofScientific spec m e).isFinite = true) :
+    (h : (UnpackedFloat.ofScientific spec m e).IsFinite) :
     |toReal (UnpackedFloat.ofScientific spec m e) - m * (10 : ℝ) ^ e|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |m * (10 : ℝ) ^ e|
         + (2 : ℝ) ^ spec.minExponent / 2 :=

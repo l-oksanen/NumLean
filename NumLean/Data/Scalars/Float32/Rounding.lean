@@ -30,7 +30,7 @@ open Float.Model Float.Model.UnpackedFloat
 
 theorem toReal_def (x : Float32) : toReal x = x.toModel.unpack.toReal := rfl
 
-theorem isFinite_iff (x : Float32) : ROps.IsFinite x ↔ x.toModel.unpack.isFinite = true := Iff.rfl
+theorem isFinite_iff (x : Float32) : ROps.IsFinite x ↔ x.toModel.unpack.IsFinite := Iff.rfl
 
 theorem unpack_isCanonical (x : Float32) : IsCanonical .binary32 x.toModel.unpack :=
   UnpackedFloat.unpack_isCanonical _ _
@@ -232,10 +232,10 @@ theorem toReal_zero : toReal (0 : Float32) = 0 := by
 
 theorem isNaN_eq_false_of_isFinite {a : Float32} (h : ROps.IsFinite a) :
     a.isNaN = false := by
-  change a.toModel.unpack.isFinite = true at h
+  change a.toModel.unpack.IsFinite at h
   change a.toModel.unpack.isNaN = false
   generalize a.toModel.unpack = x at h ⊢
-  cases x <;> simp_all [UnpackedFloat.isFinite, UnpackedFloat.isNaN]
+  cases x <;> simp_all [UnpackedFloat.IsFinite, UnpackedFloat.isFinite, UnpackedFloat.isNaN]
 
 theorem zero_add_exact {a : Float32} (h : ROps.IsFinite (0 + a)) :
     toReal (0 + a) = toReal a := by
@@ -244,8 +244,8 @@ theorem zero_add_exact {a : Float32} (h : ROps.IsFinite (0 + a)) :
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb h ⊢
   cases x with
-  | infinity s => simp [UnpackedFloat.add, unpack_pack_infinity, UnpackedFloat.isFinite] at h
-  | notANumber => simp [UnpackedFloat.add, unpack_pack_nan, UnpackedFloat.isFinite] at h
+  | infinity s => simp [UnpackedFloat.add, unpack_pack_infinity, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+  | notANumber => simp [UnpackedFloat.add, unpack_pack_nan, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
   | zero s =>
     simp only [UnpackedFloat.add]
     split <;> simp [UnpackedFloat.toReal]
@@ -258,9 +258,9 @@ theorem isFinite_neg {a : Float32} : ROps.IsFinite (-a) ↔ ROps.IsFinite a := b
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb ⊢
   cases x with
-  | infinity s => simp [UnpackedFloat.neg, unpack_pack_infinity, UnpackedFloat.isFinite]
-  | notANumber => simp [UnpackedFloat.neg, unpack_pack_nan, UnpackedFloat.isFinite]
-  | zero s => simp [UnpackedFloat.neg, unpack_pack_zero, UnpackedFloat.isFinite]
+  | infinity s => simp [UnpackedFloat.neg, unpack_pack_infinity, UnpackedFloat.IsFinite, UnpackedFloat.isFinite]
+  | notANumber => simp [UnpackedFloat.neg, unpack_pack_nan, UnpackedFloat.IsFinite, UnpackedFloat.isFinite]
+  | zero s => simp [UnpackedFloat.neg, unpack_pack_zero, UnpackedFloat.IsFinite, UnpackedFloat.isFinite]
   | finite s m e hm =>
     simp only [UnpackedFloat.neg]
     rw [unpack_pack_resign .binary32 _ hb.symm (-s)]
@@ -272,8 +272,8 @@ theorem neg_exact {a : Float32} (h : ROps.IsFinite a) : toReal (-a) = -toReal a 
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb h ⊢
   cases x with
-  | infinity s => simp [UnpackedFloat.isFinite] at h
-  | notANumber => simp [UnpackedFloat.isFinite] at h
+  | infinity s => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+  | notANumber => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
   | zero s => simp [UnpackedFloat.neg, unpack_pack_zero, UnpackedFloat.toReal]
   | finite s m e hm =>
     simp only [UnpackedFloat.neg]
@@ -287,9 +287,9 @@ theorem isFinite_abs {a : Float32} : ROps.IsFinite (ROps.abs a) ↔ ROps.IsFinit
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb ⊢
   cases x with
-  | infinity s => simp [UnpackedFloat.abs, unpack_pack_infinity, UnpackedFloat.isFinite]
-  | notANumber => simp [UnpackedFloat.abs, unpack_pack_nan, UnpackedFloat.isFinite]
-  | zero s => simp [UnpackedFloat.abs, unpack_pack_zero, UnpackedFloat.isFinite]
+  | infinity s => simp [UnpackedFloat.abs, unpack_pack_infinity, UnpackedFloat.IsFinite, UnpackedFloat.isFinite]
+  | notANumber => simp [UnpackedFloat.abs, unpack_pack_nan, UnpackedFloat.IsFinite, UnpackedFloat.isFinite]
+  | zero s => simp [UnpackedFloat.abs, unpack_pack_zero, UnpackedFloat.IsFinite, UnpackedFloat.isFinite]
   | finite s m e hm =>
     simp only [UnpackedFloat.abs]
     rw [unpack_pack_resign .binary32 _ hb.symm .positive]
@@ -303,8 +303,8 @@ theorem abs_exact {a : Float32} (h : ROps.IsFinite a) :
   have hb := unpack_eq a
   generalize a.toModel.unpack = x at hb h ⊢
   cases x with
-  | infinity s => simp [UnpackedFloat.isFinite] at h
-  | notANumber => simp [UnpackedFloat.isFinite] at h
+  | infinity s => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+  | notANumber => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
   | zero s => simp [UnpackedFloat.abs, unpack_pack_zero, UnpackedFloat.toReal]
   | finite s m e hm =>
     simp only [UnpackedFloat.abs]
@@ -440,14 +440,14 @@ private theorem ofNat_small (n : ℕ) (hn : n < 2 ^ 24) :
   have hfin := isFinite_ofNat (spec := .binary32) n
   rw [isFinite_iff, toReal_def]
   change (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
-    (UnpackedFloat.ofNat .binary32 n.toUInt64.toNat))).isFinite = true ∧
+    (UnpackedFloat.ofNat .binary32 n.toUInt64.toNat))).IsFinite ∧
     UnpackedFloat.toReal (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
       (UnpackedFloat.ofNat .binary32 n.toUInt64.toNat))) = _
   rw [hn']
   generalize hx : UnpackedFloat.ofNat .binary32 n = x at hc hv hfin ⊢
   cases x with
-  | infinity s => simp [UnpackedFloat.isFinite] at hfin
-  | notANumber => simp [UnpackedFloat.isFinite] at hfin
+  | infinity s => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at hfin
+  | notANumber => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at hfin
   | zero s => exact ⟨by rw [unpack_pack_zero]; rfl, by rw [unpack_pack_zero]; exact hv⟩
   | finite s m e hm =>
     have hu := unpack_pack_finite_of_lt hc 24 ?_
@@ -486,7 +486,7 @@ theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
   · simp only [hfast, ↓reduceDIte] at h ⊢
     rw [isFinite_iff] at h
     change (UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
-      (UnpackedFloat.ofScientific .binary32 m _))).isFinite = true at h
+      (UnpackedFloat.ofScientific .binary32 m _))).IsFinite at h
     have hc := ofScientific_isCanonical (spec := .binary32) m
       (if s = true then Int.negOfNat e else Int.ofNat e)
     have e' := unpack_pack_of_isFinite hc h
@@ -590,7 +590,7 @@ theorem round_exact {x : Float32} (_hx : ROps.IsFinite x) :
 theorem sub_floor_exact {x : Float32} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
     toReal (x - ROps.floor x) = toReal x - (⌊toReal x⌋ : ℝ) := by
   change toReal (x - exactFloor x) = _
-  have hxf : x.toModel.unpack.isFinite = true := by rwa [isFinite_iff] at hx
+  have hxf : x.toModel.unpack.IsFinite := by rwa [isFinite_iff] at hx
   have h0' : 0 ≤ x.toModel.unpack.toReal := h0
   simp only [toReal_def]
   rw [unpack_sub, unpack_exactFloor_eq,

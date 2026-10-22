@@ -128,18 +128,18 @@ theorem exists_approximates_sqrtCore (m : ℕ) (e : ℤ) (hm : 0 < m) :
 
 private theorem sqrt_spec (x : UnpackedFloat) (hx : IsCanonical spec x) :
     IsCanonical spec (UnpackedFloat.sqrt spec x) ∧
-    ((UnpackedFloat.sqrt spec x).isFinite = true → x.isFinite = true ∧
+    ((UnpackedFloat.sqrt spec x).IsFinite → x.IsFinite ∧
       |toReal (UnpackedFloat.sqrt spec x) - Real.sqrt (toReal x)|
         ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * Real.sqrt (toReal x)
           + (2 : ℝ) ^ spec.minExponent / 2) := by
   rcases x with s | _ | s | ⟨s, m, e, hm⟩
-  · cases s <;> simp [UnpackedFloat.sqrt, IsCanonical, isFinite]
-  · simp [UnpackedFloat.sqrt, IsCanonical, isFinite]
+  · cases s <;> simp [UnpackedFloat.sqrt, IsCanonical, IsFinite, isFinite]
+  · simp [UnpackedFloat.sqrt, IsCanonical, IsFinite, isFinite]
   · refine ⟨trivial, fun _ => ⟨rfl, ?_⟩⟩
     simp only [UnpackedFloat.sqrt, toReal, Real.sqrt_zero, sub_zero, abs_zero, mul_zero, zero_add]
     positivity
   · cases s
-    · simp [UnpackedFloat.sqrt, IsCanonical, isFinite]
+    · simp [UnpackedFloat.sqrt, IsCanonical, IsFinite, isFinite]
     · simp only [UnpackedFloat.sqrt]
       obtain ⟨w, hw, hwv, he⟩ := exists_approximates_sqrtCore (spec := spec) m e hm
       have hs := And.intro (roundWithAccuracy_isCanonical spec .positive _ _ _ w hw he)
@@ -159,11 +159,11 @@ theorem sqrt_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x) :
 
 /-- A finite square root has a finite argument. -/
 theorem isFinite_of_isFinite_sqrt (x : UnpackedFloat) (hx : IsCanonical spec x)
-    (h : (UnpackedFloat.sqrt spec x).isFinite = true) : x.isFinite = true :=
+    (h : (UnpackedFloat.sqrt spec x).IsFinite) : x.IsFinite :=
   ((sqrt_spec x hx).2 h).1
 
 theorem toReal_sqrt_error_le (x : UnpackedFloat) (hx : IsCanonical spec x)
-    (h : (UnpackedFloat.sqrt spec x).isFinite = true) :
+    (h : (UnpackedFloat.sqrt spec x).IsFinite) :
     |toReal (UnpackedFloat.sqrt spec x) - Real.sqrt (toReal x)|
       ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * Real.sqrt (toReal x)
         + (2 : ℝ) ^ spec.minExponent / 2 :=

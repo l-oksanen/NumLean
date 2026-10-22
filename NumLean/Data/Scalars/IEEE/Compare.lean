@@ -55,9 +55,9 @@ private theorem compare_pos (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (hm₁ : 0 < m�
   · rw [(compare_gt_iff_gt).mpr h, (compare_gt_iff_gt).mpr (key _ _ _ _ _ _ h₂ h₁ h)]; rfl
 
 theorem compare_eq_some_compare_toReal (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y)
-    (hnx : x.isFinite = true) (hny : y.isFinite = true) :
+    (hnx : x.IsFinite) (hny : y.IsFinite) :
     UnpackedFloat.compare x y = some (Ord.compare (toReal x) (toReal y)) := by
-  cases x <;> cases y <;> simp only [isFinite, Bool.false_eq_true] at hnx hny
+  cases x <;> cases y <;> simp only [IsFinite, isFinite, Bool.false_eq_true] at hnx hny
   case zero.zero => simp [UnpackedFloat.compare, toReal]
   case zero.finite _ s m e hm =>
     have : (0 : ℝ) < m * 2 ^ e := by positivity
@@ -86,13 +86,13 @@ theorem compare_eq_some_compare_toReal (x y : UnpackedFloat) (hx : IsCanonical s
     · rw [hc]; congr 1 <;> ring
 
 theorem le_iff_toReal_le (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y)
-    (hnx : x.isFinite = true) (hny : y.isFinite = true) : x.le y = true ↔ toReal x ≤ toReal y := by
+    (hnx : x.IsFinite) (hny : y.IsFinite) : x.le y = true ↔ toReal x ≤ toReal y := by
   unfold UnpackedFloat.le
   rw [compare_eq_some_compare_toReal x y hx hy hnx hny]
   simp only [Option.any_some, Ordering.isLE_iff_ne_gt, compare_gt_iff_gt, not_lt]
 
 theorem lt_iff_toReal_lt (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y)
-    (hnx : x.isFinite = true) (hny : y.isFinite = true) : x.lt y = true ↔ toReal x < toReal y := by
+    (hnx : x.IsFinite) (hny : y.IsFinite) : x.lt y = true ↔ toReal x < toReal y := by
   unfold UnpackedFloat.lt
   rw [compare_eq_some_compare_toReal x y hx hy hnx hny]
   simp only [beq_iff_eq, Option.some.injEq, compare_lt_iff_lt]
