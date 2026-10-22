@@ -203,6 +203,196 @@ C check (`.lake/build/ir/Benchmarks/ReserveBenchmark.c`):
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; the short-row loop
 bench and a contiguous-copy bench recorded here (before/after); generated C checked for both.
 
+### Phase 2 bench: short rows
+
+`Benchmarks/ShortRowBenchmark.lean` (`lake build shortRowBenchmark`), the code as it is before Phase 2
+(commit 26e596c plus the bench). The grid is `rows × w` cells of a `Buffer Float` (`rows = 10⁶ / w`,
+so 999 936–1 000 000 cells per pass), `w ∈ {8, 16, 128}`; row `r` is the range `r * w ... r * w + w`
+built at run time from the pass's `w` argument (no closed range). Variants, all in ns/cell:
+(a) `for_all_fast h : i in lo...hi` over `Std.Rco USize`, one `Float` accumulator, `Buffer.uget`
+with the bound from `h` and one scalar check per row; (b) the same with a second `Buffer Float`
+updated by `uset` next to the accumulator (the `MProd` path; `ys` is loop state, so its index
+check is a scalar test per cell, in the variant and in the reference); (c)/(d) the bodies of (a)/(b)
+under `for_all`; (e)/(f) the bodies of (a)/(b) under `for_all_fast` over `Std.Rco UInt64`
+(`uget` at `i.toUSize`). "ref" is the hand-written tail-recursive loop with `upper : USize` as a
+parameter (LeanAMR's `Flat.loop`) with the body of (a) (for a, c, e) or of (b) (for b, d, f); the
+(b)-type rows return only the buffer and store the row sum in `ys[lo]`, so no row allocates a
+result pair. Each trial times the variant and its reference once alternately (the `timePair` scheme
+of `ForAllBenchmark`, the order flipping per trial), 16 trials (the default), best of the trials;
+every result is consumed (the checksum column is the sum of all passes of the variant and its
+reference; it is the same for every variant of a kind, so the variants and the references compute
+the same sums).
+
+Command (i7-1280P, P-core thread 11), run with no arguments (default: 16 trials, `w = 8 16 128`;
+arguments `[trials [w …]]`):
+`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/shortRowBenchmark`.
+Both rounds ran the same binary (md5 `3e3061c5…`) built from the final bench source
+(`lake build shortRowBenchmark`, then `lake build NumLeanAll Tests`; the C quoted below is that
+build's `.lake/build/ir/Benchmarks/ShortRowBenchmark.c`, md5 `3a9eefd7…`).
+Machine state: each run started only when load1 < 6 and CPUs 10 and 11 were both ≤ 5% busy over 3 s
+(`/proc/stat`), timed with `/usr/bin/time`: before 1: load1 3.36, CPU 10 4%, CPU 11 0%, wall 3.79 s,
+user 3.77 s; before 2: load1 3.24, CPU 10 5%, CPU 11 0%, wall 3.43 s, user 3.40 s (wall = user:
+no suspend; the gate opened at the 16th and 20th three-second probe, CPU 10 being 25–30% busy with
+other workflows in between, CPU 11 0%).
+
+| variant | w | before 1 | before 2 | ref 1 | ref 2 | ratio 1 | ratio 2 | after 1 | after 2 | ref after 1 | ref after 2 | ratio after 1 | ratio after 2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| (a) for_all_fast USize, 1 acc | 8 | 6.43 | 5.46 | 1.44 | 1.23 | 4.47 | 4.44 | | | | | | |
+| (c) for_all USize, 1 acc | 8 | 6.58 | 4.96 | 1.44 | 1.06 | 4.57 | 4.68 | | | | | | |
+| (e) for_all_fast UInt64, 1 acc | 8 | 6.93 | 6.08 | 1.44 | 1.26 | 4.81 | 4.83 | | | | | | |
+| (b) for_all_fast USize, acc + ys | 8 | 13.72 | 12.19 | 4.16 | 3.48 | 3.30 | 3.50 | | | | | | |
+| (d) for_all USize, acc + ys | 8 | 33.29 | 30.44 | 4.14 | 3.71 | 8.04 | 8.20 | | | | | | |
+| (f) for_all_fast UInt64, acc + ys | 8 | 13.74 | 12.42 | 4.00 | 3.46 | 3.44 | 3.59 | | | | | | |
+| (a) for_all_fast USize, 1 acc | 16 | 3.35 | 3.13 | 1.44 | 1.34 | 2.33 | 2.34 | | | | | | |
+| (c) for_all USize, 1 acc | 16 | 3.55 | 3.30 | 1.44 | 1.34 | 2.47 | 2.46 | | | | | | |
+| (e) for_all_fast UInt64, 1 acc | 16 | 3.73 | 3.44 | 1.44 | 1.34 | 2.59 | 2.57 | | | | | | |
+| (b) for_all_fast USize, acc + ys | 16 | 7.88 | 6.80 | 3.26 | 2.86 | 2.42 | 2.38 | | | | | | |
+| (d) for_all USize, acc + ys | 16 | 25.92 | 23.53 | 3.22 | 2.71 | 8.05 | 8.68 | | | | | | |
+| (f) for_all_fast UInt64, acc + ys | 16 | 7.91 | 6.84 | 3.22 | 2.90 | 2.46 | 2.36 | | | | | | |
+| (a) for_all_fast USize, 1 acc | 128 | 1.53 | 1.50 | 1.44 | 1.39 | 1.06 | 1.08 | | | | | | |
+| (c) for_all USize, 1 acc | 128 | 1.53 | 1.42 | 1.44 | 1.34 | 1.06 | 1.06 | | | | | | |
+| (e) for_all_fast UInt64, 1 acc | 128 | 1.52 | 1.41 | 1.44 | 1.34 | 1.06 | 1.05 | | | | | | |
+| (b) for_all_fast USize, acc + ys | 128 | 3.65 | 3.12 | 2.71 | 2.30 | 1.35 | 1.36 | | | | | | |
+| (d) for_all USize, acc + ys | 128 | 18.88 | 17.19 | 2.52 | 2.30 | 7.49 | 7.47 | | | | | | |
+| (f) for_all_fast UInt64, acc + ys | 128 | 3.33 | 3.08 | 2.49 | 2.30 | 1.34 | 1.34 | | | | | | |
+
+"ratio" is the variant over its own reference in the same round.
+
+Reading the "before" columns: the reference rows are bounded by the `fadd` latency of the single
+accumulator (1.06–1.44 ns per cell; the (b)-type reference is 2.3–4.2 because of the per-cell `ys`
+test and store). The clock of round 2 was 2–25% faster than that of round 1 (every row, the
+references included, is lower in round 2), so compare the ratios: they agree within 0.02 at
+`w = 128`, within 0.1 at `w = 16` except (d) (8.05 / 8.68), and within 0.16 at `w = 8`. The loops lose to the reference by
+the per-row cost, the entry (range allocation, boxing of two bounds, the row's scalar check) and
+the per-iteration reload of `upper`: 4.4–4.8× at `w = 8`, 2.3–2.6× at `w = 16` and 1.05–1.08× at
+`w = 128` for (a), (c), (e); the `MProd` path (b), (f) is 3.3–3.6× / 2.4× / 1.35×. `for_all` over
+the `MProd` state (d) is 7.5–8.7× the reference at every `w`: the generic `foldRcoNativeLoop` keeps
+the state as a boxed `MProd` and boxes the `Float` on every iteration (below), a cost per cell, not
+per row, so it does not shrink with `w`.
+
+C of the current loops (`.lake/build/ir/Benchmarks/ShortRowBenchmark.c` of the build above; the
+lines are quoted verbatim, `...` marks omitted lines of the same function). The loop specialised on
+the `for_all_fast` body of (a) reads `upper` out of the range object on every iteration:
+
+```c
+LEAN_EXPORT double lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast_spec__0___redArg(lean_object* v_xs_63_, lean_object* v_xs_64_, size_t v_i_65_, double v_acc_66_){
+v_upper_67_ = lean_ctor_get(v_xs_64_, 1);
+v___x_68_ = lean_unbox_usize(v_upper_67_);
+v___x_69_ = lean_usize_dec_lt(v_i_65_, v___x_68_);
+...
+v___x_74_ = ({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(v_xs_63_) + (v___x_73_), 8); v_; });
+v_acc_75_ = lean_float_add(v_acc_66_, v___x_74_);
+goto _start;
+```
+
+and the call site (`rowFast`, once per row) boxes both bounds into the range object and frees it
+after the loop:
+
+```c
+v___x_94_ = lean_box_usize(v_lo_86_);
+v___x_95_ = lean_box_usize(v_hi_87_);
+v___x_96_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_96_, 0, v___x_94_);
+lean_ctor_set(v___x_96_, 1, v___x_95_);
+v___x_97_ = lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast_spec__0___redArg(v_xs_85_, v___x_96_, v_lo_86_, v_acc0_88_);
+lean_dec_ref_known(v___x_96_, 2);
+```
+
+(`lean_box_usize` and `lean_box_uint64` are themselves `lean_alloc_ctor(0, 0, 8)` objects in
+`lean.h`, so a loop entry makes three allocations and three frees.) `for_all` (c) is the same
+with the loop `foldRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowAll_spec__0___redArg`:
+
+```c
+LEAN_EXPORT double lp_NumLean_NumLean_foldRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowAll_spec__0___redArg(lean_object* v_xs_237_, lean_object* v_xs_238_, size_t v_i_239_, double v_acc_240_){
+v_upper_241_ = lean_ctor_get(v_xs_238_, 1);
+v___x_242_ = lean_unbox_usize(v_upper_241_);
+v___x_243_ = lean_usize_dec_lt(v_i_239_, v___x_242_);
+```
+
+```c
+v___x_268_ = lean_box_usize(v_lo_260_);
+v___x_269_ = lean_box_usize(v_hi_261_);
+v___x_270_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_270_, 0, v___x_268_);
+lean_ctor_set(v___x_270_, 1, v___x_269_);
+v___x_271_ = lp_NumLean_NumLean_foldRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowAll_spec__0___redArg(v_xs_259_, v___x_270_, v_lo_260_, v_acc0_262_);
+lean_dec_ref_known(v___x_270_, 2);
+```
+
+The `UInt64` loops (e) read `upper` with `lean_unbox_uint64` and build the range with
+`lean_box_uint64`:
+
+```c
+LEAN_EXPORT double lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast64_spec__0___redArg(lean_object* v_xs_385_, lean_object* v_xs_386_, uint64_t v_i_387_, double v_acc_388_){
+v_upper_389_ = lean_ctor_get(v_xs_386_, 1);
+v___x_390_ = lean_unbox_uint64(v_upper_389_);
+v___x_391_ = lean_uint64_dec_lt(v_i_387_, v___x_390_);
+```
+
+```c
+v___x_422_ = lean_box_uint64(v_lo_412_);
+v___x_423_ = lean_box_uint64(v_hi_413_);
+v___x_424_ = lean_alloc_ctor(0, 2, 0);
+lean_ctor_set(v___x_424_, 0, v___x_422_);
+lean_ctor_set(v___x_424_, 1, v___x_423_);
+v___x_425_ = lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowFast64_spec__0___redArg(v_xs_411_, v___x_424_, v_lo_412_, v_acc0_414_);
+lean_dec_ref_known(v___x_424_, 2);
+```
+
+The `MProd` loop of (b) reads `upper` the same way on every iteration, returns the final state
+in a fresh `MProd` (a `lean_box_float` and a pair) and `rowFastB` builds the range as above and
+takes the result apart again:
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeMProd2Loop___at___00Benchmarks_ShortRowBenchmark_rowFastB_spec__1___redArg(lean_object* v_xs_149_, lean_object* v_xs_150_, size_t v_i_151_, double v_b_152_, lean_object* v_g_153_){
+v_upper_160_ = lean_ctor_get(v_xs_150_, 1);
+v___x_161_ = lean_unbox_usize(v_upper_160_);
+v___x_162_ = lean_usize_dec_lt(v_i_151_, v___x_161_);
+v___x_166_ = lean_box_float(v_b_152_);
+lean_ctor_set(v___x_164_, 1, v_g_153_);
+...
+v___x_207_ = lean_box_usize(v_lo_194_);
+v___x_208_ = lean_box_usize(v_hi_195_);
+v___x_209_ = lean_alloc_ctor(0, 2, 0);
+v___x_210_ = lp_NumLean_NumLean_Meta_ForAll_forAllInRcoNativeMProd2Loop___at___00Benchmarks_ShortRowBenchmark_rowFastB_spec__1___redArg(v_xs_192_, v___x_209_, v_lo_194_, v_acc_201_, v_ys0_193_);
+v_fst_211_ = lean_ctor_get(v___x_210_, 0);
+lean_inc(v_fst_211_);
+v_snd_212_ = lean_ctor_get(v___x_210_, 1);
+lean_inc(v_snd_212_);
+v___x_213_ = lean_unbox_float(v_fst_211_);
+```
+
+The `for_all` loop of (d) carries the state as a boxed pair through every iteration (a
+`lean_unbox_float` and a `lean_box_float` per cell):
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_foldRcoNativeLoop___at___00Benchmarks_ShortRowBenchmark_rowAllB_spec__0___redArg(lean_object* v_xs_296_, lean_object* v_xs_297_, size_t v_i_298_, lean_object* v_acc_299_){
+v_upper_300_ = lean_ctor_get(v_xs_297_, 1);
+v___x_301_ = lean_unbox_usize(v_upper_300_);
+v___x_302_ = lean_usize_dec_lt(v_i_298_, v___x_301_);
+...
+v_fst_303_ = lean_ctor_get(v_acc_299_, 0);
+v_snd_304_ = lean_ctor_get(v_acc_299_, 1);
+v___x_313_ = lean_unbox_float(v_fst_303_);
+v_acc_314_ = lean_float_add(v___x_313_, v_x_312_);
+v___x_320_ = lean_box_float(v_acc_314_);
+v_reuseFailAlloc_324_ = lean_alloc_ctor(0, 2, 0);
+```
+
+The reference loop has no object, no `lean_ctor_get`, no box and no allocation:
+
+```c
+LEAN_EXPORT double lp_NumLean_Benchmarks_ShortRowBenchmark_refLoop___redArg(lean_object* v_xs_541_, size_t v_upper_542_, size_t v_i_543_, double v_acc_544_){
+v___x_545_ = lean_usize_dec_lt(v_i_543_, v_upper_542_);
+v___x_550_ = ({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(v_xs_541_) + (v___x_549_), 8); v_; });
+v___x_551_ = lean_float_add(v_acc_544_, v___x_550_);
+```
+
+`lean_apply_*` appears in the generated file only in the generic `sweep*` functions (never
+called) and in the `timePair` closures (once per pass); the passes call `rowFast` etc. directly
+through the specialised `sweep*___at___…` loops.
+
+
 ### Removed names
 
 `NumLean/Data/ScalarArrays.lean`, `c/scalar_arrays.c` and `Tests/ScalarArrays.lean` are deleted
