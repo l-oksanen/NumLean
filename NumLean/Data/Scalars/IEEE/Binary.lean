@@ -102,14 +102,15 @@ class IEEEBinary (F : Type) [ROps F] where
     .finite .positive (2 ^ (format.mantissaBits - 1)) (1 - format.mantissaBits)
       (Nat.two_pow_pos _)
   /-- `machinePrec` is the machine epsilon `2 ^ (1 - p) = 2 ^ (p - 1) * 2 ^ (2 - 2 p)`. -/
-  unpack_machinePrec : unpack (ROps.machinePrec (R := F)) =
+  unpack_machinePrec : unpack (ROps.machinePrec : F) =
     .finite .positive (2 ^ (format.mantissaBits - 1)) (2 - 2 * format.mantissaBits)
       (Nat.two_pow_pos _)
   /-- `minSubnormal` is the smallest positive subnormal `2 ^ format.minExponent`. -/
-  unpack_minSubnormal : unpack (ROps.minSubnormal (R := F)) =
+  unpack_minSubnormal : unpack (ROps.minSubnormal : F) =
     .finite .positive 1 format.minExponent Nat.one_pos
   /-- The exponent `0` fits the exponent range of the format (`fitsExponentRange_zero_iff`: true
-  for `binary16/32/64/128`, not for every format), so integral values of the rounding family survive `pack`. -/
+  for `binary16/32/64/128`, not for every format), so integral values of the rounding family
+  survive `pack`. -/
   fitsExponentRange_zero : UnpackedFloat.FitsExponentRange format 0
   /-- The constant `2 ^ 63` that `ROps.cellIndex` compares with. -/
   two63 : F
@@ -133,8 +134,8 @@ class IEEEBinary (F : Type) [ROps F] where
 
 A low-priority instance rather than a per-type one, so that the lemmas of the layer are stated
 against the very instance that instance search finds at `Float` and `Float32`, and `rw` with them
-matches. It is diamond-free once the per-type instances are deleted, and cheap: the direct `ℝ`
-instance is tried first. -/
+matches. It is diamond-free, because `Float` and `Float32` have no other `ToReal` instance, and
+cheap: the direct `ℝ` instance is tried first. -/
 noncomputable instance (priority := low) IEEEBinary.instToReal {F : Type} [ROps F] [IEEEBinary F] :
     ToReal F :=
   ToReal.invFunOfZero fun x => (IEEEBinary.unpack x).toReal
@@ -194,14 +195,14 @@ theorem toReal_one : toReal (1 : F) = 1 := by
   norm_num
 
 theorem toReal_machinePrec :
-    toReal (ROps.machinePrec (R := F)) = 2 ^ (1 - ((format F).mantissaBits : ℤ)) := by
+    toReal (ROps.machinePrec : F) = 2 ^ (1 - ((format F).mantissaBits : ℤ)) := by
   have hp := Format.two_le_mantissaBits (format F)
   rw [toReal_def, unpack_machinePrec, toReal_finite_two_pow]
   congr 1
   omega
 
 theorem toReal_minSubnormal :
-    toReal (ROps.minSubnormal (R := F)) = 2 ^ (format F).minExponent := by
+    toReal (ROps.minSubnormal : F) = 2 ^ (format F).minExponent := by
   rw [toReal_def, unpack_minSubnormal]
   simp [UnpackedFloat.toReal, Sign.toReal]
 

@@ -204,3 +204,163 @@ Workflow-step-build: changed
 through `IEEEBinary`; no per-type copy of a generic lemma remains (check: normalise the two
 `Rounding.lean` files as in "Why" and report the remaining difference); `Float32` imports no
 `Float64` module; line counts before/after recorded; the removed-names table is complete.
+
+### Phase 2 record
+
+Phase 2 is built and awaits the gate; this record is not the gate's verdict.
+
+#### Removed names
+
+Rule 3: no aliases, so each old public name below is gone and downstream code moves to the
+replacement. The table covers both phases and was checked against `git show 45cfacd:` of
+`Float64/Rounding.lean` and `Float32/Rounding.lean` (every public declaration of those files that no
+longer exists has a row; `private` ones need none) and against
+`git diff 45cfacd HEAD -- NumLean` for all other files. `Float.X` and `Float32.X` stand for
+`NumLean.Float.X` and `NumLean.Float32.X`; both are removed, with the same replacement. A "class
+field" is a field of `LawfulRoundingROps` (reached as `LawfulRoundingROps.X`, the intended API) or of
+`IEEEBinary` (reached as `IEEEBinary.X`). The `IEEEBinary` versions of the unpacking facts are
+stated about `IEEEBinary.unpack x`, which is `x.toModel.unpack` by `rfl` at both types.
+
+| Old public name | Replacement |
+|---|---|
+| direct `ToReal Float` / `ToReal Float32` instances | `IEEEBinary.instToReal` (low priority, noncomputable, same body) |
+| `Float.toReal_def`, `Float.isFinite_iff` | `IEEEBinary.toReal_def`, `IEEEBinary.isFinite_iff` |
+| `Float.unpack_isCanonical` | `IEEEBinary.unpack_isCanonical` |
+| `Float.unpack_add/sub/mul/div/sqrt/neg/abs` | class fields `IEEEBinary.unpack_add/sub/mul/div/sqrt/neg/abs` |
+| `Float.unpack_exactFloor/unpack_exactCeil/unpack_exactRound` | class fields `IEEEBinary.unpack_floor/unpack_ceil/unpack_round` |
+| `Float.unpack_exactFloor_eq/unpack_exactCeil_eq/unpack_exactRound_eq` | `IEEEBinary.unpack_floor_eq/unpack_ceil_eq/unpack_round_eq` |
+| `Float.unpack_pack_toModel_unpack` | `IEEEBinary.unpack_pack_unpack` |
+| `Float.unpack_machinePrec`, `Float.unpack_minSubnormal`, `Float.unpack_zero` | class fields `IEEEBinary.unpack_machinePrec/unpack_minSubnormal/unpack_zero` |
+| `Float.unpack_eq` (`a.toModel.unpack = UnpackedFloat.unpack .binary64 a.toModel.toBits.toBitVec`) | none; the nearest is the class field `IEEEBinary.exists_unpack_eq` |
+| `Float.toReal_machinePrec`, `Float.toReal_minSubnormal` | `IEEEBinary.toReal_machinePrec`, `IEEEBinary.toReal_minSubnormal` (stated with `(format F).mantissaBits` and `(format F).minExponent`; `LawfulRoundingROps.toReal_machinePrec` is the generic law) |
+| `Float.unitRoundoff_eq`, `Float.underflowBound_eq` (`= Format.binary64.unitRoundoff` etc.) | `IEEEBinary.unitRoundoff_eq`, `IEEEBinary.underflowBound_eq` (`= (format F).unitRoundoff` etc.) |
+| `Float.gammaValid_two` | `IEEEBinary.gammaValid_two` |
+| `Float.isFinite_add/sub/mul` | `LawfulRoundingROps.isFinite_add/sub/mul` (also `IEEEBinary.isFinite_add/sub/mul`) |
+| `Float.add_error_le/sub_error_le/mul_error_le/div_error_le` | `LawfulRoundingROps.add_error_le/…/div_error_le` (also `IEEEBinary.*`) |
+| `Float.isFinite_sqrt`, `Float.sqrt_error_le` | class fields `LawfulRoundingROps.isFinite_sqrt/sqrt_error_le` (also `IEEEBinary.*`) |
+| `Float.toReal_zero`, `Float.zero_add_exact` | `LawfulRoundingROps.toReal_zero`, `LawfulRoundingROps.zero_add_exact` (also `IEEEBinary.*`) |
+| `Float.toReal_one` | class field `LawfulRoundingROps.toReal_one` (also `IEEEBinary.toReal_one`) |
+| `Float.isFinite_one` | `IEEEBinary.isFinite_one` |
+| `Float.isNaN_eq_false_of_isFinite` | `IEEEBinary.isNaN_eq_false_of_isFinite` |
+| `Float.isFinite_neg/isFinite_abs`, `Float.neg_exact/abs_exact` | class fields `LawfulRoundingROps.isFinite_neg/isFinite_abs/neg_exact/abs_exact` (also `IEEEBinary.*`) |
+| `Float.le_iff_toReal_le`, `Float.lt_iff_toReal_lt` | class fields `LawfulRoundingROps.le_iff_toReal_le/lt_iff_toReal_lt` (also `IEEEBinary.*`) |
+| `Float.max_eq_of_isFinite`, `Float.min_eq_of_isFinite` | `IEEEBinary.max_eq_of_isFinite`, `IEEEBinary.min_eq_of_isFinite` |
+| `Float.isFinite_max/isFinite_min`, `Float.max_exact/min_exact` | class fields `LawfulRoundingROps.isFinite_max/isFinite_min/max_exact/min_exact` (also `IEEEBinary.*`) |
+| `Float.isFinite_floor/ceil/round`, `Float.floor_exact/ceil_exact/round_exact` | class fields `LawfulRoundingROps.isFinite_floor/…/round_exact` (also `IEEEBinary.*`) |
+| `Float.sub_floor_exact`, `Float.floorInt_exact` | class fields `LawfulRoundingROps.sub_floor_exact/floorInt_exact` (also `IEEEBinary.*`) |
+| `Float.cellIndex_exact`, `Float.cellIndex_of_isNaN` | class fields `LawfulRoundingROps.cellIndex_exact/cellIndex_of_isNaN` (also `IEEEBinary.*`) |
+| `Float.Model.UnpackedFloat.fitsExponentRange_zero_binary32/64` | `Float.Model.UnpackedFloat.fitsExponentRange_zero_iff` (`FitsExponentRange spec 0 ↔ spec.mantissaBits ≤ spec.exponentBias + 1`), used as `(fitsExponentRange_zero_iff _).2 (by decide)`; at a layer type, the class field `IEEEBinary.fitsExponentRange_zero` |
+
+Kept under the same name and statement (per type, in `Float64/Rounding.lean` and
+`Float32/Rounding.lean`): `Float.ofScientific_error_le`, `Float.isFinite_pi`, `Float.pi_error_le`,
+`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow` and the `Float32` versions; the
+instances `LawfulRoundingROps Float` and `LawfulRoundingROps Float32` keep their names
+(`NumLean.instLawfulRoundingROpsFloat`, `…Float32`). New: `NumLean.instIEEEBinaryFloat`,
+`NumLean.instIEEEBinaryFloat32`. Private declarations of the two old files (`pow10_of_unpack`,
+`unpack_one`, `unpack_two63`, `isFinite_two63`, `toReal_two63`, …) are gone and need no row.
+
+**Moved declarations** (same name, new module):
+
+- `Float.Model.UnpackedFloat.floorInt/ceilInt/roundInt/floorToIntegral/ceilToIntegral/roundToIntegral`:
+  `Float64/Floor.lean` → `IEEE/Floor.lean`.
+- `Float.Model.UnpackedFloat.pack_unpack` and its helpers `Sign.toBitVec_ofBitVec`,
+  `packComponents_unpack`, `toNat_one_append`: `Float64/Bits.lean` → `IEEE/Bits.lean`.
+- `NumLean.ratToUnpackedFloat`: `Float64/Algebra.lean` → `IEEE/OfRat.lean`.
+
+#### Line counts
+
+`wc -l`; `-` is a file that does not exist at that commit. Before Phase 1 is `45cfacd`, the start of
+Phase 2 is `5a4dcea`, now is the end of Phase 2.
+
+| File | before Phase 1 | start of Phase 2 | now |
+|---|---:|---:|---:|
+| `Float64/Rounding.lean` | 749 | 270 | 265 |
+| `Float32/Rounding.lean` | 713 | 713 | 205 |
+| `IEEE/Binary.lean` | - | 620 | 694 |
+| `IEEE/Floor.lean` | 569 | 569 | 641 |
+| `Float64/Floor.lean` | 125 | 125 | 82 |
+| `Float32/Floor.lean` | 70 | 70 | 70 |
+| `Float64/Bits.lean` | 135 | 135 | 40 |
+| `Float32/Bits.lean` | 36 | 36 | 35 |
+| `IEEE/Bits.lean` | - | - | 112 |
+| `Float64/Algebra.lean` | 160 | 160 | 143 |
+| `Float32/Algebra.lean` | 141 | 141 | 144 |
+| `IEEE/OfRat.lean` | - | - | 35 |
+| **Total** | **2698** | **2839** | **2466** |
+| of which the two `Rounding.lean` and `IEEE/Binary.lean` | 1462 | 1603 | 1164 |
+
+(The `Rounding.lean` and `Binary.lean` subtotal is the figure the Phase 1 estimate of about 1160
+lines referred to: 1164 measured.) The per-type `Rounding.lean` files are 265 (`Float`) and 205
+(`Float32`) lines, against the target of about 80 (rule 2). They are not near it, and the remainder
+is the literal table, not logic: the table `pow10` is 5 lines per row, 23 rows for `Float`
+(about 115 lines) and 11 for `Float32` (about 55 lines); the instance is about 35 lines; the
+docstrings and the `u`/`η` equations, `ofNat_small`, `ofScientific_error_le` and π are about
+60 lines. Without the table both files are about 150 lines. A shorter table would need a generic way
+to read `Float.exactlyRepresentablePowersOfTen[e]` as `(M, E)`, which is a different change (the
+rows have to be given as numerals, because core defines the table as float literals).
+
+#### Normalised diff of the two `Rounding.lean` files
+
+Normalised with `sed -e 's/Float32/Float/g' -e 's/binary32/binary64/g'` on `Float32/Rounding.lean`,
+then `diff` against `Float64/Rounding.lean`: 110 differing lines (25 on the `Float32` side, 85 on the
+`Float` side), against 92 in the original 749/713-line files (a much smaller share now: 110 of about
+260 lines). Of these, 84 lines are the rows of the literal table (23 rows against 11, and the
+mantissa/exponent numerals `M`, `E` of the shared rows), and 26 are:
+
+- the import of the type's `Algebra` module (1 line each side);
+- `u = 2⁻²⁴` / `2⁻⁵³` and `η = 2⁻¹⁵⁰` / `2⁻¹⁰⁷⁵`: in the module docstring, in the instance docstring, and
+  the numeral and docstring of `unitRoundoff_eq_two_zpow` and `underflowBound_eq_two_zpow` (with
+  `minExponent = -149` / `-1074`);
+- the bounds of the fast path: `pow10` takes `e ≤ 10` / `e ≤ 22`, `ofNat_small` takes `n < 2 ^ 24` /
+  `2 ^ 53`, and `ofScientific_error_le` splits on `m < 2 ^ 23 ∧ e ≤ 10` / `m < 2 ^ 53 ∧ e ≤ 22`;
+- the bits of π: `.finite .positive 13176795 (-22)` against `7074237752028440 (-51)`.
+
+Nothing else differs: no per-type copy of a generic lemma remains.
+
+#### Import check
+
+- `grep "import NumLean.Data.Scalars.Float64"` over `Float32/`, `Complex32/` and `IEEE/` is empty,
+  and so is the transitive closure of `Float32.Rounding`, `Float32.Floor`, `Float32.Algebra`,
+  `Float32.Bits`, `IEEE` and `IEEE.Floor` (computed from the `import` lines of the repository's
+  sources).
+- The closure of `NumLean.Data.Scalars.Float32` (the aggregator) and of `Float32.HasFlatRepr`,
+  `Float32.TensorRounding`, `Complex32.HasFlatRepr`, `Complex32.RealAction` and
+  `Complex32.TensorRounding` does contain `Float64.Basic`, `Float64.Bits` and `Complex64.Basic`.
+  The path is through the storage layer, not through a `Float32` file: `Float32.HasFlatRepr` imports
+  `NumLean.Data.Buffer`, whose `ByteRepr` modules import the scalar `ByteRepr` instances
+  (`ByteRepr/Scalars.lean` imports `Float64.Basic` and `Complex64.Basic`, `ByteRepr/Lemmas.lean`
+  imports `Float64.Bits`), because the byte-level `ByteRepr` instances of all native scalars live in
+  one place. This is the storage layer's choice, not a `Float32` module importing `Float64`; it is
+  not changed here. The exit criterion ("`Float32` imports no `Float64` module") holds for the
+  `Float32` modules themselves and for the layer.
+
+#### Choices settled in Phase 2
+
+- **`fitsExponentRange_zero_iff`** (`IEEE/Pack.lean`): one lemma over the format,
+  `FitsExponentRange spec 0 ↔ spec.mantissaBits ≤ spec.exponentBias + 1`, replaces
+  `fitsExponentRange_zero_binary32/64`; the two instances prove their field with
+  `(fitsExponentRange_zero_iff _).2 (by decide)`. It is an iff because it is true for
+  `binary16/32/64/128` and false for other formats, so the class keeps the field and states the
+  needed fact once.
+- **Generic literal lemmas** (`IEEE/Binary.lean`, section `## Decimal literals`):
+  `IEEEBinary.toReal_of_unpack_eq_finite` (an entry of the table of powers of ten),
+  `IEEEBinary.toReal_of_unpack_eq_ofNat` (naturals below `2 ^ p` are exact; with the model lemma
+  `UnpackedFloat.unpack_pack_ofNat` in `IEEE/Floor.lean`, proved from the generalised private
+  `exponent_nonpos_of_toReal_lt`), `IEEEBinary.ofScientific_fast_error_le` and
+  `IEEEBinary.ofScientific_slow_error_le`. They add no class field and no format hypothesis:
+  `mantissaBits ≤ 2 ^ exponentBits`, which `toReal_ofScientific_error_le` needs, is derived from
+  `fitsExponentRange_zero`. The per-type laws `ofScientific_error_le`, `isFinite_pi`, `pi_error_le`
+  stay per type and only unfold the type's `ofScientific` and the table.
+- **`IEEE/Bits.lean`** is Init-only (it imports `Init.Data.Float.Model.Float` and nothing else): the
+  storage layer (`ByteRepr`) is Mathlib-free and imports `Float32/Bits.lean`, which now imports only
+  `IEEE.Bits`, so the generic `pack_unpack` could not live in a Mathlib-importing file.
+- **`IEEE/OfRat.lean`** holds `ratToUnpackedFloat` (imports only
+  `Init.Data.Float.Model.Unpacked.Operations`), so that `Float32/Algebra.lean` no longer needs
+  `Float64.Algebra`.
+- **The per-type `Floor.lean` files import `IEEE.Floor`**: the plan's file choice (rule 5) puts the
+  model functions in `IEEE/Floor.lean`, so `Float64/Floor.lean` and `Float32/Floor.lean` import it and
+  keep only `exactFloor/exactCeil/exactRound`, `floorInt`, `two63` and `cellIndex`.
+  `IEEE/Floor.lean` imports `Init.Data.Float.Model.Unpacked.Round` instead of `Float64.Floor`.
+- **Phase 1's open point on `(R := F)`** is closed: `toReal_machinePrec`, `toReal_minSubnormal`
+  and the fields `unpack_machinePrec`, `unpack_minSubnormal` now write `(ROps.machinePrec : F)`
+  and `(ROps.minSubnormal : F)`.

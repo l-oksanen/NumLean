@@ -22,7 +22,8 @@ and `π`. For the literals, the table `Float.exactlyRepresentablePowersOfTen` ha
 `10 ^ e` is exact, by `IEEEBinary.toReal_of_unpack_eq_finite`), and `Float.ofScientific_error_le`
 unfolds core's `Float.ofScientific` and applies the generic error of its fast path
 (`IEEEBinary.ofScientific_fast_error_le`) or of its slow path
-(`IEEEBinary.ofScientific_slow_error_le`); small naturals are exact by `IEEEBinary.toReal_of_unpack_eq_ofNat`.
+(`IEEEBinary.ofScientific_slow_error_le`); small naturals are exact by
+`IEEEBinary.toReal_of_unpack_eq_ofNat`.
 -/
 
 namespace NumLean
@@ -83,7 +84,8 @@ theorem underflowBound_eq_two_zpow : underflowBound Float = 2 ^ (-1075 : ℤ) :=
 section Literals
 
 /-- The table of exact powers of ten used by `Float.ofScientific`. -/
-private theorem pow10 (e : ℕ) (h : e ≤ 22) (h' : e < Float.exactlyRepresentablePowersOfTen.size) :
+private theorem pow10 (e : ℕ) (h : e ≤ 22)
+    (h' : e < Float.exactlyRepresentablePowersOfTen.size) :
     ROps.IsFinite (Float.exactlyRepresentablePowersOfTen[e]'h') ∧
       toReal (Float.exactlyRepresentablePowersOfTen[e]'h') = 10 ^ e := by
   interval_cases e
@@ -237,7 +239,8 @@ theorem isFinite_pi : ROps.IsFinite (ROps.pi : Float) := by
   rw [IEEEBinary.isFinite_iff, unpack_pi]
   rfl
 
-theorem pi_error_le : |toReal (ROps.pi : Float) - Real.pi| ≤ unitRoundoff Float * Real.pi := by
+theorem pi_error_le :
+    |toReal (ROps.pi : Float) - Real.pi| ≤ unitRoundoff Float * Real.pi := by
   rw [unitRoundoff_eq_two_zpow, IEEEBinary.toReal_def, unpack_pi]
   have h1 := Real.pi_gt_d20
   have h2 := Real.pi_lt_d20
@@ -256,6 +259,7 @@ namespace NumLean
 from Lean core's logical model `Float.Model`; the compiled code calls the C operators, which Lean
 already trusts to match the model. -/
 instance : LawfulRoundingROps Float :=
-  LawfulRoundingROps.ofIEEEBinary Float.ofScientific_error_le Float.isFinite_pi Float.pi_error_le
+  LawfulRoundingROps.ofIEEEBinary Float.ofScientific_error_le Float.isFinite_pi
+    Float.pi_error_le
 
 end NumLean
