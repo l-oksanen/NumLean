@@ -21,6 +21,9 @@ value `⌊toReal x⌋` (resp. `⌈toReal x⌉`, the rounded value), and survives
 float with exponent `e < 0` has `|toReal x| < 2^(p-1)`, so its integer part has at most `p`
 significant bits and `normalize` does not round.
 
+`unpack_pack_ofNat`: a natural number below `2^p` converts exactly (`ofNat`) and survives `pack`
+and `unpack`, if the exponent `0` fits.
+
 The fractional part is exact for `x ≥ 0`: `toReal (sub spec x (floorToIntegral spec x)) =
 toReal x - ⌊toReal x⌋` (`toReal_sub_floorToIntegral`).
 -/
@@ -167,10 +170,15 @@ theorem FitsExponentRange.mono {e e' : ℤ} (h : e ≤ e') (h' : FitsExponentRan
     FitsExponentRange spec e := by
   unfold FitsExponentRange at *; omega
 
-/-- A float with a positive exponent and a value of at most `2^(p-1)` does not exist. -/
-private theorem exponent_nonpos_of_toReal_le {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
-    (hc : IsCanonical spec (.finite s m e hm)) (hv : |toReal (.finite s m e hm)| ≤ 2 ^ (spec.mantissaBits - 1)) :
-    e ≤ 0 := by
+private theorem two_pow_pred_lt (spec : Format) :
+    ((2 ^ (spec.mantissaBits - 1) : ℕ) : ℝ) < 2 ^ spec.mantissaBits := by
+  have := Format.two_le_mantissaBits spec
+  exact_mod_cast Nat.pow_lt_pow_right (by norm_num) (by omega)
+
+/-- A canonical finite float with a positive exponent has absolute value at least `2^p`. -/
+private theorem exponent_nonpos_of_toReal_lt {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
+    (hc : IsCanonical spec (.finite s m e hm))
+    (hv : |toReal (.finite s m e hm)| < 2 ^ spec.mantissaBits) : e ≤ 0 := by
   by_contra he
   replace he : 0 < e := not_le.mp he
   obtain ⟨hmin, hmp, hlow⟩ := hc
@@ -185,6 +193,11 @@ private theorem exponent_nonpos_of_toReal_le {s : Sign} {m : ℕ} {e : ℤ} {hm 
     simp only [toReal, abs_mul, Sign.abs_toReal, one_mul, Nat.abs_cast, abs_of_pos (by positivity : (0 : ℝ) < 2 ^ e)]
   rw [h3] at hv
   push_cast at h1
+  have hpow : (2 : ℝ) ^ spec.mantissaBits = 2 * 2 ^ (spec.mantissaBits - 1) := by
+    rw [← pow_succ']
+    congr 1
+    have := Format.two_le_mantissaBits spec
+    omega
   have : (0 : ℝ) < 2 ^ (spec.mantissaBits - 1) := by positivity
   nlinarith
 
@@ -221,8 +234,33 @@ theorem normalize_zero_facts (M : ℤ) (zs : Sign)
   | zero => exact unpack_pack_zero _
   | finite s' m' t hm' =>
     have he : t ≤ 0 := by
-      refine exponent_nonpos_of_toReal_le hcan ?_
-      rw [hval]; exact_mod_cast hM
+      refine exponent_nonpos_of_toReal_lt hcan ?_
+      rw [hval]
+      exact lt_of_le_of_lt hM (two_pow_pred_lt spec)
+    exact unpack_pack_finite_of_fitsExponentRange hcan (FitsExponentRange.mono he h0)
+
+/-- A natural number below `2^p` is converted exactly, and `pack` and `unpack` preserve the result
+if the exponent `0` fits. -/
+theorem unpack_pack_ofNat (n : ℕ) (hn : n < 2 ^ spec.mantissaBits)
+    (h0 : FitsExponentRange spec 0) :
+    unpack spec (pack spec (UnpackedFloat.ofNat spec n)) = UnpackedFloat.ofNat spec n := by
+  have hcan := ofNat_isCanonical (spec := spec) n
+  have hfin := isFinite_ofNat (spec := spec) n
+  have hval : toReal (UnpackedFloat.ofNat spec n) = n := by
+    refine ofNat_exact n ?_
+    rcases Nat.eq_zero_or_pos n with h | h
+    · subst h; have := Format.two_le_mantissaBits spec; simp; omega
+    · exact (Nat.log2_lt h.ne').mpr hn
+  generalize hr : UnpackedFloat.ofNat spec n = r at hcan hval hfin
+  cases r with
+  | infinity => simp [IsFinite, isFinite] at hfin
+  | notANumber => simp [IsFinite, isFinite] at hfin
+  | zero => exact unpack_pack_zero _
+  | finite s m t hm =>
+    have he : t ≤ 0 := by
+      refine exponent_nonpos_of_toReal_lt hcan ?_
+      rw [hval, Nat.abs_cast]
+      exact_mod_cast hn
     exact unpack_pack_finite_of_fitsExponentRange hcan (FitsExponentRange.mono he h0)
 
 /-! ## `roundToIntegral` is exact -/

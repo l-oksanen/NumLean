@@ -21,6 +21,11 @@ operations (the standard model, the exact operations, the constants, the roundin
 once from them, in the namespace `NumLean.IEEEBinary`.
 
 The exact value `toReal` of such a type is the generic instance `IEEEBinary.instToReal`.
+
+The layer also holds the format-generic part of the laws of decimal literals (`## Decimal
+literals`): the exact values of the table entries and of small naturals, and the error of the fast
+and of the slow path of `ofScientific`. A type states `ofScientific_error_le` by unfolding its
+`ofScientific` and applying these.
 -/
 
 namespace NumLean
@@ -559,6 +564,74 @@ theorem cellIndex_of_isNaN {x : F} {n : ℕ} (h : ROps.isNaN x = true) :
     simp [UnpackedFloat.le, UnpackedFloat.compare] at h1
   rw [cellIndex_def]
   simp only [h1, ↓reduceIte]
+
+/-! ## Decimal literals
+
+The format-generic part of the laws of `ofScientific`: the exact values of the table entries and of
+small naturals, and the error of both paths of core's `ofScientific`. The per-type laws
+(`Float.ofScientific_error_le`, ...) only unfold the type's `ofScientific` and apply these. -/
+
+theorem toReal_of_unpack_eq_finite {x : F} {M : ℕ} {E : ℤ} {hM : 0 < M}
+    (hx : unpack x = .finite .positive M E hM) : ROps.IsFinite x ∧ toReal x = M * 2 ^ E := by
+  rw [isFinite_iff, toReal_def, hx]
+  exact ⟨rfl, by simp [UnpackedFloat.toReal, Sign.toReal]⟩
+
+/-- The natural numbers below `2 ^ p` are exact in `F`. -/
+theorem toReal_of_unpack_eq_ofNat {x : F} {n : ℕ}
+    (hx : unpack x = UnpackedFloat.unpack (format F)
+      (UnpackedFloat.pack (format F) (UnpackedFloat.ofNat (format F) n)))
+    (hn : n < 2 ^ (format F).mantissaBits) : ROps.IsFinite x ∧ toReal x = n := by
+  have hx' := hx.trans (unpack_pack_ofNat n hn (fitsExponentRange_zero (F := F)))
+  have hlog : n.log2 + 1 ≤ (format F).mantissaBits := by
+    rcases Nat.eq_zero_or_pos n with h | h
+    · have := Format.two_le_mantissaBits (format F)
+      subst h; simp; omega
+    · exact (Nat.log2_lt h.ne').mpr hn
+  rw [isFinite_iff, toReal_def, hx']
+  exact ⟨isFinite_ofNat n, ofNat_exact n hlog⟩
+
+/-- The fast path of core's `ofScientific`: both `x = m` and `y = 10 ^ e` are exact, and the result
+is one rounded multiplication or division. -/
+theorem ofScientific_fast_error_le {x y : F} {m e : ℕ} {s : Bool}
+    (hxf : ROps.IsFinite x) (hx : toReal x = m) (hyf : ROps.IsFinite y) (hy : toReal y = 10 ^ e)
+    (h : ROps.IsFinite (if s then x / y else x * y)) :
+    |toReal (if s then x / y else x * y) - scientificValue m s e| ≤
+      unitRoundoff F * |scientificValue m s e| + underflowBound F := by
+  cases s
+  · simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
+    have := mul_error_le h
+    rwa [hx, hy, show (m : ℝ) * 10 ^ e = scientificValue m false e by
+      simp [scientificValue]] at this
+  · simp only [↓reduceIte] at h ⊢
+    have := div_error_le hxf hyf h
+    rwa [hx, hy, show (m : ℝ) / 10 ^ e = scientificValue m true e by
+      simp [scientificValue, zpow_neg, div_eq_mul_inv]] at this
+
+/-- The slow path of core's `ofScientific`: the correctly rounded `m · 10 ^ (±e)`. -/
+theorem ofScientific_slow_error_le {x : F} {m e : ℕ} {s : Bool}
+    (hx : unpack x = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F)
+      (UnpackedFloat.ofScientific (format F) m (if s then Int.negOfNat e else Int.ofNat e))))
+    (h : ROps.IsFinite x) :
+    |toReal x - scientificValue m s e| ≤
+      unitRoundoff F * |scientificValue m s e| + underflowBound F := by
+  have hp : (format F).mantissaBits ≤ 2 ^ (format F).exponentBits := by
+    have h1 := (fitsExponentRange_zero_iff _).1 (fitsExponentRange_zero (F := F))
+    have h2 : 2 ^ ((format F).exponentBits - 1) ≤ 2 ^ (format F).exponentBits :=
+      Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _)
+    have h3 := Nat.two_pow_pos ((format F).exponentBits - 1)
+    unfold Format.exponentBias at h1
+    omega
+  have hc := ofScientific_isCanonical (spec := format F) m
+    (if s then Int.negOfNat e else Int.ofNat e)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc hx h
+  have := toReal_ofScientific_error_le (spec := format F) m
+    (if s then Int.negOfNat e else Int.ofNat e) hp hf
+  have hsv : (m : ℝ) * 10 ^ (if s then Int.negOfNat e else Int.ofNat e) =
+      scientificValue m s e := by
+    cases s <;> simp [scientificValue, Int.negOfNat_eq]
+  rw [hsv] at this
+  rw [unitRoundoff_eq, underflowBound_eq, he]
+  exact this
 
 end IEEEBinary
 

@@ -18,7 +18,11 @@ the generic ones of `NumLean.IEEEBinary` (`NumLean/Data/Scalars/IEEE/Binary.lean
 `LawfulRoundingROps Float` is `LawfulRoundingROps.ofIEEEBinary`.
 
 What stays here is per type: the numeric values `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the decimal literals
-(the table `Float.exactlyRepresentablePowersOfTen`) and `π`.
+and `π`. For the literals, the table `Float.exactlyRepresentablePowersOfTen` has 23 rows (each
+`10 ^ e` is exact, by `IEEEBinary.toReal_of_unpack_eq_finite`), and `Float.ofScientific_error_le`
+unfolds core's `Float.ofScientific` and applies the generic error of its fast path
+(`IEEEBinary.ofScientific_fast_error_le`) or of its slow path
+(`IEEEBinary.ofScientific_slow_error_le`); small naturals are exact by `IEEEBinary.toReal_of_unpack_eq_ofNat`.
 -/
 
 namespace NumLean
@@ -78,124 +82,135 @@ theorem underflowBound_eq_two_zpow : underflowBound Float = 2 ^ (-1075 : ℤ) :=
 
 section Literals
 
-private theorem pow10_of_unpack {x : Float} {M : ℕ} {E : ℤ} {hM : 0 < M} {e : ℕ}
-    (hx : x.toModel.unpack = .finite .positive M E hM) (hv : (M : ℝ) * 2 ^ E = 10 ^ e) :
-    ROps.IsFinite x ∧ toReal x = 10 ^ e := by
-  have hx' : IEEEBinary.unpack x = .finite .positive M E hM := hx
-  rw [IEEEBinary.isFinite_iff, IEEEBinary.toReal_def, hx']
-  exact ⟨rfl, by simpa [UnpackedFloat.toReal, Sign.toReal] using hv⟩
-
 /-- The table of exact powers of ten used by `Float.ofScientific`. -/
 private theorem pow10 (e : ℕ) (h : e ≤ 22) (h' : e < Float.exactlyRepresentablePowersOfTen.size) :
     ROps.IsFinite (Float.exactlyRepresentablePowersOfTen[e]'h') ∧
       toReal (Float.exactlyRepresentablePowersOfTen[e]'h') = 10 ^ e := by
   interval_cases e
-  · exact pow10_of_unpack (M := 4503599627370496) (E := -52) (hM := by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 4503599627370496) (E := -52)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 5629499534213120) (E := -49) (hM := by norm_num)
+        List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 5629499534213120) (E := -49)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 7036874417766400) (E := -46) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 7036874417766400) (E := -46)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 8796093022208000) (E := -43) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 8796093022208000) (E := -43)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 5497558138880000) (E := -39) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 5497558138880000) (E := -39)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 6871947673600000) (E := -36) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 6871947673600000) (E := -36)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 8589934592000000) (E := -33) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 8589934592000000) (E := -33)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 5368709120000000) (E := -29) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 5368709120000000) (E := -29)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 6710886400000000) (E := -26) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 6710886400000000) (E := -26)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 8388608000000000) (E := -23) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 8388608000000000) (E := -23)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 5242880000000000) (E := -19) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 5242880000000000) (E := -19)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 6553600000000000) (E := -16) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 6553600000000000) (E := -16)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 8192000000000000) (E := -13) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 8192000000000000) (E := -13)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 5120000000000000) (E := -9) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 5120000000000000) (E := -9)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 6400000000000000) (E := -6) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 6400000000000000) (E := -6)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 8000000000000000) (E := -3) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 8000000000000000) (E := -3)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 5000000000000000) (E := 1) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 5000000000000000) (E := 1)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 6250000000000000) (E := 4) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 6250000000000000) (E := 4)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 7812500000000000) (E := 7) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 7812500000000000) (E := 7)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 4882812500000000) (E := 11) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 4882812500000000) (E := 11)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 6103515625000000) (E := 14) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 6103515625000000) (E := 14)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 7629394531250000) (E := 17) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 7629394531250000) (E := 17)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
-  · exact pow10_of_unpack (M := 4768371582031250) (E := 21) (hM := by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
+  · exact (IEEEBinary.toReal_of_unpack_eq_finite (M := 4768371582031250) (E := 21)
+      (hM := by norm_num)
       (by simp only [Float.exactlyRepresentablePowersOfTen, List.getElem_toArray,
-        List.getElem_cons_succ, List.getElem_cons_zero]; rfl) (by norm_num)
+        List.getElem_cons_succ, List.getElem_cons_zero]; rfl)).imp_right
+      fun hv => hv.trans (by norm_num)
 
 /-- `n` converts exactly for `n < 2^53`. -/
 private theorem ofNat_small (n : ℕ) (hn : n < 2 ^ 53) :
     ROps.IsFinite n.toUInt64.toFloat ∧ toReal n.toUInt64.toFloat = n := by
   have hn' : n.toUInt64.toNat = n := by
     simp only [Nat.toUInt64]; exact Nat.mod_eq_of_lt (by omega)
-  have hlog : n.log2 + 1 ≤ Format.binary64.mantissaBits := by
-    rcases Nat.eq_zero_or_pos n with h | h
-    · subst h; simp [Format.mantissaBits]
-    · have := (Nat.log2_lt h.ne').mpr (show n < 2 ^ 53 from hn)
-      simp only [Format.mantissaBits]; omega
-  have hc := ofNat_isCanonical (spec := .binary64) n
-  have hv := ofNat_exact (spec := .binary64) n hlog
-  have hfin := isFinite_ofNat (spec := .binary64) n
-  rw [IEEEBinary.isFinite_iff, IEEEBinary.toReal_def]
-  change (UnpackedFloat.unpack .binary64 (UnpackedFloat.pack .binary64
-    (UnpackedFloat.ofNat .binary64 n.toUInt64.toNat))).IsFinite ∧
-    UnpackedFloat.toReal (UnpackedFloat.unpack .binary64 (UnpackedFloat.pack .binary64
-      (UnpackedFloat.ofNat .binary64 n.toUInt64.toNat))) = _
-  rw [hn']
-  generalize hx : UnpackedFloat.ofNat .binary64 n = x at hc hv hfin ⊢
-  cases x with
-  | infinity s => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at hfin
-  | notANumber => simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at hfin
-  | zero s => exact ⟨by rw [unpack_pack_zero]; rfl, by rw [unpack_pack_zero]; exact hv⟩
-  | finite s m e hm =>
-    have hu := unpack_pack_finite_of_lt hc 53 ?_
-      (by norm_num [Format.exponentBias, Format.mantissaBits])
-    · rw [hu]; exact ⟨rfl, hv⟩
-    · have : Sign.toReal s * m * 2 ^ e = (n : ℝ) := hv
-      have hpos : (0 : ℝ) < m * 2 ^ e := by positivity
-      have hs : Sign.toReal s = 1 := by
-        cases s
-        · simp [Sign.toReal] at this; nlinarith [(by positivity : (0 : ℝ) ≤ n)]
-        · rfl
-      rw [hs, one_mul] at this
-      rw [this]; exact_mod_cast (show n < 2 ^ 53 from hn)
+  have := IEEEBinary.toReal_of_unpack_eq_ofNat (x := n.toUInt64.toFloat)
+    (n := n.toUInt64.toNat) rfl (by rw [hn']; exact hn)
+  rwa [hn'] at this
 
 theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
     (h : ROps.IsFinite (OfScientific.ofScientific m s e : Float)) :
@@ -209,34 +224,9 @@ theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
     obtain ⟨hxf, hxv⟩ := ofNat_small m (lt_of_lt_of_le hfast.1 (by norm_num))
     obtain ⟨hyf, hyv⟩ := pow10 e hfast.2 (by
       simp [Float.exactlyRepresentablePowersOfTen]; omega)
-    cases s
-    · simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
-      have := IEEEBinary.mul_error_le h
-      rwa [hxv, hyv, show (m : ℝ) * 10 ^ e = scientificValue m false e by
-        simp [scientificValue]] at this
-    · simp only [↓reduceIte] at h ⊢
-      have := IEEEBinary.div_error_le hxf hyf h
-      rwa [hxv, hyv, show (m : ℝ) / 10 ^ e = scientificValue m true e by
-        simp [scientificValue, zpow_neg, div_eq_mul_inv]] at this
+    exact IEEEBinary.ofScientific_fast_error_le hxf hxv hyf hyv h
   · simp only [hfast, ↓reduceDIte] at h ⊢
-    rw [IEEEBinary.isFinite_iff] at h
-    change (UnpackedFloat.unpack .binary64 (UnpackedFloat.pack .binary64
-      (UnpackedFloat.ofScientific .binary64 m _))).IsFinite at h
-    have hc := ofScientific_isCanonical (spec := .binary64) m
-      (if s = true then Int.negOfNat e else Int.ofNat e)
-    have e' := unpack_pack_of_isFinite hc h
-    rw [e'] at h
-    have := toReal_ofScientific_error_le (spec := .binary64) m
-      (if s = true then Int.negOfNat e else Int.ofNat e) (by decide) h
-    have hsv : (m : ℝ) * 10 ^ (if s = true then Int.negOfNat e else Int.ofNat e) =
-        scientificValue m s e := by
-      cases s <;> simp [scientificValue, Int.negOfNat_eq]
-    rw [hsv] at this
-    rw [IEEEBinary.unitRoundoff_eq, IEEEBinary.underflowBound_eq, IEEEBinary.toReal_def]
-    change |UnpackedFloat.toReal (UnpackedFloat.unpack .binary64 (UnpackedFloat.pack .binary64
-      (UnpackedFloat.ofScientific .binary64 m _))) - _| ≤ _
-    rw [e']
-    exact this
+    exact IEEEBinary.ofScientific_slow_error_le rfl h
 
 private theorem unpack_pi :
     IEEEBinary.unpack (ROps.pi : Float) =
