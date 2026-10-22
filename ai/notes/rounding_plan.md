@@ -680,7 +680,31 @@ scalar components, `Tensor.rnorm_error_le` (real storage scalar, `LawfulRounding
 `(1 + γ(N-1)) N η`: `(2 γ' + u (1 + 2 γ')) √s + (1 + u) √(2 D) + η`. It assumes the finiteness of
 `im (x.dot x)` as well, since `rnorm x` finite only gives the real part.
 
-## Phase 5: Derived results
+## Phase 5: Derived results [done]
+
+**Status (done).** New modules: `Data/Tensor/Algebra/MatrixRounding` (matrix–vector, matrix–matrix and
+dot bounds against Mathlib's `*ᵥ`, `*`, `dotProduct`), `Data/Tensor/MaxEntry` (`Tensor.maxEntry`),
+`Mathlib/Rounding/LinearInterp` (pure ℝ interpolant), `NumLean/Rounding/LogSumExp`,
+`NumLean/Rounding/LinearInterp` (example algorithms); `Mathlib/Rounding/Norm` gained
+`frobenius_norm_le_of_abs_le`. New tests: `Tests/MatrixRounding`, `Tests/LogSumExp`,
+`Tests/LinearInterp`, each theorem with a `Float.<theorem>_err` example with `2⁻⁵³`, `2⁻¹⁰⁷⁵`.
+Theorems: `matVecMul_error_le`, `matVecMul_sup_error_le`, `matVecMul_euclidean_error_le`,
+`matMul_error_le`, `matMul_sup_error_le`, `matMul_frobenius_error_le`, `dot_error_le`, `dot_backward`,
+`matVecMul_backward`; `sumExp_error_le`, `logSumExpNaive_error_le`, `softmaxNaive_error_le`,
+`sumExpSub_error_le(_of_huge_spread)`, and the max-shifted `logSumExp`/`softmax` bounds (spread `A` and
+huge spread); `abs_realLinearInterp_sub_le`, `linearInterp_error_le`, `linearInterp_error_le_of_perturb`.
+Decisions settled:
+- the matrix forms carry `γ(N+2)` and `matVecMul.underflowError`, because `*ᵥ` is gemv/gemm with
+  `α = 1`, `β = 0` on `y = replicate 0`;
+- the hypothesis `h1 : toReal (1 : R) = 1`; `Float.toReal_one` and `Float32.toReal_one` are public;
+- `getElem_ofFlat_scalar` and `getElem_eq_getElem_flat_scalar` of `Equiv.lean` are public;
+- the matrix `EuclideanSpace`-style form is the Frobenius norm (`matMul_frobenius_error_le`, last term
+  `√(nI nK)` times the underflow term); the vector form uses `EuclideanSpace`;
+- logsumexp/softmax are example algorithms in `NumLean/Rounding/` (NumLean has no such operations;
+  promoting them to operations is left to the owner), with `Tensor.maxEntry` as the new max reduction;
+- interpolation: unit grid `0, …, n`, clamped `cellIndex`, `nextNode = min (k+1) n`, exact `s - floor s`
+  on `[0, n]`; the interpolation bounds take the extra hypothesis `0 ≤ L` (false for `n = 0` without it).
+Left for Phase 6: the README mention of the derived results (matrix, logsumexp/softmax, interpolation).
 
 - Against the Mathlib specs via the existing transfer (`euclideanEquiv`, `matrixEquiv`):
   entrywise, sup-norm and `EuclideanSpace` forms of matrix–vector and matrix–matrix products,

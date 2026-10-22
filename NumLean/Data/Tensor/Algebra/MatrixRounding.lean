@@ -28,6 +28,13 @@ it with sums over `Fin nJ` of the tensor entries. The index lemmas `getElem_matV
 layouts of `matVecMul` as tensor entries. `matMul_error_le` is the entrywise bound of `A *ᵥ B`
 against `toRealMatrix A * toRealMatrix B` (prototype `matmul_err`), from the gemm law through
 `matMul_entry_error_le` and `getElem_matMul_eq_tensorGemm`.
+
+The norm forms: `matVecMul_sup_error_le` (sup norm) and `matVecMul_euclidean_error_le`
+(`EuclideanSpace`), `matMul_sup_error_le` (Mathlib's elementwise norm) and
+`matMul_frobenius_error_le` (Frobenius norm), each with the underflow term scaled by the size of
+the result. `dot_error_le` bounds `x.dot y` against Mathlib's `dotProduct`. The backward forms
+`dot_backward` (`fl(x·y) = (x+Δx)·y + e`) and `matVecMul_backward` (`fl(Ax) = (A+ΔA)x + e`)
+perturb the first operand entrywise relatively.
 -/
 
 namespace NumLean.Tensor
