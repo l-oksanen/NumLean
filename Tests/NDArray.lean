@@ -2,6 +2,11 @@ module
 
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Scalars.Real
+public import NumLean.Data.Scalars.Float64
+public import NumLean.Data.Tensor.Append
+public meta import NumLean.Data.Scalars.Float64
+public meta import NumLean.Data.Tensor.Append
+public meta import NumLean.Data.Tensor.NDArray
 
 @[expose] public section
 
@@ -113,5 +118,110 @@ example : empty.toNDArray.withTensor h(0) (fun xs => xs.size) = some 0 := by
   unfold Tensor.NDArray.withTensor
   rw [Tensor.toTensor?_toNDArray]
   rfl
+
+/-! ### Growing a tensor: `push`, `append`, `appendRows` at `Float` -/
+
+def v3 : Tensor Float (Fin 3) := Tensor.ofFn fun i => i.val.toFloat + 1.0
+
+def v2 : Tensor Float (Fin 2) := Tensor.ofFn fun i => 10.0 * (i.val.toFloat + 1.0)
+
+-- The vector `[1, 2, 3]` with `7` pushed.
+#guard
+  let ys := v3.push 7.0
+  ArrayType.size ys.data == 4 && ys[(0 : Fin 4)] == 1.0 && ys[(1 : Fin 4)] == 2.0
+    && ys[(2 : Fin 4)] == 3.0 && ys[(3 : Fin 4)] == 7.0
+
+-- Pushing onto the empty vector.
+#guard
+  let ys := (Tensor.ofFn (X := Float) (I := Fin 0) fun i => i.elim0).push 5.0
+  ArrayType.size ys.data == 1 && ys[(0 : Fin 1)] == 5.0
+
+-- `[1, 2, 3]` followed by `[10, 20]`.
+#guard
+  let ys := v3.append v2
+  ArrayType.size ys.data == 5 && ys[(0 : Fin 5)] == 1.0 && ys[(2 : Fin 5)] == 3.0
+    && ys[(3 : Fin 5)] == 10.0 && ys[(4 : Fin 5)] == 20.0
+
+def m22 : Tensor Float (Fin 2 × Fin 2) := Tensor.ofFn fun (i, j) => 2.0 * i.val.toFloat + j.val.toFloat
+
+def m12 : Tensor Float (Fin 1 × Fin 2) := Tensor.ofFn fun (_, j) => 100.0 + j.val.toFloat
+
+-- A `2×2` matrix with a `1×2` row below it.
+#guard
+  let a := m22.appendRows m12
+  ArrayType.size a.data == 6 && (List.finRange 2).all fun i => (List.finRange 2).all fun j =>
+    a[(i.castAdd 1, j)] == m22[(i, j)] && a[((0 : Fin 1).natAdd 2, j)] == m12[((0 : Fin 1), j)]
+  && a[((2 : Fin 3), (1 : Fin 2))] == 101.0
+
+/-! ### Growing an `NDArray` along the leading axis -/
+
+section Growth
+
+open Tensor
+
+-- `push` onto the empty array.
+#guard
+  let a := ((NDArray.emptyWithCapacity 4 : NDArray Float).push 1.0).push 2.0
+  a.rank == hp(•) && a.shape.leading == 2 && a.shape.numel == 2 && ArrayType.size a.data == 2
+
+-- `Inhabited` is the empty array.
+#guard (default : NDArray Float).shape.numel == 0
+
+def m23 : Tensor Float (Fin 2 × Fin 3) := Tensor.ofFn fun (i, j) => 3.0 * i.val.toFloat + j.val.toFloat
+
+def m43 : Tensor Float (Fin 4 × Fin 3) := Tensor.ofFn fun (i, j) => 100.0 + 3.0 * i.val.toFloat + j.val.toFloat
+
+-- `append` of a `2×3` and a `4×3` array is `6×3`.
+#guard
+  let a := m23.toNDArray.append m43.toNDArray (by decide)
+  a.shape.leading == 6 && a.shape.numel == 18 && ArrayType.size a.data == 18
+    && (a.toTensor? (I := Fin 6 × Fin 3)).isSome
+
+-- `SameExceptLeading` is decidable.
+example : Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(4, 3) := by decide
+
+example : ¬ Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(2, 4) := by decide
+
+example : ¬ Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(2) := by decide
+
+/-! ### Building by `push` and reading back -/
+
+/-- `[0, 1, …, n - 1]` as an `NDArray`, built by `n` pushes from the empty array. -/
+def buildByPush (n : Nat) : NDArray Float := Id.run do
+  let mut xs : NDArray Float := NDArray.emptyWithCapacity 0
+  for i in [0:n] do
+    xs := xs.push i.toFloat
+  return xs
+
+-- Every one of the 10⁶ entries, read back through `withTensor`, is its index.
+#guard ((buildByPush 1000000).withTensor h(1000000) fun (t : Tensor Float (Fin 1000000)) =>
+  Nat.all 1000000 fun i hi => t[(⟨i, hi⟩ : Fin 1000000)] == i.toFloat) == some true
+
+/-- Three pushes from the empty array are the tensor `((e.push a).push b).push c`. -/
+example (a b c : Float) :
+    let e : Tensor Float (Fin 0) :=
+      ⟨ArrayType.emptyWithCapacity (0 * 1), by simp⟩
+    ((((NDArray.emptyWithCapacity 0 : NDArray Float).push a).push b).push c).toTensor?
+        (I := Fin 3) = some (((e.push a).push b).push c) :=
+  NDArray.toTensor?_push (NDArray.toTensor?_push (NDArray.toTensor?_push
+    (NDArray.toTensor?_emptyWithCapacity 0) a) b) c
+
+/-- … and its entries are `a`, `b`, `c`. -/
+example (a b c : Float) (e : Tensor Float (Fin 0)) :
+    let t := ((e.push a).push b).push c
+    t[(0 : Fin 3)] = a ∧ t[(1 : Fin 3)] = b ∧ t[(2 : Fin 3)] = c := by
+  refine ⟨?_, ?_, ?_⟩
+  · exact (Tensor.getElem_push_castSucc _ c (Fin.castSucc (0 : Fin 1))).trans
+      ((Tensor.getElem_push_castSucc _ b (0 : Fin 1)).trans (Tensor.getElem_push_last e a))
+  · exact (Tensor.getElem_push_castSucc _ c (Fin.last 1)).trans (Tensor.getElem_push_last _ b)
+  · exact Tensor.getElem_push_last _ c
+
+-- Appending a `1×3` to a `2×3` array is the tensor `appendRows`.
+example (t : Tensor Float (Fin 2 × Fin 3)) (u : Tensor Float (Fin 1 × Fin 3)) :
+    (t.toNDArray.append u.toNDArray (show Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(1, 3) by decide)).toTensor? (I := Fin 3 × Fin 3) =
+      some (t.appendRows u) :=
+  NDArray.toTensor?_appendRows (Tensor.toTensor?_toNDArray _) (Tensor.toTensor?_toNDArray _) _
+
+end Growth
 
 end Tests.NDArray

@@ -149,6 +149,18 @@ class ComplexPairOps (R : outParam (Type u)) (K : Type v) [FieldOps R] [RCOps R 
   im_neg : ∀ z : K, RCOps.im (-z) = -RCOps.im z := by intros; rfl
   im_star : ∀ z : K, RCOps.im (star z) = -RCOps.im z := by intros; rfl
 
+/-- `ComplexOf R C`: `C` is the complex scalar that goes with the real scalar `R`.
+
+A marker class without fields: it makes `C` an output of `R`, while `RCOps R C` stays the
+operations class. The intended binder pattern is `{C : Type} [ComplexOf R C] [RCOps R C]`, with
+`ComplexOf` first so that it fixes `C`.
+
+`RCOps (R : outParam _) K` determines `R` from `K` and never `K` from `R`; and since
+`ROps R` extends `RCOps R R`, a search for `RCOps Float ?C` would even pick `C := Float`.
+Instances: `Float`/`Complex64`, `Float32`/`Complex32`, `ℝ`/`ℂ`. -/
+@[hierarchy_graph algebra_ops]
+class ComplexOf (R : Type) (C : outParam Type) : Prop
+
 /-- The laws of the complex-like scalar `K` over the real scalar `R`, which `toReal` identifies
 with `ℝ`: the real and imaginary parts `toReal (re z)`, `toReal (im z)` are `K`'s `ℝ`-valued
 coordinates (`RCOps.toComplex`). The componentwise laws of `re` (`re_add`, …) are the literal

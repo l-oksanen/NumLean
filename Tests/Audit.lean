@@ -70,7 +70,7 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
   -- Guards against a vacuous pass.
   if names.size < 5000 then
     throwError "audit checked only {names.size} constants, expected thousands"
-  for n in [``NumLean.Buffer.ext, ``NumLean.ArrayType.ext, ``Float.ofBits_toBits,
+  for n in [``NumLean.Buffer.ext, ``NumLean.ArrayType.ext, ``Float.toBits_injective,
       ``NumLean.Rounding.SumTree.eval_error_le, ``NumLean.Rounding.gamma_add_le,
       ``Float.Model.UnpackedFloat.toReal_add_error_le,
       ``Float.Model.UnpackedFloat.toReal_ofScientific_error_le,

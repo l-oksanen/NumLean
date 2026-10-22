@@ -57,9 +57,6 @@ theorem Sign.div_eq_mul (s₁ s₂ : Sign) : s₁ / s₂ = s₁ * s₂ := by
 theorem Sign.cast_apply (s : Sign) (n : ℕ) : ((s.apply n : ℤ) : ℝ) = s.toReal * n := by
   cases s <;> simp [Sign.apply, Sign.toReal]
 
-@[simp] theorem Sign.ofBitVec_toBitVec (s : Sign) : Sign.ofBitVec s.toBitVec = s := by
-  cases s <;> rfl
-
 end Float.Model.UnpackedFloat
 
 namespace Float.Model.Format

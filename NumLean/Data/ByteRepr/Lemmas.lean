@@ -13,17 +13,15 @@ The statements are in the shape of the laws of `NumLean.ByteRepr` (`read_write`,
 
 @[expose] public section
 
-namespace ByteArray
+namespace NumLean.ByteArray
+
+open _root_.ByteArray
 
 theorem set_eq_set! (bs : ByteArray) (i : Nat) (v : UInt8) (h : i < bs.size) :
     bs.set i v h = bs.set! i v := by
   apply ByteArray.ext
   simp only [data_set, ByteArray.set!]
   simp [Array.setIfInBounds_def, h]
-
-theorem size_set (bs : ByteArray) (i : Nat) (v : UInt8) (h : i < bs.size) :
-    (bs.set i v h).size = bs.size := by
-  rw [set_eq_set!, size_set!]
 
 theorem getElem?_set!_self (bs : ByteArray) (i : Nat) (v : UInt8) (h : i < bs.size) :
     (bs.set! i v)[i]? = some v := by
@@ -66,7 +64,7 @@ theorem getElem?_extract_zero (bs : ByteArray) {m j : Nat} (hj : j < m) :
     simp
   · rw [getElem?_neg _ j (by rw [size_extract]; omega), getElem?_neg bs j hb]
 
-end ByteArray
+end NumLean.ByteArray
 
 namespace NumLean.Bytes
 

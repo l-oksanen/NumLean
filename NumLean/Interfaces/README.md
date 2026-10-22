@@ -94,9 +94,12 @@ There is no `FloatArray`-based storage, no sized view of `ArrayType`, and no com
 
 ### Float bits and postulates
 
-`Float.ofBits_toBits` and `Float32.ofBits_toBits` are proved from the core `Float.Model`/
-`Float32.Model`, through the generic `UnpackedFloat.pack_unpack` (`NumLean/Data/Scalars/IEEE/Bits.lean`,
-which imports only `Init`; `Float64/Bits.lean` and `Float32/Bits.lean` only specialise it). The library depends only on `propext`, `Classical.choice` and `Quot.sound`;
+The round trip `Float.ofBits_toBits` and `Float32.ofBits_toBits` comes from Batteries
+(`Batteries.Data.Float.Lemmas`, proved from the core `Float.Model`/`Float32.Model` through the
+generic `UnpackedFloat.pack_unpack_of_valid`); NumLean does not redeclare it. The IEEE layer
+(`NumLean/Data/Scalars/IEEE/Bits.lean`) imports `Batteries.Data.Float.Lemmas`, and
+`Float64/Bits.lean` and `Float32/Bits.lean` keep `Float.Model.ofBits_toBits`/
+`Float32.Model.ofBits_toBits` and `toBits_injective`. The library depends only on `propext`, `Classical.choice` and `Quot.sound`;
 `Tests/Audit.lean` checks this for every safe `NumLean.*` constant at build time.
 
 ### `unsafe` views and trusted run-time code
@@ -205,6 +208,8 @@ classes with default proofs `by intros; rfl`, and are never hypotheses of a theo
   - `ComplexPairOps R K`, a Prop mixin: `im (make a b) = b`, `im (-z) = -im z`,
     `im (star z) = -im z`. They are true for complex pairs and false on real scalars, where `im` is
     the constant `+0` and `-(+0) = -0`.
+  - `ComplexOf R C`, a fieldless Prop marker making `C` an output of `R` (`RCOps R C` determines
+    `R` from `C`, not `C` from `R`). Binder pattern: `{C : Type} [ComplexOf R C] [RCOps R C]`.
 
 `LawfulRCOps` and `LawfulROps` keep the `toReal` laws; `LawfulRoundingROps` has the single field
 `isRoundingModel` (below) and `toReal_one`, and every exact `LawfulROps` is a `LawfulRoundingROps`
@@ -309,7 +314,8 @@ the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.u
 `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
 once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegral`/
 `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Bits.lean` has
-`pack_unpack` (the generic core of `Float.ofBits_toBits`); `IEEE/OfRat.lean` has
+`toNat_one_append` and imports Batteries' `pack_unpack_of_valid` (the generic core of
+`Float.ofBits_toBits`); `IEEE/OfRat.lean` has
 `ratToUnpackedFloat`, the correctly rounded conversion of a rational.
 
 **Examples at `Float`**, one constants-filled test per kernel with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the

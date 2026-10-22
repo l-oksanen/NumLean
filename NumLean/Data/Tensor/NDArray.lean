@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Data.Tensor.Append
 public import NumLean.Data.Tensor.Reshape
 
 @[expose] public section
@@ -11,7 +12,10 @@ namespace Tensor
 
 Unlike `Tensor X I`, an `NDArray X` does not require its index type to be known until a caller
 checks its runtime shape.  Its payload is a `Ks` storage whose size is the packed scalar length,
-so constructing an `NDArray` never entails conversion through `Array`. -/
+so constructing an `NDArray` never entails conversion through `Array`.
+
+An `NDArray` grows along its leading axis through the storage's own `push` and `append`
+(`NDArray.push`, `NDArray.append`): amortised, nothing is copied beyond the storage's growth. -/
 structure NDArray (X : Type u)
     {Ks : Type v} {K : Type w} {nX : Nat}
     [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
@@ -42,6 +46,77 @@ theorem mk?_eq_some (rank : Rank) (shape : Shape rank) (data : Ks)
 theorem mk?_eq_none {rank : Rank} {shape : Shape rank} (data : Ks)
     (h : ArrayType.size data ≠ shape.numel * nX) : mk? (X := X) rank shape data = none := by
   simp [mk?, h]
+
+/-! ### Growing along the leading axis -/
+
+/-- The empty rank-1 array, with room for `c` elements. -/
+@[inline]
+def emptyWithCapacity (c : Nat) : NDArray X :=
+  { rank := hp(•)
+    shape := h(0)
+    data := ArrayType.emptyWithCapacity (c * nX)
+    size_data := by simp [HTuple.numel] }
+
+instance : Inhabited (NDArray X) := ⟨emptyWithCapacity 0⟩
+
+/-- The shape `h(s.numel + 1)` of an array of shape `s` after a push. A rank-1 shape is updated in
+place (without walking the shape), which keeps the compiled `push` loop free of allocations. -/
+@[inline]
+def pushShape : {r : Rank} → Shape r → Shape hp(•)
+  | _, .leaf n => .leaf (n + 1)
+  | _, s => .leaf (s.numel + 1)
+
+theorem pushShape_eq {r : Rank} (s : Shape r) : pushShape s = h(s.numel + 1) := by
+  cases s <;> rfl
+
+/-- Add one element at the end. On a rank-1 array this is the push of the storage; any other
+array is first read as its flattened rank-1 storage (like NumPy's `append` without an axis), so
+`push` is total and needs no proof in a build loop. The result has rank 1 and shape
+`h(xs.shape.numel + 1)`. -/
+@[inline]
+def push (xs : NDArray X) (x : X) : NDArray X :=
+  match xs with
+  | { shape, data, size_data, .. } =>
+    { rank := hp(•)
+      shape := pushShape shape
+      data := HasFlatRepr.push data x
+      size_data := by
+        rw [HasFlatRepr.size_push, size_data, pushShape_eq]
+        simp [HTuple.numel, Nat.add_mul] }
+
+/-- Concatenate two arrays along the leading axis. The shapes must agree except in the size of
+that axis; the rank and the other axes are those of `xs`. -/
+@[inline]
+def append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) : NDArray X :=
+  { rank := xs.rank
+    shape := xs.shape.withLeading (xs.shape.leading + ys.shape.leading)
+    data := ArrayType.append xs.data ys.data
+    size_data := by
+      rw [ArrayType.size_append, xs.size_data, ys.size_data,
+        Shape.numel_withLeading_leading_add h, Nat.add_mul] }
+
+@[simp] theorem rank_emptyWithCapacity (c : Nat) :
+    (emptyWithCapacity (X := X) c).rank = hp(•) := rfl
+
+@[simp] theorem shape_emptyWithCapacity (c : Nat) :
+    (emptyWithCapacity (X := X) c).shape = h(0) := rfl
+
+@[simp] theorem rank_push (xs : NDArray X) (x : X) : (xs.push x).rank = hp(•) := rfl
+
+@[simp] theorem shape_push (xs : NDArray X) (x : X) :
+    (xs.push x).shape = h(xs.shape.numel + 1) := pushShape_eq xs.shape
+
+@[simp] theorem data_push (xs : NDArray X) (x : X) :
+    (xs.push x).data = HasFlatRepr.push xs.data x := rfl
+
+@[simp] theorem rank_append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys h).rank = xs.rank := rfl
+
+@[simp] theorem shape_append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys h).shape = xs.shape.withLeading (xs.shape.leading + ys.shape.leading) := rfl
+
+@[simp] theorem data_append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys h).data = ArrayType.append xs.data ys.data := rfl
 
 end NDArray
 
@@ -179,6 +254,64 @@ theorem NDArray.withTensor_toNDArray {r : Rank} {shape : Shape r}
     (k : Tensor X (indexTypeOfShape shape) → α) :
     xs.toNDArray.withTensor shape k = some (k xs) := by
   simp [NDArray.withTensor, toTensor?_toNDArray]
+
+/-! ### Growth and the checked conversion
+
+If an `NDArray` converts to a tensor `t`, then pushing onto it (or appending to it) converts to the
+tensor `t.push x` (`t.append u`, `t.appendRows u`) of `Tensor/Append.lean`: the old elements keep
+their indices and the new ones come after them, as `Tensor.getElem_push_castSucc`, `getElem_push_last`,
+`getElem_append_castAdd`, `getElem_append_natAdd` and the `appendRows` versions state. -/
+
+section Growth
+
+variable {n m : Nat}
+
+theorem NDArray.toTensor?_emptyWithCapacity (c : Nat) :
+    (NDArray.emptyWithCapacity (X := X) c).toTensor? (I := Fin 0) =
+      some (Tensor.mk (X := X) (I := Fin 0) (ArrayType.emptyWithCapacity (c * nX))
+        (by simp)) := by
+  exact NDArray.toTensor?_mk_self (I := Fin 0) (X := X) _ (by simp [HTuple.numel])
+
+theorem NDArray.toTensor?_push {xs : NDArray X} {t : Tensor X (Fin n)}
+    (h : xs.toTensor? (I := Fin n) = some t) (x : X) :
+    (xs.push x).toTensor? (I := Fin (n + 1)) = some (t.push x) := by
+  have hx := NDArray.toNDArray_of_toTensor?_eq_some xs t h
+  subst hx
+  exact toTensor?_toNDArray (t.push x)
+
+theorem NDArray.withTensor_push {xs : NDArray X} {t : Tensor X (Fin n)}
+    (h : xs.toTensor? (I := Fin n) = some t) (x : X)
+    (k : Tensor X (Fin (n + 1)) → α) :
+    (xs.push x).withTensor h(n + 1) k = some (k (t.push x)) :=
+  congrArg (Option.map k) (NDArray.toTensor?_push h x)
+
+theorem NDArray.toTensor?_append {xs ys : NDArray X} {t : Tensor X (Fin m)}
+    {u : Tensor X (Fin n)} (ht : xs.toTensor? (I := Fin m) = some t)
+    (hu : ys.toTensor? (I := Fin n) = some u) (hxy : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys hxy).toTensor? (I := Fin (m + n)) = some (t.append u) := by
+  have hx := NDArray.toNDArray_of_toTensor?_eq_some xs t ht
+  have hy := NDArray.toNDArray_of_toTensor?_eq_some ys u hu
+  subst hx hy
+  exact toTensor?_toNDArray (t.append u)
+
+theorem NDArray.withTensor_append {xs ys : NDArray X} {t : Tensor X (Fin m)}
+    {u : Tensor X (Fin n)} (ht : xs.toTensor? (I := Fin m) = some t)
+    (hu : ys.toTensor? (I := Fin n) = some u) (hxy : xs.shape.SameExceptLeading ys.shape)
+    (k : Tensor X (Fin (m + n)) → α) :
+    (xs.append ys hxy).withTensor h(m + n) k = some (k (t.append u)) :=
+  congrArg (Option.map k) (NDArray.toTensor?_append ht hu hxy)
+
+theorem NDArray.toTensor?_appendRows {J : Type v} {nJ : Nat} {q : Rank} {sJ : Shape q}
+    [IndexType J nJ] [TensorIndexType J nJ q sJ] {xs ys : NDArray X} {t : Tensor X (Fin m × J)}
+    {u : Tensor X (Fin n × J)} (ht : xs.toTensor? (I := Fin m × J) = some t)
+    (hu : ys.toTensor? (I := Fin n × J) = some u) (hxy : xs.shape.SameExceptLeading ys.shape) :
+    (xs.append ys hxy).toTensor? (I := Fin (m + n) × J) = some (t.appendRows u) := by
+  have hx := NDArray.toNDArray_of_toTensor?_eq_some xs t ht
+  have hy := NDArray.toNDArray_of_toTensor?_eq_some ys u hu
+  subst hx hy
+  exact toTensor?_toNDArray (t.appendRows u)
+
+end Growth
 
 end Tensor
 end NumLean
