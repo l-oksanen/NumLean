@@ -23,8 +23,33 @@ model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_sm
 * `toRealVec`, `toRealMatrix`, `toComplexVec`, `toComplexMatrix`: the entries of a vector or
   matrix tensor as a `Fin nI → ℝ` / `Matrix (Fin nI) (Fin nJ) ℝ` (or `ℂ`), which Mathlib's
   `*ᵥ`, `dotProduct` and `*` act on; `toRealVec_eq_toRn` relates the vector to `toRn`. The lemmas
-  that they are the `finvecEquiv`/`matrixEquiv` images are in `Data/Tensor/Algebra/Equiv.lean`.
+  that they are the `finvecEquiv`/`matrixEquiv` images are in `Data/Tensor/Algebra/Equiv.lean`;
+* `|A|` for a real matrix, the entrywise absolute value, with `Matrix.abs_apply`: Mathlib has no
+  entrywise lattice order on `Matrix`, so the instance `Matrix.EntrywiseOrder.instLattice` is
+  *scoped* (`open scoped Matrix.EntrywiseOrder`), like the norms `Matrix.Norms.*`. On `Fin n → ℝ`
+  `|v|` is Mathlib's, with `Pi.abs_apply`;
+* `toEuclid v`, the vector `v : Fin n → ℝ` as a point of `EuclideanSpace ℝ (Fin n)`, so that
+  Euclidean norms of `toRealVec` expressions are `‖toEuclid v‖`.
 -/
+
+namespace Matrix
+
+namespace EntrywiseOrder
+
+/-- The entrywise lattice order on real matrices (so that `|A|` is the entrywise absolute value).
+Mathlib has none on `Matrix` (only the Loewner order, scoped in `MatrixOrder`), so this instance
+is scoped: `open scoped Matrix.EntrywiseOrder`. -/
+scoped instance instLattice {m n : Type*} : Lattice (Matrix m n ℝ) :=
+  inferInstanceAs (Lattice (m → n → ℝ))
+
+end EntrywiseOrder
+
+open scoped EntrywiseOrder in
+/-- The entries of `|A|` are the absolute values of the entries of `A`. -/
+@[simp]
+theorem abs_apply {m n : Type*} (A : Matrix m n ℝ) (i : m) (j : n) : |A| i j = |A i j| := rfl
+
+end Matrix
 
 namespace NumLean.Tensor
 
@@ -33,6 +58,13 @@ open Tensor
 variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [IndexType I nI]
+
+/-- A real vector as a point of `EuclideanSpace ℝ (Fin n)`: the Euclidean norm `‖toEuclid v‖` of
+`v : Fin n → ℝ` is `√(∑ i, v i ^ 2)`. -/
+abbrev toEuclid {n : ℕ} (v : Fin n → ℝ) : EuclideanSpace ℝ (Fin n) := WithLp.toLp 2 v
+
+@[simp]
+theorem toEuclid_apply {n : ℕ} (v : Fin n → ℝ) (i : Fin n) : toEuclid v i = v i := rfl
 
 /-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
 theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
