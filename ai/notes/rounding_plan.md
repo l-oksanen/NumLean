@@ -1031,3 +1031,49 @@ chapter is the answer. Also add one pointer from `Reasoning` ("What has been pro
      already shows the audit idiom).
   10. **What is not covered.** `TensorScatterAddOps`, complex division, FMA, compensated summation,
       libm accuracy.
+
+### Upstream candidates
+
+For Lean core (or Mathlib/Batteries); nothing is upstreamed in this plan. Names are taken from the
+files and were grepped. All live in `Float.Model.UnpackedFloat` (or `Float.Model`/`Float`, as noted),
+so they already sit in core's namespaces.
+
+**1. The `IEEE/` correctness proofs: `Float.Model` operations round correctly.**
+
+- `IEEE/Mantissa.lean` (`…UnpackedFloat.ExtendedMantissa`): `approximates_exact`,
+  `Approximates.shiftRight`, `Approximates.abs_roundedMantissa_sub_le`, `approximates_ofFraction`:
+  the guard/sticky-bit calculus under everything else.
+- `IEEE/Round.lean`: `roundWithAccuracy_isCanonical`, `abs_toReal_roundWithAccuracy_sub_le`: rounding
+  to the format is canonical and within the accuracy bound.
+- `IEEE/Pack.lean`: `unpack_isCanonical`, `unpack_pack_finite`, `unpack_pack_finite_of_fitsExponentRange`,
+  `unpack_pack_resign`, `unpack_pack_unpack`: bit patterns and the unpacked form agree.
+- `IEEE/Ops.lean`: `toReal_add_error_le`, `toReal_sub_error_le`, `toReal_mul_error_le`,
+  `toReal_div_error_le`, `unpack_pack_of_isFinite`: the four operations, relative error `u` plus the
+  underflow term.
+- `IEEE/Sqrt.lean`: `toReal_sqrt_error_le`.
+- `IEEE/Compare.lean`: `compare_eq_some_compare_toReal`, `le_iff_toReal_le`, `lt_iff_toReal_lt`.
+- `IEEE/OfScientific.lean`: `toReal_ofScientific_error_le`, `unpack_pack_finite_of_lt`.
+- `Float64/Bits.lean`: `Float.Model.ofBits_toBits`, `Float.ofBits_toBits` (and `toBits_injective`).
+
+What a core PR needs:
+- The statements use `ℝ` (`toReal`), and core does not depend on Mathlib. Either restate over `ℚ`
+  or integer mantissa and exponent (`m * 2^e`) and re-prove, or home the theorems in Mathlib or
+  Batteries. The `ℝ`-free restatement is the real work; the proofs are about the same.
+- Private helpers (lines with `private` per file: 23 in `Floor`, 8 in `Ops`, 7 in `Round`, 3 each in
+  `OfScientific` and `Pack`, 1 each in `Sqrt` and `Compare`, none in `Mantissa`) would be made public,
+  or stay private inside the PR.
+- `IsCanonical`, `Accuracy` and `Format` appear in the hypotheses of most theorems; the PR must carry
+  those definitions too if core lacks them.
+
+**2. A provable `Float.floor`/`ceil`/`round`.**
+
+- Core's `Float.floor`/`ceil`/`round` are opaque externs with no `Float.Model` body, so nothing about
+  them can be proved. NumLean's `NumLean.Float.exactFloor`, `exactCeil`, `exactRound`
+  (`Float64/Floor.lean`) give them the model bodies `floorToIntegral`/`ceilToIntegral`/
+  `roundToIntegral` with a trusted `implemented_by` onto the C call; the exactness theorems are in
+  `IEEE/Floor.lean` (`toReal_floorToIntegral`, `toReal_ceilToIntegral`, `toReal_roundToIntegral`,
+  `isFinite_ceilToIntegral`, `isFinite_roundToIntegral`, `unpack_pack_floorToIntegral`).
+- Upstreaming them as `Float.Model` operations (so that `Float.floor` itself has a body) would
+  remove NumLean's one trusted `implemented_by` for these.
+- A bit-level `@[csimp]` compiled path was measured and rejected in Phase 3 (1.05–1.9× slower than
+  the C call, see the Phase 3 benchmark); upstream would keep the C call as the compiled code.
