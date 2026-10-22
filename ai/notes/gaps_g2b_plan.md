@@ -82,6 +82,44 @@ to the reference row.
 `offsetsValidDecidable` ran at M = 10⁵ without a stack overflow, so M was not reduced. The whole
 `bucket?` is dominated by `mkLinear?` (80%): the certificate check costs six times the bucketing.
 
+### Phase 1 bench: reserve
+
+`Benchmarks/ReserveBenchmark.lean` (`lake build reserveBenchmark`, no warnings): `N` calls of
+`ArrayType.push` on a `Buffer UInt64`, ~10⁷ pushes per row (`10⁷ / N` builds), best of 8 trials, the
+four methods alternated with the order rotating per trial, one process, every buffer consumed (size
+and last element). (a) from `emptyWithCapacity 0`; (b) the same after `reserve xs N`; (c) from
+`emptyWithCapacity N`; (d) an exclusive buffer of `min 10⁵ (N/2)` elements (built untimed), then
+`reserve` to `N` and the remaining pushes (timed, per remaining push; N = 10⁵ has a 5·10⁴ base).
+
+Command (i7-1280P, P-core thread 11):
+`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/reserveBenchmark`.
+Machine state: both runs back to back, started when load1 < 6 and CPU 11 ≤ 5% busy over 3 s (load1
+4.06, CPU 11 0%); CPU 10, its sibling thread, never went below ~10–45% busy in 30 gate attempts
+(other workflows), so the s1 gate on both threads could not be used. Wall 6.70 s / 6.73 s against
+user 6.60 s / 6.62 s (no suspend).
+
+| N | run | (a) no reserve | (b) reserve N | (c) capacity N | (d) 10⁵ + reserve | b/a | b/c |
+|---|---|---|---|---|---|---|---|
+| 10⁵ | 1 | 6.73 | 5.77 | 5.74 | 6.59 | 0.86 | 1.01 |
+| 10⁵ | 2 | 6.65 | 5.91 | 5.76 | 6.54 | 0.89 | 1.03 |
+| 10⁶ | 1 | 6.85 | 5.76 | 5.77 | 6.04 | 0.84 | 1.00 |
+| 10⁶ | 2 | 6.79 | 5.80 | 5.94 | 6.02 | 0.85 | 0.98 |
+| 10⁷ | 1 | 7.32 | 5.76 | 5.84 | 5.76 | 0.79 | 0.99 |
+| 10⁷ | 2 | 7.83 | 6.00 | 6.04 | 5.97 | 0.77 | 0.99 |
+
+ns per push. (b) ≈ (c) < (a) at every N, as expected: (b) is 11–23% faster than (a), and the gap
+grows with N (fewer doubling copies and page faults). (d) is slightly above (c) at 10⁵/10⁶, where
+its timed part includes the one copy of the base into the reserved array.
+
+C check (`.lake/build/ir/Benchmarks/ReserveBenchmark.c`):
+- the reserve (`buildB`, `finishD`) is the inline block of `Bytes.reserve`: `lean_is_exclusive`,
+  `lean_sarray_capacity(b_) < k_`, `lean_alloc_sarray(1, s_, k_ > s_ ? k_ : s_)`, `__builtin_memcpy`,
+  `lean_dec_ref`; `lp_NumLean_NumLean_Bytes_reserve` appears only as a declaration, never called;
+- the push loop (`forIn'.loop … fill_spec__0___redArg`) has no `lean_box_uint64` and no `lean_apply_*`;
+  the `lean_box_uint64` calls in the file are in `checksum` and `work`, outside the loop;
+- the payload stays exclusive: the loop is a `goto _start` carrying the byte array through the
+  inline truncate/extend/set blocks; the timings show no copies ((b) = (c)).
+
 ## Phase 2: Loop bounds and contiguous copies
 
 - **Gap 4.** `for_all_fast` over a `USize` range (`forAllInRcoNativeLoop`) takes the `Std.Rco` object:

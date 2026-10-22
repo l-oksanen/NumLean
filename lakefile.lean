@@ -96,6 +96,11 @@ lean_exe bucketBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe reserveBenchmark where
+  root := `Benchmarks.ReserveBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 @[test_driver]
 lean_exe tests where
   root := `Tests
