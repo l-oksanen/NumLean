@@ -4,6 +4,7 @@ public import NumLean.Data.Tensor.Algebra.Equiv
 public import NumLean.Data.Tensor.Algebra.Rounding
 public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Interfaces.Rounding
+public import NumLean.Mathlib.Rounding.Backward
 
 @[expose] public section
 
@@ -84,6 +85,101 @@ theorem matVecMul.underflowError_nonneg (R : Type) [ROps R] [ToReal R] [LawfulRo
   have hγ := Rounding.gamma_nonneg hu hn
   unfold matVecMul.underflowError
   positivity
+
+section Dot
+
+open TensorRingOps
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+  {I : Type} {nI : Nat} [IndexType I nI]
+
+/-- Entry `k` of the flat view of a vector is the entry `fromFin k`. -/
+theorem getElem_flat_fin (x : Tensor R I) (k : Fin (nI * 1)) :
+    x.flat[k] = x[fromFin (I := I) (Fin.cast (Nat.mul_one nI) k)] := by
+  rw [getElem_eq_getElem_flat_scalar x]
+  simp [toFin_fromFin]
+  rfl
+
+/-- The flat entry of a vector at the identity layout of `dot`, at the `j`-th point of
+`h(nI * 1)`, is the entry `fromFin j`. -/
+theorem getElem_flat_layout_id_dot (x : Tensor R I) (j : Fin (h(nI * 1) : Shape _).numel) :
+    x.flat[((Layout.id h(nI * 1)) (fromFin (I := FinHTuple h(nI * 1)) j).val : Nat)]'
+        (FinHTupleMap.eval_toScalar_lt_fin _ _) =
+      x[fromFin (I := I) (Fin.cast (by simp) j)] :=
+  (getElem_layout_eq_fin (x.flat : Tensor R (Fin (nI * 1))) (Layout.id h(nI * 1))
+    (fromFin j) (show Fin (nI * 1) from j) (layout_id_fromFin (nI * 1) j)).trans
+    (getElem_flat_fin x _)
+
+variable [ROps R] [TensorRingOps Rs R]
+
+variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
+
+omit [LawfulRoundingROps R] in
+/-- The `tensorDot` law for `x.dot y`, with the sums over `Fin nI` of the tensor entries. -/
+theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = true)
+    (hn : (nI : ℝ) * unitRoundoff R < 1) :
+    |toReal (x.dot y) - ∑ j : Fin nI, toReal (x[fromFin (I := I) j]) * toReal (y[fromFin (I := I) j])| ≤
+      Rounding.gamma (unitRoundoff R) nI *
+          ∑ j : Fin nI, |toReal (x[fromFin (I := I) j]) * toReal (y[fromFin (I := I) j])| +
+        (1 + Rounding.gamma (unitRoundoff R) (nI - 1)) * nI * underflowBound R := by
+  have hd := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Rs) (R := R)
+    (x.flat : Tensor R (Fin (nI * 1))) (Layout.id h(nI * 1)) (y.flat : Tensor R (Fin (nI * 1)))
+    (Layout.id h(nI * 1)) hfin (by simpa using hn)
+  have hnum : (h(nI * 1) : Shape _).numel = nI := by simp
+  have hs : ∀ f : R → R → ℝ, ∑ j : Fin (h(nI * 1) : Shape _).numel,
+      (let j := fromFin (I := FinHTuple h(nI * 1)) j
+       f (x.flat[((Layout.id h(nI * 1)) j.val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
+         (y.flat[((Layout.id h(nI * 1)) j.val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) =
+      ∑ j : Fin nI, f (x[fromFin (I := I) j]) (y[fromFin (I := I) j]) := fun f =>
+    Fintype.sum_equiv (finCongr hnum) _ _ fun j => by
+      simp only [getElem_flat_layout_id_dot]
+      rfl
+  have e1 := hs fun a b => toReal a * toReal b
+  have e2 := hs fun a b => |toReal a * toReal b|
+  simp only at e1 e2
+  refine le_of_eq_of_le ?_ (hd.trans_eq ?_)
+  · exact congrArg (fun t => |toReal (x.dot y) - t|) e1.symm
+  · refine (congrArg (fun t => Rounding.gamma (unitRoundoff R) (h(nI * 1) : Shape _).numel * t +
+      (1 + Rounding.gamma (unitRoundoff R) ((h(nI * 1) : Shape _).numel - 1)) *
+        ((h(nI * 1) : Shape _).numel : ℝ) * underflowBound R) e2).trans ?_
+    rw [hnum]
+
+omit [LawfulRoundingROps R] in
+/-- Dot product against Mathlib's `dotProduct` (prototype `dot_err`):
+`|fl(x·y) - x·y| ≤ γ N |x|·|y| + (1 + γ(N-1)) N η`, `N = nI`. -/
+theorem dot_error_le (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = true)
+    (hn : (nI : ℝ) * unitRoundoff R < 1) :
+    |toReal (x.dot y) - dotProduct (toRealVec x) (toRealVec y)| ≤
+      Rounding.gamma (unitRoundoff R) nI *
+          dotProduct (fun i => |toRealVec x i|) (fun i => |toRealVec y i|) +
+        (1 + Rounding.gamma (unitRoundoff R) (nI - 1)) * nI * underflowBound R := by
+  simpa [dotProduct, abs_mul] using dot_entry_error_le x y hfin hn
+
+/-- Backward form of `dot_error_le` (prototype `dot_backward`): `fl(x·y) = (x + Δx)·y + e` with
+`|Δxᵢ| ≤ γ N |xᵢ|` and `|e| ≤ (1 + γ(N-1)) N η`. -/
+theorem dot_backward (x y : Tensor R I) (hfin : ROps.isFinite (x.dot y) = true)
+    (hn : (nI : ℝ) * unitRoundoff R < 1) :
+    ∃ Δx : Fin nI → ℝ, (∀ i, |Δx i| ≤ Rounding.gamma (unitRoundoff R) nI * |toRealVec x i|) ∧
+      ∃ e : ℝ, |e| ≤ (1 + Rounding.gamma (unitRoundoff R) (nI - 1)) * nI * underflowBound R ∧
+        toReal (x.dot y) = dotProduct (toRealVec x + Δx) (toRealVec y) + e := by
+  have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
+  have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
+  have hγ := Rounding.gamma_nonneg hu hn
+  have hγ0 := Rounding.gamma_nonneg hu (Rounding.natCast_mul_lt_one_of_le hu (Nat.sub_le nI 1) hn)
+  have hD : 0 ≤ (1 + Rounding.gamma (unitRoundoff R) (nI - 1)) * nI * underflowBound R := by
+    positivity
+  obtain ⟨θ, hθ, e, he, hF⟩ := Rounding.exists_backward_of_forward
+    (fun i => toRealVec x i * toRealVec y i) (toReal (x.dot y)) _ _ hγ hD
+    (by simpa [dotProduct, abs_mul] using dot_error_le x y hfin hn)
+  refine ⟨fun i => θ i * toRealVec x i, fun i => ?_, e, he, ?_⟩
+  · rw [abs_mul]
+    exact mul_le_mul_of_nonneg_right (hθ i) (abs_nonneg _)
+  · rw [hF]
+    simp only [dotProduct, Pi.add_apply]
+    congr 1
+    exact Finset.sum_congr rfl fun i _ => by ring
+
+end Dot
 
 section MatVecMul
 
@@ -228,6 +324,35 @@ theorem matVecMul_euclidean_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I 
       (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
     (matVecMul_abs_nonneg A x)
     fun i => matVecMul_error_le h1 A x i (hfin i) hn
+
+open Matrix in
+/-- Backward form of `matVecMul_error_le` (prototype `matvec_backward`): `fl(A x) = (A + ΔA) x + e`
+with `|ΔAᵢⱼ| ≤ γ(N+2) |Aᵢⱼ|` and `|eᵢ| ≤ matVecMul.underflowError R N`, `N = nJ`. -/
+theorem matVecMul_backward (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (x : Tensor R J)
+    (hfin : ∀ i : Fin nI, ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
+    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    ∃ ΔA : Matrix (Fin nI) (Fin nJ) ℝ,
+      (∀ i j, |ΔA i j| ≤ Rounding.gamma (unitRoundoff R) (nJ + 2) * |toRealMatrix A i j|) ∧
+      ∃ e : Fin nI → ℝ, (∀ i, |e i| ≤ matVecMul.underflowError R nJ) ∧
+        toRealVec (A *ᵥ x) = (toRealMatrix A + ΔA) *ᵥ toRealVec x + e := by
+  have hγ := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
+  have hη := matVecMul.underflowError_nonneg R nJ
+    (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn)
+  have hrow : ∀ i : Fin nI, ∃ θ : Fin nJ → ℝ, (∀ j, |θ j| ≤ Rounding.gamma (unitRoundoff R) (nJ + 2)) ∧
+      ∃ e : ℝ, |e| ≤ matVecMul.underflowError R nJ ∧
+        toRealVec (A *ᵥ x) i = ∑ j, toRealMatrix A i j * toRealVec x j * (1 + θ j) + e := fun i =>
+    Rounding.exists_backward_of_forward (fun j => toRealMatrix A i j * toRealVec x j) _ _ _ hγ hη
+      (by simpa [Matrix.mulVec, dotProduct, abs_mul] using matVecMul_error_le h1 A x i (hfin i) hn)
+  choose θ hθ e he hF using hrow
+  refine ⟨Matrix.of fun i j => θ i j * toRealMatrix A i j, fun i j => ?_, e, he, ?_⟩
+  · simp only [Matrix.of_apply]
+    rw [abs_mul]
+    exact mul_le_mul_of_nonneg_right (hθ i j) (abs_nonneg _)
+  · funext i
+    rw [hF i]
+    simp only [Matrix.mulVec, dotProduct, Pi.add_apply, Matrix.add_apply, Matrix.of_apply]
+    congr 1
+    exact Finset.sum_congr rfl fun j _ => by ring
 
 end MatVecMul
 

@@ -168,4 +168,42 @@ theorem Float.matMul_frobenius_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[
 
 end Frobenius
 
+/-- `x.dot y` on `Float^[n]` with the constants filled in: if the computed dot product is finite
+and `n 2⁻⁵³ < 1`, it is within `γ_n |x|·|y| + (1 + γ_{n-1}) n η` of `x·y`, `u = 2⁻⁵³`,
+`η = 2⁻¹⁰⁷⁵`. -/
+theorem Float.dot_err {n : Nat} (x y : Float^[n]) (hfin : ROps.isFinite (x.dot y) = true)
+    (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    |toReal (x.dot y) - dotProduct (toRealVec x) (toRealVec y)| ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) n *
+          dotProduct (fun i => |toRealVec x i|) (fun i => |toRealVec y i|) +
+        (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ) := by
+  have := dot_error_le x y hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+
+/-- Backward form of `Float.dot_err`: `fl(x·y) = (x + Δx)·y + e`, `|Δxᵢ| ≤ γ_n |xᵢ|`. -/
+theorem Float.dot_backward {n : Nat} (x y : Float^[n]) (hfin : ROps.isFinite (x.dot y) = true)
+    (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    ∃ Δx : Fin n → ℝ, (∀ i, |Δx i| ≤ Rounding.gamma (2 ^ (-53 : ℤ)) n * |toRealVec x i|) ∧
+      ∃ e : ℝ, |e| ≤ (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ) ∧
+        toReal (x.dot y) = dotProduct (toRealVec x + Δx) (toRealVec y) + e := by
+  have := NumLean.Tensor.dot_backward x y hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+
+open Matrix in
+/-- Backward form of `Float.matVecMul_err`: `fl(A x) = (A + ΔA) x + e` with
+`|ΔAᵢⱼ| ≤ γ_{n+2} |Aᵢⱼ|` and `|eᵢ| ≤ ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η`. -/
+theorem Float.matVecMul_backward {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
+    (hfin : ∀ i : Fin m, ROps.isFinite ((A *ᵥ x)[fromFin (I := Fin m) i]) = true)
+    (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    ∃ ΔA : Matrix (Fin m) (Fin n) ℝ,
+      (∀ i j, |ΔA i j| ≤ Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) * |toRealMatrix A i j|) ∧
+      ∃ e : Fin m → ℝ,
+        (∀ i, |e i| ≤ ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
+          2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) ∧
+        toRealVec (A *ᵥ x) = (toRealMatrix A + ΔA) *ᵥ toRealVec x + e := by
+  have := NumLean.Tensor.matVecMul_backward Float.toReal_one A x hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] at this
+
 end NumLean.Tests.MatrixRounding
