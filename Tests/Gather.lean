@@ -16,18 +16,18 @@ instance : HasDefaultFlatRepr Nat (Array Nat) where
 instance : HasDefaultFlatRepr (Nat × Nat) (Array Nat) where
 
 def nonAffineMap : LookupMap 3 5 where
-  table := USizeArray.mk #[4, 1, 3]
-  table_size := rfl
+  table := Buffer.ofArray #[4, 1, 3]
+  table_size := by simp
   table_bound := by
     intro i
-    fin_cases i <;> simp [USizeArray.get!]
+    fin_cases i <;> simp
 
 def pairMap : LookupMap 2 3 where
-  table := USizeArray.mk #[2, 0]
-  table_size := rfl
+  table := Buffer.ofArray #[2, 0]
+  table_size := by simp
   table_bound := by
     intro i
-    fin_cases i <;> simp [USizeArray.get!]
+    fin_cases i <;> simp
 
 def scalars : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
 def pairs : Tensor (Nat × Nat) (Fin 3) := Tensor.ofFn fun i => (10 * (i.val + 1), 10 * (i.val + 1) + 1)

@@ -12,7 +12,7 @@ namespace Tensor
 namespace Bucketed
 
 /-- The checkable certificate carried by stable bucket metadata. -/
-def Certificate (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) : Prop :=
+def Certificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) : Prop :=
   keys.size = n ∧
   permutation.size = n ∧
   inverse.size = n ∧
@@ -39,7 +39,7 @@ def Certificate (nBuckets n : Nat) (keys permutation inverse offsets : USizeArra
       position.1 < (offsets.get! (bucket.1 + 1)).toNat)
     ↔ (keys.get! (permutation.get! position.1).toNat).toNat = bucket.1)
 
-instance certificateDecidable (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) :
+instance certificateDecidable (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (Certificate nBuckets n keys permutation inverse offsets) := by
   unfold Certificate
   infer_instance
@@ -96,19 +96,19 @@ end Bucketed
 /-- Proof-carrying metadata for a stable bucket ordering of `n` source elements. -/
 structure Bucketed (nBuckets n : Nat) where
   /-- The original bucket key for every source element. -/
-  keys : USizeArray
+  keys : Buffer UInt64
   /-- Packed map from sorted position to source position. -/
-  permutation : USizeArray
+  permutation : Buffer UInt64
   /-- Packed inverse map from source position to sorted position. -/
-  inverse : USizeArray
+  inverse : Buffer UInt64
   /-- CSR bucket boundaries in sorted-position space. -/
-  offsets : USizeArray
+  offsets : Buffer UInt64
   certificate : Bucketed.Certificate nBuckets n keys permutation inverse offsets
 
 namespace Bucketed
 
 /-- Check raw packed arrays before treating them as stable bucket metadata. -/
-def mk? (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) :
+def mk? (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
     Option (Bucketed nBuckets n) :=
   if h : Certificate nBuckets n keys permutation inverse offsets then
     some { keys, permutation, inverse, offsets, certificate := h }
@@ -116,14 +116,14 @@ def mk? (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) :
     none
 
 @[simp]
-theorem mk?_eq_some (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray)
+theorem mk?_eq_some (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
     (h : Certificate nBuckets n keys permutation inverse offsets) :
     mk? nBuckets n keys permutation inverse offsets =
       some { keys, permutation, inverse, offsets, certificate := h } := by
   simp [mk?, h]
 
 @[simp]
-theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray)
+theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
     (h : ¬ Certificate nBuckets n keys permutation inverse offsets) :
     mk? nBuckets n keys permutation inverse offsets = none := by
   simp [mk?, h]
@@ -132,7 +132,7 @@ theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : USize
 
 Unlike `Certificate`, this uses only adjacent sorted positions and adjacent equal-key source
 positions.  The CSR clauses check the lower and upper boundary of every bucket span. -/
-def LinearCertificate (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) : Prop :=
+def LinearCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) : Prop :=
   keys.size = n ∧
   permutation.size = n ∧
   inverse.size = n ∧
@@ -170,7 +170,7 @@ Each bounded universal is represented by `Nat.all`, whose runtime implementation
 recursive.  The accompanying equivalence keeps `LinearCertificate` as the public proposition
 and lets the checked constructor retain its proof-carrying interface. -/
 def LinearCertificateChecked (nBuckets n : Nat)
-    (keys permutation inverse offsets : USizeArray) : Prop :=
+    (keys permutation inverse offsets : Buffer UInt64) : Prop :=
   keys.size = n ∧
   permutation.size = n ∧
   inverse.size = n ∧
@@ -205,7 +205,7 @@ def LinearCertificateChecked (nBuckets n : Nat)
       (keys.get! (permutation.get! (offsets.get! (bucket + 1)).toNat).toNat).toNat))) = true
 
 theorem linearCertificateChecked_iff (nBuckets n : Nat)
-    (keys permutation inverse offsets : USizeArray) :
+    (keys permutation inverse offsets : Buffer UInt64) :
     LinearCertificateChecked nBuckets n keys permutation inverse offsets ↔
       LinearCertificate nBuckets n keys permutation inverse offsets := by
   unfold LinearCertificateChecked LinearCertificate
@@ -282,7 +282,7 @@ theorem linearCertificateChecked_iff (nBuckets n : Nat)
           (keys.get! (permutation.get! (offsets.get! (bucket.1 + 1)).toNat).toNat).toNat)).mpr hboundaries
 
 instance linearCertificateDecidable (nBuckets n : Nat)
-    (keys permutation inverse offsets : USizeArray) :
+    (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (LinearCertificate nBuckets n keys permutation inverse offsets) := by
   let _ : Decidable (LinearCertificateChecked nBuckets n keys permutation inverse offsets) := by
     unfold LinearCertificateChecked
@@ -314,7 +314,7 @@ private theorem lt_of_adjacent_lt {f : Nat → Nat} {i j : Nat}
       (hstep k (by omega) (by omega))
 
 theorem LinearCertificate.toCertificate {nBuckets n : Nat}
-    {keys permutation inverse offsets : USizeArray}
+    {keys permutation inverse offsets : Buffer UInt64}
     (h : LinearCertificate nBuckets n keys permutation inverse offsets) :
     Certificate nBuckets n keys permutation inverse offsets := by
   rcases h with ⟨hkeys, hpermutation, hinverse, hkeyBound, hpermutationBound, hinverseBound,
@@ -406,7 +406,7 @@ theorem LinearCertificate.toCertificate {nBuckets n : Nat}
         omega
 
 /-- Check raw packed bucket arrays in linear time before attaching the global certificate. -/
-def mkLinear? (nBuckets n : Nat) (keys permutation inverse offsets : USizeArray) :
+def mkLinear? (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
     Option (Bucketed nBuckets n) :=
   if h : LinearCertificate nBuckets n keys permutation inverse offsets then
     some { keys, permutation, inverse, offsets, certificate := LinearCertificate.toCertificate h }
@@ -482,10 +482,10 @@ theorem offsets_valid_for_ragged (bucketed : Bucketed nBuckets n) :
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [bucketed.certificate.offsets_size]
     omega
-  · apply USize.le_antisymm
-    · rw [USize.le_iff_toNat_le, bucketed.certificate.offsets_zero]
+  · apply UInt64.le_antisymm
+    · rw [UInt64.le_iff_toNat_le, bucketed.certificate.offsets_zero]
       exact Nat.le_refl 0
-    · rw [USize.le_iff_toNat_le]
+    · rw [UInt64.le_iff_toNat_le]
       exact Nat.zero_le _
   · intro i
     have hsize := bucketed.certificate.offsets_size
@@ -522,10 +522,10 @@ theorem toRagged_segment_key (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fi
 end Bucketed
 
 /-- All source keys are valid bucket indices. -/
-def KeysInRange (nBuckets : Nat) (keys : USizeArray) : Prop :=
+def KeysInRange (nBuckets : Nat) (keys : Buffer UInt64) : Prop :=
   ∀ i : Fin keys.size, (keys.get! i.1).toNat < nBuckets
 
-instance keysInRangeDecidable (nBuckets : Nat) (keys : USizeArray) :
+instance keysInRangeDecidable (nBuckets : Nat) (keys : Buffer UInt64) :
     Decidable (KeysInRange nBuckets keys) := by
   exact decidable_of_iff
     (Nat.all keys.size (fun i _ => decide ((keys.get! i).toNat < nBuckets)) = true)
@@ -535,8 +535,8 @@ instance keysInRangeDecidable (nBuckets : Nat) (keys : USizeArray) :
         (keys.get! i.1).toNat < nBuckets)
 
 /-- Count source keys into a packed bucket-count buffer. -/
-def bucketCounts (nBuckets : Nat) (keys : USizeArray) : USizeArray :=
-  let rec loop (i : Nat) (counts : USizeArray) : USizeArray :=
+def bucketCounts (nBuckets : Nat) (keys : Buffer UInt64) : Buffer UInt64 :=
+  let rec loop (i : Nat) (counts : Buffer UInt64) : Buffer UInt64 :=
     if i < keys.size then
       let key := (keys.get! i).toNat
       loop (i + 1) (counts.set! key (counts.get! key + 1))
@@ -544,51 +544,51 @@ def bucketCounts (nBuckets : Nat) (keys : USizeArray) : USizeArray :=
       counts
   termination_by keys.size - i
   decreasing_by omega
-  loop 0 (USizeArray.replicate nBuckets 0)
+  loop 0 (Buffer.replicate nBuckets 0)
 
 /-- Turn packed bucket counts into CSR offsets. -/
-def bucketOffsets (nBuckets : Nat) (counts : USizeArray) : USizeArray :=
-  let rec loop (bucket : Nat) (total : USize) (offsets : USizeArray) : USizeArray :=
+def bucketOffsets (nBuckets : Nat) (counts : Buffer UInt64) : Buffer UInt64 :=
+  let rec loop (bucket : Nat) (total : UInt64) (offsets : Buffer UInt64) : Buffer UInt64 :=
     if bucket < nBuckets then
       loop (bucket + 1) (total + counts.get! bucket) (offsets.set! bucket total)
     else
       offsets.set! nBuckets total
   termination_by nBuckets - bucket
   decreasing_by omega
-  loop 0 0 (USizeArray.replicate (nBuckets + 1) 0)
+  loop 0 0 (Buffer.replicate (nBuckets + 1) 0)
 
 /-- Copy the first `nBuckets` CSR offsets into the packed cursor buffer. -/
-def bucketCursors (nBuckets : Nat) (offsets : USizeArray) : USizeArray :=
-  let rec loop (bucket : Nat) (cursors : USizeArray) : USizeArray :=
+def bucketCursors (nBuckets : Nat) (offsets : Buffer UInt64) : Buffer UInt64 :=
+  let rec loop (bucket : Nat) (cursors : Buffer UInt64) : Buffer UInt64 :=
     if bucket < nBuckets then
       loop (bucket + 1) (cursors.set! bucket (offsets.get! bucket))
     else
       cursors
   termination_by nBuckets - bucket
   decreasing_by omega
-  loop 0 (USizeArray.replicate nBuckets 0)
+  loop 0 (Buffer.replicate nBuckets 0)
 
 /-- Fill stable source-order permutation and inverse buffers using packed cursors. -/
-def bucketMaps (keys : USizeArray) (cursors : USizeArray) : USizeArray × USizeArray :=
-  let rec loop (source : Nat) (cursors permutation inverse : USizeArray) :
-      USizeArray × USizeArray :=
+def bucketMaps (keys : Buffer UInt64) (cursors : Buffer UInt64) : Buffer UInt64 × Buffer UInt64 :=
+  let rec loop (source : Nat) (cursors permutation inverse : Buffer UInt64) :
+      Buffer UInt64 × Buffer UInt64 :=
     if source < keys.size then
       let key := (keys.get! source).toNat
       let position := cursors.get! key
       loop (source + 1) (cursors.set! key (position + 1))
-        (permutation.set! position.toNat source.toUSize)
+        (permutation.set! position.toNat source.toUInt64)
         (inverse.set! source position)
     else
       (permutation, inverse)
   termination_by keys.size - source
   decreasing_by omega
-  loop 0 cursors (USizeArray.replicate keys.size 0) (USizeArray.replicate keys.size 0)
+  loop 0 cursors (Buffer.replicate keys.size 0) (Buffer.replicate keys.size 0)
 
 /-- Stably bucket packed source indices by packed integer key.
 
 The kernel first validates key bounds, then uses packed count, offset, cursor, permutation, and
 inverse buffers.  The final checked constructor attaches the stable-bucketing certificate. -/
-def bucket? (nBuckets : Nat) (keys : USizeArray) : Option (Bucketed nBuckets keys.size) :=
+def bucket? (nBuckets : Nat) (keys : Buffer UInt64) : Option (Bucketed nBuckets keys.size) :=
   if _ : KeysInRange nBuckets keys then
     let counts := bucketCounts nBuckets keys
     let offsets := bucketOffsets nBuckets counts
@@ -599,7 +599,7 @@ def bucket? (nBuckets : Nat) (keys : USizeArray) : Option (Bucketed nBuckets key
     none
 
 /-- A source key outside the requested bucket range makes `bucket?` reject the input. -/
-theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : USizeArray)
+theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt64)
     (i : Fin keys.size) (h : nBuckets ≤ (keys.get! i.1).toNat) :
     bucket? nBuckets keys = none := by
   unfold bucket?

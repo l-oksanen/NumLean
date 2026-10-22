@@ -40,15 +40,15 @@ example : (Bucket.valid.keys.get! (Bucket.valid.permutation.get! (0 : Fin 5).1).
 
 example : (Bucket.valid.toRagged Bucket.values).start (Bucket.valid.raggedBucket Bucket.values 1) = 1 := by
   simp [Bucketed.toRagged, Bucketed.raggedBucket, Ragged.start, Bucket.valid,
-    Bucket.offsets, USizeArray.get!]
+    Bucket.offsets]
 
 example : (Bucket.valid.toRagged Bucket.values).finish (Bucket.valid.raggedBucket Bucket.values 1) = 4 := by
   simp [Bucketed.toRagged, Bucketed.raggedBucket, Ragged.finish, Bucket.valid,
-    Bucket.offsets, USizeArray.get!]
+    Bucket.offsets]
 
 example : (Bucket.valid.gather Bucket.values)[(3 : Fin 5)] = Bucket.values[(4 : Fin 5)] := by
   rw [Bucket.valid.gather_access]
-  simp [Bucketed.sourceMap, Bucket.valid, Bucket.permutation, LookupMap.get, USizeArray.get!]
+  simp [Bucketed.sourceMap, Bucket.valid, Bucket.permutation, LookupMap.get]
 
 /-- Exact real-valued reference scatter-add with a repeated destination. -/
 def realScatter : Vector ℝ 2 :=
@@ -103,7 +103,7 @@ def scatterSegmentToBucket {len : Nat} (src : Tensor.View Float (Fin len) (Fin 5
   src.scatterAdd (dst.mkView dstMap)
 
 /-- A packed Float particle payload with repeated keys and two empty buckets. -/
-def pipelineKeys : USizeArray := USizeArray.mk #[2, 0, 2, 0, 2]
+def pipelineKeys : Buffer UInt64 := Buffer.ofArray #[2, 0, 2, 0, 2]
 def pipelineValues : Tensor Float (Fin 5) :=
   Tensor.ofVector #v[1, 2, 3, 4, 5]
 def pipelineDestination : Tensor Float (Fin 4) :=
@@ -113,30 +113,36 @@ def floatAt5 (xs : Tensor Float (Fin 5)) (i : Fin 5) : Float := xs[i]
 def floatAt4 (xs : Tensor Float (Fin 4)) (i : Fin 4) : Float := xs[i]
 
 /-- End-to-end packed Float bucket → gather → CSR segment → scatter-add evaluation. -/
+def packedBucketGatherScatterChecksOf (bucketed : Bucketed 4 5) : Bool :=
+  let gathered := bucketed.gather pipelineValues
+  let ragged := bucketed.toRagged pipelineValues
+  let dst0 := scatterSegmentToBucket
+    (ragged.segment (bucketed.raggedBucket pipelineValues 0)) pipelineDestination 0
+  let dst1 := scatterSegmentToBucket
+    (ragged.segment (bucketed.raggedBucket pipelineValues 1)) dst0 1
+  let dst2 := scatterSegmentToBucket
+    (ragged.segment (bucketed.raggedBucket pipelineValues 2)) dst1 2
+  let dst3 := scatterSegmentToBucket
+    (ragged.segment (bucketed.raggedBucket pipelineValues 3)) dst2 3
+  let g0 := floatAt5 gathered 0
+  let g1 := floatAt5 gathered 1
+  let g2 := floatAt5 gathered 2
+  let g3 := floatAt5 gathered 3
+  let g4 := floatAt5 gathered 4
+  let d0 := floatAt4 dst3 0
+  let d1 := floatAt4 dst3 1
+  let d2 := floatAt4 dst3 2
+  let d3 := floatAt4 dst3 3
+  g0 == 2 && g1 == 4 && g2 == 1 && g3 == 3 && g4 == 5 &&
+    d0 == 6 && d1 == 0 && d2 == 9 && d3 == 0
+
+theorem pipelineKeys_size : pipelineKeys.size = 5 := by simp [pipelineKeys]
+
+/-- `Buffer.size` of a literal does not reduce by `rfl`, so the size `5` is transported along
+`pipelineKeys_size`. -/
 def packedBucketGatherScatterChecks : Bool :=
   match Tensor.bucket? 4 pipelineKeys with
-  | some bucketed =>
-    let gathered := bucketed.gather pipelineValues
-    let ragged := bucketed.toRagged pipelineValues
-    let dst0 := scatterSegmentToBucket
-      (ragged.segment (bucketed.raggedBucket pipelineValues 0)) pipelineDestination 0
-    let dst1 := scatterSegmentToBucket
-      (ragged.segment (bucketed.raggedBucket pipelineValues 1)) dst0 1
-    let dst2 := scatterSegmentToBucket
-      (ragged.segment (bucketed.raggedBucket pipelineValues 2)) dst1 2
-    let dst3 := scatterSegmentToBucket
-      (ragged.segment (bucketed.raggedBucket pipelineValues 3)) dst2 3
-    let g0 := floatAt5 gathered 0
-    let g1 := floatAt5 gathered 1
-    let g2 := floatAt5 gathered 2
-    let g3 := floatAt5 gathered 3
-    let g4 := floatAt5 gathered 4
-    let d0 := floatAt4 dst3 0
-    let d1 := floatAt4 dst3 1
-    let d2 := floatAt4 dst3 2
-    let d3 := floatAt4 dst3 3
-    g0 == 2 && g1 == 4 && g2 == 1 && g3 == 3 && g4 == 5 &&
-      d0 == 6 && d1 == 0 && d2 == 9 && d3 == 0
+  | some bucketed => packedBucketGatherScatterChecksOf (pipelineKeys_size ▸ bucketed)
   | none => false
 
 def packedScatterChecks : Bool :=
