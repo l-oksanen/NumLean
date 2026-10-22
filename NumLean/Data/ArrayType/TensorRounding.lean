@@ -16,8 +16,7 @@ public import NumLean.Mathlib.Rounding.Loop
 which are left folds from `0` over `NumLean.entries (0...shape)` (`Vector.tensorSum_eq_foldl`,
 `Vector.tensorDot_eq_foldl`). The bounds are the fields `tensorSum_error_le` and
 `tensorDot_error_le` of `LawfulRoundingTensorRingOps`, proved from the loop toolkit
-`NumLean/Mathlib/Rounding/Loop.lean`. `tensorDot` takes `hstar : ∀ a, star a = a`, discharged per
-instance (real scalars).
+`NumLean/Mathlib/Rounding/Loop.lean`. `tensorDot` uses `star x = x` (`ROps.star_eq`).
 
 The elementwise kernels `tensorScal`, `tensorMul`, `tensorAxpy`, `tensorAxpySelf` and `tensorGer`
 are bounded at the tuple-indexed entries (`Vector.getElem_tensor*_eval`) by the single-step
@@ -57,7 +56,7 @@ theorem tensorSum_error_le {r : Rank} {n : Nat} {shape : Shape r}
   · exact congrArg toReal (Tensor.getElem_nat_eq_getElem_toVector xs _ _)
   · exact congrArg (|toReal ·|) (Tensor.getElem_nat_eq_getElem_toVector xs _ _)
 
-theorem tensorDot_error_le (hstar : ∀ a : R, star a = a) {r : Rank} {m n : Nat} {shape : Shape r}
+theorem tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor R (Fin m)) (ymap : Layout shape h(m))
     (hfin : ROps.isFinite (ArrayType.tensorDot xs xmap ys ymap) = true)
@@ -75,7 +74,7 @@ theorem tensorDot_error_le (hstar : ∀ a : R, star a = a) {r : Rank} {m n : Nat
         (1 + Rounding.gamma (unitRoundoff R) (shape.numel - 1)) * shape.numel *
           underflowBound R := by
   rw [ArrayType.tensorDot_eq, Vector.tensorDot_eq_foldl] at hfin ⊢
-  simp only [hstar] at hfin ⊢
+  simp only [ROps.star_eq] at hfin ⊢
   have key := Rounding.foldl_zero_add_mul_error_le LawfulRoundingROps.isRoundingModel
     LawfulRoundingROps.toReal_zero LawfulRoundingROps.zero_add_exact
     (NumLean.entries ((0 : Shape r)...shape))

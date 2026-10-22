@@ -26,8 +26,8 @@ has depth at most `N - 1`, so the bounds with `γ (N - 1)` hold for every summat
 the plan), with and without FMA, provided the C kernels are compiled with `-ffp-contract=off`.
 At `ℝ` the instance is exact (`u = η = 0`).
 
-The sesquilinear `tensorDot` is stated without `star`: on real scalars `star` is the identity (the
-generic proofs take `hstar : ∀ a : R, star a = a`, discharged per instance). Complex scalars are
+The sesquilinear `tensorDot` is stated without `star`: on real scalars `star` is the identity
+(`ROps.star_eq`). Complex scalars are
 covered by `LawfulRoundingComplexTensorRingOps`, in norm form, since a complex product is not one
 rounding.
 -/

@@ -329,6 +329,27 @@ class ROps (R : Type u) extends FieldOps R, RCOps R R where
   isFinite : R → Bool
   /-- Is `x` `+∞` or `-∞`? -/
   isInf : R → Bool
+  -- laws that hold for every instance (stated literally; the defaults are `rfl`): a real scalar
+  -- is its own complex scalar with zero imaginary part, and the complex functions are the real ones
+  im_eq_zero : ∀ x : R, RCOps.im x = 0 := by intros; rfl
+  make_eq : ∀ x y : R, RCOps.make x y = x := by intros; rfl
+  I_eq_zero : RCOps.I (K := R) = 0 := by intros; rfl
+  algebraMap_eq : ∀ x : R, NormedAlgebraOps.algebraMap (R := R) (A := R) x = x := by intros; rfl
+  /-- The `ℝ`-action of `NormedAlgebraOps` (not the `Mul.toSMul` that `•` finds first). -/
+  smul_eq_mul : ∀ x y : R, (NormedAlgebraOps.toSMul (R := R) (A := R)).smul x y = x * y := by
+    intros; rfl
+  star_eq : ∀ x : R, star x = x := by intros; rfl
+  cabs_eq_abs : ∀ x : R, RCOps.cabs x = abs x := by intros; rfl
+  cexp_eq_exp : ∀ x : R, RCOps.cexp x = exp x := by intros; rfl
+  csin_eq_sin : ∀ x : R, RCOps.csin x = sin x := by intros; rfl
+  ccos_eq_cos : ∀ x : R, RCOps.ccos x = cos x := by intros; rfl
+  cpow_eq_pow : ∀ x y : R, RCOps.cpow x y = pow x y := by intros; rfl
+  clog_eq_log : ∀ x : R, RCOps.clog x = log x := by intros; rfl
+  csqrt_eq_sqrt : ∀ x : R, RCOps.csqrt x = sqrt x := by intros; rfl
+  ctan_eq_tan : ∀ x : R, RCOps.ctan x = tan x := by intros; rfl
+  csinh_eq_sinh : ∀ x : R, RCOps.csinh x = sinh x := by intros; rfl
+  ccosh_eq_cosh : ∀ x : R, RCOps.ccosh x = cosh x := by intros; rfl
+  ctanh_eq_tanh : ∀ x : R, RCOps.ctanh x = tanh x := by intros; rfl
 
 attribute [instance 200] ROps.toFieldOps ROps.toRCOps
 
@@ -352,6 +373,11 @@ instance instDecidableLE {R : Type u} [ROps R] : DecidableRel (· ≤ · : R →
 instance instDecidableLT {R : Type u} [ROps R] : DecidableRel (· < · : R → R → Prop) :=
   RCOps.decLt (R := R) (K := R)
 
+/-- The real part of a real scalar is itself (from `make_re_im` and `make_eq`). -/
+theorem re_eq {R : Type u} [ROps R] (x : R) : RCOps.re x = x := by
+  have h := RCOps.make_re_im (R := R) (K := R) x
+  exact (ROps.make_eq _ _).symm.trans h
+
 end ROps
 
 /-- The exact model of a real scalar: `toReal` is a bijective field and order homomorphism onto
@@ -360,17 +386,12 @@ end ROps
 class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
     LawfulRCOps (R := R) R where
   toReal_bijective : Function.Bijective (toReal : R → ℝ)
-  algebraMap_eq_self : ∀ x : R, NormedAlgebraOps.algebraMap (R := R) (A := R) x = x
   rnorm_ofReal : ∀ x : ℝ, toReal (RNorm.rnorm (ToReal.ofReal x : R)) = ‖x‖
   toReal_zero : toReal (0 : R) = 0
   toReal_one : toReal (1 : R) = 1
   toReal_add : ∀ x y : R, toReal (x + y) = toReal x + toReal y
   toReal_mul : ∀ x y : R, toReal (x * y) = toReal x * toReal y
   le_iff_toReal_le : ∀ x y : R, x ≤ y ↔ toReal x ≤ toReal y
-  re_eq : ∀ x : R, toReal (RCOps.re x) = toReal x
-  im_eq_zero : ∀ x : R, toReal (RCOps.im x) = 0
-  I_eq_zero : RCOps.I (R := R) (K := R) = 0
-  make_eq_re : ∀ x y : R, RCOps.make (R := R) (K := R) x y = x
   lt_iff_toReal_lt : ∀ {x y : R}, x < y ↔ toReal x < toReal y
   exp_eq_ofReal : ∀ x : R, ROps.exp x = ToReal.ofReal (Real.exp (toReal x))
   sin_eq_ofReal : ∀ x : R, ROps.sin x = ToReal.ofReal (Real.sin (toReal x))
@@ -438,6 +459,13 @@ noncomputable def requiv : R ≃ ℝ where
   invFun := ToReal.ofReal
   left_inv := ofReal_toReal
   right_inv := toReal_ofReal
+
+omit [LawfulROps R] in
+theorem re_eq (x : R) : toReal (RCOps.re x) = toReal x := by
+  rw [show RCOps.re x = x from ROps.re_eq x]
+
+theorem im_eq_zero (x : R) : toReal (RCOps.im x) = 0 := by
+  rw [show RCOps.im x = 0 from ROps.im_eq_zero x, toReal_zero]
 
 theorem toReal_sqrt (x : R) : toReal (ROps.sqrt x) = Real.sqrt (toReal x) := by
   rw [LawfulROps.sqrt_eq_ofReal, toReal_ofReal]

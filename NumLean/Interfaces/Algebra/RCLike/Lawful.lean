@@ -235,103 +235,6 @@ example {K : Type v} [inst : RCLike K] : (rclikeOfRCOps K).toField = inst.toFiel
 example {K : Type v} [inst : RCLike K] : (rclikeOfRCOps K).re = inst.re :=
   rfl
 
-noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
-  toRCOps := instRCOpsOfRCLike (K := ℝ)
-  exp := Real.exp
-  sin := Real.sin
-  cos := Real.cos
-  pow x y := x ^ y
-  log := Real.log
-  sqrt := Real.sqrt
-  floor x := (⌊x⌋ : ℝ)
-  ceil x := (⌈x⌉ : ℝ)
-  round x := (realRound x : ℝ)
-  floorInt := Int.floor
-  cellIndex x n := ⟨(max 0 (min ⌊x⌋ (n : ℤ))).toNat, by omega⟩
-  minSubnormal := 0
-  acos := Real.arccos
-  asin := Real.arcsin
-  atan := Real.arctan
-  atan2 := realAtan2
-  pi := Real.pi
-  tan := Real.tan
-  sinh := Real.sinh
-  cosh := Real.cosh
-  tanh := Real.tanh
-  asinh := Real.arsinh
-  acosh := Real.arcosh
-  atanh := Real.artanh
-  exp2 x := (2 : ℝ) ^ x
-  log2 := Real.logb 2
-  log10 := Real.logb 10
-  cbrt := realCbrt
-  abs x := |x|
-  max := Max.max
-  min := Min.min
-  isNaN _ := false
-  isFinite _ := true
-  isInf _ := false
-
-noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
-    LawfulROps ℝ where
-  toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
-  algebraMap_eq_self _ := rfl
-  toReal_bijective := Function.bijective_id
-  rnorm_ofReal x := by rw [ToReal.ofReal_real]; rfl
-  toReal_zero := rfl
-  toReal_one := rfl
-  toReal_add _ _ := rfl
-  toReal_mul _ _ := rfl
-  le_iff_toReal_le _ _ := Iff.rfl
-  re_eq _ := rfl
-  im_eq_zero _ := rfl
-  I_eq_zero := by
-    change RCLike.I = 0
-    exact RCLike.I_to_real
-  make_eq_re := by
-    intro x y
-    change (algebraMap ℝ ℝ) x + (algebraMap ℝ ℝ) y * RCLike.I = x
-    simp [RCLike.I_to_real]
-  lt_iff_toReal_lt := by
-    intro x y
-    rfl
-  exp_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  sin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  cos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  pow_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
-  log_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  sqrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  toReal_floor _ := rfl
-  toReal_ceil _ := rfl
-  toReal_round _ := rfl
-  floorInt_eq _ := rfl
-  cellIndex_eq x n := by
-    change (((max 0 (min ⌊x⌋ (n : ℤ))).toNat : ℕ) : ℤ) = max 0 (min ⌊x⌋ (n : ℤ))
-    omega
-  toReal_minSubnormal := rfl
-  acos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  asin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  atan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  atan2_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
-  pi_eq_ofReal := by simp only [ToReal.ofReal_real]; rfl
-  tan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  sinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  cosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  tanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  asinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  acosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  atanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  exp2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  log2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  log10_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  cbrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  toReal_abs _ := rfl
-  toReal_max _ _ := rfl
-  toReal_min _ _ := rfl
-  isNaN_eq_false _ := rfl
-  isFinite_eq_true _ := rfl
-  isInf_eq_false _ := rfl
-
 /-! The complex functions of the `ℝ` instance are the real parts of Mathlib's complex functions on
 the real line, which are the real functions (also for negative arguments: `Real.log x = log |x|`
 and `Real.sqrt x = 0` are the real parts of the principal branches). The float instances use the
@@ -344,6 +247,23 @@ theorem rclikeToComplex_real (x : ℝ) : rclikeToComplex x = (x : ℂ) := by
   apply Complex.ext <;> simp [rclikeToComplex]
 
 namespace RCOps
+theorem cexp_real (x : ℝ) : RCOps.cexp (R := ℝ) x = Real.exp x := by
+  change complexToRCLike (Complex.exp (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_exp, Complex.ofReal_re]
+
+theorem csin_real (x : ℝ) : RCOps.csin (R := ℝ) x = Real.sin x := by
+  change complexToRCLike (Complex.sin (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_sin, Complex.ofReal_re]
+
+theorem ccos_real (x : ℝ) : RCOps.ccos (R := ℝ) x = Real.cos x := by
+  change complexToRCLike (Complex.cos (rclikeToComplex x)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_cos, Complex.ofReal_re]
+
+theorem cpow_real (x y : ℝ) : RCOps.cpow (R := ℝ) x y = x ^ y := by
+  change complexToRCLike (Complex.cpow (rclikeToComplex x) (rclikeToComplex y)) = _
+  rw [complexToRCLike_real, rclikeToComplex_real, rclikeToComplex_real, Real.rpow_def]
+  rfl
+
 theorem clog_real (x : ℝ) : RCOps.clog (R := ℝ) x = Real.log x := by
   change complexToRCLike (Complex.log (rclikeToComplex x)) = _
   rw [complexToRCLike_real, rclikeToComplex_real, Complex.log_ofReal_re]
@@ -385,6 +305,114 @@ theorem carg_real (x : ℝ) : RCOps.carg (R := ℝ) x = if x < 0 then Real.pi el
   · exact Complex.arg_ofReal_of_neg hx
   · exact Complex.arg_ofReal_of_nonneg (not_lt.mp hx)
 end RCOps
+
+noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
+  toRCOps := instRCOpsOfRCLike (K := ℝ)
+  exp := Real.exp
+  sin := Real.sin
+  cos := Real.cos
+  pow x y := x ^ y
+  log := Real.log
+  sqrt := Real.sqrt
+  floor x := (⌊x⌋ : ℝ)
+  ceil x := (⌈x⌉ : ℝ)
+  round x := (realRound x : ℝ)
+  floorInt := Int.floor
+  cellIndex x n := ⟨(max 0 (min ⌊x⌋ (n : ℤ))).toNat, by omega⟩
+  minSubnormal := 0
+  acos := Real.arccos
+  asin := Real.arcsin
+  atan := Real.arctan
+  atan2 := realAtan2
+  pi := Real.pi
+  tan := Real.tan
+  sinh := Real.sinh
+  cosh := Real.cosh
+  tanh := Real.tanh
+  asinh := Real.arsinh
+  acosh := Real.arcosh
+  atanh := Real.artanh
+  exp2 x := (2 : ℝ) ^ x
+  log2 := Real.logb 2
+  log10 := Real.logb 10
+  cbrt := realCbrt
+  abs x := |x|
+  max := Max.max
+  min := Min.min
+  isNaN _ := false
+  isFinite _ := true
+  isInf _ := false
+  im_eq_zero _ := rfl
+  make_eq x y := by
+    change (algebraMap ℝ ℝ) x + (algebraMap ℝ ℝ) y * RCLike.I = x
+    simp [RCLike.I_to_real]
+  I_eq_zero := by
+    change RCLike.I = 0
+    exact RCLike.I_to_real
+  algebraMap_eq _ := rfl
+  smul_eq_mul _ _ := rfl
+  star_eq _ := rfl
+  cabs_eq_abs := RCOps.cabs_real
+  cexp_eq_exp := RCOps.cexp_real
+  csin_eq_sin := RCOps.csin_real
+  ccos_eq_cos := RCOps.ccos_real
+  cpow_eq_pow := RCOps.cpow_real
+  clog_eq_log := RCOps.clog_real
+  csqrt_eq_sqrt := RCOps.csqrt_real
+  ctan_eq_tan := RCOps.ctan_real
+  csinh_eq_sinh := RCOps.csinh_real
+  ccosh_eq_cosh := RCOps.ccosh_real
+  ctanh_eq_tanh := RCOps.ctanh_real
+
+noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
+    LawfulROps ℝ where
+  toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
+  toReal_bijective := Function.bijective_id
+  rnorm_ofReal x := by rw [ToReal.ofReal_real]; rfl
+  toReal_zero := rfl
+  toReal_one := rfl
+  toReal_add _ _ := rfl
+  toReal_mul _ _ := rfl
+  le_iff_toReal_le _ _ := Iff.rfl
+  lt_iff_toReal_lt := by
+    intro x y
+    rfl
+  exp_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  sin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  cos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  pow_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
+  log_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  sqrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  toReal_floor _ := rfl
+  toReal_ceil _ := rfl
+  toReal_round _ := rfl
+  floorInt_eq _ := rfl
+  cellIndex_eq x n := by
+    change (((max 0 (min ⌊x⌋ (n : ℤ))).toNat : ℕ) : ℤ) = max 0 (min ⌊x⌋ (n : ℤ))
+    omega
+  toReal_minSubnormal := rfl
+  acos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  asin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  atan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  atan2_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
+  pi_eq_ofReal := by simp only [ToReal.ofReal_real]; rfl
+  tan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  sinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  cosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  tanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  asinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  acosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  atanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  exp2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  log2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  log10_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  cbrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  toReal_abs _ := rfl
+  toReal_max _ _ := rfl
+  toReal_min _ _ := rfl
+  isNaN_eq_false _ := rfl
+  isFinite_eq_true _ := rfl
+  isInf_eq_false _ := rfl
 
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) := by
   with_reducible_and_instances rfl
@@ -456,7 +484,8 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : 
       have h0 : (ToReal.ofReal 0 : R) = 0 := by
         apply LawfulROps.toReal_injective
         rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_zero]
-      rw [LawfulROps.re_eq, LawfulROps.im_eq_zero, LawfulROps.I_eq_zero,
+      rw [LawfulROps.re_eq, LawfulROps.im_eq_zero,
+        show RCOps.I (R := R) (K := R) = 0 from ROps.I_eq_zero,
         LawfulROps.ofReal_toReal, h0]
       simp
     ofReal_re_ax := by

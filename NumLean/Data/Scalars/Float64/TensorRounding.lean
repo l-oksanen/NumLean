@@ -24,7 +24,7 @@ open Tensor
 
 instance : LawfulRoundingTensorRingOps (Buffer Float) Float where
   tensorSum_error_le := ArrayType.tensorSum_error_le
-  tensorDot_error_le := ArrayType.tensorDot_error_le (fun _ => rfl)
+  tensorDot_error_le := ArrayType.tensorDot_error_le
   tensorScal_error_le := ArrayType.tensorScal_error_le
   tensorMul_error_le := ArrayType.tensorMul_error_le
   tensorAxpy_error_le := ArrayType.tensorAxpy_error_le

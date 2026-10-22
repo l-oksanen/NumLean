@@ -65,7 +65,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
   [IndexType I nI] [ROps R] [ToReal R] [TensorRingOps Ks R] [LawfulRoundingROps R]
   [LawfulRoundingTensorRingOps Ks R]
 
-theorem rnorm_error_le (hre : ∀ a : R, RCOps.re (R := R) (K := R) a = a) (x : Tensor X I)
+theorem rnorm_error_le (x : Tensor X I)
     (hfin : ROps.isFinite (RNorm.rnorm x : R) = true)
     (hn : (((nI * nX : ℕ) : ℝ) * unitRoundoff R < 1)) :
     |toReal (RNorm.rnorm x : R) -
@@ -76,7 +76,7 @@ theorem rnorm_error_le (hre : ∀ a : R, RCOps.re (R := R) (K := R) a = a) (x : 
       (1 + unitRoundoff R) * Real.sqrt (2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
         (nI * nX : ℕ) * underflowBound R)) + underflowBound R := by
   rw [rnorm_def] at hfin ⊢
-  rw [hre] at hfin ⊢
+  rw [ROps.re_eq] at hfin ⊢
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hdfin := LawfulRoundingROps.isFinite_sqrt hfin

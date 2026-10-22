@@ -20,7 +20,7 @@ by the complex list lemmas of `RCOpsLoop`; the elementwise kernels are rewritten
 tuple-indexed `Vector.getElem_tensor*_eval` and bounded by the scalar norm lemmas of `RCOpsNorm`;
 the gemv/gemm entries are `Vector.getElem_tensorGemv_eq_foldl`/`getElem_tensorGemm_eq_foldl` and
 `LawfulRoundingRCOps.norm_affine_foldl_mul_error_le`.
-`tensorDot` needs no `hstar`: it is sesquilinear, with exact value `∑ conj x̃ᵢ ỹᵢ`.
+`tensorDot` is sesquilinear, with exact value `∑ conj x̃ᵢ ỹᵢ`.
 -/
 
 namespace NumLean
