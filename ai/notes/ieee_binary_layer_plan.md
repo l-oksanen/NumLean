@@ -100,6 +100,51 @@ lemmas carry the content of the four sections; `Float64/Rounding.lean` keeps onl
 material; the plan note records the class fields, the instance-vs-constructor choice (with the
 reason), and the line counts before/after. Stop after this phase for the owner's review.
 
+### Phase 1 record
+
+**Fields of `IEEEBinary F [ROps F]`** (`IEEE/Binary.lean`; all generic in `format F`, no binary64
+numerals; the `Float` instance is in `Float64/Rounding.lean`). No deviation from the recommended
+shapes; since `format`'s type does not mention `F`, its projection takes `F` explicitly
+(`format F`).
+
+| Field | Meaning | `Float` proof |
+|---|---|---|
+| `format` | the `Format` (binary64) | `.binary64` |
+| `unpack` | decoding to `UnpackedFloat` | `x.toModel.unpack` |
+| `exists_unpack_eq` | every value is the unpacking of some bit pattern | `⟨x.toModel.toBits.toBitVec, rfl⟩` |
+| `unpack_add/sub/mul/div/sqrt` | the operation is the model operation on unpackings | `rfl` |
+| `unpack_neg/abs` | negation / absolute value on unpackings | `rfl` |
+| `unpack_floor/ceil/round` | rounding to integral on unpackings | `rfl` |
+| `floorInt_eq` | `floorInt` is the model's | `rfl` |
+| `isFinite_eq`, `isNaN_eq` | the predicates are those of `unpack` | `rfl` |
+| `le_iff`, `lt_iff` | order is the model order | `decide_eq_true_iff` (core's `≤` is `decide (… ≤ …) = true`) |
+| `max_def`, `min_def` | `max`/`min` with the NaN guard | `rfl` |
+| `unpack_zero/one/machinePrec/minSubnormal` | unpackings of the constants | `rfl` |
+| `fitsExponentRange_zero` | `0` fits the format's exponent range | `fitsExponentRange_zero_binary64` |
+| `two63`, `unpack_two63` | the constant `2⁶³` and its unpacking | `Float.two63`, `rfl` |
+| `cellIndex_def` | `cellIndex` unfolds to the generic body | `rfl` |
+
+**Choices.**
+
+- `ToReal` is the generic low-priority instance `IEEEBinary.instToReal`. One instance path, so
+  the layer's statements match at `Float`. Diamond-free, because no type has both an `IEEEBinary`
+  and another `ToReal` instance once the per-type ones are deleted. Cheap, because the direct `ℝ`
+  instance is tried first and other types fail at `ROps`/`IEEEBinary`.
+- `LawfulRoundingROps` comes from the constructor `LawfulRoundingROps.ofIEEEBinary`, not a generic
+  instance: the literal and π laws are per type and would otherwise have to be non-definitional
+  `IEEEBinary` fields.
+- The literal and π section stays per type (`Float.ofScientific_error_le`, `isFinite_pi`,
+  `pi_error_le`), because it depends on `Float.exactlyRepresentablePowersOfTen` and on the bits of
+  π.
+
+**Line counts** (`wc -l`). Before: `Float64/Rounding.lean` 749, `Float32/Rounding.lean` 713.
+After: `Float64/Rounding.lean` 270, `IEEE/Binary.lean` 620, `Float32/Rounding.lean` 713
+(unchanged). The `Float`-specific part is 270 lines, against the about-80-lines target of rule 2:
+the per-type literal table (`pow10`, `ofNat_small`, `ofScientific_error_le`) and π account for
+most of the remainder, and the rest is the instance (about 30 lines) plus the docstrings. The
+layer is 620 lines, one copy for both float types, so if `Float32` ends near 270 lines too, the
+total is about 1160 lines against 1462 today (an estimate, not measured).
+
 ## Phase 2: `Float32`, the generic `Floor` code, documentation
 
 Workflow-step-build: changed
