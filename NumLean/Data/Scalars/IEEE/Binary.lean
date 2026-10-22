@@ -562,4 +562,59 @@ theorem cellIndex_of_isNaN {x : F} {n : ℕ} (h : ROps.isNaN x = true) :
 
 end IEEEBinary
 
+/-! ## `LawfulRoundingROps` from the layer -/
+
+/-- The rounding laws of `LawfulRoundingROps F` for an IEEE binary type, assembled from the
+generic lemmas of `NumLean.IEEEBinary`. A constructor, not a generic instance: the decimal
+literals and `π` are per type (the table of exact powers of ten `exactlyRepresentablePowersOfTen`
+and the bits of `π`), and as `IEEEBinary` fields their proofs would put non-definitional per-type
+facts into the class, whose fields are `rfl` facts about the model. The two laws are hypotheses
+here, and each type states them once. -/
+theorem LawfulRoundingROps.ofIEEEBinary {F : Type} [ROps F] [IEEEBinary F]
+    (ofScientific_error_le : ∀ {m : ℕ} {s : Bool} {e : ℕ},
+      ROps.IsFinite (OfScientific.ofScientific m s e : F) →
+        |toReal (OfScientific.ofScientific m s e : F) - scientificValue m s e| ≤
+          unitRoundoff F * |scientificValue m s e| + underflowBound F)
+    (isFinite_pi : ROps.IsFinite (ROps.pi : F))
+    (pi_error_le : |toReal (ROps.pi : F) - Real.pi| ≤ unitRoundoff F * Real.pi) :
+    LawfulRoundingROps F where
+  isRoundingModel :=
+    { u_nonneg := IEEEBinary.unitRoundoff_pos.le
+      η_nonneg := IEEEBinary.underflowBound_pos.le
+      isFinite_add := IEEEBinary.isFinite_add
+      isFinite_sub := IEEEBinary.isFinite_sub
+      isFinite_mul := IEEEBinary.isFinite_mul
+      add_error_le := IEEEBinary.add_error_le
+      sub_error_le := IEEEBinary.sub_error_le
+      mul_error_le := IEEEBinary.mul_error_le
+      div_error_le := IEEEBinary.div_error_le
+      toReal_zero := IEEEBinary.toReal_zero
+      zero_add_exact := IEEEBinary.zero_add_exact }
+  isFinite_sqrt := IEEEBinary.isFinite_sqrt
+  sqrt_error_le := IEEEBinary.sqrt_error_le
+  toReal_one := IEEEBinary.toReal_one
+  isFinite_neg := IEEEBinary.isFinite_neg
+  neg_exact := IEEEBinary.neg_exact
+  isFinite_abs := IEEEBinary.isFinite_abs
+  abs_exact := IEEEBinary.abs_exact
+  le_iff_toReal_le := IEEEBinary.le_iff_toReal_le
+  lt_iff_toReal_lt := IEEEBinary.lt_iff_toReal_lt
+  isFinite_max := IEEEBinary.isFinite_max
+  max_exact := IEEEBinary.max_exact
+  isFinite_min := IEEEBinary.isFinite_min
+  min_exact := IEEEBinary.min_exact
+  isFinite_floor := IEEEBinary.isFinite_floor
+  floor_exact := IEEEBinary.floor_exact
+  isFinite_ceil := IEEEBinary.isFinite_ceil
+  ceil_exact := IEEEBinary.ceil_exact
+  isFinite_round := IEEEBinary.isFinite_round
+  round_exact := IEEEBinary.round_exact
+  sub_floor_exact := IEEEBinary.sub_floor_exact
+  floorInt_exact := IEEEBinary.floorInt_exact
+  cellIndex_exact := IEEEBinary.cellIndex_exact
+  cellIndex_of_isNaN := IEEEBinary.cellIndex_of_isNaN
+  ofScientific_error_le := ofScientific_error_le
+  isFinite_pi := isFinite_pi
+  pi_error_le := pi_error_le
+
 end NumLean
