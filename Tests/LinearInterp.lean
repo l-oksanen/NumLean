@@ -1,19 +1,25 @@
 module
 
+public import NumLean.Data.Scalars.Float64.TensorRounding
+public import NumLean.Data.Tensor.Notation
 public import NumLean.Mathlib.Rounding.LinearInterp
+public import NumLean.Rounding.LinearInterp
+public meta import NumLean
 
 @[expose] public section
 
 /-!
-# Tests of the real piecewise-linear interpolant
+# Tests of the piecewise-linear interpolant
 
-The interpolant at a node, the cell index of a node and inside a cell, and the cell-flip
-Lipschitz bound at `n = 3`.
+The real interpolant at a node, the cell index of a node and inside a cell, and the cell-flip
+Lipschitz bound at `n = 3`; the algorithm `linearInterp` evaluated on a `Float^[4]` table (inside a
+cell, at a node, at the last node and out of range, where the clamped cell index keeps it
+memory-safe); and its error bounds at `Float` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in.
 -/
 
 namespace NumLean.Tests.LinearInterp
 
-open NumLean Rounding
+open NumLean Rounding Tensor
 
 example (f : Fin 4 → ℝ) : realLinearInterp f 2 = f 2 := by
   simpa using realLinearInterp_natCast f 2
@@ -34,5 +40,58 @@ example (f : Fin 4 → ℝ) (L : ℝ) (hL : ∀ j : Fin 3, |f j.succ - f j.castS
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
   norm_num at this ⊢
   exact this
+
+/-- info: 2.500000 -/
+#guard_msgs in
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 1.5
+
+/-- info: 2.000000 -/
+#guard_msgs in
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 2.0
+
+/-- info: 8.000000 -/
+#guard_msgs in
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 3.0
+
+/-- info: 8.000000 -/
+#guard_msgs in
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 10.0
+
+/-- info: 1.000000 -/
+#guard_msgs in
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) (-1.0)
+
+/-- info: NaN -/
+#guard_msgs in
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) (0.0 / 0.0)
+
+/-- `linearInterp` on `Float^[n + 1]` with the constants filled in: for a finite coordinate
+`s ∈ [0, n]` and a finite result, node values bounded by `M` and consecutive differences by `L`,
+`|fl(interp f s) - interp(f, s)| ≤ γ₃ (M + L) + (1 + u) η`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
+theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : ℝ}
+    (hs : ROps.isFinite s = true) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n)
+    (hfin : ROps.isFinite (linearInterp f s) = true)
+    (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
+    (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
+    |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) + (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
+  have := linearInterp_error_le f s hs h0 hsn hfin
+    (by rw [Float.unitRoundoff_eq_two_zpow]; norm_num) hM hL hL0
+  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+
+/-- The cell flip at `Float`: against the interpolant at any real `σ ∈ [0, n]`, for example the
+exact coordinate that the computed `s` approximates, the bound of `Float.linearInterp_err` gets
+the extra term `L |s - σ|`. -/
+theorem Float.linearInterp_err_of_perturb {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L σ : ℝ}
+    (hs : ROps.isFinite s = true) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ)
+    (hσn : σ ≤ n) (hfin : ROps.isFinite (linearInterp f s) = true)
+    (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
+    (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
+    |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤
+      L * |toReal s - σ| + Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) +
+        (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
+  have := linearInterp_error_le_of_perturb f s hs h0 hsn hσ0 hσn hfin
+    (by rw [Float.unitRoundoff_eq_two_zpow]; norm_num) hM hL hL0
+  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 end NumLean.Tests.LinearInterp
