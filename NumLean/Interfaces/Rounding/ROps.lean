@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Data.Real.Scientific
 
@@ -189,6 +190,30 @@ theorem toReal_sub_floor_lt_one {x : R} (hx : ROps.IsFinite x) (h0 : 0 ≤ toRea
     toReal (x - ROps.floor x) < 1 := by
   rw [sub_floor_exact hx h0]
   linarith [Int.lt_floor_add_one (toReal x)]
+
+/-- **Square root of a perturbed sum.** If the correctly rounded `√s` is finite and
+`|s̃ - s₀| ≤ γ s₀ + D` (`s̃ = toReal s`), then
+`|√̃s - √s₀| ≤ ((1 + u)(1 + 2 γ) - 1) √s₀ + (1 + u) √(2 D) + η`. It is the shared tail of the
+bounds of `rnorm`, where `s` is the computed sum of squares and `s₀` the exact one. -/
+theorem toReal_sqrt_sub_sqrt_le {s : R} {s₀ γ D : ℝ} (hs₀ : 0 ≤ s₀) (hγ : 0 ≤ γ) (hD : 0 ≤ D)
+    (hfin : ROps.IsFinite (ROps.sqrt s)) (h : |toReal s - s₀| ≤ γ * s₀ + D) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    |toReal (ROps.sqrt s) - Real.sqrt s₀| ≤
+      ((1 + u) * (1 + 2 * γ) - 1) * Real.sqrt s₀ + (1 + u) * Real.sqrt (2 * D) + η := by
+  intro u η
+  have hu : 0 ≤ u := unitRoundoff_nonneg
+  have hsq := sqrt_error_le hfin
+  have hp := Real.abs_sqrt_sub_sqrt_le_of_perturb _ s₀ _ _ hs₀ hγ hD h
+  set E := 2 * γ * Real.sqrt s₀ + Real.sqrt (2 * D)
+  set t := toReal s
+  have hss : Real.sqrt t ≤ Real.sqrt s₀ + E := by
+    have := (abs_le.mp hp).2; linarith
+  have htri : |toReal (ROps.sqrt s) - Real.sqrt s₀|
+      ≤ |toReal (ROps.sqrt s) - Real.sqrt t| + |Real.sqrt t - Real.sqrt s₀| :=
+    abs_sub_le _ _ _
+  have : u * Real.sqrt t ≤ u * (Real.sqrt s₀ + E) := mul_le_mul_of_nonneg_left hss hu
+  nlinarith
 
 end LawfulRoundingROps
 
