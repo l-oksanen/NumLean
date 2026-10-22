@@ -57,15 +57,6 @@ theorem cellIndex_eq_realCellIndex {s : R} {n : ℕ} (hs : ROps.IsFinite s) :
   simp only [realCellIndex]
   omega
 
-/-- `(1 + u)³ - 1 ≤ γ₃` for `3 u < 1`. -/
-private theorem one_add_pow_three_sub_one_le_gamma {u : ℝ} (hu : 0 ≤ u)
-    (h3 : ((3 : ℕ) : ℝ) * u < 1) : (1 + u) ^ 3 - 1 ≤ Rounding.gamma u 3 := by
-  push_cast at h3
-  unfold Rounding.gamma
-  push_cast
-  rw [le_div_iff₀ (by linarith)]
-  nlinarith [pow_nonneg hu 2, pow_nonneg hu 3, pow_nonneg hu 4]
-
 variable {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R)
 
 /-- **Interpolation error** (the three roundings `b - a`, `t * d`, `a + p`): for `s ∈ [0, n]`,
@@ -74,14 +65,13 @@ variable {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R)
 hypothesis `0 ≤ L` is only needed for `n = 0`, where `hL` is vacuous. -/
 theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s)
     (hsn : toReal s ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
-    (hu : 3 * unitRoundoff R < 1) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
+    (hu : GammaValid (unitRoundoff R) 3) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
     |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
       Rounding.gamma (unitRoundoff R) 3 * (M + L) + (1 + unitRoundoff R) * underflowBound R := by
   have hu0 := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
-  have hu3 : ((3 : ℕ) : ℝ) * unitRoundoff R < 1 := by simpa using hu
-  have hγ3 := one_add_pow_three_sub_one_le_gamma hu0 hu3
+  have hγ3 := Rounding.one_add_pow_sub_one_le_gamma hu0 hu
   set k := ROps.cellIndex s n with hk
   have hkr : k = realCellIndex (toReal s) n := cellIndex_eq_realCellIndex hs
   set a := f[k] with ha
@@ -159,7 +149,7 @@ example the exact coordinate that the computed `s` approximates,
 `|fl(interp f s) - interp(f, σ)| ≤ L |s - σ| + γ₃ (M + L) + (1 + u) η`. -/
 theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
     (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ) (hσn : σ ≤ n)
-    (hfin : ROps.IsFinite (linearInterp f s)) (hu : 3 * unitRoundoff R < 1)
+    (hfin : ROps.IsFinite (linearInterp f s)) (hu : GammaValid (unitRoundoff R) 3)
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
     |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤

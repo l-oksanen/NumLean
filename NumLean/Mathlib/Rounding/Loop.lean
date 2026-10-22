@@ -67,7 +67,7 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
     (l : List α) (h : α → R) (g ε : α → ℝ)
     (hleaf : ∀ a ∈ l, IsFinite (h a) → |toReal (h a) - g a| ≤ ε a)
     (hfin : IsFinite (l.foldl (fun acc a => acc + h a) 0))
-    (hn : ((l.length - 1 : ℕ) : ℝ) * u < 1) :
+    (hn : GammaValid u (l.length - 1)) :
     |toReal (l.foldl (fun acc a => acc + h a) 0) - (l.map g).sum|
       ≤ gamma u (l.length - 1) * (l.map fun a => |g a| + ε a).sum + (l.map ε).sum := by
   cases l with
@@ -112,26 +112,26 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
 theorem foldl_zero_add_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (l : List α) (h : α → R)
     (hfin : IsFinite (l.foldl (fun acc a => acc + h a) 0))
-    (hn : ((l.length - 1 : ℕ) : ℝ) * u < 1) :
+    (hn : GammaValid u (l.length - 1)) :
     |toReal (l.foldl (fun acc a => acc + h a) 0) - (l.map fun a => toReal (h a)).sum|
       ≤ gamma u (l.length - 1) * (l.map fun a => |toReal (h a)|).sum := by
   have := foldl_zero_add_error_le_of_approx hR l h (fun a => toReal (h a))
     (fun _ => 0) (fun a _ _ => by simp) hfin hn
   simpa using this
 
-/-- **Loop dot product.** For the terms `p a * q a`, `(N : ℝ) * u < 1`:
+/-- **Loop dot product.** For the terms `p a * q a`, `GammaValid u N`:
 `|fl(Σ pₐ qₐ) - Σ pₐ qₐ| ≤ γ_N Σ |pₐ qₐ| + (1 + γ_{N-1}) N η`. -/
 theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (l : List α) (p q : α → R)
     (hfin : IsFinite (l.foldl (fun acc a => acc + p a * q a) 0))
-    (hn : (l.length : ℝ) * u < 1) :
+    (hn : GammaValid u l.length) :
     |toReal (l.foldl (fun acc a => acc + p a * q a) 0)
         - (l.map fun a => toReal (p a) * toReal (q a)).sum|
       ≤ gamma u l.length * (l.map fun a => |toReal (p a) * toReal (q a)|).sum
         + (1 + gamma u (l.length - 1)) * l.length * η := by
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
-  have hn' : ((l.length - 1 : ℕ) : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
+  have hn' : GammaValid u (l.length - 1) := GammaValid.mono hu (by omega) hn
   have := foldl_zero_add_error_le_of_approx hR l (fun a => p a * q a)
     (fun a => toReal (p a) * toReal (q a))
     (fun a => u * |toReal (p a) * toReal (q a)| + η) (fun a _ hf => hR.mul_error_le hf) hfin hn'
@@ -165,12 +165,12 @@ theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFini
     (hg : ∀ a ∈ l, |g a| ≤ P a)
     (hleaf : ∀ a ∈ l, IsFinite (h a) → |toReal (h a) - g a| ≤ gamma u 2 * P a + K)
     (hfin : IsFinite (l.foldl (fun acc a => acc + h a) 0))
-    (hn : ((l.length + 2 : ℕ) : ℝ) * u < 1) :
+    (hn : GammaValid u (l.length + 2)) :
     |toReal (l.foldl (fun acc a => acc + h a) 0) - (l.map g).sum|
       ≤ gamma u (l.length + 1) * (l.map P).sum + (1 + gamma u (l.length - 1)) * l.length * K := by
   have hu := hR.u_nonneg
-  have hn1 : ((l.length - 1 : ℕ) : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
-  have hu2 : ((2 : ℕ) : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
+  have hn1 : GammaValid u (l.length - 1) := GammaValid.mono hu (by omega) hn
+  have hu2 : GammaValid u 2 := GammaValid.mono hu (by omega) hn
   have hγ := gamma_nonneg hu hn1
   have hγ2 := gamma_nonneg hu hu2
   have := foldl_zero_add_error_le_of_approx hR l h g
@@ -196,7 +196,7 @@ theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFini
   · have : l = [] := List.length_eq_zero_iff.mp h0
     subst this
     simp [hS]
-  · have hab : ((l.length - 1 + 2 : ℕ) : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
+  · have hab : GammaValid u (l.length - 1 + 2) := GammaValid.mono hu (by omega) hn
     have hc := gamma_add_le hu (a := l.length - 1) (b := 2) hab
     rw [show l.length - 1 + 2 = l.length + 1 by omega] at hc
     have : ((1 + gamma u (l.length - 1)) * (1 + gamma u 2) - 1) * S

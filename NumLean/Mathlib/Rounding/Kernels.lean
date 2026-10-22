@@ -32,22 +32,21 @@ theorem abs_sum_map_le_sum_map_abs {β : Type*} (l : List β) (f : β → ℝ) :
 
 /-- `axpy`: `y + a * x` with two roundings. -/
 theorem IsRoundingModel.add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
-    {a x y : R} (hfin : IsFinite (y + a * x)) (hu2 : (2 : ℝ) * u < 1) :
+    {a x y : R} (hfin : IsFinite (y + a * x)) (hu2 : GammaValid u 2) :
     |toReal (y + a * x) - (toReal y + toReal a * toReal x)|
       ≤ gamma u 2 * (|toReal a * toReal x| + |toReal y|) + (1 + u) * η := by
   have hu := hR.u_nonneg
   have hm := hR.mul_error_le (hR.isFinite_add hfin).2
   have := add_error_le_of_approx_right hR hm hfin
-  have hγ := gamma_add_two (k := 0) hu (by simpa using hu2)
-  simp only [gamma_zero, add_zero, mul_one, zero_add] at hγ
+  have hγ := one_add_pow_sub_one_le_gamma hu hu2
   set P := |toReal a * toReal x|
   set Q := |toReal y|
   have hP : 0 ≤ P := abs_nonneg _
   have hQ : 0 ≤ Q := abs_nonneg _
   have h1 : |toReal y + toReal a * toReal x| ≤ Q + P := abs_add_le _ _
-  have hu' : u ≤ (1 + u) ^ 2 - 1 := by nlinarith
   have c1 : ((1 + u) ^ 2 - 1) * P ≤ gamma u 2 * P := mul_le_mul_of_nonneg_right hγ hP
-  have c2 : u * Q ≤ gamma u 2 * Q := mul_le_mul_of_nonneg_right (hu'.trans hγ) hQ
+  have c2 : u * Q ≤ gamma u 2 * Q :=
+    mul_le_mul_of_nonneg_right (le_gamma hu (by norm_num) hu2) hQ
   have c3 : u * |toReal y + toReal a * toReal x| ≤ u * (Q + P) :=
     mul_le_mul_of_nonneg_left h1 hu
   have e : (1 + u) * (u * P + η) + u * (Q + P)
@@ -57,7 +56,7 @@ theorem IsRoundingModel.add_mul_error_le (hR : IsRoundingModel toReal IsFinite u
 
 /-- `ger`: `A + α * x * y` (that is `A + ((α * x) * y)`) with three roundings. -/
 theorem IsRoundingModel.add_mul_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
-    {α x y A : R} (hfin : IsFinite (A + α * x * y)) (hu3 : (3 : ℝ) * u < 1) :
+    {α x y A : R} (hfin : IsFinite (A + α * x * y)) (hu3 : GammaValid u 3) :
     |toReal (A + α * x * y) - (toReal A + toReal α * toReal x * toReal y)|
       ≤ gamma u 3 * (|toReal α * toReal x * toReal y| + |toReal A|)
         + (1 + u) * ((1 + u) * |toReal y| + 1) * η := by
@@ -67,11 +66,6 @@ theorem IsRoundingModel.add_mul_mul_error_le (hR : IsRoundingModel toReal IsFini
   have e1 := hR.mul_error_le (hR.isFinite_mul h2).1
   have e2 := mul_error_le_of_approx hR e1 h2
   have e3 := add_error_le_of_approx_right hR e2 hfin
-  have hγ := gamma_add_two (k := 1) hu (by simpa using hu3)
-  have hγ1 : gamma u 1 = u / (1 - u) := by simp [gamma]
-  have hu1 : u < 1 / 3 := by linarith
-  have hγ1' : u ≤ gamma u 1 := by
-    rw [hγ1, le_div_iff₀ (by linarith)]; nlinarith
   set X := toReal α * toReal x
   set Y := toReal y
   set Z := toReal A
@@ -80,12 +74,8 @@ theorem IsRoundingModel.add_mul_mul_error_le (hR : IsRoundingModel toReal IsFini
   have hZ : 0 ≤ |Z| := abs_nonneg _
   have hYX : |Y| * |X| = P := by rw [← abs_mul, mul_comm]
   have h3 : |Z + X * Y| ≤ |Z| + P := abs_add_le _ _
-  have hc3 : (1 + u) ^ 3 - 1 ≤ gamma u 3 := by
-    have : (1 + u) ^ 3 ≤ (1 + u) ^ 2 * (1 + gamma u 1) := by
-      rw [pow_succ]; exact mul_le_mul_of_nonneg_left (by linarith) (by positivity)
-    simp only [show (1 : ℕ) + 2 = 3 from rfl] at hγ; linarith
-  have hu3' : u ≤ gamma u 3 :=
-    hγ1'.trans (gamma_mono hu (by omega) (by simpa using hu3))
+  have hc3 : (1 + u) ^ 3 - 1 ≤ gamma u 3 := one_add_pow_sub_one_le_gamma hu hu3
+  have hu3' : u ≤ gamma u 3 := le_gamma hu (by norm_num) hu3
   have c1 : ((1 + u) ^ 3 - 1) * P ≤ gamma u 3 * P := mul_le_mul_of_nonneg_right hc3 hP
   have c2 : u * |Z| ≤ gamma u 3 * |Z| := mul_le_mul_of_nonneg_right hu3' hZ
   have c3 : u * |Z + X * Y| ≤ u * (|Z| + P) := mul_le_mul_of_nonneg_left h3 hu
@@ -102,7 +92,7 @@ variable {α : Type*}
 theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (l : List α) (p q : α → R) (al be y : R)
     (hfin : IsFinite (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y))
-    (hn : ((l.length + 2 : ℕ) : ℝ) * u < 1) :
+    (hn : GammaValid u (l.length + 2)) :
     |toReal (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)
         - (toReal al * (l.map fun a => toReal (p a) * toReal (q a)).sum
           + toReal be * toReal y)|
@@ -112,7 +102,7 @@ theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
           + 2 * (1 + u)) * η := by
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
-  have hn0 : (l.length : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
+  have hn0 : GammaValid u l.length := GammaValid.mono hu (by omega) hn
   obtain ⟨hp, -⟩ := hR.isFinite_add hfin
   have hd := foldl_zero_add_mul_error_le hR l p q (hR.isFinite_mul hp).2 hn0
   have := affine_error_le_of_approx hR hd hfin

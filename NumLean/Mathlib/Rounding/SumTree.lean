@@ -123,7 +123,7 @@ theorem all_isFinite (hR : IsRoundingModel toReal IsFinite u η) {f : α → R} 
 `γ_d Σ |xᵢ|`, `d` the depth of the summation tree. -/
 theorem eval_error_le (hR : IsRoundingModel toReal IsFinite u η)
     {f : α → R} (t : SumTree α) (hfin : IsFinite (t.eval f))
-    (hd : (t.depth : ℝ) * u < 1) :
+    (hd : GammaValid u t.depth) :
     |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))|
       ≤ gamma u t.depth * t.sumLeaves (fun a => |toReal (f a)|) := by
   have hu := hR.u_nonneg
@@ -132,10 +132,10 @@ theorem eval_error_le (hR : IsRoundingModel toReal IsFinite u η)
   | node l r ihl ihr =>
     obtain ⟨hl, hr⟩ := hR.isFinite_add hfin
     set k := max l.depth r.depth
-    have hk : ((k + 1 : ℕ) : ℝ) * u < 1 := hd
-    have hk' : (k : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (Nat.le_succ k) hk
-    have el := ihl hl (natCast_mul_lt_one_of_le hu (le_max_left _ _) hk')
-    have er := ihr hr (natCast_mul_lt_one_of_le hu (le_max_right _ _) hk')
+    have hk : GammaValid u (k + 1) := hd
+    have hk' : GammaValid u k := GammaValid.mono hu (Nat.le_succ k) hk
+    have el := ihl hl (GammaValid.mono hu (le_max_left _ _) hk')
+    have er := ihr hr (GammaValid.mono hu (le_max_right _ _) hk')
     set a := toReal (l.eval f)
     set b := toReal (r.eval f)
     set Sl := l.sumLeaves (fun a => toReal (f a))
@@ -172,7 +172,7 @@ theorem eval_error_le (hR : IsRoundingModel toReal IsFinite u η)
           exact hadd.trans (mul_le_mul_of_nonneg_left hab hu)
       _ = (gamma u k + u + u * gamma u k) * (Al + Ar) := by ring
       _ ≤ gamma u (k + 1) * (Al + Ar) :=
-          mul_le_mul_of_nonneg_right hstep (add_nonneg hAl hAr)
+          mul_le_mul_of_nonneg_right (by linarith [hstep]) (add_nonneg hAl hAr)
 
 end SumTree
 

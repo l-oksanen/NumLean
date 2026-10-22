@@ -29,17 +29,15 @@ noncomputable instance : ElementaryFnAccuracy ℝ where
   error_le₂ f x y _ _ _ := by
     simp [unitRoundoff_real, underflowBound_real, LawfulROps.toReal_eval₂]
 
-private theorem gamma_zero_two : Rounding.gamma 0 2 = 0 := by simp [Rounding.gamma]
-
 noncomputable instance : LawfulRoundingRCOps (R := ℝ) ℂ where
   isFinite_of_isFinite_re_mul _ _ _ := ⟨⟨rfl, rfl⟩, rfl, rfl⟩
   isFinite_of_isFinite_im_mul _ _ _ := ⟨⟨rfl, rfl⟩, rfl, rfl⟩
   re_mul_error_le z w _ := by
-    simp only [unitRoundoff_real, underflowBound_real, gamma_zero_two, zero_mul, mul_zero,
+    simp only [unitRoundoff_real, underflowBound_real, Rounding.gamma_zero_left, zero_mul, mul_zero,
       add_zero, abs_nonpos_iff, sub_eq_zero]
     exact Complex.mul_re z w
   im_mul_error_le z w _ := by
-    simp only [unitRoundoff_real, underflowBound_real, gamma_zero_two, zero_mul, mul_zero,
+    simp only [unitRoundoff_real, underflowBound_real, Rounding.gamma_zero_left, zero_mul, mul_zero,
       add_zero, abs_nonpos_iff, sub_eq_zero]
     exact Complex.mul_im z w
 

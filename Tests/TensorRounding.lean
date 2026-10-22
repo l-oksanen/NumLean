@@ -96,7 +96,7 @@ theorem real_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
         toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
           toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) := by
   have h := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Array ℝ) (R := ℝ)
-    xs xmap ys ymap rfl (by rw [unitRoundoff_real]; simp)
+    xs xmap ys ymap rfl (by rw [unitRoundoff_real]; simp [Rounding.GammaValid])
   rw [unitRoundoff_real, underflowBound_real] at h
   have h0 : ∀ k, Rounding.gamma (0 : ℝ) k = 0 := fun k => by simp [Rounding.gamma]
   rw [h0, h0] at h
@@ -140,7 +140,7 @@ theorem complex_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
         (starRingEnd ℂ) (RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) *
           RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) := by
   have h := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Array ℂ) (K := ℂ)
-    xs xmap ys ymap ⟨rfl, rfl⟩ (by rw [unitRoundoff_real]; simp)
+    xs xmap ys ymap ⟨rfl, rfl⟩ (by rw [unitRoundoff_real]; simp [Rounding.GammaValid])
   rw [unitRoundoff_real, underflowBound_real] at h
   have h0 : ∀ k, Rounding.gamma (0 : ℝ) k = 0 := fun k => by simp [Rounding.gamma]
   rw [h0, h0] at h

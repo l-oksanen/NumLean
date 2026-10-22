@@ -46,7 +46,7 @@ private theorem norm_toComplex (z : K) :
 when `z * w` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le (z w : K)
     (hre : ROps.IsFinite (RCOps.re (z * w))) (him : ROps.IsFinite (RCOps.im (z * w)))
-    (hu2 : (2 : ℝ) * unitRoundoff R < 1) :
+    (hu2 : GammaValid (unitRoundoff R) 2) :
     ‖RCOps.toComplex (z * w) - RCOps.toComplex z * RCOps.toComplex w‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) 2 * ‖RCOps.toComplex z‖ * ‖RCOps.toComplex w‖ +
         Real.sqrt 2 * (2 * (1 + unitRoundoff R) * underflowBound R) := by
@@ -173,7 +173,7 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ)
 theorem norm_mul_error_le_of_approx (a b : K) (c : ℂ) {E : ℝ}
     (ha : ‖RCOps.toComplex a - c‖ ≤ E)
     (hre : ROps.IsFinite (RCOps.re (a * b))) (him : ROps.IsFinite (RCOps.im (a * b)))
-    (hu2 : (2 : ℝ) * unitRoundoff R < 1) :
+    (hu2 : GammaValid (unitRoundoff R) 2) :
     ‖RCOps.toComplex (a * b) - c * RCOps.toComplex b‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) 2 * (‖c‖ + E) * ‖RCOps.toComplex b‖ +
         Real.sqrt 2 * (2 * (1 + unitRoundoff R) * underflowBound R) + E * ‖RCOps.toComplex b‖ := by
@@ -201,7 +201,7 @@ theorem norm_mul_error_le_of_approx (a b : K) (c : ℂ) {E : ℝ}
 theorem norm_mul_error_le_of_approx_right (a b : K) (c : ℂ) {E : ℝ}
     (ha : ‖RCOps.toComplex a - c‖ ≤ E)
     (hre : ROps.IsFinite (RCOps.re (b * a))) (him : ROps.IsFinite (RCOps.im (b * a)))
-    (hu2 : (2 : ℝ) * unitRoundoff R < 1) :
+    (hu2 : GammaValid (unitRoundoff R) 2) :
     ‖RCOps.toComplex (b * a) - RCOps.toComplex b * c‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) 2 * ‖RCOps.toComplex b‖ * (‖c‖ + E) +
         Real.sqrt 2 * (2 * (1 + unitRoundoff R) * underflowBound R) + ‖RCOps.toComplex b‖ * E := by

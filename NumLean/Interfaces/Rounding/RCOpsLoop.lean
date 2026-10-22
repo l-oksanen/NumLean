@@ -73,7 +73,7 @@ omit [LawfulRoundingRCOps K] in
 theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
     (hre : ROps.IsFinite (RCOps.re (l.foldl (fun acc a => acc + t a) 0)))
     (him : ROps.IsFinite (RCOps.im (l.foldl (fun acc a => acc + t a) 0)))
-    (hn : ((l.length - 1 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : GammaValid (unitRoundoff R) (l.length - 1)) :
     ‖RCOps.toComplex (l.foldl (fun acc a => acc + t a) 0) -
         (l.map fun a => RCOps.toComplex (t a)).sum‖ ≤
       gamma (unitRoundoff R) (l.length - 1) * (l.map fun a => ‖RCOps.toComplex (t a)‖).sum := by
@@ -109,7 +109,7 @@ when the result is finite. -/
 theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     (hre : ROps.IsFinite (RCOps.re (l.foldl (fun acc a => acc + p a * q a) 0)))
     (him : ROps.IsFinite (RCOps.im (l.foldl (fun acc a => acc + p a * q a) 0)))
-    (hn : ((l.length + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
     ‖RCOps.toComplex (l.foldl (fun acc a => acc + p a * q a) 0) -
         (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) (l.length + 1) *
@@ -119,10 +119,10 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
   have hR := LawfulRoundingROps.isRoundingModel (R := R)
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
-  have hn1 : ((l.length + 1 : ℕ) : ℝ) * unitRoundoff R < 1 :=
-    natCast_mul_lt_one_of_le hu (by omega) hn
-  have hn0 : ((l.length - 1 : ℕ) : ℝ) * unitRoundoff R < 1 :=
-    natCast_mul_lt_one_of_le hu (by omega) hn
+  have hn1 : GammaValid (unitRoundoff R) (l.length + 1) :=
+    GammaValid.mono hu (by omega) hn
+  have hn0 : GammaValid (unitRoundoff R) (l.length - 1) :=
+    GammaValid.mono hu (by omega) hn
   have hK : 0 ≤ 2 * (1 + unitRoundoff R) * underflowBound R := by positivity
   set a := fun i => toReal (RCOps.re (p i)) with ha
   set b := fun i => toReal (RCOps.im (p i)) with hb
@@ -200,7 +200,7 @@ when the result is finite. -/
 theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α) (x y : α → K)
     (hre : ROps.IsFinite (RCOps.re (l.foldl (fun acc a => acc + star (x a) * y a) 0)))
     (him : ROps.IsFinite (RCOps.im (l.foldl (fun acc a => acc + star (x a) * y a) 0)))
-    (hn : ((l.length + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
     ‖RCOps.toComplex (l.foldl (fun acc a => acc + star (x a) * y a) 0) -
         (l.map fun a => (starRingEnd ℂ) (RCOps.toComplex (x a)) * RCOps.toComplex (y a)).sum‖ ≤
       Real.sqrt 2 * gamma (unitRoundoff R) (l.length + 1) *
@@ -230,7 +230,7 @@ theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α)
 theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y : K)
     (hre : ROps.IsFinite (RCOps.re (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)))
     (him : ROps.IsFinite (RCOps.im (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y)))
-    (hn : ((l.length + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
     ‖RCOps.toComplex (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y) -
         (RCOps.toComplex al * (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum +
           RCOps.toComplex be * RCOps.toComplex y)‖ ≤
@@ -246,8 +246,8 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
                 (2 * (1 + unitRoundoff R) * underflowBound R))) +
             2 * (Real.sqrt 2 * (2 * (1 + unitRoundoff R) * underflowBound R))) := by
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
-  have hu2 : (2 : ℝ) * unitRoundoff R < 1 := by
-    have := natCast_mul_lt_one_of_le hu (m := 2) (by omega) hn; simpa using this
+  have hu2 : GammaValid (unitRoundoff R) 2 := by
+    have := GammaValid.mono hu (m := 2) (by omega) hn; simpa using this
   have hγ2 := gamma_nonneg hu (n := 2) (by simpa using hu2)
   set loop := l.foldl (fun acc a => acc + p a * q a) 0
   rw [RCOps.re_add] at hre

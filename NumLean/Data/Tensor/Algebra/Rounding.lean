@@ -67,7 +67,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
 
 theorem rnorm_error_le (x : Tensor X I)
     (hfin : ROps.IsFinite (RNorm.rnorm x : R))
-    (hn : (((nI * nX : ℕ) : ℝ) * unitRoundoff R < 1)) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     |toReal (RNorm.rnorm x : R) -
         Real.sqrt (∑ k : Fin (nI * nX), toReal ((x.flat : Tensor R (Fin (nI * nX)))[k]) ^ 2)| ≤
       (2 * Rounding.gamma (unitRoundoff R) (nI * nX) +
@@ -102,8 +102,8 @@ theorem rnorm_error_le (x : Tensor X I)
           (fromFin j) (show Fin (nI * nX) from j) (layout_id_fromFin (nI * nX) j)
         exact (congrArg (fun t => |toReal t * toReal t|) hj).trans (by rw [abs_mul_self, sq])).symm
     · rfl
-  have hn0 : (((nI * nX - 1 : ℕ) : ℝ) * unitRoundoff R < 1) :=
-    Rounding.natCast_mul_lt_one_of_le hu (Nat.sub_le _ _) hn
+  have hn0 : Rounding.GammaValid (unitRoundoff R) (nI * nX - 1) :=
+    Rounding.GammaValid.mono hu (Nat.sub_le _ _) hn
   have hs₀' : 0 ≤ s₀ := Finset.sum_nonneg fun _ _ => sq_nonneg _
   have hγ := Rounding.gamma_nonneg hu hn
   have hγ0 := Rounding.gamma_nonneg hu hn0
@@ -138,7 +138,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
 theorem rnorm_error_le_complex (x : Tensor X I)
     (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
-    (hn : ((nI * nX + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
     |toReal (RNorm.rnorm x : R) -
         Real.sqrt (∑ k : Fin (nI * nX),
           ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2)| ≤
@@ -186,10 +186,10 @@ theorem rnorm_error_le_complex (x : Tensor X I)
     refine le_trans ?_ hd'
     have := Complex.abs_re_le_norm (RCOps.toComplex (x.dot x) - (s₀ : ℂ))
     simpa [RCOps.toComplex] using this
-  have hn1 : (((nI * nX + 1 : ℕ) : ℝ) * unitRoundoff R < 1) :=
-    Rounding.natCast_mul_lt_one_of_le hu (by omega) hn
-  have hn0 : (((nI * nX - 1 : ℕ) : ℝ) * unitRoundoff R < 1) :=
-    Rounding.natCast_mul_lt_one_of_le hu (by omega) hn
+  have hn1 : Rounding.GammaValid (unitRoundoff R) (nI * nX + 1) :=
+    Rounding.GammaValid.mono hu (by omega) hn
+  have hn0 : Rounding.GammaValid (unitRoundoff R) (nI * nX - 1) :=
+    Rounding.GammaValid.mono hu (by omega) hn
   have hs₀' : 0 ≤ s₀ := Finset.sum_nonneg fun _ _ => sq_nonneg _
   have hγ := mul_nonneg (Real.sqrt_nonneg 2) (Rounding.gamma_nonneg hu hn1)
   have hγ0 := Rounding.gamma_nonneg hu hn0

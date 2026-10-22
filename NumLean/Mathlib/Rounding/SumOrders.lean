@@ -93,7 +93,7 @@ variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
 /-- **Recursive summation** `((x₀ + x₁) + x₂) + …`: error `γₙ (|x₀| + Σ |xᵢ|)`, `n = xs.length`. -/
 theorem foldl_add_error_le (hR : IsRoundingModel toReal IsFinite u η) (x₀ : R) (xs : List R)
     (hfin : IsFinite (xs.foldl (· + ·) x₀))
-    (hn : (xs.length : ℝ) * u < 1) :
+    (hn : GammaValid u xs.length) :
     |toReal (xs.foldl (· + ·) x₀) - (toReal x₀ + (xs.map toReal).sum)|
       ≤ gamma u xs.length * (|toReal x₀| + (xs.map fun x => |toReal x|).sum) := by
   have e := eval_sequential id (leaf x₀) xs
@@ -105,12 +105,12 @@ theorem foldl_add_error_le (hR : IsRoundingModel toReal IsFinite u η) (x₀ : R
 /-- **Pairwise summation** of `x lo, …, x (lo + n)` with `n + 1 ≤ 2 ^ k`: error `γₖ Σ |xᵢ|`. -/
 theorem pairwise_error_le (hR : IsRoundingModel toReal IsFinite u η) (x : ℕ → R)
     (lo n k : ℕ) (hk : n + 1 ≤ 2 ^ k)
-    (hfin : IsFinite ((pairwise x lo n).eval id)) (hu : (k : ℝ) * u < 1) :
+    (hfin : IsFinite ((pairwise x lo n).eval id)) (hu : GammaValid u k) :
     |toReal ((pairwise x lo n).eval id) - ∑ i ∈ Finset.range (n + 1), toReal (x (lo + i))|
       ≤ gamma u k * ∑ i ∈ Finset.range (n + 1), |toReal (x (lo + i))| := by
   have hd := depth_pairwise_le x lo n k hk
   have h0 := hR.u_nonneg
-  have ht := eval_error_le hR (f := id) (pairwise x lo n) hfin (natCast_mul_lt_one_of_le h0 hd hu)
+  have ht := eval_error_le hR (f := id) (pairwise x lo n) hfin (GammaValid.mono h0 hd hu)
   simp only [id, sumLeaves_pairwise] at ht
   refine ht.trans (mul_le_mul_of_nonneg_right (gamma_mono h0 hd hu) ?_)
   exact Finset.sum_nonneg fun _ _ => abs_nonneg _

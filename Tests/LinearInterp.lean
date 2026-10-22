@@ -76,7 +76,7 @@ theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : 
     |toReal (linearInterp f s) - realLinearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) + (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
   have := linearInterp_error_le f s hs h0 hsn hfin
-    (by rw [Float.unitRoundoff_eq_two_zpow]; norm_num) hM hL hL0
+    (by norm_num [Rounding.GammaValid, Float.unitRoundoff_eq_two_zpow]) hM hL hL0
   rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 /-- The cell flip at `Float`: against the interpolant at any real `σ ∈ [0, n]`, for example the
@@ -91,7 +91,7 @@ theorem Float.linearInterp_err_of_perturb {n : ℕ} (f : Float^[n + 1]) (s : Flo
       L * |toReal s - σ| + Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) +
         (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
   have := linearInterp_error_le_of_perturb f s hs h0 hsn hσ0 hσn hfin
-    (by rw [Float.unitRoundoff_eq_two_zpow]; norm_num) hM hL hL0
+    (by norm_num [Rounding.GammaValid, Float.unitRoundoff_eq_two_zpow]) hM hL hL0
   rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 end NumLean.Tests.LinearInterp

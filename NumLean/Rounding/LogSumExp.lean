@@ -100,7 +100,7 @@ noncomputable def sumAbsError (N : ℕ) : ℝ :=
   (1 + Rounding.gamma (unitRoundoff R) (N - 1)) * N * underflowBound R
 
 theorem sumAbsError_nonneg [LawfulRoundingROps R] {N : ℕ}
-    (hn : ((N - 1 : ℕ) : ℝ) * unitRoundoff R < 1) : 0 ≤ sumAbsError R N := by
+    (hn : GammaValid (unitRoundoff R) (N - 1)) : 0 ≤ sumAbsError R N := by
   have hγ := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   unfold sumAbsError
@@ -116,7 +116,7 @@ noncomputable def sumRelError (N : ℕ) : ℝ :=
     ElementaryFnAccuracy.ulpBudget R ElementaryFn.exp * unitRoundoff R
 
 theorem sumRelError_nonneg [LawfulRoundingROps R] {N : ℕ}
-    (hn : ((N - 1 : ℕ) : ℝ) * unitRoundoff R < 1) : 0 ≤ sumRelError R N := by
+    (hn : GammaValid (unitRoundoff R) (N - 1)) : 0 ≤ sumRelError R N := by
   have hγ := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
   have hb := ElementaryFnAccuracy.ulpBudget_nonneg (R := R) ElementaryFn.exp
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -140,7 +140,7 @@ theorem isFinite_exp_of_isFinite_sumExp {n : ℕ} (x : Tensor R (Fin n))
 
 /-- **The sum of exponentials** (prototype `sumExp_err`): `|fl(Σ exp xᵢ) - Σ exp xᵢ| ≤ θ S + D`. -/
 theorem sumExp_error_le {n : ℕ} (x : Tensor R (Fin n)) (hx : ∀ i : Fin n, ROps.IsFinite x[i])
-    (hfin : ROps.IsFinite (sumExp x)) (hn : ((n - 1 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hfin : ROps.IsFinite (sumExp x)) (hn : GammaValid (unitRoundoff R) (n - 1)) :
     |toReal (sumExp x) - ∑ i : Fin n, Real.exp (toReal x[i])| ≤
       LogSumExpNaive.sumRelError R n * ∑ i : Fin n, Real.exp (toReal x[i]) +
         LogSumExpNaive.sumAbsError R n := by
@@ -178,7 +178,7 @@ theorem sumExp_error_le {n : ℕ} (x : Tensor R (Fin n)) (hx : ∀ i : Fin n, RO
 
 /-- Facts shared by `logSumExpNaive_error_le` and `softmaxNaive_error_le`. -/
 private theorem sumExp_facts {n : ℕ} (x : Tensor R (Fin n)) (hx : ∀ i : Fin n, ROps.IsFinite x[i])
-    (hs : ROps.IsFinite (sumExp x)) (hn : ((n - 1 : ℕ) : ℝ) * unitRoundoff R < 1)
+    (hs : ROps.IsFinite (sumExp x)) (hn : GammaValid (unitRoundoff R) (n - 1))
     (hM : 0 < (1 - LogSumExpNaive.sumRelError R n) * ∑ i : Fin n, Real.exp (toReal x[i]) -
       LogSumExpNaive.sumAbsError R n) :
     let S := ∑ i : Fin n, Real.exp (toReal x[i])
@@ -206,7 +206,7 @@ private theorem sumExp_facts {n : ℕ} (x : Tensor R (Fin n)) (hx : ∀ i : Fin 
 `|fl(lse x) - log S| ≤ (1 + b' u) (θ S + D) / M + b' u |log S| + η`. -/
 theorem logSumExpNaive_error_le {n : ℕ} (x : Tensor R (Fin n))
     (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite (sumExp x))
-    (hfin : ROps.IsFinite (logSumExpNaive x)) (hn : ((n - 1 : ℕ) : ℝ) * unitRoundoff R < 1)
+    (hfin : ROps.IsFinite (logSumExpNaive x)) (hn : GammaValid (unitRoundoff R) (n - 1))
     (hM : 0 < (1 - LogSumExpNaive.sumRelError R n) * ∑ i : Fin n, Real.exp (toReal x[i]) -
       LogSumExpNaive.sumAbsError R n) :
     |toReal (logSumExpNaive x) - Real.log (∑ i : Fin n, Real.exp (toReal x[i]))| ≤
@@ -249,7 +249,7 @@ above and `b` the `exp` budget,
 theorem softmaxNaive_error_le {n : ℕ} (x : Tensor R (Fin n))
     (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite (sumExp x))
     (i : Fin n) (hfin : ROps.IsFinite (softmaxNaive x)[i])
-    (hn : ((n - 1 : ℕ) : ℝ) * unitRoundoff R < 1)
+    (hn : GammaValid (unitRoundoff R) (n - 1))
     (hM : 0 < (1 - LogSumExpNaive.sumRelError R n) * ∑ j : Fin n, Real.exp (toReal x[j]) -
       LogSumExpNaive.sumAbsError R n) :
     |toReal (softmaxNaive x)[i] - Real.exp (toReal x[i]) / ∑ j : Fin n, Real.exp (toReal x[j])| ≤
@@ -354,7 +354,7 @@ theorem termErrorOfHugeSpread_nonneg : 0 ≤ termErrorOfHugeSpread R := by
   have := LawfulRoundingROps.underflowBound_nonneg (R := R)
   unfold termErrorOfHugeSpread; positivity
 
-theorem sumRelErrorOfHugeSpread_nonneg {N : ℕ} (hn : ((N - 1 : ℕ) : ℝ) * unitRoundoff R < 1) :
+theorem sumRelErrorOfHugeSpread_nonneg {N : ℕ} (hn : GammaValid (unitRoundoff R) (N - 1)) :
     0 ≤ sumRelErrorOfHugeSpread R N := by
   have := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
   have := termErrorOfHugeSpread_nonneg R
@@ -372,7 +372,7 @@ theorem termError_nonneg {A : ℝ} (hA : 0 ≤ A) : 0 ≤ termError R A := by
   unfold termError; positivity
 
 theorem sumRelError_nonneg {N : ℕ} {A : ℝ} (hA : 0 ≤ A)
-    (hn : ((N - 1 : ℕ) : ℝ) * unitRoundoff R < 1) : 0 ≤ sumRelError R N A := by
+    (hn : GammaValid (unitRoundoff R) (N - 1)) : 0 ≤ sumRelError R N A := by
   have := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
   have := termError_nonneg R hA
   have := LawfulRoundingROps.underflowBound_nonneg (R := R)
@@ -463,7 +463,7 @@ theorem isFinite_exp_sub_of_isFinite_sumExpSub (m : R) (hs : ROps.IsFinite (sumE
 theorem sumExpSub_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (hu2 : unitRoundoff R ≤ 1 / 2)
-    (hn : (n : ℝ) * unitRoundoff R < 1) :
+    (hn : GammaValid (unitRoundoff R) n) :
     1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
       |toReal (sumExpSub x x.maxEntry) -
           ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
@@ -514,7 +514,7 @@ theorem sumExpSub_error_le {A : ℝ} (hA0 : 0 ≤ A)
     (hA : ∀ i : Fin (n + 1), toReal x.maxEntry - toReal x[i] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (hn : (n : ℝ) * unitRoundoff R < 1) :
+    (hn : GammaValid (unitRoundoff R) n) :
     1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
       |toReal (sumExpSub x x.maxEntry) -
           ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
@@ -745,7 +745,7 @@ theorem logSumExp_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
     (hfin : ROps.IsFinite (logSumExp x)) (hu2 : unitRoundoff R ≤ 1 / 2)
-    (hn : (n : ℝ) * unitRoundoff R < 1)
+    (hn : GammaValid (unitRoundoff R) n)
     (hθ : LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1) :
     |toReal (logSumExp x) - Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| ≤
       unitRoundoff R * |Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| +
@@ -767,7 +767,7 @@ theorem softmax_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
     (i : Fin (n + 1)) (hfin : ROps.IsFinite (softmax x)[i])
-    (hu2 : unitRoundoff R ≤ 1 / 2) (hn : (n : ℝ) * unitRoundoff R < 1)
+    (hu2 : unitRoundoff R ≤ 1 / 2) (hn : GammaValid (unitRoundoff R) n)
     (hθ : LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1) :
     |toReal (softmax x)[i] - Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])| ≤
       (1 + unitRoundoff R) *
@@ -797,7 +797,7 @@ theorem logSumExp_error_le (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (hfin : ROps.IsFinite (logSumExp x)) (hn : (n : ℝ) * unitRoundoff R < 1)
+    (hfin : ROps.IsFinite (logSumExp x)) (hn : GammaValid (unitRoundoff R) n)
     (hθ : LogSumExp.sumRelError R (n + 1) A < 1) :
     |toReal (logSumExp x) - Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| ≤
       unitRoundoff R * |Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| +
@@ -823,7 +823,7 @@ theorem softmax_error_le (A : ℝ) (hA0 : 0 ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
     (i : Fin (n + 1)) (hfin : ROps.IsFinite (softmax x)[i])
-    (hn : (n : ℝ) * unitRoundoff R < 1) (hθ : LogSumExp.sumRelError R (n + 1) A < 1) :
+    (hn : GammaValid (unitRoundoff R) n) (hθ : LogSumExp.sumRelError R (n + 1) A < 1) :
     |toReal (softmax x)[i] - Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])| ≤
       (1 + unitRoundoff R) *
           (((LogSumExp.termError R A + LogSumExp.sumRelError R (n + 1) A) *

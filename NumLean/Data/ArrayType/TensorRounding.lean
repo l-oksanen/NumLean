@@ -35,7 +35,7 @@ variable {Ks R : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks] [ROps R] [ToRe
 theorem tensorSum_error_le {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
     (hfin : ROps.IsFinite (ArrayType.tensorSum xs xmap))
-    (hn : (((shape.numel - 1 : ℕ) : ℝ) * unitRoundoff R < 1)) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (shape.numel - 1)) :
     |toReal (ArrayType.tensorSum xs xmap) -
         ∑ j : Fin shape.numel,
           let j := fromFin (I := FinHTuple shape) j
@@ -59,7 +59,7 @@ theorem tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor R (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor R (Fin m)) (ymap : Layout shape h(m))
     (hfin : ROps.IsFinite (ArrayType.tensorDot xs xmap ys ymap))
-    (hn : ((shape.numel : ℝ) * unitRoundoff R < 1)) :
+    (hn : Rounding.GammaValid (unitRoundoff R) shape.numel) :
     |toReal (ArrayType.tensorDot xs xmap ys ymap) -
         ∑ j : Fin shape.numel,
           let j := fromFin (I := FinHTuple shape) j
@@ -137,7 +137,7 @@ theorem tensorAxpy_error_le {r : Rank} {m n : Nat} {shape : Shape r} (a : R)
     (i : FinHTuple shape)
     (hfin : ROps.IsFinite ((ArrayType.tensorAxpy a xs xmap ys ymap
       hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hu : 2 * unitRoundoff R < 1) :
+    (hu : Rounding.GammaValid (unitRoundoff R) 2) :
     |toReal ((ArrayType.tensorAxpy a xs xmap ys ymap
       hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         (toReal (ys[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) +
@@ -162,7 +162,7 @@ theorem tensorAxpySelf_error_le {r : Rank} {n : Nat} {shape : Shape r} (a : R)
     (i : FinHTuple shape)
     (hfin : ROps.IsFinite ((ArrayType.tensorAxpySelf a data srcMap dstMap hdst
       h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hu : 2 * unitRoundoff R < 1) :
+    (hu : Rounding.GammaValid (unitRoundoff R) 2) :
     |toReal ((ArrayType.tensorAxpySelf a data srcMap dstMap hdst
       h)[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         (toReal (data[(dstMap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) +
@@ -189,7 +189,7 @@ theorem tensorGer_error_le {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {co
     (hamap : amap.Injective) (i : FinHTuple rows) (j : FinHTuple cols)
     (hfin : ROps.IsFinite ((ArrayType.tensorGer alpha x xmap y ymap A amap
       hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hu : 3 * unitRoundoff R < 1) :
+    (hu : Rounding.GammaValid (unitRoundoff R) 3) :
     |toReal ((ArrayType.tensorGer alpha x xmap y ymap A amap
       hamap)[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         (toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) +
@@ -222,7 +222,7 @@ theorem tensorGemv_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
     (hymap : ymap.Injective) (i : FinHTuple rows)
     (hfin : ROps.IsFinite ((ArrayType.tensorGemv alpha beta A amap x xmap y ymap
       hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hn : (((cols.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1)) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (cols.numel + 2)) :
     |toReal ((ArrayType.tensorGemv alpha beta A amap x xmap y ymap
           hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         (toReal alpha *
@@ -279,7 +279,7 @@ theorem tensorGemm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {
     (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js)
     (hfin : ROps.IsFinite ((ArrayType.tensorGemm alpha beta A amap B bmap C cmap
       hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
-    (hn : (((ks.numel + 2 : ℕ) : ℝ) * unitRoundoff R < 1)) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (ks.numel + 2)) :
     |toReal ((ArrayType.tensorGemm alpha beta A amap B bmap C cmap
           hcmap)[(cmap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         (toReal alpha *

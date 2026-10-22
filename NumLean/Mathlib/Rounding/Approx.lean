@@ -130,7 +130,7 @@ variable {α : Type*}
 theorem eval_error_le_of_approx (hR : IsRoundingModel toReal IsFinite u η)
     {f : α → R} (g ε : α → ℝ) (t : SumTree α)
     (hleaf : t.All fun a => IsFinite (f a) → |toReal (f a) - g a| ≤ ε a)
-    (hfin : IsFinite (t.eval f)) (hd : (t.depth : ℝ) * u < 1) :
+    (hfin : IsFinite (t.eval f)) (hd : GammaValid u t.depth) :
     |toReal (t.eval f) - t.sumLeaves g|
       ≤ gamma (u) t.depth * t.sumLeaves (fun a => |g a| + ε a) + t.sumLeaves ε := by
   have hu := hR.u_nonneg
@@ -142,10 +142,10 @@ theorem eval_error_le_of_approx (hR : IsRoundingModel toReal IsFinite u η)
       | leaf a => exact hleaf this
       | node l r ihl ihr =>
         obtain ⟨hl, hr⟩ := hR.isFinite_add hfin
-        exact ⟨ihl hleaf.1 hl (natCast_mul_lt_one_of_le hu (by simp [depth]; omega) hd)
-            (gamma_nonneg hu (natCast_mul_lt_one_of_le hu (by simp [depth]; omega) hd)) this.1,
-          ihr hleaf.2 hr (natCast_mul_lt_one_of_le hu (by simp [depth]; omega) hd)
-            (gamma_nonneg hu (natCast_mul_lt_one_of_le hu (by simp [depth]; omega) hd)) this.2⟩
+        exact ⟨ihl hleaf.1 hl (GammaValid.mono hu (by simp [depth]; omega) hd)
+            (gamma_nonneg hu (GammaValid.mono hu (by simp [depth]; omega) hd)) this.1,
+          ihr hleaf.2 hr (GammaValid.mono hu (by simp [depth]; omega) hd)
+            (gamma_nonneg hu (GammaValid.mono hu (by simp [depth]; omega) hd)) this.2⟩
   have hsum := eval_error_le hR t hfin hd
   have hdiff : |t.sumLeaves (fun a => toReal (f a)) - t.sumLeaves g| ≤ t.sumLeaves ε := by
     rw [← sumLeaves_sub]
@@ -166,7 +166,7 @@ end SumTree
 /-- `fl(fl(pq) - fl(rs))` (the real part of a complex product): error at most
 `γ₂ (|pq| + |rs|) + 2 (1 + u) η`. -/
 theorem IsRoundingModel.mul_sub_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
-    {p q r s : R} (h : IsFinite (p * q - r * s)) (hu2 : (2 : ℝ) * u < 1) :
+    {p q r s : R} (h : IsFinite (p * q - r * s)) (hu2 : GammaValid u 2) :
     |toReal (p * q - r * s) - (toReal p * toReal q - toReal r * toReal s)|
       ≤ gamma u 2 * (|toReal p * toReal q| + |toReal r * toReal s|) + 2 * (1 + u) * η := by
   have hu := hR.u_nonneg
@@ -175,8 +175,7 @@ theorem IsRoundingModel.mul_sub_mul_error_le (hR : IsRoundingModel toReal IsFini
   have e1 := hR.mul_error_le h1
   have e2 := hR.mul_error_le h2
   have e3 := hR.sub_error_le h
-  have hγ := gamma_add_two (k := 0) hu (by simpa using hu2)
-  simp only [gamma_zero, add_zero, mul_one, zero_add] at hγ
+  have hγ := one_add_pow_sub_one_le_gamma hu hu2
   set A := toReal p * toReal q
   set B := toReal r * toReal s
   set F := toReal (p * q)
@@ -204,7 +203,7 @@ theorem IsRoundingModel.mul_sub_mul_error_le (hR : IsRoundingModel toReal IsFini
 /-- `fl(fl(pq) + fl(rs))` (the imaginary part of a complex product): error at most
 `γ₂ (|pq| + |rs|) + 2 (1 + u) η`. -/
 theorem IsRoundingModel.mul_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
-    {p q r s : R} (h : IsFinite (p * q + r * s)) (hu2 : (2 : ℝ) * u < 1) :
+    {p q r s : R} (h : IsFinite (p * q + r * s)) (hu2 : GammaValid u 2) :
     |toReal (p * q + r * s) - (toReal p * toReal q + toReal r * toReal s)|
       ≤ gamma u 2 * (|toReal p * toReal q| + |toReal r * toReal s|) + 2 * (1 + u) * η := by
   have hu := hR.u_nonneg
@@ -213,8 +212,7 @@ theorem IsRoundingModel.mul_add_mul_error_le (hR : IsRoundingModel toReal IsFini
   have e1 := hR.mul_error_le h1
   have e2 := hR.mul_error_le h2
   have e3 := hR.add_error_le h
-  have hγ := gamma_add_two (k := 0) hu (by simpa using hu2)
-  simp only [gamma_zero, add_zero, mul_one, zero_add] at hγ
+  have hγ := one_add_pow_sub_one_le_gamma hu hu2
   set A := toReal p * toReal q
   set B := toReal r * toReal s
   set F := toReal (p * q)

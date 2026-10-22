@@ -85,7 +85,7 @@ noncomputable def matVecMul.underflowError (R : Type) [ROps R] [ToReal R] (N : �
       2 * (1 + unitRoundoff R)) * underflowBound R
 
 theorem matVecMul.underflowError_nonneg (R : Type) [ROps R] [ToReal R] [LawfulRoundingROps R]
-    (N : ℕ) (hn : ((N - 1 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (N : ℕ) (hn : Rounding.GammaValid (unitRoundoff R) (N - 1)) :
     0 ≤ matVecMul.underflowError R N := by
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
@@ -124,7 +124,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 omit [LawfulRoundingROps R] in
 /-- The `tensorDot` law for `x.dot y`, with the sums over `Fin nI` of the tensor entries. -/
 theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
-    (hn : (nI : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     |toReal (x.dot y) - ∑ j : Fin nI, toReal (x[fromFin (I := I) j]) * toReal (y[fromFin (I := I) j])| ≤
       Rounding.gamma (unitRoundoff R) nI *
           ∑ j : Fin nI, |toReal (x[fromFin (I := I) j]) * toReal (y[fromFin (I := I) j])| +
@@ -155,7 +155,7 @@ omit [LawfulRoundingROps R] in
 /-- Dot product against Mathlib's `dotProduct` (prototype `dot_err`):
 `|fl(x·y) - x·y| ≤ γ N |x|·|y| + (1 + γ(N-1)) N η`, `N = nI`. -/
 theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
-    (hn : (nI : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     |toReal (x.dot y) - dotProduct (toRealVec x) (toRealVec y)| ≤
       Rounding.gamma (unitRoundoff R) nI *
           dotProduct (fun i => |toRealVec x i|) (fun i => |toRealVec y i|) +
@@ -165,14 +165,14 @@ theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
 /-- Backward form of `dot_error_le` (prototype `dot_backward`): `fl(x·y) = (x + Δx)·y + e` with
 `|Δxᵢ| ≤ γ N |xᵢ|` and `|e| ≤ (1 + γ(N-1)) N η`. -/
 theorem dot_backward (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
-    (hn : (nI : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     ∃ Δx : Fin nI → ℝ, (∀ i, |Δx i| ≤ Rounding.gamma (unitRoundoff R) nI * |toRealVec x i|) ∧
       ∃ e : ℝ, |e| ≤ (1 + Rounding.gamma (unitRoundoff R) (nI - 1)) * nI * underflowBound R ∧
         toReal (x.dot y) = dotProduct (toRealVec x + Δx) (toRealVec y) + e := by
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hγ := Rounding.gamma_nonneg hu hn
-  have hγ0 := Rounding.gamma_nonneg hu (Rounding.natCast_mul_lt_one_of_le hu (Nat.sub_le nI 1) hn)
+  have hγ0 := Rounding.gamma_nonneg hu (Rounding.GammaValid.mono hu (Nat.sub_le nI 1) hn)
   have hD : 0 ≤ (1 + Rounding.gamma (unitRoundoff R) (nI - 1)) * nI * underflowBound R := by
     positivity
   obtain ⟨θ, hθ, e, he, hF⟩ := Rounding.exists_backward_of_forward
@@ -247,7 +247,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 `Fin nJ` of the tensor entries. -/
 theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     (x : Tensor R J) (i : Fin nI) (hfin : ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     |toReal (A *ᵥ x)[fromFin (I := I) i] -
         ∑ j : Fin nJ,
           toReal (A[fromFin (I := I) i, fromFin (I := J) j]) * toReal (x[fromFin (I := J) j])| ≤
@@ -280,7 +280,7 @@ open Matrix in
 `y = replicate 0`. -/
 theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) (hfin : ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     |toRealVec (A *ᵥ x) i - (toRealMatrix A *ᵥ toRealVec x) i| ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ((toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|) i +
@@ -298,14 +298,14 @@ open Matrix in
 /-- Sup-norm form of `matVecMul_error_le` (prototype `matvec_err_sup`). -/
 theorem matVecMul_sup_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (hfin : ∀ i : Fin nI, ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     ‖toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x‖ ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ‖(toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|‖ +
         matVecMul.underflowError R nJ := by
   have hγ := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
   have hη := matVecMul.underflowError_nonneg R nJ
-    (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn)
+    (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn)
   have hw : 0 ≤ ‖(toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|‖ := norm_nonneg _
   refine (pi_norm_le_iff_of_nonneg (by positivity)).2 fun i => ?_
   rw [Real.norm_eq_abs, Pi.sub_apply]
@@ -318,7 +318,7 @@ open Matrix in
 theorem matVecMul_euclidean_error_le (A : Tensor R (I × J))
     (x : Tensor R J)
     (hfin : ∀ i : Fin nI, ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     ‖(WithLp.toLp 2 (toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x) :
         EuclideanSpace ℝ (Fin nI))‖ ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
@@ -328,7 +328,7 @@ theorem matVecMul_euclidean_error_le (A : Tensor R (I × J))
   Rounding.euclid_norm_le_of_abs_le _ _ _ _
     (Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn)
     (matVecMul.underflowError_nonneg R nJ
-      (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
+      (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
     (matVecMul_abs_nonneg A x)
     fun i => matVecMul_error_le A x i (hfin i) hn
 
@@ -337,14 +337,14 @@ open Matrix in
 with `|ΔAᵢⱼ| ≤ γ(N+2) |Aᵢⱼ|` and `|eᵢ| ≤ matVecMul.underflowError R N`, `N = nJ`. -/
 theorem matVecMul_backward (A : Tensor R (I × J)) (x : Tensor R J)
     (hfin : ∀ i : Fin nI, ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     ∃ ΔA : Matrix (Fin nI) (Fin nJ) ℝ,
       (∀ i j, |ΔA i j| ≤ Rounding.gamma (unitRoundoff R) (nJ + 2) * |toRealMatrix A i j|) ∧
       ∃ e : Fin nI → ℝ, (∀ i, |e i| ≤ matVecMul.underflowError R nJ) ∧
         toRealVec (A *ᵥ x) = (toRealMatrix A + ΔA) *ᵥ toRealVec x + e := by
   have hγ := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
   have hη := matVecMul.underflowError_nonneg R nJ
-    (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn)
+    (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn)
   have hrow : ∀ i : Fin nI, ∃ θ : Fin nJ → ℝ, (∀ j, |θ j| ≤ Rounding.gamma (unitRoundoff R) (nJ + 2)) ∧
       ∃ e : ℝ, |e| ≤ matVecMul.underflowError R nJ ∧
         toRealVec (A *ᵥ x) i = ∑ j, toRealMatrix A i j * toRealVec x j * (1 + θ j) + e := fun i =>
@@ -398,7 +398,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 theorem matMul_entry_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK)
     (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     |toReal ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) -
         ∑ j : Fin nJ, toReal (A[fromFin (I := I) i, fromFin (I := J) j]) *
           toReal (B[fromFin (I := J) j, fromFin (I := K) k])| ≤
@@ -432,7 +432,7 @@ open Matrix in
 theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
     (i : Fin nI) (k : Fin nK)
     (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     |toRealMatrix (A *ᵥ B) i k - (toRealMatrix A * toRealMatrix B) i k| ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ((toRealMatrix A).map abs * (toRealMatrix B).map abs) i k +
@@ -455,14 +455,14 @@ open Matrix in
 theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
     (hfin : ∀ (i : Fin nI) (k : Fin nK),
       ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ +
         matVecMul.underflowError R nJ := by
   have hγ := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
   have hη := matVecMul.underflowError_nonneg R nJ
-    (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn)
+    (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn)
   have hw : 0 ≤ ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ := norm_nonneg _
   refine (Matrix.norm_le_iff (by positivity)).2 fun i k => ?_
   rw [Real.norm_eq_abs, Matrix.sub_apply]
@@ -483,7 +483,7 @@ theorem matMul_frobenius_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × K))
     (hfin : ∀ (i : Fin nI) (k : Fin nK),
       ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
-    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     ‖toRealMatrix (A *ᵥ B) - toRealMatrix A * toRealMatrix B‖ ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ +
@@ -491,7 +491,7 @@ theorem matMul_frobenius_error_le (A : Tensor R (I × J))
   Rounding.frobenius_norm_le_of_abs_le _ _ _ _
     (Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn)
     (matVecMul.underflowError_nonneg R nJ
-      (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
+      (Rounding.GammaValid.mono LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
     (matMul_abs_nonneg A B)
     fun i k => matMul_error_le A B i k (hfin i k) hn
 

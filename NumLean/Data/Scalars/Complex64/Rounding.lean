@@ -20,9 +20,8 @@ namespace NumLean
 
 namespace Complex64
 
-private theorem two_mul_unitRoundoff_lt_one : (2 : ℝ) * unitRoundoff Float < 1 := by
-  rw [Float.unitRoundoff_eq_two_zpow]
-  norm_num
+private theorem two_mul_unitRoundoff_lt_one : Rounding.GammaValid (unitRoundoff Float) 2 := by
+  norm_num [Rounding.GammaValid, Float.unitRoundoff_eq_two_zpow]
 
 end Complex64
 
