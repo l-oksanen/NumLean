@@ -203,6 +203,20 @@ C check (`.lake/build/ir/Benchmarks/ReserveBenchmark.c`):
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; the short-row loop
 bench and a contiguous-copy bench recorded here (before/after); generated C checked for both.
 
+Detail settled in s2: the `for_all_fast` loops (`forAllInRcoNativeLoop`, `forAllInRcoNativeMProd{2..6}Loop`
+in `NumLean/Meta/ForAll/RcoNative.lean`) keep the range and add `(upper : α) (hupper : xs.upper = upper)`
+right after `xs` (the first of the two forms; `(lower upper : α)` was not needed). The test is
+`i < upper`; `xs` is used only in types (`a ∈ xs`, `hlo : xs.lower ≤ i`) and in the termination measure,
+so Lean's `___redArg` specialisation drops it: in `.lake/build/ir/Tests/ForAllNotation.c` the specialised
+loops of the `USize`/`UInt64` tests with 1, 2 and 3 mutable variables have the signature
+`(size_t v_upper, size_t v_i, <state>)` (`uint64_t` for `UInt64`), no `lean_ctor_get`, and their callers
+have no `lean_alloc_ctor`/`lean_box_usize`/`lean_box_uint64` for the range (the one or two
+`lean_alloc_ctor` in the `MProd` loops and callers build the result pair of the test). The range
+constructor at the call site is dead code. The `_eq_foldl` theorems start with `subst hupper`
+and keep the same right-hand side. The `___redArg`-less wrappers of the C file still list `xs` and
+`hupper` (as `lean_object*`), but nothing calls them. `for_all` (`foldRcoNativeLoop` in
+`Interfaces/Fold/RcoNative.lean`) is not touched by this step.
+
 ### Phase 2 bench: short rows
 
 `Benchmarks/ShortRowBenchmark.lean` (`lake build shortRowBenchmark`), the code as it is before Phase 2
