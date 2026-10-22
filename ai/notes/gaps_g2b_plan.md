@@ -24,7 +24,7 @@ instances exist for `UInt32`, `UInt64`, `Int32`, `Int64`.
 6. **No second array family.** After this plan NumLean has no `*Array` scalar types of its own:
    `Buffer UInt64`, `Buffer UInt32`, … are the packed integer arrays.
 
-## Phase 1: Scalar arrays → `Buffer`, `reserve`
+## Phase 1: Scalar arrays → `Buffer`, `reserve` [done]
 
 Workflow-step-build: changed
 
@@ -47,6 +47,27 @@ review.
 
 Detail settled in s2: `Bytes.reserve` is an `@[extern c inline]` in `NumLean/Data/ByteRepr/Native.lean`
 (next to `Bytes.pushZeros`), not a function in `c/`; no `Tensor`/`NDArray` `reserve`.
+
+Done (all bullets and the exit criterion): `lake build NumLeanAll Tests bucketBenchmark reserveBenchmark`
+passes with no new warnings, the `grep` finds nothing, the benches are below. Beyond the listed files,
+`Tests/Gather.lean` and the table read of `copyGatherImpl` (`ArrayType/Impl/TensorType.lean`) were
+ported too. Every declaration kept its name, and its statement changed only by the type change
+(`USizeArray` → `Buffer UInt64`, `USize` → `UInt64`); the exceptions are the `LookupMap.identity`
+hypothesis and the instances that now name the plain-def decision procedures (see "Changed signatures"
+and "Added in this phase" below). Proofs were adapted where needed, and no check was weakened.
+`Buffer.set!` is the in-place fast path (`setBangImpl`, one scalar bounds test, copy only when shared);
+`Buffer.reserve` is in place when exclusive and large enough, else one alloc and `memcpy`.
+
+Rules for Phase 2 and later plans, settled in this phase:
+- `Buffer.size` of an `ofArray` literal does not reduce by `rfl` (it is a well-founded loop): tests
+  state the size as a lemma (`repeatedKeys_size`, `pipelineKeys_size`) and cast with `▸`, or prove it
+  by `simp`; the literal-reading simp lemmas are `get_ofArray`, `get!_ofArray`, `getD_ofArray`,
+  `size_ofArray`.
+- Performance trap: the compiler does not specialise the body of an `instance`, nor code generic in
+  the element type, so a `Buffer.get!` there stays the boxed generic `getBangImpl`. Hot decision
+  procedures are therefore plain `def`s that the instances only name, and generic code reads through
+  a non-generic `@[noinline]` function (`Tensor.offsetNat`). Check the generated C of every ported
+  loop for `getBangImpl___redArg` and `lean_apply_*`.
 
 ### Phase 1 bench: Bucket/Ragged/Lookup
 
@@ -224,7 +245,14 @@ Added in this phase: `ArrayType.reserve`, `ArrayType.toArray_reserve` (with `siz
 `reserve_eq_self`, `get_reserve`), `Bytes.reserve` (inline C extern in `ByteRepr/Native.lean`, with
 `Bytes.reserve_eq`), `Buffer.reserve` (with `reserve_eq`, `toArray_reserve`), `Buffer.set!` (with
 `set!_eq_set`, `set!_of_le`, `size_set!`, `toArray_set!`), and the simp lemmas `getD_ofArray`,
-`get!_ofArray` (and `get_ofArray` now `@[simp]`).
+`get!_ofArray` (and `get_ofArray` now `@[simp]`); the plain-def decision procedures
+`Bucketed.decideCertificate`, `Bucketed.decideLinearCertificate`, `decideKeysInRange`,
+`LookupMap.decideValid`, `decideOffsetsValid` (the instances `certificateDecidable`,
+`linearCertificateDecidable`, `keysInRangeDecidable`, `validDecidable`, `offsetsValidDecidable` keep
+their names and statements and name them), and `Tensor.offsetNat` (`@[noinline]`, simp lemma
+`offsetNat_eq`), through which `Ragged.start`/`finish` read. `get_ofArray` was made `@[simp]` because
+otherwise `getD_of_lt` fired first and `simp` left `get` on literals. The benchmarks
+`bucketBenchmark` and `reserveBenchmark` are `lean_exe` targets in the lakefile.
 
 Rule 5 choice: no index of this phase uses `UInt32`. Bucket keys are bounded only by an arbitrary
 `nBuckets`, and offsets and permutation entries by an arbitrary `n`; nothing proves they are below
