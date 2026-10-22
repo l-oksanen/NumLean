@@ -20,7 +20,7 @@ of `x`, and the operations are `unpack ∘ pack ∘ UnpackedFloat.op` (`rfl` unf
 namespace NumLean
 
 /-- The exact real value of a `Float32`: `0` for NaN and `±∞`. -/
-noncomputable instance : ToReal Float32 := ⟨fun x => x.toModel.unpack.toReal⟩
+noncomputable instance : ToReal Float32 := ToReal.invFunOfZero fun x => x.toModel.unpack.toReal
 
 end NumLean
 

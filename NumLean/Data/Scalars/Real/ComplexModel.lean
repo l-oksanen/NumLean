@@ -27,9 +27,7 @@ instance instHasDefaultFlatReprComplex : HasDefaultFlatRepr ℂ (Array ℂ) wher
 theorem toComplex_complex (z : ℂ) : RCOps.toComplex (R := ℝ) z = z := rfl
 
 /-- On `ℂ` over `ℝ`, `ofComplex` is the identity (`make` is `Complex.mk`, so this is eta). -/
-theorem ofComplex_complex (z : ℂ) : RCOps.ofComplex (R := ℝ) (K := ℂ) z = z := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]
-  rfl
+theorem ofComplex_complex (z : ℂ) : RCOps.ofComplex (R := ℝ) (K := ℂ) z = z := rfl
 
 noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :=
   { instLawfulRCOpsOfRCLike (K := ℂ) with
@@ -57,17 +55,16 @@ noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :
     le_iff_re_im {z w} := by
       change (z.re ≤ w.re ∧ (z.im == w.im) = true) ↔ z.re ≤ w.re ∧ z.im = w.im
       rw [beq_iff_eq]
-    cexp_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    csin_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    ccos_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    cpow_eq_ofComplex _ _ := by
-      rw [toComplex_complex, toComplex_complex, ofComplex_complex]; rfl
-    clog_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    csqrt_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    ctan_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    csinh_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    ccosh_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
-    ctanh_eq_ofComplex _ := by rw [toComplex_complex, ofComplex_complex]; rfl
+    cexp_eq_ofComplex _ := rfl
+    csin_eq_ofComplex _ := rfl
+    ccos_eq_ofComplex _ := rfl
+    cpow_eq_ofComplex _ _ := rfl
+    clog_eq_ofComplex _ := rfl
+    csqrt_eq_ofComplex _ := rfl
+    ctan_eq_ofComplex _ := rfl
+    csinh_eq_ofComplex _ := rfl
+    ccosh_eq_ofComplex _ := rfl
+    ctanh_eq_ofComplex _ := rfl
     cabs_eq _ := rfl
     carg_eq _ := rfl }
 

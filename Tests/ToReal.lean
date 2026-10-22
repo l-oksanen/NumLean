@@ -7,10 +7,9 @@ public import NumLean
 /-!
 Tests for `ToReal`: the single map from a scalar to `ℝ` that the exact laws are stated through.
 
-On `ℝ` it is the literal identity function `⟨fun x => x⟩`, so `toReal x` is `x` already at instance
-transparency and the bridged Mathlib structures on `ℝ` are `ℝ`'s own. Its inverse `ToReal.ofReal`
-is `Function.invFun toReal`, which is *not* the identity definitionally; the rewriting lemma
-`ToReal.ofReal_real` and the equivalence `LawfulROps.requiv` recover it propositionally.
+On `ℝ` both `toReal` and its inverse `ToReal.ofReal` are the literal identity function, so
+`toReal x` and `ToReal.ofReal x` are `x` already at instance transparency and the bridged Mathlib
+structures on `ℝ` (`inferRCLike ℝ`) are `ℝ`'s own. The floats take `ToReal.invFunOfZero`.
 -/
 
 namespace NumLean.Tests.ToReal
@@ -21,18 +20,20 @@ example (x : ℝ) : toReal x = x := by with_reducible_and_instances rfl
 
 example : (inferInstance : ToReal ℝ) = instToRealReal := rfl
 
-example (x : ℝ) : (ToReal.ofReal x : ℝ) = x := ToReal.ofReal_real x
+example (x : ℝ) : (ToReal.ofReal x : ℝ) = x := rfl
+
+example (x : ℝ) : (ToReal.ofReal x : ℝ) = x := by with_reducible_and_instances rfl
+
+example : inferRCLike ℝ = (inferInstance : RCLike ℝ) := by with_reducible_and_instances rfl
 
 example (x : ℝ) : LawfulROps.requiv ℝ x = x := rfl
 
-example (x : ℝ) : (LawfulROps.requiv ℝ).symm x = x := ToReal.ofReal_real x
+example (x : ℝ) : (LawfulROps.requiv ℝ).symm x = x := rfl
 
 example : Function.Bijective (toReal : ℝ → ℝ) := LawfulROps.toReal_bijective (R := ℝ)
 
 example (z : ℂ) : RCOps.toComplex (R := ℝ) z = z := rfl
 
-example (z : ℂ) : (RCOps.ofComplex (R := ℝ) z : ℂ) = z := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]
-  apply Complex.ext <;> simp [RCOps.make]
+example (z : ℂ) : (RCOps.ofComplex (R := ℝ) z : ℂ) = z := rfl
 
 end NumLean.Tests.ToReal

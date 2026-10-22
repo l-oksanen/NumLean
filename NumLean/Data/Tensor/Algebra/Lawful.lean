@@ -264,9 +264,8 @@ one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat represen
 `InnerProductSpace K` need Mathlib's view of `K` as a normed field/`RCLike`, given in two ways:
 * a NumLean real scalar `K` (`[ROps K] …`): `Bridge.instNormedFieldOfOps`/`inferRCLike K`.
   At `K := ℝ`, `Bridge.instNormedFieldOfOps` (hence the norm and `NormedSpace`) is Mathlib's own
-  instance at instance transparency. `inferRCLike ℝ` is not: its `ℝ`-action and `algebraMap` are
-  `ToReal.ofReal = Function.invFun toReal`, so it agrees with Mathlib's `RCLike ℝ` only
-  propositionally, and at `ℝ` the `InnerProductSpace` found is `instInnerProductSpaceRCLike`;
+  instance at instance transparency, and so is `inferRCLike ℝ` (`ToReal.ofReal` is the identity on
+  `ℝ`); at `ℝ` the `InnerProductSpace` found is `instInnerProductSpaceRCLike`;
 * a Mathlib `[RCLike K]` (`ℝ`, `ℂ`): Mathlib's instance itself. A bridged `RCLike ℂ` would not do:
   its metric `‖z - w‖` is not definitionally Mathlib's `dist` on `ℂ`, so `InnerProductSpace ℂ`
   stated over it is not found for Mathlib's `ℂ`. -/
@@ -583,9 +582,9 @@ noncomputable instance instNormedSpace :
 
 open scoped Bridge in
 /-- `InnerProductSpace K` with `inner := dot` (`toInner` is the `VMul.lean` instance) and
-`K`'s `RCLike` structure `inferRCLike K`. At `K := ℝ` this is not Mathlib's `RCLike ℝ` definitionally
-(its `ℝ`-action is `ToReal.ofReal`, i.e. `Function.invFun toReal`), only propositionally; at `ℝ` the
-instance found is `instInnerProductSpaceRCLike`. -/
+`K`'s `RCLike` structure `inferRCLike K`. At `K := ℝ` this is Mathlib's `RCLike ℝ` at instance
+transparency (`ToReal.ofReal` is the identity on `ℝ`); at `ℝ` the instance found is
+`instInnerProductSpaceRCLike`. -/
 noncomputable instance instInnerProductSpace :
     @InnerProductSpace K (Tensor X I) (inferRCLike K) _ :=
   -- The laws are elaborated before `inferRCLike K` is in scope (with it, `RCOps ?R K` and `Zero K`

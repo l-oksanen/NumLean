@@ -153,11 +153,10 @@ section RealDiamond
 
 variable {I : Type} {nI : Nat} [IndexType I nI]
 
--- `inferRCLike ℝ` is no longer Mathlib's `RCLike ℝ` at instance transparency (its `ℝ`-action is
--- `ToReal.ofReal`, which is `Function.invFun toReal` on `ℝ`), so the two `InnerProductSpace`
--- structures are no longer definitionally equal. What still agrees: the inner product itself.
-example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (inferRCLike ℝ) _).toInner =
-    (Tensor.instInnerProductSpaceRCLike : InnerProductSpace ℝ (ℝ^[I])).toInner := by
+-- `ToReal.ofReal` is the identity on `ℝ`, so `inferRCLike ℝ` is Mathlib's `RCLike ℝ` and the two
+-- `InnerProductSpace` structures agree at instance transparency.
+example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (inferRCLike ℝ) _) =
+    (Tensor.instInnerProductSpaceRCLike : InnerProductSpace ℝ (ℝ^[I])) := by
   with_reducible_and_instances rfl
 
 example : (Tensor.instNormedSpace : @NormedSpace ℝ (ℝ^[I]) Bridge.instNormedFieldOfOps _) =

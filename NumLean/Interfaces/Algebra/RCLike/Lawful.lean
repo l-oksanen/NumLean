@@ -79,8 +79,7 @@ theorem norm_eq_toReal_rnorm_of_rclike {K : Type v} [RCLike K] (x : K) :
 /-- `RCOps.ofComplex` on an `RCLike` type is `complexToRCLike`: `ToReal.ofReal` is the identity
 on `ℝ`. -/
 theorem ofComplex_real_eq {K : Type v} [RCLike K] (z : ℂ) :
-    RCOps.ofComplex (R := ℝ) (K := K) z = complexToRCLike z := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]
+    RCOps.ofComplex (R := ℝ) (K := K) z = complexToRCLike z :=
   rfl
 
 @[hierarchy_graph]
@@ -355,15 +354,15 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
     LawfulROps ℝ where
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
   toReal_bijective := Function.bijective_id
-  rnorm_ofReal x := by rw [ToReal.ofReal_real]; rfl
+  rnorm_ofReal x := rfl
   toReal_mul _ _ := rfl
   toReal_machinePrec := rfl
-  exp_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  sin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  cos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  pow_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
-  log_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  sqrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  exp_eq_ofReal _ := rfl
+  sin_eq_ofReal _ := rfl
+  cos_eq_ofReal _ := rfl
+  pow_eq_ofReal _ _ := rfl
+  log_eq_ofReal _ := rfl
+  sqrt_eq_ofReal _ := rfl
   toReal_floor _ := rfl
   toReal_ceil _ := rfl
   toReal_round _ := rfl
@@ -372,22 +371,22 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
     change (((max 0 (min ⌊x⌋ (n : ℤ))).toNat : ℕ) : ℤ) = max 0 (min ⌊x⌋ (n : ℤ))
     omega
   toReal_minSubnormal := rfl
-  acos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  asin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  atan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  atan2_eq_ofReal _ _ := by simp only [ToReal.ofReal_real]; rfl
-  pi_eq_ofReal := by simp only [ToReal.ofReal_real]; rfl
-  tan_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  sinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  cosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  tanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  asinh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  acosh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  atanh_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  exp2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  log2_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  log10_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
-  cbrt_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
+  acos_eq_ofReal _ := rfl
+  asin_eq_ofReal _ := rfl
+  atan_eq_ofReal _ := rfl
+  atan2_eq_ofReal _ _ := rfl
+  pi_eq_ofReal := rfl
+  tan_eq_ofReal _ := rfl
+  sinh_eq_ofReal _ := rfl
+  cosh_eq_ofReal _ := rfl
+  tanh_eq_ofReal _ := rfl
+  asinh_eq_ofReal _ := rfl
+  acosh_eq_ofReal _ := rfl
+  atanh_eq_ofReal _ := rfl
+  exp2_eq_ofReal _ := rfl
+  log2_eq_ofReal _ := rfl
+  log10_eq_ofReal _ := rfl
+  cbrt_eq_ofReal _ := rfl
   toReal_abs _ := rfl
   toReal_max _ _ := rfl
   toReal_min _ _ := rfl
@@ -405,9 +404,8 @@ noncomputable example [ROps ℝ] [LawfulROps ℝ] : RCLike ℝ := by
 open scoped Bridge in
 /-- The `RCLike` structure of a lawful real scalar, built from its ops by the bridges. The
 `ℝ`-action and `algebraMap` are `ToReal.ofReal`, the inverse of the bijection `toReal`. At `R := ℝ`
-this is not Mathlib's `RCLike ℝ` at instance transparency, because `ToReal.ofReal` is
-`Function.invFun toReal` there, not the identity; its norm, field and `re` parts are, see the
-examples below. -/
+`ToReal.ofReal` is the identity, so this is Mathlib's `RCLike ℝ` at instance transparency (see the
+example below). -/
 @[reducible]
 noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : RCLike R :=
   { Bridge.instNormedFieldOfOps (R := R) with
@@ -491,15 +489,8 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : 
 noncomputable example {R : Type u} [ROps R] [ToReal R] [LawfulROps R] : RCLike R :=
   inferRCLike R
 
--- `inferRCLike ℝ` is not Mathlib's `RCLike ℝ` (its `ℝ`-action is `ToReal.ofReal`, which is
--- `Function.invFun`), but its norm, field and real part are.
-example : (inferRCLike ℝ).toNorm = (inferInstance : RCLike ℝ).toNorm := by
-  with_reducible_and_instances rfl
-
-example : (inferRCLike ℝ).toField = (inferInstance : RCLike ℝ).toField := by
-  with_reducible_and_instances rfl
-
-example : (inferRCLike ℝ).re = (inferInstance : RCLike ℝ).re := by
+-- `ToReal.ofReal` is the identity on `ℝ`, so `inferRCLike ℝ` is Mathlib's `RCLike ℝ`.
+example : inferRCLike ℝ = (inferInstance : RCLike ℝ) := by
   with_reducible_and_instances rfl
 
 end NumLean

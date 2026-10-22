@@ -9,36 +9,34 @@ namespace NumLean.Tests.ComplexFunctions
 open NumLean
 
 /-! Compile-time: the laws of the complex functions hold at `ℂ`, and at `ℝ` the complex
-fields are the real functions. The `ofComplex` laws are not `rfl`, because `ToReal.ofReal` is
-`Function.invFun`; they close by rewriting with `ToReal.ofReal_real`. The `cabs`/`carg` laws, which
-only read `toReal`, and the direct statements stay `rfl`. -/
+fields are the real functions. All of them are `rfl`: `ToReal.ofReal` is the identity on `ℝ`. -/
 
 noncomputable example (z : ℂ) : RCOps.clog (R := ℝ) z =
-    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.log (RCOps.toComplex (R := ℝ) z)) := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl
+    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.log (RCOps.toComplex (R := ℝ) z)) :=
+  rfl
 noncomputable example (z : ℂ) : RCOps.csqrt (R := ℝ) z =
-    RCOps.ofComplex (R := ℝ) (K := ℂ) (complexSqrt (RCOps.toComplex (R := ℝ) z)) := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl
+    RCOps.ofComplex (R := ℝ) (K := ℂ) (complexSqrt (RCOps.toComplex (R := ℝ) z)) :=
+  rfl
 noncomputable example (z : ℂ) : RCOps.ctan (R := ℝ) z =
-    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.tan (RCOps.toComplex (R := ℝ) z)) := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl
+    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.tan (RCOps.toComplex (R := ℝ) z)) :=
+  rfl
 noncomputable example (z : ℂ) : RCOps.csinh (R := ℝ) z =
-    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.sinh (RCOps.toComplex (R := ℝ) z)) := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl
+    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.sinh (RCOps.toComplex (R := ℝ) z)) :=
+  rfl
 noncomputable example (z : ℂ) : RCOps.ccosh (R := ℝ) z =
-    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.cosh (RCOps.toComplex (R := ℝ) z)) := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl
+    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.cosh (RCOps.toComplex (R := ℝ) z)) :=
+  rfl
 noncomputable example (z : ℂ) : RCOps.ctanh (R := ℝ) z =
-    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.tanh (RCOps.toComplex (R := ℝ) z)) := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl
+    RCOps.ofComplex (R := ℝ) (K := ℂ) (Complex.tanh (RCOps.toComplex (R := ℝ) z)) :=
+  rfl
 example (z : ℂ) : toReal (RCOps.cabs (R := ℝ) z) =
     ‖RCOps.toComplex (R := ℝ) z‖ := rfl
 example (z : ℂ) : toReal (RCOps.carg (R := ℝ) z) =
     Complex.arg (RCOps.toComplex (R := ℝ) z) := rfl
 noncomputable example (z w : ℂ) : RCOps.cpow (R := ℝ) z w =
     RCOps.ofComplex (R := ℝ) (K := ℂ)
-      (Complex.cpow (RCOps.toComplex (R := ℝ) z) (RCOps.toComplex (R := ℝ) w)) := by
-  simp only [RCOps.ofComplex, ToReal.ofReal_real]; rfl
+      (Complex.cpow (RCOps.toComplex (R := ℝ) z) (RCOps.toComplex (R := ℝ) w)) :=
+  rfl
 -- and directly
 noncomputable example (z : ℂ) : RCOps.clog (R := ℝ) z = Complex.log z := rfl
 noncomputable example (z : ℂ) : RCOps.csqrt (R := ℝ) z = complexSqrt z := rfl
