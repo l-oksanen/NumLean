@@ -824,3 +824,58 @@ text grep over `NumLean/`, `Tests/`, `Benchmarks/` and the root `.lean` files fo
 markers, the native-code decision tactic, postulate declarations and the unlimited-heartbeats option
 found only commented-out code (9 lines in `NumLean/`, all `--` comments), nothing live. `Tests/` and
 `Benchmarks/` are covered by the grep only: the audit sees library modules only.
+
+### Downstream migration
+
+These tables are for downstream maintainers (SciLeanReborn, LeanFEM, LeanFMM, LeanAMR, NumLeanAD and
+others). NumLean keeps **no compatibility aliases**: the old names are gone and the new ones are
+the only API. Every new name below was checked with `#check` in a scratch file (not committed).
+Corrections to the phase-text list: the lemma `toReal_floor_le`/`toReal_lt_toReal_floor_add_one`
+exist twice, as `NumLean.LawfulROps.*` (exact real model, no finiteness hypothesis) and as
+`NumLean.LawfulRoundingROps.*` (finite `x`, e.g. `Float`); `toReal_rnorm_prod` and
+`toReal_rnorm_prod_eq_norm₂` live directly in `NumLean`, `norm_eq_toReal_rnorm` is
+`NumLean.norm_eq_toReal_rnorm`; `LawfulROps.requiv` still exists, now as the equivalence
+`R ≃ ℝ` (`NumLean.LawfulROps.requiv`), only the `requiv_*` lemmas were renamed.
+
+**Phase 2 (scalar bridge `toReal`)**
+
+| old | new | note |
+|---|---|---|
+| `[LawfulDataROps R]`, `[LawfulDataRCOps K]`, `[LawfulDataRNorm E]`, `[LawfulDataNormed*Ops E]`, `[LawfulDataRealModelOps R]` | `[ToReal R]` on the scalar (`NumLean.ToReal`) | the data-level lawful classes are gone |
+| `[LawfulRCOpsOver R K]`, `[LawfulRNormOver R E]` | nothing | drop the hypothesis |
+| `LawfulDataRNorm.requiv (E := E) x` | `NumLean.ToReal.toReal x` (`toReal x`) | |
+| `reHom z`, `imHom z` | `toReal (NumLean.RCOps.re z)`, `toReal (NumLean.RCOps.im z)` | |
+| `ROps.toReal` | `NumLean.ToReal.toReal` | |
+| `ROps.ofReal` | `NumLean.ToReal.ofReal` | needs `[Zero R]` |
+| `LawfulROps.requiv_*` | `NumLean.LawfulROps.toReal_*` (e.g. `toReal_add`, `toReal_mul`, `toReal_zero`) | |
+| `LawfulROps.requiv_le` | `NumLean.LawfulROps.le_iff_toReal_le` | |
+| `norm_eq_requiv_rnorm` | `NumLean.norm_eq_toReal_rnorm` | |
+| `requiv_rnorm_prod*` | `NumLean.toReal_rnorm_prod`, `NumLean.toReal_rnorm_prod_sq` | |
+| `requiv_rnorm_prod_eq_norm₂` | `NumLean.toReal_rnorm_prod_eq_norm₂` | |
+| `Tensor.requiv_inner` | `NumLean.Tensor.toReal_inner` | |
+| `Tensor.requiv_rnorm` | `NumLean.Tensor.toReal_rnorm` | |
+| `Tensor.requiv_rnorm_eq_norm₂` | `NumLean.Tensor.toReal_rnorm_eq_norm₂` | |
+| `Tensor.norm_sq_eq_requiv_re_inner` | `NumLean.Tensor.norm_sq_eq_toReal_re_inner` | |
+| `LawfulRealModel` users | add `[ToReal R]` | `NumLean.LawfulRealModel` takes `[ToReal R]` |
+| `inferRCLike ℝ` as Mathlib's `RCLike ℝ` | `NumLean.inferRCLike ℝ` is only propositionally equal | no longer instance-defeq; rewrite with `ToReal.ofReal_real`/`LawfulROps.requiv` |
+
+**Phase 3 (floor, ceil, round)**
+
+| old | new | note |
+|---|---|---|
+| `ROps.floor/ceil/round : R → Int` | `NumLean.ROps.floor/ceil/round : R → R` | integral-valued scalars |
+| `⌊x⌋ : ℤ` via `ROps.floor x` | `NumLean.ROps.floorInt x` | |
+| `⌈x⌉ : ℤ` via `ROps.ceil x` | `NumLean.ROps.floorInt (NumLean.ROps.ceil x)` | |
+| clamped cell index by hand | `NumLean.ROps.cellIndex x n : Fin (n + 1)` | clamps to `0..n`, NaN gives `0` |
+| `LawfulROps.floor_eq_toReal` | `NumLean.LawfulROps.toReal_floor` | |
+| `LawfulROps.ceil_eq_toReal` | `NumLean.LawfulROps.toReal_ceil` | |
+| `LawfulROps.round_eq_toReal` | `NumLean.LawfulROps.toReal_round` | |
+| `floor_toReal_le` | `NumLean.LawfulROps.toReal_floor_le` | finite-`x` form: `NumLean.LawfulRoundingROps.toReal_floor_le` |
+| `toReal_lt_floor_add_one` | `NumLean.LawfulROps.toReal_lt_toReal_floor_add_one` | finite-`x` form in `NumLean.LawfulRoundingROps` |
+| `ROps.round` at `ℝ` (Mathlib `round`, halves up) | halves away from zero, `NumLean.realRound` | `round (-5/2 : ℝ) = -2` before, `-3` now |
+| `ROps` instances | add `floorInt`, `cellIndex`, `minSubnormal` | new fields of `NumLean.ROps`; their laws are `LawfulROps.floorInt_eq`, `cellIndex_eq`, `toReal_minSubnormal` |
+
+Usage notes. `ROps.floorInt` at `Float` is model code (about 2 µs per element, Phase 3 benchmark), so
+hot integer uses should use `ROps.cellIndex` (clamped, fast) or, at concrete `Float`, core's
+`Float.floor` followed by `Float.toInt64`. The `ℝ` instance of `round` changed at the halves (see
+the table): code that relied on Mathlib's `round` at `ℝ` through `ROps.round` must not.
