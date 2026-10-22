@@ -24,7 +24,9 @@ theorems of Phase 5 are stated against these.
 (prototype `Matrix.matvec_err`), from the gemv law through `matVecMul_entry_error_le`, which states
 it with sums over `Fin nJ` of the tensor entries. The index lemmas `getElem_matVecMul_eq_tensorGemv`,
 `getElem_flat_rowMajor_cast` and `getElem_flat_layout_id_cast` read the law's flat entries at the
-layouts of `matVecMul` as tensor entries.
+layouts of `matVecMul` as tensor entries. `matMul_error_le` is the entrywise bound of `A *ᵥ B`
+against `toRealMatrix A * toRealMatrix B` (prototype `matmul_err`), from the gemm law through
+`matMul_entry_error_le` and `getElem_matMul_eq_tensorGemm`.
 -/
 
 namespace NumLean.Tensor
@@ -228,5 +230,83 @@ theorem matVecMul_euclidean_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I 
     fun i => matVecMul_error_le h1 A x i (hfin i) hn
 
 end MatVecMul
+
+section MatMul
+
+open TensorRingOps
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+  {I J K : Type} {nI nJ nK : Nat} [IndexType I nI] [IndexType J nJ] [IndexType K nK]
+
+variable [ROps R] [TensorRingOps Rs R]
+
+/-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry `⟨h(i), _⟩.prod ⟨h(k), _⟩` of the
+`tensorGemm` call of `matMul`, at its output layout. -/
+theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK) :
+    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
+      (tensorGemm (Ks := Rs) (K := R) (1 : R) 0 (is := h(nI)) (js := h(nK)) (ks := h(nJ))
+        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
+        B.flat ((Layout.rowMajor h(nJ, nK)).cast h(nJ, nK) h(nJ * nK * 1))
+        (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R))
+        ((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
+        (by grind))[(((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
+          ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nK))).val :
+            Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+  simp only [VMul.vmul, matMul]
+  rw [getElem_ofFlat_scalar]
+  apply getElem_nat_congr
+  simp [toFin_fromFin, toFin_prod, Layout.rowMajor,
+    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+    HTuple.leaf_toScalar, FinHTuple.prod]
+
+variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
+
+/-- The `tensorGemm` law at `α = 1`, `β = 0` for entry `(i, k)` of `A *ᵥ B`, with the sums over
+`Fin nJ` of the tensor entries. -/
+theorem matMul_entry_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
+    (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK)
+    (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
+    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    |toReal ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) -
+        ∑ j : Fin nJ, toReal (A[fromFin (I := I) i, fromFin (I := J) j]) *
+          toReal (B[fromFin (I := J) j, fromFin (I := K) k])| ≤
+      Rounding.gamma (unitRoundoff R) (nJ + 2) *
+          ∑ j : Fin nJ, |toReal (A[fromFin (I := I) i, fromFin (I := J) j])| *
+            |toReal (B[fromFin (I := J) j, fromFin (I := K) k])| +
+        matVecMul.underflowError R nJ := by
+  have hlaw := LawfulRoundingTensorRingOps.tensorGemm_error_le (Ks := Rs) (R := R) (1 : R) 0
+    (is := h(nI)) (js := h(nK)) (ks := h(nJ))
+    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
+    B.flat ((Layout.rowMajor h(nJ, nK)).cast h(nJ, nK) h(nJ * nK * 1))
+    (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R))
+    ((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
+    (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [← getElem_matMul_eq_tensorGemm]) hn
+  rw [← getElem_matMul_eq_tensorGemm] at hlaw
+  simp only [h1, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero,
+    mul_one] at hlaw
+  convert hlaw using 3
+  · exact Finset.sum_congr rfl fun j _ => by
+      rw [getElem_flat_rowMajor_cast]
+      exact congrArg _ (congrArg toReal (getElem_flat_rowMajor_cast B j k)).symm
+  all_goals try rfl
+  exact Finset.sum_congr rfl fun j _ => by
+    rw [getElem_flat_rowMajor_cast, abs_mul]
+    exact congrArg _ (congrArg (|toReal ·|) (getElem_flat_rowMajor_cast B j k)).symm
+
+open Matrix in
+/-- Entrywise error of `A *ᵥ B` against Mathlib's `toRealMatrix A * toRealMatrix B` (prototype
+`matmul_err`): `|fl(A B)ᵢₖ - (A B)ᵢₖ| ≤ γ(N+2) (|A| |B|)ᵢₖ + matVecMul.underflowError R N`, `N = nJ`.
+`matMul` is `tensorGemm 1 0` with `C = replicate 0`, hence `γ(N+2)`. -/
+theorem matMul_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (B : Tensor R (J × K))
+    (i : Fin nI) (k : Fin nK)
+    (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
+    (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
+    |toRealMatrix (A *ᵥ B) i k - (toRealMatrix A * toRealMatrix B) i k| ≤
+      Rounding.gamma (unitRoundoff R) (nJ + 2) *
+          ((toRealMatrix A).map abs * (toRealMatrix B).map abs) i k +
+        matVecMul.underflowError R nJ := by
+  simpa [Matrix.mul_apply] using matMul_entry_error_le h1 A B i k hfin hn
+
+end MatMul
 
 end NumLean.Tensor

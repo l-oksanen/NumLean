@@ -13,7 +13,7 @@ public import NumLean.Data.Tensor.Notation
 
 `toRealMatrix` at `Float^[2, 3]`, the public `Float.toReal_one`, the bridge lemmas to the exact
 transfer `finvecEquiv`/`matrixEquiv`, `matVecMul.underflowError` at `Float`, and the entrywise
-`A *ᵥ x` bound at `Float` with the constants filled in.
+`A *ᵥ x` and `A *ᵥ B` bounds at `Float` with the constants filled in.
 -/
 
 namespace NumLean.Tests.MatrixRounding
@@ -102,6 +102,24 @@ theorem Float.matVecMul_euclidean_err {m n : Nat} (A : Float^[m, n]) (x : Float^
         Real.sqrt m * (((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
   have := matVecMul_euclidean_error_le Float.toReal_one A x hfin
+    (by rwa [Float.unitRoundoff_eq_two_zpow])
+  rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
+    Float.underflowBound_eq_two_zpow] at this
+
+open Matrix in
+/-- `A *ᵥ B` on `Float^[m, n]` and `Float^[n, p]` with the constants filled in: if entry `(i, k)`
+of the computed product is finite and `(n + 2) 2⁻⁵³ < 1`, it is within
+`γ_{n+2} (|A| |B|)ᵢₖ + ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η` of `(A B)ᵢₖ`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
+theorem Float.matMul_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p]) (i : Fin m)
+    (k : Fin p)
+    (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]) = true)
+    (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    |toRealMatrix (A *ᵥ B) i k - (toRealMatrix A * toRealMatrix B) i k| ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) *
+          ((toRealMatrix A).map abs * (toRealMatrix B).map abs) i k +
+        ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
+          2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
+  have := matMul_error_le Float.toReal_one A B i k hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
