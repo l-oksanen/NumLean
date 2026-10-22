@@ -121,9 +121,7 @@ theorem rnorm_error_le_complex (x : Tensor X I)
           unitRoundoff R * (1 + 2 * (Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (nI * nX + 1)))) *
         Real.sqrt (∑ k : Fin (nI * nX),
           ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2) +
-      (1 + unitRoundoff R) * Real.sqrt (2 * (Real.sqrt 2 *
-        ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) * ((nI * nX : ℕ) : ℝ) *
-          (2 * (1 + unitRoundoff R) * underflowBound R)))) + underflowBound R := by
+      (1 + unitRoundoff R) * Real.sqrt (2 * cdotAbsErr R (nI * nX)) + underflowBound R := by
   rw [rnorm_def] at hfin ⊢
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
@@ -136,8 +134,7 @@ theorem rnorm_error_le_complex (x : Tensor X I)
     with hs₀
   have hd' : ‖RCOps.toComplex (x.dot x) - (s₀ : ℂ)‖ ≤
       Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (nI * nX + 1) * s₀ +
-        Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) * ((nI * nX : ℕ) : ℝ) *
-          (2 * (1 + unitRoundoff R) * underflowBound R)) := by
+        cdotAbsErr R (nI * nX) := by
     convert hd using 3
     · rfl
     · rw [hs₀, Complex.ofReal_sum]
@@ -158,8 +155,7 @@ theorem rnorm_error_le_complex (x : Tensor X I)
     · rfl
   have hre' : |toReal (RCOps.re (x.dot x)) - s₀| ≤
       Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (nI * nX + 1) * s₀ +
-        Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) * ((nI * nX : ℕ) : ℝ) *
-          (2 * (1 + unitRoundoff R) * underflowBound R)) := by
+        cdotAbsErr R (nI * nX) := by
     refine le_trans ?_ hd'
     have := Complex.abs_re_le_norm (RCOps.toComplex (x.dot x) - (s₀ : ℂ))
     simpa [RCOps.toComplex] using this
@@ -170,12 +166,10 @@ theorem rnorm_error_le_complex (x : Tensor X I)
   have hs₀' : 0 ≤ s₀ := Finset.sum_nonneg fun _ _ => sq_nonneg _
   have hγ := mul_nonneg (Real.sqrt_nonneg 2) (Rounding.gamma_nonneg hu hn1)
   have hγ0 := Rounding.gamma_nonneg hu hn0
-  have hD : 0 ≤ Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
-      ((nI * nX : ℕ) : ℝ) * (2 * (1 + unitRoundoff R) * underflowBound R)) := by positivity
+  have hD : 0 ≤ cdotAbsErr R (nI * nX) := cdotAbsErr_nonneg hn0
   have hp := Real.abs_sqrt_sub_sqrt_le_of_perturb _ s₀ _ _ hs₀' hγ hD hre'
   set E := 2 * (Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (nI * nX + 1)) * Real.sqrt s₀ +
-    Real.sqrt (2 * (Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
-      ((nI * nX : ℕ) : ℝ) * (2 * (1 + unitRoundoff R) * underflowBound R))))
+    Real.sqrt (2 * cdotAbsErr R (nI * nX))
   set s := toReal (RCOps.re (x.dot x))
   have hss : Real.sqrt s ≤ Real.sqrt s₀ + E := by
     have := (abs_le.mp hp).2; linarith
@@ -185,8 +179,7 @@ theorem rnorm_error_le_complex (x : Tensor X I)
   have : unitRoundoff R * Real.sqrt s ≤ unitRoundoff R * (Real.sqrt s₀ + E) :=
     mul_le_mul_of_nonneg_left hss hu
   have hS := Real.sqrt_nonneg s₀
-  have hSD := Real.sqrt_nonneg (2 * (Real.sqrt 2 * ((1 + Rounding.gamma (unitRoundoff R) (nI * nX - 1)) *
-      ((nI * nX : ℕ) : ℝ) * (2 * (1 + unitRoundoff R) * underflowBound R))))
+  have hSD := Real.sqrt_nonneg (2 * (cdotAbsErr R (nI * nX)))
   nlinarith
 
 end Complex

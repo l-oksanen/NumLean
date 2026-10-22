@@ -13,17 +13,10 @@ public import NumLean.Interfaces.Rounding
 `Complex32` is a pair of `Float32`s, and `+`, `-`, negation, `star` and `make` act componentwise, so the
 componentwise laws (fields of `RCOps` and `ComplexPairOps`) hold by `rfl`. Multiplication is NumLean's formula
 `⟨a * c - b * d, a * d + b * c⟩`; its bounds are the toolkit's `mul_sub_mul_error_le` and
-`mul_add_mul_error_le` at `Float32`, with `2 u < 1` for `u = unitRoundoff Float32`.
+`mul_add_mul_error_le` at `Float32`, with `2 u < 1` (`Float32.gammaValid_two`).
 -/
 
 namespace NumLean
-
-namespace Complex32
-
-private theorem two_mul_unitRoundoff_lt_one : Rounding.GammaValid (unitRoundoff Float32) 2 := by
-  norm_num [Rounding.GammaValid, Float32.unitRoundoff_eq_two_zpow]
-
-end Complex32
 
 instance : LawfulRoundingRCOps (R := Float32) Complex32 where
   isFinite_of_isFinite_re_mul z w h := by
@@ -40,9 +33,9 @@ instance : LawfulRoundingRCOps (R := Float32) Complex32 where
     exact ⟨⟨hzr, hzi⟩, hwr, hwi⟩
   re_mul_error_le z w h :=
     (LawfulRoundingROps.isRoundingModel (R := Float32)).mul_sub_mul_error_le
-      (p := z.re) (q := w.re) (r := z.im) (s := w.im) h Complex32.two_mul_unitRoundoff_lt_one
+      (p := z.re) (q := w.re) (r := z.im) (s := w.im) h Float32.gammaValid_two
   im_mul_error_le z w h :=
     (LawfulRoundingROps.isRoundingModel (R := Float32)).mul_add_mul_error_le
-      (p := z.re) (q := w.im) (r := z.im) (s := w.re) h Complex32.two_mul_unitRoundoff_lt_one
+      (p := z.re) (q := w.im) (r := z.im) (s := w.re) h Float32.gammaValid_two
 
 end NumLean

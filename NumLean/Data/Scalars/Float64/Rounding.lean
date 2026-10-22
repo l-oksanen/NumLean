@@ -129,6 +129,10 @@ theorem underflowBound_eq_two_zpow : underflowBound Float = 2 ^ (-1075 : ℤ) :=
     div_eq_iff (by norm_num), ← zpow_add_one₀ (by norm_num)]
   norm_num
 
+/-- `2 u < 1`: the side condition of `γ 2`, which complex multiplication needs. -/
+theorem gammaValid_two : Rounding.GammaValid (unitRoundoff Float) 2 := by
+  norm_num [Rounding.GammaValid, unitRoundoff_eq_two_zpow]
+
 /-! ## The standard model
 
 Each law is stated as the corresponding field of `LawfulRoundingROps Float`. -/

@@ -125,6 +125,7 @@ theorem Complex64.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
           (2 * (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ))) := by
   have := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Buffer Complex64)
     (K := Complex64) xs xmap ys ymap hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
+  simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.atLayout_def] at this
   rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 /-- At `ℂ` the `tensorDot` error is `0`: `u = η = 0`, so the bound is `0`. The statement is about
@@ -139,6 +140,7 @@ theorem complex_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
           RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) := by
   have h := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Array ℂ) (K := ℂ)
     xs xmap ys ymap ⟨rfl, rfl⟩ (by rw [unitRoundoff_real]; simp [Rounding.GammaValid])
+  simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.atLayout_def] at h
   rw [unitRoundoff_real, underflowBound_real] at h
   have h0 : ∀ k, Rounding.gamma (0 : ℝ) k = 0 := fun k => by simp [Rounding.gamma]
   rw [h0, h0] at h
