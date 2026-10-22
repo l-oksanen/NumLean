@@ -811,7 +811,9 @@ Exit criterion: builds, no `sorry`/axioms; each result has a `Float` example wit
   NumLeanManual chapter outline.
 - Upstream candidates: core lemmas that `Float.Model` ops round correctly (the `IEEE/` proofs),
   a provable `Float.floor`.
-- Retire the prototype: LeanRounding README points to NumLean.
+- Retire the prototype (dropped): owner decision of 2026-10-22, option (C). `~/Documents/LeanRounding`
+  will be deleted; it is not touched and there is no replacement README. The module map below
+  records where each prototype module went.
 
 Audit result (Phase 6, s3). `Tests/Audit.lean` (`#audit_numlean_...`) checks every safe constant
 defined in a `NumLean`/`NumLean.*` module for dependencies outside `propext`, `Classical.choice`,
@@ -1077,3 +1079,46 @@ What a core PR needs:
   remove NumLean's one trusted `implemented_by` for these.
 - A bit-level `@[csimp]` compiled path was measured and rejected in Phase 3 (1.05–1.9× slower than
   the C call, see the Phase 3 benchmark); upstream would keep the C call as the compiled code.
+
+### Prototype module map
+
+Every module of the prototype `LeanRounding` (HEAD `52eb66b`, Lean sources identical to `1d7c43f`),
+read-only, and what replaced it. Paths are relative to `NumLean/` unless marked `Tests/` or
+`Benchmarks/`; the prototype's `RoundingModel` became `Rounding.IsRoundingModel`/`ROps`.
+
+| prototype | NumLean | note |
+|---|---|---|
+| `LeanRounding.lean` (aggregate) | `Mathlib/Rounding.lean`, `Data/Scalars/IEEE.lean`, `Interfaces/Rounding.lean` | split by layer |
+| `LeanRounding/Model.lean` | `Mathlib/Rounding/Model.lean`, `Interfaces/Rounding/ROps.lean` | the pure-ℝ `IsRoundingModel` structure and the `LawfulRoundingROps` class; the bridge is `LawfulRoundingROps.isRoundingModel` |
+| `LeanRounding/Gamma.lean` | `Mathlib/Rounding/Gamma.lean` | same name |
+| `LeanRounding/SumTree.lean` | `Mathlib/Rounding/SumTree.lean` | same name |
+| `LeanRounding/SumOrders.lean` | `Mathlib/Rounding/SumOrders.lean` | same name |
+| `LeanRounding/Approx.lean` | `Mathlib/Rounding/Approx.lean` | same name |
+| `LeanRounding/Dot.lean` | `Mathlib/Rounding/Loop.lean`, `Mathlib/Rounding/Kernels.lean` | loop sums and dot; the dot over a summation tree is covered through the loop bound |
+| `LeanRounding/BLAS.lean` | `Mathlib/Rounding/{Loop,Kernels,Sqrt}.lean`, `Interfaces/Rounding/TensorRingOps.lean`, `Data/ArrayType/TensorRounding.lean`, `Data/Tensor/Algebra/Rounding.lean` | the standalone `Fin n → R` model is gone; bounds are now fields of `LawfulRoundingTensorRingOps` proved for the real kernel bodies; `nrm2` is `rnorm` in `Data/Tensor/Algebra/Rounding.lean`; `RoundingModelZero` (`0 + a` exact) is no longer a separate class, the kernels take it as the hypothesis `hzero_add` (`Mathlib/Rounding/Loop.lean`) and `LawfulRoundingROps` supplies it |
+| `LeanRounding/Matrix.lean` | `Mathlib/Rounding/{Backward,Norm}.lean`, `Data/Tensor/Algebra/MatrixRounding.lean` | matrix, backward and norm forms against `*ᵥ`/`*` |
+| `LeanRounding/Complex.lean` | `Interfaces/Rounding/{RCOps,RCOpsNorm,RCOpsLoop,ComplexTensorRingOps}.lean`, `Data/ArrayType/ComplexTensorRounding.lean`, `Data/Scalars/Complex64/Rounding.lean`, `Data/Scalars/Complex32/Rounding.lean` | the pair model `Cx` is replaced by the real `Complex64`/`Complex32` instances |
+| `LeanRounding/Ops.lean` (`ElemOps`) | `Interfaces/Rounding/ROps.lean`, `Interfaces/Rounding/Elem.lean` | `ElemOps` is `ROps` itself; tier-3 is `ElementaryFnAccuracy` in `Elem.lean` |
+| `LeanRounding/Float.lean` | `Data/Scalars/Float64/Rounding.lean`, `Data/Scalars/Float32/Rounding.lean` | `LawfulRoundingROps Float`/`Float32` |
+| `LeanRounding/FloatBasic.lean` | `Data/Scalars/Float64/Rounding.lean`, `Data/Scalars/Float32/Rounding.lean` | `sqrt`, `abs`, comparisons, `max`/`min`, literals, `pi` laws |
+| `LeanRounding/Decide.lean` | not ported | one definition, `IsFinite x ↔ x.isFinite = true`; `ROps.isFinite` is the finiteness predicate everywhere |
+| `LeanRounding/Round.lean` | `Data/Scalars/IEEE/Floor.lean`, `Data/Scalars/Float64/Floor.lean`, `Data/Scalars/Float32/Floor.lean`, `Tests/ExactFloor.lean` | exactness of floor/ceil/round on the model |
+| `LeanRounding/FloorImpl.lean` | not ported | the bit-level `floorBits` path was rejected by rule 7 (1.05–1.9× slower than the C call); the candidates are kept in `Benchmarks/FloorBenchmark.lean`; the `floorToIntegral` model bodies live in `IEEE/Floor.lean` |
+| `LeanRounding/Softmax.lean` | `Mathlib/Rounding/ExpLog.lean`, `Rounding/LogSumExp.lean` | naive versions |
+| `LeanRounding/SoftmaxShift.lean` | `Mathlib/Rounding/ExpLog.lean`, `Rounding/LogSumExp.lean`, `Data/Tensor/MaxEntry.lean` | max-shifted algorithms; the max comes from `MaxEntry` |
+| `LeanRounding/Examples.lean` | `Tests/Rounding.lean`, `Tests/TensorRounding.lean`, `Tests/MatrixRounding.lean`, `Tests/LogSumExp.lean`, `Tests/LinearInterp.lean` | `Float` examples, now one per result |
+| `LeanRounding/IEEE.lean` (aggregate) | `Data/Scalars/IEEE.lean` | |
+| `LeanRounding/IEEE/Compare.lean` | `Data/Scalars/IEEE/Compare.lean` | same name |
+| `LeanRounding/IEEE/Mantissa.lean` | `Data/Scalars/IEEE/Mantissa.lean` | same name |
+| `LeanRounding/IEEE/OfScientific.lean` | `Data/Scalars/IEEE/OfScientific.lean` | same name |
+| `LeanRounding/IEEE/Ops.lean` | `Data/Scalars/IEEE/Ops.lean` | same name |
+| `LeanRounding/IEEE/Pack.lean` | `Data/Scalars/IEEE/Pack.lean` | same name |
+| `LeanRounding/IEEE/Round.lean` | `Data/Scalars/IEEE/Round.lean` | same name |
+| `LeanRounding/IEEE/Sqrt.lean` | `Data/Scalars/IEEE/Sqrt.lean` | same name |
+| `Bench/Floor.lean`, `Bench/Floor2.lean` | `Benchmarks/FloorBenchmark.lean`, `Benchmarks/floorBenchmark.sh` | merged into one benchmark and its script |
+
+NumLean modules with no prototype counterpart: `Mathlib/Rounding/LinearInterp.lean`,
+`Rounding/LinearInterp.lean` (interpolation), `Interfaces/Rounding/RCOpsLoop.lean` and
+`Data/ArrayType/TensorRounding.lean` as generic kernels, `Data/Scalars/IEEE/Floor.lean` beyond the
+prototype's `Round`, the instances `Data/Scalars/{Float64,Float32}/TensorRounding.lean` and
+`Data/Scalars/Complex*/TensorRounding.lean`, and `Tests/Audit.lean`.
