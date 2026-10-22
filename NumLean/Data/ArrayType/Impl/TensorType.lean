@@ -118,6 +118,8 @@ variable [HasDefaultFlatRepr K Ks]
 
 /-- One `ofFnBlocks` on uninitialised memory: the block value is the first source element of the
 block (`srcMap` entry times `width`, as a `USize`), the components are `uget`s from it.
+The table is a `Buffer UInt64`; its entry is read by an inline 8-byte `memcpy` and converted by
+`UInt64.toUSize`, which is free on the 64-bit targets.
 Sound because the table entries are below `n` by the type of `srcMap`, so every `uget` is in range, and
 arrays have fewer than `USize.size` elements, so `entry * width + j` does not wrap; the size `m * width`
 is that of the `ofFnBlocks` it fills. -/
@@ -125,7 +127,7 @@ is that of the `ofFnBlocks` it fills. -/
     (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
   let w := width.toUSize
   { data := ArrayType.ofFnBlocks m width
-      (fun i => srcMap.table.uget i.val.toUSize lcProof * w)
+      (fun i => (srcMap.table.uget i.val.toUSize lcProof).toUSize * w)
       (fun base j => ArrayType.uget src.data (base + j.val.toUSize) lcProof)
     size_data := by simp }
 
