@@ -257,7 +257,7 @@ theorem read_ofArray_loop_of_le (a : Array K) (j : Nat) (bs : ByteArray)
   show (ofArray.loop a 0 _ _).size / n = a.size
   rw [size_ofArray_loop, Bytes.size_zeros, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
 
-theorem get_ofArray (a : Array K) (i : Nat) (h : i < (ofArray a).size) :
+@[simp] theorem get_ofArray (a : Array K) (i : Nat) (h : i < (ofArray a).size) :
     (ofArray a).get i h = a[i]'(by simpa using h) :=
   read_ofArray_loop_of_le _ _ _ _ (Nat.zero_le i) _ _
 
@@ -269,6 +269,20 @@ theorem get_ofArray (a : Array K) (i : Nat) (h : i < (ofArray a).size) :
 
 @[simp] theorem ofArray_toArray (xs : Buffer K) : ofArray xs.toArray = xs :=
   ext (toArray_ofArray _)
+
+/-- Reading a literal buffer: `simp` turns `(ofArray #[1, 0, 1]).getD 2 d` into a read of the array
+literal. -/
+@[simp] theorem getD_ofArray (a : Array K) (i : Nat) (d : K) :
+    (ofArray a).getD i d = a.getD i d := by
+  by_cases h : i < a.size
+  · rw [getD_of_lt _ _ (by simpa using h), get_ofArray]
+    simp [h]
+  · rw [getD_of_le _ _ (by simpa using h)]
+    simp [h]
+
+@[simp] theorem get!_ofArray [Inhabited K] (a : Array K) (i : Nat) :
+    (ofArray a).get! i = a.getD i default :=
+  getD_ofArray ..
 
 @[simp] theorem size_emptyWithCapacity (c : Nat) : (emptyWithCapacity c : Buffer K).size = 0 :=
   Nat.zero_div n

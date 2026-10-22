@@ -58,6 +58,25 @@ protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteAr
     (fun bs p h => ofByteArray (writeElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
     (fun _ _ hab p _ _ => Quot.sound (rel_write hab p.1 p.2 _ _)) xs (i, x) h
 
+/-- `set!` at run time: one scalar bounds test (`Bytes.ltSizeDiv`) and the unchecked write, in place
+when the buffer is exclusive (`uwriteElem` copies a shared array first); out of bounds the buffer
+itself is returned, with no panic. Not inlined by Lean but specialised to `K`, like `getBangImpl`.
+Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof` bound of
+`uwriteElem` holds and the index is a scalar below the byte size, as `Bytes.unboxIndex` needs. The
+byte array is the representation of `xs`, and the result is again the representation of a buffer
+(`ofByteArray`). -/
+@[noinline, specialize] unsafe def setBangImpl (xs : Buffer K) (i : Nat) (x : K) : Buffer K :=
+  let bs := unsafeToByteArray xs
+  if Bytes.ltSizeDiv bs i (nUSize (X := K)) then
+    ofByteArray (uwriteElem bs (Bytes.unboxIndex i) x lcProof)
+  else xs
+
+/-- Replace element `i` by `x`, or return `xs` when `i` is out of bounds. The counterpart of
+`Buffer.get!` and of core's `FloatArray.set!`: no panic message, and in place when `xs` is
+exclusive. -/
+@[implemented_by setBangImpl] def set! (xs : Buffer K) (i : Nat) (x : K) : Buffer K :=
+  if h : i < xs.size then xs.set i x h else xs
+
 /-- Replace element `i` by `x`, with a `USize` index. -/
 @[inline] def uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) : Buffer K :=
   liftIdx (ι := USize × K) (fun p => p.1.toNat)
@@ -95,6 +114,18 @@ theorem uset_ofByteArray (bs : ByteArray) (i : USize) (x : K)
   induction xs using Buffer.ind with | _ bs => ?_
   simp [set_ofByteArray]
 
+theorem set!_eq_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
+    xs.set! i x = xs.set i x h := by
+  simp [set!, h]
+
+theorem set!_of_le (xs : Buffer K) (i : Nat) (x : K) (h : xs.size ≤ i) : xs.set! i x = xs := by
+  simp [set!, Nat.not_lt.mpr h]
+
+@[simp] theorem size_set! (xs : Buffer K) (i : Nat) (x : K) : (xs.set! i x).size = xs.size := by
+  by_cases h : i < xs.size
+  · rw [set!_eq_set _ _ _ h]; simp
+  · rw [set!_of_le _ _ _ (Nat.not_lt.mp h)]
+
 @[simp] theorem size_uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) :
     (xs.uset i x h).size = xs.size := by
   induction xs using Buffer.ind with | _ bs => ?_
@@ -126,6 +157,12 @@ theorem toArray_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
     · subst hij; simp
     · simp only [hij, ↓reduceIte]
       rw [get_set_ne _ _ _ _ _ (Ne.symm hij)]
+
+theorem toArray_set! (xs : Buffer K) (i : Nat) (x : K) :
+    (xs.set! i x).toArray = xs.toArray.setIfInBounds i x := by
+  by_cases h : i < xs.size
+  · rw [set!_eq_set _ _ _ h, toArray_set, Array.setIfInBounds, dite_eq_left (by simpa using h)]
+  · rw [set!_of_le _ _ _ (Nat.not_lt.mp h), Array.setIfInBounds, dite_eq_right (by simpa using h)]
 
 @[simp] theorem size_swap (xs : Buffer K) (i j : Nat) (hi : i < xs.size) (hj : j < xs.size) :
     (xs.swap i j hi hj).size = xs.size := by

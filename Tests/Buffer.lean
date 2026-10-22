@@ -283,4 +283,47 @@ example (xs : Buffer Float) (m : Nat) : xs.reserve m = xs := Buffer.reserve_eq x
 example (xs : Buffer Float) (m : Nat) : (xs.reserve m).toArray = xs.toArray :=
   Buffer.toArray_reserve xs m
 
+-- `Buffer.set!`: in bounds, out of bounds (unchanged, no panic), on a shared buffer
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).set! 1 9) == [1, 9, 3]
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).set! 3 9) == [1, 2, 3]
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).set! 1000000000000000000000 9) == [1, 2, 3]
+#guard toL ((Buffer.ofArray (#[] : Array UInt64)).set! 0 9) == []
+#guard toL ((Buffer.ofArray #[(1.5 : Float), 2.5]).set! 0 (-4)) == [-4, 2.5]
+#guard toL ((Buffer.ofArray #[(1.5 : Float), 2.5]).set! 2 (-4)) == [1.5, 2.5]
+#guard toL ((Buffer.ofArray #[((1 : Float), (2 : Int8))]).set! 0 (3, -4)) == [(3, -4)]
+def sharedSet! : Bool :=
+  let xs : Buffer UInt64 := Buffer.ofArray #[1, 2, 3]
+  let ys := xs.set! 1 9
+  let zs := xs.set! 7 9
+  toL xs == [1, 2, 3] && toL ys == [1, 9, 3] && toL zs == [1, 2, 3]
+#guard sharedSet!
+def sharedSetFloat! : Bool :=
+  let xs : Buffer Float := Buffer.ofArray #[1, 2, 3]
+  let ys := xs.set! 0 9
+  toL xs == [1, 2, 3] && toL ys == [9, 2, 3]
+#guard sharedSetFloat!
+/-- A loop of in-place updates of an exclusive buffer: the reversed permutation. -/
+def setLoop (m : Nat) : Buffer UInt64 := Id.run do
+  let mut xs : Buffer UInt64 := Buffer.replicate m 0
+  for i in [0:m] do
+    xs := xs.set! i (m - i).toUInt64
+  return xs
+#guard toL (setLoop 4) == [4, 3, 2, 1]
+
+example (xs : Buffer Float) (i : Nat) (x : Float) (h : i < xs.size) :
+    xs.set! i x = xs.set i x h := Buffer.set!_eq_set xs i x h
+example (xs : Buffer Float) (i : Nat) (x : Float) (h : xs.size ≤ i) : xs.set! i x = xs :=
+  Buffer.set!_of_le xs i x h
+example (xs : Buffer Float) (i : Nat) (x : Float) : (xs.set! i x).size = xs.size := by simp
+example (xs : Buffer Float) (i : Nat) (x : Float) :
+    (xs.set! i x).toArray = xs.toArray.setIfInBounds i x := Buffer.toArray_set! xs i x
+
+-- Reading a literal buffer by `simp`
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).size = 5 := by simp
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).get! 3 = 2 := by simp
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).get! 5 = 0 := by simp; rfl
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).getD 1 7 = 0 := by simp
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).getD 9 7 = 7 := by simp
+example : ((Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).get! 4).toNat = 1 := by simp
+
 end NumLean.Tests.Buffer
