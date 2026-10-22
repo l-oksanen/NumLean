@@ -111,21 +111,21 @@ theorem toReal_minSubnormal : toReal (ROps.minSubnormal (R := Float)) = 2 ^ (-10
   simp [UnpackedFloat.toReal, Sign.toReal]
 
 theorem unitRoundoff_eq :
-    unitRoundoff Float = 2 ^ (-(Format.binary64.mantissaBits : ℤ)) := by
-  rw [unitRoundoff, toReal_machinePrec, show Format.binary64.mantissaBits = 53 from rfl,
+    unitRoundoff Float = Format.binary64.unitRoundoff := by
+  rw [unitRoundoff, Format.unitRoundoff, toReal_machinePrec, show Format.binary64.mantissaBits = 53 from rfl,
     div_eq_iff (by norm_num), ← zpow_add_one₀ (by norm_num)]
   norm_num
 
 theorem unitRoundoff_eq_two_zpow : unitRoundoff Float = 2 ^ (-53 : ℤ) := by
-  rw [unitRoundoff_eq]
+  rw [unitRoundoff_eq, Format.unitRoundoff]
   rfl
 
 theorem underflowBound_eq :
-    underflowBound Float = 2 ^ Format.binary64.minExponent / 2 := by
-  rw [underflowBound, toReal_minSubnormal, show Format.binary64.minExponent = -1074 from rfl]
+    underflowBound Float = Format.binary64.underflowBound := by
+  rw [underflowBound, Format.underflowBound, toReal_minSubnormal, show Format.binary64.minExponent = -1074 from rfl]
 
 theorem underflowBound_eq_two_zpow : underflowBound Float = 2 ^ (-1075 : ℤ) := by
-  rw [underflowBound_eq, show Format.binary64.minExponent = -1074 from rfl,
+  rw [underflowBound_eq, Format.underflowBound, show Format.binary64.minExponent = -1074 from rfl,
     div_eq_iff (by norm_num), ← zpow_add_one₀ (by norm_num)]
   norm_num
 
@@ -369,17 +369,6 @@ end ExactOperations
 
 section Literals
 
-private theorem eta_aux (a b : ℝ) (ha : 0 < a) (hb : 0 < b) (h : 4 * b ≤ a) :
-    2 * a⁻¹ ≤ b⁻¹ / 2 := by
-  rw [show 2 * a⁻¹ = 2 / a by ring, show b⁻¹ / 2 = 1 / (2 * b) by field_simp,
-    div_le_div_iff₀ ha (by positivity)]
-  linarith
-
-private theorem pow10_bound (k n : ℕ) (h : k + 2 ≤ n) : (4 : ℝ) * 2 ^ k ≤ 10 ^ n := by
-  rw [show (4 : ℝ) = 2 ^ 2 by norm_num, ← pow_add]
-  exact le_trans (pow_le_pow_left₀ (by norm_num) (by norm_num) _)
-    (pow_le_pow_right₀ (by norm_num) (by omega))
-
 private theorem pow10_of_unpack {x : Float} {M : ℕ} {E : ℤ} {hM : 0 < M} {e : ℕ}
     (hx : x.toModel.unpack = .finite .positive M E hM) (hv : (M : ℝ) * 2 ^ E = 10 ^ e) :
     ROps.IsFinite x ∧ toReal x = 10 ^ e := by
@@ -527,13 +516,8 @@ theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
       (if s = true then Int.negOfNat e else Int.ofNat e)
     have e' := unpack_pack_of_isFinite hc h
     rw [e'] at h
-    have hη : 2 * (10 : ℝ) ^ (-((2 ^ Format.binary64.exponentBits : ℕ) + 1 : ℤ)) ≤
-        (2 : ℝ) ^ Format.binary64.minExponent / 2 := by
-      have h : (4 : ℝ) * 2 ^ 1074 ≤ 10 ^ 2049 := pow10_bound 1074 2049 (by norm_num)
-      have := eta_aux _ _ (by positivity) (by positivity) h
-      convert this using 1 <;> norm_num [Format.minExponent, Format.mantissaBits, zpow_neg]
     have := toReal_ofScientific_error_le (spec := .binary64) m
-      (if s = true then Int.negOfNat e else Int.ofNat e) hη h
+      (if s = true then Int.negOfNat e else Int.ofNat e) (by decide) h
     have hsv : (m : ℝ) * 10 ^ (if s = true then Int.negOfNat e else Int.ofNat e) =
         scientificValue m s e := by
       cases s <;> simp [scientificValue, Int.negOfNat_eq]

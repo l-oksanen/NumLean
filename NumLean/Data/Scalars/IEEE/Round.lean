@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Scalars.IEEE.Basic
 public import NumLean.Data.Scalars.IEEE.Mantissa
+public import NumLean.Mathlib.Data.Nat.Log2
 @[expose] public section
 
 /-!
@@ -12,13 +13,6 @@ public import NumLean.Data.Scalars.IEEE.Mantissa
 -/
 
 namespace Float.Model.UnpackedFloat
-
-/-- `±1`. -/
-def Sign.toReal : Sign → ℝ
-  | .negative => -1
-  | .positive => 1
-
-@[simp] theorem Sign.abs_toReal (s : Sign) : |s.toReal| = 1 := by cases s <;> simp [Sign.toReal]
 
 /-- The real value of an unpacked float; `0` for infinities and NaN. -/
 noncomputable def toReal : UnpackedFloat → ℝ
@@ -32,17 +26,7 @@ def IsCanonical (spec : Format) : UnpackedFloat → Prop
       (2 ^ (spec.mantissaBits - 1) ≤ m ∨ e = spec.minExponent)
   | _ => True
 
-theorem two_le_mantissaBits (spec : Format) : 2 ≤ spec.mantissaBits := by
-  have := spec.hm; unfold Format.mantissaBits; omega
-
-theorem targetExponent_eq (spec : Format) (T : ℤ) :
-    spec.targetExponent T = max (T - spec.mantissaBits) spec.minExponent := rfl
-
 theorem totalExponent_eq (m : ℕ) (e : ℤ) : totalExponent m e = (m.log2 : ℤ) + 1 + e := rfl
-
-/-- `2^(log₂ m) ≤ m < 2^(log₂ m + 1)`. -/
-theorem log2_bounds {m : ℕ} (hm : m ≠ 0) : 2 ^ m.log2 ≤ m ∧ m < 2 ^ (m.log2 + 1) :=
-  (Nat.log2_eq_iff hm).mp rfl
 
 private theorem shiftRight_zero (em : ExtendedMantissa) : em >>> 0 = em := rfl
 
@@ -59,7 +43,7 @@ private theorem stage2 (spec : Format) (r : ℕ) (t : ℤ) (ht : spec.minExponen
       (f ≠ 0 → spec.minExponent ≤ t + s₂ ∧ f < 2 ^ spec.mantissaBits ∧
         (2 ^ (spec.mantissaBits - 1) ≤ f ∨ t + s₂ = spec.minExponent)) := by
   intro s₂ f
-  have hp := two_le_mantissaBits spec
+  have hp := Format.two_le_mantissaBits spec
   set p := spec.mantissaBits with hpdef
   have hpow : (2 : ℕ) ^ p = 2 * 2 ^ (p - 1) := by
     rw [← pow_succ']; congr 1; omega
@@ -68,16 +52,16 @@ private theorem stage2 (spec : Format) (r : ℕ) (t : ℤ) (ht : spec.minExponen
   · -- r = 0
     subst h0
     have : s₂ = 0 := by
-      simp only [s₂, targetExponent_eq, totalExponent_eq, Nat.log2_zero]
+      simp only [s₂, Format.targetExponent_eq, totalExponent_eq, Nat.log2_zero]
       omega
     simp only [f, this, hex, shiftRight_zero]
     simp
-  have hl := log2_bounds hpos.ne'
+  have hl := Nat.log2_bounds hpos.ne'
   by_cases htop : r = 2 ^ p
   · -- mantissa overflowed to 2^p: shift once more
     have hlog : r.log2 = p := by rw [Nat.log2_eq_iff hpos.ne']; subst htop; constructor <;> [exact le_rfl; exact Nat.pow_lt_pow_succ (by norm_num)]
     have hs : s₂ = 1 := by
-      simp only [s₂, targetExponent_eq, totalExponent_eq, hlog]
+      simp only [s₂, Format.targetExponent_eq, totalExponent_eq, hlog]
       omega
     have hv := (ExtendedMantissa.approximates_exact r).shiftRight 1
     have hr2 : (r : ℝ) / 2 ^ 1 = ((2 ^ (p - 1) : ℕ) : ℝ) := by
@@ -100,7 +84,7 @@ private theorem stage2 (spec : Format) (r : ℕ) (t : ℤ) (ht : spec.minExponen
       have := (Nat.log2_lt hpos.ne').mpr (show r < 2 ^ (p - 1 + 1) by rwa [Nat.sub_add_cancel (by omega)])
       omega
     have hs : s₂ = 0 := by
-      simp only [s₂, targetExponent_eq, totalExponent_eq]
+      simp only [s₂, Format.targetExponent_eq, totalExponent_eq]
       rcases hlow with h | ⟨h1, h2⟩
       · have : r.log2 = p - 1 := by
           rw [Nat.log2_eq_iff hpos.ne']
@@ -163,7 +147,7 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
     IsCanonical spec (roundWithAccuracy spec s m e acc) ∧
     |toReal (roundWithAccuracy spec s m e acc) - s.toReal * (w * 2 ^ e)|
       ≤ (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2 := by
-  have hp := two_le_mantissaBits spec
+  have hp := Format.two_le_mantissaBits spec
   set p := spec.mantissaBits with hpdef
   set t := spec.targetExponent (totalExponent m e) with htdef
   have htmin : spec.minExponent ≤ t := le_max_right _ _
@@ -179,7 +163,7 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
   have hl2 : m < 2 ^ (m.log2 + 1) := by
     rcases Nat.eq_zero_or_pos m with h | h
     · subst h; simp
-    · exact (log2_bounds h.ne').2
+    · exact (Nat.log2_bounds h.ne').2
   have hwhi : w < ((2 ^ (m.log2 + 1) : ℕ) : ℝ) := by
     have := hw.lt; rw [ofMantissaAndAccuracy_mantissa] at this
     exact lt_of_lt_of_le this (by exact_mod_cast hl2)
@@ -193,7 +177,7 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
       have hm0 : m ≠ 0 := by rintro rfl; rw [Nat.log2_zero] at hs; omega
       have hwlo : ((2 ^ m.log2 : ℕ) : ℝ) ≤ w := by
         have := hw.le; rw [ofMantissaAndAccuracy_mantissa] at this
-        exact le_trans (by exact_mod_cast (log2_bounds hm0).1) this
+        exact le_trans (by exact_mod_cast (Nat.log2_bounds hm0).1) this
       have hlo : ((2 ^ (p - 1) : ℕ) : ℝ) ≤ w / 2 ^ s₁ := by
         rw [le_div_iff₀ h2s]
         have : (2 : ℝ) ^ (p - 1) * 2 ^ s₁ = 2 ^ m.log2 := by
@@ -268,15 +252,15 @@ theorem isFinite_roundWithAccuracy (spec : Format) (s : Sign) (m : ℕ) (e : ℤ
 theorem toReal_roundWithAccuracy_exact (spec : Format) (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m)
     (he : e = spec.targetExponent (totalExponent m e)) :
     toReal (roundWithAccuracy spec s m e .exact) = s.toReal * (m * 2 ^ e) := by
-  have hp := two_le_mantissaBits spec
+  have hp := Format.two_le_mantissaBits spec
   set p := spec.mantissaBits
-  have hl := log2_bounds hm.ne'
+  have hl := Nat.log2_bounds hm.ne'
   have htT : (m.log2 : ℤ) + 1 + e - p ≤ e := by
     have := le_max_left (totalExponent m e - p) spec.minExponent
-    rw [← targetExponent_eq, ← he] at this; exact this
+    rw [← Format.targetExponent_eq, ← he] at this; exact this
   have hmin : spec.minExponent ≤ e := by
     have := le_max_right (totalExponent m e - p) spec.minExponent
-    rw [← targetExponent_eq, ← he] at this; exact this
+    rw [← Format.targetExponent_eq, ← he] at this; exact this
   have hlog : m.log2 + 1 ≤ p := by omega
   have hmp : m < 2 ^ (p - 1 + 1) :=
     lt_of_lt_of_le hl.2 (Nat.pow_le_pow_right (by norm_num) (by omega))
@@ -304,46 +288,46 @@ theorem toReal_roundWithAccuracy_exact (spec : Format) (s : Sign) (m : ℕ) (e :
   rw [this]
   exact h2.2
 
-/-- Half a unit in the last place is at most `2⁻ᵖ |v| + 2^minExponent / 2`. -/
+/-- Half a unit in the last place is at most `unitRoundoff * |v| + underflowBound`. -/
 theorem half_ulp_le (spec : Format) (m : ℕ) (e : ℤ) (w : ℝ) (hm : 0 < m) (hw : (m : ℝ) ≤ w) :
     (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (w * 2 ^ e) + (2 : ℝ) ^ spec.minExponent / 2 := by
-  have hl := log2_bounds hm.ne'
+      ≤ spec.unitRoundoff * (w * 2 ^ e) + spec.underflowBound := by
+  have hl := Nat.log2_bounds hm.ne'
   have h2 : (0 : ℝ) < 2 := by norm_num
-  have hA : 0 ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (w * 2 ^ e) := by
+  have hA : 0 ≤ spec.unitRoundoff * (w * 2 ^ e) := by
     have : (0 : ℝ) ≤ w := le_trans (Nat.cast_nonneg _) hw
     positivity
-  rw [targetExponent_eq]
+  rw [Format.targetExponent_eq]
   rcases max_choice (totalExponent m e - spec.mantissaBits) spec.minExponent with h | h
   · rw [h]
     have : (2 : ℝ) ^ (totalExponent m e - spec.mantissaBits) / 2
-        = (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * ((2 : ℝ) ^ (m.log2 : ℕ) * 2 ^ e) := by
-      rw [totalExponent_eq, ← zpow_natCast, ← zpow_add₀ h2.ne', ← zpow_add₀ h2.ne',
-        div_eq_iff h2.ne', ← zpow_add_one₀ h2.ne']
+        = spec.unitRoundoff * ((2 : ℝ) ^ (m.log2 : ℕ) * 2 ^ e) := by
+      rw [Format.unitRoundoff, totalExponent_eq, ← zpow_natCast, ← zpow_add₀ h2.ne',
+        ← zpow_add₀ h2.ne', div_eq_iff h2.ne', ← zpow_add_one₀ h2.ne']
       congr 1; ring
     rw [this]
     have hm2 : (2 : ℝ) ^ (m.log2 : ℕ) ≤ w := le_trans (by exact_mod_cast hl.1) hw
     have : (2 : ℝ) ^ (m.log2 : ℕ) * 2 ^ e ≤ w * 2 ^ e :=
       mul_le_mul_of_nonneg_right hm2 (by positivity)
-    have := mul_le_mul_of_nonneg_left this (by positivity : (0 : ℝ) ≤ 2 ^ (-(spec.mantissaBits : ℤ)))
-    have : (0 : ℝ) ≤ 2 ^ spec.minExponent / 2 := by positivity
+    have := mul_le_mul_of_nonneg_left this (by positivity : (0 : ℝ) ≤ spec.unitRoundoff)
+    have : (0 : ℝ) ≤ spec.underflowBound := by positivity
     linarith
-  · rw [h]; linarith
+  · rw [h]; unfold Format.underflowBound; linarith
 
 /-- In the normal range, half an ulp is at most `2⁻ᵖ |v|`. -/
 theorem half_ulp_le_of_normal (spec : Format) (m : ℕ) (e : ℤ) (w : ℝ) (hm : 0 < m)
     (hw : (m : ℝ) ≤ w) (hn : spec.minExponent < spec.targetExponent (totalExponent m e)) :
     (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (w * 2 ^ e) := by
-  have hl := log2_bounds hm.ne'
+      ≤ spec.unitRoundoff * (w * 2 ^ e) := by
+  have hl := Nat.log2_bounds hm.ne'
   have h2 : (0 : ℝ) < 2 := by norm_num
-  rw [targetExponent_eq] at hn ⊢
+  rw [Format.targetExponent_eq] at hn ⊢
   rcases max_choice (totalExponent m e - spec.mantissaBits) spec.minExponent with h | h
   · rw [h]
     have : (2 : ℝ) ^ (totalExponent m e - spec.mantissaBits) / 2
-        = (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * ((2 : ℝ) ^ (m.log2 : ℕ) * 2 ^ e) := by
-      rw [totalExponent_eq, ← zpow_natCast, ← zpow_add₀ h2.ne', ← zpow_add₀ h2.ne',
-        div_eq_iff h2.ne', ← zpow_add_one₀ h2.ne']
+        = spec.unitRoundoff * ((2 : ℝ) ^ (m.log2 : ℕ) * 2 ^ e) := by
+      rw [Format.unitRoundoff, totalExponent_eq, ← zpow_natCast, ← zpow_add₀ h2.ne',
+        ← zpow_add₀ h2.ne', div_eq_iff h2.ne', ← zpow_add_one₀ h2.ne']
       congr 1; ring
     rw [this]
     have hm2 : (2 : ℝ) ^ (m.log2 : ℕ) ≤ w := le_trans (by exact_mod_cast hl.1) hw
@@ -356,19 +340,20 @@ theorem half_ulp_le_of_normal (spec : Format) (m : ℕ) (e : ℤ) (w : ℝ) (hm 
 theorem half_ulp_le_of_le_targetExponent (spec : Format) (m : ℕ) (e : ℤ) (w : ℝ) (hw : (m : ℝ) ≤ w)
     (he : e ≤ spec.targetExponent (totalExponent m e)) :
     (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (w * 2 ^ e) + (2 : ℝ) ^ spec.minExponent / 2 := by
+      ≤ spec.unitRoundoff * (w * 2 ^ e) + spec.underflowBound := by
   rcases Nat.eq_zero_or_pos m with h | h
   · subst h
-    have hp := two_le_mantissaBits spec
+    have hp := Format.two_le_mantissaBits spec
     have ht : spec.targetExponent (totalExponent 0 e) = spec.minExponent := by
       have := he
-      rw [targetExponent_eq, totalExponent_eq, Nat.log2_zero] at this ⊢
+      rw [Format.targetExponent_eq, totalExponent_eq, Nat.log2_zero] at this ⊢
       rcases max_choice ((0 : ℕ) + 1 + e - spec.mantissaBits) spec.minExponent with h | h
       · rw [h] at this; push_cast at this; omega
       · exact h
     rw [ht]
     have : (0 : ℝ) ≤ w := by simpa using hw
-    have : 0 ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (w * 2 ^ e) := by positivity
+    have : 0 ≤ spec.unitRoundoff * (w * 2 ^ e) := by positivity
+    unfold Format.underflowBound
     linarith
   · exact half_ulp_le spec m e w h hw
 

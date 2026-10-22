@@ -3,6 +3,8 @@ module
 public import NumLean.Data.Scalars.IEEE.OfScientific
 public import NumLean.Data.Scalars.Float64.Floor
 public import Mathlib.Data.Rat.Floor
+public import NumLean.Mathlib.Data.Int.Abs
+public import NumLean.Mathlib.Data.Int.Floor
 @[expose] public section
 
 /-!
@@ -28,11 +30,6 @@ variable {spec : Format}
 
 /-! ## The integer functions -/
 
-/-- `⌊z / d⌋ = z / d` (Euclidean division) for `d > 0`. -/
-private theorem floor_int_div (z : ℤ) (d : ℕ) : ⌊(z : ℝ) / d⌋ = z / (d : ℤ) := by
-  rw [← Rat.floor_intCast_div_natCast, ← Rat.floor_cast (α := ℝ)]
-  push_cast; rfl
-
 private theorem toReal_finite_nonneg_exp (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : 0 ≤ e) :
     toReal (.finite s m e hm) = ((s.apply m * 2 ^ e.toNat : ℤ) : ℝ) := by
   simp only [toReal]; push_cast [Sign.cast_apply]
@@ -52,7 +49,7 @@ theorem floorInt_eq_floor (x : UnpackedFloat) : x.floorInt = ⌊toReal x⌋ := b
     simp only [floorInt]
     split_ifs with he
     · rw [toReal_finite_nonneg_exp s m e hm he, Int.floor_intCast]
-    · rw [toReal_finite_neg_exp s m e hm he, floor_int_div]
+    · rw [toReal_finite_neg_exp s m e hm he, Int.floor_intCast_div_natCast]
 
 theorem ceilInt_eq_ceil (x : UnpackedFloat) : x.ceilInt = ⌈toReal x⌉ := by
   cases x with
@@ -65,10 +62,7 @@ theorem ceilInt_eq_ceil (x : UnpackedFloat) : x.ceilInt = ⌈toReal x⌉ := by
     · rw [toReal_finite_nonneg_exp s m e hm he, Int.ceil_intCast]
     · have hc : ∀ v : ℝ, ⌈v⌉ = -⌊-v⌋ := fun v => by rw [Int.floor_neg, neg_neg]
       rw [toReal_finite_neg_exp s m e hm he, hc, ← neg_div,
-        show -(s.apply m : ℝ) = ((-s.apply m : ℤ) : ℝ) by push_cast; rfl, floor_int_div]
-
-private theorem floor_intCast_add_half (n : ℤ) : ⌊(n : ℝ) + 1 / 2⌋ = n := by
-  rw [Int.floor_eq_iff]; constructor <;> norm_num
+        show -(s.apply m : ℝ) = ((-s.apply m : ℤ) : ℝ) by push_cast; rfl, Int.floor_intCast_div_natCast]
 
 theorem roundInt_eq (x : UnpackedFloat) :
     (x.roundInt : ℝ) =
@@ -83,8 +77,8 @@ theorem roundInt_eq (x : UnpackedFloat) :
     · simp only [he, ↓reduceIte]; rw [toReal_finite_nonneg_exp s m e hm he]
       set N := s.apply m * 2 ^ e.toNat
       split_ifs
-      · rw [floor_intCast_add_half]
-      · rw [show -(N : ℝ) = ((-N : ℤ) : ℝ) by push_cast; rfl, floor_intCast_add_half]; push_cast
+      · rw [Int.floor_intCast_add_half]
+      · rw [show -(N : ℝ) = ((-N : ℤ) : ℝ) by push_cast; rfl, Int.floor_intCast_add_half]; push_cast
         ring
     · simp only [he, ↓reduceIte]; rw [toReal_finite_neg_exp s m e hm he]
       set d := 2 ^ (-e).toNat
@@ -93,7 +87,7 @@ theorem roundInt_eq (x : UnpackedFloat) :
       have key : ⌊(m : ℝ) / d + 1 / 2⌋ = (((2 * m + d) / 2 ^ ((-e).toNat + 1) : ℕ) : ℤ) := by
         have : (m : ℝ) / d + 1 / 2 = ((2 * m + d : ℕ) : ℤ) / ((2 ^ ((-e).toNat + 1) : ℕ) : ℝ) := by
           push_cast [d]; rw [pow_succ]; field_simp
-        rw [this, floor_int_div, Int.natCast_div]
+        rw [this, Int.floor_intCast_div_natCast, Int.natCast_div]
       have hA : ((2 * (m : ℤ) + 2 ^ (-e).toNat) / 2 ^ ((-e).toNat + 1) : ℤ)
           = (((2 * m + d) / 2 ^ ((-e).toNat + 1) : ℕ) : ℤ) := by
         push_cast [d]; rfl
@@ -118,7 +112,7 @@ theorem toReal_normalize_zero (M : ℤ) (zs : Sign) (hb : M.natAbs.log2 + 1 ≤ 
   have hlt : M.natAbs < 2 ^ spec.mantissaBits := by
     rcases Nat.eq_zero_or_pos M.natAbs with h | h
     · rw [h]; positivity
-    · exact lt_of_lt_of_le (log2_bounds h.ne').2 (Nat.pow_le_pow_right (by norm_num) hb)
+    · exact lt_of_lt_of_le (Nat.log2_bounds h.ne').2 (Nat.pow_le_pow_right (by norm_num) hb)
   rw [toReal_normalize_of_natAbs_lt M 0 zs (le_of_lt (Format.minExponent_neg spec)) hlt]; simp
 
 theorem isFinite_normalize (M e : ℤ) (zs : Sign) :
@@ -164,7 +158,7 @@ theorem normalize_zero_facts (M : ℤ) (zs : Sign)
     (FitsExponentRange spec 0 →
       unpack spec (pack spec (UnpackedFloat.normalize spec M 0 zs)) =
         UnpackedFloat.normalize spec M 0 zs) := by
-  have hp := two_le_mantissaBits spec
+  have hp := Format.two_le_mantissaBits spec
   have hb : M.natAbs.log2 + 1 ≤ spec.mantissaBits := by
     have hle : M.natAbs ≤ 2 ^ (spec.mantissaBits - 1) := by
       have : ((M.natAbs : ℕ) : ℝ) ≤ ((2 ^ (spec.mantissaBits - 1) : ℕ) : ℝ) := by
@@ -223,48 +217,37 @@ private structure IntSpec (f : UnpackedFloat → ℤ) (G : ℝ → ℝ) : Prop w
   gInt : ∀ n : ℤ, G n = n
   gBound : ∀ (N : ℕ) (v : ℝ), |v| < N → |G v| ≤ N
 
-private theorem abs_intCast_le (k : ℤ) (N : ℕ) (h1 : (k : ℝ) < N + 1) (h2 : -(N : ℝ) - 1 < k) :
-    |(k : ℝ)| ≤ N := by
-  have h1' : k < N + 1 := by exact_mod_cast h1
-  have h2' : -(N : ℤ) - 1 < k := by exact_mod_cast h2
-  rw [abs_le]
-  constructor
-  · have : -(N : ℤ) ≤ k := by omega
-    exact_mod_cast this
-  · have : k ≤ (N : ℤ) := by omega
-    exact_mod_cast this
-
 private theorem intSpec_floor : IntSpec floorInt (fun v => (⌊v⌋ : ℝ)) where
   fG x := by rw [floorInt_eq_floor]
   gInt n := by simp
   gBound N v hv := by
     rw [abs_lt] at hv
-    exact abs_intCast_le _ N (by linarith [Int.floor_le v]) (by linarith [Int.lt_floor_add_one v])
+    exact Int.abs_intCast_le_natCast _ N (by linarith [Int.floor_le v]) (by linarith [Int.lt_floor_add_one v])
 
 private theorem intSpec_ceil : IntSpec ceilInt (fun v => (⌈v⌉ : ℝ)) where
   fG x := by rw [ceilInt_eq_ceil]
   gInt n := by simp
   gBound N v hv := by
     rw [abs_lt] at hv
-    exact abs_intCast_le _ N (by linarith [Int.ceil_lt_add_one v]) (by linarith [Int.le_ceil v])
+    exact Int.abs_intCast_le_natCast _ N (by linarith [Int.ceil_lt_add_one v]) (by linarith [Int.le_ceil v])
 
 private theorem intSpec_round : IntSpec roundInt
     (fun v => if 0 ≤ v then (⌊v + 1 / 2⌋ : ℝ) else -(⌊-v + 1 / 2⌋ : ℝ)) where
   fG x := roundInt_eq x
   gInt n := by
     rcases le_or_gt 0 (n : ℝ) with h | h
-    · simp only [h, ↓reduceIte]; rw [floor_intCast_add_half]
+    · simp only [h, ↓reduceIte]; rw [Int.floor_intCast_add_half]
     · simp only [not_le.mpr h, ↓reduceIte]
-      rw [show -(n : ℝ) = ((-n : ℤ) : ℝ) by push_cast; rfl, floor_intCast_add_half]; push_cast; ring
+      rw [show -(n : ℝ) = ((-n : ℤ) : ℝ) by push_cast; rfl, Int.floor_intCast_add_half]; push_cast; ring
   gBound N v hv := by
     rw [abs_lt] at hv
     have hN : (0 : ℝ) ≤ N := Nat.cast_nonneg N
     rcases le_or_gt 0 v with h | h
     · simp only [h, ↓reduceIte]
-      exact abs_intCast_le _ N (by linarith [Int.floor_le (v + 1 / 2)])
+      exact Int.abs_intCast_le_natCast _ N (by linarith [Int.floor_le (v + 1 / 2)])
         (by linarith [Int.lt_floor_add_one (v + 1 / 2)])
     · simp only [not_le.mpr h, ↓reduceIte]
-      have := abs_intCast_le (-⌊-v + 1 / 2⌋) N
+      have := Int.abs_intCast_le_natCast (-⌊-v + 1 / 2⌋) N
         (by push_cast; linarith [Int.lt_floor_add_one (-v + 1 / 2)])
         (by push_cast; linarith [Int.floor_le (-v + 1 / 2)])
       push_cast at this; exact this
@@ -274,7 +257,7 @@ private theorem abs_toReal_lt_of_neg_exp {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 
     (hc : IsCanonical spec (.finite s m e hm)) (he : e < 0) :
     |toReal (.finite s m e hm)| < ((2 ^ (spec.mantissaBits - 1) : ℕ) : ℝ) := by
   obtain ⟨_, hmp, _⟩ := hc
-  have hp := two_le_mantissaBits spec
+  have hp := Format.two_le_mantissaBits spec
   have h1 : (m : ℝ) < 2 ^ spec.mantissaBits := by exact_mod_cast hmp
   have h2 : (2 : ℝ) ^ e ≤ 2 ^ (-1 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
   have h3 : |toReal (.finite s m e hm)| = m * 2 ^ e := by

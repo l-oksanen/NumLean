@@ -17,40 +17,6 @@ namespace Float.Model.UnpackedFloat
 
 variable {spec : Format}
 
-/-! ## Signs -/
-
-@[simp] theorem Sign.toReal_mul (s₁ s₂ : Sign) : (s₁ * s₂).toReal = s₁.toReal * s₂.toReal := by
-  cases s₁ <;> cases s₂ <;> simp [Sign.toReal]
-
-theorem Sign.div_eq_mul (s₁ s₂ : Sign) : s₁ / s₂ = s₁ * s₂ := by
-  cases s₁ <;> cases s₂ <;> rfl
-
-@[simp] theorem Sign.toReal_div (s₁ s₂ : Sign) : (s₁ / s₂).toReal = s₁.toReal * s₂.toReal := by
-  rw [Sign.div_eq_mul, Sign.toReal_mul]
-
-@[simp] theorem Sign.toReal_neg (s : Sign) : (-s).toReal = -s.toReal := by
-  cases s <;> simp [Sign.toReal]
-
-theorem Sign.cast_apply (s : Sign) (n : ℕ) : ((s.apply n : ℤ) : ℝ) = s.toReal * n := by
-  cases s <;> simp [Sign.apply, Sign.toReal]
-
-theorem _root_.Float.Model.Format.minExponent_neg (spec : Format) : spec.minExponent < 0 := by
-  have := spec.he
-  have : 2 ≤ 2 ^ (spec.exponentBits - 1) := by
-    calc 2 = 2 ^ 1 := rfl
-      _ ≤ _ := Nat.pow_le_pow_right (by norm_num) (by omega)
-  have h' : (2 : ℤ) ≤ 2 ^ (spec.exponentBits - 1) := by exact_mod_cast this
-  have := two_le_mantissaBits spec
-  unfold Format.minExponent; omega
-
-theorem log2_mul_pow {m : ℕ} (hm : m ≠ 0) (k : ℕ) : (m * 2 ^ k).log2 = m.log2 + k := by
-  have hl := log2_bounds hm
-  rw [Nat.log2_eq_iff (by positivity)]
-  constructor
-  · rw [pow_add]; exact Nat.mul_le_mul_right _ hl.1
-  · rw [show m.log2 + k + 1 = (m.log2 + 1) + k by omega, pow_add]
-    exact Nat.mul_lt_mul_of_pos_right hl.2 (by positivity)
-
 /-! ## `round` and `normalize` -/
 
 /-- Exact inputs at an exponent `≥ minExponent` round with relative error `2⁻ᵖ`, no underflow
@@ -58,7 +24,7 @@ term (the underflow range is a fixed-point grid that contains the input). -/
 private theorem round_spec (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec.minExponent ≤ e) :
     IsCanonical spec (UnpackedFloat.round spec s m e) ∧
     |toReal (UnpackedFloat.round spec s m e) - s.toReal * (m * 2 ^ e)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (m * 2 ^ e) := by
+      ≤ spec.unitRoundoff * (m * 2 ^ e) := by
   unfold UnpackedFloat.round decreaseExponent
   simp only
   generalize ht : spec.targetExponent (totalExponent m e) = t
@@ -66,7 +32,7 @@ private theorem round_spec (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spe
   have hk' : (k : ℤ) = max (e - t) 0 := by rw [← hk]; omega
   have hm' : 0 < m <<< k := by rw [Nat.shiftLeft_eq]; positivity
   have htot : totalExponent (m <<< k) (e - k) = totalExponent m e := by
-    rw [totalExponent_eq, totalExponent_eq, Nat.shiftLeft_eq, log2_mul_pow hm.ne']
+    rw [totalExponent_eq, totalExponent_eq, Nat.shiftLeft_eq, Nat.log2_mul_pow hm.ne']
     push_cast; ring
   have hval : ((m <<< k : ℕ) : ℝ) * (2 : ℝ) ^ (e - k) = m * 2 ^ e := by
     rw [Nat.shiftLeft_eq, zpow_sub₀ (by norm_num)]; push_cast
@@ -101,7 +67,7 @@ term (the underflow range is a fixed-point grid that contains the input). -/
 theorem abs_toReal_round_sub_le (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m)
     (he : spec.minExponent ≤ e) :
     |toReal (UnpackedFloat.round spec s m e) - s.toReal * (m * 2 ^ e)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (m * 2 ^ e) :=
+      ≤ spec.unitRoundoff * (m * 2 ^ e) :=
   (round_spec s m e hm he).2
 
 /-- Rounding is exact when the mantissa fits. -/
@@ -112,13 +78,13 @@ theorem round_exact (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec.minEx
   simp only
   generalize ht : spec.targetExponent (totalExponent m e) = t
   have hte : t ≤ e := by
-    rw [← ht, targetExponent_eq, totalExponent_eq]
+    rw [← ht, Format.targetExponent_eq, totalExponent_eq]
     exact max_le (by omega) he
   generalize hk : (e - t).toNat = k
   have hk' : (k : ℤ) = e - t := by rw [← hk]; exact Int.toNat_of_nonneg (by omega)
   have hm' : 0 < m <<< k := by rw [Nat.shiftLeft_eq]; positivity
   have htot : totalExponent (m <<< k) (e - k) = totalExponent m e := by
-    rw [totalExponent_eq, totalExponent_eq, Nat.shiftLeft_eq, log2_mul_pow hm.ne']
+    rw [totalExponent_eq, totalExponent_eq, Nat.shiftLeft_eq, Nat.log2_mul_pow hm.ne']
     push_cast; ring
   have hval : ((m <<< k : ℕ) : ℝ) * (2 : ℝ) ^ (e - k) = m * 2 ^ e := by
     rw [Nat.shiftLeft_eq, zpow_sub₀ (by norm_num)]; push_cast
@@ -130,7 +96,7 @@ theorem round_exact (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec.minEx
 private theorem normalize_spec (M : ℤ) (e : ℤ) (zs : Sign) (he : spec.minExponent ≤ e) :
     IsCanonical spec (UnpackedFloat.normalize spec M e zs) ∧
     |toReal (UnpackedFloat.normalize spec M e zs) - (M : ℝ) * 2 ^ e|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |(M : ℝ) * 2 ^ e| := by
+      ≤ spec.unitRoundoff * |(M : ℝ) * 2 ^ e| := by
   unfold UnpackedFloat.normalize
   rcases lt_trichotomy M 0 with h | h | h
   · rw [Int.compare_eq_lt.mpr h]
@@ -166,7 +132,7 @@ theorem normalize_isCanonical (M : ℤ) (e : ℤ) (zs : Sign) (he : spec.minExpo
 
 theorem abs_toReal_normalize_sub_le (M : ℤ) (e : ℤ) (zs : Sign) (he : spec.minExponent ≤ e) :
     |toReal (UnpackedFloat.normalize spec M e zs) - (M : ℝ) * 2 ^ e|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |(M : ℝ) * 2 ^ e| :=
+      ≤ spec.unitRoundoff * |(M : ℝ) * 2 ^ e| :=
   (normalize_spec M e zs he).2
 
 /-- `normalize` is exact on an integer below `2^p` in absolute value, at an exponent
@@ -216,7 +182,7 @@ private theorem add_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
     IsCanonical spec (UnpackedFloat.add spec x y) ∧
     ((UnpackedFloat.add spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
       |toReal (UnpackedFloat.add spec x y) - (toReal x + toReal y)|
-        ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x + toReal y|) := by
+        ≤ spec.unitRoundoff * |toReal x + toReal y|) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.add]
   case finite.finite s₁ m₁ e₁ hm₁ s₂ m₂ e₂ hm₂ =>
     have hmin : spec.minExponent ≤ min e₁ e₂ := le_min hx.1 hy.1
@@ -247,7 +213,7 @@ theorem isFinite_of_isFinite_add (x y : UnpackedFloat) (hx : IsCanonical spec x)
 theorem toReal_add_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) (h : (UnpackedFloat.add spec x y).IsFinite) :
     |toReal (UnpackedFloat.add spec x y) - (toReal x + toReal y)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x + toReal y| :=
+      ≤ spec.unitRoundoff * |toReal x + toReal y| :=
   ((add_spec x y hx hy).2 h).2.2
 
 /-- `add` of two finite floats is exact when the exact sum is below `2^p` units of the
@@ -274,7 +240,7 @@ private theorem sub_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
     IsCanonical spec (UnpackedFloat.sub spec x y) ∧
     ((UnpackedFloat.sub spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
       |toReal (UnpackedFloat.sub spec x y) - (toReal x - toReal y)|
-        ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x - toReal y|) := by
+        ≤ spec.unitRoundoff * |toReal x - toReal y|) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.sub]
   case finite.finite s₁ m₁ e₁ hm₁ s₂ m₂ e₂ hm₂ =>
     have hmin : spec.minExponent ≤ min e₁ e₂ := le_min hx.1 hy.1
@@ -305,7 +271,7 @@ theorem isFinite_of_isFinite_sub (x y : UnpackedFloat) (hx : IsCanonical spec x)
 theorem toReal_sub_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).IsFinite) :
     |toReal (UnpackedFloat.sub spec x y) - (toReal x - toReal y)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x - toReal y| :=
+      ≤ spec.unitRoundoff * |toReal x - toReal y| :=
   ((sub_spec x y hx hy).2 h).2.2
 
 /-- `sub` of two finite floats is exact when the exact difference is below `2^p` units of the
@@ -331,16 +297,16 @@ private theorem mul_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
     IsCanonical spec (UnpackedFloat.mul spec x y) ∧
     ((UnpackedFloat.mul spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
       |toReal (UnpackedFloat.mul spec x y) - toReal x * toReal y|
-        ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x * toReal y|
-          + (2 : ℝ) ^ spec.minExponent / 2) := by
+        ≤ spec.unitRoundoff * |toReal x * toReal y|
+          + spec.underflowBound) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.mul]
   case finite.finite s₁ m₁ e₁ hm₁ s₂ m₂ e₂ hm₂ =>
     have he : e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂)) := by
       obtain ⟨h1, -, h1''⟩ := hx
       obtain ⟨h2, -, h2''⟩ := hy
-      have hp := two_le_mantissaBits spec
+      have hp := Format.two_le_mantissaBits spec
       have hneg := Format.minExponent_neg spec
-      rw [targetExponent_eq, totalExponent_eq]
+      rw [Format.targetExponent_eq, totalExponent_eq]
       rcases h1'' with h | h
       · have : spec.mantissaBits - 1 ≤ (m₁ * m₂).log2 :=
           (Nat.le_log2 (by positivity)).mpr (le_trans h (Nat.le_mul_of_pos_right _ hm₂))
@@ -382,8 +348,8 @@ theorem isFinite_of_isFinite_mul (x y : UnpackedFloat) (hx : IsCanonical spec x)
 theorem toReal_mul_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) (h : (UnpackedFloat.mul spec x y).IsFinite) :
     |toReal (UnpackedFloat.mul spec x y) - toReal x * toReal y|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x * toReal y|
-        + (2 : ℝ) ^ spec.minExponent / 2 :=
+      ≤ spec.unitRoundoff * |toReal x * toReal y|
+        + spec.underflowBound :=
   ((mul_spec x y hx hy).2 h).2.2
 
 
@@ -418,19 +384,19 @@ theorem exists_approximates_divCore (m₁ : ℕ) (e₁ : ℤ) (m₂ : ℕ) (e₂
     simp only [← zpow_add₀ h2]
     congr 1; ring
   · -- enough quotient bits
-    have hp := two_le_mantissaBits spec
+    have hp := Format.two_le_mantissaBits spec
     by_cases hlow : tgt ≤ spec.minExponent
     · exact le_trans hlow (le_max_right _ _)
     replace hlow := not_le.mp hlow
     have hD : tgt ≤ totalExponent m₁ e₁ - totalExponent m₂ e₂ - spec.mantissaBits := by
-      rw [targetExponent_eq] at htg2
+      rw [Format.targetExponent_eq] at htg2
       rcases max_choice (totalExponent m₁ e₁ - totalExponent m₂ e₂ - spec.mantissaBits)
         spec.minExponent with h | h
       · rwa [h] at htg2
       · rw [h] at htg2; omega
     rw [totalExponent_eq, totalExponent_eq] at hD
-    have hl1 := log2_bounds hm₁.ne'
-    have hl2 := log2_bounds hm₂.ne'
+    have hl1 := Nat.log2_bounds hm₁.ne'
+    have hl2 := Nat.log2_bounds hm₂.ne'
     -- m₁ 2^k ≥ 2^(p-1) m₂
     have hkb : m₂.log2 + spec.mantissaBits ≤ m₁.log2 + 1 + k := by omega
     have hq : 2 ^ (spec.mantissaBits - 1) ≤ m₁ <<< k / m₂ := by
@@ -443,7 +409,7 @@ theorem exists_approximates_divCore (m₁ : ℕ) (e₁ : ℤ) (m₂ : ℕ) (e₂
         _ ≤ m₁ * 2 ^ k := Nat.mul_le_mul_right _ hl1.1
     have hqpos : 0 < m₁ <<< k / m₂ := lt_of_lt_of_le (by positivity) hq
     have : spec.mantissaBits - 1 ≤ (m₁ <<< k / m₂).log2 := (Nat.le_log2 hqpos.ne').mpr hq
-    rw [targetExponent_eq, totalExponent_eq]
+    rw [Format.targetExponent_eq, totalExponent_eq]
     apply le_max_of_le_left
     omega
 
@@ -451,8 +417,8 @@ private theorem div_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
     IsCanonical spec (UnpackedFloat.div spec x y) ∧
     (x.IsFinite → y.IsFinite → (UnpackedFloat.div spec x y).IsFinite →
       |toReal (UnpackedFloat.div spec x y) - toReal x / toReal y|
-        ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x / toReal y|
-          + (2 : ℝ) ^ spec.minExponent / 2) := by
+        ≤ spec.unitRoundoff * |toReal x / toReal y|
+          + spec.underflowBound) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.div]
   case finite.finite s₁ m₁ e₁ hm₁ s₂ m₂ e₂ hm₂ =>
     obtain ⟨w, hw, hwv, he⟩ := exists_approximates_divCore (spec := spec) m₁ e₁ m₂ e₂ hm₁ hm₂
@@ -485,8 +451,8 @@ theorem toReal_div_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) (hxf : x.IsFinite) (hyf : y.IsFinite)
     (h : (UnpackedFloat.div spec x y).IsFinite) :
     |toReal (UnpackedFloat.div spec x y) - toReal x / toReal y|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |toReal x / toReal y|
-        + (2 : ℝ) ^ spec.minExponent / 2 :=
+      ≤ spec.unitRoundoff * |toReal x / toReal y|
+        + spec.underflowBound :=
   (div_spec x y hx hy).2 hxf hyf h
 
 theorem neg_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x) :

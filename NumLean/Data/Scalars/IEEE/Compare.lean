@@ -19,7 +19,7 @@ private theorem compare_pos (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (hm₁ : 0 < m�
     (h₁ : IsCanonical spec (.finite .positive m₁ e₁ hm₁))
     (h₂ : IsCanonical spec (.finite .positive m₂ e₂ hm₂)) :
     (Ord.compare e₁ e₂).then (Ord.compare m₁ m₂) = Ord.compare ((m₁ : ℝ) * 2 ^ e₁) ((m₂ : ℝ) * 2 ^ e₂) := by
-  have hp := two_le_mantissaBits spec
+  have hp := Format.two_le_mantissaBits spec
   have h2 : (2 : ℝ) ≠ 0 := by norm_num
   -- `e₁ < e₂` forces a smaller value
   have key : ∀ (a b : ℕ) (ea eb : ℤ) (ha : 0 < a) (hb : 0 < b),

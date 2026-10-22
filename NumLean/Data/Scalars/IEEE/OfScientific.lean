@@ -63,9 +63,9 @@ private theorem mul_finite_err (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : 
     let r := UnpackedFloat.mul spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂)
     IsCanonical spec r ∧
     |toReal r - toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) *
+      ≤ spec.unitRoundoff *
           |toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
-        + (2 : ℝ) ^ spec.minExponent / 2 := by
+        + spec.underflowBound := by
   intro r
   simp only [r, UnpackedFloat.mul]
   have hs := And.intro
@@ -97,9 +97,9 @@ theorem toReal_mul_finite_error_le (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s�
     (he : e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂))) :
     |toReal (UnpackedFloat.mul spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
         - toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) *
+      ≤ spec.unitRoundoff *
           |toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
-        + (2 : ℝ) ^ spec.minExponent / 2 :=
+        + spec.underflowBound :=
   (mul_finite_err m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂ he).2
 
 /-- Dividing two finite values (no canonicity needed). -/
@@ -107,9 +107,9 @@ private theorem div_finite_err (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : 
     let r := UnpackedFloat.div spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂)
     IsCanonical spec r ∧
     |toReal r - toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) *
+      ≤ spec.unitRoundoff *
           |toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
-        + (2 : ℝ) ^ spec.minExponent / 2 := by
+        + spec.underflowBound := by
   intro r
   simp only [r, UnpackedFloat.div]
   obtain ⟨w, hw, hwv, he⟩ := exists_approximates_divCore (spec := spec) m₁ e₁ m₂ e₂ hm₁ hm₂
@@ -141,25 +141,25 @@ theorem toReal_div_finite_error_le (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s�
     (hm₂ : 0 < m₂) :
     |toReal (UnpackedFloat.div spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
         - toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) *
+      ≤ spec.unitRoundoff *
           |toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
-        + (2 : ℝ) ^ spec.minExponent / 2 :=
+        + spec.underflowBound :=
   (div_finite_err m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂).2
 
-/-- `UnpackedFloat.ofScientific` rounds `m · 10^e` correctly. `hη` covers the cut-off to zero
-for tiny exponents. -/
+/-- `UnpackedFloat.ofScientific` rounds `m · 10^e` correctly, provided the cut-off to zero for tiny
+exponents costs less than `underflowBound` (`Format.ofScientific_cutoff_le`). -/
 private theorem ofScientific_spec (m : ℕ) (e : ℤ) :
     IsCanonical spec (UnpackedFloat.ofScientific spec m e) ∧
-    (2 * (10 : ℝ) ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ)) ≤ (2 : ℝ) ^ spec.minExponent / 2 →
+    (2 * (10 : ℝ) ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ)) ≤ spec.underflowBound →
       (UnpackedFloat.ofScientific spec m e).IsFinite →
       |toReal (UnpackedFloat.ofScientific spec m e) - m * (10 : ℝ) ^ e|
-        ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |m * (10 : ℝ) ^ e|
-          + (2 : ℝ) ^ spec.minExponent / 2) := by
-  have hp := two_le_mantissaBits spec
-  have hη0 : (0 : ℝ) ≤ 2 ^ spec.minExponent / 2 := by positivity
+        ≤ spec.unitRoundoff * |m * (10 : ℝ) ^ e|
+          + spec.underflowBound) := by
+  have hp := Format.two_le_mantissaBits spec
+  have hb0 : (0 : ℝ) ≤ spec.underflowBound := by positivity
   unfold UnpackedFloat.ofScientific
   by_cases hm : m = 0
-  · subst hm; simp [IsCanonical, toReal, hη0]
+  · subst hm; simp [IsCanonical, toReal, hb0]
   simp only [hm, ↓reduceDIte]
   have hm0 : 0 < m := Nat.pos_of_ne_zero hm
   by_cases hbig : e > 2 ^ spec.exponentBits
@@ -167,12 +167,12 @@ private theorem ofScientific_spec (m : ℕ) (e : ℤ) :
   simp only [hbig, ↓reduceIte]
   by_cases htiny : e < -((2 ^ spec.exponentBits : ℤ) + m.log2)
   · simp only [htiny, ↓reduceIte]
-    refine ⟨trivial, fun hη _ => ?_⟩
+    refine ⟨trivial, fun hcut _ => ?_⟩
     simp only [toReal, zero_sub, abs_neg]
     have hv : 0 ≤ (m : ℝ) * 10 ^ e := by positivity
     rw [abs_of_nonneg hv]
     -- `m · 10^e < 2 · 10^(-(2^eb + 1))`
-    have hl := log2_bounds hm
+    have hl := Nat.log2_bounds hm
     have h10 : (10 : ℝ) ^ e ≤ 10 ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ) - m.log2) :=
       zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
     have hm2 : (m : ℝ) < 2 * 10 ^ (m.log2 : ℤ) := by
@@ -186,7 +186,7 @@ private theorem ofScientific_spec (m : ℕ) (e : ℤ) :
             gcongr
       _ = 2 * 10 ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ)) := by
             rw [mul_assoc, ← zpow_add₀ (by norm_num)]; congr 2; ring
-    have : 0 ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * (m * 10 ^ e) := by positivity
+    have : 0 ≤ spec.unitRoundoff * (m * 10 ^ e) := by positivity
     linarith
   simp only [htiny, ↓reduceIte]
   by_cases hpos : 0 ≤ e
@@ -200,10 +200,10 @@ private theorem ofScientific_spec (m : ℕ) (e : ℤ) :
         calc 2 ^ spec.mantissaBits ≤ m * 2 ^ spec.mantissaBits :=
               Nat.le_mul_of_pos_left _ hm0
           _ ≤ m * 2 ^ spec.mantissaBits * 10 ^ e.toNat := Nat.le_mul_of_pos_right _ h10
-      rw [targetExponent_eq, totalExponent_eq]
+      rw [Format.targetExponent_eq, totalExponent_eq]
       apply le_max_of_le_left; omega
     have := mul_finite_err (spec := spec) _ _ _ _ .positive .positive hsh h10 he
-    have hv : toReal (.finite .positive (m <<< spec.mantissaBits) (-(spec.mantissaBits : ℤ)) hsh) *
+    have hv : toReal (.finite .positive (m <<< spec.mantissaBits) (-↑spec.mantissaBits) hsh) *
         toReal (.finite .positive (10 ^ e.toNat) 0 h10) = m * (10 : ℝ) ^ e := by
       simp only [toReal, Sign.toReal, one_mul, zpow_zero, mul_one, Nat.shiftLeft_eq]
       push_cast
@@ -228,14 +228,13 @@ theorem ofScientific_isCanonical (m : ℕ) (e : ℤ) :
     IsCanonical spec (UnpackedFloat.ofScientific spec m e) :=
   (ofScientific_spec m e).1
 
-/-- `UnpackedFloat.ofScientific` rounds `m · 10^e` correctly. `hη` covers the cut-off to zero
-for tiny exponents. -/
+/-- `UnpackedFloat.ofScientific` rounds `m · 10^e` correctly, for every format whose mantissa has at
+most `2^exponentBits` bits (`binary16` to `binary128`; see `Format.ofScientific_cutoff_le`). -/
 theorem toReal_ofScientific_error_le (m : ℕ) (e : ℤ)
-    (hη : 2 * (10 : ℝ) ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ)) ≤ (2 : ℝ) ^ spec.minExponent / 2)
+    (hp : spec.mantissaBits ≤ 2 ^ spec.exponentBits)
     (h : (UnpackedFloat.ofScientific spec m e).IsFinite) :
     |toReal (UnpackedFloat.ofScientific spec m e) - m * (10 : ℝ) ^ e|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * |m * (10 : ℝ) ^ e|
-        + (2 : ℝ) ^ spec.minExponent / 2 :=
-  (ofScientific_spec m e).2 hη h
+      ≤ spec.unitRoundoff * |m * (10 : ℝ) ^ e| + spec.underflowBound :=
+  (ofScientific_spec m e).2 (Format.ofScientific_cutoff_le spec hp) h
 
 end Float.Model.UnpackedFloat

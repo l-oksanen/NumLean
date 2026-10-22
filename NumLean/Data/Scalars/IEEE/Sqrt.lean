@@ -101,17 +101,17 @@ theorem exists_approximates_sqrtCore (m : ℕ) (e : ℤ) (hm : 0 < m) :
       rw [← zpow_natCast, hk', ← zpow_natCast, ← zpow_mul, mul_assoc, ← zpow_add₀ h2]
       congr 2; push_cast; ring
     rw [this, Real.sqrt_mul (by positivity), Real.sqrt_sq (by positivity)]
-  · have hp := two_le_mantissaBits spec
+  · have hp := Format.two_le_mantissaBits spec
     by_cases hlow : tgt ≤ spec.minExponent
     · exact le_trans hlow (le_max_right _ _)
     replace hlow := not_le.mp hlow
     have hD : tgt ≤ (totalExponent m e + 1) / 2 - spec.mantissaBits := by
-      rw [targetExponent_eq] at htg2
+      rw [Format.targetExponent_eq] at htg2
       rcases max_choice ((totalExponent m e + 1) / 2 - spec.mantissaBits) spec.minExponent with h | h
       · rwa [h] at htg2
       · rw [h] at htg2; omega
     rw [totalExponent_eq] at hD
-    have hl := log2_bounds hm.ne'
+    have hl := Nat.log2_bounds hm.ne'
     have hkb : 2 * spec.mantissaBits - 2 ≤ m.log2 + k := by omega
     have hM : 2 ^ (spec.mantissaBits - 1) * 2 ^ (spec.mantissaBits - 1) ≤ m <<< k := by
       rw [Nat.shiftLeft_eq, ← pow_add]
@@ -122,7 +122,7 @@ theorem exists_approximates_sqrtCore (m : ℕ) (e : ℤ) (hm : 0 < m) :
     have hq : 2 ^ (spec.mantissaBits - 1) ≤ (m <<< k).sqrt := Nat.le_sqrt.mpr hM
     have hqpos : 0 < (m <<< k).sqrt := lt_of_lt_of_le (by positivity) hq
     have : spec.mantissaBits - 1 ≤ (m <<< k).sqrt.log2 := (Nat.le_log2 hqpos.ne').mpr hq
-    rw [targetExponent_eq, totalExponent_eq]
+    rw [Format.targetExponent_eq, totalExponent_eq]
     apply le_max_of_le_left
     omega
 
@@ -130,8 +130,8 @@ private theorem sqrt_spec (x : UnpackedFloat) (hx : IsCanonical spec x) :
     IsCanonical spec (UnpackedFloat.sqrt spec x) ∧
     ((UnpackedFloat.sqrt spec x).IsFinite → x.IsFinite ∧
       |toReal (UnpackedFloat.sqrt spec x) - Real.sqrt (toReal x)|
-        ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * Real.sqrt (toReal x)
-          + (2 : ℝ) ^ spec.minExponent / 2) := by
+        ≤ spec.unitRoundoff * Real.sqrt (toReal x)
+          + spec.underflowBound) := by
   rcases x with s | _ | s | ⟨s, m, e, hm⟩
   · cases s <;> simp [UnpackedFloat.sqrt, IsCanonical, IsFinite, isFinite]
   · simp [UnpackedFloat.sqrt, IsCanonical, IsFinite, isFinite]
@@ -165,8 +165,8 @@ theorem isFinite_of_isFinite_sqrt (x : UnpackedFloat) (hx : IsCanonical spec x)
 theorem toReal_sqrt_error_le (x : UnpackedFloat) (hx : IsCanonical spec x)
     (h : (UnpackedFloat.sqrt spec x).IsFinite) :
     |toReal (UnpackedFloat.sqrt spec x) - Real.sqrt (toReal x)|
-      ≤ (2 : ℝ) ^ (-(spec.mantissaBits : ℤ)) * Real.sqrt (toReal x)
-        + (2 : ℝ) ^ spec.minExponent / 2 :=
+      ≤ spec.unitRoundoff * Real.sqrt (toReal x)
+        + spec.underflowBound :=
   ((sqrt_spec x hx).2 h).2
 
 end Float.Model.UnpackedFloat

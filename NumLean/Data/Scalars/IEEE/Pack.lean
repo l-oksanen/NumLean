@@ -25,17 +25,6 @@ theorem unpackSign_packComponents {s : Sign} {E : BitVec spec.exponentBits}
   simp [unpackSign, packComponents, BitVec.getLsbD_eq_getElem, BitVec.getLsbD_append,
     BitVec.getElem_append]
 
-@[simp] theorem Sign.ofBitVec_toBitVec (s : Sign) : Sign.ofBitVec s.toBitVec = s := by
-  cases s <;> rfl
-
-theorem _root_.Float.Model.Format.minExponent_eq (spec : Format) :
-    spec.minExponent = 1 - ((spec.exponentBias : ℕ) : ℤ) - spec.mantissaBitsWithoutImplicit := by
-  have := spec.he
-  have h1 : 1 ≤ 2 ^ (spec.exponentBits - 1) := Nat.one_le_two_pow
-  simp only [Format.minExponent, Format.exponentBias, Format.mantissaBits]
-  push_cast [h1]
-  ring
-
 private theorem allOnes_ne_zero (spec : Format) : (-1#spec.exponentBits) ≠ 0#_ := by
   have := spec.he
   rw [BitVec.neg_one_eq_allOnes]
@@ -131,7 +120,7 @@ theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {
   have hov : ¬ 2 ^ spec.exponentBits ≤ biased + 1 := by
     unfold FitsExponentRange at hno; rw [hbiased] at hno; omega
   simp only [hov, ↓reduceIte]
-  have hl := log2_bounds hm.ne'
+  have hl := Nat.log2_bounds hm.ne'
   have hEpos : 2 ≤ 2 ^ spec.exponentBits := by
     calc 2 = 2 ^ 1 := rfl
       _ ≤ _ := Nat.pow_le_pow_right (by norm_num) (by omega)
