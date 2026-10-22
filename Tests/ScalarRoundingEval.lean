@@ -102,10 +102,10 @@ def complex64Checks : Bool :=
 #guard complex64Checks
 
 example (x : ℝ) : toReal (ROps.floor x) ≤ toReal x :=
-  LawfulROps.toReal_floor_le x
+  by rw [LawfulROps.toReal_floor]; exact Int.floor_le x
 
 example (x : ℝ) : toReal x < toReal (ROps.floor x) + 1 :=
-  LawfulROps.toReal_lt_toReal_floor_add_one x
+  by rw [LawfulROps.toReal_floor]; exact Int.lt_floor_add_one x
 
 example (x : ℝ) : toReal (ROps.floor x) = ⌊toReal x⌋ :=
   LawfulROps.toReal_floor x

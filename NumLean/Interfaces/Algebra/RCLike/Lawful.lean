@@ -356,12 +356,8 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
   toReal_bijective := Function.bijective_id
   rnorm_ofReal x := by rw [ToReal.ofReal_real]; rfl
-  toReal_one := rfl
   toReal_mul _ _ := rfl
-  le_iff_toReal_le _ _ := Iff.rfl
-  lt_iff_toReal_lt := by
-    intro x y
-    rfl
+  toReal_machinePrec := rfl
   exp_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
   sin_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
   cos_eq_ofReal _ := by simp only [ToReal.ofReal_real]; rfl
@@ -423,7 +419,7 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : 
       { toFun := ToReal.ofReal
         map_one' := by
           apply LawfulROps.toReal_injective
-          rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_one]
+          rw [LawfulROps.toReal_ofReal, LawfulROps.toReal_one_eq]
         map_mul' := by
           intro x y
           apply LawfulROps.toReal_injective

@@ -19,6 +19,11 @@ namespace NumLean.Tests.Rounding
 
 open NumLean
 
+-- `LawfulRoundingROps ℝ` is the generic instance for exact models
+#synth LawfulRoundingROps ℝ
+
+example : LawfulRoundingROps ℝ := LawfulROps.toLawfulRoundingROps
+
 example : LawfulRoundingROps ℝ := inferInstance
 noncomputable example : ElementaryFnAccuracy ℝ := inferInstance
 example : LawfulRoundingRCOps (R := ℝ) ℂ := inferInstance

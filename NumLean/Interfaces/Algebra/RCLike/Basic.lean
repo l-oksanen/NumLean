@@ -399,10 +399,10 @@ class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
     LawfulRCOps (R := R) R where
   toReal_bijective : Function.Bijective (toReal : R → ℝ)
   rnorm_ofReal : ∀ x : ℝ, toReal (RNorm.rnorm (ToReal.ofReal x : R)) = ‖x‖
-  toReal_one : toReal (1 : R) = 1
   toReal_mul : ∀ x y : R, toReal (x * y) = toReal x * toReal y
-  le_iff_toReal_le : ∀ x y : R, x ≤ y ↔ toReal x ≤ toReal y
-  lt_iff_toReal_lt : ∀ {x y : R}, x < y ↔ toReal x < toReal y
+  /-- The exact model has no rounding: `unitRoundoff R = 0` (`toReal_zero` and `toReal_add` come from
+  `LawfulRCOps`; `toReal_one`, `toReal_sub`, `toReal_div` and the order laws are derived). -/
+  toReal_machinePrec : toReal (ROps.machinePrec (R := R)) = 0
   exp_eq_ofReal : ∀ x : R, ROps.exp x = ToReal.ofReal (Real.exp (toReal x))
   sin_eq_ofReal : ∀ x : R, ROps.sin x = ToReal.ofReal (Real.sin (toReal x))
   cos_eq_ofReal : ∀ x : R, ROps.cos x = ToReal.ofReal (Real.cos (toReal x))
@@ -480,13 +480,33 @@ theorem im_eq_zero (x : R) : toReal (RCOps.im x) = 0 := by
 theorem toReal_sqrt (x : R) : toReal (ROps.sqrt x) = Real.sqrt (toReal x) := by
   rw [LawfulROps.sqrt_eq_ofReal, toReal_ofReal]
 
-lemma toReal_floor_le (x : R) : toReal (ROps.floor x) ≤ toReal x := by
-  rw [LawfulROps.toReal_floor]
-  exact Int.floor_le _
+open scoped Bridge in
+/-- `toReal` is a ring homomorphism from `R`, with the field structure of `R` from its ops
+(`Bridge`), to `ℝ`; so `toReal_one`, `toReal_sub`, `toReal_div` follow. -/
+noncomputable def toRealHom : R →+* ℝ where
+  toFun := toReal
+  map_zero' := LawfulRCOps.toReal_zero (K := R)
+  map_add' := LawfulRCOps.toReal_add (K := R)
+  map_mul' := toReal_mul
+  map_one' := by
+    obtain ⟨x, hx⟩ := toReal_surjective (R := R) 1
+    have h := toReal_mul x 1
+    rw [mul_one, hx, one_mul] at h
+    exact h.symm
 
-lemma toReal_lt_toReal_floor_add_one (x : R) : toReal x < toReal (ROps.floor x) + 1 := by
-  rw [LawfulROps.toReal_floor]
-  exact Int.lt_floor_add_one _
+open scoped Bridge in
+theorem toRealHom_apply (x : R) : toRealHom x = toReal x := rfl
+
+open scoped Bridge in
+theorem toReal_one_eq : toReal (1 : R) = 1 := (toRealHom (R := R)).map_one
+
+open scoped Bridge in
+theorem toReal_sub (x y : R) : toReal (x - y) = toReal x - toReal y :=
+  map_sub (toRealHom (R := R)) x y
+
+open scoped Bridge in
+theorem toReal_div (x y : R) : toReal (x / y) = toReal x / toReal y :=
+  map_div₀ (toRealHom (R := R)) x y
 
 end LawfulROps
 

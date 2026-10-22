@@ -15,7 +15,8 @@ calls, so theorems take `[ElementaryFnAccuracy Float]` as a hypothesis. A `k`-ul
 `ulpBudget = 2k`, since one ulp is `2u` relative.
 
 `ElementaryFn` and `ElementaryFn₂` enumerate the unary and binary functions, with `eval` (the
-`ROps` fields) and `evalReal` (the Mathlib functions of the `LawfulROps.*_eq_ofReal` laws).
+`ROps` fields) and `evalReal` (the Mathlib functions of the `LawfulROps.*_eq_ofReal` laws, collected
+in `LawfulROps.eval_eq_ofReal`).
 -/
 
 namespace NumLean
@@ -84,6 +85,39 @@ def ElementaryFn₂.eval {R : Type u} [ROps R] : ElementaryFn₂ → R → R →
 noncomputable def ElementaryFn₂.evalReal : ElementaryFn₂ → ℝ → ℝ → ℝ
   | .pow => fun x y => x ^ y
   | .atan2 => realAtan2
+
+namespace LawfulROps
+
+variable {R : Type u} [ROps R] [ToReal R] [LawfulROps R]
+
+/-- The 16 unary `*_eq_ofReal` laws of `LawfulROps` in one: `evalReal` and the laws cannot drift
+apart without this theorem failing to compile. -/
+theorem eval_eq_ofReal (f : ElementaryFn) (x : R) :
+    f.eval x = ToReal.ofReal (f.evalReal (toReal x)) := by
+  cases f
+  all_goals first
+    | exact exp_eq_ofReal x | exact exp2_eq_ofReal x | exact log_eq_ofReal x
+    | exact log2_eq_ofReal x | exact log10_eq_ofReal x | exact sin_eq_ofReal x
+    | exact cos_eq_ofReal x | exact tan_eq_ofReal x | exact asin_eq_ofReal x
+    | exact acos_eq_ofReal x | exact atan_eq_ofReal x | exact sinh_eq_ofReal x
+    | exact cosh_eq_ofReal x | exact tanh_eq_ofReal x | exact asinh_eq_ofReal x
+    | exact acosh_eq_ofReal x | exact atanh_eq_ofReal x | exact cbrt_eq_ofReal x
+
+/-- The binary elementary functions: `pow` (rpow) and `atan2` (`realAtan2`, `y` first). -/
+theorem eval₂_eq_ofReal (f : ElementaryFn₂) (x y : R) :
+    f.eval x y = ToReal.ofReal (f.evalReal (toReal x) (toReal y)) := by
+  cases f
+  · exact pow_eq_ofReal x y
+  · exact atan2_eq_ofReal x y
+
+theorem toReal_eval (f : ElementaryFn) (x : R) : toReal (f.eval x) = f.evalReal (toReal x) := by
+  rw [eval_eq_ofReal, toReal_ofReal]
+
+theorem toReal_eval₂ (f : ElementaryFn₂) (x y : R) :
+    toReal (f.eval x y) = f.evalReal (toReal x) (toReal y) := by
+  rw [eval₂_eq_ofReal, toReal_ofReal]
+
+end LawfulROps
 
 /-- Accuracy assumption on the elementary functions of `R`: relative error at most
 `ulpBudget f * u` plus the underflow bound `η` when argument and result are finite. Core makes

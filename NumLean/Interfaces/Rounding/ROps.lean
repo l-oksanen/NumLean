@@ -208,4 +208,93 @@ theorem toReal_sub_floor_lt_one {x : R} (hx : ROps.isFinite x = true) (h0 : 0 �
 
 end LawfulRoundingROps
 
+namespace LawfulROps
+
+variable {R : Type u} [ROps R] [ToReal R] [LawfulROps R]
+
+theorem unitRoundoff_eq_zero : unitRoundoff R = 0 := by
+  rw [unitRoundoff, toReal_machinePrec, zero_div]
+
+theorem underflowBound_eq_zero : underflowBound R = 0 := by
+  rw [underflowBound, toReal_minSubnormal, zero_div]
+
+open scoped Bridge in
+open Interfaces.Algebra in
+/-- Decimal literals are exact in the exact model. -/
+theorem toReal_ofScientific (m : ℕ) (s : Bool) (e : ℕ) :
+    toReal (OfScientific.ofScientific m s e : R) = scientificValue m s e := by
+  rw [← ofScientific_eq_scientificValue, LawfulFieldOps.ofScientific_def]
+  exact map_nnratCast (toRealHom (R := R)) _
+
+
+/-- The order of `R` is the order of `ℝ` through `toReal`: from the componentwise order of
+`LawfulRCOps` (`le_iff_re_im`) with `re x = x` and `im x = 0`. -/
+private theorem order_iff_toReal_order (x y : R) :
+    (x ≤ y ↔ toReal x ≤ toReal y) ∧ (x < y ↔ toReal x < toReal y) := by
+  have hle : ∀ a b : R, a ≤ b ↔ toReal a ≤ toReal b := fun a b => by
+    change RCOps.le a b ↔ _
+    rw [LawfulRCOps.le_iff_re_im, re_eq, re_eq, im_eq_zero, im_eq_zero]
+    simp
+  refine ⟨hle x y, ?_⟩
+  change RCOps.lt x y ↔ _
+  rw [LawfulRCOps.lt_iff_le_not_ge]
+  exact (and_congr (hle x y) (not_congr (hle y x))).trans lt_iff_le_not_ge.symm
+
+end LawfulROps
+
+/-- The exact model is a rounding model with `u = η = 0`: every law of `LawfulRoundingROps` is the
+corresponding exact law of `LawfulROps`, every value is finite. -/
+instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R] [ToReal R]
+    [LawfulROps R] : LawfulRoundingROps R where
+  isRoundingModel :=
+    { u_nonneg := LawfulROps.unitRoundoff_eq_zero.ge
+      η_nonneg := LawfulROps.underflowBound_eq_zero.ge
+      isFinite_add _ := ⟨LawfulROps.isFinite_eq_true _, LawfulROps.isFinite_eq_true _⟩
+      isFinite_sub _ := ⟨LawfulROps.isFinite_eq_true _, LawfulROps.isFinite_eq_true _⟩
+      isFinite_mul _ := ⟨LawfulROps.isFinite_eq_true _, LawfulROps.isFinite_eq_true _⟩
+      add_error_le _ := by
+        simp [LawfulROps.unitRoundoff_eq_zero, LawfulRCOps.toReal_add (K := R)]
+      sub_error_le _ := by
+        simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.toReal_sub]
+      mul_error_le _ := by
+        simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
+          LawfulROps.toReal_mul]
+      div_error_le _ _ _ := by
+        simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
+          LawfulROps.toReal_div]
+      toReal_zero := LawfulRCOps.toReal_zero (K := R)
+      zero_add_exact _ := by
+        simp [LawfulRCOps.toReal_add (K := R), LawfulRCOps.toReal_zero (K := R)] }
+  isFinite_sqrt _ := LawfulROps.isFinite_eq_true _
+  sqrt_error_le _ := by
+    simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
+      LawfulROps.toReal_sqrt]
+  toReal_one := LawfulROps.toReal_one_eq
+  isFinite_neg := by simp [LawfulROps.isFinite_eq_true]
+  neg_exact _ := LawfulRCOps.toReal_neg (K := R) _
+  isFinite_abs := by simp [LawfulROps.isFinite_eq_true]
+  abs_exact _ := LawfulROps.toReal_abs _
+  le_iff_toReal_le _ _ := (LawfulROps.order_iff_toReal_order _ _).1
+  lt_iff_toReal_lt _ _ := (LawfulROps.order_iff_toReal_order _ _).2
+  isFinite_max _ _ := LawfulROps.isFinite_eq_true _
+  max_exact _ _ := LawfulROps.toReal_max _ _
+  isFinite_min _ _ := LawfulROps.isFinite_eq_true _
+  min_exact _ _ := LawfulROps.toReal_min _ _
+  isFinite_floor := by simp [LawfulROps.isFinite_eq_true]
+  floor_exact _ := LawfulROps.toReal_floor _
+  isFinite_ceil := by simp [LawfulROps.isFinite_eq_true]
+  ceil_exact _ := LawfulROps.toReal_ceil _
+  isFinite_round := by simp [LawfulROps.isFinite_eq_true]
+  round_exact _ := LawfulROps.toReal_round _
+  sub_floor_exact _ _ := by rw [LawfulROps.toReal_sub, LawfulROps.toReal_floor]
+  floorInt_exact _ := LawfulROps.floorInt_eq _
+  cellIndex_exact _ := LawfulROps.cellIndex_eq _ _
+  cellIndex_of_isNaN h := by simp [LawfulROps.isNaN_eq_false] at h
+  ofScientific_error_le _ := by
+    simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
+      LawfulROps.toReal_ofScientific]
+  isFinite_pi := LawfulROps.isFinite_eq_true _
+  pi_error_le := by
+    simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.pi_eq_ofReal, LawfulROps.toReal_ofReal]
+
 end NumLean
