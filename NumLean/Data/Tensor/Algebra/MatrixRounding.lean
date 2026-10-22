@@ -24,7 +24,7 @@ theorems of Phase 5 are stated against these.
 `matVecMul_error_le` is the entrywise bound of `A *ᵥ x` against `toRealMatrix A *ᵥ toRealVec x`
 (prototype `Matrix.matvec_err`), from the gemv law through `matVecMul_entry_error_le`, which states
 it with sums over `Fin nJ` of the tensor entries. The index lemmas `getElem_matVecMul_eq_tensorGemv`,
-`getElem_flat_rowMajor_cast` and `getElem_flat_layout_id_cast` read the law's flat entries at the
+`getElem_flat_rowMajor_cast` and `getElem_flat_layout_id_cast` (in `Equiv.lean`) read the law's flat entries at the
 layouts of `matVecMul` as tensor entries. `matMul_error_le` is the entrywise bound of `A *ᵥ B`
 against `toRealMatrix A * toRealMatrix B` (prototype `matmul_err`), from the gemm law through
 `matMul_entry_error_le` and `getElem_matMul_eq_tensorGemm`.
@@ -85,23 +85,6 @@ open TensorRingOps
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {I : Type} {nI : Nat} [IndexType I nI]
 
-/-- Entry `k` of the flat view of a vector is the entry `fromFin k`. -/
-theorem getElem_flat_fin (x : Tensor R I) (k : Fin (nI * 1)) :
-    x.flat[k] = x[fromFin (I := I) (Fin.cast (Nat.mul_one nI) k)] := by
-  rw [getElem_eq_getElem_flat_scalar x]
-  simp [toFin_fromFin]
-  rfl
-
-/-- The flat entry of a vector at the identity layout of `dot`, at the `j`-th point of
-`h(nI * 1)`, is the entry `fromFin j`. -/
-theorem getElem_flat_layout_id_dot (x : Tensor R I) (j : Fin (h(nI * 1) : Shape _).numel) :
-    x.flat[((Layout.id h(nI * 1)) (fromFin (I := FinHTuple h(nI * 1)) j).val : Nat)]'
-        (FinHTupleMap.eval_toScalar_lt_fin _ _) =
-      x[fromFin (I := I) (Fin.cast (by simp) j)] :=
-  (getElem_layout_eq_fin (x.flat : Tensor R (Fin (nI * 1))) (Layout.id h(nI * 1))
-    (fromFin j) (show Fin (nI * 1) from j) (layout_id_fromFin (nI * 1) j)).trans
-    (getElem_flat_fin x _)
-
 variable [ROps R] [TensorRingOps Rs R]
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
@@ -124,7 +107,9 @@ theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
          (y.flat[((Layout.id h(nI * 1)) j.val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) =
       ∑ j : Fin nI, f (x[fromFin (I := I) j]) (y[fromFin (I := I) j]) := fun f =>
     Fintype.sum_equiv (finCongr hnum) _ _ fun j => by
-      simp only [getElem_flat_layout_id_dot]
+      have key := fun z : Tensor R I => getElem_flat_of_layout_eq z (Layout.id h(nI * 1))
+        (fromFin j) (Fin.cast hnum j) (layout_id_fromFin (nI * 1) j)
+      simp only [key]
       rfl
   have e1 := hs fun a b => toReal a * toReal b
   have e2 := hs fun a b => |toReal a * toReal b|
@@ -178,51 +163,7 @@ open TensorRingOps
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
 
-/-- `fromFin` of the leaf tuple `FinHTuple h(n)` wraps the index. -/
-theorem fromFin_finHTuple_leaf (n : Nat) (j : Fin n) :
-    fromFin (I := FinHTuple h(n)) j = ⟨h(j.1), j.2⟩ :=
-  rfl
-
-/-- The flat view of a vector at the vector layout of `matVecMul` (the identity on `h(nJ)`, cast
-to `h(nJ * 1)`) is the entry `fromFin j`. -/
-theorem getElem_flat_layout_id_cast (x : Tensor R J) (j : Fin nJ) :
-    x.flat[(((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
-        (fromFin (I := FinHTuple h(nJ)) j).val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
-      x[fromFin (I := J) j] := by
-  rw [getElem_eq_getElem_flat_scalar x]
-  apply getElem_nat_congr
-  simp [fromFin_finHTuple_leaf, toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
-    HTuple.toScalar]
-
-/-- The flat view of a matrix at the matrix layout of `matVecMul` (row-major on `h(nI, nJ)`, cast
-to `h(nI * nJ * 1)`) is the entry `(fromFin i, fromFin j)`. -/
-theorem getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : Fin nI) (j : Fin nJ) :
-    A.flat[(((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (fromFin (I := FinHTuple h(nJ)) j)).val :
-          Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
-      A[fromFin (I := I) i, fromFin (I := J) j] := by
-  rw [getElem_eq_getElem_flat_scalar A]
-  apply getElem_nat_congr
-  simp [fromFin_finHTuple_leaf, toFin_fromFin, toFin_prod, Layout.rowMajor,
-    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
-    HTuple.leaf_toScalar, FinHTuple.prod]
-
 variable [ROps R] [TensorRingOps Rs R]
-
-/-- Entry `fromFin i` of `A *ᵥ x` is entry `⟨h(i), _⟩` of the `tensorGemv` call of `matVecMul`,
-at its output layout. -/
-theorem getElem_matVecMul_eq_tensorGemv (A : Tensor R (I × J)) (x : Tensor R J) (i : Fin nI) :
-    (A *ᵥ x)[fromFin (I := I) i] =
-      (tensorGemv (Ks := Rs) (K := R) (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
-        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
-        (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
-        (by grind))[(((Layout.id h(nI)).cast h(nI) h(nI * 1))
-          (⟨h(i.1), i.2⟩ : FinHTuple h(nI)).val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-  simp only [VMul.vmul, matVecMul]
-  rw [getElem_ofFlat_scalar]
-  apply getElem_nat_congr
-  simp [toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id, HTuple.toScalar]
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
@@ -361,25 +302,6 @@ variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {I J K : Type} {nI nJ nK : Nat} [IndexType I nI] [IndexType J nJ] [IndexType K nK]
 
 variable [ROps R] [TensorRingOps Rs R]
-
-/-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry `⟨h(i), _⟩.prod ⟨h(k), _⟩` of the
-`tensorGemm` call of `matMul`, at its output layout. -/
-theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK) :
-    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
-      (tensorGemm (Ks := Rs) (K := R) (1 : R) 0 (is := h(nI)) (js := h(nK)) (ks := h(nJ))
-        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        B.flat ((Layout.rowMajor h(nJ, nK)).cast h(nJ, nK) h(nJ * nK * 1))
-        (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R))
-        ((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
-        (by grind))[(((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
-          ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nK))).val :
-            Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-  simp only [VMul.vmul, matMul]
-  rw [getElem_ofFlat_scalar]
-  apply getElem_nat_congr
-  simp [toFin_fromFin, toFin_prod, Layout.rowMajor,
-    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
-    HTuple.leaf_toScalar, FinHTuple.prod]
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 

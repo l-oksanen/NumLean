@@ -256,6 +256,16 @@ theorem getElem_nat_eq_getElem_toVector {n : Nat} (xs : Tensor X (Fin n)) (idx :
     xs[idx]'hidx = xs.toVector[idx] := by
   rw [getElem_toVector]; rfl
 
+/-- A `Fin` index into a tensor over `Fin n` is the `Nat` index. -/
+theorem getElem_fin_eq_getElem_nat {n : Nat} (xs : Tensor X (Fin n)) (k : Fin n) :
+    xs[k] = xs[(k.val : Nat)]'k.isLt := by
+  rw [getElem_nat_eq_getElem_toVector, getElem_toVector]
+  rfl
+
+theorem getElem_nat_congr {n : Nat} (xs : Tensor X (Fin n)) {a b : Nat} (h : a = b)
+    (ha : a < n) (hb : b < n) : xs[a]'ha = xs[b]'hb := by
+  subst h; rfl
+
 /-! ### Flat views and flat access
 
 The scalar components of a tensor are a tensor of scalars: `flat` and `ofFlat` reinterpret the same

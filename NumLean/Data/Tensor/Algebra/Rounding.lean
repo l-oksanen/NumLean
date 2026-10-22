@@ -30,28 +30,11 @@ open Tensor TensorRingOps IndexType
 
 universe u v
 
-/-- A `Fin` index into a tensor over `Fin n` is the `Nat` index. -/
-theorem getElem_fin_eq_getElem_nat {R Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
-    {n : Nat} (xs : Tensor R (Fin n)) (k : Fin n) : xs[k] = xs[(k.val : Nat)]'k.isLt := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, Tensor.getElem_toVector]
-  rfl
-
-theorem getElem_nat_congr {R Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {n : Nat}
-    (xs : Tensor R (Fin n)) {a b : Nat} (h : a = b) (ha : a < n) (hb : b < n) :
-    xs[a]'ha = xs[b]'hb := by
-  subst h; rfl
-
 theorem getElem_layout_eq_fin {R Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {r : Rank}
     {shape : Shape r} {N : Nat} (xs : Tensor R (Fin N)) (xmap : Layout shape h(N))
     (j : FinHTuple shape) (k : Fin N) (hk : (xmap j : Nat) = k.val) :
     (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = xs[k] :=
   (getElem_nat_congr xs hk _ k.isLt).trans (getElem_fin_eq_getElem_nat xs k).symm
-
-/-- The identity layout at a `Fin` index. -/
-theorem layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel (h(N) : HTuple Nat _))) :
-    ((Layout.id h(N) : Layout h(N) h(N)) (fromFin (I := FinHTuple h(N)) j) : Nat) = j.val := by
-  simp [fromFin, FinHTuple.equivFin]
-  rfl
 
 section Real
 

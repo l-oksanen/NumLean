@@ -113,6 +113,19 @@ instance finHTupleIndexType {r} {shape : HTuple Nat r} :
     rw [Equiv.apply_symm_apply, HTuple.Range.linearIndex_zero] at h
     exact h.symm
 
+/-- `fromFin` of the leaf tuple `FinHTuple h(n)` wraps the index. -/
+theorem _root_.NumLean.FinHTuple.fromFin_leaf (n : Nat) (j : Fin n) :
+    fromFin (I := FinHTuple h(n)) j = ⟨h(j.1), j.2⟩ :=
+  rfl
+
+/-- The identity layout at a `Fin` index. -/
+@[simp]
+theorem _root_.NumLean.Tensor.layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel (h(N) : HTuple Nat _))) :
+    ((Tensor.Layout.id h(N) : Tensor.Layout h(N) h(N)) (fromFin (I := FinHTuple h(N)) j) : Nat) =
+      j.val := by
+  simp [fromFin, FinHTuple.equivFin]
+  rfl
+
 theorem finHTuple_toFin_eq_equivFin {r} {shape : HTuple Nat r} (i : FinHTuple shape) :
     toFin i = FinHTuple.equivFin shape i := by
   ext; change i.val.rowMajorIndex shape = _
