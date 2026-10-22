@@ -879,3 +879,155 @@ Usage notes. `ROps.floorInt` at `Float` is model code (about 2 µs per element, 
 hot integer uses should use `ROps.cellIndex` (clamped, fast) or, at concrete `Float`, core's
 `Float.floor` followed by `Float.toInt64`. The `ℝ` instance of `round` changed at the halves (see
 the table): code that relied on Mathlib's `round` at `ℝ` through `ROps.round` must not.
+
+#### Downstream findings
+
+Read-only grep of the sibling projects on 2026-10-22; nothing outside this repository was changed.
+Projects: `~/Documents/{FastMultipoleMethod,SciLeanReborn,LeanFEM,LeanAMR,NumLeanAD,NumLeanManual}`.
+Command, run in each project directory (`--include='*.md'` added to find plan notes; `.agentcall`
+holds agent worktrees and vendored NumLean copies, listed separately below):
+
+```
+grep -rnE --include='*.lean' --include='*.md' --exclude-dir={.lake,packages,deps,.git,.agentcall} \
+  'LawfulData|requiv|ROps\.toReal|LawfulRCOpsOver|LawfulRNormOver|reHom|imHom|ROps\.(floor|ceil|round)|floor_eq_toReal|ceil_eq_toReal|round_eq_toReal|floor_toReal_le|toReal_lt_floor_add_one|Float\.(floor|ceil|round)' .
+```
+
+Per project (main sources, then notes, then worktrees). "Breaks" means: does not compile against
+the Phase 2/3 NumLean. Hot-path cost: `ROps.floorInt` at `Float` is model code, about 2 µs per
+element (Phase 3 benchmark); `ROps.floor/ceil/round : R → R` are as fast as `Float.floor` & co.
+
+**FastMultipoleMethod (main sources)**
+
+| file:line | what | breaks? | replacement |
+|---|---|---|---|
+| `FastMultipoleMethod/Impl/Laplace3D/Ops.lean:681` | `m2lKeyCoord … : Int := ROps.round ((b - a) / ht / fine)` | yes: `ROps.round` is now `R → R`, no coercion to `Int` | `ROps.floorInt (ROps.round ((b - a) / ht / fine))`. The argument is integer-valued up to rounding (octree centres), so `round` then `floorInt` keeps the old meaning; at the exact halves `ℝ` now rounds away from zero (`realRound`), which the key does not hit |
+| `…/Ops.lean:687` | `scale := if 1 ≤ ρ then ROps.round ρ else -ROps.round (1 / ρ)` (an `Int` field) | yes, same reason | `ROps.floorInt (ROps.round ρ)` and `-ROps.floorInt (ROps.round (1 / ρ))` |
+| `…/Ops.lean:661–664` | docstring of `M2LKey` naming `ROps.round` | no | keep, optionally say `ROps.floorInt (ROps.round …)` |
+
+Cost: `m2lKey` is called once per planned M2L pair (`Impl/Flat/Laplace3D.lean:173`), with four
+`ROps.round` per call. With `floorInt` that is about 4 × 2 µs = 8 µs per pair, which matters for
+10⁶ pairs (about 8 s). The `Int` is only the hash key, so a concrete-`Float` path avoids it:
+`(Float.round x).toInt64.toInt` (core `Float.round` is the same C `round`, ties away from zero,
+as `ROps.round`) or a `Float`-only specialization of `m2lKeyCoord`. If the generic `R` is kept,
+`floorInt` is the only correct generic form (decision for the FMM owner; NumLean has no faster
+generic integer conversion by design, Phase 3).
+
+| file:line | what | breaks? | replacement |
+|---|---|---|---|
+| `FMMImplTests/Laplace3DAccuracy.lean:83` | `(Float.floor (Float.log10 x)).toInt64.toInt` | no: core `Float` API | unchanged. The NumLean equivalent, if wanted, is `ROps.floorInt (Float.log10 x)` (slow) or `ROps.floor (Float.log10 x)` followed by core's `toInt64` (fast, `Float` only) |
+| `FMMImplTests/Main.lean:404` | `Float.round (Float.log2 …)` then `toUInt64.toNat` | no: core API | unchanged |
+
+Notes (not code): `ai/notes/fmm_laplace3d_refinement_plan.md:272, 402, 1028` and
+`ai/notes/fmm_laplace3d_plan.md:584–586` mention `ROps.round`. The claim `ROps.round = round` "by
+`rfl`" (refinement plan 402, 1028) is no longer true at `ℝ`: it is `NumLean.realRound`
+(`LawfulROps.toReal_round`); the integer-valued arguments of the keys are unaffected.
+Worktrees: `.agentcall/fmm-laplace3d-plan-{core,phase-1…phase-5}` are copies of the same
+files (the `Ops.lean` hits above in core and phases 2–5; `Main.lean` in all six;
+`Laplace3DAccuracy.lean` in core and phases 3–5); `.agentcall/NumLean` is a vendored copy.
+
+**LeanAMR (main sources)**
+
+| file:line | what | breaks? | replacement |
+|---|---|---|---|
+| `LeanAMR/Interpolate/Internal/Impl/Basic.lean:48` | `splineWeights`, degree 0: `(ROps.floor (s + 0.5), #[1])`, first element as `Int` | yes (`R` instead of `Int`) | `(ROps.floorInt (s + 0.5), #[1])` |
+| `…/Basic.lean:50, 54, 58` | `let i := ROps.floor s` (or `s + 0.5`); then `s - (i : R)` and the result `Int` | yes: `(i : R)` is an `Int` cast and `i` is returned as `Int` | keep `i : R := ROps.floor s` (exact, fast) for `f := s - i`, and the `Int` for the pair is `ROps.floorInt i` (cost below); or compute `i` once as `Int` with `ROps.floorInt s` and keep `(i : R)` |
+| `…/Basic.lean:189` | `Pos.ofFn fun a => ROps.floor ((x.getN … - g.origin[a]) / g.h₀ * scale)` (an `Int` coordinate) in `binPoints` | yes | `ROps.floorInt (…)` |
+
+`ROps.cellIndex` does not fit either place. It clamps to `0..n` and returns `Fin (n + 1)`, but
+`splineWeights` needs the unclamped `Int` (the stencil start `i - 1` can be negative, and the
+caller at line 109–113 drops out-of-range entries `0 ≤ i < ext`), and `binPoints` passes the
+coordinate to `BlockTopology.locate`, which returns `none` for points outside the domain; clamping
+would silently put them in the edge block. So `floorInt` is needed, or `Float`-only
+`Float.floor` + `toInt64`. Cost: both are hot (once per point per axis per spline evaluation, and
+once per point per axis in `binPoints`), so at 2 µs each `floorInt` is too slow for the particle
+loops; the recommended form is a concrete-`Float` specialization with core's `Float.floor` and
+`toInt64`, keeping the generic `R` only for the proofs. Same decision as in FMM.
+No Phase 2 names. No worktrees.
+
+**SciLeanReborn**
+
+  - Main sources: no hit for the Phase 2/3 names. `SciLeanRebornTests/ODE.lean:697, 698, 735` use
+    `Float.floor`/`Float.round` (core API, not `toInt64`): unaffected.
+  - Notes: `ai/notes/scilean_reborn_plan.md:269` and `ai/notes/design.md:842` plan
+    "uniform grids by `ROps.floor` with clamping": this is exactly `ROps.cellIndex x n` (clamped
+    `Fin (n + 1)`, fast), the intended use. `ai/notes/design.md:1443, 1544` mention `requiv`
+    (historical; `requiv` is now `toReal` for the scalar bridge, `LawfulROps.requiv` the equivalence).
+  - Worktrees: `.agentcall/scilean-reborn-generalization-plan-{core,phase-1…phase-5}` have
+    `SciLeanRebornTests/Generalization/Probe.lean` (lines 487, 488, 692, 693, 706, 707, 717, 834, 968,
+    969: `requiv`, `requiv_rnorm_prod_eq_norm₂`, `LawfulDataNormedAddGroupOps`, `LawfulRNormOver`,
+    `LawfulRNormOver.requiv_eq`; replacement: `toReal`, `toReal_rnorm_prod_eq_norm₂`, `[ToReal ℝ]`
+    dropped for `ℝ`, nothing for `LawfulRNormOver`) and, in core and phases 3–5,
+    `SciLeanRebornTests/ValuesGeneral.lean:273, 345` (`LawfulRNormOver.requiv_eq (R := ℝ) (E := ℂ^[I])`:
+    use `NumLean.norm_eq_toReal_rnorm`). The `.agentcall/scilean-reborn-{findiff,ode,stiff}-plan-*`
+    worktrees and `.agentcall/pin` have only the `ODE.lean` `Float.floor`/`Float.round` lines (core
+    API). `.agentcall/NumLean` is a vendored copy.
+
+**LeanFEM**
+
+  - Main sources: no hit for the Phase 2/3 names. `LeanFETests/Bench/Poisson.lean:182, 187, 194` use
+    `Float.floor`/`Float.round` with `toInt64`/`toUInt64` (core API): unaffected.
+  - Worktrees: `.agentcall/scratch-valuespace/` has `LeanFE/Element.lean:150`,
+    `LeanFE/Element/Theory/Classical/Specialization.lean:32`,
+    `LeanFETests/Regression/BoundaryExtension.lean:19` and
+    `LeanFETests/Regression/RelativeExactness.lean:17`, each opening
+    `NumLean.LawfulDataRNorm.toNorm NumLean.LawfulDataRNorm.toMetricSpace` (the class is gone;
+    the norm/metric on a `ToReal` scalar comes from `NumLean.norm_eq_toReal_rnorm`; the
+    maintainer decides how to replace the `toNorm`/`toMetricSpace` bridges). The
+    `.agentcall/leanfem-scileanreborn-alignment-plan-*`, `.agentcall/leanfe-vertical-slice-plan-*`
+    and `.agentcall/SciLeanReborn` worktrees have only the core-API `Float.floor`/`Float.round`
+    lines. `.agentcall/NumLean` is a vendored copy.
+
+**NumLeanAD**: no hit in main sources or in its worktrees (only the vendored `.agentcall/NumLean`).
+
+**NumLeanManual**
+
+| file:line | what | breaks? | replacement |
+|---|---|---|---|
+| `NumLeanManual/NumLeanDesign.lean:268` | prose `{name}`LawfulDataRealModelOps`` ("extends the scalar data-model interface") | yes: the Verso `{name}` role fails on a missing constant | rewrite the sentence: `LawfulRealModelOps` adds the laws on top of `[ToReal R]` (`NumLean.ToReal`), the exact real a scalar represents; `LawfulRealModel` bundles them |
+
+Also, not matched by the grep patterns: `NumLeanManual/Reasoning.lean:111, 118, 133, 149` and
+`NumLeanDesign.lean:269–275` use `LawfulRealModel`/`LawfulRealModelOps`, which now take
+`[ToReal R]` (Phase 2 table): add `[ToReal R]` to the `variable`/binder lists there.
+
+**Not matched by the grep, but to re-check when each project is next built**: downstream `ROps`
+instances must add `floorInt`, `cellIndex`, `minSubnormal` (no downstream project defines its own
+`ROps` instance: grep `instance … ROps` found none in the main sources).
+
+#### NumLeanManual chapter outline
+
+Proposed chapter **"Finite-precision guarantees"** (file `NumLeanManual/FinitePrecision.lean`,
+`tag := "finite-precision"`). It follows `NumLean/Interfaces/README.md` §"Finite-precision
+guarantees" (s1/s2). Place: after `Reasoning` and before `LoopsAndFolds` in
+`NumLeanManual.lean` (the `{include 0 …}` list: …, `FittingALine`, `Reasoning`,
+**`FinitePrecision`**, `LoopsAndFolds`, `NumLeanDesign`, …). `Reasoning` is where it belongs: its
+intro says its exact-model theorem "does not establish a floating-point error bound", and the new
+chapter is the answer. Also add one pointer from `Reasoning` ("What has been proved?") and one from
+`ScalarTypes` ("See precision without relying on the printer"), and a line in the top-level
+"Choose a path" list ("Need an error bound for a `Float` computation? Read …").
+
+  1. **What a bound says.** `|toReal computed - exact| ≤ C u + C' η`; `toReal`; `u` and `η` at `Float`
+     (`2⁻⁵³`, `2⁻¹⁰⁷⁵`) and `Float32`; `γ k`. Evaluate `unitRoundoff Float` in a `leanOutput` block.
+  2. **Which statements are allowed.** Rule 1: true for every IEEE evaluation, any order, with or
+     without FMA; why there are no exact `Float` algebra instances and exact algebra stays at `ℝ`.
+  3. **The three tiers.** Standard model for `+ - * /`; `sqrt`, exact operations, literals, `pi`;
+     elementary functions as the assumption `ElementaryFnAccuracy` (and why there is no `Float`
+     instance).
+  4. **Using a bound at run time.** The `isFinite` check and the `safeAdd` example from
+     `Tests/Rounding.lean` (`#eval` on a finite and an overflowing sum), discharging side
+     conditions `(n + 2) u < 1` with `norm_num` and the `_eq_two_zpow` lemmas.
+  5. **Worked example: a matrix–vector product.** `Float.matVecMul_err` from `Tests/MatrixRounding.lean`:
+     state it, apply it to a concrete `Float^[3, 3]` and `Float^[3]` with a finite result, read the
+     bound as a number. A shorter variant with `tensorDot`/`dot_error_le` from `Tests/TensorRounding.lean`.
+  6. **Reading the constants.** Worst case; `γ(n - 1) ≈ n u` against typical `√n u`; growth in `n`;
+     pairwise versus sequential summation (`SumTree.pairwise`/`sequential`); consistency in
+     precision (limit `u, η → 0` is the `ℝ` result); nothing is claimed when the result is not finite.
+  7. **Order independence and FMA.** Any summation tree; why the C kernels are covered; the
+     `-ffp-contract=off` requirement and where it is set.
+  8. **Derived results at a glance.** `rnorm`, matrix norms, `logSumExp`/`softmax` (and that the
+     elementary-function ones take `[ElementaryFnAccuracy R]`), 1-D linear interpolation: a table
+     with the theorem name and the shape of each bound.
+  9. **What is trusted.** `Float.Model`, the C operators, tier-3 assumptions, the `implemented_by`
+     `floor`/`ceil`/`round`; `#print axioms` on a rounding theorem (the manual's `Reasoning` chapter
+     already shows the audit idiom).
+  10. **What is not covered.** `TensorScatterAddOps`, complex division, FMA, compensated summation,
+      libm accuracy.
