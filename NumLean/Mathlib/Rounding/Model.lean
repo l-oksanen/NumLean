@@ -10,7 +10,8 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 the sense of Higham, *Accuracy and Stability of Numerical Algorithms*, §2.2: each basic operation
 returns the exact result up to a relative error `u` (unit roundoff), plus an absolute error `η` for
 multiplication and division (underflow). Addition and subtraction are exact in the underflow range,
-so they have no `η` term.
+so they have no `η` term; adding to `0` is exact too (`zero_add_exact`), which makes a loop that
+starts from `0` a summation tree of depth `N - 1`.
 
 The structure is a `Prop` of hypotheses: no data and no class. Phase 3 of the rounding plan
 instantiates it from `LawfulRoundingROps`.
@@ -25,7 +26,7 @@ namespace NumLean.Rounding
 /-- The standard model of floating-point arithmetic (Higham §2.2) with unit roundoff `u` and
 underflow constant `η`, for the interpretation `toReal` of `R` (meaningful for finite values) and
 the finiteness predicate `IsFinite`. -/
-structure IsRoundingModel {R : Type*} [Add R] [Sub R] [Mul R] [Div R]
+structure IsRoundingModel {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
     (toReal : R → ℝ) (IsFinite : R → Prop) (u η : ℝ) : Prop where
   u_nonneg : 0 ≤ u
   η_nonneg : 0 ≤ η
@@ -40,6 +41,10 @@ structure IsRoundingModel {R : Type*} [Add R] [Sub R] [Mul R] [Div R]
     |toReal (a * b) - toReal a * toReal b| ≤ u * |toReal a * toReal b| + η
   div_error_le {a b : R} : IsFinite a → IsFinite b → IsFinite (a / b) →
     |toReal (a / b) - toReal a / toReal b| ≤ u * |toReal a / toReal b| + η
+  /-- `0` is interpreted as `0`. -/
+  toReal_zero : toReal 0 = 0
+  /-- Adding to `0` is exact: the first addition of a loop `acc := 0; acc := acc + h a` is. -/
+  zero_add_exact {a : R} : IsFinite (0 + a) → toReal (0 + a) = toReal a
 
 /-- Exact arithmetic: `ℝ` with `u = η = 0`. -/
 theorem IsRoundingModel.real : IsRoundingModel (fun x : ℝ => x) (fun _ => True) 0 0 where
@@ -52,6 +57,8 @@ theorem IsRoundingModel.real : IsRoundingModel (fun x : ℝ => x) (fun _ => True
   sub_error_le _ := by simp
   mul_error_le _ := by simp
   div_error_le _ _ _ := by simp
+  toReal_zero := rfl
+  zero_add_exact _ := by simp
 
 /-- Relative-error form of an error bound (Higham's `fl(x op y) = (x op y)(1 + δ)`). -/
 theorem exists_eq_mul_one_add_of_abs_sub_le {x y u : ℝ} (hu : 0 ≤ u) (h : |x - y| ≤ u * |y|) :
@@ -63,7 +70,7 @@ theorem exists_eq_mul_one_add_of_abs_sub_le {x y u : ℝ} (hu : 0 ≤ u) (h : |x
     rw [abs_div, div_le_iff₀ (abs_pos.mpr hy)]
     exact h
 
-variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R]
+variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
 theorem IsRoundingModel.toReal_add_eq_mul_one_add (hm : IsRoundingModel toReal IsFinite u η)

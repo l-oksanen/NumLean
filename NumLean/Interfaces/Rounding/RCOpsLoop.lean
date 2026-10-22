@@ -81,10 +81,8 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
   have hγ := gamma_nonneg hR.u_nonneg hn
   rw [re_foldl_add] at hre
   rw [im_foldl_add] at him
-  have e1 := foldl_zero_add_error_le hR LawfulRoundingROps.toReal_zero
-    LawfulRoundingROps.zero_add_exact l (fun a => RCOps.re (t a)) hre hn
-  have e2 := foldl_zero_add_error_le hR LawfulRoundingROps.toReal_zero
-    LawfulRoundingROps.zero_add_exact l (fun a => RCOps.im (t a)) him hn
+  have e1 := foldl_zero_add_error_le hR l (fun a => RCOps.re (t a)) hre hn
+  have e2 := foldl_zero_add_error_le hR l (fun a => RCOps.im (t a)) him hn
   rw [← re_foldl_add] at e1
   rw [← im_foldl_add] at e2
   refine norm_le_mul_list_sum_norm_of_abs_le _ hγ l _ ?_ ?_
@@ -133,13 +131,11 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
   rw [re_foldl_add] at hre
   rw [im_foldl_add] at him
   -- real part
-  have e1 := foldl_zero_add_error_le_of_gamma_two hR LawfulRoundingROps.toReal_zero
-    LawfulRoundingROps.zero_add_exact l (fun i => RCOps.re (p i * q i))
+  have e1 := foldl_zero_add_error_le_of_gamma_two hR l (fun i => RCOps.re (p i * q i))
     (fun i => a i * c i - b i * d i) (fun i => |a i * c i| + |b i * d i|) _ hK
     (fun i _ => abs_sub _ _) (fun i _ hi => re_mul_error_le (p i) (q i) hi) hre hn
   -- imaginary part
-  have e2 := foldl_zero_add_error_le_of_gamma_two hR LawfulRoundingROps.toReal_zero
-    LawfulRoundingROps.zero_add_exact l (fun i => RCOps.im (p i * q i))
+  have e2 := foldl_zero_add_error_le_of_gamma_two hR l (fun i => RCOps.im (p i * q i))
     (fun i => a i * d i + b i * c i) (fun i => |a i * d i| + |b i * c i|) _ hK
     (fun i _ => abs_add_le _ _) (fun i _ hi => im_mul_error_le (p i) (q i) hi) him hn
   rw [← re_foldl_add] at e1

@@ -146,8 +146,7 @@ theorem sumExp_error_le {n : ℕ} (x : Tensor R (Fin n)) (hx : ∀ i : Fin n, RO
         LogSumExpNaive.sumAbsError R n := by
   have hterm := isFinite_exp_of_isFinite_sumExp x hfin
   have h := Rounding.foldl_zero_add_error_le_of_approx
-    (LawfulRoundingROps.isRoundingModel (R := R)) LawfulRoundingROps.toReal_zero
-    LawfulRoundingROps.zero_add_exact (List.finRange n) (fun i : Fin n => ROps.exp x[i])
+    (LawfulRoundingROps.isRoundingModel (R := R)) (List.finRange n) (fun i : Fin n => ROps.exp x[i])
     (fun i : Fin n => Real.exp (toReal x[i]))
     (fun i : Fin n => ElementaryFnAccuracy.ulpBudget R ElementaryFn.exp * unitRoundoff R *
       Real.exp (toReal x[i]) + underflowBound R)
@@ -482,8 +481,7 @@ theorem sumExpSub_error_le_of_huge_spread
   have hs' := hs
   rw [sumExpSub, Fin.foldl_eq_finRange_foldl] at hs'
   have h := Rounding.foldl_zero_add_error_le_of_approx
-    (LawfulRoundingROps.isRoundingModel (R := R)) LawfulRoundingROps.toReal_zero
-    LawfulRoundingROps.zero_add_exact (List.finRange (n + 1))
+    (LawfulRoundingROps.isRoundingModel (R := R)) (List.finRange (n + 1))
     (fun i : Fin (n + 1) => ROps.exp (x[i] - m))
     (fun i : Fin (n + 1) => Real.exp (toReal x[i] - toReal m))
     (fun _ => termErrorOfHugeSpread R)
@@ -536,8 +534,7 @@ theorem sumExpSub_error_le {A : ℝ} (hA0 : 0 ≤ A)
   have hs' := hs
   rw [sumExpSub, Fin.foldl_eq_finRange_foldl] at hs'
   have h := Rounding.foldl_zero_add_error_le_of_approx
-    (LawfulRoundingROps.isRoundingModel (R := R)) LawfulRoundingROps.toReal_zero
-    LawfulRoundingROps.zero_add_exact (List.finRange (n + 1))
+    (LawfulRoundingROps.isRoundingModel (R := R)) (List.finRange (n + 1))
     (fun i : Fin (n + 1) => ROps.exp (x[i] - m))
     (fun i : Fin (n + 1) => Real.exp (toReal x[i] - toReal m))
     (fun i : Fin (n + 1) => er * Real.exp (toReal x[i] - toReal m) + underflowBound R)

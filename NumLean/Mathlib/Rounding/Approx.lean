@@ -13,7 +13,7 @@ and summation of approximate terms in any order (`SumTree.eval_error_le_of_appro
 namespace NumLean.Rounding
 
 
-variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R]
+variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
 /-- `â + b` with `|â - x| ≤ E`. -/

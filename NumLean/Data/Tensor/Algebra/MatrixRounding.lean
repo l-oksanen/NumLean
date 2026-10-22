@@ -245,7 +245,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
 /-- The `tensorGemv` law at `α = 1`, `β = 0` for entry `i` of `A *ᵥ x`, with the sums over
 `Fin nJ` of the tensor entries. -/
-theorem matVecMul_entry_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
+theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     (x : Tensor R J) (i : Fin nI) (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     |toReal (A *ᵥ x)[fromFin (I := I) i] -
@@ -262,7 +262,7 @@ theorem matVecMul_entry_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J
     (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
     (by grind) ⟨h(i.1), i.2⟩ (by rwa [← getElem_matVecMul_eq_tensorGemv]) hn
   rw [← getElem_matVecMul_eq_tensorGemv] at hlaw
-  simp only [h1, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero,
+  simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero,
     mul_one] at hlaw
   convert hlaw using 3
   · exact Finset.sum_congr rfl fun j _ => by
@@ -278,14 +278,14 @@ open Matrix in
 `Matrix.matvec_err`): `|fl(A x)ᵢ - (A x)ᵢ| ≤ γ(N+2) (|A| |x|)ᵢ + matVecMul.underflowError R N`,
 `N = nJ`. The constant is `γ(N+2)`, not `γN`, because `matVecMul` is `tensorGemv 1 0` with
 `y = replicate 0`. -/
-theorem matVecMul_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (x : Tensor R J)
+theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) (hfin : ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     |toRealVec (A *ᵥ x) i - (toRealMatrix A *ᵥ toRealVec x) i| ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ((toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|) i +
         matVecMul.underflowError R nJ := by
-  simpa [Matrix.mulVec, dotProduct] using matVecMul_entry_error_le h1 A x i hfin hn
+  simpa [Matrix.mulVec, dotProduct] using matVecMul_entry_error_le A x i hfin hn
 
 open Matrix in
 omit [ROps R] [TensorRingOps Rs R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R] in
@@ -296,7 +296,7 @@ private theorem matVecMul_abs_nonneg (A : Tensor R (I × J)) (x : Tensor R J) (i
 
 open Matrix in
 /-- Sup-norm form of `matVecMul_error_le` (prototype `matvec_err_sup`). -/
-theorem matVecMul_sup_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (x : Tensor R J)
+theorem matVecMul_sup_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (hfin : ∀ i : Fin nI, ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ‖toRealVec (A *ᵥ x) - toRealMatrix A *ᵥ toRealVec x‖ ≤
@@ -309,13 +309,13 @@ theorem matVecMul_sup_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
   have hw : 0 ≤ ‖(toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|‖ := norm_nonneg _
   refine (pi_norm_le_iff_of_nonneg (by positivity)).2 fun i => ?_
   rw [Real.norm_eq_abs, Pi.sub_apply]
-  refine (matVecMul_error_le h1 A x i (hfin i) hn).trans ?_
+  refine (matVecMul_error_le A x i (hfin i) hn).trans ?_
   gcongr
   exact (Real.le_norm_self _).trans (norm_le_pi_norm _ i)
 
 open Matrix in
 /-- `EuclideanSpace` form of `matVecMul_error_le` (prototype `matvec_err_euclid`). -/
-theorem matVecMul_euclidean_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
+theorem matVecMul_euclidean_error_le (A : Tensor R (I × J))
     (x : Tensor R J)
     (hfin : ∀ i : Fin nI, ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
@@ -330,12 +330,12 @@ theorem matVecMul_euclidean_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I 
     (matVecMul.underflowError_nonneg R nJ
       (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
     (matVecMul_abs_nonneg A x)
-    fun i => matVecMul_error_le h1 A x i (hfin i) hn
+    fun i => matVecMul_error_le A x i (hfin i) hn
 
 open Matrix in
 /-- Backward form of `matVecMul_error_le` (prototype `matvec_backward`): `fl(A x) = (A + ΔA) x + e`
 with `|ΔAᵢⱼ| ≤ γ(N+2) |Aᵢⱼ|` and `|eᵢ| ≤ matVecMul.underflowError R N`, `N = nJ`. -/
-theorem matVecMul_backward (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (x : Tensor R J)
+theorem matVecMul_backward (A : Tensor R (I × J)) (x : Tensor R J)
     (hfin : ∀ i : Fin nI, ROps.isFinite ((A *ᵥ x)[fromFin (I := I) i]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
     ∃ ΔA : Matrix (Fin nI) (Fin nJ) ℝ,
@@ -349,7 +349,7 @@ theorem matVecMul_backward (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (x 
       ∃ e : ℝ, |e| ≤ matVecMul.underflowError R nJ ∧
         toRealVec (A *ᵥ x) i = ∑ j, toRealMatrix A i j * toRealVec x j * (1 + θ j) + e := fun i =>
     Rounding.exists_backward_of_forward (fun j => toRealMatrix A i j * toRealVec x j) _ _ _ hγ hη
-      (by simpa [Matrix.mulVec, dotProduct, abs_mul] using matVecMul_error_le h1 A x i (hfin i) hn)
+      (by simpa [Matrix.mulVec, dotProduct, abs_mul] using matVecMul_error_le A x i (hfin i) hn)
   choose θ hθ e he hF using hrow
   refine ⟨Matrix.of fun i j => θ i j * toRealMatrix A i j, fun i j => ?_, e, he, ?_⟩
   · simp only [Matrix.of_apply]
@@ -395,7 +395,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
 /-- The `tensorGemm` law at `α = 1`, `β = 0` for entry `(i, k)` of `A *ᵥ B`, with the sums over
 `Fin nJ` of the tensor entries. -/
-theorem matMul_entry_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
+theorem matMul_entry_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK)
     (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
@@ -414,7 +414,7 @@ theorem matMul_entry_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
     ((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
     (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [← getElem_matMul_eq_tensorGemm]) hn
   rw [← getElem_matMul_eq_tensorGemm] at hlaw
-  simp only [h1, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero,
+  simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero,
     mul_one] at hlaw
   convert hlaw using 3
   · exact Finset.sum_congr rfl fun j _ => by
@@ -429,7 +429,7 @@ open Matrix in
 /-- Entrywise error of `A *ᵥ B` against Mathlib's `toRealMatrix A * toRealMatrix B` (prototype
 `matmul_err`): `|fl(A B)ᵢₖ - (A B)ᵢₖ| ≤ γ(N+2) (|A| |B|)ᵢₖ + matVecMul.underflowError R N`, `N = nJ`.
 `matMul` is `tensorGemm 1 0` with `C = replicate 0`, hence `γ(N+2)`. -/
-theorem matMul_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (B : Tensor R (J × K))
+theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
     (i : Fin nI) (k : Fin nK)
     (hfin : ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
@@ -437,7 +437,7 @@ theorem matMul_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (B : T
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ((toRealMatrix A).map abs * (toRealMatrix B).map abs) i k +
         matVecMul.underflowError R nJ := by
-  simpa [Matrix.mul_apply] using matMul_entry_error_le h1 A B i k hfin hn
+  simpa [Matrix.mul_apply] using matMul_entry_error_le A B i k hfin hn
 
 open Matrix in
 omit [ROps R] [TensorRingOps Rs R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R] in
@@ -452,7 +452,7 @@ open scoped Matrix.Norms.Elementwise
 
 open Matrix in
 /-- Elementwise sup-norm form of `matMul_error_le` (prototype `matmul_err_sup`). -/
-theorem matMul_sup_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (B : Tensor R (J × K))
+theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
     (hfin : ∀ (i : Fin nI) (k : Fin nK),
       ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
     (hn : ((nJ + 2 : ℕ) : ℝ) * unitRoundoff R < 1) :
@@ -466,7 +466,7 @@ theorem matMul_sup_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J)) (B
   have hw : 0 ≤ ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ := norm_nonneg _
   refine (Matrix.norm_le_iff (by positivity)).2 fun i k => ?_
   rw [Real.norm_eq_abs, Matrix.sub_apply]
-  refine (matMul_error_le h1 A B i k (hfin i k) hn).trans ?_
+  refine (matMul_error_le A B i k (hfin i k) hn).trans ?_
   gcongr
   exact (Real.le_norm_self _).trans (Matrix.norm_entry_le_entrywise_sup_norm _)
 
@@ -479,7 +479,7 @@ open scoped Matrix.Norms.Frobenius
 open Matrix in
 /-- Frobenius form of `matMul_error_le`: the Euclidean norm of the entries, the matrix analogue of
 `matVecMul_euclidean_error_le`. -/
-theorem matMul_frobenius_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × J))
+theorem matMul_frobenius_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × K))
     (hfin : ∀ (i : Fin nI) (k : Fin nK),
       ROps.isFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) = true)
@@ -493,7 +493,7 @@ theorem matMul_frobenius_error_le (h1 : toReal (1 : R) = 1) (A : Tensor R (I × 
     (matVecMul.underflowError_nonneg R nJ
       (Rounding.natCast_mul_lt_one_of_le LawfulRoundingROps.unitRoundoff_nonneg (by omega) hn))
     (matMul_abs_nonneg A B)
-    fun i k => matMul_error_le h1 A B i k (hfin i k) hn
+    fun i k => matMul_error_le A B i k (hfin i k) hn
 
 end Frobenius
 

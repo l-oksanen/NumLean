@@ -17,8 +17,8 @@ namespace NumLean
 
 theorem unitRoundoff_real : unitRoundoff ℝ = 0 := by
   unfold unitRoundoff
-  change (RCOps.machinePrec (R := ℝ) (K := ℝ)) / 2 = 0
-  have : RCOps.machinePrec (R := ℝ) (K := ℝ) = 0 := rfl
+  change (ROps.machinePrec (R := ℝ)) / 2 = 0
+  have : ROps.machinePrec (R := ℝ) = 0 := rfl
   rw [this]; simp
 
 theorem underflowBound_real : underflowBound ℝ = 0 := by
@@ -30,24 +30,24 @@ theorem underflowBound_real : underflowBound ℝ = 0 := by
 private theorem toReal_real (x : ℝ) : toReal x = x := rfl
 
 noncomputable instance : LawfulRoundingROps ℝ where
-  machinePrec_nonneg := by
-    change 0 ≤ RCOps.machinePrec (R := ℝ) (K := ℝ)
-    exact le_of_eq rfl
-  minSubnormal_nonneg := le_of_eq rfl
-  isFinite_add _ := ⟨rfl, rfl⟩
-  isFinite_sub _ := ⟨rfl, rfl⟩
-  isFinite_mul _ := ⟨rfl, rfl⟩
-  add_error_le _ := by simp [unitRoundoff_real, toReal_real]
-  sub_error_le _ := by simp [unitRoundoff_real, toReal_real]
-  mul_error_le _ := by simp [unitRoundoff_real, underflowBound_real, toReal_real]
-  div_error_le _ _ _ := by simp [unitRoundoff_real, underflowBound_real, toReal_real]
+  isRoundingModel :=
+    { u_nonneg := unitRoundoff_real.ge
+      η_nonneg := underflowBound_real.ge
+      isFinite_add _ := ⟨rfl, rfl⟩
+      isFinite_sub _ := ⟨rfl, rfl⟩
+      isFinite_mul _ := ⟨rfl, rfl⟩
+      add_error_le _ := by simp [unitRoundoff_real, toReal_real]
+      sub_error_le _ := by simp [unitRoundoff_real, toReal_real]
+      mul_error_le _ := by simp [unitRoundoff_real, underflowBound_real, toReal_real]
+      div_error_le _ _ _ := by simp [unitRoundoff_real, underflowBound_real, toReal_real]
+      toReal_zero := rfl
+      zero_add_exact _ := by simp [toReal_real] }
   isFinite_sqrt _ := rfl
   sqrt_error_le _ := by
     simp only [unitRoundoff_real, underflowBound_real, zero_mul, add_zero, toReal_real,
       abs_nonpos_iff]
     exact sub_eq_zero.mpr rfl
-  toReal_zero := rfl
-  zero_add_exact _ := by simp [toReal_real]
+  toReal_one := rfl
   isFinite_neg := rfl
   neg_exact _ := rfl
   isFinite_abs := rfl

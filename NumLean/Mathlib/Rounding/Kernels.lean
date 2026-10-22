@@ -19,7 +19,7 @@ Pure real analysis, against `IsRoundingModel`.
 
 namespace NumLean.Rounding
 
-variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R]
+variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
 theorem abs_sum_map_le_sum_map_abs {β : Type*} (l : List β) (f : β → ℝ) :
@@ -96,12 +96,10 @@ theorem IsRoundingModel.add_mul_mul_error_le (hR : IsRoundingModel toReal IsFini
   show _ ≤ gamma u 3 * (P + |Z|) + _
   nlinarith
 
-variable {α : Type*} [Zero R]
+variable {α : Type*}
 
 /-- **`gemv`/`gemm` entry**: `α * (Σ pₐ qₐ) + β * y`, the sum a left-to-right loop from `0`. -/
 theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
-    (hzero : toReal (0 : R) = 0)
-    (hzero_add : ∀ {a : R}, IsFinite (0 + a) → toReal (0 + a) = toReal a)
     (l : List α) (p q : α → R) (al be y : R)
     (hfin : IsFinite (al * l.foldl (fun acc a => acc + p a * q a) 0 + be * y))
     (hn : ((l.length + 2 : ℕ) : ℝ) * u < 1) :
@@ -116,7 +114,7 @@ theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
   have hη := hR.η_nonneg
   have hn0 : (l.length : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
   obtain ⟨hp, -⟩ := hR.isFinite_add hfin
-  have hd := foldl_zero_add_mul_error_le hR hzero hzero_add l p q (hR.isFinite_mul hp).2 hn0
+  have hd := foldl_zero_add_mul_error_le hR l p q (hR.isFinite_mul hp).2 hn0
   have := affine_error_le_of_approx hR hd hfin
   set S := (l.map fun a => |toReal (p a) * toReal (q a)|).sum with hSdef
   set a := (l.map fun a => toReal (p a) * toReal (q a)).sum with hadef

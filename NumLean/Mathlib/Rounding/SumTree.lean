@@ -107,7 +107,7 @@ theorem All.imp {p q : α → Prop} (h : ∀ a, p a → q a) {t : SumTree α} (h
 /-! ## Floating-point summation -/
 
 
-variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R]
+variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
 /-- If a sum is finite, so is every summand. -/

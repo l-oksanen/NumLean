@@ -90,7 +90,7 @@ theorem unpack_exactRound (a : Float32) : (exactRound a).toModel.unpack =
 /-- `machinePrec = 2⁻²³ = 8388608 * 2⁻⁴⁶`; the kernel evaluates core's slow decimal
 literal `1.1920929e-7`. -/
 theorem unpack_machinePrec :
-    (RCOps.machinePrec (R := Float32) (K := Float32)).toModel.unpack =
+    (ROps.machinePrec (R := Float32)).toModel.unpack =
       .finite .positive 8388608 (-46) (by norm_num) :=
   rfl
 
@@ -100,7 +100,7 @@ theorem unpack_minSubnormal :
   rfl
 
 theorem toReal_machinePrec :
-    toReal (RCOps.machinePrec (R := Float32) (K := Float32)) = 2 ^ (-23 : ℤ) := by
+    toReal (ROps.machinePrec (R := Float32)) = 2 ^ (-23 : ℤ) := by
   rw [toReal_def, unpack_machinePrec]
   simp only [UnpackedFloat.toReal, Sign.toReal, one_mul]
   rw [show ((8388608 : ℕ) : ℝ) = 2 ^ (23 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
@@ -683,19 +683,21 @@ namespace NumLean
 from Lean core's logical model `Float32.Model`; the compiled code calls the C operators, which Lean
 already trusts to match the model. -/
 instance : LawfulRoundingROps Float32 where
-  machinePrec_nonneg := by rw [Float32.toReal_machinePrec]; positivity
-  minSubnormal_nonneg := by rw [Float32.toReal_minSubnormal]; positivity
-  isFinite_add := NumLean.Float32.isFinite_add
-  isFinite_sub := NumLean.Float32.isFinite_sub
-  isFinite_mul := NumLean.Float32.isFinite_mul
-  add_error_le := NumLean.Float32.add_error_le
-  sub_error_le := NumLean.Float32.sub_error_le
-  mul_error_le := NumLean.Float32.mul_error_le
-  div_error_le := NumLean.Float32.div_error_le
+  isRoundingModel :=
+    { u_nonneg := (by rw [Float32.unitRoundoff_eq_two_zpow]; positivity)
+      η_nonneg := (by rw [Float32.underflowBound_eq_two_zpow]; positivity)
+      isFinite_add := NumLean.Float32.isFinite_add
+      isFinite_sub := NumLean.Float32.isFinite_sub
+      isFinite_mul := NumLean.Float32.isFinite_mul
+      add_error_le := NumLean.Float32.add_error_le
+      sub_error_le := NumLean.Float32.sub_error_le
+      mul_error_le := NumLean.Float32.mul_error_le
+      div_error_le := NumLean.Float32.div_error_le
+      toReal_zero := NumLean.Float32.toReal_zero
+      zero_add_exact := NumLean.Float32.zero_add_exact }
   isFinite_sqrt := NumLean.Float32.isFinite_sqrt
   sqrt_error_le := NumLean.Float32.sqrt_error_le
-  toReal_zero := NumLean.Float32.toReal_zero
-  zero_add_exact := NumLean.Float32.zero_add_exact
+  toReal_one := NumLean.Float32.toReal_one
   isFinite_neg := NumLean.Float32.isFinite_neg
   neg_exact := NumLean.Float32.neg_exact
   isFinite_abs := NumLean.Float32.isFinite_abs

@@ -87,7 +87,7 @@ theorem sumLeaves_pairwise (g : α → ℝ) (f : ℕ → α) (lo n : ℕ) :
 /-! ## Error bounds -/
 
 
-variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R]
+variable {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
 /-- **Recursive summation** `((x₀ + x₁) + x₂) + …`: error `γₙ (|x₀| + Σ |xᵢ|)`, `n = xs.length`. -/

@@ -46,7 +46,6 @@ theorem tensorSum_error_le {r : Rank} {n : Nat} {shape : Shape r}
           |toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| := by
   rw [ArrayType.tensorSum_eq, Vector.tensorSum_eq_foldl] at hfin ⊢
   have key := Rounding.foldl_zero_add_error_le LawfulRoundingROps.isRoundingModel
-    LawfulRoundingROps.toReal_zero LawfulRoundingROps.zero_add_exact
     (NumLean.entries ((0 : Shape r)...shape))
     (fun i => xs.toVector[xmap i.1]) hfin (by rwa [FinHTuple.length_entries_zeroRange])
   rw [FinHTuple.length_entries_zeroRange] at key
@@ -76,7 +75,6 @@ theorem tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
   rw [ArrayType.tensorDot_eq, Vector.tensorDot_eq_foldl] at hfin ⊢
   simp only [ROps.star_eq] at hfin ⊢
   have key := Rounding.foldl_zero_add_mul_error_le LawfulRoundingROps.isRoundingModel
-    LawfulRoundingROps.toReal_zero LawfulRoundingROps.zero_add_exact
     (NumLean.entries ((0 : Shape r)...shape))
     (fun i => xs.toVector[xmap i.1]) (fun i => ys.toVector[ymap i.1]) hfin
     (by rwa [FinHTuple.length_entries_zeroRange])
@@ -245,7 +243,6 @@ theorem tensorGemv_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
   rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemv,
     Vector.getElem_tensorGemv_eq_foldl] at hfin ⊢
   have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
-    LawfulRoundingROps.toReal_zero LawfulRoundingROps.zero_add_exact
     (NumLean.entries ((0 : Shape rc)...cols))
     (fun a => A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
       (FinHTupleMap.eval_toScalar_lt_fin _ _))
@@ -303,7 +300,6 @@ theorem tensorGemm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {
   rw [Tensor.getElem_nat_eq_getElem_toVector, ArrayType.toVector_tensorGemm,
     Vector.getElem_tensorGemm_eq_foldl] at hfin ⊢
   have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
-    LawfulRoundingROps.toReal_zero LawfulRoundingROps.zero_add_exact
     (NumLean.entries ((0 : Shape rk)...ks))
     (fun a => A.toVector[(amap (i.prod (FinHTuple.ofEntry a)) : Nat)]'
       (FinHTupleMap.eval_toScalar_lt_fin _ _))

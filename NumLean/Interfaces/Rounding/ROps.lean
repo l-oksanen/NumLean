@@ -20,8 +20,9 @@ error `η` of `*` and `/` (and of `√` and literals) in the underflow range. Th
 the computable constants `machinePrec` and `minSubnormal` of `ROps`, so they are `0` at `ℝ`.
 Finiteness is `ROps.isFinite x = true`.
 
-`LawfulRoundingROps.isRoundingModel` repackages the arithmetic laws as the hypothesis structure
-`Rounding.IsRoundingModel` that the toolkit in `NumLean/Mathlib/Rounding/` is stated against.
+The arithmetic laws are the single field `LawfulRoundingROps.isRoundingModel`, the hypothesis
+structure `Rounding.IsRoundingModel` that the toolkit in `NumLean/Mathlib/Rounding/` is stated
+against; its fields are theorems of `LawfulRoundingROps` under their old names.
 -/
 
 namespace NumLean
@@ -31,7 +32,7 @@ universe u
 /-- The unit roundoff `u` of `R`: half the machine epsilon `machinePrec` (`2⁻⁵³` for `Float`, `0`
 for `ℝ`). One rounded operation has relative error at most `u`. -/
 noncomputable def unitRoundoff (R : Type u) [ROps R] [ToReal R] : ℝ :=
-  toReal (RCOps.machinePrec (R := R) (K := R)) / 2
+  toReal (ROps.machinePrec (R := R)) / 2
 
 /-- The underflow bound `η` of `R`: half the smallest positive subnormal `minSubnormal`. Products,
 quotients, square roots and literals have an absolute error of at most `η` on top of the relative
@@ -70,36 +71,20 @@ values propagate through `+ - *` (`isFinite_add`, …). `neg`, `abs`, `max`, `mi
 (`LawfulROps`) without a diamond. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop where
-  -- constants
-  machinePrec_nonneg : 0 ≤ toReal (RCOps.machinePrec (R := R) (K := R))
-  minSubnormal_nonneg : 0 ≤ toReal (ROps.minSubnormal (R := R))
-  -- finiteness of the operands
-  isFinite_add {a b : R} : ROps.isFinite (a + b) = true →
-    ROps.isFinite a = true ∧ ROps.isFinite b = true
-  isFinite_sub {a b : R} : ROps.isFinite (a - b) = true →
-    ROps.isFinite a = true ∧ ROps.isFinite b = true
-  isFinite_mul {a b : R} : ROps.isFinite (a * b) = true →
-    ROps.isFinite a = true ∧ ROps.isFinite b = true
-  -- basic arithmetic: the fields of `Rounding.IsRoundingModel`
-  add_error_le {a b : R} : ROps.isFinite (a + b) = true →
-    |toReal (a + b) - (toReal a + toReal b)| ≤ unitRoundoff R * |toReal a + toReal b|
-  sub_error_le {a b : R} : ROps.isFinite (a - b) = true →
-    |toReal (a - b) - (toReal a - toReal b)| ≤ unitRoundoff R * |toReal a - toReal b|
-  mul_error_le {a b : R} : ROps.isFinite (a * b) = true →
-    |toReal (a * b) - toReal a * toReal b| ≤
-      unitRoundoff R * |toReal a * toReal b| + underflowBound R
-  div_error_le {a b : R} : ROps.isFinite a = true → ROps.isFinite b = true →
-    ROps.isFinite (a / b) = true →
-    |toReal (a / b) - toReal a / toReal b| ≤
-      unitRoundoff R * |toReal a / toReal b| + underflowBound R
+  /-- The arithmetic laws as the hypothesis structure `Rounding.IsRoundingModel` that the toolkit in
+  `NumLean/Mathlib/Rounding/` is stated against: `u = unitRoundoff R` and `η = underflowBound R`
+  are nonnegative, non-finite values propagate through `+ - *`, the standard model for `+ - * /`,
+  and `0 + a` is exact. Its fields are re-exported below under their names (`add_error_le`, …). -/
+  isRoundingModel : Rounding.IsRoundingModel (toReal : R → ℝ) (fun x => ROps.isFinite x = true)
+    (unitRoundoff R) (underflowBound R)
   -- square root
   isFinite_sqrt {a : R} : ROps.isFinite (ROps.sqrt a) = true → ROps.isFinite a = true
   sqrt_error_le {a : R} : ROps.isFinite (ROps.sqrt a) = true →
     |toReal (ROps.sqrt a) - Real.sqrt (toReal a)| ≤
       unitRoundoff R * Real.sqrt (toReal a) + underflowBound R
   -- exact operations
-  toReal_zero : toReal (0 : R) = 0
-  zero_add_exact {a : R} : ROps.isFinite (0 + a) = true → toReal (0 + a) = toReal a
+  /-- `1` is interpreted as `1`. -/
+  toReal_one : toReal (1 : R) = 1
   isFinite_neg {a : R} : ROps.isFinite (-a) = ROps.isFinite a
   neg_exact {a : R} : ROps.isFinite a = true → toReal (-a) = -toReal a
   isFinite_abs {a : R} : ROps.isFinite (ROps.abs a) = ROps.isFinite a
@@ -146,36 +131,52 @@ namespace LawfulRoundingROps
 
 variable {R : Type u} [ROps R] [ToReal R] [LawfulRoundingROps R]
 
-theorem unitRoundoff_nonneg : 0 ≤ unitRoundoff R := by
-  unfold unitRoundoff
-  have := machinePrec_nonneg (R := R)
-  positivity
+theorem unitRoundoff_nonneg : 0 ≤ unitRoundoff R := isRoundingModel.u_nonneg
 
-theorem underflowBound_nonneg : 0 ≤ underflowBound R := by
-  unfold underflowBound
-  have := minSubnormal_nonneg (R := R)
-  positivity
+theorem underflowBound_nonneg : 0 ≤ underflowBound R := isRoundingModel.η_nonneg
 
 omit [LawfulRoundingROps R] in
 theorem toReal_machinePrec :
-    toReal (RCOps.machinePrec (R := R) (K := R)) = 2 * unitRoundoff R := by
+    toReal (ROps.machinePrec (R := R)) = 2 * unitRoundoff R := by
   unfold unitRoundoff
   ring
 
-/-- The arithmetic laws of `LawfulRoundingROps` as the hypothesis structure of the rounding
-toolkit. -/
-theorem isRoundingModel :
-    Rounding.IsRoundingModel (toReal : R → ℝ) (fun x => ROps.isFinite x = true)
-      (unitRoundoff R) (underflowBound R) where
-  u_nonneg := unitRoundoff_nonneg
-  η_nonneg := underflowBound_nonneg
-  isFinite_add := isFinite_add
-  isFinite_sub := isFinite_sub
-  isFinite_mul := isFinite_mul
-  add_error_le := add_error_le
-  sub_error_le := sub_error_le
-  mul_error_le := mul_error_le
-  div_error_le := div_error_le
+theorem isFinite_add {a b : R} :
+    ROps.isFinite (a + b) = true → ROps.isFinite a = true ∧ ROps.isFinite b = true :=
+  isRoundingModel.isFinite_add
+
+theorem isFinite_sub {a b : R} :
+    ROps.isFinite (a - b) = true → ROps.isFinite a = true ∧ ROps.isFinite b = true :=
+  isRoundingModel.isFinite_sub
+
+theorem isFinite_mul {a b : R} :
+    ROps.isFinite (a * b) = true → ROps.isFinite a = true ∧ ROps.isFinite b = true :=
+  isRoundingModel.isFinite_mul
+
+theorem add_error_le {a b : R} : ROps.isFinite (a + b) = true →
+    |toReal (a + b) - (toReal a + toReal b)| ≤ unitRoundoff R * |toReal a + toReal b| :=
+  isRoundingModel.add_error_le
+
+theorem sub_error_le {a b : R} : ROps.isFinite (a - b) = true →
+    |toReal (a - b) - (toReal a - toReal b)| ≤ unitRoundoff R * |toReal a - toReal b| :=
+  isRoundingModel.sub_error_le
+
+theorem mul_error_le {a b : R} : ROps.isFinite (a * b) = true →
+    |toReal (a * b) - toReal a * toReal b| ≤
+      unitRoundoff R * |toReal a * toReal b| + underflowBound R :=
+  isRoundingModel.mul_error_le
+
+theorem div_error_le {a b : R} : ROps.isFinite a = true → ROps.isFinite b = true →
+    ROps.isFinite (a / b) = true →
+    |toReal (a / b) - toReal a / toReal b| ≤
+      unitRoundoff R * |toReal a / toReal b| + underflowBound R :=
+  isRoundingModel.div_error_le
+
+theorem toReal_zero : toReal (0 : R) = 0 := isRoundingModel.toReal_zero
+
+theorem zero_add_exact {a : R} :
+    ROps.isFinite (0 + a) = true → toReal (0 + a) = toReal a :=
+  isRoundingModel.zero_add_exact
 
 theorem toReal_add_eq_mul_one_add {a b : R} (h : ROps.isFinite (a + b) = true) :
     ∃ δ, |δ| ≤ unitRoundoff R ∧ toReal (a + b) = (toReal a + toReal b) * (1 + δ) :=

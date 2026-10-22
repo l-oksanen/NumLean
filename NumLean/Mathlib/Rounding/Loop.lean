@@ -8,7 +8,7 @@ public import NumLean.Mathlib.Rounding.Approx
 
 The accumulation loop `let mut acc := 0; for a in l do acc := acc + h a` of the reference kernel
 bodies is `l.foldl (fun acc a => acc + h a) 0`. Its first addition `0 + h a₀` is exact (the
-hypothesis `hzero_add`, the rounding-model law `0 + a`), so the loop is a summation tree of depth
+field `zero_add_exact` of the rounding model, `0 + a`), so the loop is a summation tree of depth
 `l.length - 1` and the bounds of `Approx` and `SumOrders` apply. This is a port of the prototype
 `LeanRounding/BLAS.lean` (`loopSum_err`, `sum_err`, `dot_err`) and `Complex.lean` (`loop_two_err`)
 from `Fin n` to an arbitrary list `l`.
@@ -44,7 +44,6 @@ theorem sum_map_affine {α : Type*} (l : List α) (c K : ℝ) (f : α → ℝ) :
 variable {α : Type*} {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   {toReal : R → ℝ} {IsFinite : R → Prop} {u η : ℝ}
 
-omit [Zero R] in
 /-- A finite loop result has a finite initial value and finite terms (non-finite values propagate
 through `+`). -/
 theorem IsRoundingModel.isFinite_of_isFinite_foldl_add (hR : IsRoundingModel toReal IsFinite u η)
@@ -65,8 +64,6 @@ theorem IsRoundingModel.isFinite_of_isFinite_foldl_add (hR : IsRoundingModel toR
 within `ε a`, the loop `acc := 0; acc := acc + h a` approximates `Σ g a` within
 `γ_{N-1} Σ (|g a| + ε a) + Σ ε a` (the first addition `0 + h a₀` is exact). -/
 theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite u η)
-    (hzero : toReal (0 : R) = 0)
-    (hzero_add : ∀ {a : R}, IsFinite (0 + a) → toReal (0 + a) = toReal a)
     (l : List α) (h : α → R) (g ε : α → ℝ)
     (hleaf : ∀ a ∈ l, IsFinite (h a) → |toReal (h a) - g a| ≤ ε a)
     (hfin : IsFinite (l.foldl (fun acc a => acc + h a) 0))
@@ -74,7 +71,7 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
     |toReal (l.foldl (fun acc a => acc + h a) 0) - (l.map g).sum|
       ≤ gamma u (l.length - 1) * (l.map fun a => |g a| + ε a).sum + (l.map ε).sum := by
   cases l with
-  | nil => simp [hzero]
+  | nil => simp [hR.toReal_zero]
   | cons a₀ as =>
     simp only [List.length_cons, Nat.add_sub_cancel] at hn ⊢
     let F : Option α → R := fun o => o.elim (0 + h a₀) h
@@ -95,7 +92,7 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
       refine SumTree.All_sequential (t := .leaf none) ?_ ?_
       · intro hf
         show |toReal (0 + h a₀) - g a₀| ≤ ε a₀
-        rw [hzero_add hf]
+        rw [hR.zero_add_exact hf]
         exact hleaf a₀ (List.mem_cons_self ..) (hR.isFinite_add hf).2
       · intro o ho
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ho
@@ -113,22 +110,18 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
 
 /-- **Loop summation of exact terms.** `|fl(Σ h a) - Σ h a| ≤ γ_{N-1} Σ |h a|`. -/
 theorem foldl_zero_add_error_le (hR : IsRoundingModel toReal IsFinite u η)
-    (hzero : toReal (0 : R) = 0)
-    (hzero_add : ∀ {a : R}, IsFinite (0 + a) → toReal (0 + a) = toReal a)
     (l : List α) (h : α → R)
     (hfin : IsFinite (l.foldl (fun acc a => acc + h a) 0))
     (hn : ((l.length - 1 : ℕ) : ℝ) * u < 1) :
     |toReal (l.foldl (fun acc a => acc + h a) 0) - (l.map fun a => toReal (h a)).sum|
       ≤ gamma u (l.length - 1) * (l.map fun a => |toReal (h a)|).sum := by
-  have := foldl_zero_add_error_le_of_approx hR hzero hzero_add l h (fun a => toReal (h a))
+  have := foldl_zero_add_error_le_of_approx hR l h (fun a => toReal (h a))
     (fun _ => 0) (fun a _ _ => by simp) hfin hn
   simpa using this
 
 /-- **Loop dot product.** For the terms `p a * q a`, `(N : ℝ) * u < 1`:
 `|fl(Σ pₐ qₐ) - Σ pₐ qₐ| ≤ γ_N Σ |pₐ qₐ| + (1 + γ_{N-1}) N η`. -/
 theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
-    (hzero : toReal (0 : R) = 0)
-    (hzero_add : ∀ {a : R}, IsFinite (0 + a) → toReal (0 + a) = toReal a)
     (l : List α) (p q : α → R)
     (hfin : IsFinite (l.foldl (fun acc a => acc + p a * q a) 0))
     (hn : (l.length : ℝ) * u < 1) :
@@ -139,7 +132,7 @@ theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
   have hn' : ((l.length - 1 : ℕ) : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
-  have := foldl_zero_add_error_le_of_approx hR hzero hzero_add l (fun a => p a * q a)
+  have := foldl_zero_add_error_le_of_approx hR l (fun a => p a * q a)
     (fun a => toReal (p a) * toReal (q a))
     (fun a => u * |toReal (p a) * toReal (q a)| + η) (fun a _ hf => hR.mul_error_le hf) hfin hn'
   set Y := (l.map fun a => |toReal (p a) * toReal (q a)|).sum with hYdef
@@ -168,8 +161,6 @@ theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
 `γ₂ Pₐ + K` of `gₐ`, `|gₐ| ≤ Pₐ`, then with `(N + 2) u < 1` the loop is within
 `γ_{N+1} Σ P + (1 + γ_{N-1}) N K` of `Σ g`. -/
 theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFinite u η)
-    (hzero : toReal (0 : R) = 0)
-    (hzero_add : ∀ {a : R}, IsFinite (0 + a) → toReal (0 + a) = toReal a)
     (l : List α) (h : α → R) (g P : α → ℝ) (K : ℝ) (_hK : 0 ≤ K)
     (hg : ∀ a ∈ l, |g a| ≤ P a)
     (hleaf : ∀ a ∈ l, IsFinite (h a) → |toReal (h a) - g a| ≤ gamma u 2 * P a + K)
@@ -182,7 +173,7 @@ theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFini
   have hu2 : ((2 : ℕ) : ℝ) * u < 1 := natCast_mul_lt_one_of_le hu (by omega) hn
   have hγ := gamma_nonneg hu hn1
   have hγ2 := gamma_nonneg hu hu2
-  have := foldl_zero_add_error_le_of_approx hR hzero hzero_add l h g
+  have := foldl_zero_add_error_le_of_approx hR l h g
     (fun a => gamma u 2 * P a + K) hleaf hfin hn1
   set S := (l.map P).sum with hS
   have hp : ∀ a ∈ l, 0 ≤ P a := fun a ha => le_trans (abs_nonneg _) (hg a ha)

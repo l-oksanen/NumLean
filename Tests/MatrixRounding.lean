@@ -69,7 +69,7 @@ theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : 
           ((toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|) i +
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
-  have := matVecMul_error_le Float.toReal_one A x i hfin
+  have := matVecMul_error_le A x i hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
@@ -84,7 +84,7 @@ theorem Float.matVecMul_sup_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
           ‖(toRealMatrix A).map abs *ᵥ fun j => |toRealVec x j|‖ +
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
-  have := matVecMul_sup_error_le Float.toReal_one A x hfin
+  have := matVecMul_sup_error_le A x hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
@@ -101,7 +101,7 @@ theorem Float.matVecMul_euclidean_err {m n : Nat} (A : Float^[m, n]) (x : Float^
             EuclideanSpace ℝ (Fin m))‖ +
         Real.sqrt m * (((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
-  have := matVecMul_euclidean_error_le Float.toReal_one A x hfin
+  have := matVecMul_euclidean_error_le A x hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
@@ -119,7 +119,7 @@ theorem Float.matMul_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p]) (i 
           ((toRealMatrix A).map abs * (toRealMatrix B).map abs) i k +
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
-  have := matMul_error_le Float.toReal_one A B i k hfin
+  have := matMul_error_le A B i k hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
@@ -139,7 +139,7 @@ theorem Float.matMul_sup_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
           ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ +
         (((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
-  have := matMul_sup_error_le Float.toReal_one A B hfin
+  have := matMul_sup_error_le A B hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
@@ -161,7 +161,7 @@ theorem Float.matMul_frobenius_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[
           ‖(toRealMatrix A).map abs * (toRealMatrix B).map abs‖ +
         Real.sqrt (m * p) * (((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) := by
-  have := matMul_frobenius_error_le Float.toReal_one A B hfin
+  have := matMul_frobenius_error_le A B hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
@@ -201,7 +201,7 @@ theorem Float.matVecMul_backward {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
         (∀ i, |e i| ≤ ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ)) ∧
         toRealVec (A *ᵥ x) = (toRealMatrix A + ΔA) *ᵥ toRealVec x + e := by
-  have := NumLean.Tensor.matVecMul_backward Float.toReal_one A x hfin
+  have := NumLean.Tensor.matVecMul_backward A x hfin
     (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [matVecMul.underflowError, Float.unitRoundoff_eq_two_zpow,
     Float.underflowBound_eq_two_zpow] at this
