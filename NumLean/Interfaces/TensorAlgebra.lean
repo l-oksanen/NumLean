@@ -608,6 +608,16 @@ theorem tensorDot_id [LawfulRingOps K] {n : Nat}
     (tensorDot_eq_sum (Ks:=Ks) (K:=K) (r:=.leaf) (xs := xs) (xmap := Layout.id h(n))
       (ys := ys) (ymap := Layout.id h(n)))
 
+/-- **Exact `tensorDot` at the identity layouts**: the sesquilinear dot product of two vectors
+`Tensor K (Fin n)` is `∑ k, star xs[k] * ys[k]`. -/
+theorem tensorDot_id_eq_sum [LawfulRingOps K] {n : Nat}
+    (xs ys : Tensor K (Fin n)) :
+    TensorRingOps.tensorDot (Ks:=Ks) (K:=K) (r:=.leaf) xs (Layout.id h(n)) ys (Layout.id h(n))
+    =
+    ∑ k : Fin n, star xs[k] * ys[k] := by
+  rw [tensorDot_eq_sum' (Ks:=Ks) (K:=K) (r:=.leaf) xs (Layout.id h(n)) ys (Layout.id h(n))]
+  exact Tensor.sum_id_atLayout xs ys fun a b => star a * b
+
 omit [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 private theorem tensor_getElem_congr {n i j : Nat} (v : Tensor K (Fin n))
     (hi : i < n) (hj : j < n) (hij : i = j) : v[i]'hi = v[j]'hj := by

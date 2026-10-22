@@ -183,4 +183,31 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
       γ (N + 2) * (|toReal alpha| * ∑ k : Fin N, |p (fromFin k)| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha|
 
+namespace LawfulRoundingTensorRingOps
+
+variable {Ks : Type} {R : Type} [ROps R] [ToReal R] [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
+  [TensorRingOps Ks R] [LawfulRoundingTensorRingOps Ks R]
+
+/-- `tensorDot_error_le` at the identity layouts of two vectors `Tensor R (Fin N)`, with sums over
+`Fin N` of the entries:
+`|fl(Σ xₖ yₖ) - Σ xₖ yₖ| ≤ γ N Σ |xₖ yₖ| + loopUnderflow u η N`. -/
+theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor R (Fin N)) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u
+    let s := TensorRingOps.tensorDot (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
+    let p := fun k : Fin N => toReal xs[k] * toReal ys[k]
+    ROps.IsFinite s → Rounding.GammaValid u N →
+    |toReal s - ∑ k : Fin N, p k| ≤ γ N * ∑ k : Fin N, |p k| + Rounding.loopUnderflow u η N := by
+  intro u η γ s p hfin hn
+  have hnum : (h(N) : Shape _).numel = N := by simp
+  have hd := tensorDot_error_le (Ks := Ks) (R := R) xs (Layout.id h(N)) ys (Layout.id h(N))
+    hfin (by rwa [hnum])
+  simp only at hd
+  rw [Tensor.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
+    Tensor.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
+  exact hd
+
+end LawfulRoundingTensorRingOps
+
 end NumLean

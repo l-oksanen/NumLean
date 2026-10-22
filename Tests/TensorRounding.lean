@@ -86,21 +86,6 @@ theorem Float.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
     xs xmap ys ymap hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
   rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
-/-- At `ℝ` the `tensorDot` error is `0`: `u = η = 0`, so the bound is `0`. -/
-theorem real_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
-    (xs : Tensor ℝ (Fin n)) (xmap : Layout shape h(n))
-    (ys : Tensor ℝ (Fin m)) (ymap : Layout shape h(m)) :
-    toReal (TensorRingOps.tensorDot (Ks := Array ℝ) (K := ℝ) xs xmap ys ymap) =
-      ∑ j : Fin shape.numel,
-        let j := fromFin (I := FinHTuple shape) j
-        toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-          toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) := by
-  have h := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Array ℝ) (R := ℝ)
-    xs xmap ys ymap rfl (by rw [unitRoundoff_real]; simp [Rounding.GammaValid])
-  rw [unitRoundoff_real, underflowBound_real] at h
-  simp only [Rounding.loopUnderflow, Rounding.gamma_zero_left, zero_mul, mul_zero, add_zero] at h
-  exact sub_eq_zero.mp (abs_nonpos_iff.mp h)
-
 /-- `tensorDot` on `Buffer Complex64` (the native kernel) with the constants filled in
 (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`): the sesquilinear dot product `∑ conj xᵢ yᵢ` errs by at most
 `√2 γ_{N+1} ∑ ‖xᵢ‖‖yᵢ‖ + √2 (1 + γ_{N-1}) N (2 (1 + u) η)` in norm. -/
@@ -128,24 +113,28 @@ theorem Complex64.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
   simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.atLayout_def] at this
   rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
-/-- At `ℂ` the `tensorDot` error is `0`: `u = η = 0`, so the bound is `0`. The statement is about
-`ArrayType.tensorDot`, the body of the `TensorRingOps (Array ℂ) ℂ` kernel. -/
-theorem complex_tensorDot_exact {r : Rank} {m n : Nat} {shape : Shape r}
-    (xs : Tensor ℂ (Fin n)) (xmap : Layout shape h(n))
-    (ys : Tensor ℂ (Fin m)) (ymap : Layout shape h(m)) :
-    RCOps.toComplex (ArrayType.tensorDot xs xmap ys ymap) =
-      ∑ j : Fin shape.numel,
-        let j := fromFin (I := FinHTuple shape) j
-        (starRingEnd ℂ) (RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) *
-          RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) := by
-  have h := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Array ℂ) (K := ℂ)
-    xs xmap ys ymap ⟨rfl, rfl⟩ (by rw [unitRoundoff_real]; simp [Rounding.GammaValid])
-  simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.atLayout_def] at h
-  rw [unitRoundoff_real, underflowBound_real] at h
-  have h0 : ∀ k, Rounding.gamma (0 : ℝ) k = 0 := fun k => by simp [Rounding.gamma]
-  rw [h0, h0] at h
-  simp only [zero_mul, mul_zero, add_zero] at h
-  exact sub_eq_zero.mp (norm_le_zero_iff.mp h)
+/-- At `ℝ` the `tensorDot` at the identity layouts is the exact sum `∑ k, star xs[k] * ys[k]`
+(`tensorDot_id_eq_sum`; the error bounds have `u = η = 0`). -/
+example {n : Nat} (xs ys : Tensor ℝ (Fin n)) :
+    TensorRingOps.tensorDot (Ks := Array ℝ) (K := ℝ) xs (Layout.id h(n)) ys (Layout.id h(n)) =
+      ∑ k : Fin n, star xs[k] * ys[k] :=
+  TensorRingOps.tensorDot_id_eq_sum xs ys
+
+/-- `tensorDot` at the identity layouts of `Float` vectors with the constants filled in
+(`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`): the sums are over `Fin n`. -/
+example {n : Nat} (xs ys : Tensor Float (Fin n))
+    (hfin : ROps.IsFinite (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float)
+      xs (Layout.id h(n)) ys (Layout.id h(n))))
+    (hn : (n : ℝ) * 2 ^ (-53 : ℤ) < 1) :
+    |toReal (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float)
+          xs (Layout.id h(n)) ys (Layout.id h(n))) -
+        ∑ k : Fin n, toReal xs[k] * toReal ys[k]| ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) n * ∑ k : Fin n, |toReal xs[k] * toReal ys[k]| +
+        (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ) := by
+  have := LawfulRoundingTensorRingOps.tensorDot_id_error_le (Ks := Buffer Float) (R := Float)
+    xs ys hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
+  simp only [Rounding.loopUnderflow] at this
+  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
 
 /-- The `rnorm` of a `Float` tensor with the constants filled in (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`):
 `rnorm x = sqrt (re ⟪x, x⟫)` errs by at most `(2 γ_N + u (1 + 2 γ_N)) ‖x‖ + (1 + u) √(2 (1 + γ_{N-1}) N η) + η`,

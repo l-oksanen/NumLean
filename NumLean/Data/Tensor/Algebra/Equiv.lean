@@ -295,6 +295,13 @@ theorem getElem_flat_of_layout_eq {r : Rank} {shape : Shape r} (x : Tensor R I)
   apply getElem_nat_congr
   simpa [toFin_fromFin] using hk
 
+/-- The flat entry `j` of a vector of scalars, `j : Fin (nI * 1)`, is the entry `fromFin j`. -/
+theorem getElem_flat_cast (x : Tensor R I) (j : Fin nI) :
+    x.flat[Fin.cast (Nat.mul_one nI).symm j] = x[fromFin (I := I) j] := by
+  rw [getElem_eq_getElem_flat_scalar x, getElem_fin_eq_getElem_nat]
+  apply getElem_nat_congr
+  simp [toFin_fromFin]
+
 /-- The flat view of a vector at the vector layout of `matVecMul` (the identity on `h(nJ)`, cast
 to `h(nJ * 1)`) is the entry `fromFin j`. -/
 theorem getElem_flat_layout_id_cast (x : Tensor R J) (j : Fin nJ) :

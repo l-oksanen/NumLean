@@ -30,12 +30,6 @@ open Tensor TensorRingOps IndexType
 
 universe u v
 
-theorem getElem_layout_eq_fin {R Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {r : Rank}
-    {shape : Shape r} {N : Nat} (xs : Tensor R (Fin N)) (xmap : Layout shape h(N))
-    (j : FinHTuple shape) (k : Fin N) (hk : (xmap j : Nat) = k.val) :
-    (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) = xs[k] :=
-  (getElem_nat_congr xs hk _ k.isLt).trans (getElem_fin_eq_getElem_nat xs k).symm
-
 section Real
 
 variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
@@ -60,26 +54,13 @@ theorem rnorm_error_le (x : Tensor X I)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hdfin := LawfulRoundingROps.isFinite_sqrt hfin
   have hsq := LawfulRoundingROps.sqrt_error_le hfin
-  have hd := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Ks) (R := R)
-    (x.flat : Tensor R (Fin (nI * nX))) (Layout.id h(nI * nX)) (x.flat : Tensor R (Fin (nI * nX)))
-    (Layout.id h(nI * nX)) hdfin (by simpa using hn)
+  have hd := LawfulRoundingTensorRingOps.tensorDot_id_error_le (Ks := Ks) (R := R)
+    (x.flat : Tensor R (Fin (nI * nX))) x.flat hdfin hn
+  simp only [← sq, abs_pow, sq_abs] at hd
   set s₀ := ∑ k : Fin (nI * nX), toReal ((x.flat : Tensor R (Fin (nI * nX)))[k]) ^ 2 with hs₀
   have hd' : |toReal (x.dot x) - s₀| ≤
       Rounding.gamma (unitRoundoff R) (nI * nX) * s₀ +
-        Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) (nI * nX) := by
-    convert hd using 3
-    · rfl
-    · exact (Finset.sum_congr rfl fun j _ => by
-        have hj := getElem_layout_eq_fin (x.flat : Tensor R (Fin (nI * nX))) (Layout.id h(nI * nX))
-          (fromFin j) (show Fin (nI * nX) from j) (layout_id_fromFin (nI * nX) j)
-        rw [sq]
-        exact congrArg₂ (· * ·) (congrArg toReal hj) (congrArg toReal hj)).symm
-    · rfl
-    · exact (Finset.sum_congr rfl fun j _ => by
-        have hj := getElem_layout_eq_fin (x.flat : Tensor R (Fin (nI * nX))) (Layout.id h(nI * nX))
-          (fromFin j) (show Fin (nI * nX) from j) (layout_id_fromFin (nI * nX) j)
-        exact (congrArg (fun t => |toReal t * toReal t|) hj).trans (by rw [abs_mul_self, sq])).symm
-    · rfl
+        Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) (nI * nX) := hd
   have hn0 : Rounding.GammaValid (unitRoundoff R) (nI * nX - 1) :=
     Rounding.GammaValid.mono hu (Nat.sub_le _ _) hn
   have hs₀' : 0 ≤ s₀ := Finset.sum_nonneg fun _ _ => sq_nonneg _
@@ -127,32 +108,18 @@ theorem rnorm_error_le_complex (x : Tensor X I)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hdfin := LawfulRoundingROps.isFinite_sqrt hfin
   have hsq := LawfulRoundingROps.sqrt_error_le hfin
-  have hd := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Ks) (K := K)
-    (x.flat : Tensor K (Fin (nI * nX))) (Layout.id h(nI * nX)) (x.flat : Tensor K (Fin (nI * nX)))
-    (Layout.id h(nI * nX)) ⟨hdfin, hfin_im⟩ (by simpa using hn)
+  have hd := LawfulRoundingComplexTensorRingOps.tensorDot_id_error_le (Ks := Ks) (K := K)
+    (x.flat : Tensor K (Fin (nI * nX))) x.flat ⟨hdfin, hfin_im⟩ (by simpa using hn)
   set s₀ := ∑ k : Fin (nI * nX), ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2
     with hs₀
   have hd' : ‖RCOps.toComplex (x.dot x) - (s₀ : ℂ)‖ ≤
       Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (nI * nX + 1) * s₀ +
         cdotAbsErr R (nI * nX) := by
-    convert hd using 3
-    · rfl
-    · rw [hs₀, Complex.ofReal_sum]
-      exact Finset.sum_congr rfl fun j _ => by
-        have hj := getElem_layout_eq_fin (x.flat : Tensor K (Fin (nI * nX))) (Layout.id h(nI * nX))
-          (fromFin j) (show Fin (nI * nX) from j) (layout_id_fromFin (nI * nX) j)
-        have hz := congrArg RCOps.toComplex hj
-        refine Eq.trans ?_ (congrArg₂ (fun a b => (starRingEnd ℂ) a * b) hz.symm hz.symm)
-        rw [Complex.conj_mul']
-        push_cast
-        rfl
-    · rfl
-    · exact (Finset.sum_congr rfl fun j _ => by
-        have hj := getElem_layout_eq_fin (x.flat : Tensor K (Fin (nI * nX))) (Layout.id h(nI * nX))
-          (fromFin j) (show Fin (nI * nX) from j) (layout_id_fromFin (nI * nX) j)
-        have hz := congrArg (fun t => ‖RCOps.toComplex t‖) hj
-        exact (congrArg₂ (· * ·) hz hz).trans (sq _).symm).symm
-    · rfl
+    have hconj : ∀ z : ℂ, (starRingEnd ℂ) z * z = ((‖z‖ ^ 2 : ℝ) : ℂ) := fun z => by
+      rw [Complex.conj_mul']; push_cast; rfl
+    simp only [hconj, ← sq] at hd
+    rw [← Complex.ofReal_sum] at hd
+    exact hd
   have hre' : |toReal (RCOps.re (x.dot x)) - s₀| ≤
       Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (nI * nX + 1) * s₀ +
         cdotAbsErr R (nI * nX) := by

@@ -61,29 +61,16 @@ theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
       Rounding.gamma (unitRoundoff R) nI *
           ∑ j : Fin nI, |toReal (x[fromFin (I := I) j]) * toReal (y[fromFin (I := I) j])| +
         Rounding.loopUnderflow (unitRoundoff R) (underflowBound R) nI := by
-  have hd := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Rs) (R := R)
-    (x.flat : Tensor R (Fin (nI * 1))) (Layout.id h(nI * 1)) (y.flat : Tensor R (Fin (nI * 1)))
-    (Layout.id h(nI * 1)) hfin (by simpa using hn)
-  have hnum : (h(nI * 1) : Shape _).numel = nI := by simp
-  have hs : ∀ f : R → R → ℝ, ∑ j : Fin (h(nI * 1) : Shape _).numel,
-      (let j := fromFin (I := FinHTuple h(nI * 1)) j
-       f (x.flat[((Layout.id h(nI * 1)) j.val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))
-         (y.flat[((Layout.id h(nI * 1)) j.val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) =
-      ∑ j : Fin nI, f (x[fromFin (I := I) j]) (y[fromFin (I := I) j]) := fun f =>
-    Fintype.sum_equiv (finCongr hnum) _ _ fun j => by
-      have key := fun z : Tensor R I => getElem_flat_of_layout_eq z (Layout.id h(nI * 1))
-        (fromFin j) (Fin.cast hnum j) (layout_id_fromFin (nI * 1) j)
-      simp only [key]
-      rfl
-  have e1 := hs fun a b => toReal a * toReal b
-  have e2 := hs fun a b => |toReal a * toReal b|
-  simp only at e1 e2
-  refine le_of_eq_of_le ?_ (hd.trans_eq ?_)
-  · exact congrArg (fun t => |toReal (x.dot y) - t|) e1.symm
-  · refine (congrArg (fun t => Rounding.gamma (unitRoundoff R) (h(nI * 1) : Shape _).numel * t +
-      Rounding.loopUnderflow (unitRoundoff R) (underflowBound R)
-        (h(nI * 1) : Shape _).numel) e2).trans ?_
-    rw [hnum]
+  have hd := LawfulRoundingTensorRingOps.tensorDot_id_error_le (Ks := Rs) (R := R)
+    (x.flat : Tensor R (Fin (nI * 1))) y.flat hfin (by simpa using hn)
+  have hs : ∀ F : R → R → ℝ, ∑ k : Fin (nI * 1), F x.flat[k] y.flat[k] =
+      ∑ j : Fin nI, F x[fromFin (I := I) j] y[fromFin (I := I) j] := fun F =>
+    Fintype.sum_equiv (finCongr (Nat.mul_one nI)) _ _ fun k =>
+      congrArg₂ F (getElem_flat_cast x (finCongr (Nat.mul_one nI) k))
+        (getElem_flat_cast y (finCongr (Nat.mul_one nI) k))
+  rw [hs fun a b => toReal a * toReal b, hs fun a b => |toReal a * toReal b|] at hd
+  refine le_of_eq_of_le rfl (hd.trans_eq ?_)
+  simp only [Nat.mul_one]
 
 omit [LawfulRoundingROps R] in
 /-- Dot product against Mathlib's `dotProduct` (prototype `dot_err`):
