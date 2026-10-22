@@ -695,6 +695,41 @@ scalar components, `Tensor.rnorm_error_le` (real storage scalar, `LawfulRounding
 - Interpolation: the clamped cell index and the exact fractional part give the 1-D linear
   interpolation bound (continuity across nodes: a cell flip near a node costs only `L·|ŝ - s|`).
 
+### Phase 5 conventions (planner, 2026-10-22)
+
+1. **Matrix forms.** `toRealVec`/`toRealMatrix` (the entrywise `toReal` images, equal to
+   `finvecEquiv`/`matrixEquiv` of the `toReal` tensor at `Array ℝ`) live in
+   `Data/Tensor/Algebra/MatrixRounding.lean`. The constants `γ(N+2)` and `matVecMul.underflowError`
+   come from gemv/gemm with `α = 1`, `β = 0`. The theorems take the hypothesis `h1 : toReal (1 : R) = 1`
+   (`Float.toReal_one`, `Float32.toReal_one` are public). Names: `matVecMul_error_le`,
+   `matVecMul_sup_error_le`, `matVecMul_euclidean_error_le`, `matMul_error_le`,
+   `matMul_sup_error_le` (Mathlib elementwise norm), `matMul_frobenius_error_le`, `dot_error_le`,
+   `dot_backward`, `matVecMul_backward`.
+2. **logsumexp/softmax.** NumLean has no such operations, so they are documented example algorithms
+   in `NumLean/Rounding/LogSumExp.lean` (namespace `NumLean.Rounding`) on `R^[n+1]`, summed by a
+   `Fin.foldl` loop from `0`. The new max reduction is `Tensor.maxEntry` in
+   `NumLean/Data/Tensor/MaxEntry.lean`. Names: `sumExp`, `logSumExpNaive`, `softmaxNaive`,
+   `sumExpSub`, `logSumExp`, `softmax`. Constants: `LogSumExpNaive.sumRelError`,
+   `LogSumExpNaive.sumAbsError`, `LogSumExp.termErrorOfHugeSpread`, `sumRelErrorOfHugeSpread`,
+   `shiftPerturbation`, `termError`, `sumRelError`. Bounds: `*_error_le` (spread `A`) and
+   `*_error_le_of_huge_spread` (uniform `ε`). Prototype map: `lse`→`logSumExpNaive`,
+   `softmax`→`softmaxNaive`, `thetaExp`/`dExp`→`LogSumExpNaive.sumRelError`/`sumAbsError`,
+   `lseShift`→`logSumExp`, `softmaxShift`→`softmax`, `vmax`→`Tensor.maxEntry`,
+   `epsShift`→`termErrorOfHugeSpread`, `thetaShift`→`sumRelErrorOfHugeSpread`,
+   `rhoShift`→`shiftPerturbation`, `epsRelShift`→`termError`, `thetaShiftRel`→`sumRelError`,
+   `*_err_rel`→`*_error_le`, `*_err`→`*_error_le_of_huge_spread`, `matvec_err`→`matVecMul_error_le`
+   and so on.
+3. **Interpolation.** Toolkit `Rounding.realCellIndex`, `Rounding.nextNode` and
+   `Rounding.realLinearInterp` in `Mathlib/Rounding/LinearInterp.lean`; example algorithm
+   `Rounding.linearInterp` in `NumLean/Rounding/LinearInterp.lean`. Nodes are `f : R^[n+1]` at unit
+   spacing and the coordinate is `s ∈ [0, n]`. The algorithm computes `k = cellIndex s n` and
+   `t = s - floor s` (exact), then returns `f[k] + t * (f[nextNode k] - f[k])`. Bounds:
+   `γ 3 (M + L) + (1 + u) η`, plus `L |s - σ|` for a perturbed coordinate.
+4. **Float examples** go in `Tests/MatrixRounding.lean`, `Tests/LogSumExp.lean` and
+   `Tests/LinearInterp.lean`, named `Float.<theorem>_err`, with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`
+   (`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`).
+   `[ElementaryFnAccuracy Float]` is an instance argument.
+
 Exit criterion: builds, no `sorry`/axioms; each result has a `Float` example with constants.
 
 ## Phase 6: Documentation, audit, downstream notes

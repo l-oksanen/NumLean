@@ -39,6 +39,7 @@ public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
 public import Tests.Lookup
 public import Tests.MachinePrec
+public import Tests.MatrixRounding
 public import Tests.RankZeroKernels
 public import Tests.RankZeroTensor
 public import Tests.RealFunctions

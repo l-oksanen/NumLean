@@ -641,10 +641,10 @@ theorem floorInt_exact {x : Float} (_hx : ROps.isFinite x = true) :
 private theorem unpack_one : (1 : Float).toModel.unpack =
     .finite .positive 4503599627370496 (-52) (by norm_num) := rfl
 
-private theorem isFinite_one : ROps.isFinite (1 : Float) = true := by
+theorem isFinite_one : ROps.isFinite (1 : Float) = true := by
   rw [isFinite_eq, unpack_one]; rfl
 
-private theorem toReal_one : toReal (1 : Float) = 1 := by
+theorem toReal_one : toReal (1 : Float) = 1 := by
   rw [toReal_def, unpack_one]
   simp only [UnpackedFloat.toReal, Sign.toReal, one_mul]
   rw [show ((4503599627370496 : ℕ) : ℝ) = 2 ^ (52 : ℤ) by norm_num, ← zpow_add₀ (by norm_num)]
