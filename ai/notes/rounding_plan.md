@@ -812,3 +812,15 @@ Exit criterion: builds, no `sorry`/axioms; each result has a `Float` example wit
 - Upstream candidates: core lemmas that `Float.Model` ops round correctly (the `IEEE/` proofs),
   a provable `Float.floor`.
 - Retire the prototype: LeanRounding README points to NumLean.
+
+Audit result (Phase 6, s3). `Tests/Audit.lean` (`#audit_numlean_...`) checks every safe constant
+defined in a `NumLean`/`NumLean.*` module for dependencies outside `propext`, `Classical.choice`,
+`Quot.sound`: no unproved-goal marker, no native-code decision postulate, no declared postulate. It has
+a lower bound on the number of constants and a guard list that now includes the Phase 3–5 results
+(`isRoundingModel`, the `Float`/`Complex64` rounding instances, `toReal_floorToIntegral`,
+`tensorGemv_error_le`, `rnorm_error_le`, `matVecMul_error_le`, `dot_backward`,
+`logSumExp_error_le_of_huge_spread`, `linearInterp_error_le`). It passed in `lake build Tests`. A
+text grep over `NumLean/`, `Tests/`, `Benchmarks/` and the root `.lean` files for the unproved-goal
+markers, the native-code decision tactic, postulate declarations and the unlimited-heartbeats option
+found only commented-out code (9 lines in `NumLean/`, all `--` comments), nothing live. `Tests/` and
+`Benchmarks/` are covered by the grep only: the audit sees library modules only.
