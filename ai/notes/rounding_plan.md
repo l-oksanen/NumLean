@@ -767,7 +767,27 @@ Left for Phase 6: the README mention of the derived results (matrix, logsumexp/s
 
 Exit criterion: builds, no `sorry`/axioms; each result has a `Float` example with constants.
 
-## Phase 6: Documentation, audit, downstream notes
+## Phase 6: Documentation, audit, downstream notes [done]
+
+**Status (done).** Deliverables and where they are:
+- `NumLean/Interfaces/README.md`, section `## Finite-precision guarantees` (after `## Storage`): what is
+  stated, rule 1, the three tiers, `### What is covered` (the catalogue of what is proved and what
+  is not), trust (rule 6), order independence and `-ffp-contract=off` (rule 5), how to use a bound
+  (`isFinite` at run time), and what the bounds mean.
+- Audit: `Tests/Audit.lean` guards the Phase 3–5 results; the sweep for unproved-goal markers, the
+  native-code decision tactic, postulates and unlimited heartbeats found only commented-out code.
+  Recorded in the paragraph "Audit result (Phase 6, s3)" below.
+- `### Downstream migration`: the Phase 2 and Phase 3 tables (old → new, names checked, with the
+  corrections to this phase text), usage notes for `floorInt`/`cellIndex` and for `round` at `ℝ`;
+  under it `#### Downstream findings` (read-only grep of the sibling projects) and
+  `#### NumLeanManual chapter outline`.
+- `### Upstream candidates`: the `IEEE/` correctness proofs and a provable `Float.floor`.
+- `### Prototype module map`: every module of the prototype `LeanRounding` and the NumLean module
+  that replaced it, or 'not ported' with the reason.
+- Dropped: 'Retire the prototype: LeanRounding README points to NumLean' (owner decision C,
+  2026-10-22): the prototype directory is deleted by the owner, with no replacement README.
+The bullet list that follows is the original phase text, kept for reference; the sections above
+supersede it where they differ (the corrections are stated in `### Downstream migration`).
 
 - `NumLean/Interfaces/README.md`: "Finite-precision guarantees" section — rule 1, the three tiers,
   the trust statement (rule 6), `-ffp-contract=off` (rule 5), how to use a bound (check
