@@ -78,3 +78,60 @@ names table is complete (empty is fine).
 | `Float.Model.UnpackedFloat.Sign.ofBitVec_toBitVec` | same name, now Batteries' | identical, `@[simp]` |
 | `Float.Model.UnpackedFloat.Sign.toBitVec_ofBitVec` | same name, now Batteries' | identical, now `@[simp]` |
 | `Float.Model.UnpackedFloat.unpackSign_packComponents` | same name, now Batteries' | takes `(s e m)` explicitly, `@[simp]` |
+
+### Root-namespace declarations (checked 2026-10-22)
+
+Method. Two scratch scripts outside the repository (`lake env lean --run`, interpreted, `loadExts := false`).
+The first imports `NumLean` and lists every constant of a `NumLean.*` module whose name is neither
+under `NumLean.` nor private (570 constants). The second imports `Batteries` and `Mathlib`, reads that
+list and reports the names for which `env.contains` holds, with the module of each side
+(`env.getModuleIdxFor?`, `env.header.moduleNames`). Run after s2 and s3.
+
+**(1) Clashes found, and how they were resolved.**
+
+- `ByteArray.size_set` (`Batteries.Data.ByteArray`): NumLean's copy was dropped (s2); the other eight
+  `ByteArray` lemmas of `NumLean/Data/ByteRepr/Lemmas.lean` moved to `NumLean.ByteArray.*` (s2).
+- Six names of `Batteries.Data.Float.Lemmas` (s3): `Float.ofBits_toBits`, `Float32.ofBits_toBits`,
+  `Float.Model.UnpackedFloat.pack_unpack`, `packComponents_unpack`, `Sign.ofBitVec_toBitVec`,
+  `unpackSign_packComponents`: NumLean's copies were dropped in favour of Batteries' (s3).
+- `Tests/BatteriesCompat.lean` imports `NumLean` with `Batteries` and builds.
+
+After s2 and s3 the scan reports no clash with a declared lemma, only the two generated names of (2).
+
+**(2) Duplicates that are harmless.** Two generated equation lemmas are in both environments:
+`Fin.clamp.eq_1` (`NumLean.Mathlib.Analysis.LinearInterp`) and `finProdFinEquiv.eq_1`
+(`NumLean.Data.FinHTuple.Basic`). Lean generates `.eq_n`, `congr_simp` and `_sparseCasesOn_*.else_eq`
+on demand for core and Mathlib definitions, so they do not clash on import (checked by importing
+NumLean together with `Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence`). The scan of
+the 570 names has 140 such generated names (`.eq_1` … `.eq_16`, 4 `.congr_simp`, 4
+`_sparseCasesOn_*.else_eq`, 2 `_sparseCasesOn_1`), for definitions of NumLean itself (e.g.
+`Float.Model.UnpackedFloat.isNaN`, `Float.toBits`, `compare` are not among the clashes; the scan
+found no clash for them).
+
+**(3) Root-namespace families that do not clash today** (counts from the 570 names):
+
+| Family | Count | Module(s) |
+|---|---|---|
+| `Float.Model.UnpackedFloat.*` | 244 | `NumLean.Data.Scalars.IEEE.{Ops,Floor,Basic,Mantissa,Round,Compare,Sqrt,Pack,OfScientific,Binary}` |
+| `Float.Model.Format.*` | 18 | `NumLean.Data.Scalars.IEEE.*` |
+| `Float.Model.*`/`Float32.Model.*` (other) | 6 | `NumLean.Data.Scalars.{Float64,Float32}.Bits` |
+| `Float.*`, `Float32.*`, `Nat.toFloat*_eq_fast` | 8 | `NumLean.Data.Scalars.{FastLiterals,Float64.Bits,Float32.Bits}` |
+| `Real.*` | 18 | `NumLean.Mathlib.Analysis.{LinearInterp,Backward,SpecialFunctions.*}`, `NumLean.Rounding.LinearInterp` |
+| `Complex.*` | 7 | `NumLean.Mathlib.Analysis.Normed.AbsBounds` |
+| `Matrix.*` | 18 | `NumLean.Data.Tensor.Algebra.ToRn`, `NumLean.Mathlib.Analysis.Normed.AbsBounds` |
+| `Nat.*`, `Int.*` | 7 | `NumLean.Mathlib.Data.{Nat.Log2,Int.Floor,Int.Abs}` |
+| `Fin.toIdx`, `UInt64.equivFin`, `Zero.ofEquiv` (and `Add/Neg/…ofEquiv`) | 3 + 9 | `NumLean.Data.Idx`, `NumLean.Interfaces.Algebra.Equiv` |
+| `Vector.*` (`Vector.Range.*` 67, with the `Vector.inst*` instances) | 131 | `NumLean.Data.Vector.{Algebra,Ops,RangeIterator}` |
+| `Sigma.*` (with `Sigma.inst*`) | 25 | `NumLean.Data.Sigma` |
+| `Std.Rco.*`, `Std.Do.Spec.forIn'_rco_htuple` | 15 | `NumLean.Data.{RangeEnum,HTuple.RangeIterator,HTuple.RangeIteratorSpec,Vector.RangeIterator}` |
+| `ContinuousLinearMap.*`, `IsContinuousLinearMap.*`, `FunLike.coe.arg_a.*`, `Prod.*.arg_*`, `ite`/`dite`/`HAdd`/`Neg…arg_*` | 24 + 3 + 2 + 3 + … | `NumLean.Mathlib.IsContinuousLinearMap` |
+| `Lean.Parser.Category.*` (syntax categories) | 7 | `NumLean.Data.{HTuple,Tensor}.*Notation`, `NumLean.Interfaces.SetElem` |
+| `SciLean.*` | 4 | `NumLean.Meta.RewriteBy` |
+
+Risks. The IEEE model layer `Float.Model.UnpackedFloat.*`/`Float.Model.Format.*` is the largest
+family and the highest risk, since Batteries is adding lemmas in that namespace (s3 was such a
+clash). `SciLean.*` from `NumLean/Meta/RewriteBy.lean` would clash with SciLean itself if both are
+imported. Moving the IEEE model layer under `NumLean.` is not done in G2a; it is a candidate for C2.
+
+**Removed names.** The table above covers s2 (the nine `ByteArray` names) and s3 (the Float bit lemma
+names); no other name was removed or renamed in Phase 1 so far.
