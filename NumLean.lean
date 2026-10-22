@@ -228,9 +228,11 @@ public import NumLean.Mathlib.Analysis.Backward
 public import NumLean.Mathlib.Analysis.LinearInterp
 public import NumLean.Mathlib.Analysis.Normed.AbsBounds
 public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog
+public import NumLean.Mathlib.Analysis.SpecialFunctions.Reference
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 public import NumLean.Mathlib.Calculus
 public import NumLean.Mathlib.Calculus.TDeriv
+public import NumLean.Mathlib.Data.Real.Scientific
 public import NumLean.Mathlib.FiberedAddTorsor
 public import NumLean.Mathlib.FiberedAddTorsor.Basic
 public import NumLean.Mathlib.FiberedAddTorsor.Discrete

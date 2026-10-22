@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Mathlib.Rounding.Model
+public import NumLean.Mathlib.Data.Real.Scientific
 
 @[expose] public section
 
@@ -39,23 +40,6 @@ quotients, square roots and literals have an absolute error of at most `η` on t
 error `u` (`0` for `ℝ`). -/
 noncomputable def underflowBound (R : Type u) [ROps R] [ToReal R] : ℝ :=
   toReal (ROps.minSubnormal (R := R)) / 2
-
-/-- The real value `m * 10 ^ (±e)` of the decimal literal `OfScientific.ofScientific m s e`
-(negative exponent iff `s`). -/
-noncomputable def scientificValue (m : ℕ) (s : Bool) (e : ℕ) : ℝ :=
-  m * (10 : ℝ) ^ (if s then -(e : ℤ) else e)
-
-/-- Decimal literals at `ℝ` are the real numbers `scientificValue m s e`. -/
-theorem ofScientific_eq_scientificValue (m : ℕ) (s : Bool) (e : ℕ) :
-    (OfScientific.ofScientific m s e : ℝ) = scientificValue m s e := by
-  rw [← Rat.cast_ofScientific, scientificValue]
-  cases s
-  · rw [show (OfScientific.ofScientific m false e : ℚ) = Rat.ofScientific m false e from rfl,
-      Rat.ofScientific_false_def]
-    simp
-  · rw [show (OfScientific.ofScientific m true e : ℚ) = Rat.ofScientific m true e from rfl,
-      Rat.ofScientific_true_def, Rat.mkRat_eq_div]
-    simp [zpow_neg, div_eq_mul_inv]
 
 /-- The standard model of floating-point arithmetic (Higham §2.2) for `R`, read through `toReal`,
 for every IEEE-conforming evaluation (no assumption on the order of operations or on FMA).
