@@ -392,4 +392,57 @@ section RcoBounds
 
 end RcoBounds
 
+/-! ### `for_all` over `USize` and `UInt64` ranges with run-time bounds
+
+`for_all` runs `foldRcoNativeLoop`, which takes the bound as a parameter. As above, the generated C
+has `foldRcoNativeLoop___at___…` loops with an unboxed `upper` and callers without a range object. -/
+
+section FoldBounds
+
+@[noinline] def forAllUSizeSum (lo hi : USize) : Nat := Id.run do
+  let mut sum : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+  return sum
+
+#guard forAllUSizeSum 2 6 = 14
+#guard forAllUSizeSum 5 5 = 0
+#guard forAllUSizeSum 6 2 = 0
+
+@[noinline] def forAllUSizeSumCount (lo hi : USize) : Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+  return (sum, count)
+
+#guard forAllUSizeSumCount 2 6 = (14, 4)
+#guard forAllUSizeSumCount 5 5 = (0, 0)
+#guard forAllUSizeSumCount 6 2 = (0, 0)
+
+@[noinline] def forAllUInt64Sum (lo hi : UInt64) : Nat := Id.run do
+  let mut sum : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+  return sum
+
+#guard forAllUInt64Sum 2 6 = 14
+#guard forAllUInt64Sum 5 5 = 0
+#guard forAllUInt64Sum 6 2 = 0
+
+@[noinline] def forAllUInt64SumCount (lo hi : UInt64) : Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+  return (sum, count)
+
+#guard forAllUInt64SumCount 2 6 = (14, 4)
+#guard forAllUInt64SumCount 5 5 = (0, 0)
+#guard forAllUInt64SumCount 6 2 = (0, 0)
+
+end FoldBounds
+
 end Tests.ForAllNotation
