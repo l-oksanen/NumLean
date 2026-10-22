@@ -532,6 +532,147 @@ None of the loops contains `lean_ctor_get` of a range (the `lean_ctor_get`s abov
 pair), and `lean_box_usize` / `lean_box_uint64` occur in the file only in the generic `sweepSum`, `sweepSum64`, `sweepBuf` and `sweepBuf64` (the never-called, unspecialised versions: they box `lo`, `hi` to call the row closure by `lean_apply_4`); the `rowFast`, `rowAll`, `rowFast64`, `rowFastB` and `rowAllB` call sites contain no `lean_alloc_ctor` for a range: the only allocation at a loop entry or exit is the result pair of the `MProd` path. The non-`redArg` wrappers still list `xs` and `hupper` (`lean_object*`), but nothing calls them. No code was changed in this step.
 
 
+### Phase 2 bench: contiguous copySlice
+
+`Benchmarks/CopySliceBenchmark.lean` (`lake build copySliceBenchmark`), the code as it is before the
+`memcpy` path (commit 9067ada plus the bench). `TensorType.copySlice` of `Float^[n]`
+(`Buffer Float`) at `N ∈ {8, 64, 1024, 65536, 10⁶}` elements (`8N` bytes); source and destination are
+tensors of `N + 272` elements (the strided source of `2N + 16`). Rows: `contiguous 1D` is
+`Layout.contiguous1D` at source offset 3 and destination offset 5, shape `h(N)`; `contiguous 2D` is
+whole rows of the row-major shape `h(N/8, 8)` (a contiguous block through a rank-2 map,
+`FinHTupleMap.contiguous1D … |>.comp rowMajorMap`), same offsets; `strided (src stride 2)` is
+`strided1D 3 2` into the contiguous destination (the general path, which must stay unchanged);
+`contiguous 1D, dst 261` and `contiguous 2D, dst 261` are the same copies with the destination at
+offset 261 (explained below); the reference is core `ByteArray.copySlice` of the same `8N` bytes
+between two raw byte arrays at the same byte offsets (the `memcpy` floor). The destination is
+threaded through the repetitions (`dst := copySlice src srcMap dst dstMap …`), so the copy is in
+place, and two entries of the final destination go into the checksum. Each trial times `reps ≈
+4·10⁶ / N` (at least 4) repetitions of the row and of the reference alternately (the order flipping
+per trial, the `timePair` scheme of `ForAllBenchmark`); 16 trials (the default), best of the trials,
+ns per element and ns per call (`ns/call = ns/el · N`). "b1"/"b2" are the two rounds before, "a1"/"a2"
+the two rounds after (empty).
+
+Command (i7-1280P, P-core thread 11), no arguments (default 16 trials, `rows = 1 8 128 8192 125000`,
+`N = 8 · rows`; arguments `[trials [rows …]]`):
+`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/copySliceBenchmark`.
+Both rounds ran the same binary (md5 `31207c55…`) built from the final bench source
+(`lake build copySliceBenchmark`, then `lake build NumLeanAll Tests`; the C quoted below is that
+build's `.lake/build/ir/Benchmarks/CopySliceBenchmark.c`, md5 `fb125f91…`). Machine state: each
+run started only when load1 < 6 and CPUs 10 and 11 were both ≤ 5% busy over 3 s (`/proc/stat`),
+timed with `/usr/bin/time`: before 1: load1 3.29, CPU 10 5%, CPU 11 0%, wall 20.03 s, user 19.98 s;
+before 2: load1 1.29, CPU 10 5%, CPU 11 0%, wall 18.88 s, user 18.84 s (wall = user: no suspend; the
+gate opened at the 305th and the 49th three-second probe, CPU 10 being 12–30% busy with other
+workflows in between, CPU 11 0–5%).
+
+| row | N | ns/el b1 | b2 | a1 | a2 | ns/call b1 | b2 | a1 | a2 | ref ns/el b1 | b2 | a1 | a2 | ref ns/call b1 | b2 | a1 | a2 | ratio b1 | b2 | a1 | a2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| contiguous 1D | 8 | 22.21 | 27.31 | | | 177.71 | 218.49 | | | 1.11 | 1.42 | | | 8.87 | 11.39 | | | 20.02 | 19.18 | | |
+| contiguous 2D | 8 | 53.54 | 50.15 | | | 428.29 | 401.23 | | | 1.11 | 1.07 | | | 8.91 | 8.54 | | | 48.06 | 46.99 | | |
+| strided (src stride 2) | 8 | 29.61 | 23.68 | | | 236.87 | 189.43 | | | 1.42 | 1.13 | | | 11.40 | 9.06 | | | 20.78 | 20.92 | | |
+| contiguous 1D, dst 261 | 8 | 28.93 | 23.29 | | | 231.42 | 186.35 | | | 1.43 | 1.09 | | | 11.40 | 8.74 | | | 20.30 | 21.32 | | |
+| contiguous 2D, dst 261 | 8 | 64.22 | 54.17 | | | 513.73 | 433.39 | | | 1.34 | 1.10 | | | 10.69 | 8.80 | | | 48.07 | 49.26 | | |
+| contiguous 1D | 64 | 4.86 | 4.82 | | | 311.18 | 308.19 | | | 0.30 | 0.29 | | | 19.46 | 18.35 | | | 15.99 | 16.79 | | |
+| contiguous 2D | 64 | 10.26 | 10.01 | | | 656.47 | 640.43 | | | 0.29 | 0.29 | | | 18.78 | 18.77 | | | 34.95 | 34.11 | | |
+| strided (src stride 2) | 64 | 4.84 | 4.85 | | | 309.86 | 310.21 | | | 0.29 | 0.29 | | | 18.80 | 18.77 | | | 16.49 | 16.52 | | |
+| contiguous 1D, dst 261 | 64 | 4.92 | 4.91 | | | 315.19 | 314.25 | | | 0.30 | 0.29 | | | 19.01 | 18.77 | | | 16.58 | 16.74 | | |
+| contiguous 2D, dst 261 | 64 | 10.48 | 10.56 | | | 670.95 | 675.91 | | | 0.29 | 0.29 | | | 18.82 | 18.79 | | | 35.66 | 35.98 | | |
+| contiguous 1D | 1024 | 1.11 | 1.10 | | | 1134.22 | 1123.26 | | | 0.17 | 0.17 | | | 171.64 | 171.89 | | | 6.61 | 6.53 | | |
+| contiguous 2D | 1024 | 2.44 | 2.42 | | | 2496.81 | 2474.77 | | | 0.17 | 0.17 | | | 171.81 | 170.83 | | | 14.53 | 14.49 | | |
+| strided (src stride 2) | 1024 | 1.11 | 1.08 | | | 1133.81 | 1105.23 | | | 0.17 | 0.17 | | | 171.82 | 171.02 | | | 6.60 | 6.46 | | |
+| contiguous 1D, dst 261 | 1024 | 1.12 | 1.08 | | | 1146.35 | 1106.78 | | | 0.16 | 0.15 | | | 167.73 | 157.69 | | | 6.83 | 7.02 | | |
+| contiguous 2D, dst 261 | 1024 | 2.43 | 2.32 | | | 2492.93 | 2379.90 | | | 0.16 | 0.16 | | | 167.79 | 166.87 | | | 14.86 | 14.26 | | |
+| contiguous 1D | 65536 | 0.89 | 0.81 | | | 58611.56 | 53139.97 | | | 0.40 | 0.38 | | | 26513.49 | 24933.39 | | | 2.21 | 2.13 | | |
+| contiguous 2D | 65536 | 2.12 | 1.94 | | | 139248.38 | 127314.98 | | | 0.43 | 0.40 | | | 28170.36 | 26259.48 | | | 4.94 | 4.85 | | |
+| strided (src stride 2) | 65536 | 1.14 | 1.07 | | | 74914.11 | 70075.36 | | | 0.42 | 0.40 | | | 27238.34 | 26252.05 | | | 2.75 | 2.67 | | |
+| contiguous 1D, dst 261 | 65536 | 0.91 | 0.84 | | | 59491.23 | 54963.84 | | | 0.42 | 0.39 | | | 27275.03 | 25447.61 | | | 2.18 | 2.16 | | |
+| contiguous 2D, dst 261 | 65536 | 1.95 | 1.88 | | | 127705.92 | 123021.28 | | | 0.39 | 0.39 | | | 25476.41 | 25430.80 | | | 5.01 | 4.84 | | |
+| contiguous 1D | 1000000 | 6.48 | 6.01 | | | 6480508.75 | 6013615.25 | | | 1.80 | 1.68 | | | 1803501.25 | 1675615.75 | | | 3.59 | 3.59 | | |
+| contiguous 2D | 1000000 | 6.58 | 6.07 | | | 6576352.25 | 6068640.25 | | | 1.78 | 1.68 | | | 1777046.25 | 1676438.00 | | | 3.70 | 3.62 | | |
+| strided (src stride 2) | 1000000 | 1.71 | 1.63 | | | 1709320.00 | 1626877.75 | | | 0.99 | 0.92 | | | 993385.50 | 917312.50 | | | 1.72 | 1.77 | | |
+| contiguous 1D, dst 261 | 1000000 | 1.10 | 0.95 | | | 1101466.00 | 954311.75 | | | 0.97 | 0.97 | | | 972061.75 | 965392.50 | | | 1.13 | 0.99 | | |
+| contiguous 2D, dst 261 | 1000000 | 2.16 | 1.98 | | | 2164084.75 | 1978631.75 | | | 1.04 | 0.84 | | | 1037287.75 | 836492.00 | | | 2.09 | 2.37 | | |
+
+Reading the "before" columns (the two rounds agree within 14% per cell, within 25% at `N = 8` where
+the clock moved; the reference moved by the same amount, so the ratios agree better):
+* The per-call cost is a fixed part plus the element loop. At `N = 8` a call (1D and strided rows) is 178–237 ns for
+  8 elements (the reference: 9–11 ns), at `N = 64` 308–311 ns, at `N = 1024` 1105–1146 ns, at
+  `N = 65536` 53–59 µs: the element loop costs about 0.8–0.9 ns per element (one inline load, one
+  `lean_is_exclusive` test and one inline store, a loop-carried chain through `dst`), the fixed part
+  about 170–250 ns (the `loopShape`/`loopStrides` vectors of the layouts, see the C). The ratio to
+  the `memcpy` floor is 19–21 at `N = 8`, 16–17 at 64, 6.5–6.6 at 1024 and 2.1–2.2 at 65536.
+* `contiguous 1D` and `strided (src stride 2)` are the same specialised loop and run at the same
+  speed (1.08–1.14 ns/el at 1024 and 65536; the strided one reads every other element of a
+  `2N + 16` source). `contiguous 2D` is the same loop called once per row of 8 elements: 2.3–2.4
+  ns/el at 1024 and 1.9–2.1 at 65536, i.e. about 9–11 ns extra per row (one `copySliceRec`
+  call and one iteration of the outer `foldRcoNativeLoop` per row).
+* At `N = 10⁶` (8 MB source and destination) the offsets 3 → 5 run at 6.0–6.6 ns/el, while the same
+  copy with the destination at offset 261 runs at 0.95–1.10 ns/el, the `memcpy` floor of that row
+  (ratio 0.99–1.13). Only the destination offset differs between these two rows: it is 4K aliasing
+  of the loads against the in-flight stores: both buffers are page aligned, so with offsets 3 and 5
+  the load of element `j` has the same low 12 address bits as the store of element `j - 2`, and
+  moving the destination by 2 KiB removes the stall. The reference `ByteArray.copySlice` at the byte
+  offsets 24 → 40 is affected too (1.7–1.8 ns/el against 0.84–1.04 at 24 → 2088 and for the strided row). The strided row
+  (source stride 2) is not (1.6–1.7 ns/el). Whether a 3 → 5 row is in the slow state depends on where
+  the allocator puts the two buffers relative to each other: in a scratch run with the rows in
+  another order, the first contiguous 1D row ran at 1.1 ns/el and the same row repeated right after
+  it at 6.2 ns/el. In both recorded rounds the 3 → 5 rows were slow at `N = 10⁶` (at 65536 and below
+  the working set is in the caches and they agree with the 261 rows). After the `memcpy` path,
+  compare the `dst 261` rows and the 3 → 5 rows separately.
+
+C of the current loops (`.lake/build/ir/Benchmarks/CopySliceBenchmark.c` of the build above; the
+lines are quoted verbatim, `...` marks omitted lines of the same function). All five `copySlice`
+rows run one specialised `copySliceRec` (the rank-1 case and the per-row recursion of the rank-2
+case) whose last axis is the `copyStrided` element loop, one inline 8-byte read of the source and
+one inline 8-byte write of the destination per element (the write is the exclusive-or-copy block of
+`ArrayType.uset`; nothing is a `memcpy` of more than 8 bytes):
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_ArrayType_copyStrided___at___00NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2_spec__3(lean_object* v_src_747_, size_t v_srcIdx_748_, size_t v_srcStride_749_, lean_object* v_dst_750_, size_t v_dstIdx_751_, size_t v_dstStride_752_, size_t v_count_753_){
+v___x_755_ = lean_usize_dec_eq(v_count_753_, v___x_754_);
+v___x_759_ = ({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(v_src_747_) + (v___x_758_), 8); v_; });
+v___x_761_ = ({ lean_object* b_ = (v_dst_750_); size_t o_ = (v___x_760_); double v_ = (v___x_759_); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; });
+goto _start;
+```
+
+`copySliceRec` calls it for the last axis (a rank-1 map), and for a rank-2 map loops over the first
+axis with `foldRcoNativeLoop` (the `for_all` of `copySliceRec`) and calls itself per row:
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2(lean_object* v_r_781_, lean_object* v_dim_782_, lean_object* v_shape_783_, lean_object* v_src_784_, size_t v_srcOff_785_, lean_object* v_srcStrides_786_, lean_object* v_dst_787_, size_t v_dstOff_788_, lean_object* v_dstStrides_789_){
+...
+v___x_798_ = lean_nat_dec_lt(v___x_791_, v_r_781_);
+v___x_799_ = lean_nat_dec_lt(v_dim_782_, v_r_781_);
+v_dst_806_ = lp_NumLean_NumLean_ArrayType_copyStrided___at___00NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2_spec__3(v_src_784_, v_srcOff_785_, v___y_801_, v_dst_787_, v_dstOff_788_, v___y_802_, v___x_805_);
+...
+v___x_797_ = lp_NumLean_NumLean_foldRcoNativeLoop___at___00NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2_spec__4___redArg(v___y_793_, v_srcOff_785_, v___y_795_, v_dstOff_788_, v_r_781_, v___x_791_, v_shape_783_, v_src_784_, v_srcStrides_786_, v_dstStrides_789_, v___y_794_, v___x_796_, v_dst_787_);
+```
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_foldRcoNativeLoop___at___00NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2_spec__4___redArg(size_t v___y_845_, size_t v_srcOff_846_, size_t v___y_847_, size_t v_dstOff_848_, lean_object* v_r_849_, lean_object* v___x_850_, lean_object* v_shape_851_, lean_object* v_src_852_, lean_object* v_srcStrides_853_, lean_object* v_dstStrides_854_, size_t v_upper_855_, size_t v_i_856_, lean_object* v_acc_857_){
+v___x_858_ = lean_usize_dec_lt(v_i_856_, v_upper_855_);
+v_dst_865_ = lp_NumLean_NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2(v_r_849_, v___x_850_, v_shape_851_, v_src_852_, v___x_862_, v_srcStrides_853_, v_acc_857_, v___x_864_, v_dstStrides_854_);
+goto _start;
+```
+
+The call site of the 1D row builds the `USize` shape and stride vectors on every call (three
+`HTuple.toVector`, `loopShape`, two `loopStrides`), the fixed per-call cost above:
+
+```c
+LEAN_EXPORT lean_object* lp_NumLean___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00__private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Benchmarks_CopySliceBenchmark_runRows_spec__4_spec__8___redArg(lean_object* v_srcMap1_1336_, lean_object* v_n_1337_, lean_object* v_dstMap1_1338_, lean_object* v_src_1339_, lean_object* v_range_1340_, lean_object* v_b_1341_, lean_object* v_i_1342_){
+...
+v___x_1359_ = lp_NumLean_NumLean_HTuple_toVector___redArg(v___x_1358_);
+v_shape_1364_ = lp_NumLean_NumLean_Tensor_loopShape(v___x_1361_, v___x_1363_);
+v___x_1365_ = lp_NumLean_NumLean_HTuple_toVector___redArg(v_stride_1350_);
+v_srcStrides_1369_ = lp_NumLean_NumLean_Tensor_loopStrides(v___x_1361_, v___x_1368_);
+v___x_1371_ = lp_NumLean_NumLean_HTuple_toVector___redArg(v_stride_1352_);
+v_dstStrides_1374_ = lp_NumLean_NumLean_Tensor_loopStrides(v___x_1361_, v___x_1373_);
+v___x_1378_ = lp_NumLean_NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2(v___y_1376_, v___x_1377_, v_shape_1364_, v_src_1339_, v_srcOff_1367_, v_srcStrides_1369_, v_b_1341_, v_dstOff_1370_, v_dstStrides_1374_);
+```
+
+(The repetition loop of `timePair` is inlined into these specialised loops, so `stepA` costs no
+`lean_apply`.)
+
+
 ### Removed names
 
 `NumLean/Data/ScalarArrays.lean`, `c/scalar_arrays.c` and `Tests/ScalarArrays.lean` are deleted

@@ -82,6 +82,11 @@ lean_exe tensorOpsBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe copySliceBenchmark where
+  root := `Benchmarks.CopySliceBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe forAllBenchmark where
   root := `Benchmarks.ForAllBenchmark
   supportInterpreter := true
