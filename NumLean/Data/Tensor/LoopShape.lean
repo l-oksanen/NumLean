@@ -2,6 +2,17 @@ module
 
 public import Init.Data.Vector.Basic
 
+/-!
+# Loop shapes of the `unsafe` tensor kernels
+
+`loopShape` and `loopStrides` present an index group of any rank `r` as `max r 1` axes of `USize`
+extents and strides (a rank-0 group is one axis of extent `1`); `loopCount` is the product of the
+extents. `loopContiguous shape strides` tests whether the strides are those of a row-major walk of
+the shape: then the layout visits consecutive flat offsets, and `copySlice` of two such layouts is
+one `ArrayType.copyRange` instead of the element loop
+(`NumLean/Data/ArrayType/Impl/TensorType.lean`).
+-/
+
 @[expose] public section
 
 namespace NumLean

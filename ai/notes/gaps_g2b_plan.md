@@ -235,6 +235,47 @@ both paths with `Vector.copySlice` at `Buffer Float`/`Int32`/`Complex64`. In
 `({ lean_object* b_ = (v_dst); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(…), lean_sarray_cptr(v_src) + lean_unbox(…), lean_unbox(…)); b_; })`
 and the other branch calls the specialised `copySliceRec` with its `copyStrided` loop.
 
+Done (all bullets and the exit criterion): `lake build NumLeanAll Tests` passes with no new warnings,
+and the benches and the generated C are recorded in the two bench subsections below.
+- **Gap 4.** The `for_all_fast` loops (s2), the `for_all` loop `foldRcoNativeLoop` and the `Nat` loops of
+  `RcoNat.lean` (s3) take `upper` as a parameter. The short-row loops with one accumulator
+  ((a), (c)) are at their hand-written reference at `w = 8` and `16` (ratio 0.98–1.00; before 4.4–4.7 and
+  2.3–2.5); the loops specialised on `UInt64` and on the `MProd` state still lose a per-row cost (the
+  `UInt64` size check at the call site, the result pair), and `for_all` over the `MProd` state keeps its
+  per-cell boxing; each is explained in the bench subsection.
+- **Gap 12.3.** `ArrayType.copyRange` (one inline `memcpy` for `Buffer`) and the contiguous branch of
+  `copySliceImpl` (s6–s8). The contiguous copies are at the `ByteArray.copySlice` reference from
+  `N = 65536` on (1.00–1.02×; before 2.1–5.0×); at small `N` the fixed layout work (about 200–250 ns per
+  call) dominates and is unchanged; the strided row did not get slower in the element loop.
+- **Docs.** `NumLean/Interfaces/README.md` (where packed integer arrays come from, `reserve` and `copyRange`
+  among the `ArrayType` operations, the `copySlice` and range-loop fast paths); module docstrings of
+  `Interfaces/Fold/RcoNative.lean`, `Meta/ForAll/RcoNative.lean`, `Meta/ForAll/RcoNat.lean`,
+  `Data/Tensor/LoopShape.lean` (new), `Data/Buffer/Ops.lean`, `Interfaces/ArrayType.lean`,
+  `Data/ArrayType/TensorType.lean` and `Impl/TensorType.lean`.
+
+Changed signatures (Phase 2): the loops take `(upper : α) (hupper : xs.upper = upper)` right after
+`xs`: `forAllInRcoNativeLoop` and `forAllInRcoNativeMProd{2..6}Loop` (`Meta/ForAll/RcoNative.lean`),
+`foldRcoNativeLoop` (`Interfaces/Fold/RcoNative.lean`), `forAllInRcoNatLoop` and
+`forAllInRcoNatMProd{2..6}Loop` (`Meta/ForAll/RcoNat.lean`), and their `_eq_foldl` theorems
+(`forAllInRcoNativeLoop_eq_foldl`, `forAllInRcoNativeMProd{2..6}Loop_eq_foldl`,
+`foldRcoNativeLoop_eq_foldl`, `forAllInRcoNatLoop_eq_foldl`,
+`forAllInRcoNatMProd{2..6}Loop_eq_foldl`), whose right-hand sides are unchanged. The instances
+(`instForAllIn'RcoNative`, `instFoldRcoNative`, `instForAllIn'RcoNat*` and the lawful ones) keep their
+names and statements and pass `xs.upper rfl`. `class ArrayType` has two new fields, `copyRange` and
+`toArray_copyRange`, without defaults: every `ArrayType` instance outside the repository must provide them.
+
+Added in Phase 2: `Bytes.copyRange` (inline C extern in `ByteRepr/Native.lean`; lemmas
+`copyRange_eq_append`, `size_copyRange`, `getElem?_copyRange_add`, `getElem?_copyRange_of_disjoint` in
+`ByteRepr/Lemmas.lean`); `Buffer.copyRange` (with `copyRangeBytes` and its read and relation lemmas,
+`copyRange_ofByteArray`, `size_copyRange`, `get_copyRange`, `toArray_copyRange`, and the helper
+`Buffer.liftSize`); `ArrayType.copyRange`, `ArrayType.toArray_copyRange`, `ArrayType.size_copyRange`,
+`ArrayType.get_copyRange`, and for `Array K` `ArrayType.copyRangeLoop` with `size_copyRangeLoop`,
+`getElem_copyRangeLoop`, `copyRangeLoop_zero`; `Tensor.loopContiguous` (with `loopContiguousFrom`) and
+`Tensor.loopCount` in `Data/Tensor/LoopShape.lean`; the tests `Tests/CopySliceContiguous.lean` and the
+new sections of `Tests/Buffer.lean`, `Tests/ArrayType.lean` and `Tests/ForAllNotation.lean`; the
+benchmarks `shortRowBenchmark` (`Benchmarks/ShortRowBenchmark.lean`) and `copySliceBenchmark`
+(`Benchmarks/CopySliceBenchmark.lean`), `lean_exe` targets in the lakefile.
+
 ### Phase 2 bench: short rows
 
 `Benchmarks/ShortRowBenchmark.lean` (`lake build shortRowBenchmark`), the code as it is before Phase 2
