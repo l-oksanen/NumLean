@@ -314,4 +314,135 @@ example :
 
 end NestedInstanceCheck
 
+/-! ### `for_all_fast` over `USize` and `UInt64` ranges with bounds that are function arguments
+
+The loops read the bound as a parameter (`forAllInRcoNativeLoop`, `forAllInRcoNativeMProd{2,3}Loop`),
+with 1, 2 and 3 mutable variables. The functions are `@[noinline]` and take the bounds as
+arguments, so the generated C (`.lake/build/ir/Tests/ForAllNotation.c`) has loops with an unboxed
+`upper` and call sites without a range object. -/
+
+section RcoBounds
+
+@[noinline] def sumUSize (lo hi : USize) : Nat := Id.run do
+  let mut sum : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toNat
+  return sum
+
+#guard sumUSize 2 6 = 14
+#guard sumUSize 5 5 = 0
+#guard sumUSize 6 2 = 0
+
+@[noinline] def sumCountUSize (lo hi : USize) : Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+  return (sum, count)
+
+#guard sumCountUSize 2 6 = (14, 4)
+#guard sumCountUSize 5 5 = (0, 0)
+
+@[noinline] def sumCountSquaresUSize (lo hi : USize) : Nat × Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  let mut squares : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+    squares := squares + i.toNat * i.toNat
+  return (sum, count, squares)
+
+#guard sumCountSquaresUSize 2 6 = (14, 4, 54)
+#guard sumCountSquaresUSize 5 5 = (0, 0, 0)
+
+@[noinline] def sumUInt64Bounds (lo hi : UInt64) : Nat := Id.run do
+  let mut sum : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toNat
+  return sum
+
+#guard sumUInt64Bounds 2 6 = 14
+#guard sumUInt64Bounds 6 2 = 0
+
+@[noinline] def sumCountUInt64Bounds (lo hi : UInt64) : Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+  return (sum, count)
+
+#guard sumCountUInt64Bounds 2 6 = (14, 4)
+#guard sumCountUInt64Bounds 5 5 = (0, 0)
+
+@[noinline] def sumCountSquaresUInt64Bounds (lo hi : UInt64) : Nat × Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  let mut squares : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+    squares := squares + i.toNat * i.toNat
+  return (sum, count, squares)
+
+#guard sumCountSquaresUInt64Bounds 2 6 = (14, 4, 54)
+#guard sumCountSquaresUInt64Bounds 5 5 = (0, 0, 0)
+
+end RcoBounds
+
+/-! ### `for_all` over `USize` and `UInt64` ranges with run-time bounds
+
+`for_all` runs `foldRcoNativeLoop`, which takes the bound as a parameter. As above, the generated C
+has `foldRcoNativeLoop___at___…` loops with an unboxed `upper` and callers without a range object. -/
+
+section FoldBounds
+
+@[noinline] def forAllUSizeSum (lo hi : USize) : Nat := Id.run do
+  let mut sum : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+  return sum
+
+#guard forAllUSizeSum 2 6 = 14
+#guard forAllUSizeSum 5 5 = 0
+#guard forAllUSizeSum 6 2 = 0
+
+@[noinline] def forAllUSizeSumCount (lo hi : USize) : Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+  return (sum, count)
+
+#guard forAllUSizeSumCount 2 6 = (14, 4)
+#guard forAllUSizeSumCount 5 5 = (0, 0)
+#guard forAllUSizeSumCount 6 2 = (0, 0)
+
+@[noinline] def forAllUInt64Sum (lo hi : UInt64) : Nat := Id.run do
+  let mut sum : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+  return sum
+
+#guard forAllUInt64Sum 2 6 = 14
+#guard forAllUInt64Sum 5 5 = 0
+#guard forAllUInt64Sum 6 2 = 0
+
+@[noinline] def forAllUInt64SumCount (lo hi : UInt64) : Nat × Nat := Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toNat
+    count := count + 1
+  return (sum, count)
+
+#guard forAllUInt64SumCount 2 6 = (14, 4)
+#guard forAllUInt64SumCount 5 5 = (0, 0)
+#guard forAllUInt64SumCount 6 2 = (0, 0)
+
+end FoldBounds
+
 end Tests.ForAllNotation

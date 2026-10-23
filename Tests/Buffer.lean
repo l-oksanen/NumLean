@@ -123,12 +123,6 @@ def cow : Bool :=
   same (· == ·) a #[1, 2, 3] && same (· == ·) b #[9, 2, 3] && same (· == ·) c #[1, 8, 3] &&
   same (· == ·) d #[1, 2, 3, 4]
 
-def all : List (String × Bool) :=
-  [("UInt8", u8), ("UInt16", u16), ("UInt32", u32), ("UInt64", u64), ("Int8", i8),
-   ("Int16", i16), ("Int32", i32), ("Int64", i64), ("Float", f64), ("Float32", f32),
-   ("Complex64", c64), ("Complex32", c32), ("Float × Int8 (16 bytes, 48 bytes)", prodSize),
-   ("NaN and ±0", nanZero), ("NaN and ±0 (Float32)", nanZero32), ("copy-on-write", cow)]
-
 #guard u8
 #guard u16
 #guard u32
@@ -145,11 +139,6 @@ def all : List (String × Bool) :=
 #guard nanZero
 #guard nanZero32
 #guard cow
-
-def run : IO Unit := do
-  for (name, ok) in all do
-    unless ok do throw (IO.userError s!"Buffer test failed: {name}")
-  IO.println "Buffer tests passed"
 
 -- laws
 example (a b : Float) : (Buffer.ofArray #[a, b]).toArray = #[a, b] := by simp
@@ -263,5 +252,161 @@ example (m w : Nat) (f : Fin m → Nat) (g : Nat → Fin w → Float) (i : Fin m
 example (m w : Nat) (f : Fin m → Nat) (g : Nat → Fin w → Float) :
     (Buffer.ofFnBlocks m w f g).toArray = Array.ofFn (ArrayType.flatten f g) :=
   Buffer.toArray_ofFnBlocks m w f g
+
+-- `Buffer.reserve`: the elements are unchanged, the original of a shared buffer too
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).reserve 100) == [1, 2, 3]
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).reserve 0) == [1, 2, 3]
+#guard toL ((Buffer.ofArray #[(1.5 : Float), 2.5]).reserve 7) == [1.5, 2.5]
+#guard toL ((Buffer.ofArray #[((1 : Float), (2 : Int8))]).reserve 7) == [(1, 2)]
+#guard ((Buffer.emptyWithCapacity 0 : Buffer UInt64).reserve 10).size == 0
+def sharedReserve : Bool :=
+  let xs : Buffer UInt64 := Buffer.ofArray #[1, 2, 3]
+  let ys := (xs.reserve 100).push 4
+  toL xs == [1, 2, 3] && toL ys == [1, 2, 3, 4]
+#guard sharedReserve
+def reservedPushes : Bool :=
+  let xs : Buffer UInt64 := (Buffer.ofArray #[1, 2, 3]).reserve 10
+  toL ((xs.push 4).push 5) == [1, 2, 3, 4, 5]
+#guard reservedPushes
+example (xs : Buffer Float) (m : Nat) : xs.reserve m = xs := Buffer.reserve_eq xs m
+example (xs : Buffer Float) (m : Nat) : (xs.reserve m).toArray = xs.toArray :=
+  Buffer.toArray_reserve xs m
+
+-- `Buffer.set!`: in bounds, out of bounds (unchanged, no panic), on a shared buffer
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).set! 1 9) == [1, 9, 3]
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).set! 3 9) == [1, 2, 3]
+#guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).set! 1000000000000000000000 9) == [1, 2, 3]
+#guard toL ((Buffer.ofArray (#[] : Array UInt64)).set! 0 9) == []
+#guard toL ((Buffer.ofArray #[(1.5 : Float), 2.5]).set! 0 (-4)) == [-4, 2.5]
+#guard toL ((Buffer.ofArray #[(1.5 : Float), 2.5]).set! 2 (-4)) == [1.5, 2.5]
+#guard toL ((Buffer.ofArray #[((1 : Float), (2 : Int8))]).set! 0 (3, -4)) == [(3, -4)]
+def sharedSet! : Bool :=
+  let xs : Buffer UInt64 := Buffer.ofArray #[1, 2, 3]
+  let ys := xs.set! 1 9
+  let zs := xs.set! 7 9
+  toL xs == [1, 2, 3] && toL ys == [1, 9, 3] && toL zs == [1, 2, 3]
+#guard sharedSet!
+def sharedSetFloat! : Bool :=
+  let xs : Buffer Float := Buffer.ofArray #[1, 2, 3]
+  let ys := xs.set! 0 9
+  toL xs == [1, 2, 3] && toL ys == [9, 2, 3]
+#guard sharedSetFloat!
+/-- A loop of in-place updates of an exclusive buffer: the reversed permutation. -/
+def setLoop (m : Nat) : Buffer UInt64 := Id.run do
+  let mut xs : Buffer UInt64 := Buffer.replicate m 0
+  for i in [0:m] do
+    xs := xs.set! i (m - i).toUInt64
+  return xs
+#guard toL (setLoop 4) == [4, 3, 2, 1]
+
+example (xs : Buffer Float) (i : Nat) (x : Float) (h : i < xs.size) :
+    xs.set! i x = xs.set i x h := Buffer.set!_eq_set xs i x h
+example (xs : Buffer Float) (i : Nat) (x : Float) (h : xs.size ≤ i) : xs.set! i x = xs :=
+  Buffer.set!_of_le xs i x h
+example (xs : Buffer Float) (i : Nat) (x : Float) : (xs.set! i x).size = xs.size := by simp
+example (xs : Buffer Float) (i : Nat) (x : Float) :
+    (xs.set! i x).toArray = xs.toArray.setIfInBounds i x := Buffer.toArray_set! xs i x
+
+/-! ### `Buffer.copyRange` -/
+
+/-- `src.copyRange srcOff dst dstOff len` when the ranges fit, `dst` otherwise. -/
+def copyD (src : Buffer K) (srcOff : Nat) (dst : Buffer K) (dstOff len : Nat) : Buffer K :=
+  if h : srcOff + len ≤ src.size ∧ dstOff + len ≤ dst.size then
+    src.copyRange srcOff dst dstOff len h.1 h.2
+  else dst
+
+/-- The spec of `copyRange` on arrays. -/
+def copySpec (src : Array K) (srcOff : Nat) (dst : Array K) (dstOff len : Nat) : Array K :=
+  dst.extract 0 dstOff ++ src.extract srcOff (srcOff + len) ++ dst.extract (dstOff + len) dst.size
+
+/-- Every copy that fits, from `src` into `dst`, compared through `toArray`, with `dst` shared
+(it is used after each copy, so every copy goes to a fresh array and `dst` stays unchanged). -/
+def copyChecks (eq : K → K → Bool) (src dst : Array K) : Bool :=
+  let s := Buffer.ofArray src
+  let d := Buffer.ofArray dst
+  (List.range (src.size + 1)).all fun srcOff =>
+    (List.range (dst.size + 1)).all fun dstOff =>
+      (List.range (min (src.size - srcOff) (dst.size - dstOff) + 1)).all fun len =>
+        same eq (copyD s srcOff d dstOff len) (copySpec src srcOff dst dstOff len) &&
+        same eq d dst && same eq s src
+
+def copyF64 := copyChecks eqF64 #[1.5, -0.0, 1.0/0.0, 2.25e300, -7] #[10, 20, 30, 40, 50, 60]
+def copyU64 := copyChecks (K := UInt64) (· == ·) #[1, 2, 18446744073709551615, 4] #[7, 8, 9, 10, 11]
+def copyI32 := copyChecks (K := Int32) (· == ·) #[-2147483648, -1, 0, 2147483647, 5]
+  #[10, 20, 30, 40, 50, 60, 70]
+def copyC64 := copyChecks eqC64 #[⟨1.5, -2⟩, ⟨-0.0, 0.0⟩, ⟨1e300, -1e-300⟩] #[⟨1, 1⟩, ⟨2, 2⟩, ⟨3, 3⟩, ⟨4, 4⟩]
+#guard copyF64
+#guard copyU64
+#guard copyI32
+#guard copyC64
+
+-- nonzero offsets, `len = 0`, a whole-buffer copy
+#guard toL (copyD (Buffer.ofArray #[(1 : Float), 2, 3, 4]) 1 (Buffer.ofArray #[10, 20, 30, 40, 50]) 2 2)
+  == [10, 20, 2, 3, 50]
+#guard toL (copyD (Buffer.ofArray #[(1 : UInt64), 2, 3]) 2 (Buffer.ofArray #[7, 8]) 1 0) == [7, 8]
+#guard toL (copyD (Buffer.ofArray #[(1 : Int32), 2, 3]) 0 (Buffer.ofArray #[7, 8, 9]) 0 3) == [1, 2, 3]
+#guard (toL (copyD (Buffer.ofArray #[Complex64.mk 1 2, ⟨3, 4⟩]) 1 (Buffer.ofArray #[⟨0, 0⟩, ⟨0, 0⟩, ⟨0, 0⟩]) 2 1)).map
+  (fun z => (z.re, z.im)) == [(0, 0), (0, 0), (3, 4)]
+-- a shared `dst` stays unchanged
+def sharedCopy : Bool :=
+  let d : Buffer Float := Buffer.ofArray #[10, 20, 30, 40]
+  let s : Buffer Float := Buffer.ofArray #[1, 2]
+  let r := copyD s 0 d 1 2
+  toL d == [10, 20, 30, 40] && toL r == [10, 1, 2, 40] && toL s == [1, 2]
+#guard sharedCopy
+-- an exclusive `dst` is updated in place, in a loop
+def copyLoop (m : Nat) : Buffer UInt64 := Id.run do
+  let s : Buffer UInt64 := Buffer.ofArray #[1, 2]
+  let mut d : Buffer UInt64 := Buffer.replicate (2 * m) 0
+  for i in [0:m] do
+    d := copyD s 0 d (2 * i) 2
+  return d
+#guard toL (copyLoop 3) == [1, 2, 1, 2, 1, 2]
+-- source and destination are the same buffer (overlapping ranges)
+def selfCopy : Bool :=
+  let d : Buffer Float := Buffer.ofArray #[1, 2, 3, 4, 5]
+  let r := copyD d 0 d 1 3
+  toL r == [1, 1, 2, 3, 5] && toL d == [1, 2, 3, 4, 5]
+#guard selfCopy
+
+/-- The `Buffer Float` call checked in the generated C: one inline `memcpy` block. -/
+@[noinline] def copyFloat (src dst : Buffer Float) (srcOff dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) : Buffer Float :=
+  src.copyRange srcOff dst dstOff len hsrc hdst
+#guard toL (copyD (Buffer.ofArray #[(1 : Float), 2]) 0 (Buffer.ofArray #[0, 0, 0]) 1 2) == [0, 1, 2]
+#guard (let s : Buffer Float := Buffer.ofArray #[1, 2]
+        let d : Buffer Float := Buffer.ofArray #[0, 0, 0]
+        if h : 0 + 2 ≤ s.size ∧ 1 + 2 ≤ d.size then toL (copyFloat s d 0 1 2 h.1 h.2) == [0, 1, 2]
+        else false)
+
+example (src dst : Buffer Float) (a b l : Nat) (hs : a + l ≤ src.size) (hd : b + l ≤ dst.size) :
+    (src.copyRange a dst b l hs hd).size = dst.size := by simp
+example (src dst : Buffer Float) (a b l : Nat) (hs : a + l ≤ src.size) (hd : b + l ≤ dst.size) :
+    (src.copyRange a dst b l hs hd).toArray =
+      dst.toArray.extract 0 b ++ src.toArray.extract a (a + l) ++ dst.toArray.extract (b + l) dst.size :=
+  Buffer.toArray_copyRange src a dst b l hs hd
+
+-- Reading a literal buffer by `simp`
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).size = 5 := by simp
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).get! 3 = 2 := by simp
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).get! 5 = 0 := by simp; rfl
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).getD 1 7 = 0 := by simp
+example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).getD 9 7 = 7 := by simp
+example : ((Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).get! 4).toNat = 1 := by simp
+
+def all : List (String × Bool) :=
+  [("UInt8", u8), ("UInt16", u16), ("UInt32", u32), ("UInt64", u64), ("Int8", i8),
+   ("Int16", i16), ("Int32", i32), ("Int64", i64), ("Float", f64), ("Float32", f32),
+   ("Complex64", c64), ("Complex32", c32), ("Float × Int8 (16 bytes, 48 bytes)", prodSize),
+   ("NaN and ±0", nanZero), ("NaN and ±0 (Float32)", nanZero32), ("copy-on-write", cow),
+   ("copyRange Float", copyF64), ("copyRange UInt64", copyU64), ("copyRange Int32", copyI32),
+   ("copyRange Complex64", copyC64), ("copyRange shared dst", sharedCopy),
+   ("copyRange loop", toL (copyLoop 3) == [1, 2, 1, 2, 1, 2]),
+   ("copyRange self", selfCopy)]
+
+def run : IO Unit := do
+  for (name, ok) in all do
+    unless ok do throw (IO.userError s!"Buffer test failed: {name}")
+  IO.println "Buffer tests passed"
 
 end NumLean.Tests.Buffer

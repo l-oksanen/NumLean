@@ -15,6 +15,7 @@ public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
+public import Tests.CopySliceContiguous
 public import Tests.ExactFloor
 public import Tests.Float32BufferEval
 public import Tests.Float64TensorAlgebraEval
@@ -49,7 +50,6 @@ public import Tests.RealFunctions
 public import Tests.RealModel
 public import Tests.Ragged
 public import Tests.RNormBridge
-public import Tests.ScalarArrays
 public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
@@ -74,6 +74,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
   NumLean.Tests.RankZeroKernels.run
+  NumLean.Tests.CopySliceContiguous.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
   NumLean.Tests.IntegerTensors.run
@@ -85,7 +86,6 @@ def main : IO Unit := do
   NumLean.Tests.ComplexFunctions.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
-  NumLean.Tests.ScalarArrays.run
   NumLean.Tests.Lookup.run
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run

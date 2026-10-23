@@ -13,6 +13,11 @@ follows from `size_write`, `read_write`, the frame law and `read_congr` of the c
 `Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean.Data.Buffer.InPlace`): `push` is amortised `O(1)` and `pop` is in
 place on an exclusive buffer. `append` concatenates bytes, which relies on `read_congr_offset`
 (a read does not depend on the offset of its bytes).
+
+`copyRange` replaces `len` elements of a destination by `len` elements of a source: one `memcpy`
+(`Bytes.copyRange`), in place when the destination is exclusive. It is lifted over both quotients
+with the bound proofs (`liftSize`); the relation is respected because an element read depends only
+on its `n` bytes (`read_congr`, `read_congr_offset`).
 -/
 
 @[expose] public section
@@ -58,6 +63,25 @@ protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteAr
     (fun bs p h => ofByteArray (writeElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
     (fun _ _ hab p _ _ => Quot.sound (rel_write hab p.1 p.2 _ _)) xs (i, x) h
 
+/-- `set!` at run time: one scalar bounds test (`Bytes.ltSizeDiv`) and the unchecked write, in place
+when the buffer is exclusive (`uwriteElem` copies a shared array first); out of bounds the buffer
+itself is returned, with no panic. Not inlined by Lean but specialised to `K`, like `getBangImpl`.
+Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof` bound of
+`uwriteElem` holds and the index is a scalar below the byte size, as `Bytes.unboxIndex` needs. The
+byte array is the representation of `xs`, and the result is again the representation of a buffer
+(`ofByteArray`). -/
+@[noinline, specialize] unsafe def setBangImpl (xs : Buffer K) (i : Nat) (x : K) : Buffer K :=
+  let bs := unsafeToByteArray xs
+  if Bytes.ltSizeDiv bs i (nUSize (X := K)) then
+    ofByteArray (uwriteElem bs (Bytes.unboxIndex i) x lcProof)
+  else xs
+
+/-- Replace element `i` by `x`, or return `xs` when `i` is out of bounds. The counterpart of
+`Buffer.get!` and of core's `FloatArray.set!`: no panic message, and in place when `xs` is
+exclusive. -/
+@[implemented_by setBangImpl] def set! (xs : Buffer K) (i : Nat) (x : K) : Buffer K :=
+  if h : i < xs.size then xs.set i x h else xs
+
 /-- Replace element `i` by `x`, with a `USize` index. -/
 @[inline] def uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) : Buffer K :=
   liftIdx (ι := USize × K) (fun p => p.1.toNat)
@@ -95,6 +119,18 @@ theorem uset_ofByteArray (bs : ByteArray) (i : USize) (x : K)
   induction xs using Buffer.ind with | _ bs => ?_
   simp [set_ofByteArray]
 
+theorem set!_eq_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
+    xs.set! i x = xs.set i x h := by
+  simp [set!, h]
+
+theorem set!_of_le (xs : Buffer K) (i : Nat) (x : K) (h : xs.size ≤ i) : xs.set! i x = xs := by
+  simp [set!, Nat.not_lt.mpr h]
+
+@[simp] theorem size_set! (xs : Buffer K) (i : Nat) (x : K) : (xs.set! i x).size = xs.size := by
+  by_cases h : i < xs.size
+  · rw [set!_eq_set _ _ _ h]; simp
+  · rw [set!_of_le _ _ _ (Nat.not_lt.mp h)]
+
 @[simp] theorem size_uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) :
     (xs.uset i x h).size = xs.size := by
   induction xs using Buffer.ind with | _ bs => ?_
@@ -126,6 +162,12 @@ theorem toArray_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
     · subst hij; simp
     · simp only [hij, ↓reduceIte]
       rw [get_set_ne _ _ _ _ _ (Ne.symm hij)]
+
+theorem toArray_set! (xs : Buffer K) (i : Nat) (x : K) :
+    (xs.set! i x).toArray = xs.toArray.setIfInBounds i x := by
+  by_cases h : i < xs.size
+  · rw [set!_eq_set _ _ _ h, toArray_set, Array.setIfInBounds, dite_eq_left (by simpa using h)]
+  · rw [set!_of_le _ _ _ (Nat.not_lt.mp h), Array.setIfInBounds, dite_eq_right (by simpa using h)]
 
 @[simp] theorem size_swap (xs : Buffer K) (i j : Nat) (hi : i < xs.size) (hj : j < xs.size) :
     (xs.swap i j hi hj).size = xs.size := by
@@ -211,6 +253,16 @@ theorem read_pushBytes_eq (bs : ByteArray) (x : K) {i : Nat} (hi : i = bs.size /
 
 theorem push_ofByteArray (bs : ByteArray) (x : K) :
     (ofByteArray bs : Buffer K).push x = ofByteArray (pushBytes bs x) :=
+  rfl
+
+/-- Room for at least `m` elements, the elements unchanged. In place when the buffer is exclusive
+and has the capacity, otherwise one allocation and a `memcpy`. -/
+@[inline] def reserve (xs : Buffer K) (m : Nat) : Buffer K :=
+  Quot.lift (fun bs => ofByteArray (Bytes.reserve bs (m * n)))
+    (fun _ _ hab => Quot.sound hab) xs
+
+@[simp] theorem reserve_eq (xs : Buffer K) (m : Nat) : xs.reserve m = xs := by
+  induction xs using Buffer.ind with | _ bs => ?_
   rfl
 
 /-- The first `bs.size / n - 1` elements of `bs`. -/
@@ -306,6 +358,118 @@ theorem append_ofByteArray (a b : ByteArray) :
     (ofByteArray a : Buffer K).append (ofByteArray b) = ofByteArray (appendBytes n a b) :=
   rfl
 
+/-! ### Range copy -/
+
+/-- `len` elements starting at `off` end within the bytes of `s / n` elements. -/
+theorem add_mul_le_of_le_div {off len s : Nat} (n : Nat) (h : off + len ≤ s / n) :
+    off * n + len * n ≤ s := by
+  rw [← Nat.add_mul]
+  exact Nat.le_trans (Nat.mul_le_mul_right n h) (Nat.div_mul_le_self _ _)
+
+/-- `dst` with the `len` elements at `dstOff` replaced by the `len` elements of `src` at `srcOff`:
+the byte copy of `len * n` bytes from `srcOff * n` to `dstOff * n`. -/
+@[inline] def copyRangeBytes (n : Nat) (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
+    ByteArray :=
+  Bytes.copyRange src (srcOff * n) dst (dstOff * n) (len * n) (add_mul_le_of_le_div n hsrc)
+    (add_mul_le_of_le_div n hdst)
+
+omit [NeZero n] in
+@[simp] theorem size_copyRangeBytes (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
+    (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size = dst.size :=
+  Bytes.size_copyRange ..
+
+omit [NeZero n] in
+/-- An element in the copied range is the corresponding element of `src`. -/
+theorem read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n)
+    {i : Nat} (hi₁ : dstOff ≤ i) (hi₂ : i < dstOff + len)
+    (h : i * n + n ≤ (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size) :
+    (read (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) (i * n) h : K) =
+      read src ((i - dstOff + srcOff) * n)
+        (mul_add_le_of_lt_div (show i - dstOff + srcOff < src.size / n by omega)) := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hi₁
+  have hk : k < len := by omega
+  refine read_congr_offset fun j hj => ?_
+  have hkj : k * n + j < len * n :=
+    Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj _)
+      (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hk)
+  have e₁ : (dstOff + k) * n + j = dstOff * n + (k * n + j) := by rw [Nat.add_mul, Nat.add_assoc]
+  have e₂ : (dstOff + k - dstOff + srcOff) * n + j = srcOff * n + (k * n + j) := by
+    rw [Nat.add_sub_cancel_left, Nat.add_mul, Nat.add_comm (k * n), Nat.add_assoc]
+  rw [e₁, e₂]
+  exact Bytes.getElem?_copyRange_add _ _ _ _ _ _ _ hkj
+
+omit [NeZero n] in
+/-- An element outside the copied range is the element of `dst`. -/
+theorem read_copyRangeBytes_of_not_mem (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n)
+    {i : Nat} (hi : i < dstOff ∨ dstOff + len ≤ i) (hid : i < dst.size / n)
+    (h : i * n + n ≤ (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size) :
+    (read (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) (i * n) h : K) =
+      read dst (i * n) (mul_add_le_of_lt_div hid) := by
+  refine read_congr fun j hj₁ hj₂ => Bytes.getElem?_copyRange_of_disjoint _ _ _ _ _ _ _ ?_
+  rcases hi with hi | hi
+  · have := mul_add_le_mul n hi
+    omega
+  · have := Nat.mul_le_mul_right n hi
+    rw [Nat.add_mul] at this
+    omega
+
+omit [NeZero n] in
+/-- The copy from two related sources into the same bytes gives related bytes. -/
+theorem rel_copyRangeBytes_src {s s' : ByteArray} (hs : Rel K s s') (srcOff : Nat)
+    (dst : ByteArray) (dstOff len : Nat) (hsrc : srcOff + len ≤ s.size / n)
+    (hsrc' : srcOff + len ≤ s'.size / n) (hdst : dstOff + len ≤ dst.size / n) :
+    Rel K (copyRangeBytes n s srcOff dst dstOff len hsrc hdst)
+      (copyRangeBytes n s' srcOff dst dstOff len hsrc' hdst) := by
+  refine ⟨by simp, fun i hi hi' => ?_⟩
+  have hid : i < dst.size / n := by simpa using hi
+  by_cases hm : dstOff ≤ i ∧ i < dstOff + len
+  · rw [read_copyRangeBytes_of_mem _ _ _ _ _ _ _ hm.1 hm.2,
+      read_copyRangeBytes_of_mem _ _ _ _ _ _ _ hm.1 hm.2]
+    exact hs.2 _ (by omega) (by omega)
+  · rw [read_copyRangeBytes_of_not_mem _ _ _ _ _ _ _ (by omega) hid,
+      read_copyRangeBytes_of_not_mem _ _ _ _ _ _ _ (by omega) hid]
+
+omit [NeZero n] in
+/-- The copy from the same source into related bytes gives related bytes. -/
+theorem rel_copyRangeBytes_dst (src : ByteArray) (srcOff : Nat) {d d' : ByteArray}
+    (hd : Rel K d d') (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n)
+    (hdst : dstOff + len ≤ d.size / n) (hdst' : dstOff + len ≤ d'.size / n) :
+    Rel K (copyRangeBytes n src srcOff d dstOff len hsrc hdst)
+      (copyRangeBytes n src srcOff d' dstOff len hsrc hdst') := by
+  refine ⟨by simpa using hd.1, fun i hi hi' => ?_⟩
+  have hid : i < d.size / n := by simpa using hi
+  have hid' : i < d'.size / n := by simpa using hi'
+  by_cases hm : dstOff ≤ i ∧ i < dstOff + len
+  · rw [read_copyRangeBytes_of_mem _ _ _ _ _ _ _ hm.1 hm.2,
+      read_copyRangeBytes_of_mem _ _ _ _ _ _ _ hm.1 hm.2]
+  · rw [read_copyRangeBytes_of_not_mem _ _ _ _ _ _ _ (by omega) hid,
+      read_copyRangeBytes_of_not_mem _ _ _ _ _ _ _ (by omega) hid']
+    exact hd.2 i hid hid'
+
+/-- `dst` with the `len` elements at `dstOff` replaced by the `len` elements of `src` at `srcOff`
+(`get_copyRange`, `toArray_copyRange`). At run time one `memcpy` of `len * n` bytes, in place when
+`dst` is exclusive; a shared `dst` is copied first. -/
+@[inline] def copyRange (src : Buffer K) (srcOff : Nat) (dst : Buffer K) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) : Buffer K :=
+  liftSize (fun s => dstOff + len ≤ s)
+    (fun d hd => liftSize (fun s => srcOff + len ≤ s)
+      (fun s hs => ofByteArray (copyRangeBytes n s srcOff d dstOff len hs hd))
+      (fun _ _ hs _ _ => Quot.sound (rel_copyRangeBytes_src hs ..)) src hsrc)
+    (fun _ _ hd _ _ => by
+      induction src using Buffer.ind with | _ s => ?_
+      exact Quot.sound (rel_copyRangeBytes_dst s srcOff hd ..)) dst hdst
+
+theorem copyRange_ofByteArray (src : ByteArray) (srcOff : Nat) (dst : ByteArray) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ (ofByteArray src : Buffer K).size)
+    (hdst : dstOff + len ≤ (ofByteArray dst : Buffer K).size) :
+    (ofByteArray src : Buffer K).copyRange srcOff (ofByteArray dst) dstOff len hsrc hdst =
+      ofByteArray (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) :=
+  rfl
+
 theorem toNat_add_one_of_lt {i m : USize} (h : i < m) : (i + 1).toNat = i.toNat + 1 := by
   have hi' : i.toNat < m.toNat := USize.lt_iff_toNat_lt.mp h
   rw [USize.toNat_add, USize.toNat_one]
@@ -336,6 +500,9 @@ theorem toArray_push (xs : Buffer K) (x : K) : (xs.push x).toArray = xs.toArray.
     · exact get_push_lt _ _ _ _
     · have : i = xs.size := by simp at h₁; omega
       subst this; simp
+
+theorem toArray_reserve (xs : Buffer K) (m : Nat) : (xs.reserve m).toArray = xs.toArray := by
+  rw [reserve_eq]
 
 @[simp] theorem size_pop (xs : Buffer K) : xs.pop.size = xs.size - 1 := by
   induction xs using Buffer.ind with | _ bs => ?_
@@ -382,6 +549,43 @@ theorem toArray_append (xs ys : Buffer K) :
     split
     · exact get_append_left _ _ _ _
     · exact get_append_right _ _ (by omega) _
+
+@[simp] theorem size_copyRange (src : Buffer K) (srcOff : Nat) (dst : Buffer K) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) :
+    (src.copyRange srcOff dst dstOff len hsrc hdst).size = dst.size := by
+  induction src using Buffer.ind with | _ s => ?_
+  induction dst using Buffer.ind with | _ d => ?_
+  exact congrArg (· / n) (size_copyRangeBytes s srcOff d dstOff len hsrc hdst)
+
+/-- Element `i` of the copy: element `i - dstOff + srcOff` of `src` in the copied range, element `i`
+of `dst` elsewhere. -/
+theorem get_copyRange (src : Buffer K) (srcOff : Nat) (dst : Buffer K) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) (i : Nat)
+    (h : i < (src.copyRange srcOff dst dstOff len hsrc hdst).size) :
+    (src.copyRange srcOff dst dstOff len hsrc hdst).get i h =
+      if hi : dstOff ≤ i ∧ i < dstOff + len then src.get (i - dstOff + srcOff) (by omega)
+      else dst.get i (by simpa using h) := by
+  induction src using Buffer.ind with | _ s => ?_
+  induction dst using Buffer.ind with | _ d => ?_
+  split
+  · next hm => exact read_copyRangeBytes_of_mem _ _ _ _ _ _ _ hm.1 hm.2 _
+  · next hm =>
+    exact read_copyRangeBytes_of_not_mem _ _ _ _ _ _ _ (by omega) (by simpa using h) _
+
+theorem toArray_copyRange (src : Buffer K) (srcOff : Nat) (dst : Buffer K) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) :
+    (src.copyRange srcOff dst dstOff len hsrc hdst).toArray =
+      dst.toArray.extract 0 dstOff ++ src.toArray.extract srcOff (srcOff + len) ++
+        dst.toArray.extract (dstOff + len) dst.size := by
+  apply Array.ext
+  · simp; omega
+  · intro i h₁ h₂
+    simp only [getElem_toArray, get_copyRange, Array.getElem_append, Array.getElem_extract,
+      Array.size_extract, Array.size_append, size_toArray]
+    have e₁ : min dstOff dst.size = dstOff := Nat.min_eq_left (by omega)
+    have e₂ : min (srcOff + len) src.size = srcOff + len := Nat.min_eq_left hsrc
+    simp only [e₁, e₂, Nat.sub_zero, Nat.zero_add, Nat.add_sub_cancel_left]
+    split <;> split <;> (try split) <;> first | omega | (congr 1 <;> omega)
 
 end Buffer
 

@@ -2,6 +2,20 @@ module
 
 public import NumLean.Interfaces.Fold.Basic
 
+/-!
+# Native-step ranges for `Fold`
+
+`RcoNativeStep α` gives a half-open range `xs : Std.Rco α` an executable step `next`, with a
+`measure` for termination only. `foldRcoNativeLoop` (behind `instFoldRcoNative`, hence `for_all`)
+takes the upper bound as a parameter (`upper`, with `hupper : xs.upper = upper`) and tests against
+it, so `xs` occurs only in types and in the termination measure and is erased: at run time a range
+costs no allocation and the loop reads no bound from an object on each iteration.
+
+`rcoNativeEntries` is the lawful enumeration of the same steps; `foldRcoNativeLoop_eq_foldl` says
+that the loop is `List.foldl` over `rcoNativeEntriesFrom`, which gives `instLawfulFoldRcoNative`.
+Instances for `Nat`, `Int`, `UInt64` and `USize` and their enumeration lemmas follow.
+-/
+
 @[expose] public section
 
 public section
@@ -53,27 +67,30 @@ theorem mem_rcoNativeEntries {α : Type u} [LE α] [LT α] [DecidableLT α]
 
 @[always_inline, inline, specialize] def foldRcoNativeLoop {α : Type u} {β : Type v}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
-    (xs : Std.Rco α) (i : α) (hlo : xs.lower ≤ i) (acc : β)
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+    (hlo : xs.lower ≤ i) (acc : β)
     (f : (a : α) → a ∈ xs → β → β) : β :=
-  if hhi : i < xs.upper then
-    let hmem : i ∈ xs := by exact ⟨hlo, hhi⟩
-    foldRcoNativeLoop xs (RcoNativeStep.next i)
-      (RcoNativeStep.lower_le_next hlo hhi) (f i hmem acc) f
+  if hhi : i < upper then
+    let hmem : i ∈ xs := by exact ⟨hlo, hupper ▸ hhi⟩
+    foldRcoNativeLoop xs upper hupper (RcoNativeStep.next i)
+      (RcoNativeStep.lower_le_next hlo (hupper ▸ hhi)) (f i hmem acc) f
   else
     acc
 termination_by RcoNativeStep.measure xs i
-decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
+decreasing_by exact RcoNativeStep.measure_next_lt (by rwa [hupper])
 
 theorem foldRcoNativeLoop_eq_foldl {α : Type u} {β : Type v}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
-    (xs : Std.Rco α) (i : α) (hlo : xs.lower ≤ i) (acc : β)
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+    (hlo : xs.lower ≤ i) (acc : β)
     (f : (a : α) → a ∈ xs → β → β) :
-    foldRcoNativeLoop xs i hlo acc f =
+    foldRcoNativeLoop xs upper hupper i hlo acc f =
       (rcoNativeEntriesFrom xs i hlo).foldl (fun acc a => f a.1 a.2 acc) acc := by
+  subst hupper
   unfold foldRcoNativeLoop rcoNativeEntriesFrom
   split
   · rename_i hhi
-    exact foldRcoNativeLoop_eq_foldl xs (RcoNativeStep.next i)
+    exact foldRcoNativeLoop_eq_foldl xs xs.upper rfl (RcoNativeStep.next i)
       (RcoNativeStep.lower_le_next hlo hhi) (f i (by exact ⟨hlo, hhi⟩) acc) f
   · rfl
 termination_by RcoNativeStep.measure xs i
@@ -88,7 +105,7 @@ decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
     Fold (Std.Rco α) where
   fold xs init f :=
-    foldRcoNativeLoop xs xs.lower (RcoNativeStep.le_refl xs.lower) init f
+    foldRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
 
 instance (priority := low) instLawfulFoldRcoNative {α : Type u}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] [LawfulRcoNativeStep α] :
@@ -98,9 +115,9 @@ instance (priority := low) instLawfulFoldRcoNative {α : Type u}
   entries_nodup xs := by
     exact LawfulRcoNativeStep.entries_nodup xs
   fold_eq_foldl xs init f := by
-    change foldRcoNativeLoop xs xs.lower (RcoNativeStep.le_refl xs.lower) init f =
+    change foldRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f =
       (rcoNativeEntries xs).foldl (fun acc a => f a.1 a.2 acc) init
-    exact foldRcoNativeLoop_eq_foldl xs xs.lower (RcoNativeStep.le_refl xs.lower) init f
+    exact foldRcoNativeLoop_eq_foldl xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
 
 theorem UInt64.toNat_add_one_of_lt {i upper : UInt64} (h : i < upper) :
     (i + 1).toNat = i.toNat + 1 := by

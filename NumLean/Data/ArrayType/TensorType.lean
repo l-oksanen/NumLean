@@ -16,7 +16,9 @@ storage `Ks` of scalars `K` (`Buffer Float`, `Array ℝ`, …) and is lawful for
   `Tensor.ofVector`; their laws are `Tensor.toVector_ofVector`.
 
 Every operation runs as an `unsafe` `USize` loop over `ArrayType.uget`/`uset`
-(`NumLean/Data/ArrayType/Impl/TensorType.lean`), attached with `@[implemented_by]`.
+(`NumLean/Data/ArrayType/Impl/TensorType.lean`), attached with `@[implemented_by]`. `copySlice` of two
+contiguous layouts (every axis of extent `≠ 1` has the product of the later extents as its stride) is
+instead one `ArrayType.copyRange`, a single `memcpy` for `Buffer`; the loop is the general case.
 -/
 
 @[expose] public section

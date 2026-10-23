@@ -59,6 +59,13 @@ example (xs ys : Ks) (i : Nat) (hi : i < size xs) (h : i < size (append xs ys)) 
 example (xs : Ks) (i j : Nat) (hi : i < size xs) (hj : j < size xs)
     (hk : i < size (swap xs i j hi hj)) : get (swap xs i j hi hj) i hk = get xs j hj := by simp
 
+example (xs : Ks) (m : Nat) : size (reserve xs m) = size xs := by simp
+
+example (xs : Ks) (m : Nat) : toArray (reserve xs m) = toArray xs := toArray_reserve xs m
+
+example (xs : Ks) (m i : Nat) (h : i < size (reserve xs m)) :
+    get (reserve xs m) i h = get xs i (by simpa using h) := by simp
+
 end Generic
 
 section Array
@@ -150,6 +157,147 @@ where
   let xs : Buffer Float := ArrayType.ofFn 3 fun i => i.val.toFloat
   let ys := if h : (1 : USize).toNat < ArrayType.size xs then ArrayType.uset xs 1 9 h else xs
   ArrayType.toArray xs == #[0, 1, 2] && ArrayType.toArray ys == #[0, 9, 2]
+
+/-- `reserve`, then pushes: the elements are those pushed, whatever the capacity asked for. -/
+def pushAfterReserve {Ks K : Type} [ArrayType Ks K] (a : Array K) (x y : K) (m : Nat) :
+    Array K :=
+  let xs : Ks := ArrayType.reserve (ArrayType.ofArray a) m
+  toArray (ArrayType.push (ArrayType.push xs x) y)
+
+#guard pushAfterReserve (Ks := Array Nat) #[1, 2, 3] 4 5 0 == #[1, 2, 3, 4, 5]
+#guard pushAfterReserve (Ks := Array Nat) #[1, 2, 3] 4 5 100 == #[1, 2, 3, 4, 5]
+#guard pushAfterReserve (Ks := Buffer UInt64) #[1, 2, 3] 4 5 0 == #[1, 2, 3, 4, 5]
+#guard pushAfterReserve (Ks := Buffer UInt64) #[1, 2, 3] 4 5 1000 == #[1, 2, 3, 4, 5]
+
+/-- Reserving a shared array leaves the original unchanged (the copy path), reserving an exclusive
+one keeps its elements (the in-place and the growing path). -/
+def reserveShared {Ks K : Type} [ArrayType Ks K] (a : Array K) (x : K) (m : Nat) :
+    Array K × Array K :=
+  let xs : Ks := ArrayType.ofArray a
+  let ys := ArrayType.push (ArrayType.reserve xs m) x
+  (toArray xs, toArray ys)
+
+#guard reserveShared (Ks := Array Nat) #[1, 2, 3] 9 50 == (#[1, 2, 3], #[1, 2, 3, 9])
+#guard reserveShared (Ks := Buffer UInt64) #[1, 2, 3] 9 50 == (#[1, 2, 3], #[1, 2, 3, 9])
+#guard reserveShared (Ks := Buffer UInt64) #[1, 2, 3] 9 0 == (#[1, 2, 3], #[1, 2, 3, 9])
+#guard reserveShared (Ks := Buffer Float) #[1.5, 2.5] 9 50 == (#[1.5, 2.5], #[1.5, 2.5, 9])
+
+/-- Reserve for `m` elements, then push `m` of them: the elements are those pushed. -/
+def reserveThenFill (m : Nat) : Array UInt64 :=
+  let xs : Buffer UInt64 := ArrayType.reserve (ArrayType.emptyWithCapacity 0) m
+  toArray (Id.run do
+    let mut xs := xs
+    for i in [0:m] do
+      xs := ArrayType.push xs i.toUInt64
+    return xs)
+
+#guard reserveThenFill 1000 == Array.ofFn (n := 1000) fun i => i.val.toUInt64
+
+end Buffer
+
+/-! ### `copyRange` -/
+
+section CopyRange
+
+variable {Ks K : Type} [ArrayType Ks K]
+
+example (src dst : Ks) (srcOff dstOff len : Nat) (hsrc : srcOff + len ≤ size src)
+    (hdst : dstOff + len ≤ size dst) : size (copyRange src srcOff dst dstOff len hsrc hdst) = size dst := by
+  simp
+
+example (src dst : Ks) (srcOff dstOff len : Nat) (hsrc : srcOff + len ≤ size src)
+    (hdst : dstOff + len ≤ size dst) (i : Nat) (hi : dstOff ≤ i) (hi' : i < dstOff + len)
+    (h : i < size (copyRange src srcOff dst dstOff len hsrc hdst)) :
+    get (copyRange src srcOff dst dstOff len hsrc hdst) i h =
+      get src (i - dstOff + srcOff) (by omega) := by
+  simp [get_copyRange, hi, hi']
+
+example (src dst : Ks) (srcOff dstOff len : Nat) (hsrc : srcOff + len ≤ size src)
+    (hdst : dstOff + len ≤ size dst) (i : Nat) (hi : i < dstOff)
+    (h : i < size (copyRange src srcOff dst dstOff len hsrc hdst)) :
+    get (copyRange src srcOff dst dstOff len hsrc hdst) i h = get dst i (by simpa using h) := by
+  have : ¬(dstOff ≤ i ∧ i < dstOff + len) := by omega
+  simp [get_copyRange, this]
+
+end CopyRange
+
+/-- `copyRange` of the arrays `s` at `srcOff` into `d` at `dstOff`, `len` elements, through the
+storage `Ks`; the bounds are checked at run time and `none` is returned if they fail. -/
+def copyRangeOf (Ks : Type) {K : Type} [ArrayType Ks K] (s : Array K) (srcOff : Nat)
+    (d : Array K) (dstOff len : Nat) : Option (Array K) :=
+  let src : Ks := ofArray s
+  let dst : Ks := ofArray d
+  if h : srcOff + len ≤ size src ∧ dstOff + len ≤ size dst then
+    some (toArray (copyRange src srcOff dst dstOff len h.1 h.2))
+  else none
+
+/-- The specification of `copyRange`: three `extract`s. -/
+def copyRangeSpec {K : Type} (s : Array K) (srcOff : Nat) (d : Array K) (dstOff len : Nat) :
+    Array K :=
+  d.extract 0 dstOff ++ s.extract srcOff (srcOff + len) ++ d.extract (dstOff + len) d.size
+
+section Array
+
+#guard copyRangeOf (Array Nat) #[10, 11, 12, 13] 1 #[0, 1, 2, 3, 4, 5] 2 3 ==
+  some #[0, 1, 11, 12, 13, 5]
+#guard copyRangeOf (Array Nat) #[10, 11, 12, 13] 0 #[0, 1, 2] 0 0 == some #[0, 1, 2]
+#guard copyRangeOf (Array Nat) #[10, 11, 12] 0 #[0, 1, 2] 0 3 == some #[10, 11, 12]
+#guard copyRangeOf (Array Nat) #[10, 11, 12] 1 #[0, 1, 2] 1 3 == none
+#guard copyRangeOf (Array Nat) #[10, 11, 12] 0 #[0, 1, 2] 2 2 == none
+
+end Array
+
+section Buffer
+
+#guard copyRangeOf (Buffer UInt64) #[10, 11, 12, 13] 1 #[0, 1, 2, 3, 4, 5] 2 3 ==
+  some #[0, 1, 11, 12, 13, 5]
+#guard copyRangeOf (Buffer UInt64) #[10, 11, 12, 13] 0 #[0, 1, 2] 0 0 == some #[0, 1, 2]
+#guard copyRangeOf (Buffer UInt64) #[10, 11, 12] 0 #[0, 1, 2] 0 3 == some #[10, 11, 12]
+#guard copyRangeOf (Buffer UInt64) #[10, 11, 12] 1 #[0, 1, 2] 1 3 == none
+#guard copyRangeOf (Buffer UInt64) #[10, 11, 12] 0 #[0, 1, 2] 2 2 == none
+
+/-- Both storages agree with the specification on every `(srcOff, dstOff, len)` that fits. -/
+def copyRangeAll (Ks : Type) {K : Type} [BEq K] [ArrayType Ks K] (s d : Array K) : Bool := Id.run do
+  let mut ok := true
+  for srcOff in [0:s.size + 1] do
+    for dstOff in [0:d.size + 1] do
+      for len in [0:min (s.size - srcOff) (d.size - dstOff) + 1] do
+        ok := ok && copyRangeOf Ks s srcOff d dstOff len == some (copyRangeSpec s srcOff d dstOff len)
+  return ok
+
+#guard copyRangeAll (Array Nat) #[1, 2, 3, 4] #[5, 6, 7, 8, 9]
+#guard copyRangeAll (Buffer UInt64) #[1, 2, 3, 4] #[5, 6, 7, 8, 9]
+#guard copyRangeAll (Buffer Float) #[1.5, 2.5, 3.5] #[0.5, -1, 4, 8]
+
+/-- The destination is used after the copy, so it is shared: the copy is made first and the
+original is unchanged. -/
+def copyRangeShared (Ks : Type) {K : Type} [ArrayType Ks K] (s d : Array K) (srcOff dstOff len : Nat) :
+    Option (Array K × Array K) :=
+  let src : Ks := ofArray s
+  let dst : Ks := ofArray d
+  if h : srcOff + len ≤ size src ∧ dstOff + len ≤ size dst then
+    some (toArray dst, toArray (copyRange src srcOff dst dstOff len h.1 h.2))
+  else none
+
+#guard copyRangeShared (Array Nat) #[10, 11, 12] #[0, 1, 2, 3] 0 1 2 ==
+  some (#[0, 1, 2, 3], #[0, 10, 11, 3])
+#guard copyRangeShared (Buffer UInt64) #[10, 11, 12] #[0, 1, 2, 3] 0 1 2 ==
+  some (#[0, 1, 2, 3], #[0, 10, 11, 3])
+
+/-- A small run into a large exclusive destination, repeatedly: each step writes into the same
+destination (in place for `Buffer`, and for `Array` an `O(len)` loop). -/
+def copyRangeThreaded (Ks : Type) {K : Type} [ArrayType Ks K] (s d : Array K) (reps : Nat)
+    (h : 2 ≤ s.size) : Array K := Id.run do
+  have hs : 0 + 2 ≤ size (ofArray s : Ks) := by rw [size_ofArray]; omega
+  let mut dst : Ks := ofArray d
+  for _ in [0:reps] do
+    dst := if h' : 1 + 2 ≤ size dst then copyRange (ofArray s : Ks) 0 dst 1 2 hs h' else dst
+  return toArray dst
+
+#guard copyRangeThreaded (Array Nat) #[7, 8, 9] #[0, 1, 2, 3, 4] 5 (by decide) == #[0, 7, 8, 3, 4]
+#guard copyRangeThreaded (Buffer UInt64) #[7, 8, 9] #[0, 1, 2, 3, 4] 5 (by decide) ==
+  #[0, 7, 8, 3, 4]
+#guard copyRangeThreaded (Buffer UInt64) #[7, 8, 9] #[0, 1] 5 (by decide) == #[0, 1]
 
 end Buffer
 

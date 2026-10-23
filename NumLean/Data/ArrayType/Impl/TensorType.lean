@@ -12,6 +12,10 @@ logical definitions in `NumLean/Data/ArrayType/TensorType.lean`. Offsets and str
 the hypotheses of the logical definitions, and arrays have fewer than `USize.size` elements at run
 time. The loops are `@[specialize]`d, so at a concrete storage (`Buffer Float`, …) the element
 access is the storage's inline `uget`/`uset`.
+
+`copySlice` of two contiguous layouts is not a loop: it is one `ArrayType.copyRange` (one `memcpy`
+for `Buffer`), chosen at run time by `Tensor.loopContiguous` on the strides; every other layout runs
+the loop `copySliceRec`.
 -/
 
 @[expose] public section
@@ -118,6 +122,8 @@ variable [HasDefaultFlatRepr K Ks]
 
 /-- One `ofFnBlocks` on uninitialised memory: the block value is the first source element of the
 block (`srcMap` entry times `width`, as a `USize`), the components are `uget`s from it.
+The table is a `Buffer UInt64`; its entry is read by an inline 8-byte `memcpy` and converted by
+`UInt64.toUSize`, which is free on the 64-bit targets.
 Sound because the table entries are below `n` by the type of `srcMap`, so every `uget` is in range, and
 arrays have fewer than `USize.size` elements, so `entry * width + j` does not wrap; the size `m * width`
 is that of the `ofFnBlocks` it fills. -/
@@ -125,7 +131,7 @@ is that of the `ofFnBlocks` it fills. -/
     (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
   let w := width.toUSize
   { data := ArrayType.ofFnBlocks m width
-      (fun i => srcMap.table.uget i.val.toUSize lcProof * w)
+      (fun i => (srcMap.table.uget i.val.toUSize lcProof).toUSize * w)
       (fun base j => ArrayType.uget src.data (base + j.val.toUSize) lcProof)
     size_data := by simp }
 
@@ -170,7 +176,18 @@ attached with `@[implemented_by]`. Offsets and strides are `USize` (from
 `loopShape`/`loopStrides`) and elements are read with `ArrayType.uget`/`uset` with `lcProof`
 bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in
 range by the layout hypotheses of the logical function. The result is wrapped by
-`tensorOfData`, which trusts that the size of `dst` is kept. -/
+`tensorOfData`, which trusts that the size of `dst` is kept.
+
+When both layouts are contiguous (`loopContiguous`: every axis of extent `≠ 1` has the product of
+the later extents as its stride) and the shape is not empty, the copy is one `ArrayType.copyRange` of
+`count` (the product of the extents) elements from `srcOff` to `dstOff`: one `memcpy` for `Buffer`.
+This is the loop below, run in one go. Both layouts visit `off, off + 1, …, off + count - 1` in the
+row-major order of the shape, so the loop writes `dst[dstOff + k] := src[srcOff + k]` for
+`k < count`, which is `copyRange`; and the layouts are in bounds by their type, so the largest index
+`off + count - 1` is below the size and both ranges are in bounds (`lcProof`). An empty shape copies
+nothing, and its offsets are not constrained by the type, so it takes the loop. Every other layout
+(a sub-block of wider rows, a stride other than the contiguous one, a transpose, a broadcast source)
+runs the element loop `copySliceRec` unchanged. -/
 @[inline] unsafe def copySliceImpl {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m))
@@ -180,7 +197,12 @@ range by the layout hypotheses of the logical function. The result is wrapped by
   let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
   let dstOff := dstMap.offset.toScalar.toUSize
   let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
-  tensorOfData (copySliceRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides)
+  let count := loopCount shape
+  if count != 0 && loopContiguous shape srcStrides && loopContiguous shape dstStrides then
+    tensorOfData (ArrayType.copyRange src.data srcOff.toNat dst.data dstOff.toNat count.toNat
+      lcProof lcProof)
+  else
+    tensorOfData (copySliceRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides)
 
 /-- Run-time body of `ArrayType.copySliceSelf` (copy between two disjoint layouts of one
 storage), attached with `@[implemented_by]`. Offsets and strides are `USize` (from

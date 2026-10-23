@@ -91,6 +91,60 @@ theorem getElem?_pushZeros_of_lt (bs : ByteArray) (k : Nat) {j : Nat} (hj : j < 
     (pushZeros bs k)[j]? = bs[j]? :=
   ByteArray.getElem?_append_left _ _ hj
 
+/-! ### `copyRange` -/
+
+/-- `copyRange` as three pieces: the bytes of `dst` before `dstOff`, the `len` bytes of `src`, the
+bytes of `dst` after `dstOff + len`. -/
+theorem copyRange_eq_append (src : ByteArray) (srcOff : Nat) (dst : ByteArray) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) :
+    copyRange src srcOff dst dstOff len hsrc hdst =
+      dst.extract 0 dstOff ++ src.extract srcOff (srcOff + len) ++
+        dst.extract (dstOff + len) dst.size := by
+  have : min len (src.data.size - srcOff) = len := by
+    rw [ByteArray.size_data]; omega
+  rw [copyRange, ByteArray.copySlice_eq_append, this, ByteArray.size_data]
+
+@[simp] theorem size_copyRange (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) :
+    (copyRange src srcOff dst dstOff len hsrc hdst).size = dst.size := by
+  rw [copyRange_eq_append]
+  simp only [ByteArray.size_append, ByteArray.size_extract]
+  omega
+
+/-- Byte `dstOff + j` of the copy, for `j < len`, is byte `srcOff + j` of `src`. -/
+theorem getElem?_copyRange_add (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size)
+    {j : Nat} (hj : j < len) :
+    (copyRange src srcOff dst dstOff len hsrc hdst)[dstOff + j]? = src[srcOff + j]? := by
+  rw [copyRange_eq_append]
+  rw [getElem?_pos (dst.extract 0 dstOff ++ src.extract srcOff (srcOff + len) ++
+    dst.extract (dstOff + len) dst.size) _ (by simp; omega), getElem?_pos src _ (by omega)]
+  congr 1
+  rw [ByteArray.getElem_append_left (by simp; omega), ByteArray.getElem_append_right (by simp; omega),
+    ByteArray.getElem_extract]
+  congr 1
+  simp; omega
+
+/-- The bytes of the copy outside `[dstOff, dstOff + len)` are those of `dst`. -/
+theorem getElem?_copyRange_of_disjoint (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size)
+    {j : Nat} (hj : j < dstOff ∨ dstOff + len ≤ j) :
+    (copyRange src srcOff dst dstOff len hsrc hdst)[j]? = dst[j]? := by
+  by_cases hjs : j < dst.size
+  · rw [getElem?_pos (copyRange src srcOff dst dstOff len hsrc hdst) _ (by simpa using hjs),
+      getElem?_pos dst _ hjs]
+    congr 1
+    simp only [copyRange_eq_append]
+    rcases hj with hj | hj
+    · rw [ByteArray.getElem_append_left (by simp; omega),
+        ByteArray.getElem_append_left (by simp; omega), ByteArray.getElem_extract]
+      simp
+    · rw [ByteArray.getElem_append_right (by simp; omega), ByteArray.getElem_extract]
+      congr 1
+      simp; omega
+  · rw [getElem?_neg (copyRange src srcOff dst dstOff len hsrc hdst) _ (by simpa using hjs),
+      getElem?_neg dst _ hjs]
+
 /-! ### The codec -/
 
 /-- Bytes outside `[off, off + k)` are unchanged by `writeLE`. -/

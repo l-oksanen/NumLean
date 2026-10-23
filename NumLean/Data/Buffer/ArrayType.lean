@@ -46,6 +46,10 @@ allocate without a fill. -/
   toArray_replicate := Buffer.toArray_replicate
   emptyWithCapacity := Buffer.emptyWithCapacity
   toArray_emptyWithCapacity := Buffer.toArray_emptyWithCapacity
+  reserve := Buffer.reserve
+  toArray_reserve := Buffer.toArray_reserve
+  copyRange := Buffer.copyRange
+  toArray_copyRange := Buffer.toArray_copyRange
   ofFn := Buffer.ofFn
   toArray_ofFn := Buffer.toArray_ofFn
   ofFnBlocks := Buffer.ofFnBlocks

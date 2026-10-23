@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.ScalarArrays
+public import NumLean.Data.Buffer.Basic
 public import NumLean.Data.Tensor.View
 
 @[expose] public section
@@ -10,26 +10,33 @@ namespace Tensor
 
 /-- The runtime-checkable CSR conditions for a packed ragged tensor.
 
-The offsets are deliberately kept in `USizeArray`: this is the representation used by native
+The offsets are a packed `Buffer UInt64`: this is the representation used by native
 kernels, rather than a boxed `Array Nat`. A nonempty boundary array contains one more entry than
 there are segments. -/
-def OffsetsValid (nValues : Nat) (offsets : USizeArray) : Prop :=
+def OffsetsValid (nValues : Nat) (offsets : Buffer UInt64) : Prop :=
   0 < offsets.size ∧
   offsets.get! 0 = 0 ∧
   (∀ i : Fin (offsets.size - 1),
     (offsets.get! i.1).toNat ≤ (offsets.get! (i.1 + 1)).toNat) ∧
   (∀ i : Fin offsets.size, (offsets.get! i.1).toNat ≤ nValues)
 
-instance offsetsValidDecidable (nValues : Nat) (offsets : USizeArray) :
+/-- The compiler does not specialise the body of an `instance` declaration, which would leave the
+`Buffer.get!` of the checker generic (a boxed `UInt64` and a call per element), so the decision
+procedure is a `def` and the instance only names it. -/
+def decideOffsetsValid (nValues : Nat) (offsets : Buffer UInt64) :
     Decidable (OffsetsValid nValues offsets) := by
   unfold OffsetsValid
   infer_instance
 
+instance offsetsValidDecidable (nValues : Nat) (offsets : Buffer UInt64) :
+    Decidable (OffsetsValid nValues offsets) :=
+  decideOffsetsValid nValues offsets
+
 /-- Runtime validator for native CSR boundaries. -/
-def offsetsValid? (nValues : Nat) (offsets : USizeArray) : Bool :=
+def offsetsValid? (nValues : Nat) (offsets : Buffer UInt64) : Bool :=
   decide (OffsetsValid nValues offsets)
 
-theorem offsetsValid?_eq_true (nValues : Nat) (offsets : USizeArray) :
+theorem offsetsValid?_eq_true (nValues : Nat) (offsets : Buffer UInt64) :
     offsetsValid? nValues offsets = true ↔ OffsetsValid nValues offsets := by
   simp [offsetsValid?]
 
@@ -39,7 +46,7 @@ structure Ragged (X : Type u) (nValues : Nat)
     {Ks : Type v} {K : Type w} {nX : Nat}
     [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
   values : Tensor X (Fin nValues)
-  offsets : USizeArray
+  offsets : Buffer UInt64
   valid : OffsetsValid nValues offsets
 
 namespace Ragged
@@ -48,33 +55,48 @@ variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
 /-- Check native CSR offsets before constructing a ragged tensor. -/
-def mk? (values : Tensor X (Fin nValues)) (offsets : USizeArray) : Option (Ragged X nValues) :=
+def mk? (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64) : Option (Ragged X nValues) :=
   if h : OffsetsValid nValues offsets then
     some { values, offsets, valid := h }
   else
     none
 
 @[simp]
-theorem mk?_eq_some (values : Tensor X (Fin nValues)) (offsets : USizeArray)
+theorem mk?_eq_some (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64)
     (h : OffsetsValid nValues offsets) :
     mk? values offsets = some { values, offsets, valid := h } := by
   simp only [mk?, dite_eq_left h]
 
 @[simp]
-theorem mk?_eq_none (values : Tensor X (Fin nValues)) (offsets : USizeArray)
+theorem mk?_eq_none (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64)
     (h : ¬ OffsetsValid nValues offsets) : mk? values offsets = none := by
   simp only [mk?, dite_eq_right h]
 
 /-- The number of CSR segments, one fewer than the number of boundaries. -/
 def segmentCount (xs : Ragged X nValues) : Nat := xs.offsets.size - 1
 
+end Ragged
+
+/-- Boundary `i` as a `Nat`. A function of its own, not inlined: inside the definitions of `Ragged`,
+which are generic in the element type and its instances, the compiler does not specialise
+`Buffer.get!`, and the read would be a generic call that boxes the `UInt64`. -/
+@[noinline] def offsetNat (offsets : Buffer UInt64) (i : Nat) : Nat := (offsets.get! i).toNat
+
+@[simp] theorem offsetNat_eq (offsets : Buffer UInt64) (i : Nat) :
+    offsetNat offsets i = (offsets.get! i).toNat := rfl
+
+namespace Ragged
+
+variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
 /-- The first packed value index in a segment. -/
 def start (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat :=
-  (xs.offsets.get! i.1).toNat
+  offsetNat xs.offsets i.1
 
 /-- The exclusive packed value index after a segment. -/
 def finish (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat :=
-  (xs.offsets.get! (i.1 + 1)).toNat
+  offsetNat xs.offsets (i.1 + 1)
 
 @[simp]
 theorem start_eq_offset (xs : Ragged X nValues) (i : Fin xs.segmentCount) :

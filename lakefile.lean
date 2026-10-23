@@ -82,12 +82,31 @@ lean_exe tensorOpsBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe copySliceBenchmark where
+  root := `Benchmarks.CopySliceBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe forAllBenchmark where
   root := `Benchmarks.ForAllBenchmark
   supportInterpreter := true
 
+lean_exe shortRowBenchmark where
+  root := `Benchmarks.ShortRowBenchmark
+  supportInterpreter := true
+
 lean_exe ndArrayPushBenchmark where
   root := `Benchmarks.NDArrayPushBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
+lean_exe bucketBenchmark where
+  root := `Benchmarks.BucketBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
+lean_exe reserveBenchmark where
+  root := `Benchmarks.ReserveBenchmark
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 

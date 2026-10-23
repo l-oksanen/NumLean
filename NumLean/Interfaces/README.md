@@ -45,7 +45,20 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     a `USize` (`uget_eq : uget xs i h = get xs i.toNat h`). Sizes are `Prop`s, never type indices.
     Instances: `Buffer K` for every `ByteRepr K n` with `NeZero n`
     (`NumLean/Data/Buffer/ArrayType.lean`) and `Array K`, the specification storage that `ℝ` and `ℂ`
-    use.
+    use. Besides the access and update methods it has `reserve xs m` (room for at least `m` elements;
+    the value does not change) and `copyRange` (replace a run of `dst` by a run of `src`, with the
+    law `toArray_copyRange`).
+  - **Packed integer arrays** are `Buffer UInt8/16/32/64` and `Buffer Int8/16/32/64`: the
+    `ByteRepr` instances are in `NumLean/Data/ByteRepr/Scalars.lean`, the `ArrayType` instance is the
+    generic one of `NumLean/Data/Buffer/ArrayType.lean`, and their tensors (`UInt64^[n]` and so on)
+    come through the `HasDefaultFlatRepr` instances of `NumLean/Data/Scalars/Integers.lean`.
+    NumLean has no `*Array` scalar types of its own (`USizeArray`, `Int32Array` and `Int64Array`
+    were removed; the replacements are in the removed-names table of `ai/notes/gaps_g2b_plan.md`).
+    Indices and offsets are `UInt64` (plan rule 5; `UInt64.toUSize` is free on 64-bit targets):
+    `LookupMap.table`, `Ragged.offsets` and `Bucketed.keys`/`permutation`/`inverse`/`offsets` are
+    `Buffer UInt64`. Growth: `push` is amortised `O(1)`, `ArrayType.reserve` allocates the capacity
+    up front, and `Buffer.set!` replaces an element in place, and returns the buffer unchanged when the index is out
+    of bounds.
   - **`HasFlatRepr X Ks nX`** (`NumLean/Interfaces/HasFlatRepr/`): `X` is `nX` scalars of the
     storage, with `nX` static.
   - **`Tensor X I`** (`NumLean/Data/Tensor/Basic.lean`): `data : Ks` and `size_data : ArrayType.size
@@ -77,6 +90,14 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     bounds (arrays are smaller than `USize.size` at run time); the logic uses `Nat` offsets.
   - Instances on the access path are `@[inline]`, and layout arithmetic is foldable (the
     `roundUpImpl` `csimp` removes `%` at run time).
+  - `ArrayType.copyRange` is one inline `memcpy` for `Buffer` (in place when the destination is
+    exclusive; `Array K` runs an in-place loop). `TensorType.copySlice` with contiguous source and
+    destination layouts (`Tensor.loopContiguous`: every axis of extent `≠ 1` has the product of the
+    later extents as its stride) is one `copyRange`; the strided element loop is the general case.
+  - `for_all` and `for_all_fast` over a `Std.Rco` pass the upper bound to the loop as a parameter
+    (`foldRcoNativeLoop`, `forAllInRcoNativeLoop`, `forAllInRcoNatLoop` and their `MProd`
+    variants), so a range costs no allocation at loop entry and no read from an object per iteration;
+    the range stays in the types and the termination measure only.
   - To check a new fast path, compile a scratch file with `lake env lean -c` and read the C: the
     element loop must have no `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.
 
@@ -349,8 +370,7 @@ others through the named constants: `Tests/Rounding.lean`,
 Every summation bound holds for any summation tree: a tree with `n` leaves has depth at most `n - 1`,
 and the bound is `γ` of the depth. So the blocked and vectorized C kernels are covered as well as the
 Lean bodies, provided no FMA contraction happens. The C files are compiled with `-ffp-contract=off`.
-The flag stays in `lakefile.lean`, and the C files (`c/scalar_arrays.c`,
-`c/complex64_tensor_ops.c`) say so in a comment.
+The flag stays in `lakefile.lean`, and the C file `c/complex64_tensor_ops.c` says so in a comment.
 
 ### How to use a bound
 

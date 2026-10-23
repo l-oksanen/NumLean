@@ -22,6 +22,9 @@ ones at `off.toNat`, so `ByteRepr.uread_eq`/`uwrite_eq` hold by `rfl`.
   `lean_byte_array_fset`), so `lean_unbox` is correct. Writes copy a shared array
   (`lean_copy_byte_array`) and mutate an exclusive one in place.
 
+The allocation helpers `zeros`, `shrink`, `pushZeros`, `reserve` and the range copy `copyRange`
+(one `memcpy` between two arrays) are inline C in the same style.
+
 This module imports only `Init` so that it can be precompiled (`lakefile.lean`; a precompiled
 module may not import a module of the `NumLean` library) and the inline externs are available to
 the interpreter through their `___boxed` wrappers.
@@ -71,6 +74,24 @@ so repeated calls are amortised `O(k)`. -/
 @[extern c inline "({ if (!lean_is_scalar(#2)) lean_internal_panic_out_of_memory(); lean_object* b_ = (#1); size_t k_ = lean_unbox(#2); size_t s_ = lean_sarray_size(b_); if (!lean_is_exclusive(b_) || lean_sarray_capacity(b_) - s_ < k_) { lean_object* r_ = lean_alloc_sarray(1, s_, 2 * s_ + k_); __builtin_memcpy(lean_sarray_cptr(r_), lean_sarray_cptr(b_), s_); lean_dec_ref(b_); b_ = r_; } __builtin_memset(lean_sarray_cptr(b_) + s_, 0, k_); lean_sarray_set_size(b_, s_ + k_); b_; })"]
 def pushZeros (bs : ByteArray) (k : @& Nat) : ByteArray :=
   bs ++ zeros k
+
+/-- `bs` with room for at least `k` bytes; the bytes are unchanged. At run time `bs` itself when it
+is exclusive and its capacity is at least `k`; otherwise the bytes are copied into an array of
+capacity `max k bs.size` (core has `emptyWithCapacity` but no `reserve` of an existing array). -/
+@[extern c inline "({ if (!lean_is_scalar(#2)) lean_internal_panic_out_of_memory(); lean_object* b_ = (#1); size_t k_ = lean_unbox(#2); size_t s_ = lean_sarray_size(b_); if (!lean_is_exclusive(b_) || lean_sarray_capacity(b_) < k_) { lean_object* r_ = lean_alloc_sarray(1, s_, k_ > s_ ? k_ : s_); __builtin_memcpy(lean_sarray_cptr(r_), lean_sarray_cptr(b_), s_); lean_dec_ref(b_); b_ = r_; } b_; })"]
+def reserve (bs : ByteArray) (k : @& Nat) : ByteArray := bs
+
+theorem reserve_eq (bs : ByteArray) (k : Nat) : reserve bs k = bs := rfl
+
+/-- `dst` with the `len` bytes at `dstOff` replaced by the `len` bytes of `src` at `srcOff`; the size
+is unchanged. At run time one `memcpy`, in place when `dst` is exclusive (a shared `dst` is copied
+first, so `src` and the written array never overlap). The offsets are small scalars because of the
+bounds hypotheses. The logical body is core's `ByteArray.copySlice`, which agrees under the
+hypotheses (`size_copyRange`, `getElem?_copyRange_add`, `getElem?_copyRange_of_disjoint`). -/
+@[extern c inline "({ lean_object* b_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(#4), lean_sarray_cptr(#1) + lean_unbox(#2), lean_unbox(#5)); b_; })"]
+def copyRange (src : @& ByteArray) (srcOff : @& Nat) (dst : ByteArray) (dstOff len : @& Nat)
+    (_hsrc : srcOff + len ≤ src.size) (_hdst : dstOff + len ≤ dst.size) : ByteArray :=
+  src.copySlice srcOff dst dstOff len
 
 /-! ### Uninitialised allocation
 
