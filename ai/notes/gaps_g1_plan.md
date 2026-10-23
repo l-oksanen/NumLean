@@ -116,6 +116,25 @@ here.
   `NumLean.CopyInto.copyInto_eq`; `SciLean.Impl.ODE.copyByValue` → `NumLean.CopyInto.byValue`.
   SciLean's `[LawfulCopyInto X]` binders and `copyByValue_lawful`/`copyInto_ext` become
   unnecessary.
+- Module `NumLean/Data/Tensor/CopyInto.lean` (in `NumLean.lean`): `Tensor.instCopyInto :
+  CopyInto (Tensor X I)` for every element type `X`, index type `I` and storage with a
+  `TensorType Ks` (one `TensorType.copySlice` on `Layout.id`, no `Tensor.copy`), `Tensor.copyInto_def`
+  (`rfl`) and `Tensor.copySlice_id_eq` (the identity-layout `copySlice` is the source, by
+  `getElem_copySlice`). The law `copyInto_eq` is proved for every storage through the flat view
+  (`copySlice_id_eq`, `ofFlat_flat`), not only at `ℝ^[I]` as SciLean did. Tests: run-time `#guard`s in
+  `Tests/CopyInto.lean` at `Float^[4]`, `Complex64^[3]`, `Float32^[2, 3]`, nested
+  `Tensor (Float^[2]) (Fin 3)` and `Float^[4] × Float` with NaN in `dst` (compared by bits), and a
+  shared `dst` unchanged after the call.
+- C check of `CopyInto.copyInto` at `Float^[n]` and `Float^[n] × Float^[m]` (scratch file outside the
+  repository, `lean -c`, no `lean_box_float`, no `lean_apply`, no closure in the generated C): the
+  contiguous case is one `__builtin_memcpy` of `count * 8` bytes after `lean_copy_byte_array` when
+  `dst` is shared (`ArrayType.copyRange`); the element loop `copySliceRec`/`copyStrided` is only the
+  fallback branch (unboxed `double` loads and stores) and is not taken. The product runs the same
+  code per component. Per call setup that is *not* free (N27, Phase 3): the identity layout
+  `HTupleMap.id` (a `lean_obj_once` constant), then `HTuple.toVector` of the extent (one HTuple leaf
+  allocation plus an `Array` and an `Array.mapMUnsafe`) and of the stride, `Tensor.loopShape` and
+  `Tensor.loopStrides` (two more arrays), `loopCount` and `loopContiguous`; all of it before the
+  `memcpy`, and it does not depend on `n`.
 
 ## Phase 2: Complex-scalar storage and the flat length
 

@@ -135,6 +135,7 @@ public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Data.Tensor.Append
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Bucket
+public import NumLean.Data.Tensor.CopyInto
 public import NumLean.Data.Tensor.FinIndex
 public import NumLean.Data.Tensor.Gather
 public import NumLean.Data.Tensor.HasFlatRepr
