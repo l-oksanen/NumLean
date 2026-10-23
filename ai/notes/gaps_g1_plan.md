@@ -293,6 +293,28 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
   instance search itself fails below about 95, so `250` is about 2.6 times the search cost (the
   bound is checked: 90 fails, 95 passes). The `HasFlatRepr (K^[n])` line takes the normalized
   length after N25.
+- **Storage conversions (s4).** Fields of `ComplexModelOps` (the laws hold for floats too):
+  `ofRealData : Rs → Ks`, `reData imData : Ks → Rs`, with `@[simp]` laws `size_ofRealData`,
+  `get_ofRealData` (`get (ofRealData K xs) i h = make (get xs i _) 0`), `size_reData`,
+  `get_reData` (`= re (get zs i _)`), `size_imData`, `get_imData`. `K` is an explicit argument of
+  the three data fields (`ComplexModelOps.reData K zs`): it is not determined by `Rs`/`Ks`. Each
+  default is `ArrayType.ofFn (ArrayType.size xs) fun i => …` (no fill, one pass), the law defaults
+  `by intros; simp`; no instance overrides them. Tensor wrappers in
+  `NumLean/Data/Tensor/Algebra/ComplexModel.lean`, generic in `{I nI} [IndexType I nI]`:
+  `Tensor.ofReal : R^[I] → K^[I]`, `Tensor.re`, `Tensor.im : K^[I] → R^[I]` and the `@[simp]`
+  lemmas `Tensor.getElem_ofReal` (`(ofReal x)[i] = make x[i] 0`), `Tensor.getElem_re`,
+  `Tensor.getElem_im`.
+  **C check** (`lake env lean -c` of a scratch file outside the repository, `Float^[n] ↔
+  Complex64^[n]` and `Float32^[n] ↔ Complex32^[n]`): each of `ofReal`, `re`, `im` compiles to one
+  specialized `Buffer.ofUFn.loop` (`…_spec__0___redArg`) over `size_t` byte offsets, called after
+  one `lean_alloc_sarray` of the result. Per element: one `memcpy` load of a `double`
+  (`float`), one or two `memcpy` stores (`ofReal` writes `re` at `i << 4` and `0` at `+8`). No
+  `lean_alloc_ctor`, `lean_box_float`, closure or `lean_apply` in the whole file (grep count 0), so
+  the defaults are kept at `Complex64` and `Complex32` and no `@[implemented_by]` override is
+  needed. Two small per-element costs remain, neither of which allocates: the index goes
+  `size_t → Nat → size_t` (`lean_usize_to_nat`/`lean_unbox`, a scalar box, because `ArrayType.ofFn`
+  passes a `Fin`), and `ofReal` reads its `0 : Float` from a once-cell (`lean_float_once`, a
+  load and a predicted branch).
 
 ## Phase 3: BLAS-1 fixed cost and fused kernels
 

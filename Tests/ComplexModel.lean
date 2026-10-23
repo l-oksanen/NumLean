@@ -1,0 +1,67 @@
+module
+
+public import NumLean
+public meta import NumLean
+
+@[expose] public section
+
+/-!
+The storage conversions of `ComplexModelOps` on scalar tensors (Phase 2, N23): `Tensor.ofReal`,
+`Tensor.re`, `Tensor.im` at `Complex64^[3]` and `Complex32^[3]` (exact on these values), and the
+`getElem` laws used at a generic complex model.
+-/
+
+namespace NumLean.Tests.ComplexModel
+
+open NumLean
+
+/-- The entries of a tensor, as a list. -/
+def entries {X : Type} {Ks K : Type} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] {nX : Nat}
+    [HasFlatRepr X Ks nX] {n : Nat} (x : Tensor X (Fin n)) : List X :=
+  (List.finRange n).map fun i => x[i]
+
+/-! ## `Float` / `Complex64` -/
+
+def x64 : Float^[3] := ⊞[1.0, -2.5, 0.25]
+def z64 : Complex64^[3] := Tensor.ofFn fun i : Fin 3 =>
+  ⟨[3.0, -1.0, 0.5][i], [-4.0, 2.0, 0.0][i]⟩
+
+#guard entries (Tensor.re (Tensor.ofReal (K := Complex64) x64)) == entries x64
+#guard entries (Tensor.im (Tensor.ofReal (K := Complex64) x64)) == [0, 0, 0]
+#guard entries (Tensor.ofReal (K := Complex64) x64) == [⟨1.0, 0⟩, ⟨-2.5, 0⟩, ⟨0.25, 0⟩]
+#guard entries (Tensor.re z64) == [3.0, -1.0, 0.5]
+#guard entries (Tensor.im z64) == [-4.0, 2.0, 0.0]
+
+/-! ## `Float32` / `Complex32` -/
+
+def x32 : Float32^[3] := ⊞[(1.0 : Float32), -2.5, 0.25]
+def z32 : Complex32^[3] := Tensor.ofFn fun i : Fin 3 =>
+  ⟨[3.0, -1.0, 0.5][i], [-4.0, 2.0, 0.0][i]⟩
+
+#guard entries (Tensor.re (Tensor.ofReal (K := Complex32) x32)) == entries x32
+#guard entries (Tensor.im (Tensor.ofReal (K := Complex32) x32)) == [0, 0, 0]
+#guard entries (Tensor.ofReal (K := Complex32) x32) == [⟨1.0, 0⟩, ⟨-2.5, 0⟩, ⟨0.25, 0⟩]
+#guard entries (Tensor.re z32) == [3.0, -1.0, 0.5]
+#guard entries (Tensor.im z32) == [-4.0, 2.0, 0.0]
+
+/-! ## The `getElem` laws at a generic complex model -/
+
+section Generic
+
+variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks] {n : Nat}
+
+example (x : R^[n]) (i : Fin n) :
+    (Tensor.re (Tensor.ofReal (K := K) x))[i] = RCOps.re (RCOps.make (K := K) x[i] 0) := by
+  rw [Tensor.getElem_re, Tensor.getElem_ofReal]
+
+example (x : R^[n]) (i : Fin n) :
+    (Tensor.im (Tensor.ofReal (K := K) x))[i] = RCOps.im (RCOps.make (K := K) x[i] 0) := by
+  simp
+
+example (z : K^[n]) (i : Fin n) :
+    RCOps.make (Tensor.re z)[i] (Tensor.im z)[i] = z[i] := by
+  simp [RCOps.make_re_im]
+
+end Generic
+
+end NumLean.Tests.ComplexModel

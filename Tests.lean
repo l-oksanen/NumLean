@@ -57,6 +57,7 @@ public import Tests.RankZeroKernels
 public import Tests.RankZeroTensor
 public import Tests.RealFunctions
 public import Tests.RealModel
+public import Tests.ComplexModel
 public import Tests.ComplexModelDiamonds
 public import Tests.Ragged
 public import Tests.RNormBridge

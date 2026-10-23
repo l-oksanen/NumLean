@@ -25,7 +25,37 @@ class ComplexModelOps (R : outParam Type) {Rs : outParam Type} [RealModelOps R R
   HasDefaultFlatRepr K Ks,
   TensorType Ks,
   TensorRingOps Ks K,
-  Axpy K K
+  Axpy K K where
+  /-- The real embedding of a storage: element `i` is `make xs[i] 0` (imaginary parts zero). One
+  pass, no fill. -/
+  ofRealData (xs : Rs) : Ks :=
+    ArrayType.ofFn (ArrayType.size xs) fun i => RCOps.make (ArrayType.get xs i.1 i.2) 0
+  /-- The real parts of a storage: element `i` is `re zs[i]`. One pass, no fill. -/
+  reData (zs : Ks) : Rs :=
+    ArrayType.ofFn (ArrayType.size zs) fun i => RCOps.re (ArrayType.get zs i.1 i.2)
+  /-- The imaginary parts of a storage: element `i` is `im zs[i]`. One pass, no fill. -/
+  imData (zs : Ks) : Rs :=
+    ArrayType.ofFn (ArrayType.size zs) fun i => RCOps.im (ArrayType.get zs i.1 i.2)
+  size_ofRealData (xs : Rs) : ArrayType.size (ofRealData xs) = ArrayType.size xs := by
+    intros; simp
+  get_ofRealData (xs : Rs) (i : Nat) (h : i < ArrayType.size (ofRealData xs)) :
+      ArrayType.get (ofRealData xs) i h =
+        RCOps.make (ArrayType.get xs i (size_ofRealData xs ▸ h)) 0 := by
+    intros; simp
+  size_reData (zs : Ks) : ArrayType.size (reData zs) = ArrayType.size zs := by
+    intros; simp
+  get_reData (zs : Ks) (i : Nat) (h : i < ArrayType.size (reData zs)) :
+      ArrayType.get (reData zs) i h = RCOps.re (ArrayType.get zs i (size_reData zs ▸ h)) := by
+    intros; simp
+  size_imData (zs : Ks) : ArrayType.size (imData zs) = ArrayType.size zs := by
+    intros; simp
+  get_imData (zs : Ks) (i : Nat) (h : i < ArrayType.size (imData zs)) :
+      ArrayType.get (imData zs) i h = RCOps.im (ArrayType.get zs i (size_imData zs ▸ h)) := by
+    intros; simp
+
+attribute [simp] ComplexModelOps.size_ofRealData ComplexModelOps.get_ofRealData
+  ComplexModelOps.size_reData ComplexModelOps.get_reData ComplexModelOps.size_imData
+  ComplexModelOps.get_imData
 
 /-- The laws of `ComplexModelOps` that floats break, mirroring `LawfulRealModelOps`. -/
 class LawfulComplexModelOps {R : outParam Type} {Rs : outParam Type} [RealModelOps R Rs]
