@@ -599,6 +599,107 @@ first").
   the innermost kernel run with count 1: a property of `View`'s shapes (`jshape.prod h(nX)`), not of
   the walk; not changed here.
 
+**s3: measurement after the port; the rank-1 path (owner's step 2) is not needed.**
+
+- **Conditions.** The bench is the file of s1, unchanged (`cmp` against the saved copy), rebuilt at
+  `b6650e3` (`lake build blas1FixedCostBenchmark`; the binary and its `libNumLeanNative.so` are saved in
+  `/tmp/numlean-g1-p3/after/`, the baseline of s1 in `/tmp/numlean-g1-p3/`). 8 rounds, in each round the
+  baseline and the new binary one after the other, the order swapped every round, each execution
+  `LD_LIBRARY_PATH=<its lib> taskset -c 11 <binary>` after the same gate as in s1 (load < 6, it was
+  2.8–5.4 at the starts; CPU 10 ≥ 90 % and CPU 11 ≥ 97 % idle over 3 s); `user` ≈ `wall` in all 16. The
+  P-core clock moved between rounds (the baseline `x + y` at `n = 2` ranges over 98–150 ns), so the tables use
+  the minimum over the 8 rounds of each body's best trial, as in s1; the last column is the median over
+  the rounds of the paired ratio after/before (the two executions of a round are back to back).
+- **After table** (ns per call; `ref` is the hand-written loop in the same, new binary, the same code
+  as in s1; remaining setup = after − ref):
+
+  | `n` | operation | before | after | ref | remaining setup | after/ref | paired after/before |
+  |---|---|---:|---:|---:|---:|---:|---:|
+  | 2 | `x + y` | 98.0 | 6.4 | 3.9 | 2.5 | 1.64 | 0.07 |
+  | 2 | `a • x` | 96.7 | 5.5 | 4.1 | 1.4 | 1.34 | 0.06 |
+  | 2 | `Axpy.axpy a x y` | 97.8 | 5.9 | 3.8 | 2.1 | 1.55 | 0.06 |
+  | 2 | `inner Float x y` | 94.5 | 7.8 | 6.4 | 1.4 | 1.22 | 0.08 |
+  | 16 | `x + y` | 103.7 | 18.8 | 17.3 | 1.5 | 1.09 | 0.18 |
+  | 16 | `a • x` | 108.8 | 21.1 | 14.1 | 7.0 | 1.50 | 0.18 |
+  | 16 | `Axpy.axpy a x y` | 110.7 | 20.8 | 17.3 | 3.5 | 1.20 | 0.19 |
+  | 16 | `inner Float x y` | 100.6 | 14.4 | 9.6 | 4.8 | 1.50 | 0.14 |
+  | 4096 | `x + y` | 3 878 | 3 801 | 3 755 | 46 | 1.01 | 0.99 |
+  | 4096 | `a • x` | 2 643 | 2 824 | 2 950 | −126 | 0.96 | 1.07 |
+  | 4096 | `Axpy.axpy a x y` | 3 880 | 3 770 | 3 775 | −5 | 1.00 | 0.98 |
+  | 4096 | `inner Float x y` | 3 820 | 3 735 | 3 711 | 24 | 1.01 | 0.98 |
+  | 10⁶ | `x + y` | 1 001 654 | 966 283 | 974 117 | −7 834 | 0.99 | 0.99 |
+  | 10⁶ | `a • x` | 643 223 | 763 448 | 744 317 | 19 131 | 1.03 | 1.16 |
+  | 10⁶ | `Axpy.axpy a x y` | 977 782 | 974 412 | 982 672 | −8 260 | 0.99 | 1.00 |
+  | 10⁶ | `inner Float x y` | 920 952 | 933 199 | 929 892 | 3 307 | 1.00 | 1.02 |
+  | `Float^[2]` | `x + y` | 45.6 | 5.1 | 3.7 | 1.4 | 1.38 | 0.11 |
+  | `Float^[2]` | `a • x` | 45.1 | 4.2 | 4.1 | 0.1 | 1.02 | 0.10 |
+  | `Float^[2]` | `Axpy.axpy a x y` | 43.7 | 5.0 | 3.7 | 1.3 | 1.35 | 0.12 |
+  | `Float^[2]` | `inner Float x y` | 95.2 | 7.8 | 4.1 | 3.7 | 1.90 | 0.08 |
+
+  The setup of ≈ 100 ns (≈ 45 ns at `Float^[2]`, 102 ns for its `inner`) is down to 1.4–3.7 ns at
+  `n = 2`; the new calls cost 4–8 ns at `n = 2` and 14–21 ns at `n = 16`, 12–18× and 5–7× faster than
+  before. The `inner` at `Float^[2]` no longer differs from the other three.
+- **`n = 4096` and `10^6`: the loop is unchanged.** The strided kernels are the same functions as before.
+  Their machine code in the two binaries (`objdump -d --disassemble=<kernel>` of `axpyStrided`,
+  `scalStrided`, `dotStrided`, addresses stripped) is identical except for the jump targets; only the
+  placement differs (the loop of `scalStrided` starts at offset `0x10` of its 64-byte line in the baseline,
+  at `0x20` now). After/before is 0.97–1.07 at `n = 4096`, 0.96–1.02 at `10^6` for `+`, `axpy`, `inner`
+  (best of 8 and median of the pairs). The one outlier is `a • x` at `10^6`: 1.19 (best) and 1.16 (median
+  of the pairs). Against the reference of the same execution that is 0.85–0.89 for the baseline's kernel
+  (in all 8 rounds) against 0.98–1.03 for the new one, while the reference
+  rows of the two binaries agree (744 against 747 µs). The kernel is the same instructions, so this is
+  the placement of a memory-bound loop (see the benchmarking notes), not a slower loop; I have not
+  forced the placement to confirm it.
+- **L-BFGS direction** (`Float^[2]`, ns per direction): 5 pairs 1839 → 274 (flat loops in the same binary
+  221: ratio 1.24, was 9.0); 10 pairs 3528 → 474 (flat 411: ratio 1.15, was 8.6). The generic
+  `lbfgsDirection` takes 6.7× and 7.4× less time; the remaining ≈ 52 and ≈ 62 ns per direction are 1.5–2.4 ns
+  for each of the 22 and 42 generic calls. SciLean measured 0.19 ms against 0.137 ms (1.39) for the whole
+  optimization, where the line search and the function evaluations are in both; the direction alone
+  is now within 15–24 % of flat loops.
+- **The C of the four operations** (`.lake/build/ir/Benchmarks/Blas1FixedCostBenchmark.c` at `b6650e3`;
+  `…/after/Blas1FixedCostBenchmark.after.c`). No `lean_alloc_*`, no `lean_box_usize`, no
+  `HTuple.toVector`, `Array.mapMUnsafe`, `loopShape`, `loopStrides`, no closure, no `lean_apply`, in the
+  operation at either size. `addOp` (run-time `n`; `smulOp`, `axpyOp` are the same without the constant
+  `1.0` / with the scalar argument):
+  ```c
+  v_map = lean_obj_once(&addOp___closed__0, …);          // Layout.id, a constant
+  v_stride = lean_ctor_get(v_map, 1);
+  v_value = lean_ctor_get(v_stride, 0);  v_value2 = lean_ctor_get(v_value, 0);
+  v_one = lean_float_once(&addOp___closed__1, …);         // 1.0
+  v_off = lean_usize_once(&addOp___closed__2, …);         // offset 0
+  v_s = lean_usize_of_nat(v_value2);  v_cnt = lean_usize_of_nat(v_n);
+  return axpyStrided___at___addOp_spec__0(v_one, y, v_off, v_s, z, v_off, v_s, v_cnt);
+  ```
+  At `Float^[2]` the count is `((size_t)2ULL)`. `innerOp`/`innerOp2` call the specialised
+  `Tensor.dot` (not inlined: `lean_unsigned_to_nat(1u)` for `nX`, `n` or `2` for `nI`), which does the
+  same reads, `lean_nat_mul(nI, nX)` (a multiplication of small naturals, `lean_dec` after the
+  `lean_usize_of_nat`), the once-cell `0.0`, and one call of `dotStrided`.
+  **What still happens per call besides the loop:** one once-cell read of the identity layout
+  and the loads of its stride (3 `lean_ctor_get`, 1 `lean_usize_of_nat`); the constants (offset, scalar
+  `1.0`) from once-cells (a flag test each); `lean_usize_of_nat n`; for `inner` the call of the dot
+  wrapper and `nI * nX`; the call of the strided kernel (tail-recursive, unboxed `double`) with its
+  prologue and, in the kernels that write (e.g. `scalStrided`), one exclusivity test per element (`cmpl $1,(%rax)`)
+  as before. Nothing depends on the rank beyond the `match`, which is gone at a literal rank 1.
+- **Decision on step 2: not needed.** The specialised rank-1 code is what step 2 would write: it reads
+  the offset and the single stride from the layout record (the C above) and calls the strided kernel
+  directly, with no vector, no allocation and no per-operation copy (the six `…Impl`s share
+  `Tensor.walk1`/`walk2`). The remaining cost is 1.4–3.7 ns at `n = 2` (a few ns, within 10 % of the
+  call) and, at `n = 16`, 1.5 ns for `+`, 3.5 ns for `axpy`, 4.8 ns for `inner` (the dot wrapper call and
+  `nI * nX` at a run-time size, which a rank-1 path would still compute) and 7.0 ns for `a • x`. The
+  last is not setup: the path before the kernel is the same reads for `+` and `•` (and `+` is at
+  1.09), the extra is absent at `n = 2` (1.4 ns) and at `4096`, and the kernel `scalStrided` is
+  unchanged by this phase. I did not find its cause (a candidate: the exit of the `n`-iteration loop
+  of `scalStrided`, a general-stride loop, against the unit-stride `refScalLoop`; not measured), and no
+  change of the operation's setup can remove it. A `stride == 1` test that selects a unit-stride kernel
+  would be a change of the kernels, not of the setup; it was not made, and the loops at `n ≥ 4096` are
+  at the reference already.
+- **Outside this phase.** The native `Complex64` `dot`, `gemv` and `gemm`
+  (`NumLean/Data/Scalars/Complex64/Impl/TensorAlgebra.lean`, `tensorDotNative`, `tensorGemvNative`,
+  `tensorGemmNative`) still build their descriptor `Array Nat` on every call (`Array.emptyWithCapacity`,
+  `pushIndex`, `pushStrides`, and the native kernel then reads it); the fast path of this phase is
+  checked at `Float`. The generic gemv, ger and gemm loops (`gemvRowsRec` etc.) also still use
+  `loopShape`/`loopStrides`.
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
