@@ -89,6 +89,7 @@ and `Float32` alike (C1's reason to exist).
 | bit pattern → float | `IEEEBinary.ofBits` (field, `unpack_ofBits`; `Float.ofBits`/`Float32.ofBits`) |
 | the constant `2^k` | `IEEEBinary.twoPow F k` (`TwoPowInRange F k`: `emin ≤ k < maxExponent + p`), `isFinite_twoPow`, `toReal_twoPow` (generalizes `two63`, `minSubnormal`) |
 | exact scaling | `IEEEBinary.scaleB x k = x * twoPow F k`, `toReal_scaleB` (hypotheses: `hover : \|toReal x * 2^k\| ≤ maxFinite F`, `hunder : 0 ≤ k ∨ toReal x = 0 ∨ minNormal F ≤ \|toReal x * 2^k\|`; `Data/Scalars/IEEE/Exact.lean`) |
+| Sterbenz | `IEEEBinary.sterbenz` (`b/2 ≤ a ≤ 2b`, both finite: `IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b`), from `IsBinaryFloat.sub_of_sterbenz`; `abs_toReal_le_maxFinite` |
 | FMA | `IEEEBinary.fma`, `isFinite_fma`, `fma_error_le`, `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model `UnpackedFloat.fma`; `Float.exactFma`, `Float32.exactFma` |
 
 ## Names (proposed; the gate reviews them in Phase 1)

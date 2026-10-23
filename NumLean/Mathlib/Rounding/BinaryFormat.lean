@@ -124,6 +124,43 @@ theorem IsBinaryFloat.mul_two_zpow_of_le_abs {x : ℝ} {k : ℤ} (h : IsBinaryFl
       zpow_le_zpow_right₀ (by norm_num) (by omega)
     linarith
 
+/-- **Sterbenz.** The difference of two floats `x`, `y` with `y / 2 ≤ x ≤ 2 y` is a float, with no
+assumption on the exponents (so also in the subnormal range): `|x - y|` is at most `min x y`, and
+`x - y` is an integer multiple of `2^min(ex, ey)`, whose integer is bounded by the significand of
+the smaller operand. -/
+theorem IsBinaryFloat.sub_of_sterbenz {x y : ℝ} (hx : IsBinaryFloat p emin x)
+    (hy : IsBinaryFloat p emin y) (h1 : y / 2 ≤ x) (h2 : x ≤ 2 * y) :
+    IsBinaryFloat p emin (x - y) := by
+  obtain ⟨M, e, he, hM, rfl⟩ := hx
+  obtain ⟨N, f, hf, hN, rfl⟩ := hy
+  have hy0 : 0 ≤ (N : ℝ) * 2 ^ f := by linarith
+  have hx0 : 0 ≤ (M : ℝ) * 2 ^ e := by linarith
+  have hd1 : |(M : ℝ) * 2 ^ e - N * 2 ^ f| ≤ (M : ℝ) * 2 ^ e := by
+    rw [abs_le]; constructor <;> linarith
+  have hd2 : |(M : ℝ) * 2 ^ e - N * 2 ^ f| ≤ (N : ℝ) * 2 ^ f := by
+    rw [abs_le]; constructor <;> linarith
+  have h2e : (0 : ℝ) < 2 ^ e := zpow_pos (by norm_num) _
+  have h2f : (0 : ℝ) < 2 ^ f := zpow_pos (by norm_num) _
+  rcases le_total e f with hef | hef
+  · have hK : (M : ℝ) * 2 ^ e - N * 2 ^ f = ((M - N * 2 ^ (f - e).toNat : ℤ) : ℝ) * 2 ^ e := by
+      rw [int_mul_two_zpow_eq_of_le N hef]; push_cast; ring
+    refine ⟨M - N * 2 ^ (f - e).toNat, e, he, ?_, hK⟩
+    rw [hK, abs_mul, abs_of_pos h2e] at hd1
+    have h3 : |((M - N * 2 ^ (f - e).toNat : ℤ) : ℝ)| ≤ |(M : ℝ)| := by
+      refine le_of_mul_le_mul_right (hd1.trans ?_) h2e
+      exact mul_le_mul_of_nonneg_right (le_abs_self _) h2e.le
+    have h4 : |M - N * 2 ^ (f - e).toNat| ≤ |M| := by exact_mod_cast h3
+    exact lt_of_le_of_lt h4 hM
+  · have hK : (M : ℝ) * 2 ^ e - N * 2 ^ f = ((M * 2 ^ (e - f).toNat - N : ℤ) : ℝ) * 2 ^ f := by
+      rw [int_mul_two_zpow_eq_of_le M hef]; push_cast; ring
+    refine ⟨M * 2 ^ (e - f).toNat - N, f, hf, ?_, hK⟩
+    rw [hK, abs_mul, abs_of_pos h2f] at hd2
+    have h3 : |((M * 2 ^ (e - f).toNat - N : ℤ) : ℝ)| ≤ |(N : ℝ)| := by
+      refine le_of_mul_le_mul_right (hd2.trans ?_) h2f
+      exact mul_le_mul_of_nonneg_right (le_abs_self _) h2f.le
+    have h4 : |M * 2 ^ (e - f).toNat - N| ≤ |N| := by exact_mod_cast h3
+    exact lt_of_le_of_lt h4 hN
+
 /-! ### Nearest floats -/
 
 theorem IsNearestFloat.isBinaryFloat {x r : ℝ} (h : IsNearestFloat p emin x r) :
