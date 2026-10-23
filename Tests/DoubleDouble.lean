@@ -10,7 +10,7 @@ public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
 
 /-!
-# Tests of `NumLean.Data.Scalars.DoubleDouble.Basic`
+# Tests of `NumLean.Data.Scalars.DoubleDouble` (`Basic`, `Add`, `Mul`)
 
 `ofF` keeps the value, and `normalize` of a pair with `|lo| ≤ |hi|` keeps the exact value
 (`normalize_spec`) and returns a normalized pair: `hi + lo = hi` computed in `F` (so `hi` is a

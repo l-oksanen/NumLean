@@ -16,9 +16,10 @@ public import NumLean.Data.Scalars.DoubleDouble.Basic
 **Bound** (`mulF_spec`). For a normalized `x` and finite `y`, with `u = unitRoundoff F`,
 the result is normalized and
 `|z - x y| ≤ 2 u² / (1 - u)² · |x y|`.
-The constant `≈ 2u²` is the one the plan states for Algorithm 9 of Joldes–Muller–Popescu (not
-re-derived from their text; no gap between it and the proof below). The proof here needs no condition on the precision beyond `2 ≤ p`, and the hypotheses
-are explicit and on the exact values, where JMP only assume that no underflow or overflow occurs:
+The constant `≈ 2u²` is the one cited for Algorithm 9 of Joldes–Muller–Popescu (from library
+documentation, not re-derived from their text); the only gap to it is the factor `(1-u)⁻²`
+(plan note, "Phase 2 record: error constants"). The proof here needs no condition on the precision
+beyond `2 ≤ p`, and the hypotheses are explicit and on the exact values, where JMP only assume that no underflow or overflow occurs:
 
 * `hover : 2 |a y| ≤ maxFinite F`: the product, and the intermediate values up to the final
   sum `ch + cl3 ≈ a y (1 + O(u))`, cannot overflow;
@@ -30,9 +31,10 @@ are explicit and on the exact values, where JMP only assume that no underflow or
 `DoubleDouble.mul x y` is `DWTimesDW3` (Algorithm 12): `twoProd` of the high parts, the cross terms
 `α β`, `a β`, `α b` through one multiplication and two FMAs, then `cl1 + cl2` and `normalize`.
 `mul_spec` (hypotheses `3 ≤ p`, `hover`, `hunder` on the product of the high parts, as above) gives
-`|z - x y| ≤ 6 u² / (1 - 4 u) |x y|`. JMP 2017 state `5 u²` for it; the bookkeeping here (the
-`mul_aux_*` lemmas, which add up the rounding errors in ℝ) gives `6 u² / (1 - 4 u)`, so the constant
-is about one `u²` worse than theirs.
+`|z - x y| ≤ 6 u² / (1 - 4 u) |x y|`. JMP 2017 state `5 u²` for it (Muller–Rideau 2022 improve
+it); the bookkeeping here (the `mul_aux_*` lemmas, which add up the rounding errors in ℝ) gives
+`6 u² / (1 - 4 u)`, so the constant is about one `u²` above JMP and about two above Muller–Rideau
+(plan note, "Phase 2 record: error constants").
 -/
 
 namespace NumLean

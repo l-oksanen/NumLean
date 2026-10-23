@@ -12,7 +12,9 @@ not exist or depends on a postulate other than `propext`, `Classical.choice` and
 `sorryAx`, `Lean.ofReduceBool`, or a declared postulate), and it is silent on success. Below, one
 guard per main theorem of Phase 1 of `ai/notes/exactness_toolkit_plan.md`: the pure-ℝ grid, the
 bridge to `IEEEBinary`, FMA, exact scaling by `2^k`, Sterbenz, Fast2Sum / TwoSum / TwoProduct, the
-magic-number rounding, and the exact value of a bit pattern. (`Tests/Audit.lean` checks all library
+magic-number rounding, and the exact value of a bit pattern. The section "Phase 2" guards the
+double-double theorems (`normalize_spec`, `mulF_spec`, `mul_spec`, `add_spec` and its two cases)
+and the pure-ℝ analysis of `add` (`NumLean/Mathlib/Rounding/DoubleWord.lean`). (`Tests/Audit.lean` checks all library
 constants at once; these guards pin the named theorems of the phase, so that renaming or removing one
 of them is an error here.)
 -/

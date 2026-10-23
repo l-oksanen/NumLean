@@ -32,6 +32,26 @@ The layer also holds the format-generic part of the laws of decimal literals (`#
 literals`): the exact values of the table entries and of small naturals, and the error of the fast
 and of the slow path of `ofScientific`. A type states `ofScientific_error_le` by unfolding its
 `ofScientific` and applying these.
+
+## Hypotheses of the exactness lemmas (plan rule 3)
+
+The exactness lemmas (`Exact.lean`, `ErrorFree.lean`, `DoubleDouble/`) state their hypotheses in one
+style.
+* Hypotheses are on exact values `toReal x` and on finiteness (`ROps.IsFinite x`), never on unpacked
+  records. The constants are named abbrevs: `precision F`, `emin F`, `maxFinite F`, `minNormal F`,
+  `unitRoundoff F`, `exactProductBound F`, `DoubleDouble.productBound F`.
+* No overflow is `|exact| ≤ maxFinite F` (`toReal_add_of_isBinaryFloat`, `isFinite_add_of_abs_le`),
+  or a stated margin: `2 |a|, 2 |b| ≤ maxFinite F` for `twoSum_spec`,
+  `2 (|x.hi| + |y.hi|) ≤ maxFinite F` for `DoubleDouble.add_spec`.
+* An underflow hypothesis appears only where the classical proof needs one: `minNormal F ≤ |…|` or a
+  zero value (or `0 ≤ k`) for `toReal_scaleB`; `exactProductBound F ≤ |a b|` or `a b = 0` for
+  `twoProd_spec`; `DoubleDouble.productBound F ≤ |…|` or zero for `DoubleDouble.mulF_spec` and
+  `DoubleDouble.mul_spec`.
+* Underflow-tolerant results carry no underflow hypothesis: `sterbenz`, `fastTwoSum_spec`,
+  `twoSum_spec`, `DoubleDouble.add_spec`.
+* Format conditions are explicit hypotheses: `3 ≤ precision F` (`DoubleDouble.add_spec`,
+  `DoubleDouble.mul_spec`), `TwoPowInRange F k` (`toReal_scaleB`).
+* Statements name their results with `let` (`let s := (twoSum a b).1`, `let u := unitRoundoff F`).
 -/
 
 namespace NumLean
