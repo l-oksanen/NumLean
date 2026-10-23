@@ -38,7 +38,7 @@ Launch after C2 (PR #9) is merged and the local master is up to date with the fo
    declaration) and which SciLeanAMR workaround the new API replaces (§ Downstream cleanup), so the
    SciLean bump after G1 can remove them; do not edit those repositories.
 
-## Phase 1: Classes moved from SciLean, the inner-product scalar
+## Phase 1: Classes moved from SciLean, the inner-product scalar [done]
 
 - **N24, norm laws.** Move `LawfulRNorm X` (triangle inequality, `rnorm (c • v) = |c| * rnorm v`,
   continuity) and `LawfulRNormInner 𝕜 X` (`rnorm v = √⟪v, v⟫`) into NumLean, next to `RNorm`, with
@@ -163,8 +163,12 @@ here.
   GMRES(1), are called with no explicit scalar. At `Float^[3]` the real one solves `2 • x = b`
   (`b / 2`); at `Complex64^[3]` with the complex-linear `A x = (2i) • x` the complex one gives
   `-(i/2) • b` exactly, while the real one (scalar `Float`, real inner product) returns `0`,
-  the documented semantic difference. `gmrescStep` at `Float^[3]` fails to elaborate (checked with
-  `#guard_msgs (drop error)`).
+  the documented semantic difference. `gmrescStep` at `Float^[3]` fails to elaborate; the test uses
+  `fail_if_success exact (let _ := gmrescStep …; trivial)`, so the build fails if `Float^[3]` ever
+  gets a `ComplexScalarOf` instance (positive control done by hand: the same call at `Complex64^[3]`
+  makes `fail_if_success` fail).
+- Left for Phase 4 (docs pass): the docstrings of `LawfulRNorm`/`LawfulRNormInner` still say "added
+  by the following steps of the plan", and the `LawfulRNorm` docstring omits `ℂ^[I]`.
 
 ## Phase 2: Complex-scalar storage and the flat length
 
@@ -183,9 +187,31 @@ Workflow-step-build: changed
   - **cheap conversions between `Rs` and `Ks`**: the real embedding `Rs → Ks` (imaginary parts
     zero) and the real and imaginary parts `Ks → Rs`, as storage-level operations (one pass, no
     per-element boxing; check the C at `Complex64`/`Float`), with their laws at `get` level;
-  - instances `ComplexModelOps Float Complex64 _`, `ComplexModelOps Float32 Complex32 _` and the
-    real case `ComplexModelOps R R Rs` from `RealModelOps R Rs` (so code generic in `K` runs at a
-    real `K` too), and `ComplexModelOps ℝ ℂ _` if `ℂ`'s storage exists (otherwise record why not).
+  - instances `ComplexModelOps Float Complex64 _`, `ComplexModelOps Float32 Complex32 _`, and
+    `ComplexModelOps ℝ ℂ _` if `ℂ`'s storage exists (otherwise record why not). The real case
+    `ComplexModelOps R R Rs` from `RealModelOps R Rs` (so code generic in `K` runs at a real `K`
+    too) is **optional**, subject to diamond rule 2 below; if it is left out, record why, and code
+    generic in `K` needs `RealModelOps` separately for a real `K`.
+  **Diamond-freedom is part of the exit criterion (owner, 2026-10-23: worried about type-class
+  diamonds and odd inference paths):**
+  1. *Before porting anything*, list every path to each parent that `ComplexModelOps R K Ks` shares
+     with `RealModelOps R Rs` (`RCOps`, `ArrayType`, `HasDefaultFlatRepr`, `TensorType`,
+     `TensorRingOps`, `Axpy`, `FieldOps R`), record the list here, and choose the bundling (which are
+     `extends` parents, which instance arguments, which fields) that minimizes shared parents. Prefer
+     instance arguments over `extends` for anything `RealModelOps` already provides.
+  2. The real-case instance `ComplexModelOps R R Rs` (from `RealModelOps R Rs`) is **optional**: add
+     it only if every pair of paths it creates is defeq at `with_reducible_and_instances rfl` and
+     instance search does not get measurably slower; otherwise leave it out and record why (code
+     generic in `K` then needs `RealModelOps` separately for real `K`; acceptable).
+  3. Test module `Tests/ComplexModelDiamonds.lean` (imported by `Tests.lean`), for `Float`/`Complex64`,
+     `Float32`/`Complex32` and, if the real-case instance exists, `Float`/`Float`: `example`s that
+     each shared parent reached by the two paths is equal by `with_reducible_and_instances rfl`;
+     `#synth` checks of each parent at a concrete and at a generic `K`; representative generic
+     signatures (`K^[m, n]`, `Axpy K (K^[n])`, `TensorRingOps Ks K`, `HasFlatRepr`) elaborated under a
+     low `set_option synthInstance.maxHeartbeats` (record the value here) so that a slowdown fails the
+     build.
+  4. If a diamond can only be fixed by changing `RealModelOps` or `RCOps`, **stop for an owner
+     decision** instead of working around it.
   A `LawfulComplexModelOps` mirrors `LawfulRealModelOps`. The goal: generic code writes
   `{K Ks : Type} [ComplexModelOps R K Ks]` and uses `K^[m, n]` with no further storage binders.
   Port every NumLean use of the long binder list. This is a hierarchy change: refactor directly,
@@ -199,9 +225,14 @@ Workflow-step-build: changed
   which and why. SciLean's stiff plan Phase 2 (`StageSolver.dense`) waits on this item.
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; a test
-writes a generic `[RCOps R K]` function returning `K^[m, n]` with no storage binders and runs it at
-`Complex64` and `Float`; `HasFlatRepr` at `Float^[3]`, `Float^[3, 4]` and a product gives the
-normalized length by `rfl`; the choices and the `### Removed names` recorded.
+writes a generic `[ComplexModelOps R K Ks]` function returning `K^[m, n]` with no storage binders
+and runs it at `Complex64` and `Complex32`, and at `Float` through the real-case instance if it
+exists (otherwise the `Float` run uses a `[RealModelOps R Rs]` version, and the reason the real-case
+instance was left out is recorded); `HasFlatRepr` at `Float^[3]`, `Float^[3, 4]` and a product gives the
+normalized length by `rfl`; the choices and the `### Removed names` recorded; the shared-parent list
+and `Tests/ComplexModelDiamonds.lean` as in item 1–3 of the N23 diamond rules (every shared parent
+defeq at `with_reducible_and_instances rfl`, generic signatures elaborating under the recorded low
+`synthInstance.maxHeartbeats`).
 
 ## Phase 3: BLAS-1 fixed cost and fused kernels
 
@@ -250,7 +281,7 @@ kernels within 10 % of hand-written loops); IR checks recorded.
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
   pattern (the binder line generic code should write now), the BLAS-1 fast path and the fused
-  kernels.
+  kernels. Also fix the stale `LawfulRNorm`/`LawfulRNormInner` docstrings (Phase 1 decisions).
 - **§ Downstream cleanup** in this note: per item, the SciLean `GAP(N…)` markers (file,
   declaration) and the SciLeanAMR workaround (file, what to delete or replace) that the new API
   removes, and the `### Removed names` table. Mark N25 as the precondition of SciLean's stiff plan
@@ -273,3 +304,9 @@ downstream table reviewed by the gate.
 
 | old | new | phase |
 |---|---|---|
+| `SciLean.LawfulRNorm` | `NumLean.LawfulRNorm` | 1 |
+| `SciLean.LawfulRNormInner` | `NumLean.LawfulRNormInner` | 1 |
+| `SciLean.Spec.LinearAlgebra.rnorm_nonneg_of_lawful` | `NumLean.LawfulRNorm.rnorm_nonneg` | 1 |
+| `SciLean.CopyInto` | `NumLean.CopyInto` | 1 |
+| `SciLean.LawfulCopyInto` (`.copyInto_eq`) | `NumLean.CopyInto.copyInto_eq` (law is a field; no `LawfulCopyInto`) | 1 |
+| `SciLean.Impl.ODE.copyByValue` | `NumLean.CopyInto.byValue` | 1 |
