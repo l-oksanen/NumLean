@@ -164,7 +164,17 @@ example (n : Nat) : Axpy K (K^[n]) := inferInstance
 example : TensorRingOps Ks K := inferInstance
 example : HasFlatRepr K Ks 1 := inferInstance
 example (n : Nat) : HasFlatRepr (K^[n]) Ks n := inferInstance
+example (m n : Nat) : HasFlatRepr (K^[m, n]) Ks (m * n) := inferInstance
 
 end Generic
+
+section Complex64Lengths
+
+set_option synthInstance.maxHeartbeats 250
+
+example (n : Nat) : HasFlatRepr (Complex64^[n]) (Buffer Complex64) n := inferInstance
+example (m n : Nat) : HasFlatRepr (Complex64^[m, n]) (Buffer Complex64) (m * n) := inferInstance
+
+end Complex64Lengths
 
 end NumLean.Tests.ComplexModelDiamonds

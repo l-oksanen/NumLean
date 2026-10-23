@@ -44,6 +44,36 @@ def z32 : Complex32^[3] := Tensor.ofFn fun i : Fin 3 =>
 #guard entries (Tensor.re z32) == [3.0, -1.0, 0.5]
 #guard entries (Tensor.im z32) == [-4.0, 2.0, 0.0]
 
+/-! ## Exit test: generic functions returning `K^[m, n]`, no storage binders -/
+
+section Exit
+
+/-- Generic in the complex model; the scalars `R`, `K` and the storages are inferred at the call
+site. -/
+def hessenbergLike {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
+    (m n : Nat) (a b : K) : K^[m, n] :=
+  Tensor.ofFn fun (i, j) => if j.1 + 1 ≥ i.1 then a * b else 0
+
+/-- The `[RealModelOps R Rs]` version for a real scalar. There is no instance
+`ComplexModelOps R R Rs` (it would change the instance path of all real code and slow it down, see
+`### Phase 2 decisions` in `ai/notes/gaps_g1_plan.md`), so generic-`K` code does not run at
+`Float` and a real version is needed. -/
+def hessenbergLikeReal {R Rs : Type} [RealModelOps R Rs] (m n : Nat) (a b : R) : R^[m, n] :=
+  Tensor.ofFn fun (i, j) => if j.1 + 1 ≥ i.1 then a * b else 0
+
+def hessenbergEntries {X Ks K : Type} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] {nX : Nat}
+    [HasFlatRepr X Ks nX] {m n : Nat} (x : Tensor X (Fin m × Fin n)) : List X :=
+  (List.finRange m).flatMap fun i => (List.finRange n).map fun j => x[(i, j)]
+
+#guard hessenbergEntries (hessenbergLike 3 3 (⟨1.0, 1.0⟩ : Complex64) ⟨0.0, 2.0⟩) ==
+  [⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, 0, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩]
+#guard hessenbergEntries (hessenbergLike 3 3 (⟨1.0, 1.0⟩ : Complex32) ⟨0.0, 2.0⟩) ==
+  [⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩, 0, ⟨-2.0, 2.0⟩, ⟨-2.0, 2.0⟩]
+#guard hessenbergEntries (hessenbergLikeReal 3 3 (2.0 : Float) 3.0) ==
+  [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 0.0, 6.0, 6.0]
+
+end Exit
+
 /-! ## The `getElem` laws at a generic complex model -/
 
 section Generic

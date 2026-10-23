@@ -342,6 +342,16 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
   instance search (`HasFlatRepr (K^[n]) Ks (n * 1)` fails to synthesize: `flatLength` is not
   unfolded at instance transparency), so downstream code that spells the old length must spell the
   normalized one.
+- **Downstream-visible change (s5).** The length of `instHasFlatReprTensor` changed from
+  `nI * nX` to `Tensor.flatLength nI nX`. It is `nI` at a scalar element, `nI * nX` otherwise, and
+  equal to `nI * nX` by `Tensor.flatLength_eq_mul`. Code that names the instance's length or
+  states `n * 1` must be updated (see `§ Downstream cleanup`).
+- **Exit test (s7).** `Tests/ComplexModel.lean` has `hessenbergLike {R Rs} [RealModelOps R Rs]
+  {K Ks} [ComplexModelOps R K Ks] (m n) (a b : K) : K^[m, n]` run by `#guard` at `Complex64` and
+  `Complex32` with no explicit scalar, and `hessenbergLikeReal {R Rs} [RealModelOps R Rs]` at
+  `Float` (no real-case instance, see above). `Tests/ComplexModelDiamonds.lean` checks
+  `HasFlatRepr (K^[n]) Ks n` and `HasFlatRepr (K^[m, n]) Ks (m * n)` at a generic `K` and at
+  `Complex64` under `synthInstance.maxHeartbeats 250`.
 - **Binder-list audit (s6).** The only NumLean use of the long list on a generic scalar,
   `argMax` in `Benchmarks/ScalarCompareBenchmark.lean`, is now `{R Rs : Type} [RealModelOps R Rs]`
   with `x : R^[Fin n]`; the measured loop is unchanged. Grep of `NumLean/`, `Tests/`, `Benchmarks/`
@@ -447,3 +457,4 @@ downstream table reviewed by the gate.
 | `SciLean.CopyInto` | `NumLean.CopyInto` | 1 |
 | `SciLean.LawfulCopyInto` (`.copyInto_eq`) | `NumLean.CopyInto.copyInto_eq` (law is a field; no `LawfulCopyInto`) | 1 |
 | `SciLean.Impl.ODE.copyByValue` | `NumLean.CopyInto.byValue` | 1 |
+| (none) | Phase 2 removed or renamed no names; it added `ComplexModelOps`, `Tensor.ofReal/re/im`, `Tensor.flatLength`, and changed the length index of `instHasFlatReprTensor` | 2 |
