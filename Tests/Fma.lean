@@ -17,7 +17,8 @@ public meta import NumLean.Data.Scalars.Float32.Fma
   `±0`, overflow (also overflow of the product alone that the fused sum avoids), signed zeros,
   `∞ * 0`, `∞ - ∞`, `NaN`. A `NaN` result is stored as the model's canonical `NaN` (the sign of the
   default `NaN` of the C library is platform specific) and compared as "both `NaN`";
-* the compiled code gives the same bits on the tables (`#guard`);
+* the compiled code gives the same bits on the tables (`#guard`), and the model body and the
+  compiled code agree on every row of the tables (`tableAgrees64`, `tableAgrees32`);
 * the model bodies agree with the compiled code on pseudo-random samples at run time: normal
   operands, an addend that nearly cancels the product, and operands near the underflow threshold.
 -/
@@ -213,6 +214,22 @@ def modelFma64 (a b c : Float) : Float :=
 def modelFma32 (a b c : Float32) : Float32 :=
   Float32.ofModel (Float32.Model.pack (.fma .binary32 a.toModel.unpack b.toModel.unpack
     c.toModel.unpack))
+
+/-- The compiled `exactFma` and the model body agree on every operand triple of `table64`
+(whatever the expected column says). -/
+def tableAgrees64 : Bool :=
+  table64.all fun r =>
+    sameF64 (modelFma64 (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
+      (Float.exactFma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
+
+def tableAgrees32 : Bool :=
+  table32.all fun r =>
+    sameF32 (modelFma32 (Float32.ofBits r.1) (Float32.ofBits r.2.1) (Float32.ofBits r.2.2.1))
+      (Float32.exactFma (Float32.ofBits r.1) (Float32.ofBits r.2.1) (Float32.ofBits r.2.2.1))
+
+#guard tableAgrees64
+
+#guard tableAgrees32
 
 /-- A pseudo-random bit pattern (a mixed LCG). -/
 def sample (i : Nat) : UInt64 :=
