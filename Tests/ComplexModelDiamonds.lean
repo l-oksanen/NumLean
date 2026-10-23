@@ -163,7 +163,7 @@ example (m n : Nat) : Type := K^[m, n]
 example (n : Nat) : Axpy K (K^[n]) := inferInstance
 example : TensorRingOps Ks K := inferInstance
 example : HasFlatRepr K Ks 1 := inferInstance
-example (n : Nat) : HasFlatRepr (K^[n]) Ks (n * 1) := inferInstance
+example (n : Nat) : HasFlatRepr (K^[n]) Ks n := inferInstance
 
 end Generic
 

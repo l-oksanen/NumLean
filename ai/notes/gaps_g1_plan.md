@@ -287,12 +287,12 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
   does not need. Consequence: code generic in `K` needs `RealModelOps` separately for a real `K`
   (the `Float` run of a generic function uses a `[RealModelOps R Rs]` version).
 - **Generic-signature bound.** `Tests/ComplexModelDiamonds.lean` elaborates `K^[m, n]`,
-  `Axpy K (K^[n])`, `TensorRingOps Ks K`, `HasFlatRepr K Ks 1`, `HasFlatRepr (K^[n]) Ks (n * 1)`
+  `Axpy K (K^[n])`, `TensorRingOps Ks K`, `HasFlatRepr K Ks 1`, `HasFlatRepr (K^[n]) Ks n`
   under `set_option synthInstance.maxHeartbeats 250`. `#count_heartbeats` of the whole `example`s
   is 38 / 302 / 128 / 46 / 257 (elaboration included, `Axpy K (K^[n])` the largest), but the
   instance search itself fails below about 95, so `250` is about 2.6 times the search cost (the
-  bound is checked: 90 fails, 95 passes). The `HasFlatRepr (K^[n])` line takes the normalized
-  length after N25.
+  bound is checked: 90 fails, 95 passes). The `HasFlatRepr (K^[n])` line states the normalized
+  length `n` since N25 (s5); it still elaborates under the bound.
 - **Storage conversions (s4).** Fields of `ComplexModelOps` (the laws hold for floats too):
   `ofRealData : Rs → Ks`, `reData imData : Ks → Rs`, with `@[simp]` laws `size_ofRealData`,
   `get_ofRealData` (`get (ofRealData K xs) i h = make (get xs i _) 0`), `size_reData`,
@@ -315,6 +315,33 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
   `size_t → Nat → size_t` (`lean_usize_to_nat`/`lean_unbox`, a scalar box, because `ArrayType.ofFn`
   passes a `Fin`), and `ofReal` reads its `0 : Float` from a once-cell (`lean_float_once`, a
   load and a predicted branch).
+- **N25: definitional normalization in the one instance (s5).** `NumLean/Data/Tensor/HasFlatRepr.lean`
+  has `def Tensor.flatLength (nI : Nat) : Nat → Nat | 1 => nI | nX => nI * nX` (a plain `def`),
+  `@[simp] Tensor.flatLength_one : flatLength n 1 = n := rfl` and
+  `Tensor.flatLength_eq_mul : flatLength nI nX = nI * nX` (not `@[simp]`), and
+  `instHasFlatReprTensor : HasFlatRepr (Tensor X I) Ks (flatLength nI nX)`. The run-time bodies are
+  unchanged (`readBlock`, `writeBlock … (nI * nX)`, `ArrayType.append`,
+  `ArrayType.ofFnBlocks n (nI * nX)`); only the types and the proofs moved, through
+  `flatLength_eq_mul` (and `ArrayType.get_congr` in `array_get_replicate`/`array_get_ofFn`). The
+  tensor's own `size_data : … = nI * nX` is unchanged. Result: `Float^[I] ↦ nI`,
+  `Float^[I, J] ↦ nI * nJ` (the index `I × J` has `nI * nJ` from `IndexType.instProd`, and the
+  element is a scalar), `Float^[I] × Float^[J] ↦ nI + nJ`, and numerals evaluate (`3`, `12`, `7`),
+  all by `inferInstance`/`rfl` (`Tests/FlatLength.lean`, which also has a SciLean-style
+  `jac [HasFlatRepr X (Buffer Float) n] (f : X → Float^[n, n])` accepting
+  `f : Float^[I] → Float^[nI, nI]`). Why this and not the alternatives:
+  - a second high-priority instance `HasFlatRepr (Tensor K I) Ks nI` for scalar elements gives
+    lengths (`nJ * 1` versus `nJ`) that are not defeq, so generic code specialized at a scalar `X`,
+    such as `Tensor.curry : Tensor X (I × J) → Tensor (Tensor X J) I`, would produce a type that
+    does not unify with the user's `Tensor (Float^[J]) I`;
+  - a flat `IndexType` would change SciLean's `R^[n, n]` API and leave `n` unnormalized.
+  Breakage was small: `Tensor.curry`/`uncurry` (`Data/Tensor/Reshape.lean`, `rw [x.size_data,
+  flatLength_eq_mul, Nat.mul_assoc]`) and the `HasFlatRepr (K^[n]) Ks (n * 1)` line of
+  `Tests/ComplexModelDiamonds.lean`, now `n`. **Residue:** a nested `Tensor (Float^[J]) I` has
+  length `flatLength nI nJ`, which is `nI * nJ` by `flatLength_eq_mul`, not by `rfl` (`nJ` is a
+  variable, so the match does not reduce). And a length written as `n * 1` no longer matches in
+  instance search (`HasFlatRepr (K^[n]) Ks (n * 1)` fails to synthesize: `flatLength` is not
+  unfolded at instance transparency), so downstream code that spells the old length must spell the
+  normalized one.
 
 ## Phase 3: BLAS-1 fixed cost and fused kernels
 
@@ -381,6 +408,15 @@ downstream table reviewed by the gate.
   Arnoldi, …), as thin wrappers over one generic implementation in `K`. The real one is declared
   with `{R} [RealScalarOf X R] [Inner R X]`, the complex one with
   `{C} [ComplexScalarOf X C] [Inner C X]`; the scalar is inferred from `X`.
+- **Flat length normalized (Phase 2, N25; precondition of SciLean's stiff plan Phase 2).**
+  `GAP(N25)` in `SciLean/ODE/Internal/Impl/Error.lean` (module docstring: "At `R^[I]` the flat
+  length is `nI * 1`") goes away: `StageSolver.dense` and `ErrorNorm.wrms` can be typed at the
+  flat length `nI` of `R^[I]` (`nI * nJ` at `R^[I, J]`, `nI + nJ` at a product). Downstream types
+  that spell the old length must be rewritten to the normalized one, since `n * 1` no longer
+  matches the `HasFlatRepr` length in instance search: e.g. `Af : ℝ^[nI * 1, nI * 1]` in
+  `stepImplicit_theta_linear` (`SciLean/ODE/ImplicitMethodsSpec.lean`, gap N25 comment there)
+  becomes `ℝ^[nI, nI]`. A nested `Tensor (R^[J]) I` has length `Tensor.flatLength nI nJ`
+  (`= nI * nJ` by `Tensor.flatLength_eq_mul`).
 
 ### Removed names
 
