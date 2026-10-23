@@ -308,19 +308,82 @@ Lean's compiler shares the specialisation of the library and of the hand-inlined
 `runAll___lam__N` and one `spec__K` serve both sides of each such row), so those two sides are the
 same machine code, and their ratios measure only the noise of the harness (0.97–1.05).
 
-## Phase 2: Double-double
+## Phase 2 record: error constants [done]
 
-- `DoubleDouble F` (rule 6): `ofF`, `toReal`, normalization (Fast2Sum), `add` (accurate variant,
-  not the sloppy one), `mul` by `F` and by `DoubleDouble F` via TwoProduct/FMA, optionally `div`
-  if the bound fits without new infrastructure. Each with a proved relative error bound in units
-  of `u²` (the planner states the constants; compare with Joldes–Muller–Popescu, record any gap).
-- The hypotheses (no overflow, no underflow) stated as in rule 3.
-- Tests: random and adversarial inputs checked against exact rational arithmetic; `#print axioms`
-  guards for the main bounds.
-- Bench: ns/op of `add`/`mul` for `DoubleDouble Float`.
+`u = unitRoundoff F = 2^(-p)`. "Observed" is the largest `|z - exact| / (u² |exact|)` over the rows of
+`Tests/DoubleDouble.lean` at binary64 (`Float`; `Float32` in brackets), including the adversarial rows.
+
+| operation | algorithm | proved bound, hypotheses | JMP 2017 / Muller–Rideau 2022 | gap | observed |
+|---|---|---|---|---|---|
+| `add` | AccurateDWPlusDW (JMP Alg. 6) | `5u²/(1-4u)`; `3 ≤ p`, both operands `IsNormalized`, `2(\|x.hi\| + \|y.hi\|) ≤ maxFinite F`; no underflow hypothesis | `3u²/(1-4u)`, `p ≥ 3` | about `2u²` above; JMP's bound is asymptotically optimal | 2.9999999999999988 (`jmpWorst`, JMP's example; 2.9999993); random families ≤ 1.23 (1.48) |
+| `mulF` | DWTimesFP3 (Alg. 9) | `2u²/(1-u)²`; `2 ≤ p`, `x` normalized, `y` finite, `2\|x.hi y\| ≤ maxFinite F`, `x.hi y = 0 ∨ productBound F ≤ \|x.hi y\|` | `2u²` (JMP Alg. 9 as cited by xprec/twofloat) | only the `(1-u)⁻²` factor | 1.606 (1.615) |
+| `mul` | DWTimesDW3 (Alg. 12) | `6u²/(1-4u)`; `3 ≤ p`, both normalized, `2\|x.hi y.hi\| ≤ maxFinite F`, `x.hi y.hi = 0 ∨ productBound F ≤ \|x.hi y.hi\|` | JMP: `5u²`; Muller–Rideau 2022 improve it (xprec's documentation cites `4u²`) | about `1u²` above JMP, about `2u²` above M–R | 3.073 (3.080), `x = y` rows |
+
+Sources. From a primary source: Muller's NAC 2024 slides give the `add` bound `3u²/(1-4u)` and the
+Muller–Rideau correction for DWTimesDW (Alg. 11: `6u² → 5u²/(1+u)²`); JMP's `add` example reaching
+`2.99999999999999877 u²` is reproduced by the tests (`jmpWorst`). The Alg. 9 (`2u²`) and Alg. 12
+(`5u²`, `4u²`) numbers come from library documentation (xprec, twofloat) and were **not** checked
+against the papers. The observed maxima are below every bound, as they must be.
+
+Why the gaps. These proofs bound each rounding by the standard model, plus Sterbenz and exact-lattice
+arguments for the cancellation cases (`Mathlib/Rounding/DoubleWord.lean`); JMP use a finer ulp-level
+analysis that uses the partial cancellation of the roundings. Tightening the constants is future work;
+every use in LeanSpecialFunctions only needs `O(u²)`.
+
+Hypothesis conventions (rule 3):
+
+- `DoubleDouble.IsNormalized` is JMP's double-word number (`hi` a nearest float of `hi + lo`, ties
+  any way), with finiteness of both parts included; it implies `|lo| ≤ u |hi|`.
+- `3 ≤ precision F` for `add` and `mul` (`Float`: 53 and `Float32`: 24 are checked by `decide +kernel`);
+  `mulF` needs only `2 ≤ precision F`.
+- No-overflow margins: `2 (|x.hi| + |y.hi|) ≤ maxFinite F` (`add`), `2 |x.hi y.hi| ≤ maxFinite F`
+  (`mul`), `2 |x.hi y| ≤ maxFinite F` (`mulF`).
+- No underflow for the products: `productBound F = η/u³ = 2^(emin + 3p - 1)` (`underflowBound_eq_productBound`;
+  `exactProductBound F ≤ productBound F`), or a zero product. `add` needs no underflow hypothesis.
+
+Names (final, Phase 2). Namespace `NumLean.DoubleDouble` (the type is `NumLean.DoubleDouble`), files under `NumLean/`.
+
+| Concept | Name | File |
+|---|---|---|
+| the type | `DoubleDouble F` (`hi lo : F`), `ofF`, `DoubleDouble.toReal` (protected), `IsNormalized`, `toReal_ofF`, `isNormalized_ofF`, `IsNormalized.abs_lo_le`, `IsNormalized.abs_lo_le_two_zpow` | `Data/Scalars/DoubleDouble/Basic.lean` |
+| renormalization | `normalize` (Fast2Sum), `normalize_spec` (`\|lo\| ≤ \|hi\|`), `normalize_spec_of_exponent_le` | `Data/Scalars/DoubleDouble/Basic.lean` |
+| addition | `add`, `add_spec`, `add_spec_of_isBinaryFloat`, `add_spec_of_not_isBinaryFloat` | `Data/Scalars/DoubleDouble/Add.lean` |
+| products | `mulF`, `mulF_spec`, `mul`, `mul_spec`, `productBound`, `underflowBound_eq_productBound`, `exactProductBound_le_productBound` | `Data/Scalars/DoubleDouble/Mul.lean` |
+| pure-ℝ analysis of `add` | `accurateDWPlusDW_bound_c`, `_bound_v`, `_bound_tl_vl`, `_bound_w`, `_bound_exact`, `_lattice`, `_exact_of_lattice`, `IsBinaryFloat.abs_add_abs_le_of_not_isBinaryFloat_add` | `Mathlib/Rounding/DoubleWord.lean` |
+| new grid lemmas | `IsNearestFloat.abs_le_two_zpow_of_abs_lt`, `IsNearestFloat.isBinaryFloat_sub_of_exponent_le` | `Mathlib/Rounding/ErrorFreeGrid.lean` |
+| Fast2Sum, exponent condition | `IEEEBinary.fastTwoSum_spec_of_exponent_le` | `Data/Scalars/IEEE/ErrorFree.lean` |
+| fused multiply-add finite | `IEEEBinary.isFinite_fma_of_abs_le`, `isFinite_zero` | `Data/Scalars/IEEE/Exact.lean`, `Binary.lean` |
+| tests, bench | `Tests/DoubleDouble.lean`, `Tests/ExactnessAxioms.lean` (Phase 2 section), `Benchmarks/DoubleDoubleBenchmark.lean` | |
+
+Decisions:
+
+- `fastTwoSum_spec_of_exponent_le` and the grid lemmas above were added (`add` needs Fast2Sum when
+  `vh`'s partner can exceed it in size); `fastTwoSum_spec` was kept, now derived from the new theorem.
+- No `ROps`, law-class or notation instances for `DoubleDouble F` (rule 6). All operations are
+  `@[inline]`; the benchmark shows they match hand-inlined code ("Phase 2 record: benchmarks").
+- Double-double plus float is `add x (ofF y)`; `DWPlusFP` was not added.
+- `div` was not added. It is optional in the phase text; LeanSpecialFunctions step 3 does not need it
+  (exp/log reconstruction uses `add` and `mul`; log range reduction uses tabulated reciprocals); there
+  are no nearest-float statements for division yet, and its proof would be another case analysis the
+  size of `add`'s.
+
+## Phase 2: Double-double [done]
+
+Done (gate: Phase 2 steps s1–s8; `lake build NumLeanAll Tests` passes with no new warnings). Names and
+files, error constants and hypotheses: "Phase 2 record: error constants"; benches: "Phase 2 record:
+benchmarks".
+
+- [x] `DoubleDouble F` (rule 6): `ofF`, `toReal`, normalization (Fast2Sum), `add` (accurate variant,
+  not the sloppy one), `mul` by `F` and by `DoubleDouble F` via TwoProduct/FMA. `div` was not done
+  (reason in the record). Each has a proved relative error bound in units of `u²`; the constants and
+  the gap to Joldes–Muller–Popescu are recorded.
+- [x] The hypotheses (no overflow, no underflow) stated as in rule 3.
+- [x] Tests: random and adversarial inputs checked against exact rational arithmetic
+  (`Tests/DoubleDouble.lean`); `#guard_axioms` for the main bounds (`Tests/ExactnessAxioms.lean`).
+- [x] Bench: ns/op of `add`/`mul`/`mulF` for `DoubleDouble Float`.
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; tests
-and guards pass; error constants and benches recorded here.
+and guards pass; error constants and benches recorded here: confirmed.
 
 ## Phase 3: Documentation
 
