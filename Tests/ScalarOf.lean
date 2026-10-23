@@ -1,6 +1,10 @@
 module
 
 public import NumLean
+public meta import NumLean
+public meta import NumLean.Data.Scalars.FastLiterals
+public meta import NumLean.Data.Scalars.Float64.Algebra
+public meta import NumLean.Data.Scalars.Complex64.Algebra
 
 @[expose] public section
 
@@ -81,5 +85,49 @@ example : Unit := scalarsAgree (Complex32^[2, 2])
 example : Unit := scalarsAgree (ℂ^[3])
 example : Unit := scalarsAgree (Tensor (Complex64^[2]) (Fin 3))
 example : Unit := scalarsAgree (Complex64^[3] × Complex64^[2])
+
+/-! ## Gate: a real and a complex one-step minimal-residual solver infer their scalar from `X`
+
+Both are GMRES(1) from `x₀ = 0`: `x = α b` with `α = ⟪A b, b⟫ / ⟪A b, A b⟫`. The scalar is
+inferred from `X` alone, by the class the solver names. On `Complex64^[n]` an operator may be only
+real-linear: the real solver then works over `Float` with the real inner product and the real
+action, the complex one over `Complex64`. -/
+
+def gmresStep {X R : Type} [RealScalarOf X R] [ROps R] [Inner R X] [SMul R X]
+    (A : X → X) (b : X) : X :=
+  let Ab := A b
+  (inner R Ab b / inner R Ab Ab) • b
+
+def gmrescStep {X C : Type} [ComplexScalarOf X C] [Div C] [Inner C X] [SMul C X]
+    (A : X → X) (b : X) : X :=
+  let Ab := A b
+  (inner C Ab b / inner C Ab Ab) • b
+
+def bF : Float^[3] := Tensor.ofVector (I := Fin 3) #v[1.0, 2.0, 4.0]
+def bC : Complex64^[3] :=
+  Tensor.ofVector (I := Fin 3) #v[⟨1.0, 0.0⟩, ⟨2.0, 0.0⟩, ⟨4.0, 0.0⟩]
+
+/-- Multiplication by `2i`: complex-linear. -/
+def mulTwoI (x : Complex64^[3]) : Complex64^[3] := (⟨0.0, 2.0⟩ : Complex64) • x
+
+-- real solver at `Float^[3]`: `A = 2 • ·`, the solution is `b / 2`
+#guard (gmresStep (fun x : Float^[3] => (2.0 : Float) • x) bF).toVector.toArray ==
+  #[0.5, 1.0, 2.0]
+
+-- complex solver at `Complex64^[3]`: `-(i/2) • b`, and `A` of it is `b`
+#guard (gmrescStep mulTwoI bC).toVector.toArray.map (·.re) == #[0.0, 0.0, 0.0]
+#guard (gmrescStep mulTwoI bC).toVector.toArray.map (·.im) == #[-0.5, -1.0, -2.0]
+#guard (mulTwoI (gmrescStep mulTwoI bC)).toVector.toArray.map (·.re) == #[1.0, 2.0, 4.0]
+#guard (mulTwoI (gmrescStep mulTwoI bC)).toVector.toArray.map (·.im) == #[0.0, 0.0, 0.0]
+
+-- real solver at `Complex64^[3]` with the same complex-linear `A`: `⟨A b, b⟩_ℝ = 0`, so `x = 0`
+-- (the documented semantic difference: the real step cannot represent multiplication by `i`)
+#guard (gmresStep mulTwoI bC).toVector.toArray.map (·.re) == #[0.0, 0.0, 0.0]
+#guard (gmresStep mulTwoI bC).toVector.toArray.map (·.im) == #[0.0, 0.0, 0.0]
+
+-- the complex solver does not apply to a real space
+example : True := by
+  fail_if_success exact (let _ := gmrescStep (fun x : Float^[3] => x) bF; trivial)
+  trivial
 
 end NumLean.Tests.ScalarOfTests

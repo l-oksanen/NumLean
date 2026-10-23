@@ -158,6 +158,14 @@ here.
   `RealScalarOf X R → ComplexScalarOf X C → ComplexOf R C` would search `RealScalarOf ?X R` with `X`
   unknown.
 
+- Gate test `Tests/ScalarOf.lean`: `gmresStep` (`{R} [RealScalarOf X R] [ROps R] [Inner R X]
+  [SMul R X]`) and `gmrescStep` (`{C} [ComplexScalarOf X C] [Div C] [Inner C X] [SMul C X]`), both
+  GMRES(1), are called with no explicit scalar. At `Float^[3]` the real one solves `2 • x = b`
+  (`b / 2`); at `Complex64^[3]` with the complex-linear `A x = (2i) • x` the complex one gives
+  `-(i/2) • b` exactly, while the real one (scalar `Float`, real inner product) returns `0`,
+  the documented semantic difference. `gmrescStep` at `Float^[3]` fails to elaborate (checked with
+  `#guard_msgs (drop error)`).
+
 ## Phase 2: Complex-scalar storage and the flat length
 
 Workflow-step-build: changed
@@ -253,7 +261,13 @@ downstream table reviewed by the gate.
 
 ## Downstream cleanup
 
-(filled in Phase 4)
+(completed in Phase 4)
+
+- **Krylov solvers, real and complex versions (Phase 1, gate `Tests/ScalarOf.lean`).** SciLean
+  splits its Krylov solvers into real and complex versions (`gmres`/`gmresc`, `cg`/`cgc`, Lanczos,
+  Arnoldi, …), as thin wrappers over one generic implementation in `K`. The real one is declared
+  with `{R} [RealScalarOf X R] [Inner R X]`, the complex one with
+  `{C} [ComplexScalarOf X C] [Inner C X]`; the scalar is inferred from `X`.
 
 ### Removed names
 
