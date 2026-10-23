@@ -170,7 +170,7 @@ here.
 - Left for Phase 4 (docs pass): the docstrings of `LawfulRNorm`/`LawfulRNormInner` still say "added
   by the following steps of the plan", and the `LawfulRNorm` docstring omits `ℂ^[I]`.
 
-## Phase 2: Complex-scalar storage and the flat length
+## Phase 2: Complex-scalar storage and the flat length [done]
 
 Workflow-step-build: changed
 
@@ -235,6 +235,16 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
 `synthInstance.maxHeartbeats`).
 
 ### Phase 2 decisions
+
+**State after Phase 2 (gate passed).** Done: N23 (`ComplexModelOps`/`LawfulComplexModelOps`, instances
+at `Complex64`, `Complex32`, `ℂ`, storage conversions with the C check, `Tests/ComplexModelDiamonds.lean`,
+exit test `Tests/ComplexModel.lean`, the binder-list audit) and N25 (`Tensor.flatLength`,
+`Tests/FlatLength.lean`). The real-case instance was left out. Prerequisites added in s1:
+`RealModelOps Float32 (Buffer Float32)` (`Float32/RealModel.lean`) and `Axpy ℂ ℂ`/`LawfulAxpy ℂ ℂ`
+(`Real/Algebra.lean`). `lake build NumLeanAll Tests` passes with no new warnings. Later phases: generic
+complex code writes `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]` and needs a separate
+`RealModelOps` version for a real `K`; the flat length of `HasFlatRepr` at tensors is
+`Tensor.flatLength nI nX`, never spelled `nI * 1`.
 
 - **Bundling (s2).** `NumLean/Interfaces/ComplexModel.lean`:
   `class ComplexModelOps (R : outParam Type) {Rs : outParam Type} [RealModelOps R Rs] (K : Type) (Ks : outParam Type) extends RCOps R K, ArrayType Ks K, HasDefaultFlatRepr K Ks, TensorType Ks, TensorRingOps Ks K, Axpy K K`
@@ -341,7 +351,8 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
   variable, so the match does not reduce). And a length written as `n * 1` no longer matches in
   instance search (`HasFlatRepr (K^[n]) Ks (n * 1)` fails to synthesize: `flatLength` is not
   unfolded at instance transparency), so downstream code that spells the old length must spell the
-  normalized one.
+  normalized one. (Cosmetic, not checked: an inferred length may display as `Tensor.flatLength nI 1`
+  instead of `nI`; they are definitionally equal and `flatLength_one` is `@[simp]`.)
 - **Downstream-visible change (s5).** The length of `instHasFlatReprTensor` changed from
   `nI * nX` to `Tensor.flatLength nI nX`. It is `nI` at a scalar element, `nI * nX` otherwise, and
   equal to `nI * nX` by `Tensor.flatLength_eq_mul`. Code that names the instance's length or
