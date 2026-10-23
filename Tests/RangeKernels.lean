@@ -12,6 +12,11 @@ The reductions `dotRange`, `normSqRange`, `weightedDotRange` and `norm2Range` at
 `Complex64` (conjugation of `x`) against the left fold from `0` over `rangeIndices`, compared by
 the bits of the result.
 
+The fused `residualUpdateRange` at `Float`: the updated residual against `r - a * Ad` on the range,
+the two sums against `weightedDotRange`/`normSqRange` of it and against the fold written out, and
+the residual against `axpyRange (-a)`, with `r` exclusive, shared (used afterwards) and the same
+object as `Ad`.
+
 Ranges: empty (`lo = hi`), full, interior, a range ending at `n`, and `lo > hi` (empty, with
 `hi ≤ n`). The output is exclusive (a fresh tensor, threaded through the calls) or shared (still
 used afterwards, or the same object as the input `x`): a shared output is copied once and the
@@ -142,6 +147,54 @@ def runReduceAll (n lo hi : Nat) (h : hi ≤ n) : IO Unit := do
     (ROps.sqrt (RCOps.re ((rangeIndices n lo hi).foldl (fun acc i => acc + star z[i] * z[i])
       (0 : Complex64))))
 
+/-! ### Fused residual update -/
+
+def runResidual (n lo hi : Nat) (h : hi ≤ n) : IO Unit := do
+  let label := s!"residual n={n} [{lo},{hi})"
+  let a : Float := rand 11 n + 1.5
+  let seed ← IO.mkRef 1
+  let fresh : IO (Float^[n]) := do return mk n (← seed.get)
+  seed.set 1
+  let Ad ← fresh
+  let Ad0 := entries Ad
+  seed.set 3
+  let w ← fresh
+  seed.set 2
+  let r0 := entries (← fresh)
+  -- the specification, written out
+  let rSpec : Float^[n] := Tensor.ofFn fun i : Fin n =>
+    if lo ≤ i.val ∧ i.val < hi then (r0[i.val]! - a * Ad[i]) else r0[i.val]!
+  let idx := rangeIndices n lo hi
+  let s1 := idx.foldl (fun acc i => acc + (star rSpec[i] * rSpec[i]) * w[i]) 0
+  let s2 := idx.foldl (fun acc i => acc + star rSpec[i] * rSpec[i]) 0
+  -- r exclusive
+  let u := residualUpdateRange a Ad w (← fresh) lo hi h
+  check s!"{label} r" <| entries u.r == entries rSpec
+  check s!"{label} weightedNormSq" <| bitsEqF u.weightedNormSq s1
+  check s!"{label} normSq" <| bitsEqF u.normSq s2
+  check s!"{label} weightedNormSq = weightedDotRange" <|
+    bitsEqF u.weightedNormSq (weightedDotRange w u.r u.r lo hi h)
+  check s!"{label} normSq = normSqRange" <| bitsEqF u.normSq (normSqRange u.r lo hi h)
+  check s!"{label} r = axpyRange (-a)" <|
+    entries u.r == entries (axpyRange (-a) Ad (← fresh) lo hi h)
+  -- r shared: used again afterwards
+  let r ← fresh
+  let v := residualUpdateRange a Ad w r lo hi h
+  check s!"{label} shared r" <| entries v.r == entries rSpec
+  check s!"{label} shared sums" <|
+    bitsEqF v.weightedNormSq s1 && bitsEqF v.normSq s2
+  check s!"{label} shared r unchanged" <| entries r == r0
+  check s!"{label} Ad unchanged" <| entries Ad == Ad0
+  -- r is also Ad
+  seed.set 1
+  let z ← fresh
+  let z0 := entries z
+  let q := residualUpdateRange a z w z lo hi h
+  let qSpec : Float^[n] := Tensor.ofFn fun i : Fin n =>
+    if lo ≤ i.val ∧ i.val < hi then (z0[i.val]! - a * z0[i.val]!) else z0[i.val]!
+  check s!"{label} r = Ad" <| entries q.r == entries qSpec
+  check s!"{label} r = Ad unchanged" <| entries z == z0
+
 def run : IO Unit := do
   for n in [0, 1, 2, 7, 16, 33] do
     for (lo, hi) in [(0, 0), (n, n), (0, n), (1, n - 1), (2, n), (0, n / 2), (n / 3, 2 * n / 3),
@@ -149,6 +202,7 @@ def run : IO Unit := do
       if h : hi ≤ n then
         runRange n lo hi h
         runReduceAll n lo hi h
+        runResidual n lo hi h
   IO.println "range kernels tests passed"
 
 end NumLean.Tests.RangeKernels

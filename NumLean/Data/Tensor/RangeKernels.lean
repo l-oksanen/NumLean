@@ -110,6 +110,40 @@ theorem weightedDotRange_eq_foldl (w x y : Tensor K (Fin n)) (lo hi : Nat) (h : 
     weightedDotRange w x y lo hi h =
       (rangeIndices n lo hi).foldl (fun acc i => acc + (star x[i] * y[i]) * w[i]) 0 := rfl
 
+/-! ### Fused residual update -/
+
+/-- The fused residual update of a Krylov solver, in one pass over `lo ≤ i < hi`:
+`r'[i] := r[i] - a * Ad[i]`, the entries of `r` outside the range unchanged, together with
+`Σ (star r'[i] * r'[i]) * w[i]` and `Σ star r'[i] * r'[i]` over the range. `r` is the output
+argument: updated in place when exclusive, copied once otherwise. The specification is the three
+separate computations, through the new `r'`: `getElem_residualUpdateRange_r`,
+`residualUpdateRange_weightedNormSq` and `residualUpdateRange_normSq` (the sums are the sequential
+sums of `weightedDotRange` and `normSqRange`, in increasing `i`). -/
+@[implemented_by ArrayType.residualUpdateRangeImpl]
+def residualUpdateRange (a : K) (Ad w r : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) :
+    ResidualUpdate K n :=
+  let r' : Tensor K (Fin n) :=
+    ofFn fun i => if lo ≤ i.val ∧ i.val < hi then r[i] - a * Ad[i] else r[i]
+  { r := r'
+    weightedNormSq := weightedDotRange w r' r' lo hi h
+    normSq := normSqRange r' lo hi h }
+
+theorem getElem_residualUpdateRange_r (a : K) (Ad w r : Tensor K (Fin n)) (lo hi : Nat)
+    (h : hi ≤ n) (i : Fin n) :
+    (residualUpdateRange a Ad w r lo hi h).r[i] =
+      if lo ≤ i.val ∧ i.val < hi then r[i] - a * Ad[i] else r[i] := by
+  simp [residualUpdateRange]
+
+theorem residualUpdateRange_weightedNormSq (a : K) (Ad w r : Tensor K (Fin n)) (lo hi : Nat)
+    (h : hi ≤ n) :
+    let u := residualUpdateRange a Ad w r lo hi h
+    u.weightedNormSq = weightedDotRange w u.r u.r lo hi h := rfl
+
+theorem residualUpdateRange_normSq (a : K) (Ad w r : Tensor K (Fin n)) (lo hi : Nat)
+    (h : hi ≤ n) :
+    let u := residualUpdateRange a Ad w r lo hi h
+    u.normSq = normSqRange u.r lo hi h := rfl
+
 end Reductions
 
 end Kernels

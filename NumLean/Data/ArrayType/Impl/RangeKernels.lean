@@ -7,20 +7,40 @@ public import NumLean.Data.ArrayType.Impl.TensorAlgebra
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
 logical definitions in `NumLean/Data/Tensor/RangeKernels.lean` (`Tensor.axpyRange`,
-`Tensor.xpayRange`, `Tensor.scalRange` and the reductions `Tensor.dotRange`, `normSqRange`,
-`weightedDotRange`). The range `[lo, hi)` of a flat tensor is one stride-1 loop of `hi - lo`
-elements from `lo`: `axpyStrided`, `scalStrided` and `dotStrided` of
-`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`, and `xpayStrided` and `weightedDotStrided` here.
-The reductions thread the accumulator through the loop as an argument (an unboxed scalar for
-`Float`), starting from `0` and adding the terms left to right, in increasing index order. Bounds are `lcProof`: the
-range is inside the tensor by `hi ≤ n` (every index is `< hi ≤ n`), and arrays have fewer than
-`USize.size` elements at run time, so `lo.toUSize + k` does not wrap. An empty range
-(`hi ≤ lo`) has `hi - lo = 0` and runs nothing: the output is returned as it is.
+`Tensor.xpayRange`, `Tensor.scalRange`, the reductions `Tensor.dotRange`, `normSqRange`,
+`weightedDotRange`, and the fused `residualUpdateRange`). The range `[lo, hi)` of a flat tensor is
+one stride-1 loop of `hi - lo` elements from `lo`: `axpyStrided`, `scalStrided` and `dotStrided`
+of `NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`, and `xpayStrided` and `weightedDotStrided`
+here. The reductions thread the accumulator through the loop as an argument (an unboxed scalar for
+`Float`), starting from `0` and adding the terms left to right, in increasing index order.
+`residualLoop` also threads the two sums of the fused residual update; it builds the result
+structure `Tensor.ResidualUpdate` once, at its exit.
+
+Bounds are `lcProof`: the range is inside the tensor by `hi ≤ n` (every index is `< hi ≤ n`), and
+arrays have fewer than `USize.size` elements at run time, so `lo.toUSize + k` does not wrap. An
+empty range (`hi ≤ lo`) has `hi - lo = 0` and runs nothing: the output is returned as it is.
 -/
 
 @[expose] public section
 
 namespace NumLean
+
+namespace Tensor
+
+/-- The result of `Tensor.residualUpdateRange`: the updated residual `r`, the weighted sum of
+squares `Σ star r[i] * r[i] * w[i]` and the sum of squares `Σ star r[i] * r[i]` of its entries in
+the range. (Defined here, with the run-time loop that builds it, and used by the logical
+definition in `NumLean/Data/Tensor/RangeKernels.lean`.) -/
+structure ResidualUpdate (K : Type) {Ks : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+    (n : Nat) where
+  /-- The residual after the update. -/
+  r : Tensor K (Fin n)
+  /-- `Σ (star r[i] * r[i]) * w[i]` over the range, added left to right. -/
+  weightedNormSq : K
+  /-- `Σ star r[i] * r[i]` over the range, added left to right. -/
+  normSq : K
+
+end Tensor
 
 namespace ArrayType
 
@@ -42,7 +62,8 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [RingOps K]
     xpayStrided a xs (xIdx + xStride) xStride (ArrayType.uset ys yIdx y lcProof)
       (yIdx + yStride) yStride (count - 1)
 
-/-- `acc + (star xs[xIdx] * ys[yIdx]) * ws[wIdx] + …` for `count` strided triples, left to right. -/
+/-- `acc + (star xs[xIdx] * ys[yIdx]) * ws[wIdx] + …` for `count` strided triples, left to
+right. -/
 @[specialize] unsafe def weightedDotStrided [Star K] (xs : Ks) (xIdx xStride : USize)
     (ys : Ks) (yIdx yStride : USize) (ws : Ks) (wIdx wStride : USize) (count : USize)
     (acc : K) : K :=
@@ -76,6 +97,29 @@ with `@[implemented_by]`: `xpayStrided` with stride 1 from `lo` for `hi - lo` el
 @[inline] unsafe def xpayRangeImpl (a : K) (x y : Tensor K (Fin n)) (lo hi : Nat)
     (_h : hi ≤ n) : Tensor K (Fin n) :=
   tensorOfData (xpayStrided a x.data lo.toUSize 1 y.data lo.toUSize 1 (hi - lo).toUSize)
+
+/-- The loop of `Tensor.residualUpdateRange`: for `count` consecutive indices from `idx`,
+`r[i] := r[i] - a * Ad[i]`, `s₁ := s₁ + (star r[i] * r[i]) * w[i]` and
+`s₂ := s₂ + star r[i] * r[i]` (with the updated `r[i]`), the two sums as loop arguments (unboxed
+scalars for `Float`). The result structure is built once, when the count is exhausted. -/
+@[specialize] unsafe def residualLoop [Star K] (a : K) (Ad ws : Ks) (idx count : USize)
+    (r : Ks) (s₁ s₂ : K) : Tensor.ResidualUpdate K n :=
+  if count == 0 then
+    { r := tensorOfData r, weightedNormSq := s₁, normSq := s₂ }
+  else
+    let v := ArrayType.uget r idx lcProof - a * ArrayType.uget Ad idx lcProof
+    let sq := star v * v
+    residualLoop a Ad ws (idx + 1) (count - 1) (ArrayType.uset r idx v lcProof)
+      (s₁ + sq * ArrayType.uget ws idx lcProof) (s₂ + sq)
+
+/-- Run-time body of `Tensor.residualUpdateRange`, attached with `@[implemented_by]`: one
+`residualLoop` over `[lo, hi)`, from the sums `0`. The residual `r` is updated in place if it is
+exclusive and copied once otherwise (`uset`); the entries outside the range are not touched, and
+the empty range runs nothing. Sound because every index is `< hi ≤ n` (`lcProof` bounds). The size
+of `r` is kept, which `tensorOfData` trusts. -/
+@[inline] unsafe def residualUpdateRangeImpl [Star K] (a : K) (Ad w r : Tensor K (Fin n))
+    (lo hi : Nat) (_h : hi ≤ n) : Tensor.ResidualUpdate K n :=
+  residualLoop a Ad.data w.data lo.toUSize (hi - lo).toUSize r.data 0 0
 
 /-- Run-time body of `Tensor.scalRange` (`x[i] := a * x[i]` for `lo ≤ i < hi`), attached with
 `@[implemented_by]`: `scalStrided` with stride 1 from `lo` for `hi - lo` elements. Sound as for

@@ -921,6 +921,47 @@ first").
   there a `lean_alloc_*`, `lean_box_float`, `lean_mk_*`, array operation, closure or `lean_apply`
   (the `___boxed` wrappers aside). `norm2Op` is the same loop and `sqrt(...)`.
 
+**s8: fused residual update `residualUpdateRange` (SciLeanAMR 12.2, part 3).**
+
+- **API.** `Tensor.ResidualUpdate (K : Type) {Ks} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] (n : Nat)`
+  with the fields `r : Tensor K (Fin n)`, `weightedNormSq : K`, `normSq : K`, and
+  `residualUpdateRange (a : K) (Ad w r : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) :
+  ResidualUpdate K n` (`[Star K]` from the reductions' section; binders as the other range kernels).
+  One pass over `[lo, hi)`: `r'[i] := r[i] - a * Ad[i]`, `s₁ += (star r'[i] * r'[i]) * w[i]`,
+  `s₂ += star r'[i] * r'[i]`; `r` is the output argument (the last of the three tensors, in place when
+  exclusive, copied once when shared) and unchanged outside the range. The structure is declared in
+  `Impl/RangeKernels.lean` (in namespace `Tensor`, next to the loop that builds it, since the logical
+  module imports the Impl module) and used by the definition in `Tensor/RangeKernels.lean`.
+- **Specification.** The definition is the three computations through the new `r'` (an `ofFn`, the
+  `weightedDotRange w r' r' …` and the `normSqRange r' …` of the previous step), so the sums are the
+  sequential left folds from `0` in increasing `i`. Lemmas: `getElem_residualUpdateRange_r`
+  (`(…).r[i] = if lo ≤ i.val ∧ i.val < hi then r[i] - a * Ad[i] else r[i]`, by `simp`),
+  `residualUpdateRange_weightedNormSq` and `residualUpdateRange_normSq` (`rfl`, stated with
+  `let u := residualUpdateRange …`).
+- **Run-time body** (`ArrayType.residualLoop`, `residualUpdateRangeImpl`, `@[implemented_by]`): a
+  tail-recursive `USize` loop with the two sums `s₁ s₂ : K` as loop arguments (unboxed `double` at
+  `Float`), `sq := star v * v` computed once per element and used in both sums (the same value as the
+  two separate expressions), no tuple as loop state; the structure is built once, when the count is
+  exhausted. `lcProof` bounds from `hi ≤ n`.
+- **Tests** (`Tests/RangeKernels.lean`, `runResidual`, at `Float`, the range cases of the other
+  kernels): the residual against `r - a * Ad` on the range and `r` outside it, the two sums against
+  the folds written out over `rangeIndices` of the specification residual and against
+  `weightedDotRange`/`normSqRange` of the result (bits), the residual against `axpyRange (-a) Ad r`;
+  with `r` exclusive, shared (used afterwards: unchanged, the result correct) and the same object as
+  `Ad` (copied once, the original unchanged). Mutation check: `s₂ + v` instead of `s₂ + sq` fails
+  `residual n=1 [0,1) normSq`. `lake build NumLeanAll Tests` has no warnings and `lake exe tests`
+  passes.
+- **C check** (scratch `/tmp/numlean-g1-p3/s6/CCheck8.lean`; `@[noinline]` `residualOp` at `Float^[n]`,
+  run-time `n`, `lo`, `hi`). `residualOp` is `lean_usize_of_nat lo`, `lean_nat_sub hi lo` and its
+  `lean_usize_of_nat`, the sums' start `0.0`, and one call of the specialised `residualLoop`. The loop
+  is tail-recursive with `a`, `s₁`, `s₂` as `double` parameters: per element the inline 8-byte loads
+  of `r` and `Ad`, `mul`, `sub`, `mul` (the square), the store of `v` with the exclusivity test
+  (`lean_copy_byte_array` only when shared), the load of `w`, `mul`, and the two `add`s. No allocation,
+  `lean_box_float`, closure or `lean_apply` in the loop; at the exit (count exhausted) two
+  `lean_box_float` (the fields of the polymorphic structure are boxed) and one `lean_alloc_ctor(0, 3, 0)`
+  for the result, once per call. There is nothing else in `residualOp` (no array, no other
+  allocation).
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
