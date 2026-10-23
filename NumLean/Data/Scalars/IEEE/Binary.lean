@@ -22,6 +22,11 @@ once from them, in the namespace `NumLean.IEEEBinary`.
 
 The exact value `toReal` of such a type is the generic instance `IEEEBinary.instToReal`.
 
+The layer also connects the type to the pure-ℝ grid `Rounding.IsBinaryFloat` (`## The binary grid`):
+the value of every `x : F` is a float with `precision F` significand bits and smallest exponent
+`emin F`, and a finite `a + b`, `a - b`, `a * b` is a nearest float (`Rounding.IsNearestFloat`) of
+the exact result; conversely an exact result on the grid, within `maxFinite F`, is returned exactly.
+
 The layer also holds the format-generic part of the laws of decimal literals (`## Decimal
 literals`): the exact values of the table entries and of small naturals, and the error of the fast
 and of the slow path of `ofScientific`. A type states `ofScientific_error_le` by unfolding its
@@ -326,6 +331,118 @@ theorem sqrt_error_le {a : F} (h : ROps.IsFinite (ROps.sqrt a)) :
   obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_sqrt a) h
   rw [unitRoundoff_eq, underflowBound_eq, he, toReal_def a]
   exact toReal_sqrt_error_le _ (unpack_isCanonical a) hf
+
+/-! ## The binary grid
+
+The values of `F` are the floats of the pure-ℝ grid `NumLean.Rounding.IsBinaryFloat`
+(`Mathlib/Rounding/BinaryFormat.lean`) with `p = precision F` significand bits and smallest exponent
+`emin F`, and `+`, `-`, `*` return a nearest float of the exact result, ties in any way
+(`isNearestFloat_add`, …). Every exactness proof (Sterbenz, Fast2Sum, TwoSum, TwoProduct,
+magic-number rounding) is a statement about `IsNearestFloat` and is transported to `F` by these
+theorems. Overflow is the finiteness hypothesis: the grid has no upper exponent bound, the largest
+finite value of `F` is `maxFinite F`.
+
+The converse, `toReal_add_of_isBinaryFloat` (and `sub`, `mul`): if the exact result is a float of
+the grid that does not exceed `maxFinite F` in magnitude, the operation returns it exactly and
+finitely. -/
+
+/-- The number `p` of significand bits of `F` (`53` for `Float`, `24` for `Float32`). -/
+abbrev precision (F : Type) [ROps F] [IEEEBinary F] : ℕ := (format F).mantissaBits
+
+/-- The smallest exponent `emin` of `F`: its floats are `M · 2^e` with `e ≥ emin`
+(`-1074` for `Float`, `-149` for `Float32`). -/
+abbrev emin (F : Type) [ROps F] [IEEEBinary F] : ℤ := (format F).minExponent
+
+/-- The largest finite value of `F`, `(2^p - 1) · 2^maxExponent`. -/
+noncomputable abbrev maxFinite (F : Type) [ROps F] [IEEEBinary F] : ℝ := (format F).maxFinite
+
+/-- The exact value of every `x : F` is a float of the binary grid of `F`. -/
+theorem isBinaryFloat_toReal (x : F) :
+    Rounding.IsBinaryFloat (precision F) (emin F) (toReal x) := by
+  rw [toReal_def]
+  exact UnpackedFloat.isBinaryFloat_toReal (unpack_isCanonical x)
+
+/-- A finite result `x` of an operation with model result `r`: if the result is not larger than
+`maxFinite`, packing does not overflow, so `x` is finite and has the value of `r`. -/
+theorem toReal_of_unpack_pack_of_abs_le {x : F} {r : UnpackedFloat}
+    (hr : IsCanonical (format F) r) (hrf : r.IsFinite)
+    (hx : unpack x = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F) r))
+    (h : |r.toReal| ≤ maxFinite F) : ROps.IsFinite x ∧ toReal x = r.toReal := by
+  have e := unpack_pack_of_abs_toReal_le hr hrf h
+  rw [e] at hx
+  exact ⟨(isFinite_iff x).2 (hx ▸ hrf), by rw [toReal_def, hx]⟩
+
+theorem isNearestFloat_add {a b : F} (h : ROps.IsFinite (a + b)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a + toReal b) (toReal (a + b)) := by
+  have hc := add_isCanonical (spec := format F) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_add a b) h
+  rw [he, toReal_def a, toReal_def b]
+  exact isNearestFloat_toReal_add _ _ (unpack_isCanonical a) (unpack_isCanonical b) hf
+
+theorem isNearestFloat_sub {a b : F} (h : ROps.IsFinite (a - b)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a - toReal b) (toReal (a - b)) := by
+  have hc := sub_isCanonical (spec := format F) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_sub a b) h
+  rw [he, toReal_def a, toReal_def b]
+  exact isNearestFloat_toReal_sub _ _ (unpack_isCanonical a) (unpack_isCanonical b) hf
+
+theorem isNearestFloat_mul {a b : F} (h : ROps.IsFinite (a * b)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a * toReal b) (toReal (a * b)) := by
+  have hc := mul_isCanonical (spec := format F) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_mul a b) h
+  rw [he, toReal_def a, toReal_def b]
+  exact isNearestFloat_toReal_mul _ _ (unpack_isCanonical a) (unpack_isCanonical b) hf
+
+/-- The sum of two finite floats whose exact sum is a float of the grid, not above `maxFinite`
+in magnitude, is computed exactly. -/
+theorem toReal_add_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a + toReal b))
+    (hbd : |toReal a + toReal b| ≤ maxFinite F) :
+    ROps.IsFinite (a + b) ∧ toReal (a + b) = toReal a + toReal b := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hc := add_isCanonical (spec := format F) _ _ ca cb
+  have hrf := isFinite_add_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_add _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_add a b)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
+
+/-- The difference of two finite floats whose exact difference is a float of the grid, not above
+`maxFinite` in magnitude, is computed exactly. -/
+theorem toReal_sub_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a - toReal b))
+    (hbd : |toReal a - toReal b| ≤ maxFinite F) :
+    ROps.IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hc := sub_isCanonical (spec := format F) _ _ ca cb
+  have hrf := isFinite_sub_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_sub _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_sub a b)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
+
+/-- The product of two finite floats whose exact product is a float of the grid, not above
+`maxFinite` in magnitude, is computed exactly. -/
+theorem toReal_mul_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a * toReal b))
+    (hbd : |toReal a * toReal b| ≤ maxFinite F) :
+    ROps.IsFinite (a * b) ∧ toReal (a * b) = toReal a * toReal b := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hc := mul_isCanonical (spec := format F) _ _ ca cb
+  have hrf := isFinite_mul_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_mul _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_mul a b)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
 
 /-! ## Exact operations
 

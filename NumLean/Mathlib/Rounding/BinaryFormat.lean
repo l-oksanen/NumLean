@@ -9,6 +9,8 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 Pure real analysis: no float type appears here. Every exactness proof of the error-free
 transformations (Sterbenz, Fast2Sum, TwoSum, TwoProduct, magic-number rounding) is stated in this
 vocabulary and transported to a float type by its `toReal`.
+The transport to the IEEE binary types is `NumLean.IEEEBinary.isBinaryFloat_toReal` and
+`NumLean.IEEEBinary.isNearestFloat_add` (`sub`, `mul`) in `Data/Scalars/IEEE/Binary.lean`.
 
 * `IsBinaryFloat p emin x`: `x = M · 2^e` with an integer significand `|M| < 2^p` and an integer
   exponent `e ≥ emin`. This is a binary format with `p`-bit significands and smallest exponent

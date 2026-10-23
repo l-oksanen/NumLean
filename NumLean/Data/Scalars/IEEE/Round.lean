@@ -3,16 +3,23 @@ module
 public import NumLean.Data.Scalars.IEEE.Basic
 public import NumLean.Data.Scalars.IEEE.Mantissa
 public import NumLean.Mathlib.Data.Nat.Log2
+public import NumLean.Mathlib.Rounding.BinaryFormat
 @[expose] public section
 
 /-!
 # Rounding in `Float.Model` is correct
 
 `UnpackedFloat.roundWithAccuracy` returns a canonical float within half a unit in the last place
-(at the target exponent) of the exact value.
+(at the target exponent) of the exact value, and it is a nearest float of the format in the sense of
+`NumLean.Rounding.IsNearestFloat` (`isNearestFloat_toReal_roundWithAccuracy`): the value of a
+canonical float is a float of the pure-ℝ grid `IsBinaryFloat p minExponent` (`isBinaryFloat_toReal`),
+and the result lies on the lattice `2^t ℤ` at the target exponent `t`, which contains every float of
+smaller magnitude.
 -/
 
 namespace Float.Model.UnpackedFloat
+
+open NumLean.Rounding
 
 /-- The real value of an unpacked float; `0` for infinities and NaN. -/
 noncomputable def toReal : UnpackedFloat → ℝ
@@ -25,6 +32,20 @@ def IsCanonical (spec : Format) : UnpackedFloat → Prop
   | .finite _ m e _ => spec.minExponent ≤ e ∧ m < 2 ^ spec.mantissaBits ∧
       (2 ^ (spec.mantissaBits - 1) ≤ m ∨ e = spec.minExponent)
   | _ => True
+
+/-- The value of a canonical float is a float of the binary grid with `p = mantissaBits` and
+`emin = minExponent`. -/
+theorem isBinaryFloat_toReal {spec : Format} {x : UnpackedFloat} (hx : IsCanonical spec x) :
+    IsBinaryFloat spec.mantissaBits spec.minExponent (toReal x) := by
+  cases x with
+  | finite s m e hm =>
+    refine ⟨s.apply m, e, hx.1, ?_, ?_⟩
+    · have : |s.apply m| = (m : ℤ) := by cases s <;> simp [Sign.apply]
+      rw [this]
+      exact_mod_cast hx.2.1
+    · rw [Sign.cast_apply]
+      simp only [toReal]
+  | _ => exact isBinaryFloat_zero
 
 theorem totalExponent_eq (m : ℕ) (e : ℤ) : totalExponent m e = (m.log2 : ℤ) + 1 + e := rfl
 
@@ -146,7 +167,9 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
     (he : e ≤ spec.targetExponent (totalExponent m e)) :
     IsCanonical spec (roundWithAccuracy spec s m e acc) ∧
     |toReal (roundWithAccuracy spec s m e acc) - s.toReal * (w * 2 ^ e)|
-      ≤ (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2 := by
+      ≤ (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2 ∧
+    IsNearestFloat spec.mantissaBits spec.minExponent (s.toReal * (w * 2 ^ e))
+      (toReal (roundWithAccuracy spec s m e acc)) := by
   have hp := Format.two_le_mantissaBits spec
   set p := spec.mantissaBits with hpdef
   set t := spec.targetExponent (totalExponent m e) with htdef
@@ -221,10 +244,42 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
     nlinarith [(by positivity : (0 : ℝ) < 2 ^ t)]
   rw [roundWithAccuracy_eq]
   change IsCanonical spec (finish spec s r (e + s₁)) ∧
-    |toReal (finish spec s r (e + s₁)) - s.toReal * (w * 2 ^ e)| ≤ 2 ^ t / 2
-  refine ⟨h2.1, ?_⟩
-  rw [h2.2, het, ← mul_sub, abs_mul, Sign.abs_toReal, one_mul]
-  exact herr
+    |toReal (finish spec s r (e + s₁)) - s.toReal * (w * 2 ^ e)| ≤ 2 ^ t / 2 ∧
+    IsNearestFloat p spec.minExponent (s.toReal * (w * 2 ^ e)) (toReal (finish spec s r (e + s₁)))
+  have hbound : |toReal (finish spec s r (e + s₁)) - s.toReal * (w * 2 ^ e)| ≤ 2 ^ t / 2 := by
+    rw [h2.2, het, ← mul_sub, abs_mul, Sign.abs_toReal, one_mul]
+    exact herr
+  refine ⟨h2.1, hbound, ?_⟩
+  -- the lattice `2 ^ t ℤ` contains every float of magnitude below the exact value
+  have hwm : (m : ℝ) ≤ w := by
+    have := hw.le; rwa [ofMantissaAndAccuracy_mantissa] at this
+  have habs : |s.toReal * (w * 2 ^ e)| = w * 2 ^ e := by
+    rw [abs_mul, Sign.abs_toReal, one_mul,
+      abs_of_nonneg (mul_nonneg ((Nat.cast_nonneg m).trans hwm) (by positivity))]
+  have hlat : t = spec.minExponent ∨ (2 : ℝ) ^ (t + p - 1) ≤ |s.toReal * (w * 2 ^ e)| := by
+    rcases max_choice (totalExponent m e - p) spec.minExponent with h | h
+    · rcases Nat.eq_zero_or_pos m with h0 | hpos
+      · subst h0
+        exfalso
+        have : t = totalExponent 0 e - p := h
+        rw [totalExponent_eq] at this
+        have he' : e ≤ t := het ▸ (by omega)
+        simp at this
+        omega
+      · right
+        have htp : t + p - 1 = (m.log2 : ℤ) + e := by
+          have : t = totalExponent m e - p := h
+          rw [totalExponent_eq] at this
+          omega
+        rw [habs, htp, zpow_add₀ (by norm_num : (2 : ℝ) ≠ 0), zpow_natCast]
+        have h1 : (2 : ℝ) ^ m.log2 ≤ w :=
+          le_trans (by exact_mod_cast (Nat.log2_bounds hpos.ne').1) hwm
+        exact mul_le_mul_of_nonneg_right h1 (by positivity)
+    · left; exact h
+  refine isNearestFloat_of_lattice (by omega) htmin hlat (isBinaryFloat_toReal h2.1)
+    ⟨s.apply r, ?_⟩ hbound
+  rw [h2.2, het, Sign.cast_apply]
+  ring
 
 theorem roundWithAccuracy_isCanonical (spec : Format) (s : Sign) (m : ℕ) (e : ℤ) (acc : Accuracy)
     (w : ℝ) (hw : ExtendedMantissa.Approximates (ExtendedMantissa.ofMantissaAndAccuracy m acc) w)
@@ -240,7 +295,16 @@ theorem abs_toReal_roundWithAccuracy_sub_le (spec : Format) (s : Sign) (m : ℕ)
     (he : e ≤ spec.targetExponent (totalExponent m e)) :
     |(roundWithAccuracy spec s m e acc).toReal - s.toReal * (w * 2 ^ e)|
       ≤ (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2 :=
-  (roundWithAccuracy_spec spec s m e acc w hw he).2
+  (roundWithAccuracy_spec spec s m e acc w hw he).2.1
+
+/-- `roundWithAccuracy` is a nearest float of the exact value `s * (w * 2 ^ e)`. -/
+theorem isNearestFloat_toReal_roundWithAccuracy (spec : Format) (s : Sign) (m : ℕ) (e : ℤ)
+    (acc : Accuracy) (w : ℝ)
+    (hw : ExtendedMantissa.Approximates (ExtendedMantissa.ofMantissaAndAccuracy m acc) w)
+    (he : e ≤ spec.targetExponent (totalExponent m e)) :
+    IsNearestFloat spec.mantissaBits spec.minExponent (s.toReal * (w * 2 ^ e))
+      (toReal (roundWithAccuracy spec s m e acc)) :=
+  (roundWithAccuracy_spec spec s m e acc w hw he).2.2
 
 theorem isFinite_roundWithAccuracy (spec : Format) (s : Sign) (m : ℕ) (e : ℤ) (acc : Accuracy) :
     (roundWithAccuracy spec s m e acc).IsFinite := by

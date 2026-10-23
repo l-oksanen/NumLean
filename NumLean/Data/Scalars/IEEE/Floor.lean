@@ -158,14 +158,6 @@ theorem toReal_normalize_zero (M : ℤ) (zs : Sign) (hb : M.natAbs.log2 + 1 ≤ 
     · exact lt_of_lt_of_le (Nat.log2_bounds h.ne').2 (Nat.pow_le_pow_right (by norm_num) hb)
   rw [toReal_normalize_of_natAbs_lt M 0 zs (le_of_lt (Format.minExponent_neg spec)) hlt]; simp
 
-theorem isFinite_normalize (M e : ℤ) (zs : Sign) :
-    (UnpackedFloat.normalize spec M e zs).IsFinite := by
-  unfold UnpackedFloat.normalize
-  split
-  · exact isFinite_round _ _ _
-  · rfl
-  · exact isFinite_round _ _ _
-
 theorem FitsExponentRange.mono {e e' : ℤ} (h : e ≤ e') (h' : FitsExponentRange spec e') :
     FitsExponentRange spec e := by
   unfold FitsExponentRange at *; omega
