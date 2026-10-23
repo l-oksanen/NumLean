@@ -130,12 +130,60 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     destination layouts (`Tensor.layoutContiguous`, a recursion on the profile with no vector: every
     axis of extent `≠ 1` has the product of the later extents as its stride) and a nonempty shape is
     one `copyRange`; the strided element loop, run by `Tensor.walk2`, is the general case.
+  - **BLAS-1 fast path.** The tensor kernels behind `@[implemented_by]`
+    (`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`, `Impl/TensorType.lean`, `TensorScatter.lean`)
+    run the index space with `Tensor.walk1` and `Tensor.walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`):
+    a recursion on the profile, specialized with `@[specialize body p]`, that reads extents and
+    strides from the `HTuple`s with no `Vector` and no `Array`. Each has an `@[inline]` non-recursive
+    entry, because a function in a mutual block is never inlined. The whole-tensor operations
+    (`x + y`, `x - y`, `a • x`, `Axpy.axpy`, `dot`/`inner`) flatten to the rank-1 `Layout.id`, so a
+    call is the read of the identity layout and one call of the strided `USize` kernel: no heap
+    object per call (5 before). The fixed cost went from ≈ 100 ns to 1.4–3.7 ns at `n = 2`, and the
+    L-BFGS direction at `Float^[2]` from 9.0× to 1.24× of flat loops. gemv, ger and gemm nest
+    `walk2` in their row and column bodies (`gemvRowsStrided`, `gerRowsStrided`, `gemmRowsStrided`,
+    `gemmColsStrided`, `mulAddWalk`). Known leftovers: `layoutGatherImpl` (`View.extract`) still
+    uses `loopShape`/`loopStrides`; the native `Complex64` dot, gemv and gemm still build a
+    descriptor `Array Nat` per call; a run-time shape of rank ≥ 2 builds its `HTuple` nodes in the
+    caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean` (`lake build blas1FixedCostBenchmark`);
+    the tables are in `ai/notes/gaps_g1_plan.md` § Phase 3 decisions (s1–s5).
   - `for_all` and `for_all_fast` over a `Std.Rco` pass the upper bound to the loop as a parameter
     (`foldRcoNativeLoop`, `forAllInRcoNativeLoop`, `forAllInRcoNatLoop` and their `MProd`
     variants), so a range costs no allocation at loop entry and no read from an object per iteration;
     the range stays in the types and the termination measure only.
   - To check a new fast path, compile a scratch file with `lake env lean -c` and read the C: the
     element loop must have no `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.
+
+### Range kernels (fused BLAS-1)
+
+A solver must not hand-write loops over index ranges (float tuples boxed in every step, checked
+access). `NumLean/Data/Tensor/RangeKernels.lean` provides, on flat `Tensor K (Fin n)`:
+
+  - `Tensor.axpyRange` (`y[i] := y[i] + a * x[i]`; CG's `x += a * d` is `axpyRange a d x`),
+    `xpayRange` (`y[i] := x[i] + a * y[i]`) and `scalRange` (`x[i] := a * x[i]`);
+  - `dotRange` (`∑ star x[i] * y[i]`), `normSqRange` (`∑ star x[i] * x[i]`), `norm2Range` (its
+    square root, over `RCOps R K`) and `weightedDotRange` (`∑ (star x[i] * y[i]) * w[i]`);
+  - `residualUpdateRange`: one pass that does `r := r - a * Ad` together with
+    `Σ (star r * r) * w` and `Σ star r * r`, returned as `Tensor.ResidualUpdate`
+    (fields `r`, `weightedNormSq`, `normSq`).
+
+The loops are in `NumLean/Data/ArrayType/Impl/RangeKernels.lean`.
+
+Conventions: the range is `[lo, hi)` with a proof `hi ≤ n`, and is empty when `hi ≤ lo`. The output
+is the last tensor argument and the result: updated in place when exclusive, copied once when
+shared.
+
+Specification: the definitions are the specification (`Tensor.ofFn`; for the reductions the left
+fold from `0` in increasing `i` over `Tensor.rangeIndices`, with `dotRange_eq_foldl`,
+`normSqRange_eq_foldl` and `weightedDotRange_eq_foldl` by `rfl`). They are not reordering laws: the
+floating-point result is the loop's. The lemmas are `getElem_axpyRange` and the like,
+`getElem_residualUpdateRange_r`, `residualUpdateRange_weightedNormSq`, `residualUpdateRange_normSq`
+and `norm2Range_def`.
+
+Run time: one `USize` loop per call with unboxed accumulators; the residual's only allocation is its
+result structure. Performance: within 1.09 of hand-written loops at lengths 0, 16, 4096 and 10⁶
+(`Benchmarks/RangeKernelsBenchmark.lean`; `ai/notes/gaps_g1_plan.md` § Phase 3 decisions, s6–s9).
+
+Not provided: the PCG direction `d := r * w + β * d`. Tests: `Tests/RangeKernels.lean`.
 
 ### Alignment policy
 
