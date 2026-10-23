@@ -344,7 +344,8 @@ rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanS
 `NumLean/Data/Scalars/IEEE/`, generic in the format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`,
 the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.underflowBound`.
 `IEEE/Exact.lean` has the exactness lemmas on the layer (`scaleB`: exact scaling by `2^k`, with
-the constant `twoPow F k` of `Binary.lean`, and `sterbenz`); `IEEE/ErrorFree.lean` has the error-free transformations
+the constant `twoPow F k` of `Binary.lean`, and `sterbenz`); `IEEE/OfBits.lean` has `toReal (ofBits b)` as the rational read off the sign, exponent and mantissa
+fields (`toReal_float_ofBits`: `toReal (Float.ofBits b) = ofBits64 b`); `IEEE/ErrorFree.lean` has the error-free transformations
 `fastTwoSum`, `twoSum`, `twoProd` and the magic-number rounding `roundToIntMagic` with their exactness theorems (proved over `ℝ` in
 `Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
 `fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it

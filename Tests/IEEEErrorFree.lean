@@ -1,9 +1,11 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.ErrorFree
+public import NumLean.Data.Scalars.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
 public meta import NumLean.Data.Scalars.IEEE.ErrorFree
+public meta import NumLean.Data.Scalars.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
 
@@ -242,5 +244,31 @@ def magicSample32 (i : Nat) : Float32 :=
 
 #guard allOk 20000 fun i => magicOk64 (magicSample64 i)
 #guard allOk 20000 fun i => magicOk32 (magicSample32 i)
+
+/-! ### The exact value of a bit pattern
+
+`toReal (Float.ofBits b) = ofBits64 b` is `NumLean.toReal_float_ofBits` (and `ofBits32`,
+`toReal_float32_ofBits`). `ofBits64` is the library's reading of the fields; `ratOf64` above is an
+independent one, from the bits of an actual `Float`: they agree on every sample, and on the
+extreme patterns. -/
+
+#guard ofBits64 0x3FF0000000000000 == 1
+#guard ofBits64 0xBFF8000000000000 == -3 / 2
+#guard ofBits64 0x0000000000000001 == 1 / 2 ^ 1074
+#guard ofBits64 0x000FFFFFFFFFFFFF == (2 ^ 52 - 1) / 2 ^ 1074
+#guard ofBits64 0x0010000000000000 == 1 / 2 ^ 1022
+#guard ofBits64 0x7FEFFFFFFFFFFFFF == (2 ^ 53 - 1) * 2 ^ 971
+#guard ofBits64 0x7FF0000000000000 == 0
+#guard ofBits64 0x7FF8000000000000 == 0
+#guard ofBits64 0x8000000000000000 == 0
+#guard ofBits32 0x3F800000 == 1
+#guard ofBits32 0xC0400000 == -3
+#guard ofBits32 0x00000001 == 1 / 2 ^ 149
+#guard ofBits32 0x00800000 == 1 / 2 ^ 126
+#guard ofBits32 0x7F7FFFFF == (2 ^ 24 - 1) * 2 ^ 104
+#guard ofBits32 0x7F800000 == 0
+#guard allOk 20000 fun i => ofBits64 (sample i) == ratOf64 (Float.ofBits (sample i))
+#guard allOk 20000 fun i =>
+  ofBits32 (sample i).toUInt32 == ratOf32 (Float32.ofBits (sample i).toUInt32)
 
 end NumLean.Tests.IEEEErrorFree
