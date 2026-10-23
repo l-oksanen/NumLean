@@ -1118,28 +1118,144 @@ downstream table reviewed by the gate.
 
 ## Downstream cleanup
 
-(completed in Phase 4)
+Paths are relative to `~/scilean/SciLean` (SciLean) and `~/scilean/SciLeanAMR` (SciLeanAMR), as
+read on 2026-10-24 (master). Both repositories are read-only for G1: the items below are for their
+own branches, each after the NumLean pin moves past G1.
 
-- **Krylov solvers, real and complex versions (Phase 1, gate `Tests/ScalarOf.lean`).** SciLean
-  splits its Krylov solvers into real and complex versions (`gmres`/`gmresc`, `cg`/`cgc`, Lanczos,
-  Arnoldi, …), as thin wrappers over one generic implementation in `K`. The real one is declared
-  with `{R} [RealScalarOf X R] [Inner R X]`, the complex one with
-  `{C} [ComplexScalarOf X C] [Inner C X]`; the scalar is inferred from `X`.
-- **Complex storage (Phase 2, N23).** SciLean's `GAP(N23)` markers in
-  `SciLean/LinearAlgebra/Types.lean` (`Arnoldi`, `arnoldi` storage binders),
-  `SciLean/LinearAlgebra/Internal/Impl/Arnoldi.lean` (the flat `Vector K ((k + 1) * k)` Hessenberg)
-  and `SciLean/LinearAlgebra/Internal/Impl/GMRES.lean` (`GMRES.Storage` `h`, `sn`, `g` as
-  `Vector K _`) can use `{K Ks} [ComplexModelOps R K Ks]` and `K^[k + 1, k]`; real `K` code keeps
-  `[RealModelOps R Rs]`.
-- **Flat length normalized (Phase 2, N25; precondition of SciLean's stiff plan Phase 2).**
-  `GAP(N25)` in `SciLean/ODE/Internal/Impl/Error.lean` (module docstring: "At `R^[I]` the flat
-  length is `nI * 1`") goes away: `StageSolver.dense` and `ErrorNorm.wrms` can be typed at the
-  flat length `nI` of `R^[I]` (`nI * nJ` at `R^[I, J]`, `nI + nJ` at a product). Downstream types
-  that spell the old length must be rewritten to the normalized one, since `n * 1` no longer
-  matches the `HasFlatRepr` length in instance search: e.g. `Af : ℝ^[nI * 1, nI * 1]` in
-  `stepImplicit_theta_linear` (`SciLean/ODE/ImplicitMethodsSpec.lean`, gap N25 comment there)
-  becomes `ℝ^[nI, nI]`. A nested `Tensor (R^[J]) I` has length `Tensor.flatLength nI nJ`
-  (`= nI * nJ` by `Tensor.flatLength_eq_mul`).
+- **N24, lawful norm classes (Phase 1).**
+  - `SciLean/Basic.lean`: the local classes `LawfulRNorm` and `LawfulRNormInner` (`GAP(N24)` in the
+    module docstring and in the docstrings of the two classes) are deleted; use
+    `NumLean.LawfulRNorm` and `NumLean.LawfulRNormInner`. The `[LawfulRNorm X]` and
+    `[LawfulRNormInner ℝ X]` binders elsewhere stay as they are (same names, now NumLean's).
+  - `SciLean/LinearAlgebra/Internal/Spec/Norm.lean`, § "The lawful norm classes (`GAP(N24)`)":
+    delete `instLawfulRNormTensorReal`, `instLawfulRNormInnerTensorReal`,
+    `instLawfulRNormTensorNested`, `instLawfulRNormInnerTensorNested`,
+    `instLawfulRNormTensorComplex`, `instLawfulRNormProd`, `instLawfulRNormInnerProd`. NumLean's
+    are `Tensor.instLawfulRNormReal` (every tensor over `ℝ`: `ℝ^[J]`, `ℝ^[I, J]`, nested),
+    `Tensor.instLawfulRNormComplex` (`ℂ^[J]`), `Tensor.instLawfulRNormInner` (over `RCLike`,
+    also `ℂ`), `instLawfulRNormProd` and `instLawfulRNormInnerProd`. The local lemma
+    `rnorm_nonneg_of_lawful` (used in `instLawfulRNormProd` there) becomes
+    `LawfulRNorm.rnorm_nonneg`. The `GAP(N16)` and `GAP(N26)` items of that file are not G1 and
+    stay (`rnorm_eq_norm_tensor`, `instFiniteDimensionalTensorReal`, …).
+  - `SciLeanTests/Generalization/Instances.lean` (§ "The lawful norm classes (`GAP(N24)`)"; module
+    docstring): the `inferInstance` checks now resolve to NumLean's instances; drop the `GAP(N24)`
+    mentions.
+- **N20, in-place copy (Phase 1).**
+  - `SciLean/Basic.lean`: delete `CopyInto`, `LawfulCopyInto` and their instances (`GAP(N20)`: the
+    `Tensor` instance in `section CopyInto`, the product instance and the `LawfulCopyInto` product
+    instance in `section Prod`). NumLean's are `NumLean.CopyInto` (the law `copyInto_eq` is a field),
+    `Tensor.instCopyInto`, `instCopyIntoProd` and `instCopyIntoOfRCOps`.
+  - `SciLean/ODE/Internal/Spec/Vec.lean`: delete the `LawfulCopyInto (ℝ^[I])` instance,
+    `copyByValue_lawful` and `copyInto_ext` (the last two are used in
+    `ODE/Internal/Spec/{Fixed,Event,Adaptive,Attempt,Step}.lean`: where they build a lawful
+    by-value instance, use `CopyInto.byValue X`, whose law is a field; where they prove two
+    `CopyInto` instances equal, `copyInto_ext` is replaced by `CopyInto.copyInto_eq` on both).
+  - Every `[LawfulCopyInto X]` binder is dropped (`[CopyInto X]` carries the law); grep finds them
+    in `ODE/Internal/Spec/*.lean`, `ODE/Spec.lean`, `ODE/ImplicitSpec.lean`,
+    `FiniteDifferences/Internal/Spec/Jvp.lean`, `FiniteDifferences/DerivativesSpec.lean`,
+    `RootFinding/NewtonKrylovSpec.lean`, `RootFinding/Internal/Spec/NewtonKrylov.lean` and the tests
+    `SciLeanTests/{ODEGeneral,RootFinding}.lean`; `LawfulCopyInto.copyInto_eq` becomes
+    `CopyInto.copyInto_eq`.
+  - `Impl.ODE.copyByValue` (`SciLean/ODE/Internal/Impl/Step.lean`, used in `Impl/{Fixed,Event,
+    Adaptive,Error}.lean` and the Specs) → `CopyInto.byValue X`. The same local def in
+    `SciLean/FiniteDifferences/Internal/Impl/Jvp.lean` (`copyByValue`, used by the pure `jvp`; its
+    module docstring mentions `GAP(N20)`) and its `copyByValue_lawful` in
+    `FiniteDifferences/Internal/Spec/Jvp.lean` go the same way.
+- **Krylov solvers, real and complex versions (Phase 1, gate `Tests/ScalarOf.lean`; no `GAP`
+  marker, owner decision 2026-10-23).** SciLean splits its Krylov solvers into real and complex
+  versions (`gmres`/`gmresc`, `cg`/`cgc`, Lanczos, Arnoldi, …), as thin wrappers over one generic
+  implementation in `K`. The real one is declared with `{R} [RealScalarOf X R] [Inner R X]`, the
+  complex one with `{C} [ComplexScalarOf X C] [Inner C X]`; the scalar is inferred from `X`. The
+  files that declare today's single-scalar form `{K} [RCOps R K] … [SMul K X] [Axpy K X]
+  [Inner K X]`: `SciLean/LinearAlgebra/Iterative.lean` (`section Krylov`: `cg`, `cgInPlace`,
+  `gmres`, `gmresInPlace`), `Krylov.lean` (`arnoldi`; `lanczos` is real only),
+  `IterativeSpec.lean`, and under `Internal/Impl/` `CG.lean`, `GMRES.lean`, `Arnoldi.lean`,
+  `Givens.lean`, `InnerNorm.lean` (the generic implementation stays in `K`).
+- **N23, complex storage (Phase 2).** Replacement: `{R Rs} [RealModelOps R Rs] {K Ks}
+  [ComplexModelOps R K Ks]` with `K^[k + 1, k]`. Markers:
+  - `SciLean/LinearAlgebra/Types.lean`: the structure `Arnoldi` carries the storage binders
+    `{Ks Kc nK} [HasDefaultFlatRepr K Ks] [ArrayType Ks Kc] [HasFlatRepr K Ks nK]` for
+    `h : K^[k + 1, k]` (`GAP(N23)` in its docstring) → `{Ks} [ComplexModelOps R K Ks]`.
+  - `SciLean/LinearAlgebra/Krylov.lean`: `arnoldi`'s binders are the `variable` line
+    `{K} {Ks Kc} {nK} [HasDefaultFlatRepr K Ks] [ArrayType Ks Kc] [HasFlatRepr K Ks nK]` of
+    `section Arnoldi` → `{K Ks} [ComplexModelOps R K Ks]`.
+  - `SciLean/LinearAlgebra/Internal/Impl/Arnoldi.lean`: the flat row-major `Vector K ((k + 1) * k)`
+    Hessenberg of `mgs`, `step`, `loop` and `hMatrix` (module docstring, `GAP(N23)`) is `K^[k + 1, k]`;
+    the final `Tensor.ofFn` in `hMatrix` goes away.
+  - `SciLean/LinearAlgebra/Internal/Impl/GMRES.lean`: `GMRES.Storage` fields `h`, `sn`, `g`
+    (`Vector K _`, `GAP(N23)`) → `K^[(m + 1), m]`, `K^[m]`, `K^[m + 1]`; `Storage.zero` and `start`
+    follow.
+  - Consequence of the missing real-case instance `ComplexModelOps R R Rs`: the generic code runs
+    at a complex `K` only; a real `K` (`Float`) needs a `[RealModelOps R Rs]` version of the same
+    function, so the real wrappers keep their own `Vector R`/`R^[…]` storage (a thin wrapper cannot
+    reuse the `K`-generic body at `K := R`).
+- **N25, flat length (Phase 2; precondition of SciLean's stiff plan Phase 2).** The stiff plan
+  (`ai/notes/scilean_reborn_stiff_plan.md`, § Phase 2 "Stage solvers, simplified Newton,
+  Newton–Krylov", and the N25 lines in its status list and in § "Skeleton: settled details") builds
+  `StageSolver.dense` with the Jacobian typed `Float^[nI * 1, nI * 1]` "until NumLean normalizes the
+  instance"; Phase 2 of that plan starts on the normalized length, so this item must land before it.
+  `Af`-style types spelling `n * 1` no longer match the `HasFlatRepr` length in instance search.
+  `R^[I]` has length `nI`, `R^[I, J]` `nI * nJ`, a product `nI + nJ`; a nested `Tensor (R^[J]) I` has
+  `Tensor.flatLength nI nJ` (`= nI * nJ` by `Tensor.flatLength_eq_mul`). Markers:
+  - `SciLean/ODE/Internal/Impl/Error.lean`: module docstring "At `R^[I]` the flat length is `nI * 1`
+    (`GAP(N25)`)" is deleted; `wrmsNorm` (the loop of `ErrorNorm.wrms`) is typed at `[HasFlatRepr X Rs n]`
+    and needs no change.
+  - `SciLean/ODE/ImplicitAdapters.lean`: the module docstring paragraph "The choice of `.dense` on
+    flat storage" ("`n = nI * 1`, … `nI * (nJ * 1)`, … `nI * 1 + nJ * 1`, … typed `R^[nI * 1,
+    nI * 1]`") and the `StageSolver.dense` docstring ("gap N25 … `nI * 1` at `R^[I]`") are rewritten
+    to the normalized lengths; the Jacobian of `StageSolver.dense` is `R^[nI, nI]` at `R^[I]`.
+  - `SciLean/ODE/ImplicitMethodsSpec.lean`: `stepImplicit_theta_linear` (docstring "gap N25 … here
+    `nI * 1`"): `Af : ℝ^[nI * 1, nI * 1]` and the two `ℝ^[nI * 1]` casts in `hAf` become `ℝ^[nI, nI]`
+    and `ℝ^[nI]`.
+  - `SciLeanTests/ODEGeneral.lean`, section `Implicit`: the docstring before the section (gap N25),
+    the Jacobians typed `Float^[nI * 1, nI * 1]` and `Float^[nI * 1 + nJ * 1, nI * 1 + nJ * 1]`
+    (examples with `jac`), the "oracle's types at a generic `I`" paragraphs, and the `Af` paragraph
+    around `ofVector_toVector_fin2` (`ℝ^[2 * 1]` becomes `ℝ^[2]`).
+  - The stiff plan's own N25 lines (status list item (4) and § "Skeleton: settled details") are
+    updated when that plan is.
+- **N27, fixed cost of BLAS-1 calls (Phase 3).** `SciLean/Optimization/Internal/Impl/LBFGS.lean`:
+  the `GAP(N27)` comment above `lbfgsDirection` is removed; no code change is needed. The generic
+  `Inner.inner`/`Axpy.axpy` calls cost a few ns, and the direction at `Float^[2]` is 1.24× (5 pairs)
+  and 1.15× (10 pairs) of flat loops, where it was 9.0× and 8.6×. The `design.md` row N27
+  (`ai/notes/design.md`, § 12) can be marked fixed, and the "accepted" remark in the generalization
+  plan (`ai/notes/scilean_reborn_generalization_plan.md`) closed.
+- **SciLeanAMR 12.2, fused kernels (Phase 3).**
+  - `SciLeanAMR/Solve/Internal/Impl/PoissonCG.lean` (`PoissonPlan`, pools are
+    `Tensor R (Fin p.poolSize)`, each leaf block is a range `[bp.off, bp.hi)` with `bp.hi.toNat ≤
+    p.poolSize`): `dot` → `Tensor.dotRange u v lo hi h` per block, summed over the blocks.
+    `axpyLeaf` (`y += a x`) → `Tensor.axpyRange a x y lo hi h` per block (CG's `x += α d` is
+    `axpyRange α d x`). `rSumsGo`/`rSums`, together with the preceding `r := axpyLeaf (0 - α) Ad r`
+    in `cg` → one `Tensor.residualUpdateRange α Ad w r lo hi h` per block, whose
+    `weightedNormSq` and `normSq` are `rSums`' two components; the term `rc * rc * w` is
+    NumLean's `(star r * r) * w`, and `r - α * Ad` is `r + (0 - α) * Ad` in IEEE arithmetic (apart
+    from the sign of a zero at `α = 0`). `direction` (`d = r w + β d`) stays: the PCG direction is
+    not provided. `zipLeaf` (a general `f`) and `weights`/`jacobi` stay.
+  - Per-block sums start from `0`, so summing the block results changes the association of AMR's
+    single running sum (`rSums` carries one accumulator pair across all blocks): the floating-point
+    result differs slightly, within the rounding bounds, and AMR's tests that compare bits need
+    tolerances there.
+  - `SciLeanAMR/Solve/Internal/Impl/PoissonMG.lean`: in `mgpcg`, `x := p.axpyLeaf α d x` and
+    `r := p.axpyLeaf α q r` → `axpyRange` per block, and every `p.dot` (`b b`, `r z`, `r r`, `d q`,
+    `z q`) → `dotRange`/`normSqRange` per block. `directionZ` (`d = z + β d`) stays (not provided).
+    The vector helpers `PMG.axpy` and `PMG.dot` on `RArray` (Chebyshev smoother and K-cycle) are
+    whole-array versions of `axpyRange`/`dotRange` on `.data`; they can be replaced where the two
+    arrays have the same `size` in their types (`Fin x.size` against `Fin y.size` needs a cast
+    otherwise). `PMG.combine` and `PMG.scaleMul` stay.
+  - `SciLeanAMR/Solve/Internal/Impl/PoissonParallel.lean` (`Chunk`, pieces are `RArray R`, i.e.
+    `Tensor R (Fin size)` indexed from `c.lo`, while `d` is a pool indexed by `g`; the range kernels
+    take one range for operands of the same `Fin n`). Replaceable, on the pieces and per block of the
+    chunk (the pieces' sizes agree only propositionally, so the `Fin size` types need a cast) (range `[bp.off - c.lo, bp.hi - c.lo)`): `sumSqW` → `weightedDotRange w r r` (`(star r * r)
+    * w`), `sumSq` → `normSqRange`, and the `r` half of `xrUpdate` (`ro - α ad`, both pieces) fused
+    with `sumSqW` and `sumSq` into one `residualUpdateRange α ad ws ro` per block. Stay: `dotDAd`
+    (mixes the pool `d` at `g` with the piece `ad` at `g - c.lo`), the `x` half of `xrUpdate`
+    (`xo + α d`: piece and pool), and `direction` (not provided, and it mixes `r`, `w` pieces with the
+    pool `d`). They would be replaceable only after `d` is also cut into pieces, or by a kernel with
+    two offsets, which G1 does not provide.
+  - `SciLeanAMRBench/Main.lean` (`plan.axpyLeaf`, `plan.rSums` rows) follow the replaced functions.
+  - `NUMLEAN_GAPS.md`: status row "12.2 fused BLAS-1 kernels" (and § 12, item 2) becomes **fixed**,
+    except the PCG direction, which stays open; "hand-written loops stay" is replaced by the list
+    above. Row 16 (`xs[i]` elaboration timeout, SciLean N14) is not in G1 (owner, 2026-10-23) and
+    stays open.
 
 ### Removed names
 
@@ -1168,5 +1284,6 @@ downstream table reviewed by the gate.
 | `NumLean.ArrayType.copySliceSelfRec` | (none: `Tensor.walk2` + `ArrayType.copyStridedSelf`; internal, no downstream use) | 3 |
 | `NumLean.ArrayType.swapSliceSelfRec` | (none: `Tensor.walk2` + `ArrayType.swapStrided`; internal, no downstream use) | 3 |
 | `NumLean.ArrayType.scatterRec` | (none: `Tensor.walk2` + `ArrayType.scatterStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.gemvRowsStrided`, `gemmColsStrided` | (kept: internal `unsafe` kernels with new arguments, `Shape`/stride `HTuple`s of the inner group instead of `Vector USize`; no downstream use) | 3 |
 | `NumLean.Tensor.loopCount` | `NumLean.Tensor.layoutCount p shape` (profile recursion on the `Shape`, no vector) | 3 |
 | `NumLean.Tensor.loopContiguous` (with `loopContiguousFrom`) | `NumLean.Tensor.layoutContiguous p shape strides` (profile recursion on the `Shape` and the stride `HTuple`, no vector; same meaning) | 3 |
