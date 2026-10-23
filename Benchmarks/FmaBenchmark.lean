@@ -3,8 +3,8 @@ import NumLean
 /-!
 # `fma` and error-free transformation benchmark (Phase 1 of the exactness toolkit)
 
-`IEEEBinary.fma` is compiled to C `fma`/`fmaf` (`c/float_fma.c`, a function call into
-`libNumLeanNative`); `a * b + c` is two inline instructions. Each row times a baseline and a
+`IEEEBinary.fma` compiles to a call to C `fma`/`fmaf` (an inline `vfmadd` with `-mfma`, see the
+lakefile); `a * b + c` is two inline instructions. Each row times a baseline and a
 candidate over packed storage: `Float` elements live in a `FloatArray`, `Float32` elements in a
 `ByteArray` (`NumLean.Bytes.readFloat32`/`writeFloat32`, an inline `memcpy`), never boxed. The two
 sides run alternately run by run (the `timePair` pattern of `ForAllBenchmark` and `FloorBenchmark`)

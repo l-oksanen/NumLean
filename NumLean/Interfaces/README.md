@@ -161,8 +161,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
     the fused multiply-add `a * b + c` rounded once. The logical body is the model function
     `Float.Model.UnpackedFloat.fma` (`NumLean/Data/Scalars/IEEE/Fma.lean`: core has no FMA, so the
     exact product-sum of the unpacked arguments is rounded once to nearest even), the compiled code
-    is the C library's `fma`/`fmaf` (`c/float_fma.c`, bound in the precompiled module
-    `NumLean/Data/Scalars/FmaNative.lean`) through `implemented_by`. The C standard requires `fma` to
+    is the C library's `fma`/`fmaf` (bound directly by `@[extern "fma"]`/`@[extern "fmaf"]` in the
+    precompiled module `NumLean/Data/Scalars/FmaNative.lean`) through `implemented_by`. The C standard requires `fma` to
     be correctly rounded, which is what the body says; that agreement is the one assumption.
     `Tests/Fma.lean` pins the body to the C bits in the kernel on a table of hard cases (ties,
     cancellation, subnormals, overflow, signed zeros, `∞ * 0`, `NaN`) and compares the two at run

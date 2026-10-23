@@ -11,7 +11,8 @@ public import NumLean.Data.Scalars.IEEE.Fma
 
 `NumLean.Float.exactFma a b c` is `a * b + c` rounded once to nearest even. Its logical body is the
 model function `Float.Model.UnpackedFloat.fma` (`NumLean/Data/Scalars/IEEE/Fma.lean`); the compiled
-code is the C library's `fma` (`c/float_fma.c`). This is trusted run-time code: the C standard
+code is the C library's `fma`, bound by `@[extern]` in
+`FmaNative.lean`. This is trusted run-time code: the C standard
 requires `fma` to be correctly rounded, which is what the body says; `Tests/Fma.lean` compares the
 two on hard cases (exact ties, cancellation, subnormal results, overflow) at run time. It is the
 field `IEEEBinary.fma` of the `Float` instance (`Float64/Rounding.lean`), where the laws are proved

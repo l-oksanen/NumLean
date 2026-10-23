@@ -10,7 +10,8 @@ public import NumLean.Data.Scalars.IEEE.Fma
 
 `NumLean.Float32.exactFma a b c` is `a * b + c` rounded once to nearest even, as for `Float`
 (`Float64/Fma.lean`): the logical body is the model function `Float.Model.UnpackedFloat.fma` in
-`Format.binary32`; the compiled code is C `fmaf` (`c/float_fma.c`).
+`Format.binary32`; the compiled code is the C library's `fmaf`,
+bound by `@[extern]` in `FmaNative.lean`.
 -/
 
 @[expose] public section
