@@ -332,7 +332,10 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
 
 **The toolkit.** `NumLean/Mathlib/Rounding/` is pure `ℝ` and contains the rounding: `IsRoundingModel`,
 `gamma`, `SumTree` (with `leaves` and the orders `sequential` and `pairwise`), the approximation
-lemmas, `Loop` and `Kernels` (`dotLoop`, `loopUnderflow`, `gemvUnderflow`). The bridge
+lemmas, `Loop` and `Kernels` (`dotLoop`, `loopUnderflow`, `gemvUnderflow`), and the binary grid:
+`BinaryFormat` (`IsBinaryFloat`, `IsNearestFloat`), `ErrorFreeGrid` (error-free transformations,
+magic-number rounding) and `DoubleWord` (double-word addition), see
+[the exactness toolkit](#exactness-toolkit-error-free-transformations-and-double-double). The bridge
 `LawfulRoundingROps.isRoundingModel` lets a user's algorithm apply it. The analysis that needs no
 rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanSpace`, `Matrix` and
 `Complex` norm bounds from entrywise bounds), `SpecialFunctions/{Sqrt,ExpLog}.lean`,
@@ -364,6 +367,8 @@ others through the named constants: `Tests/Rounding.lean`,
 
   - `TensorScatterAddOps`: accumulation into colliding indices is order-dependent, so it has no law.
   - Complex division.
+  - Division and square root have no nearest-float statements in the toolkit, and there is no
+    double-double division.
   - FMA contraction: the bounds hold with or without a fused multiply-add for the Lean bodies, but
     the C kernels must not contract (above). A *written* `IEEEBinary.fma` is modelled, see
     [Fused multiply-add](#fused-multiply-add).
@@ -399,6 +404,86 @@ all of them need `IEEEBinary F` anyway. A kernel that wants FMA is generic in
 `*`), `isNearestFloat_fma` (a nearest float of the exact value, which the error-free
 transformations are proved from) and `toReal_fma_of_isBinaryFloat` (exact when the exact value is on
 the grid and within `maxFinite F`).
+
+### Exactness toolkit: error-free transformations and double-double
+
+**Where things live.**
+
+  - The pure-`ℝ` grid, namespace `NumLean.Rounding`, in `NumLean/Mathlib/Rounding/`:
+    `BinaryFormat.lean` (`IsBinaryFloat`, `IsNearestFloat`, `isNearestFloat_of_lattice`),
+    `ErrorFreeGrid.lean` (the error-free facts about sums and products on the grid,
+    `IsNearestFloat.magic_round`), `DoubleWord.lean` (the analysis of double-word addition).
+  - The bridge to the layer, `NumLean/Data/Scalars/IEEE/Binary.lean`, namespace `NumLean.IEEEBinary`:
+    `isBinaryFloat_toReal` (every value is on the grid); `isNearestFloat_add`, `isNearestFloat_sub`,
+    `isNearestFloat_mul`, `isNearestFloat_fma` (a finite result is a nearest float of the exact one);
+    `toReal_add_of_isBinaryFloat`, `toReal_sub_of_isBinaryFloat`, `toReal_mul_of_isBinaryFloat`,
+    `toReal_fma_of_isBinaryFloat` (an exact result on the grid is returned exactly); `twoPow`,
+    `toReal_twoPow`.
+  - `IEEE/Exact.lean`: `scaleB` and `toReal_scaleB` (exact scaling by `2^k`), `sterbenz`, and
+    `isFinite_add_of_abs_le`, `isFinite_sub_of_abs_le`, `isFinite_mul_of_abs_le` (no overflow when the
+    exact value is at most `maxFinite F`).
+  - `IEEE/ErrorFree.lean`: `fastTwoSum`, `twoSum`, `twoProd` with `fastTwoSum_spec`,
+    `fastTwoSum_spec_of_exponent_le`, `twoSum_spec`, `twoProd_spec`; `roundToIntMagic` with
+    `roundToIntMagic_spec`, which rounds ties to even, unlike `ROps.round`; `two_le_precision`.
+  - `IEEE/OfBits.lean`: `IEEEBinary.toReal_ofBits`, `ofBits64`, and `toReal_float_ofBits`
+    (`toReal (Float.ofBits b) = ofBits64 b`), the exact value of a constant given by its bits.
+  - FMA: [above](#fused-multiply-add).
+  - `DoubleDouble F` (`NumLean/Data/Scalars/DoubleDouble/`, namespace `NumLean.DoubleDouble`): a pair
+    `hi`, `lo`, with `ofF`, `IsNormalized`, `normalize`, `add`, `mulF` (by a float), `mul`, and
+    `add_spec`, `mulF_spec`, `mul_spec`. Relative errors `5u²/(1-4u)`, `2u²/(1-u)²`, `6u²/(1-4u)`
+    for `u = unitRoundoff F`. It has no `ROps` or notation instances (plan rule 6) and no `div`. The
+    gap to Joldes–Muller–Popescu 2017 is recorded in `ai/notes/exactness_toolkit_plan.md`
+    ("Phase 2 record: error constants").
+
+**Hypotheses.** They are on exact values `toReal x` and on finiteness, never on unpacked records: no
+overflow is `|exact| ≤ maxFinite F`; an underflow hypothesis appears only where the classical proof
+needs one; format conditions such as `3 ≤ precision F` are explicit. Statements name their results
+with `let`. The full list is in the layer docstring of `NumLean/Data/Scalars/IEEE/Binary.lean`
+("Hypotheses of the exactness lemmas").
+
+**How a kernel uses them.**
+
+  - It is generic in `[ROps F] [IEEEBinary F]`, like the exactness lemmas.
+  - Every function that returns a pair or a structure is `@[inline]`; otherwise a call at `Float` is
+    not specialised and is about 7 times slower (Phase 1 benchmarks in the plan note).
+  - Its correctness is the composition of the `_spec` theorems; the proof is a few lines.
+  - At `Float`, format side conditions such as `3 ≤ precision Float` close by `decide +kernel`, `u` by
+    `Float.unitRoundoff_eq_two_zpow`, and constants given by their bits by `toReal_float_ofBits`.
+
+**Worked example.** The first step of `exp x`: `x - k·L` with `L` the float nearest `ln 2` and `k` an
+integer-valued float. The product `k L` is not a float, so `x - k * L` loses its low bits; with
+`twoProd` the pair `(r, ρ)` is `x - k L` exactly. The definition and the theorem, from
+`Tests/CodyWaite.lean`:
+
+```lean
+/-- Cody–Waite reduction, high part. `L` is the float nearest `ln 2` and `k` an integer-valued float
+near `x / ln 2` (in practice `roundToIntMagic (x * invLn2)`). The pair is the reduced argument
+`x - k·L` exactly, as an unevaluated sum. The low part of `ln 2`, `k·L_lo`, is subtracted afterwards,
+with an error, e.g. by an `fma`. -/
+@[inline] def reduce (x k L : F) : F × F :=
+  let pe := IEEEBinary.twoProd k L
+  (x - pe.1, -pe.2)
+
+/-- **`reduce` is exact.** For finite `x`, `k`, `L` with no overflow and no underflow of the product
+`k L` and `x` close to it (`|x - k L| ≤ |k L| / 3`, which is the case when `|k| ≥ 2`, `k` is the
+nearest integer to `x / L` and `L` is `ln 2` up to rounding), the pair `(r, ρ) = reduce x k L` is
+finite and `r + ρ = x - k L` exactly. -/
+theorem reduce_spec {x k L : F} (hx : ROps.IsFinite x) (hk : ROps.IsFinite k)
+    (hL : ROps.IsFinite L) (hover : |toReal k * toReal L| ≤ maxFinite F)
+    (hunder : toReal k * toReal L = 0 ∨ exactProductBound F ≤ |toReal k * toReal L|)
+    (hclose : |toReal x - toReal k * toReal L| ≤ |toReal k * toReal L| / 3) :
+    let r := (reduce x k L).1
+    let ρ := (reduce x k L).2
+    ROps.IsFinite r ∧ ROps.IsFinite ρ ∧ toReal r + toReal ρ = toReal x - toReal k * toReal L := by
+  ...
+```
+
+`Tests/CodyWaite.lean` is the compiled and checked version: it proves `reduce_spec` from `twoProd_spec`
+and `sterbenz` (or the grid lemma `IsBinaryFloat.sub_of_sterbenz` for a negative product), instantiates
+it at `Float` with `ln2Hi = Float.ofBits 0x3FE62E42FEFA39EF` and `k = roundToIntMagic (x * invLn2)`,
+and `#guard`s in exact `ℚ`, on about 11000 rows, the hypotheses (for `|k| ≥ 2`) and the identity
+`r + ρ = x - k L`, and that the naive `x - k * ln2Hi` is inexact. A real `exp` then subtracts `k·L_lo`
+(the low part of `ln 2`) from `r` with an `fma`, and evaluates the table and the polynomial.
 
 ### Order independence and `-ffp-contract=off` (plan rule 5)
 
