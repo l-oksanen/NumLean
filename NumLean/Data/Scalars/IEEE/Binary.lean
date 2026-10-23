@@ -200,6 +200,10 @@ theorem toReal_zero : toReal (0 : F) = 0 := by
   rw [toReal_def, unpack_zero]
   rfl
 
+theorem isFinite_zero : ROps.IsFinite (0 : F) := by
+  rw [isFinite_iff, unpack_zero]
+  trivial
+
 theorem isFinite_one : ROps.IsFinite (1 : F) := by
   rw [isFinite_iff, unpack_one]
   trivial

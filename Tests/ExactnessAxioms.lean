@@ -144,4 +144,11 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.toReal_float_ofBits
   NumLean.toReal_float32_ofBits
 
+/-! ## Phase 2: double-double -/
+
+#guard_axioms NumLean.DoubleDouble.toReal_ofF
+  NumLean.DoubleDouble.isNormalized_ofF
+  NumLean.DoubleDouble.IsNormalized.abs_lo_le
+  NumLean.DoubleDouble.normalize_spec
+
 end NumLean.Tests.ExactnessAxioms
