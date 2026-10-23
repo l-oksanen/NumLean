@@ -48,19 +48,29 @@ Launch after C2 (PR #9) is merged and the local master is up to date with the fo
   buffer, never reading it) and `LawfulCopyInto` into NumLean's operation classes, with the tensor
   instance through `TensorType.copySlice` on the identity layout (no new `Tensor.copy`) and products
   componentwise.
-- **The inner-product scalar.** Mathlib's `Inner K X` takes `K` as an ordinary parameter, so it
-  does not determine `K` from `X`, and `Complex64^[I]` legitimately has two instances, `Inner
-  Complex64` (the Hermitian product) and `Inner Float` (its real part). Generic code such as
-  SciLean's `gmres {K X} [RCOps R K] [Inner K X] … (A : X → X) (b x0 : X)` mentions `K` only in
-  the instances, so `K` is never inferred and every call is `gmres (K := Float) …`. Add a marker
-  class with `K` an `outParam`, like `ComplexOf` of G2a: `class InnerScalarOf (X : Type) (K :
-  outParam Type) : Prop` (no fields; working name, the planner may improve it), with instances
-  `InnerScalarOf (Tensor X I) K` from the element (`Float^[I] ↦ Float`, `Complex64^[I] ↦
-  Complex64`, `ℝ^[I] ↦ ℝ`, nested tensors and products componentwise, the scalars themselves).
-  Generic code then writes `{K : Type} [InnerScalarOf X K] [Inner K X]` and `K` is inferred from
-  `X`; the real inner product on a complex space stays available by naming it. Record the final
-  name, the instance set and the binder pattern here; the gate checks it on a test that mirrors
-  `gmres`'s binders and calls it at `Float^[n]` and `Complex64^[n]` with no `(K := …)`.
+- **The real and the complex scalar of a space.** Which scalar a solver works over is a semantic
+  choice, not something to infer: on `X = Complex64^[n]` an operator `A : X → X` may be only
+  real-linear, and then the real GMRES is the right one, while a complex-linear `A` wants the
+  complex one (owner, 2026-10-23: SciLean will have separate `gmres` and `gmresc`, not one `gmres`
+  generic in `K`). What NumLean should provide is *the* real and *the* complex scalar of `X`, so
+  that each solver infers its scalar once the user picked the solver. Add two marker classes with
+  the scalar an `outParam`, like `ComplexOf` of G2a (no fields; the planner may improve the names):
+  - `class RealScalarOf (X : Type) (R : outParam Type) : Prop`: the real scalar when `X` is seen as
+    a real vector space. Instances: `Float^[I] ↦ Float`, `Complex64^[I] ↦ Float`, `Float32^[I]`,
+    `Complex32^[I] ↦ Float32`, `ℝ^[I]`, `ℂ^[I] ↦ ℝ`, the scalars themselves, nested tensors and
+    products componentwise (both components must agree).
+  - `class ComplexScalarOf (X : Type) (C : outParam Type) : Prop`: the complex scalar when `X` is a
+    complex vector space. Instances only where `X` is complex: `Complex64^[I] ↦ Complex64`,
+    `Complex32^[I] ↦ Complex32`, `ℂ^[I] ↦ ℂ`, the complex scalars, nested tensors and products. A
+    real space has no instance (a complex solver does not apply to it).
+  - Consistency: `ComplexScalarOf X C` together with `RealScalarOf X R` must give `ComplexOf R C`
+    (state it as a lemma or an instance, whichever does not loop in instance search).
+  Generic code then writes `{R : Type} [RealScalarOf X R] [Inner R X]` (real solver) or
+  `{C : Type} [ComplexScalarOf X C] [Inner C X]` (complex solver), and the scalar is inferred from
+  `X`. Record the final names and instance set here; the gate checks it on a test with a
+  `gmres`-like real solver and a `gmresc`-like complex one, called at `Float^[n]` (real only) and
+  `Complex64^[n]` (both) with no `(K := …)`. Splitting SciLean's `gmres` is SciLean's job (list it
+  in § Downstream cleanup).
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; the moved
 classes have their instances and laws; the inner-product-scalar test infers `K`; decisions recorded
@@ -112,13 +122,18 @@ normalized length by `rfl`; the choices and the `### Removed names` recorded.
   `loopStrides` and the two stride `map`s build several small arrays on every call, then `axpyRec`
   reads them with checked `shape[dim]!`. At `n = 2` this dominates (SciLean's L-BFGS at `Float^[2]`:
   0.19 ms against 0.137 ms with flat loops, about four generic calls per stored pair and iteration;
-  at `n = 200` the new code is 2.4× faster, so only the fixed cost is the problem). Fix: when both
-  layouts are the identity on the whole storage (the case of `x + y`, `a • x`, `axpy`, `dot`,
-  `inner` on whole tensors), call a **single flat loop** over `0 … n-1` with stride 1 (one `for`
-  with `uget`/`uset`, no layout objects, no recursion over axes), decided before any vector is built
-  (ideally at compile time from the call site; otherwise one cheap test on the layout record, not
-  on the built vectors); keep the general path for views. Also check that the general path's
-  `loopContiguous` case is one flat loop. Measure first: ns per call of `dot`/`axpy`/`•`/`+` at
+  at `n = 200` the new code is 2.4× faster, so only the fixed cost is the problem). Fix, decided at compile
+  time and without building any vector: the whole-tensor operations (`x + y`, `x - y`, `a • x`,
+  `axpy`, `dot`, `inner`) already flatten to the rank-1 layout `Layout.id h(nI * nX)` (offset 0,
+  stride 1, `Data/Tensor/Algebra/Ops.lean`), and the rank is a type-level index (`Rank`) known at
+  every call site. So in `tensorAxpyImpl` and its siblings, **dispatch on the rank first** (a match
+  on the profile that folds at a literal rank, as the shape dispatch of the STensor plan does):
+  at rank 1, read the offset and the single stride as scalars from the layout record and call the
+  strided kernel (`axpyStrided` etc.) directly, with a run-time `stride == 1` branch that is the
+  plain contiguous loop (`uget`/`uset` at `off + i`); only higher ranks build the loop vectors as
+  today. Optionally the same for rank 2 (views of matrices). Check the C at `Float`: at rank 1 no
+  array allocation, no `loopShape`/`loopStrides`, one loop. Today the only contiguity test is
+  `loopContiguous` on the built vectors (used by `copySlice`); keep it for higher ranks. Measure first: ns per call of `dot`/`axpy`/`•`/`+` at
   `n = 2, 16, 4096, 10^6` before the change, split into setup and loop if possible (record the
   allocations per call from the C), then after. Reproduce the L-BFGS pattern as a NumLean bench (a
   loop of `dot`/`axpy` at `Float^[2]`). Laws unchanged (the fast path is the same function).
