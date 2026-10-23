@@ -90,7 +90,7 @@ restatements in `NumLean`. Files are under `NumLean/`.
 | grid of binary floats (pure ℝ) | `Rounding.IsBinaryFloat p emin x`, `IsBinaryFloat.exists_eq_int_mul_of_le_abs`, `.mul_two_zpow_of_le_abs`, `.sub_of_sterbenz` | `Mathlib/Rounding/BinaryFormat.lean` |
 | nearest float (pure ℝ, any tie rule) | `Rounding.IsNearestFloat p emin x r`, `isNearestFloat_self`, `.isBinaryFloat`, `.mono` (for `x < x'`), the lattice criterion `isNearestFloat_of_lattice` | `Mathlib/Rounding/BinaryFormat.lean` |
 | pure-ℝ error-free facts | `IsNearestFloat.isBinaryFloat_add_sub`, `abs_sub_le_of_normal`, `abs_sub_add_le`, `isBinaryFloat_sub_of_abs_le`, `isBinaryFloat_sub_sub`, `_sub_sub_sub`, `_sub_sub_pos`, `isBinaryFloat_mul_sub`, `IsNearestFloat.magic_round` | `Mathlib/Rounding/ErrorFreeGrid.lean` |
-| format constants | `IEEEBinary.precision F`, `emin F`, `maxFinite F`, `minNormal F`, `exactProductBound F` (`Format.maxExponent`, `Format.maxFinite`) | `Data/Scalars/IEEE/Binary.lean`, `Basic.lean`, `Exact.lean`, `ErrorFree.lean` |
+| format constants | `IEEEBinary.precision F`, `one_le_precision`, `two_le_precision`, `emin F`, `maxFinite F`, `minNormal F`, `exactProductBound F` (`Format.maxExponent`, `Format.maxFinite`) | `Data/Scalars/IEEE/Binary.lean`, `Basic.lean`, `Exact.lean`, `ErrorFree.lean` |
 | a float's value is on the grid | `IEEEBinary.isBinaryFloat_toReal x : IsBinaryFloat (precision F) (emin F) (toReal x)` | `Data/Scalars/IEEE/Binary.lean` |
 | `+ - *` give nearest floats | `isNearestFloat_add`, `_sub`, `_mul` (hypothesis: the result is finite) | `Data/Scalars/IEEE/Binary.lean` |
 | exact when the result is on the grid | `toReal_add_of_isBinaryFloat`, `_sub_`, `_mul_`, `_fma_` (operands finite, `\|exact\| ≤ maxFinite F`) | `Data/Scalars/IEEE/Binary.lean` |
@@ -103,7 +103,7 @@ restatements in `NumLean`. Files are under `NumLean/`.
 | **Fast2Sum / TwoSum / TwoProd** | `IEEEBinary.fastTwoSum`, `twoSum`, `twoProd` (pairs `(s, t)`, `@[inline]`); `fastTwoSum_spec` (`\|b\| ≤ \|a\|`, `\|a + b\| ≤ maxFinite F`), `twoSum_spec` (`2\|a\|, 2\|b\| ≤ maxFinite F`, no ordering, subnormals allowed), `twoProd_spec` (`\|a b\| ≤ maxFinite F`, `a b = 0 ∨ exactProductBound F ≤ \|a b\|`); each: `IsFinite s ∧ IsFinite t ∧ toReal s + toReal t = exact ∧ \|toReal t\| ≤ unitRoundoff F * \|toReal s\|` | `Data/Scalars/IEEE/ErrorFree.lean` |
 | **magic-number rounding** | `IEEEBinary.magicConstant F` (`= 1.5·2^(p-1)`), `roundToIntMagic x = (x + c) - c`, `roundToIntMagic_spec` (`\|toReal x\| ≤ 2^(p-2)`, ties: either neighbour), `toReal_roundToIntMagic_of_not_tie` (see the record below) | `Data/Scalars/IEEE/ErrorFree.lean` |
 | **bits → exact value** | `UnpackedFloat.bitsValue spec b : ℚ`, `UnpackedFloat.toReal_unpack`, `IEEEBinary.toReal_ofBits : toReal (ofBits b) = bitsValue (format F) b`; at binary64/binary32 `NumLean.ofBits64 : UInt64 → ℚ`, `ofBits32`, `toReal_float_ofBits : toReal (Float.ofBits b) = ofBits64 b`, `toReal_float32_ofBits` (`ofBits64` is the local restatement of LeanSpecialFunctions' planned `ofBits64`, which does not exist in that repository yet; its plan note only says `ofBits64 : UInt64 → ℚ` for finite values, equal to `m·2^e`) | `Data/Scalars/IEEE/OfBits.lean` (imported from `NumLean.lean` only: it needs `Float64.Rounding`) |
-| tests | `Tests/Fma.lean`, `Tests/IEEEExact.lean`, `Tests/IEEEErrorFree.lean`, `Tests/ExactnessAxioms.lean` (`#guard_axioms`); benches `Benchmarks/FmaBenchmark.lean` | |
+| tests | `Tests/Fma.lean`, `Tests/IEEEExact.lean`, `Tests/IEEEErrorFree.lean`, `Tests/ExactnessAxioms.lean` (`#guard_axioms`), `Tests/CodyWaite.lean` (Phase 3: `reduce`/`reduce_spec`, the worked example); benches `Benchmarks/FmaBenchmark.lean` | |
 
 Checked against the conventions of Mathlib and NumLean:
 
@@ -451,6 +451,14 @@ reviewed by the gate).
   to JMP, `div` not provided, and the verified list of what is missing.
 - [x] Tidying: `two_le_precision` moved next to `one_le_precision`; the stray blank line before
   `fastTwoSum_spec` removed.
+
+Settled by the phase: `two_le_precision` is now `NumLean.IEEEBinary.two_le_precision (F)` in
+`IEEE/ErrorFree.lean`, next to `one_le_precision` (no copy in `NumLean.DoubleDouble`; its one caller is
+`mulF_spec`). `Tests/CodyWaite.lean` (imported in `Tests.lean`) is generic in `[ROps F] [IEEEBinary F]`:
+`@[inline] reduce` (`twoProd`, then `x - p` and `-e`) and `reduce_spec`, with hypotheses on `toReal` and
+`IsFinite`, results named `let r`, `let ρ`, `r + ρ = x - k·L` exactly; the `Float` instance checks it
+with `#guard`s in ℚ on 11095 rows with `|k| ≥ 2`. The README shows the same code, proof elided. The
+rule-3 hypothesis conventions are in the layer docstring of `IEEE/Binary.lean`.
 
 The original task list follows.
 
