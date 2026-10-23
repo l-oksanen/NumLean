@@ -1,0 +1,124 @@
+# Cleanup C2: exactness toolkit on the IEEE-binary layer (2026-10-23)
+
+Owner decision of 2026-10-22/23 (Tomáš): NumLean's cleanup lane is C1 (merged, PR #6) → G2a/G2b
+(merged, PRs #7, #8) → **C2 (this note)** → G1 → C3 → C4, one PR each. Scope decided 2026-10-23:
+error-free transformations **and** a double-double type, all on C1's generic layer.
+
+This note is the brief for every step; read it fully before touching code, together with
+`NumLean/Interfaces/README.md`, `NumLean/Data/Scalars/IEEE/Binary.lean` (C1's layer and its
+module docstring) and the design rules of `ai/notes/rounding_plan.md` (rule 1: which Float facts
+are allowed; still in force). Never `lake update`, never `lake clean`, never build Mathlib (it is
+cached).
+
+## Why
+
+LeanSpecialFunctions step 3 (faithful `exp`/`log` for `Float`/`Float32` from table + polynomial,
+written in NumLean) needs the classical exactness results of floating-point arithmetic: an FMA,
+error-free transformations to carry the rounding error of a reduction step exactly, exact scaling
+by powers of two, the magic-number trick for round-to-integer in range reduction, and
+double-double arithmetic for the table lookup and the final reconstruction
+(`~/Documents/LeanSpecialFunctions/ai/notes/special_functions_plan.md`, step 1 of the
+experiment; read it, do not edit it). Step 2 of that experiment also left a trust gap: its
+checker reads binary64 coefficients by their bits (`ofBits64 : UInt64 → ℚ`), and nothing links
+that to `toReal (Float.ofBits b)` yet.
+
+These are facts about the format, so they are stated once on `IEEEBinary F` and hold for `Float`
+and `Float32` alike (C1's reason to exist).
+
+## Design rules (fixed)
+
+1. **Generic, once.** Every lemma is stated for `[ROps F] [IEEEBinary F]` in the namespace
+   `NumLean.IEEEBinary` (or a sub-namespace), never per type. `Float`/`Float32` get only the
+   instance fields the layer needs (by `rfl`, as in C1).
+2. **Allowed float facts** (rounding plan rule 1, and the owner's rule of 2026-10-21): exactness
+   statements ("this operation is exact under these hypotheses", "`s + t = a + b` exactly in ℝ"),
+   error bounds, NaN/finiteness facts. No identity that pins an evaluation order or forbids a
+   compiler rewrite (no `(a + b) + c = a + (b + c)`-style facts, no "this expression is
+   bitwise equal to that one" unless it is an exactness statement about `toReal`).
+3. **Hypotheses are explicit and checkable.** Every exactness lemma states its hypotheses on
+   `toReal` values and finiteness (`ROps.IsFinite`, no overflow, the exponent condition of
+   Sterbenz, "no underflow" as `underflowBound F ≤ |…|` where the classical proof needs it, or the
+   underflow-tolerant variant where one exists, e.g. TwoSum is exact also with subnormals).
+   Statements use `toReal` and Mathlib's real arithmetic, readable at a glance (let-named
+   constants, no unfolded unpacked records).
+4. **FMA is one rounding of the exact `a * b + c`.** Its logical body is core's model: the exact
+   product-sum of the unpacked arguments, rounded once with the format's round-to-nearest-even
+   (`UnpackedFloat` has no `fma`; the plan adds the model function next to C1's code in
+   `NumLean/Data/Scalars/IEEE/`). The compiled code calls C `fma`/`fmaf` through a small extern
+   (`c/` file and lakefile entry), wired like the existing C `floor`/`ceil`/`round` through
+   `implemented_by` (`NumLean/Interfaces/README.md`, the trusted-code list). The C library's `fma` is correctly
+   rounded by the C standard; that is the stated assumption, as for `+`/`*` today.
+   Where FMA lives (a field of `ROps`, its own ops class such as `FMAOps F`, or only on
+   `IEEEBinary` types) is a Phase 1 decision: propose it, with the reason, before the gate.
+   Ops classes carry the laws every instance satisfies; a `Lawful*` class only for laws floats
+   violate.
+5. **No shims, no aliases.** If a C1 lemma is generalized, the old statement goes, callers move.
+6. **Double-double is an ordinary scalar-like structure** over `F` (`hi lo : F`), generic in `F`.
+   Its operations are the textbook algorithms (Dekker/Knuth add, FMA-based mul; Joldes–Muller–Popescu
+   2017 bounds are the reference), with proved relative error bounds stated against
+   `toReal hi + toReal lo`. It is *not* given `ROps` or any law class in this plan (whether it
+   should be a scalar of its own is a later decision); it is a toolkit type for kernels.
+
+## Names (proposed; the owner reviews them after Phase 1)
+
+`IEEEBinary.fma`/`toReal_fma` (or the ops-class name), `sterbenz` (`toReal (a - b) = toReal a -
+toReal b` when `b/2 ≤ a ≤ 2b`), `fastTwoSum`, `twoSum`, `twoProd` (returning a pair, with
+`toReal s + toReal t = toReal a + toReal b`), `toReal_mul_two_pow` / `scaleB` (exact scaling),
+`roundToIntMagic` (the `x + c - c` trick, with its range hypothesis), `toReal_ofBits` (bits →
+exact value), `DoubleDouble F` with `add`, `mul`, `ofF`, `toReal`. The planner may improve names;
+the gate checks them against Mathlib's and NumLean's conventions.
+
+## Phase 1: FMA and the error-free transformations
+
+Workflow-step-build: changed
+
+- FMA: the model function, the extern, the placement decision (rule 4), and its law: exactly one
+  rounding of `toReal a * toReal b + toReal c` (the standard-model bound follows from the layer's
+  rounding family), finiteness facts. Tests: compiled `fma` agrees with the model on a table of
+  hard cases (exact ties, cancellation, subnormal results, overflow), for `Float` and `Float32`.
+- Exact scaling by `2^k` within the exponent range (`toReal (x * 2^k) = toReal x * 2^k` when no
+  overflow and no loss to subnormals), and the existing exact constants used by it.
+- Sterbenz lemma.
+- Fast2Sum (`|a| ≥ |b|` or the exponent condition), TwoSum (no ordering hypothesis), TwoProduct
+  via FMA: `toReal s + toReal t = toReal a + toReal b` (resp. `toReal p + toReal e = toReal a *
+  toReal b`) exactly, plus `|t| ≤ u · |s|`-style bounds, under explicit no-overflow hypotheses
+  (and no-underflow for TwoProduct).
+- Magic-number round-to-integer: for `|x| ≤ 2^(p-2)` (the planner states the exact range),
+  `(x + c) - c` with `c = 1.5 · 2^(p-1)` is `x` rounded to the nearest integer, exactly.
+- Bits → exact value: `toReal (ofBits b)` equals the rational read off the sign, exponent and
+  mantissa fields, generic in the format; at `.binary64` it matches LeanSpecialFunctions'
+  `ofBits64` definition (state the matching statement here, do not import that repository).
+- Benches: compiled `fma` vs `a * b + c` per element on 10⁶ elements; TwoSum/TwoProduct ns/op.
+
+**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; every
+main theorem has a `#print axioms` guard in the tests (at most `propext`, `Classical.choice`,
+`Quot.sound`); the hard-case tests pass for both types; the placement decision of rule 4 and the
+name table recorded here; bench numbers recorded here. Stop after this phase for the owner's
+review.
+
+## Phase 2: Double-double
+
+- `DoubleDouble F` (rule 6): `ofF`, `toReal`, normalization (Fast2Sum), `add` (accurate variant,
+  not the sloppy one), `mul` by `F` and by `DoubleDouble F` via TwoProduct/FMA, optionally `div`
+  if the bound fits without new infrastructure. Each with a proved relative error bound in units
+  of `u²` (the planner states the constants; compare with Joldes–Muller–Popescu, record any gap).
+- The hypotheses (no overflow, no underflow) stated as in rule 3.
+- Tests: random and adversarial inputs checked against exact rational arithmetic; `#print axioms`
+  guards for the main bounds.
+- Bench: ns/op of `add`/`mul` for `DoubleDouble Float`.
+
+**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; tests
+and guards pass; error constants and benches recorded here.
+
+## Phase 3: Documentation
+
+- `NumLean/Interfaces/README.md`: where FMA and the exactness lemmas live, how a kernel uses them
+  (a short worked example: Cody–Waite style `x - k·ln2` with TwoProduct, shown as a test, not
+  as a library function).
+- Module docstrings of the new files; the hypotheses conventions of rule 3 in the layer's
+  docstring.
+- A short "For LeanSpecialFunctions step 3" section here: what is now available, what is still
+  missing (if anything) for faithful `exp`/`log`.
+
+**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; docs reviewed by
+the gate.
