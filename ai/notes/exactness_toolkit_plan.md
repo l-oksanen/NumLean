@@ -49,7 +49,8 @@ and `Float32` alike (C1's reason to exist).
    `implemented_by` (`NumLean/Interfaces/README.md`, the trusted-code list). The C library's `fma` is correctly
    rounded by the C standard; that is the stated assumption, as for `+`/`*` today.
    Where FMA lives (a field of `ROps`, its own ops class such as `FMAOps F`, or only on
-   `IEEEBinary` types) is a Phase 1 decision: propose it, with the reason, before the gate.
+   `IEEEBinary` types) is decided in Phase 1 by the planner, with the reason recorded here; the
+   gate checks it.
    Ops classes carry the laws every instance satisfies; a `Lawful*` class only for laws floats
    violate.
 5. **No shims, no aliases.** If a C1 lemma is generalized, the old statement goes, callers move.
@@ -59,7 +60,7 @@ and `Float32` alike (C1's reason to exist).
    `toReal hi + toReal lo`. It is *not* given `ROps` or any law class in this plan (whether it
    should be a scalar of its own is a later decision); it is a toolkit type for kernels.
 
-## Names (proposed; the owner reviews them after Phase 1)
+## Names (proposed; the gate reviews them in Phase 1)
 
 `IEEEBinary.fma`/`toReal_fma` (or the ops-class name), `sterbenz` (`toReal (a - b) = toReal a -
 toReal b` when `b/2 ≤ a ≤ 2b`), `fastTwoSum`, `twoSum`, `twoProd` (returning a pair, with
@@ -93,8 +94,8 @@ Workflow-step-build: changed
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; every
 main theorem has a `#print axioms` guard in the tests (at most `propext`, `Classical.choice`,
 `Quot.sound`); the hard-case tests pass for both types; the placement decision of rule 4 and the
-name table recorded here; bench numbers recorded here. Stop after this phase for the owner's
-review.
+name table recorded here; bench numbers recorded here. The run continues (owner decision of 2026-10-23: all phases in
+one run; the owner reviews the PR at the end).
 
 ## Phase 2: Double-double
 
