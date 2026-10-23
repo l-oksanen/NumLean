@@ -1,9 +1,10 @@
 module
 
 public import NumLean.Data.ArrayType.Impl.RangeKernels
+public import NumLean.Interfaces.Algebra.RCLike
 
 /-!
-# Element-wise BLAS-1 kernels over an index range
+# BLAS-1 kernels over an index range
 
 `axpyRange`, `xpayRange` and `scalRange` update the entries `lo ≤ i < hi` of a flat tensor
 `Tensor K (Fin n)` and leave the others unchanged. The output argument is the last tensor argument
@@ -24,6 +25,8 @@ namespace NumLean
 namespace Tensor
 
 open Interfaces Algebra
+
+section Kernels
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] {n : Nat}
 
@@ -60,6 +63,73 @@ theorem getElem_scalRange (a : K) (x : Tensor K (Fin n)) (lo hi : Nat) (h : hi �
     (scalRange a x lo hi h)[i] =
       if lo ≤ i.val ∧ i.val < hi then a * x[i] else x[i] := by
   simp [scalRange]
+
+/-! ### Reductions
+
+`dotRange`, `normSqRange` and `weightedDotRange` are the sequential left fold from `0` over the
+indices of the range in increasing order (`rangeIndices`); the specification lemmas `*_eq_foldl` say
+exactly that, with no reordering, so floating-point results are those of the run-time loops. -/
+
+/-- The indices `i : Fin n` with `lo ≤ i < hi`, in increasing order. -/
+def rangeIndices (n lo hi : Nat) : List (Fin n) :=
+  (List.finRange n).filter fun i => decide (lo ≤ i.val ∧ i.val < hi)
+
+theorem mem_rangeIndices {n lo hi : Nat} {i : Fin n} :
+    i ∈ rangeIndices n lo hi ↔ lo ≤ i.val ∧ i.val < hi := by
+  simp [rangeIndices]
+
+section Reductions
+
+variable [Star K]
+
+/-- `∑ star x[i] * y[i]` over `lo ≤ i < hi`, added left to right from `0`. -/
+@[implemented_by ArrayType.dotRangeImpl]
+def dotRange (x y : Tensor K (Fin n)) (lo hi : Nat) (_h : hi ≤ n) : K :=
+  (rangeIndices n lo hi).foldl (fun acc i => acc + star x[i] * y[i]) 0
+
+/-- `∑ star x[i] * x[i]` over `lo ≤ i < hi`, added left to right from `0`. -/
+@[implemented_by ArrayType.normSqRangeImpl]
+def normSqRange (x : Tensor K (Fin n)) (lo hi : Nat) (_h : hi ≤ n) : K :=
+  (rangeIndices n lo hi).foldl (fun acc i => acc + star x[i] * x[i]) 0
+
+/-- `∑ (star x[i] * y[i]) * w[i]` over `lo ≤ i < hi`, added left to right from `0`, the product
+parenthesized as `(star x[i] * y[i]) * w[i]` (a weighted `r * r * w`). -/
+@[implemented_by ArrayType.weightedDotRangeImpl]
+def weightedDotRange (w x y : Tensor K (Fin n)) (lo hi : Nat) (_h : hi ≤ n) : K :=
+  (rangeIndices n lo hi).foldl (fun acc i => acc + (star x[i] * y[i]) * w[i]) 0
+
+theorem dotRange_eq_foldl (x y : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) :
+    dotRange x y lo hi h =
+      (rangeIndices n lo hi).foldl (fun acc i => acc + star x[i] * y[i]) 0 := rfl
+
+theorem normSqRange_eq_foldl (x : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) :
+    normSqRange x lo hi h =
+      (rangeIndices n lo hi).foldl (fun acc i => acc + star x[i] * x[i]) 0 := rfl
+
+theorem weightedDotRange_eq_foldl (w x y : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) :
+    weightedDotRange w x y lo hi h =
+      (rangeIndices n lo hi).foldl (fun acc i => acc + (star x[i] * y[i]) * w[i]) 0 := rfl
+
+end Reductions
+
+end Kernels
+
+section Norm
+
+/- `RCOps R K` provides the ring structure (and `Star K`) of `K`: a second `RingOps K` would be a
+diamond, so this section does not use the `RingOps K` of the one above. -/
+
+variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] {n : Nat}
+  {R : Type} [ROps R] [RCOps R K]
+
+/-- The 2-norm of the range: `sqrt (re (∑ star x[i] * x[i]))`, as `rnorm` of a tensor. -/
+def norm2Range (x : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) : R :=
+  ROps.sqrt (RCOps.re (normSqRange x lo hi h))
+
+theorem norm2Range_def (x : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) :
+    norm2Range (R := R) x lo hi h = ROps.sqrt (RCOps.re (normSqRange x lo hi h)) := rfl
+
+end Norm
 
 end Tensor
 

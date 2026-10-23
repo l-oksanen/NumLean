@@ -8,6 +8,10 @@ public meta import NumLean
 of `Impl/RangeKernels.lean`) against the specification, a `Tensor.ofFn` with the entry formula,
 compared exactly (`==`).
 
+The reductions `dotRange`, `normSqRange`, `weightedDotRange` and `norm2Range` at `Float` and at
+`Complex64` (conjugation of `x`) against the left fold from `0` over `rangeIndices`, compared by
+the bits of the result.
+
 Ranges: empty (`lo = hi`), full, interior, a range ending at `n`, and `lo > hi` (empty, with
 `hi ≤ n`). The output is exclusive (a fresh tensor, threaded through the calls) or shared (still
 used afterwards, or the same object as the input `x`): a shared output is copied once and the
@@ -92,12 +96,59 @@ def runRange (n lo hi : Nat) (h : hi ≤ n) : IO Unit := do
   let e3 := specScal a (ofArr n e2) lo hi
   check s!"{label} threaded" <| entries t == e3
 
+/-! ### Reductions -/
+
+def mkC (n seed : Nat) : Complex64^[n] :=
+  Tensor.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩
+
+def bitsEqF (a b : Float) : Bool := a.toBits == b.toBits
+
+def bitsEqC (a b : Complex64) : Bool := bitsEqF a.re b.re && bitsEqF a.im b.im
+
+section Reductions
+
+variable {Ks K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] [Star K]
+
+/-- The three reductions on one range, against the fold specification, by `eq`. -/
+def runReduce (label : String) (eq : K → K → Bool) (mk : (n seed : Nat) → Tensor K (Fin n))
+    (n lo hi : Nat) (h : hi ≤ n) : IO Unit := do
+  let label := s!"{label} n={n} [{lo},{hi})"
+  let x := mk n 1
+  let y := mk n 2
+  let w := mk n 3
+  let idx := rangeIndices n lo hi
+  check s!"{label} dot" <| eq (dotRange x y lo hi h)
+    (idx.foldl (fun acc i => acc + star x[i] * y[i]) 0)
+  check s!"{label} dot self" <| eq (dotRange x x lo hi h)
+    (idx.foldl (fun acc i => acc + star x[i] * x[i]) 0)
+  check s!"{label} normSq" <| eq (normSqRange x lo hi h)
+    (idx.foldl (fun acc i => acc + star x[i] * x[i]) 0)
+  check s!"{label} weighted dot" <| eq (weightedDotRange w x y lo hi h)
+    (idx.foldl (fun acc i => acc + (star x[i] * y[i]) * w[i]) 0)
+  check s!"{label} rangeIndices" <|
+    idx.map (·.val) == (List.range n).filter fun i => lo ≤ i && i < hi
+
+end Reductions
+
+def runReduceAll (n lo hi : Nat) (h : hi ≤ n) : IO Unit := do
+  runReduce "Float" bitsEqF mk n lo hi h
+  runReduce "Complex64" bitsEqC mkC n lo hi h
+  let x := mk n 1
+  check s!"Float norm2 n={n} [{lo},{hi})" <| bitsEqF (norm2Range (R := Float) x lo hi h)
+    (ROps.sqrt (RCOps.re ((rangeIndices n lo hi).foldl (fun acc i => acc + star x[i] * x[i])
+      (0 : Float))))
+  let z := mkC n 1
+  check s!"Complex64 norm2 n={n} [{lo},{hi})" <| bitsEqF (norm2Range (R := Float) z lo hi h)
+    (ROps.sqrt (RCOps.re ((rangeIndices n lo hi).foldl (fun acc i => acc + star z[i] * z[i])
+      (0 : Complex64))))
+
 def run : IO Unit := do
   for n in [0, 1, 2, 7, 16, 33] do
     for (lo, hi) in [(0, 0), (n, n), (0, n), (1, n - 1), (2, n), (0, n / 2), (n / 3, 2 * n / 3),
         (5, 2), (n, 0), (3, 1)] do
       if h : hi ≤ n then
         runRange n lo hi h
+        runReduceAll n lo hi h
   IO.println "range kernels tests passed"
 
 end NumLean.Tests.RangeKernels

@@ -7,9 +7,12 @@ public import NumLean.Data.ArrayType.Impl.TensorAlgebra
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
 logical definitions in `NumLean/Data/Tensor/RangeKernels.lean` (`Tensor.axpyRange`,
-`Tensor.xpayRange`, `Tensor.scalRange`). The range `[lo, hi)` of a flat tensor is one stride-1
-loop of `hi - lo` elements from `lo`: `axpyStrided` and `scalStrided` of
-`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`, and `xpayStrided` here. Bounds are `lcProof`: the
+`Tensor.xpayRange`, `Tensor.scalRange` and the reductions `Tensor.dotRange`, `normSqRange`,
+`weightedDotRange`). The range `[lo, hi)` of a flat tensor is one stride-1 loop of `hi - lo`
+elements from `lo`: `axpyStrided`, `scalStrided` and `dotStrided` of
+`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`, and `xpayStrided` and `weightedDotStrided` here.
+The reductions thread the accumulator through the loop as an argument (an unboxed scalar for
+`Float`), starting from `0` and adding the terms left to right, in increasing index order. Bounds are `lcProof`: the
 range is inside the tensor by `hi ≤ n` (every index is `< hi ≤ n`), and arrays have fewer than
 `USize.size` elements at run time, so `lo.toUSize + k` does not wrap. An empty range
 (`hi ≤ lo`) has `hi - lo = 0` and runs nothing: the output is returned as it is.
@@ -38,6 +41,18 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [RingOps K]
     let y := ArrayType.uget xs xIdx lcProof + a * ArrayType.uget ys yIdx lcProof
     xpayStrided a xs (xIdx + xStride) xStride (ArrayType.uset ys yIdx y lcProof)
       (yIdx + yStride) yStride (count - 1)
+
+/-- `acc + (star xs[xIdx] * ys[yIdx]) * ws[wIdx] + …` for `count` strided triples, left to right. -/
+@[specialize] unsafe def weightedDotStrided [Star K] (xs : Ks) (xIdx xStride : USize)
+    (ys : Ks) (yIdx yStride : USize) (ws : Ks) (wIdx wStride : USize) (count : USize)
+    (acc : K) : K :=
+  if count == 0 then
+    acc
+  else
+    weightedDotStrided xs (xIdx + xStride) xStride ys (yIdx + yStride) yStride
+      ws (wIdx + wStride) wStride (count - 1)
+      (acc + (star (ArrayType.uget xs xIdx lcProof) * ArrayType.uget ys yIdx lcProof)
+        * ArrayType.uget ws wIdx lcProof)
 
 end Loops
 
@@ -68,6 +83,27 @@ with `@[implemented_by]`: `xpayStrided` with stride 1 from `lo` for `hi - lo` el
 @[inline] unsafe def scalRangeImpl (a : K) (x : Tensor K (Fin n)) (lo hi : Nat)
     (_h : hi ≤ n) : Tensor K (Fin n) :=
   tensorOfData (scalStrided a x.data lo.toUSize 1 (hi - lo).toUSize)
+
+/-- Run-time body of `Tensor.dotRange` (`∑ star x[i] * y[i]`, `lo ≤ i < hi`), attached with
+`@[implemented_by]`: `dotStrided` with stride 1 from `lo` for `hi - lo` elements, from the
+accumulator `0`, so the terms are added left to right in increasing `i`, as the fold of the
+specification. Sound because every index read is `< hi ≤ n` (`lcProof` bounds). -/
+@[inline] unsafe def dotRangeImpl [Star K] (x y : Tensor K (Fin n)) (lo hi : Nat)
+    (_h : hi ≤ n) : K :=
+  dotStrided x.data lo.toUSize 1 y.data lo.toUSize 1 (hi - lo).toUSize 0
+
+/-- Run-time body of `Tensor.normSqRange` (`∑ star x[i] * x[i]`): `dotStrided` of `x` with
+itself. Sound as for `dotRangeImpl`. -/
+@[inline] unsafe def normSqRangeImpl [Star K] (x : Tensor K (Fin n)) (lo hi : Nat)
+    (_h : hi ≤ n) : K :=
+  dotStrided x.data lo.toUSize 1 x.data lo.toUSize 1 (hi - lo).toUSize 0
+
+/-- Run-time body of `Tensor.weightedDotRange` (`∑ (star x[i] * y[i]) * w[i]`): the three-array
+loop `weightedDotStrided` with stride 1, from the accumulator `0`. Sound as for `dotRangeImpl`. -/
+@[inline] unsafe def weightedDotRangeImpl [Star K] (w x y : Tensor K (Fin n)) (lo hi : Nat)
+    (_h : hi ≤ n) : K :=
+  weightedDotStrided x.data lo.toUSize 1 y.data lo.toUSize 1 w.data lo.toUSize 1
+    (hi - lo).toUSize 0
 
 end Wrappers
 

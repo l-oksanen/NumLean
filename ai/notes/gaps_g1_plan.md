@@ -882,6 +882,45 @@ first").
   (`lean_copy_byte_array` only when shared, so once). No `lean_alloc_ctor`, `lean_box_float`,
   closure or `lean_apply` in any of the six functions (the `___boxed` wrappers aside).
 
+**s7: range reductions `dotRange`, `normSqRange`, `weightedDotRange`, `norm2Range` (SciLeanAMR 12.2, part 2).**
+
+- **Vocabulary and API** (`NumLean/Data/Tensor/RangeKernels.lean`). `Tensor.rangeIndices (n lo hi : Nat) :
+  List (Fin n)` (`(List.finRange n).filter (lo ≤ i.val ∧ i.val < hi)`, increasing) with
+  `mem_rangeIndices`. With `[Star K]` added to the binders of the element-wise kernels:
+  `dotRange (x y) lo hi h : K` (`∑ star x[i] * y[i]`), `normSqRange x lo hi h`
+  (`∑ star x[i] * x[i]`), `weightedDotRange (w x y) lo hi h` (`∑ (star x[i] * y[i]) * w[i]`, the
+  weight last in the argument list and in the product, as `rc * rc * w`). `norm2Range` for
+  `{R} [ROps R] [RCOps R K]`: `ROps.sqrt (RCOps.re (normSqRange x lo hi h))`, with no `RingOps K`
+  of its own (the one of `RCOps R K` is used, in a separate section: both would be a diamond and the
+  overlapping-instance linter says so).
+- **Specification.** The definitions are the left fold: `dotRange_eq_foldl : dotRange x y lo hi h =
+  (rangeIndices n lo hi).foldl (fun acc i => acc + star x[i] * y[i]) 0`, and the same for
+  `normSqRange_eq_foldl` and `weightedDotRange_eq_foldl` (all `rfl`), `norm2Range_def`. The fold
+  starts from `0` and adds in increasing `i`: no reordering law, the floating-point result is that of
+  the loops.
+- **Run-time bodies** (`ArrayType.dotRangeImpl`, `normSqRangeImpl`, `weightedDotRangeImpl` in
+  `Impl/RangeKernels.lean`, `@[implemented_by]`): `dotStrided` with stride 1 from `lo` for `hi - lo`
+  elements with the accumulator `0` (normSq: `x` against itself), and the new
+  `ArrayType.weightedDotStrided` (three arrays, the accumulator a loop argument, term
+  `(star x * y) * w`). `norm2Range` has no body of its own (the square root of the result).
+- **Tests** (`Tests/RangeKernels.lean`): on all range cases of the element-wise kernels (n in
+  {0, 1, 2, 7, 16, 33}; empty, full, interior, ending at `n`, `lo > hi`), at `Float` and `Complex64` (data
+  with imaginary parts, so the conjugation of `x` matters): `dotRange`, `dotRange x x`, `normSqRange`,
+  `weightedDotRange` against the fold over `rangeIndices` compared by the bits of the result (`toBits`
+  of `re` and `im`), `rangeIndices` against `List.range`, and `norm2Range` at both (`R := Float`)
+  against `sqrt (re fold)`. Mutation check: `star x * (y * w)` instead of `(star x * y) * w` in
+  `weightedDotStrided` fails `Float n=2 [0,2) weighted dot`. `lake build NumLeanAll Tests` has no
+  warnings; `lake exe tests` passes.
+- **C check** (scratch `/tmp/numlean-g1-p3/s6/CCheck7.lean`; `@[noinline]` `dotOp`, `normSqOp`,
+  `weightedDotOp`, `norm2Op` at `Float^[n]`, run-time `n`, `lo`, `hi`). Each is `lean_usize_of_nat lo`,
+  `lean_nat_sub hi lo` and its `lean_usize_of_nat`, stride `1`, the accumulator `0.0` (a
+  `lean_float_once` cell), then one call of the specialised `dotStrided` or `weightedDotStrided` that
+  returns `double`. The loop is tail-recursive with `acc` as an unboxed `double` parameter: per element
+  two (three) inline 8-byte `memcpy` loads, the multiplications and the add, the indices and the count.
+  There is no store and no exclusivity test (the inputs are only read). In none of the functions is
+  there a `lean_alloc_*`, `lean_box_float`, `lean_mk_*`, array operation, closure or `lean_apply`
+  (the `___boxed` wrappers aside). `norm2Op` is the same loop and `sqrt(...)`.
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
