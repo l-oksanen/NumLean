@@ -86,6 +86,9 @@ and `Float32` alike (C1's reason to exist).
 | value on the grid | `IEEEBinary.isBinaryFloat_toReal` |
 | `+ - *` are nearest floats | `IEEEBinary.isNearestFloat_add/_sub/_mul` |
 | exact when on the grid | `IEEEBinary.toReal_add_of_isBinaryFloat/_sub/_mul/_fma` |
+| bit pattern → float | `IEEEBinary.ofBits` (field, `unpack_ofBits`; `Float.ofBits`/`Float32.ofBits`) |
+| the constant `2^k` | `IEEEBinary.twoPow F k` (`TwoPowInRange F k`: `emin ≤ k < maxExponent + p`), `isFinite_twoPow`, `toReal_twoPow` (generalizes `two63`, `minSubnormal`) |
+| exact scaling | `IEEEBinary.scaleB x k = x * twoPow F k`, `toReal_scaleB` (hypotheses: `hover : \|toReal x * 2^k\| ≤ maxFinite F`, `hunder : 0 ≤ k ∨ toReal x = 0 ∨ minNormal F ≤ \|toReal x * 2^k\|`; `Data/Scalars/IEEE/Exact.lean`) |
 | FMA | `IEEEBinary.fma`, `isFinite_fma`, `fma_error_le`, `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model `UnpackedFloat.fma`; `Float.exactFma`, `Float32.exactFma` |
 
 ## Names (proposed; the gate reviews them in Phase 1)

@@ -343,7 +343,8 @@ rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanS
 (correct rounding of the operations, floor, `OfScientific`, `sqrt`) are in
 `NumLean/Data/Scalars/IEEE/`, generic in the format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`,
 the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.underflowBound`.
-`IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
+`IEEE/Exact.lean` has the exactness lemmas on the layer (so far `scaleB`: exact scaling by `2^k`, with
+the constant `twoPow F k` of `Binary.lean`); `IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
 `fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
 once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegral`/
 `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Bits.lean` has

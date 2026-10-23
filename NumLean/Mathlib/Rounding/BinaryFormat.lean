@@ -102,6 +102,28 @@ theorem IsBinaryFloat.exists_eq_int_mul_of_le_abs {x : ℝ} {E : ℤ} (h : IsBin
   have h2 : E < (p : ℤ) + e := (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 h1
   exact ⟨_, int_mul_two_zpow_eq_of_le M (by omega)⟩
 
+/-- Scaling a float by `2^k` stays on the grid when the result is at least `2^(emin + p - 1)` in
+magnitude (the smallest normal): a smaller exponent would put a significand below `2^p` under that
+bound. -/
+theorem IsBinaryFloat.mul_two_zpow_of_le_abs {x : ℝ} {k : ℤ} (h : IsBinaryFloat p emin x)
+    (hk : (2 : ℝ) ^ (emin + p - 1) ≤ |x * 2 ^ k|) : IsBinaryFloat p emin (x * 2 ^ k) := by
+  obtain ⟨M, e, he, hM, rfl⟩ := h
+  by_cases hek : emin ≤ e + k
+  · exact ⟨M, e + k, hek, hM, by rw [mul_assoc, ← zpow_add₀ two_ne_zero]⟩
+  · exfalso
+    have hM' : |(M : ℝ)| < 2 ^ p := by exact_mod_cast hM
+    have h2 : (0 : ℝ) < 2 ^ (e + k) := zpow_pos (by norm_num) _
+    have h1 : |(M : ℝ) * 2 ^ e * 2 ^ k| < 2 ^ ((p : ℤ) + (e + k)) := by
+      have h4 : (M : ℝ) * 2 ^ e * 2 ^ k = M * 2 ^ (e + k) := by
+        rw [mul_assoc, ← zpow_add₀ (two_ne_zero' ℝ)]
+      have h5 : (2 : ℝ) ^ ((p : ℤ) + (e + k)) = 2 ^ p * 2 ^ (e + k) := by
+        rw [zpow_add₀ (two_ne_zero' ℝ), zpow_natCast]
+      rw [h4, abs_mul, abs_of_pos h2, h5]
+      exact mul_lt_mul_of_pos_right hM' h2
+    have h3 : (2 : ℝ) ^ ((p : ℤ) + (e + k)) ≤ 2 ^ (emin + p - 1) :=
+      zpow_le_zpow_right₀ (by norm_num) (by omega)
+    linarith
+
 /-! ### Nearest floats -/
 
 theorem IsNearestFloat.isBinaryFloat {x r : ℝ} (h : IsNearestFloat p emin x r) :
