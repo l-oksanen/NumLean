@@ -40,6 +40,9 @@ theorem one_le_precision (F : Type) [ROps F] [IEEEBinary F] : 1 ≤ precision F 
   show 1 ≤ (format F).mantissaBits
   omega
 
+theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
+  Float.Model.Format.two_le_mantissaBits (format F)
+
 theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
   rw [unitRoundoff_eq]; rfl
 
@@ -110,7 +113,6 @@ theorem fastTwoSum_spec_of_exponent_le {a b : F} (ha : ROps.IsFinite a) (hb : RO
   · show |toReal (b - (a + b - a))| ≤ unitRoundoff F * |toReal (a + b)|
     rw [htv, hzv, hbt, unitRoundoff_eq_zpow, ← abs_neg, neg_sub]
     exact hn.abs_sub_add_le hp hga hgb
-
 
 /-- **Fast2Sum is exact.** For finite `a`, `b` with `|b| ≤ |a|` and no overflow of `a + b`
 (`|a + b| ≤ maxFinite F`), the pair `(s, t) = fastTwoSum a b` is finite, `s + t = a + b` exactly,

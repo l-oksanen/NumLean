@@ -68,9 +68,6 @@ theorem productBound_pos : 0 < productBound F := by positivity
   let p := twoProd x.hi y
   normalize ⟨p.1, fma x.lo y p.2⟩
 
-theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
-  Float.Model.Format.two_le_mantissaBits (format F)
-
 /-- The error `e` of the low-order FMA is small: with `P = a y`, `t = α y + cl1`. -/
 private theorem mulF_aux_t {u P αy ch cl1 : ℝ} (hu0 : 0 < u) (hu4 : u ≤ 1 / 4)
     (hsum : ch + cl1 = P) (h1 : |cl1| ≤ u * |ch|) (h3 : |αy| ≤ u * |P|) :
