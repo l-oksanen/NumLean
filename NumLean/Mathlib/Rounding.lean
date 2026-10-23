@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Mathlib.Rounding.Approx
+public import NumLean.Mathlib.Rounding.BinaryFormat
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.Loop

@@ -248,6 +248,7 @@ public import NumLean.Mathlib.FiberedAddTorsor.Topology
 public import NumLean.Mathlib.IsContinuousLinearMap
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Approx
+public import NumLean.Mathlib.Rounding.BinaryFormat
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.Loop
