@@ -225,6 +225,16 @@ to `Buffer.copyRange` (one `memcpy`, in place when `dst` is exclusive) and `Arra
 `O(len)` `setIfInBounds` loop (`copyRangeLoop`, proved equal to the spec), so a small run into a large
 exclusive array does not copy it.
 
+Detail settled in s8: `copySliceImpl` dispatches at run time on `Tensor.loopContiguous` (every axis of
+extent `≠ 1` has the product of the later extents as its stride; rank 0 and extent-1 axes with any
+stride are contiguous) of both stride vectors and on a nonzero `Tensor.loopCount`: then it is one
+`ArrayType.copyRange` of `count` elements, else the unchanged `copySliceRec` loop (an empty shape takes
+the loop, since the type does not constrain its offsets). `Tests/CopySliceContiguous.lean` compares
+both paths with `Vector.copySlice` at `Buffer Float`/`Int32`/`Complex64`. In
+`.lake/build/ir/Tests/CopySliceContiguous.c` the `Buffer Float` branch is the inline block
+`({ lean_object* b_ = (v_dst); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(…), lean_sarray_cptr(v_src) + lean_unbox(…), lean_unbox(…)); b_; })`
+and the other branch calls the specialised `copySliceRec` with its `copyStrided` loop.
+
 ### Phase 2 bench: short rows
 
 `Benchmarks/ShortRowBenchmark.lean` (`lake build shortRowBenchmark`), the code as it is before Phase 2

@@ -15,6 +15,7 @@ public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
+public import Tests.CopySliceContiguous
 public import Tests.ExactFloor
 public import Tests.Float32BufferEval
 public import Tests.Float64TensorAlgebraEval
@@ -73,6 +74,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
   NumLean.Tests.RankZeroKernels.run
+  NumLean.Tests.CopySliceContiguous.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run
   NumLean.Tests.IntegerTensors.run
