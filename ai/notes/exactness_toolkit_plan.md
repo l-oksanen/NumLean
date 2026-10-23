@@ -385,7 +385,74 @@ benchmarks".
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; tests
 and guards pass; error constants and benches recorded here: confirmed.
 
-## Phase 3: Documentation
+## For LeanSpecialFunctions step 3
+
+A record for the reader of the LeanSpecialFunctions plan (faithful `exp`/`log` for `Float`/`Float32`
+from a table and a polynomial). It plans and implements nothing. Names are in "Names (final,
+Phase 1)" and "Names (final, Phase 2)"; the README section "Exactness toolkit" says how to use them.
+
+**Available.**
+- `IEEEBinary.fma` (`Float.exactFma`, `Float32.exactFma`): one rounding, about 1 ns per call
+  ("Phase 1 record: benchmarks").
+- `sterbenz`, `fastTwoSum`, `twoSum`, `twoProd` with their `_spec` theorems (`IEEE/Exact.lean`,
+  `IEEE/ErrorFree.lean`); at `Float` they cost about 3.5, 4.1 and 4.9 ns per element more than one
+  plain `+` / `*`.
+- Exact scaling `scaleB x k = x * twoPow F k` (`toReal_scaleB`, `Exact.lean`).
+- `roundToIntMagic`: nearest integer for `|x| ≤ 2^(p-2)`, ties to even; it is not `ROps.round`
+  ("Phase 1 record: magic-number rounding to an integer").
+- The bits bridge `toReal_float_ofBits : toReal (Float.ofBits b) = ofBits64 b` (and the `Float32`
+  one), which closes step 2's trust gap for coefficients given by their bits (`IEEE/OfBits.lean`).
+- `DoubleDouble` `add`, `mulF`, `mul` with proved bounds, at about 7.7, 8.6 and 10.4 ns per element
+  in throughput ("Phase 2 record: benchmarks").
+- A worked reduction `x - k·L` with TwoProduct, exact and checked at `Float`: `Tests/CodyWaite.lean`
+  (shown in the README section).
+
+**Constants and their gap to JMP** ("Phase 2 record: error constants"). `add`: `5u²/(1-4u)` against
+JMP's `3u²/(1-4u)`; `mulF`: `2u²/(1-u)²` against `2u²`; `mul`: `6u²/(1-4u)` against JMP's `5u²`
+(Muller–Rideau 2022 improve it). The reference numbers for Alg. 9 and 12 come from library
+documentation, not from the papers. The proved bounds are `O(u²)`, about `2⁻¹⁰⁴` relative at
+binary64, far below the `2⁻⁶⁰`–`2⁻⁶⁶` that step 3 needs, so the gaps do not matter for it.
+
+**`div` is not provided.** Log range reduction uses tabulated reciprocals, so step 3 does not need
+it, and division has no nearest-float statement (only the standard-model `IEEEBinary.div_error_le`),
+so a double-double division would be another case analysis the size of `add`'s ("Phase 2 record:
+error constants", Decisions).
+
+**Still missing** (each checked against the code):
+- A fast run-time `2^k` for an integer `k` (the reconstruction step). `twoPow F k` exists, with
+  `toReal_scaleB`, but it goes through the model's `pack` (`IEEE/Binary.lean`) and is meant as a
+  constant. The classical `Float.ofBits` of `(k + 1023) <<< 52`, and its `toReal`, are not stated:
+  `toReal_float_ofBits` would give it, but there is no lemma for this bit pattern.
+- Extracting the integer `k` from the float returned by `roundToIntMagic`. Present:
+  `ROps.floorInt` with `IEEEBinary.floorInt_exact` (`floorInt x = ⌊toReal x⌋` for finite `x`) and
+  `IEEEBinary.cellIndex_exact` (a table index is `max 0 (min ⌊toReal x⌋ n)`), also `toNat_toUInt64_eq_floor`
+  (`IEEE/Floor.lean`). Missing: the composition for `roundToIntMagic x` (its `toReal` is the integer
+  `n`, so `floorInt` gives `n`; no theorem says so).
+- Nearest-float statements for `/` and `sqrt`: only the standard-model bounds `div_error_le`,
+  `sqrt_error_le` exist; no `isNearestFloat` statement for either.
+- Exactness of the widening `Float32 → Float`: there is no lemma (the `Float32` conversions in
+  `Float32/Rounding.lean` are from naturals).
+- The `ElementaryFnAccuracy` instance for `exp` and `log` itself is step 3's goal. The special
+  values (NaN, `±∞`, signed zeros, overflow of `exp`) are outside the toolkit; its lemmas assume
+  finite operands and no overflow.
+
+## Phase 3: Documentation [done]
+
+Done (gate: Phase 3 steps s1–s5; `lake build NumLeanAll Tests` passes with no new warnings; docs
+reviewed by the gate).
+
+- [x] README: `NumLean/Interfaces/README.md` has "Exactness toolkit: error-free transformations and
+  double-double" (where things live, hypotheses, how a kernel uses them) and the worked Cody–Waite
+  example, compiled as `Tests/CodyWaite.lean`.
+- [x] Docstrings: the rule-3 conventions in the layer docstring of `IEEE/Binary.lean`; the test
+  docstrings (`ExactnessAxioms`, `DoubleDouble`) and `DoubleDouble/Mul.lean` agree with the
+  recorded constants.
+- [x] "For LeanSpecialFunctions step 3" above: what is available, the Phase 2 constants and the gap
+  to JMP, `div` not provided, and the verified list of what is missing.
+- [x] Tidying: `two_le_precision` moved next to `one_le_precision`; the stray blank line before
+  `fastTwoSum_spec` removed.
+
+The original task list follows.
 
 - `NumLean/Interfaces/README.md`: where FMA and the exactness lemmas live, how a kernel uses them
   (a short worked example: Cody–Waite style `x - k·ln2` with TwoProduct, shown as a test, not
