@@ -38,7 +38,8 @@ and `Float32` alike (C1's reason to exist).
 3. **Hypotheses are explicit and checkable.** Every exactness lemma states its hypotheses on
    `toReal` values and finiteness (`ROps.IsFinite`, no overflow, the exponent condition of
    Sterbenz, "no underflow" as `underflowBound F ≤ |…|` where the classical proof needs it, or the
-   underflow-tolerant variant where one exists, e.g. TwoSum is exact also with subnormals).
+   underflow-tolerant variant where one exists, e.g. TwoSum and Sterbenz are exact also with
+   subnormals; TwoProduct needs the stronger `exactProductBound F ≤ |…|`, see Phase 1).
    Statements use `toReal` and Mathlib's real arithmetic, readable at a glance (let-named
    constants, no unfolded unpacked records).
 4. **FMA is one rounding of the exact `a * b + c`.** Its logical body is core's model: the exact
@@ -122,7 +123,7 @@ Checked against the conventions of Mathlib and NumLean:
   "some `x : F` has `toReal x = y`" is not stated, `ofBits` is the field that produces floats.
   `DoubleDouble F` with `add`, `mul`, `ofF`, `toReal` stays proposed for Phase 2.
 
-## Phase 1 record: `#guard_axioms`
+## Phase 1 record: `#guard_axioms` [done]
 
 `Tests/ExactnessAxioms.lean` has `#guard_axioms c₁ c₂ …`, a checked `#print axioms` (it fails on a
 missing constant or on any postulate beyond `propext`, `Classical.choice`, `Quot.sound`, and has a
@@ -130,7 +131,7 @@ negative test), with one guard per main theorem of Phase 1: the pure-ℝ grid (`
 …), the bridge, FMA, `toReal_scaleB`, `sterbenz`, `fastTwoSum_spec`/`twoSum_spec`/`twoProd_spec`,
 `roundToIntMagic_spec`, `toReal_ofBits`. Later phases add their theorems there.
 
-## Phase 1 record: magic-number rounding to an integer
+## Phase 1 record: magic-number rounding to an integer [done]
 
 * **Statement** (`roundToIntMagic_spec`, `Data/Scalars/IEEE/ErrorFree.lean`; pure-ℝ core
   `IsNearestFloat.magic_round`): for a finite `x` with **`|toReal x| ≤ 2^(p-2)`** and `2^p` a
@@ -153,7 +154,7 @@ negative test), with one guard per main theorem of Phase 1: the pure-ℝ grid (`
   rounding rule that the grid vocabulary abstracts away, so it is documented and tested, not
   proved.
 
-## Phase 1 record: benchmarks
+## Phase 1 record: benchmarks [done]
 
 `lake exe fmaBenchmark [n] [runs] [order]` (`Benchmarks/FmaBenchmark.lean`; `Benchmarks/fmaBenchmark.sh`
 runs it pinned to an odd P-core thread and gated on idle, 4 rounds with alternating `order`). Packed
@@ -191,27 +192,56 @@ Finding of the benchmark, fixed in this step: `fastTwoSum`, `twoSum` and `twoPro
 specialised (dictionary calls, three allocations, boxed floats): about 65–78 ns per element, 7 times
 the inlined copy. They are `@[inline]` now and match the hand-inlined copy (ratio 1.00).
 
-## Phase 1: FMA and the error-free transformations
+## Phase 1: FMA and the error-free transformations [done]
 
 Workflow-step-build: changed
 
-- FMA: the model function, the extern, the placement decision (rule 4), and its law: exactly one
+Done (gate passed; `lake build NumLeanAll Tests` 3786 jobs, no warnings). Names and files: the table
+under "Names (final, Phase 1)"; records: the three "Phase 1 record" sections above.
+
+- [x] FMA: the model function, the extern, the placement decision (rule 4), and its law: exactly one
   rounding of `toReal a * toReal b + toReal c` (the standard-model bound follows from the layer's
   rounding family), finiteness facts. Tests: compiled `fma` agrees with the model on a table of
-  hard cases (exact ties, cancellation, subnormal results, overflow), for `Float` and `Float32`.
-- Exact scaling by `2^k` within the exponent range (`toReal (x * 2^k) = toReal x * 2^k` when no
-  overflow and no loss to subnormals), and the existing exact constants used by it.
-- Sterbenz lemma.
-- Fast2Sum (`|a| ≥ |b|` or the exponent condition), TwoSum (no ordering hypothesis), TwoProduct
-  via FMA: `toReal s + toReal t = toReal a + toReal b` (resp. `toReal p + toReal e = toReal a *
-  toReal b`) exactly, plus `|t| ≤ u · |s|`-style bounds, under explicit no-overflow hypotheses
-  (and no-underflow for TwoProduct).
-- Magic-number round-to-integer: for `|x| ≤ 2^(p-2)` (the planner states the exact range),
-  `(x + c) - c` with `c = 1.5 · 2^(p-1)` is `x` rounded to the nearest integer, exactly.
-- Bits → exact value: `toReal (ofBits b)` equals the rational read off the sign, exponent and
-  mantissa fields, generic in the format; at `.binary64` it matches LeanSpecialFunctions'
-  `ofBits64` definition (state the matching statement here, do not import that repository).
-- Benches: compiled `fma` vs `a * b + c` per element on 10⁶ elements; TwoSum/TwoProduct ns/op.
+  hard cases (exact ties, cancellation, subnormal results, overflow), for `Float` and `Float32`
+  (`Tests/Fma.lean`: 45 + 27 rows by `decide +kernel` and `#guard`, plus 20000 random triples per type).
+- [x] Exact scaling by `2^k` within the exponent range (`toReal (x * 2^k) = toReal x * 2^k` when no
+  overflow and no loss to subnormals), and the existing exact constants used by it (`twoPow`).
+- [x] Sterbenz lemma (no underflow hypothesis: it also holds in the subnormal range).
+- [x] Fast2Sum (`|b| ≤ |a|`; the exponent-condition variant was not added), TwoSum (no ordering
+  hypothesis, subnormals allowed), TwoProduct via FMA: `toReal s + toReal t = toReal a + toReal b`
+  (resp. `toReal p + toReal e = toReal a * toReal b`) exactly, plus `|t| ≤ u · |s|`, under explicit
+  no-overflow hypotheses (and the product bound for TwoProduct, see the deviation below).
+- [x] Magic-number round-to-integer: sharp range `|x| ≤ 2^(p-2)`, stated in "Phase 1 record:
+  magic-number rounding".
+- [x] Bits → exact value: `toReal (ofBits b)` equals the rational read off the sign, exponent and
+  mantissa fields, generic in the format; at binary64 `ofBits64` (a local restatement, nothing
+  imported from LeanSpecialFunctions).
+- [x] Benches: recorded in "Phase 1 record: benchmarks".
+
+Decisions and deviations the phase settled (they bind Phases 2 and 3):
+
+- **`twoProd_spec` hypothesis is `exactProductBound F = 2^(emin + 2p - 1)`, not `underflowBound F`.**
+  The error of a product is a float only when the exponents of the factors add up to at least `emin`;
+  `underflowBound F ≤ |a b|` is not enough (`Float`: `a = (1+2^-52)·2^-40`, `b = (1+2^-52)·2^-1000`).
+  Any later use of `twoProd` (double-double `mul`) carries this bound, about `2^-969` for `Float`.
+- **`IsNearestFloat.mono` needs `x < x'`**; with `x ≤ x'` it is false for tie-breaking (`x = x' = 2.5`).
+- **`IEEEBinary` gained the field `ofBits` (law `unpack_ofBits`)**: without it no `x : F` with a given
+  `toReal` can be produced, and no existence statement "some `x : F` has `toReal x = y`" is stated.
+  Exactness lemmas are stated at the operation level instead (`toReal_add_of_isBinaryFloat`, …). Any
+  further class field is the owner's decision.
+- **Nearest-float statements exist for `+ - * fma` only**; division and square root do not have
+  them yet, so a Phase 2 `div` that needs them is new infrastructure and is out of scope under
+  Phase 2's condition.
+- `OfBits.lean` is imported from `NumLean.lean` only (it needs `Float64.Rounding`; the `IEEE.lean`
+  umbrella would make an import cycle).
+- `shift_val` in `Ops.lean` is public now (used by `Fma.lean`); `isFinite_normalize` moved from
+  `Floor.lean` to `Ops.lean`. Other changes to existing code only add declarations.
+- **Generic `@[inline]` rule.** A generic function over `[ROps F] [IEEEBinary F]` that returns a pair
+  or a structure must be `@[inline]`, else a call at `Float` is not specialised and costs 7 times the
+  inlined code (boxing, allocation). `fastTwoSum`, `twoSum`, `twoProd` are; Phase 2 operations must be
+  too; benchmarking them against a hand-inlined copy is recommended.
+- Axiom audit: `Tests/ExactnessAxioms.lean` (`#guard_axioms`); every later phase adds its main
+  theorems there. `Tests/Audit.lean` covers the whole library globally.
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; every
 main theorem has a `#print axioms` guard in the tests (at most `propext`, `Classical.choice`,
