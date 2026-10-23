@@ -17,6 +17,7 @@ public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
 public import Tests.CopySliceContiguous
 public import Tests.ExactFloor
+public import Tests.ExactnessAxioms
 public import Tests.Fma
 public import Tests.IEEEErrorFree
 public import Tests.IEEEExact

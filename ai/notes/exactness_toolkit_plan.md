@@ -95,6 +95,14 @@ and `Float32` alike (C1's reason to exist).
 | bits → exact value | `UnpackedFloat.bitsValue spec b : ℚ` (fields), `toReal_unpack`, `IEEEBinary.toReal_ofBits : toReal (ofBits b) = bitsValue (format F) b`; at binary64/binary32 `NumLean.ofBits64 : UInt64 → ℚ`, `ofBits32`, `toReal_float_ofBits : toReal (Float.ofBits b) = ofBits64 b` (`Data/Scalars/IEEE/OfBits.lean`; `ofBits64` is the local restatement of LeanSpecialFunctions' planned `ofBits64`, which does not exist in that repository yet — its plan note only says `ofBits64 : UInt64 → ℚ` for finite values, equal to `m·2^e`) |
 | FMA | `IEEEBinary.fma`, `isFinite_fma`, `fma_error_le`, `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model `UnpackedFloat.fma`; `Float.exactFma`, `Float32.exactFma` |
 
+## Phase 1 record: `#guard_axioms`
+
+`Tests/ExactnessAxioms.lean` has `#guard_axioms c₁ c₂ …`, a checked `#print axioms` (it fails on a
+missing constant or on any postulate beyond `propext`, `Classical.choice`, `Quot.sound`, and has a
+negative test), with one guard per main theorem of Phase 1: the pure-ℝ grid (`isNearestFloat_of_lattice`,
+…), the bridge, FMA, `toReal_scaleB`, `sterbenz`, `fastTwoSum_spec`/`twoSum_spec`/`twoProd_spec`,
+`roundToIntMagic_spec`, `toReal_ofBits`. Later phases add their theorems there.
+
 ## Phase 1 record: magic-number rounding to an integer
 
 * **Statement** (`roundToIntMagic_spec`, `Data/Scalars/IEEE/ErrorFree.lean`; pure-ℝ core
