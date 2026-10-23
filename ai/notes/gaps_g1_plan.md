@@ -377,7 +377,7 @@ complex code writes `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]`
   arbitrary storage `Ks` with storage scalar `K` and an element type `X`; the model instances are
   built from them, and `ComplexModelOps`/`RealModelOps` binders would narrow them.
 
-## Phase 3: BLAS-1 fixed cost and fused kernels
+## Phase 3: BLAS-1 fixed cost and fused kernels [done]
 
 - **N27, BLAS-1 fixed cost.** The loops themselves are fine: the run-time bodies are the `USize`
   stride kernels of the storage plan (`axpyRec`/`axpyStrided` etc. in
@@ -403,8 +403,9 @@ complex code writes `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]`
   test at most). Step 2, only if step 1 does not remove the cost completely (record why, with the
   C): a dedicated rank-1 path that reads the offset and the single stride from the layout record
   and calls the strided kernel directly, written once and shared by all the `TensorRingOps`
-  operations (no per-operation copies). Today the only contiguity test is `loopContiguous` on the
-  built vectors (used by `copySlice`). Measure first: ns per call of `dot`/`axpy`/`•`/`+` at
+  operations (no per-operation copies). (Done: step 1 sufficed and step 2 was not needed; the
+  contiguity test used by `copySlice` is now `Tensor.layoutContiguous` on the profile, which replaced
+  `loopContiguous`.) Measure first: ns per call of `dot`/`axpy`/`•`/`+` at
   `n = 2, 16, 4096, 10^6` before the change, split into setup and loop if possible (record the
   allocations per call from the C), then after. Reproduce the L-BFGS pattern as a NumLean bench (a
   loop of `dot`/`axpy` at `Float^[2]`). Laws unchanged (the fast path is the same function).
@@ -414,7 +415,10 @@ complex code writes `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]`
   not have to hand-write loops (float tuples boxed in every step, checked access). Each with its
   specification lemma (`get`-level, and the reductions as the sequential sum in the stated order:
   no reordering laws for floats). IR check per rule 2 and a bench against a hand-written loop
-  (ratio ≤ 1.1).
+  (ratio ≤ 1.1). (Done: `axpyRange` (= `x += a*d`), `xpayRange`, `scalRange`, `dotRange`,
+  `normSqRange`/`norm2Range`, `weightedDotRange` and `residualUpdateRange`, in
+  `Data/Tensor/RangeKernels.lean` and `Data/ArrayType/Impl/RangeKernels.lean`; the PCG direction
+  `d := r*w + β*d` is not provided. Benches and IR checks are in `### Phase 3 decisions`.)
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; benches
 recorded here (fast path: the small-`n` overhead removed or the remaining cost explained; fused
