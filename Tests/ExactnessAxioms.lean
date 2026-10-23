@@ -159,5 +159,11 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.DoubleDouble.exactProductBound_le_productBound
   NumLean.DoubleDouble.mulF_spec
   NumLean.DoubleDouble.mul_spec
+  NumLean.DoubleDouble.add_spec_of_not_isBinaryFloat
+  NumLean.Rounding.IsBinaryFloat.abs_add_abs_le_of_not_isBinaryFloat_add
+  NumLean.Rounding.accurateDWPlusDW_bound_c
+  NumLean.Rounding.accurateDWPlusDW_bound_v
+  NumLean.Rounding.accurateDWPlusDW_bound_tl_vl
+  NumLean.Rounding.accurateDWPlusDW_bound_w
 
 end NumLean.Tests.ExactnessAxioms

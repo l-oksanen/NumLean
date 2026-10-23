@@ -67,6 +67,7 @@ public import NumLean.Data.Scalars.Complex64.Rounding
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.TensorRounding
 public import NumLean.Data.Scalars.DoubleDouble
+public import NumLean.Data.Scalars.DoubleDouble.Add
 public import NumLean.Data.Scalars.DoubleDouble.Basic
 public import NumLean.Data.Scalars.DoubleDouble.Mul
 public import NumLean.Data.Scalars.FastLiterals
@@ -259,6 +260,7 @@ public import NumLean.Mathlib.IsContinuousLinearMap
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Approx
 public import NumLean.Mathlib.Rounding.BinaryFormat
+public import NumLean.Mathlib.Rounding.DoubleWord
 public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels

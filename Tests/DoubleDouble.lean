@@ -24,6 +24,12 @@ pseudo-random `x`, `y` (exponents in the middle of the range, near `productBound
 
 `mul` (`mul_spec`), double-double times double-double: `|z - x y| ≤ 6u²/(1-4u) |x y|` and `z`
 normalized, on the same kinds of rows (`Kit.mulDD…`, `ddRows…`).
+
+`add` (`add_spec_of_not_isBinaryFloat`): `|z - (x + y)| ≤ 5u²/(1-4u) |x + y|` and `z` normalized,
+on all inputs, also those where `a + b` is a float (the theorem is the other case; the rows test the
+code): random pairs of all relative sizes and signs, high parts cancelling in the Sterbenz range
+with dominating low parts (`|c| > |sh|`), `x = -y` (exactly `0`), zero low parts, subnormal
+operands, high parts near `maxFinite / 4`, and JMP's worst case (`≈ 3 u²`).
 -/
 
 @[expose] public section
@@ -418,7 +424,231 @@ the record (the bound `6 / (1 - 4u)` is `6.000…`; all rows stay below JMP's `5
 #guard kit32.ddEdgeRows.all fun (x, y) => kit32.mulDDOk x y
 #guard kit32.ddZeroRows.all fun (x, y) => kit32.mulDDOk x y
 
-/-- The hypothesis `3 ≤ p` of `mul_spec` holds for `Float` and `Float32`. -/
+/-! ## `add` (double-double plus double-double) -/
+
+section Add
+
+variable {F : Type} [ROps F] [IEEEBinary F]
+
+/-- The hypotheses of `add_spec_of_not_isBinaryFloat` other than `hinex`: normalized operands and
+`2 (|a| + |b|) ≤ maxFinite F`. -/
+def Kit.hypsAdd (k : Kit F) (x y : DoubleDouble F) : Bool :=
+  k.normalized x && k.normalized y && 2 * (ratAbs (k.q x.hi) + ratAbs (k.q y.hi)) ≤ k.mx
+
+/-- `hinex`: `a + b` is not a float, that is, it rounds (it is finite by `hover`). -/
+def Kit.highRounds (k : Kit F) (x y : DoubleDouble F) : Bool :=
+  k.q (x.hi + y.hi) != k.q x.hi + k.q y.hi
+
+/-- `|c| > |sh|`: the sum of the low-order terms is larger than the rounded sum of the high parts. -/
+def Kit.cAboveSh (k : Kit F) (x y : DoubleDouble F) : Bool :=
+  let s := IEEEBinary.twoSum x.hi y.hi
+  let t := IEEEBinary.twoSum x.lo y.lo
+  ratAbs (k.q s.1) < ratAbs (k.q (s.2 + t.1))
+
+/-- `|z - (x + y)| / (u² |x + y|)` for `z = x.add y` (`0` for an exact zero). -/
+def Kit.errUnitsAdd (k : Kit F) (x y : DoubleDouble F) : Rat :=
+  let z := x.add y
+  let s := k.val x + k.val y
+  let e := ratAbs (k.val z - s)
+  if s == 0 then (if e == 0 then 0 else 1000000) else e / (k.u ^ 2 * ratAbs s)
+
+/-- The conclusion of `add_spec_of_not_isBinaryFloat`: the bound is `5 / (1 - 4 u)` in units of
+`u² |x + y|`. -/
+def Kit.addOk (k : Kit F) (x y : DoubleDouble F) : Bool :=
+  k.hypsAdd x y && k.normalized (x.add y) && k.errUnitsAdd x y * (1 - 4 * k.u) ≤ 5
+
+def Kit.allAdd (k : Kit F) (n : Nat) (row : Nat → DoubleDouble F × DoubleDouble F) : Bool :=
+  allOk n fun i => let (x, y) := row i; k.addOk x y
+
+/-- The number of rows that satisfy `P`. -/
+def countRows (n : Nat) (row : Nat → DoubleDouble F × DoubleDouble F)
+    (P : DoubleDouble F → DoubleDouble F → Bool) : Nat := Id.run do
+  let mut c := 0
+  for i in [0:n] do
+    let (x, y) := row i
+    if P x y then c := c + 1
+  return c
+
+/-- The largest `errUnitsAdd` over the rows. -/
+def Kit.maxUnitsAdd (k : Kit F) (n : Nat) (row : Nat → DoubleDouble F × DoubleDouble F) : Rat :=
+  Id.run do
+    let mut m : Rat := 0
+    for i in [0:n] do
+      let (x, y) := row i
+      m := max m (k.errUnitsAdd x y)
+    return m
+
+/-- Random pairs of all relative sizes and signs: the exponent of `y` is up to `2p + 4` above or
+below the one of `x`. The low parts have full `p`-bit fractions and exponents `p` to `p + 31` below
+the high part (`mkX … p`), so that the exact sum does not fit in a double-double. -/
+def Kit.addMid (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let e1 := randInt (sample (8 * i + 4)) (-16) 32
+  let e2 := e1 + randInt (sample (8 * i + 5)) (-((2 * k.p + 4 : Nat) : Int)) (4 * k.p + 9)
+  (k.mkX (sample (8 * i)) (sample (8 * i + 1)) e1 k.p,
+    k.mkX (sample (8 * i + 2)) (sample (8 * i + 3)) e2 k.p)
+
+/-- Random pairs with exponents within 2 of each other (low parts as in `addMid`). -/
+def Kit.addClose (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let e1 := randInt (sample (8 * i + 4)) (-16) 32
+  let e2 := e1 + randInt (sample (8 * i + 5)) (-2) 5
+  (k.mkX (sample (8 * i)) (sample (8 * i + 1)) e1 k.p,
+    k.mkX (sample (8 * i + 2)) (sample (8 * i + 3)) e2 k.p)
+
+/-- High parts of opposite signs in the Sterbenz range, cancelling exactly or up to a few ulps
+(in one binade, or on both sides of a power of two), with low parts of the largest size the
+normalization allows: the low parts dominate, and often `|c| > |sh|`. -/
+def Kit.addSterbenz (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let ones : UInt64 := 0xFFFFFFFFFFFFFFFF
+  let b0 := sample (8 * i)
+  let b4 := sample (8 * i + 4)
+  let e := randInt b4 (-16) 32
+  let s := b0 &&& 1 == 1
+  let m := b0 >>> 1
+  let δ := (b4 >>> 50) % 8
+  let (a, b) :=
+    if (b4 >>> 60) &&& 1 == 0 then (k.mkF s e m, k.mkF (!s) e (m + δ))
+    else (k.mkF s e δ, k.mkF (!s) (e - 1) (ones - ((b4 >>> 54) % 8)))
+  let lo (bb : UInt64) : F := k.mkF (bb &&& 1 == 1) (e - k.p - ((bb >>> 59) % 3).toNat) (bb >>> 1)
+  ((DoubleDouble.mk a (lo (sample (8 * i + 1)))).normalize,
+    (DoubleDouble.mk b (lo (sample (8 * i + 2)))).normalize)
+
+/-- `y = -x`. -/
+def Kit.addNeg (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let (x, _) := k.addMid i
+  (x, ⟨-x.hi, -x.lo⟩)
+
+/-- Zero low parts. -/
+def Kit.addLoZero (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let (x, y) := k.addMid i
+  (DoubleDouble.ofF x.hi, DoubleDouble.ofF y.hi)
+
+/-- Subnormal and small normal operands: the exponents of the high parts are from just below the
+smallest normal exponent (`lpb - 2p`) to `p + 4` above it; low parts are often subnormal. -/
+def Kit.addSub (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let base := k.lpb - 2 * (k.p : Int)
+  let e1 := randInt (sample (8 * i + 4)) (base - 2) (k.p + 6)
+  let e2 := randInt (sample (8 * i + 5)) (base - 2) (k.p + 6)
+  (k.mkX (sample (8 * i)) (sample (8 * i + 1)) e1 k.p,
+    k.mkX (sample (8 * i + 2)) (sample (8 * i + 3)) e2 k.p)
+
+/-- High parts near `maxFinite / 4` (exponent `emax - 2`, and the second operand up to `2p + 4`
+binades lower), low parts below half an ulp so that `normalize` keeps the high part. -/
+def Kit.addBig (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let e1 := k.emax - 2
+  let e2 := k.emax - 2 - randInt (sample (8 * i + 5)) 0 (2 * k.p + 5)
+  (k.mkX (sample (8 * i)) (sample (8 * i + 1)) e1 (k.p + 2),
+    k.mkX (sample (8 * i + 2)) (sample (8 * i + 3)) e2 (k.p + 2))
+
+/-- JMP's worst case `x = (1, u - u²)`, `y = (-1/2 + u/2, -u²/2 + u³)`. -/
+def Kit.jmpWorst (k : Kit F) : DoubleDouble F × DoubleDouble F :=
+  let ones : UInt64 := 0xFFFFFFFFFFFFFFFF
+  (⟨k.mkF false 0 0, k.mkF false (-(k.p : Int) - 1) ones⟩,
+    ⟨k.mkF true (-2) ones, k.mkF true (-2 * (k.p : Int) - 2) (ones <<< 1)⟩)
+
+/-- `|c| > |sh|`: `x = (1, u - u²)`, `y = (-(1 - u), u/2 - u²)`; `a + b = u` is exact and
+`α + β ≈ 3u/2`. -/
+def Kit.cRow (k : Kit F) : DoubleDouble F × DoubleDouble F :=
+  let ones : UInt64 := 0xFFFFFFFFFFFFFFFF
+  (⟨k.mkF false 0 0, k.mkF false (-(k.p : Int) - 1) ones⟩,
+    ⟨k.mkF true (-1) ones, k.mkF false (-(k.p : Int) - 2) (ones <<< 1)⟩)
+
+/-- Adversarial rows in all sign combinations of the four parts: both high parts `maxFinite / 4`
+(the limit of `hover`) or `maxFinite / 4` against `2^(emax - 2)`, with the largest low parts that
+keep the high parts, `x = -y` there, the smallest subnormal, and zeros. -/
+def Kit.addEdgeRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
+  let ones : UInt64 := 0xFFFFFFFFFFFFFFFF
+  let e := k.emax - 2
+  let signs := [false, true]
+  let mkx (hm : UInt64) (hasLo : Bool) (sh sl : Bool) : DoubleDouble F :=
+    let lo := if hasLo then k.mkF sl (e - (k.p : Int) - 2) ones else 0
+    (DoubleDouble.mk (k.mkF sh e hm) lo).normalize
+  let big := [(ones, true, ones, true), (ones, false, ones, true), (ones, true, 0, true),
+    (0, true, ones, false)].flatMap fun (h1, l1, h2, l2) =>
+      signs.flatMap fun s1 => signs.flatMap fun s2 => signs.flatMap fun s3 => signs.map fun s4 =>
+        (mkx h1 l1 s1 s2, mkx h2 l2 s3 s4)
+  let tiny : F := k.mkF false (k.lpb - 3 * (k.p : Int)) 1
+  let a := k.mkF false 3 0x123456789ABCD
+  let xl := (DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize
+  big ++ [(DoubleDouble.ofF tiny, DoubleDouble.ofF tiny), (DoubleDouble.ofF tiny, DoubleDouble.ofF (-tiny)),
+    (DoubleDouble.ofF 0, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, DoubleDouble.ofF (-0)),
+    (xl, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, xl), (xl, ⟨-xl.hi, -xl.lo⟩),
+    (DoubleDouble.ofF a, DoubleDouble.ofF (-a)), (xl, DoubleDouble.ofF (-a)),
+    k.jmpWorst, k.cRow]
+
+end Add
+
+/-! Largest observed error `|z - (x + y)| / (u² |x + y|)` of `add` over the 6000 rows of each family,
+for the record (the bound `5 / (1 - 4u)` is `5.000…`; JMP's bound is `3 / (1 - 4u)`):
+
+| family                 | `Float`            | `Float32`  |
+|------------------------|--------------------|------------|
+| `addMid`               | 1.155              | 1.207      |
+| `addClose`             | 1.227              | 1.484      |
+| `addSterbenz`          | 0                  | 0          |
+| `addNeg`               | 0                  | 0          |
+| `addLoZero`            | 0                  | 0          |
+| `addSub`               | 0.988              | 0.936      |
+| `addBig`               | 0.881              | 0.938      |
+| `addEdgeRows` (75)     | 2.999 (`jmpWorst`) | 2.999      |
+| `jmpWorst`             | 2.9999999999999988 | 2.9999993  |
+
+The largest errors of the random families are in rows where `a + b` rounds (the case of the
+theorem); over the rows where `a + b` is a float the largest is 0.497 (`Float`) and 0.497
+(`Float32`), and the Sterbenz rows are exact. No random row comes near JMP's worst case.
+-/
+
+#guard kit64.allAdd 6000 kit64.addMid
+#guard kit64.allAdd 6000 kit64.addClose
+#guard kit64.allAdd 6000 kit64.addSterbenz
+#guard kit64.allAdd 6000 kit64.addNeg
+#guard kit64.allAdd 6000 kit64.addLoZero
+#guard kit64.allAdd 6000 kit64.addSub
+#guard kit64.allAdd 6000 kit64.addBig
+#guard kit64.addEdgeRows.all fun (x, y) => kit64.addOk x y
+
+#guard kit32.allAdd 6000 kit32.addMid
+#guard kit32.allAdd 6000 kit32.addClose
+#guard kit32.allAdd 6000 kit32.addSterbenz
+#guard kit32.allAdd 6000 kit32.addNeg
+#guard kit32.allAdd 6000 kit32.addLoZero
+#guard kit32.allAdd 6000 kit32.addSub
+#guard kit32.allAdd 6000 kit32.addBig
+#guard kit32.addEdgeRows.all fun (x, y) => kit32.addOk x y
+
+-- the rows reach both cases of the theorem and the case `|c| > |sh|`
+
+-- the rows reach both cases of the theorem (`a + b` rounds or not) and the case `|c| > |sh|`
+#guard 50 ≤ countRows 6000 kit64.addMid kit64.highRounds &&
+  50 ≤ countRows 6000 kit64.addMid fun x y => !kit64.highRounds x y
+#guard 2000 ≤ countRows 6000 kit64.addClose kit64.highRounds &&
+  2000 ≤ countRows 6000 kit64.addClose fun x y => !kit64.highRounds x y
+#guard 250 ≤ countRows 6000 kit64.addSterbenz kit64.cAboveSh
+#guard 50 ≤ countRows 6000 kit32.addMid kit32.highRounds &&
+  50 ≤ countRows 6000 kit32.addMid fun x y => !kit32.highRounds x y
+#guard 2000 ≤ countRows 6000 kit32.addClose kit32.highRounds &&
+  2000 ≤ countRows 6000 kit32.addClose fun x y => !kit32.highRounds x y
+#guard 250 ≤ countRows 6000 kit32.addSterbenz kit32.cAboveSh
+
+-- `x = -y` gives exactly `0`
+#guard allOk 6000 fun i => let (x, y) := kit64.addNeg i; kit64.val (x.add y) == 0
+#guard allOk 6000 fun i => let (x, y) := kit32.addNeg i; kit32.val (x.add y) == 0
+
+-- JMP's worst case: the operands are the stated values, and the error is above `2.99 u²`
+#guard let (x, y) := kit64.jmpWorst; let u := kit64.u
+  kit64.val x == 1 + u - u ^ 2 && kit64.q y.hi == -1 / 2 + u / 2 &&
+    kit64.q y.lo == -u ^ 2 / 2 + u ^ 3 && kit64.highRounds x y
+#guard let (x, y) := kit32.jmpWorst; let u := kit32.u
+  kit32.val x == 1 + u - u ^ 2 && kit32.q y.hi == -1 / 2 + u / 2 &&
+    kit32.q y.lo == -u ^ 2 / 2 + u ^ 3 && kit32.highRounds x y
+#guard let (x, y) := kit64.jmpWorst; kit64.addOk x y && 299 / 100 < kit64.errUnitsAdd x y
+#guard let (x, y) := kit32.jmpWorst; kit32.addOk x y && 299 / 100 < kit32.errUnitsAdd x y
+
+-- the explicit `|c| > |sh|` row
+#guard let (x, y) := kit64.cRow; kit64.cAboveSh x y && !kit64.highRounds x y && kit64.addOk x y
+#guard let (x, y) := kit32.cRow; kit32.cAboveSh x y && !kit32.highRounds x y && kit32.addOk x y
+
+/-- The hypothesis `3 ≤ p` of `mul_spec` and `add_spec_of_not_isBinaryFloat` holds for `Float`
+and `Float32`. -/
 example : 3 ≤ IEEEBinary.precision Float := by
   unfold IEEEBinary.precision
   decide +kernel
