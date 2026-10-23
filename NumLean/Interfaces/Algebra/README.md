@@ -176,11 +176,69 @@ bundle. An ODE solver needs only the real action, so complex states work too:
 {R Rs} [RealModelOps R Rs] {X} [AddGroupOps X] [SMul R X] [Axpy R X] [RNorm X R]
 ```
 
-A Krylov method works over a real or complex scalar `K`:
+A Krylov method works over a real or a complex scalar, and which one is a semantic choice: on
+`Complex64^[n]` an operator may be only real-linear. So a real solver and a complex solver are
+separate declarations, and each infers its scalar from `X`:
 
 ```lean
-{R K} [RCOps R K] {X} [AddGroupOps X] [SMul K X] [Axpy K X] [Inner K X]
+-- real solver (`gmres`)
+{X : Type} {R : Type} [RealScalarOf X R] [ROps R] [AddGroupOps X] [SMul R X] [Axpy R X] [Inner R X]
+-- complex solver (`gmresc`)
+{X : Type} {C : Type} [ComplexScalarOf X C] [AddGroupOps X] [SMul C X] [Axpy C X] [Inner C X]
 ```
+
+after the scalar class come the operations of the scalar that the solver uses (`[ROps R]`, `[Div C]`,
+`[SMul R X]`, …; see `gmresStep` and `gmrescStep` in `Tests/ScalarOf.lean`). `RealScalarOf X R` and
+`ComplexScalarOf X C` are fieldless `Prop` markers with the scalar an `outParam`, in
+`NumLean/Interfaces/Algebra/RCLike/Basic.lean` next to `ComplexOf`. The instances:
+
+- `instRealScalarOfRCOps`: every scalar `K` with `RCOps R K` is a space over its real scalar
+  (`Float ↦ Float`, `Complex64 ↦ Float`, `Complex32 ↦ Float32`, `ℝ ↦ ℝ`, `ℂ ↦ ℝ`, …);
+- `instComplexScalarOfRCOps`: complex scalars only (those with `ComplexOf R C`: `Complex64`,
+  `Complex32`, `ℂ`);
+- `instRealScalarOfProd`, `instComplexScalarOfProd`: the components must agree on the scalar;
+- `Tensor.instRealScalarOf`, `Tensor.instComplexScalarOf`
+  (`NumLean/Data/Tensor/Algebra/ScalarOf.lean`): read from the storage scalar of the tensor, so
+  nested tensors work.
+
+A real space (`Float^[n]`, `ℝ^[n]`, `Float`) has no `ComplexScalarOf`, so a complex solver does not
+apply to it. The consistency `ComplexScalarOf X C` + `RealScalarOf X R` ⟹ `ComplexOf R C` holds by
+construction of the instance set and is tested (`scalarsAgree` in `Tests/ScalarOf.lean`), not
+stated: as a lemma it would be vacuous (the classes are fieldless and `ComplexOf R C` is always
+`⟨⟩`), and as an instance it would search `RealScalarOf ?X R` with `X` unknown.
+
+#### Complex scalars stored in tensors
+
+Code that stores complex scalars in tensors (a Hessenberg matrix `K^[k + 1, k]`, the Givens
+rotations of GMRES) takes the complex model next to the real one:
+
+```lean
+{R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
+```
+
+after which `K^[m, n]` needs no further storage binders. `ComplexModelOps`
+(`NumLean/Interfaces/ComplexModel.lean`) extends `RCOps R K`, `ArrayType Ks K`,
+`HasDefaultFlatRepr K Ks`, `TensorType Ks`, `TensorRingOps Ks K` and `Axpy K K`. `RealModelOps R Rs`
+is an instance argument and not a parent, so there is no diamond and `FieldOps R` has a single path;
+`R`, `Rs` and `Ks` are `outParam`s, so a call site that knows `K` infers them. Instances:
+`Complex64` (storage `Buffer Complex64`), `Complex32` (`Buffer Complex32`) and `ℂ` (`Array ℂ`,
+`instComplexModelOpsComplex`); `LawfulComplexModelOps` mirrors `LawfulRealModelOps` (an instance at
+`ℂ`).
+
+The model also carries the storage conversions `ComplexModelOps.ofRealData`, `reData` and `imData`
+(one pass over the storage, no boxing, no fill), and their tensor wrappers `Tensor.ofReal`,
+`Tensor.re` and `Tensor.im` (`NumLean/Data/Tensor/Algebra/ComplexModel.lean`) with the lemmas
+`Tensor.getElem_ofReal`, `getElem_re` and `getElem_im`.
+
+There is **no real-case instance** `ComplexModelOps R R Rs`. It was measured to slow down and
+reroute existing real-scalar instance search (`TensorRingOps Rs R` 121 → 164 heartbeats,
+`Axpy R (R^[n])` 308 → 340, and the new parent projections are tried before `RealModelOps.toX`), for
+a feature the model-per-scalar split does not need. So code generic in `K` needs a separate
+`[RealModelOps R Rs]` version for a real `K`.
+
+Tests: `Tests/ComplexModel.lean`; `Tests/ComplexModelDiamonds.lean` checks the parent projections
+against the standalone instances and elaborates the generic signatures under
+`synthInstance.maxHeartbeats 250`.
 
 There is no `VectorSpaceOps` (normed-module) class. A bundle, including a `class abbrev`, is an
 ordinary structure class whose parent projections are instances, and the scalar is not determined by

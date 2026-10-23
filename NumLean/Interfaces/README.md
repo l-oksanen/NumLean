@@ -89,7 +89,13 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     up front, and `Buffer.set!` replaces an element in place, and returns the buffer unchanged when the index is out
     of bounds.
   - **`HasFlatRepr X Ks nX`** (`NumLean/Interfaces/HasFlatRepr/`): `X` is `nX` scalars of the
-    storage, with `nX` static.
+    storage, with `nX` static. At a tensor the length is the normalized `Tensor.flatLength nI nX`
+    (`NumLean/Data/Tensor/HasFlatRepr.lean`), defined as `nI` for scalar elements (`nX = 1`) and
+    `nI * nX` otherwise (`flatLength_one` is `[simp]`; `flatLength_eq_mul` is not). So
+    `Float^[I] ↦ nI`, `Float^[I, J] ↦ nI * nJ`, `Float^[I] × Float^[J] ↦ nI + nJ`, and numerals
+    evaluate. A nested `Tensor (Float^[J]) I` has length `flatLength nI nJ`, equal to `nI * nJ` by
+    `flatLength_eq_mul` and not by `rfl`. A length written `n * 1` no longer matches in instance
+    search. The tensor's own `size_data` stays `nI * nX`. Test: `Tests/FlatLength.lean`.
   - **`Tensor X I`** (`NumLean/Data/Tensor/Basic.lean`): `data : Ks` and `size_data : ArrayType.size
     data = nI * nX`; `K^[n]` is `Tensor K (Fin n)`. Sizes are in types only here. `Tensor.uget` and
     `Tensor.uset` are flat `USize` access to the storage. `Tensor.atLayout xs m i` is the entry
@@ -99,8 +105,8 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `toRealVec`/`toRealMatrix`/`toComplexVec`/`toComplexMatrix` for vectors and matrices
     (`NumLean/Data/Tensor/Algebra/ToRn.lean`; `toRealVec_eq_finvecEquiv` and
     `toRealMatrix_eq_matrixEquiv` in `Algebra/Equiv.lean`).
-  - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`) is stated on
-    `Tensor`. Every `ArrayType` gets generic low-priority instances
+  - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`,
+    `ComplexModelOps`) is stated on `Tensor`. Every `ArrayType` gets generic low-priority instances
     (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
     (`NumLean/Data/Scalars/Complex64/`). Exact lawful instances exist only at `Array` storage
     (`instLawfulTensorRingOpsArray`); the float storages have rounding-error laws
