@@ -533,6 +533,72 @@ kernels within 10 % of hand-written loops); IR checks recorded.
 - **Not done here** (later steps): any change to the library; the fixes, the after-table and the C check
   of the fast path.
 
+**s2: profile-specialized layout traversal; the BLAS-1 kernels ported** (owner's step 1, "specialize
+first").
+
+- **Module.** `NumLean/Data/Tensor/LayoutWalk.lean`: `Tensor.walk1` (one layout) and `Tensor.walk2` (two
+  layouts) run the index space of a shape and call `body` (the strided kernel of the last leaf) with
+  the offsets, the strides and the count. The recursion is on the profile: `walk1Rec`/`walk1Then` and
+  `walk2Rec`/`walk2Then` (two mutual blocks, `@[specialize body p]` and `@[specialize body p q]`),
+  with the table of the step (`walk2Then (.prod a b) q` regroups to `walk2Then a (.prod b q)`, a
+  `.unit` group is one element of stride 0). Extents, offsets and strides are read from the `HTuple`s;
+  no `Vector`, no `Array`. Order unchanged: leaves left to right, outer axes first, the strided loop on
+  the last leaf, so reductions add as before.
+- **Inline entry, not `walk2` inside the mutual block.** The step text has `walk2` itself mutually
+  recursive with `walk2Then` and `@[inline]`. The compiler never inlines a function of a mutual block
+  (`markRecDecls` marks every function applied inside the block as recursive, and `inlineCandidate?`
+  refuses recursive declarations unless `inline_if_reduce`), so the entries `walk1`/`walk2` are
+  separate `@[inline]` non-recursive functions with the first `match`, and the recursion is
+  `walk1Rec`/`walk2Rec`. Checked in a scratch (`/tmp/numlean-g1-p3/s2/mut/MutInline.lean`): with
+  `@[inline]` on the function inside the mutual block, a rank-1 call keeps a call of it with a
+  `lean_alloc_closure` for `body`, the `.leaf m` node and a boxed `Float` result.
+- **Port.** `ArrayType.tensorSumImpl` (`walk1`, body `sumStrided`), `tensorDotImpl` (`walk2`,
+  `dotStrided`), `tensorAxpyImpl` (`walk2`, `axpyStrided`), `tensorAxpySelfImpl` (`walk2`,
+  `axpySelfStrided`), `tensorScalImpl` (`walk1`, `scalStrided`), `tensorMulImpl` (`walk2`,
+  `mulStrided`); offsets `xmap.offset.toScalar.toUSize`, strides `xmap.stride` as they are. The six
+  `…Rec` loops are deleted; gemv, ger, gemm and `mulAddRec` keep `loopShape`/`loopStrides` (later step).
+  Signatures of the `…Impl`s and of the logical definitions unchanged, so no law changed.
+- **Test.** `Tests/LayoutWalkKernels.lean` (in `lake exe tests`): the six kernels at `Buffer Float` and
+  the generic loops at `Buffer Complex64` (`ArrayType.tensor*`, dot included) against the `Vector`
+  model with `==`, on `hp()`, `hp(•)`, `hp(•,•)`, `hp(•,•,•)`, `hp((•,•),•)`, `hp((),•)`, `hp(•,())`;
+  nonzero offsets, strides ≠ 1, a column-major (transposed) source, a source with a stride-0 axis
+  (sum, dot, axpy, mul), disjoint stride-2 slices for `tensorAxpySelf`. Mutation check: with
+  `yOff + i * xs` instead of `yOff + i * ys` in `walk2Then` the test fails (`Float64 hp(•,•) dot`).
+- **C check.** Scratch `/tmp/numlean-g1-p3/s2/CCheck.lean`, `lake env lean --root=/tmp/numlean-g1-p3/s2
+  -c CCheck.c CCheck.lean`, functions as in the s1 bench (`@[noinline]` `addOp`, `smulOp`, `axpyOp`,
+  `innerOp` at run-time `n`, `…Op2` at `Float^[2]`, `viewAddOp` = `(A[1:5, 2:8]& + B).data` at
+  `Float^[6, 10]`/`Float^[4, 6]`), plus `axpy2D`/`dot2D` (`ArrayType.tensorAxpy`/`tensorDot` at `h(m, n)`
+  with the layouts as arguments) and `sum3L` (`tensorSum` at `h((a, b), c)`). In none of the
+  specialized functions: an array allocation, `HTuple.toVector`, `Array.mapMUnsafe`, `loopShape`,
+  `loopStrides`, `lean_alloc_closure`, `lean_apply` or `lean_box_float` (the `lean_box_float`s of the
+  file are all in `___boxed` wrappers, which are not on the call path).
+  - **Rank 1, run-time `n`** (`addOp`, `smulOp`, `axpyOp`, and `Tensor.dot` specialised for
+    `innerOp`): one `lean_obj_once` of the identity layout, 3 `lean_ctor_get` and a `lean_usize_of_nat`
+    for its stride, the once-cell offset `0`, `lean_usize_of_nat n` (`inner`: `lean_nat_mul nI nX`
+    first), then **one call** of the specialised `axpyStrided`/`scalStrided`/`dotStrided` (tail-recursive
+    `USize` loop, unboxed `double`). **0 heap objects per call** (before: 5).
+  - **`Float^[2]`**: the same with the count the constant `2`; `innerOp2` too (before: 5 objects, now 0).
+  - **Rank 2, `axpy2D`/`dot2D`**: `walk2Then` specialised at `(hp(•), hp(•))` reads the row extent and
+    the two row strides and runs the row loop (`foldRcoNativeLoop`, `USize` offsets), each row a call of
+    the specialised `walk2Rec` at `hp(•)` (5 `lean_ctor_get`, 3 `lean_usize_of_nat`) and of the strided
+    kernel. The caller builds the run-time shape nodes `.leaf m`, `.leaf n` (2 objects; the compiler
+    reuses the layout's offset cells for them when they are exclusive).
+  - **Rank-2 view `viewAddOp`**: `View`'s `+` calls `tensorAxpy` at `jshape.prod h(nX)` = `h((4, 6), 1)`,
+    a left-nested rank 3 whose last leaf is the element axis (`nX = 1`). The code is one regrouping
+    (3 `lean_alloc_ctor(2, 4, 0)`: the `.prod b q` nodes of the shape and the two stride tuples; the
+    compiler tries to reuse the input cells, which fails because the shape is a closed constant), a loop
+    over 4, a loop over 6 and the strided kernel with count 1. Before the call, the view builds its
+    layouts at run time (`toView` 1 object, `FinHTupleMap.pair`, `HTupleMap.comp`), unchanged here.
+  - **`sum3L`** (`h((a, b), c)` at run time): the caller builds `.leaf a`, `.leaf b`, their `.prod` and
+    `.leaf c` (4 objects); the regrouping builds 2 (shape, strides); then two loops and `sumStrided`.
+- **What remains per call.** Reads of the layout fields (offset and stride `Nat`s through
+  `lean_ctor_get` + `lean_usize_of_nat`; per row again for the inner leaf); the `HTuple` nodes of a
+  run-time shape built by the caller (none at rank 1: the inline entry matches them away; `.leaf` per
+  axis at rank ≥ 2, plus the inner `.prod` of a left-nested group); one regrouping node per tuple
+  (shape and each stride tuple) for each left-nested `.prod`. For views, the `nX = 1` element axis makes
+  the innermost kernel run with count 1: a property of `View`'s shapes (`jshape.prod h(nX)`), not of
+  the walk; not changed here.
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
@@ -582,3 +648,9 @@ downstream table reviewed by the gate.
 | `SciLean.LawfulCopyInto` (`.copyInto_eq`) | `NumLean.CopyInto.copyInto_eq` (law is a field; no `LawfulCopyInto`) | 1 |
 | `SciLean.Impl.ODE.copyByValue` | `NumLean.CopyInto.byValue` | 1 |
 | (none) | Phase 2 removed or renamed no names; it added `ComplexModelOps`, `Tensor.ofReal/re/im`, `Tensor.flatLength`, and changed the length index of `instHasFlatReprTensor` | 2 |
+| `NumLean.ArrayType.sumRec` | (none: `Tensor.walk1` + `ArrayType.sumStrided`; internal `unsafe` kernel, no downstream use) | 3 |
+| `NumLean.ArrayType.dotRec` | (none: `Tensor.walk2` + `ArrayType.dotStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.axpyRec` | (none: `Tensor.walk2` + `ArrayType.axpyStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.axpySelfRec` | (none: `Tensor.walk2` + `ArrayType.axpySelfStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.scalRec` | (none: `Tensor.walk1` + `ArrayType.scalStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.mulRec` | (none: `Tensor.walk2` + `ArrayType.mulStrided`; internal, no downstream use) | 3 |
