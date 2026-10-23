@@ -191,6 +191,7 @@ public import NumLean.Interfaces.Algebra.RCLike
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra.RNorm.Lawful
 public import NumLean.Interfaces.Algebra.Ring
 public import NumLean.Interfaces.Algebra.Ring.Basic
 public import NumLean.Interfaces.Algebra.Ring.Lawful

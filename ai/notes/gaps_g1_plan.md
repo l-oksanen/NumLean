@@ -77,6 +77,16 @@ Launch after C2 (PR #9) is merged and the local master is up to date with the fo
 classes have their instances and laws; the inner-product-scalar test infers `K`; decisions recorded
 here.
 
+### Phase 1 decisions
+
+- Module `NumLean/Interfaces/Algebra/RNorm/Lawful.lean` (in `NumLean.lean`, not in the aggregator
+  `NumLean/Interfaces/Algebra.lean`: it imports `AdjointSpace.Basic`, which would risk a cycle).
+- Classes `NumLean.LawfulRNorm`, `NumLean.LawfulRNormInner` (SciLean's statements, unchanged).
+- Lemmas `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`, `LawfulRNorm.rnorm_nonneg`.
+- Name map: `SciLean.LawfulRNorm` → `NumLean.LawfulRNorm`; `SciLean.LawfulRNormInner` →
+  `NumLean.LawfulRNormInner`; `SciLean.Spec.LinearAlgebra.rnorm_nonneg_of_lawful` →
+  `NumLean.LawfulRNorm.rnorm_nonneg`.
+
 ## Phase 2: Complex-scalar storage and the flat length
 
 Workflow-step-build: changed
