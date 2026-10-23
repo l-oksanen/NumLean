@@ -160,6 +160,13 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.DoubleDouble.mulF_spec
   NumLean.DoubleDouble.mul_spec
   NumLean.DoubleDouble.add_spec_of_not_isBinaryFloat
+  NumLean.DoubleDouble.add_spec_of_isBinaryFloat
+  NumLean.DoubleDouble.add_spec
+  NumLean.DoubleDouble.normalize_spec_of_exponent_le
+  NumLean.Rounding.eq_zero_or_two_zpow_le_abs_of_lattice
+  NumLean.Rounding.accurateDWPlusDW_lattice
+  NumLean.Rounding.accurateDWPlusDW_exact_of_lattice
+  NumLean.Rounding.accurateDWPlusDW_bound_exact
   NumLean.Rounding.IsBinaryFloat.abs_add_abs_le_of_not_isBinaryFloat_add
   NumLean.Rounding.accurateDWPlusDW_bound_c
   NumLean.Rounding.accurateDWPlusDW_bound_v

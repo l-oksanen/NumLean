@@ -18,7 +18,8 @@ functions. They are `@[inline]` (the Phase 1 generic-inline rule), so that at `F
 the pair is not allocated.
 
 * `ofF a = ⟨a, 0⟩`.
-* `normalize x`: Fast2Sum of the two parts (`normalize_spec`).
+* `normalize x`: Fast2Sum of the two parts (`normalize_spec`, and `normalize_spec_of_exponent_le`
+  under the exponent condition).
 -/
 
 namespace NumLean
@@ -79,6 +80,22 @@ theorem normalize_spec {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi) (hlo : RO
     (hord : |NumLean.toReal x.lo| ≤ |NumLean.toReal x.hi|) (hover : |x.toReal| ≤ maxFinite F) :
     (normalize x).IsNormalized ∧ (normalize x).toReal = x.toReal := by
   obtain ⟨hs, ht, hv, -⟩ := fastTwoSum_spec hhi hlo hord hover
+  refine ⟨⟨hs, ht, ?_⟩, hv⟩
+  have hn := isNearestFloat_add hs
+  have hv' : (normalize x).toReal = x.toReal := hv
+  show Rounding.IsNearestFloat _ _ (normalize x).toReal (toReal (x.hi + x.lo))
+  rw [hv']
+  exact hn
+
+/-- `normalize_spec` under the exponent condition of Fast2Sum instead of `|lo| ≤ |hi|`: `hi = 0`, or
+`2^E ≤ |hi|` and `|lo| < 2^(E+1)` for some `E` (`fastTwoSum_spec_of_exponent_le`). -/
+theorem normalize_spec_of_exponent_le {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi)
+    (hlo : ROps.IsFinite x.lo)
+    (hexp : NumLean.toReal x.hi = 0 ∨
+      ∃ E : ℤ, (2 : ℝ) ^ E ≤ |NumLean.toReal x.hi| ∧ |NumLean.toReal x.lo| < 2 ^ (E + 1))
+    (hover : |x.toReal| ≤ maxFinite F) :
+    (normalize x).IsNormalized ∧ (normalize x).toReal = x.toReal := by
+  obtain ⟨hs, ht, hv, -⟩ := fastTwoSum_spec_of_exponent_le hhi hlo hexp hover
   refine ⟨⟨hs, ht, ?_⟩, hv⟩
   have hn := isNearestFloat_add hs
   have hv' : (normalize x).toReal = x.toReal := hv

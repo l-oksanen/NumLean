@@ -25,11 +25,11 @@ pseudo-random `x`, `y` (exponents in the middle of the range, near `productBound
 `mul` (`mul_spec`), double-double times double-double: `|z - x y| ≤ 6u²/(1-4u) |x y|` and `z`
 normalized, on the same kinds of rows (`Kit.mulDD…`, `ddRows…`).
 
-`add` (`add_spec_of_not_isBinaryFloat`): `|z - (x + y)| ≤ 5u²/(1-4u) |x + y|` and `z` normalized,
-on all inputs, also those where `a + b` is a float (the theorem is the other case; the rows test the
-code): random pairs of all relative sizes and signs, high parts cancelling in the Sterbenz range
-with dominating low parts (`|c| > |sh|`), `x = -y` (exactly `0`), zero low parts, subnormal
-operands, high parts near `maxFinite / 4`, and JMP's worst case (`≈ 3 u²`).
+`add` (`add_spec`): `|z - (x + y)| ≤ 5u²/(1-4u) |x + y|` and `z` normalized, on all inputs, with
+counting guards that every sub-case of the proof is reached (`Kit.addCase`): random pairs of all
+relative sizes and signs, high parts cancelling in the Sterbenz range with dominating low parts
+(`|c| > |sh|`), `x = -y` (exactly `0`), zero low parts, subnormal operands, high parts near
+`maxFinite / 4`, JMP's worst case (`≈ 3 u²`) and a row where `sh + th = 0` (`Kit.vhZeroRow`).
 -/
 
 @[expose] public section
@@ -430,12 +430,12 @@ section Add
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- The hypotheses of `add_spec_of_not_isBinaryFloat` other than `hinex`: normalized operands and
-`2 (|a| + |b|) ≤ maxFinite F`. -/
+/-- The hypotheses of `add_spec`: normalized operands and `2 (|a| + |b|) ≤ maxFinite F`. -/
 def Kit.hypsAdd (k : Kit F) (x y : DoubleDouble F) : Bool :=
   k.normalized x && k.normalized y && 2 * (ratAbs (k.q x.hi) + ratAbs (k.q y.hi)) ≤ k.mx
 
-/-- `hinex`: `a + b` is not a float, that is, it rounds (it is finite by `hover`). -/
+/-- `a + b` is not a float, that is, it rounds (it is finite by `hover`): the case of
+`add_spec_of_not_isBinaryFloat`. -/
 def Kit.highRounds (k : Kit F) (x y : DoubleDouble F) : Bool :=
   k.q (x.hi + y.hi) != k.q x.hi + k.q y.hi
 
@@ -452,7 +452,7 @@ def Kit.errUnitsAdd (k : Kit F) (x y : DoubleDouble F) : Rat :=
   let e := ratAbs (k.val z - s)
   if s == 0 then (if e == 0 then 0 else 1000000) else e / (k.u ^ 2 * ratAbs s)
 
-/-- The conclusion of `add_spec_of_not_isBinaryFloat`: the bound is `5 / (1 - 4 u)` in units of
+/-- The conclusion of `add_spec`: the bound is `5 / (1 - 4 u)` in units of
 `u² |x + y|`. -/
 def Kit.addOk (k : Kit F) (x y : DoubleDouble F) : Bool :=
   k.hypsAdd x y && k.normalized (x.add y) && k.errUnitsAdd x y * (1 - 4 * k.u) ≤ 5
@@ -552,6 +552,28 @@ def Kit.cRow (k : Kit F) : DoubleDouble F × DoubleDouble F :=
   (⟨k.mkF false 0 0, k.mkF false (-(k.p : Int) - 1) ones⟩,
     ⟨k.mkF true (-1) ones, k.mkF false (-(k.p : Int) - 2) (ones <<< 1)⟩)
 
+/-- The sub-case of `add_spec` a row is in: `0` if `a + b` rounds (`add_spec_of_not_isBinaryFloat`),
+else (`add_spec_of_isBinaryFloat`, `sh = a + b`, `c = th`) `1` if `2 |th| ≤ |sh|`, `2` if
+`|sh| < 2 |th|` without cancellation in `sh + th`, `3` if `|sh + th| < |th|` (the result is exact),
+`4` if moreover `sh + th = 0` and `tl ≠ 0` (the final Fast2Sum has a zero high part). -/
+def Kit.addCase (k : Kit F) (x y : DoubleDouble F) : Nat :=
+  let sh := k.q (x.hi + y.hi)
+  let t := IEEEBinary.twoSum x.lo y.lo
+  let th := k.q t.1
+  if k.highRounds x y then 0
+  else if 2 * ratAbs th ≤ ratAbs sh then 1
+  else if ratAbs th ≤ ratAbs (sh + th) then 2
+  else if sh + th == 0 && k.q t.2 != 0 then 4
+  else 3
+
+/-- `|sh| < 2 |th|` and `sh + th = 0` with `tl ≠ 0`: `x = (1, -u/2)`, `y = (-(1 - u), -(u/2 - u²/2))`
+gives `sh = u`, `th = -u`, `tl = u²/2`, and the exact result `u²/2`. -/
+def Kit.vhZeroRow (k : Kit F) : DoubleDouble F × DoubleDouble F :=
+  let ones : UInt64 := 0xFFFFFFFFFFFFFFFF
+  (⟨k.mkF false 0 0, k.mkF true (-(k.p : Int) - 1) 0⟩,
+    ⟨k.mkF true (-1) ones, k.mkF true (-(k.p : Int) - 2) ones⟩)
+
+
 /-- Adversarial rows in all sign combinations of the four parts: both high parts `maxFinite / 4`
 (the limit of `hover`) or `maxFinite / 4` against `2^(emax - 2)`, with the largest low parts that
 keep the high parts, `x = -y` there, the smallest subnormal, and zeros. -/
@@ -573,7 +595,7 @@ def Kit.addEdgeRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
     (DoubleDouble.ofF 0, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, DoubleDouble.ofF (-0)),
     (xl, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, xl), (xl, ⟨-xl.hi, -xl.lo⟩),
     (DoubleDouble.ofF a, DoubleDouble.ofF (-a)), (xl, DoubleDouble.ofF (-a)),
-    k.jmpWorst, k.cRow]
+    k.jmpWorst, k.cRow, k.vhZeroRow]
 
 end Add
 
@@ -629,6 +651,22 @@ theorem); over the rows where `a + b` is a float the largest is 0.497 (`Float`) 
   2000 ≤ countRows 6000 kit32.addClose fun x y => !kit32.highRounds x y
 #guard 250 ≤ countRows 6000 kit32.addSterbenz kit32.cAboveSh
 
+-- the sub-cases of the proof of `add_spec` (`Kit.addCase`) are reached: `addSterbenz` has rows with
+-- `2 |th| ≤ |sh|` (5523 for `Float`), with `|sh| < 2 |th|` and no cancellation (387), and with
+-- `|sh + th| < |th|` (90); `addClose` has 2985 rows where `a + b` is a float and does not cancel
+#guard 100 ≤ countRows 6000 kit64.addSterbenz fun x y => kit64.addCase x y == 2
+#guard 30 ≤ countRows 6000 kit64.addSterbenz fun x y => kit64.addCase x y == 3
+#guard 2000 ≤ countRows 6000 kit64.addClose fun x y => kit64.addCase x y == 1
+#guard 100 ≤ countRows 6000 kit32.addSterbenz fun x y => kit32.addCase x y == 2
+#guard 30 ≤ countRows 6000 kit32.addSterbenz fun x y => kit32.addCase x y == 3
+#guard 2000 ≤ countRows 6000 kit32.addClose fun x y => kit32.addCase x y == 1
+
+-- `sh + th = 0` with `tl ≠ 0` (the final Fast2Sum has a zero high part): the exact result `u²/2`
+#guard let (x, y) := kit64.vhZeroRow
+  kit64.addCase x y == 4 && kit64.val (x.add y) == kit64.u ^ 2 / 2 && kit64.addOk x y
+#guard let (x, y) := kit32.vhZeroRow
+  kit32.addCase x y == 4 && kit32.val (x.add y) == kit32.u ^ 2 / 2 && kit32.addOk x y
+
 -- `x = -y` gives exactly `0`
 #guard allOk 6000 fun i => let (x, y) := kit64.addNeg i; kit64.val (x.add y) == 0
 #guard allOk 6000 fun i => let (x, y) := kit32.addNeg i; kit32.val (x.add y) == 0
@@ -647,7 +685,7 @@ theorem); over the rows where `a + b` is a float the largest is 0.497 (`Float`) 
 #guard let (x, y) := kit64.cRow; kit64.cAboveSh x y && !kit64.highRounds x y && kit64.addOk x y
 #guard let (x, y) := kit32.cRow; kit32.cAboveSh x y && !kit32.highRounds x y && kit32.addOk x y
 
-/-- The hypothesis `3 ≤ p` of `mul_spec` and `add_spec_of_not_isBinaryFloat` holds for `Float`
+/-- The hypothesis `3 ≤ p` of `mul_spec` and `add_spec` holds for `Float`
 and `Float32`. -/
 example : 3 ≤ IEEEBinary.precision Float := by
   unfold IEEEBinary.precision
@@ -656,5 +694,20 @@ example : 3 ≤ IEEEBinary.precision Float := by
 example : 3 ≤ IEEEBinary.precision Float32 := by
   unfold IEEEBinary.precision
   decide +kernel
+
+/-- `add_spec` at `Float` with the constants filled in: `u = 2⁻⁵³`, so the bound is
+`5 · 2⁻¹⁰⁶ / (1 - 2⁻⁵¹)`. -/
+example {x y : DoubleDouble Float} (hx : x.IsNormalized) (hy : y.IsNormalized)
+    (hover : 2 * (|toReal x.hi| + |toReal y.hi|) ≤ IEEEBinary.maxFinite Float) :
+    (x.add y).IsNormalized ∧ |(x.add y).toReal - (x.toReal + y.toReal)| ≤
+      5 * 2 ^ (-106 : ℤ) / (1 - 2 ^ (-51 : ℤ)) * |x.toReal + y.toReal| := by
+  have hp : 3 ≤ IEEEBinary.precision Float := by
+    unfold IEEEBinary.precision
+    decide +kernel
+  have h := DoubleDouble.add_spec hp hx hy hover
+  simp only [Float.unitRoundoff_eq_two_zpow] at h
+  have e1 : ((2 : ℝ) ^ (-53 : ℤ)) ^ 2 = 2 ^ (-106 : ℤ) := by norm_num
+  have e2 : 4 * (2 : ℝ) ^ (-53 : ℤ) = 2 ^ (-51 : ℤ) := by norm_num
+  rwa [e1, e2] at h
 
 end NumLean.Tests.DoubleDouble
