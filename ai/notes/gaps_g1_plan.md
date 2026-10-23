@@ -234,6 +234,41 @@ and `Tests/ComplexModelDiamonds.lean` as in item 1–3 of the N23 diamond rules 
 defeq at `with_reducible_and_instances rfl`, generic signatures elaborating under the recorded low
 `synthInstance.maxHeartbeats`).
 
+### Phase 2 decisions
+
+- **Bundling (s2).** `NumLean/Interfaces/ComplexModel.lean`:
+  `class ComplexModelOps (R : outParam Type) {Rs : outParam Type} [RealModelOps R Rs] (K : Type) (Ks : outParam Type) extends RCOps R K, ArrayType Ks K, HasDefaultFlatRepr K Ks, TensorType Ks, TensorRingOps Ks K, Axpy K K`
+  and `class LawfulComplexModelOps {R Rs} [RealModelOps R Rs] (K) {Ks} [ComplexModelOps R K Ks] [ToReal R] : Prop extends LawfulRCOps K, LawfulTensorRingOps Ks K`
+  (no `LawfulComplexModel` twin, no `ComplexPairOps` parent).
+  `RealModelOps R Rs` is an **instance argument, not a parent**: a second parent path to anything
+  `RealModelOps` provides would be a diamond (rule 1), and every `RealModelOps` parent concerns
+  `R`/`Rs` while the `ComplexModelOps` parents concern `K`/`Ks`. `R` is an `outParam` (as in
+  `RCOps`), so a call site that only knows `K` infers `R`, and then `Rs` from `R`; `Rs` is implicit,
+  an `outParam` as well. The parent projections keep their default priorities, like
+  `RealModelOps`. A generic `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]` function
+  can be called at `Complex64` with no annotations. (Cosmetic: `ComplexModelOps.toHasDefaultFlatRepr`
+  and the like take `R` explicitly, as Lean makes an `outParam` explicit in a projection whose
+  result does not mention it; instance search is not affected.)
+- **Shared-parent list (rule 1)**, checked with `#synth` on a context
+  `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]` (the module does not keep them):
+  1. `FieldOps R` has **one** path, `RealModelOps.toROps → ROps.toFieldOps` (`#synth` gives
+     `inst✝¹.toFieldOps`); it fills the `[FieldOps R]` argument of `RCOps R K`.
+     `ComplexModelOps` has no `FieldOps R` parent.
+  2. `RCOps`, `ArrayType`, `HasDefaultFlatRepr`, `TensorType`, `TensorRingOps`, `Axpy` concern
+     `K`/`Ks` in `ComplexModelOps` and `R`/`Rs` in `RealModelOps`. They share a path only at
+     `K = R`, `Ks = Rs`, i.e. only through a real-case instance `ComplexModelOps R R Rs`, whose
+     decision (rule 2) is the next step's. `#synth` finds `inst✝.toRCOps`, `inst✝.toArrayType`,
+     `inst✝.toHasDefaultFlatRepr R`, `inst✝.toTensorType`, `inst✝.toTensorRingOps`,
+     `inst✝.toAxpy` from `ComplexModelOps`, and the `inst✝¹.…` ones from `RealModelOps` for
+     `R`/`Rs`: no cross-over.
+  3. At a concrete `K` each parent also has its standalone instance (`Complex64`'s `ArrayType`,
+     `TensorRingOps`, …), defeq to the model instance's fields, because the model instance is built
+     from those instances.
+  4. At a generic `K`, `TensorType Ks` and `TensorRingOps Ks K` also have the global `ArrayType`
+     instances as candidates. These are not defeq to the fields, but instance search takes the
+     field (`inst✝.toTensorType`), as for `RealModelOps` today.
+  No diamond needs a change of `RealModelOps` or `RCOps`.
+
 ## Phase 3: BLAS-1 fixed cost and fused kernels
 
 - **N27, BLAS-1 fixed cost.** The loops themselves are fine: the run-time bodies are the `USize`
