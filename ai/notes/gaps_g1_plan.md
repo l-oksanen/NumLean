@@ -135,6 +135,28 @@ here.
   allocation plus an `Array` and an `Array.mapMUnsafe`) and of the stride, `Tensor.loopShape` and
   `Tensor.loopStrides` (two more arrays), `loopCount` and `loopContiguous`; all of it before the
   `memcpy`, and it does not depend on `n`.
+- Marker classes `NumLean.RealScalarOf (X : Type) (R : outParam Type) : Prop` and
+  `NumLean.ComplexScalarOf (X : Type) (C : outParam Type) : Prop` (no fields, `@[hierarchy_graph
+  algebra_ops]`, in `NumLean/Interfaces/Algebra/RCLike/Basic.lean` after `ComplexOf`; the names
+  stay). Instances: `instRealScalarOfRCOps : RealScalarOf K R` for every `[FieldOps R] [RCOps R K]`
+  (`Float`, `Float32`, `Complex64 ↦ Float`, `Complex32 ↦ Float32`, `ℝ`, `ℂ ↦ ℝ`, and the generic `R`
+  of a `[RealModelOps R Rs]`); `instComplexScalarOfRCOps : ComplexScalarOf C C` for `[RCOps R C]
+  [ComplexOf R C]` (complex scalars only); `instRealScalarOfProd`, `instComplexScalarOfProd` (both
+  components must agree on the scalar); `Tensor.instRealScalarOf`, `Tensor.instComplexScalarOf`
+  (`Data/Tensor/Algebra/ScalarOf.lean`, generic in `X`, `I`, `Ks`: they read the storage scalar `K`,
+  so `ℝ^[I]`, `ℂ^[I]`, `Float^[I]`, `Complex64^[I]`, … and nested tensors come from the same
+  instances). Binder patterns: `{R : Type} [RealScalarOf X R] [Inner R X]` and
+  `{C : Type} [ComplexScalarOf X C] [Inner C X]`. Synthesis order worked without reordering.
+  `Tests/ScalarOf.lean` checks the positive inferences (stated scalar), the negatives
+  (`#guard_msgs (drop error) in #synth`: no `ComplexScalarOf` at `Float^[3]`, `Float`, `ℝ^[3]`, `ℝ`,
+  `Float^[3] × Complex64^[2]`, `Complex64^[3] × Complex32^[3]`; no `RealScalarOf` at
+  `Float^[3] × Float32^[3]`) and the consistency `scalarsAgree`.
+- Consistency `ComplexScalarOf X C` + `RealScalarOf X R` ⟹ `ComplexOf R C` holds by construction of
+  the instance set and is tested (`scalarsAgree` at `Complex64^[3]`, `Complex32^[2, 2]`, `ℂ^[3]`,
+  the nested tensor and the complex product), not stated as a lemma or an instance: a lemma would
+  be vacuous (the classes are fieldless `Prop`s and `ComplexOf R C` is always `⟨⟩`), and an instance
+  `RealScalarOf X R → ComplexScalarOf X C → ComplexOf R C` would search `RealScalarOf ?X R` with `X`
+  unknown.
 
 ## Phase 2: Complex-scalar storage and the flat length
 
