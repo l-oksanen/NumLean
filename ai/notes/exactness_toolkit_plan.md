@@ -77,23 +77,50 @@ and `Float32` alike (C1's reason to exist).
    `toReal hi + toReal lo`. It is *not* given `ROps` or any law class in this plan (whether it
    should be a scalar of its own is a later decision); it is a toolkit type for kernels.
 
-## Names: as built so far (Phase 1)
+## Names (final, Phase 1)
 
-| Concept | Name |
-|---|---|
-| pure-ℝ grid | `NumLean.Rounding.IsBinaryFloat p emin x`, `IsNearestFloat p emin x r`, `isNearestFloat_of_lattice` (`Mathlib/Rounding/BinaryFormat.lean`) |
-| format constants | `IEEEBinary.precision F`, `emin F`, `maxFinite F` (`Format.maxExponent`, `Format.maxFinite`) |
-| value on the grid | `IEEEBinary.isBinaryFloat_toReal` |
-| `+ - *` are nearest floats | `IEEEBinary.isNearestFloat_add/_sub/_mul` |
-| exact when on the grid | `IEEEBinary.toReal_add_of_isBinaryFloat/_sub/_mul/_fma` |
-| bit pattern → float | `IEEEBinary.ofBits` (field, `unpack_ofBits`; `Float.ofBits`/`Float32.ofBits`) |
-| the constant `2^k` | `IEEEBinary.twoPow F k` (`TwoPowInRange F k`: `emin ≤ k < maxExponent + p`), `isFinite_twoPow`, `toReal_twoPow` (generalizes `two63`, `minSubnormal`) |
-| exact scaling | `IEEEBinary.scaleB x k = x * twoPow F k`, `toReal_scaleB` (hypotheses: `hover : \|toReal x * 2^k\| ≤ maxFinite F`, `hunder : 0 ≤ k ∨ toReal x = 0 ∨ minNormal F ≤ \|toReal x * 2^k\|`; `Data/Scalars/IEEE/Exact.lean`) |
-| Sterbenz | `IEEEBinary.sterbenz` (`b/2 ≤ a ≤ 2b`, both finite: `IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b`), from `IsBinaryFloat.sub_of_sterbenz`; `abs_toReal_le_maxFinite` |
-| Fast2Sum / TwoSum / TwoProd | `IEEEBinary.fastTwoSum`, `twoSum`, `twoProd` (pairs `(s, t)`), specs `fastTwoSum_spec` (`\|b\| ≤ \|a\|`, `\|a + b\| ≤ maxFinite F`), `twoSum_spec` (`2\|a\|, 2\|b\| ≤ maxFinite F`), `twoProd_spec` (`\|a b\| ≤ maxFinite F`, `a b = 0 ∨ exactProductBound F ≤ \|a b\|`): `s + t` exact, `\|t\| ≤ unitRoundoff F * \|s\|`; pure-ℝ proofs in `Mathlib/Rounding/ErrorFreeGrid.lean`; finiteness of rounded results `isFinite_add/_sub/_mul_of_abs_le`; test `Tests/IEEEErrorFree.lean` |
-| magic-number rounding | `IEEEBinary.magicConstant F` (`= 2^(p-1) + 2^(p-2) = 1.5·2^(p-1)`), `roundToIntMagic x = (x + c) - c`, `roundToIntMagic_spec`, `toReal_roundToIntMagic_of_not_tie` (see the record below) |
-| bits → exact value | `UnpackedFloat.bitsValue spec b : ℚ` (fields), `toReal_unpack`, `IEEEBinary.toReal_ofBits : toReal (ofBits b) = bitsValue (format F) b`; at binary64/binary32 `NumLean.ofBits64 : UInt64 → ℚ`, `ofBits32`, `toReal_float_ofBits : toReal (Float.ofBits b) = ofBits64 b` (`Data/Scalars/IEEE/OfBits.lean`; `ofBits64` is the local restatement of LeanSpecialFunctions' planned `ofBits64`, which does not exist in that repository yet — its plan note only says `ofBits64 : UInt64 → ℚ` for finite values, equal to `m·2^e`) |
-| FMA | `IEEEBinary.fma`, `isFinite_fma`, `fma_error_le`, `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model `UnpackedFloat.fma`; `Float.exactFma`, `Float32.exactFma` |
+Namespaces: the pure-ℝ grid is in `NumLean.Rounding` (no float type, imports only Mathlib); everything
+about a float type is in `NumLean.IEEEBinary`, generic in `[ROps F] [IEEEBinary F]` (rule 1); the
+bit-pattern reading of a raw format is in `Float.Model.UnpackedFloat`, the binary64/binary32
+restatements in `NumLean`. Files are under `NumLean/`.
+
+| Concept | Name | File |
+|---|---|---|
+| grid of binary floats (pure ℝ) | `Rounding.IsBinaryFloat p emin x`, `IsBinaryFloat.exists_eq_int_mul_of_le_abs`, `.mul_two_zpow_of_le_abs`, `.sub_of_sterbenz` | `Mathlib/Rounding/BinaryFormat.lean` |
+| nearest float (pure ℝ, any tie rule) | `Rounding.IsNearestFloat p emin x r`, `isNearestFloat_self`, `.isBinaryFloat`, `.mono` (for `x < x'`), the lattice criterion `isNearestFloat_of_lattice` | `Mathlib/Rounding/BinaryFormat.lean` |
+| pure-ℝ error-free facts | `IsNearestFloat.isBinaryFloat_add_sub`, `abs_sub_le_of_normal`, `abs_sub_add_le`, `isBinaryFloat_sub_of_abs_le`, `isBinaryFloat_sub_sub`, `_sub_sub_sub`, `_sub_sub_pos`, `isBinaryFloat_mul_sub`, `IsNearestFloat.magic_round` | `Mathlib/Rounding/ErrorFreeGrid.lean` |
+| format constants | `IEEEBinary.precision F`, `emin F`, `maxFinite F`, `minNormal F`, `exactProductBound F` (`Format.maxExponent`, `Format.maxFinite`) | `Data/Scalars/IEEE/Binary.lean`, `Basic.lean`, `Exact.lean`, `ErrorFree.lean` |
+| a float's value is on the grid | `IEEEBinary.isBinaryFloat_toReal x : IsBinaryFloat (precision F) (emin F) (toReal x)` | `Data/Scalars/IEEE/Binary.lean` |
+| `+ - *` give nearest floats | `isNearestFloat_add`, `_sub`, `_mul` (hypothesis: the result is finite) | `Data/Scalars/IEEE/Binary.lean` |
+| exact when the result is on the grid | `toReal_add_of_isBinaryFloat`, `_sub_`, `_mul_`, `_fma_` (operands finite, `\|exact\| ≤ maxFinite F`) | `Data/Scalars/IEEE/Binary.lean` |
+| no overflow | `isFinite_add_of_abs_le`, `isFinite_sub_`, `isFinite_mul_`; `abs_toReal_le_maxFinite`, `isBinaryFloat_maxFinite` | `Data/Scalars/IEEE/Exact.lean` |
+| **FMA** (rule 4: a field of `IEEEBinary`) | `IEEEBinary.fma`, law `unpack_fma` (the field); consequences `isFinite_fma`, `fma_error_le` (standard model with the underflow term), `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model function `UnpackedFloat.fma` (`mulExact`, `fma_spec`, `isFinite_fma_of_isFinite`); instances `Float.exactFma`, `Float32.exactFma`; extern `NumLean.Native.fma`/`fmaf` | `Data/Scalars/IEEE/Fma.lean`, `Binary.lean`, `Float64/Fma.lean`, `Float32/Fma.lean`, `FmaNative.lean`, `c/float_fma.c` |
+| bit pattern → float | `IEEEBinary.ofBits` (field with `unpack_ofBits`; `Float.ofBits`, `Float32.ofBits`) | `Data/Scalars/IEEE/Binary.lean` |
+| the constant `2^k` | `IEEEBinary.twoPow F k` with `TwoPowInRange F k` (`emin F ≤ k < maxExponent + p`), `isFinite_twoPow`, `toReal_twoPow : toReal (twoPow F k) = 2 ^ k` (generalizes `two63`, `minSubnormal`) | `Data/Scalars/IEEE/Binary.lean` |
+| **exact scaling** by `2^k` | `IEEEBinary.scaleB x k = x * twoPow F k`, `toReal_scaleB` (hypotheses `hover : \|toReal x * 2^k\| ≤ maxFinite F`, `hunder : 0 ≤ k ∨ toReal x = 0 ∨ minNormal F ≤ \|toReal x * 2^k\|`) | `Data/Scalars/IEEE/Exact.lean` |
+| **Sterbenz** | `IEEEBinary.sterbenz` (`b/2 ≤ a ≤ 2b`, both finite: `IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b`) | `Data/Scalars/IEEE/Exact.lean` |
+| **Fast2Sum / TwoSum / TwoProd** | `IEEEBinary.fastTwoSum`, `twoSum`, `twoProd` (pairs `(s, t)`, `@[inline]`); `fastTwoSum_spec` (`\|b\| ≤ \|a\|`, `\|a + b\| ≤ maxFinite F`), `twoSum_spec` (`2\|a\|, 2\|b\| ≤ maxFinite F`, no ordering, subnormals allowed), `twoProd_spec` (`\|a b\| ≤ maxFinite F`, `a b = 0 ∨ exactProductBound F ≤ \|a b\|`); each: `IsFinite s ∧ IsFinite t ∧ toReal s + toReal t = exact ∧ \|toReal t\| ≤ unitRoundoff F * \|toReal s\|` | `Data/Scalars/IEEE/ErrorFree.lean` |
+| **magic-number rounding** | `IEEEBinary.magicConstant F` (`= 1.5·2^(p-1)`), `roundToIntMagic x = (x + c) - c`, `roundToIntMagic_spec` (`\|toReal x\| ≤ 2^(p-2)`, ties: either neighbour), `toReal_roundToIntMagic_of_not_tie` (see the record below) | `Data/Scalars/IEEE/ErrorFree.lean` |
+| **bits → exact value** | `UnpackedFloat.bitsValue spec b : ℚ`, `UnpackedFloat.toReal_unpack`, `IEEEBinary.toReal_ofBits : toReal (ofBits b) = bitsValue (format F) b`; at binary64/binary32 `NumLean.ofBits64 : UInt64 → ℚ`, `ofBits32`, `toReal_float_ofBits : toReal (Float.ofBits b) = ofBits64 b`, `toReal_float32_ofBits` (`ofBits64` is the local restatement of LeanSpecialFunctions' planned `ofBits64`, which does not exist in that repository yet; its plan note only says `ofBits64 : UInt64 → ℚ` for finite values, equal to `m·2^e`) | `Data/Scalars/IEEE/OfBits.lean` (imported from `NumLean.lean` only: it needs `Float64.Rounding`) |
+| tests | `Tests/Fma.lean`, `Tests/IEEEExact.lean`, `Tests/IEEEErrorFree.lean`, `Tests/ExactnessAxioms.lean` (`#guard_axioms`); benches `Benchmarks/FmaBenchmark.lean` | |
+
+Checked against the conventions of Mathlib and NumLean:
+
+* Predicates are `Is…` Props (`IsBinaryFloat`, `IsNearestFloat`; Mathlib's `IsUnit`, `IsLUB` style),
+  with the format as explicit leading arguments `p emin` and the real number last, so that dot
+  notation works (`h.sub_of_sterbenz`). Theorems are `snake_case` with the conclusion first and the
+  hypothesis after `_of_` (`toReal_add_of_isBinaryFloat`, `isFinite_add_of_abs_le`), as in Mathlib;
+  definitions and the theorem named after a person are `lowerCamelCase` (`twoSum`, `scaleB` after IEEE
+  754's `scaleB`, `sterbenz` like Mathlib's `bernoulli`). Specification theorems end in
+  `_spec`, as the model's `fma_spec`, `add_spec` do.
+* Operations are generic in `[ROps F] [IEEEBinary F]` and live in `NumLean.IEEEBinary`, next to the
+  C1 laws (`unpack_add`, `toReal_of_unpack_eq_finite`); finiteness is `ROps.IsFinite` (`IsFinite x`
+  in statements), values are `toReal`, constants are named abbrevs (`precision F`, `maxFinite F`),
+  not unfolded records.
+* Dropped from the first proposal: `toReal_fma` and `toReal_mul_two_pow` (the exact statements need
+  hypotheses, so they are `toReal_fma_of_isBinaryFloat` and `toReal_scaleB`); an existence statement
+  "some `x : F` has `toReal x = y`" is not stated, `ofBits` is the field that produces floats.
+  `DoubleDouble F` with `add`, `mul`, `ofF`, `toReal` stays proposed for Phase 2.
 
 ## Phase 1 record: `#guard_axioms`
 
@@ -163,15 +190,6 @@ Finding of the benchmark, fixed in this step: `fastTwoSum`, `twoSum` and `twoPro
 `[ROps F] [IEEEBinary F]` and returned a pair; without `@[inline]` a call at `Float` was not
 specialised (dictionary calls, three allocations, boxed floats): about 65–78 ns per element, 7 times
 the inlined copy. They are `@[inline]` now and match the hand-inlined copy (ratio 1.00).
-
-## Names (proposed; the gate reviews them in Phase 1)
-
-`IEEEBinary.fma`/`toReal_fma` (or the ops-class name), `sterbenz` (`toReal (a - b) = toReal a -
-toReal b` when `b/2 ≤ a ≤ 2b`), `fastTwoSum`, `twoSum`, `twoProd` (returning a pair, with
-`toReal s + toReal t = toReal a + toReal b`), `toReal_mul_two_pow` / `scaleB` (exact scaling),
-`roundToIntMagic` (the `x + c - c` trick, with its range hypothesis), `toReal_ofBits` (bits →
-exact value), `DoubleDouble F` with `add`, `mul`, `ofF`, `toReal`. The planner may improve names;
-the gate checks them against Mathlib's and NumLean's conventions.
 
 ## Phase 1: FMA and the error-free transformations
 
