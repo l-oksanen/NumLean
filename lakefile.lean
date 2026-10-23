@@ -17,6 +17,14 @@ package «NumLean» where
   leanOptions := #[
     ⟨`backward.do.legacy, false⟩
   ]
+  -- `-mfma` lets clang compile `fma`/`fmaf` (`NumLean.Native.fma`) to an inline `vfmadd`; without it
+  -- the x86-64 baseline has no FMA3 and the code calls libm, which is correct but slower.
+  -- `-ffp-contract=off` is required together with it, so that clang never fuses an `a * b + c` of
+  -- Lean code into an FMA: that would change the rounding the proofs assume (rule 5 of the
+  -- rounding plan; `LawfulRoundingTensorRingOps`).
+  -- Binaries need an x86-64 CPU with FMA3 (Haswell or newer). Downstream packages must set the
+  -- same flags (`NumLean/Interfaces/README.md`).
+  moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git
   "https://github.com/leanprover-community/mathlib4.git" @ "v4.34.1"
