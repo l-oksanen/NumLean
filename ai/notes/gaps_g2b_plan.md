@@ -584,31 +584,61 @@ workflows in between, CPU 11 0–5%).
 
 | row | N | ns/el b1 | b2 | a1 | a2 | ns/call b1 | b2 | a1 | a2 | ref ns/el b1 | b2 | a1 | a2 | ref ns/call b1 | b2 | a1 | a2 | ratio b1 | b2 | a1 | a2 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| contiguous 1D | 8 | 22.21 | 27.31 | | | 177.71 | 218.49 | | | 1.11 | 1.42 | | | 8.87 | 11.39 | | | 20.02 | 19.18 | | |
-| contiguous 2D | 8 | 53.54 | 50.15 | | | 428.29 | 401.23 | | | 1.11 | 1.07 | | | 8.91 | 8.54 | | | 48.06 | 46.99 | | |
-| strided (src stride 2) | 8 | 29.61 | 23.68 | | | 236.87 | 189.43 | | | 1.42 | 1.13 | | | 11.40 | 9.06 | | | 20.78 | 20.92 | | |
-| contiguous 1D, dst 261 | 8 | 28.93 | 23.29 | | | 231.42 | 186.35 | | | 1.43 | 1.09 | | | 11.40 | 8.74 | | | 20.30 | 21.32 | | |
-| contiguous 2D, dst 261 | 8 | 64.22 | 54.17 | | | 513.73 | 433.39 | | | 1.34 | 1.10 | | | 10.69 | 8.80 | | | 48.07 | 49.26 | | |
-| contiguous 1D | 64 | 4.86 | 4.82 | | | 311.18 | 308.19 | | | 0.30 | 0.29 | | | 19.46 | 18.35 | | | 15.99 | 16.79 | | |
-| contiguous 2D | 64 | 10.26 | 10.01 | | | 656.47 | 640.43 | | | 0.29 | 0.29 | | | 18.78 | 18.77 | | | 34.95 | 34.11 | | |
-| strided (src stride 2) | 64 | 4.84 | 4.85 | | | 309.86 | 310.21 | | | 0.29 | 0.29 | | | 18.80 | 18.77 | | | 16.49 | 16.52 | | |
-| contiguous 1D, dst 261 | 64 | 4.92 | 4.91 | | | 315.19 | 314.25 | | | 0.30 | 0.29 | | | 19.01 | 18.77 | | | 16.58 | 16.74 | | |
-| contiguous 2D, dst 261 | 64 | 10.48 | 10.56 | | | 670.95 | 675.91 | | | 0.29 | 0.29 | | | 18.82 | 18.79 | | | 35.66 | 35.98 | | |
-| contiguous 1D | 1024 | 1.11 | 1.10 | | | 1134.22 | 1123.26 | | | 0.17 | 0.17 | | | 171.64 | 171.89 | | | 6.61 | 6.53 | | |
-| contiguous 2D | 1024 | 2.44 | 2.42 | | | 2496.81 | 2474.77 | | | 0.17 | 0.17 | | | 171.81 | 170.83 | | | 14.53 | 14.49 | | |
-| strided (src stride 2) | 1024 | 1.11 | 1.08 | | | 1133.81 | 1105.23 | | | 0.17 | 0.17 | | | 171.82 | 171.02 | | | 6.60 | 6.46 | | |
-| contiguous 1D, dst 261 | 1024 | 1.12 | 1.08 | | | 1146.35 | 1106.78 | | | 0.16 | 0.15 | | | 167.73 | 157.69 | | | 6.83 | 7.02 | | |
-| contiguous 2D, dst 261 | 1024 | 2.43 | 2.32 | | | 2492.93 | 2379.90 | | | 0.16 | 0.16 | | | 167.79 | 166.87 | | | 14.86 | 14.26 | | |
-| contiguous 1D | 65536 | 0.89 | 0.81 | | | 58611.56 | 53139.97 | | | 0.40 | 0.38 | | | 26513.49 | 24933.39 | | | 2.21 | 2.13 | | |
-| contiguous 2D | 65536 | 2.12 | 1.94 | | | 139248.38 | 127314.98 | | | 0.43 | 0.40 | | | 28170.36 | 26259.48 | | | 4.94 | 4.85 | | |
-| strided (src stride 2) | 65536 | 1.14 | 1.07 | | | 74914.11 | 70075.36 | | | 0.42 | 0.40 | | | 27238.34 | 26252.05 | | | 2.75 | 2.67 | | |
-| contiguous 1D, dst 261 | 65536 | 0.91 | 0.84 | | | 59491.23 | 54963.84 | | | 0.42 | 0.39 | | | 27275.03 | 25447.61 | | | 2.18 | 2.16 | | |
-| contiguous 2D, dst 261 | 65536 | 1.95 | 1.88 | | | 127705.92 | 123021.28 | | | 0.39 | 0.39 | | | 25476.41 | 25430.80 | | | 5.01 | 4.84 | | |
-| contiguous 1D | 1000000 | 6.48 | 6.01 | | | 6480508.75 | 6013615.25 | | | 1.80 | 1.68 | | | 1803501.25 | 1675615.75 | | | 3.59 | 3.59 | | |
-| contiguous 2D | 1000000 | 6.58 | 6.07 | | | 6576352.25 | 6068640.25 | | | 1.78 | 1.68 | | | 1777046.25 | 1676438.00 | | | 3.70 | 3.62 | | |
-| strided (src stride 2) | 1000000 | 1.71 | 1.63 | | | 1709320.00 | 1626877.75 | | | 0.99 | 0.92 | | | 993385.50 | 917312.50 | | | 1.72 | 1.77 | | |
-| contiguous 1D, dst 261 | 1000000 | 1.10 | 0.95 | | | 1101466.00 | 954311.75 | | | 0.97 | 0.97 | | | 972061.75 | 965392.50 | | | 1.13 | 0.99 | | |
-| contiguous 2D, dst 261 | 1000000 | 2.16 | 1.98 | | | 2164084.75 | 1978631.75 | | | 1.04 | 0.84 | | | 1037287.75 | 836492.00 | | | 2.09 | 2.37 | | |
+| contiguous 1D | 8 | 22.21 | 27.31 | 29.91 | 31.20 | 177.71 | 218.49 | 239.29 | 249.62 | 1.11 | 1.42 | 1.34 | 1.35 | 8.87 | 11.39 | 10.68 | 10.78 | 20.02 | 19.18 | 22.40 | 23.15 |
+| contiguous 2D | 8 | 53.54 | 50.15 | 53.77 | 55.82 | 428.29 | 401.23 | 430.16 | 446.54 | 1.11 | 1.07 | 1.08 | 1.13 | 8.91 | 8.54 | 8.63 | 9.07 | 48.06 | 46.99 | 49.83 | 49.22 |
+| strided (src stride 2) | 8 | 29.61 | 23.68 | 25.53 | 25.43 | 236.87 | 189.43 | 204.23 | 203.44 | 1.42 | 1.13 | 1.09 | 1.09 | 11.40 | 9.06 | 8.74 | 8.70 | 20.78 | 20.92 | 23.37 | 23.40 |
+| contiguous 1D, dst 261 | 8 | 28.93 | 23.29 | 24.78 | 24.94 | 231.42 | 186.35 | 198.21 | 199.49 | 1.43 | 1.09 | 1.08 | 1.08 | 11.40 | 8.74 | 8.67 | 8.62 | 20.30 | 21.32 | 22.86 | 23.15 |
+| contiguous 2D, dst 261 | 8 | 64.22 | 54.17 | 54.29 | 54.73 | 513.73 | 433.39 | 434.29 | 437.85 | 1.34 | 1.10 | 1.08 | 1.18 | 10.69 | 8.80 | 8.67 | 9.43 | 48.07 | 49.26 | 50.09 | 46.42 |
+| contiguous 1D | 64 | 4.86 | 4.82 | 4.05 | 3.19 | 311.18 | 308.19 | 259.50 | 204.43 | 0.30 | 0.29 | 0.29 | 0.25 | 19.46 | 18.35 | 18.78 | 15.68 | 15.99 | 16.79 | 13.82 | 13.04 |
+| contiguous 2D | 64 | 10.26 | 10.01 | 8.55 | 6.79 | 656.47 | 640.43 | 547.47 | 434.51 | 0.29 | 0.29 | 0.28 | 0.24 | 18.78 | 18.77 | 18.22 | 15.34 | 34.95 | 34.11 | 30.05 | 28.32 |
+| strided (src stride 2) | 64 | 4.84 | 4.85 | 5.10 | 4.18 | 309.86 | 310.21 | 326.09 | 267.31 | 0.29 | 0.29 | 0.28 | 0.24 | 18.80 | 18.77 | 17.69 | 15.33 | 16.49 | 16.52 | 18.43 | 17.43 |
+| contiguous 1D, dst 261 | 64 | 4.92 | 4.91 | 3.88 | 3.23 | 315.19 | 314.25 | 248.54 | 206.47 | 0.30 | 0.29 | 0.28 | 0.24 | 19.01 | 18.77 | 18.15 | 15.38 | 16.58 | 16.74 | 13.69 | 13.42 |
+| contiguous 2D, dst 261 | 64 | 10.48 | 10.56 | 8.51 | 8.53 | 670.95 | 675.91 | 544.50 | 546.22 | 0.29 | 0.29 | 0.29 | 0.32 | 18.82 | 18.79 | 18.78 | 20.24 | 35.66 | 35.98 | 28.99 | 26.99 |
+| contiguous 1D | 1024 | 1.11 | 1.10 | 0.37 | 0.39 | 1134.22 | 1123.26 | 378.87 | 396.42 | 0.17 | 0.17 | 0.17 | 0.19 | 171.64 | 171.89 | 171.72 | 195.83 | 6.61 | 6.53 | 2.21 | 2.02 |
+| contiguous 2D | 1024 | 2.44 | 2.42 | 0.67 | 0.68 | 2496.81 | 2474.77 | 684.68 | 700.48 | 0.17 | 0.17 | 0.17 | 0.19 | 171.81 | 170.83 | 171.78 | 195.93 | 14.53 | 14.49 | 3.99 | 3.58 |
+| strided (src stride 2) | 1024 | 1.11 | 1.08 | 1.13 | 1.11 | 1133.81 | 1105.23 | 1155.53 | 1141.35 | 0.17 | 0.17 | 0.17 | 0.18 | 171.82 | 171.02 | 171.54 | 183.73 | 6.60 | 6.46 | 6.74 | 6.21 |
+| contiguous 1D, dst 261 | 1024 | 1.12 | 1.08 | 0.36 | 0.38 | 1146.35 | 1106.78 | 370.46 | 387.28 | 0.16 | 0.15 | 0.16 | 0.18 | 167.73 | 157.69 | 167.80 | 188.94 | 6.83 | 7.02 | 2.21 | 2.05 |
+| contiguous 2D, dst 261 | 1024 | 2.43 | 2.32 | 0.65 | 0.66 | 2492.93 | 2379.90 | 669.14 | 678.92 | 0.16 | 0.16 | 0.16 | 0.18 | 167.79 | 166.87 | 160.17 | 189.19 | 14.86 | 14.26 | 4.18 | 3.59 |
+| contiguous 1D | 65536 | 0.89 | 0.81 | 0.38 | 0.41 | 58611.56 | 53139.97 | 24885.70 | 26755.48 | 0.40 | 0.38 | 0.38 | 0.40 | 26513.49 | 24933.39 | 24712.64 | 26505.80 | 2.21 | 2.13 | 1.01 | 1.01 |
+| contiguous 2D | 65536 | 2.12 | 1.94 | 0.38 | 0.41 | 139248.38 | 127314.98 | 25179.93 | 26987.51 | 0.43 | 0.40 | 0.38 | 0.40 | 28170.36 | 26259.48 | 24690.72 | 26503.39 | 4.94 | 4.85 | 1.02 | 1.02 |
+| strided (src stride 2) | 65536 | 1.14 | 1.07 | 1.07 | 1.10 | 74914.11 | 70075.36 | 70043.49 | 71781.72 | 0.42 | 0.40 | 0.40 | 0.40 | 27238.34 | 26252.05 | 26336.23 | 26475.82 | 2.75 | 2.67 | 2.66 | 2.71 |
+| contiguous 1D, dst 261 | 65536 | 0.91 | 0.84 | 0.45 | 0.44 | 59491.23 | 54963.84 | 29528.74 | 29162.61 | 0.42 | 0.39 | 0.39 | 0.39 | 27275.03 | 25447.61 | 25469.54 | 25545.00 | 2.18 | 2.16 | 1.16 | 1.14 |
+| contiguous 2D, dst 261 | 65536 | 1.95 | 1.88 | 0.38 | 0.40 | 127705.92 | 123021.28 | 24681.84 | 26139.00 | 0.39 | 0.39 | 0.38 | 0.39 | 25476.41 | 25430.80 | 24873.43 | 25533.20 | 5.01 | 4.84 | 0.99 | 1.02 |
+| contiguous 1D | 1000000 | 6.48 | 6.01 | 1.67 | 1.68 | 6480508.75 | 6013615.25 | 1671342.25 | 1679607.00 | 1.80 | 1.68 | 1.64 | 1.68 | 1803501.25 | 1675615.75 | 1644478.50 | 1676310.50 | 3.59 | 3.59 | 1.02 | 1.00 |
+| contiguous 2D | 1000000 | 6.58 | 6.07 | 1.64 | 1.68 | 6576352.25 | 6068640.25 | 1643147.00 | 1675352.75 | 1.78 | 1.68 | 1.61 | 1.64 | 1777046.25 | 1676438.00 | 1606663.25 | 1635360.50 | 3.70 | 3.62 | 1.02 | 1.02 |
+| strided (src stride 2) | 1000000 | 1.71 | 1.63 | 1.29 | 1.37 | 1709320.00 | 1626877.75 | 1288925.25 | 1371046.50 | 0.99 | 0.92 | 0.84 | 0.87 | 993385.50 | 917312.50 | 840508.25 | 867859.50 | 1.72 | 1.77 | 1.53 | 1.58 |
+| contiguous 1D, dst 261 | 1000000 | 1.10 | 0.95 | 0.87 | 0.85 | 1101466.00 | 954311.75 | 869617.75 | 854036.25 | 0.97 | 0.97 | 0.84 | 0.88 | 972061.75 | 965392.50 | 836631.00 | 879489.75 | 1.13 | 0.99 | 1.04 | 0.97 |
+| contiguous 2D, dst 261 | 1000000 | 2.16 | 1.98 | 0.90 | 0.90 | 2164084.75 | 1978631.75 | 899385.50 | 901669.50 | 1.04 | 0.84 | 0.84 | 0.84 | 1037287.75 | 836492.00 | 840231.75 | 841515.00 | 2.09 | 2.37 | 1.07 | 1.07 |
+
+"Normalised after/before" (`ratio a / ratio b` of the same round, i.e. each row over the `ByteArray.copySlice` reference row of its own round; below 1 = closer to the memcpy floor; the last two columns are the raw ns/el a / b):
+
+| row | N | a1/b1 | a2/b2 | ns/el a1/b1 | a2/b2 |
+|---|---|---|---|---|---|
+| contiguous 1D | 8 | 1.12 | 1.21 | 1.35 | 1.14 |
+| contiguous 2D | 8 | 1.04 | 1.05 | 1.00 | 1.11 |
+| strided (src stride 2) | 8 | 1.12 | 1.12 | 0.86 | 1.07 |
+| contiguous 1D, dst 261 | 8 | 1.13 | 1.09 | 0.86 | 1.07 |
+| contiguous 2D, dst 261 | 8 | 1.04 | 0.94 | 0.85 | 1.01 |
+| contiguous 1D | 64 | 0.86 | 0.78 | 0.83 | 0.66 |
+| contiguous 2D | 64 | 0.86 | 0.83 | 0.83 | 0.68 |
+| strided (src stride 2) | 64 | 1.12 | 1.06 | 1.05 | 0.86 |
+| contiguous 1D, dst 261 | 64 | 0.83 | 0.80 | 0.79 | 0.66 |
+| contiguous 2D, dst 261 | 64 | 0.81 | 0.75 | 0.81 | 0.81 |
+| contiguous 1D | 1024 | 0.33 | 0.31 | 0.33 | 0.35 |
+| contiguous 2D | 1024 | 0.27 | 0.25 | 0.27 | 0.28 |
+| strided (src stride 2) | 1024 | 1.02 | 0.96 | 1.02 | 1.03 |
+| contiguous 1D, dst 261 | 1024 | 0.32 | 0.29 | 0.32 | 0.35 |
+| contiguous 2D, dst 261 | 1024 | 0.28 | 0.25 | 0.27 | 0.28 |
+| contiguous 1D | 65536 | 0.46 | 0.47 | 0.43 | 0.51 |
+| contiguous 2D | 65536 | 0.21 | 0.21 | 0.18 | 0.21 |
+| strided (src stride 2) | 65536 | 0.97 | 1.01 | 0.94 | 1.03 |
+| contiguous 1D, dst 261 | 65536 | 0.53 | 0.53 | 0.49 | 0.52 |
+| contiguous 2D, dst 261 | 65536 | 0.20 | 0.21 | 0.19 | 0.21 |
+| contiguous 1D | 1000000 | 0.28 | 0.28 | 0.26 | 0.28 |
+| contiguous 2D | 1000000 | 0.28 | 0.28 | 0.25 | 0.28 |
+| strided (src stride 2) | 1000000 | 0.89 | 0.89 | 0.75 | 0.84 |
+| contiguous 1D, dst 261 | 1000000 | 0.92 | 0.98 | 0.79 | 0.89 |
+| contiguous 2D, dst 261 | 1000000 | 0.51 | 0.45 | 0.42 | 0.45 |
 
 Reading the "before" columns (the two rounds agree within 14% per cell, within 25% at `N = 8` where
 the clock moved; the reference moved by the same amount, so the ratios agree better):
@@ -637,7 +667,7 @@ the clock moved; the reference moved by the same amount, so the ratios agree bet
   the working set is in the caches and they agree with the 261 rows). After the `memcpy` path,
   compare the `dst 261` rows and the 3 → 5 rows separately.
 
-C of the current loops (`.lake/build/ir/Benchmarks/CopySliceBenchmark.c` of the build above; the
+C of the loops *before* the `memcpy` path (`.lake/build/ir/Benchmarks/CopySliceBenchmark.c` of the build above; the
 lines are quoted verbatim, `...` marks omitted lines of the same function). All five `copySlice`
 rows run one specialised `copySliceRec` (the rank-1 case and the per-row recursion of the rank-2
 case) whose last axis is the `copyStrided` element loop, one inline 8-byte read of the source and
@@ -690,6 +720,80 @@ v___x_1378_ = lp_NumLean_NumLean_ArrayType_copySliceRec___at___00Benchmarks_Copy
 (The repetition loop of `timePair` is inlined into these specialised loops, so `stepA` costs no
 `lean_apply`.)
 
+#### After (s6, s7, s8)
+
+`lake build copySliceBenchmark` on the code after s6–s8 (inline `Bytes.copyRange`, `ArrayType.copyRange`,
+the contiguous branch of `copySliceImpl`), the bench source unchanged. Binary md5 `fb74b50a…`
+(unchanged after both rounds), `.lake/build/ir/Benchmarks/CopySliceBenchmark.c` md5 `0db0fc34…`. Same
+command (no arguments: 16 trials, `rows = 1 8 128 8192 125000`), same gate (load1 < 6, CPUs 10 and 11
+both ≤ 5% busy over 3 s), `/usr/bin/time`: after 1: load1 3.08, CPU 10 5%, CPU 11 0%, wall 18.07 s,
+user 18.04 s; after 2: load1 3.09, CPU 10 4%, CPU 11 0%, wall 17.85 s, user 17.81 s (wall = user in
+both; the gate opened at the first probe both times). The checksums are identical in both after rounds and equal across the contiguous rows of each N (the strided row has its own, as before). The table above has the four columns of each group, b = before, a =
+after; the normalised after/before ratios follow it.
+
+Reading the "after" columns:
+
+* **Contiguous rows are at the `ByteArray.copySlice` reference where the copy dominates.** At
+  `N = 65536` the 1D and 2D rows are 1.00–1.02 × the reference (0.38–0.41 ns/el against 0.38–0.40; before
+  2.1–2.2 and 4.9–5.0), at `N = 10⁶` 1.00–1.02 × (1.64–1.68 ns/el; before 3.6, with the 3 → 5 offsets in
+  the 4K-aliasing state), and the `dst 261` rows 0.97–1.07 (the 1D `dst 261` row at 65536 is 1.14–1.16: 29 µs
+  against 25 µs, a repeatable alignment effect of that row, not a loop). `contiguous 2D` now costs the same as
+  1D: it is one `memcpy`, not one `copySliceRec` call per 8-element row (before 4.9 × the reference at
+  65536). Normalised after/before: 0.2–0.5 at 65536, 0.28 at 10⁶ for the 3 → 5 rows.
+* **The 4K aliasing of the 3 → 5 rows at `N = 10⁶` is now in the reference too.** In these rounds the
+  reference `ByteArray.copySlice` at 24 → 40 ran at 1.64–1.68 ns/el (before 1.7–1.8 in the aliasing state and 0.84–1.04 at
+  24 → 2088); the `memcpy` row follows it (1.67 ns/el), so the rows are at the floor of their offsets; the
+  `dst 261` rows are at 0.85–0.90 against the reference's 0.84–0.88. The before/after ratio of the 3 → 5 rows (0.28) therefore
+  mostly measures that the element loop was slower than `memcpy` in the aliasing state (6.0–6.5 ns/el);
+  compare the `dst 261` rows (0.92–0.98 for 1D, 0.45–0.51 for 2D).
+* **Small and medium `N` are far from the reference, for a fixed cost that `memcpy` does not
+  change.** `contiguous 1D` is 22–23 × the reference at `N = 8` (239–250 ns per call against 11), 13–14 ×
+  at 64 (205–260 ns against 16–19) and 2.0–2.2 × at 1024 (370–400 ns against 170–195). Per call
+  the fixed part is 200–250 ns, the same as before (170–250 ns); the element loop (0.8–0.9 ns/el)
+  is gone (`contiguous 1D` at 1024: 1134 → 379 ns), the layout work is not. It is
+  in the C of the call site: `HTuple.toVector` ×3, `loopShape`, `loopStrides` ×2 build the `USize` shape and stride
+  vectors, then `loopCount` and two `loopContiguous` calls (each allocates nothing but walks the vectors) run before the one
+  `memcpy` (quoted below). `contiguous 2D` costs 430–446 ns at `N = 8` (one more axis in every
+  vector). Removing that cost is outside this step (no code change here) and the note's gap for
+  small copies; the exit criterion asks for the contiguous large-copy path to be one `memcpy`.
+* **The strided row (stride 2) did not get slower in the element loop.** Normalised after/before: 0.96–1.03 at 1024 and
+  65536 (1.07–1.11 ns/el before and after, reference unchanged) and 0.89 at `N = 10⁶` (1.29–1.37 ns/el
+  against 1.63–1.71 before: that is the reference of its own round moving as well, 0.84–0.87 against
+  0.92–0.99). At `N = 8` and 64 the ratio is 1.06–1.12 × the before ratio (ns/call 204 / 203 at `N = 8` against
+  237 / 189 before, 326 / 267 at 64 against 310 / 310), inside the ±12% round-to-round spread of those fixed-cost rows, and a few ns
+  of it can be the extra `loopCount` and one `loopContiguous` call (the source strides fail the test, the destination
+  is not examined) that the strided path now runs before the unchanged loop. It still runs `copyStrided`.
+
+C of the code after the change (`.lake/build/ir/Benchmarks/CopySliceBenchmark.c` of the build above;
+lines quoted verbatim, checked against the file by a script). The contiguous branch of the specialised
+`copySliceRec`/`copySliceImpl` call site: the count test, the two `loopContiguous` tests, the three
+byte-offset multiplications (scalar `lean_nat_mul`, inlined by `lean.h`) and the one inline
+`memcpy` of `Bytes.copyRange` (with `lean_copy_byte_array` only if the destination is shared); there is no loop:
+
+```c
+v_count_1012_ = lp_NumLean_NumLean_Tensor_loopCount___redArg(v_shape_995_);
+v___x_1014_ = lean_usize_dec_eq(v_count_1012_, v___x_993_);
+v___x_1015_ = lp_NumLean_NumLean_Tensor_loopContiguous(v___y_1011_, v_shape_995_, v_srcStrides_1000_);
+v___x_1016_ = lp_NumLean_NumLean_Tensor_loopContiguous(v___y_1011_, v_shape_995_, v_dstStrides_1005_);
+v___x_1020_ = lean_nat_mul(v___x_1017_, v___x_979_);
+v___x_1021_ = lean_nat_mul(v___x_1018_, v___x_979_);
+v___x_1022_ = lean_nat_mul(v___x_1019_, v___x_979_);
+v___x_1023_ = ({ lean_object* b_ = (v_b_968_); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(v___x_1021_), lean_sarray_cptr(v_src_966_) + lean_unbox(v___x_1020_), lean_unbox(v___x_1022_)); b_; });
+```
+
+The strided path is the unchanged specialised `copyStrided` element loop (one inline 8-byte read and one inline
+8-byte exclusive-or-copy write per element), called from `copySliceRec` for the last axis:
+
+```c
+v_res_778_ = lp_NumLean_NumLean_ArrayType_copyStrided___at___00NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2_spec__3(v_src_766_, v_srcIdx_boxed_773_, v_srcStride_boxed_774_, v_dst_769_, v_dstIdx_boxed_775_, v_dstStride_boxed_776_, v_count_boxed_777_);
+LEAN_EXPORT lean_object* lp_NumLean_NumLean_ArrayType_copyStrided___at___00NumLean_ArrayType_copySliceRec___at___00Benchmarks_CopySliceBenchmark_runRows_spec__2_spec__3(lean_object* v_src_747_, size_t v_srcIdx_748_, size_t v_srcStride_749_, lean_object* v_dst_750_, size_t v_dstIdx_751_, size_t v_dstStride_752_, size_t v_count_753_){
+v___x_755_ = lean_usize_dec_eq(v_count_753_, v___x_754_);
+v___x_759_ = ({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(v_src_747_) + (v___x_758_), 8); v_; });
+v___x_761_ = ({ lean_object* b_ = (v_dst_750_); size_t o_ = (v___x_760_); double v_ = (v___x_759_); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; });
+goto _start;
+```
+
+The other `__builtin_memcpy`s of the file (13 in all) are the inline 8-byte ones of `copyStrided`/`uset` and the `Bytes.copyRange` blocks of the contiguous branches of the specialised call sites.
 
 ### Removed names
 
