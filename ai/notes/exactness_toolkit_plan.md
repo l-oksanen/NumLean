@@ -159,32 +159,41 @@ negative test), with one guard per main theorem of Phase 1: the pure-ℝ grid (`
 runs it pinned to an odd P-core thread and gated on idle, 4 rounds with alternating `order`). Packed
 storage only: `Float` in a `FloatArray`, `Float32` in a `ByteArray` (`Bytes.readFloat32`/`writeFloat32`,
 an inline `memcpy`); no boxing. Each row times a baseline and a candidate alternately, run by run
-(`timePair`). `n = 10⁶`, 20 runs per round, i7-1280P pinned to CPU 11, load 2–4 (round 1 ungated:
-CPU 10 was 41 % busy). ns per element (minimum over 4 rounds × 20 runs), including the loop, the
-loads and the stores of the output; the "ratio" is candidate / baseline, identical in all four rounds
-to ±0.03:
+(`timePair`). `n = 10⁶`, 20 runs per round, i7-1280P pinned to CPU 11. Measured after the review of PR #9
+(compiled with `-mfma -ffp-contract=off`, `fma` bound directly with `@[extern "fma"]`, inline
+`vfmadd`, checked by `Benchmarks/fmaCodeCheck.py`). Conditions: round 0 ungated (the 10 minute gate
+limit passed with load 3.97 and CPU 10 and 11 at 13 %); rounds 1–3 passed the gate (load 3.41, 2.36,
+2.22; CPU 10 at 2 %, 3 %, 2 %; CPU 11 0 %). Wall times 10.96, 11.03, 9.43, 9.80 s (user ≈ wall, no
+suspend). ns per element (minimum over 4 rounds × 20 runs), including the loop, the loads and the
+stores of the output. The P-core clock moved between rounds (the baseline minima of one row differ by
+up to 25 % between rounds), so the "ratio" is candidate / baseline of the same round: median over the
+four rounds, range in brackets:
 
 | row | baseline | candidate | ratio |
 |---|---|---|---|
-| `fma` map, `Float` (independent iterations) | `a*b+c` 4.96 | `fma` 6.10 | 1.22 |
-| `fma` map, `Float32` | 14.37 | 15.01 | 1.05 |
-| `fma` chain, `Float` (dependent, a dot product) | `a*b+acc` 3.10 | `fma` 4.08 | 1.30 |
-| `fma` chain, `Float32` | 11.11 | 11.82 | 1.06 |
-| `twoSum`, `Float` | `a+b` 4.82 | 8.96 | 1.87 |
-| `twoSum`, `Float32` | 15.74 | 24.04 | 1.53 |
-| `fastTwoSum`, `Float` | `a+b` 4.81 | 8.31 | 1.75 |
-| `fastTwoSum`, `Float32` | 15.00 | 22.78 | 1.53 |
-| `twoProd`, `Float` | `a*b` 4.79 | 9.70 | 2.03 |
-| `twoProd`, `Float32` | 15.77 | 29.84 | 1.95 |
-| library `twoSum` / `fastTwoSum` / `twoProd` against a hand-inlined copy, `Float` | 8.90 / 7.82 / 9.31 | 8.93 / 7.86 / 9.49 | 1.00 / 1.00 / 1.02 |
+| `fma` map, `Float` (independent iterations) | `a*b+c` 5.21 | `fma` 5.17 | 0.99 (0.99–1.03) |
+| `fma` map, `Float32` | 18.51 | 18.18 | 0.99 (0.98–1.00) |
+| `fma` chain, `Float` (dependent, a dot product) | `a*b+acc` 2.52 | `fma` 2.40 | 0.96 (0.93–0.98) |
+| `fma` chain, `Float32` | 7.71 | 7.48 | 0.98 (0.97–0.99) |
+| `twoSum`, `Float` | `a+b` 4.01 | 7.03 | 1.74 (1.72–1.76) |
+| `twoSum`, `Float32` | 14.19 | 21.92 | 1.48 (1.46–1.56) |
+| `fastTwoSum`, `Float` | `a+b` 4.53 | 8.00 | 1.75 (1.74–1.77) |
+| `fastTwoSum`, `Float32` | 13.85 | 20.41 | 1.50 (1.47–1.52) |
+| `twoProd`, `Float` | `a*b` 4.82 | 8.29 | 1.75 (1.70–1.76) |
+| `twoProd`, `Float32` | 11.22 | 15.89 | 1.43 (1.40–1.47) |
+| library `twoSum` / `fastTwoSum` / `twoProd` against a hand-inlined copy, `Float` | 6.27 / 6.69 / 7.85 | 6.81 / 6.91 / 7.78 | 1.03 / 1.00 / 1.00 (1.00–1.09 / 0.97–1.03 / 0.99–1.01) |
 
-Reading: the compiled `fma` costs about 1.1 ns (`Float`) and 0.7 ns (`Float32`) more per element than
-`a*b+c`, the price of the call into `libNumLeanNative` (`numlean_float_fma`; glibc selects the
-hardware instruction at load time); the `Float32` rows are dominated by the `Nat`-offset `ByteArray`
-access of the driver (about 15 ns per element before any arithmetic). TwoSum, Fast2Sum and TwoProd
-cost about 4.1, 3.5 and 4.9 ns per element more than one plain `+` / `*` (six, three and two
-operations plus the second store; the `fma` call dominates TwoProd). Marginal costs of the error-free
-building blocks are therefore of the order of one `fma` call (about 1 ns) per fused step.
+Reading: the compiled `fma` is an inline `vfmadd` and costs the same as `a*b+c` in a throughput loop
+(ratio 0.99; difference −0.04 ns `Float`, −0.2 ns `Float32`, median over the rounds) and slightly less in a
+dependent chain (ratio 0.96 `Float`, 0.98 `Float32`: one fused operation has a shorter latency than a
+multiplication followed by an addition). The `Float32` rows are dominated by the `Nat`-offset
+`ByteArray` access of the driver (about 15 ns per element before any arithmetic). TwoSum, Fast2Sum
+and TwoProd cost about 3.5, 3.8 and 3.7 ns per element more than one plain `+` / `*` (six, three and
+two operations plus the second store; difference of the same round, median over the rounds, ranges
+3.0–3.7, 3.5–4.0, 3.4–3.9); `twoProd` is no longer dominated by a call. For comparison, with the
+wrapper call into `libNumLeanNative` (`numlean_float_fma`, which called libm) the ratios were 1.22
+(map) and 1.30 (chain), the `fma` cost about 1.1 ns (`Float`) and 0.7 ns (`Float32`) more than
+`a*b+c`, and `twoProd` 4.9 ns more than one `*` (ratio 2.03).
 
 Finding of the benchmark, fixed in this step: `fastTwoSum`, `twoSum` and `twoProd` are generic in
 `[ROps F] [IEEEBinary F]` and returned a pair; without `@[inline]` a call at `Float` was not
@@ -265,47 +274,56 @@ no overflow, no subnormals. Each row times a baseline and a candidate alternatel
 
 Machine and conditions: i7-1280P (hybrid), `taskset -c 11` (an odd P-core thread). Each round waits
 until both threads of the core (CPU 10, 11) are idle (at most 3 % over 3 s) and the 1-minute load is
-below 6. Round 0 started ungated by the 10 minute limit (load 5.41, CPU 10 at 5 %: just above the
-3 % threshold); rounds 1–3 passed the gate (load 5.29, 3.40, 2.23; CPU 10 at 2 %, 3 %, 1 %; CPU 11
-0 %). Wall times 34.9, 25.6, 26.9, 27.7 s (user ≈ wall, no suspend). The per-round ratios below
-agree within 1–5 % across the four rounds, round 0 included.
+below 6. Measured after the review of PR #9 (`fma` is an inline `vfmadd`, see the Phase 1 record).
+All four rounds passed the gate (load 3.23, 3.10, 3.77, 2.97; CPU 10 at 2 %, 3 %, 1 %, 2 %; CPU 11
+0 %). Wall times 33.5, 33.3, 32.5, 40.1 s (user 33.2, 33.2, 32.5, 35.3 s: in round 3 about 5 s of the
+wall time were not CPU time of the process; its ratios lie inside the ranges of the other rounds).
 
 ns per element (minimum over the 4 × 20 runs; each includes the loop, the loads of the operands and
-the stores of the results). "Plain" is one `+` / `*` of the high parts, stored once.
+the stores of the results). "Plain" is one `+` / `*` of the high parts, stored once. The P-core clock
+moved between rounds (the baseline minima of one row differ by up to 25 %), so the ratio is
+candidate / baseline of the same round: median over the four rounds, range in brackets.
 
 | row | baseline | candidate | candidate / baseline (range over rounds) |
 |---|---|---|---|
-| `add` against plain `+` | 3.18 | 7.66 | 2.41 (2.41–2.53) |
-| `mulF` against plain `*` | 3.32 | 8.60 | 2.59 (2.58–2.65) |
-| `mul` against plain `*` | 3.15 | 10.38 | 3.29 (3.28–3.30) |
-| `add`, hand-inlined copy against library | 8.05 | 8.15 | 1.01 (0.99–1.01) |
-| `mulF`, hand-inlined copy against library | 8.50 | 8.49 | 1.00 (1.00–1.00) |
-| `mul`, hand-inlined copy against library | 10.17 | 10.22 | 1.00 (1.00–1.00) |
-| `add` chain (latency): `acc + x` against `acc.add x` | 2.11 | 10.83 | 5.13 (5.09–5.20) |
-| `mulF` chain: `acc * c` against `acc.mulF c` | 2.01 | 8.22 | 4.10 (4.02–4.10) |
-| `mul` chain: `acc * c` against `acc.mul c` | 2.02 | 11.99 | 5.93 (5.93–5.98) |
-| chains, hand-inlined copy against library (`add` / `mulF` / `mul`) | 11.06 / 8.38 / 11.97 | 10.97 / 8.22 / 12.08 | 0.99 / 0.98 / 1.01 |
+| `add` against plain `+` | 3.90 | 8.82 | 2.26 (2.25–2.29) |
+| `mulF` against plain `*` | 3.91 | 7.17 | 1.81 (1.76–1.84) |
+| `mul` against plain `*` | 4.15 | 8.29 | 2.01 (1.99–2.13) |
+| `add`, hand-inlined copy against library | 8.51 | 8.25 | 1.00 (0.97–1.00) |
+| `mulF`, hand-inlined copy against library | 6.80 | 6.65 | 1.00 (0.98–1.00) |
+| `mul`, hand-inlined copy against library | 7.27 | 7.58 | 1.00 (0.99–1.04) |
+| `add` chain (latency): `acc + x` against `acc.add x` | 2.25 | 11.84 | 5.22 (5.20–5.27) |
+| `mulF` chain: `acc * c` against `acc.mulF c` | 2.29 | 8.58 | 3.88 (3.75–3.91) |
+| `mul` chain: `acc * c` against `acc.mul c` | 2.21 | 12.11 | 5.27 (5.23–5.47) |
+| chains, hand-inlined copy against library (`add` / `mulF` / `mul`) | 11.66 / 10.79 / 14.42 | 11.58 / 10.74 / 14.55 | 1.00 / 1.01 / 1.01 (0.99–1.06 / 0.99–1.08 / 1.00–1.01) |
 
-Reading: against one plain operation (which already costs about 3 ns for the loads, the loop and
-the store), `add` costs about 4.5 ns more (20 float operations, no `fma`), `mulF` 5.3 ns (one
-multiplication, two `fma` calls, Fast2Sum) and `mul` 7.2 ns (two multiplications, three `fma`
-calls, two additions, Fast2Sum), that is 2.4, 2.6 and 3.3 times the plain operation in a throughput
-loop. The `fma` is the call into `libNumLeanNative` of Phase 1 (about 1 ns each). In a dependent
-chain the same operations cost 10.8, 8.2 and 12.0 ns, the latency of 20 or more dependent floating
-point operations. The generic `@[inline]` operations match the hand-inlined copies (ratios 0.97 to
-1.05, noise): no inlining fix was needed in this phase.
+Reading: against one plain operation (which already costs about 4 ns for the loads, the loop and the
+store), `add` costs about 5.5 ns more (20 float operations, no `fma`), `mulF` 3.4 ns (one
+multiplication, two `vfmadd`, Fast2Sum) and `mul` 4.4 ns (two multiplications, three `vfmadd`, two
+additions, Fast2Sum), that is 2.3, 1.8 and 2.0 times the plain operation in a throughput loop
+(difference of the same round, median over the rounds). The `fma` is an inline `vfmadd` and costs
+no more than an `a*b+c`, so `mulF` and `mul` are now cheaper than `add`, which has more operations.
+In a dependent chain the same operations cost 11.8, 8.6 and 12.1 ns per element, the latency of 20 or more dependent floating point operations. The generic `@[inline]`
+operations match the hand-inlined copies (ratios 0.97 to 1.08, noise): no inlining fix was needed in
+this phase. For comparison, with the `fma` as a call into `libNumLeanNative` (about 1 ns each) the
+throughput ratios were 2.41 (`add`), 2.59 (`mulF`), 3.29 (`mul`) and the chains 5.13, 4.10, 5.93.
 
 C check (`python3 -I Benchmarks/doubleDoubleLoopCheck.py` on
 `.lake/build/ir/Benchmarks/DoubleDoubleBenchmark.c`, exit code 1 if a loop body is not clean).
 All ten specialised element loops (`map2to1`, `map3to2`, `map4to2`, `chain1`, `chain2` at `Float`)
 compile to a single C loop (`goto _start`) whose body contains only `lean_float_array_get`/`set`
-(in place), `lean_float_*` operations, `numlean_float_fma` calls (2 per element in `mulF`, 3 in
-`mul`, 0 in `add`) and the `Nat` increment of the index: no `lean_alloc_ctor`, `lean_box_float`,
+(in place), `lean_float_*` operations, `fma` calls (C `fma`, compiled to `vfmadd`; 2 per element in
+`mulF`, 3 in `mul`, 0 in `add`) and the `Nat` increment of the index: no `lean_alloc_ctor`, `lean_box_float`,
 `lean_unbox_float`, `lean_apply_*`, closure or `lean_inc` per element. `lean_alloc_ctor` (and, for
 the chains, two `lean_box_float`) occur only in the exit branch, once per call, for the final pair.
 Lean's compiler shares the specialisation of the library and of the hand-inlined copy (one
 `runAll___lam__N` and one `spec__K` serve both sides of each such row), so those two sides are the
-same machine code, and their ratios measure only the noise of the harness (0.97–1.05).
+same machine code, and their ratios measure only the noise of the harness (0.97–1.08).
+
+Machine-code check (`python3 -I Benchmarks/fmaCodeCheck.py`, which disassembles the object Lake built
+from that C file): the specialised loops with `fma` calls in C (`mulF`: 2, `mul`: 3) contain the same
+number of `vfmadd` instructions and no call to `fma`; the loops without (`add`, the plain baselines)
+contain no fused instruction. The check passes for this benchmark and for `fmaBenchmark`.
 
 ## Phase 2 record: error constants [done]
 
@@ -391,18 +409,21 @@ from a table and a polynomial). It plans and implements nothing. Names are in "N
 Phase 1)" and "Names (final, Phase 2)"; the README section "Exactness toolkit" says how to use them.
 
 **Available.**
-- `IEEEBinary.fma` (`Float.exactFma`, `Float32.exactFma`): one rounding, about 1 ns per call
-  ("Phase 1 record: benchmarks").
+- `IEEEBinary.fma` (`Float.exactFma`, `Float32.exactFma`): one rounding, an inline `vfmadd`
+  that costs the same as `a*b+c` (ratio 0.99 in a throughput loop, 0.96 in a dependent chain;
+  "Phase 1 record: benchmarks"). This needs `-mfma -ffp-contract=off` in every package that compiles
+  the calling code (`NumLean/Interfaces/README.md`, 'Using NumLean from another Lake project');
+  without `-mfma` it is a call to libm `fma`, correct but slower.
 - `sterbenz`, `fastTwoSum`, `twoSum`, `twoProd` with their `_spec` theorems (`IEEE/Exact.lean`,
-  `IEEE/ErrorFree.lean`); at `Float` they cost about 3.5, 4.1 and 4.9 ns per element more than one
-  plain `+` / `*`.
+  `IEEE/ErrorFree.lean`); at `Float` `fastTwoSum`, `twoSum` and `twoProd` cost about 3.8, 3.5 and 3.7 ns per
+  element more than one plain `+` / `*` (inline `vfmadd`).
 - Exact scaling `scaleB x k = x * twoPow F k` (`toReal_scaleB`, `Exact.lean`).
 - `roundToIntMagic`: nearest integer for `|x| ≤ 2^(p-2)`, ties to even; it is not `ROps.round`
   ("Phase 1 record: magic-number rounding to an integer").
 - The bits bridge `toReal_float_ofBits : toReal (Float.ofBits b) = ofBits64 b` (and the `Float32`
   one), which closes step 2's trust gap for coefficients given by their bits (`IEEE/OfBits.lean`).
-- `DoubleDouble` `add`, `mulF`, `mul` with proved bounds, at about 7.7, 8.6 and 10.4 ns per element
-  in throughput ("Phase 2 record: benchmarks").
+- `DoubleDouble` `add`, `mulF`, `mul` with proved bounds, at about 8.8, 7.2 and 8.3 ns per element
+  in throughput (2.3, 1.8 and 2.0 times a plain operation; inline `vfmadd`) ("Phase 2 record: benchmarks").
 - A worked reduction `x - k·L` with TwoProduct, exact and checked at `Float`: `Tests/CodyWaite.lean`
   (shown in the README section).
 
@@ -497,4 +518,21 @@ Owner review of PR #9 (2026-10-23).
   `README.md` is outside this program's files; the owner may add a pointer to that section.
 - **Check.** `Benchmarks/fmaCodeCheck.py` verifies `vfmadd` and no call to `fma`/`fmaf` in the
   specialised loops of the benchmark objects.
-- **Re-measured numbers.** To be filled in (r5).
+- **Re-measured numbers (r5).** Rebuilt with the flags; `python3 -I Benchmarks/fmaCodeCheck.py`
+  (exit 0: 55 loop functions of `FmaBenchmark` and 11 of `DoubleDoubleBenchmark`, `vfmadd` in every
+  loop whose C calls `fma`, no call to `fma`/`fmaf`, no fused instruction in the other loops) and
+  `python3 -I Benchmarks/doubleDoubleLoopCheck.py` (exit 0: clean loop bodies, `fma` calls 2 in
+  `mulF`, 3 in `mul`, 0 in `add`) passed before the runs. `Benchmarks/fmaBenchmark.sh OUT 4 1000000
+  20 11` and `Benchmarks/doubleDoubleBenchmark.sh OUT 4 1000000 20 11`, pinned to CPU 11, 4 rounds with
+  alternating `order`. `fmaBenchmark`: round 0 ungated (gate limit reached with load 3.97, CPUs 10 and
+  11 at 13 %), rounds 1–3 gated (load 3.41, 2.36, 2.22), wall 10.96, 11.03, 9.43, 9.80 s.
+  `doubleDoubleBenchmark`: all rounds gated (load 3.23, 3.10, 3.77, 2.97), wall 33.5, 33.3, 32.5,
+  40.1 s (user 35.3 s in the last round). Result: the compiled `fma` costs the same as `a*b+c`
+  (map ratio 0.99, range 0.99–1.03; chain 0.96, range 0.93–0.98), against 1.22 and 1.30 with the
+  wrapper; `twoProd` is 1.75 times a plain `*` (was 2.03), 3.7 ns more per element (was 4.9);
+  `DoubleDouble.add`/`mulF`/`mul` are 2.26, 1.81 and 2.01 times a plain operation (were 2.41, 2.59,
+  3.29) and 8.8, 7.2 and 8.3 ns per element (were 7.7, 8.6, 10.4 with the wrapper; the absolute
+  numbers move with the clock of the P-core, the ratios are the reading); the dependent chains 5.22, 3.88, 5.27 times (were 5.13, 4.10, 5.93).
+  The ratios of one round vary between rounds by 0.01–0.05 (the chains of `DoubleDouble.mul` by 0.24);
+  the tables carry the ranges. The tables and readings of "Phase 1 record: benchmarks", "Phase 2
+  record: benchmarks" and "For LeanSpecialFunctions step 3" are updated.
