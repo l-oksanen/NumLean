@@ -126,6 +126,44 @@ negative test), with one guard per main theorem of Phase 1: the pure-ℝ grid (`
   rounding rule that the grid vocabulary abstracts away, so it is documented and tested, not
   proved.
 
+## Phase 1 record: benchmarks
+
+`lake exe fmaBenchmark [n] [runs] [order]` (`Benchmarks/FmaBenchmark.lean`; `Benchmarks/fmaBenchmark.sh`
+runs it pinned to an odd P-core thread and gated on idle, 4 rounds with alternating `order`). Packed
+storage only: `Float` in a `FloatArray`, `Float32` in a `ByteArray` (`Bytes.readFloat32`/`writeFloat32`,
+an inline `memcpy`); no boxing. Each row times a baseline and a candidate alternately, run by run
+(`timePair`). `n = 10⁶`, 20 runs per round, i7-1280P pinned to CPU 11, load 2–4 (round 1 ungated:
+CPU 10 was 41 % busy). ns per element (minimum over 4 rounds × 20 runs), including the loop, the
+loads and the stores of the output; the "ratio" is candidate / baseline, identical in all four rounds
+to ±0.03:
+
+| row | baseline | candidate | ratio |
+|---|---|---|---|
+| `fma` map, `Float` (independent iterations) | `a*b+c` 4.96 | `fma` 6.10 | 1.22 |
+| `fma` map, `Float32` | 14.37 | 15.01 | 1.05 |
+| `fma` chain, `Float` (dependent, a dot product) | `a*b+acc` 3.10 | `fma` 4.08 | 1.30 |
+| `fma` chain, `Float32` | 11.11 | 11.82 | 1.06 |
+| `twoSum`, `Float` | `a+b` 4.82 | 8.96 | 1.87 |
+| `twoSum`, `Float32` | 15.74 | 24.04 | 1.53 |
+| `fastTwoSum`, `Float` | `a+b` 4.81 | 8.31 | 1.75 |
+| `fastTwoSum`, `Float32` | 15.00 | 22.78 | 1.53 |
+| `twoProd`, `Float` | `a*b` 4.79 | 9.70 | 2.03 |
+| `twoProd`, `Float32` | 15.77 | 29.84 | 1.95 |
+| library `twoSum` / `fastTwoSum` / `twoProd` against a hand-inlined copy, `Float` | 8.90 / 7.82 / 9.31 | 8.93 / 7.86 / 9.49 | 1.00 / 1.00 / 1.02 |
+
+Reading: the compiled `fma` costs about 1.1 ns (`Float`) and 0.7 ns (`Float32`) more per element than
+`a*b+c`, the price of the call into `libNumLeanNative` (`numlean_float_fma`; glibc selects the
+hardware instruction at load time); the `Float32` rows are dominated by the `Nat`-offset `ByteArray`
+access of the driver (about 15 ns per element before any arithmetic). TwoSum, Fast2Sum and TwoProd
+cost about 4.1, 3.5 and 4.9 ns per element more than one plain `+` / `*` (six, three and two
+operations plus the second store; the `fma` call dominates TwoProd). Marginal costs of the error-free
+building blocks are therefore of the order of one `fma` call (about 1 ns) per fused step.
+
+Finding of the benchmark, fixed in this step: `fastTwoSum`, `twoSum` and `twoProd` are generic in
+`[ROps F] [IEEEBinary F]` and returned a pair; without `@[inline]` a call at `Float` was not
+specialised (dictionary calls, three allocations, boxed floats): about 65–78 ns per element, 7 times
+the inlined copy. They are `@[inline]` now and match the hand-inlined copy (ratio 1.00).
+
 ## Names (proposed; the gate reviews them in Phase 1)
 
 `IEEEBinary.fma`/`toReal_fma` (or the ops-class name), `sterbenz` (`toReal (a - b) = toReal a -

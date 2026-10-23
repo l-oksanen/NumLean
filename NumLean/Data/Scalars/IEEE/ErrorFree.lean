@@ -11,7 +11,9 @@ Generic in `[ROps F] [IEEEBinary F]`, so they hold for `Float` and `Float32` ali
 pair `(s, t)` of floats whose real values satisfy `toReal s + toReal t = toReal a + toReal b`
 (resp. `toReal a * toReal b`) **exactly**, with `s` the rounded result and `t` its rounding error,
 and `|toReal t| ≤ u |toReal s|` for the unit roundoff `u = unitRoundoff F`. The algorithms are
-the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.fma`).
+the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.fma`). They are
+`@[inline]`, so that at `Float`/`Float32` the pair is not allocated and the floats are not boxed
+(`Benchmarks/FmaBenchmark.lean`: a call of the generic function is about 7 times slower).
 
 * `fastTwoSum a b` (Dekker, 3 operations): `s = a + b`, `z = s - a`, `t = b - z`. Needs
   `|b| ≤ |a|`.
@@ -40,20 +42,20 @@ theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
   rw [unitRoundoff_eq]; rfl
 
 /-- **Fast2Sum** (Dekker): `s = a + b`, `t = b - ((a + b) - a)`. -/
-def fastTwoSum (a b : F) : F × F :=
+@[inline] def fastTwoSum (a b : F) : F × F :=
   let s := a + b
   let z := s - a
   (s, b - z)
 
 /-- **TwoSum** (Knuth), no ordering of the operands. -/
-def twoSum (a b : F) : F × F :=
+@[inline] def twoSum (a b : F) : F × F :=
   let s := a + b
   let a' := s - b
   let b' := s - a'
   (s, (a - a') + (b - b'))
 
 /-- **TwoProd** with one fused multiply-add: `p = a * b`, `e = fma a b (-p)`. -/
-def twoProd (a b : F) : F × F :=
+@[inline] def twoProd (a b : F) : F × F :=
   let p := a * b
   (p, fma a b (-p))
 
