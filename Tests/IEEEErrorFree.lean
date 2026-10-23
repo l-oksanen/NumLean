@@ -1,0 +1,178 @@
+module
+
+public import NumLean.Data.Scalars.IEEE.ErrorFree
+public import NumLean.Data.Scalars.Float64.Rounding
+public import NumLean.Data.Scalars.Float32.Rounding
+public meta import NumLean.Data.Scalars.IEEE.ErrorFree
+public meta import NumLean.Data.Scalars.Float64.Rounding
+public meta import NumLean.Data.Scalars.Float32.Rounding
+
+/-!
+# Tests of `NumLean.Data.Scalars.IEEE.ErrorFree`
+
+`fastTwoSum`, `twoSum` and `twoProd` return a pair whose exact value is that of the exact sum
+(product): `toReal_spec` proves it for all finite operands that satisfy the hypotheses of
+`fastTwoSum_spec`, `twoSum_spec`, `twoProd_spec`. These tests check it at run time on `Float` and
+`Float32` in exact rational arithmetic, read off the bits: ties, cancellation, subnormal
+operands and results, operands of very different sizes, and pseudo-random samples; and check
+`|t| ≤ u |s|`.
+-/
+
+@[expose] public section
+
+namespace NumLean.Tests.IEEEErrorFree
+
+open NumLean
+
+/-! ### Exact values of floats, read off the bits -/
+
+/-- `m · 2^e` as a rational. -/
+def mulPow2 (m : Nat) (e : Int) : Rat :=
+  if 0 ≤ e then (m * 2 ^ e.toNat : Nat) else Rat.divInt m ((2 : Int) ^ (-e).toNat)
+
+/-- The exact value of a `Float`, from its sign, exponent and mantissa fields. `NaN` and `∞` read
+as `0` (the tests do not produce them). -/
+def ratOf64 (x : Float) : Rat :=
+  let b := x.toBits
+  let ex := ((b >>> 52) &&& 0x7FF).toNat
+  let m := (b &&& 0xFFFFFFFFFFFFF).toNat
+  let v := if ex == 0 then mulPow2 m (-1074) else mulPow2 (2 ^ 52 + m) ((ex : Int) - 1075)
+  if ex == 0x7FF then 0 else if b >>> 63 == 1 then -v else v
+
+/-- As `ratOf64` for `Float32`. -/
+def ratOf32 (x : Float32) : Rat :=
+  let b := x.toBits
+  let ex := ((b >>> 23) &&& 0xFF).toNat
+  let m := (b &&& 0x7FFFFF).toNat
+  let v := if ex == 0 then mulPow2 m (-149) else mulPow2 (2 ^ 23 + m) ((ex : Int) - 150)
+  if ex == 0xFF then 0 else if b >>> 31 == 1 then -v else v
+
+def ratAbs (x : Rat) : Rat := if x < 0 then -x else x
+
+/-! ### The checks -/
+
+/-- `s + t = a + b` exactly and `|t| ≤ 2⁻⁵³ |s|`. -/
+def okSum64 (a b : Float) (st : Float × Float) : Bool :=
+  ratOf64 st.1 + ratOf64 st.2 == ratOf64 a + ratOf64 b &&
+    ratAbs (ratOf64 st.2) * 2 ^ 53 ≤ ratAbs (ratOf64 st.1)
+
+def okSum32 (a b : Float32) (st : Float32 × Float32) : Bool :=
+  ratOf32 st.1 + ratOf32 st.2 == ratOf32 a + ratOf32 b &&
+    ratAbs (ratOf32 st.2) * 2 ^ 24 ≤ ratAbs (ratOf32 st.1)
+
+def okProd64 (a b : Float) (st : Float × Float) : Bool :=
+  ratOf64 st.1 + ratOf64 st.2 == ratOf64 a * ratOf64 b &&
+    ratAbs (ratOf64 st.2) * 2 ^ 53 ≤ ratAbs (ratOf64 st.1)
+
+def okProd32 (a b : Float32) (st : Float32 × Float32) : Bool :=
+  ratOf32 st.1 + ratOf32 st.2 == ratOf32 a * ratOf32 b &&
+    ratAbs (ratOf32 st.2) * 2 ^ 24 ≤ ratAbs (ratOf32 st.1)
+
+/-- TwoSum is exact for any order. -/
+def twoSumOk64 (a b : Float) : Bool := okSum64 a b (IEEEBinary.twoSum a b)
+def twoSumOk32 (a b : Float32) : Bool := okSum32 a b (IEEEBinary.twoSum a b)
+
+/-- Fast2Sum with the larger operand first. -/
+def fastOk64 (a b : Float) : Bool :=
+  if ratAbs (ratOf64 b) ≤ ratAbs (ratOf64 a) then okSum64 a b (IEEEBinary.fastTwoSum a b)
+  else okSum64 b a (IEEEBinary.fastTwoSum b a)
+def fastOk32 (a b : Float32) : Bool :=
+  if ratAbs (ratOf32 b) ≤ ratAbs (ratOf32 a) then okSum32 a b (IEEEBinary.fastTwoSum a b)
+  else okSum32 b a (IEEEBinary.fastTwoSum b a)
+
+def twoProdOk64 (a b : Float) : Bool := okProd64 a b (IEEEBinary.twoProd a b)
+def twoProdOk32 (a b : Float32) : Bool := okProd32 a b (IEEEBinary.twoProd a b)
+
+/-! ### Hard cases -/
+
+/-- Operands of `Float`: ties, near-cancellation, the least and the largest subnormal, the least
+normal, very different exponents, the largest finite number halved. -/
+def cases64 : List Float :=
+  [0.0, -0.0, 1.0, -1.0, 3.0, 0.1, -0.1, 1.0 + 2.220446049250313e-16, 1.0 - 1.1102230246251565e-16,
+   9007199254740993.0, 4.9406564584124654e-324, -4.9406564584124654e-324, 2.225073858507201e-308,
+   2.2250738585072014e-308, 1e-310, -1e-310, 1e300, -1e300, 1e-300, 123456789.123456789,
+   4.0e307, -4.0e307, 0.5, 1.5, 3.0000000000000004]
+
+def cases32 : List Float32 :=
+  [0.0, -0.0, 1.0, -1.0, 3.0, 0.1, -0.1, 1.0 + 1.1920929e-07, 1.0 - 5.9604645e-08, 16777217.0,
+   1e-45, -1e-45, 1.1754944e-38, 1e-40, -1e-40, 1e30, -1e30, 1e-30, 123456.789, 8.5e37, -8.5e37,
+   0.5, 1.5]
+
+#guard cases64.all fun a => cases64.all fun b => twoSumOk64 a b
+#guard cases32.all fun a => cases32.all fun b => twoSumOk32 a b
+#guard cases64.all fun a => cases64.all fun b => fastOk64 a b
+#guard cases32.all fun a => cases32.all fun b => fastOk32 a b
+
+/-- Products in the range where the error is a float (`|a b|` between `2⁻⁹⁶⁹` and the largest). -/
+def prodRange64 (a b : Float) : Bool :=
+  let p := ratAbs (ratOf64 a * ratOf64 b)
+  p == 0 || (mulPow2 1 (-969) ≤ p && p ≤ mulPow2 1 1000)
+def prodRange32 (a b : Float32) : Bool :=
+  let p := ratAbs (ratOf32 a * ratOf32 b)
+  p == 0 || (mulPow2 1 (-102) ≤ p && p ≤ mulPow2 1 120)
+
+#guard cases64.all fun a => cases64.all fun b => !prodRange64 a b || twoProdOk64 a b
+#guard cases32.all fun a => cases32.all fun b => !prodRange32 a b || twoProdOk32 a b
+
+/-! ### Pseudo-random samples -/
+
+/-- A pseudo-random bit pattern (a mixed LCG). -/
+def sample (i : Nat) : UInt64 :=
+  let s := (i.toUInt64 + 1) * 6364136223846793005 + 1442695040888963407
+  let s := (s ^^^ (s >>> 29)) * 0xBF58476D1CE4E5B9
+  s ^^^ (s >>> 32)
+
+/-- `x` with its biased exponent replaced by `base + (r >>> sh)`. -/
+def withExp64 (x base r sh : UInt64) : Float :=
+  Float.ofBits ((x &&& (0x800FFFFFFFFFFFFF : UInt64)) ||| ((base + (r >>> sh)) <<< 52))
+
+def withExp32 (x base r sh : UInt32) : Float32 :=
+  Float32.ofBits ((x &&& (0x807FFFFF : UInt32)) ||| ((base + (r >>> sh)) <<< 23))
+
+/-- Operands of three families: exponents within 32 of each other around `0`; `b ≈ -a`; and
+exponents near the subnormals (biased exponent `0 … 63`), where sums are exact. -/
+def operands64 (i : Nat) : Float × Float :=
+  let b := sample (2 * i)
+  let b' := sample (2 * i + 1)
+  match i % 3 with
+  | 0 => (withExp64 b 1007 b 59, withExp64 b' 1007 b' 59)
+  | 1 =>
+    let x := withExp64 b 1000 b 58
+    (x, Float.ofBits ((-x).toBits ^^^ (b' >>> 44)))
+  | _ => (withExp64 b 0 b 58, withExp64 b' 0 b' 58)
+
+def operands32 (i : Nat) : Float32 × Float32 :=
+  let b := (sample (2 * i) >>> 11).toUInt32
+  let b' := (sample (2 * i + 1) >>> 11).toUInt32
+  match i % 3 with
+  | 0 => (withExp32 b 115 b 28, withExp32 b' 115 b' 28)
+  | 1 =>
+    let x := withExp32 b 120 b 29
+    (x, Float32.ofBits ((-x).toBits ^^^ (b' >>> 12)))
+  | _ => (withExp32 b 0 b 26, withExp32 b' 0 b' 26)
+
+/-- Operands for products: exponents within `±256` (`±32` for `Float32`) of `0`, so that the
+product is in range. -/
+def prodOperands64 (i : Nat) : Float × Float :=
+  let b := sample (2 * i)
+  let b' := sample (2 * i + 1)
+  (withExp64 b 767 b 55, withExp64 b' 767 b' 55)
+
+def prodOperands32 (i : Nat) : Float32 × Float32 :=
+  let b := (sample (2 * i) >>> 11).toUInt32
+  let b' := (sample (2 * i + 1) >>> 11).toUInt32
+  (withExp32 b 95 b 26, withExp32 b' 95 b' 26)
+
+def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
+  for i in [0:n] do
+    unless f i do return false
+  return true
+
+#guard allOk 6000 fun i => let (a, b) := operands64 i; twoSumOk64 a b
+#guard allOk 6000 fun i => let (a, b) := operands32 i; twoSumOk32 a b
+#guard allOk 6000 fun i => let (a, b) := operands64 i; fastOk64 a b
+#guard allOk 6000 fun i => let (a, b) := operands32 i; fastOk32 a b
+#guard allOk 6000 fun i => let (a, b) := prodOperands64 i; twoProdOk64 a b
+#guard allOk 6000 fun i => let (a, b) := prodOperands32 i; twoProdOk32 a b
+
+end NumLean.Tests.IEEEErrorFree

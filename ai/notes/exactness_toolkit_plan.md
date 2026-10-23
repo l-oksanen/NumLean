@@ -90,6 +90,7 @@ and `Float32` alike (C1's reason to exist).
 | the constant `2^k` | `IEEEBinary.twoPow F k` (`TwoPowInRange F k`: `emin ≤ k < maxExponent + p`), `isFinite_twoPow`, `toReal_twoPow` (generalizes `two63`, `minSubnormal`) |
 | exact scaling | `IEEEBinary.scaleB x k = x * twoPow F k`, `toReal_scaleB` (hypotheses: `hover : \|toReal x * 2^k\| ≤ maxFinite F`, `hunder : 0 ≤ k ∨ toReal x = 0 ∨ minNormal F ≤ \|toReal x * 2^k\|`; `Data/Scalars/IEEE/Exact.lean`) |
 | Sterbenz | `IEEEBinary.sterbenz` (`b/2 ≤ a ≤ 2b`, both finite: `IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b`), from `IsBinaryFloat.sub_of_sterbenz`; `abs_toReal_le_maxFinite` |
+| Fast2Sum / TwoSum / TwoProd | `IEEEBinary.fastTwoSum`, `twoSum`, `twoProd` (pairs `(s, t)`), specs `fastTwoSum_spec` (`\|b\| ≤ \|a\|`, `\|a + b\| ≤ maxFinite F`), `twoSum_spec` (`2\|a\|, 2\|b\| ≤ maxFinite F`), `twoProd_spec` (`\|a b\| ≤ maxFinite F`, `a b = 0 ∨ exactProductBound F ≤ \|a b\|`): `s + t` exact, `\|t\| ≤ unitRoundoff F * \|s\|`; pure-ℝ proofs in `Mathlib/Rounding/ErrorFreeGrid.lean`; finiteness of rounded results `isFinite_add/_sub/_mul_of_abs_le`; test `Tests/IEEEErrorFree.lean` |
 | FMA | `IEEEBinary.fma`, `isFinite_fma`, `fma_error_le`, `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model `UnpackedFloat.fma`; `Float.exactFma`, `Float32.exactFma` |
 
 ## Names (proposed; the gate reviews them in Phase 1)

@@ -92,6 +92,7 @@ public import NumLean.Data.Scalars.IEEE.Basic
 public import NumLean.Data.Scalars.IEEE.Binary
 public import NumLean.Data.Scalars.IEEE.Bits
 public import NumLean.Data.Scalars.IEEE.Compare
+public import NumLean.Data.Scalars.IEEE.ErrorFree
 public import NumLean.Data.Scalars.IEEE.Exact
 public import NumLean.Data.Scalars.IEEE.Fma
 public import NumLean.Data.Scalars.IEEE.Floor
@@ -254,6 +255,7 @@ public import NumLean.Mathlib.IsContinuousLinearMap
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Approx
 public import NumLean.Mathlib.Rounding.BinaryFormat
+public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.Loop

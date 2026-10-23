@@ -94,4 +94,70 @@ theorem sterbenz {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
   exact toReal_sub_of_isBinaryFloat ha hb
     ((isBinaryFloat_toReal a).sub_of_sterbenz (isBinaryFloat_toReal b) h1 h2) hbd
 
+/-! ## Finiteness of a rounded result
+
+An operation whose exact result is at most `maxFinite F` in magnitude does not overflow: the
+nearest float is not larger than the float `maxFinite F`. -/
+
+theorem maxFinite_nonneg : 0 ≤ maxFinite F := by
+  have : (1 : ℝ) ≤ 2 ^ (format F).mantissaBits := one_le_pow₀ (by norm_num)
+  exact mul_nonneg (by linarith) (zpow_pos (by norm_num) _).le
+
+/-- `maxFinite F` is a float of the grid. -/
+theorem isBinaryFloat_maxFinite :
+    Rounding.IsBinaryFloat (precision F) (emin F) (maxFinite F) := by
+  have h1 : (1 : ℤ) ≤ 2 ^ (format F).mantissaBits := one_le_pow₀ (by norm_num)
+  refine ⟨2 ^ (format F).mantissaBits - 1, (format F).maxExponent,
+    Format.minExponent_le_maxExponent _, ?_, ?_⟩
+  · show |(2 : ℤ) ^ (format F).mantissaBits - 1| < 2 ^ (format F).mantissaBits
+    rw [abs_of_nonneg (by omega)]
+    omega
+  · simp only [Format.maxFinite]
+    push_cast
+    ring
+
+/-- The result of an operation rounded to nearest is finite when the exact value is at most
+`maxFinite F`. -/
+theorem isFinite_of_isNearestFloat {x : F} {r : UnpackedFloat} {v : ℝ}
+    (hr : IsCanonical (format F) r) (hrf : r.IsFinite)
+    (hx : unpack x = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F) r))
+    (hn : Rounding.IsNearestFloat (precision F) (emin F) v r.toReal) (hv : |v| ≤ maxFinite F) :
+    ROps.IsFinite x ∧ toReal x = r.toReal := by
+  refine toReal_of_unpack_pack_of_abs_le hr hrf hx ?_
+  have := hn.abs_le_of_abs_le isBinaryFloat_maxFinite (by rwa [abs_of_nonneg maxFinite_nonneg])
+  rwa [abs_of_nonneg maxFinite_nonneg] at this
+
+theorem isFinite_add_of_abs_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (h : |toReal a + toReal b| ≤ maxFinite F) : ROps.IsFinite (a + b) := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hrf := isFinite_add_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha)
+    ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_add _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  exact (isFinite_of_isNearestFloat (add_isCanonical (spec := format F) _ _ ca cb) hrf
+    (unpack_add a b) hn h).1
+
+theorem isFinite_sub_of_abs_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (h : |toReal a - toReal b| ≤ maxFinite F) : ROps.IsFinite (a - b) := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hrf := isFinite_sub_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha)
+    ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_sub _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  exact (isFinite_of_isNearestFloat (sub_isCanonical (spec := format F) _ _ ca cb) hrf
+    (unpack_sub a b) hn h).1
+
+theorem isFinite_mul_of_abs_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (h : |toReal a * toReal b| ≤ maxFinite F) : ROps.IsFinite (a * b) := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hrf := isFinite_mul_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha)
+    ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_mul _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  exact (isFinite_of_isNearestFloat (mul_isCanonical (spec := format F) _ _ ca cb) hrf
+    (unpack_mul a b) hn h).1
+
 end NumLean.IEEEBinary
