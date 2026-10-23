@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.Floor
+public import NumLean.Data.Scalars.IEEE.Fma
 public import NumLean.Data.Scalars.IEEE.Pack
 public import NumLean.Data.Scalars.IEEE.Compare
 public import NumLean.Data.Scalars.IEEE.Sqrt
@@ -15,17 +16,42 @@ public import NumLean.Mathlib.Rounding.Gamma
 `IEEEBinary F` says that the values of a scalar type `F` with `ROps F` are IEEE 754 binary floats of
 a fixed `format`, read through Lean core's format-generic model `Float.Model.UnpackedFloat`: every
 value unpacks to the unpacking of a bit pattern of the format, and every operation of `ROps` used by
-the rounding laws is `unpack ∘ pack ∘ UnpackedFloat.op` of the unpacked arguments. The fields are the
+the rounding laws, and the fused multiply-add `fma`, is `unpack ∘ pack ∘ UnpackedFloat.op` of the unpacked arguments. The fields are the
 definitional facts that hold by `rfl` at `Float` and `Float32`; every law about the rounding of the
 operations (the standard model, the exact operations, the constants, the rounding family) is proved
 once from them, in the namespace `NumLean.IEEEBinary`.
 
 The exact value `toReal` of such a type is the generic instance `IEEEBinary.instToReal`.
 
+The layer also connects the type to the pure-ℝ grid `Rounding.IsBinaryFloat` (`## The binary grid`):
+the value of every `x : F` is a float with `precision F` significand bits and smallest exponent
+`emin F`, and a finite `a + b`, `a - b`, `a * b` is a nearest float (`Rounding.IsNearestFloat`) of
+the exact result; conversely an exact result on the grid, within `maxFinite F`, is returned exactly.
+
 The layer also holds the format-generic part of the laws of decimal literals (`## Decimal
 literals`): the exact values of the table entries and of small naturals, and the error of the fast
 and of the slow path of `ofScientific`. A type states `ofScientific_error_le` by unfolding its
 `ofScientific` and applying these.
+
+## Hypotheses of the exactness lemmas (plan rule 3)
+
+The exactness lemmas (`Exact.lean`, `ErrorFree.lean`, `DoubleDouble/`) state their hypotheses in one
+style.
+* Hypotheses are on exact values `toReal x` and on finiteness (`ROps.IsFinite x`), never on unpacked
+  records. The constants are named abbrevs: `precision F`, `emin F`, `maxFinite F`, `minNormal F`,
+  `unitRoundoff F`, `exactProductBound F`, `DoubleDouble.productBound F`.
+* No overflow is `|exact| ≤ maxFinite F` (`toReal_add_of_isBinaryFloat`, `isFinite_add_of_abs_le`),
+  or a stated margin: `2 |a|, 2 |b| ≤ maxFinite F` for `twoSum_spec`,
+  `2 (|x.hi| + |y.hi|) ≤ maxFinite F` for `DoubleDouble.add_spec`.
+* An underflow hypothesis appears only where the classical proof needs one: `minNormal F ≤ |…|` or a
+  zero value (or `0 ≤ k`) for `toReal_scaleB`; `exactProductBound F ≤ |a b|` or `a b = 0` for
+  `twoProd_spec`; `DoubleDouble.productBound F ≤ |…|` or zero for `DoubleDouble.mulF_spec` and
+  `DoubleDouble.mul_spec`.
+* Underflow-tolerant results carry no underflow hypothesis: `sterbenz`, `fastTwoSum_spec`,
+  `twoSum_spec`, `DoubleDouble.add_spec`.
+* Format conditions are explicit hypotheses: `3 ≤ precision F` (`DoubleDouble.add_spec`,
+  `DoubleDouble.mul_spec`), `TwoPowInRange F k` (`toReal_scaleB`).
+* Statements name their results with `let` (`let s := (twoSum a b).1`, `let u := unitRoundoff F`).
 -/
 
 namespace NumLean
@@ -56,6 +82,13 @@ class IEEEBinary (F : Type) [ROps F] where
   unpack_mul (a b : F) : unpack (a * b) =
     UnpackedFloat.unpack format
       (UnpackedFloat.pack format (UnpackedFloat.mul format (unpack a) (unpack b)))
+  /-- Fused multiply-add. -/
+  fma : F → F → F → F
+  /-- `fma` is the model's fused multiply-add: `a * b + c` rounded once. -/
+  unpack_fma (a b c : F) : unpack (fma a b c) =
+    UnpackedFloat.unpack format
+      (UnpackedFloat.pack format
+        (UnpackedFloat.fma format (unpack a) (unpack b) (unpack c)))
   /-- `/` is the model's correctly rounded division. -/
   unpack_div (a b : F) : unpack (a / b) =
     UnpackedFloat.unpack format
@@ -112,6 +145,10 @@ class IEEEBinary (F : Type) [ROps F] where
   for `binary16/32/64/128`, not for every format), so integral values of the rounding family
   survive `pack`. -/
   fitsExponentRange_zero : UnpackedFloat.FitsExponentRange format 0
+  /-- The float with the given bit pattern (`Float.ofBits`, `Float32.ofBits`). -/
+  ofBits : BitVec format.numBits → F
+  /-- `ofBits b` unpacks like the bit pattern `b`. -/
+  unpack_ofBits (b : BitVec format.numBits) : unpack (ofBits b) = UnpackedFloat.unpack format b
   /-- The constant `2 ^ 63` that `ROps.cellIndex` compares with. -/
   two63 : F
   /-- `two63` is `2 ^ 63 = 2 ^ (p - 1) * 2 ^ (64 - p)`. -/
@@ -182,6 +219,10 @@ private theorem toReal_finite_two_pow (k : ℕ) (e : ℤ) (h : 0 < 2 ^ k) :
 theorem toReal_zero : toReal (0 : F) = 0 := by
   rw [toReal_def, unpack_zero]
   rfl
+
+theorem isFinite_zero : ROps.IsFinite (0 : F) := by
+  rw [isFinite_iff, unpack_zero]
+  trivial
 
 theorem isFinite_one : ROps.IsFinite (1 : F) := by
   rw [isFinite_iff, unpack_one]
@@ -326,6 +367,252 @@ theorem sqrt_error_le {a : F} (h : ROps.IsFinite (ROps.sqrt a)) :
   obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_sqrt a) h
   rw [unitRoundoff_eq, underflowBound_eq, he, toReal_def a]
   exact toReal_sqrt_error_le _ (unpack_isCanonical a) hf
+
+/-! ## The binary grid
+
+The values of `F` are the floats of the pure-ℝ grid `NumLean.Rounding.IsBinaryFloat`
+(`Mathlib/Rounding/BinaryFormat.lean`) with `p = precision F` significand bits and smallest exponent
+`emin F`, and `+`, `-`, `*` return a nearest float of the exact result, ties in any way
+(`isNearestFloat_add`, …). Every exactness proof (Sterbenz, Fast2Sum, TwoSum, TwoProduct,
+magic-number rounding) is a statement about `IsNearestFloat` and is transported to `F` by these
+theorems. Overflow is the finiteness hypothesis: the grid has no upper exponent bound, the largest
+finite value of `F` is `maxFinite F`.
+
+The converse, `toReal_add_of_isBinaryFloat` (and `sub`, `mul`): if the exact result is a float of
+the grid that does not exceed `maxFinite F` in magnitude, the operation returns it exactly and
+finitely. -/
+
+/-- The number `p` of significand bits of `F` (`53` for `Float`, `24` for `Float32`). -/
+abbrev precision (F : Type) [ROps F] [IEEEBinary F] : ℕ := (format F).mantissaBits
+
+/-- The smallest exponent `emin` of `F`: its floats are `M · 2^e` with `e ≥ emin`
+(`-1074` for `Float`, `-149` for `Float32`). -/
+abbrev emin (F : Type) [ROps F] [IEEEBinary F] : ℤ := (format F).minExponent
+
+/-- The largest finite value of `F`, `(2^p - 1) · 2^maxExponent`. -/
+noncomputable abbrev maxFinite (F : Type) [ROps F] [IEEEBinary F] : ℝ := (format F).maxFinite
+
+/-- The exact value of every `x : F` is a float of the binary grid of `F`. -/
+theorem isBinaryFloat_toReal (x : F) :
+    Rounding.IsBinaryFloat (precision F) (emin F) (toReal x) := by
+  rw [toReal_def]
+  exact UnpackedFloat.isBinaryFloat_toReal (unpack_isCanonical x)
+
+/-- A finite result `x` of an operation with model result `r`: if the result is not larger than
+`maxFinite`, packing does not overflow, so `x` is finite and has the value of `r`. -/
+theorem toReal_of_unpack_pack_of_abs_le {x : F} {r : UnpackedFloat}
+    (hr : IsCanonical (format F) r) (hrf : r.IsFinite)
+    (hx : unpack x = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F) r))
+    (h : |r.toReal| ≤ maxFinite F) : ROps.IsFinite x ∧ toReal x = r.toReal := by
+  have e := unpack_pack_of_abs_toReal_le hr hrf h
+  rw [e] at hx
+  exact ⟨(isFinite_iff x).2 (hx ▸ hrf), by rw [toReal_def, hx]⟩
+
+theorem isNearestFloat_add {a b : F} (h : ROps.IsFinite (a + b)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a + toReal b) (toReal (a + b)) := by
+  have hc := add_isCanonical (spec := format F) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_add a b) h
+  rw [he, toReal_def a, toReal_def b]
+  exact isNearestFloat_toReal_add _ _ (unpack_isCanonical a) (unpack_isCanonical b) hf
+
+theorem isNearestFloat_sub {a b : F} (h : ROps.IsFinite (a - b)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a - toReal b) (toReal (a - b)) := by
+  have hc := sub_isCanonical (spec := format F) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_sub a b) h
+  rw [he, toReal_def a, toReal_def b]
+  exact isNearestFloat_toReal_sub _ _ (unpack_isCanonical a) (unpack_isCanonical b) hf
+
+theorem isNearestFloat_mul {a b : F} (h : ROps.IsFinite (a * b)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a * toReal b) (toReal (a * b)) := by
+  have hc := mul_isCanonical (spec := format F) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_mul a b) h
+  rw [he, toReal_def a, toReal_def b]
+  exact isNearestFloat_toReal_mul _ _ (unpack_isCanonical a) (unpack_isCanonical b) hf
+
+/-- The sum of two finite floats whose exact sum is a float of the grid, not above `maxFinite`
+in magnitude, is computed exactly. -/
+theorem toReal_add_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a + toReal b))
+    (hbd : |toReal a + toReal b| ≤ maxFinite F) :
+    ROps.IsFinite (a + b) ∧ toReal (a + b) = toReal a + toReal b := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hc := add_isCanonical (spec := format F) _ _ ca cb
+  have hrf := isFinite_add_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_add _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_add a b)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
+
+/-- The difference of two finite floats whose exact difference is a float of the grid, not above
+`maxFinite` in magnitude, is computed exactly. -/
+theorem toReal_sub_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a - toReal b))
+    (hbd : |toReal a - toReal b| ≤ maxFinite F) :
+    ROps.IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hc := sub_isCanonical (spec := format F) _ _ ca cb
+  have hrf := isFinite_sub_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_sub _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_sub a b)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
+
+/-- The product of two finite floats whose exact product is a float of the grid, not above
+`maxFinite` in magnitude, is computed exactly. -/
+theorem toReal_mul_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a * toReal b))
+    (hbd : |toReal a * toReal b| ≤ maxFinite F) :
+    ROps.IsFinite (a * b) ∧ toReal (a * b) = toReal a * toReal b := by
+  have ca := unpack_isCanonical a
+  have cb := unpack_isCanonical b
+  have hc := mul_isCanonical (spec := format F) _ _ ca cb
+  have hrf := isFinite_mul_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
+  have hn := isNearestFloat_toReal_mul _ _ ca cb hrf
+  rw [← toReal_def a, ← toReal_def b] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_mul a b)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
+
+/-! ## Powers of two
+
+`twoPow F k` is the float `2^k`, for every `k` that `TwoPowInRange F k` allows: from the smallest
+subnormal `2^emin` to the largest power of two `2^(maxExponent + p - 1)`. It is built from its bit
+pattern (`ofBits` of the packed unpacked float), so the same constant serves every format; it
+generalizes the constants `two63` and `minSubnormal`. -/
+
+/-- The exponents `k` for which `2^k` is a finite float of `F`: `emin F ≤ k` and
+`k < maxExponent + p`. -/
+def TwoPowInRange (F : Type) [ROps F] [IEEEBinary F] (k : ℤ) : Prop :=
+  emin F ≤ k ∧ k < (format F).maxExponent + precision F
+
+/-- The unpacked float `2^k`: the mantissa `2^(k - e)` at the exponent
+`e = max (k - (p - 1)) emin`, which is canonical for `emin ≤ k`: a normal float
+`2^(p-1) · 2^(k-(p-1))`, or a subnormal `2^(k-emin) · 2^emin`. -/
+def twoPowUnpacked (spec : Format) (k : ℤ) : UnpackedFloat :=
+  .finite .positive (2 ^ (k - max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent).toNat)
+    (max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent) (Nat.two_pow_pos _)
+
+/-- The float `2^k` (`k` in range, see `TwoPowInRange`). -/
+def twoPow (F : Type) [ROps F] [IEEEBinary F] (k : ℤ) : F :=
+  ofBits (UnpackedFloat.pack (format F) (twoPowUnpacked (format F) k))
+
+theorem twoPowUnpacked_isCanonical {spec : Format} {k : ℤ} :
+    IsCanonical spec (twoPowUnpacked spec k) := by
+  have hp := Format.two_le_mantissaBits spec
+  unfold twoPowUnpacked IsCanonical
+  set e := max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent with he
+  have h1 : k - (spec.mantissaBits - 1 : ℕ) ≤ e := le_max_left _ _
+  have h2 : spec.minExponent ≤ e := le_max_right _ _
+  refine ⟨h2, ?_, ?_⟩
+  · refine Nat.pow_lt_pow_right (by norm_num) ?_
+    omega
+  · rcases max_choice (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent with h | h
+    · left
+      have : (k - e).toNat = spec.mantissaBits - 1 := by rw [he, h]; omega
+      rw [this]
+    · right; exact h
+
+theorem fitsExponentRange_twoPowUnpacked {spec : Format} {k : ℤ}
+    (hk' : k < spec.maxExponent + spec.mantissaBits) :
+    FitsExponentRange spec
+      (max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent) := by
+  rw [fitsExponentRange_iff]
+  have hp := Format.two_le_mantissaBits spec
+  have := Format.minExponent_le_maxExponent spec
+  refine max_le (by omega) this
+
+theorem toReal_twoPowUnpacked {spec : Format} {k : ℤ} (hk : spec.minExponent ≤ k) :
+    (twoPowUnpacked spec k).toReal = 2 ^ k := by
+  have hp := Format.two_le_mantissaBits spec
+  unfold twoPowUnpacked
+  rw [toReal_finite_two_pow]
+  congr 1
+  have : spec.minExponent ≤ max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent := le_max_right _ _
+  have h2 : k - (spec.mantissaBits - 1 : ℕ) ≤ max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent :=
+    le_max_left _ _
+  have := Int.toNat_of_nonneg (show 0 ≤ k - max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent by
+    omega)
+  omega
+
+theorem unpack_twoPow {k : ℤ} (hk : TwoPowInRange F k) :
+    unpack (twoPow F k) = twoPowUnpacked (format F) k := by
+  rw [twoPow, unpack_ofBits]
+  exact unpack_pack_finite_of_fitsExponentRange twoPowUnpacked_isCanonical
+    (fitsExponentRange_twoPowUnpacked hk.2)
+
+/-- `2^k` is a finite float. -/
+theorem isFinite_twoPow {k : ℤ} (hk : TwoPowInRange F k) : ROps.IsFinite (twoPow F k) := by
+  rw [isFinite_iff, unpack_twoPow hk]
+  trivial
+
+/-- The exact value of `twoPow F k` is `2^k`. -/
+theorem toReal_twoPow {k : ℤ} (hk : TwoPowInRange F k) : toReal (twoPow F k) = 2 ^ k := by
+  rw [toReal_def, unpack_twoPow hk]
+  exact toReal_twoPowUnpacked hk.1
+
+/-! ## Fused multiply-add
+
+`IEEEBinary.fma a b c` is `a * b + c` rounded **once**: the model function
+`UnpackedFloat.fma` (`IEEE/Fma.lean`). It is a field of `IEEEBinary` and not of `ROps`: its only
+law is the single rounding of the exact value, a statement about the model that has no meaning at
+`ℝ` (where it would be `a * b + c`) and that no literal equation can express, so `ROps` and
+`LawfulRoundingROps` do not change, and a kernel that wants `fma` is generic in `[IEEEBinary F]`,
+as the exactness lemmas are. The laws below have the form of `add_error_le`, plus the nearest-float
+statement `isNearestFloat_fma` that the error-free transformations are proved from. -/
+
+theorem isFinite_fma {a b c : F} (h : ROps.IsFinite (fma a b c)) :
+    ROps.IsFinite a ∧ ROps.IsFinite b ∧ ROps.IsFinite c := by
+  have hc := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
+    (unpack_isCanonical c)).1
+  have hf := (toReal_of_unpack_pack hc (unpack_fma a b c) h).1
+  rw [isFinite_iff, isFinite_iff, isFinite_iff]
+  exact isFinite_of_isFinite_fma _ _ _ hf
+
+/-- The standard model for `fma`: one rounding of `a * b + c`, with the underflow term of `*`. -/
+theorem fma_error_le {a b c : F} (h : ROps.IsFinite (fma a b c)) :
+    |toReal (fma a b c) - (toReal a * toReal b + toReal c)| ≤
+      unitRoundoff F * |toReal a * toReal b + toReal c| + underflowBound F := by
+  have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hs.1 (unpack_fma a b c) h
+  obtain ⟨-, -, -, hb, -⟩ := hs.2 hf
+  rw [unitRoundoff_eq, underflowBound_eq, he, toReal_def a, toReal_def b, toReal_def c]
+  exact hb
+
+/-- `fma` returns a nearest float of the exact `a * b + c` (ties in any way). -/
+theorem isNearestFloat_fma {a b c : F} (h : ROps.IsFinite (fma a b c)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a * toReal b + toReal c)
+      (toReal (fma a b c)) := by
+  have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hs.1 (unpack_fma a b c) h
+  obtain ⟨-, -, -, -, hn⟩ := hs.2 hf
+  rw [he, toReal_def a, toReal_def b, toReal_def c]
+  exact hn
+
+/-- `fma` of finite floats whose exact `a * b + c` is a float of the grid, not above `maxFinite`
+in magnitude, is computed exactly. -/
+theorem toReal_fma_of_isBinaryFloat {a b c : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hc : ROps.IsFinite c)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a * toReal b + toReal c))
+    (hbd : |toReal a * toReal b + toReal c| ≤ maxFinite F) :
+    ROps.IsFinite (fma a b c) ∧ toReal (fma a b c) = toReal a * toReal b + toReal c := by
+  have hcan := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
+    (unpack_isCanonical c)).1
+  have hrf := isFinite_fma_of_isFinite (spec := format F) _ _ _ ((isFinite_iff a).1 ha)
+    ((isFinite_iff b).1 hb) ((isFinite_iff c).1 hc)
+  obtain ⟨-, -, -, -, hn⟩ := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
+    (unpack_isCanonical c)).2 hrf
+  rw [← toReal_def a, ← toReal_def b, ← toReal_def c] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hcan hrf (unpack_fma a b c)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
 
 /-! ## Exact operations
 

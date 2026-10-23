@@ -14,6 +14,35 @@
   - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
     classes above.
 
+## Using NumLean from another Lake project: `-mfma -ffp-contract=off`
+
+Specialised code (every generic NumLean function instantiated at `Float`, e.g. `DoubleDouble.mul`
+or a kernel using `IEEEBinary.fma`) is compiled in the calling package, so the flags in NumLean's
+`lakefile.lean` do not reach SciLean, SciLeanFEM, SciLeanFMM or any other downstream package. Every
+downstream package must add the flags to its targets:
+
+```lean
+-- lakefile.lean
+package «my_pkg» where
+  moreLeancArgs := #["-mfma", "-ffp-contract=off"]
+```
+
+```toml
+# lakefile.toml
+moreLeancArgs = ["-mfma", "-ffp-contract=off"]
+```
+
+(`moreLeancArgs` is a field of Lake's `LeanConfig`, shared by package, `lean_lib` and `lean_exe`
+configurations in Lake v4.34.1, so it can also go on individual `lean_lib`/`lean_exe` targets.)
+
+  - Without `-mfma` the code is still correct, but `fma`/`fmaf` is a call to libm, which is slower;
+    with it, clang emits an inline `vfmadd`.
+  - `-ffp-contract=off` is mandatory together with `-mfma`: otherwise clang may fuse an `a * b + c`
+    of Lean code into an FMA, and the rounding bounds no longer describe the code.
+  - Binaries (and precompiled modules, which run in the elaborator) built with `-mfma` need an
+    x86-64 CPU with FMA3 (Haswell, 2013, or newer) and stop with an illegal instruction elsewhere.
+  - The flags are for x86-64; other architectures are out of scope.
+
 ## Storage
 
 Numerical arrays are packed bytes with a logical array view. The design and its measurements are in
@@ -157,6 +186,17 @@ assumption that makes it sound. The ones that reinterpret or trust:
     at run time. A proved replacement (bit manipulation on `toBits` with `@[csimp]`) was measured
     and rejected by rule 7 for both formats: it is 1.05–1.9× slower than the C call (plan note, Phase 3
     benchmark).
+  - `Float.exactFma`/`Float32.exactFma` (`NumLean/Data/Scalars/Float64/Fma.lean`, `Float32/Fma.lean`):
+    the fused multiply-add `a * b + c` rounded once. The logical body is the model function
+    `Float.Model.UnpackedFloat.fma` (`NumLean/Data/Scalars/IEEE/Fma.lean`: core has no FMA, so the
+    exact product-sum of the unpacked arguments is rounded once to nearest even), the compiled code
+    is the C library's `fma`/`fmaf` (bound directly by `@[extern "fma"]`/`@[extern "fmaf"]` in the
+    precompiled module `NumLean/Data/Scalars/FmaNative.lean`) through `implemented_by`. The C standard requires `fma` to
+    be correctly rounded, which is what the body says; that agreement is the one assumption.
+    `Tests/Fma.lean` pins the body to the C bits in the kernel on a table of hard cases (ties,
+    cancellation, subnormals, overflow, signed zeros, `∞ * 0`, `NaN`) and compares the two at run
+    time on random operands. FMA is a field `IEEEBinary.fma` of the IEEE layer, not of `ROps`: see
+    [Fused multiply-add](#fused-multiply-add).
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
@@ -321,7 +361,10 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
 
 **The toolkit.** `NumLean/Mathlib/Rounding/` is pure `ℝ` and contains the rounding: `IsRoundingModel`,
 `gamma`, `SumTree` (with `leaves` and the orders `sequential` and `pairwise`), the approximation
-lemmas, `Loop` and `Kernels` (`dotLoop`, `loopUnderflow`, `gemvUnderflow`). The bridge
+lemmas, `Loop` and `Kernels` (`dotLoop`, `loopUnderflow`, `gemvUnderflow`), and the binary grid:
+`BinaryFormat` (`IsBinaryFloat`, `IsNearestFloat`), `ErrorFreeGrid` (error-free transformations,
+magic-number rounding) and `DoubleWord` (double-word addition), see
+[the exactness toolkit](#exactness-toolkit-error-free-transformations-and-double-double). The bridge
 `LawfulRoundingROps.isRoundingModel` lets a user's algorithm apply it. The analysis that needs no
 rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanSpace`, `Matrix` and
 `Complex` norm bounds from entrywise bounds), `SpecialFunctions/{Sqrt,ExpLog}.lean`,
@@ -332,7 +375,12 @@ rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanS
 (correct rounding of the operations, floor, `OfScientific`, `sqrt`) are in
 `NumLean/Data/Scalars/IEEE/`, generic in the format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`,
 the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.underflowBound`.
-`IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
+`IEEE/Exact.lean` has the exactness lemmas on the layer (`scaleB`: exact scaling by `2^k`, with
+the constant `twoPow F k` of `Binary.lean`, and `sterbenz`); `IEEE/OfBits.lean` has `toReal (ofBits b)` as the rational read off the sign, exponent and mantissa
+fields (`toReal_float_ofBits`: `toReal (Float.ofBits b) = ofBits64 b`); `IEEE/ErrorFree.lean` has the error-free transformations
+`fastTwoSum`, `twoSum`, `twoProd` and the magic-number rounding `roundToIntMagic` with their exactness theorems (proved over `ℝ` in
+`Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
+`fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
 once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegral`/
 `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Bits.lean` has
 `toNat_one_append` and imports Batteries' `pack_unpack_of_valid` (the generic core of
@@ -348,8 +396,11 @@ others through the named constants: `Tests/Rounding.lean`,
 
   - `TensorScatterAddOps`: accumulation into colliding indices is order-dependent, so it has no law.
   - Complex division.
-  - FMA: core has no model of it. The bounds hold with or without it for the Lean bodies, but the C
-    kernels must not contract (above).
+  - Division and square root have no nearest-float statements in the toolkit, and there is no
+    double-double division.
+  - FMA contraction: the bounds hold with or without a fused multiply-add for the Lean bodies, but
+    the C kernels must not contract (above). A *written* `IEEEBinary.fma` is modelled, see
+    [Fused multiply-add](#fused-multiply-add).
   - Compensated (Kahan) summation.
   - libm accuracy: tier 3 is assumed, not proved.
   - `ROps.floorInt` is model code, about 2 µs per element, so it stays off hot paths;
@@ -361,9 +412,112 @@ others through the named constants: `Tests/Rounding.lean`,
   - The compiled code calls the C operators. Lean already trusts them to agree with that model; this
     library adds no assumption there.
   - The tier-3 functions are assumptions, as above.
-  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round`, see
+  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round` and `fma`/`fmaf`, see
     [`unsafe` views and trusted run-time code](#unsafe-views-and-trusted-run-time-code).
   - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
+
+### Fused multiply-add
+
+`IEEEBinary.fma a b c` (a field of the layer `NumLean/Data/Scalars/IEEE/Binary.lean`; instances
+`Float.exactFma`, `Float32.exactFma`) is `a * b + c` rounded once. **Placement:** a field of
+`IEEEBinary`, neither of `ROps` nor a class `FMAOps` of its own. Its only law is the single rounding
+of the exact value, a statement about the model: the literal equation `fma a b c = a * b + c` is
+false for floats (so it is not an `XOps` law, which holds for every instance) and nothing that floats
+violate is left to put in a `LawfulXOps`. A field of `ROps` would need an `ℝ` instance and make every
+`ROps` consumer and `LawfulRoundingROps` mention FMA, although the rounding bounds hold with or
+without contraction; a separate `FMAOps F` would add a class parameter to every exactness lemma, and
+all of them need `IEEEBinary F` anyway. A kernel that wants FMA is generic in
+`[ROps F] [IEEEBinary F]`, like the exactness lemmas. The laws, all in `NumLean.IEEEBinary`:
+`isFinite_fma` (a finite result has finite operands), `fma_error_le`
+(`|fma a b c - (a * b + c)| ≤ u |a * b + c| + η`, the standard model with the underflow term of
+`*`), `isNearestFloat_fma` (a nearest float of the exact value, which the error-free
+transformations are proved from) and `toReal_fma_of_isBinaryFloat` (exact when the exact value is on
+the grid and within `maxFinite F`).
+
+At `Float`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `vfmadd` with `-mfma`,
+otherwise a call to libm.
+
+### Exactness toolkit: error-free transformations and double-double
+
+**Where things live.**
+
+  - The pure-`ℝ` grid, namespace `NumLean.Rounding`, in `NumLean/Mathlib/Rounding/`:
+    `BinaryFormat.lean` (`IsBinaryFloat`, `IsNearestFloat`, `isNearestFloat_of_lattice`),
+    `ErrorFreeGrid.lean` (the error-free facts about sums and products on the grid,
+    `IsNearestFloat.magic_round`), `DoubleWord.lean` (the analysis of double-word addition).
+  - The bridge to the layer, `NumLean/Data/Scalars/IEEE/Binary.lean`, namespace `NumLean.IEEEBinary`:
+    `isBinaryFloat_toReal` (every value is on the grid); `isNearestFloat_add`, `isNearestFloat_sub`,
+    `isNearestFloat_mul`, `isNearestFloat_fma` (a finite result is a nearest float of the exact one);
+    `toReal_add_of_isBinaryFloat`, `toReal_sub_of_isBinaryFloat`, `toReal_mul_of_isBinaryFloat`,
+    `toReal_fma_of_isBinaryFloat` (an exact result on the grid is returned exactly); `twoPow`,
+    `toReal_twoPow`.
+  - `IEEE/Exact.lean`: `scaleB` and `toReal_scaleB` (exact scaling by `2^k`), `sterbenz`, and
+    `isFinite_add_of_abs_le`, `isFinite_sub_of_abs_le`, `isFinite_mul_of_abs_le` (no overflow when the
+    exact value is at most `maxFinite F`).
+  - `IEEE/ErrorFree.lean`: `fastTwoSum`, `twoSum`, `twoProd` with `fastTwoSum_spec`,
+    `fastTwoSum_spec_of_exponent_le`, `twoSum_spec`, `twoProd_spec`; `roundToIntMagic` with
+    `roundToIntMagic_spec`, which rounds ties to even, unlike `ROps.round`; `two_le_precision`.
+  - `IEEE/OfBits.lean`: `IEEEBinary.toReal_ofBits`, `ofBits64`, and `toReal_float_ofBits`
+    (`toReal (Float.ofBits b) = ofBits64 b`), the exact value of a constant given by its bits.
+  - FMA: [above](#fused-multiply-add).
+  - `DoubleDouble F` (`NumLean/Data/Scalars/DoubleDouble/`, namespace `NumLean.DoubleDouble`): a pair
+    `hi`, `lo`, with `ofF`, `IsNormalized`, `normalize`, `add`, `mulF` (by a float), `mul`, and
+    `add_spec`, `mulF_spec`, `mul_spec`. Relative errors `5u²/(1-4u)`, `2u²/(1-u)²`, `6u²/(1-4u)`
+    for `u = unitRoundoff F`. It has no `ROps` or notation instances (plan rule 6) and no `div`. The
+    gap to Joldes–Muller–Popescu 2017 is recorded in `ai/notes/exactness_toolkit_plan.md`
+    ("Phase 2 record: error constants").
+
+**Hypotheses.** They are on exact values `toReal x` and on finiteness, never on unpacked records: no
+overflow is `|exact| ≤ maxFinite F`; an underflow hypothesis appears only where the classical proof
+needs one; format conditions such as `3 ≤ precision F` are explicit. Statements name their results
+with `let`. The full list is in the layer docstring of `NumLean/Data/Scalars/IEEE/Binary.lean`
+("Hypotheses of the exactness lemmas").
+
+**How a kernel uses them.**
+
+  - It is generic in `[ROps F] [IEEEBinary F]`, like the exactness lemmas.
+  - The package that compiles the kernel needs `-mfma -ffp-contract=off` (see
+    [Using NumLean from another Lake project](#using-numlean-from-another-lake-project--mfma--ffp-contractoff)).
+  - Every function that returns a pair or a structure is `@[inline]`; otherwise a call at `Float` is
+    not specialised and is about 7 times slower (Phase 1 benchmarks in the plan note).
+  - Its correctness is the composition of the `_spec` theorems; the proof is a few lines.
+  - At `Float`, format side conditions such as `3 ≤ precision Float` close by `decide +kernel`, `u` by
+    `Float.unitRoundoff_eq_two_zpow`, and constants given by their bits by `toReal_float_ofBits`.
+
+**Worked example.** The first step of `exp x`: `x - k·L` with `L` the float nearest `ln 2` and `k` an
+integer-valued float. The product `k L` is not a float, so `x - k * L` loses its low bits; with
+`twoProd` the pair `(r, ρ)` is `x - k L` exactly. The definition and the theorem, from
+`Tests/CodyWaite.lean`:
+
+```lean
+/-- Cody–Waite reduction, high part. `L` is the float nearest `ln 2` and `k` an integer-valued float
+near `x / ln 2` (in practice `roundToIntMagic (x * invLn2)`). The pair is the reduced argument
+`x - k·L` exactly, as an unevaluated sum. The low part of `ln 2`, `k·L_lo`, is subtracted afterwards,
+with an error, e.g. by an `fma`. -/
+@[inline] def reduce (x k L : F) : F × F :=
+  let pe := IEEEBinary.twoProd k L
+  (x - pe.1, -pe.2)
+
+/-- **`reduce` is exact.** For finite `x`, `k`, `L` with no overflow and no underflow of the product
+`k L` and `x` close to it (`|x - k L| ≤ |k L| / 3`, which is the case when `|k| ≥ 2`, `k` is the
+nearest integer to `x / L` and `L` is `ln 2` up to rounding), the pair `(r, ρ) = reduce x k L` is
+finite and `r + ρ = x - k L` exactly. -/
+theorem reduce_spec {x k L : F} (hx : ROps.IsFinite x) (hk : ROps.IsFinite k)
+    (hL : ROps.IsFinite L) (hover : |toReal k * toReal L| ≤ maxFinite F)
+    (hunder : toReal k * toReal L = 0 ∨ exactProductBound F ≤ |toReal k * toReal L|)
+    (hclose : |toReal x - toReal k * toReal L| ≤ |toReal k * toReal L| / 3) :
+    let r := (reduce x k L).1
+    let ρ := (reduce x k L).2
+    ROps.IsFinite r ∧ ROps.IsFinite ρ ∧ toReal r + toReal ρ = toReal x - toReal k * toReal L := by
+  ...
+```
+
+`Tests/CodyWaite.lean` is the compiled and checked version: it proves `reduce_spec` from `twoProd_spec`
+and `sterbenz` (or the grid lemma `IsBinaryFloat.sub_of_sterbenz` for a negative product), instantiates
+it at `Float` with `ln2Hi = Float.ofBits 0x3FE62E42FEFA39EF` and `k = roundToIntMagic (x * invLn2)`,
+and `#guard`s in exact `ℚ`, on about 11000 rows, the hypotheses (for `|k| ≥ 2`) and the identity
+`r + ρ = x - k L`, and that the naive `x - k * ln2Hi` is inexact. A real `exp` then subtracts `k·L_lo`
+(the low part of `ln 2`) from `r` with an `fma`, and evaluates the table and the polynomial.
 
 ### Order independence and `-ffp-contract=off` (plan rule 5)
 
@@ -371,6 +525,8 @@ Every summation bound holds for any summation tree: a tree with `n` leaves has d
 and the bound is `γ` of the depth. So the blocked and vectorized C kernels are covered as well as the
 Lean bodies, provided no FMA contraction happens. The C files are compiled with `-ffp-contract=off`.
 The flag stays in `lakefile.lean`, and the C file `c/complex64_tensor_ops.c` says so in a comment.
+NumLean's Lean-generated C is also compiled with `-ffp-contract=off` (package-level `moreLeancArgs`
+in `lakefile.lean`), and downstream packages must do the same (see the section at the top).
 
 ### How to use a bound
 

@@ -105,6 +105,16 @@ theorem fitsExponentRange_zero_iff (spec : Format) :
   rw [h2]
   omega
 
+/-- A float with exponent `e` does not overflow iff `e ≤ maxExponent`. -/
+theorem fitsExponentRange_iff (spec : Format) (e : ℤ) :
+    FitsExponentRange spec e ↔ e ≤ spec.maxExponent := by
+  unfold FitsExponentRange Format.maxExponent
+  have := spec.he
+  have h4 : 4 ≤ 2 ^ spec.exponentBits := by
+    calc 4 = 2 ^ 2 := rfl
+      _ ≤ _ := Nat.pow_le_pow_right (by norm_num) this
+  omega
+
 theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
     (hc : IsCanonical spec (.finite s m e hm)) (hno : FitsExponentRange spec e) :
     unpack spec (pack spec (.finite s m e hm)) = .finite s m e hm := by
@@ -176,6 +186,43 @@ theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {
       ite_true, dite_false, hmt]
     congr 1
     rw [hsub.2]; simp; ring
+
+/-- A canonical finite float of magnitude at most `maxFinite` does not overflow. -/
+theorem fitsExponentRange_of_abs_toReal_le {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
+    (hc : IsCanonical spec (.finite s m e hm)) (h : |toReal (.finite s m e hm)| ≤ spec.maxFinite) :
+    FitsExponentRange spec e := by
+  rw [fitsExponentRange_iff]
+  by_contra hlt
+  replace hlt := not_le.1 hlt
+  obtain ⟨hmin, -, hlow⟩ := hc
+  rcases hlow with hlow | rfl
+  · have hp := Format.two_le_mantissaBits spec
+    have h2 : (0 : ℝ) < 2 := by norm_num
+    have he : (2 : ℝ) ^ (spec.maxExponent + 1) ≤ 2 ^ e :=
+      zpow_le_zpow_right₀ (by norm_num) (by omega)
+    have hm' : (2 : ℝ) ^ (spec.mantissaBits - 1) ≤ m := by exact_mod_cast hlow
+    have habs : |toReal (.finite s m e hm)| = m * 2 ^ e := by
+      simp only [toReal, abs_mul, Sign.abs_toReal, one_mul, Nat.abs_cast]
+      rw [abs_of_pos (zpow_pos h2 _)]
+    rw [habs, Format.maxFinite] at h
+    have hpow : (2 : ℝ) ^ spec.mantissaBits = 2 ^ (spec.mantissaBits - 1) * 2 := by
+      rw [← pow_succ]; congr 1; omega
+    have hE : (2 : ℝ) ^ (spec.maxExponent + 1) = 2 ^ spec.maxExponent * 2 := by
+      rw [zpow_add_one₀ h2.ne']
+    have hpos : (0 : ℝ) < 2 ^ spec.maxExponent := zpow_pos h2 _
+    nlinarith [mul_le_mul hm' he (zpow_pos h2 _).le (by positivity)]
+  · exact absurd (Format.minExponent_le_maxExponent spec) (not_le.2 hlt)
+
+/-- Packing and unpacking a canonical finite float of magnitude at most `maxFinite` is lossless. -/
+theorem unpack_pack_of_abs_toReal_le {r : UnpackedFloat} (hr : IsCanonical spec r)
+    (hf : r.IsFinite) (h : |toReal r| ≤ spec.maxFinite) :
+    unpack spec (pack spec r) = r := by
+  cases r with
+  | notANumber => simp [IsFinite, isFinite] at hf
+  | infinity s => simp [IsFinite, isFinite] at hf
+  | zero s => exact unpack_pack_zero s
+  | finite s m e hm =>
+    exact unpack_pack_finite_of_fitsExponentRange hr (fitsExponentRange_of_abs_toReal_le hr h)
 
 theorem unpack_pack_finite {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
     (hc : IsCanonical spec (.finite s m e hm)) :

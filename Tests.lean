@@ -16,7 +16,13 @@ public import Tests.Complex32Tensor
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
 public import Tests.CopySliceContiguous
+public import Tests.CodyWaite
+public import Tests.DoubleDouble
 public import Tests.ExactFloor
+public import Tests.ExactnessAxioms
+public import Tests.Fma
+public import Tests.IEEEErrorFree
+public import Tests.IEEEExact
 public import Tests.Float32BufferEval
 public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures

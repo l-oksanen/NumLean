@@ -16,7 +16,8 @@ The vocabulary shared by the files of `NumLean/Data/Scalars/IEEE/`:
   `ROps.IsFinite`);
 * `Sign.toReal` (`±1`) and its arithmetic;
 * facts about a `Format`: `two_le_mantissaBits`, `targetExponent_eq`, `minExponent_neg`,
-  `minExponent_eq`, and the two named constants of the standard model, the unit roundoff
+  `minExponent_eq`, the largest finite value `spec.maxFinite = (2^p - 1) · 2^spec.maxExponent`, and
+  the two named constants of the standard model, the unit roundoff
   `spec.unitRoundoff` (`2⁻ᵖ`) and the underflow bound `spec.underflowBound` (half the smallest
   subnormal), with
   `Format.ofScientific_cutoff_le`, the cut-off of decimal literals to zero.
@@ -106,6 +107,24 @@ theorem unitRoundoff_nonneg (spec : Format) : 0 ≤ spec.unitRoundoff := spec.un
 
 theorem underflowBound_nonneg (spec : Format) : 0 ≤ spec.underflowBound :=
   spec.underflowBound_pos.le
+
+/-- The largest exponent `e` of a canonical float `m · 2^e` that does not overflow: the biased
+exponent `e + bias + (p - 1)` stays below the all-ones pattern (`FitsExponentRange`). `971` for
+`binary64`, `104` for `binary32`. -/
+def maxExponent (spec : Format) : ℤ :=
+  ((2 ^ spec.exponentBits : ℕ) : ℤ) - 2 - spec.exponentBias - spec.mantissaBitsWithoutImplicit
+
+/-- The largest finite value `(2^p - 1) · 2^maxExponent` of the format. -/
+noncomputable def maxFinite (spec : Format) : ℝ := (2 ^ spec.mantissaBits - 1) * 2 ^ spec.maxExponent
+
+theorem minExponent_le_maxExponent (spec : Format) : spec.minExponent ≤ spec.maxExponent := by
+  have := spec.he
+  have h4 : 4 ≤ 2 ^ spec.exponentBits := by
+    calc 4 = 2 ^ 2 := rfl
+      _ ≤ _ := Nat.pow_le_pow_right (by norm_num) this
+  have h := minExponent_eq spec
+  unfold maxExponent
+  omega
 
 open Mathlib.Meta.Positivity Qq in
 /-- `positivity` knows that the unit roundoff is positive. -/
