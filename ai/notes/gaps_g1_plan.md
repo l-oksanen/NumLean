@@ -86,6 +86,20 @@ here.
 - Name map: `SciLean.LawfulRNorm` → `NumLean.LawfulRNorm`; `SciLean.LawfulRNormInner` →
   `NumLean.LawfulRNormInner`; `SciLean.Spec.LinearAlgebra.rnorm_nonneg_of_lawful` →
   `NumLean.LawfulRNorm.rnorm_nonneg`.
+- Module `NumLean/Data/Tensor/Algebra/LawfulRNorm.lean` (in `NumLean.lean`; test
+  `Tests/LawfulRNorm.lean`), `namespace NumLean.Tensor`. Instances, all generic in the element type
+  `X` and the index type `I` (binders `[HasDefaultFlatRepr X Ks] [ArrayType Ks S]
+  [HasDefaultFlatRepr S Ks] [HasFlatRepr X Ks nX] [IndexType I nI] [TensorRingOps Ks S]
+  [LawfulTensorRingOps Ks S]`, `S` the storage scalar):
+  - `instLawfulRNormReal : LawfulRNorm (Tensor X I)` at `S = ℝ`: covers `ℝ^[I]`, `ℝ^[I, J]` and
+    nested `Tensor (ℝ^[J]) I`; proof `rnorm x = ‖x‖` by `rfl` (`rnorm_eq_norm_real`).
+  - `instLawfulRNormComplex : LawfulRNorm (Tensor X I)` at `S = ℂ`: covers `ℂ^[I]`, also generic in
+    `X`; the `SMul ℝ` is the one instance search finds (no diamond: the test unifies it with the
+    Mathlib-structure binders of `LawfulRNorm.rnorm_nonneg`).
+  - `instLawfulRNormInner : LawfulRNormInner K (Tensor X I)`, generic over `[RCLike K]` storage
+    (from `toReal_rnorm_eq_norm₂`). `inferInstance` finds it at `ℝ^[3]`, `ℝ^[2, 3]`,
+    `Tensor (ℝ^[3]) (Fin 2)` with the default `RNorm` (so no real-only restriction was needed), and
+    it also covers `ℂ^[3]` (`LawfulRNormInner ℂ (ℂ^[3])`).
 
 ## Phase 2: Complex-scalar storage and the flat length
 

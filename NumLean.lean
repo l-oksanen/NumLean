@@ -125,6 +125,7 @@ public import NumLean.Data.Tensor.Algebra
 public import NumLean.Data.Tensor.Algebra.AdjointSpace
 public import NumLean.Data.Tensor.Algebra.Equiv
 public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Data.Tensor.Algebra.LawfulRNorm
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.MatrixRounding

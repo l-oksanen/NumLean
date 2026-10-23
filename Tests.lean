@@ -45,6 +45,7 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
+public import Tests.LawfulRNorm
 public import Tests.LogSumExp
 public import Tests.LinearInterp
 public import Tests.Lookup
