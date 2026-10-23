@@ -268,6 +268,31 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
      instances as candidates. These are not defeq to the fields, but instance search takes the
      field (`inst✝.toTensorType`), as for `RealModelOps` today.
   No diamond needs a change of `RealModelOps` or `RCOps`.
+- **Instances (s3).** `ComplexModelOps Float Complex64 (Buffer Complex64)`
+  (`Data/Scalars/Complex64/ComplexModel.lean`; `toTensorRingOps` is the native
+  `instTensorRingOpsBufferComplex64`), `ComplexModelOps Float32 Complex32 (Buffer Complex32)`
+  (`Complex32/ComplexModel.lean`), and `ComplexModelOps ℝ ℂ (Array ℂ)` with
+  `LawfulComplexModelOps ℂ` (end of `Real/RealModel.lean`; `ℂ`'s storage `Array ℂ` exists). All
+  fields are inferred, except `toAxpy := inferInstance` at `ℂ`. Every parent read from the model is
+  equal to the standalone instance by `with_reducible_and_instances rfl`
+  (`Tests/ComplexModelDiamonds.lean`).
+- **Real-case instance `ComplexModelOps R R Rs`: left out (rule 2).** Measured with
+  `#count_heartbeats in example : … := inferInstance` in `[RealModelOps R Rs]`-only code, without
+  / with a scratch `instance (priority := low) : ComplexModelOps R R Rs := {}`: `Axpy R R`
+  24 → 23, `TensorType Rs` 33 → 35, `RCOps R R` 31 → 29, `TensorRingOps Rs R` **121 → 164**,
+  `Axpy R (R^[n])` **308 → 340**. And `#synth` resolves `TensorRingOps Rs R` and `Axpy R R` through
+  `instRealCase.toTensorRingOps` / `.toAxpy`, because the newer parent projections are tried before
+  `RealModelOps.toX`: the instance would change which path all existing real-scalar code takes
+  and make it slower, for a feature (generic `K` at a real `K`) that the model-per-scalar split
+  does not need. Consequence: code generic in `K` needs `RealModelOps` separately for a real `K`
+  (the `Float` run of a generic function uses a `[RealModelOps R Rs]` version).
+- **Generic-signature bound.** `Tests/ComplexModelDiamonds.lean` elaborates `K^[m, n]`,
+  `Axpy K (K^[n])`, `TensorRingOps Ks K`, `HasFlatRepr K Ks 1`, `HasFlatRepr (K^[n]) Ks (n * 1)`
+  under `set_option synthInstance.maxHeartbeats 250`. `#count_heartbeats` of the whole `example`s
+  is 38 / 302 / 128 / 46 / 257 (elaboration included, `Axpy K (K^[n])` the largest), but the
+  instance search itself fails below about 95, so `250` is about 2.6 times the search cost (the
+  bound is checked: 90 fails, 95 passes). The `HasFlatRepr (K^[n])` line takes the normalized
+  length after N25.
 
 ## Phase 3: BLAS-1 fixed cost and fused kernels
 

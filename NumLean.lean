@@ -53,6 +53,7 @@ public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.Complex32
 public import NumLean.Data.Scalars.Complex32.Algebra
 public import NumLean.Data.Scalars.Complex32.Basic
+public import NumLean.Data.Scalars.Complex32.ComplexModel
 public import NumLean.Data.Scalars.Complex32.HasFlatRepr
 public import NumLean.Data.Scalars.Complex32.RealAction
 public import NumLean.Data.Scalars.Complex32.Rounding
@@ -60,6 +61,7 @@ public import NumLean.Data.Scalars.Complex32.TensorRounding
 public import NumLean.Data.Scalars.Complex64
 public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.Basic
+public import NumLean.Data.Scalars.Complex64.ComplexModel
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.Impl.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.NativeKernels
