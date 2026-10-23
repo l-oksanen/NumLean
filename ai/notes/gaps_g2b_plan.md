@@ -187,7 +187,7 @@ C check (`.lake/build/ir/Benchmarks/ReserveBenchmark.c`):
 - the payload stays exclusive: the loop is a `goto _start` carrying the byte array through the
   inline truncate/extend/set blocks; the timings show no copies ((b) = (c)).
 
-## Phase 2: Loop bounds and contiguous copies
+## Phase 2: Loop bounds and contiguous copies [done]
 
 - **Gap 4.** `for_all_fast` over a `USize` range (`forAllInRcoNativeLoop`) takes the `Std.Rco` object:
   each loop entry boxes the bounds and each iteration reads `upper` from the object. Specialize the
@@ -215,7 +215,17 @@ have no `lean_alloc_ctor`/`lean_box_usize`/`lean_box_uint64` for the range (the 
 constructor at the call site is dead code. The `_eq_foldl` theorems start with `subst hupper`
 and keep the same right-hand side. The `___redArg`-less wrappers of the C file still list `xs` and
 `hupper` (as `lean_object*`), but nothing calls them. `for_all` (`foldRcoNativeLoop` in
-`Interfaces/Fold/RcoNative.lean`) is not touched by this step.
+`Interfaces/Fold/RcoNative.lean`) is not touched by this step (see s3).
+
+Detail settled in s3: `foldRcoNativeLoop` (`for_all`, `Interfaces/Fold/RcoNative.lean`) and
+`forAllInRcoNatLoop` / `forAllInRcoNatMProd{2..6}Loop` (`Meta/ForAll/RcoNat.lean`) take the same
+`(upper) (hupper : xs.upper = upper)` after `xs`, with their `_eq_foldl` theorems reproved by
+`subst hupper`; `instLawfulFoldRcoNative` and the instances pass `xs.upper rfl`. In
+`.lake/build/ir/Tests/ForAllNotation.c` the specialised `foldRcoNativeLoop` loops take
+`(size_t|uint64_t upper, i, acc)` with no `lean_box_usize`/`lean_box_uint64`; the `lean_ctor_get` and
+`lean_alloc_ctor` left in the two-variable `for_all` loops and callers are the `Prod` accumulator.
+Tests with run-time bounds (`@[noinline]` functions whose range ends are arguments, with `#guard`s for
+normal, empty and reversed ranges) are in `Tests/ForAllNotation.lean`.
 
 Detail settled in s7: the `memcpy` path of gap 12.3 is the storage method `ArrayType.copyRange`
 (LeanAMR's `copyRange`): `copyRange src srcOff dst dstOff len hsrc hdst` replaces the `len` elements
@@ -275,6 +285,34 @@ Added in Phase 2: `Bytes.copyRange` (inline C extern in `ByteRepr/Native.lean`; 
 new sections of `Tests/Buffer.lean`, `Tests/ArrayType.lean` and `Tests/ForAllNotation.lean`; the
 benchmarks `shortRowBenchmark` (`Benchmarks/ShortRowBenchmark.lean`) and `copySliceBenchmark`
 (`Benchmarks/CopySliceBenchmark.lean`), `lean_exe` targets in the lakefile.
+
+**State after Phase 2.** Gap 4 and gap 12.3 are closed, the docs are written, and the exit criterion
+holds (`lake build NumLeanAll Tests` passes, 3771 jobs, no warning or error lines; both benches have
+before/after rounds and checked C). There is no Phase 3 in this plan. Open items, recorded and not
+hidden; none blocks the exit criterion:
+- `for_all_fast` over `UInt64` with one accumulator is 1.38× (w = 8) and 1.19× (w = 16) its
+  reference: a per-row `lean_obj_once` + `lean_nat_dec_lt` size check at the `rowFast64` call site
+  (about 4 ns per row), not a range cost.
+- `for_all_fast` with an `MProd` state (`acc + ys`, (b)/(f)) is 2.1–2.3× at w = 8: the loop returns a
+  boxed result pair (`lean_box_float` + `lean_alloc_ctor`, about 35–40 ns per row). `for_all` with the
+  `MProd` state ((d)) is 6.5–7.2× at every w: the boxed state and the boxed `Float` per iteration. The
+  bound parameter does not touch either.
+- Small contiguous `copySlice` calls (N ≤ 1024) cost about 200–250 ns of layout work per call (shape and
+  stride vectors, `loopCount`, two `loopContiguous`) before the `memcpy`; unchanged by this phase.
+- The generic docstring of `Data/ByteRepr/Lemmas.lean` does not name `copyRange`.
+- `lake exe tests` was reported passing by the steps (s6, s8); the gate rebuilt `lake build NumLeanAll
+  Tests` only.
+
+Rules for later plans, settled in this phase:
+- A hot loop over a range takes the bound as a parameter (`(upper) (hupper : xs.upper = upper)`), never
+  the `Std.Rco` object: the object costs a box and an allocation at entry and a field read per
+  iteration. Keep the `_eq_foldl` theorem's right-hand side unchanged.
+- Test a run-time-bound loop through a `@[noinline]` function whose bounds are arguments (a closed range
+  is constant-folded), and check the generated C by script (assert every quoted line is in the file).
+- Benchmarks compare ratios to a hand-written reference row of the same round, from at least two gated
+  rounds (a round's clock can move by 2–25%); 4K aliasing between source and destination (the 3 → 5
+  offset rows at N = 10⁶ ran 6.0–6.6 ns per element against 0.95–1.10 with the destination at offset
+  261) changes a copy's cost by several times, so benchmark copies at an offset that avoids it as well.
 
 ### Phase 2 bench: short rows
 
