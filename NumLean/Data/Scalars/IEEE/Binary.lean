@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.Floor
+public import NumLean.Data.Scalars.IEEE.Fma
 public import NumLean.Data.Scalars.IEEE.Pack
 public import NumLean.Data.Scalars.IEEE.Compare
 public import NumLean.Data.Scalars.IEEE.Sqrt
@@ -15,7 +16,7 @@ public import NumLean.Mathlib.Rounding.Gamma
 `IEEEBinary F` says that the values of a scalar type `F` with `ROps F` are IEEE 754 binary floats of
 a fixed `format`, read through Lean core's format-generic model `Float.Model.UnpackedFloat`: every
 value unpacks to the unpacking of a bit pattern of the format, and every operation of `ROps` used by
-the rounding laws is `unpack ∘ pack ∘ UnpackedFloat.op` of the unpacked arguments. The fields are the
+the rounding laws, and the fused multiply-add `fma`, is `unpack ∘ pack ∘ UnpackedFloat.op` of the unpacked arguments. The fields are the
 definitional facts that hold by `rfl` at `Float` and `Float32`; every law about the rounding of the
 operations (the standard model, the exact operations, the constants, the rounding family) is proved
 once from them, in the namespace `NumLean.IEEEBinary`.
@@ -61,6 +62,13 @@ class IEEEBinary (F : Type) [ROps F] where
   unpack_mul (a b : F) : unpack (a * b) =
     UnpackedFloat.unpack format
       (UnpackedFloat.pack format (UnpackedFloat.mul format (unpack a) (unpack b)))
+  /-- Fused multiply-add. -/
+  fma : F → F → F → F
+  /-- `fma` is the model's fused multiply-add: `a * b + c` rounded once. -/
+  unpack_fma (a b c : F) : unpack (fma a b c) =
+    UnpackedFloat.unpack format
+      (UnpackedFloat.pack format
+        (UnpackedFloat.fma format (unpack a) (unpack b) (unpack c)))
   /-- `/` is the model's correctly rounded division. -/
   unpack_div (a b : F) : unpack (a / b) =
     UnpackedFloat.unpack format
@@ -441,6 +449,63 @@ theorem toReal_mul_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.
   rw [← toReal_def a, ← toReal_def b] at hn
   have hr := hn.eq_of_isBinaryFloat hy
   obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_mul a b)
+    (by rw [hr]; exact hbd)
+  exact ⟨hf, he.trans hr⟩
+
+/-! ## Fused multiply-add
+
+`IEEEBinary.fma a b c` is `a * b + c` rounded **once**: the model function
+`UnpackedFloat.fma` (`IEEE/Fma.lean`). It is a field of `IEEEBinary` and not of `ROps`: its only
+law is the single rounding of the exact value, a statement about the model that has no meaning at
+`ℝ` (where it would be `a * b + c`) and that no literal equation can express, so `ROps` and
+`LawfulRoundingROps` do not change, and a kernel that wants `fma` is generic in `[IEEEBinary F]`,
+as the exactness lemmas are. The laws below have the form of `add_error_le`, plus the nearest-float
+statement `isNearestFloat_fma` that the error-free transformations are proved from. -/
+
+theorem isFinite_fma {a b c : F} (h : ROps.IsFinite (fma a b c)) :
+    ROps.IsFinite a ∧ ROps.IsFinite b ∧ ROps.IsFinite c := by
+  have hc := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
+    (unpack_isCanonical c)).1
+  have hf := (toReal_of_unpack_pack hc (unpack_fma a b c) h).1
+  rw [isFinite_iff, isFinite_iff, isFinite_iff]
+  exact isFinite_of_isFinite_fma _ _ _ hf
+
+/-- The standard model for `fma`: one rounding of `a * b + c`, with the underflow term of `*`. -/
+theorem fma_error_le {a b c : F} (h : ROps.IsFinite (fma a b c)) :
+    |toReal (fma a b c) - (toReal a * toReal b + toReal c)| ≤
+      unitRoundoff F * |toReal a * toReal b + toReal c| + underflowBound F := by
+  have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hs.1 (unpack_fma a b c) h
+  obtain ⟨-, -, -, hb, -⟩ := hs.2 hf
+  rw [unitRoundoff_eq, underflowBound_eq, he, toReal_def a, toReal_def b, toReal_def c]
+  exact hb
+
+/-- `fma` returns a nearest float of the exact `a * b + c` (ties in any way). -/
+theorem isNearestFloat_fma {a b c : F} (h : ROps.IsFinite (fma a b c)) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a * toReal b + toReal c)
+      (toReal (fma a b c)) := by
+  have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hs.1 (unpack_fma a b c) h
+  obtain ⟨-, -, -, -, hn⟩ := hs.2 hf
+  rw [he, toReal_def a, toReal_def b, toReal_def c]
+  exact hn
+
+/-- `fma` of finite floats whose exact `a * b + c` is a float of the grid, not above `maxFinite`
+in magnitude, is computed exactly. -/
+theorem toReal_fma_of_isBinaryFloat {a b c : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hc : ROps.IsFinite c)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a * toReal b + toReal c))
+    (hbd : |toReal a * toReal b + toReal c| ≤ maxFinite F) :
+    ROps.IsFinite (fma a b c) ∧ toReal (fma a b c) = toReal a * toReal b + toReal c := by
+  have hcan := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
+    (unpack_isCanonical c)).1
+  have hrf := isFinite_fma_of_isFinite (spec := format F) _ _ _ ((isFinite_iff a).1 ha)
+    ((isFinite_iff b).1 hb) ((isFinite_iff c).1 hc)
+  obtain ⟨-, -, -, -, hn⟩ := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
+    (unpack_isCanonical c)).2 hrf
+  rw [← toReal_def a, ← toReal_def b, ← toReal_def c] at hn
+  have hr := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hcan hrf (unpack_fma a b c)
     (by rw [hr]; exact hbd)
   exact ⟨hf, he.trans hr⟩
 

@@ -42,6 +42,10 @@ lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
   precompileModules := true
 
+lean_lib NumLean.Data.Scalars.FmaNative where
+  moreLinkLibs := #[libNumLeanNative]
+  precompileModules := true
+
 lean_lib NumLean.Data.ByteRepr.Native where
   precompileModules := true
 

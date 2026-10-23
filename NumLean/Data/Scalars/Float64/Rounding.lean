@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.IEEE
+public import NumLean.Data.Scalars.Float64.Fma
 public import NumLean.Data.Scalars.Float64.Algebra
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Tactic.IntervalCases
@@ -37,6 +38,8 @@ instance : IEEEBinary Float where
   unpack_add _ _ := rfl
   unpack_sub _ _ := rfl
   unpack_mul _ _ := rfl
+  fma := NumLean.Float.exactFma
+  unpack_fma _ _ _ := rfl
   unpack_div _ _ := rfl
   unpack_sqrt _ := rfl
   unpack_neg _ := rfl

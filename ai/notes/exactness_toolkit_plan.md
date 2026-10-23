@@ -53,12 +53,40 @@ and `Float32` alike (C1's reason to exist).
    gate checks it.
    Ops classes carry the laws every instance satisfies; a `Lawful*` class only for laws floats
    violate.
+
+   **Decision (Phase 1; the gate checks it): FMA is a field of `IEEEBinary`** (`IEEEBinary.fma` with
+   `unpack_fma`), instances `Float.exactFma`/`Float32.exactFma` by `rfl`. Reasons: its only law is
+   the single rounding of the exact value, which is a statement about the model (a literal law
+   `fma a b c = a * b + c` is false for floats, so it is not an `ROps`-class law; it is not a law that
+   floats violate either, so it is not a `LawfulROps` law); `ROps` would need an `ℝ` instance whose
+   `fma` is `a * b + c`, forcing every `ROps` consumer and the `LawfulRoundingROps` bundle to
+   mention FMA for no use (the bounds of rounding plan rule 5 hold with or without contraction); a
+   separate `FMAOps F` would add a class parameter to every exactness lemma, and all of them need
+   `IEEEBinary F` anyway. A kernel that uses FMA is generic in `[ROps F] [IEEEBinary F]`.
+   Files: model `NumLean/Data/Scalars/IEEE/Fma.lean` (`UnpackedFloat.mulExact`, `fma`, `round_any`,
+   `normalize_any`, `fma_finite_spec`, `fma_spec`, `isFinite_fma_of_isFinite`); extern
+   `c/float_fma.c` (`numlean_float_fma` = C `fma`, `numlean_float32_fma` = C `fmaf`) bound in the
+   precompiled `NumLean/Data/Scalars/FmaNative.lean` (a `lean_lib` with `libNumLeanNative`, as
+   `Complex64.NativeKernels`); `Float64/Fma.lean`, `Float32/Fma.lean` (`exactFma`,
+   `implemented_by NumLean.Native.fma`/`fmaf`); trusted-code entry in
+   `NumLean/Interfaces/README.md`; test `Tests/Fma.lean`.
 5. **No shims, no aliases.** If a C1 lemma is generalized, the old statement goes, callers move.
 6. **Double-double is an ordinary scalar-like structure** over `F` (`hi lo : F`), generic in `F`.
    Its operations are the textbook algorithms (Dekker/Knuth add, FMA-based mul; Joldes–Muller–Popescu
    2017 bounds are the reference), with proved relative error bounds stated against
    `toReal hi + toReal lo`. It is *not* given `ROps` or any law class in this plan (whether it
    should be a scalar of its own is a later decision); it is a toolkit type for kernels.
+
+## Names: as built so far (Phase 1)
+
+| Concept | Name |
+|---|---|
+| pure-ℝ grid | `NumLean.Rounding.IsBinaryFloat p emin x`, `IsNearestFloat p emin x r`, `isNearestFloat_of_lattice` (`Mathlib/Rounding/BinaryFormat.lean`) |
+| format constants | `IEEEBinary.precision F`, `emin F`, `maxFinite F` (`Format.maxExponent`, `Format.maxFinite`) |
+| value on the grid | `IEEEBinary.isBinaryFloat_toReal` |
+| `+ - *` are nearest floats | `IEEEBinary.isNearestFloat_add/_sub/_mul` |
+| exact when on the grid | `IEEEBinary.toReal_add_of_isBinaryFloat/_sub/_mul/_fma` |
+| FMA | `IEEEBinary.fma`, `isFinite_fma`, `fma_error_le`, `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model `UnpackedFloat.fma`; `Float.exactFma`, `Float32.exactFma` |
 
 ## Names (proposed; the gate reviews them in Phase 1)
 

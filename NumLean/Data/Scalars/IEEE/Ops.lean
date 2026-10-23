@@ -208,7 +208,7 @@ private theorem natAbs_lt_of_abs_mul_lt (M e : ℤ)
   exact_mod_cast h'
 
 /-! ## Arithmetic -/
-private theorem shift_val (m : ℕ) (e t : ℤ) (h : t ≤ e) :
+theorem shift_val (m : ℕ) (e t : ℤ) (h : t ≤ e) :
     ((m <<< (e - t).toNat : ℕ) : ℝ) * (2 : ℝ) ^ t = m * 2 ^ e := by
   rw [Nat.shiftLeft_eq]; push_cast
   rw [← zpow_natCast, Int.toNat_of_nonneg (by omega), mul_assoc, ← zpow_add₀ (by norm_num)]

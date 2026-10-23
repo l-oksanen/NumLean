@@ -157,6 +157,17 @@ assumption that makes it sound. The ones that reinterpret or trust:
     at run time. A proved replacement (bit manipulation on `toBits` with `@[csimp]`) was measured
     and rejected by rule 7 for both formats: it is 1.05–1.9× slower than the C call (plan note, Phase 3
     benchmark).
+  - `Float.exactFma`/`Float32.exactFma` (`NumLean/Data/Scalars/Float64/Fma.lean`, `Float32/Fma.lean`):
+    the fused multiply-add `a * b + c` rounded once. The logical body is the model function
+    `Float.Model.UnpackedFloat.fma` (`NumLean/Data/Scalars/IEEE/Fma.lean`: core has no FMA, so the
+    exact product-sum of the unpacked arguments is rounded once to nearest even), the compiled code
+    is the C library's `fma`/`fmaf` (`c/float_fma.c`, bound in the precompiled module
+    `NumLean/Data/Scalars/FmaNative.lean`) through `implemented_by`. The C standard requires `fma` to
+    be correctly rounded, which is what the body says; that agreement is the one assumption.
+    `Tests/Fma.lean` pins the body to the C bits in the kernel on a table of hard cases (ties,
+    cancellation, subnormals, overflow, signed zeros, `∞ * 0`, `NaN`) and compares the two at run
+    time on random operands. FMA is a field `IEEEBinary.fma` of the IEEE layer, not of `ROps`: see
+    [Fused multiply-add](#fused-multiply-add).
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
@@ -332,7 +343,8 @@ rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanS
 (correct rounding of the operations, floor, `OfScientific`, `sqrt`) are in
 `NumLean/Data/Scalars/IEEE/`, generic in the format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`,
 the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.underflowBound`.
-`IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
+`IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
+`fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
 once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegral`/
 `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Bits.lean` has
 `toNat_one_append` and imports Batteries' `pack_unpack_of_valid` (the generic core of
@@ -348,8 +360,9 @@ others through the named constants: `Tests/Rounding.lean`,
 
   - `TensorScatterAddOps`: accumulation into colliding indices is order-dependent, so it has no law.
   - Complex division.
-  - FMA: core has no model of it. The bounds hold with or without it for the Lean bodies, but the C
-    kernels must not contract (above).
+  - FMA contraction: the bounds hold with or without a fused multiply-add for the Lean bodies, but
+    the C kernels must not contract (above). A *written* `IEEEBinary.fma` is modelled, see
+    [Fused multiply-add](#fused-multiply-add).
   - Compensated (Kahan) summation.
   - libm accuracy: tier 3 is assumed, not proved.
   - `ROps.floorInt` is model code, about 2 µs per element, so it stays off hot paths;
@@ -361,9 +374,27 @@ others through the named constants: `Tests/Rounding.lean`,
   - The compiled code calls the C operators. Lean already trusts them to agree with that model; this
     library adds no assumption there.
   - The tier-3 functions are assumptions, as above.
-  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round`, see
+  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round` and `fma`/`fmaf`, see
     [`unsafe` views and trusted run-time code](#unsafe-views-and-trusted-run-time-code).
   - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
+
+### Fused multiply-add
+
+`IEEEBinary.fma a b c` (a field of the layer `NumLean/Data/Scalars/IEEE/Binary.lean`; instances
+`Float.exactFma`, `Float32.exactFma`) is `a * b + c` rounded once. **Placement:** a field of
+`IEEEBinary`, neither of `ROps` nor a class `FMAOps` of its own. Its only law is the single rounding
+of the exact value, a statement about the model: the literal equation `fma a b c = a * b + c` is
+false for floats (so it is not an `XOps` law, which holds for every instance) and nothing that floats
+violate is left to put in a `LawfulXOps`. A field of `ROps` would need an `ℝ` instance and make every
+`ROps` consumer and `LawfulRoundingROps` mention FMA, although the rounding bounds hold with or
+without contraction; a separate `FMAOps F` would add a class parameter to every exactness lemma, and
+all of them need `IEEEBinary F` anyway. A kernel that wants FMA is generic in
+`[ROps F] [IEEEBinary F]`, like the exactness lemmas. The laws, all in `NumLean.IEEEBinary`:
+`isFinite_fma` (a finite result has finite operands), `fma_error_le`
+(`|fma a b c - (a * b + c)| ≤ u |a * b + c| + η`, the standard model with the underflow term of
+`*`), `isNearestFloat_fma` (a nearest float of the exact value, which the error-free
+transformations are proved from) and `toReal_fma_of_isBinaryFloat` (exact when the exact value is on
+the grid and within `maxFinite F`).
 
 ### Order independence and `-ffp-contract=off` (plan rule 5)
 
