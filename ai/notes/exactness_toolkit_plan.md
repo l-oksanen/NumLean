@@ -249,6 +249,65 @@ main theorem has a `#print axioms` guard in the tests (at most `propext`, `Class
 name table recorded here; bench numbers recorded here. The run continues (owner decision of 2026-10-23: all phases in
 one run; the owner reviews the PR at the end).
 
+## Phase 2 record: benchmarks [done]
+
+`lake exe doubleDoubleBenchmark [n] [runs] [order]` (`Benchmarks/DoubleDoubleBenchmark.lean`;
+`Benchmarks/doubleDoubleBenchmark.sh` runs it pinned and gated, as `fmaBenchmark.sh`).
+`DoubleDouble.add`, `mulF` and `mul` for `DoubleDouble Float`, generic in `[ROps F] [IEEEBinary F]`
+and `@[inline]`, specialised at `Float`. Packed storage only: the `hi` and `lo` parts of the
+operands in `FloatArray`s (`xh, xl, yh, yl`), the `Float` operand of `mulF` in a `FloatArray`, the
+two result parts written to two `FloatArray`s; no `DoubleDouble` is stored and no float is boxed in
+the loops (check below). The element loops are tail recursive with the floats as parameters (no
+`for` over an `MProd` state, whose pair of floats would be boxed at the loop boundary; this was not
+measured, the loops were written this way from the start). Data: `n = 10⁶` normalized pairs,
+`|hi| ∈ [1/2, 3/2)` with random sign, `|lo| ≤ 2⁻⁵⁴|hi|`; the chains use operands within `2⁻¹⁰` of 1;
+no overflow, no subnormals. Each row times a baseline and a candidate alternately, run by run
+(`timePair`); 20 runs per round, 4 rounds with `order` 0, 1, 0, 1.
+
+Machine and conditions: i7-1280P (hybrid), `taskset -c 11` (an odd P-core thread). Each round waits
+until both threads of the core (CPU 10, 11) are idle (at most 3 % over 3 s) and the 1-minute load is
+below 6. Round 0 started ungated by the 10 minute limit (load 5.41, CPU 10 at 5 %: just above the
+3 % threshold); rounds 1–3 passed the gate (load 5.29, 3.40, 2.23; CPU 10 at 2 %, 3 %, 1 %; CPU 11
+0 %). Wall times 34.9, 25.6, 26.9, 27.7 s (user ≈ wall, no suspend). The per-round ratios below
+agree within 1–5 % across the four rounds, round 0 included.
+
+ns per element (minimum over the 4 × 20 runs; each includes the loop, the loads of the operands and
+the stores of the results). "Plain" is one `+` / `*` of the high parts, stored once.
+
+| row | baseline | candidate | candidate / baseline (range over rounds) |
+|---|---|---|---|
+| `add` against plain `+` | 3.18 | 7.66 | 2.41 (2.41–2.53) |
+| `mulF` against plain `*` | 3.32 | 8.60 | 2.59 (2.58–2.65) |
+| `mul` against plain `*` | 3.15 | 10.38 | 3.29 (3.28–3.30) |
+| `add`, hand-inlined copy against library | 8.05 | 8.15 | 1.01 (0.99–1.01) |
+| `mulF`, hand-inlined copy against library | 8.50 | 8.49 | 1.00 (1.00–1.00) |
+| `mul`, hand-inlined copy against library | 10.17 | 10.22 | 1.00 (1.00–1.00) |
+| `add` chain (latency): `acc + x` against `acc.add x` | 2.11 | 10.83 | 5.13 (5.09–5.20) |
+| `mulF` chain: `acc * c` against `acc.mulF c` | 2.01 | 8.22 | 4.10 (4.02–4.10) |
+| `mul` chain: `acc * c` against `acc.mul c` | 2.02 | 11.99 | 5.93 (5.93–5.98) |
+| chains, hand-inlined copy against library (`add` / `mulF` / `mul`) | 11.06 / 8.38 / 11.97 | 10.97 / 8.22 / 12.08 | 0.99 / 0.98 / 1.01 |
+
+Reading: against one plain operation (which already costs about 3 ns for the loads, the loop and
+the store), `add` costs about 4.5 ns more (20 float operations, no `fma`), `mulF` 5.3 ns (one
+multiplication, two `fma` calls, Fast2Sum) and `mul` 7.2 ns (two multiplications, three `fma`
+calls, two additions, Fast2Sum), that is 2.4, 2.6 and 3.3 times the plain operation in a throughput
+loop. The `fma` is the call into `libNumLeanNative` of Phase 1 (about 1 ns each). In a dependent
+chain the same operations cost 10.8, 8.2 and 12.0 ns, the latency of 20 or more dependent floating
+point operations. The generic `@[inline]` operations match the hand-inlined copies (ratios 0.97 to
+1.05, noise): no inlining fix was needed in this phase.
+
+C check (`python3 -I Benchmarks/doubleDoubleLoopCheck.py` on
+`.lake/build/ir/Benchmarks/DoubleDoubleBenchmark.c`, exit code 1 if a loop body is not clean).
+All ten specialised element loops (`map2to1`, `map3to2`, `map4to2`, `chain1`, `chain2` at `Float`)
+compile to a single C loop (`goto _start`) whose body contains only `lean_float_array_get`/`set`
+(in place), `lean_float_*` operations, `numlean_float_fma` calls (2 per element in `mulF`, 3 in
+`mul`, 0 in `add`) and the `Nat` increment of the index: no `lean_alloc_ctor`, `lean_box_float`,
+`lean_unbox_float`, `lean_apply_*`, closure or `lean_inc` per element. `lean_alloc_ctor` (and, for
+the chains, two `lean_box_float`) occur only in the exit branch, once per call, for the final pair.
+Lean's compiler shares the specialisation of the library and of the hand-inlined copy (one
+`runAll___lam__N` and one `spec__K` serve both sides of each such row), so those two sides are the
+same machine code, and their ratios measure only the noise of the harness (0.97–1.05).
+
 ## Phase 2: Double-double
 
 - `DoubleDouble F` (rule 6): `ofF`, `toReal`, normalization (Fast2Sum), `add` (accurate variant,

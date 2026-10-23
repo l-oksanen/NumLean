@@ -86,6 +86,11 @@ lean_exe fmaBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe doubleDoubleBenchmark where
+  root := `Benchmarks.DoubleDoubleBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe tensorOpsBenchmark where
   root := `Benchmarks.TensorOpsBenchmark
   supportInterpreter := true
