@@ -962,6 +962,143 @@ first").
   for the result, once per call. There is nothing else in `residualOp` (no array, no other
   allocation).
 
+**s9: the range kernels against hand-written loops; final records of Phase 3.**
+
+- **Bench.** `Benchmarks/RangeKernelsBenchmark.lean`, `lean_exe rangeKernelsBenchmark`
+  (`lake build rangeKernelsBenchmark`; `supportInterpreter`, `moreLinkLibs := #[libNumLeanNative]`).
+  The seven kernels at `Float` against hand-written tail-recursive `USize` loops over
+  `Tensor.uget`/`Tensor.uset` with the bound proof and the accumulators (and the residual's two
+  sums) as loop arguments, in the style of `rSumsGo`/`axpyLeaf` of SciLeanAMR, the arithmetic and its
+  order those of the kernels. Ranges inside a larger pool, all sizes read at run time: length 0 (empty
+  ranges: the cost of the call alone), 16 (4095 blocks of a pool of 65536, from offset 3; one
+  repetition sweeps the blocks as a solver does per block, the table is per kernel call), 4096 (one
+  block of a pool of 16384) and 10⁶ (one block of a pool of 1.2·10⁶). The block sweeps carry the
+  output and the sums as loop arguments (no tuple as loop state), so the sweep costs the same on both
+  sides. Harness and `timePair` as in `Blas1FixedCostBenchmark` (kernel and loop alternate run by run;
+  results consumed by a checksum, the sums are accumulated into the checksum state; the checksums of
+  the two sides are equal in every row of every execution). Two control rows compare `axpyLoop` and
+  `scalLoop` with a verbatim copy of themselves under another name: their ratio is the noise of code
+  placement.
+- **Command and conditions.** `LD_LIBRARY_PATH=.lake/build/lib taskset -c 11
+  .lake/build/bin/rangeKernelsBenchmark` (~15 s), CPU 11 (odd P-core thread), the gate of s1 (load < 6
+  – it was 2.5–3 at the starts –, CPU 10 ≥ 90 % and CPU 11 ≥ 97 % idle over 3 s before each
+  execution), 10 executions of the final binary, `user` ≈ `wall`. Per row: the minimum over the
+  executions of the best trial of the kernel and of the loop (ns per kernel call), their ratio, the
+  median over the executions of the per-execution ratio, and the worst execution.
+- **Table** (final binary; the code of the kernels is that of the repository at this commit):
+
+  | len | kernel | kernel | loop | ratio | median of rounds | worst round |
+  |---|---|---:|---:|---:|---:|---:|
+  | 0 | `axpyRange` | 6.0 | 6.4 | 0.935 | 0.921 | 0.943 |
+  | 0 | `control axpyLoop copy` | 6.3 | 6.4 | 0.986 | 0.997 | 1.014 |
+  | 0 | `control scalLoop copy` | 6.3 | 6.3 | 0.992 | 0.999 | 1.020 |
+  | 0 | `xpayRange` | 5.7 | 6.1 | 0.934 | 0.915 | 0.935 |
+  | 0 | `scalRange` | 5.7 | 6.0 | 0.937 | 0.917 | 0.937 |
+  | 0 | `dotRange` | 6.7 | 6.2 | 1.064 | 1.043 | 1.072 |
+  | 0 | `normSqRange` | 6.6 | 6.3 | 1.041 | 1.040 | 1.069 |
+  | 0 | `weightedDotRange` | 6.6 | 6.4 | 1.039 | 1.029 | 1.042 |
+  | 0 | `residualUpdateRange` | 51.7 | 52.9 | 0.977 | 0.977 | 1.004 |
+  | 16 | `axpyRange` | 22.1 | 21.9 | 1.010 | 1.001 | 1.029 |
+  | 16 | `control axpyLoop copy` | 22.6 | 22.4 | 1.009 | 1.006 | 1.016 |
+  | 16 | `control scalLoop copy` | 18.4 | 18.3 | 1.006 | 1.001 | 1.006 |
+  | 16 | `xpayRange` | 22.9 | 22.7 | 1.008 | 0.998 | 1.031 |
+  | 16 | `scalRange` | 21.5 | 21.3 | 1.011 | 1.004 | 1.024 |
+  | 16 | `dotRange` | 19.0 | 18.2 | 1.043 | 1.038 | 1.058 |
+  | 16 | `normSqRange` | 15.2 | 14.0 | 1.087 | 1.071 | 1.094 |
+  | 16 | `weightedDotRange` | 23.5 | 23.0 | 1.025 | 1.026 | 1.038 |
+  | 16 | `residualUpdateRange` | 76.9 | 76.0 | 1.012 | 1.008 | 1.023 |
+  | 4096 | `axpyRange` | 4,383 | 4,386 | 0.999 | 1.005 | 1.021 |
+  | 4096 | `control axpyLoop copy` | 4,323 | 4,283 | 1.009 | 1.000 | 1.026 |
+  | 4096 | `control scalLoop copy` | 3,229 | 3,260 | 0.991 | 1.007 | 1.030 |
+  | 4096 | `xpayRange` | 4,365 | 4,292 | 1.017 | 1.000 | 1.017 |
+  | 4096 | `scalRange` | 3,336 | 3,276 | 1.018 | 1.013 | 1.108 |
+  | 4096 | `dotRange` | 4,219 | 4,232 | 0.997 | 1.002 | 1.028 |
+  | 4096 | `normSqRange` | 4,162 | 4,173 | 0.997 | 1.000 | 1.012 |
+  | 4096 | `weightedDotRange` | 4,295 | 4,274 | 1.005 | 1.003 | 1.009 |
+  | 4096 | `residualUpdateRange` | 5,511 | 5,515 | 0.999 | 1.001 | 1.017 |
+  | 10⁶ | `axpyRange` | 1,161,867 | 1,162,771 | 0.999 | 1.004 | 1.018 |
+  | 10⁶ | `control axpyLoop copy` | 1,162,126 | 1,148,692 | 1.012 | 1.003 | 1.018 |
+  | 10⁶ | `control scalLoop copy` | 861,538 | 879,829 | 0.979 | 1.003 | 1.017 |
+  | 10⁶ | `xpayRange` | 1,180,878 | 1,185,218 | 0.996 | 0.998 | 1.017 |
+  | 10⁶ | `scalRange` | 861,026 | 852,179 | 1.010 | 1.009 | 1.024 |
+  | 10⁶ | `dotRange` | 1,103,509 | 1,106,045 | 0.998 | 0.999 | 1.015 |
+  | 10⁶ | `normSqRange` | 1,086,671 | 1,078,764 | 1.007 | 1.000 | 1.024 |
+  | 10⁶ | `weightedDotRange` | 1,177,559 | 1,193,864 | 0.986 | 0.990 | 1.011 |
+  | 10⁶ | `residualUpdateRange` | 1,593,973 | 1,597,155 | 0.998 | 0.994 | 1.005 |
+
+  Every kernel is within 1.09 of its loop at every length (best against best; the worst single
+  execution is 1.108, `scalRange` at 4096), and the medians are within 1.071. At 4096 and 10⁶ the
+  ratios are 0.97–1.02 (a loop of identical instructions, memory-bound). The residual's loop and
+  the checksums agree. The empty-range rows (≈ 6 ns per call, all of it the sweep) show that the
+  call path of a kernel (two conversions `Nat → USize`, one comparison, the call) costs no more than
+  the hand-written loop's own.
+- **What had to change to get there** (eight builds of the bench, 6–10 executions each, are in
+  `/tmp/numlean-g1-p3/s9`; the first run missed the criterion):
+  1. `residualUpdateRange` was 1.16–1.17 of its loop at 4096 (1.09 at 10⁶). Cause, from the
+     `objdump` of the two loops: the same instructions except for the loop control, a count
+     (`dec`/`test`) and an index (`inc`) against the loop's index and a bound (`inc`, `cmp`), one
+     more induction variable in a loop of 13 instructions. `residualLoop` is now controlled by the
+     index alone (`idx == stop`): 1.03 at 4096 and 0.98 at 10⁶ (later 1.00 and 1.00).
+  2. At 16 elements the shared count-down strided kernels (`axpyStrided`, `scalStrided`, and the
+     `xpayStrided` I had added in s6) were 5–18 % over a hand-written loop (5 pushes and three
+     address computations in the prologue and 4 instead of 3 loop-control instructions per element);
+     the element-wise range kernels have their own single-index loops, `axpyRangeLoop`,
+     `xpayRangeLoop`, `scalRangeLoop` (the step text asked to reuse the strided kernels; `xpayStrided`
+     is deleted), and `normSqRange` its own `normSqLoop` (one index; `dotStrided` of `x` with itself
+     counted two indices and a count). `dotRange` keeps `dotStrided` and `weightedDotRange` its
+     `weightedDotStrided` (1.04 and 1.03 at 16). Same arithmetic, same order: the tests of s6–s8
+     pass unchanged.
+  3. The call path: `(hi - lo).toUSize` put a `Nat` subtraction, a conversion and an addition between
+     the arguments and the first iteration (about 2 ns per call on the empty range, 10–20 % of a call
+     on 16 elements). `rangeStop lo hi = if lo < hi then hi.toUSize else lo.toUSize` and
+     `rangeCount = rangeStop - lo.toUSize` (exact since `hi ≤ n < USize.size`, and for a `lo` beyond
+     `USize.size` the range is empty by the comparison, as before): the empty-range cost is now the
+     loop's (0.93–1.06).
+- **Code placement.** The remaining differences at 16 elements are not in the loops. The element-wise
+  kernel loops and their hand-written counterparts are the same instruction sequences (`objdump
+  -d --disassemble=<symbol>`, addresses and register names stripped: `axpy`, `xpay`, `scal` differ
+  only in the entry test `je` / `jae`), yet the ratio of `scalRange` at 16 elements took the values
+  0.83, 1.18 and 1.01 in three builds of the same source, and the loop's start address moves
+  between builds (`axpy`: offset `0x10` of its 64-byte line in the kernel, `0x20` in the loop). The
+  control rows (the loop against a copy of itself) are 0.98–1.02 in the final build, so the final
+  numbers are close to the floor, but in other builds a row at 16 elements moved by ±15 % with no
+  change in its code; a ratio of 1.0 ± 0.1 is the resolution of this bench at 16 elements.
+- **IR checks of the phase** (all in the generated C, `lake env lean -c` of a scratch file or the
+  `.lake/build/ir` file of the bench; the sections above have the excerpts):
+  - BLAS-1 fast path (s2, s3): `x + y`, `a • x`, `Axpy.axpy`, `inner` at `Float^[n]` (run-time `n`)
+    and `Float^[2]`: reads of the identity layout, then one call of the strided kernel; 0 heap objects
+    per call (5 before; 2 for the literal add/smul/axpy, 5 for the literal `inner`); no array,
+    `toVector`, `mapMUnsafe`, `loopShape`, `loopStrides`, closure, `lean_apply`, `lean_box_float` in
+    the loops. Rank 2 (`h(m, n)` layouts, the view `A[1:5, 2:8]& + B`) and a left-nested rank 3: a row
+    loop around the kernel (the caller builds the run-time shape nodes; the view's `nX = 1` axis and
+    regrouping nodes are View's).
+  - gemv, ger, gemm (s4): row loops with one `mulAddStrided`/`gerColsStrided` call per row or per
+    entry, no array or closure; the run-time layouts of `VMul.lean` (3 and 6 nodes) are the caller's.
+  - `CopyInto.copyInto` and `copySlice` (s5): the contiguity test inlined (no allocation), one
+    `__builtin_memcpy` (after `lean_copy_byte_array` if `dst` is shared), the strided fallback is the
+    `walk2` row loop; `copySliceSelf`, `swapSliceSelf`, `tensorScatterAdd` the same `walk2` loops.
+  - Every range kernel (s6–s8, re-checked in s9 after the loop changes): `axpyRange`, `xpayRange`,
+    `scalRange` one loop with the exclusivity test per element (`lean_copy_byte_array` only when
+    shared); `dotRange`, `normSqRange`, `weightedDotRange` one loop returning an unboxed `double`
+    with no store; `residualUpdateRange` one loop with the sums as `double` arguments and, at the exit,
+    two `lean_box_float` and one `lean_alloc_ctor`. No `lean_alloc_*` (the residual's exit aside),
+    `lean_box_float`, array operation, closure or `lean_apply` in any of them.
+  - Not checked / left: the native `Complex64` `dot`, `gemv` and `gemm` still build their descriptor
+    `Array Nat` per call (outside this phase); `layoutGatherImpl` keeps `loopShape`/`loopStrides`.
+- **Status of the exit criterion.**
+  - `lake build NumLeanAll Tests` passes with no new warnings, no unproved placeholders, `lake exe tests` passes:
+    **done**.
+  - Fast path, small-`n` overhead: **removed** — 100 ns → 1.4–3.7 ns per call at `n = 2`, 4–8 ns per
+    call; at `n = 16` 14–21 ns (5–7× faster); the remaining cost is explained (s3: 1.5–7 ns at
+    `n = 16`, the `Tensor.dot` wrapper and `nI * nX`, and an unexplained 7 ns for `a • x` at `n = 16`
+    that is in the kernel and not in the setup); L-BFGS at `Float^[2]` 9.0× → 1.24× of flat loops;
+    matrix kernels not slower (s4).
+  - Fused kernels within 10 % of hand-written loops: **done**, with the table above (best-against-best
+    ≤ 1.09 at every length, worst single execution 1.108, placement noise as above).
+  - IR checks recorded: **done** (list above).
+  - Open: the Phase 3 text's idea of a `stride == 1` test selecting a unit-stride kernel was not
+    needed; `d := r*w + β*d` (PCG direction) is not provided (s6).
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage

@@ -108,6 +108,11 @@ lean_exe blas1FixedCostBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe rangeKernelsBenchmark where
+  root := `Benchmarks.RangeKernelsBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe copySliceBenchmark where
   root := `Benchmarks.CopySliceBenchmark
   supportInterpreter := true
