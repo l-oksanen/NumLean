@@ -239,6 +239,41 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    arithmetic instances, spec lemmas or `rfl` facts about their operations. Container and indexing
    facts (e.g. `LawfulSetElem` of a tensor in `Buffer Float`) are not arithmetic and stay.
 
+### Norm laws and in-place copy
+
+`LawfulRNorm X` says that `rnorm` is a continuous seminorm over `ℝ`: the triangle inequality,
+`rnorm (c • v) = |c| * rnorm v` and continuity. `LawfulRNormInner 𝕜 X` says `rnorm v = norm₂ 𝕜 v`.
+Both are `Lawful*` classes because rounded norms (`Float`) violate them (convention 9).
+
+They live in `NumLean/Interfaces/Algebra/RNorm/Lawful.lean`, which the aggregator
+`NumLean/Interfaces/Algebra.lean` does not import, to avoid an import cycle through
+`AdjointSpace.Basic`. Consequences: `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`,
+`LawfulRNorm.rnorm_nonneg`.
+
+Instances (`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`): `Tensor.instLawfulRNormReal` for every
+tensor over `ℝ` (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`), `Tensor.instLawfulRNormComplex`
+for every tensor over `ℂ`, and `Tensor.instLawfulRNormInner`, generic over an `[RCLike K]` storage
+scalar (so `ℂ^[I]` too). Products (`NumLean/Data/Prod/Algebra/LawfulRNorm.lean`):
+`instLawfulRNormProd` and `instLawfulRNormInnerProd`. Floats have none.
+
+Generic code takes them as instance arguments, never as hypotheses: `[LawfulRNorm X]` for error
+bounds stated in `rnorm`, `[LawfulRNormInner ℝ X]` where both norms are used. Tests:
+`Tests/LawfulRNorm.lean`.
+
+`CopyInto X` (`NumLean/Interfaces/CopyInto.lean`) has `copyInto x dst = x`: the result reuses
+`dst`'s buffer when it is exclusive and never reads `dst`. `axpy 1 x (0 • dst)` is not a
+replacement: a NaN in `dst` would survive (`0 * NaN = NaN`), and it costs an extra pass.
+
+The law `copyInto_eq` is a field (`[simp]`). There is no `LawfulCopyInto`, because a copy does no
+arithmetic and the law holds for floats (the naming rule: `*Ops` classes carry the laws that hold
+for every instance). `CopyInto.byValue` is the plain implementation, opt-in as a `def`, not an
+instance.
+
+Instances: `instCopyIntoOfRCOps` (scalars), `instCopyIntoProd` (componentwise) and
+`Tensor.instCopyInto` (`NumLean/Data/Tensor/CopyInto.lean`; every storage, one
+`TensorType.copySlice` on the identity layout, which is one `memcpy` for contiguous `Buffer`
+storage). Tests: `Tests/CopyInto.lean`.
+
 ### Products and `AdjointSpace`
 
 On `A × B`, `rnorm` is the L2 norm, `rnorm (x, y) = sqrt (rnorm x ^ 2 + rnorm y ^ 2)`, over any

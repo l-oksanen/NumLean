@@ -15,8 +15,12 @@ It is a `Lawful*` class because rounded norms (`Float`) violate these laws (desi
 The laws are stated on `rnorm` and not through Mathlib's `‖·‖` because the Mathlib norm on a
 product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.
 
-Instances: `ℝ^[J]` (so `ℝ^[I, J]`), nested `Tensor (ℝ^[J]) I` and products of lawful components
-(added by the following steps of the plan). -/
+Instances: `Tensor.instLawfulRNormReal` covers every tensor over the real storage scalar `ℝ`
+(`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`) and `Tensor.instLawfulRNormComplex` every tensor
+over the complex storage scalar `ℂ` (`ℂ^[I]` and the like), both in
+`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`. `instLawfulRNormProd` covers products of lawful
+components (the L2 `instRNormProd`), in `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`. Floats have
+no instance: rounded norms break the laws. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X ℝ] : Prop where
   rnorm_add_le : ∀ u v : X, RNorm.rnorm (u + v) ≤ RNorm.rnorm u + RNorm.rnorm v
@@ -25,10 +29,13 @@ class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X 
 
 /-- The computable norm is the Hilbert norm of the inner product: `rnorm v = norm₂ 𝕜 v`
 (`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (design rule 1). It is
-the assumption of the methods that use both norms (`newtonKrylov`, `minimize`).
+the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimize`).
 
-Instances: `ℝ^[J]` (so `ℝ^[I, J]`), nested `Tensor (ℝ^[J]) I` and products of components with an
-`AdjointSpace` inner product (added by the following steps of the plan). -/
+Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`, is
+generic over an `[RCLike K]` storage scalar, so it covers `ℝ^[I]`, `ℝ^[I, J]`, nested real tensors
+and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`,
+covers products of components with an `AdjointSpace` inner product. Floats have no instance:
+rounded norms break the law. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNormInner (𝕜 : Type) (X : Type) [RCLike 𝕜] [Inner 𝕜 X] [RNorm X ℝ] : Prop where
   rnorm_eq_norm₂ : ∀ v : X, RNorm.rnorm v = norm₂ 𝕜 v
