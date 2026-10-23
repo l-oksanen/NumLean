@@ -7,8 +7,11 @@ usage: python3 -I Benchmarks/doubleDoubleLoopCheck.py [.lake/build/ir/Benchmarks
 For every specialised loop (`map*to*`, `chain*` `..._spec__N`) it prints the allocation, boxing and
 closure calls found in the loop body (the `else` branch of the tail-recursive function, ending in
 `goto _start`) and in the exit branch. The loop body must be clean: only array reads and writes,
-float operations, `numlean_float_fma` calls and the `Nat` increment of the index. The final pair of
-the exit branch is allocated once per call, not per element.
+float operations, `fma` calls (C `fma`, bound with `@[extern "fma"]`) and the `Nat` increment of the
+index. The final pair of the exit branch is allocated once per call, not per element.
+
+That the `fma` calls are compiled to inline `vfmadd` instructions (and no `a * b + c` is fused) is
+checked on the machine code by `Benchmarks/fmaCodeCheck.py`.
 """
 import re
 import sys
@@ -31,6 +34,6 @@ for part in re.split(r"\n(?=LEAN_EXPORT |static )", src):
     loop, exit_ = part[i:], part[:i]
     count = lambda t: {k: t.count(k) for k in bad if t.count(k)} or "clean"
     print(name, "| loop body:", count(loop), "| exit:", count(exit_),
-          "| fma calls", loop.count("numlean_float_fma"), "| loops", loop.count("goto _start"))
+          "| fma calls", len(re.findall(r"\bfmaf?\(", loop)), "| loops", loop.count("goto _start"))
     failed |= count(loop) != "clean"
 sys.exit(1 if failed else 0)
