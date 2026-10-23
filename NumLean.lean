@@ -80,6 +80,7 @@ public import NumLean.Data.Scalars.Float32.Bits
 public import NumLean.Data.Scalars.Float32.Fma
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float32.HasFlatRepr
+public import NumLean.Data.Scalars.Float32.RealModel
 public import NumLean.Data.Scalars.Float32.Rounding
 public import NumLean.Data.Scalars.Float32.TensorRounding
 public import NumLean.Data.Scalars.Float64
