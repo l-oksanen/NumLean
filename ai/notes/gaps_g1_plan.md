@@ -420,6 +420,119 @@ complex code writes `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]`
 recorded here (fast path: the small-`n` overhead removed or the remaining cost explained; fused
 kernels within 10 % of hand-written loops); IR checks recorded.
 
+### Phase 3 decisions
+
+**s1: baseline before any change** (no library code touched; commit `17fd3d0`, plus the bench).
+
+- **Bench.** `Benchmarks/Blas1FixedCostBenchmark.lean`, target `lean_exe blas1FixedCostBenchmark`
+  (`lake build blas1FixedCostBenchmark`). Rows: `x + y`, `a • x`, `Axpy.axpy a x y`, `inner Float x y`
+  at `Float^[n]` for run-time `n ∈ {2, 16, 4096, 10^6}` (`n` is `literal + (runtimeOne - 1).toNat`) and
+  at the literal type `Float^[2]`; each operation is a `@[noinline]` function of its own (`addOp`,
+  `smulOp`, `axpyOp`, `innerOp`, and `…Op2` at `Float^[2]`) so that the C of one call can be read; each
+  is paired with a reference (`refAxpy`, `refScal`, `refDot`: tail-recursive `USize` loop over
+  `Tensor.uget`/`Tensor.uset`, the bound as a parameter, the arithmetic of `tensorAxpy`/`tensorScal`/
+  `tensorDot` in the same order; `x + y` is `z[i] + 1 * y[i]` as `tensorAxpy 1 y x` is). Harness as in
+  `TensorOpsBenchmark` (inputs outside the timed region, output threaded to the next repetition,
+  `runtimeOne` constants, `reps` doubled until a trial takes ≥ 10 ms, checksum columns: operation and
+  reference make the same number of repetitions and their checksums agree to the last digit) and
+  `timePair` of `ForAllBenchmark` (the two bodies alternate run by run, 15 runs each, the order swapped
+  every other run). The L-BFGS rows run `lbfgsDirection` (copied verbatim from
+  `SciLean/Optimization/Internal/Impl/LBFGS.lean`, generic in `{R Rs} [RealModelOps R Rs] {X}
+  [AddGroupOps X] [SMul R X] [Axpy R X] [Inner R X]`, specialised at `Float^[2]` by the compiler) with a
+  full ring of 5 and 10 pairs in `Array X` against `lbfgsDirectionFlat`, the same recursion with the
+  reference loops (`refDot`, `refAxpy`, `refScal`); the gradient is shared with the closure, so the
+  first update of each direction copies it, as in the descent loop.
+- **Command and conditions.** `LD_LIBRARY_PATH=.lake/build/lib taskset -c 11
+  .lake/build/bin/blas1FixedCostBenchmark` (one execution is ~8 s), on the i7-1280P laptop, CPU 11
+  (odd P-core thread), 6 executions back to back by a gate script that waited for load < 6 (it was
+  2.1–2.6 at every start), CPU 10 ≥ 90 % and CPU 11 ≥ 97 % idle over 3 s before each; `user` = `wall` in
+  all six (no suspend). The table is, per body, the minimum over the six executions of the best trial
+  (the P-core clock moves between executions: the operation at `n = 2` ranges over 106–145 ns, the
+  reference over 4.0–5.4 ns, so only minima of both are comparable). Baseline binary: `/tmp/numlean-g1-p3/blas1FixedCostBenchmark.before`
+  (with `/tmp/numlean-g1-p3/lib/libNumLeanNative.so`, `LD_LIBRARY_PATH=/tmp/numlean-g1-p3/lib`), built
+  at `17fd3d0` + `Benchmarks/Blas1FixedCostBenchmark.lean` + the lakefile entry; a later step runs old
+  and new alternately, or rebuilds the baseline with `git archive 17fd3d0`.
+- **Before table** (ns per call; setup = operation − reference; the reference is the loop alone):
+
+  | `n` | operation | operation | reference | setup | ratio |
+  |---|---|---:|---:|---:|---:|
+  | 2 | `x + y` | 106.5 | 4.0 | 102.5 | 26.6 |
+  | 2 | `a • x` | 109.7 | 4.5 | 105.2 | 24.4 |
+  | 2 | `Axpy.axpy a x y` | 108.4 | 3.8 | 104.6 | 28.5 |
+  | 2 | `inner Float x y` | 108.7 | 7.0 | 101.7 | 15.5 |
+  | 16 | `x + y` | 119.7 | 18.1 | 101.6 | 6.6 |
+  | 16 | `a • x` | 121.9 | 14.6 | 107.3 | 8.4 |
+  | 16 | `Axpy.axpy a x y` | 122.4 | 18.0 | 104.4 | 6.8 |
+  | 16 | `inner Float x y` | 113.4 | 10.1 | 103.3 | 11.2 |
+  | 4096 | `x + y` | 4436 | 4191 | 245 | 1.06 |
+  | 4096 | `a • x` | 3036 | 3319 | −282 | 0.91 |
+  | 4096 | `Axpy.axpy a x y` | 4235 | 4090 | 145 | 1.04 |
+  | 4096 | `inner Float x y` | 4220 | 4883 | −663 | 0.86 |
+  | 10⁶ | `x + y` | 1 329 738 | 1 254 507 | 75 231 | 1.06 |
+  | 10⁶ | `a • x` | 785 706 | 871 487 | −85 781 | 0.90 |
+  | 10⁶ | `Axpy.axpy a x y` | 1 150 578 | 1 125 483 | 25 095 | 1.02 |
+  | 10⁶ | `inner Float x y` | 1 117 114 | 1 100 976 | 16 138 | 1.01 |
+  | `Float^[2]` | `x + y` | 49.5 | 3.8 | 45.7 | 13.0 |
+  | `Float^[2]` | `a • x` | 49.3 | 4.3 | 45.0 | 11.5 |
+  | `Float^[2]` | `Axpy.axpy a x y` | 48.3 | 3.8 | 44.5 | 12.7 |
+  | `Float^[2]` | `inner Float x y` | 106.8 | 4.3 | 102.5 | 24.8 |
+
+  Reading: the setup is ≈ 100 ns per call at run-time `n`, independent of `n` and of the operation
+  (three times the cost of the whole loop at `n = 16`, and the whole cost at `n = 2`). At the literal
+  type `Float^[2]` the compiler folds the shape vector into a constant, which halves the setup (≈ 45 ns)
+  for `+`, `•` and `axpy`, but not for `inner` (≈ 102 ns: `Tensor.dot` is specialised, not inlined, and
+  nothing folds). The rows with ratio < 1 at `n ≥ 4096` are not a negative setup: operation and reference
+  run the same loads, multiply and add (`dotStrided` counts a `count` down, `refDotLoop` compares with
+  `stop`; neither has a bounds check, both are unboxed `double` loops in the C), so ±14 % there is the
+  difference of two tight loops of the same kind (loop control and code placement; not investigated
+  further), and the setup is only measurable at small `n`. The loop-only cost is therefore known to
+  about ±15 % at `n ≥ 4096`, the setup to a few ns at `n ≤ 16`.
+- **L-BFGS pattern** (`Float^[2]`, ns per direction, same table conventions):
+
+  | pairs | `lbfgsDirection` (generic) | flat loops | setup | ratio |
+  |---|---:|---:|---:|---:|
+  | 5 | 2061 | 230 | 1831 | 9.0 |
+  | 10 | 3979 | 462 | 3517 | 8.6 |
+
+  A direction makes `4m + 2` generic calls (`dot` and `axpy` for each pair in both loops, `γ • q`,
+  `-r`): 22 and 42, and 1831/22 = 83 ns, 3517/42 = 84 ns of setup per call, which is the setup of the
+  table at `Float^[2]` (10 `dot`s at ≈ 102 ns and 12 other calls at ≈ 45 ns would give 1560 ns; the
+  remainder is not attributed). The specialised `lbfgsDirection`
+  of the C (`lbfgsDirection … benchLbfgs_spec__0`) has no `lean_apply`: the instance arguments are
+  specialised, so the whole cost is the setup of the tensor calls. In SciLean's `optim.lbfgs` the ratio is
+  only 0.19/0.137 because the line search and the function evaluations are in both.
+- **Allocations and setup calls per call**, from `.lake/build/ir/Benchmarks/Blas1FixedCostBenchmark.c`
+  (with `NumLean/Data/HTuple/Basic.c` and `NumLean/Data/Tensor/LoopShape.c` for the callees outside the
+  bench). The setup of every operation is the same sequence (`tensorAxpyImpl`, `tensorScalImpl`,
+  `tensorDotImpl`: `shape.toVector.map`, `loopShape`, the stride `toVector.map`, `loopStrides`, then the
+  `…Rec` kernel); a heap object is `lean_alloc_ctor`, `lean_mk_empty_array_with_capacity` or
+  `lean_box_usize` (the elements of an `Array USize` are boxed, and each `lean_box_usize` allocates):
+  - **Run-time `n`** (`addOp`, `smulOp`, `axpyOp`, `innerOp`): one `lean_obj_once` read of the identity
+    layout (its stride) and 3–4 more once-cells (`1.0`, the rank, the offset `0`, a flag; 5
+    in `addOp`/`innerOp`, 4 in `smulOp`/`axpyOp`); `lean_alloc_ctor(1, 1, 0)` (the `HTuple` leaf holding
+    `n`); `HTuple.toVector` twice (shape: `lean_mk_empty_array_with_capacity(1)` + `lean_array_push`;
+    stride: the same, from the once-cell layout); `Array.mapMUnsafe` twice (`Nat → USize`, one
+    `lean_box_usize` per vector, in place); `Tensor.loopShape`, `Tensor.loopStrides` (no allocation, a
+    `lean_nat_dec_eq` on the rank); then `axpyRec`/`scalRec`/`dotRec` (specialised at `Float` in the bench)
+    reads `shape[dim]!`, `xStrides[dim]!`, `yStrides[dim]!` through `lean_array_fget_borrowed` +
+    `lean_unbox_usize` behind `dim < r` and `dim + 1 < r` tests (`lean_nat_add`, `lean_nat_dec_lt`; the
+    `foldRcoNativeLoop` branch for outer axes and `l_outOfBounds` are not taken) and calls the loop
+    `axpyStrided`/`scalStrided`/`dotStrided` (tail-recursive on `USize`, unboxed `double`; `axpyStrided`
+    and `scalStrided` call `lean_copy_byte_array` only if the storage is shared, which it is not in the
+    bench). **5 heap objects per call**: 1 leaf, 2 arrays, 2 boxed `USize`; all freed at the end of the
+    call (`lean_dec_ref` of the two vectors).
+  - **Literal `Float^[2]`**, `addOp2`, `smulOp2`, `axpyOp2`: the shape vector is a once-cell constant
+    (`addOp2___closed__4`, no leaf, no `toVector`, no `mapMUnsafe`); the stride is still built:
+    `HTuple.toVector` (1 array) + `Array.mapMUnsafe` (1 `lean_box_usize`) + `loopStrides`; the same
+    `axpyRec`/`scalRec` and loop. **2 heap objects per call**, 5–6 once-cells.
+  - **`innerOp2`** (`Float^[2]`): `Tensor.dot` specialised and not inlined, with the same sequence as at
+    run-time `n` (leaf, 2 × `toVector`, 2 × `mapMUnsafe`): **5 heap objects per call**, then `dotRec` and
+    `dotStrided`.
+  - Nothing in these functions is removed by the compiler: the vectors are heap `Array`s, which Lean
+    never scalar-replaces (Phase 3 text).
+- **Not done here** (later steps): any change to the library; the fixes, the after-table and the C check
+  of the fast path.
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
