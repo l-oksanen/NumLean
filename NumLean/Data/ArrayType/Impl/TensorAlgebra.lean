@@ -2,7 +2,6 @@ module
 
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Data.ArrayType.Impl.TensorType
-public import NumLean.Data.Tensor.LoopShape
 public import NumLean.Data.Tensor.LayoutWalk
 
 /-!
@@ -15,14 +14,15 @@ logical definitions in `NumLean/Data/ArrayType/TensorAlgebra.lean`. They port th
 * Offsets and strides are `USize`; bounds are `lcProof` (the layouts are in bounds, and arrays
   have fewer than `USize.size` elements at run time).
 * The last axis is a count-down loop advancing the offsets by their strides (`…Strided`). The
-  BLAS-1 kernels (`tensorSum`, `tensorDot`, `tensorAxpy`, `tensorAxpySelf`, `tensorScal`,
-  `tensorMul`) run the axes before it with `Tensor.walk1`/`walk2`
-  (`NumLean/Data/Tensor/LayoutWalk.lean`), which recurse on the profile and read the shape and
-  the strides straight from the layout's `HTuple`s: at a literal profile the recursion unrolls and
-  no array is built, and at rank 1 the call is the strided kernel alone. The matrix kernels
-  (`tensorGemv`, `tensorGer`, `tensorGemm`) still loop over `loopShape`/`loopStrides` vectors of
-  the layouts with `for_all` and recurse on the axis number (`…Rec`).
-* Both traversals have the order of the logical `for_all` loops (outer axes first, the last leaf
+  axes before it are run by `Tensor.walk1`/`walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`), which
+  recurse on the profile and read the shape and the strides straight from the layout's `HTuple`s:
+  at a literal profile the recursion unrolls and no array is built, and at rank 1 the call is the
+  strided kernel alone. The matrix kernels nest the walks: `tensorGemv` walks the row group and,
+  per row, the column group (`gemvRowsStrided`); `tensorGer` the rows and, per row, the columns
+  (`gerRowsStrided`); `tensorGemm` the rows, per row the columns (`gemmRowsStrided`) and per entry
+  the `k` group (`gemmColsStrided`). Each nested walk is inside the body of the outer one, and the
+  helper that holds it is specialized on the inner profile.
+* The walks have the order of the logical `for_all` loops (outer axes first, the last leaf
   innermost), so reductions add in the same order and give the same floating-point results.
 * Each element is combined exactly as in the `Vector` specification (`yᵢ + a * xᵢ`, `acc + star xᵢ
   * yᵢ`, …). Scalar constants (the `0` of the accumulators, `alpha`, `beta`, `alpha * xᵢ` of
@@ -74,22 +74,6 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [RingOps K]
     mulAddStrided as (aIdx + aStride) aStride xs (xIdx + xStride) xStride (count - 1)
       (acc + ArrayType.uget as aIdx lcProof * ArrayType.uget xs xIdx lcProof)
 
-/-- `∑ as[a] * xs[x]` over a shape from axis `dim` on, accumulating into `acc`. -/
-@[specialize] unsafe def mulAddRec {r : Nat} (dim : Nat) (shape : Vector USize r)
-    (as : Ks) (aOff : USize) (aStrides : Vector USize r)
-    (xs : Ks) (xOff : USize) (xStrides : Vector USize r) (acc : K) : K := Id.run do
-  let mut acc := acc
-  if dim + 1 < r then
-    let size := shape[dim]!
-    let aStride := aStrides[dim]!
-    let xStride := xStrides[dim]!
-    for_all i in 0...size do
-      acc := mulAddRec (dim + 1) shape as (aOff + i * aStride) aStrides
-        xs (xOff + i * xStride) xStrides acc
-  else if dim < r then
-    acc := mulAddStrided as aOff aStrides[dim]! xs xOff xStrides[dim]! shape[dim]! acc
-  return acc
-
 /-! ### Element-wise updates -/
 
 /-- `ys[yIdx] := ys[yIdx] + a * xs[xIdx]` for `count` strided pairs. -/
@@ -131,41 +115,35 @@ destination elements are disjoint, so reading the updated `data` reads the origi
     mulStrided xs (xIdx + xStride) xStride (ArrayType.uset ys yIdx y lcProof)
       (yIdx + yStride) yStride (count - 1)
 
-/-! ### Matrix kernels -/
+/-! ### Matrix kernels
 
-/-- Rows of `tensorGemv` along the last row axis: `y[yIdx] := alpha * (∑ⱼ A[aIdx + …] * x[…]) +
-beta * y[yIdx]` for `count` rows, the inner sum starting from `zero`. -/
-@[specialize] unsafe def gemvRowsStrided {rc : Nat} (cols : Vector USize rc) (alpha beta zero : K)
-    (A : Ks) (aIdx aRowStride : USize) (aColStrides : Vector USize rc)
-    (x : Ks) (xOff : USize) (xStrides : Vector USize rc)
+The row group is walked by `walk2` in the wrappers; its body (`…RowsStrided`) runs `count` rows
+and walks the column group of each row with a nested `walk2` (and, for `tensorGemm`, the `k`
+group of each entry with a third). The nested walks are in the bodies, so each is specialized on
+its own profile (`@[specialize rc]` etc.). -/
+
+/-- `acc + ∑ as[a] * xs[x]` over `shape` through two layouts, outer axes first: the inner sums of
+`tensorGemv` and `tensorGemm`. -/
+@[inline] unsafe def mulAddWalk {r : Rank} (shape : Shape r)
+    (as : Ks) (aOff : USize) (aStrides : HTuple (HTuple Nat .leaf) r)
+    (xs : Ks) (xOff : USize) (xStrides : HTuple (HTuple Nat .leaf) r) (acc : K) : K :=
+  walk2 (fun aIdx aStride xIdx xStride count acc =>
+      mulAddStrided as aIdx aStride xs xIdx xStride count acc)
+    r shape aStrides xStrides aOff xOff acc
+
+/-- `count` rows of `tensorGemv` along the last row axis: `y[yIdx] := alpha * (∑ⱼ A[aIdx + …] *
+x[…]) + beta * y[yIdx]`, the inner sum over the column group `cols` starting from `zero`. -/
+@[specialize rc] unsafe def gemvRowsStrided {rc : Rank} (cols : Shape rc)
+    (aColStrides xStrides : HTuple (HTuple Nat .leaf) rc) (alpha beta zero : K)
+    (A : Ks) (aIdx aRowStride : USize) (x : Ks) (xOff : USize)
     (y : Ks) (yIdx yStride : USize) (count : USize) : Ks :=
   if count == 0 then
     y
   else
-    let acc := mulAddRec 0 cols A aIdx aColStrides x xOff xStrides zero
+    let acc := mulAddWalk cols A aIdx aColStrides x xOff xStrides zero
     let v := alpha * acc + beta * ArrayType.uget y yIdx lcProof
-    gemvRowsStrided cols alpha beta zero A (aIdx + aRowStride) aRowStride aColStrides
-      x xOff xStrides (ArrayType.uset y yIdx v lcProof) (yIdx + yStride) yStride (count - 1)
-
-/-- `tensorGemv` from row axis `dim` on. -/
-@[specialize] unsafe def gemvRowsRec {rr rc : Nat} (dim : Nat)
-    (rows : Vector USize rr) (cols : Vector USize rc) (alpha beta zero : K)
-    (A : Ks) (aOff : USize) (aRowStrides : Vector USize rr) (aColStrides : Vector USize rc)
-    (x : Ks) (xOff : USize) (xStrides : Vector USize rc)
-    (y : Ks) (yOff : USize) (yStrides : Vector USize rr) : Ks := Id.run do
-  let mut y := y
-  if dim + 1 < rr then
-    let size := rows[dim]!
-    let aRowStride := aRowStrides[dim]!
-    let yStride := yStrides[dim]!
-    for_all i in 0...size do
-      y := gemvRowsRec (dim + 1) rows cols alpha beta zero
-        A (aOff + i * aRowStride) aRowStrides aColStrides x xOff xStrides
-        y (yOff + i * yStride) yStrides
-  else if dim < rr then
-    y := gemvRowsStrided cols alpha beta zero A aOff aRowStrides[dim]! aColStrides
-      x xOff xStrides y yOff yStrides[dim]! rows[dim]!
-  return y
+    gemvRowsStrided cols aColStrides xStrides alpha beta zero A (aIdx + aRowStride) aRowStride
+      x xOff (ArrayType.uset y yIdx v lcProof) (yIdx + yStride) yStride (count - 1)
 
 /-- `A[aIdx] := A[aIdx] + ax * y[yIdx]` for `count` strided pairs, where `ax = alpha * x[i]` is
 the row factor. -/
@@ -178,99 +156,53 @@ the row factor. -/
     gerColsStrided ax y (yIdx + yStride) yStride (ArrayType.uset A aIdx v lcProof)
       (aIdx + aStride) aStride (count - 1)
 
-/-- The columns of one row of `tensorGer` from column axis `dim` on. -/
-@[specialize] unsafe def gerColsRec {rc : Nat} (dim : Nat) (cols : Vector USize rc) (ax : K)
-    (y : Ks) (yOff : USize) (yStrides : Vector USize rc)
-    (A : Ks) (aOff : USize) (aColStrides : Vector USize rc) : Ks := Id.run do
-  let mut A := A
-  if dim + 1 < rc then
-    let size := cols[dim]!
-    let yStride := yStrides[dim]!
-    let aColStride := aColStrides[dim]!
-    for_all j in 0...size do
-      A := gerColsRec (dim + 1) cols ax y (yOff + j * yStride) yStrides
-        A (aOff + j * aColStride) aColStrides
-  else if dim < rc then
-    A := gerColsStrided ax y yOff yStrides[dim]! A aOff aColStrides[dim]! cols[dim]!
-  return A
+/-- `count` rows of `tensorGer` along the last row axis: the row factor `ax = alpha * x[xIdx]`
+once per row, then the column group `cols` of the row through `gerColsStrided`. -/
+@[specialize rc] unsafe def gerRowsStrided {rc : Rank} (cols : Shape rc)
+    (yStrides aColStrides : HTuple (HTuple Nat .leaf) rc) (alpha : K)
+    (x : Ks) (xIdx xStride : USize) (y : Ks) (yOff : USize)
+    (A : Ks) (aIdx aRowStride : USize) (count : USize) : Ks :=
+  if count == 0 then
+    A
+  else
+    let ax := alpha * ArrayType.uget x xIdx lcProof
+    let A := walk2 (fun yIdx yStride aIdx aStride count A =>
+        gerColsStrided ax y yIdx yStride A aIdx aStride count)
+      rc cols yStrides aColStrides yOff aIdx A
+    gerRowsStrided cols yStrides aColStrides alpha x (xIdx + xStride) xStride y yOff
+      A (aIdx + aRowStride) aRowStride (count - 1)
 
-/-- `tensorGer` from row axis `dim` on; the row factor `alpha * x[i]` is computed once per row. -/
-@[specialize] unsafe def gerRowsRec {rr rc : Nat} (dim : Nat)
-    (rows : Vector USize rr) (cols : Vector USize rc) (alpha : K)
-    (x : Ks) (xOff : USize) (xStrides : Vector USize rr)
-    (y : Ks) (yOff : USize) (yStrides : Vector USize rc)
-    (A : Ks) (aOff : USize) (aRowStrides : Vector USize rr) (aColStrides : Vector USize rc) :
-    Ks := Id.run do
-  let mut A := A
-  if dim < rr then
-    let size := rows[dim]!
-    let xStride := xStrides[dim]!
-    let aRowStride := aRowStrides[dim]!
-    if dim + 1 < rr then
-      for_all i in 0...size do
-        A := gerRowsRec (dim + 1) rows cols alpha x (xOff + i * xStride) xStrides
-          y yOff yStrides A (aOff + i * aRowStride) aRowStrides aColStrides
-    else
-      for_all i in 0...size do
-        let ax := alpha * ArrayType.uget x (xOff + i * xStride) lcProof
-        A := gerColsRec 0 cols ax y yOff yStrides A (aOff + i * aRowStride) aColStrides
-  return A
-
-/-- The columns `j` of one row of `tensorGemm` along the last column axis:
-`C[cIdx] := alpha * (∑ₖ A[…] * B[bIdx + …]) + beta * C[cIdx]` for `count` columns. -/
-@[specialize] unsafe def gemmColsStrided {rk : Nat} (ks : Vector USize rk) (alpha beta zero : K)
-    (A : Ks) (aOff : USize) (aKStrides : Vector USize rk)
-    (B : Ks) (bIdx bJStride : USize) (bKStrides : Vector USize rk)
+/-- `count` columns `j` of one row of `tensorGemm` along the last column axis:
+`C[cIdx] := alpha * (∑ₖ A[aOff + …] * B[bIdx + …]) + beta * C[cIdx]`, the sum over the `k`
+group `ks` starting from `zero`. -/
+@[specialize rk] unsafe def gemmColsStrided {rk : Rank} (ks : Shape rk)
+    (aKStrides bKStrides : HTuple (HTuple Nat .leaf) rk) (alpha beta zero : K)
+    (A : Ks) (aOff : USize) (B : Ks) (bIdx bJStride : USize)
     (C : Ks) (cIdx cJStride : USize) (count : USize) : Ks :=
   if count == 0 then
     C
   else
-    let acc := mulAddRec 0 ks A aOff aKStrides B bIdx bKStrides zero
+    let acc := mulAddWalk ks A aOff aKStrides B bIdx bKStrides zero
     let v := alpha * acc + beta * ArrayType.uget C cIdx lcProof
-    gemmColsStrided ks alpha beta zero A aOff aKStrides B (bIdx + bJStride) bJStride bKStrides
+    gemmColsStrided ks aKStrides bKStrides alpha beta zero A aOff B (bIdx + bJStride) bJStride
       (ArrayType.uset C cIdx v lcProof) (cIdx + cJStride) cJStride (count - 1)
 
-/-- The columns of one row of `tensorGemm` from column axis `dim` on. -/
-@[specialize] unsafe def gemmColsRec {rj rk : Nat} (dim : Nat)
-    (js : Vector USize rj) (ks : Vector USize rk) (alpha beta zero : K)
-    (A : Ks) (aOff : USize) (aKStrides : Vector USize rk)
-    (B : Ks) (bOff : USize) (bJStrides : Vector USize rj) (bKStrides : Vector USize rk)
-    (C : Ks) (cOff : USize) (cJStrides : Vector USize rj) : Ks := Id.run do
-  let mut C := C
-  if dim + 1 < rj then
-    let size := js[dim]!
-    let bJStride := bJStrides[dim]!
-    let cJStride := cJStrides[dim]!
-    for_all j in 0...size do
-      C := gemmColsRec (dim + 1) js ks alpha beta zero A aOff aKStrides
-        B (bOff + j * bJStride) bJStrides bKStrides C (cOff + j * cJStride) cJStrides
-  else if dim < rj then
-    C := gemmColsStrided ks alpha beta zero A aOff aKStrides B bOff bJStrides[dim]! bKStrides
-      C cOff cJStrides[dim]! js[dim]!
-  return C
-
-/-- `tensorGemm` from row axis `dim` on. -/
-@[specialize] unsafe def gemmRowsRec {ri rj rk : Nat} (dim : Nat)
-    (is : Vector USize ri) (js : Vector USize rj) (ks : Vector USize rk) (alpha beta zero : K)
-    (A : Ks) (aOff : USize) (aIStrides : Vector USize ri) (aKStrides : Vector USize rk)
-    (B : Ks) (bOff : USize) (bJStrides : Vector USize rj) (bKStrides : Vector USize rk)
-    (C : Ks) (cOff : USize) (cIStrides : Vector USize ri) (cJStrides : Vector USize rj) :
-    Ks := Id.run do
-  let mut C := C
-  if dim < ri then
-    let size := is[dim]!
-    let aIStride := aIStrides[dim]!
-    let cIStride := cIStrides[dim]!
-    if dim + 1 < ri then
-      for_all i in 0...size do
-        C := gemmRowsRec (dim + 1) is js ks alpha beta zero
-          A (aOff + i * aIStride) aIStrides aKStrides B bOff bJStrides bKStrides
-          C (cOff + i * cIStride) cIStrides cJStrides
-    else
-      for_all i in 0...size do
-        C := gemmColsRec 0 js ks alpha beta zero A (aOff + i * aIStride) aKStrides
-          B bOff bJStrides bKStrides C (cOff + i * cIStride) cJStrides
-  return C
+/-- `count` rows of `tensorGemm` along the last row axis: the column group `js` of each row
+through `gemmColsStrided`. -/
+@[specialize rj rk] unsafe def gemmRowsStrided {rj rk : Rank} (js : Shape rj) (ks : Shape rk)
+    (bJStrides cJStrides : HTuple (HTuple Nat .leaf) rj)
+    (aKStrides bKStrides : HTuple (HTuple Nat .leaf) rk) (alpha beta zero : K)
+    (A : Ks) (aIdx aIStride : USize) (B : Ks) (bOff : USize)
+    (C : Ks) (cIdx cIStride : USize) (count : USize) : Ks :=
+  if count == 0 then
+    C
+  else
+    let C := walk2 (fun bIdx bJStride cIdx cJStride count C =>
+        gemmColsStrided ks aKStrides bKStrides alpha beta zero A aIdx B bIdx bJStride
+          C cIdx cJStride count)
+      rj js bJStrides cJStrides bOff cIdx C
+    gemmRowsStrided js ks bJStrides cJStrides aKStrides bKStrides alpha beta zero
+      A (aIdx + aIStride) aIStride B bOff C (cIdx + cIStride) cIStride (count - 1)
 
 end Loops
 
@@ -364,8 +296,8 @@ that the size of `ys` is kept. -/
     ys.data
 
 /-- Run-time body of `ArrayType.tensorGemv` (`beta • y + alpha • A x`), attached with
-`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
-elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by nested `walk2`s,
+and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
 have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
 of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
 of `y` is kept. -/
@@ -375,21 +307,19 @@ of `y` is kept. -/
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Tensor K (Fin yn) :=
-  let rows := loopShape (rows.toVector.map (·.toUSize))
-  let cols := loopShape (cols.toVector.map (·.toUSize))
-  let aOff := amap.offset.toScalar.toUSize
-  let aRowStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
-  let aColStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
+  let zero : K := 0
+  let aColStrides := amap.stride.snd
   let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
-  let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
-  tensorOfData (gemvRowsRec 0 rows cols alpha beta 0 A.data aOff aRowStrides aColStrides
-    x.data xOff xStrides y.data yOff yStrides)
+  tensorOfData <| walk2
+    (fun aIdx aRowStride yIdx yStride count yData =>
+      gemvRowsStrided cols aColStrides xmap.stride alpha beta zero A.data aIdx aRowStride
+        x.data xOff yData yIdx yStride count)
+    ra rows amap.stride.fst ymap.stride amap.offset.toScalar.toUSize
+    ymap.offset.toScalar.toUSize y.data
 
 /-- Run-time body of `ArrayType.tensorGer` (rank-one update of `A`), attached with
-`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
-elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by nested `walk2`s,
+and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
 have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
 of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
 of `A` is kept. -/
@@ -399,21 +329,18 @@ of `A` is kept. -/
     (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn))
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (_hamap : amap.Injective) : Tensor K (Fin an) :=
-  let rows := loopShape (rows.toVector.map (·.toUSize))
-  let cols := loopShape (cols.toVector.map (·.toUSize))
-  let xOff := xmap.offset.toScalar.toUSize
-  let xStrides := loopStrides (xmap.stride.toVector.map (·.toScalar.toUSize))
+  let aColStrides := amap.stride.snd
   let yOff := ymap.offset.toScalar.toUSize
-  let yStrides := loopStrides (ymap.stride.toVector.map (·.toScalar.toUSize))
-  let aOff := amap.offset.toScalar.toUSize
-  let aRowStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
-  let aColStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
-  tensorOfData (gerRowsRec 0 rows cols alpha x.data xOff xStrides y.data yOff yStrides
-    A.data aOff aRowStrides aColStrides)
+  tensorOfData <| walk2
+    (fun xIdx xStride aIdx aRowStride count aData =>
+      gerRowsStrided cols ymap.stride aColStrides alpha x.data xIdx xStride y.data yOff
+        aData aIdx aRowStride count)
+    rr rows xmap.stride amap.stride.fst xmap.offset.toScalar.toUSize
+    amap.offset.toScalar.toUSize A.data
 
 /-- Run-time body of `ArrayType.tensorGemm` (`beta • C + alpha • A B`), attached with
-`@[implemented_by]`. Offsets and strides are `USize` (from `loopShape`/`loopStrides`) and
-elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
+`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by nested `walk2`s,
+and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
 have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
 of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
 of `C` is kept. -/
@@ -424,20 +351,18 @@ of `C` is kept. -/
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
     (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn))
     (_hcmap : cmap.Injective) : Tensor K (Fin cn) :=
-  let is := loopShape (is.toVector.map (·.toUSize))
-  let js := loopShape (js.toVector.map (·.toUSize))
-  let ks := loopShape (ks.toVector.map (·.toUSize))
-  let aOff := amap.offset.toScalar.toUSize
-  let aIStrides := loopStrides (amap.stride.fst.toVector.map (·.toScalar.toUSize))
-  let aKStrides := loopStrides (amap.stride.snd.toVector.map (·.toScalar.toUSize))
+  let zero : K := 0
+  let aKStrides := amap.stride.snd
+  let bKStrides := bmap.stride.fst
+  let bJStrides := bmap.stride.snd
+  let cJStrides := cmap.stride.snd
   let bOff := bmap.offset.toScalar.toUSize
-  let bKStrides := loopStrides (bmap.stride.fst.toVector.map (·.toScalar.toUSize))
-  let bJStrides := loopStrides (bmap.stride.snd.toVector.map (·.toScalar.toUSize))
-  let cOff := cmap.offset.toScalar.toUSize
-  let cIStrides := loopStrides (cmap.stride.fst.toVector.map (·.toScalar.toUSize))
-  let cJStrides := loopStrides (cmap.stride.snd.toVector.map (·.toScalar.toUSize))
-  tensorOfData (gemmRowsRec 0 is js ks alpha beta 0 A.data aOff aIStrides aKStrides
-    B.data bOff bJStrides bKStrides C.data cOff cIStrides cJStrides)
+  tensorOfData <| walk2
+    (fun aIdx aIStride cIdx cIStride count cData =>
+      gemmRowsStrided js ks bJStrides cJStrides aKStrides bKStrides alpha beta zero
+        A.data aIdx aIStride B.data bOff cData cIdx cIStride count)
+    ri is amap.stride.fst cmap.stride.fst amap.offset.toScalar.toUSize
+    cmap.offset.toScalar.toUSize C.data
 
 end Wrappers
 

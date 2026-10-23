@@ -12,7 +12,11 @@ model on finite data.
 Profiles: `hp()`, `hp(•)`, `hp(•,•)`, `hp(•,•,•)`, `hp((•,•),•)` and products with a unit factor
 on either side. The layouts have nonzero offsets and non-contiguous strides; the source `x` is
 transposed (column-major) from rank 2 on; a second source has a stride-0 (broadcast) axis; the
-`tensorAxpySelf` source and destination are disjoint strided slices of one storage. -/
+`tensorAxpySelf` source and destination are disjoint strided slices of one storage.
+
+The matrix kernels `tensorGemv`, `tensorGer` and `tensorGemm` (nested walks) at both storages:
+row, column and `k` groups of rank 0, 1 and 2, embedded with nonzero offsets and strides ≠ 1,
+with row-major and column-major (transposed) matrices. -/
 
 @[expose] public section
 
@@ -224,10 +228,112 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
       (FinHTupleMap.disjoint_range_pair_left (disjoint_s1 _ _))
       (FinHTupleMap.injective_rowMajorMap _))
 
+/-! ### Matrix kernels
+
+An index group `s` (rows, columns or `k`) is embedded into a larger grid `g` by an injective
+`e : Layout s g` with nonzero offsets and strides ≠ 1; a matrix layout is the row-major or the
+column-major (transposed) linearization of the product grid composed with the pair of
+embeddings, a vector layout the linearization of the grid composed with the embedding. -/
+
+/-- `gemv` (row-major and transposed `A`, row-major and column-major `x`) and `ger` on the row
+group `er` and the column group `ec`. -/
+def runMatVec {pr pc qr qc : Rank} {rows : Shape pr} {cols : Shape pc} {gr : Shape qr}
+    {gc : Shape qc} (label : String) (mk : (n seed : Nat) → Tensor K (Fin n))
+    (er : Layout rows gr) (her : er.Injective) (ec : Layout cols gc) (hec : ec.Injective) :
+    IO Unit := do
+  let amap := (FinHTupleMap.rowMajorMap (gr.prod gc)).comp (er.pair ec)
+  let hamap : amap.Injective := FinHTupleMap.injective_comp _ _
+    (FinHTupleMap.injective_rowMajorMap _) (FinHTupleMap.injective_of_pair her hec)
+  let atmap := (FinHTupleMap.colMajorMap (gr.prod gc)).comp (er.pair ec)
+  let xmap := (FinHTupleMap.rowMajorMap gc).comp ec
+  let xtmap := (FinHTupleMap.colMajorMap gc).comp ec
+  let ymap := (FinHTupleMap.rowMajorMap gr).comp er
+  let hymap : ymap.Injective :=
+    FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _) her
+  let A := mk (gr.prod gc).numel 11
+  let x := mk gc.numel 12
+  let y := mk gr.numel 13
+  let a : K := (mk 1 14).toVector[0]
+  let b : K := (mk 1 15).toVector[0]
+  check s!"{label} gemv" <| vecEq
+    (ArrayType.tensorGemv (Ks := Ks) a b A amap x xmap y ymap hymap)
+    (Vector.tensorGemv a b A.toVector amap x.toVector xmap y.toVector ymap hymap)
+  check s!"{label} gemv transposed" <| vecEq
+    (ArrayType.tensorGemv (Ks := Ks) a b A atmap x xtmap y ymap hymap)
+    (Vector.tensorGemv a b A.toVector atmap x.toVector xtmap y.toVector ymap hymap)
+  -- `ger`: `x` along the rows, `y` along the columns
+  check s!"{label} ger" <| vecEq
+    (ArrayType.tensorGer (Ks := Ks) a y ymap x xmap A amap hamap)
+    (Vector.tensorGer a y.toVector ymap x.toVector xmap A.toVector amap hamap)
+  check s!"{label} ger transposed sources" <| vecEq
+    (ArrayType.tensorGer (Ks := Ks) a y ymap x xtmap A amap hamap)
+    (Vector.tensorGer a y.toVector ymap x.toVector xtmap A.toVector amap hamap)
+
+/-- `gemm` on the groups `ei` (rows), `ej` (columns) and `ek` (the sum), with a transposed `A`
+and a row-major `B`, then a row-major `A` and a transposed `B`. -/
+def runMatMul {pi pj pk qi qj qk : Rank} {is : Shape pi} {js : Shape pj} {ks : Shape pk}
+    {gi : Shape qi} {gj : Shape qj} {gk : Shape qk} (label : String)
+    (mk : (n seed : Nat) → Tensor K (Fin n))
+    (ei : Layout is gi) (hei : ei.Injective) (ej : Layout js gj) (hej : ej.Injective)
+    (ek : Layout ks gk) : IO Unit := do
+  let amap := (FinHTupleMap.rowMajorMap (gi.prod gk)).comp (ei.pair ek)
+  let atmap := (FinHTupleMap.colMajorMap (gi.prod gk)).comp (ei.pair ek)
+  let bmap := (FinHTupleMap.rowMajorMap (gk.prod gj)).comp (ek.pair ej)
+  let btmap := (FinHTupleMap.colMajorMap (gk.prod gj)).comp (ek.pair ej)
+  let cmap := (FinHTupleMap.rowMajorMap (gi.prod gj)).comp (ei.pair ej)
+  let hcmap : cmap.Injective := FinHTupleMap.injective_comp _ _
+    (FinHTupleMap.injective_rowMajorMap _) (FinHTupleMap.injective_of_pair hei hej)
+  let A := mk (gi.prod gk).numel 21
+  let B := mk (gk.prod gj).numel 22
+  let C := mk (gi.prod gj).numel 23
+  let a : K := (mk 1 24).toVector[0]
+  let b : K := (mk 1 25).toVector[0]
+  check s!"{label} gemm transposed A" <| vecEq
+    (ArrayType.tensorGemm (Ks := Ks) a b A atmap B bmap C cmap hcmap)
+    (Vector.tensorGemm a b A.toVector atmap B.toVector bmap C.toVector cmap hcmap)
+  check s!"{label} gemm transposed B" <| vecEq
+    (ArrayType.tensorGemm (Ks := Ks) a b A amap B btmap C cmap hcmap)
+    (Vector.tensorGemm a b A.toVector amap B.toVector btmap C.toVector cmap hcmap)
+
+/-- Rank 0: the one index of `h()`. -/
+abbrev g0 : Layout h() h() := FinHTupleMap.id h()
+/-- Rank 1: `h(3)` at offset 1, stride 2 in `h(7)`. -/
+abbrev g1 : Layout h(3) h(7) := s1 3 7 1 2
+/-- Rank 1: `h(4)` at offset 2, stride 2 in `h(10)`. -/
+abbrev g1' : Layout h(4) h(10) := s1 4 10 2 2
+/-- Rank 2: `h(2, 3)` at `(1, 0)`, strides `(2, 1)` in `h(5, 4)`. -/
+abbrev g2 : Layout h(2, 3) h(5, 4) := (s1 2 5 1 2).pair (s1 3 4 0 1)
+/-- Rank 2: `h(2, 2)` at `(1, 1)`, strides `(1, 2)` in `h(4, 6)`. -/
+abbrev g2' : Layout h(2, 2) h(4, 6) := (s1 2 4 1 1).pair (s1 2 6 1 2)
+
+theorem injective_g0 : g0.Injective := FinHTupleMap.injective_id _
+theorem injective_g1 : g1.Injective := injective_s1 _
+theorem injective_g1' : g1'.Injective := injective_s1 _
+theorem injective_g2 : g2.Injective :=
+  FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)
+theorem injective_g2' : g2'.Injective :=
+  FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)
+
+/-- `gemv`, `ger` and `gemm` with groups of rank 0, 1 and 2 in every position. -/
+def runMatrix (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit := do
+  runMatVec (Ks := Ks) s!"{label} rows h(2,3) cols h(4)" mk g2 injective_g2 g1' injective_g1'
+  runMatVec (Ks := Ks) s!"{label} rows h(3) cols h(2,2)" mk g1 injective_g1 g2' injective_g2'
+  runMatVec (Ks := Ks) s!"{label} rows h(2,3) cols h(2,2)" mk g2 injective_g2 g2' injective_g2'
+  runMatVec (Ks := Ks) s!"{label} rows h() cols h(4)" mk g0 injective_g0 g1' injective_g1'
+  runMatVec (Ks := Ks) s!"{label} rows h(3) cols h()" mk g1 injective_g1 g0 injective_g0
+  runMatVec (Ks := Ks) s!"{label} rows h() cols h()" mk g0 injective_g0 g0 injective_g0
+  runMatMul (Ks := Ks) s!"{label} i h(2,3) j h(4) k h(2,2)" mk g2 injective_g2 g1' injective_g1' g2'
+  runMatMul (Ks := Ks) s!"{label} i h(3) j h(2,2) k h(4)" mk g1 injective_g1 g2' injective_g2' g1'
+  runMatMul (Ks := Ks) s!"{label} i h(3) j h(4) k h()" mk g1 injective_g1 g1' injective_g1' g0
+  runMatMul (Ks := Ks) s!"{label} i h() j h(3) k h(2,3)" mk g0 injective_g0 g1 injective_g1 g2
+  runMatMul (Ks := Ks) s!"{label} i h(4) j h() k h(3)" mk g1' injective_g1' g0 injective_g0 g1
+
 end Generic
 
 def run : IO Unit := do
   runAll (Ks := Buffer Float) "Float64" mkFloat
   runAll (Ks := Buffer Complex64) "Complex64" mkComplex
+  runMatrix (Ks := Buffer Float) "Float64" mkFloat
+  runMatrix (Ks := Buffer Complex64) "Complex64" mkComplex
 
 end NumLean.Tests.LayoutWalkKernels

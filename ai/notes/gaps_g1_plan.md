@@ -700,6 +700,79 @@ first").
   checked at `Float`. The generic gemv, ger and gemm loops (`gemvRowsRec` etc.) also still use
   `loopShape`/`loopStrides`.
 
+**s4: the matrix kernels (gemv, ger, gemm) on the profile traversal.**
+
+- **Port.** `ArrayType.tensorGemvImpl`, `tensorGerImpl` and `tensorGemmImpl` walk their row group with
+  `Tensor.walk2` and nest the other groups inside the bodies, never in a continuation:
+  - gemv: `walk2` over the rows (`A` row strides, `y` strides), body `gemvRowsStrided`, which for each
+    of its `count` rows sums the column group with `mulAddWalk` (an `@[inline]` `walk2` with body
+    `mulAddStrided`, `A` column strides and `x` strides, from `zero`) and writes
+    `alpha * acc + beta * y[i]`;
+  - ger: `walk2` over the rows (`x`, `A` rows), body `gerRowsStrided`: per row `ax := alpha * x[i]`,
+    then a `walk2` over the columns (`y`, `A` columns) with body `gerColsStrided`;
+  - gemm: `walk2` over the rows (`A` I, `C` I), body `gemmRowsStrided`: per row a `walk2` over the
+    columns (`B` J, `C` J) with body `gemmColsStrided`, which per entry sums the `k` group with
+    `mulAddWalk` (`A` K, `B` K) and writes `alpha * acc + beta * C[i, j]`.
+  The order is the old one (rows outer, columns, then the `k` sum; leaves left to right; the old
+  `for_all` over the last row axis of `gerRowsRec`/`gemmRowsRec` is now the count-down of
+  `gerRowsStrided`/`gemmRowsStrided`, the same indices in the same order). Each helper that holds a
+  nested walk is specialized on the inner profile: `@[specialize rc]` (`gemvRowsStrided`,
+  `gerRowsStrided`), `@[specialize rk]` (`gemmColsStrided`), `@[specialize rj rk]`
+  (`gemmRowsStrided`); instance arguments are always specialized, so naming the profile does not lose
+  the storage. `gemvRowsStrided` and `gemmColsStrided` keep their names with new arguments
+  (`Shape`/stride `HTuple`s of the inner group instead of `Vector USize`); `gerRowsStrided`,
+  `gemmRowsStrided` and `mulAddWalk` are new; the six `…Rec` matrix loops are deleted
+  (`### Removed names`). Signatures of the `…Impl`s and of the logical definitions, and the laws,
+  unchanged. `Impl/TensorAlgebra.lean` no longer imports `LoopShape` and uses no `loopShape`,
+  `loopStrides` or `toVector` (`LoopShape` stays for `copySlice` in `Impl/TensorType.lean`). This
+  closes the last item of s3's "Outside this phase" list that is in this file (the native `Complex64`
+  descriptor arrays remain).
+- **Test.** `Tests/LayoutWalkKernels.lean`, `runMatrix` at `Buffer Float` and at `Buffer Complex64`
+  (generic `ArrayType.tensorGemv/Ger/Gemm`, not the native kernels), exact `==` against
+  `Vector.tensorGemv/Ger/Gemm`. Each group (rows, columns, `k`) is `h()`, `h(3)`, `h(4)` or
+  `h(2, 3)`/`h(2, 2)`, embedded in a larger grid by an injective map with nonzero offsets and strides
+  ≠ 1 (`s1` pairs); matrices are the row-major or column-major (transposed) linearization of the
+  product grid composed with the pair of embeddings. gemv/ger: rows × columns `h(2,3) × h(4)`,
+  `h(3) × h(2,2)`, `h(2,3) × h(2,2)`, `h() × h(4)`, `h(3) × h()`, `h() × h()`, each with a
+  row-major and a transposed `A` (gemv) and a row-major and a column-major `x`; gemm: `(i, j, k)` =
+  `(h(2,3), h(4), h(2,2))`, `(h(3), h(2,2), h(4))`, `(h(3), h(4), h())`, `(h(), h(3), h(2,3))`,
+  `(h(4), h(), h(3))`, each with a transposed `A` and then a transposed `B`. Mutation check: swapping
+  the `A` and `B` `k` strides in `gemmColsStrided` fails `Float64 i h(2,3) j h(4) k h(2,2) gemm
+  transposed A`. `Tests/RankZeroKernels.lean` passes unchanged.
+- **C check.** Scratch `/tmp/numlean-g1-p3/s4/c/CCheck4.lean` (`@[noinline]` `matVecOp` =
+  `Tensor.matVecMul` at `Float^[m, n]`, `matMulOp` = `Tensor.matMul` at `Float^[m, k]`, `Float^[k, n]`),
+  `lake env lean --root=/tmp/numlean-g1-p3/s4/c -c`. At rank-1 groups the walks vanish into their
+  inline entries: gemv is the specialized `gemvRowsStrided` (tail-recursive row loop: the column
+  extent and the two column strides read from their `.leaf` nodes, 5 `lean_ctor_get` + 3
+  `lean_usize_of_nat`, then one call of `mulAddStrided`, then `alpha * acc + beta * y[i]` in unboxed
+  `double`, `uset`); gemm is `gemmRowsStrided` (row loop, the same reads for the `j` group, one call of
+  `gemmColsStrided` per row) and `gemmColsStrided` (column loop, the reads for the `k` group, one call
+  of `mulAddStrided` per entry). No `Array`, `toVector`, `loopShape`, `loopStrides`,
+  `lean_alloc_closure`, `lean_apply` or `lean_box_float` in any of them (`lean_box_float` only in the
+  `___boxed` wrappers). Per call outside the loops, both operations build their row-major layouts at
+  run time (`matVecMul`: `.leaf nI`, `.leaf nJ`, their `.prod` for `HTupleMap.rowMajorMap`; `matMul`:
+  three leaves and three `.prod`s for the three `rowMajorMap`s) and the output (`Tensor.replicate`):
+  `Data/Tensor/Algebra/VMul.lean`, unchanged here. Remaining per row (gemv) or per entry (gemm): the
+  re-reads of the inner group's extent and strides (loop-invariant, not hoisted by the compiler).
+- **Regression bench.** `tensorOpsBenchmark` (unchanged source), before = binary built at `c1ad155`
+  (`/tmp/numlean-g1-p3/s4/tensorOpsBenchmark.before`), after = this step
+  (`…/tensorOpsBenchmark.after`), same `libNumLeanNative.so`; 6 rounds, before and after alternately
+  (order swapped every round), `taskset -c 11`, each run gated as in s1 (load < 6, CPU 10 ≥ 90 % and
+  CPU 11 ≥ 97 % idle over 3 s; script `/tmp/numlean-g1-p3/s4/alt.sh`). Other jobs on the machine
+  pushed the load to 13–17 between runs, and rounds 3–4 were disturbed after their start (before
+  r3/r4 and after r4 took 36–39 s wall instead of 28–31 s), so the comparison is on the minima. µs per
+  call, best trial of each round (7 trials), checksums equal in all 24 runs:
+
+  | row | before (r1–r6) | after (r1–r6) | min before | min after | after/before |
+  |---|---|---|---:|---:|---:|
+  | `Float matVecMul` 256 | 79.5, 84.0, 108.2, 145.9, 79.2, 89.2 | 73.3, 73.3, 73.5, 107.9, 76.1, 79.1 | 79.2 | 73.3 | 0.93 |
+  | `Float matMul` 128 | 3208, 3477, 5176, 7554, 3215, 3460 | 3110, 3119, 3123, 4196, 3156, 3344 | 3208 | 3110 | 0.97 |
+
+  Per round (after/before of the minima): matVecMul 0.92, 0.87, 0.68, 0.74, 0.96, 0.89; matMul 0.97,
+  0.90, 0.60, 0.56, 0.98, 0.97. Not slower in any round. The gemv gain (≈ 6 µs, 7 %) is the old per-row
+  `mulAddRec` (`Vector` reads `shape[dim]!`, `dim + 1 < r` tests on `Nat`) replaced by a direct call
+  of `mulAddStrided`; gemm's inner sums are 128 long, so the same saving is ≈ 3 %.
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
@@ -755,3 +828,9 @@ downstream table reviewed by the gate.
 | `NumLean.ArrayType.axpySelfRec` | (none: `Tensor.walk2` + `ArrayType.axpySelfStrided`; internal, no downstream use) | 3 |
 | `NumLean.ArrayType.scalRec` | (none: `Tensor.walk1` + `ArrayType.scalStrided`; internal, no downstream use) | 3 |
 | `NumLean.ArrayType.mulRec` | (none: `Tensor.walk2` + `ArrayType.mulStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.mulAddRec` | (none: `ArrayType.mulAddWalk`; internal `unsafe` kernel, no downstream use) | 3 |
+| `NumLean.ArrayType.gemvRowsRec` | (none: `Tensor.walk2` + `ArrayType.gemvRowsStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.gerRowsRec` | (none: `Tensor.walk2` + `ArrayType.gerRowsStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.gerColsRec` | (none: `Tensor.walk2` + `ArrayType.gerColsStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.gemmRowsRec` | (none: `Tensor.walk2` + `ArrayType.gemmRowsStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.gemmColsRec` | (none: `Tensor.walk2` + `ArrayType.gemmColsStrided`; internal, no downstream use) | 3 |
