@@ -115,6 +115,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.IEEEBinary.isFinite_add_of_abs_le
   NumLean.IEEEBinary.isFinite_sub_of_abs_le
   NumLean.IEEEBinary.isFinite_mul_of_abs_le
+  NumLean.IEEEBinary.isFinite_fma_of_abs_le
 
 /-! ### Fast2Sum, TwoSum, TwoProduct (`IEEE/ErrorFree.lean`, `Mathlib/Rounding/ErrorFreeGrid.lean`) -/
 
@@ -150,5 +151,8 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.DoubleDouble.isNormalized_ofF
   NumLean.DoubleDouble.IsNormalized.abs_lo_le
   NumLean.DoubleDouble.normalize_spec
+  NumLean.DoubleDouble.underflowBound_eq_productBound
+  NumLean.DoubleDouble.exactProductBound_le_productBound
+  NumLean.DoubleDouble.mulF_spec
 
 end NumLean.Tests.ExactnessAxioms

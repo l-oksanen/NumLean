@@ -160,4 +160,14 @@ theorem isFinite_mul_of_abs_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFin
   exact (isFinite_of_isNearestFloat (mul_isCanonical (spec := format F) _ _ ca cb) hrf
     (unpack_mul a b) hn h).1
 
+theorem isFinite_fma_of_abs_le {a b c : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hc : ROps.IsFinite c) (h : |toReal a * toReal b + toReal c| ≤ maxFinite F) :
+    ROps.IsFinite (fma a b c) := by
+  have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
+  have hrf := isFinite_fma_of_isFinite (spec := format F) _ _ _ ((isFinite_iff a).1 ha)
+    ((isFinite_iff b).1 hb) ((isFinite_iff c).1 hc)
+  obtain ⟨-, -, -, -, hn⟩ := hs.2 hrf
+  rw [← toReal_def a, ← toReal_def b, ← toReal_def c] at hn
+  exact (isFinite_of_isNearestFloat hs.1 hrf (unpack_fma a b c) hn h).1
+
 end NumLean.IEEEBinary
