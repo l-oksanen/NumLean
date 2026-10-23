@@ -342,6 +342,19 @@ defeq at `with_reducible_and_instances rfl`, generic signatures elaborating unde
   instance search (`HasFlatRepr (K^[n]) Ks (n * 1)` fails to synthesize: `flatLength` is not
   unfolded at instance transparency), so downstream code that spells the old length must spell the
   normalized one.
+- **Binder-list audit (s6).** The only NumLean use of the long list on a generic scalar,
+  `argMax` in `Benchmarks/ScalarCompareBenchmark.lean`, is now `{R Rs : Type} [RealModelOps R Rs]`
+  with `x : R^[Fin n]`; the measured loop is unchanged. Grep of `NumLean/`, `Tests/`, `Benchmarks/`
+  for `HasDefaultFlatRepr`/`ArrayType`/`HasFlatRepr` next to `RCOps R K` or `ROps R` found no
+  other `K`/`Ks`/`nK` list. Shorter real-scalar lists `[ROps R] [ArrayType Rs R]
+  [HasDefaultFlatRepr R Rs]` remain in `Rounding/LinearInterp.lean`, `Rounding/LogSumExp.lean` and
+  `Data/Tensor/MaxEntry.lean` (no `HasFlatRepr`, no `K`; they are not the N23 pattern and are left
+  as they are). The storage-generic binder lists stay: the classes
+  `TensorRingOps`/`TensorType`/`LawfulRoundingComplexTensorRingOps`, the generic proofs in
+  `Data/ArrayType/*`, and the `Tensor X I` instances and theorems in `Data/Tensor/*` and
+  `Data/Tensor/Algebra/*` (`Ops`, `Lawful`, `ToRn`, `Rounding`, `View`). They are generic in an
+  arbitrary storage `Ks` with storage scalar `K` and an element type `X`; the model instances are
+  built from them, and `ComplexModelOps`/`RealModelOps` binders would narrow them.
 
 ## Phase 3: BLAS-1 fixed cost and fused kernels
 
@@ -408,6 +421,12 @@ downstream table reviewed by the gate.
   Arnoldi, …), as thin wrappers over one generic implementation in `K`. The real one is declared
   with `{R} [RealScalarOf X R] [Inner R X]`, the complex one with
   `{C} [ComplexScalarOf X C] [Inner C X]`; the scalar is inferred from `X`.
+- **Complex storage (Phase 2, N23).** SciLean's `GAP(N23)` markers in
+  `SciLean/LinearAlgebra/Types.lean` (`Arnoldi`, `arnoldi` storage binders),
+  `SciLean/LinearAlgebra/Internal/Impl/Arnoldi.lean` (the flat `Vector K ((k + 1) * k)` Hessenberg)
+  and `SciLean/LinearAlgebra/Internal/Impl/GMRES.lean` (`GMRES.Storage` `h`, `sn`, `g` as
+  `Vector K _`) can use `{K Ks} [ComplexModelOps R K Ks]` and `K^[k + 1, k]`; real `K` code keeps
+  `[RealModelOps R Rs]`.
 - **Flat length normalized (Phase 2, N25; precondition of SciLean's stiff plan Phase 2).**
   `GAP(N25)` in `SciLean/ODE/Internal/Impl/Error.lean` (module docstring: "At `R^[I]` the flat
   length is `nI * 1`") goes away: `StageSolver.dense` and `ErrorNorm.wrms` can be typed at the
