@@ -69,8 +69,9 @@ Launch after C2 (PR #9) is merged and the local master is up to date with the fo
   `{C : Type} [ComplexScalarOf X C] [Inner C X]` (complex solver), and the scalar is inferred from
   `X`. Record the final names and instance set here; the gate checks it on a test with a
   `gmres`-like real solver and a `gmresc`-like complex one, called at `Float^[n]` (real only) and
-  `Complex64^[n]` (both) with no `(K := …)`. Splitting SciLean's `gmres` is SciLean's job (list it
-  in § Downstream cleanup).
+  `Complex64^[n]` (both) with no `(K := …)`. Splitting SciLean's Krylov solvers into real and complex
+  versions (`gmres`/`gmresc`, `cg`/`cgc`, Lanczos, Arnoldi, …) is SciLean's job (list it in
+  § Downstream cleanup); one generic implementation over `K` can serve both as thin wrappers.
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; the moved
 classes have their instances and laws; the inner-product-scalar test infers `K`; decisions recorded
@@ -126,14 +127,21 @@ normalized length by `rfl`; the choices and the `### Removed names` recorded.
   time and without building any vector: the whole-tensor operations (`x + y`, `x - y`, `a • x`,
   `axpy`, `dot`, `inner`) already flatten to the rank-1 layout `Layout.id h(nI * nX)` (offset 0,
   stride 1, `Data/Tensor/Algebra/Ops.lean`), and the rank is a type-level index (`Rank`) known at
-  every call site. So in `tensorAxpyImpl` and its siblings, **dispatch on the rank first** (a match
-  on the profile that folds at a literal rank, as the shape dispatch of the STensor plan does):
-  at rank 1, read the offset and the single stride as scalars from the layout record and call the
-  strided kernel (`axpyStrided` etc.) directly, with a run-time `stride == 1` branch that is the
-  plain contiguous loop (`uget`/`uset` at `off + i`); only higher ranks build the loop vectors as
-  today. Optionally the same for rank 2 (views of matrices). Check the C at `Float`: at rank 1 no
-  array allocation, no `loopShape`/`loopStrides`, one loop. Today the only contiguity test is
-  `loopContiguous` on the built vectors (used by `copySlice`); keep it for higher ranks. Measure first: ns per call of `dot`/`axpy`/`•`/`+` at
+  every call site. Why the setup survives
+  compilation: the loop vectors are heap `Array`s (`#[1]`, `shape.toArray`, `toVector.map`), which
+  Lean's compiler never removes (no scalar replacement of arrays), and the recursion over the axes
+  (`axpyRec (dim : Nat)`) is not unrolled because the specializer ignores `Nat` arguments unless
+  they are named. **Owner, 2026-10-23: specialize first, duplicate last.** Step 1: make the existing
+  kernels specialize on the rank: keep shape, offsets and strides as `HTuple`s matched structurally
+  (or pass them so that the recursion is on the profile, which is a literal at every call site) and
+  name the rank/profile arguments in `@[specialize …]`, so that at a literal rank the recursion
+  unrolls and no `Array` is built. Check the C at `Float` for the whole-tensor case (rank 1) and a
+  rank-2 view: no array allocation, no `loopShape`/`loopStrides`, one loop (plus a `stride == 1`
+  test at most). Step 2, only if step 1 does not remove the cost completely (record why, with the
+  C): a dedicated rank-1 path that reads the offset and the single stride from the layout record
+  and calls the strided kernel directly, written once and shared by all the `TensorRingOps`
+  operations (no per-operation copies). Today the only contiguity test is `loopContiguous` on the
+  built vectors (used by `copySlice`). Measure first: ns per call of `dot`/`axpy`/`•`/`+` at
   `n = 2, 16, 4096, 10^6` before the change, split into setup and loop if possible (record the
   allocations per call from the C), then after. Reproduce the L-BFGS pattern as a NumLean bench (a
   loop of `dot`/`axpy` at `Float^[2]`). Laws unchanged (the fast path is the same function).
