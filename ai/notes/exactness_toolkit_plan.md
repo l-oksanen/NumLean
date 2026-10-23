@@ -393,7 +393,12 @@ and guards pass; error constants and benches recorded here: confirmed.
 - Module docstrings of the new files; the hypotheses conventions of rule 3 in the layer's
   docstring.
 - A short "For LeanSpecialFunctions step 3" section here: what is now available, what is still
-  missing (if anything) for faithful `exp`/`log`.
+  missing (if anything) for faithful `exp`/`log`. Include the Phase 2 constants and their gap to
+  JMP ("Phase 2 record: error constants"), and that `div` is not provided.
+- Tidying left by the Phase 2 gate (cosmetic): move `two_le_precision` (now in
+  `DoubleDouble/Mul.lean`) to `NumLean.IEEEBinary` next to `one_le_precision`, since it is a fact about
+  the format (rule 1); remove the stray double blank line before `fastTwoSum_spec` in
+  `Data/Scalars/IEEE/ErrorFree.lean`.
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; docs reviewed by
 the gate.
