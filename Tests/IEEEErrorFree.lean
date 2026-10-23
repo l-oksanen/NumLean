@@ -177,6 +177,98 @@ def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
 #guard allOk 6000 fun i => let (a, b) := prodOperands64 i; twoProdOk64 a b
 #guard allOk 6000 fun i => let (a, b) := prodOperands32 i; twoProdOk32 a b
 
+/-! ### Fast2Sum under the exponent condition
+
+`fastTwoSum_spec_of_exponent_le`: `a = 0`, or `2^E ≤ |a|` and `|b| < 2^(E+1)`, i.e.
+`|b| < 2 · (the largest power of two ≤ |a|)`. This includes `|b| > |a|` in one binade, both signs,
+subnormal pairs and `a = ±0`. The rows below are checked against the hypothesis first, and the
+number of rows with `|b| > |a|` that satisfy it is guarded. -/
+
+/-- The largest power of two `≤ q`, for `q > 0`. -/
+def floorPow2 (q : Rat) : Rat :=
+  let e : Int := (Nat.log2 q.num.toNat : Int) - Nat.log2 q.den
+  let c : Rat := if 0 ≤ e then ((2 ^ e.toNat : Nat) : Rat) else 1 / ((2 ^ (-e).toNat : Nat) : Rat)
+  if c ≤ q then c else c / 2
+
+/-- The exponent condition on exact values. -/
+def expCond (a b : Rat) : Bool := a == 0 || ratAbs b < 2 * floorPow2 (ratAbs a)
+
+/-- The hypothesis of `fastTwoSum_spec_of_exponent_le` implies the exactness of Fast2Sum. -/
+def expOk64 (a b : Float) : Bool :=
+  !expCond (ratOf64 a) (ratOf64 b) || okSum64 a b (IEEEBinary.fastTwoSum a b)
+def expOk32 (a b : Float32) : Bool :=
+  !expCond (ratOf32 a) (ratOf32 b) || okSum32 a b (IEEEBinary.fastTwoSum a b)
+
+/-- The row satisfies the exponent condition with `|b| > |a|` (the case `fastTwoSum_spec` does not
+cover). -/
+def bigger64 (a b : Float) : Bool :=
+  expCond (ratOf64 a) (ratOf64 b) && ratAbs (ratOf64 a) < ratAbs (ratOf64 b)
+def bigger32 (a b : Float32) : Bool :=
+  expCond (ratOf32 a) (ratOf32 b) && ratAbs (ratOf32 a) < ratAbs (ratOf32 b)
+
+/-- Hard rows with `|b| > |a|` in one binade: `b` just below `2^(E+1)`, `a = 2^E`, ties,
+subnormals, all signs. -/
+def expEdge64 : List (Float × Float) :=
+  [(1.0, 1.9999999999999998), (1.0, -1.9999999999999998), (-1.0, 1.9999999999999998),
+   (-1.0, -1.9999999999999998), (1.5, 1.9999999999999998), (1.5, -1.75), (1.0000000000000002, 1.5),
+   (1.0, 1.0000000000000002), (1.0, -1.0000000000000002), (3.0, 3.9999999999999996),
+   (-3.0, 3.9999999999999996),
+   (9.8813129168249309e-324, 1.4821969375237396e-323),
+   (9.8813129168249309e-324, -1.4821969375237396e-323),
+   (2.2250738585072014e-308, 4.0e-308), (2.2250738585072014e-308, -4.0e-308),
+   (2.0e-308, 2.2e-308), (2.0e-308, -2.2e-308), (1e-310, 1.7e-310), (1e-310, -1.7e-310),
+   (0.0, 1.0), (-0.0, -1e300), (0.0, 4.9406564584124654e-324),
+   (1.1e301, 2.1e301), (-1.1e301, 2.1e301), (5.0e307, 8.9e307), (5.0e307, -8.9e307)]
+
+def expEdge32 : List (Float32 × Float32) :=
+  [(1.0, 1.9999999), (1.0, -1.9999999), (-1.0, 1.9999999), (-1.0, -1.9999999), (1.5, 1.9999999),
+   (1.5, -1.75), (1.0000001, 1.5), (1.0, 1.0000001), (1.0, -1.0000001), (3.0, 3.9999998),
+   (-3.0, 3.9999998), (2.8e-45, 4.2e-45), (2.8e-45, -4.2e-45), (1.1754944e-38, 2.0e-38),
+   (1.1754944e-38, -2.0e-38), (1.1e-38, 1.17e-38), (1.1e-38, -1.17e-38), (1e-40, 1.1e-40),
+   (1e-40, -1.1e-40), (0.0, 1.0), (-0.0, -1e30), (0.0, 1e-45), (1.3e30, 2.5e30), (-1.3e30, 2.5e30),
+   (8.6e37, 1.7e38), (8.6e37, -1.7e38)]
+
+#guard expEdge64.all fun (a, b) => expCond (ratOf64 a) (ratOf64 b) && okSum64 a b (IEEEBinary.fastTwoSum a b)
+#guard expEdge32.all fun (a, b) => expCond (ratOf32 a) (ratOf32 b) && okSum32 a b (IEEEBinary.fastTwoSum a b)
+#guard (expEdge64.filter fun (a, b) => bigger64 a b).length ≥ 16
+#guard (expEdge32.filter fun (a, b) => bigger32 a b).length ≥ 16
+
+/-- Pseudo-random rows, four families: both operands in one random binade (any signs, either
+larger); both subnormal; `a = ±0`; one of the lowest binades (near the subnormals). -/
+def expRows64 (i : Nat) : Float × Float :=
+  let x := sample (3 * i)
+  let y := sample (3 * i + 1)
+  let r := sample (3 * i + 2)
+  match i % 4 with
+  | 0 => let e := (1000 : UInt64) + (r >>> 58)
+         (withExp64 x e 0 0, withExp64 y e 0 0)
+  | 1 => (withExp64 x 0 0 0, withExp64 y 0 0 0)
+  | 2 => (Float.ofBits (x &&& 0x8000000000000000), withExp64 y 1007 r 59)
+  | _ => let e := (1 : UInt64) + (r >>> 60)
+         (withExp64 x e 0 0, withExp64 y e 0 0)
+
+def expRows32 (i : Nat) : Float32 × Float32 :=
+  let x := (sample (3 * i) >>> 11).toUInt32
+  let y := (sample (3 * i + 1) >>> 11).toUInt32
+  let r := (sample (3 * i + 2) >>> 11).toUInt32
+  match i % 4 with
+  | 0 => let e := (100 : UInt32) + (r >>> 27)
+         (withExp32 x e 0 0, withExp32 y e 0 0)
+  | 1 => (withExp32 x 0 0 0, withExp32 y 0 0 0)
+  | 2 => (Float32.ofBits (x &&& 0x80000000), withExp32 y 115 r 28)
+  | _ => let e := (1 : UInt32) + (r >>> 28)
+         (withExp32 x e 0 0, withExp32 y e 0 0)
+
+#guard allOk 8000 fun i => let (a, b) := expRows64 i; expOk64 a b
+#guard allOk 8000 fun i => let (a, b) := expRows32 i; expOk32 a b
+#guard (((List.range 8000).filter fun i => let (a, b) := expRows64 i; bigger64 a b).length) ≥ 2000
+#guard (((List.range 8000).filter fun i => let (a, b) := expRows32 i; bigger32 a b).length) ≥ 2000
+-- the zero rows satisfy the condition
+#guard (((List.range 8000).filter fun i => let (a, b) := expRows64 i;
+  ratOf64 a == 0 && expCond (ratOf64 a) (ratOf64 b)).length) ≥ 1000
+#guard (((List.range 8000).filter fun i => let (a, b) := expRows32 i;
+  ratOf32 a == 0 && expCond (ratOf32 a) (ratOf32 b)).length) ≥ 1000
+
 /-! ### The magic number
 
 `roundToIntMagic x = (x + c) - c`, `c = 1.5 · 2^(p-1)`, rounds to the nearest integer for

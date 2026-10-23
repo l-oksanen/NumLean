@@ -122,6 +122,9 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
 #guard_axioms NumLean.IEEEBinary.fastTwoSum_spec
   NumLean.IEEEBinary.twoSum_spec
   NumLean.IEEEBinary.twoProd_spec
+  NumLean.IEEEBinary.fastTwoSum_spec_of_exponent_le
+  NumLean.Rounding.IsNearestFloat.isBinaryFloat_sub_of_exponent_le
+  NumLean.Rounding.IsNearestFloat.abs_le_two_zpow_of_abs_lt
   NumLean.Rounding.IsNearestFloat.isBinaryFloat_add_sub
   NumLean.Rounding.IsNearestFloat.abs_sub_add_le
   NumLean.Rounding.IsNearestFloat.abs_sub_le_of_normal
@@ -151,6 +154,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.DoubleDouble.isNormalized_ofF
   NumLean.DoubleDouble.IsNormalized.abs_lo_le
   NumLean.DoubleDouble.normalize_spec
+  NumLean.DoubleDouble.IsNormalized.abs_lo_le_two_zpow
   NumLean.DoubleDouble.underflowBound_eq_productBound
   NumLean.DoubleDouble.exactProductBound_le_productBound
   NumLean.DoubleDouble.mulF_spec

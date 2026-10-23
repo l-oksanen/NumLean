@@ -16,7 +16,9 @@ the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.
 (`Benchmarks/FmaBenchmark.lean`: a call of the generic function is about 7 times slower).
 
 * `fastTwoSum a b` (Dekker, 3 operations): `s = a + b`, `z = s - a`, `t = b - z`. Needs
-  `|b| ≤ |a|`.
+  `|b| ≤ |a|` (`fastTwoSum_spec`), or the weaker classical exponent condition, `a = 0` or
+  `2^E ≤ |a|` and `|b| < 2^(E+1)` (`fastTwoSum_spec_of_exponent_le`), which allows `|b| > |a|` in
+  the same binade.
 * `twoSum a b` (Knuth, 6 operations, branch free): `s = a + b`, `a' = s - b`, `b' = s - a'`,
   `t = (a - a') + (b - b')`. No hypothesis on the order of `a`, `b`. Of its six operations only the
   first two (`s` and `a'`) round; the other four are exact.
@@ -59,11 +61,14 @@ theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
   let p := a * b
   (p, fma a b (-p))
 
-/-- **Fast2Sum is exact.** For finite `a`, `b` with `|b| ≤ |a|` and no overflow of `a + b`
-(`|a + b| ≤ maxFinite F`), the pair `(s, t) = fastTwoSum a b` is finite, `s + t = a + b` exactly,
-and `|t| ≤ u |s|`. -/
-theorem fastTwoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hord : |toReal b| ≤ |toReal a|) (hover : |toReal a + toReal b| ≤ maxFinite F) :
+/-- **Fast2Sum under the exponent condition.** `fastTwoSum_spec` for finite `a`, `b` such that
+`a = 0` or `a` has the exponent of `b` or a larger one: `2^E ≤ |a|` and `|b| < 2^(E+1)` for some `E`
+(the classical condition `e_a ≥ e_b`; `|b| > |a|` is allowed, `a` and `b` in one binade). There is
+no overflow if `|a + b| ≤ maxFinite F`. The pair `(s, t) = fastTwoSum a b` is finite,
+`s + t = a + b` exactly and `|t| ≤ u |s|`. -/
+theorem fastTwoSum_spec_of_exponent_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hexp : toReal a = 0 ∨ ∃ E : ℤ, (2 : ℝ) ^ E ≤ |toReal a| ∧ |toReal b| < 2 ^ (E + 1))
+    (hover : |toReal a + toReal b| ≤ maxFinite F) :
     let s := (fastTwoSum a b).1
     let t := (fastTwoSum a b).2
     let u := unitRoundoff F
@@ -76,10 +81,18 @@ theorem fastTwoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
   have hs : ROps.IsFinite (a + b) := isFinite_add_of_abs_le ha hb hover
   have hn := isNearestFloat_add hs
   -- `z = s - a` is exact
+  have hz' : Rounding.IsBinaryFloat (precision F) (emin F) (toReal (a + b) - toReal a) ∧
+      |toReal (a + b) - toReal a| ≤ maxFinite F := by
+    rcases hexp with h0 | ⟨E, hE, hbE⟩
+    · have hr := hn.eq_of_isBinaryFloat (by rw [h0, zero_add]; exact hgb)
+      rw [hr, h0, zero_add, sub_zero]
+      exact ⟨hgb, abs_toReal_le_maxFinite b⟩
+    · obtain ⟨h1, h2⟩ := hn.isBinaryFloat_sub_of_exponent_le hp hga hgb hE hbE
+      exact ⟨h1, h2.trans (max_le (max_le (abs_toReal_le_maxFinite a) (abs_toReal_le_maxFinite b))
+        (abs_toReal_le_maxFinite (a + b)))⟩
   obtain ⟨hz, hzv⟩ : ROps.IsFinite (a + b - a) ∧
-      toReal (a + b - a) = toReal (a + b) - toReal a := by
-    obtain ⟨hy, hle⟩ := hn.isBinaryFloat_sub_of_abs_le hga hgb hord
-    exact toReal_sub_of_isBinaryFloat hs ha hy (hle.trans (abs_toReal_le_maxFinite a))
+      toReal (a + b - a) = toReal (a + b) - toReal a :=
+    toReal_sub_of_isBinaryFloat hs ha hz'.1 hz'.2
   -- `t = b - z` is exact, it is the error of `s`
   have he := hn.isBinaryFloat_add_sub hp hga hgb
   have hmin := hn.abs_sub_add_le_min hga hgb
@@ -97,6 +110,23 @@ theorem fastTwoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
   · show |toReal (b - (a + b - a))| ≤ unitRoundoff F * |toReal (a + b)|
     rw [htv, hzv, hbt, unitRoundoff_eq_zpow, ← abs_neg, neg_sub]
     exact hn.abs_sub_add_le hp hga hgb
+
+
+/-- **Fast2Sum is exact.** For finite `a`, `b` with `|b| ≤ |a|` and no overflow of `a + b`
+(`|a + b| ≤ maxFinite F`), the pair `(s, t) = fastTwoSum a b` is finite, `s + t = a + b` exactly,
+and `|t| ≤ u |s|`. -/
+theorem fastTwoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hord : |toReal b| ≤ |toReal a|) (hover : |toReal a + toReal b| ≤ maxFinite F) :
+    let s := (fastTwoSum a b).1
+    let t := (fastTwoSum a b).2
+    let u := unitRoundoff F
+    ROps.IsFinite s ∧ ROps.IsFinite t ∧ toReal s + toReal t = toReal a + toReal b ∧
+      |toReal t| ≤ u * |toReal s| := by
+  refine fastTwoSum_spec_of_exponent_le ha hb ?_ hover
+  by_cases h0 : toReal a = 0
+  · exact Or.inl h0
+  · obtain ⟨E, hE1, hE2⟩ := exists_mem_Ico_zpow (abs_pos.2 h0) (by norm_num : (1 : ℝ) < 2)
+    exact Or.inr ⟨E, hE1, hord.trans_lt hE2⟩
 
 /-- **TwoSum is exact** (Knuth), for any order of the operands and also with subnormals.
 For finite `a`, `b` that are small enough for the intermediate values not to overflow

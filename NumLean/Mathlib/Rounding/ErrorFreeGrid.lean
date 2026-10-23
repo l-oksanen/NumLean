@@ -14,6 +14,10 @@ algorithms Fast2Sum, TwoSum and TwoProduct.
 * `IsNearestFloat.isBinaryFloat_sub_add`: the rounding error `(x + y) - r` of a sum is a float.
 * `IsNearestFloat.abs_sub_le_of_normal`: `|r - v| ≤ 2^(-p) |r|` when `r` is a normal number.
 * `IsNearestFloat.isBinaryFloat_sub_of_abs_le`: Fast2Sum, `r - x` is a float if `|y| ≤ |x|`.
+* `IsNearestFloat.isBinaryFloat_sub_of_exponent_le`: Fast2Sum under the exponent condition
+  (`2^E ≤ |x|`, `|y| < 2^(E+1)`), so also for `|y| > |x|` in one binade.
+* `IsNearestFloat.abs_le_two_zpow_of_abs_lt`: if `r` is a nearest float of `r + e` and `e` is a
+  float, then `e` is at most half the spacing at `r` (`|r| < 2^(E+1)` gives `|e| ≤ 2^(E-p)`).
 * `IsNearestFloat.isBinaryFloat_sub_sub` and `isBinaryFloat_sub_sub_sub`: the two exactness facts
   of Knuth's TwoSum (`s - a'` and `a - a'`).
 * `IsNearestFloat.isBinaryFloat_mul_sub`: the rounding error of a product is a float if the
@@ -298,6 +302,210 @@ theorem IsNearestFloat.isBinaryFloat_sub_of_abs_le {x y r : ℝ} (hx : IsBinaryF
   · rw [abs_of_pos hx0] at hyx ⊢
     obtain ⟨h1, h2, h3⟩ := isBinaryFloat_sub_of_abs_le_pos hx hy hx0 hyx h
     exact ⟨h1, by rw [abs_le]; constructor <;> linarith⟩
+
+/-! ### The exponent condition
+
+Fast2Sum is also exact when `|y| > |x|` as long as `x` and `y` are in one binade (more precisely,
+`2^E ≤ |x|` and `|y| < 2^(E+1)`): the classical exponent condition `e_x ≥ e_y`. -/
+
+/-- If `|e| ≤ |c - e|` and `|e| ≤ |c + e|` for `c > 0`, then `|e| ≤ c / 2`. -/
+theorem abs_le_half_of_abs_le_abs_sub {c e : ℝ} (hc : 0 < c) (h1 : |e| ≤ |c - e|)
+    (h2 : |e| ≤ |c + e|) : |e| ≤ c / 2 := by
+  rcases abs_cases e with ⟨h, h0⟩ | ⟨h, h0⟩ <;> rcases abs_cases (c - e) with ⟨h', h0'⟩ | ⟨h', h0'⟩ <;>
+    rcases abs_cases (c + e) with ⟨h'', h0''⟩ | ⟨h'', h0''⟩ <;> linarith
+
+/-- If `r = K · 2^t` (`|K| < 2^p`, `t ≥ emin`) is a nearest float of `r + e` and `e` is a float, then
+`|e| ≤ 2^t / 2`: the neighbours `(K ± 1) · 2^t` are floats. -/
+theorem IsNearestFloat.abs_le_half_of_lattice (hp : 1 ≤ p) {r e : ℝ} {t K : ℤ} (ht : emin ≤ t)
+    (h : IsNearestFloat p emin (r + e) r) (hr : r = K * 2 ^ t) (hK : |K| < 2 ^ p) :
+    |e| ≤ 2 ^ t / 2 := by
+  have h2t : (0 : ℝ) < 2 ^ t := zpow_pos (by norm_num) _
+  obtain ⟨hK1, hK2⟩ := abs_lt.1 hK
+  have f1 : IsBinaryFloat p emin (r + 2 ^ t) := by
+    have := isBinaryFloat_int_mul_two_zpow_of_abs_le (p := p) (emin := emin) hp
+      (K := K + 1) (abs_le.2 ⟨by omega, by omega⟩) ht
+    convert this using 1
+    rw [hr]; push_cast; ring
+  have f2 : IsBinaryFloat p emin (r - 2 ^ t) := by
+    have := isBinaryFloat_int_mul_two_zpow_of_abs_le (p := p) (emin := emin) hp
+      (K := K - 1) (abs_le.2 ⟨by omega, by omega⟩) ht
+    convert this using 1
+    rw [hr]; push_cast; ring
+  refine abs_le_half_of_abs_le_abs_sub h2t ?_ ?_
+  · have := h.2 _ f1
+    calc |e| = |r - (r + e)| := by rw [show r - (r + e) = -e by ring, abs_neg]
+      _ ≤ |r + 2 ^ t - (r + e)| := this
+      _ = |2 ^ t - e| := by rw [show r + 2 ^ t - (r + e) = 2 ^ t - e by ring]
+  · have := h.2 _ f2
+    calc |e| = |r - (r + e)| := by rw [show r - (r + e) = -e by ring, abs_neg]
+      _ ≤ |r - 2 ^ t - (r + e)| := this
+      _ = |2 ^ t + e| := by
+          rw [show r - 2 ^ t - (r + e) = -(2 ^ t + e) by ring, abs_neg]
+
+/-- **Half the spacing.** If `r` is a nearest float of `r + e` and `e` is a float, then `e` is at
+most half the spacing of the floats at `r`: `|r| < 2^(E+1)` gives `|e| ≤ 2^(E-p)`. In the subnormal
+range the spacing is `2^emin` and `e = 0`. -/
+theorem IsNearestFloat.abs_le_two_zpow_of_abs_lt (hp : 1 ≤ p) {r e : ℝ} {E : ℤ}
+    (he : IsBinaryFloat p emin e) (h : IsNearestFloat p emin (r + e) r)
+    (hr : |r| < 2 ^ (E + 1)) : |e| ≤ 2 ^ (E - p) := by
+  have hpos : (0 : ℝ) < 2 ^ (E - (p : ℤ)) := zpow_pos (by norm_num) _
+  by_cases hr0 : r = 0
+  · subst hr0
+    have h0 := h.eq_of_isBinaryFloat (by simpa using he)
+    have : e = 0 := by simpa using h0.symm
+    rw [this, abs_zero]; exact hpos.le
+  have hrpos : 0 < |r| := abs_pos.2 hr0
+  obtain ⟨E', hE1, hE2⟩ := exists_mem_Ico_zpow hrpos (by norm_num : (1 : ℝ) < 2)
+  have hEE : E' ≤ E := by
+    by_contra hlt
+    have : (2 : ℝ) ^ (E + 1) ≤ 2 ^ E' := zpow_le_zpow_right₀ (by norm_num) (by omega)
+    linarith
+  by_cases hcase : emin ≤ E' + 1 - p
+  · obtain ⟨K, hK⟩ := h.isBinaryFloat.exists_eq_int_mul_of_le_abs hE1
+    have hKb : |K| < 2 ^ p := by
+      refine abs_int_lt_of_abs_mul_lt (t := E' + 1 - p) ?_
+      rw [← hK]
+      calc |r| < 2 ^ (E' + 1) := hE2
+        _ = 2 ^ ((p : ℤ) + (E' + 1 - p)) := by congr 1; ring
+    have := h.abs_le_half_of_lattice hp hcase hK hKb
+    calc |e| ≤ 2 ^ (E' + 1 - (p : ℤ)) / 2 := this
+      _ = 2 ^ (E' - (p : ℤ)) := by
+          rw [show E' + 1 - (p : ℤ) = (E' - p) + 1 by ring, zpow_add_one₀ two_ne_zero]; ring
+      _ ≤ 2 ^ (E - (p : ℤ)) := zpow_le_zpow_right₀ (by norm_num) (by omega)
+  · replace hcase : E' + 1 ≤ (p : ℤ) + emin := by omega
+    obtain ⟨K, hK⟩ := h.isBinaryFloat.exists_eq_int_mul_two_zpow_emin
+    have hKb : |K| < 2 ^ p := by
+      refine abs_int_lt_of_abs_mul_lt (t := emin) ?_
+      rw [← hK]
+      exact hE2.trans_le (zpow_le_zpow_right₀ (by norm_num) hcase)
+    have hhalf := h.abs_le_half_of_lattice hp le_rfl hK hKb
+    obtain ⟨K', hK'⟩ := he.exists_eq_int_mul_two_zpow_emin
+    have h2t : (0 : ℝ) < 2 ^ emin := zpow_pos (by norm_num) _
+    have : |(K' : ℝ)| < 1 := by
+      rw [hK', abs_mul, abs_of_pos h2t] at hhalf
+      by_contra hge
+      have := not_lt.1 hge
+      nlinarith
+    have hK0 : K' = 0 := Int.abs_lt_one_iff.1 (by exact_mod_cast this)
+    rw [hK', hK0]; simp only [Int.cast_zero, zero_mul, abs_zero]; exact hpos.le
+
+/-- A float of magnitude `≥ 2^E` lies on the lattice `2^max(E+1-p, emin) ℤ`. -/
+theorem IsBinaryFloat.exists_eq_int_mul_max {x : ℝ} {E : ℤ} (hx : IsBinaryFloat p emin x)
+    (hE : (2 : ℝ) ^ E ≤ |x|) : ∃ K : ℤ, x = K * 2 ^ (max (E + 1 - (p : ℤ)) emin) := by
+  rcases le_total emin (E + 1 - (p : ℤ)) with h | h
+  · rw [max_eq_left h]; exact hx.exists_eq_int_mul_of_le_abs hE
+  · rw [max_eq_right h]; exact hx.exists_eq_int_mul_two_zpow_emin
+
+/-- The case `|x| < |y|` of `isBinaryFloat_sub_of_exponent_le`. -/
+theorem isBinaryFloat_sub_of_exponent_le_aux (hp : 1 ≤ p) {x y r : ℝ} {E : ℤ}
+    (hx : IsBinaryFloat p emin x) (hy : IsBinaryFloat p emin y) (hE : (2 : ℝ) ^ E ≤ |x|)
+    (hxy : |x| < |y|) (hyE : |y| < 2 ^ (E + 1)) (h : IsNearestFloat p emin (x + y) r) :
+    IsBinaryFloat p emin (r - x) ∧ |r - x| ≤ max |r| |y| := by
+  obtain ⟨t, ht⟩ : ∃ t : ℤ, t = max (E + 1 - (p : ℤ)) emin := ⟨_, rfl⟩
+  have htE : E + 1 - (p : ℤ) ≤ t := ht ▸ le_max_left _ _
+  have htm : emin ≤ t := ht ▸ le_max_right _ _
+  have h2t : (0 : ℝ) < 2 ^ t := zpow_pos (by norm_num) _
+  have hEy : (2 : ℝ) ^ E ≤ |y| := hE.trans hxy.le
+  obtain ⟨Kx, hKx⟩ := hx.exists_eq_int_mul_max hE
+  obtain ⟨Ky, hKy⟩ := hy.exists_eq_int_mul_max hEy
+  rw [← ht] at hKx hKy
+  have hp2t : (2 : ℝ) ^ (E + 1) ≤ 2 ^ ((p : ℤ) + t) := zpow_le_zpow_right₀ (by norm_num) (by omega)
+  have hKxb : |Kx| < 2 ^ p :=
+    abs_int_lt_of_abs_mul_lt (by rw [← hKx]; exact (hxy.trans hyE).trans_le hp2t)
+  have hKyb : |Ky| < 2 ^ p := abs_int_lt_of_abs_mul_lt (by rw [← hKy]; exact hyE.trans_le hp2t)
+  obtain ⟨hKx1, hKx2⟩ := abs_lt.1 hKxb
+  obtain ⟨hKy1, hKy2⟩ := abs_lt.1 hKyb
+  have hv : x + y = ((Kx + Ky : ℤ) : ℝ) * 2 ^ t := by rw [hKx, hKy]; push_cast; ring
+  -- `r` is within `2^t` of `x + y`: the even multiple of `2^t` next to `x + y` is a float
+  have hrv : |r - (x + y)| ≤ 2 ^ t := by
+    obtain ⟨m, hm⟩ : ∃ m : ℤ, m = (Kx + Ky + 1) / 2 := ⟨_, rfl⟩
+    have hmb : |m| ≤ 2 ^ p := abs_le.2 ⟨by omega, by omega⟩
+    have hz := isBinaryFloat_int_mul_two_zpow_of_abs_le (p := p) (emin := emin) hp
+      (K := m) hmb (t := t + 1) (by omega)
+    have h1 := h.2 _ hz
+    have hzv : (m : ℝ) * 2 ^ (t + 1) - (x + y) = ((2 * m - (Kx + Ky) : ℤ) : ℝ) * 2 ^ t := by
+      rw [hv, zpow_add_one₀ two_ne_zero]; push_cast; ring
+    have hδ : |((2 * m - (Kx + Ky) : ℤ) : ℝ)| ≤ 1 := by
+      have : |2 * m - (Kx + Ky)| ≤ 1 := abs_le.2 ⟨by omega, by omega⟩
+      exact_mod_cast this
+    calc |r - (x + y)| ≤ |(m : ℝ) * 2 ^ (t + 1) - (x + y)| := by
+          rw [abs_sub_comm] at h1 ⊢; exact h1
+      _ = |((2 * m - (Kx + Ky) : ℤ) : ℝ)| * 2 ^ t := by
+          rw [hzv, abs_mul, abs_of_pos h2t]
+      _ ≤ 2 ^ t := by nlinarith
+  by_cases hs : |x + y| < 2 ^ ((p : ℤ) + t)
+  · have hvF : IsBinaryFloat p emin (x + y) := by
+      rw [hv] at hs ⊢
+      exact isBinaryFloat_int_mul_two_zpow (abs_int_lt_of_abs_mul_lt hs) htm
+    rw [h.eq_of_isBinaryFloat hvF, add_sub_cancel_left]
+    exact ⟨hy, le_max_right _ _⟩
+  · replace hs := not_lt.1 hs
+    have hr_ge : (2 : ℝ) ^ ((p : ℤ) + t) ≤ |r| := by
+      have hf : IsBinaryFloat p emin ((2 : ℝ) ^ ((p : ℤ) + t)) :=
+        isBinaryFloat_two_zpow hp (by omega)
+      have := h.le_abs_of_le_abs hf (by rwa [abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) _)])
+      rwa [abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) _)] at this
+    obtain ⟨K, hK⟩ := h.isBinaryFloat.exists_eq_int_mul_of_two_zpow_le hr_ge
+    have hrx : r - x = ((K - Kx : ℤ) : ℝ) * 2 ^ t := by rw [hK, hKx]; push_cast; ring
+    have hyb : |y| ≤ (2 ^ p - 1) * 2 ^ t := by
+      rw [hKy, abs_mul, abs_of_pos h2t]
+      refine mul_le_mul_of_nonneg_right ?_ h2t.le
+      have : |Ky| ≤ 2 ^ p - 1 := abs_le.2 ⟨by omega, by omega⟩
+      exact_mod_cast this
+    have hbd : |r - x| ≤ 2 ^ ((p : ℤ) + t) := by
+      calc |r - x| = |(r - (x + y)) + y| := by ring_nf
+        _ ≤ |r - (x + y)| + |y| := abs_add_le _ _
+        _ ≤ 2 ^ t + (2 ^ p - 1) * 2 ^ t := add_le_add hrv hyb
+        _ = 2 ^ ((p : ℤ) + t) := by rw [zpow_add₀ two_ne_zero, zpow_natCast]; ring
+    have hflt : IsBinaryFloat p emin (r - x) := by
+      rw [hrx]
+      refine isBinaryFloat_int_mul_two_zpow_of_abs_le hp ?_ htm
+      refine abs_int_le_of_abs_mul_le (t := t) ?_
+      rw [← hrx]; exact hbd
+    refine ⟨hflt, ?_⟩
+    have hyl : |y| < |x + y| := by
+      have := hyE.trans_le hp2t
+      linarith
+    have hx0 : x ≠ 0 := by
+      intro h0
+      rw [h0, abs_zero] at hE
+      exact absurd hE (not_le.2 (zpow_pos (by norm_num) _))
+    rcases lt_or_gt_of_ne hx0 with hx0 | hx0
+    · -- `x < 0`, so `y ≤ 0` and `x + y ≤ x`
+      have hy0 : y ≤ 0 := by
+        by_contra hc
+        have hc := not_le.1 hc
+        rcases abs_cases (x + y) with ⟨h1, h1'⟩ | ⟨h1, h1'⟩ <;>
+          rcases abs_cases y with ⟨h2, h2'⟩ | ⟨h2, h2'⟩ <;>
+          rcases abs_cases x with ⟨h3, h3'⟩ | ⟨h3, h3'⟩ <;> linarith
+      have hrx0 : r ≤ x := h.le_of_le hx (by linarith)
+      refine le_max_of_le_left ?_
+      rw [abs_of_nonpos (by linarith), abs_of_neg (by linarith)]
+      linarith
+    · have hy0 : 0 ≤ y := by
+        by_contra hc
+        have hc := not_le.1 hc
+        rcases abs_cases (x + y) with ⟨h1, h1'⟩ | ⟨h1, h1'⟩ <;>
+          rcases abs_cases y with ⟨h2, h2'⟩ | ⟨h2, h2'⟩ <;>
+          rcases abs_cases x with ⟨h3, h3'⟩ | ⟨h3, h3'⟩ <;> linarith
+      have hrx0 : x ≤ r := h.ge_of_le hx (by linarith)
+      refine le_max_of_le_left ?_
+      rw [abs_of_nonneg (by linarith), abs_of_nonneg (by linarith)]
+      linarith
+
+/-- **Fast2Sum under the exponent condition.** If `x`, `y` are floats with `2^E ≤ |x|` and
+`|y| < 2^(E+1)` (`y` is not above the binade of `x`, so `|y| > |x|` is allowed) and `r` is a nearest
+float of `x + y`, then `r - x` is a float, so the second operation of Fast2Sum is exact, and
+`|r - x| ≤ max |x| |y| |r|` (a bound by finite floats). -/
+theorem IsNearestFloat.isBinaryFloat_sub_of_exponent_le (hp : 1 ≤ p) {x y r : ℝ} {E : ℤ}
+    (hx : IsBinaryFloat p emin x) (hy : IsBinaryFloat p emin y) (hE : (2 : ℝ) ^ E ≤ |x|)
+    (hyE : |y| < 2 ^ (E + 1)) (h : IsNearestFloat p emin (x + y) r) :
+    IsBinaryFloat p emin (r - x) ∧ |r - x| ≤ max (max |x| |y|) |r| := by
+  rcases le_or_gt |y| |x| with hyx | hxy
+  · obtain ⟨h1, h2⟩ := h.isBinaryFloat_sub_of_abs_le hx hy hyx
+    exact ⟨h1, h2.trans (le_max_of_le_left (le_max_left _ _))⟩
+  · obtain ⟨h1, h2⟩ := isBinaryFloat_sub_of_exponent_le_aux hp hx hy hE hxy hyE h
+    exact ⟨h1, h2.trans (max_le (le_max_right _ _) (le_max_of_le_left (le_max_right _ _)))⟩
 
 /-! ### TwoSum -/
 

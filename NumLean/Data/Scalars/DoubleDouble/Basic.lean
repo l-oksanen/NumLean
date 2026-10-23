@@ -67,6 +67,14 @@ theorem IsNormalized.abs_lo_le {x : DoubleDouble F} (h : x.IsNormalized) :
   rw [unitRoundoff_eq_zpow]
   simpa using this
 
+/-- The low part of a normalized pair is at most half the spacing at `hi`: `|hi| < 2^(E+1)` gives
+`|lo| ≤ 2^(E - p)` (`|lo| ≤ u |hi|` is the coarser `abs_lo_le`). -/
+theorem IsNormalized.abs_lo_le_two_zpow {x : DoubleDouble F} (h : x.IsNormalized) {E : ℤ}
+    (hE : |NumLean.toReal x.hi| < 2 ^ (E + 1)) :
+    |NumLean.toReal x.lo| ≤ 2 ^ (E - (precision F : ℤ)) :=
+  Rounding.IsNearestFloat.abs_le_two_zpow_of_abs_lt (one_le_precision F)
+    (isBinaryFloat_toReal x.lo) h.2.2 hE
+
 theorem normalize_spec {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi) (hlo : ROps.IsFinite x.lo)
     (hord : |NumLean.toReal x.lo| ≤ |NumLean.toReal x.hi|) (hover : |x.toReal| ≤ maxFinite F) :
     (normalize x).IsNormalized ∧ (normalize x).toReal = x.toReal := by
