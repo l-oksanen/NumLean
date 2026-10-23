@@ -14,6 +14,35 @@
   - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
     classes above.
 
+## Using NumLean from another Lake project: `-mfma -ffp-contract=off`
+
+Specialised code (every generic NumLean function instantiated at `Float`, e.g. `DoubleDouble.mul`
+or a kernel using `IEEEBinary.fma`) is compiled in the calling package, so the flags in NumLean's
+`lakefile.lean` do not reach SciLean, SciLeanFEM, SciLeanFMM or any other downstream package. Every
+downstream package must add the flags to its targets:
+
+```lean
+-- lakefile.lean
+package «my_pkg» where
+  moreLeancArgs := #["-mfma", "-ffp-contract=off"]
+```
+
+```toml
+# lakefile.toml
+moreLeancArgs = ["-mfma", "-ffp-contract=off"]
+```
+
+(`moreLeancArgs` is a field of Lake's `LeanConfig`, shared by package, `lean_lib` and `lean_exe`
+configurations in Lake v4.34.1, so it can also go on individual `lean_lib`/`lean_exe` targets.)
+
+  - Without `-mfma` the code is still correct, but `fma`/`fmaf` is a call to libm, which is slower;
+    with it, clang emits an inline `vfmadd`.
+  - `-ffp-contract=off` is mandatory together with `-mfma`: otherwise clang may fuse an `a * b + c`
+    of Lean code into an FMA, and the rounding bounds no longer describe the code.
+  - Binaries (and precompiled modules, which run in the elaborator) built with `-mfma` need an
+    x86-64 CPU with FMA3 (Haswell, 2013, or newer) and stop with an illegal instruction elsewhere.
+  - The flags are for x86-64; other architectures are out of scope.
+
 ## Storage
 
 Numerical arrays are packed bytes with a logical array view. The design and its measurements are in
@@ -405,6 +434,9 @@ all of them need `IEEEBinary F` anyway. A kernel that wants FMA is generic in
 transformations are proved from) and `toReal_fma_of_isBinaryFloat` (exact when the exact value is on
 the grid and within `maxFinite F`).
 
+At `Float`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `vfmadd` with `-mfma`,
+otherwise a call to libm.
+
 ### Exactness toolkit: error-free transformations and double-double
 
 **Where things live.**
@@ -444,6 +476,8 @@ with `let`. The full list is in the layer docstring of `NumLean/Data/Scalars/IEE
 **How a kernel uses them.**
 
   - It is generic in `[ROps F] [IEEEBinary F]`, like the exactness lemmas.
+  - The package that compiles the kernel needs `-mfma -ffp-contract=off` (see
+    [Using NumLean from another Lake project](#using-numlean-from-another-lake-project--mfma--ffp-contractoff)).
   - Every function that returns a pair or a structure is `@[inline]`; otherwise a call at `Float` is
     not specialised and is about 7 times slower (Phase 1 benchmarks in the plan note).
   - Its correctness is the composition of the `_spec` theorems; the proof is a few lines.
@@ -491,6 +525,8 @@ Every summation bound holds for any summation tree: a tree with `n` leaves has d
 and the bound is `γ` of the depth. So the blocked and vectorized C kernels are covered as well as the
 Lean bodies, provided no FMA contraction happens. The C files are compiled with `-ffp-contract=off`.
 The flag stays in `lakefile.lean`, and the C file `c/complex64_tensor_ops.c` says so in a comment.
+NumLean's Lean-generated C is also compiled with `-ffp-contract=off` (package-level `moreLeancArgs`
+in `lakefile.lean`), and downstream packages must do the same (see the section at the top).
 
 ### How to use a bound
 

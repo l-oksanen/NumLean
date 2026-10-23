@@ -45,8 +45,8 @@ and `Float32` alike (C1's reason to exist).
 4. **FMA is one rounding of the exact `a * b + c`.** Its logical body is core's model: the exact
    product-sum of the unpacked arguments, rounded once with the format's round-to-nearest-even
    (`UnpackedFloat` has no `fma`; the plan adds the model function next to C1's code in
-   `NumLean/Data/Scalars/IEEE/`). The compiled code calls C `fma`/`fmaf` through a small extern
-   (`c/` file and lakefile entry), wired like the existing C `floor`/`ceil`/`round` through
+   `NumLean/Data/Scalars/IEEE/`). The compiled code calls C `fma`/`fmaf` directly: `@[extern "fma"]`/`@[extern "fmaf"]`
+   in the precompiled `FmaNative.lean`, with no `c/` file (owner review of PR #9, 2026-10-23), wired like the existing C `floor`/`ceil`/`round` through
    `implemented_by` (`NumLean/Interfaces/README.md`, the trusted-code list). The C library's `fma` is correctly
    rounded by the C standard; that is the stated assumption, as for `+`/`*` today.
    Where FMA lives (a field of `ROps`, its own ops class such as `FMAOps F`, or only on
@@ -66,9 +66,8 @@ and `Float32` alike (C1's reason to exist).
    `IEEEBinary F` anyway. A kernel that uses FMA is generic in `[ROps F] [IEEEBinary F]`.
    Files: model `NumLean/Data/Scalars/IEEE/Fma.lean` (`UnpackedFloat.mulExact`, `fma`, `round_any`,
    `normalize_any`, `fma_finite_spec`, `fma_spec`, `isFinite_fma_of_isFinite`); extern
-   `c/float_fma.c` (`numlean_float_fma` = C `fma`, `numlean_float32_fma` = C `fmaf`) bound in the
-   precompiled `NumLean/Data/Scalars/FmaNative.lean` (a `lean_lib` with `libNumLeanNative`, as
-   `Complex64.NativeKernels`); `Float64/Fma.lean`, `Float32/Fma.lean` (`exactFma`,
+   C `fma`/`fmaf`, bound directly by `@[extern "fma"]`/`@[extern "fmaf"]` in the precompiled
+   `NumLean/Data/Scalars/FmaNative.lean` (no `c/` file; review round 1 below); `Float64/Fma.lean`, `Float32/Fma.lean` (`exactFma`,
    `implemented_by NumLean.Native.fma`/`fmaf`); trusted-code entry in
    `NumLean/Interfaces/README.md`; test `Tests/Fma.lean`.
 5. **No shims, no aliases.** If a C1 lemma is generalized, the old statement goes, callers move.
@@ -95,7 +94,7 @@ restatements in `NumLean`. Files are under `NumLean/`.
 | `+ - *` give nearest floats | `isNearestFloat_add`, `_sub`, `_mul` (hypothesis: the result is finite) | `Data/Scalars/IEEE/Binary.lean` |
 | exact when the result is on the grid | `toReal_add_of_isBinaryFloat`, `_sub_`, `_mul_`, `_fma_` (operands finite, `\|exact\| ≤ maxFinite F`) | `Data/Scalars/IEEE/Binary.lean` |
 | no overflow | `isFinite_add_of_abs_le`, `isFinite_sub_`, `isFinite_mul_`; `abs_toReal_le_maxFinite`, `isBinaryFloat_maxFinite` | `Data/Scalars/IEEE/Exact.lean` |
-| **FMA** (rule 4: a field of `IEEEBinary`) | `IEEEBinary.fma`, law `unpack_fma` (the field); consequences `isFinite_fma`, `fma_error_le` (standard model with the underflow term), `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model function `UnpackedFloat.fma` (`mulExact`, `fma_spec`, `isFinite_fma_of_isFinite`); instances `Float.exactFma`, `Float32.exactFma`; extern `NumLean.Native.fma`/`fmaf` | `Data/Scalars/IEEE/Fma.lean`, `Binary.lean`, `Float64/Fma.lean`, `Float32/Fma.lean`, `FmaNative.lean`, `c/float_fma.c` |
+| **FMA** (rule 4: a field of `IEEEBinary`) | `IEEEBinary.fma`, law `unpack_fma` (the field); consequences `isFinite_fma`, `fma_error_le` (standard model with the underflow term), `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model function `UnpackedFloat.fma` (`mulExact`, `fma_spec`, `isFinite_fma_of_isFinite`); instances `Float.exactFma`, `Float32.exactFma`; extern `NumLean.Native.fma`/`fmaf` | `Data/Scalars/IEEE/Fma.lean`, `Binary.lean`, `Float64/Fma.lean`, `Float32/Fma.lean`, `FmaNative.lean` |
 | bit pattern → float | `IEEEBinary.ofBits` (field with `unpack_ofBits`; `Float.ofBits`, `Float32.ofBits`) | `Data/Scalars/IEEE/Binary.lean` |
 | the constant `2^k` | `IEEEBinary.twoPow F k` with `TwoPowInRange F k` (`emin F ≤ k < maxExponent + p`), `isFinite_twoPow`, `toReal_twoPow : toReal (twoPow F k) = 2 ^ k` (generalizes `two63`, `minSubnormal`) | `Data/Scalars/IEEE/Binary.lean` |
 | **exact scaling** by `2^k` | `IEEEBinary.scaleB x k = x * twoPow F k`, `toReal_scaleB` (hypotheses `hover : \|toReal x * 2^k\| ≤ maxFinite F`, `hunder : 0 ≤ k ∨ toReal x = 0 ∨ minNormal F ≤ \|toReal x * 2^k\|`) | `Data/Scalars/IEEE/Exact.lean` |
@@ -199,7 +198,7 @@ Workflow-step-build: changed
 Done (gate passed; `lake build NumLeanAll Tests` 3786 jobs, no warnings). Names and files: the table
 under "Names (final, Phase 1)"; records: the three "Phase 1 record" sections above.
 
-- [x] FMA: the model function, the extern, the placement decision (rule 4), and its law: exactly one
+- [x] FMA: the model function, the extern (C `fma`/`fmaf` bound directly, no `c/` file), the placement decision (rule 4), and its law: exactly one
   rounding of `toReal a * toReal b + toReal c` (the standard-model bound follows from the layer's
   rounding family), finiteness facts. Tests: compiled `fma` agrees with the model on a table of
   hard cases (exact ties, cancellation, subnormal results, overflow), for `Float` and `Float32`
@@ -477,3 +476,25 @@ The original task list follows.
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; docs reviewed by
 the gate.
+
+## Review round 1 (PR #9): direct `fma` extern and `-mfma -ffp-contract=off`
+
+Owner review of PR #9 (2026-10-23).
+
+- **Wrapper removed.** `c/float_fma.c` (`numlean_float_fma`/`numlean_float32_fma`) is deleted;
+  `NumLean.Native.fma`/`fmaf` are `@[extern "fma"]`/`@[extern "fmaf"]`, as core binds `sqrt`. The
+  wrapper made the compiled FMA 1.22× slower than `a*b+c` in the Phase 1 benchmark, because every
+  call went through `libNumLeanNative` and then libm. `FmaNative.lean` stays precompiled (it imports
+  only `Init`), since the interpreter needs the compiled boxed wrapper of the extern for `#guard`.
+  The logical bodies, `implemented_by`, the trusted-code statement and the run-time tests are unchanged.
+- **Flags.** `lakefile.lean` sets package-level `moreLeancArgs := #["-mfma", "-ffp-contract=off"]`,
+  which reaches every target that compiles Lean code. With `-mfma` clang compiles `fma` to an inline
+  `vfmadd` (otherwise a libm call). `-ffp-contract=off` must come with it, so that clang never fuses
+  an `a * b + c` of Lean code, which would change the rounding the proofs assume.
+- **Downstream rule.** Specialised code is compiled in the calling package, so every downstream
+  package must set the same flags; documented in `NumLean/Interfaces/README.md` (section 'Using
+  NumLean from another Lake project'; Exactness toolkit, Fused multiply-add and rule 5). The top-level
+  `README.md` is outside this program's files; the owner may add a pointer to that section.
+- **Check.** `Benchmarks/fmaCodeCheck.py` verifies `vfmadd` and no call to `fma`/`fmaf` in the
+  specialised loops of the benchmark objects.
+- **Re-measured numbers.** To be filled in (r5).
