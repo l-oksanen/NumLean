@@ -121,8 +121,9 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `roundUpImpl` `csimp` removes `%` at run time).
   - `ArrayType.copyRange` is one inline `memcpy` for `Buffer` (in place when the destination is
     exclusive; `Array K` runs an in-place loop). `TensorType.copySlice` with contiguous source and
-    destination layouts (`Tensor.loopContiguous`: every axis of extent `≠ 1` has the product of the
-    later extents as its stride) is one `copyRange`; the strided element loop is the general case.
+    destination layouts (`Tensor.layoutContiguous`, a recursion on the profile with no vector: every
+    axis of extent `≠ 1` has the product of the later extents as its stride) and a nonempty shape is
+    one `copyRange`; the strided element loop, run by `Tensor.walk2`, is the general case.
   - `for_all` and `for_all_fast` over a `Std.Rco` pass the upper bound to the loop as a parameter
     (`foldRcoNativeLoop`, `forAllInRcoNativeLoop`, `forAllInRcoNatLoop` and their `MProd`
     variants), so a range costs no allocation at loop entry and no read from an object per iteration;

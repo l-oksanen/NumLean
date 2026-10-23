@@ -5,7 +5,10 @@ public meta import NumLean
 
 /-! The BLAS-1 kernels on the profile-specialized traversal (`Tensor.walk1`/`walk2`,
 `NumLean/Data/Tensor/LayoutWalk.lean`): `ArrayType.tensorSum`, `tensorDot`, `tensorAxpy`,
-`tensorAxpySelf`, `tensorScal` and `tensorMul` at `Buffer Float` and at `Buffer Complex64` (the
+`tensorAxpySelf`, `tensorScal` and `tensorMul`, and the data-moving kernels `copySlice`,
+`copySliceSelf`, `swapSliceSelf` and `tensorScatterAdd` (a broadcast destination: repeated
+destinations accumulate in order), together with `layoutCount` and `layoutContiguous` against a
+`List Nat` reference, at `Buffer Float` and at `Buffer Complex64` (the
 generic loops, not the native `Complex64` kernels), compared exactly with the `Vector` reference
 model on finite data.
 
@@ -83,13 +86,30 @@ variable {Ks K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] [S
 def vecEq {n : Nat} (x : Tensor K (Fin n)) (y : _root_.Vector K n) : Bool :=
   x.toVector.toArray == y.toArray
 
+/-- Reference for `Tensor.layoutContiguous`: walking the axes from the last one, every axis of
+extent `≠ 1` has the product of the later extents as its stride. -/
+def refContiguous (shape strides : List Nat) : Bool :=
+  ((shape.zip strides).foldr
+    (fun (ns : Nat × Nat) (acc : Bool × Nat) =>
+      (acc.1 && (ns.1 == 1 || ns.2 == acc.2), acc.2 * ns.1)) (true, 1)).1
+
+/-- `layoutCount` and `layoutContiguous` of `map` against the references on lists. -/
+def checkWalkTests {r : Rank} {shape : Shape r} {n : Nat} (label : String)
+    (map : Layout shape h(n)) : IO Unit := do
+  check s!"{label} layoutCount" <|
+    (layoutCount r shape).toNat == shape.toList.foldl (· * ·) 1
+  check s!"{label} layoutContiguous" <|
+    layoutContiguous r shape map.stride
+      == refContiguous shape.toList (map.stride.toList.map (·.toScalar))
+
 /-- The six kernels on one shape, against the `Vector` reference: `xmap` is the source, `bmap` a
 source with a broadcast axis, `ymap` the (injective) destination, `src`/`dst` disjoint slices of
 one storage for `tensorAxpySelf`. -/
 def runCase {r : Rank} {shape : Shape r} {nx nb ny nd : Nat} (label : String)
     (mk : (n seed : Nat) → Tensor K (Fin n)) (xmap : Layout shape h(nx)) (bmap : Layout shape h(nb))
     (ymap : Layout shape h(ny)) (hy : ymap.Injective)
-    (src dst : Layout shape h(nd)) (hdst : dst.Injective) (hd : Disjoint src.range dst.range) :
+    (src dst : Layout shape h(nd)) (hsrc : src.Injective) (hdst : dst.Injective)
+    (hd : Disjoint src.range dst.range) :
     IO Unit := do
   let x : Tensor K (Fin nx) := mk nx 1
   let y : Tensor K (Fin ny) := mk ny 2
@@ -126,15 +146,39 @@ def runCase {r : Rank} {shape : Shape r} {nx nb ny nd : Nat} (label : String)
   check s!"{label} mul broadcast" <| vecEq
     (ArrayType.tensorMul (Ks := Ks) b bmap y ymap hy)
     (Vector.tensorMul b.toVector bmap y.toVector ymap hy)
+  check s!"{label} copySlice" <| vecEq
+    (ArrayType.copySlice (Ks := Ks) x xmap y ymap hy)
+    (Vector.copySlice x.toVector xmap y.toVector ymap hy)
+  check s!"{label} copySlice broadcast" <| vecEq
+    (ArrayType.copySlice (Ks := Ks) b bmap y ymap hy)
+    (Vector.copySlice b.toVector bmap y.toVector ymap hy)
+  check s!"{label} copySliceSelf" <| vecEq
+    (ArrayType.copySliceSelf (Ks := Ks) d src dst hdst hd)
+    (Vector.copySliceSelf d.toVector src dst hdst hd)
+  check s!"{label} swapSliceSelf" <| vecEq
+    (ArrayType.swapSliceSelf (Ks := Ks) d src dst hsrc hdst hd)
+    (Vector.swapSliceSelf d.toVector src dst hsrc hdst hd)
+  check s!"{label} scatterAdd" <| vecEq
+    (ArrayType.tensorScatterAdd (Ks := Ks) x xmap y ymap)
+    (Vector.tensorScatterAdd x.toVector xmap y.toVector ymap)
+  check s!"{label} scatterAdd broadcast dst" <| vecEq
+    (ArrayType.tensorScatterAdd (Ks := Ks) x xmap b bmap)
+    (Vector.tensorScatterAdd x.toVector xmap b.toVector bmap)
+  checkWalkTests s!"{label} x" xmap
+  checkWalkTests s!"{label} b" bmap
+  checkWalkTests s!"{label} y" ymap
+  checkWalkTests s!"{label} src" src
+  checkWalkTests s!"{label} dst" dst
 
 /-- All profiles at one storage. -/
 def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit := do
   -- `hp()`: one index
   runCase (Ks := Ks) s!"{label} hp()" mk (at0 7 3) (at0 7 5) (at0 9 4) (injective_rank0 _)
-    (at0 6 1) (at0 6 4) (injective_rank0 _) (disjoint_at0 (by omega) (by omega) (by omega))
+    (at0 6 1) (at0 6 4) (injective_rank0 _) (injective_rank0 _)
+    (disjoint_at0 (by omega) (by omega) (by omega))
   -- `hp(•)`: offset 3 stride 3; broadcast `i ↦ 2`; destination offset 2 stride 2
   runCase (Ks := Ks) s!"{label} hp(•)" mk (s1 4 15 3 3) (FinHTupleMap.const h(4) h(15) h(2))
-    (s1 4 11 2 2) (injective_s1 _) (s1 4 9 0 2) (s1 4 9 1 2) (injective_s1 _)
+    (s1 4 11 2 2) (injective_s1 _) (s1 4 9 0 2) (s1 4 9 1 2) (injective_s1 _) (injective_s1 _)
     (disjoint_s1 _ _)
   -- `hp(•,•)`: transposed source (strides `(1, 5)`, offset 11), row-broadcast source (strides
   -- `(0, 1)`), destination with strides `(20, 2)` and offset 12
@@ -147,6 +191,8 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
       (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)))
     ((FinHTupleMap.rowMajorMap h(7, 5)).comp ((s1 3 7 0 2).pair (s1 4 5 1 1)))
     ((FinHTupleMap.rowMajorMap h(7, 5)).comp ((s1 3 7 1 2).pair (s1 4 5 1 1)))
+    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
+      (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)))
     (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
       (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)))
     (FinHTupleMap.disjoint_range_comp_of_injective
@@ -167,6 +213,9 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
       ((s1 2 5 0 2).pair ((s1 3 3 0 1).pair (s1 2 3 1 1))))
     ((FinHTupleMap.rowMajorMap h(5, 3, 3)).comp
       ((s1 2 5 1 2).pair ((s1 3 3 0 1).pair (s1 2 3 1 1))))
+    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
+      (FinHTupleMap.injective_of_pair (injective_s1 _)
+        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _))))
     (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
       (FinHTupleMap.injective_of_pair (injective_s1 _)
         (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _))))
@@ -191,6 +240,9 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
     (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
       (FinHTupleMap.injective_of_pair
         (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
+    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
+      (FinHTupleMap.injective_of_pair
+        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
     (FinHTupleMap.disjoint_range_comp_of_injective
       (FinHTupleMap.disjoint_range_pair_left
         (FinHTupleMap.disjoint_range_pair_left (disjoint_s1 _ _)))
@@ -206,6 +258,8 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
       (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_id _) (injective_s1 _)))
     ((FinHTupleMap.rowMajorMap (h().prod h(9))).comp ((FinHTupleMap.id h()).pair (s1 4 9 0 2)))
     ((FinHTupleMap.rowMajorMap (h().prod h(9))).comp ((FinHTupleMap.id h()).pair (s1 4 9 1 2)))
+    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
+      (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_id _) (injective_s1 _)))
     (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
       (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_id _) (injective_s1 _)))
     (FinHTupleMap.disjoint_range_comp_of_injective
@@ -224,9 +278,95 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
     ((FinHTupleMap.rowMajorMap (h(9).prod h())).comp ((s1 4 9 1 2).pair (FinHTupleMap.id h())))
     (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
       (FinHTupleMap.injective_of_pair (injective_s1 _) (FinHTupleMap.injective_id _)))
+    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
+      (FinHTupleMap.injective_of_pair (injective_s1 _) (FinHTupleMap.injective_id _)))
     (FinHTupleMap.disjoint_range_comp_of_injective
       (FinHTupleMap.disjoint_range_pair_left (disjoint_s1 _ _))
       (FinHTupleMap.injective_rowMajorMap _))
+
+/-! ### Contiguous layouts (`copySlice` is one `copyRange`) -/
+
+/-- A row-major block of `shape` at offset `off` of `M` elements. -/
+def blockMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel ≤ M) :
+    Layout shape h(M) :=
+  (FinHTupleMap.contiguous1D off h).comp (FinHTupleMap.rowMajorMap shape)
+
+theorem injective_blockMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel ≤ M) :
+    (blockMap shape off M h).Injective :=
+  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_contiguous1D off h)
+    (FinHTupleMap.injective_rowMajorMap shape)
+
+/-- `copySlice` between a contiguous source and a contiguous destination (and the transposed
+source, which is not contiguous), against `Vector.copySlice`; `layoutContiguous` must say yes
+for the blocks. -/
+def runContiguous {p : Rank} (label : String) (mk : (n seed : Nat) → Tensor K (Fin n))
+    (shape : Shape p) (offS offD : Nat) (M : Nat) (hs : offS + shape.numel ≤ M)
+    (hd : offD + shape.numel ≤ M) : IO Unit := do
+  let x : Tensor K (Fin M) := mk M 1
+  let y : Tensor K (Fin M) := mk M 2
+  let smap := blockMap shape offS M hs
+  let dmap := blockMap shape offD M hd
+  let tmap := (FinHTupleMap.contiguous1D offS hs).comp (FinHTupleMap.colMajorMap shape)
+  check s!"{label} blocks are contiguous" <|
+    layoutContiguous p shape smap.stride && layoutContiguous p shape dmap.stride
+  check s!"{label} copySlice contiguous" <| vecEq
+    (ArrayType.copySlice (Ks := Ks) x smap y dmap (injective_blockMap shape offD M hd))
+    (Vector.copySlice x.toVector smap y.toVector dmap (injective_blockMap shape offD M hd))
+  check s!"{label} copySlice transposed source" <| vecEq
+    (ArrayType.copySlice (Ks := Ks) x tmap y dmap (injective_blockMap shape offD M hd))
+    (Vector.copySlice x.toVector tmap y.toVector dmap (injective_blockMap shape offD M hd))
+  checkWalkTests s!"{label} src" smap
+  checkWalkTests s!"{label} transposed" tmap
+
+def runContiguousAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit := do
+  runContiguous (Ks := Ks) s!"{label} hp(•)" mk h(7) 3 11 20 (by decide) (by decide)
+  runContiguous (Ks := Ks) s!"{label} hp(•,•)" mk h(3, 4) 5 2 30 (by decide) (by decide)
+  runContiguous (Ks := Ks) s!"{label} hp(•,•,•)" mk h(2, 3, 4) 1 24 50 (by decide) (by decide)
+  runContiguous (Ks := Ks) s!"{label} hp((•,•),•)" mk h((2, 3), 4) 0 6 40 (by decide) (by decide)
+  runContiguous (Ks := Ks) s!"{label} hp(•,1,•)" mk h(3, 1, 4) 2 9 30 (by decide) (by decide)
+  runContiguous (Ks := Ks) s!"{label} hp((),•)" mk (h().prod h(5)) 1 6 12 (by decide) (by decide)
+  runContiguous (Ks := Ks) s!"{label} hp(•,())" mk (h(5).prod h()) 1 6 12 (by decide) (by decide)
+  runContiguous (Ks := Ks) s!"{label} hp()" mk h() 3 5 8 (by decide) (by decide)
+
+/-! ### `layoutContiguous` on raw shapes and strides
+
+Extents of `1` with any stride, strides that are and are not the row-major ones, empty extents,
+nested products and unit factors; the expected answer is given and compared with the list
+reference too. -/
+
+def checkRaw {p : Rank} (name : String) (shape : Shape p) (strides : HTuple (HTuple Nat .leaf) p)
+    (expected : Bool) : IO Unit := do
+  check s!"layoutContiguous {name}" <| layoutContiguous p shape strides == expected
+  check s!"layoutContiguous {name} reference" <|
+    refContiguous shape.toList (strides.toList.map (·.toScalar)) == expected
+  check s!"layoutCount {name}" <| (layoutCount p shape).toNat == shape.toList.foldl (· * ·) 1
+
+def runRaw : IO Unit := do
+  checkRaw "()" h() h() true
+  checkRaw "(5) stride 1" h(5) h(h(1)) true
+  checkRaw "(5) stride 2" h(5) h(h(2)) false
+  checkRaw "(1) stride 7" h(1) h(h(7)) true
+  checkRaw "(3,4) row-major" h(3, 4) h(h(4), h(1)) true
+  checkRaw "(3,4) column-major" h(3, 4) h(h(1), h(3)) false
+  checkRaw "(3,4) wide rows" h(3, 4) h(h(5), h(1)) false
+  checkRaw "(3,1,4) stride of the 1 is arbitrary" h(3, 1, 4) h(h(4), h(99), h(1)) true
+  checkRaw "(3,1,4) stride of the 1 is the row-major one" h(3, 1, 4) h(h(4), h(4), h(1)) true
+  checkRaw "(1,4) outer stride arbitrary" h(1, 4) h(h(0), h(1)) true
+  checkRaw "(4,1) inner stride arbitrary" h(4, 1) h(h(1), h(13)) true
+  checkRaw "(4,1) outer wrong" h(4, 1) h(h(2), h(1)) false
+  checkRaw "(1,1) any strides" h(1, 1) h(h(5), h(9)) true
+  checkRaw "(2,3,4) row-major" h(2, 3, 4) h(h(12), h(4), h(1)) true
+  checkRaw "(2,3,4) middle wrong" h(2, 3, 4) h(h(12), h(3), h(1)) false
+  checkRaw "(2,3,4) outer wrong" h(2, 3, 4) h(h(11), h(4), h(1)) false
+  checkRaw "((2,3),4) row-major" h((2, 3), 4) h(h(h(12), h(4)), h(1)) true
+  checkRaw "((2,3),4) wrong" h((2, 3), 4) h(h(h(12), h(5)), h(1)) false
+  checkRaw "(2,(3,4)) row-major" h(2, (3, 4)) h(h(12), h(h(4), h(1))) true
+  checkRaw "((),5)" (h().prod h(5)) (h().prod h(h(1))) true
+  checkRaw "((),5) stride 2" (h().prod h(5)) (h().prod h(h(2))) false
+  checkRaw "(5,())" (h(5).prod h()) (h(h(1)).prod h()) true
+  checkRaw "(0) empty" h(0) h(h(1)) true
+  checkRaw "(3,0,4)" h(3, 0, 4) h(h(0), h(4), h(1)) true
+  checkRaw "(3,0,4) wrong" h(3, 0, 4) h(h(1), h(4), h(1)) false
 
 /-! ### Matrix kernels
 
@@ -333,6 +473,9 @@ end Generic
 def run : IO Unit := do
   runAll (Ks := Buffer Float) "Float64" mkFloat
   runAll (Ks := Buffer Complex64) "Complex64" mkComplex
+  runRaw
+  runContiguousAll (Ks := Buffer Float) "Float64" mkFloat
+  runContiguousAll (Ks := Buffer Complex64) "Complex64" mkComplex
   runMatrix (Ks := Buffer Float) "Float64" mkFloat
   runMatrix (Ks := Buffer Complex64) "Complex64" mkComplex
 

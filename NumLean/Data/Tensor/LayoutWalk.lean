@@ -23,6 +23,9 @@ axis number, and read the extents and strides straight from the `HTuple`s: no `V
   indices of `q` for each index of `p`), not as a continuation, which would stay a closure with
   boxed offsets on every row. A left-nested product `.prod (.prod a b) q` is regrouped to
   `.prod a (.prod b q)`, which builds one `HTuple` node per regrouping at run time.
+* **Count and contiguity.** `layoutCount` and `layoutContiguous` are profile recursions of the same
+  kind (no vector): the product of the extents, and whether the strides are those of a row-major
+  walk of the shape (the test of `copySlice` for one `memcpy`).
 * **Inline entry.** `walk1`/`walk2` are `@[inline]` and do the first `match`, so at rank 1 the
   caller passes the extent and the stride straight to `body` and the `.leaf n` node of a run-time
   shape is never built. The recursion is `walk1Rec`/`walk1Then` and `walk2Rec`/`walk2Then` (a
@@ -128,6 +131,50 @@ end
     body xOff xs.toScalar.toUSize yOff ys.toScalar.toUSize n.toUSize acc
   | .prod l r, .prod shapeL shapeR, .prod xStridesL xStridesR, .prod yStridesL yStridesR =>
     walk2Then body l r shapeL shapeR xStridesL xStridesR yStridesL yStridesR xOff yOff acc
+
+/-! ### Count and contiguity -/
+
+/-- The number of indices of `shape`, from axis to axis: see `layoutCount`. -/
+@[specialize p] def layoutCountRec (p : Rank) (shape : Shape p) : USize :=
+  match p, shape with
+  | .unit, _ => 1
+  | .leaf, .leaf n => n.toUSize
+  | .prod l r, .prod shapeL shapeR => layoutCountRec l shapeL * layoutCountRec r shapeR
+
+/-- The number of indices of `shape`: the product of its extents, as `USize` (a `.unit` group is
+one index). Recursion on the profile, no allocation; the first `match` is inlined into the caller,
+so at rank 1 the `.leaf n` node of a run-time shape is never built. -/
+@[inline] def layoutCount (p : Rank) (shape : Shape p) : USize :=
+  match p, shape with
+  | .unit, _ => 1
+  | .leaf, .leaf n => n.toUSize
+  | .prod l r, shape => layoutCountRec (.prod l r) shape
+
+/-- `layoutContiguousRec p shape strides expected`: the layout with these strides visits consecutive
+flat offsets on the axes of `shape`, given that the axes after them have `expected` indices in all.
+Walking the leaves from the last one: an axis of extent `1` is skipped (any stride), every other
+axis needs its stride to be `expected`, and `expected` grows by its extent. A `.unit` group has no
+axis. -/
+@[specialize p] def layoutContiguousRec (p : Rank) (shape : Shape p)
+    (strides : HTuple (HTuple Nat .leaf) p) (expected : USize) : Bool :=
+  match p, shape, strides with
+  | .unit, _, _ => true
+  | .leaf, .leaf n, .leaf s => n.toUSize == 1 || s.toScalar.toUSize == expected
+  | .prod l r, .prod shapeL shapeR, .prod stridesL stridesR =>
+    layoutContiguousRec r shapeR stridesR expected &&
+      layoutContiguousRec l shapeL stridesL (expected * layoutCountRec r shapeR)
+
+/-- `true` iff, walking the axes from the last one, every axis whose extent is not `1` has a stride
+equal to the product of the extents after it. Then the layout with these strides visits
+`off, off + 1, …, off + count - 1` in the order of the walk (`count = layoutCount p shape`), so a
+copy between two such layouts is one `ArrayType.copyRange`. A rank-0 shape is contiguous. Recursion
+on the profile, no allocation; the first `match` is inlined into the caller. -/
+@[inline] def layoutContiguous (p : Rank) (shape : Shape p)
+    (strides : HTuple (HTuple Nat .leaf) p) : Bool :=
+  match p, shape, strides with
+  | .unit, _, _ => true
+  | .leaf, .leaf n, .leaf s => n.toUSize == 1 || s.toScalar.toUSize == 1
+  | .prod l r, shape, strides => layoutContiguousRec (.prod l r) shape strides 1
 
 end Tensor
 end NumLean

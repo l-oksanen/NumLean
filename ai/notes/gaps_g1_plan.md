@@ -724,7 +724,7 @@ first").
   `gemmRowsStrided` and `mulAddWalk` are new; the six `…Rec` matrix loops are deleted
   (`### Removed names`). Signatures of the `…Impl`s and of the logical definitions, and the laws,
   unchanged. `Impl/TensorAlgebra.lean` no longer imports `LoopShape` and uses no `loopShape`,
-  `loopStrides` or `toVector` (`LoopShape` stays for `copySlice` in `Impl/TensorType.lean`). This
+  `loopStrides` or `toVector` (`LoopShape` stayed for `copySlice` until s5). This
   closes the last item of s3's "Outside this phase" list that is in this file (the native `Complex64`
   descriptor arrays remain).
 - **Test.** `Tests/LayoutWalkKernels.lean`, `runMatrix` at `Buffer Float` and at `Buffer Complex64`
@@ -772,6 +772,68 @@ first").
   0.90, 0.60, 0.56, 0.98, 0.97. Not slower in any round. The gemv gain (≈ 6 µs, 7 %) is the old per-row
   `mulAddRec` (`Vector` reads `shape[dim]!`, `dim + 1 < r` tests on `Nat`) replaced by a direct call
   of `mulAddStrided`; gemm's inner sums are 128 long, so the same saving is ≈ 3 %.
+
+**s5: the `TensorType` and scatter kernels on the traversal; the contiguity test on the profile.**
+
+- **Port.** `copySliceImpl`, `copySliceSelfImpl` and `swapSliceSelfImpl`
+  (`NumLean/Data/ArrayType/Impl/TensorType.lean`) and `tensorScatterAddImpl`
+  (`NumLean/Data/ArrayType/TensorScatter.lean`) call `Tensor.walk2` with the bodies `copyStrided`,
+  `copyStridedSelf`, `swapStrided` and `scatterStrided` (in the same argument order as the earlier
+  ports). Deleted: `copySliceRec`, `copySliceSelfRec`, `swapSliceSelfRec`, `scatterRec`. Signatures and
+  laws unchanged.
+- **Contiguity.** `Tensor.layoutCount` and `Tensor.layoutContiguous` in `LayoutWalk.lean`: the product of
+  the extents (`USize`, wrapping like the old count) and the old test, walking the leaves from the last
+  one (extent `1`: skipped whatever the stride; otherwise the stride must equal the product of the later
+  extents). Each is an `@[inline]` entry (the first `match`, as `walk1`/`walk2`) over a
+  `@[specialize p]` recursion (`layoutCountRec`, `layoutContiguousRec`); the entry matters: without it
+  the C kept one `lean_alloc_ctor` for the `.leaf n` node of a run-time shape and two calls. The
+  contiguous nonempty case is still one `ArrayType.copyRange`; an empty shape takes the loop.
+- **`layoutGatherImpl`** (`Impl/TensorType.lean`, used by `View.extractImpl`) keeps `loopShape` and
+  `loopStrides`: its per-block offset split (`layoutBlockBase`) divides the block number by the extents
+  of the axes by index, and it allocates its result anyway. It is the only user in `NumLean/` (the
+  descriptor arrays of the native and OpenCL kernels use them outside). `loopCount`,
+  `loopContiguousFrom` and `loopContiguous` are deleted from `LoopShape.lean` (no shims; listed in
+  `### Removed names`); the module and `Interfaces/README.md` ("Run-time fast paths") describe the new
+  test.
+- **Tests.** `Tests/LayoutWalkKernels.lean` now also runs, on every profile of the file at `Buffer Float`
+  and `Buffer Complex64` and compared with `==` with the `Vector` references: `copySlice` (strided
+  source, broadcast source), `copySliceSelf`, `swapSliceSelf`, `tensorScatterAdd` (and into a
+  stride-0 destination, where destinations repeat and accumulate in order); `layoutCount` and
+  `layoutContiguous` of all five layouts per case against a `List Nat` reference; `runContiguous`
+  (row-major blocks at offsets, rank 0 to 3, nested, unit factors, `layoutContiguous` must say yes for
+  the blocks, and the column-major source, which is not contiguous from rank 2 on, is copied by the loop); `runRaw` (raw shapes and strides with
+  the expected answer: extents `1` with any stride, wrong middle or outer strides, empty extents,
+  nested products, unit factors). Mutation check: dropping the `n == 1` skip in
+  `layoutContiguousRec` fails `layoutContiguous (1) stride 7` (the first version of the test did not
+  catch it, since the row-major blocks with an axis of `1` have the contiguous stride; `runRaw` was added
+  for that). `CopySliceContiguous`, `CopyInto`, `RankZeroKernels`, `BucketScatter` pass unchanged;
+  `lake build NumLeanAll Tests` has no warnings and `lake exe tests` passes.
+- **C check** (scratch `/tmp/numlean-g1-p3/s5/CCheck5.lean`,
+  `lake env lean --root=/tmp/numlean-g1-p3/s5 -c CCheck5.c CCheck5.lean`; `@[noinline]` functions
+  `copyIntoOp` (`CopyInto.copyInto` at `Float^[n]`, run-time `n`), `copyIntoOp2` (`Float^[2]`),
+  `copy1D`, `copy2D` (`ArrayType.copySlice` with the layouts as arguments), `copySelf2D`, `swap2D`,
+  `scatter2D`). In none of the functions: `HTuple.toVector`, `Array.mapMUnsafe`, `loopShape`,
+  `loopStrides`, an array, a closure, `lean_apply` or `lean_box_float`.
+  - **`copyInto` at `Float^[n]`: the contiguous case is one `memcpy` after the layout reads.** The body is
+    the read of the identity layout (`lean_obj_once`, `lean_ctor_get` of its stride),
+    `lean_usize_of_nat n`, the tests `count != 0` (`lean_usize_dec_eq`), `n == 1 || stride == 1` for the
+    source and the same for the destination (inlined; no call, no allocation), then
+    ```c
+    v_b = dst; if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_);
+    __builtin_memcpy(lean_sarray_cptr(b_) + off, lean_sarray_cptr(x) + off, count * 8);
+    ```
+    (the copy of `dst` only if it is shared). Else the call of the specialised `copyStrided`. At
+    `Float^[2]` the same, the count `2` folded (`memcpy` of 16 bytes). The one `lean_alloc_ctor`
+    of the product copy `copyIntoPair` is the pair itself.
+  - **Strided `copySlice`.** Rank 1 (`copy1D`): the reads of the two offsets and strides, the same
+    tests (no allocation), then `copyStrided` or the `memcpy`. Rank 2 (`copy2D`, layouts as arguments):
+    the row loop `walk2Then` (specialised, `USize` offsets, one `copyStrided` per row) when the
+    layouts are not contiguous; the contiguity test runs on the profile (`layoutCountRec`,
+    `layoutContiguousRec`, specialised, no allocation) and the `memcpy` when both pass. The caller
+    builds the run-time shape `h(m, n)` (3 small `HTuple` nodes: `lean_alloc_ctor` ×3, as in the
+    s2 rank-2 check), which is not the kernel's.
+  - `copySelf2D`, `swap2D`, `scatter2D`: `walk2Then` around `copyStridedSelf`, `swapStrided`,
+    `scatterStrided`, as the BLAS-1 kernels.
 
 ## Phase 4: Documentation and downstream notes
 
@@ -834,3 +896,9 @@ downstream table reviewed by the gate.
 | `NumLean.ArrayType.gerColsRec` | (none: `Tensor.walk2` + `ArrayType.gerColsStrided`; internal, no downstream use) | 3 |
 | `NumLean.ArrayType.gemmRowsRec` | (none: `Tensor.walk2` + `ArrayType.gemmRowsStrided`; internal, no downstream use) | 3 |
 | `NumLean.ArrayType.gemmColsRec` | (none: `Tensor.walk2` + `ArrayType.gemmColsStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.copySliceRec` | (none: `Tensor.walk2` + `ArrayType.copyStrided`; internal `unsafe` kernel, no downstream use) | 3 |
+| `NumLean.ArrayType.copySliceSelfRec` | (none: `Tensor.walk2` + `ArrayType.copyStridedSelf`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.swapSliceSelfRec` | (none: `Tensor.walk2` + `ArrayType.swapStrided`; internal, no downstream use) | 3 |
+| `NumLean.ArrayType.scatterRec` | (none: `Tensor.walk2` + `ArrayType.scatterStrided`; internal, no downstream use) | 3 |
+| `NumLean.Tensor.loopCount` | `NumLean.Tensor.layoutCount p shape` (profile recursion on the `Shape`, no vector) | 3 |
+| `NumLean.Tensor.loopContiguous` (with `loopContiguousFrom`) | `NumLean.Tensor.layoutContiguous p shape strides` (profile recursion on the `Shape` and the stride `HTuple`, no vector; same meaning) | 3 |

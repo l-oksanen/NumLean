@@ -7,9 +7,9 @@ public meta import NumLean
 `Vector.copySlice`, at `Buffer Float`, `Buffer Int32` and `Buffer Complex64`.
 
 `ArrayType.copySliceImpl` (`NumLean/Data/ArrayType/Impl/TensorType.lean`) copies two contiguous
-layouts (every axis of extent `≠ 1` has the product of the later extents as its stride, and the
-shape is not empty) with one `ArrayType.copyRange`, and runs the element loop `copySliceRec` for
-every other layout. Contiguous cases: `contiguous1D` at nonzero offsets, a row-major rank-2 and
+layouts (`Tensor.layoutContiguous`: every axis of extent `≠ 1` has the product of the later extents
+as its stride, and the shape is not empty) with one `ArrayType.copyRange`, and runs the element loop
+(`Tensor.walk2` with `copyStrided`) for every other layout. Contiguous cases: `contiguous1D` at nonzero offsets, a row-major rank-2 and
 rank-3 block at an offset, rank 0, an axis of extent 1 with an arbitrary stride. Loop cases: a
 sub-block of wider rows, stride 2, a transpose, a broadcast source, an empty shape (the loop copies
 nothing). A shared destination must stay unchanged. -/
