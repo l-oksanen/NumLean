@@ -101,6 +101,11 @@ here.
     `Tensor (ℝ^[3]) (Fin 2)` with the default `RNorm` (so no real-only restriction was needed), and
     it also covers `ℂ^[3]` (`LawfulRNormInner ℂ (ℂ^[3])`).
 
+- Module `NumLean/Data/Prod/Algebra/LawfulRNorm.lean` (in `NumLean.lean`), `namespace NumLean`:
+  `instLawfulRNormProd` (products of lawful components, L2 `instRNormProd`) and
+  `instLawfulRNormInnerProd` (products of `AdjointSpace` components with `LawfulRNormInner 𝕜`);
+  SciLean's statements. Tested in `Tests/LawfulRNorm.lean` at nested products of tensors.
+
 ## Phase 2: Complex-scalar storage and the flat length
 
 Workflow-step-build: changed
