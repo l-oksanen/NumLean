@@ -91,7 +91,31 @@ and `Float32` alike (C1's reason to exist).
 | exact scaling | `IEEEBinary.scaleB x k = x * twoPow F k`, `toReal_scaleB` (hypotheses: `hover : \|toReal x * 2^k\| ≤ maxFinite F`, `hunder : 0 ≤ k ∨ toReal x = 0 ∨ minNormal F ≤ \|toReal x * 2^k\|`; `Data/Scalars/IEEE/Exact.lean`) |
 | Sterbenz | `IEEEBinary.sterbenz` (`b/2 ≤ a ≤ 2b`, both finite: `IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b`), from `IsBinaryFloat.sub_of_sterbenz`; `abs_toReal_le_maxFinite` |
 | Fast2Sum / TwoSum / TwoProd | `IEEEBinary.fastTwoSum`, `twoSum`, `twoProd` (pairs `(s, t)`), specs `fastTwoSum_spec` (`\|b\| ≤ \|a\|`, `\|a + b\| ≤ maxFinite F`), `twoSum_spec` (`2\|a\|, 2\|b\| ≤ maxFinite F`), `twoProd_spec` (`\|a b\| ≤ maxFinite F`, `a b = 0 ∨ exactProductBound F ≤ \|a b\|`): `s + t` exact, `\|t\| ≤ unitRoundoff F * \|s\|`; pure-ℝ proofs in `Mathlib/Rounding/ErrorFreeGrid.lean`; finiteness of rounded results `isFinite_add/_sub/_mul_of_abs_le`; test `Tests/IEEEErrorFree.lean` |
+| magic-number rounding | `IEEEBinary.magicConstant F` (`= 2^(p-1) + 2^(p-2) = 1.5·2^(p-1)`), `roundToIntMagic x = (x + c) - c`, `roundToIntMagic_spec`, `toReal_roundToIntMagic_of_not_tie` (see the record below) |
 | FMA | `IEEEBinary.fma`, `isFinite_fma`, `fma_error_le`, `isNearestFloat_fma`, `toReal_fma_of_isBinaryFloat`; model `UnpackedFloat.fma`; `Float.exactFma`, `Float32.exactFma` |
+
+## Phase 1 record: magic-number rounding to an integer
+
+* **Statement** (`roundToIntMagic_spec`, `Data/Scalars/IEEE/ErrorFree.lean`; pure-ℝ core
+  `IsNearestFloat.magic_round`): for a finite `x` with **`|toReal x| ≤ 2^(p-2)`** and `2^p` a
+  finite float (`TwoPowInRange F p`; true for `Float` and `Float32`, checked in
+  `Tests/IEEEErrorFree.lean`), `roundToIntMagic x = (x + c) - c` with `c = 1.5·2^(p-1)` is finite,
+  `toReal` of it is an integer `n` with `|n| ≤ 2^(p-2)`, and `n` is a nearest integer to `x`
+  (`∀ m : ℤ, |n - x| ≤ |m - x|`).
+* **Range.** `x + c ∈ [2^(p-1), 2^p]`, where the floats are exactly the integers (spacing 1); the
+  subtraction `r - c` is exact by Sterbenz. The range is sharp: for `x = 2^(p-2) + 1` the sum
+  `2^p + 1` is a tie between multiples of `2` (the result `2^(p-2)` or `2^(p-2) + 2` is not the
+  integer `x`), and for `x < -2^(p-2)` the sum is below `2^(p-1)`, where the floats have spacing
+  `1/2`.
+* **Ties.** The theorem is stated for any tie-breaking of the rounding (`IsNearestFloat`): on a
+  tie `x = m + 1/2` it returns `m` or `m + 1`. With IEEE round to nearest even it is the even one
+  (`c` is even for `p ≥ 3`, so `r` and `r - c` have the same parity): `0.5 ↦ 0`, `1.5 ↦ 2`,
+  `2.5 ↦ 2`, `-0.5 ↦ 0`, as tested for both types. That is the C `rint` / `roundeven`, **not** the
+  library's `ROps.round` and C `round` (ties away from zero): they agree exactly off the ties
+  (`toReal_roundToIntMagic_of_not_tie : toReal (roundToIntMagic x) = ⌊toReal x + 1/2⌋` when
+  `toReal x ≠ m + 1/2` for all integers `m`). The evenness of the tie is a property of the format's
+  rounding rule that the grid vocabulary abstracts away, so it is documented and tested, not
+  proved.
 
 ## Names (proposed; the gate reviews them in Phase 1)
 

@@ -175,4 +175,72 @@ def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
 #guard allOk 6000 fun i => let (a, b) := prodOperands64 i; twoProdOk64 a b
 #guard allOk 6000 fun i => let (a, b) := prodOperands32 i; twoProdOk32 a b
 
+/-! ### The magic number
+
+`roundToIntMagic x = (x + c) - c`, `c = 1.5 · 2^(p-1)`, rounds to the nearest integer for
+`|x| ≤ 2^(p-2)` (`IEEEBinary.roundToIntMagic_spec`). Ties go to the even integer (round to nearest
+even), unlike `Float.round`, which rounds them away from zero. -/
+
+#guard (IEEEBinary.magicConstant Float).toBits == 0x4338000000000000
+#guard (IEEEBinary.magicConstant Float32).toBits == 0x4B400000
+
+/-- The hypothesis `2^p` is a finite float of the theorem holds for `Float` and `Float32`. -/
+example : IEEEBinary.TwoPowInRange Float (IEEEBinary.precision Float) := by
+  unfold IEEEBinary.TwoPowInRange IEEEBinary.emin IEEEBinary.precision
+  exact ⟨by decide +kernel, by decide +kernel⟩
+
+example : IEEEBinary.TwoPowInRange Float32 (IEEEBinary.precision Float32) := by
+  unfold IEEEBinary.TwoPowInRange IEEEBinary.emin IEEEBinary.precision
+  exact ⟨by decide +kernel, by decide +kernel⟩
+
+#guard (IEEEBinary.roundToIntMagic (0.5 : Float)).toBits == (0.0 : Float).toBits
+#guard (IEEEBinary.roundToIntMagic (1.5 : Float)) == 2.0
+#guard (IEEEBinary.roundToIntMagic (2.5 : Float)) == 2.0
+#guard (IEEEBinary.roundToIntMagic (3.5 : Float)) == 4.0
+#guard (IEEEBinary.roundToIntMagic (-0.5 : Float)).toBits == (0.0 : Float).toBits
+#guard (IEEEBinary.roundToIntMagic (-1.5 : Float)) == -2.0
+#guard (IEEEBinary.roundToIntMagic (-2.5 : Float)) == -2.0
+#guard (IEEEBinary.roundToIntMagic (0.49999999999999994 : Float)).toBits == (0.0 : Float).toBits
+#guard (IEEEBinary.roundToIntMagic (0.5000000000000001 : Float)) == 1.0
+#guard (IEEEBinary.roundToIntMagic (3.7 : Float)) == 4.0
+#guard (IEEEBinary.roundToIntMagic (-3.7 : Float)) == -4.0
+-- the ends of the range `|x| ≤ 2^(p-2) = 2^51`
+#guard (IEEEBinary.roundToIntMagic (2251799813685248.0 : Float)) == 2251799813685248.0
+#guard (IEEEBinary.roundToIntMagic (-2251799813685248.0 : Float)) == -2251799813685248.0
+#guard (IEEEBinary.roundToIntMagic (2251799813685247.5 : Float)) == 2251799813685248.0
+#guard (IEEEBinary.roundToIntMagic (0.5 : Float32)).toBits == (0.0 : Float32).toBits
+#guard (IEEEBinary.roundToIntMagic (1.5 : Float32)) == 2.0
+#guard (IEEEBinary.roundToIntMagic (2.5 : Float32)) == 2.0
+#guard (IEEEBinary.roundToIntMagic (-2.5 : Float32)) == -2.0
+#guard (IEEEBinary.roundToIntMagic (3.7 : Float32)) == 4.0
+#guard (IEEEBinary.roundToIntMagic (4194304.0 : Float32)) == 4194304.0
+#guard (IEEEBinary.roundToIntMagic (-4194304.0 : Float32)) == -4194304.0
+
+/-- Off the ties the magic number agrees with C `round`; on the ties it picks the even integer. -/
+def magicOk64 (x : Float) : Bool :=
+  let r := IEEEBinary.roundToIntMagic x
+  let tie := x - Float.floor x == 0.5
+  if tie then (r == Float.floor x || r == Float.ceil x) && (r / 2 == Float.floor (r / 2))
+  else r == Float.round x
+
+def magicOk32 (x : Float32) : Bool :=
+  let r := IEEEBinary.roundToIntMagic x
+  let tie := x - Float32.floor x == 0.5
+  if tie then (r == Float32.floor x || r == Float32.ceil x) && (r / 2 == Float32.floor (r / 2))
+  else r == Float32.round x
+
+/-- Samples with `|x| ≤ 2^51`: fractions of all sizes. -/
+def magicSample64 (i : Nat) : Float :=
+  let b := sample i
+  let x := withExp64 b 993 b 58
+  if b &&& 1 == 1 then -x else x
+
+def magicSample32 (i : Nat) : Float32 :=
+  let b := (sample i >>> 11).toUInt32
+  let x := withExp32 b 107 b 27
+  if b &&& 1 == 1 then -x else x
+
+#guard allOk 20000 fun i => magicOk64 (magicSample64 i)
+#guard allOk 20000 fun i => magicOk32 (magicSample32 i)
+
 end NumLean.Tests.IEEEErrorFree

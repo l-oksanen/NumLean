@@ -452,4 +452,109 @@ theorem IsNearestFloat.isBinaryFloat_mul_sub (hp : 1 ≤ p) {x y r : ℝ}
     rw [hu]
     exact isBinaryFloat_int_mul_two_zpow_of_abs_le hp (abs_int_le_of_abs_mul_le hub) hgmin
 
+/-! ### The magic number `1.5 · 2^(p-1)` -/
+
+/-- **Rounding to an integer with the magic number.** With `p = k + 2` significand bits and
+`c = 3 · 2^k = 1.5 · 2^(p-1)`: if `|x| ≤ 2^k = 2^(p-2)` and `r` is a nearest float of `x + c`, then
+`x + c` lies in `[2^(p-1), 2^p]`, where the floats are exactly the integers, so `r` is an integer
+and `n = r - c` is **a nearest integer to `x`** (ties in any way), with `|n| ≤ 2^k`; also
+`2^(p-1) ≤ r ≤ 2^p`, so `r - c` is a Sterbenz subtraction. The range is sharp: for `x = 2^k + 1`
+the sum `2^(k+2) + 1` is a tie between multiples of 2, not an integer rounding. -/
+theorem IsNearestFloat.magic_round {k : ℕ} (hemin : emin ≤ 0) {x r : ℝ} (hx : |x| ≤ 2 ^ k)
+    (h : IsNearestFloat (k + 2) emin (x + 3 * 2 ^ k) r) :
+    ∃ n : ℤ, r - 3 * 2 ^ k = n ∧ |(n : ℝ)| ≤ 2 ^ k ∧ 2 ^ (k + 1) ≤ r ∧ r ≤ 2 ^ (k + 2) ∧
+      ∀ m : ℤ, |(n : ℝ) - x| ≤ |(m : ℝ) - x| := by
+  have hq : (0 : ℝ) < 2 ^ k := by positivity
+  have h2 : (2 : ℝ) ^ (k + 1) = 2 * 2 ^ k := by ring
+  have h4 : (2 : ℝ) ^ (k + 2) = 4 * 2 ^ k := by ring
+  have h2z : (2 : ℤ) ^ (k + 1) = 2 * 2 ^ k := by ring
+  have h4z : (2 : ℤ) ^ (k + 2) = 4 * 2 ^ k := by ring
+  have hxl := (abs_le.1 hx).1
+  have hxu := (abs_le.1 hx).2
+  set v : ℝ := x + 3 * 2 ^ k with hv
+  have hvl : 2 * 2 ^ k ≤ v := by linarith
+  have hvu : v ≤ 4 * 2 ^ k := by linarith
+  -- integers in `[2^(k+1), 2^(k+2)]` are floats
+  have hfl : ∀ J : ℤ, (2 : ℤ) ^ (k + 1) ≤ J → J ≤ 2 ^ (k + 2) →
+      IsBinaryFloat (k + 2) emin (J : ℝ) := by
+    intro J h1 h2'
+    have h0 : (0 : ℤ) < 2 ^ (k + 1) := by positivity
+    have hJ : |J| ≤ 2 ^ (k + 2) := by
+      rw [abs_of_nonneg (by omega)]
+      exact h2'
+    have := isBinaryFloat_int_mul_two_zpow_of_abs_le (p := k + 2) (emin := emin) (by omega) hJ
+      hemin
+    simpa using this
+  set f : ℤ := ⌊v⌋ with hf
+  set g : ℤ := ⌈v⌉ with hg
+  have hk1 : (2 : ℤ) ^ (k + 1) ≤ f := by
+    rw [hf, Int.le_floor]; push_cast; linarith
+  have hk2 : g ≤ (2 : ℤ) ^ (k + 2) := by
+    rw [hg, Int.ceil_le]; push_cast; linarith
+  have hfv : (f : ℝ) ≤ v := Int.floor_le v
+  have hvg : v ≤ g := Int.le_ceil v
+  have hgf : (g : ℝ) - f ≤ 1 := by
+    have h' : g ≤ f + 1 := Int.ceil_le_floor_add_one v
+    have : (g : ℝ) ≤ f + 1 := by exact_mod_cast h'
+    linarith
+  have hfF : IsBinaryFloat (k + 2) emin (f : ℝ) := by
+    refine hfl f hk1 ?_
+    have : (f : ℝ) ≤ 4 * 2 ^ k := hfv.trans hvu
+    have : f ≤ (4 : ℤ) * 2 ^ k := by exact_mod_cast this
+    omega
+  have hgF : IsBinaryFloat (k + 2) emin (g : ℝ) := by
+    refine hfl g ?_ hk2
+    have : (2 : ℝ) * 2 ^ k ≤ g := hvl.trans hvg
+    have : (2 : ℤ) * 2 ^ k ≤ g := by exact_mod_cast this
+    omega
+  -- `r` is between `⌊v⌋` and `⌈v⌉`
+  have hrf : (f : ℝ) ≤ r := h.ge_of_le hfF hfv
+  have hrg : r ≤ g := h.le_of_le hgF hvg
+  have hr1 : (2 : ℝ) ^ (k + 1) ≤ r := by
+    have : (((2 : ℤ) ^ (k + 1) : ℤ) : ℝ) ≤ f := by exact_mod_cast hk1
+    push_cast at this
+    linarith
+  have hr2 : r ≤ (2 : ℝ) ^ (k + 2) := by
+    have : (g : ℝ) ≤ (((2 : ℤ) ^ (k + 2) : ℤ) : ℝ) := by exact_mod_cast hk2
+    push_cast at this
+    linarith
+  -- `r` is an integer: the floats of `[2^(p-1), 2^p]` have spacing `1`
+  have hE : (2 : ℝ) ^ ((k : ℤ) + 1) ≤ |r| := by
+    rw [abs_of_pos (by linarith), show ((k : ℤ) + 1) = ((k + 1 : ℕ) : ℤ) by push_cast; ring,
+      zpow_natCast]
+    exact hr1
+  obtain ⟨K, hK⟩ := h.isBinaryFloat.exists_eq_int_mul_of_le_abs hE
+  have hKr : r = (K : ℝ) := by
+    rw [hK]
+    have : ((k : ℤ) + 1 + 1 - ((k + 2 : ℕ) : ℤ)) = 0 := by push_cast; ring
+    rw [this]; simp
+  -- within `1/2` of `v`
+  have hhalf : |r - v| ≤ 1 / 2 := by
+    have a1 := h.2 _ hfF
+    have a2 := h.2 _ hgF
+    have e1 : |(f : ℝ) - v| = v - f := by rw [abs_sub_comm, abs_of_nonneg (by linarith)]
+    have e2 : |(g : ℝ) - v| = g - v := abs_of_nonneg (by linarith)
+    rw [e1] at a1
+    rw [e2] at a2
+    linarith
+  refine ⟨K - 3 * 2 ^ k, by rw [hKr]; push_cast; ring, ?_, hr1, hr2, ?_⟩
+  · rw [abs_le]; push_cast; rw [← hKr]; constructor <;> linarith
+  · intro m
+    have hn : |((K - 3 * 2 ^ k : ℤ) : ℝ) - x| = |r - v| := by
+      congr 1; rw [hv, hKr]; push_cast; ring
+    rw [hn]
+    by_cases hm : |m| ≤ 2 ^ k
+    · have hm' := abs_le.1 hm
+      have hmF : IsBinaryFloat (k + 2) emin (((m + 3 * 2 ^ k : ℤ)) : ℝ) :=
+        hfl _ (by omega) (by omega)
+      have := h.2 _ hmF
+      have e1 : (((m + 3 * 2 ^ k : ℤ)) : ℝ) - v = (m : ℝ) - x := by rw [hv]; push_cast; ring
+      rwa [e1] at this
+    · replace hm := not_le.1 hm
+      have hm' : (2 : ℝ) ^ k + 1 ≤ |(m : ℝ)| := by
+        have : (2 : ℤ) ^ k + 1 ≤ |m| := by omega
+        exact_mod_cast this
+      have : |(m : ℝ)| - |x| ≤ |(m : ℝ) - x| := abs_sub_abs_le_abs_sub _ _
+      linarith
+
 end NumLean.Rounding

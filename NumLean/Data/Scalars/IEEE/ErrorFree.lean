@@ -247,4 +247,137 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     rw [hev, hnegv, unitRoundoff_eq_zpow, ← sub_eq_add_neg, abs_sub_comm]
     exact hrel
 
+/-! ## Rounding to an integer with the magic number
+
+`roundToIntMagic x = (x + c) - c` with `c = 1.5 · 2^(p-1) = 2^(p-1) + 2^(p-2)`. For
+`|x| ≤ 2^(p-2)` the sum `x + c` lies in `[2^(p-1), 2^p]`, where the floats are exactly the
+integers: the addition rounds `x` to an integer, and the subtraction of `c` is exact (Sterbenz). -/
+
+/-- The magic constant `c = 1.5 · 2^(p-1)` (`6755399441055744` for `Float`, `12582912` for
+`Float32`): `2^(p-1) + 2^(p-2)`, a sum of two exact powers of two. Compute it once outside a loop. -/
+def magicConstant (F : Type) [ROps F] [IEEEBinary F] : F :=
+  twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2)
+
+/-- **Round to the nearest integer with the magic number**: `(x + c) - c`. -/
+def roundToIntMagic (x : F) : F := (x + magicConstant F) - magicConstant F
+
+/-- **`roundToIntMagic` rounds to the nearest integer, exactly.** For a finite `x` with
+`|x| ≤ 2^(p-2)` (the range is sharp, see `IsNearestFloat.magic_round`), and `2^p` a finite float
+(`TwoPowInRange F p`, true for every IEEE format), the result is finite, it is an integer `n` with
+`|n| ≤ 2^(p-2)`, and **`n` is a nearest integer to `x`**: `|n - x| ≤ |m - x|` for every integer `m`.
+
+*Ties.* If `x = m + 1/2` the two integers `m`, `m + 1` are equally near and the theorem allows
+either; in IEEE arithmetic (round to nearest even) the sum is rounded to an even float, and since
+`c` is even (`p ≥ 3`) the result is the **even** one of the two (`0.5 ↦ 0`, `1.5 ↦ 2`, `2.5 ↦ 2`,
+`-0.5 ↦ 0`; checked in `Tests/IEEEErrorFree.lean`). This is the C `rint` / `roundeven`, not the
+library's `ROps.round`, which rounds ties away from zero: they agree exactly off the ties
+(`toReal_roundToIntMagic_of_not_tie`). -/
+theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange F (precision F))
+    (hrange : |toReal x| ≤ 2 ^ ((precision F : ℤ) - 2)) :
+    ROps.IsFinite (roundToIntMagic x) ∧ ∃ n : ℤ, toReal (roundToIntMagic x) = n ∧
+      |(n : ℝ)| ≤ 2 ^ ((precision F : ℤ) - 2) ∧
+      ∀ m : ℤ, |(n : ℝ) - toReal x| ≤ |(m : ℝ) - toReal x| := by
+  have hpk : 2 ≤ precision F := by
+    have := Float.Model.Format.two_le_mantissaBits (format F)
+    exact this
+  obtain ⟨k, hk⟩ : ∃ k : ℕ, precision F = k + 2 := ⟨precision F - 2, by omega⟩
+  have hP : (precision F : ℤ) = k + 2 := by rw [hk]; push_cast; ring
+  have hem : emin F < 0 := Float.Model.Format.minExponent_neg (format F)
+  obtain ⟨h2p1, h2p2⟩ := h2p
+  have hr2k : (2 : ℝ) ^ ((precision F : ℤ) - 2) = 2 ^ k := by
+    rw [hP, show (k : ℤ) + 2 - 2 = ((k : ℕ) : ℤ) by ring, zpow_natCast]
+  rw [hr2k] at hrange
+  -- the two powers of two and their sum `c`
+  have hin1 : TwoPowInRange F ((precision F : ℤ) - 1) := ⟨by omega, by omega⟩
+  have hin2 : TwoPowInRange F ((precision F : ℤ) - 2) := ⟨by omega, by omega⟩
+  have hv1 : toReal (twoPow F ((precision F : ℤ) - 1)) = 2 * 2 ^ k := by
+    rw [toReal_twoPow hin1, show (precision F : ℤ) - 1 = ((k + 1 : ℕ) : ℤ) by rw [hP]; push_cast; ring,
+      zpow_natCast]; ring
+  have hv2 : toReal (twoPow F ((precision F : ℤ) - 2)) = 2 ^ k := by
+    rw [toReal_twoPow hin2, show (precision F : ℤ) - 2 = ((k : ℕ) : ℤ) by rw [hP]; ring,
+      zpow_natCast]
+  have hq : (0 : ℝ) < 2 ^ k := by positivity
+  -- `2^(p)` does not overflow
+  have hmf : (2 : ℝ) ^ (k + 2) ≤ maxFinite F := by
+    have hme : (2 : ℝ) ≤ 2 ^ (format F).maxExponent := by
+      calc (2 : ℝ) = 2 ^ (1 : ℤ) := by norm_num
+        _ ≤ 2 ^ (format F).maxExponent := zpow_le_zpow_right₀ (by norm_num) (by omega)
+    have hk4 : (4 : ℝ) ≤ 2 ^ (k + 2) := by
+      calc (4 : ℝ) = 2 ^ 2 := by norm_num
+        _ ≤ 2 ^ (k + 2) := pow_le_pow_right₀ (by norm_num) (by omega)
+    show _ ≤ (2 ^ (format F).mantissaBits - 1) * 2 ^ (format F).maxExponent
+    have : (format F).mantissaBits = k + 2 := hk
+    rw [this]
+    nlinarith
+  have hcfin : ROps.IsFinite (magicConstant F) ∧
+      toReal (magicConstant F) = 3 * 2 ^ k := by
+    have hy : Rounding.IsBinaryFloat (precision F) (emin F)
+        (toReal (twoPow F ((precision F : ℤ) - 1)) + toReal (twoPow F ((precision F : ℤ) - 2))) := by
+      rw [hv1, hv2, show 2 * (2 : ℝ) ^ k + 2 ^ k = ((3 : ℤ) : ℝ) * 2 ^ (k : ℤ) by
+        push_cast; rw [zpow_natCast]; ring]
+      refine Rounding.isBinaryFloat_int_mul_two_zpow ?_ (by omega)
+      rw [hk]
+      have : (3 : ℤ) < 2 ^ (k + 2) := by
+        have : (2 : ℤ) ^ (k + 2) = 4 * 2 ^ k := by ring
+        have : (1 : ℤ) ≤ 2 ^ k := one_le_pow₀ (by norm_num)
+        omega
+      simpa using this
+    have := toReal_add_of_isBinaryFloat (isFinite_twoPow hin1) (isFinite_twoPow hin2) hy (by
+      rw [hv1, hv2]
+      have : (2 : ℝ) ^ (k + 2) = 4 * 2 ^ k := by ring
+      rw [abs_of_nonneg (by positivity)]
+      linarith)
+    rw [hv1, hv2] at this
+    have hc : magicConstant F = twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2) :=
+      rfl
+    exact ⟨hc ▸ this.1, by rw [hc, this.2]; ring⟩
+  obtain ⟨hcf, hcv⟩ := hcfin
+  -- `s = x + c` rounds to an integer
+  have hxb := abs_le.1 hrange
+  have hsf : ROps.IsFinite (x + magicConstant F) := by
+    refine isFinite_add_of_abs_le hx hcf ?_
+    rw [hcv, abs_of_nonneg (by linarith)]
+    have : (2 : ℝ) ^ (k + 2) = 4 * 2 ^ k := by ring
+    linarith
+  have hn := isNearestFloat_add hsf
+  rw [hcv] at hn
+  rw [hk] at hn
+  obtain ⟨n, hn1, hn2, hn3, hn4, hn5⟩ := hn.magic_round (le_of_lt hem) hrange
+  -- `s - c` is exact (Sterbenz)
+  have hst := sterbenz hsf hcf (by rw [hcv]; linarith [pow_succ (2 : ℝ) k]) (by
+    rw [hcv]; have : (2 : ℝ) ^ (k + 2) = 4 * 2 ^ k := by ring
+    linarith)
+  refine ⟨hst.1, n, ?_, ?_, hn5⟩
+  · show toReal (x + magicConstant F - magicConstant F) = n
+    rw [hst.2, hcv, hn1]
+  · rw [hP, show (k : ℤ) + 2 - 2 = ((k : ℕ) : ℤ) by ring, zpow_natCast]; exact hn2
+
+/-- Off the ties, `roundToIntMagic` is `⌊x + 1/2⌋`, the same integer as the library's rounding
+`ROps.round` (ties away from zero) and as C `round`/`rint`. -/
+theorem toReal_roundToIntMagic_of_not_tie {x : F} (hx : ROps.IsFinite x)
+    (h2p : TwoPowInRange F (precision F)) (hrange : |toReal x| ≤ 2 ^ ((precision F : ℤ) - 2))
+    (hnt : ∀ m : ℤ, toReal x ≠ m + 1 / 2) :
+    toReal (roundToIntMagic x) = ((⌊toReal x + 1 / 2⌋ : ℤ) : ℝ) := by
+  obtain ⟨-, n, hn, -, hnear⟩ := roundToIntMagic_spec hx h2p hrange
+  rw [hn]
+  set m0 : ℤ := ⌊toReal x + 1 / 2⌋ with hm0
+  have h1 : (m0 : ℝ) ≤ toReal x + 1 / 2 := Int.floor_le _
+  have h2 : toReal x + 1 / 2 < m0 + 1 := Int.lt_floor_add_one _
+  have h3 : (m0 : ℝ) ≠ toReal x + 1 / 2 := fun h => hnt (m0 - 1) (by push_cast; linarith)
+  have h4 : (m0 : ℝ) < toReal x + 1 / 2 := lt_of_le_of_ne h1 h3
+  have h5 := hnear m0
+  have hlt : |(m0 : ℝ) - toReal x| < 1 / 2 := by
+    rw [abs_lt]; constructor <;> linarith
+  have hn2 : |(n : ℝ) - toReal x| < 1 / 2 := lt_of_le_of_lt h5 hlt
+  have : n = m0 := by
+    by_contra hne
+    have : (1 : ℝ) ≤ |(n : ℝ) - m0| := by
+      have : (1 : ℤ) ≤ |n - m0| := Int.one_le_abs (sub_ne_zero.2 hne)
+      exact_mod_cast this
+    have : |(n : ℝ) - m0| ≤ |(n : ℝ) - toReal x| + |(m0 : ℝ) - toReal x| := by
+      calc |(n : ℝ) - m0| = |((n : ℝ) - toReal x) - ((m0 : ℝ) - toReal x)| := by congr 1; ring
+        _ ≤ _ := abs_sub _ _
+    linarith
+  rw [this]
+
 end NumLean.IEEEBinary
