@@ -21,6 +21,9 @@ rational arithmetic, read off the bits (`ofBits64`, `ofBits32`), on pseudo-rando
 pseudo-random `x`, `y` (exponents in the middle of the range, near `productBound`, near
 `maxFinite / 2`) and on adversarial rows, for `Float` and `Float32`. For each row the hypotheses of
 `mulF_spec` are checked too.
+
+`mul` (`mul_spec`), double-double times double-double: `|z - x y| ≤ 6u²/(1-4u) |x y|` and `z`
+normalized, on the same kinds of rows (`Kit.mulDD…`, `ddRows…`).
 -/
 
 @[expose] public section
@@ -269,5 +272,159 @@ record (the bound `2 / (1 - u)²` is `2.000…`):
 #guard kit64.zeroRows.all fun (x, y) => kit64.mulOk x y
 #guard kit32.edgeRows.all fun (x, y) => kit32.mulOk x y
 #guard kit32.zeroRows.all fun (x, y) => kit32.mulOk x y
+
+/-! ## `mul` (double-double times double-double) -/
+
+section MulDD
+
+variable {F : Type} [ROps F] [IEEEBinary F]
+
+/-- The hypotheses of `mul_spec`. -/
+def Kit.hypsDD (k : Kit F) (x y : DoubleDouble F) : Bool :=
+  k.normalized x && k.normalized y && 2 * ratAbs (k.q x.hi * k.q y.hi) ≤ k.mx &&
+    (k.q x.hi * k.q y.hi == 0 || k.pb ≤ ratAbs (k.q x.hi * k.q y.hi))
+
+/-- `|z - x y| / (u² |x y|)` for `z = x.mul y` (`0` for an exact zero). -/
+def Kit.errUnitsDD (k : Kit F) (x y : DoubleDouble F) : Rat :=
+  let z := x.mul y
+  let xy := k.val x * k.val y
+  let e := ratAbs (k.val z - xy)
+  if xy == 0 then (if e == 0 then 0 else 1000000) else e / (k.u ^ 2 * ratAbs xy)
+
+/-- The conclusion of `mul_spec`: the bound is `6 / (1 - 4 u)` in units of `u² |x y|`. -/
+def Kit.mulDDOk (k : Kit F) (x y : DoubleDouble F) : Bool :=
+  k.hypsDD x y && k.normalized (x.mul y) && k.errUnitsDD x y * (1 - 4 * k.u) ≤ 6
+
+def Kit.allMulDD (k : Kit F) (n : Nat) (row : Nat → DoubleDouble F × DoubleDouble F) : Bool :=
+  allOk n fun i => let (x, y) := row i; k.mulDDOk x y
+
+/-- The largest `errUnitsDD` over the rows. -/
+def Kit.maxUnitsDD (k : Kit F) (n : Nat) (row : Nat → DoubleDouble F × DoubleDouble F) : Rat :=
+  Id.run do
+    let mut m : Rat := 0
+    for i in [0:n] do
+      let (x, y) := row i
+      m := max m (k.errUnitsDD x y)
+    return m
+
+/-- Exponents in the middle of the range. -/
+def Kit.ddMid (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let e1 := randInt (sample (8 * i + 4)) (-16) 32
+  let e2 := randInt (sample (8 * i + 5)) (-16) 32
+  (k.mkX (sample (8 * i)) (sample (8 * i + 1)) e1, k.mkX (sample (8 * i + 2)) (sample (8 * i + 3)) e2)
+
+/-- `|hi hi'|` between `productBound` and `4 productBound`. -/
+def Kit.ddUnder (k : Kit F) (i : Nat) (span : Nat) : DoubleDouble F × DoubleDouble F :=
+  let e1 := randInt (sample (8 * i + 4)) (-(span : Int)) (2 * span + 1)
+  let e2 := k.lpb - e1 + ((sample (8 * i + 5) >>> 40).toNat % 2 : Nat)
+  (k.mkX (sample (8 * i)) (sample (8 * i + 1)) e1 (k.p + 2),
+    k.mkX (sample (8 * i + 2)) (sample (8 * i + 3)) e2 (k.p + 2))
+
+/-- `|hi hi'|` just below `2^emax`. -/
+def Kit.ddOver (k : Kit F) (i : Nat) (span : Nat) : DoubleDouble F × DoubleDouble F :=
+  let e1 := (k.emax / 2 : Int) + randInt (sample (8 * i + 4)) (-(span : Int)) (2 * span + 1)
+  let e2 := k.emax - 2 - e1 - ((sample (8 * i + 5) >>> 40).toNat % 2 : Nat)
+  (k.mkX (sample (8 * i)) (sample (8 * i + 1)) e1 (k.p + 2),
+    k.mkX (sample (8 * i + 2)) (sample (8 * i + 3)) e2 (k.p + 2))
+
+/-- `x.lo = 0`. -/
+def Kit.ddLoZeroX (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let (x, y) := k.ddMid i
+  (DoubleDouble.ofF x.hi, y)
+
+/-- `y.lo = 0`. -/
+def Kit.ddLoZeroY (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let (x, y) := k.ddMid i
+  (x, DoubleDouble.ofF y.hi)
+
+/-- The cross terms cancel: `β = fl(-α b / a)`, so `a β + α b ≈ 0`. -/
+def Kit.ddCancel (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let (x, y) := k.ddMid i
+  (x, (DoubleDouble.mk y.hi (-(x.lo * y.hi) / x.hi)).normalize)
+
+/-- `x = y`. -/
+def Kit.ddSquare (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
+  let (x, _) := k.ddMid i
+  (x, x)
+
+/-- Adversarial rows in all sign combinations of the four parts: `|hi hi'|` exactly
+`maxFinite / 2` and exactly `productBound`, `lo`s of the largest size that keeps the exponent of
+`hi` (below `2^emin`, their product underflows for the `productBound` rows), all-ones fractions. -/
+def Kit.ddEdgeRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
+  let ones : UInt64 := 0xFFFFFFFFFFFFFFFF
+  let em := (k.emax - 1) / 2
+  -- (exponent of `hi`, its fraction, `lo ≠ 0`) for `x` and `y`
+  let bases : List ((Int × UInt64 × Bool) × (Int × UInt64 × Bool)) :=
+    [((em, ones, true), (em, 0, true)), ((em, 0, true), (em, ones, true)),
+     ((em, ones, false), (em, 0, true)), ((em, 0, true), (em, ones, false)),
+     ((em, ones, true), (em, 0, false)),
+     ((-50, 0, true), (k.lpb + 50, 0, true)), ((-50, ones, true), (k.lpb + 50, 0, true)),
+     ((-50, 0, true), (k.lpb + 50, ones, true)), ((-50, ones, true), (k.lpb + 50, ones, true)),
+     ((0, 0, true), (k.lpb, 0, true)), ((0, ones, true), (k.lpb, ones, true)),
+     ((k.lpb / 2, 0, true), (k.lpb - k.lpb / 2, 0, true)),
+     ((3, ones, true), (5, ones, true)), ((3, ones, true), (3, ones, true))]
+  let signs := [false, true]
+  let mkx (e : Int) (hm : UInt64) (hasLo : Bool) (sh sl : Bool) : DoubleDouble F :=
+    let lo := if hasLo then k.mkF sl (e - (k.p : Int) - 2) ones else 0
+    (DoubleDouble.mk (k.mkF sh e hm) lo).normalize
+  bases.flatMap fun ((e1, h1, l1), (e2, h2, l2)) =>
+    signs.flatMap fun s1 => signs.flatMap fun s2 => signs.flatMap fun s3 => signs.map fun s4 =>
+      (mkx e1 h1 l1 s1 s2, mkx e2 h2 l2 s3 s4)
+
+/-- Rows with an exact zero. -/
+def Kit.ddZeroRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
+  let a := k.mkF false 3 0x123456789ABCD
+  let y := k.mkF true (-2) 0xFEDCBA987654
+  let xl := (DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize
+  [(DoubleDouble.ofF 0, DoubleDouble.ofF 0), (DoubleDouble.ofF a, DoubleDouble.ofF 0),
+   (xl, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, xl), (xl, DoubleDouble.mk 0 0),
+   (DoubleDouble.ofF (-a), DoubleDouble.ofF (-0)), (DoubleDouble.ofF 0, DoubleDouble.ofF y)]
+
+end MulDD
+
+/-! Largest observed error `|z - x y| / (u² |x y|)` of `mul` over the 6000 rows of each family, for
+the record (the bound `6 / (1 - 4u)` is `6.000…`; all rows stay below JMP's `5`):
+
+| family                 | `Float` | `Float32` |
+|------------------------|---------|-----------|
+| `ddMid`                | 2.669   | 2.613     |
+| `ddUnder`              | 1.348   | 1.547     |
+| `ddOver`               | 1.391   | 1.033     |
+| `ddLoZeroX`            | 1.842   | 1.824     |
+| `ddLoZeroY`            | 1.741   | 1.602     |
+| `ddCancel`             | 2.581   | 2.552     |
+| `ddSquare`             | 3.073   | 3.080     |
+| `ddEdgeRows` (224)     | 0.750   | 0.750     |
+
+`ddUnder` and `ddOver` have `|lo| < u/2 |hi|`, so they are less adversarial than `ddMid`. -/
+
+#guard kit64.allMulDD 6000 kit64.ddMid
+#guard kit64.allMulDD 6000 (kit64.ddUnder · 100)
+#guard kit64.allMulDD 6000 (kit64.ddOver · 10)
+#guard kit64.allMulDD 6000 kit64.ddLoZeroX
+#guard kit64.allMulDD 6000 kit64.ddLoZeroY
+#guard kit64.allMulDD 6000 kit64.ddCancel
+#guard kit64.allMulDD 6000 kit64.ddSquare
+#guard kit64.ddEdgeRows.all fun (x, y) => kit64.mulDDOk x y
+#guard kit64.ddZeroRows.all fun (x, y) => kit64.mulDDOk x y
+
+#guard kit32.allMulDD 6000 kit32.ddMid
+#guard kit32.allMulDD 6000 (kit32.ddUnder · 30)
+#guard kit32.allMulDD 6000 (kit32.ddOver · 10)
+#guard kit32.allMulDD 6000 kit32.ddLoZeroX
+#guard kit32.allMulDD 6000 kit32.ddLoZeroY
+#guard kit32.allMulDD 6000 kit32.ddCancel
+#guard kit32.allMulDD 6000 kit32.ddSquare
+#guard kit32.ddEdgeRows.all fun (x, y) => kit32.mulDDOk x y
+#guard kit32.ddZeroRows.all fun (x, y) => kit32.mulDDOk x y
+
+/-- The hypothesis `3 ≤ p` of `mul_spec` holds for `Float` and `Float32`. -/
+example : 3 ≤ IEEEBinary.precision Float := by
+  unfold IEEEBinary.precision
+  decide +kernel
+
+example : 3 ≤ IEEEBinary.precision Float32 := by
+  unfold IEEEBinary.precision
+  decide +kernel
 
 end NumLean.Tests.DoubleDouble

@@ -154,5 +154,6 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.DoubleDouble.underflowBound_eq_productBound
   NumLean.DoubleDouble.exactProductBound_le_productBound
   NumLean.DoubleDouble.mulF_spec
+  NumLean.DoubleDouble.mul_spec
 
 end NumLean.Tests.ExactnessAxioms
