@@ -19,8 +19,9 @@ Instances: `Array K` (the specification storage, used at `ℝ` and `ℂ`) here, 
 
 The operations are the ones that have a fast `USize`/in-place implementation in `Buffer`: `get`,
 `uget`, `set`, `uset`, `push`, `pop`, `append`, `swap`, `replicate`, `emptyWithCapacity`, `reserve`,
-`ofFn` and the blockwise `ofFnBlocks`. `uset`, `set` and the other updates are in place when the storage
-is exclusive.
+`copyRange` (replace a run of elements by a run of another storage: one `memcpy` for `Buffer`),
+`ofFn` and the blockwise `ofFnBlocks`. `uset`, `set` and the other updates (`copyRange` included) are
+in place when the storage is exclusive.
 -/
 
 namespace NumLean
@@ -131,6 +132,17 @@ class ArrayType (Ks : Type u) (K : outParam (Type w)) where
   reserve (xs : Ks) (m : Nat) : Ks := xs
   toArray_reserve (xs : Ks) (m : Nat) : toArray (reserve xs m) = toArray xs := by intros; rfl
 
+  /-- `dst` with the `len` elements at `dstOff` replaced by those of `src` at `srcOff`; one
+  `memcpy` for `Buffer`; in place when `dst` is exclusive. No default: every storage says how it
+  copies a run. -/
+  copyRange (src : Ks) (srcOff : Nat) (dst : Ks) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ size src) (hdst : dstOff + len ≤ size dst) : Ks
+  toArray_copyRange (src : Ks) (srcOff : Nat) (dst : Ks) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ size src) (hdst : dstOff + len ≤ size dst) :
+    toArray (copyRange src srcOff dst dstOff len hsrc hdst) =
+      (toArray dst).extract 0 dstOff ++ (toArray src).extract srcOff (srcOff + len) ++
+        (toArray dst).extract (dstOff + len) (size dst)
+
   /-- Build from a function, without writing anything else first. -/
   ofFn (m : Nat) (f : Fin m → K) : Ks
   toArray_ofFn (m : Nat) (f : Fin m → K) : toArray (ofFn m f) = Array.ofFn f
@@ -152,6 +164,7 @@ attribute [simp] ArrayType.toArray_ofArray ArrayType.ofArray_toArray ArrayType.u
   ArrayType.uset_eq ArrayType.toArray_set ArrayType.toArray_push ArrayType.toArray_pop
   ArrayType.toArray_append ArrayType.toArray_swap ArrayType.toArray_replicate
   ArrayType.toArray_emptyWithCapacity ArrayType.toArray_ofFn ArrayType.toArray_reserve
+  ArrayType.toArray_copyRange
 
 namespace ArrayType
 
@@ -225,6 +238,13 @@ theorem get_eq_getElem (xs : Ks) (i : Nat) (h : i < size xs) :
 
 @[simp] theorem size_reserve (xs : Ks) (m : Nat) : size (reserve xs m) = size xs := by
   rw [size_eq, toArray_reserve, size_eq]
+
+@[simp] theorem size_copyRange (src : Ks) (srcOff : Nat) (dst : Ks) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ size src) (hdst : dstOff + len ≤ size dst) :
+    size (copyRange src srcOff dst dstOff len hsrc hdst) = size dst := by
+  rw [size_eq, toArray_copyRange]
+  simp only [Array.size_append, Array.size_extract, size_toArray]
+  omega
 
 @[simp] theorem size_ofFn (m : Nat) (f : Fin m → K) : size (ofFn (Ks := Ks) m f) = m := by
   rw [size_eq, toArray_ofFn]; simp
@@ -327,6 +347,23 @@ theorem get_append_right (xs ys : Ks) {i : Nat} (hi : size xs ≤ i) (h : i < si
     Array.getElem_append_right (by simpa using hi)]
   simp
 
+/-- Element `i` of `copyRange`: element `i - dstOff + srcOff` of `src` inside the copied run,
+element `i` of `dst` outside. -/
+theorem get_copyRange (src : Ks) (srcOff : Nat) (dst : Ks) (dstOff len : Nat)
+    (hsrc : srcOff + len ≤ size src) (hdst : dstOff + len ≤ size dst) (i : Nat)
+    (h : i < size (copyRange src srcOff dst dstOff len hsrc hdst)) :
+    get (copyRange src srcOff dst dstOff len hsrc hdst) i h =
+      if hi : dstOff ≤ i ∧ i < dstOff + len then get src (i - dstOff + srcOff) (by omega)
+      else get dst i (by simpa using h) := by
+  rw [get_eq_of_toArray (toArray_copyRange src srcOff dst dstOff len hsrc hdst) i h
+    (by simp at h ⊢; omega)]
+  simp only [Array.getElem_append, Array.getElem_extract, Array.size_extract, Array.size_append,
+    size_toArray]
+  have e₁ : min dstOff (size dst) = dstOff := Nat.min_eq_left (by omega)
+  have e₂ : min (srcOff + len) (size src) = srcOff + len := Nat.min_eq_left hsrc
+  simp only [e₁, e₂, Nat.sub_zero, Nat.zero_add, Nat.add_sub_cancel_left, getElem_toArray]
+  split <;> split <;> (try split) <;> first | omega | (congr 1 <;> omega)
+
 theorem get_swap (xs : Ks) (i j : Nat) (hi : i < size xs) (hj : j < size xs) (k : Nat)
     (hk : k < size (swap xs i j hi hj)) :
     get (swap xs i j hi hj) k hk =
@@ -378,6 +415,64 @@ end ArrayType
 
 /-! ### The specification storage -/
 
+/-! ### `copyRange` on `Array`
+
+An in-place `O(len)` loop (`Array.setIfInBounds` on an exclusive `dst`), not `extract`/`++`: a
+small run copied into a large exclusive array does not copy the array. -/
+
+namespace ArrayType
+
+/-- `dst[dstOff + j] := src[srcOff + j]` for `k ≤ j < len`. -/
+def copyRangeLoop {K : Type w} (src : Array K) (srcOff dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (k : Nat) (dst : Array K) : Array K :=
+  if h : k < len then
+    copyRangeLoop src srcOff dstOff len hsrc (k + 1)
+      (dst.setIfInBounds (dstOff + k) (src[srcOff + k]'(by omega)))
+  else dst
+termination_by len - k
+
+theorem size_copyRangeLoop {K : Type w} (src : Array K) (srcOff dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (k : Nat) (dst : Array K) :
+    (copyRangeLoop src srcOff dstOff len hsrc k dst).size = dst.size := by
+  unfold copyRangeLoop
+  split
+  · rw [size_copyRangeLoop]; simp
+  · rfl
+termination_by len - k
+
+theorem getElem_copyRangeLoop {K : Type w} (src : Array K) (srcOff dstOff len : Nat)
+    (hsrc : srcOff + len ≤ src.size) (k : Nat) (dst : Array K) (i : Nat)
+    (hi : i < (copyRangeLoop src srcOff dstOff len hsrc k dst).size) :
+    (copyRangeLoop src srcOff dstOff len hsrc k dst)[i] =
+      if h : dstOff + k ≤ i ∧ i < dstOff + len then src[i - dstOff + srcOff]'(by omega)
+      else dst[i]'(by rwa [size_copyRangeLoop] at hi) := by
+  have hi' : i < dst.size := by rwa [size_copyRangeLoop] at hi
+  unfold copyRangeLoop
+  split
+  · next hk =>
+    rw [getElem_copyRangeLoop, Array.getElem_setIfInBounds hi']
+    split <;> split <;> (try split) <;> first | omega | rfl | (congr 1; omega)
+  · next hk =>
+    split <;> first | omega | rfl
+termination_by len - k
+
+theorem copyRangeLoop_zero {K : Type w} (src : Array K) (srcOff : Nat) (dst : Array K)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size) (hdst : dstOff + len ≤ dst.size) :
+    copyRangeLoop src srcOff dstOff len hsrc 0 dst =
+      dst.extract 0 dstOff ++ src.extract srcOff (srcOff + len) ++
+        dst.extract (dstOff + len) dst.size := by
+  apply Array.ext
+  · simp only [size_copyRangeLoop, Array.size_append, Array.size_extract]; omega
+  · intro i h₁ h₂
+    rw [getElem_copyRangeLoop]
+    simp only [Array.getElem_append, Array.getElem_extract, Array.size_extract, Array.size_append]
+    have e₁ : min dstOff dst.size = dstOff := Nat.min_eq_left (by omega)
+    have e₂ : min (srcOff + len) src.size = srcOff + len := Nat.min_eq_left hsrc
+    simp only [e₁, e₂, Nat.sub_zero, Nat.zero_add, Nat.add_sub_cancel_left]
+    split <;> split <;> (try split) <;> first | omega | (congr 1 <;> omega)
+
+end ArrayType
+
 /-- `Array K` is its own specification storage. -/
 instance {K : Type w} : ArrayType (Array K) K where
   toArray xs := xs
@@ -406,6 +501,10 @@ instance {K : Type w} : ArrayType (Array K) K where
   toArray_replicate _ _ := rfl
   emptyWithCapacity c := Array.emptyWithCapacity c
   toArray_emptyWithCapacity _ := rfl
+  copyRange src srcOff dst dstOff len hsrc _ :=
+    ArrayType.copyRangeLoop src srcOff dstOff len hsrc 0 dst
+  toArray_copyRange src srcOff dst dstOff len hsrc hdst :=
+    ArrayType.copyRangeLoop_zero src srcOff dst dstOff len hsrc hdst
   ofFn m f := Array.ofFn f
   toArray_ofFn _ _ := rfl
   toArray_ofFnBlocks_size :=

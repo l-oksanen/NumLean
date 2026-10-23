@@ -217,6 +217,14 @@ and keep the same right-hand side. The `___redArg`-less wrappers of the C file s
 `hupper` (as `lean_object*`), but nothing calls them. `for_all` (`foldRcoNativeLoop` in
 `Interfaces/Fold/RcoNative.lean`) is not touched by this step.
 
+Detail settled in s7: the `memcpy` path of gap 12.3 is the storage method `ArrayType.copyRange`
+(LeanAMR's `copyRange`): `copyRange src srcOff dst dstOff len hsrc hdst` replaces the `len` elements
+of `dst` at `dstOff` by those of `src` at `srcOff`, with the law `toArray_copyRange` (three `extract`s
+appended) and the derived `size_copyRange` and `get_copyRange`. It has no default; `Buffer K` forwards
+to `Buffer.copyRange` (one `memcpy`, in place when `dst` is exclusive) and `Array K` runs an in-place
+`O(len)` `setIfInBounds` loop (`copyRangeLoop`, proved equal to the spec), so a small run into a large
+exclusive array does not copy it.
+
 ### Phase 2 bench: short rows
 
 `Benchmarks/ShortRowBenchmark.lean` (`lake build shortRowBenchmark`), the code as it is before Phase 2
