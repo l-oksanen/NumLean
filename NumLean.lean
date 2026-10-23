@@ -198,6 +198,7 @@ public import NumLean.Interfaces.Algebra.Ring
 public import NumLean.Interfaces.Algebra.Ring.Basic
 public import NumLean.Interfaces.Algebra.Ring.Lawful
 public import NumLean.Interfaces.ArrayType
+public import NumLean.Interfaces.CopyInto
 public import NumLean.Interfaces.ByteRepr
 public import NumLean.Interfaces.Fold
 public import NumLean.Interfaces.Fold.Basic

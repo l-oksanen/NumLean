@@ -106,6 +106,17 @@ here.
   `instLawfulRNormInnerProd` (products of `AdjointSpace` components with `LawfulRNormInner 𝕜`);
   SciLean's statements. Tested in `Tests/LawfulRNorm.lean` at nested products of tensors.
 
+- Module `NumLean/Interfaces/CopyInto.lean` (in `NumLean.lean`; test `Tests/CopyInto.lean`):
+  `CopyInto X` with the law `copyInto_eq : copyInto x dst = x` (`[simp]`) as a **field**, and no
+  `LawfulCopyInto`: a copy does no arithmetic, so the law holds for every instance, floats
+  included (design rule 1 and the naming rule: `XOps` carries the laws that hold everywhere).
+  Opt-in `CopyInto.byValue`; instances `instCopyIntoOfRCOps` (scalars: `Float`, `Float32`,
+  `Complex64`, `Complex32`, `ℝ`, `ℂ`, generic `RealModelOps` scalar) and `instCopyIntoProd`.
+- Name map: `SciLean.CopyInto` → `NumLean.CopyInto`; `SciLean.LawfulCopyInto.copyInto_eq` →
+  `NumLean.CopyInto.copyInto_eq`; `SciLean.Impl.ODE.copyByValue` → `NumLean.CopyInto.byValue`.
+  SciLean's `[LawfulCopyInto X]` binders and `copyByValue_lawful`/`copyInto_ext` become
+  unnecessary.
+
 ## Phase 2: Complex-scalar storage and the flat length
 
 Workflow-step-build: changed

@@ -37,6 +37,7 @@ public import Tests.HTupleCoercions
 public import Tests.HTupleGetElemTactic
 public import Tests.HTupleProfileRefines
 public import Tests.HTupleRangeIterators
+public import Tests.CopyInto
 public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.InstanceSearchBoundary
