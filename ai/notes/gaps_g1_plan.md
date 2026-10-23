@@ -1103,7 +1103,7 @@ first").
   - Open: the Phase 3 text's idea of a `stride == 1` test selecting a unit-stride kernel was not
     needed; `d := r*w + β*d` (PCG direction) is not provided (s6).
 
-## Phase 4: Documentation and downstream notes
+## Phase 4: Documentation and downstream notes [done]
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
   pattern (the binder line generic code should write now), the BLAS-1 fast path and the fused
@@ -1115,6 +1115,53 @@ first").
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; docs and the
 downstream table reviewed by the gate.
+
+### Phase 4 decisions
+
+Status: **done**, documentation only (the one Lean change is a docstring); gate passed with
+`lake build NumLeanAll Tests` (3815 jobs).
+
+- Algebra README (`NumLean/Interfaces/Algebra/README.md`):
+  - Subsection "Norm laws and in-place copy": `LawfulRNorm`, `LawfulRNormInner`, `CopyInto`
+    (`copyInto_eq` is a field, no `LawfulCopyInto`; `CopyInto.byValue` is a def; its instances; the
+    tests).
+  - § "What generic vector-space code takes": the Krylov binder lines are now the real
+    `{R} [RealScalarOf X R] [ROps R] [Inner R X] …` and the complex `{C} [ComplexScalarOf X C]
+    [Inner C X] …`, two declarations because an operator on `Complex64^[n]` may be only real-linear.
+    The markers are fieldless `Prop` classes with an `outParam` (`RCLike/Basic.lean`, next to
+    `ComplexOf`); instances `instRealScalarOfRCOps`, `instComplexScalarOfRCOps`,
+    `instRealScalarOfProd`, `instComplexScalarOfProd`, `Tensor.instRealScalarOf`/`instComplexScalarOf`;
+    a real space has no `ComplexScalarOf`; consistency with `ComplexOf R C` holds by construction
+    and is tested (`scalarsAgree`).
+  - Subsection "Complex scalars stored in tensors": `{R Rs} [RealModelOps R Rs] {K Ks}
+    [ComplexModelOps R K Ks]` with `K^[m, n]`; the parents of `ComplexModelOps`; `RealModelOps` is an
+    instance argument, not a parent; the `Complex64`, `Complex32` and `ℂ` instances;
+    `LawfulComplexModelOps`; `ofRealData`/`reData`/`imData`, `Tensor.ofReal`/`re`/`im`. There is no
+    real-case instance `ComplexModelOps R R Rs` (measured heartbeat increases), so a real `K` needs a
+    separate `[RealModelOps R Rs]` version. Tests: `Tests/ComplexModel.lean`,
+    `Tests/ComplexModelDiamonds.lean` (under `synthInstance.maxHeartbeats 250`).
+- Interfaces README (`NumLean/Interfaces/README.md`):
+  - `ComplexModelOps` in the Algebra bullet; the normalized flat length in the `HasFlatRepr` bullet
+    (`Tensor.flatLength`, `flatLength_one` simp, `flatLength_eq_mul` not simp, `n * 1` no longer
+    matches, `size_data` unchanged, `Tests/FlatLength.lean`).
+  - § Run-time fast paths: bullet "BLAS-1 fast path" (profile-specialized `Tensor.walk1`/`walk2`, the
+    rank-1 path with no heap object per call, the measured fixed cost, the three leftovers) and
+    subsection "Range kernels (fused BLAS-1)" (the eight kernels, `Tensor.ResidualUpdate`,
+    conventions, specification, within 1.09 of hand-written loops, the missing PCG direction,
+    `Tests/RangeKernels.lean`); the tables stay in § Phase 3 decisions.
+- `LawfulRNorm`/`LawfulRNormInner` docstrings (`RNorm/Lawful.lean`) name the real instances
+  (`Tensor.instLawfulRNormReal`, `Tensor.instLawfulRNormComplex`, `instLawfulRNormProd`,
+  `Tensor.instLawfulRNormInner`, `instLawfulRNormInnerProd`), say floats have none, and mark
+  `newtonKrylov`/`minimize` as SciLean's.
+- § Downstream cleanup has one entry per item, with the files and declarations to delete or replace:
+  N24, N20, the Krylov solvers (no `GAP` marker), N23, N25 (the precondition of SciLean's stiff plan
+  Phase 2), N27, SciLeanAMR 12.2. SciLeanAMR's `PoissonParallel.lean` is only partly replaceable
+  (pieces against the pool `d`); per-block sums change AMR's association, so its bit-comparing tests
+  need tolerances.
+- `### Removed names` checked against `git diff 7ee1b9d HEAD -- NumLean`: only the 16 `ArrayType.…Rec`
+  kernels and `loopCount`/`loopContiguousFrom`/`loopContiguous` are removed; the row for
+  `gemvRowsStrided`/`gemmColsStrided` (kept, new arguments) was added. `instHasFlatReprTensor` is
+  covered by the Phase 2 row.
 
 ## Downstream cleanup
 
@@ -1183,7 +1230,7 @@ own branches, each after the NumLean pin moves past G1.
     Hessenberg of `mgs`, `step`, `loop` and `hMatrix` (module docstring, `GAP(N23)`) is `K^[k + 1, k]`;
     the final `Tensor.ofFn` in `hMatrix` goes away.
   - `SciLean/LinearAlgebra/Internal/Impl/GMRES.lean`: `GMRES.Storage` fields `h`, `sn`, `g`
-    (`Vector K _`, `GAP(N23)`) → `K^[(m + 1), m]`, `K^[m]`, `K^[m + 1]`; `Storage.zero` and `start`
+    (`Vector K _`, `GAP(N23)`) → `K^[m + 1, m]`, `K^[m]`, `K^[m + 1]`; `Storage.zero` and `start`
     follow.
   - Consequence of the missing real-case instance `ComplexModelOps R R Rs`: the generic code runs
     at a complex `K` only; a real `K` (`Float`) needs a `[RealModelOps R Rs]` version of the same
@@ -1244,7 +1291,8 @@ own branches, each after the NumLean pin moves past G1.
   - `SciLeanAMR/Solve/Internal/Impl/PoissonParallel.lean` (`Chunk`, pieces are `RArray R`, i.e.
     `Tensor R (Fin size)` indexed from `c.lo`, while `d` is a pool indexed by `g`; the range kernels
     take one range for operands of the same `Fin n`). Replaceable, on the pieces and per block of the
-    chunk (the pieces' sizes agree only propositionally, so the `Fin size` types need a cast) (range `[bp.off - c.lo, bp.hi - c.lo)`): `sumSqW` → `weightedDotRange w r r` (`(star r * r)
+    chunk, range `[bp.off - c.lo, bp.hi - c.lo)` (the pieces' sizes agree only propositionally, so
+    the `Fin size` types need a cast): `sumSqW` → `weightedDotRange w r r` (`(star r * r)
     * w`), `sumSq` → `normSqRange`, and the `r` half of `xrUpdate` (`ro - α ad`, both pieces) fused
     with `sumSqW` and `sumSq` into one `residualUpdateRange α ad ws ro` per block. Stay: `dotDAd`
     (mixes the pool `d` at `g` with the piece `ad` at `g - c.lo`), the `x` half of `xrUpdate`
