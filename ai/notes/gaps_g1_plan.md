@@ -835,6 +835,53 @@ first").
   - `copySelf2D`, `swap2D`, `scatter2D`: `walk2Then` around `copyStridedSelf`, `swapStrided`,
     `scatterStrided`, as the BLAS-1 kernels.
 
+**s6: range kernels `axpyRange`, `xpayRange`, `scalRange` (SciLeanAMR 12.2, part 1).**
+
+- **API choices.** `NumLean/Data/Tensor/RangeKernels.lean`, namespace `NumLean.Tensor`, binders
+  `{Ks K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] {n : Nat}`; the tensors are
+  flat, `Tensor K (Fin n)`:
+  `axpyRange (a : K) (x y : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n) : Tensor K (Fin n)`
+  (`y[i] := y[i] + a * x[i]`), `xpayRange` (same signature, `y[i] := x[i] + a * y[i]`) and
+  `scalRange (a : K) (x : Tensor K (Fin n)) (lo hi : Nat) (h : hi ≤ n)` (`x[i] := a * x[i]`), for
+  `lo ≤ i < hi`, the other entries unchanged. The range is `Nat` bounds with `hi ≤ n` (a proof
+  argument, so every index of the loop is `< n`) and is empty when `hi ≤ lo` (`lo > hi` is allowed, no
+  hypothesis on `lo`). The output tensor is the last tensor argument and the result, as in BLAS: the
+  storage's `uset` updates it in place when it is exclusive and copies it once when it is shared
+  (`lean_is_exclusive` in the C). **`x += a * d` of CG is `axpyRange a d x lo hi h`** (the output `x`
+  last). The definitions are `Tensor.ofFn` with the entry formula (the specification); the entry is
+  computed as the loop computes it (`y[i] + a * x[i]`, `x[i] + a * y[i]`, `a * x[i]`), so the
+  floating-point result is the same. `getElem_axpyRange`, `getElem_xpayRange`, `getElem_scalRange`
+  (`(axpyRange a x y lo hi h)[i] = if lo ≤ i.val ∧ i.val < hi then y[i] + a * x[i] else y[i]`, …)
+  state this definition's values by `simp`; they are not algebraic laws (no reordering).
+- **Run-time bodies** `ArrayType.axpyRangeImpl`, `xpayRangeImpl`, `scalRangeImpl`
+  (`NumLean/Data/ArrayType/Impl/RangeKernels.lean`, `@[implemented_by]`): `axpyStrided` and
+  `scalStrided` of `Impl/TensorAlgebra.lean` with stride 1 from `lo.toUSize` for
+  `(hi - lo).toUSize` elements (`Nat` subtraction: `0` when `hi ≤ lo`, then the output is returned as
+  it is, shared or not), and the new `ArrayType.xpayStrided` (the same shape of loop). `lcProof`
+  bounds, justified by `hi ≤ n` and the sizes of arrays; docstrings as for the other bodies.
+- **Not in the plan's list.** The preconditioned direction `d := r * w + β * d` of PCG is not among
+  the kernels the plan lists (`axpy`, `xpay`, `scal`, `dot`, `norm2`, weighted dot, the fused
+  `r := r - a*Ad` with `Σ r²w`, `Σ r²`, and `x += a*d`): it needs a weighted `xpay` (an
+  element-wise product `r * w` inside the loop), so a solver with a diagonal preconditioner would
+  still hand-write it. Not added here; to be decided with the fused forms.
+- **Test.** `Tests/RangeKernels.lean` (imported by `Tests.lean`, `run` in `main`): at `Float^[n]`,
+  `n ∈ {0, 1, 2, 7, 16, 33}`, ranges empty (`lo = hi`), full, interior, ending at `n`, and `lo > hi`; the
+  compiled result against the `Tensor.ofFn` specification, compared exactly; output exclusive (a
+  fresh tensor, threaded through the three kernels), shared (used again after the call: unchanged, the
+  result still correct), and the same object as input `x` and output `y` (copied once, the original
+  unchanged); the inputs are unchanged. Fresh tensors come from a reference read, so the compiler
+  cannot merge two of them. Mutation check: reading `x` from `0` instead of `lo` in `xpayRangeImpl`
+  fails `n=7 [1,6) xpay exclusive`. `lake build NumLeanAll Tests` has no warnings, `lake exe tests`
+  passes.
+- **C check** (scratch `/tmp/numlean-g1-p3/s6/CCheck6.lean`, `lake env lean --root=… -c`;
+  `@[noinline]` `axpyOp`, `xpayOp`, `scalOp` at `Float^[n]`, run-time `n`, `lo`, `hi`). Each is
+  `lean_usize_of_nat lo`, `lean_nat_sub(hi, lo)` and `lean_usize_of_nat` of it (freed with
+  `lean_dec`), the constant stride `1`, then one call of the specialised `axpyStrided`, `xpayStrided`
+  or `scalStrided`. That is one loop: tail-recursive, unboxed `double`, per element two inline 8-byte
+  `memcpy` loads, the mul and add, and the store with the `lean_is_exclusive` test
+  (`lean_copy_byte_array` only when shared, so once). No `lean_alloc_ctor`, `lean_box_float`,
+  closure or `lean_apply` in any of the six functions (the `___boxed` wrappers aside).
+
 ## Phase 4: Documentation and downstream notes
 
 - README / interface docs: the moved classes, the inner-product scalar class, the complex storage
