@@ -65,7 +65,7 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r 
     (ofTensor t : STensor R s).get i = t[TensorIndexType.fromFinHTuple (I := J) i] :=
   get_ofFn _ _
 
-@[simp] theorem getElem_ofTensor (t : Tensor R J) (i : FinHTuple s) :
+theorem getElem_ofTensor (t : Tensor R J) (i : FinHTuple s) :
     (ofTensor t : STensor R s)[i] = t[TensorIndexType.fromFinHTuple (I := J) i] :=
   get_ofFn _ _
 

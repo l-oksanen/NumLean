@@ -11,8 +11,8 @@ public meta import NumLean.Data.STensor
 /-!
 Checks of the componentwise instances of `STensor` (`NumLean/Data/STensor/GetElem.lean`,
 `NumLean/Data/STensor/Ops.lean`): generic code elaborates with only `[STensorOps R Rs]` and the
-scalar operations it uses, the component laws are `simp` lemmas, and at `Float` and literal
-indices the generic code compiles to straight-line code.
+scalar operations it uses, the component laws are `simp` lemmas (in the `get` form), and at `Float`
+and literal indices the generic code compiles to straight-line code.
 -/
 
 namespace NumLean.Tests.STensorOps
@@ -138,5 +138,26 @@ run_meta do
   let used := e.getUsedConstants
   unless used.contains ``STensor.instAdd do throwError "no STensor.instAdd in {e}"
   if used.contains ``Pi.instAdd then throwError "Pi.instAdd in {e}"
+
+/-! ### `simp` normal form: `get`; the `getElem` forms are plain theorems -/
+
+example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] [Add R] [Mul R]
+    {r : Rank} {s : Shape r} (a : R) (x y : STensor R s) (i : FinHTuple s) :
+    (x + a • y)[i] = x[i] + a * y[i] := by simp
+
+example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]
+    {r : Rank} {s : Shape r} (f : FinHTuple s → R) (i : FinHTuple s) :
+    (STensor.ofFn f : STensor R s)[i] = f i := by simp
+
+example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]
+    {n : Nat} (f : Fin n → R) (i : Fin n) : (STensor.ofFn1 f : STensor R h(n))[i] = f i := by
+  simp
+
+example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]
+    {Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
+    {J : Type} {nJ : Nat} [IndexType J nJ] {r : Rank} {s : Shape r} [TensorIndexType J nJ r s]
+    (t : Tensor R J) (i : FinHTuple s) :
+    (STensor.ofTensor t : STensor R s)[i] = t[TensorIndexType.fromFinHTuple (I := J) i] := by
+  simp
 
 end NumLean.Tests.STensorOps

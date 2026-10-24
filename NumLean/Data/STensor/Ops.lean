@@ -8,8 +8,9 @@ public import NumLean.Data.STensor.GetElem
 `0`, `+`, `-`, `-x` and `a • x` on `STensor R s`, generic in the family `[STensorOps R Rs]` and
 written once on the wrappers `STensor.get` and `STensor.ofFn`: no operation is a field of the
 class. Each instance is `ofFn` of the scalar operation per component, and the component laws
-`get_zero`, `get_add`, `get_sub`, `get_neg`, `get_smul` (and the `getElem` forms) are `@[simp]`;
-they follow from `get_ofFn`, so they hold for floats too.
+`get_zero`, `get_add`, `get_sub`, `get_neg`, `get_smul` are `@[simp]`; the `getElem` forms are plain
+theorems for `rw`, since simp already rewrites `x[i]` to `x.get i` (`getElem_eq_get`). They follow
+from `get_ofFn`, so they hold for floats too.
 
 The instances are declared on `STensor R s`, a plain `def`: they are keyed on `STensor` and found at
 a variable shape, and at `ℝ` (where `STensor ℝ s` unfolds to `FinHTuple s → ℝ`) they win over
@@ -65,19 +66,19 @@ section Laws
 @[simp] theorem get_smul [Mul R] (a : R) (x : STensor R s) (i : FinHTuple s) :
     (a • x).get i = a * x.get i := get_ofFn _ _
 
-@[simp] theorem getElem_zero [Zero R] (i : FinHTuple s) : (0 : STensor R s)[i] = 0 :=
+theorem getElem_zero [Zero R] (i : FinHTuple s) : (0 : STensor R s)[i] = 0 :=
   get_zero i
 
-@[simp] theorem getElem_add [Add R] (x y : STensor R s) (i : FinHTuple s) :
+theorem getElem_add [Add R] (x y : STensor R s) (i : FinHTuple s) :
     (x + y)[i] = x[i] + y[i] := get_add x y i
 
-@[simp] theorem getElem_sub [Sub R] (x y : STensor R s) (i : FinHTuple s) :
+theorem getElem_sub [Sub R] (x y : STensor R s) (i : FinHTuple s) :
     (x - y)[i] = x[i] - y[i] := get_sub x y i
 
-@[simp] theorem getElem_neg [Neg R] (x : STensor R s) (i : FinHTuple s) : (-x)[i] = -x[i] :=
+theorem getElem_neg [Neg R] (x : STensor R s) (i : FinHTuple s) : (-x)[i] = -x[i] :=
   get_neg x i
 
-@[simp] theorem getElem_smul [Mul R] (a : R) (x : STensor R s) (i : FinHTuple s) :
+theorem getElem_smul [Mul R] (a : R) (x : STensor R s) (i : FinHTuple s) :
     (a • x)[i] = a * x[i] := get_smul a x i
 
 end Laws

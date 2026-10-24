@@ -248,6 +248,10 @@ row-major (`flatIndex`, with non-recursive rank-1/rank-2 fast paths, and `unflat
 **Exit criterion:** `lake build NumLeanAll Tests` passes; no unproved declarations; guards on the foundations used by the
 main theorems; IR checks and operation counts recorded.
 
+## Phase 2 decisions
+
+- The `getElem_*` lemmas whose left side indexes an `STensor` (`getElem_zero/add/sub/neg/smul`, `getElem_ofFn`, `_fin`, `_nat`, `_fin₂`, `_nat₂`, `getElem_ofFn1/2`, `getElem_ofTensor`) lost `@[simp]`: simp rewrites `x[i]` to `x.get i` by `getElem_eq_get`, so the `get_*` lemmas are the simp normal form and the `getElem_*` ones stay as plain theorems for `rw`.
+
 ## Phase 3: Benchmarks and documentation
 
 - Rebuild PR #11's FEM quadrature-point and FMM P2P benchmarks on this API (today's `R^[3]`/`R^[3,3]`

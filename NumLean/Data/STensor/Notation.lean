@@ -77,10 +77,10 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]
     (ofFn2 f : STensor R h(m, n)).get (FinHTuple.ix2 i j) = f i j := by
   simp [ofFn2]
 
-@[simp] theorem getElem_ofFn1 {n : Nat} (f : Fin n → R) (i : Fin n) :
+theorem getElem_ofFn1 {n : Nat} (f : Fin n → R) (i : Fin n) :
     (ofFn1 f : STensor R h(n))[i] = f i := get_ofFn1 f i
 
-@[simp] theorem getElem_ofFn2 {m n : Nat} (f : Fin m → Fin n → R) (i : Fin m) (j : Fin n) :
+theorem getElem_ofFn2 {m n : Nat} (f : Fin m → Fin n → R) (i : Fin m) (j : Fin n) :
     (ofFn2 f : STensor R h(m, n))[i, j] = f i j := get_ofFn2 f i j
 
 end STensor

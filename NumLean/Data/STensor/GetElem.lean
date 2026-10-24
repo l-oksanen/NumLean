@@ -66,19 +66,19 @@ theorem getElem_nat₂_eq_get {m n : Nat} (x : STensor R h(m, n)) (i j : Nat) (h
 attribute [simp] getElem_eq_get getElem_fin_eq_get getElem_nat_eq_get getElem_fin₂_eq_get
   getElem_nat₂_eq_get
 
-@[simp] theorem getElem_ofFn (f : FinHTuple s → R) (i : FinHTuple s) :
+theorem getElem_ofFn (f : FinHTuple s → R) (i : FinHTuple s) :
     (ofFn f : STensor R s)[i] = f i := get_ofFn f i
 
-@[simp] theorem getElem_ofFn_fin {n : Nat} (f : FinHTuple h(n) → R) (i : Fin n) :
+theorem getElem_ofFn_fin {n : Nat} (f : FinHTuple h(n) → R) (i : Fin n) :
     (ofFn f : STensor R h(n))[i] = f (ix1 i) := get_ofFn f _
 
-@[simp] theorem getElem_ofFn_nat {n : Nat} (f : FinHTuple h(n) → R) (i : Nat) (h : i < n) :
+theorem getElem_ofFn_nat {n : Nat} (f : FinHTuple h(n) → R) (i : Nat) (h : i < n) :
     (ofFn f : STensor R h(n))[i] = f (ix1 ⟨i, h⟩) := get_ofFn f _
 
-@[simp] theorem getElem_ofFn_fin₂ {m n : Nat} (f : FinHTuple h(m, n) → R) (i : Fin m) (j : Fin n) :
+theorem getElem_ofFn_fin₂ {m n : Nat} (f : FinHTuple h(m, n) → R) (i : Fin m) (j : Fin n) :
     (ofFn f : STensor R h(m, n))[i, j] = f (ix2 i j) := get_ofFn f _
 
-@[simp] theorem getElem_ofFn_nat₂ {m n : Nat} (f : FinHTuple h(m, n) → R) (i j : Nat)
+theorem getElem_ofFn_nat₂ {m n : Nat} (f : FinHTuple h(m, n) → R) (i j : Nat)
     (h : i < m ∧ j < n) :
     (ofFn f : STensor R h(m, n))[i, j] = f (ix2 ⟨i, h.1⟩ ⟨j, h.2⟩) := get_ofFn f _
 
