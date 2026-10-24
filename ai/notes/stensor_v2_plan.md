@@ -486,3 +486,93 @@ lake build stensorFemBenchmark
 LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorFemBenchmark [trials [n [reps]]]
 ```
 (defaults: 11 trials, `n = 4096`, 20 repetitions). Timings: a later step.
+
+### Benchmark: FMM P2P
+
+Module `Benchmarks/STensor/P2P.lean` (namespace `Benchmarks.STensor.P2P`), executable
+`stensorP2PBenchmark`; helpers from `Benchmarks/STensor/Common.lean`. Rebuilt from PR #11
+(`git show forge/plan/stensor-plan:Benchmarks/STensor/P2P.lean`): the module docstring (updated),
+`leaf`, `NNear`, `PotGrad`, `nearLeaf`, `leafEnd`, `write4`, `lcg`, `unit`, `mkInputs`, `checksum`
+and versions 1–3 are PR #11's, with the arithmetic unchanged; version 4 is new.
+
+**Kernel.** `n` points in leaves of `leaf = 32`; the near list of leaf `L` is the `NNear = 6` leaves
+`(L + o) mod nLeaf`. For every target `z` and source `x` of its near leaves with charge `qₖ`:
+`d = z - x`, `r2 = (dx² + dy²) + dz²`, skipped if `r2 = 0` (the coincident point); otherwise
+`r = √r2`, `tt = qₖ * (1 / r)`, `t3 = tt / r2`, `pot += tt`, `g -= t3 • d`. The four results
+`pot gx gy gz` are written at `4 t` of a packed output. The figure is ns per (target, source) pair,
+`n * leaf * NNear` pairs per repetition (the skipped point counts).
+
+**Versions.**
+1. `(Float^[3])^[n]` points, `Float^[n]` charges, a `Float^[3]` gradient updated with tensor `-`
+   and `•`.
+2. `Tensor F3 (Fin n)`; a `@[noinline]` per-target kernel returns a `PotGrad` by value.
+3. `Tensor F3 (Fin n)` read as `.x .y .z`; one tail-recursive function on the scalars
+   `o k e pot gx gy gz`, the four results written at its end.
+4. `V4.near`/`V4.go` on `P : Tensor (STensor Float h(3)) (Fin n)`, `q : Float^[n]`: version 1's
+   structure with `STensor Float h(3)` in place of `Float^[3]` and no `foldRangeK` (it does not exist
+   here): a tail-recursive `partial def` over the near leaves (`o`) and their sources (`k`). Per
+   source `let d := z - P[k]`, `let r2 := d.dot d`, skip if `r2 == 0`, else `r`, `inv := 1 / r`,
+   `tt := q[k] * inv`, `t3 := tt / r2`, `near … (pot + tt) (g - t3 • d)`.
+   **State: `pot : Float` and `g : STensor Float h(3)`** (two parts, not one `STensor Float h(4)`:
+   `pot` is then an unboxed `double` argument and only the three gradient components live in the
+   accumulator object); `g` starts at `0`. The four results are written with `write4` at the end of
+   the loop, as in version 3. The points are `STensor.ofTensors` of version 1's
+   `(Float^[3])^[n]`; the driver asserts that `.data` is the same buffer (`ptrAddrUnsafe`,
+   `sameBuffer`) and stops otherwise.
+
+**Form of the kernel (allocations).** With `z : STensor Float h(3)` as an argument of `near`, the C
+had one `lean_alloc_ctor` per target in `V4.go` (the box of `z`, since `near` is a non-inlined
+recursive function) besides the one of the accumulator. So the target is passed as three
+coordinates `z0 z1 z2 : Float` (read in `go` as `z[0] z[1] z[2]` of `P[t]`), and `near` rebuilds
+`z : STensor Float h(3) := ⊞ i => match i.val with | 0 => z0 | 1 => z1 | _ => z2` in its body; the
+compiler fuses the rebuilt constructor with the subtraction (no object, the subtraction takes the
+doubles directly). No library code was changed.
+
+**Checksums.** Equal bit for bit (`checksums equal: true`): `d.dot d` is `(d₀d₀ + d₁d₁) + d₂d₂` like
+version 3's `dx*dx + dy*dy + dz*dz`, `t3 • d` is `t3 * dᵢ`, the order of `inv`, `tt`, `t3` is
+version 3's.
+
+**C findings** (`.lake/build/ir/Benchmarks/STensor/P2P.c`).
+- `V4.near` is one `goto _start` loop (the near-leaf step and the source step are both jumps back
+  to `_start`); `V4.go` is a `goto _start` loop calling `V4.near` once per target.
+- No `lean_alloc_closure`, `lean_apply_`, `lean_box_float` in either.
+- The only `lean_alloc_ctor` is in `V4.near`'s shared branch of the accumulator update
+  (`lean_is_exclusive(g)` fails for the persistent initial `0`, a `lean_obj_once` constant, so the
+  first source of each target allocates a fresh `g`; after that the update is in place). That is one
+  allocation per target, none per pair and none per near leaf. `V4.go` has none. (PR #11's nested
+  `foldRangeK` allocated once per leaf.)
+- Per pair, the accumulator is `3` `lean_ctor_get_float` and `3` `lean_ctor_set_float` into the same
+  object; `pot` is in a register.
+
+Per pair (the non-skipped path; version 3: the `k < n` branch of `V3.near`, version 4: the same
+branch of `V4.near`):
+
+| per pair | version 3 | version 4 |
+|---|---|---|
+| `lean_float_mul` | 7 | 7 |
+| `lean_float_add` | 3 | 3 |
+| `lean_float_sub` | 6 | 6 |
+| `lean_float_div` | 2 | 2 |
+| `sqrt` | 1 | 1 |
+| `lean_float_beq`, `lean_float_once` (the literals `0`, `1`) | 1, 2 | 1, 2 |
+| buffer reads (`lean_sarray_cptr`) | 4 (3 coordinates, 1 charge) | 4 |
+| `lean_nat_add` (offsets, `k + 1`) | 3 | 1 |
+| `lean_nat_mul` | 1 | 1 |
+| offset conversions `lean_unbox` / `lean_usize_of_nat` | 4 / 0 | 1 / 1 |
+| `lean_dec` | 4 | 2 |
+| accumulator `lean_ctor_get_float` / `lean_ctor_set_float` | 0 / 0 (4 `double` arguments) | 3 / 3 |
+| `lean_alloc_ctor` | 0 | 0 (1 per target, shared path) |
+
+The FP operations are identical. Version 4 does one offset computation (`3 k` once, then `+1`,
+`+2` in `USize`) where version 3 does `lean_nat_add` and `lean_unbox` per coordinate; version 4
+keeps three gradient components in memory (3 loads and 3 stores per pair) where version 3 keeps all
+four in registers. The loop is bound by the `sqrt` and the two divisions.
+
+**Commands.**
+```
+lake build stensorP2PBenchmark
+LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorP2PBenchmark [trials [n [reps]]]
+```
+(defaults: 11 trials, `n = 4096`, 3 repetitions). Timings: a later step; a short run under load
+(`3 1024 1`, load about 5–8) had version 4 at 0.93× version 3's time, which is not a recorded
+result.

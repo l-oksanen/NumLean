@@ -166,3 +166,8 @@ lean_exe stensorFemBenchmark where
   root := `Benchmarks.STensor.FemQuad
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
+
+lean_exe stensorP2PBenchmark where
+  root := `Benchmarks.STensor.P2P
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
