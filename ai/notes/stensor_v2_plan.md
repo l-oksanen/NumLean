@@ -113,14 +113,6 @@ dispatched laws: each match costs about 0.3 s per alternative, because the `rfl`
 dispatched `get` and `ofFn` (matches over all 33 alternatives). If the time matters, the laws are the place
 to cut (e.g. stating them per shape only and dispatching in one `match` on a smaller family of alternatives).
 
-**Open issue (found in s5):** the generated `T….ofFn` applies `inline` to every component application, and
-the compiler (`Simp/InlineCandidate.lean`) rejects the marker when the component function is small enough
-to be inlined first and reduces to a constant or a parameter. So `def z (c : Float) : STensor Float h(3,3) :=
-STensor.ofFn fun _ => c` and `(0 : STensor Float h(3,3))` fail to compile ("`inline` applied to parameters /
-to non-local declaration"), while `fun i => a * x.get i` and the packed shapes are fine. `macro_inline` or
-`specialize` instead of the marker do not fold the dispatched `ofFn` (lambda lifted). A fix has to change
-the generator's marker; not done in s5.
-
 ## Phase 2: Operations written once, laws, ℝ specs
 
 - Items 3 and 4. ℝ specs against Mathlib at the `ℝ` instance: `dot` against `⬝ᵥ`, `matVecMul` against

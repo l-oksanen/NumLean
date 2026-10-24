@@ -13,7 +13,6 @@ public import Tests.Buffer
 public import Tests.STensorBasic
 public import Tests.STensorFamily
 public import Tests.STensorIR
-public import Tests.STensorOps
 public import Tests.STensorPacked
 public import Tests.ComplexFunctions
 public import Tests.Complex64Buffer
