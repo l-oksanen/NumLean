@@ -73,21 +73,6 @@ theorem foldl_get_eq_foldl_filter_affectors_vector {α K : Type u} {m : Nat} (en
   exact foldl_get_eq_foldl_filter_affectors entries init step
     (fun xs j => xs[j]) deps affectors ⟨i,h⟩ hself hpreserve hdeps
 
--- this might be a nice form to work with
--- open Classical in
--- theorem foldl_get_eq_foldl_filter_affectors' {α : Type u} {σ : Type v} {ι : Type w}
---     {β : Type x} (entries : List α) (init : σ) (step : σ → α → σ)
---     (read : σ → ι → β) (deps : ι → Set ι) (affectors : ι → List α) (i : ι)
---     (hself : i ∈ deps i)
---     (hpreserve : ∀ j ∈ deps i, ∀ a ∉ affectors i, ∀ xs,
---       read (step xs a) j = read xs j)
---     (hdeps : ∀ a xs ys,
---       (∀ j ∈ deps i, read xs j = read ys j) →
---       ∀ j ∈ deps i, read (step xs a) j = read (step ys a) j)
---     (horder : entries.filter (· ∈ affectors i) = affectors i) :
---     read (entries.foldl step init) i =
---       read ((affectors i).foldl step init) i := sorry
-
 end FoldMap
 
 end NumLean

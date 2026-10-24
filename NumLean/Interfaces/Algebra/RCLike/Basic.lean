@@ -316,8 +316,6 @@ end LawfulRCOps
 
 @[hierarchy_graph algebra_ops]
 class ROps (R : Type u) extends FieldOps R, RCOps R R where
-  -- decLL : DecidableLT R
-  -- decLE : DecidableLE R
   exp : R → R
   sin : R → R
   cos : R → R

@@ -7,7 +7,6 @@ public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorType
-public import NumLean.Data.Tensor.Algebra.Lawful
 
 @[expose] public section
 
@@ -33,29 +32,3 @@ class LawfulRealModelOps (R : Type) {Rs : outParam Type}
 
 class LawfulRealModel (R : semiOutParam Type) {Rs : outParam Type} [RealModelOps R Rs]
     [ToReal R] : Prop extends LawfulRealModelOps R
-
--- if you introduce RealModelOps, we attach Rs to R as the default storage: the parent
--- `RealModelOps.toHasDefaultFlatRepr` is an instance.
-
-variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R]
-
--- todo: move NatCast and IntCast to some *Ops
-example : AddGroupOps (Tensor R (Fin 10)) := by infer_instance
-
-open scoped Bridge in
-@[reducible]
-def hhihi : AddGroup (Tensor R (Fin 10 × Fin 10)) := by infer_instance
-
-example : SMul R (Tensor R (Fin 10)) := by infer_instance
-
-open scoped Bridge in
-noncomputable
-example : NormedAddCommGroup (Tensor R (Fin 10)) := by infer_instance
-open scoped Bridge in
-noncomputable
-example : NormedSpace R (Tensor R (Fin 10)) := by infer_instance
-
-open scoped Bridge in
-noncomputable
-example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] :
-    NormedAddCommGroup R := by infer_instance

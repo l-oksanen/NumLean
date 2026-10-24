@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.RealModel
 public import NumLean.Data.Tensor.Notation
+public import NumLean.Data.Tensor.Algebra.Lawful
 
 @[expose] public section
 
