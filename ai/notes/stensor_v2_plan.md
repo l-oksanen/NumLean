@@ -131,6 +131,46 @@ amendment to design item 2. `0` and `const c` at `h(2)`, `h(3)`, `h(2, 2)`, `h(3
 `Float32` are checked to compile to one `ctor_` with no `_lam_` (`Tests/STensorOps.lean`). The generated
 family grew by `T….const`, `T….get_const`, `ns.const` and `ns.get_const`.
 
+**Flat representation (s7), `NumLean/Data/STensor/HasFlatRepr.lean`.** One instance
+`STensor.instHasFlatRepr : HasFlatRepr (STensor R s) Ks s.numel` for every `[STensorOps R Rs]
+[ArrayType Ks R]`, and `HasDefaultFlatRepr (STensor R s) Ks` from `HasDefaultFlatRepr R Ks`; components
+row-major (`flatIndex`, with non-recursive rank-1/rank-2 fast paths, and `unflatten`). Decisions:
+
+- *The writer is generated once, generic in the scalar, not per family.* The instance is declared once
+  on `STensor R s` from `STensorOps` (item 1), `STensorOps` has no writer field (item 2), and the covered
+  set is one list (`Generate.coveredShapes`), so one dispatch over the alternatives of `Rep` serves every
+  family: `generate_stensor_flat_writer` (run once, in `HasFlatRepr.lean`) emits
+  `STensor.writeFlatImpl`, one `ArrayType.uset (base + k) (x.get <literal multi-index>)` per component at
+  a covered shape and the loop `HasFlatRepr.writeFlatImpl` of `getFlat x` elsewhere. `STensor.writeFlat`
+  is `@[implemented_by]` it, logically `HasFlatRepr.writeFlat (getFlat x) ks off s.numel`, so `set_eq` is
+  `rfl`. `t.set i x` at `h(3)` / `h(3, 3)` compiles to 3 / 9 `uwriteFloat`s, no loop, closure or `HTuple`
+  call (`Tests/STensorFlatRepr.lean`).
+- *The reader is the instance's own, through `HasFlatRepr.ofFlatFnWithGetSet`* (new in
+  `OfFlatFn.lean`, the variant of `ofFlatFnWithSet` that also takes `get` with
+  `get_eq : get ks off h = readFlat ofFlat ks off h`; `ofFlatFnWithSet` is now defined through it). With
+  the generic `HasFlatRepr.readFlat`, `ofFlat loader` is `ofFn fun i => loader (flatIndex i)`: the
+  generated `ofFn` inlines the component function, but the loader is a separate local function applied
+  once per component and the compiler lambda-lifts it (`_lam_0`, one call per component, the offset
+  conversion per call). An `inline` marker on `f (flatIndex i)` in `ofFlat` does not work: in
+  `fromVector v := ofFlat (v[·])` the application beta-reduces to a constant of another module and the
+  compiler rejects the marker ("`inline` applied to non-local declaration"). `STensor.readFlat`
+  (`implemented_by STensor.readFlatImpl`, logically `HasFlatRepr.readFlat ofFlat`, `get_eq` by `rfl`) is
+  `ofFn fun i => uget ks (o + (flatIndex i).toUSize)`, the load being the component function: the read of
+  `t[i][0] + t[i][1] + t[i][2]` at `h(3)` is three `ureadFloat`s, no constructor, box, closure or call.
+- *Flat length: `s.numel`, folded by a `@[csimp]` on `HTuple.numel`* (in `NumLean/Data/HTuple/Basic.lean`:
+  `numel_eq_numelImpl`, with `numelImpl` non-recursive at ranks 1 and 2 and the recursive copy `numelRec`
+  elsewhere), not a separate length function. The recursive `numel` is never inlined, so a literal shape
+  left `HTuple.numel._redArg` of a `_closed` constant in every element offset `i * numel s`; with the
+  `csimp` it is the literal (`Nat.mul i 3`, `9`). The statements keep `s.numel` (no second length and no
+  `numel_eq` rewrites), and `numel` of every literal rank-1 or rank-2 shape in the library folds too. `numelImpl` is
+  `@[inline_if_reduce]`, not `@[inline]`: inlined at a symbolic shape, its case tree ended up at the top of
+  the instance's code (the `nX` argument of `HasFlatRepr.mk`), and the compiler then no longer inlined the
+  instance's projections (`inlineProjInst?` only walks `let`/`fun`/`return`), so every read and write went
+  through a dictionary. PR #12 (N25) is merged: its convention concerns the length of `HasFlatRepr` at
+  tensors (`Tensor.flatLength nI nX`, so `Tensor (STensor R s) I` has `flatLength nI s.numel`); the small
+  tensor's own length `s.numel` is the literal by `rfl` at a literal shape
+  (`HasFlatRepr (STensor Float h(3, 3)) (Buffer Float) 9` by `inferInstance`).
+
 ## Phase 2: Operations written once, laws, ℝ specs
 
 - Items 3 and 4. ℝ specs against Mathlib at the `ℝ` instance: `dot` against `⬝ᵥ`, `matVecMul` against

@@ -17,7 +17,10 @@ fallback and the function model of `ℝ` all get their storage laws from here, o
 * `replicate` and `ofFn` are one `ArrayType.ofFnBlocks`.
 
 `HasFlatRepr.ofFlatFnWithSet` takes a given `set` that equals `writeFlat` logically but may have
-another run-time body (a field-wise write of a generated structure, say).
+another run-time body (a field-wise write of a generated structure, say), and
+`HasFlatRepr.ofFlatFnWithGetSet` a given `get` that equals `readFlat ofFlat` as well (a reader whose
+component function is the load itself, when `ofFlat` composes its argument with an index map, as
+`STensor.ofFlat` does: the composed loads are then not inlined into the constructor).
 -/
 
 @[expose] public section
@@ -201,14 +204,16 @@ end Writers
 end HasFlatRepr
 
 /-- The `HasFlatRepr` instance of a type `X` with a flat view `getFlat`/`ofFlat` into `n`
-components of `K`, stored in `Ks`, with a given `set` that equals `HasFlatRepr.writeFlat`
-(`set_eq`) but may have another run-time body. The storage laws are proved from the two flat laws
-and `set_eq`. -/
+components of `K`, stored in `Ks`, with a given `get` that equals `HasFlatRepr.readFlat ofFlat`
+(`get_eq`) and a given `set` that equals `HasFlatRepr.writeFlat` (`set_eq`), both of which may have
+another run-time body. The storage laws are proved from the two flat laws, `get_eq` and `set_eq`. -/
 @[reducible, inline]
-def HasFlatRepr.ofFlatFnWithSet {X : Type} {K : Type w} (Ks : Type) [ArrayType Ks K] {n : Nat}
+def HasFlatRepr.ofFlatFnWithGetSet {X : Type} {K : Type w} (Ks : Type) [ArrayType Ks K] {n : Nat}
     (getFlat : X → Fin n → K) (ofFlat : (Fin n → K) → X)
     (getFlat_ofFlat : ∀ f i, getFlat (ofFlat f) i = f i)
     (ofFlat_getFlat : ∀ x, ofFlat (getFlat x) = x)
+    (get : (ks : Ks) → (off : Nat) → off + n ≤ ArrayType.size ks → X)
+    (get_eq : ∀ ks off h, get ks off h = HasFlatRepr.readFlat ofFlat ks off h)
     (set : (ks : Ks) → (off : Nat) → X → off + n ≤ ArrayType.size ks → Ks)
     (set_eq : ∀ ks off x h, set ks off x h = HasFlatRepr.writeFlat (getFlat x) ks off n) :
     HasFlatRepr X Ks n where
@@ -229,10 +234,10 @@ def HasFlatRepr.ofFlatFnWithSet {X : Type} {K : Type w} (Ks : Type) [ArrayType K
     by_cases hk : i = k.val
     · simp [hk]
     · simp [hk, Ne.symm hk]
-  get ks off h := HasFlatRepr.readFlat ofFlat ks off h
+  get := get
   getComp_get_eq_array_get := by
     intro ks off i hoff hi
-    simp [HasFlatRepr.readFlat, getFlat_ofFlat]
+    simp [get_eq, HasFlatRepr.readFlat, getFlat_ofFlat]
   set := set
   size_set := by intros; simp [set_eq]
   array_get_set_eq := by
@@ -264,6 +269,20 @@ def HasFlatRepr.ofFlatFnWithSet {X : Type} {K : Type w} (Ks : Type) [ArrayType K
   array_get_ofFn := by
     intro m f i j hi hj
     exact ArrayType.get_ofFnBlocks m n f getFlat ⟨i, hi⟩ ⟨j, hj⟩ _
+
+/-- The `HasFlatRepr` instance of a type `X` with a flat view `getFlat`/`ofFlat` into `n`
+components of `K`, stored in `Ks`, with a given `set` that equals `HasFlatRepr.writeFlat`
+(`set_eq`) but may have another run-time body; `get` is `HasFlatRepr.readFlat ofFlat`. -/
+@[reducible, inline]
+def HasFlatRepr.ofFlatFnWithSet {X : Type} {K : Type w} (Ks : Type) [ArrayType Ks K] {n : Nat}
+    (getFlat : X → Fin n → K) (ofFlat : (Fin n → K) → X)
+    (getFlat_ofFlat : ∀ f i, getFlat (ofFlat f) i = f i)
+    (ofFlat_getFlat : ∀ x, ofFlat (getFlat x) = x)
+    (set : (ks : Ks) → (off : Nat) → X → off + n ≤ ArrayType.size ks → Ks)
+    (set_eq : ∀ ks off x h, set ks off x h = HasFlatRepr.writeFlat (getFlat x) ks off n) :
+    HasFlatRepr X Ks n :=
+  HasFlatRepr.ofFlatFnWithGetSet Ks getFlat ofFlat getFlat_ofFlat ofFlat_getFlat
+    (fun ks off h => HasFlatRepr.readFlat ofFlat ks off h) (fun _ _ _ => rfl) set set_eq
 
 /-- The `HasFlatRepr` instance of a type `X` with a flat view `getFlat`/`ofFlat` into `n`
 components of `K`, stored in `Ks`. The storage laws are proved from the two flat laws; `set` is

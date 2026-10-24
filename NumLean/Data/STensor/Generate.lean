@@ -36,6 +36,12 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
   `Packed.read_rowMajorIndex_ofFn` (resp. `Packed.ofFn_read_rowMajorIndex`);
 * the instance `ns.instSTensorOps : STensorOps R @ns.Rep` with `get`, `ofFn` and the two laws.
 
+`generate_stensor_flat_writer`, run once in `NumLean/Data/STensor/HasFlatRepr.lean`, generates the
+straight-line flat writer `STensor.writeFlatImpl` with the same alternatives, generic in the scalar
+and the family (the instance `HasFlatRepr (STensor R s)` is declared once, from `STensorOps`, which
+has no writer field): one `ArrayType.uset` per component at a covered shape, the `USize` loop of
+`HasFlatRepr.writeFlatImpl` elsewhere.
+
 All generated references to the scalar, the storage, the library and the generated declarations
 are fully qualified, so no namespace or `open` of the call site captures them. Every application of
 a component function is `inline (f …)`: without it the function, used several times, is
@@ -448,6 +454,59 @@ syntax (name := generateSTensorFamily) "generate_stensor_family " ident
     genConst ns scalarId as
     genLaws ns scalarId as
     genInstance ns scalarId scalarName
+  | _ => throwUnsupportedSyntax
+
+/-- The straight-line flat writer `NumLean.STensor.writeFlatImpl`, generic in the scalar and the
+storage, dispatched with the alternatives of `Rep`: at a covered shape one
+`ArrayType.uset ks (base + k) (x.get ix) lcProof` per component, `ix` the literal multi-index of the
+row-major offset `k` and `base` the `USize` offset (converted once); elsewhere the `USize` loop
+`HasFlatRepr.writeFlatImpl` of the flat view `STensor.getFlat x`. -/
+meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
+  let ksId := mkIdent `ks
+  let offId := mkIdent `off
+  let xId := mkIdent `x
+  let baseId := mkIdent `base
+  let ms ← as.mapM fun a => do
+    match a.covered with
+    | some s =>
+      let mut body : Term := ksId
+      for k in (List.range (numelOf s)).reverse do
+        let v ← `(NumLean.STensor.get $xId $(← literalIndex s k))
+        body ← `(let $ksId:ident := NumLean.ArrayType.uset $ksId ($baseId + $(natLit k)) $v lcProof;
+          $body)
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun $ksId $offId $xId =>
+          let $baseId:ident := Nat.toUSize $offId
+          $body)
+    | none =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun $ksId $offId $xId =>
+          $(mkCIdent `NumLean.HasFlatRepr.writeFlatImpl) ($(mkCIdent `NumLean.STensor.getFlat) $xId)
+            $ksId $offId (NumLean.HTuple.numel $(a.pat)))
+  let doc := mkDoc "Run-time body of `STensor.writeFlat`: at the covered shapes one \
+    `ArrayType.uset` per component at `off + k`, straight-line, reading `x` at the literal \
+    multi-index of the row-major offset `k`; at the other shapes the `USize` loop \
+    `HasFlatRepr.writeFlatImpl` of `getFlat x`.\n\n\
+    Logical definition: `STensor.writeFlat ks off x`, i.e. \
+    `HasFlatRepr.writeFlat (getFlat x) ks off s.numel`. Sound because the block \
+    `off, …, off + numel s - 1` lies in range at every call (the hypothesis of `HasFlatRepr.set`) \
+    and arrays have fewer than `USize.size` elements, so `base + k` is the `Nat` offset `off + k` \
+    and `lcProof` discharges the bounds of `uset`; component `k` is `getFlat x k`, the component \
+    at `unflatten k`, which is the literal multi-index written here."
+  elabCommand (← `($doc:docComment
+    @[inline] unsafe def $(declIdent `NumLean.STensor `writeFlatImpl) {R : Type}
+        {Rs : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type}
+        [NumLean.STensorOps R Rs] {$rId : NumLean.Tensor.Rank} {$sId : NumLean.Tensor.Shape $rId}
+        {Ks : Type} [NumLean.ArrayType Ks R] :
+        Ks → Nat → NumLean.STensor R $sId → Ks :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
+
+/-- `generate_stensor_flat_writer`: the straight-line flat writer `NumLean.STensor.writeFlatImpl`
+(see `genFlatWriter`), emitted once for every family (it is generic in the scalar and in
+`STensorOps`), with the alternatives of `Rep` over `coveredShapes`. Run once, in
+`NumLean/Data/STensor/HasFlatRepr.lean`, after `STensor.getFlat`. -/
+syntax (name := generateSTensorFlatWriter) "generate_stensor_flat_writer" : command
+
+@[command_elab generateSTensorFlatWriter] meta def elabGenerateSTensorFlatWriter : CommandElab
+  | `(generate_stensor_flat_writer) => do genFlatWriter (← alts coveredShapes)
   | _ => throwUnsupportedSyntax
 
 end Generate
