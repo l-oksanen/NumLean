@@ -251,8 +251,109 @@ main theorems; IR checks and operation counts recorded.
 ## Phase 2 decisions
 
 - The `getElem_*` lemmas whose left side indexes an `STensor` (`getElem_zero/add/sub/neg/smul`, `getElem_ofFn`, `_fin`, `_nat`, `_fin₂`, `_nat₂`, `getElem_ofFn1/2`, `getElem_ofTensor`) lost `@[simp]`: simp rewrites `x[i]` to `x.get i` by `getElem_eq_get`, so the `get_*` lemmas are the simp normal form and the `getElem_*` ones stay as plain theorems for `rw`.
-- `det` (s6) uses the dispatch variant, not `@[inline_if_reduce]`: LCNF inlines a recursive declaration only if it is `@[inline_if_reduce]` and the argument it cases on is a let-bound constructor application, and a `Nat` literal is not one, so `detFn 2 a` stays a call (probed). `det A = detUnrolled n fun i j => A[i, j]`; `detUnrolled` matches `0 | 1 | 2 | 3 | 4 | n + 5`, its branches for `n ≤ 4` are iterates of the one `@[inline]` Laplace step `detStep` (written with `fun b => detStep … b`), and `n + 5` calls the plain recursion `detFn` (`detFn_eq_det`, `det_eq_det` under `CommRing`; `detStep_detFn`, `detUnrolled_two/_three/_four`, `detUnrolled_eq_detFn` tie the branches to it). For the code to fold: the reads and the inner call in `detStep` are under `inline` (otherwise the component function and the minors stay lambda-lifted closures), the indices are `⟨0, _⟩`, `⟨i + 1, _⟩` and `succAboveNat` (`Nat` comparison; the compiler has no `Nat.mod` folder, so `(0 : Fin n)` does not fold, and `Fin.succAbove` is not inlined), `detFn` has no `inline` markers (they stay in its saved code and fail when it is specialized in another module), and the last pattern is `n + 5`, not `n` (a `Nat.decEq` chain is folded only after specialization, which left an unused `detFn` specialization in every module using `det`). Measured at `Float` (`Tests/STensorDet.lean`), straight-line with no `ctor_`: `h(2, 2)` 2 `Float.mul`, 1 `Float.sub` (PR #11's `det2`: the same); `h(3, 3)` 9 `Float.mul`, 3 `Float.sub` + 2 `Float.add` (PR #11's `det3`: 9 and 5); `h(1, 1)` and `h(4, 4)` also straight-line (`h(4, 4)`: 28 `Float.mul`, 17 `Float.add`/`Float.sub`, the 2×2 minors shared by the compiler's CSE). `h(5, 5)` and larger run the recursion.
+- `det` (s6) uses the dispatch variant, not `@[inline_if_reduce]`: LCNF inlines a recursive declaration only if it is `@[inline_if_reduce]` and the argument it cases on is a let-bound constructor application, and a `Nat` literal is not one, so `detFn 2 a` stays a call (probed). `det A = detUnrolled n fun i j => A[i, j]`; `detUnrolled` matches `0 | 1 | 2 | 3 | 4 | n + 5`, its branches for `n ≤ 4` are iterates of the one `@[inline]` Laplace step `detStep` (written with `fun b => detStep … b`), and `n + 5` calls the plain recursion `detFn` (`detFn_eq_det`, `det_eq_det` under `CommRing`; `detStep_detFn`, `detUnrolled_two/_three/_four`, `detUnrolled_eq_detFn` tie the branches to it). For the code to fold: the reads and the inner call in `detStep` are under `inline` (otherwise the component function and the minors stay lambda-lifted closures), the indices are `⟨0, _⟩`, `⟨i + 1, _⟩` and `succAboveNat` (`Nat` comparison; the compiler has no `Nat.mod` folder, so `(0 : Fin n)` does not fold, and `Fin.succAbove` is not inlined), `detFn` has no `inline` markers (they stay in its saved code and fail when it is specialized in another module), and the last pattern is `n + 5`, not `n` (a `Nat.decEq` chain is folded only after specialization, which left an unused `detFn` specialization in every module using `det`). Measured at `Float` (`Tests/STensorDet.lean`), straight-line with no `ctor_`: `h(2, 2)` 2 `Float.mul`, 1 `Float.sub` (PR #11's `det2`: the same); `h(3, 3)` 9 `Float.mul`, 4 `Float.sub` + 1 `Float.add` (PR #11's `det3`: the same, 9 and 5); `h(1, 1)` and `h(4, 4)` also straight-line (`h(4, 4)`: 28 `Float.mul`, 17 `Float.add`/`Float.sub`, the 2×2 minors shared by the compiler's CSE). `h(5, 5)` and larger run the recursion.
 - `inv` (s7) is one generic `@[inline]` definition in `Det.lean`, a match on `0 | 1 | n + 2`: `0` at `n = 0`, `const (1 / det A)` at `n = 1` (`1 / A₀₀`, no `* 1`), and at `n + 2` `let r := 1 / det A; let nr := -r; ⊞ i j => detUnrolled (n + 1) (minor of A without row j and column i) * if (i + j) &&& 1 = 0 then r else nr`. Sign choice: `r` and `-r` are computed once (one `Float.neg` in all) and the parity at the literal index picks one; the parity test is `&&& 1` because the compiler folds `Nat.land` but has no `Nat.mod` folder. The minors are read from `A` directly (`fun k l => A[succAboveNat j k, succAboveNat i l]`): a minor of the component function `fun i j => A[i, j]` with `inline` markers fails to compile generically (“`inline` applied to parameters”). Laws under `[Field R]`: `toMatrix_inv : A.inv.toMatrix = A.toMatrix⁻¹` with no hypothesis (`Matrix.inv_def`, `Ring.inverse_eq_inv'`, `Matrix.adjugate_fin_succ_eq_det_submatrix`), and `toMatrix_matMul_inv`, `toMatrix_inv_matMul` for `A.det ≠ 0`. Measured at `Float` (`Tests/STensorDet.lean`), straight-line, one `ctor_`, one `Float.div`; totals are `mul + add + sub + neg + div`: `h(2, 2)` 6 `mul`, 1 `sub`, 1 `neg`, 1 `div` = 9 (PR #11's `inv2`: 10, with 2 `neg`); `h(3, 3)` 30 `mul`, 11 `add`/`sub`, 1 `neg`, 1 `div` = 43 (PR #11's `inv3`: 43). At `h(3, 3)` the compiler's CSE shares the three first-row minors of `det A` with the first column of the adjugate (entries `(0, 0)`, `(1, 0)`, `(2, 0)`: 6 `mul` and 3 `sub` saved); it shares the same in PR #11's `inv3` (`c00`, `c20` whole, and the two products of `c10`), so both are 43. `h(1, 1)` is one `Float.div` with no constructor (the 1×1 type is unboxed); `h(4, 4)` is straight-line too (104 `mul`, 53 `add`/`sub`, 1 `neg`, 1 `div`, one `ctor_`); `h(5, 5)` uses the `detFn` recursion for `det A`.
+
+## Phase 2 results
+
+Status: **exit test passes** (2026-10-24). Exit test: `Tests/STensorLinAlgExit.lean`; guards on the
+dependencies of the laws: `Tests/STensorAxioms.lean`.
+
+### Modules
+
+| module (`NumLean/Data/STensor/…`) | names |
+|---|---|
+| `Generate` | `generate_unrolled_sums`, `Generate.maxVectorLength` |
+| `Sum` | `unrolledSum`, `unrolledAltSum` (scalar-generic, `Add`/`Sub`/`Zero` only; unrolled for `n ≤ 16`, `Fin.foldl` above), `unrolledSum_eq_sum` (`AddCommMonoid`), `unrolledAltSum_eq_sum` (`CommRing`, the sign convention of `Matrix.det_succ_row_zero`) |
+| `Ops` | `set`, `get_set`, `get_set_self`, `get_set_of_ne`, `flatIndex_eq_iff` (besides `0`, `+`, `-`, `-x`, `a • x` of Phase 1) |
+| `LinAlg` | `dot`, `norm`, `outer`, `matVecMul`, `matMul`, `transpose`, `trace`, `ddot`; `Inner R (STensor R h(n))` (`inner_eq_dot`), `RNorm (STensor R h(n)) R` (`rnorm_eq_norm`); `get_outer`, `get_transpose`, `get_matVecMul`, `get_matMul` (simp, `get` form, true for floats) |
+| `Matrix` | `toVec`, `toMatrix`, `toVec_apply`, `toMatrix_apply`, injectivity, the elementwise laws `toVec_add/sub/neg/smul/zero`, `toMatrix_add/sub/neg/smul/zero/transpose/outer` (floats included); under `CommRing`: `dot_eq_sum`, `dot_eq_dotProduct`, `get_matVecMul_eq_sum`, `toVec_matVecMul`, `get_matMul_eq_sum`, `toMatrix_matMul`, `trace_eq_trace`, `ddot_eq_sum`, `ddot_eq_trace` |
+| `Det` | `det`, `inv`, `detFn`, `detStep`, `detUnrolled`, `succAboveNat`; `detFn_eq_det`, `det_eq_det` (`CommRing`), `toMatrix_inv`, `toMatrix_matMul_inv`, `toMatrix_inv_matMul` (`Field`) |
+| `RealSpec` | `toEuclidean`, `dot_real`, `toVec_matVecMul_real`, `toMatrix_matMul_real`, `trace_real`, `det_real`, `toMatrix_inv_real`, `toMatrix_matMul_inv_real`, `toMatrix_inv_matMul_real`, `isUnit_toMatrix_real`, `inner_real`, `norm_real`, `rnorm_real` |
+
+### IR results (`Float`, `Tests/STensorLinAlgExit.lean`)
+
+Wrappers `@[noinline]` with borrowed tensors (`@&`), IR family without `_boxed`. Every row has no
+`_lam_`, `app `, `pap `, `case`, `Nat.`, `HTuple`, `Fin.foldl`, and no `_closed` (except `0`, whose
+components sit in a constant, and `inv`, which loads the literal `1` of `1 / det A` from one
+`_closed_0`). `ctor_` is the number of constructors: one for a tensor result, none for a scalar.
+`h(n)`/`h(n, n)` columns are `n = 2 | 3`.
+
+| operation | ctor_ | `Float.mul` | `Float.add` | `Float.sub` | `Float.neg` | `Float.div` | `Float.sqrt` |
+|---|---|---|---|---|---|---|---|
+| `0`, `set` (vector / matrix, 2 and 3) | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `x + y`, vector 2 / 3, matrix 2×2 / 3×3 | 1 | 0 | 2 / 3 / 4 / 9 | 0 | 0 | 0 | 0 |
+| `x - y`, same shapes | 1 | 0 | 0 | 2 / 3 / 4 / 9 | 0 | 0 | 0 |
+| `-x`, same shapes | 1 | 0 | 0 | 0 | 2 / 3 / 4 / 9 | 0 | 0 |
+| `a • x`, same shapes | 1 | 2 / 3 / 4 / 9 | 0 | 0 | 0 | 0 | 0 |
+| `dot` 2 / 3 | 0 | 2 / 3 | 1 / 2 | 0 | 0 | 0 | 0 |
+| `norm` 2 / 3 | 0 | 2 / 3 | 1 / 2 | 0 | 0 | 0 | 1 |
+| `outer` 2 / 3 | 1 | 4 / 9 | 0 | 0 | 0 | 0 | 0 |
+| `matVecMul` 2 / 3 | 1 | 4 / 9 | 2 / 6 | 0 | 0 | 0 | 0 |
+| `matMul` 2 / 3 | 1 | 8 / 27 | 4 / 18 | 0 | 0 | 0 | 0 |
+| `transpose` 2 / 3 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `trace` 2 / 3 | 0 | 0 | 1 / 2 | 0 | 0 | 0 | 0 |
+| `ddot` 2 / 3 | 0 | 4 / 9 | 3 / 8 | 0 | 0 | 0 | 0 |
+| `det` 2×2 | 0 | 2 | 0 | 1 | 0 | 0 | 0 |
+| `det` 3×3 | 0 | 9 | 1 | 4 | 0 | 0 | 0 |
+| `inv` 2×2 | 1 | 6 | 0 | 1 | 1 | 1 | 0 |
+| `inv` 3×3 | 1 | 30 | 1 | 10 | 1 | 1 | 0 |
+| `axpyMv` 2 (`A.matVecMul (x + a • y)`) | 1 | 6 | 4 | 0 | 0 | 0 | 0 |
+| `axpyMv` 3 | 1 | 12 | 9 | 0 | 0 | 0 | 0 |
+
+PR #11's hand-written closed forms, for comparison (`Tests/STensorDet.lean`, asserted there):
+
+| operation | PR #11 | here |
+|---|---|---|
+| `det2` | 2 `mul`, 1 `sub` | the same |
+| `det3` | 9 `mul`, 4 `sub`, 1 `add` (5 add/sub) | the same |
+| `inv2` | 10 operations: 6 `mul`, 1 `sub`, 2 `neg`, 1 `div` | 9: one `neg` less (`r` and `-r` computed once) |
+| `inv3` | 43 operations, 1 `div` | 43 (30 `mul`, 11 add/sub, 1 `neg`, 1 `div`) |
+
+The counts of `dot`, `matVecMul`, `matMul`, `outer`, `ddot` are those of the textbook formulas
+(`n - 1` additions per sum of `n` products), `axpyMv` is `a • y` and `x + …` then `matVecMul`, with no
+fusion. `set` at a literal index and a parameter value is one constructor and no float operation.
+`axpyMv` carries `@[inline]` (the exit test still defines it as `A.matVecMul (x + a • y)`): without
+it the compiler specializes it to `Float` but keeps `m` and `n` as parameters, so the dimension-generic
+sum (18 alternatives) is compiled instead of the straight-line code.
+
+### Dependency guards
+
+`Tests/STensorAxioms.lean`: `#guard_axioms` (the check of `Tests/ExactnessAxioms.lean`) on `unrolledSum_eq_sum`, `unrolledAltSum_eq_sum`, the
+`get_set*` and `get_outer/transpose/matVecMul/matMul` laws, every `Matrix.lean` law, `detFn_eq_det`,
+`det_eq_det`, `toMatrix_inv`, `toMatrix_matMul_inv`, `toMatrix_inv_matMul` and every ℝ spec: only
+`propext`, `Classical.choice`, `Quot.sound`.
+
+### Decisions taken
+
+- **Simp normal form (s1).** The `getElem_*` lemmas whose left side indexes an `STensor` lost
+  `@[simp]`: simp rewrites `x[i]` to `x.get i` (`getElem_eq_get`), so the `get_*` lemmas are the
+  normal form and the `getElem_*` ones stay as plain theorems for `rw`.
+- **Sums (s2).** One scalar-generic `unrolledSum` / `unrolledAltSum`, generated once, left-associated,
+  unrolled up to the longest covered vector (16) with no leading `0 +`, a `Fin.foldl` loop above. The
+  alternating sum has no sign multiplications or negations, so `det` costs as many operations as a
+  closed form.
+- **`set` (s3).** The index test compares row-major offsets `flatIndex j = flatIndex i` on
+  `Fin s.numel` (non-recursive at ranks 1 and 2, so it folds at literal indices); the derived
+  `DecidableEq` of `HTuple` is recursive. `get_set` takes `[DecidableEq (FinHTuple s)]` (there is no
+  global instance, and `set` needs none). At a literal index and a parameter value `set` is one
+  constructor (the `inline` marker of the generated `ofFn` is accepted); at a run-time index it is a
+  `Nat.decEq` tree, one comparison per component. With an owned argument the compiler reuses it when
+  unshared (an `isShared` `case`, still one `ctor_`).
+- **Contractions (s4).** Written on `x[i]`, `A[i, j]`, `⊞` and `unrolledSum` with only the scalar
+  classes used; `norm` is `ROps.sqrt (dot x x)`. `ddot` goes through a vector of row sums (`⊞ i =>
+  unrolledSum …` then `unrolledSum`) instead of a nested `unrolledSum`: the nested form inlines the
+  18-alternative inner sum into each of the 136 unrolled outer terms and the generic definition took
+  190 s to compile (and exceeded the default heartbeat limit); the compiled code at a literal shape is
+  the same.
+- **`det` and `inv` (s6, s7).** See the two items under `## Phase 2 decisions` above: the dispatch
+  `detUnrolled` over `0 | 1 | 2 | 3 | 4 | n + 5` (the compiler does not unroll a recursion at a `Nat`
+  literal), the first-row expansion by `unrolledAltSum` (no sign multiplications), `inv` as the adjugate
+  times `1 / det A` with `r` and `-r` computed once and the sign chosen by the parity `&&& 1` of the
+  literal index (one `Float.neg` in all).
+- **Laws and specs (s5, s8).** The elementwise image laws need only the scalar operation (floats
+  included); the exact contraction laws are under `CommRing`/`Field`, through `unrolledSum_eq_sum`. The
+  ℝ specs are the generic laws at `R = ℝ`, plus `inner_real`/`norm_real` through `EuclideanSpace`.
 
 ## Phase 3: Benchmarks and documentation
 
