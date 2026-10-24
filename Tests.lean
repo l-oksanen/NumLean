@@ -10,6 +10,7 @@ public import Tests.Bucket
 public import Tests.ByteRepr
 public import Tests.BucketScatter
 public import Tests.Buffer
+public import Tests.STensorBasic
 public import Tests.ComplexFunctions
 public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
