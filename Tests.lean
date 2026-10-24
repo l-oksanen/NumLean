@@ -22,6 +22,8 @@ public import Tests.STensorNotation
 public import Tests.STensorExit
 public import Tests.STensorOps
 public import Tests.STensorPacked
+public import Tests.STensorReal
+public import Tests.STensorAxioms
 public import Tests.STensorSet
 public import Tests.STensorSum
 public import Tests.ComplexFunctions
