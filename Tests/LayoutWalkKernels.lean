@@ -8,7 +8,8 @@ public meta import NumLean
 `tensorAxpySelf`, `tensorScal` and `tensorMul`, and the data-moving kernels `copySlice`,
 `copySliceSelf`, `swapSliceSelf` and `tensorScatterAdd` (a broadcast destination: repeated
 destinations accumulate in order), together with `layoutCount` and `layoutContiguous` against a
-`List Nat` reference, at `Buffer Float` and at `Buffer Complex64` (the
+`List Nat` reference, and the gather of `View.extract` (`ArrayType.layoutGatherImpl`) against the
+elements at a `List` of reference offsets, at `Buffer Float` and at `Buffer Complex64` (the
 generic loops, not the native `Complex64` kernels), compared exactly with the `Vector` reference
 model on finite data.
 
@@ -102,6 +103,35 @@ def checkWalkTests {r : Rank} {shape : Shape r} {n : Nat} (label : String)
     layoutContiguous r shape map.stride
       == refContiguous shape.toList (map.stride.toList.map (·.toScalar))
 
+/-- `ArrayType.layoutGatherImpl` into the number of elements of the shape. -/
+unsafe def gatherImpl {r : Rank} {shape : Shape r} {n : Nat} (src : Tensor K (Fin n))
+    (map : Layout shape h(n)) : Tensor K (Fin shape.numel) :=
+  ArrayType.layoutGatherImpl src map
+
+/-- The run-time gather of `View.extract`, `ArrayType.layoutGatherImpl`, as a safe function
+(through `implemented_by`): the logical body reads `src` through `map` at the multi-index of each
+flat position, as `View.extract` does. -/
+@[implemented_by gatherImpl]
+def gather {r : Rank} {shape : Shape r} {n : Nat} (src : Tensor K (Fin n))
+    (map : Layout shape h(n)) : Tensor K (Fin shape.numel) :=
+  Tensor.ofFn fun k =>
+    let idx : FinHTuple shape := fromFin (I := FinHTuple shape) k
+    src.get ⟨(map idx.val : HTuple Nat .leaf).toScalar, map.eval_toScalar_lt_fin idx⟩
+
+/-- Reference for the gather: the flat offsets of a layout with offset `off` and the axes
+`(extent, stride)` in row-major order (leaves left to right, outer axes first). -/
+def refOffsets (off : Nat) : List (Nat × Nat) → List Nat
+  | [] => [off]
+  | (e, s) :: axes => (List.range e).flatMap fun i => refOffsets (off + i * s) axes
+
+/-- `gather x map` (the run-time `layoutGatherImpl`) against `refOffsets` read off `x`. -/
+def checkGather {r : Rank} {shape : Shape r} {n : Nat} (label : String) (x : Tensor K (Fin n))
+    (map : Layout shape h(n)) : IO Unit := do
+  let offsets := refOffsets map.offset.toScalar
+    (shape.toList.zip (map.stride.toList.map (·.toScalar)))
+  check s!"{label} gather" <|
+    (gather x map).toVector.toList.map some == offsets.map fun o => x.toVector.toArray[o]?
+
 /-- The six kernels on one shape, against the `Vector` reference: `xmap` is the source, `bmap` a
 source with a broadcast axis, `ymap` the (injective) destination, `src`/`dst` disjoint slices of
 one storage for `tensorAxpySelf`. -/
@@ -164,6 +194,11 @@ def runCase {r : Rank} {shape : Shape r} {nx nb ny nd : Nat} (label : String)
   check s!"{label} scatterAdd broadcast dst" <| vecEq
     (ArrayType.tensorScatterAdd (Ks := Ks) x xmap b bmap)
     (Vector.tensorScatterAdd x.toVector xmap b.toVector bmap)
+  checkGather s!"{label} x" x xmap
+  checkGather s!"{label} b broadcast" b bmap
+  checkGather s!"{label} y" y ymap
+  checkGather s!"{label} src" d src
+  checkGather s!"{label} dst" d dst
   checkWalkTests s!"{label} x" xmap
   checkWalkTests s!"{label} b" bmap
   checkWalkTests s!"{label} y" ymap
@@ -315,6 +350,8 @@ def runContiguous {p : Rank} (label : String) (mk : (n seed : Nat) → Tensor K 
   check s!"{label} copySlice transposed source" <| vecEq
     (ArrayType.copySlice (Ks := Ks) x tmap y dmap (injective_blockMap shape offD M hd))
     (Vector.copySlice x.toVector tmap y.toVector dmap (injective_blockMap shape offD M hd))
+  checkGather s!"{label} contiguous" x smap
+  checkGather s!"{label} transposed" x tmap
   checkWalkTests s!"{label} src" smap
   checkWalkTests s!"{label} transposed" tmap
 
@@ -327,6 +364,39 @@ def runContiguousAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n))
   runContiguous (Ks := Ks) s!"{label} hp((),•)" mk (h().prod h(5)) 1 6 12 (by decide) (by decide)
   runContiguous (Ks := Ks) s!"{label} hp(•,())" mk (h(5).prod h()) 1 6 12 (by decide) (by decide)
   runContiguous (Ks := Ks) s!"{label} hp()" mk h() 3 5 8 (by decide) (by decide)
+
+/-! ### Gathers of the shape of `View.extract`
+
+At a scalar element, `View.extract` gathers the shape `jshape.prod h(1)`: the last leaf has extent
+`1`, and `layoutGatherImpl` walks `jshape` alone. These cases have such a last leaf (strided,
+transposed, with a broadcast axis, after a unit factor), the same shape nested to the right (where
+the last leaf is not dropped), and empty shapes. -/
+
+def runGatherAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit := do
+  -- `hp(•,1)`: rows 3, 5, 7, 9 of a `12 × 5` grid at column 2
+  checkGather s!"{label} hp(•,1)" (mk _ 7)
+    ((FinHTupleMap.rowMajorMap h(12, 5)).comp ((s1 4 12 3 2).pair (s1 1 5 2 1)))
+  -- `hp((•,•),1)`, column-major (transposed) source
+  checkGather s!"{label} hp((•,•),1) transposed" (mk _ 8)
+    ((FinHTupleMap.colMajorMap h((4, 5), 3)).comp
+      (((s1 3 4 1 1).pair (s1 2 5 1 2)).pair (s1 1 3 2 1)))
+  -- `hp((•,•),1)` with a stride-0 (broadcast) axis
+  checkGather s!"{label} hp((•,•),1) broadcast" (mk _ 9)
+    ((FinHTupleMap.rowMajorMap h((3, 1), 20)).comp
+      (((s1 2 3 1 1).pair (FinHTupleMap.const h(4) h(1) h(0))).pair (s1 1 20 7 1)))
+  -- `hp(•,(•,1))`: nested to the right, the last leaf of extent 1 is walked
+  checkGather s!"{label} hp(•,(•,1)) broadcast" (mk _ 10)
+    ((FinHTupleMap.rowMajorMap h(3, 1, 20)).comp
+      ((s1 2 3 1 1).pair ((FinHTupleMap.const h(4) h(1) h(0)).pair (s1 1 20 7 1))))
+  -- `hp((),1)` and `hp(1)`: one element
+  checkGather s!"{label} hp((),1)" (mk _ 11)
+    ((FinHTupleMap.rowMajorMap (h().prod h(60))).comp ((FinHTupleMap.id h()).pair (s1 1 60 17 1)))
+  checkGather s!"{label} hp(1)" (mk _ 12) (s1 1 60 9 1)
+  -- empty shapes
+  checkGather s!"{label} hp(0,1)" (mk _ 13)
+    ((FinHTupleMap.rowMajorMap h(12, 5)).comp ((s1 0 12 3 2).pair (s1 1 5 2 1)))
+  checkGather s!"{label} hp(3,0)" (mk _ 14)
+    ((FinHTupleMap.rowMajorMap h(12, 5)).comp ((s1 3 12 3 2).pair (s1 0 5 2 1)))
 
 /-! ### `layoutContiguous` on raw shapes and strides
 
@@ -476,6 +546,8 @@ def run : IO Unit := do
   runRaw
   runContiguousAll (Ks := Buffer Float) "Float64" mkFloat
   runContiguousAll (Ks := Buffer Complex64) "Complex64" mkComplex
+  runGatherAll (Ks := Buffer Float) "Float64" mkFloat
+  runGatherAll (Ks := Buffer Complex64) "Complex64" mkComplex
   runMatrix (Ks := Buffer Float) "Float64" mkFloat
   runMatrix (Ks := Buffer Complex64) "Complex64" mkComplex
 

@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Interfaces.TensorType
-public import NumLean.Data.Tensor.LoopShape
 public import NumLean.Data.Tensor.LayoutWalk
 
 /-!
@@ -17,8 +16,9 @@ are in bounds by the hypotheses of the logical definitions, and arrays have fewe
 
 `copySlice` of two contiguous layouts is not a loop: it is one `ArrayType.copyRange` (one `memcpy`
 for `Buffer`), chosen at run time by `Tensor.layoutContiguous` on the strides; every other layout
-runs `walk2` with the loop `copyStrided`. `layoutGatherImpl` keeps `loopShape`/`loopStrides`: its
-per-block offset split needs the extents by axis index, and it allocates its result anyway.
+runs `walk2` with the loop `copyStrided`. `layoutGatherImpl` (the run-time `View.extract`) runs
+`walk1` and pushes the elements onto a result allocated once with its final capacity
+(`gatherStrided`); a contiguous layout is one `copyRange` there too.
 -/
 
 @[expose] public section
@@ -69,6 +69,15 @@ destination elements are disjoint). -/
     let data := ArrayType.uset data idx' x lcProof
     swapStrided data (idx + stride) stride (idx' + stride') stride' (count - 1)
 
+/-- Pushes `count` elements onto `acc`: `src[idx + k * stride]` for `k < count`, advancing the
+offset by the stride. -/
+@[specialize] unsafe def gatherStrided (src : Ks) (idx stride count : USize) (acc : Ks) : Ks :=
+  if count == 0 then
+    acc
+  else
+    gatherStrided src (idx + stride) stride (count - 1)
+      (ArrayType.push acc (ArrayType.uget src idx lcProof))
+
 variable [HasDefaultFlatRepr K Ks]
 
 /-- One `ofFnBlocks` on uninitialised memory: the block value is the first source element of the
@@ -92,35 +101,37 @@ keep the size of their storage). A separate function, so the size proof does not
 @[inline] unsafe def tensorOfData {m : Nat} (d : Ks) : Tensor K (Fin m) :=
   { data := d, size_data := lcProof }
 
-/-- The source offset of the first element of block `b` of `layoutGatherImpl`: `b` is split over the
-extents of the axes `0 … d - 1` (the last of them varying fastest), and the offset is advanced by
-the index times the stride of each. Per block, not per element. -/
-unsafe def layoutBlockBase {r : Nat} (ext strides : Vector USize r) (d : Nat) (b base : USize) :
-    USize :=
-  if d == 0 then
-    base
-  else
-    let d := d - 1
-    let e := ext[d]!
-    layoutBlockBase ext strides d (b / e) (base + (b % e) * strides[d]!)
-
 /-- All elements of the layout `map` on `src`, in row-major order of its source shape:
-element `k` is `src[map idx]` for the multi-index `idx` of `k`. One `ofFnBlocks` on uninitialised
-memory with one block per row of the last axis: the block value is the `USize` offset of the row
-(computed once per row), and each element is an `ArrayType.uget` at the offset plus `j` times the
-stride of the last axis. Trusts that the layout is in bounds (it is, by its type) and that `m` is
-the number of elements of `shape`. -/
+element `k` is `src[map idx]` for the multi-index `idx` of `k`. Run-time body of `View.extract`
+(through `View.extractImpl`).
+
+`walk1` runs the index space of `shape` in that order (leaves left to right, outer axes first) and
+`gatherStrided` pushes each run of the last leaf onto the result, which is allocated once, empty
+with capacity `m`, so every `push` is in place (for `Buffer`: no reallocation, no boxing). When the
+last leaf of a product has extent `1` (the shape `jshape.prod h(1)` that `View.extract` gathers at
+a scalar element), `jshape` alone is walked: the element offsets are the same, and the runs are the
+rows of `jshape` instead of single elements. A contiguous layout (`layoutContiguous`) of a nonempty
+shape is one `ArrayType.copyRange` of `count` elements (one `memcpy` for `Buffer`) into
+`replicate m` of its first element (`ArrayType` has no allocation without a fill for `copyRange` to
+write into).
+
+Trusts that the layout is in bounds (it is, by its type: every offset is below `n`, so the `uget`s
+are in range, `lcProof`) and that `m` is the number of elements of `shape` (`tensorOfData`). -/
 @[inline] unsafe def layoutGatherImpl {n m : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (map : Layout shape h(n)) : Tensor K (Fin m) :=
-  let ext := loopShape (shape.toVector.map (·.toUSize))
-  let strides := loopStrides (map.stride.toVector.map (·.toScalar.toUSize))
   let off := map.offset.toScalar.toUSize
-  let last := (max r.size 1) - 1
-  let rows := Nat.fold last (fun d _ rows => rows * ext[d]!.toNat) 1
-  let lastStride := strides[last]!
-  tensorOfData (ArrayType.ofFnBlocks rows ext[last]!.toNat
-    (fun b => layoutBlockBase ext strides last b.val.toUSize off)
-    (fun base j => ArrayType.uget src.data (base + j.val.toUSize * lastStride) lcProof))
+  let count := layoutCount r shape
+  if count != 0 && layoutContiguous r shape map.stride then
+    tensorOfData (ArrayType.copyRange src.data off.toNat
+      (ArrayType.replicate m (ArrayType.uget src.data off lcProof)) 0 count.toNat lcProof lcProof)
+  else
+    let gather := fun idx stride count acc => gatherStrided src.data idx stride count acc
+    let dst := ArrayType.emptyWithCapacity m
+    tensorOfData <| match r, shape, map.stride with
+      | .prod p .leaf, s@(.prod shapeP (.leaf e)), st@(.prod stridesP _) =>
+        if e.toUSize == 1 then walk1 gather p shapeP stridesP off dst
+        else walk1 gather _ s st off dst
+      | _, s, st => walk1 gather _ s st off dst
 
 /-- Run-time body of `ArrayType.copySlice` (copy of a layout of `src` into a layout of `dst`),
 attached with `@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by

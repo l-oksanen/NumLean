@@ -141,10 +141,10 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     object per call (5 before). The fixed cost went from ≈ 100 ns to 1.4–3.7 ns at `n = 2`, and the
     L-BFGS direction at `Float^[2]` from 9.0× to 1.24× of flat loops. gemv, ger and gemm nest
     `walk2` in their row and column bodies (`gemvRowsStrided`, `gerRowsStrided`, `gemmRowsStrided`,
-    `gemmColsStrided`, `mulAddWalk`). Known leftovers: `layoutGatherImpl` (`View.extract`) still
-    uses `loopShape`/`loopStrides`; the native `Complex64` dot, gemv and gemm still build a
-    descriptor `Array Nat` per call; a run-time shape of rank ≥ 2 builds its `HTuple` nodes in the
-    caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean` (`lake build blas1FixedCostBenchmark`);
+    `gemmColsStrided`, `mulAddWalk`), and `layoutGatherImpl` (`View.extract`) runs `walk1` with
+    `gatherStrided`, pushing onto a result allocated with its final capacity. Known leftovers: the
+    native `Complex64` dot, gemv and gemm still build a descriptor `Array Nat` per call; a run-time
+    shape of rank ≥ 2 builds its `HTuple` nodes in the caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean` (`lake build blas1FixedCostBenchmark`);
     the tables are in `ai/notes/gaps_g1_plan.md` § Phase 3 decisions (s1–s5).
   - `for_all` and `for_all_fast` over a `Std.Rco` pass the upper bound to the loop as a parameter
     (`foldRcoNativeLoop`, `forAllInRcoNativeLoop`, `forAllInRcoNatLoop` and their `MProd`

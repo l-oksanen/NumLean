@@ -792,9 +792,10 @@ first").
   `@[specialize p]` recursion (`layoutCountRec`, `layoutContiguousRec`); the entry matters: without it
   the C kept one `lean_alloc_ctor` for the `.leaf n` node of a run-time shape and two calls. The
   contiguous nonempty case is still one `ArrayType.copyRange`; an empty shape takes the loop.
-- **`layoutGatherImpl`** (`Impl/TensorType.lean`, used by `View.extractImpl`) keeps `loopShape` and
-  `loopStrides`: its per-block offset split (`layoutBlockBase`) divides the block number by the extents
-  of the axes by index, and it allocates its result anyway. It is the only user in `NumLean/` (the
+- **`layoutGatherImpl`** (`Impl/TensorType.lean`, used by `View.extractImpl`) kept `loopShape` and
+  `loopStrides` in this step: its per-block offset split (`layoutBlockBase`) divided the block number by
+  the extents of the axes by index. Review round 1 (r3) ported it to `walk1` and deleted
+  `layoutBlockBase` and `LoopShape.lean` (`### Review round 1 decisions`). It is the only user in `NumLean/` (the
   descriptor arrays of the native and OpenCL kernels use them outside). `loopCount`,
   `loopContiguousFrom` and `loopContiguous` are deleted from `LoopShape.lean` (no shims; listed in
   `### Removed names`); the module and `Interfaces/README.md` ("Run-time fast paths") describe the new
@@ -1088,7 +1089,8 @@ first").
     two `lean_box_float` and one `lean_alloc_ctor`. No `lean_alloc_*` (the residual's exit aside),
     `lean_box_float`, array operation, closure or `lean_apply` in any of them.
   - Not checked / left: the native `Complex64` `dot`, `gemv` and `gemm` still build their descriptor
-    `Array Nat` per call (outside this phase); `layoutGatherImpl` keeps `loopShape`/`loopStrides`.
+    `Array Nat` per call (outside this phase); `layoutGatherImpl` kept `loopShape`/`loopStrides`
+    until review round 1 (r3 ported it to `walk1` and deleted `LoopShape.lean`).
 - **Status of the exit criterion.**
   - `lake build NumLeanAll Tests` passes with no new warnings, no unproved placeholders, `lake exe tests` passes:
     **done**.
@@ -1165,7 +1167,7 @@ Status: **done**, documentation only (the one Lean change is a docstring); gate 
 
 ### Review round 1 decisions
 
-Status: **r1 done** (the other steps of the round are recorded below as they are done). The round's
+Status: **r1–r3 done** (the other steps of the round are recorded below as they are done). The round's
 comments are PR #12, comment-519 (items 1–4).
 
 **r1: slice views instead of range kernels (SciLeanAMR 12.2).** No library declaration was added.
@@ -1398,6 +1400,118 @@ comments are PR #12, comment-519 (items 1–4).
   --root=<dir> -c out.c <dir>/CCheck.lean` for `@[noinline]` copies of the forms of
   `Tests/SliceRangeOps.lean`.
 
+**r3: `layoutGatherImpl` on the profile walk; `LoopShape.lean` deleted (comment-519, item 3).**
+
+- **Design taken: the preferred one, `push` onto a result with capacity.** The new internal
+  `@[specialize] unsafe def ArrayType.gatherStrided (src : Ks) (idx stride count : USize) (acc : Ks)`
+  pushes `uget src (idx + k * stride)` onto `acc` for `k < count` (count-down, `lcProof` bounds, as
+  `copyStrided`). `layoutGatherImpl` (same signature, the run-time `View.extract`) is
+  `walk1 (fun idx stride count acc => gatherStrided src.data idx stride count acc) r shape map.stride
+  off (ArrayType.emptyWithCapacity m)`, with two run-time branches:
+  - **contiguous** (`layoutCount ≠ 0` and `layoutContiguous`): one `ArrayType.copyRange` of `count`
+    elements from `off` into `ArrayType.replicate m (uget src off)`. The destination of size `m`
+    costs one fill pass: `ArrayType` has no allocation without a fill that `copyRange` could write
+    into, and adding one would be new API (not in this round). Measured: the 1000-element row is
+    5× faster than the old gather (0.20, table below).
+  - **last leaf of extent 1**: `View.extract` gathers the shape `jshape.prod h(nX)`, whose last
+    leaf at a scalar element is `h(1)`; walked as is, every element is a call of `walk1Rec` and a
+    count-1 `gatherStrided` (the same flaw as the `View` operators in r1). When the profile is
+    `.prod p .leaf` and that extent is `1`, `jshape` alone is walked (the offsets are the same, the
+    runs are the rows of `jshape`). In a first bench run without this branch the 1000×1000 sub-block
+    took 8.2 ms and the transpose 9.9 ms; with it 3.9 ms and 4.8 ms (old: 20.2 ms and 22.8 ms).
+  The order of `walk1` (leaves left to right, outer axes first) is the row-major order of the source
+  shape in which the logical `View.extract` (`fromFin`) numbers the elements, so the results agree
+  (tests below).
+- **C of `push` at `Buffer Float`** (`gatherStrided` specialised, scratch `/tmp/gather-r3/new.c`):
+  per element one inline `memcpy` load from `src`, then `Buffer.push` = `trimBytes` (a
+  `lean_nat_shiftr`/`lean_nat_mul` of the byte size on scalars and `Bytes.shrink`, which does
+  nothing because the size is a multiple of 8), `Bytes.pushZeros` (exclusive and `capacity − size ≥
+  8`: an 8-byte `memset` and `lean_sarray_set_size`) and the inline write (exclusive: an 8-byte
+  `memcpy`). The reallocation branches of `shrink`/`pushZeros` and `lean_copy_byte_array` are taken
+  only for a shared or full buffer; the result is created by `lean_mk_empty_byte_array(m * 8)`, so
+  it is exclusive with capacity for all `m` elements and is never reallocated. No `lean_box_float`,
+  no allocation in the loop. So `push` onto an exclusive buffer with capacity is in place, and the
+  fallback (`walk2` + `copyStrided` into an unfilled destination) was not needed.
+- **C of `View.extract` at `Float^[M, N]`** (run-time `M`, `N`; `@[noinline]` wrappers of a row
+  `A[i, :]&`, a column `A[:, j]&`, the interior block `(1…M-2) × (1…N-2)` as `strided1D` pairs, and the
+  transposed view `sndMap.prod fstMap`): after the layout (`extractMap`) the wrapper tests
+  `layoutCount`/`layoutContiguous` (specialised recursions, no allocation); the row takes the
+  contiguous branch (`lean_alloc_sarray` without fill, the `Buffer.ofUFn` fill loop of `replicate`,
+  one `__builtin_memcpy`); the column calls `gatherStrided` once (count `M`, stride `N`); the block
+  and the transpose call the rank-1 row loop `walk1Then` (a `foldRcoNativeLoop` over the rows, one
+  `walk1Rec` per row reading extent and stride, one `gatherStrided` per row). No `Vector`, `toVector`,
+  `Array` operation, `loopShape`/`loopStrides`, closure, `lean_apply` or `lean_box_float` in any of
+  the gather functions; the old C had `toVector`, `Array.mapMUnsafe`, `loopShape`/`loopStrides`, and
+  `ofFnBlocks` with one `layoutBlockBase` call per element (blocks of width 1, the extent-1 last
+  axis). Run-time counts (`gdb`, entry breakpoint, second call, all allocations up to the return):
+  row 54 small + 3 large, column 52 + 3, block 80 + 3, transpose 78 + 3, the same at 4×4 and 40×40,
+  so nothing per element or per row; of these, one is the result buffer and the others, with the 3
+  `lean_apply_1`, are the layout construction (`HTuple.rowMajorStride` and `HTuple.map` of
+  `extractMap`'s `linearize`), unchanged by this step.
+- **Bench, old against new.** Scratch `/tmp/gather-r3/Bench.lean` (outside the repository), compiled
+  with `lake env lean --root=/tmp/gather-r3 -c` and `leanc -O3 -DNDEBUG -mfma -ffp-contract=off`,
+  linked with the object list of the build; the old binary was built at `e21a627` (HEAD) before any
+  change, with its `libNumLeanNative.so` copied beside it. Rows: the four extractions at 4×4 and
+  1000×1000 (run-time sizes), each against a reference gather (`Tensor.ofFn` reading `A[(i, j)]`
+  through the same index map, identical code in both binaries); harness and `timePair` of
+  `SliceRangeOpsBenchmark` (alternating run by run, best of 15 runs of ≥ 10 ms). The checksums of
+  extraction and reference agree in every row of every execution, and `check` compares the results
+  of both at 4×4, 5×7 and 1000×1000 before timing. Conditions as in Phase 3 s1: CPU 11, 10 rounds,
+  each round runs both binaries (order alternating), each execution after the gate (load < 6, CPU
+  10 ≥ 90 % and CPU 11 ≥ 97 % idle over 3 s). Table: per row the minimum over the rounds of the best
+  trial, old and new (ns per call), and the median and worst over the rounds of the new/old ratio
+  normalised by the reference row of the same execution:
+
+| size | view | old ns | new ns | new/old | median new/old (normalised by ref) | worst round | ref old | ref new |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 4x4 | row | 1,960 | 1,770 | 0.903 | 0.873 | 0.926 | 29.2 | 30.1 |
+| 4x4 | column | 1,962 | 1,678 | 0.855 | 0.826 | 0.874 | 30.3 | 32.6 |
+| 4x4 | block | 3,160 | 2,581 | 0.817 | 0.842 | 0.881 | 50.6 | 50.7 |
+| 4x4 | transpose | 3,338 | 2,727 | 0.817 | 0.795 | 0.812 | 139.4 | 146.2 |
+| 1000x1000 | row | 11,939 | 2,386 | 0.200 | 0.190 | 0.200 | 3,071 | 3,152 |
+| 1000x1000 | column | 12,105 | 4,788 | 0.396 | 0.389 | 0.405 | 3,895 | 4,276 |
+| 1000x1000 | block | 15,343,234 | 3,505,699 | 0.228 | 0.192 | 0.202 | 8,549,072 | 10,408,852 |
+| 1000x1000 | transpose | 17,322,047 | 3,970,772 | 0.229 | 0.223 | 0.236 | 8,163,431 | 8,419,802 |
+
+  Gate readings at the starts: load 2.3–5.5, CPU 10 idle ≥ 90.0 %, CPU 11 idle ≥ 99.0 %; `user` ≈
+  `wall` (2.9–4.4 s per execution). The reference rows of the two binaries agree within 2–10 % at
+  the minimum (the 1000×1000 block reference within 22 %: an 8 MB `ofFn` per call, dominated by page
+  faults of the fresh allocation); the normalised ratio removes that. **No regression**: every
+  extraction is faster in every round (worst round 0.93 for the 4×4 row). At 4×4 the call is
+  1.7–2.7 µs either way, almost all of it the construction of `extractMap` (`pair`, `linearize`, the
+  `HTuple.rowMajorStride` closures; about 50–80 allocations, unchanged); the gather itself went from
+  an `ofFnBlocks` with one `layoutBlockBase` per element (plus two `toVector`s, two
+  `Array.mapMUnsafe`s and `loopShape`/`loopStrides`) to one `gatherStrided` per row. At 1000×1000
+  the row is one `memcpy` (0.20×), the column one strided push loop (0.39×), the block and the
+  transpose one push loop per row (0.19–0.23×).
+
+- **Tests.** `Tests/Gather.lean` unchanged (its `View.extract` `#guard`s pass; only its paragraph
+  was reworded). `Tests/LayoutWalkKernels.lean`: `gather` (a test-local safe function
+  `implemented_by` a wrapper of `ArrayType.layoutGatherImpl`, logical body as `View.extract`)
+  against the elements at `refOffsets` (row-major offsets from `shape.toList` and the strides) with
+  `==`: in every `runCase` profile (`hp()`, `hp(•)`, `hp(•,•)`, `hp(•,•,•)`, `hp((•,•),•)`,
+  `hp((),•)`, `hp(•,())`) the five layouts (transposed source, stride-0 broadcast, strided
+  destination, the two disjoint slices, nonzero offsets, strides ≠ 1); in `runContiguous` the
+  contiguous block (offset ≠ 0) and the column-major one; and `runGatherAll`: the shape of
+  `View.extract` with last leaf `h(1)` (strided rows, transposed, broadcast, after a unit factor,
+  `hp(1)`, nested to the right so that the leaf is walked) and the empty shapes `(0,1)`, `(3,0)`;
+  at `Buffer Float` and `Buffer Complex64`. `lake exe tests` passes.
+- **Mutation checks** (each reverted): (1) offset and stride swapped in the `walk1` body passed to
+  `gatherStrided`: `LayoutWalkKernels` fails first at `Float64 hp(•) b broadcast gather` (in the
+  strided `hp(•)` case offset and stride are both 3), and `Tests/Gather.lean` fails to build (4
+  `#guard`s); (2) the extent-1 test replaced by `true` (the last leaf always dropped): fails at
+  `Float64 hp(•,•) x gather`, and 2 `#guard`s of `Gather.lean` (`Float × Float`, two components);
+  (3) the contiguous `copyRange` read from offset 0: fails at `Float64 hp() x gather`
+  (`Gather.lean` passes: its contiguous view has offset 0).
+- **Deleted:** `NumLean/Data/Tensor/LoopShape.lean` (`Tensor.loopShape`, `Tensor.loopStrides`), its
+  imports in `NumLean.lean` and `Impl/TensorType.lean`, and `ArrayType.layoutBlockBase`. `grep -rn
+  'loopShape\|loopStrides\|LoopShape\|layoutBlockBase' NumLean Tests Benchmarks NumLean.lean` finds
+  nothing. Docstrings updated: the module docstring and `layoutGatherImpl` of `Impl/TensorType.lean`,
+  `View.extractImpl`/`View.extract`, the `View.extract` paragraph of `Tests/Gather.lean`, and
+  `Interfaces/README.md` (BLAS-1 fast path: `layoutGatherImpl` is no longer a leftover; the native
+  `Complex64` descriptor arrays remain). Rows in `### Removed names`; the NumLeanOpenCL work tree
+  that uses the two functions is in § Downstream cleanup.
+
 ## Downstream cleanup
 
 Paths are relative to `~/scilean/SciLean` (SciLean) and `~/scilean/SciLeanAMR` (SciLeanAMR), as
@@ -1527,6 +1641,12 @@ own branches, each after the NumLean pin moves past G1.
   - `NUMLEAN_GAPS.md`: the row "12.2 fused BLAS-1 kernels" becomes "served by slice views; fused
     kernels stay in AMR". Row 16 (`xs[i]` elaboration timeout, SciLean N14) is not in G1 (owner,
     2026-10-23) and stays open.
+- **`Tensor.loopShape`/`Tensor.loopStrides` removed (review round 1, r3).** NumLeanOpenCL master does
+  not use them, but its work tree `opencl-backend-plan-phase-6` does
+  (`NumLeanOpenCL/Data/Ring/{Basic,Gemv,Gemm,Elementwise}.lean`,
+  `NumLeanOpenCL/Data/CLBuffer/Layout.lean`, `Tests/OpenCLTests/RingGemv.lean`), so it needs a local
+  copy of the two functions or a port to `Tensor.walk1`/`walk2` (`layoutCount`, `layoutContiguous`)
+  after the bump. SciLean, SciLeanAMR, SciLeanFEM, SciLeanFMM and SciLeanPPL do not use them.
 
 ### Removed names
 
@@ -1563,3 +1683,5 @@ own branches, each after the NumLean pin moves past G1.
 | `Tensor.residualUpdateRange`, `Tensor.ResidualUpdate` | (none: the fused residual update stays in SciLeanAMR, owner decision) | review 1 |
 | `Tensor.rangeIndices`, `mem_rangeIndices`, `getElem_axpyRange`, `getElem_xpayRange`, `getElem_scalRange`, `dotRange_eq_foldl`, `normSqRange_eq_foldl`, `weightedDotRange_eq_foldl`, `getElem_residualUpdateRange_r`, `residualUpdateRange_weightedNormSq`, `residualUpdateRange_normSq`, `norm2Range_def` | (none: specification lemmas of the removed kernels) | review 1 |
 | `ArrayType.axpyRangeLoop`, `xpayRangeLoop`, `scalRangeLoop`, `normSqLoop`, `weightedDotStrided`, `rangeStop`, `rangeCount`, `residualLoop`, the eight `…RangeImpl`s | (none: internal kernels of the removed range operations) | review 1 |
+| `NumLean.Tensor.loopShape`, `NumLean.Tensor.loopStrides` (module `NumLean.Data.Tensor.LoopShape`) | (none: `Tensor.walk1`/`walk2`, `Tensor.layoutCount`, `Tensor.layoutContiguous`) | review 1 |
+| `NumLean.ArrayType.layoutBlockBase` | (none: internal; `layoutGatherImpl` runs `Tensor.walk1` with the new internal `unsafe` kernel `ArrayType.gatherStrided`) | review 1 |
