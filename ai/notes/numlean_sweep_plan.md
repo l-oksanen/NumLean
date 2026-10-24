@@ -1,0 +1,211 @@
+# Cleanup C4: NumLean-wide sweep (2026-10-24)
+
+Owner decision of 2026-10-22 (Tomáš): NumLean's cleanup lane is C1 → G2a/G2b → C2 → G1 → C3 (all
+merged) → **C4 (this note)**, one PR each. C4 applies the findings of a NumLean-wide review against the
+owner's principles: remove dead code, merge duplicates, put laws and lemmas where they belong, make
+statements readable, and fix names. It adds no new features.
+
+This note is the brief for every step; read it fully before touching code. The inventory is
+`ai/notes/numlean_sweep_findings.md` (IDs `S…`, `T…`, `I…`, `V…`, `M…`, line numbers as of `fe103be`).
+Read the finding before working on it, and **verify it**: the reviewers did not build anything, and
+a finding that turns out wrong is recorded as such in this note, not forced through. Read also
+`NumLean/Interfaces/README.md`. Never `lake update`, never `lake clean`, never build Mathlib (it is
+cached). STensor v2 (`stensor_v2_plan.md`, `Data/STensor/`) and special functions step 3
+(`special_functions_step3_plan.md`, mostly new `Mathlib/PolyApprox/` files) may run in parallel and
+are out of scope here; if either merges while this plan runs, follow master and leave their new files
+alone.
+
+## Owner decisions (2026-10-24, fixed)
+
+These override the "Fix:" text and the questions in the findings file.
+
+1. **Dead code.** Delete `Mathlib/Calculus.lean` + `Mathlib/Calculus/TDeriv.lean`,
+   `Mathlib/FiberedAddTorsor/` (+ umbrella), `Mathlib/IsContinuousLinearMap.lean`,
+   `Meta/ForAll/RcoNat.lean`, `Misc/CuTe*` (with its visualizer and test), `Misc/VerifiedTensor.lean`,
+   the `hr[…]` notation (`HTuple/RangeNotation.lean` and `RangeParts`), `HTuple/RangeIteratorSpec.lean`
+   (and what only it uses, V3/V8). **Keep** `Mathlib/AdjointSpace/{Basic,Adjoint,Calculus,Submodule}`
+   and `Tactic/ApplyRuleSets/` (cleanups inside them are fine: M18, M27, M30). No downstream repo
+   uses any deleted module (checked 2026-10-24). Git history keeps the code; no archive copies.
+2. **Loops.** One `RcoNativeStep` (in `Interfaces/Fold`), with its laws proved once generically (core's
+   `Std.Rco` lemmas where they fit, M11/I17). `for_all_fast` stays as a thin fast path on top of it;
+   `for_all`/`for_all_fast` share one parameterised elaborator (M10). The runtime loop classes leave the
+   `Meta` namespace (M28); only the `do`-elaborator stays in `Meta/`. HTuple: `Fold` + `ForInProfile`
+   are canonical; `FoldProfile` and `Data/Vector/RangeIterator.lean` are deleted **unless** a benchmark
+   shows they win, in which case record the numbers and ask before keeping them.
+3. **`Lawful*` classes stay as they are.** `LawfulSetElem`, `LawfulFold`, `LawfulRcoNativeStep`, the
+   `HasFlatRepr.Lawful*` family and the `toReal 0 / 1 / neg` laws follow core Lean's `Lawful*`
+   convention and are **not** merged into the data classes or renamed. Rejected: I4, I9, T1, the
+   rename part of I10. Still in scope: Lawful classes that **repeat each other's fields** (I1, I2, I3),
+   empty classes (I7), and dropping I10's unused `[RingOps K] [LawfulModuleOps K X]` binders.
+4. **Per-type scalar code: logic generic, binding tables kept.** Deduplicate logic: S4 (one RealAction,
+   Complex64's native kernels via `implemented_by`), S5 (`exactFloor`… via one `ofUnpacked` helper),
+   S7 (`ofScientific`/`pow10`), S8 (`sub` lemmas from `add` via `sub = add ∘ neg` in the **model**;
+   no runtime change), S9, S14, T18, T19. The per-type instance blocks (`Float64/Float32/Complex64/
+   Complex32 Algebra.lean`, the `IEEEBinary` instance fields) stay as plain per-type binding tables:
+   no macro, no builder (S6 rejected; the "generic IEEEBinary instance builder" leftover rejected).
+   Inside a table, only drop what is derivable (S2 `machinePrec`, S11 `Axpy.ofSMulAdd`, S12 aliases).
+5. **`Float64` everywhere** in NumLean code (S25): `abbrev Float64 := Float` stays and every NumLean
+   signature, instance head and docstring says `Float64` (pairs with `Float32`, `Complex64`). The
+   folder stays `Float64/`.
+6. **Keep `Fin (nI * nX)`** for `flat`/`flatEquiv`/`toRn` (T6 rejected); the `* 1` casts may be hidden
+   behind named lemmas/layouts where that shortens statements, no re-indexing.
+7. **Keep `*ᵥ`** for all three tensor products (T31 rejected).
+
+Defaults set by the manager (the owner did not decide them; change one only with a recorded reason,
+or stop with a decision question if the default turns out wrong):
+
+- T12: `Tensor` matmul is primary; `View` versions are defined from it / proved equal once.
+- I5: delete `NormedRingOps`/`NormedFieldOps` (pure synonyms) and use `[RNorm K R] [RingOps K]`; add the
+  diamond tests of I6 either way.
+- I11: `NormedAlgebraOps` → `AlgebraOps`.
+- V-decision (a), `Prod/Order.lean` global lexicographic `LE/LT (α × β)`: remove the global instance,
+  use the explicit `LexOrder` wrapper as the HTuple orders do. If a user needs the lex order by
+  instance, stop and ask.
+- M-Q3: keep the `realAtan2`/`realCbrt`/`realRound`/`complexSqrt` names (no `Real.`/`Complex.` names
+  that may clash with Mathlib), but fix their lemma names (`realAtan2_of_pos`, `realCbrt_pow_three`,
+  M29) and prove `realAtan2 y x = Complex.arg ⟨x, y⟩` (M14).
+- S1/S-decision (c): `cellIndex` stays in `ROps` (LinearInterp uses it); one generic
+  `IEEEBinary.cellIndex`, per-type defs deleted; `cellIndex_eq_clamp_floor` moves to
+  `Interfaces/Rounding/ROps.lean` (M7).
+- M6/M26: `NumLean/Rounding/` (the example algorithms `linearInterp`, `logSumExp`, `softmax`) becomes
+  `NumLean/Algorithms/`, the operations move to the `Tensor` namespace (`x.softmax`).
+- I29 (Interfaces imports Data): out of scope except moving `RealModel`/`ComplexModel` if it is cheap;
+  record the remaining inversions.
+- Optional, only if time permits at the end of Phase 7: `IsNaN` Prop, M31 (`tbounds` lemmas).
+
+## Rules (fixed)
+
+1. **No transitional code.** Old names are deleted, not deprecated or aliased; every user in NumLean,
+   `Tests/` and `Benchmarks/` moves in the same step. Downstream repos are not edited; they get the
+   removed/renamed table (Phase 7).
+2. **No behaviour change at run time.** Codegen-relevant code (instances, `implemented_by`, kernels,
+   loops) keeps its compiled form; follow the fast-path rules (instances stay inline-able, no `Nat.mod`
+   folding, `USize` via `implemented_by` + `lcProof`). Every phase that touches run-time code runs the
+   listed benchmarks before and after; a regression above noise stops the step.
+3. **Float facts:** only order-independent facts (exactness, error bounds, NaN/finiteness), as in the
+   rounding plan, rule 1. Deduplicating the model (S8, S9) changes proofs, not definitions.
+4. **Readable statements:** `let`-named constants, Mathlib images (`‖x.toRn‖`, `toRealVec`,
+   `matrixEquiv`), `IsFinite`, `R^[n]` not `R^[Fin n]`, no `(R := R) (K := R)` in statements.
+5. **Naming:** standalone type names, operations in the type's namespace with dot notation, unbundled
+   function primary, bundled `…ₗ`/`…Hom`/`…Equiv`, no `foo`/`Foo` twins, no history words (`Old`,
+   `New`, `V2`, `Classical`, `Impl` as a layer word), Mathlib-style theorem names from the def names.
+6. **Lean style:** named binders before `:`, shared binders in `variable` sections, `match` in bodies,
+   `for` loops over hand-written recursion where measured equally fast, no defs that only name a
+   literal, no `abbrev` for API/callback types.
+7. **Layout:** generic `Nat`/`Int`/`List`/`USize`/`Real` facts go to `NumLean/Mathlib/…` under their
+   namespace (check Mathlib/core first and use theirs); `example`s and instance checks go to `Tests/`;
+   moves use `scripts/mv` (it rewrites only lines starting with `import`; fix `public import` lines by
+   hand).
+8. **0 new `sorry`, axioms, `native_decide`.** `#print axioms`/`#guard_axioms` guards stay green.
+9. Each phase records its decisions, rejected findings (with the reason) and moved/renamed names in
+   this note under "Phase n decisions".
+
+## Benchmarks (run before and after, per phase where listed)
+
+`Blas1FixedCostBenchmark`, `ShortRowBenchmark`, `ForAllBenchmark` (if it builds), `FloorBenchmark`,
+`FmaBenchmark`, `DoubleDoubleBenchmark`, `Complex64GemvBenchmark`, `BucketBenchmark`,
+`TensorOpsBenchmark`, `CopySliceBenchmark`, `BufferBenchmark`. `FloatArrayTensorBenchmark` and
+`ForAllBenchmark` did not compile before C4 (pre-existing); fix them only if a phase deletes or
+rewrites what they use, otherwise record that they still don't build.
+
+## Phase 1: Removal: dead code, scratch, stale text
+
+- Owner decision 1 deletions (M1 minus the kept files, M3 incl. `ForAllSimple`, V3, V15, V20 dead
+  parts, V21, the `hr[…]` part of V22, T23, M16, M8's unused aliases/wrappers).
+- Scratch and debris: I25, V20 commented-out blocks, T24, the editor backups (`*~`, `#*#` in
+  `NumLean/` and `Benchmarks/`; list the exact files first, delete only those), tracked
+  `ProbeRowMajor.lean` (V24).
+- `example`s and instance checks out of library files into `Tests/` (S16, I26 → one
+  `Tests/BridgeRoundTrip.lean`, V22, the `example`s in RealModel/SetElem).
+- Stale or wrong docstrings and history words: S15, I24, I27, T24, V24, M8 (`RewriteBy` namespace
+  `SciLean` → `NumLean`, the TBounds module doc, `import Mathlib.Tactic` → what it needs), the
+  `Tensor/Algebra/Rounding.lean:23` "`re a = a`" docstring, S10 (delete the three Bits files,
+  `toNat_one_append` → `IEEE/Pack.lean`), S19 (scalar folder layout), empty/vague files of I27.
+- Gate: full build, all tests, the deleted modules gone from `NumLean.lean`, grep shows no
+  reference to a deleted declaration.
+
+## Phase 2: Class hierarchy and law placement (algebraic ops)
+Workflow-step-build: changed
+
+- Field repetition between law classes: I1 (normed tiers extend each other), I2, I3
+  (`LawfulDivInvMonoidOps`), then V2, V11, V12 fall out; I22 (fields restated as theorems → `@[simp]`
+  on the fields).
+- Classes: I5 + I6 (diamond tests for `RNorm ℂ ℝ`, `NormedFieldOps ℝ ℝ`, `LE ℝ`, `NatPow ℝ`, `Pow ℝ ℤ`),
+  I7, I8 (dead multiplicative normed hierarchy, incl. the Prod instances), I11, I21 (one RCLike
+  builder), I10 binders only.
+- Laws threaded as hypotheses: V1, M17 (use `LawfulRNormInner`), T2 (`star_zero`, `re`/`toReal` as
+  additive homs, `map_sum`).
+- Scalars: S2, S3, S11, S12, S13 (check the `NatCast UInt8` diamond with Mathlib), M30.
+- Gate: full build, tests (incl. `Tests/VectorSpaceDiamonds.lean` extended), `#assert_no_instance`
+  bridge regression test green.
+
+## Phase 3: Loops and iteration
+Workflow-step-build: changed
+
+- Owner decision 2: M9, M11, M12, M10, M28, M4 (fast path kept), I16, I17 (`USize` gets its lawful
+  instance from the generic proof), V8, V9.
+- Fold-file duplicates and style: I15, I18, I19 (the Fold/List items), I20, I23, I30, I34, V19, the
+  Fold/Prod/HTuple-iterator parts of V30.
+- Benchmarks: `Blas1FixedCost`, `ShortRow`, `ForAll`, `TensorOps` before/after; `for_all_fast` and
+  `for_all` on the same loop must compile to the same code as before (check the C/IR of one loop each).
+- Gate: full build, tests (`Tests/ForAllNotation.lean`, `Tests/VectorRangeIterators.lean` or its
+  replacement), benchmark table in this note.
+
+## Phase 4: Scalars: generic logic, names, layout
+Workflow-step-build: changed
+
+- Owner decisions 4 and 5: S4 (+S30), S5, S7, S8, S9, S14, T18, T19; S25 (`Float64` everywhere).
+- S1 (+ M7's `cellIndex_eq_clamp_floor`), S17, S18 (+ the `Impl/` layer-word folders, also
+  `Data/ArrayType/Impl/`), S20, S21, S22, S23, S24 (Mathlib's `npowBinRec`/`zpowRec`, closes the
+  `log(n)` TODOs), S26 (`*_exact` → `toReal_*`, with the `LawfulRoundingROps` field names), S27, S28,
+  S29, S31.
+- Benchmarks: `Floor`, `Fma`, `DoubleDouble`, `Complex64Gemv`, `TensorOps` (the real action).
+- Gate: full build, tests, `fmaCodeCheck.py`/`doubleDoubleLoopCheck.py` still pass, `#guard_axioms`.
+
+## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
+Workflow-step-build: changed
+
+- Readability: T3 (certificates as structures), T27 (`Buffer.getNat!`-style name), T22, T33 (Bucket,
+  Lookup, Ragged; one step per file group), T4, T5, T8, T9, T28, T29.
+- Duplicates: T10 (`writeBlock` → `copyRange`), T11, T12 (defaults: Tensor primary), T13, T14, T15
+  (one norm/inner formula per fact; merge `AdjointSpace.lean`/`LawfulRNorm.lean` into `Lawful.lean`),
+  T16 + T17 (one `Nat` block-arithmetic file and one `USize` file in `NumLean/Mathlib/`, cross-slice:
+  `blockComponent_lt`, `ArrayType.div_lt_of_lt_mul'`, the `toNat_add_one_of_lt` copies), T20, T21.
+- Layout, names, style: T7 together with M23 (`foldl_max_spec`: `let m`, one place), T25, T26, T30,
+  T32, T34, T35; the known leftover `sum_fromFin`/`card_index` → public `IndexType` lemmas used by
+  `MatrixRounding.lean` and `Equiv.lean`. T6-lite only per decision 6.
+- Benchmarks: `Bucket`, `TensorOps`, `CopySlice`, `Buffer`, `Complex64Gemv`.
+- Gate: full build, tests, benchmarks.
+
+## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
+Workflow-step-build: changed
+
+- Statements: I13 + V5 (one sum form over the index type, `∑ i : FinHTuple shape, xs[xmap i]`; the
+  `Fin numel` twins go private or away, also in the 18 rounding law fields), V6 (no `by …` bound
+  proofs inside statements), I12, I14, V7.
+- Duplicates and vocabulary: V10 (pointwise algebra by transfer along `get`; codegen unchanged), V13,
+  V14, V16, V17, V18, V4, V25 (`inner_eq_sum`), V26, I31, I32, I19 (remaining Mathlib/core
+  duplicates).
+- Layout and naming: I28, V23, I33, V27, V28 (`HTuple.inner` → a conventional name), V29, the rest of
+  V30, I35 (low priority).
+- Gate: full build, tests, `TensorOps`/`ShortRow` benchmarks (V10, V13 touch ops).
+
+## Phase 7: Mathlib layer, algorithms, leftovers, docs
+Workflow-step-build: changed
+
+- M5 (both inner-product instances side by side in NumLean-owned files; no layer inversion), M6 + M26
+  (`NumLean/Algorithms/`, `Tensor` namespace), M7, M13 (`sumLeaves` → `eval`), M14, M15, M18, M19,
+  M27, M29.
+- LogSumExp/LinearInterp statements: M21, M22, M24 (`Real.logSumExp`, `Real.softmax` reference
+  functions), M25.
+- Known leftovers: raw `loopUnderflow` spellings (`Tensor/Algebra/Rounding.lean:55`,
+  `RCOpsLoop.lean:124-133`, `dotLoop`), `LinearInterp.lean:139` (`le_gamma`), let-named `S`/`T` in
+  `Kernels.lean:95` and `Loop.lean:131`, `Nat.log2_bounds` (use `Nat.log2_eq_iff`), `sg` →
+  `SignType.sign`.
+- Docs: `NumLean/Interfaces/README.md` and module docstrings reflect the new layout; this note gets
+  the **removed/renamed-names table** (old → new, per phase) and a **downstream section**: for each of
+  SciLeanFMM, SciLeanFEM, SciLean, SciLeanAMR, SciLeanPPL, LeanSpecialFunctions, NumLeanOpenCL the
+  occurrences of removed/renamed names (grep), with the replacement. Do not edit those repos.
+- Gate: full build, all tests, all benchmarks of the list (final table: before C4 vs after), 0 new
+  `sorry`/axioms, every finding ID accounted for in this note (done / rejected with reason / moved to a
+  named follow-up).
