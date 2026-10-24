@@ -124,6 +124,15 @@ rewrites what they use, otherwise record that they still don't build.
 - Gate: full build, all tests, the deleted modules gone from `NumLean.lean`, grep shows no
   reference to a deleted declaration.
 
+## Phase 1 decisions
+
+Removed:
+
+- `NumLean/Mathlib/Calculus.lean`, `NumLean/Mathlib/Calculus/TDeriv.lean` (dead SciLean port: `HasTDerivAt`, `tderiv`).
+- `NumLean/Mathlib/FiberedAddTorsor.lean` and `FiberedAddTorsor/{Basic,Discrete,MProd,Prod,Topology}.lean` (the `FiberedAddTorsor` classes and instances).
+- `NumLean/Mathlib/IsContinuousLinearMap.lean` (`IsContinuousLinearMap` with its `fun x =>L[R]` notation).
+- Kept (decision 1): `Mathlib/AdjointSpace/{Basic,Adjoint,Calculus,Submodule}`.
+
 ## Phase 2: Class hierarchy and law placement (algebraic ops)
 Workflow-step-build: changed
 
