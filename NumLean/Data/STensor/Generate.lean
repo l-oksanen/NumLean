@@ -29,7 +29,11 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
 * `@[inline] get` and `@[inline] ofFn`, dispatched with the same match, returning the reader (resp.
   the builder). Structure branches read one field (`T….get x ⟨i * n + j, _⟩`) and build with
   `T….ofFn`; fallback branches read through `Packed.read` at `rowMajorIndex` and build with
-  `Packed.ofFn` at `rowMajorUnflatten`.
+  `Packed.ofFn` at `rowMajorUnflatten`;
+* the dispatched laws `get_ofFn` and `ofFn_get`, by a match with the same alternatives: covered
+  branches by `T….get_ofFn` (resp. structure eta, `rfl`), fallback branches by
+  `Packed.read_rowMajorIndex_ofFn` (resp. `Packed.ofFn_read_rowMajorIndex`);
+* the instance `ns.instSTensorOps : STensorOps R @ns.Rep` with `get`, `ofFn` and the two laws.
 
 All generated references to the scalar, the storage, the library and the generated declarations
 are fully qualified, so no namespace or `open` of the call site captures them. Every application of
@@ -299,9 +303,61 @@ meta def genOfFn (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
         (NumLean.FinHTuple $sId → $scalar) → $(mkCIdent (ns ++ `Rep)) $sId :=
       match $rId:term, $sId:term with $ms:matchAlt*))
 
+/-- The dispatched laws `get_ofFn` and `ofFn_get`, by a match with the alternatives of `Rep`:
+covered branches by the per-shape lemma (resp. structure eta), fallback branches by the row-major
+laws of `Packed`. -/
+meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+  let get := mkCIdent (ns ++ `get)
+  let ofFn := mkCIdent (ns ++ `ofFn)
+  let ms ← as.mapM fun a => do
+    match a.covered with
+    | some [n] =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f i => match i with
+          | ⟨NumLean.HTuple.leaf i, h⟩ =>
+            $(mkCIdent (ns ++ structName [n] ++ `get_ofFn)) f ⟨i, h⟩)
+    | some [m, n] =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f i => match i with
+          | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
+            $(mkCIdent (ns ++ structName [m, n] ++ `get_ofFn)) f ⟨i, h.1⟩ ⟨j, h.2⟩)
+    | _ =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f i =>
+          NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) f i)
+  let doc := mkDoc "Reading the small tensor built from `f` gives `f`."
+  elabCommand (← `($doc:docComment
+    theorem $(declIdent ns `get_ofFn) {$rId : NumLean.Tensor.Rank}
+        {$sId : NumLean.Tensor.Shape $rId} :
+        ∀ (f : NumLean.FinHTuple $sId → $scalar) (i : NumLean.FinHTuple $sId),
+          $get ($ofFn f) i = f i :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
+  let ms ← as.mapM fun a => do
+    match a.covered with
+    | some _ => `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun _ => rfl)
+    | none =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x =>
+          NumLean.STensor.Packed.ofFn_read_rowMajorIndex $(a.pat) x)
+  let doc := mkDoc "Building the small tensor from its components gives it back."
+  elabCommand (← `($doc:docComment
+    theorem $(declIdent ns `ofFn_get) {$rId : NumLean.Tensor.Rank}
+        {$sId : NumLean.Tensor.Shape $rId} :
+        ∀ x : $(mkCIdent (ns ++ `Rep)) $sId, $ofFn ($get x) = x :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
+
+/-- The instance `STensorOps R @ns.Rep`: `get`, `ofFn` and their two laws. -/
+meta def genInstance (ns : Name) (scalar : Ident) (scalarName : Name) : CommandElabM Unit := do
+  let doc := mkDoc s!"The small tensors of `{scalarName}`: the generated structures at the covered \
+    shapes, `STensor.Packed` elsewhere."
+  elabCommand (← `($doc:docComment
+    instance $(declIdent ns `instSTensorOps):ident :
+        NumLean.STensorOps $scalar @$(mkCIdent (ns ++ `Rep)) where
+      get := $(mkCIdent (ns ++ `get))
+      ofFn := $(mkCIdent (ns ++ `ofFn))
+      get_ofFn := $(mkCIdent (ns ++ `get_ofFn))
+      ofFn_get := $(mkCIdent (ns ++ `ofFn_get))))
+
 /-- `generate_stensor_family ns (scalar := R) (storage := Ks)`: the per-shape structures of the
 covered set with their `get`, `ofFn` and `get_ofFn`, the family `ns.Rep` with fallback
-`STensor.Packed (Ks R) s.numel`, and the dispatched `ns.get`, `ns.ofFn`. `ns` is absolute. -/
+`STensor.Packed (Ks R) s.numel`, the dispatched `ns.get`, `ns.ofFn`, their laws `ns.get_ofFn` and
+`ns.ofFn_get`, and the instance `ns.instSTensorOps`. `ns` is absolute. -/
 syntax (name := generateSTensorFamily) "generate_stensor_family " ident
   " (" &"scalar" " := " ident ")" " (" &"storage" " := " ident ")" : command
 
@@ -319,6 +375,8 @@ syntax (name := generateSTensorFamily) "generate_stensor_family " ident
     genRep ns scalarId storageId as
     genGet ns scalarId as
     genOfFn ns scalarId as
+    genLaws ns scalarId as
+    genInstance ns scalarId scalarName
   | _ => throwUnsupportedSyntax
 
 end Generate

@@ -10,10 +10,11 @@ public meta import NumLean.Data.Buffer
 @[expose] public section
 
 /-!
-Checks of the generated `Float` family (`NumLean/Data/STensor/Float64.lean`, generator
-`NumLean/Data/STensor/Generate.lean`): `Rep` reduces to the structure at every covered shape and
-to the packed fallback elsewhere, the dispatched `get`/`ofFn` compute the right values, and at
-literal indices they fold to one field read and one constructor.
+Checks of the generated `Float` and `Float32` families (`NumLean/Data/STensor/Float64.lean`,
+`NumLean/Data/STensor/Float32.lean`, generator `NumLean/Data/STensor/Generate.lean`): `Rep` reduces
+to the structure at every covered shape and to the packed fallback elsewhere, the instances are
+found, the dispatched `get`/`ofFn` compute the right values and obey their laws, and at literal
+indices they fold to one field read and one constructor.
 -/
 
 namespace NumLean.Tests.STensorFamily
@@ -69,6 +70,71 @@ def sample17 : Rep h(17) := Float64.ofFn fun i => (i.val.rowMajorIndex h(17)).to
 #guard (List.finRange 5).all fun i => (List.finRange 5).all fun j =>
   Float64.get sample5x5 (ix2 i j) == (i.val * 5 + j.val).toFloat
 
+/-! ### The instances -/
+
+#synth STensorOps Float _
+#synth STensorOps Float32 _
+
+example : STensor Float h(3,3) = Float64.T3x3 := rfl
+example : STensor Float32 h(3,3) = Float32.T3x3 := rfl
+example : STensor Float h(5,5) = Packed (Buffer Float) h(5,5).numel := rfl
+
+example : True := by
+  fail_if_success
+    have : STensor Float h(3,3) = Float64.T3x3 := by with_reducible rfl
+  trivial
+
+/-! ### Run-time round trips
+
+`(STensor.ofFn f : STensor R s).get i = f i` at every index, through the instance, for both scalars:
+at every covered shape (generated, count-checked) and at the fallback shapes `h(5,5)` and `h(17)`. -/
+
+/-- The check at a shape of rank 1 or 2: all indices, the component function the row-major offset. -/
+meta def roundTrip (R toR : Term) (s : List Nat) : CommandElabM Command := do
+  let shape ← Generate.shapeTerm s
+  match s with
+  | [n] => `(#guard
+      let f : FinHTuple $shape → $R := fun i => $toR (i.val.rowMajorIndex $shape)
+      let x : STensor $R $shape := STensor.ofFn f
+      (List.finRange $(Generate.natLit n)).all fun i => x.get (ix1 i) == f (ix1 i))
+  | [m, n] => `(#guard
+      let f : FinHTuple $shape → $R := fun i => $toR (i.val.rowMajorIndex $shape)
+      let x : STensor $R $shape := STensor.ofFn f
+      (List.finRange $(Generate.natLit m)).all fun i =>
+        (List.finRange $(Generate.natLit n)).all fun j => x.get (ix2 i j) == f (ix2 i j))
+  | _ => throwError "rank ≤ 2 only"
+
+/-- `#guard`s the round trip at every covered shape and at `h(5,5)` and `h(17)`, for `Float` and
+`Float32`; throws unless there are `2 * (32 + 2)` of them. -/
+elab "round_trip_checks" : command => do
+  let mut count : Nat := 0
+  for s in Generate.coveredShapes ++ [[17], [5, 5]] do
+    elabCommand (← roundTrip (← `(Float)) (← `(Nat.toFloat)) s)
+    elabCommand (← roundTrip (← `(Float32)) (← `(Nat.toFloat32)) s)
+    count := count + 2
+  unless count == 68 do throwError "round trips: {count} checks"
+
+round_trip_checks
+
+/-! ### The laws, by `simp` -/
+
+example (f : FinHTuple h(3,3) → Float) (i : FinHTuple h(3,3)) :
+    (STensor.ofFn f : STensor Float h(3,3)).get i = f i := by simp
+example (x : STensor Float h(3,3)) : STensor.ofFn x.get = x := by simp
+example (f : FinHTuple h(5,5) → Float) (i : FinHTuple h(5,5)) :
+    (STensor.ofFn f : STensor Float h(5,5)).get i = f i := by simp
+example (x : STensor Float h(17)) : STensor.ofFn x.get = x := by simp
+example (f : FinHTuple h(2) → Float32) (i : FinHTuple h(2)) :
+    (STensor.ofFn f : STensor Float32 h(2)).get i = f i := by simp
+example (x : STensor Float32 h(4,4)) : STensor.ofFn x.get = x := by simp
+example (x y : STensor Float h(3,3)) (h : ∀ i, x.get i = y.get i) : x = y := by ext i; exact h i
+
+/-- The generated laws themselves, at a symbolic shape. -/
+example {r : Rank} {s : Shape r} (f : FinHTuple s → Float) (i : FinHTuple s) :
+    Float64.get (Float64.ofFn f) i = f i := Float64.get_ofFn f i
+example {r : Rank} {s : Shape r} (x : Float32.Rep s) : Float32.ofFn (Float32.get x) = x :=
+  Float32.ofFn_get x
+
 /-! ### Compiled code -/
 
 @[noinline] def readV2 (x : Rep h(2)) : Float := Float64.get x (ix1 ⟨1, by decide⟩)
@@ -102,5 +168,27 @@ run_meta do
     let ir ← irOfFamily d (boxed := false)
     unless (ir.splitOn "ctor_").length == 2 do throwError "{d}: not one `ctor_`:\n{ir}"
     assertIRLacks d ["_lam_"] (family := true) (boxed := false)
+
+/-! ### Compiled code: `Float32`
+
+The same at `h(3,3)`, whose components are `4` bytes wide: `a12` is at offset `5 * 4`. -/
+
+abbrev Rep32 := @Float32.Rep
+
+@[noinline] def readM33f32 (x : Rep32 h(3,3)) : Float32 :=
+  Float32.get x (ix2 ⟨1, by decide⟩ ⟨2, by decide⟩)
+
+@[noinline] def scaleM33f32 (a : Float32) (x : Rep32 h(3,3)) : Rep32 h(3,3) :=
+  Float32.ofFn fun i => a * Float32.get x i
+
+run_meta do
+  let noWork := ["case", "_closed", "Nat.", "HTuple.", "box", "app ", "pap "]
+  assertIRHas ``readM33f32 ["sproj[0, 20] x_1"]
+  let ir ← irOf ``readM33f32
+  unless (ir.splitOn "sproj").length == 2 do throwError "readM33f32: not one `sproj`:\n{ir}"
+  assertIRLacks ``readM33f32 noWork (family := true) (boxed := false)
+  let ir ← irOfFamily ``scaleM33f32 (boxed := false)
+  unless (ir.splitOn "ctor_").length == 2 do throwError "scaleM33f32: not one `ctor_`:\n{ir}"
+  assertIRLacks ``scaleM33f32 ["_lam_"] (family := true) (boxed := false)
 
 end NumLean.Tests.STensorFamily

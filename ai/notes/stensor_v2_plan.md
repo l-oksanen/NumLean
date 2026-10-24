@@ -87,6 +87,32 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; exit test and
 IR checks pass; elaboration time of the generated families recorded.
 
+## Phase 1 results
+
+Elaboration time of the generated families (2026-10-24, `taskset -c 11`, load average 5–12 from other
+builds on the machine). Per part, in CPU seconds with `Elab.async false` (each part includes its proofs,
+kernel check and code generation); `Float` and `Float32` agree within noise, two runs each:
+
+| part                                                  | seconds   |
+|-------------------------------------------------------|-----------|
+| structures with `get` and `ofFn` (32 shapes)          | 2.8–3.6   |
+| per-shape lemmas `T….get_ofFn` (32 shapes)            | 1.9–2.4   |
+| `Rep`                                                 | 0.2–0.3   |
+| dispatched `get`                                      | 2.7–3.0   |
+| dispatched `ofFn`                                     | 1.1       |
+| dispatched laws `get_ofFn`, `ofFn_get`                | 9.6–11.4  |
+| instance                                              | < 0.1     |
+| **family total**                                      | 18.5–21.7 |
+
+Module totals per family: `lake env lean --profile` of `Float64.lean` pinned, 24.5 s wall (2.1 s imports,
+5.4–6.4 s interpretation of the generator, the two dispatched laws in parallel 10.5–12 s); `lake build` of
+`Float64` and `Float32` together unpinned: 19 s wall each, in parallel (60 s CPU for both); pinned to one
+core: 54 s for the two. **PR #11: 16–19 s per family**, with more content (fold loops, `unrolledSum`, flat
+representation), so this is on par; nothing is saved by the fresh design here. Half of the time is the two
+dispatched laws: each match costs about 0.3 s per alternative, because the `rfl` or lemma step unfolds the
+dispatched `get` and `ofFn` (matches over all 33 alternatives). If the time matters, the laws are the place
+to cut (e.g. stating them per shape only and dispatching in one `match` on a smaller family of alternatives).
+
 ## Phase 2: Operations written once, laws, ℝ specs
 
 - Items 3 and 4. ℝ specs against Mathlib at the `ℝ` instance: `dot` against `⬝ᵥ`, `matVecMul` against
