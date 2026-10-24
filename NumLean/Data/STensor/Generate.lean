@@ -1,0 +1,328 @@
+module
+
+public import NumLean.Data.STensor.Basic
+public import NumLean.Data.STensor.Packed
+public meta import Lean.Elab.Command
+
+/-!
+# Generator of the per-shape representations of `STensor`
+
+The covered set `coveredShapes` (rank 1 with `1 ≤ n ≤ 16`, rank 2 with `1 ≤ m, n ≤ 4`: 32 shapes)
+is the decided set of shapes that get a structure with one scalar field per component; every other
+shape is the packed fallback `STensor.Packed`. It is widened only here.
+
+`generate_stensor_family ns (scalar := R) (storage := Ks)` generates, for the scalar `R` and the
+fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolute namespace `ns`:
+
+* per covered shape a structure (`T6` for `h(6)` with fields `x0 … x5`, `T2x3` for `h(2, 3)` with
+  fields `a00 … a12`, row-major); its component read `@[inline] T….get : Fin numel → R` on literal
+  `Fin` patterns, with the explicit unreachable alternative `⟨_ + numel, h⟩ => absurd h (by omega)`
+  (16 literal patterns alone fail the exhaustiveness check); its constructor `@[inline] T….ofFn`
+  from a function of the multi-index, the structure constructor applied to
+  `inline (f (FinHTuple.ix2 ⟨i, by decide⟩ ⟨j, by decide⟩))` per field; and the law `T….get_ofFn`
+  (the flat read of `T….ofFn f` at `i * n + j` is `f (ix2 i j)`, by a match on the literal
+  indices);
+* `@[reducible] Rep : {r : Rank} → Shape r → Type`, a match on `r, s` with tuple patterns only
+  (`_` for the profile, no catch-all, so it reduces under reducible transparency, also at symbolic
+  fallback shapes): the structures at the covered shapes, `STensor.Packed (Ks R) s.numel`
+  elsewhere;
+* `@[inline] get` and `@[inline] ofFn`, dispatched with the same match, returning the reader (resp.
+  the builder). Structure branches read one field (`T….get x ⟨i * n + j, _⟩`) and build with
+  `T….ofFn`; fallback branches read through `Packed.read` at `rowMajorIndex` and build with
+  `Packed.ofFn` at `rowMajorUnflatten`.
+
+All generated references to the scalar, the storage, the library and the generated declarations
+are fully qualified, so no namespace or `open` of the call site captures them. Every application of
+a component function is `inline (f …)`: without it the function, used several times, is
+lambda-lifted and its index dispatch runs at run time. At one-component shapes `f` is applied once,
+and the compiler rejects the marker on a trivial structure (one field, represented by the field),
+so there it is left out.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace STensor
+
+/-- The row-major offset of `(i, j)` in an `m × n` matrix is in range. -/
+theorem mul_add_lt {i j m n : Nat} (hi : i < m) (hj : j < n) : i * n + j < m * n :=
+  Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj _)
+    (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi)
+
+namespace Generate
+
+open Lean Elab Command
+
+/-- The covered set, decided 2026-10-23: `[n]` for `1 ≤ n ≤ 16` and `[m, n]` for `1 ≤ m, n ≤ 4`
+(32 shapes). Each gets a structure with one scalar field per component; every other shape is the
+packed fallback. This is the one list to widen. Shapes are lists of extents of rank 1 or 2,
+entries ≥ 1. -/
+meta def coveredShapes : List (List Nat) :=
+  (List.range 16).map (fun n => [n + 1]) ++
+    (List.range 4).flatMap fun m => (List.range 4).map fun n => [m + 1, n + 1]
+
+/-- The structure of a covered shape, relative to the family's namespace: `T6` for `[6]`, `T2x3`
+for `[2, 3]`. -/
+meta def structName : List Nat → Name
+  | [n] => .mkSimple s!"T{n}"
+  | [m, n] => .mkSimple s!"T{m}x{n}"
+  | _ => .anonymous
+
+/-- The fields of a covered shape, row-major: `x0 …` at rank 1, `a00 …` at rank 2. -/
+meta def fieldNames : List Nat → List Name
+  | [n] => (List.range n).map fun i => .mkSimple s!"x{i}"
+  | [m, n] => (List.range m).flatMap fun i => (List.range n).map fun j => .mkSimple s!"a{i}{j}"
+  | _ => []
+
+/-- The number of components of a shape. -/
+meta def numelOf (s : List Nat) : Nat := s.foldl (· * ·) 1
+
+/-- The shape as `h(…)` notation, for docstrings. -/
+meta def shapeString (s : List Nat) : String :=
+  "h(" ++ ", ".intercalate (s.map toString) ++ ")"
+
+/-- A numeric literal as a term. -/
+meta def natLit (n : Nat) : Term := Syntax.mkNumLit (toString n)
+
+/-- A docstring as syntax. -/
+meta def mkDoc (text : String) : TSyntax ``Lean.Parser.Command.docComment :=
+  ⟨mkNode ``Lean.Parser.Command.docComment #[mkAtom "/--", mkAtom (text ++ " -/")]⟩
+
+/-- The declaration name `ns.n`, absolute. -/
+meta def declIdent (ns n : Name) : Ident := mkIdent (`_root_ ++ ns ++ n)
+
+/-- The binders `r`, `s` of the generated dispatched declarations, without macro scopes, so that
+the shape can be given as a named argument (`ofFn (s := h(3, 3)) f`). -/
+meta def rId : Ident := mkIdent `r
+meta def sId : Ident := mkIdent `s
+
+/-- One alternative of the shape match: its pattern on the tuple and the covered shape if it is
+one. -/
+structure Alt where
+  pat : Term
+  covered : Option (List Nat)
+
+meta def leafT (n : Term) : CommandElabM Term := `(NumLean.HTuple.leaf $n)
+meta def prodT (a b : Term) : CommandElabM Term := `(NumLean.HTuple.prod $a $b)
+meta def unitT : CommandElabM Term := `(NumLean.HTuple.unit)
+
+/-- Complete, non-overlapping patterns on the shape tuple for the covered shapes, with no
+catch-all (a catch-all, or a pattern on the profile, does not reduce under reducible transparency;
+fact 3(a) of PR #11): literal sizes up to the largest covered one, then an `n + k` pattern; the
+rank-2 split is on the rows, then on the columns of the covered rows; the other profiles get one
+constructor pattern each. -/
+meta def alts (shapes : List (List Nat)) : CommandElabM (Array Alt) := do
+  let r1 := shapes.filterMap fun | [n] => some n | _ => none
+  let r2 := shapes.filterMap fun | [m, n] => some (m, n) | _ => none
+  let n ← `(n)
+  let m ← `(m)
+  let a ← `(a)
+  let b ← `(b)
+  let t ← `(t)
+  let mut out : Array Alt := #[]
+  out := out.push ⟨← unitT, none⟩
+  -- rank 1
+  let k1 := r1.foldl max 0 + 1
+  for i in List.range k1 do
+    out := out.push ⟨← leafT (natLit i), if r1.contains i then some [i] else none⟩
+  out := out.push ⟨← leafT (← `($n + $(natLit k1))), none⟩
+  -- the other profiles
+  out := out.push ⟨← prodT (← unitT) t, none⟩
+  out := out.push ⟨← prodT (← prodT a b) t, none⟩
+  out := out.push ⟨← prodT (← leafT m) (← unitT), none⟩
+  out := out.push ⟨← prodT (← leafT m) (← prodT a b), none⟩
+  -- rank 2
+  let k2 := r2.foldl (fun acc (i, _) => max acc i) 0 + 1
+  for i in List.range k2 do
+    let cols := r2.filterMap fun (i', j) => if i' == i then some j else none
+    if cols.isEmpty then
+      out := out.push ⟨← prodT (← leafT (natLit i)) (← leafT n), none⟩
+    else
+      let kc := cols.foldl max 0 + 1
+      for j in List.range kc do
+        out := out.push ⟨← prodT (← leafT (natLit i)) (← leafT (natLit j)),
+          if cols.contains j then some [i, j] else none⟩
+      out := out.push ⟨← prodT (← leafT (natLit i)) (← leafT (← `($n + $(natLit kc)))), none⟩
+  out := out.push ⟨← prodT (← leafT (← `($m + $(natLit k2)))) (← leafT n), none⟩
+  return out
+
+/-- The multi-index of row-major offset `k` of a covered shape, built with `ix1`/`ix2` from
+`⟨i, by decide⟩` literals. -/
+meta def literalIndex (s : List Nat) (k : Nat) : CommandElabM Term :=
+  match s with
+  | [_, n] => `(NumLean.FinHTuple.ix2 ⟨$(natLit (k / n)), by decide⟩ ⟨$(natLit (k % n)), by decide⟩)
+  | _ => `(NumLean.FinHTuple.ix1 ⟨$(natLit k), by decide⟩)
+
+/-- The term of a covered shape: `HTuple.leaf 5`, `HTuple.prod (HTuple.leaf 3) (HTuple.leaf 3)`. -/
+meta def shapeTerm (s : List Nat) : CommandElabM Term :=
+  match s with
+  | [m, n] => do prodT (← leafT (natLit m)) (← leafT (natLit n))
+  | _ => leafT (natLit (numelOf s))
+
+/-- The structure of a covered shape, its component read `get` on literal `Fin` patterns and its
+constructor `ofFn` from a function of the multi-index. -/
+meta def genStructure (ns : Name) (scalar : Ident) (scalarName : Name) (s : List Nat) :
+    CommandElabM Unit := do
+  let tName := ns ++ structName s
+  let fields := (fieldNames s).toArray
+  let k := numelOf s
+  let doc := mkDoc s!"The `{scalarName}` small tensor of shape `{shapeString s}`: one field per \
+    component, row-major."
+  elabCommand (← `($doc:docComment
+    structure $(declIdent ns (structName s)) where
+      ($(fields.map mkIdent)* : $scalar)))
+  let xId := mkIdent `x
+  let getAlts ← fields.mapIdxM fun i f =>
+    `(Lean.Parser.Term.matchAltExpr| | ⟨$(natLit i), _⟩ => $(mkCIdent (tName ++ f)) $xId)
+  -- explicit unreachable alternative: with 16 literal patterns alone the exhaustiveness check fails
+  let getAlts := getAlts.push
+    (← `(Lean.Parser.Term.matchAltExpr| | ⟨_ + $(natLit k), h⟩ => absurd h (by omega)))
+  let doc := mkDoc s!"The component at row-major offset `k` of a `{shapeString s}` tensor."
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent ns (structName s ++ `get)) ($xId : $(mkCIdent tName)) :
+        Fin $(natLit k) → $scalar
+      $getAlts:matchAlt*))
+  -- a one-field structure is trivial (represented by its field) and the compiler rejects an
+  -- `inline` marker there; the component function is applied once, so it needs none
+  let args ← (List.range k).toArray.mapM fun i => do
+    let ix ← literalIndex s i
+    if k == 1 then `(f $ix) else `(inline (f $ix))
+  let doc := mkDoc s!"The `{shapeString s}` tensor with components `f i`, the component function \
+    inlined at every literal multi-index."
+  let shape ← shapeTerm s
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent ns (structName s ++ `ofFn))
+        (f : NumLean.FinHTuple $shape → $scalar) : $(mkCIdent tName) :=
+      $(mkCIdent (tName ++ `mk)) $args*))
+
+/-- Per covered shape, `T….get_ofFn`: the flat read of the generated constructor `T….ofFn f` at
+offset `i * n + j` is `f` at that index. Proved by a match on the literal indices, `rfl` per case
+and `omega` for the out-of-range alternatives. -/
+meta def genShapeLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElabM Unit := do
+  let tName := ns ++ structName s
+  let shape ← shapeTerm s
+  let tOfFn := mkCIdent (tName ++ `ofFn)
+  let tGet := mkCIdent (tName ++ `get)
+  let lemmaId := declIdent ns (structName s ++ `get_ofFn)
+  match s with
+  | [m, n] =>
+    let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
+    for i in List.range m do
+      for j in List.range n do
+        ms := ms.push (← `(Lean.Parser.Term.matchAltExpr|
+          | ⟨$(natLit i), _⟩, ⟨$(natLit j), _⟩ => rfl))
+    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr|
+      | ⟨_ + $(natLit m), h⟩, _ => absurd h (by omega)))
+    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr|
+      | _, ⟨_ + $(natLit n), h⟩ => absurd h (by omega)))
+    let doc := mkDoc s!"The flat read of `ofFn f` (shape `{shapeString s}`) at offset \
+      `i * {n} + j` is `f (ix2 i j)`."
+    elabCommand (← `($doc:docComment
+      theorem $lemmaId (f : NumLean.FinHTuple $shape → $scalar) :
+          ∀ (i : Fin $(natLit m)) (j : Fin $(natLit n)),
+            $tGet ($tOfFn f) ⟨i.val * $(natLit n) + j.val, NumLean.STensor.mul_add_lt i.2 j.2⟩ =
+              f (NumLean.FinHTuple.ix2 i j)
+        $ms:matchAlt*))
+  | _ =>
+    let k := numelOf s
+    let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
+    for i in List.range k do
+      ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | ⟨$(natLit i), _⟩ => rfl))
+    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr|
+      | ⟨_ + $(natLit k), h⟩ => absurd h (by omega)))
+    let doc := mkDoc s!"The flat read of `ofFn f` (shape `{shapeString s}`) at offset `i` is \
+      `f (ix1 i)`."
+    elabCommand (← `($doc:docComment
+      theorem $lemmaId (f : NumLean.FinHTuple $shape → $scalar) :
+          ∀ i : Fin $(natLit k), $tGet ($tOfFn f) i = f (NumLean.FinHTuple.ix1 i)
+        $ms:matchAlt*))
+
+/-- The representation family: the structures at the covered shapes, the packed fallback
+elsewhere. -/
+meta def genRep (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandElabM Unit := do
+  let ms ← as.mapM fun a => do
+    let rhs ← match a.covered with
+      | some s => pure (mkCIdent (ns ++ structName s) : Term)
+      | none => `(NumLean.STensor.Packed ($storage $scalar) (NumLean.HTuple.numel $(a.pat)))
+    `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => $rhs)
+  let doc := mkDoc s!"The representation of the small tensors of shape `s`: a structure with one \
+    field per component at the covered shapes, `STensor.Packed` of `numel s` scalars elsewhere."
+  elabCommand (← `($doc:docComment
+    @[reducible] def $(declIdent ns `Rep) {$rId : NumLean.Tensor.Rank}
+        ($sId : NumLean.Tensor.Shape $rId) : Type :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
+
+/-- The component read, dispatched with the patterns of `Rep`; the match is on `r, s` and returns
+the reader, the index is destructured inside the branch. -/
+meta def genGet (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+  let ms ← as.mapM fun a => do
+    match a.covered with
+    | some [n] =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i => match i with
+          | ⟨NumLean.HTuple.leaf i, h⟩ => $(mkCIdent (ns ++ structName [n] ++ `get)) x ⟨i, h⟩)
+    | some [m, n] =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i => match i with
+          | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
+            $(mkCIdent (ns ++ structName [m, n] ++ `get)) x
+              ⟨i * $(natLit n) + j, NumLean.STensor.mul_add_lt h.1 h.2⟩)
+    | _ =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i =>
+          NumLean.STensor.Packed.read x
+            ⟨i.val.rowMajorIndex $(a.pat), NumLean.HTuple.rowMajorIndex_lt_numel i.isLt⟩)
+  let doc := mkDoc "The component at a multi-index: one field read at the covered shapes, one \
+    load at the row-major offset elsewhere."
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent ns `get) {$rId : NumLean.Tensor.Rank}
+        {$sId : NumLean.Tensor.Shape $rId} :
+        $(mkCIdent (ns ++ `Rep)) $sId → NumLean.FinHTuple $sId → $scalar :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
+
+/-- The construction from a function of the multi-index, dispatched like `get`. -/
+meta def genOfFn (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+  let ms ← as.mapM fun a => do
+    match a.covered with
+    | some s =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f =>
+          $(mkCIdent (ns ++ structName s ++ `ofFn)) f)
+    | none =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f =>
+          NumLean.STensor.Packed.ofFn fun k =>
+            f ⟨NumLean.HTuple.rowMajorUnflatten $(a.pat) k,
+              NumLean.HTuple.rowMajorUnflatten_lt $(a.pat) k.2⟩)
+  let doc := mkDoc "The small tensor with components `f i`: the structure's `ofFn` (the constructor \
+    applied to every component) at the covered shapes, a packed buffer built in row-major order \
+    elsewhere."
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent ns `ofFn) {$rId : NumLean.Tensor.Rank}
+        {$sId : NumLean.Tensor.Shape $rId} :
+        (NumLean.FinHTuple $sId → $scalar) → $(mkCIdent (ns ++ `Rep)) $sId :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
+
+/-- `generate_stensor_family ns (scalar := R) (storage := Ks)`: the per-shape structures of the
+covered set with their `get`, `ofFn` and `get_ofFn`, the family `ns.Rep` with fallback
+`STensor.Packed (Ks R) s.numel`, and the dispatched `ns.get`, `ns.ofFn`. `ns` is absolute. -/
+syntax (name := generateSTensorFamily) "generate_stensor_family " ident
+  " (" &"scalar" " := " ident ")" " (" &"storage" " := " ident ")" : command
+
+@[command_elab generateSTensorFamily] meta def elabGenerateSTensorFamily : CommandElab
+  | `(generate_stensor_family $ns:ident (scalar := $scalar) (storage := $storage)) => do
+    let scalarName ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo scalar
+    let storageName ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo storage
+    let scalarId := mkCIdent scalarName
+    let storageId := mkCIdent storageName
+    let ns := ns.getId
+    for s in coveredShapes do
+      genStructure ns scalarId scalarName s
+      genShapeLemma ns scalarId s
+    let as ← alts coveredShapes
+    genRep ns scalarId storageId as
+    genGet ns scalarId as
+    genOfFn ns scalarId as
+  | _ => throwUnsupportedSyntax
+
+end Generate
+
+end STensor
+
+end NumLean

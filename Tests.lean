@@ -11,6 +11,7 @@ public import Tests.ByteRepr
 public import Tests.BucketScatter
 public import Tests.Buffer
 public import Tests.STensorBasic
+public import Tests.STensorFamily
 public import Tests.STensorIR
 public import Tests.STensorPacked
 public import Tests.ComplexFunctions

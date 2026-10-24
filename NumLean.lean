@@ -121,6 +121,8 @@ public import NumLean.Data.Scalars.UInt8.Basic
 public import NumLean.Data.Scalars.UInt8.HasFlatRepr
 public import NumLean.Data.STensor
 public import NumLean.Data.STensor.Basic
+public import NumLean.Data.STensor.Float64
+public import NumLean.Data.STensor.Generate
 public import NumLean.Data.STensor.Packed
 public import NumLean.Data.STensor.Real
 public import NumLean.Data.Sigma
