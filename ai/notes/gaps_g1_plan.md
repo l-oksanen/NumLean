@@ -425,9 +425,14 @@ complex code writes `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]`
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; benches
 recorded here (fast path: the small-`n` overhead removed or the remaining cost explained; fused
-kernels within 10 % of hand-written loops); IR checks recorded.
+kernels within 10 % of hand-written loops); IR checks recorded. (The fused range kernels were removed in
+review round 1; slice views serve SciLeanAMR 12.2 instead; see `### Review round 1 decisions`.)
 
 ### Phase 3 decisions
+
+*Review round 1 superseded parts of these records (kept as history): the range kernels of s6–s9 were
+removed, and `loopShape`/`loopStrides` (`LoopShape.lean`) were deleted in r3; see `### Review round 1
+decisions`.*
 
 **s1: baseline before any change** (no library code touched; commit `17fd3d0`, plus the bench).
 
@@ -563,7 +568,7 @@ first").
   `dotStrided`), `tensorAxpyImpl` (`walk2`, `axpyStrided`), `tensorAxpySelfImpl` (`walk2`,
   `axpySelfStrided`), `tensorScalImpl` (`walk1`, `scalStrided`), `tensorMulImpl` (`walk2`,
   `mulStrided`); offsets `xmap.offset.toScalar.toUSize`, strides `xmap.stride` as they are. The six
-  `…Rec` loops are deleted; gemv, ger, gemm and `mulAddRec` keep `loopShape`/`loopStrides` (later step).
+  `…Rec` loops are deleted; gemv, ger, gemm and `mulAddRec` keep `loopShape`/`loopStrides` (later step; both functions were deleted in review round 1, r3, see `### Review round 1 decisions`).
   Signatures of the `…Impl`s and of the logical definitions unchanged, so no law changed.
 - **Test.** `Tests/LayoutWalkKernels.lean` (in `lake exe tests`): the six kernels at `Buffer Float` and
   the generic loops at `Buffer Complex64` (`ArrayType.tensor*`, dot included) against the `Vector`
@@ -843,7 +848,7 @@ first").
   - `copySelf2D`, `swap2D`, `scatter2D`: `walk2Then` around `copyStridedSelf`, `swapStrided`,
     `scatterStrided`, as the BLAS-1 kernels.
 
-**s6: range kernels `axpyRange`, `xpayRange`, `scalRange` (SciLeanAMR 12.2, part 1).**
+**s6: range kernels `axpyRange`, `xpayRange`, `scalRange` (SciLeanAMR 12.2, part 1).** *Superseded: the range kernels were removed in review round 1 (see `### Review round 1 decisions`); record kept as history.*
 
 - **API choices.** `NumLean/Data/Tensor/RangeKernels.lean`, namespace `NumLean.Tensor`, binders
   `{Ks K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] {n : Nat}`; the tensors are
@@ -890,7 +895,7 @@ first").
   (`lean_copy_byte_array` only when shared, so once). No `lean_alloc_ctor`, `lean_box_float`,
   closure or `lean_apply` in any of the six functions (the `___boxed` wrappers aside).
 
-**s7: range reductions `dotRange`, `normSqRange`, `weightedDotRange`, `norm2Range` (SciLeanAMR 12.2, part 2).**
+**s7: range reductions `dotRange`, `normSqRange`, `weightedDotRange`, `norm2Range` (SciLeanAMR 12.2, part 2).** *Superseded: the range kernels were removed in review round 1 (see `### Review round 1 decisions`); record kept as history.*
 
 - **Vocabulary and API** (`NumLean/Data/Tensor/RangeKernels.lean`). `Tensor.rangeIndices (n lo hi : Nat) :
   List (Fin n)` (`(List.finRange n).filter (lo ≤ i.val ∧ i.val < hi)`, increasing) with
@@ -929,7 +934,7 @@ first").
   there a `lean_alloc_*`, `lean_box_float`, `lean_mk_*`, array operation, closure or `lean_apply`
   (the `___boxed` wrappers aside). `norm2Op` is the same loop and `sqrt(...)`.
 
-**s8: fused residual update `residualUpdateRange` (SciLeanAMR 12.2, part 3).**
+**s8: fused residual update `residualUpdateRange` (SciLeanAMR 12.2, part 3).** *Superseded: the range kernels were removed in review round 1 (see `### Review round 1 decisions`); record kept as history.*
 
 - **API.** `Tensor.ResidualUpdate (K : Type) {Ks} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] (n : Nat)`
   with the fields `r : Tensor K (Fin n)`, `weightedNormSq : K`, `normSq : K`, and
@@ -970,7 +975,7 @@ first").
   for the result, once per call. There is nothing else in `residualOp` (no array, no other
   allocation).
 
-**s9: the range kernels against hand-written loops; final records of Phase 3.**
+**s9: the range kernels against hand-written loops; final records of Phase 3.** *Superseded: the range kernels were removed in review round 1 (see `### Review round 1 decisions`); record kept as history.*
 
 - **Bench.** `Benchmarks/RangeKernelsBenchmark.lean`, `lean_exe rangeKernelsBenchmark`
   (`lake build rangeKernelsBenchmark`; `supportInterpreter`, `moreLinkLibs := #[libNumLeanNative]`).
@@ -1151,7 +1156,7 @@ Status: **done**, documentation only (the one Lean change is a docstring); gate 
     matches, `size_data` unchanged, `Tests/FlatLength.lean`).
   - § Run-time fast paths: bullet "BLAS-1 fast path" (profile-specialized `Tensor.walk1`/`walk2`, the
     rank-1 path with no heap object per call, the measured fixed cost, the three leftovers) and
-    subsection "Range kernels (fused BLAS-1)" (the eight kernels, `Tensor.ResidualUpdate`,
+    subsection "Range kernels (fused BLAS-1)" (removed in review round 1: now two sentences on slice views, see `### Review round 1 decisions`; it had the eight kernels, `Tensor.ResidualUpdate`,
     conventions, specification, within 1.09 of hand-written loops, the missing PCG direction,
     `Tests/RangeKernels.lean`); the tables stay in § Phase 3 decisions.
 - `LawfulRNorm`/`LawfulRNormInner` docstrings (`RNorm/Lawful.lean`) name the real instances
@@ -1170,8 +1175,23 @@ Status: **done**, documentation only (the one Lean change is a docstring); gate 
 
 ### Review round 1 decisions
 
-Status: **r1, r3, r4 done** (the other steps of the round are recorded below as they are done). The round's
-comments are PR #12, comment-519 (items 1–4).
+Status: **r1–r5 done** (r2 is the deletion, recorded in `### Removed names` and § Downstream cleanup). The
+round's comments are PR #12, comment-519 (items 1–4).
+
+**Summary of the round.**
+- **Removed.** The range kernels (`Data/Tensor/RangeKernels.lean`, `Data/ArrayType/Impl/RangeKernels.lean`,
+  their test, bench, lakefile entry and README subsection; r2); `Data/Tensor/LoopShape.lean` with
+  `Tensor.loopShape`/`loopStrides` and `layoutBlockBase` (r3); the duplicate `LawfulRNorm` pair
+  `instLawfulRNormReal`/`instLawfulRNormComplex` and `rnorm_eq_norm_real`/`rnorm_eq_norm_complex`,
+  merged into `Tensor.instLawfulRNorm`/`Tensor.rnorm_eq_norm` over `RCLike` (r4). Every name is in
+  `### Removed names`.
+- **Owner decisions.** One way to do BLAS-1 on parts of a tensor: slice views `x[lo:hi]&` with the
+  existing `TensorRingOps` operations. One traversal mechanism: `Tensor.walk1`/`walk2`. The fused
+  residual update (`r := r - a*Ad` with `Σ r²w`, `Σ r²`) stays in SciLeanAMR. No new API in this
+  round.
+- **Where the evidence is.** r1: the slice-view test and bench (table, C, allocation counts, causes
+  of every row above 1.2). r3: the C check of the gather, the old/new bench and the mutation checks.
+  r4: the instance-search cost table (`synthInstance.maxHeartbeats`).
 
 **r1: slice views instead of range kernels (SciLeanAMR 12.2).** No library declaration was added.
 
