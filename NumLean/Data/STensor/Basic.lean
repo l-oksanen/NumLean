@@ -8,7 +8,7 @@ public import NumLean.Data.Tensor.Shape
 
 `STensor R s` is the small tensor of scalars `R` and shape `s`, in the representation that the
 scalar's family `STensorOps R Rs` chooses for the shape. The class carries only storage: `get`,
-`ofFn` and their two laws.
+`ofFn`, `const` and their three laws.
 
 The API is the wrappers `STensor.get` and `STensor.ofFn`, whose signatures mention `STensor R s`:
 with the bare fields the scalar `R` is not determined by the argument (`STensor R s` unfolds to
@@ -25,17 +25,27 @@ open Tensor
 
 /-- A scalar type `R` and its family `Rs` of small-tensor representations, one type per shape.
 
-The laws `get_ofFn` and `ofFn_get` are storage laws that hold for floats too, so they are fields
-(default proofs `by intros; rfl`, as in `ArrayType`, which has no `LawfulArrayType`). Nothing else
-belongs here: no `sum`, no fold. -/
+`const` is the small tensor with every component `c`. It is a field and not `ofFn fun _ => c`
+because the generated `ofFn` applies the component function under an `inline` marker, which the
+compiler rejects once the function is a constant (the lambda reduces to a parameter): every
+broadcast and fill goes through `const`, which the generator emits as the structure constructor on
+`c` repeated, with no component function.
+
+The laws `get_ofFn`, `ofFn_get` and `get_const` are storage laws that hold for floats too, so they
+are fields (default proofs `by intros; rfl`, as in `ArrayType`, which has no `LawfulArrayType`).
+Nothing else belongs here: no `sum`, no fold. -/
 class STensorOps (R : Type) (Rs : outParam ({r : Rank} → Shape r → Type)) where
   /-- The component at a multi-index. -/
   get : {r : Rank} → {s : Shape r} → Rs s → FinHTuple s → R
   /-- The small tensor with the given components. -/
   ofFn : {r : Rank} → {s : Shape r} → (FinHTuple s → R) → Rs s
+  /-- The small tensor with every component `c`. -/
+  const : {r : Rank} → {s : Shape r} → R → Rs s
   get_ofFn : ∀ {r : Rank} {s : Shape r} (f : FinHTuple s → R) (i : FinHTuple s),
     get (ofFn f) i = f i := by intros; rfl
   ofFn_get : ∀ {r : Rank} {s : Shape r} (x : Rs s), ofFn (get x) = x := by intros; rfl
+  get_const : ∀ {r : Rank} {s : Shape r} (c : R) (i : FinHTuple s),
+    get (const (s := s) c) i = c := by intros; rfl
 
 /-- The small tensor of scalars `R` and shape `s`.
 
@@ -72,12 +82,20 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r 
 @[inline] def ofFn (f : FinHTuple s → R) : STensor R s :=
   STensorOps.ofFn f
 
+/-- The small tensor with every component `c`. Use this, not `ofFn fun _ => c`, for a constant:
+at the covered shapes of a generated family the latter does not compile. -/
+@[inline] def const (c : R) : STensor R s :=
+  STensorOps.const c
+
 @[simp] theorem get_ofFn (f : FinHTuple s → R) (i : FinHTuple s) :
     (ofFn f : STensor R s).get i = f i :=
   STensorOps.get_ofFn f i
 
 @[simp] theorem ofFn_get (x : STensor R s) : ofFn x.get = x :=
   STensorOps.ofFn_get x
+
+@[simp] theorem get_const (c : R) (i : FinHTuple s) : (const c : STensor R s).get i = c :=
+  STensorOps.get_const c i
 
 @[ext] theorem ext {x y : STensor R s} (h : ∀ i, x.get i = y.get i) : x = y := by
   rw [← ofFn_get x, ← ofFn_get y]

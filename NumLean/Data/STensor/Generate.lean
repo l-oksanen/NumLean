@@ -19,14 +19,15 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
   `Fin` patterns, with the explicit unreachable alternative `⟨_ + numel, h⟩ => absurd h (by omega)`
   (16 literal patterns alone fail the exhaustiveness check); its constructor `@[inline] T….ofFn`
   from a function of the multi-index, the structure constructor applied to
-  `inline (f (FinHTuple.ix2 ⟨i, by decide⟩ ⟨j, by decide⟩))` per field; and the law `T….get_ofFn`
-  (the flat read of `T….ofFn f` at `i * n + j` is `f (ix2 i j)`, by a match on the literal
-  indices);
+  `inline (f (FinHTuple.ix2 ⟨i, by decide⟩ ⟨j, by decide⟩))` per field; its constant
+  `@[inline] T….const c`, the constructor applied to `c` at every field (no component function, so
+  no marker); and the laws `T….get_ofFn` (the flat read of `T….ofFn f` at `i * n + j` is
+  `f (ix2 i j)`, by a match on the literal indices) and `T….get_const`;
 * `@[reducible] Rep : {r : Rank} → Shape r → Type`, a match on `r, s` with tuple patterns only
   (`_` for the profile, no catch-all, so it reduces under reducible transparency, also at symbolic
   fallback shapes): the structures at the covered shapes, `STensor.Packed (Ks R) s.numel`
   elsewhere;
-* `@[inline] get` and `@[inline] ofFn`, dispatched with the same match, returning the reader (resp.
+* `@[inline] get`, `@[inline] ofFn` and `@[inline] const`, dispatched with the same match, returning the reader (resp.
   the builder). Structure branches read one field (`T….get x ⟨i * n + j, _⟩`) and build with
   `T….ofFn`; fallback branches read through `Packed.read` at `rowMajorIndex` and build with
   `Packed.ofFn` at `rowMajorUnflatten`;
@@ -40,7 +41,9 @@ are fully qualified, so no namespace or `open` of the call site captures them. E
 a component function is `inline (f …)`: without it the function, used several times, is
 lambda-lifted and its index dispatch runs at run time. At one-component shapes `f` is applied once,
 and the compiler rejects the marker on a trivial structure (one field, represented by the field),
-so there it is left out.
+so there it is left out. A constant is `const`, never `ofFn fun _ => c`: the compiler rejects an
+`inline` marker on an application that has reduced to a parameter or constant, so `ofFn` of a
+constant function does not compile at a covered shape.
 -/
 
 @[expose] public section
@@ -199,10 +202,16 @@ meta def genStructure (ns : Name) (scalar : Ident) (scalarName : Name) (s : List
     @[inline] def $(declIdent ns (structName s ++ `ofFn))
         (f : NumLean.FinHTuple $shape → $scalar) : $(mkCIdent tName) :=
       $(mkCIdent (tName ++ `mk)) $args*))
+  let cId := mkIdent `c
+  let cargs := (List.range k).toArray.map fun _ => (cId : Term)
+  let doc := mkDoc s!"The `{shapeString s}` tensor with every component `c`."
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent ns (structName s ++ `const)) ($cId : $scalar) : $(mkCIdent tName) :=
+      $(mkCIdent (tName ++ `mk)) $cargs*))
 
-/-- Per covered shape, `T….get_ofFn`: the flat read of the generated constructor `T….ofFn f` at
-offset `i * n + j` is `f` at that index. Proved by a match on the literal indices, `rfl` per case
-and `omega` for the out-of-range alternatives. -/
+/-- Per covered shape, `T….get_ofFn` and `T….get_const`: the flat read of the generated constructor `T….ofFn f` at
+offset `i * n + j` is `f` at that index, and the flat read of `T….const c` is `c`. Proved by a match
+on the literal indices, `rfl` per case and `omega` for the out-of-range alternatives. -/
 meta def genShapeLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElabM Unit := do
   let tName := ns ++ structName s
   let shape ← shapeTerm s
@@ -241,6 +250,22 @@ meta def genShapeLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElab
       theorem $lemmaId (f : NumLean.FinHTuple $shape → $scalar) :
           ∀ i : Fin $(natLit k), $tGet ($tOfFn f) i = f (NumLean.FinHTuple.ix1 i)
         $ms:matchAlt*))
+
+/-- The flat read of the generated `T….const c` (shape `s`, covered) is `c`, by a match on the
+literal offsets. -/
+meta def genConstLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElabM Unit := do
+  let tName := ns ++ structName s
+  let k := numelOf s
+  let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
+  for i in List.range k do
+    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | ⟨$(natLit i), _⟩ => rfl))
+  ms := ms.push (← `(Lean.Parser.Term.matchAltExpr|
+    | ⟨_ + $(natLit k), h⟩ => absurd h (by omega)))
+  let doc := mkDoc s!"The flat read of `const c` (shape `{shapeString s}`) is `c`."
+  elabCommand (← `($doc:docComment
+    theorem $(declIdent ns (structName s ++ `get_const)) (c : $scalar) :
+        ∀ i : Fin $(natLit k), $(mkCIdent (tName ++ `get)) ($(mkCIdent (tName ++ `const)) c) i = c
+      $ms:matchAlt*))
 
 /-- The representation family: the structures at the covered shapes, the packed fallback
 elsewhere. -/
@@ -303,9 +328,29 @@ meta def genOfFn (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
         (NumLean.FinHTuple $sId → $scalar) → $(mkCIdent (ns ++ `Rep)) $sId :=
       match $rId:term, $sId:term with $ms:matchAlt*))
 
-/-- The dispatched laws `get_ofFn` and `ofFn_get`, by a match with the alternatives of `Rep`:
-covered branches by the per-shape lemma (resp. structure eta), fallback branches by the row-major
-laws of `Packed`. -/
+/-- The small tensor with every component `c`, dispatched like `get`: the structure's `const` at the
+covered shapes, a packed buffer of `c` elsewhere. No component function is involved. -/
+meta def genConst (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+  let ms ← as.mapM fun a => do
+    match a.covered with
+    | some s =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c =>
+          $(mkCIdent (ns ++ structName s ++ `const)) c)
+    | none =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c =>
+          NumLean.STensor.Packed.ofFn fun _ => c)
+  let doc := mkDoc "The small tensor with every component `c`: the structure's `const` (the \
+    constructor applied to `c` at every field) at the covered shapes, a packed buffer of `c` \
+    elsewhere."
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent ns `const) {$rId : NumLean.Tensor.Rank}
+        {$sId : NumLean.Tensor.Shape $rId} :
+        $scalar → $(mkCIdent (ns ++ `Rep)) $sId :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
+
+/-- The dispatched laws `get_ofFn`, `ofFn_get` and `get_const`, by a match with the alternatives of
+`Rep`: covered branches by the per-shape lemma (resp. structure eta), fallback branches by the
+row-major laws of `Packed`. -/
 meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
   let get := mkCIdent (ns ++ `get)
   let ofFn := mkCIdent (ns ++ `ofFn)
@@ -341,8 +386,30 @@ meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
         {$sId : NumLean.Tensor.Shape $rId} :
         ∀ x : $(mkCIdent (ns ++ `Rep)) $sId, $ofFn ($get x) = x :=
       match $rId:term, $sId:term with $ms:matchAlt*))
+  let const := mkCIdent (ns ++ `const)
+  let ms ← as.mapM fun a => do
+    match a.covered with
+    | some [n] =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i => match i with
+          | ⟨NumLean.HTuple.leaf i, h⟩ =>
+            $(mkCIdent (ns ++ structName [n] ++ `get_const)) c ⟨i, h⟩)
+    | some [m, n] =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i => match i with
+          | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
+            $(mkCIdent (ns ++ structName [m, n] ++ `get_const)) c
+              ⟨i * $(natLit n) + j, NumLean.STensor.mul_add_lt h.1 h.2⟩)
+    | _ =>
+      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i =>
+          NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) (fun _ => c) i)
+  let doc := mkDoc "Reading the constant small tensor gives the constant."
+  elabCommand (← `($doc:docComment
+    theorem $(declIdent ns `get_const) {$rId : NumLean.Tensor.Rank}
+        {$sId : NumLean.Tensor.Shape $rId} :
+        ∀ (c : $scalar) (i : NumLean.FinHTuple $sId),
+          $get ($const c : $(mkCIdent (ns ++ `Rep)) $sId) i = c :=
+      match $rId:term, $sId:term with $ms:matchAlt*))
 
-/-- The instance `STensorOps R @ns.Rep`: `get`, `ofFn` and their two laws. -/
+/-- The instance `STensorOps R @ns.Rep`: `get`, `ofFn`, `const` and their three laws. -/
 meta def genInstance (ns : Name) (scalar : Ident) (scalarName : Name) : CommandElabM Unit := do
   let doc := mkDoc s!"The small tensors of `{scalarName}`: the generated structures at the covered \
     shapes, `STensor.Packed` elsewhere."
@@ -351,13 +418,15 @@ meta def genInstance (ns : Name) (scalar : Ident) (scalarName : Name) : CommandE
         NumLean.STensorOps $scalar @$(mkCIdent (ns ++ `Rep)) where
       get := $(mkCIdent (ns ++ `get))
       ofFn := $(mkCIdent (ns ++ `ofFn))
+      const := $(mkCIdent (ns ++ `const))
       get_ofFn := $(mkCIdent (ns ++ `get_ofFn))
-      ofFn_get := $(mkCIdent (ns ++ `ofFn_get))))
+      ofFn_get := $(mkCIdent (ns ++ `ofFn_get))
+      get_const := $(mkCIdent (ns ++ `get_const))))
 
 /-- `generate_stensor_family ns (scalar := R) (storage := Ks)`: the per-shape structures of the
-covered set with their `get`, `ofFn` and `get_ofFn`, the family `ns.Rep` with fallback
-`STensor.Packed (Ks R) s.numel`, the dispatched `ns.get`, `ns.ofFn`, their laws `ns.get_ofFn` and
-`ns.ofFn_get`, and the instance `ns.instSTensorOps`. `ns` is absolute. -/
+covered set with their `get`, `ofFn`, `const` and laws, the family `ns.Rep` with fallback
+`STensor.Packed (Ks R) s.numel`, the dispatched `ns.get`, `ns.ofFn`, `ns.const`, their laws
+`ns.get_ofFn`, `ns.ofFn_get` and `ns.get_const`, and the instance `ns.instSTensorOps`. `ns` is absolute. -/
 syntax (name := generateSTensorFamily) "generate_stensor_family " ident
   " (" &"scalar" " := " ident ")" " (" &"storage" " := " ident ")" : command
 
@@ -371,10 +440,12 @@ syntax (name := generateSTensorFamily) "generate_stensor_family " ident
     for s in coveredShapes do
       genStructure ns scalarId scalarName s
       genShapeLemma ns scalarId s
+      genConstLemma ns scalarId s
     let as ← alts coveredShapes
     genRep ns scalarId storageId as
     genGet ns scalarId as
     genOfFn ns scalarId as
+    genConst ns scalarId as
     genLaws ns scalarId as
     genInstance ns scalarId scalarName
   | _ => throwUnsupportedSyntax

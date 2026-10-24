@@ -40,7 +40,15 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
    `STensor R s`, derived from `STensorOps`: `Zero`, `Add`, `Sub`, `Neg`, `SMul R`, `GetElem` (by
    `FinHTuple s`, and `Fin n` / `Fin m × Fin n` / bounded `Nat` indices at ranks 1 and 2),
    `HasFlatRepr`/`HasDefaultFlatRepr`, `Inner`/`RNorm` at rank 1.
-2. **`STensorOps` is minimal:** `get`, `ofFn`, `get_ofFn`, `ofFn_get`, nothing else.
+2. **`STensorOps` is minimal:** `get`, `ofFn`, `const`, `get_ofFn`, `ofFn_get`, `get_const`, nothing else.
+   *Amendment (owner decision, 2026-10-24, phase-1/s5):* the class has a third field `const : R → Rs s`
+   with `get_const : get (const c) i = c`. Why: the generated `T….ofFn` applies the component function
+   under an `inline` marker (needed so the IR has one `ctor_` and no `_lam_`), and the compiler rejects
+   that marker once the function is a constant or a parameter, so `ofFn fun _ => c` (hence `0`) does not
+   compile at a covered shape. The generator emits `const c` as `T.mk c … c`, with no component function
+   and no marker. `Zero` and every broadcast or fill in the library go through `const`; `ofFn fun _ => c`
+   written by hand at a covered shape is unsupported (use `const`), documented in `Ops.lean`. The ℝ
+   instance has `const c := fun _ => c`, the law by `rfl`.
 3. **All operations are generic `@[inline]` functions or instances, written once from `get`/`ofFn`,
    dimension-independent** (owner rule: generic constructions only; dimension-specific code only as
    specializations proved equal to the generic one): `0`, `+`, `-`, `neg`, `•`, `set` (functional
@@ -112,6 +120,16 @@ representation), so this is on par; nothing is saved by the fresh design here. H
 dispatched laws: each match costs about 0.3 s per alternative, because the `rfl` or lemma step unfolds the
 dispatched `get` and `ofFn` (matches over all 33 alternatives). If the time matters, the laws are the place
 to cut (e.g. stating them per shape only and dispatching in one `match` on a smaller family of alternatives).
+
+**Found in s5, resolved by the `const` field:** the generated `T….ofFn` applies `inline` to every component
+application, and the compiler (`Simp/InlineCandidate.lean`) rejects the marker when the component function is
+small enough to be inlined first and reduces to a constant or a parameter. So `STensor.ofFn fun _ => c` and
+`0` as `ofFn fun _ => 0` failed to compile at covered shapes ("`inline` applied to parameters / to
+non-local declaration"), while `fun i => a * x.get i` and the packed shapes were fine. `macro_inline` or
+`specialize` instead of the marker do not fold the dispatched `ofFn` (lambda lifted). Resolution: the
+amendment to design item 2. `0` and `const c` at `h(2)`, `h(3)`, `h(2, 2)`, `h(3, 3)` for `Float` and
+`Float32` are checked to compile to one `ctor_` with no `_lam_` (`Tests/STensorOps.lean`). The generated
+family grew by `T….const`, `T….get_const`, `ns.const` and `ns.get_const`.
 
 ## Phase 2: Operations written once, laws, ℝ specs
 
