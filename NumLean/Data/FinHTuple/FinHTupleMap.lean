@@ -470,7 +470,8 @@ theorem injective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
   subst hdst
   simpa [cast] using hf
 
-/-- A bounded map has no collisions on its bounded domain. -/
+/-- A bounded map is a bijection between its bounded domain `src` and its bounded codomain `dst`:
+every point of `dst` is hit by exactly one point of `src`. -/
 def Bijective (f : FinHTupleMap src dst) : Prop :=
   Function.Bijective f.evalFin
 
@@ -567,13 +568,13 @@ theorem bijective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
 
 /-- `f` maps `0...src` onto `f.range`
 
-For very `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
+For every `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
 def range (f : FinHTupleMap src dst) : Set (HTuple Nat q) :=
   Set.range fun i : FinHTuple src => f i
 
 /-- `f` maps `0...src` onto `f.rangeNat`. This is variant of `f.range` where the `dst` is a scalar.
 
-For very `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
+For every `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
 def rangeNat {m} (f : FinHTupleMap src h(m)) : Set Nat :=
   Set.range fun i : FinHTuple src => (f.eval i.1).toScalar
 

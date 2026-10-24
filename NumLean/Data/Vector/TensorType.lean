@@ -10,41 +10,42 @@ public import NumLean.Meta.GetElemSetElemLinter
 @[expose] public section
 
 set_option backward.do.legacy false
-set_option linter.unusedVariables false
 namespace NumLean
 namespace Vector
 
 open Tensor
 
-/-- Copy a splice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
+/-- Copy a slice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
 
 This is the reference implementation of `TensorType.copySlice`. -/
 def copySlice {K n m} {r : Rank} {shape : Shape r}
     (src : Vector K n) (srcMap : Layout shape h(n))
     (dst : Vector K m) (dstMap : Layout shape h(m))
-    (h : dstMap.Injective) : Vector K m := Id.run do
+    (_h : dstMap.Injective) : Vector K m := Id.run do
   let mut dst := dst
   for_all i in 0...shape do
     dst[dstMap i] := src[srcMap i]
   return dst
 
 
-/-- Copy a splice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
+/-- Copy a slice of `data` onto another, disjoint slice of the same vector i.e. the result `r` has
+`r[dstMap i] = data[srcMap i]`, and `r[j] = data[j]` outside the range of `dstMap`.
 
-This is the reference implementation of `TensorType.copySlice`. -/
+This is the reference implementation of `TensorType.copySliceSelf`. -/
 def copySliceSelf {α} {n : Nat} {r : Rank} {shape : Shape r}
     (data : Vector α n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
-    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) : Vector α n :=
+    (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Vector α n :=
   Layout.map₂ dstMap srcMap data fun _ _ src => src
 
 
-/-- Copy a splice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
+/-- Swap a slice of `xs` with a slice of `ys` i.e. `xs[xmap i]` and `ys[ymap i]` exchange their
+values for every `i`.
 
-This is the reference implementation of `TensorType.copySlice`. -/
+This is the reference implementation of `TensorType.swapSlice`. -/
 def swapSlice {α} {m n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector α m) (xmap : Layout shape h(m))
     (ys : Vector α n) (ymap : Layout shape h(n))
-    (hxmap : xmap.Injective) (hymap : ymap.Injective) :
+    (_hxmap : xmap.Injective) (_hymap : ymap.Injective) :
     Vector α m × Vector α n := Id.run do
   let mut xs := xs
   let mut ys := ys
@@ -57,14 +58,15 @@ def swapSlice {α} {m n : Nat} {r : Rank} {shape : Shape r}
     ys[iy] := x
   return (xs, ys)
 
-/-- Copy a splice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
+/-- Swap two disjoint slices of the same vector i.e. `data[map i]` and `data[map' i]` exchange
+their values for every `i`.
 
-This is the reference implementation of `TensorType.copySlice`.
+This is the reference implementation of `TensorType.swapSliceSelf`.
 
 todo: this is not a good implementation as it makes a copy of the data. -/
 def swapSliceSelf {α} {n : Nat} {r : Rank} {shape : Shape r}
     (data : Vector α n) (map : Layout shape h(n)) (map' : Layout shape h(n))
-    (hmap : map.Injective) (hmap' : map'.Injective) (h : Disjoint map.range map'.range) :
+    (_hmap : map.Injective) (_hmap' : map'.Injective) (_h : Disjoint map.range map'.range) :
     Vector α n :=
   let data' := Layout.map₂ map' map data fun _ _ y => y
   Layout.map₂ map map' data' fun i _ _ =>
@@ -92,11 +94,10 @@ theorem getElem_copySlice {K n m} {r : Rank} {shape : Shape r}
 
 
 open Classical in
-/-- Copy a splice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
-
-This is the reference implementation of `TensorType.copySlice`. -/
+/-- The entries of `copySliceSelf`: `data[srcMap (dstMap.rangeNatInv j)]` on the range of `dstMap`
+and `data[j]` elsewhere. -/
 @[simp]
-theorem getElem_copySliceSelf {α} {m n : Nat} {r : Rank} {shape : Shape r}
+theorem getElem_copySliceSelf {α} {n : Nat} {r : Rank} {shape : Shape r}
     (data : Vector α n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
     (j : Nat) (hj : j < n) :
@@ -114,9 +115,8 @@ theorem getElem_copySliceSelf {α} {m n : Nat} {r : Rank} {shape : Shape r}
 
 
 open Classical in
-/-- Copy a splice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
-
-This is the reference implementation of `TensorType.copySlice`. -/
+/-- The entries of `swapSliceSelf`: the entry at `map i` is `data[map' i]` and the entry at `map' i`
+is `data[map i]`; all other entries are unchanged. -/
 @[simp]
 theorem getElem_swapSliceSelf {α} {n : Nat} {r : Rank} {shape : Shape r}
     (data : Vector α n) (map : Layout shape h(n)) (map' : Layout shape h(n))

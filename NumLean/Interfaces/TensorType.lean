@@ -125,7 +125,7 @@ theorem getElem_copySliceSelf {n : Nat} {shape : Shape r}
     else
       data[idx]'hidx := by
   rw [getElem_nat_eq_getElem_toVector, toVector_copySliceSelf,
-    Vector.getElem_copySliceSelf (m := n)]
+    Vector.getElem_copySliceSelf]
   split <;> rw [getElem_nat_eq_getElem_toVector]
 
 @[simp]

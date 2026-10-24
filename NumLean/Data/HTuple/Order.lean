@@ -450,7 +450,7 @@ theorem elementwiseLE_zero_uint64 {p} (x : HTuple UInt64 p) : 0 ≤ₑ x := by
 
 end Elementwise
 
-section Lexocographic
+section Lexicographic
 
 instance instLexOrderLinearOrder [LinearOrder α] {p : Profile} :
     LinearOrder (LexOrder (HTuple α p)) :=
@@ -476,10 +476,7 @@ attribute [grind_htuple_order =]
   colexLT_iff_mk_lt
   colexLE_iff_mk_le
 
-section Elementwise
-
-
-end Elementwise
+end Lexicographic
 
 namespace Range
 
@@ -657,8 +654,6 @@ theorem nat_lt_of_mem_zero_div {i k d : Nat} (h : i ∈ (0...(k / d))) : i < k :
   omega
 
 end Range
-
-end Lexocographic
 
 end HTuple
 

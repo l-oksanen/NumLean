@@ -8,7 +8,6 @@ public import NumLean.Meta.ForAll
 @[expose] public section
 
 set_option backward.do.legacy false
-set_option linter.unusedVariables false
 
 namespace NumLean
 namespace Vector
@@ -27,20 +26,20 @@ def tensorSum [Add K] [Zero K] {n : Nat} {r : Rank} {shape : Shape r}
 def tensorAxpy [Add K] [Mul K] {m n : Nat} {r : Rank} {shape : Shape r} (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
-    (hymap : ymap.Injective) : Vector K m :=
+    (_hymap : ymap.Injective) : Vector K m :=
   Layout.map ymap ys fun i yi => yi + a * getElem xs (xmap i : Nat) (by
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
 def tensorAxpySelf [Add K] [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
     (data : Vector K n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
-    (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) : Vector K n :=
+    (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Vector K n :=
   Layout.map₂ dstMap srcMap data fun _ x y => x + a * y
 
 
 def tensorScal [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) : Vector K n :=
+    (_hxmap : xmap.Injective) : Vector K n :=
   Layout.map xmap xs fun _ xi => a * xi
 
 
@@ -59,7 +58,7 @@ def tensorDot [Add K] [Mul K] [Zero K] [Star K] {m n : Nat} {r : Rank} {shape : 
 def tensorMul [Mul K] {m n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
-    (hymap : ymap.Injective) : Vector K m :=
+    (_hymap : ymap.Injective) : Vector K m :=
   Layout.map ymap ys fun i yi => yi * getElem xs (xmap i : Nat) (by
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
@@ -75,14 +74,14 @@ def tensorProd [Mul K] [One K] {n : Nat} {r : Rank} {shape : Shape r}
 def tensorDiv [Div K] {m n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
-    (hymap : ymap.Injective) : Vector K m :=
+    (_hymap : ymap.Injective) : Vector K m :=
   Layout.map ymap ys fun i yi => yi / getElem xs (xmap i : Nat) (by
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
 def tensorInv [Inv K] {n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector K n) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) : Vector K n :=
+    (_hxmap : xmap.Injective) : Vector K n :=
   Layout.map xmap xs fun _ xi => xi⁻¹
 
 
@@ -93,7 +92,7 @@ def tensorGemv [Add K] [Mul K] [Zero K] {an xn yn : Nat}
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
     (x : Vector K xn) (xmap : Layout cols h(xn))
     (y : Vector K yn) (ymap : Layout rows h(yn))
-    (hymap : ymap.Injective) : Vector K yn :=
+    (_hymap : ymap.Injective) : Vector K yn :=
   Layout.map ymap y fun i yi =>
     alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
       acc + getElem A (amap (i.val.prod j) : Nat) (by
@@ -111,7 +110,7 @@ def tensorGer [Add K] [Mul K] {an xn yn : Nat}
     (x : Vector K xn) (xmap : Layout rows h(xn))
     (y : Vector K yn) (ymap : Layout cols h(yn))
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
-    (hamap : amap.Injective) : Vector K an :=
+    (_hamap : amap.Injective) : Vector K an :=
   Layout.map amap A fun ij Aij =>
     match ij with
     | ⟨.prod i j, _hij⟩ =>
@@ -129,7 +128,7 @@ def tensorGemm [Add K] [Mul K] [Zero K] {an bn cn : Nat}
     (A : Vector K an) (amap : Layout (.prod is ks) h(an))
     (B : Vector K bn) (bmap : Layout (.prod ks js) h(bn))
     (C : Vector K cn) (cmap : Layout (.prod is js) h(cn))
-    (hcmap : cmap.Injective) : Vector K cn :=
+    (_hcmap : cmap.Injective) : Vector K cn :=
   Layout.map cmap C fun ij Cij =>
     match ij with
     | ⟨.prod i j, _hij⟩ =>
