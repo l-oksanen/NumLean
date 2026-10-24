@@ -33,7 +33,6 @@ public import NumLean.Data.HTuple.Ops
 public import NumLean.Data.HTuple.Order
 public import NumLean.Data.HTuple.Range
 public import NumLean.Data.HTuple.RangeIterator
-public import NumLean.Data.HTuple.RangeIteratorSpec
 public import NumLean.Data.Idx
 public import NumLean.Data.Prod
 public import NumLean.Data.Prod.Algebra.Field

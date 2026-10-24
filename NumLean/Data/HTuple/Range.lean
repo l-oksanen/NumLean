@@ -78,14 +78,6 @@ theorem mem_zero_prod {p q : Profile} {idx₀ : HTuple Nat p} {idx₁ : HTuple N
 @[inline] def linearIndex : {p : Profile} → HTuple Nat p → HTuple Nat p → HTuple Nat p → Nat
   | _, lo, hi, idx => (idx - lo).rowMajorIndex (hi - lo)
 
-/-- Structural list specification for natural tuple ranges, in row-major order. -/
-@[inline] def toList : {p : Profile} → HTuple Nat p → HTuple Nat p → List (HTuple Nat p)
-  | .leaf, .leaf lo, .leaf hi => (List.range' lo (hi - lo)).map HTuple.leaf
-  | .unit, .unit, .unit => [.unit]
-  | .prod _ _, .prod lo₀ lo₁, .prod hi₀ hi₁ =>
-      (toList lo₀ hi₀).flatMap fun idx₀ =>
-        (toList lo₁ hi₁).map fun idx₁ => HTuple.prod idx₀ idx₁
-
 @[simp] theorem card_leaf (lo hi : Nat) : card (.leaf lo) (.leaf hi) = hi - lo := rfl
 
 @[simp] theorem card_unit : card (HTuple.unit : HTuple Nat .unit) HTuple.unit = 1 := rfl
@@ -93,18 +85,6 @@ theorem mem_zero_prod {p q : Profile} {idx₀ : HTuple Nat p} {idx₁ : HTuple N
 @[simp] theorem card_prod {p q : Profile}
     (lo₀ hi₀ : HTuple Nat p) (lo₁ hi₁ : HTuple Nat q) :
     card (.prod lo₀ lo₁) (.prod hi₀ hi₁) = card lo₀ hi₀ * card lo₁ hi₁ := rfl
-
-@[simp] theorem toList_leaf (lo hi : Nat) :
-    toList (.leaf lo) (.leaf hi) = (List.range' lo (hi - lo)).map HTuple.leaf := rfl
-
-@[simp] theorem toList_unit :
-    toList (HTuple.unit : HTuple Nat .unit) HTuple.unit = [HTuple.unit] := rfl
-
-@[simp] theorem toList_prod {p q : Profile}
-    (lo₀ hi₀ : HTuple Nat p) (lo₁ hi₁ : HTuple Nat q) :
-    toList (.prod lo₀ lo₁) (.prod hi₀ hi₁) =
-      (toList lo₀ hi₀).flatMap fun idx₀ =>
-        (toList lo₁ hi₁).map fun idx₁ => HTuple.prod idx₀ idx₁ := rfl
 
 theorem linearIndex_zero {p : Profile} (shape idx : HTuple Nat p) :
     linearIndex 0 shape idx = idx.rowMajorIndex shape := by
@@ -121,51 +101,6 @@ theorem linearIndex_zero {p : Profile} (shape idx : HTuple Nat p) :
       cases shape with | prod shape₀ shape₁ =>
       cases idx with | prod idx₀ idx₁ =>
       simp [linearIndex, HTuple.rowMajorIndex, sub_zero_nat]
-
-theorem length_toList : {p : Profile} → (lo hi : HTuple Nat p) →
-    (toList lo hi).length = card lo hi
-  | .unit, .unit, .unit => rfl
-  | .leaf, .leaf lo, .leaf hi => by simp
-  | .prod _ _, .prod lo₀ lo₁, .prod hi₀ hi₁ => by
-      simp [length_toList lo₀ hi₀, length_toList lo₁ hi₁]
-
-/-- Membership in the list specification implies membership in the corresponding tuple range. -/
-theorem mem_of_mem_toList {p : Profile} {lo hi idx : HTuple Nat p}
-    (h : idx ∈ toList lo hi) : idx ∈ (lo...hi) := by
-  induction p with
-  | unit =>
-      cases lo
-      cases hi
-      cases idx
-      exact ⟨True.intro, True.intro⟩
-  | leaf =>
-      cases lo with | leaf lo =>
-      cases hi with | leaf hi =>
-      cases idx with | leaf idx =>
-      simp [toList] at h
-      rw [HTuple.Range.mem_iff_Valid]
-      change idx ∈ (lo...hi)
-      rw [Std.Rco.mem_iff]
-      constructor
-      · exact h.1
-      · by_cases hlohi : lo ≤ hi
-        · have hsum : lo + (hi - lo) = hi := Nat.add_sub_of_le hlohi
-          rw [hsum] at h
-          exact h.2
-        · have hsub : hi - lo = 0 := Nat.sub_eq_zero_of_le (Nat.le_of_not_ge hlohi)
-          rw [hsub, Nat.add_zero] at h
-          omega
-  | prod p q hp hq =>
-      cases lo with | prod lo₀ lo₁ =>
-      cases hi with | prod hi₀ hi₁ =>
-      cases idx with | prod idx₀ idx₁ =>
-      simp only [toList_prod, List.mem_flatMap, List.mem_map] at h
-      rcases h with ⟨idx₀', hidx₀', idx₁', hidx₁', hprod⟩
-      injection hprod with hidx₀ hidx₁
-      subst idx₀'
-      subst idx₁'
-      rw [HTuple.Range.mem_iff_Valid]
-      exact ⟨HTuple.Range.mem_iff_Valid.mp (hp hidx₀'), HTuple.Range.mem_iff_Valid.mp (hq hidx₁')⟩
 
 end Range
 
