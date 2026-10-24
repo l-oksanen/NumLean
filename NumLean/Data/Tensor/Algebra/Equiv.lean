@@ -141,8 +141,8 @@ section LinearEquivFun
 variable
     {Ks : Type} {K} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
     [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [AddCommGroup X] [Module K X] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
-    [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks]
+    [AddCommMonoid X] [Module K X] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
+    [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
 
     {I nI} [IndexType I nI]
     {J nJ} [IndexType J nJ]
@@ -188,18 +188,26 @@ variable
     {Ks : Type} {K} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RCLike K]
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
     [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFlatRepr X Ks]
-    [HasFlatRepr X Ks nX] [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks]
-    [HasFlatRepr.LawfulInner X Ks]
+    [HasFlatRepr X Ks nX] [HasFlatRepr.LawfulInner X Ks]
     {I nI} [IndexType I nI]
 
+/-- The norm of the entries in `ℓ²(I, X)` is the tensor norm: `√(∑ᵢ ‖x[i]‖²) = ‖x‖`. -/
+@[simp]
+theorem norm_toEuclidean (x : Tensor X I) : ‖x.toEuclidean‖ = ‖x‖ := by
+  rw [toEuclidean, PiLp.norm_eq_of_L2, norm_eq_sqrt_sum]
+  rfl
+
+variable [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
+
 /-- `Tensor X I` is the Euclidean space `ℓ²(I, X)`: `linearEquivFun` is an isometry for
-`‖x‖ = √(∑ᵢ ‖x[i]‖²)`. -/
+`‖x‖ = √(∑ᵢ ‖x[i]‖²)` (`norm_toEuclidean`).
+
+`[RCLike K]` is kept although `X`'s own algebra needs only `LawfulAdd` and `LawfulSMul`:
+`HasFlatRepr.LawfulInner`, the law that links `‖·‖` on `X` to its flat components, is stated over
+Mathlib's `RCLike K`. -/
 noncomputable def euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I :=
   { linearEquivFun.trans (WithLp.linearEquiv 2 K (I → X)).symm with
-    norm_map' := fun x => by
-      change ‖(WithLp.toLp 2 (equivFun x) : EuclideanSpace X I)‖ = ‖x‖
-      rw [PiLp.norm_eq_of_L2, norm_eq_sqrt_sum]
-      rfl }
+    norm_map' := norm_toEuclidean }
 
 @[simp]
 theorem euclideanEquiv_apply (x : Tensor X I) :

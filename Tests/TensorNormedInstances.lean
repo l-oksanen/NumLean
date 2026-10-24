@@ -68,8 +68,7 @@ example : CompleteSpace (ℝ^[I]) := inferInstance
 
 example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
 
--- `Tensor.euclideanEquiv` itself is a computable `def`; instantiations at `ℝ` are `noncomputable`
--- only because Mathlib's `Real.instRCLike` is.
+-- `Tensor.euclideanEquiv` is a `noncomputable def` (it goes through Mathlib's norm on `X`).
 noncomputable example : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ I := Tensor.euclideanEquiv
 
 /-- SciLeanReborn's use: completeness transported along `euclideanEquiv`, against the instance. -/
@@ -82,6 +81,8 @@ example : CompleteSpace (ℂ^[I]) :=
 example : CompleteSpace (ℝ^[I]) := Tensor.toRnIsometryEquiv.completeSpace
 
 example (x : ℝ^[I]) (i : I) : Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x i = x[i] := rfl
+
+example (x : ℝ^[I]) : ‖Tensor.euclideanEquiv (K := ℝ) x‖ = ‖x‖ := by simp
 
 example (w : EuclideanSpace ℝ (Fin (nI * 1))) :
     (Tensor.toRnIsometryEquiv.symm w : ℝ^[I]) = Tensor.fromRn w := rfl
