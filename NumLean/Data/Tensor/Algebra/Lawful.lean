@@ -476,11 +476,24 @@ private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a
   simp [sq]
 
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-theorem toRn_injective : Function.Injective (toRn (X := X) (I := I) (Ks := Ks)) := by
-  intro x y h
-  apply data_ext
-  intro k hk
-  exact LawfulROps.toReal_injective (congrArg (· ⟨k, hk⟩) h)
+/-- `fromRn` is a right inverse of `toRn`. -/
+@[simp]
+theorem toRn_fromRn (w : EuclideanSpace ℝ (Fin (nI * nX))) :
+    (fromRn w : Tensor X I (Ks := Ks)).toRn = w := by
+  ext k
+  change toReal (flatEquiv (fromRn w : Tensor X I (Ks := Ks)) k) = w k
+  rw [flatEquiv_fromRn, LawfulROps.toReal_ofReal]
+
+omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+/-- `fromRn` is a left inverse of `toRn`. -/
+@[simp]
+theorem fromRn_toRn (x : Tensor X I (Ks := Ks)) : fromRn x.toRn = x := by
+  simp only [fromRn, toRn, LawfulROps.ofReal_toReal]
+  exact flatEquiv.symm_apply_apply x
+
+omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+theorem toRn_injective : Function.Injective (toRn (X := X) (I := I) (Ks := Ks)) :=
+  Function.LeftInverse.injective fromRn_toRn
 
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 @[simp]
@@ -504,12 +517,8 @@ theorem toRn_smul (a : K) (x : Tensor X I) : toRn (a • x) = toReal a • toRn 
   ext k; simp [LawfulROps.toReal_mul]
 
 omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-theorem toRn_surjective : Function.Surjective (toRn (X := X) (I := I) (Ks := Ks)) := by
-  intro w
-  refine ⟨⟨ArrayType.ofFn (nI * nX) fun k => ToReal.ofReal (w k),
-    ArrayType.size_ofFn ..⟩, ?_⟩
-  ext k
-  simp [LawfulROps.toReal_ofReal]
+theorem toRn_surjective : Function.Surjective (toRn (X := X) (I := I) (Ks := Ks)) :=
+  Function.RightInverse.surjective toRn_fromRn
 
 open scoped Bridge in
 /-- The inner product `dot` in flat coordinates (`star` is the identity on a real scalar). -/
@@ -547,10 +556,20 @@ theorem norm_toRn (x : Tensor X I) : ‖toRn x‖ = ‖x‖ := (toReal_rnorm x).
 theorem dist_toRn (x y : Tensor X I) : dist (toRn x) (toRn y) = dist x y := by
   rw [dist_eq_norm, dist_eq_norm, ← toRn_sub, norm_toRn]
 
-/-- Flat coordinates as an isometric bijection onto a Euclidean space. -/
+/-- Flat coordinates as an isometric bijection onto a Euclidean space, with inverse `fromRn`. -/
 noncomputable def toRnIsometryEquiv : Tensor X I ≃ᵢ EuclideanSpace ℝ (Fin (nI * nX)) where
-  toEquiv := Equiv.ofBijective toRn ⟨toRn_injective, toRn_surjective⟩
+  toFun := toRn
+  invFun := fromRn
+  left_inv := fromRn_toRn
+  right_inv := toRn_fromRn
   isometry_toFun := Isometry.of_dist_eq fun x y => dist_toRn x y
+
+@[simp]
+theorem toRnIsometryEquiv_apply (x : Tensor X I) : toRnIsometryEquiv x = x.toRn := rfl
+
+@[simp]
+theorem toRnIsometryEquiv_symm_apply (w : EuclideanSpace ℝ (Fin (nI * nX))) :
+    (toRnIsometryEquiv.symm w : Tensor X I) = fromRn w := rfl
 
 open scoped Bridge in
 /-- `NormedSpace K` with `K`'s bridged normed field (Mathlib's `ℝ` at `K := ℝ`). -/
