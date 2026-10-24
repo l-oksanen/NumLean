@@ -2,10 +2,10 @@ module
 
 public import NumLean.Data.STensor.Matrix
 public import NumLean.Data.STensor.Sum
-public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
+public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 
 /-!
-# The determinant of `STensor R h(n, n)`, for every `n`
+# The determinant and the inverse of `STensor R h(n, n)`, for every `n`
 
 `STensor.det A` is the Laplace (cofactor) expansion along the first row, generic in the family
 `[STensorOps R Rs]` and the scalar, written once, and computed on the component function
@@ -32,6 +32,12 @@ At `Float`, `det` compiles to straight-line code at `h(1, 1)` to `h(4, 4)`: 2 mu
 1 subtraction at `h(2, 2)`, 9 multiplications and 5 additions or subtractions at `h(3, 3)`, the
 counts of the closed forms (`Tests/STensorDet.lean`). Evaluation order: the expansion along the
 first row, `((A₀₀ M₀₀ - A₀₁ M₀₁) + A₀₂ M₀₂) - …`, each minor `Mᵢⱼ` expanded the same way.
+
+`STensor.inv A` is the adjugate times `1 / det A`, its cofactors computed by the same `detUnrolled`
+on minors read from `A`, so no minor `STensor` is built either. Its laws are under `[Field R]`:
+`toMatrix_inv` (`A.inv.toMatrix = A.toMatrix⁻¹`, with no hypothesis, as `1 / 0 = 0` and
+`Ring.inverse 0 = 0`), and `toMatrix_matMul_inv`, `toMatrix_inv_matMul` for `det A ≠ 0`. At `Float`,
+`h(2, 2)` and `h(3, 3)`, `inv` is straight-line code with one constructor and one division.
 -/
 
 @[expose] public section
@@ -93,6 +99,27 @@ specialization of `detFn`. -/
 @[inline] def det [Add R] [Sub R] [Mul R] [Zero R] [One R] (A : STensor R h(n, n)) : R :=
   detUnrolled n fun i j => A[i, j]
 
+/-- The inverse of a square matrix, `adj A / det A`: the entry `(i, j)` is the cofactor of `A` at
+`(j, i)` (the determinant of `A` without row `j` and column `i`, signed by the parity of `i + j`)
+times `r = 1 / det A`. `r` and `-r` are computed once, and the sign picks one of them, so there is
+no negation per entry. At `n = 1` it is `1 / A₀₀`. If `det A = 0` the entries are the cofactors
+times `1 / 0` (`0` in a field, `±∞` or `NaN` at `Float`).
+
+The minors are read from `A` (`A[succAboveNat j k, succAboveNat i l]`) and expanded by
+`detUnrolled`, so at a literal size up to `h(4, 4)` the code is straight-line; at `Float` the
+compiler's CSE shares the first-row minors of `det A` with the first column of the result. The
+parity test is `&&& 1`, which the compiler folds at literal indices (`% 2` does not fold). -/
+@[inline] def inv [Add R] [Sub R] [Mul R] [Neg R] [Div R] [Zero R] [One R]
+    (A : STensor R h(n, n)) : STensor R h(n, n) :=
+  match n, A with
+  | 0, _ => 0
+  | 1, A => const (1 / A.det)
+  | n + 2, A =>
+    let r := 1 / A.det
+    let nr := -r
+    ⊞ i j => (detUnrolled (n + 1) fun k l => A[succAboveNat j k, succAboveNat i l]) *
+      if (i.val + j.val) &&& 1 = 0 then r else nr
+
 /-! ### The dispatch is the recursion -/
 
 section Dispatch
@@ -149,6 +176,57 @@ theorem det_eq_det (A : STensor R h(n, n)) : A.det = A.toMatrix.det := by
   rfl
 
 end Exact
+
+/-! ### The inverse -/
+
+section Inverse
+
+variable [Field R]
+
+/-- The sign of the cofactor at `(i, j)`, `r` or `-r` by the parity of `i + j`. -/
+theorem ite_parity_eq (i j : Nat) (r : R) :
+    (if (i + j) &&& 1 = 0 then r else -r) = (-1) ^ (j + i) * r := by
+  rw [Nat.and_one_is_mod, Nat.add_comm i j]
+  rcases Nat.even_or_odd (j + i) with h | h
+  · simp [Nat.even_iff.mp h, h.neg_one_pow]
+  · simp [Nat.odd_iff.mp h, h.neg_one_pow]
+
+/-- Under `[Field R]`, `inv A` is the inverse of the Mathlib matrix of `A` (`0` if `A` is singular,
+like `A⁻¹`, since `1 / 0 = 0`). -/
+theorem toMatrix_inv (A : STensor R h(n, n)) : A.inv.toMatrix = A.toMatrix⁻¹ := by
+  rw [Matrix.inv_def, Ring.inverse_eq_inv', ← det_eq_det]
+  match n, A with
+  | 0, A => exact Subsingleton.elim _ _
+  | 1, A =>
+    ext i j
+    fin_cases i; fin_cases j
+    simp [inv, Matrix.adjugate_fin_one]
+  | n + 2, A =>
+    ext i j
+    rw [Matrix.smul_apply, Matrix.adjugate_fin_succ_eq_det_submatrix]
+    simp only [inv, toMatrix_apply, get_ofFn2, detUnrolled_eq_detFn, detFn_eq_det, ite_parity_eq]
+    rw [smul_eq_mul, one_div]
+    have : (Matrix.of fun k l => A[succAboveNat j k, succAboveNat i l]) =
+        A.toMatrix.submatrix j.succAbove i.succAbove := by
+      ext k l; simp [succAboveNat_eq]
+    rw [this]
+    ring
+
+/-- For `A` with `det A ≠ 0`, `A (inv A)` is the identity. -/
+theorem toMatrix_matMul_inv (A : STensor R h(n, n)) (h : A.det ≠ 0) :
+    (A.matMul A.inv).toMatrix = 1 := by
+  rw [toMatrix_matMul, toMatrix_inv, Matrix.mul_nonsing_inv]
+  rw [← det_eq_det]
+  exact isUnit_iff_ne_zero.mpr h
+
+/-- For `A` with `det A ≠ 0`, `(inv A) A` is the identity. -/
+theorem toMatrix_inv_matMul (A : STensor R h(n, n)) (h : A.det ≠ 0) :
+    (A.inv.matMul A).toMatrix = 1 := by
+  rw [toMatrix_matMul, toMatrix_inv, Matrix.nonsing_inv_mul]
+  rw [← det_eq_det]
+  exact isUnit_iff_ne_zero.mpr h
+
+end Inverse
 
 end STensor
 
