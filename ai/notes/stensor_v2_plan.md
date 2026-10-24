@@ -396,3 +396,93 @@ that load, 6 s of it imports). Statements, generator and generated definitions a
   section mapping `VecOf`/`Float3`/`ofCoords`/`toCoords` to the new API.
 
 **Exit criterion:** benchmarks and docs recorded; build passes.
+
+## Phase 3 results
+
+### Benchmark: FEM quadrature
+
+Module `Benchmarks/STensor/FemQuad.lean` (namespace `Benchmarks.STensor.FemQuad`), executable
+`stensorFemBenchmark`; the helpers (`F3`, `F9`, their `HasFlatRepr`, `timeRotating`, `loadavg`,
+`padRight`, `fmt`) are in `Benchmarks/STensor/Common.lean`. Rebuilt from PR #11
+(`git show forge/plan/stensor-plan:Benchmarks/STensor/FemQuad.lean`): the module docstring, `Q = 4`,
+`jacobian`, `axpy`, `lcg`, `unit`, `mkNodes`, `mkTable`, `checksum` and versions 1–3 are PR #11's,
+with the arithmetic unchanged; version 4 is new.
+
+**Kernel.** `n` linear tetrahedra, packed, 12 scalars each (node `a` at `12 e + 3 a`), and `Q = 4`
+quadrature points with the reference gradients `∇̂Nₐ(ξ_q)` (`12 q + 3 a`) and the weights (at
+`48 + q`). Per element and point: `J = Σₐ xₐ ⊗ ∇̂Nₐ`, `det J` (first-row expansion),
+`J⁻¹ = adj J * (1 / det J)`, `gₐ = J⁻ᵀ ∇̂Nₐ`, `accₐ += (w_q det J) • gₐ`; after the last point the
+four `accₐ` are written to the packed output. The figure is ns per (element, point) pair.
+
+**Versions.**
+1. Today's `Float^[3]`/`Float^[3,3]` (`⊞`, `J[i, j]`, `Tensor.matVecMul`, tensor `+` and `•`).
+2. `F3`/`F9` returned by value from `@[noinline]` per-point kernels.
+3. `F3`/`F9` read from the packed buffers with `HasFlatRepr.get`, everything `@[inline]`, the 12
+   accumulator components as the point loop's state (a continuation), nodes re-read at every point.
+4. `V4.femQuad` on the `STensor` API, no hand-written offsets and no closed forms:
+   `X D out : Tensor (STensor Float h(4, 3)) (Fin _)`, `w : Float^[Q]`. Element loop `Fin.foldl n`
+   with `let Xe := X[e]` read once per element; point loop **`Fin.foldl Q`** with an
+   `STensor Float h(4, 3)` accumulator starting at `0`; per point `let Dq := D[q]`,
+   `let J := Xe.transpose.matMul Dq`, `acc + (w[q] * J.det) • Dq.matMul J.inv` (the generic `det`
+   and `inv` of `Det.lean`); then `out.set e acc`. `V4.run` wraps the output buffer as `⟨out, h⟩` and
+   returns `.data`; in `main`, `X` is `⟨xs, _⟩` over the node buffer of versions 2 and 3 (no copy),
+   and `D`, `w` are split from the table outside the timed region.
+
+Differences from PR #11's version 4: there is no `foldRangeK` (a plain `Fin.foldl` instead), no
+`det3`/`inv3`/`matmul` (the dimension-generic `det`, `inv`, `matMul`), and the accumulator is an
+`STensor` object updated in place (PR #11's fold carried it as scalar state).
+
+**Checksums.** Equal bit for bit (`checksums equal: true`): the products of `Dq.matMul J.inv` are
+version 3's `J⁻ᵀ i j * dₐ j` with the factors swapped; `inv` forms `minor * (-r)` where version 3
+forms `cofactor * r` with `minor = -cofactor` (exact in IEEE); `det` and `matMul` are
+left-associated like version 3.
+
+**C findings** (`.lake/build/ir/Benchmarks/STensor/FemQuad.c`).
+- Point loop: `Fin.foldl.loop` specialized to `…V4_femQuad_spec__0`, a `goto _start` loop. The
+  element's 12 node coordinates are passed to it as 12 `double` arguments (the compiler unboxed
+  `Xe`: no constructor for it, and the element loop reads the nodes as 12 loads). `Dq` is 12 loads
+  from `D`, no constructor; `J`, `J.inv` and `Dq.matMul J.inv` are straight-line code in registers
+  (no constructor). The accumulator is read with 12 `lean_ctor_get_float` and rebuilt with 12
+  `lean_ctor_set_float` into the same object when it is exclusive (`lean_is_exclusive`); the only
+  `lean_alloc_ctor` is in the shared branch, taken at the first point of each element, since the
+  initial `0` is a persistent constant (`lean_obj_once`). So: one allocation per element, none per
+  point.
+- Element loop: `…V4_femQuad_spec__1___redArg`, a `goto _start` loop; 12 loads of `X`, the call of
+  the point loop, 12 in-place byte-array writes (`lean_is_exclusive` check each, as in version 3's
+  write), then `lean_dec_ref` of the accumulator.
+- Neither loop has `lean_alloc_closure`, `lean_apply_` or `lean_box_float`.
+
+Per point (version 3: the `q < Q` path of `V3.run.qloop`, without the final write; version 4: the
+body of `spec__0`):
+
+| per point | version 3 | version 4 |
+|---|---|---|
+| `lean_float_mul` | 115 | 115 |
+| `lean_float_add` | 64 | 64 |
+| `lean_float_sub` | 11 | 10 |
+| `lean_float_negate` | 0 | 1 |
+| `lean_float_div` | 1 | 1 |
+| `lean_float_once` (the literal `1`) | 1 | 1 |
+| buffer reads (`lean_sarray_cptr`) | 25 (12 nodes, 12 gradients, 1 weight) | 13 (12 gradients, 1 weight) |
+| `lean_nat_add` | 25 | 1 |
+| `lean_nat_mul` | 1 | 1 |
+| `lean_nat_dec_lt` / `lean_nat_dec_le` | 2 / 1 | 1 / 0 |
+| `lean_nat_shiftr`, `lean_byte_array_size` | 1, 1 | 0, 0 |
+| `lean_unbox` / `lean_usize_of_nat` (offsets) | 25 / 0 | 1 / 1 |
+| accumulator `lean_ctor_get_float` / `lean_ctor_set_float` | 0 / 0 (12 `double` arguments) | 12 / 12 |
+| `lean_alloc_ctor` | 0 | 0 (1 per element, shared path) |
+| `lean_dec` | 34 | 4 |
+
+The float operations agree except that the generic `inv` forms `-r` once (one `lean_float_negate`)
+and reuses `det`'s first-row minor `J₁₀ J₂₂ - J₁₂ J₂₀` as it is (times `-r`), where version 3
+subtracts once more for its negation `J₁₂ J₂₀ - J₁₀ J₂₂` (one `lean_float_sub` fewer); version 3 recomputes
+the offsets of all 25 reads in `Nat` and checks the table bounds at every point, version 4 computes
+one `USize` offset per point and has the bounds in the types. Version 4 keeps the accumulator in
+memory (12 loads and 12 stores per point) where version 3 keeps it in registers.
+
+**Commands.**
+```
+lake build stensorFemBenchmark
+LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorFemBenchmark [trials [n [reps]]]
+```
+(defaults: 11 trials, `n = 4096`, 20 repetitions). Timings: a later step.

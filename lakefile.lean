@@ -161,3 +161,8 @@ lean_lib Tests.ForAllNotation where
 lean_lib Tests where
 
 lean_lib Benchmarks.STensor.Common where
+
+lean_exe stensorFemBenchmark where
+  root := `Benchmarks.STensor.FemQuad
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
