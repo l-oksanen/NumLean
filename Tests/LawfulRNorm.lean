@@ -17,6 +17,7 @@ example : LawfulRNorm (ℝ^[3]) := inferInstance
 example : LawfulRNorm (ℝ^[2, 3]) := inferInstance
 example : LawfulRNorm (Tensor (ℝ^[3]) (Fin 2)) := inferInstance
 example : LawfulRNorm (ℂ^[3]) := inferInstance
+example : LawfulRNorm (Tensor (ℂ^[3]) (Fin 2)) := inferInstance
 
 example : LawfulRNormInner ℝ (ℝ^[3]) := inferInstance
 example : LawfulRNormInner ℝ (ℝ^[2, 3]) := inferInstance
@@ -39,5 +40,7 @@ example (x : ℝ^[2, 3]) : 0 ≤ RNorm.rnorm x := rnorm_nonneg_generic x
 example (x : Tensor (ℝ^[3]) (Fin 2)) : 0 ≤ RNorm.rnorm x := rnorm_nonneg_generic x
 example (x : ℂ^[3]) : 0 ≤ RNorm.rnorm x := rnorm_nonneg_generic x
 example (x : ℝ^[3] × ℝ^[2]) : 0 ≤ RNorm.rnorm x := rnorm_nonneg_generic x
+
+example (x : ℂ^[3]) : RNorm.rnorm x = ‖x‖ := Tensor.rnorm_eq_norm x
 
 end NumLean.Tests.LawfulRNormTests

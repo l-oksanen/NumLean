@@ -91,6 +91,9 @@ here.
   `X` and the index type `I` (binders `[HasDefaultFlatRepr X Ks] [ArrayType Ks S]
   [HasDefaultFlatRepr S Ks] [HasFlatRepr X Ks nX] [IndexType I nI] [TensorRingOps Ks S]
   [LawfulTensorRingOps Ks S]`, `S` the storage scalar):
+  - (Merged in review round 1, r4: `instLawfulRNormReal` and `instLawfulRNormComplex` became the one
+    `RCLike`-generic `Tensor.instLawfulRNorm`, and `rnorm_eq_norm_real`/`rnorm_eq_norm_complex` the
+    one `Tensor.rnorm_eq_norm`; the next two items describe the pair as it was in Phase 1.)
   - `instLawfulRNormReal : LawfulRNorm (Tensor X I)` at `S = ℝ`: covers `ℝ^[I]`, `ℝ^[I, J]` and
     nested `Tensor (ℝ^[J]) I`; proof `rnorm x = ‖x‖` by `rfl` (`rnorm_eq_norm_real`).
   - `instLawfulRNormComplex : LawfulRNorm (Tensor X I)` at `S = ℂ`: covers `ℂ^[I]`, also generic in
@@ -1152,7 +1155,7 @@ Status: **done**, documentation only (the one Lean change is a docstring); gate 
     conventions, specification, within 1.09 of hand-written loops, the missing PCG direction,
     `Tests/RangeKernels.lean`); the tables stay in § Phase 3 decisions.
 - `LawfulRNorm`/`LawfulRNormInner` docstrings (`RNorm/Lawful.lean`) name the real instances
-  (`Tensor.instLawfulRNormReal`, `Tensor.instLawfulRNormComplex`, `instLawfulRNormProd`,
+  (`Tensor.instLawfulRNorm`, after the merge of review round 1, `instLawfulRNormProd`,
   `Tensor.instLawfulRNormInner`, `instLawfulRNormInnerProd`), say floats have none, and mark
   `newtonKrylov`/`minimize` as SciLean's.
 - § Downstream cleanup has one entry per item, with the files and declarations to delete or replace:
@@ -1167,7 +1170,7 @@ Status: **done**, documentation only (the one Lean change is a docstring); gate 
 
 ### Review round 1 decisions
 
-Status: **r1–r3 done** (the other steps of the round are recorded below as they are done). The round's
+Status: **r1, r3, r4 done** (the other steps of the round are recorded below as they are done). The round's
 comments are PR #12, comment-519 (items 1–4).
 
 **r1: slice views instead of range kernels (SciLeanAMR 12.2).** No library declaration was added.
@@ -1512,6 +1515,33 @@ comments are PR #12, comment-519 (items 1–4).
   `Complex64` descriptor arrays remain). Rows in `### Removed names`; the NumLeanOpenCL work tree
   that uses the two functions is in § Downstream cleanup.
 
+**r4: one `RCLike`-generic `LawfulRNorm` instance for tensors (comment-519, item 4).** Merged.
+`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean` has one section over `{K} [RCLike K]` (the variable
+line of the `Inner` instance) with `Tensor.rnorm_eq_norm : RNorm.rnorm x = ‖x‖ := rfl` and
+`Tensor.instLawfulRNorm [Module ℝ (Tensor X I)] [IsScalarTower ℝ K (Tensor X I)] : LawfulRNorm
+(Tensor X I)`; `rnorm_smul` is `← algebraMap_smul K c v`, `norm_smul`, `RCLike.algebraMap_eq_ofReal`,
+`RCLike.norm_ofReal`. The two instance arguments are there because a generic `RCLike K` gives no
+`SMul ℝ (Tensor X I)`; at `ℝ` they are the tensor's own `Module ℝ`, at `ℂ` Mathlib's
+`Module.complexToReal` with its scalar tower. `Tests/LawfulRNorm.lean` passes unchanged (including
+`rnorm_nonneg_generic` at `ℂ^[3]`) with two new examples (`LawfulRNorm (Tensor (ℂ^[3]) (Fin 2))`,
+`Tensor.rnorm_eq_norm` at `ℂ^[3]`). The names are updated in the `LawfulRNorm` docstring, the Algebra
+README, Phase 1 decisions, Phase 4 decisions and N24 of § Downstream cleanup, and `### Removed names`
+has the two rows. The fallback (keep both instances) was **not** taken. Cost of instance search,
+measured as the number of `LawfulRNorm`/`LawfulRNormInner` examples of the test that fail under
+`-DsynthInstance.maxHeartbeats=N` (old = the two instances, new = the merged one):
+
+| N | old: failing example lines | new: failing example lines |
+|---:|---|---|
+| 500 | the 4 product examples | the 4 product examples and `ℝ^[3]`, `ℝ^[2,3]`, `Tensor (ℝ^[3]) (Fin 2)`, `ℂ^[3]`, `Tensor (ℂ^[3]) (Fin 2)` and 2 of the `rnorm_nonneg_generic` examples |
+| 1000 | 3 product examples | the 4 product examples and `ℂ^[3]`, `Tensor (ℂ^[3]) (Fin 2)` |
+| 2000 | 1 product example | the same 1 |
+| 4000, 20000 (the default) | none | none |
+
+So the merged instance needs a few hundred heartbeats more than the old one (between 500 and 2000
+instead of below 500 at the tensor examples; the products dominate in both), far below the default
+limit of 20000, and the elaboration time of the test file is unchanged (18 s, import-dominated).
+Judged acceptable; a user who lowers `synthInstance.maxHeartbeats` below ~2000 sees the difference.
+
 ## Downstream cleanup
 
 Paths are relative to `~/scilean/SciLean` (SciLean) and `~/scilean/SciLeanAMR` (SciLeanAMR), as
@@ -1527,9 +1557,9 @@ own branches, each after the NumLean pin moves past G1.
     delete `instLawfulRNormTensorReal`, `instLawfulRNormInnerTensorReal`,
     `instLawfulRNormTensorNested`, `instLawfulRNormInnerTensorNested`,
     `instLawfulRNormTensorComplex`, `instLawfulRNormProd`, `instLawfulRNormInnerProd`. NumLean's
-    are `Tensor.instLawfulRNormReal` (every tensor over `ℝ`: `ℝ^[J]`, `ℝ^[I, J]`, nested),
-    `Tensor.instLawfulRNormComplex` (`ℂ^[J]`), `Tensor.instLawfulRNormInner` (over `RCLike`,
-    also `ℂ`), `instLawfulRNormProd` and `instLawfulRNormInnerProd`. The local lemma
+    are `Tensor.instLawfulRNorm` (every tensor over an `RCLike` storage scalar: `ℝ^[J]`, `ℝ^[I, J]`,
+    nested, `ℂ^[J]`; it takes `[Module ℝ (Tensor X I)] [IsScalarTower ℝ K (Tensor X I)]`),
+    `Tensor.instLawfulRNormInner` (over `RCLike`, also `ℂ`), `instLawfulRNormProd` and `instLawfulRNormInnerProd`. The local lemma
     `rnorm_nonneg_of_lawful` (used in `instLawfulRNormProd` there) becomes
     `LawfulRNorm.rnorm_nonneg`. The `GAP(N16)` and `GAP(N26)` items of that file are not G1 and
     stay (`rnorm_eq_norm_tensor`, `instFiniteDimensionalTensorReal`, …).
@@ -1685,3 +1715,5 @@ own branches, each after the NumLean pin moves past G1.
 | `ArrayType.axpyRangeLoop`, `xpayRangeLoop`, `scalRangeLoop`, `normSqLoop`, `weightedDotStrided`, `rangeStop`, `rangeCount`, `residualLoop`, the eight `…RangeImpl`s | (none: internal kernels of the removed range operations) | review 1 |
 | `NumLean.Tensor.loopShape`, `NumLean.Tensor.loopStrides` (module `NumLean.Data.Tensor.LoopShape`) | (none: `Tensor.walk1`/`walk2`, `Tensor.layoutCount`, `Tensor.layoutContiguous`) | review 1 |
 | `NumLean.ArrayType.layoutBlockBase` | (none: internal; `layoutGatherImpl` runs `Tensor.walk1` with the new internal `unsafe` kernel `ArrayType.gatherStrided`) | review 1 |
+| `NumLean.Tensor.rnorm_eq_norm_real`, `NumLean.Tensor.rnorm_eq_norm_complex` | `NumLean.Tensor.rnorm_eq_norm` (generic over `RCLike`) | review 1 |
+| `NumLean.Tensor.instLawfulRNormReal`, `NumLean.Tensor.instLawfulRNormComplex` | `NumLean.Tensor.instLawfulRNorm` (generic over `RCLike`; takes `[Module ℝ (Tensor X I)] [IsScalarTower ℝ K (Tensor X I)]`) | review 1 |

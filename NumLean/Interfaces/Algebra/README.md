@@ -308,10 +308,11 @@ They live in `NumLean/Interfaces/Algebra/RNorm/Lawful.lean`, which the aggregato
 `AdjointSpace.Basic`. Consequences: `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`,
 `LawfulRNorm.rnorm_nonneg`.
 
-Instances (`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`): `Tensor.instLawfulRNormReal` for every
-tensor over `ℝ` (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`), `Tensor.instLawfulRNormComplex`
-for every tensor over `ℂ`, and `Tensor.instLawfulRNormInner`, generic over an `[RCLike K]` storage
-scalar (so `ℂ^[I]` too). Products (`NumLean/Data/Prod/Algebra/LawfulRNorm.lean`):
+Instances (`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`): `Tensor.instLawfulRNorm` for every
+tensor over an `[RCLike K]` storage scalar (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`,
+`ℂ^[I]`; its `Module ℝ` and `IsScalarTower ℝ K` arguments are the tensor's own at `ℝ` and Mathlib's
+`Module.complexToReal` at `ℂ`; `Tensor.rnorm_eq_norm` is `rfl`), and `Tensor.instLawfulRNormInner`,
+generic over the same `[RCLike K]` storage scalar. Products (`NumLean/Data/Prod/Algebra/LawfulRNorm.lean`):
 `instLawfulRNormProd` and `instLawfulRNormInnerProd`. Floats have none.
 
 Generic code takes them as instance arguments, never as hypotheses: `[LawfulRNorm X]` for error

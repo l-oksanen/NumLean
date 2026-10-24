@@ -15,9 +15,8 @@ It is a `Lawful*` class because rounded norms (`Float`) violate these laws (desi
 The laws are stated on `rnorm` and not through Mathlib's `‖·‖` because the Mathlib norm on a
 product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.
 
-Instances: `Tensor.instLawfulRNormReal` covers every tensor over the real storage scalar `ℝ`
-(`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`) and `Tensor.instLawfulRNormComplex` every tensor
-over the complex storage scalar `ℂ` (`ℂ^[I]` and the like), both in
+Instances: `Tensor.instLawfulRNorm` covers every tensor over an `RCLike` storage scalar
+(`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`, `ℂ^[I]`), in
 `NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`. `instLawfulRNormProd` covers products of lawful
 components (the L2 `instRNormProd`), in `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`. Floats have
 no instance: rounded norms break the laws. -/
