@@ -12,6 +12,7 @@ public import Tests.BucketScatter
 public import Tests.Buffer
 public import Tests.STensorBasic
 public import Tests.STensorConvert
+public import Tests.STensorDet
 public import Tests.STensorFamily
 public import Tests.STensorFlatRepr
 public import Tests.STensorIR

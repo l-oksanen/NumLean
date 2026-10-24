@@ -14,3 +14,4 @@ public import NumLean.Data.STensor.Float32
 public import NumLean.Data.STensor.Float64
 public import NumLean.Data.STensor.LinAlg
 public import NumLean.Data.STensor.Matrix
+public import NumLean.Data.STensor.Det
