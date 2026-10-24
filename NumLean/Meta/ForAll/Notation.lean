@@ -59,11 +59,6 @@ syntax (name := doForAll)
 syntax (name := doForAllFast)
   "for_all_fast " optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq : doElem
 
--- @[app_unexpander NumLean.Fold.fold] def unexpandFoldFold : Lean.PrettyPrinter.Unexpander
---   | `($(_) $xs:term $_init:term fun $x:ident $_h:ident $_s:ident => $body:term) =>
---       `(doElem| for_all $x:ident in $xs do $body:term)
---   | _ => throw ()
-
 @[macro doForAll] meta def expandDoForAll : Macro := fun stx => do
   match stx with
   | `(doForAll| for_all $[$_ : ]? $_:ident in $_ do $_) =>

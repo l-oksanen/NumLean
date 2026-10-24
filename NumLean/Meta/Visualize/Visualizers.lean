@@ -280,9 +280,6 @@ def prodBox (left : α) (right : β) (options : ProdOptions := {}) : ProdBox α 
   left := left
   right := right
 
-/-- Backwards-compatible alias for the original high-rank layout visual data name. -/
-abbrev HighRankLayoutVis := HighRankTensorVis
-
 end Visualize
 
 instance : Visualizer Visualize.LaTeX where

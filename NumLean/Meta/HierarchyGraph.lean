@@ -232,9 +232,6 @@ meta def generateHierarchyGraphWithTags (tags : Array Name := #[]) : CoreM Hiera
     classes := mergeClassNodes (closeClassNodes classes classEdges instances)
     return { classes, classEdges, instances }
 
-meta def generateHierarchyGraph (tag? : Option Name := none) : CoreM HierarchyGraph := do
-  generateHierarchyGraphWithTags (tag?.map (#[·]) |>.getD #[])
-
 meta def edgeKindJson : HierarchyEdgeKind → Json
   | .extends => Json.str "extends"
   | .assumes => Json.str "assumes"
@@ -273,9 +270,6 @@ meta def hierarchyGraphJson (graph : HierarchyGraph) : Json := Json.mkObj [
   ("classEdges", Json.arr (graph.classEdges.map classEdgeJson)),
   ("instances", Json.arr (graph.instances.map instanceEdgeJson))
 ]
-
-meta def generateHierarchyGraphJson (tag? : Option Name := none) : CoreM Json := do
-  return hierarchyGraphJson (← generateHierarchyGraph tag?)
 
 meta def generateHierarchyGraphJsonWithTags (tags : Array Name := #[]) : CoreM Json := do
   return hierarchyGraphJson (← generateHierarchyGraphWithTags tags)

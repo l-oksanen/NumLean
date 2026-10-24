@@ -30,27 +30,13 @@ meta def javascriptMeta : String :=
 meta def Component : ProofWidgets.Component Json where
   javascript := javascriptMeta
 
-def str (s : String) : Json := Json.str s
-
-def obj (fields : List (String × Json)) : Json := Json.mkObj fields
-
 end Visualize
-
-namespace Visualizer
-
-def toRpc {α : Type u} [v : Visualizer α] (x : α) : StateM RpcObjectStore Json :=
-  v.encodeProps x
-
-def javascriptFor {α : Type u} [Visualizer α] (_x : α) : String :=
-  Visualizer.javascript (α := α)
-
-end Visualizer
 
 namespace Visualizable
 
 def toRpc {α : Type u} {vis : Type v} [Visualizable α vis] [Visualizer vis]
     (x : α) : StateM RpcObjectStore Json :=
-  Visualizer.toRpc (Visualizable.toVis (vis := vis) x)
+  Visualizer.encodeProps (Visualizable.toVis (vis := vis) x)
 
 def javascriptFor {α : Type u} {vis : Type v} [Visualizable α vis] [Visualizer vis]
     (_x : α) : String :=
