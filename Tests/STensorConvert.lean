@@ -42,7 +42,71 @@ example {I : Type} {nI : Nat} [IndexType I nI] (t : Tensor (Tensor R J) I) :
 example {I : Type} {nI : Nat} [IndexType I nI] (t : Tensor (STensor R s) I) :
     ofTensors (STensor.toTensors (J := J) t) = t := ofTensors_toTensors t
 
+-- the element law, for every scalar (floats included), with `RowMajor` found by instance search
+example [TensorIndexType.RowMajor J nJ r s] {I : Type} {nI : Nat} [IndexType I nI]
+    (t : Tensor (Tensor R J) I) (i : I) : (ofTensors t : Tensor (STensor R s) I)[i] = ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example [TensorIndexType.RowMajor J nJ r s] {I : Type} {nI : Nat} [IndexType I nI]
+    (t : Tensor (STensor R s) I) (i : I) :
+    (STensor.toTensors t : Tensor (Tensor R J) I)[i] = toTensor t[i] :=
+  getElem_toTensors t i
+
 end Generic
+
+/-! ### The element law at a symbolic shape, `J = FinHTuple s` -/
+
+section Symbolic
+
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
+  {Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {I : Type} {nI : Nat} [IndexType I nI]
+
+example : TensorIndexType.RowMajor (FinHTuple s) s.numel r s := inferInstance
+
+example (t : Tensor (Tensor R (FinHTuple s)) I) (i : I) :
+    (ofTensors t : Tensor (STensor R s) I)[i] = ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example (t : Tensor (STensor R s) I) (i : I) :
+    (STensor.toTensors t : Tensor (Tensor R (FinHTuple s)) I)[i] = toTensor t[i] :=
+  getElem_toTensors t i
+
+end Symbolic
+
+/-! ### The instances: `Unit`, `Fin n`, `FinHTuple`, products -/
+
+example : TensorIndexType.RowMajor Unit 1 .unit h() := inferInstance
+example (n : Nat) : TensorIndexType.RowMajor (Fin n) n .leaf h(n) := inferInstance
+example (m n : Nat) : TensorIndexType.RowMajor (Fin m × Fin n) (m * n) _ h(m, n) := inferInstance
+example (m n k : Nat) :
+    TensorIndexType.RowMajor ((Fin m × Fin n) × Fin k) (m * n * k) _ (HTuple.prod h(m, n) h(k)) :=
+  inferInstance
+
+/-! ### At `Float`, `ℝ`: the element law applied -/
+
+example (t : (Float^[3, 3])^[2]) (i : Fin 2) :
+    (STensor.ofTensors t : Tensor (STensor Float h(3, 3)) (Fin 2))[i] = STensor.ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example (t : Tensor (STensor Float h(3, 3)) (Fin 2)) (i : Fin 2) :
+    (STensor.toTensors t : (Float^[3, 3])^[2])[i] = STensor.toTensor t[i] :=
+  getElem_toTensors t i
+
+example (t : (ℝ^[3])^[4]) (i : Fin 4) :
+    (STensor.ofTensors t : Tensor (STensor ℝ h(3)) (Fin 4))[i] = STensor.ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example (t : Tensor (STensor ℝ h(3)) (Fin 4)) (i : Fin 4) :
+    (STensor.toTensors t : (ℝ^[3])^[4])[i] = STensor.toTensor t[i] :=
+  getElem_toTensors t i
+
+-- the elements, read through the law (the point of it: no `Fin 3` index is needed)
+example (t : (ℝ^[3])^[4]) (i j : Fin 4) (k : Fin 3) (h : i = j) :
+    (STensor.ofTensors t : Tensor (STensor ℝ h(3)) (Fin 4))[i][k] = t[j][k] := by
+  subst h
+  rw [getElem_ofTensors]
+  simp [FinHTuple.ix1]
+  rfl
 
 /-! ### At `ℝ`: the round trips are used at `ℝ^[3]` -/
 
