@@ -42,6 +42,11 @@ and the family (the instance `HasFlatRepr (STensor R s)` is declared once, from 
 has no writer field): one `ArrayType.uset` per component at a covered shape, the `USize` loop of
 `HasFlatRepr.writeFlatImpl` elsewhere.
 
+`generate_unrolled_sums`, run once in `NumLean/Data/STensor/Sum.lean`, generates the sums over
+`Fin n` `STensor.unrolledSum` and `STensor.unrolledAltSum` (`f 0 - f 1 + f 2 - …`), generic in the
+scalar, left-associated, unrolled up to `maxVectorLength` (the longest covered vector) and a
+`Fin.foldl` loop above.
+
 All generated references to the scalar, the storage, the library and the generated declarations
 are fully qualified, so no namespace or `open` of the call site captures them. Every application of
 a component function is `inline (f …)`: without it the function, used several times, is
@@ -74,6 +79,10 @@ entries ≥ 1. -/
 meta def coveredShapes : List (List Nat) :=
   (List.range 16).map (fun n => [n + 1]) ++
     (List.range 4).flatMap fun m => (List.range 4).map fun n => [m + 1, n + 1]
+
+/-- The longest covered vector: the sums over `Fin n` are unrolled up to it. -/
+meta def maxVectorLength : Nat :=
+  (coveredShapes.filterMap fun | [n] => some n | _ => none).foldl max 0
 
 /-- The structure of a covered shape, relative to the family's namespace: `T6` for `[6]`, `T2x3`
 for `[2, 3]`. -/
@@ -508,6 +517,58 @@ syntax (name := generateSTensorFlatWriter) "generate_stensor_flat_writer" : comm
 @[command_elab generateSTensorFlatWriter] meta def elabGenerateSTensorFlatWriter : CommandElab
   | `(generate_stensor_flat_writer) => do genFlatWriter (← alts coveredShapes)
   | _ => throwUnsupportedSyntax
+
+/-- The match alternatives of an unrolled sum over `Fin n`, for `n` up to `maxVectorLength`, then a
+loop. `sign i` says whether the term `i` is subtracted (the alternating sum) instead of added;
+`loop` is the loop for `n + (maxVectorLength + 1)` and `zero` the empty sum. Every application of `f`
+is `inline (f …)` (without it the function, used several times, is lambda-lifted and its index
+dispatch runs at run time) except at `n = 1`, where it is applied once and the compiler rejects the
+marker on an application that reduces to a parameter. There is no leading `0 +`. -/
+meta def unrolledAlts (sign : Nat → Bool) (loop : Term) : CommandElabM (Array (TSyntax
+    ``Lean.Parser.Term.matchAlt)) := do
+  let k := maxVectorLength
+  let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
+  ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | 0, _ => 0))
+  ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | 1, f => f ⟨0, by decide⟩))
+  for n in (List.range (k - 1)).map (· + 2) do
+    let terms ← (List.range n).toArray.mapM fun i => `(inline (f ⟨$(natLit i), by decide⟩))
+    let mut body := terms[0]!
+    for i in List.range (n - 1) do
+      body ← if sign (i + 1) then `($body - $(terms[i + 1]!)) else `($body + $(terms[i + 1]!))
+    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | $(natLit n), f => $body))
+  ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | n + $(natLit (k + 1)), f => $loop))
+  return ms
+
+/-- `generate_unrolled_sums`: `NumLean.STensor.unrolledSum` and `NumLean.STensor.unrolledAltSum`,
+the sum `f 0 + f 1 + …` and the alternating sum `f 0 - f 1 + f 2 - …` over `Fin n`, both
+left-associated, unrolled for `n` up to `maxVectorLength` and a loop above. Run once, in
+`NumLean/Data/STensor/Sum.lean`. -/
+syntax (name := generateUnrolledSums) "generate_unrolled_sums" : command
+
+@[command_elab generateUnrolledSums] meta def elabGenerateUnrolledSums : CommandElab := fun _ => do
+  let k := maxVectorLength
+  let ms ← unrolledAlts (fun _ => false)
+    (← `(Fin.foldl (n + $(natLit (k + 1))) (fun acc i => acc + f i) 0))
+  let doc := mkDoc s!"The sum `f 0 + f 1 + …` over `Fin n`, left-associated: for `n ≤ {k}` unrolled \
+    (`n - 1` additions, every application of `f` inlined at a literal index, no `0 +`), for larger \
+    `n` a `Fin.foldl` loop from `0`. At `Float` the evaluation order is the one of the code; the \
+    law `unrolledSum_eq_sum` holds in any `AddCommMonoid`."
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent `NumLean.STensor `unrolledSum) {R : Type} [Add R] [Zero R]
+        {n : Nat} (f : Fin n → R) : R :=
+      match n, f with $ms:matchAlt*))
+  let ms ← unrolledAlts (fun i => i % 2 == 1)
+    (← `(Fin.foldl (n + $(natLit (k + 1)))
+      (fun acc i => if i.val % 2 == 0 then acc + f i else acc - f i) 0))
+  let doc := mkDoc s!"The alternating sum `f 0 - f 1 + f 2 - …` over `Fin n`, left-associated, so \
+    `((f 0 - f 1) + f 2) - …`: for `n ≤ {k}` unrolled (`n - 1` additions and subtractions, no sign \
+    multiplications or negations, no `0 +`), for larger `n` a `Fin.foldl` loop from `0` that adds \
+    the terms of even index and subtracts the others. The law `unrolledAltSum_eq_sum` holds in \
+    any `CommRing`."
+  elabCommand (← `($doc:docComment
+    @[inline] def $(declIdent `NumLean.STensor `unrolledAltSum) {R : Type} [Add R] [Sub R] [Zero R]
+        {n : Nat} (f : Fin n → R) : R :=
+      match n, f with $ms:matchAlt*))
 
 end Generate
 

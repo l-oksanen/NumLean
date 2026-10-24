@@ -135,6 +135,7 @@ public import NumLean.Data.STensor.Notation
 public import NumLean.Data.STensor.Ops
 public import NumLean.Data.STensor.Packed
 public import NumLean.Data.STensor.Real
+public import NumLean.Data.STensor.Sum
 public import NumLean.Data.Sigma
 public import NumLean.Data.Tensor
 public import NumLean.Data.Tensor.Algebra

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.STensor.Basic
 public import NumLean.Data.STensor.Real
+public import NumLean.Data.STensor.Sum
 public import NumLean.Data.STensor.Packed
 public import NumLean.Data.STensor.Generate
 public import NumLean.Data.STensor.GetElem
