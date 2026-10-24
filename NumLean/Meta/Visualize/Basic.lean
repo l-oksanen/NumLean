@@ -2,6 +2,8 @@ module
 
 public import Lean.Server.Rpc.Basic
 public import ProofWidgets.Component.Basic
+public import NumLean.Meta.Visualize.JavaScript
+public meta import NumLean.Meta.Visualize.JavaScript
 
 @[expose] public section
 
@@ -20,15 +22,9 @@ class Visualizable (α : Type u) (vis : outParam (Type v)) where
 
 namespace Visualize
 
-def javascript : String :=
-  (include_str ".." / ".." / ".." / "js" / "visualize.js") ++ "\n/* numlean-visualize-v50 */"
-
-meta def javascriptMeta : String :=
-  (include_str ".." / ".." / ".." / "js" / "visualize.js") ++ "\n/* numlean-visualize-v50 */"
-
 @[widget_module]
 meta def Component : ProofWidgets.Component Json where
-  javascript := javascriptMeta
+  javascript := javascript
 
 end Visualize
 

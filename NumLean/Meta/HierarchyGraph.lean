@@ -3,6 +3,8 @@ module
 public import Lean
 public import Lean.Data.Json.FromToJson
 public import NumLean.Meta.Visualize.Basic
+public import NumLean.Meta.HierarchyGraph.Types
+public meta import NumLean.Meta.HierarchyGraph.Types
 
 @[expose] public section
 
@@ -10,42 +12,6 @@ namespace NumLean
 namespace HierarchyGraph
 
 open Lean Meta Elab Command Server ProofWidgets
-
-inductive HierarchyEdgeKind where
-  | extends
-  | assumes
-deriving Repr, BEq, Inhabited, ToJson, FromJson
-
-structure HierarchyClassNode where
-  name : Name
-  label : String
-  type : String
-  tag? : Option Name
-  tags : Array Name := #[]
-deriving Repr, Inhabited, ToJson, FromJson
-
-structure HierarchyClassEdge where
-  source : Name
-  target : Name
-  kind : HierarchyEdgeKind
-deriving Repr, Inhabited, ToJson, FromJson
-
-structure HierarchyInstanceEdge where
-  name : Name
-  label : String
-  inputs : Array Name
-  output : Name
-  type : String
-  priority? : Option Nat
-  tag? : Option Name
-  tags : Array Name := #[]
-deriving Repr, Inhabited, ToJson, FromJson
-
-structure HierarchyGraph where
-  classes : Array HierarchyClassNode
-  classEdges : Array HierarchyClassEdge
-  instances : Array HierarchyInstanceEdge
-deriving Repr, Inhabited, ToJson, FromJson
 
 structure HierarchyGraphEntry where
   declName : Name
@@ -232,47 +198,8 @@ meta def generateHierarchyGraphWithTags (tags : Array Name := #[]) : CoreM Hiera
     classes := mergeClassNodes (closeClassNodes classes classEdges instances)
     return { classes, classEdges, instances }
 
-meta def edgeKindJson : HierarchyEdgeKind → Json
-  | .extends => Json.str "extends"
-  | .assumes => Json.str "assumes"
-
-meta def nameJson (name : Name) : Json := Json.str name.toString
-
-meta def nameArrayJson (names : Array Name) : Json := Json.arr (names.map nameJson)
-
-meta def classNodeJson (node : HierarchyClassNode) : Json := Json.mkObj [
-  ("name", nameJson node.name),
-  ("label", Json.str node.label),
-  ("type", Json.str node.type),
-  ("tag?", node.tag?.map nameJson |>.getD Json.null),
-  ("tags", nameArrayJson node.tags)
-]
-
-meta def classEdgeJson (edge : HierarchyClassEdge) : Json := Json.mkObj [
-  ("source", nameJson edge.source),
-  ("target", nameJson edge.target),
-  ("kind", edgeKindJson edge.kind)
-]
-
-meta def instanceEdgeJson (edge : HierarchyInstanceEdge) : Json := Json.mkObj [
-  ("name", nameJson edge.name),
-  ("label", Json.str edge.label),
-  ("inputs", nameArrayJson edge.inputs),
-  ("output", nameJson edge.output),
-  ("type", Json.str edge.type),
-  ("priority?", edge.priority?.map (fun n => Json.str (toString n)) |>.getD Json.null),
-  ("tag?", edge.tag?.map nameJson |>.getD Json.null),
-  ("tags", nameArrayJson edge.tags)
-]
-
-meta def hierarchyGraphJson (graph : HierarchyGraph) : Json := Json.mkObj [
-  ("classes", Json.arr (graph.classes.map classNodeJson)),
-  ("classEdges", Json.arr (graph.classEdges.map classEdgeJson)),
-  ("instances", Json.arr (graph.instances.map instanceEdgeJson))
-]
-
 meta def generateHierarchyGraphJsonWithTags (tags : Array Name := #[]) : CoreM Json := do
-  return hierarchyGraphJson (← generateHierarchyGraphWithTags tags)
+  return toJson (← generateHierarchyGraphWithTags tags)
 
 end HierarchyGraph
 
@@ -290,9 +217,9 @@ namespace HierarchyGraph
 
 open Lean Elab Command Server ProofWidgets
 
-syntax (name := hierarchyGraphJsonCmd) "#hierarchy_graph_json" (ppSpace ident)* : command
+syntax (name := printHierarchyGraphCmd) "#hierarchy_graph_json" (ppSpace ident)* : command
 
-@[command_elab hierarchyGraphJsonCmd]
+@[command_elab printHierarchyGraphCmd]
 meta def elabHierarchyGraphJson : CommandElab := fun stx => do
   let tags ← match stx with
     | `(#hierarchy_graph_json $[$tags]*) => pure (tags.map fun tag => tag.getId)
@@ -309,8 +236,8 @@ meta def elabVisualizeHierarchyGraph : CommandElab := fun stx => do
     | _ => throwUnsupportedSyntax
   let graph ← liftCoreM <| generateHierarchyGraphWithTags tags
   liftCoreM <| Widget.savePanelWidgetInfo
-    (hash Visualize.javascriptMeta)
-    (pure (hierarchyGraphJson graph))
+    (hash Visualize.javascript)
+    (pure (toJson graph))
     stx
 
 end HierarchyGraph
