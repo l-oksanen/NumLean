@@ -157,6 +157,10 @@ instance {r} {shape : HTuple Nat r} :
     simp
     exact (rfl : (toFin i).val = i.val.rowMajorIndex shape).symm
 
+/-- A tensor-shaped index type is its own tensor index type: its shape is the canonical one. -/
+instance {r} {shape : HTuple Nat r} :
+    TensorIndexType (FinHTuple shape) shape.numel r shape where
+
 /-- Default h-rank of `Fin n` is `.leaf` -/
 instance : TensorIndexType (Fin n) n .leaf (.leaf n) where
 
