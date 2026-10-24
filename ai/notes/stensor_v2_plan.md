@@ -84,7 +84,7 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
 7. **Interop:** zero-copy conversion between `(R^[…])^[n]` and `(STensor R s)^[n]` (same packed buffer,
    checked by `ptrAddrUnsafe` of `.data`), and `toTensor`/`ofTensor` for a single value.
 
-## Phase 1: Core type, generator, families
+## Phase 1: Core type, generator, families [done]
 
 - Items 1, 2, 5, 6, 7 and the componentwise instances of item 1.
 - **Exit test:** shape-generic code elaborates with only `{Rs} [STensorOps R Rs]` and the scalar
@@ -97,29 +97,73 @@ IR checks pass; elaboration time of the generated families recorded.
 
 ## Phase 1 results
 
-Elaboration time of the generated families (2026-10-24, `taskset -c 11`, load average 5–12 from other
-builds on the machine). Per part, in CPU seconds with `Elab.async false` (each part includes its proofs,
-kernel check and code generation); `Float` and `Float32` agree within noise, two runs each:
+Status: **done** (2026-10-24). Exit test: `Tests/STensorExit.lean`.
 
-| part                                                  | seconds   |
-|-------------------------------------------------------|-----------|
-| structures with `get` and `ofFn` (32 shapes)          | 2.8–3.6   |
-| per-shape lemmas `T….get_ofFn` (32 shapes)            | 1.9–2.4   |
-| `Rep`                                                 | 0.2–0.3   |
-| dispatched `get`                                      | 2.7–3.0   |
-| dispatched `ofFn`                                     | 1.1       |
-| dispatched laws `get_ofFn`, `ofFn_get`                | 9.6–11.4  |
-| instance                                              | < 0.1     |
-| **family total**                                      | 18.5–21.7 |
+### Modules
 
-Module totals per family: `lake env lean --profile` of `Float64.lean` pinned, 24.5 s wall (2.1 s imports,
-5.4–6.4 s interpretation of the generator, the two dispatched laws in parallel 10.5–12 s); `lake build` of
-`Float64` and `Float32` together unpinned: 19 s wall each, in parallel (60 s CPU for both); pinned to one
-core: 54 s for the two. **PR #11: 16–19 s per family**, with more content (fold loops, `unrolledSum`, flat
-representation), so this is on par; nothing is saved by the fresh design here. Half of the time is the two
-dispatched laws: each match costs about 0.3 s per alternative, because the `rfl` or lemma step unfolds the
-dispatched `get` and `ofFn` (matches over all 33 alternatives). If the time matters, the laws are the place
-to cut (e.g. stating them per shape only and dispatching in one `match` on a smaller family of alternatives).
+| module (`NumLean/Data/STensor/…`) | names |
+|---|---|
+| `Basic` | `STensorOps` (`get`, `ofFn`, `const`, `get_ofFn`, `ofFn_get`, `get_const`), `STensor`, `STensor.get/ofFn/const`, `ext`, `FinHTuple.ix1/ix2` |
+| `Real` | the ℝ instance (`fun s => FinHTuple s → ℝ`, `const c := fun _ => c`) |
+| `Packed` | `STensor.Packed` (fallback), `get/uget/read/ofFn`, row-major laws |
+| `Generate` | `generate_stensor_family`, `generate_stensor_flat_writer`, `Generate.coveredShapes` |
+| `Float64`, `Float32` | the generated families `T…`, `Rep`, `get`, `ofFn`, `const`, laws, `instSTensorOps` |
+| `GetElem` | `x[i]` for `FinHTuple s`, `Fin`, `Nat`, `Fin × Fin`, `Nat × Nat` |
+| `Ops` | `Zero` (as `const 0`), `Add`, `Sub`, `Neg`, `SMul R` and their laws |
+| `HasFlatRepr` | `flatIndex`, `unflatten`, `STensor.readFlat/writeFlat`, `instHasFlatRepr`, `instHasDefaultFlatRepr` |
+| `Convert` | `toTensor/ofTensor`, `ofTensors/toTensors`, `getElem_ofTensors/toTensors` |
+| `Notation` | `⊞` at an expected `STensor`, `ofFn1/ofFn2`, delaborators |
+| `NumLean/Interfaces/HasFlatRepr/OfFlatFn` | `HasFlatRepr.ofFlatFn`, `ofFlatFnWithSet`, `ofFlatFnWithGetSet`, `writeFlat`, `readFlat`, `pushFlatFrom` |
+
+### IR results (`Float`, `Tests/STensorExit.lean`, `Tests/STensorFamily.lean`, `Tests/STensorOps.lean`)
+
+- `x[k]`, `x[i, j]` at numerals and `x.get` at a literal index, at `h(2)`, `h(3)`, `h(2, 2)`, `h(3, 3)`:
+  exactly one `sproj` at offset 8, 16, 24, 40; no `case`, `_closed`, `Nat.`, `HTuple`, `box`, `app `, `pap `.
+- `STensor.ofFn fun i => a * x[i]` and `⊞ …` at the same shapes: exactly one `ctor_`, no `_lam_`.
+- `0` and `const c`: one `ctor_`, no `_lam_` (`0` sits in a `_closed` constant). `Float32` agrees.
+- A `Tensor` of small tensors reads with `ureadFloat` per component and writes with `uwriteFloat` per
+  component, no loop or closure (`Tests/STensorFlatRepr.lean`).
+
+### Decisions taken
+
+- `const` is a third class field (owner, s5); `ofFn fun _ => c` by hand at a covered shape is unsupported.
+- The flat writer is generated once and generic in the scalar; the reader is the instance's own
+  (`ofFlatFnWithGetSet`); the flat length is `s.numel` folded by a `@[csimp]` (details under s7 below).
+- Notation postponement: `⊞` at an unknown expected type calls `tryPostpone` (so `acc + ⊞ k => f k`
+  sees the type of `acc`), and falls back to the `Tensor` builder if none arrives.
+
+Elaboration time of the generated families, re-measured after s5 added `const` (2026-10-24,
+`taskset -c 11`, load average 4–8; `Elab.async false`, `trace.profiler` with threshold 30 ms, parts summed
+from the top-level commands of the generator; so each part includes its proofs, kernel check and code
+generation; `Float` twice, `Float32` once, which agree within noise). CPU seconds:
+
+| part                                                                      | before `const` (s4) | now       |
+|---------------------------------------------------------------------------|---------------------|-----------|
+| structures with `get`, `ofFn` and now also `const` (32 shapes)            | 2.8–3.6             | 2.3–2.5   |
+| per-shape lemmas `T….get_ofFn` and now also `T….get_const` (32 shapes)    | 1.9–2.4             | 3.3–3.5   |
+| `Rep`                                                                     | 0.2–0.3             | 0.2–0.3   |
+| dispatched `get`                                                          | 2.7–3.0             | 2.9–3.1   |
+| dispatched `ofFn`                                                         | 1.1                 | 1.1–1.2   |
+| dispatched `const`                                                        | –                   | 0.6–0.7   |
+| dispatched laws `get_ofFn`, `ofFn_get` (5.3–5.5 s each) and `get_const` (4.2 s) | 9.6–11.4      | 14.9–16.3 |
+| instance                                                                  | < 0.1               | < 0.1     |
+| **family total (profiler on)**                                            | 18.5–21.7           | 27.0–28.6 |
+
+(The profiler adds overhead: without it `Float64.lean` alone interprets the generator in 20.5 s.
+Parts below 30 ms are not counted, so the per-shape rows are slightly low.) The structures row is
+lower than in s4 although it now includes `const`, which is a measurement difference (profiler
+threshold); the family grew by about 8 s, nearly all of it the third dispatched law `get_const` (4.2 s)
+and the per-shape `get_const` lemmas (1.1 s).
+
+Module totals per family, now: `lake env lean --profile` of `Float64.lean` pinned, 30–31 s wall (2.0–2.6 s
+imports, 20–21 s interpretation of the generator including the elaboration it drives, 1.7 s type checking);
+`Float64.lean` and `Float32.lean` compiled together unpinned (load 4): 20.5–21.5 s wall each, 37–38 s CPU
+each (the laws run in parallel). Before `const` (s4): 24.5 s pinned, 19 s wall unpinned. **PR #11: 16–19 s
+per family**, with more content (fold loops, `unrolledSum`, flat representation), so the families are
+now a little slower than PR #11's. Two thirds of the time is the three dispatched laws: each match costs
+about 0.3 s per alternative, because the `rfl` or lemma step unfolds the dispatched `get`, `ofFn` and
+`const` (matches over all 33 alternatives). If the time matters, the laws are the place to cut (e.g.
+stating them per shape only and dispatching in one `match` on a smaller family of alternatives).
 
 **Found in s5, resolved by the `const` field:** the generated `T….ofFn` applies `inline` to every component
 application, and the compiler (`Simp/InlineCandidate.lean`) rejects the marker when the component function is
