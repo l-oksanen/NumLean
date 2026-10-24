@@ -182,7 +182,7 @@ theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
     A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
   rfl
 
-theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
+private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] * x[fromFin (I := J) j] := by
@@ -207,7 +207,7 @@ theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     HTuple.leaf_toScalar, toFin, FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
-theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
+private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
     (j : Fin nJ) :
     (x *ᵥ A)[fromFin (I := J) j] =
       ∑ i : Fin nI, x[fromFin (I := I) i] * A[fromFin (I := I) i, fromFin (I := J) j] := by
@@ -234,7 +234,7 @@ theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   rw [mul_comm]
   rfl
 
-theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L))
+private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : Fin nI) (k : Fin nL) :
     (A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k] =
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] *
@@ -253,6 +253,48 @@ theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L))
   congr 2
   · exact (rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)
   · exact (rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)
+
+/-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
+theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
+    (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
+  have h := getElem_matVecMul_fin A x (IndexType.toFin i)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact Equiv.sum_comp (IndexType.equivFin (I := J)).symm fun j => A[i, j] * x[j]
+
+/-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. -/
+theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
+    (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
+  have h := getElem_vecMatMul_fin x A (IndexType.toFin j)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact Equiv.sum_comp (IndexType.equivFin (I := I)).symm fun i => x[i] * A[i, j]
+
+/-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. -/
+theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
+    (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
+  have h := getElem_matMul_fin A B (IndexType.toFin i) (IndexType.toFin l)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact Equiv.sum_comp (IndexType.equivFin (I := J)).symm fun j => A[i, j] * B[j, l]
+
+@[simp]
+theorem matrixEquiv_mulVec (A : Tensor R (I × J)) (x : Tensor R J) :
+    linearEquivFun (A *ᵥ x) = (matrixEquiv A).mulVec (linearEquivFun x) := by
+  funext i
+  simp [getElem_matVecMul, Matrix.mulVec, dotProduct]
+
+@[simp]
+theorem matrixEquiv_vecMul (A : Tensor R (I × J)) (x : Tensor R I) :
+    linearEquivFun (x *ᵥ A) = Matrix.vecMul (linearEquivFun x) (matrixEquiv A) := by
+  funext j
+  simp [getElem_vecMatMul, Matrix.vecMul, dotProduct]
+
+@[simp]
+theorem matrixEquiv_mul (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
+    matrixEquiv (A *ᵥ B) = matrixEquiv A * matrixEquiv B := by
+  ext i l
+  simp [getElem_matMul, Matrix.mul_apply]
 
 end MatrixEquiv
 
