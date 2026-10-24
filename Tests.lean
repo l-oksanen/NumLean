@@ -45,6 +45,7 @@ public import Tests.HTupleProfileRefines
 public import Tests.HTupleRangeIterators
 public import Tests.CopyInto
 public import Tests.HasFlatReprDeriving
+public import Tests.HasFlatReprOfFlatFn
 public import Tests.HierarchyGraph
 public import Tests.InstanceSearchBoundary
 public import Tests.IntegerTensors

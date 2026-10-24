@@ -199,7 +199,11 @@ assumption that makes it sound. The ones that reinterpret or trust:
     product `Impl`s), `NumLean/Data/ByteRepr/Scalars.lean`, `NumLean/Data/Buffer/Basic.lean`,
     `NumLean/Data/Buffer/InPlace.lean`, `NumLean/Data/ArrayType/Impl/TensorType.lean`,
     `NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`, `NumLean/Data/ArrayType/TensorScatter.lean`,
-    `NumLean/Data/Tensor/HasFlatRepr.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`,
+    `NumLean/Data/Tensor/HasFlatRepr.lean`, `NumLean/Interfaces/HasFlatRepr/OfFlatFn.lean`
+    (`HasFlatRepr.writeFlatImpl`: the block writer of `HasFlatRepr.ofFlatFn`, a `USize` loop of
+    `ArrayType.uset` that takes `j < n` and the block as in bounds; `HasFlatRepr.readFlatImpl`: `n`
+    `ArrayType.uget`s at an offset taken as in bounds),
+    `NumLean/Data/Scalars/Complex64/RealAction.lean`,
     `NumLean/Data/Scalars/Complex64/Impl/TensorAlgebra.lean` and
     `NumLean/Data/Scalars/Complex32/RealAction.lean`.
   - `Float.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and the
