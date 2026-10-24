@@ -185,9 +185,9 @@ lemma), and some simp lemmas still carry `(K := K)` in their statements.
 removed names (`finvecEquiv`, `flatK`, `flatKIsometryEquiv`, `euclideanToFun`, `euclideanInvFun`,
 `fromEuclidean` as a standalone def, `toEuclid`) occurs in `NumLean/` or `Tests/` (grep in the gate).
 
-## Phase 2: Lemma consolidation, assumptions, statements, docs
+## Phase 2: Lemma consolidation, assumptions, statements, docs [done]
 
-- Items 3, 4, 6. One lemma per fact, at its owner; assumption levels trimmed (show for each map
+- Items 3, 4, 6 (done). One lemma per fact, at its owner; assumption levels trimmed (show for each map
   the instance arguments before and after in the plan note); rounding statements in the new vocabulary.
 - `#print axioms` guards for the bridges, `matrixEquiv_mulVec`/`_vecMul`/`_mul`, `euclideanEquiv`'s
   norm identity and the `toRnIsometryEquiv` inverse.
@@ -238,6 +238,25 @@ Phase 2 decisions (planner):
    (`matrixEquiv_mulVec/_vecMul/_mul`, `getElem_matVecMul/_vecMatMul/_matMul`), the Euclidean norm
    identity (`euclideanEquiv`, `norm_toEuclidean`) and the storage inverse (`toRnIsometryEquiv`,
    `toRnIsometryEquiv_symm_apply`, `toRn_fromRn`, `fromRn_toRn`). It is imported by `Tests.lean`.
+10. `NumLean/Interfaces/README.md` has the section "Coordinates" (the two coordinate systems, the
+    derived-maps table, which map to use for what); the module docstrings of `ToRn.lean`, `Lawful.lean`,
+    `Equiv.lean` and `MatrixRounding.lean` agree with it.
+
+State at the end of Phase 2 (gate passed): items 3, 4 and 6 are done, plus the axiom guards and the
+docs. `lake build NumLeanAll Tests` passes with no warnings; the grep for the removed names (including
+the Phase 2 ones) is empty; no two `@[simp]` lemmas in `Data/Tensor/Algebra/` state the same fact (read
+by the gate, not by a `#check` file). The tables below record the assumption changes and the removed
+names.
+
+Carried forward (small, none blocks the phase):
+- The Normed tier of `Lawful.lean` (`reK_*`, `star_inner`, `inner_eq_dot`, `norm_eq_sqrt_sum`) still
+  uses `omit … in`. It predates Phase 2, and the declarations take only what they need.
+- The README "derived maps" table: the `toCn` row leaves out `FieldOps R`, and the
+  `toRnIsometryEquiv` row leaves out `HasDefaultFlatRepr K Ks` (not a common tensor argument for the
+  table's purpose); both should be added when the README is next touched.
+- `MatrixRounding.lean` still uses `K` as an index type (`L` is the name used in `Equiv.lean`),
+  and has a number of lines over 100 bytes, some of them older docstrings.
+- `Equiv.lean` has a few lines over 100 bytes by byte count (probably multi-byte characters).
 
 ### Phase 2: instance arguments before and after
 
