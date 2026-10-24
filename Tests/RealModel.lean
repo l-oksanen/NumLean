@@ -36,7 +36,7 @@ example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := rf
 example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := by
   with_reducible_and_instances rfl
 
--- the standalone instance in `Data/Scalars/Real.lean` vs the parent of `RealModelOps`
+-- the standalone instance in `Data/Scalars/Real/HasFlatRepr.lean` vs the parent of `RealModelOps`
 example : (inferInstance : HasDefaultFlatRepr ℝ (Array ℝ)) =
     (RealModelOps.toHasDefaultFlatRepr : HasDefaultFlatRepr ℝ (Array ℝ)) := rfl
 example : (inferInstance : HasDefaultFlatRepr ℝ (Array ℝ)) =

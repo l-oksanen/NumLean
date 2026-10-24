@@ -2,7 +2,7 @@ module
 
 public import Init.Data.Float.Float32
 public import NumLean.Data.Scalars.FmaNative
-public import NumLean.Data.Scalars.Float32.Basic
+public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.IEEE.Fma
 
 /-!

@@ -1,6 +1,5 @@
 module
 
-public import NumLean.Data.Scalars.UInt8
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Tensor.Basic
 

@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.Real
+public import NumLean.Data.Scalars.Real.Algebra
+public import NumLean.Data.Scalars.Real.HasFlatRepr
 public import NumLean.Interfaces.HasFlatRepr
 
 @[expose] public section
@@ -19,9 +20,6 @@ mentioning the order, `make`, `algebraMap` or the complex functions are those of
 -/
 
 namespace NumLean
-
-/-- Tensors of complex numbers use `Array ℂ`, the specification storage. -/
-instance instHasDefaultFlatReprComplex : HasDefaultFlatRepr ℂ (Array ℂ) where
 
 /-- On `ℂ` over `ℝ`, `toComplex` is the identity. -/
 theorem toComplex_complex (z : ℂ) : RCOps.toComplex (R := ℝ) z = z := rfl

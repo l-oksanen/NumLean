@@ -75,7 +75,6 @@ public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.FmaNative
 public import NumLean.Data.Scalars.Float32
 public import NumLean.Data.Scalars.Float32.Algebra
-public import NumLean.Data.Scalars.Float32.Basic
 public import NumLean.Data.Scalars.Float32.Fma
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float32.HasFlatRepr
@@ -113,10 +112,8 @@ public import NumLean.Data.Scalars.Real.Algebra
 public import NumLean.Data.Scalars.Real.Rounding
 public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Data.Scalars.Real.ComplexModel
+public import NumLean.Data.Scalars.Real.HasFlatRepr
 public import NumLean.Data.Scalars.Real.RealModel
-public import NumLean.Data.Scalars.UInt8
-public import NumLean.Data.Scalars.UInt8.Basic
-public import NumLean.Data.Scalars.UInt8.HasFlatRepr
 public import NumLean.Data.Sigma
 public import NumLean.Data.Tensor
 public import NumLean.Data.Tensor.Algebra

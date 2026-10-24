@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.Float32.Basic
+public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.IEEE.OfRat
 public import NumLean.Interfaces.Algebra.RNorm

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Buffer
-public import NumLean.Data.Scalars.Float32.Basic
+public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
