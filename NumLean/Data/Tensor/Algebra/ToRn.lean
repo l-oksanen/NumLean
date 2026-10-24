@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Interfaces.ToReal
+public import NumLean.Interfaces.Rounding.ROps
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 @[expose] public section
@@ -23,20 +24,22 @@ coordinates; the inverse laws need `LawfulROps` and are in `Lawful.lean`), and
 model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_smul`,
 `toRnIsometryEquiv` in `Data/Tensor/Algebra/Lawful.lean`).
 
-* `flatEquiv_apply'`, `toRn_apply'`, `toCn_apply'`: the coordinates through the flat view `x.flat[k]`;
+* `flatEquiv_apply'`, `toRn_apply'`, `toCn_apply'`: the coordinates through the flat view
+  `x.flat[k]`;
 * `norm_toRn_sq`, `norm_toCn_sq`, `norm_toRn_eq_sqrt`: the norm as a sum over the flat entries;
   they are `simp` lemmas from right to left, so `simp` turns `∑ k, toReal (x.flat[k]) ^ 2` and its
   square root into `‖toRn x‖ ^ 2` and `‖toRn x‖`;
+* `toCn_apply_eq_toRn`: for a real storage scalar (`ROps K`, `LawfulRoundingROps K`) `toCn` is `toRn`
+  cast into `ℂ`;
 * `toRealVec`, `toRealMatrix`, `toComplexVec`, `toComplexMatrix`: the entries of a vector or
-  matrix tensor as a `Fin nI → ℝ` / `Matrix (Fin nI) (Fin nJ) ℝ` (or `ℂ`), which Mathlib's
-  `*ᵥ`, `dotProduct` and `*` act on; `toRealVec_eq_toRn` relates the vector to `toRn`. The lemmas
-  that they are the `finvecEquiv`/`matrixEquiv` images are in `Data/Tensor/Algebra/Equiv.lean`;
+  matrix tensor, `I`-indexed, as `I → ℝ` / `Matrix I J ℝ` (or `ℂ`), which Mathlib's `*ᵥ`,
+  `dotProduct` and `*` act on, through `equivFun`; `toRealVec_eq_toRn` relates the vector to
+  `toRn`. The bridges to the bundled equivalences `linearEquivFun` and `matrixEquiv` are in
+  `Data/Tensor/Algebra/Equiv.lean`;
 * `|A|` for a real matrix, the entrywise absolute value, with `Matrix.abs_apply`: Mathlib has no
   entrywise lattice order on `Matrix`, so the instance `Matrix.EntrywiseOrder.instLattice` is
-  *scoped* (`open scoped Matrix.EntrywiseOrder`), like the norms `Matrix.Norms.*`. On `Fin n → ℝ`
-  `|v|` is Mathlib's, with `Pi.abs_apply`;
-* `toEuclid v`, the vector `v : Fin n → ℝ` as a point of `EuclideanSpace ℝ (Fin n)`, so that
-  Euclidean norms of `toRealVec` expressions are `‖toEuclid v‖`.
+  *scoped* (`open scoped Matrix.EntrywiseOrder`), like the norms `Matrix.Norms.*`. On `I → ℝ`
+  `|v|` is Mathlib's, with `Pi.abs_apply`.
 -/
 
 namespace Matrix
@@ -65,13 +68,6 @@ open Tensor
 variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [IndexType I nI]
-
-/-- A real vector as a point of `EuclideanSpace ℝ (Fin n)`: the Euclidean norm `‖toEuclid v‖` of
-`v : Fin n → ℝ` is `√(∑ i, v i ^ 2)`. -/
-abbrev toEuclid {n : ℕ} (v : Fin n → ℝ) : EuclideanSpace ℝ (Fin n) := WithLp.toLp 2 v
-
-@[simp]
-theorem toEuclid_apply {n : ℕ} (v : Fin n → ℝ) (i : Fin n) : toEuclid v i = v i := rfl
 
 /-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
 theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
@@ -235,7 +231,7 @@ end Complex
 /-! ### Vectors and matrices
 
 The entries of a vector tensor `x : Tensor R I` and of a matrix tensor `A : Tensor R (I × J)`, read
-through `toReal` (resp. `RCOps.toComplex`) as a function `Fin nI → ℝ` and a Mathlib `Matrix`, so
+through `toReal` (resp. `RCOps.toComplex`) as a function `I → ℝ` and a Mathlib `Matrix I J ℝ`, so
 that `*ᵥ`, `dotProduct` and `*` apply to them. -/
 
 section Entries
@@ -248,27 +244,26 @@ section Real
 variable [ToReal R]
 
 /-- The exact real values of the entries of a vector tensor. -/
-noncomputable def toRealVec (x : Tensor R I) : Fin nI → ℝ :=
-  fun i => toReal x[fromFin (I := I) i]
+noncomputable def toRealVec (x : Tensor R I) : I → ℝ :=
+  fun i => toReal (equivFun x i)
 
 /-- The exact real values of the entries of a matrix tensor. -/
-noncomputable def toRealMatrix (A : Tensor R (I × J)) : Matrix (Fin nI) (Fin nJ) ℝ :=
-  Matrix.of fun i j => toReal (A[fromFin (I := I) i, fromFin (I := J) j])
+noncomputable def toRealMatrix (A : Tensor R (I × J)) : Matrix I J ℝ :=
+  Matrix.of fun i j => toReal (equivFun A (i, j))
 
 @[simp]
-theorem toRealVec_apply (x : Tensor R I) (i : Fin nI) :
-    toRealVec x i = toReal x[fromFin (I := I) i] := rfl
+theorem toRealVec_apply (x : Tensor R I) (i : I) : toRealVec x i = toReal (x[i]) := rfl
 
 @[simp]
-theorem toRealMatrix_apply (A : Tensor R (I × J)) (i : Fin nI) (j : Fin nJ) :
-    toRealMatrix A i j = toReal (A[fromFin (I := I) i, fromFin (I := J) j]) := rfl
+theorem toRealMatrix_apply (A : Tensor R (I × J)) (i : I) (j : J) :
+    toRealMatrix A i j = toReal (A[i, j]) := rfl
 
 /-- A vector tensor is a tensor with one scalar per entry, `nX = 1`; its `toRn` is `toRealVec`
 up to the cast `nI * 1 = nI`. -/
-theorem toRealVec_eq_toRn (x : Tensor R I) (i : Fin nI) :
-    toRealVec x i = toRn x (Fin.cast (Nat.mul_one nI).symm i) := by
+theorem toRealVec_eq_toRn (x : Tensor R I) (i : I) :
+    toRealVec x i = toRn x (Fin.cast (Nat.mul_one nI).symm (toFin i)) := by
   rw [toRn_apply, toRealVec_apply, getElem_eq_get]
-  simp [Tensor.get, offset, HasFlatRepr.get, IndexType.toFin_fromFin]
+  simp [Tensor.get, offset, HasFlatRepr.get]
 
 end Real
 
@@ -277,23 +272,40 @@ section Complex
 variable {R' : Type} [FieldOps R'] [RCOps R' R] [ToReal R']
 
 /-- The complex values of the entries of a vector tensor over a complex scalar. -/
-noncomputable def toComplexVec (x : Tensor R I) : Fin nI → ℂ :=
-  fun i => RCOps.toComplex x[fromFin (I := I) i]
+noncomputable def toComplexVec (x : Tensor R I) : I → ℂ :=
+  fun i => RCOps.toComplex (equivFun x i)
 
 /-- The complex values of the entries of a matrix tensor over a complex scalar. -/
-noncomputable def toComplexMatrix (A : Tensor R (I × J)) : Matrix (Fin nI) (Fin nJ) ℂ :=
-  Matrix.of fun i j => RCOps.toComplex (A[fromFin (I := I) i, fromFin (I := J) j])
+noncomputable def toComplexMatrix (A : Tensor R (I × J)) : Matrix I J ℂ :=
+  Matrix.of fun i j => RCOps.toComplex (equivFun A (i, j))
 
 @[simp]
-theorem toComplexVec_apply (x : Tensor R I) (i : Fin nI) :
-    toComplexVec x i = RCOps.toComplex x[fromFin (I := I) i] := rfl
+theorem toComplexVec_apply (x : Tensor R I) (i : I) :
+    toComplexVec x i = RCOps.toComplex (x[i]) := rfl
 
 @[simp]
-theorem toComplexMatrix_apply (A : Tensor R (I × J)) (i : Fin nI) (j : Fin nJ) :
-    toComplexMatrix A i j = RCOps.toComplex (A[fromFin (I := I) i, fromFin (I := J) j]) := rfl
+theorem toComplexMatrix_apply (A : Tensor R (I × J)) (i : I) (j : J) :
+    toComplexMatrix A i j = RCOps.toComplex (A[i, j]) := rfl
 
 end Complex
 
 end Entries
+
+section RealData
+
+variable {X : Type u} {I : Type v}
+  {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [IndexType I nI] [ROps K] [ToReal K] [LawfulRoundingROps K]
+
+/-- For a real storage scalar, `toCn` is `toRn` cast into `ℂ`. -/
+theorem toCn_apply_eq_toRn (x : Tensor X I) (k : Fin (nI * nX)) :
+    toCn x k = (toRn x k : ℂ) := by
+  apply Complex.ext
+  · simp [toCn, toRn, RCOps.toComplex, ROps.re_eq]
+  · simp only [toCn, RCOps.toComplex_im, Complex.ofReal_im]
+    rw [show RCOps.im (flatEquiv x k) = 0 from ROps.im_eq_zero _,
+      LawfulRoundingROps.toReal_zero]
+
+end RealData
 
 end NumLean.Tensor
