@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.View
-public import NumLean.Data.HTuple.RangeNotation
+public import NumLean.Data.HTuple.GetElemTactic
 public meta import NumLean.Data.HTuple.Basic
 public meta import Lean
 
@@ -11,6 +11,13 @@ namespace NumLean
 namespace Tensor
 
 open Lean Elab Term Meta Macro
+
+declare_syntax_cat hrange_axis (behavior := both)
+syntax term : hrange_axis
+syntax ":" : hrange_axis
+syntax term ":" : hrange_axis
+syntax ":" term : hrange_axis
+syntax term ":" term : hrange_axis
 
 declare_syntax_cat tensor_slice_axis (behavior := both)
 syntax hrange_axis : tensor_slice_axis

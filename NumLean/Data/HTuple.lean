@@ -8,6 +8,6 @@ public import NumLean.Data.HTuple.Range
 public import NumLean.Data.HTuple.RangeIterator
 public import NumLean.Data.HTuple.Fold
 public import NumLean.Data.HTuple.Order
-public import NumLean.Data.HTuple.RangeNotation
+public import NumLean.Data.HTuple.GetElemTactic
 @[expose] public section
 
