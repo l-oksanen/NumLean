@@ -92,7 +92,7 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
   found at a variable `s`. At `Float`, `h(2)`, `h(3)`, `h(2, 2)`, `h(3, 3)`: `get` at a literal index is
   one field read and `ofFn` one constructor (IR checks).
 
-**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; exit test and
+**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no unproved declarations; exit test and
 IR checks pass; elaboration time of the generated families recorded.
 
 ## Phase 1 results
@@ -225,7 +225,7 @@ row-major (`flatIndex`, with non-recursive rank-1/rank-2 fast paths, and `unflat
   except the result, at **both** dimension 2 and dimension 3 (IR checks per operation, `det` and
   `inv` included, with the operation counts recorded).
 
-**Exit criterion:** `lake build NumLeanAll Tests` passes; no `sorry`; `#print axioms` guards for the
+**Exit criterion:** `lake build NumLeanAll Tests` passes; no unproved declarations; guards on the foundations used by the
 main theorems; IR checks and operation counts recorded.
 
 ## Phase 3: Benchmarks and documentation
