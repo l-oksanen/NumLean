@@ -107,6 +107,33 @@ theorem get_data_neg (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (-x).da
     ArrayType.get (-x).data k hk = -ArrayType.get x.data k (lt_size_data_of x hk) := by
   simp only [neg_def, get_data_smul, neg_one_mul]
 
+omit [HasDefaultFlatRepr K Ks] [Star K] [LawfulRingOps K] [TensorRingOps Ks K]
+  [LawfulTensorRingOps Ks K] in
+open scoped Bridge in
+@[simp]
+theorem flatEquiv_zero : flatEquiv (0 : Tensor X I) = (0 : Fin (nI * nX) → K) := by
+  funext k; simp
+
+open scoped Bridge in
+@[simp]
+theorem flatEquiv_add (x y : Tensor X I) : flatEquiv (x + y) = flatEquiv x + flatEquiv y := by
+  funext k; simp
+
+open scoped Bridge in
+@[simp]
+theorem flatEquiv_neg (x : Tensor X I) : flatEquiv (-x) = -flatEquiv x := by
+  funext k; simp
+
+open scoped Bridge in
+@[simp]
+theorem flatEquiv_sub (x y : Tensor X I) : flatEquiv (x - y) = flatEquiv x - flatEquiv y := by
+  funext k; simp
+
+omit [LawfulRingOps K] in
+@[simp]
+theorem flatEquiv_smul (a : K) (x : Tensor X I) : flatEquiv (a • x) = a • flatEquiv x := by
+  funext k; simp
+
 @[simp]
 theorem getElem_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (xs ys : Tensor X I) (i : I) :
     (xs + ys)[i] = xs[i] + ys[i] := by
@@ -245,7 +272,10 @@ sesquilinear `dot` (`VMul.lean`, `⟪x, y⟫ = ∑ star xᵢ * yᵢ`), `rnorm x 
 (`Ops.lean`), and Mathlib's `NormedAddCommGroup`, `NormedSpace`, `InnerProductSpace` and
 `CompleteSpace` are built from them through the `NumLean.Bridge` terms: `‖x‖ = toReal (rnorm x)`
 and `⟪x, y⟫ = x.dot y` hold by `rfl`. The flat formulas (`‖x‖ = √(∑ ‖xᵢ‖²)` and friends) are
-lemmas.
+lemmas. The norm laws and completeness are read off the canonical `flatEquiv : Tensor X I ≃
+(Fin (nI * nX) → K)` (`ToRn.lean`), which is additive and `K`-homogeneous (`flatEquiv_add`, …) and
+an isometry onto `ℓ²(Fin (nI * nX), K)` (`norm_toLp_flatEquiv`, private); `instCompleteSpace`
+builds that isometry locally.
 
 The scalar `K` is a lawful NumLean scalar over a lawful real scalar `R`
 (`[ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]`; the one `toReal` of `R` reads the norms and the real and imaginary parts): a real scalar (`K := R`, e.g. `ℝ`) or a complex
@@ -350,68 +380,30 @@ theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
   rw [rnorm_def, LawfulROps.toReal_sqrt]
   exact congrArg Real.sqrt (toReal_re_inner_self x)
 
-/-- The flat data as a vector of the Euclidean space `ℓ²(Fin (nI * nX), K)` (with the bridged
-normed field `K`): an isometric linear bijection (`norm_flatK`). -/
-def flatK (x : Tensor X I) : PiLp 2 (fun _ : Fin (nI * nX) => K) :=
-  WithLp.toLp 2 fun k => ArrayType.get x.data k.1 (x.lt_size_data k.2)
-
 open scoped Bridge in
-theorem norm_flatK (x : Tensor X I) : ‖flatK x‖ = toReal (RNorm.rnorm (R := R) x) := by
+/-- The norm of the flat coordinates `flatEquiv x` in `ℓ²(Fin (nI * nX), K)` (bridged normed field
+`K`) is the tensor norm. -/
+private theorem norm_toLp_flatEquiv (x : Tensor X I) :
+    ‖(WithLp.toLp 2 (flatEquiv x) : PiLp 2 fun _ : Fin (nI * nX) => K)‖ =
+      toReal (RNorm.rnorm (R := R) x) := by
   rw [toReal_rnorm_eq_sqrt_sum, PiLp.norm_eq_of_L2]
   rfl
-
-omit [HasDefaultFlatRepr K Ks] in
-theorem flatK_injective : Function.Injective (flatK (X := X) (I := I) (Ks := Ks)) := by
-  intro x y h
-  apply data_ext
-  intro k hk
-  exact congrArg (fun v : PiLp 2 (fun _ : Fin (nI * nX) => K) => v ⟨k, hk⟩) h
-
-omit [HasDefaultFlatRepr K Ks] in
-theorem flatK_surjective : Function.Surjective (flatK (X := X) (I := I) (Ks := Ks)) := by
-  intro w
-  refine ⟨⟨ArrayType.ofFn (nI * nX) fun k => w k, ArrayType.size_ofFn ..⟩, ?_⟩
-  ext k
-  simp [flatK]
-
-omit [LawfulROps R] in
-open scoped Bridge in
-theorem flatK_add (x y : Tensor X I) : flatK (x + y) = flatK x + flatK y := by
-  ext k; simp [flatK]
-
-omit [LawfulROps R] in
-open scoped Bridge in
-theorem flatK_neg (x : Tensor X I) : flatK (-x) = -flatK x := by
-  ext k; simp [flatK]
-
-omit [LawfulROps R] in
-open scoped Bridge in
-theorem flatK_sub (x y : Tensor X I) : flatK (x - y) = flatK x - flatK y := by
-  ext k; simp [flatK]
-
-omit [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K] in
-open scoped Bridge in
-theorem flatK_smul (a : K) (x : Tensor X I) : flatK (a • x) = a • flatK x := by
-  ext k; simp [flatK]
-
-omit [HasDefaultFlatRepr K Ks] [LawfulROps R] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-open scoped Bridge in
-theorem flatK_zero : flatK (0 : Tensor X I) = 0 := by
-  ext k; simp [flatK]
 
 open scoped Bridge in
 instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) where
   rnorm_zero := by
-    rw [← norm_flatK, flatK_zero, norm_zero]
+    rw [← norm_toLp_flatEquiv, flatEquiv_zero, WithLp.toLp_zero, norm_zero]
   rnorm_neg x := by
-    rw [← norm_flatK, ← norm_flatK, flatK_neg, norm_neg]
+    rw [← norm_toLp_flatEquiv, ← norm_toLp_flatEquiv, flatEquiv_neg, WithLp.toLp_neg, norm_neg]
   rnorm_add_le x y := by
-    rw [← norm_flatK, ← norm_flatK, ← norm_flatK, flatK_add]
+    rw [← norm_toLp_flatEquiv, ← norm_toLp_flatEquiv, ← norm_toLp_flatEquiv, flatEquiv_add,
+      WithLp.toLp_add]
     exact norm_add_le _ _
   eq_zero_of_rnorm_eq_zero x h := by
     change toReal (RNorm.rnorm (R := R) _) = 0 at h
-    rw [← norm_flatK, norm_eq_zero] at h
-    exact flatK_injective (h.trans flatK_zero.symm)
+    rw [← norm_toLp_flatEquiv, norm_eq_zero, ← WithLp.toLp_zero 2, ← flatEquiv_zero (X := X) (I := I),
+      (WithLp.toLp_injective 2).eq_iff] at h
+    exact flatEquiv.injective h
 
 /-- `‖x‖ := toReal (rnorm x)`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
 noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) :=
@@ -433,24 +425,24 @@ open scoped Bridge in
 /-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `toReal (rnorm a)` of `K`. -/
 theorem norm_smul' (a : K) (x : Tensor X I) :
     ‖a • x‖ = toReal (RNorm.rnorm (R := R) a) * ‖x‖ := by
-  rw [norm_def, norm_def, ← norm_flatK, ← norm_flatK, flatK_smul, norm_smul]
+  rw [norm_def, norm_def, ← norm_toLp_flatEquiv, ← norm_toLp_flatEquiv, flatEquiv_smul,
+    WithLp.toLp_smul, norm_smul]
   rfl
 
 open scoped Bridge in
-/-- Flat data as an isometric bijection onto `ℓ²(Fin (nI * nX), K)` (bridged structure on `K`). -/
-noncomputable def flatKIsometryEquiv : Tensor X I ≃ᵢ PiLp 2 (fun _ : Fin (nI * nX) => K) where
-  toEquiv := Equiv.ofBijective flatK ⟨flatK_injective, flatK_surjective⟩
-  isometry_toFun := Isometry.of_dist_eq fun x y => by
-    change dist (flatK x) (flatK y) = dist x y
-    rw [dist_eq_norm, dist_eq_norm, ← flatK_sub, norm_flatK]
-    rfl
-
-open scoped Bridge in
 /-- Finite tensors over a lawful scalar are complete (gap N15): `K` is complete
-(`LawfulRCOps.complete`), hence so is `ℓ²(Fin (nI * nX), K)`. -/
+(`LawfulRCOps.complete`), hence so is `ℓ²(Fin (nI * nX), K)`, which `Tensor X I` is isometric to
+through `flatEquiv`. -/
 instance instCompleteSpace : CompleteSpace (Tensor X I) :=
   haveI : CompleteSpace K := Bridge.completeSpace_of_lawfulRCOps (R := R)
-  flatKIsometryEquiv.completeSpace
+  let e : Tensor X I ≃ᵢ PiLp 2 (fun _ : Fin (nI * nX) => K) :=
+    { toEquiv := flatEquiv.trans (WithLp.equiv 2 _).symm
+      isometry_toFun := Isometry.of_dist_eq fun x y => by
+        change dist (WithLp.toLp 2 (flatEquiv x)) (WithLp.toLp 2 (flatEquiv y)) = dist x y
+        rw [dist_eq_norm, dist_eq_norm, ← WithLp.toLp_sub, ← flatEquiv_sub,
+          norm_toLp_flatEquiv]
+        rfl }
+  e.completeSpace
 
 omit [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
   [LawfulTensorRingOps Ks K] in
@@ -652,33 +644,6 @@ theorem norm_getElem_sq_eq_sum_getComp [RCLike K] [NormedAddCommGroup X] [InnerP
   rw [@InnerProductSpace.norm_sq_eq_re_inner K X _ _ _ (x[i])]
   rw [@HasFlatRepr.LawfulInner.inner_eq_sum X Ks K nX _ _ _ _ _ (x[i]) (x[i])]
   simp [map_sum, RCLike.conj_mul, Tensor.getComp, getComp_getElem_eq_get]
-
-open IndexType in
-noncomputable def euclideanToFun [RCLike K] (x : Tensor X I) :
-    EuclideanSpace K (Fin nI × Fin nX) :=
-  WithLp.toLp 2 (fun (i,j) => x.getComp (fromFin i) j.1 j.2)
-
-open IndexType in
-def euclideanInvFun [Zero X] (x : EuclideanSpace K (Fin nI × Fin nX)) : Tensor X I :=
-  let : Inhabited X := ⟨0⟩
-  Tensor.ofFn (fun i => HasFlatRepr.fromVector Ks (.ofFn fun j => x ((toFin i),j)))
-
-omit [HasDefaultFlatRepr K Ks] in
-open IndexType in
-@[simp]
-theorem getComp_euclideanInvFun [Zero X] (x : EuclideanSpace K (Fin nI × Fin nX))
-    (i : I) (j : Nat) (hj : j < nX) :
-    (euclideanInvFun (X := X) (I := I) (Ks := Ks) x).getComp i j hj =
-      x (toFin i, ⟨j, hj⟩) := by
-  let : Inhabited X := ⟨0⟩
-  calc
-    (euclideanInvFun (X := X) (I := I) (Ks := Ks) x).getComp i j hj =
-        HasFlatRepr.getComp (Ks := Ks) ((euclideanInvFun (X := X) (I := I) (Ks := Ks) x)[i]) j hj := by
-      exact (getComp_getElem_eq_get (xs := euclideanInvFun (X := X) (I := I) (Ks := Ks) x) i j hj).symm
-    _ = x (toFin i, ⟨j, hj⟩) := by
-      unfold euclideanInvFun
-      rw [getElem_ofFn]
-      simp [HasFlatRepr.getComp_spec]
 
 open IndexType in
 def toEuclidean (x : Tensor X I) : EuclideanSpace X (Fin nI) :=
