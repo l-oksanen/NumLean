@@ -37,8 +37,6 @@ def offset (i : I) : Nat := (IndexType.toFin i).1 * nX
 
 def size (_xs : Tensor X I) : Nat := nI
 
-theorem size_eq_card (xs : Tensor X I) : xs.size = nI := rfl
-
 def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := shape
 
 def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := r
@@ -176,16 +174,6 @@ theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
     (h (IndexType.fromFin ⟨k, hi⟩))
   simpa [IndexType.toFin_fromFin] using hcomp
 
-theorem extComp {xs ys : Tensor X I}
-    (h : (i : I) → (j : Nat) → (hj : j < nX) →
-      xs.getComp i j hj = ys.getComp i j hj) : xs = ys := by
-  apply ext
-  intro i
-  apply HasFlatRepr.ext (Ks := Ks)
-  intro j hj
-  simpa [Tensor.getComp] using h i j hj
-
-
 /-! ### Construction -/
 
 def replicate (x : X) : Tensor X I :=
@@ -216,16 +204,10 @@ def ofVector (xs : Vector X nI) : Tensor X I :=
   ofFn fun i => xs[IndexType.toFin i]
 
 @[simp]
-theorem get_ofVector (xs : Vector X nI) (i : I) :
-    get (ofVector xs) i = xs[(IndexType.toFin i).1]'(IndexType.toFin i).2 := by
-  rw [← getElem_eq_get]
-  rw [ofVector, getElem_ofFn]
-  rfl
-
-@[simp]
 theorem getElem_ofVector (xs : Vector X nI) (i : I) :
     (ofVector (I := I) xs)[i] = xs[(IndexType.toFin i).1]'(IndexType.toFin i).2 := by
-  rw [getElem_eq_get]; exact get_ofVector xs i
+  rw [ofVector, getElem_ofFn]
+  rfl
 
 /-! ### The specification view -/
 

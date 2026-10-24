@@ -139,7 +139,6 @@ public import NumLean.Data.Tensor.Append
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Bucket
 public import NumLean.Data.Tensor.CopyInto
-public import NumLean.Data.Tensor.FinIndex
 public import NumLean.Data.Tensor.Gather
 public import NumLean.Data.Tensor.HasFlatRepr
 public import NumLean.Data.Tensor.Index
@@ -149,7 +148,6 @@ public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation
-public import NumLean.Data.Tensor.Ops
 public import NumLean.Data.Tensor.Ragged
 public import NumLean.Data.Tensor.Rank
 public import NumLean.Data.Tensor.Reshape

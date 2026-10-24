@@ -471,25 +471,6 @@ variable [ROps K] [ToReal K]
 private theorem toReal_star' (a : K) : toReal (star a) = toReal a := by
   rw [ROps.star_eq]
 
-section LawfulScalar
-
-variable [LawfulROps K]
-
-private theorem toReal_ofReal' (r : ℝ) : toReal (ToReal.ofReal r : K) = r :=
-  LawfulROps.toReal_ofReal r
-
-/-- `‖a‖ = |toReal a|` for the norm of the scalar itself. -/
-private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a| := by
-  have hsq := LawfulRCOps.rnorm_sq_eq_def (R := K) a
-  rw [LawfulROps.re_eq, LawfulROps.im_eq_zero] at hsq
-  have hnn : 0 ≤ toReal (RNorm.rnorm a) := by
-    let _ := Bridge.instNormedFieldOfOps (R := K) (K := K)
-    exact norm_nonneg a
-  rw [← Real.sqrt_sq hnn, hsq, ← Real.sqrt_sq_eq_abs]
-  simp [sq]
-
-end LawfulScalar
-
 end Scalar
 
 section Map

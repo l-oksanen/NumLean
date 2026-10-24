@@ -69,21 +69,5 @@ abbrev Layout.Compact {p : Rank} {shape : Shape p} {n : Nat}
     (map : Layout shape h(n)) : Prop :=
   map.Bijective
 
-theorem Layout.Compact.injective {p : Rank} {shape : Shape p} {n : Nat}
-    {map : Layout shape h(n)} (hmap : map.Compact) : map.Injective :=
-  hmap.1
-
--- todo: this should produce `Layout cols (rows.prod cols)` !
-abbrev Layout.row {p q : Rank} (rows : Shape p) (cols : Shape q)
-    (row : Index p) (hrow : row <ₑ rows := by get_elem_tactic) :
-    Layout (h(1).prod cols) (rows.prod cols) :=
-  (point rows row).pair (id cols)
-
--- todo: this should produce `Layout rows (rows.prod cols)` !
-abbrev Layout.col {p q : Rank} (rows : Shape p) (cols : Shape q)
-    (col : Index q) (hrow : col <ₑ cols := by get_elem_tactic) :
-    Layout (rows.prod h(1)) (rows.prod cols) :=
-  (id rows).pair (point cols col)
-
 end Tensor
 end NumLean

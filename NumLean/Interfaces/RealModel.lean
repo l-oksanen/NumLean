@@ -7,7 +7,7 @@ public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorType
-public import NumLean.Data.Tensor.Ops
+public import NumLean.Data.Tensor.Algebra.Lawful
 
 @[expose] public section
 

@@ -168,12 +168,6 @@ theorem segment_layout_apply (xs : Ragged X nValues) (i : Fin xs.segmentCount)
     (xs.segment i).layout h(j.1) = h((xs.segmentIndex i j).1) := by
   simp [segment, segmentIndex, FinHTupleMap.eval_contiguous1D]
 
-/-- Reading through a segment-relative index reads the original packed tensor. -/
-theorem segment_access (xs : Ragged X nValues) (i : Fin xs.segmentCount)
-    (j : Fin (xs.finish i - xs.start i)) :
-    (xs.segment i).data[xs.segmentIndex i j] = xs.values[xs.segmentIndex i j] := by
-  rfl
-
 end Ragged
 end Tensor
 end NumLean

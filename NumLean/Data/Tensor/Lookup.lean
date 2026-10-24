@@ -85,9 +85,7 @@ theorem mk?_eq_none (m n : Nat) (table : Buffer UInt64) (h : ¬ Valid m n table)
 def get (map : LookupMap m n) (i : Fin m) : Fin n :=
   ⟨(map.table.get! i.1).toNat, map.table_bound i⟩
 
-@[simp]
-theorem table_size_eq (map : LookupMap m n) : map.table.size = m :=
-  map.table_size
+attribute [simp] LookupMap.table_size
 
 @[simp]
 theorem get_val (map : LookupMap m n) (i : Fin m) :
