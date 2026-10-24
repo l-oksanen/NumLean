@@ -103,10 +103,6 @@ scoped instance (priority := 30) instCommSemiringOfOps {K : Type u} [inst : Semi
   natCast_succ := LawfulSemiringOps.natCast_succ
   mul_comm := LawfulMonoidOps.mul_comm
 
-example {K : Type u} [inst : CommSemiring K] :
-    (instCommSemiringOfOps : CommSemiring K) = inst :=
-  rfl
-
 @[hierarchy_graph]
 scoped instance (priority := 30) instCommRingOfOps {K : Type u} [inst : RingOps K]
     [LawfulRingOps K] : CommRing K where
@@ -138,10 +134,6 @@ scoped instance (priority := 30) instCommRingOfOps {K : Type u} [inst : RingOps 
   intCast_ofNat := LawfulRingOps.intCast_ofNat
   intCast_negSucc := LawfulRingOps.intCast_negSucc
   mul_comm := LawfulMonoidOps.mul_comm
-
-example {K : Type u} [inst : CommRing K] :
-    (instCommRingOfOps : CommRing K) = inst :=
-  rfl
 
 end Bridge
 end NumLean

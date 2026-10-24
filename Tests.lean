@@ -64,6 +64,7 @@ public import Tests.RealModel
 public import Tests.ComplexModel
 public import Tests.ComplexModelDiamonds
 public import Tests.Ragged
+public import Tests.BridgeRoundTrip
 public import Tests.RNormBridge
 public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval

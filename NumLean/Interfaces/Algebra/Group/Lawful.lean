@@ -98,10 +98,6 @@ scoped instance (priority := 30) instAddCommMonoidOfOps {K : Type u} [inst : Add
   nsmul_succ := LawfulAddMonoidOps.nsmul_succ
   add_comm := LawfulAddMonoidOps.add_comm
 
-example {K : Type u} [inst : AddCommMonoid K] :
-    (instAddCommMonoidOfOps : AddCommMonoid K) = inst :=
-  rfl
-
 @[hierarchy_graph]
 scoped instance (priority := 30) instCommMonoidOfOps {K : Type u} [inst : MonoidOps K]
     [LawfulMonoidOps K] : CommMonoid K where
@@ -112,10 +108,6 @@ scoped instance (priority := 30) instCommMonoidOfOps {K : Type u} [inst : Monoid
   npow_zero := LawfulMonoidOps.npow_zero
   npow_succ := LawfulMonoidOps.npow_succ
   mul_comm := LawfulMonoidOps.mul_comm
-
-example {K : Type u} [inst : CommMonoid K] :
-    (instCommMonoidOfOps : CommMonoid K) = inst :=
-  rfl
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instAddCommGroupOfOps {K : Type u} [inst : AddGroupOps K]
@@ -134,10 +126,6 @@ scoped instance (priority := 30) instAddCommGroupOfOps {K : Type u} [inst : AddG
   neg_add_cancel := LawfulAddGroupOps.neg_add_cancel
   add_comm := LawfulAddMonoidOps.add_comm
 
-example {K : Type u} [inst : AddCommGroup K] :
-    (instAddCommGroupOfOps : AddCommGroup K) = inst :=
-  rfl
-
 @[hierarchy_graph]
 scoped instance (priority := 30) instCommGroupOfOps {K : Type u} [inst : GroupOps K]
     [LawfulGroupOps K] : CommGroup K where
@@ -154,10 +142,6 @@ scoped instance (priority := 30) instCommGroupOfOps {K : Type u} [inst : GroupOp
   zpow_neg' := LawfulGroupOps.zpow_neg
   inv_mul_cancel := LawfulGroupOps.inv_mul_cancel
   mul_comm := LawfulMonoidOps.mul_comm
-
-example {K : Type u} [inst : CommGroup K] :
-    (instCommGroupOfOps : CommGroup K) = inst :=
-  rfl
 
 end Bridge
 end NumLean

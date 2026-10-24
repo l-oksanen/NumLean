@@ -35,8 +35,6 @@ instance instToRealReal : ToReal ℝ where
   toReal_ofReal _ _ := rfl
   ofReal_toReal _ _ := rfl
 
-example (x : ℝ) : toReal x = x := by with_reducible_and_instances rfl
-
 /-- The `ToReal` of a map `toReal : R → ℝ` with `ofReal` its `Function.invFun` (an arbitrary
 preimage if `toReal` is not surjective). `[Zero R]` provides the `Nonempty` instance that
 `Function.invFun` needs. -/

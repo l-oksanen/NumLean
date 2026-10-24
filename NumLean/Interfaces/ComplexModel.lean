@@ -64,14 +64,4 @@ class LawfulComplexModelOps {R : outParam Type} {Rs : outParam Type} [RealModelO
     LawfulRCOps K,
     LawfulTensorRingOps Ks K
 
-section Examples
-
-variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
-
-example (m n : Nat) : Type := K^[m, n]
-
-example (n : Nat) : Axpy K (K^[n]) := inferInstance
-
-end Examples
-
 end NumLean

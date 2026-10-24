@@ -85,9 +85,5 @@ scoped instance (priority := 30) instFieldOfOps {K : Type u} [inst : FieldOps K]
   qsmul := inst.qsmul
   qsmul_def := LawfulFieldOps.qsmul_def
 
-example {K : Type u} [inst : _root_.Field K] :
-    (instFieldOfOps : _root_.Field K) = inst :=
-  rfl
-
 end Bridge
 end NumLean

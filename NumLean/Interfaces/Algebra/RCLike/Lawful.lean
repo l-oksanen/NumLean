@@ -209,18 +209,6 @@ noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K] [LawfulNormedAlgebraO
   le_iff_re_im := LawfulRCOps.le_iff_re_im
   toDecidableEq := Classical.decEq K
 
--- Round trip: the metric is rebuilt from the norm (see `Bridge.instNormedAddCommGroupOfOps`), so
--- for an arbitrary `RCLike K` only the norm and the algebra come back definitionally; for `ℝ` the
--- whole structure does (below).
-example {K : Type v} [inst : RCLike K] : (rclikeOfRCOps K).toNorm = inst.toNorm :=
-  rfl
-
-example {K : Type v} [inst : RCLike K] : (rclikeOfRCOps K).toField = inst.toField :=
-  rfl
-
-example {K : Type v} [inst : RCLike K] : (rclikeOfRCOps K).re = inst.re :=
-  rfl
-
 /-! The complex functions of the `ℝ` instance are the real parts of Mathlib's complex functions on
 the real line, which are the real functions (also for negative arguments: `Real.log x = log |x|`
 and `Real.sqrt x = 0` are the real parts of the principal branches). The float instances use the
@@ -394,18 +382,12 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
   isFinite _ := rfl
   isInf_eq_false _ := rfl
 
-example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) := by
-  with_reducible_and_instances rfl
-
-noncomputable example [ROps ℝ] [LawfulROps ℝ] : RCLike ℝ := by
-  infer_instance
-
 
 open scoped Bridge in
 /-- The `RCLike` structure of a lawful real scalar, built from its ops by the bridges. The
 `ℝ`-action and `algebraMap` are `ToReal.ofReal`, the inverse of the bijection `toReal`. At `R := ℝ`
-`ToReal.ofReal` is the identity, so this is Mathlib's `RCLike ℝ` at instance transparency (see the
-example below). -/
+`ToReal.ofReal` is the identity, so this is Mathlib's `RCLike ℝ` at instance transparency (see
+`Tests/BridgeRoundTrip.lean`). -/
 @[reducible]
 noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : RCLike R :=
   { Bridge.instNormedFieldOfOps (R := R) with
@@ -485,12 +467,5 @@ noncomputable def inferRCLike (R : Type u) [ROps R] [ToReal R] [LawfulROps R] : 
     toPartialOrder := partialOrderOfRCOps (R := R) (K := R)
     le_iff_re_im := LawfulRCOps.le_iff_re_im
     toDecidableEq := Classical.decEq R }
-
-noncomputable example {R : Type u} [ROps R] [ToReal R] [LawfulROps R] : RCLike R :=
-  inferRCLike R
-
--- `ToReal.ofReal` is the identity on `ℝ`, so `inferRCLike ℝ` is Mathlib's `RCLike ℝ`.
-example : inferRCLike ℝ = (inferInstance : RCLike ℝ) := by
-  with_reducible_and_instances rfl
 
 end NumLean

@@ -171,25 +171,5 @@ scoped instance (priority := 30) instNormedCommGroupOfOps {R E} [NormedGroupOps 
     LawfulNormedGroupOps.eq_one_of_rnorm_eq_zero'
   dist_eq := rnorm_div_eq_rnorm_inv_mul LawfulNormedGroupOps.rnorm_inv'
 
--- Round trips. The metric is rebuilt from the norm, so for an arbitrary Mathlib normed group only
--- the norm and the algebra come back definitionally; for `ℝ` the whole structure does (see
--- `Tests/RNormBridge.lean`).
-example {E : Type v} [inst : NormedAddCommGroup E] :
-    (instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup E).toNorm = inst.toNorm :=
-  rfl
-
-example {E : Type v} [inst : NormedAddCommGroup E] :
-    (instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup E).toAddCommGroup =
-      inst.toAddCommGroup :=
-  rfl
-
-example {E : Type v} [inst : NormedCommGroup E] :
-    (instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup E).toNorm = inst.toNorm :=
-  rfl
-
-example {E : Type v} [inst : NormedCommGroup E] :
-    (instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup E).toCommGroup = inst.toCommGroup :=
-  rfl
-
 end Bridge
 end NumLean

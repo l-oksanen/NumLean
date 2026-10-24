@@ -55,22 +55,6 @@ instance {R : Type _} {A B : Type _} [SMul R A] [Add A] [Axpy R A] [LawfulAxpy R
   axpy_eq a x y := by
     refine Prod.ext ?_ ?_ <;> simp [Axpy.axpy, LawfulAxpy.axpy_eq]
 
-example {A B : Type _} [AddCommMonoid A] [AddCommMonoid B] :
-    (NumLean.Bridge.instAddCommMonoidOfOps : AddCommMonoid (A × B)) =
-      (inferInstance : AddCommMonoid (A × B)) := by with_reducible_and_instances rfl
-
-example {A B : Type _} [CommMonoid A] [CommMonoid B] :
-    (NumLean.Bridge.instCommMonoidOfOps : CommMonoid (A × B)) =
-      (inferInstance : CommMonoid (A × B)) := by with_reducible_and_instances rfl
-
-example {A B : Type _} [AddCommGroup A] [AddCommGroup B] :
-    (NumLean.Bridge.instAddCommGroupOfOps : AddCommGroup (A × B)) =
-      (inferInstance : AddCommGroup (A × B)) := by with_reducible_and_instances rfl
-
-example {A B : Type _} [CommGroup A] [CommGroup B] :
-    (NumLean.Bridge.instCommGroupOfOps : CommGroup (A × B)) =
-      (inferInstance : CommGroup (A × B)) := by with_reducible_and_instances rfl
-
 end Algebra
 end Interfaces
 end NumLean

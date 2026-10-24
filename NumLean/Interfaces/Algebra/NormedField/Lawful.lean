@@ -75,14 +75,5 @@ scoped instance (priority := 30) instNormedFieldOfOps {R K} [NormedFieldOps R K]
   dist_eq := rnorm_sub_eq_rnorm_neg_add LawfulNormedFieldOps.rnorm_neg
   norm_mul := LawfulNormedFieldOps.rnorm_mul
 
--- Round trip: the metric is rebuilt from the norm (see `instNormedAddCommGroupOfOps`).
-example {K : Type v} [inst : NormedField K] :
-    (instNormedFieldOfOps (R := ℝ) : NormedField K).toNorm = inst.toNorm :=
-  rfl
-
-example {K : Type v} [inst : NormedField K] :
-    (instNormedFieldOfOps (R := ℝ) : NormedField K).toField = inst.toField :=
-  rfl
-
 end Bridge
 end NumLean

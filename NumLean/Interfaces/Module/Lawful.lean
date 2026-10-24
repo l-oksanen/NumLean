@@ -39,10 +39,6 @@ scoped instance (priority := 50) instModuleOfOps {K : Type u} {X : Type v}
   add_smul := LawfulModuleOps.add_smul
   zero_smul := LawfulModuleOps.zero_smul
 
-example {K : Type u} {X : Type v} [instK : CommSemiring K] [instX : AddCommMonoid X]
-    [inst : Module K X] : (instModuleOfOps : Module K X) = inst :=
-  rfl
-
 end Bridge
 
 end NumLean

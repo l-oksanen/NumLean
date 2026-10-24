@@ -59,14 +59,5 @@ scoped instance (priority := 30) instNormedCommRingOfOps {R K} [NormedRingOps R 
   norm_mul_le := LawfulNormedRingOps.rnorm_mul_le
   mul_comm := NumLean.Interfaces.Algebra.LawfulMonoidOps.mul_comm
 
--- Round trip: the metric is rebuilt from the norm (see `instNormedAddCommGroupOfOps`).
-example {K : Type v} [inst : NormedCommRing K] :
-    (instNormedCommRingOfOps (R := ℝ) : NormedCommRing K).toNorm = inst.toNorm :=
-  rfl
-
-example {K : Type v} [inst : NormedCommRing K] :
-    (instNormedCommRingOfOps (R := ℝ) : NormedCommRing K).toRing = inst.toRing :=
-  rfl
-
 end Bridge
 end NumLean

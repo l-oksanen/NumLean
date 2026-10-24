@@ -91,14 +91,6 @@ instance {A B : Type _} [RingOps A] [LawfulRingOps A]
     · exact (LawfulRingOps.intCast_negSucc (K := A) n)
     · exact (LawfulRingOps.intCast_negSucc (K := B) n)
 
-example {A B : Type _} [CommSemiring A] [CommSemiring B] :
-    (NumLean.Bridge.instCommSemiringOfOps : CommSemiring (A × B)) =
-      (inferInstance : CommSemiring (A × B)) := by with_reducible_and_instances rfl
-
-example {A B : Type _} [CommRing A] [CommRing B] :
-    (NumLean.Bridge.instCommRingOfOps : CommRing (A × B)) = (inferInstance : CommRing (A × B)) := by
-  with_reducible_and_instances rfl
-
 end Algebra
 end Interfaces
 end NumLean
