@@ -3,7 +3,6 @@ module
 public import NumLean.Data.ArrayType
 public import NumLean.Data.ArrayType.ComplexTensorRounding
 public import NumLean.Data.ArrayType.Impl.TensorAlgebra
-public import NumLean.Data.ArrayType.Impl.RangeKernels
 public import NumLean.Data.ArrayType.Impl.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorRounding
@@ -150,7 +149,6 @@ public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Tensor.LayoutWalk
 public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.LoopShape
-public import NumLean.Data.Tensor.RangeKernels
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation

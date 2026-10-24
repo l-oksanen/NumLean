@@ -153,37 +153,9 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
   - To check a new fast path, compile a scratch file with `lake env lean -c` and read the C: the
     element loop must have no `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.
 
-### Range kernels (fused BLAS-1)
+### Index ranges of a flat tensor
 
-A solver must not hand-write loops over index ranges (float tuples boxed in every step, checked
-access). `NumLean/Data/Tensor/RangeKernels.lean` provides, on flat `Tensor K (Fin n)`:
-
-  - `Tensor.axpyRange` (`y[i] := y[i] + a * x[i]`; CG's `x += a * d` is `axpyRange a d x`),
-    `xpayRange` (`y[i] := x[i] + a * y[i]`) and `scalRange` (`x[i] := a * x[i]`);
-  - `dotRange` (`∑ star x[i] * y[i]`), `normSqRange` (`∑ star x[i] * x[i]`), `norm2Range` (its
-    square root, over `RCOps R K`) and `weightedDotRange` (`∑ (star x[i] * y[i]) * w[i]`);
-  - `residualUpdateRange`: one pass that does `r := r - a * Ad` together with
-    `Σ (star r * r) * w` and `Σ star r * r`, returned as `Tensor.ResidualUpdate`
-    (fields `r`, `weightedNormSq`, `normSq`).
-
-The loops are in `NumLean/Data/ArrayType/Impl/RangeKernels.lean`.
-
-Conventions: the range is `[lo, hi)` with a proof `hi ≤ n`, and is empty when `hi ≤ lo`. The output
-is the last tensor argument and the result: updated in place when exclusive, copied once when
-shared.
-
-Specification: the definitions are the specification (`Tensor.ofFn`; for the reductions the left
-fold from `0` in increasing `i` over `Tensor.rangeIndices`, with `dotRange_eq_foldl`,
-`normSqRange_eq_foldl` and `weightedDotRange_eq_foldl` by `rfl`). They are not reordering laws: the
-floating-point result is the loop's. The lemmas are `getElem_axpyRange` and the like,
-`getElem_residualUpdateRange_r`, `residualUpdateRange_weightedNormSq`, `residualUpdateRange_normSq`
-and `norm2Range_def`.
-
-Run time: one `USize` loop per call with unboxed accumulators; the residual's only allocation is its
-result structure. Performance: within 1.09 of hand-written loops at lengths 0, 16, 4096 and 10⁶
-(`Benchmarks/RangeKernelsBenchmark.lean`; `ai/notes/gaps_g1_plan.md` § Phase 3 decisions, s6–s9).
-
-Not provided: the PCG direction `d := r * w + β * d`. Tests: `Tests/RangeKernels.lean`.
+Operations on index ranges of a flat tensor are slice views `x[lo:hi]&` with the existing `TensorRingOps` operations (`tensorAxpy`, `tensorScal`, `tensorDot`); see `Tests/SliceRangeOps.lean` and `Benchmarks/SliceRangeOpsBenchmark.lean` for the tests and the measured cost. Fused solver kernels such as AMR's residual update stay in the solver.
 
 ### Alignment policy
 

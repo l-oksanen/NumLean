@@ -418,7 +418,7 @@ complex code writes `{R Rs} [RealModelOps R Rs] {K Ks} [ComplexModelOps R K Ks]`
   (ratio ≤ 1.1). (Done: `axpyRange` (= `x += a*d`), `xpayRange`, `scalRange`, `dotRange`,
   `normSqRange`/`norm2Range`, `weightedDotRange` and `residualUpdateRange`, in
   `Data/Tensor/RangeKernels.lean` and `Data/ArrayType/Impl/RangeKernels.lean`; the PCG direction
-  `d := r*w + β*d` is not provided. Benches and IR checks are in `### Phase 3 decisions`.)
+  `d := r*w + β*d` is not provided. Benches and IR checks are in `### Phase 3 decisions`. The range kernels were removed in review round 1 (see `### Review round 1 decisions`).)
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; benches
 recorded here (fast path: the small-`n` overhead removed or the remaining cost explained; fused
@@ -1098,7 +1098,7 @@ first").
     that is in the kernel and not in the setup); L-BFGS at `Float^[2]` 9.0× → 1.24× of flat loops;
     matrix kernels not slower (s4).
   - Fused kernels within 10 % of hand-written loops: **done**, with the table above (best-against-best
-    ≤ 1.09 at every length, worst single execution 1.108, placement noise as above).
+    ≤ 1.09 at every length, worst single execution 1.108, placement noise as above). The range kernels were removed in review round 1 (see `### Review round 1 decisions`).
   - IR checks recorded: **done** (list above).
   - Open: the Phase 3 text's idea of a `stride == 1` test selecting a unit-stride kernel was not
     needed; `d := r*w + β*d` (PCG direction) is not provided (s6).
@@ -1501,44 +1501,32 @@ own branches, each after the NumLean pin moves past G1.
   and 1.15× (10 pairs) of flat loops, where it was 9.0× and 8.6×. The `design.md` row N27
   (`ai/notes/design.md`, § 12) can be marked fixed, and the "accepted" remark in the generalization
   plan (`ai/notes/scilean_reborn_generalization_plan.md`) closed.
-- **SciLeanAMR 12.2, fused kernels (Phase 3).**
-  - `SciLeanAMR/Solve/Internal/Impl/PoissonCG.lean` (`PoissonPlan`, pools are
-    `Tensor R (Fin p.poolSize)`, each leaf block is a range `[bp.off, bp.hi)` with `bp.hi.toNat ≤
-    p.poolSize`): `dot` → `Tensor.dotRange u v lo hi h` per block, summed over the blocks.
-    `axpyLeaf` (`y += a x`) → `Tensor.axpyRange a x y lo hi h` per block (CG's `x += α d` is
-    `axpyRange α d x`). `rSumsGo`/`rSums`, together with the preceding `r := axpyLeaf (0 - α) Ad r`
-    in `cg` → one `Tensor.residualUpdateRange α Ad w r lo hi h` per block, whose
-    `weightedNormSq` and `normSq` are `rSums`' two components; the term `rc * rc * w` is
-    NumLean's `(star r * r) * w`, and `r - α * Ad` is `r + (0 - α) * Ad` in IEEE arithmetic (apart
-    from the sign of a zero at `α = 0`). `direction` (`d = r w + β d`) stays: the PCG direction is
-    not provided. `zipLeaf` (a general `f`) and `weights`/`jacobi` stay.
+- **SciLeanAMR 12.2, BLAS-1 on blocks (served by slice views; review round 1).** The range kernels
+  were removed (`### Review round 1 decisions`, `### Removed names`); a block `[lo, hi)` is the
+  slice view `x[lo:hi]&` with the existing `TensorRingOps` operations.
+  - `SciLeanAMR/Solve/Internal/Impl/PoissonCG.lean`, `PoissonMG.lean` and `PoissonParallel.lean`
+    use slice views of the pools/pieces, `x[bp.off:bp.hi]&`, with `tensorAxpy`/`tensorScal`/
+    `tensorDot` per block (CG's `x += α d` is `tensorAxpy α d x` on the two views; a squared norm is
+    `tensorDot` of a view with itself). In `PoissonParallel.lean` the pieces are `RArray R` indexed
+    from `c.lo`, so the range is `[bp.off - c.lo, bp.hi - c.lo)`; `dotDAd` and the `x` half of
+    `xrUpdate` mix the pool `d` at `g` with a piece at `g - c.lo`, which the views allow (one view
+    per operand, each cut at its own offset).
+  - Measured cost (r1, `Benchmarks/SliceRangeOpsBenchmark.lean`, `Tests/SliceRangeOps.lean`): the
+    direct `TensorRingOps` form on a slice is within 1.00–1.04 of a hand-written loop for axpy,
+    scal, dot and squared norm at 4096 and 10⁶ elements (xpay 1.58–1.73, two passes); at lengths
+    0–16 it costs 61–98 ns per call (3.6–11.5× the loop), all of it the layout construction; the
+    `View` operators cost 1–3 µs per call and are not for ranges. Use the direct form per block.
+  - Stay local in AMR: the fused residual update (`rSums`/`rSumsGo`, the residual half of
+    `xrUpdate` with `sumSqW`/`sumSq`), the weighted squared norm, `direction`/`directionZ` (PCG) and
+    `zipLeaf`; also `weights`/`jacobi`, `PMG.combine` and `PMG.scaleMul`.
   - Per-block sums start from `0`, so summing the block results changes the association of AMR's
     single running sum (`rSums` carries one accumulator pair across all blocks): the floating-point
     result differs slightly, within the rounding bounds, and AMR's tests that compare bits need
     tolerances there.
-  - `SciLeanAMR/Solve/Internal/Impl/PoissonMG.lean`: in `mgpcg`, `x := p.axpyLeaf α d x` and
-    `r := p.axpyLeaf α q r` → `axpyRange` per block, and every `p.dot` (`b b`, `r z`, `r r`, `d q`,
-    `z q`) → `dotRange`/`normSqRange` per block. `directionZ` (`d = z + β d`) stays (not provided).
-    The vector helpers `PMG.axpy` and `PMG.dot` on `RArray` (Chebyshev smoother and K-cycle) are
-    whole-array versions of `axpyRange`/`dotRange` on `.data`; they can be replaced where the two
-    arrays have the same `size` in their types (`Fin x.size` against `Fin y.size` needs a cast
-    otherwise). `PMG.combine` and `PMG.scaleMul` stay.
-  - `SciLeanAMR/Solve/Internal/Impl/PoissonParallel.lean` (`Chunk`, pieces are `RArray R`, i.e.
-    `Tensor R (Fin size)` indexed from `c.lo`, while `d` is a pool indexed by `g`; the range kernels
-    take one range for operands of the same `Fin n`). Replaceable, on the pieces and per block of the
-    chunk, range `[bp.off - c.lo, bp.hi - c.lo)` (the pieces' sizes agree only propositionally, so
-    the `Fin size` types need a cast): `sumSqW` → `weightedDotRange w r r` (`(star r * r)
-    * w`), `sumSq` → `normSqRange`, and the `r` half of `xrUpdate` (`ro - α ad`, both pieces) fused
-    with `sumSqW` and `sumSq` into one `residualUpdateRange α ad ws ro` per block. Stay: `dotDAd`
-    (mixes the pool `d` at `g` with the piece `ad` at `g - c.lo`), the `x` half of `xrUpdate`
-    (`xo + α d`: piece and pool), and `direction` (not provided, and it mixes `r`, `w` pieces with the
-    pool `d`). They would be replaceable only after `d` is also cut into pieces, or by a kernel with
-    two offsets, which G1 does not provide.
   - `SciLeanAMRBench/Main.lean` (`plan.axpyLeaf`, `plan.rSums` rows) follow the replaced functions.
-  - `NUMLEAN_GAPS.md`: status row "12.2 fused BLAS-1 kernels" (and § 12, item 2) becomes **fixed**,
-    except the PCG direction, which stays open; "hand-written loops stay" is replaced by the list
-    above. Row 16 (`xs[i]` elaboration timeout, SciLean N14) is not in G1 (owner, 2026-10-23) and
-    stays open.
+  - `NUMLEAN_GAPS.md`: the row "12.2 fused BLAS-1 kernels" becomes "served by slice views; fused
+    kernels stay in AMR". Row 16 (`xs[i]` elaboration timeout, SciLean N14) is not in G1 (owner,
+    2026-10-23) and stays open.
 
 ### Removed names
 
@@ -1570,3 +1558,8 @@ own branches, each after the NumLean pin moves past G1.
 | `NumLean.ArrayType.gemvRowsStrided`, `gemmColsStrided` | (kept: internal `unsafe` kernels with new arguments, `Shape`/stride `HTuple`s of the inner group instead of `Vector USize`; no downstream use) | 3 |
 | `NumLean.Tensor.loopCount` | `NumLean.Tensor.layoutCount p shape` (profile recursion on the `Shape`, no vector) | 3 |
 | `NumLean.Tensor.loopContiguous` (with `loopContiguousFrom`) | `NumLean.Tensor.layoutContiguous p shape strides` (profile recursion on the `Shape` and the stride `HTuple`, no vector; same meaning) | 3 |
+| `Tensor.axpyRange`, `xpayRange`, `scalRange`, `dotRange`, `normSqRange`, `norm2Range` | `TensorRingOps.tensorAxpy` / `tensorScal` / `tensorDot` on slice views `x[lo:hi]&` (xpay as `tensorScal` then `tensorAxpy`; squared norm as `tensorDot x x`) | review 1 |
+| `Tensor.weightedDotRange` | (none: no replacement; stays local in SciLeanAMR) | review 1 |
+| `Tensor.residualUpdateRange`, `Tensor.ResidualUpdate` | (none: the fused residual update stays in SciLeanAMR, owner decision) | review 1 |
+| `Tensor.rangeIndices`, `mem_rangeIndices`, `getElem_axpyRange`, `getElem_xpayRange`, `getElem_scalRange`, `dotRange_eq_foldl`, `normSqRange_eq_foldl`, `weightedDotRange_eq_foldl`, `getElem_residualUpdateRange_r`, `residualUpdateRange_weightedNormSq`, `residualUpdateRange_normSq`, `norm2Range_def` | (none: specification lemmas of the removed kernels) | review 1 |
+| `ArrayType.axpyRangeLoop`, `xpayRangeLoop`, `scalRangeLoop`, `normSqLoop`, `weightedDotStrided`, `rangeStop`, `rangeCount`, `residualLoop`, the eight `…RangeImpl`s | (none: internal kernels of the removed range operations) | review 1 |

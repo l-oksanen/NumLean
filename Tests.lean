@@ -49,7 +49,6 @@ public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
 public import Tests.LawfulRNorm
 public import Tests.LayoutWalkKernels
-public import Tests.RangeKernels
 public import Tests.SliceRangeOps
 public import Tests.ScalarOf
 public import Tests.LogSumExp
@@ -91,7 +90,6 @@ def main : IO Unit := do
   NumLean.Tests.RankZeroKernels.run
   NumLean.Tests.LayoutWalkKernels.run
   NumLean.Tests.SliceRangeOps.run
-  NumLean.Tests.RangeKernels.run
   NumLean.Tests.CopySliceContiguous.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run

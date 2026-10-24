@@ -19,7 +19,7 @@ the call alone, no element is touched), length 2 and length 16, repeated over 40
 of 65536 (one repetition sweeps all blocks, as a solver does per block; the table is per call),
 length 4096 (one block of a pool of 16384) and length 10^6 (one block of a pool of 1.2 * 10^6).
 
-**Harness.** As in `RangeKernelsBenchmark` (`Blas1FixedCostBenchmark`): inputs outside the timed
+**Harness.** As in `Blas1FixedCostBenchmark`: inputs outside the timed
 region, the output of one repetition is the input of the next, `runtimeOne` for the constants,
 trials of at least 10 ms, the slice form and the loop alternate run by run (the `timePair` scheme of
 `ForAllBenchmark`), results are consumed by a checksum (the sums are accumulated into the checksum
