@@ -3,6 +3,9 @@ module
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Interfaces.Algebra
 public import NumLean.Interfaces.Module
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.Analysis.RCLike.Basic
 
 @[expose] public section
 
