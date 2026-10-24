@@ -56,14 +56,14 @@ def reshape [IndexType I nI] {r : Rank} (x : Tensor X I) (shape : Shape r)
 This is a zero-copy reinterpretation of the same row-major storage. -/
 def curry [IndexType I nI] [IndexType J nJ]
     (x : Tensor X (I × J)) : Tensor (Tensor X J) I :=
-  { data := x.data, size_data := by rw [x.size_data, Nat.mul_assoc] }
+  { data := x.data, size_data := by rw [x.size_data, flatLength_eq_mul, Nat.mul_assoc] }
 
 /-- View an outer tensor of inner tensors as one product-index tensor.
 
 This is a zero-copy reinterpretation of the same row-major storage. -/
 def uncurry [IndexType I nI] [IndexType J nJ]
     (x : Tensor (Tensor X J) I) : Tensor X (I × J) :=
-  { data := x.data, size_data := by rw [x.size_data, Nat.mul_assoc] }
+  { data := x.data, size_data := by rw [x.size_data, flatLength_eq_mul, Nat.mul_assoc] }
 
 @[simp] theorem data_reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) :
     (x.reindex (J := J) h).data = x.data := rfl

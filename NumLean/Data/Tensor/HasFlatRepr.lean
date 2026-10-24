@@ -6,6 +6,8 @@ public import NumLean.Data.Tensor.Basic
 # Tensors as elements of tensors
 
 `Tensor X I` is a value with `nI * nX` scalar components, stored in the same storage `Ks` as `X`.
+Its flat length is stated as `flatLength nI nX`, which is `nI` by definition for scalar elements
+(`nX = 1`) and `nI * nX` otherwise (`flatLength_eq_mul`).
 A tensor of tensors is therefore one flat storage, and `Tensor.curry`/`uncurry` (in
 `NumLean/Data/Tensor/Reshape.lean`) reinterpret it without copying.
 
@@ -122,6 +124,22 @@ def readBlock (ks : Ks) (off : Nat) (h : off + nI * nX ≤ ArrayType.size ks) : 
   { data := ArrayType.ofFn (nI * nX) fun k => ArrayType.get ks (off + k.1) (by omega)
     size_data := by simp }
 
+/-! ### The flat length -/
+
+/-- The number of scalar components of a `Tensor X I` with `nI` indices and `nX` components per
+element: `nI * nX`, but `nI` itself when `nX = 1`, by definition. So the length of a tensor of
+scalars is `nI` (`Float^[I] ↦ nI`, `Float^[I, J] ↦ nI * nJ`, `Float^[I] × Float^[J] ↦ nI + nJ`)
+and numerals evaluate. -/
+def flatLength (nI : Nat) : Nat → Nat
+  | 1 => nI
+  | nX => nI * nX
+
+@[simp] theorem flatLength_one (n : Nat) : flatLength n 1 = n := rfl
+
+theorem flatLength_eq_mul (nI nX : Nat) : flatLength nI nX = nI * nX := by
+  unfold flatLength
+  split <;> simp
+
 /-! ### The instance -/
 
 /-- Component `j` of a tensor: element `j` of its storage. -/
@@ -130,36 +148,38 @@ def readBlock (ks : Ks) (off : Nat) (h : off + nI * nX ≤ ArrayType.size ks) : 
 
 instance instHasDefaultFlatReprTensor : HasDefaultFlatRepr (Tensor X I) Ks where
 
-instance instHasFlatReprTensor : HasFlatRepr (Tensor X I) Ks (nI * nX) where
-  toVector x := ⟨ArrayType.toArray x.data, by simp [x.size_data]⟩
-  fromVector v := ⟨ArrayType.ofArray v.toArray, by simp⟩
+instance instHasFlatReprTensor : HasFlatRepr (Tensor X I) Ks (flatLength nI nX) where
+  toVector x := ⟨ArrayType.toArray x.data, by simp [x.size_data, flatLength_eq_mul]⟩
+  fromVector v := ⟨ArrayType.ofArray v.toArray, by simp [← flatLength_eq_mul]⟩
   left_inv := by intro x; simp
   right_inv := by intro v; simp
-  getComp xs i h := ArrayType.get xs.data i (by rw [xs.size_data]; exact h)
+  getComp xs i h := ArrayType.get xs.data i (by rw [xs.size_data, ← flatLength_eq_mul]; exact h)
   getComp_spec := by intros; simp
   setComp xs i x h :=
-    { data := ArrayType.set xs.data i x (by rw [xs.size_data]; exact h)
+    { data := ArrayType.set xs.data i x (by rw [xs.size_data, ← flatLength_eq_mul]; exact h)
       size_data := by simp [xs.size_data] }
   setComp_spec := by
     intro xs i x h
     simp only [Tensor.mk.injEq]
     apply ArrayType.toArray_injective
     simp
-  get ks off h := readBlock ks off h
+  get ks off h := readBlock ks off (by rw [← flatLength_eq_mul]; exact h)
   getComp_get_eq_array_get := by intros; simp [readBlock]
   set ks off x h := writeBlock x.data ks off (nI * nX)
   size_set := by intros; simp
   array_get_set_eq := by
     intro ks off i x hoff hi
+    rw [flatLength_eq_mul] at hoff hi
     obtain ⟨k, rfl⟩ : ∃ k, i = off + k := ⟨i - off, by omega⟩
     have := get_writeBlock_of_mem x.data ks off (nI * nX) k (by omega)
       (by rw [x.size_data]) hoff (by omega)
     simpa using this
   array_get_set_ne := by
     intro ks off i x hoff hi hi'
+    rw [flatLength_eq_mul] at hoff hi
     exact get_writeBlock_of_not_mem x.data ks off (nI * nX) i hi' (by omega)
   push ks x := ArrayType.append ks x.data
-  size_push := by intros; simp [Tensor.size_data]
+  size_push := by intros; simp [Tensor.size_data, flatLength_eq_mul]
   array_get_push_lt := by
     intro ks x i hi
     exact ArrayType.get_append_left ks x.data hi _
@@ -168,15 +188,19 @@ instance instHasFlatReprTensor : HasFlatRepr (Tensor X I) Ks (nI * nX) where
     rw [ArrayType.get_append_right ks x.data (Nat.le_add_right _ _) _]
     exact ArrayType.get_congr _ (by omega) _ _
   replicate n x := ArrayType.ofFnBlocks n (nI * nX) (fun _ => x) blockComp
-  size_replicate := by intros; simp
+  size_replicate := by intros; simp [flatLength_eq_mul]
   array_get_replicate := by
     intro n x i j hi hj
-    exact ArrayType.get_ofFnBlocks n (nI * nX) (fun _ => x) blockComp ⟨i, hi⟩ ⟨j, hj⟩ _
+    have hj' : j < nI * nX := flatLength_eq_mul nI nX ▸ hj
+    refine (ArrayType.get_congr _ (by rw [flatLength_eq_mul]) _ (by simp; tbounds)).trans ?_
+    exact ArrayType.get_ofFnBlocks n (nI * nX) (fun _ => x) blockComp ⟨i, hi⟩ ⟨j, hj'⟩ _
   ofFn n f := ArrayType.ofFnBlocks n (nI * nX) f blockComp
-  size_ofFn := by intros; simp
+  size_ofFn := by intros; simp [flatLength_eq_mul]
   array_get_ofFn := by
     intro n f i j hi hj
-    exact ArrayType.get_ofFnBlocks n (nI * nX) f blockComp ⟨i, hi⟩ ⟨j, hj⟩ _
+    have hj' : j < nI * nX := flatLength_eq_mul nI nX ▸ hj
+    refine (ArrayType.get_congr _ (by rw [flatLength_eq_mul]) _ (by simp; tbounds)).trans ?_
+    exact ArrayType.get_ofFnBlocks n (nI * nX) f blockComp ⟨i, hi⟩ ⟨j, hj'⟩ _
 
 end Tensor
 

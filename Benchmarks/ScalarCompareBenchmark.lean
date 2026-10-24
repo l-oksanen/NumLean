@@ -74,8 +74,7 @@ def arithFloat (n : Nat) (x0 dx : Float) : Float := Id.run do
   return acc
 
 /-- Running maximum through a comparison, as in pivot search: generic over `Tensor R (Fin n)`. -/
-def argMax {R : Type} [ROps R] {Ks K nX} [HasDefaultFlatRepr R Ks] [ArrayType Ks K]
-    [HasFlatRepr R Ks nX] {n : Nat} (x : Tensor R (Fin n)) (h : 0 < n) : Nat := Id.run do
+def argMax {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[Fin n]) (h : 0 < n) : Nat := Id.run do
   let mut best := x[(⟨0, h⟩ : Fin n)]
   let mut k := 0
   for hi : i in [0:n] do

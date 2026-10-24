@@ -97,6 +97,15 @@ example : (RealModelOps.toAxpy : Axpy ℝ ℝ) = instAxpyReal := by
 example : (inferInstance : Axpy ℝ ℝ) = instAxpyReal := by
   with_reducible_and_instances rfl
 
+example : (RealModelOps.toAxpy : Axpy Float32 Float32) = instAxpyFloat32 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Axpy Float32 Float32) = instAxpyFloat32 := by
+  with_reducible_and_instances rfl
+example : (inferInstance : HasDefaultFlatRepr Float32 (Buffer Float32)) =
+    RealModelOps.toHasDefaultFlatRepr := by
+  with_reducible_and_instances rfl
+example : LawfulAxpy ℂ ℂ := inferInstance
+
 end AxpyParent
 
 end NumLean.Tests.RealModel

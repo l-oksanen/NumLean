@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interfaces.TensorScatter
 public import NumLean.Data.ArrayType.Impl.TensorType
-public import NumLean.Data.Tensor.LoopShape
+public import NumLean.Data.Tensor.LayoutWalk
 
 /-!
 # `TensorScatterAddOps` for every `ArrayType`
@@ -10,8 +10,8 @@ public import NumLean.Data.Tensor.LoopShape
 Ordered scatter-add: the logical definition is the `Vector` fold `Vector.tensorScatterAdd` run
 through `Tensor.toVector`/`Tensor.ofVector`. At run time it is an `unsafe` `USize`-stride loop over
 `ArrayType.uget`/`uset` (`@[implemented_by]`), a port of the earlier `Float`-specific kernel: the
-axes before the last loop with `for_all` and recurse (outer axes first), the last axis is a
-count-down loop advancing both offsets by their strides, so destinations that are visited several
+axes before the last are run by `Tensor.walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`, outer axes
+first), the last axis is a count-down loop advancing both offsets by their strides, so destinations that are visited several
 times are updated left to right, in the traversal order of the specification.
 
 The instance has `low` priority (storage-specific kernels take precedence). The lawful instance is
@@ -43,42 +43,24 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [Add K]
     scatterStrided src (srcIdx + srcStride) srcStride (ArrayType.uset dst dstIdx y lcProof)
       (dstIdx + dstStride) dstStride (count - 1)
 
-/-- Ordered scatter-add from axis `dim` on. The recursive loops visit the outer logical axes
-before the inner ones, matching `for_all i in 0...shape`. -/
-@[specialize] unsafe def scatterRec {r : Nat} (dim : Nat) (shape : Vector USize r)
-    (src : Ks) (srcOff : USize) (srcStrides : Vector USize r)
-    (dst : Ks) (dstOff : USize) (dstStrides : Vector USize r) : Ks := Id.run do
-  let mut dst := dst
-  if dim + 1 < r then
-    let size := shape[dim]!
-    let srcStride := srcStrides[dim]!
-    let dstStride := dstStrides[dim]!
-    for_all i in 0...size do
-      dst := scatterRec (dim + 1) shape src (srcOff + i * srcStride) srcStrides
-        dst (dstOff + i * dstStride) dstStrides
-  else if dim < r then
-    dst := scatterStrided src srcOff srcStrides[dim]! dst dstOff dstStrides[dim]! shape[dim]!
-  return dst
-
 end Loops
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Add K]
 
 /-- Run-time body of `ArrayType.tensorScatterAdd` (ordered scatter-add through two layouts),
-attached with `@[implemented_by]`. Offsets and strides are `USize` (from
-`loopShape`/`loopStrides`) and elements are read with `ArrayType.uget`/`uset` with `lcProof`
-bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in
-range by the layout hypotheses of the logical function. The result is wrapped by
-`tensorOfData`, which trusts that the size of `dst` is kept. -/
+attached with `@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by
+`walk2` (outer axes first, the last axis through `scatterStrided`), and elements are read with
+`ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays have fewer than `USize.size`
+elements and the offsets stay in range by the layout hypotheses of the logical function. The result
+is wrapped by `tensorOfData`, which trusts that the size of `dst` is kept. -/
 @[inline] unsafe def tensorScatterAddImpl {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m) :=
-  let shape := loopShape (shape.toVector.map (·.toUSize))
-  let srcOff := srcMap.offset.toScalar.toUSize
-  let srcStrides := loopStrides (srcMap.stride.toVector.map (·.toScalar.toUSize))
-  let dstOff := dstMap.offset.toScalar.toUSize
-  let dstStrides := loopStrides (dstMap.stride.toVector.map (·.toScalar.toUSize))
-  tensorOfData (scatterRec 0 shape src.data srcOff srcStrides dst.data dstOff dstStrides)
+  tensorOfData <| walk2
+    (fun srcIdx srcStride dstIdx dstStride count dstData =>
+      scatterStrided src.data srcIdx srcStride dstData dstIdx dstStride count)
+    r shape srcMap.stride dstMap.stride srcMap.offset.toScalar.toUSize
+    dstMap.offset.toScalar.toUSize dst.data
 
 /-- Ordered scatter-add through arbitrary layouts: `dst[dstMap i] := dst[dstMap i] + src[srcMap i]`
 for `i` in `for_all` traversal order of the shape. Repeated destinations are updated repeatedly. -/

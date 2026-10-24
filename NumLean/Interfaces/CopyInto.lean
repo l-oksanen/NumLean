@@ -1,0 +1,37 @@
+module
+
+public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Meta.HierarchyGraph
+
+@[expose] public section
+
+namespace NumLean
+
+/-- In-place copy: `copyInto x dst` is `x` written into `dst`.
+
+`dst`'s buffer is reused when it is unique. `dst` is never read (a `0 • dst` would let a NaN in
+`dst` through), and `x` is only read. The law `copyInto x dst = x` is a field, not a
+`LawfulCopyInto` class: it holds for every instance, floats included, because a copy does no
+arithmetic. Use `CopyInto.byValue` to opt in to the plain implementation. -/
+@[hierarchy_graph algebra_ops]
+class CopyInto (X : Type u) where
+  copyInto : X → X → X
+  copyInto_eq : ∀ x dst : X, copyInto x dst = x := by intros; rfl
+
+attribute [simp] CopyInto.copyInto_eq
+
+/-- Opt-in (non-instance) implementation that returns `x` and ignores `dst`. -/
+@[instance_reducible]
+def CopyInto.byValue (X : Type u) : CopyInto X :=
+  ⟨fun x _ => x, by intros; rfl⟩
+
+/-- Scalars are copied by value. -/
+instance instCopyIntoOfRCOps {R K : Type} [FieldOps R] [RCOps R K] : CopyInto K :=
+  CopyInto.byValue K
+
+/-- Products are copied componentwise. -/
+instance instCopyIntoProd {X Y : Type _} [CopyInto X] [CopyInto Y] : CopyInto (X × Y) where
+  copyInto x dst := (CopyInto.copyInto x.1 dst.1, CopyInto.copyInto x.2 dst.2)
+  copyInto_eq _ _ := Prod.ext (CopyInto.copyInto_eq _ _) (CopyInto.copyInto_eq _ _)
+
+end NumLean

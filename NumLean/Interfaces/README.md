@@ -89,7 +89,13 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     up front, and `Buffer.set!` replaces an element in place, and returns the buffer unchanged when the index is out
     of bounds.
   - **`HasFlatRepr X Ks nX`** (`NumLean/Interfaces/HasFlatRepr/`): `X` is `nX` scalars of the
-    storage, with `nX` static.
+    storage, with `nX` static. At a tensor the length is the normalized `Tensor.flatLength nI nX`
+    (`NumLean/Data/Tensor/HasFlatRepr.lean`), defined as `nI` for scalar elements (`nX = 1`) and
+    `nI * nX` otherwise (`flatLength_one` is `[simp]`; `flatLength_eq_mul` is not). So
+    `Float^[I] ↦ nI`, `Float^[I, J] ↦ nI * nJ`, `Float^[I] × Float^[J] ↦ nI + nJ`, and numerals
+    evaluate. A nested `Tensor (Float^[J]) I` has length `flatLength nI nJ`, equal to `nI * nJ` by
+    `flatLength_eq_mul` and not by `rfl`. A length written `n * 1` no longer matches in instance
+    search. The tensor's own `size_data` stays `nI * nX`. Test: `Tests/FlatLength.lean`.
   - **`Tensor X I`** (`NumLean/Data/Tensor/Basic.lean`): `data : Ks` and `size_data : ArrayType.size
     data = nI * nX`; `K^[n]` is `Tensor K (Fin n)`. Sizes are in types only here. `Tensor.uget` and
     `Tensor.uset` are flat `USize` access to the storage. `Tensor.atLayout xs m i` is the entry
@@ -99,8 +105,8 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `toRealVec`/`toRealMatrix`/`toComplexVec`/`toComplexMatrix` for vectors and matrices
     (`NumLean/Data/Tensor/Algebra/ToRn.lean`; `toRealVec_eq_finvecEquiv` and
     `toRealMatrix_eq_matrixEquiv` in `Algebra/Equiv.lean`).
-  - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`) is stated on
-    `Tensor`. Every `ArrayType` gets generic low-priority instances
+  - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`,
+    `ComplexModelOps`) is stated on `Tensor`. Every `ArrayType` gets generic low-priority instances
     (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
     (`NumLean/Data/Scalars/Complex64/`). Exact lawful instances exist only at `Array` storage
     (`instLawfulTensorRingOpsArray`); the float storages have rounding-error laws
@@ -121,14 +127,35 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `roundUpImpl` `csimp` removes `%` at run time).
   - `ArrayType.copyRange` is one inline `memcpy` for `Buffer` (in place when the destination is
     exclusive; `Array K` runs an in-place loop). `TensorType.copySlice` with contiguous source and
-    destination layouts (`Tensor.loopContiguous`: every axis of extent `≠ 1` has the product of the
-    later extents as its stride) is one `copyRange`; the strided element loop is the general case.
+    destination layouts (`Tensor.layoutContiguous`, a recursion on the profile with no vector: every
+    axis of extent `≠ 1` has the product of the later extents as its stride) and a nonempty shape is
+    one `copyRange`; the strided element loop, run by `Tensor.walk2`, is the general case.
+  - **BLAS-1 fast path.** The tensor kernels behind `@[implemented_by]`
+    (`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`, `Impl/TensorType.lean`, `TensorScatter.lean`)
+    run the index space with `Tensor.walk1` and `Tensor.walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`):
+    a recursion on the profile, specialized with `@[specialize body p]`, that reads extents and
+    strides from the `HTuple`s with no `Vector` and no `Array`. Each has an `@[inline]` non-recursive
+    entry, because a function in a mutual block is never inlined. The whole-tensor operations
+    (`x + y`, `x - y`, `a • x`, `Axpy.axpy`, `dot`/`inner`) flatten to the rank-1 `Layout.id`, so a
+    call is the read of the identity layout and one call of the strided `USize` kernel: no heap
+    object per call (5 before). The fixed cost went from ≈ 100 ns to 1.4–3.7 ns at `n = 2`, and the
+    L-BFGS direction at `Float^[2]` from 9.0× to 1.24× of flat loops. gemv, ger and gemm nest
+    `walk2` in their row and column bodies (`gemvRowsStrided`, `gerRowsStrided`, `gemmRowsStrided`,
+    `gemmColsStrided`, `mulAddWalk`), and `layoutGatherImpl` (`View.extract`) runs `walk1` with
+    `gatherStrided`, pushing onto a result allocated with its final capacity. Known leftovers: the
+    native `Complex64` dot, gemv and gemm still build a descriptor `Array Nat` per call; a run-time
+    shape of rank ≥ 2 builds its `HTuple` nodes in the caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean` (`lake build blas1FixedCostBenchmark`);
+    the tables are in `ai/notes/gaps_g1_plan.md` § Phase 3 decisions (s1–s5).
   - `for_all` and `for_all_fast` over a `Std.Rco` pass the upper bound to the loop as a parameter
     (`foldRcoNativeLoop`, `forAllInRcoNativeLoop`, `forAllInRcoNatLoop` and their `MProd`
     variants), so a range costs no allocation at loop entry and no read from an object per iteration;
     the range stays in the types and the termination measure only.
   - To check a new fast path, compile a scratch file with `lake env lean -c` and read the C: the
     element loop must have no `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.
+
+### Index ranges of a flat tensor
+
+Operations on index ranges of a flat tensor are slice views `x[lo:hi]&` with the existing `TensorRingOps` operations (`tensorAxpy`, `tensorScal`, `tensorDot`); see `Tests/SliceRangeOps.lean` and `Benchmarks/SliceRangeOpsBenchmark.lean` for the tests and the measured cost. Fused solver kernels such as AMR's residual update stay in the solver.
 
 ### Alignment policy
 
