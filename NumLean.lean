@@ -286,9 +286,6 @@ public import NumLean.Meta.Visualize
 public import NumLean.Meta.Visualize.Basic
 public import NumLean.Meta.Visualize.Command
 public import NumLean.Meta.Visualize.Visualizers
-public import NumLean.Misc.CuTe
-public import NumLean.Misc.CuTe.Visualize
-public import NumLean.Misc.VerifiedTensor
 public import NumLean.Rounding.LinearInterp
 public import NumLean.Rounding.LogSumExp
 public import NumLean.Tactic.ApplyRuleSets
