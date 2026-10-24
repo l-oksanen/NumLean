@@ -20,16 +20,14 @@ open Tensor
 
 variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
-  [IndexType I nI] [HasDefaultFlatRepr K Ks]
+  [IndexType I nI]
 
-omit [HasDefaultFlatRepr K Ks] in
 /-- Two tensors of the same type have storages of the same size. -/
 theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
     (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data := by
   rw [y.size_data]; rw [x.size_data] at hk; exact hk
 
 
-omit [HasDefaultFlatRepr K Ks] in
 @[simp]
 theorem getElem_zero [Zero K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (i : I) :
     (0 : Tensor X I)[i] = 0 := by
@@ -40,7 +38,6 @@ theorem getElem_zero [Zero K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (i : I) :
   rfl
 
 
-omit [HasDefaultFlatRepr K Ks] in
 @[simp]
 theorem getElem_one [One K] [One X] [HasFlatRepr.LawfulOne X Ks] (i : I) :
     (1 : Tensor X I)[i] = 1 := by
@@ -60,21 +57,64 @@ open TensorRingOps
 instances below take `[RingOps K] [LawfulRingOps K]` (a NumLean scalar, or a Mathlib `CommRing`
 through the Mathlib→Ops bridge) and nothing on `X`. -/
 
+section ZeroData
+
+variable [Zero K]
+
+@[simp]
+theorem get_data_zero (k : Nat) (hk : k < ArrayType.size (0 : Tensor X I).data) :
+    ArrayType.get (0 : Tensor X I).data k hk = 0 := by
+  simp [zero_def]
+
+end ZeroData
+
+section Flat
+
+variable [HasDefaultFlatRepr K Ks]
+
 /-- Element `k` of the storage is entry `k` of the flat view. -/
 theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
     ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
   (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
 
+end Flat
+
 section DataOps
 
-variable [RingOps K] [Star K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
 
-omit [HasDefaultFlatRepr K Ks] [Star K] [LawfulRingOps K] [TensorRingOps Ks K]
-  [LawfulTensorRingOps Ks K] in
 @[simp]
-theorem get_data_zero (k : Nat) (hk : k < ArrayType.size (0 : Tensor X I).data) :
-    ArrayType.get (0 : Tensor X I).data k hk = 0 := by
-  simp [zero_def]
+theorem nsmul_eq_smul (n : Nat) (x : Tensor X I) :
+    Interfaces.Algebra.AddMonoidOps.nsmul n x = (n : K) • x := rfl
+
+@[simp]
+theorem zsmul_eq_smul (n : Int) (x : Tensor X I) :
+    Interfaces.Algebra.AddGroupOps.zsmul n x = (n : K) • x := rfl
+
+section Lawful
+
+variable [LawfulTensorRingOps Ks K]
+
+@[simp]
+theorem get_data_smul (a : K) (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (a • x).data) :
+    ArrayType.get (a • x).data k hk = a * ArrayType.get x.data k (lt_size_data_of x hk) := by
+  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat]
+  simp only [smul_def, flat_ofFlat, get_tensorScal_id]
+
+@[simp]
+theorem flatEquiv_smul (a : K) (x : Tensor X I) : flatEquiv (a • x) = a • flatEquiv x := by
+  funext k; simp
+
+@[simp]
+theorem getElem_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (k : K) (xs : Tensor X I) (i : I) :
+    (k • xs)[i] = k • xs[i] := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro j h
+  simp [HasFlatRepr.LawfulSMul.getComp_smul]
+
+section LawfulRing
+
+variable [LawfulRingOps K]
 
 open scoped Bridge in
 @[simp]
@@ -93,13 +133,6 @@ theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x - 
         ArrayType.get y.data k (lt_size_data_of y hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
   simp only [sub_def, flat_ofFlat, get_tensorAxpy_id, neg_one_mul, sub_eq_add_neg]
-
-omit [LawfulRingOps K] in
-@[simp]
-theorem get_data_smul (a : K) (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (a • x).data) :
-    ArrayType.get (a • x).data k hk = a * ArrayType.get x.data k (lt_size_data_of x hk) := by
-  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [smul_def, flat_ofFlat, get_tensorScal_id]
 
 open scoped Bridge in
 @[simp]
@@ -122,11 +155,6 @@ open scoped Bridge in
 theorem flatEquiv_sub (x y : Tensor X I) : flatEquiv (x - y) = flatEquiv x - flatEquiv y := by
   funext k; simp
 
-omit [LawfulRingOps K] in
-@[simp]
-theorem flatEquiv_smul (a : K) (x : Tensor X I) : flatEquiv (a • x) = a • flatEquiv x := by
-  funext k; simp
-
 @[simp]
 theorem getElem_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (xs ys : Tensor X I) (i : I) :
     (xs + ys)[i] = xs[i] + ys[i] := by
@@ -141,30 +169,12 @@ theorem getElem_sub [Sub X] [HasFlatRepr.LawfulSub X Ks] (xs ys : Tensor X I) (i
   intro j h
   simp [HasFlatRepr.LawfulSub.getComp_sub]
 
-omit [LawfulRingOps K] in
-@[simp]
-theorem getElem_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (k : K) (xs : Tensor X I) (i : I) :
-    (k • xs)[i] = k • xs[i] := by
-  apply HasFlatRepr.ext (Ks := Ks)
-  intro j h
-  simp [HasFlatRepr.LawfulSMul.getComp_smul]
-
 @[simp]
 theorem getElem_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (xs : Tensor X I) (i : I) :
     (- xs)[i] = - xs[i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro j h
   simp [HasFlatRepr.LawfulNeg.getComp_neg]
-
-omit [LawfulRingOps K] [LawfulTensorRingOps Ks K] in
-@[simp]
-theorem nsmul_eq_smul (n : Nat) (x : Tensor X I) :
-    Interfaces.Algebra.AddMonoidOps.nsmul n x = (n : K) • x := rfl
-
-omit [LawfulRingOps K] [LawfulTensorRingOps Ks K] in
-@[simp]
-theorem zsmul_eq_smul (n : Int) (x : Tensor X I) :
-    Interfaces.Algebra.AddGroupOps.zsmul n x = (n : K) • x := rfl
 
 open scoped Bridge in
 instance instLawfulModuleOps : LawfulModuleOps K (Tensor X I) where
@@ -237,9 +247,14 @@ theorem dot_eq_sum_data (x y : Tensor X I) :
   simp [FinHTuple.equivFin, FinHTuple.leafEquiv, IndexType.fromFin]
   rfl
 
+end LawfulRing
+
+end Lawful
+
 end DataOps
 
 
+variable [HasDefaultFlatRepr K Ks] in
 instance instModule [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] :
     Module K (Tensor X I) := Bridge.instModuleOfOps
 
@@ -284,6 +299,8 @@ one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat represen
   stated over it is not found for Mathlib's `ℂ`. -/
 
 section Normed
+
+variable [HasDefaultFlatRepr K Ks]
 
 /- `ROps R` before `RCOps R K`, which takes its `FieldOps R`. Instance search still fixes `R` from
 `K` first: `R` is an `outParam` of `RCOps`, and the `ROps R` goal waits for it. -/
@@ -447,17 +464,20 @@ end Normed
 
 section NormedReal
 
-variable [ROps K] [ToReal K] [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+section Scalar
 
-omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-private theorem toReal_ofReal' (r : ℝ) : toReal (ToReal.ofReal r : K) = r :=
-  LawfulROps.toReal_ofReal r
+variable [ROps K] [ToReal K]
 
-omit [LawfulROps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 private theorem toReal_star' (a : K) : toReal (star a) = toReal a := by
   rw [ROps.star_eq]
 
-omit [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
+section LawfulScalar
+
+variable [LawfulROps K]
+
+private theorem toReal_ofReal' (r : ℝ) : toReal (ToReal.ofReal r : K) = r :=
+  LawfulROps.toReal_ofReal r
+
 /-- `‖a‖ = |toReal a|` for the norm of the scalar itself. -/
 private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a| := by
   have hsq := LawfulRCOps.rnorm_sq_eq_def (R := K) a
@@ -467,6 +487,15 @@ private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a
     exact norm_nonneg a
   rw [← Real.sqrt_sq hnn, hsq, ← Real.sqrt_sq_eq_abs]
   simp [sq]
+
+end LawfulScalar
+
+end Scalar
+
+section Map
+
+variable [ROps K] [ToReal K] [LawfulROps K] [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K]
+  [LawfulTensorRingOps Ks K]
 
 @[simp]
 theorem toRn_add (x y : Tensor X I) : toRn (x + y) = toRn x + toRn y := by
@@ -503,19 +532,17 @@ theorem toReal_inner (x y : Tensor X I) :
   intro k _
   simp [mul_comm]
 
-/-- The tensor norm in flat coordinates. -/
-theorem toReal_rnorm (x : Tensor X I) : toReal (RNorm.rnorm x) = ‖toRn x‖ := by
-  rw [← norm_def, ← sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _), norm_sq_eq_toReal_re_inner,
-    LawfulROps.re_eq]
-  rw [toReal_inner, real_inner_self_eq_norm_sq]
-
 theorem norm_eq_sqrt_dot (x : Tensor X I) : ‖x‖ = Real.sqrt (toReal (x.dot (R := K) x)) := by
   have h : toReal (x.dot (R := K) x) = ‖x‖ ^ 2 := by
     rw [norm_sq_eq_toReal_re_inner, LawfulROps.re_eq]
     rfl
   rw [h, Real.sqrt_sq (norm_nonneg _)]
 
-theorem norm_toRn (x : Tensor X I) : ‖toRn x‖ = ‖x‖ := (toReal_rnorm x).symm
+/-- The tensor norm in flat coordinates. -/
+theorem norm_toRn (x : Tensor X I) : ‖toRn x‖ = ‖x‖ := by
+  rw [← sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _), norm_sq_eq_toReal_re_inner,
+    LawfulROps.re_eq]
+  rw [toReal_inner, real_inner_self_eq_norm_sq]
 
 theorem dist_toRn (x y : Tensor X I) : dist (toRn x) (toRn y) = dist x y := by
   rw [dist_eq_norm, dist_eq_norm, ← toRn_sub, norm_toRn]
@@ -566,6 +593,8 @@ noncomputable instance instInnerProductSpace :
     add_left := add_left
     smul_left := fun x y r => smul_left r x y }
 
+end Map
+
 end NormedReal
 
 /-! #### `NormedSpace`/`InnerProductSpace` over a Mathlib `RCLike` scalar (`ℝ`, `ℂ`) -/
@@ -574,7 +603,7 @@ section NormedRCLike
 
 /- The ops of `K` (`RingOps`, `Star`, `RCOps ℝ K` and its laws) are Mathlib's, through the global
 Mathlib→Ops instances. -/
-variable [RCLike K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+variable [RCLike K] [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 /-- `NormedSpace K` over Mathlib's normed field of an `RCLike K`. -/
 noncomputable instance instNormedSpaceRCLike : NormedSpace K (Tensor X I) :=
@@ -620,7 +649,6 @@ theorem inner_eq_sum_star {𝕜 : Type} {𝕜s : Type} [RCLike 𝕜] [HasDefault
   rw [RCLike.inner_apply, mul_comm]
   rfl
 
-omit [HasDefaultFlatRepr K Ks] in
 theorem norm_getElem_sq_eq_sum_getComp [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
     [HasFlatRepr.LawfulInner X Ks] (x : Tensor X I) (i : I) :
     ‖x[i]‖ ^ 2 = ∑ j : Fin nX, ‖x.getComp i j.1 j.2‖ ^ 2 := by
@@ -633,7 +661,7 @@ section NormedX
 /-! ### `‖x‖ = √(∑ ‖xᵢ‖²)` and the Euclidean picture, for `X` with a compatible Mathlib inner
 product (`Tensor X I` carries `instInnerProductSpaceRCLike`) -/
 
-variable [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
+variable [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFlatRepr K Ks]
   [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
   [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks] [HasFlatRepr.LawfulInner X Ks]
 
