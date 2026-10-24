@@ -32,6 +32,7 @@ public import Tests.Float64TensorAlgebraEval
 public import Tests.Float64TensorAlgebraFailures
 public import Tests.FastLiterals
 public import Tests.FloatLiterals
+public import Tests.FlatLength
 public import Tests.FloatTensor
 public import Tests.FoldEmbedding
 public import Tests.FoldFin
@@ -41,6 +42,7 @@ public import Tests.HTupleCoercions
 public import Tests.HTupleGetElemTactic
 public import Tests.HTupleProfileRefines
 public import Tests.HTupleRangeIterators
+public import Tests.CopyInto
 public import Tests.HasFlatReprDeriving
 public import Tests.HierarchyGraph
 public import Tests.InstanceSearchBoundary
@@ -49,6 +51,10 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
+public import Tests.LawfulRNorm
+public import Tests.LayoutWalkKernels
+public import Tests.SliceRangeOps
+public import Tests.ScalarOf
 public import Tests.LogSumExp
 public import Tests.LinearInterp
 public import Tests.Lookup
@@ -58,6 +64,8 @@ public import Tests.RankZeroKernels
 public import Tests.RankZeroTensor
 public import Tests.RealFunctions
 public import Tests.RealModel
+public import Tests.ComplexModel
+public import Tests.ComplexModelDiamonds
 public import Tests.Ragged
 public import Tests.RNormBridge
 public import Tests.ScalarCompareCompiler
@@ -84,6 +92,8 @@ def main : IO Unit := do
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
   NumLean.Tests.RankZeroKernels.run
+  NumLean.Tests.LayoutWalkKernels.run
+  NumLean.Tests.SliceRangeOps.run
   NumLean.Tests.CopySliceContiguous.run
   NumLean.Tests.Float64TensorAlgebraEval.run
   NumLean.Tests.Axpy.run

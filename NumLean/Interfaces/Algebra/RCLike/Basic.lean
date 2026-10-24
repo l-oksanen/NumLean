@@ -161,6 +161,50 @@ Instances: `Float`/`Complex64`, `Float32`/`Complex32`, `ℝ`/`ℂ`. -/
 @[hierarchy_graph algebra_ops]
 class ComplexOf (R : Type) (C : outParam Type) : Prop
 
+/-- `RealScalarOf X R`: `R` is the real scalar of `X` seen as a real vector space.
+
+A marker class without fields. Which scalar a solver works over is a semantic choice, not
+something to infer from the type: on `X = Complex64^[n]` an operator `A : X → X` may be only
+real-linear, and then the real solver (`gmres`) is the right one, while a complex-linear `A`
+wants the complex one (`gmresc`, see `ComplexScalarOf`). So each solver names the class it needs
+and infers its scalar from `X`: `{R : Type} [RealScalarOf X R] [Inner R X]`.
+
+Instances: every real or complex scalar `K` with `RCOps R K` (`Float`, `Complex64 ↦ Float`,
+`Float32`, `Complex32 ↦ Float32`, `ℝ`, `ℂ ↦ ℝ`, the generic scalar of a `RealModelOps R Rs`),
+tensors over a storage scalar with a real scalar (`Data/Tensor/Algebra/ScalarOf.lean`, nested
+tensors included) and products whose components agree on `R`. -/
+@[hierarchy_graph algebra_ops]
+class RealScalarOf (X : Type) (R : outParam Type) : Prop
+
+/-- `ComplexScalarOf X C`: `C` is the complex scalar of `X` seen as a complex vector space.
+
+A marker class without fields, the complex counterpart of `RealScalarOf`; the binder pattern of a
+complex solver (`gmresc`) is `{C : Type} [ComplexScalarOf X C] [Inner C X]`. There are instances
+only where `X` is complex: a real space (`Float^[n]`, `ℝ^[n]`, `Float`) has none, so a complex
+solver does not apply to it. `RealScalarOf X R` and `ComplexScalarOf X C` together give
+`ComplexOf R C`, by construction of the instances (checked in `Tests/ScalarOf.lean`).
+
+Instances: the complex scalars `C` (`Complex64`, `Complex32`, `ℂ`), tensors over a complex storage
+scalar and products of complex components with the same `C`. -/
+@[hierarchy_graph algebra_ops]
+class ComplexScalarOf (X : Type) (C : outParam Type) : Prop
+
+/-- Every real or complex scalar is its own space over its real scalar. -/
+instance instRealScalarOfRCOps {R K : Type} [FieldOps R] [RCOps R K] : RealScalarOf K R := ⟨⟩
+
+/-- A complex scalar is its own complex space. At a real `R`, `ComplexOf R _` yields another type,
+so there is no instance at a real scalar. -/
+instance instComplexScalarOfRCOps {R C : Type} [FieldOps R] [RCOps R C] [ComplexOf R C] :
+    ComplexScalarOf C C := ⟨⟩
+
+/-- Products over the same real scalar. Both components must agree. -/
+instance instRealScalarOfProd {X Y R : Type} [RealScalarOf X R] [RealScalarOf Y R] :
+    RealScalarOf (X × Y) R := ⟨⟩
+
+/-- Products over the same complex scalar. Both components must agree. -/
+instance instComplexScalarOfProd {X Y C : Type} [ComplexScalarOf X C] [ComplexScalarOf Y C] :
+    ComplexScalarOf (X × Y) C := ⟨⟩
+
 /-- The laws of the complex-like scalar `K` over the real scalar `R`, which `toReal` identifies
 with `ℝ`: the real and imaginary parts `toReal (re z)`, `toReal (im z)` are `K`'s `ℝ`-valued
 coordinates (`RCOps.toComplex`). The componentwise laws of `re` (`re_add`, …) are the literal

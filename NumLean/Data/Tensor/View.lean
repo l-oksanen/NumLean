@@ -115,17 +115,18 @@ def extractMap (x : View X J I) : Layout (jshape.prod h(nX)) h(nI * nX) :=
   ((x.layout.pair (.id h(nX))).linearize).cast _ _ rfl (by simp [← hi])
 
 /-- `View.extract` at run time: the components of the result are gathered by
-`ArrayType.layoutGatherImpl`, one block per row of the last axis. The block offset is computed once
-per row, each element is an `ArrayType.uget` at a `USize` offset; there is no `Nat` arithmetic per
-element.
+`ArrayType.layoutGatherImpl`, which walks the index space of `extractMap` with `Tensor.walk1` and
+pushes each row (a run of the last axis of `J`) onto a result allocated once with its final
+capacity; a contiguous view is one `copyRange`. Each element is an `ArrayType.uget` at a `USize`
+offset; there is no `Nat` arithmetic per element.
 Sound because the layout `extractMap` is in bounds by its type and arrays have fewer than
-`USize.size` elements; the size of the result is that of the gathered blocks (`tensorOfData`). -/
+`USize.size` elements; the result has the `nJ * nX` elements of the walk (`tensorOfData`). -/
 @[inline] unsafe def extractImpl (x : View X J I) : Tensor X J :=
   Tensor.ofFlat (ArrayType.layoutGatherImpl x.data.flat x.extractMap)
 
 /-- The values of the view as a fresh tensor: one `Tensor.ofFn` over the flat components, each
 read through the linearised layout at the multi-index of its flat position. This is the logical
-definition; at run time it is `extractImpl`, a `USize`-stride gather on uninitialised memory. -/
+definition; at run time it is `extractImpl`, a `USize`-stride gather by rows of the layout. -/
 @[implemented_by extractImpl]
 def extract (x : View X J I) : Tensor X J :=
   have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank:= jrank)

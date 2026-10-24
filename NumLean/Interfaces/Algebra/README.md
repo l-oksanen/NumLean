@@ -176,11 +176,69 @@ bundle. An ODE solver needs only the real action, so complex states work too:
 {R Rs} [RealModelOps R Rs] {X} [AddGroupOps X] [SMul R X] [Axpy R X] [RNorm X R]
 ```
 
-A Krylov method works over a real or complex scalar `K`:
+A Krylov method works over a real or a complex scalar, and which one is a semantic choice: on
+`Complex64^[n]` an operator may be only real-linear. So a real solver and a complex solver are
+separate declarations, and each infers its scalar from `X`:
 
 ```lean
-{R K} [RCOps R K] {X} [AddGroupOps X] [SMul K X] [Axpy K X] [Inner K X]
+-- real solver (`gmres`)
+{X : Type} {R : Type} [RealScalarOf X R] [ROps R] [AddGroupOps X] [SMul R X] [Axpy R X] [Inner R X]
+-- complex solver (`gmresc`)
+{X : Type} {C : Type} [ComplexScalarOf X C] [AddGroupOps X] [SMul C X] [Axpy C X] [Inner C X]
 ```
+
+after the scalar class come the operations of the scalar that the solver uses (`[ROps R]`, `[Div C]`,
+`[SMul R X]`, …; see `gmresStep` and `gmrescStep` in `Tests/ScalarOf.lean`). `RealScalarOf X R` and
+`ComplexScalarOf X C` are fieldless `Prop` markers with the scalar an `outParam`, in
+`NumLean/Interfaces/Algebra/RCLike/Basic.lean` next to `ComplexOf`. The instances:
+
+- `instRealScalarOfRCOps`: every scalar `K` with `RCOps R K` is a space over its real scalar
+  (`Float ↦ Float`, `Complex64 ↦ Float`, `Complex32 ↦ Float32`, `ℝ ↦ ℝ`, `ℂ ↦ ℝ`, …);
+- `instComplexScalarOfRCOps`: complex scalars only (those with `ComplexOf R C`: `Complex64`,
+  `Complex32`, `ℂ`);
+- `instRealScalarOfProd`, `instComplexScalarOfProd`: the components must agree on the scalar;
+- `Tensor.instRealScalarOf`, `Tensor.instComplexScalarOf`
+  (`NumLean/Data/Tensor/Algebra/ScalarOf.lean`): read from the storage scalar of the tensor, so
+  nested tensors work.
+
+A real space (`Float^[n]`, `ℝ^[n]`, `Float`) has no `ComplexScalarOf`, so a complex solver does not
+apply to it. The consistency `ComplexScalarOf X C` + `RealScalarOf X R` ⟹ `ComplexOf R C` holds by
+construction of the instance set and is tested (`scalarsAgree` in `Tests/ScalarOf.lean`), not
+stated: as a lemma it would be vacuous (the classes are fieldless and `ComplexOf R C` is always
+`⟨⟩`), and as an instance it would search `RealScalarOf ?X R` with `X` unknown.
+
+#### Complex scalars stored in tensors
+
+Code that stores complex scalars in tensors (a Hessenberg matrix `K^[k + 1, k]`, the Givens
+rotations of GMRES) takes the complex model next to the real one:
+
+```lean
+{R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
+```
+
+after which `K^[m, n]` needs no further storage binders. `ComplexModelOps`
+(`NumLean/Interfaces/ComplexModel.lean`) extends `RCOps R K`, `ArrayType Ks K`,
+`HasDefaultFlatRepr K Ks`, `TensorType Ks`, `TensorRingOps Ks K` and `Axpy K K`. `RealModelOps R Rs`
+is an instance argument and not a parent, so there is no diamond and `FieldOps R` has a single path;
+`R`, `Rs` and `Ks` are `outParam`s, so a call site that knows `K` infers them. Instances:
+`Complex64` (storage `Buffer Complex64`), `Complex32` (`Buffer Complex32`) and `ℂ` (`Array ℂ`,
+`instComplexModelOpsComplex`); `LawfulComplexModelOps` mirrors `LawfulRealModelOps` (an instance at
+`ℂ`).
+
+The model also carries the storage conversions `ComplexModelOps.ofRealData`, `reData` and `imData`
+(one pass over the storage, no boxing, no fill), and their tensor wrappers `Tensor.ofReal`,
+`Tensor.re` and `Tensor.im` (`NumLean/Data/Tensor/Algebra/ComplexModel.lean`) with the lemmas
+`Tensor.getElem_ofReal`, `getElem_re` and `getElem_im`.
+
+There is **no real-case instance** `ComplexModelOps R R Rs`. It was measured to slow down and
+reroute existing real-scalar instance search (`TensorRingOps Rs R` 121 → 164 heartbeats,
+`Axpy R (R^[n])` 308 → 340, and the new parent projections are tried before `RealModelOps.toX`), for
+a feature the model-per-scalar split does not need. So code generic in `K` needs a separate
+`[RealModelOps R Rs]` version for a real `K`.
+
+Tests: `Tests/ComplexModel.lean`; `Tests/ComplexModelDiamonds.lean` checks the parent projections
+against the standalone instances and elaborates the generic signatures under
+`synthInstance.maxHeartbeats 250`.
 
 There is no `VectorSpaceOps` (normed-module) class. A bundle, including a `class abbrev`, is an
 ordinary structure class whose parent projections are instances, and the scalar is not determined by
@@ -238,6 +296,42 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    `#eval` checks on finite data (`Tests/RealOnComplexEval.lean`), but no `Lawful*`
    arithmetic instances, spec lemmas or `rfl` facts about their operations. Container and indexing
    facts (e.g. `LawfulSetElem` of a tensor in `Buffer Float`) are not arithmetic and stay.
+
+### Norm laws and in-place copy
+
+`LawfulRNorm X` says that `rnorm` is a continuous seminorm over `ℝ`: the triangle inequality,
+`rnorm (c • v) = |c| * rnorm v` and continuity. `LawfulRNormInner 𝕜 X` says `rnorm v = norm₂ 𝕜 v`.
+Both are `Lawful*` classes because rounded norms (`Float`) violate them (convention 9).
+
+They live in `NumLean/Interfaces/Algebra/RNorm/Lawful.lean`, which the aggregator
+`NumLean/Interfaces/Algebra.lean` does not import, to avoid an import cycle through
+`AdjointSpace.Basic`. Consequences: `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`,
+`LawfulRNorm.rnorm_nonneg`.
+
+Instances (`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`): `Tensor.instLawfulRNorm` for every
+tensor over an `[RCLike K]` storage scalar (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`,
+`ℂ^[I]`; its `Module ℝ` and `IsScalarTower ℝ K` arguments are the tensor's own at `ℝ` and Mathlib's
+`Module.complexToReal` at `ℂ`; `Tensor.rnorm_eq_norm` is `rfl`), and `Tensor.instLawfulRNormInner`,
+generic over the same `[RCLike K]` storage scalar. Products (`NumLean/Data/Prod/Algebra/LawfulRNorm.lean`):
+`instLawfulRNormProd` and `instLawfulRNormInnerProd`. Floats have none.
+
+Generic code takes them as instance arguments, never as hypotheses: `[LawfulRNorm X]` for error
+bounds stated in `rnorm`, `[LawfulRNormInner ℝ X]` where both norms are used. Tests:
+`Tests/LawfulRNorm.lean`.
+
+`CopyInto X` (`NumLean/Interfaces/CopyInto.lean`) has `copyInto x dst = x`: the result reuses
+`dst`'s buffer when it is exclusive and never reads `dst`. `axpy 1 x (0 • dst)` is not a
+replacement: a NaN in `dst` would survive (`0 * NaN = NaN`), and it costs an extra pass.
+
+The law `copyInto_eq` is a field (`[simp]`). There is no `LawfulCopyInto`, because a copy does no
+arithmetic and the law holds for floats (the naming rule: `*Ops` classes carry the laws that hold
+for every instance). `CopyInto.byValue` is the plain implementation, opt-in as a `def`, not an
+instance.
+
+Instances: `instCopyIntoOfRCOps` (scalars), `instCopyIntoProd` (componentwise) and
+`Tensor.instCopyInto` (`NumLean/Data/Tensor/CopyInto.lean`; every storage, one
+`TensorType.copySlice` on the identity layout, which is one `memcpy` for contiguous `Buffer`
+storage). Tests: `Tests/CopyInto.lean`.
 
 ### Products and `AdjointSpace`
 

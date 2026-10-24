@@ -49,11 +49,13 @@ example : (Tensor.gather pairs pairMap)[(1 : Fin 2)] = pairs[pairMap.get 1] := b
 
 /-! ### `View.extract` at run time
 
-`View.extract` is `implemented_by` a `USize`-stride gather on uninitialised memory
-(`ArrayType.layoutGatherImpl`). These `#guard`s run that gather on packed storage and compare it
-with the layout read off element by element: the identity view, a transposed view and a strided
-view, on `Buffer Float`, on `Buffer Complex64` and on `Float × Float` elements (two components per
-element, so the stride of the component axis is not the last stride of the index layout). -/
+`View.extract` is `implemented_by` a `USize`-stride gather (`ArrayType.layoutGatherImpl`: a
+`Tensor.walk1` over the layout that pushes each row onto a result allocated with its final
+capacity, or one `copyRange` for a contiguous view). These `#guard`s run that gather on packed
+storage and compare it with the layout read off element by element: the identity view, a
+transposed view and a strided view, on `Buffer Float`, on `Buffer Complex64` and on `Float × Float`
+elements (two components per element, so the stride of the component axis is not the last stride
+of the index layout). -/
 
 /-- `x` agrees with `f` on every index. -/
 def agrees {X : Type} {Ks K nX} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]

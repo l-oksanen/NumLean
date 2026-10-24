@@ -59,6 +59,12 @@ noncomputable instance : Axpy ℝ ℝ where
 instance : LawfulAxpy ℝ ℝ where
   axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
 
+noncomputable instance : Axpy ℂ ℂ where
+  axpy a x y := a * x + y
+
+instance : LawfulAxpy ℂ ℂ where
+  axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
+
 /-! Rational casts and decimal literals at `ℝ` through the NumLean hierarchy are Mathlib's
 (generic `[ROps R]` code gets `OfScientific R` from Mathlib's `NNRatCast.toOfScientific`), so
 specs stated with literals are unaffected by the choice of path. -/
