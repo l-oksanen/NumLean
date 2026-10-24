@@ -159,3 +159,5 @@ lean_lib Tests.TupleOrderNotation where
 lean_lib Tests.ForAllNotation where
 
 lean_lib Tests where
+
+lean_lib Benchmarks.STensor.Common where
