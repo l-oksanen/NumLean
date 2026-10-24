@@ -111,9 +111,6 @@ def allCoarsenings : Profile → Array Profile
           ps := ps.push (.prod q₁ q₂)
       return ps
 
--- instance : Mul Profile where
---   mul := mul
-
 instance {q : Profile} : q.Refines .leaf := .leaf q
 
 instance {p₁ p₂ q₁ q₂ : Profile} [h₁ : p₁.Refines q₁] [h₂ : p₂.Refines q₂] :

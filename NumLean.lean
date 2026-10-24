@@ -170,7 +170,6 @@ public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 public import NumLean.Data.Vector.TensorScatter
 public import NumLean.Data.Vector.TensorType
 public import NumLean.Data.Vector.TensorType.CopyGather
-public import NumLean.Data.Vector.TensorType.CopySlice
 public import NumLean.Interfaces.Algebra
 public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.Equiv

@@ -123,14 +123,6 @@ theorem getElem_tensorMul [Mul K] {m n : Nat} {r : Rank} {shape : Shape r}
   simp [tensorMul, hymap]
 
 
--- todo: we need variant of Fold.fold_eq_sum
--- theorem tensorProd_eq_prod [CommMonoid K] {n : Nat} {r : Rank} {shape : Shape r}
---     (xs : Vector K n) (xmap : Layout shape h(n)) :
---     tensorProd xs xmap
---     =
---     ∏ i ∈ (NumLean.entries (0...shape)).toFinset, xs[xmap i] := sorry
-
-
 @[simp]
 theorem getElem_tensorDiv [Div K] {m n : Nat} {r : Rank} {shape : Shape r}
     (xs : Vector K n) (xmap : Layout shape h(n))

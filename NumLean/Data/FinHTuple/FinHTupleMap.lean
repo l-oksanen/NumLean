@@ -32,7 +32,7 @@ def evalFin (f : FinHTupleMap src dst) (i : FinHTuple src) : FinHTuple dst :=
 
 instance : CoeFun (FinHTupleMap src dst) (fun _ => HTuple Nat p → HTuple Nat q) := ⟨eval⟩
 
--- todo: remove this
+/-- `f[i]` evaluates the map at `i` when `i <ₑ src`, with the bounded output type. -/
 instance : GetElem (FinHTupleMap src dst) (HTuple Nat p) (FinHTuple dst) (fun _ i => i <ₑ src) where
   getElem f i h := f.evalFin ⟨i, h⟩
 
@@ -309,20 +309,6 @@ theorem eval_point (shape : HTuple Nat p) (x : HTuple Nat .leaf) (y : HTuple Nat
     (h : y <ₑ shape := by get_elem_tactic) :
   (point shape y) x = y := by simp [point]
 
--- do we need this? It might be handy
--- abbrev cast' {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
---     (f : FinHTupleMap src dst) (p' q') (src' : HTuple Nat p') (dst' : HTuple Nat q')
---     (hp : p' = p := by conv_rhs => simp)
---     (hq : q' = q := by conv_rhs => simp)
---     (hsrc : src' = hp ▸ src := by (conv_rhs => simp))
---     (hdst : dst' = hq ▸ dst := by (conv_rhs => simp)) :
---     FinHTupleMap src' dst' where
---   toHTupleMap := f.toHTupleMap.cast p' q' hp hq
---   inBounds := by
---     intros
---     have := f.inBounds
---     sorry
-
 def cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     (f : FinHTupleMap src dst) (src') (dst')
     (hsrc : src' = src := by simp)
@@ -348,14 +334,6 @@ abbrev simpCast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     (hsrc : src' = src := by (conv_rhs => simp))
     (hdst : dst' = dst := by (conv_rhs => simp)) :
     FinHTupleMap src' dst' := f.cast src' dst' hsrc hdst
-
--- abbrev simpCast' {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
---     (f : FinHTupleMap src dst) {p' q'} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
---     (hp : p' = p := by conv_rhs => simp)
---     (hq : q' = q := by conv_rhs => simp)
---     (hsrc : src' = hp ▸ src := by (conv_rhs => simp))
---     (hdst : dst' = hq ▸ dst := by (conv_rhs => simp)) :
---     FinHTupleMap src' dst' := f.cast' p' q' src' dst' hp hq hsrc hdst
 
 /-- A bounded map has no collisions on its bounded domain. -/
 def Injective (f : FinHTupleMap src dst) : Prop :=
@@ -901,25 +879,6 @@ theorem invFun_tupleFun_eq_rangeInv
   apply tupleFun_injective hf
   rw [tupleFun_invFun_eq hf hset]
   simpa [tupleFun] using (f.eval_rangeInv j hj).symm
-
--- -- is this even true? probably yes as we are working with Nat
--- /-- Bounded affine maps are equal when their underlying affine maps agree on all bounded inputs. -/
--- theorem ext (f g : FinHTupleMap src dst) :
---     (∀ i : FinHTuple src, f.toHTupleMap.eval i.val = g.toHTupleMap.eval i.val) → f = g := by
---   intro h
---   cases f
---   cases g
---   simp at h
---   sorry
-
--- @[simp]
--- theorem evalToFinHTuple_val (f : FinHTupleMap src dst) (i : FinHTuple src) :
---     f i = f.toHTupleMap.eval i.val := rfl
-
--- @[simp]
--- theorem getElem_val (f : FinHTupleMap src dst) (i : HTuple Nat p) (h) :
---     (f[i]'h) = f.toHTupleMap.eval i := rfl
-
 end FinHTupleMap
 
 end NumLean

@@ -26,7 +26,7 @@ theorem eval_mk [Zero J] [Add J] [SMul I J]
     (offset : HTuple J q) (strides : HTuple (HTuple J q) p) (x : HTuple I p) :
     (HTupleMap.mk offset strides).eval x = offset + x.inner strides := rfl
 
--- todo: do we want this even if we have to specialize to Nat?
+/-- Apply a natural-number affine map as a function. -/
 instance : CoeFun (HTupleMap Nat p q) (fun _ => HTuple Nat p → HTuple Nat q) := ⟨eval⟩
 
 variable (K) in
