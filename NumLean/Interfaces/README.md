@@ -102,8 +102,8 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `xs[m i]` of a flat tensor through a layout, with the bound proof built in (`atLayout_def`),
     which the kernel laws use. The flat scalars of a tensor have exact real images,
     `toRn x : EuclideanSpace ℝ (Fin (nI * nX))` and `toCn x` over `ℂ`, and
-    `toRealVec`/`toRealMatrix`/`toComplexVec`/`toComplexMatrix` for vectors and matrices
-    (`NumLean/Data/Tensor/Algebra/ToRn.lean`; `toRealVec_eq_finvecEquiv` and
+    `toRealVec : I → ℝ`/`toRealMatrix : Matrix I J ℝ`/`toComplexVec`/`toComplexMatrix` for vectors
+    and matrices (`NumLean/Data/Tensor/Algebra/ToRn.lean`; `toRealVec_eq_linearEquivFun` and
     `toRealMatrix_eq_matrixEquiv` in `Algebra/Equiv.lean`).
   - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`,
     `ComplexModelOps`) is stated on `Tensor`. Every `ArrayType` gets generic low-priority instances
