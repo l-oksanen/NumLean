@@ -120,6 +120,16 @@ example {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
     (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :=
   matVecMul_euclidean_error_le A x hfin hn
 
+open Matrix WithLp in
+open scoped Matrix.EntrywiseOrder in
+example {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[i]))
+    (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :
+    ‖toLp 2 ((A *ᵥ x).toRealVec - A.toRealMatrix *ᵥ x.toRealVec)‖ ≤
+      Rounding.gamma (unitRoundoff Float) (n + 2) * ‖toLp 2 (|A.toRealMatrix| *ᵥ |x.toRealVec|)‖ +
+        Real.sqrt m * Rounding.gemvUnderflow (unitRoundoff Float) (underflowBound Float) n 1 :=
+  matVecMul_euclidean_error_le A x hfin hn
+
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 example {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
