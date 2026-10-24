@@ -21,8 +21,8 @@ The bundled, `K`-linear versions of the canonical entry map `Tensor.equivFun` (`
 * `toEuclidean : Tensor X I → EuclideanSpace X I`, the entries as a point of `ℓ²(I, X)`, which
   needs no algebra, and `euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I`, the isometric
   linear equivalence (`‖x‖ = √(∑ᵢ ‖x[i]‖²)`), whose inverse is `euclideanEquiv.symm`.
-  `toEuclidean_matVecMul` and `toEuclidean_vecMatMul` read the Euclidean
-  image of a matrix–vector product through Mathlib's `mulVec` and `vecMul`.
+  The Euclidean image of a product has no lemma of its own: rewrite with
+  `toEuclidean_eq_toLp_linearEquivFun` and then `matrixEquiv_mulVec` or `matrixEquiv_vecMul`.
 
 All are indexed by the tensor's own index types, so Mathlib's `*ᵥ`, `dotProduct` and `*` act on
 their images. `toRealVec_eq_linearEquivFun` and `toRealMatrix_eq_matrixEquiv` relate the exact real
@@ -158,15 +158,15 @@ theorem linearEquivFun_toEquiv :
 
 @[simp]
 theorem linearEquivFun_apply (x : Tensor X I) (i : I) :
-    (linearEquivFun (K := K) x) i = x[i] := rfl
+    (linearEquivFun x) i = x[i] := rfl
 
 @[simp]
 theorem linearEquivFun_symm_apply (f : I → X) :
-    (linearEquivFun (K := K)).symm f = Tensor.ofFn f := rfl
+    linearEquivFun.symm f = Tensor.ofFn f := rfl
 
 /-- `toEuclidean` is `linearEquivFun` read in `ℓ²(I, X)`. -/
 theorem toEuclidean_eq_toLp_linearEquivFun (x : Tensor X I) :
-    x.toEuclidean = WithLp.toLp 2 (linearEquivFun (K := K) x) := rfl
+    x.toEuclidean = WithLp.toLp 2 (linearEquivFun x) := rfl
 
 /-- The entries of a matrix tensor as a Mathlib `Matrix`, `K`-linearly. -/
 def matrixEquiv : Tensor X (I × J) ≃ₗ[K] Matrix I J X :=
@@ -174,11 +174,11 @@ def matrixEquiv : Tensor X (I × J) ≃ₗ[K] Matrix I J X :=
 
 @[simp]
 theorem matrixEquiv_apply (A : Tensor X (I × J)) (i : I) (j : J) :
-    (matrixEquiv (K := K) A) i j = A[i, j] := rfl
+    (matrixEquiv A) i j = A[i, j] := rfl
 
 @[simp]
 theorem matrixEquiv_symm_apply (M : Matrix I J X) :
-    (matrixEquiv (K := K)).symm M = Tensor.ofFn fun ij : I × J => M ij.1 ij.2 := rfl
+    matrixEquiv.symm M = Tensor.ofFn fun ij : I × J => M ij.1 ij.2 := rfl
 
 end LinearEquivFun
 
@@ -198,19 +198,39 @@ noncomputable def euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I :=
   { linearEquivFun.trans (WithLp.linearEquiv 2 K (I → X)).symm with
     norm_map' := fun x => by
       change ‖(WithLp.toLp 2 (equivFun x) : EuclideanSpace X I)‖ = ‖x‖
-      rw [PiLp.norm_eq_of_L2, norm_eq_sqrt_sum (K := K)]
+      rw [PiLp.norm_eq_of_L2, norm_eq_sqrt_sum]
       rfl }
 
 @[simp]
-theorem euclideanEquiv_apply (x : Tensor X I) : euclideanEquiv (K := K) x = x.toEuclidean := rfl
+theorem euclideanEquiv_apply (x : Tensor X I) :
+    (euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I) x = x.toEuclidean := rfl
 
 @[simp]
 theorem euclideanEquiv_symm_apply (v : EuclideanSpace X I) :
-    (euclideanEquiv (K := K)).symm v = Tensor.ofFn (WithLp.ofLp v) := rfl
+    (euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I).symm v =
+      Tensor.ofFn (WithLp.ofLp v) := rfl
 
 end EuclideanEquiv
 
 
+
+section FlatScalar
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+/-- Entry `i` of a tensor of scalars regrouped from its flat view. -/
+theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+    (T : Tensor R (Fin (n * 1))) (i : I') :
+    (ofFlat (X := R) (I := I') T)[i] = T[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
+/-- Entry `i` of a tensor of scalars is entry `toFin i` of its flat view. -/
+theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+    (A : Tensor R I') (i : I') :
+    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
+end FlatScalar
 
 section MatrixEquiv
 
@@ -221,20 +241,6 @@ variable
     {I nI} [IndexType I nI]
     {J nJ} [IndexType J nJ]
     {L nL} [IndexType L nL]
-
-omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
-/-- Entry `i` of a tensor of scalars regrouped from its flat view. -/
-theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
-    (T : Tensor R (Fin (n * 1))) (i : I') :
-    (ofFlat (X := R) (I := I') T)[i] = T[(toFin i).1]'(by have := (toFin i).2; omega) :=
-  rfl
-
-omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
-/-- Entry `i` of a tensor of scalars is entry `toFin i` of its flat view. -/
-theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
-    (A : Tensor R I') (i : I') :
-    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
-  rfl
 
 private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) :
@@ -349,18 +355,6 @@ theorem matrixEquiv_mul (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
     matrixEquiv (A *ᵥ B) = matrixEquiv A * matrixEquiv B := by
   ext i l
   simp [getElem_matMul, Matrix.mul_apply]
-
-/-- The Euclidean image of `A *ᵥ x` is Mathlib's `mulVec` of the entry matrix and vector. -/
-@[simp]
-theorem toEuclidean_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) :
-    (A *ᵥ x).toEuclidean = WithLp.toLp 2 ((matrixEquiv A).mulVec (linearEquivFun x)) := by
-  rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_mulVec]
-
-/-- The Euclidean image of `x *ᵥ A` is Mathlib's `vecMul` of the entry vector and matrix. -/
-@[simp]
-theorem toEuclidean_vecMatMul (A : Tensor R (I × J)) (x : Tensor R I) :
-    (x *ᵥ A).toEuclidean = WithLp.toLp 2 (Matrix.vecMul (linearEquivFun x) (matrixEquiv A)) := by
-  rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_vecMul]
 
 end MatrixEquiv
 

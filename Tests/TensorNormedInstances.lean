@@ -243,4 +243,20 @@ example : (inferInstance : NormedAddCommGroup (ℂ^[I])).toAddCommGroup =
 
 end Complex
 
+section EuclideanProduct
+
+open NumLean.Tensor
+
+variable {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+example (A : ℝ^[I, J]) (x : ℝ^[J]) :
+    (A *ᵥ x).toEuclidean = WithLp.toLp 2 ((matrixEquiv A).mulVec (linearEquivFun x)) := by
+  rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_mulVec]
+
+example (A : ℝ^[I, J]) (x : ℝ^[I]) :
+    (x *ᵥ A).toEuclidean = WithLp.toLp 2 (Matrix.vecMul (linearEquivFun x) (matrixEquiv A)) := by
+  rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_vecMul]
+
+end EuclideanProduct
+
 end NumLean.Tests.TensorNormedInstances
