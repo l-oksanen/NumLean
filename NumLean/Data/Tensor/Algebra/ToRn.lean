@@ -9,14 +9,21 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 /-!
 # The exact real image `toRn` of a tensor
 
-`toRn x : EuclideanSpace ℝ (Fin (nI * nX))` is the flat data of `x` read through `toReal`, and
+Two canonical plain equivalences, which need only the storage classes:
+
+* `equivFun : Tensor X I ≃ (I → X)`, the entries `x[i]`, with inverse `Tensor.ofFn`;
+* `flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K)`, the flat scalar coordinates of the storage.
+
+The derived maps factor through them: `toRn x : EuclideanSpace ℝ (Fin (nI * nX))` is
+`flatEquiv x` read through `toReal`, `fromRn` its explicit inverse formula (`ofReal` of the
+coordinates; the inverse laws need `LawfulROps` and are in `Lawful.lean`), and
 `toCn x : EuclideanSpace ℂ (Fin (nI * nX))` the same through `RCOps.toComplex`. They need only
 `ToReal` (and `RCOps` for `toCn`), so finite-precision bounds
 (`Data/Tensor/Algebra/Rounding.lean`) state their exact reference value with them. In the exact
 model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_smul`,
 `toRnIsometryEquiv` in `Data/Tensor/Algebra/Lawful.lean`).
 
-* `toRn_apply'`, `toCn_apply'`: the coordinates through the flat view `x.flat[k]`;
+* `flatEquiv_apply'`, `toRn_apply'`, `toCn_apply'`: the coordinates through the flat view `x.flat[k]`;
 * `norm_toRn_sq`, `norm_toCn_sq`, `norm_toRn_eq_sqrt`: the norm as a sum over the flat entries;
   they are `simp` lemmas from right to left, so `simp` turns `∑ k, toReal (x.flat[k]) ^ 2` and its
   square root into `‖toRn x‖ ^ 2` and `‖toRn x‖`;
@@ -70,15 +77,87 @@ theorem toEuclid_apply {n : ℕ} (v : Fin n → ℝ) (i : Fin n) : toEuclid v i 
 theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
   x.size_data ▸ hk
 
+/-- Two tensors are equal when their storages agree at every flat index. -/
+theorem data_ext {xs ys : Tensor X I}
+    (h : ∀ (k : Nat) (hk : k < nI * nX),
+      ArrayType.get xs.data k (xs.lt_size_data hk) = ArrayType.get ys.data k (ys.lt_size_data hk)) :
+    xs = ys := by
+  rcases xs with ⟨xs, hxs⟩
+  rcases ys with ⟨ys, hys⟩
+  simp only [mk.injEq]
+  exact ArrayType.ext (hxs.trans hys.symm) fun k hk => h k (hxs ▸ hk)
+
+/-- The canonical equivalence of a tensor with the function of its entries. -/
+def equivFun : Tensor X I ≃ (I → X) where
+  toFun x := fun i => x[i]
+  invFun := Tensor.ofFn
+  left_inv x := by ext i; simp
+  right_inv f := by funext i; simp
+
+@[simp]
+theorem equivFun_apply (x : Tensor X I) (i : I) : equivFun x i = x[i] := rfl
+
+@[simp]
+theorem equivFun_symm_apply (f : I → X) : equivFun.symm f = Tensor.ofFn f := rfl
+
+/-- The canonical equivalence of a tensor with its flat scalar coordinates. -/
+def flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K) where
+  toFun x k := ArrayType.get x.data k.1 (x.lt_size_data k.2)
+  invFun f := ⟨ArrayType.ofFn (nI * nX) f, ArrayType.size_ofFn ..⟩
+  left_inv x := by
+    apply data_ext
+    intro k hk
+    simp
+  right_inv f := by
+    funext k
+    simp
+
+@[simp]
+theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+    flatEquiv x k = ArrayType.get x.data k.1 (x.lt_size_data k.2) := rfl
+
+@[simp]
+theorem flatEquiv_symm_apply_data (f : Fin (nI * nX) → K) :
+    (flatEquiv.symm f : Tensor X I).data = ArrayType.ofFn (nI * nX) f := rfl
+
+/-- Reading the storage of `flatEquiv.symm f` back gives `f`. -/
+@[simp]
+theorem flatEquiv_symm_get (f : Fin (nI * nX) → K) (k : Nat)
+    (hk : k < ArrayType.size (flatEquiv.symm f : Tensor X I).data) :
+    ArrayType.get (flatEquiv.symm f : Tensor X I).data k hk =
+      f ⟨k, by simpa using hk⟩ := by
+  simp
+
+section FlatEquiv
+
+variable [HasDefaultFlatRepr K Ks]
+
+/-- The coordinates of `flatEquiv` through the flat view `x.flat`. -/
+theorem flatEquiv_apply' (x : Tensor X I) (k : Fin (nI * nX)) :
+    flatEquiv x k = (x.flat : Tensor K (Fin (nI * nX)))[k] := by
+  rw [flatEquiv_apply, getElem_flat]
+
+end FlatEquiv
+
 variable [ToReal K]
 
-/-- The flat coordinates of a tensor, mapped to `ℝ` by `toReal`. -/
+/-- The flat coordinates of a tensor, mapped to `ℝ` by `toReal`: `toLp 2 ∘ (toReal ∘ ·) ∘
+flatEquiv`. -/
 noncomputable def toRn (x : Tensor X I) : EuclideanSpace ℝ (Fin (nI * nX)) :=
-  WithLp.toLp 2 fun k => toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2))
+  WithLp.toLp 2 fun k => toReal (flatEquiv x k)
 
 @[simp]
 theorem toRn_apply (x : Tensor X I) (k : Fin (nI * nX)) :
     toRn x k = toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
+
+/-- The tensor with flat coordinates `ofReal (w k)`: the explicit inverse formula of `toRn`. -/
+noncomputable def fromRn (w : EuclideanSpace ℝ (Fin (nI * nX))) : Tensor X I :=
+  flatEquiv.symm fun k => ToReal.ofReal (w k)
+
+@[simp]
+theorem flatEquiv_fromRn (w : EuclideanSpace ℝ (Fin (nI * nX))) (k : Fin (nI * nX)) :
+    flatEquiv (fromRn w : Tensor X I) k = ToReal.ofReal (w k) := by
+  simp [fromRn]
 
 section Flat
 
@@ -121,7 +200,7 @@ variable {X : Type u} {I : Type v} {R : Type} [FieldOps R]
 
 /-- The flat coordinates of a tensor over a complex scalar, mapped to `ℂ` by `RCOps.toComplex`. -/
 noncomputable def toCn (x : Tensor X I) : EuclideanSpace ℂ (Fin (nI * nX)) :=
-  WithLp.toLp 2 fun k => RCOps.toComplex (ArrayType.get x.data k.1 (x.lt_size_data k.2))
+  WithLp.toLp 2 fun k => RCOps.toComplex (flatEquiv x k)
 
 @[simp]
 theorem toCn_apply (x : Tensor X I) (k : Fin (nI * nX)) :

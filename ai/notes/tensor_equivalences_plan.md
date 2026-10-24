@@ -122,6 +122,29 @@ Workflow-step-build: changed
   the derived isometry; `Tests/TensorNormedInstances.lean` checks it. The `#assert_no_instance` bridge
   regression test stays green.
 
+Phase 1 decisions (planner):
+
+1. Layout, with no file moves. `ToRn.lean` holds the algebra-free maps (`equivFun`, `flatEquiv`,
+   `toRn`, `fromRn`, `toCn`, `toRealVec`/`toRealMatrix`/`toComplexVec`/`toComplexMatrix`) and their
+   bridges. `Lawful.lean` holds the instances and the lawful facts about the storage maps (`toRn`
+   algebra and norm, `toRnIsometryEquiv`). `Equiv.lean` holds the bundled entry-coordinate
+   equivalences (`linearEquivFun`, `matrixEquiv`, `toEuclidean`/`euclideanEquiv`) with the
+   `mulVec`/`vecMul`/`mul` lemmas. Why: `Lawful.lean` needs `flatEquiv`/`toRn`, the bundled
+   equivalences need `Lawful.lean`'s instances, and `scripts/mv` only rewrites lines that start with
+   `import`, not the `public import` lines used here.
+2. `instCompleteSpace` stays one instance for real and complex `K` over `R`. It is proved inside the
+   instance from `flatEquiv`, through a local isometry onto `PiLp 2 (fun _ : Fin (nI * nX) => K)`
+   with the bridged structure on `K`, because complex scalars have no `ToReal K` and so `toRn`
+   cannot reach them. At real scalars `toRnIsometryEquiv.completeSpace` gives the same `Prop`
+   (tested).
+3. `toRnIsometryEquiv` stays `≃ᵢ`, with `invFun := fromRn`. `Tensor X I` is a `K`-module, not an
+   `ℝ`-module, and an `ℝ`-semilinear version would need `requiv` as a `RingEquiv`, which is out of
+   scope.
+4. The existing maps keep their instance arguments in Phase 1; trimming is Phase 2.
+5. The inventory was re-checked and is accurate. In addition, `Lawful.lean` has private copies of
+   `Equiv.lean`'s layout lemmas (`memRangeNatCastIdLeaf`, `rowMajorCast*`), which are deleted when
+   the entry maps move.
+
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; none of the
 removed names (`finvecEquiv`, `flatK`, `flatKIsometryEquiv`, `euclideanToFun`, `euclideanInvFun`,
 `fromEuclidean` as a standalone def, `toEuclid`) occurs in `NumLean/` or `Tests/` (grep in the gate).

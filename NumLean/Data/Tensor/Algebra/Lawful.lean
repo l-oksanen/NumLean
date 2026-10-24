@@ -65,16 +65,6 @@ theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.
     ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
   (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
 
-omit [HasDefaultFlatRepr K Ks] in
-theorem data_ext {xs ys : Tensor X I}
-    (h : ∀ (k : Nat) (hk : k < nI * nX),
-      ArrayType.get xs.data k (xs.lt_size_data hk) = ArrayType.get ys.data k (ys.lt_size_data hk)) :
-    xs = ys := by
-  rcases xs with ⟨xs, hxs⟩
-  rcases ys with ⟨ys, hys⟩
-  simp only [mk.injEq]
-  exact ArrayType.ext (hxs.trans hys.symm) fun k hk => h k (hxs ▸ hk)
-
 section DataOps
 
 variable [RingOps K] [Star K] [LawfulRingOps K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
