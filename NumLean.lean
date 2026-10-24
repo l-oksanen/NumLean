@@ -131,6 +131,7 @@ public import NumLean.Data.STensor.Float64
 public import NumLean.Data.STensor.Generate
 public import NumLean.Data.STensor.GetElem
 public import NumLean.Data.STensor.HasFlatRepr
+public import NumLean.Data.STensor.LinAlg
 public import NumLean.Data.STensor.Notation
 public import NumLean.Data.STensor.Ops
 public import NumLean.Data.STensor.Packed
