@@ -13,26 +13,27 @@ namespace NumLean.Tensor
 /-- `J` shaped view into `Tensor X I`.
 
 Unlike in many other languages, this view is *owning*. When you create a view, for example
-by slicing, you should give up hold off the original tensor. Once you are done working with
+by slicing, you should give up the original tensor. Once you are done working with
 the view/slice you can recover the whole tensor using the `View.data` function.
 
--- todo: this applies more to InjectiveView as plain view does not allow to modify the data
+Note that mutating the data is only possible through an `InjectiveView`; a plain `View` does not
+allow it.
 
 Example usage:
 ```
-  let mut row := A[3, :]   -- unitialize view on a row of a matrix `A`
+  let mut row := A[3, :]   -- initialize a view on a row of a matrix `A`
   row += u                -- add `u` to that row
   let A := row.data       -- recover the whole matrix with modified row under "new" name (Lean shadows the original `A`)
 ```
-First, we create a view on a row of the matrix `A`. After this point it is crucuial that we do not
+First, we create a view on a row of the matrix `A`. After this point it is crucial that we do not
 refer to `A` ever again. If we do so, then `row` knows that it is the only owner of the data of `A`
 and can mutate the data in place. This is what we do on the second line. Lastly, we recover the
 whole matrix on the last line. A common practice it Lean is to shadow variables, the `let A := ...`
 introduces brand new identifier `A` which shadows the original `A`. This has two benefits, it looks
-like that we mutated `A` and we are unable to access the original `A` which would preven all
+like that we mutated `A` and we are unable to access the original `A` which would prevent all
 operations on `row` to mutate the data of the matrix in place.
 
-An inline vertions of the above would be:
+An inline version of the above would be:
 ```
   let A := (A[3, :] + u).data
 ```
@@ -44,16 +45,11 @@ structure View (X : Type u) (J : Type v) (I : Type w)
   data : Tensor X I
   layout : Layout jshape ishape
 
--- A[1,2,3]&
--- A[1,2,3]&!
--- A[1,2,3]&?
--- A[1,2,3]&'h
-
 /-- Injective `J` shaped view into `Tensor X I`.
 
-InjectiveView is required when we want to mutate the underlining data. Injectivity
+InjectiveView is required when we want to mutate the underlying data. Injectivity
 of the view map `J → I` guarantees us that the every `j : J` corresponds to only a single `data[i]`
-thus avoiding any ambiguity if that wans't the case. -/
+thus avoiding any ambiguity if that wasn't the case. -/
 structure InjectiveView (X : Type u) (J : Type v) (I : Type w)
     {Ks K nX} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
     {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
@@ -74,21 +70,6 @@ attribute [grind ←] InjectiveView.injective BijectiveView.bijective
 
 open Interfaces.Algebra
 
-
--- Notation for Views:
-
--- View X (Fin 1) (Fin 2 × Fin 2)
--- X^[[1] -> [2,2]]
--- X^[[1] → [2,2]]
-
--- InjectiveView X (Fin 1) (Fin 2 × Fin 2))
--- X^[[1] >-> [2,2]]
--- X^[[1] ↪ [2,2]]
-
--- BijectiveView X (Fin 1) (Fin 2 × Fin 2))
--- X^[[4] <-> [2,2]]
--- X^[[4] ↔ [2,2]]
-
 section BasicOperations
 
 variable
@@ -103,7 +84,6 @@ instance : Coe (InjectiveView X J I) (View X J I) := ⟨fun x => x.toView⟩
 instance : Coe (BijectiveView X J I) (InjectiveView X J I) := ⟨fun x => x.toInjectiveView⟩
 instance : Coe (BijectiveView X J I) (View X J I) := ⟨fun x => x.toView⟩
 
--- maybe call this "copy"? "mkCopy"?
 namespace View
 
 variable [TensorType Rs]

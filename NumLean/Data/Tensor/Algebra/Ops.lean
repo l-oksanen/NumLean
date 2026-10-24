@@ -40,7 +40,7 @@ instance instAdd : Add (Tensor X I) := ⟨fun x y =>
   let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
   -- we on purpose reverse the order of `x` and `y`
   -- `tensorAxpy` mutates the second argument if it can, but in expressions like
-  -- `x₁ + x₂ + x₃ + x₄` the left operand is usually temporari thus mutable. This is because
+  -- `x₁ + x₂ + x₃ + x₄` the left operand is usually temporary thus mutable. This is because
   -- that expression is associated as `((x₁ + x₂) + x₃) + x₄` by default
   ofFlat (tensorAxpy (1 : K) y.flat map x.flat map hmap)⟩
 

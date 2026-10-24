@@ -7,7 +7,7 @@ public import NumLean.Interfaces.HasFlatRepr
 @[expose] public section
 
 /-!
-`ℂ` as the complex scalar of the `ℝ` model (hierarchy cleanup A7), next to `RealModel.lean`.
+`ℂ` as the complex scalar of the `ℝ` model, next to `RealModel.lean`.
 
 `RCOps ℝ ℂ` is `instRCOpsRealComplex` (`Real/Algebra.lean`: `make = Complex.mk`, `re = Complex.re`,
 …; downstream code relies on these). Instance search always takes it for `RCOps ?R ℂ` (it is tried

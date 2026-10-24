@@ -14,8 +14,10 @@ in the element type `X` and the index type `I` (rule 2). Logically they are `Buf
 kernels `Native.realScal/realAxpy/realDot` over the interleaved `re, im` data, called inline with
 the element count taken from the byte size of the storage (`elemCount`).
 
-NumLean states no laws about floating-point arithmetic (design rule 9), so there are none here; the
-agreement with the route through the complex scalar is checked on finite data in
+These operations have no rounding law yet (the rounding laws of `Complex64` are
+`LawfulRoundingRCOps` in `Complex64/Rounding.lean` for the scalar and
+`LawfulRoundingComplexTensorRingOps` in `Complex64/TensorRounding.lean` for the tensor ring
+operations); the agreement with the route through the complex scalar is checked on finite data in
 `Tests/RealOnComplexEval.lean`. -/
 
 namespace NumLean.Tensor

@@ -15,8 +15,10 @@ generic in the element type `X` and the index type `I` (rule 2). They are `Buffe
 `USize` count-up fold over `Buffer.uget` for the inner product. The scalar is a run-time argument
 of the loops.
 
-NumLean states no laws about floating-point arithmetic (design rule 9), so there are none here;
-the agreement with the route through the complex scalar is checked on finite data in
+These operations have no rounding law yet (the rounding laws of `Complex32` are
+`LawfulRoundingRCOps` in `Complex32/Rounding.lean` for the scalar and
+`LawfulRoundingComplexTensorRingOps` in `Complex32/TensorRounding.lean` for the tensor ring
+operations); the agreement with the route through the complex scalar is checked on finite data in
 `Tests/RealOnComplexEval.lean`. -/
 
 namespace NumLean.Tensor

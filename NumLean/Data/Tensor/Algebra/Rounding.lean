@@ -20,7 +20,8 @@ not a field of the kernel law classes. The dot law is `tensorDot_id_error_le`, a
 is `‖toRn x‖` (`‖toCn x‖` over complex scalars), the square root of the sum of squares of the
 flat entries (`norm_toRn_eq_sqrt`).
 
-* `rnorm_error_le` (real storage scalar `R`, `LawfulRoundingTensorRingOps Ks R`, `re a = a`), with
+* `rnorm_error_le` (real storage scalar `R`, `LawfulRoundingTensorRingOps Ks R`; the real part of a
+  real scalar is itself, by the class law `ROps.re_eq`), with
   `N = nI * nX`, `γ = γ_N` and `D = 2 (1 + γ_{N-1}) N η`:
   `|toReal (rnorm x) - ‖toRn x‖| ≤ ((1 + u)(1 + 2 γ) - 1) ‖toRn x‖ + (1 + u) √D + η`;
 * `rnorm_error_le_complex` (`LawfulRoundingComplexTensorRingOps Ks K`): the same against

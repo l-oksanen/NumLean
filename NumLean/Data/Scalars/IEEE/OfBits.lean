@@ -22,10 +22,6 @@ the sign bit `s`, the exponent field `E` (`eb` bits) and the mantissa field `m` 
   from the integer `b.toNat` (sign `b / 2^63`, exponent `b / 2^52 % 2^11`, mantissa `b % 2^52`),
   as one would write it for a coefficient given by its bits; `toReal_float_ofBits` and
   `toReal_float32_ofBits` close the trust gap: `toReal (Float.ofBits b) = ofBits64 b`.
-
-`ofBits64` is a local restatement of the definition that LeanSpecialFunctions plans for its
-`ofBits64 : UInt64 → ℚ` (finite values, equal to `m · 2^e`); NumLean does not import that
-repository.
 -/
 
 namespace Float.Model.UnpackedFloat
@@ -153,7 +149,7 @@ theorem IEEEBinary.toReal_ofBits {F : Type} [ROps F] [IEEEBinary F]
 /-- The value of a `binary64` bit pattern from its integer: sign `b / 2^63`, exponent field
 `b / 2^52 % 2^11`, mantissa field `b % 2^52`. Zero and subnormals (`E = 0`) are `m · 2^(-1074)`,
 normal numbers (`0 < E < 2047`) are `(2^52 + m) · 2^(E - 1075)`, and `∞`, `NaN` (`E = 2047`) read
-as `0`. A local restatement of LeanSpecialFunctions' planned `ofBits64 : UInt64 → ℚ`. -/
+as `0`. -/
 def ofBits64 (b : UInt64) : ℚ :=
   let s : ℕ := b.toNat / 2 ^ 63
   let E : ℕ := b.toNat / 2 ^ 52 % 2 ^ 11
