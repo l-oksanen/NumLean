@@ -58,7 +58,7 @@ def rcoNativeEntries {α : Type u} [LE α] [LT α] [DecidableLT α] [RcoNativeSt
 
 This refines `RcoNativeStep` without changing it.  The executable loop still only needs
 `RcoNativeStep`; this class supplies the finite enumeration data needed for lawful
-`ForAllSimple` instances. -/
+`ForAllIn'`/`LawfulForAllIn'` instances. -/
 class LawfulRcoNativeStep (α : Type u) [LE α] [LT α] [DecidableLT α]
     [RcoNativeStep α] where
   card : Std.Rco α → Nat

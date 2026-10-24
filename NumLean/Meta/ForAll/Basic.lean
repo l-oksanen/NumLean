@@ -25,16 +25,6 @@ class ForAllIn' (ρ : Type u) (α : outParam (Type v)) (β : Type w)
 
 attribute [always_inline, inline, specialize] ForAllIn'.forAllIn'
 
-/-- Simple membership-aware no-break iteration.
-
-Unlike `ForAllIn'`, the mutable state type is quantified by the method rather than by the
-class, so instance search depends only on the range and index types. -/
-class ForAllSimple (ρ : Type u) (α : outParam (Type v))
-    (d : outParam (Membership α ρ)) where
-  forAllSimple {β : Type w} (xs : ρ) (init : β) (f : (a : α) → a ∈ xs → β → β) : β
-
-attribute [always_inline, inline, specialize] ForAllSimple.forAllSimple
-
 @[always_inline, inline] instance {ρ : Type u} {α : Type v} {β : Type w}
     {d : Membership α ρ} [ForAllIn' ρ α β d] : ForAllIn ρ α β where
   forAllIn xs init f :=

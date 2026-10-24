@@ -132,9 +132,17 @@ Removed:
 - `NumLean/Mathlib/FiberedAddTorsor.lean` and `FiberedAddTorsor/{Basic,Discrete,MProd,Prod,Topology}.lean` (the `FiberedAddTorsor` classes and instances).
 - `NumLean/Mathlib/IsContinuousLinearMap.lean` (`IsContinuousLinearMap` with its `fun x =>L[R]` notation).
 - `NumLean/Misc/CuTe.lean`, `NumLean/Misc/CuTe/Visualize.lean`, `NumLean/Misc/VerifiedTensor.lean` (the directory `NumLean/Misc/` is gone; namespaces `NumLean.Cute` and `CuteVis`; no archive copy, git history has the plan text of VerifiedTensor).
+- `NumLean/Meta/ForAll/RcoNat.lean` (the Nat-only loop backend superseded by `RcoNative.lean`) and its line in `NumLean.lean`: `rcoNatEntries`, `rcoNatEntriesFrom`, `mem_rcoNatEntries`, `mem_rcoNatEntriesFrom`, `forAllInRcoNatLoop` and `forAllInRcoNatMProd{2..6}Loop` with their `_eq_foldl` theorems, and the `instForAllIn'RcoNat*` / `instLawfulForAllIn'RcoNat*` instances (the `default_instance`s on `Std.Rco Nat` that only the umbrella `NumLean` registered).
+- The class `ForAllSimple` and its `attribute` line in `Meta/ForAll/Basic.lean` (no instances, no users). The `LawfulRcoNativeStep` docstring now names the `ForAllIn'`/`LawfulForAllIn'` instances.
 - Kept (decision 1): `Mathlib/AdjointSpace/{Basic,Adjoint,Calculus,Submodule}`.
 
 `Tests/Visualize.lean` keeps only the generic `#visualize` examples on `NumLean.Meta.Visualize` (LaTeX values, `prodBox`, arrays, `animation`, `scene3D`); the CuTe layouts, `CuteVis.*`, `highRankLayout` and the `HTuple.Profile`/`Shape` visualizations are removed.
+
+C comparison for the RcoNat deletion (generated C of the benchmarks that import the `NumLean` umbrella, before vs after; `Benchmarks/ShortRowBenchmark.c`, `Benchmarks/Blas1FixedCostBenchmark.c`):
+
+- `ShortRowBenchmark.c`: byte-identical.
+- `Blas1FixedCostBenchmark.c`: the `for_all` loops over `Std.Rco Nat` (in `lbfgsDirectionFlat` and the specialisations in `benchLbfgs`) now resolve to `forAllInRcoNativeLoop`/`forAllInRcoNativeMProd2Loop` instead of `forAllInRcoNat*`. All 432 generated functions match after renaming `RcoNat`/`RcoNative` and the SSA numbers, except the generic, unspecialised `lbfgsDirection___redArg` (never called by the benchmark's timed code, which uses the `benchLbfgs_spec__0` copy): it passes the two static closures of `instRcoNativeStepNat` and `Nat.decLt` to the generic loop, as any non-specialised `Std.Rco Nat` loop does. So no specialised loop changed.
+- Benchmark, since one generic call site differs: `blas1FixedCostBenchmark`, old and new binary alternating (6 rounds, order flipped each round), pinned to CPU 11, load 12 to 22 (the machine was busy, the absolute times vary by up to 5x between runs). `lbfgsDirection` operation/reference ratio per run, old: m=5 1.22, 1.23, 1.37, 1.09, 1.33, 1.86; m=10 1.10, 1.08, 1.16, 1.15, 1.33, 1.28. New: m=5 1.22, 1.21, 1.22, 1.21, 1.45, 1.46; m=10 1.19, 1.08, 1.14, 1.09, 1.38, 1.41. The two series overlap (best-trial minima: old 652 / 1069 ns, new 453 / 780 ns for m=5 / m=10); no regression beyond noise. The other rows of the benchmark do not run these loops.
 
 ## Phase 2: Class hierarchy and law placement (algebraic ops)
 Workflow-step-build: changed

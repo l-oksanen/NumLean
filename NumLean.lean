@@ -277,7 +277,6 @@ public import NumLean.Meta.ForAll
 public import NumLean.Meta.ForAll.Basic
 public import NumLean.Meta.ForAll.HTuple
 public import NumLean.Meta.ForAll.Notation
-public import NumLean.Meta.ForAll.RcoNat
 public import NumLean.Meta.ForAll.RcoNative
 public import NumLean.Meta.GetElemSetElemLinter
 public import NumLean.Meta.HierarchyGraph
