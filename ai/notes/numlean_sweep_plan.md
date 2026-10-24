@@ -99,6 +99,9 @@ or stop with a decision question if the default turns out wrong):
 8. **0 new `sorry`, axioms, `native_decide`.** `#print axioms`/`#guard_axioms` guards stay green.
 9. Each phase records its decisions, rejected findings (with the reason) and moved/renamed names in
    this note under "Phase n decisions".
+10. `public section` (tested in Phase 1): a file has one `@[expose] public section` line where its
+    definitions must unfold in importing modules; a second plain `public section` after it does not
+    reset exposure, so do not add one. An `@[expose]` body cannot use a `private` lemma.
 
 ## Benchmarks (run before and after, per phase where listed)
 
@@ -108,7 +111,7 @@ or stop with a decision question if the default turns out wrong):
 `ForAllBenchmark` did not compile before C4 (pre-existing); fix them only if a phase deletes or
 rewrites what they use, otherwise record that they still don't build.
 
-## Phase 1: Removal: dead code, scratch, stale text
+## Phase 1: Removal: dead code, scratch, stale text [done]
 
 - Owner decision 1 deletions (M1 minus the kept files, M3 incl. `ForAllSimple`, V3, V15, V20 dead
   parts, V21, the `hr[…]` part of V22, T23, M16, M8's unused aliases/wrappers).
@@ -123,8 +126,11 @@ rewrites what they use, otherwise record that they still don't build.
   `toNat_one_append` → `IEEE/Pack.lean`), S19 (scalar folder layout), empty/vague files of I27.
 - Gate: full build, all tests, the deleted modules gone from `NumLean.lean`, grep shows no
   reference to a deleted declaration.
+- Status: done (gate passed 2026-10-25). Two items are left to the owner, not to a later phase: the
+  gitignored editor backups and the tracked `ProbeRowMajor.lean` (see "Phase 1: other decisions and
+  open items").
 
-## Phase 1 decisions
+## Phase 1 decisions [done]
 
 Removed:
 
@@ -206,7 +212,8 @@ Workflow-step-build: changed
   builder), I10 binders only.
 - Laws threaded as hypotheses: V1, M17 (use `LawfulRNormInner`), T2 (`star_zero`, `re`/`toReal` as
   additive homs, `map_sum`).
-- Scalars: S2, S3, S11, S12, S13 (check the `NatCast UInt8` diamond with Mathlib), M30.
+- Scalars: S2, S3, S11, S12, S13 (check the `NatCast UInt8` diamond with Mathlib; the `UInt8`
+  instances now sit at the top of `Data/Scalars/Integers.lean`, `UInt8/` is gone), M30.
 - Gate: full build, tests (incl. `Tests/VectorSpaceDiamonds.lean` extended), `#assert_no_instance`
   bridge regression test green.
 
@@ -214,7 +221,9 @@ Workflow-step-build: changed
 Workflow-step-build: changed
 
 - Owner decision 2: M9, M11, M12, M10, M28, M4 (fast path kept), I16, I17 (`USize` gets its lawful
-  instance from the generic proof), V8, V9.
+  instance from the generic proof), V8 (only `FoldProfile` and `Data/Vector/RangeIterator.lean` are
+  left: `RcoNat`, `ForAllSimple`, `RangeIteratorSpec` and `HTuple.Range.toList` went in Phase 1; the
+  Nat loop backend is `RcoNative` alone, so M11/I17 generalise from it), V9.
 - Fold-file duplicates and style: I15, I18, I19 (the Fold/List items), I20, I23, I30, I34, V19, the
   Fold/Prod/HTuple-iterator parts of V30.
 - Benchmarks: `Blas1FixedCost`, `ShortRow`, `ForAll`, `TensorOps` before/after; `for_all_fast` and
@@ -274,9 +283,14 @@ Workflow-step-build: changed
   `Kernels.lean:95` and `Loop.lean:131`, `Nat.log2_bounds` (use `Nat.log2_eq_iff`), `sg` →
   `SignType.sign`.
 - Docs: `NumLean/Interfaces/README.md` and module docstrings reflect the new layout; this note gets
-  the **removed/renamed-names table** (old → new, per phase) and a **downstream section**: for each of
+  the **removed/renamed-names table** (old → new, per phase; Phase 1's table is already in "Phase 1:
+  removed and moved names", continue it per phase and merge) and a **downstream section**: for each of
   SciLeanFMM, SciLeanFEM, SciLean, SciLeanAMR, SciLeanPPL, LeanSpecialFunctions, NumLeanOpenCL the
   occurrences of removed/renamed names (grep), with the replacement. Do not edit those repos.
+- Open from Phase 1, for the PR description: the owner runs `git rm ProbeRowMajor.lean` and deletes the
+  78 gitignored editor backups in the owner's checkout; `FloatArrayTensorBenchmark`/`ForAllBenchmark`
+  still do not build unless a phase fixed them; Phase 1 did not build `Benchmarks/`, so the final
+  benchmark run also checks that every other benchmark compiles.
 - Gate: full build, all tests, all benchmarks of the list (final table: before C4 vs after), 0 new
   `sorry`/axioms, every finding ID accounted for in this note (done / rejected with reason / moved to a
   named follow-up).
