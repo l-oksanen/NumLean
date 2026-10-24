@@ -111,7 +111,7 @@ Naming rules (owner, 2026-10-24):
 - Theorem names follow Mathlib from the definition names.
 - Conventional Mathlib terms win over invented ones (`mulVec`, `equivFun`).
 
-## Phase 1: Canonical maps, derived maps, all users moved
+## Phase 1: Canonical maps, derived maps, all users moved [done]
 Workflow-step-build: changed
 
 - Items 1, 2, 5. Rewrite `ToRn.lean`, `Equiv.lean`, and the map section of `Lawful.lean` around
@@ -144,6 +144,42 @@ Phase 1 decisions (planner):
 5. The inventory was re-checked and is accurate. In addition, `Lawful.lean` has private copies of
    `Equiv.lean`'s layout lemmas (`memRangeNatCastIdLeaf`, `rowMajorCast*`), which are deleted when
    the entry maps move.
+6. `euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I` keeps Mathlib `RCLike K` (the norm identity
+   uses `PiLp.norm_eq_of_L2`) and is `noncomputable` through `instRCOpsOfRCLike`. It is
+   `linearEquivFun.trans (WithLp.linearEquiv 2 K (I → X)).symm` plus `norm_map'`. `toEuclidean`
+   (`WithLp.toLp 2 (equivFun x)`) is algebra-free; there is no standalone `fromEuclidean`.
+   Trimming the `RCLike` assumption is Phase 2.
+7. `matrixEquiv := linearEquivFun ≪≫ₗ LinearEquiv.curry K X I J ≪≫ₗ Matrix.ofLinearEquiv K`.
+   `matrixEquiv_apply` (`matrixEquiv A i j = A[i, j]`) and `linearEquivFun_apply` are `rfl`.
+   `getElem_matVecMul`/`getElem_vecMatMul`/`getElem_matMul` are the public `I`-indexed entry
+   formulas; the `Fin`-indexed `*_fin` versions are `private`.
+8. The bridges are theorems: `toRealVec_eq_toRn` (`nX = 1`), `toCn_apply_eq_toRn` (real data, under
+   `LawfulRoundingROps`), `toRealVec_eq_linearEquivFun`, `toRealMatrix_eq_matrixEquiv`,
+   `toEuclidean_eq_toLp_linearEquivFun` (`rfl`). `toRealVec_eq_linearEquivFun` and
+   `toRealMatrix_eq_matrixEquiv` are proved by `ext; simp`, not `rfl`, because `Array.ofFn` does not
+   unfold.
+9. `MatrixRounding.lean` is `I`-indexed: public bounds take `i : I`, `k : K` and `IsFinite` hypotheses
+   on `(A *ᵥ x)[i]`, with no `fromFin`. Its private entry lemmas stay `Fin`-indexed and are applied at
+   `IndexType.toFin i`; reindexing goes through the private helper `sum_fromFin`
+   (`Equiv.sum_comp (IndexType.equivFin).symm`), and `card_index : Fintype.card I = nI` serves the `√`
+   terms.
+
+State at the end of Phase 1 (gate passed): `ToRn.lean` has `equivFun`, `flatEquiv`, `toRn`, `fromRn`,
+`toCn`, `toRealVec`/`toRealMatrix`/`toComplexVec`/`toComplexMatrix`; `Lawful.lean` has
+`flatEquiv_zero/add/neg/sub/smul`, `toRn_fromRn`, `fromRn_toRn`, and `toRnIsometryEquiv` with
+`invFun := fromRn` (simp lemmas by `rfl`); `Equiv.lean` has `linearEquivFun`, `matrixEquiv`,
+`toEuclidean`, `euclideanEquiv`, `matrixEquiv_mulVec`/`_vecMul`/`_mul`, `toEuclidean_matVecMul`/
+`_vecMatMul`. Removed: `finvecEquiv`(+lemmas), `flatK` family, `flatKIsometryEquiv`,
+`euclideanToFun`/`InvFun`, `toEuclid`, Lawful's `toEuclidean`/`fromEuclidean`/`matrixEquiv`/
+`euclideanEquiv`, the private layout-lemma copies, and `finvecEquiv_{vecMatMul,matVecMul,matMul}`
+(replaced by the `matrixEquiv_*` lemmas). `Tests/{ToReal,MatrixRounding,TensorNormedInstances}.lean`
+are ported; `Tests/TensorNormedInstances.lean` also checks `CompleteSpace` transported along
+`euclideanEquiv` and `toRnIsometryEquiv` (use `toRnIsometryEquiv.completeSpace`, without `.symm`).
+`lake build NumLeanAll Tests` passes with no warnings; the grep for the removed names is empty.
+
+Carried to Phase 2 (item 6, statements): `matVecMul_euclidean_error_le` spells
+`(WithLp.toLp 2 … : EuclideanSpace ℝ I)` in full (use `toEuclidean` or an `EuclideanSpace` vocabulary
+lemma), and some simp lemmas still carry `(K := K)` in their statements.
 
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no `sorry`; none of the
 removed names (`finvecEquiv`, `flatK`, `flatKIsometryEquiv`, `euclideanToFun`, `euclideanInvFun`,
