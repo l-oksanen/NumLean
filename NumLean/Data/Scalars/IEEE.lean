@@ -2,7 +2,6 @@ module
 
 public import NumLean.Data.Scalars.IEEE.Basic
 public import NumLean.Data.Scalars.IEEE.Binary
-public import NumLean.Data.Scalars.IEEE.Bits
 public import NumLean.Data.Scalars.IEEE.Compare
 public import NumLean.Data.Scalars.IEEE.ErrorFree
 public import NumLean.Data.Scalars.IEEE.Exact

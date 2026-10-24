@@ -1,8 +1,7 @@
 module
 
 public import NumLean.Data.ByteRepr.Native
-public import NumLean.Data.Scalars.Float64.Bits
-public import NumLean.Data.Scalars.Float32.Bits
+public import Batteries.Data.Float.Lemmas
 
 /-!
 # Lemmas for the little-endian codec and the native scalar accessors

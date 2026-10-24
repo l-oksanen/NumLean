@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.Round
-public import NumLean.Data.Scalars.IEEE.Bits
+public import Init.Data.Float.Model.Float
+public import Batteries.Data.Float.Lemmas
 @[expose] public section
 
 /-!
@@ -15,6 +16,12 @@ Batteries (`pack_unpack_of_valid`, in `Batteries.Data.Float.Lemmas`).
 namespace Float.Model.UnpackedFloat
 
 variable {spec : Format}
+
+/-- Prepending the implicit bit to a mantissa adds `2 ^ n`. -/
+theorem toNat_one_append {n : Nat} (m : BitVec n) : (1#1 ++ m).toNat = 2 ^ n + m.toNat := by
+  rw [BitVec.toNat_append, Nat.shiftLeft_eq, BitVec.toNat_one, Nat.one_mul,
+    ← Nat.mul_one (2 ^ n), Nat.two_pow_add_eq_or_of_lt m.isLt 1]
+  decide
 
 private theorem allOnes_ne_zero (spec : Format) : (-1#spec.exponentBits) ≠ 0#_ := by
   have := spec.he

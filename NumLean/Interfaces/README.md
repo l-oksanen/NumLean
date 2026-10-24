@@ -171,9 +171,8 @@ There is no `FloatArray`-based storage, no sized view of `ArrayType`, and no com
 The round trip `Float.ofBits_toBits` and `Float32.ofBits_toBits` comes from Batteries
 (`Batteries.Data.Float.Lemmas`, proved from the core `Float.Model`/`Float32.Model` through the
 generic `UnpackedFloat.pack_unpack_of_valid`); NumLean does not redeclare it. The IEEE layer
-(`NumLean/Data/Scalars/IEEE/Bits.lean`) imports `Batteries.Data.Float.Lemmas`, and
-`Float64/Bits.lean` and `Float32/Bits.lean` keep `Float.Model.ofBits_toBits`/
-`Float32.Model.ofBits_toBits` and `toBits_injective`. The library depends only on `propext`, `Classical.choice` and `Quot.sound`;
+(`NumLean/Data/Scalars/IEEE/Pack.lean`) imports `Batteries.Data.Float.Lemmas`; injectivity of
+`toBits` is Batteries' `Float.toBits_inj`/`Float32.toBits_inj`. The library depends only on `propext`, `Classical.choice` and `Quot.sound`;
 `Tests/Audit.lean` checks this for every safe `NumLean.*` constant at build time.
 
 ### `unsafe` views and trusted run-time code
@@ -456,7 +455,7 @@ fields (`toReal_float_ofBits`: `toReal (Float.ofBits b) = ofBits64 b`); `IEEE/Er
 `Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
 `fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
 once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegral`/
-`roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Bits.lean` has
+`roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Pack.lean` has
 `toNat_one_append` and imports Batteries' `pack_unpack_of_valid` (the generic core of
 `Float.ofBits_toBits`); `IEEE/OfRat.lean` has
 `ratToUnpackedFloat`, the correctly rounded conversion of a rational.
