@@ -41,6 +41,7 @@ noncomputable example : NormedAddCommGroup (Tensor X I) := inferInstance
 noncomputable example : @NormedSpace K (Tensor X I) Bridge.instNormedFieldOfOps _ := inferInstance
 noncomputable example : @InnerProductSpace K (Tensor X I) (inferRCLike K) _ := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance
+example : CompleteSpace (Tensor X I) := Tensor.toRnIsometryEquiv.completeSpace
 
 example (x : Tensor X I) : ‖x‖ = ‖Tensor.toRn x‖ := (Tensor.norm_toRn x).symm
 example (x y : Tensor X I) :
@@ -67,26 +68,26 @@ example : CompleteSpace (ℝ^[I]) := inferInstance
 
 example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
 
--- `Tensor.euclideanEquiv` itself is a computable `def`; instantiations at `ℝ` are `noncomputable`
--- only because Mathlib's `Real.instRCLike` is.
-noncomputable example : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin nI) := Tensor.euclideanEquiv
-
-noncomputable def euclideanEquivReal : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin nI) :=
-  Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I)
+-- `Tensor.euclideanEquiv` is a `noncomputable def` (it goes through Mathlib's norm on `X`).
+noncomputable example : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ I := Tensor.euclideanEquiv
 
 /-- SciLeanReborn's use: completeness transported along `euclideanEquiv`, against the instance. -/
 example : CompleteSpace (ℝ^[I]) :=
   (Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I)).toIsometryEquiv.completeSpace
 
-example : (inferInstance : CompleteSpace (ℝ^[I])) =
-    (Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I)).toIsometryEquiv.completeSpace := rfl
+example : CompleteSpace (ℂ^[I]) :=
+  (Tensor.euclideanEquiv (K := ℂ) (X := ℂ) (I := I)).toIsometryEquiv.completeSpace
 
-example (x : ℝ^[I]) (i : Fin nI) :
-    Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x i = x[IndexType.fromFin (I := I) i] := rfl
+example : CompleteSpace (ℝ^[I]) := Tensor.toRnIsometryEquiv.completeSpace
 
-example (x : ℝ^[I]) (i : I) :
-    Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x (IndexType.toFin i) = x[i] := by
-  simp [Tensor.euclideanEquiv, Tensor.toEuclidean, IndexType.fromFin_toFin]
+example (x : ℝ^[I]) (i : I) : Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x i = x[i] := rfl
+
+example (x : ℝ^[I]) : ‖Tensor.euclideanEquiv (K := ℝ) x‖ = ‖x‖ := by simp
+
+example (w : EuclideanSpace ℝ (Fin (nI * 1))) :
+    (Tensor.toRnIsometryEquiv.symm w : ℝ^[I]) = Tensor.fromRn w := rfl
+
+example : (Tensor.linearEquivFun (K := ℝ) : ℝ^[I] ≃ₗ[ℝ] (I → ℝ)).toEquiv = Tensor.equivFun := rfl
 
 example : (inferInstance : NormedAddCommGroup (ℝ^[I])).toAddCommGroup =
     (inferInstance : AddCommGroup (ℝ^[I])) := by
@@ -242,5 +243,21 @@ example : (inferInstance : NormedAddCommGroup (ℂ^[I])).toAddCommGroup =
   with_reducible_and_instances rfl
 
 end Complex
+
+section EuclideanProduct
+
+open NumLean.Tensor
+
+variable {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+example (A : ℝ^[I, J]) (x : ℝ^[J]) :
+    (A *ᵥ x).toEuclidean = WithLp.toLp 2 ((matrixEquiv A).mulVec (linearEquivFun x)) := by
+  rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_mulVec]
+
+example (A : ℝ^[I, J]) (x : ℝ^[I]) :
+    (x *ᵥ A).toEuclidean = WithLp.toLp 2 (Matrix.vecMul (linearEquivFun x) (matrixEquiv A)) := by
+  rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_vecMul]
+
+end EuclideanProduct
 
 end NumLean.Tests.TensorNormedInstances
