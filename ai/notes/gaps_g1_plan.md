@@ -1163,6 +1163,241 @@ Status: **done**, documentation only (the one Lean change is a docstring); gate 
   `gemvRowsStrided`/`gemmColsStrided` (kept, new arguments) was added. `instHasFlatReprTensor` is
   covered by the Phase 2 row.
 
+### Review round 1 decisions
+
+Status: **r1 done** (the other steps of the round are recorded below as they are done). The round's
+comments are PR #12, comment-519 (items 1–4).
+
+**r1: slice views instead of range kernels (SciLeanAMR 12.2).** No library declaration was added.
+
+- **Test.** `Tests/SliceRangeOps.lean` (`NumLean.Tests.SliceRangeOps.run`, called in `Tests.lean`
+  `main` next to `LayoutWalkKernels.run`). At `Float^[n]`, `n ∈ {0, 1, 2, 7, 16, 33}`, the ranges
+  empty, full, interior and ending at `n`, with `lo`/`hi` read at run time and `lo ≤ hi`, `hi ≤ n`
+  as hypotheses of the functions (the `omega` of the slice elaborator proves the bounds of
+  `x[lo:hi]&`). Axpy, xpay, scal, dot and squared norm, each in two slice forms:
+  - `View` (`axpyView`, `xpayView`, `scalView`, `dotView`): `(y[lo:hi]& + x[lo:hi]&).data` (axpy
+    with `a = 1`), `(a • y[lo:hi]& + x[lo:hi]&).data` (xpay), `(a • x[lo:hi]&).data` (scal),
+    `View.dot (x[lo:hi]&) (y[lo:hi]&)` (dot and, with `y := x`, the squared norm; the arguments need
+    the type ascription `View Float (Fin (hi - lo)) (Fin n)` and parentheses: `View.dot x[lo:hi]& …`
+    does not parse);
+  - `Direct` (`axpyDirect`, `xpayDirect`, `scalDirect`, `dotDirect`): `TensorRingOps.tensorAxpy a x
+    (x[lo:hi]&).layout y (y[lo:hi]&).layout (y[lo:hi]&).injective` and `tensorScal`/`tensorDot` the
+    same way; xpay is `tensorScal a` on the `y` slice followed by `tensorAxpy 1.0` of the `x` slice
+    (two passes, no fused xpay exists and none was added). Because `Float^[n]` is
+    `Tensor Float (Fin n)`, the tensor itself is the argument of `TensorRingOps` (no `.flat`, no
+    layout cast).
+  Both forms are compared by `Float.toBits` on the whole result with a hand-written tail-recursive
+  `USize` loop over `Tensor.uget`/`Tensor.uset` (`y[i] + a * x[i]`; xpay `x[i] + a * y[i]`, equal
+  bit for bit to the two-pass `a * y[i] + 1 * x[i]`; `a * x[i]`; the sum from `0.0` upward), so the
+  entries outside the range are compared too and also against the input; the shared inputs `x`, `y`
+  (used again after the calls, so every call copies) are unchanged; a threaded chain
+  (`axpyView`, `xpayDirect`, `scalDirect`) is compared with the same chain of loops. `lake exe tests`
+  prints `slice range ops tests passed`.
+- **Bench.** `Benchmarks/SliceRangeOpsBenchmark.lean`, `lean_exe sliceRangeOpsBenchmark`
+  (`lake build sliceRangeOpsBenchmark`; ~21 s per execution). The harness, `timePair`, checksum
+  convention, run-time sizes, block sweeps and the two control rows are those of
+  `Benchmarks/RangeKernelsBenchmark.lean` (before r2 deletes it). Lengths 0, 2, 16 (4095 blocks of a
+  pool of 65536 from offset 3, table per call), 4096 (one block of a pool of 16384) and 10⁶ (one
+  block of a pool of 1.2·10⁶), all read at run time. Rows: each slice form against its loop (the
+  `View` axpy against the loop with `a = 1` since the operator has no scalar; the others with the
+  same `a`), and two diagnostic rows, `layout direct` and `layout view`, that build only the layout
+  of a form per call and read its coefficients (the loop reads the same number from `lo`), to
+  separate the construction of the layout from the walk. The checksums of the slice form and the
+  loop are equal in every row of every execution.
+- **Command and conditions.** `LD_LIBRARY_PATH=.lake/build/lib taskset -c 11
+  .lake/build/bin/sliceRangeOpsBenchmark`, CPU 11 (odd P-core thread) of the i7-1280P, 10
+  executions back to back, each after the gate of s1 (load < 6 – it was 3.0–5.3 at the starts –,
+  CPU 10 idle ≥ 90.6 % and CPU 11 idle ≥ 99.0 % over 3 s; the gate waited about 18 minutes between
+  executions 3 and 4 for other workflows' builds at load 50), `user` ≈ `wall` (20.6–22.7 s). Per
+  row: the minimum over the executions of the best trial of the slice form and of the loop (ns per
+  call), their ratio, the median over the executions of the per-execution ratio and the worst
+  execution.
+- **Table** (ns per call; `ratio` = slice / loop; for the control rows `slice` is the copy):
+
+| len | row | slice | loop | ratio | median of rounds | worst round |
+|---|---|---:|---:|---:|---:|---:|
+| 0 | `axpy view (a = 1)` | 1,093 | 6.3 | 172.142 | 175.862 | 177.558 |
+| 0 | `axpy direct` | 65.0 | 6.0 | 10.778 | 11.017 | 11.359 |
+| 0 | `control axpyLoop copy` | 5.5 | 5.7 | 0.958 | 1.000 | 1.014 |
+| 0 | `control scalLoop copy` | 5.8 | 5.7 | 1.009 | 1.002 | 1.082 |
+| 0 | `xpay view` | 971.4 | 5.5 | 176.618 | 176.680 | 179.218 |
+| 0 | `xpay direct` | 62.9 | 5.5 | 11.478 | 11.494 | 12.191 |
+| 0 | `scal view` | 982.6 | 5.8 | 170.882 | 173.317 | 188.466 |
+| 0 | `scal direct` | 62.6 | 5.5 | 11.403 | 11.445 | 11.717 |
+| 0 | `dot view` | 1,957 | 5.5 | 356.412 | 359.908 | 375.909 |
+| 0 | `dot direct` | 63.9 | 5.8 | 11.048 | 11.116 | 11.419 |
+| 0 | `normSq view` | 1,999 | 5.8 | 346.969 | 356.545 | 371.180 |
+| 0 | `normSq direct` | 61.5 | 5.5 | 11.130 | 11.082 | 11.134 |
+| 0 | `layout direct` | 62.4 | 6.2 | 9.992 | 10.003 | 10.325 |
+| 0 | `layout view` | 986.3 | 6.2 | 159.861 | 157.492 | 159.796 |
+| 2 | `axpy view (a = 1)` | 1,012 | 6.7 | 150.392 | 151.402 | 161.507 |
+| 2 | `axpy direct` | 65.4 | 6.8 | 9.602 | 9.600 | 9.883 |
+| 2 | `control axpyLoop copy` | 6.5 | 6.8 | 0.967 | 0.994 | 1.005 |
+| 2 | `control scalLoop copy` | 6.7 | 6.6 | 1.018 | 1.002 | 1.020 |
+| 2 | `xpay view` | 1,223 | 8.3 | 147.221 | 153.466 | 162.509 |
+| 2 | `xpay direct` | 85.3 | 7.9 | 10.807 | 10.858 | 11.245 |
+| 2 | `scal view` | 1,196 | 8.3 | 143.627 | 151.979 | 153.874 |
+| 2 | `scal direct` | 74.6 | 7.5 | 9.959 | 10.044 | 10.355 |
+| 2 | `dot view` | 2,368 | 7.5 | 315.352 | 305.608 | 315.796 |
+| 2 | `dot direct` | 75.4 | 8.1 | 9.366 | 9.370 | 9.803 |
+| 2 | `normSq view` | 2,290 | 7.6 | 301.349 | 302.035 | 310.268 |
+| 2 | `normSq direct` | 72.9 | 7.6 | 9.644 | 9.670 | 9.859 |
+| 2 | `layout direct` | 71.9 | 7.2 | 9.943 | 10.020 | 10.992 |
+| 2 | `layout view` | 1,132 | 7.3 | 154.229 | 157.195 | 161.503 |
+| 16 | `axpy view (a = 1)` | 1,212 | 23.1 | 52.560 | 52.653 | 55.196 |
+| 16 | `axpy direct` | 80.8 | 22.2 | 3.640 | 3.691 | 3.795 |
+| 16 | `control axpyLoop copy` | 22.1 | 22.4 | 0.987 | 0.994 | 1.006 |
+| 16 | `control scalLoop copy` | 23.8 | 17.8 | 1.338 | 1.288 | 1.338 |
+| 16 | `xpay view` | 1,253 | 22.1 | 56.784 | 55.843 | 56.898 |
+| 16 | `xpay direct` | 98.2 | 21.5 | 4.567 | 4.622 | 4.709 |
+| 16 | `scal view` | 1,204 | 17.8 | 67.513 | 68.087 | 69.320 |
+| 16 | `scal direct` | 83.2 | 16.9 | 4.917 | 4.695 | 4.916 |
+| 16 | `dot view` | 2,650 | 15.8 | 167.314 | 167.253 | 173.094 |
+| 16 | `dot direct` | 90.8 | 16.1 | 5.657 | 5.637 | 5.713 |
+| 16 | `normSq view` | 2,509 | 12.4 | 201.858 | 198.269 | 205.512 |
+| 16 | `normSq direct` | 82.5 | 13.0 | 6.361 | 6.317 | 6.636 |
+| 16 | `layout direct` | 81.2 | 8.1 | 10.056 | 10.056 | 10.503 |
+| 16 | `layout view` | 1,223 | 8.0 | 153.306 | 157.077 | 165.391 |
+| 4096 | `axpy view (a = 1)` | 29,120 | 4,892 | 5.953 | 5.753 | 5.953 |
+| 4096 | `axpy direct` | 4,971 | 4,897 | 1.015 | 1.014 | 1.022 |
+| 4096 | `control axpyLoop copy` | 3,944 | 3,963 | 0.995 | 1.002 | 1.059 |
+| 4096 | `control scalLoop copy` | 2,934 | 2,857 | 1.027 | 1.038 | 1.053 |
+| 4096 | `xpay view` | 30,247 | 3,762 | 8.040 | 8.095 | 8.485 |
+| 4096 | `xpay direct` | 5,946 | 3,767 | 1.578 | 1.583 | 1.622 |
+| 4096 | `scal view` | 9,512 | 2,827 | 3.364 | 3.373 | 4.205 |
+| 4096 | `scal direct` | 2,938 | 2,838 | 1.035 | 1.038 | 1.056 |
+| 4096 | `dot view` | 17,679 | 3,899 | 4.534 | 4.591 | 7.247 |
+| 4096 | `dot direct` | 3,864 | 3,748 | 1.031 | 1.022 | 1.047 |
+| 4096 | `normSq view` | 17,407 | 3,691 | 4.716 | 4.609 | 7.943 |
+| 4096 | `normSq direct` | 3,776 | 3,692 | 1.023 | 1.022 | 1.036 |
+| 4096 | `layout direct` | 67.1 | 9.0 | 7.463 | 7.543 | 7.710 |
+| 4096 | `layout view` | 979.4 | 8.7 | 113.096 | 112.636 | 114.111 |
+| 1000000 | `axpy view (a = 1)` | 5,163,684 | 978,188 | 5.279 | 5.280 | 6.070 |
+| 1000000 | `axpy direct` | 982,429 | 976,699 | 1.006 | 1.002 | 1.019 |
+| 1000000 | `control axpyLoop copy` | 986,396 | 994,467 | 0.992 | 0.998 | 1.026 |
+| 1000000 | `control scalLoop copy` | 780,508 | 770,180 | 1.013 | 1.012 | 1.094 |
+| 1000000 | `xpay view` | 7,547,852 | 1,006,103 | 7.502 | 7.223 | 7.502 |
+| 1000000 | `xpay direct` | 1,690,420 | 979,646 | 1.726 | 1.721 | 1.734 |
+| 1000000 | `scal view` | 2,311,070 | 772,334 | 2.992 | 2.934 | 3.112 |
+| 1000000 | `scal direct` | 746,654 | 733,718 | 1.018 | 0.992 | 1.029 |
+| 1000000 | `dot view` | 4,047,204 | 1,025,052 | 3.948 | 3.994 | 4.105 |
+| 1000000 | `dot direct` | 932,889 | 966,221 | 0.966 | 1.000 | 1.012 |
+| 1000000 | `normSq view` | 5,002,622 | 1,257,673 | 3.978 | 4.014 | 4.019 |
+| 1000000 | `normSq direct` | 1,260,088 | 1,255,152 | 1.004 | 1.001 | 1.013 |
+| 1000000 | `layout direct` | 88.5 | 11.9 | 7.422 | 7.560 | 7.741 |
+| 1000000 | `layout view` | 1,256 | 11.2 | 111.930 | 112.391 | 113.699 |
+
+  The loops of different rows differ by up to 25 % at 4096 (3.7–4.9 µs for the same loop code in
+  different rows: the buffers are allocated per row, so alignment and placement differ); the ratio
+  of a row compares two bodies in the same row, alternated run by run, and is the figure to read.
+
+- **C check.** Scratch file outside the repository (`/tmp/slr/CCheck.lean`, `lake env lean
+  --root=/tmp/slr -c`): `@[noinline]` wrappers of the eight forms at `Float^[n]` with run-time `n`,
+  `lo`, `hi`. Dynamic counts with `gdb -batch` on a scratch executable of the same wrappers (break
+  at the function's second call, count the hits of `mi_malloc_small` – the small allocator of this
+  Lean – to the return address; the wrappers' code is the code that the bench's sweeps
+  inline):
+
+  | per call | allocations | `lean_alloc_closure`, `lean_apply`, `lean_box_float`, array/`Vector` objects |
+  |---|---:|---|
+  | `axpyDirect`, `xpayDirect`, `scalDirect`, `dotDirect` | 4 | none |
+  | `axpyView`, `xpayView`, `scalView` | 35 (+1 `mi_malloc`) | none |
+  | `dotView` | 71 (+2 `mi_malloc`), two layouts | none (see below) |
+
+  The 35 of a `View` operator are `FinHTupleMap.contiguous1D` 4, `FinHTupleMap.pair` 20,
+  `HTupleMap.rowMajorMap` 4 (+1 `mi_malloc`), `HTupleMap.comp` 3, and the two `lean_alloc_ctor` of
+  the wrapper (the target shape `(n, 1)`); both slices of `axpyView`/`xpayView` have the same
+  layout, which the compiler builds once. `xpayView` also builds it once, for the scaling and for the addition.
+
+  The direct form (`axpyDirect`; the xpay, scal and dot wrappers differ in the kernel calls only):
+
+  ```c
+  v_len = lean_nat_sub(hi, lo);                              // the extent hi - lo
+  v_l   = FinHTupleMap_contiguous1D___redArg(lo);            // 4 lean_alloc_ctor, see below
+  v_off = lean_ctor_get(v_l, 0);  lean_inc(v_off);           // read offset, stride,
+  v_str = lean_ctor_get(v_l, 1);  lean_inc(v_str);  lean_dec_ref(v_l);   // free the layout object
+  ... 3 × lean_ctor_get / lean_dec, 3 × lean_usize_of_nat   // offset, stride, extent as USize
+  return axpyStrided__spec(a, x, off, str, y, off, str, len);  // ONE call, count = hi - lo
+  ```
+  `xpayDirect` is `scalStrided(a, y, off, str, len)` followed by `axpyStrided(1.0, x, off, str, y',
+  off, str, len)`, `dotDirect` one `dotStrided(... , 0.0)` returning an unboxed `double`; no
+  `lean_copy_byte_array` unless the destination is shared (the exclusivity test of the kernels).
+  The layout (`strided1D___redArg`, called by `contiguous1D` with `inc = 1`):
+  ```c
+  v_1 = lean_alloc_ctor(1, 1, 0); lean_ctor_set(v_1, 0, off);       // h(off)
+  v_2 = lean_alloc_ctor(1, 1, 0); lean_ctor_set(v_2, 0, inc);
+  v_3 = lean_alloc_ctor(1, 1, 0); lean_ctor_set(v_3, 0, v_2);       // h(h(inc))
+  v_4 = lean_alloc_ctor(0, 2, 0); lean_ctor_set(v_4, 0, v_1); lean_ctor_set(v_4, 1, v_3);
+  ```
+  The `View` operators (`axpyView`):
+  ```c
+  v_len = lean_nat_sub(hi, lo);
+  v_l   = FinHTupleMap_contiguous1D___redArg(lo);                    //  4 allocations
+  v_shp = lean_alloc_ctor(2, 4, 0) ...  (n, 1)                       //  the target shape, 2
+  v_p   = FinHTupleMap_pair___redArg(..., v_l, closed__2 /* id h(1) */);   // 20: jshape.prod h(nX)
+  v_r   = HTupleMap_rowMajorMap(...);   v_xmap = HTupleMap_comp___at...(..., v_r, v_p);  // 4 + 3
+  return walk2Then__spec(x, shape(len, 1), ..., fst, snd, fst, snd, off, off, y);
+  // foldRcoNativeLoop over i < hi - lo (inlined into the wrapper by clang), per i:
+  //   walk2Rec__spec(.., xOff + i * xs, yOff + i * ys, acc)    (a call; 32 calls for 32 elements)
+  //     3 × lean_ctor_get, 3 × lean_usize_of_nat, lean_float_once (the constant 1.0 of `+`),
+  //     then axpyStrided with count = the extent of the element axis = 1, inlined by clang
+  ```
+  In the machine code of the executable (`objdump -d`) `walk2Rec` is a call per element, with the
+  count-1 `axpyStrided` (exclusivity test `lean_is_exclusive`, `lean_copy_byte_array` on the
+  shared path, one load of each operand, the store) inlined into it; the loop of `foldRcoNativeLoop`
+  and `walk2Then` is inlined into the wrapper. `scalView`/`xpayView` have the same shape with
+  `walk1Rec` and `scalStrided`; `dotView` is the same walk with `dotStrided` (count 1, inlined into
+  the loop) returning a `double`. Its `walk2Then` switches on the rank at run time (`jrank` is a
+  parameter of the specialization): the executed branch is the outer loop above; the generic `prod`
+  branch, which would allocate a closure and box the accumulator, is not taken (0 calls of
+  `walk2Then___redArg` and of `lean_apply_8` counted).
+- **Reading of the table and causes.** The target of the review (slice path within about 10–20 % of
+  the loop) is met by the `Direct` form for ranges of 4096 and 10⁶ elements for axpy, scal, dot
+  and squared norm (0.97–1.04, the medians 0.99–1.04, the worst execution 1.056, the controls
+  0.96–1.04), and missed by everything else. Every row above 1.2 and its cause:
+  1. **`Direct`, lengths 0, 2, 16, all five operations** (ratios 3.6–11.5; 61–98 ns per call
+     against 5–23 ns for the loop): the fixed cost is the construction of the slice layout,
+     `contiguous1D` – 4 `lean_alloc_ctor`, read back and freed by the caller in every call
+     (excerpts above, 4 allocations counted at run time). The `layout direct` row, which only
+     builds that layout, costs 62.4 ns at length 0 and 81.2 ns at 16, the same as the kernel rows
+     there (61.5–65.0 ns at length 0): the kernel itself (one `…Strided` call, count `hi − lo`) is
+     the loop. The ~6 ns per call of the `LayoutWalk` port (Phase 3, s2/s3) is for the identity
+     layout, with which the rank-1 path allocates no heap object per call; the layout of a slice
+     depends on `lo` and is built per call. At 4096 the same fixed 60–70 ns is 1.5–2 % of a call, at 10⁶ nothing.
+  2. **`xpay direct`, 4096 and 10⁶** (1.58, 1.73): two passes over the range, `scalStrided` and then
+     `axpyStrided`, each as fast as its loop (at 10⁶ `scal direct` 746,654 + `axpy direct`
+     982,429 = 1,729,083 against the 1,690,420 of `xpay direct`; at 4096 2,938 and 3,900–4,970
+     against 5,946), while the loop does it in one pass (3,767 at 4096, 979,646 at 10⁶). No fused xpay exists and none was added.
+  3. **`View` operators, every length** (3.0–8.0 at 4096 and 10⁶, 144–376 at 0 and 2, 53–202 at 16):
+     two causes, both in the C above. *Fixed cost* of 1.0–1.3 µs per call (2.0–2.6 µs for `dot` and
+     squared norm, which build two layouts): the layout of the operators is `(slice.pair (.id
+     h(nX))).linearize`, `FinHTupleMap.pair` + `HTupleMap.rowMajorMap` + `HTupleMap.comp` over
+     `HTuple`s, 35 allocations per call (71 for `dot`); the `layout view` row, which only builds it,
+     is 0.98–1.26 µs at every length, i.e. the whole fixed cost. *Per element*:
+     the layout has the extent-1 element axis (`jshape.prod h(nX)` with `nX = 1`), so the walk runs
+     the outer loop over `hi − lo` and, for each element, a call of `walk2Rec`/`walk1Rec` on the
+     element axis that does a count-1 kernel (32 calls counted for 32 elements): ~5.2 ns per
+     element for axpy (`xpay` 7.5 = the scal pass 2.3 + the axpy pass 5.2), 2.3 for scal, 4.0 for
+     dot, against 0.7–1.3 ns for the loops. The `View` operators are not a way to run BLAS-1 on a
+     range of a vector.
+  4. **`control scalLoop copy`, length 16** (1.338, median 1.288; the other controls 0.96–1.04): the
+     same loop under two names; code placement, as recorded in s9 (the ratio at 16 elements has a
+     resolution of about ±15 %, here once more).
+  Rows at or below 1.2: `Direct` axpy, scal, dot and squared norm at 4096 and 10⁶ and the controls
+  other than 4.
+- **Verdict.** For ranges of a few thousand elements or more, the existing `TensorRingOps` calls on
+  the layouts of `x[lo:hi]&` are what a range kernel was (1.00–1.04 of a hand-written loop; xpay
+  1.6–1.7 because it is two passes), so SciLeanAMR 12.2 can be served by them. For the short
+  ranges that a block solver calls (≤ 16 elements) the slice path costs 60–100 ns per call, 4–11×
+  the loop, all of it the layout construction (4 allocations of `contiguous1D`), not the walk; and
+  the `View` operators cost 1–3 µs per call plus 2–8 ns per element and should not be used on
+  ranges. Both follow from the C above. No API was added to change this (review comment: record
+  why, do not add an API); what would change it is outside this step (a layout of a slice that is
+  not built per call, or a unit-stride entry point of the kernels), and is the owner's call.
+- **Reproduce.** `lake build sliceRangeOpsBenchmark`, then the command above; the C: `lake env lean
+  --root=<dir> -c out.c <dir>/CCheck.lean` for `@[noinline]` copies of the forms of
+  `Tests/SliceRangeOps.lean`.
+
 ## Downstream cleanup
 
 Paths are relative to `~/scilean/SciLean` (SciLean) and `~/scilean/SciLeanAMR` (SciLeanAMR), as

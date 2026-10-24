@@ -113,6 +113,11 @@ lean_exe rangeKernelsBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe sliceRangeOpsBenchmark where
+  root := `Benchmarks.SliceRangeOpsBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe copySliceBenchmark where
   root := `Benchmarks.CopySliceBenchmark
   supportInterpreter := true
