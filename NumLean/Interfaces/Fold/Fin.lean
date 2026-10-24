@@ -10,8 +10,6 @@ public import Batteries.Data.List.Lemmas
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 namespace Fold

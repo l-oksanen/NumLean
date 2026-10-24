@@ -1,7 +1,7 @@
 module
 
 public import Mathlib.Analysis.Normed.Group.Defs
-public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra
 public import NumLean.Interfaces.ToReal
 
 @[expose] public section

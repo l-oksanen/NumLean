@@ -6,8 +6,6 @@ public import NumLean.Interfaces.Fold
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 /-- Recursive no-break HTuple range traversal for `Fold`.

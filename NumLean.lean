@@ -213,7 +213,6 @@ public import NumLean.Interfaces.HasFlatRepr.Prod
 public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
 public import NumLean.Interfaces.Module
-public import NumLean.Interfaces.Module.Basic
 public import NumLean.Interfaces.Module.Lawful
 public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel

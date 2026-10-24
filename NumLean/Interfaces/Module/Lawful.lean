@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.Ring.Lawful
-public import NumLean.Interfaces.Module.Basic
+public import Mathlib.Algebra.Module.Basic
 
 @[expose] public section
 

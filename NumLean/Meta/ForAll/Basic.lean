@@ -7,8 +7,6 @@ public import Mathlib.Data.List.Nodup
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 namespace Meta.ForAll
 

@@ -18,8 +18,6 @@ Instances for `Nat`, `Int`, `UInt64` and `USize` and their enumeration lemmas fo
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 /-- Native stepping support for half-open ranges.

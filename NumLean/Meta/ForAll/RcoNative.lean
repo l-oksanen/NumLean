@@ -18,8 +18,6 @@ the `LawfulForAllIn'` instances.
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 namespace Meta.ForAll
 

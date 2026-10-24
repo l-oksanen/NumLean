@@ -6,8 +6,6 @@ public import NumLean.Interfaces.Fold.Fin
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 namespace Fold

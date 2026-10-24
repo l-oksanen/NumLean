@@ -6,8 +6,6 @@ public import Mathlib.Data.Prod.Lex
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 /-

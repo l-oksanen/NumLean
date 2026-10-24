@@ -8,8 +8,6 @@ public import Lean.PrettyPrinter.Delaborator
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 namespace Meta.ForAll
 

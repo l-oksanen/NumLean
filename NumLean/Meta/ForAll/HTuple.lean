@@ -5,8 +5,6 @@ public import NumLean.Meta.ForAll.Basic
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 namespace Meta.ForAll
 

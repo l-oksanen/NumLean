@@ -6,8 +6,6 @@ public import Mathlib.Data.List.Perm.Subperm
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 namespace Fold

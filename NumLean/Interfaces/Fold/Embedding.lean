@@ -4,8 +4,6 @@ public import NumLean.Interfaces.Fold.RangeIso
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 namespace Fold

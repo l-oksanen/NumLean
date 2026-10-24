@@ -6,8 +6,6 @@ public import Mathlib.Data.List.Nodup
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 class FoldEntries (ρ : Type u) (α : outParam (Type v))

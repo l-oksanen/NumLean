@@ -15,13 +15,11 @@ open Function
 class Size (α : Type u) (n : outParam Nat)
 
 /--
-Type `I` is isomorphic to `Idx n` (and hence to `Fin n`).
+Type `I` is isomorphic to `Fin n`.
 
-`toIdx`/`fromIdx` are the primitive conversions, computed natively on `UInt64` — no `Nat`
-arithmetic. They are required to be mutually inverse only when `n < 2 ^ 64`; for larger `n` the
-type `Idx n` cannot represent every index (there are only `2 ^ 64` machine integers), so the
-functions are allowed to be junk there. This is why `left_inv` and `right_inv` both carry the
-hypothesis `n < 2 ^ 64`, and it lets `Idx n` itself be an `IndexType` with no side condition.
+`toFin`/`fromFin` are the conversions, and `left_inv`/`right_inv` say they are mutually inverse,
+for every `n` and without further hypotheses. `Idx n` (the `UInt64`-based index of
+`NumLean.Data.Idx`) is an `IndexType` the same way.
 -/
 class IndexType (I : Type*) (n : outParam Nat) extends Fintype I, Size I n where
   toFin : I → Fin n

@@ -413,8 +413,6 @@ theorem get_congr (xs : Ks) {i j : Nat} (hij : i = j) (hi : i < size xs) (hj : j
 
 end ArrayType
 
-/-! ### The specification storage -/
-
 /-! ### `copyRange` on `Array`
 
 An in-place `O(len)` loop (`Array.setIfInBounds` on an exclusive `dst`), not `extract`/`++`: a

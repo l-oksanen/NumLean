@@ -4,8 +4,6 @@ public import NumLean.Interfaces.Fold.Commute
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 namespace Fold
