@@ -107,13 +107,6 @@ theorem get_data_neg (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (-x).da
     ArrayType.get (-x).data k hk = -ArrayType.get x.data k (lt_size_data_of x hk) := by
   simp only [neg_def, get_data_smul, neg_one_mul]
 
-omit [HasDefaultFlatRepr K Ks] [Star K] [LawfulRingOps K] [TensorRingOps Ks K]
-  [LawfulTensorRingOps Ks K] in
-open scoped Bridge in
-@[simp]
-theorem flatEquiv_zero : flatEquiv (0 : Tensor X I) = (0 : Fin (nI * nX) → K) := by
-  funext k; simp
-
 open scoped Bridge in
 @[simp]
 theorem flatEquiv_add (x y : Tensor X I) : flatEquiv (x + y) = flatEquiv x + flatEquiv y := by
@@ -475,31 +468,6 @@ private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a
   rw [← Real.sqrt_sq hnn, hsq, ← Real.sqrt_sq_eq_abs]
   simp [sq]
 
-omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-/-- `fromRn` is a right inverse of `toRn`. -/
-@[simp]
-theorem toRn_fromRn (w : EuclideanSpace ℝ (Fin (nI * nX))) :
-    (fromRn w : Tensor X I (Ks := Ks)).toRn = w := by
-  ext k
-  change toReal (flatEquiv (fromRn w : Tensor X I (Ks := Ks)) k) = w k
-  rw [flatEquiv_fromRn, LawfulROps.toReal_ofReal]
-
-omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-/-- `fromRn` is a left inverse of `toRn`. -/
-@[simp]
-theorem fromRn_toRn (x : Tensor X I (Ks := Ks)) : fromRn x.toRn = x := by
-  simp only [fromRn, toRn, LawfulROps.ofReal_toReal]
-  exact flatEquiv.symm_apply_apply x
-
-omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-theorem toRn_injective : Function.Injective (toRn (X := X) (I := I) (Ks := Ks)) :=
-  Function.LeftInverse.injective fromRn_toRn
-
-omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-@[simp]
-theorem toRn_zero : toRn (0 : Tensor X I) = 0 := by
-  ext k; simp [LawfulRCOps.toReal_zero (K := K)]
-
 @[simp]
 theorem toRn_add (x y : Tensor X I) : toRn (x + y) = toRn x + toRn y := by
   ext k; simp [LawfulRCOps.toReal_add (K := K)]
@@ -515,10 +483,6 @@ theorem toRn_sub (x y : Tensor X I) : toRn (x - y) = toRn x - toRn y := by
 @[simp]
 theorem toRn_smul (a : K) (x : Tensor X I) : toRn (a • x) = toReal a • toRn x := by
   ext k; simp [LawfulROps.toReal_mul]
-
-omit [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
-theorem toRn_surjective : Function.Surjective (toRn (X := X) (I := I) (Ks := Ks)) :=
-  Function.RightInverse.surjective toRn_fromRn
 
 open scoped Bridge in
 /-- The inner product `dot` in flat coordinates (`star` is the identity on a real scalar). -/

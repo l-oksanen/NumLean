@@ -17,15 +17,17 @@ Two canonical plain equivalences, which need only the storage classes:
 
 The derived maps factor through them: `toRn x : EuclideanSpace ℝ (Fin (nI * nX))` is
 `flatEquiv x` read through `toReal`, `fromRn` its explicit inverse formula (`ofReal` of the
-coordinates; the inverse laws need `LawfulROps` and are in `Lawful.lean`), and
+coordinates; the inverse laws `toRn_fromRn`, `fromRn_toRn` need `LawfulROps` and are here too), and
 `toCn x : EuclideanSpace ℂ (Fin (nI * nX))` the same through `RCOps.toComplex`. They need only
 `ToReal` (and `RCOps` for `toCn`), so finite-precision bounds
 (`Data/Tensor/Algebra/Rounding.lean`) state their exact reference value with them. In the exact
 model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_smul`,
 `toRnIsometryEquiv` in `Data/Tensor/Algebra/Lawful.lean`).
 
-* `flatEquiv_apply'`, `toRn_apply'`, `toCn_apply'`: the coordinates through the flat view
-  `x.flat[k]`;
+* `flatEquiv_apply'`: the coordinates through the flat view `x.flat[k]`; `toRn_apply` and
+  `toCn_apply` read the coordinates of `toRn`, `toCn` off `flatEquiv`;
+* `toRn_fromRn`, `fromRn_toRn`, `toRn_injective`, `toRn_surjective`: `fromRn` is the inverse of
+  `toRn` (`LawfulROps`, no tensor ops); `toRn_zero`, `flatEquiv_zero`: the zero tensor;
 * `norm_toRn_sq`, `norm_toCn_sq`, `norm_toRn_eq_sqrt`: the norm as a sum over the flat entries;
   they are `simp` lemmas from right to left, so `simp` turns `∑ k, toReal (x.flat[k]) ^ 2` and its
   square root into `‖toRn x‖ ^ 2` and `‖toRn x‖`;
@@ -116,13 +118,9 @@ theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
 theorem flatEquiv_symm_apply_data (f : Fin (nI * nX) → K) :
     (flatEquiv.symm f : Tensor X I).data = ArrayType.ofFn (nI * nX) f := rfl
 
-/-- Reading the storage of `flatEquiv.symm f` back gives `f`. -/
 @[simp]
-theorem flatEquiv_symm_get (f : Fin (nI * nX) → K) (k : Nat)
-    (hk : k < ArrayType.size (flatEquiv.symm f : Tensor X I).data) :
-    ArrayType.get (flatEquiv.symm f : Tensor X I).data k hk =
-      f ⟨k, by simpa using hk⟩ := by
-  simp
+theorem flatEquiv_zero [Zero K] : flatEquiv (0 : Tensor X I) = (0 : Fin (nI * nX) → K) := by
+  funext k; simp [zero_def]
 
 section FlatEquiv
 
@@ -144,7 +142,7 @@ noncomputable def toRn (x : Tensor X I) : EuclideanSpace ℝ (Fin (nI * nX)) :=
 
 @[simp]
 theorem toRn_apply (x : Tensor X I) (k : Fin (nI * nX)) :
-    toRn x k = toReal (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
+    toRn x k = toReal (flatEquiv x k) := rfl
 
 /-- The tensor with flat coordinates `ofReal (w k)`: the explicit inverse formula of `toRn`. -/
 noncomputable def fromRn (w : EuclideanSpace ℝ (Fin (nI * nX))) : Tensor X I :=
@@ -159,11 +157,6 @@ section Flat
 
 variable [HasDefaultFlatRepr K Ks]
 
-/-- The coordinates of `toRn` through the flat view `x.flat`. -/
-theorem toRn_apply' (x : Tensor X I) (k : Fin (nI * nX)) :
-    toRn x k = toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) := by
-  rw [toRn_apply, getElem_flat]
-
 /-- The squared norm of `toRn x` is the sum of the squares of the flat entries. `simp` rewrites
 the sum into `‖toRn x‖ ^ 2`. -/
 @[simp ←]
@@ -171,7 +164,7 @@ theorem norm_toRn_sq (x : Tensor X I) :
     ‖toRn x‖ ^ 2 = ∑ k : Fin (nI * nX), toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) ^ 2 := by
   rw [EuclideanSpace.norm_sq_eq]
   refine Finset.sum_congr rfl fun k _ => ?_
-  rw [toRn_apply', Real.norm_eq_abs, sq_abs]
+  rw [toRn_apply, flatEquiv_apply', Real.norm_eq_abs, sq_abs]
 
 /-- `‖toRn x‖` is the square root of the sum of the squares of the flat entries. `simp` rewrites
 the square root into `‖toRn x‖`. -/
@@ -200,14 +193,9 @@ noncomputable def toCn (x : Tensor X I) : EuclideanSpace ℂ (Fin (nI * nX)) :=
 
 @[simp]
 theorem toCn_apply (x : Tensor X I) (k : Fin (nI * nX)) :
-    toCn x k = RCOps.toComplex (ArrayType.get x.data k.1 (x.lt_size_data k.2)) := rfl
+    toCn x k = RCOps.toComplex (flatEquiv x k) := rfl
 
 variable [HasDefaultFlatRepr K Ks]
-
-/-- The coordinates of `toCn` through the flat view `x.flat`. -/
-theorem toCn_apply' (x : Tensor X I) (k : Fin (nI * nX)) :
-    toCn x k = RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k]) := by
-  rw [toCn_apply, getElem_flat]
 
 /-- The squared norm of `toCn x` is the sum of the squared moduli of the flat entries. `simp`
 rewrites the sum into `‖toCn x‖ ^ 2`. -/
@@ -217,7 +205,7 @@ theorem norm_toCn_sq (x : Tensor X I) :
       ∑ k : Fin (nI * nX), ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2 := by
   rw [EuclideanSpace.norm_sq_eq]
   refine Finset.sum_congr rfl fun k _ => ?_
-  rw [toCn_apply']
+  rw [toCn_apply, flatEquiv_apply']
 
 /-- `‖toCn x‖` is the square root of the sum of the squared moduli of the flat entries. -/
 @[simp ←]
@@ -306,6 +294,41 @@ theorem toCn_apply_eq_toRn (x : Tensor X I) (k : Fin (nI * nX)) :
     rw [show RCOps.im (flatEquiv x k) = 0 from ROps.im_eq_zero _,
       LawfulRoundingROps.toReal_zero]
 
+/-- For a real storage scalar, the zero tensor has zero coordinates. -/
+@[simp]
+theorem toRn_zero : toRn (0 : Tensor X I) = 0 := by
+  ext k
+  rw [toRn_apply, flatEquiv_zero]
+  exact LawfulRoundingROps.toReal_zero
+
 end RealData
+
+section InverseLaws
+
+variable {X : Type u} {I : Type v}
+  {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [IndexType I nI] [ROps K] [ToReal K] [LawfulROps K]
+
+/-- `fromRn` is a right inverse of `toRn`. -/
+@[simp]
+theorem toRn_fromRn (w : EuclideanSpace ℝ (Fin (nI * nX))) :
+    (fromRn w : Tensor X I (Ks := Ks)).toRn = w := by
+  ext k
+  change toReal (flatEquiv (fromRn w : Tensor X I (Ks := Ks)) k) = w k
+  rw [flatEquiv_fromRn, LawfulROps.toReal_ofReal]
+
+/-- `fromRn` is a left inverse of `toRn`. -/
+@[simp]
+theorem fromRn_toRn (x : Tensor X I (Ks := Ks)) : fromRn x.toRn = x := by
+  simp only [fromRn, toRn, LawfulROps.ofReal_toReal]
+  exact flatEquiv.symm_apply_apply x
+
+theorem toRn_injective : Function.Injective (toRn (X := X) (I := I) (Ks := Ks)) :=
+  Function.LeftInverse.injective fromRn_toRn
+
+theorem toRn_surjective : Function.Surjective (toRn (X := X) (I := I) (Ks := Ks)) :=
+  Function.RightInverse.surjective toRn_fromRn
+
+end InverseLaws
 
 end NumLean.Tensor
