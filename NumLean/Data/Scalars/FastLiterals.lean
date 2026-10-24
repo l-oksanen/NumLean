@@ -58,12 +58,6 @@ def floatOfNatFast (n : @& Nat) : Float := Float.ofNat n
 instance (priority := high) instOfScientificFloatFast : OfScientific Float := ⟨floatOfScientificFast⟩
 instance (priority := high) instOfNatFloatFast (n : Nat) : OfNat Float n := ⟨floatOfNatFast n⟩
 
-/-! The instances agree with core's at instance transparency (no diamond). -/
-example : (instOfScientificFloatFast : OfScientific Float) = instOfScientificFloat := by
-  with_reducible_and_instances rfl
-example (n : Nat) : (instOfNatFloatFast n : OfNat Float n) = instOfNatFloat := by
-  with_reducible_and_instances rfl
-
 /-! ### `Float32` (core's fast path: `m < 2^23`, `e ≤ 10`) -/
 
 /-- Core's `Float32.ofScientific` (compiled before the `csimp` lemma). -/
@@ -89,10 +83,5 @@ def float32OfNatFast (n : @& Nat) : Float32 := Float32.ofNat n
 
 instance (priority := high) instOfScientificFloat32Fast : OfScientific Float32 := ⟨float32OfScientificFast⟩
 instance (priority := high) instOfNatFloat32Fast (n : Nat) : OfNat Float32 n := ⟨float32OfNatFast n⟩
-
-example : (instOfScientificFloat32Fast : OfScientific Float32) = instOfScientificFloat32 := by
-  with_reducible_and_instances rfl
-example (n : Nat) : (instOfNatFloat32Fast n : OfNat Float32 n) = instOfNatFloat32 := by
-  with_reducible_and_instances rfl
 
 end NumLean.FastLiterals

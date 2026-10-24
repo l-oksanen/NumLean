@@ -260,4 +260,18 @@ example (A : ℝ^[I, J]) (x : ℝ^[I]) :
 
 end EuclideanProduct
 
+/-! `ℝ^[n]` and `ℂ^[n]` (stored in `Array ℝ` and `Array ℂ`) are normed inner product spaces. -/
+
+open scoped Bridge in
+noncomputable example : NormedAddCommGroup (Tensor ℝ (Fin 3)) := inferInstance
+
+open scoped Bridge in
+noncomputable example : InnerProductSpace ℝ (Tensor ℝ (Fin 3)) := inferInstance
+
+open scoped Bridge in
+noncomputable example : NormedAddCommGroup (Tensor ℂ (Fin 3)) := inferInstance
+
+open scoped Bridge in
+noncomputable example : InnerProductSpace ℂ (Tensor ℂ (Fin 3)) := inferInstance
+
 end NumLean.Tests.TensorNormedInstances

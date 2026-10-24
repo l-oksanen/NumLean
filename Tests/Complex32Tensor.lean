@@ -92,4 +92,20 @@ def run : IO Unit := do
 
 #eval run
 
+/-! ## Instances and the real action (moved from the library files) -/
+
+section Instances
+
+open Tensor
+
+-- the whole stack on `Complex32^[3]`
+example (x y : Tensor Complex32 (Fin 3)) (z : Complex32) (a : Float32) : Tensor Complex32 (Fin 3) :=
+  (x + y) + z • x + a • y + Axpy.axpy a x y
+
+example (x y : Tensor Complex32 (Fin 3)) : Float32 := inner Float32 x y
+
+example : RCOps Float32 Complex32 := inferInstance
+
+end Instances
+
 end NumLean.Tests.Complex32Tensor

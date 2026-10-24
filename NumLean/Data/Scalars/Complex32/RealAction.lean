@@ -77,15 +77,3 @@ instance instInnerFloat32Complex32Tensor : Inner Float32 (Tensor X I) :=
   ⟨realDot32⟩
 
 end NumLean.Tensor
-
-namespace NumLean
-
-open Tensor
-
--- the whole stack on `Complex32^[3]`
-example (x y : Tensor Complex32 (Fin 3)) (z : Complex32) (a : Float32) : Tensor Complex32 (Fin 3) :=
-  (x + y) + z • x + a • y + Axpy.axpy a x y
-
-example (x y : Tensor Complex32 (Fin 3)) : Float32 := inner Float32 x y
-
-end NumLean

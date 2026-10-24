@@ -118,7 +118,6 @@ public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Data.Scalars.Real.ComplexModel
 public import NumLean.Data.Scalars.Real.RealModel
 public import NumLean.Data.Scalars.UInt8
-public import NumLean.Data.Scalars.UInt8.Algebra
 public import NumLean.Data.Scalars.UInt8.Basic
 public import NumLean.Data.Scalars.UInt8.HasFlatRepr
 public import NumLean.Data.Sigma

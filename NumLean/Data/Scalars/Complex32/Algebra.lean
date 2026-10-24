@@ -236,8 +236,6 @@ instance : ComplexPairOps Float32 Complex32 where
 
 instance : ComplexOf Float32 Complex32 where
 
-example : RCOps Float32 Complex32 := inferInstance
-
 instance : Axpy Complex32 Complex32 where
   axpy a x y := a * x + y
 

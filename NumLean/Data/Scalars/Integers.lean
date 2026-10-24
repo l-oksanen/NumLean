@@ -23,12 +23,4 @@ instance : HasDefaultFlatRepr Int32 (Buffer Int32) where
 /-- Tensors of `Int64` are stored in packed `Buffer Int64`. -/
 instance : HasDefaultFlatRepr Int64 (Buffer Int64) where
 
-example : Tensor Int32 (Fin 3) := Tensor.ofFn fun i : Fin 3 => (Int32.ofInt i.val)
-
-example (x : Tensor Int32 (Fin 3)) : Int32 := x[(1 : Fin 3)]
-
-example : Tensor UInt64 (Fin 3) := Tensor.ofFn fun i : Fin 3 => (i.val.toUInt64)
-
-example (x : Tensor UInt64 (Fin 3)) : UInt64 := x[(2 : Fin 3)]
-
 end NumLean

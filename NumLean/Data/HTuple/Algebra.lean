@@ -823,15 +823,6 @@ theorem map_inner_basisTuple {R : Type u} {D : Type v} [Semiring R] [AddCommMono
             HTuple.inner ((HTuple.basisTuple (α := R) q).get i) stride₁ = stride₁.get i
         rw [hget, inner_zero_left, zero_add]
 
-/-- Regression test: the inherited integer scalar action on `HTuple` is definitionally the
-pointwise action supplied by its additive group structure. -/
-example {α : Type u} [AddCommGroup α] {p : Profile} :
-    (inferInstance : SMul Int (HTuple α p)) = ZSMul.toSMul := rfl
-
-/-- Regression test: powers on `HTuple` use the shared pointwise `map` implementation. -/
-example {α : Type u} [Monoid α] {p : Profile} :
-    ((fun n (a : HTuple α p) => a ^ n) : Nat → HTuple α p → HTuple α p) = HTuple.npow := rfl
-
 end HTuple
 
 end NumLean

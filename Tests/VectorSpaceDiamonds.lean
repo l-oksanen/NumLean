@@ -411,4 +411,23 @@ end LocalRestriction
 
 end ComplexLevel
 
+/-! ## `HTuple` regression checks (moved from the library) -/
+
+section HTupleRegression
+
+universe u
+
+open HTuple
+
+-- Regression test: the inherited integer scalar action on `HTuple` is definitionally the
+-- pointwise action supplied by its additive group structure.
+example {α : Type u} [AddCommGroup α] {p : Profile} :
+    (inferInstance : SMul Int (HTuple α p)) = ZSMul.toSMul := rfl
+
+-- Regression test: powers on `HTuple` use the shared pointwise `map` implementation.
+example {α : Type u} [Monoid α] {p : Profile} :
+    ((fun n (a : HTuple α p) => a ^ n) : Nat → HTuple α p → HTuple α p) = HTuple.npow := rfl
+
+end HTupleRegression
+
 end NumLean.Tests.VectorSpaceDiamonds

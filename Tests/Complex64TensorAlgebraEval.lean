@@ -116,4 +116,18 @@ def run : IO Unit := do
   check "transposed GEMM 20" <| transposeGemm[2, 0] == c 75 0
   check "transposed GEMM 21" <| transposeGemm[2, 1] == c 84 0
 
+/- The native-backed instance is the one found at `Buffer Complex64`, and its `tensorDot` is the
+native `Complex64.tensorDot`. -/
+example : (inferInstance : TensorRingOps (Buffer Complex64) Complex64) =
+    instTensorRingOpsBufferComplex64 := by
+  with_reducible rfl
+
+open Tensor in
+example {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) :
+    @TensorRingOps.tensorDot (Buffer Complex64) Complex64 _ _ _ _ inferInstance r m n shape
+      xs xmap ys ymap = Complex64.tensorDot xs xmap ys ymap := by
+  with_reducible_and_instances rfl
+
 end NumLean.Tests.Complex64TensorAlgebraEval

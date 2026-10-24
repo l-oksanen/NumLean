@@ -87,4 +87,15 @@ example (x : ℝ) : 0.5 * x + 0.5 * x = x := by ring
 example (x : ℝ) (h : 0.5 < x) : 0.25 < x := by linarith
 example : (0.5 : ℂ) + 0.5 = 1 := by norm_num
 
+/-! The instances agree with core's at instance transparency (no diamond). -/
+example : (instOfScientificFloatFast : OfScientific Float) = instOfScientificFloat := by
+  with_reducible_and_instances rfl
+example (n : Nat) : (instOfNatFloatFast n : OfNat Float n) = instOfNatFloat := by
+  with_reducible_and_instances rfl
+
+example : (instOfScientificFloat32Fast : OfScientific Float32) = instOfScientificFloat32 := by
+  with_reducible_and_instances rfl
+example (n : Nat) : (instOfNatFloat32Fast n : OfNat Float32 n) = instOfNatFloat32 := by
+  with_reducible_and_instances rfl
+
 end NumLean.Tests.FastLiterals
