@@ -317,6 +317,21 @@ fusion. `set` at a literal index and a parameter value is one constructor and no
 it the compiler specializes it to `Float` but keeps `m` and `n` as parameters, so the dimension-generic
 sum (18 alternatives) is compiled instead of the straight-line code.
 
+### Elaboration time of `Sum.lean`
+
+`lake env lean --profile NumLean/Data/STensor/Sum.lean` (2026-10-24, machine load average about 20, so
+the figures are inflated): the first version of the two laws closed each of the 15 unrolled
+alternatives (`n = 2..16`) by a full `simp [Fin.sum_univ_succ, …]` (with `ring` for the alternating
+sum), which normalises towers of `Fin.succ` indices and reassociates up to 16 terms: 155 s of `simp`,
+20 s of typeclass inference, about 90 s for the module. Now each alternative for `n + 1` is the
+alternative for `n` applied to `fun i => f i.castSucc` plus one term, which holds by `rfl`
+(`unrolledSum_castSucc`, `unrolledAltSum_castSucc`, `interval_cases n <;> rfl`, 15 cases each, with the
+parity test `n % 2 = 0` in the alternating one); the laws for `n ≤ 16` follow by induction from
+`Fin.sum_univ_castSucc` (`unrolledSum_eq_sum_of_le`, `unrolledAltSum_eq_sum_of_le`), and `n ≥ 17` is
+the loop lemma as before. Now: `simp` 0.8 s, tactic execution 1.9 s, typeclass inference 2.2 s,
+interpretation of the generator 1.9 s, about 8 s for the module without its imports (14 s wall under
+that load, 6 s of it imports). Statements, generator and generated definitions are unchanged.
+
 ### Dependency guards
 
 `Tests/STensorAxioms.lean`: `#guard_axioms` (the check of `Tests/ExactnessAxioms.lean`) on `unrolledSum_eq_sum`, `unrolledAltSum_eq_sum`, the
