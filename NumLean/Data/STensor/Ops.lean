@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.STensor.GetElem
+public import NumLean.Data.STensor.HasFlatRepr
 
 /-!
 # Componentwise operations on `STensor`
@@ -15,6 +16,12 @@ from `get_ofFn`, so they hold for floats too.
 The instances are declared on `STensor R s`, a plain `def`: they are keyed on `STensor` and found at
 a variable shape, and at `ℝ` (where `STensor ℝ s` unfolds to `FinHTuple s → ℝ`) they win over
 Mathlib's `Pi` instances for terms of type `STensor ℝ s`.
+
+`STensor.set x i v` replaces one component. Its index test compares the row-major offsets
+(`flatIndex`, `HasFlatRepr.lean`), so it folds at literal indices: `set` at a literal index and a
+parameter value is one constructor, with the other components read from `x`; it compiles although
+the generated `T….ofFn` marks the component function `inline` (checked in `Tests/STensorSet.lean`).
+Its laws `get_set`, `get_set_self`, `get_set_of_ne` hold for floats.
 
 Constants and broadcasts go through `STensor.const` (the `const` field of `STensorOps`), never
 through `ofFn fun _ => c`: the generated `T….ofFn` marks every application of the component function
@@ -82,6 +89,35 @@ theorem getElem_smul [Mul R] (a : R) (x : STensor R s) (i : FinHTuple s) :
     (a • x)[i] = a * x[i] := get_smul a x i
 
 end Laws
+
+/-! ### Functional update -/
+
+/-- `x` with its component at `i` replaced by `v`. The index test compares the row-major offsets
+`flatIndex j = flatIndex i` on `Fin s.numel`: the offset is non-recursive at ranks 1 and 2, so at
+literal indices the test folds and `set` is one constructor; the derived `DecidableEq` of `HTuple`
+is recursive and never inlined. -/
+@[inline] def set (x : STensor R s) (i : FinHTuple s) (v : R) : STensor R s :=
+  ofFn fun j => if flatIndex j = flatIndex i then v else x.get j
+
+theorem flatIndex_eq_iff (i j : FinHTuple s) : flatIndex j = flatIndex i ↔ j = i :=
+  ⟨fun h => by simpa using congrArg unflatten h, fun h => h ▸ rfl⟩
+
+/-- The component `j` of `x.set i v` is `v` if `j = i` and the component `j` of `x` otherwise.
+`FinHTuple s` has no global `DecidableEq` (`set` does not need one), so the test uses any
+instance. -/
+theorem get_set [DecidableEq (FinHTuple s)] (x : STensor R s) (i j : FinHTuple s) (v : R) :
+    (x.set i v).get j = if j = i then v else x.get j := by
+  by_cases h : j = i
+  · simp [set, h]
+  · simp [set, h, mt (flatIndex_eq_iff i j).1]
+
+@[simp] theorem get_set_self (x : STensor R s) (i : FinHTuple s) (v : R) :
+    (x.set i v).get i = v := by
+  simp [set]
+
+@[simp] theorem get_set_of_ne (x : STensor R s) {i j : FinHTuple s} (h : j ≠ i) (v : R) :
+    (x.set i v).get j = x.get j := by
+  simp [set, mt (flatIndex_eq_iff i j).1 h]
 
 end STensor
 
