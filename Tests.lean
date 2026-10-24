@@ -16,6 +16,7 @@ public import Tests.STensorFamily
 public import Tests.STensorFlatRepr
 public import Tests.STensorIR
 public import Tests.STensorLinAlg
+public import Tests.STensorMatrix
 public import Tests.STensorNotation
 public import Tests.STensorExit
 public import Tests.STensorOps
