@@ -39,7 +39,8 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
    (s : Shape r) : Type := Rs s`**, not reducible. Every user-facing instance is declared on
    `STensor R s`, derived from `STensorOps`: `Zero`, `Add`, `Sub`, `Neg`, `SMul R`, `GetElem` (by
    `FinHTuple s`, and `Fin n` / `Fin m × Fin n` / bounded `Nat` indices at ranks 1 and 2),
-   `HasFlatRepr`/`HasDefaultFlatRepr`, `Inner`/`RNorm` at rank 1.
+   `HasFlatRepr`/`HasDefaultFlatRepr`, `Inner`/`RNorm` at rank 1 (`Inner`/`RNorm` need `dot` and `norm`,
+   so they are in Phase 2).
 2. **`STensorOps` is minimal:** `get`, `ofFn`, `const`, `get_ofFn`, `ofFn_get`, `get_const`, nothing else.
    *Amendment (owner decision, 2026-10-24, phase-1/s5):* the class has a third field `const : R → Rs s`
    with `get_const : get (const c) i = c`. Why: the generated `T….ofFn` applies the component function
@@ -51,7 +52,7 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
    instance has `const c := fun _ => c`, the law by `rfl`.
 3. **All operations are generic `@[inline]` functions or instances, written once from `get`/`ofFn`,
    dimension-independent** (owner rule: generic constructions only; dimension-specific code only as
-   specializations proved equal to the generic one): `0`, `+`, `-`, `neg`, `•`, `set` (functional
+   specializations proved equal to the generic one): `0` (as `const 0`), `+`, `-`, `neg`, `•`, `set` (functional
    update of one component), `dot`, `norm`, `outer`, `matVecMul`, `matMul`, `transpose`, `trace`,
    `ddot`, `det`, `inv` (for every `STensor R h(n, n)`). Reductions go through an unrolled sum over
    `Fin n` (an ordinary scalar-generic function, unrolled up to the longest covered vector, then a
@@ -70,8 +71,9 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
    - A **generator** command, `generate_stensor_family NumLean.STensor.Float64 (scalar := Float)
      (storage := Buffer)` (the owner likes this interface; PR #11's generator is the reference), emits
      the per-shape structures of the covered set, the family `Rep` (non-overlapping complete patterns),
-     the dispatched `get`/`ofFn` with their laws, the straight-line flat writer for `HasFlatRepr`, and
-     the `STensorOps` instance. Nothing else (no fold loops, no sum). Instances for `Float` and
+     the dispatched `get`/`ofFn`/`const` with their laws, and the `STensorOps` instance. Nothing else
+     (no fold loops, no sum). The straight-line flat writer for `HasFlatRepr` is generated once, generic in
+     the scalar (`generate_stensor_flat_writer`; see Phase 1 results). Instances for `Float` and
      `Float32`.
    - **Covered set:** rank 1 with `n ≤ 16`, rank 2 with `m, n ≤ 4` (32 structures; decided
      2026-10-23). Other shapes use a packed fixed-size fallback that exists only so the family is
@@ -86,7 +88,7 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
 
 ## Phase 1: Core type, generator, families [done]
 
-- Items 1, 2, 5, 6, 7 and the componentwise instances of item 1.
+- Items 1, 2, 5, 6, 7 and the componentwise instances of item 1 (`Inner`/`RNorm` moved to Phase 2).
 - **Exit test:** shape-generic code elaborates with only `{Rs} [STensorOps R Rs]` and the scalar
   operations it uses: `x + a • y` and `x[i]` at a variable `s : Shape r`; `HasFlatRepr (STensor R s) …`
   found at a variable `s`. At `Float`, `h(2)`, `h(3)`, `h(2, 2)`, `h(3, 3)`: `get` at a literal index is
@@ -95,7 +97,7 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; no unproved declarations; exit test and
 IR checks pass; elaboration time of the generated families recorded.
 
-## Phase 1 results
+## Phase 1 results [done]
 
 Status: **done** (2026-10-24). Exit test: `Tests/STensorExit.lean`.
 
@@ -129,6 +131,19 @@ Status: **done** (2026-10-24). Exit test: `Tests/STensorExit.lean`.
 - `const` is a third class field (owner, s5); `ofFn fun _ => c` by hand at a covered shape is unsupported.
 - The flat writer is generated once and generic in the scalar; the reader is the instance's own
   (`ofFlatFnWithGetSet`); the flat length is `s.numel` folded by a `@[csimp]` (details under s7 below).
+- Interop (`Convert.lean`), generic in `[STensorOps R Rs]` (floats included): `toTensor`/`ofTensor`
+  element-wise through `Tensor.ofFn`/`STensor.ofFn`; `ofTensors`/`toTensors` are `⟨t.data, _⟩`
+  (same buffer, `data_ofTensors`/`data_toTensors`/round trips by `rfl`). The element law
+  `getElem_ofTensors : (ofTensors t)[i] = ofTensor t[i]` (and `getElem_toTensors`) holds for every scalar
+  under the new Prop mixin `TensorIndexType.RowMajor J nJ r s` (`toFin_eq_rowMajorIndex`; instances for
+  `Unit`, `Fin n`, `FinHTuple shape` and products), via `getComp_eq_get` and the class law
+  `getComp_get_eq_array_get`. Added `TensorIndexType (FinHTuple shape) shape.numel r shape`, so
+  `J = FinHTuple s` works. Existing code only gained additions (the `numel` `@[csimp]`, this instance,
+  `RowMajor`); no existing statement, binder or instance changed.
+- Builder notation (`Notation.lean`): `⊞` at an expected `STensor R s` builds through `ofFn1` (rank 1,
+  `Fin n` binder), `ofFn2` (`h(m, n)`, two `Fin` binders) or `ofFn`, each applying the body under
+  `inline`; `FinHTuple`-annotated binders fall back to `ofFn`. A body independent of the binders
+  (`⊞ _ => c`) becomes `STensor.const c`, by the `const` rule above.
 - Notation postponement: `⊞` at an unknown expected type calls `tryPostpone` (so `acc + ⊞ k => f k`
   sees the type of `acc`), and falls back to the `Tensor` builder if none arrives.
 
@@ -217,7 +232,12 @@ row-major (`flatIndex`, with non-recursive rank-1/rank-2 fast paths, and `unflat
 
 ## Phase 2: Operations written once, laws, ℝ specs
 
-- Items 3 and 4. ℝ specs against Mathlib at the `ℝ` instance: `dot` against `⬝ᵥ`, `matVecMul` against
+- Items 3 and 4, and `Inner`/`RNorm` at rank 1 (from item 1; they need `dot` and `norm`). State the laws
+  with simp's normal form in mind: `getElem_eq_get` is `@[simp]`, so simp rewrites `x[i]` to `x.get i` and
+  the `getElem_*` simp lemmas whose left side indexes an `STensor` (in `Ops.lean`, `Notation.lean`, and
+  `getElem_ofTensor` in `Convert.lean`) are redundant under `simp`; give the `get` form first. The
+  `Tensor`-indexed interop laws (`getElem_toTensor`, `getElem_ofTensors`, `getElem_toTensors`) are not
+  affected and stay. ℝ specs against Mathlib at the `ℝ` instance: `dot` against `⬝ᵥ`, `matVecMul` against
   `Matrix.mulVec`, `matMul` against matrix multiplication, `trace`, `det` against `Matrix.det`, `inv`
   against `A⁻¹` for invertible `A`, stated readably.
 - **Exit test:** `def axpyMv {m n} (a : R) (A : STensor R h(m, n)) (x y : STensor R h(n)) := A.matVecMul (x + a • y)`
