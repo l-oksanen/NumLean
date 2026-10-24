@@ -7,6 +7,7 @@ public import NumLean.Data.STensor.Generate
 public import NumLean.Data.STensor.GetElem
 public import NumLean.Data.STensor.Ops
 public import NumLean.Data.STensor.HasFlatRepr
+public import NumLean.Data.STensor.Notation
 public import NumLean.Data.STensor.Convert
 public import NumLean.Data.STensor.Float32
 public import NumLean.Data.STensor.Float64

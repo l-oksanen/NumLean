@@ -15,6 +15,7 @@ public import Tests.STensorConvert
 public import Tests.STensorFamily
 public import Tests.STensorFlatRepr
 public import Tests.STensorIR
+public import Tests.STensorNotation
 public import Tests.STensorOps
 public import Tests.STensorPacked
 public import Tests.ComplexFunctions
