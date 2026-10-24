@@ -8,6 +8,29 @@ public import NumLean.Data.Tensor.Algebra.VMul
 
 @[expose] public section
 
+/-!
+# Entry-coordinate equivalences of tensors
+
+The bundled, `K`-linear versions of the canonical entry map `Tensor.equivFun` (`ToRn.lean`):
+
+* `linearEquivFun : Tensor X I ≃ₗ[K] (I → X)`, the entries `x[i]` (`linearEquivFun_apply`), with
+  inverse `Tensor.ofFn`; its underlying equivalence is `equivFun` (`linearEquivFun_toEquiv`);
+* `matrixEquiv : Tensor X (I × J) ≃ₗ[K] Matrix I J X`, the entries `A[i, j]` of a matrix tensor
+  (`matrixEquiv_apply`), built from `linearEquivFun` by currying.
+
+* `toEuclidean : Tensor X I → EuclideanSpace X I`, the entries as a point of `ℓ²(I, X)`, which
+  needs no algebra, and `euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I`, the isometric
+  linear equivalence (`‖x‖ = √(∑ᵢ ‖x[i]‖²)`), whose inverse is `euclideanEquiv.symm`.
+  The Euclidean image of a product has no lemma of its own: rewrite with
+  `toEuclidean_eq_toLp_linearEquivFun` and then `matrixEquiv_mulVec` or `matrixEquiv_vecMul`.
+
+All are indexed by the tensor's own index types, so Mathlib's `*ᵥ`, `dotProduct` and `*` act on
+their images. `toRealVec_eq_linearEquivFun` and `toRealMatrix_eq_matrixEquiv` relate the exact real
+image of `ToRn.lean` to them. The `Fin`-indexed entry lemmas of `matVecMul`, `vecMatMul` and
+`matMul` (`getElem_matVecMul_fin`, …) and the flat-layout lemmas of section `IndexLemmas` are the
+index calculations behind the `mulVec`/`vecMul`/`mul` lemmas.
+-/
+
 namespace NumLean.Tensor
 
 open TensorRingOps
@@ -98,56 +121,124 @@ private theorem rowMajorCast2D_right_offset {I J m n} [IndexType I m] [IndexType
     HTuple.rowMajorIndex] using (Or.inl hiidx : _ ∨ n = 0)
 
 
-section FinvecEquiv
+section Euclidean
+
+variable {X : Type u} {I : Type v}
+  {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [IndexType I nI]
+
+/-- The entries of a tensor as a point of the Euclidean space `ℓ²(I, X)`. -/
+def toEuclidean (x : Tensor X I) : EuclideanSpace X I :=
+  WithLp.toLp 2 (equivFun x)
+
+@[simp]
+theorem toEuclidean_apply (x : Tensor X I) (i : I) : x.toEuclidean i = x[i] := rfl
+
+end Euclidean
+
+section LinearEquivFun
 
 variable
     {Ks : Type} {K} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
     [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
-    [AddCommGroup X] [Module K X] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
-    [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks]
+    [AddCommMonoid X] [Module K X] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
+    [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
 
     {I nI} [IndexType I nI]
     {J nJ} [IndexType J nJ]
 
-def finvecEquiv : Tensor X I ≃ₗ[K] (Fin nI → X) where
-  toFun x := (fun i => x[fromFin (I:=I) i])
-  invFun x :=
-    .ofFn (fun i => x (toFin i))
-  left_inv := by intros x; ext i; simp
-  right_inv := by intros x; ext i; simp
-  map_add' := by intro x y; funext i; simp
-  map_smul' := by intro s x; funext i; simp
+/-- The entries of a tensor, `K`-linearly: `Tensor.equivFun` as a linear equivalence. -/
+def linearEquivFun : Tensor X I ≃ₗ[K] (I → X) :=
+  { equivFun with
+    map_add' := by intro x y; funext i; simp
+    map_smul' := by intro s x; funext i; simp }
+
+theorem linearEquivFun_toEquiv :
+    (linearEquivFun : Tensor X I ≃ₗ[K] (I → X)).toEquiv = equivFun := rfl
 
 @[simp]
-theorem finvecEquiv_zero :
-    finvecEquiv (K := K) (I := I) (X := X) (0 : Tensor X I) = 0 := by
-  ext i
-  simp [finvecEquiv]
+theorem linearEquivFun_apply (x : Tensor X I) (i : I) :
+    (linearEquivFun x) i = x[i] := rfl
 
 @[simp]
-theorem finvecEquiv_add (x y : Tensor X I) :
-    finvecEquiv (x + y) = finvecEquiv x + finvecEquiv y := by ext i; simp
+theorem linearEquivFun_symm_apply (f : I → X) :
+    linearEquivFun.symm f = Tensor.ofFn f := rfl
+
+/-- `toEuclidean` is `linearEquivFun` read in `ℓ²(I, X)`. -/
+theorem toEuclidean_eq_toLp_linearEquivFun (x : Tensor X I) :
+    x.toEuclidean = WithLp.toLp 2 (linearEquivFun x) := rfl
+
+/-- The entries of a matrix tensor as a Mathlib `Matrix`, `K`-linearly. -/
+def matrixEquiv : Tensor X (I × J) ≃ₗ[K] Matrix I J X :=
+  linearEquivFun ≪≫ₗ LinearEquiv.curry K X I J ≪≫ₗ Matrix.ofLinearEquiv K
 
 @[simp]
-theorem finvecEquiv_neg (x : Tensor X I) :
-    finvecEquiv (-x) = -finvecEquiv x := by
-  ext i
-  simp [finvecEquiv]
+theorem matrixEquiv_apply (A : Tensor X (I × J)) (i : I) (j : J) :
+    (matrixEquiv A) i j = A[i, j] := rfl
 
 @[simp]
-theorem finvecEquiv_sub (x y : Tensor X I) :
-    finvecEquiv (x - y) = finvecEquiv x - finvecEquiv y := by
-  ext i
-  simp [finvecEquiv]
+theorem matrixEquiv_symm_apply (M : Matrix I J X) :
+    matrixEquiv.symm M = Tensor.ofFn fun ij : I × J => M ij.1 ij.2 := rfl
+
+end LinearEquivFun
+
+section EuclideanEquiv
+
+variable
+    {Ks : Type} {K} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RCLike K]
+    [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
+    [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFlatRepr X Ks]
+    [HasFlatRepr X Ks nX] [HasFlatRepr.LawfulInner X Ks]
+    {I nI} [IndexType I nI]
+
+/-- The norm of the entries in `ℓ²(I, X)` is the tensor norm: `√(∑ᵢ ‖x[i]‖²) = ‖x‖`. -/
+@[simp]
+theorem norm_toEuclidean (x : Tensor X I) : ‖x.toEuclidean‖ = ‖x‖ := by
+  rw [toEuclidean, PiLp.norm_eq_of_L2, norm_eq_sqrt_sum]
+  rfl
+
+variable [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
+
+/-- `Tensor X I` is the Euclidean space `ℓ²(I, X)`: `linearEquivFun` is an isometry for
+`‖x‖ = √(∑ᵢ ‖x[i]‖²)` (`norm_toEuclidean`).
+
+`[RCLike K]` is kept although `X`'s own algebra needs only `LawfulAdd` and `LawfulSMul`:
+`HasFlatRepr.LawfulInner`, the law that links `‖·‖` on `X` to its flat components, is stated over
+Mathlib's `RCLike K`. -/
+noncomputable def euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I :=
+  { linearEquivFun.trans (WithLp.linearEquiv 2 K (I → X)).symm with
+    norm_map' := norm_toEuclidean }
 
 @[simp]
-theorem finvecEquiv_smul (k : K) (x : Tensor X I) :
-    finvecEquiv (k • x) = k • finvecEquiv x := by
-  ext i
-  simp [finvecEquiv]
+theorem euclideanEquiv_apply (x : Tensor X I) :
+    (euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I) x = x.toEuclidean := rfl
 
-end FinvecEquiv
+@[simp]
+theorem euclideanEquiv_symm_apply (v : EuclideanSpace X I) :
+    (euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I).symm v =
+      Tensor.ofFn (WithLp.ofLp v) := rfl
 
+end EuclideanEquiv
+
+
+
+section FlatScalar
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+/-- Entry `i` of a tensor of scalars regrouped from its flat view. -/
+theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+    (T : Tensor R (Fin (n * 1))) (i : I') :
+    (ofFlat (X := R) (I := I') T)[i] = T[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
+/-- Entry `i` of a tensor of scalars is entry `toFin i` of its flat view. -/
+theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
+    (A : Tensor R I') (i : I') :
+    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
+end FlatScalar
 
 section MatrixEquiv
 
@@ -157,23 +248,9 @@ variable
 
     {I nI} [IndexType I nI]
     {J nJ} [IndexType J nJ]
-    {K nK} [IndexType K nK]
+    {L nL} [IndexType L nL]
 
-omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
-/-- Entry `i` of a tensor of scalars regrouped from its flat view. -/
-theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
-    (T : Tensor R (Fin (n * 1))) (i : I') :
-    (ofFlat (X := R) (I := I') T)[i] = T[(toFin i).1]'(by have := (toFin i).2; omega) :=
-  rfl
-
-omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
-/-- Entry `i` of a tensor of scalars is entry `toFin i` of its flat view. -/
-theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
-    (A : Tensor R I') (i : I') :
-    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
-  rfl
-
-theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
+private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] * x[fromFin (I := J) j] := by
@@ -198,7 +275,7 @@ theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     HTuple.leaf_toScalar, toFin, FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
-theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
+private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
     (j : Fin nJ) :
     (x *ᵥ A)[fromFin (I := J) j] =
       ∑ i : Fin nI, x[fromFin (I := I) i] * A[fromFin (I := I) i, fromFin (I := J) j] := by
@@ -225,50 +302,67 @@ theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   rw [mul_comm]
   rfl
 
-theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × K))
-    (i : Fin nI) (k : Fin nK) :
-    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
+private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L))
+    (i : Fin nI) (k : Fin nL) :
+    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k] =
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] *
-        B[fromFin (I := J) j, fromFin (I := K) k] := by
+        B[fromFin (I := J) j, fromFin (I := L) k] := by
   simp only [VMul.vmul, matMul]
   rw [getElem_ofFlat_scalar, TensorRingOps.get_tensorGemm']
   simp only [one_mul, zero_mul, add_zero]
-  have hmem : (IndexType.toFin (I := I × K) (fromFin (I := I) i, fromFin (I := K) k)).1 ∈
-      (rowMajorCast2D nI nK).rangeNat := by
-    simpa [Nat.mul_one] using rowMajorCast2D_mem_toFin (I := I) (J := K) i k
-  rw [dite_eq_left hmem, rowMajorCast2D_rangeNatInv_toFin (I := I) (J := K) i k hmem]
+  have hmem : (IndexType.toFin (I := I × L) (fromFin (I := I) i, fromFin (I := L) k)).1 ∈
+      (rowMajorCast2D nI nL).rangeNat := by
+    simpa [Nat.mul_one] using rowMajorCast2D_mem_toFin (I := I) (J := L) i k
+  rw [dite_eq_left hmem, rowMajorCast2D_rangeNatInv_toFin (I := I) (J := L) i k hmem]
   apply Finset.sum_congr rfl
   intro j _
   rw [getElem_eq_getElem_flat_scalar A, getElem_eq_getElem_flat_scalar B]
   simp only [HTuple.getElem_leaf]
   congr 2
   · exact (rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)
-  · exact (rowMajorCast2D_right_offset (I := J) (J := K) j k).trans (Nat.mul_one _)
+  · exact (rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)
+
+/-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
+theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
+    (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
+  have h := getElem_matVecMul_fin A x (IndexType.toFin i)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact Equiv.sum_comp (IndexType.equivFin (I := J)).symm fun j => A[i, j] * x[j]
+
+/-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. -/
+theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
+    (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
+  have h := getElem_vecMatMul_fin x A (IndexType.toFin j)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact Equiv.sum_comp (IndexType.equivFin (I := I)).symm fun i => x[i] * A[i, j]
+
+/-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. -/
+theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
+    (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
+  have h := getElem_matMul_fin A B (IndexType.toFin i) (IndexType.toFin l)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact Equiv.sum_comp (IndexType.equivFin (I := J)).symm fun j => A[i, j] * B[j, l]
 
 @[simp]
-theorem finvecEquiv_vecMatMul (A : Tensor R (I × J)) (x : Tensor R J) :
-  finvecEquiv (A *ᵥ x) = (matrixEquiv A).mulVec (finvecEquiv x) := by
-  ext i
-  change (A *ᵥ x)[fromFin (I:=I) i] = (matrixEquiv A).mulVec (finvecEquiv x) i
-  rw [getElem_matVecMul_fin]
-  simp [finvecEquiv, matrixEquiv, Matrix.mulVec, dotProduct]
+theorem matrixEquiv_mulVec (A : Tensor R (I × J)) (x : Tensor R J) :
+    linearEquivFun (A *ᵥ x) = (matrixEquiv A).mulVec (linearEquivFun x) := by
+  funext i
+  simp [getElem_matVecMul, Matrix.mulVec, dotProduct]
 
 @[simp]
-theorem finvecEquiv_matVecMul (A : Tensor R (I × J)) (x : Tensor R I) :
-  finvecEquiv (x *ᵥ A) = (matrixEquiv A).vecMul (finvecEquiv x) := by
-  ext j
-  change (x *ᵥ A)[fromFin (I:=J) j] = (matrixEquiv A).vecMul (finvecEquiv x) j
-  rw [getElem_vecMatMul_fin]
-  simp [finvecEquiv, matrixEquiv, Matrix.vecMul, dotProduct]
+theorem matrixEquiv_vecMul (A : Tensor R (I × J)) (x : Tensor R I) :
+    linearEquivFun (x *ᵥ A) = Matrix.vecMul (linearEquivFun x) (matrixEquiv A) := by
+  funext j
+  simp [getElem_vecMatMul, Matrix.vecMul, dotProduct]
 
 @[simp]
-theorem finvecEquiv_matMul (A : Tensor R (I × J)) (B : Tensor R (J × K)) :
-  matrixEquiv (A *ᵥ B) = (matrixEquiv A) * (matrixEquiv B) := by
-  ext i k
-  change (A *ᵥ B)[fromFin (I:=I) i, fromFin (I:=K) k] =
-    ((matrixEquiv A) * (matrixEquiv B)) i k
-  rw [getElem_matMul_fin]
-  simp [matrixEquiv, Matrix.mul_apply]
+theorem matrixEquiv_mul (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
+    matrixEquiv (A *ᵥ B) = matrixEquiv A * matrixEquiv B := by
+  ext i l
+  simp [getElem_matMul, Matrix.mul_apply]
 
 end MatrixEquiv
 
@@ -282,7 +376,7 @@ The exact index lemmas that read the flat entries of the `tensorGemv`/`tensorGem
 `matVecMul` and `matMul` as tensor entries. -/
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-  {I J K : Type} {nI nJ nK : Nat} [IndexType I nI] [IndexType J nJ] [IndexType K nK]
+  {I J L : Type} {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL]
 
 /-- The flat entry of a vector at a layout into `h(nI * 1)` whose value at `j` is `k` is the
 entry `fromFin k`. -/
@@ -345,15 +439,15 @@ theorem getElem_matVecMul_eq_tensorGemv (A : Tensor R (I × J)) (x : Tensor R J)
 
 /-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry `⟨h(i), _⟩.prod ⟨h(k), _⟩` of the
 `tensorGemm` call of `matMul`, at its output layout. -/
-theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK) :
-    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k] =
-      (tensorGemm (Ks := Rs) (K := R) (1 : R) 0 (is := h(nI)) (js := h(nK)) (ks := h(nJ))
+theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : Fin nI) (k : Fin nL) :
+    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k] =
+      (tensorGemm (Ks := Rs) (K := R) (1 : R) 0 (is := h(nI)) (js := h(nL)) (ks := h(nJ))
         A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        B.flat ((Layout.rowMajor h(nJ, nK)).cast h(nJ, nK) h(nJ * nK * 1))
-        (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R))
-        ((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
-        (by grind))[(((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
-          ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nK))).val :
+        B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1))
+        (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R))
+        ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
+        (by grind))[(((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
+          ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nL))).val :
             Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
   simp only [VMul.vmul, matMul]
   rw [getElem_ofFlat_scalar]
@@ -371,18 +465,16 @@ section RealImage
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
   {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
 
-/-- `toRealVec` is the exact transfer `finvecEquiv` of the entrywise `toReal` tensor. -/
-theorem toRealVec_eq_finvecEquiv (x : Tensor R I) :
-    toRealVec x = finvecEquiv (K := ℝ) (Ks := Array ℝ)
-      (Tensor.ofFn (fun i => toReal x[i]) : Tensor ℝ I) := by
+/-- `toRealVec` is the exact transfer `linearEquivFun` of the entrywise `toReal` tensor. -/
+theorem toRealVec_eq_linearEquivFun (x : Tensor R I) :
+    toRealVec x = linearEquivFun (Tensor.ofFn (fun i => toReal x[i]) : Tensor ℝ I) := by
   ext i
-  simp [finvecEquiv, toRealVec]
+  simp
 
 /-- `toRealMatrix` is the exact transfer `matrixEquiv` of the entrywise `toReal` tensor. -/
 theorem toRealMatrix_eq_matrixEquiv (A : Tensor R (I × J)) :
-    toRealMatrix A = matrixEquiv (K := ℝ) (Ks := Array ℝ)
-      (Tensor.ofFn (fun ij => toReal (A[ij])) : Tensor ℝ (I × J)) := by
+    toRealMatrix A = matrixEquiv (Tensor.ofFn (fun ij => toReal A[ij]) : Tensor ℝ (I × J)) := by
   ext i j
-  simp [matrixEquiv, toRealMatrix]
+  simp [toRealMatrix]
 
 end RealImage

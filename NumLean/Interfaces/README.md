@@ -100,11 +100,8 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     data = nI * nX`; `K^[n]` is `Tensor K (Fin n)`. Sizes are in types only here. `Tensor.uget` and
     `Tensor.uset` are flat `USize` access to the storage. `Tensor.atLayout xs m i` is the entry
     `xs[m i]` of a flat tensor through a layout, with the bound proof built in (`atLayout_def`),
-    which the kernel laws use. The flat scalars of a tensor have exact real images,
-    `toRn x : EuclideanSpace ℝ (Fin (nI * nX))` and `toCn x` over `ℂ`, and
-    `toRealVec`/`toRealMatrix`/`toComplexVec`/`toComplexMatrix` for vectors and matrices
-    (`NumLean/Data/Tensor/Algebra/ToRn.lean`; `toRealVec_eq_finvecEquiv` and
-    `toRealMatrix_eq_matrixEquiv` in `Algebra/Equiv.lean`).
+    which the kernel laws use. The coordinate maps of a tensor (entries, flat scalars, their exact
+    real images) are in [Coordinates](#coordinates).
   - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`,
     `ComplexModelOps`) is stated on `Tensor`. Every `ArrayType` gets generic low-priority instances
     (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
@@ -237,6 +234,56 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
+
+## Coordinates
+
+A tensor `x : Tensor X I` has two coordinate systems, both plain `Equiv`s that need no algebra
+(`NumLean/Data/Tensor/Algebra/ToRn.lean`):
+
+* **Entry coordinates** `Tensor.equivFun : Tensor X I ≃ (I → X)`, the entries `x[i]`, indexed by the
+  tensor's own `I`. `IndexType I n` extends `Fintype I`, so Mathlib's `Matrix I J X`, `dotProduct`
+  and `EuclideanSpace K I` apply directly. `Fin`-indexing is derived through `IndexType.equivFin`
+  and has no lemma family of its own.
+* **Storage coordinates** `Tensor.flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K)`, the flat scalars of
+  the storage.
+
+Everything else is derived from these two. After Phase 2 the instance arguments are (the arguments
+common to every tensor, `HasDefaultFlatRepr`, `ArrayType`, `HasFlatRepr`, `IndexType`, are left out;
+the before/after listing is in `ai/notes/tensor_equivalences_plan.md`):
+
+| Map | Definition | Instance arguments | File |
+|---|---|---|---|
+| `linearEquivFun`, `matrixEquiv` | `equivFun` as a `K`-linear equivalence; `matrixEquiv` curries it to `Matrix I J X` | `CommRing K`, `Star K`, `TensorRingOps Ks K`, `LawfulTensorRingOps Ks K`; `AddCommMonoid X`, `Module K X`, `LawfulAdd`, `LawfulSMul` | `Algebra/Equiv.lean` |
+| `toEuclidean`, `euclideanEquiv` | `toLp 2 ∘ equivFun`; the isometric linear equivalence `Tensor X I ≃ₗᵢ[K] EuclideanSpace X I`, with `norm_toEuclidean : ‖x.toEuclidean‖ = ‖x‖` | none for `toEuclidean`; `RCLike K`, `NormedAddCommGroup X`, `InnerProductSpace K X`, `LawfulInner` and the tensor ops for `euclideanEquiv` | `Algebra/Equiv.lean` |
+| `toRn`, `fromRn` | `toLp 2 ∘ (toReal ∘ ·) ∘ flatEquiv : EuclideanSpace ℝ (Fin (nI * nX))`, and its explicit inverse formula | `ToReal K` (the inverse laws `toRn_fromRn`, `fromRn_toRn`: `ROps K`, `LawfulROps K`) | `Algebra/ToRn.lean` |
+| `toRnIsometryEquiv` | `toRn` as an `≃ᵢ`, with inverse `fromRn` | `ROps K`, `ToReal K`, `LawfulROps K`, `TensorRingOps Ks K`, `LawfulTensorRingOps Ks K` | `Algebra/Lawful.lean` |
+| `toCn` | `toRn` through `RCOps.toComplex`, in `EuclideanSpace ℂ (Fin (nI * nX))` | `RCOps R K`, `ToReal R` | `Algebra/ToRn.lean` |
+| `toRealVec`, `toRealMatrix` | the entries `toReal x[i]`, `toReal A[i, j]` as `I → ℝ` and `Matrix I J ℝ` | `ToReal R` | `Algebra/ToRn.lean` |
+| `toComplexVec`, `toComplexMatrix` | the same through `RCOps.toComplex`, over `ℂ` | `FieldOps R'`, `RCOps R' R`, `ToReal R'` | `Algebra/ToRn.lean` |
+
+The maps are related by bridges, each a short proof: `toRealVec_eq_toRn` and `toCn_apply_eq_toRn`
+(the entry and storage images agree), `toRealVec_eq_linearEquivFun` and
+`toRealMatrix_eq_matrixEquiv` (the real image is the Mathlib-side image of the entrywise `toReal`
+tensor), and `toEuclidean_eq_toLp_linearEquivFun` (`toEuclidean` is `linearEquivFun` read in `ℓ²`).
+
+Which map to use for what:
+
+* **Exact reference of a bound**: `‖x.toRn‖` (`‖x.toCn‖` over `ℂ`), as in `rnorm_error_le`. It sums
+  over the flat scalars and needs only `ToReal`, so it states the value at floats.
+* **BLAS references**: `toRealVec`/`toRealMatrix` (and the complex ones) with Mathlib's `*ᵥ`, `⬝ᵥ`
+  and `*`, as in `matVecMul_error_le`. They are `I`-indexed, so the references are Mathlib's own
+  `A.mulVec x`.
+* **Mathlib linear algebra on the exact model**: `matrixEquiv`/`linearEquivFun` with
+  `matrixEquiv_mulVec`, `matrixEquiv_vecMul` and `matrixEquiv_mul`, which turn `*ᵥ` of tensors into
+  `Matrix.mulVec`, `Matrix.vecMul` and `*`. The Euclidean image of a product is
+  `toEuclidean_eq_toLp_linearEquivFun` followed by `matrixEquiv_mulVec`/`_vecMul`.
+* **`ℓ²` geometry**: `euclideanEquiv`, which is a linear isometry; the norm of a tensor is
+  `√(∑ᵢ ‖x[i]‖²)` (`norm_toEuclidean`).
+* **Metric transport** (e.g. `CompleteSpace`): `toRnIsometryEquiv`. It is an `≃ᵢ`, not a linear
+  isometry, because `Tensor X I` is a `K`-module and not an `ℝ`-module.
+
+The postulate guards of the bridges, the `matrixEquiv` product lemmas, `norm_toEuclidean` and the
+inverse of `toRnIsometryEquiv` are in `Tests/TensorEquivAxioms.lean`.
 
 ## Finite-precision guarantees
 

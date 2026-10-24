@@ -59,17 +59,31 @@ example {R : Type} [FieldOps R] [RCOps R K] [ToReal R] (x : Tensor X I) :
   simp
 
 example [ToReal K] (x : Tensor X I) (k : Fin (nI * nX)) :
-    toRn x k = toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) := toRn_apply' x k
+    toRn x k = toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) := by
+  rw [toRn_apply, flatEquiv_apply']
 
 /-- At a float tensor, with the sizes spelled as numerals. -/
-example (x : Float^[3]) (k : Fin (3 * 1)) : toRn x k = toReal (x.flat[k]) := toRn_apply' x k
+example (x : Float^[3]) (k : Fin (3 * 1)) : toRn x k = toReal (x.flat[k]) := by
+  rw [toRn_apply, flatEquiv_apply']
 
 example (x : Float^[3]) (i : Fin 3) :
     toRealVec x i = toRn x (Fin.cast (Nat.mul_one 3).symm i) := toRealVec_eq_toRn x i
 
 example (z : Complex64^[2, 2]) (i j : Fin 2) :
-    toComplexMatrix z i j = RCOps.toComplex (z[fromFin (I := Fin 2) i, fromFin (I := Fin 2) j]) :=
-  toComplexMatrix_apply z i j
+    z.toComplexMatrix i j = RCOps.toComplex (z[i, j]) := toComplexMatrix_apply z i j
+
+example (x : Float^[3]) (i : Fin 3) : Tensor.equivFun x i = x[i] := rfl
+
+example (f : Fin 3 → Float) : Tensor.equivFun.symm f = (Tensor.ofFn f : Float^[3]) := rfl
+
+example : toRn (0 : Float^[3]) = 0 := toRn_zero
+
+example (x : Float^[3]) (k : Fin (3 * 1)) : Tensor.flatEquiv x k = x.flat[k] := flatEquiv_apply' x k
+
+example (w : EuclideanSpace ℝ (Fin (3 * 1))) : (Tensor.fromRn w : Float^[3]) =
+    Tensor.flatEquiv.symm fun k => ToReal.ofReal (w k) := rfl
+
+example (x : Float^[3]) (k : Fin (3 * 1)) : toCn x k = (toRn x k : ℂ) := toCn_apply_eq_toRn x k
 
 end ToRn
 

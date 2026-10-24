@@ -12,7 +12,7 @@ public import NumLean.Data.Tensor.Notation
 # Tests of the real images of float tensors
 
 `toRealMatrix` at `Float^[2, 3]`, the public `LawfulRoundingROps.toReal_one`, the bridge lemmas to the exact
-transfer `finvecEquiv`/`matrixEquiv`, `Rounding.gemvUnderflow` at `Float`, and the dot, `A *ᵥ x`
+transfer `linearEquivFun`/`matrixEquiv`, `Rounding.gemvUnderflow` at `Float`, and the dot, `A *ᵥ x`
 and `A *ᵥ B` bounds at `Float` with the constants filled in (one test per kernel); the norm and
 backward forms are instantiated at `Float` with their named constants.
 -/
@@ -22,10 +22,10 @@ namespace NumLean.Tests.MatrixRounding
 open NumLean Tensor IndexType
 
 example (A : Float^[2, 3]) (i : Fin 2) (j : Fin 3) :
-    toRealMatrix A i j = toReal (A[fromFin (I := Fin 2) i, fromFin (I := Fin 3) j]) :=
+    toRealMatrix A i j = toReal (A[i, j]) :=
   toRealMatrix_apply A i j
 
-example (x : Float^[3]) (i : Fin 3) : toRealVec x i = toReal (x[fromFin (I := Fin 3) i]) := by
+example (x : Float^[3]) (i : Fin 3) : toRealVec x i = toReal (x[i]) := by
   simp
 
 example : toReal (1 : Float) = 1 := LawfulRoundingROps.toReal_one
@@ -36,18 +36,17 @@ example : ROps.IsFinite (1 : Float) := IEEEBinary.isFinite_one
 
 /-- The bridge lemma used at a real tensor: `toReal` is the identity, so the real image of a real
 matrix is its `matrixEquiv` image. -/
-example (A : ℝ^[2, 3]) :
-    toRealMatrix A = matrixEquiv (K := ℝ) (Ks := Array ℝ) A := by
+example (A : ℝ^[2, 3]) : toRealMatrix A = matrixEquiv A := by
   rw [toRealMatrix_eq_matrixEquiv]
-  congr 1
+  congr 2
   apply Tensor.ext
   intro ij
   simp [Tensor.getElem_ofFn]
   rfl
 
-example (x : ℝ^[3]) : toRealVec x = finvecEquiv (K := ℝ) (Ks := Array ℝ) x := by
-  rw [toRealVec_eq_finvecEquiv]
-  congr 1
+example (x : ℝ^[3]) : toRealVec x = linearEquivFun x := by
+  rw [toRealVec_eq_linearEquivFun]
+  congr 2
   apply Tensor.ext
   intro i
   simp [Tensor.getElem_ofFn]
@@ -65,7 +64,7 @@ open scoped Matrix.EntrywiseOrder in
 is finite and `(n + 2) 2⁻⁵³ < 1`, it is within
 `γ_{n+2} (|A| |x|)ᵢ + ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η` of `(A x)ᵢ`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
 theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : Fin m)
-    (hfin : ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
+    (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     |toRealVec (A *ᵥ x) i - (toRealMatrix A *ᵥ toRealVec x) i| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) * (|toRealMatrix A| *ᵥ |toRealVec x|) i +
@@ -83,7 +82,7 @@ of the computed product is finite and `(n + 2) 2⁻⁵³ < 1`, it is within
 `γ_{n+2} (|A| |B|)ᵢₖ + ((1+u)² (1+γ_{n-1}) n + 2 (1+u)) η` of `(A B)ᵢₖ`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
 theorem Float.matMul_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p]) (i : Fin m)
     (k : Fin p)
-    (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]))
+    (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : ((n + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1) :
     |toRealMatrix (A *ᵥ B) i k - (toRealMatrix A * toRealMatrix B) i k| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (n + 2) * (|toRealMatrix A| * |toRealMatrix B|) i k +
@@ -110,21 +109,31 @@ theorem Float.dot_err {n : Nat} (x y : Float^[n]) (hfin : ROps.IsFinite (x.dot y
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 example {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
-    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :=
   matVecMul_sup_error_le A x hfin hn
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 example {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
-    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :=
+  matVecMul_euclidean_error_le A x hfin hn
+
+open Matrix WithLp in
+open scoped Matrix.EntrywiseOrder in
+example {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[i]))
+    (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :
+    ‖toLp 2 ((A *ᵥ x).toRealVec - A.toRealMatrix *ᵥ x.toRealVec)‖ ≤
+      Rounding.gamma (unitRoundoff Float) (n + 2) * ‖toLp 2 (|A.toRealMatrix| *ᵥ |x.toRealVec|)‖ +
+        Real.sqrt m * Rounding.gemvUnderflow (unitRoundoff Float) (underflowBound Float) n 1 :=
   matVecMul_euclidean_error_le A x hfin hn
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 example {m n : Nat} (A : Float^[m, n]) (x : Float^[n])
-    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[fromFin (I := Fin m) i]))
+    (hfin : ∀ i : Fin m, ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :=
   matVecMul_backward A x hfin hn
 
@@ -140,7 +149,7 @@ open scoped Matrix.EntrywiseOrder
 open Matrix in
 example {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
     (hfin : ∀ (i : Fin m) (k : Fin p),
-      ROps.IsFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]))
+      ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :=
   matMul_sup_error_le A B hfin hn
 
@@ -154,7 +163,7 @@ open scoped Matrix.EntrywiseOrder
 open Matrix in
 example {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p])
     (hfin : ∀ (i : Fin m) (k : Fin p),
-      ROps.IsFinite ((A *ᵥ B)[fromFin (I := Fin m) i, fromFin (I := Fin p) k]))
+      ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff Float) (n + 2)) :=
   matMul_frobenius_error_le A B hfin hn
 

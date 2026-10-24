@@ -29,6 +29,7 @@ public import Tests.CodyWaite
 public import Tests.DoubleDouble
 public import Tests.ExactFloor
 public import Tests.ExactnessAxioms
+public import Tests.TensorEquivAxioms
 public import Tests.Fma
 public import Tests.IEEEErrorFree
 public import Tests.IEEEExact
