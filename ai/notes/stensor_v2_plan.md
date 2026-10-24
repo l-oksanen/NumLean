@@ -40,7 +40,7 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
    `STensor R s`, derived from `STensorOps`: `Zero`, `Add`, `Sub`, `Neg`, `SMul R`, `GetElem` (by
    `FinHTuple s`, and `Fin n` / `Fin m × Fin n` / bounded `Nat` indices at ranks 1 and 2),
    `HasFlatRepr`/`HasDefaultFlatRepr`, `Inner`/`RNorm` at rank 1 (`Inner`/`RNorm` need `dot` and `norm`,
-   so they are in Phase 2).
+   so they are in Phase 2, done there: `Inner R (STensor R h(n))` and `RNorm (STensor R h(n)) R`).
 2. **`STensorOps` is minimal:** `get`, `ofFn`, `const`, `get_ofFn`, `ofFn_get`, `get_const`, nothing else.
    *Amendment (owner decision, 2026-10-24, phase-1/s5):* the class has a third field `const : R → Rs s`
    with `get_const : get (const c) i = c`. Why: the generated `T….ofFn` applies the component function
@@ -230,9 +230,9 @@ row-major (`flatIndex`, with non-recursive rank-1/rank-2 fast paths, and `unflat
   tensor's own length `s.numel` is the literal by `rfl` at a literal shape
   (`HasFlatRepr (STensor Float h(3, 3)) (Buffer Float) 9` by `inferInstance`).
 
-## Phase 2: Operations written once, laws, ℝ specs
+## Phase 2: Operations written once, laws, ℝ specs [done]
 
-- Items 3 and 4, and `Inner`/`RNorm` at rank 1 (from item 1; they need `dot` and `norm`). State the laws
+- Items 3 and 4 (all done, see `## Phase 2 results`), and `Inner`/`RNorm` at rank 1 (from item 1; they need `dot` and `norm`). State the laws
   with simp's normal form in mind: `getElem_eq_get` is `@[simp]`, so simp rewrites `x[i]` to `x.get i` and
   the `getElem_*` simp lemmas whose left side indexes an `STensor` (in `Ops.lean`, `Notation.lean`, and
   `getElem_ofTensor` in `Convert.lean`) are redundant under `simp`; give the `get` form first. The
@@ -248,15 +248,15 @@ row-major (`flatIndex`, with non-recursive rank-1/rank-2 fast paths, and `unflat
 **Exit criterion:** `lake build NumLeanAll Tests` passes; no unproved declarations; guards on the foundations used by the
 main theorems; IR checks and operation counts recorded.
 
-## Phase 2 decisions
+## Phase 2 decisions [done]
 
 - The `getElem_*` lemmas whose left side indexes an `STensor` (`getElem_zero/add/sub/neg/smul`, `getElem_ofFn`, `_fin`, `_nat`, `_fin₂`, `_nat₂`, `getElem_ofFn1/2`, `getElem_ofTensor`) lost `@[simp]`: simp rewrites `x[i]` to `x.get i` by `getElem_eq_get`, so the `get_*` lemmas are the simp normal form and the `getElem_*` ones stay as plain theorems for `rw`.
 - `det` (s6) uses the dispatch variant, not `@[inline_if_reduce]`: LCNF inlines a recursive declaration only if it is `@[inline_if_reduce]` and the argument it cases on is a let-bound constructor application, and a `Nat` literal is not one, so `detFn 2 a` stays a call (probed). `det A = detUnrolled n fun i j => A[i, j]`; `detUnrolled` matches `0 | 1 | 2 | 3 | 4 | n + 5`, its branches for `n ≤ 4` are iterates of the one `@[inline]` Laplace step `detStep` (written with `fun b => detStep … b`), and `n + 5` calls the plain recursion `detFn` (`detFn_eq_det`, `det_eq_det` under `CommRing`; `detStep_detFn`, `detUnrolled_two/_three/_four`, `detUnrolled_eq_detFn` tie the branches to it). For the code to fold: the reads and the inner call in `detStep` are under `inline` (otherwise the component function and the minors stay lambda-lifted closures), the indices are `⟨0, _⟩`, `⟨i + 1, _⟩` and `succAboveNat` (`Nat` comparison; the compiler has no `Nat.mod` folder, so `(0 : Fin n)` does not fold, and `Fin.succAbove` is not inlined), `detFn` has no `inline` markers (they stay in its saved code and fail when it is specialized in another module), and the last pattern is `n + 5`, not `n` (a `Nat.decEq` chain is folded only after specialization, which left an unused `detFn` specialization in every module using `det`). Measured at `Float` (`Tests/STensorDet.lean`), straight-line with no `ctor_`: `h(2, 2)` 2 `Float.mul`, 1 `Float.sub` (PR #11's `det2`: the same); `h(3, 3)` 9 `Float.mul`, 4 `Float.sub` + 1 `Float.add` (PR #11's `det3`: the same, 9 and 5); `h(1, 1)` and `h(4, 4)` also straight-line (`h(4, 4)`: 28 `Float.mul`, 17 `Float.add`/`Float.sub`, the 2×2 minors shared by the compiler's CSE). `h(5, 5)` and larger run the recursion.
 - `inv` (s7) is one generic `@[inline]` definition in `Det.lean`, a match on `0 | 1 | n + 2`: `0` at `n = 0`, `const (1 / det A)` at `n = 1` (`1 / A₀₀`, no `* 1`), and at `n + 2` `let r := 1 / det A; let nr := -r; ⊞ i j => detUnrolled (n + 1) (minor of A without row j and column i) * if (i + j) &&& 1 = 0 then r else nr`. Sign choice: `r` and `-r` are computed once (one `Float.neg` in all) and the parity at the literal index picks one; the parity test is `&&& 1` because the compiler folds `Nat.land` but has no `Nat.mod` folder. The minors are read from `A` directly (`fun k l => A[succAboveNat j k, succAboveNat i l]`): a minor of the component function `fun i j => A[i, j]` with `inline` markers fails to compile generically (“`inline` applied to parameters”). Laws under `[Field R]`: `toMatrix_inv : A.inv.toMatrix = A.toMatrix⁻¹` with no hypothesis (`Matrix.inv_def`, `Ring.inverse_eq_inv'`, `Matrix.adjugate_fin_succ_eq_det_submatrix`), and `toMatrix_matMul_inv`, `toMatrix_inv_matMul` for `A.det ≠ 0`. Measured at `Float` (`Tests/STensorDet.lean`), straight-line, one `ctor_`, one `Float.div`; totals are `mul + add + sub + neg + div`: `h(2, 2)` 6 `mul`, 1 `sub`, 1 `neg`, 1 `div` = 9 (PR #11's `inv2`: 10, with 2 `neg`); `h(3, 3)` 30 `mul`, 11 `add`/`sub`, 1 `neg`, 1 `div` = 43 (PR #11's `inv3`: 43). At `h(3, 3)` the compiler's CSE shares the three first-row minors of `det A` with the first column of the adjugate (entries `(0, 0)`, `(1, 0)`, `(2, 0)`: 6 `mul` and 3 `sub` saved); it shares the same in PR #11's `inv3` (`c00`, `c20` whole, and the two products of `c10`), so both are 43. `h(1, 1)` is one `Float.div` with no constructor (the 1×1 type is unboxed); `h(4, 4)` is straight-line too (104 `mul`, 53 `add`/`sub`, 1 `neg`, 1 `div`, one `ctor_`); `h(5, 5)` uses the `detFn` recursion for `det A`.
 
-## Phase 2 results
+## Phase 2 results [done]
 
-Status: **exit test passes** (2026-10-24). Exit test: `Tests/STensorLinAlgExit.lean`; guards on the
+Status: **done**, exit test passes (2026-10-24). Exit test: `Tests/STensorLinAlgExit.lean`; guards on the
 dependencies of the laws: `Tests/STensorAxioms.lean`.
 
 ### Modules
@@ -368,7 +368,24 @@ that load, 6 s of it imports). Statements, generator and generated definitions a
   literal index (one `Float.neg` in all).
 - **Laws and specs (s5, s8).** The elementwise image laws need only the scalar operation (floats
   included); the exact contraction laws are under `CommRing`/`Field`, through `unrolledSum_eq_sum`. The
-  ℝ specs are the generic laws at `R = ℝ`, plus `inner_real`/`norm_real` through `EuclideanSpace`.
+  ℝ specs are the generic laws at `R = ℝ`, plus `inner_real`/`norm_real` through `EuclideanSpace`
+  (`toEuclidean x := WithLp.toLp 2 x.toVec`); `isUnit_toMatrix_real` gives `IsUnit` from `A.det ≠ 0`.
+- **Conventions for later code and tests.**
+  - In generic definitions annotate the sum binders (`fun (j : Fin n) => …`, and likewise in test
+    wrappers, `fun (i : Fin 2) => x[i] * y[i]`): otherwise `n` is undetermined and `x[i]` does not
+    elaborate.
+  - Write `STensor.dot` in `simp` lists and wherever `NumLean.Tensor` is open: unqualified `dot` is
+    ambiguous with `Tensor.dot` when the arguments are not typed. `norm` inside the namespace does not
+    clash with Mathlib's.
+  - IR checks use `@[noinline]` wrappers with borrowed tensors (`@&`). With an owned tensor the compiler
+    reuses it when unshared and adds an `isShared` `case`, so such wrappers are checked only for one
+    `ctor_` and the absence of closures, `Nat.`, `HTuple`.
+  - A test that needs an `STensorOps` family for another scalar (ℚ) declares it as a module-local
+    instance (`local instance : STensorOps ℚ (fun s => FinHTuple s → ℚ)`), so importers of `Tests` get no
+    new global instance.
+  - Use `const`, not `ofFn fun _ => c`, for fills; a constant summand in `unrolledSum` at `n ≥ 2` is
+    unsupported, as with `ofFn` (documented in `Sum.lean`).
+  - Do not raise the heartbeat limit: if a generic definition needs it, restructure it (as `ddot`).
 
 ## Phase 3: Benchmarks and documentation
 
