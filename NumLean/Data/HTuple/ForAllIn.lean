@@ -1,12 +1,25 @@
 module
 
 public import NumLean.Data.HTuple.RangeIterator
-public import NumLean.Meta.ForAll.Basic
+public import NumLean.Interfaces.Fold.ForAllIn
+
+/-!
+# `ForAllInProfile`: no-break HTuple range traversal
+
+`ForAllInProfile p α β` traverses a range `Std.Rco (HTuple α p)` of tuples of profile `p`, nested over
+the profile (`.prod` loops the first component outside, the second inside). The leaf case delegates to
+the scalar `ForAllIn'` backend (`Interfaces/Fold/ForAllIn.lean`), so native scalar ranges such as `Nat`
+and `UInt64` use the same no-break loops as scalar `for_all_fast`. The `ForAllIn'` instance on
+`Std.Rco (HTuple α p)` at the end of the file is what `for_all_fast` over an HTuple range finds.
+`LawfulForAllInProfile` and the `LawfulForAllIn'` instance give the fold semantics.
+
+For hot code, `HTuple.Range.FoldProfile.foldRange` (`Data/HTuple/RangeIterator.lean`) is the fast loop over an
+HTuple range; `Fold` and this traversal are the canonical forms for proofs and generic code.
+-/
 
 @[expose] public section
 
 namespace NumLean
-namespace Meta.ForAll
 
 /-- No-break HTuple range traversal specialized by tuple profile.
 
@@ -162,5 +175,4 @@ class LawfulForAllInProfile (p : HTuple.Profile) (α : Type u) (β : Type v)
   forAllIn'_eq_foldl xs init f :=
     LawfulForAllInProfile.forAllInProfile_eq_foldl xs init f
 
-end Meta.ForAll
 end NumLean

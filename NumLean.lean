@@ -26,6 +26,7 @@ public import NumLean.Data.HTuple
 public import NumLean.Data.HTuple.Algebra
 public import NumLean.Data.HTuple.Basic
 public import NumLean.Data.HTuple.Fold
+public import NumLean.Data.HTuple.ForAllIn
 public import NumLean.Data.HTuple.GetElemTactic
 public import NumLean.Data.HTuple.GetElemTacticInit
 public import NumLean.Data.HTuple.HTupleMap
@@ -199,6 +200,7 @@ public import NumLean.Interfaces.Fold.Basic
 public import NumLean.Interfaces.Fold.Commute
 public import NumLean.Interfaces.Fold.Embedding
 public import NumLean.Interfaces.Fold.Filter
+public import NumLean.Interfaces.Fold.ForAllIn
 public import NumLean.Interfaces.Fold.Fin
 public import NumLean.Interfaces.Fold.Lemmas
 public import NumLean.Interfaces.Fold.RangeIso
@@ -260,10 +262,7 @@ public import NumLean.Meta
 public import NumLean.Meta.Deriving.Algebra
 public import NumLean.Meta.ExposedProxyType
 public import NumLean.Meta.ForAll
-public import NumLean.Meta.ForAll.Basic
-public import NumLean.Meta.ForAll.HTuple
 public import NumLean.Meta.ForAll.Notation
-public import NumLean.Meta.ForAll.RcoNative
 public import NumLean.Meta.GetElemSetElemLinter
 public import NumLean.Meta.HierarchyGraph
 public import NumLean.Meta.HierarchyGraph.Types

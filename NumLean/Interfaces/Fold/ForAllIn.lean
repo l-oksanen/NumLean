@@ -1,27 +1,52 @@
 module
 
 public import NumLean.Interfaces.Fold.RcoNative
-public import NumLean.Meta.ForAll.Basic
 
 /-!
-# Native-step loops behind `for_all_fast` over `Std.Rco`
+# `ForAllIn'`: no-break iteration with the state type as a class parameter
 
-The `ForAllIn'` instance over `Std.Rco α` runs `foldRcoNativeLoop` of `Interfaces/Fold/RcoNative.lean`
-(with its `RcoNativeStep α` instance and `rcoNativeEntries`), and `forAllInRcoNativeMProd{2..6}Loop`
-are the same loop with the mutable variables of `for_all_fast` as separate arguments instead of one
-`MProd` (so that they are unboxed). The upper bound is a parameter (`upper`, with
-`hupper : xs.upper = upper`) and the loops test against it, so `xs` occurs only in types and in the
-termination measure and is erased: at run time a range costs no allocation and the loop reads no
-bound from an object on each iteration. The `ForAllIn'` instances pass `xs.upper rfl`.
+`for_all_fast` (the `do` elaborator in `Meta/ForAll/Notation.lean`) runs `ForAllIn'.forAllIn'` over the
+loop range. In contrast to `Fold.fold`, whose state type is a method argument, the state type `β` is a
+class parameter, so an instance can be chosen by the state. This is the fast path of `for_all_fast`: a
+loop with several mutable variables has the state `MProd β₁ (MProd β₂ …)`, and the `Std.Rco α`
+instances for `MProd` states of arity 2 to 6 run `forAllInRcoNativeMProd{2..6}Loop`, which carry the
+components as separate, unboxed arguments instead of one `MProd` object. A one-component state runs
+`foldRcoNativeLoop`, the same loop as `for_all` (`Fold` over `Std.Rco α`), so both elaborators compile
+one loop to the same code.
 
-The `*_eq_foldl` theorems say that each loop is `List.foldl` over `rcoNativeEntriesFrom`, which gives
-the `LawfulForAllIn'` instances.
+`LawfulForAllIn'` states that `forAllIn'` is a left fold over an enumeration with membership proofs.
+
+The `Std.Rco α` instances use `RcoNativeStep α` (`Interfaces/Fold/RcoNative.lean`). Their loops take the
+upper bound as a parameter (`upper`, with `hupper : xs.upper = upper`) and test against it, so `xs`
+occurs only in types and in the termination measure and is erased: at run time a range costs no
+allocation and the loop reads no bound from an object on each iteration. The `ForAllIn'` instances
+pass `xs.upper rfl`. The `*_eq_foldl` theorems say that each loop is `List.foldl` over
+`rcoNativeEntriesFrom`, which gives the `LawfulForAllIn'` instances. HTuple ranges are in
+`Data/HTuple/ForAllIn.lean`.
 -/
 
 @[expose] public section
 
 namespace NumLean
-namespace Meta.ForAll
+
+/-- Membership-aware no-break iteration with the state type as a class parameter. -/
+class ForAllIn' (ρ : Type u) (α : outParam (Type v)) (β : Type w)
+    (d : outParam (Membership α ρ)) where
+  forAllIn' (xs : ρ) (init : β) (f : (a : α) → a ∈ xs → β → β) : β
+
+attribute [always_inline, inline, specialize] ForAllIn'.forAllIn'
+
+/-- Reference semantics for membership-aware no-break iteration.
+
+`entries xs` is a concrete enumeration of values together with membership proofs.  Lawful instances
+state that `forAllIn'` is extensionally the corresponding left fold. -/
+class LawfulForAllIn' (ρ : Type u) (α : outParam (Type v)) (β : Type w)
+    (d : outParam (Membership α ρ)) [ForAllIn' ρ α β d] where
+  entries : (xs : ρ) → List {a : α // a ∈ xs}
+  mem_entries : ∀ {xs : ρ} {a : α}, (h : a ∈ xs) → ⟨a, h⟩ ∈ entries xs
+  forAllIn'_eq_foldl : ∀ (xs : ρ) (init : β) (f : (a : α) → a ∈ xs → β → β),
+    ForAllIn'.forAllIn' xs init f =
+      (entries xs).foldl (fun acc a => f a.1 a.2 acc) init
 
 @[always_inline, inline, specialize] def forAllInRcoNativeMProd2Loop {α : Type u}
     {β γ : Type v} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
@@ -304,5 +329,4 @@ decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
       init.fst init.snd.fst init.snd.snd.fst init.snd.snd.snd.fst
       init.snd.snd.snd.snd.fst init.snd.snd.snd.snd.snd f
 
-end Meta.ForAll
 end NumLean

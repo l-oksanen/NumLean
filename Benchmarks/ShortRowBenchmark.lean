@@ -36,7 +36,7 @@ Run it pinned to an idle odd P-core thread:
 (default: 16 trials, `w = 8 16 128`).
 -/
 
-open NumLean Meta.ForAll
+open NumLean
 
 namespace Benchmarks.ShortRowBenchmark
 

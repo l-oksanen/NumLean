@@ -728,6 +728,34 @@ bodies of each merged pair were equal before the change too (checked after norma
 - C of `Tests/ForAllNotation.lean` (`lake env lean -c`, before and after): the files are identical up
   to SSA numbering (117 functions, none differs).
 
+### s4: runtime loop classes leave `Meta` (M28, M4)
+
+Moved, every name losing its `Meta.ForAll` component (old → new):
+
+| Old | New |
+| --- | --- |
+| `NumLean.Meta.ForAll.ForAllIn'`, `LawfulForAllIn'` (`Meta/ForAll/Basic.lean`) | `NumLean.ForAllIn'`, `NumLean.LawfulForAllIn'` in the new `Interfaces/Fold/ForAllIn.lean` |
+| `NumLean.Meta.ForAll.forAllInRcoNativeMProd{2..6}Loop`, `…_eq_foldl`, `instForAllIn'RcoNative{,MProd2..6}`, `instLawfulForAllIn'RcoNative{,MProd2..6}` (`Meta/ForAll/RcoNative.lean`) | the same names in `NumLean`, same file `Interfaces/Fold/ForAllIn.lean`, same attributes and `default_instance` priorities |
+| `NumLean.Meta.ForAll.ForAllInProfile`, `LawfulForAllInProfile` and the leaf/prod/`Std.Rco (HTuple α p)` instances (`Meta/ForAll/HTuple.lean`) | `NumLean.ForAllInProfile`, `NumLean.LawfulForAllInProfile`, same instances, in the new `Data/HTuple/ForAllIn.lean` |
+| `NumLean.Meta.ForAll.ForAllIn` (unprimed) and its instance from `ForAllIn'` | deleted (no user) |
+| `NumLean/Meta/ForAll/{Basic,RcoNative,HTuple}.lean` | deleted |
+
+`Meta/ForAll/Notation.lean` (namespace `NumLean.Meta.ForAll`, the syntax kinds `doForAll`,
+`doForAllFast`) imports `Interfaces.Fold` and `for_all_fast` elaborates to `NumLean.ForAllIn'.forAllIn'`.
+`Meta/ForAll.lean` re-exports `Interfaces.Fold`, `Data.HTuple.Fold`, `Data.HTuple.ForAllIn` and the
+notation. `Interfaces/Fold.lean` imports `Fold.ForAllIn`, `Data/HTuple.lean` imports
+`HTuple.ForAllIn`; `NumLean.lean` lists the two new modules and no longer the three deleted ones. The
+module docstring of `ForAllIn.lean` states the fast path (M4): the state type is a class parameter, so
+`MProd` states get arity loops with unboxed components, and a one-component state runs
+`foldRcoNativeLoop`, the same loop as `for_all`. Benchmarks `ShortRowBenchmark` and `ForAllBenchmark`
+no longer `open Meta.ForAll` (they used none of its names); tests use `NumLean.ForAllIn'` /
+`NumLean.LawfulForAllIn'`.
+
+C of `Tests/ForAllNotation.lean` before (end of s3) and after: all 117 functions are identical once
+the `Meta_ForAll_` component of the symbol names is dropped and SSA numbers are normalised; the only
+other differences are the order of the `extern` declarations at the top of the file and the module
+initialiser names.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 

@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Interfaces.Fold
-public import NumLean.Meta.ForAll.Basic
 public import Lean.Elab.BuiltinDo.Basic
 public import Lean.Parser.Do
 public import Lean.PrettyPrinter.Delaborator
@@ -273,7 +272,7 @@ meta def inferForAllFastControlInfoNested : ControlInfoHandler := fun stx => do
     let bodyVal ← mkAppM ``Id.run #[bodyExpr]
     mkLambdaFVars (xh.push loopS) bodyVal
 
-  let folded ← mkAppM ``NumLean.Meta.ForAll.ForAllIn'.forAllIn' #[xs, preS, bodyFn]
+  let folded ← mkAppM ``NumLean.ForAllIn'.forAllIn' #[xs, preS, bodyFn]
   let γ := (← read).doBlockResultType
   let rest ←
     withLocalDeclD s σ fun postS => do

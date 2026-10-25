@@ -144,8 +144,9 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     shape of rank ≥ 2 builds its `HTuple` nodes in the caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean` (`lake build blas1FixedCostBenchmark`);
     the tables are in `ai/notes/gaps_g1_plan.md` § Phase 3 decisions (s1–s5).
   - `for_all` and `for_all_fast` over a `Std.Rco` pass the upper bound to the loop as a parameter
-    (`foldRcoNativeLoop`, and `forAllInRcoNativeMProd{2..6}Loop` for the
-    mutable variables of `for_all_fast`), so a range costs no allocation at loop entry and no read from an object per iteration;
+    (`foldRcoNativeLoop` in `Interfaces/Fold/RcoNative.lean`, and `forAllInRcoNativeMProd{2..6}Loop`
+    in `Interfaces/Fold/ForAllIn.lean` for the mutable variables of `for_all_fast`; HTuple ranges:
+    `Data/HTuple/ForAllIn.lean`), so a range costs no allocation at loop entry and no read from an object per iteration;
     the range stays in the types and the termination measure only.
   - To check a new fast path, compile a scratch file with `lake env lean -c` and read the C: the
     element loop must have no `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.

@@ -230,7 +230,7 @@ info: (let sum := 0;
 namespace NestedInstanceCheck
 
 example :
-    NumLean.Meta.ForAll.ForAllIn' (Std.Rco Nat) Nat Nat inferInstance :=
+    NumLean.ForAllIn' (Std.Rco Nat) Nat Nat inferInstance :=
   inferInstance
 
 example :
@@ -278,7 +278,7 @@ example :
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.LawfulForAllIn' (Std.Rco USize) USize Nat inferInstance := by
+    NumLean.LawfulForAllIn' (Std.Rco USize) USize Nat inferInstance := by
   infer_instance
 
 example {α : Type} [LE α] [LT α] [DecidableLT α]
@@ -299,28 +299,28 @@ example :
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.ForAllIn' (Std.Rco Nat) Nat
+    NumLean.ForAllIn' (Std.Rco Nat) Nat
       (MProd Nat (MProd Nat (MProd Nat Nat))) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.LawfulForAllIn' (Std.Rco Nat) Nat
+    NumLean.LawfulForAllIn' (Std.Rco Nat) Nat
       (MProd Nat (MProd Nat (MProd Nat Nat))) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.LawfulForAllIn'
+    NumLean.LawfulForAllIn'
       (Std.Rco (HTuple Nat (.prod .leaf .leaf)))
       (HTuple Nat (.prod .leaf .leaf)) (MProd Nat Nat) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.ForAllIn' (Std.Rco UInt64) UInt64
+    NumLean.ForAllIn' (Std.Rco UInt64) UInt64
       (MProd Nat Nat) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.LawfulForAllIn' (Std.Rco UInt64) UInt64
+    NumLean.LawfulForAllIn' (Std.Rco UInt64) UInt64
       (MProd Nat Nat) inferInstance := by
   infer_instance
 
