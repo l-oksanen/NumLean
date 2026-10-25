@@ -227,6 +227,86 @@ info: (let sum := 0;
       count := count + 1
   return (sum, count)
 
+/--
+info: (let acc := 0;
+  do
+  let __s ←
+    ForAllIn'.forAllIn' (0...3) acc fun i __h __s =>
+        (let acc := __s;
+          let acc := acc + i;
+          pure acc).run
+  let acc : ℕ := __s
+  pure acc).run : ℕ
+-/
+#guard_msgs in
+#check Id.run do
+  let mut acc := 0
+  for_all_fast i in (0 : Nat)...3 do
+    acc := acc + i
+  return acc
+
+/--
+info: (let sum := 0;
+  let count := 0;
+  do
+  let __s ←
+    ForAllIn'.forAllIn' (0...3) ⟨sum, count⟩ fun i __h __s =>
+        (let sum := __s.fst;
+          let __s := __s.snd;
+          let count := __s;
+          let sum := sum + i;
+          let count := count + 1;
+          pure ⟨sum, count⟩).run
+  let sum : ℕ := __s.fst
+  let __s : ℕ := __s.snd
+  let count : ℕ := __s
+  pure (sum, count)).run : ℕ × ℕ
+-/
+#guard_msgs in
+#check Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all_fast i in (0 : Nat)...3 do
+    sum := sum + i
+    count := count + 1
+  return (sum, count)
+
+/-- error: `for_all` does not support `break`; use `for` for early exit -/
+#guard_msgs in
+def breakInForAll : Nat := Id.run do
+  let mut acc := 0
+  for_all i in (0 : Nat)...3 do
+    if i == 1 then break
+    acc := acc + i
+  return acc
+
+/-- error: `for_all` does not support `return` from the loop body -/
+#guard_msgs in
+def returnInForAll : Nat := Id.run do
+  let mut acc := 0
+  for_all i in (0 : Nat)...3 do
+    if i == 1 then return 7
+    acc := acc + i
+  return acc
+
+/-- error: `for_all_fast` does not support `break`; use `for` for early exit -/
+#guard_msgs in
+def breakInForAllFast : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast i in (0 : Nat)...3 do
+    if i == 1 then break
+    acc := acc + i
+  return acc
+
+/-- error: `for_all_fast` does not support `return` from the loop body -/
+#guard_msgs in
+def returnInForAllFast : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast i in (0 : Nat)...3 do
+    if i == 1 then return 7
+    acc := acc + i
+  return acc
+
 namespace NestedInstanceCheck
 
 example :

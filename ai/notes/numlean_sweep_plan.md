@@ -787,6 +787,30 @@ initialiser names.
 - Tests: `powerSums5USize` and `powerSums6UInt64` in `Tests/ForAllNotation.lean`, `for_all_fast` with
   5 and 6 mutable variables (the `MProd5`/`MProd6` loops), with `#guard`s.
 
+### s6: one elaborator for `for_all` and `for_all_fast` (M10)
+
+`Meta/ForAll/Notation.lean` (286 → 205 lines): one pattern expansion `expandForAllPattern` (a hole or
+a non-identifier pattern becomes a fresh identifier plus a `match`) used by the two `@[macro]`s, one
+control-info function `forAllControlInfo (keyword)` used by the two handlers, and one
+`elabDoForAllCore (keyword) (target) …` holding the former body; `elabDoForAll` passes
+`"for_all"`/`NumLean.Fold.fold`, `elabDoForAllFast` passes `"for_all_fast"`/`NumLean.ForAllIn'.forAllIn'`.
+The two `syntax` declarations and their kinds are unchanged, error messages name the keyword, and
+the docstrings of the syntaxes say the backend (`for_all` → `Fold.fold`, lawful through `LawfulFold`;
+`for_all_fast` → `ForAllIn'.forAllIn'`, arity loops for `MProd` states).
+
+Deviation from the step text, which asked for four one-line control-info wrappers: the two
+`@[builtin_doElem_control_info]` handlers are gone. A builtin handler must be a non-`meta` `def`, a
+`meta` function cannot be called from it and the other way round (checked: "`X` not marked `meta`"
+in both directions), so sharing the body would need a separate module. The builtin variants only take
+effect when the module is part of the Lean executable itself; for the imported `NumLean` module the
+`@[doElem_control_info]` handlers are what the elaborator uses, so nothing changed (all guards and the
+C are unchanged). The two remaining handlers are three-line wrappers of `forAllControlInfo`.
+
+Tests (`Tests/ForAllNotation.lean`, added before the change and passing unchanged after it):
+`#guard_msgs` checks of the elaborated term of a `for_all_fast` loop with one and with two mutable
+variables (`ForAllIn'.forAllIn' … ⟨sum, count⟩`), and the `break` and `return` errors of `for_all` and
+`for_all_fast`. C of `Tests/ForAllNotation.lean` before and after: byte-identical (`cmp`).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
