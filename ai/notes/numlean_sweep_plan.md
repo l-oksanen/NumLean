@@ -201,25 +201,25 @@ C comparison for the RcoNat deletion (generated C of the benchmarks that import 
 - `Benchmarks/FloatArrayTensorBenchmark` and `Benchmarks/ForAllBenchmark` still do not build; Phase 1 did not touch them (they use neither a deleted module nor a deleted declaration).
 - Gate (2026-10-25): `lake build NumLeanAll Tests` (3790 jobs) and `lake exe tests` pass; no error or warning line in the build log; `NumLean.lean` lists every module under `NumLean/` and no absent one; every `NumLean`/`Tests`/`Benchmarks` import in `NumLean.lean`, `Tests.lean`, `Tests/` and `Benchmarks/` resolves to a file; the grep for the removed names over `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` and `NumLean/Interfaces/README.md` finds only the kept `Layout.Compact`.
 
-## Phase 2: Class hierarchy and law placement (algebraic ops)
+## Phase 2: Class hierarchy and law placement (algebraic ops) [done]
 Workflow-step-build: changed
 
-Status: all steps and the gate checks of the implementer are done (2026-10-25); waiting for the program's gate review, then this heading gets `[done]`.
+Status: all items below are done (2026-10-25) and the gate review passed; see `## Phase 2 decisions`. Open items for later phases are the last bullet of that section.
 
 - Field repetition between law classes: I1 (normed tiers extend each other), I2, I3
   (`LawfulDivInvMonoidOps`), then V2, V11, V12 fall out; I22 (fields restated as theorems → `@[simp]`
-  on the fields).
-- Classes: I5 + I6 (diamond tests for `RNorm ℂ ℝ`, `NormedFieldOps ℝ ℝ`, `LE ℝ`, `NatPow ℝ`, `Pow ℝ ℤ`),
-  I7, I8 (dead multiplicative normed hierarchy, incl. the Prod instances), I11, I21 (one RCLike
-  builder), I10 binders only.
+  on the fields). Done.
+- Classes: I5 + I6 (diamond tests for `RNorm ℂ ℝ`, `NormedFieldOps ℝ ℝ` (now `FieldOps ℝ`), `LE ℝ`,
+  `NatPow ℝ`, `Pow ℝ ℤ`), I7, I8 (dead multiplicative normed hierarchy, incl. the Prod instances), I11,
+  I21 (one RCLike builder), I10 binders only. Done.
 - Laws threaded as hypotheses: V1, M17 (use `LawfulRNormInner`), T2 (`star_zero`, `re`/`toReal` as
-  additive homs, `map_sum`).
+  additive homs, `map_sum`). Done (V1/M17 by deletion).
 - Scalars: S2, S3, S11, S12, S13 (check the `NatCast UInt8` diamond with Mathlib; the `UInt8`
-  instances now sit at the top of `Data/Scalars/Integers.lean`, `UInt8/` is gone), M30.
+  instances now sit at the top of `Data/Scalars/Integers.lean`, `UInt8/` is gone), M30. Done.
 - Gate: full build, tests (incl. `Tests/VectorSpaceDiamonds.lean` extended), `#assert_no_instance`
-  bridge regression test green.
+  bridge regression test green. Done.
 
-## Phase 2 decisions
+## Phase 2 decisions [done]
 
 - I3: new class `LawfulDivInvMonoidOps K [GroupOps K] : Prop extends LawfulMonoidOps K` (Mathlib's
   `DivInvMonoid` analogue) in `Interfaces/Algebra/Group/Basic.lean` holds `div_eq_mul_inv`,
@@ -235,11 +235,13 @@ Status: all steps and the gate checks of the implementer are done (2026-10-25); 
   was needed); `instLawfulRealModelReal` is renamed `instLawfulRealModelOpsReal`. `TensorIndexTypeOfRank`
   (rank is an input) and `TensorIndexType` (rank and shape are `outParam`s) both stay, documented.
 - I10 (binders only, no rename): `HasFlatRepr.LawfulAddMonoidOps` and `HasFlatRepr.LawfulAddGroupOps` no
-  longer take `[LawfulModuleOps K X]` (nor do their scalar instances, so `Float`/`Float32` scalars get
-  them). `[RingOps K]` is kept: it supplies `Zero/Add/Neg/Sub/SMul K K` to the parents `LawfulZero`,
-  `LawfulAdd`, `LawfulSMul`, `LawfulSub`, `LawfulNeg`. The users in `Data/Tensor/Algebra/Lawful.lean`
+  longer take `[LawfulModuleOps K X]` (nor do their scalar instances, so they no longer require
+  `LawfulModuleOps`; not checked for `Float`/`Float32` by an instance-resolution example). `[RingOps K]`
+  is kept: it supplies `Zero/Add/Neg/Sub/SMul K K` to the parents `LawfulZero`, `LawfulAdd`,
+  `LawfulSMul`, `LawfulSub`, `LawfulNeg`. The users in `Data/Tensor/Algebra/Lawful.lean`
   and `Tests/TypeclassPerformance.lean` needed no change.
-- M30: `HasAdjoint` was already a `Prop` by inference; the annotation `: Prop` is added.
+- M30: `HasAdjoint` now has the explicit annotation `: Prop`. Whether it was a `Prop` before (by
+  inference) is unchecked: the `#check @HasAdjoint` was not run.
 - S3: the order of `RCOps Real Complex` uses Prop equality (`z.im = w.im`), no `==`.
 - S12: deleted `ratToFloat` and `ratToFloat32`; the `NNRatCast`/`RatCast` instances use
   `Float.ofRat`/`Float32.ofRat` directly.
@@ -300,8 +302,9 @@ Status: all steps and the gate checks of the implementer are done (2026-10-25); 
   `LawfulROps.toReal_machinePrec` implies it for exact models) and
   `norm_eq_toReal_rnorm_of_rclike` (unused twin of `norm_eq_toReal_rnorm`, which covers `RCLike K` by
   `rfl`). `rclikeOfRCOps` takes `[LawfulAlgebraOps ℝ K]` and uses `AlgebraOps.algebraMap`. The two
-  RCLike builders are merged in a later step. The `Interfaces/Algebra/README.md` mentions of
-  `NormedFieldOps` and of `machinePrec` on `RCOps` were updated.
+  RCLike builders were merged in the I21 entry below (`inferRCLike` is gone). The
+  `Interfaces/Algebra/README.md` mentions of `NormedFieldOps` and of `machinePrec` on `RCOps` were
+  updated.
 - I5/I7/I8/V11/V12 (Prod normed instances): deleted `instNormedMonoidOpsProd`, `instNormedGroupOpsProd`,
   `instLawfulNormedAddMonoidOpsProd`, `instNormedRingOpsProd` (the priority race it settled is gone with
   `NormedRingOps`), and `Data/Prod/Algebra/NormedField.lean` with `instNormedFieldOpsProd` (its imports
@@ -378,9 +381,8 @@ Status: all steps and the gate checks of the implementer are done (2026-10-25); 
   `NormedAlgebra` bridge, next to the new `AlgebraOps`). The I6 diamond tests all passed, so no
   priority was changed.
 - Findings that were wrong or adapted: I10's `[RingOps K]` binder is needed (it supplies `Zero`, `Add`,
-  `Neg`, `Sub`, `SMul K K` to the parents) and stays, only the `LawfulModuleOps` binder went; M30:
-  `HasAdjoint` was already a `Prop` by inference (annotation only); S13 was not a real diamond (Mathlib
-  has no global `NatCast UInt8`), the change is deduplication; `toLawfulRingOps := inferInstance` and
+  `Neg`, `Sub`, `SMul K K` to the parents) and stays, only the `LawfulModuleOps` binder went; S13 was
+  not a real diamond (Mathlib has no global `NatCast UInt8`), the change is deduplication; `toLawfulRingOps := inferInstance` and
   `toLawfulAddGroupOps := inferInstance` are rejected where a class overlaps another parent, so those
   instances use `__ := …` or list the non-overlapping fields; the I6 Mathlib names in the plan
   (`Monoid.Pow`, …) are `NPow.toPow`, `ZPow.toPow`, `NSMul.toSMul`, `ZSMul.toSMul` in this Mathlib;
@@ -392,6 +394,12 @@ Status: all steps and the gate checks of the implementer are done (2026-10-25); 
   for the removed names over `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` and
   `NumLean/Interfaces/README.md` finds nothing but unrelated names (`List.get_eq_getElem`,
   `LawfulRcoNativeStep.entries_eq_finRange`, `Bridge.metricSpaceOfRNorm`, `LawfulRCOps.star_zero`).
+- Open items left by the Phase 2 gate, for Phase 7's sweep (none blocking): the comment in the `LE ℝ`
+  check of `Tests/VectorSpaceDiamonds.lean` says `ROps.instLE` is tried first, but `#synth` finds
+  `Real.instLE` first (fix the comment); a few new lines are over 100 columns (the `LawfulFieldOps`
+  header, one line of `Interfaces/Algebra/README.md`); the `#check @HasAdjoint` for M30 and a `Float`
+  instance-resolution example for I10 were not run (the `: Prop` annotation and the dropped binder are
+  in, `Tests.TypeclassPerformance` builds).
 
 ### Phase 2: removed and moved names (old → new), for Phase 7's table
 
@@ -497,6 +505,10 @@ Workflow-step-build: changed
   removed and moved names", continue it per phase and merge) and a **downstream section**: for each of
   SciLeanFMM, SciLeanFEM, SciLean, SciLeanAMR, SciLeanPPL, LeanSpecialFunctions, NumLeanOpenCL the
   occurrences of removed/renamed names (grep), with the replacement. Do not edit those repos.
+- Open from Phase 2 (see `## Phase 2 decisions`): fix the `LE ℝ` comment in
+  `Tests/VectorSpaceDiamonds.lean`, re-wrap the >100-column lines (`LawfulFieldOps` header,
+  `Interfaces/Algebra/README.md`), and optionally run `#check @HasAdjoint` and a `Float`
+  `HasFlatRepr.LawfulAdd*Ops` resolution example.
 - Open from Phase 1, for the PR description: the owner runs `git rm ProbeRowMajor.lean` and deletes the
   78 gitignored editor backups in the owner's checkout; `FloatArrayTensorBenchmark`/`ForAllBenchmark`
   still do not build unless a phase fixed them; Phase 1 did not build `Benchmarks/`, so the final
