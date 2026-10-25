@@ -538,7 +538,7 @@ otherwise a call to libm.
     (`toReal (Float.ofBits b) = ofBits64 b`), the exact value of a constant given by its bits.
   - FMA: [above](#fused-multiply-add).
   - `DoubleDouble F` (`NumLean/Data/Scalars/DoubleDouble/`, namespace `NumLean.DoubleDouble`): a pair
-    `hi`, `lo`, with `ofF`, `IsNormalized`, `normalize`, `add`, `mulF` (by a float), `mul`, and
+    `hi`, `lo`, with `ofFloat`, `IsNormalized`, `normalize`, `add`, `mulF` (by a float), `mul`, and
     `add_spec`, `mulF_spec`, `mul_spec`. Relative errors `5u²/(1-4u)`, `2u²/(1-u)²`, `6u²/(1-4u)`
     for `u = unitRoundoff F`. It has no `ROps` or notation instances (plan rule 6) and no `div`. The
     gap to Joldes–Muller–Popescu 2017 is recorded in `ai/notes/exactness_toolkit_plan.md`

@@ -12,7 +12,7 @@ public meta import NumLean.Data.Scalars.Float32.Rounding
 /-!
 # Tests of `NumLean.Data.Scalars.DoubleDouble` (`Basic`, `Add`, `Mul`)
 
-`ofF` keeps the value, and `normalize` of a pair with `|lo| ≤ |hi|` keeps the exact value
+`ofFloat` keeps the value, and `normalize` of a pair with `|lo| ≤ |hi|` keeps the exact value
 (`normalize_spec`) and returns a normalized pair: `hi + lo = hi` computed in `F` (so `hi` is a
 nearest float of `hi + lo`) and `|lo| ≤ u |hi|`. Checked on `Float` and `Float32` in exact
 rational arithmetic, read off the bits (`ofBits64`, `ofBits32`), on pseudo-random pairs.
@@ -81,9 +81,9 @@ def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
   return true
 
 #guard allOk 6000 fun i => let a := withExp64 (sample i) 1007 (sample i) 59
-  val64 (DoubleDouble.ofF a) == ofBits64 a.toBits && normalized64 (DoubleDouble.ofF a)
+  val64 (DoubleDouble.ofFloat a) == ofBits64 a.toBits && normalized64 (DoubleDouble.ofFloat a)
 #guard allOk 6000 fun i => let a := withExp32 (sample i).toUInt32 115 (sample i).toUInt32 28
-  val32 (DoubleDouble.ofF a) == ofBits32 a.toBits && normalized32 (DoubleDouble.ofF a)
+  val32 (DoubleDouble.ofFloat a) == ofBits32 a.toBits && normalized32 (DoubleDouble.ofFloat a)
 
 #guard allOk 6000 fun i => let x := pair64 i
   val64 x.normalize == val64 x && normalized64 x.normalize
@@ -196,7 +196,7 @@ def Kit.rowPow2 (k : Kit F) (i : Nat) : DoubleDouble F × F :=
 /-- `x.lo = 0`. -/
 def Kit.rowLoZero (k : Kit F) (i : Nat) : DoubleDouble F × F :=
   let (x, y) := k.rowMid i
-  (DoubleDouble.ofF x.hi, y)
+  (DoubleDouble.ofFloat x.hi, y)
 
 /-- `x.lo` chosen to cancel the error `cl1` of the product `hi y`: `lo = fl(-cl1 / y)`. -/
 def Kit.rowCancel (k : Kit F) (i : Nat) : DoubleDouble F × F :=
@@ -239,8 +239,8 @@ def Kit.edgeRows (k : Kit F) : List (DoubleDouble F × F) :=
 def Kit.zeroRows (k : Kit F) : List (DoubleDouble F × F) :=
   let a := k.mkF false 3 0x123456789ABCD
   let y := k.mkF true (-2) 0xFEDCBA987654
-  [(DoubleDouble.ofF 0, y), (DoubleDouble.ofF 0, 0), (DoubleDouble.ofF a, 0),
-   (DoubleDouble.ofF a, -0), (DoubleDouble.mk 0 0, y), (DoubleDouble.ofF (-a), 0),
+  [(DoubleDouble.ofFloat 0, y), (DoubleDouble.ofFloat 0, 0), (DoubleDouble.ofFloat a, 0),
+   (DoubleDouble.ofFloat a, -0), (DoubleDouble.mk 0 0, y), (DoubleDouble.ofFloat (-a), 0),
    ((DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize, 0)]
 
 end Mul
@@ -336,12 +336,12 @@ def Kit.ddOver (k : Kit F) (i : Nat) (span : Nat) : DoubleDouble F × DoubleDoub
 /-- `x.lo = 0`. -/
 def Kit.ddLoZeroX (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
   let (x, y) := k.ddMid i
-  (DoubleDouble.ofF x.hi, y)
+  (DoubleDouble.ofFloat x.hi, y)
 
 /-- `y.lo = 0`. -/
 def Kit.ddLoZeroY (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
   let (x, y) := k.ddMid i
-  (x, DoubleDouble.ofF y.hi)
+  (x, DoubleDouble.ofFloat y.hi)
 
 /-- The cross terms cancel: `β = fl(-α b / a)`, so `a β + α b ≈ 0`. -/
 def Kit.ddCancel (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
@@ -382,9 +382,9 @@ def Kit.ddZeroRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
   let a := k.mkF false 3 0x123456789ABCD
   let y := k.mkF true (-2) 0xFEDCBA987654
   let xl := (DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize
-  [(DoubleDouble.ofF 0, DoubleDouble.ofF 0), (DoubleDouble.ofF a, DoubleDouble.ofF 0),
-   (xl, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, xl), (xl, DoubleDouble.mk 0 0),
-   (DoubleDouble.ofF (-a), DoubleDouble.ofF (-0)), (DoubleDouble.ofF 0, DoubleDouble.ofF y)]
+  [(DoubleDouble.ofFloat 0, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat a, DoubleDouble.ofFloat 0),
+   (xl, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat 0, xl), (xl, DoubleDouble.mk 0 0),
+   (DoubleDouble.ofFloat (-a), DoubleDouble.ofFloat (-0)), (DoubleDouble.ofFloat 0, DoubleDouble.ofFloat y)]
 
 end MulDD
 
@@ -520,7 +520,7 @@ def Kit.addNeg (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
 /-- Zero low parts. -/
 def Kit.addLoZero (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
   let (x, y) := k.addMid i
-  (DoubleDouble.ofF x.hi, DoubleDouble.ofF y.hi)
+  (DoubleDouble.ofFloat x.hi, DoubleDouble.ofFloat y.hi)
 
 /-- Subnormal and small normal operands: the exponents of the high parts are from just below the
 smallest normal exponent (`lpb - 2p`) to `p + 4` above it; low parts are often subnormal. -/
@@ -591,10 +591,10 @@ def Kit.addEdgeRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
   let tiny : F := k.mkF false (k.lpb - 3 * (k.p : Int)) 1
   let a := k.mkF false 3 0x123456789ABCD
   let xl := (DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize
-  big ++ [(DoubleDouble.ofF tiny, DoubleDouble.ofF tiny), (DoubleDouble.ofF tiny, DoubleDouble.ofF (-tiny)),
-    (DoubleDouble.ofF 0, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, DoubleDouble.ofF (-0)),
-    (xl, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, xl), (xl, ⟨-xl.hi, -xl.lo⟩),
-    (DoubleDouble.ofF a, DoubleDouble.ofF (-a)), (xl, DoubleDouble.ofF (-a)),
+  big ++ [(DoubleDouble.ofFloat tiny, DoubleDouble.ofFloat tiny), (DoubleDouble.ofFloat tiny, DoubleDouble.ofFloat (-tiny)),
+    (DoubleDouble.ofFloat 0, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat 0, DoubleDouble.ofFloat (-0)),
+    (xl, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat 0, xl), (xl, ⟨-xl.hi, -xl.lo⟩),
+    (DoubleDouble.ofFloat a, DoubleDouble.ofFloat (-a)), (xl, DoubleDouble.ofFloat (-a)),
     k.jmpWorst, k.cRow, k.vhZeroRow]
 
 end Add

@@ -1483,6 +1483,16 @@ the four `0 < u`, `u ≤ 1/8` (`1/4`) sites of `DoubleDouble/Add.lean` and `Mul.
 `unitRoundoff_pos`. `toReal_roundToIntMagic_of_not_tie` concludes `= round (toReal x)`
 (`round_eq` in the proof); `roundToIntMagic_spec` keeps its tie-agnostic statement.
 
+### s11: S14 + S28
+
+`DoubleDouble.normalize_spec` is derived from `normalize_spec_of_exponent_le` (now stated first) as
+`fastTwoSum_spec` is from its exponent form. Renamed: `DoubleDouble.ofF` → `ofFloat`, `toReal_ofF` →
+`toReal_ofFloat`, `isNormalized_ofF` → `isNormalized_ofFloat` (users: `Tests/DoubleDouble.lean`,
+`Tests/ExactnessAxioms.lean`, README; the local binder `ofF` of `Tests/ComplexFunctions.lean` is
+unrelated). `Basic.lean` statements read `toReal x.hi`: the short name resolved all along; only the
+body of the protected `DoubleDouble.toReal` needs `NumLean.toReal`, since inside its own definition
+`toReal` is the recursive reference.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 
