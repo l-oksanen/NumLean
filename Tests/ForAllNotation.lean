@@ -269,6 +269,18 @@ example :
     NumLean.LawfulFold (Std.Rco UInt64) UInt64 inferInstance := by
   infer_instance
 
+example :
+    NumLean.LawfulRcoNativeStep USize := by
+  infer_instance
+
+example :
+    NumLean.LawfulFold (Std.Rco USize) USize inferInstance := by
+  infer_instance
+
+example :
+    NumLean.Meta.ForAll.LawfulForAllIn' (Std.Rco USize) USize Nat inferInstance := by
+  infer_instance
+
 example {α : Type} [LE α] [LT α] [DecidableLT α]
     [NumLean.RcoNativeStep α]
     [NumLean.LawfulRcoNativeStep α] :

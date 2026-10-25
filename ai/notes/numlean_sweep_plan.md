@@ -704,6 +704,30 @@ function, so the compiler emits one specialisation per type and the other call s
 `…sumUInt64_spec__0___redArg`; 9 specialised functions and one closed-term initialiser fewer). The
 bodies of each merged pair were equal before the change too (checked after normalisation).
 
+### s3: enumeration laws proved once (M11, I17)
+
+- `RcoNativeStep` (`Interfaces/Fold/RcoNative.lean`) gets two Prop fields that hold for every
+  instance: `lt_next : i < j → i < next i` and `next_le_of_lt : i < j → next i ≤ j` (nothing strictly
+  between `i` and `next i`). Both are stated without the range (`{i j : α}`), which is all the proofs
+  need. `instRcoNativeStep{Nat,Int,UInt64,USize}` prove them (`omega`; UInt64/USize through
+  `toNat_add_one_of_lt`). Data fields, the other laws and the binders of the class and of
+  `foldRcoNativeLoop` are unchanged.
+- Generic proofs over core's `[Std.IsLinearOrder α] [Std.LawfulOrderLT α]` (core has them for `Nat`,
+  `Int`, `UInt64`, `USize`; no Mathlib `LinearOrder`): new public `rcoNativeEntriesFrom_ge`,
+  `rcoNativeEntriesFrom_nodup`, `rcoNativeEntriesFrom_mem` (by the recursion of `rcoNativeEntriesFrom`
+  with the `measure` of the class) and one `instLawfulRcoNativeStep : LawfulRcoNativeStep α`. The class
+  keeps its two fields (owner decision 3). I did not go through `Std.Rco.toList` /
+  `Std.Rco.nodup_toList`: the direct induction is as short and needs no bridge between
+  `rcoNativeEntries` and core's iterator.
+- Deleted: the 15 private per-type theorems `rcoNativeEntriesFrom_{nat,int,uint64}_{ge,nodup,mem}`,
+  `rcoNativeEntries_{nat,int,uint64}_{nodup,mem}` and `instLawfulRcoNativeStep{Nat,Int,UInt64}`. Kept:
+  `rcoNativeEntriesFrom_nat_map_val`, `rcoNativeEntries_nat_map_val`, `rcoNativeEntries_zero_nat_map_val`;
+  `finEquivZeroRange` now follows them. `USize` is lawful now (`Tests/ForAllNotation.lean`,
+  `NestedInstanceCheck`: `LawfulRcoNativeStep USize`, `LawfulFold (Std.Rco USize) USize _`,
+  `LawfulForAllIn' (Std.Rco USize) USize Nat _`).
+- C of `Tests/ForAllNotation.lean` (`lake env lean -c`, before and after): the files are identical up
+  to SSA numbering (117 functions, none differs).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
