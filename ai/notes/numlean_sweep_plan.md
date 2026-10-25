@@ -1286,6 +1286,8 @@ Workflow-step-build: changed
 - Benchmarks: `Floor`, `Fma`, `DoubleDouble`, `Complex64Gemv`, `TensorOps` (the real action).
 - Gate: full build, tests, `fmaCodeCheck.py`/`doubleDoubleLoopCheck.py` still pass, `#guard_axioms`.
 
+Status: all items are done (s1–s18, s19a–s19d, 2026-10-25), see `## Phase 4 decisions`; the close-out found one per-call regression of the native `Complex64` kernels (from s15), fixed in s19a. Gate review pending.
+
 ## Phase 4 decisions
 
 ### s1: baseline and real-action rows (2026-10-25)
@@ -2038,6 +2040,24 @@ Run on the final build (after s19a):
   (`map2to1`, `map3to2`, `map4to2`, `chain1`, `chain2` specialisations) have a clean loop body. The exit
   branches allocate the result once per call (one `lean_alloc_ctor`, plus two `lean_box_float` for
   `chain2`), and `chain2@spec__9` is a wrapper without a loop.
+
+#### Gate checks
+
+Run on the final state (2026-10-25, after s19a–s19c):
+- `lake build NumLeanAll Tests` passes (3792 jobs) with no `warning:` or `error:` line. The only
+  messages are 104 `info` lines replayed from `#synth`/`#check` in `Tests.AdjointSpace`,
+  `Tests.RealModel`, `Tests.ComplexModelDiamonds`, `Tests.Rounding` and `Tests.VectorSpaceDiamonds`.
+- `lake exe tests`: exit 0, prints `tests done!`. The native `Complex64` kernels are bit-exact.
+- `#guard_axioms` and the audit pass. `lake build Tests.ExactnessAxioms Tests.Audit` succeeds. These are
+  the `#guard_axioms` checks of `Tests/ExactnessAxioms.lean` and the `#audit_numlean_axioms` check of
+  `Tests/Audit.lean` (only `propext`, `Classical.choice`, `Quot.sound`), both part of `lake build Tests`.
+- `NumLean.lean` imports all 283 `.lean` modules under `NumLean/` and no absent one; it needed no change.
+- All 1572 `import` lines of the 387 files in `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`,
+  `Tests.lean` and `NumLeanAll.lean` resolve to a file of the repository or of a dependency (the
+  toolchain's `src/lean`, the shared packages). The root file `ProbeRowMajor.lean` is not a target and
+  is not in these paths; its broken import is an open item (below).
+- `python3 -I Benchmarks/fmaCodeCheck.py` and `python3 -I Benchmarks/doubleDoubleLoopCheck.py`: exit 0
+  (see Code checks above).
 
 ### Phase 4: removed and moved names (old → new), for Phase 7's table
 
