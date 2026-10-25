@@ -62,17 +62,6 @@ theorem get_data_zero (k : Nat) (hk : k < ArrayType.size (0 : Tensor X I).data) 
 
 end ZeroData
 
-section Flat
-
-variable [HasDefaultFlatRepr K Ks]
-
-/-- Element `k` of the storage is entry `k` of the flat view. -/
-theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
-    ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
-  (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
-
-end Flat
-
 section DataOps
 
 variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
@@ -230,14 +219,14 @@ instance instAddMonoid : AddCommMonoid (Tensor X I) := Bridge.instAddCommMonoidO
 instance instAddCommGroup : AddCommGroup (Tensor X I) := Bridge.instAddCommGroupOfOps
 
 open scoped Bridge in
-/-- The sesquilinear `dot` as a sum over the flat data: `⟪x, y⟫ = ∑ₖ star xₖ * yₖ`. -/
+/-- The sesquilinear `dot` as a sum over the flat coordinates:
+`⟪x, y⟫ = ∑ₖ star xₖ * yₖ`. -/
 theorem dot_eq_sum_data (x y : Tensor X I) :
     x.dot (R := K) y =
-      ∑ k : Fin (nI * nX), star (ArrayType.get x.data k.1 (x.lt_size_data k.2)) *
-        ArrayType.get y.data k.1 (y.lt_size_data k.2) := by
+      ∑ k : Fin (nI * nX), star (flatEquiv x k) * flatEquiv y k := by
   rw [dot, TensorRingOps.tensorDot_eq_sum']
   refine Finset.sum_congr rfl fun k _ => ?_
-  simp only [get_data_eq_getElem_flat]
+  rw [flatEquiv_apply x k, flatEquiv_apply y k]
   simp [FinHTuple.equivFin, FinHTuple.leafEquiv, IndexType.fromFin]
   rfl
 
@@ -326,6 +315,7 @@ theorem inner_add_left' (x y z : Tensor X I) :
   rw [dot_eq_sum_data, dot_eq_sum_data, dot_eq_sum_data, ← Finset.sum_add_distrib]
   apply Finset.sum_congr rfl
   intro k _
+  simp only [flatEquiv_apply_get]
   rw [get_data_add, LawfulRCOps.star_add, add_mul]
 
 omit [LawfulROps R] in
@@ -336,15 +326,15 @@ theorem inner_smul_left' (a : K) (x y : Tensor X I) :
   rw [dot_eq_sum_data, dot_eq_sum_data, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro k _
+  simp only [flatEquiv_apply_get]
   rw [get_data_smul, LawfulRCOps.star_mul, mul_comm (star _) (star a), mul_assoc]
 
 omit [LawfulROps R] in
 open scoped Bridge in
-/-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat data. -/
+/-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat coordinates. -/
 theorem toReal_re_inner_self (x : Tensor X I) :
     toReal (RCOps.re (R := R) (inner K x x)) =
-      ∑ k : Fin (nI * nX),
-        toReal (RNorm.rnorm (R := R) (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2 := by
+      ∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2 := by
   change toReal (RCOps.re (R := R) (x.dot x)) = _
   rw [dot_eq_sum_data]
   exact (map_sum (LawfulRCOps.reAddMonoidHom (R := R) (K := K)) _ _).trans
@@ -353,9 +343,7 @@ theorem toReal_re_inner_self (x : Tensor X I) :
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
 theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
     toReal (RNorm.rnorm (R := R) x) =
-      Real.sqrt
-        (∑ k : Fin (nI * nX),
-          toReal (RNorm.rnorm (R := R) (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2) := by
+      Real.sqrt (∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2) := by
   rw [rnorm_def, LawfulROps.toReal_sqrt]
   exact congrArg Real.sqrt (toReal_re_inner_self x)
 
@@ -592,13 +580,6 @@ theorem inner_eq_sum_star {𝕜 : Type} {𝕜s : Type} [RCLike 𝕜] [HasDefault
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [RCLike.inner_apply, mul_comm]
   rfl
-
-theorem norm_getElem_sq_eq_sum_getComp [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
-    [HasFlatRepr.LawfulInner X Ks] (x : Tensor X I) (i : I) :
-    ‖x[i]‖ ^ 2 = ∑ j : Fin nX, ‖x.getComp i j.1 j.2‖ ^ 2 := by
-  rw [@InnerProductSpace.norm_sq_eq_re_inner K X _ _ _ (x[i])]
-  rw [@HasFlatRepr.LawfulInner.inner_eq_sum X Ks K nX _ _ _ _ _ (x[i]) (x[i])]
-  simp [map_sum, RCLike.conj_mul, Tensor.getComp, getComp_getElem_eq_get]
 
 section NormedX
 

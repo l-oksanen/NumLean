@@ -31,11 +31,6 @@ open Tensor
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
 
-/-- Entry `i` of a tensor of scalars is element `i` of its storage. -/
-theorem _root_.NumLean.Tensor.getElem_eq_arrayType_get {n : Nat} (xs : Tensor K (Fin n)) (i : Nat)
-    (h : i < n) : xs[i]'h = ArrayType.get xs.data i (by rw [xs.size_data, Nat.mul_one]; exact h) :=
-  ArrayType.get_congr xs.data (Nat.mul_one i) _ _
-
 /-- Block `i` of the result is block `srcMap.get i` of `src`: one `ofFnBlocks`, nothing is filled
 first. -/
 @[implemented_by copyGatherImpl]
@@ -55,9 +50,12 @@ theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     ⟨⟨k / width, Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hk)⟩,
       ⟨k % width, Nat.mod_lt _ hw⟩, (Nat.div_add_mod' k width).symm⟩
   rw [Vector.getElem_copyGather, ← getElem_nat_eq_getElem_toVector,
-    ← getElem_nat_eq_getElem_toVector, Tensor.getElem_eq_arrayType_get,
-    Tensor.getElem_eq_arrayType_get]
-  exact ArrayType.get_ofFnBlocks ..
+    ← getElem_nat_eq_getElem_toVector]
+  have hd : ↑b * width + ↑c < ArrayType.size (copyGather src srcMap).data := by
+    rw [Tensor.size_data]; simpa using hk
+  exact (get_data_eq_getElem_flat (copyGather src srcMap) _ hd).symm.trans
+    ((ArrayType.get_ofFnBlocks m width srcMap.get _ b c hd).trans
+      (get_data_eq_getElem_flat src _ _))
 
 /-- `dst[dstMap i] := src[srcMap i]` for every `i` of the shape: the `for_all` loop of
 `Vector.copySlice`. -/

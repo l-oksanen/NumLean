@@ -69,9 +69,16 @@ theorem flatLength_eq_mul (nI nX : Nat) : flatLength nI nX = nI * nX := by
 
 /-! ### The instance -/
 
-/-- Component `j` of a tensor: element `j` of its storage. -/
+/-- The block function of `ofFnBlocks` in the instance: component `j` of a tensor, element `j` of
+its storage. It is `flatEquiv t j` (`blockComp_eq_flatEquiv`), but a plain `@[inline]` function: with
+`flatEquiv` itself as the block function, the compiled `ofFn` and `replicate` of a tensor of
+tensors build the `Equiv` structure (closures and an `ofUFn` loop for its inverse) and call it
+through a closure for every block. -/
 @[inline] def blockComp (t : Tensor X I) (j : Fin (nI * nX)) : K :=
-  ArrayType.get t.data j.1 (by rw [t.size_data]; exact j.2)
+  ArrayType.get t.data j.1 (t.lt_size_data j.2)
+
+theorem blockComp_eq_flatEquiv (t : Tensor X I) (j : Fin (nI * nX)) :
+    blockComp t j = flatEquiv t j := rfl
 
 instance instHasDefaultFlatReprTensor : HasDefaultFlatRepr (Tensor X I) Ks where
 

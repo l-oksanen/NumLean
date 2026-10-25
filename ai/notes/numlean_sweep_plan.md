@@ -2616,6 +2616,44 @@ Names do not change; only the file.
 | `Tensor.lt_size_data_of` | `Algebra/Lawful.lean` | `Data/Tensor/Basic.lean`, after `lt_size_data`; kept, used in `Algebra/Lawful.lean`; not a duplicate of `lt_size_data` (it takes `k < size x.data` for another tensor `x`, not `k < nI * nX`) |
 | `Tensor.flatEquiv_zero` | `ToRn.lean` | `Algebra/Ops.lean`, after `zero_def` (needs it, and `Basic.lean` has no `Zero`) |
 
+### s14: flat entries once per direction; flat components through `flatEquiv` (T14, T4, T6-lite)
+
+**Kept** (`Data/Tensor/Basic.lean`): `getElem_flat` (`x.flat[k] = ArrayType.get x.data k`, entry →
+storage); its converse `get_data_eq_getElem_flat` (storage → entry; moved from `Lawful.lean`);
+`flatEquiv_apply_get` (the old `@[simp] flatEquiv_apply`, `flatEquiv x k = ArrayType.get x.data k`); and
+`flatEquiv_apply : flatEquiv x k = x.flat[k]`, the one bridge to the flat view (the old
+`flatEquiv_apply'` of `ToRn.lean`, under the name the bridge should have). `getElem_eq_getElem_flat`
+(the old `getElem_eq_getElem_flat_scalar` of `Equiv.lean`, moved to `Basic.lean`) is the cast lemma
+`A[i] = A.flat[(toFin i).1]` for a tensor of scalars (`n * 1` hidden, `rfl`): it cannot be derived
+from the other two, because `A` is indexed by an abstract `I'` and `A.flat` by `Fin (n * 1)`.
+
+**Deleted**: `Tensor.getElem_eq_arrayType_get` (`Data/ArrayType/TensorType.lean`: its two users,
+`toVector_copyGather` and `Tensor.getElem_gather`, now chain `get_data_eq_getElem_flat`);
+`getElem_ofFlat_scalar` (users: `getElem_eq_getElem_flat`, then `flat_ofFlat`); `flatEquiv_apply'`
+(`ToRn.lean`, `Tests/ToReal.lean`, `Rounding.lean`); `Tensor.getComp` and
+`norm_getElem_sq_eq_sum_getComp` (unused outside each other; `getComp_getElem_eq_get` stays for the
+`HasFlatRepr` side).
+
+**Statements through `flatEquiv x k`**: `dot_eq_sum_data`, `toReal_re_inner_self`,
+`toReal_rnorm_eq_sqrt_sum` (`Lawful.lean`), and `norm_toRn_sq`, `norm_toRn_eq_sqrt`, `norm_toCn_sq`,
+`norm_toCn_eq_sqrt` (`ToRn.lean`). The `@[simp ←]` attribute of the four `ToRn` lemmas is gone: their
+right-hand side is now in terms of `flatEquiv x k`, which `simp` rewrites to the storage element
+(`flatEquiv_apply_get`), so the reverse rule could not fire; the only users were the two `simp only
+[← norm_toRn_sq] at hd` of `Rounding.lean`, which now go through `← flatEquiv_apply` first, and three
+`example`s of `Tests/ToReal.lean`, which now state the lemma terms. `x.flat[k]` is in no statement of
+`Lawful.lean` or `ToRn.lean`.
+
+**`blockComp` stays**, with a justification in its docstring and `blockComp_eq_flatEquiv` (`rfl`):
+using `flatEquiv` as the block function of `ofFnBlocks` in the instance makes the compiled
+`Tensor.ofFn` of a tensor of tensors build the `Equiv` structure (a specialisation of
+`flatEquiv` with two lambdas and an `ofUFn` loop for the inverse) and call it through a closure per
+block. With `blockComp` the C of the benchmark's `mkRows` (`ofFnBlocks.inner`, `ofFnBlocks.loop`,
+`mkRows`) is identical to the s13 build after renaming variables; `replicate` uses the same block
+function.
+
+`lake build NumLean Tests` and the five benchmarks succeed with no warnings; the `tests` executable
+passes.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

@@ -24,13 +24,12 @@ coordinates; the inverse laws `toRn_fromRn`, `fromRn_toRn` need `LawfulROps` and
 model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_smul`,
 `toRnIsometryEquiv` in `Data/Tensor/Algebra/Lawful.lean`).
 
-* `flatEquiv_apply'`: the coordinates through the flat view `x.flat[k]`; `toRn_apply` and
-  `toCn_apply` read the coordinates of `toRn`, `toCn` off `flatEquiv`;
+* `toRn_apply` and `toCn_apply` read the coordinates of `toRn`, `toCn` off `flatEquiv`
+  (`flatEquiv_apply` relates them to the entries `x.flat[k]` of the flat view);
 * `toRn_fromRn`, `fromRn_toRn`, `toRn_injective`, `toRn_surjective`: `fromRn` is the inverse of
   `toRn` (`LawfulROps`, no tensor ops); `toRn_zero`, `flatEquiv_zero`: the zero tensor;
-* `norm_toRn_sq`, `norm_toCn_sq`, `norm_toRn_eq_sqrt`: the norm as a sum over the flat entries;
-  they are `simp` lemmas from right to left, so `simp` turns `∑ k, toReal (x.flat[k]) ^ 2` and its
-  square root into `‖toRn x‖ ^ 2` and `‖toRn x‖`;
+* `norm_toRn_sq`, `norm_toCn_sq`, `norm_toRn_eq_sqrt`: the norm as a sum over the flat coordinates
+  `flatEquiv x k`;
 * `toCn_apply_eq_toRn`: for a real storage scalar (`ROps K`, `LawfulRoundingROps K`) `toCn` is `toRn`
   cast into `ℂ`;
 * `toRealVec`, `toRealMatrix`, `toComplexVec`, `toComplexMatrix`: the entries of a vector or
@@ -53,17 +52,6 @@ variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [IndexType I nI]
 
-section FlatEquiv
-
-variable [HasDefaultFlatRepr K Ks]
-
-/-- The coordinates of `flatEquiv` through the flat view `x.flat`. -/
-theorem flatEquiv_apply' (x : Tensor X I) (k : Fin (nI * nX)) :
-    flatEquiv x k = (x.flat : Tensor K (Fin (nI * nX)))[k] := by
-  rw [flatEquiv_apply, getElem_flat]
-
-end FlatEquiv
-
 variable [ToReal K]
 
 /-- The flat coordinates of a tensor, mapped to `ℝ` by `toReal`: `toLp 2 ∘ (toReal ∘ ·) ∘
@@ -84,27 +72,17 @@ theorem flatEquiv_fromRn (w : EuclideanSpace ℝ (Fin (nI * nX))) (k : Fin (nI *
     flatEquiv (fromRn w : Tensor X I) k = ToReal.ofReal (w k) := by
   simp [fromRn]
 
-section Flat
-
-variable [HasDefaultFlatRepr K Ks]
-
-/-- The squared norm of `toRn x` is the sum of the squares of the flat entries. `simp` rewrites
-the sum into `‖toRn x‖ ^ 2`. -/
-@[simp ←]
+/-- The squared norm of `toRn x` is the sum of the squares of the flat coordinates. -/
 theorem norm_toRn_sq (x : Tensor X I) :
-    ‖toRn x‖ ^ 2 = ∑ k : Fin (nI * nX), toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) ^ 2 := by
+    ‖toRn x‖ ^ 2 = ∑ k : Fin (nI * nX), toReal (flatEquiv x k) ^ 2 := by
   rw [EuclideanSpace.norm_sq_eq]
   refine Finset.sum_congr rfl fun k _ => ?_
-  rw [toRn_apply, flatEquiv_apply', Real.norm_eq_abs, sq_abs]
+  rw [toRn_apply, Real.norm_eq_abs, sq_abs]
 
-/-- `‖toRn x‖` is the square root of the sum of the squares of the flat entries. `simp` rewrites
-the square root into `‖toRn x‖`. -/
-@[simp ←]
+/-- `‖toRn x‖` is the square root of the sum of the squares of the flat coordinates. -/
 theorem norm_toRn_eq_sqrt (x : Tensor X I) :
-    ‖toRn x‖ = √(∑ k : Fin (nI * nX), toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) ^ 2) := by
+    ‖toRn x‖ = √(∑ k : Fin (nI * nX), toReal (flatEquiv x k) ^ 2) := by
   rw [← norm_toRn_sq, Real.sqrt_sq (norm_nonneg _)]
-
-end Flat
 
 end NumLean.Tensor
 
@@ -126,23 +104,16 @@ noncomputable def toCn (x : Tensor X I) : EuclideanSpace ℂ (Fin (nI * nX)) :=
 theorem toCn_apply (x : Tensor X I) (k : Fin (nI * nX)) :
     toCn x k = RCOps.toComplex (flatEquiv x k) := rfl
 
-variable [HasDefaultFlatRepr K Ks]
-
-/-- The squared norm of `toCn x` is the sum of the squared moduli of the flat entries. `simp`
-rewrites the sum into `‖toCn x‖ ^ 2`. -/
-@[simp ←]
+/-- The squared norm of `toCn x` is the sum of the squared moduli of the flat coordinates. -/
 theorem norm_toCn_sq (x : Tensor X I) :
-    ‖toCn x‖ ^ 2 =
-      ∑ k : Fin (nI * nX), ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2 := by
+    ‖toCn x‖ ^ 2 = ∑ k : Fin (nI * nX), ‖RCOps.toComplex (flatEquiv x k)‖ ^ 2 := by
   rw [EuclideanSpace.norm_sq_eq]
   refine Finset.sum_congr rfl fun k _ => ?_
-  rw [toCn_apply, flatEquiv_apply']
+  rw [toCn_apply]
 
-/-- `‖toCn x‖` is the square root of the sum of the squared moduli of the flat entries. -/
-@[simp ←]
+/-- `‖toCn x‖` is the square root of the sum of the squared moduli of the flat coordinates. -/
 theorem norm_toCn_eq_sqrt (x : Tensor X I) :
-    ‖toCn x‖ =
-      √(∑ k : Fin (nI * nX), ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2) := by
+    ‖toCn x‖ = √(∑ k : Fin (nI * nX), ‖RCOps.toComplex (flatEquiv x k)‖ ^ 2) := by
   rw [← norm_toCn_sq, Real.sqrt_sq (norm_nonneg _)]
 
 end Complex

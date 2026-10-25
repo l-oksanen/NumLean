@@ -73,9 +73,6 @@ theorem getElem_mk (xs : Ks) (hxs : ArrayType.size xs = nI * nX) (i : I) :
     HasFlatRepr.get xs (offset (nX := nX) i) ((offset_add_width_le_nI_mul i).trans_eq hxs.symm) :=
   rfl
 
-def getComp (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) : K :=
-  ArrayType.get xs.data ((toFin i).1 * nX + j) (xs.index_lt_size i j hj)
-
 @[simp]
 theorem getComp_getElem_eq_get (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
     HasFlatRepr.getComp (Ks := Ks) xs[i] j hj
@@ -296,7 +293,25 @@ theorem getElem_flat (xs : Tensor X I) (k : Fin (nI * nX)) :
   simp [getElem_eq_get, get, flat, offset, IndexType.toFin]
   rfl
 
+/-- Element `k` of the storage is entry `k` of the flat view. -/
+theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
+    ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
+  (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
+
 end Flat
+
+section ScalarFlat
+
+variable {R Rs : Type _} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {I' : Type _} {n : Nat}
+  [IndexType I' n]
+
+/-- The entry of a tensor of scalars at `i` is the entry `toFin i` of its flat view (the cast
+`n * 1 = n` hidden). -/
+theorem getElem_eq_getElem_flat (A : Tensor R I') (i : I') :
+    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
+end ScalarFlat
 
 /-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
 theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
@@ -338,8 +353,20 @@ def flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K) where
     simp
 
 @[simp]
-theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+theorem flatEquiv_apply_get (x : Tensor X I) (k : Fin (nI * nX)) :
     flatEquiv x k = ArrayType.get x.data k.1 (x.lt_size_data k.2) := rfl
+
+section FlatBridge
+
+variable [HasDefaultFlatRepr K Ks]
+
+/-- The one bridge between the coordinates `flatEquiv x k` and the entries `x.flat[k]` of the flat
+view. -/
+theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+    flatEquiv x k = (x.flat : Tensor K (Fin (nI * nX)))[k] := by
+  rw [flatEquiv_apply_get, getElem_flat]
+
+end FlatBridge
 
 @[simp]
 theorem flatEquiv_symm_apply_data (f : Fin (nI * nX) → K) :

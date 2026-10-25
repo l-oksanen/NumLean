@@ -46,25 +46,24 @@ variable {X I Ks K : Type} {nX nI : ℕ} [HasDefaultFlatRepr X Ks] [ArrayType Ks
   [HasFlatRepr X Ks nX] [IndexType I nI] [HasDefaultFlatRepr K Ks]
 
 example [ToReal K] (x : Tensor X I) :
-    √(∑ k : Fin (nI * nX), toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) ^ 2) = ‖toRn x‖ := by
-  simp
+    √(∑ k : Fin (nI * nX), toReal (flatEquiv x k) ^ 2) = ‖toRn x‖ :=
+  (norm_toRn_eq_sqrt x).symm
 
 example [ToReal K] (x : Tensor X I) :
-    ∑ k : Fin (nI * nX), toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) ^ 2 = ‖toRn x‖ ^ 2 := by
-  simp
+    ∑ k : Fin (nI * nX), toReal (flatEquiv x k) ^ 2 = ‖toRn x‖ ^ 2 :=
+  (norm_toRn_sq x).symm
 
 example {R : Type} [FieldOps R] [RCOps R K] [ToReal R] (x : Tensor X I) :
-    √(∑ k : Fin (nI * nX), ‖RCOps.toComplex ((x.flat : Tensor K (Fin (nI * nX)))[k])‖ ^ 2) =
-      ‖toCn x‖ := by
-  simp
+    √(∑ k : Fin (nI * nX), ‖RCOps.toComplex (flatEquiv x k)‖ ^ 2) = ‖toCn x‖ :=
+  (norm_toCn_eq_sqrt x).symm
 
 example [ToReal K] (x : Tensor X I) (k : Fin (nI * nX)) :
     toRn x k = toReal ((x.flat : Tensor K (Fin (nI * nX)))[k]) := by
-  rw [toRn_apply, flatEquiv_apply']
+  rw [toRn_apply, flatEquiv_apply]
 
 /-- At a float tensor, with the sizes spelled as numerals. -/
 example (x : Float^[3]) (k : Fin (3 * 1)) : toRn x k = toReal (x.flat[k]) := by
-  rw [toRn_apply, flatEquiv_apply']
+  rw [toRn_apply, flatEquiv_apply]
 
 example (x : Float^[3]) (i : Fin 3) :
     toRealVec x i = toRn x (Fin.cast (Nat.mul_one 3).symm i) := toRealVec_eq_toRn x i
@@ -78,7 +77,7 @@ example (f : Fin 3 → Float) : Tensor.equivFun.symm f = (Tensor.ofFn f : Float^
 
 example : toRn (0 : Float^[3]) = 0 := toRn_zero
 
-example (x : Float^[3]) (k : Fin (3 * 1)) : Tensor.flatEquiv x k = x.flat[k] := flatEquiv_apply' x k
+example (x : Float^[3]) (k : Fin (3 * 1)) : Tensor.flatEquiv x k = x.flat[k] := flatEquiv_apply x k
 
 example (w : EuclideanSpace ℝ (Fin (3 * 1))) : (Tensor.fromRn w : Float^[3]) =
     Tensor.flatEquiv.symm fun k => ToReal.ofReal (w k) := rfl
