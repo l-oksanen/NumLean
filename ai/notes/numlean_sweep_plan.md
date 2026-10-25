@@ -1443,6 +1443,22 @@ tactic execution 300 → 220 ms (`Float64`) and 230 → 125 ms (`Float32`), `sim
 `norm_num` 130/105 → 85 ms, `elaboration` 250 → 380/390 ms (the `rfl`/`decide` of the table entries
 and the shape proofs are term elaboration now). Not worse than noise overall.
 
+### s8: the model's `sub` lemmas from `add` (S8)
+
+In `IEEE/Ops.lean` (namespace `Float.Model.UnpackedFloat`):
+
+- `sub_eq_add_neg : UnpackedFloat.sub spec x y = UnpackedFloat.add spec x y.neg` holds for all
+  arguments, with no canonicity hypothesis. Every case of core's `sub` matches `add x y.neg`
+  definitionally, except finite/finite, where `s₂.apply m - … = (-s₂).apply m + …` needs a split
+  on `s₂`.
+- The seven `sub` lemmas are now derived from the `add` ones through `neg_isCanonical`,
+  `isFinite_neg` and `toReal_neg`, and their statements are unchanged. Those three `neg` lemmas
+  moved up to sit before the `sub` block. The private `sub_spec` is deleted.
+- The alignment identity that `add_spec` and `toReal_add_finite_of_abs_lt` both wrote out is now
+  one public lemma, `toReal_aligned_add` (the name the plan proposed). It says that the integer
+  sum of the mantissas, aligned to `min e₁ e₂` and scaled by `2 ^ min e₁ e₂`, equals
+  `toReal x + toReal y`.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

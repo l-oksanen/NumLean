@@ -214,6 +214,17 @@ theorem shift_val (m : ℕ) (e t : ℤ) (h : t ≤ e) :
   rw [← zpow_natCast, Int.toNat_of_nonneg (by omega), mul_assoc, ← zpow_add₀ (by norm_num)]
   congr 2; ring
 
+/-- Aligning two finite floats to the smaller exponent and adding the signed integer mantissas
+gives the exact sum. -/
+theorem toReal_aligned_add (s₁ : Sign) (m₁ : ℕ) (e₁ : ℤ) (hm₁ : 0 < m₁) (s₂ : Sign) (m₂ : ℕ)
+    (e₂ : ℤ) (hm₂ : 0 < m₂) :
+    (((s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 +
+        s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1 : ℤ) : ℝ)) * 2 ^ (min e₁ e₂)
+      = toReal (.finite s₁ m₁ e₁ hm₁) + toReal (.finite s₂ m₂ e₂ hm₂) := by
+  simp only [decreaseExponent, Int.cast_add, Sign.cast_apply, toReal]
+  rw [add_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
+    shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
+
 private theorem add_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.add spec x y) ∧
     ((UnpackedFloat.add spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
@@ -223,16 +234,10 @@ private theorem add_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
         (toReal (UnpackedFloat.add spec x y))) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.add]
   case finite.finite s₁ m₁ e₁ hm₁ s₂ m₂ e₂ hm₂ =>
-    have hmin : spec.minExponent ≤ min e₁ e₂ := le_min hx.1 hy.1
-    have hM : (((s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 +
-        s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1 : ℤ) : ℝ)) * 2 ^ (min e₁ e₂)
-        = toReal (.finite s₁ m₁ e₁ hm₁) + toReal (.finite s₂ m₂ e₂ hm₂) := by
-      simp only [decreaseExponent, Int.cast_add, Sign.cast_apply, toReal]
-      rw [add_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
-        shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
     have := normalize_spec (spec := spec) (s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 +
-        s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1) (min e₁ e₂) .positive hmin
-    rw [hM] at this
+        s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1) (min e₁ e₂) .positive
+      (le_min hx.1 hy.1)
+    rw [toReal_aligned_add _ _ _ hm₁ _ _ _ hm₂] at this
     exact ⟨this.1, fun _ => ⟨rfl, rfl, this.2.1, this.2.2⟩⟩
   all_goals (try split) <;> simp [IsFinite, isFinite, IsCanonical, toReal]
   all_goals first
@@ -289,80 +294,61 @@ theorem toReal_add_finite_of_abs_lt {s₁ : Sign} {m₁ : ℕ} {e₁ : ℤ} {hm�
     toReal (UnpackedFloat.add spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
       = toReal (.finite s₁ m₁ e₁ hm₁) + toReal (.finite s₂ m₂ e₂ hm₂) := by
   simp only [UnpackedFloat.add]
-  have hM : (((s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 +
-      s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1 : ℤ) : ℝ)) * 2 ^ (min e₁ e₂)
-      = toReal (.finite s₁ m₁ e₁ hm₁) + toReal (.finite s₂ m₂ e₂ hm₂) := by
-    simp only [decreaseExponent, Int.cast_add, Sign.cast_apply, toReal]
-    rw [add_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
-      shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
-  rw [← hM] at h ⊢
+  rw [← toReal_aligned_add] at h ⊢
   exact toReal_normalize_of_natAbs_lt _ _ _ (le_min hx.1 hy.1) (natAbs_lt_of_abs_mul_lt _ _ h)
 
+theorem neg_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x) :
+    IsCanonical spec x.neg := by
+  cases x <;> simp_all [UnpackedFloat.neg, IsCanonical]
 
-private theorem sub_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
-    IsCanonical spec (UnpackedFloat.sub spec x y) ∧
-    ((UnpackedFloat.sub spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
-      |toReal (UnpackedFloat.sub spec x y) - (toReal x - toReal y)|
-        ≤ spec.unitRoundoff * |toReal x - toReal y| ∧
-      IsNearestFloat spec.mantissaBits spec.minExponent (toReal x - toReal y)
-        (toReal (UnpackedFloat.sub spec x y))) := by
-  cases x <;> cases y <;> simp only [UnpackedFloat.sub]
-  case finite.finite s₁ m₁ e₁ hm₁ s₂ m₂ e₂ hm₂ =>
-    have hmin : spec.minExponent ≤ min e₁ e₂ := le_min hx.1 hy.1
-    have hM : (((s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 -
-        s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1 : ℤ) : ℝ)) * 2 ^ (min e₁ e₂)
-        = toReal (.finite s₁ m₁ e₁ hm₁) - toReal (.finite s₂ m₂ e₂ hm₂) := by
-      simp only [decreaseExponent, Int.cast_sub, Sign.cast_apply, toReal]
-      rw [sub_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
-        shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
-    have := normalize_spec (spec := spec) (s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 -
-        s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1) (min e₁ e₂) .positive hmin
-    rw [hM] at this
-    exact ⟨this.1, fun _ => ⟨rfl, rfl, this.2.1, this.2.2⟩⟩
-  all_goals (try split) <;> simp [IsFinite, isFinite, IsCanonical, toReal]
-  all_goals first
-    | exact isNearestFloat_self isBinaryFloat_zero
-    | exact ⟨hx, by positivity, isNearestFloat_self (isBinaryFloat_toReal hx)⟩
-    | exact ⟨hy, by positivity, isNearestFloat_self (isBinaryFloat_toReal hy).neg⟩
+theorem isFinite_neg (x : UnpackedFloat) : x.neg.IsFinite ↔ x.IsFinite := by
+  cases x <;> simp [UnpackedFloat.neg, IsFinite, isFinite]
+
+theorem toReal_neg (x : UnpackedFloat) : toReal x.neg = -toReal x := by
+  cases x <;> simp [UnpackedFloat.neg, toReal]
+
+/-- `sub` is `add` of the negation, in every case: core's `sub` is `add` with `y`'s sign flipped. -/
+theorem sub_eq_add_neg (x y : UnpackedFloat) :
+    UnpackedFloat.sub spec x y = UnpackedFloat.add spec x y.neg := by
+  cases x <;> cases y <;> simp only [UnpackedFloat.sub, UnpackedFloat.add, UnpackedFloat.neg]
+  case finite.finite _ _ _ _ s₂ _ _ _ =>
+    cases s₂ <;> simp [Sign.apply, _root_.sub_eq_add_neg]
 
 /-- Finite operands give a finite result (before packing, so without overflow). -/
 theorem isFinite_sub_of_isFinite (x y : UnpackedFloat) (hx : x.IsFinite) (hy : y.IsFinite) :
     (UnpackedFloat.sub spec x y).IsFinite := by
-  cases x <;> cases y <;>
-    first
-    | (simp [IsFinite, isFinite] at hx; done)
-    | (simp [IsFinite, isFinite] at hy; done)
-    | (simp only [UnpackedFloat.sub]
-       first
-       | exact isFinite_normalize _ _ _
-       | exact isFinite_roundWithAccuracy _ _ _ _ _
-       | assumption
-       | rfl
-       | (split <;> rfl))
+  rw [sub_eq_add_neg]
+  exact isFinite_add_of_isFinite x y.neg hx ((isFinite_neg y).2 hy)
 
 theorem sub_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
-    (hy : IsCanonical spec y) : IsCanonical spec (UnpackedFloat.sub spec x y) :=
-  (sub_spec x y hx hy).1
+    (hy : IsCanonical spec y) : IsCanonical spec (UnpackedFloat.sub spec x y) := by
+  rw [sub_eq_add_neg]
+  exact add_isCanonical x y.neg hx (neg_isCanonical y hy)
 
 /-- A finite result has finite operands. -/
 theorem isFinite_of_isFinite_sub (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).IsFinite) :
-    x.IsFinite ∧ y.IsFinite :=
-  let h := (sub_spec x y hx hy).2 h
-  ⟨h.1, h.2.1⟩
+    x.IsFinite ∧ y.IsFinite := by
+  rw [sub_eq_add_neg] at h
+  have := isFinite_of_isFinite_add x y.neg hx (neg_isCanonical y hy) h
+  exact ⟨this.1, (isFinite_neg y).1 this.2⟩
 
 theorem toReal_sub_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).IsFinite) :
     |toReal (UnpackedFloat.sub spec x y) - (toReal x - toReal y)|
-      ≤ spec.unitRoundoff * |toReal x - toReal y| :=
-  ((sub_spec x y hx hy).2 h).2.2.1
+      ≤ spec.unitRoundoff * |toReal x - toReal y| := by
+  rw [sub_eq_add_neg] at h ⊢
+  have := toReal_add_error_le x y.neg hx (neg_isCanonical y hy) h
+  rwa [toReal_neg, ← _root_.sub_eq_add_neg] at this
 
 /-- A finite result of `sub` is a nearest float of the exact result. -/
 theorem isNearestFloat_toReal_sub (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) (h : (UnpackedFloat.sub spec x y).IsFinite) :
     IsNearestFloat spec.mantissaBits spec.minExponent (toReal x - toReal y)
-      (toReal (UnpackedFloat.sub spec x y)) :=
-  ((sub_spec x y hx hy).2 h).2.2.2
+      (toReal (UnpackedFloat.sub spec x y)) := by
+  rw [sub_eq_add_neg] at h ⊢
+  have := isNearestFloat_toReal_add x y.neg hx (neg_isCanonical y hy) h
+  rwa [toReal_neg, ← _root_.sub_eq_add_neg] at this
 
 /-- `sub` of two finite floats is exact when the exact difference is below `2^p` units of the
 smaller exponent (the aligned integer difference then fits the mantissa). -/
@@ -373,15 +359,10 @@ theorem toReal_sub_finite_of_abs_lt {s₁ : Sign} {m₁ : ℕ} {e₁ : ℤ} {hm�
       < (2 : ℝ) ^ ((spec.mantissaBits : ℤ) + min e₁ e₂)) :
     toReal (UnpackedFloat.sub spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
       = toReal (.finite s₁ m₁ e₁ hm₁) - toReal (.finite s₂ m₂ e₂ hm₂) := by
-  simp only [UnpackedFloat.sub]
-  have hM : (((s₁.apply ↑(decreaseExponent m₁ e₁ (min e₁ e₂)).1 -
-      s₂.apply ↑(decreaseExponent m₂ e₂ (min e₁ e₂)).1 : ℤ) : ℝ)) * 2 ^ (min e₁ e₂)
-      = toReal (.finite s₁ m₁ e₁ hm₁) - toReal (.finite s₂ m₂ e₂ hm₂) := by
-    simp only [decreaseExponent, Int.cast_sub, Sign.cast_apply, toReal]
-    rw [sub_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
-      shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
-  rw [← hM] at h ⊢
-  exact toReal_normalize_of_natAbs_lt _ _ _ (le_min hx.1 hy.1) (natAbs_lt_of_abs_mul_lt _ _ h)
+  have hneg := toReal_neg (.finite s₂ m₂ e₂ hm₂)
+  rw [_root_.sub_eq_add_neg, ← hneg] at h ⊢
+  rw [sub_eq_add_neg]
+  exact toReal_add_finite_of_abs_lt hx (neg_isCanonical _ hy) h
 
 private theorem mul_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.mul spec x y) ∧
@@ -568,16 +549,6 @@ theorem toReal_div_error_le (x y : UnpackedFloat) (hx : IsCanonical spec x)
       ≤ spec.unitRoundoff * |toReal x / toReal y|
         + spec.underflowBound :=
   (div_spec x y hx hy).2 hxf hyf h
-
-theorem neg_isCanonical (x : UnpackedFloat) (hx : IsCanonical spec x) :
-    IsCanonical spec x.neg := by
-  cases x <;> simp_all [UnpackedFloat.neg, IsCanonical]
-
-theorem isFinite_neg (x : UnpackedFloat) : x.neg.IsFinite ↔ x.IsFinite := by
-  cases x <;> simp [UnpackedFloat.neg, IsFinite, isFinite]
-
-theorem toReal_neg (x : UnpackedFloat) : toReal x.neg = -toReal x := by
-  cases x <;> simp [UnpackedFloat.neg, toReal]
 
 /-! ## Packing results -/
 
