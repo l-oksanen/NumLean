@@ -877,6 +877,20 @@ LawfulSetElem cont (Fin n)` in `Interfaces/SetElem.lean`, next to the `SetElem c
 (the `valid` predicates of core's `GetElem cont (Fin n)` and that instance agree, so the two laws are
 the `Nat` laws at `i.1`, `j.1`).
 
+### s11: `FinRangeView` stores an `Equiv` (I30)
+
+`Fold.FinRangeView xs` (`Interfaces/Fold/Fin.lean`) had the fields `size`, `fromFin`, `mem_fromFin`,
+`toFin`, `toFin_fromFin`, `fromFin_toFin`, `entries_eq`; it now has `size : Nat`,
+`equiv : {a // a ∈ xs} ≃ Fin size` and `entries_eq : entries xs = (List.finRange size).map equiv.symm`.
+`fromFin i := (view.equiv.symm i).1`, `mem_fromFin`, `toFin a h := view.equiv ⟨a, h⟩` are definitions
+and theorems of the namespace, `toFin_fromFin` and `fromFin_toFin` are `@[simp]` theorems. Removed:
+`FinRangeView.rangeIsoFin` (it is `view.equiv`; no user). `ofEntries` and `finViewNat` are ported
+(`finViewNat`'s `equiv` has `invFun i := ⟨lo + i, _⟩`, so `(finViewNat lo hi).size = hi - lo` and
+`.fromFin i = lo + i` still hold by `rfl`); `finViewInt`, `finViewRcoProd` and `finViewZeroHTuple`
+are `ofEntries` and needed no change, nor did the theorem statements. `Tests/FoldFin.lean`: the
+examples that unfolded `finViewNat 0 n` with `simp [Fold.finViewNat]` also unfold `fromFin`
+(`simp [Fold.finViewNat, Fold.FinRangeView.fromFin]`, one `rfl` for the `Equiv` coercion).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 

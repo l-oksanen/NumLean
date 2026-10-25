@@ -28,7 +28,8 @@ example {α : Type u} [LE α] [LT α] {p q : HTuple.Profile}
 example (n : Nat) : (Fold.finViewNat 0 n).size = n := rfl
 
 example (n : Nat) (i : Fin n) : (Fold.finViewNat 0 n).fromFin i = i := by
-  simp [Fold.finViewNat]
+  simp [Fold.finViewNat, Fold.FinRangeView.fromFin]
+  rfl
 
 example (n : Nat) (i : Fin n) :
     (Fold.finViewNat 0 n).toFin ((Fold.finViewNat 0 n).fromFin i)
@@ -37,7 +38,7 @@ example (n : Nat) (i : Fin n) :
 
 example (n : Nat) (i : Nat) (h : i ∈ (0...n : Std.Rco Nat)) :
     (Fold.finViewNat 0 n).fromFin ((Fold.finViewNat 0 n).toFin i h) = i := by
-  simp [Fold.finViewNat]
+  simp
 
 example (n : Nat) (init : β)
     (f : (i : Nat) → i ∈ (0...n : Std.Rco Nat) → β → β) :
@@ -66,28 +67,28 @@ example (n : Nat) :
     ∑ a ∈ (NumLean.entries (0...n : Std.Rco Nat)).toFinset, a.1 =
       ∑ i : Fin n, (i : Nat) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewNat] using
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
       (Fold.finViewNat.{0} 0 n).sum_entries_eq_fin_sum (fun a => (a.1 : Nat))
 
 example (n : Nat) :
     ∏ a ∈ (NumLean.entries (0...n : Std.Rco Nat)).toFinset, (a.1 + 1) =
       ∏ i : Fin n, ((i : Nat) + 1) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewNat] using
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
       (Fold.finViewNat.{0} 0 n).prod_entries_eq_fin_prod (fun a => (a.1 : Nat) + 1)
 
 example (n : Nat) :
     Fold.fold (0...n : Std.Rco Nat) 0 (fun i _h acc => acc + i) =
       0 + ∑ i : Fin n, (i : Nat) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewNat] using
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
       (Fold.finViewNat 0 n).fold_eq_fin_sum 0 (fun i _ => i)
 
 example (n : Nat) :
     Fold.fold (0...n : Std.Rco Nat) 1 (fun i _h acc => acc * (i + 1)) =
       1 * (∏ i : Fin n, ((i : Nat) + 1)) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewNat] using
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
       (Fold.finViewNat 0 n).fold_eq_fin_prod 1 (fun i _ => i + 1)
 
 example (lo hi : Int) (init : β)
