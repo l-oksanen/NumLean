@@ -60,7 +60,10 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     (`NumLean/Data/ByteRepr/Scalars.lean`), `Complex64`, `Complex32`, `Uninitialized k` (`k` padding
     bytes, reads `()`), and products with C layout and explicit padding: each field sits at a
     multiple of its alignment and the size is padded to the largest alignment (`Float64 × Int8` is 16
-    bytes, `Float32 × Int8` is 8; `Tests/ByteRepr.lean`).
+    bytes, `Float32 × Int8` is 8; `Tests/ByteRepr.lean`). An encoding through another type is the
+    builder `ByteRepr.ofEquiv to of of_to` (read `of ∘ read`, write `write ∘ to`, the laws proved
+    once from `of (to x) = x`): the `IntN` instances go through `UIntN`, and `Complex64`/`Complex32`
+    through the pairs `Float64 × Float64`/`Float32 × Float32` (`re` at `0`, `im` at `8`/`4`).
   - **`Buffer K`** (`NumLean/Data/Buffer/`): the quotient of `ByteArray` by `Buffer.Rel K` (same
     element count, same decoded element at every index). Padding bytes, trailing bytes and `NaN`
     payloads are invisible, so `Buffer.ext` and `Buffer.ofArray_toArray` hold for every `K`,
@@ -193,7 +196,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     all in `NumLean/Data/ByteRepr/Native.lean`.
   - The `lcProof` bodies (`grep -rl lcProof NumLean`): `USize` offsets and indices, and sizes, are
     taken as in bounds. In `NumLean/Interfaces/ByteRepr.lean` (`ureadElemImpl`/`uwriteElemImpl`, the
-    product `Impl`s), `NumLean/Data/ByteRepr/Scalars.lean`, `NumLean/Data/Buffer/Basic.lean`,
+    product `Impl`s), `NumLean/Data/Buffer/Basic.lean`,
     `NumLean/Data/Buffer/InPlace.lean`, `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`, `NumLean/Data/ArrayType/TensorScatter.lean`,
     `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Tensor/HasFlatRepr.lean`,

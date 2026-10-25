@@ -1627,6 +1627,37 @@ The Complex64 rows and the Complex32 scal/axpy rows run the same C as before and
 noise of the controls. The Complex32 inner product is faster: it has four independent lanes instead
 of one accumulator chain. There is no regression.
 
+### s17: `ByteRepr` builders for the Int and Complex instances (T18)
+
+- New `@[instance_reducible, inline] def ByteRepr.ofEquiv (to : X → U) (of : U → X)
+  (of_to : ∀ x, of (to x) = x) : ByteRepr X n` (`Interfaces/ByteRepr.lean`, § Builders, after the
+  product instance), for `[ByteRepr U n]`: `read`/`uread` are `of ∘ read`/`of ∘ uread` of `U`,
+  `write`/`uwrite` are `write`/`uwrite` of `U` at `to x`, `align := alignOf U`, and the laws are
+  proved once.
+- (a) `Int8/16/32/64` are one line each, `.ofEquiv IntN.toUIntN IntN.ofUIntN (fun _ => rfl)`. Core
+  has no lemma `IntN.ofUIntN_toUIntN`; the round trip is definitional.
+- (b) `Complex64`/`Complex32` are `.ofEquiv (U := Float64 × Float64) (fun z => (z.re, z.im))
+  (fun p => ⟨p.1, p.2⟩) (fun _ => rfl)` (resp. `Float32`). The product layout is the same: `re` at
+  `0`, `im` at `roundUp 8 8 = 8` (`4`), align `8` (`4`), size `prodSize 8 8 8 8`, which reduces to
+  the instance's literal `16` (`8`). The product fast paths are the components' `uread`/`uwrite`
+  at `USize` offsets. **Choice by the C:** I tried both options of the plan. A pair builder
+  (`ofPair mk fst snd`, with the old `implemented_by` fast paths written generically) and `ofEquiv`
+  of the product both gave element loops identical to the old instances (see below). I kept the
+  product route because it needs no second builder: the 2 × 75 lines are gone, with
+  `Complex64/32.read/write/uread/uwrite` and their `Impl`s, and `ofPair` was not kept.
+  `Data/ByteRepr/Scalars.lean` no longer contains `lcProof`, so it is out of the README's
+  `lcProof` file list.
+- (c) The private `congrArgTwo` is deleted. `congrArg₂` is Batteries' (`Batteries.Logic`), not
+  core's; `Interfaces/ByteRepr.lean` imports only `Init`, and nothing needs it any more.
+- **Codegen.** `lake env lean -c` on a scratch file, before and after, with eight loops per type
+  over `Buffer Int32`, `Buffer Int64`, `Buffer Complex64` and `Buffer Complex32`: a sum over `uget`
+  (`USize` index) and over `get` (`Nat` index), and a set loop over `uset` and over `set`. The C is
+  **byte-identical** (756 lines, `diff` empty) for both the pair builder and the final product route.
+  The loops are inline `memcpy` reads and writes at `i << 4` and `+ 8` (`i << 3` and `+ 4`), with
+  no `lean_apply` and no allocation; the only boxing is in the `_boxed` wrappers.
+  `Tests/ByteRepr.lean`, `Tests/Complex64Buffer.lean` and `Tests/IntegerTensors.lean` pass in
+  `lake build Tests` and `lake exe tests`.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

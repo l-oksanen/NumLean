@@ -376,4 +376,39 @@ arithmetic into constants. -/
         have := hj (roundUp nX (alignOf Y) + j) (by omega)
         rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
 
+/-! ### Builders -/
+
+namespace ByteRepr
+
+section OfEquiv
+
+variable {X U : Type} {n : Nat} [ByteRepr U n]
+
+/-- `X` stored as its image under `to` in the encoding of `U`: `read` is `of ∘ read`, `write` is
+`write ∘ to`, and the fast paths are those of `U`. `of_to` makes it a left inverse, which is all the
+read-after-write law needs. For `Int8/16/32/64` through `UInt8/16/32/64`, where `to` and `of` are
+the identity at run time, and for `Complex64`/`Complex32` through the pairs `Float64 × Float64` and
+`Float32 × Float32` (`re` at `0`, `im` at the size of the component, by the C layout of products).
+`@[inline]`, so that an instance built with it unfolds to `U`'s accessors in a loop. -/
+@[instance_reducible, inline] def ofEquiv (to : X → U) (of : U → X) (of_to : ∀ x, of (to x) = x) :
+    ByteRepr X n where
+  align := alignOf U
+  read bs off h := of (read bs off h)
+  write bs off x h := write bs off (to x) h
+  size_write := size_write (X := U)
+  read_write := by
+    intro bs off x h
+    show of (read _ _ _) = x
+    rw [read_write, of_to]
+  getElem?_write_of_disjoint hj := getElem?_write_of_disjoint (X := U) hj
+  read_congr_offset hj := congrArg of (read_congr_offset (X := U) hj)
+  uread bs off h := of (uread bs off h)
+  uread_eq := congrArg of (uread_eq (X := U))
+  uwrite bs off x h := uwrite bs off (to x) h
+  uwrite_eq := uwrite_eq (X := U)
+
+end OfEquiv
+
+end ByteRepr
+
 end NumLean
