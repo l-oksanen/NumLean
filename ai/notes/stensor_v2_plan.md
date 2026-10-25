@@ -680,7 +680,9 @@ alternating ratio on this machine is 1–5%.
   loads and stores. The loop is bound by the `sqrt` and the two divisions.
 
 **Other versions.** Version 1 (today's `Float^[3]`/`Float^[3,3]`) is 20–21× version 3 for FEM and
-6.0–6.3× for P2P. Version 2 (structures by value) is 2.5× and 1.06–1.10×.
+6.0–6.3× for P2P. Version 2 (structures by value) is 2.5× and 1.06–1.10×. Against version 4,
+version 1 is 32–34× (FEM) and 6.6–7.0× (P2P) slower (the README's `### Using it in hot code` quotes
+both, always naming the version they are relative to).
 
 No kernel or library change was needed.
 
