@@ -43,9 +43,9 @@ example (A : STensor R h(n, n)) : A.trace = A.toMatrix.trace := trace_eq_trace A
 example (A B : STensor R h(m, n)) : A.ddot B = (A.toMatrixᵀ * B.toMatrix).trace :=
   ddot_eq_trace A B
 
--- the sum forms are in the `get` form; the same by `simp`
-example (A : STensor R h(m, n)) (v : STensor R h(n)) (i : Fin m) :
-    (A.matVecMul v).get (ix1 i) = ∑ j, A.get (ix2 i j) * v.get (ix1 j) := by simp [STensor.matVecMul]
+-- the sum forms are in the `x[i]` form; the same by `simp`
+example (A : STensor R h(m, n)) (v : STensor R h(n)) (i : ℕ) (hi : i < m) :
+    (A.matVecMul v)[i] = ∑ j : Fin n, A[i, (j : ℕ)] * v[(j : ℕ)] := by simp [STensor.matVecMul]
 
 example (x y : STensor R h(n)) : x.dot y = ∑ i, x.toVec i * y.toVec i := by simp [dot_eq_sum]
 

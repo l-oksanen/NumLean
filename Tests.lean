@@ -27,6 +27,7 @@ public import Tests.STensorReal
 public import Tests.STensorAxioms
 public import Tests.STensorA6
 public import Tests.STensorSet
+public import Tests.STensorSimpNF
 public import Tests.STensorSum
 public import Tests.ComplexFunctions
 public import Tests.Complex64Buffer

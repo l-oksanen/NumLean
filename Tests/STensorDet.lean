@@ -56,7 +56,7 @@ local instance : STensorOps ℚ (fun s => FinHTuple s → ℚ) where
 example (A : STensor ℚ h(2, 2)) : A.det = A.toMatrix.det := det_eq_det A
 
 example (A : STensor ℚ h(2, 2)) :
-    A.det = A.get (ix2 0 0) * A.get (ix2 1 1) - A.get (ix2 0 1) * A.get (ix2 1 0) := by
+    A.det = A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0] := by
   rw [det_eq_det, Matrix.det_fin_two]
   simp
 

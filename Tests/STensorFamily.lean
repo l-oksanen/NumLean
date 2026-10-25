@@ -86,7 +86,7 @@ example : True := by
 
 /-! ### Run-time round trips
 
-`(STensor.ofFn f : STensor R s).get i = f i` at every index, through the instance, for both scalars:
+`(STensor.ofFn f : STensor R s)[i] = f i` at every index, through the instance, for both scalars:
 at every covered shape (generated, count-checked) and at the fallback shapes `h(5,5)` and `h(17)`. -/
 
 /-- The check at a shape of rank 1 or 2: all indices, the component function the row-major offset. -/
@@ -119,15 +119,15 @@ round_trip_checks
 /-! ### The laws, by `simp` -/
 
 example (f : FinHTuple h(3,3) → Float) (i : FinHTuple h(3,3)) :
-    (STensor.ofFn f : STensor Float h(3,3)).get i = f i := by simp
-example (x : STensor Float h(3,3)) : STensor.ofFn x.get = x := by simp
+    (STensor.ofFn f : STensor Float h(3,3))[i] = f i := by simp
+example (x : STensor Float h(3,3)) : STensor.ofFn (fun i => x[i]) = x := by simp
 example (f : FinHTuple h(5,5) → Float) (i : FinHTuple h(5,5)) :
-    (STensor.ofFn f : STensor Float h(5,5)).get i = f i := by simp
-example (x : STensor Float h(17)) : STensor.ofFn x.get = x := by simp
+    (STensor.ofFn f : STensor Float h(5,5))[i] = f i := by simp
+example (x : STensor Float h(17)) : STensor.ofFn (fun i => x[i]) = x := by simp
 example (f : FinHTuple h(2) → Float32) (i : FinHTuple h(2)) :
-    (STensor.ofFn f : STensor Float32 h(2)).get i = f i := by simp
-example (x : STensor Float32 h(4,4)) : STensor.ofFn x.get = x := by simp
-example (x y : STensor Float h(3,3)) (h : ∀ i, x.get i = y.get i) : x = y := by ext i; exact h i
+    (STensor.ofFn f : STensor Float32 h(2))[i] = f i := by simp
+example (x : STensor Float32 h(4,4)) : STensor.ofFn (fun i => x[i]) = x := by simp
+example (x y : STensor Float h(3,3)) (h : ∀ i : FinHTuple h(3,3), x[i] = y[i]) : x = y := by ext i; exact h i
 
 /-- The generated laws themselves, at a symbolic shape. -/
 example {r : Rank} {s : Shape r} (f : FinHTuple s → Float) (i : FinHTuple s) :

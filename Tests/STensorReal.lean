@@ -32,7 +32,7 @@ example {n : Nat} (A B : STensor ℝ h(n, n)) : (A.matMul B).det = A.det * B.det
   rw [det_real, det_real, det_real, toMatrix_matMul_real, Matrix.det_mul]
 
 example (A : STensor ℝ h(2, 2)) :
-    A.det = A.get (ix2 0 0) * A.get (ix2 1 1) - A.get (ix2 0 1) * A.get (ix2 1 0) := by
+    A.det = A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0] := by
   rw [det_real, Matrix.det_fin_two]
   rfl
 
@@ -41,7 +41,7 @@ example {n : Nat} (A : STensor ℝ h(n, n)) (h : A.det ≠ 0) :
   rw [toMatrix_inv_real, Matrix.nonsing_inv_mul _
     ((Matrix.isUnit_iff_isUnit_det _).mp (isUnit_toMatrix_real A h))]
 
-example {n : Nat} (A : STensor ℝ h(n, n)) : A.trace = ∑ i, A.get (ix2 i i) := by
+example {n : Nat} (A : STensor ℝ h(n, n)) : A.trace = ∑ i : Fin n, A[i, i] := by
   rw [trace_real]
   rfl
 

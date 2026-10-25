@@ -11,7 +11,7 @@ public meta import NumLean.Data.STensor
 /-!
 Checks of the componentwise instances of `STensor` (`NumLean/Data/STensor/GetElem.lean`,
 `NumLean/Data/STensor/Ops.lean`): generic code elaborates with only `[STensorOps R Rs]` and the
-scalar operations it uses, the component laws are `simp` lemmas (in the `get` form), and at `Float`
+scalar operations it uses, the component laws are `simp` lemmas (in the `x[i]` form), and at `Float`
 and literal indices the generic code compiles to straight-line code.
 -/
 
@@ -33,7 +33,7 @@ example [Add R] [Mul R] (a : R) (x y : STensor R s) (i : FinHTuple s) :
     (x + a • y)[i] = x[i] + a * y[i] := by simp
 
 example [Add R] [Mul R] (a : R) (x y : STensor R s) (i : FinHTuple s) :
-    (axpy a x y).get i = x.get i + a * y.get i := by simp [axpy]
+    (axpy a x y)[i] = x[i] + a * y[i] := by simp [axpy]
 
 example [Add R] [Zero R] [Neg R] [Sub R] (x y : STensor R s) (i : FinHTuple s) :
     (-(x - y) + 0)[i] = -(x[i] - y[i]) + 0 := by simp
@@ -125,8 +125,7 @@ run_meta do
 
 /-! ### `ℝ`: the `STensor` instance, not `Pi.instAdd` -/
 
-example (x y : STensor ℝ h(3)) : (x + y).get = fun i => x.get i + y.get i := by
-  funext i; simp
+example (x y : STensor ℝ h(3)) (i : FinHTuple h(3)) : (x + y)[i] = x[i] + y[i] := by simp
 
 -- the `+` of two `STensor ℝ h(3)` elaborates to `STensor.instAdd`
 run_meta do
@@ -139,7 +138,7 @@ run_meta do
   unless used.contains ``STensor.instAdd do throwError "no STensor.instAdd in {e}"
   if used.contains ``Pi.instAdd then throwError "Pi.instAdd in {e}"
 
-/-! ### `simp` normal form: `get`; the `getElem` forms are plain theorems -/
+/-! ### `simp` normal form: `x[i]`; `get` and the `Fin` indices rewrite to it (`STensorSimpNF.lean`) -/
 
 example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] [Add R] [Mul R]
     {r : Rank} {s : Shape r} (a : R) (x y : STensor R s) (i : FinHTuple s) :
@@ -158,6 +157,14 @@ example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]
     {J : Type} {nJ : Nat} [IndexType J nJ] {r : Rank} {s : Shape r} [TensorIndexType J nJ r s]
     (t : Tensor R J) (i : FinHTuple s) :
     (STensor.ofTensor t : STensor R s)[i] = t[TensorIndexType.fromFinHTuple (I := J) i] := by
+  simp
+
+example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] [Add R]
+    {r : Rank} {s : Shape r} (x y : STensor R s) (i : FinHTuple s) :
+    (x + y).get i = x[i] + y[i] := by simp
+
+example {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] [Add R]
+    {n : Nat} (x y : STensor R h(n)) (i : Fin n) : (x + y)[i] = x[(i : ℕ)] + y[(i : ℕ)] := by
   simp
 
 end NumLean.Tests.STensorOps

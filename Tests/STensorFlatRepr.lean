@@ -41,7 +41,7 @@ example [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {n : Nat} (t : Tensor (STenso
 
 /-- The flat components are the components at the row-major multi-indices. -/
 example [ArrayType Ks R] (x : STensor R s) (k : Nat) (h : k < s.numel) :
-    HasFlatRepr.getComp (Ks := Ks) x k h = x.get (unflatten ⟨k, h⟩) := by simp
+    HasFlatRepr.getComp (Ks := Ks) x k h = x[unflatten ⟨k, h⟩] := by simp
 
 end Generic
 

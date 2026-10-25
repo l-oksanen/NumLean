@@ -10,7 +10,7 @@ public meta import Tests.STensorIR
 
 /-!
 Checks of `STensor.set` (`NumLean/Data/STensor/Ops.lean`): values at `Float` at covered and fallback
-shapes, the laws in the `get` form (generic, at `ℝ` and at `Float`), and the compiled code at
+shapes, the laws in the `x[i]` form (generic, at `ℝ` and at `Float`), and the compiled code at
 `Float`: at a literal index and a parameter value `set` is one constructor of field reads (the
 index test folds), at a run-time index it is a comparison tree with no closure.
 
@@ -29,29 +29,23 @@ section Laws
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
 
-example (x : STensor R s) (i : FinHTuple s) (v : R) : (x.set i v).get i = v := by simp
+example (x : STensor R s) (i : FinHTuple s) (v : R) : (x.set i v)[i] = v := by simp
 
 example (x : STensor R s) (i j : FinHTuple s) (v : R) (h : j ≠ i) :
-    (x.set i v).get j = x.get j := by simp [h]
-
-example (x : STensor R s) (i j : FinHTuple s) (v : R) (h : j ≠ i) : (x.set i v)[j] = x[j] := by
-  simp [h]
+    (x.set i v)[j] = x[j] := by simp [h]
 
 open Classical in
 example (x : STensor R s) (i j : FinHTuple s) (v : R) :
-    (x.set i v).get j = if j = i then v else x.get j := getElem_set x i j v
+    (x.set i v)[j] = if j = i then v else x[j] := getElem_set x i j v
 
 example (x : STensor ℝ h(3)) (v : ℝ) :
-    (x.set (ix1 ⟨1, by decide⟩) v).get (ix1 ⟨1, by decide⟩) = v := by simp
+    (x.set (ix1 ⟨1, by decide⟩) v)[1] = v := by simp
 
 example (x : STensor ℝ h(3)) (v : ℝ) :
-    (x.set (ix1 ⟨1, by decide⟩) v).get (ix1 ⟨2, by decide⟩) =
-      x.get (ix1 ⟨2, by decide⟩) :=
-  getElem_set_of_ne x (by simp [FinHTuple.ext_iff, ix1]) v
+    (x.set (ix1 ⟨1, by decide⟩) v)[2] = x[2] := by simp
 
 example (x : STensor Float h(2, 2)) (v : Float) :
-    (x.set (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) v).get (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) =
-      v := by
+    (x.set (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) v)[1, 0] = v := by
   simp
 
 end Laws

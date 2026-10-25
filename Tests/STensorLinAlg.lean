@@ -45,36 +45,41 @@ example [ROps R] (x : STensor R h(n)) : RNorm.rnorm x = norm x := rfl
 /-! ### Laws -/
 
 example [Mul R] (u : STensor R h(m)) (v : STensor R h(n)) (i : Fin m) (j : Fin n) :
-    (outer u v)[ix2 i j] = u[ix1 i] * v[ix1 j] := by simp [STensor.outer]
+    (outer u v)[i, j] = u[i] * v[j] := by simp
+
+example [Mul R] (u : STensor R h(m)) (v : STensor R h(n)) (i j : ℕ) (hi : i < m) (hj : j < n) :
+    (outer u v)[i, j] = u[i] * v[j] := by simp [hi, hj]
 
 example (A : STensor R h(m, n)) (i : Fin m) (j : Fin n) :
-    A.transpose.get (ix2 j i) = A.get (ix2 i j) := by simp [STensor.transpose]
+    A.transpose[j, i] = A[i, j] := by simp
 
-example [Add R] [Mul R] [Zero R] (A : STensor R h(m, n)) (v : STensor R h(n)) (i : Fin m) :
-    (A.matVecMul v).get (ix1 i) =
-      unrolledSum fun (j : Fin n) => A.get (ix2 i j) * v.get (ix1 j) := by
-  simp [STensor.matVecMul]
+example (A : STensor R h(m, n)) (i j : ℕ) (hi : i < m) (hj : j < n) :
+    A.transpose[j, i] = A[i, j] := by simp [hi, hj]
 
-example [Add R] [Mul R] [Zero R] (A : STensor R h(m, k)) (B : STensor R h(k, n)) (i : Fin m)
-    (j : Fin n) :
-    (A.matMul B).get (ix2 i j) =
-      unrolledSum fun (l : Fin k) => A.get (ix2 i l) * B.get (ix2 l j) := by
-  simp [STensor.matMul]
+example [Add R] [Mul R] [Zero R] (A : STensor R h(m, n)) (v : STensor R h(n)) (i : ℕ)
+    (hi : i < m) :
+    (A.matVecMul v)[i] = unrolledSum fun (j : Fin n) => A[i, (j : ℕ)] * v[(j : ℕ)] := by
+  simp
 
-example [Add R] [Mul R] [Zero R] (a : R) (A : STensor R h(m, n)) (x y : STensor R h(n)) (i : Fin m) :
-    (axpyMv a A x y).get (ix1 i) =
-      unrolledSum fun (j : Fin n) => A.get (ix2 i j) * (x.get (ix1 j) + a * y.get (ix1 j)) := by
-  simp [axpyMv, STensor.matVecMul]
+example [Add R] [Mul R] [Zero R] (A : STensor R h(m, k)) (B : STensor R h(k, n)) (i j : ℕ)
+    (hi : i < m) (hj : j < n) :
+    (A.matMul B)[i, j] = unrolledSum fun (l : Fin k) => A[i, (l : ℕ)] * B[(l : ℕ), j] := by
+  simp [hi, hj]
+
+example [Add R] [Mul R] [Zero R] (a : R) (A : STensor R h(m, n)) (x y : STensor R h(n)) (i : ℕ)
+    (hi : i < m) :
+    (axpyMv a A x y)[i] =
+      unrolledSum fun (j : Fin n) => A[i, (j : ℕ)] * (x[(j : ℕ)] + a * y[(j : ℕ)]) := by
+  simp [axpyMv]
 
 end Generic
 
 /-! ### At `ℝ` -/
 
-example (x y : STensor ℝ h(3)) : dot x y = x.get (ix1 0) * y.get (ix1 0) +
-    x.get (ix1 1) * y.get (ix1 1) + x.get (ix1 2) * y.get (ix1 2) := by
+example (x y : STensor ℝ h(3)) : dot x y = x[0] * y[0] + x[1] * y[1] + x[2] * y[2] := by
   simp [STensor.dot, Fin.sum_univ_succ, add_assoc]
 
-example (x y : STensor ℝ h(4)) : dot x y = ∑ i : Fin 4, x.get (ix1 i) * y.get (ix1 i) := by
+example (x y : STensor ℝ h(4)) : dot x y = ∑ i : Fin 4, x[i] * y[i] := by
   simp [STensor.dot]
 
 /-! ### Compiled code at `Float` -/
