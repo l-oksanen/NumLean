@@ -51,13 +51,13 @@ def ofSubtypeEquivAll {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
     (e : {a : α // a ∈ xs} ≃ {b : β // b ∈ ys}) :
     RangeEquiv xs ys :=
   ofSubtypeEquiv e <|
-    List.Perm.of_nodup_of_forall_mem_iff
+    (List.perm_ext_iff_of_nodup
       (LawfulFold.entries_nodup (ρ := σ) (α := β) ys)
       (by
         apply List.Nodup.map
         · intro a b h
           exact e.injective h
-        · exact LawfulFold.entries_nodup (ρ := ρ) (α := α) xs)
+        · exact LawfulFold.entries_nodup (ρ := ρ) (α := α) xs)).2
       (by
         intro b
         constructor
@@ -117,11 +117,9 @@ theorem fold_eq_of_pairwise_commutes {ρ : Type u} {σ : Type v} {α : Type w} {
         (fun acc b => f b.1 b.2 acc) init =
       ((entries xs).map e.toEquiv).foldl
         (fun acc b => f b.1 b.2 acc) init := by
-        apply List.foldl_eq_of_perm_of_nodup_pairwise_commutes
-        · exact LawfulFold.entries_nodup (ρ := σ) (α := β) ys
-        · exact e.entries_perm
-        · intro a b ha hb hne acc
-          exact hcomm a b hne acc
+        apply List.foldl_eq_of_perm_of_pairwise_commutes_distinct e.entries_perm
+        intro a b ha hb hne acc
+        exact hcomm a b hne acc
     _ = (entries xs).foldl
         (fun acc a => f (e.toEquiv a).1 (e.toEquiv a).2 acc) init := by
         simp [List.foldl_map]

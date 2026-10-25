@@ -831,6 +831,18 @@ V30: the iterator binders of `HTuple/RangeIterator.lean` are one `variable` bloc
 `forInLeafStep`, `forInRange`, `foldRange` and `instForIn'RcoHTuple` (statements unchanged; the class
 methods keep their own binders).
 
+### s8: Fold lemma cleanups (I15, I19 Fold/List items)
+
+Renamed: `List.foldl_eq_of_perm_of_nodup_pairwise_commutes` →
+`List.foldl_eq_of_perm_of_pairwise_commutes_distinct`, without the unused `(_hnodup : entries.Nodup)`;
+its callers `LawfulFold.fold_eq_foldl_perm_of_pairwise_commutes` and `RangeEquiv.fold_eq_of_pairwise_commutes`
+drop the argument. Deleted: `Fold.List.Perm.of_nodup_of_forall_mem_iff` (`RangeEquiv.ofSubtypeEquivAll`
+uses `(List.perm_ext_iff_of_nodup _ _).2`), `List.subtype_ext_of_map_val_eq` (the two uses in `Fold/Fin.lean`
+are `List.map_injective_iff.2 Subtype.val_injective`), private `map_finRange_add_eq_range'`
+(`finViewNat.entries_eq` uses `List.range'_eq_map_range` and Batteries' `List.map_coe_finRange_eq_range`),
+and the user-less `NumLean.List.foldl_append_singleton`, `foldl_append_singleton_nil`,
+`flatten_map_singleton`.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 

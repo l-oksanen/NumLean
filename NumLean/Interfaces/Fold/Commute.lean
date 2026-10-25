@@ -10,13 +10,6 @@ namespace NumLean
 
 namespace Fold
 
-/-- Nodup lists with the same members are permutations of each other. -/
-theorem List.Perm.of_nodup_of_forall_mem_iff {xs ys : List α}
-    (hxs : xs.Nodup) (hys : ys.Nodup) (hmem : ∀ a, a ∈ xs ↔ a ∈ ys) :
-    xs.Perm ys := by
-  exact (hxs.subperm fun a ha => (hmem a).1 ha).antisymm
-    (hys.subperm fun a ha => (hmem a).2 ha)
-
 /-- A fold step commutes pairwise over distinct entries of a concrete entry list. -/
 def ListPairwiseCommutes (entries : List α) (step : β → α → β) : Prop :=
   ∀ a b, a ∈ entries → b ∈ entries → ∀ acc,
@@ -52,9 +45,9 @@ theorem LawfulFold.fold_eq_foldl_perm {ρ : Type u} {α : Type v} {β : Type w}
   rw [LawfulFold.fold_eq_foldl]
   exact List.foldl_eq_of_perm_of_pairwise_commutes hperm hcomm init
 
-/-- Nodup version of permutation-invariance: commutation is required only for distinct entries. -/
-theorem List.foldl_eq_of_perm_of_nodup_pairwise_commutes {entries entries' : List α}
-    {step : β → α → β} (_hnodup : entries.Nodup) (hperm : entries.Perm entries')
+/-- Permutation-invariance of a fold: commutation is required only for distinct entries. -/
+theorem List.foldl_eq_of_perm_of_pairwise_commutes_distinct {entries entries' : List α}
+    {step : β → α → β} (hperm : entries.Perm entries')
     (hcomm : ListPairwiseCommutesDistinct entries step) (init : β) :
     entries.foldl step init = entries'.foldl step init := by
   apply List.foldl_eq_of_perm_of_pairwise_commutes hperm
@@ -73,11 +66,9 @@ theorem LawfulFold.fold_eq_foldl_perm_of_pairwise_commutes {ρ : Type u} {α : T
     (hcomm : PairwiseCommutes xs f) :
     Fold.fold xs init f = entries'.foldl (fun acc a => f a.1 a.2 acc) init := by
   rw [LawfulFold.fold_eq_foldl]
-  apply List.foldl_eq_of_perm_of_nodup_pairwise_commutes
-  · exact LawfulFold.entries_nodup (ρ := ρ) (α := α) xs
-  · exact hperm
-  · intro a b ha hb hne acc
-    exact hcomm a b hne acc
+  apply List.foldl_eq_of_perm_of_pairwise_commutes_distinct hperm
+  intro a b ha hb hne acc
+  exact hcomm a b hne acc
 
 end Fold
 

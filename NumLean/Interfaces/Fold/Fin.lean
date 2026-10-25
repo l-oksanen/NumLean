@@ -157,7 +157,7 @@ def finViewZeroNat (n : Nat) : FinRangeView (0...n : Std.Rco Nat) where
     rfl
   fromFin_toFin a h := rfl
   entries_eq := by
-    apply List.subtype_ext_of_map_val_eq
+    refine List.map_injective_iff.2 Subtype.val_injective ?_
     change (rcoNativeEntries (0...n : Std.Rco Nat)).map Subtype.val =
       (List.map (fun i : Fin n => (⟨↑i, by
         rw [Std.Rco.mem_iff]
@@ -173,13 +173,6 @@ theorem fold_zeroNat_eq_fin_foldl {β : Type u} (n : Nat) (init : β)
         (fun acc i => f ((finViewZeroNat n).fromFin i) ((finViewZeroNat n).mem_fromFin i) acc)
         init :=
   (finViewZeroNat n).fold_eq_fin_foldl init f
-
-private theorem map_finRange_add_eq_range' (lo n : Nat) :
-    (List.finRange n).map (fun i : Fin n => lo + i.1) = List.range' lo n := by
-  apply List.ext_getElem
-  · simp
-  · intro i h₁ h₂
-    simp [List.getElem_range']
 
 /-- Finite view of the Nat range `lo...hi`. -/
 def finViewNat (lo hi : Nat) : FinRangeView (lo...hi : Std.Rco Nat) where
@@ -205,7 +198,7 @@ def finViewNat (lo hi : Nat) : FinRangeView (lo...hi : Std.Rco Nat) where
     change lo + (a - lo) = a
     omega
   entries_eq := by
-    apply List.subtype_ext_of_map_val_eq
+    refine List.map_injective_iff.2 Subtype.val_injective ?_
     change (rcoNativeEntries (lo...hi : Std.Rco Nat)).map Subtype.val =
       (List.map (fun i : Fin (hi - lo) => (⟨lo + ↑i, by
         rw [Std.Rco.mem_iff]
@@ -216,8 +209,9 @@ def finViewNat (lo hi : Nat) : FinRangeView (lo...hi : Std.Rco Nat) where
           omega⟩ : {x : Nat // x ∈ (lo...hi : Std.Rco Nat)}))
         (List.finRange (hi - lo))).map Subtype.val
     rw [rcoNativeEntries_nat_map_val]
-    simpa [List.map_map, Function.comp_def] using
-      (map_finRange_add_eq_range' lo (hi - lo)).symm
+    simp only [List.map_map, Function.comp_def]
+    rw [List.range'_eq_map_range, ← List.map_coe_finRange_eq_range, List.map_map]
+    rfl
 
 theorem fold_nat_eq_fin_foldl {β : Type u} (lo hi : Nat) (init : β)
     (f : (i : Nat) → i ∈ (lo...hi : Std.Rco Nat) → β → β) :
