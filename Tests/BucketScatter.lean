@@ -28,15 +28,15 @@ def scalarMap : Tensor.Layout h() h(1) :=
 the proof-carrying metadata records both inverse permutation directions, ordered keys, stable
 repeated keys, and the `toRagged` segment boundaries. -/
 
-example : Bucket.valid.inverse.getNat! (Bucketed.sourceAt Bucket.valid.permutation 3) = 3 :=
-  Bucket.valid.valid.inverse_permutation 3
+example : Bucket.valid.inverse.getNat! (Bucket.valid.permutation.getNat! 3) = 3 := by
+  simpa using Bucket.valid.inverse_permutation ⟨3, by omega⟩
 
-example : Bucketed.sourceAt Bucket.valid.permutation (Bucket.valid.inverse.getNat! 4) = 4 :=
-  Bucket.valid.valid.permutation_inverse 4
+example : Bucket.valid.permutation.getNat! (Bucket.valid.inverse.getNat! 4) = 4 := by
+  simpa using Bucket.valid.permutation_inverse ⟨4, by omega⟩
 
-example : Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 0 ≤
-    Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 4 :=
-  Bucket.valid.valid.sorted 0 4 (by decide)
+example : Bucket.valid.keys.getNat! (Bucket.valid.permutation.getNat! (0 : Fin 5).1) ≤
+    Bucket.valid.keys.getNat! (Bucket.valid.permutation.getNat! (4 : Fin 5).1) := by
+  exact Bucket.valid.sortedness 0 4 (by omega)
 
 example : (Bucket.valid.toRagged Bucket.values).start (Bucket.valid.raggedBucket Bucket.values 1) = 1 := by
   simp [Bucketed.toRagged, Bucketed.raggedBucket, Ragged.start, Bucket.valid,
