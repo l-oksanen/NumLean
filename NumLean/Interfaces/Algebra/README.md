@@ -60,8 +60,9 @@ on `toReal (rnorm x)`, and mathlib's `Norm`, `MetricSpace` and
 so the bridges reproduce `ℝ`'s instances definitionally). The norm and metric are only reachable as
 projections of the bridged structures; there is no separate `Norm` or `MetricSpace` bridge.
 
-`inferRCLike ℝ` is Mathlib's `RCLike ℝ` (`ToReal.ofReal` on `ℝ` is the identity, so this holds by
-`with_reducible_and_instances rfl`).
+The one `RCLike` builder, `rclikeOfRCOps K` over a lawful real scalar `R` (`K := R` for real
+scalars), gives `rclikeOfRCOps ℝ` = Mathlib's `RCLike ℝ` (`ToReal.ofReal` on `ℝ` is the identity, so
+this holds by `with_reducible_and_instances rfl`).
 
 ### `Lawful*Ops`
 

@@ -290,9 +290,9 @@ The scalar `K` is a lawful NumLean scalar over a lawful real scalar `R`
 one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat representation.
 `NormedAddCommGroup` and `CompleteSpace` are generic in `K`. Mathlib's `NormedSpace K`/
 `InnerProductSpace K` need Mathlib's view of `K` as a normed field/`RCLike`, given in two ways:
-* a NumLean real scalar `K` (`[ROps K] …`): `Bridge.instNormedFieldOfOps`/`inferRCLike K`.
+* a NumLean real scalar `K` (`[ROps K] …`): `Bridge.instNormedFieldOfOps`/`rclikeOfRCOps K`.
   At `K := ℝ`, `Bridge.instNormedFieldOfOps` (hence the norm and `NormedSpace`) is Mathlib's own
-  instance at instance transparency, and so is `inferRCLike ℝ` (`ToReal.ofReal` is the identity on
+  instance at instance transparency, and so is `rclikeOfRCOps ℝ` (`ToReal.ofReal` is the identity on
   `ℝ`); at `ℝ` the `InnerProductSpace` found is `instInnerProductSpaceRCLike`;
 * a Mathlib `[RCLike K]` (`ℝ`, `ℂ`): Mathlib's instance itself. A bridged `RCLike ℂ` would not do:
   its metric `‖z - w‖` is not definitionally Mathlib's `dist` on `ℂ`, so `InnerProductSpace ℂ`
@@ -524,18 +524,18 @@ noncomputable instance instNormedSpace :
 
 open scoped Bridge in
 /-- `InnerProductSpace K` with `inner := dot` (`toInner` is the `VMul.lean` instance) and
-`K`'s `RCLike` structure `inferRCLike K`. At `K := ℝ` this is Mathlib's `RCLike ℝ` at instance
+`K`'s `RCLike` structure `rclikeOfRCOps K`. At `K := ℝ` this is Mathlib's `RCLike ℝ` at instance
 transparency (`ToReal.ofReal` is the identity on `ℝ`); at `ℝ` the instance found is
 `instInnerProductSpaceRCLike`. -/
 noncomputable instance instInnerProductSpace :
-    @InnerProductSpace K (Tensor X I) (inferRCLike K) _ :=
-  -- The laws are elaborated before `inferRCLike K` is in scope (with it, `RCOps ?R K` and `Zero K`
-  -- would also be found through `RCLike K`).
+    @InnerProductSpace K (Tensor X I) (rclikeOfRCOps K) _ :=
+  -- The laws are elaborated before `rclikeOfRCOps K` is in scope (with it, `RCOps ?R K` and
+  -- `Zero K` would also be found through `RCLike K`).
   have norm_sq := norm_sq_eq_toReal_re_inner (R := K) (X := X) (I := I) (Ks := Ks)
   have conj_symm := star_inner (R := K) (X := X) (I := I) (Ks := Ks)
   have add_left := inner_add_left' (R := K) (X := X) (I := I) (Ks := Ks)
   have smul_left := inner_smul_left' (R := K) (X := X) (I := I) (Ks := Ks)
-  letI := inferRCLike K
+  letI := rclikeOfRCOps K
   { (instNormedSpace : NormedSpace K (Tensor X I)) with
     toInner := instInnerTensor
     norm_sq_eq_re_inner := norm_sq

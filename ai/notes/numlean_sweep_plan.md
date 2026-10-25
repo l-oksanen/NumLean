@@ -327,6 +327,20 @@ Workflow-step-build: changed
   took `toReal (rnorm a) ^ 2 = re ⟪a, a⟫` of each component as hypotheses, a law in the wrong place;
   the law is the class `LawfulRNormInner`, and `instLawfulRNormInnerProd` already proves it for
   products. Tests use `LawfulRNormInner.rnorm_eq_norm₂`.
+- I21 (one RCLike builder): `inferRCLike` is deleted; `rclikeOfRCOps (K) {R} [ROps R] [ToReal R]
+  [LawfulROps R] [RCOps R K] [LawfulRCOps K] [LawfulAlgebraOps R K] : RCLike K` (`RCLike/Lawful.lean`)
+  covers both real (`K := R`) and complex scalars. The normed field is `Bridge.instNormedFieldOfOps`;
+  `algebraMap ℝ K r = AlgebraOps.algebraMap (ToReal.ofReal r)` and `r • x = (ToReal.ofReal r : R) • x`
+  (the `AlgebraOps` action, written through `AlgebraOps.toSMul` so that `K := R` does not pick
+  `Mul.toSMul`). New `LawfulROps.ofRealHom : ℝ →+* R` (`RCLike/Basic.lean`, the inverse of
+  `toRealHom`) gives the ring-hom laws of `ToReal.ofReal`. At `K := R` the algebra laws come from the
+  new instance `instLawfulAlgebraOpsOfLawfulROps : LawfulAlgebraOps R R` (from `ROps.smul_eq_mul`,
+  `ROps.algebraMap_eq` and the bridged field and norm laws). `Tensor.instInnerProductSpace` uses
+  `rclikeOfRCOps K`. A scratch check confirmed that `rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ)`
+  holds by `with_reducible_and_instances rfl`, that the `toNorm`/`toField`/`re` round trips for
+  `[RCLike K]` hold by `rfl`, and that the `InnerProductSpace ℝ (ℝ^[I])` agreement holds by
+  `with_reducible_and_instances rfl`. The tests (`inferRCLike` → `rclikeOfRCOps`) are ported in the
+  test step.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

@@ -601,6 +601,20 @@ open scoped Bridge in
 theorem toRealHom_apply (x : R) : toRealHom x = toReal x := rfl
 
 open scoped Bridge in
+/-- `ToReal.ofReal` as a ring homomorphism `ℝ →+* R`, the inverse of `toRealHom`. -/
+noncomputable def ofRealHom : ℝ →+* R where
+  toFun := ToReal.ofReal
+  map_one' := toReal_injective (by rw [toReal_ofReal]; exact (toRealHom (R := R)).map_one.symm)
+  map_mul' x y := toReal_injective (by
+    rw [toReal_mul, toReal_ofReal, toReal_ofReal, toReal_ofReal])
+  map_zero' := toReal_injective (by rw [toReal_ofReal, LawfulRCOps.toReal_zero (K := R)])
+  map_add' x y := toReal_injective (by
+    rw [LawfulRCOps.toReal_add (K := R), toReal_ofReal, toReal_ofReal, toReal_ofReal])
+
+open scoped Bridge in
+theorem ofRealHom_apply (x : ℝ) : ofRealHom x = (ToReal.ofReal x : R) := rfl
+
+open scoped Bridge in
 theorem toReal_one_eq : toReal (1 : R) = 1 := (toRealHom (R := R)).map_one
 
 open scoped Bridge in
