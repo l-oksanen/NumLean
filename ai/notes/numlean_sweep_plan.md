@@ -2383,6 +2383,37 @@ site. It is stack-safe the same way (`allTR`).
 3.25 / 3.21 (the s6 build: 3.25 / 3.26 / 3.22 / 3.26): no regression. Other rows as in s6 (`Ragged.mk?`
 51-55 against a baseline spread of 48-55; `Ragged.mk?` is untouched by this step).
 
+### s8: `Ragged` (T9, T22, T32)
+
+**Names.** `start_le_end` → `start_le_finish`, `end_le_values` → `finish_le_nValues`;
+`start_add_length_le_values` is deleted. New: `Ragged.segmentLength xs i := xs.finish i - xs.start i`,
+`start_add_segmentLength : start + segmentLength = finish` and
+`start_add_segmentLength_le : start + segmentLength ≤ nValues`. The bound is needed as a term in
+`segmentIndex`, `segment` and `segment_layout` (all use `start_add_segmentLength_le`); the equation is
+used by `segmentIndex_in_range`. `segmentIndex`, `segmentIndex_in_range`, `segment` and
+`segment_layout_apply` are stated with `Fin (xs.segmentLength i)`; `Tests/Ragged.lean` is ported.
+`Benchmarks/BucketBenchmark.lean` is unchanged (it spells `r.finish i - r.start i` in its own loop
+and must compile at the baseline).
+
+**`OffsetsValid`** is a `structure … : Prop` (`@[mk_iff]`, so `offsetsValid_iff`) with `size_pos`,
+`getNat!_zero`, `getNat!_le_getNat!` and `getNat!_le`. The zero test is now `getNat! 0 = 0` (it was
+`get! 0 = 0` on `UInt64`), so `Ragged.offset_zero` reads `xs.offsets.getNat! 0 = 0`.
+`Bucketed.offsets_valid_for_ragged` is the anonymous constructor (the `UInt64.le_antisymm` detour is
+gone). `decideOffsetsValid` is `decidable_of_iff' _ (offsetsValid_iff …)` with the two `∀`s decided by
+`Nat.decideForallFin` (see s7: not core's `Nat.decidableForallFin`, which `infer_instance` used here and
+which calls the test through a closure).
+
+**C check** (`Ragged.c`): two specialised `Nat.allTR.loop` functions (`goto _start`), no
+`lean_box_uint64`/`lean_unbox_uint64`, no `getBangImpl`, no call of `getNat!`, six inline `memcpy` reads.
+
+**`bucketBenchmark`, baseline `40fffb0` against this step** (6 rounds, three binaries interleaved,
+`taskset -c 11`, load 7-8, not load-gated; ns per unit): `Ragged.mk?` (the `OffsetsValid` check, per
+offset) 48.6-51.1 → 7.6-8.2, i.e. about six times faster: the baseline check went through core's
+closure-based `decidableForallFin`, exactly the slow path found in s7. `Ragged pass (finish - start)`
+8.04-8.20 → 7.59-7.67 (same as s6/s7). The other rows are within the baseline spread (`bucket?` 64-68 →
+60-63, `Bucketed.mkLinear?` 52-56 → 50-54). Checksums equal (4513547829339). The s7 build had
+`Ragged.mk?` 51-54, so this is the effect of this step.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

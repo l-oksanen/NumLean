@@ -15,7 +15,6 @@ def offsets : Buffer UInt64 :=
   Buffer.ofArray #[0, 2, 2, 5]
 
 theorem offsets_valid : Tensor.OffsetsValid 5 offsets := by
-  unfold Tensor.OffsetsValid
   refine ⟨by simp [offsets], by simp [offsets], ?_, ?_⟩
   · rintro ⟨i, hi⟩
     have : i < 3 := by simpa [offsets] using hi
@@ -57,11 +56,12 @@ example : ragged.start i2 = 2 ∧ ragged.finish i2 = 5 := by
 example : (ragged.segment i1).data = values := by
   exact ragged.segment_data i1
 
-example : ragged.start i2 + (ragged.finish i2 - ragged.start i2) ≤ 5 := by
-  exact ragged.start_add_length_le_values i2
+example : ragged.start i2 + ragged.segmentLength i2 ≤ 5 := by
+  exact ragged.start_add_segmentLength_le i2
 
-def j1 : Fin (ragged.finish i2 - ragged.start i2) := ⟨1, by
-  simp [ragged, i2, Tensor.Ragged.start, Tensor.Ragged.finish, offsets]⟩
+def j1 : Fin (ragged.segmentLength i2) := ⟨1, by
+  simp [ragged, i2, Tensor.Ragged.segmentLength, Tensor.Ragged.start, Tensor.Ragged.finish,
+    offsets]⟩
 
 theorem segment_index_j1 : ragged.segmentIndex i2 j1 = (3 : Fin 5) := by
   apply Fin.ext
@@ -79,7 +79,8 @@ def invalidOffsets : Buffer UInt64 := Buffer.ofArray #[0, 4, 3]
 
 theorem invalid_offsets : ¬ Tensor.OffsetsValid 5 invalidOffsets := by
   intro h
-  have hmono := h.2.2.1 (⟨1, by simp [invalidOffsets]⟩ : Fin (invalidOffsets.size - 1))
+  have hmono := h.getNat!_le_getNat!
+    (⟨1, by simp [invalidOffsets]⟩ : Fin (invalidOffsets.size - 1))
   simp [invalidOffsets] at hmono
 
 example : Tensor.Ragged.mk? values invalidOffsets = none := by
@@ -93,7 +94,6 @@ example : Tensor.offsetsValid? 5 invalidOffsets = false := by
 def emptyOffsets : Buffer UInt64 := Buffer.ofArray #[0]
 
 theorem empty_offsets_valid : Tensor.OffsetsValid 0 emptyOffsets := by
-  unfold Tensor.OffsetsValid
   refine ⟨by simp [emptyOffsets], by simp [emptyOffsets], ?_, ?_⟩
   · rintro ⟨i, hi⟩
     simp [emptyOffsets] at hi

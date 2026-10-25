@@ -494,11 +494,7 @@ theorem offsets_valid_for_ragged (bucketed : Bucketed nBuckets n) :
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [bucketed.certificate.offsets_size]
     omega
-  · apply UInt64.le_antisymm
-    · rw [UInt64.le_iff_toNat_le, ← Buffer.getNat!_eq, bucketed.certificate.offsets_zero]
-      exact Nat.le_refl 0
-    · rw [UInt64.le_iff_toNat_le]
-      exact Nat.zero_le _
+  · exact bucketed.certificate.offsets_zero
   · intro i
     have hsize := bucketed.certificate.offsets_size
     have hi : i.1 < nBuckets := by
