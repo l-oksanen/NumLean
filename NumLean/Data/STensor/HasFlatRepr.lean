@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.STensor.Generate
+public import NumLean.Data.STensor.GetElem
 public import NumLean.Interfaces.HasFlatRepr.OfFlatFn
 
 /-!
@@ -137,8 +138,8 @@ instance instHasDefaultFlatRepr {Ks : Type} [HasDefaultFlatRepr R Ks] :
     HasDefaultFlatRepr (STensor R s) Ks where
 
 /-- The flat components are the components at the row-major multi-indices. -/
-@[simp] theorem getComp_eq_get {Ks : Type} [ArrayType Ks R] (x : STensor R s) (k : Nat)
-    (h : k < s.numel) : HasFlatRepr.getComp (Ks := Ks) x k h = x.get (unflatten ⟨k, h⟩) :=
+@[simp] theorem getComp_eq_getElem {Ks : Type} [ArrayType Ks R] (x : STensor R s) (k : Nat)
+    (h : k < s.numel) : HasFlatRepr.getComp (Ks := Ks) x k h = x[unflatten ⟨k, h⟩] :=
   rfl
 
 end STensor

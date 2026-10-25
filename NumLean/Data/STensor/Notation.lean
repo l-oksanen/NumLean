@@ -69,19 +69,13 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]
 @[inline] def ofFn2 {m n : Nat} (f : Fin m → Fin n → R) : STensor R h(m, n) :=
   STensor.ofFn fun ij => match FinHTuple.toFin2 ij with | (i, j) => inline (f i j)
 
-@[simp] theorem get_ofFn1 {n : Nat} (f : Fin n → R) (i : Fin n) :
-    (ofFn1 f : STensor R h(n)).get (FinHTuple.ix1 i) = f i := by
-  simp [ofFn1]
+@[simp] theorem getElem_ofFn1 {n : Nat} (f : Fin n → R) (i : ℕ) (hi : i < n) :
+    (ofFn1 f : STensor R h(n))[i] = f ⟨i, hi⟩ :=
+  STensorOps.get_ofFn _ _
 
-@[simp] theorem get_ofFn2 {m n : Nat} (f : Fin m → Fin n → R) (i : Fin m) (j : Fin n) :
-    (ofFn2 f : STensor R h(m, n)).get (FinHTuple.ix2 i j) = f i j := by
-  simp [ofFn2]
-
-theorem getElem_ofFn1 {n : Nat} (f : Fin n → R) (i : Fin n) :
-    (ofFn1 f : STensor R h(n))[i] = f i := get_ofFn1 f i
-
-theorem getElem_ofFn2 {m n : Nat} (f : Fin m → Fin n → R) (i : Fin m) (j : Fin n) :
-    (ofFn2 f : STensor R h(m, n))[i, j] = f i j := get_ofFn2 f i j
+@[simp] theorem getElem_ofFn2 {m n : Nat} (f : Fin m → Fin n → R) (i j : ℕ) (hi : i < m)
+    (hj : j < n) : (ofFn2 f : STensor R h(m, n))[i, j] = f ⟨i, hi⟩ ⟨j, hj⟩ :=
+  STensorOps.get_ofFn _ _
 
 end STensor
 

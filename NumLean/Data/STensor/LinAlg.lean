@@ -24,9 +24,10 @@ The norm is `ROps.sqrt (dot x x)` (norms go through `ROps`), declared as the
 `RNorm (STensor R h(n)) R` instance; `Inner R (STensor R h(n))` is `dot`. `STensor ℝ s` has no
 Mathlib `Norm`, since `STensor` is not reducible.
 
-The component laws `get_outer`, `get_transpose`, `get_matVecMul`, `get_matMul` are `@[simp]`, in
-the `get` form that simp rewrites `x[i]` to; they follow from `get_ofFn1`/`get_ofFn2`, so they hold
-for floats too. The sums stay `unrolledSum`: its value is `unrolledSum_eq_sum` in any
+The component laws `get_outer`, `get_transpose`, `get_matVecMul`, `get_matMul` are in the `get`
+form; simp's normal form is `x[i]` (`GetElem.lean`), which `get` rewrites to first, so unfold the
+operation (`simp [outer]`) to simplify a component. They follow from `getElem_ofFn1`/
+`getElem_ofFn2`, so they hold for floats too. The sums stay `unrolledSum`: its value is `unrolledSum_eq_sum` in any
 `AddCommMonoid`, not at `Float`.
 -/
 

@@ -96,11 +96,11 @@ theorem toMatrix_zero [Zero R] : (0 : STensor R h(m, n)).toMatrix = 0 :=
   Matrix.ext fun i j => by simp
 
 theorem toMatrix_transpose (A : STensor R h(m, n)) : (transpose A).toMatrix = A.toMatrixᵀ :=
-  Matrix.ext fun i j => by simp
+  Matrix.ext fun i j => get_transpose A i j
 
 theorem toMatrix_outer [Mul R] (u : STensor R h(m)) (v : STensor R h(n)) :
     (outer u v).toMatrix = Matrix.vecMulVec u.toVec v.toVec :=
-  Matrix.ext fun i j => by simp [Matrix.vecMulVec_apply]
+  Matrix.ext fun i j => (get_outer u v i j).trans (Matrix.vecMulVec_apply ..).symm
 
 end Elementwise
 
@@ -118,20 +118,20 @@ theorem dot_eq_dotProduct (x y : STensor R h(n)) : x.dot y = x.toVec ⬝ᵥ y.to
   simp [dot_eq_sum, dotProduct]
 
 theorem get_matVecMul_eq_sum (A : STensor R h(m, n)) (v : STensor R h(n)) (i : Fin m) :
-    (A.matVecMul v).get (ix1 i) = ∑ j, A.get (ix2 i j) * v.get (ix1 j) := by
-  simp
+    (A.matVecMul v).get (ix1 i) = ∑ j, A.get (ix2 i j) * v.get (ix1 j) :=
+  (get_matVecMul A v i).trans (unrolledSum_eq_sum _)
 
 theorem toVec_matVecMul (A : STensor R h(m, n)) (v : STensor R h(n)) :
     (A.matVecMul v).toVec = A.toMatrix *ᵥ v.toVec :=
-  funext fun i => by simp [Matrix.mulVec, dotProduct]
+  funext fun i => get_matVecMul_eq_sum A v i
 
 theorem get_matMul_eq_sum (A : STensor R h(m, k)) (B : STensor R h(k, n)) (i : Fin m)
-    (j : Fin n) : (A.matMul B).get (ix2 i j) = ∑ l, A.get (ix2 i l) * B.get (ix2 l j) := by
-  simp
+    (j : Fin n) : (A.matMul B).get (ix2 i j) = ∑ l, A.get (ix2 i l) * B.get (ix2 l j) :=
+  (get_matMul A B i j).trans (unrolledSum_eq_sum _)
 
 theorem toMatrix_matMul (A : STensor R h(m, k)) (B : STensor R h(k, n)) :
     (A.matMul B).toMatrix = A.toMatrix * B.toMatrix :=
-  Matrix.ext fun i j => by simp [Matrix.mul_apply]
+  Matrix.ext fun i j => get_matMul_eq_sum A B i j
 
 theorem trace_eq_trace (A : STensor R h(n, n)) : A.trace = A.toMatrix.trace := by
   simp [trace, Matrix.trace]

@@ -87,21 +87,8 @@ at the covered shapes of a generated family the latter does not compile. -/
 @[inline] def const (c : R) : STensor R s :=
   STensorOps.const c
 
-@[simp] theorem get_ofFn (f : FinHTuple s → R) (i : FinHTuple s) :
-    (ofFn f : STensor R s).get i = f i :=
-  STensorOps.get_ofFn f i
-
 @[simp] theorem ofFn_get (x : STensor R s) : ofFn x.get = x :=
   STensorOps.ofFn_get x
-
-@[simp] theorem get_const (c : R) (i : FinHTuple s) : (const c : STensor R s).get i = c :=
-  STensorOps.get_const c i
-
-@[ext] theorem ext {x y : STensor R s} (h : ∀ i, x.get i = y.get i) : x = y := by
-  rw [← ofFn_get x, ← ofFn_get y]
-  congr 1
-  funext i
-  exact h i
 
 end STensor
 

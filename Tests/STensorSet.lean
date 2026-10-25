@@ -39,7 +39,7 @@ example (x : STensor R s) (i j : FinHTuple s) (v : R) (h : j ≠ i) : (x.set i v
 
 open Classical in
 example (x : STensor R s) (i j : FinHTuple s) (v : R) :
-    (x.set i v).get j = if j = i then v else x.get j := get_set x i j v
+    (x.set i v).get j = if j = i then v else x.get j := getElem_set x i j v
 
 example (x : STensor ℝ h(3)) (v : ℝ) :
     (x.set (ix1 ⟨1, by decide⟩) v).get (ix1 ⟨1, by decide⟩) = v := by simp
@@ -47,7 +47,7 @@ example (x : STensor ℝ h(3)) (v : ℝ) :
 example (x : STensor ℝ h(3)) (v : ℝ) :
     (x.set (ix1 ⟨1, by decide⟩) v).get (ix1 ⟨2, by decide⟩) =
       x.get (ix1 ⟨2, by decide⟩) :=
-  get_set_of_ne x (by simp [FinHTuple.ext_iff, ix1]) v
+  getElem_set_of_ne x (by simp [FinHTuple.ext_iff, ix1]) v
 
 example (x : STensor Float h(2, 2)) (v : Float) :
     (x.set (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) v).get (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) =

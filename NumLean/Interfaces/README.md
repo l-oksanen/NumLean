@@ -313,7 +313,7 @@ are `Tests/STensor*.lean`.
 * **Instances**, all declared on `STensor R s` and derived from `STensorOps`, so they are found at a
   variable shape: `Zero` (`const 0`), `Add`, `Sub`, `Neg`, `SMul R` (`Ops.lean`); `GetElem` by
   `FinHTuple s`, and at ranks 1 and 2 by `Fin n`, `Nat` (with `i < n`), `Fin m × Fin n`,
-  `Nat × Nat` (`GetElem.lean`; `getElem_eq_get`); `HasFlatRepr (STensor R s) Ks s.numel` for every
+  `Nat × Nat` (`GetElem.lean`; `getElem_eq_get` unfolds them); `HasFlatRepr (STensor R s) Ks s.numel` for every
   `ArrayType Ks R` and `HasDefaultFlatRepr` (`HasFlatRepr.lean`), so `Tensor (STensor R s) I` is a
   packed buffer of `nI * s.numel` scalars; `Inner R (STensor R h(n))` and
   `RNorm (STensor R h(n)) R` (`LinAlg.lean`).
@@ -366,10 +366,17 @@ are `Tests/STensor*.lean`.
 The `XOps`/`LawfulXOps` convention of this README has no class split here:
 
 * **The componentwise laws hold for every scalar, floats included**, and are theorems from
-  `get_ofFn`: `get_zero`, `get_add`, `get_sub`, `get_neg`, `get_smul`, `get_set` (`Ops.lean`),
-  `get_outer`, `get_transpose`, `get_matVecMul`, `get_matMul` (`LinAlg.lean`), and the image laws
-  `toVec_add`, `toMatrix_smul`, `toMatrix_transpose`, … (`Matrix.lean`). The `simp` normal form is
-  `get`: `getElem_eq_get` rewrites `x[i]` to `x.get i`.
+  `STensorOps.get_ofFn`: `getElem_ofFn`, `getElem_const` (`GetElem.lean`), `getElem_zero`,
+  `getElem_add`, `getElem_sub`, `getElem_neg`, `getElem_smul`, `getElem_set` (`Ops.lean`),
+  `getElem_ofFn1`, `getElem_ofFn2` (`Notation.lean`), `get_outer`, `get_transpose`,
+  `get_matVecMul`, `get_matMul` (`LinAlg.lean`), and the image laws `toVec_add`, `toMatrix_smul`,
+  `toMatrix_transpose`, … (`Matrix.lean`). The `simp` normal form is `x[i]`, with a `Nat` index at
+  ranks 1 and 2 as for `Array` in core: `x.get i` rewrites to `x[i]` (`get_eq_getElem`, `get_ix1`,
+  `get_ix2`), `x[ix1 i]` and a `Fin` index `x[i]` to `x[(i : ℕ)]` (`getElem_ix1`, `getElem_fin`,
+  and `_ix2`, `_fin₂` at rank 2), and the laws come in the `FinHTuple s` form and the `Nat` forms
+  (`getElem_add_nat`: `(x + y)[i] = x[i] + y[i]`, `getElem_add_nat₂`: `(x + y)[i, j] = …`). At
+  rank 2 the bounds `i < m`, `j < n` of a `Nat` form are side conditions: simp proves them for
+  `↑i` of a `Fin` and for literals, and needs them as arguments otherwise (`simp [hi, hj]`).
 * **The contraction laws are theorems under `CommRing`/`Field`**, so they do not apply at `Float`:
   `unrolledSum_eq_sum`, `dot_eq_sum`, `dot_eq_dotProduct`, `toMatrix_matMul`, `trace_eq_trace`
   (`Sum.lean`, `Matrix.lean`), `det_eq_det` (`A.det = A.toMatrix.det`), `toMatrix_inv`,

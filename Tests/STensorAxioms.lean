@@ -22,9 +22,11 @@ namespace NumLean.Tests.STensorAxioms
 
 #guard_axioms NumLean.STensor.unrolledSum_eq_sum
   NumLean.STensor.unrolledAltSum_eq_sum
-  NumLean.STensor.get_set
-  NumLean.STensor.get_set_self
-  NumLean.STensor.get_set_of_ne
+  NumLean.STensor.getElem_set
+  NumLean.STensor.getElem_set_self
+  NumLean.STensor.getElem_set_of_ne
+  NumLean.STensor.getElem_set_ix1
+  NumLean.STensor.getElem_set_ix2
   NumLean.STensor.get_outer
   NumLean.STensor.get_transpose
   NumLean.STensor.get_matVecMul

@@ -8,10 +8,12 @@ public import NumLean.Data.STensor.HasFlatRepr
 
 `0`, `+`, `-`, `-x` and `a • x` on `STensor R s`, generic in the family `[STensorOps R Rs]` and
 written once on the wrappers `STensor.get` and `STensor.ofFn`: no operation is a field of the
-class. Each instance is `ofFn` of the scalar operation per component, and the component laws
-`get_zero`, `get_add`, `get_sub`, `get_neg`, `get_smul` are `@[simp]`; the `getElem` forms are plain
-theorems for `rw`, since simp already rewrites `x[i]` to `x.get i` (`getElem_eq_get`). They follow
-from `get_ofFn`, so they hold for floats too.
+class. Each instance is `ofFn` of the scalar operation per component, and the component laws are
+`@[simp]` in the normal form `x[i]` (`GetElem.lean`): `getElem_zero`, `getElem_add`, `getElem_sub`,
+`getElem_neg`, `getElem_smul` at a multi-index `FinHTuple s`, and their `Nat` forms at ranks 1 and 2
+(`getElem_add_nat`: `(x + y)[i] = x[i] + y[i]`, `getElem_add_nat₂`:
+`(x + y)[i, j] = x[i, j] + y[i, j]`, …). They follow from `STensorOps.get_ofFn`, so they hold for
+floats too.
 
 The instances are declared on `STensor R s`, a plain `def`: they are keyed on `STensor` and found at
 a variable shape, and at `ℝ` (where `STensor ℝ s` unfolds to `FinHTuple s → ℝ`) they win over
@@ -21,7 +23,10 @@ Mathlib's `Pi` instances for terms of type `STensor ℝ s`.
 (`flatIndex`, `HasFlatRepr.lean`), so it folds at literal indices: `set` at a literal index and a
 parameter value is one constructor, with the other components read from `x`; it compiles although
 the generated `T….ofFn` marks the component function `inline` (checked in `Tests/STensorSet.lean`).
-Its laws `get_set`, `get_set_self`, `get_set_of_ne` hold for floats.
+Its laws hold for floats: `getElem_set` (`(x.set i v)[j] = if j = i then v else x[j]`, for any
+`DecidableEq (FinHTuple s)`), the `@[simp]` `getElem_set_self`, `getElem_set_of_ne`, and the `Nat`
+forms `getElem_set_ix1`, `getElem_set_ix2` (`(x.set (ix2 i j) v)[k, l]` is `v` if `k = i ∧ l = j`
+and `x[k, l]` otherwise).
 
 Constants and broadcasts go through `STensor.const` (the `const` field of `STensorOps`), never
 through `ofFn fun _ => c`: the generated `T….ofFn` marks every application of the component function
@@ -58,35 +63,57 @@ instance instSMul [Mul R] : SMul R (STensor R s) where
 
 section Laws
 
-@[simp] theorem get_zero [Zero R] (i : FinHTuple s) : (0 : STensor R s).get i = 0 :=
-  get_const _ _
+@[simp] theorem getElem_zero [Zero R] (i : FinHTuple s) : (0 : STensor R s)[i] = 0 :=
+  STensorOps.get_const _ _
 
-@[simp] theorem get_add [Add R] (x y : STensor R s) (i : FinHTuple s) :
-    (x + y).get i = x.get i + y.get i := get_ofFn _ _
+@[simp] theorem getElem_add [Add R] (x y : STensor R s) (i : FinHTuple s) :
+    (x + y)[i] = x[i] + y[i] := STensorOps.get_ofFn _ _
 
-@[simp] theorem get_sub [Sub R] (x y : STensor R s) (i : FinHTuple s) :
-    (x - y).get i = x.get i - y.get i := get_ofFn _ _
+@[simp] theorem getElem_sub [Sub R] (x y : STensor R s) (i : FinHTuple s) :
+    (x - y)[i] = x[i] - y[i] := STensorOps.get_ofFn _ _
 
-@[simp] theorem get_neg [Neg R] (x : STensor R s) (i : FinHTuple s) : (-x).get i = -x.get i :=
-  get_ofFn _ _
+@[simp] theorem getElem_neg [Neg R] (x : STensor R s) (i : FinHTuple s) : (-x)[i] = -x[i] :=
+  STensorOps.get_ofFn _ _
 
-@[simp] theorem get_smul [Mul R] (a : R) (x : STensor R s) (i : FinHTuple s) :
-    (a • x).get i = a * x.get i := get_ofFn _ _
+@[simp] theorem getElem_smul [Mul R] (a : R) (x : STensor R s) (i : FinHTuple s) :
+    (a • x)[i] = a * x[i] := STensorOps.get_ofFn _ _
 
-theorem getElem_zero [Zero R] (i : FinHTuple s) : (0 : STensor R s)[i] = 0 :=
-  get_zero i
+section Nat
 
-theorem getElem_add [Add R] (x y : STensor R s) (i : FinHTuple s) :
-    (x + y)[i] = x[i] + y[i] := get_add x y i
+variable {m n : Nat}
 
-theorem getElem_sub [Sub R] (x y : STensor R s) (i : FinHTuple s) :
-    (x - y)[i] = x[i] - y[i] := get_sub x y i
+@[simp] theorem getElem_zero_nat [Zero R] (i : ℕ) (hi : i < n) : (0 : STensor R h(n))[i] = 0 :=
+  getElem_zero _
 
-theorem getElem_neg [Neg R] (x : STensor R s) (i : FinHTuple s) : (-x)[i] = -x[i] :=
-  get_neg x i
+@[simp] theorem getElem_add_nat [Add R] (x y : STensor R h(n)) (i : ℕ) (hi : i < n) :
+    (x + y)[i] = x[i] + y[i] := getElem_add x y _
 
-theorem getElem_smul [Mul R] (a : R) (x : STensor R s) (i : FinHTuple s) :
-    (a • x)[i] = a * x[i] := get_smul a x i
+@[simp] theorem getElem_sub_nat [Sub R] (x y : STensor R h(n)) (i : ℕ) (hi : i < n) :
+    (x - y)[i] = x[i] - y[i] := getElem_sub x y _
+
+@[simp] theorem getElem_neg_nat [Neg R] (x : STensor R h(n)) (i : ℕ) (hi : i < n) :
+    (-x)[i] = -x[i] := getElem_neg x _
+
+@[simp] theorem getElem_smul_nat [Mul R] (a : R) (x : STensor R h(n)) (i : ℕ) (hi : i < n) :
+    (a • x)[i] = a * x[i] := getElem_smul a x _
+
+@[simp] theorem getElem_zero_nat₂ [Zero R] (i j : ℕ) (hi : i < m) (hj : j < n) :
+    (0 : STensor R h(m, n))[i, j] = 0 :=
+  getElem_zero _
+
+@[simp] theorem getElem_add_nat₂ [Add R] (x y : STensor R h(m, n)) (i j : ℕ) (hi : i < m)
+    (hj : j < n) : (x + y)[i, j] = x[i, j] + y[i, j] := getElem_add x y _
+
+@[simp] theorem getElem_sub_nat₂ [Sub R] (x y : STensor R h(m, n)) (i j : ℕ) (hi : i < m)
+    (hj : j < n) : (x - y)[i, j] = x[i, j] - y[i, j] := getElem_sub x y _
+
+@[simp] theorem getElem_neg_nat₂ [Neg R] (x : STensor R h(m, n)) (i j : ℕ) (hi : i < m)
+    (hj : j < n) : (-x)[i, j] = -x[i, j] := getElem_neg x _
+
+@[simp] theorem getElem_smul_nat₂ [Mul R] (a : R) (x : STensor R h(m, n)) (i j : ℕ) (hi : i < m)
+    (hj : j < n) : (a • x)[i, j] = a * x[i, j] := getElem_smul a x _
+
+end Nat
 
 end Laws
 
@@ -105,19 +132,40 @@ theorem flatIndex_eq_iff (i j : FinHTuple s) : flatIndex j = flatIndex i ↔ j =
 /-- The component `j` of `x.set i v` is `v` if `j = i` and the component `j` of `x` otherwise.
 `FinHTuple s` has no global `DecidableEq` (`set` does not need one), so the test uses any
 instance. -/
-theorem get_set [DecidableEq (FinHTuple s)] (x : STensor R s) (i j : FinHTuple s) (v : R) :
-    (x.set i v).get j = if j = i then v else x.get j := by
+theorem getElem_set [DecidableEq (FinHTuple s)] (x : STensor R s) (i j : FinHTuple s) (v : R) :
+    (x.set i v)[j] = if j = i then v else x[j] := by
   by_cases h : j = i
   · simp [set, h]
   · simp [set, h, mt (flatIndex_eq_iff i j).1]
 
-@[simp] theorem get_set_self (x : STensor R s) (i : FinHTuple s) (v : R) :
-    (x.set i v).get i = v := by
+@[simp] theorem getElem_set_self (x : STensor R s) (i : FinHTuple s) (v : R) :
+    (x.set i v)[i] = v := by
   simp [set]
 
-@[simp] theorem get_set_of_ne (x : STensor R s) {i j : FinHTuple s} (h : j ≠ i) (v : R) :
-    (x.set i v).get j = x.get j := by
+@[simp] theorem getElem_set_of_ne (x : STensor R s) {i j : FinHTuple s} (h : j ≠ i) (v : R) :
+    (x.set i v)[j] = x[j] := by
   simp [set, mt (flatIndex_eq_iff i j).1 h]
+
+@[simp] theorem getElem_set_ix1 {n : Nat} (x : STensor R h(n)) (i : Fin n) (j : ℕ) (hj : j < n)
+    (v : R) : (x.set (ix1 i) v)[j] = if j = (i : ℕ) then v else x[j] := by
+  by_cases h : j = (i : ℕ)
+  · subst h
+    simp only [↓reduceIte]
+    exact getElem_set_self x (ix1 i) v
+  · simp only [h, ↓reduceIte]
+    refine getElem_set_of_ne x (j := ix1 ⟨j, hj⟩) (fun he => h ?_) v
+    simpa [FinHTuple.ext_iff, ix1] using he
+
+@[simp] theorem getElem_set_ix2 {m n : Nat} (x : STensor R h(m, n)) (i : Fin m) (j : Fin n)
+    (k l : ℕ) (hk : k < m) (hl : l < n) (v : R) :
+    (x.set (ix2 i j) v)[k, l] = if k = (i : ℕ) ∧ l = (j : ℕ) then v else x[k, l] := by
+  by_cases h : k = (i : ℕ) ∧ l = (j : ℕ)
+  · obtain ⟨rfl, rfl⟩ := h
+    simp only [and_self, ↓reduceIte]
+    exact getElem_set_self x (ix2 i j) v
+  · simp only [h, ↓reduceIte]
+    refine getElem_set_of_ne x (j := ix2 ⟨k, hk⟩ ⟨l, hl⟩) (fun he => h ?_) v
+    simpa [FinHTuple.ext_iff, ix2, ix1, FinHTuple.prod] using he
 
 end STensor
 
