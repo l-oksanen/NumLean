@@ -66,18 +66,18 @@ example : (Bucketed.mk? 3 5 keys permutation inverse offsets).isSome := by
 example : (valid.sourceMap.get (3 : Fin 5)).1 = 4 := by
   simp [valid, Bucketed.sourceMap, permutation, LookupMap.get]
 
-example : (valid.inverse.get! (valid.permutation.get! (3 : Fin 5).1).toNat).toNat = 3 := by
+example : valid.inverse.getNat! (valid.permutation.getNat! (3 : Fin 5).1) = 3 := by
   exact valid.inverse_permutation 3
 
-example : (valid.permutation.get! (1 : Fin 5).1).toNat <
-    (valid.permutation.get! (3 : Fin 5).1).toNat := by
+example : valid.permutation.getNat! (1 : Fin 5).1 <
+    valid.permutation.getNat! (3 : Fin 5).1 := by
   apply valid.stability 1 3
   · decide
   · simp [valid, keys, permutation]
 
-example : ((valid.offsets.get! (1 : Fin 3).1).toNat ≤ (2 : Fin 5).1 ∧
-    (2 : Fin 5).1 < (valid.offsets.get! ((1 : Fin 3).1 + 1)).toNat) ↔
-    (valid.keys.get! (valid.permutation.get! (2 : Fin 5).1).toNat).toNat = 1 := by
+example : (valid.offsets.getNat! (1 : Fin 3).1 ≤ (2 : Fin 5).1 ∧
+    (2 : Fin 5).1 < valid.offsets.getNat! ((1 : Fin 3).1 + 1)) ↔
+    valid.keys.getNat! (valid.permutation.getNat! (2 : Fin 5).1) = 1 := by
   exact valid.offset_span_iff 1 2
 
 def malformedOffsets : Buffer UInt64 := Buffer.ofArray #[0, 1, 4]
@@ -172,10 +172,10 @@ def gatheredChecks (bucketed : Bucketed 2 4) : Bool :=
     ragged.finish (bucketed.raggedBucket repeatedValues 0) == 2 &&
     ragged.start (bucketed.raggedBucket repeatedValues 1) == 2 &&
     ragged.finish (bucketed.raggedBucket repeatedValues 1) == 4 &&
-    (bucketed.keys.get! (bucketed.permutation.get! 0).toNat).toNat == 0 &&
-    (bucketed.keys.get! (bucketed.permutation.get! 1).toNat).toNat == 0 &&
-    (bucketed.keys.get! (bucketed.permutation.get! 2).toNat).toNat == 1 &&
-    (bucketed.keys.get! (bucketed.permutation.get! 3).toNat).toNat == 1
+    (bucketed.keys.getNat! (bucketed.permutation.getNat! 0)) == 0 &&
+    (bucketed.keys.getNat! (bucketed.permutation.getNat! 1)) == 0 &&
+    (bucketed.keys.getNat! (bucketed.permutation.getNat! 2)) == 1 &&
+    (bucketed.keys.getNat! (bucketed.permutation.getNat! 3)) == 1
 
 /-- `Buffer.size` of a literal does not reduce by `rfl`, so the size `4` is transported along
 `repeatedKeys_size`. -/

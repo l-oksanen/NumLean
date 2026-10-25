@@ -2311,6 +2311,49 @@ recursion used it; `readLE_congr_offset` and the class law `ByteRepr.read_congr`
 Only proofs changed (erased at run time), so the C of `bufferBenchmark` is unchanged up to names;
 I did not diff generated C.
 
+### s6: `Buffer.getNat!` (T27)
+
+`Buffer.getNat! (xs : Buffer UInt64) (i : Nat) : Nat := (xs.get! i).toNat` is in `Data/Buffer/Basic.lean`
+next to `get!`, with `getNat!_eq` (`rfl`, not `@[simp]`) and `getNat!_ofArray` (`@[simp]`, the one lemma
+the tests need to evaluate literals; statements keep `getNat!` as their normal form). Every
+`(b.get! i).toNat` in `Data/Tensor/{Lookup,Ragged,Bucket}.lean`, `Tests/Bucket.lean` and
+`Tests/BucketScatter.lean` (294 sites) became `b.getNat! i`; `Tensor.offsetNat` and `offsetNat_eq` are
+deleted (`Ragged.start`/`finish` read `getNat!`). `Benchmarks/BucketBenchmark.lean` is unchanged: its
+`idxAt` is the benchmark's own read through `get!`, and the file must compile at the baseline.
+
+**Attribute.** Four variants were built and compared with the generated C and with `bucketBenchmark`
+against the baseline executable (the binary linked at s1, library = `40fffb0`):
+- plain `def`, and `@[noinline] def` (one call per read, the `offsetNat` shape): Lookup, Ragged and
+  Bucket call `getNat!` for every read, and `bucketBenchmark` is slower than the baseline:
+  `LookupMap.mk?` 3.70 → 4.16 ns/entry (+12 %), `Bucketed.mkLinear?` +3…+15 %, `bucketCounts`
+  3.0 → 3.7 ns/key (code placement: its C body is identical);
+- `@[inline] def` with the body `(xs.get! i).toNat`: Lookup and Bucket are as at the baseline (the
+  specialised `getBangImpl` returning `uint64_t`), but `Ragged.start`/`finish`, which are generic in
+  the element type, are not specialised: they call the generic `Buffer.getBangImpl___redArg` with the
+  `ByteRepr` closures and unbox its `UInt64` result, the problem `offsetNat` was there to avoid;
+- chosen: `@[implemented_by getNatBangImpl]`, where `getNatBangImpl` is `@[inline] unsafe` and is the
+  body of `getBangImpl` at `UInt64` (`Bytes.ltSizeDiv` test, `ureadElem`, `toNat`), written out so that
+  no specialisation is needed. Sound for the reasons of `getBangImpl` (same test, same read).
+
+**C check** (`.lake/build/ir/NumLean/Data/Tensor/{Lookup,Ragged,Bucket}.c`, before: the saved C of the
+baseline): in Lookup, Ragged and Bucket there is no call to `getNat!`, and no generic `Buffer.getBangImpl`
+(`___redArg` without `_at_…_spec`) any more; `Ragged.start`/`finish` are the bounds test
+`i < size / 8` and a `lean_uint64_to_nat` of the `memcpy` read, with no `lean_box_uint64`/
+`lean_unbox_uint64` and no call (baseline: a call of `offsetNat`, which called the specialised
+`getBangImpl`); the checkers (`LookupMap.decideValid`, `decideOffsetsValid`, `decideCertificate`) read
+inline in the `Nat.all` loops instead of calling the specialised `getBangImpl` (`lean_uint64_to_nat`
+count 3/5/57 → 3/6/62 for Lookup/Ragged/Bucket; `lean_box_uint64`/`lean_unbox_uint64` count 2/2/5 →
+0/2/5, the rest are in the builders and `Inhabited` defaults). The remaining `getBangImpl…_spec` in Ragged and Bucket serve
+`offsets.get! 0 = 0` and the builders (`counts.get!`), which are not `getNat!` reads.
+
+**`bucketBenchmark`, baseline against chosen build** (3 rounds, alternating, `taskset -c 11`, load 5-6,
+not load-gated; ns per unit, baseline / new; ranges over the rounds): `bucket?` 66-71 / 65-66;
+`bucketCounts` 3.0 / 2.78; `bucketOffsets+bucketCursors` 5.54 / 5.54; `bucketMaps` 8.9-9.0 / 8.8-9.1;
+`Bucketed.mkLinear?` 53-55 / 53-54; `LookupMap.mk?` 3.69-3.70 / 3.24-3.26; `Tensor.gather` 7.1-7.5 /
+7.1-7.2; `Ragged.mk?` 49-52 / 51-54 (the baseline row spans 48-55 across all runs); `Ragged pass
+(finish - start)` 8.2-8.3 / 7.7. Checksums equal. The final close-out reruns this with the full
+interleaved, load-gated method.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

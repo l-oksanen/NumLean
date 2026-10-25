@@ -180,6 +180,22 @@ Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof
 @[implemented_by getBangImpl] def get! [Inhabited K] (xs : Buffer K) (i : Nat) : K :=
   xs.getD i default
 
+/-- `getNat!` at run time: the body of `getBangImpl` at `UInt64`, with the conversion to `Nat`.
+Inlined, with the `UInt64` read written out here: inside the generic definitions of `Ragged` the
+compiler does not specialise `get!`, and a call of it there is a call to the generic `getBangImpl`
+that boxes the `UInt64`.
+Sound for the reasons of `getBangImpl`. -/
+@[inline] unsafe def getNatBangImpl (xs : Buffer UInt64) (i : Nat) : Nat :=
+  let bs := unsafeToByteArray xs
+  if Bytes.ltSizeDiv bs i (nUSize (X := UInt64)) then
+    (ureadElem bs (Bytes.unboxIndex i) lcProof : UInt64).toNat
+  else 0
+
+/-- Element `i` of a packed `UInt64` array as a `Nat` (`0` out of bounds): the read of the keys,
+permutations and offsets of `Lookup`, `Ragged` and `Bucket`. -/
+@[implemented_by getNatBangImpl] def getNat! (xs : Buffer UInt64) (i : Nat) : Nat :=
+  (xs.get! i).toNat
+
 /-! ### Laws -/
 
 @[simp] theorem size_toArray (xs : Buffer K) : xs.toArray.size = xs.size :=
@@ -217,6 +233,9 @@ theorem toArray_injective : Function.Injective (toArray : Buffer K → Array K) 
   simp [getD, Nat.not_lt.mpr h]
 
 theorem get!_eq_getD [Inhabited K] (xs : Buffer K) (i : Nat) : xs.get! i = xs.getD i default :=
+  rfl
+
+theorem getNat!_eq (xs : Buffer UInt64) (i : Nat) : xs.getNat! i = (xs.get! i).toNat :=
   rfl
 
 omit [NeZero n] in
@@ -283,6 +302,10 @@ literal. -/
 @[simp] theorem get!_ofArray [Inhabited K] (a : Array K) (i : Nat) :
     (ofArray a).get! i = a.getD i default :=
   getD_ofArray ..
+
+@[simp] theorem getNat!_ofArray (a : Array UInt64) (i : Nat) :
+    (ofArray a).getNat! i = (a.getD i default).toNat :=
+  congrArg UInt64.toNat (get!_ofArray ..)
 
 @[simp] theorem size_emptyWithCapacity (c : Nat) : (emptyWithCapacity c : Buffer K).size = 0 :=
   Nat.zero_div n
