@@ -2191,6 +2191,64 @@ Workflow-step-build: changed
 - Benchmarks: `Bucket`, `TensorOps`, `CopySlice`, `Buffer`, `Complex64Gemv`.
 - Gate: full build, tests, benchmarks.
 
+## Phase 5 decisions
+
+### s1: baseline (2026-10-25)
+
+**Baseline commit.** `40fffb0` (Phase 4 gate). The library is unchanged by s1 (only
+`Benchmarks/TensorOpsBenchmark.lean` and this note).
+
+**Method of the close-out comparison** (the Phase 4 one): `git archive 40fffb0 | tar -x` into a scratch
+directory outside the repository, `.lake/packages` symlinked, an existing `.lake/build` copied, Mathlib
+never rebuilt; the final `Benchmarks/TensorOpsBenchmark.lean` is copied into it, the five benchmarks are
+built in both trees, and the old and new executables are run interleaved, pinned with `taskset -c 11`
+and load-gated, as in the Phase 3 s1 and Phase 4 s19b notes (4 rounds, alternating order, a gate that
+waits for CPUs 10 and 11 to be idle and for a low 1-minute load; `LD_LIBRARY_PATH=.lake/build/lib` when
+a binary is started directly).
+
+**New rows** of `Benchmarks/TensorOpsBenchmark.lean`, for run-time code that Phase 5 changes. They use
+only `Tensor.ofFn`, `Tensor.toView`, `Tensor.mkView`, `View.toInjective`, `FinHTupleMap` layout
+constructors (`strided1D`, `sndMap`, `fstMap`, `pair`, `prod`), `x[i]`, `x[i] := v`, `+`, `*ᵥ`, and the
+`View.dot` method; no declaration that a Phase 5 step renames (`Tensor.writeBlock`, `View.extractMap`,
+the Tensor/View mixed `VMul` instances and `Tensor.vecMatMul`-style names are not mentioned), so the
+identical file runs before and after the phase. The mixed Tensor/View `*ᵥ` is not used: the operands
+are `View`/`View`, with `Tensor.toView.toView` for the dense one. Helpers added: `hhEntry`
+(`householder` is now defined from it, same values), `mkRows`, `sumRows`, `setRows`, `stridedLayout`,
+`transposeLayout`, `stridedBase`, `stridedHouseholder`, `transposedHouseholder`.
+
+- (a) T10, whole rows of a tensor of tensors, `x[i] := row` with `x : Tensor (Float^[k]) (Fin n)`
+  (today `Tensor.writeBlock`): `Float^[4] set x[i] := row` (`n = 4096`, 2000 reps) and
+  `Float^[64] set x[i] := row` (`n = 1024`, 2000 reps). The written row alternates between two tensors.
+- (b) T11, `InjectiveView` `+` with a strided `View` operand and `View.dot` on strided views, on
+  `128 × 128` views of `256 × 256` tensors (rows and columns `0, 2, …`; 400 reps):
+  `Float  inj.view + strided` (contiguous destination view), `Float  strided + strided` (strided
+  destination, strided operand), `Float  View.dot strided`, `Float  View.dot transp.` (transposed
+  layout against a dense view).
+- (c) T12, `*ᵥ` with `View`/`View` operands (vector rows at `n = 128`, matrix rows at `128`, the size of
+  the existing `matMul` row; the existing `matVecMul` row has `256`): `Float  View mat*ᵥvec strided` (strided `A`, 400 reps),
+  `Float  View mat*ᵥvec transp.` (transposed layout), `Float  View mat*ᵥmat strided` and
+  `Float  View mat*ᵥmat transp.` (5 reps). The strided matrices embed `householder n` on the even rows
+  and columns of a `2n × 2n` tensor, the transposed one is the (symmetric) reflection through the
+  transposed layout, so the threaded vector and matrix keep their norm. All rows are in
+  `benchViews 128 400 128 5`.
+
+The existing rows (`Float`, `Float32`, `Complex64`, `Complex32` at 4096 and 10⁶, `matVecMul`, `matMul`)
+are unchanged.
+
+**Build status.** `lake build tensorOpsBenchmark bucketBenchmark copySliceBenchmark bufferBenchmark
+complex64GemvBenchmark` succeeds at this commit, without new warnings; nothing under `NumLean/` changed.
+
+**First run of the new rows** (once, `taskset -c 11`, not load-gated, only to check that they execute and
+print checksums; median / min µs per repetition, checksum): `Float^[4] set x[i] := row` 30.4 / 30.4,
+−15152; `Float^[64] set x[i] := row` 52.3 / 51.6, −3520; `inj.view + strided` 89.4 / 89.3, 358512;
+`strided + strided` 93.6 / 89.6, 358976; `View.dot strided` 2035 / 2012, 129; `View.dot transp.` 2200 /
+2177, 129; `View mat*ᵥvec strided` 12.3 / 12.3, −6.875; `View mat*ᵥvec transp.` 17.5 / 17.4, −6.875;
+`View mat*ᵥmat strided` 2970 / 2963, −16; `View mat*ᵥmat transp.` 3359 / 3356, −16. For comparison, the
+same run: `matVecMul` (256) 49.9 / 49.6, `matMul` (128) 2133 / 2119. The `View.dot` rows are
+two orders of magnitude slower per element than the dense `inner` (about 120 ns per element): the
+strided dot is the general `tensorDot` path, which the plan's T11 does not change; the close-out compares
+before/after, not rows against each other.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
