@@ -35,7 +35,7 @@ noncomputable def toEuclidean (x : STensor ℝ h(n)) : EuclideanSpace ℝ (Fin n
   WithLp.toLp 2 x.toVec
 
 @[simp] theorem toEuclidean_apply (x : STensor ℝ h(n)) (i : Fin n) :
-    x.toEuclidean i = x.get (ix1 i) := rfl
+    x.toEuclidean i = x[(i : ℕ)] := rfl
 
 theorem dot_real (x y : STensor ℝ h(n)) : x.dot y = x.toVec ⬝ᵥ y.toVec :=
   dot_eq_dotProduct x y

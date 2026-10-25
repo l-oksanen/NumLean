@@ -368,8 +368,8 @@ The `XOps`/`LawfulXOps` convention of this README has no class split here:
 * **The componentwise laws hold for every scalar, floats included**, and are theorems from
   `STensorOps.get_ofFn`: `getElem_ofFn`, `getElem_const` (`GetElem.lean`), `getElem_zero`,
   `getElem_add`, `getElem_sub`, `getElem_neg`, `getElem_smul`, `getElem_set` (`Ops.lean`),
-  `getElem_ofFn1`, `getElem_ofFn2` (`Notation.lean`), `get_outer`, `get_transpose`,
-  `get_matVecMul`, `get_matMul` (`LinAlg.lean`), and the image laws `toVec_add`, `toMatrix_smul`,
+  `getElem_ofFn1`, `getElem_ofFn2` (`Notation.lean`), `getElem_outer`, `getElem_transpose`,
+  `getElem_matVecMul`, `getElem_matMul` (`LinAlg.lean`), and the image laws `toVec_add`, `toMatrix_smul`,
   `toMatrix_transpose`, … (`Matrix.lean`). The `simp` normal form is `x[i]`, with a `Nat` index at
   ranks 1 and 2 as for `Array` in core: `x.get i` rewrites to `x[i]` (`get_eq_getElem`, `get_ix1`,
   `get_ix2`), `x[ix1 i]` and a `Fin` index `x[i]` to `x[(i : ℕ)]` (`getElem_ix1`, `getElem_fin`,

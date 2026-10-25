@@ -204,7 +204,7 @@ theorem toMatrix_inv (A : STensor R h(n, n)) : A.inv.toMatrix = A.toMatrix⁻¹ 
   | n + 2, A =>
     ext i j
     rw [Matrix.smul_apply, Matrix.adjugate_fin_succ_eq_det_submatrix]
-    simp only [inv, toMatrix_apply, get_ix2, getElem_ofFn2, Fin.is_lt, Fin.eta, detUnrolled_eq_detFn,
+    simp only [inv, toMatrix_apply, getElem_ofFn2, Fin.is_lt, Fin.eta, detUnrolled_eq_detFn,
       detFn_eq_det, ite_parity_eq]
     rw [smul_eq_mul, one_div]
     have : (Matrix.of fun k l => A[succAboveNat j k, succAboveNat i l]) =

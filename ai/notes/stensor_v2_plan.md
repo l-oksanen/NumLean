@@ -266,8 +266,8 @@ dependencies of the laws: `Tests/STensorAxioms.lean`.
 | `Generate` | `generate_unrolled_sums`, `Generate.maxVectorLength` |
 | `Sum` | `unrolledSum`, `unrolledAltSum` (scalar-generic, `Add`/`Sub`/`Zero` only; unrolled for `n ≤ 16`, `Fin.foldl` above), `unrolledSum_eq_sum` (`AddCommMonoid`), `unrolledAltSum_eq_sum` (`CommRing`, the sign convention of `Matrix.det_succ_row_zero`) |
 | `Ops` | `set`, `get_set`, `get_set_self`, `get_set_of_ne`, `flatIndex_eq_iff` (besides `0`, `+`, `-`, `-x`, `a • x` of Phase 1) |
-| `LinAlg` | `dot`, `norm`, `outer`, `matVecMul`, `matMul`, `transpose`, `trace`, `ddot`; `Inner R (STensor R h(n))` (`inner_eq_dot`), `RNorm (STensor R h(n)) R` (`rnorm_eq_norm`); `get_outer`, `get_transpose`, `get_matVecMul`, `get_matMul` (simp, `get` form, true for floats) |
-| `Matrix` | `toVec`, `toMatrix`, `toVec_apply`, `toMatrix_apply`, injectivity, the elementwise laws `toVec_add/sub/neg/smul/zero`, `toMatrix_add/sub/neg/smul/zero/transpose/outer` (floats included); under `CommRing`: `dot_eq_sum`, `dot_eq_dotProduct`, `get_matVecMul_eq_sum`, `toVec_matVecMul`, `get_matMul_eq_sum`, `toMatrix_matMul`, `trace_eq_trace`, `ddot_eq_sum`, `ddot_eq_trace` |
+| `LinAlg` | `dot`, `norm`, `outer`, `matVecMul`, `matMul`, `transpose`, `trace`, `ddot`; `Inner R (STensor R h(n))` (`inner_eq_dot`), `RNorm (STensor R h(n)) R` (`rnorm_eq_norm`); `getElem_outer`, `getElem_transpose`, `getElem_matVecMul`, `getElem_matMul` (simp, `x[i]` form with `Nat` indices, true for floats) |
+| `Matrix` | `toVec`, `toMatrix`, `toVec_apply`, `toMatrix_apply`, injectivity, the elementwise laws `toVec_add/sub/neg/smul/zero`, `toMatrix_add/sub/neg/smul/zero/transpose/outer` (floats included); under `CommRing`: `dot_eq_sum`, `dot_eq_dotProduct`, `getElem_matVecMul_eq_sum`, `toVec_matVecMul`, `getElem_matMul_eq_sum`, `toMatrix_matMul`, `trace_eq_trace`, `ddot_eq_sum`, `ddot_eq_trace` |
 | `Det` | `det`, `inv`, `detFn`, `detStep`, `detUnrolled`, `succAboveNat`; `detFn_eq_det`, `det_eq_det` (`CommRing`), `toMatrix_inv`, `toMatrix_matMul_inv`, `toMatrix_inv_matMul` (`Field`) |
 | `RealSpec` | `toEuclidean`, `dot_real`, `toVec_matVecMul_real`, `toMatrix_matMul_real`, `trace_real`, `det_real`, `toMatrix_inv_real`, `toMatrix_matMul_inv_real`, `toMatrix_inv_matMul_real`, `isUnit_toMatrix_real`, `inner_real`, `norm_real`, `rnorm_real` |
 
@@ -335,7 +335,7 @@ that load, 6 s of it imports). Statements, generator and generated definitions a
 ### Dependency guards
 
 `Tests/STensorAxioms.lean`: `#guard_axioms` (the check of `Tests/ExactnessAxioms.lean`) on `unrolledSum_eq_sum`, `unrolledAltSum_eq_sum`, the
-`get_set*` and `get_outer/transpose/matVecMul/matMul` laws, every `Matrix.lean` law, `detFn_eq_det`,
+`getElem_set*` and `getElem_outer/transpose/matVecMul/matMul` laws, every `Matrix.lean` law, `detFn_eq_det`,
 `det_eq_det`, `toMatrix_inv`, `toMatrix_matMul_inv`, `toMatrix_inv_matMul` and every ℝ spec: only
 `propext`, `Classical.choice`, `Quot.sound`.
 

@@ -27,10 +27,10 @@ namespace NumLean.Tests.STensorAxioms
   NumLean.STensor.getElem_set_of_ne
   NumLean.STensor.getElem_set_ix1
   NumLean.STensor.getElem_set_ix2
-  NumLean.STensor.get_outer
-  NumLean.STensor.get_transpose
-  NumLean.STensor.get_matVecMul
-  NumLean.STensor.get_matMul
+  NumLean.STensor.getElem_outer
+  NumLean.STensor.getElem_transpose
+  NumLean.STensor.getElem_matVecMul
+  NumLean.STensor.getElem_matMul
 
 /-! ### The Mathlib images and the exact contraction laws -/
 
@@ -50,9 +50,9 @@ namespace NumLean.Tests.STensorAxioms
   NumLean.STensor.toMatrix_outer
   NumLean.STensor.dot_eq_sum
   NumLean.STensor.dot_eq_dotProduct
-  NumLean.STensor.get_matVecMul_eq_sum
+  NumLean.STensor.getElem_matVecMul_eq_sum
   NumLean.STensor.toVec_matVecMul
-  NumLean.STensor.get_matMul_eq_sum
+  NumLean.STensor.getElem_matMul_eq_sum
   NumLean.STensor.toMatrix_matMul
   NumLean.STensor.trace_eq_trace
   NumLean.STensor.ddot_eq_sum

@@ -13,7 +13,7 @@ components `x[i]` and `A[i, j]`.
 * The elementwise laws (`toVec_add`, `toMatrix_smul`, `toMatrix_transpose`, `toMatrix_outer`, …)
   need only the scalar operation they mention, so they hold for floats too.
 * The exact laws of the contractions (`dot_eq_dotProduct`, `toVec_matVecMul`, `toMatrix_matMul`,
-  `trace_eq_trace`, `ddot_eq_trace`, and the sum forms in the `get` form) are stated under
+  `trace_eq_trace`, `ddot_eq_trace`, and the sum forms `getElem_matVecMul_eq_sum`, `getElem_matMul_eq_sum`) are stated under
   `[CommRing R]`: `unrolledSum_eq_sum` turns the unrolled sum into `∑` there. They cannot be applied
   at `Float`, which has no `CommRing` instance.
 -/
@@ -35,10 +35,10 @@ def toVec (x : STensor R h(n)) : Fin n → R := fun i => x[i]
 /-- The matrix `A` as a Mathlib matrix. -/
 def toMatrix (A : STensor R h(m, n)) : Matrix (Fin m) (Fin n) R := Matrix.of fun i j => A[i, j]
 
-@[simp] theorem toVec_apply (x : STensor R h(n)) (i : Fin n) : x.toVec i = x.get (ix1 i) := rfl
+@[simp] theorem toVec_apply (x : STensor R h(n)) (i : Fin n) : x.toVec i = x[(i : ℕ)] := rfl
 
 @[simp] theorem toMatrix_apply (A : STensor R h(m, n)) (i : Fin m) (j : Fin n) :
-    A.toMatrix i j = A.get (ix2 i j) := rfl
+    A.toMatrix i j = A[(i : ℕ), (j : ℕ)] := rfl
 
 theorem toVec_injective : Function.Injective (toVec : STensor R h(n) → Fin n → R) := by
   intro x y h
@@ -96,11 +96,11 @@ theorem toMatrix_zero [Zero R] : (0 : STensor R h(m, n)).toMatrix = 0 :=
   Matrix.ext fun i j => by simp
 
 theorem toMatrix_transpose (A : STensor R h(m, n)) : (transpose A).toMatrix = A.toMatrixᵀ :=
-  Matrix.ext fun i j => get_transpose A i j
+  Matrix.ext fun i j => getElem_transpose A i j i.2 j.2
 
 theorem toMatrix_outer [Mul R] (u : STensor R h(m)) (v : STensor R h(n)) :
     (outer u v).toMatrix = Matrix.vecMulVec u.toVec v.toVec :=
-  Matrix.ext fun i j => (get_outer u v i j).trans (Matrix.vecMulVec_apply ..).symm
+  Matrix.ext fun i j => (getElem_outer u v i j i.2 j.2).trans (Matrix.vecMulVec_apply ..).symm
 
 end Elementwise
 
@@ -111,33 +111,34 @@ section Exact
 variable [CommRing R]
 
 theorem dot_eq_sum (x y : STensor R h(n)) :
-    x.dot y = ∑ i, x.get (ix1 i) * y.get (ix1 i) := by
+    x.dot y = ∑ i : Fin n, x[i] * y[i] := by
   simp [dot]
 
 theorem dot_eq_dotProduct (x y : STensor R h(n)) : x.dot y = x.toVec ⬝ᵥ y.toVec := by
   simp [dot_eq_sum, dotProduct]
 
-theorem get_matVecMul_eq_sum (A : STensor R h(m, n)) (v : STensor R h(n)) (i : Fin m) :
-    (A.matVecMul v).get (ix1 i) = ∑ j, A.get (ix2 i j) * v.get (ix1 j) :=
-  (get_matVecMul A v i).trans (unrolledSum_eq_sum _)
+theorem getElem_matVecMul_eq_sum (A : STensor R h(m, n)) (v : STensor R h(n)) (i : ℕ)
+    (hi : i < m) : (A.matVecMul v)[i] = ∑ j : Fin n, A[i, (j : ℕ)] * v[(j : ℕ)] :=
+  (getElem_matVecMul A v i hi).trans (unrolledSum_eq_sum _)
 
 theorem toVec_matVecMul (A : STensor R h(m, n)) (v : STensor R h(n)) :
     (A.matVecMul v).toVec = A.toMatrix *ᵥ v.toVec :=
-  funext fun i => get_matVecMul_eq_sum A v i
+  funext fun i => getElem_matVecMul_eq_sum A v i i.2
 
-theorem get_matMul_eq_sum (A : STensor R h(m, k)) (B : STensor R h(k, n)) (i : Fin m)
-    (j : Fin n) : (A.matMul B).get (ix2 i j) = ∑ l, A.get (ix2 i l) * B.get (ix2 l j) :=
-  (get_matMul A B i j).trans (unrolledSum_eq_sum _)
+theorem getElem_matMul_eq_sum (A : STensor R h(m, k)) (B : STensor R h(k, n)) (i j : ℕ)
+    (hi : i < m) (hj : j < n) :
+    (A.matMul B)[i, j] = ∑ l : Fin k, A[i, (l : ℕ)] * B[(l : ℕ), j] :=
+  (getElem_matMul A B i j hi hj).trans (unrolledSum_eq_sum _)
 
 theorem toMatrix_matMul (A : STensor R h(m, k)) (B : STensor R h(k, n)) :
     (A.matMul B).toMatrix = A.toMatrix * B.toMatrix :=
-  Matrix.ext fun i j => get_matMul_eq_sum A B i j
+  Matrix.ext fun i j => getElem_matMul_eq_sum A B i j i.2 j.2
 
 theorem trace_eq_trace (A : STensor R h(n, n)) : A.trace = A.toMatrix.trace := by
   simp [trace, Matrix.trace]
 
 theorem ddot_eq_sum (A B : STensor R h(m, n)) :
-    A.ddot B = ∑ i, ∑ j, A.get (ix2 i j) * B.get (ix2 i j) := by
+    A.ddot B = ∑ i : Fin m, ∑ j : Fin n, A[i, j] * B[i, j] := by
   simp [ddot]
 
 theorem ddot_eq_trace (A B : STensor R h(m, n)) :

@@ -24,10 +24,11 @@ The norm is `ROps.sqrt (dot x x)` (norms go through `ROps`), declared as the
 `RNorm (STensor R h(n)) R` instance; `Inner R (STensor R h(n))` is `dot`. `STensor ℝ s` has no
 Mathlib `Norm`, since `STensor` is not reducible.
 
-The component laws `get_outer`, `get_transpose`, `get_matVecMul`, `get_matMul` are in the `get`
-form; simp's normal form is `x[i]` (`GetElem.lean`), which `get` rewrites to first, so unfold the
-operation (`simp [outer]`) to simplify a component. They follow from `getElem_ofFn1`/
-`getElem_ofFn2`, so they hold for floats too. The sums stay `unrolledSum`: its value is `unrolledSum_eq_sum` in any
+The component laws `getElem_outer`, `getElem_transpose`, `getElem_matVecMul`, `getElem_matMul` are
+in the `x[i]` form with `Nat` indices, which is the simp normal form (`GetElem.lean`). They follow
+from `getElem_ofFn1`/`getElem_ofFn2`, so they hold for floats too. With local bound hypotheses
+`hi`, `hj` the rank-2 ones need them as arguments (`simp [hi, hj]`).
+The sums stay `unrolledSum`: its value is `unrolledSum_eq_sum` in any
 `AddCommMonoid`, not at `Float`.
 -/
 
@@ -95,25 +96,23 @@ theorem rnorm_eq_norm [ROps R] (x : STensor R h(n)) : RNorm.rnorm x = norm x := 
 
 section Laws
 
-@[simp] theorem get_outer [Mul R] (u : STensor R h(m)) (v : STensor R h(n)) (i : Fin m)
-    (j : Fin n) : (outer u v).get (ix2 i j) = u.get (ix1 i) * v.get (ix1 j) := by
-  simp [outer]
+@[simp] theorem getElem_outer [Mul R] (u : STensor R h(m)) (v : STensor R h(n)) (i j : ℕ)
+    (hi : i < m) (hj : j < n) : (outer u v)[i, j] = u[i] * v[j] := by
+  simp [outer, hi, hj]
 
-@[simp] theorem get_transpose (A : STensor R h(m, n)) (j : Fin n) (i : Fin m) :
-    (transpose A).get (ix2 j i) = A.get (ix2 i j) := by
-  simp [transpose]
+@[simp] theorem getElem_transpose (A : STensor R h(m, n)) (j i : ℕ) (hj : j < n) (hi : i < m) :
+    (transpose A)[j, i] = A[i, j] := by
+  simp [transpose, hi, hj]
 
-@[simp] theorem get_matVecMul [Add R] [Mul R] [Zero R] (A : STensor R h(m, n))
-    (v : STensor R h(n)) (i : Fin m) :
-    (A.matVecMul v).get (ix1 i) =
-      unrolledSum fun (j : Fin n) => A.get (ix2 i j) * v.get (ix1 j) := by
+@[simp] theorem getElem_matVecMul [Add R] [Mul R] [Zero R] (A : STensor R h(m, n))
+    (v : STensor R h(n)) (i : ℕ) (hi : i < m) :
+    (A.matVecMul v)[i] = unrolledSum fun (j : Fin n) => A[i, (j : ℕ)] * v[(j : ℕ)] := by
   simp [matVecMul]
 
-@[simp] theorem get_matMul [Add R] [Mul R] [Zero R] (A : STensor R h(m, k))
-    (B : STensor R h(k, n)) (i : Fin m) (j : Fin n) :
-    (A.matMul B).get (ix2 i j) =
-      unrolledSum fun (l : Fin k) => A.get (ix2 i l) * B.get (ix2 l j) := by
-  simp [matMul]
+@[simp] theorem getElem_matMul [Add R] [Mul R] [Zero R] (A : STensor R h(m, k))
+    (B : STensor R h(k, n)) (i j : ℕ) (hi : i < m) (hj : j < n) :
+    (A.matMul B)[i, j] = unrolledSum fun (l : Fin k) => A[i, (l : ℕ)] * B[(l : ℕ), j] := by
+  simp [matMul, hi, hj]
 
 end Laws
 
