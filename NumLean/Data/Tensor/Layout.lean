@@ -63,7 +63,7 @@ theorem Layout.rowMajor_leaf_eq_id (n : Nat) : Layout.rowMajor h(n) = Layout.id 
 
 /-- Append the offset and then the strides of a layout to `acc`, in row-major axis order: the
 descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
-@[inline] def Layout.pushTo {p q : Rank} {src : Shape p} {dst : Shape q} (l : Layout src dst)
+def Layout.pushTo {p q : Rank} {src : Shape p} {dst : Shape q} (l : Layout src dst)
     (acc : Array Nat) : Array Nat :=
   l.stride.pushAllTo (l.offset.pushTo acc)
 

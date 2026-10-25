@@ -182,13 +182,7 @@ def pushTo : {p : Profile} → HTuple Nat p → Array Nat → Array Nat
 of tuples, such as the strides of an `HTupleMap` (one entry per source axis). -/
 def pushAllTo : {p q : Profile} → HTuple (HTuple Nat q) p → Array Nat → Array Nat
   | _, _, .unit, acc => acc
-  | _, _, .leaf s, acc =>
-    -- one level of `pushTo` unfolded: a stride per axis is a leaf, and a call per axis costs
-    -- about 3 ns in the native `Complex64` kernels (`Benchmarks/Complex64GemvBenchmark.lean`)
-    match s with
-    | .unit => acc
-    | .leaf n => acc.push n
-    | .prod x y => y.pushTo (x.pushTo acc)
+  | _, _, .leaf s, acc => s.pushTo acc
   | _, _, .prod x y, acc => y.pushAllTo (x.pushAllTo acc)
 
 /-- Decidable equality for a fixed hierarchical profile.  It is deliberately not a global
