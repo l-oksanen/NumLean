@@ -18,7 +18,7 @@ is correctly rounded (`sqrt_error_le`), and `LawfulRoundingROps.toReal_sqrt_sub_
 `|√̃s' - √s| ≤ ((1 + u)(1 + 2 γ) - 1) √s + (1 + u) √(2 D) + η`. The result is a **derived theorem**,
 not a field of the kernel law classes. The dot law is `tensorDot_id_error_le`, and the exact norm
 is `‖toRn x‖` (`‖toCn x‖` over complex scalars), the square root of the sum of squares of the
-flat coordinates (`norm_toRn_eq_sqrt`).
+flat coordinates (`norm_toRn_sq`).
 
 * `rnorm_error_le` (real storage scalar `R`, `LawfulRoundingTensorRingOps Ks R`; the real part of a
   real scalar is itself, by the class law `ROps.re_eq`), with

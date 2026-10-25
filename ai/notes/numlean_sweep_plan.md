@@ -2654,6 +2654,38 @@ function.
 `lake build NumLean Tests` and the five benchmarks succeed with no warnings; the `tests` executable
 passes.
 
+### s15: one norm/inner formula per fact; `AdjointSpace.lean` and `LawfulRNorm.lean` merged (T15, T32)
+
+**Merge.** `Data/Tensor/Algebra/AdjointSpace.lean` (`toReal_rnorm_eq_norm₂`) and
+`Data/Tensor/Algebra/LawfulRNorm.lean` (`rnorm_eq_norm`, `instLawfulRNorm`, `instLawfulRNormInner`)
+are deleted. `Lawful.lean` imports `Interfaces.Algebra.RNorm.Lawful` and `Mathlib.AdjointSpace.Basic`
+and has the two instances at the end of `section NormedRCLike`. References fixed: `NumLean.lean`,
+the three docstring paths in `Interfaces/Algebra/RNorm/Lawful.lean`, `Interfaces/Algebra/README.md`,
+`Tests/LawfulRNorm.lean`. (`Tests/AdjointSpace.lean` is the test file of the `Mathlib/AdjointSpace`
+layer and stays.)
+
+**Formulas.**
+
+| declaration | outcome |
+|---|---|
+| `norm_def`, `norm_toRn`, `norm_toRn_sq`, `norm_eq_sqrt_sum`, `inner_eq_sum_star` | kept, public |
+| `rnorm_def` (`Ops.lean`) | kept, public: `Lawful.lean` and `Rounding.lean` rewrite with it |
+| `dot_def` (`VMul.lean`) | private: no proof uses it |
+| `norm_eq_sqrt_re_dot`, `norm_eq_sqrt_dot`, `inner_eq_dot` | deleted (unused) |
+| `toReal_rnorm_eq_sqrt_sum`, `toReal_re_inner_self` | private (only `Lawful.lean` uses them) |
+| `rnorm_eq_norm` | private (the instance proofs); `Tests/LawfulRNorm.lean` now proves it by `rfl` |
+| `toReal_rnorm_eq_norm₂` | deleted: its one use is the field of `instLawfulRNormInner`, now `(norm₂_eq_norm v).symm`; `Tests/AdjointSpace.lean` and the README use `LawfulRNormInner.rnorm_eq_norm₂` |
+| `norm_toRn_eq_sqrt` | deleted: `norm_toRn_sq` gives it in two rewrites; its test example and docstring mentions are gone. `norm_toCn_eq_sqrt` is not in the step list and stays |
+| `norm_sq_eq_toReal_re_inner` | kept, public: `Tests/TensorNormedInstances.lean` states the generic-scalar form |
+| `norm_toEuclidean` | kept, public: `Tests/TensorEquivAxioms.lean` and the README name it |
+
+**Renames** (`Tensor` lemmas only; the `Mathlib/AdjointSpace` lemmas of the same names are other
+declarations): `inner_add_left'` → `dot_add_left`, `inner_smul_left'` → `dot_smul_left`,
+`norm_smul'` → `norm_smul_eq`.
+
+`lake build NumLean Tests` and the five benchmarks succeed with no warnings; the `tests`
+executable passes.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

@@ -28,7 +28,7 @@ model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_sm
   (`flatEquiv_apply` relates them to the entries `x.flat[k]` of the flat view);
 * `toRn_fromRn`, `fromRn_toRn`, `toRn_injective`, `toRn_surjective`: `fromRn` is the inverse of
   `toRn` (`LawfulROps`, no tensor ops); `toRn_zero`, `flatEquiv_zero`: the zero tensor;
-* `norm_toRn_sq`, `norm_toCn_sq`, `norm_toRn_eq_sqrt`: the norm as a sum over the flat coordinates
+* `norm_toRn_sq`, `norm_toCn_sq`, `norm_toCn_eq_sqrt`: the norm as a sum over the flat coordinates
   `flatEquiv x k`;
 * `toCn_apply_eq_toRn`: for a real storage scalar (`ROps K`, `LawfulRoundingROps K`) `toCn` is `toRn`
   cast into `ℂ`;
@@ -78,11 +78,6 @@ theorem norm_toRn_sq (x : Tensor X I) :
   rw [EuclideanSpace.norm_sq_eq]
   refine Finset.sum_congr rfl fun k _ => ?_
   rw [toRn_apply, Real.norm_eq_abs, sq_abs]
-
-/-- `‖toRn x‖` is the square root of the sum of the squares of the flat coordinates. -/
-theorem norm_toRn_eq_sqrt (x : Tensor X I) :
-    ‖toRn x‖ = √(∑ k : Fin (nI * nX), toReal (flatEquiv x k) ^ 2) := by
-  rw [← norm_toRn_sq, Real.sqrt_sq (norm_nonneg _)]
 
 end NumLean.Tensor
 

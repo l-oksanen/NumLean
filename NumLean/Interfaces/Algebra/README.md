@@ -313,10 +313,10 @@ They live in `NumLean/Interfaces/Algebra/RNorm/Lawful.lean`, which the aggregato
 `AdjointSpace.Basic`. Consequences: `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`,
 `LawfulRNorm.rnorm_nonneg`.
 
-Instances (`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`): `Tensor.instLawfulRNorm` for every
+Instances (`NumLean/Data/Tensor/Algebra/Lawful.lean`): `Tensor.instLawfulRNorm` for every
 tensor over an `[RCLike K]` storage scalar (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`,
 `ℂ^[I]`; its `Module ℝ` and `IsScalarTower ℝ K` arguments are the tensor's own at `ℝ` and Mathlib's
-`Module.complexToReal` at `ℂ`; `Tensor.rnorm_eq_norm` is `rfl`), and `Tensor.instLawfulRNormInner`,
+`Module.complexToReal` at `ℂ`; `rnorm x = ‖x‖` is `rfl`), and `Tensor.instLawfulRNormInner`,
 generic over the same `[RCLike K]` storage scalar. Products (`NumLean/Data/Prod/Algebra/LawfulRNorm.lean`):
 `instLawfulRNormProd` and `instLawfulRNormInnerProd`. Floats have none.
 
@@ -345,7 +345,8 @@ On `A × B`, `rnorm` is the L2 norm, `rnorm (x, y) = sqrt (rnorm x ^ 2 + rnorm y
 topology. At `ℝ × ℝ`, `rnorm (3, 4) = 5` but `‖(3, 4)‖ = 4`.
 
 So `toReal (rnorm x) = ‖x‖` holds on scalars and tensors but not on products. There
-`toReal (rnorm x) = ‖x‖₂` (`LawfulRNormInner.rnorm_eq_norm₂` at the product instance; for tensors `Tensor.toReal_rnorm_eq_norm₂`).
+`toReal (rnorm x) = ‖x‖₂` (`LawfulRNormInner.rnorm_eq_norm₂`, at the product instance and for
+tensors `Tensor.instLawfulRNormInner`).
 
 `AdjointSpace 𝕜 (E × F)` (`instAdjointSpaceProd`) is stated for `instInnerProd` with Mathlib's max
 norm, and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm.

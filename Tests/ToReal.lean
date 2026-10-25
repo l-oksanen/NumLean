@@ -46,10 +46,6 @@ variable {X I Ks K : Type} {nX nI : ℕ} [HasDefaultFlatRepr X Ks] [ArrayType Ks
   [HasFlatRepr X Ks nX] [IndexType I nI] [HasDefaultFlatRepr K Ks]
 
 example [ToReal K] (x : Tensor X I) :
-    √(∑ k : Fin (nI * nX), toReal (flatEquiv x k) ^ 2) = ‖toRn x‖ :=
-  (norm_toRn_eq_sqrt x).symm
-
-example [ToReal K] (x : Tensor X I) :
     ∑ k : Fin (nI * nX), toReal (flatEquiv x k) ^ 2 = ‖toRn x‖ ^ 2 :=
   (norm_toRn_sq x).symm
 

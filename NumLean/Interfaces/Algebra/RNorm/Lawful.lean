@@ -23,7 +23,7 @@ product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.
 
 Instances: `Tensor.instLawfulRNorm` covers every tensor over an `RCLike` storage scalar
 (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`, `ℂ^[I]`), in
-`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`. `instLawfulRNormProd` covers products of lawful
+`NumLean/Data/Tensor/Algebra/Lawful.lean`. `instLawfulRNormProd` covers products of lawful
 components (the L2 `instRNormProd`), in `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`. Floats have
 no instance: rounded norms break the laws. -/
 @[hierarchy_graph algebra_lawful]
@@ -36,7 +36,7 @@ class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X 
 (`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (design rule 1). It is
 the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimize`).
 
-Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`, is
+Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Data/Tensor/Algebra/Lawful.lean`, is
 generic over an `[RCLike K]` storage scalar, so it covers `ℝ^[I]`, `ℝ^[I, J]`, nested real tensors
 and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`,
 covers products of components with an `AdjointSpace` inner product. Floats have no instance:

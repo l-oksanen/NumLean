@@ -131,11 +131,11 @@ example (x : ℝ^[3] × ℝ^[2]) : DifferentiableAt ℝ (fun x : ℝ^[3] × ℝ^
 
 example (x : ℝ^[3]) :
     toReal (RNorm.rnorm x) = norm₂ ℝ x :=
-  Tensor.toReal_rnorm_eq_norm₂ x
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℝ) x
 
 example (x : ℂ^[3]) :
     toReal (RNorm.rnorm x) = norm₂ ℂ x :=
-  Tensor.toReal_rnorm_eq_norm₂ x
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
 example (x : ℝ^[3] × ℝ^[2]) :
     toReal (RNorm.rnorm x) = norm₂ ℝ x :=

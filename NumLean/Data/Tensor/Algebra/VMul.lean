@@ -25,7 +25,7 @@ def dot (x y : Tensor X I) : R :=
 instance instInnerTensor : Inner R (Tensor X I) where
   inner x y := x.dot y
 
-theorem dot_def (x y : Tensor X I) :
+private theorem dot_def (x y : Tensor X I) :
     Inner.inner R x y
     =
     let map := Layout.id h(nI * nX)
