@@ -96,7 +96,7 @@ assumptions that connect those operations to standard mathematical structures.
 
 The two directions are registered differently:
 
-- **Mathlib → Ops is global.** `instRingOpsOfCommRing`, `instNormedGroupOpsOfNormedCommGroup`,
+- **Mathlib → Ops is global.** `instRingOpsOfCommRing`, `instNormedAddGroupOpsOfNormedAddCommGroup`,
   `instRCOpsOfRCLike`, … (priority 50) are ordinary instances, so any mathlib type can be used
   where NumLean operations are expected.
 - **Ops → Mathlib is scoped.** `instAddCommGroupOfOps`, `instCommRingOfOps`, `instFieldOfOps`,
@@ -144,8 +144,9 @@ state and prove the same contract when appropriate.
 
 Every `ROps R` carries `machinePrec : R`, the machine precision of the real scalar
 (`Float`: `2⁻⁵²`, `Float32`: `2⁻²³`; at `ℝ` it is `0`). A complex scalar `K` over `R` has no field of
-its own: use `ROps.machinePrec (R := R)`, so the two cannot drift. Its laws are `LawfulROps.toReal_machinePrec` (`0` at
-exact models) and `LawfulRoundingROps.unitRoundoff_nonneg` (rounding models).
+its own: use `ROps.machinePrec (R := R)`, so the two cannot drift. Its laws are
+`LawfulROps.toReal_machinePrec` (`0` at exact models) and `LawfulRoundingROps.unitRoundoff_nonneg`
+(rounding models).
 
 To decide whether a quantity is zero in code generic in the scalar, compare with
 `machinePrec * scale`, where `scale` is the natural magnitude of the quantity (for example the

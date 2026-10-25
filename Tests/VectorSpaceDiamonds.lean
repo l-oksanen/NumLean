@@ -430,7 +430,7 @@ example : (inferInstance : RNorm ℂ ℝ) =
     (instNormedAddMonoidOpsOfNormedAddCommGroup (E := ℂ)).toRNorm := by
   with_reducible_and_instances rfl
 
--- `RNorm ℝ ℝ` and `FieldOps ℝ` (in place of the deleted `NormedFieldOps ℝ ℝ`)
+-- `RNorm ℝ ℝ` and `FieldOps ℝ` (the paths the bundled normed field used to combine)
 example : (inferInstance : RNorm ℝ ℝ) = (inferInstance : ROps ℝ).toRNorm := by
   with_reducible_and_instances rfl
 example : (inferInstance : RNorm ℝ ℝ) = (instRCOpsOfRCLike (K := ℝ)).toRNorm := by

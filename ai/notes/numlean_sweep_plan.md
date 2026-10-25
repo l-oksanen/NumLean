@@ -204,6 +204,8 @@ C comparison for the RcoNat deletion (generated C of the benchmarks that import 
 ## Phase 2: Class hierarchy and law placement (algebraic ops)
 Workflow-step-build: changed
 
+Status: all steps and the gate checks of the implementer are done (2026-10-25); waiting for the program's gate review, then this heading gets `[done]`.
+
 - Field repetition between law classes: I1 (normed tiers extend each other), I2, I3
   (`LawfulDivInvMonoidOps`), then V2, V11, V12 fall out; I22 (fields restated as theorems → `@[simp]`
   on the fields).
@@ -365,6 +367,65 @@ Workflow-step-build: changed
   no priority was changed. `Tests/ScalarCompareCompiler.lean` still passes and the `NoNormBridge`
   `#assert_no_instance` checks are green. (`#synth SMul ℕ ℝ` finds the ops-derived instance first,
   `Pow ℝ ℕ` finds Mathlib's; both agree with Mathlib's at instance transparency.)
+
+- Summary of the phase's design decisions: the data bundles `NormedAddMonoidOps`/`NormedAddGroupOps`
+  stay, but the law tiers are unbundled (`LawfulNormedAddGroupOps` over `[RNorm E R] [AddGroupOps E]`,
+  `LawfulNormedRingOps` over `[RNorm K R] [RingOps K]`, `LawfulNormedFieldOps` over `[RNorm K R]
+  [FieldOps K]`), each extending the previous tier and stating only its new law; the multiplicative
+  tier and `NormedRingOps`/`NormedFieldOps` are gone. `machinePrec` lives in `ROps` only.
+  `LawfulRealModelOps` is the merged name of `LawfulRealModel`. V1/M17 were resolved by deletion.
+  The `NormedAlgebra/` file paths are kept (`NormedAlgebra/Lawful.lean` still holds the
+  `NormedAlgebra` bridge, next to the new `AlgebraOps`). The I6 diamond tests all passed, so no
+  priority was changed.
+- Findings that were wrong or adapted: I10's `[RingOps K]` binder is needed (it supplies `Zero`, `Add`,
+  `Neg`, `Sub`, `SMul K K` to the parents) and stays, only the `LawfulModuleOps` binder went; M30:
+  `HasAdjoint` was already a `Prop` by inference (annotation only); S13 was not a real diamond (Mathlib
+  has no global `NatCast UInt8`), the change is deduplication; `toLawfulRingOps := inferInstance` and
+  `toLawfulAddGroupOps := inferInstance` are rejected where a class overlaps another parent, so those
+  instances use `__ := …` or list the non-overlapping fields; the I6 Mathlib names in the plan
+  (`Monoid.Pow`, …) are `NPow.toPow`, `ZPow.toPow`, `NSMul.toSMul`, `ZSMul.toSMul` in this Mathlib;
+  `ROps.instLE` is not hit first by `#synth LE ℝ` under `import NumLean` alone (`Real.instLE` is), both
+  agree at instance transparency.
+- Gate (2026-10-25): `lake build NumLeanAll Tests` (3790 jobs) and `lake exe tests` pass, no error or
+  warning line; `complex64GemvBenchmark` and `blas1FixedCostBenchmark` build; `NumLean.lean` lists every
+  module under `NumLean/` and no absent one (`Data/Prod/Algebra/NormedField.lean` is gone); the grep
+  for the removed names over `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` and
+  `NumLean/Interfaces/README.md` finds nothing but unrelated names (`List.get_eq_getElem`,
+  `LawfulRcoNativeStep.entries_eq_finRange`, `Bridge.metricSpaceOfRNorm`, `LawfulRCOps.star_zero`).
+
+### Phase 2: removed and moved names (old → new), for Phase 7's table
+
+| Old | New |
+| --- | --- |
+| `LawfulGroupOps.{div_eq_mul_inv, zpow_zero, zpow_succ, zpow_neg}`, `LawfulFieldOps.{div_eq_mul_inv, zpow_zero, zpow_succ, zpow_neg}` | `LawfulDivInvMonoidOps.{div_eq_mul_inv, zpow_zero, zpow_succ, zpow_neg}` (new class, parent of both) |
+| `TensorScatterAddOps.toVector_tensorScatterAdd` | `LawfulTensorScatterAddOps.toVector_tensorScatterAdd` (`@[simp]` field) |
+| `ArrayType.get_eq_getElem` | `ArrayType.get_eq` |
+| `FinRangeView.toFin_fromFin_apply`, `FinRangeView.fromFin_toFin_apply`, `FinRangeView.entries_eq_finRange` | the fields `FinRangeView.toFin_fromFin`, `fromFin_toFin` (`@[simp]`), `FinRangeView.entries_eq` |
+| `LawfulFold.entries` | `NumLean.entries` |
+| `Size`, `IndexType.toSize` (`toSize := ⟨⟩`), `DefaultIndexOfRank` | deleted |
+| `LawfulRealModel`, `instLawfulRealModelReal` | `LawfulRealModelOps`, `instLawfulRealModelOpsReal` |
+| `[LawfulModuleOps K X]` binder of `HasFlatRepr.LawfulAddMonoidOps`, `HasFlatRepr.LawfulAddGroupOps` and their scalar instances | removed |
+| `ratToFloat`, `ratToFloat32` | `Float.ofRat`, `Float32.ofRat` |
+| own `OfNat UInt8`, `NatCast UInt8` instances | core `UInt8.instOfNat`; `attribute [instance] UInt8.natCast` |
+| hand-written `Axpy K K` instances at `Float`, `Float32`, `Complex64`, `Complex32`, `ℝ`, `ℂ`, `LawfulAxpy ℝ ℝ`/`ℂ ℂ` | `Axpy.ofSMulAdd K K`, `Axpy.lawfulAxpy_ofSMulAdd` |
+| `LawfulNormedAddMonoidOps`, `NormedMonoidOps`, `LawfulNormedMonoidOps`, `NormedGroupOps`, `LawfulNormedGroupOps` | deleted |
+| `instLawfulNormedAddMonoidOpsOfNormedAddCommGroup`, `instNormedMonoidOpsOfNormedCommGroup`, `instLawfulNormedMonoidOpsOfNormedCommGroup`, `instNormedGroupOpsOfNormedCommGroup`, `instLawfulNormedGroupOpsOfNormedCommGroup`, `Bridge.metricSpaceOfRNorm'`, `Bridge.rnorm_div_eq_rnorm_inv_mul`, `Bridge.instNormedCommGroupOfOps` | deleted |
+| `LawfulNormedAddGroupOps E [NormedAddGroupOps R E]` | `LawfulNormedAddGroupOps E [RNorm E R] [AddGroupOps E]` (binder shorthand `[NormedAddGroupOps R E]` still works) |
+| `Bridge.metricSpaceOfRNorm` (four norm-law hypotheses), `Bridge.rnorm_sub_eq_rnorm_neg_add` (`rnorm_neg` hypothesis) | the same names, taking `[LawfulNormedAddGroupOps E]` |
+| `NormedRingOps R K`, `NormedFieldOps R K`, their `attribute [instance 200]` lines and priority-50 blanket instances | deleted; binders `[RNorm K R] [RingOps K]` / `[RNorm K R] [FieldOps K]` |
+| `instNormedRingOpsOfNormedCommRing`, `instNormedFieldOpsOfNormedField` | deleted (`RNorm K ℝ` from `instNormedAddGroupOpsOfNormedAddCommGroup`) |
+| `LawfulNormedRingOps K [NormedRingOps R K]`, `LawfulNormedFieldOps K [NormedFieldOps R K]` (each with its own copy of the four norm laws) | `LawfulNormedRingOps K [RNorm K R] [RingOps K]` (extends `LawfulNormedAddGroupOps K, LawfulRingOps K`, only `rnorm_mul_le`), `LawfulNormedFieldOps K [RNorm K R] [FieldOps K]` (only `rnorm_mul`) |
+| `NormedAlgebraOps`, `NormedAlgebraOps.algebraMap`, `NormedAlgebraOps.toSMul`, `LawfulNormedAlgebraOps` | `AlgebraOps`, `AlgebraOps.algebraMap`, `AlgebraOps.toSMul`, `LawfulAlgebraOps` (extends `LawfulModuleOps`; the six module fields are in `LawfulModuleOps` only) |
+| `instNormedAlgebraOpsOfNormedAlgebra`, `instLawfulNormedAlgebraOpsOfNormedAlgebra` | `instAlgebraOpsOfNormedAlgebra`, `instLawfulAlgebraOpsOfNormedAlgebra` |
+| `RCOps.toNormedFieldOps`, `RCOps.toNormedAlgebraOps` (parents `NormedFieldOps R K`, `NormedAlgebraOps R K`) | `RCOps.toFieldOps`, `RCOps.toRNorm`, `RCOps.toAlgebraOps` |
+| `RCOps.machinePrec`, `LawfulRCOps.machinePrec_nonneg` | `ROps.machinePrec` (no complex row); `machinePrec_nonneg` deleted (`LawfulROps.toReal_machinePrec`) |
+| `norm_eq_toReal_rnorm_of_rclike` | `norm_eq_toReal_rnorm` |
+| `inferRCLike`, the `RCOps ℝ K` builder `rclikeOfRCOps` | one `rclikeOfRCOps (K) {R} [ROps R] … [LawfulAlgebraOps R K]`; new `LawfulROps.ofRealHom`, `instLawfulAlgebraOpsOfLawfulROps` |
+| `instNormedMonoidOpsProd`, `instNormedGroupOpsProd`, `instLawfulNormedAddMonoidOpsProd`, `instNormedRingOpsProd`, `NumLean.Data.Prod.Algebra.NormedField` (`instNormedFieldOpsProd`) | deleted |
+| `instLawfulNormedAddGroupOpsProd [NormedAddGroupOps R A] …`, `instLawfulNormedRingOpsProd [NormedRingOps R A] …` (own norm-law proofs) | the same names over `[RNorm A R] [AddGroupOps A]` / `[RNorm A R] [RingOps A]`; the ring one proves only `rnorm_mul_le` |
+| `toReal_rnorm_prod_sq` (`Data/Prod/Algebra/Inner.lean`), `toReal_rnorm_prod_eq_norm₂` (`Mathlib/AdjointSpace/Basic.lean`) | deleted (`LawfulRNormInner.rnorm_eq_norm₂`) |
+| private `star_zero'`, `star_sum'`, `reK_sum`, inline `hmap` of `toReal_inner` (`Data/Tensor/Algebra/Lawful.lean`) | `LawfulRCOps.star_zero`, `LawfulRCOps.starAddMonoidHom`, `LawfulRCOps.reAddMonoidHom`, `map_sum`, `LawfulROps.toRealHom` |
+| tests `tensor_toReal_rnorm_sq_{real,real',complex,complex'}`, the `instNormedCommGroupOfOps` round trips, the `RCOps.machinePrec` complex rows | deleted |
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
