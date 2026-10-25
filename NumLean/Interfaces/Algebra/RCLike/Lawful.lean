@@ -37,7 +37,6 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   csin z := complexToRCLike (Complex.sin (rclikeToComplex z))
   ccos z := complexToRCLike (Complex.cos (rclikeToComplex z))
   cpow z w := complexToRCLike (Complex.cpow (rclikeToComplex z) (rclikeToComplex w))
-  machinePrec := 0
   clog z := complexToRCLike (Complex.log (rclikeToComplex z))
   csqrt z := complexToRCLike (complexSqrt (rclikeToComplex z))
   ctan z := complexToRCLike (Complex.tan (rclikeToComplex z))
@@ -70,11 +69,6 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   im_zero := map_zero RCLike.im
   im_add := map_add RCLike.im
   im_sub := map_sub RCLike.im
-
-/-- On an `RCLike` type the NumLean norm is the Mathlib norm, definitionally. -/
-theorem norm_eq_toReal_rnorm_of_rclike {K : Type v} [RCLike K] (x : K) :
-    ‖x‖ = toReal (RNorm.rnorm (R := ℝ) x) :=
-  rfl
 
 /-- `RCOps.ofComplex` on an `RCLike` type is `complexToRCLike`: `ToReal.ofReal` is the identity
 on `ℝ`. -/
@@ -122,7 +116,6 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   csin_eq_ofComplex _ := (ofComplex_real_eq _).symm
   ccos_eq_ofComplex _ := (ofComplex_real_eq _).symm
   cpow_eq_ofComplex _ _ := (ofComplex_real_eq _).symm
-  machinePrec_nonneg := le_refl _
   clog_eq_ofComplex _ := (ofComplex_real_eq _).symm
   csqrt_eq_ofComplex _ := (ofComplex_real_eq _).symm
   ctan_eq_ofComplex _ := (ofComplex_real_eq _).symm
@@ -173,17 +166,17 @@ end Bridge
 
 open scoped Bridge in
 @[reducible]
-noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K] [LawfulNormedAlgebraOps ℝ K]
+noncomputable def rclikeOfRCOps (K : Type v) [RCOps ℝ K] [LawfulAlgebraOps ℝ K]
     [LawfulRCOps K] : RCLike K where
   algebraMap :=
-    { toFun := NormedAlgebraOps.algebraMap (R := ℝ) (A := K)
-      map_one' := LawfulNormedAlgebraOps.algebraMap_one
-      map_mul' := LawfulNormedAlgebraOps.algebraMap_mul
-      map_zero' := LawfulNormedAlgebraOps.algebraMap_zero
-      map_add' := LawfulNormedAlgebraOps.algebraMap_add }
-  commutes' := LawfulNormedAlgebraOps.smul_commutes
-  smul_def' := LawfulNormedAlgebraOps.smul_def
-  norm_smul_le r x := LawfulNormedAlgebraOps.rnorm_smul_le (R := ℝ) (A := K) r x
+    { toFun := AlgebraOps.algebraMap (R := ℝ) (A := K)
+      map_one' := LawfulAlgebraOps.algebraMap_one
+      map_mul' := LawfulAlgebraOps.algebraMap_mul
+      map_zero' := LawfulAlgebraOps.algebraMap_zero
+      map_add' := LawfulAlgebraOps.algebraMap_add }
+  commutes' := LawfulAlgebraOps.smul_commutes
+  smul_def' := LawfulAlgebraOps.smul_def
+  norm_smul_le r x := LawfulAlgebraOps.rnorm_smul_le (R := ℝ) (A := K) r x
   re :=
     { toFun := fun z => toReal (RCOps.re (R := ℝ) z)
       map_zero' := LawfulRCOps.re_zero
@@ -316,6 +309,7 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
   isNaN _ := false
   isFinite _ := true
   isInf _ := false
+  machinePrec := 0
   im_eq_zero _ := rfl
   make_eq x y := by
     change (algebraMap ℝ ℝ) x + (algebraMap ℝ ℝ) y * RCLike.I = x

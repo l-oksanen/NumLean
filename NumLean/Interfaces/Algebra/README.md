@@ -105,7 +105,7 @@ The two directions are registered differently:
   them as terms by full name, e.g. `NumLean.Bridge.instAddCommGroupOfOps`.
 
 The Ops → Mathlib bridges are scoped because, as global instances, they form cycles with the
-Mathlib → Ops bridges (`Field X → FieldOps X → NormedFieldOps → RCOps → RCLike X → … → Field X`).
+Mathlib → Ops bridges (`Field X → FieldOps X → RCOps → RCLike X → … → Field X`).
 Every *failing* search for a mathlib class on a mathlib type (`Field X` for a ring `X`, `One ↥s`
 for a submodule `s`, …) then explores the NumLean hierarchy, often until a heartbeat timeout, and
 downstream files cannot fix this with `attribute [-instance]`. The bridges exist to show that the
@@ -141,9 +141,9 @@ state and prove the same contract when appropriate.
 
 ## Testing For Zero In Generic Code
 
-Every `RCOps R K` carries `machinePrec : R`, the machine precision of the real scalar of `K`
-(`Float`: `2⁻⁵²`, `Float32`: `2⁻²³`, complex scalars inherit it from their real part; at `ℝ`
-and every `RCLike`-derived instance it is `0`). Its laws are `LawfulROps.toReal_machinePrec` (`0` at
+Every `ROps R` carries `machinePrec : R`, the machine precision of the real scalar
+(`Float`: `2⁻⁵²`, `Float32`: `2⁻²³`; at `ℝ` it is `0`). A complex scalar `K` over `R` has no field of
+its own: use `ROps.machinePrec (R := R)`, so the two cannot drift. Its laws are `LawfulROps.toReal_machinePrec` (`0` at
 exact models) and `LawfulRoundingROps.unitRoundoff_nonneg` (rounding models).
 
 To decide whether a quantity is zero in code generic in the scalar, compare with

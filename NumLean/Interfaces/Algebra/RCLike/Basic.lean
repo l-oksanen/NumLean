@@ -26,8 +26,8 @@ included, literally (no `toReal`, no order, no exactness), with default proofs `
 laws of the imaginary part that real scalars break are in `ComplexPairOps`; the ones floats break
 are in `LawfulRCOps` and `LawfulRoundingRCOps`. -/
 @[hierarchy_graph algebra_ops]
-class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFieldOps R K,
-    NormedAlgebraOps R K, Star K, BEq K where
+class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends FieldOps K, RNorm K R,
+    AlgebraOps R K, Star K, BEq K where
   le : K → K → Prop
   lt : K → K → Prop
   decLe : DecidableRel le
@@ -40,9 +40,6 @@ class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFiel
   csin : K → K
   ccos : K → K
   cpow : K → K → K
-  /-- Machine precision of the real scalar of `K` (unit roundoff scale): generic code tests for
-  zero by comparing with `machinePrec * scale`, never with `0`. It is `0` for exact models like `ℝ`. -/
-  machinePrec : R
   -- logarithm, square root, remaining trigonometric and hyperbolic functions; on real scalars
   -- (`K = R`) these are the real functions (`clog = log`, `csqrt = sqrt`, `ctan = tan`, …)
   /-- Principal logarithm `log ‖z‖ + i arg z`, imaginary part in `(-π, π]` (`Complex.log`). -/
@@ -82,7 +79,8 @@ class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFiel
   im_add : ∀ z w : K, im (z + w) = im z + im w := by intros; rfl
   im_sub : ∀ z w : K, im (z - w) = im z - im w := by intros; rfl
 
-attribute [instance 200] RCOps.toNormedFieldOps RCOps.toNormedAlgebraOps RCOps.toStar RCOps.toBEq
+attribute [instance 200] RCOps.toFieldOps RCOps.toRNorm RCOps.toAlgebraOps RCOps.toStar
+  RCOps.toBEq
 
 namespace RCOps
 
@@ -233,8 +231,8 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
   I_re : toReal (RCOps.re (RCOps.I : K)) = 0
   I_mul_I : (RCOps.I : K) = 0 ∨ (RCOps.I : K) * RCOps.I = -1
   re_add_im_algebraMap : ∀ z : K,
-    (NormedAlgebraOps.algebraMap (RCOps.re z) : K) +
-      NormedAlgebraOps.algebraMap (RCOps.im z) * RCOps.I = z
+    (AlgebraOps.algebraMap (RCOps.re z) : K) +
+      AlgebraOps.algebraMap (RCOps.im z) * RCOps.I = z
   ofReal_im : ∀ r : R, toReal (RCOps.im (RCOps.make (K := K) r 0)) = 0
   /-- Multiplication is complex multiplication of the represented values. -/
   toComplex_mul : ∀ z w : K, RCOps.toComplex (z * w) = RCOps.toComplex z * RCOps.toComplex w
@@ -257,7 +255,6 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
     RCOps.ccos z = RCOps.ofComplex (Complex.cos (RCOps.toComplex z))
   cpow_eq_ofComplex : ∀ z w : K,
     RCOps.cpow z w = RCOps.ofComplex (Complex.cpow (RCOps.toComplex z) (RCOps.toComplex w))
-  machinePrec_nonneg : 0 ≤ toReal (RCOps.machinePrec (K := K))
   clog_eq_ofComplex : ∀ z : K,
     RCOps.clog z = RCOps.ofComplex (Complex.log (RCOps.toComplex z))
   csqrt_eq_ofComplex : ∀ z : K,
@@ -297,11 +294,11 @@ theorem conj_re (z : K) : toReal (RCOps.re (star z)) = toReal (RCOps.re z) := by
 
 omit [LawfulRCOps K] in
 theorem ofReal_re_algebraMap (r : R) :
-    toReal (RCOps.re (NormedAlgebraOps.algebraMap r : K)) = toReal r := by
+    toReal (RCOps.re (AlgebraOps.algebraMap r : K)) = toReal r := by
   rw [RCOps.algebraMap_eq_make, RCOps.re_make]
 
 theorem ofReal_im_algebraMap (r : R) :
-    toReal (RCOps.im (NormedAlgebraOps.algebraMap r : K)) = 0 := by
+    toReal (RCOps.im (AlgebraOps.algebraMap r : K)) = 0 := by
   rw [RCOps.algebraMap_eq_make, ofReal_im]
 
 theorem mul_re (z w : K) : toReal (RCOps.re (z * w)) =
@@ -393,14 +390,17 @@ class ROps (R : Type u) extends FieldOps R, RCOps R R where
   isFinite : R → Bool
   /-- Is `x` `+∞` or `-∞`? -/
   isInf : R → Bool
+  /-- Machine precision of the real scalar (unit roundoff scale): generic code tests for zero by
+  comparing with `machinePrec * scale`, never with `0`. It is `0` for exact models like `ℝ`. -/
+  machinePrec : R
   -- laws that hold for every instance (stated literally; the defaults are `rfl`): a real scalar
   -- is its own complex scalar with zero imaginary part, and the complex functions are the real ones
   im_eq_zero : ∀ x : R, RCOps.im x = 0 := by intros; rfl
   make_eq : ∀ x y : R, RCOps.make x y = x := by intros; rfl
   I_eq_zero : RCOps.I (K := R) = 0 := by intros; rfl
-  algebraMap_eq : ∀ x : R, NormedAlgebraOps.algebraMap (R := R) (A := R) x = x := by intros; rfl
-  /-- The `ℝ`-action of `NormedAlgebraOps` (not the `Mul.toSMul` that `•` finds first). -/
-  smul_eq_mul : ∀ x y : R, (NormedAlgebraOps.toSMul (R := R) (A := R)).smul x y = x * y := by
+  algebraMap_eq : ∀ x : R, AlgebraOps.algebraMap (R := R) (A := R) x = x := by intros; rfl
+  /-- The `ℝ`-action of `AlgebraOps` (not the `Mul.toSMul` that `•` finds first). -/
+  smul_eq_mul : ∀ x y : R, (AlgebraOps.toSMul (R := R) (A := R)).smul x y = x * y := by
     intros; rfl
   star_eq : ∀ x : R, star x = x := by intros; rfl
   cabs_eq_abs : ∀ x : R, RCOps.cabs x = abs x := by intros; rfl

@@ -288,6 +288,18 @@ Workflow-step-build: changed
   `NormedAlgebra` bridge). In `instNormedAlgebraOfOps` the `outParam`s must be passed
   (`LawfulAlgebraOps.rnorm_smul_le (RR := RR) (RA := RA)`), else the goal in Mathlib's `‖·‖` does not
   synthesise the class.
+- I11/S2 (RCOps interface part): `RCOps R K [FieldOps R]` now extends `FieldOps K, RNorm K R,
+  AlgebraOps R K, Star K, BEq K` (was `NormedFieldOps R K, NormedAlgebraOps R K, …`), with
+  `attribute [instance 200] RCOps.toFieldOps RCOps.toRNorm RCOps.toAlgebraOps RCOps.toStar RCOps.toBEq`.
+  `LawfulRCOps` still extends `LawfulNormedFieldOps K` (binders now come from the unbundled tier).
+  `machinePrec : R` moved from `RCOps` to `ROps` (a property of the real scalar, so complex instances
+  cannot drift; `ROps.machinePrec` keeps its name); `instRCOpsOfRCLike` lost `machinePrec := 0`, which
+  `instROpsOfRCLikeReal` now sets. Deleted `LawfulRCOps.machinePrec_nonneg` (unused;
+  `LawfulROps.toReal_machinePrec` implies it for exact models) and
+  `norm_eq_toReal_rnorm_of_rclike` (unused twin of `norm_eq_toReal_rnorm`, which covers `RCLike K` by
+  `rfl`). `rclikeOfRCOps` takes `[LawfulAlgebraOps ℝ K]` and uses `AlgebraOps.algebraMap`. The two
+  RCLike builders are merged in a later step. The `Interfaces/Algebra/README.md` mentions of
+  `NormedFieldOps` and of `machinePrec` on `RCOps` were updated.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
