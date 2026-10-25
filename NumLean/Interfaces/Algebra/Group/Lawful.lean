@@ -135,11 +135,11 @@ scoped instance (priority := 30) instCommGroupOfOps {K : Type u} [inst : GroupOp
   npow := inst.npow
   npow_zero := LawfulMonoidOps.npow_zero
   npow_succ := LawfulMonoidOps.npow_succ
-  div_eq_mul_inv := LawfulGroupOps.div_eq_mul_inv
+  div_eq_mul_inv := LawfulDivInvMonoidOps.div_eq_mul_inv
   zpow := inst.zpow
-  zpow_zero' := LawfulGroupOps.zpow_zero
-  zpow_succ' := LawfulGroupOps.zpow_succ
-  zpow_neg' := LawfulGroupOps.zpow_neg
+  zpow_zero' := LawfulDivInvMonoidOps.zpow_zero
+  zpow_succ' := LawfulDivInvMonoidOps.zpow_succ
+  zpow_neg' := LawfulDivInvMonoidOps.zpow_neg
   inv_mul_cancel := LawfulGroupOps.inv_mul_cancel
   mul_comm := LawfulMonoidOps.mul_comm
 

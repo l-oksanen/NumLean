@@ -29,13 +29,7 @@ instance [inst : FieldOps K] : SMul ℚ≥0 K := ⟨inst.nnqsmul⟩
 instance [inst : FieldOps K] : SMul ℚ K := ⟨inst.qsmul⟩
 
 @[hierarchy_graph algebra_lawful]
-class LawfulFieldOps (K : Type u) [FieldOps K] : Prop extends LawfulRingOps K where
-  div_eq_mul_inv : ∀ a b : K, a / b = a * b⁻¹
-  zpow_zero : ∀ a : K, GroupOps.zpow 0 a = 1
-  zpow_succ : ∀ (n : Nat) (a : K), GroupOps.zpow (Int.ofNat n.succ) a =
-    GroupOps.zpow (Int.ofNat n) a * a
-  zpow_neg : ∀ (n : Nat) (a : K), GroupOps.zpow (Int.negSucc n) a =
-    (GroupOps.zpow (Int.ofNat n.succ) a)⁻¹
+class LawfulFieldOps (K : Type u) [FieldOps K] : Prop extends LawfulRingOps K, LawfulDivInvMonoidOps K where
   exists_pair_ne : ∃ x y : K, x ≠ y
   mul_inv_cancel : ∀ a : K, a ≠ 0 → a * a⁻¹ = 1
   inv_zero : (0 : K)⁻¹ = 0

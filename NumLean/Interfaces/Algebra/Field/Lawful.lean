@@ -70,11 +70,11 @@ open Interfaces.Algebra
 scoped instance (priority := 30) instFieldOfOps {K : Type u} [inst : FieldOps K]
     [LawfulFieldOps K] : _root_.Field K where
   mul_comm := LawfulMonoidOps.mul_comm
-  div_eq_mul_inv := LawfulFieldOps.div_eq_mul_inv
+  div_eq_mul_inv := LawfulDivInvMonoidOps.div_eq_mul_inv
   zpow := inst.zpow
-  zpow_zero' := LawfulFieldOps.zpow_zero
-  zpow_succ' := LawfulFieldOps.zpow_succ
-  zpow_neg' := LawfulFieldOps.zpow_neg
+  zpow_zero' := LawfulDivInvMonoidOps.zpow_zero
+  zpow_succ' := LawfulDivInvMonoidOps.zpow_succ
+  zpow_neg' := LawfulDivInvMonoidOps.zpow_neg
   exists_pair_ne := LawfulFieldOps.exists_pair_ne
   mul_inv_cancel := LawfulFieldOps.mul_inv_cancel
   inv_zero := LawfulFieldOps.inv_zero

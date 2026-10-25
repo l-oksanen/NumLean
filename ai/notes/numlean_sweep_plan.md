@@ -217,6 +217,13 @@ Workflow-step-build: changed
 - Gate: full build, tests (incl. `Tests/VectorSpaceDiamonds.lean` extended), `#assert_no_instance`
   bridge regression test green.
 
+## Phase 2 decisions
+
+- I3: new class `LawfulDivInvMonoidOps K [GroupOps K] : Prop extends LawfulMonoidOps K` (Mathlib's
+  `DivInvMonoid` analogue) in `Interfaces/Algebra/Group/Basic.lean` holds `div_eq_mul_inv`,
+  `zpow_zero`, `zpow_succ`, `zpow_neg`. `LawfulGroupOps` extends it and keeps only `inv_mul_cancel`
+  (false in a field at `0`); `LawfulFieldOps` extends `LawfulRingOps K, LawfulDivInvMonoidOps K`.
+
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
 
