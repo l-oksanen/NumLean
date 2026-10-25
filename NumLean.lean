@@ -141,6 +141,7 @@ public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation
+public import NumLean.Data.Tensor.NotationMeta
 public import NumLean.Data.Tensor.Ragged
 public import NumLean.Data.Tensor.Rank
 public import NumLean.Data.Tensor.Reshape

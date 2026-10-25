@@ -2774,6 +2774,13 @@ The `Vector.getElem_tensor*_eval` lemmas are untouched (Phase 6).
 
 C check (previous step's build against this one, variable names normalised): `TensorScatter.c`, `TensorOpsBenchmark.c` and `Complex64GemvBenchmark.c` are identical; `StridedTensorType.c` differs only in the order of two `size_t` locals in a declaration line; `StridedTensorAlgebra.c` loses the `gerColsStrided` definitions and its three call sites now call `axpyStrided___redArg` with the same 10 arguments.
 
+### s22: one meta helper module for `Notation` and `SliceNotation` (T20)
+
+- New `NumLean/Data/Tensor/NotationMeta.lean` (namespace `NumLean.Tensor`, `public meta import Lean`), `public meta import`ed by `Notation.lean` and `SliceNotation.lean`, listed in `NumLean.lean` and the `Data/Tensor.lean` umbrella. It holds each helper once: `isAtom`, `natLitValue?`, `tensorType?` (the old `flatTensorType?` and `tensorType?`), and the shape reader.
+- The two shape readers differed only in output form (`List Nat` in `MetaM` for the delaborator, `HTuple.Profile × ShapeTree` in `TermElabM` for slices). There is now `IndexShape` (`unit | leaf dim value? | prod`) with `indexShape? : Expr → MetaM (Option IndexShape)`. `Notation.lean` uses `(← indexShape? I).bind IndexShape.dims?` (`dims?` is `none` for `Unit` and non-numeral dimensions, as `shapeOfIndexType?` was). `SliceNotation.lean` converts with `ShapeTree.ofIndexShape` (which does the `exprToSyntax`); `canonicalShapeTreeOfIndexType?` and `shapeOfIndexType?` are deleted. `shapeTreeOfIndexType?` (driven by a known profile) stays; it is a different function.
+- `elabTensorOfFnNotation` builds the `Tensor.ofFn` syntax in one place: `uncurryIfNeeded` (the arity test) and `mkTensorOfFnStxOf X I fn` are used once per case, and `elabTermEnsuringType outStx expectedType?` ends it. The curried/direct elaboration against an expected tensor type is unchanged.
+- `lake build NumLeanAll Tests` succeeds with no warnings, so the notation, nested elaboration, slice and `⊞` tests build unchanged.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
