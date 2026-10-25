@@ -7,21 +7,15 @@ public import NumLean.Interfaces.Algebra.NormedAlgebra.Basic
 namespace NumLean
 
 @[hierarchy_graph]
-instance (priority := 50) instNormedAlgebraOpsOfNormedAlgebra {K : Type u} {A : Type v}
-    [NormedField K] [SeminormedRing A] [inst : NormedAlgebra K A] : NormedAlgebraOps K A where
+instance (priority := 50) instAlgebraOpsOfNormedAlgebra {K : Type u} {A : Type v}
+    [NormedField K] [SeminormedRing A] [inst : NormedAlgebra K A] : AlgebraOps K A where
   smul := inst.smul
   algebraMap := algebraMap K A
 
 @[hierarchy_graph]
-instance (priority := 50) instLawfulNormedAlgebraOpsOfNormedAlgebra {K : Type u} {A : Type v}
+instance (priority := 50) instLawfulAlgebraOpsOfNormedAlgebra {K : Type u} {A : Type v}
     [instK : NormedField K] [instA : NormedCommRing A] [inst : NormedAlgebra K A] :
-    LawfulNormedAlgebraOps K A where
-  smul_zero := smul_zero
-  zero_smul := zero_smul _
-  one_smul := one_smul _
-  mul_smul := mul_smul
-  smul_add := smul_add
-  add_smul := add_smul
+    LawfulAlgebraOps K A where
   algebraMap_zero := by
     change (algebraMap K A) 0 = 0
     exact map_zero (algebraMap K A)
@@ -52,26 +46,26 @@ open Interfaces.Algebra
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instAlgebraOfOps {RR RA R A}
-    [NormedFieldOps RR R] [NormedRingOps RA A] [NormedAlgebraOps R A]
+    [RNorm R RR] [FieldOps R] [RNorm A RA] [RingOps A] [AlgebraOps R A]
     [ToReal RR] [LawfulNormedFieldOps R]
-    [ToReal RA] [LawfulNormedRingOps A] [LawfulNormedAlgebraOps R A] :
+    [ToReal RA] [LawfulNormedRingOps A] [LawfulAlgebraOps R A] :
     Algebra R A where
   algebraMap :=
-    { toFun := NormedAlgebraOps.algebraMap (R := R) (A := A)
-      map_one' := LawfulNormedAlgebraOps.algebraMap_one
-      map_mul' := LawfulNormedAlgebraOps.algebraMap_mul
-      map_zero' := LawfulNormedAlgebraOps.algebraMap_zero
-      map_add' := LawfulNormedAlgebraOps.algebraMap_add }
-  commutes' := LawfulNormedAlgebraOps.smul_commutes
-  smul_def' := LawfulNormedAlgebraOps.smul_def
+    { toFun := AlgebraOps.algebraMap (R := R) (A := A)
+      map_one' := LawfulAlgebraOps.algebraMap_one
+      map_mul' := LawfulAlgebraOps.algebraMap_mul
+      map_zero' := LawfulAlgebraOps.algebraMap_zero
+      map_add' := LawfulAlgebraOps.algebraMap_add }
+  commutes' := LawfulAlgebraOps.smul_commutes
+  smul_def' := LawfulAlgebraOps.smul_def
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instNormedAlgebraOfOps {RR RA R A}
-    [NormedFieldOps RR R] [NormedRingOps RA A] [NormedAlgebraOps R A]
+    [RNorm R RR] [FieldOps R] [RNorm A RA] [RingOps A] [AlgebraOps R A]
     [ToReal RR] [LawfulNormedFieldOps R]
-    [ToReal RA] [LawfulNormedRingOps A] [LawfulNormedAlgebraOps R A] :
+    [ToReal RA] [LawfulNormedRingOps A] [LawfulAlgebraOps R A] :
     NormedAlgebra R A where
-  norm_smul_le := LawfulNormedAlgebraOps.rnorm_smul_le
+  norm_smul_le := LawfulAlgebraOps.rnorm_smul_le (RR := RR) (RA := RA)
 
 end Bridge
 end NumLean

@@ -277,6 +277,17 @@ Workflow-step-build: changed
   new field; the bridges `instNormedCommRingOfOps`/`instNormedFieldOfOps` use `metricSpaceOfRNorm`.
   `LawfulNormedFieldOps ℝ/ℂ`, `LawfulNormedRingOps ℝ` and `LawfulNormedAddGroupOps ℂ` resolve by
   `inferInstance`.
+- I11/I2 (algebra tier): `NormedAlgebraOps` is renamed `AlgebraOps` (the action and `algebraMap`, no
+  norm), `LawfulNormedAlgebraOps` is renamed `LawfulAlgebraOps` and now extends `LawfulModuleOps R A`
+  over `[RNorm R RR] [FieldOps R] [RNorm A RA] [RingOps A] [AlgebraOps R A]`; it keeps only the
+  algebra-map laws, `smul_def`, `smul_commutes` and `rnorm_smul_le` (the six module laws are only in
+  `LawfulModuleOps`). Instances: `instNormedAlgebraOpsOfNormedAlgebra` → `instAlgebraOpsOfNormedAlgebra`,
+  `instLawfulNormedAlgebraOpsOfNormedAlgebra` → `instLawfulAlgebraOpsOfNormedAlgebra` (the module
+  parent is found by `instLawfulModuleOpsOfModule`). The bridges keep their names `Bridge.instAlgebraOfOps`
+  and `Bridge.instNormedAlgebraOfOps`. The file paths stay (`NormedAlgebra/` still holds the
+  `NormedAlgebra` bridge). In `instNormedAlgebraOfOps` the `outParam`s must be passed
+  (`LawfulAlgebraOps.rnorm_smul_le (RR := RR) (RA := RA)`), else the goal in Mathlib's `‖·‖` does not
+  synthesise the class.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
