@@ -402,6 +402,46 @@ section RcoBounds
 #guard sumCountSquaresUInt64Bounds 2 6 = (14, 4, 54)
 #guard sumCountSquaresUInt64Bounds 5 5 = (0, 0, 0)
 
+/-- Five mutable variables: `forAllInRcoNativeMProd5Loop`. -/
+@[noinline] def powerSums5USize (lo hi : USize) : Nat × Nat × Nat × Nat × Nat := Id.run do
+  let mut s0 : Nat := 0
+  let mut s1 : Nat := 0
+  let mut s2 : Nat := 0
+  let mut s3 : Nat := 0
+  let mut s4 : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    let k := i.toNat
+    s0 := s0 + 1
+    s1 := s1 + k
+    s2 := s2 + k ^ 2
+    s3 := s3 + k ^ 3
+    s4 := s4 + k ^ 4
+  return (s0, s1, s2, s3, s4)
+
+#guard powerSums5USize 2 6 = (4, 14, 54, 224, 978)
+#guard powerSums5USize 5 5 = (0, 0, 0, 0, 0)
+
+/-- Six mutable variables: `forAllInRcoNativeMProd6Loop`. -/
+@[noinline] def powerSums6UInt64 (lo hi : UInt64) : Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
+  let mut s0 : Nat := 0
+  let mut s1 : Nat := 0
+  let mut s2 : Nat := 0
+  let mut s3 : Nat := 0
+  let mut s4 : Nat := 0
+  let mut s5 : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    let k := i.toNat
+    s0 := s0 + 1
+    s1 := s1 + k
+    s2 := s2 + k ^ 2
+    s3 := s3 + k ^ 3
+    s4 := s4 + k ^ 4
+    s5 := s5 + k ^ 5
+  return (s0, s1, s2, s3, s4, s5)
+
+#guard powerSums6UInt64 2 6 = (4, 14, 54, 224, 978, 4424)
+#guard powerSums6UInt64 6 2 = (0, 0, 0, 0, 0, 0)
+
 end RcoBounds
 
 /-! ### `for_all` over `USize` and `UInt64` ranges with run-time bounds

@@ -756,6 +756,37 @@ the `Meta_ForAll_` component of the symbol names is dropped and SSA numbers are 
 other differences are the order of the `extern` declarations at the top of the file and the module
 initialiser names.
 
+### s5: `MProd` arity loops generated once (M12)
+
+- The arity loops are needed (M12's first branch). Check: a scratch file importing `NumLean` with
+  `attribute [-instance] instForAllIn'RcoNativeMProd2 instLawfulForAllIn'RcoNativeMProd2`, compiled
+  with `lake env lean -c`, so that `sumCountUSize` (`Tests/ForAllNotation.lean`) and a copy of
+  ShortRow's `rowFastB` run their `MProd` state through `foldRcoNativeLoop`. Both loops then take the
+  state as one `lean_object*`, read it with `lean_ctor_get`, test `lean_is_exclusive` and rebuild it
+  each iteration (reuse or `lean_alloc_ctor(0, 2, 0)`); in `rowFastB` the `Float` component is
+  `lean_unbox_float`/`lean_box_float`ed each iteration, i.e. a heap allocation per cell. With the
+  arity loop, `forAllInRcoNativeMProd2Loop___at___…rowFastB…` takes `double v_b, lean_object* v_g`
+  and `…sumCountUSize…` takes `v_b, v_g` separately, with no constructor in the loop. The same
+  difference is visible in the library build between `rowFastB` and `rowAllB` (its `for_all` twin).
+- `Interfaces/Fold/ForAllIn.lean` has one command macro, `rco_native_mprod_loop n` (`2 ≤ n ≤ 6`,
+  `set_option hygiene false`, so binder names are those of the hand-written code). It is defined and
+  used in the same module (the module system allows it), so no `Meta/ForAll/MProdLoops.lean`. For
+  each `n` it emits `forAllInRcoNativeMProd{n}Loop` (signature, body, `termination_by`/`decreasing_by`
+  and attributes as before), the new theorem
+  `forAllInRcoNativeMProd{n}Loop_eq_foldRcoNativeLoop : loop … b₁ … bₙ f = foldRcoNativeLoop … (MProd.mk b₁ (… bₙ)) f`,
+  `instForAllIn'RcoNativeMProd{n}` and `instLawfulForAllIn'RcoNativeMProd{n}` (`default_instance
+  (n - 1) * 100`), whose `forAllIn'_eq_foldl` is the theorem followed by `foldRcoNativeLoop_eq_foldl`.
+  Invoked for `n = 2 … 6`.
+- Deleted: `forAllInRcoNativeMProd{2..6}Loop_eq_foldl` (old → new: `…_eq_foldRcoNativeLoop`, then
+  `foldRcoNativeLoop_eq_foldl`).
+- C before and after: `Tests/ForAllNotation.c` (before the new tests were added) and
+  `Benchmarks/ShortRowBenchmark.c` are byte-identical (`cmp`), which covers `sumCountUSize`,
+  `sumCountSquaresUSize`, `sumCountUInt64Bounds`, `sumCountSquaresUInt64Bounds`, `rowFastB`,
+  `rowFast64B` and their loops. With the new tests added, the 87 function definitions of the old
+  `ForAllNotation.c` are unchanged up to SSA numbering.
+- Tests: `powerSums5USize` and `powerSums6UInt64` in `Tests/ForAllNotation.lean`, `for_all_fast` with
+  5 and 6 mutable variables (the `MProd5`/`MProd6` loops), with `#guard`s.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
