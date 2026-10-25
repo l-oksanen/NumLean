@@ -2039,6 +2039,119 @@ Run on the final build (after s19a):
   branches allocate the result once per call (one `lean_alloc_ctor`, plus two `lean_box_float` for
   `chain2`), and `chain2@spec__9` is a wrapper without a loop.
 
+### Phase 4: removed and moved names (old → new), for Phase 7's table
+
+All in namespace `NumLean` unless written otherwise; "deleted" means no replacement name (the
+replacement is said in words). No aliases were kept.
+
+| old | new | step |
+|---|---|---|
+| `Float.ofRat`, `Float.exactFloor`, `Float.exactCeil`, `Float.exactRound`, `Float.floorInt`, `Float.two63`, `Float.exactFma`, `Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`, `Float.ofScientific_error_le`, `Float.isFinite_pi`, `Float.pi_error_le` | the same names in `NumLean.Float64` | s2 |
+| `Float.cellIndex`, `Float32.cellIndex` | deleted: `ROps.cellIndex` is `IEEEBinary.cellIndex` of the format primitives | s2, s6 |
+| instances `instROpsFloat`, `instIEEEBinaryFloat`, `instLawfulRoundingROpsFloat`, `instAxpyFloat`, `instFieldOpsFloat`, `instLawfulRoundingTensorRingOpsBufferFloat`, `instRCOpsFloatComplex64`, `instSMulFloatComplex64` (scalar), `instLawfulRoundingComplexTensorRingOpsBufferComplex64Float` | the same with `Float64` (`instROpsFloat64`, …) | s2 |
+| `LawfulRoundingROps.zero_add_exact`, `neg_exact`, `abs_exact`, `max_exact`, `min_exact`, `floor_exact`, `ceil_exact`, `round_exact`, `sub_floor_exact`, `floorInt_exact`, `cellIndex_exact` (fields and theorems) | `toReal_zero_add`, `toReal_neg`, `toReal_abs`, `toReal_max`, `toReal_min`, `toReal_floor`, `toReal_ceil`, `toReal_round`, `toReal_sub_floor`, `floorInt_eq`, `cellIndex_eq` | s4 |
+| `IEEEBinary.*_exact` theorems (same list) | `IEEEBinary.toReal_*`, except `IEEEBinary.floorInt_exact` → `IEEEBinary.floorInt_eq_floor_toReal` | s4 |
+| `Rounding.IsRoundingModel.zero_add_exact` (field) | `toReal_zero_add` | s4 |
+| `cellIndex_eq_clamp_floor` (`Rounding/LinearInterp.lean`) | `LawfulRoundingROps.cellIndex_eq_clamp_floor` (`Interfaces/Rounding/ROps.lean`) | s6 |
+| private `Float64.ofNat_small`, `Float32.ofNat_small` (`*/Rounding.lean`) | deleted: `IEEEBinary.ofScientific_error_le_of_table` | s7 |
+| private `Float.Model.UnpackedFloat.sub_spec` | deleted: `UnpackedFloat.sub_eq_add_neg` and the `add` lemmas | s8 |
+| private `mul_finite_err`, `div_finite_err` (`IEEE/OfScientific.lean`) | deleted: `UnpackedFloat.toReal_mul_finite_error_le`, `toReal_div_finite_error_le` | s9 |
+| `UnpackedFloat.mul_finite_isCanonical`, `toReal_mul_finite_error_le`, `div_finite_isCanonical`, `toReal_div_finite_error_le` in `IEEE/OfScientific.lean` | same names, in `IEEE/Ops.lean` | s9 |
+| `UnpackedFloat.isFinite_round`, `unpack_pack_finite_of_lt` (`IEEE/OfScientific.lean`) | same names, in `IEEE/Ops.lean` and `IEEE/Pack.lean` | s9 |
+| `one_le_precision`, `two_le_precision`, `unitRoundoff_eq_zpow` (`IEEE/ErrorFree.lean`), `abs_toReal_le_maxFinite`, `maxFinite_nonneg` (`IEEE/Exact.lean`) | same names, in `IEEE/Binary.lean` | s10 |
+| `DoubleDouble.ofF`, `toReal_ofF`, `isNormalized_ofF` | `DoubleDouble.ofFloat`, `toReal_ofFloat`, `isNormalized_ofFloat` | s11 |
+| `ratToUnpackedFloat` | `Float.Model.UnpackedFloat.ofRat` | s12 |
+| `ofBits64`, `ofBits32` | `bitsValue64`, `bitsValue32` | s12 |
+| `toReal_float_ofBits`, `toReal_float32_ofBits` | `Float64.toReal_ofBits`, `Float32.toReal_ofBits` | s12 |
+| `Complex64.signBit`, `Complex64.copySign`, `Complex32.signBit`, `Complex32.copySign` | `Float64.signBit`, `Float64.copySign`, `Float32.signBit`, `Float32.copySign` | s13 |
+| `npowRecComplex64`, `zpowRecComplex64`, Complex32's `NumLean.npowRec`, `NumLean.zpowRec` | deleted: Mathlib's `npowBinRec`, `zpowRec` (repeated squaring) | s13 |
+| `toComplex_complex`, `ofComplex_complex` | `RCOps.toComplex_eq_self`, `RCOps.ofComplex_eq_self` | s14 |
+| `RNorm.ofNorm` in `Real/Algebra.lean` | same name, in `Interfaces/Algebra/RNorm/Lawful.lean` | s14 |
+| `Complex64.pushIndex`, `Complex64.pushStrides` | `HTuple.pushTo`, `HTuple.pushAllTo`, `Tensor.Layout.pushTo` | s15 |
+| modules `Data/ArrayType/Impl/TensorType`, `Data/ArrayType/Impl/TensorAlgebra`, `Data/Scalars/Complex64/Impl/TensorAlgebra` | `Data/ArrayType/StridedTensorType`, `Data/ArrayType/StridedTensorAlgebra`, `Data/Scalars/Complex64/NativeTensorAlgebra` | s15 |
+| `Tensor.instSMulFloatComplex64`, `Tensor.instAxpyFloatComplex64`, `Tensor.instInnerFloatComplex64` | `Tensor.instSMulRealComplex64`, `Tensor.instAxpyRealComplex64`, `Tensor.instInnerRealComplex64` | s16 |
+| `Tensor.instSMulFloat32Complex32Tensor`, `instAxpyFloat32Complex32Tensor`, `instInnerFloat32Complex32Tensor` | generic `Tensor.instSMulReal`, `Tensor.instAxpyReal`, `Tensor.instInnerReal` | s16 |
+| `Tensor.realScal`, `Tensor.realAxpy` (Complex64, native) | `Complex64.realScal`, `Complex64.realAxpy`; the `Tensor.` names are now the generic defs | s16 |
+| `Tensor.realDot` | `Complex64.realInner` (native) / `Tensor.realInner` (generic) | s16 |
+| `Tensor.realScal32`, `realAxpy32`, `realDot32` | `Tensor.realScal`, `realAxpy`, `realInner` | s16 |
+| `Tensor.realDot32Loop`, `Tensor.realDot32Impl` | deleted: `Tensor.realInnerLoop`, `Tensor.realInnerImpl` | s16 |
+| `Tensor.realScalNative`, `realAxpyNative`, `realDotNative` | `Complex64.realScalNative`, `realAxpyNative`, `realInnerNative` | s16 |
+| `Tensor.ofBytesUnchecked`, `Tensor.elemCount` | `Complex64.ofBytesUnchecked`, `Complex64.elemCount` | s16 |
+| `Tensor.size_data_complex64`, `Tensor.size_data_complex32` | deleted: `x.size_data` | s16 |
+| module `Data/Scalars/Complex32/RealAction` | deleted: `Data/Tensor/Algebra/RealAction` (generic) | s16 |
+| private `congrArgTwo` (`ByteRepr/Scalars.lean`) | deleted: core's `congr`/`congrArg` (`congrArg₂` is Batteries') | s17 |
+| `Complex64.read`, `write`, `uread`, `uwrite`, `readImpl`, `writeImpl`, `ureadImpl`, `uwriteImpl` and the `Complex32` ones | deleted: `ByteRepr.ofEquiv` of the product instance | s17 |
+| `readUInt16_congr`, `readUInt32_congr`, `readUInt64_congr`, `readFloat32_congr`, `readFloat_congr` | deleted (no users; the `_congr_offset` lemmas stay) | s18 |
+
+New public names of the phase (not renames): `IEEEBinary.ofUnpacked₁`/`ofUnpacked₃`,
+`Float64.unpack`/`pack`, `Float32.unpack`/`pack` (s5); `IEEEBinary.cellIndex` (s6);
+`IEEEBinary.pow10Mantissa`, `pow10Exponent`, `toReal_of_unpack_eq_pow_ten`,
+`ofScientific_error_le_of_table`, `abs_toReal_sub_le_of_unpack_eq` (s7);
+`UnpackedFloat.sub_eq_add_neg`, `toReal_aligned_add` (s8); `IEEEBinary.unitRoundoff_le_two_zpow_neg`
+(s10); `HTuple.pushTo`, `pushAllTo`,
+`Tensor.Layout.pushTo` (s15); `Tensor.realScal`, `realAxpy`, `realInner`, `realInnerLoop`,
+`realInnerImpl`, `instSMulReal`, `instAxpyReal`, `instInnerReal`, `Complex64.realScal`, `realAxpy`,
+`realInner` (s16); `ByteRepr.ofEquiv` (s17); `readLE_writeLE_of_lt` (s18).
+
+Kept on purpose (grep hits that are not leftovers): `Float.Model.UnpackedFloat.round_exact` (model
+lemma, s4), the core names `Float.ofBits`, `Float.Model`, …, the C binding
+`Complex64.Native.realDot` (its Lean wrapper is `Complex64.realInner`), the local binder `ofF` in
+`Tests/ComplexFunctions.lean`.
+
+**Grep of the old names** (2026-10-25, final state after s19a): the 39 patterns of the table, including the
+old module paths `Data/ArrayType/Impl/…`, `Complex64/Impl/…`, `Complex32/RealAction` and the old instance
+names, searched with `grep -rnP` over `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` and
+`NumLean/Interfaces/README.md`. Result: empty except for the names kept on purpose:
+`UnpackedFloat.round_exact` (5 hits in `IEEE/Ops.lean`, `IEEE/OfScientific.lean`), the local binder `ofF`
+(20 hits, all in `Tests/ComplexFunctions.lean`) and the binding `Complex64.Native.realDot` (6 hits).
+
+#### Phase 4: account of every finding
+
+| finding | status | where |
+|---|---|---|
+| S1 | done, adapted. The cell-index body exists once (`IEEEBinary.cellIndex`); the per-type `Float64.cellIndex`/`Float32.cellIndex` are deleted. The finding's "drop the field `cellIndex_def`" is not done: `ROps Float64`/`Float32` set `cellIndex` from the generic body, and `IEEEBinary F` requires `ROps F`, so the field stays as an `rfl` equation stated through `IEEEBinary.cellIndex`; `two63`/`unpack_two63` stay because both instances need the constant. | s6 |
+| M7 (`cellIndex_eq_clamp_floor` part) | done: `LawfulRoundingROps.cellIndex_eq_clamp_floor` in `Interfaces/Rounding/ROps.lean`. The other M7 items are not Phase 4's. | s6 |
+| S4 | done: one generic real action (`Data/Tensor/Algebra/RealAction.lean`), Complex64 kernels attached by `implemented_by`; Complex32's inner product now sums in the four lanes (owner decision 4). | s16 |
+| S5 | done: `IEEEBinary.ofUnpacked₁`/`ofUnpacked₃`. | s5 |
+| S7 | done: generic decimal-literal and π lemmas in `IEEE/Binary.lean`. | s7 |
+| S8 | done: `UnpackedFloat.sub_eq_add_neg`, all `sub` lemmas from `add`; no definition changed. | s8 |
+| S9 | done: finite `mul`/`div` lemmas primary in `IEEE/Ops.lean`. | s9 |
+| S14 | done: `DoubleDouble.normalize_spec` derived from `normalize_spec_of_exponent_le`. | s11 |
+| S17 | done: `Float64.signBit`/`copySign`, `Float32.signBit`/`copySign`. | s13 |
+| S18 | done, both options taken: descriptor helpers are `HTuple.pushTo`/`pushAllTo`/`Tensor.Layout.pushTo`; the `Impl/` folders (also `Data/ArrayType/Impl/`) are renamed to `Strided*`/`Native*` files. s15 made the native `Complex64` calls slower per call: about 8-14 ns, +9 % at GEMV 1x1, from a non-inlined `Layout.pushTo` and an extra call per stride axis. s19a fixed this (`@[inline] Layout.pushTo`, leaf case of `pushAllTo` unfolded), and every row is within 3 % of the baseline again. | s15, s19a |
+| S20 | done, adapted: `RNorm.ofNorm` moved to `Interfaces/Algebra/RNorm/Lawful.lean`, not to `RNorm.lean` (which imports nothing and would need Mathlib's `Norm`). | s14 |
+| S21 | done: precision and `maxFinite` facts in `IEEE/Binary.lean`. | s10 |
+| S22 | done: `IEEEBinary.unitRoundoff_le_two_zpow_neg`. | s10 |
+| S23 | done: `toReal_roundToIntMagic_of_not_tie` concludes `= round (toReal x)`. | s10 |
+| S24 | done: Mathlib's `npowBinRec`/`zpowRec`; the `log(n)` TODOs are closed. Run-time change (repeated squaring) recorded, new `Tests/ComplexPow.lean`. | s13 |
+| S25 | done: `Float64` in signatures, instance heads and docstrings; exceptions are the Init-only modules (`ByteRepr/Native.lean`, `FastLiterals.lean`, `FmaNative.lean`, `Complex64/NativeKernels.lean`), core names, the `abbrev` itself and the name literal `` `Float `` of `scalarCandidates`. | s2, s3 |
+| S26 | done, one exception: `IEEEBinary.floorInt_exact` → `IEEEBinary.floorInt_eq_floor_toReal` (the name `floorInt_eq` is a class field). Unrelated `_exact` names kept (see s4). | s4 |
+| S27 | done: `UnpackedFloat.ofRat`, `bitsValue64/32`, `Float64/Float32.toReal_ofBits`. | s12 |
+| S28 | done: `DoubleDouble.ofFloat`, `toReal x.hi` spelling. | s11 |
+| S29 | done: `RCOps.toComplex_eq_self`, `RCOps.ofComplex_eq_self` (`@[simp]`). | s14 |
+| S30 | done by S4, adapted: `realDot32Loop` is gone; the generic `realInnerLoop` stays tail-recursive because a `for_all_fast` version returns its four lanes as an `MProd` (3 constructors and 4 boxes per call), measured on the C. | s16 |
+| S31 | done: the Complex64 `LawfulRoundingComplexTensorRingOps` instance is one term. | s14 |
+| T18 | done: `ByteRepr.ofEquiv`; Int instances one line; Complex instances `ofEquiv` of the product instance (chosen by the C, the pair builder gave the same C and was not kept); `congrArgTwo` deleted. | s17 |
+| T19 | done: `readLE_writeLE_of_lt`; unused `_congr` family deleted. | s18 |
+
+Open items for later phases:
+- The native `Complex64` dot, gemv and gemm still build a descriptor `Array Nat` per call
+  (`HTuple.pushTo`, `HTuple.pushAllTo`, `Tensor.Layout.pushTo`). Since s19a their call structure is the
+  baseline's (`pushTo` per shape/index/offset, `pushAllTo` per stride tuple, `Layout.pushTo` inlined). A
+  change to these helpers must re-check `tensor*Native` in the library C
+  (`.lake/build/ir/NumLean/Data/Scalars/Complex64/NativeTensorAlgebra.c`, not only the benchmark C, which
+  does not contain them) and the GEMV 1x1/10x10 rows of `complex64GemvBenchmark`, normalised as in s19a.
+- `readLE_congr` is used only by itself (s18): Phase 5 (ByteRepr) decides whether it stays.
+- Kept names that Phase 7's naming pass may revisit: `Float.Model.UnpackedFloat.round_exact`,
+  `ofNat_exact`, `ExtendedMantissa.approximates_exact`, `conclude_exact`, `accurateDWPlusDW_bound_exact`,
+  `isNaN_eq_false_of_isFinite` (s4).
+- The real action on complex tensors and complex powers have no rounding law (docstrings, README "not
+  covered").
+- `IEEEBinary` keeps the fields `two63`, `unpack_two63`, `cellIndex_def` (S1 adapted, s6).
+- The Init-only modules keep `Float` (S25 exceptions, s2/s3).
+- The stale root file `ProbeRowMajor.lean` (imports the absent `Tests.FloatArrayTensorBenchmark`, built
+  by no target) is for the owner or Phase 7 to delete; it is outside the paths of the phase steps.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 
