@@ -339,8 +339,21 @@ Workflow-step-build: changed
   `rclikeOfRCOps K`. A scratch check confirmed that `rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ)`
   holds by `with_reducible_and_instances rfl`, that the `toNorm`/`toField`/`re` round trips for
   `[RCLike K]` hold by `rfl`, and that the `InnerProductSpace ℝ (ℝ^[I])` agreement holds by
-  `with_reducible_and_instances rfl`. The tests (`inferRCLike` → `rclikeOfRCOps`) are ported in the
-  test step.
+  `with_reducible_and_instances rfl`. The tests use `rclikeOfRCOps`.
+- Tests and benchmarks ported (`NumLeanAll` already built after the library steps). `lake build
+  NumLeanAll Tests` builds, no new warnings; `complex64GemvBenchmark` and `blas1FixedCostBenchmark`
+  build. `NormedAlgebraOps.algebraMap` → `AlgebraOps.algebraMap` (`Tests/Complex32Tensor`,
+  `RealOnComplexEval`, `VectorSpaceDiamonds`, `Benchmarks/Complex64GemvBenchmark`);
+  `toNormedAlgebraOps.toSMul` → `toAlgebraOps.toSMul`; `RCOps.toNormedFieldOps` → `RCOps.toFieldOps`
+  (`TypeclassPerformance`); `inferRCLike` → `rclikeOfRCOps` (`BridgeRoundTrip`, `ToReal`,
+  `TensorNormedInstances`); the two `instNormedCommGroupOfOps` round trips are gone (I8);
+  `InstanceSearchBoundary` uses `[RNorm K R] [FieldOps K]`; `MachinePrec` reads `ROps.machinePrec` and
+  its two complex rows (and the `RCOps ℝ ℂ` one) are gone, one constant per real scalar. In
+  `VectorSpaceDiamonds` the `NormedRingOps ℝ (ℝ × ℝ)` route checks became `RNorm (ℝ × ℝ) ℝ =
+  instRNormProd` plus a `RingOps (ℝ × ℝ)` route check (`toAdd` is the `Prod` one), and the
+  `ProdInnerNorm` section uses `LawfulRNormInner.rnorm_eq_norm₂` (the `tensor_toReal_rnorm_sq_*`
+  helpers are deleted); `Tests/AdjointSpace` does the same. Every rfl and `#assert_no_instance` check
+  is kept, none needed to be weakened.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

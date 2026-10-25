@@ -64,7 +64,7 @@ def realCase (n : Nat) : IO Unit := do
   for a in f32s do
     let x := mk n 1
     let y := mk n 2
-    let c : Complex32 := NormedAlgebraOps.algebraMap a
+    let c : Complex32 := AlgebraOps.algebraMap a
     check s!"real smul, n = {n}" <| tensorEq (a • x) (c • x)
     check s!"real axpy, n = {n}" <| tensorEq (Axpy.axpy a x y) (Axpy.axpy c x y)
     check s!"real action keeps shared inputs, n = {n}" <|

@@ -97,8 +97,7 @@ example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
 example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
     (inferInstance : NormedAddGroupOps Float (Complex64^[3] × Complex64^[2])).toRNorm := by
   with_reducible_and_instances rfl
-example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
-    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) = instRNormProd := by
   with_reducible_and_instances rfl
 
 end ProdRNormPaths
@@ -141,8 +140,11 @@ section ProdLawful
 #synth LawfulNormedRingOps (ℝ × ℝ)
 #synth LawfulNormedRingOps ((ℝ × ℝ) × ℝ)
 
-example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
-    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) = instRNormProd := by with_reducible_and_instances rfl
+
+-- the ring ops under the ring-tier norm laws are the `Prod` ones, not Mathlib's `CommRing` ones
+example : (inferInstance : RingOps (ℝ × ℝ)).toAdd = (inferInstance : Add (ℝ × ℝ)) := by
+  with_reducible_and_instances rfl
 
 end ProdLawful
 
@@ -155,31 +157,11 @@ end ProdLawful
 
 section ProdInnerNorm
 
-theorem tensor_toReal_rnorm_sq_real (a : ℝ^[3]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℝ) a
+example (x : ℝ^[3] × ℝ^[2]) : RNorm.rnorm x = norm₂ ℝ x :=
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℝ) x
 
-theorem tensor_toReal_rnorm_sq_real' (a : ℝ^[2]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℝ) a
-
-theorem tensor_toReal_rnorm_sq_complex (a : ℂ^[3]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℂ) a
-
-theorem tensor_toReal_rnorm_sq_complex' (a : ℂ^[2]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℂ) a
-
-example (x : ℝ^[3] × ℝ^[2]) :
-    toReal (RNorm.rnorm x) ^ 2 =
-      RCLike.re (inner ℝ x x) :=
-  toReal_rnorm_prod_sq (𝕜 := ℝ) tensor_toReal_rnorm_sq_real tensor_toReal_rnorm_sq_real' x
-
-example (x : ℂ^[3] × ℂ^[2]) :
-    toReal (RNorm.rnorm x) ^ 2 =
-      RCLike.re (inner ℂ x x) :=
-  toReal_rnorm_prod_sq (𝕜 := ℂ) tensor_toReal_rnorm_sq_complex tensor_toReal_rnorm_sq_complex' x
+example (x : ℂ^[3] × ℂ^[2]) : RNorm.rnorm x = norm₂ ℂ x :=
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
 end ProdInnerNorm
 
@@ -301,16 +283,16 @@ section RealOnComplexScalars
 #synth Axpy Float32 Complex32
 #synth Inner Float32 Complex32
 
-example : (inferInstance : RCOps Float Complex64).toNormedAlgebraOps.toSMul =
+example : (inferInstance : RCOps Float Complex64).toAlgebraOps.toSMul =
     instSMulFloatComplex64 := by with_reducible_and_instances rfl
 
-example : (inferInstance : RCOps Float32 Complex32).toNormedAlgebraOps.toSMul =
+example : (inferInstance : RCOps Float32 Complex32).toAlgebraOps.toSMul =
     instSMulFloat32Complex32 := by with_reducible_and_instances rfl
 
-example : (inferInstance : RCOps ℝ ℂ).toNormedAlgebraOps.toSMul =
+example : (inferInstance : RCOps ℝ ℂ).toAlgebraOps.toSMul =
     (Algebra.toSMul : SMul ℝ ℂ) := by with_reducible_and_instances rfl
 
-example : NormedAlgebraOps.algebraMap (R := ℝ) (A := ℂ) = ⇑(algebraMap ℝ ℂ) := by
+example : AlgebraOps.algebraMap (R := ℝ) (A := ℂ) = ⇑(algebraMap ℝ ℂ) := by
   with_reducible_and_instances rfl
 
 end RealOnComplexScalars

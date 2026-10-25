@@ -95,14 +95,6 @@ example {E : Type v} [inst : NormedAddCommGroup E] :
       inst.toAddCommGroup :=
   rfl
 
-example {E : Type v} [inst : NormedCommGroup E] :
-    (instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup E).toNorm = inst.toNorm :=
-  rfl
-
-example {E : Type v} [inst : NormedCommGroup E] :
-    (instNormedCommGroupOfOps (R := ℝ) : NormedCommGroup E).toCommGroup = inst.toCommGroup :=
-  rfl
-
 end NormedGroup
 
 /-! ## NormedRing
@@ -191,7 +183,7 @@ end ToReal
 
 /-! ## RCLike
 
-`RCLike/Lawful.lean`: `rclikeOfRCOps` and `inferRCLike`. -/
+`RCLike/Lawful.lean`: `rclikeOfRCOps`. -/
 
 section RCLike
 
@@ -211,10 +203,10 @@ noncomputable example [ROps ℝ] [LawfulROps ℝ] : RCLike ℝ := by
   infer_instance
 
 noncomputable example {R : Type u} [ROps R] [ToReal R] [LawfulROps R] : RCLike R :=
-  inferRCLike R
+  rclikeOfRCOps R
 
--- `ToReal.ofReal` is the identity on `ℝ`, so `inferRCLike ℝ` is Mathlib's `RCLike ℝ`.
-example : inferRCLike ℝ = (inferInstance : RCLike ℝ) := by
+-- `ToReal.ofReal` is the identity on `ℝ`, so `rclikeOfRCOps ℝ` is Mathlib's `RCLike ℝ`.
+example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) := by
   with_reducible_and_instances rfl
 
 end RCLike

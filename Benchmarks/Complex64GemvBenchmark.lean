@@ -109,7 +109,7 @@ def realFactor : Float := 0.9999999
 
 def benchRealScal (n reps : Nat) : IO Unit := do
   let r := realFactor
-  let c : Complex64 := NormedAlgebraOps.algebraMap r
+  let c : Complex64 := AlgebraOps.algebraMap r
   let x := mkTensor n 1
   let (tComplex, xComplex) ← timeLoop reps x fun x => c • x
   let (tNative, xNative) ← timeLoop reps x fun x => r • x
@@ -117,7 +117,7 @@ def benchRealScal (n reps : Nat) : IO Unit := do
 
 def benchRealAxpy (n reps : Nat) : IO Unit := do
   let r := 1e-9
-  let c : Complex64 := NormedAlgebraOps.algebraMap r
+  let c : Complex64 := AlgebraOps.algebraMap r
   let x := mkTensor n 1
   let y := mkTensor n 2
   let (tComplex, yComplex) ← timeLoop reps y fun y => Axpy.axpy c x y

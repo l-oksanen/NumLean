@@ -139,13 +139,11 @@ example (x : ℂ^[3]) :
 
 example (x : ℝ^[3] × ℝ^[2]) :
     toReal (RNorm.rnorm x) = norm₂ ℝ x :=
-  toReal_rnorm_prod_eq_norm₂ (𝕜 := ℝ) Tensor.norm_sq_eq_toReal_re_inner
-    Tensor.norm_sq_eq_toReal_re_inner x
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℝ) x
 
 example (x : ℂ^[3] × ℂ^[2]) :
     toReal (RNorm.rnorm x) = norm₂ ℂ x :=
-  toReal_rnorm_prod_eq_norm₂ (𝕜 := ℂ) Tensor.norm_sq_eq_toReal_re_inner
-    Tensor.norm_sq_eq_toReal_re_inner x
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
 /-! ## `AdjointSpace` does not give back the data -/
 

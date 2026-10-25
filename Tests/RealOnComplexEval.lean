@@ -26,19 +26,19 @@ def check (name : String) (ok : Bool) : IO Unit :=
 def run : IO Unit := do
   check "c64 axpy" <|
     f64s.all fun a => c64s.all fun x => c64s.all fun y =>
-      Axpy.axpy a x y == Axpy.axpy (NormedAlgebraOps.algebraMap a : Complex64) x y
+      Axpy.axpy a x y == Axpy.axpy (AlgebraOps.algebraMap a : Complex64) x y
   check "c64 smul" <|
     f64s.all fun r => c64s.all fun z =>
-      r • z == (NormedAlgebraOps.algebraMap r : Complex64) * z
+      r • z == (AlgebraOps.algebraMap r : Complex64) * z
   check "c64 inner" <|
     c64s.all fun a => c64s.all fun b =>
       inner Float a b == RCOps.re (R := Float) (star a * b)
   check "c32 axpy" <|
     f32s.all fun a => c32s.all fun x => c32s.all fun y =>
-      Axpy.axpy a x y == Axpy.axpy (NormedAlgebraOps.algebraMap a : Complex32) x y
+      Axpy.axpy a x y == Axpy.axpy (AlgebraOps.algebraMap a : Complex32) x y
   check "c32 smul" <|
     f32s.all fun r => c32s.all fun z =>
-      r • z == (NormedAlgebraOps.algebraMap r : Complex32) * z
+      r • z == (AlgebraOps.algebraMap r : Complex32) * z
   check "c32 inner" <|
     c32s.all fun a => c32s.all fun b =>
       inner Float32 a b == RCOps.re (R := Float32) (star a * b)
@@ -78,7 +78,7 @@ def tensorCase (n : Nat) (mk : (n seed : Nat) → Tensor Complex64 (Fin n)) (exa
   for r in f64s do
     let x := mk n 1
     let y := mk n 2
-    let c : Complex64 := NormedAlgebraOps.algebraMap r
+    let c : Complex64 := AlgebraOps.algebraMap r
     check s!"tensor smul tower, n = {n}" <| tensorEq (r • x) (c • x)
     check s!"tensor axpy tower, n = {n}" <| tensorEq (Axpy.axpy r x y) (Axpy.axpy c x y)
     -- `x` is shared: it is used again below

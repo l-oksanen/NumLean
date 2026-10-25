@@ -192,7 +192,7 @@ example : (ROps.toFieldOps : FieldOps R) = (inferInstance : FieldOps R) := rfl
 
 example (x y : R) :
     @HAdd.hAdd R R R (@instHAdd R ROps.toFieldOps.toAdd) x y =
-      @HAdd.hAdd R R R (@instHAdd R (RCOps.toNormedFieldOps (K := R)).toAdd) x y := by
+      @HAdd.hAdd R R R (@instHAdd R (RCOps.toFieldOps (R := R) (K := R)).toAdd) x y := by
   with_reducible_and_instances rfl
 
 set_option maxHeartbeats 600 in

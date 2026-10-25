@@ -39,7 +39,7 @@ example :
 
 noncomputable example : NormedAddCommGroup (Tensor X I) := inferInstance
 noncomputable example : @NormedSpace K (Tensor X I) Bridge.instNormedFieldOfOps _ := inferInstance
-noncomputable example : @InnerProductSpace K (Tensor X I) (inferRCLike K) _ := inferInstance
+noncomputable example : @InnerProductSpace K (Tensor X I) (rclikeOfRCOps K) _ := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance
 example : CompleteSpace (Tensor X I) := Tensor.toRnIsometryEquiv.completeSpace
 
@@ -147,16 +147,16 @@ example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R] : CompleteS
 
 end RealModel
 
-/-! ## `ℝ`: the two `InnerProductSpace ℝ (ℝ^[I])` instances (real NumLean scalar via `inferRCLike`,
+/-! ## `ℝ`: the two `InnerProductSpace ℝ (ℝ^[I])` instances (real NumLean scalar via `rclikeOfRCOps`,
 and Mathlib `RCLike`) agree -/
 
 section RealDiamond
 
 variable {I : Type} {nI : Nat} [IndexType I nI]
 
--- `ToReal.ofReal` is the identity on `ℝ`, so `inferRCLike ℝ` is Mathlib's `RCLike ℝ` and the two
+-- `ToReal.ofReal` is the identity on `ℝ`, so `rclikeOfRCOps ℝ` is Mathlib's `RCLike ℝ` and the two
 -- `InnerProductSpace` structures agree at instance transparency.
-example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (inferRCLike ℝ) _) =
+example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (rclikeOfRCOps ℝ) _) =
     (Tensor.instInnerProductSpaceRCLike : InnerProductSpace ℝ (ℝ^[I])) := by
   with_reducible_and_instances rfl
 

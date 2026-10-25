@@ -9,7 +9,7 @@ Tests for `ToReal`: the single map from a scalar to `ℝ` that the exact laws ar
 
 On `ℝ` both `toReal` and its inverse `ToReal.ofReal` are the literal identity function, so
 `toReal x` and `ToReal.ofReal x` are `x` already at instance transparency and the bridged Mathlib
-structures on `ℝ` (`inferRCLike ℝ`) are `ℝ`'s own. The floats take `ToReal.invFunOfZero`.
+structures on `ℝ` (`rclikeOfRCOps ℝ`) are `ℝ`'s own. The floats take `ToReal.invFunOfZero`.
 -/
 
 namespace NumLean.Tests.ToReal
@@ -24,7 +24,7 @@ example (x : ℝ) : (ToReal.ofReal x : ℝ) = x := rfl
 
 example (x : ℝ) : (ToReal.ofReal x : ℝ) = x := by with_reducible_and_instances rfl
 
-example : inferRCLike ℝ = (inferInstance : RCLike ℝ) := by with_reducible_and_instances rfl
+example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) := by with_reducible_and_instances rfl
 
 example (x : ℝ) : LawfulROps.requiv ℝ x = x := rfl
 
