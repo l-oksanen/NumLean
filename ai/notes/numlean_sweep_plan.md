@@ -1275,7 +1275,7 @@ Open items for later phases:
 - Phase 6/7 still own the `Vector/TensorAlgebra`, `TensorType`, `TensorScatter` layout binders,
   `HTuple/Basic` binders and the monomorphic universes of V30, and the other I19 items.
 
-## Phase 4: Scalars: generic logic, names, layout
+## Phase 4: Scalars: generic logic, names, layout [done]
 Workflow-step-build: changed
 
 - Owner decisions 4 and 5: S4 (+S30), S5, S7, S8, S9, S14, T18, T19; S25 (`Float64` everywhere).
@@ -1286,9 +1286,9 @@ Workflow-step-build: changed
 - Benchmarks: `Floor`, `Fma`, `DoubleDouble`, `Complex64Gemv`, `TensorOps` (the real action).
 - Gate: full build, tests, `fmaCodeCheck.py`/`doubleDoubleLoopCheck.py` still pass, `#guard_axioms`.
 
-Status: all items are done (s1–s18, s19a–s19d, 2026-10-25), see `## Phase 4 decisions`; the close-out found one per-call regression of the native `Complex64` kernels (from s15), fixed in s19a. Gate review pending.
+Status: all items are done (s1–s18, s19a, s19b, 2026-10-25) and the gate review passed; see `## Phase 4 decisions`. The close-out found one per-call regression of the native `Complex64` kernels (from s15), fixed in s19a. Open items for later phases are the last list of that section.
 
-## Phase 4 decisions
+## Phase 4 decisions [done]
 
 ### s1: baseline and real-action rows (2026-10-25)
 
@@ -2169,6 +2169,10 @@ Open items for later phases:
   covered").
 - `IEEEBinary` keeps the fields `two63`, `unpack_two63`, `cellIndex_def` (S1 adapted, s6).
 - The Init-only modules keep `Float` (S25 exceptions, s2/s3).
+- The new generic lemmas `IEEEBinary.ofScientific_error_le_of_table` and
+  `IEEEBinary.toReal_of_unpack_eq_pow_ten` (`IEEE/Binary.lean`, s7) write `(format F).mantissaBits`; the
+  existing name `precision F` reads better. Phase 7 respells them (statement-only change; no run-time
+  effect).
 - The stale root file `ProbeRowMajor.lean` (imports the absent `Tests.FloatArrayTensorBenchmark`, built
   by no target) is for the owner or Phase 7 to delete; it is outside the paths of the phase steps.
 
@@ -2208,6 +2212,9 @@ Workflow-step-build: changed
   M27, M29.
 - LogSumExp/LinearInterp statements: M21, M22, M24 (`Real.logSumExp`, `Real.softmax` reference
   functions), M25.
+- Open from Phase 4 (see `## Phase 4 decisions`): `precision F` for `(format F).mantissaBits` in
+  `ofScientific_error_le_of_table` and `toReal_of_unpack_eq_pow_ten`; `readLE_congr` (Phase 5 decides);
+  the kept `_exact` names; `ProbeRowMajor.lean`.
 - Known leftovers: raw `loopUnderflow` spellings (`Tensor/Algebra/Rounding.lean:55`,
   `RCOpsLoop.lean:124-133`, `dotLoop`), `LinearInterp.lean:139` (`le_gamma`), let-named `S`/`T` in
   `Kernels.lean:95` and `Loop.lean:131`, `Nat.log2_bounds` (use `Nat.log2_eq_iff`), `sg` →
