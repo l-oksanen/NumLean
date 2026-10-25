@@ -281,18 +281,13 @@ theorem toArray_ofFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat} (f : Fin m
     (f : (i : USize) → i.toNat < m → K) (h : xs.size = m) : (ofUFnInPlace xs f h).size = m :=
   size_ofFnInPlaceGen ..
 
-omit [NeZero n] in
-theorem congr_usizeFn {m : Nat} (f : (i : USize) → i.toNat < m → K) {a b : USize}
-    (e : a = b) (ha : a.toNat < m) (hb : b.toNat < m) : f a ha = f b hb := by
-  subst e; rfl
-
 @[simp] theorem get_ofUFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat}
     (f : (i : USize) → i.toNat < m → K) (h : xs.size = m) (i : USize)
     (hi : i.toNat < (ofUFnInPlace xs f h).size) :
     (ofUFnInPlace xs f h).get i.toNat hi = f i (by simpa using hi) := by
-  refine (get_ofFnInPlaceGen _ _ _ (fun j hj => congr_usizeFn f (USize.ofNat_toNat (x := j)).symm _ _)
+  refine (get_ofFnInPlaceGen _ _ _ (fun j hj => by congr 1; exact (USize.ofNat_toNat (x := j)).symm)
     _ _ _).trans ?_
-  exact congr_usizeFn f (USize.ofNat_toNat (x := i)) _ _
+  congr 1; exact USize.ofNat_toNat (x := i)
 
 @[simp] theorem size_ofFn (m : Nat) (f : Fin m → K) : (ofFn m f).size = m :=
   size_ofFnInPlace ..
@@ -431,11 +426,6 @@ theorem read_mapIdxBytes {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
     rw [get_ofArray]
     simp
 
-omit [NeZero n] in
-private theorem read_congr_rel {a b : ByteArray} (hab : Rel K a b) {i : Nat} (ha : i * n + n ≤ a.size)
-    (hb : i * n + n ≤ b.size) (hia : i < a.size / n) : (read a (i * n) ha : K) = read b (i * n) hb :=
-  hab.2 i hia (hab.1 ▸ hia)
-
 /-- The result of `mapIdxBytes` depends only on the buffer that `bs` represents. -/
 theorem mapIdxBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) {a b : ByteArray} (hab : Rel K a b) :
@@ -453,7 +443,7 @@ theorem mapIdxBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K → L
     refine ext_get (hsa.trans hsb.symm) fun i hia hib => ?_
     have him : i < m := hsa ▸ hia
     rw [read_mapIdxBytes f g hfg a ha i him, read_mapIdxBytes f g hfg b hb i him,
-      read_congr_rel hab _ _ (by omega)]
+      hab.2 _ (by omega) (by omega)]
   · rw [mapIdxBytes, mapIdxBytes, dite_eq_right ha, dite_eq_right fun hb => ha (hab.1.trans hb)]
 
 /-- `mapIdxInPlaceGen` without the run-time choice of memory. -/
@@ -480,18 +470,13 @@ spec only). -/
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (_h : xs.size = m) : Buffer L :=
   mapIdxInPlaceCore xs f g hfg
 
-omit [NeZero n] in
-theorem congr_usizeFn₂ {m : Nat} (f : (i : USize) → i.toNat < m → K → L) {a b : USize}
-    (e : a = b) (ha : a.toNat < m) (hb : b.toNat < m) (x : K) : f a ha x = f b hb x := by
-  subst e; rfl
-
 /-- Replaces each element `x` at index `i` (a `USize`) by `f i x`, writing the `L` at the bytes of
 the `K`: in place when `xs` is exclusive. -/
 @[inline] def mapUIdxInPlace (xs : Buffer K) (f : (i : USize) → i.toNat < xs.size → K → L) :
     Buffer L :=
   mapIdxInPlaceGen xs f (fun i => f (USize.ofNat i) (by
       rw [USize.toNat_ofNat']; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) i.2))
-    (fun _ _ _ => congr_usizeFn₂ f USize.ofNat_toNat.symm _ _ _) rfl
+    (fun _ _ _ => by congr 1; exact USize.ofNat_toNat.symm) rfl
 
 /-- Replaces each element `x` at index `i` by `f i x`, writing the `L` at the bytes of the `K`:
 in place when `xs` is exclusive. -/
@@ -548,7 +533,7 @@ theorem get_mapIdxInPlaceGen (xs : Buffer K) {m : Nat}
 @[simp] theorem get_mapUIdxInPlace (xs : Buffer K) (f : (i : USize) → i.toNat < xs.size → K → L)
     (i : USize) (hi : i.toNat < (mapUIdxInPlace xs f).size) :
     (mapUIdxInPlace xs f).get i.toNat hi = f i (by simpa using hi) (xs.get i.toNat (by simpa using hi)) :=
-  (get_mapIdxInPlaceGen ..).trans (congr_usizeFn₂ f USize.ofNat_toNat _ _ _)
+  (get_mapIdxInPlaceGen ..).trans (by congr 1; exact USize.ofNat_toNat)
 
 @[simp] theorem size_mapInPlace (f : K → L) (xs : Buffer K) : (mapInPlace f xs).size = xs.size :=
   size_mapUIdxInPlace ..
@@ -697,7 +682,7 @@ theorem read_ofFnBlocks_inner {α : Type} {w : Nat} (g : α → Fin w → K) (x 
     simp only [uwriteElem_eq]
     by_cases hbj' : b = j.toNat
     · subst hbj'
-      rw [read_eq_of_offset_eq (off' := (base + j).toNat * n) (by rw [hbj]) _
+      rw [ByteRepr.read_eq_of_offset_eq (off' := (base + j).toNat * n) (by rw [hbj]) _
         (by simpa [hbj] using h'), read_write]
     · rw [read_write_of_disjoint (W := K) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n (by omega))]
       exact hbs (by omega) (by simpa using h')
@@ -766,7 +751,7 @@ theorem read_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α 
     by_cases hai : a = i.toNat
     · subst hai
       have hoff : (i.toNat * w + b) * n = (k.toNat + b) * n := by rw [hk]
-      rw [read_eq_of_offset_eq hoff _ (by rw [← hoff]; simpa using h')]
+      rw [ByteRepr.read_eq_of_offset_eq hoff _ (by rw [← hoff]; simpa using h')]
       exact read_ofFnBlocks_inner g (f ⟨i.toNat, hi⟩) wu hwu k _ 0 bs _ hb
         (fun h => absurd h (by simp)) _
     · have hlt' : a * w + b < k.toNat := by
@@ -817,7 +802,7 @@ theorem get_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α �
     have ha := Nat.div_lt_of_lt_mul_comm he
     have hb := Nat.mod_lt_of_lt_mul he
     have hoff : e * n = (e / w * w + e % w) * n := by rw [Nat.div_add_mod']
-    rw [read_eq_of_offset_eq hoff _ (by rw [← hoff]; exact Nat.mul_add_le_of_lt_div h)]
+    rw [ByteRepr.read_eq_of_offset_eq hoff _ (by rw [← hoff]; exact Nat.mul_add_le_of_lt_div h)]
     exact read_ofFnBlocks_loop f g _ _ _ _ 0 0 _ bs _ ha hb (fun h => absurd h (by simp)) _
   · rw [ofFnBlocksBytes, dite_eq_left hs, dite_eq_right hm]
     intro h

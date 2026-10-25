@@ -176,13 +176,6 @@ theorem toArray_swap (xs : Buffer K) (i j : Nat) (hi : i < xs.size) (hj : j < xs
 The representing bytes may have trailing bytes after the last whole element, so `push` and
 `append` first cut them off (`trimBytes`, in place for an exclusive array). -/
 
-omit [NeZero n] in
-/-- Reading at equal offsets gives equal values. -/
-theorem read_eq_of_offset_eq {bs : ByteArray} {off off' : Nat} (e : off = off')
-    (h : off + n ≤ bs.size) (h' : off' + n ≤ bs.size) :
-    (read bs off h : K) = read bs off' h' := by
-  subst e; rfl
-
 /-- The bytes of the whole elements of `bs`, i.e. its first `bs.size / n * n` bytes. -/
 @[inline] def trimBytes (n : Nat) (bs : ByteArray) : ByteArray :=
   Bytes.shrink bs (bs.size / n * n) (Nat.div_mul_le_self _ _)
@@ -229,7 +222,7 @@ omit [NeZero n] in
 theorem read_pushBytes_eq (bs : ByteArray) (x : K) {i : Nat} (hi : i = bs.size / n)
     (h : i * n + n ≤ (pushBytes bs x).size) :
     (read (pushBytes bs x) (i * n) h : K) = x := by
-  refine (read_eq_of_offset_eq (off' := bs.size / n * n) (by rw [hi]) h (by simp)).trans ?_
+  refine (ByteRepr.read_eq_of_offset_eq (off' := bs.size / n * n) (by rw [hi]) h (by simp)).trans ?_
   exact read_write
 
 /-- Append `x`. Amortised `O(1)`: the bytes grow in place when the buffer is exclusive. -/

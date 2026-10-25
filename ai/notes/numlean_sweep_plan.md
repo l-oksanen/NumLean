@@ -2295,6 +2295,22 @@ The iff lemma's body is unchanged; the dead instance had no users, so no run-tim
 | `NumLean.Tensor.nat_all_eq_true_iff_forall_fin` | `Nat.all_eq_true_iff_forall_fin` |
 | `NumLean.Tensor.decidableForallFin` | deleted: unused, and core's `Nat.decidableForallFin` (Init/Data/Nat/Lemmas) is the same instance, already tail-recursive through `Nat.all` csimp roots |
 
+### s5: generic `Buffer`/`ByteRepr` facts placed or inlined (T26, second part)
+
+| old | new |
+|---|---|
+| `Buffer.heq_of_size_eq` | `heq_of_forall_lt_eq` (`NumLean/Mathlib/Logic/HEq.lean`; cannot be `private`, the exposed `liftIdx` body uses it) |
+| `Buffer.heq_of_size_eq_of_prop` | `heq_of_forall_pred_eq` (same file; same reason for `liftSize`) |
+| `Buffer.read_eq_of_offset_eq` | `ByteRepr.read_eq_of_offset_eq` (`Interfaces/ByteRepr.lean`) |
+| `Buffer.congr_usizeFn`, `congr_usizeFn₂` | deleted, inlined as `by congr 1; exact …` |
+| `Buffer.read_congr_rel` (private) | deleted, `hab.2 _ _ _` |
+| `readLE_congr` | deleted |
+
+Decision on `readLE_congr` (closes the Phase 4 open item): deleted. Since Phase 4 s18 only its own
+recursion used it; `readLE_congr_offset` and the class law `ByteRepr.read_congr` cover every use.
+Only proofs changed (erased at run time), so the C of `bufferBenchmark` is unchanged up to names;
+I did not diff generated C.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

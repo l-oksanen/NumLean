@@ -167,6 +167,12 @@ theorem read_congr {bs bs' : ByteArray} {off : Nat} {h : off + n ≤ bs.size}
     read (X := X) bs off h = read bs' off h' :=
   read_congr_offset fun j hj' => hj (off + j) (Nat.le_add_right _ _) (Nat.add_lt_add_left hj' _)
 
+/-- Reading at equal offsets gives equal values. -/
+theorem read_eq_of_offset_eq {bs : ByteArray} {off off' : Nat} (e : off = off')
+    (h : off + n ≤ bs.size) (h' : off' + n ≤ bs.size) :
+    read (X := X) bs off h = read bs off' h' := by
+  subst e; rfl
+
 /-- Reading outside the range written by `write` is unaffected by the write. The written value
 may have a different type `W`, encoded in `m` bytes. -/
 theorem read_write_of_disjoint {W : Type} {m : Nat} [ByteRepr W m] {bs : ByteArray}

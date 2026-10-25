@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.ByteRepr
 public import NumLean.Mathlib.Data.Nat.Block
+public import NumLean.Mathlib.Logic.HEq
 
 /-!
 # `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
@@ -55,12 +56,6 @@ variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 @[simp] theorem size_ofByteArray (bs : ByteArray) : (ofByteArray bs : Buffer K).size = bs.size / n :=
   rfl
 
-theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = t)
-    {F : (i : ι) → idx i < s → α} {G : (i : ι) → idx i < t → α}
-    (h : ∀ i hs ht, F i hs = G i ht) : F ≍ G := by
-  subst hst
-  exact heq_of_eq (funext fun i => funext fun hs => h i hs hs)
-
 /-- Lift a bounded access on the bytes to the buffer. The index `i : ι` is in bounds when
 `idx i < size xs`. This is the single dependent lift used by `get` and `uget`; it is erased to
 `f bs i h` at run time. -/
@@ -69,7 +64,7 @@ theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = 
     (hf : ∀ a b, Rel K a b → ∀ i ha hb, f a i ha = f b i hb)
     (xs : Buffer K) : (i : ι) → idx i < xs.size → α :=
   Quot.hrecOn (motive := fun xs : Buffer K => (i : ι) → idx i < xs.size → α) xs f
-    (fun a b h => heq_of_size_eq h.1 (hf a b h))
+    (fun a b h => heq_of_forall_lt_eq h.1 (hf a b h))
 
 @[simp] theorem liftIdx_ofByteArray {ι α : Type} (idx : ι → Nat)
     (f : (bs : ByteArray) → (i : ι) → idx i < bs.size / n → α)
@@ -78,18 +73,13 @@ theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = 
     liftIdx idx f hf (ofByteArray bs) i h = f bs i h :=
   rfl
 
-theorem heq_of_size_eq_of_prop {α : Type} {P : Nat → Prop} {s t : Nat} (hst : s = t)
-    {F : P s → α} {G : P t → α} (h : ∀ hs ht, F hs = G ht) : F ≍ G := by
-  subst hst
-  exact heq_of_eq (funext fun hs => h hs hs)
-
 /-- Lift an operation on the bytes that needs a hypothesis `P` on the number of elements (a bound
 such as `off + len ≤ size`) to the buffer. Like `liftIdx`, it is erased to `f bs h` at run time. -/
 @[inline] def liftSize {α : Type} (P : Nat → Prop) (f : (bs : ByteArray) → P (bs.size / n) → α)
     (hf : ∀ a b, Rel K a b → ∀ ha hb, f a ha = f b hb)
     (xs : Buffer K) : P xs.size → α :=
   Quot.hrecOn (motive := fun xs : Buffer K => P xs.size → α) xs f
-    (fun a b h => heq_of_size_eq_of_prop h.1 (hf a b h))
+    (fun a b h => heq_of_forall_pred_eq h.1 (hf a b h))
 
 @[simp] theorem liftSize_ofByteArray {α : Type} (P : Nat → Prop)
     (f : (bs : ByteArray) → P (bs.size / n) → α) (hf : ∀ a b, Rel K a b → ∀ ha hb, f a ha = f b hb)

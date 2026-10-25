@@ -156,19 +156,6 @@ theorem getElem?_writeLE_of_disjoint :
     rw [writeLE, getElem?_writeLE_of_disjoint _ _ _ _ _ j (by omega),
       ByteArray.getElem?_set!_of_ne _ _ _ _ (by omega)]
 
-/-- `readLE` depends only on the bytes `[off, off + k)`. -/
-theorem readLE_congr : ∀ (k : Nat) {bs bs' : ByteArray} {off : Nat}
-    {h : off + k ≤ bs.size} {h' : off + k ≤ bs'.size},
-    (∀ j, off ≤ j → j < off + k → bs[j]? = bs'[j]?) → readLE bs off k h = readLE bs' off k h'
-  | 0, _, _, _, _, _, _ => rfl
-  | k + 1, bs, bs', off, h, h', hj => by
-    have h₀ : bs[off]'(by omega) = bs'[off]'(by omega) := by
-      have := hj off (Nat.le_refl _) (by omega)
-      rw [getElem?_pos _ _ (by omega), getElem?_pos _ _ (by omega)] at this
-      exact Option.some.inj this
-    rw [readLE, readLE, h₀,
-      readLE_congr k (fun j h₁ h₂ => hj j (by omega) (by omega))]
-
 /-- `readLE` depends only on its `k` bytes, wherever they are. -/
 theorem readLE_congr_offset : ∀ (k : Nat) {bs bs' : ByteArray} {off off' : Nat}
     {h : off + k ≤ bs.size} {h' : off' + k ≤ bs'.size},
