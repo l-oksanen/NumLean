@@ -923,6 +923,24 @@ the later declarations `include` them (`omit iσ in` for `refl`); and because `R
   (that constructor is V19's `RangeIso.mk'`, no new one), now with only the `FoldEntries` binder.
   `HTuple/Fold.lean`: 317 → 263 lines.
 
+### s14: `variable` sections in the Prod and HTuple fold files (V30)
+
+`Data/Prod/Fold.lean`: `variable {α β} [Membership …]` for the file (also on `instMembershipRcoProd`),
+then `[FoldEntries …]` from `prodEntries`, `[Fold …]` from `instFoldRcoProd`, `[LawfulFold …]` from
+`instLawfulFoldRcoProd`, so each declaration gets the binders it had, except that
+`fold_rco_prod_eq_outer_inner` (a `rfl` proof) no longer carries the unused `LawfulFold` binders.
+
+`Data/HTuple/Fold.lean`: `variable {α} [LE α] [LT α]`, then `[FoldEntries]`, `[Fold]`, `[LawfulFold]` in
+sections; declarations were reordered so that every section holds the declarations that need exactly
+those binders (`htupleProdEquiv`, then the `FoldEntries` ones, then the `Fold` ones, then the
+`LawfulFold` ones). Signature change: **no declaration in this file takes `[DecidableLT α]` any more**
+(none used it; the HTuple membership and `Std.Rco` instances do not need it), and
+`fold_htuple_prod_eq_outer_inner` also lost its unused `LawfulFold` binder. Users that have
+`DecidableLT` in scope still elaborate (`lake build NumLeanAll Tests` passes).
+
+`Data/HTuple/ForAllIn.lean`: `variable {α β} [LE α] [LT α] [DecidableLT α]` after the two classes (their
+parameters stay explicit); the six instances keep their binders.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 

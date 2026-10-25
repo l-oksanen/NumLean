@@ -10,21 +10,20 @@ namespace NumLean
 
 namespace Fold
 
-instance instMembershipRcoProd {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)] :
+variable {α : Type u} {β : Type v} [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
+
+instance instMembershipRcoProd :
     Membership (α × β) (Std.Rco (α × β)) where
   mem xs x := x.1 ∈ (xs.lower.1...xs.upper.1 : Std.Rco α) ∧
     x.2 ∈ (xs.lower.2...xs.upper.2 : Std.Rco β)
 
-theorem mem_rco_prod_iff {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
+theorem mem_rco_prod_iff
     {lo hi x : α × β} :
     x ∈ (lo...hi : Std.Rco (α × β)) ↔
       x.1 ∈ (lo.1...hi.1 : Std.Rco α) ∧ x.2 ∈ (lo.2...hi.2 : Std.Rco β) := by
   rfl
 
-def prodEntry {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
+def prodEntry
     (xs : Std.Rco α) (ys : Std.Rco β)
     (a : {a : α // a ∈ xs}) (b : {b : β // b ∈ ys}) :
     {p : α × β // p ∈ ((xs.lower, ys.lower)...(xs.upper, ys.upper) : Std.Rco (α × β))} :=
@@ -32,9 +31,9 @@ def prodEntry {α : Type u} {β : Type v}
     rw [mem_rco_prod_iff]
     exact ⟨a.2, b.2⟩⟩
 
-def prodEntries {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
+variable [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
+
+def prodEntries
     (xs : Std.Rco α) (ys : Std.Rco β) :
     List {p : α × β // p ∈ ((xs.lower, ys.lower)...(xs.upper, ys.upper) : Std.Rco (α × β))} :=
   (NumLean.entries xs).flatMap fun a =>
@@ -42,9 +41,7 @@ def prodEntries {α : Type u} {β : Type v}
 
 /-- Every member of a product range is in `prodEntries`, given that the factors list all their
 members. -/
-theorem mem_prodEntries {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
+theorem mem_prodEntries
     {xs : Std.Rco α} {ys : Std.Rco β}
     (hxs : ∀ a : {a : α // a ∈ xs}, a ∈ NumLean.entries xs)
     (hys : ∀ b : {b : β // b ∈ ys}, b ∈ NumLean.entries ys)
@@ -58,9 +55,7 @@ theorem mem_prodEntries {α : Type u} {β : Type v}
   exact ⟨⟨b, hp.2⟩, hys _, rfl⟩
 
 /-- `prodEntries` has no duplicates, given that the factors' entries have none. -/
-theorem prodEntries_nodup {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
+theorem prodEntries_nodup
     {xs : Std.Rco α} {ys : Std.Rco β}
     (hxs : (NumLean.entries xs).Nodup) (hys : (NumLean.entries ys).Nodup) :
     (prodEntries xs ys).Nodup := by
@@ -83,18 +78,14 @@ theorem prodEntries_nodup {α : Type u} {β : Type v}
       exact (congrArg (fun p : {p : α × β // p ∈ ((xs.lower, ys.lower)...(xs.upper, ys.upper) : Std.Rco (α × β))} => p.1.1) hp_b_eq).symm
 
 /-- Row-major fold over a product range: first component is outer, second component is inner. -/
-@[always_inline, inline, default_instance low] instance instFoldEntriesRcoProd {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
-    :
+@[always_inline, inline, default_instance low] instance instFoldEntriesRcoProd :
     FoldEntries (Std.Rco (α × β)) (α × β) inferInstance where
   entries xs := prodEntries (xs.lower.1...xs.upper.1 : Std.Rco α)
     (xs.lower.2...xs.upper.2 : Std.Rco β)
 
-@[always_inline, inline, default_instance low] instance instFoldRcoProd {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
-    [Fold (Std.Rco α)] [Fold (Std.Rco β)] :
+variable [Fold (Std.Rco α)] [Fold (Std.Rco β)]
+
+@[always_inline, inline, default_instance low] instance instFoldRcoProd :
     Fold (Std.Rco (α × β)) where
   fold xs init f :=
     Fold.fold (xs.lower.1...xs.upper.1 : Std.Rco α) init fun a ha acc =>
@@ -103,11 +94,7 @@ theorem prodEntries_nodup {α : Type u} {β : Type v}
           rw [mem_rco_prod_iff]
           exact ⟨ha, hb⟩) acc
 
-theorem fold_rco_prod_eq_outer_inner {α : Type u} {β : Type v} {γ : Type w}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
-    [Fold (Std.Rco α)] [Fold (Std.Rco β)]
-    [LawfulFold (Std.Rco α) α inferInstance] [LawfulFold (Std.Rco β) β inferInstance]
+theorem fold_rco_prod_eq_outer_inner {γ : Type w}
     (lo hi : α × β) (init : γ)
     (f : (x : α × β) → x ∈ (lo...hi : Std.Rco (α × β)) → γ → γ) :
     Fold.fold (lo...hi : Std.Rco (α × β)) init f
@@ -118,11 +105,9 @@ theorem fold_rco_prod_eq_outer_inner {α : Type u} {β : Type v} {γ : Type w}
           rw [mem_rco_prod_iff]
           exact ⟨ha, hb⟩) acc := rfl
 
-instance (priority := low) instLawfulFoldRcoProd {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
-    [Fold (Std.Rco α)] [Fold (Std.Rco β)]
-    [LawfulFold (Std.Rco α) α inferInstance] [LawfulFold (Std.Rco β) β inferInstance] :
+variable [LawfulFold (Std.Rco α) α inferInstance] [LawfulFold (Std.Rco β) β inferInstance]
+
+instance (priority := low) instLawfulFoldRcoProd :
     LawfulFold (Std.Rco (α × β)) (α × β) inferInstance where
   mem_entries {xs} {a} h := by
     change ⟨a, h⟩ ∈ prodEntries (xs.lower.1...xs.upper.1 : Std.Rco α)
@@ -151,21 +136,13 @@ instance (priority := low) instLawfulFoldRcoProd {α : Type u} {β : Type v}
 
 This is order-correct for the row-major product fold.  A later refinement can expose a closed-form
 `fromFin` via `finProdFinEquiv` and finite views of both factors. -/
-noncomputable def finViewRcoProd {α : Type u} {β : Type v}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
-    [Fold (Std.Rco α)] [Fold (Std.Rco β)]
-    [LawfulFold (Std.Rco α) α inferInstance] [LawfulFold (Std.Rco β) β inferInstance]
+noncomputable def finViewRcoProd
     (lo hi : α × β)
     [DecidableEq {x : α × β // x ∈ (lo...hi : Std.Rco (α × β))}] :
     Fold.FinRangeView (lo...hi : Std.Rco (α × β)) :=
   Fold.FinRangeView.ofEntries
 
-theorem fold_rco_prod_eq_fin_foldl {α : Type u} {β : Type v} {γ : Type w}
-    [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
-    [FoldEntries (Std.Rco α) α inferInstance] [FoldEntries (Std.Rco β) β inferInstance]
-    [Fold (Std.Rco α)] [Fold (Std.Rco β)]
-    [LawfulFold (Std.Rco α) α inferInstance] [LawfulFold (Std.Rco β) β inferInstance]
+theorem fold_rco_prod_eq_fin_foldl {γ : Type w}
     (lo hi : α × β)
     [DecidableEq {x : α × β // x ∈ (lo...hi : Std.Rco (α × β))}]
     (init : γ)

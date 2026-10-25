@@ -43,8 +43,9 @@ class LawfulForAllInProfile (p : HTuple.Profile) (α : Type u) (β : Type v)
       ForAllInProfile.forAllInProfile r init f =
         (entries r).foldl (fun acc idx => f idx.1 idx.2 acc) init
 
-@[always_inline, inline] instance {α : Type u} {β : Type v}
-    [LE α] [LT α] [DecidableLT α]
+variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
+
+@[always_inline, inline] instance
     [ForAllIn' (Std.Rco α) α β inferInstance] :
     ForAllInProfile .leaf α β where
   forAllInProfile r init f :=
@@ -53,8 +54,7 @@ class LawfulForAllInProfile (p : HTuple.Profile) (α : Type u) (β : Type v)
         ForAllIn'.forAllIn' (lo...hi) init fun idx hidx acc =>
           f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc
 
-@[always_inline, inline] instance {α : Type u} {β : Type v}
-    [LE α] [LT α] [DecidableLT α]
+@[always_inline, inline] instance
     [ForAllIn' (Std.Rco α) α β inferInstance]
     [LawfulForAllIn' (Std.Rco α) α β inferInstance] :
     LawfulForAllInProfile .leaf α β where
@@ -87,8 +87,7 @@ class LawfulForAllInProfile (p : HTuple.Profile) (α : Type u) (β : Type v)
         (f := fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc)]
       simp [List.foldl_map]
 
-@[always_inline, inline] instance {p q : HTuple.Profile} {α : Type u} {β : Type v}
-    [LE α] [LT α] [DecidableLT α]
+@[always_inline, inline] instance {p q : HTuple.Profile}
     [ForAllInProfile p α β] [ForAllInProfile q α β] :
     ForAllInProfile (.prod p q) α β where
   forAllInProfile r init f :=
@@ -104,8 +103,7 @@ class LawfulForAllInProfile (p : HTuple.Profile) (α : Type u) (β : Type v)
                 change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
                 exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc
 
-@[always_inline, inline] instance {p q : HTuple.Profile} {α : Type u} {β : Type v}
-    [LE α] [LT α] [DecidableLT α]
+@[always_inline, inline] instance {p q : HTuple.Profile}
     [ForAllInProfile p α β] [ForAllInProfile q α β]
     [LawfulForAllInProfile p α β] [LawfulForAllInProfile q α β] :
     LawfulForAllInProfile (.prod p q) α β where
@@ -161,13 +159,13 @@ class LawfulForAllInProfile (p : HTuple.Profile) (α : Type u) (β : Type v)
                 exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc)]
       simp [LawfulForAllInProfile.forAllInProfile_eq_foldl, List.foldl_flatMap, List.foldl_map]
 
-@[always_inline, inline] instance {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
+@[always_inline, inline] instance
     {p : HTuple.Profile} [ForAllInProfile p α β] :
     ForAllIn' (Std.Rco (HTuple α p)) (HTuple α p) β HTuple.Range.instMembershipRcoHTuple where
   forAllIn' xs init f :=
     ForAllInProfile.forAllInProfile xs init f
 
-@[always_inline, inline] instance {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
+@[always_inline, inline] instance
     {p : HTuple.Profile} [ForAllInProfile p α β] [LawfulForAllInProfile p α β] :
     LawfulForAllIn' (Std.Rco (HTuple α p)) (HTuple α p) β HTuple.Range.instMembershipRcoHTuple where
   entries := fun xs => LawfulForAllInProfile.entries (p := p) (α := α) (β := β) xs
