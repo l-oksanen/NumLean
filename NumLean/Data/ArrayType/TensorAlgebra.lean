@@ -112,7 +112,7 @@ def tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
 
 /-! ### Refinement equations -/
 
-theorem tensorSum_eq {r : Rank} {n : Nat} {shape : Shape r}
+theorem tensorSum_eq_vector_tensorSum {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     tensorSum xs xmap = Vector.tensorSum xs.toVector xmap := rfl
 
@@ -135,7 +135,7 @@ theorem toVector_tensorScal {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (tensorScal a xs xmap hxmap).toVector = Vector.tensorScal a xs.toVector xmap hxmap :=
   toVector_ofVector _
 
-theorem tensorDot_eq [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
+theorem tensorDot_eq_vector_tensorDot [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
     tensorDot xs xmap ys ymap = Vector.tensorDot xs.toVector xmap ys.toVector ymap := rfl
@@ -184,7 +184,7 @@ theorem tensorSum_eq_foldl {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     tensorSum xs xmap = (NumLean.entries ((0 : Shape r)...shape)).foldl
       (fun acc a => acc + xs.atLayout xmap (FinHTuple.ofEntry a)) 0 := by
-  rw [tensorSum_eq, Vector.tensorSum_eq_foldl]
+  rw [tensorSum_eq_vector_tensorSum, Vector.tensorSum_eq_foldl]
   simp only [atLayout_eq_getElem_toVector]
   rfl
 
@@ -194,24 +194,24 @@ theorem tensorDot_eq_foldl [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
     tensorDot xs xmap ys ymap = (NumLean.entries ((0 : Shape r)...shape)).foldl
       (fun acc a => acc + star (xs.atLayout xmap (FinHTuple.ofEntry a)) *
         ys.atLayout ymap (FinHTuple.ofEntry a)) 0 := by
-  rw [tensorDot_eq, Vector.tensorDot_eq_foldl]
+  rw [tensorDot_eq_vector_tensorDot, Vector.tensorDot_eq_foldl]
   simp only [atLayout_eq_getElem_toVector]
   rfl
 
-theorem getElem_tensorScal_eval {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+theorem atLayout_tensorScal {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (i : FinHTuple shape) :
     (tensorScal a xs xmap hxmap).atLayout xmap i = a * xs.atLayout xmap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorScal, Vector.getElem_tensorScal_eval]
 
-theorem getElem_tensorMul_eval {r : Rank} {m n : Nat} {shape : Shape r}
+theorem atLayout_tensorMul {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (i : FinHTuple shape) :
     (tensorMul xs xmap ys ymap hymap).atLayout ymap i = ys.atLayout ymap i * xs.atLayout xmap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorMul, Vector.getElem_tensorMul_eval]
 
-theorem getElem_tensorAxpy_eval {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
+theorem atLayout_tensorAxpy {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (i : FinHTuple shape) :
@@ -219,7 +219,7 @@ theorem getElem_tensorAxpy_eval {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
       ys.atLayout ymap i + a * xs.atLayout xmap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorAxpy, Vector.getElem_tensorAxpy_eval]
 
-theorem getElem_tensorAxpySelf_eval {r : Rank} {n : Nat} {shape : Shape r} (a : K)
+theorem atLayout_tensorAxpySelf {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) (i : FinHTuple shape) :
     (tensorAxpySelf a data srcMap dstMap hdst h).atLayout dstMap i =
@@ -227,7 +227,7 @@ theorem getElem_tensorAxpySelf_eval {r : Rank} {n : Nat} {shape : Shape r} (a : 
   simp only [atLayout_eq_getElem_toVector, toVector_tensorAxpySelf,
     Vector.getElem_tensorAxpySelf_eval]
 
-theorem getElem_tensorGer_eval {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+theorem atLayout_tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
     (alpha : K)
     (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn))
@@ -237,7 +237,7 @@ theorem getElem_tensorGer_eval {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr}
       A.atLayout amap (i.prod j) + alpha * x.atLayout xmap i * y.atLayout ymap j := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorGer, Vector.getElem_tensorGer_eval]
 
-theorem getElem_tensorGemv_eval {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
+theorem atLayout_tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
     {cols : Shape rc} (alpha beta : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
@@ -251,7 +251,7 @@ theorem getElem_tensorGemv_eval {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra
   simp only [atLayout_eq_getElem_toVector, toVector_tensorGemv,
     Vector.getElem_tensorGemv_eq_foldl]
 
-theorem getElem_tensorGemm_eval {an bn cn : Nat} {ri rj rk : Rank}
+theorem atLayout_tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk} (alpha beta : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod is ks) h(an))
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
@@ -287,11 +287,11 @@ open Interfaces Algebra in
 instance for `Buffer` storages (see the rounding laws). -/
 instance instLawfulTensorRingOpsArray {K : Type} [HasDefaultFlatRepr K (Array K)] [RingOps K]
     [Star K] : LawfulTensorRingOps (Array K) K where
-  tensorSum_eq_vector_tensorSum _ _ := ArrayType.tensorSum_eq ..
+  tensorSum_eq_vector_tensorSum _ _ := ArrayType.tensorSum_eq_vector_tensorSum ..
   toVector_tensorAxpy := ArrayType.toVector_tensorAxpy
   toVector_tensorAxpySelf := ArrayType.toVector_tensorAxpySelf
   toVector_tensorScal := ArrayType.toVector_tensorScal
-  tensorDot_eq_vector_tensorDot := ArrayType.tensorDot_eq
+  tensorDot_eq_vector_tensorDot := ArrayType.tensorDot_eq_vector_tensorDot
   toVector_tensorMul := ArrayType.toVector_tensorMul
   toVector_tensorGemv := ArrayType.toVector_tensorGemv
   toVector_tensorGer := ArrayType.toVector_tensorGer

@@ -18,8 +18,8 @@ kernels have the generic `ArrayType` bodies as logical definitions.
 
 The sum and dot are left folds (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`)
 bounded by the complex loop lemmas of `RCOpsLoop`; the elementwise kernels are one expression at
-each output position (`ArrayType.getElem_tensor*_eval`), bounded by the scalar norm lemmas of
-`RCOpsNorm`; the gemv/gemm entries are `ArrayType.getElem_tensorGemv_eval`/`getElem_tensorGemm_eval`
+each output position (`ArrayType.atLayout_tensor*`), bounded by the scalar norm lemmas of
+`RCOpsNorm`; the gemv/gemm entries are `ArrayType.atLayout_tensorGemv`/`atLayout_tensorGemm`
 and `LawfulRoundingRCOps.norm_affine_foldl_mul_error_le`. `tensorDot` is sesquilinear, with exact
 value `∑ conj x̃ⱼ ỹⱼ`.
 -/
@@ -59,32 +59,32 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
       FinHTuple.sum_map_entries_ofEntry shape (fun j => ‖x' j‖ * ‖y' j‖)] at key
   tensorScal_error_le a xs xmap hxmap i := by
     intro μ κ out a' x' hfin hu2
-    have e : out = _ := getElem_tensorScal_eval a xs xmap hxmap i
+    have e : out = _ := atLayout_tensorScal a xs xmap hxmap i
     rw [e] at hfin ⊢
     exact LawfulRoundingRCOps.norm_mul_error_le _ _ hfin hu2
   tensorMul_error_le xs xmap ys ymap hymap i := by
     intro μ κ out x' y' hfin hu2
-    have e : out = _ := getElem_tensorMul_eval xs xmap ys ymap hymap i
+    have e : out = _ := atLayout_tensorMul xs xmap ys ymap hymap i
     rw [e] at hfin ⊢
     exact LawfulRoundingRCOps.norm_mul_error_le _ _ hfin hu2
   tensorAxpy_error_le a xs xmap ys ymap hymap i := by
     intro u μ κ out a' x' y' hfin hu2
-    have e : out = _ := getElem_tensorAxpy_eval a xs xmap ys ymap hymap i
+    have e : out = _ := atLayout_tensorAxpy a xs xmap ys ymap hymap i
     rw [e] at hfin ⊢
     exact LawfulRoundingRCOps.norm_add_mul_error_le hfin hu2
   tensorAxpySelf_error_le a data srcMap dstMap hdst h i := by
     intro u μ κ out a' x' y' hfin hu2
-    have e : out = _ := getElem_tensorAxpySelf_eval a data srcMap dstMap hdst h i
+    have e : out = _ := atLayout_tensorAxpySelf a data srcMap dstMap hdst h i
     rw [e] at hfin ⊢
     exact LawfulRoundingRCOps.norm_add_mul_error_le hfin hu2
   tensorGer_error_le alpha x xmap y ymap A amap hamap i j := by
     intro u μ κ out α' x' y' A' hfin hu2
-    have e : out = _ := getElem_tensorGer_eval alpha x xmap y ymap A amap hamap i j
+    have e : out = _ := atLayout_tensorGer alpha x xmap y ymap A amap hamap i j
     rw [e] at hfin ⊢
     exact LawfulRoundingRCOps.norm_add_mul_mul_error_le hfin hu2
   tensorGemv_error_le {_ _ _ _ rc _ cols} alpha beta A amap x xmap y ymap hymap i := by
     intro N u γ μ κ out α' β' A' x' y' hfin hn
-    have e : out = _ := getElem_tensorGemv_eval alpha beta A amap x xmap y ymap hymap i
+    have e : out = _ := atLayout_tensorGemv alpha beta A amap x xmap y ymap hymap i
     rw [e] at hfin ⊢
     have key := LawfulRoundingRCOps.norm_affine_foldl_mul_error_le
       (NumLean.entries ((0 : Shape rc)...cols))
@@ -97,7 +97,7 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
       FinHTuple.sum_map_entries_ofEntry cols (fun j => ‖A' j‖ * ‖x' j‖)] at key
   tensorGemm_error_le {_ _ _ _ _ rk _ _ ks} alpha beta A amap B bmap C cmap hcmap i j := by
     intro N u γ μ κ out α' β' A' B' C' hfin hn
-    have e : out = _ := getElem_tensorGemm_eval alpha beta A amap B bmap C cmap hcmap i j
+    have e : out = _ := atLayout_tensorGemm alpha beta A amap B bmap C cmap hcmap i j
     rw [e] at hfin ⊢
     have key := LawfulRoundingRCOps.norm_affine_foldl_mul_error_le
       (NumLean.entries ((0 : Shape rk)...ks))

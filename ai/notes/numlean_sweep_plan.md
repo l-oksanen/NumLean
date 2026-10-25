@@ -2748,6 +2748,24 @@ executable passes.
 - `Rounding.foldl_max_spec` (`Mathlib/Rounding/Loop.lean`) is stated with `let m := Fin.foldl n (fun m i => mx m (y i)) m₀`; the fold appears once (proof: `dsimp only`, then as before).
 - `Tensor.foldl_max_spec` is deleted (same statement at `ROps.max`, not a tensor fact). A private `Tensor.maxEntry_spec x hx` applies the generic lemma once to `x.maxEntry`; `isFinite_maxEntry`, `toReal_le_toReal_maxEntry` and `exists_toReal_maxEntry_eq` project from it. The grep for `foldl_max_spec` over `NumLean/`, `Tests/` and `Benchmarks/` finds only the generic lemma and its one use.
 
+### s20: ArrayType kernel lemma names (T30)
+
+All in `Data/ArrayType/TensorAlgebra.lean`; users in `TensorRounding.lean` and
+`ComplexTensorRounding.lean` (code and docstrings) ported. No other user in `NumLean/`, `Tests/`, `Benchmarks/`.
+The `Vector.getElem_tensor*_eval` lemmas are untouched (Phase 6).
+
+| old | new |
+|---|---|
+| `ArrayType.getElem_tensorScal_eval` | `ArrayType.atLayout_tensorScal` |
+| `ArrayType.getElem_tensorMul_eval` | `ArrayType.atLayout_tensorMul` |
+| `ArrayType.getElem_tensorAxpy_eval` | `ArrayType.atLayout_tensorAxpy` |
+| `ArrayType.getElem_tensorAxpySelf_eval` | `ArrayType.atLayout_tensorAxpySelf` |
+| `ArrayType.getElem_tensorGer_eval` | `ArrayType.atLayout_tensorGer` |
+| `ArrayType.getElem_tensorGemv_eval` | `ArrayType.atLayout_tensorGemv` |
+| `ArrayType.getElem_tensorGemm_eval` | `ArrayType.atLayout_tensorGemm` |
+| `ArrayType.tensorSum_eq` | `ArrayType.tensorSum_eq_vector_tensorSum` |
+| `ArrayType.tensorDot_eq` | `ArrayType.tensorDot_eq_vector_tensorDot` |
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
