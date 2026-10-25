@@ -52,7 +52,7 @@ def valid : Bucketed 3 5 where
 def values : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
 
 example : (valid.gather values)[(0 : Fin 5)] = values[valid.sourceMap.get 0] := by
-  exact valid.gather_access values 0
+  exact valid.getElem_gather values 0
 
 example : (valid.toRagged values).offsets = valid.offsets := rfl
 

@@ -2510,6 +2510,36 @@ the comparison is per round, normalised by the reference row of the same run: ne
 as expected with identical C: no regression. The other rows are unchanged (median ratios
 0.95-1.01); checksums equal (4513547829339).
 
+### s10: Bucket builders and the gather/offsets names (T33, T32)
+
+**Names.** `Tensor.gather_access` → `Tensor.getElem_gather`, `Bucketed.gather_access` →
+`Bucketed.getElem_gather`, `Bucketed.offsets_valid_for_ragged` → `Bucketed.offsetsValid`. Ported:
+`Tests/Gather.lean`, `Tests/Bucket.lean`, `Tests/BucketScatter.lean`. `Benchmarks/BucketBenchmark.lean`
+uses none of them and is unchanged.
+
+**Builders.** Each was built as a `for` loop in `Id.run do` and measured (`bucketBenchmark`, 6 rounds,
+three binaries interleaved: baseline `40fffb0`, s9, new; `taskset -c 11`; ns per unit, ranges over the
+rounds):
+- `bucketOffsets`: kept as a `for` loop. The first version carried the running `total : UInt64` as a
+  second loop variable, which the C boxes (`lean_box_uint64` per iteration): `bucketOffsets+bucketCursors`
+  4.7-5.1 → 10.2-14.4. Now `offsets[b + 1] = offsets[b] + counts[b]`, reading the total back from the
+  buffer, one loop variable, no boxing: 4.69-4.87 against 4.69-5.14 (s9) and 4.69-4.90 (baseline).
+- `bucketCursors`: kept, as `offsets.copyRange 0 (replicate nBuckets 0) 0 (min nBuckets offsets.size)`;
+  one `memcpy` in the C (the old loop was a per-element copy); the combined row above is the
+  `bucketOffsets+bucketCursors` row.
+- `bucketCounts`: **recursion kept.** The `for` loop (`Std.Legacy.Range.forIn'.loop` specialised, the
+  same `getNat!`/`get!`/`set!` calls) is 40 % slower: 3.34-3.47 ns/key against 2.35-2.59 (s9) and
+  2.53-2.68 (baseline), in rounds where the reference row agrees within 4 %.
+- `bucketMaps`: **recursion kept.** The `for` loop with three loop variables: 8.2-8.8 against 7.5-8.8
+  (s9) and 7.5-8.4 (baseline), about 10 % slower. Both docstrings say so.
+- `bucket? (whole)` and `Bucketed.mkLinear?` are unchanged within noise.
+
+Final build (recursion for counts and maps, `for` for offsets, `copyRange` for cursors) against s9 and
+the baseline, four rounds under variable load (clock 1.6-3.6 GHz; compare within a round): counts
+2.47 / 3.06-3.08 / 2.82 with the reference row at 1.64 / 2.03 / 1.94, i.e. the same ratio to the
+reference as s9 and the baseline in each round; `bucketOffsets+bucketCursors` and `bucketMaps` likewise.
+Checksums equal (4513547829339). `lake build NumLean Tests bucketBenchmark` succeeds with no warnings.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

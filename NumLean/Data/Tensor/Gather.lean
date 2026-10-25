@@ -22,7 +22,7 @@ def gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) : Tensor X 
   ofFlat (TensorType.copyGather (width := nX) xs.flat map)
 
 @[simp]
-theorem gather_access {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) (i : Fin m) :
+theorem getElem_gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) (i : Fin m) :
     (gather xs map)[i] = xs[map.get i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro component hcomponent

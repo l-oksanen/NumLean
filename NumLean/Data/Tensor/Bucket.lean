@@ -310,12 +310,12 @@ def gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Tensor X (
   Tensor.gather xs bucketed.sourceMap
 
 /-- Reading a gathered bucket position reads its packed permutation source. -/
-theorem gather_access (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) (i : Fin n) :
+theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) (i : Fin n) :
     (bucketed.gather xs)[i] = xs[bucketed.sourceMap.get i] :=
-  Tensor.gather_access xs bucketed.sourceMap i
+  Tensor.getElem_gather xs bucketed.sourceMap i
 
 /-- The bucket offsets satisfy the ragged CSR validator without a second runtime check. -/
-theorem offsets_valid_for_ragged (bucketed : Bucketed nBuckets n) :
+theorem offsetsValid (bucketed : Bucketed nBuckets n) :
     OffsetsValid n bucketed.offsets := by
   have hsize := bucketed.valid.offsets_size
   refine ⟨by omega, bucketed.valid.offsets_zero, fun i => ?_, fun i => ?_⟩
@@ -326,7 +326,7 @@ theorem offsets_valid_for_ragged (bucketed : Bucketed nBuckets n) :
 def toRagged (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Ragged X n where
   values := bucketed.gather xs
   offsets := bucketed.offsets
-  valid := bucketed.offsets_valid_for_ragged
+  valid := bucketed.offsetsValid
 
 /-- The ragged segment index corresponding to a bucket index. -/
 def raggedBucket (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
@@ -357,7 +357,8 @@ instance keysInRangeDecidable (nBuckets : Nat) (keys : Buffer UInt64) :
     Decidable (KeysInRange nBuckets keys) :=
   decideKeysInRange nBuckets keys
 
-/-- Count source keys into a packed bucket-count buffer. -/
+/-- Count source keys into a packed bucket-count buffer. A recursion, not a `for` loop: the `for`
+version (`Std.Range` loop, same reads and writes) is 40 % slower on the `bucketCounts` row. -/
 def bucketCounts (nBuckets : Nat) (keys : Buffer UInt64) : Buffer UInt64 :=
   let rec loop (i : Nat) (counts : Buffer UInt64) : Buffer UInt64 :=
     if i < keys.size then
@@ -369,29 +370,22 @@ def bucketCounts (nBuckets : Nat) (keys : Buffer UInt64) : Buffer UInt64 :=
   decreasing_by omega
   loop 0 (Buffer.replicate nBuckets 0)
 
-/-- Turn packed bucket counts into CSR offsets. -/
-def bucketOffsets (nBuckets : Nat) (counts : Buffer UInt64) : Buffer UInt64 :=
-  let rec loop (bucket : Nat) (total : UInt64) (offsets : Buffer UInt64) : Buffer UInt64 :=
-    if bucket < nBuckets then
-      loop (bucket + 1) (total + counts.get! bucket) (offsets.set! bucket total)
-    else
-      offsets.set! nBuckets total
-  termination_by nBuckets - bucket
-  decreasing_by omega
-  loop 0 0 (Buffer.replicate (nBuckets + 1) 0)
+/-- Turn packed bucket counts into CSR offsets: `offsets[b + 1] = offsets[b] + counts[b]`. The
+running total is read back from the buffer, not carried as a second loop variable (a `UInt64` in a
+loop tuple is boxed). -/
+def bucketOffsets (nBuckets : Nat) (counts : Buffer UInt64) : Buffer UInt64 := Id.run do
+  let mut offsets := Buffer.replicate (nBuckets + 1) 0
+  for bucket in [0:nBuckets] do
+    offsets := offsets.set! (bucket + 1) (offsets.get! bucket + counts.get! bucket)
+  return offsets
 
 /-- Copy the first `nBuckets` CSR offsets into the packed cursor buffer. -/
 def bucketCursors (nBuckets : Nat) (offsets : Buffer UInt64) : Buffer UInt64 :=
-  let rec loop (bucket : Nat) (cursors : Buffer UInt64) : Buffer UInt64 :=
-    if bucket < nBuckets then
-      loop (bucket + 1) (cursors.set! bucket (offsets.get! bucket))
-    else
-      cursors
-  termination_by nBuckets - bucket
-  decreasing_by omega
-  loop 0 (Buffer.replicate nBuckets 0)
+  offsets.copyRange 0 (Buffer.replicate nBuckets 0) 0 (min nBuckets offsets.size)
+    (by simp) (by simp)
 
-/-- Fill stable source-order permutation and inverse buffers using packed cursors. -/
+/-- Fill stable source-order permutation and inverse buffers using packed cursors. A recursion, not
+a `for` loop: the `for` version is 10 % slower on the `bucketMaps` row. -/
 def bucketMaps (keys : Buffer UInt64) (cursors : Buffer UInt64) : Buffer UInt64 × Buffer UInt64 :=
   let rec loop (source : Nat) (cursors permutation inverse : Buffer UInt64) :
       Buffer UInt64 × Buffer UInt64 :=

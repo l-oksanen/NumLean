@@ -47,7 +47,7 @@ example : (Bucket.valid.toRagged Bucket.values).finish (Bucket.valid.raggedBucke
     Bucket.offsets]
 
 example : (Bucket.valid.gather Bucket.values)[(3 : Fin 5)] = Bucket.values[(4 : Fin 5)] := by
-  rw [Bucket.valid.gather_access]
+  rw [Bucket.valid.getElem_gather]
   simp [Bucketed.sourceMap, Bucket.valid, Bucket.permutation, LookupMap.get]
 
 /-- Exact real-valued reference scatter-add with a repeated destination. -/
