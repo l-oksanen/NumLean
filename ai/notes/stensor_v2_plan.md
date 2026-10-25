@@ -576,3 +576,99 @@ LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorP2PBenchmar
 (defaults: 11 trials, `n = 4096`, 3 repetitions). Timings: a later step; a short run under load
 (`3 1024 1`, load about 5–8) had version 4 at 0.93× version 3's time, which is not a recorded
 result.
+
+### Combined benchmark table
+
+Measured 2026-10-25, 03:12–03:19 CET, on the owner's i7-1280P, power profile `power-saver`.
+
+**Build.** Binaries from `lake build stensorFemBenchmark stensorP2PBenchmark` at commit `6e44292`
+(phase-3/s3); the hashes were the same before and after the runs:
+- `stensorFemBenchmark`: sha256 `121cacf0612d31cad9d9e7844c7cf2e534eeecb025ebc9491076f7f97a476de5`.
+- `stensorP2PBenchmark`: sha256 `f93ba8fe5b5e1a238f78a306bc6e807137dc0489fb283dc9e07aab961a0e926b`.
+
+**Run command.** At the defaults (11 trials, `n = 4096`, 20 repetitions for FEM, 3 for P2P),
+each run under `/usr/bin/time`:
+```
+LD_LIBRARY_PATH=.lake/build/lib /usr/bin/time taskset -c 11 .lake/build/bin/<exe>
+```
+
+**Gate.** Before every run: 1-minute load below 6, and `/proc/stat` over 3 s with CPU 11 below 5%
+busy and CPU 10 (its sibling thread) below 15% busy.
+- This is a deviation from the planned protocol, which asked for CPU 10 to be idle. In every
+  quiet window of that night (load 1.5–4) CPU 10 stayed 7–13% busy; a browser process, which was
+  not touched, had a thread on it. CPU 11 stayed at 0–0.3%.
+- The criterion is a same-run ratio of versions timed alternately (`timeRotating`), so a load on
+  the sibling thread falls on every version alike.
+- The gate failed for about 2 h (load 10–25 from other agentcall builds) before the first run.
+
+**Runs.** FEM and P2P alternated, 4 runs each. All 8 were accepted and none was discarded: every
+run printed `checksums equal: true`, and wall time is within 0.3 s of user + sys, so there was no
+suspend (`journalctl` shows no suspend in that window either). "CPU 10 / 11" is the busy
+percentage of the gate check just before the run.
+
+FEM, ns per (element, quadrature point), with the ratio to version 3:
+
+| run | start | load start → end | CPU 10 / 11 | wall / user / sys (s) | v1 | v2 | v3 | v4 | v4 / v3 |
+|---|---|---|---|---|---|---|---|---|---|
+| F1 | 03:12:48 | 3.87 → 3.58 | 7.4 / 0.3 | 8.28 / 8.00 / 0.08 | 1541.80 (21.14) | 187.19 (2.57) | 72.93 | 47.79 | **0.66** |
+| F2 | 03:15:01 | 3.23 → 3.20 | 10.4 / 1.7 | 8.83 / 8.80 / 0.02 | 1962.82 (20.97) | 232.71 (2.49) | 93.60 | 58.53 | **0.63** |
+| F3 | 03:16:53 | 3.04 → 3.34 | 12.9 / 0.0 | 8.60 / 8.58 / 0.02 | 1831.34 (20.73) | 219.15 (2.48) | 88.33 | 56.57 | **0.64** |
+| F4 | 03:18:43 | 2.43 → 2.59 | 12.3 / 0.7 | 8.78 / 8.75 / 0.02 | 1847.16 (20.20) | 226.21 (2.47) | 91.43 | 54.60 | **0.60** |
+
+P2P, ns per (target, source) pair, with the ratio to version 3:
+
+| run | start | load start → end | CPU 10 / 11 | wall / user / sys (s) | v1 | v2 | v3 | v4 | v4 / v3 |
+|---|---|---|---|---|---|---|---|---|---|
+| P1 | 03:12:59 | 3.37 → 3.37 | 11.3 / 0.0 | 3.97 / 3.66 / 0.10 | 75.70 (6.28) | 13.06 (1.08) | 12.06 | 10.88 | **0.90** |
+| P2 | 03:15:13 | 3.20 → 3.26 | 11.1 / 0.0 | 3.88 / 3.85 / 0.02 | 89.28 (6.01) | 15.77 (1.06) | 14.84 | 13.56 | **0.91** |
+| P3 | 03:17:50 | 2.55 → 2.55 | 8.8 / 0.0 | 3.77 / 3.74 / 0.02 | 88.81 (6.25) | 15.59 (1.10) | 14.20 | 13.13 | **0.92** |
+| P4 | 03:19:18 | 2.52 → 2.48 | 11.5 / 0.0 | 3.60 / 3.58 / 0.01 | 86.88 (6.28) | 15.12 (1.09) | 13.84 | 12.78 | **0.92** |
+
+(The loads are the benchmark's own `load at start` / `load at end` lines.)
+
+PR #11's recorded figures, for reference:
+
+| | version 3 | version 4 | v4 / v3 |
+|---|---|---|---|
+| FEM (ns per point) | 77.34–93.8 | 61.88–72.62 | 0.75–0.93 |
+| P2P (ns per pair) | 11.10–16.0 | 10.79–12.23 | 0.90–1.03 |
+
+### Verdict
+
+**Criterion.** "No regression against PR #11's version 3 beyond noise" is judged on the same-run
+ratio of version 4 to version 3, not on absolute times. Version 3 is the same code as PR #11's
+version 3, and absolute times move about ±15% between sessions (the P-core clock follows the
+package power shared with the builds). The criterion holds for a kernel when that ratio is at
+most 1.05 in the median of the runs and at most 1.10 in every run. The same-run noise of the
+alternating ratio on this machine is 1–5%.
+
+**It holds for both kernels.**
+
+**FEM.**
+- Ratio 0.60–0.66, median 0.635: version 4 is about 35% faster than version 3, far outside the
+  noise band.
+- Absolute figures: version 3 ran at 72.93–93.60 ns, in PR #11's range (77.34–93.8). Version 4
+  ran at 47.79–58.53 ns, below PR #11's version 4 (61.88–72.62); its ratio is also lower than
+  PR #11's (0.75–0.93).
+- This matches the per-point C counts of the FEM section: the float operations are the same
+  (115 mul, 64 add, one `sub` traded for one `neg`). But version 3 re-reads the 12 node
+  coordinates at every point, with a `lean_nat_add` and a `lean_unbox` per read and the table
+  bounds tested at every point (25 buffer reads, 25 `lean_nat_add`). Version 4 reads the nodes
+  once per element and has one `USize` offset per point (13 reads, 1 `lean_nat_add`). Its 12
+  accumulator loads and stores per point cost less than that.
+
+**P2P.**
+- Ratio 0.90–0.92, median 0.915: version 4 is about 8% faster than version 3.
+- Absolute figures: version 3 ran at 12.06–14.84 ns, inside PR #11's range (11.10–16.0).
+  Version 4 ran at 10.88–13.56 ns. Only run P1 is inside PR #11's version 4 range
+  (10.79–12.23); runs P2–P4 are above it, but version 3 was slow in the same runs (13.84–14.84 ns),
+  so this is the session's clock, not the code. The ratio is at the low end of PR #11's
+  (0.90–1.03).
+- The P2P section's counts show identical float operations per pair, with fewer `Nat` offset
+  operations in version 4 (1 `lean_nat_add` and 1 `lean_unbox` against 3 and 4) and 3 accumulator
+  loads and stores. The loop is bound by the `sqrt` and the two divisions.
+
+**Other versions.** Version 1 (today's `Float^[3]`/`Float^[3,3]`) is 20–21× version 3 for FEM and
+6.0–6.3× for P2P. Version 2 (structures by value) is 2.5× and 1.06–1.10×.
+
+No kernel or library change was needed.
