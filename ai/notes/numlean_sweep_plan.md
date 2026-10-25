@@ -300,6 +300,8 @@ Workflow-step-build: changed
   `rfl`). `rclikeOfRCOps` takes `[LawfulAlgebraOps ℝ K]` and uses `AlgebraOps.algebraMap`. The two
   RCLike builders are merged in a later step. The `Interfaces/Algebra/README.md` mentions of
   `NormedFieldOps` and of `machinePrec` on `RCOps` were updated.
+- S2: `machinePrec` is set only in the `ROps` instances (`Float`, `Float32`; `ℝ` gets `0` from
+  `instROpsOfRCLikeReal`), no longer in any `RCOps` instance table.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

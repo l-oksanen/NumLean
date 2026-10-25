@@ -81,7 +81,6 @@ instance : RCOps Float Float where
   csin := Float.sin
   ccos := Float.cos
   cpow := Float.pow
-  machinePrec := 2.220446049250313e-16
   -- the complex functions act on reals: the real functions (NaN where the real one is; the `ℝ`
   -- model gives Mathlib's values, the real part of the complex function, there)
   clog := Float.log
@@ -133,6 +132,7 @@ instance : ROps Float where
   isNaN := Float.isNaN
   isFinite := Float.isFinite
   isInf := Float.isInf
+  machinePrec := 2.220446049250313e-16
 
 instance : Axpy Float Float := Axpy.ofSMulAdd Float Float
 

@@ -222,7 +222,6 @@ instance : RCOps Float32 Complex32 where
   csin := Complex32.sin
   ccos := Complex32.cos
   cpow := Complex32.pow
-  machinePrec := 1.1920929e-7
   clog := Complex32.log
   csqrt := Complex32.sqrt
   ctan := Complex32.tan

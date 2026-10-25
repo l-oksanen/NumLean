@@ -38,7 +38,6 @@ noncomputable instance : RCOps Real Complex where
   csin := Complex.sin
   ccos := Complex.cos
   cpow x y := x ^ y
-  machinePrec := 0
   clog := Complex.log
   csqrt := complexSqrt
   ctan := Complex.tan
