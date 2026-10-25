@@ -457,11 +457,6 @@ theorem copyRange_ofByteArray (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
       ofByteArray (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) :=
   rfl
 
-theorem toNat_add_one_of_lt {i m : USize} (h : i < m) : (i + 1).toNat = i.toNat + 1 := by
-  have hi' : i.toNat < m.toNat := USize.lt_iff_toNat_lt.mp h
-  rw [USize.toNat_add, USize.toNat_one]
-  exact Nat.mod_eq_of_lt (by have := m.toNat_lt_two_pow_numBits; omega)
-
 /-! ### Laws of the size-changing operations -/
 
 @[simp] theorem size_push (xs : Buffer K) (x : K) : (xs.push x).size = xs.size + 1 := by

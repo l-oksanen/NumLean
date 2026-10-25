@@ -250,6 +250,7 @@ public import NumLean.Mathlib.Data.List.Fold
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Mathlib.Data.Nat.Log2
 public import NumLean.Mathlib.Data.Real.Scientific
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Approx
 public import NumLean.Mathlib.Rounding.BinaryFormat

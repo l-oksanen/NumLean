@@ -2273,6 +2273,18 @@ All users are ported (`Interfaces/{ArrayType,TensorType}.lean`, `Data/ArrayType/
 `offset_add_width_le_nI_mul` and `index_lt_size` are one-line applications of the new lemmas. No
 definition body changed. `lake build NumLean` succeeds with no new warnings.
 
+### s3: one `USize`/`UInt64` lemma file (T17)
+
+New `NumLean/Mathlib/Data/UInt.lean` (no imports, root namespace; core has no `USize`/`UInt64`
+counterpart). Imported by `Interfaces/Fold/RcoNative.lean` and `Data/Buffer/InPlace.lean`.
+
+| old | new |
+|---|---|
+| `NumLean.UInt64.toNat_add_one_of_lt` | `UInt64.toNat_add_one_of_lt` |
+| `NumLean.USize.toNat_add_one_of_lt` | `USize.toNat_add_one_of_lt` |
+| `NumLean.Buffer.toNat_add_one_of_lt` | deleted, `USize.toNat_add_one_of_lt` |
+| `NumLean.Buffer.toNat_add_of_lt_size` | `USize.toNat_add_of_lt_size` |
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
