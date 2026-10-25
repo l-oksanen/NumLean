@@ -1518,6 +1518,17 @@ fold (exact on exactly representable values). New `Tests/ComplexPow.lean` (impor
 `run` in `main`): at both types `z ^ n` and `z ^ (-n : ℤ)` against repeated multiplication for powers
 of `1 + i` (`n ≤ 12`), `z ^ 0 = 1`, and a few closed values (`(1 + i) ^ 4 = -4`, `(2 + i) ^ 3 = 2 + 11 i`).
 
+### s14: S20 + S29 + S31
+
+`RNorm.ofNorm` moved from `Real/Algebra.lean` to `Interfaces/Algebra/RNorm/Lawful.lean`, not to
+`RNorm.lean`: it needs Mathlib's `Norm` and `Real`, and `RNorm.lean` imports nothing (`Real/Algebra`
+now imports `RNorm.Lawful`). `Tests/VectorSpaceDiamonds.lean` needed no change (the name is the same).
+`toComplex_complex` → `NumLean.RCOps.toComplex_eq_self (z : ℂ) : RCOps.toComplex z = z`,
+`ofComplex_complex` → `NumLean.RCOps.ofComplex_eq_self (z : ℂ) : (RCOps.ofComplex z : ℂ) = z`, both
+`@[simp]` (normal-form rewrites). The `Complex64` `LawfulRoundingComplexTensorRingOps` instance is the
+generic proof `ArrayType.lawfulRoundingComplexTensorRingOps` with `Ks` and `K` given, one term as for
+`Complex32`.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

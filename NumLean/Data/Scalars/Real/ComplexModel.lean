@@ -22,10 +22,10 @@ mentioning the order, `make`, `algebraMap` or the complex functions are those of
 namespace NumLean
 
 /-- On `ℂ` over `ℝ`, `toComplex` is the identity. -/
-theorem toComplex_complex (z : ℂ) : RCOps.toComplex (R := ℝ) z = z := rfl
+@[simp] theorem RCOps.toComplex_eq_self (z : ℂ) : RCOps.toComplex z = z := rfl
 
 /-- On `ℂ` over `ℝ`, `ofComplex` is the identity (`make` is `Complex.mk`, so this is eta). -/
-theorem ofComplex_complex (z : ℂ) : RCOps.ofComplex (R := ℝ) (K := ℂ) z = z := rfl
+@[simp] theorem RCOps.ofComplex_eq_self (z : ℂ) : (RCOps.ofComplex z : ℂ) = z := rfl
 
 noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :=
   { instLawfulRCOpsOfRCLike (K := ℂ) with

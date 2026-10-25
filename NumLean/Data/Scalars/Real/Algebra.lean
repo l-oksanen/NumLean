@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra.RNorm.Lawful
 public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 
@@ -16,12 +16,6 @@ public import Mathlib.Analysis.Complex.Exponential
 @[expose] public section
 
 namespace NumLean
-
-/-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
-NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`. -/
-@[instance_reducible]
-def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
-  ⟨fun x => ‖x‖⟩
 
 noncomputable instance : RCOps Real Complex where
   le z w := z.re ≤ w.re ∧ z.im = w.im

@@ -7,6 +7,12 @@ public import NumLean.Mathlib.AdjointSpace.Basic
 
 namespace NumLean
 
+/-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
+NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`. -/
+@[instance_reducible]
+def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
+  ⟨fun x => ‖x‖⟩
+
 /-- `RNorm.rnorm` is a continuous seminorm over `ℝ`: the triangle inequality, absolute
 homogeneity and continuity.
 
