@@ -8,7 +8,7 @@ public import NumLean.Data.Tensor.Algebra.Ops
 
 /-! # The real action on `Complex64` tensors
 
-`SMul Float`, `Axpy Float` and `Inner Float` on every tensor stored in `Buffer Complex64`, generic
+`SMul Float64`, `Axpy Float64` and `Inner Float64` on every tensor stored in `Buffer Complex64`, generic
 in the element type `X` and the index type `I` (rule 2). Logically they are `Buffer` loops over the
 `nI * nX` complex elements (`mapInPlace`, `zipWithInPlace`, a fold); at run time they are the native
 kernels `Native.realScal/realAxpy/realDot` over the interleaved `re, im` data, called inline with
@@ -46,7 +46,7 @@ no copy), with the element count `elemCount` of the byte size. Trusts that the k
 the size and layout, so the result is `ofBytesUnchecked`. The kernel only computes on the
 decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray` does not
 reach the logic. -/
-@[inline] unsafe def realScalNative (a : Float) (x : Tensor X I) : Tensor X I :=
+@[inline] unsafe def realScalNative (a : Float64) (x : Tensor X I) : Tensor X I :=
   let bs := Buffer.unsafeToByteArray x.data
   ofBytesUnchecked (Complex64.Native.realScal a (elemCount bs) bs)
 
@@ -56,16 +56,16 @@ no copy), with the element count `elemCount` of the byte size. Trusts that the k
 the size and layout of `y`, so the result is `ofBytesUnchecked`. The kernel only computes on
 the decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray` does
 not reach the logic. -/
-@[inline] unsafe def realAxpyNative (a : Float) (x y : Tensor X I) : Tensor X I :=
+@[inline] unsafe def realAxpyNative (a : Float64) (x y : Tensor X I) : Tensor X I :=
   let bs := Buffer.unsafeToByteArray y.data
   ofBytesUnchecked (Complex64.Native.realAxpy a (elemCount bs) (Buffer.unsafeToByteArray x.data) bs)
 
 /-- Run-time body of `realDot`, attached with `@[implemented_by]`: the native kernel
 `Complex64.Native.realDot` on the interleaved `re, im` bytes (`Buffer.unsafeToByteArray`, no
-copy), with the element count `elemCount` of the byte size. The result is a `Float`. The
+copy), with the element count `elemCount` of the byte size. The result is a `Float64`. The
 kernel only computes on the decoded `re`/`im` values, so the NaN-payload caveat of
 `Buffer.unsafeToByteArray` does not reach the logic. -/
-@[inline] unsafe def realDotNative (x y : Tensor X I) : Float :=
+@[inline] unsafe def realDotNative (x y : Tensor X I) : Float64 :=
   let bs := Buffer.unsafeToByteArray x.data
   Complex64.Native.realDot (elemCount bs) bs (Buffer.unsafeToByteArray y.data)
 
@@ -74,13 +74,13 @@ theorem size_data_complex64 (x : Tensor X I) : x.data.size = nI * nX := x.size_d
 
 /-- `a` times both components of every complex element. -/
 @[implemented_by realScalNative]
-def realScal (a : Float) (x : Tensor X I) : Tensor X I :=
+def realScal (a : Float64) (x : Tensor X I) : Tensor X I :=
   { data := Buffer.mapInPlace (fun z : Complex64 => ⟨a * z.re, a * z.im⟩) x.data
     size_data := (Buffer.size_mapInPlace ..).trans x.size_data_complex64 }
 
 /-- `y + a • x` componentwise, written at the bytes of `y`. -/
 @[implemented_by realAxpyNative]
-def realAxpy (a : Float) (x y : Tensor X I) : Tensor X I :=
+def realAxpy (a : Float64) (x y : Tensor X I) : Tensor X I :=
   { data := Buffer.zipWithInPlace (fun (v w : Complex64) => ⟨v.re + a * w.re, v.im + a * w.im⟩)
       y.data x.data (x.size_data_complex64.trans y.size_data_complex64.symm)
     size_data := (Buffer.size_zipWithInPlace ..).trans y.size_data_complex64 }
@@ -90,8 +90,8 @@ in the four lanes of the native kernel: lane `j` takes the components `k ≡ j (
 order, and the result is `(l₀ + l₁) + (l₂ + l₃)`. Element `i` puts its `re` product in lane `0`
 (`i` even) or `2` (`i` odd) and its `im` product in lane `1` or `3`. -/
 @[implemented_by realDotNative]
-def realDot (x y : Tensor X I) : Float :=
-  let lanes := Fin.foldl (nI * nX) (fun (l : Float × Float × Float × Float) k =>
+def realDot (x y : Tensor X I) : Float64 :=
+  let lanes := Fin.foldl (nI * nX) (fun (l : Float64 × Float64 × Float64 × Float64) k =>
       let a := x.data.get k.1 (by rw [x.size_data_complex64]; exact k.2)
       let b := y.data.get k.1 (by rw [y.size_data_complex64]; exact k.2)
       if k.1 % 2 = 0 then (l.1 + a.re * b.re, l.2.1 + a.im * b.im, l.2.2.1, l.2.2.2)
@@ -100,15 +100,15 @@ def realDot (x y : Tensor X I) : Float :=
   (lanes.1 + lanes.2.1) + (lanes.2.2.1 + lanes.2.2.2)
 
 /-- `r • x` scales every real component of the interleaved data by `r`. -/
-instance instSMulFloatComplex64 : SMul Float (Tensor X I) :=
+instance instSMulFloatComplex64 : SMul Float64 (Tensor X I) :=
   ⟨realScal⟩
 
 /-- `axpy a x y = y + a • x`; like `Tensor.instAxpy` it mutates `y` when it can. -/
-instance instAxpyFloatComplex64 : Axpy Float (Tensor X I) :=
+instance instAxpyFloatComplex64 : Axpy Float64 (Tensor X I) :=
   ⟨realAxpy⟩
 
 /-- The real part of the sesquilinear complex `dot`: `∑ re x * re y + im x * im y`. -/
-instance instInnerFloatComplex64 : Inner Float (Tensor X I) :=
+instance instInnerFloatComplex64 : Inner Float64 (Tensor X I) :=
   ⟨realDot⟩
 
 end NumLean.Tensor

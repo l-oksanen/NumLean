@@ -78,11 +78,11 @@ theorem Float.logSumExpNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Flo
             (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ))) +
         ElementaryFnAccuracy.ulpBudget Float ElementaryFn.log * 2 ^ (-53 : ℤ) *
           |Real.log (∑ i : Fin n, Real.exp (toReal x[i]))| + 2 ^ (-1075 : ℤ) := by
-  have := logSumExpNaive_error_le x hx hs hfin (by rwa [Float.unitRoundoff_eq_two_zpow]) (by
+  have := logSumExpNaive_error_le x hx hs hfin (by rwa [Float64.unitRoundoff_eq_two_zpow]) (by
     simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
-      Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] using hM)
+      Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] using hM)
   simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
-    Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] using this
+    Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] using this
 
 /-- `softmaxNaive` at `Float`, through the named constants of `softmaxNaive_error_le`
 (`LogSumExpNaive.sumRelError`, `Rounding.loopUnderflow`). -/
@@ -116,7 +116,7 @@ example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n])
 
 /-- `unitRoundoff Float ≤ 1/2`, the hypothesis `u ≤ 1/2` of the uniform-spread bounds. -/
 theorem Float.unitRoundoff_le_half : unitRoundoff Float ≤ 1 / 2 := by
-  rw [Float.unitRoundoff_eq_two_zpow]; norm_num
+  rw [Float64.unitRoundoff_eq_two_zpow]; norm_num
 
 /-! The max-shifted bounds at `Float`, through their named constants
 (`LogSumExp.sumRelErrorOfHugeSpread`, `LogSumExp.sumRelError`, `LogSumExp.termError`, ...). -/

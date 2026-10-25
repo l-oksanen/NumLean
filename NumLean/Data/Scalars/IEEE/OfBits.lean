@@ -222,8 +222,8 @@ theorem bitsValue_binary32 (b : UInt32) : bitsValue Format.binary32 b.toBitVec =
 /-- **`toReal (Float.ofBits b)` is `ofBits64 b`**: the float with the bit pattern `b` has exactly the
 rational value read off its sign, exponent and mantissa fields. -/
 theorem toReal_float_ofBits (b : UInt64) : toReal (Float.ofBits b) = (ofBits64 b : ℝ) := by
-  have h := IEEEBinary.toReal_ofBits (F := Float) b.toBitVec
-  rw [show bitsValue (IEEEBinary.format Float) b.toBitVec = ofBits64 b from bitsValue_binary64 b] at h
+  have h := IEEEBinary.toReal_ofBits (F := Float64) b.toBitVec
+  rw [show bitsValue (IEEEBinary.format Float64) b.toBitVec = ofBits64 b from bitsValue_binary64 b] at h
   exact h
 
 /-- As `toReal_float_ofBits` for `Float32`. -/

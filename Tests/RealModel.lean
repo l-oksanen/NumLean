@@ -88,9 +88,9 @@ set_option maxHeartbeats 1800 in
 example : Axpy R R := inferInstance
 end Abstract
 
-example : (RealModelOps.toAxpy : Axpy Float Float) = instAxpyFloat := by
+example : (RealModelOps.toAxpy : Axpy Float Float) = instAxpyFloat64 := by
   with_reducible_and_instances rfl
-example : (inferInstance : Axpy Float Float) = instAxpyFloat := by
+example : (inferInstance : Axpy Float Float) = instAxpyFloat64 := by
   with_reducible_and_instances rfl
 example : (RealModelOps.toAxpy : Axpy ℝ ℝ) = instAxpyReal := by
   with_reducible_and_instances rfl

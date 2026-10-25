@@ -7,7 +7,7 @@ public import Init.Data.Float.Model.Unpacked.Operations
 
 `NumLean.ratToUnpackedFloat spec q` is the correctly rounded conversion of a rational to the IEEE
 format `spec`, in core's logical float model; `Float64/Algebra.lean` and `Float32/Algebra.lean`
-build `Float.ofRat` and `Float32.ofRat` on it.
+build `Float64.ofRat` and `Float32.ofRat` on it.
 -/
 
 @[expose] public section

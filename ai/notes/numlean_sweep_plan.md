@@ -1309,6 +1309,25 @@ Scal and axpy thread the tensor, the dot threads an accumulator.
 **Build status.** `tensorOpsBenchmark` builds at the baseline `2ae417a` (the file was built there, the
 library being the baseline at s1).
 
+### s2: `Float64` in `Data/Scalars`, namespace `NumLean.Float` → `NumLean.Float64` (S25 part 1)
+
+Every signature, instance head, docstring in `NumLean/Data/Scalars/**` that names the type says
+`Float64` (`abbrev Float64 := Float` and the folder stay). Renamed members (old → new, all in
+`NumLean`): `Float.ofRat`, `Float.exactFloor`, `Float.exactCeil`, `Float.exactRound`,
+`Float.floorInt`, `Float.two63`, `Float.cellIndex`, `Float.exactFma`,
+`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`, `Float.ofScientific_error_le`,
+`Float.isFinite_pi`, `Float.pi_error_le` → the same names under `NumLean.Float64`.
+Auto-generated instance names: `instROpsFloat`, `instIEEEBinaryFloat`, `instLawfulRoundingROpsFloat`,
+`instAxpyFloat`, `instFieldOpsFloat`, `instLawfulRoundingTensorRingOpsBufferFloat`,
+`instRCOpsFloatComplex64`, `instSMulFloatComplex64` (the `Complex64` scalar one of `Complex64/Algebra.lean`, not the tensor one), `instLawfulRoundingComplexTensorRingOpsBufferComplex64Float` → the same
+with `Float64`. The explicitly named `Tensor.instSMulFloatComplex64`, `instAxpyFloatComplex64`,
+`instInnerFloatComplex64` keep their names (a later step replaces them).
+
+Init-only exceptions (cannot import the abbrev, keep `Float`): `FastLiterals.lean`, `FmaNative.lean`,
+`Complex64/NativeKernels.lean`; core names (`Float.ofBits`, `Float.sqrt`, `Float.Model.*`, …) are
+untouched. `implemented_by` compares types syntactically, so `exactFloor/Ceil/Round/Fma` use private
+`@[inline]` wrappers (`floorNative`, …, `fmaNative`) at `Float64` around the core C functions.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

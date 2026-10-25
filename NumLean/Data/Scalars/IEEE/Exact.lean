@@ -27,7 +27,7 @@ open Float.Model Float.Model.UnpackedFloat
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- The smallest positive normal number of `F`, `2^(emin + p - 1)` (`2⁻¹⁰²² ` for `Float`). Below
+/-- The smallest positive normal number of `F`, `2^(emin + p - 1)` (`2⁻¹⁰²² ` for `Float64`). Below
 it the floats are subnormal and the grid stops being relative. -/
 noncomputable abbrev minNormal (F : Type) [ROps F] [IEEEBinary F] : ℝ := 2 ^ (emin F + precision F - 1)
 

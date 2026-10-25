@@ -705,7 +705,7 @@ example {x y : DoubleDouble Float} (hx : x.IsNormalized) (hy : y.IsNormalized)
     unfold IEEEBinary.precision
     decide +kernel
   have h := DoubleDouble.add_spec hp hx hy hover
-  simp only [Float.unitRoundoff_eq_two_zpow] at h
+  simp only [Float64.unitRoundoff_eq_two_zpow] at h
   have e1 : ((2 : ℝ) ^ (-53 : ℤ)) ^ 2 = 2 ^ (-106 : ℤ) := by norm_num
   have e2 : 4 * (2 : ℝ) ^ (-53 : ℤ) = 2 ^ (-51 : ℤ) := by norm_num
   rwa [e1, e2] at h

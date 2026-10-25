@@ -10,17 +10,17 @@ public import NumLean.Interfaces.Rounding
 @[expose] public section
 
 /-!
-# `Float` and the standard model
+# `Float64` and the standard model
 
-`Float` is IEEE 754 `binary64` through Lean core's logical model `Float.Model`: the instance of
+`Float64` is IEEE 754 `binary64` through Lean core's logical model `Float.Model`: the instance of
 `IEEEBinary` below, whose fields are `rfl` unfoldings of `x.toModel.unpack`. The exact value
 `toReal`, the standard model, the exact operations, the constants and the rounding family are then
 the generic ones of `NumLean.IEEEBinary` (`NumLean/Data/Scalars/IEEE/Binary.lean`), and
-`LawfulRoundingROps Float` is `LawfulRoundingROps.ofIEEEBinary`.
+`LawfulRoundingROps Float64` is `LawfulRoundingROps.ofIEEEBinary`.
 
 What stays here is per type: the numeric values `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the decimal literals
 and `π`. For the literals, the table `Float.exactlyRepresentablePowersOfTen` has 23 rows (each
-`10 ^ e` is exact, by `IEEEBinary.toReal_of_unpack_eq_finite`), and `Float.ofScientific_error_le`
+`10 ^ e` is exact, by `IEEEBinary.toReal_of_unpack_eq_finite`), and `Float64.ofScientific_error_le`
 unfolds core's `Float.ofScientific` and applies the generic error of its fast path
 (`IEEEBinary.ofScientific_fast_error_le`) or of its slow path
 (`IEEEBinary.ofScientific_slow_error_le`); small naturals are exact by
@@ -29,17 +29,17 @@ unfolds core's `Float.ofScientific` and applies the generic error of its fast pa
 
 namespace NumLean
 
-/-- `Float` is IEEE 754 `binary64` through core's model `Float.Model`: every field is an `rfl`
+/-- `Float64` is IEEE 754 `binary64` through core's model `Float.Model`: every field is an `rfl`
 unfolding of `x.toModel.unpack`. -/
-instance : IEEEBinary Float where
+instance : IEEEBinary Float64 where
   format := .binary64
   unpack x := x.toModel.unpack
   exists_unpack_eq x := ⟨x.toModel.toBits.toBitVec, rfl⟩
   unpack_add _ _ := rfl
   unpack_sub _ _ := rfl
   unpack_mul _ _ := rfl
-  fma := NumLean.Float.exactFma
-  ofBits b := _root_.Float.ofBits (UInt64.ofBitVec b)
+  fma := NumLean.Float64.exactFma
+  ofBits b := Float.ofBits (UInt64.ofBitVec b)
   unpack_ofBits _ := Float.Model.UnpackedFloat.unpack_pack_unpack _ _
   unpack_fma _ _ _ := rfl
   unpack_div _ _ := rfl
@@ -62,24 +62,24 @@ instance : IEEEBinary Float where
   unpack_minSubnormal := rfl
   fitsExponentRange_zero :=
     (Float.Model.UnpackedFloat.fitsExponentRange_zero_iff _).2 (by decide)
-  two63 := NumLean.Float.two63
+  two63 := NumLean.Float64.two63
   unpack_two63 := rfl
   cellIndex_def _ _ := rfl
 
 end NumLean
 
-namespace NumLean.Float
+namespace NumLean.Float64
 
 open Float.Model Float.Model.UnpackedFloat
 
-/-- `u = 2⁻⁵³` for `Float`. -/
-theorem unitRoundoff_eq_two_zpow : unitRoundoff Float = 2 ^ (-53 : ℤ) := by
+/-- `u = 2⁻⁵³` for `Float64`. -/
+theorem unitRoundoff_eq_two_zpow : unitRoundoff Float64 = 2 ^ (-53 : ℤ) := by
   rw [IEEEBinary.unitRoundoff_eq, Format.unitRoundoff]
   rfl
 
-/-- `η = 2⁻¹⁰⁷⁵` for `Float`. -/
-theorem underflowBound_eq_two_zpow : underflowBound Float = 2 ^ (-1075 : ℤ) := by
-  have h : (IEEEBinary.format Float).minExponent = -1074 := rfl
+/-- `η = 2⁻¹⁰⁷⁵` for `Float64`. -/
+theorem underflowBound_eq_two_zpow : underflowBound Float64 = 2 ^ (-1075 : ℤ) := by
+  have h : (IEEEBinary.format Float64).minExponent = -1074 := rfl
   rw [IEEEBinary.underflowBound_eq, Format.underflowBound, h, div_eq_iff (by norm_num),
     ← zpow_add_one₀ (by norm_num)]
   norm_num
@@ -220,9 +220,9 @@ private theorem ofNat_small (n : ℕ) (hn : n < 2 ^ 53) :
   rwa [hn'] at this
 
 theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
-    (h : ROps.IsFinite (OfScientific.ofScientific m s e : Float)) :
-    |toReal (OfScientific.ofScientific m s e : Float) - scientificValue m s e| ≤
-      unitRoundoff Float * |scientificValue m s e| + underflowBound Float := by
+    (h : ROps.IsFinite (OfScientific.ofScientific m s e : Float64)) :
+    |toReal (OfScientific.ofScientific m s e : Float64) - scientificValue m s e| ≤
+      unitRoundoff Float64 * |scientificValue m s e| + underflowBound Float64 := by
   change ROps.IsFinite (Float.ofScientific m s e) at h
   change |toReal (Float.ofScientific m s e) - scientificValue m s e| ≤ _
   unfold Float.ofScientific at h ⊢
@@ -236,16 +236,16 @@ theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
     exact IEEEBinary.ofScientific_slow_error_le rfl h
 
 private theorem unpack_pi :
-    IEEEBinary.unpack (ROps.pi : Float) =
+    IEEEBinary.unpack (ROps.pi : Float64) =
       .finite .positive 7074237752028440 (-51) (by norm_num) :=
   rfl
 
-theorem isFinite_pi : ROps.IsFinite (ROps.pi : Float) := by
+theorem isFinite_pi : ROps.IsFinite (ROps.pi : Float64) := by
   rw [IEEEBinary.isFinite_iff, unpack_pi]
   rfl
 
 theorem pi_error_le :
-    |toReal (ROps.pi : Float) - Real.pi| ≤ unitRoundoff Float * Real.pi := by
+    |toReal (ROps.pi : Float64) - Real.pi| ≤ unitRoundoff Float64 * Real.pi := by
   rw [unitRoundoff_eq_two_zpow, IEEEBinary.toReal_def, unpack_pi]
   have h1 := Real.pi_gt_d20
   have h2 := Real.pi_lt_d20
@@ -255,16 +255,16 @@ theorem pi_error_le :
 
 end Literals
 
-end NumLean.Float
+end NumLean.Float64
 
 namespace NumLean
 
-/-- `Float` satisfies the standard model of floating-point arithmetic (Higham §2.2) with
+/-- `Float64` satisfies the standard model of floating-point arithmetic (Higham §2.2) with
 `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, for every IEEE-conforming evaluation. Proved
 from Lean core's logical model `Float.Model`; the compiled code calls the C operators, which Lean
 already trusts to match the model. -/
-instance : LawfulRoundingROps Float :=
-  LawfulRoundingROps.ofIEEEBinary Float.ofScientific_error_le Float.isFinite_pi
-    Float.pi_error_le
+instance : LawfulRoundingROps Float64 :=
+  LawfulRoundingROps.ofIEEEBinary Float64.ofScientific_error_le Float64.isFinite_pi
+    Float64.pi_error_le
 
 end NumLean

@@ -11,7 +11,7 @@ open NumLean
 
 /-! Generic comparisons on `[ROps R]` must specialize to the unboxed `Float` primitives
 (`ROps.instDecidableLE/LT` are `macro_inline`). Before, the specialized code boxed both operands
-and applied the `RCOps.decLe` closure of `instROpsFloat`. -/
+and applied the `RCOps.decLe` closure of `instROpsFloat64`. -/
 
 def gle {R : Type} [ROps R] (x y : R) : Bool := decide (x ≤ y)
 

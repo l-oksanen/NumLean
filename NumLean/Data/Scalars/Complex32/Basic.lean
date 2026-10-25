@@ -15,7 +15,7 @@ attribute [ext] Complex32
 
 /-- Decimal literals: the real part is the `Float32` literal (fast, see
 `NumLean.Data.Scalars.FastLiterals`), the imaginary part zero. This replaces Mathlib's
-`NNRatCast.toOfScientific` path (a `Rat` built with a gcd, then `Float.ofRat`), so it is not
+`NNRatCast.toOfScientific` path (a `Rat` built with a gcd, then `Float64.ofRat`), so it is not
 definitionally equal to it. The rounding laws of `Complex32` are in `Complex32/Rounding.lean`
 (`LawfulRoundingRCOps`) and `Complex32/TensorRounding.lean`
 (`LawfulRoundingComplexTensorRingOps`). -/

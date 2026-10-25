@@ -8,7 +8,7 @@ public import NumLean.Data.Scalars.IEEE.Floor
 # Exact `floor`/`ceil`/`round` on `Float32`
 
 `exactFloor`/`exactCeil`/`exactRound` on `Float32` are the model functions of
-`NumLean/Data/Scalars/IEEE/Floor.lean` in `Format.binary32`. The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float`, a
+`NumLean/Data/Scalars/IEEE/Floor.lean` in `Format.binary32`. The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float64`, a
 bit-manipulation path on `toBits : UInt32` that could be proved equal to the body is slower
 (`Benchmarks/FloorBenchmark.lean`, rule 7 of the rounding plan), so the C call stays.
 -/
@@ -25,7 +25,7 @@ identified by core's model. -/
 @[implemented_by _root_.Float32.floor]
 def exactFloor (x : _root_.Float32) : _root_.Float32 :=
   _root_.Float32.ofModel
-    (_root_.Float32.Model.pack (_root_.Float.Model.UnpackedFloat.floorToIntegral .binary32
+    (_root_.Float32.Model.pack (Float.Model.UnpackedFloat.floorToIntegral .binary32
       x.toModel.unpack))
 
 /-- `⌈x⌉` as a `Float32`, exactly (IEEE `ceil`): the model function `ceilToIntegral`.
@@ -35,7 +35,7 @@ Trusted run-time code: the compiled code is C `ceilf`, exact, equal to the body 
 @[implemented_by _root_.Float32.ceil]
 def exactCeil (x : _root_.Float32) : _root_.Float32 :=
   _root_.Float32.ofModel
-    (_root_.Float32.Model.pack (_root_.Float.Model.UnpackedFloat.ceilToIntegral .binary32
+    (_root_.Float32.Model.pack (Float.Model.UnpackedFloat.ceilToIntegral .binary32
       x.toModel.unpack))
 
 /-- The nearest integer to `x` as a `Float32`, ties away from zero (IEEE
@@ -46,7 +46,7 @@ Trusted run-time code: the compiled code is C `roundf`, exact, equal to the body
 @[implemented_by _root_.Float32.round]
 def exactRound (x : _root_.Float32) : _root_.Float32 :=
   _root_.Float32.ofModel
-    (_root_.Float32.Model.pack (_root_.Float.Model.UnpackedFloat.roundToIntegral .binary32
+    (_root_.Float32.Model.pack (Float.Model.UnpackedFloat.roundToIntegral .binary32
       x.toModel.unpack))
 
 /-- The exact integer `⌊x⌋`, with no saturation; `0` for `NaN` and `±∞`. Model code, off the hot

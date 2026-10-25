@@ -78,8 +78,8 @@ theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : 
     |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) + (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
   have := linearInterp_error_le f s hs h0 hsn hfin
-    (by norm_num [Rounding.GammaValid, Float.unitRoundoff_eq_two_zpow]) hM hL hL0
-  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+    (by norm_num [Rounding.GammaValid, Float64.unitRoundoff_eq_two_zpow]) hM hL hL0
+  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
 /-- The cell flip at `Float`: against the interpolant at any real `σ ∈ [0, n]`, for example the
 exact coordinate that the computed `s` approximates, the bound of `linearInterp_error_le` gets the

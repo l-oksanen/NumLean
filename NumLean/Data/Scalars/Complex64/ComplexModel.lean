@@ -10,9 +10,9 @@ public import NumLean.Interfaces.ComplexModel
 
 namespace NumLean
 
-/-- `Complex64` over `Float`, stored in `Buffer Complex64`. All fields are the standalone instances;
+/-- `Complex64` over `Float64`, stored in `Buffer Complex64`. All fields are the standalone instances;
 `TensorRingOps` is the one with the native `dot`/`gemv`/`gemm`
 (`instTensorRingOpsBufferComplex64`). -/
-instance : ComplexModelOps Float Complex64 (Buffer Complex64) where
+instance : ComplexModelOps Float64 Complex64 (Buffer Complex64) where
 
 end NumLean

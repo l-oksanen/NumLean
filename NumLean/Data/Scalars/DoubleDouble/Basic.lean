@@ -12,9 +12,9 @@ A double-double `x = ⟨hi, lo⟩` is an unevaluated sum of two floats, with exa
 parts are finite and `hi` is a nearest float of `hi + lo` (ties any way). It implies
 `|lo| ≤ u |hi|` for the unit roundoff `u` of `F`.
 
-Generic in `[ROps F] [IEEEBinary F]`, so it holds for `Float` and `Float32` alike. By plan rule 6
+Generic in `[ROps F] [IEEEBinary F]`, so it holds for `Float64` and `Float32` alike. By plan rule 6
 `DoubleDouble F` gets no `ROps`, law-class or notation instances; the operations are plain
-functions. They are `@[inline]` (the Phase 1 generic-inline rule), so that at `Float`/`Float32`
+functions. They are `@[inline]` (the Phase 1 generic-inline rule), so that at `Float64`/`Float32`
 the pair is not allocated.
 
 * `ofF a = ⟨a, 0⟩`.

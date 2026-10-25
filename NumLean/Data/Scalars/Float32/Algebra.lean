@@ -22,7 +22,7 @@ instance : IntCast Float32 where
   intCast n := n.toFloat32
 
 /-- Correctly rounded `ℚ → Float32` (round to nearest, ties to even); see `ratToUnpackedFloat`.
-Rounds once, directly to `binary32` (no double rounding through `Float`). -/
+Rounds once, directly to `binary32` (no double rounding through `Float64`). -/
 def Float32.ofRat (q : ℚ) : Float32 :=
   Float32.ofModel (Float32.Model.pack (ratToUnpackedFloat Float.Model.Format.binary32 q))
 

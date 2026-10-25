@@ -199,7 +199,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/Tensor/HasFlatRepr.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`,
     `NumLean/Data/Scalars/Complex64/Impl/TensorAlgebra.lean` and
     `NumLean/Data/Scalars/Complex32/RealAction.lean`.
-  - `Float.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and the
+  - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and the
     `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic
     `NumLean/Data/Scalars/IEEE/Floor.lean`), the compiled code is C
@@ -210,7 +210,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     at run time. A proved replacement (bit manipulation on `toBits` with `@[csimp]`) was measured
     and rejected by rule 7 for both formats: it is 1.05–1.9× slower than the C call (plan note, Phase 3
     benchmark).
-  - `Float.exactFma`/`Float32.exactFma` (`NumLean/Data/Scalars/Float64/Fma.lean`, `Float32/Fma.lean`):
+  - `Float64.exactFma`/`Float32.exactFma` (`NumLean/Data/Scalars/Float64/Fma.lean`, `Float32/Fma.lean`):
     the fused multiply-add `a * b + c` rounded once. The logical body is the model function
     `Float.Model.UnpackedFloat.fma` (`NumLean/Data/Scalars/IEEE/Fma.lean`: core has no FMA, so the
     exact product-sum of the unpacked arguments is rounded once to nearest even), the compiled code
@@ -289,7 +289,7 @@ this is the summary.
     represents, `0` for `NaN` and `±∞`.
   - `u := unitRoundoff R = toReal machinePrec / 2` and `η := underflowBound R = toReal minSubnormal / 2`
     (`NumLean/Interfaces/Rounding/ROps.lean`). They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float`
-    (`Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at
+    (`Float64.unitRoundoff_eq_two_zpow`, `Float64.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at
     `Float32` (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
     `NumLean/Data/Scalars/Float64/Rounding.lean` and `NumLean/Data/Scalars/Float32/Rounding.lean`.
   - Where the scalar instances come from. `Float` and `Float32` are IEEE binary floats through core's
@@ -493,7 +493,7 @@ others through the named constants: `Tests/Rounding.lean`,
 ### Fused multiply-add
 
 `IEEEBinary.fma a b c` (a field of the layer `NumLean/Data/Scalars/IEEE/Binary.lean`; instances
-`Float.exactFma`, `Float32.exactFma`) is `a * b + c` rounded once. **Placement:** a field of
+`Float64.exactFma`, `Float32.exactFma`) is `a * b + c` rounded once. **Placement:** a field of
 `IEEEBinary`, neither of `ROps` nor a class `FMAOps` of its own. Its only law is the single rounding
 of the exact value, a statement about the model: the literal equation `fma a b c = a * b + c` is
 false for floats (so it is not an `XOps` law, which holds for every instance) and nothing that floats
@@ -556,7 +556,7 @@ with `let`. The full list is in the layer docstring of `NumLean/Data/Scalars/IEE
     not specialised and is about 7 times slower (Phase 1 benchmarks in the plan note).
   - Its correctness is the composition of the `_spec` theorems; the proof is a few lines.
   - At `Float`, format side conditions such as `3 ≤ precision Float` close by `decide +kernel`, `u` by
-    `Float.unitRoundoff_eq_two_zpow`, and constants given by their bits by `toReal_float_ofBits`.
+    `Float64.unitRoundoff_eq_two_zpow`, and constants given by their bits by `toReal_float_ofBits`.
 
 **Worked example.** The first step of `exp x`: `x - k·L` with `L` the float nearest `ln 2` and `k` an
 integer-valued float. The product `k L` is not a float, so `x - k * L` loses its low bits; with
@@ -618,7 +618,7 @@ def safeAdd (a b : Float) :
 ```
 
 Side conditions such as `(n + 2) u < 1` are closed by `norm_num` after rewriting `u` with
-`Float.unitRoundoff_eq_two_zpow` (or the `Float32` version).
+`Float64.unitRoundoff_eq_two_zpow` (or the `Float32` version).
 
 ### What the bounds mean
 

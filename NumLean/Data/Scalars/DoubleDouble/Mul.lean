@@ -24,7 +24,7 @@ beyond `2 ≤ p`, and the hypotheses are explicit and on the exact values, where
 * `hover : 2 |a y| ≤ maxFinite F`: the product, and the intermediate values up to the final
   sum `ch + cl3 ≈ a y (1 + O(u))`, cannot overflow;
 * `hunder : a y = 0 ∨ productBound F ≤ |a y|`, where `productBound F = 2^(emin + 3 p - 1)`
-  (`2⁻⁹¹⁶` for `Float`, `2⁻⁷⁸` for `Float32`) is the threshold from which the absolute underflow
+  (`2⁻⁹¹⁶` for `Float64`, `2⁻⁷⁸` for `Float32`) is the threshold from which the absolute underflow
   error `η` of the low-order FMA is at most `u³ |a y|`, and which implies that `twoProd` is exact
   (`exactProductBound F ≤ productBound F`).
 
@@ -45,7 +45,7 @@ namespace DoubleDouble
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- The no-underflow threshold of `mulF`: `2^(emin + 3 p - 1)`, which is `2⁻⁹¹⁶` for `Float` and
+/-- The no-underflow threshold of `mulF`: `2^(emin + 3 p - 1)`, which is `2⁻⁹¹⁶` for `Float64` and
 `2⁻⁷⁸` for `Float32`. It equals `η / u³` (`underflowBound_eq_productBound`): for `|a y|` at least
 this, the absolute underflow error `η` of the low-order rounding is at most `u³ |a y|`. -/
 noncomputable abbrev productBound (F : Type) [ROps F] [IEEEBinary F] : ℝ :=

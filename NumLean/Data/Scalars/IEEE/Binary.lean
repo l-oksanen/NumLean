@@ -17,7 +17,7 @@ public import NumLean.Mathlib.Rounding.Gamma
 a fixed `format`, read through Lean core's format-generic model `Float.Model.UnpackedFloat`: every
 value unpacks to the unpacking of a bit pattern of the format, and every operation of `ROps` used by
 the rounding laws, and the fused multiply-add `fma`, is `unpack ∘ pack ∘ UnpackedFloat.op` of the unpacked arguments. The fields are the
-definitional facts that hold by `rfl` at `Float` and `Float32`; every law about the rounding of the
+definitional facts that hold by `rfl` at `Float64` and `Float32`; every law about the rounding of the
 operations (the standard model, the exact operations, the constants, the rounding family) is proved
 once from them, in the namespace `NumLean.IEEEBinary`.
 
@@ -60,10 +60,10 @@ open Float.Model
 
 /-- The values of `F` are IEEE 754 binary floats of the format `format`, read through Lean core's
 model `Float.Model.UnpackedFloat` (round to nearest even). The fields are the definitional facts
-(`rfl` at `Float` and `Float32`) that the rounding laws are proved from once, in the namespace
+(`rfl` at `Float64` and `Float32`) that the rounding laws are proved from once, in the namespace
 `NumLean.IEEEBinary`. The fields are generic in `format`; no field is an algebraic identity. -/
 class IEEEBinary (F : Type) [ROps F] where
-  /-- The binary format of `F` (`.binary64` for `Float`, `.binary32` for `Float32`). -/
+  /-- The binary format of `F` (`.binary64` for `Float64`, `.binary32` for `Float32`). -/
   format : Format
   /-- The unpacked float of a value. -/
   unpack : F → UnpackedFloat
@@ -170,8 +170,8 @@ class IEEEBinary (F : Type) [ROps F] where
 `±∞`.
 
 A low-priority instance rather than a per-type one, so that the lemmas of the layer are stated
-against the very instance that instance search finds at `Float` and `Float32`, and `rw` with them
-matches. It is diamond-free, because `Float` and `Float32` have no other `ToReal` instance, and
+against the very instance that instance search finds at `Float64` and `Float32`, and `rw` with them
+matches. It is diamond-free, because `Float64` and `Float32` have no other `ToReal` instance, and
 cheap: the direct `ℝ` instance is tried first. -/
 noncomputable instance (priority := low) IEEEBinary.instToReal {F : Type} [ROps F] [IEEEBinary F] :
     ToReal F :=
@@ -382,11 +382,11 @@ The converse, `toReal_add_of_isBinaryFloat` (and `sub`, `mul`): if the exact res
 the grid that does not exceed `maxFinite F` in magnitude, the operation returns it exactly and
 finitely. -/
 
-/-- The number `p` of significand bits of `F` (`53` for `Float`, `24` for `Float32`). -/
+/-- The number `p` of significand bits of `F` (`53` for `Float64`, `24` for `Float32`). -/
 abbrev precision (F : Type) [ROps F] [IEEEBinary F] : ℕ := (format F).mantissaBits
 
 /-- The smallest exponent `emin` of `F`: its floats are `M · 2^e` with `e ≥ emin`
-(`-1074` for `Float`, `-149` for `Float32`). -/
+(`-1074` for `Float64`, `-149` for `Float32`). -/
 abbrev emin (F : Type) [ROps F] [IEEEBinary F] : ℤ := (format F).minExponent
 
 /-- The largest finite value of `F`, `(2^p - 1) · 2^maxExponent`. -/
@@ -857,7 +857,7 @@ theorem cellIndex_of_isNaN {x : F} {n : ℕ} (h : ROps.isNaN x = true) :
 
 The format-generic part of the laws of `ofScientific`: the exact values of the table entries and of
 small naturals, and the error of both paths of core's `ofScientific`. The per-type laws
-(`Float.ofScientific_error_le`, ...) only unfold the type's `ofScientific` and apply these. -/
+(`Float64.ofScientific_error_le`, ...) only unfold the type's `ofScientific` and apply these. -/
 
 theorem toReal_of_unpack_eq_finite {x : F} {M : ℕ} {E : ℤ} {hM : 0 < M}
     (hx : unpack x = .finite .positive M E hM) : ROps.IsFinite x ∧ toReal x = M * 2 ^ E := by

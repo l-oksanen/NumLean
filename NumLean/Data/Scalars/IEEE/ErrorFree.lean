@@ -7,12 +7,12 @@ public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 /-!
 # Error-free transformations: Fast2Sum, TwoSum, TwoProduct
 
-Generic in `[ROps F] [IEEEBinary F]`, so they hold for `Float` and `Float32` alike. Each returns a
+Generic in `[ROps F] [IEEEBinary F]`, so they hold for `Float64` and `Float32` alike. Each returns a
 pair `(s, t)` of floats whose real values satisfy `toReal s + toReal t = toReal a + toReal b`
 (resp. `toReal a * toReal b`) **exactly**, with `s` the rounded result and `t` its rounding error,
 and `|toReal t| ≤ u |toReal s|` for the unit roundoff `u = unitRoundoff F`. The algorithms are
 the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.fma`). They are
-`@[inline]`, so that at `Float`/`Float32` the pair is not allocated and the floats are not boxed
+`@[inline]`, so that at `Float64`/`Float32` the pair is not allocated and the floats are not boxed
 (`Benchmarks/FmaBenchmark.lean`: a call of the generic function is about 7 times slower).
 
 * `fastTwoSum a b` (Dekker, 3 operations): `s = a + b`, `z = s - a`, `t = b - z`. Needs
@@ -231,7 +231,7 @@ theorem twoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     exact hn.abs_sub_add_le hp hga hgb
 
 /-- The smallest product whose rounding error `twoProd` computes exactly, `2^(emin + 2 p - 1)`
-(`2⁻⁹⁶⁹` for `Float`). Below it the error of a product can fall between the subnormals, so it is
+(`2⁻⁹⁶⁹` for `Float64`). Below it the error of a product can fall between the subnormals, so it is
 not a float; `underflowBound F` (`2^(emin - 1)`) is far too small a threshold: the factors'
 exponents have to add up to at least `emin`, and that is guaranteed by the size of the product,
 not by its being above half the least subnormal. -/
@@ -287,7 +287,7 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
 `|x| ≤ 2^(p-2)` the sum `x + c` lies in `[2^(p-1), 2^p]`, where the floats are exactly the
 integers: the addition rounds `x` to an integer, and the subtraction of `c` is exact (Sterbenz). -/
 
-/-- The magic constant `c = 1.5 · 2^(p-1)` (`6755399441055744` for `Float`, `12582912` for
+/-- The magic constant `c = 1.5 · 2^(p-1)` (`6755399441055744` for `Float64`, `12582912` for
 `Float32`): `2^(p-1) + 2^(p-2)`, a sum of two exact powers of two. Compute it once outside a loop. -/
 def magicConstant (F : Type) [ROps F] [IEEEBinary F] : F :=
   twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2)

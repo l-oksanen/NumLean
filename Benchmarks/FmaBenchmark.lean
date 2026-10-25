@@ -131,7 +131,7 @@ def zerosF64 (n : Nat) : FloatArray := Id.run do
 
 @[inline] def twoProdI (a b : Float) : Float × Float :=
   let p := a * b
-  (p, Float.exactFma a b (-p))
+  (p, Float64.exactFma a b (-p))
 
 /-! ## Timing -/
 

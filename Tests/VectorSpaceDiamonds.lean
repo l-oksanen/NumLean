@@ -284,7 +284,7 @@ section RealOnComplexScalars
 #synth Inner Float32 Complex32
 
 example : (inferInstance : RCOps Float Complex64).toAlgebraOps.toSMul =
-    instSMulFloatComplex64 := by with_reducible_and_instances rfl
+    instSMulFloat64Complex64 := by with_reducible_and_instances rfl
 
 example : (inferInstance : RCOps Float32 Complex32).toAlgebraOps.toSMul =
     instSMulFloat32Complex32 := by with_reducible_and_instances rfl

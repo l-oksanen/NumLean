@@ -8,7 +8,7 @@ public import NumLean.Data.Scalars.IEEE.Fma
 /-!
 # Fused multiply-add on `Float32`
 
-`NumLean.Float32.exactFma a b c` is `a * b + c` rounded once to nearest even, as for `Float`
+`NumLean.Float32.exactFma a b c` is `a * b + c` rounded once to nearest even, as for `Float64`
 (`Float64/Fma.lean`): the logical body is the model function `Float.Model.UnpackedFloat.fma` in
 `Format.binary32`; the compiled code is the C library's `fmaf`,
 bound by `@[extern]` in `FmaNative.lean`.
@@ -26,7 +26,7 @@ agrees with the body. NaN payloads are identified by core's model. -/
 @[implemented_by NumLean.Native.fmaf]
 def exactFma (a b c : _root_.Float32) : _root_.Float32 :=
   _root_.Float32.ofModel
-    (_root_.Float32.Model.pack (_root_.Float.Model.UnpackedFloat.fma .binary32
+    (_root_.Float32.Model.pack (Float.Model.UnpackedFloat.fma .binary32
       a.toModel.unpack b.toModel.unpack c.toModel.unpack))
 
 end NumLean.Float32

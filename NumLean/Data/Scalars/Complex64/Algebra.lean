@@ -12,16 +12,16 @@ namespace NumLean
 namespace Complex64
 
 /-- The sign bit of `x` is set (negative numbers, `-0`, negative NaNs). -/
-@[inline] def signBit (x : Float) : Bool := x.toBits >>> 63 == 1
+@[inline] def signBit (x : Float64) : Bool := x.toBits >>> 63 == 1
 
 /-- `|t|` with the sign of `s` (C `copysign`). -/
-@[inline] def copySign (t s : Float) : Float := if signBit s then -t.abs else t.abs
+@[inline] def copySign (t s : Float64) : Float64 := if signBit s then -t.abs else t.abs
 
 /-- Modulus by a scaled hypot: `m * sqrt (1 + (s / m) ^ 2)` with `m = max |re| |im|` and
 `s = min |re| |im|`, so nothing overflows or underflows before the result does
 (`abs ⟨3, 4⟩ = 5` exactly). As C `hypot`: `∞` if a part is infinite (even if the other is NaN),
 otherwise NaN if a part is NaN; `0` at `0`. -/
-protected def abs (z : Complex64) : Float :=
+protected def abs (z : Complex64) : Float64 :=
   let a := z.re.abs
   let b := z.im.abs
   if a.isInf || b.isInf then Float.inf
@@ -36,7 +36,7 @@ protected def abs (z : Complex64) : Float :=
 
 /-- Principal argument `atan2 im re`, in `[-π, π]`; the sign of a zero imaginary part selects the
 side of the branch cut (`arg ⟨-1, 0⟩ = π`, `arg ⟨-1, -0⟩ = -π`). -/
-protected def arg (z : Complex64) : Float :=
+protected def arg (z : Complex64) : Float64 :=
   Float.atan2 z.im z.re
 
 /-- Principal logarithm `⟨log (abs z), arg z⟩`. -/
@@ -126,10 +126,10 @@ instance : IntCast Complex64 where
   intCast n := ⟨n.toFloat, 0⟩
 
 instance : NNRatCast Complex64 where
-  nnratCast q := ⟨(q : Float), 0⟩
+  nnratCast q := ⟨(q : Float64), 0⟩
 
 instance : RatCast Complex64 where
-  ratCast q := ⟨(q : Float), 0⟩
+  ratCast q := ⟨(q : Float64), 0⟩
 
 instance : Add Complex64 where
   add := fun ⟨x, y⟩ ⟨x', y'⟩ => ⟨x + x', y + y'⟩
@@ -187,7 +187,7 @@ instance : SMul Nat Complex64 where
 instance : SMul Int Complex64 where
   smul n z := ⟨n • z.re, n • z.im⟩
 
-instance : SMul Float Complex64 where
+instance : SMul Float64 Complex64 where
   smul r z := ⟨r * z.re, r * z.im⟩
 
 instance : AddGroupOps Complex64 where
@@ -204,10 +204,10 @@ instance : FieldOps Complex64 where
   -- the type's own (fast) literals, not the `NNRatCast` default
   ofScientific := OfScientific.ofScientific
 
-instance : RNorm Complex64 Float where
+instance : RNorm Complex64 Float64 where
   rnorm := Complex64.abs
 
-instance : RCOps Float Complex64 where
+instance : RCOps Float64 Complex64 where
   le z w := z.re ≤ w.re ∧ z.im == w.im
   lt z w := z.re < w.re ∧ z.im == w.im
   decLe := inferInstance
@@ -231,18 +231,18 @@ instance : RCOps Float Complex64 where
   cabs := Complex64.abs
   carg := Complex64.arg
 
-instance : ComplexPairOps Float Complex64 where
+instance : ComplexPairOps Float64 Complex64 where
 
-instance : ComplexOf Float Complex64 where
+instance : ComplexOf Float64 Complex64 where
 
 instance : Axpy Complex64 Complex64 := Axpy.ofSMulAdd Complex64 Complex64
 
 /-- Real axpy on the components: `a • x + y` without going through `algebraMap a : Complex64`. -/
-instance : Axpy Float Complex64 where
+instance : Axpy Float64 Complex64 where
   axpy a x y := ⟨a * x.re + y.re, a * x.im + y.im⟩
 
 /-- The real inner product on `ℝ²`: `re (star a * b)`. -/
-instance : Inner Float Complex64 where
+instance : Inner Float64 Complex64 where
   inner a b := a.re * b.re + a.im * b.im
 
 end NumLean

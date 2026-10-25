@@ -141,8 +141,8 @@ def table32 : List (UInt32 × UInt32 × UInt32 × UInt32) := [
 /-- One row of `table64` holds for `exactFloor`/`exactCeil`/`exactRound`. -/
 def row64 (r : UInt64 × UInt64 × UInt64 × UInt64) : Bool :=
   let x := Float.ofBits r.1
-  (Float.exactFloor x).toBits == r.2.1 && (Float.exactCeil x).toBits == r.2.2.1 &&
-    (Float.exactRound x).toBits == r.2.2.2
+  (Float64.exactFloor x).toBits == r.2.1 && (Float64.exactCeil x).toBits == r.2.2.1 &&
+    (Float64.exactRound x).toBits == r.2.2.2
 
 /-- One row of `table32` holds for `exactFloor`/`exactCeil`/`exactRound`. -/
 def row32 (r : UInt32 × UInt32 × UInt32 × UInt32) : Bool :=
@@ -156,17 +156,17 @@ theorem table64_ok : table64.all row64 = true := by decide +kernel
 
 theorem table32_ok : table32.all row32 = true := by decide +kernel
 
-example : (Float.exactFloor (Float.ofBits 0x8000000000000000)).toBits = 0x8000000000000000 := by
+example : (Float64.exactFloor (Float.ofBits 0x8000000000000000)).toBits = 0x8000000000000000 := by
   decide +kernel
 
-example : (Float.exactCeil (Float.ofBits 0xBFD3333333333333)).toBits = 0x8000000000000000 := by
+example : (Float64.exactCeil (Float.ofBits 0xBFD3333333333333)).toBits = 0x8000000000000000 := by
   decide +kernel
 
-example : (Float.exactRound (Float.ofBits 0x3FDFFFFFFFFFFFFF)).toBits = 0 := by decide +kernel
+example : (Float64.exactRound (Float.ofBits 0x3FDFFFFFFFFFFFFF)).toBits = 0 := by decide +kernel
 
-example : Float.floorInt (Float.ofBits 0xC006000000000000) = -3 := by decide +kernel
+example : Float64.floorInt (Float.ofBits 0xC006000000000000) = -3 := by decide +kernel
 
-example : Float.floorInt (Float.ofBits 0x4415AF1D78B58C40) = 10 ^ 20 := by decide +kernel
+example : Float64.floorInt (Float.ofBits 0x4415AF1D78B58C40) = 10 ^ 20 := by decide +kernel
 
 example : Float32.floorInt (Float32.ofBits 0x4F32D05E) = 3000000000 := by decide +kernel
 
@@ -235,9 +235,9 @@ def modelAgrees32 (n : Nat) : Bool := Id.run do
 
 /-! ### `floorInt` -/
 
-/-- `Float.floorInt` agrees with the `toInt64` route below `2⁶³`. -/
+/-- `Float64.floorInt` agrees with the `toInt64` route below `2⁶³`. -/
 def floorIntAgrees64 (x : Float) : Bool :=
-  Float.floorInt x == (Float.floor x).toInt64.toInt
+  Float64.floorInt x == (Float.floor x).toInt64.toInt
 
 def floorIntAgrees32 (x : Float32) : Bool :=
   Float32.floorInt x == (Float32.floor x).toInt64.toInt
@@ -255,18 +255,18 @@ def inf64 : Float := Float.ofBits 0x7FF0000000000000
 def nan32 : Float32 := Float32.ofBits 0x7FC00000
 def inf32 : Float32 := Float32.ofBits 0x7F800000
 
-#guard Float.floorInt 1e20 == 10 ^ 20
-#guard Float.floorInt (-1e20) == -(10 ^ 20)
+#guard Float64.floorInt 1e20 == 10 ^ 20
+#guard Float64.floorInt (-1e20) == -(10 ^ 20)
 #guard Float32.floorInt 3e9 == 3000000000
 #guard Float32.floorInt (-3e9) == -3000000000
-#guard Float.floorInt nan64 == 0 && Float.floorInt inf64 == 0 && Float.floorInt (-inf64) == 0
+#guard Float64.floorInt nan64 == 0 && Float64.floorInt inf64 == 0 && Float64.floorInt (-inf64) == 0
 #guard Float32.floorInt nan32 == 0 && Float32.floorInt inf32 == 0 && Float32.floorInt (-inf32) == 0
 
 /-! ### `cellIndex` -/
 
-/-- `Float.cellIndex x n` for several `n`, as values. -/
+/-- `Float64.cellIndex x n` for several `n`, as values. -/
 def cells64 (x : Float) : List Nat :=
-  [0, 1, 3, 10, 1000000, 2 ^ 70].map fun n => (Float.cellIndex x n).val
+  [0, 1, 3, 10, 1000000, 2 ^ 70].map fun n => (Float64.cellIndex x n).val
 
 def cells32 (x : Float32) : List Nat :=
   [0, 1, 3, 10, 1000000, 2 ^ 70].map fun n => (Float32.cellIndex x n).val
