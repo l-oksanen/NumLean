@@ -963,6 +963,13 @@ parameters stay explicit); the six instances keep their binders.
   examples; the HTuple order tests and `Tests/VectorRangeIterators.lean` pass unchanged. The goal's
   "about 250 lines shorter" came out as 162: the generic block and the two macros take about 50 lines.
 
+### s16: one tuple-index helper (I23)
+
+`Interfaces/SetElem.lean`: the `items` loop over `tupleIndexStxToTerm` + `mkTuple` was in the four index
+macros (`xs[i, j, …]`, `]?`, `]!`, `]'h`) and in the grouped-index case of `tupleIndexStxToTerm`; it is now
+`private meta def tupleIndexTerm (i) (is)`, mutually recursive with `tupleIndexStxToTerm`, used by all
+five. Syntax, priorities and expansions unchanged.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
