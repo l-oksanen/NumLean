@@ -1286,6 +1286,29 @@ Workflow-step-build: changed
 - Benchmarks: `Floor`, `Fma`, `DoubleDouble`, `Complex64Gemv`, `TensorOps` (the real action).
 - Gate: full build, tests, `fmaCodeCheck.py`/`doubleDoubleLoopCheck.py` still pass, `#guard_axioms`.
 
+## Phase 4 decisions
+
+### s1: baseline and real-action rows (2026-10-25)
+
+**Baseline commit.** `2ae417a` (Phase 3 gate). The library is unchanged by s1.
+
+**Method of the close-out comparison** (as in Phase 3 s17): `git archive 2ae417a | tar -x` into a
+scratch directory (symlink `.lake/packages`, copy an existing `.lake/build`), copy the final
+`Benchmarks/TensorOpsBenchmark.lean` into it, build `tensorOpsBenchmark` in both trees, and run old
+and new interleaved, pinned to one core and load-gated (see the benchmarking notes).
+
+**New rows** of `Benchmarks/TensorOpsBenchmark.lean` (real action, sizes 4096 and 1000000; they use
+only notation and instance search, no library declaration name):
+
+- `benchComplex`, `Complex64`: `r • x`, `Axpy.axpy r x y`, `inner Float x y` with `r : Float`.
+- new `benchComplex32`, `Complex32`: `r • x`, `Axpy.axpy r x y`, `inner Float32 x y` with
+  `r : Float32` (with `mkComplex32`, `sumComplex32`).
+
+Scal and axpy thread the tensor, the dot threads an accumulator.
+
+**Build status.** `tensorOpsBenchmark` builds at the baseline `2ae417a` (the file was built there, the
+library being the baseline at s1).
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

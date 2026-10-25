@@ -24,6 +24,7 @@ namespace Benchmarks.TensorOpsBenchmark
 
 /-- `Tensor.ofFn` needs a default element. -/
 local instance : Inhabited Complex64 := ⟨⟨0, 0⟩⟩
+local instance : Inhabited Complex32 := ⟨⟨0, 0⟩⟩
 
 /-! ### Harness -/
 
@@ -71,6 +72,9 @@ def mkFloat32 (n : Nat) (s : Float) : Float32^[n] :=
 def mkComplex (n : Nat) (s : Float) : Complex64^[n] :=
   Tensor.ofFn fun i : Fin n => ⟨value i.val s, value (i.val + 7) s⟩
 
+def mkComplex32 (n : Nat) (s : Float) : Complex32^[n] :=
+  Tensor.ofFn fun i : Fin n => ⟨(value i.val s).toFloat32, (value (i.val + 7) s).toFloat32⟩
+
 /-- `I - 2 v vᵀ` with `v_i = ±1/√n` (`n` a power of two so that everything is exact). -/
 def householder (n : Nat) : Float^[n, n] :=
   let c := 2.0 / n.toUInt64.toFloat
@@ -98,6 +102,13 @@ def sumComplex (x : Complex64^[n]) : Float := Id.run do
     let z := x[(⟨i, h.upper⟩ : Fin n)]
     s := s + z.re + z.im
   return s
+
+def sumComplex32 (x : Complex32^[n]) : Float := Id.run do
+  let mut s : Float32 := 0.0
+  for h : i in [0:n] do
+    let z := x[(⟨i, h.upper⟩ : Fin n)]
+    s := s + z.re + z.im
+  return s.toFloat
 
 def sumMatrix (x : Float^[n, n]) : Float := Id.run do
   let mut s := 0.0
@@ -163,6 +174,21 @@ def benchComplex (n reps : Nat) (one : Float) : IO Unit := do
     (fun (z, _) => sumComplex z)
   measure "Complex64 x + y" n reps x (fun z => z + y) sumComplex
   measure "Complex64 c • x" n reps x (fun z => c • z) sumComplex
+  let r := one - 1e-7 * one
+  let eps := 1e-9 * one
+  measure "Complex64 r • x" n reps x (fun z => r • z) sumComplex
+  measure "Complex64 Axpy.axpy r x y" n reps y (fun z => Axpy.axpy eps x z) sumComplex
+  measure "Complex64 inner Float x y" n reps 0.0 (fun t => t * 0.0 + inner Float x y + one) id
+
+def benchComplex32 (n reps : Nat) (one : Float) : IO Unit := do
+  let r : Float32 := (one - 1e-7 * one).toFloat32
+  let eps : Float32 := (1e-9 * one).toFloat32
+  let x := mkComplex32 n one
+  let y := mkComplex32 n (2.0 * one)
+  measure "Complex32 r • x" n reps x (fun z => r • z) sumComplex32
+  measure "Complex32 Axpy.axpy r x y" n reps y (fun z => Axpy.axpy eps x z) sumComplex32
+  measure "Complex32 inner Float32 x y" n reps 0.0
+    (fun t => t * 0.0 + (inner Float32 x y).toFloat + one) id
 
 def benchLinearAlgebra (nv reps nm repsMat : Nat) (one : Float) : IO Unit := do
   let A := householder nv
@@ -182,4 +208,5 @@ def main : IO Unit := do
     benchFloat n reps one
     benchFloat32 n reps one
     benchComplex n reps one
+    benchComplex32 n reps one
   benchLinearAlgebra 256 400 128 5 one
