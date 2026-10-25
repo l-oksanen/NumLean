@@ -2,33 +2,12 @@ module
 
 public import NumLean.Data.Buffer.InPlace
 public import NumLean.Data.Idx
+public import NumLean.Mathlib.Data.Nat.All
 
 @[expose] public section
 
 namespace NumLean
 namespace Tensor
-
-/-- A stack-safe Boolean check for a bounded universal quantifier.
-
-`Nat.all` is compiled through its `allTR` csimp implementation, unlike the core decidable
-instance for `∀ i : Fin n`, which recursively builds a proof term of depth `n`. -/
-theorem nat_all_eq_true_iff_forall_fin {n : Nat} (p : Fin n → Prop)
-    [∀ i, Decidable (p i)] :
-    Nat.all n (fun i hi => decide (p ⟨i, hi⟩)) = true ↔ ∀ i, p i := by
-  rw [Nat.all_eq_finRange_all]
-  simp only [List.all_eq_true, decide_eq_true_eq]
-  constructor
-  · intro h i
-    simpa using h i (by simp)
-  · intro h i _
-    simpa using h i
-
-/-- The `Decidable` instance for a bounded universal quantifier backed by tail-recursive
-`Nat.all`. -/
-def decidableForallFin (p : Fin n → Prop) [∀ i, Decidable (p i)] : Decidable (∀ i, p i) :=
-  decidable_of_iff
-    (Nat.all n (fun i hi => decide (p ⟨i, hi⟩)) = true)
-    (nat_all_eq_true_iff_forall_fin p)
 
 /-- A rank-one lookup map stored as a packed table.
 
@@ -55,10 +34,10 @@ def decideValid (m n : Nat) (table : Buffer UInt64) : Decidable (Valid m n table
   unfold Valid
   constructor
   · rintro ⟨hsize, hbound⟩
-    exact ⟨hsize, (nat_all_eq_true_iff_forall_fin (n := m) fun i =>
+    exact ⟨hsize, (Nat.all_eq_true_iff_forall_fin (n := m) fun i =>
       (table.get! i.1).toNat < n).mp hbound⟩
   · rintro ⟨hsize, hbound⟩
-    exact ⟨hsize, (nat_all_eq_true_iff_forall_fin (n := m) fun i =>
+    exact ⟨hsize, (Nat.all_eq_true_iff_forall_fin (n := m) fun i =>
       (table.get! i.1).toNat < n).mpr hbound⟩
 
 instance validDecidable (m n : Nat) (table : Buffer UInt64) : Decidable (Valid m n table) :=

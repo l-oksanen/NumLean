@@ -2285,6 +2285,16 @@ counterpart). Imported by `Interfaces/Fold/RcoNative.lean` and `Data/Buffer/InPl
 | `NumLean.Buffer.toNat_add_one_of_lt` | deleted, `USize.toNat_add_one_of_lt` |
 | `NumLean.Buffer.toNat_add_of_lt_size` | `USize.toNat_add_of_lt_size` |
 
+### s4: stack-safe `Nat.all`/`Fin` decision lemmas out of `Lookup.lean` (T26, first part)
+
+New `NumLean/Mathlib/Data/Nat/All.lean` (no imports; core has only `Nat.all_eq_finRange_all`).
+The iff lemma's body is unchanged; the dead instance had no users, so no run-time change.
+
+| old | new |
+|---|---|
+| `NumLean.Tensor.nat_all_eq_true_iff_forall_fin` | `Nat.all_eq_true_iff_forall_fin` |
+| `NumLean.Tensor.decidableForallFin` | deleted: unused, and core's `Nat.decidableForallFin` (Init/Data/Nat/Lemmas) is the same instance, already tail-recursive through `Nat.all` csimp roots |
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

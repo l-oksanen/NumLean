@@ -222,28 +222,28 @@ theorem linearCertificateChecked_iff (nBuckets n : Nat)
       hoffsetsZero, hoffsetsEnd, hoffsetsBound, hoffsetsAdjacent, hboundaries⟩
     refine ⟨hkeys, hpermutation, hinverse,
       ?_, ?_, ?_, ?_, ?_, ?_, ?_, hoffsets, hoffsetsZero, hoffsetsEnd, ?_, ?_, ?_⟩
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (keys.get! i.1).toNat < nBuckets).mp hkeyBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (permutation.get! i.1).toNat < n).mp hpermutationBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (inverse.get! i.1).toNat < n).mp hinverseBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (inverse.get! (permutation.get! i.1).toNat).toNat = i.1).mp hinversePermutation
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (permutation.get! (inverse.get! i.1).toNat).toNat = i.1).mp hpermutationInverse
-    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n - 1) fun i =>
         (keys.get! (permutation.get! i.1).toNat).toNat ≤
           (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat).mp hadjacentSorted
-    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n - 1) fun i =>
         (keys.get! (permutation.get! i.1).toNat).toNat =
           (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat →
         (permutation.get! i.1).toNat < (permutation.get! (i.1 + 1)).toNat).mp hadjacentStable
-    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets + 1) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := nBuckets + 1) fun i =>
         (offsets.get! i.1).toNat ≤ n).mp hoffsetsBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := nBuckets) fun i =>
         (offsets.get! i.1).toNat ≤ (offsets.get! (i.1 + 1)).toNat).mp hoffsetsAdjacent
-    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun bucket =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := nBuckets) fun bucket =>
         ((offsets.get! bucket.1).toNat = 0 ∨
           (keys.get! (permutation.get! ((offsets.get! bucket.1).toNat - 1)).toNat).toNat < bucket.1) ∧
         ((offsets.get! bucket.1).toNat = n ∨ bucket.1 ≤
@@ -257,28 +257,28 @@ theorem linearCertificateChecked_iff (nBuckets n : Nat)
       hoffsetsZero, hoffsetsEnd, hoffsetsBound, hoffsetsAdjacent, hboundaries⟩
     refine ⟨hkeys, hpermutation, hinverse,
       ?_, ?_, ?_, ?_, ?_, ?_, ?_, hoffsets, hoffsetsZero, hoffsetsEnd, ?_, ?_, ?_⟩
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (keys.get! i.1).toNat < nBuckets).mpr hkeyBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (permutation.get! i.1).toNat < n).mpr hpermutationBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (inverse.get! i.1).toNat < n).mpr hinverseBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (inverse.get! (permutation.get! i.1).toNat).toNat = i.1).mpr hinversePermutation
-    · exact (nat_all_eq_true_iff_forall_fin (n := n) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n) fun i =>
         (permutation.get! (inverse.get! i.1).toNat).toNat = i.1).mpr hpermutationInverse
-    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n - 1) fun i =>
         (keys.get! (permutation.get! i.1).toNat).toNat ≤
           (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat).mpr hadjacentSorted
-    · exact (nat_all_eq_true_iff_forall_fin (n := n - 1) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := n - 1) fun i =>
         (keys.get! (permutation.get! i.1).toNat).toNat =
           (keys.get! (permutation.get! (i.1 + 1)).toNat).toNat →
         (permutation.get! i.1).toNat < (permutation.get! (i.1 + 1)).toNat).mpr hadjacentStable
-    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets + 1) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := nBuckets + 1) fun i =>
         (offsets.get! i.1).toNat ≤ n).mpr hoffsetsBound
-    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun i =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := nBuckets) fun i =>
         (offsets.get! i.1).toNat ≤ (offsets.get! (i.1 + 1)).toNat).mpr hoffsetsAdjacent
-    · exact (nat_all_eq_true_iff_forall_fin (n := nBuckets) fun bucket =>
+    · exact (Nat.all_eq_true_iff_forall_fin (n := nBuckets) fun bucket =>
         ((offsets.get! bucket.1).toNat = 0 ∨
           (keys.get! (permutation.get! ((offsets.get! bucket.1).toNat - 1)).toNat).toNat < bucket.1) ∧
         ((offsets.get! bucket.1).toNat = n ∨ bucket.1 ≤
@@ -545,7 +545,7 @@ def decideKeysInRange (nBuckets : Nat) (keys : Buffer UInt64) :
     (Nat.all keys.size (fun i _ => decide ((keys.get! i).toNat < nBuckets)) = true)
     (by
       unfold KeysInRange
-      exact nat_all_eq_true_iff_forall_fin (n := keys.size) fun i =>
+      exact Nat.all_eq_true_iff_forall_fin (n := keys.size) fun i =>
         (keys.get! i.1).toNat < nBuckets)
 
 instance keysInRangeDecidable (nBuckets : Nat) (keys : Buffer UInt64) :
