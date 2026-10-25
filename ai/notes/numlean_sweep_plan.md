@@ -1658,6 +1658,15 @@ of one accumulator chain. There is no regression.
   `Tests/ByteRepr.lean`, `Tests/Complex64Buffer.lean` and `Tests/IntegerTensors.lean` pass in
   `lake build Tests` and `lake exe tests`.
 
+### s18: T19 `ByteRepr` lemma quartets
+
+New `readLE_writeLE_of_lt (k) (bs off v h h') (hv : v < 256 ^ k) : readLE (writeLE bs off k v h) off k h' = v`
+in `Data/ByteRepr/Lemmas.lean`; `readUInt16/32/64_writeT`, `readFloat32_writeFloat32` and
+`readFloat_writeFloat` are one application of it each (plus `ofNat_toNat` / `ofBits_toBits`). Deleted
+the unused non-offset `readUInt16/32/64_congr`, `readFloat32_congr`, `readFloat_congr` (grep over
+`NumLean/`, `Tests/`, `Benchmarks/` found no user); the `read*_congr_offset` lemmas stay. `readLE_congr`
+is now used only by itself.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

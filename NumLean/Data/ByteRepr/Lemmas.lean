@@ -215,29 +215,24 @@ theorem readLE_writeLE : ∀ (k : Nat) (bs : ByteArray) (off v : Nat) (h : off +
     rw [e', ih', Nat.pow_succ', Nat.mod_mul]
     simp
 
+/-- `readLE` reads back the value `v < 256 ^ k` that `writeLE` wrote. -/
+theorem readLE_writeLE_of_lt (k : Nat) (bs : ByteArray) (off v : Nat) (h : off + k ≤ bs.size)
+    (h' : off + k ≤ (writeLE bs off k v h).size) (hv : v < 256 ^ k) :
+    readLE (writeLE bs off k v h) off k h' = v := by
+  rw [readLE_writeLE, Nat.mod_eq_of_lt hv]
+
 /-! ### `UInt16` -/
 
 theorem readUInt16_writeUInt16 {bs : ByteArray} {off : Nat} {x : UInt16}
     {h : off + 2 ≤ bs.size} :
-    readUInt16 (writeUInt16 bs off x h) off (by rw [size_writeUInt16]; exact h) = x := by
-  have hlt : x.toNat < 256 ^ 2 := by
-    have := x.toNat_lt
-    simpa using this
-  have key := readLE_writeLE 2 bs off x.toNat h (by rw [size_writeLE]; exact h)
-  show UInt16.ofNat (readLE (writeLE bs off 2 (x.toNat) h) off 2 (by rw [size_writeLE]; exact h)) = x
-  rw [key, Nat.mod_eq_of_lt hlt, UInt16.ofNat_toNat]
+    readUInt16 (writeUInt16 bs off x h) off (by rw [size_writeUInt16]; exact h) = x :=
+  (congrArg UInt16.ofNat (readLE_writeLE_of_lt 2 _ _ x.toNat _ _ (by simpa using x.toNat_lt))).trans
+    UInt16.ofNat_toNat
 
 theorem getElem?_writeUInt16_of_disjoint {bs : ByteArray} {off : Nat} {x : UInt16}
     {h : off + 2 ≤ bs.size} {j : Nat} (hj : j < off ∨ off + 2 ≤ j) :
     (writeUInt16 bs off x h)[j]? = bs[j]? :=
   getElem?_writeLE_of_disjoint _ _ _ _ _ _ hj
-
-theorem readUInt16_congr {bs bs' : ByteArray} {off : Nat} {h : off + 2 ≤ bs.size}
-    {h' : off + 2 ≤ bs'.size}
-    (hj : ∀ j, off ≤ j → j < off + 2 → bs[j]? = bs'[j]?) :
-    readUInt16 bs off h = readUInt16 bs' off h' := by
-  unfold readUInt16
-  rw [readLE_congr 2 hj]
 
 theorem readUInt16_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 2 ≤ bs.size}
     {h' : off' + 2 ≤ bs'.size} (hj : ∀ j, j < 2 → bs[off + j]? = bs'[off' + j]?) :
@@ -249,25 +244,14 @@ theorem readUInt16_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off +
 
 theorem readUInt32_writeUInt32 {bs : ByteArray} {off : Nat} {x : UInt32}
     {h : off + 4 ≤ bs.size} :
-    readUInt32 (writeUInt32 bs off x h) off (by rw [size_writeUInt32]; exact h) = x := by
-  have hlt : x.toNat < 256 ^ 4 := by
-    have := x.toNat_lt
-    simpa using this
-  have key := readLE_writeLE 4 bs off x.toNat h (by rw [size_writeLE]; exact h)
-  show UInt32.ofNat (readLE (writeLE bs off 4 (x.toNat) h) off 4 (by rw [size_writeLE]; exact h)) = x
-  rw [key, Nat.mod_eq_of_lt hlt, UInt32.ofNat_toNat]
+    readUInt32 (writeUInt32 bs off x h) off (by rw [size_writeUInt32]; exact h) = x :=
+  (congrArg UInt32.ofNat (readLE_writeLE_of_lt 4 _ _ x.toNat _ _ (by simpa using x.toNat_lt))).trans
+    UInt32.ofNat_toNat
 
 theorem getElem?_writeUInt32_of_disjoint {bs : ByteArray} {off : Nat} {x : UInt32}
     {h : off + 4 ≤ bs.size} {j : Nat} (hj : j < off ∨ off + 4 ≤ j) :
     (writeUInt32 bs off x h)[j]? = bs[j]? :=
   getElem?_writeLE_of_disjoint _ _ _ _ _ _ hj
-
-theorem readUInt32_congr {bs bs' : ByteArray} {off : Nat} {h : off + 4 ≤ bs.size}
-    {h' : off + 4 ≤ bs'.size}
-    (hj : ∀ j, off ≤ j → j < off + 4 → bs[j]? = bs'[j]?) :
-    readUInt32 bs off h = readUInt32 bs' off h' := by
-  unfold readUInt32
-  rw [readLE_congr 4 hj]
 
 theorem readUInt32_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 4 ≤ bs.size}
     {h' : off' + 4 ≤ bs'.size} (hj : ∀ j, j < 4 → bs[off + j]? = bs'[off' + j]?) :
@@ -279,25 +263,14 @@ theorem readUInt32_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off +
 
 theorem readUInt64_writeUInt64 {bs : ByteArray} {off : Nat} {x : UInt64}
     {h : off + 8 ≤ bs.size} :
-    readUInt64 (writeUInt64 bs off x h) off (by rw [size_writeUInt64]; exact h) = x := by
-  have hlt : x.toNat < 256 ^ 8 := by
-    have := x.toNat_lt
-    simpa using this
-  have key := readLE_writeLE 8 bs off x.toNat h (by rw [size_writeLE]; exact h)
-  show UInt64.ofNat (readLE (writeLE bs off 8 (x.toNat) h) off 8 (by rw [size_writeLE]; exact h)) = x
-  rw [key, Nat.mod_eq_of_lt hlt, UInt64.ofNat_toNat]
+    readUInt64 (writeUInt64 bs off x h) off (by rw [size_writeUInt64]; exact h) = x :=
+  (congrArg UInt64.ofNat (readLE_writeLE_of_lt 8 _ _ x.toNat _ _ (by simpa using x.toNat_lt))).trans
+    UInt64.ofNat_toNat
 
 theorem getElem?_writeUInt64_of_disjoint {bs : ByteArray} {off : Nat} {x : UInt64}
     {h : off + 8 ≤ bs.size} {j : Nat} (hj : j < off ∨ off + 8 ≤ j) :
     (writeUInt64 bs off x h)[j]? = bs[j]? :=
   getElem?_writeLE_of_disjoint _ _ _ _ _ _ hj
-
-theorem readUInt64_congr {bs bs' : ByteArray} {off : Nat} {h : off + 8 ≤ bs.size}
-    {h' : off + 8 ≤ bs'.size}
-    (hj : ∀ j, off ≤ j → j < off + 8 → bs[j]? = bs'[j]?) :
-    readUInt64 bs off h = readUInt64 bs' off h' := by
-  unfold readUInt64
-  rw [readLE_congr 8 hj]
 
 theorem readUInt64_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 8 ≤ bs.size}
     {h' : off' + 8 ≤ bs'.size} (hj : ∀ j, j < 8 → bs[off + j]? = bs'[off' + j]?) :
@@ -309,25 +282,15 @@ theorem readUInt64_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off +
 
 theorem readFloat32_writeFloat32 {bs : ByteArray} {off : Nat} {x : Float32}
     {h : off + 4 ≤ bs.size} :
-    readFloat32 (writeFloat32 bs off x h) off (by rw [size_writeFloat32]; exact h) = x := by
-  have hlt : x.toBits.toNat < 256 ^ 4 := by
-    have := x.toBits.toNat_lt
-    simpa using this
-  have key := readLE_writeLE 4 bs off x.toBits.toNat h (by rw [size_writeLE]; exact h)
-  show Float32.ofBits (UInt32.ofNat (readLE (writeLE bs off 4 (x.toBits.toNat) h) off 4 (by rw [size_writeLE]; exact h))) = x
-  rw [key, Nat.mod_eq_of_lt hlt, UInt32.ofNat_toNat, Float32.ofBits_toBits]
+    readFloat32 (writeFloat32 bs off x h) off (by rw [size_writeFloat32]; exact h) = x :=
+  (congrArg (Float32.ofBits ∘ UInt32.ofNat) (readLE_writeLE_of_lt 4 _ _ x.toBits.toNat _ _
+    (by simpa using x.toBits.toNat_lt))).trans
+    (by rw [Function.comp, UInt32.ofNat_toNat, Float32.ofBits_toBits])
 
 theorem getElem?_writeFloat32_of_disjoint {bs : ByteArray} {off : Nat} {x : Float32}
     {h : off + 4 ≤ bs.size} {j : Nat} (hj : j < off ∨ off + 4 ≤ j) :
     (writeFloat32 bs off x h)[j]? = bs[j]? :=
   getElem?_writeLE_of_disjoint _ _ _ _ _ _ hj
-
-theorem readFloat32_congr {bs bs' : ByteArray} {off : Nat} {h : off + 4 ≤ bs.size}
-    {h' : off + 4 ≤ bs'.size}
-    (hj : ∀ j, off ≤ j → j < off + 4 → bs[j]? = bs'[j]?) :
-    readFloat32 bs off h = readFloat32 bs' off h' := by
-  unfold readFloat32
-  rw [readLE_congr 4 hj]
 
 theorem readFloat32_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 4 ≤ bs.size}
     {h' : off' + 4 ≤ bs'.size} (hj : ∀ j, j < 4 → bs[off + j]? = bs'[off' + j]?) :
@@ -339,25 +302,15 @@ theorem readFloat32_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off 
 
 theorem readFloat_writeFloat {bs : ByteArray} {off : Nat} {x : Float64}
     {h : off + 8 ≤ bs.size} :
-    readFloat (writeFloat bs off x h) off (by rw [size_writeFloat]; exact h) = x := by
-  have hlt : x.toBits.toNat < 256 ^ 8 := by
-    have := x.toBits.toNat_lt
-    simpa using this
-  have key := readLE_writeLE 8 bs off x.toBits.toNat h (by rw [size_writeLE]; exact h)
-  show Float.ofBits (UInt64.ofNat (readLE (writeLE bs off 8 (x.toBits.toNat) h) off 8 (by rw [size_writeLE]; exact h))) = x
-  rw [key, Nat.mod_eq_of_lt hlt, UInt64.ofNat_toNat, Float.ofBits_toBits]
+    readFloat (writeFloat bs off x h) off (by rw [size_writeFloat]; exact h) = x :=
+  (congrArg (Float.ofBits ∘ UInt64.ofNat) (readLE_writeLE_of_lt 8 _ _ x.toBits.toNat _ _
+    (by simpa using x.toBits.toNat_lt))).trans
+    (by rw [Function.comp, UInt64.ofNat_toNat, Float.ofBits_toBits])
 
 theorem getElem?_writeFloat_of_disjoint {bs : ByteArray} {off : Nat} {x : Float64}
     {h : off + 8 ≤ bs.size} {j : Nat} (hj : j < off ∨ off + 8 ≤ j) :
     (writeFloat bs off x h)[j]? = bs[j]? :=
   getElem?_writeLE_of_disjoint _ _ _ _ _ _ hj
-
-theorem readFloat_congr {bs bs' : ByteArray} {off : Nat} {h : off + 8 ≤ bs.size}
-    {h' : off + 8 ≤ bs'.size}
-    (hj : ∀ j, off ≤ j → j < off + 8 → bs[j]? = bs'[j]?) :
-    readFloat bs off h = readFloat bs' off h' := by
-  unfold readFloat
-  rw [readLE_congr 8 hj]
 
 theorem readFloat_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off + 8 ≤ bs.size}
     {h' : off' + 8 ≤ bs'.size} (hj : ∀ j, j < 8 → bs[off + j]? = bs'[off' + j]?) :
