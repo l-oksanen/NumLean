@@ -145,6 +145,13 @@ theorem finHTuple_toFin_eq_equivFin {r} {shape : HTuple Nat r} (i : FinHTuple sh
 theorem finHTuple_fromFin_eq_equivFin_symm {r} {shape : HTuple Nat r} (i : Fin shape.numel) :
     (fromFin i : FinHTuple shape) = (FinHTuple.equivFin shape).symm i := rfl
 
+/-- A sum over `Fin shape.numel` of a function of `fromFin j` is the sum over the tuples of `shape`
+(the form in which the kernel laws sum over the entries of an operand). -/
+theorem _root_.NumLean.FinHTuple.sum_fromFin {M : Type*} [AddCommMonoid M] {r}
+    (shape : HTuple Nat r) (g : FinHTuple shape → M) :
+    ∑ j : Fin shape.numel, g (fromFin j) = ∑ i : FinHTuple shape, g i :=
+  Fintype.sum_equiv (FinHTuple.equivFin shape).symm _ _ fun _ => rfl
+
 instance {r} {shape : HTuple Nat r} :
     @TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape
       (finHTupleIndexType (r := r) (shape := shape)) where

@@ -35,11 +35,9 @@ variable {X : Type u} {I : Type v}
 @[inline]
 def offset (i : I) : Nat := (IndexType.toFin i).1 * nX
 
-def size (_xs : Tensor X I) : Nat := nI
+def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Shape r := shape
 
-def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := shape
-
-def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := r
+def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Rank := r
 
 theorem offset_add_width_le_nI_mul (i : I) : offset (nX := nX) i + nX ≤ nI * nX :=
   Nat.mul_add_le_mul_of_lt nX (toFin i).2
@@ -72,10 +70,7 @@ theorem getElem_eq_get (xs : Tensor X I) (i : I) :
 theorem getElem_mk (xs : Ks) (hxs : ArrayType.size xs = nI * nX) (i : I) :
     (Tensor.mk (X:=X) (I:=I) xs hxs)[i]
     =
-    HasFlatRepr.get xs ((toFin i).1 * nX) (by
-      have hi := (toFin i).2
-      rw [hxs]
-      tbounds) := by
+    HasFlatRepr.get xs (offset (nX := nX) i) ((offset_add_width_le_nI_mul i).trans_eq hxs.symm) :=
   rfl
 
 def getComp (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) : K :=
@@ -148,7 +143,7 @@ theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
     exact Nat.lt_of_succ_le (Nat.le_of_mul_le_mul_right this hnX)
   have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x j hj)
     (h (IndexType.fromFin ⟨k, hi⟩))
-  simpa [IndexType.toFin_fromFin] using hcomp
+  simpa [IndexType.toFin_fromFin, offset] using hcomp
 
 /-! ### Construction -/
 
@@ -240,26 +235,28 @@ theorem atLayout_eq_getElem_toVector {n : Nat} {r : Rank} {shape : Shape r}
     xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) :=
   getElem_nat_eq_getElem_toVector xs _ _
 
-/-- At the identity layout, the entry at `fromFin j` is the entry `k` whenever `j = k`. -/
-theorem atLayout_id_fromFin {n : Nat} (xs : Tensor X (Fin n))
-    (j : Fin (HTuple.numel (h(n) : HTuple Nat _))) (k : Fin n) (hk : j.val = k.val) :
-    xs.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j) = xs[k] :=
-  (getElem_nat_congr xs ((layout_id_fromFin n j).trans hk) _ k.isLt).trans
-    (getElem_fin_eq_getElem_nat xs k).symm
+/-- At the identity layout, the entry at the tuple `i` is the entry at the index `i` of `Fin n`. -/
+theorem atLayout_id (xs : Tensor X (Fin n)) (i : FinHTuple h(n)) :
+    xs.atLayout (Layout.id h(n)) i = xs[FinHTuple.leafEquiv n i] := by
+  have h := layout_id_fromFin n (FinHTuple.equivFin h(n) i)
+  rw [TensorIndexType.finHTuple_fromFin_eq_equivFin_symm, Equiv.symm_apply_apply] at h
+  have hval : i.val = h(((i : Fin n) : Nat)) := by rcases i with ⟨⟨k⟩, hk⟩; rfl
+  refine (atLayout_def xs _ i).trans
+    ((getElem_nat_congr xs ?_ _ (FinHTuple.leafEquiv n i).isLt).trans
+      (getElem_fin_eq_getElem_nat xs (FinHTuple.leafEquiv n i)).symm)
+  rw [hval]
+  exact h
 
-/-- **Reindexing at the identity layout.** A sum over `Fin shape.numel` of entries read at the
-identity layout `Layout.id h(n)` through `fromFin` is the sum over `Fin n` of the entries. It is
-the step that turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over `Fin n`. -/
-theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] {n : Nat} (xs ys : Tensor X (Fin n))
+/-- **Reindexing at the identity layout.** A sum over the tuples of `h(n)` of entries read at the
+identity layout `Layout.id h(n)` is the sum over `Fin n` of the entries. With
+`FinHTuple.sum_fromFin` it turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over
+`Fin n`. -/
+theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] (xs ys : Tensor X (Fin n))
     (f : X → X → M) :
-    ∑ j : Fin (HTuple.numel (h(n) : HTuple Nat _)),
-        f (xs.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j))
-          (ys.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j)) =
+    ∑ i : FinHTuple h(n), f (xs.atLayout (Layout.id h(n)) i) (ys.atLayout (Layout.id h(n)) i) =
       ∑ k : Fin n, f xs[k] ys[k] :=
-  Fintype.sum_equiv (finCongr (by simp)) _ _ fun j => by
-    rw [atLayout_id_fromFin xs j (Fin.cast (by simp) j) rfl,
-      atLayout_id_fromFin ys j (Fin.cast (by simp) j) rfl]
-    rfl
+  Fintype.sum_equiv (FinHTuple.leafEquiv n) _ _ fun i => by
+    rw [atLayout_id xs i, atLayout_id ys i]
 
 /-! ### Flat views and flat access
 

@@ -616,7 +616,7 @@ theorem tensorDot_id_eq_sum [LawfulRingOps K] {n : Nat}
     =
     ∑ k : Fin n, star xs[k] * ys[k] := by
   rw [tensorDot_eq_sum' (Ks:=Ks) (K:=K) (r:=.leaf) xs (Layout.id h(n)) ys (Layout.id h(n))]
-  exact Tensor.sum_id_atLayout xs ys fun a b => star a * b
+  exact (FinHTuple.sum_fromFin _ _).trans (Tensor.sum_id_atLayout xs ys fun a b => star a * b)
 
 omit [CommRing K] [Star K] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K] in
 private theorem tensor_getElem_congr {n i j : Nat} (v : Tensor K (Fin n))

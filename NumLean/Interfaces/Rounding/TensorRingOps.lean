@@ -204,8 +204,10 @@ theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor R (Fin N)) :
   have hd := tensorDot_error_le (Ks := Ks) (R := R) xs (Layout.id h(N)) ys (Layout.id h(N))
     hfin (by rwa [hnum])
   simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
-    Tensor.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
+  rw [(FinHTuple.sum_fromFin _ _).trans
+      (Tensor.sum_id_atLayout xs ys fun a b => toReal a * toReal b),
+    (FinHTuple.sum_fromFin _ _).trans
+      (Tensor.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|), hnum] at hd
   exact hd
 
 end LawfulRoundingTensorRingOps

@@ -2581,6 +2581,30 @@ best-of and median are lower for new); at k = 64 new is faster in every round. C
 passes. `copySliceBenchmark` was run once after the kernel change (contiguous 1D rows at 0.93-1.02 of
 the `ByteArray.copySlice` reference); the full before/after of the copy rows is the close-out's job.
 
+### s12: readable `Tensor/Basic.lean` statements (T8, T35)
+
+- `getElem_mk` is stated with `offset i` and the named bound:
+  `(Tensor.mk xs hxs)[i] = HasFlatRepr.get xs (offset i) ((offset_add_width_le_nI_mul i).trans_eq hxs.symm)`,
+  proved by `rfl`; no `by`, no `tbounds`. The `ext` proof that used it adds `offset` to its `simpa`.
+- Identity-layout reindexing, once, by the existing `FinHTuple.leafEquiv n : FinHTuple h(n) ≃ Fin n`:
+  `atLayout_id_fromFin` (over `Fin (HTuple.numel h(n))` and `fromFin`) is replaced by
+  `atLayout_id : xs.atLayout (Layout.id h(n)) i = xs[FinHTuple.leafEquiv n i]`, and `sum_id_atLayout`
+  now sums over `FinHTuple h(n)`: `∑ i, f (xs.atLayout id i) (ys.atLayout id i) = ∑ k : Fin n, f xs[k] ys[k]`.
+  No statement in `Basic.lean` spells `HTuple.numel (h(n)` or `fromFin (I := FinHTuple`.
+- The kernel laws sum over `Fin shape.numel` through `fromFin`; that step is one new lemma,
+  `FinHTuple.sum_fromFin shape g : ∑ j : Fin shape.numel, g (fromFin j) = ∑ i : FinHTuple shape, g i`
+  (`Interfaces/TensorIndexType.lean`, next to `finHTuple_fromFin_eq_equivFin_symm`). The three callers
+  (`Interfaces/TensorAlgebra.lean` `tensorDot_id_eq_sum`, `Rounding/TensorRingOps.lean` and
+  `Rounding/ComplexTensorRingOps.lean` `tensorDot_id_error_le`) rewrite with
+  `(FinHTuple.sum_fromFin _ _).trans (Tensor.sum_id_atLayout xs ys f)`; the law fields are not restated.
+- `Tensor.shape : Shape r` and `Tensor.rank : Rank` have return types (`Tests/TensorNotation.lean`'s
+  expected `#check` message now reads `Tensor.Shape (hp(•, •))` instead of `HTuple ℕ (hp(•, •))`).
+  `Tensor.size` is deleted; `Tests/NDArray.lean` uses `ArrayType.size t.data` (equal to `n * 1`
+  through `size_data`).
+
+`lake build NumLean Tests` and the five benchmarks succeed with no new warnings; the `tests`
+executable passes.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
