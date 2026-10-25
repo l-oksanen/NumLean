@@ -10,11 +10,13 @@ public meta import NumLean
 
 * the ring operations `+`, `-`, `-x`, `z • x`, `dot`, `*ᵥ` (generic `TensorRingOps` instance, `USize`
   loops) against the entry-wise `Complex32` operations;
-* the real action of `Float32` (`SMul`, `Axpy`, `Inner`, `Complex32/RealAction.lean`) against the
-  route through the complex scalar `algebraMap a : Complex32`.
+* the real action of `Float32` (`SMul`, `Axpy`, `Inner`, the generic
+  `Data/Tensor/Algebra/RealAction.lean`) against the route through the complex scalar
+  `algebraMap a : Complex32`.
 
 Everything is compared exactly (`==` per component) on small-integer data, for which every
-operation is exact in `Float32`.  The checks run when this module is elaborated, so a failure fails
+operation is exact in `Float32`. The real inner product is also compared exactly on data that
+rounds, against its four-lane summation order written out per component.  The checks run when this module is elaborated, so a failure fails
 `lake build Tests`.
 -/
 
@@ -28,6 +30,10 @@ def check (name : String) (ok : Bool) : IO Unit :=
 /-- Small-integer values, for which every operation below is exact. -/
 def smallInt (seed i : Nat) : Float32 :=
   ((seed * 7 + i * 13) % 11).toFloat32 - 5.0
+
+/-- Values in `(-1, 1)` that are not exact in `Float32` sums. -/
+def frac (seed i : Nat) : Float32 :=
+  ((seed * 2654435761 + i * 40503 + 12345) % 1000003).toFloat32 / 500001.5 - 1.0
 
 def mk (n seed : Nat) : Tensor Complex32 (Fin n) :=
   Tensor.ofFn fun i => ⟨smallInt seed (2 * i.val), smallInt seed (2 * i.val + 1)⟩
@@ -74,6 +80,17 @@ def realCase (n : Nat) : IO Unit := do
   let real : Float32 := inner Float32 x y
   let viaComplex : Float32 := RCOps.re (R := Float32) (inner Complex32 x y)
   check s!"real inner, n = {n}" <| real == viaComplex
+  -- the four-lane order of `Tensor.realInner` on data that rounds: lane `j` sums the products of
+  -- the interleaved components `k ≡ j (mod 4)`, and the result is `(l₀ + l₁) + (l₂ + l₃)`
+  let x : Tensor Complex32 (Fin n) := Tensor.ofFn fun i => ⟨frac 1 (2 * i.val), frac 1 (2 * i.val + 1)⟩
+  let y : Tensor Complex32 (Fin n) := Tensor.ofFn fun i => ⟨frac 2 (2 * i.val), frac 2 (2 * i.val + 1)⟩
+  let comp (v : Tensor Complex32 (Fin n)) (k : Nat) : Float32 :=
+    let z := (entries v)[k / 2]!
+    if k % 2 == 0 then z.re else z.im
+  let lane (j : Nat) : Float32 :=
+    (List.range (2 * n)).foldl (fun acc k => if k % 4 == j then acc + comp x k * comp y k else acc) 0
+  let manual := (lane 0 + lane 1) + (lane 2 + lane 3)
+  check s!"real inner lane order, n = {n}" <| inner Float32 x y == manual
 
 /-- `2 × 2` matrix-vector product against the entry-wise sums. -/
 def matVecCase : IO Unit := do
@@ -85,7 +102,7 @@ def matVecCase : IO Unit := do
   check "matrix-vector product" <| entries w == [row 0, row 1]
 
 def run : IO Unit := do
-  for n in [0, 1, 3, 37] do
+  for n in [0, 1, 2, 3, 37] do
     ringCase n
     realCase n
   matVecCase

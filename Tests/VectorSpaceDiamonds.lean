@@ -299,8 +299,10 @@ end RealOnComplexScalars
 
 /-! ### Real action on `Complex64` tensors
 
-`Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the new real action and the storage
-instance. On `Float^[3]` the real action does not apply: the storage is not `Buffer Complex64`. -/
+`Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the real action
+(`Data/Tensor/Algebra/RealAction.lean`, run natively by the `Complex64` instances of
+`Complex64/RealAction.lean`) and the storage instance. On `Float^[3]` the real action does not
+apply: the storage is not `Buffer Complex64`. -/
 
 section RealOnComplexTensors
 
@@ -309,12 +311,17 @@ section RealOnComplexTensors
 #synth Inner Float (Complex64^[3])
 #synth SMul Complex64 (Complex64^[3])
 
-example : (inferInstance : SMul Float (Complex64^[3])) = Tensor.instSMulFloatComplex64 := by
+example : (inferInstance : SMul Float (Complex64^[3])) = Tensor.instSMulRealComplex64 := by
   with_reducible_and_instances rfl
-example : (inferInstance : Axpy Float (Complex64^[3])) = Tensor.instAxpyFloatComplex64 := by
+example : (inferInstance : Axpy Float (Complex64^[3])) = Tensor.instAxpyRealComplex64 := by
   with_reducible_and_instances rfl
-example : (inferInstance : Inner Float (Complex64^[3])) = Tensor.instInnerFloatComplex64 := by
+example : (inferInstance : Inner Float (Complex64^[3])) = Tensor.instInnerRealComplex64 := by
   with_reducible_and_instances rfl
+-- The native instances are the generic ones, definitionally.
+example : (Tensor.instSMulRealComplex64 : SMul Float (Complex64^[3])) = Tensor.instSMulReal := rfl
+example : (Tensor.instAxpyRealComplex64 : Axpy Float (Complex64^[3])) = Tensor.instAxpyReal := rfl
+example : (Tensor.instInnerRealComplex64 : Inner Float (Complex64^[3])) = Tensor.instInnerReal :=
+  rfl
 example : (inferInstance : SMul Complex64 (Complex64^[3])) = Tensor.instSMul := by
   with_reducible_and_instances rfl
 example : (inferInstance : Inner Complex64 (Complex64^[3])) = Tensor.instInnerTensor := by
@@ -329,6 +336,9 @@ example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
 
 -- The real action needs `Buffer Complex64` storage, which `Float` does not have.
 #assert_no_instance HasDefaultFlatRepr Float (Buffer Complex64)
+-- The generic real action needs a complex pair, which a real scalar is not.
+#assert_no_instance ComplexPairOps Float Float
+#assert_no_instance ComplexPairOps Float32 Float32
 
 -- Through the products.
 #synth SMul Float (Complex64^[3] × Complex64^[2])
@@ -337,22 +347,20 @@ example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
 
 /-! ### Real action on `Complex32` tensors
 
-`Complex32^[3]` has one `SMul Float32` (the real action of `Complex32/RealAction.lean`) and one
-`SMul Complex32` (the storage-generic tensor instance), as `Complex64^[3]` above. -/
+`Complex32^[3]` has one `SMul Float32` (the generic real action of
+`Data/Tensor/Algebra/RealAction.lean`) and one `SMul Complex32` (the storage-generic tensor
+instance), as `Complex64^[3]` above. -/
 
 #synth SMul Float32 (Complex32^[3])
 #synth Axpy Float32 (Complex32^[3])
 #synth Inner Float32 (Complex32^[3])
 #synth SMul Complex32 (Complex32^[3])
 
-example : (inferInstance : SMul Float32 (Complex32^[3])) =
-    Tensor.instSMulFloat32Complex32Tensor := by
+example : (inferInstance : SMul Float32 (Complex32^[3])) = Tensor.instSMulReal := by
   with_reducible_and_instances rfl
-example : (inferInstance : Axpy Float32 (Complex32^[3])) =
-    Tensor.instAxpyFloat32Complex32Tensor := by
+example : (inferInstance : Axpy Float32 (Complex32^[3])) = Tensor.instAxpyReal := by
   with_reducible_and_instances rfl
-example : (inferInstance : Inner Float32 (Complex32^[3])) =
-    Tensor.instInnerFloat32Complex32Tensor := by
+example : (inferInstance : Inner Float32 (Complex32^[3])) = Tensor.instInnerReal := by
   with_reducible_and_instances rfl
 example : (inferInstance : SMul Complex32 (Complex32^[3])) = Tensor.instSMul := by
   with_reducible_and_instances rfl

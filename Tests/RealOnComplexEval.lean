@@ -45,7 +45,7 @@ def run : IO Unit := do
 
 /-! ### Tensors over `Complex64`
 
-`Tensor Complex64 (Fin n)` with the real action (`Tensor.instSMulFloatComplex64`, …) against the
+`Tensor Complex64 (Fin n)` with the real action (`Tensor.instSMulRealComplex64`, …) against the
 route through `algebraMap r : Complex64` (`Tensor.instSMul`, `Tensor.instAxpy`,
 `Tensor.instInnerTensor`).  Scal and axpy agree exactly per component; the inner product agrees
 exactly on small-integer data and within a relative tolerance on pseudo-random data. -/

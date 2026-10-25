@@ -185,7 +185,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     copy. The run time keeps `NaN` payloads and the logic does not, so only code that computes on
     the decoded values may use it (the C kernels).
   - `ArrayType.tensorOfData` (`NumLean/Data/ArrayType/StridedTensorType.lean`) and
-    `Tensor.ofBytesUnchecked`, `Tensor.elemCount`
+    `Complex64.ofBytesUnchecked`, `Complex64.elemCount`
     (`NumLean/Data/Scalars/Complex64/RealAction.lean`): build a `Tensor` with `size_data := lcProof`;
     the loop or kernel behind it keeps the size.
   - `Bytes.allocUninit`, `Bytes.unshareUninit` (uninitialised bytes; the caller writes every byte
@@ -196,9 +196,9 @@ assumption that makes it sound. The ones that reinterpret or trust:
     product `Impl`s), `NumLean/Data/ByteRepr/Scalars.lean`, `NumLean/Data/Buffer/Basic.lean`,
     `NumLean/Data/Buffer/InPlace.lean`, `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`, `NumLean/Data/ArrayType/TensorScatter.lean`,
-    `NumLean/Data/Tensor/HasFlatRepr.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`,
-    `NumLean/Data/Scalars/Complex64/NativeTensorAlgebra.lean` and
-    `NumLean/Data/Scalars/Complex32/RealAction.lean`.
+    `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Tensor/HasFlatRepr.lean`,
+    `NumLean/Data/Tensor/Algebra/RealAction.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`
+    and `NumLean/Data/Scalars/Complex64/NativeTensorAlgebra.lean`.
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and the
     `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic

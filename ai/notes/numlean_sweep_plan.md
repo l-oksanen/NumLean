@@ -1549,6 +1549,84 @@ declaration names are unchanged.
 
 Codegen: `.lake/build/ir/Benchmarks/Complex64GemvBenchmark.c` from before and after is byte-identical.
 
+### s16: one generic real action on complex tensors; Complex64 kernels via `implemented_by` (S4 + S30)
+
+**Module.** New `NumLean/Data/Tensor/Algebra/RealAction.lean` (in the `Data/Tensor/Algebra.lean`
+umbrella and `NumLean.lean`), namespace `NumLean.Tensor`, over
+`{R K} [ByteRepr K nK] [NeZero nK] [HasDefaultFlatRepr X (Buffer K)] [HasFlatRepr X (Buffer K) nX]
+[IndexType I nI] [FieldOps R] [RCOps R K] [ComplexPairOps R K]`:
+
+- `Tensor.realScal (a : R) x`: `Buffer.mapInPlace (fun z => RCOps.make (a * re z) (a * im z))`;
+- `Tensor.realAxpy a x y`: `Buffer.zipWithInPlace (fun v w => make (re v + a * re w) (im v + a * im w))`
+  at the bytes of `y`;
+- `Tensor.realInner x y`: the four-lane `Fin.foldl` body of the former Complex64 `realDot` (lane `j`
+  sums the interleaved components `k ≡ j (mod 4)` in index order; result `(l₀ + l₁) + (l₂ + l₃)`).
+  **This changes the summation order of the `Complex32` inner product** (it was one accumulator in
+  index order); owner decision 4 overrides rule 2 here, since only this order lets one logical body
+  carry Complex64's `implemented_by`. `Tests/Complex32Tensor.lean` checks the run-time result against
+  the four lanes written out on data that rounds.
+- instances `Tensor.instSMulReal`, `instAxpyReal`, `instInnerReal`, `priority := low`.
+  `ComplexPairOps` keeps them off real tensors (`K = R`); `Tests/VectorSpaceDiamonds.lean` asserts
+  that `ComplexPairOps Float Float` and `ComplexPairOps Float32 Float32` have no instance.
+
+**Run time.** `realScal`/`realAxpy` are `@[inline]` and run their logical bodies (`mapInPlace`/
+`zipWithInPlace` are already `USize` in-place loops, so no second body). `realInner` has
+`@[implemented_by realInnerImpl]`: `@[inline] unsafe realInnerImpl` passes `(nI * nX).toUSize` and
+the zero lanes to the `@[specialize] unsafe` tail-recursive `realInnerLoop` (two elements per step
+over `Buffer.uget`, a last odd element into lanes 0/1). S30: a `for_all_fast` version over
+`0...(n / 2)` with four `let mut` lanes compiles to the same element loop
+(`forAllInRcoNativeMProd4Loop`), but returns the lanes as an `MProd`: three constructors and four
+`Float32` boxes per call, which the caller unpacks. The tail recursion returns the unboxed `float`,
+so it stays (scratch C of both, 2026-10-25).
+
+**Complex64.** `Complex64/RealAction.lean` now only attaches the kernels: `Complex64.realScal`,
+`realAxpy`, `realInner` are `@[implemented_by realScalNative/realAxpyNative/realInnerNative] def …
+:= Tensor.realScal a x` (resp. `realAxpy`, `realInner`), as `Complex64.tensorDot` wraps
+`ArrayType.tensorDot`; the instances `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64`,
+`instInnerRealComplex64` (default priority) are chosen first and are `rfl`-equal to the generic ones
+(checked in `Tests/VectorSpaceDiamonds.lean`).
+
+**Renamed / moved** (old → new): `Tensor.instSMulFloatComplex64` → `Tensor.instSMulRealComplex64`,
+`Tensor.instAxpyFloatComplex64` → `Tensor.instAxpyRealComplex64`, `Tensor.instInnerFloatComplex64` →
+`Tensor.instInnerRealComplex64`; `Tensor.instSMulFloat32Complex32Tensor` →
+`Tensor.instSMulReal` (generic), `instAxpyFloat32Complex32Tensor` → `Tensor.instAxpyReal`,
+`instInnerFloat32Complex32Tensor` → `Tensor.instInnerReal`; `Tensor.realScal`/`realAxpy` (Complex64,
+native) → `Complex64.realScal`/`realAxpy` (the `Tensor.` names are now the generic defs);
+`Tensor.realDot` → `Complex64.realInner` (native) / `Tensor.realInner` (generic);
+`Tensor.realScal32`/`realAxpy32`/`realDot32` → `Tensor.realScal`/`realAxpy`/`realInner`;
+`Tensor.realScalNative`/`realAxpyNative`/`realDotNative` → `Complex64.realScalNative`/
+`realAxpyNative`/`realInnerNative`; `Tensor.ofBytesUnchecked`/`elemCount` →
+`Complex64.ofBytesUnchecked`/`elemCount`. **Deleted:** `Tensor.size_data_complex64`,
+`Tensor.size_data_complex32` (both were `x.size_data`), `Tensor.realDot32Loop`,
+`Tensor.realDot32Impl`, `Data/Scalars/Complex32/RealAction.lean`.
+
+**Codegen** (baseline: HEAD before s16 in a scratch tree): `Complex64GemvBenchmark.c` is identical
+up to variable numbering. In `TensorOpsBenchmark.c` the six Complex64 real-action call sites are
+the same (`numlean_complex64_real_scal/axpy/dot` inline, count `lean_sarray_size(bs) >> 4`); the
+Complex32 `r • x` and `axpy` loops (`Buffer.mapUIdx.loop` specialisations) are the same up to names
+(`a` → `r`/`eps`), with no per-element allocation; the Complex32 inner loop is
+`realInnerLoop` specialised to `float` lanes: four memcpy loads per element pair, `float32` mul/add,
+`goto`, no allocation or boxing.
+
+**Timing** (`tensorOpsBenchmark`, old/new alternating, pinned `taskset -c 11`, gated on CPUs 10/11
+idle and load < 6; medians of the per-round new/old ratios of the row medians):
+six rounds (2026-10-25, load about 2), wall 16.9–18.2 s per run.
+
+| row | n = 4096 | n = 10⁶ |
+|---|---|---|
+| Complex64 `r • x` | 0.99 (0.94–1.08) | 1.04 (0.98–1.12) |
+| Complex64 `Axpy.axpy r x y` | 0.99 (0.94–1.07) | 1.03 (0.98–1.09) |
+| Complex64 `inner Float x y` | 0.98 (0.93–1.07) | 1.02 (0.97–1.09) |
+| Complex32 `r • x` | 1.01 (0.93–1.05) | 1.01 (0.94–1.06) |
+| Complex32 `Axpy.axpy r x y` | 1.00 (0.94–1.07) | 1.02 (0.94–1.07) |
+| Complex32 `inner Float32 x y` | **0.55** (0.52–0.69) | **0.73** (0.58–0.87) |
+| control: Float `a • x` | 1.00 | 0.99 |
+| control: Float `inner Float x y` | 0.98 | 0.97 |
+
+The Complex64 rows and the Complex32 scal/axpy rows run the same C as before and stay within the
+noise of the controls. The Complex32 inner product is faster: it has four independent lanes instead
+of one accumulator chain. There is no regression.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

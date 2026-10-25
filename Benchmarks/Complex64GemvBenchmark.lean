@@ -7,9 +7,9 @@ the methods of `instTensorRingOpsBufferComplex64`, which dispatch to `c/complex6
 Square row-major `n × n` operands, `y := alpha * A x` with the output threaded through the loop so
 it is updated in place.
 
-It also compares the real action on `Complex64^[n]` (`Tensor.instSMulFloatComplex64`,
-`instAxpyFloatComplex64`, `instInnerFloatComplex64`, native kernels over the `2n` interleaved
-doubles of the buffer) with the route through the complex scalar (`algebraMap r : Complex64`, i.e. the complex
+It also compares the real action on `Complex64^[n]` (`Tensor.instSMulRealComplex64`,
+`instAxpyRealComplex64`, `instInnerRealComplex64`: `Complex64.realScal`/`realAxpy`/`realInner`, the
+native kernels over the `2n` interleaved doubles of the buffer) with the route through the complex scalar (`algebraMap r : Complex64`, i.e. the complex
 `tensorScal`/`tensorAxpy`/`tensorDot`): `r • x`, `Axpy.axpy r x y` and `inner Float x y` against
 `RCOps.re (inner Complex64 x y)`.  Scal and axpy thread their output through the loop so the update
 is in place; the dot threads an accumulator.

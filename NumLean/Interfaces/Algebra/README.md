@@ -259,8 +259,11 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    direct one without being definitionally equal to it. Real-on-complex instances are given per
    storage type, where the storage scalar is syntactically different from the real one:
    `Axpy Float64 Complex64`, `Inner Float64 Complex64`, `Axpy Float32 Complex32`,
-   `Inner Float32 Complex32`, and on `Complex64` tensors `Tensor.instSMulFloatComplex64`,
-   `Tensor.instAxpyFloatComplex64`, `Tensor.instInnerFloatComplex64`. At `ℂ` the instances of
+   `Inner Float32 Complex32`; on tensors stored in `Buffer K` they are the generic
+   `Tensor.instSMulReal`, `Tensor.instAxpyReal`, `Tensor.instInnerReal`
+   (`Data/Tensor/Algebra/RealAction.lean`), which need `ComplexPairOps R K` and so never apply at
+   `K = R`, with the native `Complex64` versions `Tensor.instSMulRealComplex64`,
+   `Tensor.instAxpyRealComplex64`, `Tensor.instInnerRealComplex64` chosen first. At `ℂ` the instances of
    Mathlib are used, never a second NumLean one: `SMul ℝ (ℂ^[n])` comes from
    `NormedSpace.complexToReal`. `Inner ℝ (ℂ^[n])` is deliberately not an instance, because Mathlib
    makes `InnerProductSpace.complexToReal` a `def` (as an instance it would be a diamond with
