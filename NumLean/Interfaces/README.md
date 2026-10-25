@@ -285,6 +285,155 @@ Which map to use for what:
 The postulate guards of the bridges, the `matrixEquiv` product lemmas, `norm_toEuclidean` and the
 inverse of `toRnIsometryEquiv` are in `Tests/TensorEquivAxioms.lean`.
 
+## Small static tensors (`STensor`)
+
+`STensor R s` is the tensor of scalars `R` and a static shape `s` (`h(3)`, `h(3, 3)`, …) that is
+small enough to live in registers: a vector of 3 `Float`s is a heap object with three unboxed
+fields, `x[i]` at a literal `i` is one field read, `⊞` is one constructor. It is for the `x`, `g`,
+`J` of numerical kernels; the big arrays stay `Tensor` (`R^[n]`). The plan, the measured compiler
+facts and the results are in `ai/notes/stensor_v2_plan.md`; the code is
+`NumLean/Data/STensor/` (one module per topic, all imported by `NumLean.Data.STensor`), the tests
+are `Tests/STensor*.lean`.
+
+### Design
+
+* **`STensor` is a plain `def`**, not `abbrev` or `@[reducible]`
+  (`NumLean/Data/STensor/Basic.lean`):
+  `def STensor (R) {Rs} [STensorOps R Rs] (s : Shape r) := Rs s`. Instance search must stop at
+  `STensor R s`. The first attempt (PR #11) had an `abbrev`; the key of every instance then
+  unfolded to the family `Rs s`, a stuck application at a symbolic shape, and the instances
+  declared on `STensor R s` were not found.
+* **`STensorOps R Rs` is the minimal class** (`Basic.lean`): `get`, `ofFn`, `const` and the storage
+  laws `get_ofFn`, `ofFn_get`, `get_const` (default proofs `by intros; rfl`, as for the other `XOps`
+  classes: they hold for floats). Nothing else is a field. `const` is a field because the
+  generated `ofFn` applies the component function under an `inline` marker, which the compiler
+  rejects once the function is a constant: `ofFn fun _ => c` does not compile at a covered shape,
+  `const c` does. The wrappers `STensor.get`, `STensor.ofFn`, `STensor.const` are the API (their
+  signatures mention `STensor R s`, which determines `R` although `Rs` is an `outParam`).
+* **Instances**, all declared on `STensor R s` and derived from `STensorOps`, so they are found at a
+  variable shape: `Zero` (`const 0`), `Add`, `Sub`, `Neg`, `SMul R` (`Ops.lean`); `GetElem` by
+  `FinHTuple s`, and at ranks 1 and 2 by `Fin n`, `Nat` (with `i < n`), `Fin m × Fin n`,
+  `Nat × Nat` (`GetElem.lean`; `getElem_eq_get`); `HasFlatRepr (STensor R s) Ks s.numel` for every
+  `ArrayType Ks R` and `HasDefaultFlatRepr` (`HasFlatRepr.lean`), so `Tensor (STensor R s) I` is a
+  packed buffer of `nI * s.numel` scalars; `Inner R (STensor R h(n))` and
+  `RNorm (STensor R h(n)) R` (`LinAlg.lean`).
+* **Generic code** needs only `{Rs} [STensorOps R Rs]` and the scalar classes it uses
+  (`[Add R] [Mul R] [Zero R]`, `ROps R` for the norm). No operation is a field of the class.
+* **Operations, written once** from `get`/`ofFn`, `@[inline]`, for every dimension:
+  `set` (`Ops.lean`); `dot`, `norm`, `outer`, `matVecMul`, `matMul`, `transpose`, `trace`, `ddot`
+  (`LinAlg.lean`); `det` and `inv` of `STensor R h(n, n)` (`Det.lean`). The reductions go through
+  `unrolledSum`/`unrolledAltSum` (`Sum.lean`), left-associated, unrolled up to the longest covered
+  vector and a `Fin.foldl` loop above; they need `Add`/`Zero` (`Sub`) only, so they apply at
+  `Float`. `det` is the first-row cofactor expansion; since the compiler does not unroll a
+  recursion at a `Nat` literal, `det` is dispatched on the literal `n` through `detUnrolled`
+  (`n ≤ 4` straight-line, `detFn n` above), and `inv` is the adjugate times `1 / det A`.
+* **The `⊞` builder** at an expected type `STensor R s` builds an `STensor` (`ofFn1` at rank 1,
+  `ofFn2` at `h(m, n)`, `ofFn` otherwise), applying the body under `inline`; `⊞ _ => c` is
+  `const c` (`Notation.lean`). Without an expected type it still builds a `Tensor`.
+* **Interop** (`Convert.lean`): `STensor.toTensor`/`ofTensor` rebuild the value (inverse to each
+  other); `STensor.ofTensors`/`toTensors` turn `(Float^[3])^[n]` into `Tensor (STensor Float h(3))
+  (Fin n)` and back **without copying**: the two share `.data` (`data_ofTensors`, `rfl`), and
+  `getElem_ofTensors` says the elements agree, for every scalar. `Tests/STensorConvert.lean` checks
+  the sharing with `ptrAddrUnsafe`, and the FMM benchmark asserts it.
+
+### Instances (the families)
+
+* **`NumLean.STensor.Float64` and `NumLean.STensor.Float32`** (`Float64.lean`, `Float32.lean`) are
+  the generated families of the scalar `Float`/`Float32` with `Buffer` as the fallback storage.
+  The covered shapes (`STensor.Generate.coveredShapes`) are rank 1 with `1 ≤ n ≤ 16` and rank 2
+  with `1 ≤ m, n ≤ 4`: 32 structures `T…` (`T3` for `h(3)` with fields `x0 x1 x2`, `T2x3` for
+  `h(2, 3)` with fields `a00 … a12`) with one unboxed scalar field per component. The family
+  `Rep` maps a shape to its structure, and every other shape to the packed fallback
+  `STensor.Packed (Buffer Float) s.numel` (`Packed.lean`: a buffer with the size in the type, no
+  special kernels). `instSTensorOps` dispatches `get`, `ofFn`, `const` on the shape, with the
+  dispatched laws.
+* **`ℝ`** (`Real.lean`): `STensorOps ℝ (fun s => FinHTuple s → ℝ)`, the specification model; every
+  law is `rfl`. It is not computable, and not a storage.
+* **There is no generic instance for every scalar**: `Rs` is an `outParam` of `R`, so the family is
+  a function of the scalar and each scalar has its own (a test that needs `ℚ` declares a
+  module-local `STensorOps ℚ`).
+* **The compiled code at a covered shape** (`Tests/STensorExit.lean`, `Tests/STensorFamily.lean`,
+  `Tests/STensorLinAlgExit.lean`; tables in the plan note, `## Phase 1 results` and
+  `## Phase 2 results`): `x[k]` at a literal `k` is exactly one `sproj`; `ofFn`, `⊞`, `0`, `const`
+  are one `ctor_` with no `_lam_`; `matVecMul` at `h(3, 3)` is 9 `mul` and 6 `add` with one
+  constructor, `matMul` 27 and 18, `det` at `h(3, 3)` 9 `mul` and 5 `add`/`sub` with no
+  constructor, `inv` at `h(3, 3)` one constructor and one `div`; no closure, `Nat` arithmetic or
+  loop. `@[unbox]` has no effect (the compiler does not unbox multi-field structures), which is why
+  the representation is a generated structure with scalar fields.
+
+### The laws split
+
+The `XOps`/`LawfulXOps` convention of this README has no class split here:
+
+* **The componentwise laws hold for every scalar, floats included**, and are theorems from
+  `get_ofFn`: `get_zero`, `get_add`, `get_sub`, `get_neg`, `get_smul`, `get_set` (`Ops.lean`),
+  `get_outer`, `get_transpose`, `get_matVecMul`, `get_matMul` (`LinAlg.lean`), and the image laws
+  `toVec_add`, `toMatrix_smul`, `toMatrix_transpose`, … (`Matrix.lean`). The `simp` normal form is
+  `get`: `getElem_eq_get` rewrites `x[i]` to `x.get i`.
+* **The contraction laws are theorems under `CommRing`/`Field`**, so they do not apply at `Float`:
+  `unrolledSum_eq_sum`, `dot_eq_sum`, `dot_eq_dotProduct`, `toMatrix_matMul`, `trace_eq_trace`
+  (`Sum.lean`, `Matrix.lean`), `det_eq_det` (`A.det = A.toMatrix.det`), `toMatrix_inv`,
+  `toMatrix_matMul_inv` (`Det.lean`). `toVec` and `toMatrix` are the Mathlib images
+  (`Fin n → R`, `Matrix (Fin m) (Fin n) R`).
+* **The ℝ specifications** are in `RealSpec.lean`: `dot_real`, `toVec_matVecMul_real`,
+  `toMatrix_matMul_real`, `trace_real`, `det_real`, `toMatrix_inv_real`, `inner_real`, `norm_real`
+  (`x.norm = ‖x.toEuclidean‖`), `rnorm_real`. They state the operation by the Mathlib one
+  (`⬝ᵥ`, `*ᵥ`, `Matrix.det`, `A⁻¹`, `EuclideanSpace`). A statement about floats is a rounding bound
+  against these (see [Finite-precision guarantees](#finite-precision-guarantees)), not a law of
+  the class.
+
+### The generator
+
+`NumLean/Data/STensor/Generate.lean` writes the representations so that nothing is written by hand
+per shape or scalar.
+
+* **`generate_stensor_family NumLean.STensor.Float64 (scalar := Float) (storage := Buffer)`** emits,
+  in the namespace given: per covered shape the structure with its `get`, `ofFn`, `const` and the
+  laws `T….get_ofFn`, `T….get_const`; `Rep`; the dispatched `get`, `ofFn`, `const`; the dispatched
+  laws `get_ofFn`, `ofFn_get`, `get_const`; and the instance `instSTensorOps`. Nothing else: the
+  operations, the instances on `STensor` and the `HasFlatRepr` are generic and exist once.
+* **`generate_stensor_flat_writer`**, run once (in `HasFlatRepr.lean`), generates the straight-line
+  flat writer `STensor.writeFlatImpl`, generic in the scalar and the family: one `ArrayType.uset`
+  per component at a covered shape. **`generate_unrolled_sums`**, run once (in `Sum.lean`),
+  generates `unrolledSum` and `unrolledAltSum`. `Generate.coveredShapes` is the only place where
+  the covered set is decided; `Generate.maxVectorLength` is the longest covered vector (the
+  unrolling limit of the sums).
+* **A new scalar** is one module: import `NumLean.Data.STensor.Generate`, an `ArrayType Ks R`
+  storage and the scalar's `ByteRepr`, and call `generate_stensor_family` for it (see
+  `Float32.lean`: three lines). Everything generic (operations, instances, laws) applies to it at
+  once; add the scalar to the IR tests if its compiled code is to be checked.
+* **Elaboration cost** per family: 20–30 s (about 20 s wall without the profiler; 27–29 s CPU with
+  it, `Float64.lean` header), two thirds of it the three dispatched laws, each match costing about
+  0.3 s per alternative. Do not raise the heartbeat limit for a generic definition: restructure it
+  (as `ddot` goes through a row vector).
+
+### Using it in hot code
+
+* Mark generic kernels `@[inline]`, so that they are compiled at the literal shapes of the caller:
+  without it the specialization keeps `m` and `n` as parameters and the dimension-generic sum is
+  compiled (`axpyMv` in `Tests/STensorLinAlgExit.lean`).
+* Write loops with an `STensor` accumulator: a tail-recursive function or `Fin.foldl`, the
+  accumulator starting at `0` and updated as `acc + c • v`. When the accumulator is unshared the
+  compiler updates it in place; the only allocation is on the shared path (the persistent `0` of the
+  first iteration, so one per outer iteration). The benchmark version 4 kernels in
+  `Benchmarks/STensor/` (`FemQuad.lean`, `P2P.lean`) are written this way, with no offsets and no
+  closed forms (`J.det`, `J.inv`, `Xe.transpose.matMul Dq`). Against the same arithmetic written by
+  hand on structures and packed buffers (version 3), they ran at 0.60–0.66× (FEM quadrature
+  points) and 0.90–0.92× (FMM P2P pairs) of version 3's time in the same runs, and 20× and 6× faster
+  than `Float^[3]`/`Float^[3,3]` tensors; the table, the C counts and the criterion are in the plan
+  note, `## Phase 3 results`. A value that is passed to a non-inlined recursive function is boxed
+  once per call: pass its components (P2P version 4 passes the target as three `Float`s and
+  rebuilds it with `⊞`, which the compiler fuses with the subtraction).
+* Use `const c` (or `⊞ _ => c`, or `0`) for fills, never `ofFn fun _ => c`; a constant summand in
+  `unrolledSum` at `n ≥ 2` is unsupported for the same reason (`n • c` instead).
+* Annotate the binders of sums, `unrolledSum fun (j : Fin n) => A[i, j] * v[j]`: otherwise `n` is
+  undetermined and `x[i]` does not elaborate.
+* Write `STensor.dot` (or `x.dot y`) where `NumLean.Tensor` is open: the unqualified `dot` is
+  ambiguous with `Tensor.dot` when the arguments are not typed.
+* IR tests (`Tests/STensorIR.lean`, `assertIRHas`/`assertIRLacks`) use `@[noinline]` wrappers whose
+  tensor arguments are borrowed (`@&`): with an owned tensor the compiler reuses it when it is
+  unshared and adds an `isShared` `case`, so the counts would not be those of the operation.
+
 ## Finite-precision guarantees
 
 The native `Float`, `Float32`, `Complex64`, `Complex32` and their tensors carry a-priori
