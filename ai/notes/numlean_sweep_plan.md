@@ -354,6 +354,17 @@ Workflow-step-build: changed
   `ProdInnerNorm` section uses `LawfulRNormInner.rnorm_eq_norm₂` (the `tensor_toReal_rnorm_sq_*`
   helpers are deleted); `Tests/AdjointSpace` does the same. Every rfl and `#assert_no_instance` check
   is kept, none needed to be weakened.
+- I6 (scalar instance paths): `Tests/VectorSpaceDiamonds.lean` has a new section "Scalar instance
+  paths at ℝ and ℂ", all by `with_reducible_and_instances rfl`: `RNorm ℂ ℝ` and `RNorm ℝ ℝ` against
+  `RCOps.toRNorm`, `instRCOpsOfRCLike.toRNorm` and the normed-group bridge; `FieldOps ℝ` against
+  `ROps.toFieldOps`, `instRCOpsOfRCLike.toFieldOps` and `instFieldOpsOfField`; `LE ℝ`/`LT ℝ` against
+  `ROps.instLE`/`instLT` and `Real.instLE`/`instLT`; `Pow ℝ ℕ`, `Pow ℝ ℤ`, `SMul ℕ ℝ`, `SMul ℤ ℝ`
+  (the instance search result and the `NatPow`/`GroupOps`/`AddMonoidOps`/`AddGroupOps`-derived
+  instance) against Mathlib's `NPow.toPow`, `ZPow.toPow`, `NSMul.toSMul`, `ZSMul.toSMul` (the former
+  `Monoid.Pow` etc. are renamed in this Mathlib). Every check passed at once: there is no diamond, so
+  no priority was changed. `Tests/ScalarCompareCompiler.lean` still passes and the `NoNormBridge`
+  `#assert_no_instance` checks are green. (`#synth SMul ℕ ℝ` finds the ops-derived instance first,
+  `Pow ℝ ℕ` finds Mathlib's; both agree with Mathlib's at instance transparency.)
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

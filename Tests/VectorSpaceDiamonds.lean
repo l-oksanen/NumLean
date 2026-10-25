@@ -412,6 +412,69 @@ example {α : Type u} [Monoid α] {p : Profile} :
 
 end HTupleRegression
 
+/-! ## Scalar instance paths at `ℝ` and `ℂ`
+
+Every path to one operation on a Mathlib scalar agrees at instance transparency: the ops-derived
+instances (`ROps`, `RCOps`, `AddMonoidOps`, …) and Mathlib's own. -/
+
+section ScalarPaths
+
+open Interfaces.Algebra
+
+-- `RNorm ℂ ℝ`
+example : (inferInstance : RNorm ℂ ℝ) = (inferInstance : RCOps ℝ ℂ).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℂ ℝ) = (instRCOpsOfRCLike (K := ℂ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℂ ℝ) =
+    (instNormedAddMonoidOpsOfNormedAddCommGroup (E := ℂ)).toRNorm := by
+  with_reducible_and_instances rfl
+
+-- `RNorm ℝ ℝ` and `FieldOps ℝ` (in place of the deleted `NormedFieldOps ℝ ℝ`)
+example : (inferInstance : RNorm ℝ ℝ) = (inferInstance : ROps ℝ).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℝ ℝ) = (instRCOpsOfRCLike (K := ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℝ ℝ) =
+    (instNormedAddMonoidOpsOfNormedAddCommGroup (E := ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : FieldOps ℝ) = (inferInstance : ROps ℝ).toFieldOps := by
+  with_reducible_and_instances rfl
+example : (inferInstance : FieldOps ℝ) = (instRCOpsOfRCLike (K := ℝ)).toFieldOps := by
+  with_reducible_and_instances rfl
+example : (inferInstance : FieldOps ℝ) = instFieldOpsOfField := by
+  with_reducible_and_instances rfl
+
+-- `LE ℝ`, `LT ℝ`: `ROps.instLE` is declared later at default priority, so it is tried first
+example : (inferInstance : LE ℝ) = ROps.instLE (R := ℝ) := by
+  with_reducible_and_instances rfl
+example : (inferInstance : LE ℝ) = Real.instLE := by
+  with_reducible_and_instances rfl
+example : (inferInstance : LT ℝ) = ROps.instLT (R := ℝ) := by
+  with_reducible_and_instances rfl
+example : (inferInstance : LT ℝ) = Real.instLT := by
+  with_reducible_and_instances rfl
+
+-- `NatPow ℝ`, `Pow ℝ ℤ`, `SMul ℕ ℝ`, `SMul ℤ ℝ`
+example : (@instPowNat ℝ instNatPowOfMonoidOps : Pow ℝ ℕ) = NPow.toPow := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Pow ℝ ℕ) = NPow.toPow := by
+  with_reducible_and_instances rfl
+example : (instPowIntOfGroupOps : Pow ℝ ℤ) = ZPow.toPow := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Pow ℝ ℤ) = ZPow.toPow := by
+  with_reducible_and_instances rfl
+example : (instSMulNatOfAddMonoidOps : SMul ℕ ℝ) = NSMul.toSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : SMul ℕ ℝ) = NSMul.toSMul := by
+  with_reducible_and_instances rfl
+example : (instSMulIntOfAddGroupOps : SMul ℤ ℝ) = ZSMul.toSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : SMul ℤ ℝ) = ZSMul.toSMul := by
+  with_reducible_and_instances rfl
+
+end ScalarPaths
+
 /-! ## `UInt8` takes `OfNat` and `NatCast` from core -/
 
 section UInt8Core
