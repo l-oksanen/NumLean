@@ -1339,6 +1339,21 @@ declaration names derived from the native accessors (`readFloat`, `writeFloat`, 
 `` `Float `` in `scalarCandidates` (`HasFlatRepr/Deriving.lean`, matched against the type head); the
 docstring of `Float64/Floor.lean` and the `abbrev` itself.
 
+### s4: `*_exact` → `toReal_*` (S26)
+
+Old → new, for the fields and theorems of `LawfulRoundingROps`, the theorems of `IEEEBinary`
+(`IEEE/Binary.lean`) and the field of `Rounding.IsRoundingModel`: `zero_add_exact` → `toReal_zero_add`
+(also the `LawfulRoundingROps` theorem); `neg_exact` → `toReal_neg`; `abs_exact` → `toReal_abs`;
+`max_exact` → `toReal_max`; `min_exact` → `toReal_min`; `floor_exact` → `toReal_floor`;
+`ceil_exact` → `toReal_ceil`; `round_exact` → `toReal_round`; `sub_floor_exact` →
+`toReal_sub_floor`; `floorInt_exact` → `floorInt_eq` (field); `cellIndex_exact` → `cellIndex_eq`.
+Exception: the `IEEEBinary` theorem `floorInt_exact` becomes `IEEEBinary.floorInt_eq_floor_toReal`,
+because `IEEEBinary.floorInt_eq` is already a class field (`ROps.floorInt x = (unpack x).floorInt`).
+
+Kept (unrelated model/toolkit names): `UnpackedFloat.round_exact` (`IEEE/Ops.lean`, used in
+`IEEE/OfScientific.lean`), `ofNat_exact`, `ExtendedMantissa.approximates_exact`, `conclude_exact`,
+`accurateDWPlusDW_bound_exact`, `isNaN_eq_false_of_isFinite` (Phase 7).
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

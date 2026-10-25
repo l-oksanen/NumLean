@@ -266,7 +266,7 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
       exact ⟨Rounding.isBinaryFloat_zero, by positivity⟩
     · exact hn.isBinaryFloat_mul_sub hp hga hgb h1
   have hnegf : ROps.IsFinite (-(a * b)) := isFinite_neg.2 hpf
-  have hnegv : toReal (-(a * b)) = -toReal (a * b) := neg_exact hpf
+  have hnegv : toReal (-(a * b)) = -toReal (a * b) := toReal_neg hpf
   have habs : |toReal a * toReal b - toReal (a * b)| ≤ |toReal a * toReal b| := by
     have := hn.2 0 Rounding.isBinaryFloat_zero
     rw [abs_sub_comm] at this

@@ -359,7 +359,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
   - Tiers 1 and 2 are the class `LawfulRoundingROps` (`NumLean/Interfaces/Rounding/ROps.lean`).
     Its field `isRoundingModel : Rounding.IsRoundingModel toReal ROps.IsFinite ...`
     (`NumLean/Mathlib/Rounding/Model.lean`) holds the standard-model laws, `toReal 0 = 0` and the
-    exactness of `0 + a`; the old names (`add_error_le`, `isFinite_add`, `zero_add_exact`, ...) are
+    exactness of `0 + a`; the old names (`add_error_le`, `isFinite_add`, `toReal_zero_add`, ...) are
     theorems derived from it.
     Complex scalars use `LawfulRoundingRCOps` (`NumLean/Interfaces/Rounding/RCOps.lean`); tensors use
     `LawfulRoundingTensorRingOps` and `LawfulRoundingComplexTensorRingOps`

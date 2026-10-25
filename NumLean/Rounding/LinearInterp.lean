@@ -16,7 +16,7 @@ with `k'` the next node. The real counterpart and its Lipschitz bound are the to
 `NumLean/Mathlib/Analysis/LinearInterp.lean`.
 
 For `s ∈ [0, n]` the cell index is `⌊s⌋` (`cellIndex_eq_clamp_floor`) and the fractional part is
-exact (`sub_floor_exact`), so only the three arithmetic operations round. With `|f j| ≤ M` and
+exact (`toReal_sub_floor`), so only the three arithmetic operations round. With `|f j| ≤ M` and
 consecutive differences at most `L` (`0 ≤ L`):
 
 * `linearInterp_error_le`: `|fl(interp) - interp(s)| ≤ γ₃ (M + L) + (1 + u) η`;
@@ -53,7 +53,7 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToRe
 theorem cellIndex_eq_clamp_floor {s : R} {n : ℕ} (hs : ROps.IsFinite s) :
     ROps.cellIndex s n = Fin.clamp ⌊toReal s⌋₊ n := by
   apply Fin.ext
-  have h := LawfulRoundingROps.cellIndex_exact (n := n) hs
+  have h := LawfulRoundingROps.cellIndex_eq (n := n) hs
   rw [Fin.coe_clamp, ← Int.floor_toNat]
   omega
 
@@ -83,7 +83,7 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
   obtain ⟨haf, -⟩ := LawfulRoundingROps.isFinite_sub hdf
   -- the exact fractional part
   have hτ : toReal t = toReal s - ((k : ℕ) : ℝ) := by
-    rw [ht, LawfulRoundingROps.sub_floor_exact hs h0, hkr, Real.val_clamp_floor hsn,
+    rw [ht, LawfulRoundingROps.toReal_sub_floor hs h0, hkr, Real.val_clamp_floor hsn,
       natCast_floor_eq_intCast_floor h0]
   have hτ0 : 0 ≤ toReal t := by
     rw [hτ, hkr]; linarith [Real.val_clamp_floor_le h0 hsn]

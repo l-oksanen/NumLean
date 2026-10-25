@@ -624,7 +624,7 @@ theorem isNaN_eq_false_of_isFinite {a : F} (h : ROps.IsFinite a) : ROps.isNaN a 
   generalize unpack a = x at h
   cases x <;> simp_all [UnpackedFloat.IsFinite, UnpackedFloat.isFinite, UnpackedFloat.isNaN]
 
-theorem zero_add_exact {a : F} (h : ROps.IsFinite (0 + a)) : toReal (0 + a) = toReal a := by
+theorem toReal_zero_add {a : F} (h : ROps.IsFinite (0 + a)) : toReal (0 + a) = toReal a := by
   rw [isFinite_iff, unpack_add, unpack_zero] at h
   rw [toReal_def, toReal_def, unpack_add, unpack_zero]
   cases hx : unpack a with
@@ -656,7 +656,7 @@ theorem isFinite_neg {a : F} : ROps.IsFinite (-a) ↔ ROps.IsFinite a := by
     rw [IEEEBinary.unpack_pack_resign hx (-s)]
     rfl
 
-theorem neg_exact {a : F} (h : ROps.IsFinite a) : toReal (-a) = -toReal a := by
+theorem toReal_neg {a : F} (h : ROps.IsFinite a) : toReal (-a) = -toReal a := by
   rw [toReal_def, toReal_def, unpack_neg]
   rw [isFinite_iff] at h
   cases hx : unpack a with
@@ -683,7 +683,7 @@ theorem isFinite_abs {a : F} : ROps.IsFinite (ROps.abs a) ↔ ROps.IsFinite a :=
     rw [IEEEBinary.unpack_pack_resign hx .positive]
     rfl
 
-theorem abs_exact {a : F} (h : ROps.IsFinite a) : toReal (ROps.abs a) = |toReal a| := by
+theorem toReal_abs {a : F} (h : ROps.IsFinite a) : toReal (ROps.abs a) = |toReal a| := by
   rw [toReal_def, toReal_def, unpack_abs]
   rw [isFinite_iff] at h
   cases hx : unpack a with
@@ -725,7 +725,7 @@ theorem isFinite_max {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
   rw [max_eq_of_isFinite hb]
   split <;> assumption
 
-theorem max_exact {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+theorem toReal_max {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     toReal (ROps.max a b) = max (toReal a) (toReal b) := by
   rw [max_eq_of_isFinite hb]
   split
@@ -738,7 +738,7 @@ theorem isFinite_min {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
   rw [min_eq_of_isFinite hb]
   split <;> assumption
 
-theorem min_exact {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+theorem toReal_min {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     toReal (ROps.min a b) = min (toReal a) (toReal b) := by
   rw [min_eq_of_isFinite hb]
   split
@@ -772,7 +772,7 @@ theorem isFinite_floor {x : F} : ROps.IsFinite (ROps.floor x) ↔ ROps.IsFinite 
   rw [isFinite_iff, isFinite_iff, unpack_floor_eq,
     isFinite_floorToIntegral _ (unpack_isCanonical x)]
 
-theorem floor_exact {x : F} (_hx : ROps.IsFinite x) :
+theorem toReal_floor {x : F} (_hx : ROps.IsFinite x) :
     toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ) := by
   simp only [toReal_def]
   rw [unpack_floor_eq, toReal_floorToIntegral _ (unpack_isCanonical x)]
@@ -781,7 +781,7 @@ theorem isFinite_ceil {x : F} : ROps.IsFinite (ROps.ceil x) ↔ ROps.IsFinite x 
   rw [isFinite_iff, isFinite_iff, unpack_ceil_eq,
     isFinite_ceilToIntegral _ (unpack_isCanonical x)]
 
-theorem ceil_exact {x : F} (_hx : ROps.IsFinite x) :
+theorem toReal_ceil {x : F} (_hx : ROps.IsFinite x) :
     toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ) := by
   simp only [toReal_def]
   rw [unpack_ceil_eq, toReal_ceilToIntegral _ (unpack_isCanonical x)]
@@ -790,14 +790,14 @@ theorem isFinite_round {x : F} : ROps.IsFinite (ROps.round x) ↔ ROps.IsFinite 
   rw [isFinite_iff, isFinite_iff, unpack_round_eq,
     isFinite_roundToIntegral _ (unpack_isCanonical x)]
 
-theorem round_exact {x : F} (_hx : ROps.IsFinite x) :
+theorem toReal_round {x : F} (_hx : ROps.IsFinite x) :
     toReal (ROps.round x) = (realRound (toReal x) : ℝ) := by
   simp only [toReal_def]
   rw [unpack_round_eq, toReal_roundToIntegral _ (unpack_isCanonical x)]
   unfold realRound
   split_ifs <;> simp
 
-theorem sub_floor_exact {x : F} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
+theorem toReal_sub_floor {x : F} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
     toReal (x - ROps.floor x) = toReal x - (⌊toReal x⌋ : ℝ) := by
   have hxf : (unpack x).IsFinite := (isFinite_iff x).mp hx
   have h0' : 0 ≤ (unpack x).toReal := h0
@@ -807,13 +807,13 @@ theorem sub_floor_exact {x : F} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
       (fitsExponentRange_zero (F := F)),
     toReal_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0']
 
-theorem floorInt_exact {x : F} (_hx : ROps.IsFinite x) : ROps.floorInt x = ⌊toReal x⌋ := by
+theorem floorInt_eq_floor_toReal {x : F} (_hx : ROps.IsFinite x) : ROps.floorInt x = ⌊toReal x⌋ := by
   rw [floorInt_eq]
   exact floorInt_eq_floor _
 
-theorem cellIndex_exact {x : F} {n : ℕ} (hx : ROps.IsFinite x) :
+theorem cellIndex_eq {x : F} {n : ℕ} (hx : ROps.IsFinite x) :
     (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ)) := by
-  have hfl : ROps.floorInt x = ⌊toReal x⌋ := floorInt_exact hx
+  have hfl : ROps.floorInt x = ⌊toReal x⌋ := floorInt_eq_floor_toReal hx
   rw [cellIndex_def]
   by_cases h1 : 1 ≤ x
   · have h1' : 1 ≤ toReal x := by
@@ -950,29 +950,29 @@ theorem LawfulRoundingROps.ofIEEEBinary {F : Type} [ROps F] [IEEEBinary F]
       mul_error_le := IEEEBinary.mul_error_le
       div_error_le := IEEEBinary.div_error_le
       toReal_zero := IEEEBinary.toReal_zero
-      zero_add_exact := IEEEBinary.zero_add_exact }
+      toReal_zero_add := IEEEBinary.toReal_zero_add }
   isFinite_sqrt := IEEEBinary.isFinite_sqrt
   sqrt_error_le := IEEEBinary.sqrt_error_le
   toReal_one := IEEEBinary.toReal_one
   isFinite_neg := IEEEBinary.isFinite_neg
-  neg_exact := IEEEBinary.neg_exact
+  toReal_neg := IEEEBinary.toReal_neg
   isFinite_abs := IEEEBinary.isFinite_abs
-  abs_exact := IEEEBinary.abs_exact
+  toReal_abs := IEEEBinary.toReal_abs
   le_iff_toReal_le := IEEEBinary.le_iff_toReal_le
   lt_iff_toReal_lt := IEEEBinary.lt_iff_toReal_lt
   isFinite_max := IEEEBinary.isFinite_max
-  max_exact := IEEEBinary.max_exact
+  toReal_max := IEEEBinary.toReal_max
   isFinite_min := IEEEBinary.isFinite_min
-  min_exact := IEEEBinary.min_exact
+  toReal_min := IEEEBinary.toReal_min
   isFinite_floor := IEEEBinary.isFinite_floor
-  floor_exact := IEEEBinary.floor_exact
+  toReal_floor := IEEEBinary.toReal_floor
   isFinite_ceil := IEEEBinary.isFinite_ceil
-  ceil_exact := IEEEBinary.ceil_exact
+  toReal_ceil := IEEEBinary.toReal_ceil
   isFinite_round := IEEEBinary.isFinite_round
-  round_exact := IEEEBinary.round_exact
-  sub_floor_exact := IEEEBinary.sub_floor_exact
-  floorInt_exact := IEEEBinary.floorInt_exact
-  cellIndex_exact := IEEEBinary.cellIndex_exact
+  toReal_round := IEEEBinary.toReal_round
+  toReal_sub_floor := IEEEBinary.toReal_sub_floor
+  floorInt_eq := IEEEBinary.floorInt_eq_floor_toReal
+  cellIndex_eq := IEEEBinary.cellIndex_eq
   cellIndex_of_isNaN := IEEEBinary.cellIndex_of_isNaN
   ofScientific_error_le := ofScientific_error_le
   isFinite_pi := isFinite_pi

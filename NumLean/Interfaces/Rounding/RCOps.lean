@@ -107,7 +107,7 @@ theorem toComplex_star (z : K) (h : ROps.IsFinite (RCOps.im z)) :
     RCOps.toComplex (star z) = (starRingEnd ℂ) (RCOps.toComplex z) := by
   apply Complex.ext
   · simp [RCOps.re_star]
-  · simp [ComplexPairOps.im_star, LawfulRoundingROps.neg_exact h]
+  · simp [ComplexPairOps.im_star, LawfulRoundingROps.toReal_neg h]
 
 end LawfulRoundingRCOps
 

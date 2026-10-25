@@ -8,7 +8,7 @@ public import NumLean.Mathlib.Rounding.Approx
 
 The accumulation loop `let mut acc := 0; for a in l do acc := acc + h a` of the reference kernel
 bodies is `l.foldl (fun acc a => acc + h a) 0`. Its first addition `0 + h a₀` is exact (the
-field `zero_add_exact` of the rounding model, `0 + a`), so the loop is a summation tree of depth
+field `toReal_zero_add` of the rounding model, `0 + a`), so the loop is a summation tree of depth
 `l.length - 1` and the bounds of `Approx` and `SumOrders` apply. This is a port of the prototype
 `LeanRounding/BLAS.lean` (`loopSum_err`, `sum_err`, `dot_err`) and `Complex.lean` (`loop_two_err`)
 from `Fin n` to an arbitrary list `l`.
@@ -99,7 +99,7 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
       refine SumTree.All_sequential (t := .leaf none) ?_ ?_
       · intro hf
         show |toReal (0 + h a₀) - g a₀| ≤ ε a₀
-        rw [hR.zero_add_exact hf]
+        rw [hR.toReal_zero_add hf]
         exact hleaf a₀ (List.mem_cons_self ..) (hR.isFinite_add hf).2
       · intro o ho
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ho

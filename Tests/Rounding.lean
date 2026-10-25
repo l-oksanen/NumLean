@@ -57,7 +57,7 @@ example : IEEEBinary.format Float = .binary64 := rfl
 
 /-- A generic lemma of the layer, used at `Float`. -/
 example {a b : Float} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
-    toReal (ROps.max a b) = max (toReal a) (toReal b) := IEEEBinary.max_exact ha hb
+    toReal (ROps.max a b) = max (toReal a) (toReal b) := IEEEBinary.toReal_max ha hb
 
 /-! ### The `IEEEBinary` layer at `Float32` -/
 
@@ -67,7 +67,7 @@ example : IEEEBinary.format Float32 = .binary32 := rfl
 
 /-- A generic lemma of the layer, used at `Float32`. -/
 example {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
-    toReal (ROps.min a b) = min (toReal a) (toReal b) := IEEEBinary.min_exact ha hb
+    toReal (ROps.min a b) = min (toReal a) (toReal b) := IEEEBinary.toReal_min ha hb
 
 example : unitRoundoff Float = 2 ^ (-53 : ℤ) := Float64.unitRoundoff_eq_two_zpow
 example : unitRoundoff Float32 = 2 ^ (-24 : ℤ) := Float32.unitRoundoff_eq_two_zpow

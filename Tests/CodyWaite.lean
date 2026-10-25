@@ -114,7 +114,7 @@ theorem reduce_spec {x k L : F} (hx : ROps.IsFinite x) (hk : ROps.IsFinite k)
   obtain ⟨hrf, hrv⟩ := hr
   refine ⟨hrf, isFinite_neg.2 hef, ?_⟩
   show toReal (x - (twoProd k L).1) + toReal (-(twoProd k L).2) = _
-  rw [hrv, neg_exact hef]
+  rw [hrv, toReal_neg hef]
   linarith
 
 end Generic

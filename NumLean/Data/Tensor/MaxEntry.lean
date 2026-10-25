@@ -47,7 +47,7 @@ theorem foldl_max_spec {n : ℕ} (y : Fin n → R) (hy : ∀ i, ROps.IsFinite (y
       (toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal m₀ ∨
         ∃ i, toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal (y i)) :=
   Rounding.foldl_max_spec (toReal := toReal) (IsFinite := (ROps.IsFinite ·))
-    LawfulRoundingROps.isFinite_max LawfulRoundingROps.max_exact y hy m₀ h₀
+    LawfulRoundingROps.isFinite_max LawfulRoundingROps.toReal_max y hy m₀ h₀
 
 variable {n : ℕ} (x : Tensor R (Fin (n + 1)))
 
