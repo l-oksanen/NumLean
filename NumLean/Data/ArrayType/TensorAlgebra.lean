@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Data.ArrayType.Impl.TensorAlgebra
+public import NumLean.Data.ArrayType.StridedTensorAlgebra
 public import NumLean.Data.Vector.TensorAlgebra.Foldl
 
 /-!
@@ -15,7 +15,7 @@ reductions on `Tensor.toVector`; the scalar constants `0` of the accumulators ar
 per call, outside the loops.
 
 Every operation runs as an `unsafe` `USize`-stride loop over `ArrayType.uget`/`uset`
-(`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`), attached with `@[implemented_by]`; the loops
+(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`), attached with `@[implemented_by]`; the loops
 visit the elements in the order of the `for_all` loops, so they add in the same order.
 
 The instance has `low` priority so that storage-specific instances (the `Complex64` native

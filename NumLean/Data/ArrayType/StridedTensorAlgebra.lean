@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Data.ArrayType.Impl.TensorType
+public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.Tensor.LayoutWalk
 
 /-!

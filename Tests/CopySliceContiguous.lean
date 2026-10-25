@@ -6,7 +6,7 @@ public meta import NumLean
 /-! `TensorType.copySlice` of contiguous and non-contiguous layouts against the reference
 `Vector.copySlice`, at `Buffer Float`, `Buffer Int32` and `Buffer Complex64`.
 
-`ArrayType.copySliceImpl` (`NumLean/Data/ArrayType/Impl/TensorType.lean`) copies two contiguous
+`ArrayType.copySliceImpl` (`NumLean/Data/ArrayType/StridedTensorType.lean`) copies two contiguous
 layouts (`Tensor.layoutContiguous`: every axis of extent `≠ 1` has the product of the later extents
 as its stride, and the shape is not empty) with one `ArrayType.copyRange`, and runs the element loop
 (`Tensor.walk2` with `copyStrided`) for every other layout. Contiguous cases: `contiguous1D` at nonzero offsets, a row-major rank-2 and

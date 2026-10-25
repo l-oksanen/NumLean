@@ -2,8 +2,8 @@ module
 
 public import NumLean.Data.ArrayType
 public import NumLean.Data.ArrayType.ComplexTensorRounding
-public import NumLean.Data.ArrayType.Impl.TensorAlgebra
-public import NumLean.Data.ArrayType.Impl.TensorType
+public import NumLean.Data.ArrayType.StridedTensorAlgebra
+public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorRounding
 public import NumLean.Data.ArrayType.TensorScatter
@@ -61,8 +61,8 @@ public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Data.Scalars.Complex64.ComplexModel
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
-public import NumLean.Data.Scalars.Complex64.Impl.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.NativeKernels
+public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 public import NumLean.Data.Scalars.Complex64.RealAction
 public import NumLean.Data.Scalars.Complex64.Rounding
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra

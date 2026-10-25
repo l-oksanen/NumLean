@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.NativeKernels
-public import NumLean.Data.ArrayType.Impl.TensorType
+public import NumLean.Data.ArrayType.StridedTensorType
 
 /-! # Native `Complex64` tensor kernels on `Buffer Complex64`
 
@@ -21,18 +21,6 @@ namespace Complex64
 
 open Tensor
 
-/-- Append the entries of an index tuple (shape or offset) in row-major axis order. -/
-def pushIndex : {p : Rank} → Array Nat → HTuple Nat p → Array Nat
-  | _, acc, .unit => acc
-  | _, acc, .leaf n => acc.push n
-  | _, acc, .prod x y => pushIndex (pushIndex acc x) y
-
-/-- Append the strides of a layout into one-dimensional storage, in row-major axis order. -/
-def pushStrides : {p : Rank} → Array Nat → HTuple (HTuple Nat .leaf) p → Array Nat
-  | _, acc, .unit => acc
-  | _, acc, .leaf s => acc.push s.toScalar
-  | _, acc, .prod x y => pushStrides (pushStrides acc x) y
-
 /-- Run-time body of `tensorDot`, attached with `@[implemented_by]`: it passes the `ByteArray`s
 of the buffers (`Buffer.unsafeToByteArray`, no copy) to the C kernel `Native.dot` with a
 descriptor of the shapes, offsets and strides. Trusts that the kernel keeps the size and
@@ -44,9 +32,9 @@ unsafe def tensorDotNative {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) : Complex64 :=
   let desc := Array.emptyWithCapacity (3 + 3 * r.size) |>.push r.size
-  let desc := pushIndex desc shape
-  let desc := pushStrides (pushIndex desc xmap.offset) xmap.stride
-  let desc := pushStrides (pushIndex desc ymap.offset) ymap.stride
+  let desc := shape.pushTo desc
+  let desc := xmap.pushTo desc
+  let desc := ymap.pushTo desc
   let z := Native.dot desc (Buffer.unsafeToByteArray xs.data) (Buffer.unsafeToByteArray ys.data)
   ⟨z.re, z.im⟩
 
@@ -65,10 +53,10 @@ unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
     (y : Tensor Complex64 (Fin yn)) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Tensor Complex64 (Fin yn) :=
   let desc := Array.emptyWithCapacity (5 + 3 * (ra.size + rc.size)) |>.push ra.size |>.push rc.size
-  let desc := pushIndex (pushIndex desc rows) cols
-  let desc := pushStrides (pushIndex desc amap.offset) amap.stride
-  let desc := pushStrides (pushIndex desc xmap.offset) xmap.stride
-  let desc := pushStrides (pushIndex desc ymap.offset) ymap.stride
+  let desc := cols.pushTo (rows.pushTo desc)
+  let desc := amap.pushTo desc
+  let desc := xmap.pushTo desc
+  let desc := ymap.pushTo desc
   ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemv alpha.re alpha.im beta.re beta.im desc
     (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray x.data)
     (Buffer.unsafeToByteArray y.data)))
@@ -90,10 +78,10 @@ unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
     (_hcmap : cmap.Injective) : Tensor Complex64 (Fin cn) :=
   let desc := Array.emptyWithCapacity (6 + 3 * (ri.size + rj.size + rk.size))
     |>.push ri.size |>.push rj.size |>.push rk.size
-  let desc := pushIndex (pushIndex (pushIndex desc is) js) ks
-  let desc := pushStrides (pushIndex desc amap.offset) amap.stride
-  let desc := pushStrides (pushIndex desc bmap.offset) bmap.stride
-  let desc := pushStrides (pushIndex desc cmap.offset) cmap.stride
+  let desc := ks.pushTo (js.pushTo (is.pushTo desc))
+  let desc := amap.pushTo desc
+  let desc := bmap.pushTo desc
+  let desc := cmap.pushTo desc
   ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemm alpha.re alpha.im beta.re beta.im desc
     (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray B.data)
     (Buffer.unsafeToByteArray C.data)))

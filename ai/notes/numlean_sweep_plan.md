@@ -1529,6 +1529,26 @@ now imports `RNorm.Lawful`). `Tests/VectorSpaceDiamonds.lean` needed no change (
 generic proof `ArrayType.lawfulRoundingComplexTensorRingOps` with `Ks` and `K` given, one term as for
 `Complex32`.
 
+### s15: descriptor helpers as layout API; no `Impl/` folders (S18)
+
+Part 1: `Complex64.pushIndex`/`pushStrides` are gone. `HTuple.pushTo (x : HTuple Nat p) (acc :
+Array Nat) : Array Nat` (`Data/HTuple/Basic.lean`) appends the leaves of a shape or offset in
+row-major axis order; `HTuple.pushAllTo (x : HTuple (HTuple Nat q) p) acc` does the same for a tuple
+of tuples (the strides of an `HTupleMap`); `Tensor.Layout.pushTo (l : Layout src dst) acc`
+(`Data/Tensor/Layout.lean`) appends the offset and then the strides. `tensorDotNative`,
+`tensorGemvNative` and `tensorGemmNative` use `shape.pushTo desc` and `xmap.pushTo desc`; the
+descriptors are unchanged (same entries in the same order).
+
+Part 2: renamed with `scripts/mv`, imports, umbrellas (`Data/ArrayType.lean`, `Data/Scalars/Complex64.lean`),
+`NumLean.lean`, docstrings and the README paths fixed:
+`Data/ArrayType/Impl/TensorType.lean` → `Data/ArrayType/StridedTensorType.lean`,
+`Data/ArrayType/Impl/TensorAlgebra.lean` → `Data/ArrayType/StridedTensorAlgebra.lean`,
+`Data/Scalars/Complex64/Impl/TensorAlgebra.lean` → `Data/Scalars/Complex64/NativeTensorAlgebra.lean`
+(not folded into `Complex64/TensorAlgebra.lean`). `find NumLean -type d -name Impl` is empty;
+declaration names are unchanged.
+
+Codegen: `.lake/build/ir/Benchmarks/Complex64GemvBenchmark.c` from before and after is byte-identical.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

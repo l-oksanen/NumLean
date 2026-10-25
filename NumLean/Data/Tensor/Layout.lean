@@ -61,6 +61,12 @@ abbrev Layout.contiguous1D {len n : Nat} (off : Nat) (h : off + len ≤ n) :
 @[simp]
 theorem Layout.rowMajor_leaf_eq_id (n : Nat) : Layout.rowMajor h(n) = Layout.id h(n) := rfl
 
+/-- Append the offset and then the strides of a layout to `acc`, in row-major axis order: the
+descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
+def Layout.pushTo {p q : Rank} {src : Shape p} {dst : Shape q} (l : Layout src dst)
+    (acc : Array Nat) : Array Nat :=
+  l.stride.pushAllTo (l.offset.pushTo acc)
+
 /-- A compact layout covers its one-dimensional destination exactly once.
 
 This is the layout-level form of a dense tensor view: the tensor domain has the same number of

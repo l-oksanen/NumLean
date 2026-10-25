@@ -8,7 +8,7 @@ public import NumLean.Meta.ForAll
 
 `walk1` and `walk2` run over the index space of a shape with one and with two layouts (strides into
 flat storage) for the `unsafe` tensor kernels behind `@[implemented_by]`
-(`NumLean/Data/ArrayType/Impl/TensorAlgebra.lean`). They recurse on the profile (`Rank`), not on an
+(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`). They recurse on the profile (`Rank`), not on an
 axis number, and read the extents and strides straight from the `HTuple`s: no `Vector`, no `Array`.
 
 * **Order.** The order of the logical `for_all` loops: leaves left to right, outer axes first, a

@@ -171,6 +171,20 @@ inductive HTuple (α : Type u) : HTuple.Profile → Type u where
 
 namespace HTuple
 
+/-- Append the leaves of `x` to `acc` in row-major axis order: the serialisation of a shape or an
+offset into the flat `Array Nat` descriptor of the native kernels. -/
+def pushTo : {p : Profile} → HTuple Nat p → Array Nat → Array Nat
+  | _, .unit, acc => acc
+  | _, .leaf n, acc => acc.push n
+  | _, .prod x y, acc => y.pushTo (x.pushTo acc)
+
+/-- Append the leaves of every entry of `x` to `acc` in row-major axis order: `pushTo` for a tuple
+of tuples, such as the strides of an `HTupleMap` (one entry per source axis). -/
+def pushAllTo : {p q : Profile} → HTuple (HTuple Nat q) p → Array Nat → Array Nat
+  | _, _, .unit, acc => acc
+  | _, _, .leaf s, acc => s.pushTo acc
+  | _, _, .prod x y, acc => y.pushAllTo (x.pushAllTo acc)
+
 /-- Decidable equality for a fixed hierarchical profile.  It is deliberately not a global
 instance, so clients retain control over the equality decision used in finite-set expressions. -/
 def decEq {α : Type u} [DecidableEq α] : {p : Profile} → (x y : HTuple α p) → Decidable (x = y)
