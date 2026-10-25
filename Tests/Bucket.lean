@@ -18,40 +18,36 @@ def inverse : Buffer UInt64 := Buffer.ofArray #[1, 0, 2, 4, 3]
 def offsets : Buffer UInt64 := Buffer.ofArray #[0, 1, 4, 5]
 
 /-- Three buckets with repeated key one, whose source order is `0, 2, 4`. -/
-theorem validCertificate : Bucketed.Certificate 3 5 keys permutation inverse offsets := by
-  refine ⟨by simp [keys], by simp [permutation], by simp [inverse], ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    by simp [offsets], ?_, ?_, ?_, ?_, ?_⟩
-  · intro i
-    fin_cases i <;> simp [keys]
-  · intro i
-    fin_cases i <;> simp [permutation]
-  · intro i
-    fin_cases i <;> simp [inverse]
-  · intro i
-    fin_cases i <;> simp [permutation, inverse]
-  · intro i
-    fin_cases i <;> simp [permutation, inverse]
-  · intro i j hij
-    fin_cases i <;> fin_cases j <;> simp [keys, permutation] at hij ⊢
-  · intro i j hij hkey
-    fin_cases i <;> fin_cases j <;>
-      simp [keys, permutation] at hij hkey ⊢
-  · simp [offsets]
-  · simp [offsets]
-  · intro i
-    fin_cases i <;> simp [offsets]
-  · intro i j hij
-    fin_cases i <;> fin_cases j <;> simp [offsets] at hij ⊢
-  · intro bucket position
-    fin_cases bucket <;> fin_cases position <;>
-      simp [keys, permutation, offsets]
+theorem validCertificate : Bucketed.Certificate 3 5 keys permutation inverse offsets where
+  keys_size := by simp [keys]
+  permutation_size := by simp [permutation]
+  inverse_size := by simp [inverse]
+  key_lt i := by fin_cases i <;> simp [keys]
+  permutation_lt p := by fin_cases p <;> simp [Bucketed.sourceAt, permutation]
+  inverse_lt i := by fin_cases i <;> simp [inverse]
+  inverse_permutation p := by fin_cases p <;> simp [Bucketed.sourceAt, permutation, inverse]
+  permutation_inverse i := by fin_cases i <;> simp [Bucketed.sourceAt, permutation, inverse]
+  sorted p q hpq := by
+    fin_cases p <;> fin_cases q <;>
+      simp [Bucketed.keyAt, Bucketed.sourceAt, keys, permutation] at hpq ⊢
+  stable p q hpq hkey := by
+    fin_cases p <;> fin_cases q <;>
+      simp [Bucketed.keyAt, Bucketed.sourceAt, keys, permutation] at hpq hkey ⊢
+  offsets_size := by simp [offsets]
+  offsets_zero := by simp [offsets]
+  offsets_last := by simp [offsets]
+  offsets_le b := by fin_cases b <;> simp [offsets]
+  offsets_mono b c hbc := by fin_cases b <;> fin_cases c <;> simp [offsets] at hbc ⊢
+  offset_span_iff b p := by
+    fin_cases b <;> fin_cases p <;>
+      simp [Bucketed.keyAt, Bucketed.sourceAt, keys, permutation, offsets]
 
 def valid : Bucketed 3 5 where
   keys := keys
   permutation := permutation
   inverse := inverse
   offsets := offsets
-  certificate := validCertificate
+  valid := validCertificate
 
 def values : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
 
@@ -66,26 +62,24 @@ example : (Bucketed.mk? 3 5 keys permutation inverse offsets).isSome := by
 example : (valid.sourceMap.get (3 : Fin 5)).1 = 4 := by
   simp [valid, Bucketed.sourceMap, permutation, LookupMap.get]
 
-example : valid.inverse.getNat! (valid.permutation.getNat! (3 : Fin 5).1) = 3 := by
-  exact valid.inverse_permutation 3
+example : valid.inverse.getNat! (Bucketed.sourceAt valid.permutation 3) = 3 :=
+  valid.valid.inverse_permutation 3
 
-example : valid.permutation.getNat! (1 : Fin 5).1 <
-    valid.permutation.getNat! (3 : Fin 5).1 := by
-  apply valid.stability 1 3
+example : Bucketed.sourceAt valid.permutation 1 < Bucketed.sourceAt valid.permutation 3 := by
+  apply valid.valid.stable 1 3
   · decide
-  · simp [valid, keys, permutation]
+  · simp [valid, Bucketed.keyAt, Bucketed.sourceAt, keys, permutation]
 
-example : (valid.offsets.getNat! (1 : Fin 3).1 ≤ (2 : Fin 5).1 ∧
-    (2 : Fin 5).1 < valid.offsets.getNat! ((1 : Fin 3).1 + 1)) ↔
-    valid.keys.getNat! (valid.permutation.getNat! (2 : Fin 5).1) = 1 := by
-  exact valid.offset_span_iff 1 2
+example : (valid.offsets.getNat! 1 ≤ 2 ∧ 2 < valid.offsets.getNat! (1 + 1)) ↔
+    Bucketed.keyAt valid.keys valid.permutation 2 = 1 :=
+  valid.valid.offset_span_iff 1 2
 
 def malformedOffsets : Buffer UInt64 := Buffer.ofArray #[0, 1, 4]
 
 example : Bucketed.mk? 3 5 keys permutation inverse malformedOffsets = none := by
   apply Bucketed.mk?_eq_none
   intro h
-  have hsize := Bucketed.Certificate.offsets_size h
+  have hsize := h.offsets_size
   simp [malformedOffsets] at hsize
 
 def checkedBucketPasses : Bool :=
@@ -172,10 +166,10 @@ def gatheredChecks (bucketed : Bucketed 2 4) : Bool :=
     ragged.finish (bucketed.raggedBucket repeatedValues 0) == 2 &&
     ragged.start (bucketed.raggedBucket repeatedValues 1) == 2 &&
     ragged.finish (bucketed.raggedBucket repeatedValues 1) == 4 &&
-    (bucketed.keys.getNat! (bucketed.permutation.getNat! 0)) == 0 &&
-    (bucketed.keys.getNat! (bucketed.permutation.getNat! 1)) == 0 &&
-    (bucketed.keys.getNat! (bucketed.permutation.getNat! 2)) == 1 &&
-    (bucketed.keys.getNat! (bucketed.permutation.getNat! 3)) == 1
+    Bucketed.keyAt bucketed.keys bucketed.permutation 0 == 0 &&
+    Bucketed.keyAt bucketed.keys bucketed.permutation 1 == 0 &&
+    Bucketed.keyAt bucketed.keys bucketed.permutation 2 == 1 &&
+    Bucketed.keyAt bucketed.keys bucketed.permutation 3 == 1
 
 /-- `Buffer.size` of a literal does not reduce by `rfl`, so the size `4` is transported along
 `repeatedKeys_size`. -/
