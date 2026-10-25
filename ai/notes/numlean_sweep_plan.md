@@ -2414,6 +2414,75 @@ closure-based `decidableForallFin`, exactly the slow path found in s7. `Ragged p
 60-63, `Bucketed.mkLinear?` 52-56 → 50-54). Checksums equal (4513547829339). The s7 build had
 `Ragged.mk?` 51-54, so this is the effect of this step.
 
+### s9: `Bucketed` certificates as structures (T3, T22 Bucket part)
+
+**Reads.** `Bucketed.sourceAt permutation p := permutation.getNat! p` and
+`Bucketed.keyAt keys permutation p := keys.getNat! (sourceAt permutation p)` (both `Nat`-valued, `p : Nat`),
+`@[macro_inline]` (see the C check). The fields, `toRagged_segment_key`, `sourceMap_get` and the tests are
+stated with them.
+
+**`Certificate`** is a `structure … : Prop` (`@[mk_iff]`) with the fields `keys_size`, `permutation_size`,
+`inverse_size`, `key_lt`, `permutation_lt`, `inverse_lt`, `inverse_permutation`, `permutation_inverse`,
+`sorted` (`p ≤ q → keyAt p ≤ keyAt q`), `stable` (`p < q → keyAt p = keyAt q → sourceAt p < sourceAt q`),
+`offsets_size`, `offsets_zero`, `offsets_last`, `offsets_le`, `offsets_mono`, `offset_span_iff`.
+**`LinearCertificate`** (`@[mk_iff]`) has the same first eight fields, then `sorted_succ`, `stable_succ`
+(`p : Fin (n - 1)` against `p + 1`), `offsets_size`, `offsets_zero`, `offsets_last`, `offsets_le`,
+`offsets_le_succ` (`b : Fin nBuckets` against `b + 1`) and `boundaries` (the four boundary clauses of a
+bucket, one conjunction, so that they stay one loop). The clauses and their order are the old ones.
+`LinearCertificate.toCertificate` is a `where` term from two named lemmas, `keyAt_le_keyAt` and
+`sourceAt_lt_sourceAt` (sortedness and stability between any two positions), and
+`LinearCertificate.offset_span_iff`; the 16-tuple `rcases` and the `change`s are gone.
+
+| old | new |
+|---|---|
+| `Bucketed.Certificate` (16-fold `∧`) | `structure`, fields above |
+| `Certificate.keys_size`, `permutation_size`, `inverse_size`, `offsets_size`, `offsets_zero`, `inverse_permutation`, `permutation_inverse`, `offset_span_iff` (projection theorems) | the fields of the same name |
+| `Certificate.key_bound`, `permutation_bound`, `inverse_bound` | fields `key_lt`, `permutation_lt`, `inverse_lt` |
+| `Certificate.sortedness`, `stability` | fields `sorted`, `stable` |
+| `Certificate.offsets_end`, `offsets_bound`, `offsets_nondecreasing` | fields `offsets_last`, `offsets_le`, `offsets_mono` |
+| `Bucketed.LinearCertificate` (16-fold `∧`) | `structure`, fields above |
+| `LinearCertificateChecked`, `linearCertificateChecked_iff` | deleted; `decideLinearCertificate` decides the structure |
+| `Bucketed.certificate` (field of `Bucketed`) | `Bucketed.valid` |
+| `Bucketed.inverse_permutation`, `permutation_inverse`, `sortedness`, `stability`, `offset_span_iff`, `offsets_valid` | deleted; `bucketed.valid.<field>` |
+| (`let`s in `toCertificate`) | `Bucketed.sourceAt`, `Bucketed.keyAt`, `LinearCertificate.keyAt_le_keyAt`, `LinearCertificate.sourceAt_lt_sourceAt`, `LinearCertificate.offset_span_iff` |
+
+The two inverse fields are not `@[simp]`: the tests use them by `exact` (a `@[simp]` field would need the
+certificate as a side goal); the old `@[simp]` `Bucketed.inverse_permutation` had no `simp` user.
+`KeysInRange` is stated with `keys.getNat! i` (no `.1`), `decideKeysInRange` is
+`Nat.decideForallFin keys.size …`. `Tests/Bucket.lean` (`validCertificate` by fields) and
+`Tests/BucketScatter.lean` are ported. `Benchmarks/BucketBenchmark.lean` needs no change (it calls only
+`Bucketed.mkLinear?`, `bucket?` and the kernels, whose signatures are unchanged).
+
+**Decisions: not core's `Nat.decidableForallFin`** (deviation from the step text, as in s7/s8): every
+bounded `∀` of `decideCertificate` and `decideLinearCertificate` is decided by `Nat.decideForallFin` and
+the conjunction by `decidable_of_iff' _ (certificate_iff …)`/`(linearCertificate_iff …)`. The quadratic
+`Certificate` (used by `mk?`) nests `Nat.decideForallFin` for its `∀ p q`. Before, `decideCertificate`
+was `infer_instance`, i.e. core's closure-based instance; its C is now specialised loops without closures.
+
+**C check** (`.lake/build/ir/NumLean/Data/Tensor/Bucket.c`, against the s8 build of `fff25b0` built in a
+scratch tree; functions compared after renaming the `v_…_N_` variables and the `_spec__N` suffixes):
+`decideLinearCertificate`, `mkLinear?`, `bucket?` and `decideKeysInRange` are identical to s8, and each of
+the ten `Nat.allTR.loop` functions they call is identical to its s8 counterpart: `goto _start` loops,
+unboxed `memcpy` reads with `lean_uint64_to_nat`, no `lean_box_uint64`/`lean_unbox_uint64`, no closure, no
+call per element, no proof term (seven distinct loops, as in s8: clauses of the same shape share one).
+Two things were needed for that, found on the way:
+- with `@[inline]` `keyAt`/`sourceAt`, the reads are expanded only after the first CSE pass, so
+  `stable_succ` read `permutation[p]` and `permutation[p + 1]` twice (8 `memcpy` sites against 4) and
+  `sorted_succ`/`boundaries` duplicated their cold paths (6/20 sites against 4/16); `@[macro_inline]`
+  expands them when the code is converted, and the first CSE merges the reads again;
+- the implication of `stable_succ` synthesised as a `DecidablePred` puts the conclusion under a
+  `(fun a => …) p` redex, reduced only after the reads are inlined, so `permutation[p + 1]` was still read
+  twice; an instance stated for each `p` (`fun _ => inferInstance`) removes the redex.
+
+**`bucketBenchmark`, s8 (`fff25b0`) against this step** (final code; 6 rounds, alternating order,
+`taskset -c 11`, each run gated on CPUs 10/11 idle over 3 s and load < 6 (load 3.2-5.0); ns per key,
+range and median over the rounds, s8 → s9): `Bucketed.mkLinear?` 51.1-70.5, median 55.1 → 52.3-61.7,
+median 53.6; `bucket? (whole)` 63.8-84.1, median 68.1 → 63.2-72.5, median 67.6. The per-round ratios
+(0.81-1.21 and 0.77-1.14) scatter around 1 while the same-run reference row stays at 0.98-1.01, so the
+spread of these two rows is run-to-run noise, as expected with identical C. No regression. The other
+rows are unchanged (ratios 0.95-1.04); checksums equal (4513547829339). A first, ungated set of 6 rounds
+with `@[inline]` reads (before the C fixes above) gave `mkLinear?` medians 54.7 → 53.2.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
