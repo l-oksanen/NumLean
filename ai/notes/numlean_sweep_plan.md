@@ -31,7 +31,12 @@ These override the "Fix:" text and the questions in the findings file.
    `for_all`/`for_all_fast` share one parameterised elaborator (M10). The runtime loop classes leave the
    `Meta` namespace (M28); only the `do`-elaborator stays in `Meta/`. HTuple: `Fold` + `ForInProfile`
    are canonical; `FoldProfile` and `Data/Vector/RangeIterator.lean` are deleted **unless** a benchmark
-   shows they win, in which case record the numbers and ask before keeping them.
+   shows they win, in which case record the numbers and ask before keeping them. Settled (owner,
+   2026-10-25, after the Phase 3 s1 numbers): **`FoldProfile` (`HTuple.Range.foldRange`) is kept** as the
+   fast HTuple loop (0.27 ms against 2.7 ms `ForInProfile` and 26 ms `Fold`; hand loop 0.27 ms) and is
+   the way to loop over an HTuple range in hot code; `Fold` and `ForInProfile` stay canonical for proofs
+   and generic code. `Data/Vector/RangeIterator.lean` and its tests are deleted (ten times slower than
+   the HTuple iterators).
 3. **`Lawful*` classes stay as they are.** `LawfulSetElem`, `LawfulFold`, `LawfulRcoNativeStep`, the
    `HasFlatRepr.Lawful*` family and the `toReal 0 / 1 / neg` laws follow core Lean's `Lawful*`
    convention and are **not** merged into the data classes or renamed. Rejected: I4, I9, T1, the
@@ -109,7 +114,9 @@ or stop with a decision question if the default turns out wrong):
 `FmaBenchmark`, `DoubleDoubleBenchmark`, `Complex64GemvBenchmark`, `BucketBenchmark`,
 `TensorOpsBenchmark`, `CopySliceBenchmark`, `BufferBenchmark`. `FloatArrayTensorBenchmark` and
 `ForAllBenchmark` did not compile before C4; they build and link again (Phase 3, s1), so they are part
-of the benchmarks.
+of the benchmarks. Phase 3 before/after numbers (`Blas1FixedCost`, `ShortRow`, `TensorOps`, `ForAll`)
+are in `## Phase 3 decisions` (s1, s17); the machine's run-to-run noise there (10-30 % on `TensorOps` and
+`ForAll` between 4-round runs, ratios inside one run 1-6 %) is the reference for "above noise".
 
 ## Phase 1: Removal: dead code, scratch, stale text [done]
 
@@ -435,15 +442,17 @@ Status: all items below are done (2026-10-25) and the gate review passed; see `#
 | private `star_zero'`, `star_sum'`, `reK_sum`, inline `hmap` of `toReal_inner` (`Data/Tensor/Algebra/Lawful.lean`) | `LawfulRCOps.star_zero`, `LawfulRCOps.starAddMonoidHom`, `LawfulRCOps.reAddMonoidHom`, `map_sum`, `LawfulROps.toRealHom` |
 | tests `tensor_toReal_rnorm_sq_{real,real',complex,complex'}`, the `instNormedCommGroupOfOps` round trips, the `RCOps.machinePrec` complex rows | deleted |
 
-## Phase 3: Loops and iteration
+## Phase 3: Loops and iteration [done]
 Workflow-step-build: changed
 
-Status: all items are done (2026-10-25), see `## Phase 3 decisions`; the gate review is pending.
+Status: all items are done (2026-10-25) and the gate review passed; see `## Phase 3 decisions`.
+Open items for later phases are the last bullet of that section.
 
 - Owner decision 2: M9, M11, M12, M10, M28, M4 (fast path kept), I16, I17 (`USize` gets its lawful
-  instance from the generic proof), V8 (only `FoldProfile` and `Data/Vector/RangeIterator.lean` are
+  instance from the generic proof), V8 (only `FoldProfile` and `Data/Vector/RangeIterator.lean` were
   left: `RcoNat`, `ForAllSimple`, `RangeIteratorSpec` and `HTuple.Range.toList` went in Phase 1; the
-  Nat loop backend is `RcoNative` alone, so M11/I17 generalise from it), V9.
+  Nat loop backend is `RcoNative` alone, so M11/I17 generalise from it; the benchmark decided for
+  keeping `FoldProfile`, s1), V9.
 - Fold-file duplicates and style: I15, I18, I19 (the Fold/List items), I20, I23, I30, I34, V19, the
   Fold/Prod/HTuple-iterator parts of V30.
 - Benchmarks: `Blas1FixedCost`, `ShortRow`, `ForAll`, `TensorOps` before/after; `for_all_fast` and
@@ -451,7 +460,7 @@ Status: all items are done (2026-10-25), see `## Phase 3 decisions`; the gate re
 - Gate: full build, tests (`Tests/ForAllNotation.lean`, `Tests/VectorRangeIterators.lean` or its
   replacement), benchmark table in this note.
 
-## Phase 3 decisions
+## Phase 3 decisions [done]
 
 ### s1: baseline before any library change (2026-10-25)
 
@@ -1251,7 +1260,20 @@ with one `Float` accumulator; it is now the same function as the `for_all_fast` 
 | V30 (binder soup) | Fold/Prod/HTuple-iterator parts done (s7, s14); the `Vector/TensorAlgebra`, `TensorType`, `TensorScatter` layout binders, `HTuple/Basic` and the monomorphic universes are Phase 6/7 |
 
 Status (Phase 3): all items above are done or recorded as decided; the full build, `lake exe tests`, the
-removed-names grep and the benchmark/codegen comparison pass; gate review pending.
+removed-names grep and the benchmark/codegen comparison pass; the gate review passed (the gate itself
+re-ran `lake build NumLeanAll Tests`, 3789 jobs, no warning or error; `lake exe tests` rests on the s17 run).
+
+Open items for later phases:
+- `for_all_fast` keeps the `MProd` arity loops (s5) because the generic `foldRcoNativeLoop` rebuilds the
+  state constructor each iteration; any later change to `ForAllIn'` or the state representation re-checks
+  `rowFastB`/`sumCountUSize` C against s5.
+- New `Elab` tests (`def … : Nat := …` of an elaboration error) must be `example`s, not `def`s: a closed
+  constant runs its initialiser at start-up of `lake exe tests` (s17).
+- Hot HTuple range loops use `HTuple.Range.foldRange`; `Fold`/`ForInProfile` are for proofs and generic code.
+- `builtin_doElem_control_info` registrations for `for_all`/`for_all_fast` are gone (s6); restoring them
+  needs a separate module for the shared control-info body.
+- Phase 6/7 still own the `Vector/TensorAlgebra`, `TensorType`, `TensorScatter` layout binders,
+  `HTuple/Basic` binders and the monomorphic universes of V30, and the other I19 items.
 
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
@@ -1315,8 +1337,8 @@ Workflow-step-build: changed
   `HasFlatRepr.LawfulAdd*Ops` resolution example.
 - Open from Phase 1, for the PR description: the owner runs `git rm ProbeRowMajor.lean` and deletes the
   78 gitignored editor backups in the owner's checkout; `FloatArrayTensorBenchmark`/`ForAllBenchmark`
-  still do not build unless a phase fixed them; Phase 1 did not build `Benchmarks/`, so the final
-  benchmark run also checks that every other benchmark compiles.
+  build again since Phase 3 (s1); Phase 1 did not build `Benchmarks/`, so the final benchmark run also
+  checks that every other benchmark compiles. The Phase 3 names table is merged into the final one.
 - Gate: full build, all tests, all benchmarks of the list (final table: before C4 vs after), 0 new
   `sorry`/axioms, every finding ID accounted for in this note (done / rejected with reason / moved to a
   named follow-up).
