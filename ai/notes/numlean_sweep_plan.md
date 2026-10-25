@@ -438,6 +438,8 @@ Status: all items below are done (2026-10-25) and the gate review passed; see `#
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
 
+Status: all items are done (2026-10-25), see `## Phase 3 decisions`; the gate review is pending.
+
 - Owner decision 2: M9, M11, M12, M10, M28, M4 (fast path kept), I16, I17 (`USize` gets its lawful
   instance from the generic proof), V8 (only `FoldProfile` and `Data/Vector/RangeIterator.lean` are
   left: `RcoNat`, `ForAllSimple`, `RangeIteratorSpec` and `HTuple.Range.toList` went in Phase 1; the
@@ -969,6 +971,287 @@ parameters stay explicit); the six instances keep their binders.
 macros (`xs[i, j, …]`, `]?`, `]!`, `]'h`) and in the grouped-index case of `tupleIndexStxToTerm`; it is now
 `private meta def tupleIndexTerm (i) (is)`, mutually recursive with `tupleIndexStxToTerm`, used by all
 five. Syntax, priorities and expansions unchanged.
+
+### s17: Phase 3 close-out
+
+#### Benchmarks after (old = baseline `c006dea`, new = this worktree)
+
+**Method.** The baseline `c006dea` (library `9b3ef14`) was extracted with `git archive c006dea | tar -x` into
+`/tmp/s17/base` (outside the repository), `.lake/packages` symlinked to the shared `packages`, a copy of this
+worktree's `.lake/build` so that only the changed modules recompiled (`lake build --no-build Mathlib` said
+"up-to-date"; Mathlib was not rebuilt). `blas1FixedCostBenchmark`, `shortRowBenchmark`, `forAllBenchmark` and
+`tensorOpsBenchmark` were built there and here; `libNumLeanNative.so` of both trees is byte-identical
+(`sha256sum`). 4 rounds; in each round every benchmark is run old and new back to back, the pair order
+alternates per round (odd rounds old first, even rounds new first), pinned with `taskset -c 11`, each run
+started after a gate (CPUs 10 and 11 together at least 90 % idle over 3 s: observed 90.1-100 %, and 1-minute
+load below 10 (below 6 in Phase 1, but the machine did not reach it for several minutes: observed 3.0-9.6,
+mostly 3-6)). `/usr/bin/time` wall/user/sys per run are in the first column group below. The laptop's
+P-core clock drifts between runs (the same binary needs 51 to 94 s for `forAllBenchmark`), so the pairs are
+the evidence, not the absolute values. Wall time per run in s (rounds 1-4, old / new): blas1FixedCost
+9.77/10.88, 10.04/10.20, 10.43/9.36, 10.45/10.50; shortRow 1.10/1.48, 2.05/1.67, 1.32/1.26, 1.28/1.32;
+tensorOps 12.24/12.19, 14.77/17.17, 11.44/11.36, 11.71/13.11; forAll 51.7/56.6, 74.2/61.4, 53.6/93.7,
+60.4/69.3 (user ≈ wall, except one `forAllBenchmark` run: 93.7 s wall, 89.4 s user).
+
+Cells: `median / minimum` over the 4 runs of the printed value; paired = per-round new/old (below 1: new is
+faster), median over the rounds with (min-max). `ref` is the benchmark's hand-written loop of the same run,
+the same code in both trees, so its paired ratio measures the noise of the pairing itself.
+
+##### Blas1FixedCost (ns per call, best trial)
+
+| row | op ns old med / min | op ns new med / min | op ns paired new/old med (min-max) | ref ns old med / min | ref ns new med / min | ref ns paired new/old med (min-max) |
+|---|---|---|---|---|---|---|
+| 2 x + y | 4.3 / 3.6 | 4.35 / 3.5 | 0.996 (0.96-1.06) | 2.5 / 2.1 | 2.65 / 2.1 | 1.034 (0.97-1.10) |
+| 2 a • x | 3.7 / 3.1 | 3.8 / 3.1 | 1.028 (1.00-1.06) | 2.7 / 2.2 | 2.8 / 2.2 | 1.030 (1.00-1.04) |
+| 2 Axpy.axpy a x y | 4.1 / 3.4 | 4.15 / 3.3 | 0.985 (0.91-1.03) | 2.6 / 2.2 | 2.7 / 2.1 | 0.994 (0.91-1.05) |
+| 2 inner Float x y | 5 / 4.3 | 5.1 / 4.2 | 0.992 (0.98-1.05) | 4.1 / 3.3 | 4.1 / 3.4 | 1.021 (0.97-1.06) |
+| 16 x + y | 13.65 / 11.4 | 13.35 / 11.9 | 1.035 (0.92-1.08) | 13.35 / 11.1 | 12.8 / 11.1 | 1.005 (0.90-1.08) |
+| 16 a • x | 13.2 / 11 | 12.85 / 11.5 | 1.031 (0.94-1.05) | 8.95 / 7.4 | 8.6 / 7.7 | 0.980 (0.92-1.07) |
+| 16 Axpy.axpy a x y | 15.4 / 12.6 | 15.1 / 13.4 | 1.040 (0.94-1.06) | 13.45 / 11.2 | 12.85 / 11.5 | 1.018 (0.92-1.04) |
+| 16 inner Float x y | 10.45 / 8.4 | 10.05 / 8.9 | 1.016 (0.95-1.07) | 7.1 / 5.2 | 6.45 / 5.5 | 0.986 (0.85-1.08) |
+| 4096 x + y | 2662 / 2186 | 2590 / 2276 | 1.009 (0.96-1.06) | 2713 / 2168 | 2569 / 2236 | 0.994 (0.92-1.07) |
+| 4096 a • x | 2021 / 1651 | 1900 / 1720 | 1.018 (0.88-1.07) | 2069 / 1661 | 1951 / 1745 | 0.999 (0.87-1.09) |
+| 4096 Axpy.axpy a x y | 2650 / 2185 | 2514 / 2271 | 0.938 (0.88-1.08) | 2633 / 2187 | 2503 / 2282 | 0.956 (0.90-1.07) |
+| 4096 inner Float x y | 2349 / 1910 | 2133 / 2017 | 0.990 (0.81-1.06) | 2324 / 1897 | 2129 / 2006 | 1.003 (0.81-1.06) |
+| 1000000 x + y | 6.755e+05 / 5.649e+05 | 6.461e+05 / 5.762e+05 | 1.002 (0.91-1.02) | 6.636e+05 / 5.601e+05 | 6.448e+05 / 5.82e+05 | 1.013 (0.94-1.04) |
+| 1000000 a • x | 4.775e+05 / 4.438e+05 | 4.66e+05 / 4.208e+05 | 0.967 (0.78-1.06) | 4.885e+05 / 4.369e+05 | 4.687e+05 / 4.197e+05 | 0.977 (0.76-1.02) |
+| 1000000 Axpy.axpy a x y | 6.504e+05 / 5.927e+05 | 6.839e+05 / 5.918e+05 | 1.012 (0.93-1.15) | 6.56e+05 / 5.91e+05 | 6.885e+05 / 5.889e+05 | 0.991 (0.92-1.17) |
+| 1000000 inner Float x y | 6.047e+05 / 4.921e+05 | 5.992e+05 / 5.405e+05 | 1.014 (0.78-1.30) | 6.044e+05 / 4.939e+05 | 6.087e+05 / 5.303e+05 | 1.004 (0.80-1.33) |
+| Float^[2] x + y | 3.65 / 3 | 3.45 / 2.9 | 0.953 (0.83-1.17) | 2.55 / 2 | 2.5 / 2.1 | 0.977 (0.83-1.25) |
+| Float^[2] a • x | 2.8 / 2.4 | 2.75 / 2.5 | 1.036 (0.82-1.13) | 2.75 / 2.3 | 2.55 / 2.3 | 1.000 (0.79-1.04) |
+| Float^[2] Axpy.axpy a x y | 3.35 / 2.9 | 3.15 / 2.9 | 1.000 (0.89-1.00) | 2.4 / 2 | 2.25 / 2 | 1.000 (0.86-1.05) |
+| Float^[2] inner Float x y | 5.5 / 4.4 | 4.8 / 4.4 | 0.947 (0.77-1.02) | 2.85 / 2.1 | 2.45 / 2.2 | 0.943 (0.77-1.05) |
+| Float^[2] lbfgsDirection m=5 | 203.6 / 168.5 | 186.9 / 173.6 | 1.015 (0.83-1.03) | 162.1 / 136.4 | 151.8 / 139.9 | 1.018 (0.84-1.05) |
+| Float^[2] lbfgsDirection m=10 | 362.4 / 302.3 | 343.4 / 310.5 | 0.990 (0.90-1.04) | 323.5 / 263.9 | 310.5 / 274.8 | 1.004 (0.92-1.05) |
+
+##### ShortRow (ns per cell, best of 16 trials)
+
+| row | ns/cell old med / min | ns/cell new med / min | ns/cell paired new/old med (min-max) | ref ns/cell old med / min | ref ns/cell new med / min | ref ns/cell paired new/old med (min-max) |
+|---|---|---|---|---|---|---|
+| (a) for_all_fast USize, 1 acc 8 | 0.53 / 0.43 | 0.49 / 0.43 | 0.929 (0.75-1.02) | 0.53 / 0.43 | 0.49 / 0.43 | 0.929 (0.74-1.02) |
+| (c) for_all USize, 1 acc 8 | 0.545 / 0.43 | 0.48 / 0.44 | 0.894 (0.75-1.02) | 0.545 / 0.43 | 0.475 / 0.43 | 0.883 (0.74-1.00) |
+| (e) for_all_fast UInt64, 1 acc 8 | 0.75 / 0.59 | 0.69 / 0.64 | 0.936 (0.72-1.08) | 0.55 / 0.45 | 0.505 / 0.47 | 0.934 (0.72-1.04) |
+| (b) for_all_fast USize, acc + ys 8 | 3.61 / 3.25 | 3.775 / 3.3 | 1.019 (0.80-1.07) | 1.67 / 1.52 | 1.83 / 1.57 | 1.031 (0.85-1.17) |
+| (d) for_all USize, acc + ys 8 | 10.94 / 9.94 | 11.91 / 10.39 | 1.022 (0.77-1.20) | 1.68 / 1.48 | 1.87 / 1.52 | 1.016 (0.78-1.24) |
+| (f) for_all_fast UInt64, acc + ys 8 | 3.875 / 3.48 | 4.29 / 3.78 | 1.049 (0.85-1.22) | 1.725 / 1.5 | 1.83 / 1.56 | 0.988 (0.82-1.21) |
+| (a) for_all_fast USize, 1 acc 16 | 0.6 / 0.46 | 0.58 / 0.48 | 0.931 (0.75-1.19) | 0.6 / 0.46 | 0.58 / 0.48 | 0.931 (0.78-1.19) |
+| (c) for_all USize, 1 acc 16 | 0.585 / 0.44 | 0.575 / 0.46 | 0.926 (0.74-1.27) | 0.585 / 0.44 | 0.57 / 0.46 | 0.919 (0.73-1.27) |
+| (e) for_all_fast UInt64, 1 acc 16 | 0.69 / 0.52 | 0.63 / 0.54 | 0.889 (0.72-1.23) | 0.585 / 0.44 | 0.52 / 0.46 | 0.888 (0.71-1.18) |
+| (b) for_all_fast USize, acc + ys 16 | 2.22 / 2 | 2.345 / 2.09 | 0.996 (0.73-1.19) | 1.385 / 1.18 | 1.39 / 1.24 | 0.969 (0.70-1.14) |
+| (d) for_all USize, acc + ys 16 | 8.87 / 8.15 | 9.89 / 8.65 | 1.040 (0.84-1.23) | 1.32 / 1.18 | 1.44 / 1.22 | 0.995 (0.81-1.25) |
+| (f) for_all_fast UInt64, acc + ys 16 | 2.315 / 2.12 | 2.61 / 2.22 | 1.040 (0.81-1.24) | 1.325 / 1.16 | 1.44 / 1.26 | 1.016 (0.77-1.26) |
+| (a) for_all_fast USize, 1 acc 128 | 0.55 / 0.46 | 0.56 / 0.49 | 0.969 (0.78-1.21) | 0.55 / 0.46 | 0.56 / 0.49 | 0.969 (0.76-1.21) |
+| (c) for_all USize, 1 acc 128 | 0.525 / 0.43 | 0.53 / 0.45 | 0.925 (0.74-1.30) | 0.535 / 0.43 | 0.53 / 0.45 | 0.912 (0.74-1.30) |
+| (e) for_all_fast UInt64, 1 acc 128 | 0.535 / 0.44 | 0.54 / 0.46 | 0.918 (0.76-1.31) | 0.525 / 0.43 | 0.52 / 0.45 | 0.909 (0.76-1.30) |
+| (b) for_all_fast USize, acc + ys 128 | 1.1 / 1 | 1.11 / 1 | 0.949 (0.75-1.14) | 0.975 / 0.86 | 0.955 / 0.92 | 0.969 (0.76-1.11) |
+| (d) for_all USize, acc + ys 128 | 7.16 / 6.57 | 7.855 / 7.05 | 1.046 (0.77-1.19) | 1.02 / 0.94 | 1.115 / 0.98 | 1.030 (0.79-1.18) |
+| (f) for_all_fast UInt64, acc + ys 128 | 1.145 / 1.03 | 1.23 / 1.07 | 1.019 (0.84-1.16) | 0.995 / 0.91 | 1.065 / 0.95 | 1.022 (0.83-1.15) |
+
+##### TensorOps (µs per batch; 4 rounds)
+
+| row | median us old med / min | median us new med / min | median us paired new/old med (min-max) | min us old med / min | min us new med / min | min us paired new/old med (min-max) |
+|---|---|---|---|---|---|---|
+| Float Tensor.ofFn 4096 | 13.48 / 12.54 | 13.86 / 11.72 | 1.036 (0.93-1.14) | 13.26 / 12.38 | 13.15 / 11.48 | 0.997 (0.91-1.09) |
+| Float sum x[i] 4096 | 5.876 / 5.199 | 5.333 / 4.976 | 0.984 (0.82-1.23) | 5.625 / 5.181 | 5.29 / 4.956 | 0.993 (0.86-1.27) |
+| Float set x[i] := v 4096 | 6.304 / 5.825 | 6.066 / 5.616 | 1.021 (0.86-1.34) | 6.135 / 5.733 | 5.996 / 5.534 | 1.018 (0.88-1.34) |
+| Float x + y 4096 | 2.771 / 2.459 | 2.662 / 2.251 | 0.993 (0.85-1.31) | 2.553 / 2.428 | 2.538 / 2.236 | 1.012 (0.89-1.25) |
+| Float a • x 4096 | 2.046 / 1.867 | 2.05 / 1.713 | 1.017 (0.88-1.14) | 1.92 / 1.839 | 2.044 / 1.706 | 1.069 (0.91-1.23) |
+| Float Axpy.axpy a x y 4096 | 2.582 / 2.514 | 2.771 / 2.289 | 0.956 (0.90-1.24) | 2.561 / 2.459 | 2.752 / 2.285 | 0.969 (0.90-1.26) |
+| Float inner Float x y 4096 | 2.572 / 2.251 | 2.585 / 2.03 | 1.012 (0.85-1.11) | 2.3 / 2.2 | 2.548 / 2.017 | 0.941 (0.92-1.26) |
+| Float32 sum x[i] 4096 | 6.362 / 5.53 | 6.392 / 5.225 | 0.944 (0.87-1.13) | 5.474 / 5.349 | 6.173 / 5.031 | 0.949 (0.92-1.34) |
+| Float32 set x[i] := v 4096 | 5.937 / 5.827 | 6.066 / 5.67 | 1.039 (0.94-1.12) | 5.876 / 5.718 | 6.003 / 5.66 | 1.030 (0.95-1.07) |
+| Complex64 sum x[i] 4096 | 5.098 / 5.018 | 5.308 / 5.158 | 1.056 (1.00-1.09) | 5.067 / 4.976 | 5.235 / 4.943 | 1.048 (0.97-1.08) |
+| Complex64 set x[i] := v 4096 | 6.239 / 6.053 | 6.576 / 6.12 | 1.054 (1.01-1.23) | 6.194 / 6.025 | 6.456 / 6.096 | 1.043 (1.01-1.07) |
+| Complex64 x + y 4096 | 4.497 / 4.41 | 5.071 / 4.58 | 1.128 (1.04-1.19) | 4.47 / 4.379 | 4.887 / 4.515 | 1.094 (1.03-1.14) |
+| Complex64 c • x 4096 | 3.306 / 3.229 | 3.792 / 3.345 | 1.147 (1.04-1.25) | 3.277 / 3.214 | 3.744 / 3.281 | 1.121 (1.02-1.16) |
+| Float Tensor.ofFn 1000000 | 3102 / 3032 | 3502 / 3035 | 1.108 (0.99-1.15) | 3073 / 3023 | 3461 / 2989 | 1.101 (0.98-1.15) |
+| Float sum x[i] 1000000 | 1271 / 1245 | 1460 / 1395 | 1.110 (1.02-1.20) | 1250 / 1226 | 1425 / 1278 | 1.073 (1.02-1.18) |
+| Float set x[i] := v 1000000 | 1463 / 1437 | 1690 / 1643 | 1.138 (0.99-1.18) | 1437 / 1420 | 1631 / 1575 | 1.098 (1.00-1.18) |
+| Float x + y 1000000 | 621.7 / 610.4 | 685.6 / 678.1 | 1.115 (1.09-1.22) | 597.4 / 587.9 | 671.1 / 656.6 | 1.127 (1.11-1.20) |
+| Float a • x 1000000 | 463.9 / 456.6 | 535.8 / 503.4 | 1.155 (1.10-1.22) | 458.2 / 445.8 | 519.4 / 497.4 | 1.139 (1.10-1.17) |
+| Float Axpy.axpy a x y 1000000 | 623.9 / 611.9 | 705.6 / 668 | 1.138 (1.08-1.21) | 604.5 / 582.9 | 696.1 / 645.1 | 1.123 (1.10-1.16) |
+| Float inner Float x y 1000000 | 515.7 / 512.7 | 665.3 / 537.7 | 1.290 (1.05-1.36) | 507.4 / 483.1 | 638.9 / 531.2 | 1.277 (1.04-1.35) |
+| Float32 sum x[i] 1000000 | 1290 / 1287 | 1499 / 1348 | 1.162 (1.05-1.29) | 1282 / 1274 | 1440 / 1335 | 1.124 (1.05-1.21) |
+| Float32 set x[i] := v 1000000 | 1408 / 1393 | 1654 / 1513 | 1.131 (1.08-1.24) | 1387 / 1375 | 1574 / 1489 | 1.106 (1.08-1.16) |
+| Complex64 sum x[i] 1000000 | 1264 / 1240 | 1671 / 1424 | 1.246 (1.13-1.39) | 1244 / 1227 | 1477 / 1381 | 1.189 (1.11-1.27) |
+| Complex64 set x[i] := v 1000000 | 1491 / 1473 | 1702 / 1646 | 1.122 (1.11-1.17) | 1457 / 1434 | 1669 / 1608 | 1.109 (1.11-1.20) |
+| Complex64 x + y 1000000 | 1577 / 1512 | 1752 / 1674 | 1.138 (1.06-1.38) | 1535 / 1503 | 1728 / 1661 | 1.141 (1.08-1.26) |
+| Complex64 c • x 1000000 | 903.9 / 890.3 | 1027 / 976.6 | 1.142 (1.09-1.51) | 867 / 862.4 | 987.1 / 942.8 | 1.144 (1.08-1.40) |
+| Float matVecMul 256 | 29.44 / 29.14 | 35.38 / 34.52 | 1.205 (1.16-1.21) | 29.11 / 28.68 | 34.39 / 33.18 | 1.184 (1.12-1.20) |
+| Float matMul 128 | 1295 / 1270 | 1473 / 1416 | 1.150 (1.09-1.22) | 1251 / 1233 | 1454 / 1375 | 1.162 (1.11-1.22) |
+
+##### ForAll (ms per run, 1 000 000 cells)
+
+| row | ms/run old med / min | ms/run new med / min | ms/run paired new/old med (min-max) |
+|---|---|---|---|
+| tail recursive 0...n Nat | 2.775 / 2.305 | 3.074 / 2.495 | 1.028 (0.89-1.37) |
+| tail recursive [Buffer Float] 0...n Nat | 2.78 / 2.305 | 3.079 / 2.49 | 1.025 (0.89-1.37) |
+| direct for 0...n Nat | 35.08 / 32.35 | 39.12 / 35.59 | 1.033 (0.96-1.35) |
+| direct for [Buffer Float] 0...n Nat | 34.78 / 32.08 | 38.5 / 34.55 | 1.018 (0.96-1.34) |
+| for_all 0...n Nat | 35.94 / 34.31 | 39.65 / 36.1 | 1.045 (0.98-1.24) |
+| for_all [Buffer Float] 0...n Nat | 36.37 / 34.78 | 40.09 / 36.37 | 1.046 (0.98-1.24) |
+| tail recursive 0...n UInt64 | 1.191 / 0.9626 | 1.464 / 0.9767 | 1.050 (0.95-1.64) |
+| tail recursive [Buffer Float] 0...n UInt64 | 1.19 / 0.963 | 1.465 / 0.9732 | 1.049 (0.95-1.64) |
+| direct for 0...n UInt64 | 36.79 / 32.86 | 41 / 34.94 | 1.083 (1.03-1.21) |
+| direct for [Buffer Float] 0...n UInt64 | 36.7 / 32.73 | 40.56 / 34.63 | 1.075 (1.02-1.20) |
+| for_all 0...n UInt64 | 37.11 / 33.26 | 38.78 / 35.61 | 1.067 (1.01-1.08) |
+| for_all [Buffer Float] 0...n UInt64 | 36.58 / 32.86 | 38.37 / 35.35 | 1.073 (1.02-1.08) |
+| tail recursive 0...h(n,n,n) Nat | 5.101 / 4.539 | 6.011 / 4.768 | 1.303 (0.84-1.46) |
+| tail recursive [Buffer Float] 0...h(n,n,n) Nat | 5.214 / 4.647 | 6.169 / 4.888 | 1.304 (0.84-1.47) |
+| direct nested 0...h(n,n,n) Nat | 37.29 / 35.2 | 42.23 / 39.49 | 1.164 (1.01-1.21) |
+| direct nested [Buffer Float] 0...h(n,n,n) Nat | 36.64 / 34.79 | 40.95 / 38.15 | 1.146 (1.00-1.19) |
+| for_all 0...h(n,n,n) Nat | 94.88 / 87.15 | 120 / 91.82 | 1.177 (0.69-2.78) |
+| for_all [Buffer Float] 0...h(n,n,n) Nat | 94.94 / 86.67 | 120.8 / 91.96 | 1.189 (0.69-2.75) |
+| tail recursive 0...h(n,n,n) UInt64 | 1.227 / 1.205 | 1.52 / 1.266 | 1.131 (0.59-2.17) |
+| tail recursive [Buffer Float] 0...h(n,n,n) UInt64 | 1.23 / 1.203 | 1.521 / 1.268 | 1.132 (0.58-2.16) |
+| direct nested 0...h(n,n,n) UInt64 | 36.83 / 33.71 | 44.43 / 37.56 | 1.107 (0.63-2.04) |
+| direct nested [Buffer Float] 0...h(n,n,n) UInt64 | 36.57 / 33.55 | 44.85 / 37.92 | 1.125 (0.64-2.04) |
+| for_all 0...h(n,n,n) UInt64 | 95.88 / 93.05 | 110.9 / 95.59 | 1.161 (0.58-2.26) |
+| for_all [Buffer Float] 0...h(n,n,n) UInt64 | 95.49 / 92.69 | 110.5 / 94.91 | 1.160 (0.59-2.30) |
+
+**Verdict.** No regression in Blas1FixedCost and ShortRow: the paired medians are inside the band of the `ref`
+rows (0.9-1.05, with single rounds from 0.7 to 1.3), and the op/ref ratios agree (for example
+`lbfgsDirection` m=5/m=10 op/ref about 1.2/1.1 old and new, `for_all_fast` acc+ys 1.6-2.3, `for_all` acc+ys 6.3-7.0,
+the known gap of the `for_all` path with a `Float` in an `MProd` state, unchanged). TensorOps and ForAll
+need a remark: the 4-round table shows the new binary 10-30 % slower on the 1 000 000-element rows of TensorOps
+and on the nested rows of ForAll, including the hand-written `tail recursive`/`direct` rows of the ForAll
+benchmark, whose code did not change. Three checks say this is not the code:
+
+- The C of the four benchmark modules (`.lake/build/ir/Benchmarks/*.c`, baseline against now, with the symbol
+  renames `NumLean_Meta_ForAll_` → `NumLean_` and `forAllInRcoNativeLoop` → `foldRcoNativeLoop` and SSA numbers
+  normalised): `ForAllBenchmark` 309 functions, `Blas1FixedCostBenchmark` 434 and `TensorOpsBenchmark` 357 are
+  identical function by function; `ShortRowBenchmark`: see the C comparison below. `libNumLeanNative.so` is
+  byte-identical, so the kernels behind `x + y` etc. are the same machine code in both runs.
+- The 4096-element TensorOps rows, which run the same kernels in cache, are equal (paired 0.94-1.05 for Float,
+  up to 1.15 only for the Complex64 rows that the same noise moves), and the slow-down is only on the rows
+  of 8 MB operands, where earlier benchmarking on this machine found huge-page placement of the allocation (allocation
+  policy, not code) moving TLB-bound kernels by about 10 %.
+- A repeat of TensorOps alone, 8 rounds, old/new alternating, same gate and pinning, shows no difference:
+
+| row | median us old med / min | median us new med / min | paired new/old of median us: median (min-max) | new min / old min |
+|---|---|---|---|---|
+| Float Tensor.ofFn 4096 | 14.2 / 11.61 | 14.69 / 11.42 | 1.002 (0.93-1.17) | 0.983 |
+| Float sum x[i] 4096 | 5.892 / 4.954 | 6.617 / 5.224 | 1.109 (0.96-1.42) | 1.054 |
+| Float set x[i] := v 4096 | 6.714 / 5.523 | 6.846 / 5.881 | 1.057 (0.91-1.08) | 1.065 |
+| Float x + y 4096 | 2.764 / 2.275 | 2.832 / 2.339 | 0.979 (0.87-1.07) | 1.028 |
+| Float a • x 4096 | 2.096 / 1.724 | 2.149 / 1.79 | 1.041 (0.87-1.08) | 1.038 |
+| Float Axpy.axpy a x y 4096 | 2.909 / 2.312 | 2.904 / 2.337 | 1.017 (0.89-1.07) | 1.011 |
+| Float inner Float x y 4096 | 2.729 / 2.021 | 2.73 / 2.037 | 1.018 (0.83-1.19) | 1.008 |
+| Float32 sum x[i] 4096 | 6.259 / 5.046 | 7.509 / 5.078 | 1.045 (1.01-1.25) | 1.006 |
+| Float32 set x[i] := v 4096 | 7.155 / 5.497 | 7.42 / 5.528 | 0.994 (0.82-1.09) | 1.006 |
+| Complex64 sum x[i] 4096 | 5.758 / 4.776 | 6.209 / 4.794 | 0.996 (0.86-1.24) | 1.004 |
+| Complex64 set x[i] := v 4096 | 7.398 / 5.776 | 7.31 / 5.926 | 0.957 (0.57-2.03) | 1.026 |
+| Complex64 x + y 4096 | 5.581 / 4.209 | 5.322 / 4.502 | 0.951 (0.73-2.68) | 1.070 |
+| Complex64 c • x 4096 | 3.956 / 3.175 | 4.039 / 3.228 | 0.996 (0.78-2.94) | 1.017 |
+| Float Tensor.ofFn 1000000 | 3783 / 3125 | 3543 / 3047 | 0.972 (0.83-4.76) | 0.975 |
+| Float sum x[i] 1000000 | 1753 / 1261 | 1665 / 1309 | 1.015 (0.77-3.18) | 1.038 |
+| Float set x[i] := v 1000000 | 1776 / 1441 | 1729 / 1479 | 0.990 (0.87-3.26) | 1.026 |
+| Float x + y 1000000 | 768 / 603.3 | 743.8 / 599.1 | 0.966 (0.88-4.92) | 0.993 |
+| Float a • x 1000000 | 546.4 / 463.5 | 541.7 / 478.2 | 1.055 (0.75-4.07) | 1.032 |
+| Float Axpy.axpy a x y 1000000 | 726.2 / 616.7 | 737.2 / 610.9 | 1.005 (0.81-4.04) | 0.991 |
+| Float inner Float x y 1000000 | 633.7 / 515.2 | 627.4 / 500.8 | 1.032 (0.66-4.54) | 0.972 |
+| Float32 sum x[i] 1000000 | 1527 / 1293 | 1677 / 1246 | 0.905 (0.70-2.81) | 0.964 |
+| Float32 set x[i] := v 1000000 | 1624 / 1421 | 1731 / 1382 | 0.957 (0.89-4.24) | 0.972 |
+| Complex64 sum x[i] 1000000 | 1611 / 1256 | 1595 / 1237 | 0.933 (0.76-4.60) | 0.985 |
+| Complex64 set x[i] := v 1000000 | 1698 / 1475 | 1696 / 1452 | 1.003 (0.82-5.10) | 0.985 |
+| Complex64 x + y 1000000 | 1769 / 1573 | 1792 / 1507 | 0.988 (0.74-3.82) | 0.958 |
+| Complex64 c • x 1000000 | 1048 / 885.9 | 1099 / 871.7 | 0.979 (0.56-7.86) | 0.984 |
+| Float matVecMul 256 | 37.69 / 29.55 | 37.79 / 28.98 | 0.958 (0.79-3.28) | 0.981 |
+| Float matMul 128 | 1508 / 1269 | 1660 / 1246 | 0.977 (0.77-3.32) | 0.982 |
+
+  (Round 1 had one 2.5x outlier run of the new binary: wall 28 s against 13 s, the medians and minima above
+  are not affected by it; the paired min-max range shows it.)
+
+So there is no reproducible regression; the 4-round TensorOps/ForAll excess is placement/clock noise of this
+machine. The method above (`git archive c006dea` into a scratch directory) reproduces the baseline for a rerun.
+
+#### C comparison of `rowFastB` and `rowAllB` (ShortRowBenchmark)
+
+`.lake/build/ir/Benchmarks/ShortRowBenchmark.c` of the baseline (`NumLean_Meta_ForAll_` → `NumLean_`,
+`forAllInRcoNativeLoop` → `foldRcoNativeLoop`, SSA numbers normalised) against now: the functions `rowFastB`
+(`for_all_fast`, `MProd2` state) and `rowAllB` (`for_all`, same body), their `___boxed` variants, their
+specialised loops (`forAllInRcoNativeMProd2Loop___at_…rowFastB_spec__1`,
+`foldRcoNativeLoop___at_…rowAllB_spec__0`, `Buffer.setBangImpl___at_…rowFastB_spec__0`) and all other common
+functions (192 in the new file) are identical (script: split into functions, rename, compare text). The only difference between
+the files is that the baseline has four extra functions,
+`foldRcoNativeLoop___at_…rowAll_spec__0{,___boxed,___redArg,___redArg___boxed}`, the `for_all` loop of row (c)
+with one `Float` accumulator; it is now the same function as the `for_all_fast` loop of row (a),
+`…rowFast_spec__0`, which has an identical body (checked after renaming), so the compiler emits one copy
+(s2). `Tests/ForAllNotation.c`: see s2-s6, byte-identical across s5/s6.
+
+#### Gate checks
+
+- `lake build NumLeanAll Tests` passes (3789 jobs), no `warning:` or `error:` line in the whole log. `lake
+  exe tests` passes ("tests done!") after one fix: the four `break`/`return` error tests that s6 added to
+  `Tests/ForAllNotation.lean` were `def … : Nat := …`, which are closed constants whose initialiser runs the elaboration-error placeholder when the test
+  executable starts (a runtime panic from `_init_…breakInForAll`); they are
+  `example : Nat := …` now, the `#guard_msgs` still pass.
+- `NumLean.lean` lists every module under `NumLean/` and no absent one; every `NumLean`/`Tests`/`Benchmarks`
+  import in `NumLean/`, `Tests/` and `Benchmarks/` resolves to a file.
+- Grep over `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean`, `NumLean/Interfaces/README.md` for
+  every name removed or moved in Phase 3 (the table below): empty, except file names
+  `…/ForAllIn.lean` in docstrings.
+- `ls NumLean/Meta/ForAll` shows `Notation.lean` only.
+- Benchmark state: `ForAllBenchmark` and `FloatArrayTensorBenchmark` build and run (s1); `FloatArrayTensorBenchmark`
+  lost the Vector rows in s7, the FoldProfile rows stay.
+
+### Phase 3: removed and moved names (old → new), for Phase 7's table
+
+| Old | New |
+| --- | --- |
+| `NumLean.Meta.ForAll.RcoNativeStep`, `rcoNativeEntriesFrom`, `rcoNativeEntries`, `LawfulRcoNativeStep`, `mem_rcoNativeEntries`, `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`, `instRcoNativeStep{Nat,Int,UInt64,USize}` (copies in `Meta/ForAll/RcoNative.lean`) | deleted; the `NumLean.*` versions of `Interfaces/Fold/RcoNative.lean` are the only ones. The Meta `LawfulRcoNativeStep` fields (`card`, `entryEquiv`, `entries_eq_finRange`) are gone |
+| `forAllInRcoNativeLoop`, `forAllInRcoNativeLoop_eq_foldl` | deleted; `foldRcoNativeLoop`, `foldRcoNativeLoop_eq_foldl` (`Interfaces/Fold/RcoNative.lean`) |
+| `rcoNativeEntriesFrom_{nat,int,uint64}_{ge,nodup,mem}`, `rcoNativeEntries_{nat,int,uint64}_{nodup,mem}` (private), `instLawfulRcoNativeStep{Nat,Int,UInt64}` | `rcoNativeEntriesFrom_ge`, `rcoNativeEntriesFrom_nodup`, `rcoNativeEntriesFrom_mem`, `instLawfulRcoNativeStep` (generic over `Std.IsLinearOrder`, `Std.LawfulOrderLT`; `USize` is lawful now) |
+| `rcoNativeEntries_zero_nat_map_val`, `Fold.finViewZeroNat`, `Fold.fold_zeroNat_eq_fin_foldl` | deleted (`rcoNativeEntries_nat_map_val`, `finViewNat 0 n`, `fold_nat_eq_fin_foldl 0 n`) |
+| `RcoNativeStep` fields | new fields `lt_next`, `next_le_of_lt` |
+| `NumLean.Meta.ForAll.ForAllIn'`, `LawfulForAllIn'` | `NumLean.ForAllIn'`, `NumLean.LawfulForAllIn'` (`Interfaces/Fold/ForAllIn.lean`) |
+| `NumLean.Meta.ForAll.ForAllIn` (unprimed) and its instance | deleted (no user) |
+| `NumLean.Meta.ForAll.forAllInRcoNativeMProd{2..6}Loop`, `instForAllIn'RcoNative{,MProd2..6}`, `instLawfulForAllIn'RcoNative{,MProd2..6}` | same names in `NumLean` (`Interfaces/Fold/ForAllIn.lean`; the loops, instances and `forAllInRcoNativeMProd{n}Loop_eq_foldRcoNativeLoop` are generated by `rco_native_mprod_loop n`) |
+| `forAllInRcoNativeMProd{2..6}Loop_eq_foldl` | `forAllInRcoNativeMProd{n}Loop_eq_foldRcoNativeLoop` (+ `foldRcoNativeLoop_eq_foldl`) |
+| `NumLean.Meta.ForAll.ForAllInProfile`, `LawfulForAllInProfile` and their instances | `NumLean.ForAllInProfile`, `NumLean.LawfulForAllInProfile` (`Data/HTuple/ForAllIn.lean`) |
+| `NumLean/Meta/ForAll/{Basic,RcoNative,HTuple}.lean` | `Interfaces/Fold/ForAllIn.lean`, `Data/HTuple/ForAllIn.lean` (only `Meta/ForAll/Notation.lean` is left in `Meta/ForAll/`) |
+| `for_all_fast` target `NumLean.Meta.ForAll.ForAllIn'.forAllIn'` | `NumLean.ForAllIn'.forAllIn'` |
+| `inferForAllControlInfo`, `inferForAllFastControlInfo` (builtin handlers), `inferForAllControlInfoNested`, `inferForAllFastControlInfoNested`, `expandDoForAll`/`expandDoForAllFast` bodies, `elabDoForAll`/`elabDoForAllFast` bodies | `expandForAllPattern`, `forAllControlInfo`, `elabDoForAllCore`; the `meta` handlers `inferForAllControlInfo`, `inferForAllFastControlInfo`, `elabDoForAll`, `elabDoForAllFast`, `expandDoForAll`, `expandDoForAllFast` are wrappers; the two `builtin_doElem_control_info` registrations are gone |
+| `NumLean/Data/Vector/RangeIterator.lean`: `Vector.Range.{cons,head_cons,tail_cons,Valid,instMembershipRcoVector}`, `forInLeafStep` copy, `ForInRank`, `instForIn'RcoVector`, `forInRange`, `card`, `linearIndex`, `Enum`, `Enum.Valid`, `instMembershipEnum`, `instForIn'Enum`, `forInEnum`, `instHasEnumRcoVector` | deleted (kept: `FoldProfile`, `HTuple.Range.foldRange`, owner decision) |
+| `List.foldl_eq_of_perm_of_nodup_pairwise_commutes` | `List.foldl_eq_of_perm_of_pairwise_commutes_distinct` (no `_hnodup` argument) |
+| `Fold.List.Perm.of_nodup_of_forall_mem_iff`, `List.subtype_ext_of_map_val_eq`, private `map_finRange_add_eq_range'`, `NumLean.List.foldl_append_singleton`, `foldl_append_singleton_nil`, `flatten_map_singleton` | deleted (`List.perm_ext_iff_of_nodup`, `List.map_injective_iff.2 Subtype.val_injective`, `List.range'_eq_map_range` + `List.map_coe_finRange_eq_range`) |
+| private `Fold.List.foldl_add_eq_add_sum` (×2), private `Fold.List.foldl_mul_eq_mul_prod`, `Fold.foldl_guarded_eq_filterMap`, private `RangeMonoEmbedding.foldl_guarded_eq_filterMap`, hand-written `FinRangeView.sum_entries_eq_fin_sum`, `fold_eq_fin_sum` | `List.foldl_mul_eq_mul_prod`, `List.foldl_add_eq_add_sum` (`@[to_additive]`), `List.foldl_guarded_eq_filterMap` in the new `Mathlib/Data/List/Fold.lean`; `FinRangeView.sum_entries_eq_fin_sum`, `fold_eq_fin_sum` generated by `@[to_additive]` under the same names |
+| `FinRangeView` fields `fromFin`, `mem_fromFin`, `toFin`, `toFin_fromFin`, `fromFin_toFin`, `entries_eq` (with `fromFin`) | fields `size`, `equiv`, `entries_eq`; `fromFin`, `toFin`, `mem_fromFin`, `toFin_fromFin`, `fromFin_toFin` are derived; `FinRangeView.rangeIsoFin` deleted (= `view.equiv`) |
+| `Fold.fold_ext` proof (about 100 lines) | same statement, proved from `fold_getElem_setElem_ext`; new `instance LawfulSetElem cont (Fin n)` (`Interfaces/SetElem.lean`) |
+| `RangeEquiv`, `RangeIso`, `RangeEmbedding`, `RangeMonoEmbedding` binders `[Fold] [LawfulFold]` | only `[FoldEntries]` (`ofSubtypeEquivAll`, `fold_eq_of_pairwise_commutes`, `RangeIso.fold_eq`, `fold_eq_guarded` keep `[Fold] [LawfulFold]`) |
+| `fold_htuple_outer_inner_eq_prod`, `fold_rco_outer_inner_eq_prod`, `tensorScatterAdd_eq_orderedFold`, `tensorScatterContributionSum_eq_finsetSum` | deleted |
+| private `Fold.mem_prodEntries`, `prodEntries_nodup` (`LawfulFold` binders) | public `Fold.mem_prodEntries`, `Fold.prodEntries_nodup` (hypotheses on the factors' entries) |
+| the inlined pairing and entries script of `htupleProdRangeIso` | `htupleProdEquiv`, `foldHTupleEntries_prod`; `htupleProdRangeIso` is `RangeIso.ofSubtypeEquiv …` |
+| `[DecidableLT α]` binder of the declarations in `Data/HTuple/Fold.lean`, `[LawfulFold]` binder of `fold_htuple_prod_eq_outer_inner` and `fold_rco_prod_eq_outer_inner` | removed (unused) |
+| `LexOrder`/`ColexOrder`/`ElementwiseOrder` `linearOrderOf`/`ltOf`/`leOf` bodies (×3) | `linearOrderOfVal`, `ltOfVal`, `leOfVal` and one-liners; the 13 × 12 scalar instances by `wrapper_linear_orders`, `wrapper_orders` |
+| `NumLean.List.lexLT`, `lexLE`, `colexLT`, `colexLE`, `elementwiseLT`, `elementwiseLE` | deleted (unused) |
+| the four tuple-index macro bodies in `Interfaces/SetElem.lean` | one `private meta def tupleIndexTerm` |
+
+#### Phase 3: account of every finding
+
+| Finding | Status |
+| --- | --- |
+| M4 (`Meta/ForAll` runtime stack serves only `for_all_fast`) | done / kept: owner decision 2 keeps the fast path; the stack is split (s4) and its docstring says what the fast path is (arity loops with unboxed `MProd` components, measured in s5) |
+| M9 (`RcoNative` twice) | done, s2 |
+| M10 (two near-identical elaborators) | done, s6 (the two `builtin_doElem_control_info` registrations are removed, see s6) |
+| M11 (per-type enumeration proofs) | done, s3 (direct generic induction; core's `Std.Rco.toList` route not needed) |
+| M12 (arity copies) | done, s5 (kept for codegen, generated by one macro; `_eq_foldl` proved once) |
+| M28 (runtime classes in `Meta`) | done, s4 |
+| I15 (`foldl_eq_of_perm_of_nodup_pairwise_commutes`) | done, s8 |
+| I16 (`RcoNativeStep` twice) | done, s2 |
+| I17 (step laws, `USize` lawful) | done, s3 |
+| I18 (Order copy-paste, unused `List.lexLT` …) | done, s15 (162 of the estimated 250 lines; no global `LT (LexOrder α)` instance, by the step's own rule; `List.elementwiseLT`/`lexLT` were unused and are deleted rather than replaced by Mathlib's/core's) |
+| I19 Fold/List items (`Perm.of_nodup_of_forall_mem_iff`, `subtype_ext_of_map_val_eq`, `map_finRange_add_eq_range'`) | done, s8. The other I19 items (`Algebra/Equiv` transfer instances, `sigmaEquivProd`, `RCOps.re_foldl_add_init`, `tensor_getElem_congr`) are not Fold/List and stay with their later phases |
+| I20 (copies inside the Fold files) | done: sum/guarded lemmas, `to_additive` twins and `finViewZeroNat` in s9, `fold_ext` in s10 |
+| I23 (tuple-index macro body) | done, s16 |
+| I30 (`FinRangeView` re-encodes an `Equiv`) | done, s11 |
+| I34 (Fold binder soup) | done, s12 (`RangeEmbedding` takes its `FoldEntries` binders on the header, see s12) |
+| V8 (HTuple traversals; `FoldProfile`, `Range.toList`) | done / decided: `Range.toList` went in Phase 1; `FoldProfile` is kept as the fast HTuple loop (owner decision after s1, 0.27 ms against 2.7 ms ForInProfile and 26 ms Fold); `Fold` and `ForInProfile` stay canonical |
+| V9 (`Data/Vector/RangeIterator.lean`) | done, s7 |
+| V19 (restated / `.symm` lemmas, `htupleProdRangeIso`, prod cases) | done, s13 (`RangeIso.mk'` is the existing `RangeIso.ofSubtypeEquiv`) |
+| V30 (binder soup) | Fold/Prod/HTuple-iterator parts done (s7, s14); the `Vector/TensorAlgebra`, `TensorType`, `TensorScatter` layout binders, `HTuple/Basic` and the monomorphic universes are Phase 6/7 |
+
+Status (Phase 3): all items above are done or recorded as decided; the full build, `lake exe tests`, the
+removed-names grep and the benchmark/codegen comparison pass; gate review pending.
 
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed

@@ -273,7 +273,7 @@ info: (let sum := 0;
 
 /-- error: `for_all` does not support `break`; use `for` for early exit -/
 #guard_msgs in
-def breakInForAll : Nat := Id.run do
+example : Nat := Id.run do
   let mut acc := 0
   for_all i in (0 : Nat)...3 do
     if i == 1 then break
@@ -282,7 +282,7 @@ def breakInForAll : Nat := Id.run do
 
 /-- error: `for_all` does not support `return` from the loop body -/
 #guard_msgs in
-def returnInForAll : Nat := Id.run do
+example : Nat := Id.run do
   let mut acc := 0
   for_all i in (0 : Nat)...3 do
     if i == 1 then return 7
@@ -291,7 +291,7 @@ def returnInForAll : Nat := Id.run do
 
 /-- error: `for_all_fast` does not support `break`; use `for` for early exit -/
 #guard_msgs in
-def breakInForAllFast : Nat := Id.run do
+example : Nat := Id.run do
   let mut acc := 0
   for_all_fast i in (0 : Nat)...3 do
     if i == 1 then break
@@ -300,7 +300,7 @@ def breakInForAllFast : Nat := Id.run do
 
 /-- error: `for_all_fast` does not support `return` from the loop body -/
 #guard_msgs in
-def returnInForAllFast : Nat := Id.run do
+example : Nat := Id.run do
   let mut acc := 0
   for_all_fast i in (0 : Nat)...3 do
     if i == 1 then return 7
