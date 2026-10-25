@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.Fold.Basic
 public import NumLean.Interfaces.Fold.Filter
 public import NumLean.Interfaces.SetElem
+public import NumLean.Mathlib.Data.List.Fold
 public import Mathlib.Algebra.Group.Defs
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
@@ -13,12 +14,6 @@ namespace NumLean
 namespace Fold
 
 universe u v w x y
-
-private theorem List.foldl_add_eq_add_sum [AddCommMonoid A] (xs : List α) (f : α → A) (init : A) :
-    xs.foldl (fun acc x => acc + f x) init = init + (xs.map f).sum := by
-  induction xs generalizing init with
-  | nil => simp
-  | cons x xs ih => simp [List.foldl, ih, add_assoc]
 
 private theorem List.eq_singleton_of_mem_nodup_unique {α : Type u} {xs : List α} {a : α}
     (ha : a ∈ xs) (hnd : xs.Nodup) (huniq : ∀ b ∈ xs, b = a) : xs = [a] := by
@@ -152,18 +147,6 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
       simpa using hfilter
     rw [hfilter']
     simp [h]
-
-theorem foldl_guarded_eq_filterMap {α β : Type u} (xs : List α) (init : β)
-    (p : α → Prop) [DecidablePred p] (f : (a : α) → p a → β → β) :
-    xs.foldl (fun acc a => if h : p a then f a h acc else acc) init =
-      (xs.filterMap fun a => if h : p a then some (⟨a, h⟩ : {a // p a}) else none).foldl
-        (fun acc a => f a.1 a.2 acc) init := by
-  induction xs generalizing init with
-  | nil => rfl
-  | cons x xs ih =>
-      by_cases hx : p x
-      · simp [hx, ih]
-      · simp [hx, ih]
 
 open Fold Classical in
 theorem fold_eq_sum {A ρ ι} [m : Membership ι ρ] [AddCommMonoid A]

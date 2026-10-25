@@ -843,6 +843,28 @@ are `List.map_injective_iff.2 Subtype.val_injective`), private `map_finRange_add
 and the user-less `NumLean.List.foldl_append_singleton`, `foldl_append_singleton_nil`,
 `flatten_map_singleton`.
 
+### s9: copies inside the Fold files (I20 without `fold_ext`)
+
+- New `NumLean/Mathlib/Data/List/Fold.lean` (root namespace `List`, in `NumLean.lean`, imported by
+  `Fold/Lemmas.lean`, `Fold/Fin.lean`, `Fold/Embedding.lean`). Neither core nor Mathlib has the
+  statement (core: `List.sum_eq_foldl`, Mathlib: `List.prod_eq_foldl`, both only for `init = 0`/`1`),
+  so it holds `@[to_additive] List.foldl_mul_eq_mul_prod` (additive form `List.foldl_add_eq_add_sum`)
+  and `List.foldl_guarded_eq_filterMap`
+  (`xs.foldl (fun acc a => if h : p a then g (k a h) acc else acc) init =
+  (xs.filterMap fun a => if h : p a then some (k a h) else none).foldl (fun acc b => g b acc) init`).
+- Deleted: the private `Fold.List.foldl_add_eq_add_sum` of `Lemmas.lean` and of `Fin.lean`, the private
+  `Fold.List.foldl_mul_eq_mul_prod`, the public `Fold.foldl_guarded_eq_filterMap` (`Lemmas.lean`, no
+  user) and the private `RangeMonoEmbedding.foldl_guarded_eq_filterMap` (`Embedding.lean`;
+  `fold_eq_guarded` instantiates the general lemma with `p b := e.guard b.1 b.2`,
+  `k b h := e.invFun b.1 b.2 h`, `g a acc := f a.1 a.2 acc`).
+- `FinRangeView.prod_entries_eq_fin_prod` and `fold_eq_fin_prod` carry `@[to_additive]`; the
+  hand-written `sum_entries_eq_fin_sum` and `fold_eq_fin_sum` are deleted and generated under the same
+  names (`to_additive` translated both without help).
+- Deleted `Fold.finViewZeroNat`, `Fold.fold_zeroNat_eq_fin_foldl` and `rcoNativeEntries_zero_nat_map_val`
+  (no user left; `finViewNat` uses `rcoNativeEntries_nat_map_val`). `Tests/FoldFin.lean` uses
+  `finViewNat 0 n`: `fromFin i = 0 + i`, so the examples that were `rfl` are now `simp [Fold.finViewNat]`
+  (`size = n` stays `rfl`).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 

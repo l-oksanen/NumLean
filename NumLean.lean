@@ -244,6 +244,7 @@ public import NumLean.Mathlib.Analysis.SpecialFunctions.Reference
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 public import NumLean.Mathlib.Data.Int.Abs
 public import NumLean.Mathlib.Data.Int.Floor
+public import NumLean.Mathlib.Data.List.Fold
 public import NumLean.Mathlib.Data.Nat.Log2
 public import NumLean.Mathlib.Data.Real.Scientific
 public import NumLean.Mathlib.Rounding

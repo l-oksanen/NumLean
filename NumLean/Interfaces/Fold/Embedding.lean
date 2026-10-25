@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.Fold.RangeIso
+public import NumLean.Mathlib.Data.List.Fold
 
 @[expose] public section
 
@@ -153,32 +154,6 @@ structure RangeMonoEmbedding {ρ : Type u} {σ : Type v} {α : Type w} {β : Typ
 
 namespace RangeMonoEmbedding
 
-private theorem foldl_guarded_eq_filterMap {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
-    {γ : Type y} {dρ : Membership α ρ} {dσ : Membership β σ}
-    [FoldEntries ρ α dρ] [FoldEntries σ β dσ] [Fold ρ] [Fold σ]
-    [LawfulFold ρ α dρ] [LawfulFold σ β dσ]
-    {xs : ρ} {ys : σ} (e : RangeMonoEmbedding xs ys)
-    (entries : List {b : β // b ∈ ys}) (init : γ)
-    (f : (a : α) → a ∈ xs → γ → γ) :
-    entries.foldl
-        (fun acc b =>
-          if h : e.guard b.1 b.2 then
-            f (e.invFun b.1 b.2 h).1 (e.invFun b.1 b.2 h).2 acc
-          else
-            acc) init =
-      (entries.filterMap fun b =>
-          if h : e.guard b.1 b.2 then
-            some (e.invFun b.1 b.2 h)
-          else
-            none).foldl (fun acc a => f a.1 a.2 acc) init := by
-  induction entries generalizing init with
-  | nil => rfl
-  | cons b entries ih =>
-      simp only [List.foldl_cons]
-      by_cases h : e.guard b.1 b.2
-      · simp [h, ih]
-      · simp [h, ih]
-
 /-- Every range is an ordered guarded embedding into itself. -/
 def refl {ρ : Type u} {α : Type v}
     {d : Membership α ρ} [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d]
@@ -220,7 +195,8 @@ theorem fold_eq_guarded {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
         f (e.invFun b hb h).1 (e.invFun b hb h).2 acc
       else
         acc)]
-  rw [foldl_guarded_eq_filterMap e]
+  rw [List.foldl_guarded_eq_filterMap (entries ys) init (fun b => e.guard b.1 b.2)
+    (fun b h => e.invFun b.1 b.2 h) (fun a acc => f a.1 a.2 acc)]
   rw [e.entries_filterMap_invFun_eq]
 
 end RangeMonoEmbedding

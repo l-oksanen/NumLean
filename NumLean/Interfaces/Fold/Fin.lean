@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.Fold.RcoNative
+public import NumLean.Mathlib.Data.List.Fold
 public import Mathlib.Data.List.FinRange
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -13,18 +14,6 @@ public import Batteries.Data.List.Lemmas
 namespace NumLean
 
 namespace Fold
-
-private theorem List.foldl_add_eq_add_sum [AddCommMonoid A] (xs : List α) (f : α → A) (init : A) :
-    xs.foldl (fun acc x => acc + f x) init = init + (xs.map f).sum := by
-  induction xs generalizing init with
-  | nil => simp
-  | cons x xs ih => simp [List.foldl, ih, add_assoc]
-
-private theorem List.foldl_mul_eq_mul_prod [CommMonoid A] (xs : List α) (f : α → A) (init : A) :
-    xs.foldl (fun acc x => acc * f x) init = init * (xs.map f).prod := by
-  induction xs generalizing init with
-  | nil => simp
-  | cons x xs ih => simp [List.foldl, ih, mul_assoc]
 
 /-- A folded range viewed as a finite range.
 
@@ -69,21 +58,7 @@ theorem fold_eq_fin_foldl {β : Type w} (view : FinRangeView xs) (init : β)
   rw [Fin.foldl_eq_foldl_finRange]
   simp [List.foldl_map]
 
-theorem sum_entries_eq_fin_sum [DecidableEq {a : α // a ∈ xs}] [AddCommMonoid A]
-    (view : FinRangeView xs)
-    (f : {a : α // a ∈ xs} → A) :
-    ∑ a ∈ (NumLean.entries xs).toFinset, f a =
-      ∑ i : Fin view.size, f ⟨view.fromFin i, view.mem_fromFin i⟩ := by
-  rw [view.entries_eq]
-  have hnodup :
-      ((List.finRange view.size).map fun i =>
-        (⟨view.fromFin i, view.mem_fromFin i⟩ : {a : α // a ∈ xs})).Nodup := by
-    rw [← view.entries_eq]
-    exact LawfulFold.entries_nodup (xs := xs)
-  rw [List.sum_toFinset _ hnodup]
-  rw [Fin.sum_univ_def]
-  simp [List.map_map, Function.comp_def]
-
+@[to_additive]
 theorem prod_entries_eq_fin_prod [DecidableEq {a : α // a ∈ xs}] [CommMonoid A]
     (view : FinRangeView xs)
     (f : {a : α // a ∈ xs} → A) :
@@ -99,15 +74,7 @@ theorem prod_entries_eq_fin_prod [DecidableEq {a : α // a ∈ xs}] [CommMonoid 
   rw [Fin.prod_univ_def]
   simp [List.map_map, Function.comp_def]
 
-theorem fold_eq_fin_sum [AddCommMonoid A] (view : FinRangeView xs) (init : A)
-    (f : (a : α) → a ∈ xs → A) :
-    Fold.fold xs init (fun a h acc => acc + f a h) =
-      init + ∑ i : Fin view.size, f (view.fromFin i) (view.mem_fromFin i) := by
-  rw [view.fold_eq_fin_foldl]
-  rw [Fin.foldl_eq_foldl_finRange]
-  rw [List.foldl_add_eq_add_sum]
-  rw [Fin.sum_univ_def]
-
+@[to_additive]
 theorem fold_eq_fin_prod [CommMonoid A] (view : FinRangeView xs) (init : A)
     (f : (a : α) → a ∈ xs → A) :
     Fold.fold xs init (fun a h acc => acc * f a h) =
@@ -141,38 +108,6 @@ def ofEntries [DecidableEq {a : α // a ∈ xs}] : FinRangeView xs where
     simp [List.get_eq_getElem]
 
 end FinRangeView
-
-/-- Finite view of the zero-origin Nat range `0...n`. -/
-def finViewZeroNat (n : Nat) : FinRangeView (0...n : Std.Rco Nat) where
-  size := n
-  fromFin i := i
-  mem_fromFin i := by
-    rw [Std.Rco.mem_iff]
-    exact ⟨Nat.zero_le _, i.isLt⟩
-  toFin a h := ⟨a, by
-    rw [Std.Rco.mem_iff] at h
-    exact h.2⟩
-  toFin_fromFin i := by
-    apply Fin.ext
-    rfl
-  fromFin_toFin a h := rfl
-  entries_eq := by
-    refine List.map_injective_iff.2 Subtype.val_injective ?_
-    change (rcoNativeEntries (0...n : Std.Rco Nat)).map Subtype.val =
-      (List.map (fun i : Fin n => (⟨↑i, by
-        rw [Std.Rco.mem_iff]
-        exact ⟨Nat.zero_le ↑i, i.isLt⟩⟩ : {x : Nat // x ∈ (0...n : Std.Rco Nat)}))
-        (List.finRange n)).map Subtype.val
-    rw [rcoNativeEntries_zero_nat_map_val]
-    simp [List.map_map, Function.comp_def]
-
-theorem fold_zeroNat_eq_fin_foldl {β : Type u} (n : Nat) (init : β)
-    (f : (i : Nat) → i ∈ (0...n : Std.Rco Nat) → β → β) :
-    Fold.fold (0...n : Std.Rco Nat) init f =
-      Fin.foldl (finViewZeroNat n).size
-        (fun acc i => f ((finViewZeroNat n).fromFin i) ((finViewZeroNat n).mem_fromFin i) acc)
-        init :=
-  (finViewZeroNat n).fold_eq_fin_foldl init f
 
 /-- Finite view of the Nat range `lo...hi`. -/
 def finViewNat (lo hi : Nat) : FinRangeView (lo...hi : Std.Rco Nat) where

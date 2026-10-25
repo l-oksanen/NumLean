@@ -322,11 +322,6 @@ theorem rcoNativeEntries_nat_map_val (xs : Std.Rco Nat) :
     (rcoNativeEntries xs).map Subtype.val = List.range' xs.lower (xs.upper - xs.lower) := by
   exact rcoNativeEntriesFrom_nat_map_val xs xs.lower (RcoNativeStep.le_refl xs.lower)
 
-theorem rcoNativeEntries_zero_nat_map_val (n : Nat) :
-    (rcoNativeEntries (0...n : Std.Rco Nat)).map Subtype.val = List.range n := by
-  rw [List.range_eq_range']
-  simpa using rcoNativeEntries_nat_map_val (0...n : Std.Rco Nat)
-
 /-- Scalar finite indices are exactly the zero-origin native range `0...n`. -/
 def finEquivZeroRange (n : Nat) : Fin n ≃ {i : Nat // i ∈ (0...n : Std.Rco Nat)} where
   toFun i := ⟨i.1, by
