@@ -15,8 +15,8 @@ structure RangeEquiv {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
     [LawfulFold ρ α dρ] [LawfulFold σ β dσ]
     (xs : ρ) (ys : σ) extends {a : α // a ∈ xs} ≃ {b : β // b ∈ ys} where
   entries_perm :
-    (LawfulFold.entries (ρ := σ) (α := β) ys).Perm
-      ((LawfulFold.entries (ρ := ρ) (α := α) xs).map toEquiv)
+    (entries ys).Perm
+      ((entries xs).map toEquiv)
 
 /-- Order-preserving isomorphism between two lawful folded ranges. -/
 structure RangeIso {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
@@ -25,8 +25,8 @@ structure RangeIso {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
     [LawfulFold ρ α dρ] [LawfulFold σ β dσ]
     (xs : ρ) (ys : σ) extends RangeEquiv xs ys where
   entries_eq :
-    LawfulFold.entries (ρ := σ) (α := β) ys =
-      (LawfulFold.entries (ρ := ρ) (α := α) xs).map toEquiv
+    entries ys =
+      (entries xs).map toEquiv
 
 namespace RangeEquiv
 
@@ -37,8 +37,8 @@ def ofSubtypeEquiv {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
     {xs : ρ} {ys : σ}
     (e : {a : α // a ∈ xs} ≃ {b : β // b ∈ ys})
     (hentries :
-      (LawfulFold.entries (ρ := σ) (α := β) ys).Perm
-        ((LawfulFold.entries (ρ := ρ) (α := α) xs).map e)) :
+      (entries ys).Perm
+        ((entries xs).map e)) :
     RangeEquiv xs ys where
   toEquiv := e
   entries_perm := hentries
@@ -113,16 +113,16 @@ theorem fold_eq_of_pairwise_commutes {ρ : Type u} {σ : Type v} {α : Type w} {
   rw [LawfulFold.fold_eq_foldl (xs := xs) (init := init)
     (f := fun a ha acc => f (e.toEquiv ⟨a, ha⟩).1 (e.toEquiv ⟨a, ha⟩).2 acc)]
   calc
-    (LawfulFold.entries (ρ := σ) (α := β) ys).foldl
+    (entries ys).foldl
         (fun acc b => f b.1 b.2 acc) init =
-      ((LawfulFold.entries (ρ := ρ) (α := α) xs).map e.toEquiv).foldl
+      ((entries xs).map e.toEquiv).foldl
         (fun acc b => f b.1 b.2 acc) init := by
         apply List.foldl_eq_of_perm_of_nodup_pairwise_commutes
         · exact LawfulFold.entries_nodup (ρ := σ) (α := β) ys
         · exact e.entries_perm
         · intro a b ha hb hne acc
           exact hcomm a b hne acc
-    _ = (LawfulFold.entries (ρ := ρ) (α := α) xs).foldl
+    _ = (entries xs).foldl
         (fun acc a => f (e.toEquiv a).1 (e.toEquiv a).2 acc) init := by
         simp [List.foldl_map]
 
@@ -137,8 +137,8 @@ def ofSubtypeEquiv {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
     {xs : ρ} {ys : σ}
     (e : {a : α // a ∈ xs} ≃ {b : β // b ∈ ys})
     (hentries :
-      LawfulFold.entries (ρ := σ) (α := β) ys =
-        (LawfulFold.entries (ρ := ρ) (α := α) xs).map e) :
+      entries ys =
+        (entries xs).map e) :
     RangeIso xs ys where
   toEquiv := e
   entries_perm := by rw [hentries]
@@ -187,9 +187,9 @@ theorem fold_eq {ρ : Type u} {σ : Type v} {α : Type w} {β : Type x}
   rw [LawfulFold.fold_eq_foldl (xs := ys) (init := init) (f := f)]
   rw [LawfulFold.fold_eq_foldl (xs := xs) (init := init)
     (f := fun a ha acc => f (e.toEquiv ⟨a, ha⟩).1 (e.toEquiv ⟨a, ha⟩).2 acc)]
-  change (LawfulFold.entries (ρ := σ) (α := β) ys).foldl
+  change (entries ys).foldl
       (fun acc a => f a.1 a.2 acc) init =
-    (LawfulFold.entries (ρ := ρ) (α := α) xs).foldl
+    (entries xs).foldl
       (fun acc a => f (e.toEquiv a).1 (e.toEquiv a).2 acc) init
   rw [e.entries_eq]
   simp [List.foldl_map]

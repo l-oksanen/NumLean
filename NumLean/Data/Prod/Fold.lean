@@ -156,8 +156,8 @@ instance (priority := low) instLawfulFoldRcoProd {α : Type u} {β : Type v}
     change List.foldl
       (fun acc a => List.foldl (fun acc b => f (a.1, b.1) (by
         rw [mem_rco_prod_iff]
-        exact ⟨a.2, b.2⟩) acc) acc (LawfulFold.entries (ρ := Std.Rco β) (α := β) (xs.lower.2...xs.upper.2 : Std.Rco β)))
-      init (LawfulFold.entries (ρ := Std.Rco α) (α := α) (xs.lower.1...xs.upper.1 : Std.Rco α)) =
+        exact ⟨a.2, b.2⟩) acc) acc (entries (xs.lower.2...xs.upper.2 : Std.Rco β)))
+      init (entries (xs.lower.1...xs.upper.1 : Std.Rco α)) =
         (prodEntries (xs.lower.1...xs.upper.1 : Std.Rco α)
           (xs.lower.2...xs.upper.2 : Std.Rco β)).foldl (fun acc a => f a.1 a.2 acc) init
     simp [prodEntries, List.foldl_flatMap, List.foldl_map, prodEntry]

@@ -71,13 +71,4 @@ class LawfulFold (ρ : Type u) (α : outParam (Type v))
         (entries xs).foldl
           (fun acc a => f a.1 a.2 acc) init
 
-namespace LawfulFold
-
-  abbrev entries {ρ : Type u} {α : Type v} {d : Membership α ρ}
-    [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d] (xs : ρ) :
-    List {a : α // a ∈ xs} :=
-  NumLean.entries xs
-
-end LawfulFold
-
 end NumLean

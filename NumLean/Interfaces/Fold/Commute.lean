@@ -45,8 +45,8 @@ theorem LawfulFold.fold_eq_foldl_perm {ρ : Type u} {α : Type v} {β : Type w}
     {d : Membership α ρ} [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d]
     (xs : ρ) (init : β) (f : (a : α) → a ∈ xs → β → β)
     {entries' : List {a : α // a ∈ xs}}
-    (hperm : (LawfulFold.entries (ρ := ρ) (α := α) xs).Perm entries')
-    (hcomm : ListPairwiseCommutes (LawfulFold.entries (ρ := ρ) (α := α) xs)
+    (hperm : (entries xs).Perm entries')
+    (hcomm : ListPairwiseCommutes (entries xs)
       (fun acc a => f a.1 a.2 acc)) :
     Fold.fold xs init f = entries'.foldl (fun acc a => f a.1 a.2 acc) init := by
   rw [LawfulFold.fold_eq_foldl]
@@ -69,7 +69,7 @@ theorem LawfulFold.fold_eq_foldl_perm_of_pairwise_commutes {ρ : Type u} {α : T
     {d : Membership α ρ} [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d]
     (xs : ρ) (init : β) (f : (a : α) → a ∈ xs → β → β)
     {entries' : List {a : α // a ∈ xs}}
-    (hperm : (LawfulFold.entries (ρ := ρ) (α := α) xs).Perm entries')
+    (hperm : (entries xs).Perm entries')
     (hcomm : PairwiseCommutes xs f) :
     Fold.fold xs init f = entries'.foldl (fun acc a => f a.1 a.2 acc) init := by
   rw [LawfulFold.fold_eq_foldl]

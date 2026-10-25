@@ -143,13 +143,13 @@ structure RangeMonoEmbedding {ρ : Type u} {σ : Type v} {α : Type w} {β : Typ
     [LawfulFold ρ α dρ] [LawfulFold σ β dσ]
     (xs : ρ) (ys : σ) extends RangeEmbedding xs ys where
   entries_filterMap_invFun_eq :
-    (LawfulFold.entries (ρ := σ) (α := β) ys).filterMap
+    (entries ys).filterMap
         (fun b =>
           if h : guard b.1 b.2 then
             some (invFun b.1 b.2 h)
           else
             none) =
-      LawfulFold.entries (ρ := ρ) (α := α) xs
+      entries xs
 
 namespace RangeMonoEmbedding
 

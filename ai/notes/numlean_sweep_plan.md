@@ -223,6 +223,11 @@ Workflow-step-build: changed
   `DivInvMonoid` analogue) in `Interfaces/Algebra/Group/Basic.lean` holds `div_eq_mul_inv`,
   `zpow_zero`, `zpow_succ`, `zpow_neg`. `LawfulGroupOps` extends it and keeps only `inv_mul_cancel`
   (false in a field at `0`); `LawfulFieldOps` extends `LawfulRingOps K, LawfulDivInvMonoidOps K`.
+- I22: deleted twins of class fields: `TensorScatterAddOps.toVector_tensorScatterAdd` (field
+  `LawfulTensorScatterAddOps.toVector_tensorScatterAdd` is now `@[simp]`), `ArrayType.get_eq_getElem`
+  (use `get_eq`), `FinRangeView.toFin_fromFin_apply`, `FinRangeView.fromFin_toFin_apply` (the fields are
+  now `@[simp]`), `FinRangeView.entries_eq_finRange` (use `FinRangeView.entries_eq`), `LawfulFold.entries`
+  (use `NumLean.entries`).
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

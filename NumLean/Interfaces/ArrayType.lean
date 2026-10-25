@@ -203,9 +203,6 @@ protected theorem ind {motive : Ks → Prop} (h : ∀ a : Array K, motive (ofArr
 
 @[simp] theorem size_toArray (xs : Ks) : (toArray xs).size = size xs := (size_eq xs).symm
 
-theorem get_eq_getElem (xs : Ks) (i : Nat) (h : i < size xs) :
-    get xs i h = (toArray xs)[i]'(by simpa using h) := get_eq xs i h
-
 @[simp] theorem getElem_toArray (xs : Ks) (i : Nat) (h : i < (toArray xs).size) :
     (toArray xs)[i] = get xs i (by simpa using h) := (get_eq xs i _).symm
 

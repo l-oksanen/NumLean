@@ -48,20 +48,7 @@ namespace FinRangeView
 variable {ρ : Type u} {α : Type v} {d : Membership α ρ}
     [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d] {xs : ρ}
 
-@[simp]
-theorem toFin_fromFin_apply (view : FinRangeView xs) (i : Fin view.size) :
-    view.toFin (view.fromFin i) (view.mem_fromFin i) = i :=
-  view.toFin_fromFin i
-
-@[simp]
-theorem fromFin_toFin_apply (view : FinRangeView xs) (a : α) (h : a ∈ xs) :
-    view.fromFin (view.toFin a h) = a :=
-  view.fromFin_toFin a h
-
-theorem entries_eq_finRange (view : FinRangeView xs) :
-    NumLean.entries xs =
-      (List.finRange view.size).map fun i => ⟨view.fromFin i, view.mem_fromFin i⟩ :=
-  view.entries_eq
+attribute [simp] FinRangeView.toFin_fromFin FinRangeView.fromFin_toFin
 
 def rangeIsoFin (view : FinRangeView xs) : {a : α // a ∈ xs} ≃ Fin view.size where
   toFun a := view.toFin a.1 a.2
