@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Meta.Visualize.Basic
+public import NumLean.Data.Scalars.Float64.Basic
 
 @[expose] public section
 
@@ -131,9 +132,9 @@ def animation (frames : Array α) (timeoutMillis : Nat := 500) : Animation α wh
 
 /-- A point in 3D Euclidean space. -/
 structure Point3D where
-  x : Float
-  y : Float
-  z : Float
+  x : Float64
+  y : Float64
+  z : Float64
 deriving Inhabited, Repr, ToJson, FromJson
 
 /-- The supported primitive kinds for `Scene3D`. -/
@@ -157,7 +158,7 @@ structure Primitive3D where
   kind : Primitive3DKind
   points : Array Nat
   color : String := "#7cc7ff"
-  radius : Float := 0.05
+  radius : Float64 := 0.05
 deriving Inhabited, Repr, ToJson, FromJson
 
 /-- A simple 3D scene rendered by the NumLean canvas viewer.
@@ -170,7 +171,7 @@ structure Scene3D where
   primitives : Array Primitive3D
 deriving Inhabited, Repr, ToJson, FromJson
 
-def point3D (x y z : Float) : Point3D where
+def point3D (x y z : Float64) : Point3D where
   x := x
   y := y
   z := z
@@ -185,13 +186,13 @@ def quad3D (a b c d : Nat) (color : String := "#8ff0c7") : Primitive3D where
   points := #[a, b, c, d]
   color := color
 
-def tube3D (a b : Nat) (color : String := "#ffd166") (radius : Float := 0.05) : Primitive3D where
+def tube3D (a b : Nat) (color : String := "#ffd166") (radius : Float64 := 0.05) : Primitive3D where
   kind := .tube
   points := #[a, b]
   color := color
   radius := radius
 
-def ball3D (a : Nat) (color : String := "#ff8a80") (radius : Float := 0.08) : Primitive3D where
+def ball3D (a : Nat) (color : String := "#ff8a80") (radius : Float64 := 0.08) : Primitive3D where
   kind := .ball
   points := #[a]
   color := color

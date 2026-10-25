@@ -10,8 +10,8 @@ public import NumLean.Interfaces.Rounding.ROps
 `ElementaryFnAccuracy R` is an **assumption** on the libm of `R`: each elementary function `f`
 returns its exact value up to `ulpBudget f` units of the unit roundoff `u`, relative, plus the
 underflow bound `η`, whenever argument and result are finite. It carries data (the budgets), so it
-has no `Lawful` prefix, and it has no `Float` instance: core makes these functions opaque libm
-calls, so theorems take `[ElementaryFnAccuracy Float]` as a hypothesis. A `k`-ulp libm gives
+has no `Lawful` prefix, and it has no `Float64` instance: core makes these functions opaque libm
+calls, so theorems take `[ElementaryFnAccuracy Float64]` as a hypothesis. A `k`-ulp libm gives
 `ulpBudget = 2k`, since one ulp is `2u` relative.
 
 `ElementaryFn` and `ElementaryFn₂` enumerate the unary and binary functions, with `eval` (the
@@ -121,7 +121,7 @@ end LawfulROps
 
 /-- Accuracy assumption on the elementary functions of `R`: relative error at most
 `ulpBudget f * u` plus the underflow bound `η` when argument and result are finite. Core makes
-these functions opaque libm calls, so theorems take `[ElementaryFnAccuracy Float]` as a
+these functions opaque libm calls, so theorems take `[ElementaryFnAccuracy Float64]` as a
 hypothesis; a `k`-ulp libm gives `ulpBudget = 2k`. -/
 @[hierarchy_graph algebra_lawful]
 class ElementaryFnAccuracy (R : Type u) [ROps R] [ToReal R] where

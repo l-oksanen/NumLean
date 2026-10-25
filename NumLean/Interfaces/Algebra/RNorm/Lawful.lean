@@ -10,7 +10,7 @@ namespace NumLean
 /-- `RNorm.rnorm` is a continuous seminorm over `ℝ`: the triangle inequality, absolute
 homogeneity and continuity.
 
-It is a `Lawful*` class because rounded norms (`Float`) violate these laws (design rule 1), as
+It is a `Lawful*` class because rounded norms (`Float64`) violate these laws (design rule 1), as
 `LawfulAxpy` does for `Axpy`. The topology is a class parameter only for the continuity law.
 The laws are stated on `rnorm` and not through Mathlib's `‖·‖` because the Mathlib norm on a
 product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.

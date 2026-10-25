@@ -184,7 +184,7 @@ Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof
   if h : i < xs.size then xs.get i h else d
 
 /-- `get!` at run time: as `getDImpl`, with `default` evaluated only out of bounds (a closed term
-such as `default : Float` passed as the argument `d` would be read from its lazily initialised cell
+such as `default : Float64` passed as the argument `d` would be read from its lazily initialised cell
 at every call).
 Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof` bound of
 `ureadElem` holds and the index is a scalar below the byte size, as `Bytes.unboxIndex` needs. -/

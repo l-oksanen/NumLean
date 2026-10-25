@@ -16,7 +16,7 @@
 
 ## Using NumLean from another Lake project: `-mfma -ffp-contract=off`
 
-Specialised code (every generic NumLean function instantiated at `Float`, e.g. `DoubleDouble.mul`
+Specialised code (every generic NumLean function instantiated at `Float64`, e.g. `DoubleDouble.mul`
 or a kernel using `IEEEBinary.fma`) is compiled in the calling package, so the flags in NumLean's
 `lakefile.lean` do not reach SciLean, SciLeanFEM, SciLeanFMM or any other downstream package. Every
 downstream package must add the flags to its targets:
@@ -56,15 +56,15 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     are `read_write` (read-after-write), `getElem?_write_of_disjoint` (frame), `size_write` and
     `read_congr_offset` (the encoding does not depend on the offset), and only in the
     read-after-write direction: there is no `write (read bs) = bs`, because padding bytes and `NaN`
-    payloads are not preserved. Instances: `UInt8/16/32/64`, `Int8/16/32/64`, `Float`, `Float32`
+    payloads are not preserved. Instances: `UInt8/16/32/64`, `Int8/16/32/64`, `Float64`, `Float32`
     (`NumLean/Data/ByteRepr/Scalars.lean`), `Complex64`, `Complex32`, `Uninitialized k` (`k` padding
     bytes, reads `()`), and products with C layout and explicit padding: each field sits at a
-    multiple of its alignment and the size is padded to the largest alignment (`Float × Int8` is 16
+    multiple of its alignment and the size is padded to the largest alignment (`Float64 × Int8` is 16
     bytes, `Float32 × Int8` is 8; `Tests/ByteRepr.lean`).
   - **`Buffer K`** (`NumLean/Data/Buffer/`): the quotient of `ByteArray` by `Buffer.Rel K` (same
     element count, same decoded element at every index). Padding bytes, trailing bytes and `NaN`
     payloads are invisible, so `Buffer.ext` and `Buffer.ofArray_toArray` hold for every `K`,
-    `Float` included. Quotients are erased, so at run time a `Buffer K` is a `ByteArray`. The spec
+    `Float64` included. Quotients are erased, so at run time a `Buffer K` is a `ByteArray`. The spec
     views are `Buffer.toArray`/`Buffer.ofArray`; `Buffer.ofByteArray` is the constructor from raw
     bytes. `InPlace.lean` has `Buffer.uninit`, `ofFn`, `mapInPlace`, `zipWithInPlace`,
     `ofFnBlocks` and friends: construct into uninitialised memory, never fill and then overwrite.
@@ -92,8 +92,8 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     storage, with `nX` static. At a tensor the length is the normalized `Tensor.flatLength nI nX`
     (`NumLean/Data/Tensor/HasFlatRepr.lean`), defined as `nI` for scalar elements (`nX = 1`) and
     `nI * nX` otherwise (`flatLength_one` is `[simp]`; `flatLength_eq_mul` is not). So
-    `Float^[I] ↦ nI`, `Float^[I, J] ↦ nI * nJ`, `Float^[I] × Float^[J] ↦ nI + nJ`, and numerals
-    evaluate. A nested `Tensor (Float^[J]) I` has length `flatLength nI nJ`, equal to `nI * nJ` by
+    `Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I] × Float64^[J] ↦ nI + nJ`, and numerals
+    evaluate. A nested `Tensor (Float64^[J]) I` has length `flatLength nI nJ`, equal to `nI * nJ` by
     `flatLength_eq_mul` and not by `rfl`. A length written `n * 1` no longer matches in instance
     search. The tensor's own `size_data` stays `nI * nX`. Test: `Tests/FlatLength.lean`.
   - **`Tensor X I`** (`NumLean/Data/Tensor/Basic.lean`): `data : Ks` and `size_data : ArrayType.size
@@ -136,7 +136,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     (`x + y`, `x - y`, `a • x`, `Axpy.axpy`, `dot`/`inner`) flatten to the rank-1 `Layout.id`, so a
     call is the read of the identity layout and one call of the strided `USize` kernel: no heap
     object per call (5 before). The fixed cost went from ≈ 100 ns to 1.4–3.7 ns at `n = 2`, and the
-    L-BFGS direction at `Float^[2]` from 9.0× to 1.24× of flat loops. gemv, ger and gemm nest
+    L-BFGS direction at `Float64^[2]` from 9.0× to 1.24× of flat loops. gemv, ger and gemm nest
     `walk2` in their row and column bodies (`gemvRowsStrided`, `gerRowsStrided`, `gemmRowsStrided`,
     `gemmColsStrided`, `mulAddWalk`), and `layoutGatherImpl` (`View.extract`) runs `walk1` with
     `gatherStrided`, pushing onto a result allocated with its final capacity. Known leftovers: the
@@ -167,7 +167,7 @@ change (aligned scalar-array allocation).
 There is no `FloatArray`-based storage, no sized view of `ArrayType`, and no compatibility alias.
 `FloatArray` appears only as the baseline of the benchmarks.
 
-### Float bits and postulates
+### Float64 bits and postulates
 
 The round trip `Float.ofBits_toBits` and `Float32.ofBits_toBits` comes from Batteries
 (`Batteries.Data.Float.Lemmas`, proved from the core `Float.Model`/`Float32.Model` through the
@@ -277,7 +277,7 @@ inverse of `toRnIsometryEquiv` are in `Tests/TensorEquivAxioms.lean`.
 
 ## Finite-precision guarantees
 
-The native `Float`, `Float32`, `Complex64`, `Complex32` and their tensors carry a-priori
+The native `Float64`, `Float32`, `Complex64`, `Complex32` and their tensors carry a-priori
 error bounds against the exact real result, with no run-time cost (nothing is computed or checked
 unless the user chooses to). The plan and its measurements are in `ai/notes/rounding_plan.md`;
 this is the summary.
@@ -288,19 +288,19 @@ this is the summary.
   - `toReal` comes from `ToReal R` (`NumLean/Interfaces/ToReal.lean`): the exact real number a value
     represents, `0` for `NaN` and `±∞`.
   - `u := unitRoundoff R = toReal machinePrec / 2` and `η := underflowBound R = toReal minSubnormal / 2`
-    (`NumLean/Interfaces/Rounding/ROps.lean`). They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float`
+    (`NumLean/Interfaces/Rounding/ROps.lean`). They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float64`
     (`Float64.unitRoundoff_eq_two_zpow`, `Float64.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at
     `Float32` (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
     `NumLean/Data/Scalars/Float64/Rounding.lean` and `NumLean/Data/Scalars/Float32/Rounding.lean`.
-  - Where the scalar instances come from. `Float` and `Float32` are IEEE binary floats through core's
+  - Where the scalar instances come from. `Float64` and `Float32` are IEEE binary floats through core's
     model, stated once as the class `IEEEBinary F` (`NumLean/Data/Scalars/IEEE/Binary.lean`): the
     format, the unpacking and the definitional facts that hold by `rfl`. Every law (the standard
     model, the exact operations, the constants, the rounding family, `cellIndex`, the generic part of
     the decimal-literal laws) is proved once, in the namespace `NumLean.IEEEBinary`.
-    `ToReal Float` and `ToReal Float32` are the generic `IEEEBinary.instToReal`, and
-    `LawfulRoundingROps Float`/`Float32` are `LawfulRoundingROps.ofIEEEBinary`. Users state their
+    `ToReal Float64` and `ToReal Float32` are the generic `IEEEBinary.instToReal`, and
+    `LawfulRoundingROps Float64`/`Float32` are `LawfulRoundingROps.ofIEEEBinary`. Users state their
     results with `LawfulRoundingROps` (the intended API); the `IEEEBinary.*` lemmas are for code that
-    works with the model. The instances `IEEEBinary Float`/`Float32` are in `Float64/Rounding.lean`/
+    works with the model. The instances `IEEEBinary Float64`/`Float32` are in `Float64/Rounding.lean`/
     `Float32/Rounding.lean`, which also hold what differs per type: the numeric `u`/`η` equations, the
     table of powers of ten behind `ofScientific` and the bits of `π`.
   - `γ k = k u / (1 - k u)` is `NumLean.Rounding.gamma u k` (`NumLean/Mathlib/Rounding/Gamma.lean`),
@@ -353,7 +353,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
 ### The three tiers
 
   - **Tier 1, the standard model** for `+ - * /`: relative error `u` for `+ -`, relative `u` plus
-    absolute `η` for `* /`. Proved for `Float` and `Float32`.
+    absolute `η` for `* /`. Proved for `Float64` and `Float32`.
   - **Tier 2**: `sqrt`; the exact operations above (together with `floorInt`, `cellIndex` and
     `x - floor x`); correctly rounded literals (`OfScientific`) and `pi`. Also proved.
   - Tiers 1 and 2 are the class `LawfulRoundingROps` (`NumLean/Interfaces/Rounding/ROps.lean`).
@@ -367,16 +367,16 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean`).
   - **Tier 3, the elementary functions** (`exp`, `log`, `sin`, `pow`, ...): `ElementaryFnAccuracy R`
     (`NumLean/Interfaces/Rounding/Elem.lean`), with one `ulpBudget` per function. It is an
-    assumption and has no `Float` or `Float32` instance, because core calls opaque libm. Theorems
-    that use these functions take `[ElementaryFnAccuracy Float]` as a hypothesis. `ℝ` is an instance
+    assumption and has no `Float64` or `Float32` instance, because core calls opaque libm. Theorems
+    that use these functions take `[ElementaryFnAccuracy Float64]` as a hypothesis. `ℝ` is an instance
     with budget `0`.
 
 ### What is covered
 
 **Classes and instances.**
 
-  - `LawfulRoundingROps`: `ℝ`, `Float`, `Float32` (`NumLean/Data/Scalars/Real/Rounding.lean`, `Float64/Rounding.lean`, `Float32/Rounding.lean`).
-    `Float` and `Float32` are `LawfulRoundingROps.ofIEEEBinary` over the layer `IEEEBinary`
+  - `LawfulRoundingROps`: `ℝ`, `Float64`, `Float32` (`NumLean/Data/Scalars/Real/Rounding.lean`, `Float64/Rounding.lean`, `Float32/Rounding.lean`).
+    `Float64` and `Float32` are `LawfulRoundingROps.ofIEEEBinary` over the layer `IEEEBinary`
     (`NumLean/Data/Scalars/IEEE/Binary.lean`), with their `IEEEBinary` instances in the same two
     files; their `ToReal` is the generic `IEEEBinary.instToReal`.
   - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Real/Rounding.lean`, `Complex64/Rounding.lean`, `Complex32/Rounding.lean`, same directory).
@@ -385,7 +385,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     `LawfulRoundingRCOps.norm_mul_error_le` (`NumLean/Interfaces/Rounding/RCOpsNorm.lean`):
     `‖(z * w)~ - z̃ * w̃‖ ≤ cmulRelErr R ‖z̃‖ ‖w̃‖ + cmulAbsErr R`.
   - `ElementaryFnAccuracy ℝ` is the only tier-3 instance.
-  - Kernels, `LawfulRoundingTensorRingOps` (componentwise; instances `Buffer Float`, `Buffer Float32`,
+  - Kernels, `LawfulRoundingTensorRingOps` (componentwise; instances `Buffer Float64`, `Buffer Float32`,
     exact at `Array ℝ`) and `LawfulRoundingComplexTensorRingOps` (norm form; instances
     `Buffer Complex64`, `Buffer Complex32`, `Array ℂ`). The instances are in the
     `TensorRounding.lean` modules next to them (`Real/`, `Float64/`, `Float32/`, `Complex64/`, `Complex32/`).
@@ -454,14 +454,14 @@ the constant `twoPow F k` of `Binary.lean`, and `sterbenz`); `IEEE/OfBits.lean` 
 fields (`toReal_float_ofBits`: `toReal (Float.ofBits b) = ofBits64 b`); `IEEE/ErrorFree.lean` has the error-free transformations
 `fastTwoSum`, `twoSum`, `twoProd` and the magic-number rounding `roundToIntMagic` with their exactness theorems (proved over `ℝ` in
 `Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
-`fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float` and `Float32` proved from it
+`fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float64` and `Float32` proved from it
 once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegral`/
 `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Pack.lean` has
 `toNat_one_append` and imports Batteries' `pack_unpack_of_valid` (the generic core of
 `Float.ofBits_toBits`); `IEEE/OfRat.lean` has
 `ratToUnpackedFloat`, the correctly rounded conversion of a rational.
 
-**Examples at `Float`**, one constants-filled test per kernel with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the
+**Examples at `Float64`**, one constants-filled test per kernel with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the
 others through the named constants: `Tests/Rounding.lean`,
 `Tests/TensorRounding.lean`, `Tests/MatrixRounding.lean`, `Tests/LogSumExp.lean`,
 `Tests/LinearInterp.lean`.
@@ -508,7 +508,7 @@ all of them need `IEEEBinary F` anyway. A kernel that wants FMA is generic in
 transformations are proved from) and `toReal_fma_of_isBinaryFloat` (exact when the exact value is on
 the grid and within `maxFinite F`).
 
-At `Float`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `vfmadd` with `-mfma`,
+At `Float64`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `vfmadd` with `-mfma`,
 otherwise a call to libm.
 
 ### Exactness toolkit: error-free transformations and double-double
@@ -552,10 +552,10 @@ with `let`. The full list is in the layer docstring of `NumLean/Data/Scalars/IEE
   - It is generic in `[ROps F] [IEEEBinary F]`, like the exactness lemmas.
   - The package that compiles the kernel needs `-mfma -ffp-contract=off` (see
     [Using NumLean from another Lake project](#using-numlean-from-another-lake-project--mfma--ffp-contractoff)).
-  - Every function that returns a pair or a structure is `@[inline]`; otherwise a call at `Float` is
+  - Every function that returns a pair or a structure is `@[inline]`; otherwise a call at `Float64` is
     not specialised and is about 7 times slower (Phase 1 benchmarks in the plan note).
   - Its correctness is the composition of the `_spec` theorems; the proof is a few lines.
-  - At `Float`, format side conditions such as `3 ≤ precision Float` close by `decide +kernel`, `u` by
+  - At `Float64`, format side conditions such as `3 ≤ precision Float64` close by `decide +kernel`, `u` by
     `Float64.unitRoundoff_eq_two_zpow`, and constants given by their bits by `toReal_float_ofBits`.
 
 **Worked example.** The first step of `exp x`: `x - k·L` with `L` the float nearest `ln 2` and `k` an
@@ -588,7 +588,7 @@ theorem reduce_spec {x k L : F} (hx : ROps.IsFinite x) (hk : ROps.IsFinite k)
 
 `Tests/CodyWaite.lean` is the compiled and checked version: it proves `reduce_spec` from `twoProd_spec`
 and `sterbenz` (or the grid lemma `IsBinaryFloat.sub_of_sterbenz` for a negative product), instantiates
-it at `Float` with `ln2Hi = Float.ofBits 0x3FE62E42FEFA39EF` and `k = roundToIntMagic (x * invLn2)`,
+it at `Float64` with `ln2Hi = Float.ofBits 0x3FE62E42FEFA39EF` and `k = roundToIntMagic (x * invLn2)`,
 and `#guard`s in exact `ℚ`, on about 11000 rows, the hypotheses (for `|k| ≥ 2`) and the identity
 `r + ρ = x - k L`, and that the naive `x - k * ln2Hi` is inexact. A real `exp` then subtracts `k·L_lo`
 (the low part of `ln 2`) from `r` with an `fma`, and evaluates the table and the polynomial.
@@ -609,9 +609,9 @@ Each bound assumes that the computed result is finite (`ROps.IsFinite r`). Test 
 `Tests/Rounding.lean`, with the `#guard`s that check it:
 
 ```lean
-def safeAdd (a b : Float) :
-    Option {r : Float // |toReal r - (toReal a + toReal b)| ≤
-      unitRoundoff Float * |toReal a + toReal b|} :=
+def safeAdd (a b : Float64) :
+    Option {r : Float64 // |toReal r - (toReal a + toReal b)| ≤
+      unitRoundoff Float64 * |toReal a + toReal b|} :=
   if h : ROps.IsFinite (a + b) then
     some ⟨a + b, LawfulRoundingROps.add_error_le h⟩
   else none

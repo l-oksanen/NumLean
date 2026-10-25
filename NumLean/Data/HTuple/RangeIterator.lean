@@ -90,7 +90,7 @@ attribute [always_inline, inline, specialize] ForInProfile.forInRangeStep
 /-- Typeclass-specialized fold over a tuple range for loops that do not use `break`.
 
 Unlike `ForInProfile`, this carries the accumulator directly instead of through `ForInStep`, which
-lets scalar accumulators such as `Float` remain unboxed in compiled tight loops.  This is the way to
+lets scalar accumulators such as `Float64` remain unboxed in compiled tight loops.  This is the way to
 loop over an `HTuple` range in hot code (`HTuple.Range.foldRange`): measured about 10x faster than
 `ForInProfile` and 100x faster than `Fold` on a rank-3 range, equal to a hand-written loop.
 `Fold` and `ForInProfile` stay canonical for proofs and generic code. -/

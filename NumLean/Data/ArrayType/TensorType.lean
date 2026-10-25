@@ -7,7 +7,7 @@ public import NumLean.Data.ArrayType.Impl.TensorType
 # `TensorType` for every `ArrayType`
 
 The data-moving tensor operations only read and write elements, so one instance serves every
-storage `Ks` of scalars `K` (`Buffer Float`, `Array ℝ`, …) and is lawful for all of them.
+storage `Ks` of scalars `K` (`Buffer Float64`, `Array ℝ`, …) and is lawful for all of them.
 
 * `copyGather` builds its result block by block with `ArrayType.ofFnBlocks` (no fill): the block
   value is the source block `srcMap.get i`, the components are read from `src`.

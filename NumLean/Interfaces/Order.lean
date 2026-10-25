@@ -5,6 +5,7 @@ public import Mathlib.Order.Defs.LinearOrder
 public import Mathlib.Data.Nat.Basic
 public import Mathlib.Data.Int.Basic
 public import Mathlib.Data.UInt
+public import NumLean.Data.Scalars.Float64.Basic
 
 @[expose] public section
 
@@ -185,7 +186,7 @@ local macro "wrapper_orders " ts:ident* : command => do
 
 wrapper_linear_orders Nat Int
 
-wrapper_orders UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 Float Float32
+wrapper_orders UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 Float64 Float32
 
 end CoreScalarInstances
 

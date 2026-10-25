@@ -20,7 +20,7 @@ visit the elements in the order of the `for_all` loops, so they add in the same 
 
 The instance has `low` priority so that storage-specific instances (the `Complex64` native
 kernels) take precedence. `LawfulTensorRingOps` is registered only at the specification storage
-`Array K` (`ℝ`, `ℂ`): the float storages `Buffer Float` etc. deliberately have no exact lawful instance
+`Array K` (`ℝ`, `ℂ`): the float storages `Buffer Float64` etc. deliberately have no exact lawful instance
 (they have the rounding-error laws `LawfulRoundingTensorRingOps`/`LawfulRoundingComplexTensorRingOps`
 instead), because their run-time loops add in the order of the `for_all` loop, which differs
 from any reordered mathematical sum.

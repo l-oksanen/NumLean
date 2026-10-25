@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.ByteRepr.Native
+public import NumLean.Data.Scalars.Float64.Basic
 public import Batteries.Data.Float.Lemmas
 
 /-!
@@ -334,9 +335,9 @@ theorem readFloat32_congr_offset {bs bs' : ByteArray} {off off' : Nat} {h : off 
   unfold readFloat32
   rw [readLE_congr_offset 4 hj]
 
-/-! ### `Float` -/
+/-! ### `Float64` -/
 
-theorem readFloat_writeFloat {bs : ByteArray} {off : Nat} {x : Float}
+theorem readFloat_writeFloat {bs : ByteArray} {off : Nat} {x : Float64}
     {h : off + 8 ≤ bs.size} :
     readFloat (writeFloat bs off x h) off (by rw [size_writeFloat]; exact h) = x := by
   have hlt : x.toBits.toNat < 256 ^ 8 := by
@@ -346,7 +347,7 @@ theorem readFloat_writeFloat {bs : ByteArray} {off : Nat} {x : Float}
   show Float.ofBits (UInt64.ofNat (readLE (writeLE bs off 8 (x.toBits.toNat) h) off 8 (by rw [size_writeLE]; exact h))) = x
   rw [key, Nat.mod_eq_of_lt hlt, UInt64.ofNat_toNat, Float.ofBits_toBits]
 
-theorem getElem?_writeFloat_of_disjoint {bs : ByteArray} {off : Nat} {x : Float}
+theorem getElem?_writeFloat_of_disjoint {bs : ByteArray} {off : Nat} {x : Float64}
     {h : off + 8 ≤ bs.size} {j : Nat} (hj : j < off ∨ off + 8 ≤ j) :
     (writeFloat bs off x h)[j]? = bs[j]? :=
   getElem?_writeLE_of_disjoint _ _ _ _ _ _ hj

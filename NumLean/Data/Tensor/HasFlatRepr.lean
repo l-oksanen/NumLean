@@ -128,7 +128,7 @@ def readBlock (ks : Ks) (off : Nat) (h : off + nI * nX ≤ ArrayType.size ks) : 
 
 /-- The number of scalar components of a `Tensor X I` with `nI` indices and `nX` components per
 element: `nI * nX`, but `nI` itself when `nX = 1`, by definition. So the length of a tensor of
-scalars is `nI` (`Float^[I] ↦ nI`, `Float^[I, J] ↦ nI * nJ`, `Float^[I] × Float^[J] ↦ nI + nJ`)
+scalars is `nI` (`Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I] × Float64^[J] ↦ nI + nJ`)
 and numerals evaluate. -/
 def flatLength (nI : Nat) : Nat → Nat
   | 1 => nI

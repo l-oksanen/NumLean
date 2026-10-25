@@ -1328,6 +1328,17 @@ Init-only exceptions (cannot import the abbrev, keep `Float`): `FastLiterals.lea
 untouched. `implemented_by` compares types syntactically, so `exactFloor/Ceil/Round/Fma` use private
 `@[inline]` wrappers (`floorNative`, …, `fmaNative`) at `Float64` around the core C functions.
 
+### s3: `Float64` in the rest of `NumLean/` (S25 part 2)
+
+Type mentions and docstrings outside `Data/Scalars/` (ByteRepr, Buffer, ArrayType incl. `Impl/`,
+Tensor, HTuple, Prod, Interfaces, `Meta/Visualize`, both READMEs) say `Float64`. Modules that now name
+it import `NumLean.Data.Scalars.Float64.Basic` (`ByteRepr/Lemmas`, `Interfaces/Order`,
+`Meta/Visualize/Visualizers`). Remaining `Float`: the Init-only `Data/ByteRepr/Native.lean`,
+`Data/Scalars/{FastLiterals,FmaNative}.lean`, `Complex64/NativeKernels.lean`; core function names;
+declaration names derived from the native accessors (`readFloat`, `writeFloat`, …); the name literal
+`` `Float `` in `scalarCandidates` (`HasFlatRepr/Deriving.lean`, matched against the type head); the
+docstring of `Float64/Floor.lean` and the `abbrev` itself.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

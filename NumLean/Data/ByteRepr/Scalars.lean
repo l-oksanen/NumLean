@@ -9,12 +9,12 @@ public import NumLean.Data.Scalars.Complex32.Basic
 # `ByteRepr` instances for the scalar types
 
 * `UInt8` through core's `ByteArray.get/set` and `uget/uset`.
-* `UInt16/32/64`, `Float32`, `Float` through the native inline-C accessors of
+* `UInt16/32/64`, `Float32`, `Float64` through the native inline-C accessors of
   `NumLean.Data.ByteRepr.Native`, which also provide `uread`/`uwrite`.
 * `Int8/16/32/64` through the unsigned accessors; `IntN.ofUIntN`/`toUIntN` are the identity at
   run time.
 * `Complex64` (`re` at `off`, `im` at `off + 8`) and `Complex32` (`re` at `off`, `im` at
-  `off + 4`) read and write their components through `Float`/`Float32`; their `uread`/`uwrite`
+  `off + 4`) read and write their components through `Float64`/`Float32`; their `uread`/`uwrite`
   use the components' inline accessors at `off` and `off + 8` (`+ 4`) in `USize` (`unsafe`
   implementations, see `ByteRepr.ureadElemImpl` for why that is sound at run time).
 
@@ -105,7 +105,7 @@ private theorem congrArgTwo {α β γ : Type} (f : α → β → γ) {a a' : α}
   uread := ureadFloat32
   uwrite := uwriteFloat32
 
-@[inline] instance : ByteRepr Float 8 where
+@[inline] instance : ByteRepr Float64 8 where
   align := 8
   read := readFloat
   write := writeFloat
@@ -219,11 +219,11 @@ Sound at run time: `_h` bounds the access by the byte size, which is below `USiz
     Complex64 :=
   ⟨ureadFloat bs off lcProof, ureadFloat bs (off + 8) lcProof⟩
 
-/-- `uread` of `Complex64`: logically the two `Float` reads at `off.toNat` and `off.toNat + 8`. -/
+/-- `uread` of `Complex64`: logically the two `Float64` reads at `off.toNat` and `off.toNat + 8`. -/
 @[implemented_by Complex64.ureadImpl] def Complex64.uread (bs : ByteArray) (off : USize)
     (h : off.toNat + 16 ≤ bs.size) : Complex64 :=
-  ⟨ByteRepr.read (X := Float) bs off.toNat (by omega),
-    ByteRepr.read (X := Float) bs (off.toNat + 8) (by omega)⟩
+  ⟨ByteRepr.read (X := Float64) bs off.toNat (by omega),
+    ByteRepr.read (X := Float64) bs (off.toNat + 8) (by omega)⟩
 
 /-- `re` and `im` through `uwriteFloat` at `off` and `off + 8`, in `USize`.
 Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
@@ -232,7 +232,7 @@ Sound at run time: `_h` bounds the access by the byte size, which is below `USiz
     (_h : off.toNat + 16 ≤ bs.size) : ByteArray :=
   uwriteFloat (uwriteFloat bs off x.re lcProof) (off + 8) x.im lcProof
 
-/-- `uwrite` of `Complex64`: logically the two `Float` writes at `off.toNat` and `off.toNat + 8`. -/
+/-- `uwrite` of `Complex64`: logically the two `Float64` writes at `off.toNat` and `off.toNat + 8`. -/
 @[implemented_by Complex64.uwriteImpl] def Complex64.uwrite (bs : ByteArray) (off : USize) (x : Complex64)
     (h : off.toNat + 16 ≤ bs.size) : ByteArray :=
   ByteRepr.write (ByteRepr.write bs off.toNat x.re (by omega)) (off.toNat + 8) x.im (by simp; omega)
@@ -246,7 +246,7 @@ Sound at run time: `_h` bounds the access by the byte size, which is below `USiz
 /-- `read` of `Complex64` at a `Nat` offset: `re` at `off`, `im` at `off + 8`. -/
 @[implemented_by Complex64.readImpl] def Complex64.read (bs : ByteArray) (off : Nat)
     (h : off + 16 ≤ bs.size) : Complex64 :=
-  ⟨ByteRepr.read (X := Float) bs off (by omega), ByteRepr.read (X := Float) bs (off + 8) (by omega)⟩
+  ⟨ByteRepr.read (X := Float64) bs off (by omega), ByteRepr.read (X := Float64) bs (off + 8) (by omega)⟩
 
 /-- `Complex64.uwrite` at `off.toUSize`: one conversion, then `USize` offsets.
 Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
@@ -271,20 +271,20 @@ Sound at run time: `_h` bounds the access by the byte size, which is below `USiz
     intro bs off x h
     cases x with
     | mk re im =>
-      have h₁ : ByteRepr.read (X := Float) (ByteRepr.write (ByteRepr.write bs off re (by omega))
+      have h₁ : ByteRepr.read (X := Float64) (ByteRepr.write (ByteRepr.write bs off re (by omega))
           (off + 8) im (by simp; omega)) off (by simp; omega) = re :=
-        Eq.trans (ByteRepr.read_write_of_disjoint (W := Float) _ _ (Or.inl (by omega)))
+        Eq.trans (ByteRepr.read_write_of_disjoint (W := Float64) _ _ (Or.inl (by omega)))
           ByteRepr.read_write
       exact congrArgTwo Complex64.mk h₁ ByteRepr.read_write
   getElem?_write_of_disjoint := by
     intro bs off x h j hj
-    exact (ByteRepr.getElem?_write_of_disjoint (X := Float) (by omega)).trans
-      (ByteRepr.getElem?_write_of_disjoint (X := Float) (by omega))
+    exact (ByteRepr.getElem?_write_of_disjoint (X := Float64) (by omega)).trans
+      (ByteRepr.getElem?_write_of_disjoint (X := Float64) (by omega))
   read_congr_offset := by
     intro bs bs' off off' h h' hj
     exact congrArgTwo Complex64.mk
-      (ByteRepr.read_congr_offset (X := Float) fun j hj' => hj j (by omega))
-      (ByteRepr.read_congr_offset (X := Float) fun j hj' => by
+      (ByteRepr.read_congr_offset (X := Float64) fun j hj' => hj j (by omega))
+      (ByteRepr.read_congr_offset (X := Float64) fun j hj' => by
         have := hj (8 + j) (by omega)
         rwa [← Nat.add_assoc, ← Nat.add_assoc] at this)
 

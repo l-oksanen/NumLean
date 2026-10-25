@@ -9,7 +9,7 @@ public import NumLean.Data.Tensor.LayoutWalk
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
 logical definitions in `NumLean/Data/ArrayType/TensorAlgebra.lean`. They port the earlier
-`Float`-specific kernels to every storage:
+`Float64`-specific kernels to every storage:
 
 * Offsets and strides are `USize`; bounds are `lcProof` (the layouts are in bounds, and arrays
   have fewer than `USize.size` elements at run time).

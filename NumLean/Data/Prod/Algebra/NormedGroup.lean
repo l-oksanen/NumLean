@@ -11,7 +11,7 @@ public import Mathlib.Analysis.Normed.Group.Constructions
 # Norm on a product
 
 `rnorm` on `A × B` is the L2 combination `sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2)` of the component norms, for
-any real scalar `R` with `ROps R` (so `Float^[3] × Float^[2]` has a norm). `instRNormProd` is the
+any real scalar `R` with `ROps R` (so `Float64^[3] × Float64^[2]` has a norm). `instRNormProd` is the
 single place that writes it. The `NormedAddMonoidOps R (A × B)` and `NormedAddGroupOps R (A × B)`
 instances have no fields: their `RNorm` parent comes from `instRNormProd` and the algebra from the
 `Prod` instances of `Group.lean`. `LawfulNormedAddGroupOps (A × B)` holds the four norm laws once;

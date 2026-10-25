@@ -31,7 +31,7 @@ namespace NumLean
 
 universe u
 
-/-- The unit roundoff `u` of `R`: half the machine epsilon `machinePrec` (`2⁻⁵³` for `Float`, `0`
+/-- The unit roundoff `u` of `R`: half the machine epsilon `machinePrec` (`2⁻⁵³` for `Float64`, `0`
 for `ℝ`). One rounded operation has relative error at most `u`. -/
 noncomputable def unitRoundoff (R : Type u) [ROps R] [ToReal R] : ℝ :=
   toReal (ROps.machinePrec (R := R)) / 2

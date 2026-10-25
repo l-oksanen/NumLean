@@ -12,7 +12,7 @@ read from the layouts by `Tensor.walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`: 
 profile, no vector), whose bodies are the strided kernels below; bounds are `lcProof`: the layouts
 are in bounds by the hypotheses of the logical definitions, and arrays have fewer than
 `USize.size` elements at run time. The loops are `@[specialize]`d, so at a concrete storage
-(`Buffer Float`, …) the element access is the storage's inline `uget`/`uset`.
+(`Buffer Float64`, …) the element access is the storage's inline `uget`/`uset`.
 
 `copySlice` of two contiguous layouts is not a loop: it is one `ArrayType.copyRange` (one `memcpy`
 for `Buffer`), chosen at run time by `Tensor.layoutContiguous` on the strides; every other layout

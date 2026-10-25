@@ -143,7 +143,7 @@ state and prove the same contract when appropriate.
 ## Testing For Zero In Generic Code
 
 Every `ROps R` carries `machinePrec : R`, the machine precision of the real scalar
-(`Float`: `2⁻⁵²`, `Float32`: `2⁻²³`; at `ℝ` it is `0`). A complex scalar `K` over `R` has no field of
+(`Float64`: `2⁻⁵²`, `Float32`: `2⁻²³`; at `ℝ` it is `0`). A complex scalar `K` over `R` has no field of
 its own: use `ROps.machinePrec (R := R)`, so the two cannot drift. Its laws are
 `LawfulROps.toReal_machinePrec` (`0` at exact models) and `LawfulRoundingROps.unitRoundoff_nonneg`
 (rounding models).
@@ -195,7 +195,7 @@ after the scalar class come the operations of the scalar that the solver uses (`
 `NumLean/Interfaces/Algebra/RCLike/Basic.lean` next to `ComplexOf`. The instances:
 
 - `instRealScalarOfRCOps`: every scalar `K` with `RCOps R K` is a space over its real scalar
-  (`Float ↦ Float`, `Complex64 ↦ Float`, `Complex32 ↦ Float32`, `ℝ ↦ ℝ`, `ℂ ↦ ℝ`, …);
+  (`Float64 ↦ Float64`, `Complex64 ↦ Float64`, `Complex32 ↦ Float32`, `ℝ ↦ ℝ`, `ℂ ↦ ℝ`, …);
 - `instComplexScalarOfRCOps`: complex scalars only (those with `ComplexOf R C`: `Complex64`,
   `Complex32`, `ℂ`);
 - `instRealScalarOfProd`, `instComplexScalarOfProd`: the components must agree on the scalar;
@@ -203,7 +203,7 @@ after the scalar class come the operations of the scalar that the solver uses (`
   (`NumLean/Data/Tensor/Algebra/ScalarOf.lean`): read from the storage scalar of the tensor, so
   nested tensors work.
 
-A real space (`Float^[n]`, `ℝ^[n]`, `Float`) has no `ComplexScalarOf`, so a complex solver does not
+A real space (`Float64^[n]`, `ℝ^[n]`, `Float64`) has no `ComplexScalarOf`, so a complex solver does not
 apply to it. The consistency `ComplexScalarOf X C` + `RealScalarOf X R` ⟹ `ComplexOf R C` holds by
 construction of the instance set and is tested (`scalarsAgree` in `Tests/ScalarOf.lean`), not
 stated: as a lemma it would be vacuous (the classes are fieldless and `ComplexOf R C` is always
@@ -244,7 +244,7 @@ against the standalone instances and elaborates the generic signatures under
 
 There is no `VectorSpaceOps` (normed-module) class. A bundle, including a `class abbrev`, is an
 ordinary structure class whose parent projections are instances, and the scalar is not determined by
-`AddGroupOps X`. With `[VSOps Float X] [VSOps Complex64 X]` in scope, `AddGroupOps X` is found
+`AddGroupOps X`. With `[VSOps Float64 X] [VSOps Complex64 X]` in scope, `AddGroupOps X` is found
 through `VSOps ?K X` from whichever hypothesis comes first, and the overlapping-instances linter
 times out on the loop between the constructor and its projections. The mixins avoid this: each
 hypothesis names its scalar, and the scalar-independent ones carry none.
@@ -258,7 +258,7 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    or a real action through `algebraMap`/`re`). At `K = R` such an instance would duplicate the
    direct one without being definitionally equal to it. Real-on-complex instances are given per
    storage type, where the storage scalar is syntactically different from the real one:
-   `Axpy Float Complex64`, `Inner Float Complex64`, `Axpy Float32 Complex32`,
+   `Axpy Float64 Complex64`, `Inner Float64 Complex64`, `Axpy Float32 Complex32`,
    `Inner Float32 Complex32`, and on `Complex64` tensors `Tensor.instSMulFloatComplex64`,
    `Tensor.instAxpyFloatComplex64`, `Tensor.instInnerFloatComplex64`. At `ℂ` the instances of
    Mathlib are used, never a second NumLean one: `SMul ℝ (ℂ^[n])` comes from
@@ -294,16 +294,16 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    neighbours.
 9. **No proofs about floating-point arithmetic; laws only at `ℝ`/`ℂ`.** Kernels or the compiler may
    fuse a multiply-add or reorder operations, so not even `axpy a x y = a * x + y` is stated for
-   floats. `Float`, `Float32`, `Complex64`, `Complex32` and their tensors get data instances and
+   floats. `Float64`, `Float32`, `Complex64`, `Complex32` and their tensors get data instances and
    `#eval` checks on finite data (`Tests/RealOnComplexEval.lean`), but no `Lawful*`
    arithmetic instances, spec lemmas or `rfl` facts about their operations. Container and indexing
-   facts (e.g. `LawfulSetElem` of a tensor in `Buffer Float`) are not arithmetic and stay.
+   facts (e.g. `LawfulSetElem` of a tensor in `Buffer Float64`) are not arithmetic and stay.
 
 ### Norm laws and in-place copy
 
 `LawfulRNorm X` says that `rnorm` is a continuous seminorm over `ℝ`: the triangle inequality,
 `rnorm (c • v) = |c| * rnorm v` and continuity. `LawfulRNormInner 𝕜 X` says `rnorm v = norm₂ 𝕜 v`.
-Both are `Lawful*` classes because rounded norms (`Float`) violate them (convention 9).
+Both are `Lawful*` classes because rounded norms (`Float64`) violate them (convention 9).
 
 They live in `NumLean/Interfaces/Algebra/RNorm/Lawful.lean`, which the aggregator
 `NumLean/Interfaces/Algebra.lean` does not import, to avoid an import cycle through

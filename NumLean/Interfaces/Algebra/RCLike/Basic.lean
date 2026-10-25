@@ -154,8 +154,8 @@ operations class. The intended binder pattern is `{C : Type} [ComplexOf R C] [RC
 `ComplexOf` first so that it fixes `C`.
 
 `RCOps (R : outParam _) K` determines `R` from `K` and never `K` from `R`; and since
-`ROps R` extends `RCOps R R`, a search for `RCOps Float ?C` would even pick `C := Float`.
-Instances: `Float`/`Complex64`, `Float32`/`Complex32`, `ℝ`/`ℂ`. -/
+`ROps R` extends `RCOps R R`, a search for `RCOps Float64 ?C` would even pick `C := Float64`.
+Instances: `Float64`/`Complex64`, `Float32`/`Complex32`, `ℝ`/`ℂ`. -/
 @[hierarchy_graph algebra_ops]
 class ComplexOf (R : Type) (C : outParam Type) : Prop
 
@@ -167,7 +167,7 @@ real-linear, and then the real solver (`gmres`) is the right one, while a comple
 wants the complex one (`gmresc`, see `ComplexScalarOf`). So each solver names the class it needs
 and infers its scalar from `X`: `{R : Type} [RealScalarOf X R] [Inner R X]`.
 
-Instances: every real or complex scalar `K` with `RCOps R K` (`Float`, `Complex64 ↦ Float`,
+Instances: every real or complex scalar `K` with `RCOps R K` (`Float64`, `Complex64 ↦ Float64`,
 `Float32`, `Complex32 ↦ Float32`, `ℝ`, `ℂ ↦ ℝ`, the generic scalar of a `RealModelOps R Rs`),
 tensors over a storage scalar with a real scalar (`Data/Tensor/Algebra/ScalarOf.lean`, nested
 tensors included) and products whose components agree on `R`. -/
@@ -178,7 +178,7 @@ class RealScalarOf (X : Type) (R : outParam Type) : Prop
 
 A marker class without fields, the complex counterpart of `RealScalarOf`; the binder pattern of a
 complex solver (`gmresc`) is `{C : Type} [ComplexScalarOf X C] [Inner C X]`. There are instances
-only where `X` is complex: a real space (`Float^[n]`, `ℝ^[n]`, `Float`) has none, so a complex
+only where `X` is complex: a real space (`Float64^[n]`, `ℝ^[n]`, `Float64`) has none, so a complex
 solver does not apply to it. `RealScalarOf X R` and `ComplexScalarOf X C` together give
 `ComplexOf R C`, by construction of the instances (checked in `Tests/ScalarOf.lean`).
 
@@ -468,7 +468,7 @@ instance instLT {R : Type u} [ROps R] : LT R where
   lt := RCOps.lt (R := R) (K := R)
 
 /- `macro_inline`: the compiler never inlines instances in its base phase, where specialization
-runs, so a plain (or `@[inline]`) instance stays an opaque call and `x ≤ y` at `R = Float` boxes
+runs, so a plain (or `@[inline]`) instance stays an opaque call and `x ≤ y` at `R = Float64` boxes
 both operands and applies the `decLe` closure. Expanding to the field projection when the code is
 converted to LCNF lets specialization reduce it to `Float.decLe`. -/
 @[macro_inline]
