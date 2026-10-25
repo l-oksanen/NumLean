@@ -1667,6 +1667,104 @@ the unused non-offset `readUInt16/32/64_congr`, `readFloat32_congr`, `readFloat_
 `NumLean/`, `Tests/`, `Benchmarks/` found no user); the `read*_congr_offset` lemmas stay. `readLE_congr`
 is now used only by itself.
 
+### s19a: native Complex64 descriptors, per-call cost restored (s15 regression)
+
+**Cause.** Since s15 the descriptor `Array Nat` of `tensorDotNative`, `tensorGemvNative` and
+`tensorGemmNative` (`Complex64/NativeTensorAlgebra.lean`) was built by `Tensor.Layout.pushTo`, a separate
+call per layout (not inlined), and `HTuple.pushAllTo`, whose leaf case `s.pushTo acc` made one more call per
+stride axis. The baseline's `Complex64.pushIndex`/`pushStrides` pushed a leaf stride directly. s15 compared
+only the C of the benchmark (`Benchmarks/Complex64GemvBenchmark.c`), which does not contain these library
+functions, so the change was not seen there.
+
+**Before the fix** (the s19 close-out attempt, 6 rounds against `2ae417a`, pinned and gated). The short
+Complex64Gemv runs depend on the pair order (the run right after the idle gate is 10-20 % slower), so the
+native column is normalised by the generic Lean column of the same row and run:
+
+| row | native paired new/old per round (O = old first) | Lean impl paired new/old per round | native ÷ Lean per round | median of native ÷ Lean |
+|---|---|---|---|---|
+| GEMV 1x1 | O0.93 N1.05 O1.08 N1.10 O0.99 N1.10 | O0.79 N0.99 O0.94 N1.03 O1.03 N0.98 | 1.18 1.07 1.15 1.07 0.97 1.12 | 1.094 |
+| GEMV 10x10 | O0.90 N1.05 O1.04 N1.08 O0.96 N1.06 | O0.87 N0.96 O0.96 N1.02 O0.86 N0.99 | 1.04 1.10 1.09 1.06 1.12 1.07 | 1.080 |
+| GEMV 32x32 | O0.86 N1.01 O1.01 N1.01 O0.86 N1.01 | O0.88 N0.98 O0.95 N1.03 O0.88 N1.00 | 0.98 1.03 1.06 0.98 0.97 1.01 | 0.997 |
+| GEMV 256x256 | O0.82 N1.01 O1.01 N1.04 O0.83 N1.01 | O0.80 N0.98 O0.98 N1.01 O0.83 N0.98 | 1.02 1.03 1.04 1.04 1.00 1.03 | 1.032 |
+| GEMM 10x10 | O0.84 N1.00 O1.01 N1.05 O0.85 N1.02 | O0.81 N0.97 O0.98 N1.02 O0.82 N1.01 | 1.04 1.03 1.03 1.03 1.03 1.01 | 1.031 |
+| GEMM 32x32 | O0.78 N1.06 O1.00 N1.00 O0.84 N0.99 | O0.79 N0.99 O0.98 N1.02 O0.83 N1.01 | 0.98 1.07 1.02 0.99 1.00 0.98 | 0.995 |
+
+Native GEMV 1x1 +9 %, GEMV 10x10 +8 %, GEMM 10x10 +3 % (about 8-14 ns per call), nothing from 32x32 up.
+
+**Fix.** `Tensor.Layout.pushTo` is `@[inline]` (`Data/Tensor/Layout.lean`), and the leaf case of
+`HTuple.pushAllTo` (`Data/HTuple/Basic.lean`) matches the inner tuple with one level of `pushTo` unfolded
+(`.unit => acc`, `.leaf n => acc.push n`, `.prod x y => y.pushTo (x.pushTo acc)`), with a one-line
+comment. No statement, descriptor or proof changed.
+
+**C check** (`lake build complex64GemvBenchmark`). In `.lake/build/ir/NumLean/Data/Scalars/Complex64/NativeTensorAlgebra.c`,
+`tensorDotNative`, `tensorGemvNative` and `tensorGemmNative` call `HTuple_Profile_size`, then
+`HTuple_pushTo` per shape, row/column index and offset and `HTuple_pushAllTo` per stride tuple, then the
+kernel, with no `Tensor_Layout_pushTo`. The call sequence matches the baseline's `Complex64/Impl/TensorAlgebra.c`
+one to one (`pushIndex` → `pushTo`, `pushStrides` → `pushAllTo`; dot 5 calls, gemv 8, gemm 9 after the
+`Profile_size` calls). In `.lake/build/ir/NumLean/Data/HTuple/Basic.c` the leaf case of `pushAllTo` is a
+tag test of the inner tuple and `lean_array_push`, with no call, like `pushStrides`, and the body of
+`pushTo` is the body of `pushIndex`. `Benchmarks/Complex64GemvBenchmark.c` against the baseline's: 113 of
+115 functions identical, as before this step. The two differences are the `re`/`im` reorder of
+`mulAddStrided`/`axpyStrided` from s17, in the Lean loops, so this step does not change the benchmark C.
+
+**After the fix.** `complex64GemvBenchmark` only, old = `/tmp/s19/base` (`git archive 2ae417a`, binaries of
+the close-out), new = this worktree. Old and new back to back, order alternating per round (odd rounds old
+first), each run `env LD_LIBRARY_PATH=.lake/build/lib taskset -c 11` under `/usr/bin/time`, started after a
+gate (CPUs 10 and 11 at most 5 % busy over 3 s, 1-minute load below 10, at most 15 tries of about 16 s).
+Batch 1, 6 rounds (2026-10-25 16:45-16:57): all runs gated (load 1.6-7.2, CPUs 10/11 0-5 %); wall/user per
+run 3.6-4.1 s, except round 2 new (7.23 s wall / 3.50 s user) and round 3 old (7.37 / 3.70), which were
+stalled. Batch 2, the one extra batch, 4 rounds (16:58-17:02): all gated (load 0.9-1.9), wall/user
+3.3-4.3 s, wall = user.
+
+Batch 1:
+
+| row | native paired new/old per round (O = old first) | Lean impl paired per round | native ÷ Lean per round | median of native ÷ Lean |
+|---|---|---|---|---|
+| GEMV 1x1 | O1.15 N1.76 O0.54 N1.05 O1.05 N1.01 | O1.21 N1.43 O0.97 N1.03 O1.04 N1.00 | 0.95 1.23 0.55 1.02 1.01 1.01 | 1.009 |
+| GEMV 10x10 | O1.11 N1.74 O0.54 N1.05 O1.04 N0.99 | O1.04 N1.61 O0.55 N0.96 O1.02 N0.96 | 1.06 1.08 0.99 1.09 1.02 1.03 | 1.044 |
+| GEMV 32x32 | O0.98 N1.66 O0.54 N1.04 O0.99 N1.01 | O1.00 N1.65 O0.51 N1.01 O0.99 N1.02 | 0.98 1.01 1.04 1.03 1.01 0.99 | 1.007 |
+| GEMV 256x256 | O0.95 N1.70 O0.54 N1.08 O0.99 N0.99 | O1.00 N1.80 O0.51 N0.99 O0.99 N1.03 | 0.95 0.95 1.07 1.09 1.00 0.96 | 0.977 |
+| GEMM 10x10 | O0.99 N1.71 O0.52 N1.00 O0.99 N1.03 | O1.03 N1.72 O0.51 N0.99 O0.98 N1.01 | 0.96 0.99 1.02 1.02 1.01 1.02 | 1.013 |
+| GEMM 32x32 | O1.07 N1.80 O0.51 N1.00 O1.00 N0.96 | O1.07 N1.85 O0.50 N1.00 O0.97 N1.00 | 1.00 0.98 1.02 1.00 1.03 0.96 | 1.001 |
+| scal n = 16 | O1.06 N1.49 O0.57 N1.02 O1.02 N0.99 | O1.00 N1.59 O0.59 N1.09 O0.96 N0.96 | 1.07 0.94 0.97 0.93 1.06 1.03 | 0.998 |
+| axpy n = 16 | O1.09 N1.74 O0.52 N1.04 O0.95 N0.94 | O1.00 N1.46 O0.60 N1.03 O1.06 N0.90 | 1.09 1.20 0.86 1.00 0.90 1.05 | 1.025 |
+| inner n = 16 | O1.16 N1.82 O0.50 N1.05 O0.96 N0.97 | O1.08 N1.87 O0.51 N1.06 O1.00 N0.96 | 1.07 0.97 0.98 0.99 0.96 1.01 | 0.988 |
+
+Batch 2:
+
+| row | native paired new/old per round (O = old first) | Lean impl paired per round | native ÷ Lean per round | median of native ÷ Lean |
+|---|---|---|---|---|
+| GEMV 1x1 | O0.96 N1.02 O0.99 N1.03 | O0.96 N0.98 O0.96 N0.89 | 1.00 1.04 1.03 1.15 | 1.039 |
+| GEMV 10x10 | O0.97 N0.95 O1.08 N0.99 | O0.94 N0.97 O1.00 N0.99 | 1.03 0.98 1.08 1.00 | 1.014 |
+| GEMV 32x32 | O0.97 N0.94 O1.01 N1.00 | O0.95 N0.93 O0.97 N0.98 | 1.02 1.01 1.04 1.02 | 1.018 |
+| GEMV 256x256 | O0.94 N0.99 O1.04 N0.98 | O0.95 N0.98 O0.99 N1.02 | 0.99 1.01 1.06 0.96 | 0.997 |
+| GEMM 10x10 | O0.88 N0.97 O1.03 N1.00 | O0.93 N0.96 O1.00 N1.00 | 0.95 1.01 1.03 1.00 | 1.006 |
+| GEMM 32x32 | O0.86 N0.91 O0.97 N0.97 | O0.85 N0.93 O1.02 N1.03 | 1.02 0.97 0.95 0.94 | 0.959 |
+| scal n = 16 | O0.87 N0.94 O1.01 N0.93 | O0.84 N0.97 O1.01 N0.98 | 1.04 0.96 1.00 0.95 | 0.980 |
+| axpy n = 16 | O0.84 N0.95 O0.99 N0.98 | O0.88 N0.94 O0.95 N0.92 | 0.95 1.01 1.04 1.07 | 1.027 |
+| inner n = 16 | O0.86 N0.94 O1.02 N0.97 | O0.85 N0.98 O0.98 N1.01 | 1.01 0.97 1.04 0.96 | 0.989 |
+
+native ÷ Lean, median (min-max):
+
+| row | before the fix (6 rounds, s19 attempt) | after: all 10 rounds | after: 8 rounds without the 2 stalled runs |
+|---|---|---|---|
+| GEMV 1x1 | 1.094 | 1.015 (0.55-1.23) | 1.015 (0.95-1.15) |
+| GEMV 10x10 | 1.080 | 1.027 (0.98-1.09) | 1.027 (0.98-1.09) |
+| GEMV 32x32 | 0.997 | 1.011 (0.98-1.04) | 1.011 (0.98-1.04) |
+| GEMV 256x256 | 1.032 | 0.992 (0.95-1.09) | 0.992 (0.95-1.09) |
+| GEMM 10x10 | 1.031 | 1.011 (0.95-1.03) | 1.011 (0.95-1.03) |
+| GEMM 32x32 | 0.995 | 0.986 (0.94-1.03) | 0.983 (0.94-1.03) |
+| scal n = 16 | - | 0.984 (0.93-1.07) | 1.015 (0.93-1.07) |
+| axpy n = 16 | - | 1.027 (0.86-1.20) | 1.027 (0.90-1.09) |
+| inner n = 16 | - | 0.988 (0.96-1.07) | 1.003 (0.96-1.07) |
+
+**Verdict.** The per-call regression is gone. GEMV 1x1 went from 1.094 to 1.015, GEMV 10x10 from 1.080 to
+1.027 and GEMM 10x10 from 1.031 to 1.011, and the other rows are 0.98-1.03. All of these are within the
+noise of the pairing (per-round 0.93-1.09, apart from the two stalled runs). The descriptor of GEMV 10x10 is
+the same as that of 1x1 (rank-1 rows and columns), so the remaining 2.7 % there is not descriptor work. Its
+normaliser, the Lean `mulAddStrided`, changed with s17's reorder (0.958 old → new in the close-out batch).
+The descriptor itself is still an `Array Nat` per call (known leftover).
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 
