@@ -2743,6 +2743,11 @@ executable passes.
 Proofs only. `lake build NumLean Tests` and the five benchmarks succeed with no warnings; the `tests`
 executable passes.
 
+### s19: `foldl_max_spec` in one place, the fold named once (T7, M23)
+
+- `Rounding.foldl_max_spec` (`Mathlib/Rounding/Loop.lean`) is stated with `let m := Fin.foldl n (fun m i => mx m (y i)) m₀`; the fold appears once (proof: `dsimp only`, then as before).
+- `Tensor.foldl_max_spec` is deleted (same statement at `ROps.max`, not a tensor fact). A private `Tensor.maxEntry_spec x hx` applies the generic lemma once to `x.maxEntry`; `isFinite_maxEntry`, `toReal_le_toReal_maxEntry` and `exists_toReal_maxEntry_eq` project from it. The grep for `foldl_max_spec` over `NumLean/`, `Tests/` and `Benchmarks/` finds only the generic lemma and its one use.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

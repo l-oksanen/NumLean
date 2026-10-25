@@ -34,37 +34,32 @@ end Def
 section Spec
 
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
-  [LawfulRoundingROps R]
+  [LawfulRoundingROps R] {n : ℕ} (x : Tensor R (Fin (n + 1)))
 
-/-- The loop invariant of `maxEntry`, the toolkit's `Rounding.foldl_max_spec` for `ROps.max`: starting
-from a finite `m₀`, the fold of `max` over finite `y` is finite, bounds `m₀` and every `yᵢ`, and
-equals `m₀` or some `yᵢ`. -/
-theorem foldl_max_spec {n : ℕ} (y : Fin n → R) (hy : ∀ i, ROps.IsFinite (y i)) (m₀ : R)
-    (h₀ : ROps.IsFinite m₀) :
-    ROps.IsFinite (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) ∧
-      toReal m₀ ≤ toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) ∧
-      (∀ i, toReal (y i) ≤ toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀)) ∧
-      (toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal m₀ ∨
-        ∃ i, toReal (Fin.foldl n (fun m i => ROps.max m (y i)) m₀) = toReal (y i)) :=
+/-- `Rounding.foldl_max_spec` at `ROps.max` and the entries of a nonempty vector: the fold of
+`maxEntry` is finite, bounds every entry and is attained. -/
+private theorem maxEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ROps.IsFinite x.maxEntry ∧ toReal x[0] ≤ toReal x.maxEntry ∧
+      (∀ i : Fin n, toReal x[i.succ] ≤ toReal x.maxEntry) ∧
+      (toReal x.maxEntry = toReal x[0] ∨ ∃ i : Fin n, toReal x.maxEntry = toReal x[i.succ]) :=
   Rounding.foldl_max_spec (toReal := toReal) (IsFinite := (ROps.IsFinite ·))
-    LawfulRoundingROps.isFinite_max LawfulRoundingROps.toReal_max y hy m₀ h₀
-
-variable {n : ℕ} (x : Tensor R (Fin (n + 1)))
+    LawfulRoundingROps.isFinite_max LawfulRoundingROps.toReal_max (fun i => x[i.succ])
+    (fun i => hx _) _ (hx 0)
 
 theorem isFinite_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ROps.IsFinite x.maxEntry :=
-  (foldl_max_spec (fun i => x[i.succ]) (fun i => hx _) _ (hx 0)).1
+  (maxEntry_spec x hx).1
 
 theorem toReal_le_toReal_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
     toReal x[i] ≤ toReal x.maxEntry := by
-  obtain ⟨-, h0, hall, -⟩ := foldl_max_spec (fun i => x[i.succ]) (fun i => hx _) _ (hx 0)
+  obtain ⟨-, h0, hall, -⟩ := maxEntry_spec x hx
   refine Fin.cases ?_ (fun i => ?_) i
   · exact h0
   · exact hall i
 
 theorem exists_toReal_maxEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] := by
-  obtain ⟨-, -, -, h⟩ := foldl_max_spec (fun i => x[i.succ]) (fun i => hx _) _ (hx 0)
+  obtain ⟨-, -, -, h⟩ := maxEntry_spec x hx
   rcases h with h | ⟨i, hi⟩
   · exact ⟨0, h⟩
   · exact ⟨i.succ, hi⟩

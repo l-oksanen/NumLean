@@ -230,11 +230,10 @@ bounds `m₀` and every `yᵢ`, and equals `m₀` or some `yᵢ`. -/
 theorem foldl_max_spec (hfin : ∀ {a b : R}, IsFinite a → IsFinite b → IsFinite (mx a b))
     (hexact : ∀ {a b : R}, IsFinite a → IsFinite b → toReal (mx a b) = max (toReal a) (toReal b))
     {n : ℕ} (y : Fin n → R) (hy : ∀ i, IsFinite (y i)) (m₀ : R) (h₀ : IsFinite m₀) :
-    IsFinite (Fin.foldl n (fun m i => mx m (y i)) m₀) ∧
-      toReal m₀ ≤ toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) ∧
-      (∀ i, toReal (y i) ≤ toReal (Fin.foldl n (fun m i => mx m (y i)) m₀)) ∧
-      (toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) = toReal m₀ ∨
-        ∃ i, toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) = toReal (y i)) := by
+    let m := Fin.foldl n (fun m i => mx m (y i)) m₀
+    IsFinite m ∧ toReal m₀ ≤ toReal m ∧ (∀ i, toReal (y i) ≤ toReal m) ∧
+      (toReal m = toReal m₀ ∨ ∃ i, toReal m = toReal (y i)) := by
+  dsimp only
   induction n generalizing m₀ with
   | zero => simp [Fin.foldl_zero, h₀]
   | succ n ih =>
