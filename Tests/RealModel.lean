@@ -112,7 +112,7 @@ end AxpyParent
 
 section GenericModel
 
-variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R]
+variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R]
 
 example : AddGroupOps (Tensor R (Fin 10)) := by infer_instance
 

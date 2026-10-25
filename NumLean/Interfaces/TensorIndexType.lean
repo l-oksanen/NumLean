@@ -21,7 +21,9 @@ def indexTypeOfShape {r} (shape : Shape r) : Type :=
 
 end Tensor
 
-/-- `I` is tensor index type of given rank `rank`. -/
+/-- `I` is a tensor index type of rank `rank`, with the rank given as an input. Use it for lookups at
+a known rank (e.g. `Data/Tensor/View.lean`); `TensorIndexType` is the variant whose rank and shape
+are `outParam`s inferred from `I`. -/
 class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
   (shape : outParam (Shape rank)) [IndexType I n] where
 
@@ -38,7 +40,8 @@ class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
     layout (tensorEquiv i).1 = (toFin i).1
 
 
-/-- `I` is tensor index type of canonical rank `rank`. -/
+/-- `I` is a tensor index type whose rank and shape are `outParam`s, inferred from `I` (its canonical
+rank). It extends `TensorIndexTypeOfRank`, which takes the rank as an input. -/
 class TensorIndexType (I : Type u) (n : outParam Nat) (rank : outParam Rank)
   (shape : outParam (HTuple ℕ rank)) [IndexType I n]
     extends TensorIndexTypeOfRank I n rank shape

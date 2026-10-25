@@ -140,10 +140,10 @@ example : (inferInstance : NormedAddCommGroup (ℝ^[I])).toAddCommGroup =
 example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
 
 /-- Generic `RealModel` code sees the tensor normed space without `open scoped NumLean.Bridge`. -/
-noncomputable example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] :
+noncomputable example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R] :
     NormedAddCommGroup (R^[I]) := inferInstance
 
-example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] : CompleteSpace (R^[I]) := inferInstance
+example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R] : CompleteSpace (R^[I]) := inferInstance
 
 end RealModel
 

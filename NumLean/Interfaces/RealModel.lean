@@ -29,6 +29,3 @@ class LawfulRealModelOps (R : Type) {Rs : outParam Type}
     [RealModelOps R Rs] [ToReal R] : Prop extends
     LawfulROps R,
     LawfulTensorRingOps Rs R
-
-class LawfulRealModel (R : semiOutParam Type) {Rs : outParam Type} [RealModelOps R Rs]
-    [ToReal R] : Prop extends LawfulRealModelOps R

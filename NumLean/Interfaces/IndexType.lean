@@ -11,9 +11,6 @@ namespace NumLean
 
 open Function
 
-/-- Attach size to a type. -/
-class Size (α : Type u) (n : outParam Nat)
-
 /--
 Type `I` is isomorphic to `Fin n`.
 
@@ -21,7 +18,7 @@ Type `I` is isomorphic to `Fin n`.
 for every `n` and without further hypotheses. `Idx n` (the `UInt64`-based index of
 `NumLean.Data.Idx`) is an `IndexType` the same way.
 -/
-class IndexType (I : Type*) (n : outParam Nat) extends Fintype I, Size I n where
+class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
   toFin : I → Fin n
   fromFin : Fin n → I
 
@@ -72,7 +69,6 @@ def ofEquiv {J : Type*} (I : Type*) {n} [IndexType I n] (e : I ≃ J) : IndexTyp
     dsimp only
     rw [Equiv.symm_apply_apply]
     exact IndexType.toFin_fromFin i
-  toSize := ⟨⟩
 
 end IndexType
 
@@ -90,21 +86,18 @@ instance : IndexType Empty 0 where
   fromFin i := i.elim0
   left_inv := fun x => x.elim
   right_inv := fun i => i.elim0
-  toSize := ⟨⟩
 
 instance : IndexType Unit 1 where
   toFin _ := 0
   fromFin _ := ()
   left_inv := fun _ => Subsingleton.elim _ _
   right_inv := fun _ => Subsingleton.elim _ _
-  toSize := ⟨⟩
 
 instance : IndexType (Fin n) n where
   toFin x := x
   fromFin i := i
   left_inv := fun _ => rfl
   right_inv := fun _ => rfl
-  toSize := ⟨⟩
 
 /-- `false ↦ 0`, `true ↦ 1` (the order of `finTwoEquiv`, see `toFin_bool`), written out so that
 compiled code does not go through the `Equiv`. -/
@@ -114,7 +107,6 @@ instance : IndexType Bool 2 where
   fromFin i := i.1 == 1
   left_inv := by decide
   right_inv := by decide
-  toSize := ⟨⟩
 
 theorem toFin_bool (b : Bool) : (toFin b : Fin 2) = finTwoEquiv.symm b := by
   revert b; decide
@@ -143,7 +135,6 @@ instance instProd {I J nI nJ} [IndexType I nI] [IndexType J nJ] : IndexType (I �
     change finProdFinEquiv (toFin (fromFin (finProdFinEquiv.symm i).1 : I),
       toFin (fromFin (finProdFinEquiv.symm i).2 : J)) = i
     rw [IndexType.toFin_fromFin, IndexType.toFin_fromFin, Equiv.apply_symm_apply]
-  toSize := ⟨⟩
 
 /-- The product instance's flat index is `finProdFinEquiv` of the factors' indices. -/
 theorem toFin_prod {I J nI nJ} [IndexType I nI] [IndexType J nJ] (a : I) (b : J) :
@@ -176,7 +167,6 @@ instance instSum {α β} [IndexType α m] [IndexType β n] : IndexType (α ⊕ �
     · simp only [h, ↓reduceDIte, IndexType.toFin_fromFin]
     · simp only [h, ↓reduceDIte, IndexType.toFin_fromFin]
       ext; simp; omega
-  toSize := ⟨⟩
 
 theorem toFin_sum {α β} [IndexType α m] [IndexType β n] (x : α ⊕ β) :
     toFin x = finSumFinEquiv (Sum.map toFin toFin x) := by

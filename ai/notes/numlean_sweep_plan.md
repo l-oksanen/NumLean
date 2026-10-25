@@ -228,6 +228,10 @@ Workflow-step-build: changed
   (use `get_eq`), `FinRangeView.toFin_fromFin_apply`, `FinRangeView.fromFin_toFin_apply` (the fields are
   now `@[simp]`), `FinRangeView.entries_eq_finRange` (use `FinRangeView.entries_eq`), `LawfulFold.entries`
   (use `NumLean.entries`).
+- I7: deleted the empty classes `Size` (with the `toSize := ⟨⟩` lines of the `IndexType` instances)
+  and `DefaultIndexOfRank`. `LawfulRealModel` is merged into `LawfulRealModelOps` (no `semiOutParam`
+  was needed); `instLawfulRealModelReal` is renamed `instLawfulRealModelOpsReal`. `TensorIndexTypeOfRank`
+  (rank is an input) and `TensorIndexType` (rank and shape are `outParam`s) both stay, documented.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

@@ -224,7 +224,7 @@ end RealModelOpsProjections
 
 section RealModelProjections
 
-variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R]
+variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R]
 
 set_option maxHeartbeats 1800 in
 example : Add R := inferInstance

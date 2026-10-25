@@ -90,8 +90,6 @@ macro (priority := high + 1) xs:term noWs "[" i:tuple_index_stx ", " is:tuple_in
   let i ← mkTuple items
   `(getElem $xs $i $h)
 
-class DefaultIndexOfRank (X : Type u) (r : Nat) (I : outParam (Type w))
-
 -- a[i] := x
 macro (priority:=high) x:ident noWs "[" i:term "]" " := " xi:term : doElem => do
   `(doElem| $x:ident := setElem $x $i $xi (by get_elem_tactic))

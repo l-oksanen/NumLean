@@ -18,7 +18,7 @@ namespace NumLean
 noncomputable instance instRealModelOpsReal : RealModelOps ℝ (Array ℝ) where
   toAxpy := inferInstance
 
-noncomputable instance instLawfulRealModelReal : LawfulRealModel ℝ := {}
+noncomputable instance instLawfulRealModelOpsReal : LawfulRealModelOps ℝ := {}
 
 /-- `ℂ` over `ℝ`, with `Array ℂ` as the storage. All fields inferred, `axpy` from `Axpy ℂ ℂ`. -/
 noncomputable instance instComplexModelOpsComplex : ComplexModelOps ℝ ℂ (Array ℂ) where
