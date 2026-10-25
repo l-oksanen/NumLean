@@ -265,6 +265,18 @@ Workflow-step-build: changed
   LawfulAddGroupOps E`, so the ring and field tiers over `[RNorm K R] [RingOps K]` can extend it;
   `Bridge.metricSpaceOfRNorm` and `Bridge.rnorm_sub_eq_rnorm_neg_add` take the class instead of the four
   norm laws, and `instLawfulNormedAddGroupOpsOfNormedAddCommGroup` proves only the four norm fields.
+- I1/I5 (ring and field tiers): deleted the data classes `NormedRingOps` and `NormedFieldOps` with
+  their `attribute [instance 200]` lines, their priority-50 blanket instances `[RNorm K R] [RingOps K]`
+  / `[RNorm K R] [FieldOps K]`, and the Mathlib data instances `instNormedRingOpsOfNormedCommRing`
+  and `instNormedFieldOpsOfNormedField` (`RNorm K ℝ` at Mathlib types now comes from
+  `instNormedAddGroupOpsOfNormedAddCommGroup`). `LawfulNormedRingOps` / `LawfulNormedFieldOps` are
+  unbundled (`[RNorm K R] [RingOps K]` / `[FieldOps K]`) and extend `LawfulNormedAddGroupOps K,
+  LawfulRingOps K` / `LawfulNormedRingOps K, LawfulFieldOps K`, each with only its new law
+  (`rnorm_mul_le`, `rnorm_mul`); `rnorm_zero`, `rnorm_neg`, `rnorm_add_le`,
+  `eq_zero_of_rnorm_eq_zero` live in `LawfulNormedAddGroupOps` only. The Mathlib instances give just the
+  new field; the bridges `instNormedCommRingOfOps`/`instNormedFieldOfOps` use `metricSpaceOfRNorm`.
+  `LawfulNormedFieldOps ℝ/ℂ`, `LawfulNormedRingOps ℝ` and `LawfulNormedAddGroupOps ℂ` resolve by
+  `inferInstance`.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
