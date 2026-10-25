@@ -387,7 +387,7 @@ that load, 6 s of it imports). Statements, generator and generated definitions a
     unsupported, as with `ofFn` (documented in `Sum.lean`).
   - Do not raise the heartbeat limit: if a generic definition needs it, restructure it (as `ddot`).
 
-## Phase 3: Benchmarks and documentation
+## Phase 3: Benchmarks and documentation [done]
 
 - Rebuild PR #11's FEM quadrature-point and FMM P2P benchmarks on this API (today's `R^[3]`/`R^[3,3]`
   against `STensor` in packed buffers) and record the table; no regression against PR #11's version 3
@@ -397,7 +397,13 @@ that load, 6 s of it imports). Statements, generator and generated definitions a
 
 **Exit criterion:** benchmarks and docs recorded; build passes.
 
-## Phase 3 results
+## Phase 3 results [done]
+
+Status: **done** (2026-10-25). Benchmarks `Benchmarks/STensor/{Common,FemQuad,P2P}.lean` (executables
+`stensorFemBenchmark`, `stensorP2PBenchmark`) with the combined table and the verdict below (version 4
+at 0.60–0.66 of version 3 for FEM and 0.90–0.92 for P2P: no regression); the section `## Small static
+tensors (\`STensor\`)` of `NumLean/Interfaces/README.md`; the section `## For SciLeanFMM A6` at the end
+of this note, with its test `Tests/STensorA6.lean`.
 
 ### Benchmark: FEM quadrature
 
@@ -676,3 +682,47 @@ alternating ratio on this machine is 1–5%.
 6.0–6.3× for P2P. Version 2 (structures by value) is 2.5× and 1.06–1.10×.
 
 No kernel or library change was needed.
+
+## For SciLeanFMM A6
+
+How SciLeanFMM's local vector types (`SciLeanFMM/Impl/VecOf.lean`, `Impl/Real.lean`; row A6 of
+`NUMLEAN_GAPS.md`; the rows on `Float3` and on scalar-state kernels of `PERFORMANCE.md`) map to this
+branch's `STensor` API, so that FMM can switch in its own plan. FMM is not edited. **Every NumLean-side
+form below is elaborated in `Tests/STensorA6.lean`** (imported by `Tests.lean`), with `#guard`s for
+the values and `rfl` for the zero-copy conversions; the forms at `ℝ` are `noncomputable`.
+
+| FMM | NumLean | notes |
+|---|---|---|
+| `class VecOf R dim V` (`V` an `outParam`) | no class per dimension: `{Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]` and the type `STensor R h(dim)` | Code generic in `dim` elaborates (test: `comp`, `ofComps`, `dist`, `normSq`, `childCenter`, `dotBy` at a variable `dim`). Annotate the sum binders, `STensor.unrolledSum fun (i : Fin dim) => a[i] * b[i]`: otherwise `dim` is undetermined. The scalar classes are no longer fields of `VecOf`: `STensor.norm` needs `[ROps R]`, `dot` and `normSq` only `[Add R] [Mul R] [Zero R]`, `+`/`-`/`•` the one operation each. A kernel generic in `dim` must be `@[inline]` to be compiled at the literal `dim` of its caller (`axpyMv` in `Tests/STensorLinAlgExit.lean`) |
+| `Float3` (`@[unbox]`, fields `x y z`) | `STensor Float h(3)`, which is `NumLean.STensor.Float64.T3` (`rfl`) | `p.x` becomes `p[0]` (a numeral; it folds to one field read, `Tests/STensorExit.lean`). `@[unbox]` has no effect on a three-field structure (`## Measured facts`): `Float3` was already a heap object with unboxed fields, as `T3` is. FMM's `Float3.comp` with a `Nat` match is the slow form `PERFORMANCE.md` measured (8.8–9.4 against 5.9–6.8 ns per element for `.x .y .z`); `p[i]` at a run-time `i` is a dispatch of the same kind, so hot code reads numerals. `STensor` is not reducible: `p.x0` does not elaborate, write `p[0]` |
+| `Float32x3` (named in the A6 row, not defined in FMM's code) | `STensor Float32 h(3)` = `NumLean.STensor.Float32.T3` (`rfl`) | the same code at `Float32` (test: `sumXYZ32`, `dist`) |
+| `VecOf ℝ 3 (EuclideanSpace ℝ (Fin 3))` (`instVecOfReal3`, `euclidean3Equiv`) | `STensor ℝ h(3)` = `FinHTuple h(3) → ℝ` (`rfl`) | The Euclidean view is `STensor.toEuclidean`, with `norm_real : x.norm = ‖x.toEuclidean‖`, `rnorm_real`, and `inner_real : inner ℝ x y = inner ℝ x.toEuclidean y.toEuclidean` (`STensor.dot x y` is that through `STensor.inner_eq_dot`). Caveat: `STensor ℝ s` has no `Norm` of its own, and `‖x‖` on the unfolded function model `FinHTuple s → ℝ` would be the sup norm of `Pi`, not FMM's Euclidean norm; state norms through `toEuclidean`. `Inhabited (STensor ℝ h(3))` is not found either (`STensor` is not reducible, so Mathlib's `Pi` instance does not apply; see the `Inhabited` row) |
+| `comp p i` (`Fin dim → R`) | `p[i]` | `p[i]` at `i : Fin 3` elaborates for `Float`, `Float32` and `ℝ`; a `Nat` index needs `i < 3` (`p[i]` with `h : i < 3` in the context); `p.get (FinHTuple.ix1 i)` is the unabbreviated form (`rfl`) |
+| `ofComps f` | `⊞ i => f i` (expected type `STensor R h(dim)`) or `STensor.ofFn1 f` | The two are `rfl`-equal (test: `ofComps`, `ofComps'`). A fill `⊞ _ => c` is `STensor.const c`, which is also what `0` is: never `STensor.ofFn1 fun _ => c`, which does not compile at a covered shape (`Ops.lean`) |
+| `+`, `-` | `+`, `-` | `[Add R]`, `[Sub R]`; the instances are on `STensor R s` |
+| `smul s a` | `s • a` | `SMul R (STensor R s)`, `[Mul R]` |
+| `dot a b`, `normSq v`, `norm v` | `STensor.dot a b`, `STensor.dot v v`, `STensor.norm v` | `norm` needs `[ROps R]` (`ROps.sqrt`). The sum is left-associated, so `a.x * b.x + a.y * b.y + a.z * b.z` is reproduced bit for bit (test: `toBits` guard). Write `STensor.dot`, `STensor.norm` qualified where `NumLean.Tensor` is open (`Tensor.dot` is ambiguous) |
+| `Inhabited`, `Zero` (`instance : Inhabited Float3 := ⟨⟨0, 0, 0⟩⟩`) | `0` (`STensor.instZero`, `[Zero R]`) | **Gap:** NumLean has no `Inhabited (STensor R s)`, at `Float` and at `ℝ` alike (`inferInstance` fails; `Tests/STensorA6.lean` asserts it with `synthInstance?`, so adding the instance breaks that test and this row). FMM declares `instance : Inhabited (STensor Float h(3)) := ⟨0⟩` locally (test: `local instance`), or asks NumLean for a generic `[Zero R] : Inhabited (STensor R s)`; adding it is not part of Phase 3 |
+| `instHasDefaultFlatReprFloat3`, `instHasFlatReprFloat3` (hand-written) | the library instances `HasDefaultFlatRepr (STensor Float h(3)) (Buffer Float)` and `HasFlatRepr (STensor Float h(3)) Ks 3` for any `ArrayType Ks Float` | Both found by `inferInstance`, also at `Float32` and `ℝ` (test: `HasDefaultFlatRepr (STensor ℝ h(3)) (Array ℝ)`, `HasFlatRepr (STensor ℝ h(3)) Ks 3`). FMM deletes its own instances, `Float3.comp`, `Float3.block` and the proofs; the reads are straight-line loads and the writes one store per component (`Tests/STensorFlatRepr.lean`) |
+| `instHasFlatReprEuclidean3`, `instHasDefaultFlatReprEuclidean3`, `euclidean3Equiv` | the same instances at `ℝ`, default storage `Array ℝ` | noncomputable, which is fine at `ℝ`; `euclidean3Equiv` is no longer needed for storage |
+| `VecOf.ofCoords x`, `VecOf.toCoords v` | `STensor.ofTensors x`, `STensor.toTensors v` | `(STensor.ofTensors x).data = x.data` and `(STensor.toTensors v).data = v.data` by `rfl`, at `Float`, `Float32` and `ℝ`; they are mutually inverse by `rfl`. The sharing at run time is checked with `ptrAddrUnsafe` (test: `checkSame`; also `Tests/STensorConvert.lean`, and the P2P benchmark asserts it). `toTensors` needs its target type, since `J` is implicit: `(STensor.toTensors v : (Float^[3])^[n])`. The element law `(ofTensors t)[i] = ofTensor t[i]` is `getElem_ofTensors`, for every scalar |
+| `CellPoint.ofVecOf`, `vecChildCenter`, `instCellPointFloat3`, `instCellPointReal3` | FMM-side: rewrite on the `STensor` operations | `comp := fun p k => p[k]`, `dist a b := STensor.norm (a - b)`, `childCenter` with `c + ⊞ k => …` (test: `dist`, `childCenter`, at a variable `dim`); `CellPoint` itself is FMM's class and is not elaborated here |
+| hand-written scalar-state kernels (`nearGo`, `nearGoK`, `p2pK`) | a plain tail-recursive loop (or `Fin.foldl`) with an `STensor` accumulator | Test: `nearGo` (state `pot : Float` and `g : STensor Float h(3)`, `g - t3 • d`) and `centroid` (`Fin.foldl n (fun acc k => acc + P[k]) 0`). The full kernel is `V4.near` in `Benchmarks/STensor/P2P.lean`: the accumulator is updated in place (one allocation per target, on the shared path), and it ran at **0.90–0.92** of the time of the hand-written scalar-state version 3 (`### Combined benchmark table`). Pass the target as three `Float`s, not as an `STensor` argument of the recursive function (that boxes it once per target). There is no continuation-passing `foldRangeK` in this API; the `kont` of `p2pK` is the code after the loop |
+
+**Checklist for FMM's plan.**
+
+1. Bump NumLean to the revision that has `STensor` (the revision of this branch).
+2. Replace the types and instances: `Float3` by `STensor Float h(3)` (`p.x .y .z` by `p[0] p[1] p[2]`),
+   `VecOf` by `[STensorOps R Rs]` with `STensor R h(dim)`, the `Inhabited` instance by a local one,
+   the `ℝ` instances by `STensor ℝ h(3)`; delete `instHasFlatReprFloat3`,
+   `instHasDefaultFlatReprFloat3`, `instHasFlatReprEuclidean3` and `euclidean3Equiv`.
+3. Replace `VecOf.ofCoords`/`toCoords` by `STensor.ofTensors`/`toTensors` (annotate the target type
+   of `toTensors`).
+4. Port the kernels to plain loops with an `STensor` accumulator; annotate the binders of sums, use
+   `0`/`STensor.const` for fills, mark generic kernels `@[inline]`, and qualify `STensor.dot` and
+   `STensor.norm`.
+5. State norms at `ℝ` through `toEuclidean` (`norm_real`, `inner_real`), not through `‖x‖`.
+6. Rerun FMM's IR checks (no `lean_alloc_ctor`, `lean_box_float`, `lean_alloc_closure`, `lean_apply`
+   in the specialized loops, at most one allocation per target) and benchmarks (`fmmtest 3d points`,
+   `3d styles`).
+7. Close the A6 row in `NUMLEAN_GAPS.md` (as for A5: "FIXED upstream in NumLean …" with the revision).
