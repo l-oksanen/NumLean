@@ -41,7 +41,7 @@ defined over `AdjointSpace`, which is a generalization of `InnerProductSpace` th
 instances for products and function types. These instances make it easier to perform computations
 compared to using the standard `InnerProductSpace` class.
 -/
-structure HasAdjoint (f : E → F) (f' : F → E) where
+structure HasAdjoint (f : E → F) (f' : F → E) : Prop where
   adjoint_inner_left (x : E) (y : F) : ⟪f' y, x⟫ = ⟪y, f x⟫
 
 open Classical in

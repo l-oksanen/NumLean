@@ -232,6 +232,12 @@ Workflow-step-build: changed
   and `DefaultIndexOfRank`. `LawfulRealModel` is merged into `LawfulRealModelOps` (no `semiOutParam`
   was needed); `instLawfulRealModelReal` is renamed `instLawfulRealModelOpsReal`. `TensorIndexTypeOfRank`
   (rank is an input) and `TensorIndexType` (rank and shape are `outParam`s) both stay, documented.
+- I10 (binders only, no rename): `HasFlatRepr.LawfulAddMonoidOps` and `HasFlatRepr.LawfulAddGroupOps` no
+  longer take `[LawfulModuleOps K X]` (nor do their scalar instances, so `Float`/`Float32` scalars get
+  them). `[RingOps K]` is kept: it supplies `Zero/Add/Neg/Sub/SMul K K` to the parents `LawfulZero`,
+  `LawfulAdd`, `LawfulSMul`, `LawfulSub`, `LawfulNeg`. The users in `Data/Tensor/Algebra/Lawful.lean`
+  and `Tests/TypeclassPerformance.lean` needed no change.
+- M30: `HasAdjoint` was already a `Prop` by inference; the annotation `: Prop` is added.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
