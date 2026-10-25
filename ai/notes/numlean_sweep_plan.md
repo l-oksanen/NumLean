@@ -2605,6 +2605,17 @@ the `ByteArray.copySlice` reference); the full before/after of the copy rows is 
 `lake build NumLean Tests` and the five benchmarks succeed with no new warnings; the `tests`
 executable passes.
 
+### s13: EntrywiseOrder into the Mathlib layer; basic flat API out of `ToRn.lean` (T25)
+
+Names do not change; only the file.
+
+| declaration | from | to |
+|---|---|---|
+| `Matrix.EntrywiseOrder.instLattice`, `Matrix.abs_apply` | `Data/Tensor/Algebra/ToRn.lean` | new `NumLean/Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean` (Mathlib has no entrywise order on `Matrix`); imported by `MatrixRounding.lean` and `Tests/MatrixRounding.lean`, `ToRn.lean` does not use it |
+| `Tensor.lt_size_data`, `data_ext`, `equivFun` (+ `_apply`, `_symm_apply`), `flatEquiv` (+ `_apply`, `_symm_apply_data`) | `ToRn.lean` | `Data/Tensor/Basic.lean`, after the first `Flat` section |
+| `Tensor.lt_size_data_of` | `Algebra/Lawful.lean` | `Data/Tensor/Basic.lean`, after `lt_size_data`; kept, used in `Algebra/Lawful.lean`; not a duplicate of `lt_size_data` (it takes `k < size x.data` for another tensor `x`, not `k < nI * nX`) |
+| `Tensor.flatEquiv_zero` | `ToRn.lean` | `Algebra/Ops.lean`, after `zero_def` (needs it, and `Basic.lean` has no `Zero`) |
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

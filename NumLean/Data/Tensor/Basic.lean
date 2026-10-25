@@ -298,6 +298,58 @@ theorem getElem_flat (xs : Tensor X I) (k : Fin (nI * nX)) :
 
 end Flat
 
+/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
+theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
+  x.size_data ▸ hk
+
+/-- Two tensors are equal when their storages agree at every flat index. -/
+theorem data_ext {xs ys : Tensor X I}
+    (h : ∀ (k : Nat) (hk : k < nI * nX),
+      ArrayType.get xs.data k (xs.lt_size_data hk) = ArrayType.get ys.data k (ys.lt_size_data hk)) :
+    xs = ys := by
+  rcases xs with ⟨xs, hxs⟩
+  rcases ys with ⟨ys, hys⟩
+  simp only [mk.injEq]
+  exact ArrayType.ext (hxs.trans hys.symm) fun k hk => h k (hxs ▸ hk)
+
+/-- The canonical equivalence of a tensor with the function of its entries. -/
+def equivFun : Tensor X I ≃ (I → X) where
+  toFun x := fun i => x[i]
+  invFun := Tensor.ofFn
+  left_inv x := by ext i; simp
+  right_inv f := by funext i; simp
+
+@[simp]
+theorem equivFun_apply (x : Tensor X I) (i : I) : equivFun x i = x[i] := rfl
+
+@[simp]
+theorem equivFun_symm_apply (f : I → X) : equivFun.symm f = Tensor.ofFn f := rfl
+
+/-- The canonical equivalence of a tensor with its flat scalar coordinates. -/
+def flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K) where
+  toFun x k := ArrayType.get x.data k.1 (x.lt_size_data k.2)
+  invFun f := ⟨ArrayType.ofFn (nI * nX) f, ArrayType.size_ofFn ..⟩
+  left_inv x := by
+    apply data_ext
+    intro k hk
+    simp
+  right_inv f := by
+    funext k
+    simp
+
+@[simp]
+theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+    flatEquiv x k = ArrayType.get x.data k.1 (x.lt_size_data k.2) := rfl
+
+@[simp]
+theorem flatEquiv_symm_apply_data (f : Fin (nI * nX) → K) :
+    (flatEquiv.symm f : Tensor X I).data = ArrayType.ofFn (nI * nX) f := rfl
+
+/-- Two tensors of the same type have storages of the same size. -/
+theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
+    (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data := by
+  rw [y.size_data]; rw [x.size_data] at hk; exact hk
+
 /-- Component `i` of the storage, by a `USize` index. -/
 @[inline]
 def uget (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) : K :=

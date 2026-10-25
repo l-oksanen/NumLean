@@ -22,12 +22,6 @@ variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [IndexType I nI]
 
-/-- Two tensors of the same type have storages of the same size. -/
-theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
-    (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data := by
-  rw [y.size_data]; rw [x.size_data] at hk; exact hk
-
-
 @[simp]
 theorem getElem_zero [Zero K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (i : I) :
     (0 : Tensor X I)[i] = 0 := by

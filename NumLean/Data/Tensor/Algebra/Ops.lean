@@ -24,6 +24,10 @@ theorem zero_def [Zero K] :
     (0 : Tensor X I) =
       { data := ArrayType.replicate (nI * nX) 0, size_data := ArrayType.size_replicate .. } := rfl
 
+@[simp]
+theorem flatEquiv_zero [Zero K] : flatEquiv (0 : Tensor X I) = (0 : Fin (nI * nX) → K) := by
+  funext k; simp [zero_def]
+
 instance instOne [One K] : One (Tensor X I) :=
   ⟨{ data := ArrayType.replicate (nI * nX) 1, size_data := ArrayType.size_replicate .. }⟩
 

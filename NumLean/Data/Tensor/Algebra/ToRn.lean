@@ -39,29 +39,11 @@ model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_sm
   `toRn`. The bridges to the bundled equivalences `linearEquivFun` and `matrixEquiv` are in
   `Data/Tensor/Algebra/Equiv.lean`;
 * `|A|` for a real matrix, the entrywise absolute value, with `Matrix.abs_apply`: Mathlib has no
-  entrywise lattice order on `Matrix`, so the instance `Matrix.EntrywiseOrder.instLattice` is
-  *scoped* (`open scoped Matrix.EntrywiseOrder`), like the norms `Matrix.Norms.*`. On `I → ℝ`
+  entrywise lattice order on `Matrix`, so the instance `Matrix.EntrywiseOrder.instLattice`
+  (`Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`) is *scoped*
+  (`open scoped Matrix.EntrywiseOrder`), like the norms `Matrix.Norms.*`. On `I → ℝ`
   `|v|` is Mathlib's, with `Pi.abs_apply`.
 -/
-
-namespace Matrix
-
-namespace EntrywiseOrder
-
-/-- The entrywise lattice order on real matrices (so that `|A|` is the entrywise absolute value).
-Mathlib has none on `Matrix` (only the Loewner order, scoped in `MatrixOrder`), so this instance
-is scoped: `open scoped Matrix.EntrywiseOrder`. -/
-scoped instance instLattice {m n : Type*} : Lattice (Matrix m n ℝ) :=
-  inferInstanceAs (Lattice (m → n → ℝ))
-
-end EntrywiseOrder
-
-open scoped EntrywiseOrder in
-/-- The entries of `|A|` are the absolute values of the entries of `A`. -/
-@[simp]
-theorem abs_apply {m n : Type*} (A : Matrix m n ℝ) (i : m) (j : n) : |A| i j = |A i j| := rfl
-
-end Matrix
 
 namespace NumLean.Tensor
 
@@ -70,57 +52,6 @@ open Tensor
 variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [IndexType I nI]
-
-/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
-theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
-  x.size_data ▸ hk
-
-/-- Two tensors are equal when their storages agree at every flat index. -/
-theorem data_ext {xs ys : Tensor X I}
-    (h : ∀ (k : Nat) (hk : k < nI * nX),
-      ArrayType.get xs.data k (xs.lt_size_data hk) = ArrayType.get ys.data k (ys.lt_size_data hk)) :
-    xs = ys := by
-  rcases xs with ⟨xs, hxs⟩
-  rcases ys with ⟨ys, hys⟩
-  simp only [mk.injEq]
-  exact ArrayType.ext (hxs.trans hys.symm) fun k hk => h k (hxs ▸ hk)
-
-/-- The canonical equivalence of a tensor with the function of its entries. -/
-def equivFun : Tensor X I ≃ (I → X) where
-  toFun x := fun i => x[i]
-  invFun := Tensor.ofFn
-  left_inv x := by ext i; simp
-  right_inv f := by funext i; simp
-
-@[simp]
-theorem equivFun_apply (x : Tensor X I) (i : I) : equivFun x i = x[i] := rfl
-
-@[simp]
-theorem equivFun_symm_apply (f : I → X) : equivFun.symm f = Tensor.ofFn f := rfl
-
-/-- The canonical equivalence of a tensor with its flat scalar coordinates. -/
-def flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K) where
-  toFun x k := ArrayType.get x.data k.1 (x.lt_size_data k.2)
-  invFun f := ⟨ArrayType.ofFn (nI * nX) f, ArrayType.size_ofFn ..⟩
-  left_inv x := by
-    apply data_ext
-    intro k hk
-    simp
-  right_inv f := by
-    funext k
-    simp
-
-@[simp]
-theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
-    flatEquiv x k = ArrayType.get x.data k.1 (x.lt_size_data k.2) := rfl
-
-@[simp]
-theorem flatEquiv_symm_apply_data (f : Fin (nI * nX) → K) :
-    (flatEquiv.symm f : Tensor X I).data = ArrayType.ofFn (nI * nX) f := rfl
-
-@[simp]
-theorem flatEquiv_zero [Zero K] : flatEquiv (0 : Tensor X I) = (0 : Fin (nI * nX) → K) := by
-  funext k; simp [zero_def]
 
 section FlatEquiv
 

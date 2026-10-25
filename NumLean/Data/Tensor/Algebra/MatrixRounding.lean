@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 public import NumLean.Data.Tensor.Algebra.Equiv
 public import NumLean.Data.Tensor.Algebra.Rounding
 public import NumLean.Data.Scalars.Real.TensorRounding
