@@ -30,6 +30,15 @@ instance {cont elem dom} [SetElem cont Nat elem dom] :
     intros
     exact SetElem.setElem_valid (coll := cont) (idx := Nat)
 
+/-- `Fin n` indices inherit the laws of the `Nat` ones: the `valid` predicates of core's
+`GetElem cont (Fin n)` and of the `SetElem cont (Fin n)` above agree. -/
+instance {cont elem dom} [GetElem cont Nat elem dom] [SetElem cont Nat elem dom]
+    [LawfulSetElem cont Nat] : LawfulSetElem cont (Fin n) where
+  getElem_setElem_eq xs i v h :=
+    LawfulSetElem.getElem_setElem_eq (idx := Nat) xs i.1 v h
+  getElem_setElem_neq xs i j v hi hj hne :=
+    LawfulSetElem.getElem_setElem_neq (idx := Nat) xs i.1 j.1 v hi hj (fun h => hne (Fin.ext h))
+
 @[simp]
 theorem setElem_fin [SetElem cont Nat elem dom] (xs : cont) (i : Fin n) (x : elem) (h : dom xs i) :
   setElem xs i x h = setElem xs i.1 x h := by rfl

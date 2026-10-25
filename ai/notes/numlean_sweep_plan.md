@@ -865,6 +865,18 @@ and the user-less `NumLean.List.foldl_append_singleton`, `foldl_append_singleton
   `finViewNat 0 n`: `fromFin i = 0 + i`, so the examples that were `rfl` are now `simp [Fold.finViewNat]`
   (`size = n` stays `rfl`).
 
+### s10: `fold_ext` derived from `fold_getElem_setElem_ext` (I20, `fold_ext` part)
+
+`Fold.fold_ext` (`Interfaces/Fold/Lemmas.lean`) keeps its statement (so `fold_layout_ext` and its users
+are untouched) and is now proved from `fold_getElem_setElem_ext` at `σ := Vector α n`, index type
+`Fin n` (`imap' i hi := ⟨imap i hi, himap i hi⟩`, injective by `himap'`, `hvalid` is `Fin.isLt`),
+followed by `Classical.choose = invFun` by injectivity. The proof is about 35 lines instead of about
+100 (`Lemmas.lean`: 268 → 209 lines). The `Fin n` index needed a lawful instance: new generic
+`instance [GetElem cont Nat elem dom] [SetElem cont Nat elem dom] [LawfulSetElem cont Nat] :
+LawfulSetElem cont (Fin n)` in `Interfaces/SetElem.lean`, next to the `SetElem cont (Fin n)` instance
+(the `valid` predicates of core's `GetElem cont (Fin n)` and that instance agree, so the two laws are
+the `Nat` laws at `i.1`, `j.1`).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
