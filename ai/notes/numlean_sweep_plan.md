@@ -904,6 +904,25 @@ the later declarations `include` them (`omit iσ in` for `refl`); and because `R
 `Fold`, the universe of `Fold` in `ofSubtypeEquivAll` is not determined by its type, so
 `zeroRangeRangeEquivFin` (`Data/FinHTuple/Fold.lean`) passes it explicitly (`.{0, 0, 0, 0, 0, 0}`).
 
+### s13: restated and duplicated Fold lemmas (V19)
+
+- Deleted: `fold_htuple_outer_inner_eq_prod` (`Data/HTuple/Fold.lean`, the `.symm` of the `rfl` lemma
+  `fold_htuple_prod_eq_outer_inner`), `fold_rco_outer_inner_eq_prod` (`Data/Prod/Fold.lean`, unused,
+  with its stray `--`), `tensorScatterAdd_eq_orderedFold` and `tensorScatterContributionSum_eq_finsetSum`
+  (`Data/Vector/TensorScatter.lean`, unused `rfl` restatements).
+- `Fold.mem_prodEntries` and `Fold.prodEntries_nodup` are public and take the factors' facts as
+  hypotheses (`∀ a, a ∈ entries xs`, `(entries xs).Nodup`) instead of `LawfulFold` instances; the Prod
+  `LawfulFold` instance passes `LawfulFold.mem_entries` / `entries_nodup`.
+- HTuple: new `htupleProdEquiv` (the pairing `{(i₀, i₁) // …} ≃ {.prod i₀ i₁ // …}` that was inlined in
+  `htupleProdRangeIso`) and `foldHTupleEntries_prod`: the entries of a product HTuple range are
+  `(Fold.prodEntries r₀ r₁).map (htupleProdEquiv …)` (the 15-line script, now once, from
+  `entries_htuple_prod`, which lost its unused `Fold`/`LawfulFold` binders). The prod cases of
+  `mem_foldHTupleEntries` and `foldHTupleEntries_nodup` are 5 and 3 lines from `Fold.mem_prodEntries` /
+  `Fold.prodEntries_nodup` with the induction hypotheses on the factors' `foldHTupleEntries`.
+  `htupleProdRangeIso` is `Fold.RangeIso.ofSubtypeEquiv (htupleProdEquiv …) (foldHTupleEntries_prod …)`
+  (that constructor is V19's `RangeIso.mk'`, no new one), now with only the `FoldEntries` binder.
+  `HTuple/Fold.lean`: 317 → 263 lines.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 

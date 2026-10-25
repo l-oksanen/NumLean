@@ -27,19 +27,6 @@ def tensorScatterAdd [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
     setElem acc (dstMap i : Nat) (destination + source) (by
       simpa using dstMap.eval_toScalar_lt_of_mem i hi)
 
-/-- The ordered fold that is the specification of `tensorScatterAdd`. -/
-theorem tensorScatterAdd_eq_orderedFold [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Vector K n) (srcMap : Layout shape h(n))
-    (dst : Vector K m) (dstMap : Layout shape h(m)) :
-    tensorScatterAdd src srcMap dst dstMap =
-      Fold.fold (0...shape) dst fun i hi acc =>
-        let source := getElem src (srcMap i : Nat) (by
-          simpa using srcMap.eval_toScalar_lt_of_mem i hi)
-        let destination := getElem acc (dstMap i : Nat) (by
-          simpa using dstMap.eval_toScalar_lt_of_mem i hi)
-        setElem acc (dstMap i : Nat) (destination + source) (by
-          simpa using dstMap.eval_toScalar_lt_of_mem i hi) := rfl
-
 /-- The source contribution selected by a logical scatter position. -/
 def tensorScatterContribution {K : Type} {n : Nat} {r : Rank} {shape : Shape r}
     (src : Vector K n) (srcMap : Layout shape h(n)) (i : FinHTuple shape) : K :=
@@ -114,20 +101,6 @@ noncomputable def tensorScatterContributionSum [AddCommMonoid K] {m n : Nat} {r 
   exact ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
     if (dstMap i.1 : Nat) = destination.1 then
       tensorScatterContribution src srcMap ⟨i.1, (HTuple.Range.mem_iff_le_lt.mp i.2).2⟩ else 0
-
-open Classical in
-/-- The finite-sum contribution model is indexed by the same canonical logical traversal. -/
-theorem tensorScatterContributionSum_eq_finsetSum [AddCommMonoid K]
-    {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Vector K n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m))
-    (destination : Fin m) :
-    tensorScatterContributionSum src srcMap dstMap destination =
-      ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
-        if (dstMap i.1 : Nat) = destination.1 then
-          tensorScatterContribution src srcMap ⟨i.1, (HTuple.Range.mem_iff_le_lt.mp i.2).2⟩ else 0 := by
-  classical
-  unfold tensorScatterContributionSum
-  rfl
 
 open Classical in
 /-- For commutative addition, the ordered destination fold is the initial value plus the finite
