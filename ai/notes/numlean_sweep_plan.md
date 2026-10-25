@@ -674,6 +674,36 @@ hand-written loop 0.27 ms) were put to the owner, who decided (2026-10-25, optio
 - s7 deletes only `Data/Vector/RangeIterator.lean` and its tests (the Vector range iterators are ten
   times slower than the HTuple ones: they do not win).
 
+### s2: one `RcoNativeStep` (M9, I16)
+
+Removed from `NumLean/Meta/ForAll/RcoNative.lean` (namespace `NumLean.Meta.ForAll`), all duplicates of
+`NumLean/Interfaces/Fold/RcoNative.lean` (namespace `NumLean`), which the file now imports:
+`Meta.ForAll.RcoNativeStep`, `rcoNativeEntriesFrom`, `rcoNativeEntries`, the Meta-only
+`LawfulRcoNativeStep` (fields `card`, `entryEquiv`, `entries_eq_finRange`; the Interfaces class has
+`mem_entries`, `entries_nodup`) and `mem_rcoNativeEntries`, `UInt64.toNat_add_one_of_lt`,
+`USize.toNat_add_one_of_lt`, `instRcoNativeStep{Nat,Int,UInt64,USize}`, the private
+`rcoNativeEntriesFrom_{nat,int,uint64}_{ge,nodup,mem}` / `rcoNativeEntries_{nat,int,uint64}_{nodup,mem}`,
+`instLawfulRcoNativeStep{Nat,Int,UInt64}`, and `forAllInRcoNativeLoop` with
+`forAllInRcoNativeLoop_eq_foldl` (verbatim copies of `foldRcoNativeLoop` / `foldRcoNativeLoop_eq_foldl`).
+`instForAllIn'RcoNative` runs `foldRcoNativeLoop`, `instLawfulForAllIn'RcoNative` uses
+`foldRcoNativeLoop_eq_foldl`; `forAllInRcoNativeMProd{2..6}Loop`, their `_eq_foldl` theorems and all
+instances and attributes stay, now over `NumLean.RcoNativeStep` / `NumLean.rcoNativeEntries(From)` /
+`NumLean.mem_rcoNativeEntries`. Docstrings updated (module doc, `Interfaces/README.md`, `Tests/ForAllNotation.lean`,
+`Benchmarks/ShortRowBenchmark.lean`). `USize` still has no `LawfulRcoNativeStep` instance (I17).
+
+C comparison (`lake env lean -c before.c Tests/ForAllNotation.lean` before the edit, `after.c` after
+`lake build NumLean.Meta.ForAll Tests.ForAllNotation`; the 126 vs 117 functions compared per name with
+`forAllInRcoNativeLoop` → `foldRcoNativeLoop`, `Meta_ForAll_instRcoNativeStep` → `instRcoNativeStep` and
+SSA numbers normalised). Every function is identical (`sumUSize`, `sumCountUSize`, `sumCountSquaresUSize`,
+`sumUInt64Bounds`, `forAllUSizeSum`, `forAllUSizeSumCount` and their specialised loops
+`foldRcoNativeLoop___at_…_spec__0___redArg` / `forAllInRcoNativeMProd{2,3}Loop___at_…`), with one
+consequence of the merge: the `for_all` (Fold) and `for_all_fast` (ForAllIn') loops of the same
+element type used to get one specialisation each, with identical bodies; both are now the same
+function, so the compiler emits one specialisation per type and the other call sites call it
+(`forAllUSizeSum` calls `…sumUSize_spec__0___redArg`, `sumUInt64Fast` and `sumUInt64Bounds` call
+`…sumUInt64_spec__0___redArg`; 9 specialised functions and one closed-term initialiser fewer). The
+bodies of each merged pair were equal before the change too (checked after normalisation).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
