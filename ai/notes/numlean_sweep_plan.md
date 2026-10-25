@@ -1765,6 +1765,280 @@ the same as that of 1x1 (rank-1 rows and columns), so the remaining 2.7 % there 
 normaliser, the Lean `mulAddStrided`, changed with s17's reorder (0.958 old → new in the close-out batch).
 The descriptor itself is still an `Array Nat` per call (known leftover).
 
+### s19b: Phase 4 close-out: benchmarks
+
+#### Benchmarks after (old = baseline 2ae417a, new = this worktree)
+
+**Reuse of the close-out measurements.** The floor, fma, doubleDouble and tensorOps tables below are the
+measurements of the reverted close-out attempt (2026-10-25, 14:41-15:09 and 15:10-15:15). They measured
+the library of s18 (`0ee0254`), before the descriptor fix of s19a. That fix changed only
+`HTuple.pushAllTo` and `Tensor.Layout.pushTo`, and these four benchmarks share the s18 code with the final
+state:
+- `grep -rn 'pushTo\|pushAllTo' NumLean Benchmarks --include=*.lean` finds them only in their definitions
+  (`Data/HTuple/Basic.lean`, `Data/Tensor/Layout.lean`) and in
+  `Data/Scalars/Complex64/NativeTensorAlgebra.lean`.
+- After `lake build floorBenchmark fmaBenchmark doubleDoubleBenchmark tensorOpsBenchmark` at the final
+  state, `.lake/build/ir/Benchmarks/{Floor,Fma,DoubleDouble,TensorOps}Benchmark.c` reference none of
+  `tensorDotNative`, `tensorGemvNative`, `tensorGemmNative`, `HTuple_pushTo`, `HTuple_pushAllTo`,
+  `Layout_pushTo` (0 matches each).
+- The function-level comparison against the baseline (below) gives the same counts at the final state as
+  in the attempt.
+
+So nothing was re-measured for these four. Complex64Gemv is the exception: its 'after' numbers are the
+after-fix tables of s19a (6 + 4 rounds, native ÷ Lean pooled 0.98-1.03 per row). The attempt's
+Complex64Gemv batch-1 runs are the record of the regression, also in s19a.
+
+**Method.** `git archive 2ae417a | tar -x` into `/tmp/s19/base` (outside the repository), with this
+worktree's `Benchmarks/TensorOpsBenchmark.lean` (the s1 rows) copied in, `.lake/packages` symlinked to the
+shared `packages` and this worktree's `.lake/build` copied, so only NumLean modules recompiled (`lake build
+--no-build Mathlib`: "All targets up-to-date"; Mathlib was not rebuilt). `c/`, `lakefile.lean`,
+`lake-manifest.json` and `lean-toolchain` are unchanged since `2ae417a`, and `libNumLeanNative.so` of both
+trees is byte-identical (`sha256sum`). `floorBenchmark` (args `4000000 8 order`), `fmaBenchmark` and
+`doubleDoubleBenchmark` (`1000000 16 order`), `complex64GemvBenchmark` and `tensorOpsBenchmark` were built
+in both trees. 6 rounds; in each round every benchmark runs old and new back to back, the pair order
+alternates (odd rounds old first), each run pinned with `taskset -c 11` and started after a gate (CPUs 10
+and 11 at most 5 % busy over 3 s and 1-minute load below 10). All 60 runs passed the gate (load 0.65-9.6).
+Two runs have wall ≫ user: round 1 `fmaBenchmark` old (7.5 s wall, 4.1 s user; my unpinned code-check
+scripts overlapped it) and round 2 `tensorOpsBenchmark` new (15.2 s / 12.8 s). Both are kept in the tables.
+Wall time per run, s (old/new by round): floor 18.0/15.7, 14.8/14.8, 14.7/15.3, 15.5/15.1, 14.7/14.3,
+15.8/16.2; fma 7.5/4.0, 3.8/3.8, 3.4/3.3, 3.3/3.5, 3.3/3.2, 3.7/3.8; doubleDouble 13.4/13.1, 12.0/11.7,
+11.6/12.0, 11.6/11.2, 11.5/12.7, 11.6/12.1; complex64Gemv 4.1/3.5, 3.1/3.3, 3.0/3.0, 2.9/3.0, 3.7/3.2,
+3.0/3.0; tensorOps 12.9/13.5, 13.1/15.2, 12.4/12.9, 12.3/12.2, 13.7/14.4, 12.4/13.5.
+
+Cells: the median over the rounds of each tree's printed value, and the paired ratio = per-round new/old
+(below 1: new is faster), median with (min-max). Floor, Fma and DoubleDouble print two sides per row, the
+reference `base` (a body written in the benchmark, the same code in both trees) and `new` (the library
+path); the paired ratio of `base` measures the noise of the pairing itself. Complex64Gemv prints the generic
+Lean loop (`Lean impl` / `complex route`) and the native kernel; TensorOps prints `median us` and `min us`.
+
+##### floorBenchmark (6 rounds)
+
+| row | base (old body, ref): old med | new med | paired new/old med (min-max) | new (ROps): old med | new med | paired new/old med (min-max) |
+|---|---|---|---|---|---|---|
+| random signs, \|x\| < 1e6 / floor Float | 3.832 | 3.824 | 0.984 (0.94-1.02) | 1.156 | 1.126 | 0.967 (0.94-1.02) |
+| random signs, \|x\| < 1e6 / ceil Float | 3.889 | 3.793 | 0.959 (0.50-1.01) | 1.153 | 1.137 | 0.961 (0.42-1.04) |
+| random signs, \|x\| < 1e6 / round Float | 3.955 | 3.934 | 0.992 (0.90-1.01) | 1.315 | 1.293 | 0.992 (0.95-1.01) |
+| random signs, \|x\| < 1e6 / floor Float32 | 3.217 | 3.19 | 0.980 (0.92-1.02) | 1.148 | 1.147 | 0.994 (0.94-1.02) |
+| random signs, \|x\| < 1e6 / ceil Float32 | 3.153 | 3.142 | 0.993 (0.91-1.05) | 1.147 | 1.157 | 0.987 (0.92-1.10) |
+| random signs, \|x\| < 1e6 / round Float32 | 3.542 | 3.523 | 1.000 (0.89-1.02) | 1.351 | 1.318 | 0.964 (0.90-1.04) |
+| random signs, \|x\| < 1e6 / floor→Int64 Float | 3.793 | 3.801 | 0.994 (0.82-1.01) | 3.293 | 3.322 | 0.992 (0.82-1.02) |
+| random signs, \|x\| < 1e6 / floor→Int64 Float32 | 3.182 | 3.196 | 0.998 (0.83-1.01) | 3.383 | 3.381 | 0.999 (0.81-1.01) |
+| random signs, \|x\| < 1e6 / ref Float.floor direct vs ROps.floor | 1.124 | 1.131 | 0.992 (0.85-1.04) | 1.139 | 1.11 | 0.974 (0.85-1.02) |
+| random signs, \|x\| < 1e6 / info floorInt (vs old floor, n/100) | 4.211 | 4.232 | 0.984 (0.87-1.04) | 1083 | 1085 | 0.990 (0.85-1.02) |
+| random signs, \|x\| < 1e6 / info cellIndex (vs old floor) | 3.872 | 3.834 | 0.989 (0.81-1.01) | 7.752 | 7.262 | 0.943 (0.81-0.97) |
+| random signs, \|x\| < 1e6 / cand floorBitsF (base: ROps.floor) | 1.121 | 1.145 | 1.009 (0.88-1.06) | 3.523 | 3.526 | 0.998 (0.85-1.01) |
+| random signs, \|x\| < 1e6 / cand ceilBitsF (base: ROps.ceil) | 1.114 | 1.125 | 1.007 (0.87-1.09) | 3.619 | 3.611 | 0.988 (0.86-1.02) |
+| random signs, \|x\| < 1e6 / cand roundBitsF (base: ROps.round) | 1.318 | 1.298 | 0.983 (0.90-1.03) | 3.153 | 3.123 | 0.993 (0.87-1.02) |
+| random signs, \|x\| < 1e6 / cand floorBitsF32 (base: ROps.floor) | 1.159 | 1.167 | 1.010 (0.91-1.02) | 3.368 | 3.366 | 0.994 (0.90-1.01) |
+| random signs, \|x\| < 1e6 / cand ceilBitsF32 (base: ROps.ceil) | 1.17 | 1.143 | 0.983 (0.92-1.03) | 3.666 | 3.697 | 0.999 (0.90-1.03) |
+| random signs, \|x\| < 1e6 / cand roundBitsF32 (base: ROps.round) | 1.333 | 1.333 | 0.982 (0.88-1.05) | 3.195 | 3.191 | 0.993 (0.87-1.03) |
+| positive, 1 <= x < 1e6 / floor Float | 3.806 | 3.801 | 0.990 (0.84-1.02) | 1.147 | 1.145 | 0.986 (0.86-1.04) |
+| positive, 1 <= x < 1e6 / ceil Float | 3.821 | 3.81 | 0.983 (0.82-1.02) | 1.136 | 1.131 | 0.985 (0.85-1.03) |
+| positive, 1 <= x < 1e6 / round Float | 3.948 | 3.935 | 0.986 (0.87-1.02) | 1.319 | 1.279 | 0.979 (0.88-1.04) |
+| positive, 1 <= x < 1e6 / floor Float32 | 3.199 | 3.216 | 1.003 (0.91-1.02) | 1.171 | 1.152 | 0.985 (0.91-1.04) |
+| positive, 1 <= x < 1e6 / ceil Float32 | 3.169 | 3.203 | 1.001 (0.87-1.03) | 1.16 | 1.154 | 0.994 (0.88-1.05) |
+| positive, 1 <= x < 1e6 / round Float32 | 3.557 | 3.559 | 0.996 (0.81-1.02) | 1.313 | 1.328 | 0.996 (0.83-1.06) |
+| positive, 1 <= x < 1e6 / floor→Int64 Float | 3.81 | 3.807 | 0.994 (0.76-1.01) | 3.313 | 3.303 | 0.990 (0.78-1.01) |
+| positive, 1 <= x < 1e6 / floor→Int64 Float32 | 3.218 | 3.215 | 0.991 (0.80-1.00) | 3.413 | 3.411 | 0.989 (0.79-1.02) |
+| positive, 1 <= x < 1e6 / ref Float.floor direct vs ROps.floor | 1.14 | 1.132 | 0.967 (0.83-1.02) | 1.135 | 1.123 | 0.983 (0.84-1.01) |
+| positive, 1 <= x < 1e6 / info floorInt (vs old floor, n/100) | 4.341 | 4.333 | 0.968 (0.80-1.01) | 895.4 | 903.1 | 0.967 (0.78-1.03) |
+| positive, 1 <= x < 1e6 / info cellIndex (vs old floor) | 3.826 | 3.818 | 0.996 (0.70-1.01) | 4.049 | 3.799 | 0.921 (0.67-0.96) |
+| positive, 1 <= x < 1e6 / cand floorBitsF (base: ROps.floor) | 1.146 | 1.146 | 0.983 (0.84-1.18) | 3.541 | 3.623 | 1.004 (0.84-1.19) |
+| positive, 1 <= x < 1e6 / cand ceilBitsF (base: ROps.ceil) | 1.139 | 1.152 | 1.017 (0.71-1.14) | 3.627 | 3.622 | 0.994 (0.71-1.17) |
+| positive, 1 <= x < 1e6 / cand roundBitsF (base: ROps.round) | 1.312 | 1.341 | 1.019 (0.80-1.14) | 3.128 | 3.14 | 1.000 (0.80-1.18) |
+| positive, 1 <= x < 1e6 / cand floorBitsF32 (base: ROps.floor) | 1.182 | 1.163 | 0.985 (0.87-1.11) | 3.368 | 3.416 | 1.006 (0.85-1.20) |
+| positive, 1 <= x < 1e6 / cand ceilBitsF32 (base: ROps.ceil) | 1.191 | 1.166 | 0.961 (0.89-1.13) | 3.707 | 3.816 | 0.999 (0.87-1.19) |
+| positive, 1 <= x < 1e6 / cand roundBitsF32 (base: ROps.round) | 1.347 | 1.359 | 1.005 (0.87-1.08) | 3.211 | 3.342 | 0.988 (0.87-1.15) |
+
+##### fmaBenchmark (6 rounds)
+
+| row | base: old med | new med | paired new/old med (min-max) | new (library): old med | new med | paired new/old med (min-max) |
+|---|---|---|---|---|---|---|
+| fma map Float (a*b+c vs fma) | 2.099 | 2.175 | 0.966 (0.24-1.12) | 2.084 | 2.133 | 0.977 (0.29-1.11) |
+| fma map Float32 (a*b+c vs fma) | 7.164 | 7.816 | 0.981 (0.29-1.13) | 7.181 | 7.824 | 1.003 (0.30-1.11) |
+| fma chain Float (a*b+acc vs fma) | 1.185 | 1.281 | 1.013 (0.89-1.11) | 1.141 | 1.231 | 1.036 (0.86-1.13) |
+| fma chain Float32 (a*b+acc vs fma) | 4.111 | 4.087 | 0.983 (0.42-1.05) | 4.047 | 4.004 | 0.985 (0.41-1.03) |
+| twoSum Float (a+b vs twoSum) | 1.981 | 1.896 | 0.974 (0.41-1.07) | 3.46 | 3.318 | 0.993 (0.47-1.07) |
+| twoSum Float32 (a+b vs twoSum) | 6.257 | 6.151 | 0.981 (0.55-1.03) | 9.462 | 9.303 | 0.979 (0.53-1.04) |
+| fastTwoSum Float (a+b vs fastTwoSum) | 1.924 | 1.871 | 0.964 (0.48-1.02) | 3.366 | 3.288 | 0.976 (0.65-1.02) |
+| fastTwoSum Float32 (a+b vs fastTwoSum) | 6.123 | 6.151 | 0.998 (0.59-1.02) | 9.253 | 9.252 | 0.999 (0.57-1.04) |
+| twoProd Float (a*b vs twoProd) | 1.867 | 1.896 | 0.992 (0.44-1.04) | 3.285 | 3.314 | 0.999 (0.58-1.02) |
+| twoProd Float32 (a*b vs twoProd) | 6.105 | 6.178 | 1.009 (0.62-1.04) | 9.092 | 9.194 | 1.004 (0.58-1.04) |
+| twoSum Float (inlined copy vs library) | 3.18 | 3.215 | 1.000 (0.60-1.07) | 3.17 | 3.187 | 0.996 (0.43-1.08) |
+| fastTwoSum Float (inlined copy vs library) | 3.171 | 3.203 | 1.005 (0.56-1.09) | 3.186 | 3.205 | 1.000 (0.60-1.09) |
+| twoProd Float (inlined copy vs library) | 3.19 | 3.209 | 1.003 (0.59-1.16) | 3.187 | 3.196 | 0.988 (0.59-1.15) |
+
+##### doubleDoubleBenchmark (6 rounds)
+
+| row | base: old med | new med | paired new/old med (min-max) | new (library): old med | new med | paired new/old med (min-max) |
+|---|---|---|---|---|---|---|
+| add (xh+yh vs DoubleDouble.add) | 1.708 | 1.631 | 0.986 (0.92-2.15) | 3.805 | 3.611 | 0.987 (0.90-2.04) |
+| mulF (xh*y vs DoubleDouble.mulF) | 1.703 | 1.636 | 0.986 (0.89-1.75) | 3.085 | 2.938 | 0.991 (0.90-1.83) |
+| mul (xh*yh vs DoubleDouble.mul) | 1.761 | 1.65 | 0.950 (0.88-1.65) | 3.557 | 3.285 | 0.939 (0.90-1.63) |
+| add (inlined copy vs library) | 3.814 | 3.586 | 0.980 (0.91-1.61) | 3.793 | 3.57 | 0.979 (0.91-1.66) |
+| mulF (inlined copy vs library) | 3.128 | 2.872 | 0.966 (0.90-2.69) | 3.079 | 2.875 | 0.982 (0.89-2.62) |
+| mul (inlined copy vs library) | 3.436 | 3.335 | 1.012 (0.87-2.52) | 3.487 | 3.32 | 0.998 (0.88-2.50) |
+| add chain (acc+xh vs acc.add x) | 1.037 | 1.001 | 1.026 (0.84-1.86) | 5.283 | 5.012 | 1.009 (0.87-1.73) |
+| mulF chain (acc*c vs acc.mulF c) | 0.9776 | 0.9743 | 0.995 (0.85-1.84) | 3.816 | 3.685 | 0.966 (0.87-3.02) |
+| mul chain (acc*ch vs acc.mul c) | 0.9917 | 0.964 | 1.013 (0.80-1.84) | 5.161 | 4.975 | 1.007 (0.81-1.67) |
+| add chain (inlined copy vs library) | 5.127 | 4.982 | 1.001 (0.87-1.68) | 5.176 | 4.945 | 0.997 (0.88-1.66) |
+| mulF chain (inlined copy vs library) | 3.892 | 3.681 | 0.999 (0.86-1.67) | 3.847 | 3.685 | 1.001 (0.86-1.66) |
+| mul chain (inlined copy vs library) | 5.263 | 5.04 | 1.001 (0.86-1.65) | 5.294 | 4.996 | 1.003 (0.85-1.65) |
+
+##### complex64GemvBenchmark
+
+See `### s19a`: the before table (native ÷ Lean up to 1.09 at GEMV 1x1) and the after-fix tables
+(pooled 1.015 at GEMV 1x1, 1.027 at 10x10, 1.011 at GEMM 10x10, 0.98-1.03 elsewhere).
+
+##### tensorOpsBenchmark (6 rounds)
+
+| row | median us: old med | new med | paired new/old med (min-max) | min us: old med | new med | paired new/old med (min-max) |
+|---|---|---|---|---|---|---|
+| Float Tensor.ofFn 4096 | 10.29 | 10.42 | 1.005 (1.00-1.03) | 10.23 | 10.2 | 1.006 (1.00-1.06) |
+| Float sum x[i] 4096 | 4.534 | 4.604 | 1.009 (1.01-1.14) | 4.488 | 4.574 | 1.011 (0.99-1.17) |
+| Float set x[i] := v 4096 | 4.811 | 5.053 | 1.047 (1.04-1.18) | 4.766 | 5.026 | 1.051 (1.04-1.16) |
+| Float x + y 4096 | 1.992 | 2.075 | 1.039 (1.00-1.10) | 1.975 | 2.042 | 1.029 (0.99-1.10) |
+| Float a • x 4096 | 1.506 | 1.591 | 1.044 (1.00-1.11) | 1.49 | 1.551 | 1.033 (1.01-1.10) |
+| Float Axpy.axpy a x y 4096 | 2.017 | 2.126 | 1.043 (1.00-1.12) | 2.004 | 2.099 | 1.035 (1.00-1.10) |
+| Float inner Float x y 4096 | 1.902 | 1.984 | 1.047 (0.98-1.12) | 1.887 | 1.922 | 1.030 (0.99-1.08) |
+| Float32 sum x[i] 4096 | 4.643 | 4.971 | 1.009 (0.90-1.13) | 4.608 | 4.928 | 1.006 (0.94-1.11) |
+| Float32 set x[i] := v 4096 | 4.962 | 5.156 | 1.018 (0.99-1.11) | 4.941 | 5.089 | 1.016 (0.99-1.08) |
+| Complex64 sum x[i] 4096 | 4.398 | 4.54 | 1.013 (0.99-1.10) | 4.354 | 4.517 | 1.018 (1.00-1.09) |
+| Complex64 set x[i] := v 4096 | 5.137 | 5.486 | 1.055 (0.98-1.10) | 5.109 | 5.382 | 1.038 (0.99-1.09) |
+| Complex64 x + y 4096 | 3.758 | 4.136 | 1.112 (0.99-2.00) | 3.729 | 4.095 | 1.102 (0.99-1.56) |
+| Complex64 c • x 4096 | 3.095 | 3.508 | 1.128 (1.00-1.94) | 3.072 | 3.383 | 1.094 (1.00-1.81) |
+| Complex64 r • x 4096 | 1.833 | 2.043 | 1.110 (0.99-1.88) | 1.818 | 2 | 1.098 (0.99-1.81) |
+| Complex64 Axpy.axpy r x y 4096 | 2.89 | 3.11 | 1.077 (1.00-1.96) | 2.87 | 3.065 | 1.065 (0.99-1.89) |
+| Complex64 inner Float x y 4096 | 1.73 | 1.842 | 1.064 (1.00-1.97) | 1.716 | 1.817 | 1.057 (1.00-1.93) |
+| Complex32 r • x 4096 | 3.112 | 3.315 | 1.048 (1.00-2.05) | 3.099 | 3.272 | 1.045 (0.99-1.89) |
+| Complex32 Axpy.axpy r x y 4096 | 4.147 | 4.38 | 1.031 (0.99-1.08) | 4.139 | 4.32 | 1.031 (1.00-1.06) |
+| Complex32 inner Float32 x y 4096 | 1.949 | 1.202 | 0.607 (0.56-0.63) | 1.942 | 1.179 | 0.602 (0.56-0.64) |
+| Float Tensor.ofFn 1000000 | 2634 | 2713 | 1.025 (0.99-1.09) | 2615 | 2684 | 1.024 (0.99-1.05) |
+| Float sum x[i] 1000000 | 1141 | 1197 | 1.056 (1.00-1.22) | 1116 | 1178 | 1.052 (1.01-1.26) |
+| Float set x[i] := v 1000000 | 1250 | 1286 | 1.036 (0.99-1.16) | 1239 | 1276 | 1.038 (1.00-1.15) |
+| Float x + y 1000000 | 523 | 542.4 | 1.041 (0.98-1.11) | 509.9 | 523.7 | 1.034 (0.98-1.13) |
+| Float a • x 1000000 | 398 | 410.8 | 1.026 (0.99-1.10) | 392 | 400.7 | 1.028 (1.00-1.12) |
+| Float Axpy.axpy a x y 1000000 | 525.4 | 550.5 | 1.048 (1.00-1.11) | 515.6 | 535.2 | 1.026 (0.99-1.13) |
+| Float inner Float x y 1000000 | 469.1 | 475 | 1.023 (0.98-1.22) | 454.4 | 468.5 | 1.043 (1.00-1.23) |
+| Float32 sum x[i] 1000000 | 1178 | 1217 | 1.031 (1.00-1.22) | 1169 | 1211 | 1.033 (0.99-1.24) |
+| Float32 set x[i] := v 1000000 | 1221 | 1265 | 1.038 (1.01-1.17) | 1207 | 1250 | 1.041 (1.00-1.18) |
+| Complex64 sum x[i] 1000000 | 1101 | 1130 | 1.023 (1.00-1.20) | 1081 | 1108 | 1.019 (1.00-1.21) |
+| Complex64 set x[i] := v 1000000 | 1275 | 1329 | 1.034 (0.99-1.19) | 1264 | 1303 | 1.021 (0.99-1.19) |
+| Complex64 x + y 1000000 | 1454 | 1462 | 1.012 (0.96-1.06) | 1428 | 1430 | 1.006 (0.97-1.06) |
+| Complex64 c • x 1000000 | 810 | 863.8 | 1.051 (0.99-1.12) | 798 | 832.6 | 1.031 (0.98-1.16) |
+| Complex64 r • x 1000000 | 545.5 | 578.8 | 1.074 (0.99-1.15) | 529.9 | 563 | 1.065 (1.00-1.14) |
+| Complex64 Axpy.axpy r x y 1000000 | 1266 | 1304 | 1.020 (0.99-1.12) | 1251 | 1280 | 1.019 (0.99-1.10) |
+| Complex64 inner Float x y 1000000 | 900.2 | 925.6 | 1.037 (0.97-1.20) | 878.6 | 904.5 | 1.022 (0.98-1.09) |
+| Complex32 r • x 1000000 | 942.1 | 948.7 | 1.019 (0.96-1.08) | 920.3 | 925.7 | 1.015 (0.97-1.13) |
+| Complex32 Axpy.axpy r x y 1000000 | 1088 | 1154 | 1.061 (0.99-2.05) | 1059 | 1111 | 1.060 (0.99-1.08) |
+| Complex32 inner Float32 x y 1000000 | 474.6 | 338.3 | 0.709 (0.64-1.71) | 463.5 | 322.6 | 0.692 (0.65-1.19) |
+| Float matVecMul 256 | 26.76 | 28.84 | 1.071 (0.97-2.17) | 26.4 | 28.46 | 1.069 (0.97-1.90) |
+| Float matMul 128 | 1141 | 1195 | 1.054 (0.98-1.11) | 1110 | 1168 | 1.060 (0.98-1.13) |
+
+**TensorOps, second batch.** Batch 1 showed the Complex64 rows at n = 4096 at 1.06-1.13 (above the Float
+rows, 1.00-1.05), although their C is unchanged (below). Four more gated rounds of the same two binaries
+(order alternating; a fifth round ran ungated under load 19 and was stopped and dropped) gave 0.94-1.01 for
+those rows and 0.83-0.96 for the Float rows. Per row, `median us`; batch 1 without the interrupted round 2:
+
+| row (`median us` column) | batch 1, rounds 1, 3-6: med (min-max) | batch 2, rounds 1-4: med (min-max) | pooled med (9 rounds) |
+|---|---|---|---|
+| Float Tensor.ofFn 4096 | 1.008 (1.00-1.03) | 0.911 (0.82-1.00) | 0.998 |
+| Float sum x[i] 4096 | 1.009 (1.01-1.14) | 0.911 (0.80-1.00) | 1.007 |
+| Float set x[i] := v 4096 | 1.045 (1.04-1.18) | 0.957 (0.89-1.03) | 1.039 |
+| Float x + y 4096 | 1.070 (1.00-1.10) | 0.932 (0.88-1.00) | 0.998 |
+| Float a • x 4096 | 1.078 (1.00-1.11) | 0.938 (0.90-1.00) | 1.001 |
+| Float Axpy.axpy a x y 4096 | 1.076 (1.00-1.12) | 0.937 (0.88-0.98) | 0.998 |
+| Float inner Float x y 4096 | 1.082 (0.98-1.12) | 0.828 (0.77-1.00) | 1.000 |
+| Float32 sum x[i] 4096 | 1.009 (1.00-1.13) | 0.814 (0.76-0.99) | 1.003 |
+| Float32 set x[i] := v 4096 | 1.034 (1.00-1.11) | 0.935 (0.86-1.00) | 1.001 |
+| Complex64 sum x[i] 4096 | 1.028 (0.99-1.10) | 0.904 (0.77-1.07) | 1.006 |
+| Complex64 set x[i] := v 4096 | 1.084 (0.98-1.10) | 0.934 (0.83-1.07) | 1.027 |
+| Complex64 x + y 4096 | 1.094 (0.99-1.13) | 0.994 (0.82-1.07) | 1.026 |
+| Complex64 c • x 4096 | 1.125 (1.00-1.21) | 1.005 (0.86-1.09) | 1.046 |
+| Complex64 r • x 4096 | 1.094 (0.99-1.21) | 0.969 (0.82-1.07) | 1.010 |
+| Complex64 Axpy.axpy r x y 4096 | 1.068 (1.00-1.19) | 0.950 (0.79-1.08) | 1.015 |
+| Complex64 inner Float x y 4096 | 1.056 (1.00-1.10) | 0.942 (0.79-1.09) | 1.019 |
+| Complex32 r • x 4096 | 1.045 (1.00-1.09) | 0.897 (0.81-1.06) | 1.015 |
+| Complex32 Axpy.axpy r x y 4096 | 1.043 (0.99-1.08) | 0.878 (0.85-1.04) | 1.020 |
+| Complex32 inner Float32 x y 4096 | 0.609 (0.56-0.63) | 0.487 (0.46-0.61) | 0.604 |
+| Float Tensor.ofFn 1000000 | 1.032 (0.99-1.09) | 0.872 (0.83-1.02) | 1.016 |
+| Float sum x[i] 1000000 | 1.074 (1.00-1.22) | 0.922 (0.82-1.10) | 1.037 |
+| Float set x[i] := v 1000000 | 1.036 (0.99-1.16) | 0.946 (0.90-1.04) | 1.036 |
+| Float x + y 1000000 | 1.062 (0.98-1.11) | 0.964 (0.88-1.01) | 1.007 |
+| Float a • x 1000000 | 1.028 (0.99-1.10) | 0.946 (0.91-0.99) | 0.993 |
+| Float Axpy.axpy a x y 1000000 | 1.063 (1.00-1.11) | 0.959 (0.89-1.11) | 1.033 |
+| Float inner Float x y 1000000 | 1.034 (0.98-1.22) | 0.945 (0.80-1.10) | 1.013 |
+| Float32 sum x[i] 1000000 | 1.056 (1.00-1.22) | 0.940 (0.82-1.06) | 1.005 |
+| Float32 set x[i] := v 1000000 | 1.040 (1.01-1.17) | 0.934 (0.88-1.09) | 1.036 |
+| Complex64 sum x[i] 1000000 | 1.032 (1.00-1.20) | 0.916 (0.85-1.15) | 1.015 |
+| Complex64 set x[i] := v 1000000 | 1.035 (0.99-1.19) | 0.946 (0.89-1.09) | 1.033 |
+| Complex64 x + y 1000000 | 1.010 (0.96-1.06) | 0.948 (0.87-1.06) | 0.969 |
+| Complex64 c • x 1000000 | 1.095 (0.99-1.12) | 0.955 (0.85-1.04) | 0.995 |
+| Complex64 r • x 1000000 | 1.117 (0.99-1.15) | 0.923 (0.82-0.98) | 0.993 |
+| Complex64 Axpy.axpy r x y 1000000 | 1.018 (0.99-1.12) | 0.919 (0.88-1.01) | 1.006 |
+| Complex64 inner Float x y 1000000 | 1.065 (0.97-1.20) | 0.955 (0.80-0.98) | 0.978 |
+| Complex32 r • x 1000000 | 1.023 (0.99-1.08) | 0.966 (0.79-1.05) | 1.015 |
+| Complex32 Axpy.axpy r x y 1000000 | 1.063 (0.99-2.05) | 0.961 (0.79-1.02) | 1.014 |
+| Complex32 inner Float32 x y 1000000 | 0.676 (0.64-1.71) | 0.616 (0.47-0.65) | 0.650 |
+| Float matVecMul 256 | 1.071 (0.97-2.17) | 0.946 (0.71-1.00) | 0.998 |
+| Float matMul 128 | 1.033 (0.98-1.09) | 0.975 (0.85-0.99) | 0.993 |
+
+The two batches of identical binaries differ by about 10 % in both directions: this is between-run drift
+of the P-core clock, not code. The data placement is also the same: an `LD_PRELOAD` wrapper of
+`numlean_complex64_real_scal`/`real_dot` printed the data address of every tensor modulo 64 and 4096 as 24
+in both binaries (page-aligned allocation plus the 24-byte header). Pooled over 9 rounds every TensorOps row
+is 0.97-1.05 except the Complex32 inner product.
+
+**Verdict per benchmark.**
+- Floor: no regression. The library rows' paired ratios are inside the band of the reference (`base`)
+  rows. The `cellIndex` rows are faster (0.92-0.94, s6: the generic body is inlined into the loop).
+- Fma: no regression (library rows 0.98-1.04, reference rows 0.96-1.01; the C is identical).
+- DoubleDouble: no regression (0.94-1.01 library, 0.95-1.03 reference; the C is identical).
+- TensorOps: no regression. Pooled over 9 gated rounds, every row is 0.97-1.05; batch 1 alone showed the
+  Complex64 n = 4096 rows at 1.06-1.13, which the second batch of the same binaries (0.94-1.01) shows to
+  be between-run drift, with identical C and identical data placement. The Complex32 inner product is
+  faster, 0.60-0.69 (four lanes, s16).
+- Complex64Gemv: a per-call regression of the native kernels from s15 (+8-9 % at GEMV 1x1/10x10, +3 % at
+  GEMM 10x10) was found and fixed in s19a; after the fix every row is within 3 % (native ÷ Lean pooled),
+  and the native and Lean loops are unchanged.
+
+#### C comparison of the benchmark modules
+
+Re-checked at the final state (after s19a), with the same counts as in the attempt.
+`Complex64GemvBenchmark.c` was compared again after the fix: still 113 of 115 identical (s19a does not
+touch the benchmark C).
+
+`.lake/build/ir/Benchmarks/*.c` of both trees, split into functions, temporaries renumbered, compared:
+
+- `FmaBenchmark.c` (223 functions) and `DoubleDoubleBenchmark.c` (125): identical.
+- `FloorBenchmark.c`: 476 of 478 identical; the `sumCellIndexG` and `sumFloorIntG` loops differ, because
+  the generic `IEEEBinary.cellIndex` body is inlined into the loop now (s6), plus one new
+  `lean_float_once` initialiser for its `1.0`.
+- `Complex64GemvBenchmark.c`: 113 of 115 identical; `mulAddStrided` (GEMV rows) and `axpyStrided` (complex
+  route of axpy) contain the same operations in another order: the offset `+ 8` of `im` is computed after
+  the read of `re`, from the product route of the `Complex64` `ByteRepr` instance (s17).
+- `TensorOpsBenchmark.c`: the Complex32 real-action functions of the baseline (`realScal32`, `realAxpy32`,
+  `realDot32Impl` specialisations) are replaced by the generic ones (`Buffer.mapUIdx.loop`/`ofUFn.loop`
+  specialisations, `realInnerLoop`, s16), with the same element loops up to names; the four-lane loop is
+  new. In the Complex32 rep loops the per-call setup (`(nI * nX).toUSize`, the size test) is now inline
+  where the baseline called a separate specialisation. `benchFloat`, `benchFloat32`, `benchComplex`,
+  `benchLinearAlgebra` and `axpyStrided` differ only in the order of join-point assignments (`benchComplex`
+  also the `re`/`im` reorder above); the six Complex64 real-action calls are the same
+  `numlean_complex64_real_*` calls.
+- `libNumLeanNative.so`: byte-identical.
+
+#### Code checks
+
+Run on the final build (after s19a):
+- `python3 -I Benchmarks/fmaCodeCheck.py`: exit 0. `FmaBenchmark` has 55 and `DoubleDoubleBenchmark` 11
+  specialised loop functions, and all 66 are `ok`. Every loop whose C calls `fma` has as many `vfmadd`-like
+  instructions as `fma` calls, there are no `fma`/`fmaf` calls to libm, and no other loop has a fused
+  instruction.
+- `python3 -I Benchmarks/doubleDoubleLoopCheck.py`: exit 0. All 10 element loops of `DoubleDoubleBenchmark`
+  (`map2to1`, `map3to2`, `map4to2`, `chain1`, `chain2` specialisations) have a clean loop body. The exit
+  branches allocate the result once per call (one `lean_alloc_ctor`, plus two `lean_box_float` for
+  `chain2`), and `chain2@spec__9` is a wrapper without a loop.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 
