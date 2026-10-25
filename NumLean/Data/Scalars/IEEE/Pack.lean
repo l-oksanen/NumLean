@@ -194,6 +194,22 @@ theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {
     congr 1
     rw [hsub.2]; simp; ring
 
+/-- Packing does not overflow for values below `2^K` when `K` fits the exponent range. -/
+theorem unpack_pack_finite_of_lt {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
+    (hc : IsCanonical spec (.finite s m e hm)) (K : ℤ) (hv : (m : ℝ) * 2 ^ e < 2 ^ K)
+    (hK : K + spec.exponentBias + spec.mantissaBitsWithoutImplicit + 1 ≤ 2 ^ spec.exponentBits) :
+    UnpackedFloat.unpack spec (UnpackedFloat.pack spec (.finite s m e hm)) = .finite s m e hm := by
+  apply unpack_pack_finite_of_fitsExponentRange hc
+  have h1 : (2 : ℝ) ^ e < 2 ^ K := by
+    have : (1 : ℝ) ≤ m := by exact_mod_cast hm
+    nlinarith [(by positivity : (0 : ℝ) < 2 ^ e)]
+  have heK : e < K := (zpow_lt_zpow_iff_right₀ (by norm_num)).mp h1
+  have hmin := hc.1
+  rw [Format.minExponent_eq] at hmin
+  unfold FitsExponentRange
+  have : ((2 ^ spec.exponentBits : ℕ) : ℤ) = 2 ^ spec.exponentBits := by push_cast; rfl
+  omega
+
 /-- A canonical finite float of magnitude at most `maxFinite` does not overflow. -/
 theorem fitsExponentRange_of_abs_toReal_le {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
     (hc : IsCanonical spec (.finite s m e hm)) (h : |toReal (.finite s m e hm)| ≤ spec.maxFinite) :

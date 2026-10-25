@@ -68,6 +68,10 @@ theorem round_isCanonical (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec
     IsCanonical spec (UnpackedFloat.round spec s m e) :=
   (round_spec s m e hm he).1
 
+theorem isFinite_round (s : Sign) (m : ℕ) (e : ℤ) :
+    (UnpackedFloat.round spec s m e).IsFinite := by
+  unfold UnpackedFloat.round; simp only; exact isFinite_roundWithAccuracy _ _ _ _ _
+
 /-- Exact inputs at an exponent `≥ minExponent` round with relative error `2⁻ᵖ`, no underflow
 term (the underflow range is a fixed-point grid that contains the input). -/
 theorem abs_toReal_round_sub_le (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m)
@@ -364,6 +368,58 @@ theorem toReal_sub_finite_of_abs_lt {s₁ : Sign} {m₁ : ℕ} {e₁ : ℤ} {hm�
   rw [sub_eq_add_neg]
   exact toReal_add_finite_of_abs_lt hx (neg_isCanonical _ hy) h
 
+/-- Multiplying two finite values, not necessarily canonical, when the exponent of the product
+is low enough: the result is canonical, within the standard model of the exact product, and a
+nearest float of it. -/
+private theorem mul_finite_spec (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : Sign) (hm₁ : 0 < m₁)
+    (hm₂ : 0 < m₂)
+    (he : e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂))) :
+    let r := UnpackedFloat.mul spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂)
+    IsCanonical spec r ∧
+    |toReal r - toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
+      ≤ spec.unitRoundoff *
+          |toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
+        + spec.underflowBound ∧
+    IsNearestFloat spec.mantissaBits spec.minExponent
+      (toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)) (toReal r) := by
+  intro r
+  simp only [r, UnpackedFloat.mul]
+  have hs := And.intro
+    (roundWithAccuracy_isCanonical spec (s₁ * s₂) (m₁ * m₂) (e₁ + e₂) .exact
+      ((m₁ * m₂ : ℕ) : ℝ) (ExtendedMantissa.approximates_exact _) he)
+    (abs_toReal_roundWithAccuracy_sub_le spec (s₁ * s₂) (m₁ * m₂) (e₁ + e₂) .exact
+      ((m₁ * m₂ : ℕ) : ℝ) (ExtendedMantissa.approximates_exact _) he)
+  have hnear := isNearestFloat_toReal_roundWithAccuracy spec (s₁ * s₂) (m₁ * m₂) (e₁ + e₂)
+    .exact ((m₁ * m₂ : ℕ) : ℝ) (ExtendedMantissa.approximates_exact _) he
+  have hh := half_ulp_le_of_le_targetExponent spec (m₁ * m₂) (e₁ + e₂) _ le_rfl he
+  have hv : toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)
+      = (s₁ * s₂).toReal * (((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂)) := by
+    simp only [toReal, Sign.toReal_mul, zpow_add₀ (by norm_num : (2 : ℝ) ≠ 0)]; push_cast; ring
+  have habs : |toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
+      = ((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂) := by
+    rw [hv, abs_mul, Sign.abs_toReal, one_mul, abs_of_nonneg (by positivity)]
+  refine ⟨hs.1, ?_, by rwa [hv]⟩
+  rw [habs, hv]
+  exact hs.2.trans hh
+
+theorem mul_finite_isCanonical (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : Sign) (hm₁ : 0 < m₁)
+    (hm₂ : 0 < m₂)
+    (he : e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂))) :
+    IsCanonical spec (UnpackedFloat.mul spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂)) :=
+  (mul_finite_spec m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂ he).1
+
+/-- Multiplying two finite values, not necessarily canonical, when the exponent of the product
+is low enough. -/
+theorem toReal_mul_finite_error_le (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : Sign) (hm₁ : 0 < m₁)
+    (hm₂ : 0 < m₂)
+    (he : e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂))) :
+    |toReal (UnpackedFloat.mul spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
+        - toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
+      ≤ spec.unitRoundoff *
+          |toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
+        + spec.underflowBound :=
+  (mul_finite_spec m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂ he).2.1
+
 private theorem mul_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.mul spec x y) ∧
     ((UnpackedFloat.mul spec x y).IsFinite → x.IsFinite ∧ y.IsFinite ∧
@@ -389,23 +445,8 @@ private theorem mul_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
             (Nat.le_log2 (by positivity)).mpr (le_trans h' (Nat.le_mul_of_pos_left _ hm₁))
           apply le_max_of_le_left; omega
         · apply le_max_of_le_right; omega
-    have hs := And.intro
-      (roundWithAccuracy_isCanonical spec (s₁ * s₂) (m₁ * m₂) (e₁ + e₂) .exact
-        ((m₁ * m₂ : ℕ) : ℝ) (ExtendedMantissa.approximates_exact _) he)
-      (abs_toReal_roundWithAccuracy_sub_le spec (s₁ * s₂) (m₁ * m₂) (e₁ + e₂) .exact
-        ((m₁ * m₂ : ℕ) : ℝ) (ExtendedMantissa.approximates_exact _) he)
-    have hnear := isNearestFloat_toReal_roundWithAccuracy spec (s₁ * s₂) (m₁ * m₂) (e₁ + e₂)
-      .exact ((m₁ * m₂ : ℕ) : ℝ) (ExtendedMantissa.approximates_exact _) he
-    have hh := half_ulp_le_of_le_targetExponent spec (m₁ * m₂) (e₁ + e₂) _ le_rfl he
-    have hv : toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)
-        = (s₁ * s₂).toReal * (((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂)) := by
-      simp only [toReal, Sign.toReal_mul, zpow_add₀ (by norm_num : (2 : ℝ) ≠ 0)]; push_cast; ring
-    have habs : |toReal (.finite s₁ m₁ e₁ hm₁) * toReal (.finite s₂ m₂ e₂ hm₂)|
-        = ((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂) := by
-      rw [hv, abs_mul, Sign.abs_toReal, one_mul, abs_of_nonneg (by positivity)]
-    refine ⟨hs.1, fun _ => ⟨rfl, rfl, ?_, by rwa [hv]⟩⟩
-    rw [habs, hv]
-    exact hs.2.trans hh
+    obtain ⟨hc, herr, hnear⟩ := mul_finite_spec m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂ he
+    exact ⟨hc, fun _ => ⟨rfl, rfl, herr, hnear⟩⟩
   all_goals simp [IsFinite, isFinite, IsCanonical, toReal]
   all_goals exact ⟨by positivity, isNearestFloat_self isBinaryFloat_zero⟩
 
@@ -508,6 +549,52 @@ theorem exists_approximates_divCore (m₁ : ℕ) (e₁ : ℤ) (m₂ : ℕ) (e₂
     apply le_max_of_le_left
     omega
 
+/-- Dividing two finite values (no canonicity needed). -/
+private theorem div_finite_spec (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : Sign) (hm₁ : 0 < m₁)
+    (hm₂ : 0 < m₂) :
+    let r := UnpackedFloat.div spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂)
+    IsCanonical spec r ∧
+    |toReal r - toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
+      ≤ spec.unitRoundoff *
+          |toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
+        + spec.underflowBound := by
+  intro r
+  simp only [r, UnpackedFloat.div]
+  obtain ⟨w, hw, hwv, he⟩ := exists_approximates_divCore (spec := spec) m₁ e₁ m₂ e₂ hm₁ hm₂
+  have hs := And.intro (roundWithAccuracy_isCanonical spec (s₁ / s₂) _ _ _ w hw he)
+    (abs_toReal_roundWithAccuracy_sub_le spec (s₁ / s₂) _ _ _ w hw he)
+  have hwm := hw.le
+  rw [ofMantissaAndAccuracy_mantissa] at hwm
+  have hh := half_ulp_le_of_le_targetExponent spec _ _ w hwm he
+  rw [hwv] at hs hh
+  have hv : toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)
+      = (s₁ / s₂).toReal * ((m₁ * 2 ^ e₁) / (m₂ * 2 ^ e₂)) := by
+    simp only [toReal, Sign.toReal_div]
+    have : s₂.toReal * s₂.toReal = 1 := by cases s₂ <;> simp [Sign.toReal]
+    field_simp
+    cases s₂ <;> cases s₁ <;> simp [Sign.toReal]
+  have habs : |toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
+      = (m₁ * 2 ^ e₁) / (m₂ * 2 ^ e₂) := by
+    rw [hv, abs_mul, Sign.abs_toReal, one_mul, abs_of_nonneg (by positivity)]
+  refine ⟨hs.1, ?_⟩
+  rw [habs, hv]
+  exact hs.2.trans hh
+
+theorem div_finite_isCanonical (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : Sign) (hm₁ : 0 < m₁)
+    (hm₂ : 0 < m₂) :
+    IsCanonical spec (UnpackedFloat.div spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂)) :=
+  (div_finite_spec m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂).1
+
+/-- Dividing two finite values (no canonicity needed). -/
+theorem toReal_div_finite_error_le (m₁ m₂ : ℕ) (e₁ e₂ : ℤ) (s₁ s₂ : Sign) (hm₁ : 0 < m₁)
+    (hm₂ : 0 < m₂) :
+    |toReal (UnpackedFloat.div spec (.finite s₁ m₁ e₁ hm₁) (.finite s₂ m₂ e₂ hm₂))
+        - toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
+      ≤ spec.unitRoundoff *
+          |toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
+        + spec.underflowBound :=
+  (div_finite_spec m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂).2
+
 private theorem div_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : IsCanonical spec y) :
     IsCanonical spec (UnpackedFloat.div spec x y) ∧
     (x.IsFinite → y.IsFinite → (UnpackedFloat.div spec x y).IsFinite →
@@ -516,25 +603,8 @@ private theorem div_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
           + spec.underflowBound) := by
   cases x <;> cases y <;> simp only [UnpackedFloat.div]
   case finite.finite s₁ m₁ e₁ hm₁ s₂ m₂ e₂ hm₂ =>
-    obtain ⟨w, hw, hwv, he⟩ := exists_approximates_divCore (spec := spec) m₁ e₁ m₂ e₂ hm₁ hm₂
-    have hs := And.intro (roundWithAccuracy_isCanonical spec (s₁ / s₂) _ _ _ w hw he)
-      (abs_toReal_roundWithAccuracy_sub_le spec (s₁ / s₂) _ _ _ w hw he)
-    have hwm := hw.le
-    rw [ofMantissaAndAccuracy_mantissa] at hwm
-    have hh := half_ulp_le_of_le_targetExponent spec _ _ w hwm he
-    rw [hwv] at hs hh
-    have hv : toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)
-        = (s₁ / s₂).toReal * ((m₁ * 2 ^ e₁) / (m₂ * 2 ^ e₂)) := by
-      simp only [toReal, Sign.toReal_div]
-      have : s₂.toReal * s₂.toReal = 1 := by cases s₂ <;> simp [Sign.toReal]
-      field_simp
-      cases s₂ <;> cases s₁ <;> simp [Sign.toReal]
-    have habs : |toReal (.finite s₁ m₁ e₁ hm₁) / toReal (.finite s₂ m₂ e₂ hm₂)|
-        = (m₁ * 2 ^ e₁) / (m₂ * 2 ^ e₂) := by
-      rw [hv, abs_mul, Sign.abs_toReal, one_mul, abs_of_nonneg (by positivity)]
-    refine ⟨hs.1, fun _ _ _ => ?_⟩
-    rw [habs, hv]
-    exact hs.2.trans hh
+    exact ⟨div_finite_isCanonical m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂,
+      fun _ _ _ => toReal_div_finite_error_le m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂⟩
   all_goals simp [IsFinite, isFinite, IsCanonical, toReal]
   all_goals positivity
 

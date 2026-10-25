@@ -1459,6 +1459,19 @@ In `IEEE/Ops.lean` (namespace `Float.Model.UnpackedFloat`):
   sum of the mantissas, aligned to `min e₁ e₂` and scaled by `2 ^ min e₁ e₂`, equals
   `toReal x + toReal y`.
 
+### s9: finite `mul`/`div` lemmas primary in `Ops.lean` (S9)
+
+`IEEE/Ops.lean` now holds the finite case once: the private `mul_finite_spec` (canonical result,
+standard-model error and nearest float, with the exponent hypothesis `he`) and `div_finite_spec`
+(canonical result and error; no `he` is needed, it comes from `exists_approximates_divCore`), with
+the public projections `mul_finite_isCanonical`, `toReal_mul_finite_error_le`, `div_finite_isCanonical`
+and `toReal_div_finite_error_le`, statements unchanged. The finite cases of `mul_spec` and `div_spec`
+(hence `mul_isCanonical`, `toReal_mul_error_le`, `isNearestFloat_toReal_mul`, `div_isCanonical`,
+`toReal_div_error_le`) derive `he` from canonicity (mul) and call them. `IEEE/OfScientific.lean`
+uses the public lemmas and has no copy (its private `mul_finite_err`/`div_finite_err` are deleted).
+`isFinite_round` is in `Ops.lean` right after `round_isCanonical`; `unpack_pack_finite_of_lt` is in
+`Pack.lean` (it needs only `unpack_pack_finite_of_fitsExponentRange`), both with unchanged statements.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 
