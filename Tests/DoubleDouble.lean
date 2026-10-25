@@ -15,7 +15,7 @@ public meta import NumLean.Data.Scalars.Float32.Rounding
 `ofFloat` keeps the value, and `normalize` of a pair with `|lo| ≤ |hi|` keeps the exact value
 (`normalize_spec`) and returns a normalized pair: `hi + lo = hi` computed in `F` (so `hi` is a
 nearest float of `hi + lo`) and `|lo| ≤ u |hi|`. Checked on `Float` and `Float32` in exact
-rational arithmetic, read off the bits (`ofBits64`, `ofBits32`), on pseudo-random pairs.
+rational arithmetic, read off the bits (`bitsValue64`, `bitsValue32`), on pseudo-random pairs.
 
 `mulF` (`mulF_spec`): `|z - x y| ≤ 2u²/(1-u)² |x y|` and `z` normalized, checked in exact ℚ on
 pseudo-random `x`, `y` (exponents in the middle of the range, near `productBound`, near
@@ -40,13 +40,13 @@ open NumLean
 
 def ratAbs (x : Rat) : Rat := if x < 0 then -x else x
 
-def val64 (x : DoubleDouble Float) : Rat := ofBits64 x.hi.toBits + ofBits64 x.lo.toBits
-def val32 (x : DoubleDouble Float32) : Rat := ofBits32 x.hi.toBits + ofBits32 x.lo.toBits
+def val64 (x : DoubleDouble Float) : Rat := bitsValue64 x.hi.toBits + bitsValue64 x.lo.toBits
+def val32 (x : DoubleDouble Float32) : Rat := bitsValue32 x.hi.toBits + bitsValue32 x.lo.toBits
 
 def normalized64 (x : DoubleDouble Float) : Bool :=
-  x.hi + x.lo == x.hi && ratAbs (ofBits64 x.lo.toBits) * 2 ^ 53 ≤ ratAbs (ofBits64 x.hi.toBits)
+  x.hi + x.lo == x.hi && ratAbs (bitsValue64 x.lo.toBits) * 2 ^ 53 ≤ ratAbs (bitsValue64 x.hi.toBits)
 def normalized32 (x : DoubleDouble Float32) : Bool :=
-  x.hi + x.lo == x.hi && ratAbs (ofBits32 x.lo.toBits) * 2 ^ 24 ≤ ratAbs (ofBits32 x.hi.toBits)
+  x.hi + x.lo == x.hi && ratAbs (bitsValue32 x.lo.toBits) * 2 ^ 24 ≤ ratAbs (bitsValue32 x.hi.toBits)
 
 /-- A pseudo-random bit pattern (a mixed LCG). -/
 def sample (i : Nat) : UInt64 :=
@@ -66,14 +66,14 @@ def pair64 (i : Nat) : DoubleDouble Float :=
   let b' := sample (2 * i + 1)
   let x := withExp64 b 1007 b 59
   let y := withExp64 b' 1007 b' 59
-  if ratAbs (ofBits64 y.toBits) ≤ ratAbs (ofBits64 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
+  if ratAbs (bitsValue64 y.toBits) ≤ ratAbs (bitsValue64 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
 
 def pair32 (i : Nat) : DoubleDouble Float32 :=
   let b := (sample (2 * i) >>> 11).toUInt32
   let b' := (sample (2 * i + 1) >>> 11).toUInt32
   let x := withExp32 b 115 b 28
   let y := withExp32 b' 115 b' 28
-  if ratAbs (ofBits32 y.toBits) ≤ ratAbs (ofBits32 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
+  if ratAbs (bitsValue32 y.toBits) ≤ ratAbs (bitsValue32 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
 
 def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
   for i in [0:n] do
@@ -81,9 +81,9 @@ def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
   return true
 
 #guard allOk 6000 fun i => let a := withExp64 (sample i) 1007 (sample i) 59
-  val64 (DoubleDouble.ofFloat a) == ofBits64 a.toBits && normalized64 (DoubleDouble.ofFloat a)
+  val64 (DoubleDouble.ofFloat a) == bitsValue64 a.toBits && normalized64 (DoubleDouble.ofFloat a)
 #guard allOk 6000 fun i => let a := withExp32 (sample i).toUInt32 115 (sample i).toUInt32 28
-  val32 (DoubleDouble.ofFloat a) == ofBits32 a.toBits && normalized32 (DoubleDouble.ofFloat a)
+  val32 (DoubleDouble.ofFloat a) == bitsValue32 a.toBits && normalized32 (DoubleDouble.ofFloat a)
 
 #guard allOk 6000 fun i => let x := pair64 i
   val64 x.normalize == val64 x && normalized64 x.normalize
@@ -109,7 +109,7 @@ def kit64 : Kit Float where
   p := 53
   mkF s e m := Float.ofBits ((if s then (1 : UInt64) <<< 63 else 0) |||
     ((e + 1023).toNat.toUInt64 <<< 52) ||| (m &&& 0xFFFFFFFFFFFFF))
-  q x := ofBits64 x.toBits
+  q x := bitsValue64 x.toBits
   isFin := Float.isFinite
   pb := 1 / 2 ^ 916
   mx := (2 ^ 53 - 1) * 2 ^ 971
@@ -120,7 +120,7 @@ def kit32 : Kit Float32 where
   p := 24
   mkF s e m := Float32.ofBits ((if s then (1 : UInt32) <<< 31 else 0) |||
     ((e + 127).toNat.toUInt32 <<< 23) ||| (m.toUInt32 &&& 0x7FFFFF))
-  q x := ofBits32 x.toBits
+  q x := bitsValue32 x.toBits
   isFin := Float32.isFinite
   pb := 1 / 2 ^ 78
   mx := (2 ^ 24 - 1) * 2 ^ 104

@@ -10,10 +10,10 @@ public import NumLean.Data.Scalars.IEEE.OfRat
 
 namespace NumLean
 
-/-- Correctly rounded `ℚ → Float64` (round to nearest, ties to even); see `ratToUnpackedFloat`.
+/-- Correctly rounded `ℚ → Float64` (round to nearest, ties to even); see `UnpackedFloat.ofRat`.
 Agrees bit for bit with core's decimal literals: `((m.n : ℚ) : Float64) = (m.n : Float64)`. -/
 def Float64.ofRat (q : ℚ) : Float64 :=
-  Float.ofModel (Float.Model.pack (ratToUnpackedFloat Float.Model.Format.binary64 q))
+  Float.ofModel (Float.Model.pack (Float.Model.UnpackedFloat.ofRat Float.Model.Format.binary64 q))
 
 instance : NatCast Float64 where
   natCast n := n.toFloat

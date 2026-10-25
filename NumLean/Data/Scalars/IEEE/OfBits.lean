@@ -18,10 +18,10 @@ the sign bit `s`, the exponent field `E` (`eb` bits) and the mantissa field `m` 
 * `toReal_unpack`: the exact value of core's `UnpackedFloat.unpack spec b` is `bitsValue spec b`.
 * `IEEEBinary.toReal_ofBits`: generic in the format, `toReal (ofBits b) = bitsValue (format F) b`
   for every `IEEEBinary` type, in particular `toReal (Float.ofBits b)` and `Float32.ofBits`.
-* `ofBits64 : UInt64 → ℚ`, `ofBits32 : UInt32 → ℚ`: the same value for `.binary64`/`.binary32`
+* `bitsValue64 : UInt64 → ℚ`, `bitsValue32 : UInt32 → ℚ`: the same value for `.binary64`/`.binary32`
   from the integer `b.toNat` (sign `b / 2^63`, exponent `b / 2^52 % 2^11`, mantissa `b % 2^52`),
-  as one would write it for a coefficient given by its bits; `toReal_float_ofBits` and
-  `toReal_float32_ofBits` close the trust gap: `toReal (Float.ofBits b) = ofBits64 b`.
+  as one would write it for a coefficient given by its bits; `Float64.toReal_ofBits` and
+  `Float32.toReal_ofBits` close the trust gap: `toReal (Float.ofBits b) = bitsValue64 b`.
 -/
 
 namespace Float.Model.UnpackedFloat
@@ -150,7 +150,7 @@ theorem IEEEBinary.toReal_ofBits {F : Type} [ROps F] [IEEEBinary F]
 `b / 2^52 % 2^11`, mantissa field `b % 2^52`. Zero and subnormals (`E = 0`) are `m · 2^(-1074)`,
 normal numbers (`0 < E < 2047`) are `(2^52 + m) · 2^(E - 1075)`, and `∞`, `NaN` (`E = 2047`) read
 as `0`. -/
-def ofBits64 (b : UInt64) : ℚ :=
+def bitsValue64 (b : UInt64) : ℚ :=
   let s : ℕ := b.toNat / 2 ^ 63
   let E : ℕ := b.toNat / 2 ^ 52 % 2 ^ 11
   let m : ℕ := b.toNat % 2 ^ 52
@@ -158,8 +158,8 @@ def ofBits64 (b : UInt64) : ℚ :=
     else if E = 0 then (m : ℚ) * (2 : ℚ) ^ (-1074 : ℤ)
     else ((2 : ℚ) ^ 52 + m) * (2 : ℚ) ^ ((E : ℤ) - 1075))
 
-/-- As `ofBits64` for `binary32`: sign `b / 2^31`, exponent `b / 2^23 % 2^8`, mantissa `b % 2^23`. -/
-def ofBits32 (b : UInt32) : ℚ :=
+/-- As `bitsValue64` for `binary32`: sign `b / 2^31`, exponent `b / 2^23 % 2^8`, mantissa `b % 2^23`. -/
+def bitsValue32 (b : UInt32) : ℚ :=
   let s : ℕ := b.toNat / 2 ^ 31
   let E : ℕ := b.toNat / 2 ^ 23 % 2 ^ 8
   let m : ℕ := b.toNat % 2 ^ 23
@@ -167,7 +167,7 @@ def ofBits32 (b : UInt32) : ℚ :=
     else if E = 0 then (m : ℚ) * (2 : ℚ) ^ (-149 : ℤ)
     else ((2 : ℚ) ^ 23 + m) * (2 : ℚ) ^ ((E : ℤ) - 150))
 
-theorem bitsValue_binary64 (b : UInt64) : bitsValue Format.binary64 b.toBitVec = ofBits64 b := by
+theorem bitsValue_binary64 (b : UInt64) : bitsValue Format.binary64 b.toBitVec = bitsValue64 b := by
   have hb := b.toNat_lt
   have hs : (unpackSign (spec := Format.binary64) b.toBitVec).toNat = b.toNat / 2 ^ 63 := by
     simp only [unpackSign, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
@@ -181,7 +181,7 @@ theorem bitsValue_binary64 (b : UInt64) : bitsValue Format.binary64 b.toBitVec =
   have hm : (unpackMantissa (spec := Format.binary64) b.toBitVec).toNat = b.toNat % 2 ^ 52 := by
     simp only [unpackMantissa, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
     simp
-  unfold bitsValue ofBits64
+  unfold bitsValue bitsValue64
   simp only [hs, hE, hm]
   have h3 : Format.binary64.exponentBias = 1023 := rfl
   have h4 : (2 : ℕ) ^ Format.binary64.exponentBits - 1 = 2047 := by decide
@@ -193,7 +193,7 @@ theorem bitsValue_binary64 (b : UInt64) : bitsValue Format.binary64 b.toBitVec =
     push_cast
     ring_nf
 
-theorem bitsValue_binary32 (b : UInt32) : bitsValue Format.binary32 b.toBitVec = ofBits32 b := by
+theorem bitsValue_binary32 (b : UInt32) : bitsValue Format.binary32 b.toBitVec = bitsValue32 b := by
   have hb := b.toNat_lt
   have hs : (unpackSign (spec := Format.binary32) b.toBitVec).toNat = b.toNat / 2 ^ 31 := by
     simp only [unpackSign, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
@@ -207,7 +207,7 @@ theorem bitsValue_binary32 (b : UInt32) : bitsValue Format.binary32 b.toBitVec =
   have hm : (unpackMantissa (spec := Format.binary32) b.toBitVec).toNat = b.toNat % 2 ^ 23 := by
     simp only [unpackMantissa, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
     simp
-  unfold bitsValue ofBits32
+  unfold bitsValue bitsValue32
   simp only [hs, hE, hm]
   have h3 : Format.binary32.exponentBias = 127 := rfl
   have h4 : (2 : ℕ) ^ Format.binary32.exponentBits - 1 = 255 := by decide
@@ -219,17 +219,17 @@ theorem bitsValue_binary32 (b : UInt32) : bitsValue Format.binary32 b.toBitVec =
     push_cast
     ring_nf
 
-/-- **`toReal (Float.ofBits b)` is `ofBits64 b`**: the float with the bit pattern `b` has exactly the
-rational value read off its sign, exponent and mantissa fields. -/
-theorem toReal_float_ofBits (b : UInt64) : toReal (Float.ofBits b) = (ofBits64 b : ℝ) := by
+/-- **`toReal (Float.ofBits b)` is `bitsValue64 b`**: the float with the bit pattern `b` has exactly
+the rational value read off its sign, exponent and mantissa fields. -/
+theorem Float64.toReal_ofBits (b : UInt64) : toReal (Float.ofBits b) = (bitsValue64 b : ℝ) := by
   have h := IEEEBinary.toReal_ofBits (F := Float64) b.toBitVec
-  rw [show bitsValue (IEEEBinary.format Float64) b.toBitVec = ofBits64 b from bitsValue_binary64 b] at h
+  rw [show bitsValue (IEEEBinary.format Float64) b.toBitVec = bitsValue64 b from bitsValue_binary64 b] at h
   exact h
 
-/-- As `toReal_float_ofBits` for `Float32`. -/
-theorem toReal_float32_ofBits (b : UInt32) : toReal (Float32.ofBits b) = (ofBits32 b : ℝ) := by
+/-- As `Float64.toReal_ofBits` for `Float32`. -/
+theorem Float32.toReal_ofBits (b : UInt32) : toReal (Float32.ofBits b) = (bitsValue32 b : ℝ) := by
   have h := IEEEBinary.toReal_ofBits (F := Float32) b.toBitVec
-  rw [show bitsValue (IEEEBinary.format Float32) b.toBitVec = ofBits32 b from bitsValue_binary32 b] at h
+  rw [show bitsValue (IEEEBinary.format Float32) b.toBitVec = bitsValue32 b from bitsValue_binary32 b] at h
   exact h
 
 end NumLean

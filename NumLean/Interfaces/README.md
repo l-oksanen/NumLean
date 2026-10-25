@@ -452,7 +452,7 @@ rounding is in `NumLean/Mathlib/Analysis/`: `Normed/AbsBounds.lean` (`EuclideanS
 the `Sign` and `Format` lemmas and the constants `Format.unitRoundoff`/`Format.underflowBound`.
 `IEEE/Exact.lean` has the exactness lemmas on the layer (`scaleB`: exact scaling by `2^k`, with
 the constant `twoPow F k` of `Binary.lean`, and `sterbenz`); `IEEE/OfBits.lean` has `toReal (ofBits b)` as the rational read off the sign, exponent and mantissa
-fields (`toReal_float_ofBits`: `toReal (Float.ofBits b) = ofBits64 b`); `IEEE/ErrorFree.lean` has the error-free transformations
+fields (`Float64.toReal_ofBits`: `toReal (Float.ofBits b) = bitsValue64 b`); `IEEE/ErrorFree.lean` has the error-free transformations
 `fastTwoSum`, `twoSum`, `twoProd` and the magic-number rounding `roundToIntMagic` with their exactness theorems (proved over `ℝ` in
 `Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the model function `UnpackedFloat.fma` (core has none) with its specification
 `fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and the laws of `Float64` and `Float32` proved from it
@@ -460,7 +460,7 @@ once; `IEEE/Floor.lean` has the model functions `floorToIntegral`/`ceilToIntegra
 `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with their exactness; `IEEE/Pack.lean` has
 `toNat_one_append` and imports Batteries' `pack_unpack_of_valid` (the generic core of
 `Float.ofBits_toBits`); `IEEE/OfRat.lean` has
-`ratToUnpackedFloat`, the correctly rounded conversion of a rational.
+`UnpackedFloat.ofRat`, the correctly rounded conversion of a rational.
 
 **Examples at `Float64`**, one constants-filled test per kernel with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`, the
 others through the named constants: `Tests/Rounding.lean`,
@@ -534,8 +534,8 @@ otherwise a call to libm.
   - `IEEE/ErrorFree.lean`: `fastTwoSum`, `twoSum`, `twoProd` with `fastTwoSum_spec`,
     `fastTwoSum_spec_of_exponent_le`, `twoSum_spec`, `twoProd_spec`; `roundToIntMagic` with
     `roundToIntMagic_spec`, which rounds ties to even, unlike `ROps.round`; `two_le_precision`.
-  - `IEEE/OfBits.lean`: `IEEEBinary.toReal_ofBits`, `ofBits64`, and `toReal_float_ofBits`
-    (`toReal (Float.ofBits b) = ofBits64 b`), the exact value of a constant given by its bits.
+  - `IEEE/OfBits.lean`: `IEEEBinary.toReal_ofBits`, `bitsValue64`, and `Float64.toReal_ofBits`
+    (`toReal (Float.ofBits b) = bitsValue64 b`), the exact value of a constant given by its bits.
   - FMA: [above](#fused-multiply-add).
   - `DoubleDouble F` (`NumLean/Data/Scalars/DoubleDouble/`, namespace `NumLean.DoubleDouble`): a pair
     `hi`, `lo`, with `ofFloat`, `IsNormalized`, `normalize`, `add`, `mulF` (by a float), `mul`, and
@@ -559,7 +559,7 @@ with `let`. The full list is in the layer docstring of `NumLean/Data/Scalars/IEE
     not specialised and is about 7 times slower (Phase 1 benchmarks in the plan note).
   - Its correctness is the composition of the `_spec` theorems; the proof is a few lines.
   - At `Float64`, format side conditions such as `3 ≤ precision Float64` close by `decide +kernel`, `u` by
-    `Float64.unitRoundoff_eq_two_zpow`, and constants given by their bits by `toReal_float_ofBits`.
+    `Float64.unitRoundoff_eq_two_zpow`, and constants given by their bits by `Float64.toReal_ofBits`.
 
 **Worked example.** The first step of `exp x`: `x - k·L` with `L` the float nearest `ln 2` and `k` an
 integer-valued float. The product `k L` is not a float, so `x - k * L` loses its low bits; with

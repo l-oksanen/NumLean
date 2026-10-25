@@ -1493,6 +1493,14 @@ unrelated). `Basic.lean` statements read `toReal x.hi`: the short name resolved 
 body of the protected `DoubleDouble.toReal` needs `NumLean.toReal`, since inside its own definition
 `toReal` is the recursive reference.
 
+### s12: S27 model and bit-value names
+
+`NumLean.ratToUnpackedFloat` → `Float.Model.UnpackedFloat.ofRat` (`IEEE/OfRat.lean`; users
+`Float64.ofRat`, `Float32.ofRat`); `NumLean.ofBits64`/`ofBits32` → `NumLean.bitsValue64`/`bitsValue32`;
+`NumLean.toReal_float_ofBits` → `NumLean.Float64.toReal_ofBits`, `NumLean.toReal_float32_ofBits` →
+`NumLean.Float32.toReal_ofBits`. Users: `Tests/{IEEEErrorFree,DoubleDouble,ExactnessAxioms,CodyWaite}.lean`,
+README.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 
