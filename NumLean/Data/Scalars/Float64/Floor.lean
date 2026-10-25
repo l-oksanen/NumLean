@@ -5,13 +5,15 @@ public import Init.Data.Float.Model.Float
 public import Init.Data.Float.Model.Unpacked.Round
 public import NumLean.Data.Scalars.Float64.Basic
 public import NumLean.Data.Scalars.IEEE.Floor
+public import NumLean.Data.Scalars.IEEE.OfUnpacked
 
 /-!
 # Exact `floor`/`ceil`/`round` on `Float64`
 
 The model functions `UnpackedFloat.floorToIntegral`/`ceilToIntegral`/`roundToIntegral` and
 `floorInt`/`ceilInt`/`roundInt` are in `NumLean/Data/Scalars/IEEE/Floor.lean`, which this file
-imports.
+imports. Each definition here is a one-line use of `IEEEBinary.ofUnpacked₁`
+(`IEEE/OfUnpacked.lean`) with `Float64.unpack`/`pack` (`Float64/Basic.lean`).
 
 * `NumLean.Float64.exactFloor`, `exactCeil`, `exactRound`: logical body is the model function; the
   compiled code is C `floor`/`ceil`/`round`. This is trusted run-time code: IEEE `floor`/`ceil`/
@@ -41,9 +43,7 @@ bit for bit, signed zeros included (`floor 0.3 = +0`, `floor (-0) = -0`). NaN pa
 identified by core's model. -/
 @[implemented_by floorNative]
 def exactFloor (x : Float64) : Float64 :=
-  Float.ofModel
-    (Float.Model.pack (Float.Model.UnpackedFloat.floorToIntegral .binary64
-      x.toModel.unpack))
+  IEEEBinary.ofUnpacked₁ unpack pack (Float.Model.UnpackedFloat.floorToIntegral .binary64) x
 
 /-- `⌈x⌉` as a `Float64`, exactly (IEEE `ceil`): the model function `ceilToIntegral`.
 
@@ -51,9 +51,7 @@ Trusted run-time code: the compiled code is C `ceil`, exact, equal to the body b
 (`ceil (-0.3) = -0`). NaN payloads are identified by core's model. -/
 @[implemented_by ceilNative]
 def exactCeil (x : Float64) : Float64 :=
-  Float.ofModel
-    (Float.Model.pack (Float.Model.UnpackedFloat.ceilToIntegral .binary64
-      x.toModel.unpack))
+  IEEEBinary.ofUnpacked₁ unpack pack (Float.Model.UnpackedFloat.ceilToIntegral .binary64) x
 
 /-- The nearest integer to `x` as a `Float64`, ties away from zero (IEEE `roundToIntegralTiesToAway`):
 the model function `roundToIntegral`.
@@ -62,13 +60,12 @@ Trusted run-time code: the compiled code is C `round`, exact, equal to the body 
 (`round (-0.3) = -0`). NaN payloads are identified by core's model. -/
 @[implemented_by roundNative]
 def exactRound (x : Float64) : Float64 :=
-  Float.ofModel
-    (Float.Model.pack (Float.Model.UnpackedFloat.roundToIntegral .binary64
-      x.toModel.unpack))
+  IEEEBinary.ofUnpacked₁ unpack pack (Float.Model.UnpackedFloat.roundToIntegral .binary64) x
 
 /-- The exact integer `⌊x⌋`, with no saturation; `0` for `NaN` and `±∞`. Model code, off the hot
 path (see `cellIndex` for the fast clamped version). -/
-def floorInt (x : Float64) : Int := x.toModel.unpack.floorInt
+def floorInt (x : Float64) : Int :=
+  IEEEBinary.ofUnpacked₁ unpack id Float.Model.UnpackedFloat.floorInt x
 
 /-- `2⁶³` as a bit pattern: a decimal literal `≥ 2⁵³` goes through the slow software path at run
 time. -/

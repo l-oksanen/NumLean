@@ -33,7 +33,7 @@ namespace NumLean
 unfolding of `x.toModel.unpack`. -/
 instance : IEEEBinary Float64 where
   format := .binary64
-  unpack x := x.toModel.unpack
+  unpack := NumLean.Float64.unpack
   exists_unpack_eq x := ⟨x.toModel.toBits.toBitVec, rfl⟩
   unpack_add _ _ := rfl
   unpack_sub _ _ := rfl

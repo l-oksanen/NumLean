@@ -75,6 +75,7 @@ public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.FmaNative
 public import NumLean.Data.Scalars.Float32
 public import NumLean.Data.Scalars.Float32.Algebra
+public import NumLean.Data.Scalars.Float32.Basic
 public import NumLean.Data.Scalars.Float32.Fma
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float32.HasFlatRepr
@@ -102,6 +103,7 @@ public import NumLean.Data.Scalars.IEEE.Mantissa
 public import NumLean.Data.Scalars.IEEE.OfBits
 public import NumLean.Data.Scalars.IEEE.OfRat
 public import NumLean.Data.Scalars.IEEE.OfScientific
+public import NumLean.Data.Scalars.IEEE.OfUnpacked
 public import NumLean.Data.Scalars.IEEE.Ops
 public import NumLean.Data.Scalars.IEEE.Pack
 public import NumLean.Data.Scalars.IEEE.Round

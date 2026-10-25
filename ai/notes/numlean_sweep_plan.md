@@ -1354,6 +1354,34 @@ Kept (unrelated model/toolkit names): `UnpackedFloat.round_exact` (`IEEE/Ops.lea
 `IEEE/OfScientific.lean`), `ofNat_exact`, `ExtendedMantissa.approximates_exact`, `conclude_exact`,
 `accurateDWPlusDW_bound_exact`, `isNaN_eq_false_of_isFinite` (Phase 7).
 
+### s5: one `ofUnpacked` helper for the exact floor/ceil/round/floorInt/fma (S5)
+
+New `NumLean/Data/Scalars/IEEE/OfUnpacked.lean` (in the `IEEE.lean` umbrella and `NumLean.lean`):
+`@[inline] IEEEBinary.ofUnpacked₁ (unpack : F → UnpackedFloat) (pack : α → β) (f : UnpackedFloat → α)
+(x : F) : β := pack (f (unpack x))` and `ofUnpacked₃` for three arguments (`fma`). They take `unpack`
+and `pack` as arguments, not `[IEEEBinary F]`, because the `ROps` instances use them and
+`IEEEBinary F` requires `ROps F`. `pack` may have any result type: `floorInt` uses `id`.
+
+Per-type names, defined once and reused: `NumLean.Float64.unpack`/`pack` (`Float64/Basic.lean`:
+`x.toModel.unpack`, `Float.ofModel ∘ Float.Model.pack`) and `NumLean.Float32.unpack`/`pack` (new
+`Float32/Basic.lean`, in `NumLean.lean`). Both are `@[inline]`. The `IEEEBinary` instances say
+`unpack := NumLean.Float64.unpack` (resp. `Float32`); their fields `unpack_floor`, `unpack_ceil`,
+`unpack_round`, `floorInt_eq`, `unpack_fma` stay `rfl`.
+
+The ten defs `exactFloor`, `exactCeil`, `exactRound`, `floorInt`, `exactFma` of `Float64` and
+`Float32` are one line each (`IEEEBinary.ofUnpacked₁ unpack pack (UnpackedFloat.floorToIntegral
+.binary64) x`, …); the `implemented_by` targets and the trusted-code docstrings are unchanged.
+
+**Codegen comparison** (`FloorBenchmark.c`, `FmaBenchmark.c` from `.lake/build/ir/Benchmarks/`, before
+and after): `FloorBenchmark.c` is byte-identical. `FmaBenchmark.c` differs in 42 diff lines, all in
+the `Float32` join points: the two parameters of the `a * b` / `fmaf(a, b, c)` join point are
+numbered in the other order, together with their assignments (`lean_float32_mul(y1029, y1030)` with
+`y1029 = y1041, y1030 = y1042` becomes `lean_float32_mul(y1030, y1029)` with `y1029 = y1042,
+y1030 = y1041`, so the same operands in the same order), and a temporary is renumbered
+(`v___y_10631__boxed` → `v___y_10619__boxed`). The `Float64` loops are identical. `fmaCodeCheck.py`
+passes (`FmaBenchmark`: every loop with `fma(` has a `vfmadd`, no call to libm `fma`, no unwanted
+fusion). `lake build NumLeanAll Tests` and `lake exe tests` pass.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 
