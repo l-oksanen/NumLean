@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Idx
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.Fintype.Prod
 public import Mathlib.Data.Fintype.Sum
 public import Mathlib.Logic.Equiv.Fin.Basic
@@ -46,6 +47,15 @@ def equivFin : I ≃ Fin n where
   invFun := fromFin
   left_inv := IndexType.left_inv
   right_inv := IndexType.right_inv
+
+/-- A sum over `Fin n` at the coordinates `fromFin j` is the sum over `I`. -/
+theorem sum_fromFin {α : Type*} [AddCommMonoid α] (f : I → α) :
+    ∑ j : Fin n, f (fromFin j) = ∑ i : I, f i :=
+  Equiv.sum_comp (equivFin (I := I)).symm f
+
+/-- The index type has `n` elements. -/
+theorem card_eq : Fintype.card I = n :=
+  (Fintype.card_congr (equivFin (I := I))).trans (Fintype.card_fin n)
 
 /-- The full enumeration of `I` by `fromFin` over all of `Fin n` is complete. -/
 theorem enum_complete [DecidableEq I] :

@@ -2702,6 +2702,26 @@ normalised). The C is identical except for the module-name prefix and the order 
 lines in the function bodies is equal. `TensorOpsBenchmark.c` only calls these instances, so it
 is unchanged; I did not diff it separately.
 
+### s17: public `IndexType` sum/card lemmas; the index lemmas next to their user (leftover, T5, T6-lite)
+
+- `Interfaces/IndexType.lean` (now importing `Mathlib.Algebra.BigOperators.Group.Finset.Basic`) has
+  `IndexType.sum_fromFin (f : I → α) : ∑ j : Fin n, f (fromFin j) = ∑ i : I, f i` and
+  `IndexType.card_eq : Fintype.card I = n`; neither name exists in Mathlib or NumLean. The private
+  `sum_fromFin` and `card_index` of `MatrixRounding.lean` are gone; `MatrixRounding.lean` uses the
+  public lemmas (4 + 2 sites) and so do the three `Equiv.sum_comp (IndexType.equivFin …).symm` steps
+  of `getElem_matVecMul`, `getElem_vecMatMul` and `getElem_matMul` in `Equiv.lean`.
+- T5: the whole section `IndexLemmas` of `Equiv.lean` moved into `MatrixRounding.lean` (its only user),
+  every theorem `private`: `getElem_flat_of_layout_eq`, `getElem_flat_cast`,
+  `getElem_flat_layout_id_cast`, `getElem_flat_rowMajor_cast`, `getElem_matVecMul_eq_tensorGemv`,
+  `getElem_matMul_eq_tensorGemm`. None is public, so their statements keep the explicit layouts
+  (`.cast h(n) h(n * 1)`, `FinHTupleMap.eval_toScalar_lt_fin`) and no named layout was added. The
+  `Equiv.lean` docstring no longer mentions section `IndexLemmas`.
+- The `MatrixRounding.lean` module docstring says "below" instead of "of Phase 5", names the public
+  `IndexType` lemmas for the reindexing, and describes the private index lemmas in their new place.
+
+`lake build NumLean Tests` and the five benchmarks succeed with no new warnings; the `tests`
+executable passes.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
