@@ -15,4 +15,11 @@ instance and the argument unpacking of `IEEEBinary.ofUnpacked₁`. -/
 @[inline] def pack (f : Float.Model.UnpackedFloat) : _root_.Float32 :=
   _root_.Float32.ofModel (_root_.Float32.Model.pack f)
 
+/-- The sign bit of `x` is set (negative numbers, `-0`, negative NaNs). -/
+@[inline] def signBit (x : _root_.Float32) : Bool := x.toBits >>> 31 == 1
+
+/-- `|t|` with the sign of `s` (C `copysign`). -/
+@[inline] def copySign (t s : _root_.Float32) : _root_.Float32 :=
+  if signBit s then -t.abs else t.abs
+
 end NumLean.Float32

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Data.Scalars.Float64.Algebra
+public import NumLean.Data.Scalars.Float64.Basic
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import Mathlib.Analysis.InnerProductSpace.Defs
 
@@ -10,12 +11,6 @@ public import Mathlib.Analysis.InnerProductSpace.Defs
 namespace NumLean
 
 namespace Complex64
-
-/-- The sign bit of `x` is set (negative numbers, `-0`, negative NaNs). -/
-@[inline] def signBit (x : Float64) : Bool := x.toBits >>> 63 == 1
-
-/-- `|t|` with the sign of `s` (C `copysign`). -/
-@[inline] def copySign (t s : Float64) : Float64 := if signBit s then -t.abs else t.abs
 
 /-- Modulus by a scaled hypot: `m * sqrt (1 + (s / m) ^ 2)` with `m = max |re| |im|` and
 `s = min |re| |im|`, so nothing overflows or underflows before the result does
@@ -66,7 +61,7 @@ protected def sqrt (z : Complex64) : Complex64 :=
   else if x == 0 && y == 0 then ⟨0, y⟩
   else
     let t := Float.sqrt (x.abs * 0.5 + z.abs * 0.5)
-    if signBit x then ⟨y.abs / (2 * t), copySign t y⟩
+    if Float64.signBit x then ⟨y.abs / (2 * t), Float64.copySign t y⟩
     else ⟨t, y / (2 * t)⟩
 
 protected def sinh (z : Complex64) : Complex64 :=
@@ -85,7 +80,7 @@ protected def tan (z : Complex64) : Complex64 :=
   let sx := Float.sin x
   let cx := Float.cos x
   if y.abs > 20 then
-    ⟨4 * sx * cx * Float.exp (-2 * y.abs), copySign 1 y⟩
+    ⟨4 * sx * cx * Float.exp (-2 * y.abs), Float64.copySign 1 y⟩
   else
     let sy := Float.sinh y
     let cy := Float.cosh y
@@ -100,7 +95,7 @@ protected def tanh (z : Complex64) : Complex64 :=
   let sy := Float.sin y
   let cy := Float.cos y
   if x.abs > 20 then
-    ⟨copySign 1 x, 4 * sy * cy * Float.exp (-2 * x.abs)⟩
+    ⟨Float64.copySign 1 x, 4 * sy * cy * Float.exp (-2 * x.abs)⟩
   else
     let sx := Float.sinh x
     let cx := Float.cosh x
@@ -165,21 +160,11 @@ instance : Star Complex64 where
 instance : BEq Complex64 where
   beq x y := x.re == y.re && x.im == y.im
 
--- todo: make log(n)
-def npowRecComplex64 : Complex64 → Nat → Complex64
-  | _, 0 => 1
-  | z, n + 1 => npowRecComplex64 z n * z
-
--- todo: make log(n)
-def zpowRecComplex64 : Complex64 → Int → Complex64
-  | z, .ofNat n => npowRecComplex64 z n
-  | z, .negSucc n => (npowRecComplex64 z (n + 1))⁻¹
-
 instance : NatPow Complex64 where
-  pow := npowRecComplex64
+  pow z n := npowBinRec n z
 
 instance : Pow Complex64 Int where
-  pow := zpowRecComplex64
+  pow z k := zpowRec npowBinRec k z
 
 instance : SMul Nat Complex64 where
   smul n z := ⟨n • z.re, n • z.im⟩

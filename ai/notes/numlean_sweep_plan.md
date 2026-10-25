@@ -1501,6 +1501,23 @@ body of the protected `DoubleDouble.toReal` needs `NumLean.toReal`, since inside
 `NumLean.Float32.toReal_ofBits`. Users: `Tests/{IEEEErrorFree,DoubleDouble,ExactnessAxioms,CodyWaite}.lean`,
 README.
 
+### s13: `signBit`/`copySign` to the real types; complex powers by `npowBinRec` (S17 + S24)
+
+S17: `NumLean.Complex64.signBit`/`copySign` and `NumLean.Complex32.signBit`/`copySign` are now
+`NumLean.Float64.signBit`/`copySign` (`Float64/Basic.lean`) and `NumLean.Float32.signBit`/`copySign`
+(`Float32/Basic.lean`, which now also is in the `Float32.lean` umbrella; `NumLean.lean` already lists
+it). Bodies unchanged and `@[inline]`; the complex `sqrt`, `tan`, `tanh` call them by qualified name
+(`Float64.signBit x`, …), as `Float64` is an abbrev for `Float` and dot notation would look in `Float`.
+
+S24: deleted `npowRecComplex64`, `zpowRecComplex64` and the Complex32 `NumLean.npowRec`/`zpowRec`
+(they shadowed Mathlib's root names), with the `log(n)` TODOs. `NatPow Complex64/Complex32` is
+`pow z n := npowBinRec n z` and `Pow _ Int` is `pow z k := zpowRec npowBinRec k z` (needs only the
+existing `One`, `Mul`, `Inv`). **Run-time change:** complex powers now square repeatedly, `O(log n)`
+multiplications instead of `n`, so the rounding of `z ^ n` for large `n` differs from the old left
+fold (exact on exactly representable values). New `Tests/ComplexPow.lean` (imported by `Tests.lean`,
+`run` in `main`): at both types `z ^ n` and `z ^ (-n : ℤ)` against repeated multiplication for powers
+of `1 + i` (`n ≤ 12`), `z ^ 0 = 1`, and a few closed values (`(1 + i) ^ 4 = -4`, `(2 + i) ^ 3 = 2 + 11 i`).
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

@@ -13,6 +13,7 @@ public import Tests.Buffer
 public import Tests.ComplexFunctions
 public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
+public import Tests.ComplexPow
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
 public import Tests.CopySliceContiguous
@@ -103,6 +104,7 @@ def main : IO Unit := do
   NumLean.Tests.InverseTrig.run
   NumLean.Tests.RealFunctions.run
   NumLean.Tests.ComplexFunctions.run
+  NumLean.Tests.ComplexPow.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.Lookup.run
