@@ -41,10 +41,8 @@ def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := shape
 
 def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := r
 
-theorem offset_add_width_le_nI_mul (i : I) : offset (nX := nX) i + nX ≤ nI * nX := by
-  have hi := (toFin i).2
-  simp [offset]
-  tbounds
+theorem offset_add_width_le_nI_mul (i : I) : offset (nX := nX) i + nX ≤ nI * nX :=
+  Nat.mul_add_le_mul_of_lt nX (toFin i).2
 
 theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
     offset (nX := nX) i + nX ≤ ArrayType.size xs.data := by
@@ -52,9 +50,7 @@ theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
 
 theorem index_lt_size (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
     (toFin i).1 * nX + j < ArrayType.size xs.data := by
-  rw [xs.size_data]
-  have hi := (toFin i).2
-  tbounds
+  rw [xs.size_data]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 hj
 
 /-! ### Indexing -/
 
@@ -121,31 +117,11 @@ theorem getElem_set_eq (xs : Tensor X I) (i : I) (x : X) (h : True) :
 theorem getElem_set_ne (xs : Tensor X I) (i j : I) (x : X)
     (hi : True) (hj : True) (h : i ≠ j) :
     (setElem xs i x hi)[j] = xs[j] := by
-  -- todo: this proof should be seriously simplified
-  have hfin : (IndexType.toFin i).1 ≠ (IndexType.toFin j).1 := by
-    intro heq
-    apply h
-    exact (IndexType.equivFin (I := I)).injective (Fin.ext heq)
+  have hne : (IndexType.toFin j).1 ≠ (IndexType.toFin i).1 := fun heq =>
+    h ((IndexType.equivFin (I := I)).injective (Fin.ext heq.symm))
   have hsep : offset (nX := nX) j + nX ≤ offset (nX := nX) i ∨
-      offset (nX := nX) i + nX ≤ offset (nX := nX) j := by
-    simp[offset]
-    by_cases hij : (IndexType.toFin i).1 < (IndexType.toFin j).1
-    · right;
-      calc
-        offset (nX := nX) i + nX = ((IndexType.toFin i).1 + 1) * nX := by
-          simp [offset, Nat.succ_mul]
-        _ ≤ (IndexType.toFin j).1 * nX :=
-          Nat.mul_le_mul_right nX (Nat.succ_le_of_lt hij)
-        _ = offset (nX := nX) j := by simp [offset]
-    · have hji : (IndexType.toFin j).1 < (IndexType.toFin i).1 := by
-        exact Nat.lt_of_le_of_ne (Nat.le_of_not_gt hij) (Ne.symm hfin)
-      left
-      calc
-        offset (nX := nX) j + nX = ((IndexType.toFin j).1 + 1) * nX := by
-          simp [offset, Nat.succ_mul]
-        _ ≤ (IndexType.toFin i).1 * nX :=
-          Nat.mul_le_mul_right nX (Nat.succ_le_of_lt hji)
-        _ = offset (nX := nX) i := by simp [offset]
+      offset (nX := nX) i + nX ≤ offset (nX := nX) j :=
+    Nat.mul_add_le_or_mul_add_le_of_ne nX hne
   simpa [setElem_eq_set, getElem_eq_get, get, set, offset] using
     (HasFlatRepr.get_set_ne xs.data (offset (nX := nX) i) (offset (nX := nX) j) x
       (xs.offset_add_width_le_size i) hsep (xs.offset_add_width_le_size j))

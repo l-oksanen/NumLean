@@ -8,14 +8,6 @@ namespace NumLean
 
 open Tensor
 
-theorem blockComponent_lt {a b width component : Nat}
-    (hab : a < b) (hcomponent : component < width) :
-    a * width + component < b * width := by
-  calc
-    a * width + component < a * width + width := Nat.add_lt_add_left hcomponent _
-    _ = (a + 1) * width := by simp [Nat.succ_mul]
-    _ ≤ b * width := Nat.mul_le_mul_right width (Nat.succ_le_of_lt hab)
-
 namespace Vector
 
 /-- Copy contiguous scalar blocks selected by a packed lookup table.
@@ -33,13 +25,15 @@ def copyGather {K : Type u} {m n width : Nat}
       exact i.2⟩
     let component : Fin width := ⟨i.1 % width, Nat.mod_lt _ hwidth⟩
     getElem src (map.get block * width + component.1)
-      (blockComponent_lt (map.get block).2 component.2)
+      (Nat.mul_add_lt_mul_of_lt_of_lt_right (map.get block).2 component.2)
 
 @[simp]
 theorem getElem_copyGather {K : Type u} {m n width : Nat}
     (src : Vector K (n * width)) (map : LookupMap m n) (block : Fin m) (component : Fin width) :
-    (copyGather src map)[block.1 * width + component.1]'(blockComponent_lt block.2 component.2)
-      = src[map.get block * width + component.1]'(blockComponent_lt (map.get block).2 component.2) := by
+    (copyGather src map)[block.1 * width + component.1]'(
+      Nat.mul_add_lt_mul_of_lt_of_lt_right block.2 component.2)
+      = src[map.get block * width + component.1]'(
+        Nat.mul_add_lt_mul_of_lt_of_lt_right (map.get block).2 component.2) := by
   rw [copyGather, Vector.getElem_ofFn]
   dsimp
   have hwidth : 0 < width := Nat.zero_lt_of_lt component.2

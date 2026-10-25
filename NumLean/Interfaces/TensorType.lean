@@ -88,10 +88,11 @@ variable {r : Rank}
 theorem getElem_copyGather {m n width : Nat}
     (src : Tensor K (Fin (n * width))) (srcMap : Tensor.LookupMap m n)
     (block : Fin m) (component : Fin width) :
-    (copyGather src srcMap)[block.1 * width + component.1]'(blockComponent_lt block.2 component.2)
+    (copyGather src srcMap)[block.1 * width + component.1]'(
+      Nat.mul_add_lt_mul_of_lt_of_lt_right block.2 component.2)
     =
-    src[(srcMap.get block).1 * width + component.1]'(blockComponent_lt (srcMap.get block).2
-      component.2) := by
+    src[(srcMap.get block).1 * width + component.1]'(
+      Nat.mul_add_lt_mul_of_lt_of_lt_right (srcMap.get block).2 component.2) := by
   rw [getElem_nat_eq_getElem_toVector, toVector_copyGather, Vector.getElem_copyGather,
     getElem_nat_eq_getElem_toVector]
 

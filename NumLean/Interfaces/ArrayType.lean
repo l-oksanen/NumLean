@@ -1,5 +1,7 @@
 module
 
+public import NumLean.Mathlib.Data.Nat.Block
+
 @[expose] public section
 
 /-!
@@ -30,29 +32,16 @@ universe u w
 
 namespace ArrayType
 
-/-- Block `k / w` of an `n × w` row-major grid has index below `n`. -/
-theorem div_lt_of_lt_mul' {n w k : Nat} (h : k < n * w) : k / w < n :=
-  Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at h)
-
-/-- Positions inside a block of width `w`. -/
-theorem mod_lt_of_lt_mul' {n w k : Nat} (h : k < n * w) : k % w < w :=
-  Nat.mod_lt _ (Nat.pos_of_ne_zero fun hw => by simp [hw] at h)
-
-/-- The flat index `i * w + j` of entry `j` of block `i` is below `n * w`. -/
-theorem block_index_lt {n w : Nat} (i : Fin n) (j : Fin w) : i.val * w + j.val < n * w :=
-  calc i.val * w + j.val < i.val * w + w := Nat.add_lt_add_left j.2 _
-    _ = (i.val + 1) * w := (Nat.succ_mul ..).symm
-    _ ≤ n * w := Nat.mul_le_mul_right _ i.2
-
 /-- The flat function of `ofFnBlocks`: element `k` is component `k % w` of the block value
 `f (k / w)`. -/
 def flatten {n w : Nat} {α : Type} {K : Type _} (f : Fin n → α) (g : α → Fin w → K)
     (k : Fin (n * w)) : K :=
-  g (f ⟨k.val / w, div_lt_of_lt_mul' k.2⟩) ⟨k.val % w, mod_lt_of_lt_mul' k.2⟩
+  g (f ⟨k.val / w, Nat.div_lt_of_lt_mul_comm k.2⟩) ⟨k.val % w, Nat.mod_lt_of_lt_mul k.2⟩
 
 theorem flatten_block_index {n w : Nat} {α : Type} {K : Type _} (f : Fin n → α)
     (g : α → Fin w → K) (i : Fin n) (j : Fin w) :
-    flatten f g ⟨i.val * w + j.val, block_index_lt i j⟩ = g (f i) j := by
+    flatten f g ⟨i.val * w + j.val, Nat.mul_add_lt_mul_of_lt_of_lt_right i.2 j.2⟩ =
+      g (f i) j := by
   have hw : 0 < w := Nat.lt_of_le_of_lt (Nat.zero_le _) j.2
   have h1 : (i.val * w + j.val) / w = i.val := by
     rw [Nat.mul_comm, Nat.mul_add_div hw, Nat.div_eq_of_lt j.2, Nat.add_zero]
@@ -72,7 +61,8 @@ theorem getElem_toArray_ofFnBlocks_default {Ks : Type u} {K : Type _} {toArray :
     {ofFn : (m : Nat) → (Fin m → K) → Ks} (h : ∀ m f, toArray (ofFn m f) = Array.ofFn f)
     (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K) (i : Fin n) (j : Fin w) :
     (toArray (ofFn (n * w) (flatten f g)))[i.val * w + j.val]'(by
-      rw [toArray_size_ofFnBlocks_default h]; exact block_index_lt i j) = g (f i) j := by
+      rw [toArray_size_ofFnBlocks_default h]
+      exact Nat.mul_add_lt_mul_of_lt_of_lt_right i.2 j.2) = g (f i) j := by
   simp only [h, Array.getElem_ofFn]
   exact flatten_block_index f g i j
 
@@ -158,7 +148,8 @@ class ArrayType (Ks : Type u) (K : outParam (Type w)) where
   getElem_toArray_ofFnBlocks (n w : Nat) {α : Type} (f : Fin n → α) (g : α → Fin w → K)
     (i : Fin n) (j : Fin w) :
     (toArray (ofFnBlocks n w f g))[i.val * w + j.val]'(by
-      rw [toArray_ofFnBlocks_size]; exact ArrayType.block_index_lt i j) = g (f i) j
+      rw [toArray_ofFnBlocks_size]
+      exact Nat.mul_add_lt_mul_of_lt_of_lt_right i.2 j.2) = g (f i) j
 
 attribute [simp] ArrayType.toArray_ofArray ArrayType.ofArray_toArray ArrayType.uget_eq
   ArrayType.uset_eq ArrayType.toArray_set ArrayType.toArray_push ArrayType.toArray_pop

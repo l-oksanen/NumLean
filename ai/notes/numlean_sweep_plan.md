@@ -2249,6 +2249,30 @@ two orders of magnitude slower per element than the dense `inner` (about 120 ns 
 strided dot is the general `tensorDot` path, which the plan's T11 does not change; the close-out compares
 before/after, not rows against each other.
 
+### s2: one `Nat` block-arithmetic file (T16)
+
+`NumLean/Mathlib/Data/Nat/Block.lean` (namespace `Nat`, no imports; `Interfaces/ArrayType.lean` and
+`Data/Buffer/Basic.lean` import it) holds one statement per block-index fact. Core and Mathlib have
+only the commuted `Nat.div_lt_of_lt_mul` (`m < n * k → m / n < k`) and
+`Nat.mul_add_lt_mul_of_lt_of_lt` (`n * x + y < m * n`), so the block forms are new. Old → new:
+
+| old | new |
+|---|---|
+| `NumLean.blockComponent_lt`, `NumLean.ArrayType.block_index_lt` | `Nat.mul_add_lt_mul_of_lt_of_lt_right : a < b → c < w → a * w + c < b * w` |
+| `Buffer.mul_add_le_mul n h` | `Nat.mul_add_le_mul_of_lt n h : i * n + n ≤ m * n` |
+| `Buffer.mul_add_le_of_lt_div` | `Nat.mul_add_le_of_lt_div : i < s / n → i * n + n ≤ s` |
+| `Buffer.mul_add_le_or n h` | `Nat.mul_add_le_or_mul_add_le_of_ne n h` |
+| `Buffer.add_mul_le_of_le_div n h` | `Nat.add_mul_le_of_le_div n h` |
+| `ArrayType.div_lt_of_lt_mul'` | `Nat.div_lt_of_lt_mul_comm : k < n * w → k / w < n` |
+| `ArrayType.mod_lt_of_lt_mul'` | `Nat.mod_lt_of_lt_mul : k < n * w → k % w < w` |
+
+All users are ported (`Interfaces/{ArrayType,TensorType}.lean`, `Data/ArrayType/TensorType.lean`,
+`Data/Buffer/{Basic,Ops,InPlace}.lean`, `Data/Vector/TensorType/CopyGather.lean`). In
+`Data/Tensor/Basic.lean`, `getElem_set_ne` takes the separation of the two offsets from
+`Nat.mul_add_le_or_mul_add_le_of_ne` (the 25-line case split and its todo are gone), and
+`offset_add_width_le_nI_mul` and `index_lt_size` are one-line applications of the new lemmas. No
+definition body changed. `lake build NumLean` succeeds with no new warnings.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

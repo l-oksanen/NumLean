@@ -43,7 +43,7 @@ def copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
   { data := ArrayType.ofFnBlocks m width srcMap.get fun b j =>
       ArrayType.get src.data (b.1 * width + j.1) (by
-        rw [src.size_data, Nat.mul_one]; exact blockComponent_lt b.2 j.2)
+        rw [src.size_data, Nat.mul_one]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right b.2 j.2)
     size_data := by simp }
 
 theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))

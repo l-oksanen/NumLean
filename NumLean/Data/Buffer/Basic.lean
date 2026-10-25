@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.ByteRepr
+public import NumLean.Mathlib.Data.Nat.Block
 
 /-!
 # `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
@@ -26,24 +27,13 @@ open ByteRepr
 
 namespace Buffer
 
-/-- Element `i` of a byte array with `s / n` elements of `n` bytes fits in it. -/
-theorem mul_add_le_of_lt_div {i s n : Nat} (h : i < s / n) : i * n + n ≤ s := by
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · simp at h
-  · have := (Nat.le_div_iff_mul_le hn).mp h
-    rwa [Nat.succ_mul] at this
-
-/-- Element `i < m` of `m` elements of `n` bytes ends within `m * n` bytes. -/
-theorem mul_add_le_mul {i m : Nat} (n : Nat) (h : i < m) : i * n + n ≤ m * n := by
-  have := Nat.mul_le_mul_right n h
-  rwa [Nat.succ_mul] at this
-
 /-- Two byte arrays represent the same buffer of `K`: they hold the same number of elements and
 the elements decoded at `i * n` agree. -/
 def Rel (K : Type) {n : Nat} [ByteRepr K n] (a b : ByteArray) : Prop :=
   a.size / n = b.size / n ∧
     ∀ i (ha : i < a.size / n) (hb : i < b.size / n),
-      (read a (i * n) (mul_add_le_of_lt_div ha) : K) = read b (i * n) (mul_add_le_of_lt_div hb)
+      (read a (i * n) (Nat.mul_add_le_of_lt_div ha) : K) =
+        read b (i * n) (Nat.mul_add_le_of_lt_div hb)
 
 end Buffer
 
@@ -109,16 +99,16 @@ such as `off + len ≤ size`) to the buffer. Like `liftIdx`, it is erased to `f 
 
 /-- Element `i`. -/
 @[inline] def get (xs : Buffer K) (i : Nat) (h : i < xs.size) : K :=
-  liftIdx (fun i => i) (fun bs i h => readElem bs i (mul_add_le_of_lt_div h))
+  liftIdx (fun i => i) (fun bs i h => readElem bs i (Nat.mul_add_le_of_lt_div h))
     (fun _ _ hab i ha hb => hab.2 i ha hb) xs i h
 
 /-- Element `i`, with a `USize` index. -/
 @[inline] def uget (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) : K :=
-  liftIdx USize.toNat (fun bs i h => ureadElem bs i (mul_add_le_of_lt_div h))
+  liftIdx USize.toNat (fun bs i h => ureadElem bs i (Nat.mul_add_le_of_lt_div h))
     (fun _ _ hab i ha hb => hab.2 i.toNat ha hb) xs i h
 
 theorem get_ofByteArray (bs : ByteArray) (i : Nat) (h : i < (ofByteArray bs : Buffer K).size) :
-    (ofByteArray bs : Buffer K).get i h = read bs (i * n) (mul_add_le_of_lt_div h) :=
+    (ofByteArray bs : Buffer K).get i h = read bs (i * n) (Nat.mul_add_le_of_lt_div h) :=
   rfl
 
 @[simp] theorem uget_eq_get (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) :
@@ -134,7 +124,8 @@ def toArray (xs : Buffer K) : Array K :=
 def ofArray.loop (a : Array K) (i : Nat) (bs : ByteArray) (hs : bs.size = a.size * n) :
     ByteArray :=
   if hi : i < a.size then
-    loop a (i + 1) (write bs (i * n) a[i] (hs ▸ mul_add_le_mul n hi)) (by rw [size_write]; exact hs)
+    loop a (i + 1) (write bs (i * n) a[i] (hs ▸ Nat.mul_add_le_mul_of_lt n hi))
+      (by rw [size_write]; exact hs)
   else
     bs
 termination_by a.size - i
@@ -254,7 +245,7 @@ theorem read_ofArray_loop_of_lt (a : Array K) (j : Nat) (bs : ByteArray)
   fun_induction ofArray.loop with
   | case1 j bs hs hj ih =>
     rw [ih (by omega) h (by rw [size_write]; exact h')]
-    exact read_write_of_disjoint _ _ (Or.inl (mul_add_le_mul n hij))
+    exact read_write_of_disjoint _ _ (Or.inl (Nat.mul_add_le_mul_of_lt n hij))
   | case2 => rfl
 
 omit [NeZero n] in
@@ -268,7 +259,7 @@ theorem read_ofArray_loop_of_le (a : Array K) (j : Nat) (bs : ByteArray)
     rcases Nat.lt_or_eq_of_le hji with hlt | rfl
     · exact ih hlt h
     · rw [read_ofArray_loop_of_lt _ _ _ _ (Nat.lt_succ_self _) _
-        (by rw [size_write, hs]; exact mul_add_le_mul n hi)]
+        (by rw [size_write, hs]; exact Nat.mul_add_le_mul_of_lt n hi)]
       exact read_write
   | case2 j bs hs hj => exact absurd (Nat.lt_of_le_of_lt hji hi) hj
 
