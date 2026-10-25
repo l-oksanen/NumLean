@@ -419,9 +419,10 @@ per shape or scalar.
   `Benchmarks/STensor/` (`FemQuad.lean`, `P2P.lean`) are written this way, with no offsets and no
   closed forms (`J.det`, `J.inv`, `Xe.transpose.matMul Dq`). Against the same arithmetic written by
   hand on structures and packed buffers (version 3), they ran at 0.60–0.66× (FEM quadrature
-  points) and 0.90–0.92× (FMM P2P pairs) of version 3's time in the same runs, and 20× and 6× faster
-  than `Float^[3]`/`Float^[3,3]` tensors; the table, the C counts and the criterion are in the plan
-  note, `## Phase 3 results`. A value that is passed to a non-inlined recursive function is boxed
+  points) and 0.90–0.92× (FMM P2P pairs) of version 3's time in the same runs. Version 1 on
+  `Float^[3]`/`Float^[3,3]` tensors is about 20× (FEM) and 6× (P2P) slower than version 3, and
+  about 32–34× and 6.6–7.0× slower than version 4; the table, the C counts and the criterion are in
+  the plan note, `## Phase 3 results`. A value that is passed to a non-inlined recursive function is boxed
   once per call: pass its components (P2P version 4 passes the target as three `Float`s and
   rebuilds it with `⊞`, which the compiler fuses with the subtraction).
 * Use `const c` (or `⊞ _ => c`, or `0`) for fills, never `ofFn fun _ => c`; a constant summand in

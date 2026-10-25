@@ -657,7 +657,8 @@ alternating ratio on this machine is 1–5%.
 **FEM.**
 - Ratio 0.60–0.66, median 0.635: version 4 is about 35% faster than version 3, far outside the
   noise band.
-- Absolute figures: version 3 ran at 72.93–93.60 ns, in PR #11's range (77.34–93.8). Version 4
+- Absolute figures: version 3 ran at 72.93–93.60 ns; runs F2–F4 are inside PR #11's range
+  (77.34–93.8), and F1 is 6% below it (the session's clock, as for P2P). Version 4
   ran at 47.79–58.53 ns, below PR #11's version 4 (61.88–72.62); its ratio is also lower than
   PR #11's (0.75–0.93).
 - This matches the per-point C counts of the FEM section: the float operations are the same
