@@ -1417,6 +1417,32 @@ The other diff lines are renumbered temporaries. Timing, `info cellIndex (vs old
 about 6.5, so noisy): random signs, new/base median old build 1.79, 1.90, 2.02, new build 1.81, 1.73,
 1.90; positive, old build 1.10, 1.04, 1.08, new build 0.99, 1.00, 1.00. Within noise.
 
+### s7: generic decimal-literal and π proofs (S7)
+
+New in `IEEE/Binary.lean`, § Decimal literals (namespace `IEEEBinary`):
+
+- `pow10Mantissa p e := 10 ^ e * 2 ^ (p - 1) / 2 ^ Nat.log2 (10 ^ e)` and `pow10Exponent p e :=
+  Nat.log2 (10 ^ e) - (p - 1)`: the normalized `p`-bit form of `10 ^ e`;
+- `toReal_of_unpack_eq_pow_ten`: if `unpack x` is that form (`rfl`) and the division is exact
+  (`decide`), then `x` is finite with value `10 ^ e`. This replaces the 23 + 11 written-out `(M, E)`
+  cases: `pow10` of each type is `interval_cases e <;> exact toReal_of_unpack_eq_pow_ten rfl (by
+  decide)`. (Letting `rfl` find `M` and `E` as metavariables leaves unevaluated terms, so the form is
+  computed instead.)
+- `ofScientific_error_le_of_table`: the error law of a literal from the shape of the type's
+  `ofScientific` (`hfast`, `hslow`), the exact conversion `ofN : UInt64 → F` (`hofN`), the exact
+  table (`hpow`) and `P ≤ mantissaBits`, `P ≤ 64`. It contains `ofNat_small` (deleted in both
+  types). `Float64.ofScientific_error_le` and `Float32.ofScientific_error_le` keep their statements
+  and apply it with `P = 53, E = 22` (`23, 10` for `Float32`; `pow e := table.getD e 0`).
+- `abs_toReal_sub_le_of_unpack_eq`: with `toReal_of_unpack_eq_finite`, it makes `isFinite_pi` a
+  one-liner and `pi_error_le` the numeric bound only; the `unpack_pi` equations stay per type.
+
+`LawfulRoundingROps.ofIEEEBinary` is unchanged. Profile (`lake env lean`, wall time of five
+alternating runs, load about 6; median old/new): `Float64/Rounding.lean` 3.03 s / 2.69 s,
+`Float32/Rounding.lean` 2.70 s / 2.75 s (import about 1.1 s of each). `--profile` cumulative:
+tactic execution 300 → 220 ms (`Float64`) and 230 → 125 ms (`Float32`), `simp` 120/50 → 7 ms,
+`norm_num` 130/105 → 85 ms, `elaboration` 250 → 380/390 ms (the `rfl`/`decide` of the table entries
+and the shape proofs are term elaboration now). Not worse than noise overall.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

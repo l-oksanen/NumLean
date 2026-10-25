@@ -851,14 +851,39 @@ theorem cellIndex_of_isNaN {x : F} {n : ℕ} (h : ROps.isNaN x = true) :
 
 /-! ## Decimal literals
 
-The format-generic part of the laws of `ofScientific`: the exact values of the table entries and of
-small naturals, and the error of both paths of core's `ofScientific`. The per-type laws
-(`Float64.ofScientific_error_le`, ...) only unfold the type's `ofScientific` and apply these. -/
+The format-generic part of the laws of `ofScientific` and of the constants: the exact values of the
+table entries and of small naturals, and the error of both paths of core's `ofScientific`
+(`ofScientific_error_le_of_table`). The per-type laws (`Float64.ofScientific_error_le`, ...) only
+state the shape of the type's `ofScientific` and apply it; `π` is `toReal_of_unpack_eq_finite` and
+`abs_toReal_sub_le_of_unpack_eq` with the per-type `unpack` equation and numeric bound. -/
 
 theorem toReal_of_unpack_eq_finite {x : F} {M : ℕ} {E : ℤ} {hM : 0 < M}
     (hx : unpack x = .finite .positive M E hM) : ROps.IsFinite x ∧ toReal x = M * 2 ^ E := by
   rw [isFinite_iff, toReal_def, hx]
   exact ⟨rfl, by simp [UnpackedFloat.toReal, Sign.toReal]⟩
+
+/-- The mantissa of `10 ^ e` normalized to `p` bits: `10 ^ e * 2 ^ (p - 1) / 2 ^ L`, where `L` is
+the binary logarithm of `10 ^ e`. -/
+def pow10Mantissa (p e : ℕ) : ℕ := 10 ^ e * 2 ^ (p - 1) / 2 ^ Nat.log2 (10 ^ e)
+
+/-- The exponent of `10 ^ e` normalized to `p` bits: `L - (p - 1)` (see `pow10Mantissa`). -/
+def pow10Exponent (p e : ℕ) : ℤ := (Nat.log2 (10 ^ e) : ℤ) - ((p - 1 : ℕ) : ℤ)
+
+/-- `10 ^ e` is exact in `F` if `x` unpacks to its normalized form `pow10Mantissa * 2 ^
+pow10Exponent`, and the division in `pow10Mantissa` is exact. The table entries of a type's
+`ofScientific` are of this form; `rfl` proves `hx` and `decide` proves `hdiv`. -/
+theorem toReal_of_unpack_eq_pow_ten {x : F} {e : ℕ}
+    {hM : 0 < pow10Mantissa (format F).mantissaBits e}
+    (hx : unpack x = .finite .positive (pow10Mantissa (format F).mantissaBits e)
+      (pow10Exponent (format F).mantissaBits e) hM)
+    (hdiv : 2 ^ Nat.log2 (10 ^ e) ∣ 10 ^ e * 2 ^ ((format F).mantissaBits - 1)) :
+    ROps.IsFinite x ∧ toReal x = 10 ^ e := by
+  refine (toReal_of_unpack_eq_finite hx).imp_right fun hv => hv.trans ?_
+  have h1 : (pow10Mantissa (format F).mantissaBits e : ℝ) * 2 ^ Nat.log2 (10 ^ e) =
+      10 ^ e * 2 ^ ((format F).mantissaBits - 1) := by
+    exact_mod_cast Nat.div_mul_cancel hdiv
+  rw [pow10Exponent, zpow_sub₀ (by norm_num), zpow_natCast, zpow_natCast, ← mul_div_assoc, h1]
+  field_simp
 
 /-- The natural numbers below `2 ^ p` are exact in `F`. -/
 theorem toReal_of_unpack_eq_ofNat {x : F} {n : ℕ}
@@ -916,6 +941,49 @@ theorem ofScientific_slow_error_le {x : F} {m e : ℕ} {s : Bool}
   rw [hsv] at this
   rw [unitRoundoff_eq, underflowBound_eq, he]
   exact this
+
+/-- The error law of a decimal literal, from the shape of the type's `ofScientific` `f` (core's
+`Float.ofScientific`, `Float32.ofScientific`).
+
+* `hfast`: for `m < 2 ^ P` and `e ≤ E`, `f m s e` is the quotient or product of `ofN m` (a
+  conversion of `m : UInt64`) and the table entry `pow e`;
+* `hslow`: otherwise `f m s e` unpacks like the model's `ofScientific`;
+* `hofN`: `ofN` is the model's exact conversion of a natural number;
+* `hpow`: the table entries `pow e`, `e ≤ E`, are exactly `10 ^ e`;
+* `P` is at most the number of mantissa bits (so `m` is exact) and at most `64`. -/
+theorem ofScientific_error_le_of_table {P E : ℕ} {f : ℕ → Bool → ℕ → F} {ofN : UInt64 → F}
+    {pow : ℕ → F} (hP : P ≤ (format F).mantissaBits) (hP64 : P ≤ 64)
+    (hofN : ∀ n : UInt64, unpack (ofN n) = UnpackedFloat.unpack (format F)
+      (UnpackedFloat.pack (format F) (UnpackedFloat.ofNat (format F) n.toNat)))
+    (hpow : ∀ e ≤ E, ROps.IsFinite (pow e) ∧ toReal (pow e) = 10 ^ e)
+    (hfast : ∀ (m : ℕ) (s : Bool) (e : ℕ), m < 2 ^ P → e ≤ E →
+      f m s e = if s then ofN m.toUInt64 / pow e else ofN m.toUInt64 * pow e)
+    (hslow : ∀ (m : ℕ) (s : Bool) (e : ℕ), ¬ (m < 2 ^ P ∧ e ≤ E) →
+      unpack (f m s e) = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F)
+        (UnpackedFloat.ofScientific (format F) m
+          (if s then Int.negOfNat e else Int.ofNat e))))
+    {m : ℕ} {s : Bool} {e : ℕ} (h : ROps.IsFinite (f m s e)) :
+    |toReal (f m s e) - scientificValue m s e| ≤
+      unitRoundoff F * |scientificValue m s e| + underflowBound F := by
+  by_cases hfa : m < 2 ^ P ∧ e ≤ E
+  · rw [hfast m s e hfa.1 hfa.2] at h ⊢
+    have hm64 : m < 2 ^ 64 := lt_of_lt_of_le hfa.1 (Nat.pow_le_pow_right (by norm_num) hP64)
+    have hn' : m.toUInt64.toNat = m := by
+      simp only [Nat.toUInt64]; exact Nat.mod_eq_of_lt hm64
+    have hu := hofN m.toUInt64
+    rw [hn'] at hu
+    have hx := toReal_of_unpack_eq_ofNat (x := ofN m.toUInt64) (n := m) hu
+      (lt_of_lt_of_le hfa.1 (Nat.pow_le_pow_right (by norm_num) hP))
+    obtain ⟨hyf, hyv⟩ := hpow e hfa.2
+    exact ofScientific_fast_error_le hx.1 hx.2 hyf hyv h
+  · exact ofScientific_slow_error_le (hslow m s e hfa) h
+
+/-- A value that unpacks to the positive finite `M * 2 ^ E` is within `b` of `r` if `M * 2 ^ E`
+is. For `π` and the other constants of a type, whose `unpack` equation is `rfl`. -/
+theorem abs_toReal_sub_le_of_unpack_eq {x : F} {M : ℕ} {E : ℤ} {hM : 0 < M} {r b : ℝ}
+    (hx : unpack x = .finite .positive M E hM) (h : |(M : ℝ) * 2 ^ E - r| ≤ b) :
+    |toReal x - r| ≤ b := by
+  rwa [(toReal_of_unpack_eq_finite hx).2]
 
 end IEEEBinary
 
