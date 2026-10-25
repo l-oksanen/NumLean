@@ -252,6 +252,19 @@ Workflow-step-build: changed
   It passed on the hand-written instances and still passes after the change, so rule 2 was not needed:
   `Axpy.ofSMulAdd` is not `@[inline]`. `Tests/Axpy.lean` has `rfl` checks that the six instances
   compute `a * x + y`, i.e. `•` at these types is `Mul.toSMul`.
+- I1/I7/I8 (normed group tier): deleted `LawfulNormedAddMonoidOps` (empty `extends`), the whole
+  multiplicative normed tier `NormedMonoidOps`, `LawfulNormedMonoidOps`, `NormedGroupOps`,
+  `LawfulNormedGroupOps` (no consumer; the `Prod` instances and `Tests/BridgeRoundTrip.lean` use are
+  ported in later steps) and their bridges `instLawfulNormedAddMonoidOpsOfNormedAddCommGroup`,
+  `instNormedMonoidOpsOfNormedCommGroup`, `instLawfulNormedMonoidOpsOfNormedCommGroup`,
+  `instNormedGroupOpsOfNormedCommGroup`, `instLawfulNormedGroupOpsOfNormedCommGroup`,
+  `Bridge.metricSpaceOfRNorm'`, `Bridge.rnorm_div_eq_rnorm_inv_mul`, `Bridge.instNormedCommGroupOfOps`.
+  The data bundles `NormedAddMonoidOps`/`NormedAddGroupOps` stay: they have Tensor, Prod and
+  Mathlib-bridge instances and serve as binder shorthands. `LawfulNormedAddGroupOps` is now stated on
+  the unbundled ops, `{R : outParam} (E) [RNorm E R] [AddGroupOps E] [ToReal R] : Prop extends
+  LawfulAddGroupOps E`, so the ring and field tiers over `[RNorm K R] [RingOps K]` can extend it;
+  `Bridge.metricSpaceOfRNorm` and `Bridge.rnorm_sub_eq_rnorm_neg_add` take the class instead of the four
+  norm laws, and `instLawfulNormedAddGroupOpsOfNormedAddCommGroup` proves only the four norm fields.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
