@@ -12,8 +12,10 @@ public import Mathlib.Analysis.Normed.Group.Constructions
 
 `rnorm` on `A × B` is the L2 combination `sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2)` of the component norms, for
 any real scalar `R` with `ROps R` (so `Float^[3] × Float^[2]` has a norm). `instRNormProd` is the
-single place that writes it. The `Normed*Ops R (A × B)` instances have no fields: their `RNorm`
-parent comes from `instRNormProd` and the algebra from the `Prod` instances of `Group.lean`.
+single place that writes it. The `NormedAddMonoidOps R (A × B)` and `NormedAddGroupOps R (A × B)`
+instances have no fields: their `RNorm` parent comes from `instRNormProd` and the algebra from the
+`Prod` instances of `Group.lean`. `LawfulNormedAddGroupOps (A × B)` holds the four norm laws once;
+the ring tier (`NormedRing.lean`) extends it and adds only `rnorm_mul_le`.
 
 Mathlib's `‖·‖` on `A × B` stays the max norm (design rule 5), so the two differ on products.
 The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` give a max-norm
@@ -40,12 +42,6 @@ instance instNormedAddMonoidOpsProd {R A B : Type _} [NormedAddMonoidOps R A]
 
 instance instNormedAddGroupOpsProd {R A B : Type _} [NormedAddGroupOps R A]
     [NormedAddGroupOps R B] [ROps R] : NormedAddGroupOps R (A × B) where
-
-instance instNormedMonoidOpsProd {R A B : Type _} [NormedMonoidOps R A] [NormedMonoidOps R B]
-    [ROps R] : NormedMonoidOps R (A × B) where
-
-instance instNormedGroupOpsProd {R A B : Type _} [NormedGroupOps R A] [NormedGroupOps R B]
-    [ROps R] : NormedGroupOps R (A × B) where
 
 /-! ## Laws
 
@@ -84,15 +80,11 @@ theorem sqrt_sq_add_sq_le {a b a₁ a₂ b₁ b₂ : ℝ} (ha : 0 ≤ a) (hb : 0
   rw [Real.sqrt_le_iff]
   exact ⟨add_nonneg hs₁ hs₂, by nlinarith⟩
 
-instance instLawfulNormedAddMonoidOpsProd {R A B : Type _} [NormedAddMonoidOps R A]
-    [LawfulNormedAddMonoidOps A] [NormedAddMonoidOps R B] [LawfulNormedAddMonoidOps B] [ROps R]
-    [ToReal R] [LawfulROps R] : LawfulNormedAddMonoidOps (A × B) where
-
 /- The component bounds come from the bridged normed groups, where `‖a‖ = toReal (rnorm a)` by
 `rfl`. -/
 open scoped Bridge in
-instance instLawfulNormedAddGroupOpsProd {R A B : Type _} [NormedAddGroupOps R A]
-    [NormedAddGroupOps R B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedAddGroupOps A]
+instance instLawfulNormedAddGroupOpsProd {R A B : Type _} [RNorm A R] [AddGroupOps A]
+    [RNorm B R] [AddGroupOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedAddGroupOps A]
     [LawfulNormedAddGroupOps B] :
     LawfulNormedAddGroupOps (A × B) where
   toLawfulAddGroupOps := inferInstance

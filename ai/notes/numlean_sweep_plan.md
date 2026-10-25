@@ -300,6 +300,19 @@ Workflow-step-build: changed
   `rfl`). `rclikeOfRCOps` takes `[LawfulAlgebraOps ℝ K]` and uses `AlgebraOps.algebraMap`. The two
   RCLike builders are merged in a later step. The `Interfaces/Algebra/README.md` mentions of
   `NormedFieldOps` and of `machinePrec` on `RCOps` were updated.
+- I5/I7/I8/V11/V12 (Prod normed instances): deleted `instNormedMonoidOpsProd`, `instNormedGroupOpsProd`,
+  `instLawfulNormedAddMonoidOpsProd`, `instNormedRingOpsProd` (the priority race it settled is gone with
+  `NormedRingOps`), and `Data/Prod/Algebra/NormedField.lean` with `instNormedFieldOpsProd` (its imports
+  in `Data/Prod.lean` and `NumLean.lean` too); the point that `LawfulNormedFieldOps` never holds on a
+  product is now in the `NormedRing.lean` docstring. `instNormedAddMonoidOpsProd` and
+  `instNormedAddGroupOpsProd` stay (data bundles). `instLawfulNormedAddGroupOpsProd` is stated over
+  `[RNorm A R] [AddGroupOps A] …` and holds the four norm-law proofs once;
+  `instLawfulNormedRingOpsProd` is stated over `[RNorm A R] [RingOps A] …` with
+  `toLawfulNormedAddGroupOps := inferInstance` and `__ := (inferInstance : LawfulRingOps (A × B))`
+  and proves only `rnorm_mul_le` (`toLawfulRingOps := inferInstance` does not work: `LawfulRingOps`
+  is not a subobject parent of `LawfulNormedRingOps`, it overlaps the group tier). The Prod
+  `LawfulRingOps` instance takes `toLawfulSemiringOps := inferInstance` and lists only the seven ring
+  fields (the five group ones through the `LawfulAddGroupOps (A × B)` projections).
 - S2: `machinePrec` is set only in the `ROps` instances (`Float`, `Float32`; `ℝ` gets `0` from
   `instROpsOfRCLikeReal`), no longer in any `RCOps` instance table.
 

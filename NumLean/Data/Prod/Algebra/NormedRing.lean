@@ -9,12 +9,14 @@ public import Mathlib.Analysis.Normed.Ring.Basic
 
 namespace NumLean
 
-/- An explicit default-priority instance: without it, `NormedRingOps ℝ (ℝ × ℝ)` would depend on
-the order of two priority-50 candidates, the generic L2 one and the max one from
-`instNormedRingOpsOfNormedCommRing`. The law `rnorm_mul_le` holds for the L2 norm:
-`|a₁b₁|² + |a₂b₂|² ≤ (|a₁|² + |a₂|²)(|b₁|² + |b₂|²)`. -/
-instance instNormedRingOpsProd {R A B : Type _} [NormedRingOps R A] [NormedRingOps R B]
-    [ROps R] : NormedRingOps R (A × B) where
+/-! # Normed rings on a product
+
+`LawfulNormedRingOps (A × B)` extends the group tier `instLawfulNormedAddGroupOpsProd` and the ring
+laws of `Ring.lean`, and proves only `rnorm_mul_le`, which holds for the L2 norm:
+`|a₁b₁|² + |a₂b₂|² ≤ (|a₁|² + |a₂|²)(|b₁|² + |b₂|²)`.
+
+There is no `LawfulNormedFieldOps` on a product: zero divisors break `LawfulFieldOps`, and
+`rnorm_mul` fails on `(1, 0) * (0, 1)` for both the max and the L2 norm. -/
 
 /-- Submultiplicativity of the L2 combination: for `0 ≤ uᵢ ≤ aᵢ bᵢ`,
 `√(u₁² + u₂²) ≤ √(a₁² + a₂²) √(b₁² + b₂²)`, since
@@ -32,31 +34,12 @@ theorem sqrt_sq_add_sq_le_mul {u₁ u₂ a₁ a₂ b₁ b₂ : ℝ} (hu₁ : 0 �
 /- The component bounds come from the bridged normed rings, where `‖a‖ = toReal (rnorm a)` by
 `rfl`. -/
 open scoped Bridge in
-instance instLawfulNormedRingOpsProd {R A B : Type _} [NormedRingOps R A]
-    [NormedRingOps R B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedRingOps A]
+instance instLawfulNormedRingOpsProd {R A B : Type _} [RNorm A R] [RingOps A] [RNorm B R]
+    [RingOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedRingOps A]
     [LawfulNormedRingOps B] :
     LawfulNormedRingOps (A × B) where
-  toLawfulRingOps := inferInstance
-  rnorm_zero := by
-    rw [toReal_rnorm_prod]
-    change Real.sqrt (‖(0 : A)‖ ^ 2 + ‖(0 : B)‖ ^ 2) = 0
-    simp
-  rnorm_neg x := by
-    rw [toReal_rnorm_prod, toReal_rnorm_prod]
-    change Real.sqrt (‖-x.1‖ ^ 2 + ‖-x.2‖ ^ 2) = Real.sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2)
-    rw [norm_neg, norm_neg]
-  rnorm_add_le x y := by
-    rw [toReal_rnorm_prod, toReal_rnorm_prod, toReal_rnorm_prod]
-    change Real.sqrt (‖x.1 + y.1‖ ^ 2 + ‖x.2 + y.2‖ ^ 2) ≤
-      Real.sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2) + Real.sqrt (‖y.1‖ ^ 2 + ‖y.2‖ ^ 2)
-    exact sqrt_sq_add_sq_le (norm_nonneg _) (norm_nonneg _) (norm_nonneg _) (norm_nonneg _)
-      (norm_nonneg _) (norm_nonneg _) (norm_add_le _ _) (norm_add_le _ _)
-  eq_zero_of_rnorm_eq_zero x h := by
-    rw [toReal_rnorm_prod] at h
-    change Real.sqrt (‖x.1‖ ^ 2 + ‖x.2‖ ^ 2) = 0 at h
-    rw [Real.sqrt_eq_zero (by positivity), add_eq_zero_iff_of_nonneg (by positivity)
-      (by positivity), sq_eq_zero_iff, sq_eq_zero_iff, norm_eq_zero, norm_eq_zero] at h
-    exact Prod.ext h.1 h.2
+  toLawfulNormedAddGroupOps := inferInstance
+  __ := (inferInstance : LawfulRingOps (A × B))
   rnorm_mul_le x y := by
     rw [toReal_rnorm_prod, toReal_rnorm_prod, toReal_rnorm_prod]
     change Real.sqrt (‖x.1 * y.1‖ ^ 2 + ‖x.2 * y.2‖ ^ 2) ≤

@@ -50,38 +50,12 @@ instance {A B : Type _} [RingOps A] [RingOps B] : RingOps (A × B) where
 
 instance {A B : Type _} [RingOps A] [LawfulRingOps A]
     [RingOps B] [LawfulRingOps B] : LawfulRingOps (A × B) where
-  add_assoc a b c := by ext <;> simp [LawfulAddMonoidOps.add_assoc]
-  zero_add a := by ext <;> simp [LawfulAddMonoidOps.zero_add]
-  add_zero a := by ext <;> simp [LawfulAddMonoidOps.add_zero]
-  nsmul_zero a := by ext <;> simp [LawfulAddMonoidOps.nsmul_zero]
-  nsmul_succ n a := by ext <;> simp [LawfulAddMonoidOps.nsmul_succ]
-  add_comm a b := by ext <;> simp [LawfulAddMonoidOps.add_comm]
-  mul_assoc a b c := by ext <;> simp [LawfulMonoidOps.mul_assoc]
-  one_mul a := by ext <;> simp [LawfulMonoidOps.one_mul]
-  mul_one a := by ext <;> simp [LawfulMonoidOps.mul_one]
-  npow_zero a := by ext <;> simp [LawfulMonoidOps.npow_zero]
-  npow_succ n a := by ext <;> simp [LawfulMonoidOps.npow_succ]
-  mul_comm a b := by ext <;> simp [LawfulMonoidOps.mul_comm]
-  zero_mul a := by ext <;> simp [LawfulSemiringOps.zero_mul]
-  mul_zero a := by ext <;> simp [LawfulSemiringOps.mul_zero]
-  left_distrib a b c := by ext <;> simp [LawfulSemiringOps.left_distrib]
-  right_distrib a b c := by ext <;> simp [LawfulSemiringOps.right_distrib]
-  natCast_zero := by
-    ext
-    · exact (LawfulSemiringOps.natCast_zero (K := A))
-    · exact (LawfulSemiringOps.natCast_zero (K := B))
-  natCast_succ n := by
-    ext
-    · exact (LawfulSemiringOps.natCast_succ (K := A) n)
-    · exact (LawfulSemiringOps.natCast_succ (K := B) n)
-  sub_eq_add_neg a b := by ext <;> simp [LawfulAddGroupOps.sub_eq_add_neg]
-  zsmul_zero a := by ext <;> simp [LawfulAddGroupOps.zsmul_zero]
-  zsmul_succ n a := by
-    ext
-    · exact (LawfulAddGroupOps.zsmul_succ (K := A) n a.1)
-    · exact (LawfulAddGroupOps.zsmul_succ (K := B) n a.2)
-  zsmul_neg n a := by ext <;> simp [LawfulAddGroupOps.zsmul_neg]
-  neg_add_cancel a := by ext <;> simp [LawfulAddGroupOps.neg_add_cancel]
+  toLawfulSemiringOps := inferInstance
+  sub_eq_add_neg := LawfulAddGroupOps.sub_eq_add_neg (K := A × B)
+  zsmul_zero := LawfulAddGroupOps.zsmul_zero (K := A × B)
+  zsmul_succ := LawfulAddGroupOps.zsmul_succ (K := A × B)
+  zsmul_neg := LawfulAddGroupOps.zsmul_neg (K := A × B)
+  neg_add_cancel := LawfulAddGroupOps.neg_add_cancel (K := A × B)
   intCast_ofNat n := by
     ext
     · exact (LawfulRingOps.intCast_ofNat (K := A) n)
