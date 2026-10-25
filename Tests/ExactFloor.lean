@@ -1,6 +1,8 @@
 module
 
+public import NumLean.Data.Scalars.Float64.Algebra
 public import NumLean.Data.Scalars.Float64.Floor
+public import NumLean.Data.Scalars.Float32.Algebra
 public import NumLean.Data.Scalars.Float32.Floor
 public meta import NumLean.Data.Scalars.Float64.Floor
 public meta import NumLean.Data.Scalars.Float32.Floor
@@ -264,12 +266,12 @@ def inf32 : Float32 := Float32.ofBits 0x7F800000
 
 /-! ### `cellIndex` -/
 
-/-- `Float64.cellIndex x n` for several `n`, as values. -/
-def cells64 (x : Float) : List Nat :=
-  [0, 1, 3, 10, 1000000, 2 ^ 70].map fun n => (Float64.cellIndex x n).val
+/-- `ROps.cellIndex x n` at `Float64` for several `n`, as values. -/
+def cells64 (x : Float64) : List Nat :=
+  [0, 1, 3, 10, 1000000, 2 ^ 70].map fun n => (ROps.cellIndex x n).val
 
 def cells32 (x : Float32) : List Nat :=
-  [0, 1, 3, 10, 1000000, 2 ^ 70].map fun n => (Float32.cellIndex x n).val
+  [0, 1, 3, 10, 1000000, 2 ^ 70].map fun n => (ROps.cellIndex x n).val
 
 #guard cells64 nan64 == [0, 0, 0, 0, 0, 0]
 #guard cells64 (-inf64) == [0, 0, 0, 0, 0, 0]

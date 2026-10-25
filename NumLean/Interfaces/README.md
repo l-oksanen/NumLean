@@ -479,7 +479,9 @@ others through the named constants: `Tests/Rounding.lean`,
   - Compensated (Kahan) summation.
   - libm accuracy: tier 3 is assumed, not proved.
   - `ROps.floorInt` is model code, about 2 µs per element, so it stays off hot paths;
-    `ROps.cellIndex` is the fast clamped index.
+    `ROps.cellIndex` is the fast clamped index; its body is written once, as
+    `IEEEBinary.cellIndex` (`IEEE/Floor.lean`), and `LawfulRoundingROps.cellIndex_eq_clamp_floor`
+    (`Interfaces/Rounding/ROps.lean`) says it is `Fin.clamp ⌊toReal x⌋₊ n` on finite `x`.
 
 ### Trust
 

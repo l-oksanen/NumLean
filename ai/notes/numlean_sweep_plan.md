@@ -1382,6 +1382,41 @@ y1030 = y1041`, so the same operands in the same order), and a temporary is renu
 passes (`FmaBenchmark`: every loop with `fma(` has a `vfmadd`, no call to libm `fma`, no unwanted
 fusion). `lake build NumLeanAll Tests` and `lake exe tests` pass.
 
+### s6: one generic `cellIndex` body; `cellIndex_eq_clamp_floor` moved (S1 + M7)
+
+`IEEEBinary.cellIndex` (end of `IEEE/Floor.lean`, `@[inline]`) is the only cell-index body:
+`cellIndex [LE F] [LT F] [OfNat F 1] [DecidableLE F] [DecidableLT F] (toUInt64 : F → UInt64)
+(isFinite : F → Bool) (floorInt : F → Int) (two63 : F) (x : F) (n : Nat) : Fin (n + 1)`. It takes
+the format primitives as explicit arguments, and not `[ROps F]`/`[IEEEBinary F]`, because the
+`ROps Float64`/`ROps Float32` instances set their field `cellIndex` from it (`Float64/Algebra.lean`:
+`cellIndex := IEEEBinary.cellIndex Float.toUInt64 Float.isFinite NumLean.Float64.floorInt
+NumLean.Float64.two63`, likewise `Float32`) and `IEEEBinary F` requires `ROps F`. The comparisons
+are core's order instances on the float types. The field `IEEEBinary.cellIndex_def` is now
+`ROps.cellIndex x n = IEEEBinary.cellIndex (fun x => (unpack x).toUInt64) ROps.isFinite
+ROps.floorInt two63 x n`; it is `rfl` at both types (`cellIndex_eq` and `cellIndex_of_isNaN` only
+add `unfold IEEEBinary.cellIndex`).
+
+Deleted: `NumLean.Float64.cellIndex`, `NumLean.Float32.cellIndex` (users go through `ROps.cellIndex`;
+`Tests/ExactFloor.lean` now imports the two `Algebra` files for the instances). Kept:
+`NumLean.Float64.two63`, `NumLean.Float32.two63`: the `ROps` instance and the `IEEEBinary` instance
+(`two63 := …`) both need the constant, and it is a bit pattern (no software literal at run time),
+not a name for a literal.
+
+Moved: `cellIndex_eq_clamp_floor` (`NumLean/Rounding/LinearInterp.lean`) →
+`LawfulRoundingROps.cellIndex_eq_clamp_floor` (`Interfaces/Rounding/ROps.lean`), statement unchanged
+(`ROps.IsFinite x → ROps.cellIndex x n = Fin.clamp ⌊toReal x⌋₊ n`); `LinearInterp.lean` and the
+docstring of `Mathlib/Analysis/LinearInterp.lean` use the new name. No new import was needed.
+
+**Codegen** (`FloorBenchmark.c` before/after, scratch copies): the `sumCellIndexG` loop, which called
+the library function `Float64.cellIndex` (returning a boxed `Nat`), now has the body inlined:
+`lean_float_decLe`/`decLt`, the `two63` global, `lean_float_isfinite`, `lean_float_to_uint64`
+(`lean_uint64_to_nat`), `lean_nat_dec_le` against the scalar `n`, and for `x ≥ 2⁶³` the call to
+`Float64.floorInt`; no allocation or boxing in the loop (the `1.0` is a `lean_float_once` constant).
+The other diff lines are renumbered temporaries. Timing, `info cellIndex (vs old floor)` row,
+`taskset -c 11`, `n = 4000000`, 12 runs, old and new binaries alternating three times (load average
+about 6.5, so noisy): random signs, new/base median old build 1.79, 1.90, 2.02, new build 1.81, 1.73,
+1.90; positive, old build 1.10, 1.04, 1.08, new build 0.99, 1.00, 1.00. Within noise.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

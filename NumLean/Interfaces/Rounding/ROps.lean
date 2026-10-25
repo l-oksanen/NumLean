@@ -191,6 +191,14 @@ theorem toReal_sub_floor_lt_one {x : R} (hx : ROps.IsFinite x) (h0 : 0 ≤ toRea
   rw [toReal_sub_floor hx h0]
   linarith [Int.lt_floor_add_one (toReal x)]
 
+/-- For finite `x` the computed cell index is the real one: the clamped `⌊toReal x⌋₊`. -/
+theorem cellIndex_eq_clamp_floor {x : R} {n : ℕ} (hx : ROps.IsFinite x) :
+    ROps.cellIndex x n = Fin.clamp ⌊toReal x⌋₊ n := by
+  apply Fin.ext
+  have h := cellIndex_eq (n := n) hx
+  rw [Fin.coe_clamp, ← Int.floor_toNat]
+  omega
+
 /-- **Square root of a perturbed sum.** If the correctly rounded `√s` is finite and
 `|s̃ - s₀| ≤ γ s₀ + D` (`s̃ = toReal s`), then
 `|√̃s - √s₀| ≤ ((1 + u)(1 + 2 γ) - 1) √s₀ + (1 + u) √(2 D) + η`. It is the shared tail of the

@@ -104,7 +104,7 @@ instance : ROps Float64 where
   ceil := NumLean.Float64.exactCeil
   round := NumLean.Float64.exactRound
   floorInt := NumLean.Float64.floorInt
-  cellIndex := NumLean.Float64.cellIndex
+  cellIndex := IEEEBinary.cellIndex Float.toUInt64 Float.isFinite NumLean.Float64.floorInt NumLean.Float64.two63
   -- `2⁻¹⁰⁷⁴`
   minSubnormal := Float.ofBits 1
   acos := Float.acos

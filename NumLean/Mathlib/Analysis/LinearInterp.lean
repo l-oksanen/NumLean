@@ -11,8 +11,8 @@ Pure-`ℝ` toolkit for the 1-D linear interpolation algorithm: nodes `f : Fin (n
 unit spacing and a coordinate `s ∈ [0, n]`.
 
 * The cell of `s` is `Fin.clamp ⌊s⌋₊ n`, the real image of the cell index law
-  `ROps.cellIndex_eq`; the next node of `k` is `Fin.clamp (k + 1) n`. On `[0, n]` the cell index is
-  `⌊s⌋₊` (`Real.val_clamp_floor`).
+  `LawfulRoundingROps.cellIndex_eq_clamp_floor`; the next node of `k` is `Fin.clamp (k + 1) n`. On
+  `[0, n]` the cell index is `⌊s⌋₊` (`Real.val_clamp_floor`).
 * `Real.linearInterp f s = f k + (s - k) (f (k + 1) - f k)` with `k = Fin.clamp ⌊s⌋₊ n` (and the
   last node its own successor) is the continuous piecewise-linear interpolant
   (`Real.linearInterp_natCast`, and `Real.linearInterp_eq_of_mem_cell` on each closed cell).

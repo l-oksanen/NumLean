@@ -15,9 +15,9 @@ indexes safely) and the fractional part `t = s - floor s`, it returns `f[k] + t 
 with `k'` the next node. The real counterpart and its Lipschitz bound are the toolkit of
 `NumLean/Mathlib/Analysis/LinearInterp.lean`.
 
-For `s ∈ [0, n]` the cell index is `⌊s⌋` (`cellIndex_eq_clamp_floor`) and the fractional part is
-exact (`toReal_sub_floor`), so only the three arithmetic operations round. With `|f j| ≤ M` and
-consecutive differences at most `L` (`0 ≤ L`):
+For `s ∈ [0, n]` the cell index is `⌊s⌋` (`LawfulRoundingROps.cellIndex_eq_clamp_floor`) and the
+fractional part is exact (`toReal_sub_floor`), so only the three arithmetic operations round. With
+`|f j| ≤ M` and consecutive differences at most `L` (`0 ≤ L`):
 
 * `linearInterp_error_le`: `|fl(interp) - interp(s)| ≤ γ₃ (M + L) + (1 + u) η`;
 * `linearInterp_error_le_of_perturb`: the same against the interpolant at any real `σ ∈ [0, n]`
@@ -49,14 +49,6 @@ section Bounds
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
   [LawfulRoundingROps R]
 
-/-- For finite `s` the computed cell index is the real one. -/
-theorem cellIndex_eq_clamp_floor {s : R} {n : ℕ} (hs : ROps.IsFinite s) :
-    ROps.cellIndex s n = Fin.clamp ⌊toReal s⌋₊ n := by
-  apply Fin.ext
-  have h := LawfulRoundingROps.cellIndex_eq (n := n) hs
-  rw [Fin.coe_clamp, ← Int.floor_toNat]
-  omega
-
 variable {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R)
 
 /-- **Interpolation error** (the three roundings `b - a`, `t * d`, `a + p`): for `s ∈ [0, n]`,
@@ -73,7 +65,7 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hγ3 := Rounding.one_add_pow_sub_one_le_gamma hu0 hu
   set k := ROps.cellIndex s n with hk
-  have hkr : k = Fin.clamp ⌊toReal s⌋₊ n := cellIndex_eq_clamp_floor hs
+  have hkr : k = Fin.clamp ⌊toReal s⌋₊ n := LawfulRoundingROps.cellIndex_eq_clamp_floor hs
   set a := f[k] with ha
   set b := f[Fin.clamp (k + 1) n] with hb
   set t := s - ROps.floor s with ht

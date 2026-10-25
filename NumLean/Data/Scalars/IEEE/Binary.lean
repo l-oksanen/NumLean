@@ -158,13 +158,7 @@ class IEEEBinary (F : Type) [ROps F] where
   /-- `ROps.cellIndex x n` is `0` below `1` (and for NaN), the truncation to `UInt64` on
   `[1, 2 ^ 63)`, the exact floor above, and `n` at `+∞`, clamped to `n`. -/
   cellIndex_def (x : F) (n : ℕ) : ROps.cellIndex x n =
-    if 1 ≤ x then
-      if x < two63 then
-        ⟨min (unpack x).toUInt64.toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-      else if ROps.isFinite x then
-        ⟨min (ROps.floorInt x).toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-      else ⟨n, Nat.lt_succ_self n⟩
-    else ⟨0, Nat.succ_pos n⟩
+    IEEEBinary.cellIndex (fun x => (unpack x).toUInt64) ROps.isFinite ROps.floorInt two63 x n
 
 /-- The exact real value of an IEEE binary float: the value of its unpacked float, `0` for NaN and
 `±∞`.
@@ -815,6 +809,7 @@ theorem cellIndex_eq {x : F} {n : ℕ} (hx : ROps.IsFinite x) :
     (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ)) := by
   have hfl : ROps.floorInt x = ⌊toReal x⌋ := floorInt_eq_floor_toReal hx
   rw [cellIndex_def]
+  unfold IEEEBinary.cellIndex
   by_cases h1 : 1 ≤ x
   · have h1' : 1 ≤ toReal x := by
       have := (le_iff_toReal_le isFinite_one hx).mp h1
@@ -851,6 +846,7 @@ theorem cellIndex_of_isNaN {x : F} {n : ℕ} (h : ROps.isNaN x = true) :
     rw [le_iff, hu, unpack_one] at h1
     simp [UnpackedFloat.le, UnpackedFloat.compare] at h1
   rw [cellIndex_def]
+  unfold IEEEBinary.cellIndex
   simp only [h1, ↓reduceIte]
 
 /-! ## Decimal literals

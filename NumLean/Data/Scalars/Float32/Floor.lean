@@ -47,22 +47,11 @@ def exactRound (x : _root_.Float32) : _root_.Float32 :=
   IEEEBinary.ofUnpacked₁ unpack pack (Float.Model.UnpackedFloat.roundToIntegral .binary32) x
 
 /-- The exact integer `⌊x⌋`, with no saturation; `0` for `NaN` and `±∞`. Model code, off the hot
-path (see `cellIndex` for the fast clamped version). -/
+path (see `ROps.cellIndex` for the fast clamped version). -/
 def floorInt (x : _root_.Float32) : Int :=
   IEEEBinary.ofUnpacked₁ unpack id Float.Model.UnpackedFloat.floorInt x
 
 /-- `2⁶³` as a bit pattern, so that no software literal conversion runs at run time. -/
 def two63 : _root_.Float32 := _root_.Float32.ofBits 0x5F000000
-
-/-- The cell index `⌊x⌋` clamped to `[0, n]`: `NaN` and `-∞` give `0`, `+∞` gives `n`.
-
-Fast path without `Int` or the model: `NaN` or `x < 1` gives `0`; for `1 ≤ x < 2⁶³` truncation to
-`UInt64` is the floor; beyond that `floorInt` is exact (and `+∞` gives `n`). -/
-def cellIndex (x : _root_.Float32) (n : Nat) : Fin (n + 1) :=
-  if 1 ≤ x then
-    if x < two63 then ⟨min x.toUInt64.toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-    else if x.isFinite then ⟨min (floorInt x).toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-    else ⟨n, Nat.lt_succ_self n⟩
-  else ⟨0, Nat.succ_pos n⟩
 
 end NumLean.Float32

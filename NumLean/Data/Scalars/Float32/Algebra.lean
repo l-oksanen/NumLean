@@ -105,7 +105,7 @@ instance : ROps Float32 where
   ceil := NumLean.Float32.exactCeil
   round := NumLean.Float32.exactRound
   floorInt := NumLean.Float32.floorInt
-  cellIndex := NumLean.Float32.cellIndex
+  cellIndex := IEEEBinary.cellIndex _root_.Float32.toUInt64 _root_.Float32.isFinite NumLean.Float32.floorInt NumLean.Float32.two63
   -- `2⁻¹⁴⁹`
   minSubnormal := Float32.ofBits 1
   acos := Float32.acos

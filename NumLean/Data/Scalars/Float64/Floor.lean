@@ -23,7 +23,8 @@ imports. Each definition here is a one-line use of `IEEEBinary.ofUnpacked₁`
   to the body, is slower (`Benchmarks/FloorBenchmark.lean`, rule 7 of the rounding plan).
 * `NumLean.Float64.floorInt`: the exact `⌊x⌋ : Int` without saturation; `0` for NaN and `±∞`. Model
   code, off the hot path.
-* `NumLean.Float64.cellIndex`: `⌊x⌋` clamped to `[0, n]`, with a fast path without `Int`.
+* `NumLean.Float64.two63`: `2⁶³`, the bound of the fast path of `ROps.cellIndex` (the generic body
+  is `IEEEBinary.cellIndex`, `IEEE/Floor.lean`, which `Float64/Algebra.lean` instantiates).
 -/
 
 @[expose] public section
@@ -63,23 +64,12 @@ def exactRound (x : Float64) : Float64 :=
   IEEEBinary.ofUnpacked₁ unpack pack (Float.Model.UnpackedFloat.roundToIntegral .binary64) x
 
 /-- The exact integer `⌊x⌋`, with no saturation; `0` for `NaN` and `±∞`. Model code, off the hot
-path (see `cellIndex` for the fast clamped version). -/
+path (see `ROps.cellIndex` for the fast clamped version). -/
 def floorInt (x : Float64) : Int :=
   IEEEBinary.ofUnpacked₁ unpack id Float.Model.UnpackedFloat.floorInt x
 
 /-- `2⁶³` as a bit pattern: a decimal literal `≥ 2⁵³` goes through the slow software path at run
 time. -/
 def two63 : Float64 := Float.ofBits 0x43E0000000000000
-
-/-- The cell index `⌊x⌋` clamped to `[0, n]`: `NaN` and `-∞` give `0`, `+∞` gives `n`.
-
-Fast path without `Int` or the model: `NaN` or `x < 1` gives `0`; for `1 ≤ x < 2⁶³` truncation to
-`UInt64` is the floor; beyond that `floorInt` is exact (and `+∞` gives `n`). -/
-def cellIndex (x : Float64) (n : Nat) : Fin (n + 1) :=
-  if 1 ≤ x then
-    if x < two63 then ⟨min x.toUInt64.toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-    else if x.isFinite then ⟨min (floorInt x).toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-    else ⟨n, Nat.lt_succ_self n⟩
-  else ⟨0, Nat.succ_pos n⟩
 
 end NumLean.Float64
