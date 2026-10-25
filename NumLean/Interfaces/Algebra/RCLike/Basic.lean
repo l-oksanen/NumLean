@@ -309,6 +309,34 @@ theorem mul_im (z w : K) : toReal (RCOps.im (z * w)) =
     toReal (RCOps.re z) * toReal (RCOps.im w) + toReal (RCOps.im z) * toReal (RCOps.re w) :=
   by simpa [RCOps.toComplex] using congrArg Complex.im (toComplex_mul z w)
 
+open scoped Bridge in
+/-- Not an `RCOps` field: complex floats break it (`star 0 = make 0 (-0)`). -/
+theorem star_zero : star (0 : K) = 0 := by
+  have h := star_add (0 : K) 0
+  rw [add_zero] at h
+  exact left_eq_add.mp h
+
+open scoped Bridge in
+/-- `star` as an additive homomorphism, so `star` of a `Finset` sum is `map_sum`. -/
+def starAddMonoidHom : K →+ K where
+  toFun := star
+  map_zero' := star_zero
+  map_add' := star_add
+
+open scoped Bridge in
+@[simp] theorem starAddMonoidHom_apply (z : K) : starAddMonoidHom z = star z := rfl
+
+open scoped Bridge in
+/-- `z ↦ toReal (re z)` as an additive homomorphism, so it commutes with `Finset` sums by
+`map_sum`. -/
+def reAddMonoidHom : K →+ ℝ where
+  toFun z := toReal (RCOps.re z)
+  map_zero' := re_zero
+  map_add' := re_add
+
+open scoped Bridge in
+@[simp] theorem reAddMonoidHom_apply (z : K) : reAddMonoidHom z = toReal (RCOps.re z) := rfl
+
 end LawfulRCOps
 
 @[hierarchy_graph algebra_ops]

@@ -313,6 +313,14 @@ Workflow-step-build: changed
   is not a subobject parent of `LawfulNormedRingOps`, it overlaps the group tier). The Prod
   `LawfulRingOps` instance takes `toLawfulSemiringOps := inferInstance` and lists only the seven ring
   fields (the five group ones through the `LawfulAddGroupOps (A × B)` projections).
+- T2 (`star_zero`, additive homs): `LawfulRCOps.star_zero` (a theorem from `star_add`, not an `RCOps`
+  field: complex floats break it, `star 0 = make 0 (-0)`), `LawfulRCOps.starAddMonoidHom : K →+ K` and
+  `LawfulRCOps.reAddMonoidHom : K →+ ℝ` (`z ↦ toReal (re z)`), each with an `@[simp]` apply lemma, over
+  the bridged additive structure of `K`. `Data/Tensor/Algebra/Lawful.lean` lost the private
+  `star_zero'`, `star_sum'`, `reK_sum` and the inline `hmap` of `toReal_inner`: `star_inner` and
+  `toReal_re_inner_self` use `map_sum` with the two new homs, `toReal_inner` uses
+  `map_sum LawfulROps.toRealHom` (no new hom there). Nothing else in `Data/Tensor` needed a change:
+  `Data.Tensor` builds.
 - S2: `machinePrec` is set only in the `ROps` instances (`Float`, `Float32`; `ℝ` gets `0` from
   `instROpsOfRCLikeReal`), no longer in any `RCOps` instance table.
 - V1, M17: resolved by deletion, not restating: `toReal_rnorm_prod_sq` and `toReal_rnorm_prod_eq_norm₂`

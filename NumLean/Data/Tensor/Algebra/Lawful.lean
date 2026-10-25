@@ -312,33 +312,6 @@ private theorem reK_star_mul_self (a : K) :
   rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im, LawfulRCOps.rnorm_sq_eq_def]
   ring
 
-omit [LawfulROps R] in
-private theorem star_zero' : star (0 : K) = 0 := by
-  open scoped Bridge in
-  have h := LawfulRCOps.star_add (R := R) (0 : K) 0
-  rw [add_zero] at h
-  exact left_eq_add.mp h
-
-omit [LawfulROps R] in
-open scoped Bridge in
-private theorem star_sum' {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
-    star (∑ k ∈ s, f k) = ∑ k ∈ s, star (f k) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [star_zero']
-  | insert a s ha ih =>
-    rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.star_add, ih]
-
-omit [LawfulROps R] in
-open scoped Bridge in
-private theorem reK_sum {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
-    toReal (RCOps.re (R := R) (∑ k ∈ s, f k)) = ∑ k ∈ s, toReal (RCOps.re (R := R) (f k)) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [LawfulRCOps.re_zero]
-  | insert a s ha ih =>
-    rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.re_add, ih]
-
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 omit [LawfulROps R] in
@@ -346,10 +319,10 @@ open scoped Bridge in
 /-- Conjugate symmetry of the sesquilinear `dot`: `star ⟪y, x⟫ = ⟪x, y⟫`. -/
 theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
   change star (y.dot x) = x.dot y
-  rw [dot_eq_sum_data, dot_eq_sum_data, star_sum']
-  apply Finset.sum_congr rfl
-  intro k _
-  rw [LawfulRCOps.star_mul, LawfulRCOps.star_star, mul_comm]
+  rw [dot_eq_sum_data, dot_eq_sum_data]
+  refine (map_sum (LawfulRCOps.starAddMonoidHom (R := R) (K := K)) _ _).trans
+    (Finset.sum_congr rfl fun k _ => ?_)
+  rw [LawfulRCOps.starAddMonoidHom_apply, LawfulRCOps.star_mul, LawfulRCOps.star_star, mul_comm]
 
 omit [LawfulROps R] in
 open scoped Bridge in
@@ -372,14 +345,16 @@ theorem inner_smul_left' (a : K) (x y : Tensor X I) :
   rw [get_data_smul, LawfulRCOps.star_mul, mul_comm (star _) (star a), mul_assoc]
 
 omit [LawfulROps R] in
+open scoped Bridge in
 /-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat data. -/
 theorem toReal_re_inner_self (x : Tensor X I) :
     toReal (RCOps.re (R := R) (inner K x x)) =
       ∑ k : Fin (nI * nX),
         toReal (RNorm.rnorm (R := R) (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2 := by
   change toReal (RCOps.re (R := R) (x.dot x)) = _
-  rw [dot_eq_sum_data, reK_sum]
-  simp only [reK_star_mul_self]
+  rw [dot_eq_sum_data]
+  exact (map_sum (LawfulRCOps.reAddMonoidHom (R := R) (K := K)) _ _).trans
+    (Finset.sum_congr rfl fun k _ => reK_star_mul_self _)
 
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
 theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
@@ -500,14 +475,8 @@ theorem toReal_inner (x y : Tensor X I) :
     toReal (inner K x y) = inner ℝ (toRn x) (toRn y) := by
   change toReal (x.dot y) = _
   rw [dot_eq_sum_data]
-  have hmap : ∀ {n : Nat} (s : Finset (Fin n)) (f : Fin n → K),
-      toReal (∑ i ∈ s, f i) = ∑ i ∈ s, toReal (f i) := by
-    intro n s f
-    classical
-    induction s using Finset.induction_on with
-    | empty => simp [LawfulRCOps.toReal_zero (K := K)]
-    | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.toReal_add (K := K), ih]
-  rw [hmap]
+  refine (map_sum (LawfulROps.toRealHom (R := K)) _ _).trans ?_
+  simp only [LawfulROps.toRealHom_apply]
   simp only [PiLp.inner_apply, toRn_apply, LawfulROps.toReal_mul, toReal_star']
   apply Finset.sum_congr rfl
   intro k _
