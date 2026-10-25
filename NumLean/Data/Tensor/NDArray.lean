@@ -123,18 +123,15 @@ end NDArray
 variable {X : Type u} {I : Type v} {Ks : Type w} {K : Type z} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
-theorem tensorShapeSize {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape] :
-    nI = shape.numel :=
-  let inst : TensorIndexTypeOfRank I nI r shape := inferInstance
-  inst.size_eq_shape_size
-
 /-- Forget a statically known tensor index while retaining its packed storage unchanged. -/
 def toNDArray {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape]
     (xs : Tensor X I) : NDArray X :=
   { rank := r
     shape := shape
     data := xs.data
-    size_data := by rw [xs.size_data, tensorShapeSize (I := I) (shape := shape)] }
+    size_data := by
+      rw [xs.size_data,
+        TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank := r) (shape := shape)] }
 
 /-- Check whether runtime tensor metadata matches a requested statically indexed tensor. -/
 def NDArray.toTensor? {r : Rank} {targetShape : Shape r} [TensorIndexType I nI r targetShape]
@@ -146,7 +143,7 @@ def NDArray.toTensor? {r : Rank} {targetShape : Shape r} [TensorIndexType I nI r
       have hsize : ArrayType.size data = nI * nX := by
         subst hr
         subst hs
-        rw [hdata, tensorShapeSize (I := I) (shape := runtimeShape)]
+        rw [hdata, TensorIndexTypeOfRank.size_eq_shape_size (I := I) (shape := runtimeShape)]
       some { data, size_data := hsize }
     else none
   else none
@@ -180,7 +177,10 @@ the packed payload. -/
 theorem NDArray.toTensor?_mk_self {r : Rank} {shape : Shape r}
     [TensorIndexType I nI r shape] (data : Ks) (hdata : ArrayType.size data = shape.numel * nX) :
     ({ rank := r, shape, data, size_data := hdata } : NDArray X).toTensor? (I := I) =
-      some { data, size_data := by rw [hdata, tensorShapeSize (I := I) (shape := shape)] } := by
+      some { data
+             size_data := by
+               rw [hdata, TensorIndexTypeOfRank.size_eq_shape_size
+                 (I := I) (rank := r) (shape := shape)] } := by
   unfold NDArray.toTensor?
   simp only [↓reduceDIte]
 

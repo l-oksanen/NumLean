@@ -2781,6 +2781,16 @@ C check (previous step's build against this one, variable names normalised): `Te
 - `elabTensorOfFnNotation` builds the `Tensor.ofFn` syntax in one place: `uncurryIfNeeded` (the arity test) and `mkTensorOfFnStxOf X I fn` are used once per case, and `elabTermEnsuringType outStx expectedType?` ends it. The curried/direct elaboration against an expected tensor type is unchanged.
 - `lake build NumLeanAll Tests` succeeds with no warnings, so the notation, nested elaboration, slice and `⊞` tests build unchanged.
 
+### s23: `View.flatLayout` replaces the repeated linearised-layout casts; `tensorShapeSize` removed (T11)
+
+- `View.extractMap` is renamed `View.flatLayout` (`@[inline]`, moved above `variable [TensorType Rs]` because the operators do not have that instance). It is the only place in `View.lean` with `(x.layout.pair (.id h(nX))).linearize` and the `size_eq_shape_size` cast. Users: `extract`, `extractImpl`, `InjectiveView.set` (source and destination), the destination of `InjectiveView.fill`, `HAdd`, `HSub`, `Neg`, `SMul` and `View.dot` (both operands). Injective views reach it as `dst.toView.flatLayout`.
+- The kernels' disjointness side conditions (`by grind`) saw the cast `linearize` before and cannot see through `flatLayout`, so there is a new `@[grind ←] InjectiveView.injective_flatLayout (x : InjectiveView X J I) : x.toView.flatLayout.Injective` (proof: unfold, `grind`).
+- Not changed: `fill`'s source (`(Layout.id (jshape.prod h(nX))).linearize`, no view) and `sum` (`x.layout.prod cmap`, a different map) do not fit `flatLayout`; `matVecMul` and the matrix operations use `x.layout.linearize`, which is another pattern.
+- `NDArray.tensorShapeSize` is deleted; its three users in `NDArray.lean` use `TensorIndexTypeOfRank.size_eq_shape_size`.
+- Open for Phase 6 (Interfaces naming pass): rename the field `TensorIndexTypeOfRank.size_eq_shape_size` (the finding's `card_eq_numel`).
+
+C check: I compiled the HEAD `View.lean` and the new one with the same `lean` and `LEAN_PATH` and compared the generated C. The set of functions is the same (apart from the rename). Per function, the calls of `HTupleMap.rowMajorMap` (one per layout built) are equal in `set`, `fill`, `dot`, `HAdd`, `HSub`, `Neg`, `SMul`, `sum` and the matrix operations, so those still inline the layout as before. The only differences are three extra layout builds: `extractImpl` and `extractImpl___redArg` (they called the non-inline `extractMap`, and now have the layout inlined; one layout build per `extract`, no per-element work) and the `flatLayout` wrapper (a copy of the `___redArg` body instead of a call to it). The order of the independent allocations inside the bodies changed, so I did not compare them line by line. I did not run the View rows of `tensorOpsBenchmark`, only built it.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
