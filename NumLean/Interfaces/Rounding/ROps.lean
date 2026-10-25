@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
+public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Data.Real.Scientific
 
@@ -119,6 +120,19 @@ variable {R : Type u} [ROps R] [ToReal R] [LawfulRoundingROps R]
 theorem unitRoundoff_nonneg : 0 ≤ unitRoundoff R := isRoundingModel.u_nonneg
 
 theorem underflowBound_nonneg : 0 ≤ underflowBound R := isRoundingModel.η_nonneg
+
+/-- `γ_n` is nonnegative once `n u < 1`. -/
+theorem gamma_nonneg {n : ℕ} (hn : Rounding.GammaValid (unitRoundoff R) n) :
+    0 ≤ Rounding.gamma (unitRoundoff R) n :=
+  Rounding.gamma_nonneg unitRoundoff_nonneg hn
+
+/-- The underflow term of one `gemv`/`gemm` entry at `α = 1` over `N` terms is nonnegative once
+`n u < 1` for an `n` with `N ≤ n + 1`. -/
+theorem gemvUnderflow_nonneg {N n : ℕ} (hn : Rounding.GammaValid (unitRoundoff R) n)
+    (hNn : N - 1 ≤ n) :
+    0 ≤ Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) N 1 :=
+  Rounding.gemvUnderflow_nonneg unitRoundoff_nonneg underflowBound_nonneg zero_le_one
+    (Rounding.GammaValid.mono unitRoundoff_nonneg hNn hn)
 
 omit [LawfulRoundingROps R] in
 theorem toReal_machinePrec :

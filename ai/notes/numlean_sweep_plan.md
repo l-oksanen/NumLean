@@ -2722,6 +2722,27 @@ is unchanged; I did not diff it separately.
 `lake build NumLean Tests` and the five benchmarks succeed with no new warnings; the `tests`
 executable passes.
 
+### s18: rounding nonnegativity helpers; named complex axpy/ger error lemmas (T28, T29)
+
+- T28, `Interfaces/Rounding/ROps.lean` (now also importing `Mathlib/Rounding/Kernels`, for
+  `gemvUnderflow`): `LawfulRoundingROps.gamma_nonneg (hn : GammaValid (unitRoundoff R) n) :
+  0 ≤ gamma (unitRoundoff R) n` and `LawfulRoundingROps.gemvUnderflow_nonneg (hn : GammaValid
+  (unitRoundoff R) n) (hNn : N - 1 ≤ n) : 0 ≤ gemvUnderflow (unitRoundoff R) (underflowBound R) N 1`
+  (the second takes the side condition `N - 1 ≤ n` so that the sites keep their `GammaValid … (nJ + 2)`
+  and need no `GammaValid.mono` step). No clash: the `Rounding.*` lemmas of the same stems are the
+  generic `u`/`η` forms. Used at the 5 + 6 sites of `MatrixRounding.lean` (`hγ`/`hη` haves and the two
+  inline blocks), at the three `Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg …) hn`
+  sites of `Rounding/LogSumExp.lean` and in `cmulRelErr_nonneg` (`Interfaces/Rounding/RCOps.lean`).
+  The remaining `gamma_nonneg hu …` uses pass a local `hu`.
+- T29: the `where` auxiliaries `axpy_error_le` and `ger_error_le` of
+  `Data/ArrayType/ComplexTensorRounding.lean` are `LawfulRoundingRCOps.norm_add_mul_error_le` and
+  `LawfulRoundingRCOps.norm_add_mul_mul_error_le` in `Interfaces/Rounding/RCOpsNorm.lean`, statements
+  unchanged (with `let u/μ/κ`); the instance proof calls them, and the module has no `where` block.
+  The `RCOpsNorm` docstring lists them next to the real `add_mul_error_le`/`add_mul_mul_error_le`.
+
+Proofs only. `lake build NumLean Tests` and the five benchmarks succeed with no warnings; the `tests`
+executable passes.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

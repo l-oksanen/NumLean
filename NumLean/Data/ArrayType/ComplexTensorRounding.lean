@@ -71,17 +71,17 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
     intro u μ κ out a' x' y' hfin hu2
     have e : out = _ := getElem_tensorAxpy_eval a xs xmap ys ymap hymap i
     rw [e] at hfin ⊢
-    exact axpy_error_le hfin hu2
+    exact LawfulRoundingRCOps.norm_add_mul_error_le hfin hu2
   tensorAxpySelf_error_le a data srcMap dstMap hdst h i := by
     intro u μ κ out a' x' y' hfin hu2
     have e : out = _ := getElem_tensorAxpySelf_eval a data srcMap dstMap hdst h i
     rw [e] at hfin ⊢
-    exact axpy_error_le hfin hu2
+    exact LawfulRoundingRCOps.norm_add_mul_error_le hfin hu2
   tensorGer_error_le alpha x xmap y ymap A amap hamap i j := by
     intro u μ κ out α' x' y' A' hfin hu2
     have e : out = _ := getElem_tensorGer_eval alpha x xmap y ymap A amap hamap i j
     rw [e] at hfin ⊢
-    exact ger_error_le hfin hu2
+    exact LawfulRoundingRCOps.norm_add_mul_mul_error_le hfin hu2
   tensorGemv_error_le {_ _ _ _ rc _ cols} alpha beta A amap x xmap y ymap hymap i := by
     intro N u γ μ κ out α' β' A' x' y' hfin hn
     have e : out = _ := getElem_tensorGemv_eval alpha beta A amap x xmap y ymap hymap i
@@ -108,83 +108,6 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
     rwa [FinHTuple.length_entries_zeroRange,
       FinHTuple.sum_map_entries_ofEntry ks (fun k => A' k * B' k),
       FinHTuple.sum_map_entries_ofEntry ks (fun k => ‖A' k‖ * ‖B' k‖)] at key
-where
-  /-- The `axpy` entry `y + a * x`: one complex product and one addition. -/
-  axpy_error_le {a x y : K} (hfin : RCOps.IsFinite (y + a * x))
-      (hu2 : Rounding.GammaValid (unitRoundoff R) 2) :
-      let u := unitRoundoff R
-      let μ := cmulRelErr R
-      let κ := cmulAbsErr R
-      ‖RCOps.toComplex (y + a * x) -
-          (RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x)‖ ≤
-        ((1 + u) * (1 + μ) - 1) * ‖RCOps.toComplex a‖ * ‖RCOps.toComplex x‖ +
-          u * ‖RCOps.toComplex y‖ + (1 + u) * κ := by
-    intro u μ κ
-    have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg
-    have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
-    have hre := hfin.1
-    have him := hfin.2
-    rw [RCOps.re_add] at hre
-    rw [RCOps.im_add] at him
-    have h1 : ‖RCOps.toComplex (a * x) - RCOps.toComplex a * RCOps.toComplex x‖ ≤
-        μ * ‖RCOps.toComplex a‖ * ‖RCOps.toComplex x‖ + κ :=
-      LawfulRoundingRCOps.norm_mul_error_le _ _
-        ⟨(LawfulRoundingROps.isFinite_add hre).2, (LawfulRoundingROps.isFinite_add him).2⟩ hu2
-    have h2 : ‖RCOps.toComplex (y + a * x) -
-          (RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x)‖ ≤
-        (1 + u) * ‖RCOps.toComplex (a * x) - RCOps.toComplex a * RCOps.toComplex x‖ +
-          u * ‖RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x‖ :=
-      LawfulRoundingRCOps.norm_add_error_le_of_approx_right _ _ _ hfin
-    have h3 : ‖RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x‖ ≤
-        ‖RCOps.toComplex y‖ + ‖RCOps.toComplex a‖ * ‖RCOps.toComplex x‖ := by
-      refine (norm_add_le _ _).trans ?_
-      rw [norm_mul]
-    nlinarith [mul_le_mul_of_nonneg_left h1 (by linarith : (0 : ℝ) ≤ 1 + u),
-      mul_le_mul_of_nonneg_left h3 hu]
-  /-- The `ger` entry `A + α * x * y`: two complex products and one addition. -/
-  ger_error_le {al x y a : K} (hfin : RCOps.IsFinite (a + al * x * y))
-      (hu2 : Rounding.GammaValid (unitRoundoff R) 2) :
-      let u := unitRoundoff R
-      let μ := cmulRelErr R
-      let κ := cmulAbsErr R
-      ‖RCOps.toComplex (a + al * x * y) -
-          (RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y)‖ ≤
-        ((1 + u) * (1 + μ) ^ 2 - 1) * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ *
-            ‖RCOps.toComplex y‖ + u * ‖RCOps.toComplex a‖ +
-          (1 + u) * ((1 + μ) * ‖RCOps.toComplex y‖ + 1) * κ := by
-    intro u μ κ
-    have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg
-    have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
-    have hre := hfin.1
-    have him := hfin.2
-    rw [RCOps.re_add] at hre
-    rw [RCOps.im_add] at him
-    have hfin2 : RCOps.IsFinite (al * x * y) :=
-      ⟨(LawfulRoundingROps.isFinite_add hre).2, (LawfulRoundingROps.isFinite_add him).2⟩
-    have hfin1 := (LawfulRoundingRCOps.isFinite_of_isFinite_re_mul _ _ hfin2.1).1
-    have h1 : ‖RCOps.toComplex (al * x) - RCOps.toComplex al * RCOps.toComplex x‖ ≤
-        μ * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ + κ :=
-      LawfulRoundingRCOps.norm_mul_error_le al x hfin1 hu2
-    have h2 : ‖RCOps.toComplex (al * x * y) -
-          RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ ≤
-        μ * (‖RCOps.toComplex al * RCOps.toComplex x‖ +
-            (μ * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ + κ)) * ‖RCOps.toComplex y‖ + κ +
-          (μ * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ + κ) * ‖RCOps.toComplex y‖ :=
-      LawfulRoundingRCOps.norm_mul_error_le_of_approx _ _ _ h1 hfin2 hu2
-    have h3 : ‖RCOps.toComplex (a + al * x * y) -
-          (RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y)‖ ≤
-        (1 + u) * ‖RCOps.toComplex (al * x * y) -
-            RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ +
-          u * ‖RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ :=
-      LawfulRoundingRCOps.norm_add_error_le_of_approx_right _ _ _ hfin
-    rw [norm_mul] at h2
-    have h5 : ‖RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ ≤
-        ‖RCOps.toComplex a‖ + ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ *
-          ‖RCOps.toComplex y‖ := by
-      refine (norm_add_le _ _).trans ?_
-      rw [norm_mul, norm_mul]
-    nlinarith [mul_le_mul_of_nonneg_left h2 (by linarith : (0 : ℝ) ≤ 1 + u),
-      mul_le_mul_of_nonneg_left h5 hu]
 
 end ArrayType
 

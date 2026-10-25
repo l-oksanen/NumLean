@@ -105,7 +105,7 @@ noncomputable def sumRelError (N : ℕ) : ℝ :=
 
 theorem sumRelError_nonneg [LawfulRoundingROps R] {N : ℕ}
     (hn : GammaValid (unitRoundoff R) (N - 1)) : 0 ≤ sumRelError R N := by
-  have hγ := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
+  have hγ := LawfulRoundingROps.gamma_nonneg hn
   have hb := ElementaryFnAccuracy.ulpBudget_nonneg (R := R) ElementaryFn.exp
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   unfold sumRelError
@@ -347,7 +347,7 @@ theorem termErrorOfHugeSpread_nonneg : 0 ≤ termErrorOfHugeSpread R := by
 
 theorem sumRelErrorOfHugeSpread_nonneg {N : ℕ} (hn : GammaValid (unitRoundoff R) (N - 1)) :
     0 ≤ sumRelErrorOfHugeSpread R N := by
-  have := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
+  have := LawfulRoundingROps.gamma_nonneg hn
   have := termErrorOfHugeSpread_nonneg R
   unfold sumRelErrorOfHugeSpread; positivity
 
@@ -364,7 +364,7 @@ theorem termError_nonneg {A : ℝ} (hA : 0 ≤ A) : 0 ≤ termError R A := by
 
 theorem sumRelError_nonneg {N : ℕ} {A : ℝ} (hA : 0 ≤ A)
     (hn : GammaValid (unitRoundoff R) (N - 1)) : 0 ≤ sumRelError R N A := by
-  have := Rounding.gamma_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R)) hn
+  have := LawfulRoundingROps.gamma_nonneg hn
   have := termError_nonneg R hA
   have := Rounding.loopUnderflow_nonneg (LawfulRoundingROps.unitRoundoff_nonneg (R := R))
     (LawfulRoundingROps.underflowBound_nonneg (R := R)) hn
