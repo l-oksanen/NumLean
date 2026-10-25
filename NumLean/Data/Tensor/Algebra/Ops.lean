@@ -40,52 +40,42 @@ section Ring
 variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
 
 instance instAdd : Add (Tensor X I) := ⟨fun x y =>
-  let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-  let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
   -- we on purpose reverse the order of `x` and `y`
   -- `tensorAxpy` mutates the second argument if it can, but in expressions like
   -- `x₁ + x₂ + x₃ + x₄` the left operand is usually temporary thus mutable. This is because
   -- that expression is associated as `((x₁ + x₂) + x₃) + x₄` by default
-  ofFlat (tensorAxpy (1 : K) y.flat map x.flat map hmap)⟩
+  ofFlat (tensorAxpy (1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
+    (Layout.injective_id _))⟩
 
 theorem add_def (x y : Tensor X I) :
     x + y =
-      let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-      let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      ofFlat (tensorAxpy (1 : K) y.flat map x.flat map hmap) := rfl
+      ofFlat (tensorAxpy (1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
+        (Layout.injective_id _)) := rfl
 
 instance instSub : Sub (Tensor X I) := ⟨fun x y =>
-  let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-  let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-  ofFlat (tensorAxpy (-1 : K) y.flat map x.flat map hmap)⟩
+  ofFlat (tensorAxpy (-1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
+    (Layout.injective_id _))⟩
 
 theorem sub_def (x y : Tensor X I) :
     x - y =
-      let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-      let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      ofFlat (tensorAxpy (-1 : K) y.flat map x.flat map hmap) := rfl
+      ofFlat (tensorAxpy (-1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
+        (Layout.injective_id _)) := rfl
 
 instance instSMul : SMul K (Tensor X I) := ⟨fun s x =>
-  let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-  let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-  ofFlat (tensorScal s x.flat map hmap)⟩
+  ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.injective_id _))⟩
 
 theorem smul_def (s : K) (x : Tensor X I) :
     s • x =
-      let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-      let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      ofFlat (tensorScal s x.flat map hmap) := rfl
+      ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.injective_id _)) := rfl
 
 instance instAxpy : Axpy K (Tensor X I) := ⟨fun a x y =>
-  let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-  let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-  ofFlat (tensorAxpy a x.flat map y.flat map hmap)⟩
+  ofFlat (tensorAxpy a x.flat (Layout.id h(nI * nX)) y.flat (Layout.id h(nI * nX))
+    (Layout.injective_id _))⟩
 
 theorem axpy_def (a : K) (x y : Tensor X I) :
     Axpy.axpy a x y =
-      let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-      let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      ofFlat (tensorAxpy a x.flat map y.flat map hmap) := rfl
+      ofFlat (tensorAxpy a x.flat (Layout.id h(nI * nX)) y.flat (Layout.id h(nI * nX))
+        (Layout.injective_id _)) := rfl
 
 instance instAxpyNat : Axpy ℕ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
 

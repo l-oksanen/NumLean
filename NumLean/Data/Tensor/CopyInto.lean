@@ -31,16 +31,14 @@ theorem copySlice_id_eq {n : Nat} (x dst : Tensor K (Fin n)) :
 
 instance instCopyInto : CopyInto (Tensor X I) where
   copyInto x dst :=
-    let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-    let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-    ofFlat (TensorType.copySlice x.flat map dst.flat map hmap)
+    ofFlat (TensorType.copySlice x.flat (Layout.id h(nI * nX)) dst.flat (Layout.id h(nI * nX))
+      (Layout.injective_id _))
   copyInto_eq x dst := by
     refine Eq.trans (congrArg ofFlat (copySlice_id_eq x.flat dst.flat)) (ofFlat_flat x)
 
 theorem copyInto_def (x dst : Tensor X I) :
     CopyInto.copyInto x dst =
-      let map : Layout h(nI * nX) h(nI * nX) := Layout.id h(nI * nX)
-      let hmap : map.Injective := by simpa [map] using FinHTupleMap.injective_id h(nI * nX)
-      ofFlat (TensorType.copySlice x.flat map dst.flat map hmap) := rfl
+      ofFlat (TensorType.copySlice x.flat (Layout.id h(nI * nX)) dst.flat (Layout.id h(nI * nX))
+        (Layout.injective_id _)) := rfl
 
 end NumLean.Tensor

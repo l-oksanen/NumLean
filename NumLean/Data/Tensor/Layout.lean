@@ -44,6 +44,9 @@ abbrev Layout.id {p : Rank} (shape : Shape p) :
     Layout shape shape :=
   FinHTupleMap.id shape
 
+theorem Layout.injective_id {p : Rank} (shape : Shape p) : (Layout.id shape).Injective :=
+  FinHTupleMap.injective_id shape
+
 abbrev Layout.point (shape : Shape p) (x : Shape p) (h : x <ₑ shape := by get_elem_tactic) :
     Layout h(1) shape :=
   FinHTupleMap.point shape x

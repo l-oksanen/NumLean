@@ -2686,6 +2686,22 @@ declarations): `inner_add_left'` → `dot_add_left`, `inner_smul_left'` → `dot
 `lake build NumLean Tests` and the five benchmarks succeed with no warnings; the `tests`
 executable passes.
 
+### s16: `Layout.injective_id`; one-line tensor op bodies and `rfl` defs (T13)
+
+New `Tensor.Layout.injective_id (shape : Shape p) : (Layout.id shape).Injective` in
+`Data/Tensor/Layout.lean`, next to `Layout.id` (plain term, `FinHTupleMap.injective_id shape`).
+`instAdd`, `instSub`, `instSMul`, `instAxpy` and `instCopyInto` pass `(Layout.id h(nI * nX))` and
+`(Layout.injective_id _)` directly, and `add_def`, `sub_def`, `smul_def`, `axpy_def`,
+`copyInto_def` state the same one expression and are `rfl`. The comment on the reversed operand
+order of `+` stays. The grep for `simpa [map] using FinHTupleMap.injective_id` finds nothing.
+
+C check: I compiled the HEAD versions of `Algebra/Ops.lean` and `CopyInto.lean` with the same
+`lean` and `LEAN_PATH` and diffed against the new `.c` (names and local variable names
+normalised). The C is identical except for the module-name prefix and the order of one independent
+`lean_box(1)` / `lean_obj_once` initialisation in `instAdd` and `instCopyInto`; the multiset of
+lines in the function bodies is equal. `TensorOpsBenchmark.c` only calls these instances, so it
+is unchanged; I did not diff it separately.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
