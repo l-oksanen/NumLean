@@ -430,4 +430,16 @@ example {α : Type u} [Monoid α] {p : Profile} :
 
 end HTupleRegression
 
+/-! ## `UInt8` takes `OfNat` and `NatCast` from core -/
+
+section UInt8Core
+
+example : (inferInstance : OfNat UInt8 3) = UInt8.instOfNat := rfl
+
+open UInt8.CommRing in
+example : (inferInstance : NatCast UInt8) = (CommRing.toRing : Ring UInt8).toNatCast := by
+  with_reducible_and_instances rfl
+
+end UInt8Core
+
 end NumLean.Tests.VectorSpaceDiamonds

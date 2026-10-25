@@ -24,8 +24,8 @@ def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
   ⟨fun x => ‖x‖⟩
 
 noncomputable instance : RCOps Real Complex where
-  le z w := z.re ≤ w.re ∧ z.im == w.im
-  lt z w := z.re < w.re ∧ z.im == w.im
+  le z w := z.re ≤ w.re ∧ z.im = w.im
+  lt z w := z.re < w.re ∧ z.im = w.im
   decLe := inferInstance
   decLt := inferInstance
   smul r z := r • z

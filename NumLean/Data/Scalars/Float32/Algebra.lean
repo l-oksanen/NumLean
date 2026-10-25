@@ -26,14 +26,11 @@ Rounds once, directly to `binary32` (no double rounding through `Float`). -/
 def Float32.ofRat (q : ℚ) : Float32 :=
   Float32.ofModel (Float32.Model.pack (ratToUnpackedFloat Float.Model.Format.binary32 q))
 
-def ratToFloat32 (q : ℚ) : Float32 :=
-  Float32.ofRat q
-
 instance : NNRatCast Float32 where
-  nnratCast q := ratToFloat32 q.1
+  nnratCast q := Float32.ofRat q.1
 
 instance : RatCast Float32 where
-  ratCast := ratToFloat32
+  ratCast := Float32.ofRat
 
 instance : NatPow Float32 where
   pow x n := x ^ n.toFloat32

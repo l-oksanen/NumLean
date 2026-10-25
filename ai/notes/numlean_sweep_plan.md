@@ -238,6 +238,12 @@ Workflow-step-build: changed
   `LawfulAdd`, `LawfulSMul`, `LawfulSub`, `LawfulNeg`. The users in `Data/Tensor/Algebra/Lawful.lean`
   and `Tests/TypeclassPerformance.lean` needed no change.
 - M30: `HasAdjoint` was already a `Prop` by inference; the annotation `: Prop` is added.
+- S3: the order of `RCOps Real Complex` uses Prop equality (`z.im = w.im`), no `==`.
+- S12: deleted `ratToFloat` and `ratToFloat32`; the `NNRatCast`/`RatCast` instances use
+  `Float.ofRat`/`Float32.ofRat` directly.
+- S13: the `NatCast UInt8` diamond was not real (Mathlib has no global `NatCast UInt8`), so this is
+  deduplication only: `OfNat UInt8` comes from core's `UInt8.instOfNat`, `NatCast UInt8` is
+  `attribute [instance] UInt8.natCast`; `Tests/VectorSpaceDiamonds.lean` checks both.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

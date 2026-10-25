@@ -15,9 +15,6 @@ Agrees bit for bit with core's decimal literals: `((m.n : ℚ) : Float) = (m.n :
 def Float.ofRat (q : ℚ) : Float :=
   Float.ofModel (Float.Model.pack (ratToUnpackedFloat Float.Model.Format.binary64 q))
 
-def ratToFloat (q : ℚ) : Float :=
-  Float.ofRat q
-
 instance : NatCast Float where
   natCast n := n.toFloat
 
@@ -26,10 +23,10 @@ instance : IntCast Float where
   intCast n := n.toFloat
 
 instance : NNRatCast Float where
-  nnratCast q := ratToFloat q.1
+  nnratCast q := Float.ofRat q.1
 
 instance : RatCast Float where
-  ratCast := ratToFloat
+  ratCast := Float.ofRat
 
 instance : Inv Float where
   inv x := 1 / x
