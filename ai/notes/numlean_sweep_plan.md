@@ -2354,6 +2354,35 @@ not load-gated; ns per unit, baseline / new; ranges over the rounds): `bucket?` 
 (finish - start)` 8.2-8.3 / 7.7. Checksums equal. The final close-out reruns this with the full
 interleaved, load-gated method.
 
+### s7: `LookupMap` with one `valid` field (T22, Lookup)
+
+`LookupMap.Valid m n table` is now a `structure … : Prop` (`@[mk_iff]`) with the fields
+`size_eq : table.size = m` and `getNat!_lt : ∀ i : Fin m, table.getNat! i < n`, defined before
+`LookupMap`, which has the fields `table` and `valid : Valid m n table` (instead of `table_size` and
+`table_bound`). `LookupMap.table_size` is now a `@[simp]` theorem from `valid.size_eq`. `mk?`,
+`mk?_eq_some`, `mk?_eq_none`, `get` and `identity` are adapted; `Bucketed.sourceMap`, `Tests/Gather.lean`
+(two maps), `Tests/Lookup.lean` use the new field. `decideValid` is `decidable_of_iff' _ (valid_iff m n
+table)` with the `∀` decided by the new `Nat.decideForallFin` (`Mathlib/Data/Nat/All.lean`): the
+clauses are stated once, in the structure. `Benchmarks/BucketBenchmark.lean` is unchanged (it uses only
+`LookupMap.mk?`, whose signature is the same, and must compile at the baseline).
+
+**Deviation from the step text: not `Nat.decidableForallFin`.** With core's instance `decideValid`
+compiles to `Nat.decidableForallFin___redArg m (closure)` (the test called through a closure with a
+boxed index and a boxed answer) and `bucketBenchmark`'s `LookupMap.mk?` row goes from 3.70 to 23 ns per
+entry (3 rounds, 22.9-23.2). So the `∀` is decided by `Nat.decideForallFin`, `@[inline]`,
+`decidable_of_iff _ (Nat.all_eq_true_iff_forall_fin p)`: the `Nat.all` loop specialised at the call
+site. It is stack-safe the same way (`allTR`).
+
+**C check** (`Lookup.c`): `decideValid` is the size test and a call of the specialised
+`Nat.allTR.loop … _at_ …decideValid_spec__0`, a `goto _start` loop whose body is the bounds test, the
+`memcpy` read of the `UInt64` (no `lean_box_uint64`/`lean_unbox_uint64`), `lean_uint64_to_nat` and
+`lean_nat_dec_lt`; there is no closure and no call per entry.
+
+**`LookupMap.mk?`, baseline `40fffb0` against this step** (`bucketBenchmark`, 4 rounds alternating,
+`taskset -c 11`, load 8-16, not load-gated; ns per entry): 3.72 / 3.70 / 3.70 / 3.68 → 3.23 / 3.21 /
+3.25 / 3.21 (the s6 build: 3.25 / 3.26 / 3.22 / 3.26): no regression. Other rows as in s6 (`Ragged.mk?`
+51-55 against a baseline spread of 48-55; `Ragged.mk?` is untouched by this step).
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

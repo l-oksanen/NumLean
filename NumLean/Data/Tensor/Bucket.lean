@@ -469,8 +469,7 @@ theorem offsets_valid (bucketed : Bucketed nBuckets n) :
 /-- The certified packed source map from sorted positions to original positions. -/
 def sourceMap (bucketed : Bucketed nBuckets n) : LookupMap n n where
   table := bucketed.permutation
-  table_size := bucketed.certificate.permutation_size
-  table_bound := bucketed.certificate.permutation_bound
+  valid := ⟨bucketed.certificate.permutation_size, bucketed.certificate.permutation_bound⟩
 
 @[simp]
 theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :

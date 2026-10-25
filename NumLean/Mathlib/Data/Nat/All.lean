@@ -7,7 +7,8 @@ module
 
 `Nat.all` runs as the tail-recursive `allTR`, unlike a recursion that builds a proof term of depth
 `n`, so deciding `∀ i : Fin n, p i` through it is stack-safe. Core's `Nat.decidableForallFin`
-already provides the instance; `Nat.all_eq_true_iff_forall_fin` relates the `Bool` check to it.
+already provides the instance; `Nat.all_eq_true_iff_forall_fin` relates the `Bool` check to it, and
+`Nat.decideForallFin` is the decision by the `Nat.all` loop, for checks that must run unboxed.
 -/
 
 namespace Nat
@@ -27,5 +28,13 @@ theorem all_eq_true_iff_forall_fin {n : Nat} (p : Fin n → Prop)
     simpa using h i (by simp)
   · intro h i _
     simpa using h i
+
+/-- `∀ i : Fin n, p i` decided by the `Nat.all` loop. Core's `Nat.decidableForallFin` is also
+stack-safe, but at run time it calls `p` through a closure (boxed index, boxed answer) and costs
+about six times as much per element on a packed-array check (`LookupMap.mk?`); inlined here, the
+loop is specialised to `p` at the call site, with unboxed reads. -/
+@[inline] def decideForallFin (n : Nat) (p : Fin n → Prop) [DecidablePred p] :
+    Decidable (∀ i, p i) :=
+  decidable_of_iff _ (all_eq_true_iff_forall_fin p)
 
 end Nat
