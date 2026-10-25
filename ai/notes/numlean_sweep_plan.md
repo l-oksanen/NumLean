@@ -1472,6 +1472,17 @@ uses the public lemmas and has no copy (its private `mul_finite_err`/`div_finite
 `isFinite_round` is in `Ops.lean` right after `round_isCanonical`; `unpack_pack_finite_of_lt` is in
 `Pack.lean` (it needs only `unpack_pack_finite_of_fitsExponentRange`), both with unchanged statements.
 
+### s10: S21 + S22 + S23
+
+`one_le_precision`, `two_le_precision`, `unitRoundoff_eq_zpow` (from `IEEE/ErrorFree.lean`),
+`abs_toReal_le_maxFinite`, `maxFinite_nonneg` (from `IEEE/Exact.lean`) now sit in `IEEE/Binary.lean`
+§ "The binary grid" after `maxFinite`; the proof of `abs_toReal_le_maxFinite` uses
+`maxFinite_nonneg`, `roundToIntMagic_spec` uses `two_le_precision`. New
+`IEEEBinary.unitRoundoff_le_two_zpow_neg {k : ℕ} (h : k ≤ precision F) : unitRoundoff F ≤ 2 ^ (-(k : ℤ))`;
+the four `0 < u`, `u ≤ 1/8` (`1/4`) sites of `DoubleDouble/Add.lean` and `Mul.lean` use it with
+`unitRoundoff_pos`. `toReal_roundToIntMagic_of_not_tie` concludes `= round (toReal x)`
+(`round_eq` in the proof); `roundToIntMagic_spec` keeps its tie-agnostic statement.
+
 ## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
 Workflow-step-build: changed
 

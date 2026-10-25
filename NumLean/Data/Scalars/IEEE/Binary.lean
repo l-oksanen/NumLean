@@ -386,6 +386,55 @@ abbrev emin (F : Type) [ROps F] [IEEEBinary F] : ℤ := (format F).minExponent
 /-- The largest finite value of `F`, `(2^p - 1) · 2^maxExponent`. -/
 noncomputable abbrev maxFinite (F : Type) [ROps F] [IEEEBinary F] : ℝ := (format F).maxFinite
 
+/-- The precision is at least `1`. -/
+theorem one_le_precision (F : Type) [ROps F] [IEEEBinary F] : 1 ≤ precision F := by
+  have := Float.Model.Format.two_le_mantissaBits (format F)
+  show 1 ≤ (format F).mantissaBits
+  omega
+
+/-- The precision is at least `2`. -/
+theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
+  Float.Model.Format.two_le_mantissaBits (format F)
+
+/-- `u = 2^(-p)`. -/
+theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
+  rw [unitRoundoff_eq]; rfl
+
+/-- `u ≤ 2^(-k)` for `k ≤ p`. -/
+theorem unitRoundoff_le_two_zpow_neg {k : ℕ} (h : k ≤ precision F) :
+    unitRoundoff F ≤ 2 ^ (-(k : ℤ)) := by
+  rw [unitRoundoff_eq_zpow]
+  exact zpow_le_zpow_right₀ (by norm_num) (by omega)
+
+/-- `maxFinite F` is nonnegative. -/
+theorem maxFinite_nonneg : 0 ≤ maxFinite F := by
+  have : (1 : ℝ) ≤ 2 ^ (format F).mantissaBits := one_le_pow₀ (by norm_num)
+  exact mul_nonneg (by linarith) (zpow_pos (by norm_num) _).le
+
+/-- Every float of `F` is at most `maxFinite F` in magnitude (`NaN` and `±∞` read as `0`). -/
+theorem abs_toReal_le_maxFinite (x : F) : |toReal x| ≤ maxFinite F := by
+  have hmax := maxFinite_nonneg (F := F)
+  obtain ⟨b, hb⟩ := exists_unpack_eq x
+  rw [toReal_def]
+  cases hu : unpack x with
+  | notANumber => simpa [UnpackedFloat.toReal] using hmax
+  | infinity s => simpa [UnpackedFloat.toReal] using hmax
+  | zero s => simpa [UnpackedFloat.toReal] using hmax
+  | finite s m e hm =>
+    have hc := unpack_isCanonical x
+    rw [hu] at hc
+    have hfit := fitsExponentRange_of_unpack_eq_finite (format F) b (hb ▸ hu)
+    rw [fitsExponentRange_iff] at hfit
+    have hm' : (m : ℝ) ≤ 2 ^ (format F).mantissaBits - 1 := by
+      have : m + 1 ≤ 2 ^ (format F).mantissaBits := hc.2.1
+      have : ((m + 1 : ℕ) : ℝ) ≤ ((2 ^ (format F).mantissaBits : ℕ) : ℝ) := by exact_mod_cast this
+      push_cast at this
+      linarith
+    have he : (2 : ℝ) ^ e ≤ 2 ^ (format F).maxExponent := zpow_le_zpow_right₀ (by norm_num) hfit
+    simp only [UnpackedFloat.toReal, abs_mul, Sign.abs_toReal, one_mul, Nat.abs_cast,
+      abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) e)]
+    exact mul_le_mul hm' he (zpow_pos (by norm_num) _).le (by linarith)
+
 /-- The exact value of every `x : F` is a float of the binary grid of `F`. -/
 theorem isBinaryFloat_toReal (x : F) :
     Rounding.IsBinaryFloat (precision F) (emin F) (toReal x) := by

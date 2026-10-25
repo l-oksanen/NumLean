@@ -35,17 +35,6 @@ namespace NumLean.IEEEBinary
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-theorem one_le_precision (F : Type) [ROps F] [IEEEBinary F] : 1 ≤ precision F := by
-  have := Float.Model.Format.two_le_mantissaBits (format F)
-  show 1 ≤ (format F).mantissaBits
-  omega
-
-theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
-  Float.Model.Format.two_le_mantissaBits (format F)
-
-theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
-  rw [unitRoundoff_eq]; rfl
-
 /-- **Fast2Sum** (Dekker): `s = a + b`, `t = b - ((a + b) - a)`. -/
 @[inline] def fastTwoSum (a b : F) : F × F :=
   let s := a + b
@@ -311,9 +300,7 @@ theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange
     ROps.IsFinite (roundToIntMagic x) ∧ ∃ n : ℤ, toReal (roundToIntMagic x) = n ∧
       |(n : ℝ)| ≤ 2 ^ ((precision F : ℤ) - 2) ∧
       ∀ m : ℤ, |(n : ℝ) - toReal x| ≤ |(m : ℝ) - toReal x| := by
-  have hpk : 2 ≤ precision F := by
-    have := Float.Model.Format.two_le_mantissaBits (format F)
-    exact this
+  have hpk := two_le_precision F
   obtain ⟨k, hk⟩ : ∃ k : ℕ, precision F = k + 2 := ⟨precision F - 2, by omega⟩
   have hP : (precision F : ℤ) = k + 2 := by rw [hk]; push_cast; ring
   have hem : emin F < 0 := Float.Model.Format.minExponent_neg (format F)
@@ -386,14 +373,14 @@ theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange
     rw [hst.2, hcv, hn1]
   · rw [hP, show (k : ℤ) + 2 - 2 = ((k : ℕ) : ℤ) by ring, zpow_natCast]; exact hn2
 
-/-- Off the ties, `roundToIntMagic` is `⌊x + 1/2⌋`, the same integer as the library's rounding
+/-- Off the ties, `roundToIntMagic` is Mathlib's `round`, the same integer as the library's rounding
 `ROps.round` (ties away from zero) and as C `round`/`rint`. -/
 theorem toReal_roundToIntMagic_of_not_tie {x : F} (hx : ROps.IsFinite x)
     (h2p : TwoPowInRange F (precision F)) (hrange : |toReal x| ≤ 2 ^ ((precision F : ℤ) - 2))
     (hnt : ∀ m : ℤ, toReal x ≠ m + 1 / 2) :
-    toReal (roundToIntMagic x) = ((⌊toReal x + 1 / 2⌋ : ℤ) : ℝ) := by
+    toReal (roundToIntMagic x) = round (toReal x) := by
   obtain ⟨-, n, hn, -, hnear⟩ := roundToIntMagic_spec hx h2p hrange
-  rw [hn]
+  rw [hn, round_eq]
   set m0 : ℤ := ⌊toReal x + 1 / 2⌋ with hm0
   have h1 : (m0 : ℝ) ≤ toReal x + 1 / 2 := Int.floor_le _
   have h2 : toReal x + 1 / 2 < m0 + 1 := Int.lt_floor_add_one _
