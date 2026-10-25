@@ -577,19 +577,6 @@ instance instAdjointSpacePi {ι : Type*} [Fintype ι] : AdjointSpace 𝕜 (ι �
               exact hj j
           _ = _ := by simp [smul_eq_mul]; ring
 
-/-- The product `toReal (rnorm x)` is `‖x‖₂` when it is on the components. -/
-theorem toReal_rnorm_prod_eq_norm₂ {A B : Type _} [RNorm A ℝ] [RNorm B ℝ]
-    [Inner 𝕜 A] [Inner 𝕜 B]
-    (hA : ∀ a : A, toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner 𝕜 a a))
-    (hB : ∀ b : B, toReal (RNorm.rnorm b) ^ 2 = RCLike.re (inner 𝕜 b b))
-    (x : A × B) :
-    toReal (RNorm.rnorm x) = norm₂ 𝕜 x := by
-  have h := toReal_rnorm_prod_sq (𝕜 := 𝕜) hA hB x
-  have hnn : 0 ≤ toReal (RNorm.rnorm x) := by
-    rw [toReal_rnorm_prod (R := ℝ)]
-    exact Real.sqrt_nonneg _
-  rw [norm₂, ← h, Real.sqrt_sq hnn]
-
 end Constructions
 
 end NumLean

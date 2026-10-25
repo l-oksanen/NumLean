@@ -315,6 +315,10 @@ Workflow-step-build: changed
   fields (the five group ones through the `LawfulAddGroupOps (A × B)` projections).
 - S2: `machinePrec` is set only in the `ROps` instances (`Float`, `Float32`; `ℝ` gets `0` from
   `instROpsOfRCLikeReal`), no longer in any `RCOps` instance table.
+- V1, M17: resolved by deletion, not restating: `toReal_rnorm_prod_sq` and `toReal_rnorm_prod_eq_norm₂`
+  took `toReal (rnorm a) ^ 2 = re ⟪a, a⟫` of each component as hypotheses, a law in the wrong place;
+  the law is the class `LawfulRNormInner`, and `instLawfulRNormInnerProd` already proves it for
+  products. Tests use `LawfulRNormInner.rnorm_eq_norm₂`.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed

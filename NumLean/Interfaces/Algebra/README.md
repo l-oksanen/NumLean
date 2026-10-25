@@ -340,7 +340,7 @@ On `A × B`, `rnorm` is the L2 norm, `rnorm (x, y) = sqrt (rnorm x ^ 2 + rnorm y
 topology. At `ℝ × ℝ`, `rnorm (3, 4) = 5` but `‖(3, 4)‖ = 4`.
 
 So `toReal (rnorm x) = ‖x‖` holds on scalars and tensors but not on products. There
-`toReal (rnorm x) = ‖x‖₂` (`toReal_rnorm_prod_eq_norm₂`; for tensors `Tensor.toReal_rnorm_eq_norm₂`).
+`toReal (rnorm x) = ‖x‖₂` (`LawfulRNormInner.rnorm_eq_norm₂` at the product instance; for tensors `Tensor.toReal_rnorm_eq_norm₂`).
 
 `AdjointSpace 𝕜 (E × F)` (`instAdjointSpaceProd`) is stated for `instInnerProd` with Mathlib's max
 norm, and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm.
