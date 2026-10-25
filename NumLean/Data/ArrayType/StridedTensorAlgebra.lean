@@ -145,19 +145,8 @@ x[…]) + beta * y[yIdx]`, the inner sum over the column group `cols` starting f
     gemvRowsStrided cols aColStrides xStrides alpha beta zero A (aIdx + aRowStride) aRowStride
       x xOff (ArrayType.uset y yIdx v lcProof) (yIdx + yStride) yStride (count - 1)
 
-/-- `A[aIdx] := A[aIdx] + ax * y[yIdx]` for `count` strided pairs, where `ax = alpha * x[i]` is
-the row factor. -/
-@[specialize] unsafe def gerColsStrided (ax : K) (y : Ks) (yIdx yStride : USize)
-    (A : Ks) (aIdx aStride : USize) (count : USize) : Ks :=
-  if count == 0 then
-    A
-  else
-    let v := ArrayType.uget A aIdx lcProof + ax * ArrayType.uget y yIdx lcProof
-    gerColsStrided ax y (yIdx + yStride) yStride (ArrayType.uset A aIdx v lcProof)
-      (aIdx + aStride) aStride (count - 1)
-
 /-- `count` rows of `tensorGer` along the last row axis: the row factor `ax = alpha * x[xIdx]`
-once per row, then the column group `cols` of the row through `gerColsStrided`. -/
+once per row, then the column group `cols` of the row through `axpyStrided`. -/
 @[specialize rc] unsafe def gerRowsStrided {rc : Rank} (cols : Shape rc)
     (yStrides aColStrides : HTuple (HTuple Nat .leaf) rc) (alpha : K)
     (x : Ks) (xIdx xStride : USize) (y : Ks) (yOff : USize)
@@ -167,7 +156,7 @@ once per row, then the column group `cols` of the row through `gerColsStrided`. 
   else
     let ax := alpha * ArrayType.uget x xIdx lcProof
     let A := walk2 (fun yIdx yStride aIdx aStride count A =>
-        gerColsStrided ax y yIdx yStride A aIdx aStride count)
+        axpyStrided ax y yIdx yStride A aIdx aStride count)
       rc cols yStrides aColStrides yOff aIdx A
     gerRowsStrided cols yStrides aColStrides alpha x (xIdx + xStride) xStride y yOff
       A (aIdx + aRowStride) aRowStride (count - 1)
@@ -213,21 +202,16 @@ section Wrappers
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K]
 
 /-- Run-time body of `ArrayType.tensorSum` (sum of the elements of a layout), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by `walk1`, and
-elements are read with `ArrayType.uget` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. -/
+`@[implemented_by]`. The layouts are read by `walk1`; offsets, strides and bounds are as in the
+module doc. -/
 @[inline] unsafe def tensorSumImpl {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
   walk1 (fun off stride count acc => sumStrided xs.data off stride count acc)
-    r shape xmap.stride xmap.offset.toScalar.toUSize 0
+    r shape xmap.stride xmap.offsetUSize 0
 
 /-- Run-time body of `ArrayType.tensorAxpy` (`y + a • x` through two layouts), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by `walk2`, and
-elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
-of `ys` is kept. -/
+`@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
+module doc. The result is wrapped by `tensorOfData`, which trusts that the size of `ys` is kept. -/
 @[inline] unsafe def tensorAxpyImpl {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -235,56 +219,45 @@ of `ys` is kept. -/
   tensorOfData <| walk2
     (fun xIdx xStride yIdx yStride count yData =>
       axpyStrided a xs.data xIdx xStride yData yIdx yStride count)
-    r shape xmap.stride ymap.stride xmap.offset.toScalar.toUSize ymap.offset.toScalar.toUSize
+    r shape xmap.stride ymap.stride xmap.offsetUSize ymap.offsetUSize
     ys.data
 
 /-- Run-time body of `ArrayType.tensorAxpySelf` (axpy within one storage), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by `walk2`, and
-elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
-is kept; the disjointness hypothesis makes the in-place updates agree with the logical
-function. -/
+`@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
+module doc. The result is wrapped by `tensorOfData`, which trusts that the size is kept; the
+disjointness hypothesis makes the in-place updates agree with the logical function. -/
 @[inline] unsafe def tensorAxpySelfImpl {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
   tensorOfData <| walk2
     (fun srcIdx srcStride dstIdx dstStride count buf =>
       axpySelfStrided a buf srcIdx srcStride dstIdx dstStride count)
-    r shape srcMap.stride dstMap.stride srcMap.offset.toScalar.toUSize
-    dstMap.offset.toScalar.toUSize data.data
+    r shape srcMap.stride dstMap.stride srcMap.offsetUSize
+    dstMap.offsetUSize data.data
 
 /-- Run-time body of `ArrayType.tensorScal` (scaling through a layout), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by `walk1`, and
-elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
-is kept. -/
+`@[implemented_by]`. The layouts are read by `walk1`; offsets, strides and bounds are as in the
+module doc. The result is wrapped by `tensorOfData`, which trusts that the size is kept. -/
 @[inline] unsafe def tensorScalImpl {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Tensor K (Fin n) :=
   tensorOfData <| walk1 (fun idx stride count xData => scalStrided a xData idx stride count)
-    r shape xmap.stride xmap.offset.toScalar.toUSize xs.data
+    r shape xmap.stride xmap.offsetUSize xs.data
 
 /-- Run-time body of `ArrayType.tensorDot` (inner product of two layouts), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by `walk2`, and
-elements are read with `ArrayType.uget` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. -/
+`@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
+module doc. -/
 @[inline] unsafe def tensorDotImpl [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : K :=
   walk2
     (fun xIdx xStride yIdx yStride count acc =>
       dotStrided xs.data xIdx xStride ys.data yIdx yStride count acc)
-    r shape xmap.stride ymap.stride xmap.offset.toScalar.toUSize ymap.offset.toScalar.toUSize 0
+    r shape xmap.stride ymap.stride xmap.offsetUSize ymap.offsetUSize 0
 
 /-- Run-time body of `ArrayType.tensorMul` (pointwise product into the layout of `ys`), attached
-with `@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by `walk2`,
-and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because
-arrays have fewer than `USize.size` elements and the offsets stay in range by the layout
-hypotheses of the logical function. The result is wrapped by `tensorOfData`, which trusts
-that the size of `ys` is kept. -/
+with `@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
+module doc. The result is wrapped by `tensorOfData`, which trusts that the size of `ys` is kept. -/
 @[inline] unsafe def tensorMulImpl {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -292,15 +265,13 @@ that the size of `ys` is kept. -/
   tensorOfData <| walk2
     (fun xIdx xStride yIdx yStride count yData =>
       mulStrided xs.data xIdx xStride yData yIdx yStride count)
-    r shape xmap.stride ymap.stride xmap.offset.toScalar.toUSize ymap.offset.toScalar.toUSize
+    r shape xmap.stride ymap.stride xmap.offsetUSize ymap.offsetUSize
     ys.data
 
 /-- Run-time body of `ArrayType.tensorGemv` (`beta • y + alpha • A x`), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by nested `walk2`s,
-and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
-of `y` is kept. -/
+`@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
+the module doc. The result is wrapped by `tensorOfData`, which trusts that the size of
+`y` is kept. -/
 @[inline] unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
     {cols : Shape rc} (alpha beta : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -309,20 +280,18 @@ of `y` is kept. -/
     (_hymap : ymap.Injective) : Tensor K (Fin yn) :=
   let zero : K := 0
   let aColStrides := amap.stride.snd
-  let xOff := xmap.offset.toScalar.toUSize
+  let xOff := xmap.offsetUSize
   tensorOfData <| walk2
     (fun aIdx aRowStride yIdx yStride count yData =>
       gemvRowsStrided cols aColStrides xmap.stride alpha beta zero A.data aIdx aRowStride
         x.data xOff yData yIdx yStride count)
-    ra rows amap.stride.fst ymap.stride amap.offset.toScalar.toUSize
-    ymap.offset.toScalar.toUSize y.data
+    ra rows amap.stride.fst ymap.stride amap.offsetUSize
+    ymap.offsetUSize y.data
 
 /-- Run-time body of `ArrayType.tensorGer` (rank-one update of `A`), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by nested `walk2`s,
-and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
-of `A` is kept. -/
+`@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
+the module doc. The result is wrapped by `tensorOfData`, which trusts that the size of
+`A` is kept. -/
 @[inline] unsafe def tensorGerImpl {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr}
     {cols : Shape rc} (alpha : K)
     (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
@@ -330,20 +299,18 @@ of `A` is kept. -/
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (_hamap : amap.Injective) : Tensor K (Fin an) :=
   let aColStrides := amap.stride.snd
-  let yOff := ymap.offset.toScalar.toUSize
+  let yOff := ymap.offsetUSize
   tensorOfData <| walk2
     (fun xIdx xStride aIdx aRowStride count aData =>
       gerRowsStrided cols ymap.stride aColStrides alpha x.data xIdx xStride y.data yOff
         aData aIdx aRowStride count)
-    rr rows xmap.stride amap.stride.fst xmap.offset.toScalar.toUSize
-    amap.offset.toScalar.toUSize A.data
+    rr rows xmap.stride amap.stride.fst xmap.offsetUSize
+    amap.offsetUSize A.data
 
 /-- Run-time body of `ArrayType.tensorGemm` (`beta • C + alpha • A B`), attached with
-`@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by nested `walk2`s,
-and elements are read with `ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays
-have fewer than `USize.size` elements and the offsets stay in range by the layout hypotheses
-of the logical function. The result is wrapped by `tensorOfData`, which trusts that the size
-of `C` is kept. -/
+`@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
+the module doc. The result is wrapped by `tensorOfData`, which trusts that the size of
+`C` is kept. -/
 @[inline] unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (alpha beta : K)
@@ -356,13 +323,13 @@ of `C` is kept. -/
   let bKStrides := bmap.stride.fst
   let bJStrides := bmap.stride.snd
   let cJStrides := cmap.stride.snd
-  let bOff := bmap.offset.toScalar.toUSize
+  let bOff := bmap.offsetUSize
   tensorOfData <| walk2
     (fun aIdx aIStride cIdx cIStride count cData =>
       gemmRowsStrided js ks bJStrides cJStrides aKStrides bKStrides alpha beta zero
         A.data aIdx aIStride B.data bOff cData cIdx cIStride count)
-    ri is amap.stride.fst cmap.stride.fst amap.offset.toScalar.toUSize
-    cmap.offset.toScalar.toUSize C.data
+    ri is amap.stride.fst cmap.stride.fst amap.offsetUSize
+    cmap.offsetUSize C.data
 
 end Wrappers
 

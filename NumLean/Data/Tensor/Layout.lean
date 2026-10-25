@@ -70,6 +70,12 @@ descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
     (acc : Array Nat) : Array Nat :=
   l.stride.pushAllTo (l.offset.pushTo acc)
 
+/-- The offset of a layout as a `USize`, for the run-time strided kernels
+(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`). -/
+@[inline] def Layout.offsetUSize {p : Rank} {src : Shape p} {n : Nat} (map : Layout src h(n)) :
+    USize :=
+  map.offset.toScalar.toUSize
+
 /-- A compact layout covers its one-dimensional destination exactly once.
 
 This is the layout-level form of a dense tensor view: the tensor domain has the same number of

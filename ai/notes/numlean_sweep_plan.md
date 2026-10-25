@@ -2766,6 +2766,14 @@ The `Vector.getElem_tensor*_eval` lemmas are untouched (Phase 6).
 | `ArrayType.tensorSum_eq` | `ArrayType.tensorSum_eq_vector_tensorSum` |
 | `ArrayType.tensorDot_eq` | `ArrayType.tensorDot_eq_vector_tensorDot` |
 
+### s21: strided kernels: ger through `axpyStrided`, soundness text once, `Layout.offsetUSize` (T21)
+
+- `gerColsStrided` is deleted; `gerRowsStrided` calls `axpyStrided ax y yIdx yStride A aIdx aStride count` (same argument order and element formula `A[a] + ax * y[y]`).
+- The soundness paragraph (`USize` offsets/strides, `lcProof` bounds sound because arrays have fewer than `USize.size` elements and the layouts are in bounds) is now only in the module docs of `StridedTensorAlgebra.lean`, `StridedTensorType.lean` and (added) `TensorScatter.lean`. The wrapper docstrings that repeated it keep what is specific (which `walk`, the `tensorOfData` size trust, disjointness) and refer to the module doc. `copyGatherImpl` keeps its own sentence: it is about `entry * width + j` not wrapping, which is specific.
+- New `Tensor.Layout.offsetUSize (map : Layout s h(n)) : USize := map.offset.toScalar.toUSize` (`@[inline]`, `Data/Tensor/Layout.lean`); it replaces the 24 sites in the three files. It is stated for `Layout s h(n)`, the only case used, because `toScalar` needs a leaf destination.
+
+C check (previous step's build against this one, variable names normalised): `TensorScatter.c`, `TensorOpsBenchmark.c` and `Complex64GemvBenchmark.c` are identical; `StridedTensorType.c` differs only in the order of two `size_t` locals in a declaration line; `StridedTensorAlgebra.c` loses the `gerColsStrided` definitions and its three call sites now call `axpyStrided___redArg` with the same 10 arguments.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 

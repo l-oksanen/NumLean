@@ -14,6 +14,10 @@ axes before the last are run by `Tensor.walk2` (`NumLean/Data/Tensor/LayoutWalk.
 first), the last axis is a count-down loop advancing both offsets by their strides, so destinations that are visited several
 times are updated left to right, in the traversal order of the specification.
 
+Offsets and strides are `USize`, and elements are read with `ArrayType.uget`/`uset` with `lcProof`
+bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in range
+by the layout hypotheses of the logical function.
+
 The instance has `low` priority (storage-specific kernels take precedence). The lawful instance is
 registered only at the specification storage `Array K`: the ordered accumulation is observable for
 floating-point scalars, so float storages deliberately have no `LawfulTensorScatterAddOps`.
@@ -48,19 +52,17 @@ end Loops
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Add K]
 
 /-- Run-time body of `ArrayType.tensorScatterAdd` (ordered scatter-add through two layouts),
-attached with `@[implemented_by]`. Offsets and strides are `USize`, read from the layouts by
-`walk2` (outer axes first, the last axis through `scatterStrided`), and elements are read with
-`ArrayType.uget`/`uset` with `lcProof` bounds: sound because arrays have fewer than `USize.size`
-elements and the offsets stay in range by the layout hypotheses of the logical function. The result
-is wrapped by `tensorOfData`, which trusts that the size of `dst` is kept. -/
+attached with `@[implemented_by]`. The layouts are read by `walk2` (outer axes first, the last axis
+through `scatterStrided`); offsets, strides and bounds are as in the module doc. The result is
+wrapped by `tensorOfData`, which trusts that the size of `dst` is kept. -/
 @[inline] unsafe def tensorScatterAddImpl {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m) :=
   tensorOfData <| walk2
     (fun srcIdx srcStride dstIdx dstStride count dstData =>
       scatterStrided src.data srcIdx srcStride dstData dstIdx dstStride count)
-    r shape srcMap.stride dstMap.stride srcMap.offset.toScalar.toUSize
-    dstMap.offset.toScalar.toUSize dst.data
+    r shape srcMap.stride dstMap.stride srcMap.offsetUSize
+    dstMap.offsetUSize dst.data
 
 /-- Ordered scatter-add through arbitrary layouts: `dst[dstMap i] := dst[dstMap i] + src[srcMap i]`
 for `i` in `for_all` traversal order of the shape. Repeated destinations are updated repeatedly. -/
