@@ -811,6 +811,26 @@ Tests (`Tests/ForAllNotation.lean`, added before the change and passing unchange
 variables (`ForAllIn'.forAllIn' … ⟨sum, count⟩`), and the `break` and `return` errors of `for_all` and
 `for_all_fast`. C of `Tests/ForAllNotation.lean` before and after: byte-identical (`cmp`).
 
+### s7: `Data/Vector/RangeIterator.lean` deleted, `FoldProfile` kept (V8, V9, V30 iterator part)
+
+Following the owner's answer to s1 (option A), `FoldProfile` and `HTuple.Range.foldRange` stay: the
+docstring of `FoldProfile` now names them the fast HTuple loop for hot code (0.27 ms against 2.7 ms for
+`ForInProfile` and 26 ms for `Fold` on the rank-3 benchmark; hand loop 0.27 ms); `Fold` and
+`ForInProfile` stay canonical for proofs and generic code.
+
+Removed names (all of `NumLean/Data/Vector/RangeIterator.lean`, with its imports in `Data/Vector.lean`
+and `NumLean.lean`): `Vector.Range.cons`, `head_cons`, `tail_cons`, `Valid`, `instMembershipRcoVector`,
+the `forInLeafStep` copy, `ForInRank`, `instForIn'RcoVector`, `forInRange`, `card`, `linearIndex`,
+`Enum`, `Enum.Valid`, `instMembershipEnum`, `instForIn'Enum`, `forInEnum`, `instHasEnumRcoVector`.
+`Tests/VectorRangeIterators.lean` keeps the four Vector order examples and checks the rank-3
+`HTuple Nat` range and its `.enum` (8 iterations each) instead. `FloatArrayTensorBenchmark` lost the
+Vector rows and `vector_tail_head3`, `vector_tail_tail_head3`, `vector3_bounds`,
+`inner3VectorRange*`, `inner3VectorEnumRange*` (also the `Buf` variants).
+
+V30: the iterator binders of `HTuple/RangeIterator.lean` are one `variable` block shared by
+`forInLeafStep`, `forInRange`, `foldRange` and `instForIn'RcoHTuple` (statements unchanged; the class
+methods keep their own binders).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
