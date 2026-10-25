@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.HTuple.Order
+public import NumLean.Interfaces.Order
 
 @[expose] public section
 
@@ -35,5 +36,18 @@ example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Prof
 example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) ≤ₑ
     HTuple.prod (HTuple.leaf 0) (HTuple.leaf 2) := by
   simp
+
+/-! Instances generated for the scalar types by `Interfaces/Order.lean`. -/
+
+example : DecidableLT (ColexOrder UInt16) := inferInstance
+example : DecidableLE (ElementwiseOrder Float) := inferInstance
+example : LT (LexOrder Int8) := inferInstance
+example : LinearOrder (LexOrder Int) := inferInstance
+example : LinearOrder (ElementwiseOrder Nat) := inferInstance
+
+example : (LexOrder.mk (3 : Int)) < LexOrder.mk 5 := by decide
+example : (ColexOrder.mk (2 : UInt16)) ≤ ColexOrder.mk 2 := by decide
+example (x y : LexOrder Nat) : x ≤ y ↔ x.val ≤ y.val := Iff.rfl
+example (x y : ColexOrder Int) : x < y ↔ x.val < y.val := Iff.rfl
 
 end Tests.TupleOrderNotation

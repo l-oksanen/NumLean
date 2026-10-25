@@ -941,6 +941,28 @@ those binders (`htupleProdEquiv`, then the `FoldEntries` ones, then the `Fold` o
 `Data/HTuple/ForAllIn.lean`: `variable {α β} [LE α] [LT α] [DecidableLT α]` after the two classes (their
 parameters stay explicit); the six instances keep their binders.
 
+### s15: order wrappers without copy-paste (I18)
+
+`Interfaces/Order.lean` (368 → 206 lines):
+
+- The three copies of `linearOrderOf`/`ltOf`/`leOf` are one generic `@[reducible]` set
+  `linearOrderOfVal`, `ltOfVal`, `leOfVal` (parameterised by the wrapper type constructor and its
+  `val`, with injectivity for the linear order); `LexOrder.linearOrderOf` etc. are one-liners on them,
+  still `@[reducible]` with `x ≤ y` unfolding to `x.val ≤ y.val`. The three structures got `@[ext]`
+  (new `LexOrder.ext`, `ext_iff`, …) for the injectivity argument.
+- The 13 scalar types × 12 instance lines are two local macros, `wrapper_linear_orders Nat Int` and
+  `wrapper_orders UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 Float Float32`, emitting the
+  same instance syntax as before (`set_option hygiene false`, so the auto-generated instance names
+  are unchanged). No global `[LT α] : LT (LexOrder α)` instance.
+- Deleted the unused `NumLean.List.lexLT`, `lexLE`, `colexLT`, `colexLE`, `elementwiseLT`,
+  `elementwiseLE` (grep: no user; the `<ˡ`, `≤ˡ`, … notations use `NumLean.lexLT` etc., which stay).
+- Instance resolution unchanged: the sorted list of all `NumLean.inst*` constants with their types in
+  `Interfaces.Order` is identical before and after (160 instances; only `linearOrderOf._proof_*` and the new
+  `ext` lemmas differ). `Tests/TupleOrderNotation.lean` gets five instance checks for generated scalar
+  instances (`DecidableLT (ColexOrder UInt16)`, `LinearOrder (LexOrder Int)`, …) and four evaluation
+  examples; the HTuple order tests and `Tests/VectorRangeIterators.lean` pass unchanged. The goal's
+  "about 250 lines shorter" came out as 162: the generic block and the two macros take about 50 lines.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
