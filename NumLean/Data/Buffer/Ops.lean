@@ -347,18 +347,27 @@ theorem append_ofByteArray (a b : ByteArray) :
 /-! ### Range copy -/
 
 /-- `dst` with the `len` elements at `dstOff` replaced by the `len` elements of `src` at `srcOff`:
-the byte copy of `len * n` bytes from `srcOff * n` to `dstOff * n`. -/
+the byte copy of `len * n` bytes from `srcOff * n` to `dstOff * n`
+(`Bytes.copyRangeBlocks`). -/
 @[inline] def copyRangeBytes (n : Nat) (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
     ByteArray :=
-  Bytes.copyRange src (srcOff * n) dst (dstOff * n) (len * n) (Nat.add_mul_le_of_le_div n hsrc)
+  Bytes.copyRangeBlocks n src srcOff dst dstOff len (Nat.add_mul_le_of_le_div n hsrc)
     (Nat.add_mul_le_of_le_div n hdst)
+
+omit [NeZero n] in
+theorem copyRangeBytes_eq (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
+    copyRangeBytes n src srcOff dst dstOff len hsrc hdst =
+      Bytes.copyRange src (srcOff * n) dst (dstOff * n) (len * n)
+        (Nat.add_mul_le_of_le_div n hsrc) (Nat.add_mul_le_of_le_div n hdst) :=
+  rfl
 
 omit [NeZero n] in
 @[simp] theorem size_copyRangeBytes (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
-    (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size = dst.size :=
-  Bytes.size_copyRange ..
+    (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size = dst.size := by
+  rw [copyRangeBytes_eq]; exact Bytes.size_copyRange ..
 
 omit [NeZero n] in
 /-- An element in the copied range is the corresponding element of `src`. -/
@@ -378,7 +387,7 @@ theorem read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteA
   have e₁ : (dstOff + k) * n + j = dstOff * n + (k * n + j) := by rw [Nat.add_mul, Nat.add_assoc]
   have e₂ : (dstOff + k - dstOff + srcOff) * n + j = srcOff * n + (k * n + j) := by
     rw [Nat.add_sub_cancel_left, Nat.add_mul, Nat.add_comm (k * n), Nat.add_assoc]
-  rw [e₁, e₂]
+  rw [e₁, e₂, copyRangeBytes_eq]
   exact Bytes.getElem?_copyRange_add _ _ _ _ _ _ _ hkj
 
 omit [NeZero n] in
@@ -389,7 +398,9 @@ theorem read_copyRangeBytes_of_not_mem (src : ByteArray) (srcOff : Nat) (dst : B
     (h : i * n + n ≤ (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size) :
     (read (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) (i * n) h : K) =
       read dst (i * n) (Nat.mul_add_le_of_lt_div hid) := by
-  refine read_congr fun j hj₁ hj₂ => Bytes.getElem?_copyRange_of_disjoint _ _ _ _ _ _ _ ?_
+  refine read_congr fun j hj₁ hj₂ => ?_
+  rw [copyRangeBytes_eq]
+  refine Bytes.getElem?_copyRange_of_disjoint _ _ _ _ _ _ _ ?_
   rcases hi with hi | hi
   · have := Nat.mul_add_le_mul_of_lt n hi
     omega

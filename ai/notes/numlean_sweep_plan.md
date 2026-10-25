@@ -2540,6 +2540,47 @@ the baseline, four rounds under variable load (clock 1.6-3.6 GHz; compare within
 reference as s9 and the baseline in each round; `bucketOffsets+bucketCursors` and `bucketMaps` likewise.
 Checksums equal (4513547829339). `lake build NumLean Tests bucketBenchmark` succeeds with no warnings.
 
+### s11: tensor-of-tensors `set` by `ArrayType.copyRange` (T10)
+
+`HasFlatRepr (Tensor X I)`: `set ks off x h := ArrayType.copyRange x.data 0 ks off (nI * nX) _ _`. The
+whole `WriteBlock` section is deleted (`writeBlockLoop`, `writeBlockImpl`, `writeBlock`,
+`size_writeBlock`, `get_writeBlock_of_not_mem`, `get_writeBlock_of_mem`, about 70 lines with an
+`unsafe` loop); `array_get_set_eq` and `array_get_set_ne` follow from `ArrayType.get_copyRange`,
+`size_set` from `size_copyRange`. The module docstring bullet is updated. `NumLean/Interfaces/README.md`
+did not mention `writeBlock`. `grep writeBlock` over `NumLean/`, `Tests/`, `Benchmarks/` is empty.
+
+**An extra kernel change, needed for the row at small `k`.** With the first version (`copyRangeBytes`
+unchanged) the k = 4 row was slower than the `USize` loop: 19.2-25.3 µs against 15.4-20.2 for 4096
+rows, about 1 ns per row. The libc `memcpy` of 32 bytes is not the cost (1.2 ns in a C test; a byte
+loop is no faster); the generated C of every caller had two more `lean_nat_mul` per row, from
+`copyRangeBytes`' `srcOff * n`, `dstOff * n`, `len * n`. So `copyRangeBytes` now calls the new
+`Bytes.copyRangeBlocks n src srcOff dst dstOff len` (`ByteRepr/Native.lean`, in the precompiled module
+because the interpreter needs the extern symbol; hypotheses `srcOff * n + len * n ≤ src.size` etc.;
+logical body `Bytes.copyRange src (srcOff * n) …`), the same `memcpy` with the three products on unboxed
+scalars in the C (the bounds make the offsets small scalars, as for `Bytes.copyRange`). New lemma
+`Buffer.copyRangeBytes_eq` (`rfl`) for the three proofs that unfolded `copyRangeBytes`; no other
+statement changed.
+
+**C check** (`Benchmarks/TensorOpsBenchmark.c`, `setRows` loop, tensor of tensors): one iteration is
+`flatLength`, one `lean_nat_mul` for the block offset, and one inline `({ … lean_is_exclusive …
+__builtin_memcpy(dst + off * n_, src + 0 * n_, len * n_) … })`; there is no inner element loop and no
+call of `writeBlockLoop`/`uset`. The generic instance (`Tensor.instHasFlatReprTensor`) calls the
+`copyRange` field of the `ArrayType` dictionary; at `Buffer` it is the specialised kernel above.
+
+**s1 rows, old (the s10 library with `writeBlock`) against new** (`tensorOpsBenchmark`, 6 rounds,
+alternating order, `taskset -c 11`, µs per repetition of 4096 / 1024 rows, median over 7 trials, min
+over rounds in brackets; the machine was at load 3-12 and the clock moved by a factor of two between
+rounds, so ratios to the same run's `Float sum x[i]` reference row are also in the log):
+`Float^[4] set x[i] := row` (4096 rows) old 17.6-42.1 [17.1], new 14.4-31.9 [14.4]; `Float^[64] set
+x[i] := row` (1024 rows) old 30.3-70.7 [29.6], new 12.4-27.9 [12.3], i.e. 2.4 times faster. At
+k = 4 the rounds overlap (new slower than old in rounds where the clock was lower for the new run;
+best-of and median are lower for new); at k = 64 new is faster in every round. Checksums equal (-15152,
+-3520).
+
+`lake build NumLean Tests` and the five benchmarks succeed with no warnings; the `tests` executable
+passes. `copySliceBenchmark` was run once after the kernel change (contiguous 1D rows at 0.93-1.02 of
+the `ByteArray.copySlice` reference); the full before/after of the copy rows is the close-out's job.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
