@@ -70,7 +70,7 @@ def zeroRangeRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
     Fold.RangeEquiv
       ((0 : HTuple Nat p)...ns)
       (0...ns.numel : Std.Rco Nat) :=
-  Fold.RangeEquiv.ofSubtypeEquivAll (zeroRangeEquivFin ns)
+  Fold.RangeEquiv.ofSubtypeEquivAll.{0, 0, 0, 0, 0, 0} (zeroRangeEquivFin ns)
 
 open Classical in
 theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]

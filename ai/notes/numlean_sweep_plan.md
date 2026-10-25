@@ -891,6 +891,19 @@ are `ofEntries` and needed no change, nor did the theorem statements. `Tests/Fol
 examples that unfolded `finViewNat 0 n` with `simp [Fold.finViewNat]` also unfold `fromFin`
 (`simp [Fold.finViewNat, Fold.FinRangeView.fromFin]`, one `rfl` for the `Equiv` coercion).
 
+### s12: RangeIso/Embedding binders (I34)
+
+`RangeEquiv`, `RangeIso`, `RangeEmbedding` and `RangeMonoEmbedding` take only `[FoldEntries]` instance
+binders; `[Fold]`/`[LawfulFold]` remain only on `RangeEquiv.ofSubtypeEquivAll`,
+`RangeEquiv.fold_eq_of_pairwise_commutes`, `RangeIso.fold_eq` and `RangeMonoEmbedding.fold_eq_guarded`.
+The 6-line binder header is a `variable` block in `RangeIso.lean` and `Embedding.lean` (the result type of
+the two fold theorems is renamed `γ` → `δ`, since `γ` is the third range's element type). Two facts about
+`variable`: an instance-implicit variable is only included when its outParams are mentioned, so
+`RangeEmbedding` (whose fields never mention `entries`) takes its two `FoldEntries` binders explicitly and
+the later declarations `include` them (`omit iσ in` for `refl`); and because `RangeEquiv` no longer carries
+`Fold`, the universe of `Fold` in `ofSubtypeEquivAll` is not determined by its type, so
+`zeroRangeRangeEquivFin` (`Data/FinHTuple/Fold.lean`) passes it explicitly (`.{0, 0, 0, 0, 0, 0}`).
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
