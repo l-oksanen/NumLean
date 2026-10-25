@@ -449,6 +449,228 @@ Workflow-step-build: changed
 - Gate: full build, tests (`Tests/ForAllNotation.lean`, `Tests/VectorRangeIterators.lean` or its
   replacement), benchmark table in this note.
 
+## Phase 3 decisions
+
+### s1: baseline before any library change (2026-10-25)
+
+**Baseline commit.** The commit of step `phase-3/s1` (find it with `git log --grep 'phase-3/s1'`); it
+changes only this note, so the library is exactly `9b3ef14` (Phase 2 gate). The final step rebuilds it
+with `git archive <that commit> | tar -x` in a scratch directory (symlink `.lake/packages`, copy an
+existing `.lake/build`; see the benchmarking notes in Phase 1/2) and reruns the four benchmarks below
+the same way, interleaved with the new build, to get the before/after table.
+
+**Build status.** All five executables (`blas1FixedCostBenchmark`, `shortRowBenchmark`,
+`forAllBenchmark`, `tensorOpsBenchmark`, `floatArrayTensorBenchmark`) build and link at `9b3ef14`
+without any source or lakefile change (the earlier note that `ForAllBenchmark` and
+`FloatArrayTensorBenchmark` do not compile is out of date). `forAllBenchmark` and `shortRowBenchmark`
+have no `moreLinkLibs := #[libNumLeanNative]` and still link and run. The three that link
+`libNumLeanNative` need `LD_LIBRARY_PATH=.lake/build/lib` when the binary is started directly
+(`lake exe` sets it).
+
+**Method.** Machine: i7-1280P (12th Gen), governor `powersave`, 18 CPUs visible, laptop shared with
+other workflows and a browser. Each run: the executable started alone, `taskset -c 11`, right after a
+gate that waits until CPUs 10 and 11 together are at least 90 % idle over 3 s (the owner's Chrome keeps
+CPU 10 at 5-40 %, so the 97 % used in Phase 1 never opened) and the 1-minute load is below 6;
+`/usr/bin/time` wall/user/sys per run. 4 rounds, each round runs the five executables once, the order
+alternates per round (blas1, shortRow, tensorOps, forAll, floatArray, then reversed). Gate values at
+start: idle 91.6-97.7 %, load 1.7-5.7 (two runs above 3.5: floatArrayTensor round 4 at 5.7 and forAll
+round 4 at 5.0), load after each run 1.7-5.0. No suspend during the runs (`journalctl` shows none; wall ≈ user in
+every run).
+
+Wall time per run in s (rounds 1-4): blas1FixedCost 9.60 / 9.80 / 9.34 / 9.39; shortRow 2.87 / 2.65 /
+2.50 / 2.80; tensorOps 26.05 / 25.81 / 25.75 / 25.94; forAll 107.55 / 105.64 / 108.75 / 107.64;
+floatArrayTensor 17.74 / 18.30 / 19.76 / 16.46 (user time within 0.5 s of wall everywhere).
+
+Tables: one row per benchmark row; each cell is `median / minimum / spread` over the 4 runs of the
+value the benchmark prints for that row, spread = (max − min) / median. The values are the ones in the
+benchmark's own time columns (best trial of the run for `blas1FixedCost` and `shortRow`; median of 7
+trials and minimum of 7 for `tensorOps`; per-run time for `forAll` and `floatArrayTensor`). Checksums
+agree between the compared rows in every run. The wide spreads of 15-25 % at the same rows in all
+rounds are the P-core clock moving with the package power (see the Phase 1 notes); the ratio columns
+of `blas1FixedCost` and `shortRow` are far steadier (1-6 %) and are the ones to compare in the final
+step, together with the same-run rows of `forAll` (`for_all` against `direct nested`/`tail recursive`).
+
+#### Blas1FixedCost (ns per call, best trial; ratio = op / hand-written USize loop)
+
+| row | op ns median / min / spread | ref ns median / min / spread | ratio median / min / spread |
+|---|---|---|---|
+| 2, x + y | 9.35 / 8.9 / 5% | 5.5 / 5.4 / 2% | 1.71 / 1.65 / 4% |
+| 2, a • x | 7.95 / 7.7 / 5% | 5.95 / 5.8 / 3% | 1.33 / 1.32 / 2% |
+| 2, Axpy.axpy a x y | 8.65 / 8.6 / 1% | 5.45 / 5.4 / 2% | 1.58 / 1.55 / 4% |
+| 2, inner Float x y | 11.25 / 8.8 / 23% | 9.2 / 7.3 / 23% | 1.22 / 1.21 / 2% |
+| 16, x + y | 26.4 / 21.7 / 22% | 25.8 / 21.4 / 21% | 1.02 / 1.01 / 2% |
+| 16, a • x | 27.65 / 21.9 / 22% | 18.45 / 14.9 / 21% | 1.49 / 1.48 / 2% |
+| 16, Axpy.axpy a x y | 29.6 / 23.8 / 21% | 26.4 / 21 / 22% | 1.125 / 1.12 / 1% |
+| 16, inner Float x y | 20.3 / 16.6 / 21% | 13.85 / 11.2 / 21% | 1.475 / 1.47 / 1% |
+| 4096, x + y | 5447 / 4445 / 20% | 5408 / 4360 / 21% | 1.005 / 1 / 2% |
+| 4096, a • x | 4036 / 4002 / 4% | 4221 / 4094 / 5% | 0.965 / 0.94 / 4% |
+| 4096, Axpy.axpy a x y | 5411 / 5258 / 5% | 5335 / 5269 / 4% | 1.01 / 1 / 2% |
+| 4096, inner Float x y | 5229 / 4368 / 21% | 5204 / 4402 / 20% | 1.005 / 0.99 / 2% |
+| 1000000, x + y | 1.394e+06 / 1.203e+06 / 15% | 1.399e+06 / 1.201e+06 / 15% | 1 / 1 / 0% |
+| 1000000, a • x | 1.029e+06 / 8.887e+05 / 17% | 1.05e+06 / 8.844e+05 / 17% | 0.995 / 0.97 / 3% |
+| 1000000, Axpy.axpy a x y | 1.395e+06 / 1.185e+06 / 16% | 1.395e+06 / 1.184e+06 / 16% | 1.005 / 0.99 / 2% |
+| 1000000, inner Float x y | 1.345e+06 / 1.162e+06 / 14% | 1.337e+06 / 1.164e+06 / 14% | 1 / 1 / 1% |
+| Float^[2], x + y | 7.25 / 5.9 / 21% | 5.25 / 4.2 / 23% | 1.395 / 1.37 / 3% |
+| Float^[2], a • x | 6.05 / 4.9 / 21% | 5.95 / 4.8 / 22% | 1.015 / 1.01 / 1% |
+| Float^[2], Axpy.axpy a x y | 7.25 / 5.8 / 22% | 5.3 / 4.2 / 23% | 1.38 / 1.36 / 3% |
+| Float^[2], inner Float x y | 10.2 / 9.4 / 17% | 5.35 / 5 / 13% | 1.895 / 1.88 / 4% |
+| Float^[2], lbfgsDirection m=5 | 372.1 / 300 / 23% | 301.5 / 247.8 / 24% | 1.22 / 1.21 / 2% |
+| Float^[2], lbfgsDirection m=10 | 679.2 / 554.9 / 22% | 614 / 501.3 / 21% | 1.11 / 1.08 / 5% |
+
+#### ShortRow (ns per cell, best of 16 trials; `ref` = hand-written loop of the same run)
+
+| row | ns/cell median / min / spread | ref ns/cell median / min / spread | ratio median / min / spread |
+|---|---|---|---|
+| (a) for_all_fast USize, 1 acc, w=8 | 1.34 / 1.27 / 5% | 1.34 / 1.26 / 6% | 1 / 1 / 1% |
+| (c) for_all USize, 1 acc, w=8 | 1.34 / 1.27 / 5% | 1.34 / 1.26 / 6% | 1 / 1 / 1% |
+| (e) for_all_fast UInt64, 1 acc, w=8 | 1.85 / 1.75 / 9% | 1.34 / 1.26 / 6% | 1.385 / 1.38 / 4% |
+| (b) for_all_fast USize, acc + ys, w=8 | 7.755 / 7.58 / 4% | 3.68 / 3.52 / 5% | 2.115 / 2.07 / 6% |
+| (d) for_all USize, acc + ys, w=8 | 23.86 / 23.34 / 3% | 3.635 / 3.52 / 4% | 6.55 / 6.51 / 3% |
+| (f) for_all_fast UInt64, acc + ys, w=8 | 8.425 / 8.25 / 2% | 3.68 / 3.68 / 1% | 2.275 / 2.24 / 3% |
+| (a) for_all_fast USize, 1 acc, w=16 | 1.34 / 1.31 / 2% | 1.34 / 1.27 / 5% | 1 / 1 / 3% |
+| (c) for_all USize, 1 acc, w=16 | 1.34 / 1.26 / 6% | 1.34 / 1.26 / 6% | 1 / 1 / 0% |
+| (e) for_all_fast UInt64, 1 acc, w=16 | 1.58 / 1.49 / 6% | 1.305 / 1.26 / 6% | 1.19 / 1.19 / 4% |
+| (b) for_all_fast USize, acc + ys, w=16 | 4.635 / 4.56 / 4% | 2.885 / 2.77 / 6% | 1.6 / 1.56 / 9% |
+| (d) for_all USize, acc + ys, w=16 | 19.73 / 17.48 / 12% | 2.835 / 2.65 / 8% | 6.91 / 6.61 / 6% |
+| (f) for_all_fast UInt64, acc + ys, w=16 | 4.965 / 4 / 23% | 2.86 / 2.35 / 20% | 1.725 / 1.68 / 6% |
+| (a) for_all_fast USize, 1 acc, w=128 | 1.34 / 1.16 / 13% | 1.315 / 1.12 / 17% | 1.015 / 1 / 4% |
+| (c) for_all USize, 1 acc, w=128 | 1.3 / 1.06 / 22% | 1.3 / 1.06 / 22% | 1 / 1 / 0% |
+| (e) for_all_fast UInt64, 1 acc, w=128 | 1.33 / 1.06 / 23% | 1.3 / 1.06 / 22% | 1.02 / 1 / 2% |
+| (b) for_all_fast USize, acc + ys, w=128 | 2.605 / 2.17 / 17% | 2.31 / 1.89 / 19% | 1.13 / 1.12 / 3% |
+| (d) for_all USize, acc + ys, w=128 | 15.85 / 13.87 / 16% | 2.275 / 1.91 / 18% | 7.01 / 6.96 / 4% |
+| (f) for_all_fast UInt64, acc + ys, w=128 | 2.64 / 2.1 / 21% | 2.295 / 1.85 / 20% | 1.145 / 1.13 / 3% |
+
+#### ForAll (ms per run, 1 000 000 cells)
+
+| row | ms/run median / min / spread |
+|---|---|
+| tail recursive, 0...n, Nat | 6.176 / 5.397 / 19% |
+| tail recursive [Buffer Float], 0...n, Nat | 6.175 / 5.391 / 20% |
+| direct for, 0...n, Nat | 71.65 / 65.35 / 10% |
+| direct for [Buffer Float], 0...n, Nat | 70.48 / 64.58 / 9% |
+| for_all, 0...n, Nat | 69.56 / 66.13 / 9% |
+| for_all [Buffer Float], 0...n, Nat | 70.76 / 66.93 / 9% |
+| tail recursive, 0...n, UInt64 | 2.726 / 2.548 / 8% |
+| tail recursive [Buffer Float], 0...n, UInt64 | 2.721 / 2.54 / 8% |
+| direct for, 0...n, UInt64 | 71.33 / 66.19 / 9% |
+| direct for [Buffer Float], 0...n, UInt64 | 70.89 / 66.43 / 9% |
+| for_all, 0...n, UInt64 | 71.94 / 68.86 / 7% |
+| for_all [Buffer Float], 0...n, UInt64 | 70.83 / 66.95 / 8% |
+| tail recursive, 0...h(n,n,n), Nat | 11.15 / 10.05 / 16% |
+| tail recursive [Buffer Float], 0...h(n,n,n), Nat | 11.34 / 10.15 / 17% |
+| direct nested, 0...h(n,n,n), Nat | 74.49 / 70.27 / 7% |
+| direct nested [Buffer Float], 0...h(n,n,n), Nat | 72.49 / 68.01 / 9% |
+| for_all, 0...h(n,n,n), Nat | 184.9 / 180.4 / 4% |
+| for_all [Buffer Float], 0...h(n,n,n), Nat | 184.7 / 180.1 / 5% |
+| tail recursive, 0...h(n,n,n), UInt64 | 2.735 / 2.687 / 3% |
+| tail recursive [Buffer Float], 0...h(n,n,n), UInt64 | 2.737 / 2.675 / 3% |
+| direct nested, 0...h(n,n,n), UInt64 | 72.1 / 68.02 / 8% |
+| direct nested [Buffer Float], 0...h(n,n,n), UInt64 | 71.73 / 67.57 / 8% |
+| for_all, 0...h(n,n,n), UInt64 | 190.9 / 187.7 / 8% |
+| for_all [Buffer Float], 0...h(n,n,n), UInt64 | 189.3 / 186.8 / 8% |
+
+#### TensorOps (µs per repetition batch; `median us` and `min us` are the benchmark's two columns)
+
+| row | median us median / min / spread | min us median / min / spread |
+|---|---|---|
+| Float Tensor.ofFn, n=4096 | 28.57 / 25.16 / 13% | 28.11 / 23.74 / 17% |
+| Float sum x[i], n=4096 | 13.53 / 13.19 / 6% | 13.08 / 12.86 / 7% |
+| Float set x[i] := v, n=4096 | 13.46 / 12.83 / 5% | 13.3 / 12.66 / 6% |
+| Float x + y, n=4096 | 5.559 / 5.358 / 4% | 5.488 / 5.283 / 5% |
+| Float a • x, n=4096 | 4.177 / 4.103 / 2% | 4.139 / 4.048 / 3% |
+| Float Axpy.axpy a x y, n=4096 | 5.542 / 5.458 / 3% | 5.467 / 5.356 / 4% |
+| Float inner Float x y, n=4096 | 5.508 / 5.491 / 1% | 5.441 / 5.328 / 3% |
+| Float32 sum x[i], n=4096 | 14.26 / 12.64 / 12% | 14.06 / 11.91 / 17% |
+| Float32 set x[i] := v, n=4096 | 13.85 / 13.64 / 3% | 13.63 / 11.69 / 17% |
+| Complex64 sum x[i], n=4096 | 12.36 / 10.42 / 16% | 12.25 / 10.23 / 17% |
+| Complex64 set x[i] := v, n=4096 | 13.14 / 11.6 / 20% | 12.75 / 11.29 / 22% |
+| Complex64 x + y, n=4096 | 10.15 / 8.452 / 18% | 8.406 / 8.268 / 23% |
+| Complex64 c • x, n=4096 | 7.363 / 6.283 / 17% | 6.806 / 6.109 / 21% |
+| Float Tensor.ofFn, n=1000000 | 7109 / 5995 / 16% | 6687 / 5766 / 20% |
+| Float sum x[i], n=1000000 | 3222 / 2837 / 19% | 3110 / 2806 / 21% |
+| Float set x[i] := v, n=1000000 | 2996 / 2866 / 20% | 2858 / 2790 / 23% |
+| Float x + y, n=1000000 | 1241 / 1224 / 17% | 1214 / 1188 / 17% |
+| Float a • x, n=1000000 | 940.3 / 917.2 / 17% | 921.5 / 896.9 / 15% |
+| Float Axpy.axpy a x y, n=1000000 | 1241 / 1220 / 17% | 1212 / 1190 / 18% |
+| Float inner Float x y, n=1000000 | 1174 / 1159 / 19% | 1162 / 1137 / 19% |
+| Float32 sum x[i], n=1000000 | 3236 / 2806 / 21% | 3099 / 2782 / 20% |
+| Float32 set x[i] := v, n=1000000 | 3421 / 2738 / 20% | 3349 / 2703 / 21% |
+| Complex64 sum x[i], n=1000000 | 3135 / 2760 / 13% | 3096 / 2599 / 17% |
+| Complex64 set x[i] := v, n=1000000 | 3446 / 2971 / 15% | 3204 / 2915 / 17% |
+| Complex64 x + y, n=1000000 | 2846 / 2655 / 14% | 2801 / 2634 / 12% |
+| Complex64 c • x, n=1000000 | 2041 / 1787 / 13% | 2011 / 1734 / 14% |
+| Float matVecMul, n=256 | 72.78 / 61.42 / 17% | 71.71 / 60.61 / 18% |
+| Float matMul, n=128 | 3073 / 2604 / 17% | 3025 / 2511 / 20% |
+
+#### FloatArrayTensor (ms per run; only the rows of the FoldProfile/Vector comparison are used for the decision)
+
+| row | ms/run median / min / spread |
+|---|---|
+| matmul direct nested loops | 62 / 61.06 / 3% |
+| matmul direct nested loops [Buffer Float] | 62.57 / 60.99 / 5% |
+| matmul HTuple range | 61.37 / 61.25 / 2% |
+| matmul HTuple range [Buffer Float] | 63.09 / 54.03 / 16% |
+| dense inner3 direct nested loops | 1.844 / 1.677 / 15% |
+| dense inner3 direct nested loops [Buffer Float] | 1.922 / 1.625 / 17% |
+| dense inner3 direct UInt64 uget loops | 0.2744 / 0.2174 / 27% |
+| dense inner3 direct UInt64 uget loops [Buffer Float] | 0.2699 / 0.2331 / 18% |
+| dense inner3 HTuple range | 4.107 / 3.975 / 6% |
+| dense inner3 HTuple range [Buffer Float] | 3.986 / 3.932 / 5% |
+| dense inner3 HTuple enum range | 4.458 / 4.272 / 6% |
+| dense inner3 HTuple enum range [Buffer Float] | 4.383 / 4.336 / 2% |
+| dense inner3 HTuple UInt64 uget range | 2.726 / 2.369 / 14% |
+| dense inner3 HTuple UInt64 uget range [Buffer Float] | 2.759 / 2.396 / 13% |
+| dense inner3 HTuple UInt64 foldRange uget | 0.2714 / 0.2255 / 19% |
+| dense inner3 HTuple UInt64 foldRange uget [Buffer Float] | 0.2688 / 0.2379 / 16% |
+| dense inner3 HTuple UInt64 for_all uget | 26.34 / 24.27 / 12% |
+| dense inner3 HTuple UInt64 for_all uget [Buffer Float] | 25.91 / 22.62 / 26% |
+| dense inner3 HTuple UInt64 foldStepRange uget | 2.757 / 2.684 / 9% |
+| dense inner3 HTuple UInt64 foldStepRange uget [Buffer Float] | 2.827 / 2.701 / 6% |
+| dense inner3 HTuple UInt64 shape direct uget | 0.2661 / 0.2632 / 2% |
+| dense inner3 HTuple UInt64 shape direct uget [Buffer Float] | 0.2665 / 0.2662 / 0% |
+| dense inner3 Vector range | 43.77 / 36.8 / 21% |
+| dense inner3 Vector range [Buffer Float] | 43.68 / 36.78 / 22% |
+| dense inner3 Vector enum range | 43.84 / 42.9 / 7% |
+| dense inner3 Vector enum range [Buffer Float] | 44.17 / 42.5 / 56% |
+
+### s1: owner decision 2, `FoldProfile` and `Data/Vector/RangeIterator.lean` against the canonical `Fold` + `ForInProfile`
+
+Same-process rows of `floatArrayTensorBenchmark`, dense inner product over 96×64×32 (FloatArray and
+`[Buffer Float]` variants); ratio A / B per run (below 1: A is faster), runs 1-4:
+
+| pair (A / B) | variant | run 1 | run 2 | run 3 | run 4 | median |
+|---|---|---|---|---|---|---|
+| foldRange uget (FoldProfile) / for_all uget (Fold) | FloatArray | 0.010 | 0.008 | 0.011 | 0.011 | 0.010 |
+| foldRange uget (FoldProfile) / for_all uget (Fold) | [Buffer Float] | 0.010 | 0.008 | 0.011 | 0.012 | 0.011 |
+| foldRange uget (FoldProfile) / uget range (ForInProfile) | FloatArray | 0.099 | 0.095 | 0.101 | 0.100 | 0.099 |
+| foldRange uget (FoldProfile) / uget range (ForInProfile) | [Buffer Float] | 0.097 | 0.099 | 0.102 | 0.098 | 0.098 |
+| Vector range / HTuple range | FloatArray | 10.118 | 10.777 | 11.448 | 9.258 | 10.448 |
+| Vector range / HTuple range | [Buffer Float] | 10.325 | 11.189 | 11.790 | 9.213 | 10.757 |
+| Vector enum range / HTuple enum range | FloatArray | 9.467 | 10.456 | 10.383 | 9.536 | 9.960 |
+| Vector enum range / HTuple enum range | [Buffer Float] | 9.777 | 10.467 | 15.386 | 9.656 | 10.122 |
+
+Reading of the rows:
+
+- `HTuple UInt64 foldRange uget` is `HTuple.Range.foldRange` (**FoldProfile**). It runs at 0.27 ms,
+  the speed of the hand-written `direct UInt64 uget loops` (0.27 ms) and of `shape direct uget`
+  (0.27 ms).
+- `HTuple UInt64 uget range` is the **ForInProfile** `for … in 0...shape` loop: 2.7 ms, the same as
+  `foldStepRange` (2.7 ms), ten times slower than FoldProfile (paired ratio 0.095-0.102 in all 4 runs,
+  both storage types).
+- `HTuple UInt64 for_all uget` is the **Fold** path (`for_all` over the same shape, `HTuple.Fold`):
+  26 ms, about a hundred times slower than FoldProfile (paired ratio 0.008-0.012).
+- `Vector range` and `Vector enum range` (`Data/Vector/RangeIterator.lean`) are about ten times
+  *slower* than `HTuple range` / `HTuple enum range` (ratios 9.2-15.4 in all runs): they do not win.
+
+**Verdict: FoldProfile wins; `Data/Vector/RangeIterator.lean` does not.** The condition of owner
+decision 2 (a FoldProfile or Vector row consistently faster than its counterpart beyond noise, paired
+ratio below about 0.95 in most runs) holds for FoldProfile in every run (0.095-0.102 against
+ForInProfile, 0.008-0.012 against Fold, both storage types), so FoldProfile is **not** deleted in s7 on
+the authority of the plan alone: the numbers are recorded here and the owner is asked before it is
+kept or deleted (decision 2: "record the numbers and ask before keeping them"). The Vector range
+iterators lose by a factor of ten, so `Data/Vector/RangeIterator.lean` (and its tests) goes in s7
+regardless. The question for the owner and the recommendation are in the step's answer.
+
 ## Phase 4: Scalars: generic logic, names, layout
 Workflow-step-build: changed
 
