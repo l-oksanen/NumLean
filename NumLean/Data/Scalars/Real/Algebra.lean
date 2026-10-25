@@ -53,17 +53,13 @@ instance : ComplexPairOps Real Complex where
 
 instance : ComplexOf ℝ ℂ where
 
-noncomputable instance : Axpy ℝ ℝ where
-  axpy a x y := a * x + y
+noncomputable instance : Axpy ℝ ℝ := Axpy.ofSMulAdd ℝ ℝ
 
-instance : LawfulAxpy ℝ ℝ where
-  axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
+instance : LawfulAxpy ℝ ℝ := Axpy.lawfulAxpy_ofSMulAdd ℝ ℝ
 
-noncomputable instance : Axpy ℂ ℂ where
-  axpy a x y := a * x + y
+noncomputable instance : Axpy ℂ ℂ := Axpy.ofSMulAdd ℂ ℂ
 
-instance : LawfulAxpy ℂ ℂ where
-  axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
+instance : LawfulAxpy ℂ ℂ := Axpy.lawfulAxpy_ofSMulAdd ℂ ℂ
 
 /-! Rational casts and decimal literals at `ℝ` through the NumLean hierarchy are Mathlib's
 (generic `[ROps R]` code gets `OfScientific R` from Mathlib's `NNRatCast.toOfScientific`), so

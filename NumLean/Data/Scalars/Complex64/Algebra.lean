@@ -236,8 +236,7 @@ instance : ComplexPairOps Float Complex64 where
 
 instance : ComplexOf Float Complex64 where
 
-instance : Axpy Complex64 Complex64 where
-  axpy a x y := a * x + y
+instance : Axpy Complex64 Complex64 := Axpy.ofSMulAdd Complex64 Complex64
 
 /-- Real axpy on the components: `a • x + y` without going through `algebraMap a : Complex64`. -/
 instance : Axpy Float Complex64 where

@@ -236,8 +236,7 @@ instance : ComplexPairOps Float32 Complex32 where
 
 instance : ComplexOf Float32 Complex32 where
 
-instance : Axpy Complex32 Complex32 where
-  axpy a x y := a * x + y
+instance : Axpy Complex32 Complex32 := Axpy.ofSMulAdd Complex32 Complex32
 
 /-- Real axpy on the components: `a • x + y` without going through `algebraMap a : Complex32`. -/
 instance : Axpy Float32 Complex32 where

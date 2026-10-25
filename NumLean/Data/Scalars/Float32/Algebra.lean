@@ -135,7 +135,6 @@ instance : ROps Float32 where
   isFinite := Float32.isFinite
   isInf := Float32.isInf
 
-instance : Axpy Float32 Float32 where
-  axpy a x y := a * x + y
+instance : Axpy Float32 Float32 := Axpy.ofSMulAdd Float32 Float32
 
 end NumLean

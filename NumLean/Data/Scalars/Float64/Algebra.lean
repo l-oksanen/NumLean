@@ -134,7 +134,6 @@ instance : ROps Float where
   isFinite := Float.isFinite
   isInf := Float.isInf
 
-instance : Axpy Float Float where
-  axpy a x y := a * x + y
+instance : Axpy Float Float := Axpy.ofSMulAdd Float Float
 
 end NumLean

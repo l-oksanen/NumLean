@@ -244,6 +244,14 @@ Workflow-step-build: changed
 - S13: the `NatCast UInt8` diamond was not real (Mathlib has no global `NatCast UInt8`), so this is
   deduplication only: `OfNat UInt8` comes from core's `UInt8.instOfNat`, `NatCast UInt8` is
   `attribute [instance] UInt8.natCast`; `Tests/VectorSpaceDiamonds.lean` checks both.
+- S11: the six scalar `Axpy K K` instances (`Float`, `Float32`, `Complex64`, `Complex32`, `ℝ`, `ℂ`) are
+  now `Axpy.ofSMulAdd K K`, and `LawfulAxpy ℝ ℝ`/`ℂ ℂ` are `Axpy.lawfulAxpy_ofSMulAdd`. The fused
+  `Axpy Float Complex64`/`Axpy Float32 Complex32` stay. `Tests/AxpyCompiler.lean` (new, in `Tests.lean`)
+  checks the final IR of generic `Axpy.axpy` at `Float`, `Float32` and `Float × Float`: only
+  `Float.mul`/`Float.add`, no `Axpy` dictionary, no `box` (except the pair fields of the `Prod` case).
+  It passed on the hand-written instances and still passes after the change, so rule 2 was not needed:
+  `Axpy.ofSMulAdd` is not `@[inline]`. `Tests/Axpy.lean` has `rfl` checks that the six instances
+  compute `a * x + y`, i.e. `•` at these types is `Mul.toSMul`.
 
 ## Phase 3: Loops and iteration
 Workflow-step-build: changed
