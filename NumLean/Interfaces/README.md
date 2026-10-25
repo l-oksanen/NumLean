@@ -313,7 +313,8 @@ are `Tests/STensor*.lean`.
 * **Instances**, all declared on `STensor R s` and derived from `STensorOps`, so they are found at a
   variable shape: `Zero` (`const 0`), `Add`, `Sub`, `Neg`, `SMul R` (`Ops.lean`); `GetElem` by
   `FinHTuple s`, and at ranks 1 and 2 by `Fin n`, `Nat` (with `i < n`), `Fin m × Fin n`,
-  `Nat × Nat` (`GetElem.lean`; `getElem_eq_get` unfolds them); `HasFlatRepr (STensor R s) Ks s.numel` for every
+  `Nat × Nat` (`GetElem.lean`). `x.get i` and `Fin` indices rewrite to `x[i]` with `Nat` indices (`get_eq_getElem`,
+  `getElem_ix1/ix2`, `getElem_fin`, `getElem_fin₂`, as `Fin.getElem_fin` in core); `HasFlatRepr (STensor R s) Ks s.numel` for every
   `ArrayType Ks R` and `HasDefaultFlatRepr` (`HasFlatRepr.lean`), so `Tensor (STensor R s) I` is a
   packed buffer of `nI * s.numel` scalars; `Inner R (STensor R h(n))` and
   `RNorm (STensor R h(n)) R` (`LinAlg.lean`).
@@ -366,12 +367,13 @@ are `Tests/STensor*.lean`.
 The `XOps`/`LawfulXOps` convention of this README has no class split here:
 
 * **The componentwise laws hold for every scalar, floats included**, and are theorems from
-  `STensorOps.get_ofFn`: `getElem_ofFn`, `getElem_const` (`GetElem.lean`), `getElem_zero`,
-  `getElem_add`, `getElem_sub`, `getElem_neg`, `getElem_smul`, `getElem_set` (`Ops.lean`),
-  `getElem_ofFn1`, `getElem_ofFn2` (`Notation.lean`), `getElem_outer`, `getElem_transpose`,
+  `STensorOps.get_ofFn`: `getElem_ofFn*`, `getElem_const*` (`GetElem.lean`), `getElem_zero`,
+  `getElem_add`, `getElem_sub`, `getElem_neg`, `getElem_smul` (and their `_nat`/`_nat₂` forms),
+  `getElem_set*` (`Ops.lean`), `getElem_ofFn1`, `getElem_ofFn2` (`Notation.lean`), `getElem_outer`, `getElem_transpose`,
   `getElem_matVecMul`, `getElem_matMul` (`LinAlg.lean`), and the image laws `toVec_add`, `toMatrix_smul`,
-  `toMatrix_transpose`, … (`Matrix.lean`). The `simp` normal form is `x[i]`, with a `Nat` index at
-  ranks 1 and 2 as for `Array` in core: `x.get i` rewrites to `x[i]` (`get_eq_getElem`, `get_ix1`,
+  `toMatrix_transpose`, … (`Matrix.lean`). `x[i]` with `i : Nat` is the `simp` normal form at ranks 1 and 2 (as for `Array` in core) and `x[i]`
+  with `i : FinHTuple s` at a general shape. The `STensorOps` fields `get_ofFn`, `ofFn_get`, `get_const`
+  stay as the class's laws. Rewriting: `x.get i` rewrites to `x[i]` (`get_eq_getElem`, `get_ix1`,
   `get_ix2`), `x[ix1 i]` and a `Fin` index `x[i]` to `x[(i : ℕ)]` (`getElem_ix1`, `getElem_fin`,
   and `_ix2`, `_fin₂` at rank 2), and the laws come in the `FinHTuple s` form and the `Nat` forms
   (`getElem_add_nat`: `(x + y)[i] = x[i] + y[i]`, `getElem_add_nat₂`: `(x + y)[i, j] = …`). At

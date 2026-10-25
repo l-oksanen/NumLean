@@ -63,7 +63,8 @@ lambda lifting, `⟨i, by decide⟩` literals) still hold.
      not unroll, closed forms may appear only as branches of a dispatch on a literal `n` inside the
      generic definition, each with a theorem that it equals the generic formula.
 4. **Laws as theorems, no extra class:** componentwise laws (`(x + y)[i] = x[i] + y[i]`, `set`,
-   `transpose`, …) follow from `get_ofFn` and hold for floats too; contraction laws
+   `transpose`, …) follow from `get_ofFn` and hold for floats too; they are stated in the `x[i]` form, with
+   `Nat` indices at ranks 1 and 2 and `FinHTuple s` indices at a general shape (review round 1); contraction laws
    (`dot x y = ∑ i, x[i] * y[i]`, `(A.matVecMul v)[i] = ∑ j, A[i, j] * v[j]`, `matMul`, `outer`,
    `det`, `inv`) are theorems with a commutative-ring (resp. field) hypothesis on `R`, so they cannot be
    applied at `Float`.
@@ -105,16 +106,16 @@ Status: **done** (2026-10-24). Exit test: `Tests/STensorExit.lean`.
 
 | module (`NumLean/Data/STensor/…`) | names |
 |---|---|
-| `Basic` | `STensorOps` (`get`, `ofFn`, `const`, `get_ofFn`, `ofFn_get`, `get_const`), `STensor`, `STensor.get/ofFn/const`, `ext`, `FinHTuple.ix1/ix2` |
+| `Basic` | `STensorOps` (`get`, `ofFn`, `const`, `get_ofFn`, `ofFn_get`, `get_const`), `STensor`, `STensor.get/ofFn/const`, `FinHTuple.ix1/ix2` (`ext` is in `GetElem`, stated with `x[i]`; the wrappers `get_ofFn`, `get_const` are gone) |
 | `Real` | the ℝ instance (`fun s => FinHTuple s → ℝ`, `const c := fun _ => c`) |
 | `Packed` | `STensor.Packed` (fallback), `get/uget/read/ofFn`, row-major laws |
 | `Generate` | `generate_stensor_family`, `generate_stensor_flat_writer`, `Generate.coveredShapes` |
 | `Float64`, `Float32` | the generated families `T…`, `Rep`, `get`, `ofFn`, `const`, laws, `instSTensorOps` |
-| `GetElem` | `x[i]` for `FinHTuple s`, `Fin`, `Nat`, `Fin × Fin`, `Nat × Nat` |
-| `Ops` | `Zero` (as `const 0`), `Add`, `Sub`, `Neg`, `SMul R` and their laws |
+| `GetElem` | `x[i]` for `FinHTuple s`, `Fin`, `Nat`, `Fin × Fin`, `Nat × Nat`; the normal form `get_eq_getElem`, `getElem_ix1/ix2`, `get_ix1/ix2`, `getElem_fin`, `getElem_fin₂`; `getElem_ofFn`/`_nat`/`_nat₂`, `getElem_const`/`_nat`/`_nat₂`, `ofFn_getElem`, `ext` |
+| `Ops` | `Zero` (as `const 0`), `Add`, `Sub`, `Neg`, `SMul R` and their laws `getElem_zero/add/sub/neg/smul` with `_nat`, `_nat₂` forms |
 | `HasFlatRepr` | `flatIndex`, `unflatten`, `STensor.readFlat/writeFlat`, `instHasFlatRepr`, `instHasDefaultFlatRepr` |
-| `Convert` | `toTensor/ofTensor`, `ofTensors/toTensors`, `getElem_ofTensors/toTensors` |
-| `Notation` | `⊞` at an expected `STensor`, `ofFn1/ofFn2`, delaborators |
+| `Convert` | `toTensor/ofTensor`, `ofTensors/toTensors`, `getElem_ofTensors/toTensors`, `getElem_ofTensor` (+ `_nat`, `_nat₂`) |
+| `Notation` | `⊞` at an expected `STensor`, `ofFn1/ofFn2`, `getElem_ofFn1/2`, delaborators |
 | `NumLean/Interfaces/HasFlatRepr/OfFlatFn` | `HasFlatRepr.ofFlatFn`, `ofFlatFnWithSet`, `ofFlatFnWithGetSet`, `writeFlat`, `readFlat`, `pushFlatFrom` |
 
 ### IR results (`Float`, `Tests/STensorExit.lean`, `Tests/STensorFamily.lean`, `Tests/STensorOps.lean`)
@@ -232,7 +233,7 @@ row-major (`flatIndex`, with non-recursive rank-1/rank-2 fast paths, and `unflat
 
 ## Phase 2: Operations written once, laws, ℝ specs [done]
 
-- Items 3 and 4 (all done, see `## Phase 2 results`), and `Inner`/`RNorm` at rank 1 (from item 1; they need `dot` and `norm`). State the laws
+- Items 3 and 4 (all done, see `## Phase 2 results`), and `Inner`/`RNorm` at rank 1 (from item 1; they need `dot` and `norm`). **Superseded by review round 1** (`x[i]` is the normal form): State the laws
   with simp's normal form in mind: `getElem_eq_get` is `@[simp]`, so simp rewrites `x[i]` to `x.get i` and
   the `getElem_*` simp lemmas whose left side indexes an `STensor` (in `Ops.lean`, `Notation.lean`, and
   `getElem_ofTensor` in `Convert.lean`) are redundant under `simp`; give the `get` form first. The
@@ -250,7 +251,7 @@ main theorems; IR checks and operation counts recorded.
 
 ## Phase 2 decisions [done]
 
-- The `getElem_*` lemmas whose left side indexes an `STensor` (`getElem_zero/add/sub/neg/smul`, `getElem_ofFn`, `_fin`, `_nat`, `_fin₂`, `_nat₂`, `getElem_ofFn1/2`, `getElem_ofTensor`) lost `@[simp]`: simp rewrites `x[i]` to `x.get i` by `getElem_eq_get`, so the `get_*` lemmas are the simp normal form and the `getElem_*` ones stay as plain theorems for `rw`.
+- **Superseded by review round 1** (`x[i]` is the normal form, the `get_*` laws are gone): The `getElem_*` lemmas whose left side indexes an `STensor` (`getElem_zero/add/sub/neg/smul`, `getElem_ofFn`, `_fin`, `_nat`, `_fin₂`, `_nat₂`, `getElem_ofFn1/2`, `getElem_ofTensor`) lost `@[simp]`: simp rewrites `x[i]` to `x.get i` by `getElem_eq_get`, so the `get_*` lemmas are the simp normal form and the `getElem_*` ones stay as plain theorems for `rw`.
 - `det` (s6) uses the dispatch variant, not `@[inline_if_reduce]`: LCNF inlines a recursive declaration only if it is `@[inline_if_reduce]` and the argument it cases on is a let-bound constructor application, and a `Nat` literal is not one, so `detFn 2 a` stays a call (probed). `det A = detUnrolled n fun i j => A[i, j]`; `detUnrolled` matches `0 | 1 | 2 | 3 | 4 | n + 5`, its branches for `n ≤ 4` are iterates of the one `@[inline]` Laplace step `detStep` (written with `fun b => detStep … b`), and `n + 5` calls the plain recursion `detFn` (`detFn_eq_det`, `det_eq_det` under `CommRing`; `detStep_detFn`, `detUnrolled_two/_three/_four`, `detUnrolled_eq_detFn` tie the branches to it). For the code to fold: the reads and the inner call in `detStep` are under `inline` (otherwise the component function and the minors stay lambda-lifted closures), the indices are `⟨0, _⟩`, `⟨i + 1, _⟩` and `succAboveNat` (`Nat` comparison; the compiler has no `Nat.mod` folder, so `(0 : Fin n)` does not fold, and `Fin.succAbove` is not inlined), `detFn` has no `inline` markers (they stay in its saved code and fail when it is specialized in another module), and the last pattern is `n + 5`, not `n` (a `Nat.decEq` chain is folded only after specialization, which left an unused `detFn` specialization in every module using `det`). Measured at `Float` (`Tests/STensorDet.lean`), straight-line with no `ctor_`: `h(2, 2)` 2 `Float.mul`, 1 `Float.sub` (PR #11's `det2`: the same); `h(3, 3)` 9 `Float.mul`, 4 `Float.sub` + 1 `Float.add` (PR #11's `det3`: the same, 9 and 5); `h(1, 1)` and `h(4, 4)` also straight-line (`h(4, 4)`: 28 `Float.mul`, 17 `Float.add`/`Float.sub`, the 2×2 minors shared by the compiler's CSE). `h(5, 5)` and larger run the recursion.
 - `inv` (s7) is one generic `@[inline]` definition in `Det.lean`, a match on `0 | 1 | n + 2`: `0` at `n = 0`, `const (1 / det A)` at `n = 1` (`1 / A₀₀`, no `* 1`), and at `n + 2` `let r := 1 / det A; let nr := -r; ⊞ i j => detUnrolled (n + 1) (minor of A without row j and column i) * if (i + j) &&& 1 = 0 then r else nr`. Sign choice: `r` and `-r` are computed once (one `Float.neg` in all) and the parity at the literal index picks one; the parity test is `&&& 1` because the compiler folds `Nat.land` but has no `Nat.mod` folder. The minors are read from `A` directly (`fun k l => A[succAboveNat j k, succAboveNat i l]`): a minor of the component function `fun i j => A[i, j]` with `inline` markers fails to compile generically (“`inline` applied to parameters”). Laws under `[Field R]`: `toMatrix_inv : A.inv.toMatrix = A.toMatrix⁻¹` with no hypothesis (`Matrix.inv_def`, `Ring.inverse_eq_inv'`, `Matrix.adjugate_fin_succ_eq_det_submatrix`), and `toMatrix_matMul_inv`, `toMatrix_inv_matMul` for `A.det ≠ 0`. Measured at `Float` (`Tests/STensorDet.lean`), straight-line, one `ctor_`, one `Float.div`; totals are `mul + add + sub + neg + div`: `h(2, 2)` 6 `mul`, 1 `sub`, 1 `neg`, 1 `div` = 9 (PR #11's `inv2`: 10, with 2 `neg`); `h(3, 3)` 30 `mul`, 11 `add`/`sub`, 1 `neg`, 1 `div` = 43 (PR #11's `inv3`: 43). At `h(3, 3)` the compiler's CSE shares the three first-row minors of `det A` with the first column of the adjugate (entries `(0, 0)`, `(1, 0)`, `(2, 0)`: 6 `mul` and 3 `sub` saved); it shares the same in PR #11's `inv3` (`c00`, `c20` whole, and the two products of `c10`), so both are 43. `h(1, 1)` is one `Float.div` with no constructor (the 1×1 type is unboxed); `h(4, 4)` is straight-line too (104 `mul`, 53 `add`/`sub`, 1 `neg`, 1 `div`, one `ctor_`); `h(5, 5)` uses the `detFn` recursion for `det A`.
 
@@ -265,7 +266,7 @@ dependencies of the laws: `Tests/STensorAxioms.lean`.
 |---|---|
 | `Generate` | `generate_unrolled_sums`, `Generate.maxVectorLength` |
 | `Sum` | `unrolledSum`, `unrolledAltSum` (scalar-generic, `Add`/`Sub`/`Zero` only; unrolled for `n ≤ 16`, `Fin.foldl` above), `unrolledSum_eq_sum` (`AddCommMonoid`), `unrolledAltSum_eq_sum` (`CommRing`, the sign convention of `Matrix.det_succ_row_zero`) |
-| `Ops` | `set`, `get_set`, `get_set_self`, `get_set_of_ne`, `flatIndex_eq_iff` (besides `0`, `+`, `-`, `-x`, `a • x` of Phase 1) |
+| `Ops` | `set`, `getElem_set`, `getElem_set_self`, `getElem_set_of_ne`, `getElem_set_ix1/ix2`, `flatIndex_eq_iff` (besides `0`, `+`, `-`, `-x`, `a • x` of Phase 1) |
 | `LinAlg` | `dot`, `norm`, `outer`, `matVecMul`, `matMul`, `transpose`, `trace`, `ddot`; `Inner R (STensor R h(n))` (`inner_eq_dot`), `RNorm (STensor R h(n)) R` (`rnorm_eq_norm`); `getElem_outer`, `getElem_transpose`, `getElem_matVecMul`, `getElem_matMul` (simp, `x[i]` form with `Nat` indices, true for floats) |
 | `Matrix` | `toVec`, `toMatrix`, `toVec_apply`, `toMatrix_apply`, injectivity, the elementwise laws `toVec_add/sub/neg/smul/zero`, `toMatrix_add/sub/neg/smul/zero/transpose/outer` (floats included); under `CommRing`: `dot_eq_sum`, `dot_eq_dotProduct`, `getElem_matVecMul_eq_sum`, `toVec_matVecMul`, `getElem_matMul_eq_sum`, `toMatrix_matMul`, `trace_eq_trace`, `ddot_eq_sum`, `ddot_eq_trace` |
 | `Det` | `det`, `inv`, `detFn`, `detStep`, `detUnrolled`, `succAboveNat`; `detFn_eq_det`, `det_eq_det` (`CommRing`), `toMatrix_inv`, `toMatrix_matMul_inv`, `toMatrix_inv_matMul` (`Field`) |
@@ -335,13 +336,13 @@ that load, 6 s of it imports). Statements, generator and generated definitions a
 ### Dependency guards
 
 `Tests/STensorAxioms.lean`: `#guard_axioms` (the check of `Tests/ExactnessAxioms.lean`) on `unrolledSum_eq_sum`, `unrolledAltSum_eq_sum`, the
-`getElem_set*` and `getElem_outer/transpose/matVecMul/matMul` laws, every `Matrix.lean` law, `detFn_eq_det`,
+`getElem_set*` (`x[i]` form) and `getElem_outer/transpose/matVecMul/matMul` laws, every `Matrix.lean` law, `detFn_eq_det`,
 `det_eq_det`, `toMatrix_inv`, `toMatrix_matMul_inv`, `toMatrix_inv_matMul` and every ℝ spec: only
 `propext`, `Classical.choice`, `Quot.sound`.
 
 ### Decisions taken
 
-- **Simp normal form (s1).** The `getElem_*` lemmas whose left side indexes an `STensor` lost
+- **Simp normal form (s1), superseded by review round 1 (`x[i]` is the normal form).** The `getElem_*` lemmas whose left side indexes an `STensor` lost
   `@[simp]`: simp rewrites `x[i]` to `x.get i` (`getElem_eq_get`), so the `get_*` lemmas are the
   normal form and the `getElem_*` ones stay as plain theorems for `rw`.
 - **Sums (s2).** One scalar-generic `unrolledSum` / `unrolledAltSum`, generated once, left-associated,
@@ -700,7 +701,7 @@ the values and `rfl` for the zero-copy conversions; the forms at `ℝ` are `nonc
 | `Float3` (`@[unbox]`, fields `x y z`) | `STensor Float h(3)`, which is `NumLean.STensor.Float64.T3` (`rfl`) | `p.x` becomes `p[0]` (a numeral; it folds to one field read, `Tests/STensorExit.lean`). `@[unbox]` has no effect on a three-field structure (`## Measured facts`): `Float3` was already a heap object with unboxed fields, as `T3` is. FMM's `Float3.comp` with a `Nat` match is the slow form `PERFORMANCE.md` measured (8.8–9.4 against 5.9–6.8 ns per element for `.x .y .z`); `p[i]` at a run-time `i` is a dispatch of the same kind, so hot code reads numerals. `STensor` is not reducible: `p.x0` does not elaborate, write `p[0]` |
 | `Float32x3` (named in the A6 row, not defined in FMM's code) | `STensor Float32 h(3)` = `NumLean.STensor.Float32.T3` (`rfl`) | the same code at `Float32` (test: `sumXYZ32`, `dist`) |
 | `VecOf ℝ 3 (EuclideanSpace ℝ (Fin 3))` (`instVecOfReal3`, `euclidean3Equiv`) | `STensor ℝ h(3)` = `FinHTuple h(3) → ℝ` (`rfl`) | The Euclidean view is `STensor.toEuclidean`, with `norm_real : x.norm = ‖x.toEuclidean‖`, `rnorm_real`, and `inner_real : inner ℝ x y = inner ℝ x.toEuclidean y.toEuclidean` (`STensor.dot x y` is that through `STensor.inner_eq_dot`). Caveat: `STensor ℝ s` has no `Norm` of its own, and `‖x‖` on the unfolded function model `FinHTuple s → ℝ` would be the sup norm of `Pi`, not FMM's Euclidean norm; state norms through `toEuclidean`. `Inhabited (STensor ℝ h(3))` is not found either (`STensor` is not reducible, so Mathlib's `Pi` instance does not apply; see the `Inhabited` row) |
-| `comp p i` (`Fin dim → R`) | `p[i]` | `p[i]` at `i : Fin 3` elaborates for `Float`, `Float32` and `ℝ`; a `Nat` index needs `i < 3` (`p[i]` with `h : i < 3` in the context); `p.get (FinHTuple.ix1 i)` is the unabbreviated form (`rfl`) |
+| `comp p i` (`Fin dim → R`) | `p[i]` | simp rewrites `p.get (ix1 i)` to `p[↑i]`; `p[i]` at `i : Fin 3` elaborates for `Float`, `Float32` and `ℝ`; a `Nat` index needs `i < 3` (`p[i]` with `h : i < 3` in the context); `p.get (FinHTuple.ix1 i)` is the unabbreviated form (`rfl`) |
 | `ofComps f` | `⊞ i => f i` (expected type `STensor R h(dim)`) or `STensor.ofFn1 f` | The two are `rfl`-equal (test: `ofComps`, `ofComps'`). A fill `⊞ _ => c` is `STensor.const c`, which is also what `0` is: never `STensor.ofFn1 fun _ => c`, which does not compile at a covered shape (`Ops.lean`) |
 | `+`, `-` | `+`, `-` | `[Add R]`, `[Sub R]`; the instances are on `STensor R s` |
 | `smul s a` | `s • a` | `SMul R (STensor R s)`, `[Mul R]` |
@@ -729,3 +730,40 @@ the values and `rfl` for the zero-copy conversions; the forms at `ℝ` are `nonc
    in the specialized loops, at most one allocation per target) and benchmarks (`fmmtest 3d points`,
    `3d styles`).
 7. Close the A6 row in `NUMLEAN_GAPS.md` (as for A5: "FIXED upstream in NumLean …" with the revision).
+
+## Review round 1 (PR #16, owner 2026-10-25): x[i] is the simp normal form
+
+Decision (the four points of the review). In Lean core `x[i]` with `i : Nat` is the simp normal
+form (`Array.get_eq_getElem`, `Fin.getElem_fin`); the first design did the opposite.
+
+1. **Direction reversed.** `getElem_eq_get`, `getElem_fin_eq_get`, `getElem_nat_eq_get`,
+   `getElem_fin₂_eq_get`, `getElem_nat₂_eq_get` lost `@[simp]` (plain `rfl` theorems for `rw`). New
+   simp lemmas: `get_eq_getElem` (`x.get i = x[i]`, general `FinHTuple s`), `get_ix1`/`get_ix2` and
+   `getElem_ix1`/`getElem_ix2` (to `Nat` indices).
+2. **`Fin` indices simp to `Nat` indices**: `getElem_fin` (rank 1), `getElem_fin₂` (rank 2).
+3. **Componentwise laws in `x[i]` form**, `Nat` form at ranks 1 and 2 and `FinHTuple` form at a general
+   shape; the `get`-form laws are removed. `STensorOps.get_ofFn`/`ofFn_get`/`get_const` stay as the
+   class's laws. At rank 2 the bounds `i < m`, `j < n` are separate side conditions: simp proves them
+   for `↑i` of a `Fin` and for literals, `simp [hi, hj]` otherwise.
+4. **Tests** for the normal form.
+
+New lemma names per module:
+
+| module | names |
+|---|---|
+| `GetElem` | `get_eq_getElem`, `getElem_ix1/ix2`, `get_ix1/ix2`, `getElem_fin`, `getElem_fin₂`, `getElem_ofFn`/`_nat`/`_nat₂`, `getElem_const`/`_nat`/`_nat₂`, `ofFn_getElem`, `ext` (moved from `Basic`) |
+| `Basic` | `get_ofFn`, `get_const` wrappers and old `ext` removed |
+| `Ops` | `getElem_zero/add/sub/neg/smul` with `_nat`, `_nat₂`; `getElem_set`, `getElem_set_self`, `getElem_set_of_ne`, `getElem_set_ix1/ix2` |
+| `Notation` | `getElem_ofFn1`, `getElem_ofFn2` |
+| `Convert` | `getElem_ofTensor` (simp), `getElem_ofTensor_nat/_nat₂`; `get_ofTensor` removed |
+| `HasFlatRepr` | `getComp_eq_getElem` (was `getComp_eq_get`) |
+| `LinAlg` | `getElem_outer/transpose/matVecMul/matMul` (`Nat` indices) |
+| `Matrix` | `getElem_matVecMul_eq_sum`, `getElem_matMul_eq_sum` (were `get_…_eq_sum`); `toVec_apply`, `toMatrix_apply`, `dot_eq_sum`, `ddot_eq_sum` in `x[i]` form |
+
+New test module `Tests/STensorSimpNF.lean` (imported by `Tests.lean`): `by simp` examples for
+`(x + a • y)[i] = x[i] + a * y[i]`, `Fin` indices ending in the `Nat` form, `(ofFn f)[i, j]`, `set`,
+`outer`, `transpose`, `matVecMul`, `matMul`, and `simp?` guards that the `Nat` laws are used, never
+`get`. The other STensor tests state their laws with `x[i]`.
+
+The code, the IR and the benchmarks are unchanged: only theorems, attributes and docstrings changed
+(the `sproj`/`ctor_` checks pass as before).
