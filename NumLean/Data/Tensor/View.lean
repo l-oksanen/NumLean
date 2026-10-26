@@ -312,12 +312,11 @@ instance : VMul (View R I IX) (View R (I × J) IA) (Tensor R J) where
 
 -- Tensor / View: vector matrix product
 instance : VMul (Tensor R I) (View R (I × J) IA) (Tensor R J) where
-  vmul x A := vecMatMul ({ data := x, layout := .id ishape } : View R I I) A
+  vmul x A := vecMatMul x.toView.toView A
 
 -- View / Tensor: vector matrix product
 instance : VMul (View R I IX) (Tensor R (I × J)) (Tensor R J) where
-  vmul x A :=
-    vecMatMul x ({ data := A, layout := .id (ishape.prod jshape) } : View R (I × J) (I × J))
+  vmul x A := vecMatMul x A.toView.toView
 
 end View
 
@@ -366,12 +365,11 @@ instance : VMul (View R (I × J) IA) (View R J IY) (Tensor R I) where
 
 -- View / Tensor: matrix vector product
 instance : VMul (View R (I × J) IA) (Tensor R J) (Tensor R I) where
-  vmul A y := matVecMul A ({ data := y, layout := .id jshape } : View R J J)
+  vmul A y := matVecMul A y.toView.toView
 
 -- Tensor / View: matrix vector product
 instance : VMul (Tensor R (I × J)) (View R J IY) (Tensor R I) where
-  vmul A y :=
-    matVecMul ({ data := A, layout := .id (ishape.prod jshape) } : View R (I × J) (I × J)) y
+  vmul A y := matVecMul A.toView.toView y
 
 end View
 
@@ -421,13 +419,11 @@ instance : VMul (View R (I × J) IA) (View R (J × L) IB) (Tensor R (I × L)) wh
 
 -- Tensor / View: matrix matrix product
 instance : VMul (Tensor R (I × J)) (View R (J × L) IB) (Tensor R (I × L)) where
-  vmul A B :=
-    matMul ({ data := A, layout := .id (ishape.prod jshape) } : View R (I × J) (I × J)) B
+  vmul A B := matMul A.toView.toView B
 
 -- View / Tensor: matrix matrix product
 instance : VMul (View R (I × J) IA) (Tensor R (J × L)) (Tensor R (I × L)) where
-  vmul A B :=
-    matMul A ({ data := B, layout := .id (jshape.prod lshape) } : View R (J × L) (J × L))
+  vmul A B := matMul A B.toView.toView
 
 end View
 
