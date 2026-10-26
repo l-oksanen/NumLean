@@ -390,12 +390,12 @@ end MatVecMul
 section MatMulAbs
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
-  {I J K : Type} {nI nJ nK : Nat} [IndexType I nI] [IndexType J nJ] [IndexType K nK]
+  {I J L : Type} {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL]
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
-private theorem matMul_abs_nonneg (A : Tensor R (I × J)) (B : Tensor R (J × K)) (i : I)
-    (k : K) : 0 ≤ (|A.toRealMatrix| * |B.toRealMatrix|) i k := by
+private theorem matMul_abs_nonneg (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I)
+    (k : L) : 0 ≤ (|A.toRealMatrix| * |B.toRealMatrix|) i k := by
   simp only [Matrix.mul_apply, Matrix.abs_apply]
   exact Finset.sum_nonneg fun _ _ => mul_nonneg (abs_nonneg _) (abs_nonneg _)
 
@@ -406,7 +406,7 @@ section MatMul
 open TensorRingOps
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-  {I J K : Type} {nI nJ nK : Nat} [IndexType I nI] [IndexType J nJ] [IndexType K nK]
+  {I J L : Type} {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL]
 
 variable [ROps R] [TensorRingOps Rs R]
 
@@ -415,22 +415,22 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 /-- The `tensorGemm` law at `α = 1`, `β = 0` for entry `(i, k)` of `A *ᵥ B`, with the sums over
 `Fin nJ` of the tensor entries. -/
 private theorem matMul_entry_error_le (A : Tensor R (I × J))
-    (B : Tensor R (J × K)) (i : Fin nI) (k : Fin nK)
-    (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]))
+    (B : Tensor R (J × L)) (i : Fin nI) (k : Fin nL)
+    (hfin : ROps.IsFinite ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
-    |toReal ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := K) k]) -
+    |toReal ((A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k]) -
         ∑ j : Fin nJ, toReal (A[fromFin (I := I) i, fromFin (I := J) j]) *
-          toReal (B[fromFin (I := J) j, fromFin (I := K) k])| ≤
+          toReal (B[fromFin (I := J) j, fromFin (I := L) k])| ≤
       Rounding.gamma (unitRoundoff R) (nJ + 2) *
           ∑ j : Fin nJ, |toReal (A[fromFin (I := I) i, fromFin (I := J) j])| *
-            |toReal (B[fromFin (I := J) j, fromFin (I := K) k])| +
+            |toReal (B[fromFin (I := J) j, fromFin (I := L) k])| +
         Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 := by
   have hlaw := LawfulRoundingTensorRingOps.tensorGemm_error_le (Ks := Rs) (R := R) (1 : R) 0
-    (is := h(nI)) (js := h(nK)) (ks := h(nJ))
+    (is := h(nI)) (js := h(nL)) (ks := h(nJ))
     A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-    B.flat ((Layout.rowMajor h(nJ, nK)).cast h(nJ, nK) h(nJ * nK * 1))
-    (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R))
-    ((Layout.rowMajor h(nI, nK)).cast h(nI, nK) h(nI * nK * 1))
+    B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1))
+    (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R))
+    ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
     (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [atLayout_def, ← getElem_matMul_eq_tensorGemm]) hn
   simp only [atLayout_def] at hlaw
   rw [← getElem_matMul_eq_tensorGemm] at hlaw
@@ -449,8 +449,8 @@ open scoped Matrix.EntrywiseOrder in
 /-- Entrywise error of `A *ᵥ B` against Mathlib's `toRealMatrix A * toRealMatrix B` (prototype
 `matmul_err`): `|fl(A B)ᵢₖ - (A B)ᵢₖ| ≤ γ(N+2) (|A| |B|)ᵢₖ + gemvUnderflow u η N 1`, `N = nJ`.
 `matMul` is `tensorGemm 1 0` with `C = replicate 0`, hence `γ(N+2)`. -/
-theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
-    (i : I) (k : K)
+theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
+    (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
@@ -474,8 +474,8 @@ open scoped Matrix.Norms.Elementwise
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- Elementwise sup-norm form of `matMul_error_le` (prototype `matmul_err_sup`). -/
-theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × K))
-    (hfin : ∀ (i : I) (k : K), ROps.IsFinite ((A *ᵥ B)[i, k]))
+theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
+    (hfin : ∀ (i : I) (k : L), ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
     let u := unitRoundoff R
@@ -505,8 +505,8 @@ open scoped Matrix.EntrywiseOrder in
 /-- Frobenius form of `matMul_error_le`: the Euclidean norm of the entries, the matrix analogue of
 `matVecMul_euclidean_error_le`. -/
 theorem matMul_frobenius_error_le (A : Tensor R (I × J))
-    (B : Tensor R (J × K))
-    (hfin : ∀ (i : I) (k : K), ROps.IsFinite ((A *ᵥ B)[i, k]))
+    (B : Tensor R (J × L))
+    (hfin : ∀ (i : I) (k : L), ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
     let u := unitRoundoff R
@@ -514,14 +514,14 @@ theorem matMul_frobenius_error_le (A : Tensor R (I × J))
     let γ := Rounding.gamma u (N + 2)
     let ε := Rounding.gemvUnderflow u η N 1
     ‖(A *ᵥ B).toRealMatrix - A.toRealMatrix * B.toRealMatrix‖ ≤
-      γ * ‖|A.toRealMatrix| * |B.toRealMatrix|‖ + Real.sqrt (nI * nK) * ε := by
+      γ * ‖|A.toRealMatrix| * |B.toRealMatrix|‖ + Real.sqrt (nI * nL) * ε := by
   dsimp only
   have := Matrix.frobenius_norm_le_of_abs_le _ _ _ _
       (LawfulRoundingROps.gamma_nonneg hn)
       (LawfulRoundingROps.gemvUnderflow_nonneg (N := nJ) hn (by omega))
       (matMul_abs_nonneg A B)
       fun i k => matMul_error_le A B i k (hfin i k) hn
-  rwa [IndexType.card_eq (I := I), IndexType.card_eq (I := K)] at this
+  rwa [IndexType.card_eq (I := I), IndexType.card_eq (I := L)] at this
 
 end Frobenius
 

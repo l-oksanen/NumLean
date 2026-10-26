@@ -78,7 +78,7 @@ variable
     {X : Type*} {nX} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
     {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
     {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
-    {K : Type*} {nK krank kshape} [IndexType K nK] [TensorIndexType K nK krank kshape]
+    {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
 
 instance : Coe (InjectiveView X J I) (View X J I) := ⟨fun x => x.toView⟩
 instance : Coe (BijectiveView X J I) (InjectiveView X J I) := ⟨fun x => x.toInjectiveView⟩
@@ -135,7 +135,7 @@ namespace InjectiveView
 variable [TensorType Rs]
 
 open TensorType in
-def set (dst : InjectiveView X J I) (src : View X J K) : InjectiveView X J I :=
+def set (dst : InjectiveView X J I) (src : View X J L) : InjectiveView X J I :=
   let data := copySlice
     src.data.flat src.flatLayout dst.data.flat dst.toView.flatLayout (by grind)
   { data := Tensor.ofFlat data, layout := dst.layout, injective := dst.injective }
@@ -190,45 +190,45 @@ def _root_.NumLean.Tensor.mkView (x : Tensor X I)
 open TensorRingOps
 
 
-instance : HAdd (InjectiveView X J I) (View X J K) (InjectiveView X J I) where
+instance : HAdd (InjectiveView X J I) (View X J L) (InjectiveView X J I) where
   hAdd x y :=
     let data := tensorAxpy (1 : R)
       y.data.flat y.flatLayout x.data.flat x.toView.flatLayout (by grind)
     { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
-instance : HAdd (InjectiveView X J I) (InjectiveView X J K) (InjectiveView X J I) where
-  hAdd x y := HAdd.hAdd x (y.toView : View X J K)
+instance : HAdd (InjectiveView X J I) (InjectiveView X J L) (InjectiveView X J I) where
+  hAdd x y := HAdd.hAdd x (y.toView : View X J L)
 
 instance : HAdd (InjectiveView X J I) (Tensor X J) (InjectiveView X J I) where
   hAdd x y := HAdd.hAdd x (y.toView.toView : View X J J)
 
 @[simp]
-theorem add_inj_view_inj_view (x : InjectiveView X J I) (y : InjectiveView X J K) :
+theorem InjectiveView.add_toView (x : InjectiveView X J I) (y : InjectiveView X J L) :
   x + y = x + y.toView := rfl
 
 @[simp]
-theorem add_inj_view_tensor (x : InjectiveView X J I) (y : Tensor X J) :
+theorem InjectiveView.add_tensor_toView (x : InjectiveView X J I) (y : Tensor X J) :
   x + y = x + y.toView.toView := rfl
 
 
-instance : HSub (InjectiveView X J I) (View X J K) (InjectiveView X J I) where
+instance : HSub (InjectiveView X J I) (View X J L) (InjectiveView X J I) where
   hSub x y :=
     let data := tensorAxpy (- 1 : R) (shape := jshape.prod h(nX))
       y.data.flat y.flatLayout x.data.flat x.toView.flatLayout (by grind)
     { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
-instance : HSub (InjectiveView X J I) (InjectiveView X J K) (InjectiveView X J I) where
+instance : HSub (InjectiveView X J I) (InjectiveView X J L) (InjectiveView X J I) where
   hSub x y := x - y.toView
 
 instance : HSub (InjectiveView X J I) (Tensor X J) (InjectiveView X J I) where
   hSub x y := x - y.toView.toView
 
 @[simp]
-theorem sub_inj_view_inj_view (x : InjectiveView X J I) (y : InjectiveView X J K) :
+theorem InjectiveView.sub_toView (x : InjectiveView X J I) (y : InjectiveView X J L) :
   x - y = x - y.toView := rfl
 
 @[simp]
-theorem sub_inj_view_tensor (x : InjectiveView X J I) (y : Tensor X J) :
+theorem InjectiveView.sub_tensor_toView (x : InjectiveView X J I) (y : Tensor X J) :
   x - y = x - y.toView.toView := rfl
 
 
@@ -246,7 +246,7 @@ instance : SMul R (InjectiveView X J I) where
 
 namespace View
 
-def dot (x : View X J I) (y : View X J K) : R :=
+def dot (x : View X J I) (y : View X J L) : R :=
   TensorRingOps.tensorDot x.data.flat x.flatLayout y.data.flat y.flatLayout
 
 def sum (x : View X J I) : X :=
@@ -261,31 +261,26 @@ end View
 end BasicOperations
 
 
+section MatrixOperations
+
 variable
     {R : Type} {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [RingOps R] [Star R]
     [TensorRingOps Rs R] [TensorType Rs]
-    {X : Type*} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs 1]
+
+section VecMatMul
+
+variable
     {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
     {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
-    {K : Type*} {nK krank kshape} [IndexType K nK] [TensorIndexType K nK krank kshape]
-
     {IX : Type*} {nIX ixrank ixshape} [IndexType IX nIX] [TensorIndexType IX nIX ixrank ixshape]
     {IA : Type*} {nIA iarank iashape} [IndexType IA nIA] [TensorIndexType IA nIA iarank iashape]
     {IY : Type*} {nIY iyrank iyshape} [IndexType IY nIY] [TensorIndexType IY nIY iyrank iyshape]
-    {IB : Type*} {nIB ibrank ibshape} [IndexType IB nIB] [TensorIndexType IB nIB ibrank ibshape]
-    {IC : Type*} {nIC icrank icshape} [IndexType IC nIC] [TensorIndexType IC nIC icrank icshape]
-
-
-
-section MatrixOperations
 
 namespace InjectiveView
 
-
-
 -- x *ᵥ A + y
-def vecMatMulAdd (x : View X I IX) (A : View X (I × J) IA) (y : InjectiveView X J IY) :
-    InjectiveView X J IY :=
+def vecMatMulAdd (x : View R I IX) (A : View R (I × J) IA) (y : InjectiveView R J IY) :
+    InjectiveView R J IY :=
   let xmap := x.layout.linearize
   let swap : Layout (jshape.prod ishape) (ishape.prod jshape) :=
     (FinHTupleMap.sndMap jshape ishape).prod (FinHTupleMap.fstMap jshape ishape)
@@ -300,10 +295,48 @@ def vecMatMulAdd (x : View X I IX) (A : View X (I × J) IA) (y : InjectiveView X
     y.data.flat (ymap.cast _ _ rfl (by simp [← hiy])) (by grind)
   { data := Tensor.ofFlat data, layout := y.layout, injective := y.injective }
 
+end InjectiveView
+
+namespace View
+
+def vecMatMul (x : View R I IX) (A : View R (I × J) IA) : Tensor R J :=
+  let dst : InjectiveView R J J :=
+    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nJ * 1)) (0 : R))
+      layout := .id jshape
+      injective := by grind }
+  (InjectiveView.vecMatMulAdd x A dst).data
+
+-- View / View: vector matrix product
+instance : VMul (View R I IX) (View R (I × J) IA) (Tensor R J) where
+  vmul x A := vecMatMul x A
+
+-- Tensor / View: vector matrix product
+instance : VMul (Tensor R I) (View R (I × J) IA) (Tensor R J) where
+  vmul x A := vecMatMul ({ data := x, layout := .id ishape } : View R I I) A
+
+-- View / Tensor: vector matrix product
+instance : VMul (View R I IX) (Tensor R (I × J)) (Tensor R J) where
+  vmul x A :=
+    vecMatMul x ({ data := A, layout := .id (ishape.prod jshape) } : View R (I × J) (I × J))
+
+end View
+
+end VecMatMul
+
+section MatVecMul
+
+variable
+    {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
+    {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {IA : Type*} {nIA iarank iashape} [IndexType IA nIA] [TensorIndexType IA nIA iarank iashape]
+    {IY : Type*} {nIY iyrank iyshape} [IndexType IY nIY] [TensorIndexType IY nIY iyrank iyshape]
+    {IX : Type*} {nIX ixrank ixshape} [IndexType IX nIX] [TensorIndexType IX nIX ixrank ixshape]
+
+namespace InjectiveView
 
 -- A *ᵥ y + x
-def matVecMulAdd (A : View X (I × J) IA) (y : View X J IY) (x : InjectiveView X I IX) :
-    InjectiveView X I IX :=
+def matVecMulAdd (A : View R (I × J) IA) (y : View R J IY) (x : InjectiveView R I IX) :
+    InjectiveView R I IX :=
   let amap := A.layout.linearize
   let ymap := y.layout.linearize
   let xmap := x.layout.linearize
@@ -316,10 +349,49 @@ def matVecMulAdd (A : View X (I × J) IA) (y : View X J IY) (x : InjectiveView X
     x.data.flat (xmap.cast _ _ rfl (by simp [← hix])) (by grind)
   { data := Tensor.ofFlat data, layout := x.layout, injective := x.injective }
 
+end InjectiveView
+
+namespace View
+
+def matVecMul (A : View R (I × J) IA) (y : View R J IY) : Tensor R I :=
+  let dst : InjectiveView R I I :=
+    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nI * 1)) (0 : R))
+      layout := .id ishape
+      injective := by grind }
+  (InjectiveView.matVecMulAdd A y dst).data
+
+-- View / View: matrix vector product
+instance : VMul (View R (I × J) IA) (View R J IY) (Tensor R I) where
+  vmul A y := matVecMul A y
+
+-- View / Tensor: matrix vector product
+instance : VMul (View R (I × J) IA) (Tensor R J) (Tensor R I) where
+  vmul A y := matVecMul A ({ data := y, layout := .id jshape } : View R J J)
+
+-- Tensor / View: matrix vector product
+instance : VMul (Tensor R (I × J)) (View R J IY) (Tensor R I) where
+  vmul A y :=
+    matVecMul ({ data := A, layout := .id (ishape.prod jshape) } : View R (I × J) (I × J)) y
+
+end View
+
+end MatVecMul
+
+section MatMul
+
+variable
+    {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
+    {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
+    {IA : Type*} {nIA iarank iashape} [IndexType IA nIA] [TensorIndexType IA nIA iarank iashape]
+    {IB : Type*} {nIB ibrank ibshape} [IndexType IB nIB] [TensorIndexType IB nIB ibrank ibshape]
+    {IC : Type*} {nIC icrank icshape} [IndexType IC nIC] [TensorIndexType IC nIC icrank icshape]
+
+namespace InjectiveView
 
 -- A *ᵥ B + C
-def matMulAdd (A : View X (I × J) IA) (B : View X (J × K) IB) (C : InjectiveView X (I × K) IC) :
-    InjectiveView X (I × K) IC :=
+def matMulAdd (A : View R (I × J) IA) (B : View R (J × L) IB) (C : InjectiveView R (I × L) IC) :
+    InjectiveView R (I × L) IC :=
   let amap := A.layout.linearize
   let bmap := B.layout.linearize
   let cmap := C.layout.linearize
@@ -332,78 +404,33 @@ def matMulAdd (A : View X (I × J) IA) (B : View X (J × K) IB) (C : InjectiveVi
     C.data.flat (cmap.cast _ _ rfl (by simp [← hic])) (by grind)
   { data := Tensor.ofFlat data, layout := C.layout, injective := C.injective }
 
-
-
 end InjectiveView
 
 namespace View
 
-def vecMatMul (x : View X I IX) (A : View X (I × J) IA) : Tensor X J :=
-  let dst : InjectiveView X J J :=
-    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nJ * 1)) (0 : R))
-      layout := .id jshape
-      injective := by grind }
-  (InjectiveView.vecMatMulAdd x A dst).data
-
-def matVecMul (A : View X (I × J) IA) (y : View X J IY) : Tensor X I :=
-  let dst : InjectiveView X I I :=
-    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nI * 1)) (0 : R))
-      layout := .id ishape
-      injective := by grind }
-  (InjectiveView.matVecMulAdd A y dst).data
-
-def matMul (A : View X (I × J) IA) (B : View X (J × K) IB) : Tensor X (I × K) :=
-  let dst : InjectiveView X (I × K) (I × K) :=
-    { data := Tensor.ofFlat (Tensor.replicate (I := Fin ((nI * nK) * 1)) (0 : R))
-      layout := .id (ishape.prod kshape)
+def matMul (A : View R (I × J) IA) (B : View R (J × L) IB) : Tensor R (I × L) :=
+  let dst : InjectiveView R (I × L) (I × L) :=
+    { data := Tensor.ofFlat (Tensor.replicate (I := Fin ((nI * nL) * 1)) (0 : R))
+      layout := .id (ishape.prod lshape)
       injective := by grind }
   (InjectiveView.matMulAdd A B dst).data
 
-
--- View / View
-
--- vector matrix product
-instance : VMul (View X I IX) (View X (I × J) IA) (Tensor X J) where
-  vmul x A := vecMatMul x A
-
--- matrix vector product
-instance : VMul (View X (I × J) IA) (View X J IY) (Tensor X I) where
-  vmul A y := matVecMul A y
-
--- matrix matrix product
-instance : VMul (View X (I × J) IA) (View X (J × K) IB) (Tensor X (I × K)) where
+-- View / View: matrix matrix product
+instance : VMul (View R (I × J) IA) (View R (J × L) IB) (Tensor R (I × L)) where
   vmul A B := matMul A B
 
+-- Tensor / View: matrix matrix product
+instance : VMul (Tensor R (I × J)) (View R (J × L) IB) (Tensor R (I × L)) where
+  vmul A B :=
+    matMul ({ data := A, layout := .id (ishape.prod jshape) } : View R (I × J) (I × J)) B
 
--- Tensor / View
-
--- vector matrix product
-instance : VMul (Tensor X I) (View X (I × J) IA) (Tensor X J) where
-  vmul x A := vecMatMul ({ data := x, layout := .id ishape } : View X I I) A
-
--- vector matrix product
-instance : VMul (View X I IX) (Tensor X (I × J)) (Tensor X J) where
-  vmul x A := vecMatMul x ({ data := A, layout := .id (ishape.prod jshape) } : View X (I × J) (I × J))
-
--- matrix vector product
-instance : VMul (View X (I × J) IA) (Tensor X J) (Tensor X I) where
-  vmul A y := matVecMul A ({ data := y, layout := .id jshape } : View X J J)
-
-
--- Tensor / View
-
--- matrix vector product
-instance : VMul (Tensor X (I × J)) (View X J IY) (Tensor X I) where
-  vmul A y := matVecMul ({ data := A, layout := .id (ishape.prod jshape) } : View X (I × J) (I × J)) y
-
--- matrix matrix product
-instance : VMul (Tensor X (I × J)) (View X (J × K) IB) (Tensor X (I × K)) where
-  vmul A B := matMul ({ data := A, layout := .id (ishape.prod jshape) } : View X (I × J) (I × J)) B
-
--- matrix matrix product
-instance : VMul (View X (I × J) IA) (Tensor X (J × K)) (Tensor X (I × K)) where
-  vmul A B := matMul A ({ data := B, layout := .id (jshape.prod kshape) } : View X (J × K) (J × K))
+-- View / Tensor: matrix matrix product
+instance : VMul (View R (I × J) IA) (Tensor R (J × L)) (Tensor R (I × L)) where
+  vmul A B :=
+    matMul A ({ data := B, layout := .id (jshape.prod lshape) } : View R (J × L) (J × L))
 
 end View
+
+end MatMul
 
 end MatrixOperations

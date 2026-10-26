@@ -2791,6 +2791,21 @@ C check (previous step's build against this one, variable names normalised): `Te
 
 C check: I compiled the HEAD `View.lean` and the new one with the same `lean` and `LEAN_PATH` and compared the generated C. The set of functions is the same (apart from the rename). Per function, the calls of `HTupleMap.rowMajorMap` (one per layout built) are equal in `set`, `fill`, `dot`, `HAdd`, `HSub`, `Neg`, `SMul`, `sum` and the matrix operations, so those still inline the layout as before. The only differences are three extra layout builds: `extractImpl` and `extractImpl___redArg` (they called the non-inline `extractMap`, and now have the layout inlined; one layout build per `extract`, no per-element work) and the `flatLayout` wrapper (a copy of the `___redArg` body instead of a call to it). The order of the independent allocations inside the bodies changed, so I did not compare them line by line. I did not run the View rows of `tensorOpsBenchmark`, only built it.
 
+### s24: View matrix section: per-group variables, scalar `R`, `L` for index types, `InjectiveView` names (T34, T32)
+
+- The matrix section of `Data/Tensor/View.lean` has no eight-index `variable` block and no `[HasFlatRepr X Rs 1]`. One scalar `variable` line (`R`, `Rs` and their instances) is followed by one section per operation, each with its own `variable` of only the index types it uses: `VecMatMul` (`I J IX IA IY`), `MatVecMul` (`I J IA IY IX`) and `MatMul` (`I J L IA IB IC`). A section holds the `InjectiveView.…Add` kernel wrapper, the `View.…` product and the `VMul` instances of that product, so the instances are now declared grouped by operation and their auto-generated names `instVMulProd__N` are renumbered (no user refers to them).
+- `X` is replaced by the scalar `R` in the matrix section (`View R …`, `Tensor R …`). The only users of the view products are `Tests/Complex64TensorAlgebraEval.lean` and `Benchmarks/TensorOpsBenchmark.lean`, both at scalar element types (`Complex64`, `Float`), and both build unchanged.
+- `K` is renamed `L` (and `nK krank kshape` to `nL lrank lshape`) for index types in `View.lean` (basic operations and matrix section), `Algebra/VMul.lean` and `Algebra/MatrixRounding.lean` (sections `MatMulAbs` and `MatMul`). The `K` in `{Ks K nX}` of the `View` structures is the array element type and stays. `MatrixRounding.lean` line 114/130 `(K := R)` is the same element-type name and stays. The text of the step names `MatrixRounding.lean:310`; the index-type `K` was at 393-526.
+- T32: old → new
+  - `add_inj_view_inj_view` → `InjectiveView.add_toView` (`x + y = x + y.toView`)
+  - `add_inj_view_tensor` → `InjectiveView.add_tensor_toView` (`x + y = x + y.toView.toView`)
+  - `sub_inj_view_inj_view` → `InjectiveView.sub_toView`
+  - `sub_inj_view_tensor` → `InjectiveView.sub_tensor_toView`
+  A grep finds no use of the old names outside `View.lean`; they stay `@[simp]`.
+- No definition body changed except `X` to `R` and `L` for `K`. `lake build NumLeanAll Tests tensorOpsBenchmark complex64GemvBenchmark` succeeds with no warnings.
+
+C check: I compiled the s23 `View.lean` and the new one with the same `lean` and `LEAN_PATH`. The set of functions is the same (163 each). For every function the multiset of called functions is equal, apart from the renumbering of the `instVMulProd__N` instances: after replacing `instVMulProd__N` by `instVMul`, the multiset of (function name, callees) of all 46 instance functions is equal. The signatures lose the `HasFlatRepr X Rs 1` and `HasDefaultFlatRepr X Rs` arguments of the matrix section, which are now global instances at `R`. I did not diff `TensorOpsBenchmark.c` against the s23 build and did not run the benchmark rows.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
