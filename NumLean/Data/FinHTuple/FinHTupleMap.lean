@@ -815,6 +815,15 @@ theorem rangeNatInv_eval (f : FinHTupleMap src h(m)) (i : FinHTuple src) (h : f.
   apply HTuple.toScalar_injective
   simpa using f.eval_rangeNatInv (f i) (by simp)
 
+theorem mem_rangeNat_of_eval_eq (f : FinHTupleMap src h(m)) (t : FinHTuple src) {k : Nat}
+    (hk : (f t : Nat) = k) : k ∈ f.rangeNat :=
+  ⟨t, hk⟩
+
+theorem rangeNatInv_eq_of_eval_eq (f : FinHTupleMap src h(m)) (hf : f.Injective)
+    (t : FinHTuple src) {k : Nat} (hk : (f t : Nat) = k) (hmem : k ∈ f.rangeNat) :
+    f.rangeNatInv k hmem = t := by
+  subst hk; exact f.rangeNatInv_eval t hf
+
 theorem mem_rangeNat_rowMajorIndex (shape : HTuple Nat p) (i : HTuple Nat p)
     (hi : i <ₑ shape) :
     i.rowMajorIndex shape ∈ (rowMajorMap shape).rangeNat := by

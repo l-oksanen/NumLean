@@ -121,6 +121,12 @@ theorem _root_.NumLean.FinHTuple.fromFin_leaf (n : Nat) (j : Fin n) :
     fromFin (I := FinHTuple h(n)) j = ⟨h(j.1), j.2⟩ :=
   rfl
 
+/-- The row-major index of the tuple at flat position `k` is `k`. -/
+@[simp] theorem _root_.NumLean.FinHTuple.rowMajorIndex_fromFin {r} (shape : HTuple Nat r)
+    (k : Fin shape.numel) :
+    (fromFin (I := FinHTuple shape) k).val.rowMajorIndex shape = k.val :=
+  congrArg Fin.val (IndexType.toFin_fromFin (I := FinHTuple shape) k)
+
 /-- A loop sum over the entries of `0...shape`, read as index tuples (`FinHTuple.ofEntry`), is the
 sum over `Fin shape.numel` through `fromFin`. -/
 theorem _root_.NumLean.FinHTuple.sum_map_entries_ofEntry {M : Type*} [AddCommMonoid M]

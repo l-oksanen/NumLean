@@ -2813,6 +2813,12 @@ C check: I compiled the s23 `View.lean` and the new one with the same `lean` and
 
 C check: I compiled the s24 `View.lean` (b57c2ee) and the new one with the same `lean` (v4.34.1) and `LEAN_PATH`, then compared the bodies of all functions with variable names normalised. Both files have the same 163 functions, and 157 are identical. The six that differ are the bodies (`instVMulProd__{1,2,4,5,7,8}___redArg___lam__0`) of the six mixed instances. They all differ in the same way. The old body builds the view inline: one `HTupleMap.id` call and one `lean_alloc_ctor(0, 2, 0)` (`{data, layout}`). The new body calls `l_NumLean_Tensor_toView___redArg(rank, x)`, which is exactly that `HTupleMap.id` call and that one 2-field constructor. The proof fields of `BijectiveView`/`InjectiveView` are erased and `.toInjectiveView.toView` compiles to nothing, so there is no wrapper allocation: there is the same one allocation per product as before, plus one direct, non-inlined call per product (not per element). `Tensor.toView` is not `@[inline]`; the existing `InjectiveView + Tensor` and `InjectiveView - Tensor` instances in the same file (`y.toView.toView`) already call it the same way. Marking `Tensor.toView` `@[inline]` would remove the call; this step was not allowed to change that definition, so it is left as an open option.
 
+### s25.2: generic lemmas for the View entry lemmas (T12)
+
+- `Interfaces/TensorIndexType.lean`: `@[simp] FinHTuple.rowMajorIndex_fromFin (shape) (k : Fin shape.numel) : (fromFin (I := FinHTuple shape) k).val.rowMajorIndex shape = k.val`, a term proof `congrArg Fin.val (IndexType.toFin_fromFin …)` (`toFin` of `finHTupleIndexType` is `rowMajorIndex` by definition).
+- `Data/FinHTuple/FinHTupleMap.lean`: `mem_rangeNat_of_eval_eq (f) (t) (hk : (f t : Nat) = k) : k ∈ f.rangeNat` (`⟨t, hk⟩`) and `rangeNatInv_eq_of_eval_eq (f) (hf : f.Injective) (t) (hk) (hmem) : f.rangeNatInv k hmem = t` (`subst hk` and `rangeNatInv_eval`).
+- No general equivalent existed: the only related lemmas are the private leaf/cast forms in `Algebra/Equiv.lean` (`mem_rangeNat_cast_id_leaf`, `rangeNatInv_cast_id_leaf`) and two local `have`s there at leaf shapes, which are left as they are. Proofs only, no definition changed.
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
