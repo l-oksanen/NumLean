@@ -2905,6 +2905,297 @@ C check: I compiled the s24 `View.lean` (b57c2ee) and the new one with the same 
 - `Data/FinHTuple/FinHTupleMap.lean`: `mem_rangeNat_of_eval_eq (f) (t) (hk : (f t : Nat) = k) : k ∈ f.rangeNat` (`⟨t, hk⟩`) and `rangeNatInv_eq_of_eval_eq (f) (hf : f.Injective) (t) (hk) (hmem) : f.rangeNatInv k hmem = t` (`subst hk` and `rangeNatInv_eval`).
 - No general equivalent existed: the only related lemmas are the private leaf/cast forms in `Algebra/Equiv.lean` (`mem_rangeNat_cast_id_leaf`, `rangeNatInv_cast_id_leaf`) and two local `have`s there at leaf shapes, which are left as they are. Proofs only, no definition changed.
 
+### s26: Phase 5 close-out benchmarks (2026-10-28)
+
+**Verdict.** No row regresses above noise. Checksums agree in every run of every benchmark. Four groups
+of rows changed on purpose: `Ragged.mk?` (6.5× faster), `LookupMap.mk?` (about 12 % faster),
+`Float^[64] set x[i] := row` (2.5× faster) and the contiguous `copySlice` rows at `N = 8, 64` (1.4–2×
+faster). Everything else is within the noise of rows whose C did not change. One row,
+`copySlice strided N = 64`, shows a persistent +15–19 %, with byte-identical machine code; it is code
+placement (below).
+
+**Method.** As in Phase 4 s19b. `git archive 40fffb0` into `/tmp/s26/base`, `.lake/packages`
+symlinked to the shared `packages`, this worktree's `.lake/build` copied, so only NumLean modules
+recompiled (4 min 40 s; no Mathlib, Batteries or Aesop module was rebuilt, `libNumLeanNative.so` has
+the same sha256 in both trees). The five benchmarks (`bucketBenchmark`, `tensorOpsBenchmark`,
+`copySliceBenchmark`, `bufferBenchmark`, `complex64GemvBenchmark`) were built in both trees from the
+same `Benchmarks/*.lean`: **no benchmark file needed an adaptation**, none uses a name that s7–s10 or
+any later step renamed or changed (the s1 file compiles at `40fffb0` unchanged), so the diff of the
+benchmark files between the trees is empty and `Benchmarks/` is not touched by this step. Old and new ran back to
+back, pinned with `taskset -c 11`, the order alternating by round (odd rounds old first), each run
+started after a gate (CPUs 10 and 11 at most 5 % busy over 3 s, 1-minute load below 10; at most 60
+tries, none was ungated; load at start 0.95–9.8). Rounds 1–6: all five benchmarks. Rounds 7–14:
+`bucketBenchmark`, `copySliceBenchmark`, `bufferBenchmark` and `tensorOpsBenchmark` again, because the
+first six rounds were disturbed by the machine clock (below). `complex64GemvBenchmark` has 6 rounds, its C is
+identical (below). Columns: median over the rounds of each tree's value, and the paired ratio per round
+new/old (below 1: new is faster), median with (min–max).
+
+**Noise reference.** The machine clock moved by up to a factor of three between consecutive runs of the
+same binary even with the gate passed (`tensorOpsBenchmark` wall time of one run: 21–144 s; round 1: old
+144 s, new 45 s). The per-round speed factor, the median new/old over the 38 `tensorOpsBenchmark` rows
+that no Phase 5 step touches, was 0.27, 1.33, 1.23, 1.33, 1.03, 0.66, 0.76, 1.00, 0.73, 0.94, 0.98, 0.74,
+0.76, 1.27 in rounds 1–14. So single-round ratios and the min–max columns say nothing; the medians over
+14 rounds and the ratios normalised by the round factor do. For rows whose C is identical the normalised
+medians lie between 0.90 and 1.11: that is the noise band used below (Phase 3 had 1–6 % inside one run
+and 10–30 % between runs). `bucketBenchmark` has a same-process reference row (`FloatArray sum`);
+ratios normalised by it: `bucket? (whole)` 0.95 (0.86–1.07), `bucketCounts` 0.93, `bucketOffsets+bucketCursors`
+1.00, `bucketMaps` 1.00, `Bucketed.mkLinear?` 0.96, `LookupMap.mk?` 0.88 (0.80–0.96), `Tensor.gather` 1.00,
+`Ragged.mk?` 0.15, `Ragged pass` 0.94. `copySliceBenchmark` prints its own reference (core
+`ByteArray.copySlice`), and the table has the ratio to it.
+
+
+#### Verdict per row
+
+- `bucketBenchmark`: `LookupMap.mk?` 0.88 (faster, s7), `Ragged.mk?` 0.15 (s8, the stack-safe
+  `Nat.decideForallFin` instead of core's closure-calling instance), `Ragged pass` 0.94–0.95
+  (s6 `getNat!`). `bucket? (whole)`, `bucketCounts`, `bucketOffsets+bucketCursors`, `bucketMaps`,
+  `Bucketed.mkLinear?`, `Tensor.gather`: inside the noise band, at or below 1.04 raw and 1.00 normalised
+  (s9, s10; the `for` builders of s10 were measured against the baseline there). No regression.
+- `tensorOpsBenchmark`, rows not touched by Phase 5 (`Tensor.ofFn`, `sum`, `set`, `+`, `•`, `Axpy`,
+  `inner` for Float, Float32, Complex64, Complex32, `matVecMul`, `matMul`): normalised medians
+  0.90–1.11 for all 38 rows; the raw 14-round medians are 0.75–1.22 and the C is the same (below). Noise.
+  The largest normalised values are `Float Tensor.ofFn 4096` 1.11, `Complex32 r • x 4096` 1.09 and
+  `Float set x[i] := v 4096` 1.08, whose 1e6 sizes read 1.00, 0.92 and 1.00.
+- `Float^[4] set x[i] := row`: 0.80 raw, 0.89 normalised (faster, or equal). `Float^[64] set x[i] :=
+  row`: 0.38 raw, 0.41 normalised, 2.4× faster (s11: one `memcpy` per row instead of an element loop).
+- View rows (`inj.view + strided` 0.99, `strided + strided` 1.02, `View.dot` 0.99/1.01,
+  `View mat*ᵥvec` 1.01/1.02, `View mat*ᵥmat` 1.01/1.04 raw min-us medians; normalised 1.07, 1.04, 1.06, 1.07,
+  0.98, 0.99, 1.00, 1.01): all inside the noise band of the unchanged rows. No regression from
+  `flatLayout` (s23), the matrix-section regrouping (s24) or the `Tensor.toView` routing (s25.1). The
+  `*ᵥ` rows use View/View operands (as at s1), so they do not time the extra call of the six mixed instances.
+- `copySliceBenchmark`: contiguous 1D at `N = 8` and `64` (both destination offsets) are 0.52–0.70 of
+  the baseline (`copyRangeBlocks`, s11: no `lean_nat_mul`), contiguous 2D and every `N ≥ 1024` row 0.94–1.06.
+  `strided (src stride 2) N = 64` is 1.19 (24.8 → 28.6 ns per call; ratio to the reference 1.18, 1.0–1.4).
+  The other strided rows are 1.01, 1.01, 1.00, 1.06 (`N = 8, 1024, 65536, 10⁶`). Placement, not code: the
+  specialised `copyStrided` loop is byte-identical in both executables (`objdump -d`, addresses stripped)
+  and has the same alignment modulo 64. To measure the sensitivity of the row, I rebuilt the **baseline**
+  `copySliceBenchmark` with one unused `@[noinline] def` added to the benchmark file (library unchanged),
+  which moves `runRows` by 0x720 bytes. Ten interleaved runs (`copySliceBenchmark 32 8`, pinned to CPU 11,
+  waiting for load below 7, three binaries per round): ns per call, median (min–max), baseline 42.9 (39.1–58.4),
+  baseline with the shifted code 59.0 (58.3–74.6), new 49.0 (34.4–55.9). The same old library code moves
+  by +38 % with an unrelated change, more than the 15–19 % between old and new, so the row cannot
+  distinguish them. No fix.
+- `bufferBenchmark`: 0.97–1.02 for all rows of size 4096, 0.97–0.98 for the 10⁷ `sum`/`axpy`/`axpyC`
+  rows, 1.00–1.01 for `replicate`/`ofFn`/`ofUFn`/`push` at 10⁷, and 1.04–1.05 for `zipWith`, `axpy
+  zipWithInPlace`, `axpy uget/uset` at 10⁷ (range 0.77–1.57). `BufferBenchmark.c` is byte-identical in the
+  two trees and the FloatArray reference rows in the same runs move by the same amounts (0.97–0.98 for the
+  sum/axpy pairs), so this is the memory-bound noise of 80 MB operands (huge-page coverage, as in the
+  Phase 3 notes), not a change. Noise.
+- `complex64GemvBenchmark`: all rows 0.98–1.06 (6 rounds), the native column 0.99–1.05; the native
+  descriptor path is unchanged (below).
+
+#### Generated C against the baseline
+
+Both trees' `.lake/build/ir` were compared function by function, after renaming the local variables
+(`v_x_1234_` → `V`) and ignoring the order of local declarations (scripts in `/tmp/s26`, not kept in the
+repository); a second comparison grouped the functions by name and compared the multiset of calls.
+
+- **Tensor-of-tensors `set` (`copyRange`).** `TensorOpsBenchmark.c`: in the baseline `setRows` loops
+  over rows and calls `writeBlockLoop`, a specialised `USize` element loop (`memcpy` read, `memcpy`
+  write, `goto _start`) with `lean_usize_of_nat` on the offsets; in the new C each row is one `flatLength`,
+  one `lean_nat_mul` and one inline `memcpy` with `lean_is_exclusive`. The 6 `writeBlock*` functions and
+  the 4 `setRows` loop specialisations are the only functions that exist on one side only. The
+  `Buffer.copyRangeBytes` and `copyRange` bodies of `Ops.c` lose three `lean_nat_mul` and three
+  `lean_dec` (the products are formed on unboxed scalars in the new `Bytes.copyRangeBlocks`); the same
+  change is in the contiguous branches of `CopySliceBenchmark.c`.
+- **Lookup/Ragged/Bucket checkers and builders.** Baseline `Lookup.c`, `Ragged.c`, `Bucket.c` call
+  `getBangImpl` 13, 16 and 70 times, with 2, 2 and 5 `lean_box_uint64`/`lean_unbox_uint64` and 2, 2 and 14
+  closure sites; the new files have 0, 0 and 15 calls, 0, 0 and 4 box sites (only in `_boxed` wrappers)
+  and 0, 0 and 0 closure sites. The `Nat.allTR.loop` specialisations iterate with `goto _start` and read
+  with inline `__builtin_memcpy` (2 → 3, 1 → 6, 3 → 56 sites). The 15 remaining `getBangImpl` calls
+  in `Bucket.c` are the `UInt64`-valued reads of the kernels `bucketCounts`, `bucketMaps`
+  and the cursor loop, which no Phase 5 step changed, and the `_boxed` wrappers. `Ragged.start` and
+  `Ragged.finish` are an inline bounds test plus a `memcpy` read plus `lean_uint64_to_nat`.
+  `bucketCursors` is one `copyRange` instead of a loop (`bucketCursors_loop` and `bucketOffsets_loop`
+  are gone, `bucketOffsets` is a `forIn` loop with one loop variable). `decideCertificate` has 0
+  allocations instead of 10. These are the intended changes of s6–s10.
+- **Strided ger (`axpyStrided`).** `StridedTensorAlgebra.c`: `gerColsStrided` (4 functions) is gone;
+  the two call sites in `gerRowsStrided` now call `axpyStrided___redArg` with the same 10 arguments. The
+  remaining differences in the file (`tensorGemvImpl`, `tensorGerImpl`, `tensorGemmImpl` `lam__0___boxed`)
+  are the position of one `lean_unbox_usize` temporary. `TensorScatter.c`, `TensorType.c` are byte-identical.
+- **`Layout.offsetUSize` sites.** `Layout.c` has the new `offsetUSize` (one `lean_usize_of_nat`; it is
+  `@[inline]`, so no call remains). `StridedTensorType.c`: after normalisation only
+  `layoutGatherImpl___lam__1___boxed` differs, again by the position of an `lean_unbox_usize`; `copySliceImpl`
+  is identical. `Complex64GemvBenchmark.c` and `BufferBenchmark.c`: no difference after normalisation
+  (before it, 5 functions differ in the name of a `USize` local).
+- **View operations.** `View.c` has 166 functions in both trees; grouped by normalised name 27 of 128
+  groups differ in their multiset of calls. The differences are: `extractMap` is `flatLayout` (now `@[inline]`,
+  so `extractImpl` carries one `HTupleMap.comp` and two more allocations of the layout record, once per
+  call); the `instVMulProd` lambdas of the six mixed instances call `Tensor.toView___redArg` six times
+  instead of `HTupleMap.id` (s25.1: one call per product, same allocation); and the rest are
+  `lean_inc`/`lean_dec`/`lean_ctor_set` counts in `InjectiveView.set`, `fill`, `+`, `-`, `View.dot`
+  (e.g. `View.dot` `lean_inc` 42 → 38, `lean_ctor_set` 21 → 23) that come from the regrouped sections and
+  `flatLayout`, with no new call to an element-level function. In `TensorOpsBenchmark.c` 7 groups differ
+  after grouping: `setRows` and, in `benchViews`, a few `lean_inc`/`lean_dec` counts (±4 of about 170).
+- **Native Complex64 descriptor path (Phase 4 open item).** `Data/Scalars/**/*.c` (92 files, including
+  `Complex64/NativeTensorAlgebra.c`) are byte-identical; `libNumLeanNative.so` has the same sha256 in both
+  trees; `Complex64GemvBenchmark.c` has no difference after local-name normalisation, so the call of
+  the native kernels and the descriptor construction are the same C. The rows of `complex64GemvBenchmark`
+  agree (above).
+
+Closing: the C changes are the intended ones (rows copied by `memcpy`, closure-free checkers, the shorter
+ger, the routed mixed `*ᵥ`); no element-level loop got a new call, box or allocation. Runtime
+rows agree with that. No fix was needed, so no code changed in this step.
+
+#### Tables
+
+
+##### bucketBenchmark (14 rounds)
+
+| row | ns per unit: old | new | new/old |
+|---|---|---|---|
+| bucket? (whole) | 39.88 | 40.3 | 0.971 (0.58–1.81) |
+| bucketCounts | 1.417 | 1.368 | 0.930 (0.55–1.64) |
+| bucketOffsets+bucketCursors | 2.613 | 2.743 | 1.004 (0.60–1.74) |
+| bucketMaps | 4.447 | 4.717 | 1.021 (0.63–1.70) |
+| Bucketed.mkLinear? | 32.33 | 33.73 | 0.975 (0.58–1.67) |
+| LookupMap.mk? | 1.748 | 1.6 | 0.879 (0.51–1.57) |
+| Tensor.gather | 4.755 | 5.049 | 1.021 (0.75–1.60) |
+| Ragged.mk? | 24.23 | 3.578 | 0.153 (0.08–0.27) |
+| Ragged pass (finish - start) | 3.785 | 3.582 | 0.948 (0.47–1.70) |
+| reference: FloatArray sum | 0.9205 | 0.9844 | 1.006 (0.64–1.76) |
+
+##### tensorOpsBenchmark (14 rounds), min us
+
+Per-round speed factor (median new/old over the 38 rows not touched in Phase 5): r1 0.27, r2 1.33, r3 1.23, r4 1.33, r5 1.03, r6 0.66, r7 0.76, r8 1.00, r9 0.73, r10 0.94, r11 0.98, r12 0.74, r13 0.76, r14 1.27
+
+| row | old | new | paired new/old | normalised by round speed |
+|---|---|---|---|---|
+| Float Tensor.ofFn 4096 | 10.18 | 10.15 | 0.976 (0.65–1.16) | 1.105 (0.51–2.69) |
+| Float sum x[i] 4096 | 5.392 | 4.625 | 0.938 (0.53–1.30) | 0.909 (0.48–2.60) |
+| Float set x[i] := v 4096 | 5.859 | 5.317 | 0.933 (0.51–1.41) | 1.079 (0.55–1.87) |
+| Float x + y 4096 | 2.851 | 2.043 | 0.768 (0.48–1.40) | 1.002 (0.46–1.74) |
+| Float a • x 4096 | 2.176 | 1.685 | 0.769 (0.45–1.47) | 0.924 (0.37–1.63) |
+| Float Axpy.axpy a x y 4096 | 2.736 | 2.254 | 0.798 (0.27–1.69) | 0.980 (0.51–1.45) |
+| Float inner Float x y 4096 | 2.573 | 2.258 | 0.835 (0.57–1.63) | 0.994 (0.54–2.08) |
+| Float32 sum x[i] 4096 | 6.238 | 5.637 | 0.891 (0.51–1.48) | 1.022 (0.59–1.86) |
+| Float32 set x[i] := v 4096 | 6.404 | 5.63 | 0.813 (0.51–1.33) | 1.043 (0.56–1.87) |
+| Complex64 sum x[i] 4096 | 5.615 | 5.165 | 0.865 (0.58–1.26) | 1.010 (0.53–2.12) |
+| Complex64 set x[i] := v 4096 | 6.398 | 6.08 | 0.888 (0.61–1.93) | 1.046 (0.57–2.22) |
+| Complex64 x + y 4096 | 5.417 | 4.659 | 0.754 (0.48–1.53) | 1.012 (0.58–1.74) |
+| Complex64 c • x 4096 | 3.808 | 3.573 | 0.878 (0.53–1.97) | 1.035 (0.74–1.98) |
+| Complex64 r • x 4096 | 2.501 | 2.396 | 0.967 (0.61–8.31) | 1.046 (0.76–6.53) |
+| Complex64 Axpy.axpy r x y 4096 | 4.17 | 4.444 | 1.027 (0.45–3.89) | 1.051 (0.79–3.06) |
+| Complex64 inner Float x y 4096 | 2.418 | 2.821 | 1.080 (0.17–2.88) | 1.052 (0.61–2.26) |
+| Complex32 r • x 4096 | 4.004 | 4.503 | 1.163 (0.12–1.92) | 1.090 (0.44–1.57) |
+| Complex32 Axpy.axpy r x y 4096 | 5.269 | 5.323 | 0.988 (0.15–2.28) | 1.026 (0.54–1.79) |
+| Complex32 inner Float32 x y 4096 | 1.467 | 1.498 | 0.980 (0.14–2.16) | 1.073 (0.52–1.70) |
+| Float Tensor.ofFn 1000000 | 3425 | 3413 | 0.898 (0.13–2.11) | 1.001 (0.47–1.66) |
+| Float sum x[i] 1000000 | 1683 | 1585 | 0.801 (0.18–2.06) | 0.955 (0.67–1.62) |
+| Float set x[i] := v 1000000 | 1696 | 1568 | 0.872 (0.18–1.76) | 1.000 (0.63–1.38) |
+| Float x + y 1000000 | 706 | 654.7 | 0.830 (0.17–1.75) | 0.969 (0.59–1.38) |
+| Float a • x 1000000 | 576.3 | 526.3 | 0.767 (0.19–1.52) | 0.919 (0.60–1.20) |
+| Float Axpy.axpy a x y 1000000 | 747.4 | 692.7 | 0.809 (0.21–1.72) | 0.955 (0.52–1.35) |
+| Float inner Float x y 1000000 | 752.4 | 682.3 | 0.753 (0.27–1.68) | 0.944 (0.70–1.32) |
+| Float32 sum x[i] 1000000 | 1758 | 1580 | 0.837 (0.30–1.68) | 0.986 (0.81–1.32) |
+| Float32 set x[i] := v 1000000 | 1714 | 1521 | 0.861 (0.18–1.70) | 0.967 (0.67–1.28) |
+| Complex64 sum x[i] 1000000 | 1559 | 1406 | 0.954 (0.12–1.81) | 1.002 (0.43–1.36) |
+| Complex64 set x[i] := v 1000000 | 1779 | 1599 | 0.996 (0.13–1.67) | 1.011 (0.47–1.26) |
+| Complex64 x + y 1000000 | 1831 | 1726 | 0.988 (0.17–1.58) | 1.026 (0.62–1.30) |
+| Complex64 c • x 1000000 | 1253 | 1168 | 0.890 (0.18–1.72) | 0.940 (0.64–1.29) |
+| Complex64 r • x 1000000 | 934.3 | 908.8 | 0.884 (0.18–1.74) | 0.904 (0.66–1.41) |
+| Complex64 Axpy.axpy r x y 1000000 | 1786 | 1672 | 0.927 (0.18–1.77) | 1.044 (0.66–1.43) |
+| Complex64 inner Float x y 1000000 | 1417 | 1350 | 0.917 (0.28–1.81) | 1.002 (0.86–1.47) |
+| Complex32 r • x 1000000 | 1500 | 1412 | 0.918 (0.20–1.67) | 0.923 (0.73–1.35) |
+| Complex32 Axpy.axpy r x y 1000000 | 1829 | 1538 | 0.906 (0.33–1.66) | 0.962 (0.75–1.35) |
+| Complex32 inner Float32 x y 1000000 | 578.5 | 472.2 | 0.928 (0.32–1.73) | 0.979 (0.79–1.40) |
+| Float matVecMul 256 | 47.61 | 40.34 | 0.993 (0.36–1.73) | 1.021 (0.78–1.40) |
+| Float matMul 128 | 1943 | 1723 | 0.958 (0.36–1.63) | 1.001 (0.78–1.32) |
+| Float^[4] set x[i] := row 4096 | 24 | 19.72 | 0.827 (0.26–1.36) | 0.885 (0.62–1.10) |
+| Float^[64] set x[i] := row 1024 | 40.29 | 16.9 | 0.404 (0.20–0.82) | 0.413 (0.30–0.75) |
+| Float inj.view + strided 128 | 69.73 | 69.46 | 0.980 (0.50–1.59) | 1.068 (0.79–1.82) |
+| Float strided + strided 128 | 68.92 | 67.04 | 1.027 (0.40–1.68) | 1.038 (0.81–1.47) |
+| Float View.dot strided 128 | 1430 | 1397 | 0.990 (0.60–1.28) | 1.055 (0.78–2.18) |
+| Float View.dot transp. 128 | 1524 | 1507 | 1.005 (0.63–1.25) | 1.065 (0.77–2.30) |
+| Float View mat*ᵥvec strided 128 | 10.13 | 9.219 | 1.008 (0.42–1.57) | 0.984 (0.60–2.05) |
+| Float View mat*ᵥvec transp. 128 | 14.21 | 13.06 | 1.015 (0.42–1.54) | 0.988 (0.62–1.92) |
+| Float View mat*ᵥmat strided 128 | 2348 | 2140 | 1.012 (0.42–1.49) | 1.004 (0.64–2.05) |
+| Float View mat*ᵥmat transp. 128 | 2611 | 2454 | 1.035 (0.42–1.43) | 1.014 (0.64–2.37) |
+
+##### copySliceBenchmark (14 rounds)
+
+| row | ns/call: old | new | new/old | ratio to ref: old | new | new/old |
+|---|---|---|---|---|---|---|
+| contiguous 1D N=8 | 6.685 | 3.425 | 0.517 (0.18–1.41) | 1.82 | 0.94 | 0.516 (0.50–0.52) |
+| contiguous 2D N=8 | 20.46 | 20.27 | 0.985 (0.33–1.91) | 5.13 | 5.125 | 0.986 (0.94–1.12) |
+| strided (src stride 2) N=8 | 4.83 | 4.83 | 1.006 (0.30–1.61) | 1.235 | 1.23 | 1.000 (0.97–1.02) |
+| contiguous 1D, dst 261 N=8 | 6.79 | 3.73 | 0.543 (0.16–0.89) | 1.82 | 0.94 | 0.516 (0.51–0.54) |
+| contiguous 2D, dst 261 N=8 | 20.5 | 20.45 | 1.012 (0.32–1.66) | 5.14 | 5.09 | 0.990 (0.97–1.15) |
+| contiguous 1D N=64 | 9.08 | 6.325 | 0.700 (0.24–1.58) | 1.34 | 0.945 | 0.711 (0.64–0.87) |
+| contiguous 2D N=64 | 22.77 | 22.89 | 1.001 (0.35–1.94) | 3.46 | 3.32 | 0.965 (0.89–1.02) |
+| strided (src stride 2) N=64 | 24.83 | 28.63 | 1.192 (0.42–1.98) | 3.625 | 4.22 | 1.184 (0.80–1.40) |
+| contiguous 1D, dst 261 N=64 | 9.05 | 6.6 | 0.703 (0.24–1.39) | 1.34 | 0.92 | 0.687 (0.63–0.75) |
+| contiguous 2D, dst 261 N=64 | 22.97 | 22.77 | 0.989 (0.33–2.01) | 3.33 | 3.26 | 0.964 (0.90–1.04) |
+| contiguous 1D N=1024 | 58.34 | 57.7 | 0.966 (0.31–2.16) | 1.03 | 0.99 | 0.961 (0.93–0.98) |
+| contiguous 2D N=1024 | 68.32 | 65.3 | 0.937 (0.30–2.08) | 1.25 | 1.15 | 0.927 (0.91–0.94) |
+| strided (src stride 2) N=1024 | 274.3 | 278.7 | 1.007 (0.34–2.25) | 4.89 | 4.89 | 1.000 (0.95–1.04) |
+| contiguous 1D, dst 261 N=1024 | 58.72 | 56.91 | 0.960 (0.33–2.13) | 1.06 | 1.02 | 0.962 (0.95–0.98) |
+| contiguous 2D, dst 261 N=1024 | 66.09 | 63.75 | 0.950 (0.32–2.13) | 1.23 | 1.17 | 0.951 (0.91–0.96) |
+| contiguous 1D N=65536 | 8946 | 8972 | 1.000 (0.36–2.20) | 1 | 1 | 1.000 (0.98–1.03) |
+| contiguous 2D N=65536 | 8981 | 8967 | 0.999 (0.38–2.24) | 1 | 1 | 1.000 (0.91–1.06) |
+| strided (src stride 2) N=65536 | 2.347e+04 | 2.337e+04 | 0.997 (0.38–2.22) | 2.59 | 2.58 | 0.996 (0.93–1.03) |
+| contiguous 1D, dst 261 N=65536 | 8664 | 8745 | 1.000 (0.42–2.24) | 1 | 1 | 1.000 (0.99–1.03) |
+| contiguous 2D, dst 261 N=65536 | 8676 | 8732 | 1.005 (0.40–2.25) | 1 | 1 | 1.000 (0.99–1.01) |
+| contiguous 1D N=1000000 | 5.37e+05 | 5.336e+05 | 1.000 (0.42–2.05) | 1 | 1 | 1.000 (0.97–1.02) |
+| contiguous 2D N=1000000 | 5.386e+05 | 5.394e+05 | 0.999 (0.41–1.88) | 1 | 1 | 1.000 (0.97–1.03) |
+| strided (src stride 2) N=1000000 | 5.456e+05 | 4.965e+05 | 1.058 (0.31–1.79) | 1.74 | 1.625 | 0.992 (0.62–1.34) |
+| contiguous 1D, dst 261 N=1000000 | 2.737e+05 | 2.772e+05 | 1.034 (0.40–1.75) | 1 | 1 | 1.000 (0.93–1.07) |
+| contiguous 2D, dst 261 N=1000000 | 2.73e+05 | 2.771e+05 | 1.000 (0.38–1.80) | 1 | 1 | 1.000 (0.96–1.05) |
+
+##### bufferBenchmark (14 rounds)
+
+| row | ms/run: old | new | new/old |
+|---|---|---|---|
+| sum Buffer n=4096 | 0.001845 | 0.001856 | 1.006 (0.94–1.19) |
+| sum FloatArray n=4096 | 0.001762 | 0.001749 | 1.001 (0.87–1.30) |
+| axpy Buffer n=4096 | 0.001845 | 0.001825 | 0.999 (0.88–1.30) |
+| axpy FloatArray n=4096 | 0.001932 | 0.001927 | 0.993 (0.89–1.26) |
+| sum Buffer n=10000000 | 5.743 | 5.381 | 0.980 (0.87–1.26) |
+| sum FloatArray n=10000000 | 5.677 | 5.343 | 0.968 (0.78–1.26) |
+| axpy Buffer n=10000000 | 8.7 | 8.414 | 0.973 (0.71–1.11) |
+| axpy FloatArray n=10000000 | 8.651 | 8.391 | 0.983 (0.81–1.16) |
+| axpyC Buffer n=2048 | 0.001456 | 0.001441 | 0.987 (0.69–1.27) |
+| axpyC FloatArray n=2048 | 0.001609 | 0.001591 | 0.987 (0.66–1.23) |
+| axpyC Buffer n=5000000 | 8.353 | 8.109 | 0.972 (0.72–1.10) |
+| axpyC FloatArray n=5000000 | 8.207 | 8.007 | 0.973 (0.87–1.12) |
+| replicate (uninit) n=4096 | 0.0009985 | 0.0009955 | 0.988 (0.77–1.03) |
+| replicate (zeroed) n=4096 | 0.001371 | 0.001393 | 1.013 (0.81–1.11) |
+| ofFn (copy of src) n=4096 | 0.002943 | 0.00295 | 1.009 (0.69–1.03) |
+| ofUFn (copy of src) n=4096 | 0.002971 | 0.002922 | 0.989 (0.66–1.09) |
+| push (copy of src) n=4096 | 0.008643 | 0.008613 | 0.993 (0.70–1.20) |
+| zipWith (allocating) n=4096 | 0.001999 | 0.002019 | 1.008 (0.66–1.17) |
+| axpy zipWithInPlace n=4096 | 0.001955 | 0.001943 | 0.997 (0.65–1.18) |
+| axpy uget/uset n=4096 | 0.001949 | 0.001951 | 1.009 (0.68–1.28) |
+| replicate (uninit) n=10000000 | 4.833 | 4.943 | 1.011 (0.76–1.16) |
+| replicate (zeroed) n=10000000 | 8.955 | 9.09 | 1.003 (0.77–1.12) |
+| ofFn (copy of src) n=10000000 | 8.724 | 8.729 | 1.006 (0.87–1.38) |
+| ofUFn (copy of src) n=10000000 | 8.229 | 8.311 | 1.008 (0.82–1.65) |
+| push (copy of src) n=10000000 | 48.31 | 48.86 | 1.011 (0.69–1.75) |
+| zipWith (allocating) n=10000000 | 9.623 | 10.03 | 1.052 (0.86–1.35) |
+| axpy zipWithInPlace n=10000000 | 12.9 | 13.17 | 1.049 (0.79–1.41) |
+| axpy uget/uset n=10000000 | 12.77 | 12.82 | 1.041 (0.77–1.57) |
+
+##### complex64GemvBenchmark (6 rounds)
+
+| row | Lean impl / complex route ns: old | new | new/old | native ns: old | new | new/old |
+|---|---|---|---|---|---|---|
+| GEMV 1x1 | 19.1 | 19.05 | 0.984 (0.91–1.85) | 93.3 | 92.5 | 0.990 (0.96–1.98) |
+| GEMV 10x10 | 204.4 | 201.5 | 0.990 (0.95–1.98) | 166.8 | 171.3 | 1.038 (0.96–2.03) |
+| GEMV 32x32 | 1410 | 1399 | 1.014 (0.96–1.86) | 699.9 | 682.4 | 0.995 (0.95–1.59) |
+| GEMV 256x256 | 6.389e+04 | 6.205e+04 | 0.984 (0.95–1.42) | 3.24e+04 | 3.295e+04 | 1.013 (1.00–1.60) |
+| GEMM 10x10 | 2021 | 1984 | 0.991 (0.76–1.43) | 914.2 | 921.5 | 1.015 (0.97–1.55) |
+| GEMM 32x32 | 4.59e+04 | 4.49e+04 | 0.992 (0.94–1.46) | 1.854e+04 | 1.844e+04 | 0.987 (0.97–1.48) |
+| GEMM 256x256 | 1.762e+07 | 1.738e+07 | 1.006 (0.95–1.46) | 8.228e+06 | 8.066e+06 | 1.050 (0.93–1.51) |
+| scal n = 16 | 17.2 | 17.8 | 1.051 (1.00–1.38) | 14.95 | 14.85 | 0.999 (0.95–1.39) |
+| axpy n = 16 | 20.35 | 20.85 | 1.032 (0.98–1.41) | 14.45 | 14.35 | 1.014 (0.93–1.40) |
+| inner n = 16 | 92.6 | 94.05 | 1.064 (0.98–1.33) | 14.1 | 13.6 | 1.039 (0.94–1.34) |
+| scal n = 1024 | 808.3 | 777.4 | 0.978 (0.94–1.34) | 490.5 | 447.1 | 1.008 (0.84–1.33) |
+| axpy n = 1024 | 992.5 | 923.7 | 1.001 (0.87–1.39) | 546 | 492 | 1.002 (0.84–1.46) |
+| inner n = 1024 | 974.4 | 889.8 | 1.000 (0.86–1.50) | 296.4 | 265.6 | 1.003 (0.84–1.41) |
+| scal n = 65536 | 5.25e+04 | 4.854e+04 | 0.987 (0.85–1.51) | 3.275e+04 | 3.08e+04 | 1.013 (0.87–1.45) |
+| axpy n = 65536 | 6.331e+04 | 6.269e+04 | 1.002 (0.98–1.36) | 5.144e+04 | 5.023e+04 | 0.994 (0.95–1.31) |
+| inner n = 65536 | 5.217e+04 | 5.166e+04 | 0.992 (0.98–1.25) | 3.192e+04 | 3.184e+04 | 1.013 (0.99–1.31) |
+
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed
 
