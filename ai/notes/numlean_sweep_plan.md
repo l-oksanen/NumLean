@@ -2177,7 +2177,7 @@ Open items for later phases:
 - The stale root file `ProbeRowMajor.lean` (imports the absent `Tests.FloatArrayTensorBenchmark`, built
   by no target) is for the owner or Phase 7 to delete; it is outside the paths of the phase steps.
 
-## Phase 5: Tensor, ArrayType, Buffer, ByteRepr
+## Phase 5: Tensor, ArrayType, Buffer, ByteRepr [done]
 Workflow-step-build: changed
 
 - Readability: T3 (certificates as structures), T27 (`Buffer.getNat!`-style name), T22, T33 (Bucket,
@@ -2192,9 +2192,9 @@ Workflow-step-build: changed
 - Benchmarks: `Bucket`, `TensorOps`, `CopySlice`, `Buffer`, `Complex64Gemv`.
 - Gate: full build, tests, benchmarks.
 
-Status: all items are done (s1–s27, 2026-10-28); the full build, `lake exe tests`, the removed-names grep and the benchmarks (`### s26`, no row above noise) pass; see `## Phase 5 decisions`. Open items for later phases are the last list of that section. The gate review follows.
+Status: all items are done (s1–s27, 2026-10-28); the full build, `lake exe tests`, the removed-names grep and the benchmarks (`### s26`, no row above noise) pass; see `## Phase 5 decisions`. Open items for later phases are the last list of that section. The gate review passed (2026-10-29).
 
-## Phase 5 decisions
+## Phase 5 decisions [done]
 
 ### s1: baseline (2026-10-25)
 
