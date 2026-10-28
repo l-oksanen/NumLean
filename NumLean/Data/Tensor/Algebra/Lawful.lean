@@ -15,6 +15,15 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 @[expose] public section
 
+/-!
+# Lawful tensor algebra
+
+The laws of the tensor operations in exact arithmetic (`getElem_zero`, `getElem_add`, …), the norm
+and inner-product formulas through the flat scalars (`norm_def`, `norm_toRn`, `norm_toRn_sq`,
+`norm_eq_sqrt_sum`, `inner_eq_sum_star`, each stated once), and the instances `instLawfulRNorm` and
+`instLawfulRNormInner`.
+-/
+
 namespace NumLean.Tensor
 
 open Tensor

@@ -2192,6 +2192,8 @@ Workflow-step-build: changed
 - Benchmarks: `Bucket`, `TensorOps`, `CopySlice`, `Buffer`, `Complex64Gemv`.
 - Gate: full build, tests, benchmarks.
 
+Status: all items are done (s1–s27, 2026-10-28); the full build, `lake exe tests`, the removed-names grep and the benchmarks (`### s26`, no row above noise) pass; see `## Phase 5 decisions`. Open items for later phases are the last list of that section. The gate review follows.
+
 ## Phase 5 decisions
 
 ### s1: baseline (2026-10-25)
@@ -3195,6 +3197,169 @@ Per-round speed factor (median new/old over the 38 rows not touched in Phase 5):
 | scal n = 65536 | 5.25e+04 | 4.854e+04 | 0.987 (0.85–1.51) | 3.275e+04 | 3.08e+04 | 1.013 (0.87–1.45) |
 | axpy n = 65536 | 6.331e+04 | 6.269e+04 | 1.002 (0.98–1.36) | 5.144e+04 | 5.023e+04 | 0.994 (0.95–1.31) |
 | inner n = 65536 | 5.217e+04 | 5.166e+04 | 0.992 (0.98–1.25) | 3.192e+04 | 3.184e+04 | 1.013 (0.99–1.31) |
+
+### Phase 5: removed and moved names (old → new), for Phase 7's table
+
+All in namespace `NumLean` unless written otherwise; "deleted" means no replacement name (the replacement
+is said in words). No aliases were kept. The per-step tables are in `### s2`–`### s25`; this is the
+collection.
+
+| old | new | step |
+|---|---|---|
+| `blockComponent_lt` (`Data/Vector/TensorType/CopyGather.lean`), `ArrayType.block_index_lt` | `Nat.mul_add_lt_mul_of_lt_of_lt_right` (`Mathlib/Data/Nat/Block.lean`) | s2 |
+| `Buffer.mul_add_le_mul`, `Buffer.mul_add_le_of_lt_div`, `Buffer.mul_add_le_or`, `Buffer.add_mul_le_of_le_div` | `Nat.mul_add_le_mul_of_lt`, `Nat.mul_add_le_of_lt_div`, `Nat.mul_add_le_or_mul_add_le_of_ne`, `Nat.add_mul_le_of_le_div` | s2 |
+| `ArrayType.div_lt_of_lt_mul'`, `ArrayType.mod_lt_of_lt_mul'` | `Nat.div_lt_of_lt_mul_comm`, `Nat.mod_lt_of_lt_mul` | s2 |
+| `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt` (two copies each, `Interfaces/Fold/RcoNative.lean`), `Buffer.toNat_add_one_of_lt`, `Buffer.toNat_add_of_lt_size` | `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`, `USize.toNat_add_of_lt_size` (root namespace, `Mathlib/Data/UInt.lean`) | s3 |
+| `Tensor.nat_all_eq_true_iff_forall_fin` | `Nat.all_eq_true_iff_forall_fin` (`Mathlib/Data/Nat/All.lean`) | s4 |
+| `Tensor.decidableForallFin` | deleted (unused; core's `Nat.decidableForallFin` is the same instance) | s4 |
+| `Buffer.heq_of_size_eq`, `Buffer.heq_of_size_eq_of_prop` | `heq_of_forall_lt_eq`, `heq_of_forall_pred_eq` (`Mathlib/Logic/HEq.lean`) | s5 |
+| `Buffer.read_eq_of_offset_eq` | `ByteRepr.read_eq_of_offset_eq` | s5 |
+| `Buffer.congr_usizeFn`, `Buffer.congr_usizeFn₂`, private `read_congr_rel` | deleted: `by congr 1; exact …`, `hab.2` | s5 |
+| `readLE_congr` | deleted (`readLE_congr_offset` and the class law `ByteRepr.read_congr` remain) | s5 |
+| `Tensor.offsetNat`, `Tensor.offsetNat_eq` | `Buffer.getNat!`, `Buffer.getNat!_eq` (and `(b.get! i).toNat` at 294 sites) | s6 |
+| `LookupMap` fields `table_size`, `table_bound`; `LookupMap.Valid` (a `def`) | field `valid : LookupMap.Valid m n table`; `Valid` a `structure … : Prop` with fields `size_eq`, `getNat!_lt`; `LookupMap.table_size` is a `@[simp]` theorem | s7 |
+| `Ragged.start_le_end`, `Ragged.end_le_values` | `Ragged.start_le_finish`, `Ragged.finish_le_nValues` | s8 |
+| `Ragged.start_add_length_le_values` | deleted: `Ragged.start_add_segmentLength_le`; new `Ragged.segmentLength`, `Ragged.start_add_segmentLength` | s8 |
+| `Tensor.OffsetsValid` (a `def`) | `structure … : Prop`, fields `size_pos`, `getNat!_zero`, `getNat!_le_getNat!`, `getNat!_le`; `Ragged.offset_zero` is stated with `getNat!` | s8 |
+| `Bucketed.Certificate`, `Bucketed.LinearCertificate` (16-fold `∧`) | `structure … : Prop`, fields in `### s9` | s9 |
+| `Certificate.key_bound`, `permutation_bound`, `inverse_bound`, `sortedness`, `stability`, `offsets_end`, `offsets_bound`, `offsets_nondecreasing` (and the projections `keys_size`, …, `offset_span_iff`) | the fields `key_lt`, `permutation_lt`, `inverse_lt`, `sorted`, `stable`, `offsets_last`, `offsets_le`, `offsets_mono` (same names for the others) | s9 |
+| `Bucketed.certificate` (field), `Bucketed.inverse_permutation`, `permutation_inverse`, `sortedness`, `stability`, `offset_span_iff`, `offsets_valid` | field `Bucketed.valid`; the others deleted (`bucketed.valid.<field>`) | s9 |
+| `LinearCertificateChecked`, `linearCertificateChecked_iff` | deleted: `decideLinearCertificate` decides `LinearCertificate` | s9 |
+| `Tensor.gather_access`, `Bucketed.gather_access` | `Tensor.getElem_gather`, `Bucketed.getElem_gather` | s10 |
+| `Bucketed.offsets_valid_for_ragged` | `Bucketed.offsetsValid` | s10 |
+| `Tensor.writeBlock`, `writeBlockImpl`, `writeBlockLoop`, `size_writeBlock`, `get_writeBlock_of_not_mem`, `get_writeBlock_of_mem` | deleted: `ArrayType.copyRange x.data 0 ks off (nI * nX) _ _` and its laws; new `Bytes.copyRangeBlocks` (`ByteRepr/Native.lean`), `Buffer.copyRangeBytes_eq` | s11 |
+| `Tensor.atLayout_id_fromFin` | `Tensor.atLayout_id` (indexed by `FinHTuple.leafEquiv n`); new `FinHTuple.sum_fromFin` | s12 |
+| `Tensor.size` | deleted: `ArrayType.size t.data`; `Tensor.shape : Shape r`, `Tensor.rank : Rank` get return types | s12 |
+| `Matrix.EntrywiseOrder.instLattice`, `Matrix.abs_apply` (`Data/Tensor/Algebra/ToRn.lean`) | same names, `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean` | s13 |
+| `Tensor.lt_size_data`, `data_ext`, `equivFun`, `flatEquiv` (+ simp lemmas), `lt_size_data_of` (`ToRn.lean`, `Lawful.lean`) | same names, `Data/Tensor/Basic.lean`; `flatEquiv_zero` to `Algebra/Ops.lean` | s13 |
+| `Tensor.flatEquiv_apply` (`@[simp]`, storage element) | `Tensor.flatEquiv_apply_get` | s14 |
+| `Tensor.flatEquiv_apply'` (`flatEquiv x k = x.flat[k]`) | `Tensor.flatEquiv_apply` | s14 |
+| `Tensor.getElem_eq_getElem_flat_scalar` (`Algebra/Equiv.lean`) | `Tensor.getElem_eq_getElem_flat` (`Data/Tensor/Basic.lean`) | s14 |
+| `get_data_eq_getElem_flat` (`Algebra/Lawful.lean`) | same name, `Data/Tensor/Basic.lean` | s14 |
+| `Tensor.getElem_eq_arrayType_get`, `getElem_ofFlat_scalar`, `Tensor.getComp`, `norm_getElem_sq_eq_sum_getComp` | deleted (`get_data_eq_getElem_flat`, `getElem_eq_getElem_flat` + `flat_ofFlat`); `getComp_getElem_eq_get` stays | s14 |
+| modules `Data/Tensor/Algebra/AdjointSpace`, `Data/Tensor/Algebra/LawfulRNorm` | `Data/Tensor/Algebra/Lawful` (`instLawfulRNorm`, `instLawfulRNormInner`) | s15 |
+| `norm_eq_sqrt_re_dot`, `norm_eq_sqrt_dot`, `inner_eq_dot`, `toReal_rnorm_eq_norm₂`, `norm_toRn_eq_sqrt` | deleted (`norm_toRn_sq`; `(norm₂_eq_norm v).symm`; `LawfulRNormInner.rnorm_eq_norm₂`) | s15 |
+| `Tensor.toReal_rnorm_eq_sqrt_sum`, `toReal_re_inner_self`, `rnorm_eq_norm`, `dot_def` | same names, `private` | s15 |
+| `Tensor.inner_add_left'`, `inner_smul_left'`, `norm_smul'` | `Tensor.dot_add_left`, `dot_smul_left`, `norm_smul_eq` | s15 |
+| `sum_fromFin`, `card_index` (private, `MatrixRounding.lean`) | `IndexType.sum_fromFin`, `IndexType.card_eq` (public, `Interfaces/IndexType.lean`) | s17 |
+| `Tensor.getElem_flat_of_layout_eq`, `getElem_flat_cast`, `getElem_flat_layout_id_cast`, `getElem_flat_rowMajor_cast`, `getElem_matVecMul_eq_tensorGemv`, `getElem_matMul_eq_tensorGemm` (public, `Algebra/Equiv.lean`) | same names, `private` in `Algebra/MatrixRounding.lean` | s17 |
+| `where` auxiliaries `axpy_error_le`, `ger_error_le` (`Data/ArrayType/ComplexTensorRounding.lean`) | `LawfulRoundingRCOps.norm_add_mul_error_le`, `norm_add_mul_mul_error_le` (`Interfaces/Rounding/RCOpsNorm.lean`) | s18 |
+| `Tensor.foldl_max_spec` | deleted: `Rounding.foldl_max_spec` (stated with `let m`), private `Tensor.maxEntry_spec` | s19 |
+| `ArrayType.getElem_tensor{Scal,Mul,Axpy,AxpySelf,Ger,Gemv,Gemm}_eval` | `ArrayType.atLayout_tensor{Scal,Mul,Axpy,AxpySelf,Ger,Gemv,Gemm}` | s20 |
+| `ArrayType.tensorSum_eq`, `ArrayType.tensorDot_eq` | `ArrayType.tensorSum_eq_vector_tensorSum`, `ArrayType.tensorDot_eq_vector_tensorDot` | s20 |
+| `ArrayType.gerColsStrided` | deleted: `ArrayType.axpyStrided` | s21 |
+| `map.offset.toScalar.toUSize` (24 sites) | `Tensor.Layout.offsetUSize` | s21 |
+| `flatTensorType?`, `canonicalShapeTreeOfIndexType?`, `shapeOfIndexType?` (meta, `Notation.lean`, `SliceNotation.lean`) | `tensorType?`, `indexShape?` + `ShapeTree.ofIndexShape` (`Data/Tensor/NotationMeta.lean`) | s22 |
+| `View.extractMap` | `View.flatLayout` (`@[inline]`); new `InjectiveView.injective_flatLayout` | s23 |
+| `NDArray.tensorShapeSize` (`ArrayType` namespace) | deleted: `TensorIndexTypeOfRank.size_eq_shape_size` | s23 |
+| `add_inj_view_inj_view`, `add_inj_view_tensor`, `sub_inj_view_inj_view`, `sub_inj_view_tensor` | `InjectiveView.add_toView`, `add_tensor_toView`, `sub_toView`, `sub_tensor_toView` | s24 |
+| instance names `instVMulProd__N` of the `View` products | renumbered (grouped by operation); nothing refers to them | s24 |
+
+New public names of the phase (not renames): `Nat.mul_add_le_mul_of_lt` … (s2); `Nat.decideForallFin` (s7);
+`Buffer.getNat!`, `getNat!_ofArray` (s6); `Ragged.segmentLength` (s8); `Bucketed.keyAt`, `sourceAt`,
+`LinearCertificate.keyAt_le_keyAt`, `sourceAt_lt_sourceAt` (s9); `Bytes.copyRangeBlocks` (s11);
+`FinHTuple.sum_fromFin` (s12); `Tensor.Layout.injective_id` (s16); `IndexType.sum_fromFin`, `card_eq` (s17);
+`LawfulRoundingROps.gamma_nonneg`, `gemvUnderflow_nonneg` (s18); `Tensor.Layout.offsetUSize` (s21);
+`FinHTuple.rowMajorIndex_fromFin`, `FinHTupleMap.mem_rangeNat_of_eval_eq`, `rangeNatInv_eq_of_eval_eq` (s25.2);
+`View.getElem_vecMatMul_toView`, `vecMatMul_toView`, `getElem_matVecMul_toView`, `matVecMul_toView`,
+`getElem_matMul_toView`, `matMul_toView` (s25.3, s25.4).
+
+New modules: `Mathlib/Data/Nat/Block.lean`, `Mathlib/Data/Nat/All.lean`, `Mathlib/Data/UInt.lean`,
+`Mathlib/Logic/HEq.lean`, `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`, `Data/Tensor/NotationMeta.lean`,
+`Data/Tensor/Algebra/ViewMatMul.lean`, `Tests/ViewMatMul.lean`. Deleted modules:
+`Data/Tensor/Algebra/AdjointSpace.lean`, `Data/Tensor/Algebra/LawfulRNorm.lean`.
+
+Kept on purpose (grep hits that are not leftovers): `ByteRepr.read_eq_of_offset_eq` (the new name of
+`Buffer.read_eq_of_offset_eq`); `NumLean/Data/Prod/Algebra/LawfulRNorm.lean` (the `Prod` instance, a different
+module; `Tests/LawfulRNorm.lean` too); the Mathlib-layer lemmas `inner_add_left'`, `inner_smul_left'`
+(`Mathlib/AdjointSpace/`, other declarations); `Vector.getElem_tensor{Scal,Mul,Axpy,AxpySelf,Ger,Gemv,Gemm}_eval`
+(`Data/Vector/TensorAlgebra/Lemmas.lean`, Phase 6).
+
+**Grep of the old names** (2026-10-28, final state): the 64 patterns of the table (one per old name, with a
+guard against the new name where the two share a stem, for example `ByteRepr.read_eq_of_offset_eq`; the old
+module paths `Algebra/AdjointSpace`, `Algebra/LawfulRNorm`), searched with `grep -rnP` over `NumLean/`,
+`Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` and `NumLean/Interfaces/README.md`. Result: empty except
+for the names kept on purpose above. `writeBlock`, `offsetNat`, `tensorShapeSize`, `extractMap`,
+`gerColsStrided` also match nothing unanchored.
+
+#### Phase 5: account of every finding
+
+| finding | status | where |
+|---|---|---|
+| T3 | done: `Certificate` and `LinearCertificate` are `structure … : Prop` with named fields stated with `keyAt`/`sourceAt`/`getNat!`; the 15 projection lemmas and the `Bucketed` restatements are deleted; `Bucket.lean` 625 → 435 lines (the finding expected about 350). | s9 |
+| T4 | done, adapted: `dot_eq_sum_data`, `toReal_re_inner_self`, `toReal_rnorm_eq_sqrt_sum`, `norm_toRn_sq`, `norm_toCn_sq` and `norm_toCn_eq_sqrt` are stated with `flatEquiv x k`; `x.flat[k]` is in no statement of `Lawful.lean` or `ToRn.lean` (`flatEquiv_apply` is the one bridge); `Tensor.getComp` is deleted. Not done: `blockComp` stays, because using `flatEquiv` as the `ofFnBlocks` block function builds an `Equiv` structure and calls it through a closure per block (the C of `mkRows` changed); it has a docstring and `blockComp_eq_flatEquiv`. | s14 |
+| T5 | done: the six index lemmas moved into `MatrixRounding.lean`, their only user, as `private`; the statements keep the explicit layouts (no named layout was added, none would be shorter). | s17 |
+| T7 + M23 | done: `Rounding.foldl_max_spec` has `let m := Fin.foldl …`; `Tensor.foldl_max_spec` deleted, one private `Tensor.maxEntry_spec`. | s19 |
+| T8 | done: `getElem_mk` is stated with `offset i` and the named bound (`rfl`, no `by`); `atLayout_id` / `sum_id_atLayout` reindexed by `FinHTuple.leafEquiv`, with one new lemma `FinHTuple.sum_fromFin` for the kernel laws. | s12 |
+| T9 | done: `Ragged.segmentLength`; `start_add_length_le_values` deleted (`start_add_segmentLength_le`). | s8 |
+| T10 | done, with one run-time addition: `set` of a tensor of tensors is `ArrayType.copyRange`; the `WriteBlock` section is deleted. `Bytes.copyRangeBlocks` (precompiled module) forms the three products on unboxed scalars (two `lean_nat_mul` per row were 1 ns at `k = 4`). Float^[64] row 2.4× faster; `k = 4` equal or faster. | s11, s26 |
+| T11 | done: `View.flatLayout` (`@[inline]`) is the one place of the linearised layout cast, `tensorShapeSize` deleted. `fill`'s source, `sum` and the matrix operations use other maps and keep their layouts (reasons in `### s23`). `TensorIndexTypeOfRank.size_eq_shape_size` is not renamed (open, Phase 6). | s23 |
+| T12 | done, adapted by the owner's decision (A) of 2026-10-28: both definitions kept (nothing changes at run time); the six mixed `Tensor`/`View` instances go through `Tensor.toView` (one extra call per product); `View.vecMatMul`/`matVecMul`/`matMul` at `toView` operands are proved equal to the `Tensor` `*ᵥ` once, in exact arithmetic (`ViewMatMul.lean`, `Tests/ViewMatMul.lean`). Rejected: the finding's `Coe (Tensor X I) (View X I I)` (the owner kept the mixed instances); no float equation, because the kernel classes carry no laws and β = 0 and β = 1 differ on a `-0` destination (option C rejected). | s25 |
+| T13 | done: `Layout.injective_id`; the tensor operations' bodies and the `*_def` theorems are one expression and `rfl`. | s16 |
+| T14 | done, adapted: `getElem_flat` and `get_data_eq_getElem_flat` (one per direction), `flatEquiv_apply` / `flatEquiv_apply_get` (the bridge and the storage form) and `getElem_eq_getElem_flat` (the `* 1` cast lemma, which the others cannot derive) in `Basic.lean`; `getElem_eq_arrayType_get`, `getElem_ofFlat_scalar`, `flatEquiv_apply'` deleted. The six statements are now four (`getElem_flat`, `get_data_eq_getElem_flat`, `getElem_eq_getElem_flat`, `flatEquiv_apply`) besides the storage form `flatEquiv_apply_get`; the finding's "6 → 2" is not reached, because the cast lemma cannot be derived from the others. | s14 |
+| T15 | done: one formula per fact (`norm_def`, `norm_toRn`, `norm_toRn_sq`, `norm_eq_sqrt_sum`, `inner_eq_sum_star`, `rnorm_def` public); `AdjointSpace.lean` and `LawfulRNorm.lean` merged into `Lawful.lean`; three unused formulas and `norm_toRn_eq_sqrt` deleted, four made private. | s15 |
+| T16 | done: `Mathlib/Data/Nat/Block.lean` (seven statements); `getElem_set_ne` lost its 25-line case split. | s2 |
+| T17 | done: `Mathlib/Data/UInt.lean`; the two `RcoNative` copies, `Buffer.toNat_add_one_of_lt` and `Buffer.toNat_add_of_lt_size` deleted. The `Meta/ForAll/RcoNative.lean` copy of the finding was already gone before Phase 5. | s3 |
+| T20 | done: `Data/Tensor/NotationMeta.lean` holds `isAtom`, `natLitValue?`, `tensorType?`, `indexShape?`; `elabTensorOfFnNotation` has one `uncurryIfNeeded` and one `mkTensorOfFnStxOf`. | s22 |
+| T21 | done: `gerColsStrided` deleted (`gerRowsStrided` calls `axpyStrided`); the soundness paragraph is in the three module docs only; `Layout.offsetUSize` replaces the 24 sites. C identical except for the removed definitions. | s21 |
+| T22 | done, adapted: every bounded `∀` of the three types is decided by `Nat.decideForallFin` (the stack-safe `Nat.all` loop, specialised at the call site) and not by core's `Nat.decidableForallFin` as the finding says, because that instance calls the test through a closure (`LookupMap.mk?` 6× and `Ragged.mk?` 6× slower; recorded in s7/s8/s9). The `decide…` + `instance` + `mk?` pattern remains once per type (each has its own check); the `Checked` copy is deleted; `LookupMap`, `Ragged` and `Bucketed` have one `valid` field of a `Prop` structure. `Ragged.mk?` is 0.15 of the baseline, `LookupMap.mk?` 0.88. | s7, s8, s9, s26 |
+| T25 | done: `Matrix.EntrywiseOrder` in `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`; `lt_size_data`, `data_ext`, `equivFun`, `flatEquiv` in `Basic.lean` (`flatEquiv_zero` in `Algebra/Ops.lean`); `lt_size_data_of` kept, it is not a duplicate. | s13 |
+| T26 | done: `Nat.all_eq_true_iff_forall_fin` (`Mathlib/Data/Nat/All.lean`; `decidableForallFin` deleted as unused), `heq_of_forall_lt_eq`/`heq_of_forall_pred_eq` (`Mathlib/Logic/HEq.lean`; they cannot be private, the exposed bodies of `liftIdx`/`liftSize` use them), `ByteRepr.read_eq_of_offset_eq`, `congr_usizeFn(₂)` and `read_congr_rel` inlined. | s4, s5 |
+| T27 | done: `Buffer.getNat!` (`@[implemented_by getNatBangImpl]`, an inline copy of `getBangImpl` at `UInt64`; a plain or `@[inline]` def added a call or a box per read); 294 sites; `Tensor.offsetNat` deleted. | s6 |
+| T28 | done, adapted: `LawfulRoundingROps.gamma_nonneg` and `gemvUnderflow_nonneg` take the `GammaValid` hypothesis plus the side condition `N - 1 ≤ n` (one hypothesis more than "only `hn`", so the sites keep `GammaValid … (nJ + 2)`). | s18 |
+| T29 | done: `LawfulRoundingRCOps.norm_add_mul_error_le`, `norm_add_mul_mul_error_le` in `RCOpsNorm.lean`. | s18 |
+| T30 | done: `ArrayType.atLayout_tensor*`, `tensorSum_eq_vector_tensorSum`, `tensorDot_eq_vector_tensorDot`; the `Vector.getElem_tensor*_eval` names are untouched (open, Phase 6). | s20 |
+| T32 | done: `getElem_gather`, `start_le_finish`, `finish_le_nValues`, `offsetsValid`, `InjectiveView.add_toView` and its three siblings, `dot_add_left`, `dot_smul_left`, `norm_smul_eq`; `LinearCertificateChecked` deleted with T22. | s8, s9, s10, s15, s24 |
+| T33 | done, adapted: `bucketOffsets` is a `for` loop (it reads the running total back from the buffer, one loop variable, no boxing) and `bucketCursors` is one `copyRange`; `bucketCounts` and `bucketMaps` keep their recursion, because the `for` versions measured 40 % and 10 % slower (the two docstrings say so). | s10 |
+| T34 | done: one scalar `variable` line and one section per operation (`VecMatMul`, `MatVecMul`, `MatMul`) with only the index types it uses; `X` is the scalar `R`; the index type `K` is `L` in `View.lean`, `VMul.lean`, `MatrixRounding.lean` (the finding's `MatrixRounding.lean:310` was `393-526`). | s24 |
+| T35 | done: `Tensor.shape : Shape r`, `Tensor.rank : Rank`, `Tensor.size` deleted. | s12 |
+| `sum_fromFin` / `card_index` leftover | done: `IndexType.sum_fromFin`, `IndexType.card_eq`, used by `MatrixRounding.lean` (4 + 2 sites) and `Equiv.lean` (three `Equiv.sum_comp` steps). | s17 |
+| T6-lite (decision 6) | done as far as the decision goes: `Fin (nI * nX)` indexing is kept; the `* 1` cast is hidden behind `getElem_eq_getElem_flat` (`rfl`), `getElem_mk` and `atLayout_id`. The 31 `.cast h(…)` sites of `VMul`, `Equiv` and `MatrixRounding` keep their count (the six `IndexLemmas` moved from `Equiv` to `MatrixRounding`, private); no named layout was added. | s12, s14, s17 |
+| `readLE_congr` (Phase 4 open item) | done: deleted; `readLE_congr_offset` and the class law `ByteRepr.read_congr` cover every use. | s5 |
+
+#### Phase 5: open items for Phases 6 and 7
+
+- Phase 6 (Interfaces naming pass): rename the field `TensorIndexTypeOfRank.size_eq_shape_size` (the
+  finding's `card_eq_numel`; about 25 users in `Tensor/`); decide the names of the
+  `Vector.getElem_tensor*_eval` lemmas of `Data/Vector/TensorAlgebra/Lemmas.lean` (the `ArrayType`
+  lemmas that use them were renamed in s20 to `atLayout_tensor*`; the Vector ones state `getElem` of a
+  vector and keep their names until Phase 6 decides).
+- Phase 7: `Tensor.toView` is not `@[inline]`, so each of the six mixed Tensor/View `*ᵥ` products makes
+  one extra direct call (s25.1; no extra allocation). Marking it `@[inline]` would remove it; not done,
+  because no row measures it.
+- Phase 7: the `UInt64`-valued reads of the kernels `bucketCounts`, `bucketMaps` and the cursor loop
+  still use `Buffer.get!` (15 `getBangImpl` calls in `Bucket.c`); a name for "read as `UInt64`" is a
+  naming question only.
+- Phase 7: the strided `copySlice` row at `N = 64` of `copySliceBenchmark` is 15-19 % slower in the new
+  executable with identical machine code of the loop (s26); a code-placement effect of +38 % was
+  reproduced on the baseline, so there is nothing to fix, but a future run of that row should be read
+  with that in mind.
+- Phase 7: `View.extractImpl` carries one inlined layout build per call (`flatLayout` is `@[inline]`, s23);
+  not measurable in the rows.
+- Phase 7 / owner: the stale root file `ProbeRowMajor.lean` (Phase 4 open item) is still there.
+- Float storages have no equation `View.matMul = Tensor *ᵥ` (owner decision (A)); the README says so.
+- The README and the docstrings say nothing about the new `Tests/ViewMatMul.lean` beyond this note;
+  the `Interfaces/Algebra/README.md` was updated in s15 for the merged norm instances.
+
+#### Gate checks
+
+Run on the final state (2026-10-28, after s26 and the README of s27):
+- `lake build NumLeanAll Tests` passes (3798 jobs) with no `warning:` or `error:` line; the only messages
+  are the 104 `info` lines replayed from `#synth`/`#check` in the tests.
+- `lake exe tests` exits 0 and prints `tests done!` (including the new `Tests.ViewMatMul`, the copy-slice,
+  Buffer and Bucket tests).
+- The removed-names grep above is empty (kept names excepted).
+- `NumLean.lean` imports all 288 `.lean` modules under `NumLean/` and no absent one (checked with a script
+  that compares the module paths with the `import` lines); it needed no change in this step.
+- The proof-escape grep (the escape keywords the program rejects, spelled out in the project rules) finds
+  no hit in `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` (comments excluded).
+- `grep -rl lcProof NumLean` lists exactly the eleven files the README names (plus the README itself).
+- README (`NumLean/Interfaces/README.md`): new paragraph "Generic facts live in `NumLean/Mathlib/`"
+  (`Nat/Block`, `Nat/All`, `UInt`, `HEq`, `EntrywiseOrder`, `IndexType.sum_fromFin`/`card_eq`); the
+  `Buffer UInt64` paragraph names `getNat!`, the `valid` fields and `Nat.decideForallFin`; the `Tensor`
+  bullet names the flat API in `Basic.lean`, the merged `Lawful.lean`, `copyRange` for `set` of a tensor
+  of tensors and `ViewMatMul.lean`; the `copyRange` paragraph names `Bytes.copyRangeBlocks`. It mentions no
+  deleted declaration or file.
 
 ## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
 Workflow-step-build: changed

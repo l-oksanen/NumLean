@@ -88,7 +88,13 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     were removed; the replacements are in the removed-names table of `ai/notes/gaps_g2b_plan.md`).
     Indices and offsets are `UInt64` (plan rule 5; `UInt64.toUSize` is free on 64-bit targets):
     `LookupMap.table`, `Ragged.offsets` and `Bucketed.keys`/`permutation`/`inverse`/`offsets` are
-    `Buffer UInt64`. Growth: `push` is amortised `O(1)`, `ArrayType.reserve` allocates the capacity
+    `Buffer UInt64`, read as a `Nat` with `Buffer.getNat! xs i` (`(xs.get! i).toNat`: at run time an
+    inline bounds test and an unboxed read). Each of `LookupMap`, `Ragged` and `Bucketed` carries one
+    `valid` field whose type is a `Prop` structure with named fields (`LookupMap.Valid`,
+    `Tensor.OffsetsValid`, `Bucketed.Certificate`; `Bucketed.LinearCertificate` is the variant
+    checked in linear time), and `mk?`/`bucket?` decide it with `Nat.decideForallFin`, the
+    `Nat.all` loop specialised at the call site (core's `Nat.decidableForallFin` calls the test
+    through a closure). Growth: `push` is amortised `O(1)`, `ArrayType.reserve` allocates the capacity
     up front, and `Buffer.set!` replaces an element in place, and returns the buffer unchanged when the index is out
     of bounds.
   - **`HasFlatRepr X Ks nX`** (`NumLean/Interfaces/HasFlatRepr/`): `X` is `nX` scalars of the
@@ -104,7 +110,14 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `Tensor.uset` are flat `USize` access to the storage. `Tensor.atLayout xs m i` is the entry
     `xs[m i]` of a flat tensor through a layout, with the bound proof built in (`atLayout_def`),
     which the kernel laws use. The coordinate maps of a tensor (entries, flat scalars, their exact
-    real images) are in [Coordinates](#coordinates).
+    real images) are in [Coordinates](#coordinates). The flat API (`getElem_flat`, its converse
+    `get_data_eq_getElem_flat`, `equivFun`, `flatEquiv`, `flatEquiv_apply`) is in `Basic.lean`; the
+    norm and inner-product instances (`instLawfulRNorm`, `instLawfulRNormInner`) are in
+    `Algebra/Lawful.lean`. `x[i] := row` on a tensor of tensors is one `ArrayType.copyRange` of the
+    row into the storage. A `View` product at identity views is the `Tensor` product
+    (`View.vecMatMul_toView`, `matVecMul_toView`, `matMul_toView` in
+    `Algebra/ViewMatMul.lean`), in exact arithmetic only: the float storages have no such
+    equation, because the kernel classes carry no laws.
   - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`,
     `ComplexModelOps`) is stated on `Tensor`. Every `ArrayType` gets generic low-priority instances
     (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
@@ -126,7 +139,10 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
   - Instances on the access path are `@[inline]`, and layout arithmetic is foldable (the
     `roundUpImpl` `csimp` removes `%` at run time).
   - `ArrayType.copyRange` is one inline `memcpy` for `Buffer` (in place when the destination is
-    exclusive; `Array K` runs an in-place loop). `TensorType.copySlice` with contiguous source and
+    exclusive; `Array K` runs an in-place loop). The byte offsets and the length are products with
+    the element size, formed on unboxed scalars by `Bytes.copyRangeBlocks`
+    (`NumLean/Data/ByteRepr/Native.lean`), so a row-wise copy such as the `set` of a tensor of
+    tensors has no `lean_nat_mul` per element. `TensorType.copySlice` with contiguous source and
     destination layouts (`Tensor.layoutContiguous`, a recursion on the profile with no vector: every
     axis of extent `≠ 1` has the product of the later extents as its stride) and a nonempty shape is
     one `copyRange`; the strided element loop, run by `Tensor.walk2`, is the general case.
@@ -179,6 +195,18 @@ change (aligned scalar-array allocation).
 There is no `FloatArray`-based storage, no sized view of `ArrayType`, and no compatibility alias.
 `FloatArray` appears only as the baseline of the benchmarks.
 
+### Generic facts live in `NumLean/Mathlib/`
+
+Facts that do not mention a tensor or a buffer are not stated in the storage files. The block
+index arithmetic `i * w + j < m * w` (disjoint and in-range blocks, block and position of a flat
+index) is in `Mathlib/Data/Nat/Block.lean`; the stack-safe decision of a bounded `∀` by `Nat.all`
+(`Nat.all_eq_true_iff_forall_fin`, `Nat.decideForallFin`) is in `Mathlib/Data/Nat/All.lean`; the
+no-wrap-around lemmas for `UInt64`/`USize` addition are in `Mathlib/Data/UInt.lean`; the `HEq`
+descent lemmas used by `Buffer.liftIdx`/`liftSize` are in `Mathlib/Logic/HEq.lean`; the entrywise
+order on real matrices is in `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`. The public
+`IndexType.sum_fromFin` and `IndexType.card_eq` (`Interfaces/IndexType.lean`) reindex a sum or a
+cardinality along `fromFin`.
+
 ### Float64 bits and postulates
 
 The round trip `Float.ofBits_toBits` and `Float32.ofBits_toBits` comes from Batteries
@@ -203,8 +231,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - `Bytes.allocUninit`, `Bytes.unshareUninit` (uninitialised bytes; the caller writes every byte
     before reading), `Bytes.unboxIndex` and `Bytes.ltSizeDiv` (index unboxing after a size check),
     all in `NumLean/Data/ByteRepr/Native.lean`.
-  - The `lcProof` bodies (`grep -rl lcProof NumLean`): `USize` offsets and indices, and sizes, are
-    taken as in bounds. In `NumLean/Interfaces/ByteRepr.lean` (`ureadElemImpl`/`uwriteElemImpl`, the
+  - The `lcProof` bodies (`grep -rl lcProof NumLean` lists exactly the eleven files below, besides
+    this README): `USize` offsets and indices, and sizes, are taken as in bounds. In `NumLean/Interfaces/ByteRepr.lean` (`ureadElemImpl`/`uwriteElemImpl`, the
     product `Impl`s), `NumLean/Data/Buffer/Basic.lean`,
     `NumLean/Data/Buffer/InPlace.lean`, `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`, `NumLean/Data/ArrayType/TensorScatter.lean`,
