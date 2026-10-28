@@ -8,15 +8,17 @@ public import NumLean.Data.Tensor.Algebra.Equiv
 /-!
 # View products at `toView` operands
 
-The `View` products `View.vecMatMul` and `View.matVecMul` (`Data/Tensor/View.lean`) run the gemv
-kernel on the layouts of their operands. At the identity views `x.toView.toView` of tensors they are
-the `Tensor` products, in exact arithmetic (`[CommRing R]` with `LawfulTensorRingOps`):
+The `View` products `View.vecMatMul` and `View.matVecMul` run the gemv kernel, and `View.matMul`
+the gemm kernel, on the layouts of their operands (`Data/Tensor/View.lean`). At the identity views
+`x.toView.toView` of tensors they are the `Tensor` products, in exact arithmetic (`[CommRing R]`
+with `LawfulTensorRingOps`):
 
-* `getElem_vecMatMul_toView`, `getElem_matVecMul_toView`: the entry formulas
-  `∑ i, x[i] * A[i, j]` and `∑ j, A[i, j] * y[j]`;
-* `vecMatMul_toView : View.vecMatMul x.toView.toView A.toView.toView = x *ᵥ A` and
-  `matVecMul_toView : View.matVecMul A.toView.toView y.toView.toView = A *ᵥ y`, from the entry
-  formulas and `getElem_vecMatMul`/`getElem_matVecMul` (`Equiv.lean`).
+* `getElem_vecMatMul_toView`, `getElem_matVecMul_toView`, `getElem_matMul_toView`: the entry
+  formulas `∑ i, x[i] * A[i, j]`, `∑ j, A[i, j] * y[j]` and `∑ j, A[i, j] * B[j, l]`;
+* `vecMatMul_toView : View.vecMatMul x.toView.toView A.toView.toView = x *ᵥ A`,
+  `matVecMul_toView : View.matVecMul A.toView.toView y.toView.toView = A *ᵥ y` and
+  `matMul_toView : View.matMul A.toView.toView B.toView.toView = A *ᵥ B`, from the entry formulas
+  and `getElem_vecMatMul`/`getElem_matVecMul`/`getElem_matMul` (`Equiv.lean`).
 
 There is no equation for float storages, because the kernel classes carry no laws: the `View`
 products accumulate into a zero destination with `β = 1`, the `Tensor` products use `β = 0`, and the
@@ -131,5 +133,52 @@ theorem matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) :
     View.matVecMul A.toView.toView y.toView.toView = A *ᵥ y := by
   ext i
   rw [getElem_matVecMul_toView, getElem_matVecMul]
+
+section MatMul
+
+variable {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
+
+/-- Entry `(i, l)` of the `View` product `A *ᵥ B` at identity views is `∑ j, A[i, j] * B[j, l]`. -/
+theorem getElem_matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
+    (View.matMul A.toView.toView B.toView.toView)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
+  rw [getElem_eq_getElem_flat]
+  simp only [View.matMul, InjectiveView.matMulAdd, Tensor.toView, flat_ofFlat]
+  rw [TensorRingOps.get_tensorGemm']
+  -- the destination entry is the one at the pair of tuples of `i` and `l`
+  have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank := irank)
+  have hl := TensorIndexTypeOfRank.size_eq_shape_size (I := L) (rank := lrank)
+  obtain ⟨a, ha⟩ : ∃ a : FinHTuple ishape, a.val.rowMajorIndex ishape = (toFin i).1 :=
+    ⟨fromFin (Fin.cast hi (toFin i)), by simp⟩
+  obtain ⟨b, hb⟩ : ∃ b : FinHTuple lshape, b.val.rowMajorIndex lshape = (toFin l).1 :=
+    ⟨fromFin (Fin.cast hl (toFin l)), by simp⟩
+  have hw : ((((Layout.id (ishape.prod lshape)).linearize).cast (ishape.prod lshape) h(nI * nL * 1)
+      rfl (by simp [← hi, ← hl]) : Layout (ishape.prod lshape) h(nI * nL * 1))
+      (⟨a.val.prod b.val, HTuple.elementwiseLT_prod.mpr ⟨a.isLt, b.isLt⟩⟩ :
+        FinHTuple (ishape.prod lshape)) : Nat) = (toFin (i, l)).1 := by
+    refine (eval_id_linearize_prod _ _).trans ?_
+    simp [toFin, ha, hb, ← hl]
+  rw [dite_eq_left (FinHTupleMap.mem_rangeNat_of_eval_eq _ _ hw)]
+  rw [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hw]
+  simp only [one_mul, getElem_nat_replicate, add_zero]
+  -- reindex the sum over the tuples of `jshape` by `J`
+  have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := jrank)
+  rw [← IndexType.sum_fromFin (fun j => A[(i, j)] * B[(j, l)]), ← Fin.sum_congr' _ hj]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
+  congr 1
+  · apply getElem_nat_congr
+    refine (eval_id_linearize_prod _ _).trans ?_
+    simp [toFin, ha, ← hj]
+  · apply getElem_nat_congr
+    refine (eval_id_linearize_prod _ _).trans ?_
+    simp [toFin, hb, ← hl]
+
+/-- At identity views, the `View` product `A *ᵥ B` is the `Tensor` product. -/
+theorem matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
+    View.matMul A.toView.toView B.toView.toView = A *ᵥ B := by
+  ext ⟨i, l⟩
+  rw [getElem_matMul_toView, getElem_matMul]
+
+end MatMul
 
 end NumLean.Tensor.View
