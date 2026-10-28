@@ -128,6 +128,7 @@ public import NumLean.Data.Tensor.Algebra.RealAction
 public import NumLean.Data.Tensor.Algebra.Rounding
 public import NumLean.Data.Tensor.Algebra.ScalarOf
 public import NumLean.Data.Tensor.Algebra.VMul
+public import NumLean.Data.Tensor.Algebra.ViewMatMul
 public import NumLean.Data.Tensor.Append
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Bucket
