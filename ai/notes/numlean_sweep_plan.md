@@ -59,7 +59,8 @@ These override the "Fix:" text and the questions in the findings file.
 Defaults set by the manager (the owner did not decide them; change one only with a recorded reason,
 or stop with a decision question if the default turns out wrong):
 
-- T12: `Tensor` matmul is primary; `View` versions are defined from it / proved equal once.
+- T12: `Tensor` matmul is primary; `View` versions are proved equal once in exact arithmetic
+  (`ViewMatMul.lean`); no float equation (owner decision (A), 2026-10-28, Phase 5 `### s25`).
 - I5: delete `NormedRingOps`/`NormedFieldOps` (pure synonyms) and use `[RNorm K R] [RingOps K]`; add the
   diamond tests of I6 either way.
 - I11: `NormedAlgebraOps` → `AlgebraOps`.
@@ -2805,6 +2806,91 @@ C check: I compiled the HEAD `View.lean` and the new one with the same `lean` an
 - No definition body changed except `X` to `R` and `L` for `K`. `lake build NumLeanAll Tests tensorOpsBenchmark complex64GemvBenchmark` succeeds with no warnings.
 
 C check: I compiled the s23 `View.lean` and the new one with the same `lean` and `LEAN_PATH`. The set of functions is the same (163 each). For every function the multiset of called functions is equal, apart from the renumbering of the `instVMulProd__N` instances: after replacing `instVMulProd__N` by `instVMul`, the multiset of (function name, callees) of all 46 instance functions is equal. The signatures lose the `HasFlatRepr X Rs 1` and `HasDefaultFlatRepr X Rs` arguments of the matrix section, which are now global instances at `R`. I did not diff `TensorOpsBenchmark.c` against the s23 build and did not run the benchmark rows.
+
+### s25: `Tensor` matmul primary, `View` products proved equal in exact arithmetic (T12)
+
+**Owner decision (2026-10-28): option (A).** Both definitions are kept (the `Tensor` products of
+`Algebra/VMul.lean`, the gemv/gemm `View` products of `Data/Tensor/View.lean`); nothing changes at run
+time. The `View` products at identity views are proved equal to the `Tensor` products once, in exact
+arithmetic. Done in s25.1 (routing), s25.2 (generic lemmas), s25.3/s25.4 (theorems) and s25.5 (tests,
+run time, this entry).
+
+**Theorems** (`NumLean/Data/Tensor/Algebra/ViewMatMul.lean`, namespace `NumLean.Tensor.View`, under
+`[ArrayType Rs R] [HasDefaultFlatRepr R Rs] [CommRing R] [Star R] [TensorRingOps Rs R]
+[LawfulTensorRingOps Rs R]`, the hypotheses of the `Tensor` specs in `Equiv.lean`; `RingOps R` and
+`LawfulRingOps R` come from the `CommRing` bridge):
+
+- entry lemmas `getElem_vecMatMul_toView` (`(View.vecMatMul x.toView.toView A.toView.toView)[j] =
+  ∑ i, x[i] * A[i, j]`), `getElem_matVecMul_toView` (`… = ∑ j, A[i, j] * y[j]`) and
+  `getElem_matMul_toView` (`(View.matMul A.toView.toView B.toView.toView)[i, l] =
+  ∑ j, A[i, j] * B[j, l]`);
+- equalities `vecMatMul_toView : View.vecMatMul x.toView.toView A.toView.toView = x *ᵥ A`,
+  `matVecMul_toView : View.matVecMul A.toView.toView y.toView.toView = A *ᵥ y` and
+  `matMul_toView : View.matMul A.toView.toView B.toView.toView = A *ᵥ B`, each `ext` plus the entry
+  lemma and `getElem_vecMatMul`/`getElem_matVecMul`/`getElem_matMul` of `Equiv.lean`.
+- The operands are written `x.toView.toView`: the `BijectiveView → View` coercion does not insert
+  itself there (the operands stay metavariables). The mixed instances are the `View` products at
+  `toView`, so the same theorems prove `x *ᵥ A.toView.toView = x *ᵥ A` etc. (`Tests/ViewMatMul.lean`).
+- Private helpers in the same file: `getElem_nat_replicate` (the zero destination),
+  `eval_id_comp_swap_linearize` and `eval_id_linearize_prod` (the matrix layouts at identity views as
+  row-major indices; the casted layouts in the goals are not type-correct at reducible transparency,
+  `h((s.prod t).numel)` against `h(s.numel * t.numel)`, so `simp` cannot rewrite there and the helpers
+  are applied by definitional equality).
+- Generic lemmas of s25.2: `FinHTuple.rowMajorIndex_fromFin` (`Interfaces/TensorIndexType.lean`),
+  `FinHTupleMap.mem_rangeNat_of_eval_eq` and `FinHTupleMap.rangeNatInv_eq_of_eval_eq`
+  (`Data/FinHTuple/FinHTupleMap.lean`).
+
+**No float equation.** Float storages get no such equation, because the kernel classes
+`TensorRingOps`/`RingOps` carry no laws, and the law the proof would need is not universal. The `View`
+products accumulate into a `+0` destination with `β = 1`, the `Tensor` products use `β = 0`. "`β = 0`
+equals `β = 1` on a `+0` destination" fails on `-0`: with a `-0` destination `0 · (-0) = -0`, so a `-0`
+sum stays `-0` under `β = 0` but becomes `-0 + +0 = +0` under `β = 1`, and a BLAS-style kernel that
+skips `y` when `β = 0` returns a `-0` sum as `-0`. Option C (adding such a law to
+`TensorRingOps`/`RingOps`) was rejected by the owner for this reason. (The current `Float` and
+`Complex64` kernels compute `α · acc + β · y` literally, `StridedTensorAlgebra.lean` and
+`c/complex64_tensor_ops.c`, so on the `+0` destinations of these products both give `α · acc + +0`;
+no class law guarantees it.)
+
+**Routing (s25.1).** The six mixed Tensor/View `VMul` instances build the tensor operand's view with
+`Tensor.toView` (`vecMatMul x.toView.toView A`, …), not through a `Coe (Tensor X I) (View X I I)`. C
+check against s24 (b57c2ee): 157 of the 163 functions of `View.c` are identical; the six mixed instance
+bodies call `Tensor.toView___redArg` instead of building `{data, layout}` inline. That function is the
+same `HTupleMap.id` call and the same one 2-field constructor, so there is no `BijectiveView`/
+`InjectiveView` wrapper and no extra allocation, only one direct call per product (not per element).
+Marking `Tensor.toView` `@[inline]` would remove the call; it is left as an open option.
+
+**Tests (s25.5).** `Tests/ViewMatMul.lean` (in `Tests.lean`, `run` called from `main`): the three
+equalities at `ℝ` (`Array ℝ` storage), one with the rank-2 vector index `Fin 2 × Fin 3`, and the
+three mixed forms; at run time on `Float` tensors with entries in `[-2, 2]` (all products exact), the
+four operand forms (Tensor/Tensor, View/View, Tensor/View, View/Tensor) of each product against the
+Tensor/Tensor result, which is itself checked against an explicit `Fin.foldl` sum; and transposed and
+strided `mkView` operands against the product of their `View.extract`. Every mixed form elaborates
+without a type ascription.
+
+**Run time, `*ᵥ` rows old/new.** `tensorOpsBenchmark` built at s24 (b57c2ee: `git archive` into a
+scratch directory outside the repository, `.lake/packages` symlinked, the worktree's `.lake/build`
+copied; only NumLean modules were rebuilt, a watchdog would have stopped any dependency rebuild) and
+at this step (the benchmark source is identical). 4 rounds, old and new back to back with the order
+alternating per round, `taskset -c 11`, each run started after a gate (CPUs 10 and 11 at least 90 %
+idle over 3 s and 1-minute load below 6; gate values idle 90.7-96.0 %, load 2.5-5.8). Wall time per run
+36.5-37.0 s, except round 1 old at 80.3 s: the load rose to 12.2 during that run (other workflows), so
+its rows are 1.3-1.6 times slower and the round is not used. The four rows use `View`/`View` operands
+(s1 design), so they time the unchanged `View` products; the mixed instances differ only by the one
+call per product of the s25.1 C check, which no row isolates. The dense `matVecMul` (256) and
+`matMul` (128) rows of the same run are the reference.
+
+| row (min µs per rep) | old r2 / r3 / r4 | new r2 / r3 / r4 | new/old r2 / r3 / r4 | normalised by reference row |
+|---|---|---|---|---|
+| `View mat*ᵥvec strided` (128) | 12.35 / 12.32 / 12.90 | 12.35 / 12.33 / 12.34 | 1.000 / 1.001 / 0.957 | 0.996 / 0.998 / 0.955 |
+| `View mat*ᵥvec transp.` (128) | 17.58 / 17.53 / 18.32 | 17.52 / 17.51 / 17.52 | 0.997 / 0.999 / 0.957 | 0.994 / 0.996 / 0.955 |
+| `View mat*ᵥmat strided` (128) | 2961 / 2962 / 3092 | 2965 / 2959 / 2962 | 1.001 / 0.999 / 0.958 | 1.003 / 0.999 / 0.993 |
+| `View mat*ᵥmat transp.` (128) | 3348 / 3353 / 3456 | 3353 / 3349 / 3353 | 1.001 / 0.999 / 0.970 | 1.003 / 0.999 / 1.006 |
+| reference `matVecMul` (256) | 49.53 / 49.45 / 49.55 | 49.70 / 49.58 / 49.64 | 1.003 / 1.003 / 1.002 | |
+| reference `matMul` (128) | 2130 / 2117 / 2193 | 2127 / 2117 / 2114 | 0.998 / 1.000 / 0.964 | |
+
+No regression: in rounds 2 and 3 every `View` row is within 0.997-1.003 of the old build, in round 4 the
+new build is faster (the old run of that round was slower in all rows, the reference `matMul` too).
+Checksums are equal in every run (`-6.875` for the vector rows, `-16` for the matrix rows, as in s1).
 
 ### s25.1: the six mixed Tensor/View `*ᵥ` instances go through `Tensor.toView` (T12, routing)
 

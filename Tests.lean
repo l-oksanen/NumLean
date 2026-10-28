@@ -83,6 +83,7 @@ public import Tests.ComplexOf
 public import Tests.Rounding
 public import Tests.TensorRounding
 public import Tests.VectorSpaceDiamonds
+public import Tests.ViewMatMul
 public import Tests.Visualize
 
 @[expose] public section
@@ -96,6 +97,7 @@ def main : IO Unit := do
   NumLean.Tests.SliceRangeOps.run
   NumLean.Tests.CopySliceContiguous.run
   NumLean.Tests.Float64TensorAlgebraEval.run
+  NumLean.Tests.ViewMatMul.run
   NumLean.Tests.Axpy.run
   NumLean.Tests.IntegerTensors.run
   NumLean.Tests.Complex32Tensor.run
