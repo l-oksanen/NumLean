@@ -55,7 +55,7 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
       (hvalid xs (imap i.1 i.2))
   rw [LawfulFold.fold_eq_foldl]
   change getElem ((NumLean.entries range).foldl step init) j (hvalid _ j) = _
-  have hfold := FoldMap.foldl_get_eq_foldl_filter_affectors
+  have hfold := List.foldl_get_eq_foldl_filter_affectors
       (entries := NumLean.entries range)
       (init := init)
       (step := step)
