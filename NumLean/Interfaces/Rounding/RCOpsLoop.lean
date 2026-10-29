@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.Rounding.RCOpsNorm
+public import NumLean.Mathlib.Analysis.Complex.ListSum
 public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
@@ -52,13 +53,9 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
   have e2 := foldl_zero_add_error_le hR l (fun a => RCOps.im (t a)) him hn
   rw [← RCOps.re_foldl_add] at e1
   rw [← RCOps.im_foldl_add] at e2
-  have hsre (f : α → ℂ) : (l.map f).sum.re = (l.map fun a => (f a).re).sum := by
-    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.reAddGroupHom (l.map f)
-  have hsim (f : α → ℂ) : (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
-    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.imAddGroupHom (l.map f)
   refine Complex.norm_le_mul_list_sum_norm_of_abs_le _ hγ l _ ?_ ?_
-  · simpa [hsre] using e1
-  · simpa [hsim] using e2
+  · simpa [Complex.re_list_sum] using e1
+  · simpa [Complex.im_list_sum] using e2
 
 /-- **Complex loop product sum** (prototype `Cx.cdot_err` without conjugation): for the terms
 `p a * q a` and `(N + 2) u < 1`, `‖fl(Σ pₐ qₐ) - Σ p̃ₐ q̃ₐ‖ ≤ √2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + cdotAbsErr R N`
@@ -117,10 +114,6 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     List.sum_nonneg fun x hx => by
       obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
       positivity
-  have hsre (f : α → ℂ) : (l.map f).sum.re = (l.map fun a => (f a).re).sum := by
-    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.reAddGroupHom (l.map f)
-  have hsim (f : α → ℂ) : (l.map f).sum.im = (l.map fun a => (f a).im).sum := by
-    simpa [List.map_map, Function.comp_def] using map_list_sum Complex.imAddGroupHom (l.map f)
   have hK0 : 0 ≤ (1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
       (2 * (1 + unitRoundoff R) * underflowBound R) := by
     have := gamma_nonneg hu hn0; positivity
@@ -133,8 +126,8 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
       (2 * (1 + unitRoundoff R) * underflowBound R))
     (by positivity) (by positivity) hK0 hK0
-    (by simpa [hsre, Complex.mul_re, loopUnderflow] using e1)
-    (by simpa [hsim, Complex.mul_im, loopUnderflow] using e2)
+    (by simpa [Complex.re_list_sum, Complex.mul_re, loopUnderflow] using e1)
+    (by simpa [Complex.im_list_sum, Complex.mul_im, loopUnderflow] using e2)
   refine hcn.trans ?_
   rw [Complex.norm_mk_self hK0, loopUnderflow]
   gcongr

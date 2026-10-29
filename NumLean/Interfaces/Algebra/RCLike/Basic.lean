@@ -105,31 +105,21 @@ theorem toComplex_re [ToReal R] (z : K) : (toComplex z).re = toReal (re z) := rf
 @[simp]
 theorem toComplex_im [ToReal R] (z : K) : (toComplex z).im = toReal (im z) := rfl
 
-/-- The real part of a loop is the loop of the real parts (`re_add`), from any start. -/
-theorem re_foldl_add_init {α : Type*} (l : List α) (t : α → K) (init : K) :
-    re (l.foldl (fun acc a => acc + t a) init) =
-      l.foldl (fun acc a => acc + re (t a)) (re init) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih => simp only [List.foldl_cons]; rw [ih, re_add]
-
-/-- The imaginary part of a loop is the loop of the imaginary parts (`im_add`), from any start. -/
-theorem im_foldl_add_init {α : Type*} (l : List α) (t : α → K) (init : K) :
-    im (l.foldl (fun acc a => acc + t a) init) =
-      l.foldl (fun acc a => acc + im (t a)) (im init) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih => simp only [List.foldl_cons]; rw [ih, im_add]
-
 /-- The real part of a loop from `0` is the loop of the real parts. -/
 theorem re_foldl_add {α : Type*} (l : List α) (t : α → K) :
     re (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + re (t a)) 0 := by
-  rw [re_foldl_add_init, re_zero]
+  have h := List.foldl_hom (re : K → R) (g₁ := fun acc a => acc + t a)
+    (g₂ := fun acc a => acc + re (t a)) (l := l) (init := 0) fun x y => (re_add x (t y)).symm
+  rw [re_zero] at h
+  exact h.symm
 
 /-- The imaginary part of a loop from `0` is the loop of the imaginary parts. -/
 theorem im_foldl_add {α : Type*} (l : List α) (t : α → K) :
     im (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + im (t a)) 0 := by
-  rw [im_foldl_add_init, im_zero]
+  have h := List.foldl_hom (im : K → R) (g₁ := fun acc a => acc + t a)
+    (g₂ := fun acc a => acc + im (t a)) (l := l) (init := 0) fun x y => (im_add x (t y)).symm
+  rw [im_zero] at h
+  exact h.symm
 
 end
 

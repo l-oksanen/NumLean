@@ -3635,6 +3635,23 @@ Mathlib's `PUnit` shortcut instances (new imports `Mathlib.Algebra.Group.PUnit`,
 `Mathlib.Algebra.Module.PUnit`), `NatPow`, `Pow Unit Int` and `SMul ℕ/ℤ Unit` from the existing
 `GroupOps`/`AddGroupOps Unit` instances. Every result is `()`. Nothing is kept: Mathlib lacked none of them.
 
+### s18: remaining Mathlib/core duplicates (I19) and complex list sums (I32, 2026-10-29)
+
+`Interfaces/Algebra/Equiv.lean` keeps only `AddGroupOps.ofEquiv` and `GroupOps.ofEquiv`: the core-class
+`Zero/One/Add/Sub/Neg/Mul/Div/Inv/Star.ofEquiv` copies are deleted. The deriving handler
+(`Meta/Deriving/Algebra.lean`) uses Mathlib's `Equiv.zero/one/add/sub/Neg/mul/div/Inv` on
+`(proxy_equiv% T).symm` (Mathlib's arrow is the reverse one); `Star.ofEquiv` had no user and Mathlib has
+`Equiv.star`, so nothing was kept. `HasFlatRepr.sigmaEquivProd` is `Equiv.sigmaEquivProd`.
+`RCOps.re_foldl_add_init`/`im_foldl_add_init` are deleted; `re_foldl_add`/`im_foldl_add` use
+`List.foldl_hom`. `Complex.re_list_sum`/`im_list_sum` are new in
+`NumLean/Mathlib/Analysis/Complex/ListSum.lean` (imported by `NumLean.lean` and `RCOpsLoop.lean`) and
+replace the two pasted `hsre`/`hsim` pairs in `RCOpsLoop.lean`.
+
+**C of a derived `+`** (scratch `lake env lean --root=… -c` with `structure F2 where x y : Float deriving
+AddGroupOps, GroupOps` and `a + b`, `a - b`, `-a`, `0`, `a * b`, `a / b`, `a⁻¹`, `1`): before and after the
+generated C has the same 1253 lines; the user functions (`dAdd`, …) are identical and the instance
+lambdas (`instAddF2._lam_0` etc.) differ only in binder names (Mathlib's `x y` against `y y'`).
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

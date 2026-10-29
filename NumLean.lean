@@ -239,6 +239,7 @@ public import NumLean.Mathlib.AdjointSpace.Basic
 public import NumLean.Mathlib.AdjointSpace.Calculus
 public import NumLean.Mathlib.AdjointSpace.Submodule
 public import NumLean.Mathlib.Analysis.Backward
+public import NumLean.Mathlib.Analysis.Complex.ListSum
 public import NumLean.Mathlib.Analysis.LinearInterp
 public import NumLean.Mathlib.Analysis.Normed.AbsBounds
 public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog
