@@ -3574,6 +3574,18 @@ Bodies and attributes are unchanged, so the compiled code is unchanged. `dot` is
 `Fintype.linearCombination` takes the vectors first and the coefficients second and is a linear map,
 not a function of two tuples. The Mathlib `inner`/`⟪⟫` and the `inner_eq_sum*` lemmas are untouched.
 
+### s14: FinHTupleMap without HTuple-valued range twins (V14, 2026-10-29)
+
+Deleted from `FinHTuple/FinHTupleMap.lean` (no user outside the file, and the lemmas that only they
+used): `tupleFun`, `tupleFun_apply`, `tupleFun_injective`, `tupleFun_invFun_eq`,
+`mem_range_iff_mem_range_tupleFun`, `invFun_tupleFun_eq_rangeInv`, `rangeInv`, `rangeInv_lt_src`,
+`eval_rangeInv`, `rangeInv_eval`. Kept: `range` (the set of the `Disjoint srcMap.range dstMap.range`
+hypotheses), `rangeNat`, `rangeNatInv` and their lemmas, `indexFun` with `indexFun_apply`,
+`indexFun_injective`, `indexFun_invFun_eq`, `invFun_indexFun_eq_rangeNatInv` and
+`mem_rangeNat_iff_mem_range_indexFun` (used by `Fold.fold_layout_ext`), and the single bridge
+`mem_range_iff_mem_rangeNat` between `range` and `rangeNat`. `rangeNat` is not redefined as the image
+of `range` under `toScalar`: its 150 uses unfold it through `Set.range`.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

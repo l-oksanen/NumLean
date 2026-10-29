@@ -582,19 +582,10 @@ def rangeNat {m} (f : FinHTupleMap src h(m)) : Set Nat :=
 def indexFun {m} (f : FinHTupleMap src h(m)) : {i' // i' ∈ ((0 : HTuple Nat p)...src)} → Nat :=
   fun i => (f.eval i.1).toScalar
 
-/-- Tuple-valued view of a bounded map on a subtype domain, matching `Fold.fold_ext`. -/
-def tupleFun (f : FinHTupleMap src dst) : {i' // i' ∈ ((0 : HTuple Nat p)...src)} → HTuple Nat q :=
-  fun i => f.eval i.1
-
 @[simp]
 theorem indexFun_apply {m} (f : FinHTupleMap src h(m))
     (i : {i' // i' ∈ ((0 : HTuple Nat p)...src)}) :
     f.indexFun i = (f.eval i.1).toScalar := rfl
-
-@[simp]
-theorem tupleFun_apply (f : FinHTupleMap src dst)
-    (i : {i' // i' ∈ ((0 : HTuple Nat p)...src)}) :
-    f.tupleFun i = f i.1 := rfl
 
 theorem indexFun_injective {m} {f : FinHTupleMap src h(m)} (hf : f.Injective) :
     Function.Injective f.indexFun := by
@@ -605,16 +596,6 @@ theorem indexFun_injective {m} {f : FinHTupleMap src h(m)} (hf : f.Injective) :
     apply FinHTuple.ext
     apply HTuple.toScalar_injective
     simpa [FinHTuple.equivZeroRange, indexFun] using hij
-  exact congrArg FinHTuple.val hfin
-
-theorem tupleFun_injective {f : FinHTupleMap src dst} (hf : f.Injective) :
-    Function.Injective f.tupleFun := by
-  intro i j hij
-  apply Subtype.ext
-  have hfin : (FinHTuple.equivZeroRange src i) = (FinHTuple.equivZeroRange src j) := by
-    apply hf
-    apply FinHTuple.ext
-    simpa [FinHTuple.equivZeroRange, tupleFun] using hij
   exact congrArg FinHTuple.val hfin
 
 theorem mem_rangeNat_iff_mem_range_indexFun {m}
@@ -629,19 +610,6 @@ theorem mem_rangeNat_iff_mem_range_indexFun {m}
     refine ⟨⟨i.1, ?_⟩, ?_⟩
     · exact (HTuple.Range.lt_of_mem_zero_range i.2)
     · simpa [indexFun] using hi
-
-theorem mem_range_iff_mem_range_tupleFun
-    (f : FinHTupleMap src dst) (j : HTuple Nat q) :
-    j ∈ f.range ↔ j ∈ Set.range f.tupleFun := by
-  constructor
-  · rintro ⟨i, hi⟩
-    refine ⟨⟨i.val, ?_⟩, ?_⟩
-    · exact FinHTuple.val_mem_zero_shape i
-    · simpa [tupleFun] using hi
-  · rintro ⟨i, hi⟩
-    refine ⟨⟨i.1, ?_⟩, ?_⟩
-    · exact (HTuple.Range.lt_of_mem_zero_range i.2)
-    · simpa [tupleFun] using hi
 
 @[grind →, grind_htuple_order →]
 theorem mem_range_lt {f : FinHTupleMap src dst} {i : HTuple Nat q} (h : i ∈ f.range) : i <ₑ dst := by
@@ -766,17 +734,8 @@ theorem mem_range_iff_mem_rangeNat
     simpa using hj
 
 noncomputable
-def rangeInv (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ f.range) : FinHTuple src :=
-  Classical.choose h
-
-noncomputable
 def rangeNatInv (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) : FinHTuple src :=
   Classical.choose h
-
-@[grind ←, grind_htuple_order ←]
-theorem rangeInv_lt_src (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ f.range) :
-    (f.rangeInv i h).val <ₑ src :=
-  (f.rangeInv i h).isLt
 
 @[grind ←, grind_htuple_order ←]
 theorem rangeNatInv_lt_src (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) :
@@ -794,19 +753,9 @@ theorem eval_invFun (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ Set
     f (invFun f i) = i := by
   apply Function.invFun_eq h
 
-theorem eval_rangeInv (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ f.range) :
-    f (f.rangeInv i h) = i := by
-  exact Classical.choose_spec h
-
 theorem eval_rangeNatInv (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) :
     (f (f.rangeNatInv i h) : Nat) = i := by
   exact Classical.choose_spec h
-
-theorem rangeInv_eval (f : FinHTupleMap src dst) (i : FinHTuple src) (h : f.Injective) :
-    f.rangeInv (f i) mem_range_eval = i := by
-  apply h
-  apply FinHTuple.ext
-  exact f.eval_rangeInv (f i) (by simp)
 
 theorem rangeNatInv_eval (f : FinHTupleMap src h(m)) (i : FinHTuple src) (h : f.Injective) :
     f.rangeNatInv (f i) mem_rangeNat_eval = i := by
@@ -862,13 +811,6 @@ theorem indexFun_invFun_eq {m} {f : FinHTupleMap src h(m)} [Nonempty {i' // i' �
   exact invFun_eq hj
 
 open Function in
-theorem tupleFun_invFun_eq {f : FinHTupleMap src dst} [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
-    (_hf : f.Injective)
-    {j : HTuple Nat q} (hj : j ∈ Set.range f.tupleFun) :
-    f.tupleFun (invFun f.tupleFun j) = j := by
-  exact invFun_eq hj
-
-open Function in
 theorem invFun_indexFun_eq_rangeNatInv {m}
     [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
     (f : FinHTupleMap src h(m)) (j : Nat) (hj : j ∈ f.rangeNat) (hf : f.Injective) :
@@ -879,16 +821,6 @@ theorem invFun_indexFun_eq_rangeNatInv {m}
   rw [indexFun_invFun_eq hf hset]
   simpa [indexFun] using (f.eval_rangeNatInv j hj).symm
 
-open Function in
-theorem invFun_tupleFun_eq_rangeInv
-    [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
-    (f : FinHTupleMap src dst) (j : HTuple Nat q) (hj : j ∈ f.range) (hf : f.Injective) :
-    invFun f.tupleFun j =
-      ⟨(f.rangeInv j hj).val, FinHTuple.val_mem_zero_shape _⟩ := by
-  have hset : j ∈ Set.range f.tupleFun := (f.mem_range_iff_mem_range_tupleFun j).1 hj
-  apply tupleFun_injective hf
-  rw [tupleFun_invFun_eq hf hset]
-  simpa [tupleFun] using (f.eval_rangeInv j hj).symm
 end FinHTupleMap
 
 end NumLean
