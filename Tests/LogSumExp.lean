@@ -12,10 +12,11 @@ public meta import NumLean
 # Tests of the max reduction `Tensor.maxEntry` and the naive `logsumexp`/`softmax`
 
 The run-time value of `maxEntry` on a `Float^[4]` literal and its three exactness lemmas at
-`Float`; `logSumExpNaive` and `softmaxNaive` evaluated on a `Float^[3]`, the `logSumExpNaive` bound
-at `Float` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in (one constants-filled test), and the other
-bounds applied at `Float` through their named constants (`[ElementaryFnAccuracy Float]` is an
-instance argument: core's libm has no accuracy instance).
+`Float`; `logSumExpNaive` and `softmaxNaive` evaluated on a `Float64^[3]`, the `logSumExpNaive`
+bound at `Float64` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in (one constants-filled test), the
+`softmaxNaive` bound at `Float64` and the max-shifted bounds at `Float` through their named
+constants (`[ElementaryFnAccuracy Float64]` is an instance argument: core's libm has no accuracy
+instance).
 -/
 
 namespace NumLean.Tests.LogSumExp
@@ -40,60 +41,62 @@ example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x
 
 /-- info: 2.407606 -/
 #guard_msgs in
-#eval logSumExpNaive (⊞[0.0, 1, 2] : Float^[3])
+#eval logSumExpNaive (⊞[0.0, 1, 2] : Float64^[3])
 
 /-- info: 0.090031 -/
 #guard_msgs in
-#eval (softmaxNaive (⊞[0.0, 1, 2] : Float^[3]))[(0 : Fin 3)]
+#eval (softmaxNaive (⊞[0.0, 1, 2] : Float64^[3]))[(0 : Fin 3)]
 
 /-- info: 0.665241 -/
 #guard_msgs in
-#eval (softmaxNaive (⊞[0.0, 1, 2] : Float^[3]))[(2 : Fin 3)]
+#eval (softmaxNaive (⊞[0.0, 1, 2] : Float64^[3]))[(2 : Fin 3)]
 
-/-- `logSumExpNaive` on `Float^[n]` with the constants filled in: if the entries, the sum of
-exponentials and the result are finite, `(n - 1) 2⁻⁵³ < 1` and `M = (1 - θ) S - D > 0`, then
-`|fl(lse x) - log S| ≤ (1 + b' u) (θ S + D) / M + b' u |log S| + η`, with `u = 2⁻⁵³`,
-`η = 2⁻¹⁰⁷⁵`, `θ = γ_{n-1} (1 + b u) + b u`, `D = (1 + γ_{n-1}) n η` and `b`, `b'` the `exp`
-and `log` budgets. -/
-theorem Float.logSumExpNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n])
-    (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite (sumExp x))
-    (hfin : ROps.IsFinite (logSumExpNaive x))
-    (hn : ((n - 1 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)
-    (hM : 0 < (1 - (Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1) *
-          (1 + ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ)) +
-        ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ))) *
-        ∑ i : Fin n, Real.exp (toReal x[i]) -
-      (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ)) :
-    |toReal (logSumExpNaive x) - Real.log (∑ i : Fin n, Real.exp (toReal x[i]))| ≤
-      (1 + ElementaryFnAccuracy.ulpBudget Float ElementaryFn.log * 2 ^ (-53 : ℤ)) *
-          (((Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1) *
-                (1 + ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ)) +
-              ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ)) *
-              ∑ i : Fin n, Real.exp (toReal x[i]) +
-            (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ)) /
-          ((1 - (Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1) *
-                (1 + ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ)) +
-              ElementaryFnAccuracy.ulpBudget Float ElementaryFn.exp * 2 ^ (-53 : ℤ))) *
-              ∑ i : Fin n, Real.exp (toReal x[i]) -
-            (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ))) +
-        ElementaryFnAccuracy.ulpBudget Float ElementaryFn.log * 2 ^ (-53 : ℤ) *
-          |Real.log (∑ i : Fin n, Real.exp (toReal x[i]))| + 2 ^ (-1075 : ℤ) := by
-  have := logSumExpNaive_error_le x hx hs hfin (by rwa [Float64.unitRoundoff_eq_two_zpow]) (by
-    simpa only [NumLean.LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
-      Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] using hM)
-  simpa only [NumLean.LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
-    Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] using this
+/-- `logSumExpNaive` on `Float64^[n]` with the constants filled in: if the entries, the sum of
+exponentials and the result are finite, `(n - 1) u < 1` and `M = (1 - θ) S - D > 0`, then
+`|fl(lse x) - L| ≤ (1 + b' u) ((θ S + D) / M) + b' u |L| + η`, with `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`,
+`θ = γ_{n-1} (1 + b u) + b u`, `D = (1 + γ_{n-1}) n η` and `b`, `b'` the `exp` and `log`
+budgets. -/
+theorem Float64.logSumExpNaive_err [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n])
+    (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite x.sumExp)
+    (hfin : ROps.IsFinite x.logSumExpNaive) :
+    let u : ℝ := 2 ^ (-53 : ℤ)
+    let η : ℝ := 2 ^ (-1075 : ℤ)
+    let b := ElementaryFnAccuracy.ulpBudget Float64 ElementaryFn.exp
+    let b' := ElementaryFnAccuracy.ulpBudget Float64 ElementaryFn.log
+    let S := ∑ i, Real.exp (toRealVec x i)
+    let L := Real.logSumExp (toRealVec x)
+    let γ := Rounding.gamma u (n - 1)
+    let θ := γ * (1 + b * u) + b * u
+    let D := (1 + γ) * n * η
+    let M := (1 - θ) * S - D
+    ((n - 1 : ℕ) : ℝ) * u < 1 → 0 < M →
+      |toReal x.logSumExpNaive - L| ≤ (1 + b' * u) * ((θ * S + D) / M) + b' * u * |L| + η := by
+  intro u η b b' S L γ θ D M hn hM
+  have h := logSumExpNaive_error_le x hx hs hfin
+    (by rwa [GammaValid, Float64.unitRoundoff_eq_two_zpow])
+  simp only [NumLean.LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
+    Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at h
+  exact h hM
 
-/-- `softmaxNaive` at `Float`, through the named constants of `softmaxNaive_error_le`
+/-- `softmaxNaive` at `Float64`, through the named constants of `softmaxNaive_error_le`
 (`NumLean.LogSumExpNaive.sumRelError`, `Rounding.loopUnderflow`). -/
-example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n])
-    (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite (sumExp x))
-    (i : Fin n) (hfin : ROps.IsFinite (softmaxNaive x)[i])
-    (hn : GammaValid (unitRoundoff Float) (n - 1))
-    (hM : 0 < (1 - NumLean.LogSumExpNaive.sumRelError Float n) *
-        ∑ j : Fin n, Real.exp (toReal x[j]) -
-      Rounding.loopUnderflow (unitRoundoff Float) (underflowBound Float) n) :=
-  softmaxNaive_error_le x hx hs i hfin hn hM
+example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n])
+    (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite x.sumExp)
+    (i : Fin n) (hfin : ROps.IsFinite x.softmaxNaive[i])
+    (hn : GammaValid (unitRoundoff Float64) (n - 1)) :
+    let u := unitRoundoff Float64
+    let η := underflowBound Float64
+    let b := ElementaryFnAccuracy.ulpBudget Float64 ElementaryFn.exp
+    let S := ∑ j, Real.exp (toRealVec x j)
+    let E := Real.exp (toRealVec x i)
+    let σ := Real.softmax (toRealVec x) i
+    let θ := NumLean.LogSumExpNaive.sumRelError Float64 n
+    let D := Rounding.loopUnderflow u η n
+    let M := (1 - θ) * S - D
+    0 < M →
+      |toReal x.softmaxNaive[i] - σ| ≤
+        (1 + u) * (((b * u + θ) * E * S + η * S + E * D) / (M * S)) + u * σ + η :=
+  softmaxNaive_error_le x hx hs i hfin hn
 
 /-- info: 1000.000000 -/
 #guard_msgs in
@@ -101,7 +104,7 @@ example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n])
 
 /-- info: inf -/
 #guard_msgs in
-#eval logSumExpNaive (⊞[1000.0, 0, -5] : Float^[3])
+#eval logSumExpNaive (⊞[1000.0, 0, -5] : Float64^[3])
 
 /-- info: 1.000000 -/
 #guard_msgs in

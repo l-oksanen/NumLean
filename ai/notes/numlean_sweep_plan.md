@@ -4273,3 +4273,33 @@ plan.
   + ∑ i, ε i`.
 - `IsRoundingModel.isFinite_of_isFinite_finFoldl_add`: `IsFinite (Fin.foldl n (fun s i => s + h i)
   init)` gives `IsFinite init ∧ ∀ i, IsFinite (h i)`.
+
+### s11
+
+M21 + M22 + M24 + M25 for the naive part of `NumLean/Algorithms/LogSumExp.lean` (namespace
+`NumLean.Tensor`). Names unchanged; statements changed:
+
+- `sumExp`, `logSumExpNaive`, `softmaxNaive`, `isFinite_exp_of_isFinite_sumExp`, `sumExp_error_le`,
+  `logSumExpNaive_error_le`, `softmaxNaive_error_le` take `x : R^[n]` (was `Tensor R (Fin n)`);
+  `softmaxNaive` returns `R^[n]`.
+- The bounds state `let u := unitRoundoff R`, `let η := underflowBound R`, `let b`/`let b'` (the
+  `exp`/`log` budgets), `let S := ∑ i, Real.exp (toRealVec x i)`,
+  `let θ := LogSumExpNaive.sumRelError R n`, `let D := Rounding.loopUnderflow u η n`,
+  `let M := (1 - θ) * S - D` (only those each statement uses).
+- `logSumExpNaive_error_le` and `softmaxNaive_error_le` no longer take `hM` before the colon: they
+  conclude `0 < M → …`. The references are `L := Real.logSumExp (toRealVec x)` and
+  `σ := Real.softmax (toRealVec x) i` (with `E := Real.exp (toRealVec x i)`):
+  `|toReal x.logSumExpNaive - L| ≤ (1 + b' * u) * ((θ * S + D) / M) + b' * u * |L| + η` and
+  `|toReal x.softmaxNaive[i] - σ| ≤ (1 + u) * (((b * u + θ) * E * S + η * S + E * D) / (M * S)) +
+  u * σ + η`. `sumExp_error_le` concludes `|toReal x.sumExp - S| ≤ θ * S + D`.
+- Proofs use `finFoldl_zero_add_error_le_of_approx` and
+  `IsRoundingModel.isFinite_of_isFinite_finFoldl_add`; `Fin.foldl_eq_finRange_foldl` and the
+  list-sum conversions are gone from the naive part. The private `sumExp_facts` states the same
+  `let`s with `0 < M →` and also returns `0 ≤ θ * S + D`.
+- Module docstring: the notation paragraph names the `let`s and the reference functions.
+- `Tests/LogSumExp.lean`: `Float.logSumExpNaive_err` → `Float64.logSumExpNaive_err`, stated with
+  `let u : ℝ := 2 ^ (-53 : ℤ)`, `let η : ℝ := 2 ^ (-1075 : ℤ)`, `let γ := Rounding.gamma u (n - 1)`,
+  `θ := γ * (1 + b * u) + b * u`, `D := (1 + γ) * n * η`, `M`, and the hypotheses
+  `((n - 1 : ℕ) : ℝ) * u < 1 → 0 < M → …` after the `let`s; the `softmaxNaive` example states its
+  type with the `let`s of the theorem; the naive `#eval`s use `Float64^[3]`. The max-shifted part
+  (still `Tensor R (Fin (n + 1))`, `Float`) is not touched.
