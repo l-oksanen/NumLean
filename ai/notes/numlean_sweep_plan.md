@@ -3726,6 +3726,34 @@ lambdas (`instAddF2._lam_0` etc.) differ only in binder names (Mathlib's `x y` a
   over `X : Type` (checked: with `{X Y : Type*}` the instances fail with “expected `Type`”), so the
   instances cannot be more polymorphic than the classes.
 
+### s24: `ArrayType.copyRangeLoop` as a `for` loop (I35, 2026-10-29): kept the recursion
+
+Measured first; the rewrite is not equally fast, so `NumLean/Interfaces/ArrayType.lean` is unchanged.
+
+- Candidate: `Id.run do let mut dst := dst; for h : j in [0:len] do dst := dst.setIfInBounds (dstOff + j) (src[srcOff + j]'…); return dst`
+  (bound from `Membership.get_elem_helper h rfl`), against the current tail recursion `copyRangeLoop … 0 dst`.
+- Method: a self-contained scratch file outside the repository (`/tmp/s24/Loop.lean`, both loops pasted in,
+  `lake env lean --root=/tmp/s24 -c`, `leanc -O3`), `taskset -c 11`, load 3–4. Each size times `reps` copies of `n`
+  elements into an exclusive array (`reps * n` ≈ 4·10⁸ elements), old and new back to back, order alternated, 6 rounds.
+  (A first version with a pure `let r := run …` was hoisted out of the timed region; the runs are `IO` now.)
+- Result (µs per 4·10⁸ elements, min / median over 6 rounds; ratio = new / old):
+
+  | element | n | old min / med | new min / med | ratio min | ratio med |
+  |---|---|---|---|---|---|
+  | Float64 | 16 | 429 782 / 737 806 | 707 178 / 812 281 | 1.65 | 1.10 |
+  | Float64 | 1 000 | 1 294 758 / 1 580 485 | 1 635 606 / 2 473 753 | 1.26 | 1.57 |
+  | Float64 | 100 000 | 1 511 689 / 2 443 569 | 1 865 536 / 2 667 956 | 1.23 | 1.09 |
+  | Float64 | 4 000 000 | 2 186 954 / 3 228 993 | 2 727 374 / 3 474 598 | 1.25 | 1.08 |
+  | Nat | 16 | 423 044 / 619 588 | 602 480 / 720 919 | 1.42 | 1.16 |
+  | Nat | 1 000 | 1 201 917 / 1 584 569 | 1 806 523 / 2 833 627 | 1.50 | 1.79 |
+  | Nat | 100 000 | 1 369 296 / 1 926 448 | 1 718 995 / 2 843 477 | 1.26 | 1.48 |
+  | Nat | 4 000 000 | 1 844 758 / 2 141 731 | 2 326 306 / 3 268 714 | 1.26 | 1.53 |
+
+  The machine was noisy (medians drift by up to 1.5x between rounds), but in every row the best `for` run is 1.23–1.65x
+  slower than the best recursion, and the median is never faster. Condition (1) fails, so the second condition (the proof
+  of `size_copyRangeLoop` / `toArray_copyRange` over a `forIn` loop) was not tried. The recursion stays; it is
+  `ArrayType`'s run-time `copyRange` for `Array K`.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 
