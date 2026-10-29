@@ -8,11 +8,13 @@ public import NumLean.Interfaces.Fold
 
 namespace NumLean
 
+namespace HTuple.Range
+
 variable {α : Type u} [LE α] [LT α]
 
 
 /-- The pairing of the entries of two HTuple ranges with the entries of the product range. -/
-def htupleProdEquiv {p q : HTuple.Profile}
+def prodEquiv {p q : HTuple.Profile}
     (lo₀ hi₀ : HTuple α p) (lo₁ hi₁ : HTuple α q) :
     {idx : HTuple α p × HTuple α q // idx ∈ ((lo₀, lo₁)...(hi₀, hi₁) : Std.Rco _)} ≃
       {idx : HTuple α (.prod p q) // idx ∈ ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco _)} where
@@ -47,7 +49,7 @@ def htupleProdEquiv {p q : HTuple.Profile}
 variable [FoldEntries (Std.Rco α) α inferInstance]
 
 /-- Recursive reference enumeration for HTuple range traversal. -/
-def foldHTupleEntries :
+def entries :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) →
       List {idx : HTuple α p // idx ∈ r}
   | .unit, ⟨.unit, .unit⟩ => [⟨.unit, ⟨True.intro, True.intro⟩⟩]
@@ -57,8 +59,8 @@ def foldHTupleEntries :
   | .prod p q, ⟨.prod lo₀ lo₁, .prod hi₀ hi₁⟩ =>
       let r₀ : Std.Rco (HTuple α p) := lo₀...hi₀
       let r₁ : Std.Rco (HTuple α q) := lo₁...hi₁
-      (foldHTupleEntries r₀).flatMap fun idx₀ =>
-        (foldHTupleEntries r₁).map fun idx₁ =>
+      (entries r₀).flatMap fun idx₀ =>
+        (entries r₁).map fun idx₁ =>
           ⟨.prod idx₀.1 idx₁.1,
             by
               apply HTuple.Range.mem_iff_Valid.2
@@ -67,14 +69,14 @@ def foldHTupleEntries :
 
 instance {p : HTuple.Profile} :
     FoldEntries (Std.Rco (HTuple α p)) (HTuple α p) HTuple.Range.instMembershipRcoHTuple where
-  entries := foldHTupleEntries
+  entries := Range.entries
 
 /-- Row-major entries for a product HTuple range are outer entries flat-mapped over inner entries. -/
-theorem entries_htuple_prod {p q : HTuple.Profile}
+theorem entries_prod {p q : HTuple.Profile}
     (lo₀ hi₀ : HTuple α p) (lo₁ hi₁ : HTuple α q) :
-    foldHTupleEntries ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco (HTuple α (.prod p q))) =
-      (foldHTupleEntries (lo₀...hi₀ : Std.Rco (HTuple α p))).flatMap fun idx₀ =>
-        (foldHTupleEntries (lo₁...hi₁ : Std.Rco (HTuple α q))).map fun idx₁ =>
+    entries ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco (HTuple α (.prod p q))) =
+      (entries (lo₀...hi₀ : Std.Rco (HTuple α p))).flatMap fun idx₀ =>
+        (entries (lo₁...hi₁ : Std.Rco (HTuple α q))).map fun idx₁ =>
           ⟨.prod idx₀.1 idx₁.1,
             by
               apply HTuple.Range.mem_iff_Valid.2
@@ -83,12 +85,12 @@ theorem entries_htuple_prod {p q : HTuple.Profile}
                 HTuple.Range.mem_iff_Valid.1 idx₁.2⟩⟩ := rfl
 
 /-- The entries of a product HTuple range are the entries of the pair range, paired up. -/
-theorem foldHTupleEntries_prod {p q : HTuple.Profile}
+theorem entries_prod_eq_map_prodEntries {p q : HTuple.Profile}
     (lo₀ hi₀ : HTuple α p) (lo₁ hi₁ : HTuple α q) :
-    foldHTupleEntries ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco (HTuple α (.prod p q))) =
+    entries ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco (HTuple α (.prod p q))) =
       (Fold.prodEntries (lo₀...hi₀ : Std.Rco (HTuple α p))
-        (lo₁...hi₁ : Std.Rco (HTuple α q))).map (htupleProdEquiv lo₀ hi₀ lo₁ hi₁) := by
-  rw [entries_htuple_prod, Fold.prodEntries, List.map_flatMap]
+        (lo₁...hi₁ : Std.Rco (HTuple α q))).map (prodEquiv lo₀ hi₀ lo₁ hi₁) := by
+  rw [entries_prod, Fold.prodEntries, List.map_flatMap]
   simp only [List.map_map]
   apply List.flatMap_congr
   intro a _
@@ -98,13 +100,13 @@ theorem foldHTupleEntries_prod {p q : HTuple.Profile}
   rfl
 
 /-- Ordered range isomorphism between product ranges of HTuples and HTuple product ranges. -/
-def htupleProdRangeIso {p q : HTuple.Profile}
+def prodRangeIso {p q : HTuple.Profile}
     (lo₀ hi₀ : HTuple α p) (lo₁ hi₁ : HTuple α q) :
     Fold.RangeIso
       ((lo₀, lo₁)...(hi₀, hi₁))
       ((lo₀.prod lo₁)...(hi₀.prod hi₁)) :=
-  Fold.RangeIso.ofSubtypeEquiv (htupleProdEquiv lo₀ hi₀ lo₁ hi₁)
-    (foldHTupleEntries_prod lo₀ hi₀ lo₁ hi₁)
+  Fold.RangeIso.ofSubtypeEquiv (prodEquiv lo₀ hi₀ lo₁ hi₁)
+    (entries_prod_eq_map_prodEntries lo₀ hi₀ lo₁ hi₁)
 
 variable [Fold (Std.Rco α)]
 
@@ -112,7 +114,7 @@ variable [Fold (Std.Rco α)]
 
 For product profiles the left coordinate is the outer loop and the right coordinate is the
 inner loop, so the right-most coordinate changes fastest. -/
-@[always_inline, inline, specialize] def foldHTuple {β : Type v} :
+@[always_inline, inline, specialize] def fold {β : Type v} :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) → (init : β) →
       ((idx : HTuple α p) → idx ∈ r → β → β) → β
   | .unit, ⟨.unit, .unit⟩, init, f => f .unit ⟨True.intro, True.intro⟩ init
@@ -122,18 +124,18 @@ inner loop, so the right-most coordinate changes fastest. -/
   | .prod p q, ⟨.prod lo₀ lo₁, .prod hi₀ hi₁⟩, init, f =>
       let r₀ : Std.Rco (HTuple α p) := lo₀...hi₀
       let r₁ : Std.Rco (HTuple α q) := lo₁...hi₁
-      foldHTuple (r := r₀) init fun idx₀ hidx₀ acc =>
-        foldHTuple (r := r₁) acc fun idx₁ hidx₁ acc =>
+      fold (r := r₀) init fun idx₀ hidx₀ acc =>
+        fold (r := r₁) acc fun idx₁ hidx₁ acc =>
           f (.prod idx₀ idx₁)
             (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
 
 instance {p : HTuple.Profile} :
     Fold (Std.Rco (HTuple α p)) where
   fold xs init f :=
-    foldHTuple (r := xs) init f
+    Range.fold (r := xs) init f
 
 /-- Row-major fold over a product HTuple range is an outer fold followed by an inner fold. -/
-theorem fold_htuple_prod_eq_outer_inner {β : Type v}
+theorem fold_prod_eq_outer_inner {β : Type v}
     {p q : HTuple.Profile}
     (lo₀ hi₀ : HTuple α p) (lo₁ hi₁ : HTuple α q) (init : β)
     (f : (idx : HTuple α (.prod p q)) →
@@ -146,27 +148,27 @@ theorem fold_htuple_prod_eq_outer_inner {β : Type v}
 
 variable [LawfulFold (Std.Rco α) α inferInstance]
 
-private theorem mem_foldHTupleEntries :
+private theorem mem_entries :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) →
-      (idx : {idx : HTuple α p // idx ∈ r}) → idx ∈ foldHTupleEntries r
-  | .unit, ⟨.unit, .unit⟩, ⟨.unit, _⟩ => by simp [foldHTupleEntries]
+      (idx : {idx : HTuple α p // idx ∈ r}) → idx ∈ entries r
+  | .unit, ⟨.unit, .unit⟩, ⟨.unit, _⟩ => by simp [entries]
   | .leaf, ⟨.leaf lo, .leaf hi⟩, ⟨.leaf idx, hidx⟩ => by
-      rw [foldHTupleEntries, List.mem_map]
+      rw [entries, List.mem_map]
       refine ⟨⟨idx, HTuple.Range.mem_iff_Valid.1 hidx⟩,
         LawfulFold.mem_entries (HTuple.Range.mem_iff_Valid.1 hidx), ?_⟩
       rfl
   | .prod p q, ⟨.prod lo₀ lo₁, .prod hi₀ hi₁⟩, idx => by
-      rw [foldHTupleEntries_prod]
-      exact List.mem_map.2 ⟨(htupleProdEquiv lo₀ hi₀ lo₁ hi₁).symm idx,
-        Fold.mem_prodEntries (fun a => mem_foldHTupleEntries (lo₀...hi₀ : Std.Rco (HTuple α p)) a)
-          (fun b => mem_foldHTupleEntries (lo₁...hi₁ : Std.Rco (HTuple α q)) b) _,
+      rw [entries_prod_eq_map_prodEntries]
+      exact List.mem_map.2 ⟨(prodEquiv lo₀ hi₀ lo₁ hi₁).symm idx,
+        Fold.mem_prodEntries (fun a => mem_entries (lo₀...hi₀ : Std.Rco (HTuple α p)) a)
+          (fun b => mem_entries (lo₁...hi₁ : Std.Rco (HTuple α q)) b) _,
         Equiv.apply_symm_apply _ _⟩
 
-private theorem foldHTupleEntries_nodup :
-    {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) → (foldHTupleEntries r).Nodup
-  | .unit, ⟨.unit, .unit⟩ => by simp [foldHTupleEntries]
+private theorem entries_nodup :
+    {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) → (entries r).Nodup
+  | .unit, ⟨.unit, .unit⟩ => by simp [entries]
   | .leaf, ⟨.leaf lo, .leaf hi⟩ => by
-      rw [foldHTupleEntries]
+      rw [entries]
       apply List.Nodup.map
       · intro a b h
         apply Subtype.ext
@@ -174,51 +176,51 @@ private theorem foldHTupleEntries_nodup :
         injection hval
       · exact LawfulFold.entries_nodup (lo...hi : Std.Rco α)
   | .prod p q, ⟨.prod lo₀ lo₁, .prod hi₀ hi₁⟩ => by
-      rw [foldHTupleEntries_prod]
-      exact (Fold.prodEntries_nodup (foldHTupleEntries_nodup (lo₀...hi₀ : Std.Rco (HTuple α p)))
-        (foldHTupleEntries_nodup (lo₁...hi₁ : Std.Rco (HTuple α q)))).map (htupleProdEquiv lo₀ hi₀ lo₁ hi₁).injective
+      rw [entries_prod_eq_map_prodEntries]
+      exact (Fold.prodEntries_nodup (entries_nodup (lo₀...hi₀ : Std.Rco (HTuple α p)))
+        (entries_nodup (lo₁...hi₁ : Std.Rco (HTuple α q)))).map (prodEquiv lo₀ hi₀ lo₁ hi₁).injective
 
-theorem foldHTuple_eq_foldl {β : Type v} :
+theorem fold_eq_foldl {β : Type v} :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) → (init : β) →
       (f : (idx : HTuple α p) → idx ∈ r → β → β) →
-        foldHTuple (r := r) init f =
-          (foldHTupleEntries r).foldl (fun acc idx => f idx.1 idx.2 acc) init
+        fold (r := r) init f =
+          (entries r).foldl (fun acc idx => f idx.1 idx.2 acc) init
   | .unit, ⟨.unit, .unit⟩, init, f => rfl
   | .leaf, ⟨.leaf lo, .leaf hi⟩, init, f => by
       change Fold.fold (lo...hi) init
         (fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc) = _
       rw [LawfulFold.fold_eq_foldl (xs := lo...hi) (init := init)
         (f := fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc)]
-      simp [foldHTupleEntries, List.foldl_map]
+      simp [entries, List.foldl_map]
   | .prod p q, ⟨.prod lo₀ lo₁, .prod hi₀ hi₁⟩, init, f => by
-      change foldHTuple (r := (lo₀...hi₀ : Std.Rco (HTuple α p))) init
+      change fold (r := (lo₀...hi₀ : Std.Rco (HTuple α p))) init
         (fun idx₀ hidx₀ acc =>
-          foldHTuple (r := (lo₁...hi₁ : Std.Rco (HTuple α q))) acc fun idx₁ hidx₁ acc =>
+          fold (r := (lo₁...hi₁ : Std.Rco (HTuple α q))) acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
               (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc) = _
-      rw [foldHTuple_eq_foldl (r := (lo₀...hi₀ : Std.Rco (HTuple α p))) (init := init)
+      rw [fold_eq_foldl (r := (lo₀...hi₀ : Std.Rco (HTuple α p))) (init := init)
         (f := fun idx₀ hidx₀ acc =>
-          foldHTuple (r := (lo₁...hi₁ : Std.Rco (HTuple α q))) acc fun idx₁ hidx₁ acc =>
+          fold (r := (lo₁...hi₁ : Std.Rco (HTuple α q))) acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
               (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc)]
-      simp [foldHTupleEntries, foldHTuple_eq_foldl, List.foldl_flatMap, List.foldl_map]
+      simp [entries, fold_eq_foldl, List.foldl_flatMap, List.foldl_map]
 
 instance {p : HTuple.Profile} :
     LawfulFold (Std.Rco (HTuple α p)) (HTuple α p)
       HTuple.Range.instMembershipRcoHTuple where
   mem_entries {xs} {idx} hidx := by
-    exact mem_foldHTupleEntries xs ⟨idx, hidx⟩
+    exact mem_entries xs ⟨idx, hidx⟩
   entries_nodup xs := by
-    exact foldHTupleEntries_nodup xs
+    exact entries_nodup xs
   fold_eq_foldl xs init f := by
-    exact foldHTuple_eq_foldl xs init f
+    exact fold_eq_foldl xs init f
 
 /-- Fold over an HTuple product range by folding over the corresponding pair range.
 
-This is the direct user-facing wrapper around `htupleProdRangeIso`: the range
+This is the direct user-facing wrapper around `prodRangeIso`: the range
 `(lo₀.prod lo₁)...(hi₀.prod hi₁)` has the same row-major fold order as
 `(lo₀, lo₁)...(hi₀, hi₁)`. -/
-theorem fold_htuple_prod_eq_pair {γ : Type w}
+theorem fold_prod_eq_pair {γ : Type w}
     {p q : HTuple.Profile}
     (lo₀ hi₀ : HTuple α p) (lo₁ hi₁ : HTuple α q) (init : γ)
     (f : (idx : HTuple α (.prod p q)) →
@@ -227,7 +229,9 @@ theorem fold_htuple_prod_eq_pair {γ : Type w}
     Fold.fold ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco (HTuple α (.prod p q))) init f =
       Fold.fold ((lo₀, lo₁)...(hi₀, hi₁) : Std.Rco (HTuple α p × HTuple α q)) init
         fun idx hidx acc =>
-          f (idx.1.prod idx.2) ((htupleProdRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
-  exact (htupleProdRangeIso lo₀ hi₀ lo₁ hi₁).fold_eq init f
+          f (idx.1.prod idx.2) ((prodRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
+  exact (prodRangeIso lo₀ hi₀ lo₁ hi₁).fold_eq init f
+
+end HTuple.Range
 
 end NumLean

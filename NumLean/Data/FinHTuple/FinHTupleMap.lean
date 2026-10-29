@@ -278,7 +278,7 @@ theorem eval_rowMajorMap_eq_linearIndex (shape : HTuple Nat p) (i : HTuple Nat p
   simp [HTuple.Range.linearIndex_zero]
 
 /-- Linearize the bounded destination of a map into its row-major flat index. -/
-abbrev linearize (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
+abbrev linearizeRowMajor (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
   (rowMajorMap dst).comp f
 
 /-- Canonical bounded column-major linearization map for a shape. -/
@@ -294,7 +294,7 @@ theorem eval_colMajorMap (shape : HTuple Nat p) (i : HTuple Nat p) :
   simp [colMajorMap, eval]
 
 /-- Linearize the bounded destination of a map into its column-major flat index. -/
-abbrev colLinearize (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
+abbrev linearizeColMajor (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
   (colMajorMap dst).comp f
 
 def point (shape : HTuple Nat p) (x : HTuple Nat p) (h : x <ₑ shape := by get_elem_tactic) :
@@ -714,7 +714,7 @@ theorem disjoint_range_comp_of_injective {p₀ : HTuple.Profile} {src₀ : HTupl
 theorem disjoint_range_linearize {p₀ : HTuple.Profile} {src₀ : HTuple Nat p₀}
     {f : FinHTupleMap src dst} {g : FinHTupleMap src₀ dst}
     (hfg : Disjoint f.range g.range) :
-    Disjoint f.linearize.range g.linearize.range := by
+    Disjoint f.linearizeRowMajor.range g.linearizeRowMajor.range := by
   exact disjoint_range_comp_of_injective hfg (injective_rowMajorMap dst)
 
 end Disjoint

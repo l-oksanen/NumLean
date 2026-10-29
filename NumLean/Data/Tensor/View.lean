@@ -90,8 +90,8 @@ namespace View
 into the flat components of `x.data`: the linearised layout of the view, extended by the
 components of one element. -/
 @[inline] def flatLayout (x : View X J I) : Layout (jshape.prod h(nX)) h(nI * nX) :=
-  have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
-  ((x.layout.pair (.id h(nX))).linearize).cast _ _ rfl (by simp [← hi])
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank:= irank)
+  ((x.layout.pair (.id h(nX))).linearizeRowMajor).cast _ _ rfl (by simp [← hi])
 
 omit [HasDefaultFlatRepr R Rs] [RingOps R] [Star R] [TensorRingOps Rs R] in
 /-- The flat layout of an injective view is injective; `grind` uses it for the disjointness side
@@ -119,7 +119,7 @@ read through the linearised layout at the multi-index of its flat position. This
 definition; at run time it is `extractImpl`, a `USize`-stride gather by rows of the layout. -/
 @[implemented_by extractImpl]
 def extract (x : View X J I) : Tensor X J :=
-  have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank:= jrank)
+  have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank:= jrank)
   let srcMap := x.flatLayout
   Tensor.ofFlat (Tensor.ofFn (I := Fin (nJ * nX)) fun k =>
     let idx : FinHTuple (jshape.prod h(nX)) :=
@@ -142,9 +142,9 @@ def set (dst : InjectiveView X J I) (src : View X J L) : InjectiveView X J I :=
 
 open TensorType in
 def fill (dst : InjectiveView X J I) (x : X) : InjectiveView X J I :=
-  have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank:= jrank)
+  have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank:= jrank)
   let srcData := (Tensor.replicate (I := J) x).flat
-  let srcMap := (Layout.id (jshape.prod h(nX))).linearize
+  let srcMap := (Layout.id (jshape.prod h(nX))).linearizeRowMajor
   let data := copySlice
     srcData (srcMap.cast _ _ rfl (by simp [← hj]))
     dst.data.flat dst.toView.flatLayout (by grind)
@@ -250,10 +250,10 @@ def dot (x : View X J I) (y : View X J L) : R :=
   TensorRingOps.tensorDot x.data.flat x.flatLayout y.data.flat y.flatLayout
 
 def sum (x : View X J I) : X :=
-  have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank:= irank)
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank:= irank)
   HasFlatRepr.fromVector (Ks := Rs) <| Vector.ofFn fun c : Fin nX =>
     let cmap : Layout jshape h(nX) := FinHTupleMap.const jshape h(nX) h(c.1) (by simp [c.2])
-    let xmap := (x.layout.prod cmap).linearize
+    let xmap := (x.layout.prod cmap).linearizeRowMajor
     TensorRingOps.tensorSum x.data.flat (xmap.cast _ _ rfl (by simp [← hi]))
 
 end View
@@ -281,14 +281,14 @@ namespace InjectiveView
 -- x *ᵥ A + y
 def vecMatMulAdd (x : View R I IX) (A : View R (I × J) IA) (y : InjectiveView R J IY) :
     InjectiveView R J IY :=
-  let xmap := x.layout.linearize
+  let xmap := x.layout.linearizeRowMajor
   let swap : Layout (jshape.prod ishape) (ishape.prod jshape) :=
     (FinHTupleMap.sndMap jshape ishape).prod (FinHTupleMap.fstMap jshape ishape)
-  let amap := (A.layout.comp swap).linearize
-  let ymap := y.layout.linearize
-  have hix := TensorIndexTypeOfRank.size_eq_shape_size (I := IX) (rank:= ixrank)
-  have hia := TensorIndexTypeOfRank.size_eq_shape_size (I := IA) (rank:= iarank)
-  have hiy := TensorIndexTypeOfRank.size_eq_shape_size (I := IY) (rank:= iyrank)
+  let amap := (A.layout.comp swap).linearizeRowMajor
+  let ymap := y.layout.linearizeRowMajor
+  have hix := TensorIndexTypeOfRank.card_eq_numel (I := IX) (rank:= ixrank)
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hiy := TensorIndexTypeOfRank.card_eq_numel (I := IY) (rank:= iyrank)
   let data := TensorRingOps.tensorGemv (1 : R) 1
     A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
     x.data.flat (xmap.cast _ _ rfl (by simp [← hix]))
@@ -336,12 +336,12 @@ namespace InjectiveView
 -- A *ᵥ y + x
 def matVecMulAdd (A : View R (I × J) IA) (y : View R J IY) (x : InjectiveView R I IX) :
     InjectiveView R I IX :=
-  let amap := A.layout.linearize
-  let ymap := y.layout.linearize
-  let xmap := x.layout.linearize
-  have hia := TensorIndexTypeOfRank.size_eq_shape_size (I := IA) (rank:= iarank)
-  have hiy := TensorIndexTypeOfRank.size_eq_shape_size (I := IY) (rank:= iyrank)
-  have hix := TensorIndexTypeOfRank.size_eq_shape_size (I := IX) (rank:= ixrank)
+  let amap := A.layout.linearizeRowMajor
+  let ymap := y.layout.linearizeRowMajor
+  let xmap := x.layout.linearizeRowMajor
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hiy := TensorIndexTypeOfRank.card_eq_numel (I := IY) (rank:= iyrank)
+  have hix := TensorIndexTypeOfRank.card_eq_numel (I := IX) (rank:= ixrank)
   let data := TensorRingOps.tensorGemv (1 : R) 1
     A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
     y.data.flat (ymap.cast _ _ rfl (by simp [← hiy]))
@@ -390,12 +390,12 @@ namespace InjectiveView
 -- A *ᵥ B + C
 def matMulAdd (A : View R (I × J) IA) (B : View R (J × L) IB) (C : InjectiveView R (I × L) IC) :
     InjectiveView R (I × L) IC :=
-  let amap := A.layout.linearize
-  let bmap := B.layout.linearize
-  let cmap := C.layout.linearize
-  have hia := TensorIndexTypeOfRank.size_eq_shape_size (I := IA) (rank:= iarank)
-  have hib := TensorIndexTypeOfRank.size_eq_shape_size (I := IB) (rank:= ibrank)
-  have hic := TensorIndexTypeOfRank.size_eq_shape_size (I := IC) (rank:= icrank)
+  let amap := A.layout.linearizeRowMajor
+  let bmap := B.layout.linearizeRowMajor
+  let cmap := C.layout.linearizeRowMajor
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hib := TensorIndexTypeOfRank.card_eq_numel (I := IB) (rank:= ibrank)
+  have hic := TensorIndexTypeOfRank.card_eq_numel (I := IC) (rank:= icrank)
   let data := TensorRingOps.tensorGemm (1 : R) 1
     A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
     B.data.flat (bmap.cast _ _ rfl (by simp [← hib]))

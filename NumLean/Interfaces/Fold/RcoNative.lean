@@ -300,7 +300,7 @@ theorem rcoNativeEntries_nat_map_val (xs : Std.Rco Nat) :
   exact rcoNativeEntriesFrom_nat_map_val xs xs.lower (RcoNativeStep.le_refl xs.lower)
 
 /-- Scalar finite indices are exactly the zero-origin native range `0...n`. -/
-def finEquivZeroRange (n : Nat) : Fin n ≃ {i : Nat // i ∈ (0...n : Std.Rco Nat)} where
+def _root_.Fin.equivZeroRange (n : Nat) : Fin n ≃ {i : Nat // i ∈ (0...n : Std.Rco Nat)} where
   toFun i := ⟨i.1, by
     rw [Std.Rco.mem_iff]
     exact ⟨Nat.zero_le i.1, i.2⟩⟩

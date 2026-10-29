@@ -14,19 +14,18 @@ universe u
 
 namespace FinHTuple
 
-/-- Row-major equivalence between the zero-origin tuple range `0...ns` and the scalar range
-`0...ns.numel`. -/
+/-- Row-major equivalence between the zero-origin tuple range `0...ns` and flat finite indices. -/
 def zeroRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
-    {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃
-      {i : Nat // i ∈ (0...ns.numel : Std.Rco Nat)} :=
-  (zeroRangeEquivFlatFin ns).trans (finEquivZeroRange ns.numel)
+    {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ Fin ns.numel :=
+  (equivZeroRange ns).trans (equivFin ns)
 
 /-- Unordered range equivalence between a zero-origin tuple range and its row-major scalar range. -/
-def zeroRangeRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
+def zeroRangeEquivNatRange {p : HTuple.Profile} (ns : HTuple Nat p) :
     Fold.RangeEquiv
       ((0 : HTuple Nat p)...ns)
       (0...ns.numel : Std.Rco Nat) :=
-  Fold.RangeEquiv.ofSubtypeEquivAll.{0, 0, 0, 0, 0, 0} (zeroRangeEquivFin ns)
+  Fold.RangeEquiv.ofSubtypeEquivAll.{0, 0, 0, 0, 0, 0}
+    ((zeroRangeEquivFin ns).trans (Fin.equivZeroRange ns.numel))
 
 open Classical in
 private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
@@ -38,7 +37,7 @@ private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommM
         f ⟨idx, val_mem_zero_shape idx⟩ := by
   classical
   let r : Std.Rco (HTuple Nat p) := (0 : HTuple Nat p)...ns
-  let e := zeroRangeEquivFlatFin ns
+  let e := zeroRangeEquivFin ns
   let s : Finset {idx : HTuple Nat p // idx ∈ r} := (NumLean.entries r).toFinset
   change (∑ idx ∈ s, f idx) =
     ∑ i ∈ (Finset.univ : Finset (Fin ns.numel)),
@@ -62,7 +61,7 @@ private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommM
     cases idx with
     | mk idx hmem =>
         have hfin : (equivFin ns).symm (e ⟨idx, hmem⟩) = equivZeroRange ns ⟨idx, hmem⟩ := by
-          simp [e, zeroRangeEquivFlatFin]
+          simp [e, zeroRangeEquivFin]
         simp [hfin, equivZeroRange]
 
 section EntriesZeroRange

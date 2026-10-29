@@ -45,7 +45,7 @@ def tensorScatterAddAt [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
       acc
 
 /-- Per-destination specification of the ordered reference implementation. -/
-theorem get_tensorScatterAdd [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
+theorem getElem_tensorScatterAdd [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Vector K n) (srcMap : Layout shape h(n))
     (dst : Vector K m) (dstMap : Layout shape h(m)) (destination : Fin m) :
     (tensorScatterAdd src srcMap dst dstMap)[destination] =

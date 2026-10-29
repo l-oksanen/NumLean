@@ -3682,6 +3682,31 @@ lambdas (`instAddF2._lam_0` etc.) differ only in binder names (Mathlib's `x y` a
 - Rejected: renaming `ComplexPairOps`. The README's naming section names it as the example of a Prop
   mixin of the `RCOps` family, and a rename would break downstream users for no gain.
 
+### s22: equivalence, fold and field names (V29 + Phase 5 leftover, 2026-10-29)
+
+| old | new |
+|---|---|
+| `FinHTuple.card_eq_htuple_card` | `FinHTuple.card_eq_numel` |
+| `TensorIndexTypeOfRank.size_eq_shape_size` (field) | `TensorIndexTypeOfRank.card_eq_numel` |
+| `FinHTuple.zeroRangeEquivFlatFin` (to `Fin ns.numel`) | `FinHTuple.zeroRangeEquivFin` (moved to `FinHTuple/Fold.lean`) |
+| `FinHTuple.zeroRangeEquivFin` (to the `Nat`-range subtype) | deleted: one user, a `.trans` of `zeroRangeEquivFin` and `Fin.equivZeroRange`; inlined |
+| `FinHTuple.zeroRangeRangeEquivFin` | `FinHTuple.zeroRangeEquivNatRange` |
+| `finEquivZeroRange` | `Fin.equivZeroRange` |
+| `foldHTuple` | `HTuple.Range.fold` (rename only; attributes and body unchanged) |
+| `foldHTupleEntries` | `HTuple.Range.entries` |
+| `foldHTupleEntries_prod` | `HTuple.Range.entries_prod_eq_map_prodEntries` |
+| `foldHTuple_eq_foldl` | `HTuple.Range.fold_eq_foldl` |
+| `htupleProdEquiv` | `HTuple.Range.prodEquiv` |
+| `htupleProdRangeIso` | `HTuple.Range.prodRangeIso` |
+| `entries_htuple_prod` | `HTuple.Range.entries_prod` |
+| `fold_htuple_prod_eq_pair` | `HTuple.Range.fold_prod_eq_pair` |
+| `fold_htuple_prod_eq_outer_inner` | `HTuple.Range.fold_prod_eq_outer_inner` |
+| `Vector.get_tensorScatterAdd` | `Vector.getElem_tensorScatterAdd` |
+| `FinHTupleMap.linearize` | `FinHTupleMap.linearizeRowMajor` |
+| `FinHTupleMap.colLinearize` | `FinHTupleMap.linearizeColMajor` |
+
+`HTuple.Range.foldRange` (the kept fast loop) is a different name and does not clash.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

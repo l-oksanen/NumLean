@@ -27,7 +27,7 @@ are `outParam`s inferred from `I`. -/
 class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
   (shape : outParam (Shape rank)) [IndexType I n] where
 
-  size_eq_shape_size : n = shape.numel
+  card_eq_numel : n = shape.numel
 
   layout : Layout shape h(n)
   compact_layout : layout.Compact
@@ -74,7 +74,7 @@ end API
 
 /-- `Unit` is the canonical scalar-tensor index: rank zero has one entry. -/
 instance : TensorIndexTypeOfRank Unit 1 .unit h() where
-  size_eq_shape_size := rfl
+  card_eq_numel := rfl
   layout := Layout.rowMajor h()
   compact_layout := FinHTupleMap.bijective_rowMajorMap h()
   tensorEquiv := (IndexType.equivFin (I := Unit)).trans (FinHTuple.equivFin h()).symm
@@ -88,7 +88,7 @@ instance : TensorIndexTypeOfRank Unit 1 .unit h() where
 
 /-- Any index type is tensor index type of rank 1. -/
 instance {I nI} [IndexType I nI] : TensorIndexTypeOfRank I nI .leaf (.leaf nI) where
-  size_eq_shape_size := by rfl
+  card_eq_numel := by rfl
   layout := .id nI
   compact_layout := FinHTupleMap.bijective_id h(nI)
   tensorEquiv := (IndexType.equivFin (I := I)).trans (FinHTuple.equivFin h(nI)).symm
@@ -153,8 +153,8 @@ theorem _root_.NumLean.FinHTuple.sum_fromFin {M : Type*} [AddCommMonoid M] {r}
 instance {r} {shape : HTuple Nat r} :
     @TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape
       (finHTupleIndexType (r := r) (shape := shape)) where
-  size_eq_shape_size := by simp
-  layout := (FinHTupleMap.id shape).linearize
+  card_eq_numel := by simp
+  layout := (FinHTupleMap.id shape).linearizeRowMajor
   compact_layout := by
     exact FinHTupleMap.bijective_comp (FinHTupleMap.rowMajorMap shape)
       (FinHTupleMap.id shape) (FinHTupleMap.bijective_rowMajorMap shape)
@@ -178,8 +178,8 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
     [IndexType I nI] [IndexType J nJ]
     [TensorIndexTypeOfRank I nI p shapeI] [TensorIndexTypeOfRank J nJ q shapeJ] :
     TensorIndexTypeOfRank (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
-  size_eq_shape_size := by
-    simp [HTuple.numel, size_eq_shape_size (I:=I) (rank := p), size_eq_shape_size (I:=J) (rank := q)]
+  card_eq_numel := by
+    simp [HTuple.numel, card_eq_numel (I:=I) (rank := p), card_eq_numel (I:=J) (rank := q)]
   layout :=
     (Layout.rowMajor (h(nI).prod h(nJ))).comp
       ((layout I).pair (layout J))

@@ -57,7 +57,7 @@ def realScatter : Vector ℝ 2 :=
 example : realScatter[0] =
     Vector.tensorScatterAddAt #v[1, 2, 3] sourceMap #v[10, 20] collisionMap 0 := by
   simpa [realScatter] using
-    (Vector.get_tensorScatterAdd #v[1, 2, 3] sourceMap #v[10, 20] collisionMap (0 : Fin 2))
+    (Vector.getElem_tensorScatterAdd #v[1, 2, 3] sourceMap #v[10, 20] collisionMap (0 : Fin 2))
 
 example : Vector.tensorScatterAddAt #v[1, 2, 3] sourceMap #v[10, 20] collisionMap 0 =
     10 + Vector.tensorScatterContributionSum #v[1, 2, 3] sourceMap collisionMap 0 := by

@@ -142,8 +142,8 @@ example {p q : HTuple.Profile}
     Fold.fold ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco (HTuple Nat (.prod p q))) init f =
       Fold.fold ((lo₀, lo₁)...(hi₀, hi₁) : Std.Rco (HTuple Nat p × HTuple Nat q)) init
         fun idx hidx acc =>
-          f (idx.1.prod idx.2) ((htupleProdRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
-  rw [fold_htuple_prod_eq_pair]
+          f (idx.1.prod idx.2) ((HTuple.Range.prodRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
+  rw [HTuple.Range.fold_prod_eq_pair]
 
 end FoldFin
 end Tests

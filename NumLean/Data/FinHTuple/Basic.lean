@@ -152,7 +152,7 @@ def fintype {p : Profile} (ns : HTuple Nat p) : Fintype (FinHTuple ns) :=
 instance {p : Profile} {ns : HTuple Nat p} : Fintype (FinHTuple ns) :=
   fintype ns
 
-theorem card_eq_htuple_card {p : Profile} (ns : HTuple Nat p) :
+theorem card_eq_numel {p : Profile} (ns : HTuple Nat p) :
     Fintype.card (FinHTuple ns) = ns.numel := by
   simpa using Fintype.card_congr (equivFin ns)
 
@@ -206,11 +206,6 @@ def equivZeroRange {p : Profile} (ns : HTuple Nat p) :
     intro idx
     apply ext
     rfl
-
-/-- Row-major equivalence between the zero-origin tuple range `0...ns` and flat finite indices. -/
-def zeroRangeEquivFlatFin {p : Profile} (ns : HTuple Nat p) :
-    {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ Fin ns.numel :=
-  (equivZeroRange ns).trans (equivFin ns)
 
 @[coe]
 def toFin {n} (i : FinHTuple h(n)) : Fin n :=

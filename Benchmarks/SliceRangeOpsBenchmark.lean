@@ -267,14 +267,14 @@ elaborator, which proves the bounds with `omega`. -/
 The layouts the two forms build per call, consumed by reading their coefficients, no element is
 touched: the rank-1 layout of the slice (`Direct`) and the layout of the `View` operators, the slice
 layout paired with the identity of the extent-1 element axis and linearized
-(`(x.layout.pair (.id h(nX))).linearize`). -/
+(`(x.layout.pair (.id h(nX))).linearizeRowMajor`). -/
 
 @[inline] def layoutDirect (n lo hi : Nat) (hlo : lo ≤ hi) (hhi : hi ≤ n) (x : T n) : Nat :=
   let m := (x[lo:hi]&).layout
   m.offset.toScalar + m.stride.toScalar.toScalar
 
 @[inline] def layoutView (n lo hi : Nat) (hlo : lo ≤ hi) (hhi : hi ≤ n) (x : T n) : Nat :=
-  let m := ((x[lo:hi]&).layout.pair (Layout.id h(1))).linearize
+  let m := ((x[lo:hi]&).layout.pair (Layout.id h(1))).linearizeRowMajor
   m.offset.toScalar + m.stride.fst.toScalar.toScalar + m.stride.snd.toScalar.toScalar
 
 /-! ### The rows -/
