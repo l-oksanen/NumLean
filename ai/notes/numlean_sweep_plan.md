@@ -4012,8 +4012,12 @@ Run on the final state (2026-10-29, after s25):
   `Mathlib/Data/List/Fold.lean`, `Complex.re_list_sum`/`im_list_sum`, `Real.sqrt_sq_add_sq_le(_mul)`). It mentions no
   deleted declaration.
 
-## Phase 7: Mathlib layer, algorithms, leftovers, docs
+## Phase 7: Mathlib layer, algorithms, leftovers, docs [done]
 Workflow-step-build: changed
+
+Status: all items below are done (2026-10-29), recorded in `## Phase 7 decisions` (`### s1`–`### s18`); the gate
+(`#### Gate checks` under `### Phase 7 close-out`) passed. The account of every finding is `## C4: account of every
+finding`; the optional open items are its follow-ups `F1`–`F11`.
 
 - M5 (both inner-product instances side by side in NumLean-owned files; no layer inversion), M6 + M26
   (`NumLean/Algorithms/`, `Tensor` namespace), M7, M13 (`sumLeaves` → `eval`), M14, M15, M18, M19,
@@ -4048,7 +4052,10 @@ Workflow-step-build: changed
   `sorry`/axioms, every finding ID accounted for in this note (done / rejected with reason / moved to a
   named follow-up).
 
-## Phase 7 decisions
+## Phase 7 decisions [done]
+
+Status: done. Steps `### s1`–`### s18`; the names table is `### Phase 7: removed and moved names`, the merged table
+`## C4: removed and renamed names (old → new), all phases`, the downstream section `## C4: downstream occurrences`.
 
 ### s1
 
@@ -5359,3 +5366,285 @@ No occurrence.
 Summary: SciLeanFMM 1 old name (7 occurrences), SciLeanFEM 2, SciLean 14 (about 145 occurrences,
 nearly all in `Spec/` proofs about `for_all_fast` loops and in `SciLeanTests/Generalization/Probe.lean`),
 SciLeanAMR 1; SciLeanPPL, NumLeanOpenCL and LeanSpecialFunctions none.
+
+## C4: account of every finding
+
+One row for each of the 162 findings `S1`–`S31`, `T1`–`T35`, `I1`–`I35`, `V1`–`V30`, `M1`–`M31` of
+`ai/notes/numlean_sweep_findings.md`. The status is *done* (the finding was applied as written), *done, adapted*
+(applied differently; the reason is in the row), *rejected* (with the owner decision or the measurement), *moot*,
+or *moved to a named follow-up* (`F1`–`F11` below). "Where" gives the phase and the step: `P1`/`P2` are the
+bullets of `## Phase 1 decisions`/`## Phase 2 decisions`, `P3`–`P6` the steps of the phase's decisions section
+(and its "account of every finding" table), `P7` the steps of `## Phase 7 decisions`. A finding that several
+phases worked on lists them all. Where a per-phase account exists (Phases 3–6) the row repeats it; the account
+tables there stay as the detailed record.
+
+| ID | status | where |
+|---|---|---|
+| S1 | done, adapted: `IEEEBinary.cellIndex` once, per-type defs deleted; the field `cellIndex_def` stays as an `rfl` equation (`ROps` needs it) | P4 s6 |
+| S2 | done: `machinePrec` is set only in the `ROps` instances | P2 (RCOps interface part, S2) |
+| S3 | done: the order of `RCOps ℝ ℂ` uses Prop equality, no `==` | P2 |
+| S4 | done: one generic real action, Complex64 kernels by `implemented_by` | P4 s16 |
+| S5 | done: `IEEEBinary.ofUnpacked₁`/`ofUnpacked₃` | P4 s5 |
+| S6 | rejected: the per-type instance tables stay plain binding tables (no macro, no builder) | owner decision 4 |
+| S7 | done: generic decimal-literal and π lemmas in `IEEE/Binary.lean`; Phase 7 states them with `precision F` | P4 s7; P7 s3 |
+| S8 | done: `UnpackedFloat.sub_eq_add_neg`, all `sub` lemmas from `add` | P4 s8 |
+| S9 | done: finite `mul`/`div` lemmas primary in `IEEE/Ops.lean` | P4 s9 |
+| S10 | done: the three `Bits` files deleted (Batteries lemmas), `toNat_one_append` → `IEEE/Pack.lean` | P1 |
+| S11 | done: the six scalar `Axpy K K` instances are `Axpy.ofSMulAdd` | P2 |
+| S12 | done: `ratToFloat`/`ratToFloat32` deleted, the instances use `Float.ofRat`/`Float32.ofRat` (renamed `Float64.ofRat` in P4) | P2; P4 s2 |
+| S13 | done, adapted: no real `NatCast UInt8` diamond, so deduplication only (core `OfNat UInt8`) | P2 |
+| S14 | done: `DoubleDouble.normalize_spec` derived from `normalize_spec_of_exponent_le` | P4 s11 |
+| S15 | done: stale docstrings fixed | P1 |
+| S16 | done: the 19 library `example`s moved to `Tests/` | P1 |
+| S17 | done: `signBit`/`copySign` on `Float64`/`Float32` | P4 s13 |
+| S18 | done, both options: descriptor helpers as layout API, no `Impl/` folders; the per-call cost regression was fixed twice | P4 s15, s19a; P7 s18 (`HTuple.pushTo` inline wrappers) |
+| S19 | done: scalar folder layout and umbrellas | P1 |
+| S20 | done, adapted: `RNorm.ofNorm` moved to `Interfaces/Algebra/RNorm/Lawful.lean` | P4 s14 |
+| S21 | done: precision and `maxFinite` facts in `IEEE/Binary.lean` | P4 s10 |
+| S22 | done: `IEEEBinary.unitRoundoff_le_two_zpow_neg` | P4 s10 |
+| S23 | done: `toReal_roundToIntMagic_of_not_tie` concludes `= round (toReal x)` | P4 s10 |
+| S24 | done: Mathlib's `npowBinRec`/`zpowRec` (run-time change recorded, `Tests/ComplexPow.lean`) | P4 s13 |
+| S25 | done: `Float64` in signatures and docstrings (exceptions: Init-only modules, core names) | P4 s2, s3 |
+| S26 | done, adapted: `*_exact` → `toReal_*`; `floorInt_exact` → `floorInt_eq_floor_toReal`; three unrelated `_exact` names kept with reasons | P4 s4; P7 s3 |
+| S27 | done: `UnpackedFloat.ofRat`, `bitsValue64/32`, `toReal_ofBits` | P4 s12 |
+| S28 | done: `DoubleDouble.ofFloat`, `toReal x.hi` spelling | P4 s11 |
+| S29 | done: `RCOps.toComplex_eq_self`, `RCOps.ofComplex_eq_self` | P4 s14 |
+| S30 | done by S4, adapted: `realDot32Loop` gone; `realInnerLoop` stays tail-recursive (measured on the C) | P4 s16 |
+| S31 | done: the Complex64 `LawfulRoundingComplexTensorRingOps` instance is one term | P4 s14 |
+| T1 | rejected: the `toReal` laws stay in the `Lawful*` classes (core convention) | owner decision 3 |
+| T2 | done: `LawfulRCOps.star_zero`, `starAddMonoidHom`, `reAddMonoidHom`, `map_sum` | P2 |
+| T3 | done: `Certificate`/`LinearCertificate` are `Prop` structures; projection lemmas deleted | P5 s9 |
+| T4 | done, adapted: statements use `flatEquiv x k`; `blockComp` stays (its C changed) | P5 s14 |
+| T5 | done: the six index lemmas are private in `MatrixRounding.lean` | P5 s17 |
+| T6 | rejected: `Fin (nI * nX)` kept for `flat`/`flatEquiv`/`toRn`; the lite part (the `* 1` cast behind named lemmas) is done | owner decision 6; P5 s12, s14, s17 |
+| T7 | done: `Rounding.foldl_max_spec` with `let m`, one private `Tensor.maxEntry_spec` | P5 s19 |
+| T8 | done: `getElem_mk` stated with `offset i` and the named bound; `atLayout_id` reindexed by `FinHTuple.leafEquiv` | P5 s12 |
+| T9 | done: `Ragged.segmentLength` | P5 s8 |
+| T10 | done: `set` of a tensor of tensors is `ArrayType.copyRange`; `WriteBlock` deleted | P5 s11, s26 |
+| T11 | done: `View.flatLayout` (`@[inline]`), `tensorShapeSize` removed | P5 s23 |
+| T12 | done, adapted by owner decision (A): both products kept, mixed instances through `Tensor.toView`, `View` products proved equal to `*ᵥ` in exact arithmetic; `Tensor.toView` `@[inline]` is follow-up F1 | P5 s25, s25.1, s25.2 |
+| T13 | done: `Layout.injective_id`; one-expression bodies and `rfl` `*_def` theorems | P5 s16 |
+| T14 | done, adapted: four flat-entry statements besides the storage form (the cast lemma cannot be derived) | P5 s14 |
+| T15 | done: one formula per fact; `AdjointSpace.lean` and `LawfulRNorm.lean` merged into `Lawful.lean` | P5 s15 |
+| T16 | done: `Mathlib/Data/Nat/Block.lean` | P5 s2 |
+| T17 | done: `Mathlib/Data/UInt.lean`; the `RcoNative` and `Buffer` copies deleted | P5 s3 |
+| T18 | done: `ByteRepr.ofEquiv`; the Int and Complex instances are one line | P4 s17 |
+| T19 | done: `readLE_writeLE_of_lt`; the `_congr` family deleted (`readLE_congr` in P5 s5) | P4 s18; P5 s5 |
+| T20 | done: `Data/Tensor/NotationMeta.lean` | P5 s22 |
+| T21 | done: `gerColsStrided` deleted, `Layout.offsetUSize` | P5 s21 |
+| T22 | done, adapted: `Nat.decideForallFin` instead of core's `decidableForallFin` (measured 6× slower); `valid` fields of `Prop` structures; `Checked` copy deleted | P5 s7, s8, s9, s26 |
+| T23 | done: dead Tensor code deleted (`FinIndex`, `Ops`, `Layout.row/col`, `extComp`, …) | P1 |
+| T24 | done: `View.lean` scratch and stale text | P1 |
+| T25 | done: `Matrix.EntrywiseOrder` in the Mathlib layer; flat API out of `ToRn.lean` | P5 s13 |
+| T26 | done: `Nat.all_eq_true_iff_forall_fin`, `heq_of_forall_lt_eq`, `read_eq_of_offset_eq` inlined | P5 s4, s5 |
+| T27 | done: `Buffer.getNat!` (294 sites), `Tensor.offsetNat` deleted; the name of the `UInt64` read of `bucketCounts`/`bucketMaps` is follow-up F2 | P5 s6 |
+| T28 | done, adapted: `gamma_nonneg`/`gemvUnderflow_nonneg` take `GammaValid` plus `N - 1 ≤ n` | P5 s18 |
+| T29 | done: `norm_add_mul_error_le`, `norm_add_mul_mul_error_le` | P5 s18 |
+| T30 | done: `ArrayType.atLayout_tensor*`, `tensorSum_eq_vector_tensorSum`, `tensorDot_eq_vector_tensorDot` | P5 s20 |
+| T31 | rejected: `*ᵥ` stays for all three tensor products | owner decision 7 |
+| T32 | done: Mathlib-style theorem names (`getElem_gather`, `offsetsValid`, `InjectiveView.add_toView`, `dot_add_left`, …) | P5 s8, s9, s10, s15, s24 |
+| T33 | done, adapted: `bucketOffsets` a `for` loop, `bucketCursors` one `copyRange`; `bucketCounts`/`bucketMaps` keep the recursion (the `for` versions measured 40 % / 10 % slower) | P5 s10 |
+| T34 | done: one scalar `variable` line, one section per operation, `L` for index types | P5 s24 |
+| T35 | done: `Tensor.shape : Shape r`, `Tensor.rank : Rank`, `Tensor.size` deleted | P5 s12 |
+| I1 | done: the normed tiers extend each other and state only their new law | P2 |
+| I2 | done: `LawfulAlgebraOps` extends `LawfulModuleOps`, the module laws are stated once | P2 |
+| I3 | done: `LawfulDivInvMonoidOps` | P2 |
+| I4 | rejected: laws that hold for every instance stay in the `Lawful*` classes | owner decision 3 |
+| I5 | done (manager default): `NormedRingOps`/`NormedFieldOps` deleted, binders `[RNorm K R] [RingOps K]` | P2 |
+| I6 | done: diamond tests in `Tests/VectorSpaceDiamonds.lean`; no diamond found, no priority changed | P2 |
+| I7 | done: `Size`, `DefaultIndexOfRank` deleted, `LawfulRealModel` merged into `LawfulRealModelOps` | P2 |
+| I8 | done: the multiplicative normed hierarchy and its Prod instances deleted | P2 |
+| I9 | rejected: the `Lawful*` classes keep their names and fields | owner decision 3 |
+| I10 | done in part: the `[LawfulModuleOps K X]` binder is dropped (`Float64` resolution example in `Tests/VectorSpaceDiamonds.lean`); the rename is rejected | P2; P7 s14; rename: owner decision 3 |
+| I11 | done: `NormedAlgebraOps` → `AlgebraOps`, `LawfulNormedAlgebraOps` → `LawfulAlgebraOps` | P2 |
+| I12 | done, adapted: `(K:=K)`/`(r:=…)` gone from `TensorAlgebra.lean` and `ComplexTensorRingOps.lean`; the `Tensor`-namespace API is follow-up F7 | P6 s4, s7 |
+| I13 | done: sum lemmas over `FinHTuple`; primed twins, `tensorSum_id`, `tensorDot_id` deleted | P6 s3–s7 |
+| I14 | done: `[LawfulRingOps K]` dropped from the `CommRing` section | P6 s3, s4 |
+| I15 | done: renamed `foldl_eq_of_perm_of_pairwise_commutes_distinct`, the unused `Nodup` hypothesis removed | P3 s8 |
+| I16 | done: one `RcoNativeStep` | P3 s2 |
+| I17 | done: step laws proved once, `USize` lawful | P3 s3 |
+| I18 | done: Order copy-paste removed, no global `LT (LexOrder α)` | P3 s15 |
+| I19 | done: Fold/List items first, Equiv transfer instances, `sigmaEquivProd`, `re_foldl_add_init` and the rest after | P3 s8; P6 s17, s18 |
+| I20 | done: copies inside the Fold files; `fold_ext` from `fold_getElem_setElem_ext` | P3 s9, s10 |
+| I21 | done: one builder `rclikeOfRCOps`, `inferRCLike` deleted | P2 |
+| I22 | done: twins of class fields deleted, the fields are `@[simp]` | P2 |
+| I23 | done: one tuple-index helper | P3 s16 |
+| I24 | done: `IndexType` docstring | P1 |
+| I25 | done: scratch code in `Interfaces` deleted | P1 |
+| I26 | done: bridge round-trip `example`s moved to `Tests/BridgeRoundTrip.lean` | P1 |
+| I27 | done: empty, duplicated and vague files | P1 |
+| I28 | done: the `Nat` block facts and `UInt` facts to `Mathlib/Data/`, the fold lemmas to `Mathlib/Data/List/Fold.lean` as `List.*`, `LawfulFold.fold_eq_foldl_perm*`, `Fin.equivZeroRange` | P5 s2, s3; P6 s19, s22 |
+| I29 | adapted, recorded: out of scope except moving `RealModel`/`ComplexModel`, which was not done (follow-up F9); `RealModel.lean` no longer imports `Data` (P1); the remaining `Interfaces` → `Data` imports are listed under F9 | P1; P7 s19 (list); follow-up F9 |
+| I30 | done: `FinRangeView` stores an `Equiv` | P3 s11 |
+| I31 | done: `mem_rangeNat_id`, `rangeNatInv_id` are `@[simp]` | P6 s4 |
+| I32 | done: `Complex.re_list_sum`, `Complex.im_list_sum` | P6 s18 |
+| I33 | done: renames and docstring fixes; the `ComplexPairOps` rename is rejected (the README names it as the Prop-mixin example) | P6 s21 |
+| I34 | done: Fold binder soup (`RangeEmbedding` takes its binders on the header) | P3 s12 |
+| I35 | rejected after measuring: the `for` version of `ArrayType.copyRangeLoop` is 1.23–1.65× slower | P6 s24 |
+| V1 | done by deletion: `toReal_rnorm_prod_sq`, `toReal_rnorm_prod_eq_norm₂` (the law is `LawfulRNormInner`) | P2 |
+| V2 | done: `LawfulNormedRingOps` extends `LawfulNormedAddGroupOps` and `LawfulRingOps` | P2 |
+| V3 | done: `RangeIteratorSpec.lean` (instance-less `LawfulForInProfile`) deleted | P1 |
+| V4 | done: `Preorder (ElementwiseOrder _)`; the `<` is not `<ₑ`, said in the docs | P6 s16; P7 s15 |
+| V5 | done: Vector lemmas sum over `FinHTuple`; the zero-range bridges are private | P6 s2, s3 |
+| V6 | done: no `(by …)` proof term in the statements of the listed files (exception: `ArrayType` class fields, Phase 5 s8) | P6 s3, s4, s8 |
+| V7 | done: `getElem_tensorGemv`/`Gemm` need only `[AddCommMonoid K] [Mul K]` | P6 s3 |
+| V8 | done / decided: `Range.toList` deleted; `FoldProfile` kept as the fast HTuple loop (owner decision after the Phase 3 s1 numbers) | P1; P3 s1, s7 |
+| V9 | done: `Data/Vector/RangeIterator.lean` deleted | P3 s7 |
+| V10 | done: `HTuple` and `Vector` algebra by `Function.Injective.*` along `get`/`toFn`; C identical | P6 s11 |
+| V11 | done: the Prod `LawfulRingOps` lists only the ring fields | P2 |
+| V12 | done: the Prod norm-law proofs exist once in `instLawfulNormedAddGroupOpsProd` | P2 |
+| V13 | done, adapted: `add/mul/sub` are `map₂`, `neg/smul` are `map`; `zero`/`one` keep their recursion (follow-up F5 `HTuple.replicate`) | P6 s10 |
+| V14 | done, adapted: HTuple-valued twins deleted; `rangeNat` stays a `Set.range` (follow-up F6) | P6 s14 |
+| V15 | done: `Misc/CuTe*` deleted | P1 |
+| V16 | done: `Idx.lean` and `Sigma.lean` core duplicates, `NumLean.Unit` instances, private `map_flatMap'`/`map_append'` | P6 s2, s17 |
+| V17 | done: one normal form `i.val.toScalar` for the `FinHTuple h(n)` coercions | P6 s15 |
+| V18 | done: `HTuple.zero_elementwiseLE`; the four per-type instances stay as one-liners | P6 s16 |
+| V19 | done: restated and `.symm` lemmas, `htupleProdRangeIso` | P3 s13 |
+| V20 | done: dead and commented-out code deleted | P1 |
+| V21 | done: `Misc/VerifiedTensor.lean` deleted | P1 |
+| V22 | done: `hr[…]` notation deleted; tests in library files moved to `Tests/` | P1 |
+| V23 | done: generic facts to `Mathlib/` (`numel_*`, `Fold.fold_layout_ext`, `Real.sqrt_sq_add_sq_le`, `UInt64` facts, …) | P6 s17, s20 |
+| V24 | done: stale and copy-paste docstrings; tracked `ProbeRowMajor.lean` is left to the owner (PR description) | P1; owner action |
+| V25 | done: `HTuple.dot_eq_sum`; the `dot_*` lemmas are one `simp` line each | P6 s13 |
+| V26 | done: `HTuple.Range.lt_of_mem_zero_range` | P6 s9 |
+| V27 | done: `Profile.tmul_*` | P6 s21 |
+| V28 | done: `HTuple.inner` → `HTuple.dot` | P6 s12 |
+| V29 | done: `card_eq_numel`, zero-range equivalences, `HTuple.Range.fold`, `linearizeRowMajor`/`linearizeColMajor` | P6 s22 |
+| V30 | done: iterator binders first, the Vector, HTuple and `Prod` `variable` sections after; `Interfaces/TensorType.lean`/`TensorScatter.lean` class fields stay (follow-up F8) | P3 s7, s14; P6 s3, s23 |
+| M1 | done: `Mathlib/Calculus*`, `FiberedAddTorsor/`, `IsContinuousLinearMap.lean` deleted; `AdjointSpace/{Basic,Adjoint,Calculus,Submodule}` kept | P1; owner decision 1 |
+| M2 | rejected: `Tactic/ApplyRuleSets/` is kept | owner decision 1 |
+| M3 | done: `Meta/ForAll/RcoNat.lean` and `ForAllSimple` deleted | P1 |
+| M4 | done / kept: the runtime stack serves `for_all_fast` (owner decision 2), split from the elaborator and documented | P3 s4, s5 |
+| M5 | done: both `Inner` instances side by side in `Mathlib/Analysis/InnerProductSpace/ProdPi.lean`, no layer inversion in `AdjointSpace` | P7 s1 |
+| M6 | done: `NumLean/Rounding/` → `NumLean/Algorithms/` | P7 s8 |
+| M7 | done: `cellIndex_eq_clamp_floor` in `Interfaces/Rounding/ROps.lean`; the lattice lemma next to `abs_sub_le_of_lattice`; `all_sequential` next to `sequential` | P4 s6; P7 s5, s6 |
+| M8 | done: stale and scratch text in `Meta`/`Tactic` (`RewriteBy` namespace, TBounds doc and imports, unused wrappers) | P1 |
+| M9 | done: `RcoNative` once | P3 s2 |
+| M10 | done: one elaborator for `for_all` and `for_all_fast` | P3 s6 |
+| M11 | done: enumeration proofs once | P3 s3 |
+| M12 | done: `MProd` arity loops generated by one macro (kept for codegen) | P3 s5 |
+| M13 | done: `SumTree.sumLeaves` deleted, statements use `SumTree.eval` at `ℝ` | P7 s6 |
+| M14 | done: `Int.floor_intCast_div_natCast` deleted (Mathlib's `Int.floor_div_natCast`); private `abs_add_add_le` deleted (no user left, no `abs_add_three` call needed); `realAtan2_eq_arg` proved | P7 s3, s4, s5 |
+| M15 | done: `Real.abs_linearInterp_sub_le_of_mem_cell`, `Real.exp_sub_one_le_mul_exp` | P7 s5 |
+| M16 | done: the hand-written JSON encoder is `Lean.toJson` | P1 |
+| M17 | done by deletion (see V1) | P2 |
+| M18 | done: minimal `AdjointSpace` lemma API, duplicates deleted | P7 s2 |
+| M19 | adapted: the fork of Mathlib's `ProxyType.ensureProxyEquiv` stays as a stop-gap, documented in the module docstring | P7 s14 |
+| M20 | moot: `FiberedAddTorsor` was deleted with M1 | P1 |
+| M21 | done: `let`-named constants and `Real.logSumExp`/`Real.softmax` references in the bounds | P7 s11, s12 |
+| M22 | done: `R^[n]`/`R^[n + 1]` in `LogSumExp` and `LinearInterp`, `toRealVec` | P7 s11, s12, s13 |
+| M23 | done (see T7) | P5 s19 |
+| M24 | done: `Real.logSumExp`, `Real.softmax` and their lemmas | P7 s9, s11, s12 |
+| M25 | done: `finFoldl_zero_add_error_le_of_approx`, `IsRoundingModel.isFinite_of_isFinite_finFoldl_add` | P7 s10, s11, s12 |
+| M26 | done: operations in the `Tensor` namespace (`x.softmax`, `f.linearInterp`) | P7 s8 |
+| M27 | done: `AdjointSpace.*` lemmas without primes | P7 s2 |
+| M28 | done: runtime loop classes in `NumLean`, only the `do`-elaborator in `Meta/` | P3 s4 |
+| M29 | done: `dotLoop_error_le`, `all_sequential`, `realCbrt_pow_three`, `realAtan2_of_pos` and the other Reference lemma names | P7 s4, s6, s7 |
+| M30 | done: `HasAdjoint` is annotated `: Prop`; `Tests/AdjointSpace.lean` has `example : Prop := HasAdjoint …` | P2; P7 s14 |
+| M31 | moved to a named follow-up: `tbounds` rank lemmas and `tboundsCore` (low priority; the module doc was fixed in P1) | follow-up F10 |
+
+Totals: 162 findings. Rejected by the owner's decisions: `S6`, `T1`, `T6`, `T31`, `I4`, `I9`, `M2` (decisions 1, 3, 4, 6, 7; `T6` still
+got its lite part). Rejected after measuring: `I35`. Moot: `M20`. Adapted (applied differently): `S1`, `S13`, `S20`,
+`S26`, `S30`, `T4`, `T12`, `T14`, `T22`, `T28`, `T33`, `I10`, `I12`, `I29`, `I33`, `V13`, `V14`, `M19`. Moved to a
+named follow-up: `M31`; `I12`, `I29`, `V13`, `V14` and `V30` have a follow-up for their open part. All other
+findings are done.
+
+### Follow-ups
+
+Optional open items; none blocks the merge, and none changes a statement or the run-time code.
+
+- **F1** `Tensor.toView` is not `@[inline]`: each of the six mixed `Tensor`/`View` `*ᵥ` products makes one extra
+  direct call (no allocation; Phase 5 `### s25.1`). Marking it `@[inline]` removes the call; no benchmark row
+  measures it.
+- **F2** The `UInt64`-valued reads of `bucketCounts`, `bucketMaps` and the cursor loop use `Buffer.get!`; a name for
+  "read as `UInt64`" (a naming question only; Phase 5).
+- **F3** `View.extractImpl` carries one inlined layout build per call (`flatLayout` is `@[inline]`); not measurable
+  in any row (Phase 5 `### s23`).
+- **F4** The strided `copySlice` row at `N = 64` of `copySliceBenchmark` can differ by 15–19 % between executables
+  with identical machine code of the loop (a code-placement effect, reproduced on the baseline: Phase 5 `### s26`,
+  Phase 7 `### s18`); read future runs of that row with this in mind.
+- **F5** `HTuple.replicate`: `HTuple.zero`/`one` keep their recursion because the `ofFn` version allocates a closure
+  (Phase 6 `### s10`); a specialised `HTuple.replicate` would replace the two recursions (V13).
+- **F6** `rangeNat` as an image of `range` (`toScalar '' range`): about 150 uses unfold it through `Set.range`
+  (Phase 6 `### s14`, V14).
+- **F7** The `Tensor`-namespace API for the `TensorRingOps` calls (`xs.tensorSum (Ks := Ks) xmap`) of I12; `(Ks := Ks)`
+  stays where `Ks` is in no argument or result type.
+- **F8** The class fields of `Interfaces/TensorType.lean` and `Interfaces/TensorScatter.lean` repeat `{m n : Nat}
+  {r : Rank} {shape : Shape r}` binders, because a `variable` does not reach class fields (V30; Phase 6 `### s23`).
+- **F9** I29, `Interfaces` imports `Data`: `RealModel`/`ComplexModel` were not moved (`RealModel.lean` no longer
+  imports `Data`; `ComplexModel.lean` still imports `Data.Tensor.Notation` and `Data.Tensor.Algebra.Lawful`).
+  The remaining `NumLean/Interfaces` → `NumLean/Data` imports (grep `^(public )?(meta )?import NumLean.Data` over
+  `NumLean/Interfaces`, 19 lines in 12 files; paths relative to `NumLean/`):
+
+  - `Interfaces/ByteRepr.lean` imports `NumLean.Data.ByteRepr.Native`
+  - `Interfaces/ComplexModel.lean` imports `NumLean.Data.Tensor.Notation`
+  - `Interfaces/ComplexModel.lean` imports `NumLean.Data.Tensor.Algebra.Lawful`
+  - `Interfaces/Fold/Filter.lean` imports `NumLean.Data.Vector.Basic`
+  - `Interfaces/Fold.lean` imports `NumLean.Data.Prod.Fold`
+  - `Interfaces/HasFlatRepr/Prod.lean` imports `NumLean.Data.Prod`
+  - `Interfaces/HasFlatRepr/Sigma.lean` imports `NumLean.Data.Sigma`
+  - `Interfaces/IndexType.lean` imports `NumLean.Data.Idx`
+  - `Interfaces/Order.lean` imports `NumLean.Data.Scalars.Float64.Basic`
+  - `Interfaces/TensorAlgebra.lean` imports `NumLean.Data.Tensor.Basic`
+  - `Interfaces/TensorAlgebra.lean` imports `NumLean.Data.Vector.TensorAlgebra.Lemmas`
+  - `Interfaces/TensorIndexType.lean` imports `NumLean.Data.FinHTuple`
+  - `Interfaces/TensorIndexType.lean` imports `NumLean.Data.Tensor.Layout`
+  - `Interfaces/TensorScatter.lean` imports `NumLean.Data.Vector.TensorScatter`
+  - `Interfaces/TensorScatter.lean` imports `NumLean.Data.Tensor.Basic`
+  - `Interfaces/TensorType.lean` imports `NumLean.Data.Tensor.Basic`
+  - `Interfaces/TensorType.lean` imports `NumLean.Data.Tensor.Layout`
+  - `Interfaces/TensorType.lean` imports `NumLean.Data.Vector.TensorType`
+  - `Interfaces/TensorType.lean` imports `NumLean.Data.Vector.TensorType.CopyGather`
+
+  Moving the models to `Data/` or a top-level `Model/` is the cheap part; the Tensor/Vector/Fold imports of
+  `TensorAlgebra`, `TensorType`, `TensorScatter` and `Fold/Filter` are the substantive inversions (the classes are
+  stated over `Tensor`/`Vector`); the finding says to record them (decision I29).
+- **F10** M31, `Tactic/TBounds.lean`: `row_lt`/`row3_lt`/`row4_lt` and the `…_next_le` lemmas are hand-unrolled per rank,
+  and `tboundsCore` builds every pair, triple and quadruple of hypotheses. One statement over a list of
+  (index, extent) pairs would match the multi-index rule. Low priority, optional.
+- **F11** The `IsNaN` Prop: a Prop predicate for NaN, like `IsFinite`, instead of Bool `isNaN … = true/false`
+  statements. Optional, not started (owner list: "only if time permits at the end of Phase 7").
+
+### For the PR description
+
+- The owner runs `git rm ProbeRowMajor.lean` (the root file imports the absent `Tests.FloatArrayTensorBenchmark`; no
+  target builds it) and deletes the 78 gitignored editor backups in the owner's checkout with the command in
+  "Phase 1: other decisions and open items":
+  `find NumLean Benchmarks \( -name '*~' -o -name '#*#' \) -print -delete`.
+- `FloatArrayTensorBenchmark` and `ForAllBenchmark` did not compile before C4; they build and link again since
+  Phase 3 `### s1`. All 16 `lean_exe` benchmark targets build at the final state (Phase 7 `### s18`).
+- Downstream users: see `## C4: removed and renamed names (old → new), all phases` (the merged names table) and
+  `## C4: downstream occurrences` (SciLeanFMM, SciLeanFEM, SciLean, SciLeanAMR; SciLeanPPL, NumLeanOpenCL and
+  LeanSpecialFunctions have no occurrence). The downstream repositories were not edited.
+- Run-time changes recorded in the phase decisions: Complex32 inner product sums in four lanes (owner decision 4,
+  Phase 4 `### s16`); complex powers by repeated squaring (Phase 4 `### s13`); `HTuple.pushTo`/`pushAllTo` are
+  `@[inline]` wrappers (Phase 7 `### s18`). The before/after benchmark tables are in Phase 7 `### s18`.
+
+### Phase 7 close-out
+
+#### Gate checks
+
+Run on the final state (2026-10-29, after s18):
+
+- `lake build NumLeanAll Tests` passes (3800 jobs) with no `warning:` and no `error:` line; the 106 `info` lines
+  are replayed from `#synth`/`#check` in the tests. `lake build Tests.Audit Tests.ExactnessAxioms` passes.
+- `lake exe tests` exits 0 and prints `tests done!`.
+- The removed-names grep of the Phase 7 table (`### Phase 7: removed and moved names`: whole-word search of every
+  old identifier and path that is not also in its row's new cell, plus the primed `AdjointSpace` names, over
+  `NumLean/` (code and the two `README.md`), `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` and the root
+  `README.md`) is empty; the script was checked to find a name that exists (`dotLoop_error_le`).
+- `NumLean.lean` imports all 289 `.lean` modules under `NumLean/` and no absent one (a script compares the module
+  paths with the `import` lines; both lists are empty).
+- The proof-escape grep (the escape keywords the program rejects, spelled out in the project rules) over `NumLean/`,
+  `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean` has no hit, comments included.
+- `grep -rl lcProof NumLean` lists the eleven files that `NumLean/Interfaces/README.md` names, plus the README itself
+  (checked by `diff` of the two lists).
+- No `NumLean/Mathlib` file imports a NumLean module outside `NumLean.Mathlib`: all 26 `import NumLean.…` lines under
+  `NumLean/Mathlib/` are `NumLean.Mathlib.*`.
+- Benchmarks: Phase 7 `### s18` (all 16 targets build; the 12 listed benchmarks before C4 vs after; the one real
+  regression, native Complex64 GEMV 1x1/10x10, is fixed there).
+- No new proof escape (see the grep above); the `#print`/`#guard` guards of `Tests/Audit.lean` and
+  `Tests/ExactnessAxioms.lean` build.
+- Every finding ID `S1`–`S31`, `T1`–`T35`, `I1`–`I35`, `V1`–`V30`, `M1`–`M31` has exactly one row in `## C4: account of
+  every finding` (checked by a script that compares the ID set).
+
