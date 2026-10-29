@@ -4339,3 +4339,19 @@ rules of `### s11`. Names unchanged (the scalar constants `NumLean.LogSumExp.*` 
   `Float.unitRoundoff_le_half` → `Float64.unitRoundoff_le_half`; the uniform `logSumExp`, the spread
   `softmax` and the uniform shifted-sum examples state their type with the theorem's `let`s, the
   others apply `hθ` as the last argument. `Tests/Audit.lean` needed no change (no name changed).
+
+### s13
+
+M22 + the `le_gamma` leftover in `NumLean/Algorithms/LinearInterp.lean`.
+
+- `Tensor.linearInterp`, `linearInterp_error_le` and `linearInterp_error_le_of_perturb` take
+  `f : R^[n + 1]` (was `Tensor R (Fin (n + 1))`, the same type).
+- The real interpolant is `Real.linearInterp (toRealVec f) …` (was `fun j : Fin (n + 1) =>
+  toReal f[j]`); the proofs rewrite `toRealVec f` back to the lambda by `rfl` at the start.
+- Both bounds state `let u := unitRoundoff R`, `η := underflowBound R`, `γ := Rounding.gamma u 3`
+  before the inequality; `hu : GammaValid (unitRoundoff R) 3` stays a hypothesis before the colon.
+- `hu_le : u ≤ γ₃` is `Rounding.le_gamma hu0 (by norm_num) hu`.
+- The module imports `Data.Tensor.Algebra.ToRn` (`toRealVec`) and `Data.Tensor.Notation`; the
+  docstrings name `γ₃` and `toRealVec`.
+- `Tests/LinearInterp.lean` is at `Float64` (`Float64^[4]`, `Float64.linearInterp_err`, was
+  `Float.linearInterp_err`) and `Float64.linearInterp_err` states the `let`s `u`, `η`, `γ`.

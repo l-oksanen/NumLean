@@ -12,9 +12,9 @@ public meta import NumLean
 # Tests of the piecewise-linear interpolant
 
 The real interpolant at a node, the cell index of a node and inside a cell, and the cell-flip
-Lipschitz bound at `n = 3`; the algorithm `linearInterp` evaluated on a `Float^[4]` table (inside a
-cell, at a node, at the last node and out of range, where the clamped cell index keeps it
-memory-safe); its error bound at `Float` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in, and the
+Lipschitz bound at `n = 3`; the algorithm `linearInterp` evaluated on a `Float64^[4]` table
+(inside a cell, at a node, at the last node and out of range, where the clamped cell index keeps
+it memory-safe); its error bound at `Float64` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in, and the
 cell-flip version through the named constants.
 -/
 
@@ -45,49 +45,53 @@ example (f : Fin 4 → ℝ) (L : NNReal) (hL : ∀ j : Fin 3, |f j.succ - f j.ca
 
 /-- info: 2.500000 -/
 #guard_msgs in
-#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 1.5
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float64^[4]) 1.5
 
 /-- info: 2.000000 -/
 #guard_msgs in
-#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 2.0
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float64^[4]) 2.0
 
 /-- info: 8.000000 -/
 #guard_msgs in
-#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 3.0
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float64^[4]) 3.0
 
 /-- info: 8.000000 -/
 #guard_msgs in
-#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) 10.0
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float64^[4]) 10.0
 
 /-- info: 1.000000 -/
 #guard_msgs in
-#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) (-1.0)
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float64^[4]) (-1.0)
 
 /-- info: NaN -/
 #guard_msgs in
-#eval linearInterp (⊞[1.0, 3, 2, 8] : Float^[4]) (0.0 / 0.0)
+#eval linearInterp (⊞[1.0, 3, 2, 8] : Float64^[4]) (0.0 / 0.0)
 
-/-- `linearInterp` on `Float^[n + 1]` with the constants filled in: for a finite coordinate
+/-- `linearInterp` on `Float64^[n + 1]` with the constants filled in: for a finite coordinate
 `s ∈ [0, n]` and a finite result, node values bounded by `M` and consecutive differences by `L`,
 `|fl(interp f s) - interp(f, s)| ≤ γ₃ (M + L) + (1 + u) η`, `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
-theorem Float.linearInterp_err {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L : ℝ}
+theorem Float64.linearInterp_err {n : ℕ} (f : Float64^[n + 1]) (s : Float64) {M L : ℝ}
     (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n)
     (hfin : ROps.IsFinite (linearInterp f s))
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
-      Rounding.gamma (2 ^ (-53 : ℤ)) 3 * (M + L) + (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
+    let u : ℝ := 2 ^ (-53 : ℤ)
+    let η : ℝ := 2 ^ (-1075 : ℤ)
+    let γ := Rounding.gamma u 3
+    |toReal (linearInterp f s) - Real.linearInterp (toRealVec f) (toReal s)| ≤
+      γ * (M + L) + (1 + u) * η := by
   have := linearInterp_error_le f s hs h0 hsn hfin
     (by norm_num [Rounding.GammaValid, Float64.unitRoundoff_eq_two_zpow]) hM hL hL0
-  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+  simp only [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+  exact this
 
-/-- The cell flip at `Float`: against the interpolant at any real `σ ∈ [0, n]`, for example the
+/-- The cell flip at `Float64`: against the interpolant at any real `σ ∈ [0, n]`, for example the
 exact coordinate that the computed `s` approximates, the bound of `linearInterp_error_le` gets the
 extra term `L |s - σ|`; stated through its named constants. -/
-example {n : ℕ} (f : Float^[n + 1]) (s : Float) {M L σ : ℝ}
+example {n : ℕ} (f : Float64^[n + 1]) (s : Float64) {M L σ : ℝ}
     (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ)
     (hσn : σ ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
-    (hg : GammaValid (unitRoundoff Float) 3)
+    (hg : GammaValid (unitRoundoff Float64) 3)
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :=
   linearInterp_error_le_of_perturb f s hs h0 hsn hσ0 hσn hfin hg hM hL hL0

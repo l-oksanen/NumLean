@@ -1,6 +1,8 @@
 module
 
+public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Basic
+public import NumLean.Data.Tensor.Notation
 public import NumLean.Interfaces.Rounding
 public import NumLean.Mathlib.Analysis.LinearInterp
 
@@ -37,7 +39,7 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
 /-- Linear interpolation of the nodes `f 0, …, f n` (unit spacing) at the grid coordinate `s`:
 `f[k] + t * (f[k'] - f[k])` with `k = cellIndex s n` and `t = s - floor s`. The cell index is
 clamped to `[0, n]`, so every `s`, finite or not, is memory-safe. -/
-@[inline] def linearInterp {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R) : R :=
+@[inline] def linearInterp {n : ℕ} (f : R^[n + 1]) (s : R) : R :=
   let k := ROps.cellIndex s n
   let t := s - ROps.floor s
   f[k] + t * (f[Fin.clamp (k + 1) n] - f[k])
@@ -49,18 +51,23 @@ section Bounds
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
   [LawfulRoundingROps R]
 
-variable {n : ℕ} (f : Tensor R (Fin (n + 1))) (s : R)
+variable {n : ℕ} (f : R^[n + 1]) (s : R)
 
 /-- **Interpolation error** (the three roundings `b - a`, `t * d`, `a + p`): for `s ∈ [0, n]`,
 `|fl(interp f s) - interp(f, s)| ≤ γ₃ (M + L) + (1 + u) η`, `u = unitRoundoff R`,
-`η = underflowBound R`, for node values bounded by `M` and consecutive differences by `L`. The
+`η = underflowBound R`, `γ₃ = Rounding.gamma u 3`, for node values bounded by `M` and consecutive
+differences by `L`; `interp(f, s) = Real.linearInterp (toRealVec f) s`. The
 hypothesis `0 ≤ L` is only needed for `n = 0`, where `hL` is vacuous. -/
 theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s)
     (hsn : toReal s ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hu : GammaValid (unitRoundoff R) 3) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s)| ≤
-      Rounding.gamma (unitRoundoff R) 3 * (M + L) + (1 + unitRoundoff R) * underflowBound R := by
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u 3
+    |toReal (linearInterp f s) - Real.linearInterp (toRealVec f) (toReal s)| ≤
+      γ * (M + L) + (1 + u) * η := by
+  dsimp only
   have hu0 := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hγ3 := Rounding.one_add_pow_sub_one_le_gamma hu0 hu
@@ -117,9 +124,9 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
     nlinarith [mul_nonneg hτ0 (abs_nonneg Δ), mul_nonneg hu0 hη, abs_nonneg A,
       mul_nonneg (mul_nonneg hτ0 (abs_nonneg Δ)) hu0, mul_nonneg hu0 (abs_nonneg A)]
   -- the size of the exact terms
-  have hsz := Real.abs_linearInterp_le_of_le (fun j : Fin (n + 1) => toReal f[j]) hL hL0 hM h0 hsn
-  have hint : Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s) = A + τ * Δ := by
-    simp only [Real.linearInterp]
+  have hsz := Real.abs_linearInterp_le_of_le (toRealVec f) hL hL0 hM h0 hsn
+  have hint : Real.linearInterp (toRealVec f) (toReal s) = A + τ * Δ := by
+    simp only [Real.linearInterp, toRealVec_apply]
     rw [hτ, ← hkr]
   have hsz' : |A| + τ * |Δ| ≤ M + L := by
     have := hsz
@@ -128,8 +135,8 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
     exact this
   rw [hint]
   have hfin3 : (1 + unitRoundoff R) ^ 3 - 1 ≤ Rounding.gamma (unitRoundoff R) 3 := hγ3
-  have hu_le : unitRoundoff R ≤ Rounding.gamma (unitRoundoff R) 3 := by
-    nlinarith [pow_nonneg hu0 2, pow_nonneg hu0 3]
+  have hu_le : unitRoundoff R ≤ Rounding.gamma (unitRoundoff R) 3 :=
+    Rounding.le_gamma hu0 (by norm_num) hu
   have hγ0 : 0 ≤ Rounding.gamma (unitRoundoff R) 3 := hu0.trans hu_le
   refine hE.trans ?_
   nlinarith [mul_le_mul_of_nonneg_right hu_le (abs_nonneg A),
@@ -138,23 +145,28 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
 
 /-- **Cell flip** (`linearInterp_error_le` against any real coordinate): for `σ ∈ [0, n]`, for
 example the exact coordinate that the computed `s` approximates,
-`|fl(interp f s) - interp(f, σ)| ≤ L |s - σ| + γ₃ (M + L) + (1 + u) η`. -/
+`|fl(interp f s) - interp(f, σ)| ≤ L |s - σ| + γ₃ (M + L) + (1 + u) η`, with `interp(f, σ) =
+Real.linearInterp (toRealVec f) σ`. -/
 theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
     (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ) (hσn : σ ≤ n)
     (hfin : ROps.IsFinite (linearInterp f s)) (hu : GammaValid (unitRoundoff R) 3)
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
-    |toReal (linearInterp f s) - Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) σ| ≤
-      L * |toReal s - σ| + Rounding.gamma (unitRoundoff R) 3 * (M + L) +
-        (1 + unitRoundoff R) * underflowBound R := by
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u 3
+    |toReal (linearInterp f s) - Real.linearInterp (toRealVec f) σ| ≤
+      L * |toReal s - σ| + γ * (M + L) + (1 + u) * η := by
+  dsimp only
   have h1 := linearInterp_error_le f s hs h0 hsn hfin hu hM hL hL0
-  have h2 := (Real.linearInterp_lipschitzOnWith (fun j : Fin (n + 1) => toReal f[j])
+  dsimp only at h1
+  have h2 := (Real.linearInterp_lipschitzOnWith (toRealVec f)
     (L := L.toNNReal) (fun j => by simpa [Real.coe_toNNReal _ hL0] using hL j)).dist_le_mul
     (toReal s) ⟨h0, hsn⟩ σ ⟨hσ0, hσn⟩
   simp only [Real.dist_eq, Real.coe_toNNReal _ hL0] at h2
   have := abs_sub_le (toReal (linearInterp f s))
-    (Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) (toReal s))
-    (Real.linearInterp (fun j : Fin (n + 1) => toReal f[j]) σ)
+    (Real.linearInterp (toRealVec f) (toReal s))
+    (Real.linearInterp (toRealVec f) σ)
   linarith
 
 end Bounds
