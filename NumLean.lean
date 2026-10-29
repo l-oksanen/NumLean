@@ -280,8 +280,8 @@ public import NumLean.Meta.Visualize.Basic
 public import NumLean.Meta.Visualize.JavaScript
 public import NumLean.Meta.Visualize.Command
 public import NumLean.Meta.Visualize.Visualizers
-public import NumLean.Rounding.LinearInterp
-public import NumLean.Rounding.LogSumExp
+public import NumLean.Algorithms.LinearInterp
+public import NumLean.Algorithms.LogSumExp
 public import NumLean.Tactic.ApplyRuleSets
 public import NumLean.Tactic.ApplyRuleSets.Attr
 public import NumLean.Tactic.ApplyRuleSets.Core

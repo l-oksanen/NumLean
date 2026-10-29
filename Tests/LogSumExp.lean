@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.Notation
-public import NumLean.Rounding.LogSumExp
+public import NumLean.Algorithms.LogSumExp
 public meta import NumLean
 
 @[expose] public section
@@ -79,18 +79,19 @@ theorem Float.logSumExpNaive_err [ElementaryFnAccuracy Float] {n : ℕ} (x : Flo
         ElementaryFnAccuracy.ulpBudget Float ElementaryFn.log * 2 ^ (-53 : ℤ) *
           |Real.log (∑ i : Fin n, Real.exp (toReal x[i]))| + 2 ^ (-1075 : ℤ) := by
   have := logSumExpNaive_error_le x hx hs hfin (by rwa [Float64.unitRoundoff_eq_two_zpow]) (by
-    simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
+    simpa only [NumLean.LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
       Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] using hM)
-  simpa only [LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
+  simpa only [NumLean.LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
     Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] using this
 
 /-- `softmaxNaive` at `Float`, through the named constants of `softmaxNaive_error_le`
-(`LogSumExpNaive.sumRelError`, `Rounding.loopUnderflow`). -/
+(`NumLean.LogSumExpNaive.sumRelError`, `Rounding.loopUnderflow`). -/
 example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n])
     (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite (sumExp x))
     (i : Fin n) (hfin : ROps.IsFinite (softmaxNaive x)[i])
     (hn : GammaValid (unitRoundoff Float) (n - 1))
-    (hM : 0 < (1 - LogSumExpNaive.sumRelError Float n) * ∑ j : Fin n, Real.exp (toReal x[j]) -
+    (hM : 0 < (1 - NumLean.LogSumExpNaive.sumRelError Float n) *
+        ∑ j : Fin n, Real.exp (toReal x[j]) -
       Rounding.loopUnderflow (unitRoundoff Float) (underflowBound Float) n) :=
   softmaxNaive_error_le x hx hs i hfin hn hM
 

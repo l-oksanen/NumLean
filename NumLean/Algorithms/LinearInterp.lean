@@ -9,11 +9,11 @@ public import NumLean.Mathlib.Analysis.LinearInterp
 /-!
 # 1-D linear interpolation as an example algorithm
 
-`linearInterp f s` interpolates the nodes `f : R^[n+1]`, at unit spacing `0, …, n`, at the grid
-coordinate `s`: with `k = cellIndex s n` (the clamped `⌊s⌋`, so that every `s`, even `NaN` or `±∞`,
-indexes safely) and the fractional part `t = s - floor s`, it returns `f[k] + t * (f[k'] - f[k])`
-with `k'` the next node. The real counterpart and its Lipschitz bound are the toolkit of
-`NumLean/Mathlib/Analysis/LinearInterp.lean`.
+`Tensor.linearInterp f s` (`f.linearInterp s`) interpolates the nodes `f : R^[n+1]`, at unit
+spacing `0, …, n`, at the grid coordinate `s`: with `k = cellIndex s n` (the clamped `⌊s⌋`, so
+that every `s`, even `NaN` or `±∞`, indexes safely) and the fractional part `t = s - floor s`, it
+returns `f[k] + t * (f[k'] - f[k])` with `k'` the next node. The real counterpart and its
+Lipschitz bound are the toolkit of `NumLean/Mathlib/Analysis/LinearInterp.lean`.
 
 For `s ∈ [0, n]` the cell index is `⌊s⌋` (`LawfulRoundingROps.cellIndex_eq_clamp_floor`) and the
 fractional part is exact (`toReal_sub_floor`), so only the three arithmetic operations round. With
@@ -26,9 +26,9 @@ fractional part is exact (`toReal_sub_floor`), so only the three arithmetic oper
   interpolant is continuous across the node, so this costs only `L |s - σ|`.
 -/
 
-namespace NumLean.Rounding
+namespace NumLean.Tensor
 
-open NumLean.Tensor
+open NumLean.Rounding
 
 section Def
 
@@ -159,4 +159,4 @@ theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
 
 end Bounds
 
-end NumLean.Rounding
+end NumLean.Tensor

@@ -4226,3 +4226,22 @@ M29 + known leftovers (`NumLean/Mathlib/Rounding/`, `Interfaces/Rounding/`, `Dat
   `(1 + gamma …) * l.length * …` and `l.foldl (fun acc a => acc + p a * q a) 0`.
 - Not touched: `LogSumExp.lean` and `Tests/LogSumExp.lean`, `Tests/MatrixRounding.lean` (their raw
   spellings are outside this step's files; LogSumExp statements are M21/M22/M24).
+
+### s8: `NumLean/Rounding/` → `NumLean/Algorithms/`, `Tensor` namespace (M6, M26)
+
+Files: `NumLean/Rounding/LinearInterp.lean` → `NumLean/Algorithms/LinearInterp.lean`;
+`NumLean/Rounding/LogSumExp.lean` → `NumLean/Algorithms/LogSumExp.lean` (modules
+`NumLean.Rounding.LinearInterp` → `NumLean.Algorithms.LinearInterp`, likewise `LogSumExp`).
+`NumLean/Rounding/` is gone.
+
+| old | new |
+| --- | --- |
+| `NumLean.Rounding.linearInterp`, `linearInterp_error_le`, `linearInterp_error_le_of_perturb` | `NumLean.Tensor.*` |
+| `NumLean.Rounding.sumExp`, `logSumExpNaive`, `softmaxNaive`, `sumExpSub`, `logSumExp`, `softmax` | `NumLean.Tensor.*` |
+| `NumLean.Rounding.isFinite_exp_of_isFinite_sumExp`, `sumExp_error_le`, `logSumExpNaive_error_le`, `softmaxNaive_error_le`, `logSumExp_error_le(_of_huge_spread)`, `softmax_error_le(_of_huge_spread)` | `NumLean.Tensor.*` |
+| `NumLean.Rounding.LogSumExp.{one_le_sum_exp_sub_maxEntry, isFinite_exp_sub_of_isFinite_sumExpSub, sumExpSub_error_le(_of_huge_spread), maxEntry_sub_le_of_spread_le, logSumExp_error_le_of_sum_error_le, softmax_error_le_of_sum_error_le}` | `NumLean.Tensor.LogSumExp.*` |
+| `NumLean.Rounding.LogSumExpNaive.{sumRelError, sumRelError_nonneg}` | `NumLean.LogSumExpNaive.*` |
+| `NumLean.Rounding.LogSumExp.{sumRelError, termError, termErrorOfHugeSpread, sumRelErrorOfHugeSpread, shiftPerturbation, *_nonneg, exp_sub_error_le, exp_sub_error_le_of_huge_spread}` | `NumLean.LogSumExp.*` |
+
+Updated: `NumLean.lean`, `Tests/LogSumExp.lean`, `Tests/LinearInterp.lean`, `Tests/Audit.lean`,
+the docstring of `Data/Tensor/MaxEntry.lean`, `Interfaces/README.md`.

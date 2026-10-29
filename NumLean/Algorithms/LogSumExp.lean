@@ -17,6 +17,10 @@ NumLean has no `logsumexp` or `softmax` operations, so these are documented exam
 prototype `LeanRounding/Softmax.lean`. The sum of exponentials is the left-to-right loop
 `Fin.foldl` from `0`, as in the reference kernels.
 
+The operations and their bounds are in namespace `NumLean.Tensor` (`x.softmax`, `x.sumExp`); the
+scalar error constants and lemmas are in `NumLean.LogSumExpNaive` and `NumLean.LogSumExp`, the
+tensor-level helpers in `NumLean.Tensor.LogSumExp`.
+
 Plain (unshifted) versions: `logSumExpNaive x = log (Σ exp xᵢ)` and
 `softmaxNaive x i = exp xᵢ / Σ exp xⱼ`. Overflow of `exp` makes the result non-finite, so the
 bounds, which assume a finite result, say nothing then.
@@ -52,9 +56,9 @@ With `b` the `exp` budget and `N` terms:
   γ(N-1) (1 + ε) + ε + (1 + γ(N-1)) N η ≈ (N - 1) u + b u + u A + N η`.
 -/
 
-namespace NumLean.Rounding
+namespace NumLean.Tensor
 
-open NumLean.Tensor
+open NumLean.Rounding
 
 section Def
 
@@ -90,7 +94,11 @@ def softmax {n : ℕ} (x : Tensor R (Fin (n + 1))) : Tensor R (Fin (n + 1)) :=
 
 end Def
 
-namespace LogSumExpNaive
+end NumLean.Tensor
+
+namespace NumLean.LogSumExpNaive
+
+open NumLean.Rounding
 
 variable (R : Type) [ROps R] [ToReal R]
 
@@ -111,7 +119,11 @@ theorem sumRelError_nonneg [LawfulRoundingROps R] {N : ℕ}
   unfold sumRelError
   positivity
 
-end LogSumExpNaive
+end NumLean.LogSumExpNaive
+
+namespace NumLean.Tensor
+
+open NumLean.Rounding
 
 section Bounds
 
@@ -307,7 +319,13 @@ theorem softmaxNaive_error_le {n : ℕ} (x : Tensor R (Fin n))
     mul_le_mul_of_nonneg_left h1 hu
   nlinarith
 
-namespace LogSumExp
+end Bounds
+
+end NumLean.Tensor
+
+namespace NumLean.LogSumExp
+
+open NumLean.Rounding
 
 variable (R : Type) [ROps R] [ToReal R] [ElementaryFnAccuracy R]
 
@@ -428,6 +446,19 @@ theorem exp_sub_error_le {m x : R} {A : ℝ} (hmx : toReal x ≤ toReal m)
         + |Real.exp (toReal (x - m)) - Real.exp t| := abs_sub_le _ _ _
     _ ≤ _ := by unfold termError; nlinarith
 
+end NumLean.LogSumExp
+
+namespace NumLean.Tensor
+
+open NumLean.Rounding
+
+section Bounds
+
+namespace LogSumExp
+
+open NumLean.LogSumExp
+
+variable {R : Type} [ROps R] [ToReal R] [ElementaryFnAccuracy R] [LawfulRoundingROps R]
 variable {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n : ℕ}
   (x : Tensor R (Fin (n + 1)))
 
@@ -836,4 +867,4 @@ theorem softmax_error_le (A : ℝ) (hA0 : 0 ≤ A)
 
 end ShiftedBounds
 
-end NumLean.Rounding
+end NumLean.Tensor

@@ -13,7 +13,7 @@ public import NumLean.Mathlib.Rounding.Loop
 a computable loop without allocation. Like `ROps.max` it propagates `NaN`. For finite entries
 (`LawfulRoundingROps`, whose `max` is exact) the result is finite, an upper bound of all entries
 and attained (`isFinite_maxEntry`, `toReal_le_toReal_maxEntry`, `exists_toReal_maxEntry_eq`).
-It is the `vmax` of the max-shifted `logsumexp`/`softmax` of `NumLean/Rounding/LogSumExp.lean`.
+It is the `vmax` of the max-shifted `logsumexp`/`softmax` of `NumLean/Algorithms/LogSumExp.lean`.
 -/
 
 namespace NumLean.Tensor

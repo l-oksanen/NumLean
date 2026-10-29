@@ -505,12 +505,12 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
     backward forms `Tensor.dot_backward` (`fl(x·y) = (x + Δx)·y + e`,
     `|Δxᵢ| ≤ γ N |xᵢ|`) and `Tensor.matVecMul_backward` (`fl(A x) = (A + ΔA) x + e`).
   - `logSumExp` and `softmax` are example algorithms, not operations
-    (`NumLean/Rounding/LogSumExp.lean`, namespace `NumLean.Rounding`). They are max-shifted, with
+    (`NumLean/Algorithms/LogSumExp.lean`, namespace `NumLean.Tensor`). They are max-shifted, with
     `Tensor.maxEntry` (`NumLean/Data/Tensor/MaxEntry.lean`). The naive versions `logSumExpNaive` and
     `softmaxNaive` are there too. The bounds `logSumExp_error_le`, `softmax_error_le`,
     `logSumExp_error_le_of_huge_spread`, `softmax_error_le_of_huge_spread`, `logSumExpNaive_error_le`
     and `softmaxNaive_error_le` take `[ElementaryFnAccuracy R]` (tier 3).
-  - 1-D linear interpolation is `Rounding.linearInterp` (`NumLean/Rounding/LinearInterp.lean`): the
+  - 1-D linear interpolation is `Tensor.linearInterp` (`NumLean/Algorithms/LinearInterp.lean`): the
     clamped `ROps.cellIndex`, the exact fractional part `s - floor s`, and
     `linearInterp_error_le` (`γ 3 (M + L) + (1 + u) η`) and `linearInterp_error_le_of_perturb`
     (the same against the interpolant at a nearby real, plus `L |s - σ|`, the cell flip).
