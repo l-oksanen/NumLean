@@ -1,8 +1,9 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm.Lawful
+public import NumLean.Interfaces.Algebra.RCLike.Lawful
 public import NumLean.Data.Prod.Algebra.NormedGroup
-public import NumLean.Data.Prod.Algebra.Inner
+public import NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi
 
 @[expose] public section
 

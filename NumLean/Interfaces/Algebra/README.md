@@ -276,7 +276,9 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
 4. **Mathlib is reused where it has an instance** (`Prod`'s `Add`/`Zero`/`Neg`/`SMul`, the
    restriction of scalars from `ℂ`, `Inner ℝ ℝ`). Where Mathlib has none, NumLean owns exactly one:
    `instInnerProd` (`Inner K (A × B)`), `instRNormProd` (`RNorm (A × B) R`) and `instInnerPi`
-   (`Inner K (ι → E)`; Mathlib has an `Inner` only on `WithLp 2 (ι → E)`).
+   (`Inner K (ι → E)`; Mathlib has an `Inner` only on `WithLp 2 (ι → E)`). The two `Inner`
+   instances sit side by side in `NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean`, which
+   imports only Mathlib.
 5. **`RNorm` is NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`.** It is not
    derived from `Norm`: `RNorm.ofNorm` builds an `RNorm K ℝ` from a `Norm K`, but it is an opt-in
    `def`, not an instance.
@@ -349,7 +351,9 @@ So `toReal (rnorm x) = ‖x‖` holds on scalars and tensors but not on products
 tensors `Tensor.instLawfulRNormInner`).
 
 `AdjointSpace 𝕜 (E × F)` (`instAdjointSpaceProd`) is stated for `instInnerProd` with Mathlib's max
-norm, and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm.
+norm, and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm; both
+`Inner` instances are in `NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean`, the
+`AdjointSpace` instances in `NumLean/Mathlib/AdjointSpace/Basic.lean`.
 `AdjointSpace.inner_top_equiv_norm` is the equivalence of the Hilbert norm `‖x‖₂` with that norm.
 
 The Mathlib → Ops bridges applied to `Prod.normedAddCommGroup` still give a max-norm

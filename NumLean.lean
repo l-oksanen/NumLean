@@ -38,7 +38,7 @@ public import NumLean.Data.Idx
 public import NumLean.Data.Prod
 public import NumLean.Data.Prod.Algebra.Field
 public import NumLean.Data.Prod.Algebra.Group
-public import NumLean.Data.Prod.Algebra.Inner
+public import NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi
 public import NumLean.Data.Prod.Algebra.LawfulRNorm
 public import NumLean.Data.Prod.Algebra.NormedGroup
 public import NumLean.Data.Prod.Algebra.NormedRing

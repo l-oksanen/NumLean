@@ -4047,3 +4047,31 @@ Workflow-step-build: changed
 - Gate: full build, all tests, all benchmarks of the list (final table: before C4 vs after), 0 new
   `sorry`/axioms, every finding ID accounted for in this note (done / rejected with reason / moved to a
   named follow-up).
+
+## Phase 7 decisions
+
+### s1
+
+M5: both `Inner` instances side by side in a Mathlib-layer file; no layer inversion in
+`AdjointSpace`.
+
+Moved (old → new):
+
+- `NumLean/Data/Prod/Algebra/Inner.lean` → `NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean`
+  (module `NumLean.Data.Prod.Algebra.Inner` → `NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi`);
+  it imports only `Mathlib.Analysis.InnerProductSpace.Basic`.
+- `NumLean.instInnerPi`, `NumLean.inner_pi_def`: `NumLean/Mathlib/AdjointSpace/Basic.lean` → the
+  same new file, next to `NumLean.instInnerProd` and `NumLean.inner_prod_def`. Names, namespace and
+  binders (`[Add K]` for the product, `[AddCommMonoid K]` for pi) are unchanged.
+- `@[hierarchy_graph algebra_lawful]` on `NumLean.AdjointSpace`: removed from
+  `NumLean/Mathlib/AdjointSpace/Basic.lean` (which no longer imports `NumLean.Meta.HierarchyGraph`),
+  now `attribute [hierarchy_graph algebra_lawful] AdjointSpace` in
+  `NumLean/Interfaces/Algebra/RNorm/Lawful.lean`.
+
+Importers updated: `NumLean/Data/Prod.lean`, `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`,
+`NumLean.lean`, `NumLean/Mathlib/AdjointSpace/Basic.lean`. The old file brought
+`Interfaces.Algebra.RCLike.Lawful` and `Data.Prod.Algebra.NormedGroup` into every importer of
+`AdjointSpace.Basic`; the module that broke without it (`Data/Prod/Algebra/LawfulRNorm.lean`, which
+needs `ROps ℝ` for `instRNormProd`) now imports `NumLean.Interfaces.Algebra.RCLike.Lawful` itself.
+Docs: `NumLean/Interfaces/Algebra/README.md` (design rule 4 and 'Products and `AdjointSpace`') and
+the `AdjointSpace.Basic` docstrings name the new file.

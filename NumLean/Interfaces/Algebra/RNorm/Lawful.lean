@@ -1,11 +1,14 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Meta.HierarchyGraph
 public import NumLean.Mathlib.AdjointSpace.Basic
 
 @[expose] public section
 
 namespace NumLean
+
+attribute [hierarchy_graph algebra_lawful] AdjointSpace
 
 /-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
 NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`. -/

@@ -7,8 +7,7 @@ module
 
 public import Mathlib.Analysis.InnerProductSpace.Calculus
 public import Mathlib.Analysis.InnerProductSpace.ProdL2
-public import NumLean.Data.Prod.Algebra.Inner
-public import NumLean.Meta.HierarchyGraph
+public import NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi
 
 /-!
 
@@ -21,6 +20,8 @@ Instead `E` is equipped with a L₂ norm `norm₂ 𝕜 x = √(re ⟪x,x⟫)`.
 
 This allows us to define the inner product space structure on product types `E × F` and
 pi types `ι → E`, which would otherwise not be possible due to the use of max norm on these types.
+The `Inner` instances on `E × F` and `ι → E` (`instInnerProd`, `instInnerPi`) are in
+`NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean`.
 
 `AdjointSpace 𝕜 E` is a `Prop` mixin over a given `[Inner 𝕜 E]`: its fields are the laws of
 `InnerProductSpace.Core` for that `Inner` plus the topological equivalence of norms. It carries
@@ -75,7 +76,6 @@ type `ι → E` as they are equipped with max norm. One has to work with `WithLp
 In particular, the main motivation behind this class is to make computations of `adjFDeriv` and
 `gradient` easy.
 -/
-@[hierarchy_graph algebra_lawful]
 class AdjointSpace (𝕜 : Type*) (E : Type*) [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
     [Inner 𝕜 E] : Prop where
   /-- Conjugate symmetry of the inner product. -/
@@ -462,7 +462,8 @@ variable
 local notation "⟪" x ", " y "⟫" => inner 𝕜 x y
 
 open ComplexConjugate RCLike in
-/-- `E × F` with the product `Inner` `instInnerProd` and Mathlib's (max) norm is an `AdjointSpace`
+/-- `E × F` with the product `Inner` `instInnerProd` (in
+`NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi`) and Mathlib's (max) norm is an `AdjointSpace`
 when both factors are. -/
 instance instAdjointSpaceProd : AdjointSpace 𝕜 (E × F) where
   conj_inner_symm x y := by
@@ -517,20 +518,10 @@ instance instAdjointSpaceProd : AdjointSpace 𝕜 (E × F) where
             _ ≤ d₁ * ‖x‖ ^ 2 + d₁ * ‖x‖ ^ 2 := by gcongr <;> exact h₁₂ x
             _ ≤ _ := by ring_nf; gcongr <;> simp
 
-/-- The inner product on a pi type is the sum of the component inner products.
-
-Mathlib has an `Inner` only on `WithLp 2 (ι → E)` and none on `ι → E`, so NumLean owns this one
-(design rule 4), like `instInnerProd`. -/
-instance instInnerPi {K ι E : Type*} [Fintype ι] [Inner K E] [AddCommMonoid K] :
-    Inner K (ι → E) where
-  inner x y := ∑ i, inner K (x i) (y i)
-
-theorem inner_pi_def {𝕜 ι E : Type*} [RCLike 𝕜] [Fintype ι] [Inner 𝕜 E] (x y : ι → E) :
-    inner 𝕜 x y = ∑ i, inner 𝕜 (x i) (y i) := rfl
-
 open ComplexConjugate RCLike in
-/-- `ι → E` with the pi `Inner` `instInnerPi` and Mathlib's sup norm is an `AdjointSpace` when `E`
-is. -/
+/-- `ι → E` with the pi `Inner` `instInnerPi` (in
+`NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi`) and Mathlib's sup norm is an `AdjointSpace`
+when `E` is. -/
 instance instAdjointSpacePi {ι : Type*} [Fintype ι] : AdjointSpace 𝕜 (ι → E) where
   conj_inner_symm x y := by
     simp only [inner_pi_def, map_sum, AdjointSpace.conj_inner_symm]
