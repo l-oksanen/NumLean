@@ -283,111 +283,65 @@ instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMon
         cases b with | prod b₁ b₂ =>
         simp [ih₁, ih₂]
 
+/-- The dot product is the sum over the leaf selectors of the leafwise products. -/
+theorem dot_eq_sum {β : Type v} [AddCommMonoid β] [SMul α β] {p : Profile}
+    (x : HTuple α p) (y : HTuple β p) :
+    x.dot y = ∑ i : Index p, x.get i • y.get i := by
+  induction p with
+  | unit =>
+      cases x
+      cases y
+      have : IsEmpty (Index .unit) := ⟨fun i => nomatch i⟩
+      simp [dot, dotWith]
+  | leaf =>
+      cases x with | leaf a =>
+      cases y with | leaf b =>
+      have : (Finset.univ : Finset (Index .leaf)) = {Index.leaf} := by
+        ext i
+        cases i
+        simp
+      simp [dot, dotWith, this]
+  | prod p q hp hq =>
+      cases x with | prod x₀ x₁ =>
+      cases y with | prod y₀ y₁ =>
+      rw [← Fintype.sum_equiv (Index.prodEquiv p q).symm
+        (fun i => Sum.elim (fun i => x₀.get i • y₀.get i) (fun i => x₁.get i • y₁.get i) i) _
+        (fun i => by cases i <;> rfl)]
+      change dot x₀ y₀ + dot x₁ y₁ = _
+      rw [hp, hq, Fintype.sum_sum_type]
+      rfl
+
 /-- Scaling the right argument of a dot product scales the resulting dot product. -/
 theorem dot_smul_right {R : Type u} {S : Type v} {D : Type w}
     [Semiring R] [Monoid S] [AddCommMonoid D] [Module R D] [DistribSMul S D]
     [SMulCommClass R S D]
     {p : Profile} (idx : HTuple R p) (stride : HTuple D p) (s : S) :
     HTuple.dot idx (s • stride) = s • HTuple.dot idx stride := by
-  induction p with
-  | unit =>
-      cases idx
-      cases stride
-      change (0 : D) = s • 0
-      simp
-  | leaf =>
-      cases idx with | leaf i =>
-      cases stride with | leaf stride =>
-      simp [HTuple.dot, HTuple.dotWith, smul_comm]
-  | prod p q hp hq =>
-      cases idx with | prod idx₀ idx₁ =>
-      cases stride with | prod stride₀ stride₁ =>
-      calc
-        HTuple.dot (HTuple.prod idx₀ idx₁) (s • HTuple.prod stride₀ stride₁)
-            = HTuple.dot idx₀ (s • stride₀) + HTuple.dot idx₁ (s • stride₁) := by
-              rfl
-        _ = s • HTuple.dot idx₀ stride₀ + s • HTuple.dot idx₁ stride₁ := by
-              rw [hp idx₀ stride₀, hq idx₁ stride₁]
-        _ = s • HTuple.dot (HTuple.prod idx₀ idx₁) (HTuple.prod stride₀ stride₁) := by
-              simp [HTuple.dot, HTuple.dotWith]
+  simp [dot_eq_sum, Finset.smul_sum, smul_comm]
 
 @[simp]
 theorem dot_zero_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (stride : HTuple D p) :
     HTuple.dot (0 : HTuple R p) stride = 0 := by
-  induction p with
-  | unit =>
-      cases stride
-      rfl
-  | leaf =>
-      cases stride with | leaf s =>
-      simp [HTuple.dot, HTuple.dotWith]
-  | prod p q hp hq =>
-      cases stride with | prod stride₀ stride₁ =>
-      change HTuple.dot (0 : HTuple R p) stride₀ + HTuple.dot (0 : HTuple R q) stride₁ = 0
-      rw [hp stride₀, hq stride₁, zero_add]
+  simp [dot_eq_sum]
 
 @[simp]
 theorem dot_zero_right {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (idx : HTuple R p) :
     HTuple.dot idx (0 : HTuple D p) = 0 := by
-  induction p with
-  | unit =>
-      cases idx
-      rfl
-  | leaf =>
-      cases idx with | leaf idx => simp [HTuple.dot, HTuple.dotWith]
-  | prod p q hp hq =>
-      cases idx with | prod idx₀ idx₁ =>
-      change HTuple.dot idx₀ (0 : HTuple D p) + HTuple.dot idx₁ (0 : HTuple D q) = 0
-      rw [hp idx₀, hq idx₁, zero_add]
+  simp [dot_eq_sum]
 
 theorem dot_add_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (idx idx' : HTuple R p) (stride : HTuple D p) :
     HTuple.dot (idx + idx') stride = HTuple.dot idx stride + HTuple.dot idx' stride := by
-  induction p with
-  | unit =>
-      cases idx
-      cases idx'
-      cases stride
-      change (0 : D) = 0 + 0
-      simp
-  | leaf =>
-      cases idx with | leaf i =>
-      cases idx' with | leaf j =>
-      cases stride with | leaf s =>
-      simpa [HTuple.dot, HTuple.dotWith] using add_smul i j s
-  | prod p q hp hq =>
-      cases idx with | prod idx₀ idx₁ =>
-      cases idx' with | prod idx'₀ idx'₁ =>
-      cases stride with | prod stride₀ stride₁ =>
-      change HTuple.dot (idx₀ + idx'₀) stride₀ + HTuple.dot (idx₁ + idx'₁) stride₁ =
-        (HTuple.dot idx₀ stride₀ + HTuple.dot idx₁ stride₁) +
-          (HTuple.dot idx'₀ stride₀ + HTuple.dot idx'₁ stride₁)
-      rw [hp idx₀ idx'₀ stride₀, hq idx₁ idx'₁ stride₁]
-      ac_rfl
+  simp [dot_eq_sum, add_smul, Finset.sum_add_distrib]
 
 theorem dot_smul_left {R : Type u} {S : Type v} {D : Type w}
     [Semiring R] [Semiring S] [AddCommMonoid D]
     [Module R S] [Module S D] [Module R D] [IsScalarTower R S D]
     {p : Profile} (n : R) (idx : HTuple S p) (stride : HTuple D p) :
     HTuple.dot (n • idx) stride = n • HTuple.dot idx stride := by
-  induction p with
-  | unit =>
-      cases idx
-      cases stride
-      change (0 : D) = n • 0
-      simp
-  | leaf =>
-      cases idx with | leaf i =>
-      cases stride with | leaf s =>
-      simp [HTuple.dot, HTuple.dotWith, smul_assoc]
-  | prod p q hp hq =>
-      cases idx with | prod idx₀ idx₁ =>
-      cases stride with | prod stride₀ stride₁ =>
-      change HTuple.dot (n • idx₀) stride₀ + HTuple.dot (n • idx₁) stride₁ =
-        n • (HTuple.dot idx₀ stride₀ + HTuple.dot idx₁ stride₁)
-      rw [hp idx₀ stride₀, hq idx₁ stride₁, smul_add]
+  simp [dot_eq_sum, Finset.smul_sum, smul_assoc]
 
 theorem dot_map_dot {R : Type u} {S : Type v} {D : Type w}
     [Semiring R] [Semiring S] [AddCommMonoid D]
@@ -558,70 +512,41 @@ theorem dot_map_leaf {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
       rw [hp₀ idx₀ stride₀, hp₁ idx₁ stride₁]
       rfl
 
+theorem get_sum [AddCommMonoid α] {p : Profile} {ι : Type*} (s : Finset ι)
+    (f : ι → HTuple α p) (i : Index p) : (∑ j ∈ s, f j).get i = ∑ j ∈ s, (f j).get i := by
+  have h := congrFun (map_sum (getAddMonoidHom (α := α) (p := p)) f s) i
+  rw [Finset.sum_apply] at h
+  exact h
+
+theorem get_basis [Zero α] [One α] {p : Profile} (i j : Index p) :
+    (basis i : HTuple α p).get j = if i = j then 1 else 0 := by
+  induction p with
+  | unit => exact nomatch i
+  | leaf => cases i; cases j; simp [basis]
+  | prod p q hp hq =>
+      cases i <;> cases j <;> simp [basis, hp, hq]
+
+theorem get_basisTuple [Zero α] [One α] {p : Profile} (i : Index p) :
+    (basisTuple p : HTuple (HTuple α p) p).get i = basis i := by
+  induction p with
+  | unit => exact nomatch i
+  | leaf => cases i; rfl
+  | prod p q hp hq => cases i <;> simp [basisTuple, basis, hp, hq]
+
 @[simp]
 theorem dot_basisTuple {R : Type u} [Semiring R] {p : Profile} (idx : HTuple R p) :
     HTuple.dot idx (HTuple.basisTuple p) = idx := by
-  induction p with
-  | unit =>
-      cases idx
-      simp [HTuple.dot, HTuple.dotWith, HTuple.basisTuple]
-  | leaf =>
-      cases idx with | leaf i =>
-      change i • (HTuple.leaf 1 : HTuple R .leaf) = HTuple.leaf i
-      simp
-  | prod p q hp hq =>
-      cases idx with | prod idx₀ idx₁ =>
-      change HTuple.dot idx₀
-            (HTuple.map (fun x => HTuple.prod x (0 : HTuple R q)) (HTuple.basisTuple p)) +
-          HTuple.dot idx₁
-            (HTuple.map (fun x => HTuple.prod (0 : HTuple R p) x) (HTuple.basisTuple q)) =
-        HTuple.prod idx₀ idx₁
-      have hleft : HTuple.dot idx₀
-            (HTuple.map (fun x => HTuple.prod x (0 : HTuple R q)) (HTuple.basisTuple p)) =
-          HTuple.prod idx₀ 0 := by
-        have h := dot_map_prod_left (q := q) idx₀ (HTuple.basisTuple p)
-        rw [hp idx₀] at h
-        exact h
-      have hright : HTuple.dot idx₁
-            (HTuple.map (fun x => HTuple.prod (0 : HTuple R p) x) (HTuple.basisTuple q)) =
-          HTuple.prod 0 idx₁ := by
-        have h := dot_map_prod_right (p := p) idx₁ (HTuple.basisTuple q)
-        rw [hq idx₁] at h
-        exact h
-      rw [hleft, hright]
-      simp
+  apply ext
+  intro i
+  simp [dot_eq_sum, get_sum, get_smul, get_basisTuple, get_basis]
 
 @[simp]
 theorem map_dot_basisTuple {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (stride : HTuple D p) :
     HTuple.map (fun coord : HTuple R p => HTuple.dot coord stride) (HTuple.basisTuple p) = stride := by
-  induction p with
-  | unit =>
-      cases stride
-      rfl
-  | leaf =>
-      cases stride with | leaf s =>
-      simp [HTuple.dot, HTuple.dotWith, HTuple.basisTuple]
-  | prod p q hp hq =>
-      cases stride with | prod stride₀ stride₁ =>
-      simp [HTuple.basisTuple]
-      constructor
-      · apply HTuple.ext
-        intro i
-        have hget : HTuple.dot ((HTuple.basisTuple (α := R) p).get i) stride₀ = stride₀.get i := by
-          simpa using congrArg (fun x => x.get i) (hp stride₀)
-        simp only [get_map]
-        change HTuple.dot ((HTuple.basisTuple (α := R) p).get i) stride₀ +
-            HTuple.dot (0 : HTuple R q) stride₁ = stride₀.get i
-        rw [hget, dot_zero_left, add_zero]
-      · apply HTuple.ext
-        intro i
-        have hget : HTuple.dot ((HTuple.basisTuple (α := R) q).get i) stride₁ = stride₁.get i := by
-          simpa using congrArg (fun x => x.get i) (hq stride₁)
-        simp only [get_map]
-        change HTuple.dot (0 : HTuple R p) stride₀ +
-            HTuple.dot ((HTuple.basisTuple (α := R) q).get i) stride₁ = stride₁.get i
-        rw [hget, dot_zero_left, zero_add]
+  apply ext
+  intro i
+  simp [dot_eq_sum, get_basisTuple, get_basis, ite_smul]
 
 end HTuple
 

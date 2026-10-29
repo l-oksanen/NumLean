@@ -705,6 +705,21 @@ theorem ofFin_toFin : ∀ {p : Profile} (i : Index p), ofFin p i.toFin = i
   left_inv := ofFin_toFin
   right_inv := toFin_ofFin
 
+/-- The leaf selectors of a product profile are those of the left or of the right profile. -/
+def prodEquiv (p q : Profile) : Index (.prod p q) ≃ Index p ⊕ Index q where
+  toFun
+    | .left i => .inl i
+    | .right i => .inr i
+  invFun := Sum.elim .left .right
+  left_inv := by
+    intro i
+    cases i <;> rfl
+  right_inv := by
+    intro i
+    cases i <;> rfl
+
+instance (p : Profile) : Fintype (Index p) := Fintype.ofEquiv _ (equivFin p).symm
+
 end Index
 
 /-- Build a hierarchical tuple by giving a value for each leaf index. -/
