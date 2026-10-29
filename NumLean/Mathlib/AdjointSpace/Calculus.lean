@@ -23,37 +23,38 @@ local notation "⟪" x ", " y "⟫" => inner ℝ x y
 open scoped NumLean.AdjointSpace
 open NumLean.AdjointSpace
 
-/-- Derivative of the inner product for the instance `AdjointSpace`. -/
-noncomputable def fderivInnerCLM' [Inner ℝ E] [AdjointSpace ℝ E] (p : E × E) : E × E →L[ℝ] ℝ :=
-  isBoundedBilinearMap_inner'.deriv p
+namespace AdjointSpace
 
-lemma HasFDerivAt.inner' {f g : E → F}
+/-- Derivative of the inner product for the instance `AdjointSpace`. -/
+noncomputable def fderivInnerCLM [Inner ℝ E] [AdjointSpace ℝ E] (p : E × E) : E × E →L[ℝ] ℝ :=
+  AdjointSpace.isBoundedBilinearMap_inner.deriv p
+
+protected lemma hasFDerivAt_inner {f g : E → F}
     {f' g' : E →L[ℝ] F} (hf : HasFDerivAt f f' x) (hg : HasFDerivAt g g' x) :
-    HasFDerivAt (fun t => ⟪f t, g t⟫) ((fderivInnerCLM' (f x, g x)).comp <| f'.prod g') x := by
-  exact isBoundedBilinearMap_inner' (E := F)
+    HasFDerivAt (fun t => ⟪f t, g t⟫) ((fderivInnerCLM (f x, g x)).comp <| f'.prod g') x := by
+  exact AdjointSpace.isBoundedBilinearMap_inner (E := F)
     |>.hasFDerivAt (f x, g x) |>.comp x (hf.prodMk hg)
 
--- todo: move this
-lemma fderiv_inner_apply'
+protected lemma fderiv_inner_apply
     {f g : E → F} {x : E}
     (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) (y : E) :
     fderiv ℝ (fun t => ⟪f t, g t⟫) x y = ⟪f x, fderiv ℝ g x y⟫ + ⟪fderiv ℝ f x y, g x⟫ := by
-  rw [(HasFDerivAt.inner' hf.hasFDerivAt hg.hasFDerivAt).fderiv]
+  rw [(AdjointSpace.hasFDerivAt_inner hf.hasFDerivAt hg.hasFDerivAt).fderiv]
   rfl
 
--- todo: move this
-lemma deriv_inner_apply'
+protected lemma deriv_inner_apply
     {f g : ℝ → F} {x : ℝ}
     (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) :
     deriv (fun t => ⟪f t, g t⟫) x = ⟪f x, deriv g x⟫ + ⟪deriv f x, g x⟫ :=
-  fderiv_inner_apply' hf hg 1
+  AdjointSpace.fderiv_inner_apply hf hg 1
 
--- todo: move this
 @[fun_prop]
-lemma DifferentiableAt.inner' {f g : E → F} {x}
+protected lemma differentiableAt_inner {f g : E → F} {x}
     (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) :
     DifferentiableAt ℝ (fun x => ⟪f x, g x⟫) x := by
   apply HasFDerivAt.differentiableAt
-  exact HasFDerivAt.inner' hf.hasFDerivAt hg.hasFDerivAt
+  exact AdjointSpace.hasFDerivAt_inner hf.hasFDerivAt hg.hasFDerivAt
+
+end AdjointSpace
 
 end NumLean

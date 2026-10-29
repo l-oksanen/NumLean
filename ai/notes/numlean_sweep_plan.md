@@ -4075,3 +4075,49 @@ Importers updated: `NumLean/Data/Prod.lean`, `NumLean/Data/Prod/Algebra/LawfulRN
 needs `ROps ℝ` for `instRNormProd`) now imports `NumLean.Interfaces.Algebra.RCLike.Lawful` itself.
 Docs: `NumLean/Interfaces/Algebra/README.md` (design rule 4 and 'Products and `AdjointSpace`') and
 the `AdjointSpace.Basic` docstrings name the new file.
+
+### s2
+
+M18 + M27: minimal `AdjointSpace` lemma API in namespace `NumLean.AdjointSpace`, no primes. All
+kept lemmas are `protected` (so `open NumLean.AdjointSpace` is never ambiguous with Mathlib's root
+lemmas) and keep their `@[simp]`/`@[fun_prop]` attributes. The stale `-- todo: move this` comments
+are gone.
+
+Deleted (old → gone):
+
+- `real_inner_self_nonneg'` (the class field `AdjointSpace.re_inner_nonneg`).
+- `fromL2_inner_left`, `toL2_inner_left` (rfl twins of `AdjointSpace.ofLp_inner_left`,
+  `AdjointSpace.toLp_inner_left`, kept in the `WithLp.ofLp`/`WithLp.toLp` form; these two now
+  state `rfl` and omit the unused section variables). The one user, `ContinuousLinearMap.hasAdjoint`,
+  now uses `ContinuousLinearMap.adjoint_inner_left` of Mathlib directly (defeq).
+- `ext_inner_left'`, `inner_sub_left'`, `inner_sub_right'`, `inner_sum'`: no user in `NumLean/` or
+  `Tests/`.
+
+Restored after deleting, because `Adjoint.lean` needs them implicitly through `simp` (now unprimed
+and protected): `inner_zero_left'`, `inner_zero_right'`, `inner_neg_left'`, `inner_neg_right'`,
+`inner_self_eq_zero'`.
+
+Renamed (old → new, all in `NumLean/Mathlib/AdjointSpace/`):
+
+| old | new |
+| --- | --- |
+| `ext_inner_right'` | `AdjointSpace.ext_inner_right` |
+| `inner_conj_symm'` | `AdjointSpace.inner_conj_symm` |
+| `inner_smul_left'`, `inner_smul_right'` | `AdjointSpace.inner_smul_left`, `AdjointSpace.inner_smul_right` |
+| `inner_add_left'`, `inner_add_right'` | `AdjointSpace.inner_add_left`, `AdjointSpace.inner_add_right` |
+| `inner_zero_left'`, `inner_zero_right'` | `AdjointSpace.inner_zero_left`, `AdjointSpace.inner_zero_right` |
+| `inner_neg_left'`, `inner_neg_right'` | `AdjointSpace.inner_neg_left`, `AdjointSpace.inner_neg_right` |
+| `inner_self_eq_zero'` | `AdjointSpace.inner_self_eq_zero` |
+| `real_inner_comm'` | `AdjointSpace.real_inner_comm` |
+| `isBoundedBilinearMap_inner'` | `AdjointSpace.isBoundedBilinearMap_inner` |
+| `Continuous.inner'` | `AdjointSpace.continuous_inner` |
+| `ContDiffAt.inner'` | `AdjointSpace.contDiffAt_inner` |
+| `ContDiff.inner'` | `AdjointSpace.contDiff_inner` |
+| `fderivInnerCLM'` | `AdjointSpace.fderivInnerCLM` (not protected: a `def`) |
+| `HasFDerivAt.inner'` | `AdjointSpace.hasFDerivAt_inner` |
+| `fderiv_inner_apply'` | `AdjointSpace.fderiv_inner_apply` |
+| `deriv_inner_apply'` | `AdjointSpace.deriv_inner_apply` |
+| `DifferentiableAt.inner'` | `AdjointSpace.differentiableAt_inner` |
+
+Users updated: `Adjoint.lean`, `Tests/AdjointSpace.lean`; `Submodule.lean` and `Data/Tensor` used
+none of the primed names. The README ('Products and `AdjointSpace`') describes the API.

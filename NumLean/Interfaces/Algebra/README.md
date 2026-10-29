@@ -356,6 +356,13 @@ norm, and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi
 `AdjointSpace` instances in `NumLean/Mathlib/AdjointSpace/Basic.lean`.
 `AdjointSpace.inner_top_equiv_norm` is the equivalence of the Hilbert norm `‖x‖₂` with that norm.
 
+The inner-product algebra for a bare `AdjointSpace` is a minimal set of `protected` lemmas in
+`NumLean.AdjointSpace` (`AdjointSpace.inner_add_left`, `inner_smul_left`, `inner_conj_symm`,
+`ext_inner_right`, `real_inner_comm`, `isBoundedBilinearMap_inner`, `continuous_inner`,
+`contDiff_inner`, `hasFDerivAt_inner`, `fderiv_inner_apply`, …). They share names with Mathlib's
+root lemmas for `InnerProductSpace`, which is why they are `protected`: `open NumLean.AdjointSpace`
+never makes them ambiguous on types that have both instances (e.g. `ℝ^[3]`).
+
 The Mathlib → Ops bridges applied to `Prod.normedAddCommGroup` still give a max-norm
 `NormedAddGroupOps ℝ (A × B)`, reachable as `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.
 It is shadowed in instance search by the default-priority product instances, which have the L2 norm.
