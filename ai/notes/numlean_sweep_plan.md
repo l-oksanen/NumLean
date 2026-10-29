@@ -4137,3 +4137,32 @@ none of the primed names. The README ('Products and `AdjointSpace`') describes t
 - Kept: `ExtendedMantissa.approximates_exact` ("exact" names the guard-bit-free mantissa, not a
   `toReal` equation); `Rounding.accurateDWPlusDW_bound_exact` (names the no-cancellation case);
   `isNaN_eq_false_of_isFinite` (already Mathlib style).
+
+### s4
+
+M14 + M29 in `NumLean/Mathlib/Analysis/SpecialFunctions/Reference.lean` (the names `realAtan2`,
+`realCbrt`, `realRound`, `complexSqrt` are kept, owner default M-Q3).
+
+New: `realAtan2_eq_arg (y x : ℝ) : realAtan2 y x = Complex.arg ⟨x, y⟩`, proved by the signs of `x`
+and `y` with `Complex.tan_arg`, `Real.arctan_tan`, `Complex.arg_le_pi_div_two_iff`,
+`Complex.neg_pi_div_two_le_arg_iff`, `Complex.abs_arg_lt_pi_div_two_iff` and the `re = 0` cases
+`Complex.arg_eq_pi_div_two_iff`, `Complex.arg_eq_neg_pi_div_two_iff`, `arg 0 = 0`. The `realAtan2`
+docstring names it.
+
+Renamed (old → new; the `realAtan2`/`complexSqrt`/`realCbrt` sub-namespaces are gone):
+
+| old | new |
+| --- | --- |
+| `realAtan2.of_pos` | `realAtan2_of_pos` |
+| `realAtan2.of_neg_of_nonneg` | `realAtan2_of_neg_of_nonneg` |
+| `realAtan2.of_neg_of_neg` | `realAtan2_of_neg_of_neg` |
+| `complexSqrt.zero` | `complexSqrt_zero` |
+| `complexSqrt.mul_self` | `complexSqrt_mul_self` |
+| `complexSqrt.ofReal_nonneg` | `complexSqrt_ofReal_of_nonneg` |
+| `realCbrt.of_nonneg` | `realCbrt_of_nonneg` |
+| `realCbrt.of_neg` | `realCbrt_of_neg` |
+| `realCbrt.pow_three_cbrt` (`realCbrt (x ^ 3) = x`) | `realCbrt_pow_three` |
+| `realCbrt.pow_three` (`realCbrt x ^ 3 = x`) | `pow_three_realCbrt` |
+
+Users updated: `Tests/RealFunctions.lean`, `Tests/ComplexFunctions.lean`, `Tests/InverseTrig.lean`;
+no library user.

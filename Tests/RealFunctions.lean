@@ -20,7 +20,7 @@ noncomputable example (x : ℝ) : ROps.exp2 x = (2 : ℝ) ^ x := rfl
 noncomputable example (x : ℝ) : ROps.log2 x = Real.logb 2 x := rfl
 noncomputable example (x : ℝ) : ROps.log10 x = Real.logb 10 x := rfl
 noncomputable example (x : ℝ) : ROps.cbrt x = realCbrt x := rfl
-example (x : ℝ) : ROps.cbrt x ^ 3 = x := realCbrt.pow_three x
+example (x : ℝ) : ROps.cbrt x ^ 3 = x := pow_three_realCbrt x
 noncomputable example (x : ℝ) : ROps.abs x = |x| := rfl
 noncomputable example (x y : ℝ) : ROps.max x y = max x y := rfl
 noncomputable example (x y : ℝ) : ROps.min x y = min x y := rfl
