@@ -3622,6 +3622,19 @@ scalar type (two proofs in `Order.lean`, `elementwise_lt_not_le_of_pos` and `ele
 needed `(α := α)`). Use `≤`-only lemmas (`le_refl`, `le_trans`, `le_rfl`) with these instances. `Vector` itself
 has core's `Vector.instLT`/`instLE`; the instances here are on the wrapper and do not meet them (tested).
 
+### s17: core/Mathlib duplicates in `Idx.lean` and `Sigma.lean` (V16, V23, 2026-10-29)
+
+`Idx.lean`: `Nat.pos_left_of_mul_pos`/`pos_right_of_mul_pos` are core's `Nat.pos_of_mul_pos_right`
+(`0 < a * b → 0 < a`) and `Nat.pos_of_mul_pos_left` (`→ 0 < b`); `UInt64.toNat_toUInt64_of_lt` is
+`UInt64.toNat_ofNat_of_lt'` (a `rw` with it still matches `k.toUInt64`); `Idx` is `@[ext]`, so
+`Idx.eq_of_val_eq`/`val_eq_of_eq` are gone and `Idx.val_inj` is `Idx.ext_iff.symm`. The generic
+`UInt64.equivFin`, `toNat_mod_toUInt64_lt`, `div_add_mod'`, `mod_toUInt64_eq_self` moved to
+`NumLean/Mathlib/Data/UInt.lean` (root `UInt64` namespace; no clash with core). `Sigma.lean`: the whole
+`NumLean.Unit` block is deleted. `Zero`, `One`, `Add`, `Sub`, `Neg`, `Mul`, `Div`, `Inv` on `Unit` come from
+Mathlib's `PUnit` shortcut instances (new imports `Mathlib.Algebra.Group.PUnit`,
+`Mathlib.Algebra.Module.PUnit`), `NatPow`, `Pow Unit Int` and `SMul ℕ/ℤ Unit` from the existing
+`GroupOps`/`AddGroupOps Unit` instances. Every result is `()`. Nothing is kept: Mathlib lacked none of them.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

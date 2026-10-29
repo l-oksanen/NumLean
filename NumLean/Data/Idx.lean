@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Data.FinEnum
+public import NumLean.Mathlib.Data.UInt
 
 @[expose] public section
 
@@ -13,25 +14,14 @@ machine integer operations. The conversion to/from `Fin n` is a genuine bijectio
 `n ≤ 2 ^ 64`; for larger `n` the type `Idx n` simply cannot represent every index (there are only
 `2 ^ 64` machine integers), which is why several lemmas relating `Idx n` and `Fin n` carry the
 hypothesis `n < 2 ^ 64`. -/
+@[ext]
 structure Idx (n : Nat) where
   val : UInt64
   isLt : val.toNat < n
 
-
 attribute [coe] Idx.val
 
-theorem Idx.eq_of_val_eq {n} : ∀ {i j : Idx n}, Eq i.val j.val → Eq i j
-  | ⟨_, _⟩, ⟨_, _⟩, rfl => rfl
-
-theorem Idx.val_eq_of_eq {n} {i j : Idx n} (h : Eq i j) : Eq i.val j.val :=
-  h ▸ rfl
-
-theorem Idx.val_inj {n} {i j : Idx n} : i.val = j.val ↔ i = j :=
-  ⟨Idx.eq_of_val_eq, Idx.val_eq_of_eq⟩
-
-@[ext]
-theorem Idx.ext {n} {i j : Idx n} (h : i.val = j.val) : i = j :=
-  Idx.eq_of_val_eq h
+theorem Idx.val_inj {n} {i j : Idx n} : i.val = j.val ↔ i = j := Idx.ext_iff.symm
 
 instance {n} : LT (Idx n) where
   lt a b := a.val < b.val
@@ -44,9 +34,9 @@ instance : BEq (Idx n) where
 
 instance {n} : DecidableEq (Idx n) := fun i j =>
   if h : i.val = j.val then
-    .isTrue (Idx.eq_of_val_eq h)
+    .isTrue (Idx.ext h)
   else
-    .isFalse (fun hij => h (Idx.val_eq_of_eq hij))
+    .isFalse (fun hij => h (congrArg Idx.val hij))
 
 instance Idx.decLt {n} (a b : Idx n) : Decidable (LT.lt a b) :=
   inferInstanceAs (Decidable (a.val < b.val))
@@ -123,44 +113,6 @@ instance : IsEmpty (Idx 0) := ⟨fun i => absurd i.isLt (by omega)⟩
 instance : Subsingleton (Idx 1) :=
   ⟨fun a b => Idx.ext (UInt64.toNat_inj.mp (by have := a.isLt; have := b.isLt; omega))⟩
 
-/-- `UInt64` is in computable bijection with `Fin UInt64.size`. -/
-def _root_.UInt64.equivFin : UInt64 ≃ Fin UInt64.size where
-  toFun := UInt64.toFin
-  invFun := UInt64.ofFin
-  left_inv := UInt64.ofFin_toFin
-  right_inv := UInt64.toFin_ofFin
-
-/-- Reducing a `UInt64` modulo a positive `Nat` always lands below that `Nat`. This is the
-key totality fact for clamping out-of-range decoded indices back in range. -/
-theorem UInt64.toNat_mod_toUInt64_lt (x : UInt64) {k : Nat} (hk : 0 < k) :
-    (x % k.toUInt64).toNat < k := by
-  rw [UInt64.toNat_mod, show (k.toUInt64).toNat = k % 2 ^ 64 from UInt64.toNat_ofNat']
-  rcases Nat.eq_zero_or_pos (k % 2 ^ 64) with h0 | hpos
-  · rw [h0, Nat.mod_zero]
-    exact lt_of_lt_of_le (UInt64.toNat_lt x) (by omega)
-  · exact lt_of_lt_of_le (Nat.mod_lt _ hpos) (Nat.mod_le _ _)
-
-/-- A `Nat` that fits in a `UInt64` round-trips through `Nat.toUInt64`. -/
-theorem UInt64.toNat_toUInt64_of_lt {k : Nat} (h : k < 2 ^ 64) : (k.toUInt64).toNat = k := by
-  rw [show k.toUInt64 = UInt64.ofNat k from rfl, UInt64.toNat_ofNat']
-  exact Nat.mod_eq_of_lt h
-
-/-- The exact `UInt64` Euclidean identity: `b * (x / b) + x % b = x` (no overflow occurs because
-both summands are bounded by `x`). -/
-theorem UInt64.div_add_mod' (x b : UInt64) : b * (x / b) + x % b = x := by
-  apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_div, UInt64.toNat_mod]
-  have key := Nat.div_add_mod x.toNat b.toNat
-  have hlt := UInt64.toNat_lt x
-  rw [Nat.mod_eq_of_lt (by omega : b.toNat * (x.toNat / b.toNat) < 2 ^ 64), key,
-      Nat.mod_eq_of_lt hlt]
-
-/-- Reducing `x` modulo `k` is the identity when `x < k ≤ 2 ^ 64`. -/
-theorem UInt64.mod_toUInt64_eq_self {x : UInt64} {k : Nat} (hk : k < 2 ^ 64) (hx : x.toNat < k) :
-    x % k.toUInt64 = x := by
-  apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_mod, UInt64.toNat_toUInt64_of_lt hk, Nat.mod_eq_of_lt hx]
-
 /-- The "row-major" combined index `nJ * a + b` (computed natively in `UInt64`) has the expected
 `Nat` value when the product `nI * nJ` fits in a `UInt64`. -/
 theorem Idx.toNat_merge {nI nJ : Nat} (a : Idx nI) (b : Idx nJ) (h : nI * nJ < 2 ^ 64) :
@@ -179,7 +131,7 @@ theorem Idx.toNat_merge {nI nJ : Nat} (a : Idx nI) (b : Idx nJ) (h : nI * nJ < 2
         < nJ * a.val.toNat + nJ := by omega
       _ = nJ * (a.val.toNat + 1)  := by rw [Nat.mul_succ]
       _ ≤ nJ * nI                 := by gcongr; omega
-  rw [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_toUInt64_of_lt hnJlt,
+  rw [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_ofNat_of_lt' hnJlt,
       Nat.mod_eq_of_lt (by omega : nJ * a.val.toNat < 2 ^ 64),
       Nat.mod_eq_of_lt (by omega : nJ * a.val.toNat + b.val.toNat < 2 ^ 64)]
 
@@ -192,7 +144,7 @@ theorem Idx.merge_div {nI nJ : Nat} (a : Idx nI) (b : Idx nJ) (h : nI * nJ < 2 ^
   have hnJlt : nJ < 2 ^ 64 := by
     have hle : nJ ≤ nI * nJ := Nat.le_mul_of_pos_left nJ (by omega); omega
   apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_div, Idx.toNat_merge a b h, UInt64.toNat_toUInt64_of_lt hnJlt,
+  rw [UInt64.toNat_div, Idx.toNat_merge a b h, UInt64.toNat_ofNat_of_lt' hnJlt,
       Nat.mul_add_div hnJ, Nat.div_eq_of_lt hb, Nat.add_zero]
 
 /-- Recovering the second component of a combined index by remainder. -/
@@ -203,18 +155,8 @@ theorem Idx.merge_mod {nI nJ : Nat} (a : Idx nI) (b : Idx nJ) (h : nI * nJ < 2 ^
   have hnJlt : nJ < 2 ^ 64 := by
     have hle : nJ ≤ nI * nJ := Nat.le_mul_of_pos_left nJ (by omega); omega
   apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_mod, Idx.toNat_merge a b h, UInt64.toNat_toUInt64_of_lt hnJlt,
+  rw [UInt64.toNat_mod, Idx.toNat_merge a b h, UInt64.toNat_ofNat_of_lt' hnJlt,
       Nat.mul_add_mod, Nat.mod_eq_of_lt hb]
-
-theorem Nat.pos_left_of_mul_pos {a b : Nat} (h : 0 < a * b) : 0 < a := by
-  rcases Nat.eq_zero_or_pos a with h0 | h0
-  · rw [h0, Nat.zero_mul] at h; exact absurd h (lt_irrefl 0)
-  · exact h0
-
-theorem Nat.pos_right_of_mul_pos {a b : Nat} (h : 0 < a * b) : 0 < b := by
-  rcases Nat.eq_zero_or_pos b with h0 | h0
-  · rw [h0, Nat.mul_zero] at h; exact absurd h (lt_irrefl 0)
-  · exact h0
 
 /-! ### Product encode / decode
 
@@ -243,14 +185,14 @@ def Idx.merge {nI nJ : Nat} (a : Idx nI) (b : Idx nJ) : Idx (nI * nJ) :=
 def Idx.divIdx (nI nJ : Nat) (i : Idx (nI * nJ)) : Idx nI :=
   ⟨(i.val / nJ.toUInt64) % nI.toUInt64, by
     have hpos : 0 < nI * nJ := by have := i.isLt; omega
-    exact UInt64.toNat_mod_toUInt64_lt _ (Nat.pos_left_of_mul_pos hpos)⟩
+    exact UInt64.toNat_mod_toUInt64_lt _ (Nat.pos_of_mul_pos_right hpos)⟩
 
 /-- Second (column) component of a combined index. -/
 @[inline]
 def Idx.modIdx (nI nJ : Nat) (i : Idx (nI * nJ)) : Idx nJ :=
   ⟨i.val % nJ.toUInt64, by
     have hpos : 0 < nI * nJ := by have := i.isLt; omega
-    exact UInt64.toNat_mod_toUInt64_lt _ (Nat.pos_right_of_mul_pos hpos)⟩
+    exact UInt64.toNat_mod_toUInt64_lt _ (Nat.pos_of_mul_pos_left hpos)⟩
 
 theorem Idx.divIdx_merge {nI nJ : Nat} (a : Idx nI) (b : Idx nJ) (h : nI * nJ < 2 ^ 64) :
     Idx.divIdx nI nJ (Idx.merge a b) = a := by
@@ -272,12 +214,12 @@ theorem Idx.modIdx_merge {nI nJ : Nat} (a : Idx nI) (b : Idx nJ) (h : nI * nJ < 
 theorem Idx.merge_divIdx_modIdx {nI nJ : Nat} (i : Idx (nI * nJ)) (h : nI * nJ < 2 ^ 64) :
     Idx.merge (Idx.divIdx nI nJ i) (Idx.modIdx nI nJ i) = i := by
   have hpos : 0 < nI * nJ := by have := i.isLt; omega
-  have hnI : 0 < nI := Nat.pos_left_of_mul_pos hpos
-  have hnJ : 0 < nJ := Nat.pos_right_of_mul_pos hpos
+  have hnI : 0 < nI := Nat.pos_of_mul_pos_right hpos
+  have hnJ : 0 < nJ := Nat.pos_of_mul_pos_left hpos
   have hnJlt : nJ < 2 ^ 64 := by have : nJ ≤ nI * nJ := Nat.le_mul_of_pos_left nJ hnI; omega
   have hnIlt : nI < 2 ^ 64 := by have : nI ≤ nI * nJ := Nat.le_mul_of_pos_right nI hnJ; omega
   have hx : (i.val / nJ.toUInt64).toNat < nI := by
-    rw [UInt64.toNat_div, UInt64.toNat_toUInt64_of_lt hnJlt]
+    rw [UInt64.toNat_div, UInt64.toNat_ofNat_of_lt' hnJlt]
     exact (Nat.div_lt_iff_lt_mul hnJ).mpr i.isLt
   apply Idx.ext
   change nJ.toUInt64 * ((i.val / nJ.toUInt64) % nI.toUInt64) + (i.val % nJ.toUInt64) = i.val
@@ -301,7 +243,7 @@ def Idx.inr (m n : Nat) (b : Idx n) : Idx (m + n) :=
     rcases lt_or_ge (m + n) (2 ^ 64) with hlt | hge
     · have hb := b.isLt
       have hmlt : m < 2 ^ 64 := by omega
-      rw [UInt64.toNat_add, UInt64.toNat_toUInt64_of_lt hmlt, Nat.mod_eq_of_lt (by omega)]
+      rw [UInt64.toNat_add, UInt64.toNat_ofNat_of_lt' hmlt, Nat.mod_eq_of_lt (by omega)]
       omega
     · exact lt_of_lt_of_le (UInt64.toNat_lt _) hge⟩
 
@@ -312,7 +254,7 @@ theorem Idx.toNat_inr (m n : Nat) (b : Idx n) (h : m + n < 2 ^ 64) :
   have hb := b.isLt
   have hmlt : m < 2 ^ 64 := by omega
   change (m.toUInt64 + b.val).toNat = m + b.val.toNat
-  rw [UInt64.toNat_add, UInt64.toNat_toUInt64_of_lt hmlt, Nat.mod_eq_of_lt (by omega)]
+  rw [UInt64.toNat_add, UInt64.toNat_ofNat_of_lt' hmlt, Nat.mod_eq_of_lt (by omega)]
 
 theorem Idx.sub_inr (m n : Nat) (b : Idx n) (h : m + n < 2 ^ 64) :
     (Idx.inr m n b).val - m.toUInt64 = b.val := by
@@ -320,7 +262,7 @@ theorem Idx.sub_inr (m n : Nat) (b : Idx n) (h : m + n < 2 ^ 64) :
   have hmlt : m < 2 ^ 64 := by omega
   have hbb := UInt64.toNat_lt b.val
   apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_sub, Idx.toNat_inr m n b h, UInt64.toNat_toUInt64_of_lt hmlt]
+  rw [UInt64.toNat_sub, Idx.toNat_inr m n b h, UInt64.toNat_ofNat_of_lt' hmlt]
   omega
 
 /-- Encode an `Idx m ⊕ Idx n` as an `Idx (m + n)`. -/
@@ -371,8 +313,8 @@ theorem Idx.sumEncode_decode (m n : Nat) (h : m + n < 2 ^ 64) (i : Idx (m + n)) 
     have h2 : m ≤ i.val.toNat := Nat.le_of_not_lt hc
     have hsublt : (i.val - m.toUInt64).toNat < n := by
       have hle : m.toUInt64 ≤ i.val := by
-        rw [UInt64.le_iff_toNat_le, UInt64.toNat_toUInt64_of_lt hmlt]; exact h2
-      rw [UInt64.toNat_sub, UInt64.toNat_toUInt64_of_lt hmlt]
+        rw [UInt64.le_iff_toNat_le, UInt64.toNat_ofNat_of_lt' hmlt]; exact h2
+      rw [UInt64.toNat_sub, UInt64.toNat_ofNat_of_lt' hmlt]
       have := i.isLt
       omega
     apply Idx.ext
@@ -381,8 +323,8 @@ theorem Idx.sumEncode_decode (m n : Nat) (h : m + n < 2 ^ 64) (i : Idx (m + n)) 
     apply UInt64.toNat_inj.mp
     have hle : m ≤ i.val.toNat := h2
     have hbb := UInt64.toNat_lt i.val
-    rw [UInt64.toNat_add, UInt64.toNat_toUInt64_of_lt hmlt, UInt64.toNat_sub,
-        UInt64.toNat_toUInt64_of_lt hmlt]
+    rw [UInt64.toNat_add, UInt64.toNat_ofNat_of_lt' hmlt, UInt64.toNat_sub,
+        UInt64.toNat_ofNat_of_lt' hmlt]
     omega
 
 end NumLean

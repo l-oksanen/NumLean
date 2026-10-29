@@ -82,7 +82,7 @@ def identity (n : Nat) (hn : n < 2 ^ 64) : LookupMap n n where
   valid := by
     refine ⟨by simp, fun i => ?_⟩
     rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
-    rw [UInt64.toNat_toUInt64_of_lt (Nat.lt_trans i.2 hn)]
+    rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_trans i.2 hn)]
     exact i.2
 
 @[simp]
@@ -95,7 +95,7 @@ theorem get_identity (n : Nat) (hn : n < 2 ^ 64) (i : Fin n) :
   apply Fin.ext
   change (Buffer.ofFn n fun i => i.1.toUInt64).getNat! i.1 = i.1
   rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
-  exact UInt64.toNat_toUInt64_of_lt (Nat.lt_trans i.2 hn)
+  exact UInt64.toNat_ofNat_of_lt' (Nat.lt_trans i.2 hn)
 
 end LookupMap
 end Tensor

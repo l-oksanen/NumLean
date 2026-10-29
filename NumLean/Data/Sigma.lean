@@ -1,53 +1,11 @@
 module
 
 public import Mathlib.Algebra.Star.Basic
+public import Mathlib.Algebra.Group.PUnit
+public import Mathlib.Algebra.Module.PUnit
 public import NumLean.Interfaces.Algebra
 
 @[expose] public section
-
-namespace NumLean
-
-namespace Unit
-
-instance instZero : Zero Unit where
-  zero := ()
-
-instance instOne : One Unit where
-  one := ()
-
-instance instAdd : Add Unit where
-  add _ _ := ()
-
-instance instSub : Sub Unit where
-  sub _ _ := ()
-
-instance instNeg : Neg Unit where
-  neg _ := ()
-
-instance instMul : Mul Unit where
-  mul _ _ := ()
-
-instance instDiv : Div Unit where
-  div _ _ := ()
-
-instance instInv : Inv Unit where
-  inv _ := ()
-
-instance instNatPow : NatPow Unit where
-  pow _ _ := ()
-
-instance instPowInt : Pow Unit Int where
-  pow _ _ := ()
-
-instance instSMulNat : SMul Nat Unit where
-  smul _ _ := ()
-
-instance instSMulInt : SMul Int Unit where
-  smul _ _ := ()
-
-end Unit
-
-end NumLean
 
 namespace Sigma
 
