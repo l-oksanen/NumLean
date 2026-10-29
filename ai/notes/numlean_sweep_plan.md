@@ -4121,3 +4121,19 @@ Renamed (old → new, all in `NumLean/Mathlib/AdjointSpace/`):
 
 Users updated: `Adjoint.lean`, `Tests/AdjointSpace.lean`; `Submodule.lean` and `Data/Tensor` used
 none of the primed names. The README ('Products and `AdjointSpace`') describes the API.
+
+### s3: IEEE-model cleanups
+
+- M14: deleted `Int.floor_intCast_div_natCast` (`Mathlib/Data/Int/Floor.lean`); its three uses in
+  `IEEE/Floor.lean` are `rw [Int.floor_div_natCast, Int.floor_intCast]`. Module docstring fixed.
+- Deleted `Nat.log2_bounds`; the uses are `Nat.log2_self_le`, `Nat.lt_log2_self` or
+  `(Nat.log2_eq_iff h).mp rfl` (core).
+- `IEEEBinary.toReal_of_unpack_eq_pow_ten` and `ofScientific_error_le_of_table` are stated with
+  `precision F`.
+- Renamed (S26): `Float.Model.UnpackedFloat.ofNat_exact` → `UnpackedFloat.toReal_ofNat`;
+  `UnpackedFloat.round_exact` → `UnpackedFloat.toReal_round` (no clash: `IEEEBinary.toReal_round` lives
+  in another namespace); `conclude_exact` → `private abs_sub_le_and_isNearestFloat_of_toReal_eq`
+  (no user outside `IEEE/Fma.lean`).
+- Kept: `ExtendedMantissa.approximates_exact` ("exact" names the guard-bit-free mantissa, not a
+  `toReal` equation); `Rounding.accurateDWPlusDW_bound_exact` (names the no-cancellation case);
+  `isNaN_eq_false_of_isFinite` (already Mathlib style).

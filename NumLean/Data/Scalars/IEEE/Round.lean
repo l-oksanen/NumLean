@@ -77,7 +77,7 @@ private theorem stage2 (spec : Format) (r : ℕ) (t : ℤ) (ht : spec.minExponen
       omega
     simp only [f, this, hex, shiftRight_zero]
     simp
-  have hl := Nat.log2_bounds hpos.ne'
+  have hl := (Nat.log2_eq_iff hpos.ne').mp rfl
   by_cases htop : r = 2 ^ p
   · -- mantissa overflowed to 2^p: shift once more
     have hlog : r.log2 = p := by rw [Nat.log2_eq_iff hpos.ne']; subst htop; constructor <;> [exact le_rfl; exact Nat.pow_lt_pow_succ (by norm_num)]
@@ -186,7 +186,7 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
   have hl2 : m < 2 ^ (m.log2 + 1) := by
     rcases Nat.eq_zero_or_pos m with h | h
     · subst h; simp
-    · exact (Nat.log2_bounds h.ne').2
+    · exact Nat.lt_log2_self
   have hwhi : w < ((2 ^ (m.log2 + 1) : ℕ) : ℝ) := by
     have := hw.lt; rw [ofMantissaAndAccuracy_mantissa] at this
     exact lt_of_lt_of_le this (by exact_mod_cast hl2)
@@ -200,7 +200,7 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
       have hm0 : m ≠ 0 := by rintro rfl; rw [Nat.log2_zero] at hs; omega
       have hwlo : ((2 ^ m.log2 : ℕ) : ℝ) ≤ w := by
         have := hw.le; rw [ofMantissaAndAccuracy_mantissa] at this
-        exact le_trans (by exact_mod_cast (Nat.log2_bounds hm0).1) this
+        exact le_trans (by exact_mod_cast (Nat.log2_self_le hm0)) this
       have hlo : ((2 ^ (p - 1) : ℕ) : ℝ) ≤ w / 2 ^ s₁ := by
         rw [le_div_iff₀ h2s]
         have : (2 : ℝ) ^ (p - 1) * 2 ^ s₁ = 2 ^ m.log2 := by
@@ -273,7 +273,7 @@ private theorem roundWithAccuracy_spec (spec : Format) (s : Sign) (m : ℕ) (e :
           omega
         rw [habs, htp, zpow_add₀ (by norm_num : (2 : ℝ) ≠ 0), zpow_natCast]
         have h1 : (2 : ℝ) ^ m.log2 ≤ w :=
-          le_trans (by exact_mod_cast (Nat.log2_bounds hpos.ne').1) hwm
+          le_trans (by exact_mod_cast (Nat.log2_self_le hpos.ne')) hwm
         exact mul_le_mul_of_nonneg_right h1 (by positivity)
     · left; exact h
   refine isNearestFloat_of_lattice (by omega) htmin hlat (isBinaryFloat_toReal h2.1)
@@ -318,7 +318,7 @@ theorem toReal_roundWithAccuracy_exact (spec : Format) (s : Sign) (m : ℕ) (e :
     toReal (roundWithAccuracy spec s m e .exact) = s.toReal * (m * 2 ^ e) := by
   have hp := Format.two_le_mantissaBits spec
   set p := spec.mantissaBits
-  have hl := Nat.log2_bounds hm.ne'
+  have hl := (Nat.log2_eq_iff hm.ne').mp rfl
   have htT : (m.log2 : ℤ) + 1 + e - p ≤ e := by
     have := le_max_left (totalExponent m e - p) spec.minExponent
     rw [← Format.targetExponent_eq, ← he] at this; exact this
@@ -356,7 +356,7 @@ theorem toReal_roundWithAccuracy_exact (spec : Format) (s : Sign) (m : ℕ) (e :
 theorem half_ulp_le (spec : Format) (m : ℕ) (e : ℤ) (w : ℝ) (hm : 0 < m) (hw : (m : ℝ) ≤ w) :
     (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2
       ≤ spec.unitRoundoff * (w * 2 ^ e) + spec.underflowBound := by
-  have hl := Nat.log2_bounds hm.ne'
+  have hl := (Nat.log2_eq_iff hm.ne').mp rfl
   have h2 : (0 : ℝ) < 2 := by norm_num
   have hA : 0 ≤ spec.unitRoundoff * (w * 2 ^ e) := by
     have : (0 : ℝ) ≤ w := le_trans (Nat.cast_nonneg _) hw
@@ -383,7 +383,7 @@ theorem half_ulp_le_of_normal (spec : Format) (m : ℕ) (e : ℤ) (w : ℝ) (hm 
     (hw : (m : ℝ) ≤ w) (hn : spec.minExponent < spec.targetExponent (totalExponent m e)) :
     (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2
       ≤ spec.unitRoundoff * (w * 2 ^ e) := by
-  have hl := Nat.log2_bounds hm.ne'
+  have hl := (Nat.log2_eq_iff hm.ne').mp rfl
   have h2 : (0 : ℝ) < 2 := by norm_num
   rw [Format.targetExponent_eq] at hn ⊢
   rcases max_choice (totalExponent m e - spec.mantissaBits) spec.minExponent with h | h

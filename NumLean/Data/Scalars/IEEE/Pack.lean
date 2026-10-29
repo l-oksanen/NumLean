@@ -139,7 +139,7 @@ theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {
   have hov : ¬ 2 ^ spec.exponentBits ≤ biased + 1 := by
     unfold FitsExponentRange at hno; rw [hbiased] at hno; omega
   simp only [hov, ↓reduceIte]
-  have hl := Nat.log2_bounds hm.ne'
+  have hl := (Nat.log2_eq_iff hm.ne').mp rfl
   have hEpos : 2 ≤ 2 ^ spec.exponentBits := by
     calc 2 = 2 ^ 1 := rfl
       _ ≤ _ := Nat.pow_le_pow_right (by norm_num) (by omega)

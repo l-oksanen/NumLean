@@ -922,13 +922,13 @@ def pow10Exponent (p e : ℕ) : ℤ := (Nat.log2 (10 ^ e) : ℤ) - ((p - 1 : ℕ
 pow10Exponent`, and the division in `pow10Mantissa` is exact. The table entries of a type's
 `ofScientific` are of this form; `rfl` proves `hx` and `decide` proves `hdiv`. -/
 theorem toReal_of_unpack_eq_pow_ten {x : F} {e : ℕ}
-    {hM : 0 < pow10Mantissa (format F).mantissaBits e}
-    (hx : unpack x = .finite .positive (pow10Mantissa (format F).mantissaBits e)
-      (pow10Exponent (format F).mantissaBits e) hM)
-    (hdiv : 2 ^ Nat.log2 (10 ^ e) ∣ 10 ^ e * 2 ^ ((format F).mantissaBits - 1)) :
+    {hM : 0 < pow10Mantissa (precision F) e}
+    (hx : unpack x = .finite .positive (pow10Mantissa (precision F) e)
+      (pow10Exponent (precision F) e) hM)
+    (hdiv : 2 ^ Nat.log2 (10 ^ e) ∣ 10 ^ e * 2 ^ (precision F - 1)) :
     ROps.IsFinite x ∧ toReal x = 10 ^ e := by
   refine (toReal_of_unpack_eq_finite hx).imp_right fun hv => hv.trans ?_
-  have h1 : (pow10Mantissa (format F).mantissaBits e : ℝ) * 2 ^ Nat.log2 (10 ^ e) =
+  have h1 : (pow10Mantissa (precision F) e : ℝ) * 2 ^ Nat.log2 (10 ^ e) =
       10 ^ e * 2 ^ ((format F).mantissaBits - 1) := by
     exact_mod_cast Nat.div_mul_cancel hdiv
   rw [pow10Exponent, zpow_sub₀ (by norm_num), zpow_natCast, zpow_natCast, ← mul_div_assoc, h1]
@@ -946,7 +946,7 @@ theorem toReal_of_unpack_eq_ofNat {x : F} {n : ℕ}
       subst h; simp; omega
     · exact (Nat.log2_lt h.ne').mpr hn
   rw [isFinite_iff, toReal_def, hx']
-  exact ⟨isFinite_ofNat n, ofNat_exact n hlog⟩
+  exact ⟨isFinite_ofNat n, toReal_ofNat n hlog⟩
 
 /-- The fast path of core's `ofScientific`: both `x = m` and `y = 10 ^ e` are exact, and the result
 is one rounded multiplication or division. -/
@@ -1001,7 +1001,7 @@ theorem ofScientific_slow_error_le {x : F} {m e : ℕ} {s : Bool}
 * `hpow`: the table entries `pow e`, `e ≤ E`, are exactly `10 ^ e`;
 * `P` is at most the number of mantissa bits (so `m` is exact) and at most `64`. -/
 theorem ofScientific_error_le_of_table {P E : ℕ} {f : ℕ → Bool → ℕ → F} {ofN : UInt64 → F}
-    {pow : ℕ → F} (hP : P ≤ (format F).mantissaBits) (hP64 : P ≤ 64)
+    {pow : ℕ → F} (hP : P ≤ precision F) (hP64 : P ≤ 64)
     (hofN : ∀ n : UInt64, unpack (ofN n) = UnpackedFloat.unpack (format F)
       (UnpackedFloat.pack (format F) (UnpackedFloat.ofNat (format F) n.toNat)))
     (hpow : ∀ e ≤ E, ROps.IsFinite (pow e) ∧ toReal (pow e) = 10 ^ e)

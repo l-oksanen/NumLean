@@ -92,7 +92,7 @@ theorem floorInt_eq_floor (x : UnpackedFloat) : x.floorInt = ⌊toReal x⌋ := b
     simp only [floorInt]
     split_ifs with he
     · rw [toReal_finite_nonneg_exp s m e hm he, Int.floor_intCast]
-    · rw [toReal_finite_neg_exp s m e hm he, Int.floor_intCast_div_natCast]
+    · rw [toReal_finite_neg_exp s m e hm he, Int.floor_div_natCast, Int.floor_intCast]
 
 theorem ceilInt_eq_ceil (x : UnpackedFloat) : x.ceilInt = ⌈toReal x⌉ := by
   cases x with
@@ -105,7 +105,7 @@ theorem ceilInt_eq_ceil (x : UnpackedFloat) : x.ceilInt = ⌈toReal x⌉ := by
     · rw [toReal_finite_nonneg_exp s m e hm he, Int.ceil_intCast]
     · have hc : ∀ v : ℝ, ⌈v⌉ = -⌊-v⌋ := fun v => by rw [Int.floor_neg, neg_neg]
       rw [toReal_finite_neg_exp s m e hm he, hc, ← neg_div,
-        show -(s.apply m : ℝ) = ((-s.apply m : ℤ) : ℝ) by push_cast; rfl, Int.floor_intCast_div_natCast]
+        show -(s.apply m : ℝ) = ((-s.apply m : ℤ) : ℝ) by push_cast; rfl, Int.floor_div_natCast, Int.floor_intCast]
 
 theorem roundInt_eq (x : UnpackedFloat) :
     (x.roundInt : ℝ) =
@@ -130,7 +130,7 @@ theorem roundInt_eq (x : UnpackedFloat) :
       have key : ⌊(m : ℝ) / d + 1 / 2⌋ = (((2 * m + d) / 2 ^ ((-e).toNat + 1) : ℕ) : ℤ) := by
         have : (m : ℝ) / d + 1 / 2 = ((2 * m + d : ℕ) : ℤ) / ((2 ^ ((-e).toNat + 1) : ℕ) : ℝ) := by
           push_cast [d]; rw [pow_succ]; field_simp
-        rw [this, Int.floor_intCast_div_natCast, Int.natCast_div]
+        rw [this, Int.floor_div_natCast, Int.floor_intCast, Int.natCast_div]
       have hA : ((2 * (m : ℤ) + 2 ^ (-e).toNat) / 2 ^ ((-e).toNat + 1) : ℤ)
           = (((2 * m + d) / 2 ^ ((-e).toNat + 1) : ℕ) : ℤ) := by
         push_cast [d]; rfl
@@ -155,7 +155,7 @@ theorem toReal_normalize_zero (M : ℤ) (zs : Sign) (hb : M.natAbs.log2 + 1 ≤ 
   have hlt : M.natAbs < 2 ^ spec.mantissaBits := by
     rcases Nat.eq_zero_or_pos M.natAbs with h | h
     · rw [h]; positivity
-    · exact lt_of_lt_of_le (Nat.log2_bounds h.ne').2 (Nat.pow_le_pow_right (by norm_num) hb)
+    · exact lt_of_lt_of_le Nat.lt_log2_self (Nat.pow_le_pow_right (by norm_num) hb)
   rw [toReal_normalize_of_natAbs_lt M 0 zs (le_of_lt (Format.minExponent_neg spec)) hlt]; simp
 
 theorem FitsExponentRange.mono {e e' : ℤ} (h : e ≤ e') (h' : FitsExponentRange spec e') :
@@ -239,7 +239,7 @@ theorem unpack_pack_ofNat (n : ℕ) (hn : n < 2 ^ spec.mantissaBits)
   have hcan := ofNat_isCanonical (spec := spec) n
   have hfin := isFinite_ofNat (spec := spec) n
   have hval : toReal (UnpackedFloat.ofNat spec n) = n := by
-    refine ofNat_exact n ?_
+    refine toReal_ofNat n ?_
     rcases Nat.eq_zero_or_pos n with h | h
     · subst h; have := Format.two_le_mantissaBits spec; simp; omega
     · exact (Nat.log2_lt h.ne').mpr hn

@@ -26,14 +26,14 @@ theorem ofNat_isCanonical (n : ℕ) : IsCanonical spec (UnpackedFloat.ofNat spec
   exact normalize_isCanonical _ _ _ (le_of_lt (Format.minExponent_neg spec))
 
 /-- Small naturals convert exactly. -/
-theorem ofNat_exact (n : ℕ) (hn : n.log2 + 1 ≤ spec.mantissaBits) :
+theorem toReal_ofNat (n : ℕ) (hn : n.log2 + 1 ≤ spec.mantissaBits) :
     toReal (UnpackedFloat.ofNat spec n) = n := by
   unfold UnpackedFloat.ofNat UnpackedFloat.ofInt UnpackedFloat.normalize
   rcases Nat.eq_zero_or_pos n with h | h
   · subst h; simp [toReal]
   · rw [Int.compare_eq_gt.mpr (by exact_mod_cast h)]
     simp only [Int.toNat_natCast]
-    have := round_exact (spec := spec) .positive n 0 h (le_of_lt (Format.minExponent_neg spec)) hn
+    have := toReal_round (spec := spec) .positive n 0 h (le_of_lt (Format.minExponent_neg spec)) hn
     simpa [Sign.toReal] using this
 
 /-- `UnpackedFloat.ofScientific` rounds `m · 10^e` correctly, provided the cut-off to zero for tiny
@@ -62,7 +62,7 @@ private theorem ofScientific_spec (m : ℕ) (e : ℤ) :
     have hv : 0 ≤ (m : ℝ) * 10 ^ e := by positivity
     rw [abs_of_nonneg hv]
     -- `m · 10^e < 2 · 10^(-(2^eb + 1))`
-    have hl := Nat.log2_bounds hm
+    have hl := (Nat.log2_eq_iff hm).mp rfl
     have h10 : (10 : ℝ) ^ e ≤ 10 ^ (-((2 ^ spec.exponentBits : ℕ) + 1 : ℤ) - m.log2) :=
       zpow_le_zpow_right₀ (by norm_num) (by push_cast; omega)
     have hm2 : (m : ℝ) < 2 * 10 ^ (m.log2 : ℤ) := by

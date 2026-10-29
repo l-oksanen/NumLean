@@ -8,7 +8,7 @@ public import NumLean.Data.Scalars.IEEE.Pack
 
 For canonical inputs, `add`, `sub`, `mul`, `div` and `neg` return canonical results that satisfy
 the standard model, and non-finite inputs give non-finite results (except `x / ∞ = 0`). Rounding
-is exact on mantissas of at most `p` bits (`round_exact`, `toReal_normalize_of_natAbs_lt`), so
+is exact on mantissas of at most `p` bits (`toReal_round`, `toReal_normalize_of_natAbs_lt`), so
 `add` and `sub` are exact when the exact result is below `2^p` units of the smaller exponent
 (`toReal_sub_finite_of_abs_lt`).
 -/
@@ -88,7 +88,7 @@ theorem isNearestFloat_toReal_round (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m)
   (round_spec s m e hm he).2.2
 
 /-- Rounding is exact when the mantissa fits. -/
-theorem round_exact (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec.minExponent ≤ e)
+theorem toReal_round (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) (he : spec.minExponent ≤ e)
     (hb : m.log2 + 1 ≤ spec.mantissaBits) :
     toReal (UnpackedFloat.round spec s m e) = s.toReal * (m * 2 ^ e) := by
   unfold UnpackedFloat.round decreaseExponent
@@ -189,7 +189,7 @@ theorem toReal_normalize_of_natAbs_lt (M : ℤ) (e : ℤ) (zs : Sign) (he : spec
     have hc : (((-M).toNat : ℕ) : ℝ) = -M := by
       have : ((-M).toNat : ℤ) = -M := Int.toNat_of_nonneg (by omega)
       exact_mod_cast this
-    rw [round_exact .negative _ e hpos he (hb _ hpos (by omega)), hc]
+    rw [toReal_round .negative _ e hpos he (hb _ hpos (by omega)), hc]
     simp [Sign.toReal]
   · subst h; rw [Int.compare_eq_eq.mpr rfl]; simp [toReal]
   · rw [Int.compare_eq_gt.mpr h]
@@ -197,7 +197,7 @@ theorem toReal_normalize_of_natAbs_lt (M : ℤ) (e : ℤ) (zs : Sign) (he : spec
     have hc : ((M.toNat : ℕ) : ℝ) = M := by
       have : (M.toNat : ℤ) = M := Int.toNat_of_nonneg (by omega)
       exact_mod_cast this
-    rw [round_exact .positive _ e hpos he (hb _ hpos (by omega)), hc]
+    rw [toReal_round .positive _ e hpos he (hb _ hpos (by omega)), hc]
     simp [Sign.toReal]
 
 /-- `|M · 2^e| < 2^(p + e)` bounds the integer `M` below `2^p`. -/
@@ -531,8 +531,8 @@ theorem exists_approximates_divCore (m₁ : ℕ) (e₁ : ℤ) (m₂ : ℕ) (e₂
       · rwa [h] at htg2
       · rw [h] at htg2; omega
     rw [totalExponent_eq, totalExponent_eq] at hD
-    have hl1 := Nat.log2_bounds hm₁.ne'
-    have hl2 := Nat.log2_bounds hm₂.ne'
+    have hl1 := (Nat.log2_eq_iff hm₁.ne').mp rfl
+    have hl2 := (Nat.log2_eq_iff hm₂.ne').mp rfl
     -- m₁ 2^k ≥ 2^(p-1) m₂
     have hkb : m₂.log2 + spec.mantissaBits ≤ m₁.log2 + 1 + k := by omega
     have hq : 2 ^ (spec.mantissaBits - 1) ≤ m₁ <<< k / m₂ := by
