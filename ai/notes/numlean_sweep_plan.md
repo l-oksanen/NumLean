@@ -4401,3 +4401,319 @@ Docs pass for Phase 7.
   `complexSqrt.` names, `Nat.log2_bounds`, the old `_exact` names): no hit. `NumLean.Rounding` is
   still the namespace of the toolkit in `NumLean/Mathlib/Rounding/`, so `NumLean.Rounding.gamma`
   and the like are current. The old paths survive only in historical plans under `ai/notes/`.
+
+### Phase 7: removed and moved names (old → new)
+
+All in namespace `NumLean` unless written otherwise; "deleted" means no replacement name (the
+replacement is said in words). No aliases were kept. The per-step records are in `### s1`–`### s15`.
+
+| old | new | step |
+|---|---|---|
+| `NumLean/Data/Prod/Algebra/Inner.lean` (module `NumLean.Data.Prod.Algebra.Inner`) | `NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean` (module `NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi`; imports only Mathlib) | s1 |
+| `instInnerPi`, `inner_pi_def` (`Mathlib/AdjointSpace/Basic.lean`) | the same names, in `Mathlib/Analysis/InnerProductSpace/ProdPi.lean`, next to `instInnerProd`, `inner_prod_def` | s1 |
+| `@[hierarchy_graph algebra_lawful]` on `class AdjointSpace` (`Mathlib/AdjointSpace/Basic.lean`, which imported `Meta.HierarchyGraph`) | `attribute [hierarchy_graph algebra_lawful] AdjointSpace` in `Interfaces/Algebra/RNorm/Lawful.lean`; `Mathlib/AdjointSpace/Basic.lean` no longer imports `Meta.HierarchyGraph` | s1 |
+| `real_inner_self_nonneg'` | deleted: the class field `AdjointSpace.re_inner_nonneg` | s2 |
+| `fromL2_inner_left`, `toL2_inner_left` | deleted (rfl twins): `AdjointSpace.ofLp_inner_left`, `AdjointSpace.toLp_inner_left`; the user `ContinuousLinearMap.hasAdjoint` uses `ContinuousLinearMap.adjoint_inner_left` of Mathlib | s2 |
+| `ext_inner_left'`, `inner_sub_left'`, `inner_sub_right'`, `inner_sum'` | deleted (no user) | s2 |
+| `ext_inner_right'`, `inner_conj_symm'`, `inner_smul_left'`, `inner_smul_right'`, `inner_add_left'`, `inner_add_right'` | `AdjointSpace.ext_inner_right`, `AdjointSpace.inner_conj_symm`, `AdjointSpace.inner_smul_left`, `AdjointSpace.inner_smul_right`, `AdjointSpace.inner_add_left`, `AdjointSpace.inner_add_right` (`protected`) | s2 |
+| `inner_zero_left'`, `inner_zero_right'`, `inner_neg_left'`, `inner_neg_right'`, `inner_self_eq_zero'` | `AdjointSpace.inner_zero_left`, `AdjointSpace.inner_zero_right`, `AdjointSpace.inner_neg_left`, `AdjointSpace.inner_neg_right`, `AdjointSpace.inner_self_eq_zero` (`protected`, `@[simp]`) | s2 |
+| `real_inner_comm'`, `isBoundedBilinearMap_inner'` | `AdjointSpace.real_inner_comm`, `AdjointSpace.isBoundedBilinearMap_inner` (`protected`) | s2 |
+| `Continuous.inner'`, `ContDiffAt.inner'`, `ContDiff.inner'` | `AdjointSpace.continuous_inner`, `AdjointSpace.contDiffAt_inner`, `AdjointSpace.contDiff_inner` (`protected`, `@[fun_prop]`) | s2 |
+| `fderivInnerCLM'`, `HasFDerivAt.inner'`, `fderiv_inner_apply'`, `deriv_inner_apply'`, `DifferentiableAt.inner'` (`Mathlib/AdjointSpace/Calculus.lean`) | `AdjointSpace.fderivInnerCLM` (a `def`), `AdjointSpace.hasFDerivAt_inner`, `AdjointSpace.fderiv_inner_apply`, `AdjointSpace.deriv_inner_apply`, `AdjointSpace.differentiableAt_inner` (`protected`) | s2 |
+| `Int.floor_intCast_div_natCast` (`Mathlib/Data/Int/Floor.lean`) | deleted: `Int.floor_div_natCast`, `Int.floor_intCast` | s3 |
+| `Nat.log2_bounds` (`Mathlib/Data/Nat/Log2.lean`) | deleted: core's `Nat.log2_self_le`, `Nat.lt_log2_self`, `Nat.log2_eq_iff` | s3 |
+| `Float.Model.UnpackedFloat.ofNat_exact`, `UnpackedFloat.round_exact` | `UnpackedFloat.toReal_ofNat`, `UnpackedFloat.toReal_round` | s3 |
+| `UnpackedFloat.conclude_exact` (`IEEE/Fma.lean`) | private `abs_sub_le_and_isNearestFloat_of_toReal_eq` | s3 |
+| `realAtan2.of_pos`, `realAtan2.of_neg_of_nonneg`, `realAtan2.of_neg_of_neg` | `realAtan2_of_pos`, `realAtan2_of_neg_of_nonneg`, `realAtan2_of_neg_of_neg`; new `realAtan2_eq_arg` | s4 |
+| `complexSqrt.zero`, `complexSqrt.mul_self`, `complexSqrt.ofReal_nonneg` | `complexSqrt_zero`, `complexSqrt_mul_self`, `complexSqrt_ofReal_of_nonneg` | s4 |
+| `realCbrt.of_nonneg`, `realCbrt.of_neg` | `realCbrt_of_nonneg`, `realCbrt_of_neg` | s4 |
+| `realCbrt.pow_three_cbrt` (`realCbrt (x ^ 3) = x`), `realCbrt.pow_three` (`realCbrt x ^ 3 = x`) | `realCbrt_pow_three`, `pow_three_realCbrt` | s4 |
+| private `abs_add_add_le` (`Mathlib/Rounding/DoubleWord.lean`) | deleted (no user left; Mathlib's `abs_add_three`) | s5 |
+| `Rounding.eq_zero_or_two_zpow_le_abs_of_lattice` (`Mathlib/Rounding/DoubleWord.lean`) | the same name, `Mathlib/Rounding/BinaryFormat.lean`, next to `abs_sub_le_of_lattice` | s5 |
+| `SumTree.sumLeaves` | deleted: `SumTree.eval` at `ℝ` | s6 |
+| `SumTree.sumLeaves_eq`, `abs_sumLeaves_le`, `sumLeaves_abs_nonneg` | `SumTree.eval_eq_sum_leaves` (any `[AddCommMonoid M]`), `SumTree.abs_eval_le`, `SumTree.eval_abs_nonneg` | s6 |
+| `SumTree.sumLeaves_sub` | deleted (a list induction after `eval_eq_sum_leaves`) | s6 |
+| `SumTree.sumLeaves_sequential`, `SumTree.sumLeaves_pairwise` | `SumTree.leaves_sequential` (with `eval_eq_sum_leaves`), `SumTree.eval_pairwise` (any `[AddCommMonoid M]`) | s6 |
+| `SumTree.All_sequential` (`Mathlib/Rounding/Loop.lean`) | `SumTree.all_sequential` (`Mathlib/Rounding/SumOrders.lean`, next to `sequential`) | s6 |
+| `Rounding.foldl_zero_add_mul_error_le` | `Rounding.dotLoop_error_le` (states `let S`, `let T`) | s7 |
+| `LawfulRoundingRCOps.norm_foldl_zero_add_mul_error_le` | `LawfulRoundingRCOps.norm_dotLoop_error_le` | s7 |
+| modules `NumLean.Rounding.LinearInterp`, `NumLean.Rounding.LogSumExp` (`NumLean/Rounding/`) | `NumLean.Algorithms.LinearInterp`, `NumLean.Algorithms.LogSumExp` (`NumLean/Algorithms/`); `NumLean/Rounding/` is gone | s8 |
+| `NumLean.Rounding.linearInterp`, `linearInterp_error_le`, `linearInterp_error_le_of_perturb` | `NumLean.Tensor.linearInterp`, `linearInterp_error_le`, `linearInterp_error_le_of_perturb` | s8 |
+| `NumLean.Rounding.sumExp`, `logSumExpNaive`, `softmaxNaive`, `sumExpSub`, `logSumExp`, `softmax` | `NumLean.Tensor.*` | s8 |
+| `NumLean.Rounding.isFinite_exp_of_isFinite_sumExp`, `sumExp_error_le`, `logSumExpNaive_error_le`, `softmaxNaive_error_le`, `logSumExp_error_le(_of_huge_spread)`, `softmax_error_le(_of_huge_spread)` | `NumLean.Tensor.*` | s8 |
+| `NumLean.Rounding.LogSumExp.{one_le_sum_exp_sub_maxEntry, isFinite_exp_sub_of_isFinite_sumExpSub, sumExpSub_error_le(_of_huge_spread), maxEntry_sub_le_of_spread_le, logSumExp_error_le_of_sum_error_le, softmax_error_le_of_sum_error_le}` | `NumLean.Tensor.LogSumExp.*` | s8 |
+| `NumLean.Rounding.LogSumExpNaive.{sumRelError, sumRelError_nonneg}` | `NumLean.LogSumExpNaive.*` | s8 |
+| `NumLean.Rounding.LogSumExp.{sumRelError, termError, termErrorOfHugeSpread, sumRelErrorOfHugeSpread, shiftPerturbation, *_nonneg, exp_sub_error_le, exp_sub_error_le_of_huge_spread}` | `NumLean.LogSumExp.*` | s8 |
+| `Real.log_sum_exp_shift` | `Real.logSumExp_sub_const` (new `Real.logSumExp`, `Real.softmax` and their lemmas) | s9 |
+| tests `Float.logSumExpNaive_err` (`Tests/LogSumExp.lean`), `Float.unitRoundoff_le_half` (test-local), `Float.linearInterp_err` (`Tests/LinearInterp.lean`) | `Float64.logSumExpNaive_err`, `Float64.unitRoundoff_le_half`, `Float64.linearInterp_err` | s11-s13 |
+
+Statement changes without a rename (records `### s3`, `### s7`, `### s11`–`### s13`): `IEEEBinary.toReal_of_unpack_eq_pow_ten` and `ofScientific_error_le_of_table` are stated with `precision F`; `dotLoop_error_le` and `affine_foldl_mul_error_le` state `let S`, `let T`; `Tensor.rnorm_error_le` states `let D := 2 * Rounding.loopUnderflow u η N`; the `LogSumExp` and `LinearInterp` bounds take `x : R^[n]`/`R^[n + 1]`, compare with `Real.logSumExp (toRealVec x)`, `Real.softmax`, `Real.linearInterp (toRealVec f)`, and state `let u`, `η`, `S`, `θ`, … with the hypothesis `θ < 1` or `0 < M` after the colon where the record says so.
+
+## C4: removed and renamed names (old → new), all phases
+
+The reference for downstream users (SciLeanFMM, SciLeanFEM, SciLean, SciLeanAMR, SciLeanPPL,
+LeanSpecialFunctions, NumLeanOpenCL). It merges the six per-phase tables (`### Phase 1: removed and
+moved names` … `### Phase 6: …`, which stay as history) and `### Phase 7: removed and moved names`.
+Rows are in phase order. The column *old* is the name before the sweep; a name that was renamed in one
+phase and again later has one row, old → final (the *new* cell names the intermediate step). "Deleted" says what replaces the name. Names written without a namespace are in `NumLean`.
+The *phase* column is the phase (Phases 1–3 have no step column in their tables) and, where the
+per-phase table has one, the step.
+
+| old | new | phase |
+|---|---|---|
+| `NumLean.Mathlib.{Calculus, Calculus.TDeriv, FiberedAddTorsor{,.Basic,.Discrete,.MProd,.Prod,.Topology}, IsContinuousLinearMap}` (`HasTDerivAt`, `tderiv`, `FiberedAddTorsor`, `IsContinuousLinearMap`, `fun x =>L[R]`) | deleted | 1 |
+| `NumLean.Misc.{CuTe, CuTe.Visualize, VerifiedTensor}` (`NumLean.Cute.*`, `CuteVis.*`) | deleted | 1 |
+| `NumLean.Meta.ForAll.RcoNat` (`rcoNatEntries(From)`, `mem_rcoNatEntries(From)`, `forAllInRcoNat*Loop`, `instForAllIn'RcoNat*`, `instLawfulForAllIn'RcoNat*`), `ForAllSimple` | deleted (`RcoNative` is the Nat loop backend) | 1 |
+| `NumLean.Data.HTuple.RangeNotation` (`hr[…]`, `RangeParts`, HTuple meta helpers) | deleted; `hrange_axis` syntax category moved to `Data/Tensor/SliceNotation.lean` | 1 |
+| `NumLean.Data.HTuple.RangeIteratorSpec` (`HTuple.Range.LawfulForInProfile`, `Std.Do.Spec.forIn'_rco_htuple`) | deleted | 1 |
+| `HTuple.Range.toList`, `toList_leaf`, `toList_unit`, `toList_prod`, `length_toList`, `mem_of_mem_toList` | deleted (tests use `HTuple.Range.card`) | 1 |
+| `NumLean.Data.Vector.TensorType.CopySlice` (all commented out) | deleted; `Data/Vector.lean` imports `TensorType.CopyGather` | 1 |
+| `NumLean.Data.Tensor.{FinIndex, Ops}` (`Tensor.FinIndex`) | deleted (`Interfaces/RealModel.lean` no longer needs `Ops`) | 1 |
+| `Layout.Compact.injective`, `Layout.row`, `Layout.col`, `shapeTreeOfTerm`, `shapeTreeOfExpr?`, `shapeTreeOfExpr`, `Tensor.extComp`, `Tensor.size_eq_card`, `Tensor.get_ofVector`, `Ragged.segment_access`, `LookupMap.table_size_eq` | deleted (`table_size_eq` → `attribute [simp] LookupMap.table_size`; `getElem_ofVector` is proved directly) | 1 |
+| `size_data_of_shape_eq` (`NDArray.lean`) | deleted, proof inlined into `NDArray.toTensor?` | 1 |
+| `rewriteByConv`, namespace `SciLean` of `Meta/RewriteBy.lean` | deleted / `NumLean` | 1 |
+| `Visualize.str`, `Visualize.obj`, `Visualizer.toRpc`, `Visualizer.javascriptFor`, `Visualize.HighRankLayoutVis`, `generateHierarchyGraph`, `generateHierarchyGraphJson` | deleted (`Visualizer.toRpc` inlined into `Visualizable.toRpc`) | 1 |
+| `edgeKindJson`, `nameJson`, `nameArrayJson`, `classNodeJson`, `classEdgeJson`, `instanceEdgeJson`, `hierarchyGraphJson`, `Visualize.javascriptMeta` | deleted (`Lean.toJson`, `Visualize.javascript`); hierarchy graph structures moved to `Meta/HierarchyGraph/Types.lean`, `Visualize.javascript` to `Meta/Visualize/JavaScript.lean`; `hierarchyGraphJsonCmd` → `printHierarchyGraphCmd` | 1 |
+| `hhihi` and the `RealModel.lean` examples; bridge round-trip and defeq examples of `Interfaces/Algebra/*/Lawful.lean`, `Interfaces/Module/Lawful.lean`, `ToReal.lean`, `Data/Prod/Algebra/{Group,Ring}.lean`; scalar and `HTuple` examples | deleted / moved to `Tests/RealModel.lean`, `Tests/BridgeRoundTrip.lean`, `Tests/ComplexModel.lean`, `Tests/IntegerTensors.lean`, `Tests/TensorNormedInstances.lean`, `Tests/Complex32Tensor.lean`, `Tests/Complex64TensorAlgebraEval.lean`, `Tests/FastLiterals.lean`, `Tests/VectorSpaceDiamonds.lean` | 1 |
+| `NumLean.Data.Scalars.{IEEE,Float64,Float32}.Bits` (`Float.toBits_injective`, `Float32.toBits_injective`, `Float.Model.ofBits_toBits`, `Float32.Model.ofBits_toBits`) | deleted (Batteries: `Float.toBits_inj`, `Float32.toBits_inj`, `Float.ofBits_toBits`, `Float32.ofBits_toBits`); `toNat_one_append` → `IEEE/Pack.lean` | 1 |
+| `NumLean.Data.Scalars.UInt8{,.Algebra,.Basic,.HasFlatRepr}`, `Float32.Basic` | deleted; the `UInt8` instances are in `Data/Scalars/Integers.lean`; new `Data/Scalars/Real/HasFlatRepr.lean` | 1 |
+| `NumLean.Interfaces.Module.Basic` | deleted (docstring in `Interfaces/Module.lean`) | 1 |
+| `export` and `Field` import of `Interfaces/Algebra/RNorm.lean` | deleted (`NormedGroup/Basic.lean` imports `Interfaces.Algebra`) | 1 |
+| `getElem_copySliceSelf {m}` binder; unused-variable binders of `Vector/TensorType.lean` and `Vector/TensorAlgebra/Core.lean` | removed / renamed `_h…` | 1 |
+| decLL/decLE fields (commented out), `registerTraceClass `getElem_notation` | deleted | 1 |
+| `LawfulGroupOps.{div_eq_mul_inv, zpow_zero, zpow_succ, zpow_neg}`, `LawfulFieldOps.{div_eq_mul_inv, zpow_zero, zpow_succ, zpow_neg}` | `LawfulDivInvMonoidOps.{div_eq_mul_inv, zpow_zero, zpow_succ, zpow_neg}` (new class, parent of both) | 2 |
+| `TensorScatterAddOps.toVector_tensorScatterAdd` | `LawfulTensorScatterAddOps.toVector_tensorScatterAdd` (`@[simp]` field) | 2 |
+| `ArrayType.get_eq_getElem` | `ArrayType.get_eq` | 2 |
+| `FinRangeView.toFin_fromFin_apply`, `FinRangeView.fromFin_toFin_apply`, `FinRangeView.entries_eq_finRange` | the fields `FinRangeView.toFin_fromFin`, `fromFin_toFin` (`@[simp]`), `FinRangeView.entries_eq` | 2 |
+| `LawfulFold.entries` | `NumLean.entries` | 2 |
+| `Size`, `IndexType.toSize` (`toSize := ⟨⟩`), `DefaultIndexOfRank` | deleted | 2 |
+| `LawfulRealModel`, `instLawfulRealModelReal` | `LawfulRealModelOps`, `instLawfulRealModelOpsReal` | 2 |
+| `[LawfulModuleOps K X]` binder of `HasFlatRepr.LawfulAddMonoidOps`, `HasFlatRepr.LawfulAddGroupOps` and their scalar instances | removed | 2 |
+| `ratToFloat`, `ratToFloat32` | `Float64.ofRat`, `Float32.ofRat` (P2 gave `Float.ofRat`, P4 s2 moved it into `NumLean.Float64`) | 2 |
+| own `OfNat UInt8`, `NatCast UInt8` instances | core `UInt8.instOfNat`; `attribute [instance] UInt8.natCast` | 2 |
+| hand-written `Axpy K K` instances at `Float`, `Float32`, `Complex64`, `Complex32`, `ℝ`, `ℂ`, `LawfulAxpy ℝ ℝ`/`ℂ ℂ` | `Axpy.ofSMulAdd K K`, `Axpy.lawfulAxpy_ofSMulAdd` | 2 |
+| `LawfulNormedAddMonoidOps`, `NormedMonoidOps`, `LawfulNormedMonoidOps`, `NormedGroupOps`, `LawfulNormedGroupOps` | deleted | 2 |
+| `instLawfulNormedAddMonoidOpsOfNormedAddCommGroup`, `instNormedMonoidOpsOfNormedCommGroup`, `instLawfulNormedMonoidOpsOfNormedCommGroup`, `instNormedGroupOpsOfNormedCommGroup`, `instLawfulNormedGroupOpsOfNormedCommGroup`, `Bridge.metricSpaceOfRNorm'`, `Bridge.rnorm_div_eq_rnorm_inv_mul`, `Bridge.instNormedCommGroupOfOps` | deleted | 2 |
+| `LawfulNormedAddGroupOps E [NormedAddGroupOps R E]` | `LawfulNormedAddGroupOps E [RNorm E R] [AddGroupOps E]` (binder shorthand `[NormedAddGroupOps R E]` still works) | 2 |
+| `Bridge.metricSpaceOfRNorm` (four norm-law hypotheses), `Bridge.rnorm_sub_eq_rnorm_neg_add` (`rnorm_neg` hypothesis) | the same names, taking `[LawfulNormedAddGroupOps E]` | 2 |
+| `NormedRingOps R K`, `NormedFieldOps R K`, their `attribute [instance 200]` lines and priority-50 blanket instances | deleted; binders `[RNorm K R] [RingOps K]` / `[RNorm K R] [FieldOps K]` | 2 |
+| `instNormedRingOpsOfNormedCommRing`, `instNormedFieldOpsOfNormedField` | deleted (`RNorm K ℝ` from `instNormedAddGroupOpsOfNormedAddCommGroup`) | 2 |
+| `LawfulNormedRingOps K [NormedRingOps R K]`, `LawfulNormedFieldOps K [NormedFieldOps R K]` (each with its own copy of the four norm laws) | `LawfulNormedRingOps K [RNorm K R] [RingOps K]` (extends `LawfulNormedAddGroupOps K, LawfulRingOps K`, only `rnorm_mul_le`), `LawfulNormedFieldOps K [RNorm K R] [FieldOps K]` (only `rnorm_mul`) | 2 |
+| `NormedAlgebraOps`, `NormedAlgebraOps.algebraMap`, `NormedAlgebraOps.toSMul`, `LawfulNormedAlgebraOps` | `AlgebraOps`, `AlgebraOps.algebraMap`, `AlgebraOps.toSMul`, `LawfulAlgebraOps` (extends `LawfulModuleOps`; the six module fields are in `LawfulModuleOps` only) | 2 |
+| `instNormedAlgebraOpsOfNormedAlgebra`, `instLawfulNormedAlgebraOpsOfNormedAlgebra` | `instAlgebraOpsOfNormedAlgebra`, `instLawfulAlgebraOpsOfNormedAlgebra` | 2 |
+| `RCOps.toNormedFieldOps`, `RCOps.toNormedAlgebraOps` (parents `NormedFieldOps R K`, `NormedAlgebraOps R K`) | `RCOps.toFieldOps`, `RCOps.toRNorm`, `RCOps.toAlgebraOps` | 2 |
+| `RCOps.machinePrec`, `LawfulRCOps.machinePrec_nonneg` | `ROps.machinePrec` (no complex row); `machinePrec_nonneg` deleted (`LawfulROps.toReal_machinePrec`) | 2 |
+| `norm_eq_toReal_rnorm_of_rclike` | `norm_eq_toReal_rnorm` | 2 |
+| `inferRCLike`, the `RCOps ℝ K` builder `rclikeOfRCOps` | one `rclikeOfRCOps (K) {R} [ROps R] … [LawfulAlgebraOps R K]`; new `LawfulROps.ofRealHom`, `instLawfulAlgebraOpsOfLawfulROps` | 2 |
+| `instNormedMonoidOpsProd`, `instNormedGroupOpsProd`, `instLawfulNormedAddMonoidOpsProd`, `instNormedRingOpsProd`, `NumLean.Data.Prod.Algebra.NormedField` (`instNormedFieldOpsProd`) | deleted | 2 |
+| `instLawfulNormedAddGroupOpsProd [NormedAddGroupOps R A] …`, `instLawfulNormedRingOpsProd [NormedRingOps R A] …` (own norm-law proofs) | the same names over `[RNorm A R] [AddGroupOps A]` / `[RNorm A R] [RingOps A]`; the ring one proves only `rnorm_mul_le` | 2 |
+| `toReal_rnorm_prod_sq` (`Data/Prod/Algebra/Inner.lean`), `toReal_rnorm_prod_eq_norm₂` (`Mathlib/AdjointSpace/Basic.lean`) | deleted (`LawfulRNormInner.rnorm_eq_norm₂`) | 2 |
+| private `star_zero'`, `star_sum'`, `reK_sum`, inline `hmap` of `toReal_inner` (`Data/Tensor/Algebra/Lawful.lean`) | `LawfulRCOps.star_zero`, `LawfulRCOps.starAddMonoidHom`, `LawfulRCOps.reAddMonoidHom`, `map_sum`, `LawfulROps.toRealHom` | 2 |
+| tests `tensor_toReal_rnorm_sq_{real,real',complex,complex'}`, the `instNormedCommGroupOfOps` round trips, the `RCOps.machinePrec` complex rows | deleted | 2 |
+| `NumLean.Meta.ForAll.RcoNativeStep`, `rcoNativeEntriesFrom`, `rcoNativeEntries`, `LawfulRcoNativeStep`, `mem_rcoNativeEntries`, `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`, `instRcoNativeStep{Nat,Int,UInt64,USize}` (copies in `Meta/ForAll/RcoNative.lean`) | deleted; the `NumLean.*` versions of `Interfaces/Fold/RcoNative.lean` are the only ones. The Meta `LawfulRcoNativeStep` fields (`card`, `entryEquiv`, `entries_eq_finRange`) are gone | 3 |
+| `forAllInRcoNativeLoop`, `forAllInRcoNativeLoop_eq_foldl` | deleted; `foldRcoNativeLoop`, `foldRcoNativeLoop_eq_foldl` (`Interfaces/Fold/RcoNative.lean`) | 3 |
+| `rcoNativeEntriesFrom_{nat,int,uint64}_{ge,nodup,mem}`, `rcoNativeEntries_{nat,int,uint64}_{nodup,mem}` (private), `instLawfulRcoNativeStep{Nat,Int,UInt64}` | `rcoNativeEntriesFrom_ge`, `rcoNativeEntriesFrom_nodup`, `rcoNativeEntriesFrom_mem`, `instLawfulRcoNativeStep` (generic over `Std.IsLinearOrder`, `Std.LawfulOrderLT`; `USize` is lawful now) | 3 |
+| `rcoNativeEntries_zero_nat_map_val`, `Fold.finViewZeroNat`, `Fold.fold_zeroNat_eq_fin_foldl` | deleted (`rcoNativeEntries_nat_map_val`, `finViewNat 0 n`, `fold_nat_eq_fin_foldl 0 n`) | 3 |
+| `RcoNativeStep` fields | new fields `lt_next`, `next_le_of_lt` | 3 |
+| `NumLean.Meta.ForAll.ForAllIn'`, `LawfulForAllIn'` | `NumLean.ForAllIn'`, `NumLean.LawfulForAllIn'` (`Interfaces/Fold/ForAllIn.lean`) | 3 |
+| `NumLean.Meta.ForAll.ForAllIn` (unprimed) and its instance | deleted (no user) | 3 |
+| `NumLean.Meta.ForAll.forAllInRcoNativeMProd{2..6}Loop`, `instForAllIn'RcoNative{,MProd2..6}`, `instLawfulForAllIn'RcoNative{,MProd2..6}` | same names in `NumLean` (`Interfaces/Fold/ForAllIn.lean`; the loops, instances and `forAllInRcoNativeMProd{n}Loop_eq_foldRcoNativeLoop` are generated by `rco_native_mprod_loop n`) | 3 |
+| `forAllInRcoNativeMProd{2..6}Loop_eq_foldl` | `forAllInRcoNativeMProd{n}Loop_eq_foldRcoNativeLoop` (+ `foldRcoNativeLoop_eq_foldl`) | 3 |
+| `NumLean.Meta.ForAll.ForAllInProfile`, `LawfulForAllInProfile` and their instances | `NumLean.ForAllInProfile`, `NumLean.LawfulForAllInProfile` (`Data/HTuple/ForAllIn.lean`) | 3 |
+| `NumLean/Meta/ForAll/{Basic,RcoNative,HTuple}.lean` | `Interfaces/Fold/ForAllIn.lean`, `Data/HTuple/ForAllIn.lean` (only `Meta/ForAll/Notation.lean` is left in `Meta/ForAll/`) | 3 |
+| `for_all_fast` target `NumLean.Meta.ForAll.ForAllIn'.forAllIn'` | `NumLean.ForAllIn'.forAllIn'` | 3 |
+| `inferForAllControlInfo`, `inferForAllFastControlInfo` (builtin handlers), `inferForAllControlInfoNested`, `inferForAllFastControlInfoNested`, `expandDoForAll`/`expandDoForAllFast` bodies, `elabDoForAll`/`elabDoForAllFast` bodies | `expandForAllPattern`, `forAllControlInfo`, `elabDoForAllCore`; the `meta` handlers `inferForAllControlInfo`, `inferForAllFastControlInfo`, `elabDoForAll`, `elabDoForAllFast`, `expandDoForAll`, `expandDoForAllFast` are wrappers; the two `builtin_doElem_control_info` registrations are gone | 3 |
+| `NumLean/Data/Vector/RangeIterator.lean`: `Vector.Range.{cons,head_cons,tail_cons,Valid,instMembershipRcoVector}`, `forInLeafStep` copy, `ForInRank`, `instForIn'RcoVector`, `forInRange`, `card`, `linearIndex`, `Enum`, `Enum.Valid`, `instMembershipEnum`, `instForIn'Enum`, `forInEnum`, `instHasEnumRcoVector` | deleted (kept: `FoldProfile`, `HTuple.Range.foldRange`, owner decision) | 3 |
+| `List.foldl_eq_of_perm_of_nodup_pairwise_commutes` | `List.foldl_eq_of_perm_of_pairwise_commutes_distinct` (no `_hnodup` argument; P3 put it in `NumLean.Fold.List`, P6 s19 moved it to `Mathlib/Data/List/Fold.lean`) | 3 |
+| `Fold.List.Perm.of_nodup_of_forall_mem_iff`, `List.subtype_ext_of_map_val_eq`, private `map_finRange_add_eq_range'`, `NumLean.List.foldl_append_singleton`, `foldl_append_singleton_nil`, `flatten_map_singleton` | deleted (`List.perm_ext_iff_of_nodup`, `List.map_injective_iff.2 Subtype.val_injective`, `List.range'_eq_map_range` + `List.map_coe_finRange_eq_range`) | 3 |
+| private `Fold.List.foldl_add_eq_add_sum` (×2), private `Fold.List.foldl_mul_eq_mul_prod`, `Fold.foldl_guarded_eq_filterMap`, private `RangeMonoEmbedding.foldl_guarded_eq_filterMap`, hand-written `FinRangeView.sum_entries_eq_fin_sum`, `fold_eq_fin_sum` | `List.foldl_mul_eq_mul_prod`, `List.foldl_add_eq_add_sum` (`@[to_additive]`), `List.foldl_guarded_eq_filterMap` in the new `Mathlib/Data/List/Fold.lean`; `FinRangeView.sum_entries_eq_fin_sum`, `fold_eq_fin_sum` generated by `@[to_additive]` under the same names | 3 |
+| `FinRangeView` fields `fromFin`, `mem_fromFin`, `toFin`, `toFin_fromFin`, `fromFin_toFin`, `entries_eq` (with `fromFin`) | fields `size`, `equiv`, `entries_eq`; `fromFin`, `toFin`, `mem_fromFin`, `toFin_fromFin`, `fromFin_toFin` are derived; `FinRangeView.rangeIsoFin` deleted (= `view.equiv`) | 3 |
+| `Fold.fold_ext` proof (about 100 lines) | same statement, proved from `fold_getElem_setElem_ext`; new `instance LawfulSetElem cont (Fin n)` (`Interfaces/SetElem.lean`) | 3 |
+| `RangeEquiv`, `RangeIso`, `RangeEmbedding`, `RangeMonoEmbedding` binders `[Fold] [LawfulFold]` | only `[FoldEntries]` (`ofSubtypeEquivAll`, `fold_eq_of_pairwise_commutes`, `RangeIso.fold_eq`, `fold_eq_guarded` keep `[Fold] [LawfulFold]`) | 3 |
+| `fold_htuple_outer_inner_eq_prod`, `fold_rco_outer_inner_eq_prod`, `tensorScatterAdd_eq_orderedFold`, `tensorScatterContributionSum_eq_finsetSum` | deleted | 3 |
+| private `Fold.mem_prodEntries`, `prodEntries_nodup` (`LawfulFold` binders) | public `Fold.mem_prodEntries`, `Fold.prodEntries_nodup` (hypotheses on the factors' entries) | 3 |
+| the inlined pairing and entries script of `htupleProdRangeIso` | `HTuple.Range.prodEquiv`, `HTuple.Range.entries_prod_eq_map_prodEntries`; `htupleProdRangeIso` is `HTuple.Range.prodRangeIso` (P3 named them `htupleProdEquiv`, `foldHTupleEntries_prod`; P6 s22 renamed them) | 3 |
+| `[DecidableLT α]` binder of the declarations in `Data/HTuple/Fold.lean`, `[LawfulFold]` binder of `fold_htuple_prod_eq_outer_inner` and `fold_rco_prod_eq_outer_inner` | removed (unused) | 3 |
+| `LexOrder`/`ColexOrder`/`ElementwiseOrder` `linearOrderOf`/`ltOf`/`leOf` bodies (×3) | `linearOrderOfVal`, `ltOfVal`, `leOfVal` and one-liners; the 13 × 12 scalar instances by `wrapper_linear_orders`, `wrapper_orders` | 3 |
+| `NumLean.List.lexLT`, `lexLE`, `colexLT`, `colexLE`, `elementwiseLT`, `elementwiseLE` | deleted (unused) | 3 |
+| the four tuple-index macro bodies in `Interfaces/SetElem.lean` | one `private meta def tupleIndexTerm` | 3 |
+| `Float.ofRat`, `Float.exactFloor`, `Float.exactCeil`, `Float.exactRound`, `Float.floorInt`, `Float.two63`, `Float.exactFma`, `Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`, `Float.ofScientific_error_le`, `Float.isFinite_pi`, `Float.pi_error_le` | the same names in `NumLean.Float64` | 4 s2 |
+| `Float.cellIndex`, `Float32.cellIndex` | deleted: `ROps.cellIndex` is `IEEEBinary.cellIndex` of the format primitives | 4 s2, s6 |
+| instances `instROpsFloat`, `instIEEEBinaryFloat`, `instLawfulRoundingROpsFloat`, `instAxpyFloat`, `instFieldOpsFloat`, `instLawfulRoundingTensorRingOpsBufferFloat`, `instRCOpsFloatComplex64`, `instSMulFloatComplex64` (scalar), `instLawfulRoundingComplexTensorRingOpsBufferComplex64Float` | the same with `Float64` (`instROpsFloat64`, …) | 4 s2 |
+| `LawfulRoundingROps.zero_add_exact`, `neg_exact`, `abs_exact`, `max_exact`, `min_exact`, `floor_exact`, `ceil_exact`, `round_exact`, `sub_floor_exact`, `floorInt_exact`, `cellIndex_exact` (fields and theorems) | `toReal_zero_add`, `toReal_neg`, `toReal_abs`, `toReal_max`, `toReal_min`, `toReal_floor`, `toReal_ceil`, `toReal_round`, `toReal_sub_floor`, `floorInt_eq`, `cellIndex_eq` | 4 s4 |
+| `IEEEBinary.*_exact` theorems (same list) | `IEEEBinary.toReal_*`, except `IEEEBinary.floorInt_exact` → `IEEEBinary.floorInt_eq_floor_toReal` | 4 s4 |
+| `Rounding.IsRoundingModel.zero_add_exact` (field) | `toReal_zero_add` | 4 s4 |
+| `cellIndex_eq_clamp_floor` (`Rounding/LinearInterp.lean`) | `LawfulRoundingROps.cellIndex_eq_clamp_floor` (`Interfaces/Rounding/ROps.lean`) | 4 s6 |
+| private `Float64.ofNat_small`, `Float32.ofNat_small` (`*/Rounding.lean`) | deleted: `IEEEBinary.ofScientific_error_le_of_table` | 4 s7 |
+| private `Float.Model.UnpackedFloat.sub_spec` | deleted: `UnpackedFloat.sub_eq_add_neg` and the `add` lemmas | 4 s8 |
+| private `mul_finite_err`, `div_finite_err` (`IEEE/OfScientific.lean`) | deleted: `UnpackedFloat.toReal_mul_finite_error_le`, `toReal_div_finite_error_le` | 4 s9 |
+| `UnpackedFloat.mul_finite_isCanonical`, `toReal_mul_finite_error_le`, `div_finite_isCanonical`, `toReal_div_finite_error_le` in `IEEE/OfScientific.lean` | same names, in `IEEE/Ops.lean` | 4 s9 |
+| `UnpackedFloat.isFinite_round`, `unpack_pack_finite_of_lt` (`IEEE/OfScientific.lean`) | same names, in `IEEE/Ops.lean` and `IEEE/Pack.lean` | 4 s9 |
+| `one_le_precision`, `two_le_precision`, `unitRoundoff_eq_zpow` (`IEEE/ErrorFree.lean`), `abs_toReal_le_maxFinite`, `maxFinite_nonneg` (`IEEE/Exact.lean`) | same names, in `IEEE/Binary.lean` | 4 s10 |
+| `DoubleDouble.ofF`, `toReal_ofF`, `isNormalized_ofF` | `DoubleDouble.ofFloat`, `toReal_ofFloat`, `isNormalized_ofFloat` | 4 s11 |
+| `ratToUnpackedFloat` | `Float.Model.UnpackedFloat.ofRat` | 4 s12 |
+| `ofBits64`, `ofBits32` | `bitsValue64`, `bitsValue32` | 4 s12 |
+| `toReal_float_ofBits`, `toReal_float32_ofBits` | `Float64.toReal_ofBits`, `Float32.toReal_ofBits` | 4 s12 |
+| `Complex64.signBit`, `Complex64.copySign`, `Complex32.signBit`, `Complex32.copySign` | `Float64.signBit`, `Float64.copySign`, `Float32.signBit`, `Float32.copySign` | 4 s13 |
+| `npowRecComplex64`, `zpowRecComplex64`, Complex32's `NumLean.npowRec`, `NumLean.zpowRec` | deleted: Mathlib's `npowBinRec`, `zpowRec` (repeated squaring) | 4 s13 |
+| `toComplex_complex`, `ofComplex_complex` | `RCOps.toComplex_eq_self`, `RCOps.ofComplex_eq_self` | 4 s14 |
+| `RNorm.ofNorm` in `Real/Algebra.lean` | same name, in `Interfaces/Algebra/RNorm/Lawful.lean` | 4 s14 |
+| `Complex64.pushIndex`, `Complex64.pushStrides` | `HTuple.pushTo`, `HTuple.pushAllTo`, `Tensor.Layout.pushTo` | 4 s15 |
+| modules `Data/ArrayType/Impl/TensorType`, `Data/ArrayType/Impl/TensorAlgebra`, `Data/Scalars/Complex64/Impl/TensorAlgebra` | `Data/ArrayType/StridedTensorType`, `Data/ArrayType/StridedTensorAlgebra`, `Data/Scalars/Complex64/NativeTensorAlgebra` | 4 s15 |
+| `Tensor.instSMulFloatComplex64`, `Tensor.instAxpyFloatComplex64`, `Tensor.instInnerFloatComplex64` | `Tensor.instSMulRealComplex64`, `Tensor.instAxpyRealComplex64`, `Tensor.instInnerRealComplex64` | 4 s16 |
+| `Tensor.instSMulFloat32Complex32Tensor`, `instAxpyFloat32Complex32Tensor`, `instInnerFloat32Complex32Tensor` | generic `Tensor.instSMulReal`, `Tensor.instAxpyReal`, `Tensor.instInnerReal` | 4 s16 |
+| `Tensor.realScal`, `Tensor.realAxpy` (Complex64, native) | `Complex64.realScal`, `Complex64.realAxpy`; the `Tensor.` names are now the generic defs | 4 s16 |
+| `Tensor.realDot` | `Complex64.realInner` (native) / `Tensor.realInner` (generic) | 4 s16 |
+| `Tensor.realScal32`, `realAxpy32`, `realDot32` | `Tensor.realScal`, `realAxpy`, `realInner` | 4 s16 |
+| `Tensor.realDot32Loop`, `Tensor.realDot32Impl` | deleted: `Tensor.realInnerLoop`, `Tensor.realInnerImpl` | 4 s16 |
+| `Tensor.realScalNative`, `realAxpyNative`, `realDotNative` | `Complex64.realScalNative`, `realAxpyNative`, `realInnerNative` | 4 s16 |
+| `Tensor.ofBytesUnchecked`, `Tensor.elemCount` | `Complex64.ofBytesUnchecked`, `Complex64.elemCount` | 4 s16 |
+| `Tensor.size_data_complex64`, `Tensor.size_data_complex32` | deleted: `x.size_data` | 4 s16 |
+| module `Data/Scalars/Complex32/RealAction` | deleted: `Data/Tensor/Algebra/RealAction` (generic) | 4 s16 |
+| private `congrArgTwo` (`ByteRepr/Scalars.lean`) | deleted: core's `congr`/`congrArg` (`congrArg₂` is Batteries') | 4 s17 |
+| `Complex64.read`, `write`, `uread`, `uwrite`, `readImpl`, `writeImpl`, `ureadImpl`, `uwriteImpl` and the `Complex32` ones | deleted: `ByteRepr.ofEquiv` of the product instance | 4 s17 |
+| `readUInt16_congr`, `readUInt32_congr`, `readUInt64_congr`, `readFloat32_congr`, `readFloat_congr` | deleted (no users; the `_congr_offset` lemmas stay) | 4 s18 |
+| `blockComponent_lt` (`Data/Vector/TensorType/CopyGather.lean`), `ArrayType.block_index_lt` | `Nat.mul_add_lt_mul_of_lt_of_lt_right` (`Mathlib/Data/Nat/Block.lean`) | 5 s2 |
+| `Buffer.mul_add_le_mul`, `Buffer.mul_add_le_of_lt_div`, `Buffer.mul_add_le_or`, `Buffer.add_mul_le_of_le_div` | `Nat.mul_add_le_mul_of_lt`, `Nat.mul_add_le_of_lt_div`, `Nat.mul_add_le_or_mul_add_le_of_ne`, `Nat.add_mul_le_of_le_div` | 5 s2 |
+| `ArrayType.div_lt_of_lt_mul'`, `ArrayType.mod_lt_of_lt_mul'` | `Nat.div_lt_of_lt_mul_comm`, `Nat.mod_lt_of_lt_mul` | 5 s2 |
+| `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt` (two copies each, `Interfaces/Fold/RcoNative.lean`), `Buffer.toNat_add_one_of_lt`, `Buffer.toNat_add_of_lt_size` | `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`, `USize.toNat_add_of_lt_size` (root namespace, `Mathlib/Data/UInt.lean`) | 5 s3 |
+| `Tensor.nat_all_eq_true_iff_forall_fin` | `Nat.all_eq_true_iff_forall_fin` (`Mathlib/Data/Nat/All.lean`) | 5 s4 |
+| `Tensor.decidableForallFin` | deleted (unused; core's `Nat.decidableForallFin` is the same instance) | 5 s4 |
+| `Buffer.heq_of_size_eq`, `Buffer.heq_of_size_eq_of_prop` | `heq_of_forall_lt_eq`, `heq_of_forall_pred_eq` (`Mathlib/Logic/HEq.lean`) | 5 s5 |
+| `Buffer.read_eq_of_offset_eq` | `ByteRepr.read_eq_of_offset_eq` | 5 s5 |
+| `Buffer.congr_usizeFn`, `Buffer.congr_usizeFn₂`, private `read_congr_rel` | deleted: `by congr 1; exact …`, `hab.2` | 5 s5 |
+| `readLE_congr` | deleted (`readLE_congr_offset` and the class law `ByteRepr.read_congr` remain) | 5 s5 |
+| `Tensor.offsetNat`, `Tensor.offsetNat_eq` | `Buffer.getNat!`, `Buffer.getNat!_eq` (and `(b.get! i).toNat` at 294 sites) | 5 s6 |
+| `LookupMap` fields `table_size`, `table_bound`; `LookupMap.Valid` (a `def`) | field `valid : LookupMap.Valid m n table`; `Valid` a `structure … : Prop` with fields `size_eq`, `getNat!_lt`; `LookupMap.table_size` is a `@[simp]` theorem | 5 s7 |
+| `Ragged.start_le_end`, `Ragged.end_le_values` | `Ragged.start_le_finish`, `Ragged.finish_le_nValues` | 5 s8 |
+| `Ragged.start_add_length_le_values` | deleted: `Ragged.start_add_segmentLength_le`; new `Ragged.segmentLength`, `Ragged.start_add_segmentLength` | 5 s8 |
+| `Tensor.OffsetsValid` (a `def`) | `structure … : Prop`, fields `size_pos`, `getNat!_zero`, `getNat!_le_getNat!`, `getNat!_le`; `Ragged.offset_zero` is stated with `getNat!` | 5 s8 |
+| `Bucketed.Certificate`, `Bucketed.LinearCertificate` (16-fold `∧`) | `structure … : Prop`, fields in `### s9` | 5 s9 |
+| `Certificate.key_bound`, `permutation_bound`, `inverse_bound`, `sortedness`, `stability`, `offsets_end`, `offsets_bound`, `offsets_nondecreasing` (and the projections `keys_size`, …, `offset_span_iff`) | the fields `key_lt`, `permutation_lt`, `inverse_lt`, `sorted`, `stable`, `offsets_last`, `offsets_le`, `offsets_mono` (same names for the others) | 5 s9 |
+| `Bucketed.certificate` (field), `Bucketed.inverse_permutation`, `permutation_inverse`, `sortedness`, `stability`, `offset_span_iff`, `offsets_valid` | field `Bucketed.valid`; the others deleted (`bucketed.valid.<field>`) | 5 s9 |
+| `LinearCertificateChecked`, `linearCertificateChecked_iff` | deleted: `decideLinearCertificate` decides `LinearCertificate` | 5 s9 |
+| `Tensor.gather_access`, `Bucketed.gather_access` | `Tensor.getElem_gather`, `Bucketed.getElem_gather` | 5 s10 |
+| `Bucketed.offsets_valid_for_ragged` | `Bucketed.offsetsValid` | 5 s10 |
+| `Tensor.writeBlock`, `writeBlockImpl`, `writeBlockLoop`, `size_writeBlock`, `get_writeBlock_of_not_mem`, `get_writeBlock_of_mem` | deleted: `ArrayType.copyRange x.data 0 ks off (nI * nX) _ _` and its laws; new `Bytes.copyRangeBlocks` (`ByteRepr/Native.lean`), `Buffer.copyRangeBytes_eq` | 5 s11 |
+| `Tensor.atLayout_id_fromFin` | `Tensor.atLayout_id` (indexed by `FinHTuple.leafEquiv n`); new `FinHTuple.sum_fromFin` | 5 s12 |
+| `Tensor.size` | deleted: `ArrayType.size t.data`; `Tensor.shape : Shape r`, `Tensor.rank : Rank` get return types | 5 s12 |
+| `Matrix.EntrywiseOrder.instLattice`, `Matrix.abs_apply` (`Data/Tensor/Algebra/ToRn.lean`) | same names, `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean` | 5 s13 |
+| `Tensor.lt_size_data`, `data_ext`, `equivFun`, `flatEquiv` (+ simp lemmas), `lt_size_data_of` (`ToRn.lean`, `Lawful.lean`) | same names, `Data/Tensor/Basic.lean`; `flatEquiv_zero` to `Algebra/Ops.lean` | 5 s13 |
+| `Tensor.flatEquiv_apply` (`@[simp]`, storage element) | `Tensor.flatEquiv_apply_get` | 5 s14 |
+| `Tensor.flatEquiv_apply'` (`flatEquiv x k = x.flat[k]`) | `Tensor.flatEquiv_apply` | 5 s14 |
+| `Tensor.getElem_eq_getElem_flat_scalar` (`Algebra/Equiv.lean`) | `Tensor.getElem_eq_getElem_flat` (`Data/Tensor/Basic.lean`) | 5 s14 |
+| `get_data_eq_getElem_flat` (`Algebra/Lawful.lean`) | same name, `Data/Tensor/Basic.lean` | 5 s14 |
+| `Tensor.getElem_eq_arrayType_get`, `getElem_ofFlat_scalar`, `Tensor.getComp`, `norm_getElem_sq_eq_sum_getComp` | deleted (`get_data_eq_getElem_flat`, `getElem_eq_getElem_flat` + `flat_ofFlat`); `getComp_getElem_eq_get` stays | 5 s14 |
+| modules `Data/Tensor/Algebra/AdjointSpace`, `Data/Tensor/Algebra/LawfulRNorm` | `Data/Tensor/Algebra/Lawful` (`instLawfulRNorm`, `instLawfulRNormInner`) | 5 s15 |
+| `norm_eq_sqrt_re_dot`, `norm_eq_sqrt_dot`, `inner_eq_dot`, `toReal_rnorm_eq_norm₂`, `norm_toRn_eq_sqrt` | deleted (`norm_toRn_sq`; `(norm₂_eq_norm v).symm`; `LawfulRNormInner.rnorm_eq_norm₂`) | 5 s15 |
+| `Tensor.toReal_rnorm_eq_sqrt_sum`, `toReal_re_inner_self`, `rnorm_eq_norm`, `dot_def` | same names, `private` | 5 s15 |
+| `Tensor.inner_add_left'`, `inner_smul_left'`, `norm_smul'` | `Tensor.dot_add_left`, `dot_smul_left`, `norm_smul_eq` | 5 s15 |
+| `sum_fromFin`, `card_index` (private, `MatrixRounding.lean`) | `IndexType.sum_fromFin`, `IndexType.card_eq` (public, `Interfaces/IndexType.lean`) | 5 s17 |
+| `Tensor.getElem_flat_of_layout_eq`, `getElem_flat_cast`, `getElem_flat_layout_id_cast`, `getElem_flat_rowMajor_cast`, `getElem_matVecMul_eq_tensorGemv`, `getElem_matMul_eq_tensorGemm` (public, `Algebra/Equiv.lean`) | same names, `private` in `Algebra/MatrixRounding.lean` | 5 s17 |
+| `where` auxiliaries `axpy_error_le`, `ger_error_le` (`Data/ArrayType/ComplexTensorRounding.lean`) | `LawfulRoundingRCOps.norm_add_mul_error_le`, `norm_add_mul_mul_error_le` (`Interfaces/Rounding/RCOpsNorm.lean`) | 5 s18 |
+| `Tensor.foldl_max_spec` | deleted: `Rounding.foldl_max_spec` (stated with `let m`), private `Tensor.maxEntry_spec` | 5 s19 |
+| `ArrayType.getElem_tensor{Scal,Mul,Axpy,AxpySelf,Ger,Gemv,Gemm}_eval` | `ArrayType.atLayout_tensor{Scal,Mul,Axpy,AxpySelf,Ger,Gemv,Gemm}` | 5 s20 |
+| `ArrayType.tensorSum_eq`, `ArrayType.tensorDot_eq` | `ArrayType.tensorSum_eq_vector_tensorSum`, `ArrayType.tensorDot_eq_vector_tensorDot` | 5 s20 |
+| `ArrayType.gerColsStrided` | deleted: `ArrayType.axpyStrided` | 5 s21 |
+| `map.offset.toScalar.toUSize` (24 sites) | `Tensor.Layout.offsetUSize` | 5 s21 |
+| `flatTensorType?`, `canonicalShapeTreeOfIndexType?`, `shapeOfIndexType?` (meta, `Notation.lean`, `SliceNotation.lean`) | `tensorType?`, `indexShape?` + `ShapeTree.ofIndexShape` (`Data/Tensor/NotationMeta.lean`) | 5 s22 |
+| `View.extractMap` | `View.flatLayout` (`@[inline]`); new `InjectiveView.injective_flatLayout` | 5 s23 |
+| `NDArray.tensorShapeSize` (`ArrayType` namespace) | deleted: `TensorIndexTypeOfRank.card_eq_numel` (P5 s23 named it `size_eq_shape_size`; P6 s22 renamed it) | 5 s23 |
+| `add_inj_view_inj_view`, `add_inj_view_tensor`, `sub_inj_view_inj_view`, `sub_inj_view_tensor` | `InjectiveView.add_toView`, `add_tensor_toView`, `sub_toView`, `sub_tensor_toView` | 5 s24 |
+| instance names `instVMulProd__N` of the `View` products | renumbered (grouped by operation); nothing refers to them | 5 s24 |
+| `FinHTuple.sum_map_entries_ofEntry` (`Interfaces/TensorIndexType.lean`, sum over `Fin ns.numel`) | `FinHTuple.sum_map_entries_ofEntry` in `FinHTuple/Fold.lean`, sum over `FinHTuple ns`; new `FinHTuple.sum_entries_zeroRange` | 6 s2 |
+| `FinHTuple.sum_zeroRange_eq_fin`, `FinHTuple.sum_map_entries_zeroRange` | same names, `private` | 6 s2 |
+| `List.map_flatMap'`, `List.map_append'`, `List.range_flatMap_rowMajor_outer`, `List.range_flatMap_rowMajor`, `List.map_range_rowMajor_block` (private, `FinHTuple/Fold.lean`) | deleted (core `List.map_flatMap`, `List.map_append`; the rest unused) | 6 s2 |
+| `Vector.tensorSum_eq_sum'`, `tensorDot_eq_sum'`, `getElem_tensorGemv'`, `getElem_tensorGemm'` (`Fin shape.numel` twins) | deleted; `Vector.tensorSum_eq_sum`, `tensorDot_eq_sum`, `getElem_tensorGemv`, `getElem_tensorGemm`, `getElem_tensorGer` sum over `FinHTuple`, no bound proofs | 6 s3 |
+| `TensorRingOps.tensorSum_eq_sum'`, `tensorDot_eq_sum'`, `get_tensorGemv'`, `get_tensorGemm'`, `tensorSum_id`, `tensorDot_id`, private `tensor_getElem_congr` | deleted; `tensorSum_eq_sum`, `tensorDot_eq_sum`, `get_tensorGemv`, `get_tensorGemm`, `get_tensorGer` restated over `FinHTuple`; `tensorDot_id_eq_sum` stays | 6 s4 |
+| `get_tensorGer_rowMajor`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor` with `(by get_elem_tactic)` in the statement | same names, stated over `FinHTuple` arguments and `toFin` | 6 s4 |
+| `Tensor.Layout.mem_rangeNat_id`, `Tensor.Layout.rangeNatInv_id` | new `@[simp]` lemmas (`Data/Tensor/Layout.lean`) | 6 s4 |
+| the 18 rounding law fields summing over `Fin N` (`LawfulRoundingTensorRingOps`, `LawfulRoundingComplexTensorRingOps`: `tensorSum_error_le`, `tensorDot_error_le`, `tensorGemv_error_le`, `tensorGemm_error_le`) | same names, sums over `FinHTuple shape`/`cols`/`ks`; `tensorDot_id_error_le` keeps `Fin N` | 6 s6, s7 |
+| the hand-written `(HTuple.Range.mem_iff_le_lt.mp h).2` (≈ 20 sites) | `HTuple.Range.lt_of_mem_zero_range` (new, `HTuple/Order.lean`) | 6 s9 |
+| `HTuple.zipWith`, `HTuple.foldMap` | deleted (no user); `HTuple.add/mul/sub` are `map₂`, `neg`/`smul` are `map`; new `HTuple.get_map₂` | 6 s10 |
+| hand-written `HTuple` algebra instance fields (`instSemigroup` … `instCommSemiring`), `Vector` ones, `instNumLeanRing` | same instance names, `Function.Injective.*` along `HTuple.get` / `Vector.toFn`; new `instRing`, `instCommRing` (HTuple), `get_injective`, `get_npow`, `get_natCast`, `get_intCast`, `getAddMonoidHom`, `Vector.getElem_npow`, `toFn_*` | 6 s11 |
+| `HTuple.inner`, `HTuple.innerWith`, `HTuple.inner_*` | `HTuple.dot`, `HTuple.dotWith`, `HTuple.dot_*` (also `rowMajorIndex_eq_dot_rowMajorStride`, `colMajorIndex_eq_dot_colMajorStride`, `map_dot_basisTuple`) | 6 s12 |
+| — | `HTuple.dot_eq_sum`, `HTuple.Index.prodEquiv`, `Fintype (HTuple.Index p)`, `HTuple.get_sum`, `get_basis`, `get_basisTuple` (new) | 6 s13 |
+| `FinHTupleMap.tupleFun`, `tupleFun_apply`, `tupleFun_injective`, `tupleFun_invFun_eq`, `mem_range_iff_mem_range_tupleFun`, `invFun_tupleFun_eq_rangeInv`, `rangeInv`, `rangeInv_lt_src`, `eval_rangeInv`, `rangeInv_eval` | deleted (the `Nat`-valued `indexFun`, `rangeNat`, `rangeNatInv` forms stay) | 6 s14 |
+| `FinHTuple.coe_coe`, `coe_toFin_nat`, `coe_toFin_nat'`, `coe_eq_toNat`, `ofNatLt_toNat`, `coe_ofNatLt`, `coe_val_ofNatLt`, `HTuple.coe_natCast_leaf` | deleted (`i.val.toScalar` is the normal form; `toNat_eq_val_toScalar`, `toFin_val_eq_val_toScalar`, `coe_eq_val_toScalar`, `ofNatLt_val_toScalar` stay) | 6 s15 |
+| `HTuple.elementwiseLE_refl`, `elementwiseLE_trans` | the `le_refl`/`le_trans` fields of `HTuple.instElementwiseOrderPreorder`; new `Vector.instPreorderElementwiseOrder`, `HTuple.zero_elementwiseLE` (the four `elementwiseLE_zero_*` are instances of it) | 6 s16 |
+| `Nat.pos_left_of_mul_pos`, `Nat.pos_right_of_mul_pos` | core `Nat.pos_of_mul_pos_right`, `Nat.pos_of_mul_pos_left` | 6 s17 |
+| `UInt64.toNat_toUInt64_of_lt` | core `UInt64.toNat_ofNat_of_lt'` | 6 s17 |
+| `Idx.eq_of_val_eq`, `Idx.val_eq_of_eq`, hand-written `Idx.ext` | `@[ext] Idx` (`Idx.ext`, `Idx.ext_iff`); `Idx.val_inj` is `Idx.ext_iff.symm` | 6 s17 |
+| `UInt64.equivFin`, `toNat_mod_toUInt64_lt`, `div_add_mod'`, `mod_toUInt64_eq_self` (`Idx.lean`) | same names, `Mathlib/Data/UInt.lean` | 6 s17 |
+| the `NumLean.Unit` instance block of `Sigma.lean` (`Zero`, `One`, `Add`, `Sub`, `Neg`, `Mul`, `Div`, `Inv`, …) | deleted: Mathlib's `PUnit` instances and the `GroupOps`/`AddGroupOps Unit` instances | 6 s17 |
+| `Zero/One/Add/Sub/Neg/Mul/Div/Inv/Star.ofEquiv` (`Interfaces/Algebra/Equiv.lean`) | deleted: Mathlib's `Equiv.zero/one/add/sub/neg/mul/div/inv/star` (applied to `(proxy_equiv% T).symm` in the deriving handler); `AddGroupOps.ofEquiv`, `GroupOps.ofEquiv` stay | 6 s18 |
+| `HasFlatRepr.sigmaEquivProd` | `Equiv.sigmaEquivProd` | 6 s18 |
+| `RCOps.re_foldl_add_init`, `RCOps.im_foldl_add_init`; the pasted `hsre`/`hsim` of `RCOpsLoop.lean` | deleted (`List.foldl_hom`); new `Complex.re_list_sum`, `Complex.im_list_sum` (`Mathlib/Analysis/Complex/ListSum.lean`) | 6 s18 |
+| `NumLean.Fold.List.foldl_eq_of_perm_of_pairwise_commutes` (`_distinct`) | `List.foldl_eq_of_perm_of_pairwise_commutes` (`_distinct`), `Mathlib/Data/List/Fold.lean`, commutation hypothesis stated literally | 6 s19 |
+| `NumLean.Fold.LawfulFold.fold_eq_foldl_perm`, `…_of_pairwise_commutes` (as `LawfulFold.*` in namespace `Fold`) | `NumLean.LawfulFold.fold_eq_foldl_perm`, `…_of_pairwise_commutes` | 6 s19 |
+| `NumLean.FoldMap.foldl_get_eq_foldl_filter_affectors` | `List.foldl_get_eq_foldl_filter_affectors` (`Mathlib/Data/List/Fold.lean`) | 6 s19 |
+| `NumLean.FoldMap.foldl_get_eq_foldl_filter_affectors_vector` | `List.foldl_get_eq_foldl_filter_affectors_vector` | 6 s19 |
+| `numel_eq_range_card_zero` (`FinHTuple/Basic.lean`) | `HTuple.Range.numel_eq_range_card_zero` (`HTuple/Range.lean`) | 6 s20 |
+| `numel_leaf`, `numel_unit`, `numel_prod` | same names, after `HTuple.numel` in `HTuple/Basic.lean` | 6 s20 |
+| `Fold.fold_layout_ext` | same name, `Data/Vector/LayoutMap.lean` | 6 s20 |
+| `sqrt_sq_add_sq_le`, `sqrt_sq_add_sq_le_mul` | `Real.sqrt_sq_add_sq_le`, `Real.sqrt_sq_add_sq_le_mul` (`Mathlib/Analysis/SpecialFunctions/Sqrt.lean`) | 6 s20 |
+| `nat_lt_of_mem_zero_div` | `Nat.lt_of_mem_zero_div` (`Mathlib/Data/Nat/Block.lean`; `grind_htuple_order →` kept by `attribute`) | 6 s20 |
+| `blockComponent_lt` | deleted (no user) | 6 s20 |
+| `Profile.mul_leaf`, `mul_unit`, `mul_prod`, `leaf_mul` | `Profile.tmul_leaf`, `tmul_unit`, `tmul_prod`, `leaf_tmul` | 6 s21 |
+| `LawfulSetElem.getElem_setElem_neq`, `HasFlatRepr.getComp_setComp_neq` | `getElem_setElem_ne`, `getComp_setComp_ne` | 6 s21 |
+| colex notation `<ₗ`, `≤ₗ` | `<ᶜ`, `≤ᶜ` (lex stays `<ˡ`, `≤ˡ`) | 6 s21 |
+| `FinHTuple.card_eq_htuple_card`, field `TensorIndexTypeOfRank.size_eq_shape_size` | `FinHTuple.card_eq_numel`, `TensorIndexTypeOfRank.card_eq_numel` | 6 s22 |
+| `FinHTuple.zeroRangeEquivFlatFin` | `FinHTuple.zeroRangeEquivFin` | 6 s22 |
+| `FinHTuple.zeroRangeEquivFin` (to the `Nat`-range subtype) | deleted: inlined (`(zeroRangeEquivFin ns).trans (Fin.equivZeroRange ns.numel)`) | 6 s22 |
+| `FinHTuple.zeroRangeRangeEquivFin` | `FinHTuple.zeroRangeEquivNatRange` | 6 s22 |
+| `finEquivZeroRange` | `Fin.equivZeroRange` | 6 s22 |
+| `foldHTuple`, `foldHTupleEntries`, `foldHTuple_eq_foldl`, `foldHTupleEntries_prod` | `HTuple.Range.fold`, `entries`, `fold_eq_foldl`, `entries_prod_eq_map_prodEntries` (`fold` keeps its attributes and body) | 6 s22 |
+| `htupleProdEquiv`, `htupleProdRangeIso`, `entries_htuple_prod`, `fold_htuple_prod_eq_pair`, `fold_htuple_prod_eq_outer_inner` | `HTuple.Range.prodEquiv`, `prodRangeIso`, `entries_prod`, `fold_prod_eq_pair`, `fold_prod_eq_outer_inner` | 6 s22 |
+| `Vector.get_tensorScatterAdd` | `Vector.getElem_tensorScatterAdd` | 6 s22 |
+| `FinHTupleMap.linearize`, `FinHTupleMap.colLinearize` | `FinHTupleMap.linearizeRowMajor`, `FinHTupleMap.linearizeColMajor` | 6 s22 |
+| `NumLean/Data/Prod/Algebra/Inner.lean` (module `NumLean.Data.Prod.Algebra.Inner`) | `NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean` (module `NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi`; imports only Mathlib) | 7 s1 |
+| `instInnerPi`, `inner_pi_def` (`Mathlib/AdjointSpace/Basic.lean`) | the same names, in `Mathlib/Analysis/InnerProductSpace/ProdPi.lean`, next to `instInnerProd`, `inner_prod_def` | 7 s1 |
+| `@[hierarchy_graph algebra_lawful]` on `class AdjointSpace` (`Mathlib/AdjointSpace/Basic.lean`, which imported `Meta.HierarchyGraph`) | `attribute [hierarchy_graph algebra_lawful] AdjointSpace` in `Interfaces/Algebra/RNorm/Lawful.lean`; `Mathlib/AdjointSpace/Basic.lean` no longer imports `Meta.HierarchyGraph` | 7 s1 |
+| `real_inner_self_nonneg'` | deleted: the class field `AdjointSpace.re_inner_nonneg` | 7 s2 |
+| `fromL2_inner_left`, `toL2_inner_left` | deleted (rfl twins): `AdjointSpace.ofLp_inner_left`, `AdjointSpace.toLp_inner_left`; the user `ContinuousLinearMap.hasAdjoint` uses `ContinuousLinearMap.adjoint_inner_left` of Mathlib | 7 s2 |
+| `ext_inner_left'`, `inner_sub_left'`, `inner_sub_right'`, `inner_sum'` | deleted (no user) | 7 s2 |
+| `ext_inner_right'`, `inner_conj_symm'`, `inner_smul_left'`, `inner_smul_right'`, `inner_add_left'`, `inner_add_right'` | `AdjointSpace.ext_inner_right`, `AdjointSpace.inner_conj_symm`, `AdjointSpace.inner_smul_left`, `AdjointSpace.inner_smul_right`, `AdjointSpace.inner_add_left`, `AdjointSpace.inner_add_right` (`protected`) | 7 s2 |
+| `inner_zero_left'`, `inner_zero_right'`, `inner_neg_left'`, `inner_neg_right'`, `inner_self_eq_zero'` | `AdjointSpace.inner_zero_left`, `AdjointSpace.inner_zero_right`, `AdjointSpace.inner_neg_left`, `AdjointSpace.inner_neg_right`, `AdjointSpace.inner_self_eq_zero` (`protected`, `@[simp]`) | 7 s2 |
+| `real_inner_comm'`, `isBoundedBilinearMap_inner'` | `AdjointSpace.real_inner_comm`, `AdjointSpace.isBoundedBilinearMap_inner` (`protected`) | 7 s2 |
+| `Continuous.inner'`, `ContDiffAt.inner'`, `ContDiff.inner'` | `AdjointSpace.continuous_inner`, `AdjointSpace.contDiffAt_inner`, `AdjointSpace.contDiff_inner` (`protected`, `@[fun_prop]`) | 7 s2 |
+| `fderivInnerCLM'`, `HasFDerivAt.inner'`, `fderiv_inner_apply'`, `deriv_inner_apply'`, `DifferentiableAt.inner'` (`Mathlib/AdjointSpace/Calculus.lean`) | `AdjointSpace.fderivInnerCLM` (a `def`), `AdjointSpace.hasFDerivAt_inner`, `AdjointSpace.fderiv_inner_apply`, `AdjointSpace.deriv_inner_apply`, `AdjointSpace.differentiableAt_inner` (`protected`) | 7 s2 |
+| `Int.floor_intCast_div_natCast` (`Mathlib/Data/Int/Floor.lean`) | deleted: `Int.floor_div_natCast`, `Int.floor_intCast` | 7 s3 |
+| `Nat.log2_bounds` (`Mathlib/Data/Nat/Log2.lean`) | deleted: core's `Nat.log2_self_le`, `Nat.lt_log2_self`, `Nat.log2_eq_iff` | 7 s3 |
+| `Float.Model.UnpackedFloat.ofNat_exact`, `UnpackedFloat.round_exact` | `UnpackedFloat.toReal_ofNat`, `UnpackedFloat.toReal_round` | 7 s3 |
+| `UnpackedFloat.conclude_exact` (`IEEE/Fma.lean`) | private `abs_sub_le_and_isNearestFloat_of_toReal_eq` | 7 s3 |
+| `realAtan2.of_pos`, `realAtan2.of_neg_of_nonneg`, `realAtan2.of_neg_of_neg` | `realAtan2_of_pos`, `realAtan2_of_neg_of_nonneg`, `realAtan2_of_neg_of_neg`; new `realAtan2_eq_arg` | 7 s4 |
+| `complexSqrt.zero`, `complexSqrt.mul_self`, `complexSqrt.ofReal_nonneg` | `complexSqrt_zero`, `complexSqrt_mul_self`, `complexSqrt_ofReal_of_nonneg` | 7 s4 |
+| `realCbrt.of_nonneg`, `realCbrt.of_neg` | `realCbrt_of_nonneg`, `realCbrt_of_neg` | 7 s4 |
+| `realCbrt.pow_three_cbrt` (`realCbrt (x ^ 3) = x`), `realCbrt.pow_three` (`realCbrt x ^ 3 = x`) | `realCbrt_pow_three`, `pow_three_realCbrt` | 7 s4 |
+| private `abs_add_add_le` (`Mathlib/Rounding/DoubleWord.lean`) | deleted (no user left; Mathlib's `abs_add_three`) | 7 s5 |
+| `Rounding.eq_zero_or_two_zpow_le_abs_of_lattice` (`Mathlib/Rounding/DoubleWord.lean`) | the same name, `Mathlib/Rounding/BinaryFormat.lean`, next to `abs_sub_le_of_lattice` | 7 s5 |
+| `SumTree.sumLeaves` | deleted: `SumTree.eval` at `ℝ` | 7 s6 |
+| `SumTree.sumLeaves_eq`, `abs_sumLeaves_le`, `sumLeaves_abs_nonneg` | `SumTree.eval_eq_sum_leaves` (any `[AddCommMonoid M]`), `SumTree.abs_eval_le`, `SumTree.eval_abs_nonneg` | 7 s6 |
+| `SumTree.sumLeaves_sub` | deleted (a list induction after `eval_eq_sum_leaves`) | 7 s6 |
+| `SumTree.sumLeaves_sequential`, `SumTree.sumLeaves_pairwise` | `SumTree.leaves_sequential` (with `eval_eq_sum_leaves`), `SumTree.eval_pairwise` (any `[AddCommMonoid M]`) | 7 s6 |
+| `SumTree.All_sequential` (`Mathlib/Rounding/Loop.lean`) | `SumTree.all_sequential` (`Mathlib/Rounding/SumOrders.lean`, next to `sequential`) | 7 s6 |
+| `Rounding.foldl_zero_add_mul_error_le` | `Rounding.dotLoop_error_le` (states `let S`, `let T`) | 7 s7 |
+| `LawfulRoundingRCOps.norm_foldl_zero_add_mul_error_le` | `LawfulRoundingRCOps.norm_dotLoop_error_le` | 7 s7 |
+| modules `NumLean.Rounding.LinearInterp`, `NumLean.Rounding.LogSumExp` (`NumLean/Rounding/`) | `NumLean.Algorithms.LinearInterp`, `NumLean.Algorithms.LogSumExp` (`NumLean/Algorithms/`); `NumLean/Rounding/` is gone | 7 s8 |
+| `NumLean.Rounding.linearInterp`, `linearInterp_error_le`, `linearInterp_error_le_of_perturb` | `NumLean.Tensor.linearInterp`, `linearInterp_error_le`, `linearInterp_error_le_of_perturb` | 7 s8 |
+| `NumLean.Rounding.sumExp`, `logSumExpNaive`, `softmaxNaive`, `sumExpSub`, `logSumExp`, `softmax` | `NumLean.Tensor.*` | 7 s8 |
+| `NumLean.Rounding.isFinite_exp_of_isFinite_sumExp`, `sumExp_error_le`, `logSumExpNaive_error_le`, `softmaxNaive_error_le`, `logSumExp_error_le(_of_huge_spread)`, `softmax_error_le(_of_huge_spread)` | `NumLean.Tensor.*` | 7 s8 |
+| `NumLean.Rounding.LogSumExp.{one_le_sum_exp_sub_maxEntry, isFinite_exp_sub_of_isFinite_sumExpSub, sumExpSub_error_le(_of_huge_spread), maxEntry_sub_le_of_spread_le, logSumExp_error_le_of_sum_error_le, softmax_error_le_of_sum_error_le}` | `NumLean.Tensor.LogSumExp.*` | 7 s8 |
+| `NumLean.Rounding.LogSumExpNaive.{sumRelError, sumRelError_nonneg}` | `NumLean.LogSumExpNaive.*` | 7 s8 |
+| `NumLean.Rounding.LogSumExp.{sumRelError, termError, termErrorOfHugeSpread, sumRelErrorOfHugeSpread, shiftPerturbation, *_nonneg, exp_sub_error_le, exp_sub_error_le_of_huge_spread}` | `NumLean.LogSumExp.*` | 7 s8 |
+| `Real.log_sum_exp_shift` | `Real.logSumExp_sub_const` (new `Real.logSumExp`, `Real.softmax` and their lemmas) | 7 s9 |
+| tests `Float.logSumExpNaive_err` (`Tests/LogSumExp.lean`), `Float.unitRoundoff_le_half` (test-local), `Float.linearInterp_err` (`Tests/LinearInterp.lean`) | `Float64.logSumExpNaive_err`, `Float64.unitRoundoff_le_half`, `Float64.linearInterp_err` | 7 s11-s13 |
+
+Names reused with a new meaning, or kept (so the old name still occurs in `NumLean/`, `Tests/`, `Benchmarks/`): `Tensor.realScal`, `Tensor.realAxpy` (P4 s16: the native `Complex64` ones moved to `Complex64.*`, the generic defs of `Data/Tensor/Algebra/RealAction.lean` took the names), `Tensor.flatEquiv_apply` (P5 s14: `flatEquiv_apply'` took the name, the old statement is `flatEquiv_apply_get`), `FinHTuple.zeroRangeEquivFin` (P6 s22: the name now belongs to the former `zeroRangeEquivFlatFin`), `List.foldl_eq_of_perm_of_pairwise_commutes` (P6 s19: now the `Mathlib/Data/List/Fold.lean` lemma with the commutation hypothesis stated literally), `Layout.Compact` (P1: kept, only `Layout.Compact.injective`, `Layout.row`, `Layout.col` were dead).
+
+### Check of the merged table
+
+Recorded grep, 2026-10-29: for every identifier in the *old* column that is not also in the same row's *new* column, whole-word search over `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean` and `Tests.lean` (code and markdown; Phase 1's earlier grep of the same kind is in its record above). Result: no old name remains except these, none a leftover:
+
+- kept with the same meaning or only moved: `Layout.Compact`; the `NumLean.*` copies of `rcoNativeEntries(From)`, `mem_rcoNativeEntries`, `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`, `for_all_fast` and `instForAllIn'RcoNative`, `instLawfulForAllIn'RcoNative` (P3 deleted only the `Meta.ForAll` copies); `Fold.fold_ext`, `fold_rco_prod_eq_outer_inner`, `linearOrderOf`, `lexLE`, `colexLT`, `colexLE`, `elementwiseLT`, `elementwiseLE` (P3 changed bodies and binders; the deleted ones were the `NumLean.List.*` copies); `forInLeafStep`, `forInRange`, `forInEnum`, `Enum.Valid`, `instMembershipEnum`, `instForIn'Enum`, `linearIndex` (P3 deleted the `Data/Vector/RangeIterator.lean` copies; the `HTuple`/`FinHTuple` ones stay); `instLawfulNormedAddGroupOpsProd`, `instLawfulNormedRingOpsProd`, `rnorm_neg`, `toReal_inner` (P2: same names, new binders or hypotheses); `getElem_copySliceSelf`, `registerTraceClass` (P1: a binder removed, a core function used elsewhere); `toList_leaf`, `toList_unit`, `toList_prod`, `length_toList` (the `HTuple.toList` lemmas, not `HTuple.Range.toList_*`); `mul_prod` (`HTuple`, not `Profile.mul_prod`);
+- moved with the same name (the *new* column says where): `one_le_precision`, `two_le_precision`, `unitRoundoff_eq_zpow`, `abs_toReal_le_maxFinite`, `maxFinite_nonneg`, `toReal_mul_finite_error_le`, `toReal_div_finite_error_le`, `div_finite_isCanonical`, `unpack_pack_finite_of_lt`, `RNorm.ofNorm`, `Matrix.EntrywiseOrder.instLattice`, `Matrix.abs_apply`, `data_ext`, `equivFun`, `flatEquiv`, `lt_size_data_of`, `get_data_eq_getElem_flat`, `UInt64.equivFin`, `toNat_mod_toUInt64_lt`, `div_add_mod'`, `mod_toUInt64_eq_self`, `numel_leaf`, `numel_unit`, `numel_prod`, `Fold.fold_layout_ext`, `instInnerPi`, `inner_pi_def`, `Rounding.eq_zero_or_two_zpow_le_abs_of_lattice`, and the `LogSumExp`/`LinearInterp` names of Phase 7 s8 (now in `NumLean.Tensor`);
+- same name, now `private`, restated or with new binders (P5/P6): `toReal_re_inner_self`, `rnorm_eq_norm`, `dot_def`, `getElem_flat_cast`, `getElem_flat_layout_id_cast`, `getElem_flat_rowMajor_cast`, `getElem_matVecMul_eq_tensorGemv`, `getElem_matMul_eq_tensorGemm`, `get_tensorGer_rowMajor`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor`, `tensorSum_error_le`, `tensorDot_error_le`, `tensorGemv_error_le`, `tensorGemm_error_le`, `instSemigroup`, `instCommSemiring`, `instNumLeanRing`, `get_elem_tactic`, the `Bucketed` `Certificate` fields `keys_size`, `offset_span_iff`, `permutation_inverse` and the test lemma `offsets_valid`, `map.offset.toScalar.toUSize` (the body of `Tensor.Layout.offsetUSize`);
+- new names that appear in an *old* cell because the row also lists them as new: `Tensor.Layout.mem_rangeNat_id`, `Tensor.Layout.rangeNatInv_id`.
+
+Chains resolved: `ratToFloat`/`ratToFloat32` → `Float64.ofRat`/`Float32.ofRat` (P2 → P4 s2); the inlined script of `htupleProdRangeIso` and `htupleProdRangeIso` → `HTuple.Range.prodEquiv`, `entries_prod_eq_map_prodEntries`, `prodRangeIso` (P3 → P6 s22); `NDArray.tensorShapeSize` → `TensorIndexTypeOfRank.card_eq_numel` (P5 s23 → P6 s22); `List.foldl_eq_of_perm_of_nodup_pairwise_commutes` → `List.foldl_eq_of_perm_of_pairwise_commutes_distinct` (P3 → P6 s19). A scan of the *new* column for a name that is the *old* name of a later row finds only these four, the reused names listed under the table, and `FinRangeView.toFin_fromFin`, `fromFin_toFin` (P2 fields, P3 derived lemmas under the same names).
