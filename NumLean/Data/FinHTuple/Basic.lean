@@ -213,7 +213,7 @@ theorem val_mem_zero_shape {p : Profile} {ns : HTuple Nat p} (i : FinHTuple ns) 
 `FinHTuple ns`. -/
 def equivZeroRange {p : Profile} (ns : HTuple Nat p) :
     {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ FinHTuple ns where
-  toFun idx := ⟨idx.1, (HTuple.Range.mem_iff_le_lt.1 idx.2).2⟩
+  toFun idx := ⟨idx.1, (HTuple.Range.lt_of_mem_zero_range idx.2)⟩
   invFun idx := ⟨idx.val, val_mem_zero_shape idx⟩
   left_inv := by
     intro idx

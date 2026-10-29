@@ -73,7 +73,7 @@ open Classical
 @[inline]
 def ofEntry {p : HTuple.Profile} {ns : HTuple Nat p}
     (j : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)}) : FinHTuple ns :=
-  ⟨j.1, (HTuple.Range.mem_iff_le_lt.mp j.2).2⟩
+  ⟨j.1, (HTuple.Range.lt_of_mem_zero_range j.2)⟩
 
 private theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
     (ns : HTuple Nat p) (g : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :

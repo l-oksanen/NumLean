@@ -97,7 +97,7 @@ def tensorGemv [Add K] [Mul K] [Zero K] {an xn yn : Nat}
     alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
       acc + getElem A (amap (i.val.prod j) : Nat) (by
         apply amap.eval_toScalar_lt
-        exact ⟨i.isLt, (HTuple.Range.mem_iff_le_lt.mp _hj).2⟩) *
+        exact ⟨i.isLt, (HTuple.Range.lt_of_mem_zero_range _hj)⟩) *
         getElem x (xmap j : Nat) (by
           exact xmap.eval_toScalar_lt_of_mem j _hj))
     + beta * yi
@@ -135,8 +135,8 @@ def tensorGemm [Add K] [Mul K] [Zero K] {an bn cn : Nat}
         alpha * (Fold.fold (0...ks) 0 fun k _hk acc =>
           acc + getElem A (amap (i.prod k) : Nat) (by
             apply amap.eval_toScalar_lt
-            exact ⟨_hij.1, (HTuple.Range.mem_iff_le_lt.mp _hk).2⟩) *
+            exact ⟨_hij.1, (HTuple.Range.lt_of_mem_zero_range _hk)⟩) *
             getElem B (bmap (k.prod j) : Nat) (by
               apply bmap.eval_toScalar_lt
-              exact ⟨(HTuple.Range.mem_iff_le_lt.mp _hk).2, _hij.2⟩))
+              exact ⟨(HTuple.Range.lt_of_mem_zero_range _hk), _hij.2⟩))
         + beta * Cij

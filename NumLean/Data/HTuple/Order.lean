@@ -521,6 +521,10 @@ theorem mem_iff_le_lt {p : Profile} [LT α] [LE α]
     {idx : HTuple α p} {lo hi : HTuple α p} :
     idx ∈ (lo...hi) ↔ lo ≤ₑ idx ∧ idx <ₑ hi := Iff.rfl
 
+theorem lt_of_mem_zero_range {p : Profile} {ns i : HTuple Nat p}
+    (h : i ∈ ((0 : HTuple Nat p)...ns)) : i <ₑ ns :=
+  (mem_iff_le_lt.mp h).2
+
 @[grind =, grind_htuple_order =]
 theorem mem_rcc_iff {p : Profile} [LE α]
     {idx : HTuple α p} {lo hi : HTuple α p} :

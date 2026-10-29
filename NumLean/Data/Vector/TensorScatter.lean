@@ -100,7 +100,7 @@ noncomputable def tensorScatterContributionSum [AddCommMonoid K] {m n : Nat} {r 
   classical
   exact ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
     if (dstMap i.1 : Nat) = destination.1 then
-      tensorScatterContribution src srcMap ⟨i.1, (HTuple.Range.mem_iff_le_lt.mp i.2).2⟩ else 0
+      tensorScatterContribution src srcMap ⟨i.1, (HTuple.Range.lt_of_mem_zero_range i.2)⟩ else 0
 
 open Classical in
 /-- For commutative addition, the ordered destination fold is the initial value plus the finite

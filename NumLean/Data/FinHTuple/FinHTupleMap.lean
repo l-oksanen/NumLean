@@ -70,7 +70,7 @@ theorem eval_toScalar_lt_fin {n : Nat} (f : FinHTupleMap src h(n)) (i : FinHTupl
 /-- Scalar layout bound from a zero-origin range hypothesis. -/
 theorem eval_toScalar_lt_of_mem {n : Nat} (f : FinHTupleMap src h(n)) (i : HTuple Nat p)
     (hi : i ∈ ((0 : HTuple Nat p)...src)) : (f i : HTuple Nat .leaf).toScalar < n := by
-  exact f.eval_toScalar_lt i (HTuple.Range.mem_iff_le_lt.mp hi).2
+  exact f.eval_toScalar_lt i (HTuple.Range.lt_of_mem_zero_range hi)
 
 /-- Scalar layout bound at an entry of a zero-origin range. -/
 theorem eval_toScalar_lt_of_entry {n : Nat} (f : FinHTupleMap src h(n))
@@ -627,7 +627,7 @@ theorem mem_rangeNat_iff_mem_range_indexFun {m}
     · simpa [indexFun] using hi
   · rintro ⟨i, hi⟩
     refine ⟨⟨i.1, ?_⟩, ?_⟩
-    · exact (HTuple.Range.mem_iff_le_lt.1 i.2).2
+    · exact (HTuple.Range.lt_of_mem_zero_range i.2)
     · simpa [indexFun] using hi
 
 theorem mem_range_iff_mem_range_tupleFun
@@ -640,7 +640,7 @@ theorem mem_range_iff_mem_range_tupleFun
     · simpa [tupleFun] using hi
   · rintro ⟨i, hi⟩
     refine ⟨⟨i.1, ?_⟩, ?_⟩
-    · exact (HTuple.Range.mem_iff_le_lt.1 i.2).2
+    · exact (HTuple.Range.lt_of_mem_zero_range i.2)
     · simpa [tupleFun] using hi
 
 @[grind →, grind_htuple_order →]
