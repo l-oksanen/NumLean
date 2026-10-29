@@ -14,50 +14,6 @@ universe u
 
 namespace FinHTuple
 
-private theorem List.map_range_rowMajor_block (i m : Nat) :
-    (List.range m).map (fun j => j + m * i) = List.Ico (m * i) (m * (i + 1)) := by
-  rw [← List.Ico.zero_bot m]
-  calc
-    (List.Ico 0 m).map (fun j => j + m * i) = (List.Ico 0 m).map (fun j => m * i + j) := by
-      apply List.map_congr_left
-      intro j _
-      omega
-    _ = List.Ico (0 + m * i) (m + m * i) := by
-      exact List.Ico.map_add 0 m (m * i)
-    _ = List.Ico (m * i) (m * (i + 1)) := by
-      rw [Nat.zero_add, Nat.mul_succ, Nat.add_comm]
-
-private theorem List.range_flatMap_rowMajor (n m : Nat) :
-    (List.range n).flatMap (fun i => (List.range m).map (fun j => j + m * i)) =
-      List.range (m * n) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      rw [List.range_succ, List.flatMap_append, ih]
-      simp [List.map_range_rowMajor_block]
-      rw [← List.Ico.zero_bot (m * n), ← List.Ico.zero_bot (m * (n + 1))]
-      exact List.Ico.append_consecutive (Nat.zero_le (m * n))
-        (Nat.mul_le_mul_left m (Nat.le_succ n))
-
-private theorem List.range_flatMap_rowMajor_outer (n m : Nat) :
-    (List.range n).flatMap (fun i => (List.range m).map (fun j => j + m * i)) =
-      List.range (n * m) := by
-  rw [List.range_flatMap_rowMajor, Nat.mul_comm]
-
-private theorem List.map_flatMap' {α : Type u} {β : Type v} {γ : Type w}
-    (xs : List α) (f : α → List β) (g : β → γ) :
-    (xs.flatMap f).map g = xs.flatMap (fun x => (f x).map g) := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
-private theorem List.map_append' {α : Type u} {β : Type v}
-    (xs ys : List α) (f : α → β) :
-    (xs ++ ys).map f = xs.map f ++ ys.map f := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
 /-- Row-major equivalence between the zero-origin tuple range `0...ns` and the scalar range
 `0...ns.numel`. -/
 def zeroRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
@@ -73,7 +29,7 @@ def zeroRangeRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
   Fold.RangeEquiv.ofSubtypeEquivAll.{0, 0, 0, 0, 0, 0} (zeroRangeEquivFin ns)
 
 open Classical in
-theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
+private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
     (ns : HTuple Nat p)
     (f : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
     (∑ idx ∈ (NumLean.entries ((0 : HTuple Nat p)...ns)).toFinset, f idx) =
@@ -119,13 +75,31 @@ def ofEntry {p : HTuple.Profile} {ns : HTuple Nat p}
     (j : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)}) : FinHTuple ns :=
   ⟨j.1, (HTuple.Range.mem_iff_le_lt.mp j.2).2⟩
 
-theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+private theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
     (ns : HTuple Nat p) (g : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
     ((NumLean.entries ((0 : HTuple Nat p)...ns)).map g).sum =
       ∑ i : Fin ns.numel,
         let idx := (equivFin ns).symm i
         g ⟨idx, val_mem_zero_shape idx⟩ := by
   rw [← sum_zeroRange_eq_fin,
+    ← List.sum_toFinset _ (LawfulFold.entries_nodup.{0, 0, 0} ((0 : HTuple Nat p)...ns))]
+
+/-- The sum of `f` over the entries of `0...ns`, read as index tuples, is the sum over the index
+type `FinHTuple ns`. -/
+theorem sum_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+    (ns : HTuple Nat p) (f : FinHTuple ns → M) :
+    ∑ idx ∈ (NumLean.entries ((0 : HTuple Nat p)...ns)).toFinset, f (ofEntry idx) =
+      ∑ i : FinHTuple ns, f i := by
+  rw [sum_zeroRange_eq_fin ns (fun j => f (ofEntry j))]
+  exact Fintype.sum_equiv (equivFin ns).symm _ _ fun _ => rfl
+
+/-- A loop sum over the entries of `0...ns`, read as index tuples (`FinHTuple.ofEntry`), is the
+sum over the index type `FinHTuple ns`. -/
+theorem sum_map_entries_ofEntry {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+    (ns : HTuple Nat p) (f : FinHTuple ns → M) :
+    ((NumLean.entries ((0 : HTuple Nat p)...ns)).map fun a => f (ofEntry a)).sum =
+      ∑ i : FinHTuple ns, f i := by
+  rw [← sum_entries_zeroRange,
     ← List.sum_toFinset _ (LawfulFold.entries_nodup.{0, 0, 0} ((0 : HTuple Nat p)...ns))]
 
 theorem length_entries_zeroRange {p : HTuple.Profile} (ns : HTuple Nat p) :

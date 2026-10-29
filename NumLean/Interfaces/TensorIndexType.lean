@@ -127,14 +127,6 @@ theorem _root_.NumLean.FinHTuple.fromFin_leaf (n : Nat) (j : Fin n) :
     (fromFin (I := FinHTuple shape) k).val.rowMajorIndex shape = k.val :=
   congrArg Fin.val (IndexType.toFin_fromFin (I := FinHTuple shape) k)
 
-/-- A loop sum over the entries of `0...shape`, read as index tuples (`FinHTuple.ofEntry`), is the
-sum over `Fin shape.numel` through `fromFin`. -/
-theorem _root_.NumLean.FinHTuple.sum_map_entries_ofEntry {M : Type*} [AddCommMonoid M]
-    (shape : HTuple Nat r) (f : FinHTuple shape → M) :
-    ((NumLean.entries ((0 : HTuple Nat r)...shape)).map fun a => f (FinHTuple.ofEntry a)).sum =
-      ∑ j : Fin shape.numel, f (fromFin j) :=
-  FinHTuple.sum_map_entries_zeroRange shape _
-
 /-- The identity layout at a `Fin` index. -/
 @[simp]
 theorem _root_.NumLean.Tensor.layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel (h(N) : HTuple Nat _))) :
