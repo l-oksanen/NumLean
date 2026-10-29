@@ -3479,6 +3479,24 @@ shortRowBenchmark (ns/cell): best = min over rounds of min, median = median over
 
 Raw outputs are in `/tmp/p6s1/` (may be gone); the tables above are the record.
 
+### s3: Vector tensor-algebra statements (2026-10-29)
+
+**`_eval` naming (Phase 5 open item, settled).** `Vector.getElem_tensor{Axpy,AxpySelf,Scal,Mul,Ger}_eval`
+keep their names: the suffix names `FinHTupleMap.eval`, the application `ymap i` of the output layout at a
+tuple index, as in `FinHTupleMap.rangeNatInv_eval`. They state `getElem` of a vector, so the `ArrayType`
+names `atLayout_tensor*` (Phase 5 s20) do not apply. The statements read
+`(tensorAxpy a xs xmap ys ymap hymap)[(ymap i : Nat)] = ys[ymap i] + a * xs[xmap i]`; the left-hand index
+keeps the `(… : Nat)` ascription because the project linter `linter.getElemSetElemLhs` asks for the
+simp-normal `Nat` index on the left of an equation, the right-hand sides use the tuple index directly
+(`get_tensor_elem_tactic` closes the bound with `FinHTupleMap.eval_toScalar_lt_fin`).
+
+**Sums and binders.** `tensorSum_eq_sum`, `tensorDot_eq_sum`, `getElem_tensorGemv` and
+`getElem_tensorGemm` sum over the index type (`∑ j : FinHTuple cols, …`); the primed `Fin numel` twins
+(`tensorSum_eq_sum'`, `tensorDot_eq_sum'`, `getElem_tensorGemv'`, `getElem_tensorGemm'`) are deleted.
+`getElem_tensorGemv`/`getElem_tensorGemm` need only `[AddCommMonoid K] [Mul K]`; `getElem_tensorGer` and
+`getElem_tensorGemm` read the output pair as `FinHTuple.prodEquiv _ _ (amap.rangeNatInv idx h)`. No
+statement carries a bound proof; the files elaborate in about 2.5 s, so no tactic fast path was needed.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 
