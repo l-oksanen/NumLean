@@ -171,24 +171,45 @@ inductive HTuple (α : Type u) : HTuple.Profile → Type u where
 
 namespace HTuple
 
-/-- Append the leaves of `x` to `acc` in row-major axis order: the serialisation of a shape or an
-offset into the flat `Array Nat` descriptor of the native kernels. -/
-def pushTo : {p : Profile} → HTuple Nat p → Array Nat → Array Nat
+/-- Append the leaves of `x` to `acc` in row-major axis order, by recursion on the profile.
+`pushTo` is the `@[inline]` entry of this function. -/
+def pushToRec : {p : Profile} → HTuple Nat p → Array Nat → Array Nat
   | _, .unit, acc => acc
   | _, .leaf n, acc => acc.push n
-  | _, .prod x y, acc => y.pushTo (x.pushTo acc)
+  | _, .prod x y, acc => y.pushToRec (x.pushToRec acc)
+
+/-- Append the leaves of `x` to `acc` in row-major axis order: the serialisation of a shape or an
+offset into the flat `Array Nat` descriptor of the native kernels.
+
+The first level of `pushToRec` is unfolded and `@[inline]`: the native `Complex64` kernels call it
+eight times per `gemv`, and a call to a function of another module (which clang cannot inline) cost
+about 10 ns per call of a 1x1 `gemv` (plan note, Phase 7 `### s18`). -/
+@[inline] def pushTo {p : Profile} (x : HTuple Nat p) (acc : Array Nat) : Array Nat :=
+  match x with
+  | .unit => acc
+  | .leaf n => acc.push n
+  | .prod x y => y.pushToRec (x.pushToRec acc)
+
+/-- Append the leaves of every entry of `x` to `acc` in row-major axis order, by recursion on the
+profile of `x`. `pushAllTo` is the `@[inline]` entry of this function. -/
+def pushAllToRec : {p q : Profile} → HTuple (HTuple Nat q) p → Array Nat → Array Nat
+  | _, _, .unit, acc => acc
+  | _, _, .leaf s, acc => s.pushToRec acc
+  | _, _, .prod x y, acc => y.pushAllToRec (x.pushAllToRec acc)
 
 /-- Append the leaves of every entry of `x` to `acc` in row-major axis order: `pushTo` for a tuple
-of tuples, such as the strides of an `HTupleMap` (one entry per source axis). -/
-def pushAllTo : {p q : Profile} → HTuple (HTuple Nat q) p → Array Nat → Array Nat
-  | _, _, .unit, acc => acc
-  | _, _, .leaf s, acc =>
-    -- `pushTo` unfolded once: a call per stride cost ~8 ns per native GEMV 1x1 (plan note s19a)
+of tuples, such as the strides of an `HTupleMap` (one entry per source axis). The first level of
+`pushAllToRec` and the leaf case are unfolded and `@[inline]`, like `pushTo`. -/
+@[inline] def pushAllTo {p q : Profile} (x : HTuple (HTuple Nat q) p) (acc : Array Nat) :
+    Array Nat :=
+  match x with
+  | .unit => acc
+  | .leaf s =>
     match s with
     | .unit => acc
     | .leaf n => acc.push n
-    | .prod x y => y.pushTo (x.pushTo acc)
-  | _, _, .prod x y, acc => y.pushAllTo (x.pushAllTo acc)
+    | .prod x y => y.pushToRec (x.pushToRec acc)
+  | .prod x y => y.pushAllToRec (x.pushAllToRec acc)
 
 /-- Decidable equality for a fixed hierarchical profile.  It is deliberately not a global
 instance, so clients retain control over the equality decision used in finite-set expressions. -/

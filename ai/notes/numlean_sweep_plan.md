@@ -1766,7 +1766,7 @@ native ÷ Lean, median (min-max):
 noise of the pairing (per-round 0.93-1.09, apart from the two stalled runs). The descriptor of GEMV 10x10 is
 the same as that of 1x1 (rank-1 rows and columns), so the remaining 2.7 % there is not descriptor work. Its
 normaliser, the Lean `mulAddStrided`, changed with s17's reorder (0.958 old → new in the close-out batch).
-The descriptor itself is still an `Array Nat` per call (known leftover).
+The descriptor itself is still an `Array Nat` per call (known leftover). (Phase 7 `### s18`: against `fe103be` the per-call cost was still about 10 ns at 1x1 and 10x10; it was removed there by inlining the first level of `HTuple.pushTo`/`pushAllTo`.)
 
 ### s19b: Phase 4 close-out: benchmarks
 
@@ -4448,6 +4448,540 @@ replacement is said in words). No aliases were kept. The per-step records are in
 | tests `Float.logSumExpNaive_err` (`Tests/LogSumExp.lean`), `Float.unitRoundoff_le_half` (test-local), `Float.linearInterp_err` (`Tests/LinearInterp.lean`) | `Float64.logSumExpNaive_err`, `Float64.unitRoundoff_le_half`, `Float64.linearInterp_err` | s11-s13 |
 
 Statement changes without a rename (records `### s3`, `### s7`, `### s11`–`### s13`): `IEEEBinary.toReal_of_unpack_eq_pow_ten` and `ofScientific_error_le_of_table` are stated with `precision F`; `dotLoop_error_le` and `affine_foldl_mul_error_le` state `let S`, `let T`; `Tensor.rnorm_error_le` states `let D := 2 * Rounding.loopUnderflow u η N`; the `LogSumExp` and `LinearInterp` bounds take `x : R^[n]`/`R^[n + 1]`, compare with `Real.logSumExp (toRealVec x)`, `Real.softmax`, `Real.linearInterp (toRealVec f)`, and state `let u`, `η`, `S`, `θ`, … with the hypothesis `θ < 1` or `0 < M` after the colon where the record says so.
+
+### s18: benchmarks, before C4 vs after (2026-10-29)
+
+**Verdict.** All 16 `lean_exe` benchmark targets of `lakefile.lean` build at the final state (the five outside
+the list, `prodIndexBenchmark`, `scalarCompareBenchmark`, `sliceRangeOpsBenchmark`, `ndArrayPushBenchmark` and
+`reserveBenchmark`, included; no warning), `lake build NumLeanAll Tests` succeeds, `lake exe tests` prints `tests
+done!`, and `python3 -I Benchmarks/fmaCodeCheck.py` and `python3 -I Benchmarks/doubleDoubleLoopCheck.py` exit 0.
+The 12 listed benchmarks were run on `fe103be` (master before C4) and on the final state; 343 rows are common to
+both executables. **One real regression was found and fixed in this step** (the native `Complex64` descriptor,
+below); after the fix no row is slower in both measures (solo best ratio above 1.06 and concurrent paired ratio
+above 1.07); 6 rows are faster on purpose (Phase 5 `### s26`: `Ragged.mk?` 0.15, `LookupMap.mk?` 0.88, the four
+contiguous 1D `copySlice` rows at `N = 8, 64`) and one, `copySlice` `contiguous 2D N = 1024`, at 0.92 / 0.92 is at
+the edge of the noise band. 213 rows are `same` in both measures, 123 have
+one measure outside the band on clock or placement drift while the other one agrees with `same` (explained
+below), 0 are above noise. Every run exited 0; the checksum pairs that the benchmarks print for compared rows
+agree in every run (`Blas1FixedCost` op against reference, 152 rows; `Complex64Gemv` Lean against native, 320
+rows; the `ShortRow` variants of one width).
+
+**Commits.** before = `fe103be`, extracted with `git archive fe103be | tar -x` into `/tmp/c4base`, outside the
+repository (`.lake/packages` symlinked to the shared `packages`, the `.lake/build` of the Phase 1 worktree copied;
+`lake build --no-build Mathlib`: "All targets up-to-date (8923 jobs)", so Mathlib was not rebuilt; only NumLean
+modules and the benchmarks recompiled). All 12 listed benchmarks build there, `FloatArrayTensorBenchmark` and
+`ForAllBenchmark` included, so no later C4 baseline was needed. after = the phase-7 worktree at `5483143`
+plus the `pushTo` fix of this step (`NumLean/Data/HTuple/Basic.lean`, below). The `Benchmarks/*.lean` of the two
+trees differ in renames only (`Float.exactFma` → `Float64.exactFma`, `NormedAlgebraOps.algebraMap` →
+`AlgebraOps.algebraMap`, `Meta.ForAll` opens), apart from two files: `FloatArrayTensorBenchmark.lean` lost 4
+rows (26 → 22) and `TensorOpsBenchmark.lean` gained 22 (28 → 50, the `View` and `x[i] := row` rows of Phases 5 and
+6, which the old library cannot run). The tables show the rows common to both executables only (22 and 28).
+For the 11 benchmarks other than `Complex64Gemv` the measured binaries are those of `5483143`; the fix changes
+only `HTuple/Basic` and `Complex64/NativeTensorAlgebra` in the generated C, and `.lake/build/ir/Benchmarks/*.c` of
+all 17 benchmark files is byte-identical before and after it (`cmp`), so their numbers stand for the final state.
+`Complex64Gemv` was re-measured on the fixed build (10 rounds, the first 4 rounds on the unfixed build are
+discarded and described below).
+
+**One regression found and fixed: native `Complex64` GEMV at 1x1 and 10x10.** The first pass showed
+`complex64GemvBenchmark` native `GEMV 1x1` +14 % and `GEMV 10x10` +8 % against `fe103be` (solo best 1.115 and
+1.036, concurrent pairs 1.137 and 1.077, in 4 of 4 rounds). Pairs of the unfixed final state (B) against older
+builds (A), 6 rounds each, the native column, best ratio B/A and paired median:
+
+| A | GEMV 1x1 | GEMV 10x10 | GEMV 32x32 | GEMM 10x10 |
+|---|---|---|---|---|
+| `fe103be` (before C4) | 1.130 / 1.129 (1.118-1.153) | 1.087 / 1.086 (1.077-1.113) | 1.028 / 1.029 | 1.008 / 1.010 |
+| `9b3ef14` (Phase 2 gate) | 1.116 / 1.103 (1.068-1.122) | 1.157 / 1.090 (1.078-1.157) | 1.047 / 1.027 | 1.015 / 1.001 |
+| `40fffb0` (Phase 4 gate) | 1.005 / 0.998 (0.985-1.020) | 1.016 / 1.010 | 1.005 / 1.001 | 0.994 / 1.004 |
+| `f77d127` (Phase 5 gate) | 0.932 / 1.011 (0.932-1.024) | 0.950 / 1.003 | 1.030 / 1.029 | 0.992 / 0.987 |
+
+So the cost of about 10 ns per call (on 80 ns) entered in Phase 4 s15 and is the same at the Phase 4 gate, the
+Phase 5 gate and the final state: the fix recorded in Phase 4 `### s19a` (`Tensor.Layout.pushTo` `@[inline]`, the leaf
+case of `HTuple.pushAllTo` unfolded) did not remove it; its measurement (native ÷ Lean per row against `2ae417a`,
+1.015) did not show it. **Cause.** The baseline's `Complex64.pushIndex`/`pushStrides` were defined in the module of
+`tensorGemvNative`, so clang inlined their three-way dispatch into it. `HTuple.pushTo`/`pushAllTo` are in
+`Data/HTuple/Basic`, a call that clang cannot inline across modules: `NativeTensorAlgebra.c` has 5
+`HTuple_pushTo___redArg` and 3 `HTuple_pushAllTo___redArg` calls in `tensorGemvNative` (8 calls of the descriptor
+build, as many as the baseline's local ones). **Fix.** `HTuple.pushTo` and
+`HTuple.pushAllTo` are now `@[inline]` wrappers that match the first level of the tuple and call the new recursive
+functions `HTuple.pushToRec` and `HTuple.pushAllToRec` only for a product; the statements and results are unchanged
+(no lemma mentions them), and the generated `NativeTensorAlgebra.c` has no call of `HTuple_pushTo` or
+`HTuple_pushAllTo` left. The fixed build (`/tmp/c4fix`, a scratch copy) against `fe103be` (6 rounds): GEMV 1x1
+1.051 / 1.049 (1.036-1.056), GEMV 10x10 1.017 / 1.016, GEMV 32x32 0.974 / 0.975, GEMM 10x10 1.009 / 1.005; against
+the unfixed final state 0.913 / 0.915 and 0.947 / 0.946. The table below is the 10-round comparison of the fixed
+worktree build: GEMV 1x1 native 1.045 / 1.033 (0.956-1.063), GEMV 10x10 1.006 / 1.019.
+
+**Method.** The method of Phase 3 `### s1` and Phase 6 `### s25`. Machine: i7-1280P, governor `powersave`, 18 CPUs
+visible, laptop shared with other workflows. Every run: the executable started alone with `LD_LIBRARY_PATH` set to
+its `.lake/build/lib` (for `libNumLeanNative`), `taskset -c 11` and `/usr/bin/time`, after a gate that waits until
+both threads of core 10/11 (CPUs 10 and 11 together) are at least 90 % idle over 3 s and the 1-minute load is
+below 6. Gate values: idle 90-99 %, load at start 0.47-5.82 (188 solo runs); no suspend (`journalctl` has none,
+wall time equals user time in every run).
+1. *Solo runs*, old and new back to back, the order alternating per round (odd rounds old first) and the benchmark
+   order reversed in even rounds. 4 rounds for every benchmark; the cheap ones were run longer because their
+   first four rounds were noisy: `ShortRow`, `Bucket`, `CopySlice`, `Buffer` 14 rounds, `Complex64Gemv` 10. The
+   arguments are the defaults, except that `floorBenchmark` (`10000000 16 order`), `fmaBenchmark` and
+   `doubleDoubleBenchmark` (`1000000 16 order`) get `order` = the round parity (the side that runs first inside
+   a pair alternates). Solo wall times per run: `Blas1FixedCost` 9-10 s, `ShortRow` 0.9-2.3 s, `ForAll` 44-79 s,
+   `Floor` 60-103 s, `Fma` 3-8 s, `DoubleDouble` 11-21 s, `Complex64Gemv` 2.8-3 s, `Bucket` 0.8-2.6 s, `TensorOps`
+   10-20 s (old) and 23-36 s (new: 22 more rows), `CopySlice` 1.4-2.8 s, `Buffer` 2.7-7 s, `FloatArrayTensor` 8-14 s
+   (old) and 3-5 s (new: 4 fewer rows).
+2. *Concurrent pairs*: the old and the new executable started at the same moment on CPU 9 and CPU 11, swapped every
+   round, gated on CPUs 8-11 (at least 90 % idle over 3 s, load below 6; idle 93-99 %, load 0.5-4.4). They see the
+   same clock and the same machine load, which solo runs do not (the P-core clock moves by up to a factor of three
+   between runs). One caveat: when the two executables run different row sets for different durations
+   (`TensorOps`, `FloatArrayTensor`), the memory-bound rows of one overlap with other rows of the other.
+
+Columns of the tables: *before/after best* = the smallest per-run best over the solo rounds (insensitive to
+slow rounds); *before/after median* = the median over the rounds of the per-run median (the single printed value
+for benchmarks that print one number per row); *best ratio* = after best / before best; *pair ratio* = median over
+the pairs of (new best / old best of the same row in the same pair), with the range in brackets; *same-run ratio*
+= the ratio that the benchmark itself prints (operation / hand-written loop, row / reference row, native / Lean,
+`new/base`), median over the solo rounds, before → after. For `Fma`, `DoubleDouble` and `Floor` every row appears
+twice, the `base` and the `new` side of the benchmark's own pair, and for `ForAll` the rows `X / Y` are the
+same-run ratio of two rows of one process. Verdict: `same` = best ratio within 0.93-1.06 and pair ratio within
+0.93-1.07; `faster` = both below 0.93; `ABOVE NOISE` = both measures slower (best above 1.06 and pair above 1.07);
+`same (one measure out of band)` = only one of the two measures is outside the band, so the two disagree.
+
+**Rows with one measure out of band (123 rows, no row slower in both).**
+- *Clock drift of the solo minima* (`Floor` 45 rows, `ForAll` 20, `FloatArrayTensor` 12): the minima of the "after"
+  rounds happened to fall in faster clock windows (best ratios 0.76-0.85, or 1.07-1.25 on the rows whose
+  denominators are tiny: `tail recursive` at 1-5 ms, `for_all / tail recursive`); the concurrent pairs and
+  the same-run ratios agree with 1.0 (`Floor` `new/base` 0.282 → 0.286 and so on, `ForAll` `for_all / direct nested`
+  at `h(n,n,n)` UInt64 pair 1.007-1.025). This is the noise recorded in Phase 3 `### s17` ("no reproducible regression;
+  the 4-round TensorOps/ForAll excess is placement/clock noise of this machine").
+- *Identical code, shifted placement* (`DoubleDouble` 18 rows, `Fma` 2): pair ratios 1.07-1.17 on the `chain` and
+  `inlined copy` rows and 0.79-0.92 on others, solo best ratios 0.97-1.04, and the `base` side of every pair, which
+  is a plain Lean loop, moves with the `new` side. `FmaBenchmark.c` and `DoubleDoubleBenchmark.c` are the same
+  after renaming `Float.exactFma` → `Float64.exactFma` (0 differing lines), and `objdump -d` of the executables
+  (addresses and call targets stripped) gives identical machine code for all 221 functions of `FmaBenchmark` and all
+  123 of `DoubleDoubleBenchmark`; the executables differ only in where the code sits, the effect that Phase 5 `### s26`
+  measured at +38 % on a baseline with one unrelated `@[noinline] def` added.
+- *Memory-bound rows* (`Buffer` 3 rows at 5-10 million elements, `CopySlice` 2, `TensorOps` 18): `sum FloatArray
+  n=10000000` (a pure `FloatArray` row, no NumLean code), `axpyC Buffer n=5000000` and `replicate (uninit)
+  n=10000000` read 1.08-1.10 in the pairs and 1.00-1.02 solo; `copySlice` `strided (src stride 2) N=64` has pair 1.125
+  (0.78-1.44) and best 1.017, and `contiguous 2D, dst 261 N=1000000` pair 1.254 (0.70-1.84) and best 0.999.
+  Phase 5 `### s26` recorded both: the strided `N = 64` row at +15-19 % with byte-identical machine code of the
+  `copyStrided` loop (a code-placement effect of +38 % was reproduced on the baseline) and the 10^7 rows of
+  `bufferBenchmark` as the memory-bound noise of 80 MB operands (huge-page coverage). The 18 `TensorOps` rows are
+  the 1000000-element rows at pair 0.73-0.87 with solo best 0.99-1.08 (the old executable runs 28 rows and the new one
+  50, so the two processes are in different phases of their runs and the memory-bound rows overlap with
+  other work), plus four `4096` rows with best 1.07-1.32 and pair 0.99-1.02 (`Complex64 c • x @4096` best 1.315 is
+  one slow round: median ratio 1.008).
+- *Other*: `Blas1FixedCost` `1000000 inner Float` (0.958 / 0.930) and `Float^[2] Axpy.axpy` (0.897 / 1.000), `Bucket`
+  `bucket? (whole)` (0.917 solo, pair 1.041, 14 rounds each; its same-process reference row `FloatArray sum` has
+  1.000 / 1.032): all faster or equal.
+
+**Rows that changed on purpose** (Phase 5 `### s26`, reproduced here): `Ragged.mk?` 0.150 / 0.155 (s8, the
+stack-safe `Nat.decideForallFin`), `LookupMap.mk?` 0.875 / 0.884 (s7), `copySlice` contiguous 1D at `N = 8` and
+`64` (both destination offsets) 0.52-0.72 (s11, `copyRangeBlocks`). The other rows
+of the three benchmarks, `ShortRow` (18 rows, all `same`, best ratio 0.98-1.03) and `Complex64Gemv` (32 rows, all
+`same` after the fix) show no difference.
+
+**Not run for the table.** `prodIndexBenchmark`, `scalarCompareBenchmark`, `sliceRangeOpsBenchmark`,
+`ndArrayPushBenchmark` and `reserveBenchmark` are not in the list; they build.
+
+##### blas1FixedCostBenchmark (ns per call; solo rounds 4, concurrent pairs 4)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| 2 / x + y | 3.300 | 3.450 | 3.200 | 3.500 | 0.970 | 1.000 [0.971-1.031] | 1.705 → 1.730 | same |
+| 2 / a • x | 2.800 | 3.000 | 2.800 | 2.900 | 1.000 | 1.000 [0.964-1.000] | 1.355 → 1.365 | same |
+| 2 / Axpy.axpy a x y | 3.100 | 3.450 | 3.100 | 3.350 | 1.000 | 1.000 [1.000-1.000] | 1.570 → 1.580 | same |
+| 2 / inner Float x y | 4.000 | 4.550 | 4.000 | 4.900 | 1.000 | 1.000 [1.000-1.000] | 1.265 → 1.225 | same |
+| 16 / x + y | 10.20 | 11.70 | 9.900 | 13.35 | 0.971 | 0.997 [0.975-1.000] | 1.025 → 1.055 | same |
+| 16 / a • x | 10.00 | 11.75 | 9.700 | 13.20 | 0.970 | 0.993 [0.977-1.000] | 1.495 → 1.485 | same |
+| 16 / Axpy.axpy a x y | 11.40 | 13.50 | 11.00 | 14.95 | 0.965 | 1.003 [1.000-1.016] | 1.140 → 1.175 | same |
+| 16 / inner Float x y | 7.900 | 9.100 | 7.700 | 11.35 | 0.975 | 0.997 [0.976-1.119] | 1.545 → 1.470 | same |
+| 4096 / x + y | 2019 | 2573 | 1948 | 3105 | 0.965 | 0.994 [0.922-0.999] | 1.005 → 1.000 | same |
+| 4096 / a • x | 1513 | 2071 | 1470 | 2094 | 0.972 | 0.979 [0.954-1.002] | 0.970 → 0.965 | same |
+| 4096 / Axpy.axpy a x y | 2007 | 2501 | 1957 | 2686 | 0.975 | 0.978 [0.944-1.023] | 1.010 → 1.010 | same |
+| 4096 / inner Float x y | 1773 | 2222 | 1749 | 2566 | 0.987 | 1.000 [0.904-1.000] | 1.010 → 1.010 | same |
+| 1000000 / x + y | 516454 | 633490 | 510516 | 710480 | 0.989 | 1.035 [0.994-1.288] | 0.995 → 1.000 | same |
+| 1000000 / a • x | 391672 | 499185 | 387146 | 589420 | 0.988 | 1.005 [0.957-1.048] | 1.020 → 1.015 | same |
+| 1000000 / Axpy.axpy a x y | 518446 | 673227 | 523895 | 871893 | 1.011 | 1.030 [0.985-1.080] | 0.990 → 1.010 | same |
+| 1000000 / inner Float x y | 468915 | 697321 | 449394 | 821133 | 0.958 | 0.930 [0.738-1.393] | 1.000 → 1.010 | same (one measure out of band) |
+| Float^[2] / x + y | 2.700 | 3.650 | 2.700 | 4.000 | 1.000 | 0.982 [0.958-1.530] | 1.380 → 1.380 | same |
+| Float^[2] / a • x | 2.400 | 2.950 | 2.300 | 3.000 | 0.958 | 1.024 [0.972-1.216] | 1.050 → 1.020 | same |
+| Float^[2] / Axpy.axpy a x y | 2.900 | 3.400 | 2.600 | 3.500 | 0.897 | 1.000 [0.962-1.032] | 1.375 → 1.385 | same (one measure out of band) |
+| Float^[2] / inner Float x y | 4.200 | 5.250 | 4.000 | 5.800 | 0.952 | 0.970 [0.877-1.012] | 1.890 → 1.890 | same |
+| Float^[2] / lbfgsDirection m=5 | 150.4 | 199.2 | 147.8 | 205.8 | 0.983 | 0.993 [0.937-1.011] | 1.230 → 1.230 | same |
+| Float^[2] / lbfgsDirection m=10 | 276.5 | 387.4 | 269.0 | 352.8 | 0.973 | 0.962 [0.837-1.179] | 1.145 → 1.125 | same |
+
+##### shortRowBenchmark (ns per cell; solo rounds 14, concurrent pairs 14)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| (a) for_all_fast USize, 1 acc / w=8 | 0.430 | 0.430 | 0.430 | 0.430 | 1.000 | 1.000 [1.000-1.000] | 1.000 → 1.000 | same |
+| (c) for_all USize, 1 acc / w=8 | 0.430 | 0.430 | 0.430 | 0.430 | 1.000 | 1.000 [1.000-1.140] | 1.000 → 1.000 | same |
+| (e) for_all_fast UInt64, 1 acc / w=8 | 0.590 | 0.590 | 0.590 | 0.590 | 1.000 | 1.000 [1.000-1.000] | 1.380 → 1.380 | same |
+| (b) for_all_fast USize, acc + ys / w=8 | 2.500 | 2.740 | 2.610 | 2.730 | 1.044 | 0.986 [0.880-1.126] | 2.085 → 2.150 | same |
+| (d) for_all USize, acc + ys / w=8 | 8.280 | 8.485 | 8.660 | 8.735 | 1.046 | 1.030 [0.916-1.103] | 6.575 → 6.790 | same |
+| (f) for_all_fast UInt64, acc + ys / w=8 | 2.930 | 3.070 | 3.010 | 3.080 | 1.027 | 1.013 [0.849-1.149] | 2.330 → 2.380 | same |
+| (a) for_all_fast USize, 1 acc / w=16 | 0.430 | 0.430 | 0.430 | 0.430 | 1.000 | 1.000 [0.896-1.140] | 1.000 → 1.000 | same |
+| (c) for_all USize, 1 acc / w=16 | 0.430 | 0.430 | 0.430 | 0.430 | 1.000 | 1.000 [0.935-1.093] | 1.000 → 1.000 | same |
+| (e) for_all_fast UInt64, 1 acc / w=16 | 0.510 | 0.510 | 0.510 | 0.510 | 1.000 | 1.000 [0.897-1.076] | 1.190 → 1.190 | same |
+| (b) for_all_fast USize, acc + ys / w=16 | 1.600 | 1.685 | 1.580 | 1.660 | 0.988 | 1.016 [0.772-1.098] | 1.620 → 1.660 | same |
+| (d) for_all USize, acc + ys / w=16 | 6.890 | 7.040 | 7.000 | 7.075 | 1.016 | 1.028 [0.918-1.078] | 6.960 → 7.025 | same |
+| (f) for_all_fast UInt64, acc + ys / w=16 | 1.720 | 1.790 | 1.750 | 1.835 | 1.017 | 1.020 [0.851-1.334] | 1.730 → 1.795 | same |
+| (a) for_all_fast USize, 1 acc / w=128 | 0.430 | 0.430 | 0.430 | 0.430 | 1.000 | 1.000 [0.915-1.114] | 1.000 → 1.000 | same |
+| (c) for_all USize, 1 acc / w=128 | 0.430 | 0.430 | 0.430 | 0.430 | 1.000 | 1.000 [0.842-1.186] | 1.000 → 1.000 | same |
+| (e) for_all_fast UInt64, 1 acc / w=128 | 0.440 | 0.440 | 0.440 | 0.440 | 1.000 | 1.000 [0.936-1.279] | 1.020 → 1.020 | same |
+| (b) for_all_fast USize, acc + ys / w=128 | 0.820 | 0.855 | 0.820 | 0.840 | 1.000 | 1.026 [0.908-1.169] | 1.120 → 1.140 | same |
+| (d) for_all USize, acc + ys / w=128 | 5.630 | 5.795 | 5.710 | 5.770 | 1.014 | 1.022 [0.973-1.183] | 7.150 → 7.155 | same |
+| (f) for_all_fast UInt64, acc + ys / w=128 | 0.900 | 0.915 | 0.880 | 0.910 | 0.978 | 1.039 [0.968-1.111] | 1.145 → 1.155 | same |
+
+##### forAllBenchmark (ms per run; solo rounds 4, concurrent pairs 4)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| tail recursive / 0...n Nat / n=1000000 | 1.982 | 2.023 | 1.984 | 2.924 | 1.001 | 1.000 [0.985-1.027] |  | same |
+| tail recursive [Buffer Float] / 0...n Nat / n=1000000 | 1.997 | 2.028 | 2.013 | 2.915 | 1.008 | 1.001 [0.968-1.017] |  | same |
+| direct for / 0...n Nat / n=1000000 | 31.94 | 33.88 | 25.57 | 42.40 | 0.801 | 1.004 [0.997-1.017] |  | same (one measure out of band) |
+| direct for [Buffer Float] / 0...n Nat / n=1000000 | 32.01 | 33.90 | 25.72 | 42.42 | 0.804 | 1.006 [0.999-1.020] |  | same (one measure out of band) |
+| for_all / 0...n Nat / n=1000000 | 37.15 | 37.92 | 26.63 | 43.28 | 0.717 | 1.013 [0.996-1.056] |  | same (one measure out of band) |
+| for_all [Buffer Float] / 0...n Nat / n=1000000 | 36.60 | 37.40 | 26.61 | 43.21 | 0.727 | 1.014 [1.002-1.068] |  | same (one measure out of band) |
+| tail recursive / 0...n UInt64 / n=1000000 | 1.081 | 1.483 | 1.192 | 1.490 | 1.102 | 0.997 [0.871-1.009] |  | same (one measure out of band) |
+| tail recursive [Buffer Float] / 0...n UInt64 / n=1000000 | 1.079 | 1.483 | 1.191 | 1.491 | 1.104 | 0.996 [0.868-1.010] |  | same (one measure out of band) |
+| direct for / 0...n UInt64 / n=1000000 | 27.12 | 38.69 | 26.67 | 43.07 | 0.984 | 1.008 [0.992-1.030] |  | same |
+| direct for [Buffer Float] / 0...n UInt64 / n=1000000 | 26.90 | 38.26 | 26.55 | 42.78 | 0.987 | 1.005 [0.996-1.032] |  | same |
+| for_all / 0...n UInt64 / n=1000000 | 28.09 | 38.30 | 28.51 | 42.64 | 1.015 | 1.024 [0.996-1.122] |  | same |
+| for_all [Buffer Float] / 0...n UInt64 / n=1000000 | 27.47 | 37.51 | 27.47 | 40.80 | 1.000 | 1.006 [0.980-1.107] |  | same |
+| tail recursive / 0...h(n,n,n) Nat / n=100 | 4.339 | 6.367 | 4.099 | 5.547 | 0.945 | 0.997 [0.983-1.018] |  | same |
+| tail recursive [Buffer Float] / 0...h(n,n,n) Nat / n=100 | 4.377 | 6.529 | 4.237 | 5.695 | 0.968 | 0.998 [0.986-1.006] |  | same |
+| direct nested / 0...h(n,n,n) Nat / n=100 | 28.06 | 41.39 | 28.74 | 38.38 | 1.024 | 1.000 [0.993-1.014] |  | same |
+| direct nested [Buffer Float] / 0...h(n,n,n) Nat / n=100 | 27.35 | 40.28 | 28.49 | 38.01 | 1.042 | 1.021 [1.011-1.030] |  | same |
+| for_all / 0...h(n,n,n) Nat / n=100 | 69.18 | 93.75 | 70.17 | 93.20 | 1.014 | 1.010 [0.989-1.079] |  | same |
+| for_all [Buffer Float] / 0...h(n,n,n) Nat / n=100 | 70.00 | 94.48 | 70.92 | 93.79 | 1.013 | 1.008 [0.989-1.068] |  | same |
+| tail recursive / 0...h(n,n,n) UInt64 / n=100 | 0.965 | 1.480 | 0.968 | 1.628 | 1.003 | 1.009 [0.911-1.162] |  | same |
+| tail recursive [Buffer Float] / 0...h(n,n,n) UInt64 / n=100 | 0.970 | 1.484 | 0.969 | 1.627 | 1.000 | 1.010 [0.909-1.164] |  | same |
+| direct nested / 0...h(n,n,n) UInt64 / n=100 | 28.62 | 43.24 | 28.34 | 38.54 | 0.990 | 0.991 [0.938-1.007] |  | same |
+| direct nested [Buffer Float] / 0...h(n,n,n) UInt64 / n=100 | 27.75 | 41.64 | 27.62 | 37.53 | 0.995 | 0.996 [0.944-1.010] |  | same |
+| for_all / 0...h(n,n,n) UInt64 / n=100 | 72.58 | 86.77 | 81.78 | 110.8 | 1.127 | 0.994 [0.967-1.012] |  | same (one measure out of band) |
+| for_all [Buffer Float] / 0...h(n,n,n) UInt64 / n=100 | 71.51 | 85.02 | 82.02 | 111.7 | 1.147 | 1.013 [1.000-1.027] |  | same (one measure out of band) |
+| for_all / direct for / 0...n Nat / n=1000000 | 0.964 | 1.112 | 1.019 | 1.032 | 1.057 | 1.009 [0.999-1.038] | 1.112 → 1.032 | same |
+| for_all / tail recursive / 0...n Nat / n=1000000 | 13.02 | 18.62 | 12.78 | 13.96 | 0.982 | 1.013 [0.970-1.072] | 18.62 → 13.96 | same |
+| for_all [Buffer Float] / direct for [Buffer Float] / 0...n Nat / n=1000000 | 0.949 | 1.096 | 1.014 | 1.030 | 1.068 | 1.011 [0.997-1.047] | 1.096 → 1.030 | same (one measure out of band) |
+| for_all [Buffer Float] / tail recursive [Buffer Float] / 0...n Nat / n=1000000 | 12.78 | 18.27 | 12.72 | 13.85 | 0.995 | 1.030 [1.001-1.050] | 18.27 → 13.85 | same |
+| for_all / direct for / 0...n UInt64 / n=1000000 | 0.970 | 0.990 | 0.791 | 1.050 | 0.816 | 1.025 [0.989-1.089] | 0.990 → 1.050 | same (one measure out of band) |
+| for_all / tail recursive / 0...n UInt64 / n=1000000 | 22.39 | 24.64 | 23.92 | 27.01 | 1.068 | 1.024 [0.996-1.288] | 24.64 → 27.01 | same (one measure out of band) |
+| for_all [Buffer Float] / direct for [Buffer Float] / 0...n UInt64 / n=1000000 | 0.949 | 0.981 | 0.755 | 1.017 | 0.796 | 1.003 [0.979-1.073] | 0.981 → 1.017 | same (one measure out of band) |
+| for_all [Buffer Float] / tail recursive [Buffer Float] / 0...n UInt64 / n=1000000 | 21.91 | 24.16 | 23.07 | 25.86 | 1.053 | 1.005 [0.980-1.275] | 24.16 → 25.86 | same |
+| for_all / direct nested / 0...h(n,n,n) Nat / n=100 | 2.224 | 2.377 | 2.396 | 2.452 | 1.077 | 1.010 [0.996-1.064] | 2.377 → 2.452 | same (one measure out of band) |
+| for_all / tail recursive / 0...h(n,n,n) Nat / n=100 | 13.36 | 15.37 | 16.66 | 17.04 | 1.247 | 1.021 [0.991-1.060] | 15.37 → 17.04 | same (one measure out of band) |
+| for_all [Buffer Float] / direct nested [Buffer Float] / 0...h(n,n,n) Nat / n=100 | 2.289 | 2.475 | 2.436 | 2.495 | 1.064 | 0.992 [0.970-1.037] | 2.475 → 2.495 | same (one measure out of band) |
+| for_all [Buffer Float] / tail recursive [Buffer Float] / 0...h(n,n,n) Nat / n=100 | 13.16 | 15.34 | 16.31 | 16.69 | 1.239 | 1.017 [0.990-1.062] | 15.34 → 16.69 | same (one measure out of band) |
+| for_all / direct nested / 0...h(n,n,n) UInt64 / n=100 | 1.768 | 1.959 | 2.051 | 2.963 | 1.160 | 1.007 [0.997-1.031] | 1.959 → 2.963 | same (one measure out of band) |
+| for_all / tail recursive / 0...h(n,n,n) UInt64 / n=100 | 48.41 | 53.66 | 40.45 | 81.47 | 0.836 | 0.996 [0.832-1.087] | 53.66 → 81.47 | same (one measure out of band) |
+| for_all [Buffer Float] / direct nested [Buffer Float] / 0...h(n,n,n) UInt64 / n=100 | 1.784 | 2.001 | 2.109 | 3.067 | 1.182 | 1.025 [1.002-1.059] | 2.001 → 3.067 | same (one measure out of band) |
+| for_all [Buffer Float] / tail recursive [Buffer Float] / 0...h(n,n,n) UInt64 / n=100 | 47.49 | 52.58 | 40.56 | 82.00 | 0.854 | 1.009 [0.859-1.117] | 52.58 → 82.00 | same (one measure out of band) |
+
+##### floorBenchmark (ns per element; solo rounds 4, concurrent pairs 4)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| random: floor Float [base] | 3.591 | 5.152 | 3.702 | 5.155 | 1.031 | 0.982 [0.962-1.580] | 0.282 → 0.286 | same |
+| random: floor Float [new] | 1.075 | 1.458 | 1.076 | 1.469 | 1.001 | 1.002 [0.952-1.006] | 0.282 → 0.286 | same |
+| random: ceil Float [base] | 3.727 | 5.157 | 3.681 | 4.947 | 0.988 | 1.005 [0.994-1.560] | 0.288 → 0.288 | same |
+| random: ceil Float [new] | 1.097 | 1.466 | 1.078 | 1.414 | 0.982 | 1.008 [0.987-1.013] | 0.288 → 0.288 | same |
+| random: round Float [base] | 3.862 | 5.312 | 3.873 | 5.257 | 1.003 | 0.999 [0.998-1.019] | 0.311 → 0.319 | same |
+| random: round Float [new] | 1.214 | 1.663 | 1.257 | 1.676 | 1.035 | 1.029 [1.010-1.048] | 0.311 → 0.319 | same |
+| random: floor Float32 [base] | 3.158 | 4.329 | 3.153 | 4.592 | 0.998 | 1.000 [0.976-1.005] | 0.343 → 0.340 | same |
+| random: floor Float32 [new] | 1.095 | 1.504 | 1.102 | 1.561 | 1.006 | 1.007 [0.960-1.025] | 0.343 → 0.340 | same |
+| random: ceil Float32 [base] | 3.112 | 4.321 | 3.096 | 4.365 | 0.995 | 1.029 [0.998-1.271] | 0.347 → 0.344 | same |
+| random: ceil Float32 [new] | 1.098 | 1.515 | 1.073 | 1.511 | 0.978 | 1.045 [0.994-1.195] | 0.347 → 0.344 | same |
+| random: round Float32 [base] | 3.473 | 4.787 | 3.444 | 4.799 | 0.992 | 1.008 [0.993-1.020] | 0.360 → 0.358 | same |
+| random: round Float32 [new] | 1.252 | 1.735 | 1.231 | 1.739 | 0.984 | 1.008 [1.003-1.014] | 0.360 → 0.358 | same |
+| random: floor→Int64 Float [base] | 3.757 | 4.959 | 3.711 | 5.094 | 0.988 | 1.147 [0.961-1.580] | 0.868 → 0.869 | same (one measure out of band) |
+| random: floor→Int64 Float [new] | 3.246 | 4.300 | 3.250 | 4.425 | 1.001 | 1.092 [1.001-1.669] | 0.868 → 0.869 | same (one measure out of band) |
+| random: floor→Int64 Float32 [base] | 3.199 | 4.278 | 3.159 | 4.914 | 0.987 | 1.014 [0.996-1.052] | 1.068 → 1.057 | same |
+| random: floor→Int64 Float32 [new] | 3.387 | 4.574 | 3.352 | 5.323 | 0.990 | 1.005 [0.993-1.046] | 1.068 → 1.057 | same |
+| random: ref Float.floor direct vs ROps.floor [base] | 1.083 | 1.461 | 1.212 | 1.798 | 1.120 | 1.026 [0.946-1.210] | 1.001 → 1.001 | same (one measure out of band) |
+| random: ref Float.floor direct vs ROps.floor [new] | 1.073 | 1.459 | 1.224 | 1.795 | 1.141 | 1.028 [0.929-1.212] | 1.001 → 1.001 | same (one measure out of band) |
+| random: info floorInt (vs old floor, n/100) [base] | 4.017 | 5.249 | 3.735 | 6.063 | 0.930 | 1.016 [0.964-1.609] | 257.2 → 261.5 | same (one measure out of band) |
+| random: info floorInt (vs old floor, n/100) [new] | 1056 | 1327 | 1003 | 1545 | 0.950 | 1.010 [0.990-1.032] | 257.2 → 261.5 | same |
+| random: info cellIndex (vs old floor) [base] | 3.773 | 5.371 | 3.522 | 5.512 | 0.933 | 1.001 [0.988-1.570] | 1.842 → 1.768 | same |
+| random: info cellIndex (vs old floor) [new] | 7.611 | 9.970 | 6.761 | 9.476 | 0.888 | 0.945 [0.933-0.971] | 1.842 → 1.768 | same (one measure out of band) |
+| random: cand floorBitsF (base: ROps.floor) [base] | 1.376 | 1.797 | 1.082 | 1.739 | 0.786 | 1.012 [0.999-1.483] | 3.302 → 3.229 | same (one measure out of band) |
+| random: cand floorBitsF (base: ROps.floor) [new] | 4.461 | 5.884 | 3.459 | 5.609 | 0.775 | 1.003 [1.001-1.486] | 3.302 → 3.229 | same (one measure out of band) |
+| random: cand ceilBitsF (base: ROps.ceil) [base] | 1.372 | 1.669 | 1.080 | 1.614 | 0.787 | 1.010 [0.966-1.441] | 3.319 → 3.275 | same (one measure out of band) |
+| random: cand ceilBitsF (base: ROps.ceil) [new] | 4.525 | 5.510 | 3.503 | 5.265 | 0.774 | 1.001 [0.957-1.440] | 3.319 → 3.275 | same (one measure out of band) |
+| random: cand roundBitsF (base: ROps.round) [base] | 1.764 | 2.230 | 1.239 | 1.734 | 0.702 | 0.982 [0.960-1.026] | 2.504 → 2.479 | same (one measure out of band) |
+| random: cand roundBitsF (base: ROps.round) [new] | 4.325 | 5.482 | 3.051 | 4.278 | 0.705 | 0.981 [0.939-1.009] | 2.504 → 2.479 | same (one measure out of band) |
+| random: cand floorBitsF32 (base: ROps.floor) [base] | 1.415 | 2.027 | 1.091 | 2.044 | 0.771 | 1.004 [0.967-1.025] | 3.079 → 3.038 | same (one measure out of band) |
+| random: cand floorBitsF32 (base: ROps.floor) [new] | 4.285 | 6.111 | 3.288 | 6.225 | 0.767 | 0.998 [0.986-1.004] | 3.079 → 3.038 | same (one measure out of band) |
+| random: cand ceilBitsF32 (base: ROps.ceil) [base] | 1.396 | 2.255 | 1.140 | 1.573 | 0.816 | 0.998 [0.957-1.000] | 3.368 → 3.345 | same (one measure out of band) |
+| random: cand ceilBitsF32 (base: ROps.ceil) [new] | 4.642 | 7.716 | 3.749 | 5.277 | 0.808 | 0.999 [0.961-1.002] | 3.368 → 3.345 | same (one measure out of band) |
+| random: cand roundBitsF32 (base: ROps.round) [base] | 1.854 | 2.632 | 1.245 | 1.731 | 0.671 | 0.984 [0.948-1.058] | 2.523 → 2.514 | same (one measure out of band) |
+| random: cand roundBitsF32 (base: ROps.round) [new] | 4.752 | 6.643 | 3.125 | 4.301 | 0.658 | 0.977 [0.938-1.012] | 2.523 → 2.514 | same (one measure out of band) |
+| positive: floor Float [base] | 4.999 | 7.268 | 3.715 | 5.193 | 0.743 | 0.982 [0.921-1.042] | 0.281 → 0.285 | same (one measure out of band) |
+| positive: floor Float [new] | 1.409 | 2.091 | 1.081 | 1.480 | 0.767 | 0.987 [0.966-1.043] | 0.281 → 0.285 | same (one measure out of band) |
+| positive: ceil Float [base] | 4.824 | 5.687 | 3.694 | 6.059 | 0.766 | 0.992 [0.887-0.998] | 0.283 → 0.290 | same (one measure out of band) |
+| positive: ceil Float [new] | 1.371 | 1.625 | 1.086 | 1.754 | 0.792 | 1.006 [0.897-1.039] | 0.283 → 0.290 | same (one measure out of band) |
+| positive: round Float [base] | 5.026 | 6.365 | 3.878 | 5.370 | 0.772 | 1.022 [0.929-1.045] | 0.310 → 0.318 | same (one measure out of band) |
+| positive: round Float [new] | 1.563 | 1.929 | 1.242 | 1.722 | 0.794 | 1.041 [0.956-1.063] | 0.310 → 0.318 | same (one measure out of band) |
+| positive: floor Float32 [base] | 4.107 | 5.757 | 3.157 | 4.688 | 0.769 | 1.090 [1.039-1.128] | 0.341 → 0.341 | same (one measure out of band) |
+| positive: floor Float32 [new] | 1.402 | 1.956 | 1.088 | 1.595 | 0.776 | 1.075 [1.038-1.116] | 0.341 → 0.341 | same (one measure out of band) |
+| positive: ceil Float32 [base] | 4.307 | 5.406 | 3.104 | 4.295 | 0.721 | 0.986 [0.961-1.000] | 0.342 → 0.344 | same (one measure out of band) |
+| positive: ceil Float32 [new] | 1.471 | 1.897 | 1.088 | 1.490 | 0.740 | 0.997 [0.965-0.999] | 0.342 → 0.344 | same (one measure out of band) |
+| positive: round Float32 [base] | 4.606 | 5.379 | 3.444 | 5.503 | 0.748 | 0.996 [0.979-1.059] | 0.359 → 0.361 | same (one measure out of band) |
+| positive: round Float32 [new] | 1.641 | 1.944 | 1.241 | 1.973 | 0.757 | 1.005 [0.987-1.037] | 0.359 → 0.361 | same (one measure out of band) |
+| positive: floor→Int64 Float [base] | 4.719 | 6.537 | 3.710 | 5.067 | 0.786 | 1.001 [0.996-1.176] | 0.873 → 0.870 | same (one measure out of band) |
+| positive: floor→Int64 Float [new] | 4.167 | 5.578 | 3.225 | 4.429 | 0.774 | 1.002 [0.983-1.181] | 0.873 → 0.870 | same (one measure out of band) |
+| positive: floor→Int64 Float32 [base] | 4.070 | 5.183 | 3.839 | 5.166 | 0.943 | 1.032 [0.997-1.111] | 1.066 → 1.075 | same |
+| positive: floor→Int64 Float32 [new] | 4.333 | 5.593 | 4.188 | 5.515 | 0.966 | 1.029 [0.991-1.083] | 1.066 → 1.075 | same |
+| positive: ref Float.floor direct vs ROps.floor [base] | 1.407 | 2.061 | 1.382 | 1.692 | 0.982 | 1.026 [0.821-1.295] | 0.998 → 1.002 | same |
+| positive: ref Float.floor direct vs ROps.floor [new] | 1.404 | 2.060 | 1.392 | 1.696 | 0.991 | 1.026 [0.815-1.307] | 0.998 → 1.002 | same |
+| positive: info floorInt (vs old floor, n/100) [base] | 4.749 | 7.299 | 5.061 | 6.354 | 1.066 | 0.997 [0.969-1.039] | 210.2 → 211.8 | same (one measure out of band) |
+| positive: info floorInt (vs old floor, n/100) [new] | 999.8 | 1513 | 1079 | 1326 | 1.079 | 1.025 [1.013-1.050] | 210.2 → 211.8 | same (one measure out of band) |
+| positive: info cellIndex (vs old floor) [base] | 4.834 | 7.433 | 4.812 | 5.852 | 0.996 | 1.002 [0.885-1.003] | 1.062 → 0.994 | same |
+| positive: info cellIndex (vs old floor) [new] | 5.132 | 7.885 | 4.776 | 5.836 | 0.931 | 0.939 [0.845-0.946] | 1.062 → 0.994 | same |
+| positive: cand floorBitsF (base: ROps.floor) [base] | 1.384 | 1.894 | 1.517 | 2.021 | 1.096 | 0.972 [0.946-1.108] | 3.278 → 3.208 | same (one measure out of band) |
+| positive: cand floorBitsF (base: ROps.floor) [new] | 4.535 | 6.173 | 4.805 | 6.739 | 1.059 | 0.967 [0.953-1.143] | 3.278 → 3.208 | same |
+| positive: cand ceilBitsF (base: ROps.ceil) [base] | 1.375 | 1.877 | 1.153 | 1.687 | 0.838 | 1.011 [1.007-1.103] | 3.309 → 3.261 | same (one measure out of band) |
+| positive: cand ceilBitsF (base: ROps.ceil) [new] | 4.530 | 6.112 | 3.699 | 5.501 | 0.816 | 1.000 [0.999-1.090] | 3.309 → 3.261 | same (one measure out of band) |
+| positive: cand roundBitsF (base: ROps.round) [base] | 1.607 | 2.206 | 1.221 | 1.944 | 0.760 | 1.021 [0.983-1.062] | 2.506 → 2.460 | same (one measure out of band) |
+| positive: cand roundBitsF (base: ROps.round) [new] | 4.043 | 5.756 | 3.010 | 4.727 | 0.745 | 1.002 [0.956-1.017] | 2.506 → 2.460 | same (one measure out of band) |
+| positive: cand floorBitsF32 (base: ROps.floor) [base] | 1.394 | 1.662 | 1.081 | 1.902 | 0.776 | 0.998 [0.961-1.042] | 3.046 → 3.074 | same (one measure out of band) |
+| positive: cand floorBitsF32 (base: ROps.floor) [new] | 4.257 | 5.065 | 3.250 | 5.837 | 0.763 | 1.007 [0.991-1.027] | 3.046 → 3.074 | same (one measure out of band) |
+| positive: cand ceilBitsF32 (base: ROps.ceil) [base] | 1.389 | 2.050 | 1.124 | 1.680 | 0.809 | 0.973 [0.786-0.995] | 3.345 → 3.345 | same (one measure out of band) |
+| positive: cand ceilBitsF32 (base: ROps.ceil) [new] | 4.637 | 6.879 | 3.535 | 5.603 | 0.762 | 0.994 [0.784-0.999] | 3.345 → 3.345 | same (one measure out of band) |
+| positive: cand roundBitsF32 (base: ROps.round) [base] | 1.629 | 1.942 | 1.239 | 1.766 | 0.761 | 0.992 [0.772-1.144] | 2.497 → 2.498 | same (one measure out of band) |
+| positive: cand roundBitsF32 (base: ROps.round) [new] | 4.054 | 4.833 | 3.074 | 4.403 | 0.758 | 0.972 [0.771-1.132] | 2.497 → 2.498 | same (one measure out of band) |
+
+##### fmaBenchmark (ns per element; solo rounds 4, concurrent pairs 4)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| fma map Float (a*b+c vs fma) [base] | 1.843 | 2.324 | 1.872 | 3.083 | 1.016 | 0.995 [0.932-1.085] | 0.996 → 0.990 | same |
+| fma map Float (a*b+c vs fma) [new] | 1.838 | 2.334 | 1.842 | 3.050 | 1.002 | 0.996 [0.933-1.079] | 0.996 → 0.990 | same |
+| fma map Float32 (a*b+c vs fma) [base] | 6.398 | 8.764 | 6.526 | 11.63 | 1.020 | 0.990 [0.952-1.010] | 1.001 → 0.996 | same |
+| fma map Float32 (a*b+c vs fma) [new] | 6.418 | 8.656 | 6.412 | 11.68 | 0.999 | 0.996 [0.967-1.001] | 1.001 → 0.996 | same |
+| fma chain Float (a*b+acc vs fma) [base] | 1.071 | 1.571 | 1.056 | 2.081 | 0.986 | 1.002 [0.937-1.020] | 0.962 → 0.994 | same |
+| fma chain Float (a*b+acc vs fma) [new] | 1.020 | 1.550 | 1.020 | 2.042 | 1.000 | 0.987 [0.950-1.022] | 0.962 → 0.994 | same |
+| fma chain Float32 (a*b+acc vs fma) [base] | 3.550 | 5.680 | 3.714 | 7.179 | 1.046 | 1.000 [0.974-1.002] | 0.973 → 0.978 | same |
+| fma chain Float32 (a*b+acc vs fma) [new] | 3.476 | 5.555 | 3.591 | 7.055 | 1.033 | 1.004 [1.002-1.013] | 0.973 → 0.978 | same |
+| twoSum Float (a+b vs twoSum) [base] | 1.625 | 2.568 | 1.651 | 3.127 | 1.016 | 0.989 [0.970-1.088] | 1.739 → 1.788 | same |
+| twoSum Float (a+b vs twoSum) [new] | 2.934 | 4.561 | 2.984 | 5.547 | 1.017 | 0.950 [0.909-1.070] | 1.739 → 1.788 | same |
+| twoSum Float32 (a+b vs twoSum) [base] | 5.292 | 8.264 | 5.307 | 10.49 | 1.003 | 1.001 [0.997-1.079] | 1.470 → 1.468 | same |
+| twoSum Float32 (a+b vs twoSum) [new] | 8.313 | 12.19 | 8.309 | 15.49 | 1.000 | 1.004 [0.987-1.078] | 1.470 → 1.468 | same |
+| fastTwoSum Float (a+b vs fastTwoSum) [base] | 1.637 | 2.610 | 1.687 | 3.196 | 1.031 | 0.990 [0.984-0.995] | 1.746 → 1.744 | same |
+| fastTwoSum Float (a+b vs fastTwoSum) [new] | 2.908 | 4.578 | 2.942 | 5.634 | 1.012 | 1.003 [0.966-1.048] | 1.746 → 1.744 | same |
+| fastTwoSum Float32 (a+b vs fastTwoSum) [base] | 5.255 | 8.201 | 5.366 | 9.685 | 1.021 | 0.993 [0.975-0.999] | 1.505 → 1.506 | same |
+| fastTwoSum Float32 (a+b vs fastTwoSum) [new] | 8.311 | 12.17 | 8.437 | 14.51 | 1.015 | 0.995 [0.970-1.010] | 1.505 → 1.506 | same |
+| twoProd Float (a*b vs twoProd) [base] | 1.670 | 2.600 | 1.701 | 3.049 | 1.018 | 1.018 [0.976-1.062] | 1.762 → 1.728 | same |
+| twoProd Float (a*b vs twoProd) [new] | 2.992 | 4.570 | 2.982 | 5.378 | 0.997 | 0.977 [0.930-1.057] | 1.762 → 1.728 | same |
+| twoProd Float32 (a*b vs twoProd) [base] | 5.314 | 8.619 | 5.345 | 9.423 | 1.006 | 1.002 [0.990-1.004] | 1.468 → 1.455 | same |
+| twoProd Float32 (a*b vs twoProd) [new] | 8.278 | 12.60 | 8.380 | 13.79 | 1.012 | 0.996 [0.983-1.007] | 1.468 → 1.455 | same |
+| twoSum Float (inlined copy vs library) [base] | 2.910 | 4.895 | 2.935 | 5.225 | 1.009 | 0.905 [0.824-1.094] | 0.997 → 0.996 | same (one measure out of band) |
+| twoSum Float (inlined copy vs library) [new] | 2.879 | 4.901 | 2.922 | 5.257 | 1.015 | 0.911 [0.844-1.075] | 0.997 → 0.996 | same (one measure out of band) |
+| fastTwoSum Float (inlined copy vs library) [base] | 2.855 | 5.043 | 2.897 | 5.252 | 1.015 | 0.992 [0.981-1.006] | 1.012 → 1.004 | same |
+| fastTwoSum Float (inlined copy vs library) [new] | 2.942 | 5.050 | 2.958 | 5.294 | 1.005 | 1.001 [1.000-1.018] | 1.012 → 1.004 | same |
+| twoProd Float (inlined copy vs library) [base] | 3.002 | 5.201 | 2.942 | 5.439 | 0.980 | 1.066 [0.944-1.174] | 0.998 → 0.999 | same |
+| twoProd Float (inlined copy vs library) [new] | 2.894 | 5.177 | 2.902 | 5.468 | 1.003 | 1.051 [0.912-1.155] | 0.998 → 0.999 | same |
+
+##### doubleDoubleBenchmark (ns per element; solo rounds 4, concurrent pairs 4)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| add (xh+yh vs DoubleDouble.add) [base] | 1.519 | 2.290 | 1.501 | 2.178 | 0.988 | 0.875 [0.790-0.916] | 2.247 → 2.269 | same (one measure out of band) |
+| add (xh+yh vs DoubleDouble.add) [new] | 3.371 | 5.199 | 3.439 | 4.903 | 1.020 | 0.880 [0.798-0.948] | 2.247 → 2.269 | same (one measure out of band) |
+| mulF (xh*y vs DoubleDouble.mulF) [base] | 1.560 | 2.339 | 1.516 | 2.271 | 0.971 | 0.894 [0.806-0.937] | 1.773 → 1.788 | same (one measure out of band) |
+| mulF (xh*y vs DoubleDouble.mulF) [new] | 2.745 | 4.179 | 2.700 | 4.079 | 0.983 | 0.867 [0.813-0.920] | 1.773 → 1.788 | same (one measure out of band) |
+| mul (xh*yh vs DoubleDouble.mul) [base] | 1.549 | 2.404 | 1.522 | 2.237 | 0.982 | 0.906 [0.856-0.919] | 1.972 → 1.990 | same (one measure out of band) |
+| mul (xh*yh vs DoubleDouble.mul) [new] | 3.082 | 4.836 | 3.090 | 4.508 | 1.003 | 0.879 [0.848-0.908] | 1.972 → 1.990 | same (one measure out of band) |
+| add (inlined copy vs library) [base] | 3.402 | 5.529 | 3.390 | 4.963 | 0.996 | 0.962 [0.849-1.005] | 0.998 → 1.005 | same |
+| add (inlined copy vs library) [new] | 3.412 | 5.542 | 3.387 | 4.914 | 0.993 | 0.967 [0.876-1.028] | 0.998 → 1.005 | same |
+| mulF (inlined copy vs library) [base] | 2.729 | 4.224 | 2.639 | 3.765 | 0.967 | 1.117 [1.038-1.213] | 0.997 → 1.010 | same (one measure out of band) |
+| mulF (inlined copy vs library) [new] | 2.704 | 4.218 | 2.643 | 3.768 | 0.977 | 1.110 [1.043-1.175] | 0.997 → 1.010 | same (one measure out of band) |
+| mul (inlined copy vs library) [base] | 3.094 | 4.698 | 3.134 | 4.384 | 1.013 | 1.126 [1.084-1.172] | 1.002 → 0.997 | same (one measure out of band) |
+| mul (inlined copy vs library) [new] | 3.147 | 4.682 | 3.094 | 4.434 | 0.983 | 1.131 [1.092-1.216] | 1.002 → 0.997 | same (one measure out of band) |
+| add chain (acc+xh vs acc.add x) [base] | 0.940 | 1.521 | 0.940 | 1.435 | 1.000 | 1.114 [1.065-1.157] | 5.229 → 5.230 | same (one measure out of band) |
+| add chain (acc+xh vs acc.add x) [new] | 4.916 | 7.976 | 4.917 | 7.415 | 1.000 | 1.104 [1.053-1.159] | 5.229 → 5.230 | same (one measure out of band) |
+| mulF chain (acc*c vs acc.mulF c) [base] | 0.945 | 1.438 | 0.938 | 1.344 | 0.993 | 1.150 [1.122-1.267] | 3.857 → 3.868 | same (one measure out of band) |
+| mulF chain (acc*c vs acc.mulF c) [new] | 3.630 | 5.428 | 3.630 | 5.127 | 1.000 | 1.135 [1.117-1.260] | 3.857 → 3.868 | same (one measure out of band) |
+| mul chain (acc*ch vs acc.mul c) [base] | 0.900 | 1.362 | 0.939 | 1.304 | 1.043 | 1.092 [1.076-1.159] | 5.266 → 5.236 | same (one measure out of band) |
+| mul chain (acc*ch vs acc.mul c) [new] | 4.913 | 7.034 | 4.913 | 6.666 | 1.000 | 1.079 [1.064-1.123] | 5.266 → 5.236 | same (one measure out of band) |
+| add chain (inlined copy vs library) [base] | 4.916 | 6.750 | 4.918 | 6.586 | 1.000 | 1.011 [1.000-1.039] | 1.000 → 1.000 | same |
+| add chain (inlined copy vs library) [new] | 4.916 | 6.748 | 4.917 | 6.584 | 1.000 | 1.002 [1.000-1.039] | 1.000 → 1.000 | same |
+| mulF chain (inlined copy vs library) [base] | 3.630 | 4.802 | 3.630 | 4.981 | 1.000 | 1.030 [1.025-1.037] | 1.000 → 1.000 | same |
+| mulF chain (inlined copy vs library) [new] | 3.629 | 4.802 | 3.630 | 4.982 | 1.000 | 1.030 [1.017-1.037] | 1.000 → 1.000 | same |
+| mul chain (inlined copy vs library) [base] | 4.913 | 6.433 | 4.912 | 7.214 | 1.000 | 1.072 [1.069-1.081] | 0.999 → 1.000 | same (one measure out of band) |
+| mul chain (inlined copy vs library) [new] | 4.914 | 6.446 | 4.913 | 7.177 | 1.000 | 1.075 [1.071-1.078] | 0.999 → 1.000 | same (one measure out of band) |
+
+##### complex64GemvBenchmark (ns per call; solo rounds 10, concurrent pairs 10)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| GEMV 1x1 / first | 18.80 | 19.20 | 18.70 | 19.25 | 0.995 | 1.015 [0.991-1.110] | 4.319 → 4.426 | same |
+| GEMV 1x1 / native | 80.60 | 82.75 | 84.20 | 85.70 | 1.045 | 1.033 [0.956-1.063] | 4.319 → 4.426 | same |
+| GEMV 10x10 / first | 193.3 | 200.2 | 195.9 | 202.1 | 1.013 | 1.017 [0.985-1.032] | 0.783 → 0.782 | same |
+| GEMV 10x10 / native | 154.5 | 156.8 | 155.4 | 157.1 | 1.006 | 1.019 [0.995-1.033] | 0.783 → 0.782 | same |
+| GEMV 32x32 / first | 1371 | 1408 | 1377 | 1414 | 1.004 | 1.002 [0.987-1.047] | 0.482 → 0.472 | same |
+| GEMV 32x32 / native | 642.1 | 682.9 | 655.0 | 669.8 | 1.020 | 0.973 [0.969-1.002] | 0.482 → 0.472 | same |
+| GEMV 256x256 / first | 62183 | 62702 | 62085 | 63053 | 0.998 | 1.009 [0.992-1.035] | 0.505 → 0.493 | same |
+| GEMV 256x256 / native | 30675 | 31746 | 30547 | 30977 | 0.996 | 0.999 [0.990-1.011] | 0.505 → 0.493 | same |
+| GEMM 10x10 / first | 1905 | 1982 | 1925 | 1996 | 1.010 | 1.009 [0.958-1.027] | 0.458 → 0.464 | same |
+| GEMM 10x10 / native | 893.1 | 908.1 | 903.7 | 916.5 | 1.012 | 1.012 [1.008-1.017] | 0.458 → 0.464 | same |
+| GEMM 32x32 / first | 44762 | 45364 | 44300 | 45739 | 0.990 | 1.002 [0.968-1.024] | 0.410 → 0.408 | same |
+| GEMM 32x32 / native | 17710 | 18630 | 18308 | 18638 | 1.034 | 1.000 [0.984-1.024] | 0.410 → 0.408 | same |
+| GEMM 256x256 / first | 16713000 | 17232500 | 16953000 | 17209500 | 1.014 | 0.999 [0.970-1.121] | 0.456 → 0.455 | same |
+| GEMM 256x256 / native | 7651000 | 7854500 | 7651000 | 7837500 | 1.000 | 1.004 [0.995-1.012] | 0.456 → 0.455 | same |
+| scal n = 16 / first | 15.80 | 17.50 | 16.70 | 17.70 | 1.057 | 1.020 [0.881-1.083] | 0.822 → 0.806 | same |
+| scal n = 16 / native | 13.90 | 14.30 | 13.90 | 14.20 | 1.000 | 0.984 [0.947-1.054] | 0.822 → 0.806 | same |
+| axpy n = 16 / first | 19.30 | 19.70 | 19.50 | 19.70 | 1.010 | 1.015 [0.980-1.085] | 0.697 → 0.695 | same |
+| axpy n = 16 / native | 13.00 | 13.75 | 13.40 | 13.75 | 1.031 | 0.990 [0.897-1.103] | 0.697 → 0.695 | same |
+| inner n = 16 / first | 85.40 | 87.80 | 82.20 | 84.20 | 0.963 | 0.953 [0.932-1.002] | 0.152 → 0.158 | same |
+| inner n = 16 / native | 12.80 | 13.25 | 12.90 | 13.20 | 1.008 | 1.014 [0.835-1.180] | 0.152 → 0.158 | same |
+| scal n = 1024 / first | 740.2 | 752.0 | 746.6 | 754.9 | 1.009 | 1.001 [0.959-1.078] | 0.588 → 0.576 | same |
+| scal n = 1024 / native | 437.0 | 440.5 | 427.4 | 437.6 | 0.978 | 0.999 [0.993-1.018] | 0.588 → 0.576 | same |
+| axpy n = 1024 / first | 880.0 | 894.2 | 881.7 | 892.4 | 1.002 | 1.006 [0.983-1.092] | 0.542 → 0.547 | same |
+| axpy n = 1024 / native | 450.6 | 484.3 | 463.7 | 488.4 | 1.029 | 0.999 [0.946-1.190] | 0.542 → 0.547 | same |
+| inner n = 1024 / first | 848.1 | 873.6 | 851.5 | 871.6 | 1.004 | 0.999 [0.981-1.011] | 0.303 → 0.304 | same |
+| inner n = 1024 / native | 254.7 | 263.9 | 256.6 | 264.2 | 1.007 | 1.000 [0.983-1.161] | 0.303 → 0.304 | same |
+| scal n = 65536 / first | 47257 | 47773 | 47177 | 48254 | 0.998 | 1.002 [0.969-1.074] | 0.634 → 0.618 | same |
+| scal n = 65536 / native | 29028 | 30324 | 28969 | 30337 | 0.998 | 1.009 [0.962-1.074] | 0.634 → 0.618 | same |
+| axpy n = 65536 / first | 60271 | 61110 | 60248 | 60919 | 1.000 | 1.007 [0.988-1.130] | 0.822 → 0.822 | same |
+| axpy n = 65536 / native | 49415 | 50268 | 49823 | 50019 | 1.008 | 1.007 [0.991-1.078] | 0.822 → 0.822 | same |
+| inner n = 65536 / first | 50578 | 51472 | 51101 | 51316 | 1.010 | 0.995 [0.979-1.001] | 0.612 → 0.611 | same |
+| inner n = 65536 / native | 30228 | 31497 | 31161 | 31438 | 1.031 | 1.004 [0.923-1.021] | 0.612 → 0.611 | same |
+
+##### bucketBenchmark (ns per unit; solo rounds 14, concurrent pairs 14)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| bucket? (whole) / key | 32.35 | 34.57 | 29.67 | 31.04 | 0.917 | 1.041 [0.912-1.122] |  | same (one measure out of band) |
+| bucketCounts / key | 1.395 | 1.408 | 1.298 | 1.314 | 0.930 | 0.943 [0.886-0.986] |  | same |
+| bucketOffsets+bucketCursors / bucket | 2.585 | 2.600 | 2.587 | 2.603 | 1.001 | 1.003 [0.985-1.024] |  | same |
+| bucketMaps / key | 4.284 | 4.336 | 4.303 | 4.362 | 1.005 | 1.004 [0.961-1.061] |  | same |
+| Bucketed.mkLinear? / key | 26.70 | 28.61 | 25.40 | 28.38 | 0.951 | 0.986 [0.913-1.137] |  | same |
+| LookupMap.mk? / entry | 1.720 | 1.741 | 1.505 | 1.520 | 0.875 | 0.884 [0.831-0.942] |  | faster |
+| Tensor.gather / element | 4.493 | 4.630 | 4.478 | 4.642 | 0.997 | 0.986 [0.937-1.030] |  | same |
+| Ragged.mk? / offset | 23.68 | 24.55 | 3.542 | 3.558 | 0.150 | 0.155 [0.144-0.170] |  | faster |
+| Ragged pass (finish - start) / segment | 3.748 | 3.879 | 3.545 | 3.571 | 0.946 | 0.948 [0.870-1.056] |  | same |
+| reference: FloatArray sum / element | 0.890 | 0.896 | 0.891 | 0.896 | 1.000 | 1.032 [0.997-1.094] |  | same |
+
+##### tensorOpsBenchmark (µs; solo rounds 4, concurrent pairs 4)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| Float  Tensor.ofFn / @4096 | 10.18 | 13.82 | 10.17 | 15.29 | 1.000 | 0.996 [0.994-1.011] |  | same |
+| Float  sum x[i] / @4096 | 4.427 | 6.080 | 4.534 | 9.561 | 1.024 | 1.021 [1.021-1.026] |  | same |
+| Float  set x[i] := v / @4096 | 4.741 | 7.500 | 5.089 | 7.027 | 1.073 | 1.005 [0.996-1.020] |  | same (one measure out of band) |
+| Float  x + y / @4096 | 1.945 | 3.383 | 1.989 | 2.938 | 1.023 | 1.001 [0.999-1.009] |  | same |
+| Float  a • x / @4096 | 1.468 | 2.301 | 1.474 | 2.222 | 1.004 | 1.004 [1.001-1.012] |  | same |
+| Float  Axpy.axpy a x y / @4096 | 1.985 | 3.032 | 1.968 | 2.986 | 0.991 | 1.010 [0.996-1.031] |  | same |
+| Float  inner Float x y / @4096 | 1.843 | 2.894 | 1.894 | 2.929 | 1.028 | 1.000 [0.993-1.001] |  | same |
+| Float32 sum x[i] / @4096 | 4.551 | 7.636 | 4.588 | 7.441 | 1.008 | 0.994 [0.969-0.998] |  | same |
+| Float32 set x[i] := v / @4096 | 4.888 | 7.694 | 4.952 | 7.867 | 1.013 | 1.018 [1.018-1.023] |  | same |
+| Complex64 sum x[i] / @4096 | 4.334 | 8.705 | 4.647 | 6.927 | 1.072 | 1.017 [1.016-1.028] |  | same (one measure out of band) |
+| Complex64 set x[i] := v / @4096 | 5.048 | 8.004 | 5.321 | 7.638 | 1.054 | 1.011 [0.992-1.015] |  | same |
+| Complex64 x + y / @4096 | 3.698 | 5.584 | 4.043 | 5.683 | 1.093 | 0.991 [0.978-1.010] |  | same (one measure out of band) |
+| Complex64 c • x / @4096 | 2.692 | 4.475 | 3.541 | 4.559 | 1.315 | 1.008 [1.003-1.017] |  | same (one measure out of band) |
+| Float  Tensor.ofFn / @1000000 | 2724 | 5000 | 2862 | 3943 | 1.051 | 0.940 [0.867-1.075] |  | same |
+| Float  sum x[i] / @1000000 | 1300 | 2137 | 1320 | 2092 | 1.015 | 0.873 [0.845-0.906] |  | same (one measure out of band) |
+| Float  set x[i] := v / @1000000 | 1352 | 2147 | 1334 | 1948 | 0.986 | 0.842 [0.732-0.864] |  | same (one measure out of band) |
+| Float  x + y / @1000000 | 558.5 | 993.1 | 558.0 | 834.7 | 0.999 | 0.811 [0.659-0.860] |  | same (one measure out of band) |
+| Float  a • x / @1000000 | 450.9 | 786.6 | 451.6 | 660.5 | 1.002 | 0.810 [0.754-0.853] |  | same (one measure out of band) |
+| Float  Axpy.axpy a x y / @1000000 | 585.6 | 1066 | 592.4 | 846.0 | 1.011 | 0.794 [0.740-0.814] |  | same (one measure out of band) |
+| Float  inner Float x y / @1000000 | 564.8 | 1045 | 570.9 | 809.4 | 1.011 | 0.792 [0.729-0.834] |  | same (one measure out of band) |
+| Float32 sum x[i] / @1000000 | 1339 | 2616 | 1349 | 1901 | 1.008 | 0.776 [0.699-0.834] |  | same (one measure out of band) |
+| Float32 set x[i] := v / @1000000 | 1302 | 2415 | 1309 | 1826 | 1.006 | 0.778 [0.758-0.840] |  | same (one measure out of band) |
+| Complex64 sum x[i] / @1000000 | 1198 | 2129 | 1195 | 1698 | 0.998 | 0.796 [0.670-0.847] |  | same (one measure out of band) |
+| Complex64 set x[i] := v / @1000000 | 1350 | 2512 | 1346 | 1923 | 0.997 | 0.779 [0.592-0.833] |  | same (one measure out of band) |
+| Complex64 x + y / @1000000 | 1516 | 2357 | 1493 | 1955 | 0.985 | 0.792 [0.637-0.930] |  | same (one measure out of band) |
+| Complex64 c • x / @1000000 | 900.0 | 1673 | 974.8 | 1340 | 1.083 | 0.725 [0.618-0.839] |  | same (one measure out of band) |
+| Float  matVecMul / @256 | 31.38 | 57.08 | 32.07 | 44.37 | 1.022 | 0.759 [0.605-0.897] |  | same (one measure out of band) |
+| Float  matMul / @128 | 1293 | 2358 | 1363 | 1872 | 1.054 | 0.743 [0.602-0.927] |  | same (one measure out of band) |
+
+##### copySliceBenchmark (ns per call; solo rounds 14, concurrent pairs 14)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| contiguous 1D / N=8 | 6.620 | 6.620 | 3.410 | 3.420 | 0.515 | 0.510 [0.502-0.519] | 1.820 → 0.940 | faster |
+| contiguous 2D / N=8 | 19.91 | 20.38 | 19.85 | 20.32 | 0.997 | 1.021 [0.918-1.090] | 5.155 → 5.190 | same |
+| strided (src stride 2) / N=8 | 4.680 | 4.795 | 4.680 | 4.805 | 1.000 | 0.996 [0.944-1.096] | 1.240 → 1.240 | same |
+| contiguous 1D, dst 261 / N=8 | 6.620 | 6.910 | 3.650 | 3.660 | 0.551 | 0.514 [0.490-0.522] | 1.820 → 0.940 | faster |
+| contiguous 2D, dst 261 / N=8 | 19.95 | 20.47 | 19.72 | 20.19 | 0.988 | 0.996 [0.930-1.164] | 5.130 → 5.105 | same |
+| contiguous 1D / N=64 | 8.540 | 8.740 | 6.000 | 6.200 | 0.703 | 0.695 [0.613-0.814] | 1.320 → 0.935 | faster |
+| contiguous 2D / N=64 | 21.65 | 22.76 | 21.68 | 22.51 | 1.001 | 1.013 [0.947-1.159] | 3.440 → 3.460 | same |
+| strided (src stride 2) / N=64 | 21.95 | 26.02 | 22.33 | 28.31 | 1.017 | 1.125 [0.782-1.444] | 4.010 → 4.180 | same (one measure out of band) |
+| contiguous 1D, dst 261 / N=64 | 8.620 | 8.830 | 5.870 | 6.170 | 0.681 | 0.716 [0.651-0.878] | 1.325 → 0.940 | faster |
+| contiguous 2D, dst 261 / N=64 | 21.70 | 22.91 | 21.61 | 22.45 | 0.996 | 1.028 [0.926-1.144] | 3.380 → 3.350 | same |
+| contiguous 1D / N=1024 | 56.40 | 58.74 | 54.49 | 56.88 | 0.966 | 0.969 [0.878-1.084] | 1.030 → 0.990 | same |
+| contiguous 2D / N=1024 | 68.00 | 68.37 | 62.58 | 63.48 | 0.920 | 0.920 [0.798-1.026] | 1.250 → 1.140 | faster |
+| strided (src stride 2) / N=1024 | 267.4 | 276.0 | 267.8 | 276.9 | 1.001 | 1.002 [0.892-1.109] | 4.995 → 4.895 | same |
+| contiguous 1D, dst 261 / N=1024 | 56.80 | 58.06 | 54.50 | 56.79 | 0.960 | 0.981 [0.822-1.093] | 1.060 → 1.020 | same |
+| contiguous 2D, dst 261 / N=1024 | 65.96 | 66.25 | 62.48 | 63.39 | 0.947 | 0.946 [0.808-1.097] | 1.235 → 1.170 | same |
+| contiguous 1D / N=65536 | 8413 | 8863 | 8384 | 8952 | 0.997 | 0.992 [0.850-1.033] | 1.000 → 1.000 | same |
+| contiguous 2D / N=65536 | 8402 | 8876 | 8373 | 8966 | 0.997 | 0.998 [0.820-1.136] | 1.000 → 1.000 | same |
+| strided (src stride 2) / N=65536 | 21671 | 23225 | 21676 | 23493 | 1.000 | 0.993 [0.828-1.037] | 2.585 → 2.600 | same |
+| contiguous 1D, dst 261 / N=65536 | 8110 | 8659 | 8468 | 8657 | 1.044 | 0.999 [0.816-1.096] | 1.000 → 1.000 | same |
+| contiguous 2D, dst 261 / N=65536 | 8314 | 8681 | 8416 | 8679 | 1.012 | 0.999 [0.809-1.086] | 1.000 → 1.000 | same |
+| contiguous 1D / N=1000000 | 532669 | 533091 | 531783 | 532924 | 0.998 | 0.963 [0.813-1.066] | 1.000 → 1.000 | same |
+| contiguous 2D / N=1000000 | 532022 | 533510 | 532385 | 533020 | 1.001 | 1.004 [0.888-1.106] | 1.000 → 1.000 | same |
+| strided (src stride 2) / N=1000000 | 402904 | 467462 | 395594 | 440946 | 0.982 | 0.989 [0.922-1.137] | 1.650 → 1.645 | same |
+| contiguous 1D, dst 261 / N=1000000 | 262384 | 271687 | 262484 | 270010 | 1.000 | 1.060 [0.679-1.315] | 1.010 → 1.000 | same |
+| contiguous 2D, dst 261 / N=1000000 | 262689 | 276304 | 262462 | 269549 | 0.999 | 1.254 [0.700-1.842] | 1.010 → 1.005 | same (one measure out of band) |
+
+##### bufferBenchmark (ms per run; solo rounds 14, concurrent pairs 14)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| sum    Buffer    n=4096 | 0.002 | 0.002 | 0.002 | 0.002 | 0.972 | 0.959 [0.915-1.085] |  | same |
+| sum    FloatArray n=4096 | 0.002 | 0.002 | 0.002 | 0.002 | 0.999 | 1.005 [0.978-1.032] |  | same |
+| axpy   Buffer    n=4096 | 0.002 | 0.002 | 0.002 | 0.002 | 1.006 | 1.022 [0.990-1.047] |  | same |
+| axpy   FloatArray n=4096 | 0.002 | 0.002 | 0.002 | 0.002 | 1.044 | 0.989 [0.974-1.042] |  | same |
+| sum    Buffer    n=10000000 | 5.238 | 5.327 | 5.281 | 5.337 | 1.008 | 0.999 [0.974-1.037] |  | same |
+| sum    FloatArray n=10000000 | 5.207 | 5.252 | 5.222 | 5.294 | 1.003 | 1.094 [0.993-1.111] |  | same (one measure out of band) |
+| axpy   Buffer    n=10000000 | 7.897 | 8.146 | 8.031 | 8.221 | 1.017 | 1.050 [1.005-1.086] |  | same |
+| axpy   FloatArray n=10000000 | 7.944 | 8.337 | 8.026 | 8.312 | 1.010 | 0.935 [0.919-0.958] |  | same |
+| axpyC  Buffer    n=2048 | 0.001 | 0.001 | 0.001 | 0.001 | 1.011 | 1.030 [1.006-1.090] |  | same |
+| axpyC  FloatArray n=2048 | 0.002 | 0.002 | 0.002 | 0.002 | 0.995 | 1.010 [0.959-1.061] |  | same |
+| axpyC  Buffer    n=5000000 | 7.668 | 7.806 | 7.743 | 7.870 | 1.010 | 1.075 [1.020-1.103] |  | same (one measure out of band) |
+| axpyC  FloatArray n=5000000 | 7.550 | 7.884 | 7.553 | 7.901 | 1.000 | 0.941 [0.871-1.011] |  | same |
+| replicate (uninit)   n=4096 | 0.001 | 0.001 | 0.001 | 0.001 | 1.038 | 1.004 [0.973-1.105] |  | same |
+| replicate (zeroed)   n=4096 | 0.001 | 0.001 | 0.001 | 0.001 | 1.003 | 0.943 [0.891-0.974] |  | same |
+| ofFn  (copy of src)  n=4096 | 0.003 | 0.003 | 0.003 | 0.003 | 1.024 | 1.001 [0.960-1.031] |  | same |
+| ofUFn (copy of src)  n=4096 | 0.003 | 0.003 | 0.003 | 0.003 | 0.993 | 0.987 [0.965-1.007] |  | same |
+| push  (copy of src)  n=4096 | 0.009 | 0.009 | 0.009 | 0.009 | 1.000 | 0.997 [0.970-1.006] |  | same |
+| zipWith (allocating) n=4096 | 0.002 | 0.002 | 0.002 | 0.002 | 0.997 | 0.980 [0.956-1.025] |  | same |
+| axpy   zipWithInPlace n=4096 | 0.002 | 0.002 | 0.002 | 0.002 | 1.006 | 0.994 [0.978-1.005] |  | same |
+| axpy   uget/uset      n=4096 | 0.002 | 0.002 | 0.002 | 0.002 | 1.006 | 1.000 [0.981-1.027] |  | same |
+| replicate (uninit)   n=10000000 | 4.571 | 4.826 | 4.648 | 4.775 | 1.017 | 1.103 [1.002-1.182] |  | same (one measure out of band) |
+| replicate (zeroed)   n=10000000 | 8.413 | 8.729 | 8.009 | 8.284 | 0.952 | 0.951 [0.910-0.981] |  | same |
+| ofFn  (copy of src)  n=10000000 | 8.420 | 8.620 | 8.561 | 8.755 | 1.017 | 1.041 [1.005-1.083] |  | same |
+| ofUFn (copy of src)  n=10000000 | 7.886 | 8.053 | 7.908 | 8.043 | 1.003 | 0.966 [0.928-1.018] |  | same |
+| push  (copy of src)  n=10000000 | 47.68 | 49.86 | 47.69 | 48.10 | 1.000 | 1.000 [0.986-1.011] |  | same |
+| zipWith (allocating) n=10000000 | 9.042 | 9.434 | 9.110 | 9.302 | 1.008 | 1.011 [0.984-1.066] |  | same |
+| axpy   zipWithInPlace n=10000000 | 12.20 | 12.64 | 12.28 | 12.58 | 1.007 | 1.009 [0.947-1.031] |  | same |
+| axpy   uget/uset      n=10000000 | 11.93 | 12.49 | 12.04 | 12.25 | 1.009 | 1.010 [0.985-1.024] |  | same |
+
+##### floatArrayTensorBenchmark (ms per run; solo rounds 4, concurrent pairs 4)
+
+| row | before best | before median | after best | after median | best ratio | pair ratio median [min-max] | same-run ratio before → after | verdict |
+|---|---|---|---|---|---|---|---|---|
+| matmul direct nested loops | 24.18 | 29.98 | 20.22 | 22.84 | 0.836 | 0.989 [0.976-1.008] |  | same (one measure out of band) |
+| matmul direct nested loops [Buffer Float] | 25.76 | 31.54 | 21.93 | 24.53 | 0.851 | 1.047 [1.018-1.057] |  | same (one measure out of band) |
+| matmul HTuple range | 27.12 | 33.17 | 21.19 | 23.87 | 0.781 | 0.992 [0.986-1.007] |  | same (one measure out of band) |
+| matmul HTuple range [Buffer Float] | 28.04 | 33.20 | 21.22 | 24.11 | 0.757 | 0.984 [0.982-0.986] |  | same (one measure out of band) |
+| dense inner3 direct nested loops | 0.864 | 0.955 | 0.660 | 0.717 | 0.764 | 0.985 [0.972-0.994] |  | same (one measure out of band) |
+| dense inner3 direct nested loops [Buffer Float] | 0.885 | 0.962 | 0.680 | 0.752 | 0.768 | 0.995 [0.987-0.997] |  | same (one measure out of band) |
+| dense inner3 direct UInt64 uget loops | 0.124 | 0.135 | 0.097 | 0.106 | 0.781 | 1.017 [0.993-1.073] |  | same (one measure out of band) |
+| dense inner3 direct UInt64 uget loops [Buffer Float] | 0.124 | 0.134 | 0.098 | 0.106 | 0.786 | 1.006 [0.994-1.048] |  | same (one measure out of band) |
+| dense inner3 HTuple range | 1.911 | 2.010 | 1.586 | 1.730 | 0.830 | 1.026 [0.872-1.035] |  | same (one measure out of band) |
+| dense inner3 HTuple range [Buffer Float] | 1.964 | 2.043 | 1.656 | 1.923 | 0.843 | 1.036 [0.899-1.055] |  | same (one measure out of band) |
+| dense inner3 HTuple enum range | 2.148 | 2.200 | 1.912 | 2.138 | 0.891 | 1.015 [0.884-1.019] |  | same (one measure out of band) |
+| dense inner3 HTuple enum range [Buffer Float] | 2.002 | 2.219 | 1.897 | 2.292 | 0.948 | 1.003 [0.840-1.036] |  | same |
+| dense inner3 HTuple UInt64 uget range | 1.204 | 1.371 | 1.228 | 1.392 | 1.019 | 1.013 [0.985-1.058] |  | same |
+| dense inner3 HTuple UInt64 uget range [Buffer Float] | 1.173 | 1.354 | 1.209 | 1.368 | 1.030 | 1.018 [0.948-1.029] |  | same |
+| dense inner3 HTuple UInt64 foldRange uget | 0.114 | 0.133 | 0.110 | 0.132 | 0.965 | 1.001 [0.951-1.010] |  | same |
+| dense inner3 HTuple UInt64 foldRange uget [Buffer Float] | 0.113 | 0.131 | 0.110 | 0.132 | 0.974 | 1.004 [1.000-1.020] |  | same |
+| dense inner3 HTuple UInt64 for_all uget | 10.95 | 12.80 | 11.92 | 12.64 | 1.089 | 0.986 [0.892-0.997] |  | same (one measure out of band) |
+| dense inner3 HTuple UInt64 for_all uget [Buffer Float] | 10.81 | 13.71 | 11.15 | 13.49 | 1.031 | 1.008 [0.895-1.012] |  | same |
+| dense inner3 HTuple UInt64 foldStepRange uget | 1.142 | 1.598 | 1.164 | 1.444 | 1.020 | 1.009 [0.984-1.018] |  | same |
+| dense inner3 HTuple UInt64 foldStepRange uget [Buffer Float] | 1.147 | 1.656 | 1.153 | 1.475 | 1.005 | 1.007 [1.004-1.025] |  | same |
+| dense inner3 HTuple UInt64 shape direct uget | 0.113 | 0.163 | 0.111 | 0.139 | 0.984 | 1.004 [1.001-1.036] |  | same |
+| dense inner3 HTuple UInt64 shape direct uget [Buffer Float] | 0.113 | 0.162 | 0.111 | 0.140 | 0.978 | 1.001 [0.955-1.044] |  | same |
 
 ## C4: removed and renamed names (old → new), all phases
 
