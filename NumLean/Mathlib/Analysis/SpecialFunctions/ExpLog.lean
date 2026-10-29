@@ -10,6 +10,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 Real lemmas used to propagate rounding errors through log-sum-exp and softmax:
 
+* `exp_sub_one_le_mul_exp`: `exp x - 1 ≤ x * exp x` for every real `x`.
 * `abs_log_sub_log_le`: `log` is `1/min`-Lipschitz on the positive reals.
 * `exp_sub_exp_le_of_perturb`, `exp_sub_exp_le_mul_of_perturb`: absolute and relative bounds on
   `exp` of a perturbed non-positive argument.
@@ -20,6 +21,12 @@ The elementary bounds on `a e^{-a/2}` and `e^x - 1` come from Mathlib (`Real.two
 -/
 
 namespace Real
+
+/-- `exp x - 1 ≤ x * exp x` for every real `x` (from `1 - x ≤ exp (-x)`). -/
+theorem exp_sub_one_le_mul_exp (x : ℝ) : Real.exp x - 1 ≤ x * Real.exp x := by
+  have h := mul_le_mul_of_nonneg_right (Real.one_sub_le_exp_neg x) (Real.exp_pos x).le
+  rw [sub_mul, one_mul, ← Real.exp_add, neg_add_cancel, Real.exp_zero] at h
+  linarith
 
 theorem abs_log_sub_log_le {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
     |Real.log a - Real.log b| ≤ |a - b| / min a b := by
@@ -76,11 +83,7 @@ theorem exp_sub_exp_le_of_perturb {t d u : ℝ} (ht : t ≤ 0) (hu : 0 ≤ u) (h
     have e1 : Real.exp d ≤ Real.exp (-a + u * a) := Real.exp_le_exp.mpr hd1
     have e2 : Real.exp (-a + u * a) = Real.exp (-a) * Real.exp (u * a) := by
       rw [← Real.exp_add]
-    have e3 : Real.exp (u * a) - 1 ≤ u * a * Real.exp (u * a) := by
-      have h := mul_le_mul_of_nonneg_right (Real.one_sub_le_exp_neg (u * a))
-        (Real.exp_pos (u * a)).le
-      rw [sub_mul, one_mul, ← Real.exp_add, neg_add_cancel, Real.exp_zero] at h
-      linarith
+    have e3 := exp_sub_one_le_mul_exp (u * a)
     have e4 : Real.exp (-a) * Real.exp (u * a) ≤ Real.exp (-(a / 2)) := by
       rw [← Real.exp_add]; exact Real.exp_le_exp.mpr (by nlinarith)
     have e5 := hhalf
@@ -123,11 +126,7 @@ theorem exp_sub_exp_le_mul_of_perturb {t d u : ℝ} (ht : t ≤ 0) (hu : 0 ≤ u
     nlinarith
   · have e1 : Real.exp d ≤ Real.exp (t + u * a) := Real.exp_le_exp.mpr hd1
     have e2 : Real.exp (t + u * a) = Real.exp t * Real.exp (u * a) := by rw [Real.exp_add]
-    have e3 : Real.exp (u * a) - 1 ≤ u * a * Real.exp (u * a) := by
-      have h := mul_le_mul_of_nonneg_right (Real.one_sub_le_exp_neg (u * a))
-        (Real.exp_pos (u * a)).le
-      rw [sub_mul, one_mul, ← Real.exp_add, neg_add_cancel, Real.exp_zero] at h
-      linarith
+    have e3 := exp_sub_one_le_mul_exp (u * a)
     nlinarith
 
 

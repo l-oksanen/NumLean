@@ -50,18 +50,17 @@ theorem exists_backward_of_forward {ι : Type*} [Fintype ι] (v : ι → ℝ) (F
     · rw [abs_le] at h ⊢; simp only [← hS0, mul_zero, zero_add] at h; exact h
     · simp [err, hv]
   · -- `θᵢ = (e₁ / S) · sign vᵢ`
-    let sg : ι → ℝ := fun i => if 0 ≤ v i then 1 else -1
-    have hsg : ∀ i, v i * sg i = |v i| := by
-      intro i; simp only [sg]; split_ifs with hi
-      · rw [abs_of_nonneg hi, mul_one]
-      · rw [abs_of_neg (not_le.mp hi)]; ring
-    have hsg1 : ∀ i, |sg i| = 1 := by intro i; simp only [sg]; split_ifs <;> simp
-    refine ⟨fun i => e₁ / S * sg i, fun i => ?_, err - e₁, he₂, ?_⟩
-    · rw [abs_mul, hsg1, mul_one, abs_div, abs_of_pos hSpos, div_le_iff₀ hSpos]; exact he₁
-    · have : ∑ i, v i * (1 + e₁ / S * sg i) = ∑ i, v i + e₁ := by
+    have hsg : ∀ i, v i * (SignType.sign (v i) : ℝ) = |v i| := fun i => self_mul_sign (v i)
+    have hsg1 : ∀ i, |(SignType.sign (v i) : ℝ)| ≤ 1 := by
+      intro i; cases SignType.sign (v i) <;> simp
+    refine ⟨fun i => e₁ / S * (SignType.sign (v i) : ℝ), fun i => ?_, err - e₁, he₂, ?_⟩
+    · rw [abs_mul, abs_div, abs_of_pos hSpos]
+      calc |e₁| / S * |(SignType.sign (v i) : ℝ)| ≤ |e₁| / S * 1 := by gcongr; exact hsg1 i
+        _ ≤ γ := by rw [mul_one, div_le_iff₀ hSpos]; exact he₁
+    · have : ∑ i, v i * (1 + e₁ / S * (SignType.sign (v i) : ℝ)) = ∑ i, v i + e₁ := by
         simp only [mul_add, mul_one, Finset.sum_add_distrib]
         congr 1
-        have : ∀ i, v i * (e₁ / S * sg i) = e₁ / S * |v i| := by
+        have : ∀ i, v i * (e₁ / S * (SignType.sign (v i) : ℝ)) = e₁ / S * |v i| := by
           intro i; rw [← hsg]; ring
         rw [Finset.sum_congr rfl (fun i _ => this i), ← Finset.mul_sum,
           div_mul_cancel₀ e₁ hSpos.ne']

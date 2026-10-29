@@ -4166,3 +4166,25 @@ Renamed (old → new; the `realAtan2`/`complexSqrt`/`realCbrt` sub-namespaces ar
 
 Users updated: `Tests/RealFunctions.lean`, `Tests/ComplexFunctions.lean`, `Tests/InverseTrig.lean`;
 no library user.
+
+### s5
+
+Mathlib-layer duplicates and copy-paste (M7, M14, M15, `sg`).
+
+- M7: `Rounding.eq_zero_or_two_zpow_le_abs_of_lattice` moved (name and namespace unchanged) from
+  `NumLean/Mathlib/Rounding/DoubleWord.lean` to `NumLean/Mathlib/Rounding/BinaryFormat.lean`,
+  next to `abs_sub_le_of_lattice`; the module docstring of `BinaryFormat.lean` names both. Users:
+  `DoubleWord.lean` (imports it through `ErrorFreeGrid`) and `Data/Scalars/DoubleDouble/Add.lean`.
+- M14: private `abs_add_add_le` deleted from `DoubleWord.lean`. It had no user left (no
+  `abs_add_three` call was needed).
+- M15: `Real.abs_linearInterp_sub_le_of_mem_cell` (`LinearInterp.lean`): in the cell `[j, j + 1]`
+  with `|f j.succ - f j.castSucc| ≤ L` and `σ ≤ s`, `|linearInterp f s - linearInterp f σ| ≤
+  L * (s - σ)`. The two 9-line calcs of `abs_linearInterp_sub_le_of_le_nat` are one call each;
+  the module docstring lists it.
+- M15: `Real.exp_sub_one_le_mul_exp (x : ℝ) : exp x - 1 ≤ x * exp x` (`ExpLog.lean`; Mathlib has no
+  such lemma), used by `exp_sub_exp_le_of_perturb` and `exp_sub_exp_le_mul_of_perturb`;
+  the docstring lists it.
+- `Backward.lean`: the local `sg` is Mathlib's `(SignType.sign (v i) : ℝ)`, with `self_mul_sign`
+  (`v * sign v = |v|`) and `|sign v| ≤ 1`.
+
+No statement of an existing public theorem changed.

@@ -28,6 +28,10 @@ which later files recognise a rounded value: a float lying on a lattice `2^t ℤ
 step of `x`, where the lattice contains every float of magnitude below `|x|` (that is, `t = emin`
 or `2^(t+p-1) ≤ |x|`), is a nearest float.
 
+The lattice lemmas are `abs_sub_le_of_lattice` (a lattice point within half a step of `x` is at
+least as close as every lattice point) and `eq_zero_or_two_zpow_le_abs_of_lattice` (a nonzero point
+of the lattice `2^t ℤ` has magnitude at least `2^t`).
+
 Monotonicity (`IsNearestFloat.mono`) is strict in the hypothesis: two nearest floats of the *same*
 tie point may be the two neighbours in either order.
 -/
@@ -265,6 +269,17 @@ theorem abs_sub_le_of_lattice {x r z : ℝ} {t : ℤ} (hk : ∃ k : ℤ, r = k *
     have := abs_sub_le ((k : ℝ) * 2 ^ t) x ((k' : ℝ) * 2 ^ t)
     rw [abs_sub_comm x] at this
     linarith [abs_sub_comm ((k : ℝ) * 2 ^ t) x]
+
+/-- A nonzero multiple of `2^t` is at least `2^t` in magnitude. -/
+theorem eq_zero_or_two_zpow_le_abs_of_lattice {s : ℝ} {t : ℤ} (hs : ∃ K : ℤ, s = K * 2 ^ t) :
+    s = 0 ∨ (2 : ℝ) ^ t ≤ |s| := by
+  obtain ⟨K, rfl⟩ := hs
+  by_cases hK : K = 0
+  · left; simp [hK]
+  · right
+    have h1 : (1 : ℝ) ≤ |(K : ℝ)| := by exact_mod_cast Int.one_le_abs hK
+    rw [abs_mul, abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) t)]
+    nlinarith [zpow_pos (by norm_num : (0 : ℝ) < 2) t]
 
 /-- A float on the lattice `2^t ℤ`, within half a step of `x`, is a nearest float of `x` provided
 the lattice contains every float below `|x|` in magnitude (`t = emin`, or `2^(t+p-1) ≤ |x|`). -/
