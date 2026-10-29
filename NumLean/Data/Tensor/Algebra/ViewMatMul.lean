@@ -73,7 +73,7 @@ theorem getElem_vecMatMul_toView (x : Tensor R I) (A : Tensor R (I × J)) (j : J
     (View.vecMatMul x.toView.toView A.toView.toView)[j] = ∑ i : I, x[i] * A[i, j] := by
   rw [getElem_eq_getElem_flat]
   simp only [View.vecMatMul, InjectiveView.vecMatMulAdd, Tensor.toView, flat_ofFlat]
-  rw [TensorRingOps.get_tensorGemv']
+  rw [TensorRingOps.get_tensorGemv]
   -- the destination entry is the one at the tuple of `j`
   have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := jrank)
   have hyt : ((((Layout.id jshape).linearize).cast jshape h(nJ * 1) rfl (by simp [← hj]) :
@@ -81,9 +81,10 @@ theorem getElem_vecMatMul_toView (x : Tensor R I) (A : Tensor R (I × J)) (j : J
       (toFin j).1 := by
     simp
   rw [dite_eq_left (FinHTupleMap.mem_rangeNat_of_eval_eq _ _ hyt)]
-  rw [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hyt]
+  simp only [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hyt]
   simp only [one_mul, getElem_nat_replicate, add_zero]
   -- reindex the sum over the tuples of `ishape` by `I`
+  rw [← FinHTuple.sum_fromFin ishape]
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank := irank)
   rw [← IndexType.sum_fromFin (fun i => x[i] * A[(i, j)]), ← Fin.sum_congr' _ hi]
   refine Finset.sum_congr rfl fun k _ => ?_
@@ -106,7 +107,7 @@ theorem getElem_matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) (i : I
     (View.matVecMul A.toView.toView y.toView.toView)[i] = ∑ j : J, A[i, j] * y[j] := by
   rw [getElem_eq_getElem_flat]
   simp only [View.matVecMul, InjectiveView.matVecMulAdd, Tensor.toView, flat_ofFlat]
-  rw [TensorRingOps.get_tensorGemv']
+  rw [TensorRingOps.get_tensorGemv]
   -- the destination entry is the one at the tuple of `i`
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank := irank)
   have hxt : ((((Layout.id ishape).linearize).cast ishape h(nI * 1) rfl (by simp [← hi]) :
@@ -114,9 +115,10 @@ theorem getElem_matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) (i : I
       (toFin i).1 := by
     simp
   rw [dite_eq_left (FinHTupleMap.mem_rangeNat_of_eval_eq _ _ hxt)]
-  rw [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hxt]
+  simp only [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hxt]
   simp only [one_mul, getElem_nat_replicate, add_zero]
   -- reindex the sum over the tuples of `jshape` by `J`
+  rw [← FinHTuple.sum_fromFin jshape]
   have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := jrank)
   rw [← IndexType.sum_fromFin (fun j => A[(i, j)] * y[j]), ← Fin.sum_congr' _ hj]
   refine Finset.sum_congr rfl fun k _ => ?_
@@ -143,7 +145,7 @@ theorem getElem_matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i
     (View.matMul A.toView.toView B.toView.toView)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
   rw [getElem_eq_getElem_flat]
   simp only [View.matMul, InjectiveView.matMulAdd, Tensor.toView, flat_ofFlat]
-  rw [TensorRingOps.get_tensorGemm']
+  rw [TensorRingOps.get_tensorGemm]
   -- the destination entry is the one at the pair of tuples of `i` and `l`
   have hi := TensorIndexTypeOfRank.size_eq_shape_size (I := I) (rank := irank)
   have hl := TensorIndexTypeOfRank.size_eq_shape_size (I := L) (rank := lrank)
@@ -158,9 +160,10 @@ theorem getElem_matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i
     refine (eval_id_linearize_prod _ _).trans ?_
     simp [toFin, ha, hb, ← hl]
   rw [dite_eq_left (FinHTupleMap.mem_rangeNat_of_eval_eq _ _ hw)]
-  rw [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hw]
+  simp only [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hw]
   simp only [one_mul, getElem_nat_replicate, add_zero]
   -- reindex the sum over the tuples of `jshape` by `J`
+  rw [← FinHTuple.sum_fromFin jshape]
   have hj := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := jrank)
   rw [← IndexType.sum_fromFin (fun j => A[(i, j)] * B[(j, l)]), ← Fin.sum_congr' _ hj]
   refine Finset.sum_congr rfl fun k _ => ?_

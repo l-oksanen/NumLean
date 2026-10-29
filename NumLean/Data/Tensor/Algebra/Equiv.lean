@@ -248,14 +248,11 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
   have h' : ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNatInv i.1 h =
       ⟨i.1, by get_elem_tactic⟩ := rangeNatInv_cast_id_leaf nI i h
   simp [h']
-  change (∑ x_1 ∈ (entries ((0 : HTuple Nat .leaf)...h(nJ))).toFinset, _) = _
-  rw [FinHTuple.sum_zeroRange_eq_fin]
-  simp only [HTuple.numel_leaf]
-  apply Finset.sum_congr rfl
-  intro j _
+  symm
+  refine Fintype.sum_equiv (FinHTuple.equivFin h(nJ)).symm _ _ fun (j : Fin nJ) => ?_
   rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
   simp [IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap, FinHTupleMap.cast,
-    FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod, HTuple.rowMajorIndex,
+    FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
     HTuple.leaf_toScalar, toFin, FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
@@ -275,15 +272,12 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   have h' : ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNatInv j.1 h =
       ⟨j.1, by get_elem_tactic⟩ := rangeNatInv_cast_id_leaf nJ j h
   simp [h']
-  change (∑ x_1 ∈ (entries ((0 : HTuple Nat .leaf)...h(nI))).toFinset, _) = _
-  rw [FinHTuple.sum_zeroRange_eq_fin]
-  simp only [HTuple.numel_leaf]
-  apply Finset.sum_congr rfl
-  intro i _
+  symm
+  refine Fintype.sum_equiv (FinHTuple.equivFin h(nI)).symm _ _ fun (i : Fin nI) => ?_
   rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
   simp [IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
     FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
-    HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin,
+    HTuple.leaf_toScalar, toFin,
     FinHTuple.equivFin, FinHTuple.leafEquiv]
   rw [mul_comm]
   rfl
@@ -296,19 +290,19 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L
   simp only [VMul.vmul, matMul]
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat]
-  rw [TensorRingOps.get_tensorGemm']
+  rw [TensorRingOps.get_tensorGemm]
   simp only [one_mul, zero_mul, add_zero]
   have hmem : (IndexType.toFin (I := I × L) (fromFin (I := I) i, fromFin (I := L) k)).1 ∈
       (rowMajorCast2D nI nL).rangeNat := by
     simpa [Nat.mul_one] using rowMajorCast2D_mem_toFin (I := I) (J := L) i k
   rw [dite_eq_left hmem, rowMajorCast2D_rangeNatInv_toFin (I := I) (J := L) i k hmem]
-  apply Finset.sum_congr rfl
-  intro j _
+  symm
+  refine Fintype.sum_equiv (FinHTuple.equivFin h(nJ)).symm _ _ fun (j : Fin nJ) => ?_
   rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   simp only [HTuple.getElem_leaf]
   congr 2
-  · exact (rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)
-  · exact (rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)
+  · exact ((rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)).symm
+  · exact ((rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)).symm
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
 theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :

@@ -203,6 +203,7 @@ theorem atLayout_tensorScal {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (i : FinHTuple shape) :
     (tensorScal a xs xmap hxmap).atLayout xmap i = a * xs.atLayout xmap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorScal, Vector.getElem_tensorScal_eval]
+  rfl
 
 theorem atLayout_tensorMul {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
@@ -210,6 +211,7 @@ theorem atLayout_tensorMul {r : Rank} {m n : Nat} {shape : Shape r}
     (i : FinHTuple shape) :
     (tensorMul xs xmap ys ymap hymap).atLayout ymap i = ys.atLayout ymap i * xs.atLayout xmap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorMul, Vector.getElem_tensorMul_eval]
+  rfl
 
 theorem atLayout_tensorAxpy {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
@@ -218,6 +220,7 @@ theorem atLayout_tensorAxpy {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
     (tensorAxpy a xs xmap ys ymap hymap).atLayout ymap i =
       ys.atLayout ymap i + a * xs.atLayout xmap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorAxpy, Vector.getElem_tensorAxpy_eval]
+  rfl
 
 theorem atLayout_tensorAxpySelf {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
@@ -226,6 +229,7 @@ theorem atLayout_tensorAxpySelf {r : Rank} {n : Nat} {shape : Shape r} (a : K)
       data.atLayout dstMap i + a * data.atLayout srcMap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorAxpySelf,
     Vector.getElem_tensorAxpySelf_eval]
+  rfl
 
 theorem atLayout_tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
     (alpha : K)
@@ -236,6 +240,7 @@ theorem atLayout_tensorGer {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr} {co
     (tensorGer alpha x xmap y ymap A amap hamap).atLayout amap (i.prod j) =
       A.atLayout amap (i.prod j) + alpha * x.atLayout xmap i * y.atLayout ymap j := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorGer, Vector.getElem_tensorGer_eval]
+  rfl
 
 theorem atLayout_tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
     {cols : Shape rc} (alpha beta : K)
@@ -250,6 +255,7 @@ theorem atLayout_tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
       beta * y.atLayout ymap i := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorGemv,
     Vector.getElem_tensorGemv_eq_foldl]
+  rfl
 
 theorem atLayout_tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk} (alpha beta : K)
@@ -264,6 +270,7 @@ theorem atLayout_tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
       beta * C.atLayout cmap (i.prod j) := by
   simp only [atLayout_eq_getElem_toVector, toVector_tensorGemm,
     Vector.getElem_tensorGemm_eq_foldl]
+  rfl
 
 end ArrayType
 

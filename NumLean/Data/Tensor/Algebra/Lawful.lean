@@ -235,11 +235,9 @@ open scoped Bridge in
 theorem dot_eq_sum_data (x y : Tensor X I) :
     x.dot (R := K) y =
       ∑ k : Fin (nI * nX), star (flatEquiv x k) * flatEquiv y k := by
-  rw [dot, TensorRingOps.tensorDot_eq_sum']
+  rw [dot, TensorRingOps.tensorDot_id_eq_sum]
   refine Finset.sum_congr rfl fun k _ => ?_
   rw [flatEquiv_apply x k, flatEquiv_apply y k]
-  simp [FinHTuple.equivFin, FinHTuple.leafEquiv, IndexType.fromFin]
-  rfl
 
 end LawfulRing
 
