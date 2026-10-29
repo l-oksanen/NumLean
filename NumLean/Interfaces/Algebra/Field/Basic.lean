@@ -16,7 +16,8 @@ instead of Mathlib's `NNRatCast.toOfScientific`, which builds a `Rat` (with a gc
 default is Mathlib's instance itself, so at Mathlib fields (ℝ, ℂ) the two agree definitionally;
 `LawfulFieldOps.ofScientific_def` relates them in general. -/
 @[hierarchy_graph algebra_ops]
-class FieldOps (K : Type u) extends RingOps K, GroupOps K, NNRatCast K, RatCast K, OfScientific K where
+class FieldOps (K : Type u)
+    extends RingOps K, GroupOps K, NNRatCast K, RatCast K, OfScientific K where
   nnqsmul : ℚ≥0 → K → K
   qsmul : ℚ → K → K
   ofScientific m s e := @OfScientific.ofScientific K NNRatCast.toOfScientific m s e
@@ -29,7 +30,8 @@ instance [inst : FieldOps K] : SMul ℚ≥0 K := ⟨inst.nnqsmul⟩
 instance [inst : FieldOps K] : SMul ℚ K := ⟨inst.qsmul⟩
 
 @[hierarchy_graph algebra_lawful]
-class LawfulFieldOps (K : Type u) [FieldOps K] : Prop extends LawfulRingOps K, LawfulDivInvMonoidOps K where
+class LawfulFieldOps (K : Type u) [FieldOps K] : Prop
+    extends LawfulRingOps K, LawfulDivInvMonoidOps K where
   exists_pair_ne : ∃ x y : K, x ≠ y
   mul_inv_cancel : ∀ a : K, a ≠ 0 → a * a⁻¹ = 1
   inv_zero : (0 : K)⁻¹ = 0
@@ -39,7 +41,8 @@ class LawfulFieldOps (K : Type u) [FieldOps K] : Prop extends LawfulRingOps K, L
   qsmul_def : ∀ (q : ℚ) (a : K), FieldOps.qsmul q a = Rat.cast q * a
   /-- Decimal literals are the casts of their rationals (Mathlib's `NNRatCast.toOfScientific`). -/
   ofScientific_def : ∀ (m : Nat) (s : Bool) (e : Nat),
-    (OfScientific.ofScientific m s e : K) = @OfScientific.ofScientific K NNRatCast.toOfScientific m s e := by
+    (OfScientific.ofScientific m s e : K) =
+      @OfScientific.ofScientific K NNRatCast.toOfScientific m s e := by
     intros; rfl
 
 end Algebra

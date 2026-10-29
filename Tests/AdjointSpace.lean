@@ -145,6 +145,10 @@ example (x : ℂ^[3] × ℂ^[2]) :
     toReal (RNorm.rnorm x) = norm₂ ℂ x :=
   LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
+/-! ## `HasAdjoint` is a `Prop` -/
+
+example : Prop := HasAdjoint ℝ (fun x : ℝ^[3] => x) (fun y => y)
+
 /-! ## `AdjointSpace` does not give back the data -/
 
 section NoDataFromProp

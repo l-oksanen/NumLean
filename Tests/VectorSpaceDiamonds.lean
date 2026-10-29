@@ -453,7 +453,8 @@ example : (inferInstance : FieldOps ℝ) = (instRCOpsOfRCLike (K := ℝ)).toFiel
 example : (inferInstance : FieldOps ℝ) = instFieldOpsOfField := by
   with_reducible_and_instances rfl
 
--- `LE ℝ`, `LT ℝ`: `ROps.instLE` is declared later at default priority, so it is tried first
+-- `LE ℝ`, `LT ℝ`: `#synth LE ℝ` finds `Real.instLE` first; it and `ROps.instLE` agree at instance
+-- transparency
 example : (inferInstance : LE ℝ) = ROps.instLE (R := ℝ) := by
   with_reducible_and_instances rfl
 example : (inferInstance : LE ℝ) = Real.instLE := by
@@ -480,6 +481,11 @@ example : (instSMulIntOfAddGroupOps : SMul ℤ ℝ) = ZSMul.toSMul := by
   with_reducible_and_instances rfl
 example : (inferInstance : SMul ℤ ℝ) = ZSMul.toSMul := by
   with_reducible_and_instances rfl
+
+-- `HasFlatRepr.LawfulAddMonoidOps`, `HasFlatRepr.LawfulAddGroupOps` at `Float64` with
+-- `Buffer Float64` (the scalar instances of `Interfaces/HasFlatRepr/Lawful.lean`)
+example : HasFlatRepr.LawfulAddMonoidOps Float64 (Buffer Float64) := inferInstance
+example : HasFlatRepr.LawfulAddGroupOps Float64 (Buffer Float64) := inferInstance
 
 end ScalarPaths
 

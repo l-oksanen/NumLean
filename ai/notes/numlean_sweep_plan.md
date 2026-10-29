@@ -4355,3 +4355,15 @@ M22 + the `le_gamma` leftover in `NumLean/Algorithms/LinearInterp.lean`.
   docstrings name `γ₃` and `toRealVec`.
 - `Tests/LinearInterp.lean` is at `Float64` (`Float64^[4]`, `Float64.linearInterp_err`, was
   `Float.linearInterp_err`) and `Float64.linearInterp_err` states the `let`s `u`, `η`, `γ`.
+
+### s14: open Phase 2 items and M19
+
+- `Tests/VectorSpaceDiamonds.lean`: the `LE ℝ`/`LT ℝ` comment now says `#synth LE ℝ` finds
+  `Real.instLE` first and that it agrees with `ROps.instLE` at instance transparency.
+- `Interfaces/Algebra/Field/Basic.lean`: the `FieldOps` and `LawfulFieldOps` headers and the
+  `ofScientific_def` field are re-wrapped to 100 columns.
+- `Tests/AdjointSpace.lean`: `example : Prop := HasAdjoint ℝ (fun x : ℝ^[3] => x) (fun y => y)`
+  (M30).
+- `Tests/VectorSpaceDiamonds.lean`: `HasFlatRepr.LawfulAddMonoidOps` and `LawfulAddGroupOps` resolve
+  at `Float64` with `Buffer Float64` (scalar instances in `Interfaces/HasFlatRepr/Lawful.lean`).
+- M19: `Meta/ExposedProxyType.lean` has the stop-gap module docstring.
