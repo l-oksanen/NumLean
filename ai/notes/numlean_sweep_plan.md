@@ -3374,6 +3374,111 @@ Workflow-step-build: changed
   V30, I35 (low priority).
 - Gate: full build, tests, `TensorOps`/`ShortRow` benchmarks (V10, V13 touch ops).
 
+## Phase 6 decisions
+
+### s1: baseline (2026-10-29)
+
+**Baseline commit.** `f77d127` (Phase 5 gate). The library is unchanged by s1 (only this note).
+`lake build tensorOpsBenchmark shortRowBenchmark` succeeds there.
+
+**Method** (Phase 3 `### s1`, Phase 5 `### s26`): the two executables built from the worktree, started
+directly (`LD_LIBRARY_PATH=.lake/build/lib`), pinned with `taskset -c 11`, 4 rounds alternating
+`tensorOpsBenchmark`, `shortRowBenchmark`, each run gated on 1-minute load < 6 and on CPUs 10 and 11
+being idle over 3 s (/proc/stat). Machine: i7-1280P, 18 logical CPUs. Load (1-minute, at start of each
+run): r1 5.08 / 3.32, r2 3.05 / 2.56, r3 2.56 / 1.76, r4 1.62 / 5.44 (tensorOps / shortRow). Wall
+(user) seconds, tensorOps: 20.56 (20.53), 19.77 (19.76), 22.68 (22.66), **146.50 (139.33)**; shortRow:
+0.99, 0.98, 0.96, **1.87**. Round 4 was disturbed (a parallel build raised the load to 14.9 during the
+tensorOps run; the shortRow run of round 4 is 2x slower on every row), so it is excluded: the tables use
+rounds 1–3. In round 3 the last twelve tensorOps rows (the `View` rows) ran ~1.3x slower than in rounds
+1–2 (throttling); their median is therefore the round 2 value, the best column the min. The close-out
+should compare against the **best** column first and against the median second, and rerun the baseline
+interleaved if a row differs by more than 10%.
+
+Columns: best = smallest per-run minimum over rounds 1–3; median = median over rounds 1–3 of the
+per-run median; last column the three per-round medians. tensorOps in µs per repetition (size after
+`@`, e.g. 4096 elements), shortRow in ns/cell (`w` = row width, ref column omitted: `(a)`/`(c)` are
+the references). The gate rows for V10 and V13 (pointwise HTuple algebra, `inner`): `x + y`, `a • x`,
+`Axpy.axpy`, `inner`, `sum x[i]`, `matVecMul`, `matMul` and the `View` rows; for shortRow, rows
+`(a)`–`(f)`.
+
+tensorOpsBenchmark (µs): best = min over rounds of min, median = median over rounds of median; rounds
+| row | best | median | per-round medians |
+|---|---|---|---|
+| Float Tensor.ofFn @4096 | 9.587 | 10.21 | 10.09 / 10.21 / 10.36 |
+| Float sum x[i] @4096 | 4.517 | 5.667 | 5.667 / 4.525 / 5.725 |
+| Float set x[i] := v @4096 | 4.883 | 5.135 | 6.013 / 4.918 / 5.135 |
+| Float x + y @4096 | 1.945 | 2.002 | 2.517 / 1.956 / 2.002 |
+| Float a • x @4096 | 1.47 | 1.518 | 1.915 / 1.478 / 1.518 |
+| Float Axpy.axpy a x y @4096 | 1.942 | 2.188 | 4.592 / 1.955 / 2.188 |
+| Float inner Float x y @4096 | 1.771 | 2.067 | 2.366 / 1.804 / 2.067 |
+| Float32 sum x[i] @4096 | 4.538 | 4.693 | 4.693 / 4.549 / 4.713 |
+| Float32 set x[i] := v @4096 | 4.674 | 4.925 | 4.827 / 4.925 / 5.002 |
+| Complex64 sum x[i] @4096 | 4.371 | 4.504 | 5.188 / 4.504 / 4.47 |
+| Complex64 set x[i] := v @4096 | 4.906 | 5.039 | 4.914 / 5.039 / 5.185 |
+| Complex64 x + y @4096 | 3.575 | 3.75 | 3.779 / 3.649 / 3.75 |
+| Complex64 c • x @4096 | 2.62 | 2.695 | 2.648 / 2.695 / 2.772 |
+| Complex64 r • x @4096 | 1.732 | 1.783 | 1.737 / 1.783 / 1.837 |
+| Complex64 Axpy.axpy r x y @4096 | 2.788 | 2.84 | 2.799 / 2.84 / 2.898 |
+| Complex64 inner Float x y @4096 | 1.68 | 1.709 | 1.682 / 1.709 / 1.825 |
+| Complex32 r • x @4096 | 2.916 | 3.016 | 2.933 / 3.016 / 3.146 |
+| Complex32 Axpy.axpy r x y @4096 | 3.866 | 4.037 | 3.922 / 4.037 / 4.22 |
+| Complex32 inner Float32 x y @4096 | 1.107 | 1.157 | 1.111 / 1.157 / 1.215 |
+| Float Tensor.ofFn @1000000 | 2484 | 2531 | 2519 / 2531 / 2634 |
+| Float sum x[i] @1000000 | 1091 | 1169 | 1201 / 1094 / 1169 |
+| Float set x[i] := v @1000000 | 1236 | 1297 | 1297 / 1253 / 1323 |
+| Float x + y @1000000 | 497.2 | 527.1 | 574.3 / 511.3 / 527.1 |
+| Float a • x @1000000 | 379 | 401.2 | 459.9 / 381.3 / 401.2 |
+| Float Axpy.axpy a x y @1000000 | 511.1 | 539.6 | 598.5 / 537.4 / 539.6 |
+| Float inner Float x y @1000000 | 471.7 | 503.8 | 576.6 / 503.8 / 481.4 |
+| Float32 sum x[i] @1000000 | 1164 | 1264 | 1434 / 1264 / 1181 |
+| Float32 set x[i] := v @1000000 | 1218 | 1273 | 1273 / 1295 / 1228 |
+| Complex64 sum x[i] @1000000 | 1088 | 1117 | 1109 / 1125 / 1117 |
+| Complex64 set x[i] := v @1000000 | 1205 | 1255 | 1225 / 1255 / 1278 |
+| Complex64 x + y @1000000 | 1360 | 1407 | 1407 / 1394 / 1414 |
+| Complex64 c • x @1000000 | 748.6 | 762.3 | 762.3 / 758.6 / 772.5 |
+| Complex64 r • x @1000000 | 529 | 565.7 | 574.7 / 547 / 565.7 |
+| Complex64 Axpy.axpy r x y @1000000 | 1216 | 1261 | 1261 / 1250 / 1265 |
+| Complex64 inner Float x y @1000000 | 874.9 | 899.6 | 899.6 / 885.2 / 905.2 |
+| Complex32 r • x @1000000 | 888 | 908.4 | 900.3 / 908.4 / 938.3 |
+| Complex32 Axpy.axpy r x y @1000000 | 1020 | 1069 | 1020 / 1069 / 1091 |
+| Complex32 inner Float32 x y @1000000 | 297.7 | 319.6 | 319.6 / 314.4 / 329.6 |
+| Float matVecMul @256 | 25.36 | 26.05 | 26.05 / 25.67 / 26.17 |
+| Float matMul @128 | 1081 | 1109 | 1103 / 1109 / 1148 |
+| Float^[4] set x[i] := row @4096 | 12.72 | 13.02 | 12.81 / 13.02 / 13.38 |
+| Float^[64] set x[i] := row @1024 | 11.01 | 11.18 | 11.04 / 11.18 / 11.3 |
+| Float inj.view + strided @128 | 46.32 | 49.16 | 47.4 / 49.16 / 50.99 |
+| Float strided + strided @128 | 46.87 | 48.77 | 47.16 / 48.77 / 55.96 |
+| Float View.dot strided @128 | 1104 | 1161 | 1122 / 1161 / 1461 |
+| Float View.dot transp. @128 | 1186 | 1227 | 1197 / 1227 / 1594 |
+| Float View mat*ᵥvec strided @128 | 6.3 | 6.454 | 6.358 / 6.454 / 8.865 |
+| Float View mat*ᵥvec transp. @128 | 8.878 | 9.088 | 9.088 / 9.088 / 12.46 |
+| Float View mat*ᵥmat strided @128 | 1517 | 1546 | 1537 / 1546 / 2107 |
+| Float View mat*ᵥmat transp. @128 | 1714 | 1760 | 1738 / 1760 / 2377 |
+
+shortRowBenchmark (ns/cell): best = min over rounds of min, median = median over rounds of median; rounds
+| row | best | median | per-round medians |
+|---|---|---|---|
+| (a) for_all_fast USize, 1 acc w=8 | 0.43 | 0.43 | 0.43 / 0.43 / 0.44 |
+| (c) for_all USize, 1 acc w=8 | 0.43 | 0.43 | 0.43 / 0.43 / 0.43 |
+| (e) for_all_fast UInt64, 1 acc w=8 | 0.59 | 0.59 | 0.59 / 0.59 / 0.61 |
+| (b) for_all_fast USize, acc + ys w=8 | 2.9 | 3.01 | 3.01 / 2.9 / 3.14 |
+| (d) for_all USize, acc + ys w=8 | 8.82 | 9.06 | 9.61 / 9.06 / 8.82 |
+| (f) for_all_fast UInt64, acc + ys w=8 | 3.03 | 3.15 | 3.34 / 3.15 / 3.03 |
+| (a) for_all_fast USize, 1 acc w=16 | 0.43 | 0.43 | 0.43 / 0.43 / 0.43 |
+| (c) for_all USize, 1 acc w=16 | 0.43 | 0.43 | 0.43 / 0.43 / 0.43 |
+| (e) for_all_fast UInt64, 1 acc w=16 | 0.51 | 0.51 | 0.51 / 0.51 / 0.51 |
+| (b) for_all_fast USize, acc + ys w=16 | 1.71 | 1.77 | 1.81 / 1.77 / 1.71 |
+| (d) for_all USize, acc + ys w=16 | 7.13 | 7.39 | 7.6 / 7.39 / 7.13 |
+| (f) for_all_fast UInt64, acc + ys w=16 | 1.89 | 1.94 | 1.94 / 1.97 / 1.89 |
+| (a) for_all_fast USize, 1 acc w=128 | 0.43 | 0.43 | 0.43 / 0.43 / 0.43 |
+| (c) for_all USize, 1 acc w=128 | 0.43 | 0.43 | 0.43 / 0.43 / 0.43 |
+| (e) for_all_fast UInt64, 1 acc w=128 | 0.44 | 0.44 | 0.44 / 0.44 / 0.44 |
+| (b) for_all_fast USize, acc + ys w=128 | 0.85 | 0.88 | 0.89 / 0.88 / 0.85 |
+| (d) for_all USize, acc + ys w=128 | 5.76 | 6 | 6.02 / 6 / 5.76 |
+| (f) for_all_fast UInt64, acc + ys w=128 | 0.93 | 0.93 | 0.93 / 0.95 / 0.93 |
+
+Raw outputs are in `/tmp/p6s1/` (may be gone); the tables above are the record.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 
