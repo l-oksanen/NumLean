@@ -222,7 +222,7 @@ theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor K (Fin N)) :
       Real.sqrt 2 * γ (N + 1) * ∑ k : Fin N, ‖x' k‖ * ‖y' k‖ + cdotAbsErr R N := by
   intro u γ s x' y' hfin hn
   have hnum : (h(N) : Shape _).numel = N := by simp
-  have hd := tensorDot_error_le (Ks := Ks) (K := K) xs (Layout.id h(N)) ys (Layout.id h(N))
+  have hd := tensorDot_error_le (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
     hfin (by rwa [hnum])
   simp only at hd
   rw [Tensor.sum_id_atLayout xs ys fun a b =>
