@@ -102,6 +102,8 @@ or stop with a decision question if the default turns out wrong):
    namespace (check Mathlib/core first and use theirs); `example`s and instance checks go to `Tests/`;
    moves use `scripts/mv` (it rewrites only lines starting with `import`; fix `public import` lines by
    hand).
+   No file under `NumLean/Mathlib/` imports a NumLean module outside `NumLean.Mathlib` (Phase 7 `### s1`; the
+   two `Inner` instances are in `Mathlib/Analysis/InnerProductSpace/ProdPi.lean`).
 8. **0 new `sorry`, axioms, `native_decide`.** `#print axioms`/`#guard_axioms` guards stay green.
 9. Each phase records its decisions, rejected findings (with the reason) and moved/renamed names in
    this note under "Phase n decisions".
@@ -4055,7 +4057,8 @@ finding`; the optional open items are its follow-ups `F1`–`F11`.
 ## Phase 7 decisions [done]
 
 Status: done. Steps `### s1`–`### s18`; the names table is `### Phase 7: removed and moved names`, the merged table
-`## C4: removed and renamed names (old → new), all phases`, the downstream section `## C4: downstream occurrences`.
+`## C4: removed and renamed names (old → new), all phases`, the downstream section `## C4: downstream occurrences`,
+the account of every finding `## C4: account of every finding` (s19), the gate `### Phase 7 close-out`.
 
 ### s1
 
