@@ -3374,6 +3374,8 @@ Workflow-step-build: changed
   V30, I35 (low priority).
 - Gate: full build, tests, `TensorOps`/`ShortRow` benchmarks (V10, V13 touch ops).
 
+Status: all items are done, adapted or rejected with a reason (s1–s25, 2026-10-29); the full build, `lake exe tests`, the removed-names grep and the benchmarks (`### s25`, no row above noise) pass; see `## Phase 6 decisions` and `#### Phase 6: account of every finding`. Open items for later phases are in `#### Phase 6: open items for Phase 7`.
+
 ## Phase 6 decisions
 
 ### s1: baseline (2026-10-29)
@@ -3753,6 +3755,262 @@ Measured first; the rewrite is not equally fast, so `NumLean/Interfaces/ArrayTyp
   slower than the best recursion, and the median is never faster. Condition (1) fails, so the second condition (the proof
   of `size_copyRangeLoop` / `toArray_copyRange` over a `forIn` loop) was not tried. The recursion stays; it is
   `ArrayType`'s run-time `copyRange` for `Array K`.
+
+### s25: benchmarks after Phase 6 (2026-10-29)
+
+**Commit.** `d11e76d` (Phase 6 s24); before = `f77d127` (`### s1`).
+
+**Method.** As in `### s1` (executables started directly, `taskset -c 11`, 1-minute load < 6 and CPUs 10/11 idle
+over 3 s before each start), in two parts.
+
+1. *Solo runs* of the new executables: rounds 1–4, then 5–7 (alternating `tensorOpsBenchmark`,
+   `shortRowBenchmark`). The `tensorOps` walls were 41.5, 81.9, 19.4, 20.8 s (rounds 1–4) and 28.4, 29.5, 26.1 s
+   (rounds 5–7), against 19.8–22.7 s for the clean baseline runs. The slow runs are uniformly slow in every
+   row, including `Tensor.ofFn @4096` (the first row), and user time equals wall time, so this is the clock of
+   the shared P-core package, as in baseline round 3 and in the Phase 3 note, not a code effect. The old
+   executable showed the same: of six solo runs interleaved with the new one, one took 83.9 s (the others
+   20.0–23.1 s), while the new executable was slow in six of six of those runs (33–92 s). Because solo old and new
+   runs cannot be compared under such drift, the *best* column uses all clean-or-not rounds (the minimum is
+   insensitive to slow rounds) and the *median* column uses only rounds 3–4 (walls like the baseline's).
+2. *Paired concurrent runs of the old and the new executable.* The `f77d127` `tensorOpsBenchmark` (built by Phase 5's
+   gate worktree, unchanged since 2026-10-28 21:28) and the new one were started at the same moment on CPU 9 and
+   CPU 11 (both idle-gated), four times with the CPUs swapped between runs. They run under identical machine
+   conditions (walls 38.0–43.4 s each, within 1 % of each other in every run). The `shortRowBenchmark` of `f77d127`
+   was not available (no executable in the Phase 5 worktree), so its rows are compared solo only; all its rows are
+   at the `for_all` loops whose C was not touched by this phase.
+
+Columns: best = smallest per-run minimum (after: rounds 3–7), median = median over rounds of the per-run median
+(after: rounds 3–4); ratio = after / before; paired ratio = new min / old min of the same row in the same pair of
+concurrent runs, median of four with the range in brackets. The `inner`/`x + y`/`a • x`/`Axpy.axpy`/`sum`,
+`matVecMul`/`matMul` and `View` rows are the gate rows of V10 and V13. Verdict `same` = paired ratio within
+0.93–1.07 and best ratio ≤ 1.06; the shortRow verdict uses best and median ratio ≤ 1.06.
+
+**Verdict.** No row regresses above noise. Paired ratios lie between 0.92 and 1.07: the largest are `Float inner
+@1000000` (1.07; 1.06 / 1.08 / 1.09 / 1.01, and its solo best ratio is 0.92), `Complex32 inner @4096` and
+`@1000000` (1.05, range 0.90–1.29 for the second) and `Complex32 r • x @1000000` (1.03). All of these rows run C
+kernels that this phase did not change; the spread inside one pair is as large as the difference, which is the
+1–6 % (up to 9 % here) pairing noise of Phase 3. The fastest, `Float x + y @1000000` (0.92), is faster in the
+pairs and equal solo. The checksums agree in every run. The HTuple algebra of V10/V13 does not appear in the rows
+beyond layout evaluation, which is the same code (`HTupleMap.eval`, `map₂` specialisations with identical C,
+`### s10`/`### s11`). The shortRow rows are equal (best ratio 0.91–1.00; the `(b)` row at `w=8`, 0.91, is faster on
+clock noise, 2.63 vs 2.90 ns/cell with the median equal).
+
+tensorOpsBenchmark (µs)
+
+| row | before best | before median | after best | after median | best ratio | paired ratio (4 runs) | verdict |
+|---|---|---|---|---|---|---|---|
+| Float Tensor.ofFn @4096 | 9.587 | 10.21 | 9.326 | 9.923 | 0.97 | 1.00 (1.00–1.00) | same |
+| Float sum x[i] @4096 | 4.517 | 5.667 | 4.485 | 4.53 | 0.99 | 1.00 (1.00–1.00) | same |
+| Float set x[i] := v @4096 | 4.883 | 5.135 | 4.77 | 4.94 | 0.98 | 0.99 (0.97–0.99) | same |
+| Float x + y @4096 | 1.945 | 2.002 | 1.893 | 1.946 | 0.97 | 0.99 (0.96–1.00) | same |
+| Float a • x @4096 | 1.47 | 1.518 | 1.424 | 1.454 | 0.97 | 1.00 (1.00–1.04) | same |
+| Float Axpy.axpy a x y @4096 | 1.942 | 2.188 | 1.924 | 1.962 | 0.99 | 1.00 (0.95–1.01) | same |
+| Float inner Float x y @4096 | 1.771 | 2.067 | 1.756 | 1.816 | 0.99 | 1.00 (1.00–1.00) | same |
+| Float32 sum x[i] @4096 | 4.538 | 4.693 | 4.536 | 4.571 | 1.00 | 1.00 (1.00–1.00) | same |
+| Float32 set x[i] := v @4096 | 4.674 | 4.925 | 4.545 | 4.863 | 0.97 | 0.99 (0.98–0.99) | same |
+| Complex64 sum x[i] @4096 | 4.371 | 4.504 | 4.039 | 4.243 | 0.92 | 1.00 (0.98–1.03) | same (faster in noise) |
+| Complex64 set x[i] := v @4096 | 4.906 | 5.039 | 4.913 | 5.068 | 1.00 | 1.00 (0.99–1.00) | same |
+| Complex64 x + y @4096 | 3.575 | 3.75 | 3.587 | 3.799 | 1.00 | 1.00 (0.99–1.01) | same |
+| Complex64 c • x @4096 | 2.62 | 2.695 | 2.641 | 2.936 | 1.01 | 1.00 (1.00–1.05) | same |
+| Complex64 r • x @4096 | 1.732 | 1.783 | 1.743 | 1.946 | 1.01 | 1.00 (0.94–1.00) | same |
+| Complex64 Axpy.axpy r x y @4096 | 2.788 | 2.84 | 2.793 | 3.127 | 1.00 | 1.00 (0.95–1.01) | same |
+| Complex64 inner Float x y @4096 | 1.68 | 1.709 | 1.682 | 1.884 | 1.00 | 1.00 (1.00–1.05) | same |
+| Complex32 r • x @4096 | 2.916 | 3.016 | 2.93 | 3.154 | 1.00 | 1.00 (0.99–1.01) | same |
+| Complex32 Axpy.axpy r x y @4096 | 3.866 | 4.037 | 3.923 | 4.182 | 1.01 | 1.00 (1.00–1.00) | same |
+| Complex32 inner Float32 x y @4096 | 1.107 | 1.157 | 1.159 | 1.301 | 1.05 | 1.05 (1.03–1.09) | same |
+| Float Tensor.ofFn @1000000 | 2484 | 2531 | 2518 | 2750 | 1.01 | 0.99 (0.96–1.00) | same |
+| Float sum x[i] @1000000 | 1091 | 1169 | 1099 | 1191 | 1.01 | 1.00 (0.97–1.01) | same |
+| Float set x[i] := v @1000000 | 1236 | 1297 | 1212 | 1332 | 0.98 | 0.99 (0.96–1.00) | same |
+| Float x + y @1000000 | 497.2 | 527.1 | 485.3 | 522.6 | 0.98 | 0.92 (0.90–0.98) | faster (paired), same solo |
+| Float a • x @1000000 | 379 | 401.2 | 379.3 | 397.2 | 1.00 | 1.00 (0.99–1.04) | same |
+| Float Axpy.axpy a x y @1000000 | 511.1 | 539.6 | 489.6 | 546.5 | 0.96 | 0.98 (0.94–1.01) | same |
+| Float inner Float x y @1000000 | 471.7 | 503.8 | 432.9 | 502.2 | 0.92 | 1.07 (1.01–1.09) | same (faster in noise) |
+| Float32 sum x[i] @1000000 | 1164 | 1264 | 1094 | 1202 | 0.94 | 1.01 (1.00–1.06) | same |
+| Float32 set x[i] := v @1000000 | 1218 | 1273 | 1164 | 1274 | 0.96 | 1.01 (0.99–1.01) | same |
+| Complex64 sum x[i] @1000000 | 1088 | 1117 | 1045 | 1149 | 0.96 | 0.99 (0.98–1.00) | same |
+| Complex64 set x[i] := v @1000000 | 1205 | 1255 | 1209 | 1321 | 1.00 | 0.99 (0.96–0.99) | same |
+| Complex64 x + y @1000000 | 1360 | 1407 | 1369 | 1510 | 1.01 | 0.97 (0.95–1.03) | same |
+| Complex64 c • x @1000000 | 748.6 | 762.3 | 781 | 888.8 | 1.04 | 1.00 (0.84–1.03) | same |
+| Complex64 r • x @1000000 | 529 | 565.7 | 554.4 | 583.1 | 1.05 | 0.96 (0.92–1.01) | same |
+| Complex64 Axpy.axpy r x y @1000000 | 1216 | 1261 | 1244 | 1280 | 1.02 | 1.00 (0.99–1.03) | same |
+| Complex64 inner Float x y @1000000 | 874.9 | 899.6 | 866 | 939.5 | 0.99 | 1.01 (0.99–1.13) | same |
+| Complex32 r • x @1000000 | 888 | 908.4 | 882.4 | 925 | 0.99 | 1.03 (0.96–1.11) | same |
+| Complex32 Axpy.axpy r x y @1000000 | 1020 | 1069 | 1034 | 1076 | 1.01 | 1.01 (1.00–1.04) | same |
+| Complex32 inner Float32 x y @1000000 | 297.7 | 319.6 | 298.9 | 315.2 | 1.00 | 1.05 (0.90–1.29) | same |
+| Float matVecMul @256 | 25.36 | 26.05 | 25.33 | 25.98 | 1.00 | 0.98 (0.94–1.09) | same |
+| Float matMul @128 | 1081 | 1109 | 1098 | 1127 | 1.02 | 0.98 (0.94–1.13) | same |
+| Float^[4] set x[i] := row @4096 | 12.72 | 13.02 | 12.85 | 13.28 | 1.01 | 1.00 (0.99–1.02) | same |
+| Float^[64] set x[i] := row @1024 | 11.01 | 11.18 | 10.96 | 11.24 | 1.00 | 1.00 (0.99–1.00) | same |
+| Float inj.view + strided @128 | 46.32 | 49.16 | 47.29 | 50.08 | 1.02 | 1.00 (1.00–1.00) | same |
+| Float strided + strided @128 | 46.87 | 48.77 | 48.51 | 50.28 | 1.04 | 1.00 (1.00–1.01) | same |
+| Float View.dot strided @128 | 1104 | 1161 | 1122 | 1164 | 1.02 | 1.00 (0.98–1.01) | same |
+| Float View.dot transp. @128 | 1186 | 1227 | 1203 | 1244 | 1.01 | 1.02 (1.00–1.03) | same |
+| Float View mat*ᵥvec strided @128 | 6.3 | 6.454 | 6.16 | 6.505 | 0.98 | 1.00 (0.95–1.00) | same |
+| Float View mat*ᵥvec transp. @128 | 8.878 | 9.088 | 8.901 | 9.155 | 1.00 | 0.98 (0.84–1.00) | same |
+| Float View mat*ᵥmat strided @128 | 1517 | 1546 | 1523 | 1555 | 1.00 | 0.97 (0.94–1.00) | same |
+| Float View mat*ᵥmat transp. @128 | 1714 | 1760 | 1722 | 1765 | 1.00 | 0.98 (0.90–1.00) | same |
+
+shortRowBenchmark (ns/cell)
+
+| row | before best | before median | after best | after median | best ratio | median ratio | verdict |
+|---|---|---|---|---|---|---|---|
+| (a) for_all_fast USize, 1 acc w=8 | 0.43 | 0.43 | 0.43 | 0.43 | 1.00 | 1.00 | same |
+| (c) for_all USize, 1 acc w=8 | 0.43 | 0.43 | 0.43 | 0.43 | 1.00 | 1.00 | same |
+| (e) for_all_fast UInt64, 1 acc w=8 | 0.59 | 0.59 | 0.59 | 0.59 | 1.00 | 1.00 | same |
+| (b) for_all_fast USize, acc + ys w=8 | 2.9 | 3.01 | 2.63 | 3.065 | 0.91 | 1.02 | same |
+| (d) for_all USize, acc + ys w=8 | 8.82 | 9.06 | 8.53 | 9.46 | 0.97 | 1.04 | same |
+| (f) for_all_fast UInt64, acc + ys w=8 | 3.03 | 3.15 | 3.04 | 3.315 | 1.00 | 1.05 | same |
+| (a) for_all_fast USize, 1 acc w=16 | 0.43 | 0.43 | 0.43 | 0.43 | 1.00 | 1.00 | same |
+| (c) for_all USize, 1 acc w=16 | 0.43 | 0.43 | 0.43 | 0.43 | 1.00 | 1.00 | same |
+| (e) for_all_fast UInt64, 1 acc w=16 | 0.51 | 0.51 | 0.51 | 0.51 | 1.00 | 1.00 | same |
+| (b) for_all_fast USize, acc + ys w=16 | 1.71 | 1.77 | 1.65 | 1.805 | 0.96 | 1.02 | same |
+| (d) for_all USize, acc + ys w=16 | 7.13 | 7.39 | 6.92 | 7.685 | 0.97 | 1.04 | same |
+| (f) for_all_fast UInt64, acc + ys w=16 | 1.89 | 1.94 | 1.78 | 1.985 | 0.94 | 1.02 | same |
+| (a) for_all_fast USize, 1 acc w=128 | 0.43 | 0.43 | 0.43 | 0.43 | 1.00 | 1.00 | same |
+| (c) for_all USize, 1 acc w=128 | 0.43 | 0.43 | 0.43 | 0.43 | 1.00 | 1.00 | same |
+| (e) for_all_fast UInt64, 1 acc w=128 | 0.44 | 0.44 | 0.44 | 0.44 | 1.00 | 1.00 | same |
+| (b) for_all_fast USize, acc + ys w=128 | 0.85 | 0.88 | 0.84 | 0.925 | 0.99 | 1.05 | same |
+| (d) for_all USize, acc + ys w=128 | 5.76 | 6 | 5.63 | 6 | 0.98 | 1.00 | same |
+| (f) for_all_fast UInt64, acc + ys w=128 | 0.93 | 0.93 | 0.9 | 0.96 | 0.97 | 1.03 | same |
+
+Raw outputs are in `/tmp/p6s25/` (solo `tensorOpsBenchmark.N.out`, `shortRowBenchmark.N.out`; paired `conc*.out`; may be gone).
+
+
+### Phase 6: removed and moved names (old → new), for Phase 7's table
+
+| old | new | step |
+|---|---|---|
+| `FinHTuple.sum_map_entries_ofEntry` (`Interfaces/TensorIndexType.lean`, sum over `Fin ns.numel`) | `FinHTuple.sum_map_entries_ofEntry` in `FinHTuple/Fold.lean`, sum over `FinHTuple ns`; new `FinHTuple.sum_entries_zeroRange` | s2 |
+| `FinHTuple.sum_zeroRange_eq_fin`, `FinHTuple.sum_map_entries_zeroRange` | same names, `private` | s2 |
+| `List.map_flatMap'`, `List.map_append'`, `List.range_flatMap_rowMajor_outer`, `List.range_flatMap_rowMajor`, `List.map_range_rowMajor_block` (private, `FinHTuple/Fold.lean`) | deleted (core `List.map_flatMap`, `List.map_append`; the rest unused) | s2 |
+| `Vector.tensorSum_eq_sum'`, `tensorDot_eq_sum'`, `getElem_tensorGemv'`, `getElem_tensorGemm'` (`Fin shape.numel` twins) | deleted; `Vector.tensorSum_eq_sum`, `tensorDot_eq_sum`, `getElem_tensorGemv`, `getElem_tensorGemm`, `getElem_tensorGer` sum over `FinHTuple`, no bound proofs | s3 |
+| `TensorRingOps.tensorSum_eq_sum'`, `tensorDot_eq_sum'`, `get_tensorGemv'`, `get_tensorGemm'`, `tensorSum_id`, `tensorDot_id`, private `tensor_getElem_congr` | deleted; `tensorSum_eq_sum`, `tensorDot_eq_sum`, `get_tensorGemv`, `get_tensorGemm`, `get_tensorGer` restated over `FinHTuple`; `tensorDot_id_eq_sum` stays | s4 |
+| `get_tensorGer_rowMajor`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor` with `(by get_elem_tactic)` in the statement | same names, stated over `FinHTuple` arguments and `toFin` | s4 |
+| `Tensor.Layout.mem_rangeNat_id`, `Tensor.Layout.rangeNatInv_id` | new `@[simp]` lemmas (`Data/Tensor/Layout.lean`) | s4 |
+| the 18 rounding law fields summing over `Fin N` (`LawfulRoundingTensorRingOps`, `LawfulRoundingComplexTensorRingOps`: `tensorSum_error_le`, `tensorDot_error_le`, `tensorGemv_error_le`, `tensorGemm_error_le`) | same names, sums over `FinHTuple shape`/`cols`/`ks`; `tensorDot_id_error_le` keeps `Fin N` | s6, s7 |
+| the hand-written `(HTuple.Range.mem_iff_le_lt.mp h).2` (≈ 20 sites) | `HTuple.Range.lt_of_mem_zero_range` (new, `HTuple/Order.lean`) | s9 |
+| `HTuple.zipWith`, `HTuple.foldMap` | deleted (no user); `HTuple.add/mul/sub` are `map₂`, `neg`/`smul` are `map`; new `HTuple.get_map₂` | s10 |
+| hand-written `HTuple` algebra instance fields (`instSemigroup` … `instCommSemiring`), `Vector` ones, `instNumLeanRing` | same instance names, `Function.Injective.*` along `HTuple.get` / `Vector.toFn`; new `instRing`, `instCommRing` (HTuple), `get_injective`, `get_npow`, `get_natCast`, `get_intCast`, `getAddMonoidHom`, `Vector.getElem_npow`, `toFn_*` | s11 |
+| `HTuple.inner`, `HTuple.innerWith`, `HTuple.inner_*` | `HTuple.dot`, `HTuple.dotWith`, `HTuple.dot_*` (also `rowMajorIndex_eq_dot_rowMajorStride`, `colMajorIndex_eq_dot_colMajorStride`, `map_dot_basisTuple`) | s12 |
+| — | `HTuple.dot_eq_sum`, `HTuple.Index.prodEquiv`, `Fintype (HTuple.Index p)`, `HTuple.get_sum`, `get_basis`, `get_basisTuple` (new) | s13 |
+| `FinHTupleMap.tupleFun`, `tupleFun_apply`, `tupleFun_injective`, `tupleFun_invFun_eq`, `mem_range_iff_mem_range_tupleFun`, `invFun_tupleFun_eq_rangeInv`, `rangeInv`, `rangeInv_lt_src`, `eval_rangeInv`, `rangeInv_eval` | deleted (the `Nat`-valued `indexFun`, `rangeNat`, `rangeNatInv` forms stay) | s14 |
+| `FinHTuple.coe_coe`, `coe_toFin_nat`, `coe_toFin_nat'`, `coe_eq_toNat`, `ofNatLt_toNat`, `coe_ofNatLt`, `coe_val_ofNatLt`, `HTuple.coe_natCast_leaf` | deleted (`i.val.toScalar` is the normal form; `toNat_eq_val_toScalar`, `toFin_val_eq_val_toScalar`, `coe_eq_val_toScalar`, `ofNatLt_val_toScalar` stay) | s15 |
+| `HTuple.elementwiseLE_refl`, `elementwiseLE_trans` | the `le_refl`/`le_trans` fields of `HTuple.instElementwiseOrderPreorder`; new `Vector.instPreorderElementwiseOrder`, `HTuple.zero_elementwiseLE` (the four `elementwiseLE_zero_*` are instances of it) | s16 |
+| `Nat.pos_left_of_mul_pos`, `Nat.pos_right_of_mul_pos` | core `Nat.pos_of_mul_pos_right`, `Nat.pos_of_mul_pos_left` | s17 |
+| `UInt64.toNat_toUInt64_of_lt` | core `UInt64.toNat_ofNat_of_lt'` | s17 |
+| `Idx.eq_of_val_eq`, `Idx.val_eq_of_eq`, hand-written `Idx.ext` | `@[ext] Idx` (`Idx.ext`, `Idx.ext_iff`); `Idx.val_inj` is `Idx.ext_iff.symm` | s17 |
+| `UInt64.equivFin`, `toNat_mod_toUInt64_lt`, `div_add_mod'`, `mod_toUInt64_eq_self` (`Idx.lean`) | same names, `Mathlib/Data/UInt.lean` | s17 |
+| the `NumLean.Unit` instance block of `Sigma.lean` (`Zero`, `One`, `Add`, `Sub`, `Neg`, `Mul`, `Div`, `Inv`, …) | deleted: Mathlib's `PUnit` instances and the `GroupOps`/`AddGroupOps Unit` instances | s17 |
+| `Zero/One/Add/Sub/Neg/Mul/Div/Inv/Star.ofEquiv` (`Interfaces/Algebra/Equiv.lean`) | deleted: Mathlib's `Equiv.zero/one/add/sub/neg/mul/div/inv/star` (applied to `(proxy_equiv% T).symm` in the deriving handler); `AddGroupOps.ofEquiv`, `GroupOps.ofEquiv` stay | s18 |
+| `HasFlatRepr.sigmaEquivProd` | `Equiv.sigmaEquivProd` | s18 |
+| `RCOps.re_foldl_add_init`, `RCOps.im_foldl_add_init`; the pasted `hsre`/`hsim` of `RCOpsLoop.lean` | deleted (`List.foldl_hom`); new `Complex.re_list_sum`, `Complex.im_list_sum` (`Mathlib/Analysis/Complex/ListSum.lean`) | s18 |
+| `NumLean.Fold.List.foldl_eq_of_perm_of_pairwise_commutes` (`_distinct`) | `List.foldl_eq_of_perm_of_pairwise_commutes` (`_distinct`), `Mathlib/Data/List/Fold.lean`, commutation hypothesis stated literally | s19 |
+| `NumLean.Fold.LawfulFold.fold_eq_foldl_perm`, `…_of_pairwise_commutes` (as `LawfulFold.*` in namespace `Fold`) | `NumLean.LawfulFold.fold_eq_foldl_perm`, `…_of_pairwise_commutes` | s19 |
+| `NumLean.FoldMap.foldl_get_eq_foldl_filter_affectors` | `List.foldl_get_eq_foldl_filter_affectors` (`Mathlib/Data/List/Fold.lean`) | s19 |
+| `NumLean.FoldMap.foldl_get_eq_foldl_filter_affectors_vector` | `List.foldl_get_eq_foldl_filter_affectors_vector` | s19 |
+| `numel_eq_range_card_zero` (`FinHTuple/Basic.lean`) | `HTuple.Range.numel_eq_range_card_zero` (`HTuple/Range.lean`) | s20 |
+| `numel_leaf`, `numel_unit`, `numel_prod` | same names, after `HTuple.numel` in `HTuple/Basic.lean` | s20 |
+| `Fold.fold_layout_ext` | same name, `Data/Vector/LayoutMap.lean` | s20 |
+| `sqrt_sq_add_sq_le`, `sqrt_sq_add_sq_le_mul` | `Real.sqrt_sq_add_sq_le`, `Real.sqrt_sq_add_sq_le_mul` (`Mathlib/Analysis/SpecialFunctions/Sqrt.lean`) | s20 |
+| `nat_lt_of_mem_zero_div` | `Nat.lt_of_mem_zero_div` (`Mathlib/Data/Nat/Block.lean`; `grind_htuple_order →` kept by `attribute`) | s20 |
+| `blockComponent_lt` | deleted (no user) | s20 |
+| `Profile.mul_leaf`, `mul_unit`, `mul_prod`, `leaf_mul` | `Profile.tmul_leaf`, `tmul_unit`, `tmul_prod`, `leaf_tmul` | s21 |
+| `LawfulSetElem.getElem_setElem_neq`, `HasFlatRepr.getComp_setComp_neq` | `getElem_setElem_ne`, `getComp_setComp_ne` | s21 |
+| colex notation `<ₗ`, `≤ₗ` | `<ᶜ`, `≤ᶜ` (lex stays `<ˡ`, `≤ˡ`) | s21 |
+| `FinHTuple.card_eq_htuple_card`, field `TensorIndexTypeOfRank.size_eq_shape_size` | `FinHTuple.card_eq_numel`, `TensorIndexTypeOfRank.card_eq_numel` | s22 |
+| `FinHTuple.zeroRangeEquivFlatFin` | `FinHTuple.zeroRangeEquivFin` | s22 |
+| `FinHTuple.zeroRangeEquivFin` (to the `Nat`-range subtype) | deleted: inlined (`(zeroRangeEquivFin ns).trans (Fin.equivZeroRange ns.numel)`) | s22 |
+| `FinHTuple.zeroRangeRangeEquivFin` | `FinHTuple.zeroRangeEquivNatRange` | s22 |
+| `finEquivZeroRange` | `Fin.equivZeroRange` | s22 |
+| `foldHTuple`, `foldHTupleEntries`, `foldHTuple_eq_foldl`, `foldHTupleEntries_prod` | `HTuple.Range.fold`, `entries`, `fold_eq_foldl`, `entries_prod_eq_map_prodEntries` (`fold` keeps its attributes and body) | s22 |
+| `htupleProdEquiv`, `htupleProdRangeIso`, `entries_htuple_prod`, `fold_htuple_prod_eq_pair`, `fold_htuple_prod_eq_outer_inner` | `HTuple.Range.prodEquiv`, `prodRangeIso`, `entries_prod`, `fold_prod_eq_pair`, `fold_prod_eq_outer_inner` | s22 |
+| `Vector.get_tensorScatterAdd` | `Vector.getElem_tensorScatterAdd` | s22 |
+| `FinHTupleMap.linearize`, `FinHTupleMap.colLinearize` | `FinHTupleMap.linearizeRowMajor`, `FinHTupleMap.linearizeColMajor` | s22 |
+
+New public names of the phase (not renames): `FinHTuple.sum_entries_zeroRange` (s2); `Tensor.Layout.mem_rangeNat_id`,
+`rangeNatInv_id` (s4); `HTuple.Range.lt_of_mem_zero_range` (s9); `HTuple.get_map₂` (s10); the
+`Function.Injective` instances and lemmas of s11; `HTuple.dot_eq_sum`, `HTuple.Index.prodEquiv`,
+`Fintype (HTuple.Index p)` (s13); the two `Preorder (ElementwiseOrder _)` instances, `HTuple.zero_elementwiseLE`
+(s16); `Complex.re_list_sum`, `Complex.im_list_sum` (s18).
+
+#### Phase 6: account of every finding
+
+Finding texts are in `ai/notes/numlean_sweep_findings.md`.
+
+| ID | status | step |
+|---|---|---|
+| I12 | done, adapted: every `(K:=K)` and `(r:=…)` is gone from `TensorAlgebra.lean`, and `ComplexTensorRingOps.lean`; `(Ks := Ks)` stays where `Ks` is in no argument or result type. Not done: a `Tensor`-namespace API (`xs.tensorSum (Ks := Ks) xmap`), the finding's "better still"; it is an API change outside this phase. | s4, s7 |
+| I13 | done: `tensorSum_eq_sum`, `tensorDot_eq_sum`, `get_tensorGemv`, `get_tensorGemm`, `get_tensorGer` sum over `FinHTuple`; the primed twins, `tensorSum_id`, `tensorDot_id` are deleted; `tensorDot_id_eq_sum` stays (identity layout over `Fin N`). The 18 rounding law fields: the summing ones (`tensorSum_error_le`, `tensorDot_error_le`, `tensorGemv_error_le`, `tensorGemm_error_le`, real and complex) sum over `FinHTuple`; `tensorDot_id_error_le` and the matrix forms against Mathlib's `*ᵥ` keep `Fin N`, bridged by `FinHTuple.sum_fromFin`. | s3, s4, s5, s6, s7 |
+| I14 | done: `[LawfulRingOps K]` is dropped from the `CommRing` section of `TensorAlgebra.lean`; the Vector lemmas need only `[AddCommMonoid K] [Mul K]`. | s3, s4 |
+| I19 (rest) | done: the `Zero/One/Add/Sub/Neg/Mul/Div/Inv/Star.ofEquiv` of `Interfaces/Algebra/Equiv.lean` and `HasFlatRepr.sigmaEquivProd` are Mathlib's `Equiv.*`; `RCOps.re_foldl_add_init`/`im_foldl_add_init` are `List.foldl_hom`; with s17 (`Idx.lean` and `Sigma.lean` duplicates, V16) this is the rest of I19. `AddGroupOps.ofEquiv`/`GroupOps.ofEquiv` stay (no Mathlib counterpart for the Ops classes). | s17, s18 |
+| I28 (rest) | done: the three generic fold lemmas are in `Mathlib/Data/List/Fold.lean` as `List.*`; `fold_eq_foldl_perm*` are `LawfulFold.*`. `finEquivZeroRange` is at the end of `RcoNative.lean` (now `Fin.equivZeroRange`). | s19, s22 |
+| I31 | done: `Tensor.Layout.mem_rangeNat_id`, `rangeNatInv_id` are `@[simp]`; `get_tensorAxpy_id`, `get_tensorScal_id`, `get_tensorMul_id` are `simp [hidx]`. | s4 |
+| I32 | done: `Complex.re_list_sum`, `Complex.im_list_sum`. | s18 |
+| I33 | done: `getElem_setElem_ne`, `getComp_setComp_ne`; docstring fixes (`ROps.lean`, `eval_eq_ofReal`); colex notation `<ᶜ`. The `ComplexPairOps` rename is rejected (README names it as the Prop-mixin example of the `RCOps` family; a rename breaks users for no gain). | s21 |
+| I35 | rejected after measuring: the `for` loop version of `ArrayType.copyRangeLoop` is 1.23–1.65× slower at best (Float64 and Nat, n = 16 … 4·10⁶), so the recursion stays (`### s24`). | s24 |
+| V4 | done: `Preorder (ElementwiseOrder (HTuple α p))` and `(ElementwiseOrder (Vector α n))`; `elementwiseLE_refl`/`trans` are the fields. The `<` of the preorder is not `<ₑ` (`### s16`); `≤`-only lemmas apply. | s16 |
+| V5 | done: see I13 for the Vector lemmas; `FinHTuple/Fold.lean`'s `sum_zeroRange_eq_fin` and `sum_map_entries_zeroRange` are `private`, the public bridges `sum_entries_zeroRange`, `sum_map_entries_ofEntry`, `sum_fromFin` are over the index type. | s2, s3 |
+| V6 | done: no theorem statement or class field of the Vector, FinHTuple, HTuple, Prod and Interfaces files named in the finding has a `(by …)`; bounds are closed by `get_tensor_elem_tactic` or named lemmas. Exception: `ArrayType` class fields and their size lemmas (Phase 5, `### s8`). | s3, s4, s8 |
+| V7 | done: `getElem_tensorGemv`, `getElem_tensorGemm` need `[AddCommMonoid K] [Mul K]`. | s3 |
+| V10 | done: `HTuple` and `Vector` algebra by `Function.Injective.*` along `HTuple.get` / `Vector.toFn`; HTuple gains `Ring`/`CommRing`. C identical after normalising names (`### s11`). | s11 |
+| V13 | done: `add/mul/sub` are `map₂`, `neg/smul` are `map`; `zero`/`one` keep their recursion (the `ofFn` version allocates a closure); `zipWith`, `foldMap` deleted; `innerWith` (now `dotWith`) keeps its recursion. | s10 |
+| V14 | done, adapted: the HTuple-valued twins are deleted; `rangeNat` is not defined as an image of `range` (about 150 uses unfold it through `Set.range`; `### s14`). | s14 |
+| V16 | done: `Idx.lean` core duplicates and the `NumLean.Unit` instances; `FinHTuple/Fold.lean`'s private `map_flatMap'`/`map_append'`. | s2, s17 |
+| V17 | done: normal form `i.val.toScalar`; one simp lemma per other spelling; seven duplicates deleted. | s15 |
+| V18 | done: `HTuple.zero_elementwiseLE`; the four `elementwiseLE_zero_*` stay as one-line instances (they carry the `simp`/`grind` attributes). | s16 |
+| V23 | done: `numel_leaf/unit/prod`, `numel_eq_range_card_zero`, `Fold.fold_layout_ext`, `Real.sqrt_sq_add_sq_le(_mul)`, `Nat.lt_of_mem_zero_div`, the `UInt64` facts moved. `Tensor.Layout.map/map₂` stay in `LayoutMap.lean`. | s17, s20 |
+| V25 | done: `HTuple.dot_eq_sum`; the five `dot_*` lemmas are one `simp` line each; `dot_basisTuple`, `map_dot_basisTuple` derive from it (the three helper lemmas use `induction`). | s13 |
+| V26 | done: `HTuple.Range.lt_of_mem_zero_range`. | s9 |
+| V27 | done: `Profile.tmul_*`. | s21 |
+| V28 | done: `HTuple.inner` → `HTuple.dot` (`linearCombination` rejected: Mathlib's takes the vectors first and is a linear map). | s12 |
+| V29 | done: `card_eq_numel`, the zero-range equivalences, `HTuple.Range.fold` group, `getElem_tensorScatterAdd`, `linearizeRowMajor`/`linearizeColMajor`. | s22 |
+| V30 (rest) | done: `variable` lines in `Vector/TensorAlgebra/Lemmas.lean`, `Foldl.lean`, `Core.lean`, `TensorScatter.lean`, `HTuple/Basic.lean`; `Interfaces/TensorType.lean`, `Interfaces/TensorScatter.lean` and `Prod/Algebra/LawfulRNorm.lean` unchanged (reasons in `### s23`). | s3, s23 |
+| Phase 5 open item `size_eq_shape_size` | done: `TensorIndexTypeOfRank.card_eq_numel` (all sites in `Tensor/` updated). | s22 |
+| Phase 5 open item `getElem_tensor*_eval` | settled: the names stay; the suffix names `FinHTupleMap.eval`, as in `rangeNatInv_eval` (`### s3`). The statements lost their `'(…)`; the left-hand index keeps `(… : Nat)` for `linter.getElemSetElemLhs`. | s3 |
+
+#### Phase 6: open items for Phase 7
+
+- `HTuple.Range.fold` (`Data/HTuple/Fold.lean`) and `FoldProfile.foldRange` / `ForInProfile` (`RangeIterator.lean`) are
+  separate traversals with different roles (the `Fold` instance and the kept fast loop); this phase only renamed `fold`.
+- The `<` of `Preorder (ElementwiseOrder _)` is not `<ₑ` (`### s16`); a user of Mathlib's strict-order lemmas on the wrapper
+  gets the wrong `<`. A Phase 7 docs pass should say it next to the elementwise-order notation.
+- `HTuple.zero`/`one` keep their recursion because the `ofFn` version allocates a closure (`### s10`); a specialised
+  `HTuple.replicate` would remove the two recursions.
+- `rangeNat` stays a `Set.range` of the `Nat`-valued index function (`### s14`); defining it as `toScalar '' range` would
+  touch about 150 uses.
+- `Interfaces/TensorType.lean` and `Interfaces/TensorScatter.lean` repeat `{m n : Nat} {r : Rank} {shape : Shape r}` in class
+  fields (a `variable` does not reach them; `### s23`).
+- The `Tensor`-namespace API for the `TensorRingOps` calls (`xs.tensorSum (Ks := Ks) xmap`) of finding I12 is not done.
+- From Phase 5, unchanged: `Tensor.toView` is not `@[inline]`; the `UInt64` reads of `bucketCounts`/`bucketMaps`; the
+  `copySlice` N = 64 row placement effect; `View.extractImpl`'s inlined layout build; the stale root `ProbeRowMajor.lean`;
+  float storages have no `View.matMul = Tensor *ᵥ` equation.
+
+#### Gate checks
+
+Run on the final state (2026-10-29, after s25):
+- `lake build NumLeanAll Tests` passes with no `warning:` or `error:` line (3800 jobs; the 106 `info` lines are replayed from `#synth`/`#check` in the tests).
+- `lake exe tests` exits 0 and prints `tests done!`.
+- The removed-names grep over `NumLean/`, `Tests/`, `Benchmarks/` is empty. It covers the names of the table above
+  that no longer exist (`tensorSum_eq_sum'`, `tensorDot_eq_sum'`, `get_tensorGemv'`, `get_tensorGemm'`,
+  `getElem_tensorGemv'`, `getElem_tensorGemm'`, `tensorSum_id`, `tensorDot_id` as a whole word, `tupleFun`,
+  `rangeInv`, `coe_coe`, `elementwiseLE_refl/trans`, `pos_left_of_mul_pos`, `toNat_toUInt64_of_lt`, `HTuple.inner`,
+  `innerWith`, `HTuple.zipWith/foldMap`, `card_eq_htuple_card`, `size_eq_shape_size`, `zeroRangeEquivFlatFin`,
+  `zeroRangeRangeEquivFin`, `foldHTuple*`, `htupleProd*`, `entries_htuple_prod`, `fold_htuple_prod*`,
+  `Vector.get_tensorScatterAdd`, `colLinearize`, `.linearize`, `finEquivZeroRange`, `getElem_setElem_neq`,
+  `getComp_setComp_neq`, `<ₗ`, `≤ₗ`, `Profile.mul_leaf`, …); the unqualified `numel_eq_range_card_zero` and
+  `sqrt_sq_add_sq_le` occur only as the namespaced `HTuple.Range.*` and `Real.*` declarations.
+- `NumLean.lean` imports all 289 `.lean` modules under `NumLean/` and no absent one (checked with a script that
+  compares the module paths with the `import` lines); it needed no change in this step.
+- The proof-escape grep (the escape keywords the program rejects, spelled out in the project rules) finds
+  no hit in `NumLean/`, `Tests/`, `Benchmarks/`, `NumLean.lean`, `Tests.lean`.
+- `grep -rl lcProof NumLean` lists the eleven files the README names, plus the README itself.
+- Benchmarks: `### s25` (no row above noise).
+- README (`NumLean/Interfaces/README.md`): new section "Layouts, `HTuple.dot` and the sums of the exact lemmas"
+  (`offset + x.dot stride`, `HTuple.dot_eq_sum`, sums over `FinHTuple shape`, `FinHTuple.card_eq_numel`,
+  `TensorIndexTypeOfRank.card_eq_numel`, `HTuple.Range.fold`); the paragraph "Generic facts live in
+  `NumLean/Mathlib/`" names the Phase 6 moves (`Nat.lt_of_mem_zero_div`, the `UInt64` facts, the fold lemmas in
+  `Mathlib/Data/List/Fold.lean`, `Complex.re_list_sum`/`im_list_sum`, `Real.sqrt_sq_add_sq_le(_mul)`). It mentions no
+  deleted declaration.
 
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed

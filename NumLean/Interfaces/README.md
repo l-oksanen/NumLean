@@ -183,6 +183,31 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
 
 Operations on index ranges of a flat tensor are slice views `x[lo:hi]&` with the existing `TensorRingOps` operations (`tensorAxpy`, `tensorScal`, `tensorDot`); see `Tests/SliceRangeOps.lean` and `Benchmarks/SliceRangeOpsBenchmark.lean` for the tests and the measured cost. Fused solver kernels such as AMR's residual update stay in the solver.
 
+### Layouts, `HTuple.dot` and the sums of the exact lemmas
+
+A layout is a `FinHTupleMap`: an offset and a stride tuple. Its evaluation at a tuple index is
+`offset + x.dot stride` (`HTupleMap.eval`, `NumLean/Data/HTuple/HTupleMap.lean`), where
+`HTuple.dot x stride = ∑ᵢ xᵢ • strideᵢ` is a recursion on the profile; `HTuple.dot_eq_sum` states it as
+a sum over the leaves (`NumLean/Data/HTuple/Algebra.lean`), and the lemmas about `dot` are proved from
+that sum. The pointwise algebra of `HTuple` (`+`, `*`, `-`, `•`, the semiring and module instances) is
+transferred along `HTuple.get`, and the `Vector` one along `Vector.toFn`; the run-time functions are
+the `map`/`map₂` one-liners.
+
+The exact lemmas of the tensor kernels sum over the index type, not over `Fin shape.numel`:
+`tensorSum_eq_sum` is `∑ i : FinHTuple shape, xs[xmap i]`, `tensorDot_eq_sum` is
+`∑ i : FinHTuple shape, star xs[xmap i] * ys[ymap i]`, and `get_tensorGemv` and `get_tensorGemm` sum
+over `FinHTuple cols` and `FinHTuple ks`, with the output index read through `ymap.rangeNatInv idx h`
+(`Vector/TensorAlgebra/Lemmas.lean`, `Interfaces/TensorAlgebra.lean`). The same holds for the summing
+fields of the rounding classes. Only `tensorDot_id_eq_sum` and `tensorDot_id_error_le`, which are
+stated at the identity layout, and the matrix forms against Mathlib's `*ᵥ`, `*` and `dotProduct` sum
+over `Fin N`; `FinHTuple.sum_fromFin` and `FinHTuple.sum_entries_zeroRange` move between the forms.
+`FinHTuple.card_eq_numel` is `Fintype.card (FinHTuple ns) = ns.numel`, and the field
+`TensorIndexTypeOfRank.card_eq_numel : n = shape.numel` is the same fact for a flat index type. No
+statement carries a `(by …)` bound proof; `get_tensor_elem_tactic` closes the bounds.
+
+The range fold of an `HTuple` range is `HTuple.Range.fold` (`Data/HTuple/Fold.lean`, with `entries`,
+`prodRangeIso`, `fold_prod_eq_pair`); the kept fast loop is `HTuple.Range.foldRange`.
+
 ### Alignment policy
 
 The data of a `ByteArray` is at offset 24 of an 8-byte-aligned object, so it is 8-byte aligned and
@@ -199,11 +224,19 @@ There is no `FloatArray`-based storage, no sized view of `ArrayType`, and no com
 
 Facts that do not mention a tensor or a buffer are not stated in the storage files. The block
 index arithmetic `i * w + j < m * w` (disjoint and in-range blocks, block and position of a flat
-index) is in `Mathlib/Data/Nat/Block.lean`; the stack-safe decision of a bounded `∀` by `Nat.all`
+index, and `Nat.lt_of_mem_zero_div`, an entry of a block range is below its bound) is in
+`Mathlib/Data/Nat/Block.lean`; the stack-safe decision of a bounded `∀` by `Nat.all`
 (`Nat.all_eq_true_iff_forall_fin`, `Nat.decideForallFin`) is in `Mathlib/Data/Nat/All.lean`; the
-no-wrap-around lemmas for `UInt64`/`USize` addition are in `Mathlib/Data/UInt.lean`; the `HEq`
+no-wrap-around lemmas for `UInt64`/`USize` addition and the generic `UInt64` facts
+(`UInt64.equivFin`, `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`,
+`UInt64.mod_toUInt64_eq_self`) are in `Mathlib/Data/UInt.lean`; the `HEq`
 descent lemmas used by `Buffer.liftIdx`/`liftSize` are in `Mathlib/Logic/HEq.lean`; the entrywise
-order on real matrices is in `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`. The public
+order on real matrices is in `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`; the order
+independence of a left fold (`List.foldl_eq_of_perm_of_pairwise_commutes`, its `_distinct` form and
+`List.foldl_get_eq_foldl_filter_affectors`) is in `Mathlib/Data/List/Fold.lean`; the real and
+imaginary part of a sum of complex numbers (`Complex.re_list_sum`, `Complex.im_list_sum`) are in
+`Mathlib/Analysis/Complex/ListSum.lean`; and `Real.sqrt_sq_add_sq_le`, `Real.sqrt_sq_add_sq_le_mul`
+are in `Mathlib/Analysis/SpecialFunctions/Sqrt.lean`. The public
 `IndexType.sum_fromFin` and `IndexType.card_eq` (`Interfaces/IndexType.lean`) reindex a sum or a
 cardinality along `fromFin`.
 
