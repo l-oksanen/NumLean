@@ -25,8 +25,8 @@ complex addition of approximate operands by `(1 + u) E + u ‖exact‖`; the con
 are what these two rules give when composed along the kernels.
 
 Every field assumes that the computed value is finite (`RCOps.IsFinite`). Operands are read
-through their layouts (`Tensor.atLayout`) and sums are `Fin N` sums through `fromFin`, as in
-`LawfulRoundingTensorRingOps`; `tensorDot` is sesquilinear (`∑ conj xⱼ * yⱼ`).
+through their layouts (`Tensor.atLayout`) and sums run over the index tuples `FinHTuple shape`,
+as in `LawfulRoundingTensorRingOps`; `tensorDot` is sesquilinear (`∑ conj xⱼ * yⱼ`).
 -/
 
 namespace NumLean
@@ -49,7 +49,7 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     let s := TensorRingOps.tensorSum (Ks := Ks) xs xmap
     let x' := fun j : FinHTuple shape => RCOps.toComplex (xs.atLayout xmap j)
     RCOps.IsFinite s → Rounding.GammaValid u (N - 1) →
-    ‖RCOps.toComplex s - ∑ j : Fin N, x' (fromFin j)‖ ≤ γ (N - 1) * ∑ j : Fin N, ‖x' (fromFin j)‖
+    ‖RCOps.toComplex s - ∑ j : FinHTuple shape, x' j‖ ≤ γ (N - 1) * ∑ j : FinHTuple shape, ‖x' j‖
 
   /-- `‖fl(Σ conj xⱼ yⱼ) - Σ conj xⱼ yⱼ‖ ≤ √2 γ(N+1) Σ ‖xⱼ‖ ‖yⱼ‖ + cdotAbsErr R N`
   (prototype `Cx.cdot_err`). -/
@@ -63,8 +63,8 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     let x' := fun j : FinHTuple shape => RCOps.toComplex (xs.atLayout xmap j)
     let y' := fun j : FinHTuple shape => RCOps.toComplex (ys.atLayout ymap j)
     RCOps.IsFinite s → Rounding.GammaValid u (N + 2) →
-    ‖RCOps.toComplex s - ∑ j : Fin N, (starRingEnd ℂ) (x' (fromFin j)) * y' (fromFin j)‖ ≤
-      Real.sqrt 2 * γ (N + 1) * ∑ j : Fin N, ‖x' (fromFin j)‖ * ‖y' (fromFin j)‖ +
+    ‖RCOps.toComplex s - ∑ j : FinHTuple shape, (starRingEnd ℂ) (x' j) * y' j‖ ≤
+      Real.sqrt 2 * γ (N + 1) * ∑ j : FinHTuple shape, ‖x' j‖ * ‖y' j‖ +
         cdotAbsErr R N
 
   /-- `‖fl(a xᵢ) - a xᵢ‖ ≤ μ ‖a‖ ‖xᵢ‖ + κ`. -/
@@ -170,9 +170,9 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     let x' := fun j : FinHTuple cols => RCOps.toComplex (x.atLayout xmap j)
     let y' := RCOps.toComplex (y.atLayout ymap i)
     RCOps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    ‖RCOps.toComplex out - (α' * ∑ j : Fin N, A' (fromFin j) * x' (fromFin j) + β' * y')‖ ≤
+    ‖RCOps.toComplex out - (α' * ∑ j : FinHTuple cols, A' j * x' j + β' * y')‖ ≤
       ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
-          ∑ j : Fin N, ‖A' (fromFin j)‖ * ‖x' (fromFin j)‖ +
+          ∑ j : FinHTuple cols, ‖A' j‖ * ‖x' j‖ +
         ((1 + u) * (1 + μ) - 1) * ‖β'‖ * ‖y'‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ)
 
@@ -197,9 +197,9 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     let B' := fun k : FinHTuple ks => RCOps.toComplex (B.atLayout bmap (k.prod j))
     let C' := RCOps.toComplex (C.atLayout cmap (i.prod j))
     RCOps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    ‖RCOps.toComplex out - (α' * ∑ k : Fin N, A' (fromFin k) * B' (fromFin k) + β' * C')‖ ≤
+    ‖RCOps.toComplex out - (α' * ∑ k : FinHTuple ks, A' k * B' k + β' * C')‖ ≤
       ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
-          ∑ k : Fin N, ‖A' (fromFin k)‖ * ‖B' (fromFin k)‖ +
+          ∑ k : FinHTuple ks, ‖A' k‖ * ‖B' k‖ +
         ((1 + u) * (1 + μ) - 1) * ‖β'‖ * ‖C'‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ)
 
@@ -225,11 +225,9 @@ theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor K (Fin N)) :
   have hd := tensorDot_error_le (Ks := Ks) (K := K) xs (Layout.id h(N)) ys (Layout.id h(N))
     hfin (by rwa [hnum])
   simp only at hd
-  rw [(FinHTuple.sum_fromFin _ _).trans
-      (Tensor.sum_id_atLayout xs ys fun a b =>
-        (starRingEnd ℂ) (RCOps.toComplex a) * RCOps.toComplex b),
-    (FinHTuple.sum_fromFin _ _).trans
-      (Tensor.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖),
+  rw [Tensor.sum_id_atLayout xs ys fun a b =>
+        (starRingEnd ℂ) (RCOps.toComplex a) * RCOps.toComplex b,
+    Tensor.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖,
     hnum] at hd
   exact hd
 

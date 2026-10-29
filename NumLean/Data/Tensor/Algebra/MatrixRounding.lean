@@ -270,6 +270,7 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
     (by grind) ⟨h(i.1), i.2⟩ (by rwa [atLayout_def, ← getElem_matVecMul_eq_tensorGemv]) hn
   simp only [atLayout_def] at hlaw
+  rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin] at hlaw
   rw [← getElem_matVecMul_eq_tensorGemv] at hlaw
   simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
   convert hlaw using 3
@@ -433,6 +434,7 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
     ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
     (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [atLayout_def, ← getElem_matMul_eq_tensorGemm]) hn
   simp only [atLayout_def] at hlaw
+  rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin] at hlaw
   rw [← getElem_matMul_eq_tensorGemm] at hlaw
   simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
   convert hlaw using 3

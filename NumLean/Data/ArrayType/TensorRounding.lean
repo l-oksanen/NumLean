@@ -18,7 +18,7 @@ with `LawfulRoundingROps R`. The `Float64`, `Float32` and `ℝ` instances are th
 The reductions `tensorSum` and `tensorDot` are left folds from `0` over the entries of `0...shape`
 (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`), bounded by the loop toolkit
 `NumLean/Mathlib/Rounding/Loop.lean`; `tensorDot` uses `star x = x` (`ROps.star_eq`). The loop sums
-over entries become the `Fin` sums of the laws by `FinHTuple.sum_map_entries_ofEntry`. The
+over entries become the `FinHTuple` sums of the laws by `FinHTuple.sum_map_entries_ofEntry`. The
 elementwise kernels are one expression at each output position (`ArrayType.atLayout_tensor*`),
 bounded by the single-step bounds of `NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are
 an affine loop (`Rounding.affine_foldl_mul_error_le`).
