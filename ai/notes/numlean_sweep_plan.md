@@ -3586,6 +3586,21 @@ hypotheses), `rangeNat`, `rangeNatInv` and their lemmas, `indexFun` with `indexF
 `mem_range_iff_mem_rangeNat` between `range` and `rangeNat`. `rangeNat` is not redefined as the image
 of `range` under `toScalar`: its 150 uses unfold it through `Set.range`.
 
+### s15: one simp-normal form for the coercions of `FinHTuple h(n)` (V17, 2026-10-29)
+
+**Normal form: `i.val.toScalar`**, not `(i : Nat)`. It is the only form that also covers tuples that
+are not `FinHTuple`s (`(f x).toScalar`, `h(k).toScalar`), which is what the layout lemmas
+(`eval_toScalar_lt`, `HTuple.toScalar_injective`, `eval_rangeNat…`) are stated with; a lemma towards
+`(i : Nat)` cannot rewrite those. One simp lemma per other spelling, each towards it:
+`toNat_eq_val_toScalar` (`i.toNat`), `toFin_val_eq_val_toScalar` (`(i.toFin : Nat)`),
+`coe_eq_val_toScalar` (`(i : Nat)`), `ofNatLt_val_toScalar` (`ofNatLt` read back). Deleted:
+`coe_coe`, `coe_toFin_nat`, `coe_toFin_nat'` (same statement as `coe_toFin_nat`), `coe_eq_toNat`
+(rewrote the other way and fought `coe_eq_val_toScalar`), `ofNatLt_toNat`, `coe_ofNatLt`,
+`coe_val_ofNatLt` (each follows from the normal form and `ofNatLt_val_toScalar`); none had a user by
+name. In `HTuple/Algebra.lean`, `coe_natCast_leaf` is deleted and `natCast_eq_toScalar` stays
+(`natCast_leaf` is the different statement `(n : HTuple Nat .leaf) = .leaf n`). No other module needed
+a change.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

@@ -237,16 +237,6 @@ def toFin {n} (i : FinHTuple h(n)) : Fin n :=
 def toNat {n} (i : FinHTuple h(n)) : Nat :=
   leafEquiv n i
 
-@[simp, norm_cast]
-theorem coe_coe (i : FinHTuple h(n)) : i.toFin.val = i.toNat := by rfl
-
-@[simp, norm_cast]
-theorem coe_toFin_nat (i : FinHTuple h(n)) : ((i.toFin : Nat) = (i : Nat)) := by
-  cases i with
-  | mk val h =>
-      cases val
-      rfl
-
 @[simp]
 theorem toNat_eq_val_toScalar (i : FinHTuple h(n)) : i.toNat = i.val.toScalar := by
   cases i with
@@ -279,10 +269,6 @@ theorem ofFin_toFin {n} (i : FinHTuple h(n)) : ofFin i.toFin = i := by
   simpa [ofFin, toFin] using (leafEquiv n).left_inv i
 
 @[simp]
-theorem ofNatLt_toNat {n} (i : Nat) (hi : i < n) : (ofNatLt i hi : FinHTuple h(n)).toNat = i := by
-  rfl
-
-@[simp]
 theorem ofNatLt_val_toScalar {n} (i : Nat) (hi : i < n) :
     (ofNatLt i hi : FinHTuple h(n)).val.toScalar = i := by
   rfl
@@ -294,31 +280,7 @@ instance : Coe (FinHTuple (.leaf n)) (Fin n) := ⟨fun i => i.toFin⟩
 instance : CoeOut (FinHTuple (.leaf n)) Nat := ⟨fun i => i.toNat⟩
 
 @[simp]
-theorem coe_eq_toNat (i : FinHTuple h(n)) : (i : Nat) = i.toNat := by
-  cases i with
-  | mk val h =>
-      cases val
-      rfl
-
-@[simp]
 theorem coe_eq_val_toScalar (i : FinHTuple h(n)) : (i : Nat) = i.val.toScalar := by
-  cases i with
-  | mk val h =>
-      cases val
-      rfl
-
-@[simp]
-theorem coe_ofNatLt {n} (i : Nat) (hi : i < n) : ((ofNatLt i hi : FinHTuple h(n)) : Nat) = i := by
-  change (ofNatLt i hi).val.toScalar = i
-  rfl
-
-@[simp]
-theorem coe_val_ofNatLt {n} (i : Nat) (hi : i < n) :
-    (((ofNatLt i hi : FinHTuple h(n)).val : HTuple Nat .leaf) : Nat) = i := by
-  rfl
-
-@[simp, norm_cast]
-theorem coe_toFin_nat' (i : FinHTuple h(n)) : (((i : Fin n) : Nat) = (i : Nat)) := by
   cases i with
   | mk val h =>
       cases val
