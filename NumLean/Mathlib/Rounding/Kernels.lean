@@ -98,17 +98,16 @@ theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (hn : GammaValid u (l.length + 2)) :
     let N := l.length
     let γ := gamma u (N + 2)
-    |toReal (al * dotLoop l p q + be * y)
-        - (toReal al * (l.map fun a => toReal (p a) * toReal (q a)).sum
-          + toReal be * toReal y)|
-      ≤ γ * (|toReal al| * (l.map fun a => |toReal (p a) * toReal (q a)|).sum
-          + |toReal be * toReal y|) + gemvUnderflow u η N |toReal al| := by
+    let S := (l.map fun a => toReal (p a) * toReal (q a)).sum
+    let T := (l.map fun a => |toReal (p a) * toReal (q a)|).sum
+    |toReal (al * dotLoop l p q + be * y) - (toReal al * S + toReal be * toReal y)|
+      ≤ γ * (|toReal al| * T + |toReal be * toReal y|) + gemvUnderflow u η N |toReal al| := by
   dsimp only
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
   have hn0 : GammaValid u l.length := GammaValid.mono hu (by omega) hn
   obtain ⟨hp, -⟩ := hR.isFinite_add hfin
-  have hd := foldl_zero_add_mul_error_le hR l p q (hR.isFinite_mul hp).2 hn0
+  have hd := dotLoop_error_le hR l p q (hR.isFinite_mul hp).2 hn0
   have := affine_error_le_of_approx hR hd hfin
   set S := (l.map fun a => |toReal (p a) * toReal (q a)|).sum with hSdef
   set a := (l.map fun a => toReal (p a) * toReal (q a)).sum with hadef

@@ -492,7 +492,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
 (`NumLean/Data/Tensor/Algebra/Rounding.lean`) bound `RNorm.rnorm x = √(x·x)` against the exact
 Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and `γ = gamma u N`,
 `|toReal (rnorm x) - ‖toRn x‖| ≤ ((1 + u)(1 + 2γ) - 1) ‖toRn x‖ + (1 + u) √D + η`,
-`D = 2 (1 + gamma u (N-1)) N η`; the complex form is against `‖toCn x‖`. Both end in
+`D = 2 * Rounding.loopUnderflow u η N`; the complex form is against `‖toCn x‖`. Both end in
 `LawfulRoundingROps.toReal_sqrt_sub_sqrt_le`.
 
 **Derived results.**

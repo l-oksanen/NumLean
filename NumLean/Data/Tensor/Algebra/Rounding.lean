@@ -22,7 +22,7 @@ flat coordinates (`norm_toRn_sq`).
 
 * `rnorm_error_le` (real storage scalar `R`, `LawfulRoundingTensorRingOps Ks R`; the real part of a
   real scalar is itself, by the class law `ROps.re_eq`), with
-  `N = nI * nX`, `γ = γ_N` and `D = 2 (1 + γ_{N-1}) N η`:
+  `N = nI * nX`, `γ = γ_N` and `D = 2 * Rounding.loopUnderflow u η N` (`= 2 (1 + γ_{N-1}) N η`):
   `|toReal (rnorm x) - ‖toRn x‖| ≤ ((1 + u)(1 + 2 γ) - 1) ‖toRn x‖ + (1 + u) √D + η`;
 * `rnorm_error_le_complex` (`LawfulRoundingComplexTensorRingOps Ks K`): the same against
   `‖toCn x‖` with `γ' = √2 γ_{N+1}` for `γ` and `D = 2 cdotAbsErr R N`. The finiteness of the
@@ -45,7 +45,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
 
 /-- **Error of `rnorm`** (prototype `BLAS.nrm2_err`), against the exact norm `‖toRn x‖` of the
 `N = nI * nX` scalar components: with `u = unitRoundoff R`, `η = underflowBound R`, `γ = γ_N` and
-`D = 2 (1 + γ_{N-1}) N η`,
+`D = 2 * Rounding.loopUnderflow u η N` (`= 2 (1 + γ_{N-1}) N η`),
 `|rnorm x - ‖x‖| ≤ ((1 + u)(1 + 2 γ) - 1) ‖x‖ + (1 + u) √D + η`. -/
 theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
@@ -53,7 +53,7 @@ theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u N
-    let D := 2 * (1 + Rounding.gamma u (N - 1)) * N * η
+    let D := 2 * Rounding.loopUnderflow u η N
     |toReal (RNorm.rnorm x : R) - ‖toRn x‖| ≤
       ((1 + u) * (1 + 2 * γ) - 1) * ‖toRn x‖ + (1 + u) * Real.sqrt D + η := by
   intro N u η γ D
@@ -71,9 +71,6 @@ theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R
     (sq_nonneg _) (Rounding.gamma_nonneg hu hn)
     (Rounding.loopUnderflow_nonneg hu hη hn0) hfin hd
   rw [Real.sqrt_sq (norm_nonneg _)] at key
-  have hD : D = 2 * Rounding.loopUnderflow u η (nI * nX) := by
-    simp only [D, Rounding.loopUnderflow]; ring
-  rw [hD]
   exact key
 
 end Real

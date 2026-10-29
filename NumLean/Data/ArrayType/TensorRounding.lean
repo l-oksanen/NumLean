@@ -48,7 +48,7 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
     intro N u η γ s p hfin hn
     have e : s = _ := tensorDot_eq_foldl xs xmap ys ymap
     simp only [e, ROps.star_eq] at hfin ⊢
-    have key := Rounding.foldl_zero_add_mul_error_le LawfulRoundingROps.isRoundingModel
+    have key := Rounding.dotLoop_error_le LawfulRoundingROps.isRoundingModel
       (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
       (fun a => ys.atLayout ymap (FinHTuple.ofEntry a)) hfin
       (by rwa [FinHTuple.length_entries_zeroRange])

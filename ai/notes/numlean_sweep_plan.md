@@ -4206,3 +4206,23 @@ M13 + M7/M29 in `NumLean/Mathlib/Rounding/`.
 - `SumTree.All_sequential` (`Loop.lean`) → `SumTree.all_sequential` (`SumOrders.lean`, next to
   `sequential`); `Loop.lean` has no `SumTree` namespace block any more. Users: the proof of
   `foldl_zero_add_error_le_of_approx`.
+
+### s7
+
+M29 + known leftovers (`NumLean/Mathlib/Rounding/`, `Interfaces/Rounding/`, `Data/Tensor/Algebra/Rounding.lean`).
+
+- Renames (old → new): `Rounding.foldl_zero_add_mul_error_le` → `Rounding.dotLoop_error_le`;
+  `LawfulRoundingRCOps.norm_foldl_zero_add_mul_error_le` → `LawfulRoundingRCOps.norm_dotLoop_error_le`.
+  Users: `Mathlib/Rounding/Kernels.lean`, `Data/ArrayType/TensorRounding.lean`, `RCOpsLoop.lean` and
+  the docstrings. `norm_foldl_zero_add_star_mul_error_le` and `norm_affine_foldl_mul_error_le` keep
+  their names.
+- `dotLoop_error_le` and `affine_foldl_mul_error_le` state `let S` and `let T` (the exact and the
+  absolute sum) like `norm_dotLoop_error_le`; the sums are no longer spelled out.
+- `Tensor.rnorm_error_le` states `let D := 2 * Rounding.loopUnderflow u η N`; its docstring, the
+  module doc, `Interfaces/README.md` and the `Float.rnorm_err` test in `Tests/TensorRounding.lean`
+  follow. The `hD` conversion in the proof is gone.
+- The proof of `norm_dotLoop_error_le` (`RCOpsLoop.lean`) names `D := loopUnderflow …` with
+  `loopUnderflow_nonneg` and keeps `dotLoop l p q` in the goal instead of the raw
+  `(1 + gamma …) * l.length * …` and `l.foldl (fun acc a => acc + p a * q a) 0`.
+- Not touched: `LogSumExp.lean` and `Tests/LogSumExp.lean`, `Tests/MatrixRounding.lean` (their raw
+  spellings are outside this step's files; LogSumExp statements are M21/M22/M24).

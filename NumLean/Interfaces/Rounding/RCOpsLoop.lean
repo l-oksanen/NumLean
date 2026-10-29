@@ -18,7 +18,7 @@ Notation as in `LawfulRoundingComplexTensorRingOps`: `z̃ := RCOps.toComplex z`,
 `N := l.length`; the loop of products is `Rounding.dotLoop l p q`.
 
 * `norm_foldl_zero_add_error_le`: complex sum, `γ(N-1) Σ ‖t̃ₐ‖`;
-* `norm_foldl_zero_add_mul_error_le` (prototype `Cx.cdot_err` without conjugation): product loop,
+* `norm_dotLoop_error_le` (prototype `Cx.cdot_err` without conjugation): product loop,
   `√2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + cdotAbsErr R N`;
 * `norm_foldl_zero_add_star_mul_error_le`: the same for `star xₐ * yₐ` against `Σ conj x̃ₐ ỹₐ`;
 * `norm_affine_foldl_mul_error_le`: the `gemv`/`gemm` entry `α * (Σ pₐ qₐ) + β * y`.
@@ -60,7 +60,7 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
 /-- **Complex loop product sum** (prototype `Cx.cdot_err` without conjugation): for the terms
 `p a * q a` and `(N + 2) u < 1`, `‖fl(Σ pₐ qₐ) - Σ p̃ₐ q̃ₐ‖ ≤ √2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + cdotAbsErr R N`
 when the result is finite. -/
-theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
+theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
     (hfin : RCOps.IsFinite (dotLoop l p q)) (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
     let N := l.length
     let γ := gamma (unitRoundoff R)
@@ -70,7 +70,7 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
   dsimp only
   unfold cdotAbsErr
   obtain ⟨hre, him⟩ := hfin
-  dsimp only [dotLoop] at hre him ⊢
+  dsimp only [dotLoop] at hre him
   have hR := LawfulRoundingROps.isRoundingModel (R := R)
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
@@ -114,22 +114,18 @@ theorem norm_foldl_zero_add_mul_error_le (l : List α) (p q : α → K)
     List.sum_nonneg fun x hx => by
       obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
       positivity
-  have hK0 : 0 ≤ (1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
-      (2 * (1 + unitRoundoff R) * underflowBound R) := by
-    have := gamma_nonneg hu hn0; positivity
-  have hcn := Complex.norm_le_norm_add_norm_of_abs_le (RCOps.toComplex (l.foldl (fun acc a => acc + p a * q a) 0) -
+  set D := loopUnderflow (unitRoundoff R) (2 * (1 + unitRoundoff R) * underflowBound R) l.length
+  have hK0 : 0 ≤ D := loopUnderflow_nonneg hu hK hn0
+  have hcn := Complex.norm_le_norm_add_norm_of_abs_le
+    (RCOps.toComplex (dotLoop l p q) -
       (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum)
     (gamma (unitRoundoff R) (l.length + 1) * (l.map fun i => |a i * c i| + |b i * d i|).sum)
     (gamma (unitRoundoff R) (l.length + 1) * (l.map fun i => |a i * d i| + |b i * c i|).sum)
-    ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
-      (2 * (1 + unitRoundoff R) * underflowBound R))
-    ((1 + gamma (unitRoundoff R) (l.length - 1)) * l.length *
-      (2 * (1 + unitRoundoff R) * underflowBound R))
-    (by positivity) (by positivity) hK0 hK0
-    (by simpa [Complex.re_list_sum, Complex.mul_re, loopUnderflow] using e1)
-    (by simpa [Complex.im_list_sum, Complex.mul_im, loopUnderflow] using e2)
+    D D (by positivity) (by positivity) hK0 hK0
+    (by simpa [Complex.re_list_sum, Complex.mul_re, dotLoop] using e1)
+    (by simpa [Complex.im_list_sum, Complex.mul_im, dotLoop] using e2)
   refine hcn.trans ?_
-  rw [Complex.norm_mk_self hK0, loopUnderflow]
+  rw [Complex.norm_mk_self hK0]
   gcongr
   exact Complex.norm_mk_mul_le_sqrt_two_mul hγ hP0 hQ0 hT1 hT2
 
@@ -165,7 +161,7 @@ theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α)
     intro a ha
     exact isFinite_im_of_star_mul _ _
       (.inl ((hR.isFinite_of_isFinite_foldl_add l _ 0 hre).2 a ha))
-  have h := norm_foldl_zero_add_mul_error_le l (fun a => star (x a)) y hfin hn
+  have h := norm_dotLoop_error_le l (fun a => star (x a)) y hfin hn
   dsimp only at h
   have e1 : (l.map fun a => RCOps.toComplex (star (x a)) * RCOps.toComplex (y a)).sum = S :=
     congrArg List.sum (List.map_congr_left fun a ha => by rw [toComplex_star _ (hfin_x a ha)])
@@ -212,7 +208,7 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
     refine h.trans (le_of_eq ?_)
     exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
   -- the loop
-  have hD : ‖RCOps.toComplex loop - S‖ ≤ E := norm_foldl_zero_add_mul_error_le l p q hloop.2 hn
+  have hD : ‖RCOps.toComplex loop - S‖ ≤ E := norm_dotLoop_error_le l p q hloop.2 hn
   -- the two products
   have h1 : ‖RCOps.toComplex (al * loop) - RCOps.toComplex al * S‖ ≤
       μ * ‖RCOps.toComplex al‖ * (‖S‖ + E) + κ + ‖RCOps.toComplex al‖ * E :=

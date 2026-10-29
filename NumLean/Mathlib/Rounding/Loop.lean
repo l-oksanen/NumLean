@@ -115,15 +115,17 @@ theorem foldl_zero_add_error_le (hR : IsRoundingModel toReal IsFinite u η)
 
 /-- **Loop dot product.** For the terms `p a * q a`, `N = l.length` and `GammaValid u N`:
 `|fl(Σ pₐ qₐ) - Σ pₐ qₐ| ≤ γ_N Σ |pₐ qₐ| + (1 + γ_{N-1}) N η`. -/
-theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
+theorem dotLoop_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (l : List α) (p q : α → R)
     (hfin : IsFinite (dotLoop l p q))
     (hn : GammaValid u l.length) :
     let N := l.length
     let γ := gamma u N
-    |toReal (dotLoop l p q) - (l.map fun a => toReal (p a) * toReal (q a)).sum|
-      ≤ γ * (l.map fun a => |toReal (p a) * toReal (q a)|).sum + loopUnderflow u η N := by
-  intro N γ
+    let S := (l.map fun a => toReal (p a) * toReal (q a)).sum
+    let T := (l.map fun a => |toReal (p a) * toReal (q a)|).sum
+    |toReal (dotLoop l p q) - S| ≤ γ * T + loopUnderflow u η N := by
+  intro N γ S T
+  simp only [S, T]
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
   have hn' : GammaValid u (l.length - 1) := GammaValid.mono hu (by omega) hn

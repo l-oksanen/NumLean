@@ -125,7 +125,7 @@ example {n : Nat} (xs ys : Tensor Float (Fin n))
 
 /-- The `rnorm` of a `Float` tensor with the constants filled in (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`):
 `rnorm x = sqrt (re ⟪x, x⟫)` errs by at most `((1 + u)(1 + 2 γ_N) - 1) ‖x‖ + (1 + u) √D + η` with
-`D = 2 (1 + γ_{N-1}) N η`, `N = nI * nX` the number of scalar components. -/
+`D = 2 * Rounding.loopUnderflow u η N`, `N = nI * nX` the number of scalar components. -/
 theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buffer Float) nX]
     [IndexType I nI] [HasDefaultFlatRepr X (Buffer Float)] (x : Tensor X I)
     (hfin : ROps.IsFinite (RNorm.rnorm x : Float))
@@ -133,8 +133,7 @@ theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buff
     |toReal (RNorm.rnorm x : Float) - ‖toRn x‖| ≤
       ((1 + 2 ^ (-53 : ℤ)) * (1 + 2 * Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX)) - 1) * ‖toRn x‖ +
         (1 + 2 ^ (-53 : ℤ)) *
-          Real.sqrt (2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX - 1)) * (nI * nX : ℕ) *
-            2 ^ (-1075 : ℤ)) +
+          Real.sqrt (2 * Rounding.loopUnderflow (2 ^ (-53 : ℤ)) (2 ^ (-1075 : ℤ)) (nI * nX)) +
         2 ^ (-1075 : ℤ) := by
   have := Tensor.rnorm_error_le (Ks := Buffer Float) (R := Float) x hfin
     (by rwa [Float64.unitRoundoff_eq_two_zpow])
