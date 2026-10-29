@@ -47,76 +47,28 @@ theorem get_one [One α] {p : Profile} (i : Index p) : (1 : HTuple α p).get i =
 
 @[simp]
 theorem get_add [Add α] {p : Profile} (x y : HTuple α p) (i : Index p) :
-    (x + y).get i = x.get i + y.get i := by
-  induction p with
-  | unit => exact nomatch i
-  | leaf =>
-      cases x with | leaf x =>
-      cases y with | leaf y =>
-      cases i
-      rfl
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases y with | prod y₀ y₁ =>
-      cases i <;> simp [hp, hq]
+    (x + y).get i = x.get i + y.get i :=
+  get_map₂ _ x y i
 
 @[simp]
 theorem get_mul [Mul α] {p : Profile} (x y : HTuple α p) (i : Index p) :
-    (x * y).get i = x.get i * y.get i := by
-  induction p with
-  | unit => exact nomatch i
-  | leaf =>
-      cases x with | leaf x =>
-      cases y with | leaf y =>
-      cases i
-      rfl
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases y with | prod y₀ y₁ =>
-      cases i <;> simp [hp, hq]
+    (x * y).get i = x.get i * y.get i :=
+  get_map₂ _ x y i
 
 @[simp]
 theorem get_neg [Neg α] {p : Profile} (x : HTuple α p) (i : Index p) :
-    (-x).get i = -x.get i := by
-  induction p with
-  | unit => exact nomatch i
-  | leaf =>
-      cases x with | leaf x =>
-      cases i
-      rfl
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases i <;> simp [hp, hq]
+    (-x).get i = -x.get i :=
+  get_map _ x i
 
 @[simp]
 theorem get_sub [Sub α] {p : Profile} (x y : HTuple α p) (i : Index p) :
-    (x - y).get i = x.get i - y.get i := by
-  induction p with
-  | unit => exact nomatch i
-  | leaf =>
-      cases x with | leaf x =>
-      cases y with | leaf y =>
-      cases i
-      rfl
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases y with | prod y₀ y₁ =>
-      cases i <;> simp [hp, hq]
+    (x - y).get i = x.get i - y.get i :=
+  get_map₂ _ x y i
 
 @[simp]
 theorem get_smul [SMul R α] {p : Profile} (r : R) (x : HTuple α p) (i : Index p) :
-    (r • x).get i = r • x.get i := by
-  induction p with
-  | unit => exact nomatch i
-  | leaf =>
-      cases x with | leaf x =>
-      cases i
-      rfl
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases i with
-      | left i => exact hp x₀ i
-      | right i => exact hq x₁ i
+    (r • x).get i = r • x.get i :=
+  get_map _ x i
 
 /-- Pointwise semigroup structure on hierarchical tuples. -/
 instance instSemigroup [Semigroup α] {p : Profile} : Semigroup (HTuple α p) where

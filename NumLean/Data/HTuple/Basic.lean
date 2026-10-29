@@ -368,19 +368,12 @@ theorem setElem_leaf [SetElem cont idx elem dom]
   | .unit, .unit, .unit => .unit
   | .prod _ _, .prod a₀ a₁, .prod b₀ b₁ => .prod (map₂ f a₀ b₀) (map₂ f a₁ b₁)
 
-abbrev zipWith := @map₂
-
 /-- Fold a hierarchical tuple using one operation for leaves and one for products. -/
 @[inline, specialize] def fold {α : Type u} {β : Type v} [Zero β] (leaf : α → β) (prod : β → β → β) :
     {p : Profile} → HTuple α p → β
   | .unit, .unit => 0
   | .leaf, .leaf value => leaf value
   | .prod _ _, .prod fst snd => prod (fold leaf prod fst) (fold leaf prod snd)
-
-/-- Fold a hierarchical tuple into an additive monoid-like target. -/
-@[inline, specialize] def foldMap {α : Type u} {β : Type v} [Zero β] [Add β] (f : α → β) {p : Profile}
-    (x : HTuple α p) : β :=
-  x.fold f (· + ·)
 
 /-- Sum a leafwise operation over two hierarchical tuples of the same profile. -/
 @[inline, specialize] def innerWith {α : Type u} {β : Type v} {γ : Type w} [Zero γ] [Add γ]
@@ -763,6 +756,22 @@ theorem get_map {α : Type u} {β : Type v} (f : α → β) {p : Profile}
       rfl
   | prod p q hp hq =>
       cases x with | prod fst snd =>
+      cases i <;> simp [hp, hq]
+
+@[simp]
+theorem get_map₂ {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) {p : Profile}
+    (x : HTuple α p) (y : HTuple β p) (i : Index p) :
+    (map₂ f x y).get i = f (x.get i) (y.get i) := by
+  induction p with
+  | unit => exact nomatch i
+  | leaf =>
+      cases x with | leaf a =>
+      cases y with | leaf b =>
+      cases i
+      rfl
+  | prod p q hp hq =>
+      cases x with | prod a₀ a₁ =>
+      cases y with | prod b₀ b₁ =>
       cases i <;> simp [hp, hq]
 
 @[simp]

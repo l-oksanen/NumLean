@@ -3514,6 +3514,30 @@ after it (`Interfaces/ArrayType.lean`) are left as they are: the bound of a fiel
 an earlier field of the same class, so a `by` block there is the proof of that earlier field's law,
 not a free-standing bound.
 
+### s10: HTuple pointwise operations through `map`/`map₂` (V13, 2026-10-29)
+
+`HTuple.add`, `mul`, `sub` are `map₂ (· + ·)` etc., `neg` and `smul r` are `map (- ·)` and
+`map (r • ·)`, all `@[inline, specialize]` one-liners in `HTuple/Ops.lean`. `HTuple.get_map₂` is new
+(`HTuple/Basic.lean`); `get_add`, `get_mul`, `get_sub`, `get_neg`, `get_smul` in `HTuple/Algebra.lean` are
+one-liners from `get_map`/`get_map₂`. `HTuple.zipWith` (alias of `map₂`) and `HTuple.foldMap` had no
+user and are deleted. `innerWith` keeps its recursive definition (layout evaluation path).
+
+**`zero`/`one` keep their recursion.** `HTuple.ofFn fun _ => 0` is the only constant-tuple builder; it
+takes a function, and in the scratch compile below it left a closure (`l_tZero___lam__0___boxed`) and an
+unspecialised `HTuple.ofFn` call, also inside the `.unit` case of the `innerWith` that `HTupleMap.eval`
+specialises (`innerWith ... [Zero γ]` at `γ = HTuple Nat q`). So `get_zero`/`get_one` keep their
+induction proofs.
+
+**C comparison** (rule 2; scratch file outside the repository, `lake env lean --root=… -c`, instantiating
+`x + y`, `x * y` (`Nat`), `-x`, `x - y` (`Int`), `a • x`, `0`, `1` at `HTuple _ (.prod .leaf .leaf)`,
+`HTupleMap.eval`, `comp`, `id`). Before: 1727 lines, after 1598. Diff after normalising names: the
+specialisations are renamed (`HTuple.add___at___00tAdd` → `HTuple.map₂___at___00tAdd`, `neg`/`smul` →
+`map`), and the `smul` that `HTupleMap.eval` used to specialise separately is now the shared
+`map___at___00tSmul` specialisation; everything else is identical. Counts of `lean_apply*` and
+`lean_alloc_closure`: 0 before and after; `lean_box` 24 → 22, `lean_alloc_ctor` 25 → 23,
+`lean_ctor_set` 116 → 106, `lean_inc` 66 → 61, `lean_dec` 94 → 87. No new allocation, closure or
+boxing, so the benchmarks were not rerun.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 
