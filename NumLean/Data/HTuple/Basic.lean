@@ -393,6 +393,16 @@ theorem setElem_leaf [SetElem cont idx elem dom]
   | .leaf n => n
   | .prod l r => l.numel * r.numel
 
+@[simp]
+theorem numel_leaf (n : Nat) : (h(n) : HTuple Nat .leaf).numel = n := rfl
+
+@[simp]
+theorem numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
+
+@[simp]
+theorem numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
+    (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
+
 /-- Row-major stride for `0...shape`, with the rightmost coordinate innermost. -/
 @[inline] def rowMajorStride {p : Profile} (shape : HTuple Nat p) : HTuple Nat p :=
   match p, shape with

@@ -60,4 +60,11 @@ theorem div_lt_of_lt_mul_comm {n w k : Nat} (h : k < n * w) : k / w < n :=
 theorem mod_lt_of_lt_mul {n w k : Nat} (h : k < n * w) : k % w < w :=
   Nat.mod_lt _ (Nat.pos_of_ne_zero fun hw => by simp [hw] at h)
 
+/-- An index of the native range `0...(k / d)` is below `k`. -/
+theorem lt_of_mem_zero_div {i k d : Nat} (h : i ∈ (0...(k / d) : Std.Rco Nat)) : i < k := by
+  rw [Std.Rco.mem_iff] at h
+  change 0 ≤ i ∧ i < k / d at h
+  have hdiv : k / d ≤ k := Nat.div_le_self k d
+  omega
+
 end Nat

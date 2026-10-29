@@ -3652,6 +3652,23 @@ AddGroupOps, GroupOps` and `a + b`, `a - b`, `-a`, `0`, `a * b`, `a / b`, `a⁻�
 generated C has the same 1253 lines; the user functions (`dAdd`, …) are identical and the instance
 lambdas (`instAddF2._lam_0` etc.) differ only in binder names (Mathlib's `x y` against `y y'`).
 
+### s20: generic facts out of the specific files (V23, 2026-10-29)
+
+- `HTuple.numel_leaf/numel_unit/numel_prod` moved from `FinHTuple/Basic.lean` to `HTuple/Basic.lean`
+  right after `HTuple.numel` (names `HTuple.numel_*`, unchanged). `numel_eq_range_card_zero` moved to
+  `HTuple/Range.lean` after `Range.card`, now `HTuple.Range.numel_eq_range_card_zero` (one user in
+  `FinHTuple/Basic.lean`), proved by `sub_zero_nat`.
+- `Fold.fold_layout_ext` moved from `FinHTuple/Fold.lean` to `Data/Vector/LayoutMap.lean` before
+  `Tensor.Layout.map` (which imports `FinHTuple/Fold`, so no cycle); name unchanged, users unchanged.
+  `Tensor.Layout.map/map₂` stay in `LayoutMap.lean`, where they already are.
+- `sqrt_sq_add_sq_le` and `sqrt_sq_add_sq_le_mul` are now `Real.sqrt_sq_add_sq_le` and
+  `Real.sqrt_sq_add_sq_le_mul` in `Mathlib/Analysis/SpecialFunctions/Sqrt.lean`; a grep of Mathlib finds
+  no equivalent. `Prod/Algebra/NormedGroup.lean` imports that file.
+- `nat_lt_of_mem_zero_div` (`HTuple.Range`) is now `Nat.lt_of_mem_zero_div` in
+  `Mathlib/Data/Nat/Block.lean` (no `RcoNative` import is needed there); `HTuple/Order.lean` keeps its
+  `grind_htuple_order →` tag with `attribute [grind_htuple_order →] Nat.lt_of_mem_zero_div`.
+- `blockComponent_lt` no longer exists (Phase 5 s2), nothing to move.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

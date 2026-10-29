@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.HTuple.Algebra
 public import NumLean.Data.HTuple.GetElemTacticInit
+public import NumLean.Mathlib.Data.Nat.Block
 public import Mathlib.Data.List.Lex
 
 @[expose] public section
@@ -661,12 +662,7 @@ theorem mem_rco_mono {α : Type u} [Preorder α] {p : Profile}
       have hright := mem_iff_le_lt.mp (hq (mem_iff_le_lt.2 ⟨hmem.1.2, hmem.2.2⟩) hlo.2 hhi.2)
       exact ⟨⟨hleft.1, hright.1⟩, ⟨hleft.2, hright.2⟩⟩
 
-@[grind_htuple_order →]
-theorem nat_lt_of_mem_zero_div {i k d : Nat} (h : i ∈ (0...(k / d))) : i < k := by
-  rw [Std.Rco.mem_iff] at h
-  change 0 ≤ i ∧ i < k / d at h
-  have hdiv : k / d ≤ k := Nat.div_le_self k d
-  omega
+attribute [grind_htuple_order →] Nat.lt_of_mem_zero_div
 
 end Range
 

@@ -74,6 +74,12 @@ theorem mem_zero_prod {p q : Profile} {idx₀ : HTuple Nat p} {idx₁ : HTuple N
 @[inline] def card : {p : Profile} → HTuple Nat p → HTuple Nat p → Nat
   | _, lo, hi => (hi - lo).numel
 
+/-- The number of elements of `0...ns` is the cardinality of the range. -/
+theorem numel_eq_range_card_zero {p : Profile} (ns : HTuple Nat p) :
+    ns.numel = card 0 ns := by
+  change ns.numel = (ns - 0).numel
+  rw [sub_zero_nat]
+
 /-- Row-major linear index inside a natural tuple range, with the rightmost coordinate fastest. -/
 @[inline] def linearIndex : {p : Profile} → HTuple Nat p → HTuple Nat p → HTuple Nat p → Nat
   | _, lo, hi, idx => (idx - lo).rowMajorIndex (hi - lo)

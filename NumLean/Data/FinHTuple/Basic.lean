@@ -11,23 +11,6 @@ namespace NumLean
 
 open HTuple
 
-@[simp]
-theorem HTuple.numel_leaf (n : Nat) : (h(n) : HTuple Nat .leaf).numel = n := rfl
-
-@[simp]
-theorem HTuple.numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
-
-@[simp]
-theorem HTuple.numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
-    (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
-
-theorem HTuple.numel_eq_range_card_zero {p : Profile} (ns : HTuple Nat p) :
-    ns.numel = HTuple.Range.card 0 ns := by
-  induction ns with
-  | unit => rfl
-  | leaf n => rfl
-  | prod ns ms hns hms => simp [HTuple.numel, hns, hms]
-
 /-- A bounded hierarchical tuple of natural numbers, analogous to `Fin n`. -/
 structure FinHTuple {p : Profile} (ns : HTuple Nat p) where
   val : HTuple Nat p
@@ -197,7 +180,7 @@ theorem equivFin_val_eq_linearIndex_zero {p : Profile} (ns : HTuple Nat p)
         simp [equivFin, prodEquiv, finProdFinEquiv, HTuple.Range.linearIndex]
         rw [hns (⟨i, h.1⟩ : FinHTuple ns),
           hms (⟨j, h.2⟩ : FinHTuple ms),
-          HTuple.numel_eq_range_card_zero ms]
+          HTuple.Range.numel_eq_range_card_zero ms]
         simp [HTuple.Range.linearIndex, HTuple.Range.card, HTuple.rowMajorIndex]
 
 theorem val_mem_zero_shape {p : Profile} {ns : HTuple Nat p} (i : FinHTuple ns) :

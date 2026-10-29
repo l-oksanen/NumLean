@@ -134,68 +134,6 @@ theorem fold_zeroHTuple_eq_fin_foldl {p : HTuple.Profile} (shape : HTuple Nat p)
         init :=
   (finViewZeroHTuple shape).fold_eq_fin_foldl init f
 
-open Classical Function in
-theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
-    {α : Type u} {n : Nat} (map : FinHTupleMap shape h(n)) (init : Vector α n)
-    (hmap : map.Injective)
-    (f : (i : HTuple ℕ r) → (i <ₑ shape) → α → α)
-    (j : Nat) (hj : j < n) :
-    getElem (Fold.fold (0...shape) (init := init) (fun i hi xs =>
-      xs.set (map.eval i).toScalar
-        (f i (by grind) (getElem xs (map.eval i).toScalar (by
-          apply map.mem_rangeNat_lt
-          exact ⟨⟨i, by grind⟩, rfl⟩)))
-        (by
-          apply map.mem_rangeNat_lt
-          exact ⟨⟨i, by grind⟩, rfl⟩))) j hj
-    =
-    if hj : j ∈ map.rangeNat then
-      let ⟨i, hi⟩ := map.rangeNatInv j hj
-      f i hi init[j]
-    else
-      init[j] := by
-  let imap : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → Nat :=
-    fun i _ => (map.eval i).toScalar
-  let f' : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → α → α := fun i hi x => f i (by grind) x
-  have himap : ∀ i hi, imap i hi < n := by
-    intro i hi
-    exact FinHTupleMap.mem_rangeNat_lt (f := map) (by exact ⟨⟨i, by grind⟩, rfl⟩)
-  have himap' : Injective (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-    intro a b hab
-    apply Subtype.ext
-    have hfin : (⟨a.1, by grind⟩ : FinHTuple shape) = ⟨b.1, by grind⟩ := by
-      apply hmap
-      apply FinHTuple.ext
-      apply HTuple.toScalar_injective
-      simpa [imap] using hab
-    exact congrArg FinHTuple.val hfin
-  have hfold := Fold.fold_ext
-    (range := ((0 : HTuple Nat r)...shape))
-    (imap := imap) (f := f') (init := init)
-    (himap := himap) (himap' := himap')
-  change getElem (Fold.fold (0...shape) (init := init) (fun i hi xs =>
-      xs.set (imap i hi) (f' i hi (getElem xs (imap i hi) (himap i hi))) (by grind))) j hj = _
-  rw [hfold]
-  rw [Vector.getElem_mapFinIdx]
-  by_cases h : j ∈ map.rangeNat
-  · have hset : j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-      rw [map.mem_rangeNat_iff_mem_range_indexFun] at h
-      simpa [imap, FinHTupleMap.indexFun] using h
-    have : Nonempty {i' // i' ∈ ((0 : HTuple Nat r)...shape)} := by
-      rcases hset with ⟨i, _⟩
-      exact ⟨i⟩
-    have hinv : invFun (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) j =
-        ⟨(map.rangeNatInv j h).val, FinHTuple.val_mem_zero_shape _⟩ := by
-      change invFun map.indexFun j = _
-      exact map.invFun_indexFun_eq_rangeNatInv j h hmap
-    simp only [hset, h, dite_eq_left, hinv, f']
-  · have hset : ¬ j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-      intro hset
-      apply h
-      rw [map.mem_rangeNat_iff_mem_range_indexFun]
-      simpa [imap, FinHTupleMap.indexFun] using hset
-    simp [hset, h]
-
 end Fold
 
 end NumLean
