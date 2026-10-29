@@ -18,6 +18,7 @@ public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
 public import Tests.CopySliceContiguous
 public import Tests.CodyWaite
+public import Tests.ElementwiseOrderPreorder
 public import Tests.DoubleDouble
 public import Tests.ExactFloor
 public import Tests.ExactnessAxioms

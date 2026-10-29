@@ -3601,6 +3601,27 @@ name. In `HTuple/Algebra.lean`, `coe_natCast_leaf` is deleted and `natCast_eq_to
 (`natCast_leaf` is the different statement `(n : HTuple Nat .leaf) = .leaf n`). No other module needed
 a change.
 
+### s16: one zero lemma, Preorder for the elementwise orders (V18, V4, 2026-10-29)
+
+`HTuple.zero_elementwiseLE (h : ∀ a, 0 ≤ a) : 0 ≤ₑ x` replaces the four copies; `elementwiseLE_zero_nat`,
+`_usize`, `_uint32`, `_uint64` stay as one-line instances of it because `get_tensor_elem_tactic` and
+`grind` use their `simp`/`grind ←` attributes. `elementwiseLE_refl`/`elementwiseLE_trans` are deleted
+(no user outside the file) and are the fields of the new
+`HTuple.instElementwiseOrderPreorder : Preorder (ElementwiseOrder (HTuple α p))`;
+`Vector.instPreorderElementwiseOrder` does the same for `ElementwiseOrder (Vector α n)` in
+`Vector/Ops.lean`. `Tests/ElementwiseOrderPreorder.lean` has the `#synth`s and checks that `<ₑ` still
+unfolds to `HTuple.elementwiseLT` / `∀ i, x[i] < y[i]`.
+
+**The `<` of these preorders is not `<ₑ`.** `Preorder.lt_iff_le_not_ge` forces `x < y ↔ x ≤ y ∧ ¬ y ≤ x`,
+while the elementwise `<ₑ` of both types is “every entry strictly smaller” (the bound `i <ₑ shape` of the
+layouts), and the two differ (`(0,0) ≤ (1,0)` but not `(0,0) <ₑ (1,0)`). So the `LT (ElementwiseOrder _)`
+instance stays as the dedicated one and `Preorder.toLT` is a second, not defeq `LT`: instance search for
+`<ₑ` finds the dedicated one (it is declared later), Mathlib lemmas stated for `Preorder.toLT` do not fire on
+`<ₑ`, and a Mathlib lemma whose `α` is inferred from `¬ b ≤ₑ a` can now pick the wrapper type instead of the
+scalar type (two proofs in `Order.lean`, `elementwise_lt_not_le_of_pos` and `elementwise_le_not_lt_of_pos`,
+needed `(α := α)`). Use `≤`-only lemmas (`le_refl`, `le_trans`, `le_rfl`) with these instances. `Vector` itself
+has core's `Vector.instLT`/`instLE`; the instances here are on the wrapper and do not meet them (tested).
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

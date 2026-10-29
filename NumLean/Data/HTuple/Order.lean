@@ -266,38 +266,41 @@ theorem colMajorUnflatten_colMajorIndex {p : Profile} (shape i : HTuple Nat p)
         simp
       simp [colMajorUnflatten, colMajorIndex, hdiv, Nat.mod_eq_of_lt hil, hl il hi.1, hr ir hi.2]
 
-@[grind ←, grind_htuple_order ←]
-theorem elementwiseLE_refl [Preorder α] {p : Profile} (x : HTuple α p) : x ≤ₑ x := by
-  induction p with
-  | unit =>
-      cases x
-      exact True.intro
-  | leaf =>
-      cases x with | leaf x =>
-      exact le_rfl
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      exact ⟨hp x₀, hq x₁⟩
-
-@[grind →, grind_htuple_order →]
-theorem elementwiseLE_trans [Preorder α] {p : Profile} {x y z : HTuple α p}
-    (hxy : x ≤ₑ y) (hyz : y ≤ₑ z) : x ≤ₑ z := by
-  induction p with
-  | unit =>
-      cases x
-      cases y
-      cases z
-      exact True.intro
-  | leaf =>
-      cases x with | leaf x =>
-      cases y with | leaf y =>
-      cases z with | leaf z =>
-      exact _root_.le_trans hxy hyz
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases y with | prod y₀ y₁ =>
-      cases z with | prod z₀ z₁ =>
-      exact ⟨hp hxy.1 hyz.1, hq hxy.2 hyz.2⟩
+/-- The elementwise `≤` on tuples is a preorder. Its `<` (`x ≤ y ∧ ¬ y ≤ x`) is not the strict
+elementwise `<ₑ` of the instance above, which requires every leaf to be strictly smaller; `<ₑ` keeps
+resolving to that instance. -/
+instance instElementwiseOrderPreorder [Preorder α] {p : Profile} :
+    Preorder (ElementwiseOrder (HTuple α p)) where
+  le x y := elementwiseLE x.val y.val
+  lt x y := elementwiseLE x.val y.val ∧ ¬ elementwiseLE y.val x.val
+  le_refl := by
+    have aux : ∀ {p : Profile} (x : HTuple α p), elementwiseLE x x := by
+      intro p
+      induction p with
+      | unit => intro x; cases x; exact True.intro
+      | leaf => intro x; cases x with | leaf x => exact le_rfl
+      | prod p q hp hq => intro x; cases x with | prod x₀ x₁ => exact ⟨hp x₀, hq x₁⟩
+    exact fun x => aux x.val
+  le_trans := by
+    have aux : ∀ {p : Profile} {x y z : HTuple α p},
+        elementwiseLE x y → elementwiseLE y z → elementwiseLE x z := by
+      intro p
+      induction p with
+      | unit => intro x y z _ _; cases x; cases y; cases z; exact True.intro
+      | leaf =>
+          intro x y z hxy hyz
+          cases x with | leaf x =>
+          cases y with | leaf y =>
+          cases z with | leaf z =>
+          exact _root_.le_trans hxy hyz
+      | prod p q hp hq =>
+          intro x y z hxy hyz
+          cases x with | prod x₀ x₁ =>
+          cases y with | prod y₀ y₁ =>
+          cases z with | prod z₀ z₁ =>
+          exact ⟨hp hxy.1 hyz.1, hq hxy.2 hyz.2⟩
+    exact fun _ _ _ hxy hyz => aux hxy hyz
+  lt_iff_le_not_ge _ _ := Iff.rfl
 
 /-- On a nonempty profile, a strict elementwise inequality excludes the reverse weak one.
 
@@ -309,7 +312,7 @@ theorem elementwise_lt_not_le_of_pos [LinearOrder α] {p : Profile} (hsize : 0 <
   | leaf =>
       cases a with | leaf a =>
       cases b with | leaf b =>
-      exact _root_.not_le_of_gt hab
+      exact _root_.not_le_of_gt (α := α) hab
   | prod p q ihp ihq =>
       cases a with | prod a₀ a₁ =>
       cases b with | prod b₀ b₁ =>
@@ -329,7 +332,7 @@ theorem elementwise_le_not_lt_of_pos [LinearOrder α] {p : Profile} (hsize : 0 <
   | leaf =>
       cases a with | leaf a =>
       cases b with | leaf b =>
-      exact _root_.not_lt_of_ge hab
+      exact _root_.not_lt_of_ge (α := α) hab
   | prod p q ihp ihq =>
       cases a with | prod a₀ a₁ =>
       cases b with | prod b₀ b₁ =>
@@ -431,22 +434,30 @@ theorem elementwiseLT_zero_prod [Zero α] [LT α] {p q : Profile}
       (0 : HTuple α p) <ₑ x₀ ∧ (0 : HTuple α q) <ₑ x₁ := by
   rw [zero_prod, elementwiseLT_prod]
 
--- Can we state a general theorem for all these cases?
-@[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_nat {p} (x : HTuple ℕ p) : 0 ≤ₑ x := by
-  induction p <;> (cases x; simp_all)
+/-- `0` is below every tuple of a type whose elements are all nonnegative. -/
+theorem zero_elementwiseLE [Zero α] [LE α] {p : Profile} {x : HTuple α p}
+    (h : ∀ a : α, 0 ≤ a) : (0 : HTuple α p) ≤ₑ x := by
+  induction p with
+  | unit => cases x; exact True.intro
+  | leaf => cases x with | leaf x => exact elementwiseLE_zero_leaf.2 (h x)
+  | prod p q hp hq =>
+      cases x with | prod x₀ x₁ => exact elementwiseLE_zero_prod.2 ⟨hp, hq⟩
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_usize {p} (x : HTuple USize p) : 0 ≤ₑ x := by
-  induction p <;> (cases x; simp_all)
+theorem elementwiseLE_zero_nat {p} (x : HTuple ℕ p) : 0 ≤ₑ x :=
+  zero_elementwiseLE fun _ => Nat.zero_le _
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_uint32 {p} (x : HTuple UInt32 p) : 0 ≤ₑ x := by
-  induction p <;> (cases x; simp_all)
+theorem elementwiseLE_zero_usize {p} (x : HTuple USize p) : 0 ≤ₑ x :=
+  zero_elementwiseLE fun a => by simp
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_uint64 {p} (x : HTuple UInt64 p) : 0 ≤ₑ x := by
-  induction p <;> (cases x; simp_all)
+theorem elementwiseLE_zero_uint32 {p} (x : HTuple UInt32 p) : 0 ≤ₑ x :=
+  zero_elementwiseLE fun a => by simp
+
+@[simp, grind ←, grind_htuple_order ←]
+theorem elementwiseLE_zero_uint64 {p} (x : HTuple UInt64 p) : 0 ≤ₑ x :=
+  zero_elementwiseLE fun a => by simp
 
 end Elementwise
 
