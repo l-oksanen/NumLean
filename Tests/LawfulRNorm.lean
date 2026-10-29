@@ -6,7 +6,7 @@ public import NumLean
 
 /-!
 Tests for the `LawfulRNorm` and `LawfulRNormInner` instances at tensors
-(`NumLean/Data/Tensor/Algebra/LawfulRNorm.lean`).
+(`NumLean/Data/Tensor/Algebra/Lawful.lean`).
 -/
 
 namespace NumLean.Tests.LawfulRNormTests
@@ -41,6 +41,6 @@ example (x : Tensor (ℝ^[3]) (Fin 2)) : 0 ≤ RNorm.rnorm x := rnorm_nonneg_gen
 example (x : ℂ^[3]) : 0 ≤ RNorm.rnorm x := rnorm_nonneg_generic x
 example (x : ℝ^[3] × ℝ^[2]) : 0 ≤ RNorm.rnorm x := rnorm_nonneg_generic x
 
-example (x : ℂ^[3]) : RNorm.rnorm x = ‖x‖ := Tensor.rnorm_eq_norm x
+example (x : ℂ^[3]) : RNorm.rnorm x = ‖x‖ := rfl
 
 end NumLean.Tests.LawfulRNormTests

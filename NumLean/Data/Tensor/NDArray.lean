@@ -123,26 +123,15 @@ end NDArray
 variable {X : Type u} {I : Type v} {Ks : Type w} {K : Type z} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
-theorem tensorShapeSize {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape] :
-    nI = shape.numel :=
-  let inst : TensorIndexTypeOfRank I nI r shape := inferInstance
-  inst.size_eq_shape_size
-
 /-- Forget a statically known tensor index while retaining its packed storage unchanged. -/
 def toNDArray {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape]
     (xs : Tensor X I) : NDArray X :=
   { rank := r
     shape := shape
     data := xs.data
-    size_data := by rw [xs.size_data, tensorShapeSize (I := I) (shape := shape)] }
-
-theorem size_data_of_shape_eq {r r' : Rank} {shape : Shape r} [TensorIndexType I nI r shape]
-    {runtimeShape : Shape r'} (data : Ks) (hdata : ArrayType.size data = runtimeShape.numel * nX)
-    (hr : r' = r) (hs : (hr ▸ runtimeShape : Shape r) = shape) :
-    ArrayType.size data = nI * nX := by
-  subst hr
-  subst hs
-  rw [hdata, tensorShapeSize (I := I) (shape := runtimeShape)]
+    size_data := by
+      rw [xs.size_data,
+        TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := r) (shape := shape)] }
 
 /-- Check whether runtime tensor metadata matches a requested statically indexed tensor. -/
 def NDArray.toTensor? {r : Rank} {targetShape : Shape r} [TensorIndexType I nI r targetShape]
@@ -151,7 +140,11 @@ def NDArray.toTensor? {r : Rank} {targetShape : Shape r} [TensorIndexType I nI r
   if hr : runtimeRank = r then
     letI : DecidableEq (Shape r) := fun x y => HTuple.decEq x y
     if hs : (hr ▸ runtimeShape : Shape r) = targetShape then
-      some { data, size_data := size_data_of_shape_eq (I := I) data hdata hr hs }
+      have hsize : ArrayType.size data = nI * nX := by
+        subst hr
+        subst hs
+        rw [hdata, TensorIndexTypeOfRank.card_eq_numel (I := I) (shape := runtimeShape)]
+      some { data, size_data := hsize }
     else none
   else none
 
@@ -184,7 +177,10 @@ the packed payload. -/
 theorem NDArray.toTensor?_mk_self {r : Rank} {shape : Shape r}
     [TensorIndexType I nI r shape] (data : Ks) (hdata : ArrayType.size data = shape.numel * nX) :
     ({ rank := r, shape, data, size_data := hdata } : NDArray X).toTensor? (I := I) =
-      some { data, size_data := by rw [hdata, tensorShapeSize (I := I) (shape := shape)] } := by
+      some { data
+             size_data := by
+               rw [hdata, TensorIndexTypeOfRank.card_eq_numel
+                 (I := I) (rank := r) (shape := shape)] } := by
   unfold NDArray.toTensor?
   simp only [↓reduceDIte]
 

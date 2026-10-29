@@ -17,7 +17,7 @@ This module imports only `Init` so that it can be precompiled (`lakefile.lean`; 
 module may not import modules of the `NumLean` library) and the externs are available to the
 interpreter.  For the same reason `dot` returns `RawComplex64`, which has the runtime
 representation of `NumLean.Complex64` (constructor `0` with two scalar `Float` fields); the
-wrapper in `Complex64/Impl/TensorAlgebra.lean` rebuilds the `Complex64` from its two fields. -/
+wrapper in `Complex64/NativeTensorAlgebra.lean` rebuilds the `Complex64` from its two fields. -/
 
 @[expose] public section
 

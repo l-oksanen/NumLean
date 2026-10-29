@@ -13,7 +13,8 @@ A tensor of tensors is therefore one flat storage, and `Tensor.curry`/`uncurry` 
 
 * `get` builds the sub-tensor with one `ArrayType.ofFn`, `replicate` and `ofFn` with one
   `ArrayType.ofFnBlocks` (each sub-tensor is evaluated once, nothing is filled first);
-* `set` writes the block with `Tensor.writeBlock`, a `USize` loop of `ArrayType.uset` at run time;
+* `set` writes the block with `ArrayType.copyRange` (one `memcpy` for `Buffer`, in place when the
+  storage is exclusive);
 * `push` appends the storage of the sub-tensor.
 
 The instance needs `Ks : Type` (the block type of `ArrayType.ofFnBlocks` lives in universe 0).
@@ -28,80 +29,6 @@ namespace Tensor
 variable {X : Type u} {I : Type v}
     {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
     [IndexType I nI]
-
-/-! ### Writing a block in place -/
-
-section WriteBlock
-
-variable {Ls : Type} {L : Type w} [ArrayType Ls L]
-
-/-- `ks[off + j] := src[j]` for `j` from the current index to `m`, with `USize` offsets. -/
-@[specialize] unsafe def writeBlockLoop (src : Ls) (off m : USize) (ks : Ls) (j : USize) : Ls :=
-  if j < m then
-    writeBlockLoop src off m (ArrayType.uset ks (off + j) (ArrayType.uget src j lcProof) lcProof)
-      (j + 1)
-  else ks
-
-/-- Run-time body of `writeBlock`: the bounds hold at every call, and arrays have fewer than
-`USize.size` elements. -/
-@[inline] unsafe def writeBlockImpl (src ks : Ls) (off m : Nat) : Ls :=
-  writeBlockLoop src off.toUSize m.toUSize ks 0
-
-/-- Write `src[0], …, src[j - 1]` at `off, …, off + j - 1` of `ks` (positions out of range are
-skipped, the callers keep everything in range). Run time: `writeBlockImpl`. -/
-@[implemented_by writeBlockImpl]
-def writeBlock (src ks : Ls) (off : Nat) : Nat → Ls
-  | 0 => ks
-  | j + 1 =>
-    let ks' := writeBlock src ks off j
-    if h : j < ArrayType.size src ∧ off + j < ArrayType.size ks' then
-      ArrayType.set ks' (off + j) (ArrayType.get src j h.1) h.2
-    else ks'
-
-@[simp] theorem size_writeBlock (src ks : Ls) (off j : Nat) :
-    ArrayType.size (writeBlock src ks off j) = ArrayType.size ks := by
-  induction j with
-  | zero => rfl
-  | succ j ih =>
-    simp only [writeBlock]
-    split <;> simp [ih]
-
-/-- Positions outside the written block are unchanged. -/
-theorem get_writeBlock_of_not_mem (src ks : Ls) (off j i : Nat) (hi : i < ArrayType.size ks)
-    (h : i < off ∨ off + j ≤ i) :
-    ArrayType.get (writeBlock src ks off j) i (by simpa using hi) = ArrayType.get ks i hi := by
-  induction j with
-  | zero => rfl
-  | succ j ih =>
-    simp only [writeBlock]
-    split
-    · rename_i hb
-      rw [ArrayType.get_set_ne _ _ _ _ _ (by omega)]
-      exact ih (by omega)
-    · exact ih (by omega)
-
-/-- Position `off + k` of the written block is `src[k]`. -/
-theorem get_writeBlock_of_mem (src ks : Ls) (off j k : Nat) (hk : k < j)
-    (hj : j ≤ ArrayType.size src) (hoff : off + j ≤ ArrayType.size ks)
-    (hi : off + k < ArrayType.size ks) :
-    ArrayType.get (writeBlock src ks off j) (off + k) (by simpa using hi) =
-      ArrayType.get src k (by omega) := by
-  induction j with
-  | zero => omega
-  | succ j ih =>
-    simp only [writeBlock]
-    have hb : j < ArrayType.size src ∧ off + j < ArrayType.size (writeBlock src ks off j) := by
-      simp only [size_writeBlock]; omega
-    split
-    · by_cases hkj : k = j
-      · subst hkj
-        simp
-      · rw [ArrayType.get_set_ne _ _ _ _ _ (by omega)]
-        exact ih (by omega) (by omega) (by omega)
-    · rename_i hb'
-      exact absurd hb hb'
-
-end WriteBlock
 
 /-! ### Reading a block -/
 
@@ -128,7 +55,7 @@ def readBlock (ks : Ks) (off : Nat) (h : off + nI * nX ≤ ArrayType.size ks) : 
 
 /-- The number of scalar components of a `Tensor X I` with `nI` indices and `nX` components per
 element: `nI * nX`, but `nI` itself when `nX = 1`, by definition. So the length of a tensor of
-scalars is `nI` (`Float^[I] ↦ nI`, `Float^[I, J] ↦ nI * nJ`, `Float^[I] × Float^[J] ↦ nI + nJ`)
+scalars is `nI` (`Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I] × Float64^[J] ↦ nI + nJ`)
 and numerals evaluate. -/
 def flatLength (nI : Nat) : Nat → Nat
   | 1 => nI
@@ -142,9 +69,16 @@ theorem flatLength_eq_mul (nI nX : Nat) : flatLength nI nX = nI * nX := by
 
 /-! ### The instance -/
 
-/-- Component `j` of a tensor: element `j` of its storage. -/
+/-- The block function of `ofFnBlocks` in the instance: component `j` of a tensor, element `j` of
+its storage. It is `flatEquiv t j` (`blockComp_eq_flatEquiv`), but a plain `@[inline]` function: with
+`flatEquiv` itself as the block function, the compiled `ofFn` and `replicate` of a tensor of
+tensors build the `Equiv` structure (closures and an `ofUFn` loop for its inverse) and call it
+through a closure for every block. -/
 @[inline] def blockComp (t : Tensor X I) (j : Fin (nI * nX)) : K :=
-  ArrayType.get t.data j.1 (by rw [t.size_data]; exact j.2)
+  ArrayType.get t.data j.1 (t.lt_size_data j.2)
+
+theorem blockComp_eq_flatEquiv (t : Tensor X I) (j : Fin (nI * nX)) :
+    blockComp t j = flatEquiv t j := rfl
 
 instance instHasDefaultFlatReprTensor : HasDefaultFlatRepr (Tensor X I) Ks where
 
@@ -165,19 +99,24 @@ instance instHasFlatReprTensor : HasFlatRepr (Tensor X I) Ks (flatLength nI nX) 
     simp
   get ks off h := readBlock ks off (by rw [← flatLength_eq_mul]; exact h)
   getComp_get_eq_array_get := by intros; simp [readBlock]
-  set ks off x h := writeBlock x.data ks off (nI * nX)
+  set ks off x h :=
+    ArrayType.copyRange x.data 0 ks off (nI * nX) (by simp [x.size_data])
+      (by rw [← flatLength_eq_mul]; exact h)
   size_set := by intros; simp
   array_get_set_eq := by
     intro ks off i x hoff hi
-    rw [flatLength_eq_mul] at hoff hi
-    obtain ⟨k, rfl⟩ : ∃ k, i = off + k := ⟨i - off, by omega⟩
-    have := get_writeBlock_of_mem x.data ks off (nI * nX) k (by omega)
-      (by rw [x.size_data]) hoff (by omega)
-    simpa using this
+    rw [flatLength_eq_mul] at hi
+    rw [ArrayType.get_copyRange]
+    split
+    · exact ArrayType.get_congr _ (by omega) _ _
+    · omega
   array_get_set_ne := by
     intro ks off i x hoff hi hi'
-    rw [flatLength_eq_mul] at hoff hi
-    exact get_writeBlock_of_not_mem x.data ks off (nI * nX) i hi' (by omega)
+    rw [flatLength_eq_mul] at hi
+    rw [ArrayType.get_copyRange]
+    split
+    · omega
+    · rfl
   push ks x := ArrayType.append ks x.data
   size_push := by intros; simp [Tensor.size_data, flatLength_eq_mul]
   array_get_push_lt := by

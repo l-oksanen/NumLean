@@ -2,15 +2,15 @@ module
 
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.Algebra
-public import NumLean.Data.Scalars.Complex64.Impl.TensorAlgebra
+public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 
 /-! # `TensorRingOps` on `Buffer Complex64` with the native kernels
 
 The generic `ArrayType` instance (`instTensorRingOpsOfArrayType`, low priority) with `tensorDot`,
 `tensorGemv` and `tensorGemm` replaced by the C kernels of `c/complex64_tensor_ops.c`: their
 logical bodies are the generic ones, their run-time bodies the native wrappers of
-`Complex64/Impl/TensorAlgebra.lean`. `TensorType` and `TensorScatterAddOps` are the generic
-instances. Float-backed storage has no exact lawful instance, only the rounding-error laws
+`Complex64/NativeTensorAlgebra.lean`. `TensorType` and `TensorScatterAddOps` are the generic
+instances. Float64-backed storage has no exact lawful instance, only the rounding-error laws
 (`LawfulRoundingComplexTensorRingOps`). -/
 
 @[expose] public section
@@ -63,19 +63,5 @@ instance instTensorRingOpsBufferComplex64 : TensorRingOps (Buffer Complex64) Com
   tensorGemv := Complex64.tensorGemv
   tensorGer := ArrayType.tensorGer
   tensorGemm := Complex64.tensorGemm
-
-/- The native-backed instance is the one found at `Buffer Complex64`, and its `tensorDot` is the
-native `Complex64.tensorDot`. -/
-example : (inferInstance : TensorRingOps (Buffer Complex64) Complex64) =
-    instTensorRingOpsBufferComplex64 := by
-  with_reducible rfl
-
-open Tensor in
-example {r : Rank} {m n : Nat} {shape : Shape r}
-    (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
-    (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) :
-    @TensorRingOps.tensorDot (Buffer Complex64) Complex64 _ _ _ _ inferInstance r m n shape
-      xs xmap ys ymap = Complex64.tensorDot xs xmap ys ymap := by
-  with_reducible_and_instances rfl
 
 end NumLean

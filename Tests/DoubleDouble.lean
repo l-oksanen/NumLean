@@ -12,10 +12,10 @@ public meta import NumLean.Data.Scalars.Float32.Rounding
 /-!
 # Tests of `NumLean.Data.Scalars.DoubleDouble` (`Basic`, `Add`, `Mul`)
 
-`ofF` keeps the value, and `normalize` of a pair with `|lo| ≤ |hi|` keeps the exact value
+`ofFloat` keeps the value, and `normalize` of a pair with `|lo| ≤ |hi|` keeps the exact value
 (`normalize_spec`) and returns a normalized pair: `hi + lo = hi` computed in `F` (so `hi` is a
 nearest float of `hi + lo`) and `|lo| ≤ u |hi|`. Checked on `Float` and `Float32` in exact
-rational arithmetic, read off the bits (`ofBits64`, `ofBits32`), on pseudo-random pairs.
+rational arithmetic, read off the bits (`bitsValue64`, `bitsValue32`), on pseudo-random pairs.
 
 `mulF` (`mulF_spec`): `|z - x y| ≤ 2u²/(1-u)² |x y|` and `z` normalized, checked in exact ℚ on
 pseudo-random `x`, `y` (exponents in the middle of the range, near `productBound`, near
@@ -40,13 +40,13 @@ open NumLean
 
 def ratAbs (x : Rat) : Rat := if x < 0 then -x else x
 
-def val64 (x : DoubleDouble Float) : Rat := ofBits64 x.hi.toBits + ofBits64 x.lo.toBits
-def val32 (x : DoubleDouble Float32) : Rat := ofBits32 x.hi.toBits + ofBits32 x.lo.toBits
+def val64 (x : DoubleDouble Float) : Rat := bitsValue64 x.hi.toBits + bitsValue64 x.lo.toBits
+def val32 (x : DoubleDouble Float32) : Rat := bitsValue32 x.hi.toBits + bitsValue32 x.lo.toBits
 
 def normalized64 (x : DoubleDouble Float) : Bool :=
-  x.hi + x.lo == x.hi && ratAbs (ofBits64 x.lo.toBits) * 2 ^ 53 ≤ ratAbs (ofBits64 x.hi.toBits)
+  x.hi + x.lo == x.hi && ratAbs (bitsValue64 x.lo.toBits) * 2 ^ 53 ≤ ratAbs (bitsValue64 x.hi.toBits)
 def normalized32 (x : DoubleDouble Float32) : Bool :=
-  x.hi + x.lo == x.hi && ratAbs (ofBits32 x.lo.toBits) * 2 ^ 24 ≤ ratAbs (ofBits32 x.hi.toBits)
+  x.hi + x.lo == x.hi && ratAbs (bitsValue32 x.lo.toBits) * 2 ^ 24 ≤ ratAbs (bitsValue32 x.hi.toBits)
 
 /-- A pseudo-random bit pattern (a mixed LCG). -/
 def sample (i : Nat) : UInt64 :=
@@ -66,14 +66,14 @@ def pair64 (i : Nat) : DoubleDouble Float :=
   let b' := sample (2 * i + 1)
   let x := withExp64 b 1007 b 59
   let y := withExp64 b' 1007 b' 59
-  if ratAbs (ofBits64 y.toBits) ≤ ratAbs (ofBits64 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
+  if ratAbs (bitsValue64 y.toBits) ≤ ratAbs (bitsValue64 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
 
 def pair32 (i : Nat) : DoubleDouble Float32 :=
   let b := (sample (2 * i) >>> 11).toUInt32
   let b' := (sample (2 * i + 1) >>> 11).toUInt32
   let x := withExp32 b 115 b 28
   let y := withExp32 b' 115 b' 28
-  if ratAbs (ofBits32 y.toBits) ≤ ratAbs (ofBits32 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
+  if ratAbs (bitsValue32 y.toBits) ≤ ratAbs (bitsValue32 x.toBits) then ⟨x, y⟩ else ⟨y, x⟩
 
 def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
   for i in [0:n] do
@@ -81,9 +81,9 @@ def allOk (n : Nat) (f : Nat → Bool) : Bool := Id.run do
   return true
 
 #guard allOk 6000 fun i => let a := withExp64 (sample i) 1007 (sample i) 59
-  val64 (DoubleDouble.ofF a) == ofBits64 a.toBits && normalized64 (DoubleDouble.ofF a)
+  val64 (DoubleDouble.ofFloat a) == bitsValue64 a.toBits && normalized64 (DoubleDouble.ofFloat a)
 #guard allOk 6000 fun i => let a := withExp32 (sample i).toUInt32 115 (sample i).toUInt32 28
-  val32 (DoubleDouble.ofF a) == ofBits32 a.toBits && normalized32 (DoubleDouble.ofF a)
+  val32 (DoubleDouble.ofFloat a) == bitsValue32 a.toBits && normalized32 (DoubleDouble.ofFloat a)
 
 #guard allOk 6000 fun i => let x := pair64 i
   val64 x.normalize == val64 x && normalized64 x.normalize
@@ -109,7 +109,7 @@ def kit64 : Kit Float where
   p := 53
   mkF s e m := Float.ofBits ((if s then (1 : UInt64) <<< 63 else 0) |||
     ((e + 1023).toNat.toUInt64 <<< 52) ||| (m &&& 0xFFFFFFFFFFFFF))
-  q x := ofBits64 x.toBits
+  q x := bitsValue64 x.toBits
   isFin := Float.isFinite
   pb := 1 / 2 ^ 916
   mx := (2 ^ 53 - 1) * 2 ^ 971
@@ -120,7 +120,7 @@ def kit32 : Kit Float32 where
   p := 24
   mkF s e m := Float32.ofBits ((if s then (1 : UInt32) <<< 31 else 0) |||
     ((e + 127).toNat.toUInt32 <<< 23) ||| (m.toUInt32 &&& 0x7FFFFF))
-  q x := ofBits32 x.toBits
+  q x := bitsValue32 x.toBits
   isFin := Float32.isFinite
   pb := 1 / 2 ^ 78
   mx := (2 ^ 24 - 1) * 2 ^ 104
@@ -196,7 +196,7 @@ def Kit.rowPow2 (k : Kit F) (i : Nat) : DoubleDouble F × F :=
 /-- `x.lo = 0`. -/
 def Kit.rowLoZero (k : Kit F) (i : Nat) : DoubleDouble F × F :=
   let (x, y) := k.rowMid i
-  (DoubleDouble.ofF x.hi, y)
+  (DoubleDouble.ofFloat x.hi, y)
 
 /-- `x.lo` chosen to cancel the error `cl1` of the product `hi y`: `lo = fl(-cl1 / y)`. -/
 def Kit.rowCancel (k : Kit F) (i : Nat) : DoubleDouble F × F :=
@@ -239,8 +239,8 @@ def Kit.edgeRows (k : Kit F) : List (DoubleDouble F × F) :=
 def Kit.zeroRows (k : Kit F) : List (DoubleDouble F × F) :=
   let a := k.mkF false 3 0x123456789ABCD
   let y := k.mkF true (-2) 0xFEDCBA987654
-  [(DoubleDouble.ofF 0, y), (DoubleDouble.ofF 0, 0), (DoubleDouble.ofF a, 0),
-   (DoubleDouble.ofF a, -0), (DoubleDouble.mk 0 0, y), (DoubleDouble.ofF (-a), 0),
+  [(DoubleDouble.ofFloat 0, y), (DoubleDouble.ofFloat 0, 0), (DoubleDouble.ofFloat a, 0),
+   (DoubleDouble.ofFloat a, -0), (DoubleDouble.mk 0 0, y), (DoubleDouble.ofFloat (-a), 0),
    ((DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize, 0)]
 
 end Mul
@@ -336,12 +336,12 @@ def Kit.ddOver (k : Kit F) (i : Nat) (span : Nat) : DoubleDouble F × DoubleDoub
 /-- `x.lo = 0`. -/
 def Kit.ddLoZeroX (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
   let (x, y) := k.ddMid i
-  (DoubleDouble.ofF x.hi, y)
+  (DoubleDouble.ofFloat x.hi, y)
 
 /-- `y.lo = 0`. -/
 def Kit.ddLoZeroY (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
   let (x, y) := k.ddMid i
-  (x, DoubleDouble.ofF y.hi)
+  (x, DoubleDouble.ofFloat y.hi)
 
 /-- The cross terms cancel: `β = fl(-α b / a)`, so `a β + α b ≈ 0`. -/
 def Kit.ddCancel (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
@@ -382,9 +382,9 @@ def Kit.ddZeroRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
   let a := k.mkF false 3 0x123456789ABCD
   let y := k.mkF true (-2) 0xFEDCBA987654
   let xl := (DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize
-  [(DoubleDouble.ofF 0, DoubleDouble.ofF 0), (DoubleDouble.ofF a, DoubleDouble.ofF 0),
-   (xl, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, xl), (xl, DoubleDouble.mk 0 0),
-   (DoubleDouble.ofF (-a), DoubleDouble.ofF (-0)), (DoubleDouble.ofF 0, DoubleDouble.ofF y)]
+  [(DoubleDouble.ofFloat 0, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat a, DoubleDouble.ofFloat 0),
+   (xl, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat 0, xl), (xl, DoubleDouble.mk 0 0),
+   (DoubleDouble.ofFloat (-a), DoubleDouble.ofFloat (-0)), (DoubleDouble.ofFloat 0, DoubleDouble.ofFloat y)]
 
 end MulDD
 
@@ -520,7 +520,7 @@ def Kit.addNeg (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
 /-- Zero low parts. -/
 def Kit.addLoZero (k : Kit F) (i : Nat) : DoubleDouble F × DoubleDouble F :=
   let (x, y) := k.addMid i
-  (DoubleDouble.ofF x.hi, DoubleDouble.ofF y.hi)
+  (DoubleDouble.ofFloat x.hi, DoubleDouble.ofFloat y.hi)
 
 /-- Subnormal and small normal operands: the exponents of the high parts are from just below the
 smallest normal exponent (`lpb - 2p`) to `p + 4` above it; low parts are often subnormal. -/
@@ -591,10 +591,10 @@ def Kit.addEdgeRows (k : Kit F) : List (DoubleDouble F × DoubleDouble F) :=
   let tiny : F := k.mkF false (k.lpb - 3 * (k.p : Int)) 1
   let a := k.mkF false 3 0x123456789ABCD
   let xl := (DoubleDouble.mk a (k.mkF true (3 - (k.p : Int) - 2) 0x2468ACE)).normalize
-  big ++ [(DoubleDouble.ofF tiny, DoubleDouble.ofF tiny), (DoubleDouble.ofF tiny, DoubleDouble.ofF (-tiny)),
-    (DoubleDouble.ofF 0, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, DoubleDouble.ofF (-0)),
-    (xl, DoubleDouble.ofF 0), (DoubleDouble.ofF 0, xl), (xl, ⟨-xl.hi, -xl.lo⟩),
-    (DoubleDouble.ofF a, DoubleDouble.ofF (-a)), (xl, DoubleDouble.ofF (-a)),
+  big ++ [(DoubleDouble.ofFloat tiny, DoubleDouble.ofFloat tiny), (DoubleDouble.ofFloat tiny, DoubleDouble.ofFloat (-tiny)),
+    (DoubleDouble.ofFloat 0, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat 0, DoubleDouble.ofFloat (-0)),
+    (xl, DoubleDouble.ofFloat 0), (DoubleDouble.ofFloat 0, xl), (xl, ⟨-xl.hi, -xl.lo⟩),
+    (DoubleDouble.ofFloat a, DoubleDouble.ofFloat (-a)), (xl, DoubleDouble.ofFloat (-a)),
     k.jmpWorst, k.cRow, k.vhZeroRow]
 
 end Add
@@ -705,7 +705,7 @@ example {x y : DoubleDouble Float} (hx : x.IsNormalized) (hy : y.IsNormalized)
     unfold IEEEBinary.precision
     decide +kernel
   have h := DoubleDouble.add_spec hp hx hy hover
-  simp only [Float.unitRoundoff_eq_two_zpow] at h
+  simp only [Float64.unitRoundoff_eq_two_zpow] at h
   have e1 : ((2 : ℝ) ^ (-53 : ℤ)) ^ 2 = 2 ^ (-106 : ℤ) := by norm_num
   have e2 : 4 * (2 : ℝ) ^ (-53 : ℤ) = 2 ^ (-51 : ℤ) := by norm_num
   rwa [e1, e2] at h

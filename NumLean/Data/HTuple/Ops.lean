@@ -22,34 +22,29 @@ def one {α : Type u} [One α] : {p : Profile} → HTuple α p
   | .prod _ _ => .prod one one
 
 /-- Pointwise addition of hierarchical tuples. -/
-def add {α : Type u} [Add α] : {p : Profile} → HTuple α p → HTuple α p → HTuple α p
-  | .unit, .unit, .unit => .unit
-  | .leaf, .leaf x, .leaf y => .leaf (x + y)
-  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => .prod (add x₀ y₀) (add x₁ y₁)
+@[inline, specialize] def add {α : Type u} [Add α] {p : Profile}
+    (x y : HTuple α p) : HTuple α p :=
+  map₂ (· + ·) x y
 
 /-- Pointwise multiplication of hierarchical tuples. -/
-def mul {α : Type u} [Mul α] : {p : Profile} → HTuple α p → HTuple α p → HTuple α p
-  | .unit, .unit, .unit => .unit
-  | .leaf, .leaf x, .leaf y => .leaf (x * y)
-  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => .prod (mul x₀ y₀) (mul x₁ y₁)
+@[inline, specialize] def mul {α : Type u} [Mul α] {p : Profile}
+    (x y : HTuple α p) : HTuple α p :=
+  map₂ (· * ·) x y
 
 /-- Pointwise negation of hierarchical tuples. -/
-def neg {α : Type u} [Neg α] : {p : Profile} → HTuple α p → HTuple α p
-  | .unit, .unit => .unit
-  | .leaf, .leaf x => .leaf (-x)
-  | .prod _ _, .prod x₀ x₁ => .prod (neg x₀) (neg x₁)
+@[inline, specialize] def neg {α : Type u} [Neg α] {p : Profile}
+    (x : HTuple α p) : HTuple α p :=
+  map (- ·) x
 
 /-- Pointwise subtraction of hierarchical tuples. -/
-def sub {α : Type u} [Sub α] : {p : Profile} → HTuple α p → HTuple α p → HTuple α p
-  | .unit, .unit, .unit => .unit
-  | .leaf, .leaf x, .leaf y => .leaf (x - y)
-  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => .prod (sub x₀ y₀) (sub x₁ y₁)
+@[inline, specialize] def sub {α : Type u} [Sub α] {p : Profile}
+    (x y : HTuple α p) : HTuple α p :=
+  map₂ (· - ·) x y
 
 /-- Pointwise scalar multiplication of hierarchical tuples. -/
-def smul {R : Type u} {α : Type v} [SMul R α] (r : R) : {p : Profile} → HTuple α p → HTuple α p
-  | .unit, .unit => .unit
-  | .leaf, .leaf x => .leaf (r • x)
-  | .prod _ _, .prod x₀ x₁ => .prod (smul r x₀) (smul r x₁)
+@[inline, specialize] def smul {R : Type u} {α : Type v} [SMul R α] (r : R) {p : Profile}
+    (x : HTuple α p) : HTuple α p :=
+  map (r • ·) x
 
 /-- Map a refined tuple to a coarser profile by collapsing each refined subtree. -/
 def coarsenMap {α : Type u} {β : Type v} (p : Profile) {q : Profile} (x : HTuple α q)

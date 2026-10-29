@@ -41,7 +41,7 @@ defined over `AdjointSpace`, which is a generalization of `InnerProductSpace` th
 instances for products and function types. These instances make it easier to perform computations
 compared to using the standard `InnerProductSpace` class.
 -/
-structure HasAdjoint (f : E → F) (f' : F → E) where
+structure HasAdjoint (f : E → F) (f' : F → E) : Prop where
   adjoint_inner_left (x : E) (y : F) : ⟪f' y, x⟫ = ⟪y, f x⟫
 
 open Classical in
@@ -55,17 +55,18 @@ def adjoint (f : E → F) :=
 
 lemma HasAdjoint.adjoint_inner_right {f : E → F} (hf : HasAdjoint 𝕜 f f') :
     ⟪x, f' y⟫ = ⟪f x, y⟫ := by
-  rw [← inner_conj_symm']
+  rw [← AdjointSpace.inner_conj_symm]
   rw [hf.adjoint_inner_left]
-  rw [inner_conj_symm']
+  rw [AdjointSpace.inner_conj_symm]
 
 lemma ContinuousLinearMap.hasAdjoint [CompleteSpace E] [CompleteSpace F] (f : E →L[𝕜] F) :
     HasAdjoint 𝕜 f (fun y => fromL2 𝕜 (((toL2 𝕜) ∘L f ∘L (fromL2 𝕜)).adjoint (toL2 𝕜 y))) where
-  adjoint_inner_left := by intros; simp [fromL2_inner_left, ContinuousLinearMap.adjoint_inner_left]; rfl
+  adjoint_inner_left x y :=
+    ContinuousLinearMap.adjoint_inner_left (toL2 𝕜 ∘L f ∘L fromL2 𝕜) (toL2 𝕜 x) (toL2 𝕜 y)
 
 lemma adjoint_eq_clm_adjoint [CompleteSpace E] [CompleteSpace F] (f : E →L[𝕜] F) :
     NumLean.adjoint 𝕜 f = fromL2 𝕜 ∘L (toL2 𝕜 ∘L f ∘L fromL2 𝕜).adjoint ∘L (toL2 𝕜) := by
-  ext y; apply ext_inner_right' 𝕜; intro x; simp
+  ext y; apply AdjointSpace.ext_inner_right 𝕜; intro x; simp
   rw [(ContinuousLinearMap.hasAdjoint f).adjoint_inner_left]
   have h : ∃ f', HasAdjoint 𝕜 f f' := ⟨_,ContinuousLinearMap.hasAdjoint f⟩
   simp[NumLean.adjoint,h,h.choose_spec.adjoint_inner_left]
@@ -79,7 +80,7 @@ lemma HasAdjoint.adjoint
     {f : E → F} {f' : F → E}
     (hf : HasAdjoint 𝕜 f f') : adjoint 𝕜 f = f' := by
   funext y
-  apply ext_inner_right' 𝕜
+  apply AdjointSpace.ext_inner_right 𝕜
   unfold NumLean.adjoint
   have h : ∃ f', HasAdjoint 𝕜 f f' := ⟨f', hf⟩
   have := h.choose_spec.adjoint_inner_left
@@ -88,9 +89,9 @@ lemma HasAdjoint.adjoint
 
 lemma HasAdjoint.map_smul {f : E → F} {f' : F → E}
     (hf : HasAdjoint 𝕜 f f') (c : 𝕜) (y : F) : f' (c • y) = c • f' y := by
-  apply ext_inner_right' 𝕜
+  apply AdjointSpace.ext_inner_right 𝕜
   intro x
-  rw [hf.adjoint_inner_left, inner_smul_left', inner_smul_left', hf.adjoint_inner_left]
+  rw [hf.adjoint_inner_left, AdjointSpace.inner_smul_left, AdjointSpace.inner_smul_left, hf.adjoint_inner_left]
 
 lemma HasAdjoint.map_neg {f : E → F} {f' : F → E}
     (hf : HasAdjoint 𝕜 f f') (y : F) : f' (-y) = -f' y := by
@@ -128,7 +129,7 @@ lemma HasAdjoint.prodMk {f : E → F} {g : E → G} {f' g'}
     (hf : HasAdjoint 𝕜 f f') (hg : HasAdjoint 𝕜 g g') :
     HasAdjoint 𝕜 (fun x : E => (f x, g x)) (fun yz => f' yz.1 + g' yz.2) := by
   constructor; intros
-  simp [inner_prod_def, inner_add_left',
+  simp [inner_prod_def, AdjointSpace.inner_add_left,
       hf.adjoint_inner_left, hg.adjoint_inner_left]
 
 set_option backward.isDefEq.respectTransparency false in
@@ -154,14 +155,14 @@ lemma HasAdjoint.add {f g : E → F} {f' g'}
     (hf : HasAdjoint 𝕜 f f') (hg : HasAdjoint 𝕜 g g') :
     HasAdjoint 𝕜 (fun x : E => f x + g x) (fun y => f' y + g' y) := by
   constructor; intros
-  simp [inner_add_left', inner_add_right',
+  simp [AdjointSpace.inner_add_left, AdjointSpace.inner_add_right,
       hf.adjoint_inner_left, hg.adjoint_inner_left]
 
 lemma HasAdjoint.sub {f g : E → F} {f' g'}
     (hf : HasAdjoint 𝕜 f f') (hg : HasAdjoint 𝕜 g g') :
     HasAdjoint 𝕜 (fun x : E => f x - g x) (fun y => f' y - g' y) := by
   constructor; intros
-  simp[sub_eq_add_neg, inner_add_left', inner_add_right',
+  simp[sub_eq_add_neg, AdjointSpace.inner_add_left, AdjointSpace.inner_add_right,
       hf.adjoint_inner_left, hg.adjoint_inner_left]
 
 open ComplexConjugate in
@@ -169,7 +170,7 @@ lemma HasAdjoint.smul_left {f : E → F} {f'} (c : 𝕜)
     (hf : HasAdjoint 𝕜 f f') :
     HasAdjoint 𝕜 (fun x : E => c • f x) (fun y => (conj c) • f' y) := by
   constructor; intros
-  simp[inner_smul_left', inner_smul_right', hf.adjoint_inner_left]
+  simp[AdjointSpace.inner_smul_left, AdjointSpace.inner_smul_right, hf.adjoint_inner_left]
 
 set_option backward.isDefEq.respectTransparency false in
 open ComplexConjugate in
@@ -178,6 +179,6 @@ lemma HasAdjoint.smul_right {f : E → 𝕜} {f'} (v : F)
     (hf : HasAdjoint 𝕜 f f') :
     HasAdjoint 𝕜 (fun x : E => f x • v) (fun y => f' (conj ⟪y, v⟫)) := by
   constructor; intros
-  simp[inner_smul_right', hf.adjoint_inner_left]
+  simp[AdjointSpace.inner_smul_right, hf.adjoint_inner_left]
 
 end NumLean

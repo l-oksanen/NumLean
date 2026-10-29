@@ -93,6 +93,16 @@ def copyRange (src : @& ByteArray) (srcOff : @& Nat) (dst : ByteArray) (dstOff l
     (_hsrc : srcOff + len ≤ src.size) (_hdst : dstOff + len ≤ dst.size) : ByteArray :=
   src.copySlice srcOff dst dstOff len
 
+/-- `copyRange` of whole blocks: the `len` blocks of `n` bytes at block `dstOff` of `dst` are replaced
+by the `len` blocks at block `srcOff` of `src`. The same `memcpy`; the three products with `n` are
+formed on unboxed scalars in the C (the bounds make the offsets small scalars), not as `Nat`
+multiplications, each with an overflow check, in the generated code of every caller. -/
+@[extern c inline "({ lean_object* b_ = (#4); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); size_t n_ = lean_unbox(#1); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(#5) * n_, lean_sarray_cptr(#2) + lean_unbox(#3) * n_, lean_unbox(#6) * n_); b_; })"]
+def copyRangeBlocks (n : @& Nat) (src : @& ByteArray) (srcOff : @& Nat) (dst : ByteArray)
+    (dstOff len : @& Nat) (_hsrc : srcOff * n + len * n ≤ src.size)
+    (_hdst : dstOff * n + len * n ≤ dst.size) : ByteArray :=
+  copyRange src (srcOff * n) dst (dstOff * n) (len * n) _hsrc _hdst
+
 /-! ### Uninitialised allocation
 
 These have no logical model (their bytes are indeterminate), so they are `unsafe` and used only in

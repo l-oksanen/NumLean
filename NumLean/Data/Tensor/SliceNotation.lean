@@ -1,8 +1,9 @@
 module
 
 public import NumLean.Data.Tensor.View
-public import NumLean.Data.HTuple.RangeNotation
+public import NumLean.Data.HTuple.GetElemTactic
 public meta import NumLean.Data.HTuple.Basic
+public meta import NumLean.Data.Tensor.NotationMeta
 public meta import Lean
 
 @[expose] public section
@@ -11,6 +12,13 @@ namespace NumLean
 namespace Tensor
 
 open Lean Elab Term Meta Macro
+
+declare_syntax_cat hrange_axis (behavior := both)
+syntax term : hrange_axis
+syntax ":" : hrange_axis
+syntax term ":" : hrange_axis
+syntax ":" term : hrange_axis
+syntax term ":" term : hrange_axis
 
 declare_syntax_cat tensor_slice_axis (behavior := both)
 syntax hrange_axis : tensor_slice_axis
@@ -48,60 +56,6 @@ meta partial def ShapeTree.toTerm : ShapeTree → MacroM TermStx
   | .prod left right => do
       `(HTuple.prod $(← left.toTerm) $(← right.toTerm))
 
-meta partial def shapeTreeOfTerm : HTuple.Profile → TermStx → MacroM ShapeTree
-  | .unit, _shape => pure .unit
-  | .leaf, shape => do
-      let dim ← `(($shape).toScalar)
-      pure (.leaf dim none)
-  | .prod left right, shape => do
-      pure (.prod (← shapeTreeOfTerm left (← `(($shape).fst)))
-                  (← shapeTreeOfTerm right (← `(($shape).snd))))
-
-meta partial def shapeTreeOfExpr? (profile : HTuple.Profile) (shape : Expr) : TermElabM (Option ShapeTree) := do
-  let shape ← instantiateMVars shape
-  match profile with
-  | .unit =>
-      let (fn, _args) := shape.getAppFnArgs
-      if fn == ``HTuple.unit then
-        return some .unit
-      return none
-  | .leaf =>
-      let (fn, args) := shape.getAppFnArgs
-      if fn == ``HTuple.leaf then
-        if _h : 0 < args.size then
-          let dim := args.back!
-          let value? ←
-            match dim with
-            | .lit (.natVal n) => pure (some n)
-            | _ => pure none
-          return some (.leaf (← Term.exprToSyntax dim) value?)
-      return none
-  | .prod leftProfile rightProfile =>
-      let (fn, args) := shape.getAppFnArgs
-      if fn == ``HTuple.prod then
-        if _h : 2 ≤ args.size then
-          let leftExpr := args[args.size - 2]!
-          let rightExpr := args[args.size - 1]!
-          match ← shapeTreeOfExpr? leftProfile leftExpr, ← shapeTreeOfExpr? rightProfile rightExpr with
-          | some left, some right => return some (.prod left right)
-          | _, _ => return none
-      return none
-
-meta partial def natLitValue? (e : Expr) : MetaM (Option Nat) := do
-  let e ← whnf e
-  match e with
-  | .lit (.natVal n) => pure (some n)
-  | _ => do
-      let e ← reduce e
-      match e with
-      | .lit (.natVal n) => pure (some n)
-      | _ => pure none
-
-meta def shapeTreeOfExpr (profile : HTuple.Profile) (shape : Expr) : TermElabM ShapeTree := do
-  match ← shapeTreeOfExpr? profile shape with
-  | some tree => pure tree
-  | none => liftMacroM <| shapeTreeOfTerm profile (← Term.exprToSyntax shape)
-
 meta partial def shapeTreeOfIndexType? (profile : HTuple.Profile) (I : Expr) : TermElabM (Option ShapeTree) := do
   let I ← instantiateMVars I
   match profile with
@@ -129,27 +83,16 @@ meta partial def shapeTreeOfIndexType? (profile : HTuple.Profile) (I : Expr) : T
           | _, _ => return none
       return none
 
-meta partial def canonicalShapeTreeOfIndexType? (I : Expr) : TermElabM (Option (HTuple.Profile × ShapeTree)) := do
-  let I ← whnf (← instantiateMVars I)
-  if I.isConstOf ``Unit then
-    return some (.unit, .unit)
-  let (fn, args) := I.getAppFnArgs
-  if fn == ``Fin then
-    if _h : 0 < args.size then
-      let dim := args.back!
-      return some (.leaf, .leaf (← Term.exprToSyntax dim) (← natLitValue? dim))
-  if fn == ``Prod then
-    if _h : 2 ≤ args.size then
-      let leftExpr := args[args.size - 2]!
-      let rightExpr := args[args.size - 1]!
-      match ← canonicalShapeTreeOfIndexType? leftExpr,
-          ← canonicalShapeTreeOfIndexType? rightExpr with
-      | some (leftProfile, left), some (rightProfile, right) =>
-          return some (.prod leftProfile rightProfile, .prod left right)
-      | _, _ => pure ()
-  return none
+/-- The profile and shape tree of an `IndexShape`. -/
+meta def ShapeTree.ofIndexShape : IndexShape → TermElabM (HTuple.Profile × ShapeTree)
+  | .unit => pure (.unit, .unit)
+  | .leaf dim value? => do pure (.leaf, .leaf (← Term.exprToSyntax dim) value?)
+  | .prod left right => do
+      let (leftProfile, left) ← ShapeTree.ofIndexShape left
+      let (rightProfile, right) ← ShapeTree.ofIndexShape right
+      pure (.prod leftProfile rightProfile, .prod left right)
 
-meta def sourceShapeTreeOf (profile : HTuple.Profile) (I _shape : Expr) : TermElabM ShapeTree := do
+meta def sourceShapeTreeOf (profile : HTuple.Profile) (I : Expr) : TermElabM ShapeTree := do
   match ← shapeTreeOfIndexType? profile I with
   | some tree => pure tree
   | none => throwError "tensor slice notation could not recover tensor shape from index type{indentExpr I}"
@@ -164,7 +107,7 @@ meta def negNum? (bound : TermStx) : Option Nat :=
   | `(term| - $n:num) => numLit? n
   | _ => none
 
-meta def rangeLenStx (_dim : TermStx) (dim? : Option Nat) (lo hi : TermStx) : MacroM TermStx := do
+meta def rangeLenStx (dim? : Option Nat) (lo hi : TermStx) : MacroM TermStx := do
   match natLit? lo, natLit? hi with
   | some loNat, some hiNat => pure (mkNatLit (hiNat - loNat))
   | some loNat, none =>
@@ -199,10 +142,6 @@ instance : Inhabited SliceOut where
 instance : Inhabited SliceBuild where
   default := { point := ⟨Syntax.missing⟩, out? := none }
 
-meta def isAtom (value : String) : Syntax → Bool
-  | .atom _ value' => value == value'
-  | _ => false
-
 meta def singleAxis? (axis : TSyntax `tensor_slice_axis) : Option (TSyntax `hrange_axis) :=
   match axis.raw with
   | .node _ k args =>
@@ -230,7 +169,7 @@ meta def axisBounds (dim : TermStx) (dim? : Option Nat) (axis : TSyntax `hrange_
       pure (true, lo, dim, len)
   | `(hrange_axis| $lo:term :) =>
       let lo ← normalizeBoundStx dim lo
-      pure (true, lo, dim, ← rangeLenStx dim dim? lo dim)
+      pure (true, lo, dim, ← rangeLenStx dim? lo dim)
   | `(hrange_axis| : - $n:num) =>
       let hi ← `($dim - $n)
       let len ←
@@ -252,7 +191,7 @@ meta def axisBounds (dim : TermStx) (dim? : Option Nat) (axis : TSyntax `hrange_
   | `(hrange_axis| $lo:term : - $m:num) =>
       let lo ← normalizeBoundStx dim lo
       let hi ← `($dim - $m)
-      pure (true, lo, hi, ← rangeLenStx dim dim? lo hi)
+      pure (true, lo, hi, ← rangeLenStx dim? lo hi)
   | `(hrange_axis| - $n:num : $hi:term) =>
       let lo ← `($dim - $n)
       let hi ← normalizeBoundStx dim hi
@@ -260,7 +199,7 @@ meta def axisBounds (dim : TermStx) (dim? : Option Nat) (axis : TSyntax `hrange_
   | `(hrange_axis| $lo:term : $hi:term) =>
       let lo ← normalizeBoundStx dim lo
       let hi ← normalizeBoundStx dim hi
-      pure (true, lo, hi, ← rangeLenStx dim dim? lo hi)
+      pure (true, lo, hi, ← rangeLenStx dim? lo hi)
   | `(hrange_axis| $point:term) =>
       let point ← normalizeBoundStx dim point
       pure (false, point, point, ← `(1))
@@ -328,16 +267,6 @@ meta def mkTopAxis (axes : Array (TSyntax `tensor_slice_axis)) : MacroM (TSyntax
       let node := Syntax.node SourceInfo.none `NumLean.Tensor.tensor_slice_axis_ #[mkAtom "[", Syntax.node SourceInfo.none nullKind args, mkAtom "]"]
       pure ⟨node⟩
 
-meta def tensorType? (type : Expr) : MetaM (Option (Expr × Expr)) := do
-  let type ← whnf type
-  let fn := type.getAppFn
-  unless fn.isConstOf ``Tensor do
-    return none
-  let args := type.getAppArgs
-  if h : 2 ≤ args.size then
-    return some (args[0], args[1])
-  return none
-
 meta partial def profileOfExpr? (e : Expr) : MetaM (Option HTuple.Profile) := do
   let e ← instantiateMVars e
   match e.getAppFnArgs with
@@ -369,8 +298,9 @@ meta def elabTensorSliceNotation : TermElab := fun stx expectedType? => do
       let some (_X, I) ← tensorType? (← inferType xExpr)
         | throwErrorAt x "tensor slice notation expects a `Tensor`, got{indentExpr (← inferType xExpr)}"
       let (rankVal, sourceShapeTree, sourceShapeTerm) ←
-        match ← canonicalShapeTreeOfIndexType? I with
-        | some (rankVal, sourceShapeTree) =>
+        match ← indexShape? I with
+        | some shape => do
+            let (rankVal, sourceShapeTree) ← ShapeTree.ofIndexShape shape
             pure (rankVal, sourceShapeTree, ← liftMacroM sourceShapeTree.toTerm)
         | none => do
             let nI ← mkFreshExprMVar (mkConst ``Nat)
@@ -382,7 +312,7 @@ meta def elabTensorSliceNotation : TermElab := fun stx expectedType? => do
             let rank ← instantiateMVars clsArgs[2]!
             let shape ← instantiateMVars clsArgs[3]!
             let rankVal ← elabKnownRank rank
-            let sourceShapeTree ← sourceShapeTreeOf rankVal I shape
+            let sourceShapeTree ← sourceShapeTreeOf rankVal I
             pure (rankVal, sourceShapeTree, ← Term.exprToSyntax shape)
       let topAxis ← liftMacroM <| mkTopAxis axes.getElems
       let built ← liftMacroM <| buildSlice rankVal sourceShapeTree topAxis

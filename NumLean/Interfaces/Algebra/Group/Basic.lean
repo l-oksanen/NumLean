@@ -67,14 +67,19 @@ class GroupOps (K : Type u) extends MonoidOps K, Div K, Inv K where
 
 instance [inst : GroupOps K] : Pow K Int := ⟨fun x n => inst.zpow n x⟩
 
+/-- Mathlib's `DivInvMonoid` analogue: the division, inverse and `zpow` laws without
+`inv_mul_cancel`, which is false in a field at `0`, so fields can extend it. -/
 @[hierarchy_graph algebra_lawful]
-class LawfulGroupOps (K : Type u) [GroupOps K] : Prop extends LawfulMonoidOps K where
+class LawfulDivInvMonoidOps (K : Type u) [GroupOps K] : Prop extends LawfulMonoidOps K where
   div_eq_mul_inv : ∀ a b : K, a / b = a * b⁻¹
   zpow_zero : ∀ a : K, GroupOps.zpow 0 a = 1
   zpow_succ : ∀ (n : Nat) (a : K), GroupOps.zpow (Int.ofNat n.succ) a =
     GroupOps.zpow (Int.ofNat n) a * a
   zpow_neg : ∀ (n : Nat) (a : K), GroupOps.zpow (Int.negSucc n) a =
     (GroupOps.zpow (Int.ofNat n.succ) a)⁻¹
+
+@[hierarchy_graph algebra_lawful]
+class LawfulGroupOps (K : Type u) [GroupOps K] : Prop extends LawfulDivInvMonoidOps K where
   inv_mul_cancel : ∀ a : K, a⁻¹ * a = 1
 
 end Algebra

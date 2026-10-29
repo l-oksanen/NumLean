@@ -7,8 +7,7 @@ module
 
 public import Mathlib.Analysis.InnerProductSpace.Calculus
 public import Mathlib.Analysis.InnerProductSpace.ProdL2
-public import NumLean.Data.Prod.Algebra.Inner
-public import NumLean.Meta.HierarchyGraph
+public import NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi
 
 /-!
 
@@ -21,6 +20,8 @@ Instead `E` is equipped with a L₂ norm `norm₂ 𝕜 x = √(re ⟪x,x⟫)`.
 
 This allows us to define the inner product space structure on product types `E × F` and
 pi types `ι → E`, which would otherwise not be possible due to the use of max norm on these types.
+The `Inner` instances on `E × F` and `ι → E` (`instInnerProd`, `instInnerPi`) are in
+`NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean`.
 
 `AdjointSpace 𝕜 E` is a `Prop` mixin over a given `[Inner 𝕜 E]`: its fields are the laws of
 `InnerProductSpace.Core` for that `Inner` plus the topological equivalence of norms. It carries
@@ -75,7 +76,6 @@ type `ι → E` as they are equipped with max norm. One has to work with `WithLp
 In particular, the main motivation behind this class is to make computations of `adjFDeriv` and
 `gradient` easy.
 -/
-@[hierarchy_graph algebra_lawful]
 class AdjointSpace (𝕜 : Type*) (E : Type*) [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
     [Inner 𝕜 E] : Prop where
   /-- Conjugate symmetry of the inner product. -/
@@ -253,15 +253,11 @@ def fromL2 : WithLp 2 E →L[𝕜] E where
           ring
         · rfl
 
-lemma fromL2_inner_left (x : WithLp 2 E) (y : E) : ⟪fromL2 𝕜 x, y⟫ = ⟪x, toL2 𝕜 y⟫ := rfl
+omit [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E] hE in
+lemma ofLp_inner_left (x : E) (y : WithLp 2 E) : ⟪WithLp.ofLp y, x⟫ = ⟪y, WithLp.toLp 2 x⟫ := rfl
 
-lemma ofLp_inner_left (x : E) (y : WithLp 2 E) : ⟪WithLp.ofLp y, x⟫ = ⟪y, WithLp.toLp 2 x⟫ := by
-  exact fromL2_inner_left y x
-
-lemma toL2_inner_left (x : E) (y : WithLp 2 E) : ⟪toL2 𝕜 x, y⟫ = ⟪x, fromL2 𝕜 y⟫ := rfl
-
-lemma toLp_inner_left (x : WithLp 2 E) (y : E) : ⟪WithLp.toLp 2 y, x⟫ = ⟪y, WithLp.ofLp x⟫ := by
-  exact toL2_inner_left y x
+omit [RCLike 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E] hE in
+lemma toLp_inner_left (x : WithLp 2 E) (y : E) : ⟪WithLp.toLp 2 y, x⟫ = ⟪y, WithLp.ofLp x⟫ := rfl
 
 @[simp]
 lemma toL2_fromL2 (x : WithLp 2 E) : toL2 𝕜 (fromL2 𝕜 x) = x := rfl
@@ -300,79 +296,60 @@ local postfix:90 "†" => starRingEnd _
 
 -/
 
-variable (𝕜) in
-lemma ext_inner_left' {x y : E} (h : ∀ v, ⟪v, x⟫ = ⟪v, y⟫) : x = y :=
-  (WithLp.equiv 2 E).symm.injective <| ext_inner_left (E := WithLp 2 E) 𝕜 <| by
-  simpa [← ofLp_inner_left] using fun v => h (WithLp.ofLp v)
+namespace AdjointSpace
 
 variable (𝕜) in
-lemma ext_inner_right' {x y : E} (h : ∀ v, ⟪x, v⟫ = ⟪y, v⟫) : x = y :=
+protected lemma ext_inner_right {x y : E} (h : ∀ v, ⟪x, v⟫ = ⟪y, v⟫) : x = y :=
   (WithLp.equiv 2 E).symm.injective <| ext_inner_right (E := WithLp 2 E) 𝕜 <| by
   intro v
   rw [toLp_inner_left, toLp_inner_left]
   exact h (WithLp.ofLp v)
 
 @[simp]
-lemma inner_conj_symm' (x y : E) : ⟪y, x⟫† = ⟪x, y⟫ :=
-  inner_conj_symm (E:=WithLp 2 E) _ _
+protected lemma inner_conj_symm (x y : E) : ⟪y, x⟫† = ⟪x, y⟫ :=
+  _root_.inner_conj_symm (E:=WithLp 2 E) _ _
 
-lemma inner_smul_left' (x y : E) (r : 𝕜) : ⟪r • x, y⟫ = r† * ⟪x, y⟫ :=
-  inner_smul_left (E:=WithLp 2 E) _ _ r
+protected lemma inner_smul_left (x y : E) (r : 𝕜) : ⟪r • x, y⟫ = r† * ⟪x, y⟫ :=
+  _root_.inner_smul_left (E:=WithLp 2 E) _ _ r
 
-lemma inner_smul_right' (x y : E) (r : 𝕜) : ⟪x, r • y⟫ = r * ⟪x, y⟫ :=
-  inner_smul_right (E:=WithLp 2 E) _ _ r
-
-@[simp]
-lemma inner_zero_left' (x : E) : ⟪0, x⟫ = 0 :=
-  inner_zero_left (E:=WithLp 2 E) _
+protected lemma inner_smul_right (x y : E) (r : 𝕜) : ⟪x, r • y⟫ = r * ⟪x, y⟫ :=
+  _root_.inner_smul_right (E:=WithLp 2 E) _ _ r
 
 @[simp]
-lemma inner_zero_right' (x : E) : ⟪x, 0⟫ = 0 :=
-  inner_zero_right (E:=WithLp 2 E) _
-
-lemma inner_add_left' (x y z : E) : ⟪x + y, z⟫ = ⟪x, z⟫ + ⟪y, z⟫ :=
-  inner_add_left (E:=WithLp 2 E) _ _ _
-
-lemma inner_add_right' (x y z : E) : ⟪x, y + z⟫ = ⟪x, y⟫ + ⟪x, z⟫ :=
-  inner_add_right (E:=WithLp 2 E) _ _ _
-
-lemma inner_sub_left' (x y z : E) : ⟪x - y, z⟫ = ⟪x, z⟫ - ⟪y, z⟫ :=
-  inner_sub_left (E:=WithLp 2 E) _ _ _
-
-lemma inner_sub_right' (x y z : E) : ⟪x, y - z⟫ = ⟪x, y⟫ - ⟪x, z⟫ :=
-  inner_sub_right (E:=WithLp 2 E) _ _ _
+protected lemma inner_zero_left (x : E) : ⟪0, x⟫ = 0 :=
+  _root_.inner_zero_left (E:=WithLp 2 E) _
 
 @[simp]
-lemma inner_neg_left' (x y : E) : ⟪-x, y⟫ = -⟪x, y⟫ :=
-  inner_neg_left (E:=WithLp 2 E) _ _
+protected lemma inner_zero_right (x : E) : ⟪x, 0⟫ = 0 :=
+  _root_.inner_zero_right (E:=WithLp 2 E) _
 
 @[simp]
-lemma inner_neg_right' (x y : E) : ⟪x, -y⟫ = -⟪x, y⟫ :=
-  inner_neg_right (E:=WithLp 2 E) _ _
+protected lemma inner_neg_left (x y : E) : ⟪-x, y⟫ = -⟪x, y⟫ :=
+  _root_.inner_neg_left (E:=WithLp 2 E) _ _
 
 @[simp]
-lemma inner_self_eq_zero' {x : E} : ⟪x, x⟫ = 0 ↔ x = 0 := by
-  erw [inner_self_eq_zero (E:=WithLp 2 E)]
+protected lemma inner_neg_right (x y : E) : ⟪x, -y⟫ = -⟪x, y⟫ :=
+  _root_.inner_neg_right (E:=WithLp 2 E) _ _
+
+@[simp]
+protected lemma inner_self_eq_zero {x : E} : ⟪x, x⟫ = 0 ↔ x = 0 := by
+  erw [_root_.inner_self_eq_zero (E:=WithLp 2 E)]
   simp
 
-@[simp]
-lemma inner_sum' {ι : Type*} [Fintype ι] (x : E) (g : ι → E) :
-    ⟪x, ∑ i, g i⟫ = ∑ i, ⟪x, g i⟫ := by
-  have h1 := inner_sum (𝕜 := 𝕜) (E:=WithLp 2 E) (x := WithLp.toLp 2 x)
-    (f := fun i => WithLp.toLp 2 (g i))
-  convert h1 (Finset.univ)
-  rw [← ofLp_inner_left]
-  simp only
-  congr
-  change _ = (WithLp.linearEquiv 2 𝕜 E) _
-  simp
+protected lemma inner_add_left (x y z : E) : ⟪x + y, z⟫ = ⟪x, z⟫ + ⟪y, z⟫ :=
+  _root_.inner_add_left (E:=WithLp 2 E) _ _ _
+
+protected lemma inner_add_right (x y z : E) : ⟪x, y + z⟫ = ⟪x, y⟫ + ⟪x, z⟫ :=
+  _root_.inner_add_right (E:=WithLp 2 E) _ _ _
 
 @[fun_prop]
-lemma Continuous.inner' {α} [TopologicalSpace α] (f g : α → E)
+protected lemma continuous_inner {α} [TopologicalSpace α] (f g : α → E)
     (hf : Continuous f) (hg : Continuous g) : Continuous (fun a => ⟪f a, g a⟫) :=
   have hf : Continuous (fun x => toL2 𝕜 (f x)) := by fun_prop
   have hg : Continuous (fun x => toL2 𝕜 (g x)) := by fun_prop
   Continuous.inner (𝕜:=𝕜) (E:=WithLp 2 E) hf hg
+
+end AdjointSpace
 
 end AdjointSpace
 
@@ -389,14 +366,13 @@ local notation "⟪" x ", " y "⟫" => inner ℝ x y
 
 local notation "‖" x "‖₂" => norm₂ ℝ x
 
-lemma real_inner_self_nonneg' {x : F} : 0 ≤ re (⟪x, x⟫) :=
-  real_inner_self_nonneg (F:=WithLp 2 F)
+namespace AdjointSpace
 
-lemma real_inner_comm' (x y : F) : ⟪y, x⟫ = ⟪x, y⟫ :=
-  real_inner_comm (F:=WithLp 2 F) _ _
+protected lemma real_inner_comm (x y : F) : ⟪y, x⟫ = ⟪x, y⟫ :=
+  _root_.real_inner_comm (F:=WithLp 2 F) _ _
 
 @[fun_prop]
-lemma ContDiffAt.inner' {f g : E → F} {x : E}
+protected lemma contDiffAt_inner {f g : E → F} {x : E}
     (hf : ContDiffAt ℝ n f x) (hg : ContDiffAt ℝ n g x) :
     ContDiffAt ℝ n (fun x => ⟪f x, g x⟫) x :=
   have hf : ContDiffAt ℝ n (fun x => toL2 ℝ (f x)) x := by fun_prop
@@ -404,12 +380,14 @@ lemma ContDiffAt.inner' {f g : E → F} {x : E}
   hf.inner ℝ hg
 
 @[fun_prop]
-lemma ContDiff.inner' {f g : E → F}
+protected lemma contDiff_inner {f g : E → F}
     (hf : ContDiff ℝ n f) (hg : ContDiff ℝ n g) :
     ContDiff ℝ n (fun x => ⟪f x, g x⟫) :=
   have hf : ContDiff ℝ n (fun x => toL2 ℝ (f x)) := by fun_prop
   have hg : ContDiff ℝ n (fun x => toL2 ℝ (g x)) := by fun_prop
   hf.inner ℝ hg
+
+end AdjointSpace
 
 end Real
 
@@ -424,14 +402,14 @@ local notation "⟪" x ", " y "⟫" => inner ℝ x y
 
 local notation "‖" x "‖₂" => norm₂ ℝ x
 
-lemma isBoundedBilinearMap_inner' :
+protected lemma AdjointSpace.isBoundedBilinearMap_inner :
     IsBoundedBilinearMap ℝ fun p : E × E => ⟪p.1, p.2⟫ where
-  add_left := inner_add_left'
+  add_left := AdjointSpace.inner_add_left
   smul_left := fun r x y => by
-    simpa using inner_smul_left' x y r
-  add_right := inner_add_right'
+    simpa using AdjointSpace.inner_smul_left x y r
+  add_right := AdjointSpace.inner_add_right
   smul_right := fun r x y => by
-    simpa using inner_smul_right' x y r
+    simpa using AdjointSpace.inner_smul_right x y r
   bound := by
     obtain ⟨c, d, hc, hd, h⟩ := AdjointSpace.inner_top_equiv_norm (𝕜 := ℝ) (E := E)
     have hnorm₂ : ∀ x : E, ‖x‖₂ ≤ √d * ‖x‖ := by
@@ -462,7 +440,8 @@ variable
 local notation "⟪" x ", " y "⟫" => inner 𝕜 x y
 
 open ComplexConjugate RCLike in
-/-- `E × F` with the product `Inner` `instInnerProd` and Mathlib's (max) norm is an `AdjointSpace`
+/-- `E × F` with the product `Inner` `instInnerProd` (in
+`NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi`) and Mathlib's (max) norm is an `AdjointSpace`
 when both factors are. -/
 instance instAdjointSpaceProd : AdjointSpace 𝕜 (E × F) where
   conj_inner_symm x y := by
@@ -517,20 +496,10 @@ instance instAdjointSpaceProd : AdjointSpace 𝕜 (E × F) where
             _ ≤ d₁ * ‖x‖ ^ 2 + d₁ * ‖x‖ ^ 2 := by gcongr <;> exact h₁₂ x
             _ ≤ _ := by ring_nf; gcongr <;> simp
 
-/-- The inner product on a pi type is the sum of the component inner products.
-
-Mathlib has an `Inner` only on `WithLp 2 (ι → E)` and none on `ι → E`, so NumLean owns this one
-(design rule 4), like `instInnerProd`. -/
-instance instInnerPi {K ι E : Type*} [Fintype ι] [Inner K E] [AddCommMonoid K] :
-    Inner K (ι → E) where
-  inner x y := ∑ i, inner K (x i) (y i)
-
-theorem inner_pi_def {𝕜 ι E : Type*} [RCLike 𝕜] [Fintype ι] [Inner 𝕜 E] (x y : ι → E) :
-    inner 𝕜 x y = ∑ i, inner 𝕜 (x i) (y i) := rfl
-
 open ComplexConjugate RCLike in
-/-- `ι → E` with the pi `Inner` `instInnerPi` and Mathlib's sup norm is an `AdjointSpace` when `E`
-is. -/
+/-- `ι → E` with the pi `Inner` `instInnerPi` (in
+`NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi`) and Mathlib's sup norm is an `AdjointSpace`
+when `E` is. -/
 instance instAdjointSpacePi {ι : Type*} [Fintype ι] : AdjointSpace 𝕜 (ι → E) where
   conj_inner_symm x y := by
     simp only [inner_pi_def, map_sum, AdjointSpace.conj_inner_symm]
@@ -576,19 +545,6 @@ instance instAdjointSpacePi {ι : Type*} [Fintype ι] : AdjointSpace 𝕜 (ι �
               gcongr
               exact hj j
           _ = _ := by simp [smul_eq_mul]; ring
-
-/-- The product `toReal (rnorm x)` is `‖x‖₂` when it is on the components. -/
-theorem toReal_rnorm_prod_eq_norm₂ {A B : Type _} [RNorm A ℝ] [RNorm B ℝ]
-    [Inner 𝕜 A] [Inner 𝕜 B]
-    (hA : ∀ a : A, toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner 𝕜 a a))
-    (hB : ∀ b : B, toReal (RNorm.rnorm b) ^ 2 = RCLike.re (inner 𝕜 b b))
-    (x : A × B) :
-    toReal (RNorm.rnorm x) = norm₂ 𝕜 x := by
-  have h := toReal_rnorm_prod_sq (𝕜 := 𝕜) hA hB x
-  have hnn : 0 ≤ toReal (RNorm.rnorm x) := by
-    rw [toReal_rnorm_prod (R := ℝ)]
-    exact Real.sqrt_nonneg _
-  rw [norm₂, ← h, Real.sqrt_sq hnn]
 
 end Constructions
 

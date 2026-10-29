@@ -13,10 +13,12 @@ public import Tests.Buffer
 public import Tests.ComplexFunctions
 public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
+public import Tests.ComplexPow
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
 public import Tests.CopySliceContiguous
 public import Tests.CodyWaite
+public import Tests.ElementwiseOrderPreorder
 public import Tests.DoubleDouble
 public import Tests.ExactFloor
 public import Tests.ExactnessAxioms
@@ -64,7 +66,9 @@ public import Tests.RealModel
 public import Tests.ComplexModel
 public import Tests.ComplexModelDiamonds
 public import Tests.Ragged
+public import Tests.BridgeRoundTrip
 public import Tests.RNormBridge
+public import Tests.AxpyCompiler
 public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
@@ -80,6 +84,7 @@ public import Tests.ComplexOf
 public import Tests.Rounding
 public import Tests.TensorRounding
 public import Tests.VectorSpaceDiamonds
+public import Tests.ViewMatMul
 public import Tests.Visualize
 
 @[expose] public section
@@ -93,6 +98,7 @@ def main : IO Unit := do
   NumLean.Tests.SliceRangeOps.run
   NumLean.Tests.CopySliceContiguous.run
   NumLean.Tests.Float64TensorAlgebraEval.run
+  NumLean.Tests.ViewMatMul.run
   NumLean.Tests.Axpy.run
   NumLean.Tests.IntegerTensors.run
   NumLean.Tests.Complex32Tensor.run
@@ -101,6 +107,7 @@ def main : IO Unit := do
   NumLean.Tests.InverseTrig.run
   NumLean.Tests.RealFunctions.run
   NumLean.Tests.ComplexFunctions.run
+  NumLean.Tests.ComplexPow.run
   NumLean.Tests.MachinePrec.run
   NumLean.Tests.ScalarRoundingEval.run
   NumLean.Tests.Lookup.run

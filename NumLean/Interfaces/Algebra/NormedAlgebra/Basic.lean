@@ -2,40 +2,38 @@ module
 
 public import Mathlib.Analysis.Normed.Module.Basic
 public import NumLean.Interfaces.Algebra.NormedField
+public import NumLean.Interfaces.Algebra.Module
 public import NumLean.Interfaces.ToReal
 
 @[expose] public section
 
 namespace NumLean
 
+/-- The data of an algebra `A` over `R`: the action `R → A → A` and the algebra map `R → A`.
+There is no norm in it; the norm laws are in `LawfulAlgebraOps`. -/
 @[hierarchy_graph algebra_ops]
-class NormedAlgebraOps (R : Type u) (A : Type v) extends SMul R A where
+class AlgebraOps (R : Type u) (A : Type v) extends SMul R A where
   algebraMap : R → A
 
-attribute [instance 200] NormedAlgebraOps.toSMul
+attribute [instance 200] AlgebraOps.toSMul
 
+/-- The laws of a normed algebra `A` over a normed field `R`: the module laws of
+`LawfulModuleOps`, the algebra-map laws and `‖r • x‖ ≤ ‖r‖ * ‖x‖`. -/
 @[hierarchy_graph algebra_lawful]
-class LawfulNormedAlgebraOps {RR : outParam (Type u)} {RA : outParam (Type v)}
-    (R : Type w) (A : Type x) [NormedFieldOps RR R] [NormedRingOps RA A]
-    [NormedAlgebraOps R A] [ToReal RR] [ToReal RA] : Prop where
-  smul_zero : ∀ r : R, r • (0 : A) = 0
-  zero_smul : ∀ x : A, (0 : R) • x = 0
-  one_smul : ∀ x : A, (1 : R) • x = x
-  mul_smul : ∀ r s : R, ∀ x : A, (r * s) • x = r • s • x
-  smul_add : ∀ r : R, ∀ x y : A, r • (x + y) = r • x + r • y
-  add_smul : ∀ r s : R, ∀ x : A, (r + s) • x = r • x + s • x
-  algebraMap_zero : NormedAlgebraOps.algebraMap (R := R) (A := A) 0 = 0
-  algebraMap_one : NormedAlgebraOps.algebraMap (R := R) (A := A) 1 = 1
-  algebraMap_add : ∀ r s : R, NormedAlgebraOps.algebraMap (R := R) (A := A) (r + s) =
-    NormedAlgebraOps.algebraMap r + NormedAlgebraOps.algebraMap s
-  algebraMap_mul : ∀ r s : R, NormedAlgebraOps.algebraMap (R := R) (A := A) (r * s) =
-    NormedAlgebraOps.algebraMap r * NormedAlgebraOps.algebraMap s
-  smul_def : ∀ r : R, ∀ x : A, r • x = NormedAlgebraOps.algebraMap (R := R) (A := A) r * x
+class LawfulAlgebraOps {RR : outParam (Type u)} {RA : outParam (Type v)}
+    (R : Type w) (A : Type x) [RNorm R RR] [FieldOps R] [RNorm A RA] [RingOps A]
+    [AlgebraOps R A] [ToReal RR] [ToReal RA] : Prop extends LawfulModuleOps R A where
+  algebraMap_zero : AlgebraOps.algebraMap (R := R) (A := A) 0 = 0
+  algebraMap_one : AlgebraOps.algebraMap (R := R) (A := A) 1 = 1
+  algebraMap_add : ∀ r s : R, AlgebraOps.algebraMap (R := R) (A := A) (r + s) =
+    AlgebraOps.algebraMap r + AlgebraOps.algebraMap s
+  algebraMap_mul : ∀ r s : R, AlgebraOps.algebraMap (R := R) (A := A) (r * s) =
+    AlgebraOps.algebraMap r * AlgebraOps.algebraMap s
+  smul_def : ∀ r : R, ∀ x : A, r • x = AlgebraOps.algebraMap (R := R) (A := A) r * x
   smul_commutes : ∀ r : R, ∀ x : A,
-    NormedAlgebraOps.algebraMap (R := R) (A := A) r * x =
-      x * NormedAlgebraOps.algebraMap (R := R) (A := A) r
+    AlgebraOps.algebraMap (R := R) (A := A) r * x =
+      x * AlgebraOps.algebraMap (R := R) (A := A) r
   rnorm_smul_le : ∀ r : R, ∀ x : A, toReal (RNorm.rnorm (r • x)) ≤
-    toReal (RNorm.rnorm r) *
-      toReal (RNorm.rnorm x)
+    toReal (RNorm.rnorm r) * toReal (RNorm.rnorm x)
 
 end NumLean

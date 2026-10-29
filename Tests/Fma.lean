@@ -186,7 +186,7 @@ def sameF32 (a b : Float32) : Bool := a.toBits == b.toBits || (a.isNaN && b.isNa
 
 /-- One row of `table64` holds for `exactFma`. -/
 def row64 (r : UInt64 × UInt64 × UInt64 × UInt64) : Bool :=
-  sameF64 (Float.exactFma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
+  sameF64 (Float64.exactFma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
     (Float.ofBits r.2.2.2)
 
 /-- One row of `table32` holds for `exactFma`. -/
@@ -220,7 +220,7 @@ def modelFma32 (a b c : Float32) : Float32 :=
 def tableAgrees64 : Bool :=
   table64.all fun r =>
     sameF64 (modelFma64 (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
-      (Float.exactFma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
+      (Float64.exactFma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
 
 def tableAgrees32 : Bool :=
   table32.all fun r =>
@@ -277,7 +277,7 @@ def operands32 (i : Nat) : Float32 × Float32 × Float32 :=
 def modelAgrees64 (n : Nat) : Bool := Id.run do
   for i in [0:n] do
     let (a, b, c) := operands64 i
-    unless sameF64 (modelFma64 a b c) (Float.exactFma a b c) do
+    unless sameF64 (modelFma64 a b c) (Float64.exactFma a b c) do
       return false
   return true
 

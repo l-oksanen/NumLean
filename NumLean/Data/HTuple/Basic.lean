@@ -111,9 +111,6 @@ def allCoarsenings : Profile → Array Profile
           ps := ps.push (.prod q₁ q₂)
       return ps
 
--- instance : Mul Profile where
---   mul := mul
-
 instance {q : Profile} : q.Refines .leaf := .leaf q
 
 instance {p₁ p₂ q₁ q₂ : Profile} [h₁ : p₁.Refines q₁] [h₂ : p₂.Refines q₂] :
@@ -130,16 +127,16 @@ theorem size_prod (left right : Profile) :
     (Profile.prod left right).size = left.size + right.size := rfl
 
 @[simp]
-theorem mul_leaf (p : Profile) : p.tmul .leaf = p := rfl
+theorem tmul_leaf (p : Profile) : p.tmul .leaf = p := rfl
 
 @[simp]
-theorem mul_unit (p : Profile) : p.tmul .unit = .unit := rfl
+theorem tmul_unit (p : Profile) : p.tmul .unit = .unit := rfl
 
 @[simp]
-theorem mul_prod (p q r : Profile) : p.tmul (.prod q r) = .prod (p.tmul q) (p.tmul r) := rfl
+theorem tmul_prod (p q r : Profile) : p.tmul (.prod q r) = .prod (p.tmul q) (p.tmul r) := rfl
 
 @[simp]
-theorem leaf_mul (p : Profile) : (Profile.leaf).tmul p = p := by
+theorem leaf_tmul (p : Profile) : (Profile.leaf).tmul p = p := by
   induction p with
   | unit => rfl
   | leaf => rfl
@@ -173,6 +170,46 @@ inductive HTuple (α : Type u) : HTuple.Profile → Type u where
     HTuple α (.prod left right)
 
 namespace HTuple
+
+/-- Append the leaves of `x` to `acc` in row-major axis order, by recursion on the profile.
+`pushTo` is the `@[inline]` entry of this function. -/
+def pushToRec : {p : Profile} → HTuple Nat p → Array Nat → Array Nat
+  | _, .unit, acc => acc
+  | _, .leaf n, acc => acc.push n
+  | _, .prod x y, acc => y.pushToRec (x.pushToRec acc)
+
+/-- Append the leaves of `x` to `acc` in row-major axis order: the serialisation of a shape or an
+offset into the flat `Array Nat` descriptor of the native kernels.
+
+The first level of `pushToRec` is unfolded and `@[inline]`: the native `Complex64` kernels call it
+eight times per `gemv`, and a call to a function of another module (which clang cannot inline) cost
+about 10 ns per call of a 1x1 `gemv` (plan note, Phase 7 `### s18`). -/
+@[inline] def pushTo {p : Profile} (x : HTuple Nat p) (acc : Array Nat) : Array Nat :=
+  match x with
+  | .unit => acc
+  | .leaf n => acc.push n
+  | .prod x y => y.pushToRec (x.pushToRec acc)
+
+/-- Append the leaves of every entry of `x` to `acc` in row-major axis order, by recursion on the
+profile of `x`. `pushAllTo` is the `@[inline]` entry of this function. -/
+def pushAllToRec : {p q : Profile} → HTuple (HTuple Nat q) p → Array Nat → Array Nat
+  | _, _, .unit, acc => acc
+  | _, _, .leaf s, acc => s.pushToRec acc
+  | _, _, .prod x y, acc => y.pushAllToRec (x.pushAllToRec acc)
+
+/-- Append the leaves of every entry of `x` to `acc` in row-major axis order: `pushTo` for a tuple
+of tuples, such as the strides of an `HTupleMap` (one entry per source axis). The first level of
+`pushAllToRec` and the leaf case are unfolded and `@[inline]`, like `pushTo`. -/
+@[inline] def pushAllTo {p q : Profile} (x : HTuple (HTuple Nat q) p) (acc : Array Nat) :
+    Array Nat :=
+  match x with
+  | .unit => acc
+  | .leaf s =>
+    match s with
+    | .unit => acc
+    | .leaf n => acc.push n
+    | .prod x y => y.pushToRec (x.pushToRec acc)
+  | .prod x y => y.pushAllToRec (x.pushAllToRec acc)
 
 /-- Decidable equality for a fixed hierarchical profile.  It is deliberately not a global
 instance, so clients retain control over the equality decision used in finite-set expressions. -/
@@ -282,6 +319,8 @@ mutual
     | .prod _ _, .prod left right => "(" ++ toNotationString (.prod left right) ++ ")"
 end
 
+variable {α : Type u} {β : Type v} {γ : Type w}
+
 instance [ToString α] : ToString (HTuple α p) where
   toString x := "h(" ++ x.toNotationString ++ ")"
 
@@ -340,49 +379,52 @@ theorem setElem_leaf [SetElem cont idx elem dom]
   setElem xs i x h = setElem xs i.toScalar x h := rfl
 
 /-- Map a function over every leaf of a hierarchical tuple. -/
-@[inline, specialize] def map {α : Type u} {β : Type v} (f : α → β) : {p : Profile} → HTuple α p → HTuple β p
+@[inline, specialize] def map (f : α → β) : {p : Profile} → HTuple α p → HTuple β p
   | .unit, .unit => .unit
   | .leaf, .leaf value => .leaf (f value)
   | .prod _ _, .prod fst snd => .prod (map f fst) (map f snd)
 
 /-- Combine two hierarchical tuples leafwise. -/
-@[inline, specialize] def map₂ {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) :
+@[inline, specialize] def map₂ (f : α → β → γ) :
     {p : Profile} → HTuple α p → HTuple β p → HTuple γ p
   | .leaf, .leaf a, .leaf b => .leaf (f a b)
   | .unit, .unit, .unit => .unit
   | .prod _ _, .prod a₀ a₁, .prod b₀ b₁ => .prod (map₂ f a₀ b₀) (map₂ f a₁ b₁)
 
-abbrev zipWith := @map₂
-
 /-- Fold a hierarchical tuple using one operation for leaves and one for products. -/
-@[inline, specialize] def fold {α : Type u} {β : Type v} [Zero β] (leaf : α → β) (prod : β → β → β) :
+@[inline, specialize] def fold [Zero β] (leaf : α → β) (prod : β → β → β) :
     {p : Profile} → HTuple α p → β
   | .unit, .unit => 0
   | .leaf, .leaf value => leaf value
   | .prod _ _, .prod fst snd => prod (fold leaf prod fst) (fold leaf prod snd)
 
-/-- Fold a hierarchical tuple into an additive monoid-like target. -/
-@[inline, specialize] def foldMap {α : Type u} {β : Type v} [Zero β] [Add β] (f : α → β) {p : Profile}
-    (x : HTuple α p) : β :=
-  x.fold f (· + ·)
-
 /-- Sum a leafwise operation over two hierarchical tuples of the same profile. -/
-@[inline, specialize] def innerWith {α : Type u} {β : Type v} {γ : Type w} [Zero γ] [Add γ]
+@[inline, specialize] def dotWith [Zero γ] [Add γ]
     (f : α → β → γ) : {p : Profile} → HTuple α p → HTuple β p → γ
   | .leaf, .leaf a, .leaf b => f a b
   | .unit, .unit, .unit => 0
-  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => innerWith f x₀ y₀ + innerWith f x₁ y₁
+  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => dotWith f x₀ y₀ + dotWith f x₁ y₁
 
-/-- Natural semimodule inner product over matching hierarchical tuples. -/
-@[inline, specialize] def inner {α : Type u} {β : Type v} [Zero β] [Add β] [SMul α β] {p : Profile}
+/-- Natural semimodule dot product `∑ idxᵢ • strideᵢ` over matching hierarchical tuples. -/
+@[inline, specialize] def dot [Zero β] [Add β] [SMul α β] {p : Profile}
     (idx : HTuple α p) (stride : HTuple β p) : β :=
-  innerWith (fun n d => n • d) idx stride
+  dotWith (fun n d => n • d) idx stride
 
 /-- Number of elements in the bounded rectangle `0...shape`. -/
 @[inline] def numel {p : Profile} : HTuple Nat p → Nat
   | .unit => 1
   | .leaf n => n
   | .prod l r => l.numel * r.numel
+
+@[simp]
+theorem numel_leaf (n : Nat) : (h(n) : HTuple Nat .leaf).numel = n := rfl
+
+@[simp]
+theorem numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
+
+@[simp]
+theorem numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
+    (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
 
 /-- Row-major stride for `0...shape`, with the rightmost coordinate innermost. -/
 @[inline] def rowMajorStride {p : Profile} (shape : HTuple Nat p) : HTuple Nat p :=
@@ -433,8 +475,8 @@ theorem rowMajorIndex_prod_leaf_leaf (i j n m : Nat) :
   | .prod _ _, .prod l r =>
       .prod (colMajorUnflatten l (i % l.numel)) (colMajorUnflatten r (i / l.numel))
 
-theorem inner_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
-    i.inner (stride.map (fun x => n * x)) = n * i.inner stride := by
+theorem dot_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
+    i.dot (stride.map (fun x => n * x)) = n * i.dot stride := by
   induction p with
   | unit =>
       cases i
@@ -448,51 +490,51 @@ theorem inner_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
   | prod p q hp hq =>
       cases i with | prod il ir =>
       cases stride with | prod sl sr =>
-      change il.inner (sl.map (fun x => n * x)) + ir.inner (sr.map (fun x => n * x)) =
-        n * (il.inner sl + ir.inner sr)
+      change il.dot (sl.map (fun x => n * x)) + ir.dot (sr.map (fun x => n * x)) =
+        n * (il.dot sl + ir.dot sr)
       rw [hp il sl, hq ir sr, Nat.left_distrib]
 
 /-- Recursive row-major indexing agrees with evaluating against the row-major stride. -/
-theorem rowMajorIndex_eq_inner_rowMajorStride {p : Profile} (i shape : HTuple Nat p) :
-    rowMajorIndex i shape = i.inner (rowMajorStride shape) := by
+theorem rowMajorIndex_eq_dot_rowMajorStride {p : Profile} (i shape : HTuple Nat p) :
+    rowMajorIndex i shape = i.dot (rowMajorStride shape) := by
   induction p with
   | unit =>
       cases i
       cases shape
-      simp [rowMajorIndex, rowMajorStride, inner, innerWith]
+      simp [rowMajorIndex, rowMajorStride, dot, dotWith]
   | leaf =>
       cases i with | leaf i =>
       cases shape with | leaf shape =>
-      simp [rowMajorIndex, rowMajorStride, inner, innerWith]
+      simp [rowMajorIndex, rowMajorStride, dot, dotWith]
   | prod p q hp hq =>
       cases i with | prod il ir =>
       cases shape with | prod sl sr =>
       change rowMajorIndex ir sr + sr.numel * rowMajorIndex il sl =
-        il.inner ((rowMajorStride sl).map (fun x => sr.numel * x)) + ir.inner (rowMajorStride sr)
-      rw [hp il sl, hq ir sr, inner_map_mul_left]
+        il.dot ((rowMajorStride sl).map (fun x => sr.numel * x)) + ir.dot (rowMajorStride sr)
+      rw [hp il sl, hq ir sr, dot_map_mul_left]
       omega
 
 /-- Recursive column-major indexing agrees with evaluating against the column-major stride. -/
-theorem colMajorIndex_eq_inner_colMajorStride {p : Profile} (i shape : HTuple Nat p) :
-    colMajorIndex i shape = i.inner (colMajorStride shape) := by
+theorem colMajorIndex_eq_dot_colMajorStride {p : Profile} (i shape : HTuple Nat p) :
+    colMajorIndex i shape = i.dot (colMajorStride shape) := by
   induction p with
   | unit =>
       cases i
       cases shape
-      simp [colMajorIndex, colMajorStride, inner, innerWith]
+      simp [colMajorIndex, colMajorStride, dot, dotWith]
   | leaf =>
       cases i with | leaf i =>
       cases shape with | leaf shape =>
-      simp [colMajorIndex, colMajorStride, inner, innerWith]
+      simp [colMajorIndex, colMajorStride, dot, dotWith]
   | prod p q hp hq =>
       cases i with | prod il ir =>
       cases shape with | prod sl sr =>
       change colMajorIndex il sl + sl.numel * colMajorIndex ir sr =
-        il.inner (colMajorStride sl) + ir.inner ((colMajorStride sr).map (fun x => sl.numel * x))
-      rw [hp il sl, hq ir sr, inner_map_mul_left]
+        il.dot (colMajorStride sl) + ir.dot ((colMajorStride sr).map (fun x => sl.numel * x))
+      rw [hp il sl, hq ir sr, dot_map_mul_left]
 
 /-- The leaf values of a hierarchical tuple in left-to-right order. -/
-@[inline] def toList {α : Type u} : {p : Profile} → HTuple α p → List α
+@[inline] def toList : {p : Profile} → HTuple α p → List α
   | .unit, .unit => []
   | .leaf, .leaf value => [value]
   | .prod _ _, .prod fst snd => fst.toList ++ snd.toList
@@ -505,13 +547,13 @@ def toVector {r} (x : HTuple α r) : Vector α r.size :=
   | .prod x y => x.toVector ++ y.toVector
 
 @[simp]
-theorem length_toList {α : Type u} : {p : Profile} → (x : HTuple α p) → x.toList.length = p.size
+theorem length_toList : {p : Profile} → (x : HTuple α p) → x.toList.length = p.size
   | .leaf, .leaf _ => rfl
   | .unit, .unit => rfl
   | .prod _ _, .prod fst snd => by
       simp [toList, length_toList fst, length_toList snd]
 
-theorem toList_injective {α : Type u} {p : Profile} :
+theorem toList_injective {p : Profile} :
     Function.Injective (fun x : HTuple α p => x.toList) := by
   induction p with
   | unit =>
@@ -541,32 +583,32 @@ theorem toList_injective {α : Type u} {p : Profile} :
 def eraseProfile {α p} (x : HTuple α p) : (p' : HTuple.Profile) × HTuple α p' := ⟨p, x⟩
 
 /-- Left projection from a product-profile tuple. -/
-@[inline] def fst {α : Type u} {p q : Profile} : HTuple α (.prod p q) → HTuple α p
+@[inline] def fst {p q : Profile} : HTuple α (.prod p q) → HTuple α p
   | .prod x _ => x
 
 /-- Right projection from a product-profile tuple. -/
-@[inline] def snd {α : Type u} {p q : Profile} : HTuple α (.prod p q) → HTuple α q
+@[inline] def snd {p q : Profile} : HTuple α (.prod p q) → HTuple α q
   | .prod _ y => y
 
 @[simp]
-theorem fst_prod {α : Type u} {p q : Profile} (x : HTuple α p) (y : HTuple α q) :
+theorem fst_prod {p q : Profile} (x : HTuple α p) (y : HTuple α q) :
     fst (.prod x y) = x := rfl
 
 @[simp]
-theorem snd_prod {α : Type u} {p q : Profile} (x : HTuple α p) (y : HTuple α q) :
+theorem snd_prod {p q : Profile} (x : HTuple α p) (y : HTuple α q) :
     snd (.prod x y) = y := rfl
 
 @[simp]
-theorem map_leaf {α : Type u} {β : Type v} (f : α → β) (value : α) :
+theorem map_leaf (f : α → β) (value : α) :
     map f (.leaf value) = .leaf (f value) := rfl
 
 @[simp]
-theorem map_prod {α : Type u} {β : Type v} (f : α → β)
+theorem map_prod (f : α → β)
     {p q : Profile} (fst : HTuple α p) (snd : HTuple α q) :
     map f (.prod fst snd) = .prod (map f fst) (map f snd) := rfl
 
 @[simp]
-theorem map_map {α : Type u} {β : Type v} {γ : Type w}
+theorem map_map
     (g : β → γ) (f : α → β) {p : Profile} (x : HTuple α p) :
     map g (map f x) = map (fun a => g (f a)) x := by
   induction p with
@@ -580,7 +622,7 @@ theorem map_map {α : Type u} {β : Type v} {γ : Type w}
       simp [hp, hq]
 
 @[simp]
-theorem map_id {α : Type u} {p : Profile} (x : HTuple α p) :
+theorem map_id {p : Profile} (x : HTuple α p) :
     map id x = x := by
   induction p with
   | unit =>
@@ -593,36 +635,36 @@ theorem map_id {α : Type u} {p : Profile} (x : HTuple α p) :
       simp [hp, hq]
 
 @[simp]
-theorem map_id_fun {α : Type u} {p : Profile} (x : HTuple α p) :
+theorem map_id_fun {p : Profile} (x : HTuple α p) :
     map (fun a => a) x = x := by
   change map id x = x
   exact map_id x
 
 @[simp]
-theorem map₂_leaf {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) (a : α) (b : β) :
+theorem map₂_leaf (f : α → β → γ) (a : α) (b : β) :
     map₂ f (.leaf a) (.leaf b) = .leaf (f a b) := rfl
 
 @[simp]
-theorem map₂_prod {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ)
+theorem map₂_prod (f : α → β → γ)
     {p q : Profile} (a₀ : HTuple α p) (a₁ : HTuple α q) (b₀ : HTuple β p) (b₁ : HTuple β q) :
     map₂ f (.prod a₀ a₁) (.prod b₀ b₁) = .prod (map₂ f a₀ b₀) (map₂ f a₁ b₁) := rfl
 
 @[simp]
-theorem map_unit {α : Type u} {β : Type v} (f : α → β) :
+theorem map_unit (f : α → β) :
     map f (HTuple.unit : HTuple α .unit) = HTuple.unit := rfl
 
 @[simp]
-theorem map₂_unit {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) :
+theorem map₂_unit (f : α → β → γ) :
     map₂ f (HTuple.unit : HTuple α .unit) HTuple.unit = HTuple.unit := rfl
 
 @[simp]
-theorem toList_leaf {α : Type u} (value : α) : toList (.leaf value) = [value] := rfl
+theorem toList_leaf (value : α) : toList (.leaf value) = [value] := rfl
 
 @[simp]
-theorem toList_unit {α : Type u} : toList (HTuple.unit : HTuple α .unit) = [] := rfl
+theorem toList_unit : toList (HTuple.unit : HTuple α .unit) = [] := rfl
 
 @[simp]
-theorem toList_prod {α : Type u} {p q : Profile} (fst : HTuple α p) (snd : HTuple α q) :
+theorem toList_prod {p q : Profile} (fst : HTuple α p) (snd : HTuple α q) :
     toList (.prod fst snd) = fst.toList ++ snd.toList := rfl
 
 /-- A selector for one leaf of a hierarchical tuple. -/
@@ -696,47 +738,62 @@ theorem ofFin_toFin : ∀ {p : Profile} (i : Index p), ofFin p i.toFin = i
   left_inv := ofFin_toFin
   right_inv := toFin_ofFin
 
+/-- The leaf selectors of a product profile are those of the left or of the right profile. -/
+def prodEquiv (p q : Profile) : Index (.prod p q) ≃ Index p ⊕ Index q where
+  toFun
+    | .left i => .inl i
+    | .right i => .inr i
+  invFun := Sum.elim .left .right
+  left_inv := by
+    intro i
+    cases i <;> rfl
+  right_inv := by
+    intro i
+    cases i <;> rfl
+
+instance (p : Profile) : Fintype (Index p) := Fintype.ofEquiv _ (equivFin p).symm
+
 end Index
 
 /-- Build a hierarchical tuple by giving a value for each leaf index. -/
-@[inline, specialize] def ofFn {α : Type u} : {p : Profile} → (Index p → α) → HTuple α p
+@[inline, specialize] def ofFn : {p : Profile} → (Index p → α) → HTuple α p
   | .unit, _ => .unit
   | .leaf, f => .leaf (f .leaf)
   | .prod _ _, f => .prod (ofFn fun i => f (.left i)) (ofFn fun i => f (.right i))
 
 /-- Read a leaf selected by `HTuple.Index`. -/
-@[inline] def get {α : Type u} : {p : Profile} → HTuple α p → Index p → α
+@[inline] def get : {p : Profile} → HTuple α p → Index p → α
   | .unit, .unit, i => nomatch i
   | .leaf, .leaf value, .leaf => value
   | .prod _ _, .prod fst _, .left i => fst.get i
   | .prod _ _, .prod _ snd, .right i => snd.get i
 
 /-- Replace a leaf selected by `HTuple.Index`. -/
-@[inline] def set {α : Type u} : {p : Profile} → HTuple α p → Index p → α → HTuple α p
+@[inline] def set : {p : Profile} → HTuple α p → Index p → α → HTuple α p
   | .unit, .unit, i, _ => nomatch i
   | .leaf, .leaf _, .leaf, value => .leaf value
   | .prod _ _, .prod fst snd, .left i, value => .prod (fst.set i value) snd
   | .prod _ _, .prod fst snd, .right i, value => .prod fst (snd.set i value)
 
 /-- Modify a leaf selected by `HTuple.Index`. -/
-@[inline, specialize] def modify {α : Type u} {p : Profile} (x : HTuple α p) (i : Index p) (f : α → α) : HTuple α p :=
+@[inline, specialize] def modify {p : Profile} (x : HTuple α p) (i : Index p) (f : α → α) : HTuple α p :=
   x.set i (f (x.get i))
 
 @[simp]
-theorem get_leaf {α : Type u} (value : α) : get (.leaf value) .leaf = value := rfl
+theorem get_leaf (value : α) : get (.leaf value) .leaf = value := rfl
 
 @[simp]
-theorem get_prod_left {α : Type u} {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
+theorem get_prod_left {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
     (i : Index p) :
     get (.prod fst snd) (.left i) = fst.get i := rfl
 
 @[simp]
-theorem get_prod_right {α : Type u} {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
+theorem get_prod_right {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
     (i : Index q) :
     get (.prod fst snd) (.right i) = snd.get i := rfl
 
 @[simp]
-theorem get_map {α : Type u} {β : Type v} (f : α → β) {p : Profile}
+theorem get_map (f : α → β) {p : Profile}
     (x : HTuple α p) (i : Index p) :
     (map f x).get i = f (x.get i) := by
   induction p with
@@ -750,20 +807,36 @@ theorem get_map {α : Type u} {β : Type v} (f : α → β) {p : Profile}
       cases i <;> simp [hp, hq]
 
 @[simp]
-theorem set_leaf {α : Type u} (old value : α) : set (.leaf old) .leaf value = .leaf value := rfl
+theorem get_map₂ (f : α → β → γ) {p : Profile}
+    (x : HTuple α p) (y : HTuple β p) (i : Index p) :
+    (map₂ f x y).get i = f (x.get i) (y.get i) := by
+  induction p with
+  | unit => exact nomatch i
+  | leaf =>
+      cases x with | leaf a =>
+      cases y with | leaf b =>
+      cases i
+      rfl
+  | prod p q hp hq =>
+      cases x with | prod a₀ a₁ =>
+      cases y with | prod b₀ b₁ =>
+      cases i <;> simp [hp, hq]
 
 @[simp]
-theorem set_prod_left {α : Type u} {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
+theorem set_leaf (old value : α) : set (.leaf old) .leaf value = .leaf value := rfl
+
+@[simp]
+theorem set_prod_left {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
     (i : Index p) (value : α) :
     set (.prod fst snd) (.left i) value = .prod (fst.set i value) snd := rfl
 
 @[simp]
-theorem set_prod_right {α : Type u} {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
+theorem set_prod_right {p q : Profile} (fst : HTuple α p) (snd : HTuple α q)
     (i : Index q) (value : α) :
     set (.prod fst snd) (.right i) value = .prod fst (snd.set i value) := rfl
 
 @[simp]
-theorem get_ofFn {α : Type u} {p : Profile} (f : Index p → α) (i : Index p) :
+theorem get_ofFn {p : Profile} (f : Index p → α) (i : Index p) :
     (ofFn f).get i = f i := by
   induction p with
   | unit => exact nomatch i
@@ -771,7 +844,7 @@ theorem get_ofFn {α : Type u} {p : Profile} (f : Index p → α) (i : Index p) 
   | prod p q hp hq => cases i <;> simp [ofFn, hp, hq]
 
 @[simp]
-theorem ofFn_get {α : Type u} {p : Profile} (x : HTuple α p) :
+theorem ofFn_get {p : Profile} (x : HTuple α p) :
     ofFn (fun i => x.get i) = x := by
   induction p with
   | unit =>
@@ -784,39 +857,39 @@ theorem ofFn_get {α : Type u} {p : Profile} (x : HTuple α p) :
       simp [ofFn, hp, hq]
 
 /-- Flatten an `HTuple` of `HTuple`s by multiplying their profiles. -/
-@[inline] def join {α : Type u} {p : Profile} : {q : Profile} →
+@[inline] def join {p : Profile} : {q : Profile} →
     HTuple (HTuple α p) q → HTuple α (p.tmul q)
   | .leaf, .leaf x => x
   | .unit, .unit => .unit
   | .prod _ _, .prod x₁ x₂ => .prod x₁.join x₂.join
 
 /-- Split an `HTuple` over a product profile into an `HTuple` of `HTuple`s. -/
-@[inline] def split {α : Type u} {p : Profile} : {q : Profile} →
+@[inline] def split {p : Profile} : {q : Profile} →
     HTuple α (p.tmul q) → HTuple (HTuple α p) q
   | .unit, .unit => .unit
   | .leaf, x => .leaf x
   | .prod _ _, .prod x₁ x₂ => .prod x₁.split x₂.split
 
 @[simp]
-theorem join_leaf {α : Type u} {p : Profile} (x : HTuple α p) :
+theorem join_leaf {p : Profile} (x : HTuple α p) :
     join (.leaf x) = x := rfl
 
 @[simp]
-theorem join_prod {α : Type u} {p q r : Profile}
+theorem join_prod {p q r : Profile}
     (x : HTuple (HTuple α p) q) (y : HTuple (HTuple α p) r) :
     join (.prod x y) = .prod x.join y.join := rfl
 
 @[simp]
-theorem split_leaf {α : Type u} {p : Profile} (x : HTuple α p) :
+theorem split_leaf {p : Profile} (x : HTuple α p) :
     split (q := .leaf) x = .leaf x := rfl
 
 @[simp]
-theorem split_prod {α : Type u} {p q r : Profile}
+theorem split_prod {p q r : Profile}
     (x : HTuple α (p.tmul q)) (y : HTuple α (p.tmul r)) :
     split (q := .prod q r) (.prod x y) = .prod x.split y.split := rfl
 
 @[simp]
-theorem join_split {α : Type u} {p q : Profile} (x : HTuple α (p.tmul q)) :
+theorem join_split {p q : Profile} (x : HTuple α (p.tmul q)) :
     join (split (p := p) (q := q) x) = x := by
   induction q with
   | unit => cases x; rfl
@@ -825,7 +898,7 @@ theorem join_split {α : Type u} {p q : Profile} (x : HTuple α (p.tmul q)) :
       cases x with | prod x y => simp [hq, hr]
 
 @[simp]
-theorem split_join {α : Type u} {p q : Profile} (x : HTuple (HTuple α p) q) :
+theorem split_join {p q : Profile} (x : HTuple (HTuple α p) q) :
     split (join x) = x := by
   induction q with
   | unit => cases x; rfl
@@ -835,7 +908,7 @@ theorem split_join {α : Type u} {p q : Profile} (x : HTuple (HTuple α p) q) :
 
 /-- Equivalence between nested tuples and tuples over product profiles. -/
 @[simps! apply symm_apply]
-def joinEquiv {α : Type u} (p q : Profile) : HTuple (HTuple α p) q ≃ HTuple α (p.tmul q) where
+def joinEquiv (p q : Profile) : HTuple (HTuple α p) q ≃ HTuple α (p.tmul q) where
   toFun := join
   invFun := split
   left_inv := split_join

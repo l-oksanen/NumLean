@@ -34,7 +34,7 @@ example : underflowBound ℝ = 0 := underflowBound_real
 /-- The toolkit's summation bound at `ℝ` through `isRoundingModel`: every order of summation is
 exact. -/
 example {α : Type} (f : α → ℝ) (t : NumLean.Rounding.SumTree α) :
-    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| = 0 := by
+    |toReal (t.eval f) - t.eval (fun a => toReal (f a))| = 0 := by
   have hd : Rounding.GammaValid (unitRoundoff ℝ) t.depth := by
     rw [unitRoundoff_real]; simp [Rounding.GammaValid]
   have h := NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := ℝ))
@@ -57,7 +57,7 @@ example : IEEEBinary.format Float = .binary64 := rfl
 
 /-- A generic lemma of the layer, used at `Float`. -/
 example {a b : Float} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
-    toReal (ROps.max a b) = max (toReal a) (toReal b) := IEEEBinary.max_exact ha hb
+    toReal (ROps.max a b) = max (toReal a) (toReal b) := IEEEBinary.toReal_max ha hb
 
 /-! ### The `IEEEBinary` layer at `Float32` -/
 
@@ -67,11 +67,11 @@ example : IEEEBinary.format Float32 = .binary32 := rfl
 
 /-- A generic lemma of the layer, used at `Float32`. -/
 example {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
-    toReal (ROps.min a b) = min (toReal a) (toReal b) := IEEEBinary.min_exact ha hb
+    toReal (ROps.min a b) = min (toReal a) (toReal b) := IEEEBinary.toReal_min ha hb
 
-example : unitRoundoff Float = 2 ^ (-53 : ℤ) := Float.unitRoundoff_eq_two_zpow
+example : unitRoundoff Float = 2 ^ (-53 : ℤ) := Float64.unitRoundoff_eq_two_zpow
 example : unitRoundoff Float32 = 2 ^ (-24 : ℤ) := Float32.unitRoundoff_eq_two_zpow
-example : underflowBound Float = 2 ^ (-1075 : ℤ) := Float.underflowBound_eq_two_zpow
+example : underflowBound Float = 2 ^ (-1075 : ℤ) := Float64.underflowBound_eq_two_zpow
 example : underflowBound Float32 = 2 ^ (-150 : ℤ) := Float32.underflowBound_eq_two_zpow
 
 /-- `IsFinite` is a decidable `Prop` (decided by the `Bool` test `isFinite`): `decide` proves it for a literal. -/
@@ -95,17 +95,17 @@ def safeAdd (a b : Float) :
 if the computed sum is finite its error is at most `γ_d Σ |xᵢ|`. -/
 example {α : Type} (f : α → Float) (t : NumLean.Rounding.SumTree α)
     (hfin : ROps.IsFinite (t.eval f)) (hd : Rounding.GammaValid (unitRoundoff Float) t.depth) :
-    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
+    |toReal (t.eval f) - t.eval (fun a => toReal (f a))| ≤
       NumLean.Rounding.gamma (unitRoundoff Float) t.depth *
-        t.sumLeaves (fun a => |toReal (f a)|) :=
+        t.eval (fun a => |toReal (f a)|) :=
   NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float)) t
     hfin hd
 
 example {α : Type} (f : α → Float32) (t : NumLean.Rounding.SumTree α)
     (hfin : ROps.IsFinite (t.eval f)) (hd : Rounding.GammaValid (unitRoundoff Float32) t.depth) :
-    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
+    |toReal (t.eval f) - t.eval (fun a => toReal (f a))| ≤
       NumLean.Rounding.gamma (unitRoundoff Float32) t.depth *
-        t.sumLeaves (fun a => |toReal (f a)|) :=
+        t.eval (fun a => |toReal (f a)|) :=
   NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float32)) t
     hfin hd
 
@@ -125,6 +125,6 @@ example (z w : Complex64) (h : ROps.IsFinite (RCOps.re (R := Float) (z * w))) :
             |toReal (RCOps.im (R := Float) z) * toReal (RCOps.im (R := Float) w)|) +
         2 * (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingRCOps.re_mul_error_le (R := Float) z w h
-  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
 end NumLean.Tests.Rounding

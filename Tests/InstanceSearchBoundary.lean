@@ -104,7 +104,7 @@ example {K : Type} [RingOps K] [LawfulRingOps K] : CommRing K := inferInstance
 example {K X : Type} [SemiringOps K] [LawfulSemiringOps K] [AddMonoidOps X]
     [LawfulAddMonoidOps X] [SMul K X] [LawfulModuleOps K X] : Module K X := inferInstance
 
-noncomputable example {R K : Type} [NormedFieldOps R K] [ToReal R]
+noncomputable example {R K : Type} [RNorm K R] [FieldOps K] [ToReal R]
     [LawfulNormedFieldOps K] : NormedField K := inferInstance
 
 end Positive

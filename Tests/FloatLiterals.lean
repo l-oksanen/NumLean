@@ -29,9 +29,9 @@ example {R K : Type} [FieldOps R] [RCOps R K] : OfScientific K := inferInstance
 example (n : ℤ) : (n : Float) = n.toFloat := rfl
 example (n : ℤ) : (n : Float32) = n.toFloat32 := rfl
 
--- the rational casts are `NumLean.Float.ofRat`/`NumLean.Float32.ofRat`
-example (q : ℚ) : (q : Float) = NumLean.Float.ofRat q := rfl
-example (q : ℚ≥0) : (q : Float) = NumLean.Float.ofRat q := rfl
+-- the rational casts are `NumLean.Float64.ofRat`/`NumLean.Float32.ofRat`
+example (q : ℚ) : (q : Float) = NumLean.Float64.ofRat q := rfl
+example (q : ℚ≥0) : (q : Float) = NumLean.Float64.ofRat q := rfl
 example (q : ℚ) : (q : Float32) = NumLean.Float32.ofRat q := rfl
 example (q : ℚ≥0) : (q : Float32) = NumLean.Float32.ofRat q := rfl
 

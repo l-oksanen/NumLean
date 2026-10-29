@@ -1,6 +1,5 @@
 module
 
-public import NumLean.Data.Scalars.UInt8
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Tensor.Basic
 
@@ -49,5 +48,17 @@ def run : IO Unit := do
   let w : Tensor UInt64 (Fin 2) := Tensor.ofFn fun i => 0xFFFFFFFFFFFFFFFF - i.val.toUInt64
   check "UInt64 large entries" <|
     w[(0 : Fin 2)] == 0xFFFFFFFFFFFFFFFF && w[(1 : Fin 2)] == 0xFFFFFFFFFFFFFFFE
+
+/-! ## Instances and indexing (moved from the library files) -/
+
+example : Tensor Int32 (Fin 3) := Tensor.ofFn fun i : Fin 3 => (Int32.ofInt i.val)
+
+example (x : Tensor Int32 (Fin 3)) : Int32 := x[(1 : Fin 3)]
+
+example : Tensor UInt64 (Fin 3) := Tensor.ofFn fun i : Fin 3 => (i.val.toUInt64)
+
+example (x : Tensor UInt64 (Fin 3)) : UInt64 := x[(2 : Fin 3)]
+
+example : Interfaces.Algebra.SemiringOps UInt8 := inferInstance
 
 end NumLean.Tests.IntegerTensors

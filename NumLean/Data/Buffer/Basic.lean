@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Data.ByteRepr
+public import NumLean.Mathlib.Data.Nat.Block
+public import NumLean.Mathlib.Logic.HEq
 
 /-!
 # `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
@@ -26,24 +28,13 @@ open ByteRepr
 
 namespace Buffer
 
-/-- Element `i` of a byte array with `s / n` elements of `n` bytes fits in it. -/
-theorem mul_add_le_of_lt_div {i s n : Nat} (h : i < s / n) : i * n + n ≤ s := by
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · simp at h
-  · have := (Nat.le_div_iff_mul_le hn).mp h
-    rwa [Nat.succ_mul] at this
-
-/-- Element `i < m` of `m` elements of `n` bytes ends within `m * n` bytes. -/
-theorem mul_add_le_mul {i m : Nat} (n : Nat) (h : i < m) : i * n + n ≤ m * n := by
-  have := Nat.mul_le_mul_right n h
-  rwa [Nat.succ_mul] at this
-
 /-- Two byte arrays represent the same buffer of `K`: they hold the same number of elements and
 the elements decoded at `i * n` agree. -/
 def Rel (K : Type) {n : Nat} [ByteRepr K n] (a b : ByteArray) : Prop :=
   a.size / n = b.size / n ∧
     ∀ i (ha : i < a.size / n) (hb : i < b.size / n),
-      (read a (i * n) (mul_add_le_of_lt_div ha) : K) = read b (i * n) (mul_add_le_of_lt_div hb)
+      (read a (i * n) (Nat.mul_add_le_of_lt_div ha) : K) =
+        read b (i * n) (Nat.mul_add_le_of_lt_div hb)
 
 end Buffer
 
@@ -65,12 +56,6 @@ variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 @[simp] theorem size_ofByteArray (bs : ByteArray) : (ofByteArray bs : Buffer K).size = bs.size / n :=
   rfl
 
-theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = t)
-    {F : (i : ι) → idx i < s → α} {G : (i : ι) → idx i < t → α}
-    (h : ∀ i hs ht, F i hs = G i ht) : F ≍ G := by
-  subst hst
-  exact heq_of_eq (funext fun i => funext fun hs => h i hs hs)
-
 /-- Lift a bounded access on the bytes to the buffer. The index `i : ι` is in bounds when
 `idx i < size xs`. This is the single dependent lift used by `get` and `uget`; it is erased to
 `f bs i h` at run time. -/
@@ -79,7 +64,7 @@ theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = 
     (hf : ∀ a b, Rel K a b → ∀ i ha hb, f a i ha = f b i hb)
     (xs : Buffer K) : (i : ι) → idx i < xs.size → α :=
   Quot.hrecOn (motive := fun xs : Buffer K => (i : ι) → idx i < xs.size → α) xs f
-    (fun a b h => heq_of_size_eq h.1 (hf a b h))
+    (fun a b h => heq_of_forall_lt_eq h.1 (hf a b h))
 
 @[simp] theorem liftIdx_ofByteArray {ι α : Type} (idx : ι → Nat)
     (f : (bs : ByteArray) → (i : ι) → idx i < bs.size / n → α)
@@ -88,18 +73,13 @@ theorem heq_of_size_eq {ι α : Type} {idx : ι → Nat} {s t : Nat} (hst : s = 
     liftIdx idx f hf (ofByteArray bs) i h = f bs i h :=
   rfl
 
-theorem heq_of_size_eq_of_prop {α : Type} {P : Nat → Prop} {s t : Nat} (hst : s = t)
-    {F : P s → α} {G : P t → α} (h : ∀ hs ht, F hs = G ht) : F ≍ G := by
-  subst hst
-  exact heq_of_eq (funext fun hs => h hs hs)
-
 /-- Lift an operation on the bytes that needs a hypothesis `P` on the number of elements (a bound
 such as `off + len ≤ size`) to the buffer. Like `liftIdx`, it is erased to `f bs h` at run time. -/
 @[inline] def liftSize {α : Type} (P : Nat → Prop) (f : (bs : ByteArray) → P (bs.size / n) → α)
     (hf : ∀ a b, Rel K a b → ∀ ha hb, f a ha = f b hb)
     (xs : Buffer K) : P xs.size → α :=
   Quot.hrecOn (motive := fun xs : Buffer K => P xs.size → α) xs f
-    (fun a b h => heq_of_size_eq_of_prop h.1 (hf a b h))
+    (fun a b h => heq_of_forall_pred_eq h.1 (hf a b h))
 
 @[simp] theorem liftSize_ofByteArray {α : Type} (P : Nat → Prop)
     (f : (bs : ByteArray) → P (bs.size / n) → α) (hf : ∀ a b, Rel K a b → ∀ ha hb, f a ha = f b hb)
@@ -109,16 +89,16 @@ such as `off + len ≤ size`) to the buffer. Like `liftIdx`, it is erased to `f 
 
 /-- Element `i`. -/
 @[inline] def get (xs : Buffer K) (i : Nat) (h : i < xs.size) : K :=
-  liftIdx (fun i => i) (fun bs i h => readElem bs i (mul_add_le_of_lt_div h))
+  liftIdx (fun i => i) (fun bs i h => readElem bs i (Nat.mul_add_le_of_lt_div h))
     (fun _ _ hab i ha hb => hab.2 i ha hb) xs i h
 
 /-- Element `i`, with a `USize` index. -/
 @[inline] def uget (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) : K :=
-  liftIdx USize.toNat (fun bs i h => ureadElem bs i (mul_add_le_of_lt_div h))
+  liftIdx USize.toNat (fun bs i h => ureadElem bs i (Nat.mul_add_le_of_lt_div h))
     (fun _ _ hab i ha hb => hab.2 i.toNat ha hb) xs i h
 
 theorem get_ofByteArray (bs : ByteArray) (i : Nat) (h : i < (ofByteArray bs : Buffer K).size) :
-    (ofByteArray bs : Buffer K).get i h = read bs (i * n) (mul_add_le_of_lt_div h) :=
+    (ofByteArray bs : Buffer K).get i h = read bs (i * n) (Nat.mul_add_le_of_lt_div h) :=
   rfl
 
 @[simp] theorem uget_eq_get (xs : Buffer K) (i : USize) (h : i.toNat < xs.size) :
@@ -134,7 +114,8 @@ def toArray (xs : Buffer K) : Array K :=
 def ofArray.loop (a : Array K) (i : Nat) (bs : ByteArray) (hs : bs.size = a.size * n) :
     ByteArray :=
   if hi : i < a.size then
-    loop a (i + 1) (write bs (i * n) a[i] (hs ▸ mul_add_le_mul n hi)) (by rw [size_write]; exact hs)
+    loop a (i + 1) (write bs (i * n) a[i] (hs ▸ Nat.mul_add_le_mul_of_lt n hi))
+      (by rw [size_write]; exact hs)
   else
     bs
 termination_by a.size - i
@@ -184,7 +165,7 @@ Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof
   if h : i < xs.size then xs.get i h else d
 
 /-- `get!` at run time: as `getDImpl`, with `default` evaluated only out of bounds (a closed term
-such as `default : Float` passed as the argument `d` would be read from its lazily initialised cell
+such as `default : Float64` passed as the argument `d` would be read from its lazily initialised cell
 at every call).
 Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof` bound of
 `ureadElem` holds and the index is a scalar below the byte size, as `Bytes.unboxIndex` needs. -/
@@ -198,6 +179,22 @@ Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof
 (no panic path in the caller's loop). -/
 @[implemented_by getBangImpl] def get! [Inhabited K] (xs : Buffer K) (i : Nat) : K :=
   xs.getD i default
+
+/-- `getNat!` at run time: the body of `getBangImpl` at `UInt64`, with the conversion to `Nat`.
+Inlined, with the `UInt64` read written out here: inside the generic definitions of `Ragged` the
+compiler does not specialise `get!`, and a call of it there is a call to the generic `getBangImpl`
+that boxes the `UInt64`.
+Sound for the reasons of `getBangImpl`. -/
+@[inline] unsafe def getNatBangImpl (xs : Buffer UInt64) (i : Nat) : Nat :=
+  let bs := unsafeToByteArray xs
+  if Bytes.ltSizeDiv bs i (nUSize (X := UInt64)) then
+    (ureadElem bs (Bytes.unboxIndex i) lcProof : UInt64).toNat
+  else 0
+
+/-- Element `i` of a packed `UInt64` array as a `Nat` (`0` out of bounds): the read of the keys,
+permutations and offsets of `Lookup`, `Ragged` and `Bucket`. -/
+@[implemented_by getNatBangImpl] def getNat! (xs : Buffer UInt64) (i : Nat) : Nat :=
+  (xs.get! i).toNat
 
 /-! ### Laws -/
 
@@ -238,6 +235,9 @@ theorem toArray_injective : Function.Injective (toArray : Buffer K → Array K) 
 theorem get!_eq_getD [Inhabited K] (xs : Buffer K) (i : Nat) : xs.get! i = xs.getD i default :=
   rfl
 
+theorem getNat!_eq (xs : Buffer UInt64) (i : Nat) : xs.getNat! i = (xs.get! i).toNat :=
+  rfl
+
 omit [NeZero n] in
 theorem size_ofArray_loop (a : Array K) (i : Nat) (bs : ByteArray) (hs : bs.size = a.size * n) :
     (ofArray.loop a i bs hs).size = bs.size := by
@@ -254,7 +254,7 @@ theorem read_ofArray_loop_of_lt (a : Array K) (j : Nat) (bs : ByteArray)
   fun_induction ofArray.loop with
   | case1 j bs hs hj ih =>
     rw [ih (by omega) h (by rw [size_write]; exact h')]
-    exact read_write_of_disjoint _ _ (Or.inl (mul_add_le_mul n hij))
+    exact read_write_of_disjoint _ _ (Or.inl (Nat.mul_add_le_mul_of_lt n hij))
   | case2 => rfl
 
 omit [NeZero n] in
@@ -268,7 +268,7 @@ theorem read_ofArray_loop_of_le (a : Array K) (j : Nat) (bs : ByteArray)
     rcases Nat.lt_or_eq_of_le hji with hlt | rfl
     · exact ih hlt h
     · rw [read_ofArray_loop_of_lt _ _ _ _ (Nat.lt_succ_self _) _
-        (by rw [size_write, hs]; exact mul_add_le_mul n hi)]
+        (by rw [size_write, hs]; exact Nat.mul_add_le_mul_of_lt n hi)]
       exact read_write
   | case2 j bs hs hj => exact absurd (Nat.lt_of_le_of_lt hji hi) hj
 
@@ -302,6 +302,10 @@ literal. -/
 @[simp] theorem get!_ofArray [Inhabited K] (a : Array K) (i : Nat) :
     (ofArray a).get! i = a.getD i default :=
   getD_ofArray ..
+
+@[simp] theorem getNat!_ofArray (a : Array UInt64) (i : Nat) :
+    (ofArray a).getNat! i = (a.getD i default).toNat :=
+  congrArg UInt64.toNat (get!_ofArray ..)
 
 @[simp] theorem size_emptyWithCapacity (c : Nat) : (emptyWithCapacity c : Buffer K).size = 0 :=
   Nat.zero_div n

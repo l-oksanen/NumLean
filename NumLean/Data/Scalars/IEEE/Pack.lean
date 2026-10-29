@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Data.Scalars.IEEE.Round
-public import NumLean.Data.Scalars.IEEE.Bits
+public import Init.Data.Float.Model.Float
+public import Batteries.Data.Float.Lemmas
 @[expose] public section
 
 /-!
@@ -15,6 +16,12 @@ Batteries (`pack_unpack_of_valid`, in `Batteries.Data.Float.Lemmas`).
 namespace Float.Model.UnpackedFloat
 
 variable {spec : Format}
+
+/-- Prepending the implicit bit to a mantissa adds `2 ^ n`. -/
+theorem toNat_one_append {n : Nat} (m : BitVec n) : (1#1 ++ m).toNat = 2 ^ n + m.toNat := by
+  rw [BitVec.toNat_append, Nat.shiftLeft_eq, BitVec.toNat_one, Nat.one_mul,
+    ← Nat.mul_one (2 ^ n), Nat.two_pow_add_eq_or_of_lt m.isLt 1]
+  decide
 
 private theorem allOnes_ne_zero (spec : Format) : (-1#spec.exponentBits) ≠ 0#_ := by
   have := spec.he
@@ -132,7 +139,7 @@ theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {
   have hov : ¬ 2 ^ spec.exponentBits ≤ biased + 1 := by
     unfold FitsExponentRange at hno; rw [hbiased] at hno; omega
   simp only [hov, ↓reduceIte]
-  have hl := Nat.log2_bounds hm.ne'
+  have hl := (Nat.log2_eq_iff hm.ne').mp rfl
   have hEpos : 2 ≤ 2 ^ spec.exponentBits := by
     calc 2 = 2 ^ 1 := rfl
       _ ≤ _ := Nat.pow_le_pow_right (by norm_num) (by omega)
@@ -186,6 +193,22 @@ theorem unpack_pack_finite_of_fitsExponentRange {s : Sign} {m : ℕ} {e : ℤ} {
       ite_true, dite_false, hmt]
     congr 1
     rw [hsub.2]; simp; ring
+
+/-- Packing does not overflow for values below `2^K` when `K` fits the exponent range. -/
+theorem unpack_pack_finite_of_lt {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
+    (hc : IsCanonical spec (.finite s m e hm)) (K : ℤ) (hv : (m : ℝ) * 2 ^ e < 2 ^ K)
+    (hK : K + spec.exponentBias + spec.mantissaBitsWithoutImplicit + 1 ≤ 2 ^ spec.exponentBits) :
+    UnpackedFloat.unpack spec (UnpackedFloat.pack spec (.finite s m e hm)) = .finite s m e hm := by
+  apply unpack_pack_finite_of_fitsExponentRange hc
+  have h1 : (2 : ℝ) ^ e < 2 ^ K := by
+    have : (1 : ℝ) ≤ m := by exact_mod_cast hm
+    nlinarith [(by positivity : (0 : ℝ) < 2 ^ e)]
+  have heK : e < K := (zpow_lt_zpow_iff_right₀ (by norm_num)).mp h1
+  have hmin := hc.1
+  rw [Format.minExponent_eq] at hmin
+  unfold FitsExponentRange
+  have : ((2 ^ spec.exponentBits : ℕ) : ℤ) = 2 ^ spec.exponentBits := by push_cast; rfl
+  omega
 
 /-- A canonical finite float of magnitude at most `maxFinite` does not overflow. -/
 theorem fitsExponentRange_of_abs_toReal_le {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}

@@ -21,6 +21,14 @@ example : Axpy Complex32 Complex32 := inferInstance
 noncomputable example : Axpy ℝ ℝ := inferInstance
 example : LawfulAxpy ℝ ℝ := inferInstance
 
+-- `•` at `K K` is `Mul.toSMul`: the derived instances compute `a * x + y`
+example (a x y : Float) : Axpy.axpy a x y = a * x + y := rfl
+example (a x y : Float32) : Axpy.axpy a x y = a * x + y := rfl
+example (a x y : Complex64) : Axpy.axpy a x y = a * x + y := rfl
+example (a x y : Complex32) : Axpy.axpy a x y = a * x + y := rfl
+example (a x y : ℝ) : Axpy.axpy a x y = a * x + y := rfl
+example (a x y : ℂ) : Axpy.axpy a x y = a * x + y := rfl
+
 -- no global default instance
 example : Axpy Float (Float × Float) := inferInstance
 example : LawfulAxpy ℝ (ℝ × ℝ) := inferInstance

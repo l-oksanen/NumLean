@@ -46,23 +46,21 @@ theorem Float.tensorGemv_err {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {
           alpha beta A amap x xmap y ymap
           hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         (toReal alpha *
-            (∑ j : Fin cols.numel,
-              let j := fromFin (I := FinHTuple cols) j
+            (∑ j : FinHTuple cols,
               toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
                 toReal (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) +
           toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (cols.numel + 2) *
           (|toReal alpha| *
-              (∑ j : Fin cols.numel,
-                let j := fromFin (I := FinHTuple cols) j
+              (∑ j : FinHTuple cols,
                 |toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
                   toReal (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
             |toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (cols.numel - 1)) *
             |toReal alpha| * cols.numel + 2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Buffer Float) (R := Float)
-    alpha beta A amap x xmap y ymap hymap i hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+    alpha beta A amap x xmap y ymap hymap i hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
+  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
 /-- `tensorDot` on `Buffer Float` with the constants filled in. -/
 theorem Float.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
@@ -72,20 +70,18 @@ theorem Float.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
       xs xmap ys ymap))
     (hn : ((shape.numel : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     |toReal (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float) xs xmap ys ymap) -
-        ∑ j : Fin shape.numel,
-          let j := fromFin (I := FinHTuple shape) j
+        ∑ j : FinHTuple shape,
           toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
             toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) shape.numel *
-          (∑ j : Fin shape.numel,
-            let j := fromFin (I := FinHTuple shape) j
+          (∑ j : FinHTuple shape,
             |toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
               toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
         (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel - 1)) * shape.numel *
           2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Buffer Float) (R := Float)
-    xs xmap ys ymap hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
-  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+    xs xmap ys ymap hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
+  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
 /-- `tensorDot` on `Buffer Complex64` (the native kernel) with the constants filled in
 (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`): the sesquilinear dot product `∑ conj xᵢ yᵢ` errs by at most
@@ -98,21 +94,19 @@ theorem Complex64.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
     (hn : (((shape.numel + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     ‖RCOps.toComplex (TensorRingOps.tensorDot (Ks := Buffer Complex64) (K := Complex64)
           xs xmap ys ymap) -
-        ∑ j : Fin shape.numel,
-          let j := fromFin (I := FinHTuple shape) j
+        ∑ j : FinHTuple shape,
           (starRingEnd ℂ) (RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) *
             RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ ≤
       Real.sqrt 2 * Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel + 1) *
-          (∑ j : Fin shape.numel,
-            let j := fromFin (I := FinHTuple shape) j
+          (∑ j : FinHTuple shape,
             ‖RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ *
               ‖RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖) +
         Real.sqrt 2 * ((1 + Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel - 1)) * shape.numel *
           (2 * (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ))) := by
   have := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Buffer Complex64)
-    (K := Complex64) xs xmap ys ymap hfin (by rwa [Float.unitRoundoff_eq_two_zpow])
+    (K := Complex64) xs xmap ys ymap hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
   simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.atLayout_def] at this
-  rwa [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
 /-- At `ℝ` the `tensorDot` at the identity layouts is the exact sum `∑ k, star xs[k] * ys[k]`
 (`tensorDot_id_eq_sum`; the error bounds have `u = η = 0`). -/
@@ -131,7 +125,7 @@ example {n : Nat} (xs ys : Tensor Float (Fin n))
 
 /-- The `rnorm` of a `Float` tensor with the constants filled in (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`):
 `rnorm x = sqrt (re ⟪x, x⟫)` errs by at most `((1 + u)(1 + 2 γ_N) - 1) ‖x‖ + (1 + u) √D + η` with
-`D = 2 (1 + γ_{N-1}) N η`, `N = nI * nX` the number of scalar components. -/
+`D = 2 * Rounding.loopUnderflow u η N`, `N = nI * nX` the number of scalar components. -/
 theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buffer Float) nX]
     [IndexType I nI] [HasDefaultFlatRepr X (Buffer Float)] (x : Tensor X I)
     (hfin : ROps.IsFinite (RNorm.rnorm x : Float))
@@ -139,12 +133,11 @@ theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buff
     |toReal (RNorm.rnorm x : Float) - ‖toRn x‖| ≤
       ((1 + 2 ^ (-53 : ℤ)) * (1 + 2 * Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX)) - 1) * ‖toRn x‖ +
         (1 + 2 ^ (-53 : ℤ)) *
-          Real.sqrt (2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX - 1)) * (nI * nX : ℕ) *
-            2 ^ (-1075 : ℤ)) +
+          Real.sqrt (2 * Rounding.loopUnderflow (2 ^ (-53 : ℤ)) (2 ^ (-1075 : ℤ)) (nI * nX)) +
         2 ^ (-1075 : ℤ) := by
   have := Tensor.rnorm_error_le (Ks := Buffer Float) (R := Float) x hfin
-    (by rwa [Float.unitRoundoff_eq_two_zpow])
-  simp only [Float.unitRoundoff_eq_two_zpow, Float.underflowBound_eq_two_zpow] at this
+    (by rwa [Float64.unitRoundoff_eq_two_zpow])
+  simp only [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
   exact this
 
 end NumLean.Tests.TensorRounding

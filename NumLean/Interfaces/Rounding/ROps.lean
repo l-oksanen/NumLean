@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
+public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Data.Real.Scientific
 
@@ -24,14 +25,14 @@ Finiteness is `ROps.IsFinite x`.
 
 The arithmetic laws are the single field `LawfulRoundingROps.isRoundingModel`, the hypothesis
 structure `Rounding.IsRoundingModel` that the toolkit in `NumLean/Mathlib/Rounding/` is stated
-against; its fields are theorems of `LawfulRoundingROps` under their old names.
+against; its fields are theorems of `LawfulRoundingROps`.
 -/
 
 namespace NumLean
 
 universe u
 
-/-- The unit roundoff `u` of `R`: half the machine epsilon `machinePrec` (`2⁻⁵³` for `Float`, `0`
+/-- The unit roundoff `u` of `R`: half the machine epsilon `machinePrec` (`2⁻⁵³` for `Float64`, `0`
 for `ℝ`). One rounded operation has relative error at most `u`. -/
 noncomputable def unitRoundoff (R : Type u) [ROps R] [ToReal R] : ℝ :=
   toReal (ROps.machinePrec (R := R)) / 2
@@ -71,36 +72,36 @@ class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop where
   /-- `1` is interpreted as `1`. -/
   toReal_one : toReal (1 : R) = 1
   isFinite_neg {a : R} : ROps.IsFinite (-a) ↔ ROps.IsFinite a
-  neg_exact {a : R} : ROps.IsFinite a → toReal (-a) = -toReal a
+  toReal_neg {a : R} : ROps.IsFinite a → toReal (-a) = -toReal a
   isFinite_abs {a : R} : ROps.IsFinite (ROps.abs a) ↔ ROps.IsFinite a
-  abs_exact {a : R} : ROps.IsFinite a → toReal (ROps.abs a) = |toReal a|
+  toReal_abs {a : R} : ROps.IsFinite a → toReal (ROps.abs a) = |toReal a|
   le_iff_toReal_le {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
     (a ≤ b ↔ toReal a ≤ toReal b)
   lt_iff_toReal_lt {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
     (a < b ↔ toReal a < toReal b)
   isFinite_max {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
     ROps.IsFinite (ROps.max a b)
-  max_exact {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
+  toReal_max {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
     toReal (ROps.max a b) = max (toReal a) (toReal b)
   isFinite_min {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
     ROps.IsFinite (ROps.min a b)
-  min_exact {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
+  toReal_min {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
     toReal (ROps.min a b) = min (toReal a) (toReal b)
   -- the rounding family
   isFinite_floor {x : R} : ROps.IsFinite (ROps.floor x) ↔ ROps.IsFinite x
-  floor_exact {x : R} : ROps.IsFinite x → toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ)
+  toReal_floor {x : R} : ROps.IsFinite x → toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ)
   isFinite_ceil {x : R} : ROps.IsFinite (ROps.ceil x) ↔ ROps.IsFinite x
-  ceil_exact {x : R} : ROps.IsFinite x → toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ)
+  toReal_ceil {x : R} : ROps.IsFinite x → toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ)
   isFinite_round {x : R} : ROps.IsFinite (ROps.round x) ↔ ROps.IsFinite x
-  round_exact {x : R} : ROps.IsFinite x →
+  toReal_round {x : R} : ROps.IsFinite x →
     toReal (ROps.round x) = (realRound (toReal x) : ℝ)
   /-- The fractional part `x - floor x` is computed exactly for `x ≥ 0`. The hypothesis
   `0 ≤ toReal x` is needed: for a tiny negative `x` such as `-2⁻⁶⁰`, `floor x = -1` and the exact
   `x - floor x = 1 - 2⁻⁶⁰` rounds to `1`. Clamped interpolation coordinates are `≥ 0`. -/
-  sub_floor_exact {x : R} : ROps.IsFinite x → 0 ≤ toReal x →
+  toReal_sub_floor {x : R} : ROps.IsFinite x → 0 ≤ toReal x →
     toReal (x - ROps.floor x) = toReal x - (⌊toReal x⌋ : ℝ)
-  floorInt_exact {x : R} : ROps.IsFinite x → ROps.floorInt x = ⌊toReal x⌋
-  cellIndex_exact {x : R} {n : ℕ} : ROps.IsFinite x →
+  floorInt_eq {x : R} : ROps.IsFinite x → ROps.floorInt x = ⌊toReal x⌋
+  cellIndex_eq {x : R} {n : ℕ} : ROps.IsFinite x →
     (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ))
   cellIndex_of_isNaN {x : R} {n : ℕ} : ROps.isNaN x = true →
     ((ROps.cellIndex x n : Fin (n + 1)) : ℕ) = 0
@@ -119,6 +120,19 @@ variable {R : Type u} [ROps R] [ToReal R] [LawfulRoundingROps R]
 theorem unitRoundoff_nonneg : 0 ≤ unitRoundoff R := isRoundingModel.u_nonneg
 
 theorem underflowBound_nonneg : 0 ≤ underflowBound R := isRoundingModel.η_nonneg
+
+/-- `γ_n` is nonnegative once `n u < 1`. -/
+theorem gamma_nonneg {n : ℕ} (hn : Rounding.GammaValid (unitRoundoff R) n) :
+    0 ≤ Rounding.gamma (unitRoundoff R) n :=
+  Rounding.gamma_nonneg unitRoundoff_nonneg hn
+
+/-- The underflow term of one `gemv`/`gemm` entry at `α = 1` over `N` terms is nonnegative once
+`n u < 1` for an `n` with `N ≤ n + 1`. -/
+theorem gemvUnderflow_nonneg {N n : ℕ} (hn : Rounding.GammaValid (unitRoundoff R) n)
+    (hNn : N - 1 ≤ n) :
+    0 ≤ Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) N 1 :=
+  Rounding.gemvUnderflow_nonneg unitRoundoff_nonneg underflowBound_nonneg zero_le_one
+    (Rounding.GammaValid.mono unitRoundoff_nonneg hNn hn)
 
 omit [LawfulRoundingROps R] in
 theorem toReal_machinePrec :
@@ -159,9 +173,9 @@ theorem div_error_le {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
 
 theorem toReal_zero : toReal (0 : R) = 0 := isRoundingModel.toReal_zero
 
-theorem zero_add_exact {a : R} :
+theorem toReal_zero_add {a : R} :
     ROps.IsFinite (0 + a) → toReal (0 + a) = toReal a :=
-  isRoundingModel.zero_add_exact
+  isRoundingModel.toReal_zero_add
 
 theorem toReal_add_eq_mul_one_add {a b : R} (h : ROps.IsFinite (a + b)) :
     ∃ δ, |δ| ≤ unitRoundoff R ∧ toReal (a + b) = (toReal a + toReal b) * (1 + δ) :=
@@ -173,23 +187,31 @@ theorem toReal_sub_eq_mul_one_add {a b : R} (h : ROps.IsFinite (a - b)) :
 
 theorem toReal_floor_le {x : R} (hx : ROps.IsFinite x) :
     toReal (ROps.floor x) ≤ toReal x := by
-  rw [floor_exact hx]
+  rw [toReal_floor hx]
   exact Int.floor_le _
 
 theorem toReal_lt_toReal_floor_add_one {x : R} (hx : ROps.IsFinite x) :
     toReal x < toReal (ROps.floor x) + 1 := by
-  rw [floor_exact hx]
+  rw [toReal_floor hx]
   exact Int.lt_floor_add_one _
 
 theorem toReal_sub_floor_nonneg {x : R} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
     0 ≤ toReal (x - ROps.floor x) := by
-  rw [sub_floor_exact hx h0]
+  rw [toReal_sub_floor hx h0]
   linarith [Int.floor_le (toReal x)]
 
 theorem toReal_sub_floor_lt_one {x : R} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
     toReal (x - ROps.floor x) < 1 := by
-  rw [sub_floor_exact hx h0]
+  rw [toReal_sub_floor hx h0]
   linarith [Int.lt_floor_add_one (toReal x)]
+
+/-- For finite `x` the computed cell index is the real one: the clamped `⌊toReal x⌋₊`. -/
+theorem cellIndex_eq_clamp_floor {x : R} {n : ℕ} (hx : ROps.IsFinite x) :
+    ROps.cellIndex x n = Fin.clamp ⌊toReal x⌋₊ n := by
+  apply Fin.ext
+  have h := cellIndex_eq (n := n) hx
+  rw [Fin.coe_clamp, ← Int.floor_toNat]
+  omega
 
 /-- **Square root of a perturbed sum.** If the correctly rounded `√s` is finite and
 `|s̃ - s₀| ≤ γ s₀ + D` (`s̃ = toReal s`), then
@@ -272,7 +294,7 @@ instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R]
         simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
           LawfulROps.toReal_div]
       toReal_zero := LawfulRCOps.toReal_zero (K := R)
-      zero_add_exact _ := by
+      toReal_zero_add _ := by
         simp [LawfulRCOps.toReal_add (K := R), LawfulRCOps.toReal_zero (K := R)] }
   isFinite_sqrt _ := LawfulROps.isFinite _
   sqrt_error_le _ := by
@@ -280,24 +302,24 @@ instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R]
       LawfulROps.toReal_sqrt]
   toReal_one := LawfulROps.toReal_one_eq
   isFinite_neg := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
-  neg_exact _ := LawfulRCOps.toReal_neg (K := R) _
+  toReal_neg _ := LawfulRCOps.toReal_neg (K := R) _
   isFinite_abs := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
-  abs_exact _ := LawfulROps.toReal_abs _
+  toReal_abs _ := LawfulROps.toReal_abs _
   le_iff_toReal_le _ _ := (LawfulROps.order_iff_toReal_order _ _).1
   lt_iff_toReal_lt _ _ := (LawfulROps.order_iff_toReal_order _ _).2
   isFinite_max _ _ := LawfulROps.isFinite _
-  max_exact _ _ := LawfulROps.toReal_max _ _
+  toReal_max _ _ := LawfulROps.toReal_max _ _
   isFinite_min _ _ := LawfulROps.isFinite _
-  min_exact _ _ := LawfulROps.toReal_min _ _
+  toReal_min _ _ := LawfulROps.toReal_min _ _
   isFinite_floor := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
-  floor_exact _ := LawfulROps.toReal_floor _
+  toReal_floor _ := LawfulROps.toReal_floor _
   isFinite_ceil := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
-  ceil_exact _ := LawfulROps.toReal_ceil _
+  toReal_ceil _ := LawfulROps.toReal_ceil _
   isFinite_round := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
-  round_exact _ := LawfulROps.toReal_round _
-  sub_floor_exact _ _ := by rw [LawfulROps.toReal_sub, LawfulROps.toReal_floor]
-  floorInt_exact _ := LawfulROps.floorInt_eq _
-  cellIndex_exact _ := LawfulROps.cellIndex_eq _ _
+  toReal_round _ := LawfulROps.toReal_round _
+  toReal_sub_floor _ _ := by rw [LawfulROps.toReal_sub, LawfulROps.toReal_floor]
+  floorInt_eq _ := LawfulROps.floorInt_eq _
+  cellIndex_eq _ := LawfulROps.cellIndex_eq _ _
   cellIndex_of_isNaN h := by simp [LawfulROps.isNaN_eq_false] at h
   ofScientific_error_le _ := by
     simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,

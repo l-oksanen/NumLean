@@ -25,27 +25,29 @@ example {α : Type u} [LE α] [LT α] {p q : HTuple.Profile}
           idx₁ ∈ (lo₁...hi₁ : Std.Rco (HTuple α q)) := by
   simp
 
-example (n : Nat) : (Fold.finViewZeroNat n).size = n := rfl
+example (n : Nat) : (Fold.finViewNat 0 n).size = n := rfl
 
-example (n : Nat) (i : Fin n) : (Fold.finViewZeroNat n).fromFin i = i := rfl
+example (n : Nat) (i : Fin n) : (Fold.finViewNat 0 n).fromFin i = i := by
+  simp [Fold.finViewNat, Fold.FinRangeView.fromFin]
+  rfl
 
 example (n : Nat) (i : Fin n) :
-    (Fold.finViewZeroNat n).toFin ((Fold.finViewZeroNat n).fromFin i)
-      ((Fold.finViewZeroNat n).mem_fromFin i) = i := by
-  exact (Fold.finViewZeroNat n).toFin_fromFin i
+    (Fold.finViewNat 0 n).toFin ((Fold.finViewNat 0 n).fromFin i)
+      ((Fold.finViewNat 0 n).mem_fromFin i) = i := by
+  exact (Fold.finViewNat 0 n).toFin_fromFin i
 
 example (n : Nat) (i : Nat) (h : i ∈ (0...n : Std.Rco Nat)) :
-    (Fold.finViewZeroNat n).fromFin ((Fold.finViewZeroNat n).toFin i h) = i := by
+    (Fold.finViewNat 0 n).fromFin ((Fold.finViewNat 0 n).toFin i h) = i := by
   simp
 
 example (n : Nat) (init : β)
     (f : (i : Nat) → i ∈ (0...n : Std.Rco Nat) → β → β) :
     Fold.fold (0...n : Std.Rco Nat) init f =
-      Fin.foldl (Fold.finViewZeroNat n).size
-        (fun acc i => f ((Fold.finViewZeroNat n).fromFin i)
-          ((Fold.finViewZeroNat n).mem_fromFin i) acc)
+      Fin.foldl (Fold.finViewNat 0 n).size
+        (fun acc i => f ((Fold.finViewNat 0 n).fromFin i)
+          ((Fold.finViewNat 0 n).mem_fromFin i) acc)
         init := by
-  rw [Fold.fold_zeroNat_eq_fin_foldl]
+  rw [Fold.fold_nat_eq_fin_foldl]
 
 example (lo hi : Nat) : (Fold.finViewNat lo hi).size = hi - lo := rfl
 
@@ -65,29 +67,29 @@ example (n : Nat) :
     ∑ a ∈ (NumLean.entries (0...n : Std.Rco Nat)).toFinset, a.1 =
       ∑ i : Fin n, (i : Nat) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewZeroNat] using
-      (Fold.finViewZeroNat.{0} n).sum_entries_eq_fin_sum (fun a => (a.1 : Nat))
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
+      (Fold.finViewNat.{0} 0 n).sum_entries_eq_fin_sum (fun a => (a.1 : Nat))
 
 example (n : Nat) :
     ∏ a ∈ (NumLean.entries (0...n : Std.Rco Nat)).toFinset, (a.1 + 1) =
       ∏ i : Fin n, ((i : Nat) + 1) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewZeroNat] using
-      (Fold.finViewZeroNat.{0} n).prod_entries_eq_fin_prod (fun a => (a.1 : Nat) + 1)
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
+      (Fold.finViewNat.{0} 0 n).prod_entries_eq_fin_prod (fun a => (a.1 : Nat) + 1)
 
 example (n : Nat) :
     Fold.fold (0...n : Std.Rco Nat) 0 (fun i _h acc => acc + i) =
       0 + ∑ i : Fin n, (i : Nat) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewZeroNat] using
-      (Fold.finViewZeroNat n).fold_eq_fin_sum 0 (fun i _ => i)
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
+      (Fold.finViewNat 0 n).fold_eq_fin_sum 0 (fun i _ => i)
 
 example (n : Nat) :
     Fold.fold (0...n : Std.Rco Nat) 1 (fun i _h acc => acc * (i + 1)) =
       1 * (∏ i : Fin n, ((i : Nat) + 1)) := by
   set_option backward.isDefEq.respectTransparency false in
-    simpa [Fold.finViewZeroNat] using
-      (Fold.finViewZeroNat n).fold_eq_fin_prod 1 (fun i _ => i + 1)
+    simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
+      (Fold.finViewNat 0 n).fold_eq_fin_prod 1 (fun i _ => i + 1)
 
 example (lo hi : Int) (init : β)
     (f : (i : Int) → i ∈ (lo...hi : Std.Rco Int) → β → β) :
@@ -140,8 +142,8 @@ example {p q : HTuple.Profile}
     Fold.fold ((lo₀.prod lo₁)...(hi₀.prod hi₁) : Std.Rco (HTuple Nat (.prod p q))) init f =
       Fold.fold ((lo₀, lo₁)...(hi₀, hi₁) : Std.Rco (HTuple Nat p × HTuple Nat q)) init
         fun idx hidx acc =>
-          f (idx.1.prod idx.2) ((htupleProdRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
-  rw [fold_htuple_prod_eq_pair]
+          f (idx.1.prod idx.2) ((HTuple.Range.prodRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
+  rw [HTuple.Range.fold_prod_eq_pair]
 
 end FoldFin
 end Tests

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.HasFlatRepr
+public meta import NumLean.Data.Tensor.NotationMeta
 public import Lean.Elab.Term
 public import Lean.PrettyPrinter.Delaborator
 
@@ -76,10 +77,6 @@ private meta partial def normalizeLitSyntax (stx : Syntax) : Syntax :=
   else
     stx
 
-private meta def isAtom (value : String) : Syntax → Bool
-  | .atom _ value' => value == value'
-  | _ => false
-
 private meta partial def parseTensorLitSyntax (stx : Syntax) : TermElabM TensorLit := do
   let stx := normalizeLitSyntax stx
   let args := stx.getArgs
@@ -113,50 +110,10 @@ private meta partial def mkFinProdType : List Nat → MetaM Expr
   | n :: ns => do
       mkAppM ``Prod #[← mkAppM ``Fin #[mkNatLit n], ← mkFinProdType ns]
 
-private meta def flatTensorType? (type : Expr) : MetaM (Option (Expr × Expr)) := do
-  let type ← whnf type
-  let fn := type.getAppFn
-  unless fn.isConstOf ``Tensor do
-    return none
-  let args := type.getAppArgs
-  if h : 2 ≤ args.size then
-    return some (args[0], args[1])
-  else
-    return none
-
-private meta partial def natLitValue? (e : Expr) : MetaM (Option Nat) := do
-  let e ← whnf e
-  match e with
-  | .lit (.natVal n) => pure (some n)
-  | _ => do
-      let e ← reduce e
-      match e with
-      | .lit (.natVal n) => pure (some n)
-      | _ => pure none
-
-private meta partial def shapeOfIndexType? (I : Expr) : MetaM (Option (List Nat)) := do
-  let I ← whnf I
-  let fn := I.getAppFn
-  let args := I.getAppArgs
-  if fn.isConstOf ``Fin then
-    if h : 0 < args.size then
-      return (← natLitValue? args[0]).map fun n => [n]
-    else
-      return none
-  else if fn.isConstOf ``Prod then
-    if h : 2 ≤ args.size then
-      match ← shapeOfIndexType? args[0], ← shapeOfIndexType? args[1] with
-      | some left, some right => return some (left ++ right)
-      | _, _ => return none
-    else
-      return none
-  else
-    return none
-
 private meta def getExpectedTensorType (expectedType? : Option Expr) : TermElabM (Option (Expr × Expr)) := do
   match expectedType? with
   | none => pure none
-  | some expectedType => flatTensorType? expectedType
+  | some expectedType => tensorType? expectedType
 
 private meta partial def curriedFunctionTypeOfIndex (I X : Expr) : MetaM Expr := do
   let I ← whnf I
@@ -170,56 +127,50 @@ private meta partial def curriedFunctionTypeOfIndex (I X : Expr) : MetaM Expr :=
   else
     mkArrow I X
 
-private meta def mkTensorOfFnStx (fn : Expr) : TermElabM Term := do
-  let fn ← instantiateMVars fn
-  let type ← whnf (← inferType fn)
-  let some (I, X) := type.arrow?
-    | throwError "⊞ _ => _: expected function type, got{indentExpr type}"
+/-- `Tensor.ofFn (X := X) (I := I) fn`, as syntax to elaborate against the expected type. -/
+private meta def mkTensorOfFnStxOf (X I fn : Expr) : TermElabM Term := do
   let XStx ← Term.exprToSyntax X
   let IStx ← Term.exprToSyntax I
   let fnStx ← Term.exprToSyntax fn
   `(term| Tensor.ofFn (X := $XStx:term) (I := $IStx:term) $fnStx)
 
+/-- `Tensor.ofFn fn`, with `X` and `I` read from the type of `fn`. -/
+private meta def mkTensorOfFnStx (fn : Expr) : TermElabM Term := do
+  let fn ← instantiateMVars fn
+  let type ← whnf (← inferType fn)
+  let some (I, X) := type.arrow?
+    | throwError "⊞ _ => _: expected function type, got{indentExpr type}"
+  mkTensorOfFnStxOf X I fn
+
+/-- A function of several arguments becomes a function of their tuple. -/
+private meta def uncurryIfNeeded (fn : Expr) : MetaM Expr := do
+  if (← inferType fn).getNumHeadForalls = 1 then
+    pure fn
+  else
+    mkAppM ``Function.HasUncurry.uncurry #[fn]
+
 @[term_elab tensorOfFnNotationParser]
 meta def elabTensorOfFnNotation : TermElab := fun stx expectedType? => do
   let `(term| ⊞ $bs:funBinder* => $body:term) := stx
     | throwUnsupportedSyntax
-  match expectedType? with
-  | some expectedType =>
-      match ← getExpectedTensorType (some expectedType) with
-      | some (X, I) => do
-          let fStx ← `(term| fun $bs* => $body)
-          let curriedF ← curriedFunctionTypeOfIndex I X
-          let directF ← mkArrow I X
-          let fn ←
-            if bs.size = 1 then
+  let fStx ← `(term| fun $bs* => $body)
+  let outStx ←
+    match ← getExpectedTensorType expectedType? with
+    | some (X, I) => do
+        let curriedF ← curriedFunctionTypeOfIndex I X
+        let directF ← mkArrow I X
+        let fn ←
+          if bs.size = 1 then
+            elabTermAndSynthesize fStx (some directF)
+          else
+            try
+              elabTermAndSynthesize fStx (some curriedF)
+            catch _ =>
               elabTermAndSynthesize fStx (some directF)
-            else
-              try
-                elabTermAndSynthesize fStx (some curriedF)
-              catch _ =>
-                elabTermAndSynthesize fStx (some directF)
-          let arity := (← inferType fn).getNumHeadForalls
-          let fn ←
-            if arity = 1 then
-              pure fn
-            else
-              mkAppM ``Function.HasUncurry.uncurry #[fn]
-          let XStx ← Term.exprToSyntax X
-          let IStx ← Term.exprToSyntax I
-          let fnStx ← Term.exprToSyntax fn
-          elabTermEnsuringType
-            (← `(term| Tensor.ofFn (X := $XStx:term) (I := $IStx:term) $fnStx)) expectedType
-      | none => do
-          let fn ← elabTermAndSynthesize (← `(term| fun $bs* => $body)) none
-          let arity := (← inferType fn).getNumHeadForalls
-          let fn ← if arity = 1 then pure fn else mkAppM ``Function.HasUncurry.uncurry #[fn]
-          elabTermEnsuringType (← mkTensorOfFnStx fn) expectedType
-  | none => do
-      let fn ← elabTermAndSynthesize (← `(term| fun $bs* => $body)) none
-      let arity := (← inferType fn).getNumHeadForalls
-      let fn ← if arity = 1 then pure fn else mkAppM ``Function.HasUncurry.uncurry #[fn]
-      elabTerm (← mkTensorOfFnStx fn) none
+        mkTensorOfFnStxOf X I (← uncurryIfNeeded fn)
+    | none => do
+        mkTensorOfFnStx (← uncurryIfNeeded (← elabTermAndSynthesize fStx none))
+  elabTermEnsuringType outStx expectedType?
 
 private meta def elabLeaves (leaves : Array Term) (expectedElemType? : Option Expr) : TermElabM (Array Expr × Expr) := do
   if h : leaves.size = 0 then
@@ -260,7 +211,7 @@ meta def elabTensorLit : TermElab := fun stx expectedType? => do
   let expected ← getExpectedTensorType expectedType?
   match expected with
   | some (_, I) =>
-      match ← shapeOfIndexType? I with
+      match (← indexShape? I).bind IndexShape.dims? with
       | some expectedShape =>
           unless parsed.shape == expectedShape do
             throwErrorAt stx
@@ -375,7 +326,7 @@ meta def delabTensorOfVector : Delab := whenPPOption Lean.getPPNotation do
   let args := (← SubExpr.getExpr).getAppArgs
   guard <| 1 < args.size
   let I := args[1]!
-  let some shape ← shapeOfIndexType? I | failure
+  let some shape := (← indexShape? I).bind IndexShape.dims? | failure
   let vectorStx ← SubExpr.withAppArg delab
   let some leaves := vectorLitItems? vectorStx | failure
   let (items, offset) ← flatLitItemsOfShape shape leaves 0

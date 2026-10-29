@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Interfaces.Algebra.RNorm.Lawful
 public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 
@@ -17,15 +17,9 @@ public import Mathlib.Analysis.Complex.Exponential
 
 namespace NumLean
 
-/-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
-NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`. -/
-@[instance_reducible]
-def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
-  ⟨fun x => ‖x‖⟩
-
 noncomputable instance : RCOps Real Complex where
-  le z w := z.re ≤ w.re ∧ z.im == w.im
-  lt z w := z.re < w.re ∧ z.im == w.im
+  le z w := z.re ≤ w.re ∧ z.im = w.im
+  lt z w := z.re < w.re ∧ z.im = w.im
   decLe := inferInstance
   decLt := inferInstance
   smul r z := r • z
@@ -38,7 +32,6 @@ noncomputable instance : RCOps Real Complex where
   csin := Complex.sin
   ccos := Complex.cos
   cpow x y := x ^ y
-  machinePrec := 0
   clog := Complex.log
   csqrt := complexSqrt
   ctan := Complex.tan
@@ -53,17 +46,13 @@ instance : ComplexPairOps Real Complex where
 
 instance : ComplexOf ℝ ℂ where
 
-noncomputable instance : Axpy ℝ ℝ where
-  axpy a x y := a * x + y
+noncomputable instance : Axpy ℝ ℝ := Axpy.ofSMulAdd ℝ ℝ
 
-instance : LawfulAxpy ℝ ℝ where
-  axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
+instance : LawfulAxpy ℝ ℝ := Axpy.lawfulAxpy_ofSMulAdd ℝ ℝ
 
-noncomputable instance : Axpy ℂ ℂ where
-  axpy a x y := a * x + y
+noncomputable instance : Axpy ℂ ℂ := Axpy.ofSMulAdd ℂ ℂ
 
-instance : LawfulAxpy ℂ ℂ where
-  axpy_eq a x y := by simp [Axpy.axpy, smul_eq_mul]
+instance : LawfulAxpy ℂ ℂ := Axpy.lawfulAxpy_ofSMulAdd ℂ ℂ
 
 /-! Rational casts and decimal literals at `ℝ` through the NumLean hierarchy are Mathlib's
 (generic `[ROps R]` code gets `OfScientific R` from Mathlib's `NNRatCast.toOfScientific`), so

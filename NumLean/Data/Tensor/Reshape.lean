@@ -39,10 +39,10 @@ def reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I)
 `n₁, ..., nᵣ` are the dimension sizes of the new shape.
 
 Examples:
-  - `x.reshape h(3,5) : Float^[3,5]` for `x : Float^[15]`
-  - `A.reshape h(12) : Float^[12]` for `A : Float^[4,3]`
-  - `A.reshape h(3,2,2) : Float^[3,2,2]` for `A : Float^[4,3]`
-  - `y.reshape h(m + 1, n) : Float^[m + 1, n]` for `y : Float^[m * n + n]`
+  - `x.reshape h(3,5) : Float64^[3,5]` for `x : Float64^[15]`
+  - `A.reshape h(12) : Float64^[12]` for `A : Float64^[4,3]`
+  - `A.reshape h(3,2,2) : Float64^[3,2,2]` for `A : Float64^[4,3]`
+  - `y.reshape h(m + 1, n) : Float64^[m + 1, n]` for `y : Float64^[m * n + n]`
 
 This function requires a proof `matching_size` that the new shape has the same number of elements
 as the old shape. Use `reindex` when the target index type `J` is already known. -/

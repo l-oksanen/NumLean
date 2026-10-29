@@ -94,4 +94,16 @@ example (z : K^[n]) (i : Fin n) :
 
 end Generic
 
+/-! ## Instance checks -/
+
+section Instances
+
+variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
+
+example (m n : Nat) : Type := K^[m, n]
+
+example (n : Nat) : Axpy K (K^[n]) := inferInstance
+
+end Instances
+
 end NumLean.Tests.ComplexModel

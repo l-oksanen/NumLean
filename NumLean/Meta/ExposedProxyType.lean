@@ -4,6 +4,14 @@ public meta import Mathlib.Tactic.ProxyType
 
 @[expose] public meta section
 
+/-!
+# A stop-gap fork of Mathlib's `ProxyType.ensureProxyEquiv`
+
+Mathlib's `ensureProxyEquiv` (`Mathlib.Tactic.ProxyType`) adds its declarations without exposing
+them under the module system. This module forks it and only adds `forceExpose` to `addDecl`, and a
+fast path for single-constructor types. Delete it once Mathlib's version exposes its declarations.
+-/
+
 namespace NumLean.Meta.ExposedProxyType
 
 open Lean Elab Lean.Parser.Term

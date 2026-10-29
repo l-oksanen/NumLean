@@ -14,6 +14,9 @@ must build. NumLean used to declare `ByteArray.size_set` and `Float.ofBits_toBit
 `Batteries.Data.ByteArray` and `Batteries.Data.Float.Lemmas` declare names of the same kind, so every
 file importing both failed with "environment already contains". Only `Batteries` is imported here,
 not all of `Mathlib`: only NumLean's own Mathlib modules have prebuilt objects.
+
+The bit-pattern facts (`Float.ofBits_toBits`, `Float.toBits_inj`) are Batteries'; NumLean states
+none of them itself, so the examples below use them through the root names.
 -/
 
 namespace NumLean.Tests.BatteriesCompat
@@ -25,8 +28,8 @@ example (x : Float) : Float.ofBits x.toBits = x := Float.ofBits_toBits x
 
 example (x : Float32) : Float32.ofBits x.toBits = x := Float32.ofBits_toBits x
 
-/-- NumLean's injectivity, proved from the round trip. -/
-example : Function.Injective Float.toBits := Float.toBits_injective
+/-- Batteries' injectivity of `toBits`. -/
+example : Function.Injective Float.toBits := fun _ _ h => Float.toBits_inj.mp h
 
 /-- NumLean's `ByteArray` lemma, under `open NumLean`. -/
 example (bs : ByteArray) (i : Nat) (v : UInt8) (h : i < bs.size) :
@@ -35,8 +38,5 @@ example (bs : ByteArray) (i : Nat) (v : UInt8) (h : i < bs.size) :
 /-- Batteries' `ByteArray.size_set`. -/
 example (bs : ByteArray) (i : Fin bs.size) (v : UInt8) : (bs.set i v).size = bs.size :=
   _root_.ByteArray.size_set bs i v
-
-/-- Batteries' generic round trip next to NumLean's model version. -/
-example (x : Float.Model) : Float.Model.ofBits x.toBits = x := Float.Model.ofBits_toBits x
 
 end NumLean.Tests.BatteriesCompat

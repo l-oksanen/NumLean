@@ -6,8 +6,6 @@ public import Mathlib.Data.Prod.Lex
 
 @[expose] public section
 
-public section
-
 namespace NumLean
 
 /-
@@ -57,18 +55,18 @@ theorem lexLE_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
   Iff.rfl
 
 instance instColexLT [LT (ColexOrder α)] [LT (ColexOrder β)] : LT (ColexOrder (α × β)) where
-  lt x y := x.val.2 <ₗ y.val.2 ∨ (x.val.2 = y.val.2 ∧ x.val.1 <ₗ y.val.1)
+  lt x y := x.val.2 <ᶜ y.val.2 ∨ (x.val.2 = y.val.2 ∧ x.val.1 <ᶜ y.val.1)
 
 @[simp, grind =, grind_prod_order =]
 theorem colexLT_mk [LT (ColexOrder α)] [LT (ColexOrder β)] {a c : α} {b d : β} :
-    (((a, b) : α × β) <ₗ (c, d)) ↔ b <ₗ d ∨ (b = d ∧ a <ₗ c) := Iff.rfl
+    (((a, b) : α × β) <ᶜ (c, d)) ↔ b <ᶜ d ∨ (b = d ∧ a <ᶜ c) := Iff.rfl
 
 instance instColexLE [LT (ColexOrder α)] [LT (ColexOrder β)] : LE (ColexOrder (α × β)) where
-  le x y := x.val = y.val ∨ x.val <ₗ y.val
+  le x y := x.val = y.val ∨ x.val <ᶜ y.val
 
 @[simp, grind =, grind_prod_order =]
 theorem colexLE_mk [LT (ColexOrder α)] [LT (ColexOrder β)] {a c : α} {b d : β} :
-    (((a, b) : α × β) ≤ₗ (c, d)) ↔ (a, b) = (c, d) ∨ ((a, b) : α × β) <ₗ (c, d) :=
+    (((a, b) : α × β) ≤ᶜ (c, d)) ↔ (a, b) = (c, d) ∨ ((a, b) : α × β) <ᶜ (c, d) :=
   Iff.rfl
 
 instance instLT [LT (LexOrder α)] [LT (LexOrder β)] : LT (α × β) where

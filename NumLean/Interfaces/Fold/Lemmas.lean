@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.Fold.Basic
 public import NumLean.Interfaces.Fold.Filter
 public import NumLean.Interfaces.SetElem
+public import NumLean.Mathlib.Data.List.Fold
 public import Mathlib.Algebra.Group.Defs
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
@@ -13,12 +14,6 @@ namespace NumLean
 namespace Fold
 
 universe u v w x y
-
-private theorem List.foldl_add_eq_add_sum [AddCommMonoid A] (xs : List α) (f : α → A) (init : A) :
-    xs.foldl (fun acc x => acc + f x) init = init + (xs.map f).sum := by
-  induction xs generalizing init with
-  | nil => simp
-  | cons x xs ih => simp [List.foldl, ih, add_assoc]
 
 private theorem List.eq_singleton_of_mem_nodup_unique {α : Type u} {xs : List α} {a : α}
     (ha : a ∈ xs) (hnd : xs.Nodup) (huniq : ∀ b ∈ xs, b = a) : xs = [a] := by
@@ -60,7 +55,7 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
       (hvalid xs (imap i.1 i.2))
   rw [LawfulFold.fold_eq_foldl]
   change getElem ((NumLean.entries range).foldl step init) j (hvalid _ j) = _
-  have hfold := FoldMap.foldl_get_eq_foldl_filter_affectors
+  have hfold := List.foldl_get_eq_foldl_filter_affectors
       (entries := NumLean.entries range)
       (init := init)
       (step := step)
@@ -77,7 +72,7 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
           intro hik
           exact hi (hik.trans hk')
         simpa using
-          (LawfulSetElem.getElem_setElem_neq xs (imap i.1 i.2) k _
+          (LawfulSetElem.getElem_setElem_ne xs (imap i.1 i.2) k _
             (hvalid xs (imap i.1 i.2)) (hvalid _ k) hne))
       (by
         intro i xs ys hagree k hk
@@ -101,10 +96,10 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
                   rw [hread]
             _ = getElem (step ys i) k (hvalid (step ys i) k) := by
                   simpa [step, hi] using hy.symm
-        · have hx := LawfulSetElem.getElem_setElem_neq xs (imap i.1 i.2) k
+        · have hx := LawfulSetElem.getElem_setElem_ne xs (imap i.1 i.2) k
             (f i.1 i.2 (getElem xs (imap i.1 i.2) (hvalid xs (imap i.1 i.2))))
             (hvalid xs (imap i.1 i.2)) (hvalid _ k) hi
-          have hy := LawfulSetElem.getElem_setElem_neq ys (imap i.1 i.2) k
+          have hy := LawfulSetElem.getElem_setElem_ne ys (imap i.1 i.2) k
             (f i.1 i.2 (getElem ys (imap i.1 i.2) (hvalid ys (imap i.1 i.2))))
             (hvalid ys (imap i.1 i.2)) (hvalid _ k) hi
           have hx' : getElem (step xs i) k (hvalid (step xs i) k) = getElem xs k (hvalid xs k) := by
@@ -153,18 +148,6 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
     rw [hfilter']
     simp [h]
 
-theorem foldl_guarded_eq_filterMap {α β : Type u} (xs : List α) (init : β)
-    (p : α → Prop) [DecidablePred p] (f : (a : α) → p a → β → β) :
-    xs.foldl (fun acc a => if h : p a then f a h acc else acc) init =
-      (xs.filterMap fun a => if h : p a then some (⟨a, h⟩ : {a // p a}) else none).foldl
-        (fun acc a => f a.1 a.2 acc) init := by
-  induction xs generalizing init with
-  | nil => rfl
-  | cons x xs ih =>
-      by_cases hx : p x
-      · simp [hx, ih]
-      · simp [hx, ih]
-
 open Fold Classical in
 theorem fold_eq_sum {A ρ ι} [m : Membership ι ρ] [AddCommMonoid A]
     [FoldEntries ρ ι m] [Fold ρ]
@@ -195,91 +178,32 @@ theorem fold_ext {α ρ ι n} [m : Membership ι ρ] [FoldEntries ρ ι m] [Fold
         f i hi xj
       else
         xj) := by
-  rw [LawfulFold.fold_eq_foldl]
   apply Vector.ext
   intro j hj
   rw [Vector.getElem_mapFinIdx]
-  let step : Vector α n → {i' // i' ∈ range} → Vector α n := fun xs i =>
-      xs.set (imap i.1 i.2)
-        (f i.1 i.2 (getElem xs (imap i.1 i.2) (by grind)))
-        (by grind)
-  change ((NumLean.entries range).foldl step init)[j] = _
-  have hfoldFin := FoldMap.foldl_get_eq_foldl_filter_affectors
-      (entries := NumLean.entries range)
-      (init := init)
-      (step := step)
-      (read := fun xs (j : Fin n) => xs[j.1]'j.2)
-      (deps := fun j : Fin n => {j})
-      (affectors := fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1})
-      (i := ⟨j, hj⟩)
-      (by simp)
-      (by
-        intro k hk idx hidx xs
-        simp only [Set.mem_singleton_iff] at hk
-        subst k
-        simp only [Set.mem_ofPred_eq] at hidx
-        change (step xs idx)[j] = xs[j]'hj
-        simp [step, hidx])
-      (by
-        intro idx xs ys hagree k hk
-        simp only [Set.mem_singleton_iff] at hk
-        subst k
-        by_cases hidx : imap idx.1 idx.2 = j
-        · have hread : xs[j] = ys[j] := hagree ⟨j, hj⟩ (by simp)
-          dsimp [step]
-          have hreadIdx :
-              xs[imap idx.1 idx.2]'(himap idx.1 idx.2) =
-                ys[imap idx.1 idx.2]'(himap idx.1 idx.2) := by
-            simpa [hidx] using hread
-          simp [hidx]
-          exact congrArg (f idx.1 idx.2) hread
-        · dsimp [step]
-          have hread : xs[j] = ys[j] := hagree ⟨j, hj⟩ (by simp)
-          simp [hidx, hread])
-  rw [hfoldFin]
-  · by_cases h : j ∈ Set.range (fun i : {i' // i' ∈ range} => imap i.1 i.2)
-    · have : Nonempty {i' // i' ∈ range} := by
-        rcases h with ⟨i, _⟩
-        exact ⟨i⟩
-      let idx := invFun (fun i : {i' // i' ∈ range} => imap i.1 i.2) j
-      have hij : imap idx.1 idx.2 = j := Function.invFun_eq h
-      have hfilter :
-          ((NumLean.entries range).filter fun idx' =>
-              @decide (idx' ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩))
-                (Classical.propDecidable _)) =
-            [idx] := by
-        apply List.eq_singleton_of_mem_nodup_unique
-        · exact List.mem_filter.mpr ⟨LawfulFold.mem_entries (xs := range) idx.2, by simp [hij]⟩
-        · exact (LawfulFold.entries_nodup range).filter _
-        · intro b hb
-          simp only [List.mem_filter] at hb
-          have hbmem : b ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩) :=
-            @of_decide_eq_true _ (Classical.propDecidable _) hb.2
-          have hbidx : imap b.1 b.2 = j := hbmem
-          apply himap'
-          simp [hbidx, hij]
-      change getElem (((NumLean.entries range).filter fun idx' =>
-          @decide (idx' ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩))
-            (Classical.propDecidable _)).foldl step init) j _ = _
-      rw [hfilter]
-      simp only [List.foldl_cons, List.foldl_nil]
-      simp [step, hij, h, idx]
-    · have hfilter :
-          ((NumLean.entries range).filter fun idx =>
-              @decide (idx ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩))
-                (Classical.propDecidable _)) = [] := by
-        apply List.eq_nil_iff_forall_not_mem.2
-        intro idx hidx
-        simp only [List.mem_filter] at hidx
-        have hmem : idx ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩) :=
-          @of_decide_eq_true _ (Classical.propDecidable _) hidx.2
-        exact h ⟨idx, hmem⟩
-      change getElem (((NumLean.entries range).filter fun idx =>
-          @decide (idx ∈ ((fun j : Fin n => {i : {i' // i' ∈ range} | imap i.1 i.2 = j.1}) ⟨j, hj⟩))
-            (Classical.propDecidable _)).foldl step init) j _ = _
-      rw [hfilter]
-      simp only [List.foldl_nil]
-      simp [h]
-
+  have hfin : Injective
+      (fun i : {i' // i' ∈ range} => (⟨imap i.1 i.2, himap i.1 i.2⟩ : Fin n)) :=
+    fun a b hab => himap' (congrArg Fin.val hab)
+  refine (fold_getElem_setElem_ext (σ := Vector α n) (α := Fin n) (β := α) range init
+    (fun i hi => ⟨imap i hi, himap i hi⟩) f ⟨j, hj⟩ (fun _ i => i.2) hfin).trans ?_
+  by_cases hr : j ∈ Set.range (fun i : {i' // i' ∈ range} => imap i.1 i.2)
+  · have hr' : (⟨j, hj⟩ : Fin n) ∈ Set.range
+        (fun i : {i' // i' ∈ range} => (⟨imap i.1 i.2, himap i.1 i.2⟩ : Fin n)) := by
+      obtain ⟨i, hi⟩ := hr
+      exact ⟨i, Fin.ext hi⟩
+    have : Nonempty {i' // i' ∈ range} := by have ⟨i, _⟩ := hr; exact ⟨i⟩
+    rw [dite_eq_left_of_eq_true (eq_true hr'), dite_eq_left_of_eq_true (eq_true hr)]
+    have hidx : Classical.choose hr' =
+        invFun (fun i : {i' // i' ∈ range} => imap i.1 i.2) j := by
+      apply himap'
+      exact (congrArg Fin.val (Classical.choose_spec hr')).trans (Function.invFun_eq hr).symm
+    rw [hidx]
+    rfl
+  · have hr' : (⟨j, hj⟩ : Fin n) ∉ Set.range
+        (fun i : {i' // i' ∈ range} => (⟨imap i.1 i.2, himap i.1 i.2⟩ : Fin n)) := by
+      rintro ⟨i, hi⟩
+      exact hr ⟨i, congrArg Fin.val hi⟩
+    rw [dite_eq_right_of_eq_false (eq_false hr'), dite_eq_right_of_eq_false (eq_false hr)]
+    rfl
 
 end Fold

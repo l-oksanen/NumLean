@@ -21,11 +21,13 @@ def indexTypeOfShape {r} (shape : Shape r) : Type :=
 
 end Tensor
 
-/-- `I` is tensor index type of given rank `rank`. -/
+/-- `I` is a tensor index type of rank `rank`, with the rank given as an input. Use it for lookups at
+a known rank (e.g. `Data/Tensor/View.lean`); `TensorIndexType` is the variant whose rank and shape
+are `outParam`s inferred from `I`. -/
 class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
   (shape : outParam (Shape rank)) [IndexType I n] where
 
-  size_eq_shape_size : n = shape.numel
+  card_eq_numel : n = shape.numel
 
   layout : Layout shape h(n)
   compact_layout : layout.Compact
@@ -38,7 +40,8 @@ class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
     layout (tensorEquiv i).1 = (toFin i).1
 
 
-/-- `I` is tensor index type of canonical rank `rank`. -/
+/-- `I` is a tensor index type whose rank and shape are `outParam`s, inferred from `I` (its canonical
+rank). It extends `TensorIndexTypeOfRank`, which takes the rank as an input. -/
 class TensorIndexType (I : Type u) (n : outParam Nat) (rank : outParam Rank)
   (shape : outParam (HTuple ℕ rank)) [IndexType I n]
     extends TensorIndexTypeOfRank I n rank shape
@@ -71,7 +74,7 @@ end API
 
 /-- `Unit` is the canonical scalar-tensor index: rank zero has one entry. -/
 instance : TensorIndexTypeOfRank Unit 1 .unit h() where
-  size_eq_shape_size := rfl
+  card_eq_numel := rfl
   layout := Layout.rowMajor h()
   compact_layout := FinHTupleMap.bijective_rowMajorMap h()
   tensorEquiv := (IndexType.equivFin (I := Unit)).trans (FinHTuple.equivFin h()).symm
@@ -85,7 +88,7 @@ instance : TensorIndexTypeOfRank Unit 1 .unit h() where
 
 /-- Any index type is tensor index type of rank 1. -/
 instance {I nI} [IndexType I nI] : TensorIndexTypeOfRank I nI .leaf (.leaf nI) where
-  size_eq_shape_size := by rfl
+  card_eq_numel := by rfl
   layout := .id nI
   compact_layout := FinHTupleMap.bijective_id h(nI)
   tensorEquiv := (IndexType.equivFin (I := I)).trans (FinHTuple.equivFin h(nI)).symm
@@ -118,13 +121,11 @@ theorem _root_.NumLean.FinHTuple.fromFin_leaf (n : Nat) (j : Fin n) :
     fromFin (I := FinHTuple h(n)) j = ⟨h(j.1), j.2⟩ :=
   rfl
 
-/-- A loop sum over the entries of `0...shape`, read as index tuples (`FinHTuple.ofEntry`), is the
-sum over `Fin shape.numel` through `fromFin`. -/
-theorem _root_.NumLean.FinHTuple.sum_map_entries_ofEntry {M : Type*} [AddCommMonoid M]
-    (shape : HTuple Nat r) (f : FinHTuple shape → M) :
-    ((NumLean.entries ((0 : HTuple Nat r)...shape)).map fun a => f (FinHTuple.ofEntry a)).sum =
-      ∑ j : Fin shape.numel, f (fromFin j) :=
-  FinHTuple.sum_map_entries_zeroRange shape _
+/-- The row-major index of the tuple at flat position `k` is `k`. -/
+@[simp] theorem _root_.NumLean.FinHTuple.rowMajorIndex_fromFin {r} (shape : HTuple Nat r)
+    (k : Fin shape.numel) :
+    (fromFin (I := FinHTuple shape) k).val.rowMajorIndex shape = k.val :=
+  congrArg Fin.val (IndexType.toFin_fromFin (I := FinHTuple shape) k)
 
 /-- The identity layout at a `Fin` index. -/
 @[simp]
@@ -142,11 +143,18 @@ theorem finHTuple_toFin_eq_equivFin {r} {shape : HTuple Nat r} (i : FinHTuple sh
 theorem finHTuple_fromFin_eq_equivFin_symm {r} {shape : HTuple Nat r} (i : Fin shape.numel) :
     (fromFin i : FinHTuple shape) = (FinHTuple.equivFin shape).symm i := rfl
 
+/-- A sum over `Fin shape.numel` of a function of `fromFin j` is the sum over the tuples of `shape`
+(the form in which the kernel laws sum over the entries of an operand). -/
+theorem _root_.NumLean.FinHTuple.sum_fromFin {M : Type*} [AddCommMonoid M] {r}
+    (shape : HTuple Nat r) (g : FinHTuple shape → M) :
+    ∑ j : Fin shape.numel, g (fromFin j) = ∑ i : FinHTuple shape, g i :=
+  Fintype.sum_equiv (FinHTuple.equivFin shape).symm _ _ fun _ => rfl
+
 instance {r} {shape : HTuple Nat r} :
     @TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape
       (finHTupleIndexType (r := r) (shape := shape)) where
-  size_eq_shape_size := by simp
-  layout := (FinHTupleMap.id shape).linearize
+  card_eq_numel := by simp
+  layout := (FinHTupleMap.id shape).linearizeRowMajor
   compact_layout := by
     exact FinHTupleMap.bijective_comp (FinHTupleMap.rowMajorMap shape)
       (FinHTupleMap.id shape) (FinHTupleMap.bijective_rowMajorMap shape)
@@ -170,8 +178,8 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
     [IndexType I nI] [IndexType J nJ]
     [TensorIndexTypeOfRank I nI p shapeI] [TensorIndexTypeOfRank J nJ q shapeJ] :
     TensorIndexTypeOfRank (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
-  size_eq_shape_size := by
-    simp [HTuple.numel, size_eq_shape_size (I:=I) (rank := p), size_eq_shape_size (I:=J) (rank := q)]
+  card_eq_numel := by
+    simp [HTuple.numel, card_eq_numel (I:=I) (rank := p), card_eq_numel (I:=J) (rank := q)]
   layout :=
     (Layout.rowMajor (h(nI).prod h(nJ))).comp
       ((layout I).pair (layout J))

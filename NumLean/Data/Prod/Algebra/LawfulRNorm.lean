@@ -1,8 +1,9 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm.Lawful
+public import NumLean.Interfaces.Algebra.RCLike.Lawful
 public import NumLean.Data.Prod.Algebra.NormedGroup
-public import NumLean.Data.Prod.Algebra.Inner
+public import NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ instance instLawfulRNormProd {X Y : Type} [AddCommGroup X] [Module ℝ X] [Topol
     rw [rnorm_prod_def, rnorm_prod_def, rnorm_prod_def]
     change Real.sqrt _ ≤ Real.sqrt _ + Real.sqrt _
     simp only [← sq]
-    exact sqrt_sq_add_sq_le (LawfulRNorm.rnorm_nonneg _) (LawfulRNorm.rnorm_nonneg _)
+    exact Real.sqrt_sq_add_sq_le (LawfulRNorm.rnorm_nonneg _) (LawfulRNorm.rnorm_nonneg _)
       (LawfulRNorm.rnorm_nonneg _) (LawfulRNorm.rnorm_nonneg _) (LawfulRNorm.rnorm_nonneg _)
       (LawfulRNorm.rnorm_nonneg _) (LawfulRNorm.rnorm_add_le _ _) (LawfulRNorm.rnorm_add_le _ _)
   rnorm_smul c v := by

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Buffer.Ops
 public import NumLean.Interfaces.ArrayType
+public import NumLean.Mathlib.Data.UInt
 
 /-!
 # `Buffer K`: uninitialised memory and in-place construction
@@ -81,13 +82,14 @@ written; logically the bytes are zeros, which no operation can tell apart. -/
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) : ByteArray :=
   if hi : i < mu then
     have hi' : i.toNat < m := hmu ▸ USize.lt_iff_toNat_lt.mp hi
-    loop f mu hmu (i + 1) (uwriteElem bs i (f i hi') (Nat.le_trans (mul_add_le_mul n hi') hs))
+    loop f mu hmu (i + 1)
+      (uwriteElem bs i (f i hi') (Nat.le_trans (Nat.mul_add_le_mul_of_lt n hi') hs))
       (by rw [size_uwriteElem]; exact hs)
   else
     bs
 termination_by m - i.toNat
 decreasing_by
-  have := toNat_add_one_of_lt hi
+  have := USize.toNat_add_one_of_lt hi
   omega
 
 omit [NeZero n] in
@@ -111,12 +113,12 @@ theorem read_ofUFn_loop {m : Nat} (f : (i : USize) → i.toNat < m → K) (mu : 
   | case1 i bs hs hi hi' ih =>
     apply ih
     intro hk' h'
-    rw [toNat_add_one_of_lt hi] at hk'
+    rw [USize.toNat_add_one_of_lt hi] at hk'
     simp only [uwriteElem_eq]
     by_cases hki : k = i
     · subst hki; exact read_write
     · have hki' : k.toNat ≠ i.toNat := fun e => hki (USize.toNat_inj.mp e)
-      rw [read_write_of_disjoint (W := K) _ _ (mul_add_le_or n hki')]
+      rw [read_write_of_disjoint (W := K) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n hki')]
       exact hbs (by omega) (by simpa using h')
   | case2 i bs hs hi =>
     have : ¬ i.toNat < m := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
@@ -151,10 +153,10 @@ theorem ofFnBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : F
       have hkm : (USize.ofNat k).toNat < m := by rw [hk]; exact hka'
       have e₁ := read_ofUFn_loop (n := n) f (USize.ofNatLT m hm) (USize.toNat_ofNatLT (h := hm)) 0 a
         (ha ▸ Nat.div_mul_le_self _ _) hkm (fun h => absurd h (by simp))
-        (by rw [hk, size_ofUFn_loop]; exact mul_add_le_of_lt_div (by omega))
+        (by rw [hk, size_ofUFn_loop]; exact Nat.mul_add_le_of_lt_div (by omega))
       have e₂ := read_ofUFn_loop (n := n) f (USize.ofNatLT m hm) (USize.toNat_ofNatLT (h := hm)) 0 b
         (hb ▸ Nat.div_mul_le_self _ _) hkm (fun h => absurd h (by simp))
-        (by rw [hk, size_ofUFn_loop]; exact mul_add_le_of_lt_div (by omega))
+        (by rw [hk, size_ofUFn_loop]; exact Nat.mul_add_le_of_lt_div (by omega))
       simp only [hk] at e₁ e₂
       exact e₁.trans e₂.symm
     · rfl
@@ -238,7 +240,7 @@ theorem get_ofFnBytes {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : Fin
     have hkm : (USize.ofNat i).toNat < m := by rw [hk]; exact him
     have e₁ := read_ofUFn_loop (n := n) f (USize.ofNatLT m hm) (USize.toNat_ofNatLT (h := hm)) 0 bs
       (hs ▸ Nat.div_mul_le_self _ _) hkm (fun h => absurd h (by simp))
-      (by rw [hk, size_ofUFn_loop]; exact mul_add_le_of_lt_div (by omega))
+      (by rw [hk, size_ofUFn_loop]; exact Nat.mul_add_le_of_lt_div (by omega))
     simp only [hk] at e₁
     refine e₁.trans ?_
     rw [hfg]
@@ -279,18 +281,13 @@ theorem toArray_ofFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat} (f : Fin m
     (f : (i : USize) → i.toNat < m → K) (h : xs.size = m) : (ofUFnInPlace xs f h).size = m :=
   size_ofFnInPlaceGen ..
 
-omit [NeZero n] in
-theorem congr_usizeFn {m : Nat} (f : (i : USize) → i.toNat < m → K) {a b : USize}
-    (e : a = b) (ha : a.toNat < m) (hb : b.toNat < m) : f a ha = f b hb := by
-  subst e; rfl
-
 @[simp] theorem get_ofUFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat}
     (f : (i : USize) → i.toNat < m → K) (h : xs.size = m) (i : USize)
     (hi : i.toNat < (ofUFnInPlace xs f h).size) :
     (ofUFnInPlace xs f h).get i.toNat hi = f i (by simpa using hi) := by
-  refine (get_ofFnInPlaceGen _ _ _ (fun j hj => congr_usizeFn f (USize.ofNat_toNat (x := j)).symm _ _)
+  refine (get_ofFnInPlaceGen _ _ _ (fun j hj => by congr 1; exact (USize.ofNat_toNat (x := j)).symm)
     _ _ _).trans ?_
-  exact congr_usizeFn f (USize.ofNat_toNat (x := i)) _ _
+  congr 1; exact USize.ofNat_toNat (x := i)
 
 @[simp] theorem size_ofFn (m : Nat) (f : Fin m → K) : (ofFn m f).size = m :=
   size_ofFnInPlace ..
@@ -329,14 +326,14 @@ element `j` and the result `: L` is written at the same bytes. -/
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) : ByteArray :=
   if hi : i < mu then
     have hi' : i.toNat < m := hmu ▸ USize.lt_iff_toNat_lt.mp hi
-    have hb : i.toNat * n + n ≤ bs.size := Nat.le_trans (mul_add_le_mul n hi') hs
+    have hb : i.toNat * n + n ≤ bs.size := Nat.le_trans (Nat.mul_add_le_mul_of_lt n hi') hs
     loop f mu hmu (i + 1) (uwriteElem bs i (f i hi' (ureadElem bs i hb)) hb)
       (by rw [size_uwriteElem]; exact hs)
   else
     bs
 termination_by m - i.toNat
 decreasing_by
-  have := toNat_add_one_of_lt hi
+  have := USize.toNat_add_one_of_lt hi
   omega
 
 omit [NeZero n] in
@@ -355,15 +352,16 @@ theorem read_mapUIdx_loop {m : Nat} (f : (i : USize) → i.toNat < m → K → L
     (ho : m * n ≤ orig.size) {k : USize} (hk : k.toNat < m)
     (hdone : ∀ (_ : k.toNat < i.toNat) (h' : k.toNat * n + n ≤ bs.size),
       (read bs (k.toNat * n) h' : L) =
-        f k hk (read orig (k.toNat * n) (Nat.le_trans (mul_add_le_mul n hk) ho)))
+        f k hk (read orig (k.toNat * n) (Nat.le_trans (Nat.mul_add_le_mul_of_lt n hk) ho)))
     (hrest : ∀ j (_ : i.toNat ≤ j) (hj : j < m) (h' : j * n + n ≤ bs.size),
-      (read bs (j * n) h' : K) = read orig (j * n) (Nat.le_trans (mul_add_le_mul n hj) ho))
+      (read bs (j * n) h' : K) =
+        read orig (j * n) (Nat.le_trans (Nat.mul_add_le_mul_of_lt n hj) ho))
     (h : k.toNat * n + n ≤ (mapUIdx.loop f mu hmu i bs hs).size) :
     (read (mapUIdx.loop f mu hmu i bs hs) (k.toNat * n) h : L) =
-      f k hk (read orig (k.toNat * n) (Nat.le_trans (mul_add_le_mul n hk) ho)) := by
+      f k hk (read orig (k.toNat * n) (Nat.le_trans (Nat.mul_add_le_mul_of_lt n hk) ho)) := by
   fun_induction mapUIdx.loop with
   | case1 i bs hs hi hi' hb ih =>
-    have hi1 := toNat_add_one_of_lt hi
+    have hi1 := USize.toNat_add_one_of_lt hi
     apply ih
     · intro hk' h'
       rw [hi1] at hk'
@@ -372,13 +370,13 @@ theorem read_mapUIdx_loop {m : Nat} (f : (i : USize) → i.toNat < m → K → L
       · subst hki
         rw [read_write, hrest _ (Nat.le_refl _) hi']
       · have hki' : k.toNat ≠ i.toNat := fun e => hki (USize.toNat_inj.mp e)
-        rw [read_write_of_disjoint (W := L) _ _ (mul_add_le_or n hki')]
+        rw [read_write_of_disjoint (W := L) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n hki')]
         exact hdone (by omega) (by simpa using h')
     · intro j hj hjm h'
       rw [hi1] at hj
       simp only [uwriteElem_eq]
       have hji : j ≠ i.toNat := by omega
-      rw [read_write_of_disjoint (W := L) _ _ (mul_add_le_or n hji)]
+      rw [read_write_of_disjoint (W := L) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n hji)]
       exact hrest j (by omega) hjm (by simpa using h')
   | case2 i bs hs hi =>
     have : ¬ i.toNat < m := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
@@ -394,7 +392,7 @@ the same function with `Nat` indices, used only by the spec fallback for `m ≥ 
         (hs ▸ Nat.div_mul_le_self _ _))
     else
       ofArray (Array.ofFn fun i : Fin m =>
-        g i (read bs (i * n) (mul_add_le_of_lt_div (hs ▸ i.2))))
+        g i (read bs (i * n) (Nat.mul_add_le_of_lt_div (hs ▸ i.2))))
   else
     ofArray #[]
 
@@ -403,7 +401,7 @@ theorem read_mapIdxBytes {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (bs : ByteArray) (hs : bs.size / n = m)
     (i : Nat) (him : i < m) :
     ∀ hi : i < (mapIdxBytes f g bs).size, (mapIdxBytes f g bs).get i hi =
-      g ⟨i, him⟩ (read bs (i * n) (mul_add_le_of_lt_div (hs ▸ him))) := by
+      g ⟨i, him⟩ (read bs (i * n) (Nat.mul_add_le_of_lt_div (hs ▸ him))) := by
   by_cases hm : m < USize.size
   · have e : mapIdxBytes f g bs = ofByteArray (mapUIdx.loop f (USize.ofNatLT m hm)
         (USize.toNat_ofNatLT (h := hm)) 0 bs (hs ▸ Nat.div_mul_le_self _ _)) := by
@@ -415,23 +413,18 @@ theorem read_mapIdxBytes {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
     have e₁ := read_mapUIdx_loop (n := n) f (USize.ofNatLT m hm) (USize.toNat_ofNatLT (h := hm)) 0
       bs (hs ▸ Nat.div_mul_le_self _ _) bs (hs ▸ Nat.div_mul_le_self _ _) hkm
       (fun h => absurd h (by simp)) (fun _ _ _ _ => rfl)
-      (by rw [hk, size_mapUIdx_loop]; exact mul_add_le_of_lt_div (by omega))
+      (by rw [hk, size_mapUIdx_loop]; exact Nat.mul_add_le_of_lt_div (by omega))
     simp only [hk] at e₁
     refine e₁.trans ?_
     rw [hfg]
     simp only [hk]
   · have e : mapIdxBytes f g bs = ofArray (Array.ofFn fun i : Fin m =>
-        g i (read bs (i * n) (mul_add_le_of_lt_div (hs ▸ i.2)))) := by
+        g i (read bs (i * n) (Nat.mul_add_le_of_lt_div (hs ▸ i.2)))) := by
       rw [mapIdxBytes, dite_eq_left hs, dite_eq_right hm]
     rw [e]
     intro hi
     rw [get_ofArray]
     simp
-
-omit [NeZero n] in
-private theorem read_congr_rel {a b : ByteArray} (hab : Rel K a b) {i : Nat} (ha : i * n + n ≤ a.size)
-    (hb : i * n + n ≤ b.size) (hia : i < a.size / n) : (read a (i * n) ha : K) = read b (i * n) hb :=
-  hab.2 i hia (hab.1 ▸ hia)
 
 /-- The result of `mapIdxBytes` depends only on the buffer that `bs` represents. -/
 theorem mapIdxBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
@@ -450,7 +443,7 @@ theorem mapIdxBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K → L
     refine ext_get (hsa.trans hsb.symm) fun i hia hib => ?_
     have him : i < m := hsa ▸ hia
     rw [read_mapIdxBytes f g hfg a ha i him, read_mapIdxBytes f g hfg b hb i him,
-      read_congr_rel hab _ _ (by omega)]
+      hab.2 _ (by omega) (by omega)]
   · rw [mapIdxBytes, mapIdxBytes, dite_eq_right ha, dite_eq_right fun hb => ha (hab.1.trans hb)]
 
 /-- `mapIdxInPlaceGen` without the run-time choice of memory. -/
@@ -477,18 +470,13 @@ spec only). -/
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (_h : xs.size = m) : Buffer L :=
   mapIdxInPlaceCore xs f g hfg
 
-omit [NeZero n] in
-theorem congr_usizeFn₂ {m : Nat} (f : (i : USize) → i.toNat < m → K → L) {a b : USize}
-    (e : a = b) (ha : a.toNat < m) (hb : b.toNat < m) (x : K) : f a ha x = f b hb x := by
-  subst e; rfl
-
 /-- Replaces each element `x` at index `i` (a `USize`) by `f i x`, writing the `L` at the bytes of
 the `K`: in place when `xs` is exclusive. -/
 @[inline] def mapUIdxInPlace (xs : Buffer K) (f : (i : USize) → i.toNat < xs.size → K → L) :
     Buffer L :=
   mapIdxInPlaceGen xs f (fun i => f (USize.ofNat i) (by
       rw [USize.toNat_ofNat']; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) i.2))
-    (fun _ _ _ => congr_usizeFn₂ f USize.ofNat_toNat.symm _ _ _) rfl
+    (fun _ _ _ => by congr 1; exact USize.ofNat_toNat.symm) rfl
 
 /-- Replaces each element `x` at index `i` by `f i x`, writing the `L` at the bytes of the `K`:
 in place when `xs` is exclusive. -/
@@ -545,7 +533,7 @@ theorem get_mapIdxInPlaceGen (xs : Buffer K) {m : Nat}
 @[simp] theorem get_mapUIdxInPlace (xs : Buffer K) (f : (i : USize) → i.toNat < xs.size → K → L)
     (i : USize) (hi : i.toNat < (mapUIdxInPlace xs f).size) :
     (mapUIdxInPlace xs f).get i.toNat hi = f i (by simpa using hi) (xs.get i.toNat (by simpa using hi)) :=
-  (get_mapIdxInPlaceGen ..).trans (congr_usizeFn₂ f USize.ofNat_toNat _ _ _)
+  (get_mapIdxInPlaceGen ..).trans (by congr 1; exact USize.ofNat_toNat)
 
 @[simp] theorem size_mapInPlace (f : K → L) (xs : Buffer K) : (mapInPlace f xs).size = xs.size :=
   size_mapUIdxInPlace ..
@@ -631,27 +619,24 @@ theorem replicateInPlace_eq (xs : Buffer (Uninitialized n)) (x : K) :
 
 /-! ### Block-wise construction -/
 
-omit [NeZero n] in
-theorem toNat_add_of_lt_size {a b : USize} (h : a.toNat + b.toNat < USize.size) :
-    (a + b).toNat = a.toNat + b.toNat := by
-  rw [USize.toNat_add]; exact Nat.mod_eq_of_lt h
-
 /-- Writes `g x j` at the elements `base + j` for `j, j + 1, …, w - 1` of `bs`. -/
 @[specialize] def ofFnBlocks.inner {α : Type} {w : Nat} (g : α → Fin w → K) (x : α) (wu : USize)
     (hwu : wu.toNat = w) (base : USize) (hbu : base.toNat + w ≤ USize.size) (j : USize)
     (bs : ByteArray) (hs : (base.toNat + w) * n ≤ bs.size) : ByteArray :=
   if hj : j < wu then
     have hj' : j.toNat < w := hwu ▸ USize.lt_iff_toNat_lt.mp hj
-    have he : (base + j).toNat = base.toNat + j.toNat := toNat_add_of_lt_size (by omega)
+    have he : (base + j).toNat = base.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
     inner g x wu hwu base hbu (j + 1)
       (uwriteElem bs (base + j) (g x ⟨j.toNat, hj'⟩)
-        (by rw [he]; exact Nat.le_trans (mul_add_le_mul n (Nat.add_lt_add_left hj' _)) hs))
+        (by
+          rw [he]
+          exact Nat.le_trans (Nat.mul_add_le_mul_of_lt n (Nat.add_lt_add_left hj' _)) hs))
       (by rw [size_uwriteElem]; exact hs)
   else
     bs
 termination_by w - j.toNat
 decreasing_by
-  have := toNat_add_one_of_lt hj
+  have := USize.toNat_add_one_of_lt hj
   omega
 
 omit [NeZero n] in
@@ -675,7 +660,7 @@ theorem read_ofFnBlocks_inner_of_lt {α : Type} {w : Nat} (g : α → Fin w → 
   | case1 j bs hs hj hj' hbj ih =>
     rw [ih h (by simpa using h')]
     simp only [uwriteElem_eq]
-    exact read_write_of_disjoint (W := K) _ _ (Or.inl (mul_add_le_mul n (by omega)))
+    exact read_write_of_disjoint (W := K) _ _ (Or.inl (Nat.mul_add_le_mul_of_lt n (by omega)))
   | case2 => rfl
 
 omit [NeZero n] in
@@ -693,13 +678,13 @@ theorem read_ofFnBlocks_inner {α : Type} {w : Nat} (g : α → Fin w → K) (x 
   | case1 j bs hs hj hj' hbj ih =>
     apply ih
     intro hb' h'
-    rw [toNat_add_one_of_lt hj] at hb'
+    rw [USize.toNat_add_one_of_lt hj] at hb'
     simp only [uwriteElem_eq]
     by_cases hbj' : b = j.toNat
     · subst hbj'
-      rw [read_eq_of_offset_eq (off' := (base + j).toNat * n) (by rw [hbj]) _
+      rw [ByteRepr.read_eq_of_offset_eq (off' := (base + j).toNat * n) (by rw [hbj]) _
         (by simpa [hbj] using h'), read_write]
-    · rw [read_write_of_disjoint (W := K) _ _ (mul_add_le_or n (by omega))]
+    · rw [read_write_of_disjoint (W := K) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n (by omega))]
       exact hbs (by omega) (by simpa using h')
   | case2 j bs hs hj =>
     have : ¬ j.toNat < w := fun h => hj (USize.lt_iff_toNat_lt.mpr (hwu ▸ h))
@@ -722,7 +707,7 @@ value `f i` is evaluated once per block, before the inner loop. -/
         have hw : 0 < w := Nat.pos_of_ne_zero fun h => by simp [h] at hkm
         have hi1 : i < mu := USize.lt_iff_toNat_lt.mpr (by
           rw [hmu]; exact Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hw) (hk ▸ hkm))
-        rw [toNat_add_of_lt_size (by omega), toNat_add_one_of_lt hi1, hwu, Nat.succ_mul, hk])
+        rw [USize.toNat_add_of_lt_size (by omega), USize.toNat_add_one_of_lt hi1, hwu, Nat.succ_mul, hk])
       (ofFnBlocks.inner g x wu hwu k (by omega) 0 bs
         (Nat.le_trans (Nat.mul_le_mul_right _ hkw) hs))
       (by rw [size_ofFnBlocks_inner]; exact hs)
@@ -731,7 +716,7 @@ value `f i` is evaluated once per block, before the inner loop. -/
 termination_by m * w - k.toNat
 decreasing_by
   have hw : 0 < w := Nat.pos_of_ne_zero fun h => by simp [h] at hkm
-  rw [toNat_add_of_lt_size (by omega), hwu]
+  rw [USize.toNat_add_of_lt_size (by omega), hwu]
   omega
 
 omit [NeZero n] in
@@ -762,11 +747,11 @@ theorem read_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α 
       rw [hmu]; exact Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hw) (hk ▸ hkm))
     apply ih
     intro ha' h'
-    rw [toNat_add_one_of_lt hi1] at ha'
+    rw [USize.toNat_add_one_of_lt hi1] at ha'
     by_cases hai : a = i.toNat
     · subst hai
       have hoff : (i.toNat * w + b) * n = (k.toNat + b) * n := by rw [hk]
-      rw [read_eq_of_offset_eq hoff _ (by rw [← hoff]; simpa using h')]
+      rw [ByteRepr.read_eq_of_offset_eq hoff _ (by rw [← hoff]; simpa using h')]
       exact read_ofFnBlocks_inner g (f ⟨i.toNat, hi⟩) wu hwu k _ 0 bs _ hb
         (fun h => absurd h (by simp)) _
     · have hlt' : a * w + b < k.toNat := by
@@ -814,10 +799,10 @@ theorem get_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α �
   · rw [ofFnBlocksBytes, dite_eq_left hs, dite_eq_left hm]
     intro h
     rw [get_ofByteArray]
-    have ha := ArrayType.div_lt_of_lt_mul' he
-    have hb := ArrayType.mod_lt_of_lt_mul' he
+    have ha := Nat.div_lt_of_lt_mul_comm he
+    have hb := Nat.mod_lt_of_lt_mul he
     have hoff : e * n = (e / w * w + e % w) * n := by rw [Nat.div_add_mod']
-    rw [read_eq_of_offset_eq hoff _ (by rw [← hoff]; exact mul_add_le_of_lt_div h)]
+    rw [ByteRepr.read_eq_of_offset_eq hoff _ (by rw [← hoff]; exact Nat.mul_add_le_of_lt_div h)]
     exact read_ofFnBlocks_loop f g _ _ _ _ 0 0 _ bs _ ha hb (fun h => absurd h (by simp)) _
   · rw [ofFnBlocksBytes, dite_eq_left hs, dite_eq_right hm]
     intro h

@@ -29,6 +29,16 @@ instance [LT α] : LT (NumLean.ElementwiseOrder (Vector α n)) where
 instance [LE α] : LE (NumLean.ElementwiseOrder (Vector α n)) where
   le x y := ∀ i : Fin n, x.val[i] ≤ y.val[i]
 
+/-- The elementwise `≤` on vectors is a preorder. Its `<` (`x ≤ y ∧ ¬ y ≤ x`) is not the strict
+elementwise `<` of the instance above, which requires every entry to be strictly smaller; `<ₑ` keeps
+resolving to that instance. -/
+instance [Preorder α] : Preorder (NumLean.ElementwiseOrder (Vector α n)) where
+  le x y := ∀ i : Fin n, x.val[i] ≤ y.val[i]
+  lt x y := (∀ i : Fin n, x.val[i] ≤ y.val[i]) ∧ ¬ ∀ i : Fin n, y.val[i] ≤ x.val[i]
+  le_refl _ _ := le_rfl
+  le_trans _ _ _ hxy hyz i := le_trans (hxy i) (hyz i)
+  lt_iff_le_not_ge _ _ := Iff.rfl
+
 /-- Lexicographic strict order on vectors. -/
 instance [LT α] : LT (NumLean.LexOrder (Vector α n)) where
   lt x y := ∃ i : Fin n, x.val[i] < y.val[i] ∧
@@ -45,6 +55,6 @@ instance [LT α] : LT (NumLean.ColexOrder (Vector α n)) where
 
 /-- Colexicographic non-strict order on vectors. -/
 instance [LT α] : LE (NumLean.ColexOrder (Vector α n)) where
-  le x y := x.val = y.val ∨ x.val <ₗ y.val
+  le x y := x.val = y.val ∨ x.val <ᶜ y.val
 
 end Vector

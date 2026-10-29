@@ -32,7 +32,7 @@ def evalFin (f : FinHTupleMap src dst) (i : FinHTuple src) : FinHTuple dst :=
 
 instance : CoeFun (FinHTupleMap src dst) (fun _ => HTuple Nat p → HTuple Nat q) := ⟨eval⟩
 
--- todo: remove this
+/-- `f[i]` evaluates the map at `i` when `i <ₑ src`, with the bounded output type. -/
 instance : GetElem (FinHTupleMap src dst) (HTuple Nat p) (FinHTuple dst) (fun _ i => i <ₑ src) where
   getElem f i h := f.evalFin ⟨i, h⟩
 
@@ -70,7 +70,7 @@ theorem eval_toScalar_lt_fin {n : Nat} (f : FinHTupleMap src h(n)) (i : FinHTupl
 /-- Scalar layout bound from a zero-origin range hypothesis. -/
 theorem eval_toScalar_lt_of_mem {n : Nat} (f : FinHTupleMap src h(n)) (i : HTuple Nat p)
     (hi : i ∈ ((0 : HTuple Nat p)...src)) : (f i : HTuple Nat .leaf).toScalar < n := by
-  exact f.eval_toScalar_lt i (HTuple.Range.mem_iff_le_lt.mp hi).2
+  exact f.eval_toScalar_lt i (HTuple.Range.lt_of_mem_zero_range hi)
 
 /-- Scalar layout bound at an entry of a zero-origin range. -/
 theorem eval_toScalar_lt_of_entry {n : Nat} (f : FinHTupleMap src h(n))
@@ -135,7 +135,7 @@ def strided1D {len n : Nat} (off inc : Nat)
     simp only [HTuple.elementwiseLT_leaf] at hi ⊢
     have hinc : 0 < inc := Nat.pos_of_ne_zero hb.2
     have hidx : i * inc < len * inc := Nat.mul_lt_mul_of_pos_right hi hinc
-    simp [HTupleMap.eval, HTuple.inner, HTuple.innerWith]
+    simp [HTupleMap.eval, HTuple.dot, HTuple.dotWith]
     omega
 
 /-- Rank-1 contiguous map `i ↦ off + i`. -/
@@ -147,7 +147,7 @@ theorem eval_strided1D {len n : Nat} (off inc : Nat)
     (hb : off + len * inc ≤ n ∧ inc ≠ 0) (i : HTuple Nat .leaf) :
     strided1D off inc hb i = h(off + i.toScalar * inc) := by
   cases i
-  simp [strided1D, eval, HTupleMap.eval, HTuple.inner, HTuple.innerWith, nsmul_eq_mul]
+  simp [strided1D, eval, HTupleMap.eval, HTuple.dot, HTuple.dotWith, nsmul_eq_mul]
 
 @[simp]
 theorem eval_contiguous1D {len n : Nat} (off : Nat) (hb : off + len ≤ n)
@@ -171,7 +171,7 @@ theorem eval_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     g.comp f i = g (f i) := by
   simp [comp, eval]
 
-/-- Compose bounded affine maps when the inner map is known to land in the outer source. -/
+/-- Compose bounded affine maps when the dot map is known to land in the outer source. -/
 def compCast {mid outerSrc : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap outerSrc dst) (f : FinHTupleMap src mid)
     (hcast : ∀ i : HTuple Nat p, i <ₑ src → f.toHTupleMap.eval i <ₑ outerSrc) :
@@ -278,7 +278,7 @@ theorem eval_rowMajorMap_eq_linearIndex (shape : HTuple Nat p) (i : HTuple Nat p
   simp [HTuple.Range.linearIndex_zero]
 
 /-- Linearize the bounded destination of a map into its row-major flat index. -/
-abbrev linearize (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
+abbrev linearizeRowMajor (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
   (rowMajorMap dst).comp f
 
 /-- Canonical bounded column-major linearization map for a shape. -/
@@ -294,7 +294,7 @@ theorem eval_colMajorMap (shape : HTuple Nat p) (i : HTuple Nat p) :
   simp [colMajorMap, eval]
 
 /-- Linearize the bounded destination of a map into its column-major flat index. -/
-abbrev colLinearize (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
+abbrev linearizeColMajor (f : FinHTupleMap src dst) : FinHTupleMap src h(dst.numel) :=
   (colMajorMap dst).comp f
 
 def point (shape : HTuple Nat p) (x : HTuple Nat p) (h : x <ₑ shape := by get_elem_tactic) :
@@ -308,20 +308,6 @@ def point (shape : HTuple Nat p) (x : HTuple Nat p) (h : x <ₑ shape := by get_
 theorem eval_point (shape : HTuple Nat p) (x : HTuple Nat .leaf) (y : HTuple Nat p)
     (h : y <ₑ shape := by get_elem_tactic) :
   (point shape y) x = y := by simp [point]
-
--- do we need this? It might be handy
--- abbrev cast' {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
---     (f : FinHTupleMap src dst) (p' q') (src' : HTuple Nat p') (dst' : HTuple Nat q')
---     (hp : p' = p := by conv_rhs => simp)
---     (hq : q' = q := by conv_rhs => simp)
---     (hsrc : src' = hp ▸ src := by (conv_rhs => simp))
---     (hdst : dst' = hq ▸ dst := by (conv_rhs => simp)) :
---     FinHTupleMap src' dst' where
---   toHTupleMap := f.toHTupleMap.cast p' q' hp hq
---   inBounds := by
---     intros
---     have := f.inBounds
---     sorry
 
 def cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     (f : FinHTupleMap src dst) (src') (dst')
@@ -348,14 +334,6 @@ abbrev simpCast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     (hsrc : src' = src := by (conv_rhs => simp))
     (hdst : dst' = dst := by (conv_rhs => simp)) :
     FinHTupleMap src' dst' := f.cast src' dst' hsrc hdst
-
--- abbrev simpCast' {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
---     (f : FinHTupleMap src dst) {p' q'} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
---     (hp : p' = p := by conv_rhs => simp)
---     (hq : q' = q := by conv_rhs => simp)
---     (hsrc : src' = hp ▸ src := by (conv_rhs => simp))
---     (hdst : dst' = hq ▸ dst := by (conv_rhs => simp)) :
---     FinHTupleMap src' dst' := f.cast' p' q' src' dst' hp hq hsrc hdst
 
 /-- A bounded map has no collisions on its bounded domain. -/
 def Injective (f : FinHTupleMap src dst) : Prop :=
@@ -492,7 +470,8 @@ theorem injective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
   subst hdst
   simpa [cast] using hf
 
-/-- A bounded map has no collisions on its bounded domain. -/
+/-- A bounded map is a bijection between its bounded domain `src` and its bounded codomain `dst`:
+every point of `dst` is hit by exactly one point of `src`. -/
 def Bijective (f : FinHTupleMap src dst) : Prop :=
   Function.Bijective f.evalFin
 
@@ -532,7 +511,7 @@ theorem bijective_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : H
 
 @[grind ←]
 theorem bijective_contiguous1D_self (n : Nat) :
-    (contiguous1D (len := n) (n := n) 0 (by omega)).Bijective := by
+    (contiguous1D (len := n) (n := n) 0 (Nat.zero_add n).le).Bijective := by
   constructor
   · exact injective_contiguous1D (len := n) (n := n) 0 (by omega)
   · intro j
@@ -589,13 +568,13 @@ theorem bijective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
 
 /-- `f` maps `0...src` onto `f.range`
 
-For very `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
+For every `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
 def range (f : FinHTupleMap src dst) : Set (HTuple Nat q) :=
   Set.range fun i : FinHTuple src => f i
 
 /-- `f` maps `0...src` onto `f.rangeNat`. This is variant of `f.range` where the `dst` is a scalar.
 
-For very `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
+For every `y ∈ f.range` there is `x ∈ 0...src` such that `f x = y`. -/
 def rangeNat {m} (f : FinHTupleMap src h(m)) : Set Nat :=
   Set.range fun i : FinHTuple src => (f.eval i.1).toScalar
 
@@ -603,19 +582,10 @@ def rangeNat {m} (f : FinHTupleMap src h(m)) : Set Nat :=
 def indexFun {m} (f : FinHTupleMap src h(m)) : {i' // i' ∈ ((0 : HTuple Nat p)...src)} → Nat :=
   fun i => (f.eval i.1).toScalar
 
-/-- Tuple-valued view of a bounded map on a subtype domain, matching `Fold.fold_ext`. -/
-def tupleFun (f : FinHTupleMap src dst) : {i' // i' ∈ ((0 : HTuple Nat p)...src)} → HTuple Nat q :=
-  fun i => f.eval i.1
-
 @[simp]
 theorem indexFun_apply {m} (f : FinHTupleMap src h(m))
     (i : {i' // i' ∈ ((0 : HTuple Nat p)...src)}) :
     f.indexFun i = (f.eval i.1).toScalar := rfl
-
-@[simp]
-theorem tupleFun_apply (f : FinHTupleMap src dst)
-    (i : {i' // i' ∈ ((0 : HTuple Nat p)...src)}) :
-    f.tupleFun i = f i.1 := rfl
 
 theorem indexFun_injective {m} {f : FinHTupleMap src h(m)} (hf : f.Injective) :
     Function.Injective f.indexFun := by
@@ -628,16 +598,6 @@ theorem indexFun_injective {m} {f : FinHTupleMap src h(m)} (hf : f.Injective) :
     simpa [FinHTuple.equivZeroRange, indexFun] using hij
   exact congrArg FinHTuple.val hfin
 
-theorem tupleFun_injective {f : FinHTupleMap src dst} (hf : f.Injective) :
-    Function.Injective f.tupleFun := by
-  intro i j hij
-  apply Subtype.ext
-  have hfin : (FinHTuple.equivZeroRange src i) = (FinHTuple.equivZeroRange src j) := by
-    apply hf
-    apply FinHTuple.ext
-    simpa [FinHTuple.equivZeroRange, tupleFun] using hij
-  exact congrArg FinHTuple.val hfin
-
 theorem mem_rangeNat_iff_mem_range_indexFun {m}
     (f : FinHTupleMap src h(m)) (j : Nat) :
     j ∈ f.rangeNat ↔ j ∈ Set.range f.indexFun := by
@@ -648,21 +608,8 @@ theorem mem_rangeNat_iff_mem_range_indexFun {m}
     · simpa [indexFun] using hi
   · rintro ⟨i, hi⟩
     refine ⟨⟨i.1, ?_⟩, ?_⟩
-    · exact (HTuple.Range.mem_iff_le_lt.1 i.2).2
+    · exact (HTuple.Range.lt_of_mem_zero_range i.2)
     · simpa [indexFun] using hi
-
-theorem mem_range_iff_mem_range_tupleFun
-    (f : FinHTupleMap src dst) (j : HTuple Nat q) :
-    j ∈ f.range ↔ j ∈ Set.range f.tupleFun := by
-  constructor
-  · rintro ⟨i, hi⟩
-    refine ⟨⟨i.val, ?_⟩, ?_⟩
-    · exact FinHTuple.val_mem_zero_shape i
-    · simpa [tupleFun] using hi
-  · rintro ⟨i, hi⟩
-    refine ⟨⟨i.1, ?_⟩, ?_⟩
-    · exact (HTuple.Range.mem_iff_le_lt.1 i.2).2
-    · simpa [tupleFun] using hi
 
 @[grind →, grind_htuple_order →]
 theorem mem_range_lt {f : FinHTupleMap src dst} {i : HTuple Nat q} (h : i ∈ f.range) : i <ₑ dst := by
@@ -767,7 +714,7 @@ theorem disjoint_range_comp_of_injective {p₀ : HTuple.Profile} {src₀ : HTupl
 theorem disjoint_range_linearize {p₀ : HTuple.Profile} {src₀ : HTuple Nat p₀}
     {f : FinHTupleMap src dst} {g : FinHTupleMap src₀ dst}
     (hfg : Disjoint f.range g.range) :
-    Disjoint f.linearize.range g.linearize.range := by
+    Disjoint f.linearizeRowMajor.range g.linearizeRowMajor.range := by
   exact disjoint_range_comp_of_injective hfg (injective_rowMajorMap dst)
 
 end Disjoint
@@ -787,17 +734,8 @@ theorem mem_range_iff_mem_rangeNat
     simpa using hj
 
 noncomputable
-def rangeInv (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ f.range) : FinHTuple src :=
-  Classical.choose h
-
-noncomputable
 def rangeNatInv (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) : FinHTuple src :=
   Classical.choose h
-
-@[grind ←, grind_htuple_order ←]
-theorem rangeInv_lt_src (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ f.range) :
-    (f.rangeInv i h).val <ₑ src :=
-  (f.rangeInv i h).isLt
 
 @[grind ←, grind_htuple_order ←]
 theorem rangeNatInv_lt_src (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) :
@@ -815,26 +753,25 @@ theorem eval_invFun (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ Set
     f (invFun f i) = i := by
   apply Function.invFun_eq h
 
-theorem eval_rangeInv (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ f.range) :
-    f (f.rangeInv i h) = i := by
-  exact Classical.choose_spec h
-
 theorem eval_rangeNatInv (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) :
     (f (f.rangeNatInv i h) : Nat) = i := by
   exact Classical.choose_spec h
 
-theorem rangeInv_eval (f : FinHTupleMap src dst) (i : FinHTuple src) (h : f.Injective) :
-    f.rangeInv (f i) (by simp) = i := by
-  apply h
-  apply FinHTuple.ext
-  exact f.eval_rangeInv (f i) (by simp)
-
 theorem rangeNatInv_eval (f : FinHTupleMap src h(m)) (i : FinHTuple src) (h : f.Injective) :
-    f.rangeNatInv (f i) (by simp) = i := by
+    f.rangeNatInv (f i) mem_rangeNat_eval = i := by
   apply h
   apply FinHTuple.ext
   apply HTuple.toScalar_injective
   simpa using f.eval_rangeNatInv (f i) (by simp)
+
+theorem mem_rangeNat_of_eval_eq (f : FinHTupleMap src h(m)) (t : FinHTuple src) {k : Nat}
+    (hk : (f t : Nat) = k) : k ∈ f.rangeNat :=
+  ⟨t, hk⟩
+
+theorem rangeNatInv_eq_of_eval_eq (f : FinHTupleMap src h(m)) (hf : f.Injective)
+    (t : FinHTuple src) {k : Nat} (hk : (f t : Nat) = k) (hmem : k ∈ f.rangeNat) :
+    f.rangeNatInv k hmem = t := by
+  subst hk; exact f.rangeNatInv_eval t hf
 
 theorem mem_rangeNat_rowMajorIndex (shape : HTuple Nat p) (i : HTuple Nat p)
     (hi : i <ₑ shape) :
@@ -874,13 +811,6 @@ theorem indexFun_invFun_eq {m} {f : FinHTupleMap src h(m)} [Nonempty {i' // i' �
   exact invFun_eq hj
 
 open Function in
-theorem tupleFun_invFun_eq {f : FinHTupleMap src dst} [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
-    (_hf : f.Injective)
-    {j : HTuple Nat q} (hj : j ∈ Set.range f.tupleFun) :
-    f.tupleFun (invFun f.tupleFun j) = j := by
-  exact invFun_eq hj
-
-open Function in
 theorem invFun_indexFun_eq_rangeNatInv {m}
     [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
     (f : FinHTupleMap src h(m)) (j : Nat) (hj : j ∈ f.rangeNat) (hf : f.Injective) :
@@ -890,35 +820,6 @@ theorem invFun_indexFun_eq_rangeNatInv {m}
   apply indexFun_injective hf
   rw [indexFun_invFun_eq hf hset]
   simpa [indexFun] using (f.eval_rangeNatInv j hj).symm
-
-open Function in
-theorem invFun_tupleFun_eq_rangeInv
-    [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
-    (f : FinHTupleMap src dst) (j : HTuple Nat q) (hj : j ∈ f.range) (hf : f.Injective) :
-    invFun f.tupleFun j =
-      ⟨(f.rangeInv j hj).val, FinHTuple.val_mem_zero_shape _⟩ := by
-  have hset : j ∈ Set.range f.tupleFun := (f.mem_range_iff_mem_range_tupleFun j).1 hj
-  apply tupleFun_injective hf
-  rw [tupleFun_invFun_eq hf hset]
-  simpa [tupleFun] using (f.eval_rangeInv j hj).symm
-
--- -- is this even true? probably yes as we are working with Nat
--- /-- Bounded affine maps are equal when their underlying affine maps agree on all bounded inputs. -/
--- theorem ext (f g : FinHTupleMap src dst) :
---     (∀ i : FinHTuple src, f.toHTupleMap.eval i.val = g.toHTupleMap.eval i.val) → f = g := by
---   intro h
---   cases f
---   cases g
---   simp at h
---   sorry
-
--- @[simp]
--- theorem evalToFinHTuple_val (f : FinHTupleMap src dst) (i : FinHTuple src) :
---     f i = f.toHTupleMap.eval i.val := rfl
-
--- @[simp]
--- theorem getElem_val (f : FinHTupleMap src dst) (i : HTuple Nat p) (h) :
---     (f[i]'h) = f.toHTupleMap.eval i := rfl
 
 end FinHTupleMap
 

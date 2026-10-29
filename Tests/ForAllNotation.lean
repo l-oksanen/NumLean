@@ -227,10 +227,90 @@ info: (let sum := 0;
       count := count + 1
   return (sum, count)
 
+/--
+info: (let acc := 0;
+  do
+  let __s ←
+    ForAllIn'.forAllIn' (0...3) acc fun i __h __s =>
+        (let acc := __s;
+          let acc := acc + i;
+          pure acc).run
+  let acc : ℕ := __s
+  pure acc).run : ℕ
+-/
+#guard_msgs in
+#check Id.run do
+  let mut acc := 0
+  for_all_fast i in (0 : Nat)...3 do
+    acc := acc + i
+  return acc
+
+/--
+info: (let sum := 0;
+  let count := 0;
+  do
+  let __s ←
+    ForAllIn'.forAllIn' (0...3) ⟨sum, count⟩ fun i __h __s =>
+        (let sum := __s.fst;
+          let __s := __s.snd;
+          let count := __s;
+          let sum := sum + i;
+          let count := count + 1;
+          pure ⟨sum, count⟩).run
+  let sum : ℕ := __s.fst
+  let __s : ℕ := __s.snd
+  let count : ℕ := __s
+  pure (sum, count)).run : ℕ × ℕ
+-/
+#guard_msgs in
+#check Id.run do
+  let mut sum : Nat := 0
+  let mut count : Nat := 0
+  for_all_fast i in (0 : Nat)...3 do
+    sum := sum + i
+    count := count + 1
+  return (sum, count)
+
+/-- error: `for_all` does not support `break`; use `for` for early exit -/
+#guard_msgs in
+example : Nat := Id.run do
+  let mut acc := 0
+  for_all i in (0 : Nat)...3 do
+    if i == 1 then break
+    acc := acc + i
+  return acc
+
+/-- error: `for_all` does not support `return` from the loop body -/
+#guard_msgs in
+example : Nat := Id.run do
+  let mut acc := 0
+  for_all i in (0 : Nat)...3 do
+    if i == 1 then return 7
+    acc := acc + i
+  return acc
+
+/-- error: `for_all_fast` does not support `break`; use `for` for early exit -/
+#guard_msgs in
+example : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast i in (0 : Nat)...3 do
+    if i == 1 then break
+    acc := acc + i
+  return acc
+
+/-- error: `for_all_fast` does not support `return` from the loop body -/
+#guard_msgs in
+example : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast i in (0 : Nat)...3 do
+    if i == 1 then return 7
+    acc := acc + i
+  return acc
+
 namespace NestedInstanceCheck
 
 example :
-    NumLean.Meta.ForAll.ForAllIn' (Std.Rco Nat) Nat Nat inferInstance :=
+    NumLean.ForAllIn' (Std.Rco Nat) Nat Nat inferInstance :=
   inferInstance
 
 example :
@@ -269,6 +349,18 @@ example :
     NumLean.LawfulFold (Std.Rco UInt64) UInt64 inferInstance := by
   infer_instance
 
+example :
+    NumLean.LawfulRcoNativeStep USize := by
+  infer_instance
+
+example :
+    NumLean.LawfulFold (Std.Rco USize) USize inferInstance := by
+  infer_instance
+
+example :
+    NumLean.LawfulForAllIn' (Std.Rco USize) USize Nat inferInstance := by
+  infer_instance
+
 example {α : Type} [LE α] [LT α] [DecidableLT α]
     [NumLean.RcoNativeStep α]
     [NumLean.LawfulRcoNativeStep α] :
@@ -287,28 +379,28 @@ example :
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.ForAllIn' (Std.Rco Nat) Nat
+    NumLean.ForAllIn' (Std.Rco Nat) Nat
       (MProd Nat (MProd Nat (MProd Nat Nat))) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.LawfulForAllIn' (Std.Rco Nat) Nat
+    NumLean.LawfulForAllIn' (Std.Rco Nat) Nat
       (MProd Nat (MProd Nat (MProd Nat Nat))) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.LawfulForAllIn'
+    NumLean.LawfulForAllIn'
       (Std.Rco (HTuple Nat (.prod .leaf .leaf)))
       (HTuple Nat (.prod .leaf .leaf)) (MProd Nat Nat) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.ForAllIn' (Std.Rco UInt64) UInt64
+    NumLean.ForAllIn' (Std.Rco UInt64) UInt64
       (MProd Nat Nat) inferInstance := by
   infer_instance
 
 example :
-    NumLean.Meta.ForAll.LawfulForAllIn' (Std.Rco UInt64) UInt64
+    NumLean.LawfulForAllIn' (Std.Rco UInt64) UInt64
       (MProd Nat Nat) inferInstance := by
   infer_instance
 
@@ -316,7 +408,7 @@ end NestedInstanceCheck
 
 /-! ### `for_all_fast` over `USize` and `UInt64` ranges with bounds that are function arguments
 
-The loops read the bound as a parameter (`forAllInRcoNativeLoop`, `forAllInRcoNativeMProd{2,3}Loop`),
+The loops read the bound as a parameter (`foldRcoNativeLoop`, `forAllInRcoNativeMProd{2,3}Loop`),
 with 1, 2 and 3 mutable variables. The functions are `@[noinline]` and take the bounds as
 arguments, so the generated C (`.lake/build/ir/Tests/ForAllNotation.c`) has loops with an unboxed
 `upper` and call sites without a range object. -/
@@ -389,6 +481,46 @@ section RcoBounds
 
 #guard sumCountSquaresUInt64Bounds 2 6 = (14, 4, 54)
 #guard sumCountSquaresUInt64Bounds 5 5 = (0, 0, 0)
+
+/-- Five mutable variables: `forAllInRcoNativeMProd5Loop`. -/
+@[noinline] def powerSums5USize (lo hi : USize) : Nat × Nat × Nat × Nat × Nat := Id.run do
+  let mut s0 : Nat := 0
+  let mut s1 : Nat := 0
+  let mut s2 : Nat := 0
+  let mut s3 : Nat := 0
+  let mut s4 : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    let k := i.toNat
+    s0 := s0 + 1
+    s1 := s1 + k
+    s2 := s2 + k ^ 2
+    s3 := s3 + k ^ 3
+    s4 := s4 + k ^ 4
+  return (s0, s1, s2, s3, s4)
+
+#guard powerSums5USize 2 6 = (4, 14, 54, 224, 978)
+#guard powerSums5USize 5 5 = (0, 0, 0, 0, 0)
+
+/-- Six mutable variables: `forAllInRcoNativeMProd6Loop`. -/
+@[noinline] def powerSums6UInt64 (lo hi : UInt64) : Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
+  let mut s0 : Nat := 0
+  let mut s1 : Nat := 0
+  let mut s2 : Nat := 0
+  let mut s3 : Nat := 0
+  let mut s4 : Nat := 0
+  let mut s5 : Nat := 0
+  for_all_fast _h : i in lo...hi do
+    let k := i.toNat
+    s0 := s0 + 1
+    s1 := s1 + k
+    s2 := s2 + k ^ 2
+    s3 := s3 + k ^ 3
+    s4 := s4 + k ^ 4
+    s5 := s5 + k ^ 5
+  return (s0, s1, s2, s3, s4, s5)
+
+#guard powerSums6UInt64 2 6 = (4, 14, 54, 224, 978, 4424)
+#guard powerSums6UInt64 6 2 = (0, 0, 0, 0, 0, 0)
 
 end RcoBounds
 

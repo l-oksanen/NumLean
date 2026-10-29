@@ -28,15 +28,15 @@ def scalarMap : Tensor.Layout h() h(1) :=
 the proof-carrying metadata records both inverse permutation directions, ordered keys, stable
 repeated keys, and the `toRagged` segment boundaries. -/
 
-example : (Bucket.valid.inverse.get! (Bucket.valid.permutation.get! 3).toNat).toNat = 3 := by
-  simpa using Bucket.valid.inverse_permutation ⟨3, by omega⟩
+example : Bucket.valid.inverse.getNat! (Bucketed.sourceAt Bucket.valid.permutation 3) = 3 :=
+  Bucket.valid.valid.inverse_permutation 3
 
-example : (Bucket.valid.permutation.get! (Bucket.valid.inverse.get! 4).toNat).toNat = 4 := by
-  simpa using Bucket.valid.permutation_inverse ⟨4, by omega⟩
+example : Bucketed.sourceAt Bucket.valid.permutation (Bucket.valid.inverse.getNat! 4) = 4 :=
+  Bucket.valid.valid.permutation_inverse 4
 
-example : (Bucket.valid.keys.get! (Bucket.valid.permutation.get! (0 : Fin 5).1).toNat).toNat ≤
-    (Bucket.valid.keys.get! (Bucket.valid.permutation.get! (4 : Fin 5).1).toNat).toNat := by
-  exact Bucket.valid.sortedness 0 4 (by omega)
+example : Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 0 ≤
+    Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 4 :=
+  Bucket.valid.valid.sorted 0 4 (by decide)
 
 example : (Bucket.valid.toRagged Bucket.values).start (Bucket.valid.raggedBucket Bucket.values 1) = 1 := by
   simp [Bucketed.toRagged, Bucketed.raggedBucket, Ragged.start, Bucket.valid,
@@ -47,7 +47,7 @@ example : (Bucket.valid.toRagged Bucket.values).finish (Bucket.valid.raggedBucke
     Bucket.offsets]
 
 example : (Bucket.valid.gather Bucket.values)[(3 : Fin 5)] = Bucket.values[(4 : Fin 5)] := by
-  rw [Bucket.valid.gather_access]
+  rw [Bucket.valid.getElem_gather]
   simp [Bucketed.sourceMap, Bucket.valid, Bucket.permutation, LookupMap.get]
 
 /-- Exact real-valued reference scatter-add with a repeated destination. -/
@@ -57,7 +57,7 @@ def realScatter : Vector ℝ 2 :=
 example : realScatter[0] =
     Vector.tensorScatterAddAt #v[1, 2, 3] sourceMap #v[10, 20] collisionMap 0 := by
   simpa [realScatter] using
-    (Vector.get_tensorScatterAdd #v[1, 2, 3] sourceMap #v[10, 20] collisionMap (0 : Fin 2))
+    (Vector.getElem_tensorScatterAdd #v[1, 2, 3] sourceMap #v[10, 20] collisionMap (0 : Fin 2))
 
 example : Vector.tensorScatterAddAt #v[1, 2, 3] sourceMap #v[10, 20] collisionMap 0 =
     10 + Vector.tensorScatterContributionSum #v[1, 2, 3] sourceMap collisionMap 0 := by

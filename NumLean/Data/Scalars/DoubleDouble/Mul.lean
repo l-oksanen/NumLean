@@ -24,7 +24,7 @@ beyond `2 ≤ p`, and the hypotheses are explicit and on the exact values, where
 * `hover : 2 |a y| ≤ maxFinite F`: the product, and the intermediate values up to the final
   sum `ch + cl3 ≈ a y (1 + O(u))`, cannot overflow;
 * `hunder : a y = 0 ∨ productBound F ≤ |a y|`, where `productBound F = 2^(emin + 3 p - 1)`
-  (`2⁻⁹¹⁶` for `Float`, `2⁻⁷⁸` for `Float32`) is the threshold from which the absolute underflow
+  (`2⁻⁹¹⁶` for `Float64`, `2⁻⁷⁸` for `Float32`) is the threshold from which the absolute underflow
   error `η` of the low-order FMA is at most `u³ |a y|`, and which implies that `twoProd` is exact
   (`exactProductBound F ≤ productBound F`).
 
@@ -45,7 +45,7 @@ namespace DoubleDouble
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- The no-underflow threshold of `mulF`: `2^(emin + 3 p - 1)`, which is `2⁻⁹¹⁶` for `Float` and
+/-- The no-underflow threshold of `mulF`: `2^(emin + 3 p - 1)`, which is `2⁻⁹¹⁶` for `Float64` and
 `2⁻⁷⁸` for `Float32`. It equals `η / u³` (`underflowBound_eq_productBound`): for `|a y|` at least
 this, the absolute underflow error `η` of the low-order rounding is at most `u³ |a y|`. -/
 noncomputable abbrev productBound (F : Type) [ROps F] [IEEEBinary F] : ℝ :=
@@ -136,12 +136,9 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
     z.IsNormalized ∧ |z.toReal - x.toReal * toReal y| ≤ 2 * u ^ 2 / (1 - u) ^ 2 * |x.toReal * toReal y| := by
   dsimp only
   have hp2 := two_le_precision F
-  have hu0 : 0 < unitRoundoff F := by rw [unitRoundoff_eq_zpow]; positivity
-  have hu4 : unitRoundoff F ≤ 1 / 4 := by
-    rw [unitRoundoff_eq_zpow]
-    calc (2 : ℝ) ^ (-(precision F : ℤ)) ≤ 2 ^ (-2 : ℤ) :=
-          zpow_le_zpow_right₀ (by norm_num) (by omega)
-      _ = 1 / 4 := by norm_num
+  have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
+  have hu4 : unitRoundoff F ≤ 1 / 4 :=
+    (unitRoundoff_le_two_zpow_neg (k := 2) (by omega)).trans (by norm_num)
   have hmax := maxFinite_nonneg (F := F)
   have hPmax : |toReal x.hi * toReal y| ≤ maxFinite F := by
     have := abs_nonneg (toReal x.hi * toReal y); linarith
@@ -378,12 +375,9 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
     let u := unitRoundoff F
     z.IsNormalized ∧ |z.toReal - x.toReal * y.toReal| ≤ 6 * u ^ 2 / (1 - 4 * u) * |x.toReal * y.toReal| := by
   dsimp only
-  have hu0 : 0 < unitRoundoff F := by rw [unitRoundoff_eq_zpow]; positivity
-  have hu8 : unitRoundoff F ≤ 1 / 8 := by
-    rw [unitRoundoff_eq_zpow]
-    calc (2 : ℝ) ^ (-(precision F : ℤ)) ≤ 2 ^ (-3 : ℤ) :=
-          zpow_le_zpow_right₀ (by norm_num) (by omega)
-      _ = 1 / 8 := by norm_num
+  have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
+  have hu8 : unitRoundoff F ≤ 1 / 8 :=
+    (unitRoundoff_le_two_zpow_neg (k := 3) (by omega)).trans (by norm_num)
   have hmax := maxFinite_nonneg (F := F)
   set a := x.hi with ha_def
   set α := x.lo with hα_def

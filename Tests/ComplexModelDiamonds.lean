@@ -27,10 +27,10 @@ open NumLean
 
 section Complex64
 
-example : (RealModelOps.toROps (R := Float)).toFieldOps = instFieldOpsFloat := by
+example : (RealModelOps.toROps (R := Float)).toFieldOps = instFieldOpsFloat64 := by
   with_reducible_and_instances rfl
 example : (ComplexModelOps.toRCOps (R := Float) (K := Complex64) : RCOps Float Complex64) =
-    instRCOpsFloatComplex64 := by
+    instRCOpsFloat64Complex64 := by
   with_reducible_and_instances rfl
 example : (ComplexModelOps.toArrayType (R := Float) (K := Complex64) :
     ArrayType (Buffer Complex64) Complex64) = instArrayTypeBuffer := by

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.Algebra.Field
+public import NumLean.Interfaces.Algebra.Module
 public import NumLean.Interfaces.Algebra.RNorm
 
 @[expose] public section
@@ -9,7 +10,7 @@ public import NumLean.Interfaces.Algebra.RNorm
 namespace NumLean
 
 export Interfaces.Algebra (AddMonoidOps LawfulAddMonoidOps MonoidOps LawfulMonoidOps
-  AddGroupOps LawfulAddGroupOps GroupOps LawfulGroupOps SemiringOps LawfulSemiringOps RingOps
-  LawfulRingOps FieldOps LawfulFieldOps)
+  AddGroupOps LawfulAddGroupOps GroupOps LawfulDivInvMonoidOps LawfulGroupOps
+  SemiringOps LawfulSemiringOps RingOps LawfulRingOps FieldOps LawfulFieldOps)
 
 end NumLean

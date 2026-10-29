@@ -14,66 +14,21 @@ universe u
 
 namespace FinHTuple
 
-private theorem List.map_range_rowMajor_block (i m : Nat) :
-    (List.range m).map (fun j => j + m * i) = List.Ico (m * i) (m * (i + 1)) := by
-  rw [← List.Ico.zero_bot m]
-  calc
-    (List.Ico 0 m).map (fun j => j + m * i) = (List.Ico 0 m).map (fun j => m * i + j) := by
-      apply List.map_congr_left
-      intro j _
-      omega
-    _ = List.Ico (0 + m * i) (m + m * i) := by
-      exact List.Ico.map_add 0 m (m * i)
-    _ = List.Ico (m * i) (m * (i + 1)) := by
-      rw [Nat.zero_add, Nat.mul_succ, Nat.add_comm]
-
-private theorem List.range_flatMap_rowMajor (n m : Nat) :
-    (List.range n).flatMap (fun i => (List.range m).map (fun j => j + m * i)) =
-      List.range (m * n) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      rw [List.range_succ, List.flatMap_append, ih]
-      simp [List.map_range_rowMajor_block]
-      rw [← List.Ico.zero_bot (m * n), ← List.Ico.zero_bot (m * (n + 1))]
-      exact List.Ico.append_consecutive (Nat.zero_le (m * n))
-        (Nat.mul_le_mul_left m (Nat.le_succ n))
-
-private theorem List.range_flatMap_rowMajor_outer (n m : Nat) :
-    (List.range n).flatMap (fun i => (List.range m).map (fun j => j + m * i)) =
-      List.range (n * m) := by
-  rw [List.range_flatMap_rowMajor, Nat.mul_comm]
-
-private theorem List.map_flatMap' {α : Type u} {β : Type v} {γ : Type w}
-    (xs : List α) (f : α → List β) (g : β → γ) :
-    (xs.flatMap f).map g = xs.flatMap (fun x => (f x).map g) := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
-private theorem List.map_append' {α : Type u} {β : Type v}
-    (xs ys : List α) (f : α → β) :
-    (xs ++ ys).map f = xs.map f ++ ys.map f := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
-
-/-- Row-major equivalence between the zero-origin tuple range `0...ns` and the scalar range
-`0...ns.numel`. -/
+/-- Row-major equivalence between the zero-origin tuple range `0...ns` and flat finite indices. -/
 def zeroRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
-    {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃
-      {i : Nat // i ∈ (0...ns.numel : Std.Rco Nat)} :=
-  (zeroRangeEquivFlatFin ns).trans (finEquivZeroRange ns.numel)
+    {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ Fin ns.numel :=
+  (equivZeroRange ns).trans (equivFin ns)
 
 /-- Unordered range equivalence between a zero-origin tuple range and its row-major scalar range. -/
-def zeroRangeRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
+def zeroRangeEquivNatRange {p : HTuple.Profile} (ns : HTuple Nat p) :
     Fold.RangeEquiv
       ((0 : HTuple Nat p)...ns)
       (0...ns.numel : Std.Rco Nat) :=
-  Fold.RangeEquiv.ofSubtypeEquivAll (zeroRangeEquivFin ns)
+  Fold.RangeEquiv.ofSubtypeEquivAll.{0, 0, 0, 0, 0, 0}
+    ((zeroRangeEquivFin ns).trans (Fin.equivZeroRange ns.numel))
 
 open Classical in
-theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
+private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
     (ns : HTuple Nat p)
     (f : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
     (∑ idx ∈ (NumLean.entries ((0 : HTuple Nat p)...ns)).toFinset, f idx) =
@@ -82,7 +37,7 @@ theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
         f ⟨idx, val_mem_zero_shape idx⟩ := by
   classical
   let r : Std.Rco (HTuple Nat p) := (0 : HTuple Nat p)...ns
-  let e := zeroRangeEquivFlatFin ns
+  let e := zeroRangeEquivFin ns
   let s : Finset {idx : HTuple Nat p // idx ∈ r} := (NumLean.entries r).toFinset
   change (∑ idx ∈ s, f idx) =
     ∑ i ∈ (Finset.univ : Finset (Fin ns.numel)),
@@ -106,7 +61,7 @@ theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
     cases idx with
     | mk idx hmem =>
         have hfin : (equivFin ns).symm (e ⟨idx, hmem⟩) = equivZeroRange ns ⟨idx, hmem⟩ := by
-          simp [e, zeroRangeEquivFlatFin]
+          simp [e, zeroRangeEquivFin]
         simp [hfin, equivZeroRange]
 
 section EntriesZeroRange
@@ -117,15 +72,33 @@ open Classical
 @[inline]
 def ofEntry {p : HTuple.Profile} {ns : HTuple Nat p}
     (j : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)}) : FinHTuple ns :=
-  ⟨j.1, (HTuple.Range.mem_iff_le_lt.mp j.2).2⟩
+  ⟨j.1, (HTuple.Range.lt_of_mem_zero_range j.2)⟩
 
-theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+private theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
     (ns : HTuple Nat p) (g : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
     ((NumLean.entries ((0 : HTuple Nat p)...ns)).map g).sum =
       ∑ i : Fin ns.numel,
         let idx := (equivFin ns).symm i
         g ⟨idx, val_mem_zero_shape idx⟩ := by
   rw [← sum_zeroRange_eq_fin,
+    ← List.sum_toFinset _ (LawfulFold.entries_nodup.{0, 0, 0} ((0 : HTuple Nat p)...ns))]
+
+/-- The sum of `f` over the entries of `0...ns`, read as index tuples, is the sum over the index
+type `FinHTuple ns`. -/
+theorem sum_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+    (ns : HTuple Nat p) (f : FinHTuple ns → M) :
+    ∑ idx ∈ (NumLean.entries ((0 : HTuple Nat p)...ns)).toFinset, f (ofEntry idx) =
+      ∑ i : FinHTuple ns, f i := by
+  rw [sum_zeroRange_eq_fin ns (fun j => f (ofEntry j))]
+  exact Fintype.sum_equiv (equivFin ns).symm _ _ fun _ => rfl
+
+/-- A loop sum over the entries of `0...ns`, read as index tuples (`FinHTuple.ofEntry`), is the
+sum over the index type `FinHTuple ns`. -/
+theorem sum_map_entries_ofEntry {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+    (ns : HTuple Nat p) (f : FinHTuple ns → M) :
+    ((NumLean.entries ((0 : HTuple Nat p)...ns)).map fun a => f (ofEntry a)).sum =
+      ∑ i : FinHTuple ns, f i := by
+  rw [← sum_entries_zeroRange,
     ← List.sum_toFinset _ (LawfulFold.entries_nodup.{0, 0, 0} ((0 : HTuple Nat p)...ns))]
 
 theorem length_entries_zeroRange {p : HTuple.Profile} (ns : HTuple Nat p) :
@@ -159,68 +132,6 @@ theorem fold_zeroHTuple_eq_fin_foldl {p : HTuple.Profile} (shape : HTuple Nat p)
           ((finViewZeroHTuple shape).mem_fromFin i) acc)
         init :=
   (finViewZeroHTuple shape).fold_eq_fin_foldl init f
-
-open Classical Function in
-theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
-    {α : Type u} {n : Nat} (map : FinHTupleMap shape h(n)) (init : Vector α n)
-    (hmap : map.Injective)
-    (f : (i : HTuple ℕ r) → (i <ₑ shape) → α → α)
-    (j : Nat) (hj : j < n) :
-    getElem (Fold.fold (0...shape) (init := init) (fun i hi xs =>
-      xs.set (map.eval i).toScalar
-        (f i (by grind) (getElem xs (map.eval i).toScalar (by
-          apply map.mem_rangeNat_lt
-          exact ⟨⟨i, by grind⟩, rfl⟩)))
-        (by
-          apply map.mem_rangeNat_lt
-          exact ⟨⟨i, by grind⟩, rfl⟩))) j hj
-    =
-    if hj : j ∈ map.rangeNat then
-      let ⟨i, hi⟩ := map.rangeNatInv j hj
-      f i hi init[j]
-    else
-      init[j] := by
-  let imap : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → Nat :=
-    fun i _ => (map.eval i).toScalar
-  let f' : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → α → α := fun i hi x => f i (by grind) x
-  have himap : ∀ i hi, imap i hi < n := by
-    intro i hi
-    exact FinHTupleMap.mem_rangeNat_lt (f := map) (by exact ⟨⟨i, by grind⟩, rfl⟩)
-  have himap' : Injective (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-    intro a b hab
-    apply Subtype.ext
-    have hfin : (⟨a.1, by grind⟩ : FinHTuple shape) = ⟨b.1, by grind⟩ := by
-      apply hmap
-      apply FinHTuple.ext
-      apply HTuple.toScalar_injective
-      simpa [imap] using hab
-    exact congrArg FinHTuple.val hfin
-  have hfold := Fold.fold_ext
-    (range := ((0 : HTuple Nat r)...shape))
-    (imap := imap) (f := f') (init := init)
-    (himap := himap) (himap' := himap')
-  change getElem (Fold.fold (0...shape) (init := init) (fun i hi xs =>
-      xs.set (imap i hi) (f' i hi (getElem xs (imap i hi) (himap i hi))) (by grind))) j hj = _
-  rw [hfold]
-  rw [Vector.getElem_mapFinIdx]
-  by_cases h : j ∈ map.rangeNat
-  · have hset : j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-      rw [map.mem_rangeNat_iff_mem_range_indexFun] at h
-      simpa [imap, FinHTupleMap.indexFun] using h
-    have : Nonempty {i' // i' ∈ ((0 : HTuple Nat r)...shape)} := by
-      rcases hset with ⟨i, _⟩
-      exact ⟨i⟩
-    have hinv : invFun (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) j =
-        ⟨(map.rangeNatInv j h).val, FinHTuple.val_mem_zero_shape _⟩ := by
-      change invFun map.indexFun j = _
-      exact map.invFun_indexFun_eq_rangeNatInv j h hmap
-    simp only [hset, h, dite_eq_left, hinv, f']
-  · have hset : ¬ j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-      intro hset
-      apply h
-      rw [map.mem_rangeNat_iff_mem_range_indexFun]
-      simpa [imap, FinHTupleMap.indexFun] using hset
-    simp [hset, h]
 
 end Fold
 

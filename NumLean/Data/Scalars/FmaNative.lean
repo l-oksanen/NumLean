@@ -7,7 +7,7 @@ public import Init.Data.Float.Float32
 `@[extern]` (as core binds `sqrt` for `Float.sqrt`), with no NumLean C file.
 
 `fma a b c` is `a * b + c` rounded once (C `fma`); `fmaf` is the same on `Float32` (C `fmaf`).
-The logical meaning is given by `NumLean.Float.exactFma` and `NumLean.Float32.exactFma`
+The logical meaning is given by `NumLean.Float64.exactFma` and `NumLean.Float32.exactFma`
 (`Float64/Fma.lean`, `Float32/Fma.lean`), whose bodies are the model function
 `Float.Model.UnpackedFloat.fma` and which use these as their compiled code.
 

@@ -26,8 +26,8 @@ included, literally (no `toReal`, no order, no exactness), with default proofs `
 laws of the imaginary part that real scalars break are in `ComplexPairOps`; the ones floats break
 are in `LawfulRCOps` and `LawfulRoundingRCOps`. -/
 @[hierarchy_graph algebra_ops]
-class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFieldOps R K,
-    NormedAlgebraOps R K, Star K, BEq K where
+class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends FieldOps K, RNorm K R,
+    AlgebraOps R K, Star K, BEq K where
   le : K → K → Prop
   lt : K → K → Prop
   decLe : DecidableRel le
@@ -40,9 +40,6 @@ class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFiel
   csin : K → K
   ccos : K → K
   cpow : K → K → K
-  /-- Machine precision of the real scalar of `K` (unit roundoff scale): generic code tests for
-  zero by comparing with `machinePrec * scale`, never with `0`. It is `0` for exact models like `ℝ`. -/
-  machinePrec : R
   -- logarithm, square root, remaining trigonometric and hyperbolic functions; on real scalars
   -- (`K = R`) these are the real functions (`clog = log`, `csqrt = sqrt`, `ctan = tan`, …)
   /-- Principal logarithm `log ‖z‖ + i arg z`, imaginary part in `(-π, π]` (`Complex.log`). -/
@@ -82,7 +79,8 @@ class RCOps (R : outParam (Type u)) (K : Type v) [FieldOps R] extends NormedFiel
   im_add : ∀ z w : K, im (z + w) = im z + im w := by intros; rfl
   im_sub : ∀ z w : K, im (z - w) = im z - im w := by intros; rfl
 
-attribute [instance 200] RCOps.toNormedFieldOps RCOps.toNormedAlgebraOps RCOps.toStar RCOps.toBEq
+attribute [instance 200] RCOps.toFieldOps RCOps.toRNorm RCOps.toAlgebraOps RCOps.toStar
+  RCOps.toBEq
 
 namespace RCOps
 
@@ -107,31 +105,21 @@ theorem toComplex_re [ToReal R] (z : K) : (toComplex z).re = toReal (re z) := rf
 @[simp]
 theorem toComplex_im [ToReal R] (z : K) : (toComplex z).im = toReal (im z) := rfl
 
-/-- The real part of a loop is the loop of the real parts (`re_add`), from any start. -/
-theorem re_foldl_add_init {α : Type*} (l : List α) (t : α → K) (init : K) :
-    re (l.foldl (fun acc a => acc + t a) init) =
-      l.foldl (fun acc a => acc + re (t a)) (re init) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih => simp only [List.foldl_cons]; rw [ih, re_add]
-
-/-- The imaginary part of a loop is the loop of the imaginary parts (`im_add`), from any start. -/
-theorem im_foldl_add_init {α : Type*} (l : List α) (t : α → K) (init : K) :
-    im (l.foldl (fun acc a => acc + t a) init) =
-      l.foldl (fun acc a => acc + im (t a)) (im init) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih => simp only [List.foldl_cons]; rw [ih, im_add]
-
 /-- The real part of a loop from `0` is the loop of the real parts. -/
 theorem re_foldl_add {α : Type*} (l : List α) (t : α → K) :
     re (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + re (t a)) 0 := by
-  rw [re_foldl_add_init, re_zero]
+  have h := List.foldl_hom (re : K → R) (g₁ := fun acc a => acc + t a)
+    (g₂ := fun acc a => acc + re (t a)) (l := l) (init := 0) fun x y => (re_add x (t y)).symm
+  rw [re_zero] at h
+  exact h.symm
 
 /-- The imaginary part of a loop from `0` is the loop of the imaginary parts. -/
 theorem im_foldl_add {α : Type*} (l : List α) (t : α → K) :
     im (l.foldl (fun acc a => acc + t a) 0) = l.foldl (fun acc a => acc + im (t a)) 0 := by
-  rw [im_foldl_add_init, im_zero]
+  have h := List.foldl_hom (im : K → R) (g₁ := fun acc a => acc + t a)
+    (g₂ := fun acc a => acc + im (t a)) (l := l) (init := 0) fun x y => (im_add x (t y)).symm
+  rw [im_zero] at h
+  exact h.symm
 
 end
 
@@ -156,8 +144,8 @@ operations class. The intended binder pattern is `{C : Type} [ComplexOf R C] [RC
 `ComplexOf` first so that it fixes `C`.
 
 `RCOps (R : outParam _) K` determines `R` from `K` and never `K` from `R`; and since
-`ROps R` extends `RCOps R R`, a search for `RCOps Float ?C` would even pick `C := Float`.
-Instances: `Float`/`Complex64`, `Float32`/`Complex32`, `ℝ`/`ℂ`. -/
+`ROps R` extends `RCOps R R`, a search for `RCOps Float64 ?C` would even pick `C := Float64`.
+Instances: `Float64`/`Complex64`, `Float32`/`Complex32`, `ℝ`/`ℂ`. -/
 @[hierarchy_graph algebra_ops]
 class ComplexOf (R : Type) (C : outParam Type) : Prop
 
@@ -169,7 +157,7 @@ real-linear, and then the real solver (`gmres`) is the right one, while a comple
 wants the complex one (`gmresc`, see `ComplexScalarOf`). So each solver names the class it needs
 and infers its scalar from `X`: `{R : Type} [RealScalarOf X R] [Inner R X]`.
 
-Instances: every real or complex scalar `K` with `RCOps R K` (`Float`, `Complex64 ↦ Float`,
+Instances: every real or complex scalar `K` with `RCOps R K` (`Float64`, `Complex64 ↦ Float64`,
 `Float32`, `Complex32 ↦ Float32`, `ℝ`, `ℂ ↦ ℝ`, the generic scalar of a `RealModelOps R Rs`),
 tensors over a storage scalar with a real scalar (`Data/Tensor/Algebra/ScalarOf.lean`, nested
 tensors included) and products whose components agree on `R`. -/
@@ -180,7 +168,7 @@ class RealScalarOf (X : Type) (R : outParam Type) : Prop
 
 A marker class without fields, the complex counterpart of `RealScalarOf`; the binder pattern of a
 complex solver (`gmresc`) is `{C : Type} [ComplexScalarOf X C] [Inner C X]`. There are instances
-only where `X` is complex: a real space (`Float^[n]`, `ℝ^[n]`, `Float`) has none, so a complex
+only where `X` is complex: a real space (`Float64^[n]`, `ℝ^[n]`, `Float64`) has none, so a complex
 solver does not apply to it. `RealScalarOf X R` and `ComplexScalarOf X C` together give
 `ComplexOf R C`, by construction of the instances (checked in `Tests/ScalarOf.lean`).
 
@@ -233,8 +221,8 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
   I_re : toReal (RCOps.re (RCOps.I : K)) = 0
   I_mul_I : (RCOps.I : K) = 0 ∨ (RCOps.I : K) * RCOps.I = -1
   re_add_im_algebraMap : ∀ z : K,
-    (NormedAlgebraOps.algebraMap (RCOps.re z) : K) +
-      NormedAlgebraOps.algebraMap (RCOps.im z) * RCOps.I = z
+    (AlgebraOps.algebraMap (RCOps.re z) : K) +
+      AlgebraOps.algebraMap (RCOps.im z) * RCOps.I = z
   ofReal_im : ∀ r : R, toReal (RCOps.im (RCOps.make (K := K) r 0)) = 0
   /-- Multiplication is complex multiplication of the represented values. -/
   toComplex_mul : ∀ z w : K, RCOps.toComplex (z * w) = RCOps.toComplex z * RCOps.toComplex w
@@ -257,7 +245,6 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
     RCOps.ccos z = RCOps.ofComplex (Complex.cos (RCOps.toComplex z))
   cpow_eq_ofComplex : ∀ z w : K,
     RCOps.cpow z w = RCOps.ofComplex (Complex.cpow (RCOps.toComplex z) (RCOps.toComplex w))
-  machinePrec_nonneg : 0 ≤ toReal (RCOps.machinePrec (K := K))
   clog_eq_ofComplex : ∀ z : K,
     RCOps.clog z = RCOps.ofComplex (Complex.log (RCOps.toComplex z))
   csqrt_eq_ofComplex : ∀ z : K,
@@ -297,11 +284,11 @@ theorem conj_re (z : K) : toReal (RCOps.re (star z)) = toReal (RCOps.re z) := by
 
 omit [LawfulRCOps K] in
 theorem ofReal_re_algebraMap (r : R) :
-    toReal (RCOps.re (NormedAlgebraOps.algebraMap r : K)) = toReal r := by
+    toReal (RCOps.re (AlgebraOps.algebraMap r : K)) = toReal r := by
   rw [RCOps.algebraMap_eq_make, RCOps.re_make]
 
 theorem ofReal_im_algebraMap (r : R) :
-    toReal (RCOps.im (NormedAlgebraOps.algebraMap r : K)) = 0 := by
+    toReal (RCOps.im (AlgebraOps.algebraMap r : K)) = 0 := by
   rw [RCOps.algebraMap_eq_make, ofReal_im]
 
 theorem mul_re (z w : K) : toReal (RCOps.re (z * w)) =
@@ -312,12 +299,38 @@ theorem mul_im (z w : K) : toReal (RCOps.im (z * w)) =
     toReal (RCOps.re z) * toReal (RCOps.im w) + toReal (RCOps.im z) * toReal (RCOps.re w) :=
   by simpa [RCOps.toComplex] using congrArg Complex.im (toComplex_mul z w)
 
+open scoped Bridge in
+/-- Not an `RCOps` field: complex floats break it (`star 0 = make 0 (-0)`). -/
+theorem star_zero : star (0 : K) = 0 := by
+  have h := star_add (0 : K) 0
+  rw [add_zero] at h
+  exact left_eq_add.mp h
+
+open scoped Bridge in
+/-- `star` as an additive homomorphism, so `star` of a `Finset` sum is `map_sum`. -/
+def starAddMonoidHom : K →+ K where
+  toFun := star
+  map_zero' := star_zero
+  map_add' := star_add
+
+open scoped Bridge in
+@[simp] theorem starAddMonoidHom_apply (z : K) : starAddMonoidHom z = star z := rfl
+
+open scoped Bridge in
+/-- `z ↦ toReal (re z)` as an additive homomorphism, so it commutes with `Finset` sums by
+`map_sum`. -/
+def reAddMonoidHom : K →+ ℝ where
+  toFun z := toReal (RCOps.re z)
+  map_zero' := re_zero
+  map_add' := re_add
+
+open scoped Bridge in
+@[simp] theorem reAddMonoidHom_apply (z : K) : reAddMonoidHom z = toReal (RCOps.re z) := rfl
+
 end LawfulRCOps
 
 @[hierarchy_graph algebra_ops]
 class ROps (R : Type u) extends FieldOps R, RCOps R R where
-  -- decLL : DecidableLT R
-  -- decLE : DecidableLE R
   exp : R → R
   sin : R → R
   cos : R → R
@@ -395,14 +408,17 @@ class ROps (R : Type u) extends FieldOps R, RCOps R R where
   isFinite : R → Bool
   /-- Is `x` `+∞` or `-∞`? -/
   isInf : R → Bool
+  /-- Machine precision of the real scalar (unit roundoff scale): generic code tests for zero by
+  comparing with `machinePrec * scale`, never with `0`. It is `0` for exact models like `ℝ`. -/
+  machinePrec : R
   -- laws that hold for every instance (stated literally; the defaults are `rfl`): a real scalar
   -- is its own complex scalar with zero imaginary part, and the complex functions are the real ones
   im_eq_zero : ∀ x : R, RCOps.im x = 0 := by intros; rfl
   make_eq : ∀ x y : R, RCOps.make x y = x := by intros; rfl
   I_eq_zero : RCOps.I (K := R) = 0 := by intros; rfl
-  algebraMap_eq : ∀ x : R, NormedAlgebraOps.algebraMap (R := R) (A := R) x = x := by intros; rfl
-  /-- The `ℝ`-action of `NormedAlgebraOps` (not the `Mul.toSMul` that `•` finds first). -/
-  smul_eq_mul : ∀ x y : R, (NormedAlgebraOps.toSMul (R := R) (A := R)).smul x y = x * y := by
+  algebraMap_eq : ∀ x : R, AlgebraOps.algebraMap (R := R) (A := R) x = x := by intros; rfl
+  /-- The `ℝ`-action of `AlgebraOps` (not the `Mul.toSMul` that `•` finds first). -/
+  smul_eq_mul : ∀ x y : R, (AlgebraOps.toSMul (R := R) (A := R)).smul x y = x * y := by
     intros; rfl
   star_eq : ∀ x : R, star x = x := by intros; rfl
   cabs_eq_abs : ∀ x : R, RCOps.cabs x = abs x := by intros; rfl
@@ -442,7 +458,7 @@ instance instLT {R : Type u} [ROps R] : LT R where
   lt := RCOps.lt (R := R) (K := R)
 
 /- `macro_inline`: the compiler never inlines instances in its base phase, where specialization
-runs, so a plain (or `@[inline]`) instance stays an opaque call and `x ≤ y` at `R = Float` boxes
+runs, so a plain (or `@[inline]`) instance stays an opaque call and `x ≤ y` at `R = Float64` boxes
 both operands and applies the `decLe` closure. Expanding to the field projection when the code is
 converted to LCNF lets specialization reduce it to `Float.decLe`. -/
 @[macro_inline]
@@ -573,6 +589,20 @@ noncomputable def toRealHom : R →+* ℝ where
 
 open scoped Bridge in
 theorem toRealHom_apply (x : R) : toRealHom x = toReal x := rfl
+
+open scoped Bridge in
+/-- `ToReal.ofReal` as a ring homomorphism `ℝ →+* R`, the inverse of `toRealHom`. -/
+noncomputable def ofRealHom : ℝ →+* R where
+  toFun := ToReal.ofReal
+  map_one' := toReal_injective (by rw [toReal_ofReal]; exact (toRealHom (R := R)).map_one.symm)
+  map_mul' x y := toReal_injective (by
+    rw [toReal_mul, toReal_ofReal, toReal_ofReal, toReal_ofReal])
+  map_zero' := toReal_injective (by rw [toReal_ofReal, LawfulRCOps.toReal_zero (K := R)])
+  map_add' x y := toReal_injective (by
+    rw [LawfulRCOps.toReal_add (K := R), toReal_ofReal, toReal_ofReal, toReal_ofReal])
+
+open scoped Bridge in
+theorem ofRealHom_apply (x : ℝ) : ofRealHom x = (ToReal.ofReal x : R) := rfl
 
 open scoped Bridge in
 theorem toReal_one_eq : toReal (1 : R) = 1 := (toRealHom (R := R)).map_one

@@ -99,11 +99,6 @@ private theorem accurateDWPlusDW_eq {a b α β sh sl th tl c : ℝ} (hs : sh + s
     (ht : th + tl = α + β) : sh + c = (a + b) + (α + β) - tl + (c - (sl + th)) := by
   linarith
 
-private theorem abs_add_add_le (x y z : ℝ) : |x + y + z| ≤ |x| + |y| + |z| := by
-  have := abs_add_le (x + y) z
-  have := abs_add_le x y
-  linarith
-
 /-- The first Fast2Sum: with `ε₁ = c - (sl + th)`, `|c| ≤ |sh|` (its precondition) and
 `sh + c = S - tl + ε₁`, where `S = a + b + α + β`, so `|sh + c| ≤ 2 (|a| + |b|)`. -/
 theorem accurateDWPlusDW_bound_v {u a b α β sh sl th tl c : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8)
@@ -308,17 +303,6 @@ cancellation in `sh + th` (`|th| ≤ |sh + th|`), the only error is the rounding
 binade up to a factor 2 (`accurateDWPlusDW_lattice`); then `sh` lies on a lattice coarse enough for
 both Fast2Sums to be exact and for `sh + th` to be a float (`accurateDWPlusDW_exact_of_lattice`), and
 the result is exact. -/
-
-/-- A nonzero multiple of `2^t` is at least `2^t` in magnitude. -/
-theorem eq_zero_or_two_zpow_le_abs_of_lattice {s : ℝ} {t : ℤ} (hs : ∃ K : ℤ, s = K * 2 ^ t) :
-    s = 0 ∨ (2 : ℝ) ^ t ≤ |s| := by
-  obtain ⟨K, rfl⟩ := hs
-  by_cases hK : K = 0
-  · left; simp [hK]
-  · right
-    have h1 : (1 : ℝ) ≤ |(K : ℝ)| := by exact_mod_cast Int.one_le_abs hK
-    rw [abs_mul, abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) t)]
-    nlinarith [zpow_pos (by norm_num : (0 : ℝ) < 2) t]
 
 /-- `|b| ≤ |a| ≤ 2 |b|`: the lows are at most `2^(E+1-p)` and `2^(E-p)` for `2^E ≤ |b| < 2^(E+1)`,
 so `th` is below `2^(E+2-p)`, and `a + b` lies on the lattice `2^max(E+1-p, emin)`. -/

@@ -80,7 +80,7 @@ variable {R} [LawfulRoundingROps R]
 
 theorem cmulRelErr_nonneg (hu2 : Rounding.GammaValid (unitRoundoff R) 2) : 0 ≤ cmulRelErr R :=
   mul_nonneg (Real.sqrt_nonneg _)
-    (Rounding.gamma_nonneg LawfulRoundingROps.unitRoundoff_nonneg hu2)
+    (LawfulRoundingROps.gamma_nonneg hu2)
 
 theorem cmulAbsErr_nonneg : 0 ≤ cmulAbsErr R := by
   have := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -107,7 +107,7 @@ theorem toComplex_star (z : K) (h : ROps.IsFinite (RCOps.im z)) :
     RCOps.toComplex (star z) = (starRingEnd ℂ) (RCOps.toComplex z) := by
   apply Complex.ext
   · simp [RCOps.re_star]
-  · simp [ComplexPairOps.im_star, LawfulRoundingROps.neg_exact h]
+  · simp [ComplexPairOps.im_star, LawfulRoundingROps.toReal_neg h]
 
 end LawfulRoundingRCOps
 

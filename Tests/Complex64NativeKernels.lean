@@ -186,7 +186,7 @@ def run : IO Unit := runKernels
 
 /-! ### Real scal/axpy/dot kernels
 
-`realScal`, `realAxpy` and `realDot` are compared with the route through the complex scalar on the
+`Complex64.realScal`, `realAxpy` and `realInner` (the native kernels) are compared with the route through the complex scalar on the
 identity layout and with an independent per-element computation through `toVector`.  Scal and axpy
 must agree exactly (`==` per component, so `±0` agree) on finite data; the dot is summed in a
 different order than the complex route and is checked within the tolerance above.  The checks run
@@ -207,14 +207,14 @@ def realCase (n : Nat) : IO Unit := do
   let fail (what : String) : IO Unit :=
     throw <| IO.userError s!"Complex64 real kernel test failed: {what}, n = {n}"
   -- scal
-  let scal := Tensor.realScal realA xs
+  let scal := Complex64.realScal realA xs
   unless componentsEq scal (ArrayType.tensorScal ⟨realA, 0⟩ xs lay inj).toVector do
     fail "scal against the complex route"
   unless componentsEq scal
       (_root_.Vector.ofFn fun i => ⟨realA * xs.toVector[i].re, realA * xs.toVector[i].im⟩) do
     fail "scal against the per-element computation"
   -- axpy
-  let axpy := Tensor.realAxpy realA xs ys
+  let axpy := Complex64.realAxpy realA xs ys
   unless componentsEq axpy (ArrayType.tensorAxpy ⟨realA, 0⟩ xs lay ys lay inj).toVector do
     fail "axpy against the complex route"
   unless componentsEq axpy
@@ -225,7 +225,7 @@ def realCase (n : Nat) : IO Unit := do
   unless componentsEq xs (mkVec n 51).toVector && componentsEq ys (mkVec n 52).toVector do
     fail "a shared input was mutated"
   -- dot
-  let dot := Tensor.realDot xs ys
+  let dot := Complex64.realInner xs ys
   let viaComplex := (Complex64.tensorDot xs lay ys lay).re
   unless componentDiff dot viaComplex ≤ 4.0 * eps * (n.toFloat + 1.0) do
     fail s!"dot against the complex route ({dot} vs {viaComplex})"

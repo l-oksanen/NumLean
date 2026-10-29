@@ -4,9 +4,7 @@ public import Lean
 public meta import Lean
 @[expose] public section
 
--- import Mathlib
-
-namespace SciLean
+namespace NumLean
 
 open Lean.Parser.Tactic.Conv
 open Lean.Elab.Tactic.Conv
@@ -21,24 +19,19 @@ meta def elabConvRewrite (e : Expr) (assumptions : Array Syntax) (stx : TSyntax 
 
     let (lhsNew, proof) ← convert e (Tactic.evalTactic stx)
     if let .some a := as.find? (fun a => lhsNew.containsFVar a.fvarId!) then
-      throwError "rewritten expreesion can't contain assumption {← ppExpr a}"
+      throwError "rewritten expression can't contain assumption {← ppExpr a}"
     updateLhs lhsNew proof
     return ()
 
   if goals.length = 0 then
-    throwError "this is a bug in rewriteByConv"
+    throwError "this is a bug in `rewrite_by`"
 
   if goals.length > 1 then
-    throwError s!"error in `rewriteByConv`, unsolved goals {← goals.mapM (fun g => do ppExpr (← g.getType))}"
+    throwError s!"error in `rewrite_by`, unsolved goals {← goals.mapM (fun g => do ppExpr (← g.getType))}"
 
   (goals[0]!).refl
 
   return (← instantiateMVars rhs, ← mkLambdaFVars as (← instantiateMVars eq))
-
-meta def rewriteByConv (e : Expr) (stx : TSyntax `conv) : MetaM (Expr × Expr) := do
-  let (r,_) ← (elabConvRewrite e #[] stx).run {} {}
-  return r
-
 
 syntax:1 term "rewrite_by" (" assuming" bracketedBinder*)?  convSeq : term
 

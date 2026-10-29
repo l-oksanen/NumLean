@@ -8,7 +8,7 @@ public import NumLean.Interfaces.RealModel
 
 namespace NumLean
 
-instance : RealModelOps Float64 (Buffer Float) where
+instance : RealModelOps Float64 (Buffer Float64) where
   toAxpy := inferInstance
 
 end NumLean

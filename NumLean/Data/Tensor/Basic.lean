@@ -35,18 +35,12 @@ variable {X : Type u} {I : Type v}
 @[inline]
 def offset (i : I) : Nat := (IndexType.toFin i).1 * nX
 
-def size (_xs : Tensor X I) : Nat := nI
+def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Shape r := shape
 
-theorem size_eq_card (xs : Tensor X I) : xs.size = nI := rfl
+def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Rank := r
 
-def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := shape
-
-def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) := r
-
-theorem offset_add_width_le_nI_mul (i : I) : offset (nX := nX) i + nX ≤ nI * nX := by
-  have hi := (toFin i).2
-  simp [offset]
-  tbounds
+theorem offset_add_width_le_nI_mul (i : I) : offset (nX := nX) i + nX ≤ nI * nX :=
+  Nat.mul_add_le_mul_of_lt nX (toFin i).2
 
 theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
     offset (nX := nX) i + nX ≤ ArrayType.size xs.data := by
@@ -54,9 +48,7 @@ theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
 
 theorem index_lt_size (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
     (toFin i).1 * nX + j < ArrayType.size xs.data := by
-  rw [xs.size_data]
-  have hi := (toFin i).2
-  tbounds
+  rw [xs.size_data]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 hj
 
 /-! ### Indexing -/
 
@@ -78,14 +70,8 @@ theorem getElem_eq_get (xs : Tensor X I) (i : I) :
 theorem getElem_mk (xs : Ks) (hxs : ArrayType.size xs = nI * nX) (i : I) :
     (Tensor.mk (X:=X) (I:=I) xs hxs)[i]
     =
-    HasFlatRepr.get xs ((toFin i).1 * nX) (by
-      have hi := (toFin i).2
-      rw [hxs]
-      tbounds) := by
+    HasFlatRepr.get xs (offset (nX := nX) i) ((offset_add_width_le_nI_mul i).trans_eq hxs.symm) :=
   rfl
-
-def getComp (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) : K :=
-  ArrayType.get xs.data ((toFin i).1 * nX + j) (xs.index_lt_size i j hj)
 
 @[simp]
 theorem getComp_getElem_eq_get (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
@@ -123,31 +109,11 @@ theorem getElem_set_eq (xs : Tensor X I) (i : I) (x : X) (h : True) :
 theorem getElem_set_ne (xs : Tensor X I) (i j : I) (x : X)
     (hi : True) (hj : True) (h : i ≠ j) :
     (setElem xs i x hi)[j] = xs[j] := by
-  -- todo: this proof should be seriously simplified
-  have hfin : (IndexType.toFin i).1 ≠ (IndexType.toFin j).1 := by
-    intro heq
-    apply h
-    exact (IndexType.equivFin (I := I)).injective (Fin.ext heq)
+  have hne : (IndexType.toFin j).1 ≠ (IndexType.toFin i).1 := fun heq =>
+    h ((IndexType.equivFin (I := I)).injective (Fin.ext heq.symm))
   have hsep : offset (nX := nX) j + nX ≤ offset (nX := nX) i ∨
-      offset (nX := nX) i + nX ≤ offset (nX := nX) j := by
-    simp[offset]
-    by_cases hij : (IndexType.toFin i).1 < (IndexType.toFin j).1
-    · right;
-      calc
-        offset (nX := nX) i + nX = ((IndexType.toFin i).1 + 1) * nX := by
-          simp [offset, Nat.succ_mul]
-        _ ≤ (IndexType.toFin j).1 * nX :=
-          Nat.mul_le_mul_right nX (Nat.succ_le_of_lt hij)
-        _ = offset (nX := nX) j := by simp [offset]
-    · have hji : (IndexType.toFin j).1 < (IndexType.toFin i).1 := by
-        exact Nat.lt_of_le_of_ne (Nat.le_of_not_gt hij) (Ne.symm hfin)
-      left
-      calc
-        offset (nX := nX) j + nX = ((IndexType.toFin j).1 + 1) * nX := by
-          simp [offset, Nat.succ_mul]
-        _ ≤ (IndexType.toFin i).1 * nX :=
-          Nat.mul_le_mul_right nX (Nat.succ_le_of_lt hji)
-        _ = offset (nX := nX) i := by simp [offset]
+      offset (nX := nX) i + nX ≤ offset (nX := nX) j :=
+    Nat.mul_add_le_or_mul_add_le_of_ne nX hne
   simpa [setElem_eq_set, getElem_eq_get, get, set, offset] using
     (HasFlatRepr.get_set_ne xs.data (offset (nX := nX) i) (offset (nX := nX) j) x
       (xs.offset_add_width_le_size i) hsep (xs.offset_add_width_le_size j))
@@ -156,7 +122,7 @@ set_option linter.unnecessarySimpa false in
 instance : LawfulSetElem (Tensor X I) I where
   getElem_setElem_eq xs i v h := by
     simpa using getElem_set_eq xs i v h
-  getElem_setElem_neq xs i j v hi hj hne := by
+  getElem_setElem_ne xs i j v hi hj hne := by
     simpa using getElem_set_ne xs i j v hi hj hne
 
 /-! ### Extensionality -/
@@ -174,17 +140,7 @@ theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
     exact Nat.lt_of_succ_le (Nat.le_of_mul_le_mul_right this hnX)
   have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x j hj)
     (h (IndexType.fromFin ⟨k, hi⟩))
-  simpa [IndexType.toFin_fromFin] using hcomp
-
-theorem extComp {xs ys : Tensor X I}
-    (h : (i : I) → (j : Nat) → (hj : j < nX) →
-      xs.getComp i j hj = ys.getComp i j hj) : xs = ys := by
-  apply ext
-  intro i
-  apply HasFlatRepr.ext (Ks := Ks)
-  intro j hj
-  simpa [Tensor.getComp] using h i j hj
-
+  simpa [IndexType.toFin_fromFin, offset] using hcomp
 
 /-! ### Construction -/
 
@@ -216,16 +172,10 @@ def ofVector (xs : Vector X nI) : Tensor X I :=
   ofFn fun i => xs[IndexType.toFin i]
 
 @[simp]
-theorem get_ofVector (xs : Vector X nI) (i : I) :
-    get (ofVector xs) i = xs[(IndexType.toFin i).1]'(IndexType.toFin i).2 := by
-  rw [← getElem_eq_get]
-  rw [ofVector, getElem_ofFn]
-  rfl
-
-@[simp]
 theorem getElem_ofVector (xs : Vector X nI) (i : I) :
     (ofVector (I := I) xs)[i] = xs[(IndexType.toFin i).1]'(IndexType.toFin i).2 := by
-  rw [getElem_eq_get]; exact get_ofVector xs i
+  rw [ofVector, getElem_ofFn]
+  rfl
 
 /-! ### The specification view -/
 
@@ -282,26 +232,28 @@ theorem atLayout_eq_getElem_toVector {n : Nat} {r : Rank} {shape : Shape r}
     xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) :=
   getElem_nat_eq_getElem_toVector xs _ _
 
-/-- At the identity layout, the entry at `fromFin j` is the entry `k` whenever `j = k`. -/
-theorem atLayout_id_fromFin {n : Nat} (xs : Tensor X (Fin n))
-    (j : Fin (HTuple.numel (h(n) : HTuple Nat _))) (k : Fin n) (hk : j.val = k.val) :
-    xs.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j) = xs[k] :=
-  (getElem_nat_congr xs ((layout_id_fromFin n j).trans hk) _ k.isLt).trans
-    (getElem_fin_eq_getElem_nat xs k).symm
+/-- At the identity layout, the entry at the tuple `i` is the entry at the index `i` of `Fin n`. -/
+theorem atLayout_id (xs : Tensor X (Fin n)) (i : FinHTuple h(n)) :
+    xs.atLayout (Layout.id h(n)) i = xs[FinHTuple.leafEquiv n i] := by
+  have h := layout_id_fromFin n (FinHTuple.equivFin h(n) i)
+  rw [TensorIndexType.finHTuple_fromFin_eq_equivFin_symm, Equiv.symm_apply_apply] at h
+  have hval : i.val = h(((i : Fin n) : Nat)) := by rcases i with ⟨⟨k⟩, hk⟩; rfl
+  refine (atLayout_def xs _ i).trans
+    ((getElem_nat_congr xs ?_ _ (FinHTuple.leafEquiv n i).isLt).trans
+      (getElem_fin_eq_getElem_nat xs (FinHTuple.leafEquiv n i)).symm)
+  rw [hval]
+  exact h
 
-/-- **Reindexing at the identity layout.** A sum over `Fin shape.numel` of entries read at the
-identity layout `Layout.id h(n)` through `fromFin` is the sum over `Fin n` of the entries. It is
-the step that turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over `Fin n`. -/
-theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] {n : Nat} (xs ys : Tensor X (Fin n))
+/-- **Reindexing at the identity layout.** A sum over the tuples of `h(n)` of entries read at the
+identity layout `Layout.id h(n)` is the sum over `Fin n` of the entries. With
+`FinHTuple.sum_fromFin` it turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over
+`Fin n`. -/
+theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] (xs ys : Tensor X (Fin n))
     (f : X → X → M) :
-    ∑ j : Fin (HTuple.numel (h(n) : HTuple Nat _)),
-        f (xs.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j))
-          (ys.atLayout (Layout.id h(n)) (fromFin (I := FinHTuple h(n)) j)) =
+    ∑ i : FinHTuple h(n), f (xs.atLayout (Layout.id h(n)) i) (ys.atLayout (Layout.id h(n)) i) =
       ∑ k : Fin n, f xs[k] ys[k] :=
-  Fintype.sum_equiv (finCongr (by simp)) _ _ fun j => by
-    rw [atLayout_id_fromFin xs j (Fin.cast (by simp) j) rfl,
-      atLayout_id_fromFin ys j (Fin.cast (by simp) j) rfl]
-    rfl
+  Fintype.sum_equiv (FinHTuple.leafEquiv n) _ _ fun i => by
+    rw [atLayout_id xs i, atLayout_id ys i]
 
 /-! ### Flat views and flat access
 
@@ -341,7 +293,89 @@ theorem getElem_flat (xs : Tensor X I) (k : Fin (nI * nX)) :
   simp [getElem_eq_get, get, flat, offset, IndexType.toFin]
   rfl
 
+/-- Element `k` of the storage is entry `k` of the flat view. -/
+theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
+    ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
+  (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
+
 end Flat
+
+section ScalarFlat
+
+variable {R Rs : Type _} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {I' : Type _} {n : Nat}
+  [IndexType I' n]
+
+/-- The entry of a tensor of scalars at `i` is the entry `toFin i` of its flat view (the cast
+`n * 1 = n` hidden). -/
+theorem getElem_eq_getElem_flat (A : Tensor R I') (i : I') :
+    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
+  rfl
+
+end ScalarFlat
+
+/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
+theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
+  x.size_data ▸ hk
+
+/-- Two tensors are equal when their storages agree at every flat index. -/
+theorem data_ext {xs ys : Tensor X I}
+    (h : ∀ (k : Nat) (hk : k < nI * nX),
+      ArrayType.get xs.data k (xs.lt_size_data hk) = ArrayType.get ys.data k (ys.lt_size_data hk)) :
+    xs = ys := by
+  rcases xs with ⟨xs, hxs⟩
+  rcases ys with ⟨ys, hys⟩
+  simp only [mk.injEq]
+  exact ArrayType.ext (hxs.trans hys.symm) fun k hk => h k (hxs ▸ hk)
+
+/-- The canonical equivalence of a tensor with the function of its entries. -/
+def equivFun : Tensor X I ≃ (I → X) where
+  toFun x := fun i => x[i]
+  invFun := Tensor.ofFn
+  left_inv x := by ext i; simp
+  right_inv f := by funext i; simp
+
+@[simp]
+theorem equivFun_apply (x : Tensor X I) (i : I) : equivFun x i = x[i] := rfl
+
+@[simp]
+theorem equivFun_symm_apply (f : I → X) : equivFun.symm f = Tensor.ofFn f := rfl
+
+/-- The canonical equivalence of a tensor with its flat scalar coordinates. -/
+def flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K) where
+  toFun x k := ArrayType.get x.data k.1 (x.lt_size_data k.2)
+  invFun f := ⟨ArrayType.ofFn (nI * nX) f, ArrayType.size_ofFn ..⟩
+  left_inv x := by
+    apply data_ext
+    intro k hk
+    simp
+  right_inv f := by
+    funext k
+    simp
+
+@[simp]
+theorem flatEquiv_apply_get (x : Tensor X I) (k : Fin (nI * nX)) :
+    flatEquiv x k = ArrayType.get x.data k.1 (x.lt_size_data k.2) := rfl
+
+section FlatBridge
+
+variable [HasDefaultFlatRepr K Ks]
+
+/-- The one bridge between the coordinates `flatEquiv x k` and the entries `x.flat[k]` of the flat
+view. -/
+theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+    flatEquiv x k = (x.flat : Tensor K (Fin (nI * nX)))[k] := by
+  rw [flatEquiv_apply_get, getElem_flat]
+
+end FlatBridge
+
+@[simp]
+theorem flatEquiv_symm_apply_data (f : Fin (nI * nX) → K) :
+    (flatEquiv.symm f : Tensor X I).data = ArrayType.ofFn (nI * nX) f := rfl
+
+/-- Two tensors of the same type have storages of the same size. -/
+theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
+    (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data := by
+  rw [y.size_data]; rw [x.size_data] at hk; exact hk
 
 /-- Component `i` of the storage, by a `USize` index. -/
 @[inline]

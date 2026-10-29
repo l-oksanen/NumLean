@@ -39,7 +39,7 @@ example :
 
 noncomputable example : NormedAddCommGroup (Tensor X I) := inferInstance
 noncomputable example : @NormedSpace K (Tensor X I) Bridge.instNormedFieldOfOps _ := inferInstance
-noncomputable example : @InnerProductSpace K (Tensor X I) (inferRCLike K) _ := inferInstance
+noncomputable example : @InnerProductSpace K (Tensor X I) (rclikeOfRCOps K) _ := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance
 example : CompleteSpace (Tensor X I) := Tensor.toRnIsometryEquiv.completeSpace
 
@@ -140,23 +140,23 @@ example : (inferInstance : NormedAddCommGroup (ℝ^[I])).toAddCommGroup =
 example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
 
 /-- Generic `RealModel` code sees the tensor normed space without `open scoped NumLean.Bridge`. -/
-noncomputable example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] :
+noncomputable example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R] :
     NormedAddCommGroup (R^[I]) := inferInstance
 
-example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModel R] : CompleteSpace (R^[I]) := inferInstance
+example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R] : CompleteSpace (R^[I]) := inferInstance
 
 end RealModel
 
-/-! ## `ℝ`: the two `InnerProductSpace ℝ (ℝ^[I])` instances (real NumLean scalar via `inferRCLike`,
+/-! ## `ℝ`: the two `InnerProductSpace ℝ (ℝ^[I])` instances (real NumLean scalar via `rclikeOfRCOps`,
 and Mathlib `RCLike`) agree -/
 
 section RealDiamond
 
 variable {I : Type} {nI : Nat} [IndexType I nI]
 
--- `ToReal.ofReal` is the identity on `ℝ`, so `inferRCLike ℝ` is Mathlib's `RCLike ℝ` and the two
+-- `ToReal.ofReal` is the identity on `ℝ`, so `rclikeOfRCOps ℝ` is Mathlib's `RCLike ℝ` and the two
 -- `InnerProductSpace` structures agree at instance transparency.
-example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (inferRCLike ℝ) _) =
+example : (Tensor.instInnerProductSpace : @InnerProductSpace ℝ (ℝ^[I]) (rclikeOfRCOps ℝ) _) =
     (Tensor.instInnerProductSpaceRCLike : InnerProductSpace ℝ (ℝ^[I])) := by
   with_reducible_and_instances rfl
 
@@ -259,5 +259,19 @@ example (A : ℝ^[I, J]) (x : ℝ^[I]) :
   rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_vecMul]
 
 end EuclideanProduct
+
+/-! `ℝ^[n]` and `ℂ^[n]` (stored in `Array ℝ` and `Array ℂ`) are normed inner product spaces. -/
+
+open scoped Bridge in
+noncomputable example : NormedAddCommGroup (Tensor ℝ (Fin 3)) := inferInstance
+
+open scoped Bridge in
+noncomputable example : InnerProductSpace ℝ (Tensor ℝ (Fin 3)) := inferInstance
+
+open scoped Bridge in
+noncomputable example : NormedAddCommGroup (Tensor ℂ (Fin 3)) := inferInstance
+
+open scoped Bridge in
+noncomputable example : InnerProductSpace ℂ (Tensor ℂ (Fin 3)) := inferInstance
 
 end NumLean.Tests.TensorNormedInstances
