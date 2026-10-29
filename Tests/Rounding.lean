@@ -34,7 +34,7 @@ example : underflowBound ℝ = 0 := underflowBound_real
 /-- The toolkit's summation bound at `ℝ` through `isRoundingModel`: every order of summation is
 exact. -/
 example {α : Type} (f : α → ℝ) (t : NumLean.Rounding.SumTree α) :
-    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| = 0 := by
+    |toReal (t.eval f) - t.eval (fun a => toReal (f a))| = 0 := by
   have hd : Rounding.GammaValid (unitRoundoff ℝ) t.depth := by
     rw [unitRoundoff_real]; simp [Rounding.GammaValid]
   have h := NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := ℝ))
@@ -95,17 +95,17 @@ def safeAdd (a b : Float) :
 if the computed sum is finite its error is at most `γ_d Σ |xᵢ|`. -/
 example {α : Type} (f : α → Float) (t : NumLean.Rounding.SumTree α)
     (hfin : ROps.IsFinite (t.eval f)) (hd : Rounding.GammaValid (unitRoundoff Float) t.depth) :
-    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
+    |toReal (t.eval f) - t.eval (fun a => toReal (f a))| ≤
       NumLean.Rounding.gamma (unitRoundoff Float) t.depth *
-        t.sumLeaves (fun a => |toReal (f a)|) :=
+        t.eval (fun a => |toReal (f a)|) :=
   NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float)) t
     hfin hd
 
 example {α : Type} (f : α → Float32) (t : NumLean.Rounding.SumTree α)
     (hfin : ROps.IsFinite (t.eval f)) (hd : Rounding.GammaValid (unitRoundoff Float32) t.depth) :
-    |toReal (t.eval f) - t.sumLeaves (fun a => toReal (f a))| ≤
+    |toReal (t.eval f) - t.eval (fun a => toReal (f a))| ≤
       NumLean.Rounding.gamma (unitRoundoff Float32) t.depth *
-        t.sumLeaves (fun a => |toReal (f a)|) :=
+        t.eval (fun a => |toReal (f a)|) :=
   NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float32)) t
     hfin hd
 

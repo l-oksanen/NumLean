@@ -6,8 +6,10 @@ public import NumLean.Mathlib.Rounding.SumTree
 /-!
 # Concrete summation orders
 
-* `sequential`: left-to-right (recursive) summation, depth `n - 1`, error `γₙ₋₁`.
-* `pairwise`: pairwise summation by halving, depth `⌈log₂ n⌉`, error `γ_{⌈log₂ n⌉}`.
+* `sequential`: left-to-right (recursive) summation, depth `n - 1`, error `γₙ₋₁`
+  (`leaves_sequential`, `eval_sequential`, `depth_sequential`, `all_sequential`).
+* `pairwise`: pairwise summation by halving, depth `⌈log₂ n⌉`, error `γ_{⌈log₂ n⌉}`
+  (`eval_pairwise`, `depth_pairwise_le`).
 -/
 
 namespace NumLean.Rounding
@@ -35,11 +37,19 @@ theorem depth_sequential (t : SumTree α) (xs : List α) :
   | nil => rfl
   | cons a as ih => simp [sequential, ih, depth]; omega
 
-theorem sumLeaves_sequential (g : α → ℝ) (t : SumTree α) (xs : List α) :
-    (sequential t xs).sumLeaves g = t.sumLeaves g + (xs.map g).sum := by
+theorem leaves_sequential (t : SumTree α) (xs : List α) :
+    (sequential t xs).leaves = t.leaves ++ xs := by
   induction xs generalizing t with
   | nil => simp [sequential]
-  | cons a as ih => simp [sequential, ih, sumLeaves]; ring
+  | cons a as ih => simp [sequential, ih, leaves]
+
+theorem all_sequential {p : α → Prop} {t : SumTree α} (ht : t.All p) {xs : List α}
+    (hxs : ∀ a ∈ xs, p a) : (sequential t xs).All p := by
+  induction xs generalizing t with
+  | nil => exact ht
+  | cons a as ih =>
+    exact ih (t := node t (leaf a)) ⟨ht, hxs a (List.mem_cons_self ..)⟩
+      (fun b hb => hxs b (List.mem_cons_of_mem _ hb))
 
 /-! ## Pairwise -/
 
@@ -68,14 +78,14 @@ theorem depth_pairwise_le (f : ℕ → α) (lo n k : ℕ) (h : n + 1 ≤ 2 ^ k) 
       have hr := ih (lo + (n + 2) / 2) (n + 1 - (n + 2) / 2) (by omega)
       omega
 
-theorem sumLeaves_pairwise (g : α → ℝ) (f : ℕ → α) (lo n : ℕ) :
-    (pairwise f lo n).sumLeaves g = ∑ i ∈ Finset.range (n + 1), g (f (lo + i)) := by
+theorem eval_pairwise {M : Type*} [AddCommMonoid M] (g : α → M) (f : ℕ → α) (lo n : ℕ) :
+    (pairwise f lo n).eval g = ∑ i ∈ Finset.range (n + 1), g (f (lo + i)) := by
   induction n using Nat.strong_induction_on generalizing lo with
   | _ n ih =>
     match n with
-    | 0 => simp [pairwise, sumLeaves]
+    | 0 => simp [pairwise, eval]
     | n + 1 =>
-      rw [pairwise, sumLeaves, ih _ (by omega), ih _ (by omega)]
+      rw [pairwise, eval, ih _ (by omega), ih _ (by omega)]
       generalize hm : (n + 2) / 2 = m
       have hm1 : 1 ≤ m := by omega
       have e : n + 1 + 1 = m + (n + 1 - m + 1) := by omega
@@ -99,7 +109,9 @@ theorem foldl_add_error_le (hR : IsRoundingModel toReal IsFinite u η) (x₀ : R
   have e := eval_sequential id (leaf x₀) xs
   simp only [eval, id] at e
   have ht := eval_error_le hR (f := id) (sequential (leaf x₀) xs)
-  simp only [id, e, depth_sequential, depth, zero_add, sumLeaves_sequential, sumLeaves] at ht
+  simp only [id, e, depth_sequential, depth, zero_add, eval_eq_sum_leaves, leaves_sequential, leaves,
+    List.map_append, List.sum_append, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+    add_zero] at ht
   exact ht hfin hn
 
 /-- **Pairwise summation** of `x lo, …, x (lo + n)` with `n + 1 ≤ 2 ^ k`: error `γₖ Σ |xᵢ|`. -/
@@ -111,7 +123,7 @@ theorem pairwise_error_le (hR : IsRoundingModel toReal IsFinite u η) (x : ℕ �
   have hd := depth_pairwise_le x lo n k hk
   have h0 := hR.u_nonneg
   have ht := eval_error_le hR (f := id) (pairwise x lo n) hfin (GammaValid.mono h0 hd hu)
-  simp only [id, sumLeaves_pairwise] at ht
+  simp only [id, eval_pairwise] at ht
   refine ht.trans (mul_le_mul_of_nonneg_right (gamma_mono h0 hd hu) ?_)
   exact Finset.sum_nonneg fun _ _ => abs_nonneg _
 

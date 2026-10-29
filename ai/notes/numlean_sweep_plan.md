@@ -4188,3 +4188,21 @@ Mathlib-layer duplicates and copy-paste (M7, M14, M15, `sg`).
   (`v * sign v = |v|`) and `|sign v| ≤ 1`.
 
 No statement of an existing public theorem changed.
+
+### s6
+
+M13 + M7/M29 in `NumLean/Mathlib/Rounding/`.
+
+- `SumTree.sumLeaves` deleted: it is `SumTree.eval` at `ℝ`. `eval_error_le` and
+  `eval_error_le_of_approx` now read `t.eval (fun a => toReal (f a))`, `t.eval g`, and so on; the
+  same in `Tests/Rounding.lean`.
+- Renames (old → new): `sumLeaves_eq` → `eval_eq_sum_leaves` (stated for any `[AddCommMonoid M]`),
+  `abs_sumLeaves_le` → `abs_eval_le`, `sumLeaves_abs_nonneg` → `eval_abs_nonneg`.
+- `sumLeaves_sub` deleted. Mathlib has no `List.sum_map_sub`, so the one use in
+  `eval_error_le_of_approx` is a three-line list induction after `eval_eq_sum_leaves`.
+- `SumOrders.lean`: `sumLeaves_sequential` → `leaves_sequential` (`(sequential t xs).leaves =
+  t.leaves ++ xs`, used with `eval_eq_sum_leaves`); `sumLeaves_pairwise` → `eval_pairwise` (for any
+  `[AddCommMonoid M]`).
+- `SumTree.All_sequential` (`Loop.lean`) → `SumTree.all_sequential` (`SumOrders.lean`, next to
+  `sequential`); `Loop.lean` has no `SumTree` namespace block any more. Users: the proof of
+  `foldl_zero_add_error_le_of_approx`.

@@ -19,20 +19,6 @@ finiteness predicate and a rounding model `IsRoundingModel`.
 
 namespace NumLean.Rounding
 
-namespace SumTree
-
-variable {α : Type*}
-
-theorem All_sequential {p : α → Prop} {t : SumTree α} (ht : t.All p) {xs : List α}
-    (hxs : ∀ a ∈ xs, p a) : (sequential t xs).All p := by
-  induction xs generalizing t with
-  | nil => exact ht
-  | cons a as ih =>
-    exact ih (t := node t (leaf a)) ⟨ht, hxs a (List.mem_cons_self ..)⟩
-      (fun b hb => hxs b (List.mem_cons_of_mem _ hb))
-
-end SumTree
-
 section Loop
 
 variable {α : Type*} {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
@@ -90,13 +76,14 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
       rfl
     have hdepth : t.depth = as.length := by
       simp [t, SumTree.depth_sequential, SumTree.depth]
-    have hleaves : ∀ K : α → ℝ, t.sumLeaves (fun o => o.elim (K a₀) K)
+    have hleaves : ∀ K : α → ℝ, t.eval (fun o => o.elim (K a₀) K)
         = ((a₀ :: as).map K).sum := by
       intro K
-      simp [t, SumTree.sumLeaves_sequential, SumTree.sumLeaves, List.map_map, Function.comp_def]
+      simp [t, SumTree.eval_eq_sum_leaves, SumTree.leaves_sequential, SumTree.leaves,
+        List.map_map, Function.comp_def]
     rw [← heval] at hfin ⊢
     have hleaf' : t.All fun o => IsFinite (F o) → |toReal (F o) - G o| ≤ E o := by
-      refine SumTree.All_sequential (t := .leaf none) ?_ ?_
+      refine SumTree.all_sequential (t := .leaf none) ?_ ?_
       · intro hf
         show |toReal (0 + h a₀) - g a₀| ≤ ε a₀
         rw [hR.toReal_zero_add hf]
@@ -106,7 +93,7 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
         exact hleaf a (List.mem_cons_of_mem _ ha)
     have := SumTree.eval_error_le_of_approx hR G E t hleaf' hfin (by rw [hdepth]; exact hn)
     rw [hdepth, hleaves g, hleaves ε] at this
-    have e3 : t.sumLeaves (fun o => |G o| + E o) = ((a₀ :: as).map fun a => |g a| + ε a).sum := by
+    have e3 : t.eval (fun o => |G o| + E o) = ((a₀ :: as).map fun a => |g a| + ε a).sum := by
       have := hleaves (fun a => |g a| + ε a)
       rw [← this]
       congr 1
