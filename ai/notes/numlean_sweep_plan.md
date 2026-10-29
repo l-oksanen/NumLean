@@ -4717,3 +4717,111 @@ Recorded grep, 2026-10-29: for every identifier in the *old* column that is not 
 - new names that appear in an *old* cell because the row also lists them as new: `Tensor.Layout.mem_rangeNat_id`, `Tensor.Layout.rangeNatInv_id`.
 
 Chains resolved: `ratToFloat`/`ratToFloat32` → `Float64.ofRat`/`Float32.ofRat` (P2 → P4 s2); the inlined script of `htupleProdRangeIso` and `htupleProdRangeIso` → `HTuple.Range.prodEquiv`, `entries_prod_eq_map_prodEntries`, `prodRangeIso` (P3 → P6 s22); `NDArray.tensorShapeSize` → `TensorIndexTypeOfRank.card_eq_numel` (P5 s23 → P6 s22); `List.foldl_eq_of_perm_of_nodup_pairwise_commutes` → `List.foldl_eq_of_perm_of_pairwise_commutes_distinct` (P3 → P6 s19). A scan of the *new* column for a name that is the *old* name of a later row finds only these four, the reused names listed under the table, and `FinRangeView.toFin_fromFin`, `fromFin_toFin` (P2 fields, P3 derived lemmas under the same names).
+
+## C4: downstream occurrences
+
+Occurrences, in the seven downstream repositories, of the *old* names and module paths of `## C4:
+removed and renamed names (old → new), all phases`, with the replacement from that table. The
+repositories were only read (`git status` is unchanged; nothing was edited). They pin earlier NumLean
+commits (for example `322bccd`, `5c09e15`); the names below stop resolving when a repository bumps its
+pin to the post-sweep NumLean.
+
+**Search method.** Three throwaway Python scripts in `/tmp/s17/` (outside this repository):
+
+1. `tokens.py` parses the C4 table of this note (backtick-aware cell split) and extracts every
+   identifier and module path of the *old* column, expanding `{a, b}` groups.
+2. `scan.py` and `scan3.py` grep every `*.lean` file of a repository, skipping `.lake`, `.agentcall`
+   (vendored packages and worktrees) and `.git`, for (a) each qualified old name as written
+   (`Float.exactFloor`, `RCOps.machinePrec`, …), (b) each distinctive unqualified old name (an
+   underscore and at least 12 characters, a prime, or a long camelCase name) and (c) a few prefix
+   patterns that the table spells with a group (`Meta.ForAll.*`, `Rounding.<algorithm>`, the primed
+   `AdjointSpace` lemmas, `realAtan2.*`/`realCbrt.*`/`complexSqrt.*`, `sumLeaves`, …). Matching is
+   whole word, so `Float.floorInt` does not match `Float64.floorInt`. Every `import NumLean.…` line
+   is checked against the files of this worktree: a module that no longer exists would be reported
+   (the table's module rows are covered this way).
+3. `final.py` re-greps the confirmed names to produce the tables below.
+
+**False positives, removed after reading the hits.** Short generic names are not NumLean's: for
+example `l.toList`, `Array.length_toList`, `Nat.div_add_mod'`, `ROps.floorInt`, `Matrix.head_cons`,
+`LinearEquiv.coe_coe`, `HasFlatRepr.getComp`, `IndexType.toFin_fromFin`, `Array.zipWith`,
+`.injective`, `for_all_fast` (the macro still exists), the classes `ArrayType`, `TensorType`,
+`ByteRepr`, `AdjointSpace`, `LawfulAxpy`, `LawfulRNorm`, `NormedAddGroupOps` (all kept), a local
+variable `certificate`. A hit also counts as a false positive if the repository declares the same
+name itself (`DECL` pass over its own `theorem/def/instance/…` lines): `ratToFloat` and `ofBits64`
+of LeanSpecialFunctions, `logSumExp` of SciLeanPPL, `PrismRepr.flatEquiv` and `FaceOfDim.equivFin`
+of SciLeanFEM. Hits that mention only a moved file
+(`RNorm.ofNorm`, `UInt64.equivFin` in a docstring) need no change, and `open NumLean.Meta.ForAll` is
+harmless: the namespace still exists (`Meta/ForAll/Notation.lean`), and `ForAllIn'`, `forAllIn'` resolve
+through `open NumLean`. All seven repositories import only `NumLean` or modules that still exist, so no
+`import` line breaks. The method finds qualified and distinctive unqualified names; a short generic
+old name used unqualified under `open NumLean` would be missed.
+
+### SciLeanFMM
+
+Inspected: `/home/tskrivan/scilean/SciLeanFMM` at commit `482ef55d4fecacea2cfc622a520b6741cc1e7aee` (2026-10-23 Bump NumLean to 322bccd (GitHub pin): storage switch, rounding, G2a/G2b); 112 `*.lean` files outside `.lake`/`.agentcall`/`.git`.
+
+| old name (as used) | replacement (C4 table) | C4 phase | occurrences |
+|---|---|---|---|
+| `rcoNatEntries`, `rcoNatEntriesFrom` (used unqualified through `open NumLean.Meta.ForAll`) | deleted (C4: `RcoNative` is the Nat loop backend; the Nat-range entries are `rcoNativeEntries`, `rcoNativeEntriesFrom` of `Interfaces/Fold/RcoNative.lean`, namespace `NumLean`) | P1; P3 | 7 occurrences in 1 files, e.g. `SciLeanFMM/Spec/ForAll.lean:9`, `SciLeanFMM/Spec/ForAll.lean:28`, `SciLeanFMM/Spec/ForAll.lean:29`, `SciLeanFMM/Spec/ForAll.lean:41`, `SciLeanFMM/Spec/ForAll.lean:46` |
+
+Also in SciLeanFMM, six files have `open NumLean NumLean.Meta.ForAll` (`SciLeanFMM/Spec/ForAll.lean:17`, `Spec/Flat/Partition.lean:21`, `Spec/Flat/TreeBuild.lean:23`, `Spec/Flat/Traversal.lean:10`, `Spec/Flat/KernelSpec.lean:19`, `Spec/Laplace2D/KernelSpec.lean:18`). The `open` itself still resolves (the namespace `NumLean.Meta.ForAll` keeps `Meta/ForAll/Notation.lean`) and their unqualified `ForAllIn'.forAllIn'` resolves to `NumLean.ForAllIn'` through `open NumLean` (C4 P3); the `Meta.ForAll` part of the `open` is redundant.
+
+### SciLeanFEM
+
+Inspected: `/home/tskrivan/scilean/SciLeanFEM` at commit `118d72d856c59bc8e8844ed0bb122e40117c8e48` (2026-10-24 Naming table approved (D1-D4); plan 5 Phase 7 applies it without a stop); 319 `*.lean` files outside `.lake`/`.agentcall`/`.git`.
+
+| old name (as used) | replacement (C4 table) | C4 phase | occurrences |
+|---|---|---|---|
+| `ratToFloat` | `Float64.ofRat` (`ratToFloat32`: `Float32.ofRat`) | P2; P4 s2 | 8 occurrences in 2 files, e.g. `SciLeanFEMTests/Impl/Quadrature.lean:53`, `SciLeanFEMTests/Impl/Quadrature.lean:99`, `SciLeanFEMTests/Impl/Quadrature.lean:102`, `SciLeanFEMTests/Impl/Quadrature.lean:109`, `SciLeanFEMTests/Impl/Symbolic.lean:23` |
+| `LawfulRealModel`, `instLawfulRealModelReal` | `LawfulRealModelOps`, `instLawfulRealModelOpsReal` | P2 | `SciLeanFEM/Basic.lean:16`, `SciLeanFEM/Space/Basic.lean:175` |
+
+### SciLean
+
+Inspected: `/home/tskrivan/scilean/SciLean` at commit `7428daf3b8ceb88e8da366dd5f015348f5f9824a` (2026-10-23 Merge pull request 'SciLean: Quadrature vertical slice: statement categories for composite rules (2026-10-22)' (#17) from plan/quadrature-slice-plan into master); 283 `*.lean` files outside `.lake`/`.agentcall`/`.git`.
+
+| old name (as used) | replacement (C4 table) | C4 phase | occurrences |
+|---|---|---|---|
+| `Meta.ForAll.ForAllIn'`, `Meta.ForAll.LawfulForAllIn'` (and their projections `.forAllIn'`, `.forAllIn'_eq_foldl`, `.entries`) | `NumLean.ForAllIn'`, `NumLean.LawfulForAllIn'` (`Interfaces/Fold/ForAllIn.lean`; `ForAllIn'.forAllIn'` is the `for_all_fast` target) | P3 | 53 occurrences in 18 files, e.g. `SciLean/FiniteDifferences/Internal/Spec/Axis.lean:59`, `SciLean/FiniteDifferences/Internal/Spec/Axis.lean:60`, `SciLean/FiniteDifferences/Internal/Spec/CompactLele.lean:56`, `SciLean/FiniteDifferences/Internal/Spec/CompactSystem.lean:51`, `SciLean/FiniteDifferences/Internal/Spec/Poisson.lean:155` |
+| `Meta.ForAll.forAllInRcoNatLoop`, `forAllInRcoNatMProd2Loop` and their `_eq_foldl` | deleted: `foldRcoNativeLoop`, `forAllInRcoNativeMProd{n}Loop` with `foldRcoNativeLoop_eq_foldl` (`Interfaces/Fold/RcoNative.lean`, `Interfaces/Fold/ForAllIn.lean`) | P1; P3 | 25 occurrences in 6 files, e.g. `SciLean/LinearAlgebra/Internal/Spec/LU.lean:124`, `SciLean/LinearAlgebra/Internal/Spec/LU.lean:131`, `SciLean/LinearAlgebra/Internal/Spec/LU.lean:139`, `SciLean/LinearAlgebra/Internal/Spec/LU.lean:516`, `SciLean/LinearAlgebra/Internal/Spec/LU.lean:517` |
+| `Meta.ForAll.instForAllIn'RcoNat(MProd2)`, `instLawfulForAllIn'RcoNat(MProd2, MProd3)` | deleted: `NumLean.instForAllIn'RcoNative{,MProd2..6}`, `instLawfulForAllIn'RcoNative{,MProd2..6}` (`Interfaces/Fold/ForAllIn.lean`) | P1; P3 | 8 occurrences in 4 files, e.g. `SciLean/Interpolation/Internal/Spec/Lagrange.lean:44`, `SciLean/Interpolation/Internal/Spec/Lagrange.lean:45`, `SciLean/LinearAlgebra/Internal/Spec/Hessenberg.lean:413`, `SciLean/LinearAlgebra/Internal/Spec/Hessenberg.lean:414`, `SciLean/LinearAlgebra/Internal/Spec/LU.lean:514` |
+| `rcoNatEntries` (docstrings) | deleted (C4: `RcoNative` is the Nat loop backend; `rcoNativeEntries`) | P1 | `SciLean/Interpolation/Internal/Spec/Lagrange.lean:36`, `SciLean/LinearAlgebra/Internal/Spec/Hessenberg.lean:404`, `SciLean/LinearAlgebra/Internal/Spec/LU.lean:511`, `SciLean/LinearAlgebra/Internal/Spec/Tridiagonal.lean:78` |
+| `Tensor.get_ofVector` | deleted: `Tensor.getElem_ofVector` (`Data/Tensor/Basic.lean`) | P1 | 25 occurrences in 3 files, e.g. `SciLean/FiniteDifferences/Internal/Spec/Compact.lean:60`, `SciLean/FiniteDifferences/Internal/Spec/Compact.lean:67`, `SciLean/FiniteDifferences/Internal/Spec/Compact.lean:74`, `SciLean/FiniteDifferences/Internal/Spec/Compact.lean:98`, `SciLean/FiniteDifferences/Internal/Spec/Compact.lean:105` |
+| `RCOps.toNormedFieldOps` | `RCOps.toFieldOps`, `RCOps.toRNorm` | P2 | `SciLeanTests/Generalization/Probe.lean:134`, `SciLeanTests/Generalization/Probe.lean:136`, `SciLeanTests/Generalization/Probe.lean:138` |
+| `RCOps.machinePrec` | `ROps.machinePrec` | P2 | 6 occurrences in 4 files, e.g. `SciLean/FiniteDifferences/Internal/Impl/Derivatives.lean:51`, `SciLean/FiniteDifferences/Internal/Impl/Derivatives.lean:68`, `SciLean/FiniteDifferences/Internal/Impl/Derivatives.lean:175`, `SciLean/FiniteDifferences/Internal/Impl/Gradient.lean:59`, `SciLean/FiniteDifferences/Internal/Impl/Jvp.lean:59` |
+| `LawfulNormedAlgebraOps` (docstring) | `LawfulAlgebraOps` | P2 | `SciLeanTests/Generalization/Probe.lean:697` |
+| `toReal_rnorm_prod_eq_norm₂` (docstrings) | deleted: `LawfulRNormInner.rnorm_eq_norm₂` | P2 | `SciLean/LinearAlgebra/Internal/Spec/Norm.lean:198`, `SciLeanTests/Generalization/Probe.lean:488` |
+| `Float.unitRoundoff_eq_two_zpow`, `Float.underflowBound_eq_two_zpow`, `NumLean.Float.ofScientific_error_le`, `Float.ofRat` (docstring) | the same names in `NumLean.Float64` | P4 s2 | `SciLean/FiniteDifferences/Internal/Impl/ConservationLaws.lean:129`, `SciLean/Quadrature/Internal/Spec/RoundingNatCast.lean:38`, `SciLeanTests/QuadratureComposite.lean:246`, `SciLeanTests/QuadratureComposite.lean:255` |
+| `sqrt_sq_add_sq_le` (`NumLean.sqrt_sq_add_sq_le`) | `Real.sqrt_sq_add_sq_le` (`Mathlib/Analysis/SpecialFunctions/Sqrt.lean`) | P6 s20 | `SciLean/LinearAlgebra/Internal/Spec/Norm.lean:165`, `SciLean/LinearAlgebra/Internal/Spec/Norm.lean:173` |
+| `inner_add_left'`, `inner_add_right'`, `inner_smul_left'`, `inner_smul_right'` | `AdjointSpace.inner_add_left`, `AdjointSpace.inner_add_right`, `AdjointSpace.inner_smul_left`, `AdjointSpace.inner_smul_right` | P7 s2 | 6 occurrences in 1 files, e.g. `SciLeanTests/Generalization/Probe.lean:317`, `SciLeanTests/Generalization/Probe.lean:346`, `SciLeanTests/Generalization/Probe.lean:354`, `SciLeanTests/Generalization/Probe.lean:360`, `SciLeanTests/Generalization/Probe.lean:361` |
+| `real_inner_comm'` | `AdjointSpace.real_inner_comm` | P7 s2 | `SciLeanTests/Generalization/Probe.lean:317`, `SciLeanTests/Generalization/Probe.lean:347`, `SciLeanTests/Generalization/Probe.lean:357`, `SciLeanTests/Generalization/Probe.lean:359`, `SciLeanTests/Generalization/Probe.lean:463` |
+| `inner_sub_left'` | deleted (C4 P7 s2: no user in NumLean) | P7 s2 | `SciLeanTests/Generalization/Probe.lean:357` |
+
+### SciLeanAMR
+
+Inspected: `/home/tskrivan/scilean/SciLeanAMR` at commit `0b8daccdfc137eb8195afba151393774edd9742c` (2026-10-23 Pin NumLean to GitHub 322bccd; port to ArrayType/Buffer, drop fixed-gap workarounds); 103 `*.lean` files outside `.lake`/`.agentcall`/`.git`.
+
+| old name (as used) | replacement (C4 table) | C4 phase | occurrences |
+|---|---|---|---|
+| `NumLean.Meta.ForAll.USize.toNat_add_one_of_lt` | `USize.toNat_add_one_of_lt` (root namespace, `Mathlib/Data/UInt.lean`) | P3; P5 s3 | `SciLeanAMR/Solve/Internal/Impl/PoissonCG.lean:60` |
+
+### SciLeanPPL
+
+Inspected: `/home/tskrivan/scilean/SciLeanPPL` at commit `6456c848059798ca9a6be618542e63e9729b8543` (2026-10-23 Merge pull request 'SciLeanPPL: Comparison brief: lane A vs lane C (2026-10-23)' (#5) from plan/comparison-brief-plan into master); 129 `*.lean` files outside `.lake`/`.agentcall`/`.git`.
+
+No occurrence.
+
+### NumLeanOpenCL
+
+Inspected: `/home/tskrivan/scilean/NumLeanOpenCL` at commit `2e360655e9c357446a8e3e0f4d031bce7dae2978` (2026-10-22 Bump NumLean to 5c09e15 (rounding plan merged)); 13 `*.lean` files outside `.lake`/`.agentcall`/`.git`.
+
+No occurrence.
+
+### LeanSpecialFunctions
+
+Inspected: `/home/tskrivan/Documents/LeanSpecialFunctions` at commit `063fcac78edf6804c9eb3f123819cf9450a4935d` (2026-10-22 Merge pull request 'LeanSpecialFunctions: Special functions plan, step 2: a proved polynomial-approximation checker' (#1) from plan/special-functions-plan into master); 35 `*.lean` files outside `.lake`/`.agentcall`/`.git`.
+
+No occurrence.
+
+Summary: SciLeanFMM 1 old name (7 occurrences), SciLeanFEM 2, SciLean 14 (about 145 occurrences,
+nearly all in `Spec/` proofs about `for_all_fast` loops and in `SciLeanTests/Generalization/Probe.lean`),
+SciLeanAMR 1; SciLeanPPL, NumLeanOpenCL and LeanSpecialFunctions none.
