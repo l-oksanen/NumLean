@@ -3361,7 +3361,7 @@ Run on the final state (2026-10-28, after s26 and the README of s27):
   of tensors and `ViewMatMul.lean`; the `copyRange` paragraph names `Bytes.copyRangeBlocks`. It mentions no
   deleted declaration or file.
 
-## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary
+## Phase 6: Interfaces, Vector, HTuple, FinHTuple, Prod: statements and vocabulary [done]
 Workflow-step-build: changed
 
 - Statements: I13 + V5 (one sum form over the index type, `∑ i : FinHTuple shape, xs[xmap i]`; the
@@ -3376,7 +3376,7 @@ Workflow-step-build: changed
 
 Status: all items are done, adapted or rejected with a reason (s1–s25, 2026-10-29); the full build, `lake exe tests`, the removed-names grep and the benchmarks (`### s25`, no row above noise) pass; see `## Phase 6 decisions` and `#### Phase 6: account of every finding`. Open items for later phases are in `#### Phase 6: open items for Phase 7`.
 
-## Phase 6 decisions
+## Phase 6 decisions [done]
 
 ### s1: baseline (2026-10-29)
 
@@ -4032,6 +4032,10 @@ Workflow-step-build: changed
   removed and moved names", continue it per phase and merge) and a **downstream section**: for each of
   SciLeanFMM, SciLeanFEM, SciLean, SciLeanAMR, SciLeanPPL, LeanSpecialFunctions, NumLeanOpenCL the
   occurrences of removed/renamed names (grep), with the replacement. Do not edit those repos.
+- Open from Phase 6 (see `#### Phase 6: open items for Phase 7`): the docs pass says next to the elementwise-order
+  notation that the `<` of `Preorder (ElementwiseOrder _)` is not `<ₑ`; the Phase 6 names table
+  (`### Phase 6: removed and moved names`) is merged into the final one; the other items there (`HTuple.replicate`,
+  `rangeNat` as an image, the `Tensor`-namespace API of I12) are optional.
 - Open from Phase 2 (see `## Phase 2 decisions`): fix the `LE ℝ` comment in
   `Tests/VectorSpaceDiamonds.lean`, re-wrap the >100-column lines (`LawfulFieldOps` header,
   `Interfaces/Algebra/README.md`), and optionally run `#check @HasAdjoint` and a `Float`
