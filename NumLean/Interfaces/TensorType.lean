@@ -104,13 +104,11 @@ theorem getElem_copySlice {m n : Nat} {shape : Shape r}
     (copySlice src srcMap dst dstMap hdst)[idx]'hidx
     =
     if hi : idx ∈ dstMap.rangeNat then
-      src[(srcMap (dstMap.rangeNatInv idx hi) : Nat)]'(by
-        simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv idx hi).val
-          (dstMap.rangeNatInv idx hi).isLt)
+      src[srcMap (dstMap.rangeNatInv idx hi)]
     else
       dst[idx]'hidx := by
   rw [getElem_nat_eq_getElem_toVector, toVector_copySlice, Vector.getElem_copySlice]
-  split <;> rw [getElem_nat_eq_getElem_toVector]
+  split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
 
 @[simp]
 theorem getElem_copySliceSelf {n : Nat} {shape : Shape r}
@@ -120,14 +118,12 @@ theorem getElem_copySliceSelf {n : Nat} {shape : Shape r}
     (copySliceSelf data srcMap dstMap hdst h)[idx]'hidx
     =
     if hi : idx ∈ dstMap.rangeNat then
-      data[(srcMap (dstMap.rangeNatInv idx hi) : Nat)]'(by
-        simpa using srcMap.eval_toScalar_lt (dstMap.rangeNatInv idx hi).val
-          (dstMap.rangeNatInv idx hi).isLt)
+      data[srcMap (dstMap.rangeNatInv idx hi)]
     else
       data[idx]'hidx := by
   rw [getElem_nat_eq_getElem_toVector, toVector_copySliceSelf,
     Vector.getElem_copySliceSelf]
-  split <;> rw [getElem_nat_eq_getElem_toVector]
+  split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
 
 @[simp]
 theorem getElem_swapSliceSelf {n : Nat} {shape : Shape r}
@@ -137,19 +133,15 @@ theorem getElem_swapSliceSelf {n : Nat} {shape : Shape r}
     (swapSliceSelf data map map' hmap hmap' h)[idx]'hidx
     =
     if hk : idx ∈ map.rangeNat then
-      data[(map' (map.rangeNatInv idx hk) : Nat)]'(by
-        simpa using map'.eval_toScalar_lt (map.rangeNatInv idx hk).val
-          (map.rangeNatInv idx hk).isLt)
+      data[map' (map.rangeNatInv idx hk)]
     else if hk : idx ∈ map'.rangeNat then
-      data[(map (map'.rangeNatInv idx hk) : Nat)]'(by
-        simpa using map.eval_toScalar_lt (map'.rangeNatInv idx hk).val
-          (map'.rangeNatInv idx hk).isLt)
+      data[map (map'.rangeNatInv idx hk)]
     else
       data[idx]'hidx := by
   rw [getElem_nat_eq_getElem_toVector, toVector_swapSliceSelf, Vector.getElem_swapSliceSelf]
   split
-  · rw [getElem_nat_eq_getElem_toVector]
-  · split <;> rw [getElem_nat_eq_getElem_toVector]
+  · simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
+  · split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
 
 end TensorType
 

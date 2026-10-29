@@ -3497,6 +3497,23 @@ simp-normal `Nat` index on the left of an equation, the right-hand sides use the
 `getElem_tensorGemm` read the output pair as `FinHTuple.prodEquiv _ _ (amap.rangeNatInv idx h)`. No
 statement carries a bound proof; the files elaborate in about 2.5 s, so no tactic fast path was needed.
 
+### s8: bound proofs in statements (V6, 2026-10-29)
+
+No theorem statement or class field in `Vector/TensorType.lean`, `Interfaces/TensorType.lean`,
+`Vector/LayoutMap.lean`, `FinHTuple/FinHTupleMap.lean`, `HTuple/Fold.lean`, `Prod/Fold.lean` and
+`Interfaces/HasFlatRepr/Basic.lean` contains a `(by …)` any more. `FinHTuple` reads are `xs[map i]`;
+`rangeInv_eval`/`rangeNatInv_eval` use `mem_range_eval`/`mem_rangeNat_eval`; the product-range folds
+use `HTuple.Range.mem_prod_iff.2` and `mem_rco_prod_iff.2`. In `HasFlatRepr` the bounds of the `get`
+laws are named arithmetic lemmas (`HasFlatRepr.add_lt_of_le_of_lt`, `lt_of_mem_block`,
+`lt_of_size_eq`, `block_add_lt`, … stated before the class, taking the size equation of the
+operation, e.g. `size_set ks off x hoff`, as an argument), and the `get` theorems after the class use
+`le_size_set`, `le_size_push`, `le_size_append`, `block_le_size_replicate`, `block_le_size_ofFn`.
+
+**Exception (Phase 5 scope).** The bounds inside the class fields of `ArrayType` and the size lemmas
+after it (`Interfaces/ArrayType.lean`) are left as they are: the bound of a field can only come from
+an earlier field of the same class, so a `by` block there is the proof of that earlier field's law,
+not a free-standing bound.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

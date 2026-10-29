@@ -115,7 +115,7 @@ inner loop, so the right-most coordinate changes fastest. -/
 @[always_inline, inline, specialize] def foldHTuple {β : Type v} :
     {p : HTuple.Profile} → (r : Std.Rco (HTuple α p)) → (init : β) →
       ((idx : HTuple α p) → idx ∈ r → β → β) → β
-  | .unit, ⟨.unit, .unit⟩, init, f => f .unit (by exact ⟨True.intro, True.intro⟩) init
+  | .unit, ⟨.unit, .unit⟩, init, f => f .unit ⟨True.intro, True.intro⟩ init
   | .leaf, ⟨.leaf lo, .leaf hi⟩, init, f =>
       Fold.fold (lo...hi) init fun idx hidx acc =>
         f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc
@@ -125,10 +125,7 @@ inner loop, so the right-most coordinate changes fastest. -/
       foldHTuple (r := r₀) init fun idx₀ hidx₀ acc =>
         foldHTuple (r := r₁) acc fun idx₁ hidx₁ acc =>
           f (.prod idx₀ idx₁)
-            (by
-              apply HTuple.Range.mem_iff_Valid.2
-              change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
-              exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc
+            (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
 
 instance {p : HTuple.Profile} :
     Fold (Std.Rco (HTuple α p)) where
@@ -145,11 +142,7 @@ theorem fold_htuple_prod_eq_outer_inner {β : Type v}
       Fold.fold (lo₀...hi₀ : Std.Rco (HTuple α p)) init fun idx₀ hidx₀ acc =>
         Fold.fold (lo₁...hi₁ : Std.Rco (HTuple α q)) acc fun idx₁ hidx₁ acc =>
           f (.prod idx₀ idx₁)
-            (by
-              apply HTuple.Range.mem_iff_Valid.2
-              change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
-              exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀,
-                HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc := rfl
+            (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc := rfl
 
 variable [LawfulFold (Std.Rco α) α inferInstance]
 
@@ -202,18 +195,12 @@ theorem foldHTuple_eq_foldl {β : Type v} :
         (fun idx₀ hidx₀ acc =>
           foldHTuple (r := (lo₁...hi₁ : Std.Rco (HTuple α q))) acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
-              (by
-                apply HTuple.Range.mem_iff_Valid.2
-                change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
-                exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc) = _
+              (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc) = _
       rw [foldHTuple_eq_foldl (r := (lo₀...hi₀ : Std.Rco (HTuple α p))) (init := init)
         (f := fun idx₀ hidx₀ acc =>
           foldHTuple (r := (lo₁...hi₁ : Std.Rco (HTuple α q))) acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
-              (by
-                apply HTuple.Range.mem_iff_Valid.2
-                change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
-                exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc)]
+              (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc)]
       simp [foldHTupleEntries, foldHTuple_eq_foldl, List.foldl_flatMap, List.foldl_map]
 
 instance {p : HTuple.Profile} :

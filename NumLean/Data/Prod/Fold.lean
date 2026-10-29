@@ -90,9 +90,7 @@ variable [Fold (Std.Rco α)] [Fold (Std.Rco β)]
   fold xs init f :=
     Fold.fold (xs.lower.1...xs.upper.1 : Std.Rco α) init fun a ha acc =>
       Fold.fold (xs.lower.2...xs.upper.2 : Std.Rco β) acc fun b hb acc =>
-        f (a, b) (by
-          rw [mem_rco_prod_iff]
-          exact ⟨ha, hb⟩) acc
+        f (a, b) (mem_rco_prod_iff.2 ⟨ha, hb⟩) acc
 
 theorem fold_rco_prod_eq_outer_inner {γ : Type w}
     (lo hi : α × β) (init : γ)
@@ -101,9 +99,7 @@ theorem fold_rco_prod_eq_outer_inner {γ : Type w}
     =
     Fold.fold (lo.1...hi.1 : Std.Rco α) init fun a ha acc =>
       Fold.fold (lo.2...hi.2 : Std.Rco β) acc fun b hb acc =>
-        f (a, b) (by
-          rw [mem_rco_prod_iff]
-          exact ⟨ha, hb⟩) acc := rfl
+        f (a, b) (mem_rco_prod_iff.2 ⟨ha, hb⟩) acc := rfl
 
 variable [LawfulFold (Std.Rco α) α inferInstance] [LawfulFold (Std.Rco β) β inferInstance]
 
@@ -124,9 +120,9 @@ instance (priority := low) instLawfulFoldRcoProd :
     rw [LawfulFold.fold_eq_foldl]
     simp_rw [LawfulFold.fold_eq_foldl]
     change List.foldl
-      (fun acc a => List.foldl (fun acc b => f (a.1, b.1) (by
-        rw [mem_rco_prod_iff]
-        exact ⟨a.2, b.2⟩) acc) acc (entries (xs.lower.2...xs.upper.2 : Std.Rco β)))
+      (fun acc a =>
+        List.foldl (fun acc b => f (a.1, b.1) (mem_rco_prod_iff.2 ⟨a.2, b.2⟩) acc) acc
+        (entries (xs.lower.2...xs.upper.2 : Std.Rco β)))
       init (entries (xs.lower.1...xs.upper.1 : Std.Rco α)) =
         (prodEntries (xs.lower.1...xs.upper.1 : Std.Rco α)
           (xs.lower.2...xs.upper.2 : Std.Rco β)).foldl (fun acc a => f a.1 a.2 acc) init

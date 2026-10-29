@@ -77,11 +77,8 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     (hlayout : layout.Injective) (h : Disjoint layout.range layout'.range) (j : Nat) (hj : j < n) :
     (map₂ layout layout' xs f)[j]
       = if h : j ∈ layout.rangeNat then
-          let i := (layout.rangeNatInv j h)
-          let j' := layout' i
-          let jNat : Nat := j'
-          f i xs[j] (getElem xs jNat (by
-            simpa using layout'.eval_toScalar_lt i.val i.isLt))
+          let i := layout.rangeNatInv j h
+          f i xs[j] xs[layout' i]
         else
           xs[j] := by
   simp [map₂]

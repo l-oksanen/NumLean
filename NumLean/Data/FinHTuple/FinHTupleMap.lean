@@ -511,7 +511,7 @@ theorem bijective_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : H
 
 @[grind ←]
 theorem bijective_contiguous1D_self (n : Nat) :
-    (contiguous1D (len := n) (n := n) 0 (by omega)).Bijective := by
+    (contiguous1D (len := n) (n := n) 0 (Nat.zero_add n).le).Bijective := by
   constructor
   · exact injective_contiguous1D (len := n) (n := n) 0 (by omega)
   · intro j
@@ -803,13 +803,13 @@ theorem eval_rangeNatInv (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rang
   exact Classical.choose_spec h
 
 theorem rangeInv_eval (f : FinHTupleMap src dst) (i : FinHTuple src) (h : f.Injective) :
-    f.rangeInv (f i) (by simp) = i := by
+    f.rangeInv (f i) mem_range_eval = i := by
   apply h
   apply FinHTuple.ext
   exact f.eval_rangeInv (f i) (by simp)
 
 theorem rangeNatInv_eval (f : FinHTupleMap src h(m)) (i : FinHTuple src) (h : f.Injective) :
-    f.rangeNatInv (f i) (by simp) = i := by
+    f.rangeNatInv (f i) mem_rangeNat_eval = i := by
   apply h
   apply FinHTuple.ext
   apply HTuple.toScalar_injective
