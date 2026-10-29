@@ -3538,6 +3538,31 @@ specialisations are renamed (`HTuple.add___at___00tAdd` → `HTuple.map₂___at_
 `lean_ctor_set` 116 → 106, `lean_inc` 66 → 61, `lean_dec` 94 → 87. No new allocation, closure or
 boxing, so the benchmarks were not rerun.
 
+### s11: HTuple and Vector pointwise algebra by transfer (V10, 2026-10-29)
+
+`HTuple/Algebra.lean` and `Vector/Algebra.lean` build `Semigroup`, `CommSemigroup`, `Monoid`,
+`CommMonoid`, `AddCommMonoid`, `AddCommGroup`, `Module`, `Semiring`, `CommSemiring` (and `Ring`, new
+for HTuple together with `CommRing`) with `Function.Injective.*` along `HTuple.get` /
+`Vector.toFn` (`fun x i => x[i]`, injective by `HTuple.ext` / `Vector.ext`). The data arguments are
+the existing instances (`Add`, `Mul`, `Neg`, `Sub`, `SMul ℕ`, `SMul ℤ`, `SMul R`, `Zero`, `One`) plus
+file-local `Pow _ ℕ` (`npow`) and `NatCast`/`IntCast` instances, so the structure fields hold the same
+functions as before. HTuple casts are `HTuple.natCast`/`intCast` (`ofFn fun _ => n`, as before); Vector
+casts stay `Nat.unaryCast` and `Int.castDef` (what the old structures got by default), with
+`Vector.toFn_natCast`/`toFn_intCast` proved by induction. New lemmas: `HTuple.get_injective`,
+`get_npow`, `get_natCast`, `get_intCast`, `getAddMonoidHom`; `Vector.getElem_npow`, `toFn_*`,
+`toFnAddMonoidHom`. `get_nsmul`/`get_zsmul` are `get_smul` at `R = ℕ`/`ℤ`. Kept as they are:
+`instModuleRefined` (induction on `Refines`, the scalar tuple has a different profile than the
+module), and `instIsScalarTower` (one `ext` line).
+
+**C comparison** (scratch `lake env lean --root=… -c`, “before” = the old files pasted into the scratch
+file, “after” = the new modules): `x + y`, `x * y`, `x ^ 3`, `2 • x`, `a • x`, `(3 : ℕ) • x` at
+`HTuple Nat (.prod .leaf .leaf)`, and `x + y`, `x * y`, `x ^ 3`, `2 • x`, `-x`, `x - y`, `0`, `1` at
+`Vector Float 4` / `Vector Nat 4` / `Vector Int 4`: the generated functions are identical after
+normalising numbered names. Only the cast paths (`(n : HTuple Int P)`, `(n : Vector Int 4)`) differ: an
+extra forwarding call `Nat.cast → Nat.cast` through the file-local `NatCast`, the same specialised
+`ofFn` / `Nat.unaryCast` underneath. `Tests/VectorSpaceDiamonds.lean` and `lake build NumLeanAll Tests`
+pass with no new warning.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

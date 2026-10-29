@@ -70,271 +70,127 @@ theorem get_smul [SMul R α] {p : Profile} (r : R) (x : HTuple α p) (i : Index 
     (r • x).get i = r • x.get i :=
   get_map _ x i
 
-/-- Pointwise semigroup structure on hierarchical tuples. -/
-instance instSemigroup [Semigroup α] {p : Profile} : Semigroup (HTuple α p) where
-  mul_assoc := by
-    intro a b c
-    apply ext
-    intro i
-    simp [mul_assoc]
-
-/-- Pointwise commutative semigroup structure on hierarchical tuples. -/
-instance instCommSemigroup [CommSemigroup α] {p : Profile} : CommSemigroup (HTuple α p) where
-  mul_comm := by
-    intro a b
-    apply ext
-    intro i
-    simp [mul_comm]
+theorem get_injective {p : Profile} : Function.Injective (HTuple.get : HTuple α p → Index p → α) :=
+  fun _ _ h => ext (congrFun h)
 
 /-- Pointwise natural powers on hierarchical tuples. -/
 def npow [Pow α Nat] {p : Profile} (n : Nat) (a : HTuple α p) : HTuple α p :=
   a.map (fun x => x ^ n)
 
+@[simp]
+theorem get_npow [Pow α Nat] {p : Profile} (n : Nat) (a : HTuple α p) (i : Index p) :
+    (a.npow n).get i = a.get i ^ n :=
+  get_map _ a i
+
+/-- The constant tuple of a natural number. -/
+def natCast [NatCast α] {p : Profile} (n : Nat) : HTuple α p :=
+  ofFn fun _ => (n : α)
+
+@[simp]
+theorem get_natCast [NatCast α] {p : Profile} (n : Nat) (i : Index p) :
+    (natCast n : HTuple α p).get i = n :=
+  get_ofFn _ i
+
+/-- The constant tuple of an integer. -/
+def intCast [IntCast α] {p : Profile} (n : Int) : HTuple α p :=
+  ofFn fun _ => (n : α)
+
+@[simp]
+theorem get_intCast [IntCast α] {p : Profile} (n : Int) (i : Index p) :
+    (intCast n : HTuple α p).get i = n :=
+  get_ofFn _ i
+
+section Transfer
+
+/-! The pointwise algebra is transferred along the injective map `HTuple.get`, with the operations
+of `HTuple/Ops.lean` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
+pointwise
+functions defined there. -/
+
+local instance instPowNat [Pow α Nat] {p : Profile} : Pow (HTuple α p) Nat := ⟨fun a n => a.npow n⟩
+
+local instance instNatCast [NatCast α] {p : Profile} : NatCast (HTuple α p) := ⟨natCast⟩
+
+local instance instIntCast [IntCast α] {p : Profile} : IntCast (HTuple α p) := ⟨intCast⟩
+
+/-- Pointwise semigroup structure on hierarchical tuples. -/
+instance instSemigroup [Semigroup α] {p : Profile} : Semigroup (HTuple α p) :=
+  Function.Injective.semigroup HTuple.get get_injective fun x y => funext (get_mul x y)
+
+/-- Pointwise commutative semigroup structure on hierarchical tuples. -/
+instance instCommSemigroup [CommSemigroup α] {p : Profile} : CommSemigroup (HTuple α p) :=
+  Function.Injective.commSemigroup HTuple.get get_injective fun x y => funext (get_mul x y)
+
 /-- Pointwise multiplicative monoid structure on hierarchical tuples. -/
-instance instMonoid [Monoid α] {p : Profile} : Monoid (HTuple α p) where
-  npow := HTuple.npow
-  one_mul := by
-    intro a
-    apply ext
-    intro i
-    simp
-  mul_one := by
-    intro a
-    apply ext
-    intro i
-    simp
-  npow_zero := by
-    intro a
-    apply ext
-    intro i
-    change (HTuple.npow 0 a).get i = (1 : HTuple α p).get i
-    simp [HTuple.npow]
-  npow_succ := by
-    intro n a
-    apply ext
-    intro i
-    change (HTuple.npow (n + 1) a).get i = (HTuple.npow n a * a).get i
-    simp [HTuple.npow, pow_succ]
+instance instMonoid [Monoid α] {p : Profile} : Monoid (HTuple α p) :=
+  Function.Injective.monoid HTuple.get get_injective (funext get_one)
+    (fun x y => funext (get_mul x y)) fun x n => funext (get_npow n x)
 
 /-- Pointwise commutative monoid structure on hierarchical tuples. -/
-instance instCommMonoid [CommMonoid α] {p : Profile} : CommMonoid (HTuple α p) where
-  mul_comm := by
-    intro a b
-    apply ext
-    intro i
-    simp [mul_comm]
+instance instCommMonoid [CommMonoid α] {p : Profile} : CommMonoid (HTuple α p) :=
+  Function.Injective.commMonoid HTuple.get get_injective (funext get_one)
+    (fun x y => funext (get_mul x y)) fun x n => funext (get_npow n x)
 
 /-- Pointwise additive commutative monoid structure on hierarchical tuples. -/
-instance instAddCommMonoid [AddCommMonoid α] {p : Profile} : AddCommMonoid (HTuple α p) where
-  nsmul := (· • ·)
-  add_assoc := by
-    intro a b c
-    apply ext
-    intro i
-    simp [add_assoc]
-  zero_add := by
-    intro a
-    apply ext
-    intro i
-    simp
-  add_zero := by
-    intro a
-    apply ext
-    intro i
-    simp
-  nsmul_zero := by
-    intro a
-    apply ext
-    intro i
-    simp
-  nsmul_succ := by
-    intro n a
-    apply ext
-    intro i
-    simp [succ_nsmul]
-  add_comm := by
-    intro a b
-    apply ext
-    intro i
-    simp [add_comm]
+instance instAddCommMonoid [AddCommMonoid α] {p : Profile} : AddCommMonoid (HTuple α p) :=
+  Function.Injective.addCommMonoid HTuple.get get_injective (funext get_zero)
+    (fun x y => funext (get_add x y)) fun x n => funext (get_smul n x)
+
+/-- `HTuple.get` as an additive monoid homomorphism. -/
+def getAddMonoidHom [AddCommMonoid α] {p : Profile} : HTuple α p →+ (Index p → α) where
+  toFun := HTuple.get
+  map_zero' := funext get_zero
+  map_add' x y := funext (get_add x y)
 
 /-- Pointwise additive commutative group structure on hierarchical tuples. -/
-instance instAddCommGroup [AddCommGroup α] {p : Profile} : AddCommGroup (HTuple α p) where
-  neg := Neg.neg
-  sub := Sub.sub
-  nsmul := (· • ·)
-  zsmul := (· • ·)
-  nsmul_zero := by
-    intro a
-    apply ext
-    intro i
-    simp
-  nsmul_succ := by
-    intro n a
-    apply ext
-    intro i
-    simp [succ_nsmul]
-  neg_add_cancel := by
-    intro a
-    apply ext
-    intro i
-    simp
-  sub_eq_add_neg := by
-    intro a b
-    apply ext
-    intro i
-    simp [sub_eq_add_neg]
-  zsmul_zero' := by
-    intro a
-    apply ext
-    intro i
-    simp
-  zsmul_succ' := by
-    intro n a
-    apply ext
-    intro i
-    simpa [add_comm] using SubNegMonoid.zsmul_succ' n (a.get i)
-  zsmul_neg' := by
-    intro n a
-    apply ext
-    intro i
-    simpa using SubNegMonoid.zsmul_neg' n (a.get i)
+instance instAddCommGroup [AddCommGroup α] {p : Profile} : AddCommGroup (HTuple α p) :=
+  Function.Injective.addCommGroup HTuple.get get_injective (funext get_zero)
+    (fun x y => funext (get_add x y)) (fun x => funext (get_neg x))
+    (fun x y => funext (get_sub x y)) (fun x n => funext (get_smul n x))
+    fun x n => funext (get_smul n x)
 
 /-- Pointwise module structure on hierarchical tuples. -/
 instance instModule [Semiring R] [AddCommMonoid α] [Module R α] {p : Profile} :
-    Module R (HTuple α p) where
-  smul := (· • ·)
-  one_smul := by
-    intro a
-    apply ext
-    intro i
-    simp
-  mul_smul := by
-    intro r s a
-    apply ext
-    intro i
-    simp [mul_smul]
-  smul_zero := by
-    intro r
-    apply ext
-    intro i
-    simp
-  smul_add := by
-    intro r a b
-    apply ext
-    intro i
-    simp [smul_add]
-  add_smul := by
-    intro r s a
-    apply ext
-    intro i
-    simp [add_smul]
-  zero_smul := by
-    intro a
-    apply ext
-    intro i
-    simp
+    Module R (HTuple α p) :=
+  Function.Injective.module R getAddMonoidHom get_injective fun c x => funext (get_smul c x)
 
 instance instIsScalarTower [SMul R S] [SMul S α] [SMul R α] [IsScalarTower R S α]
     {p : Profile} : IsScalarTower R S (HTuple α p) where
-  smul_assoc r s a := by
-    apply ext
-    intro i
-    simp [smul_assoc]
+  smul_assoc r s a := ext fun i => by simp [smul_assoc]
 
 /-- Pointwise semiring structure on hierarchical tuples. -/
-instance instSemiring [Semiring α] {p : Profile} : Semiring (HTuple α p) where
-  zero := (0 : HTuple α p)
-  one := (1 : HTuple α p)
-  add := (· + ·)
-  mul := (· * ·)
-  nsmul := (· • ·)
-  npow := HTuple.npow
-  add_assoc := by
-    intro a b c
-    apply ext
-    intro i
-    simp [add_assoc]
-  zero_add := by
-    intro a
-    apply ext
-    intro i
-    simp
-  add_zero := by
-    intro a
-    apply ext
-    intro i
-    simp
-  nsmul_zero := by
-    intro a
-    apply ext
-    intro i
-    simp
-  nsmul_succ := by
-    intro n a
-    apply ext
-    intro i
-    simp [succ_nsmul]
-  add_comm := by
-    intro a b
-    apply ext
-    intro i
-    simp [add_comm]
-  mul_assoc := by
-    intro a b c
-    apply ext
-    intro i
-    simp [mul_assoc]
-  one_mul := by
-    intro a
-    apply ext
-    intro i
-    simp
-  mul_one := by
-    intro a
-    apply ext
-    intro i
-    simp
-  left_distrib := by
-    intro a b c
-    apply ext
-    intro i
-    simp [left_distrib]
-  right_distrib := by
-    intro a b c
-    apply ext
-    intro i
-    simp [right_distrib]
-  zero_mul := by
-    intro a
-    apply ext
-    intro i
-    simp
-  mul_zero := by
-    intro a
-    apply ext
-    intro i
-    simp
-  natCast := fun n => HTuple.ofFn fun _ => n
-  natCast_zero := by
-    apply ext
-    intro i
-    simp
-  natCast_succ := by
-    intro n
-    apply ext
-    intro i
-    simp [Nat.cast_succ]
-  npow_zero := by
-    intro a
-    apply ext
-    intro i
-    simp
-  npow_succ := by
-    intro n a
-    apply ext
-    intro i
-    simp [pow_succ]
+instance instSemiring [Semiring α] {p : Profile} : Semiring (HTuple α p) :=
+  Function.Injective.semiring HTuple.get get_injective (funext get_zero) (funext get_one)
+    (fun x y => funext (get_add x y)) (fun x y => funext (get_mul x y))
+    (fun n x => funext (get_smul n x)) (fun x n => funext (get_npow n x))
+    fun n => funext (get_natCast n)
+
+/-- Pointwise commutative semiring structure on hierarchical tuples. -/
+instance instCommSemiring [CommSemiring α] {p : Profile} : CommSemiring (HTuple α p) :=
+  Function.Injective.commSemiring HTuple.get get_injective (funext get_zero) (funext get_one)
+    (fun x y => funext (get_add x y)) (fun x y => funext (get_mul x y))
+    (fun n x => funext (get_smul n x)) (fun x n => funext (get_npow n x))
+    fun n => funext (get_natCast n)
+
+/-- Pointwise ring structure on hierarchical tuples. -/
+instance instRing [Ring α] {p : Profile} : Ring (HTuple α p) :=
+  Function.Injective.ring HTuple.get get_injective (funext get_zero) (funext get_one)
+    (fun x y => funext (get_add x y)) (fun x y => funext (get_mul x y))
+    (fun x => funext (get_neg x)) (fun x y => funext (get_sub x y))
+    (fun n x => funext (get_smul n x)) (fun n x => funext (get_smul n x))
+    (fun x n => funext (get_npow n x)) (fun n => funext (get_natCast n))
+    fun n => funext (get_intCast n)
+
+/-- Pointwise commutative ring structure on hierarchical tuples. -/
+instance instCommRing [CommRing α] {p : Profile} : CommRing (HTuple α p) :=
+  Function.Injective.commRing HTuple.get get_injective (funext get_zero) (funext get_one)
+    (fun x y => funext (get_add x y)) (fun x y => funext (get_mul x y))
+    (fun x => funext (get_neg x)) (fun x y => funext (get_sub x y))
+    (fun n x => funext (get_smul n x)) (fun n x => funext (get_smul n x))
+    (fun x n => funext (get_npow n x)) (fun n => funext (get_natCast n))
+    fun n => funext (get_intCast n)
+
+end Transfer
 
 @[simp]
 theorem natCast_eq_toScalar (n : Nat) : (n.cast : HTuple ℕ .leaf).toScalar = n := by rfl
@@ -344,14 +200,6 @@ theorem coe_natCast_leaf (n : Nat) : ((n : HTuple Nat .leaf) : Nat) = n := rfl
 
 @[simp]
 theorem natCast_leaf (n : Nat) : (n : HTuple Nat .leaf) = .leaf n := rfl
-
-/-- Pointwise commutative semiring structure on hierarchical tuples. -/
-instance instCommSemiring [CommSemiring α] {p : Profile} : CommSemiring (HTuple α p) where
-  mul_comm := by
-    intro a b
-    apply ext
-    intro i
-    simp [mul_comm]
 
 /-- Refined module structure: a coarse scalar tuple acts on every leaf of each refined subtree. -/
 instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMonoid β] [Module α β]
