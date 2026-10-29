@@ -127,16 +127,16 @@ theorem size_prod (left right : Profile) :
     (Profile.prod left right).size = left.size + right.size := rfl
 
 @[simp]
-theorem mul_leaf (p : Profile) : p.tmul .leaf = p := rfl
+theorem tmul_leaf (p : Profile) : p.tmul .leaf = p := rfl
 
 @[simp]
-theorem mul_unit (p : Profile) : p.tmul .unit = .unit := rfl
+theorem tmul_unit (p : Profile) : p.tmul .unit = .unit := rfl
 
 @[simp]
-theorem mul_prod (p q r : Profile) : p.tmul (.prod q r) = .prod (p.tmul q) (p.tmul r) := rfl
+theorem tmul_prod (p q r : Profile) : p.tmul (.prod q r) = .prod (p.tmul q) (p.tmul r) := rfl
 
 @[simp]
-theorem leaf_mul (p : Profile) : (Profile.leaf).tmul p = p := by
+theorem leaf_tmul (p : Profile) : (Profile.leaf).tmul p = p := by
   induction p with
   | unit => rfl
   | leaf => rfl

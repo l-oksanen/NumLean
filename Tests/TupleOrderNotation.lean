@@ -19,12 +19,12 @@ example : (HTuple.leaf 0 : HTuple Nat .leaf) ≤ˡ HTuple.leaf 0 := by
   left
   rfl
 
-example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) <ₗ
+example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) <ᶜ
     HTuple.prod (HTuple.leaf 0) (HTuple.leaf 2) := by
   change ([1, 0] : List Nat) < [2, 0]
   decide
 
-example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) ≤ₗ
+example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Profile.prod .leaf .leaf)) ≤ᶜ
     HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) := by
   left
   rfl
@@ -49,5 +49,9 @@ example : (LexOrder.mk (3 : Int)) < LexOrder.mk 5 := by decide
 example : (ColexOrder.mk (2 : UInt16)) ≤ ColexOrder.mk 2 := by decide
 example (x y : LexOrder Nat) : x ≤ y ↔ x.val ≤ y.val := Iff.rfl
 example (x y : ColexOrder Int) : x < y ↔ x.val < y.val := Iff.rfl
+
+-- The colex notation `<ᶜ`/`≤ᶜ` does not clash with Mathlib's complement `sᶜ`.
+example (s t : Set Nat) (h : s ⊆ t) : tᶜ ⊆ sᶜ := Set.compl_subset_compl.2 h
+example (s : Set Nat) : sᶜᶜ = s := compl_compl s
 
 end Tests.TupleOrderNotation

@@ -188,7 +188,7 @@ theorem getComp_setComp_eq (x : X) (i : Nat) (xi : K) (h : i < nX) :
   exact Vector.getElem_set_self h
 
 @[simp]
-theorem getComp_setComp_neq (x : X) (i j : Nat) (xi : K) (hi : i < nX) (hj : j < nX)
+theorem getComp_setComp_ne (x : X) (i j : Nat) (xi : K) (hi : i < nX) (hj : j < nX)
     (h : i ≠ j) :
     HasFlatRepr.getComp (Ks := Ks) (HasFlatRepr.setComp (Ks := Ks) x i xi hi) j hj =
       HasFlatRepr.getComp (Ks := Ks) x j hj := by

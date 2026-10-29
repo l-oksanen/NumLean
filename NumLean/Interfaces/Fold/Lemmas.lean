@@ -72,7 +72,7 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
           intro hik
           exact hi (hik.trans hk')
         simpa using
-          (LawfulSetElem.getElem_setElem_neq xs (imap i.1 i.2) k _
+          (LawfulSetElem.getElem_setElem_ne xs (imap i.1 i.2) k _
             (hvalid xs (imap i.1 i.2)) (hvalid _ k) hne))
       (by
         intro i xs ys hagree k hk
@@ -96,10 +96,10 @@ theorem fold_getElem_setElem_ext {α : Type v} {ρ : Type u} {ι : Type w} {σ :
                   rw [hread]
             _ = getElem (step ys i) k (hvalid (step ys i) k) := by
                   simpa [step, hi] using hy.symm
-        · have hx := LawfulSetElem.getElem_setElem_neq xs (imap i.1 i.2) k
+        · have hx := LawfulSetElem.getElem_setElem_ne xs (imap i.1 i.2) k
             (f i.1 i.2 (getElem xs (imap i.1 i.2) (hvalid xs (imap i.1 i.2))))
             (hvalid xs (imap i.1 i.2)) (hvalid _ k) hi
-          have hy := LawfulSetElem.getElem_setElem_neq ys (imap i.1 i.2) k
+          have hy := LawfulSetElem.getElem_setElem_ne ys (imap i.1 i.2) k
             (f i.1 i.2 (getElem ys (imap i.1 i.2) (hvalid ys (imap i.1 i.2))))
             (hvalid ys (imap i.1 i.2)) (hvalid _ k) hi
           have hx' : getElem (step xs i) k (hvalid (step xs i) k) = getElem xs k (hvalid xs k) := by

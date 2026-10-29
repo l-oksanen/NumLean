@@ -90,7 +90,7 @@ namespace LawfulROps
 
 variable {R : Type u} [ROps R] [ToReal R] [LawfulROps R]
 
-/-- The 16 unary `*_eq_ofReal` laws of `LawfulROps` in one: `evalReal` and the laws cannot drift
+/-- The 18 unary `*_eq_ofReal` laws of `LawfulROps` in one: `evalReal` and the laws cannot drift
 apart without this theorem failing to compile. -/
 theorem eval_eq_ofReal (f : ElementaryFn) (x : R) :
     f.eval x = ToReal.ofReal (f.evalReal (toReal x)) := by

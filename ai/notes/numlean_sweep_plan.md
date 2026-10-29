@@ -3669,6 +3669,19 @@ lambdas (`instAddF2._lam_0` etc.) differ only in binder names (Mathlib's `x y` a
   `grind_htuple_order →` tag with `attribute [grind_htuple_order →] Nat.lt_of_mem_zero_div`.
 - `blockComponent_lt` no longer exists (Phase 5 s2), nothing to move.
 
+### s21: small renames and docstring fixes (V27 + I33, 2026-10-29)
+
+- V27: `Profile.mul_leaf/mul_unit/mul_prod/leaf_mul` → `tmul_leaf/tmul_unit/tmul_prod/leaf_tmul`
+  (there is no `Mul Profile`; the old names read like the pointwise `HTuple.mul_leaf`).
+- I33: `LawfulSetElem.getElem_setElem_neq` → `getElem_setElem_ne`, `HasFlatRepr.getComp_setComp_neq` →
+  `getComp_setComp_ne`; the `ROps.lean` module docstring no longer says “under their old names”; the
+  `eval_eq_ofReal` docstring says 18 unary laws (`ElementaryFn` has 18 constructors, not 16).
+- Colex notation: `<ₗ`/`≤ₗ` → `<ᶜ`/`≤ᶜ` (lex stays `<ˡ`/`≤ˡ`). `Tests/TupleOrderNotation.lean` checks
+  that Mathlib's complement `sᶜ` (also `sᶜᶜ`) still parses; the users in `Vector/Ops`, `Prod/Order` and
+  two tests are updated.
+- Rejected: renaming `ComplexPairOps`. The README's naming section names it as the example of a Prop
+  mixin of the `RCOps` family, and a rename would break downstream users for no gain.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

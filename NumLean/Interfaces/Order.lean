@@ -118,8 +118,8 @@ def elementwiseLE {α} [LE (ElementwiseOrder α)] (x y : α) : Prop :=
 
 infix:50 " <ˡ " => lexLT
 infix:50 " ≤ˡ " => lexLE
-infix:50 " <ₗ " => colexLT
-infix:50 " ≤ₗ " => colexLE
+infix:50 " <ᶜ " => colexLT
+infix:50 " ≤ᶜ " => colexLE
 infix:50 " <ₑ " => elementwiseLT
 infix:50 " ≤ₑ " => elementwiseLE
 
@@ -136,11 +136,11 @@ theorem lexLE_iff_mk_le {α} [LE (LexOrder α)] (a b : α) :
 
 @[grind =]
 theorem colexLT_iff_mk_lt {α} [LT (ColexOrder α)] (a b : α) :
-    (a <ₗ b) ↔ (ColexOrder.mk a < ColexOrder.mk b) := by trivial
+    (a <ᶜ b) ↔ (ColexOrder.mk a < ColexOrder.mk b) := by trivial
 
 @[grind =]
 theorem colexLE_iff_mk_le {α} [LE (ColexOrder α)] (a b : α) :
-    (a ≤ₗ b) ↔ (ColexOrder.mk a ≤ ColexOrder.mk b) := by trivial
+    (a ≤ᶜ b) ↔ (ColexOrder.mk a ≤ ColexOrder.mk b) := by trivial
 
 @[grind =]
 theorem elementwiseLT_iff_mk_lt {α} [LT (ElementwiseOrder α)] (a b : α) :

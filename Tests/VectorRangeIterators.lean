@@ -40,7 +40,7 @@ example : (Vector.ofFn (fun i : Fin 2 => i.1) : Vector Nat 2) ≤ˡ Vector.ofFn 
   left
   rfl
 
-example : (Vector.ofFn (fun i : Fin 2 => i.1) : Vector Nat 2) ≤ₗ Vector.ofFn (fun i : Fin 2 => i.1) := by
+example : (Vector.ofFn (fun i : Fin 2 => i.1) : Vector Nat 2) ≤ᶜ Vector.ofFn (fun i : Fin 2 => i.1) := by
   left
   rfl
 

@@ -25,7 +25,7 @@ Finiteness is `ROps.IsFinite x`.
 
 The arithmetic laws are the single field `LawfulRoundingROps.isRoundingModel`, the hypothesis
 structure `Rounding.IsRoundingModel` that the toolkit in `NumLean/Mathlib/Rounding/` is stated
-against; its fields are theorems of `LawfulRoundingROps` under their old names.
+against; its fields are theorems of `LawfulRoundingROps`.
 -/
 
 namespace NumLean

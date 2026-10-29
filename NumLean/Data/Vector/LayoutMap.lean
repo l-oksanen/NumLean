@@ -211,7 +211,7 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
             have hneq : (layout i.1 : Nat) ≠ (layout' k : Nat) :=
               ne_apply_of_disjoint_range h
                 (⟨i.1, (HTuple.Range.lt_of_mem_zero_range i.2)⟩ : FinHTuple shape) k
-            have hget := LawfulSetElem.getElem_setElem_neq
+            have hget := LawfulSetElem.getElem_setElem_ne
               ysInit (layout i.1 : Nat) (layout' k : Nat)
               (f ⟨i.1, (HTuple.Range.lt_of_mem_zero_range i.2)⟩ ysInit[(layout i.1 : Nat)]
                 xs[(layout' i.1 : Nat)])

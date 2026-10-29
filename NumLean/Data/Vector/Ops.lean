@@ -55,6 +55,6 @@ instance [LT α] : LT (NumLean.ColexOrder (Vector α n)) where
 
 /-- Colexicographic non-strict order on vectors. -/
 instance [LT α] : LE (NumLean.ColexOrder (Vector α n)) where
-  le x y := x.val = y.val ∨ x.val <ₗ y.val
+  le x y := x.val = y.val ∨ x.val <ᶜ y.val
 
 end Vector

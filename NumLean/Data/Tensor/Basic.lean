@@ -122,7 +122,7 @@ set_option linter.unnecessarySimpa false in
 instance : LawfulSetElem (Tensor X I) I where
   getElem_setElem_eq xs i v h := by
     simpa using getElem_set_eq xs i v h
-  getElem_setElem_neq xs i j v hi hj hne := by
+  getElem_setElem_ne xs i j v hi hj hne := by
     simpa using getElem_set_ne xs i j v hi hj hne
 
 /-! ### Extensionality -/

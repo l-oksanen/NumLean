@@ -20,7 +20,7 @@ class LawfulSetElem (coll : Type u) (idx : Type v)
     [SetElem coll idx elem valid] [GetElem coll idx elem valid] : Prop where
   getElem_setElem_eq (xs : coll) (i : idx) (v : elem) (h : valid xs i) :
     getElem (setElem xs i v h) i (setElem_valid.1 h) = v
-  getElem_setElem_neq (xs : coll) (i j : idx) (v : elem) (hi : valid xs i) (hj) :
+  getElem_setElem_ne (xs : coll) (i j : idx) (v : elem) (hi : valid xs i) (hj) :
     i≠j → getElem (setElem xs i v hi) j (hj) = getElem xs j (setElem_valid.2 hj)
 
 instance {cont elem dom} [SetElem cont Nat elem dom] :
@@ -36,8 +36,8 @@ instance {cont elem dom} [GetElem cont Nat elem dom] [SetElem cont Nat elem dom]
     [LawfulSetElem cont Nat] : LawfulSetElem cont (Fin n) where
   getElem_setElem_eq xs i v h :=
     LawfulSetElem.getElem_setElem_eq (idx := Nat) xs i.1 v h
-  getElem_setElem_neq xs i j v hi hj hne :=
-    LawfulSetElem.getElem_setElem_neq (idx := Nat) xs i.1 j.1 v hi hj (fun h => hne (Fin.ext h))
+  getElem_setElem_ne xs i j v hi hj hne :=
+    LawfulSetElem.getElem_setElem_ne (idx := Nat) xs i.1 j.1 v hi hj (fun h => hne (Fin.ext h))
 
 @[simp]
 theorem setElem_fin [SetElem cont Nat elem dom] (xs : cont) (i : Fin n) (x : elem) (h : dom xs i) :
