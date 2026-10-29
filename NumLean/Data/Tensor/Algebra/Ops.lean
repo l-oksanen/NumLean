@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.RCLike
-public import NumLean.Interfaces.Module
+public import NumLean.Interfaces.Algebra.Module
 public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Algebra.VMul

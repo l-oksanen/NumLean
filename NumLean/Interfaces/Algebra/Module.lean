@@ -5,6 +5,11 @@ public import Mathlib.Algebra.Module.Basic
 
 @[expose] public section
 
+/-!
+There is no separate `ModuleOps` class: the computational operation for a module action is exactly
+`SMul K X`. Lawfulness of that action is recorded in `LawfulModuleOps`.
+-/
+
 namespace NumLean
 
 open Interfaces.Algebra

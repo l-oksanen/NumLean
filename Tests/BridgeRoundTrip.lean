@@ -159,7 +159,7 @@ end NormedAlgebra
 
 /-! ## Module
 
-`Module/Lawful.lean`: the module bridge returns the original Mathlib instance. -/
+`Algebra/Module.lean`: the module bridge returns the original Mathlib instance. -/
 
 section Module
 

@@ -2,7 +2,7 @@ module
 
 public import Mathlib.Analysis.Normed.Module.Basic
 public import NumLean.Interfaces.Algebra.NormedField
-public import NumLean.Interfaces.Module.Lawful
+public import NumLean.Interfaces.Algebra.Module
 public import NumLean.Interfaces.ToReal
 
 @[expose] public section

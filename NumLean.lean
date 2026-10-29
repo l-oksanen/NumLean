@@ -172,6 +172,7 @@ public import NumLean.Interfaces.Algebra.Group
 public import NumLean.Interfaces.Algebra.Group.Basic
 public import NumLean.Interfaces.Algebra.Group.Lawful
 public import NumLean.Interfaces.Algebra.MatrixOps
+public import NumLean.Interfaces.Algebra.Module
 public import NumLean.Interfaces.Algebra.NormedAlgebra
 public import NumLean.Interfaces.Algebra.NormedAlgebra.Basic
 public import NumLean.Interfaces.Algebra.NormedAlgebra.Lawful
@@ -214,8 +215,6 @@ public import NumLean.Interfaces.HasFlatRepr.Lawful
 public import NumLean.Interfaces.HasFlatRepr.Prod
 public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
-public import NumLean.Interfaces.Module
-public import NumLean.Interfaces.Module.Lawful
 public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.Rounding
