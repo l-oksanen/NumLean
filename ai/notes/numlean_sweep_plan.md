@@ -4367,3 +4367,37 @@ M22 + the `le_gamma` leftover in `NumLean/Algorithms/LinearInterp.lean`.
 - `Tests/VectorSpaceDiamonds.lean`: `HasFlatRepr.LawfulAddMonoidOps` and `LawfulAddGroupOps` resolve
   at `Float64` with `Buffer Float64` (scalar instances in `Interfaces/HasFlatRepr/Lawful.lean`).
 - M19: `Meta/ExposedProxyType.lean` has the stop-gap module docstring.
+
+### s15
+
+Docs pass for Phase 7.
+
+- `NumLean/Interfaces/README.md`: 'Statements name their constants' names `dotLoop_error_le` (with
+  `let S`, `let T`) and `let D := 2 * loopUnderflow …`; 'Derived results' puts `logSumExp`,
+  `softmax` and `linearInterp` in `NumLean/Algorithms/` (namespace `NumLean.Tensor`, `R^[n + 1]`)
+  and names the references `Real.logSumExp (toRealVec x)`, `Real.softmax`,
+  `Real.linearInterp (toRealVec f)`; 'The toolkit' has `SumTree.eval` at `ℝ`
+  (`eval_eq_sum_leaves`, no `sumLeaves`), `leaves_sequential`, `all_sequential`, `eval_pairwise`,
+  the `Fin.foldl` loop lemmas, `Real.exp_sub_one_le_mul_exp`,
+  `Real.abs_linearInterp_sub_le_of_mem_cell`, `realAtan2_eq_arg`, the Mathlib-style reference
+  lemma names and the lattice lemmas in `BinaryFormat`; 'Generic facts live in `NumLean/Mathlib/`'
+  names `Mathlib/Analysis/InnerProductSpace/ProdPi.lean` (both `Inner` instances, imports only
+  Mathlib), the `AdjointSpace.*` lemmas, and says that no Mathlib-layer file imports another layer
+  (the `hierarchy_graph` tag of `AdjointSpace` lives in `Interfaces/Algebra/RNorm/Lawful.lean`).
+  New section 'Orders on `HTuple` and `Vector`': the `<` of `Preorder (ElementwiseOrder _)` is
+  `≤ ∧ ¬ ≥`, not `<ₑ`; only the `≤` lemmas apply to `≤ₑ`.
+- `NumLean/Interfaces/Order.lean`: docstrings of `elementwiseLT` and `elementwiseLE` and a comment
+  at the `<ₑ` notation say the same. `Data/HTuple/Order.lean` and `Data/Vector/Ops.lean` already
+  had the note on their `Preorder` instances.
+- `NumLean/Interfaces/Algebra/README.md`: 'Products and `AdjointSpace`' was done in s1/s2 (instance
+  file, `AdjointSpace.*` names).
+- `NumLean/Mathlib/Rounding.lean` has a module docstring listing the toolkit modules.
+- Re-wrap: both READMEs have no line over 100 bytes (`awk 'length > 100'` counts bytes, so this
+  also holds in characters). The 'Coordinates' table, whose rows cannot be wrapped, is now a list.
+  Only whitespace changed in the wrapped paragraphs (checked by comparing the word sequences).
+- Grep over `NumLean/` (code and markdown) for the Phase 7 old names and paths (`NumLean/Rounding/`,
+  `sumLeaves`, `foldl_zero_add_mul_error_le`, `log_sum_exp_shift`, the primed `AdjointSpace`
+  names, `Data/Prod/Algebra/Inner`, `All_sequential`, the dotted `realAtan2.`/`realCbrt.`/
+  `complexSqrt.` names, `Nat.log2_bounds`, the old `_exact` names): no hit. `NumLean.Rounding` is
+  still the namespace of the toolkit in `NumLean/Mathlib/Rounding/`, so `NumLean.Rounding.gamma`
+  and the like are current. The old paths survive only in historical plans under `ai/notes/`.

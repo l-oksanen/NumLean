@@ -111,8 +111,16 @@ def lexLE {α} [LE (LexOrder α)] (x y : α) : Prop := LexOrder.mk x ≤ LexOrde
 def colexLT {α} [LT (ColexOrder α)] (x y : α) : Prop := ColexOrder.mk x < ColexOrder.mk y
 def colexLE {α} [LE (ColexOrder α)] (x y : α) : Prop := ColexOrder.mk x ≤ ColexOrder.mk y
 
+/-- `x <ₑ y`: the `<` of the `LT (ElementwiseOrder α)` instance, for `HTuple` and `Vector` the
+strict elementwise order (every entry strictly smaller).
+
+It is **not** the `<` of `Preorder (ElementwiseOrder _)`: that one is `≤ ∧ ¬ ≥`, as the `Preorder`
+class requires. Mathlib's strict-order lemmas on the wrapper are about that `<`; `<ₑ` always
+resolves to the `LT` instance, and only the `≤` lemmas apply to `≤ₑ`. -/
 def elementwiseLT {α} [LT (ElementwiseOrder α)] (x y : α) : Prop :=
     ElementwiseOrder.mk x < ElementwiseOrder.mk y
+/-- `x ≤ₑ y`: the `≤` of `ElementwiseOrder α`, for `HTuple` and `Vector` every entry `≤`. It is the
+`≤` of `Preorder (ElementwiseOrder _)`. -/
 def elementwiseLE {α} [LE (ElementwiseOrder α)] (x y : α) : Prop :=
     ElementwiseOrder.mk x ≤ ElementwiseOrder.mk y
 
@@ -120,6 +128,7 @@ infix:50 " <ˡ " => lexLT
 infix:50 " ≤ˡ " => lexLE
 infix:50 " <ᶜ " => colexLT
 infix:50 " ≤ᶜ " => colexLE
+-- `<ₑ` is `elementwiseLT`, not the `<` of `Preorder (ElementwiseOrder _)` (`≤ ∧ ¬ ≥`); see there.
 infix:50 " <ₑ " => elementwiseLT
 infix:50 " ≤ₑ " => elementwiseLE
 

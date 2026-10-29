@@ -12,3 +12,21 @@ public import NumLean.Mathlib.Rounding.SumOrders
 public import NumLean.Mathlib.Rounding.SumTree
 @[expose] public section
 
+/-!
+# The rounding toolkit, over `ℝ`
+
+Pure real analysis, no NumLean types: an interpretation `toReal`, a finiteness predicate and a
+rounding model.
+
+* `Model`, `Gamma`, `Approx`: `IsRoundingModel`, `gamma` and the approximation lemmas.
+* `SumTree`, `SumOrders`: the error of a sum in any order. The exact sum of the leaves is
+  `SumTree.eval` at `ℝ` (`eval_eq_sum_leaves`); `sequential` and `pairwise` are the concrete orders
+  (`leaves_sequential`, `all_sequential`, `eval_pairwise`).
+* `Loop`, `Kernels`: the left-to-right loops from `0` (list lemmas and their `Fin.foldl` forms),
+  `dotLoop`, `loopUnderflow`, `dotLoop_error_le`, `gemvUnderflow`.
+* `BinaryFormat`, `ErrorFreeGrid`, `DoubleWord`: the binary grid (`IsBinaryFloat`, `IsNearestFloat`,
+  the lattice lemmas), the error-free transformations and double-word addition.
+
+The operations that use it (`logSumExp`, `softmax`, `linearInterp`) are in `NumLean/Algorithms/`.
+-/
+
