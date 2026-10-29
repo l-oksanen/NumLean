@@ -3707,6 +3707,25 @@ lambdas (`instAddF2._lam_0` etc.) differ only in binder names (Mathlib's `x y` a
 
 `HTuple.Range.foldRange` (the kept fast loop) is a different name and does not clash.
 
+### s23: variable sections and universe-polymorphic binders (V30 rest, 2026-10-29)
+
+- `Vector/TensorAlgebra/Core.lean` and `Vector/TensorScatter.lean` take `{m n : Nat} {r : Rank}
+  {shape : Shape r}` from a `variable` line. `K` is `{K : Type}` in Core: the kernels use `for_all`, whose
+  `0...shape` range does not elaborate with `K : Type*` (the universe of `K` leaks into the range
+  type). In `TensorScatter.lean` nothing uses `for_all`, so `{K : Type*}` works and
+  `tensorScatterContribution` (formerly `{K : Type}`) is universe-polymorphic.
+- `Data/HTuple/Basic.lean`: `variable {α : Type u} {β : Type v} {γ : Type w}` after the last
+  section; about 50 re-bound binders are gone. The order of the implicit binders of every declaration is
+  unchanged (the type variables were always first).
+- `Interfaces/TensorType.lean`, `Interfaces/TensorScatter.lean`: unchanged. The repeated
+  `{m n : Nat} {r : Rank} {shape : Shape r}` are fields of one class (a `variable` does not reach class
+  fields), and the theorems of `TensorType.lean` bind different subsets of `m n width shape`
+  (`variable {r : Rank}` is already there), so no group of three or more repeats on more than two
+  consecutive declarations.
+- `Prod/Algebra/LawfulRNorm.lean`: `{X Y : Type}` stays: `LawfulRNorm` and `LawfulRNormInner` are classes
+  over `X : Type` (checked: with `{X Y : Type*}` the instances fail with “expected `Type`”), so the
+  instances cannot be more polymorphic than the classes.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

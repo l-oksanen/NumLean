@@ -12,11 +12,13 @@ namespace Vector
 
 open Tensor
 
+variable {K : Type*} {m n : Nat} {r : Rank} {shape : Shape r}
+
 /-- Ordered reference scatter-add.
 
 The fold follows `for_all i in 0...shape`; repeated destination locations deliberately update
 the accumulator repeatedly, so this definition also fixes floating-point accumulation order. -/
-def tensorScatterAdd [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
+def tensorScatterAdd [Add K]
     (src : Vector K n) (srcMap : Layout shape h(n))
     (dst : Vector K m) (dstMap : Layout shape h(m)) : Vector K m :=
   Fold.fold (0...shape) dst fun i hi acc =>
@@ -28,13 +30,13 @@ def tensorScatterAdd [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
       simpa using dstMap.eval_toScalar_lt_of_mem i hi)
 
 /-- The source contribution selected by a logical scatter position. -/
-def tensorScatterContribution {K : Type} {n : Nat} {r : Rank} {shape : Shape r}
+def tensorScatterContribution
     (src : Vector K n) (srcMap : Layout shape h(n)) (i : FinHTuple shape) : K :=
   src[srcMap i]
 
 /-- The ordered per-destination reference result.  This independent scalar fold starts at the
 initial destination value and adds only logical visits mapped to `destination`. -/
-def tensorScatterAddAt [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
+def tensorScatterAddAt [Add K]
     (src : Vector K n) (srcMap : Layout shape h(n))
     (dst : Vector K m) (dstMap : Layout shape h(m)) (destination : Fin m) : K :=
   Fold.fold (0...shape) dst[destination] fun i hi acc =>
@@ -45,7 +47,7 @@ def tensorScatterAddAt [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
       acc
 
 /-- Per-destination specification of the ordered reference implementation. -/
-theorem getElem_tensorScatterAdd [Add K] {m n : Nat} {r : Rank} {shape : Shape r}
+theorem getElem_tensorScatterAdd [Add K]
     (src : Vector K n) (srcMap : Layout shape h(n))
     (dst : Vector K m) (dstMap : Layout shape h(m)) (destination : Fin m) :
     (tensorScatterAdd src srcMap dst dstMap)[destination] =
@@ -94,7 +96,7 @@ theorem getElem_tensorScatterAdd [Add K] {m n : Nat} {r : Rank} {shape : Shape r
 /-- The commutative finite-sum presentation of exactly the logical contributions routed to one
 destination.  It is intentionally separate from `tensorScatterAddAt`, whose fold order is the
 specification used for Float. -/
-noncomputable def tensorScatterContributionSum [AddCommMonoid K] {m n : Nat} {r : Rank} {shape : Shape r}
+noncomputable def tensorScatterContributionSum [AddCommMonoid K]
     (src : Vector K n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m))
     (destination : Fin m) : K := by
   classical
@@ -106,7 +108,6 @@ open Classical in
 /-- For commutative addition, the ordered destination fold is the initial value plus the finite
 sum of precisely the source contributions mapped to that destination. -/
 theorem tensorScatterAddAt_eq_initial_add_contributionSum [AddCommMonoid K]
-    {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Vector K n) (srcMap : Layout shape h(n)) (dst : Vector K m)
     (dstMap : Layout shape h(m)) (destination : Fin m) :
     tensorScatterAddAt src srcMap dst dstMap destination =

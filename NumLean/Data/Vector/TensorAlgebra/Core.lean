@@ -14,8 +14,10 @@ namespace Vector
 
 open Tensor
 
+variable {K : Type} {m n : Nat} {r : Rank} {shape : Shape r}
 
-def tensorSum [Add K] [Zero K] {n : Nat} {r : Rank} {shape : Shape r}
+
+def tensorSum [Add K] [Zero K]
     (xs : Vector K n) (xmap : Layout shape h(n)) : K := Id.run do
   let mut acc := 0
   for_all i in 0...shape do
@@ -23,7 +25,7 @@ def tensorSum [Add K] [Zero K] {n : Nat} {r : Rank} {shape : Shape r}
   return acc
 
 
-def tensorAxpy [Add K] [Mul K] {m n : Nat} {r : Rank} {shape : Shape r} (a : K)
+def tensorAxpy [Add K] [Mul K] (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Vector K m :=
@@ -31,13 +33,13 @@ def tensorAxpy [Add K] [Mul K] {m n : Nat} {r : Rank} {shape : Shape r} (a : K)
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
-def tensorAxpySelf [Add K] [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
+def tensorAxpySelf [Add K] [Mul K] (a : K)
     (data : Vector K n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Vector K n :=
   Layout.map₂ dstMap srcMap data fun _ x y => x + a * y
 
 
-def tensorScal [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
+def tensorScal [Mul K] (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Vector K n :=
   Layout.map xmap xs fun _ xi => a * xi
@@ -46,7 +48,7 @@ def tensorScal [Mul K] {n : Nat} {r : Rank} {shape : Shape r} (a : K)
 /-- Sesquilinear dot product `∑ᵢ star xᵢ * yᵢ`: conjugate-linear in the **first** argument
 (Mathlib's `Inner` convention), so on a complex scalar it is the Hermitian inner product. On a real
 scalar `star` is the identity. -/
-def tensorDot [Add K] [Mul K] [Zero K] [Star K] {m n : Nat} {r : Rank} {shape : Shape r}
+def tensorDot [Add K] [Mul K] [Zero K] [Star K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m)) : K := Id.run do
   let mut acc := 0
@@ -55,7 +57,7 @@ def tensorDot [Add K] [Mul K] [Zero K] [Star K] {m n : Nat} {r : Rank} {shape : 
   return acc
 
 
-def tensorMul [Mul K] {m n : Nat} {r : Rank} {shape : Shape r}
+def tensorMul [Mul K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Vector K m :=
@@ -63,7 +65,7 @@ def tensorMul [Mul K] {m n : Nat} {r : Rank} {shape : Shape r}
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
-def tensorProd [Mul K] [One K] {n : Nat} {r : Rank} {shape : Shape r}
+def tensorProd [Mul K] [One K]
     (xs : Vector K n) (xmap : Layout shape h(n)) : K := Id.run do
   let mut acc := 1
   for_all i in 0...shape do
@@ -71,7 +73,7 @@ def tensorProd [Mul K] [One K] {n : Nat} {r : Rank} {shape : Shape r}
   return acc
 
 
-def tensorDiv [Div K] {m n : Nat} {r : Rank} {shape : Shape r}
+def tensorDiv [Div K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Vector K m :=
@@ -79,7 +81,7 @@ def tensorDiv [Div K] {m n : Nat} {r : Rank} {shape : Shape r}
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
-def tensorInv [Inv K] {n : Nat} {r : Rank} {shape : Shape r}
+def tensorInv [Inv K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Vector K n :=
   Layout.map xmap xs fun _ xi => xi⁻¹
