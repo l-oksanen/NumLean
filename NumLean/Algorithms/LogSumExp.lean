@@ -657,8 +657,10 @@ theorem logSumExp_error_le_of_sum_error_le (θ : ℝ) (hθ0 : 0 ≤ θ) (hθ : �
     nlinarith
   have hadd := LawfulRoundingROps.add_error_le hfin
   change |toReal (logSumExp x) - (toReal m + l)| ≤ unitRoundoff R * |toReal m + l| at hadd
-  have hL : Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i])) = toReal m + Real.log S :=
-    Real.log_sum_exp_shift (fun i : Fin (n + 1) => toReal x[i]) (toReal m)
+  have hL : Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i])) = toReal m + Real.log S := by
+    have := Real.logSumExp_sub_const (fun i : Fin (n + 1) => toReal x[i]) (toReal m)
+    simp only [Real.logSumExp] at this
+    linarith
   rw [hL]
   have h2 : |toReal m + l| ≤ |toReal m + Real.log S| + |l - Real.log S| := by
     have := abs_add_le (toReal m + Real.log S) (l - Real.log S)

@@ -4245,3 +4245,18 @@ Files: `NumLean/Rounding/LinearInterp.lean` → `NumLean/Algorithms/LinearInterp
 
 Updated: `NumLean.lean`, `Tests/LogSumExp.lean`, `Tests/LinearInterp.lean`, `Tests/Audit.lean`,
 the docstring of `Data/Tensor/MaxEntry.lean`, `Interfaces/README.md`.
+
+### s9
+
+M24: reference functions in `NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.lean` (namespace
+`Real`; Mathlib has neither `Real.logSumExp` nor `Real.softmax`).
+
+- New: `Real.logSumExp (v : ι → ℝ) = log (Σ exp (v i))`, `Real.softmax (v : ι → ℝ) (i : ι) =
+  exp (v i) / Σ exp (v j)`.
+- New lemmas: `Real.sum_exp_pos`, `Real.exp_logSumExp`, `Real.logSumExp_sub_const`
+  (`logSumExp (fun i => v i - c) = logSumExp v - c`, needs `[Nonempty ι]`), `Real.softmax_pos`,
+  `Real.sum_softmax`, `Real.softmax_sub_const` (no `Nonempty`: `i` provides it) and
+  `Real.softmax_eq_exp_sub_logSumExp`. The module docstring lists them.
+- Removed: `Real.log_sum_exp_shift` → `Real.logSumExp_sub_const` (`log Σ exp (y i) = m + log Σ
+  exp (y i - m)` is that lemma at `c := m`, after unfolding `logSumExp`); its one use in
+  `NumLean/Algorithms/LogSumExp.lean` (`logSumExp_error_le`, `hL`) is rewritten.
