@@ -47,6 +47,15 @@ abbrev Layout.id {p : Rank} (shape : Shape p) :
 theorem Layout.injective_id {p : Rank} (shape : Shape p) : (Layout.id shape).Injective :=
   FinHTupleMap.injective_id shape
 
+@[simp]
+theorem Layout.mem_rangeNat_id {n idx : Nat} (h : idx < n) : idx ∈ (Layout.id h(n)).rangeNat :=
+  ⟨⟨h(idx), by simpa using h⟩, by simp⟩
+
+@[simp]
+theorem Layout.rangeNatInv_id {n idx : Nat} (h : idx ∈ (Layout.id h(n)).rangeNat) :
+    (((Layout.id h(n)).rangeNatInv idx h).val : Nat) = idx := by
+  simpa using (Layout.id h(n)).eval_rangeNatInv idx h
+
 abbrev Layout.point (shape : Shape p) (x : Shape p) (h : x <ₑ shape := by get_elem_tactic) :
     Layout h(1) shape :=
   FinHTupleMap.point shape x
