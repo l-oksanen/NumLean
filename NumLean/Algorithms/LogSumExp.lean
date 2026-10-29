@@ -50,16 +50,27 @@ then `logSumExp x = fl(m + fl(log s))` and `softmax x i = fl(eᵢ / s)`. They ar
 `logSumExp` and `softmax`; the unshifted ones are `logSumExpNaive` and `softmaxNaive`.
 
 `exp` of a slightly perturbed non-positive argument is within `u` (absolute) of the exact value,
-and `S' = Σ exp(xᵢ - m) ≥ 1`, so all errors are relative to `S'` and no overflow can occur.
-With `b` the `exp` budget and `N` terms:
+and `S' = Σ exp (xᵢ - m) ≥ 1`, so all errors are relative to `S'` and no overflow can occur.
+The statements name their constants with `let` as above: `m = x.maxEntry`,
+`S' = ∑ i, exp (toRealVec x i - toReal m)`, the references `L = Real.logSumExp (toRealVec x)` and
+`pᵢ = Real.softmax (toRealVec x) i`, the term error `ε` and the relative error `θ` of the
+shifted sum, and they assume `θ < 1`. With `b` the `exp` budget and `N = n + 1` terms:
 
-* uniform version (suffix `OfHugeSpread`, useful when the spread is astronomically large):
-  `LogSumExp.termErrorOfHugeSpread R = (b + 1) u + η` is the absolute error of each `eᵢ`, and
-  `LogSumExp.sumRelErrorOfHugeSpread R N = γ(N-1) (1 + N ε) + N ε` the relative error of `s`;
+* uniform version (suffix `_of_huge_spread`, useful when the spread is astronomically large):
+  `ε = LogSumExp.termErrorOfHugeSpread R = (b + 1) u + η` is the absolute error of each `eᵢ`, and
+  `θ = LogSumExp.sumRelErrorOfHugeSpread R N = γ(N-1) (1 + N ε) + N ε` the relative error of `s`;
 * spread version, for a bound `A ≥ max xᵢ - xᵢ`: rounding `xᵢ - m` perturbs `exp` by a relative
-  `LogSumExp.shiftPerturbation R A = u A e^{uA}`, so `LogSumExp.termError R A =
-  b u (1 + ρ) + ρ` and `LogSumExp.sumRelError R N A =
+  `ρ = LogSumExp.shiftPerturbation R A = u A e^{uA}`, so `ε = LogSumExp.termError R A =
+  b u (1 + ρ) + ρ` and `θ = LogSumExp.sumRelError R N A =
   γ(N-1) (1 + ε) + ε + (1 + γ(N-1)) N η ≈ (N - 1) u + b u + u A + N η`.
+
+The bounds (`b'` the `log` budget):
+
+* `logSumExp_error_le(_of_huge_spread)`:
+  `|fl(lse x) - L| ≤ u |L| + (1 + u) ((1 + b' u) (θ / (1 - θ)) + b' u log N + η)`;
+* `softmax_error_le`: `|fl(softmax x i) - pᵢ| ≤ (1 + u) (((ε + θ) pᵢ + η) / (1 - θ)) + u pᵢ + η`;
+* `softmax_error_le_of_huge_spread`:
+  `|fl(softmax x i) - pᵢ| ≤ (1 + u) ((ε + θ pᵢ) / (1 - θ)) + u pᵢ + η`.
 -/
 
 namespace NumLean.Tensor
@@ -84,16 +95,16 @@ def softmaxNaive {n : ℕ} (x : R^[n]) : R^[n] :=
   Tensor.ofFn fun i => ROps.exp x[i] / s
 
 /-- The sum of the shifted exponentials `exp (xᵢ - m)`: a left-to-right loop from `0`. -/
-@[inline] def sumExpSub {n : ℕ} (x : Tensor R (Fin (n + 1))) (m : R) : R :=
+@[inline] def sumExpSub {n : ℕ} (x : R^[n + 1]) (m : R) : R :=
   Fin.foldl (n + 1) (fun s i => s + ROps.exp (x[i] - m)) 0
 
 /-- Max-shifted `logsumexp`: `m + log (Σ exp (xᵢ - m))` with `m = max xᵢ`. -/
-def logSumExp {n : ℕ} (x : Tensor R (Fin (n + 1))) : R :=
+def logSumExp {n : ℕ} (x : R^[n + 1]) : R :=
   let m := x.maxEntry
   m + ROps.log (sumExpSub x m)
 
 /-- Max-shifted `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. -/
-def softmax {n : ℕ} (x : Tensor R (Fin (n + 1))) : Tensor R (Fin (n + 1)) :=
+def softmax {n : ℕ} (x : R^[n + 1]) : R^[n + 1] :=
   let m := x.maxEntry
   let s := sumExpSub x m
   Tensor.ofFn fun i => ROps.exp (x[i] - m) / s
@@ -330,7 +341,8 @@ noncomputable def sumRelErrorOfHugeSpread (N : ℕ) : ℝ :=
 
 /-- `ρ = u A e^{uA}`: the relative perturbation of `exp` by rounding the shift `xᵢ - m`, for a
 spread bound `A` (prototype `rhoShift`). -/
-noncomputable def shiftPerturbation (A : ℝ) : ℝ := unitRoundoff R * A * Real.exp (unitRoundoff R * A)
+noncomputable def shiftPerturbation (A : ℝ) : ℝ :=
+  unitRoundoff R * A * Real.exp (unitRoundoff R * A)
 
 /-- `ε_rel = b u (1 + ρ) + ρ`: relative error of each `fl(exp(fl(xᵢ - m)))` (plus `η`)
 (prototype `epsRelShift`). -/
@@ -448,61 +460,55 @@ namespace LogSumExp
 open NumLean.LogSumExp
 
 variable {R : Type} [ROps R] [ToReal R] [ElementaryFnAccuracy R] [LawfulRoundingROps R]
-variable {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n : ℕ}
-  (x : Tensor R (Fin (n + 1)))
+variable {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n : ℕ} (x : R^[n + 1])
 
 omit [ElementaryFnAccuracy R] in
-/-- `S' = Σ exp (xᵢ - m) ≥ 1`: the term at the maximum is `1`. -/
+/-- `S' = Σ exp (xᵢ - m) ≥ 1`, `m = max xᵢ`: the term at the maximum is `1`. -/
 theorem one_le_sum_exp_sub_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
-    1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) := by
+    let m := x.maxEntry
+    let S' := ∑ i, Real.exp (toRealVec x i - toReal m)
+    1 ≤ S' := by
+  intro m S'
   obtain ⟨i₀, hi₀⟩ := exists_toReal_maxEntry_eq x hx
-  have : Real.exp (toReal x[i₀] - toReal x.maxEntry) = 1 := by rw [hi₀]; simp
+  have : Real.exp (toRealVec x i₀ - toReal m) = 1 := by
+    rw [toRealVec_apply, ← hi₀, sub_self, Real.exp_zero]
   rw [← this]
-  exact Finset.single_le_sum (f := fun i : Fin (n + 1) => Real.exp (toReal x[i] - toReal x.maxEntry))
+  exact Finset.single_le_sum (f := fun i => Real.exp (toRealVec x i - toReal m))
     (fun i _ => (Real.exp_pos _).le) (Finset.mem_univ i₀)
 
 omit [ElementaryFnAccuracy R] in
 /-- A finite shifted sum has finite shifted terms. -/
-theorem isFinite_exp_sub_of_isFinite_sumExpSub (m : R) (hs : ROps.IsFinite (sumExpSub x m))
-    (i : Fin (n + 1)) : ROps.IsFinite (ROps.exp (x[i] - m)) := by
-  rw [sumExpSub, Fin.foldl_eq_finRange_foldl] at hs
-  exact ((LawfulRoundingROps.isRoundingModel (R := R)).isFinite_of_isFinite_foldl_add
-    (List.finRange (n + 1)) (fun i : Fin (n + 1) => ROps.exp (x[i] - m)) 0 hs).2 i
-    (List.mem_finRange i)
+theorem isFinite_exp_sub_of_isFinite_sumExpSub (m : R) (hs : ROps.IsFinite (x.sumExpSub m))
+    (i : Fin (n + 1)) : ROps.IsFinite (ROps.exp (x[i] - m)) :=
+  ((LawfulRoundingROps.isRoundingModel (R := R)).isFinite_of_isFinite_finFoldl_add
+    (fun i : Fin (n + 1) => ROps.exp (x[i] - m)) 0 hs).2 i
 
-/-- **The shifted sum, uniform version** (prototype `sumShift_err`): `S' ≥ 1` and
-`|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'`, `S' = Σ exp (xᵢ - m)`, `m = max xᵢ`. -/
+/-- **The shifted sum, uniform version** (prototype `sumShift_err`): with `m = max xᵢ`,
+`S' = Σ exp (xᵢ - m)` and `θ = LogSumExp.sumRelErrorOfHugeSpread R (n + 1)`, `S' ≥ 1` and
+`|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'`. -/
 theorem sumExpSub_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (hu2 : unitRoundoff R ≤ 1 / 2)
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry)) (hu2 : unitRoundoff R ≤ 1 / 2)
     (hn : GammaValid (unitRoundoff R) n) :
-    1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
-      |toReal (sumExpSub x x.maxEntry) -
-          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
-        sumRelErrorOfHugeSpread R (n + 1) *
-          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) := by
+    let m := x.maxEntry
+    let S' := ∑ i, Real.exp (toRealVec x i - toReal m)
+    let θ := sumRelErrorOfHugeSpread R (n + 1)
+    1 ≤ S' ∧ |toReal (x.sumExpSub m) - S'| ≤ θ * S' := by
+  intro m S' θ
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   have hle := toReal_le_toReal_maxEntry x hx
-  set m := x.maxEntry
-  set S := ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal m)
-  have hS1 : 1 ≤ S := one_le_sum_exp_sub_maxEntry x hx
+  have hS1 : 1 ≤ S' := one_le_sum_exp_sub_maxEntry x hx
   refine ⟨hS1, ?_⟩
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hε := termErrorOfHugeSpread_nonneg R
-  have hs' := hs
-  rw [sumExpSub, Fin.foldl_eq_finRange_foldl] at hs'
-  have h := Rounding.foldl_zero_add_error_le_of_approx
-    (LawfulRoundingROps.isRoundingModel (R := R)) (List.finRange (n + 1))
-    (fun i : Fin (n + 1) => ROps.exp (x[i] - m))
-    (fun i : Fin (n + 1) => Real.exp (toReal x[i] - toReal m))
-    (fun _ => termErrorOfHugeSpread R)
-    (fun i _ hi => exp_sub_error_le_of_huge_spread (hle i) (hd i) hi hu2) hs' (by simpa using hn)
-  have hSum : ∀ f : Fin (n + 1) → ℝ, ((List.finRange (n + 1)).map f).sum = ∑ i, f i := fun f =>
-    (Fin.sum_univ_def f).symm
-  simp only [hSum, List.length_finRange, Nat.add_sub_cancel] at h
-  have e1 : ∑ i : Fin (n + 1), (|Real.exp (toReal x[i] - toReal m)| + termErrorOfHugeSpread R) =
-      S + (n + 1 : ℕ) * termErrorOfHugeSpread R := by
+  have h := Rounding.finFoldl_zero_add_error_le_of_approx
+    (LawfulRoundingROps.isRoundingModel (R := R)) (fun i : Fin (n + 1) => ROps.exp (x[i] - m))
+    (fun i => Real.exp (toRealVec x i - toReal m)) (fun _ => termErrorOfHugeSpread R)
+    (fun i hi => exp_sub_error_le_of_huge_spread (hle i) (hd i) hi hu2) hs (by simpa using hn)
+  simp only [Nat.add_sub_cancel] at h
+  have e1 : ∑ i, (|Real.exp (toRealVec x i - toReal m)| + termErrorOfHugeSpread R) =
+      S' + (n + 1 : ℕ) * termErrorOfHugeSpread R := by
     simp only [abs_of_pos (Real.exp_pos _)]
     rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
       nsmul_eq_mul]
@@ -510,12 +516,10 @@ theorem sumExpSub_error_le_of_huge_spread
       (n + 1 : ℕ) * termErrorOfHugeSpread R := by
     rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
   rw [e1, e2] at h
-  rw [sumExpSub, Fin.foldl_eq_finRange_foldl]
   refine h.trans ?_
   have hγ := Rounding.gamma_nonneg hu hn
   have hNε : 0 ≤ ((n + 1 : ℕ) : ℝ) * termErrorOfHugeSpread R := by positivity
-  unfold sumRelErrorOfHugeSpread
-  simp only [Nat.add_sub_cancel]
+  simp only [θ, sumRelErrorOfHugeSpread, Nat.add_sub_cancel]
   nlinarith [mul_nonneg hγ hNε, mul_le_mul_of_nonneg_left hS1 (mul_nonneg hγ hNε),
     mul_le_mul_of_nonneg_left hS1 hNε]
 
@@ -525,53 +529,44 @@ theorem sumExpSub_error_le_of_huge_spread
 theorem sumExpSub_error_le {A : ℝ} (hA0 : 0 ≤ A)
     (hA : ∀ i : Fin (n + 1), toReal x.maxEntry - toReal x[i] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
     (hn : GammaValid (unitRoundoff R) n) :
-    1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) ∧
-      |toReal (sumExpSub x x.maxEntry) -
-          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
-        sumRelError R (n + 1) A *
-          ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry) := by
+    let m := x.maxEntry
+    let S' := ∑ i, Real.exp (toRealVec x i - toReal m)
+    let θ := sumRelError R (n + 1) A
+    1 ≤ S' ∧ |toReal (x.sumExpSub m) - S'| ≤ θ * S' := by
+  intro m S' θ
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   have hle := toReal_le_toReal_maxEntry x hx
-  set m := x.maxEntry
-  set S := ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal m)
-  have hS1 : 1 ≤ S := one_le_sum_exp_sub_maxEntry x hx
+  have hS1 : 1 ≤ S' := one_le_sum_exp_sub_maxEntry x hx
   refine ⟨hS1, ?_⟩
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
   set er := termError R A
   have her : 0 ≤ er := termError_nonneg R hA0
-  have hs' := hs
-  rw [sumExpSub, Fin.foldl_eq_finRange_foldl] at hs'
-  have h := Rounding.foldl_zero_add_error_le_of_approx
-    (LawfulRoundingROps.isRoundingModel (R := R)) (List.finRange (n + 1))
-    (fun i : Fin (n + 1) => ROps.exp (x[i] - m))
-    (fun i : Fin (n + 1) => Real.exp (toReal x[i] - toReal m))
-    (fun i : Fin (n + 1) => er * Real.exp (toReal x[i] - toReal m) + underflowBound R)
-    (fun i _ hi => exp_sub_error_le (hle i) (hA i) (hd i) hi) hs' (by simpa using hn)
-  have hSum : ∀ f : Fin (n + 1) → ℝ, ((List.finRange (n + 1)).map f).sum = ∑ i, f i := fun f =>
-    (Fin.sum_univ_def f).symm
-  simp only [hSum, List.length_finRange, Nat.add_sub_cancel] at h
-  have e1 : ∑ i : Fin (n + 1), (|Real.exp (toReal x[i] - toReal m)| +
-      (er * Real.exp (toReal x[i] - toReal m) + underflowBound R)) =
-      (1 + er) * S + (n + 1 : ℕ) * underflowBound R := by
+  have h := Rounding.finFoldl_zero_add_error_le_of_approx
+    (LawfulRoundingROps.isRoundingModel (R := R)) (fun i : Fin (n + 1) => ROps.exp (x[i] - m))
+    (fun i => Real.exp (toRealVec x i - toReal m))
+    (fun i => er * Real.exp (toRealVec x i - toReal m) + underflowBound R)
+    (fun i hi => exp_sub_error_le (hle i) (hA i) (hd i) hi) hs (by simpa using hn)
+  simp only [Nat.add_sub_cancel] at h
+  have e1 : ∑ i, (|Real.exp (toRealVec x i - toReal m)| +
+      (er * Real.exp (toRealVec x i - toReal m) + underflowBound R)) =
+      (1 + er) * S' + (n + 1 : ℕ) * underflowBound R := by
     simp only [abs_of_pos (Real.exp_pos _)]
     rw [Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const,
       Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
     ring
-  have e2 : ∑ i : Fin (n + 1), (er * Real.exp (toReal x[i] - toReal m) + underflowBound R) =
-      er * S + (n + 1 : ℕ) * underflowBound R := by
+  have e2 : ∑ i, (er * Real.exp (toRealVec x i - toReal m) + underflowBound R) =
+      er * S' + (n + 1 : ℕ) * underflowBound R := by
     rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
       Fintype.card_fin, nsmul_eq_mul]
   rw [e1, e2] at h
-  rw [sumExpSub, Fin.foldl_eq_finRange_foldl]
   refine h.trans ?_
   have hγ := Rounding.gamma_nonneg hu hn
   have hNη : 0 ≤ ((n + 1 : ℕ) : ℝ) * underflowBound R := by positivity
-  unfold sumRelError Rounding.loopUnderflow
-  simp only [Nat.add_sub_cancel]
+  simp only [θ, sumRelError, Rounding.loopUnderflow, Nat.add_sub_cancel]
   nlinarith [mul_nonneg hγ hNη, mul_le_mul_of_nonneg_left hS1
     (mul_nonneg (by positivity : (0 : ℝ) ≤ 1 + Rounding.gamma (unitRoundoff R) n) hNη)]
 
@@ -586,151 +581,132 @@ theorem maxEntry_sub_le_of_spread_le {A : ℝ}
   rw [hi₀]
   exact hA i₀ i
 
-/-- **`logsumexp` from a bound on the shifted sum** (prototype `lseShift_core`): from `S' ≥ 1` and
-`|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'` with `θ < 1`,
-`|fl(lse x) - log Σ exp xᵢ| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log N + η)`,
-`L = log Σ exp xᵢ`, `b'` the `log` budget and `N = n + 1`. -/
-theorem logSumExp_error_le_of_sum_error_le (θ : ℝ) (hθ0 : 0 ≤ θ) (hθ : θ < 1)
+/-- **`logsumexp` from a bound on the shifted sum** (prototype `lseShift_core`): with `m = max xᵢ`,
+`S' = Σ exp (xᵢ - m)`, `L = Real.logSumExp (toRealVec x)` and `b'` the `log` budget, from `θ < 1`,
+`S' ≥ 1` and `|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'`,
+`|fl(lse x) - L| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log (n + 1) + η)`. -/
+theorem logSumExp_error_le_of_sum_error_le (θ : ℝ) (hθ0 : 0 ≤ θ)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (hfin : ROps.IsFinite (logSumExp x))
-    (hS1 : 1 ≤ ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry))
-    (herr : |toReal (sumExpSub x x.maxEntry) -
-        ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
-      θ * ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal x.maxEntry)) :
-    |toReal (logSumExp x) - Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| ≤
-      unitRoundoff R * |Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| +
-        (1 + unitRoundoff R) *
-          ((1 + ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R) *
-              (θ / (1 - θ)) +
-            ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R *
-              Real.log (n + 1) + underflowBound R) := by
-  have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
-  have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
+    (hfin : ROps.IsFinite x.logSumExp) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let b' := ElementaryFnAccuracy.ulpBudget R ElementaryFn.log
+    let m := x.maxEntry
+    let S' := ∑ i, Real.exp (toRealVec x i - toReal m)
+    let L := Real.logSumExp (toRealVec x)
+    θ < 1 → 1 ≤ S' → |toReal (x.sumExpSub m) - S'| ≤ θ * S' →
+      |toReal x.logSumExp - L| ≤
+        u * |L| + (1 + u) * ((1 + b' * u) * (θ / (1 - θ)) + b' * u * Real.log (n + 1) + η) := by
+  intro u η b' m S' L hθ hS1 herr
+  have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
+  have hη : 0 ≤ η := LawfulRoundingROps.underflowBound_nonneg (R := R)
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   have hle := toReal_le_toReal_maxEntry x hx
-  set m := x.maxEntry
-  set S := ∑ i : Fin (n + 1), Real.exp (toReal x[i] - toReal m)
-  set ŝ := toReal (sumExpSub x m)
-  have hS : 0 < S := by linarith
+  set ŝ := toReal (x.sumExpSub m)
+  have hS : 0 < S' := by linarith
   obtain ⟨hmfin, hlfin⟩ := LawfulRoundingROps.isFinite_add hfin
-  have hlog := ElementaryFnAccuracy.log_error_le hs hlfin
-  change |toReal (ROps.log (sumExpSub x m)) - Real.log ŝ| ≤
-    ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R * |Real.log ŝ| +
-      underflowBound R at hlog
-  set l := toReal (ROps.log (sumExpSub x m))
-  set B := ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R
-  have hB : 0 ≤ B := mul_nonneg (ElementaryFnAccuracy.ulpBudget_nonneg _) hu
-  have hs0 : (1 - θ) * S ≤ ŝ := by have := (abs_le.mp herr).1; nlinarith
+  have hlog : |toReal (ROps.log (x.sumExpSub m)) - Real.log ŝ| ≤ b' * u * |Real.log ŝ| + η :=
+    ElementaryFnAccuracy.log_error_le hs hlfin
+  set l := toReal (ROps.log (x.sumExpSub m))
+  have hB : 0 ≤ b' * u := mul_nonneg (ElementaryFnAccuracy.ulpBudget_nonneg _) hu
+  have hs0 : (1 - θ) * S' ≤ ŝ := by have := (abs_le.mp herr).1; nlinarith
   have hs0' : 0 < ŝ := lt_of_lt_of_le (by nlinarith) hs0
   set δ := θ / (1 - θ)
-  have hδ : |Real.log ŝ - Real.log S| ≤ δ := by
+  have hδ : |Real.log ŝ - Real.log S'| ≤ δ := by
     refine (Real.abs_log_sub_log_le hs0' hS).trans ?_
-    have hmin : (1 - θ) * S ≤ min ŝ S := le_min hs0 (by nlinarith)
-    calc |ŝ - S| / min ŝ S ≤ θ * S / ((1 - θ) * S) :=
+    have hmin : (1 - θ) * S' ≤ min ŝ S' := le_min hs0 (by nlinarith)
+    calc |ŝ - S'| / min ŝ S' ≤ θ * S' / ((1 - θ) * S') :=
           div_le_div₀ (by positivity) herr (by nlinarith) hmin
       _ = δ := mul_div_mul_right _ _ hS.ne'
-  have hlogS : 0 ≤ Real.log S := Real.log_nonneg hS1
-  have hlogS' : Real.log S ≤ Real.log (n + 1) := by
+  have hlogS : 0 ≤ Real.log S' := Real.log_nonneg hS1
+  have hlogS' : Real.log S' ≤ Real.log (n + 1) := by
     apply Real.log_le_log hS
-    calc S ≤ ∑ _i : Fin (n + 1), (1 : ℝ) :=
-          Finset.sum_le_sum fun i _ => Real.exp_le_one_iff.mpr (by linarith [hle i])
+    calc S' ≤ ∑ _i : Fin (n + 1), (1 : ℝ) :=
+          Finset.sum_le_sum fun i _ => Real.exp_le_one_iff.mpr (sub_nonpos.mpr (hle i))
       _ = n + 1 := by simp
-  have hl : |l - Real.log S| ≤ (1 + B) * δ + B * Real.log S + underflowBound R := by
-    have h1 : |Real.log ŝ| ≤ Real.log S + δ := by
-      have := abs_sub_abs_le_abs_sub (Real.log ŝ) (Real.log S)
+  have hl : |l - Real.log S'| ≤ (1 + b' * u) * δ + b' * u * Real.log S' + η := by
+    have h1 : |Real.log ŝ| ≤ Real.log S' + δ := by
+      have := abs_sub_abs_le_abs_sub (Real.log ŝ) (Real.log S')
       rw [abs_of_nonneg hlogS] at this; linarith
-    have := abs_sub_le l (Real.log ŝ) (Real.log S)
+    have := abs_sub_le l (Real.log ŝ) (Real.log S')
     have := mul_le_mul_of_nonneg_left h1 hB
     nlinarith
-  have hadd := LawfulRoundingROps.add_error_le hfin
-  change |toReal (logSumExp x) - (toReal m + l)| ≤ unitRoundoff R * |toReal m + l| at hadd
-  have hL : Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i])) = toReal m + Real.log S := by
-    have := Real.logSumExp_sub_const (fun i : Fin (n + 1) => toReal x[i]) (toReal m)
-    simp only [Real.logSumExp] at this
+  have hadd : |toReal x.logSumExp - (toReal m + l)| ≤ u * |toReal m + l| :=
+    LawfulRoundingROps.add_error_le hfin
+  have hL : L = toReal m + Real.log S' := by
+    have := Real.logSumExp_sub_const (toRealVec x) (toReal m)
+    have h' : Real.logSumExp (fun i => toRealVec x i - toReal m) = Real.log S' := rfl
     linarith
   rw [hL]
-  have h2 : |toReal m + l| ≤ |toReal m + Real.log S| + |l - Real.log S| := by
-    have := abs_add_le (toReal m + Real.log S) (l - Real.log S)
-    rw [show toReal m + Real.log S + (l - Real.log S) = toReal m + l by ring] at this; exact this
-  have h3 : |toReal (logSumExp x) - (toReal m + Real.log S)|
-      ≤ |toReal (logSumExp x) - (toReal m + l)| + |l - Real.log S| := by
-    have := abs_add_le (toReal (logSumExp x) - (toReal m + l)) (l - Real.log S)
-    rw [show toReal (logSumExp x) - (toReal m + l) + (l - Real.log S)
-      = toReal (logSumExp x) - (toReal m + Real.log S) by ring] at this; exact this
-  have h4 : unitRoundoff R * |toReal m + l| ≤
-      unitRoundoff R * (|toReal m + Real.log S| + |l - Real.log S|) :=
+  have h2 : |toReal m + l| ≤ |toReal m + Real.log S'| + |l - Real.log S'| := by
+    have := abs_add_le (toReal m + Real.log S') (l - Real.log S')
+    rw [show toReal m + Real.log S' + (l - Real.log S') = toReal m + l by ring] at this
+    exact this
+  have h3 : |toReal x.logSumExp - (toReal m + Real.log S')|
+      ≤ |toReal x.logSumExp - (toReal m + l)| + |l - Real.log S'| := by
+    have := abs_add_le (toReal x.logSumExp - (toReal m + l)) (l - Real.log S')
+    rw [show toReal x.logSumExp - (toReal m + l) + (l - Real.log S')
+      = toReal x.logSumExp - (toReal m + Real.log S') by ring] at this; exact this
+  have h4 : u * |toReal m + l| ≤ u * (|toReal m + Real.log S'| + |l - Real.log S'|) :=
     mul_le_mul_of_nonneg_left h2 hu
-  have h5 : B * Real.log S ≤ B * Real.log (n + 1) := mul_le_mul_of_nonneg_left hlogS' hB
+  have h5 : b' * u * Real.log S' ≤ b' * u * Real.log (n + 1) :=
+    mul_le_mul_of_nonneg_left hlogS' hB
   have hδ0 : 0 ≤ δ := div_nonneg hθ0 (by linarith)
-  nlinarith [abs_nonneg (l - Real.log S)]
+  nlinarith [abs_nonneg (l - Real.log S')]
 
 omit [ElementaryFnAccuracy R] in
-/-- **`softmax` from a bound on the shifted sum** (prototype `softmaxShift_core`): from `S' ≥ 1`,
-`|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'` with `θ < 1` and a term bound `|êᵢ - Eᵢ| ≤ α Eᵢ + β`,
-`|fl(softmax x i) - pᵢ| ≤ (1 + u) ((α + θ) pᵢ + β)/(1 - θ) + u pᵢ + η`,
-`pᵢ = exp xᵢ / Σ exp xⱼ`. -/
-theorem softmax_error_le_of_sum_error_le (θ α β : ℝ) (hθ0 : 0 ≤ θ) (hθ : θ < 1) (hα : 0 ≤ α)
-    (hβ : 0 ≤ β)
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (i : Fin (n + 1)) (hfin : ROps.IsFinite (softmax x)[i])
-    (hS1 : 1 ≤ ∑ j : Fin (n + 1), Real.exp (toReal x[j] - toReal x.maxEntry))
-    (herr : |toReal (sumExpSub x x.maxEntry) -
-        ∑ j : Fin (n + 1), Real.exp (toReal x[j] - toReal x.maxEntry)| ≤
-      θ * ∑ j : Fin (n + 1), Real.exp (toReal x[j] - toReal x.maxEntry))
-    (hterm : ROps.IsFinite (ROps.exp (x[i] - x.maxEntry)) →
-      |toReal (ROps.exp (x[i] - x.maxEntry)) - Real.exp (toReal x[i] - toReal x.maxEntry)| ≤
-        α * Real.exp (toReal x[i] - toReal x.maxEntry) + β) :
-    |toReal (softmax x)[i] - Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])| ≤
-      (1 + unitRoundoff R) *
-          (((α + θ) * (Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])) + β) /
-            (1 - θ)) +
-        unitRoundoff R * (Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])) +
-        underflowBound R := by
-  have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
-  have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
-  set m := x.maxEntry
-  set S := ∑ j : Fin (n + 1), Real.exp (toReal x[j] - toReal m)
-  set ŝ := toReal (sumExpSub x m)
-  have hS : 0 < S := by linarith
-  set E := Real.exp (toReal x[i] - toReal m)
-  have hent : (softmax x)[i] = ROps.exp (x[i] - m) / sumExpSub x m := by
+/-- **`softmax` from a bound on the shifted sum** (prototype `softmaxShift_core`): with `m`, `S'`
+as above, `Eᵢ = exp (xᵢ - m)` and `pᵢ = Real.softmax (toRealVec x) i`, from `θ < 1`, `S' ≥ 1`,
+`|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'` and a term bound `|êᵢ - Eᵢ| ≤ α Eᵢ + β`,
+`|fl(softmax x i) - pᵢ| ≤ (1 + u) ((α + θ) pᵢ + β)/(1 - θ) + u pᵢ + η`. -/
+theorem softmax_error_le_of_sum_error_le (θ α β : ℝ) (hθ0 : 0 ≤ θ) (hα : 0 ≤ α) (hβ : 0 ≤ β)
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
+    (i : Fin (n + 1)) (hfin : ROps.IsFinite x.softmax[i]) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let m := x.maxEntry
+    let S' := ∑ j, Real.exp (toRealVec x j - toReal m)
+    let E := Real.exp (toRealVec x i - toReal m)
+    let p := Real.softmax (toRealVec x) i
+    θ < 1 → 1 ≤ S' → |toReal (x.sumExpSub m) - S'| ≤ θ * S' →
+      (ROps.IsFinite (ROps.exp (x[i] - m)) → |toReal (ROps.exp (x[i] - m)) - E| ≤ α * E + β) →
+      |toReal x.softmax[i] - p| ≤ (1 + u) * (((α + θ) * p + β) / (1 - θ)) + u * p + η := by
+  intro u η m S' E p hθ hS1 herr hterm
+  have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
+  set ŝ := toReal (x.sumExpSub m)
+  have hS : 0 < S' := by linarith
+  have hent : x.softmax[i] = ROps.exp (x[i] - m) / x.sumExpSub m := by
     simp [softmax, m]
   rw [hent] at hfin ⊢
-  have hp : Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j]) = E / S := by
-    have : ∑ j : Fin (n + 1), Real.exp (toReal x[j]) = Real.exp (toReal m) * S := by
-      rw [Finset.mul_sum]; congr 1; funext j; rw [← Real.exp_add]; ring_nf
-    rw [this, show Real.exp (toReal x[i]) = Real.exp (toReal m) * E by
-      rw [← Real.exp_add]; ring_nf]
-    field_simp
-  rw [hp]
-  set p := E / S
+  have hp : p = E / S' := (Real.softmax_sub_const (toRealVec x) (toReal m) i).symm
   have hE : 0 < E := Real.exp_pos _
-  have hp0 : 0 ≤ p := by positivity
+  have hp0 : 0 ≤ p := by rw [hp]; positivity
   have hefin : ROps.IsFinite (ROps.exp (x[i] - m)) :=
     isFinite_exp_sub_of_isFinite_sumExpSub x m hs i
   have he := hterm hefin
   set ê := toReal (ROps.exp (x[i] - m))
-  have hdiv := LawfulRoundingROps.div_error_le hefin hs hfin
-  have hs0 : (1 - θ) * S ≤ ŝ := by have := (abs_le.mp herr).1; nlinarith
+  have hdiv : |toReal (ROps.exp (x[i] - m) / x.sumExpSub m) - ê / ŝ| ≤ u * |ê / ŝ| + η :=
+    LawfulRoundingROps.div_error_le hefin hs hfin
+  have hs0 : (1 - θ) * S' ≤ ŝ := by have := (abs_le.mp herr).1; nlinarith
   have hs0' : 0 < ŝ := lt_of_lt_of_le (by nlinarith) hs0
   have hΔ : |ê / ŝ - p| ≤ ((α + θ) * p + β) / (1 - θ) := by
-    have : ê / ŝ - p = ((ê - E) * S - E * (ŝ - S)) / (ŝ * S) := by
-      simp only [p]; field_simp; ring
+    have : ê / ŝ - p = ((ê - E) * S' - E * (ŝ - S')) / (ŝ * S') := by
+      rw [hp]; field_simp; ring
     rw [this, abs_div, abs_of_pos (mul_pos hs0' hS)]
-    have hnum : |(ê - E) * S - E * (ŝ - S)| ≤ (α * E + β) * S + E * (θ * S) := by
+    have hnum : |(ê - E) * S' - E * (ŝ - S')| ≤ (α * E + β) * S' + E * (θ * S') := by
       refine (abs_sub _ _).trans ?_
       rw [abs_mul, abs_mul, abs_of_pos hS, abs_of_pos hE]
       have := mul_le_mul_of_nonneg_right he hS.le
       have := mul_le_mul_of_nonneg_left herr hE.le
       linarith
-    have hden : (1 - θ) * S * S ≤ ŝ * S := mul_le_mul_of_nonneg_right hs0 hS.le
+    have hden : (1 - θ) * S' * S' ≤ ŝ * S' := mul_le_mul_of_nonneg_right hs0 hS.le
     have h1θ : 0 < 1 - θ := by linarith
-    calc |(ê - E) * S - E * (ŝ - S)| / (ŝ * S)
-        ≤ ((α * E + β) * S + E * (θ * S)) / ((1 - θ) * S * S) :=
+    calc |(ê - E) * S' - E * (ŝ - S')| / (ŝ * S')
+        ≤ ((α * E + β) * S' + E * (θ * S')) / ((1 - θ) * S' * S') :=
           div_le_div₀ (by positivity) hnum (by positivity) hden
-      _ = ((α + θ) * p + β / S) / (1 - θ) := by simp only [p]; field_simp; ring
+      _ = ((α + θ) * p + β / S') / (1 - θ) := by rw [hp]; field_simp; ring
       _ ≤ ((α + θ) * p + β) / (1 - θ) := by
           gcongr
           exact div_le_self hβ hS1
@@ -738,9 +714,8 @@ theorem softmax_error_le_of_sum_error_le (θ α β : ℝ) (hθ0 : 0 ≤ θ) (hθ
   have h1 : |ê / ŝ| ≤ p + Δ := by
     have := abs_sub_abs_le_abs_sub (ê / ŝ) p
     rw [abs_of_nonneg hp0] at this; linarith
-  have h2 := abs_sub_le (toReal (ROps.exp (x[i] - m) / sumExpSub x m)) (ê / ŝ) p
-  have h3 : unitRoundoff R * |ê / ŝ| ≤ unitRoundoff R * (p + Δ) :=
-    mul_le_mul_of_nonneg_left h1 hu
+  have h2 := abs_sub_le (toReal (ROps.exp (x[i] - m) / x.sumExpSub m)) (ê / ŝ) p
+  have h3 : u * |ê / ŝ| ≤ u * (p + Δ) := mul_le_mul_of_nonneg_left h1 hu
   nlinarith
 
 end LogSumExp
@@ -750,110 +725,111 @@ end Bounds
 section ShiftedBounds
 
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
-  [LawfulRoundingROps R] [ElementaryFnAccuracy R] {n : ℕ} (x : Tensor R (Fin (n + 1)))
+  [LawfulRoundingROps R] [ElementaryFnAccuracy R] {n : ℕ} (x : R^[n + 1])
 
 /-- **Max-shifted `logsumexp`, uniform version** (prototype `lseShift_err`): no assumption on the
-spread of `x`. With `θ = LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1`,
-`|fl(lse x) - log Σ exp xᵢ| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log (n+1) + η)`. -/
+spread of `x`. With `L = Real.logSumExp (toRealVec x)`, `b'` the `log` budget and
+`θ = LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1`,
+`|fl(lse x) - L| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log (n+1) + η)`. -/
 theorem logSumExp_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (hfin : ROps.IsFinite (logSumExp x)) (hu2 : unitRoundoff R ≤ 1 / 2)
-    (hn : GammaValid (unitRoundoff R) n)
-    (hθ : LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1) :
-    |toReal (logSumExp x) - Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| ≤
-      unitRoundoff R * |Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| +
-        (1 + unitRoundoff R) *
-          ((1 + ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R) *
-              (LogSumExp.sumRelErrorOfHugeSpread R (n + 1) /
-                (1 - LogSumExp.sumRelErrorOfHugeSpread R (n + 1))) +
-            ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R *
-              Real.log (n + 1) + underflowBound R) := by
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
+    (hfin : ROps.IsFinite x.logSumExp) (hu2 : unitRoundoff R ≤ 1 / 2)
+    (hn : GammaValid (unitRoundoff R) n) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let b' := ElementaryFnAccuracy.ulpBudget R ElementaryFn.log
+    let L := Real.logSumExp (toRealVec x)
+    let θ := LogSumExp.sumRelErrorOfHugeSpread R (n + 1)
+    θ < 1 →
+      |toReal x.logSumExp - L| ≤
+        u * |L| + (1 + u) * ((1 + b' * u) * (θ / (1 - θ)) + b' * u * Real.log (n + 1) + η) := by
+  intro u η b' L θ hθ
   obtain ⟨hS1, herr⟩ := LogSumExp.sumExpSub_error_le_of_huge_spread x hd hs hu2 hn
-  exact LogSumExp.logSumExp_error_le_of_sum_error_le x _
-    (LogSumExp.sumRelErrorOfHugeSpread_nonneg R (by simpa using hn)) hθ hd hs hfin hS1 herr
+  exact LogSumExp.logSumExp_error_le_of_sum_error_le x θ
+    (LogSumExp.sumRelErrorOfHugeSpread_nonneg R (by simpa using hn)) hd hs hfin hθ hS1 herr
 
 /-- **Max-shifted `softmax`, uniform version** (prototype `softmaxShift_err`): absolute error of
-`pᵢ = exp xᵢ / Σ exp xⱼ`, with `ε = LogSumExp.termErrorOfHugeSpread R`,
+`pᵢ = Real.softmax (toRealVec x) i`, with `ε = LogSumExp.termErrorOfHugeSpread R` and
 `θ = LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1`:
 `|fl(softmax x i) - pᵢ| ≤ (1 + u) (ε + θ pᵢ)/(1 - θ) + u pᵢ + η`. -/
 theorem softmax_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (i : Fin (n + 1)) (hfin : ROps.IsFinite (softmax x)[i])
-    (hu2 : unitRoundoff R ≤ 1 / 2) (hn : GammaValid (unitRoundoff R) n)
-    (hθ : LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1) :
-    |toReal (softmax x)[i] - Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])| ≤
-      (1 + unitRoundoff R) *
-          ((LogSumExp.termErrorOfHugeSpread R +
-              LogSumExp.sumRelErrorOfHugeSpread R (n + 1) *
-                (Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j]))) /
-            (1 - LogSumExp.sumRelErrorOfHugeSpread R (n + 1))) +
-        unitRoundoff R * (Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])) +
-        underflowBound R := by
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
+    (i : Fin (n + 1)) (hfin : ROps.IsFinite x.softmax[i])
+    (hu2 : unitRoundoff R ≤ 1 / 2) (hn : GammaValid (unitRoundoff R) n) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let p := Real.softmax (toRealVec x) i
+    let ε := LogSumExp.termErrorOfHugeSpread R
+    let θ := LogSumExp.sumRelErrorOfHugeSpread R (n + 1)
+    θ < 1 →
+      |toReal x.softmax[i] - p| ≤ (1 + u) * ((ε + θ * p) / (1 - θ)) + u * p + η := by
+  intro u η p ε θ hθ
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   have hle := toReal_le_toReal_maxEntry x hx
   obtain ⟨hS1, herr⟩ := LogSumExp.sumExpSub_error_le_of_huge_spread x hd hs hu2 hn
-  have hε := LogSumExp.termErrorOfHugeSpread_nonneg R
-  have := LogSumExp.softmax_error_le_of_sum_error_le x _ 0 _
-    (LogSumExp.sumRelErrorOfHugeSpread_nonneg R (by simpa using hn)) hθ le_rfl hε hs i hfin hS1
+  have hε : 0 ≤ ε := LogSumExp.termErrorOfHugeSpread_nonneg R
+  have := LogSumExp.softmax_error_le_of_sum_error_le x θ 0 ε
+    (LogSumExp.sumRelErrorOfHugeSpread_nonneg R (by simpa using hn)) le_rfl hε hs i hfin hθ hS1
     herr (fun he => by simpa using LogSumExp.exp_sub_error_le_of_huge_spread (hle i) (hd i) he hu2)
   refine this.trans (le_of_eq ?_)
   ring
 
 /-- **Max-shifted `logsumexp`, spread version** (prototype `lseShift_err_rel`): for a bound
 `A ≥ xᵢ - xⱼ` on the spread of the data and `θ = LogSumExp.sumRelError R (n + 1) A < 1`,
-`|fl(lse x) - log Σ exp xᵢ| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log (n+1) + η)`,
+`|fl(lse x) - L| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log (n+1) + η)`,
 about `u |L| + (N + b + A) u + b' u log N`: as good as the naive bound but valid for all
 inputs. -/
 theorem logSumExp_error_le (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (hfin : ROps.IsFinite (logSumExp x)) (hn : GammaValid (unitRoundoff R) n)
-    (hθ : LogSumExp.sumRelError R (n + 1) A < 1) :
-    |toReal (logSumExp x) - Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| ≤
-      unitRoundoff R * |Real.log (∑ i : Fin (n + 1), Real.exp (toReal x[i]))| +
-        (1 + unitRoundoff R) *
-          ((1 + ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R) *
-              (LogSumExp.sumRelError R (n + 1) A / (1 - LogSumExp.sumRelError R (n + 1) A)) +
-            ElementaryFnAccuracy.ulpBudget R ElementaryFn.log * unitRoundoff R *
-              Real.log (n + 1) + underflowBound R) := by
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
+    (hfin : ROps.IsFinite x.logSumExp) (hn : GammaValid (unitRoundoff R) n) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let b' := ElementaryFnAccuracy.ulpBudget R ElementaryFn.log
+    let L := Real.logSumExp (toRealVec x)
+    let θ := LogSumExp.sumRelError R (n + 1) A
+    θ < 1 →
+      |toReal x.logSumExp - L| ≤
+        u * |L| + (1 + u) * ((1 + b' * u) * (θ / (1 - θ)) + b' * u * Real.log (n + 1) + η) := by
+  intro u η b' L θ hθ
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   obtain ⟨hS1, herr⟩ := LogSumExp.sumExpSub_error_le x hA0
     (LogSumExp.maxEntry_sub_le_of_spread_le x hx hA) hd hs hn
-  exact LogSumExp.logSumExp_error_le_of_sum_error_le x _
-    (LogSumExp.sumRelError_nonneg R hA0 (by simpa using hn)) hθ hd hs hfin hS1 herr
+  exact LogSumExp.logSumExp_error_le_of_sum_error_le x θ
+    (LogSumExp.sumRelError_nonneg R hA0 (by simpa using hn)) hd hs hfin hθ hS1 herr
 
 /-- **Max-shifted `softmax`, spread version** (prototype `softmaxShift_err_rel`): for a bound
 `A ≥ xᵢ - xⱼ` on the spread of the data, `ε = LogSumExp.termError R A` and
 `θ = LogSumExp.sumRelError R (n + 1) A < 1`,
 `|fl(softmax x i) - pᵢ| ≤ (1 + u) ((ε + θ) pᵢ + η)/(1 - θ) + u pᵢ + η`: relative in
-`pᵢ = exp xᵢ / Σ exp xⱼ` up to underflow. -/
+`pᵢ = Real.softmax (toRealVec x) i` up to underflow. -/
 theorem softmax_error_le (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry))
-    (i : Fin (n + 1)) (hfin : ROps.IsFinite (softmax x)[i])
-    (hn : GammaValid (unitRoundoff R) n) (hθ : LogSumExp.sumRelError R (n + 1) A < 1) :
-    |toReal (softmax x)[i] - Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])| ≤
-      (1 + unitRoundoff R) *
-          (((LogSumExp.termError R A + LogSumExp.sumRelError R (n + 1) A) *
-                (Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])) +
-              underflowBound R) /
-            (1 - LogSumExp.sumRelError R (n + 1) A)) +
-        unitRoundoff R * (Real.exp (toReal x[i]) / ∑ j : Fin (n + 1), Real.exp (toReal x[j])) +
-        underflowBound R := by
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
+    (i : Fin (n + 1)) (hfin : ROps.IsFinite x.softmax[i])
+    (hn : GammaValid (unitRoundoff R) n) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let p := Real.softmax (toRealVec x) i
+    let ε := LogSumExp.termError R A
+    let θ := LogSumExp.sumRelError R (n + 1) A
+    θ < 1 →
+      |toReal x.softmax[i] - p| ≤ (1 + u) * (((ε + θ) * p + η) / (1 - θ)) + u * p + η := by
+  intro u η p ε θ hθ
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   have hle := toReal_le_toReal_maxEntry x hx
   have hA' := LogSumExp.maxEntry_sub_le_of_spread_le x hx hA
   obtain ⟨hS1, herr⟩ := LogSumExp.sumExpSub_error_le x hA0 hA' hd hs hn
-  exact LogSumExp.softmax_error_le_of_sum_error_le x _ _ _
-    (LogSumExp.sumRelError_nonneg R hA0 (by simpa using hn)) hθ (LogSumExp.termError_nonneg R hA0)
-    (LawfulRoundingROps.underflowBound_nonneg (R := R)) hs i hfin hS1 herr
+  exact LogSumExp.softmax_error_le_of_sum_error_le x θ ε η
+    (LogSumExp.sumRelError_nonneg R hA0 (by simpa using hn)) (LogSumExp.termError_nonneg R hA0)
+    (LawfulRoundingROps.underflowBound_nonneg (R := R)) hs i hfin hθ hS1 herr
     (fun he => LogSumExp.exp_sub_error_le (hle i) (hA' i) (hd i) he)
 
 end ShiftedBounds

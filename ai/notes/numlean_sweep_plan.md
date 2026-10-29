@@ -4303,3 +4303,39 @@ M21 + M22 + M24 + M25 for the naive part of `NumLean/Algorithms/LogSumExp.lean` 
   `((n - 1 : ℕ) : ℝ) * u < 1 → 0 < M → …` after the `let`s; the `softmaxNaive` example states its
   type with the `let`s of the theorem; the naive `#eval`s use `Float64^[3]`. The max-shifted part
   (still `Tensor R (Fin (n + 1))`, `Float`) is not touched.
+
+### s12
+
+M21 + M22 + M24 + M25 for the max-shifted part of `NumLean/Algorithms/LogSumExp.lean`, with the
+rules of `### s11`. Names unchanged (the scalar constants `NumLean.LogSumExp.*` and
+`exp_sub_error_le(_of_huge_spread)` are untouched); statements changed:
+
+- `sumExpSub`, `logSumExp`, `softmax` and every helper and bound take `x : R^[n + 1]` (was
+  `Tensor R (Fin (n + 1))`); `softmax` returns `R^[n + 1]`.
+- `let`s: `m := x.maxEntry`, `S' := ∑ i, Real.exp (toRealVec x i - toReal m)`,
+  `L := Real.logSumExp (toRealVec x)`, `p := Real.softmax (toRealVec x) i`,
+  `E := Real.exp (toRealVec x i - toReal m)`, `u`, `η`, `b'` (the `log` budget), `ε` (term error),
+  `θ` (relative error of the shifted sum).
+- `one_le_sum_exp_sub_maxEntry`: `1 ≤ S'`. `sumExpSub_error_le(_of_huge_spread)`:
+  `1 ≤ S' ∧ |toReal (x.sumExpSub m) - S'| ≤ θ * S'`.
+- `LogSumExp.logSumExp_error_le_of_sum_error_le (θ) (hθ0) hd hs hfin` and
+  `LogSumExp.softmax_error_le_of_sum_error_le (θ α β) (hθ0 hα hβ) hs i hfin`: the hypotheses
+  `θ < 1`, `1 ≤ S'`, `|toReal (x.sumExpSub m) - S'| ≤ θ * S'` (and the term bound
+  `IsFinite (exp (x[i] - m)) → |toReal (exp (x[i] - m)) - E| ≤ α * E + β`) moved after the `let`s,
+  in this order, as `→` premises.
+- The four public bounds take no `hθ` before the colon; they conclude `θ < 1 → …`.
+  `logSumExp_error_le(_of_huge_spread)`: `|toReal x.logSumExp - L| ≤
+  u * |L| + (1 + u) * ((1 + b' * u) * (θ / (1 - θ)) + b' * u * Real.log (n + 1) + η)`;
+  `softmax_error_le`: `|toReal x.softmax[i] - p| ≤
+  (1 + u) * (((ε + θ) * p + η) / (1 - θ)) + u * p + η`; `softmax_error_le_of_huge_spread`: the
+  same with `(ε + θ * p) / (1 - θ)`.
+- Proofs: `finFoldl_zero_add_error_le_of_approx` and
+  `IsRoundingModel.isFinite_of_isFinite_finFoldl_add` replace `Fin.foldl_eq_finRange_foldl` and
+  the `hSum` conversions (the file has no `Fin.foldl_eq_finRange_foldl` left);
+  `L = toReal m + log S'` is `Real.logSumExp_sub_const`, `p = E / S'` is
+  `Real.softmax_sub_const` (the former 5-line `hp`).
+- Module docstring: the max-shifted notation names the `let`s and lists the four bounds.
+- `Tests/LogSumExp.lean`: everything at `Float64` (the `maxEntry` tests too); the test-local
+  `Float.unitRoundoff_le_half` → `Float64.unitRoundoff_le_half`; the uniform `logSumExp`, the spread
+  `softmax` and the uniform shifted-sum examples state their type with the theorem's `let`s, the
+  others apply `hθ` as the last argument. `Tests/Audit.lean` needed no change (no name changed).

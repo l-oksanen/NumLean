@@ -9,14 +9,15 @@ public meta import NumLean
 @[expose] public section
 
 /-!
-# Tests of the max reduction `Tensor.maxEntry` and the naive `logsumexp`/`softmax`
+# Tests of the max reduction `Tensor.maxEntry` and the `logsumexp`/`softmax` algorithms
 
-The run-time value of `maxEntry` on a `Float^[4]` literal and its three exactness lemmas at
-`Float`; `logSumExpNaive` and `softmaxNaive` evaluated on a `Float64^[3]`, the `logSumExpNaive`
-bound at `Float64` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in (one constants-filled test), the
-`softmaxNaive` bound at `Float64` and the max-shifted bounds at `Float` through their named
-constants (`[ElementaryFnAccuracy Float64]` is an instance argument: core's libm has no accuracy
-instance).
+The run-time value of `maxEntry` on a `Float64^[4]` literal and its three exactness lemmas at
+`Float64`; `logSumExpNaive`, `softmaxNaive`, `logSumExp` and `softmax` evaluated on `Float64^[3]`
+literals (the naive `logSumExpNaive` overflows where the max-shifted `logSumExp` does not); the
+`logSumExpNaive` bound at `Float64` with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵` filled in (one
+constants-filled test); the `softmaxNaive` bound and the max-shifted bounds at `Float64` through
+their named constants (`[ElementaryFnAccuracy Float64]` is an instance argument: core's libm has
+no accuracy instance).
 -/
 
 namespace NumLean.Tests.LogSumExp
@@ -25,17 +26,17 @@ open NumLean NumLean.Rounding Tensor
 
 /-- info: 7.500000 -/
 #guard_msgs in
-#eval (⊞[1.0, -3, 7.5, 2] : Float^[4]).maxEntry
+#eval (⊞[1.0, -3, 7.5, 2] : Float64^[4]).maxEntry
 
-example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+example {n : ℕ} (x : Float64^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ROps.IsFinite x.maxEntry :=
   isFinite_maxEntry x hx
 
-example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i])
+example {n : ℕ} (x : Float64^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i])
     (i : Fin (n + 1)) : toReal x[i] ≤ toReal x.maxEntry :=
   toReal_le_toReal_maxEntry x hx i
 
-example {n : ℕ} (x : Float^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+example {n : ℕ} (x : Float64^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] :=
   exists_toReal_maxEntry_eq x hx
 
@@ -100,7 +101,7 @@ example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n])
 
 /-- info: 1000.000000 -/
 #guard_msgs in
-#eval logSumExp (⊞[1000.0, 0, -5] : Float^[3])
+#eval logSumExp (⊞[1000.0, 0, -5] : Float64^[3])
 
 /-- info: inf -/
 #guard_msgs in
@@ -108,68 +109,86 @@ example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n])
 
 /-- info: 1.000000 -/
 #guard_msgs in
-#eval (softmax (⊞[1000.0, 0, -5] : Float^[3]))[(0 : Fin 3)]
+#eval (softmax (⊞[1000.0, 0, -5] : Float64^[3]))[(0 : Fin 3)]
 
 /-- info: 0.000000 -/
 #guard_msgs in
-#eval (softmax (⊞[1000.0, 0, -5] : Float^[3]))[(2 : Fin 3)]
+#eval (softmax (⊞[1000.0, 0, -5] : Float64^[3]))[(2 : Fin 3)]
 
 /-- info: 0.665241 -/
 #guard_msgs in
-#eval (softmax (⊞[0.0, 1, 2] : Float^[3]))[(2 : Fin 3)]
+#eval (softmax (⊞[0.0, 1, 2] : Float64^[3]))[(2 : Fin 3)]
 
-/-- `unitRoundoff Float ≤ 1/2`, the hypothesis `u ≤ 1/2` of the uniform-spread bounds. -/
-theorem Float.unitRoundoff_le_half : unitRoundoff Float ≤ 1 / 2 := by
+/-- `unitRoundoff Float64 ≤ 1/2`, the hypothesis `u ≤ 1/2` of the uniform-spread bounds. -/
+theorem Float64.unitRoundoff_le_half : unitRoundoff Float64 ≤ 1 / 2 := by
   rw [Float64.unitRoundoff_eq_two_zpow]; norm_num
 
-/-! The max-shifted bounds at `Float`, through their named constants
-(`LogSumExp.sumRelErrorOfHugeSpread`, `LogSumExp.sumRelError`, `LogSumExp.termError`, ...). -/
+/-! The max-shifted bounds at `Float64`, through their named constants
+(`LogSumExp.sumRelErrorOfHugeSpread`, `LogSumExp.sumRelError`, `LogSumExp.termError`, ...); the
+hypothesis `θ < 1` is the last argument. -/
 
 /-- The shifted sum, uniform version. -/
-example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1])
+example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n + 1])
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (hn : GammaValid (unitRoundoff Float) n) :=
-  LogSumExp.sumExpSub_error_le_of_huge_spread x hd hs Float.unitRoundoff_le_half hn
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry)) (hn : GammaValid (unitRoundoff Float64) n) :
+    let m := x.maxEntry
+    let S' := ∑ i, Real.exp (toRealVec x i - toReal m)
+    let θ := LogSumExp.sumRelErrorOfHugeSpread Float64 (n + 1)
+    1 ≤ S' ∧ |toReal (x.sumExpSub m) - S'| ≤ θ * S' :=
+  LogSumExp.sumExpSub_error_le_of_huge_spread x hd hs Float64.unitRoundoff_le_half hn
 
 /-- The shifted sum, spread version. -/
-example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1]) {A : ℝ}
+example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n + 1]) {A : ℝ}
     (hA0 : 0 ≤ A) (hA : ∀ i : Fin (n + 1), toReal x.maxEntry - toReal x[i] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (hn : GammaValid (unitRoundoff Float) n) :=
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry)) (hn : GammaValid (unitRoundoff Float64) n) :=
   LogSumExp.sumExpSub_error_le x hA0 hA hd hs hn
 
 /-- `logSumExp`, uniform version. -/
-example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1])
+example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n + 1])
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (hfin : ROps.IsFinite (logSumExp x))
-    (hn : GammaValid (unitRoundoff Float) n)
-    (hθ : LogSumExp.sumRelErrorOfHugeSpread Float (n + 1) < 1) :=
-  logSumExp_error_le_of_huge_spread x hd hs hfin Float.unitRoundoff_le_half hn hθ
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry)) (hfin : ROps.IsFinite x.logSumExp)
+    (hn : GammaValid (unitRoundoff Float64) n) :
+    let u := unitRoundoff Float64
+    let η := underflowBound Float64
+    let b' := ElementaryFnAccuracy.ulpBudget Float64 ElementaryFn.log
+    let L := Real.logSumExp (toRealVec x)
+    let θ := LogSumExp.sumRelErrorOfHugeSpread Float64 (n + 1)
+    θ < 1 →
+      |toReal x.logSumExp - L| ≤
+        u * |L| + (1 + u) * ((1 + b' * u) * (θ / (1 - θ)) + b' * u * Real.log (n + 1) + η) :=
+  logSumExp_error_le_of_huge_spread x hd hs hfin Float64.unitRoundoff_le_half hn
 
 /-- `softmax`, uniform version. -/
-example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1])
+example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n + 1])
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (i : Fin (n + 1))
-    (hfin : ROps.IsFinite (softmax x)[i]) (hn : GammaValid (unitRoundoff Float) n)
-    (hθ : LogSumExp.sumRelErrorOfHugeSpread Float (n + 1) < 1) :=
-  softmax_error_le_of_huge_spread x hd hs i hfin Float.unitRoundoff_le_half hn hθ
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry)) (i : Fin (n + 1))
+    (hfin : ROps.IsFinite x.softmax[i]) (hn : GammaValid (unitRoundoff Float64) n)
+    (hθ : LogSumExp.sumRelErrorOfHugeSpread Float64 (n + 1) < 1) :=
+  softmax_error_le_of_huge_spread x hd hs i hfin Float64.unitRoundoff_le_half hn hθ
 
 /-- `logSumExp`, spread version. -/
-example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1]) (A : ℝ) (hA0 : 0 ≤ A)
+example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n + 1]) (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (hfin : ROps.IsFinite (logSumExp x))
-    (hn : GammaValid (unitRoundoff Float) n)
-    (hθ : LogSumExp.sumRelError Float (n + 1) A < 1) :=
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry)) (hfin : ROps.IsFinite x.logSumExp)
+    (hn : GammaValid (unitRoundoff Float64) n)
+    (hθ : LogSumExp.sumRelError Float64 (n + 1) A < 1) :=
   logSumExp_error_le x A hA0 hA hd hs hfin hn hθ
 
 /-- `softmax`, spread version. -/
-example [ElementaryFnAccuracy Float] {n : ℕ} (x : Float^[n + 1]) (A : ℝ) (hA0 : 0 ≤ A)
+example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n + 1]) (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
-    (hs : ROps.IsFinite (sumExpSub x x.maxEntry)) (i : Fin (n + 1))
-    (hfin : ROps.IsFinite (softmax x)[i]) (hn : GammaValid (unitRoundoff Float) n)
-    (hθ : LogSumExp.sumRelError Float (n + 1) A < 1) :=
-  softmax_error_le x A hA0 hA hd hs i hfin hn hθ
+    (hs : ROps.IsFinite (x.sumExpSub x.maxEntry)) (i : Fin (n + 1))
+    (hfin : ROps.IsFinite x.softmax[i]) (hn : GammaValid (unitRoundoff Float64) n) :
+    let u := unitRoundoff Float64
+    let η := underflowBound Float64
+    let p := Real.softmax (toRealVec x) i
+    let ε := LogSumExp.termError Float64 A
+    let θ := LogSumExp.sumRelError Float64 (n + 1) A
+    θ < 1 →
+      |toReal x.softmax[i] - p| ≤ (1 + u) * (((ε + θ) * p + η) / (1 - θ)) + u * p + η :=
+  softmax_error_le x A hA0 hA hd hs i hfin hn
 
 end NumLean.Tests.LogSumExp
