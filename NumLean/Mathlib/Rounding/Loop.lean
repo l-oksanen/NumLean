@@ -11,7 +11,9 @@ bodies is `l.foldl (fun acc a => acc + h a) 0`. Its first addition `0 + h a₀` 
 field `toReal_zero_add` of the rounding model, `0 + a`), so the loop is a summation tree of depth
 `l.length - 1` and the bounds of `Approx` and `SumOrders` apply. This is a port of the prototype
 `LeanRounding/BLAS.lean` (`loopSum_err`, `sum_err`, `dot_err`) and `Complex.lean` (`loop_two_err`)
-from `Fin n` to an arbitrary list `l`.
+from `Fin n` to an arbitrary list `l`. The `Fin n` forms `finFoldl_zero_add_error_le_of_approx` and
+`IsRoundingModel.isFinite_of_isFinite_finFoldl_add` (a `Fin.foldl` loop, `∑ i` sums) are derived
+from the list versions.
 
 The statements are pure real analysis: no NumLean types, only an interpretation `toReal`, a
 finiteness predicate and a rounding model `IsRoundingModel`.
@@ -101,6 +103,31 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
       cases o <;> rfl
     rw [e3] at this
     exact this
+
+/-- `Fin.foldl` form of `IsRoundingModel.isFinite_of_isFinite_foldl_add`: a finite loop result
+`Fin.foldl n (fun s i => s + h i) init` has a finite initial value and finite terms. -/
+theorem IsRoundingModel.isFinite_of_isFinite_finFoldl_add
+    (hR : IsRoundingModel toReal IsFinite u η) {n : ℕ} (h : Fin n → R) (init : R)
+    (hfin : IsFinite (Fin.foldl n (fun s i => s + h i) init)) :
+    IsFinite init ∧ ∀ i, IsFinite (h i) := by
+  rw [Fin.foldl_eq_finRange_foldl] at hfin
+  obtain ⟨h1, h2⟩ := hR.isFinite_of_isFinite_foldl_add (List.finRange n) h init hfin
+  exact ⟨h1, fun i => h2 i (List.mem_finRange i)⟩
+
+/-- **`Fin.foldl` loop summation of approximate terms.** If each computed term `h i` approximates
+`g i` within `ε i`, the loop `acc := 0; acc := acc + h i` over `Fin n` approximates `Σ g i` within
+`γ_{n-1} Σ (|g i| + ε i) + Σ ε i`. The `Fin n` form of `foldl_zero_add_error_le_of_approx`. -/
+theorem finFoldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite u η)
+    {n : ℕ} (h : Fin n → R) (g ε : Fin n → ℝ)
+    (hleaf : ∀ i, IsFinite (h i) → |toReal (h i) - g i| ≤ ε i)
+    (hfin : IsFinite (Fin.foldl n (fun s i => s + h i) 0))
+    (hn : GammaValid u (n - 1)) :
+    |toReal (Fin.foldl n (fun s i => s + h i) 0) - ∑ i, g i|
+      ≤ gamma u (n - 1) * ∑ i, (|g i| + ε i) + ∑ i, ε i := by
+  rw [Fin.foldl_eq_finRange_foldl] at hfin ⊢
+  have := foldl_zero_add_error_le_of_approx hR (List.finRange n) h g ε
+    (fun i _ => hleaf i) hfin (by simpa using hn)
+  simpa [Fin.sum_univ_def] using this
 
 /-- **Loop summation of exact terms.** `|fl(Σ h a) - Σ h a| ≤ γ_{N-1} Σ |h a|`. -/
 theorem foldl_zero_add_error_le (hR : IsRoundingModel toReal IsFinite u η)

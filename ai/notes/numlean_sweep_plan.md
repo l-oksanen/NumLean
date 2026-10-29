@@ -4260,3 +4260,16 @@ M24: reference functions in `NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.le
 - Removed: `Real.log_sum_exp_shift` → `Real.logSumExp_sub_const` (`log Σ exp (y i) = m + log Σ
   exp (y i - m)` is that lemma at `c := m`, after unfolding `logSumExp`); its one use in
   `NumLean/Algorithms/LogSumExp.lean` (`logSumExp_error_le`, `hL`) is rewritten.
+
+### s10
+
+M25: `Fin.foldl` forms of the loop lemmas, in `NumLean/Mathlib/Rounding/Loop.lean` (namespace
+`NumLean.Rounding`), both proved from the list versions with `Fin.foldl_eq_finRange_foldl`,
+`List.finRange` and `Fin.sum_univ_def`; the module docstring names them. The names are as in the
+plan.
+
+- `finFoldl_zero_add_error_le_of_approx`: for `h : Fin n → R`, `g ε : Fin n → ℝ`,
+  `|toReal (Fin.foldl n (fun s i => s + h i) 0) - ∑ i, g i| ≤ gamma u (n - 1) * ∑ i, (|g i| + ε i)
+  + ∑ i, ε i`.
+- `IsRoundingModel.isFinite_of_isFinite_finFoldl_add`: `IsFinite (Fin.foldl n (fun s i => s + h i)
+  init)` gives `IsFinite init ∧ ∀ i, IsFinite (h i)`.
