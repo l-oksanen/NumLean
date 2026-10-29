@@ -19,12 +19,12 @@ variable {p q r : HTuple.Profile}
 
 /-- Evaluate an affine `HTupleMap`. -/
 def eval [Zero J] [Add J] [SMul I J] (f : HTupleMap J p q) (x : HTuple I p) : HTuple J q :=
-  f.offset + x.inner f.stride
+  f.offset + x.dot f.stride
 
 @[simp]
 theorem eval_mk [Zero J] [Add J] [SMul I J]
     (offset : HTuple J q) (strides : HTuple (HTuple J q) p) (x : HTuple I p) :
-    (HTupleMap.mk offset strides).eval x = offset + x.inner strides := rfl
+    (HTupleMap.mk offset strides).eval x = offset + x.dot strides := rfl
 
 /-- Apply a natural-number affine map as a function. -/
 instance : CoeFun (HTupleMap Nat p q) (fun _ => HTuple Nat p → HTuple Nat q) := ⟨eval⟩
@@ -53,8 +53,8 @@ theorem eval_const [Semiring I] [AddCommMonoid K] [Module I K]
 /-- Compose affine `HTupleMap`s. -/
 def comp [Zero K] [Add K] [SMul J K] (g : HTupleMap K q r) (f : HTupleMap J p q) :
     HTupleMap K p r where
-  offset := g.offset + f.offset.inner g.stride
-  stride := f.stride.map fun fs => fs.inner g.stride
+  offset := g.offset + f.offset.dot g.stride
+  stride := f.stride.map fun fs => fs.dot g.stride
 
 @[simp]
 theorem eval_comp [Semiring I] [Semiring J] [AddCommMonoid K] [Module I J]
@@ -62,7 +62,7 @@ theorem eval_comp [Semiring I] [Semiring J] [AddCommMonoid K] [Module I J]
     (g : HTupleMap K q r) (f : HTupleMap J p q) (x : HTuple I p) :
     (g.comp f).eval x = g.eval (f.eval x) := by
   simp [comp, eval]
-  rw [HTuple.inner_add_left, HTuple.inner_map_inner]
+  rw [HTuple.dot_add_left, HTuple.dot_map_dot]
   simp [add_assoc]
 
 /-- Project the left component of a product-valued affine map. -/
@@ -76,8 +76,8 @@ theorem eval_fst [Zero K] [Add K] [SMul I K] (f : HTupleMap K p (.prod q r))
     f.fst.eval i = (f.eval i).fst := by
   cases f with | mk offset stride =>
   cases offset with | prod offset₀ offset₁ =>
-  simp [fst, eval, HTuple.inner_map_prod_fst]
-  cases i.inner stride with | prod x y => rfl
+  simp [fst, eval, HTuple.dot_map_prod_fst]
+  cases i.dot stride with | prod x y => rfl
 
 /-- Project the right component of a product-valued affine map. -/
 def snd (f : HTupleMap K p (.prod q r)) : HTupleMap K p r where
@@ -90,8 +90,8 @@ theorem eval_snd [Zero K] [Add K] [SMul I K] (f : HTupleMap K p (.prod q r))
     f.snd.eval i = (f.eval i).snd := by
   cases f with | mk offset stride =>
   cases offset with | prod offset₀ offset₁ =>
-  simp [snd, eval, HTuple.inner_map_prod_snd]
-  cases i.inner stride with | prod x y => rfl
+  simp [snd, eval, HTuple.dot_map_prod_snd]
+  cases i.dot stride with | prod x y => rfl
 
 /-- Pair two affine maps with the same source profile. -/
 def prod (f : HTupleMap K p q) (g : HTupleMap K p r) : HTupleMap K p (.prod q r) where
@@ -104,7 +104,7 @@ theorem eval_prod [Zero K] [Add K] [SMul I K] (f : HTupleMap K p q) (g : HTupleM
     (f.prod g).eval i = HTuple.prod (f.eval i) (g.eval i) := by
   cases f with | mk offset₀ stride₀ =>
   cases g with | mk offset₁ stride₁ =>
-  simp [prod, eval, HTuple.inner_map₂_prod]
+  simp [prod, eval, HTuple.dot_map₂_prod]
 
 /-- Cast an affine map across definitionally/simp-equal source and destination profiles. -/
 def cast {p q : HTuple.Profile} (f : HTupleMap K p q) (p' q' : HTuple.Profile)
@@ -138,7 +138,7 @@ def rowMajorMap (shape : HTuple Nat q) : HTupleMap Nat q .leaf where
 @[simp]
 theorem eval_rowMajorMap (shape : HTuple Nat q) (i : HTuple Nat q) :
     rowMajorMap shape i = h(i.rowMajorIndex shape) := by
-  simp [rowMajorMap, HTuple.rowMajorIndex_eq_inner_rowMajorStride, HTuple.inner_map_leaf]
+  simp [rowMajorMap, HTuple.rowMajorIndex_eq_dot_rowMajorStride, HTuple.dot_map_leaf]
 
 /-- The row-major map sends coordinates bounded by `shape` into `0...shape.numel`. -/
 theorem eval_rowMajorMap_lt_card {shape : HTuple Nat q} {i : HTuple Nat q}
@@ -155,7 +155,7 @@ def colMajorMap (shape : HTuple Nat q) : HTupleMap Nat q .leaf where
 @[simp]
 theorem eval_colMajorMap (shape : HTuple Nat q) (i : HTuple Nat q) :
     colMajorMap shape i = h(i.colMajorIndex shape) := by
-  simp [colMajorMap, HTuple.colMajorIndex_eq_inner_colMajorStride, HTuple.inner_map_leaf]
+  simp [colMajorMap, HTuple.colMajorIndex_eq_dot_colMajorStride, HTuple.dot_map_leaf]
 
 /-- The column-major map sends coordinates bounded by `shape` into `0...shape.numel`. -/
 theorem eval_colMajorMap_lt_card {shape : HTuple Nat q} {i : HTuple Nat q}

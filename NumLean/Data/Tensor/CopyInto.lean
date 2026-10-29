@@ -23,7 +23,7 @@ theorem copySlice_id_eq {n : Nat} (x dst : Tensor K (Fin n)) :
   intro i
   have hmem : (i : ℕ) ∈ (Layout.id h(n)).rangeNat := ⟨⟨h(i.1), by simp⟩, by simp⟩
   have hinv : (↑((Layout.id h(n)).rangeNatInv i.1 hmem).val : ℕ) = i.1 := by
-    simpa using (Layout.id h(n)).eval_rangeNatInv i.1 hmem
+    simp
   rw [getElem_fin_eq_getElem_nat, TensorType.getElem_copySlice]
   simp only [hmem, ↓reduceDIte]
   rw [getElem_fin_eq_getElem_nat]

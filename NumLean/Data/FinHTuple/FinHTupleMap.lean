@@ -135,7 +135,7 @@ def strided1D {len n : Nat} (off inc : Nat)
     simp only [HTuple.elementwiseLT_leaf] at hi ⊢
     have hinc : 0 < inc := Nat.pos_of_ne_zero hb.2
     have hidx : i * inc < len * inc := Nat.mul_lt_mul_of_pos_right hi hinc
-    simp [HTupleMap.eval, HTuple.inner, HTuple.innerWith]
+    simp [HTupleMap.eval, HTuple.dot, HTuple.dotWith]
     omega
 
 /-- Rank-1 contiguous map `i ↦ off + i`. -/
@@ -147,7 +147,7 @@ theorem eval_strided1D {len n : Nat} (off inc : Nat)
     (hb : off + len * inc ≤ n ∧ inc ≠ 0) (i : HTuple Nat .leaf) :
     strided1D off inc hb i = h(off + i.toScalar * inc) := by
   cases i
-  simp [strided1D, eval, HTupleMap.eval, HTuple.inner, HTuple.innerWith, nsmul_eq_mul]
+  simp [strided1D, eval, HTupleMap.eval, HTuple.dot, HTuple.dotWith, nsmul_eq_mul]
 
 @[simp]
 theorem eval_contiguous1D {len n : Nat} (off : Nat) (hb : off + len ≤ n)
@@ -171,7 +171,7 @@ theorem eval_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     g.comp f i = g (f i) := by
   simp [comp, eval]
 
-/-- Compose bounded affine maps when the inner map is known to land in the outer source. -/
+/-- Compose bounded affine maps when the dot map is known to land in the outer source. -/
 def compCast {mid outerSrc : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap outerSrc dst) (f : FinHTupleMap src mid)
     (hcast : ∀ i : HTuple Nat p, i <ₑ src → f.toHTupleMap.eval i <ₑ outerSrc) :

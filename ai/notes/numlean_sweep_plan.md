@@ -3563,6 +3563,17 @@ extra forwarding call `Nat.cast → Nat.cast` through the file-local `NatCast`, 
 `ofFn` / `Nat.unaryCast` underneath. `Tests/VectorSpaceDiamonds.lean` and `lake build NumLeanAll Tests`
 pass with no new warning.
 
+### s12: `HTuple.inner` → `HTuple.dot` (V28, 2026-10-29)
+
+`HTuple.inner idx stride = ∑ idxᵢ • strideᵢ` has no conjugation, so it is not an inner product, and its
+name collided with Mathlib's `inner`. Renamed `HTuple.inner` → `HTuple.dot`, `HTuple.innerWith` →
+`HTuple.dotWith` and every `inner_*` lemma about them to `dot_*` (also
+`rowMajorIndex_eq_dot_rowMajorStride`, `colMajorIndex_eq_dot_colMajorStride`, `map_dot_basisTuple`).
+Bodies and attributes are unchanged, so the compiled code is unchanged. `dot` is the conventional
+“index · stride” of strided layouts. `linearCombination` was rejected: Mathlib's
+`Fintype.linearCombination` takes the vectors first and the coefficients second and is a linear map,
+not a function of two tuples. The Mathlib `inner`/`⟪⟫` and the `inner_eq_sum*` lemmas are untouched.
+
 ## Phase 7: Mathlib layer, algorithms, leftovers, docs
 Workflow-step-build: changed
 

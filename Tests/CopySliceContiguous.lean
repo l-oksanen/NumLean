@@ -50,15 +50,15 @@ def wideRows (off : Nat) (h : off + 5 + 2 < 20 := by omega) : Layout h(2, 3) h(2
     cases i with | prod a b =>
     cases a with | leaf a =>
     cases b with | leaf b =>
-    simp [HTupleMap.eval, HTuple.inner, HTuple.innerWith] at hi ⊢
+    simp [HTupleMap.eval, HTuple.dot, HTuple.dotWith] at hi ⊢
     omega
 
 theorem injective_wideRows (off : Nat) (h : off + 5 + 2 < 20) : (wideRows off h).Injective := by
   intro ⟨.prod (.leaf a) (.leaf b), ha⟩ ⟨.prod (.leaf c) (.leaf d), hc⟩ e
   apply FinHTuple.ext
   have hval := congrArg FinHTuple.val e
-  simp [FinHTupleMap.evalFin, FinHTupleMap.eval, wideRows, HTupleMap.eval, HTuple.inner,
-    HTuple.innerWith] at hval ha hc ⊢
+  simp [FinHTupleMap.evalFin, FinHTupleMap.eval, wideRows, HTupleMap.eval, HTuple.dot,
+    HTuple.dotWith] at hval ha hc ⊢
   omega
 
 /-- Source `i ↦ off` for `i < 4` (stride 0). -/
@@ -67,7 +67,7 @@ def broadcast4 (off : Nat) (h : off < 20 := by omega) : Layout h(4) h(20) where
   inBounds := by
     intro i hi
     cases i with | leaf a =>
-    simp [HTupleMap.eval, HTuple.inner, HTuple.innerWith]
+    simp [HTupleMap.eval, HTuple.dot, HTuple.dotWith]
     omega
 
 /-- Rank 0: the single index maps to `off`. -/

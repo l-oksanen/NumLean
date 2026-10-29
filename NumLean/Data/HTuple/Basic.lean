@@ -376,16 +376,16 @@ theorem setElem_leaf [SetElem cont idx elem dom]
   | .prod _ _, .prod fst snd => prod (fold leaf prod fst) (fold leaf prod snd)
 
 /-- Sum a leafwise operation over two hierarchical tuples of the same profile. -/
-@[inline, specialize] def innerWith {α : Type u} {β : Type v} {γ : Type w} [Zero γ] [Add γ]
+@[inline, specialize] def dotWith {α : Type u} {β : Type v} {γ : Type w} [Zero γ] [Add γ]
     (f : α → β → γ) : {p : Profile} → HTuple α p → HTuple β p → γ
   | .leaf, .leaf a, .leaf b => f a b
   | .unit, .unit, .unit => 0
-  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => innerWith f x₀ y₀ + innerWith f x₁ y₁
+  | .prod _ _, .prod x₀ x₁, .prod y₀ y₁ => dotWith f x₀ y₀ + dotWith f x₁ y₁
 
-/-- Natural semimodule inner product over matching hierarchical tuples. -/
-@[inline, specialize] def inner {α : Type u} {β : Type v} [Zero β] [Add β] [SMul α β] {p : Profile}
+/-- Natural semimodule dot product `∑ idxᵢ • strideᵢ` over matching hierarchical tuples. -/
+@[inline, specialize] def dot {α : Type u} {β : Type v} [Zero β] [Add β] [SMul α β] {p : Profile}
     (idx : HTuple α p) (stride : HTuple β p) : β :=
-  innerWith (fun n d => n • d) idx stride
+  dotWith (fun n d => n • d) idx stride
 
 /-- Number of elements in the bounded rectangle `0...shape`. -/
 @[inline] def numel {p : Profile} : HTuple Nat p → Nat
@@ -442,8 +442,8 @@ theorem rowMajorIndex_prod_leaf_leaf (i j n m : Nat) :
   | .prod _ _, .prod l r =>
       .prod (colMajorUnflatten l (i % l.numel)) (colMajorUnflatten r (i / l.numel))
 
-theorem inner_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
-    i.inner (stride.map (fun x => n * x)) = n * i.inner stride := by
+theorem dot_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
+    i.dot (stride.map (fun x => n * x)) = n * i.dot stride := by
   induction p with
   | unit =>
       cases i
@@ -457,48 +457,48 @@ theorem inner_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
   | prod p q hp hq =>
       cases i with | prod il ir =>
       cases stride with | prod sl sr =>
-      change il.inner (sl.map (fun x => n * x)) + ir.inner (sr.map (fun x => n * x)) =
-        n * (il.inner sl + ir.inner sr)
+      change il.dot (sl.map (fun x => n * x)) + ir.dot (sr.map (fun x => n * x)) =
+        n * (il.dot sl + ir.dot sr)
       rw [hp il sl, hq ir sr, Nat.left_distrib]
 
 /-- Recursive row-major indexing agrees with evaluating against the row-major stride. -/
-theorem rowMajorIndex_eq_inner_rowMajorStride {p : Profile} (i shape : HTuple Nat p) :
-    rowMajorIndex i shape = i.inner (rowMajorStride shape) := by
+theorem rowMajorIndex_eq_dot_rowMajorStride {p : Profile} (i shape : HTuple Nat p) :
+    rowMajorIndex i shape = i.dot (rowMajorStride shape) := by
   induction p with
   | unit =>
       cases i
       cases shape
-      simp [rowMajorIndex, rowMajorStride, inner, innerWith]
+      simp [rowMajorIndex, rowMajorStride, dot, dotWith]
   | leaf =>
       cases i with | leaf i =>
       cases shape with | leaf shape =>
-      simp [rowMajorIndex, rowMajorStride, inner, innerWith]
+      simp [rowMajorIndex, rowMajorStride, dot, dotWith]
   | prod p q hp hq =>
       cases i with | prod il ir =>
       cases shape with | prod sl sr =>
       change rowMajorIndex ir sr + sr.numel * rowMajorIndex il sl =
-        il.inner ((rowMajorStride sl).map (fun x => sr.numel * x)) + ir.inner (rowMajorStride sr)
-      rw [hp il sl, hq ir sr, inner_map_mul_left]
+        il.dot ((rowMajorStride sl).map (fun x => sr.numel * x)) + ir.dot (rowMajorStride sr)
+      rw [hp il sl, hq ir sr, dot_map_mul_left]
       omega
 
 /-- Recursive column-major indexing agrees with evaluating against the column-major stride. -/
-theorem colMajorIndex_eq_inner_colMajorStride {p : Profile} (i shape : HTuple Nat p) :
-    colMajorIndex i shape = i.inner (colMajorStride shape) := by
+theorem colMajorIndex_eq_dot_colMajorStride {p : Profile} (i shape : HTuple Nat p) :
+    colMajorIndex i shape = i.dot (colMajorStride shape) := by
   induction p with
   | unit =>
       cases i
       cases shape
-      simp [colMajorIndex, colMajorStride, inner, innerWith]
+      simp [colMajorIndex, colMajorStride, dot, dotWith]
   | leaf =>
       cases i with | leaf i =>
       cases shape with | leaf shape =>
-      simp [colMajorIndex, colMajorStride, inner, innerWith]
+      simp [colMajorIndex, colMajorStride, dot, dotWith]
   | prod p q hp hq =>
       cases i with | prod il ir =>
       cases shape with | prod sl sr =>
       change colMajorIndex il sl + sl.numel * colMajorIndex ir sr =
-        il.inner (colMajorStride sl) + ir.inner ((colMajorStride sr).map (fun x => sl.numel * x))
-      rw [hp il sl, hq ir sr, inner_map_mul_left]
+        il.dot (colMajorStride sl) + ir.dot ((colMajorStride sr).map (fun x => sl.numel * x))
+      rw [hp il sl, hq ir sr, dot_map_mul_left]
 
 /-- The leaf values of a hierarchical tuple in left-to-right order. -/
 @[inline] def toList {α : Type u} : {p : Profile} → HTuple α p → List α
