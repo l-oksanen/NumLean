@@ -95,10 +95,6 @@ static lean_obj_res mk_complex64(double re, double im) {
     return o;
 }
 
-static lean_obj_res ensure_exclusive(lean_obj_arg a) {
-    return lean_is_exclusive(a) ? a : lean_copy_byte_array(a);
-}
-
 static inline double *doubles(lean_obj_arg a) { return (double *)lean_sarray_cptr(a); }
 
 /* acc += sum over the row-major multi-index of `shape` (axes `dim..`) of x[i] * y[i], or of
@@ -349,7 +345,7 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemv(
     const size_t *xStr = desc_take(&d, rc);
     size_t yOff = desc_next(&d);
     const size_t *yStr = desc_take(&d, ra);
-    y = ensure_exclusive(y);
+    y = lean_sarray_ensure_exclusive(y);
     double *yp = doubles(y);
     const double *ap = doubles(A);
     const double *xp = doubles(x);
@@ -408,7 +404,7 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
     size_t cOff = desc_next(&d);
     const size_t *cIStr = desc_take(&d, ri);
     const size_t *cJStr = desc_take(&d, rj);
-    C = ensure_exclusive(C);
+    C = lean_sarray_ensure_exclusive(C);
     double *cp = doubles(C);
     const double *ap = doubles(A);
     const double *bp = doubles(B);
@@ -483,7 +479,7 @@ attribute is per function, so the code of the other kernels is unchanged (a file
 /* xs[k] := a * xs[k], k < 2n */
 NUMLEAN_ALIGN_LOOPS LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(
         double a, size_t n, lean_obj_arg xs) {
-    xs = ensure_exclusive(xs);
+    xs = lean_sarray_ensure_exclusive(xs);
     double *p = doubles(xs);
     for (size_t k = 0; k < 2 * n; ++k) p[k] = a * p[k];
     return xs;
@@ -492,7 +488,7 @@ NUMLEAN_ALIGN_LOOPS LEAN_EXPORT lean_obj_res numlean_complex64_real_scal(
 /* ys[k] := ys[k] + a * xs[k], k < 2n */
 NUMLEAN_ALIGN_LOOPS LEAN_EXPORT lean_obj_res numlean_complex64_real_axpy(
         double a, size_t n, b_lean_obj_arg xs, lean_obj_arg ys) {
-    ys = ensure_exclusive(ys);
+    ys = lean_sarray_ensure_exclusive(ys);
     const double *x = doubles(xs);
     double *y = doubles(ys);
     for (size_t k = 0; k < 2 * n; ++k) y[k] = y[k] + a * x[k];

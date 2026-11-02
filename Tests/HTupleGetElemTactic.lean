@@ -83,7 +83,7 @@ variable {n} (t : Tensor h(n,20,30)) (hn : n > 10)
 #guard_msgs in
 #check t[h(2,3,4)]
 
-/-- info: fun i h => t[i] : (i : HTuple ℕ (hp(•, •, •))) → (i ∈ h(0, 0, 5)...h(10, 20, 10)) → Float -/
+/-- info: fun i h => t[i] : (i : HTuple ℕ (hp(•, •, •))) → i ∈ h(0, 0, 5)...h(10, 20, 10) → Float -/
 #guard_msgs in
 #check fun (i) (h : i ∈ h(0, 0, 5)...h(10, 20, 10)) => t[i]
 

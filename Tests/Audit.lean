@@ -10,8 +10,8 @@ public import NumLean
 At build time, every safe constant that is defined in a module `NumLean` or `NumLean.*` must depend
 only on the three standard axioms `propext`, `Classical.choice` and `Quot.sound`. The check runs
 once, in the `#audit_numlean_axioms` command below, and is silent on success. It fails on
-`sorryAx`, on `Lean.ofReduceBool`/`Lean.trustCompiler` (from the native-code decision tactic), on `lcProof` in safe
-code, and on any declared postulate.
+`sorryAx`, on the per-theorem axiom `<theorem>._native.native_decide.ax_*` of the native-code decision
+tactic, on `lcProof` in safe code, and on any declared postulate.
 
 What is covered and what is not:
 
@@ -88,12 +88,18 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
     unless names.contains n do
       throwError "audit did not check `{n}`"
 
-/-- Negative test: the per-constant check flags a core postulate. -/
+/-- A theorem proved by the native-code decision tactic, for the negative test only. This module
+is not a library module, so `#audit_numlean_axioms` does not check it. -/
+theorem nativeDecideWitness : 2 ^ 10 = 1024 := by native_decide
+
+/-- Negative test: the per-constant check flags `sorryAx` and the axiom of `native_decide`. -/
 elab "#audit_negative_test" : command => liftTermElabM do
-  for n in [``Lean.ofReduceBool, ``sorryAx] do
-    let off ← offendingAxioms n
-    unless off.contains n do
-      throwError "audit did not flag the postulate `{n}`: {off.toList}"
+  let off ← offendingAxioms ``sorryAx
+  unless off.contains ``sorryAx do
+    throwError "audit did not flag the postulate `sorryAx`: {off.toList}"
+  let off ← offendingAxioms ``nativeDecideWitness
+  unless off.any fun a => (`native_decide).isSuffixOf a.getPrefix do
+    throwError "audit did not flag the axiom of `native_decide`: {off.toList}"
   -- A constant that uses only the standard axioms is not flagged.
   let off ← offendingAxioms ``Nat.add_comm
   unless off.isEmpty do

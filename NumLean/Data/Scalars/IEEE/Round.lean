@@ -352,6 +352,21 @@ theorem toReal_roundWithAccuracy_exact (spec : Format) (s : Sign) (m : ℕ) (e :
   rw [this]
   exact h2.2
 
+/-- Above the target exponent `roundWithAccuracy` of an exact mantissa drops no bit and keeps the
+mantissa and the exponent as given. -/
+theorem roundWithAccuracy_exact_of_targetExponent_lt (spec : Format) (s : Sign) (m : ℕ) (e : ℤ)
+    (hm : 0 < m) (he : spec.targetExponent (totalExponent m e) < e) :
+    roundWithAccuracy spec s m e .exact = .finite s m e hm := by
+  have hs : (spec.targetExponent (totalExponent m e) - e).toNat = 0 := by omega
+  have hshift : shiftToTargetExponent spec m e .exact = (⟨m, false, false⟩, e) := by
+    simp only [shiftToTargetExponent, shiftToExponent, hs, Nat.cast_zero, add_zero]
+    rfl
+  rw [roundWithAccuracy_eq, hshift]
+  change finish spec s m e = _
+  unfold finish
+  rw [hshift]
+  exact dite_eq_right hm.ne'
+
 /-- Half a unit in the last place is at most `unitRoundoff * |v| + underflowBound`. -/
 theorem half_ulp_le (spec : Format) (m : ℕ) (e : ℤ) (w : ℝ) (hm : 0 < m) (hw : (m : ℝ) ≤ w) :
     (2 : ℝ) ^ (spec.targetExponent (totalExponent m e)) / 2

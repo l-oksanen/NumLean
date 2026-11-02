@@ -143,7 +143,7 @@ termination_by n - i
 
 @[inline] def twoProdI (a b : Float) : Float × Float :=
   let p := a * b
-  (p, Float64.exactFma a b (-p))
+  (p, Float.fma a b (-p))
 
 /-- JMP 2017 Algorithm 6 (`AccurateDWPlusDW`). -/
 @[inline] def addI (xh xl yh yl : Float) : Float × Float :=
@@ -157,15 +157,15 @@ termination_by n - i
 /-- JMP 2017 Algorithm 9 (`DWTimesFP3`). -/
 @[inline] def mulFI (xh xl y : Float) : Float × Float :=
   let p := twoProdI xh y
-  let cl3 := Float64.exactFma xl y p.2
+  let cl3 := Float.fma xl y p.2
   fastTwoSumI p.1 cl3
 
 /-- JMP 2017 Algorithm 12 (`DWTimesDW3`). -/
 @[inline] def mulI (xh xl yh yl : Float) : Float × Float :=
   let p := twoProdI xh yh
   let tl0 := xl * yl
-  let tl1 := Float64.exactFma xh yl tl0
-  let cl2 := Float64.exactFma xl yh tl1
+  let tl1 := Float.fma xh yl tl0
+  let cl2 := Float.fma xl yh tl1
   let cl3 := p.2 + cl2
   fastTwoSumI p.1 cl3
 

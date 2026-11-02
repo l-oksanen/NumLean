@@ -9,7 +9,7 @@ public import NumLean
 
 `#guard_axioms c₁ c₂ …` is a checked `#print axioms`: it fails the build if one of the constants does
 not exist or depends on a postulate other than `propext`, `Classical.choice` and `Quot.sound` (so on
-`sorryAx`, `Lean.ofReduceBool`, or a declared postulate), and it is silent on success. Below, one
+`sorryAx`, the per-theorem axiom of the native-code decision tactic, or a declared postulate), and it is silent on success. Below, one
 guard per main theorem of Phase 1 of `ai/notes/exactness_toolkit_plan.md`: the pure-ℝ grid, the
 bridge to `IEEEBinary`, FMA, exact scaling by `2^k`, Sterbenz, Fast2Sum / TwoSum / TwoProduct, the
 magic-number rounding, and the exact value of a bit pattern. The section "Phase 2" guards the
@@ -39,12 +39,18 @@ syntax (name := guardAxioms) "#guard_axioms " ident+ : command
         throwError "`{c}` depends on axioms outside `propext`, `Classical.choice`, `Quot.sound`: \
           {bad.toList}"
 
-/-- Negative test: the check flags a core postulate and accepts `Nat.add_comm`. -/
+/-- A theorem proved by the native-code decision tactic, for the negative test only. -/
+theorem nativeDecideWitness : 2 ^ 10 = 1024 := by native_decide
+
+/-- Negative test: the check flags `sorryAx` and the axiom of `native_decide`, and accepts
+`Nat.add_comm`. -/
 elab "#guard_axioms_negative_test" : command => liftTermElabM do
-  for n in [``Lean.ofReduceBool, ``sorryAx] do
-    let axs ← collectAxioms n
-    unless axs.any fun a => !allowedAxioms.contains a do
-      throwError "the guard did not flag `{n}`"
+  let axs ← collectAxioms ``sorryAx
+  unless axs.any fun a => !allowedAxioms.contains a do
+    throwError "the guard did not flag `sorryAx`"
+  let axs ← collectAxioms ``nativeDecideWitness
+  unless axs.any fun a => !allowedAxioms.contains a && (`native_decide).isSuffixOf a.getPrefix do
+    throwError "the guard did not flag the axiom of `native_decide`: {axs.toList}"
   let axs ← collectAxioms ``Nat.add_comm
   unless axs.all allowedAxioms.contains do
     throwError "the guard flagged `Nat.add_comm`"

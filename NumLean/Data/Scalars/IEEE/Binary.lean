@@ -613,7 +613,7 @@ statement `isNearestFloat_fma` that the error-free transformations are proved fr
 theorem isFinite_fma {a b c : F} (h : ROps.IsFinite (fma a b c)) :
     ROps.IsFinite a ∧ ROps.IsFinite b ∧ ROps.IsFinite c := by
   have hc := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
-    (unpack_isCanonical c)).1
+    (unpack_isCanonical c)).1 (unpack_isCanonical a) (unpack_isCanonical b)
   have hf := (toReal_of_unpack_pack hc (unpack_fma a b c) h).1
   rw [isFinite_iff, isFinite_iff, isFinite_iff]
   exact isFinite_of_isFinite_fma _ _ _ hf
@@ -623,7 +623,8 @@ theorem fma_error_le {a b c : F} (h : ROps.IsFinite (fma a b c)) :
     |toReal (fma a b c) - (toReal a * toReal b + toReal c)| ≤
       unitRoundoff F * |toReal a * toReal b + toReal c| + underflowBound F := by
   have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
-  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hs.1 (unpack_fma a b c) h
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack (hs.1 (unpack_isCanonical a) (unpack_isCanonical b))
+    (unpack_fma a b c) h
   obtain ⟨-, -, -, hb, -⟩ := hs.2 hf
   rw [unitRoundoff_eq, underflowBound_eq, he, toReal_def a, toReal_def b, toReal_def c]
   exact hb
@@ -633,7 +634,8 @@ theorem isNearestFloat_fma {a b c : F} (h : ROps.IsFinite (fma a b c)) :
     Rounding.IsNearestFloat (precision F) (emin F) (toReal a * toReal b + toReal c)
       (toReal (fma a b c)) := by
   have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
-  obtain ⟨hf, he⟩ := toReal_of_unpack_pack hs.1 (unpack_fma a b c) h
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack (hs.1 (unpack_isCanonical a) (unpack_isCanonical b))
+    (unpack_fma a b c) h
   obtain ⟨-, -, -, -, hn⟩ := hs.2 hf
   rw [he, toReal_def a, toReal_def b, toReal_def c]
   exact hn
@@ -646,7 +648,7 @@ theorem toReal_fma_of_isBinaryFloat {a b c : F} (ha : ROps.IsFinite a) (hb : ROp
     (hbd : |toReal a * toReal b + toReal c| ≤ maxFinite F) :
     ROps.IsFinite (fma a b c) ∧ toReal (fma a b c) = toReal a * toReal b + toReal c := by
   have hcan := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
-    (unpack_isCanonical c)).1
+    (unpack_isCanonical c)).1 (unpack_isCanonical a) (unpack_isCanonical b)
   have hrf := isFinite_fma_of_isFinite (spec := format F) _ _ _ ((isFinite_iff a).1 ha)
     ((isFinite_iff b).1 hb) ((isFinite_iff c).1 hc)
   obtain ⟨-, -, -, -, hn⟩ := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
