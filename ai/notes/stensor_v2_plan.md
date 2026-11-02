@@ -404,7 +404,7 @@ Status: **done** (2026-10-25). Benchmarks `Benchmarks/STensor/{Common,FemQuad,P2
 `stensorFemBenchmark`, `stensorP2PBenchmark`) with the combined table and the verdict below (version 4
 at 0.60–0.66 of version 3 for FEM and 0.90–0.92 for P2P: no regression); the section `## Small static
 tensors (\`STensor\`)` of `NumLean/Interfaces/README.md`; the section `## For SciLeanFMM A6` at the end
-of this note, with its test `Tests/STensorA6.lean`.
+of this note, with its test `Tests/STensorFmmMigration.lean`.
 
 ### Benchmark: FEM quadrature
 
@@ -692,7 +692,7 @@ No kernel or library change was needed.
 How SciLeanFMM's local vector types (`SciLeanFMM/Impl/VecOf.lean`, `Impl/Real.lean`; row A6 of
 `NUMLEAN_GAPS.md`; the rows on `Float3` and on scalar-state kernels of `PERFORMANCE.md`) map to this
 branch's `STensor` API, so that FMM can switch in its own plan. FMM is not edited. **Every NumLean-side
-form below is elaborated in `Tests/STensorA6.lean`** (imported by `Tests.lean`), with `#guard`s for
+form below is elaborated in `Tests/STensorFmmMigration.lean`** (imported by `Tests.lean`), with `#guard`s for
 the values and `rfl` for the zero-copy conversions; the forms at `ℝ` are `noncomputable`.
 
 | FMM | NumLean | notes |
@@ -706,7 +706,7 @@ the values and `rfl` for the zero-copy conversions; the forms at `ℝ` are `nonc
 | `+`, `-` | `+`, `-` | `[Add R]`, `[Sub R]`; the instances are on `STensor R s` |
 | `smul s a` | `s • a` | `SMul R (STensor R s)`, `[Mul R]` |
 | `dot a b`, `normSq v`, `norm v` | `STensor.dot a b`, `STensor.dot v v`, `STensor.norm v` | `norm` needs `[ROps R]` (`ROps.sqrt`). The sum is left-associated, so `a.x * b.x + a.y * b.y + a.z * b.z` is reproduced bit for bit (test: `toBits` guard). Write `STensor.dot`, `STensor.norm` qualified where `NumLean.Tensor` is open (`Tensor.dot` is ambiguous) |
-| `Inhabited`, `Zero` (`instance : Inhabited Float3 := ⟨⟨0, 0, 0⟩⟩`) | `0` (`STensor.instZero`, `[Zero R]`) | **Gap:** NumLean has no `Inhabited (STensor R s)`, at `Float` and at `ℝ` alike (`inferInstance` fails; `Tests/STensorA6.lean` asserts it with `synthInstance?`, so adding the instance breaks that test and this row). FMM declares `instance : Inhabited (STensor Float h(3)) := ⟨0⟩` locally (test: `local instance`), or asks NumLean for a generic `[Zero R] : Inhabited (STensor R s)`; adding it is not part of Phase 3 |
+| `Inhabited`, `Zero` (`instance : Inhabited Float3 := ⟨⟨0, 0, 0⟩⟩`) | `0` (`STensor.instZero`, `[Zero R]`) | **Gap:** NumLean has no `Inhabited (STensor R s)`, at `Float` and at `ℝ` alike (`inferInstance` fails; `Tests/STensorFmmMigration.lean` asserts it with `synthInstance?`, so adding the instance breaks that test and this row). FMM declares `instance : Inhabited (STensor Float h(3)) := ⟨0⟩` locally (test: `local instance`), or asks NumLean for a generic `[Zero R] : Inhabited (STensor R s)`; adding it is not part of Phase 3 |
 | `instHasDefaultFlatReprFloat3`, `instHasFlatReprFloat3` (hand-written) | the library instances `HasDefaultFlatRepr (STensor Float h(3)) (Buffer Float)` and `HasFlatRepr (STensor Float h(3)) Ks 3` for any `ArrayType Ks Float` | Both found by `inferInstance`, also at `Float32` and `ℝ` (test: `HasDefaultFlatRepr (STensor ℝ h(3)) (Array ℝ)`, `HasFlatRepr (STensor ℝ h(3)) Ks 3`). FMM deletes its own instances, `Float3.comp`, `Float3.block` and the proofs; the reads are straight-line loads and the writes one store per component (`Tests/STensorFlatRepr.lean`) |
 | `instHasFlatReprEuclidean3`, `instHasDefaultFlatReprEuclidean3`, `euclidean3Equiv` | the same instances at `ℝ`, default storage `Array ℝ` | noncomputable, which is fine at `ℝ`; `euclidean3Equiv` is no longer needed for storage |
 | `VecOf.ofCoords x`, `VecOf.toCoords v` | `STensor.ofTensors x`, `STensor.toTensors v` | `(STensor.ofTensors x).data = x.data` and `(STensor.toTensors v).data = v.data` by `rfl`, at `Float`, `Float32` and `ℝ`; they are mutually inverse by `rfl`. The sharing at run time is checked with `ptrAddrUnsafe` (test: `checkSame`; also `Tests/STensorConvert.lean`, and the P2P benchmark asserts it). `toTensors` needs its target type, since `J` is implicit: `(STensor.toTensors v : (Float^[3])^[n])`. The element law `(ofTensors t)[i] = ofTensor t[i]` is `getElem_ofTensors`, for every scalar |
@@ -776,3 +776,15 @@ master); the generic `Fin.foldl` sums moved to `NumLean/Mathlib/Data/Fin/Foldl.l
 `Fin.foldl_add_eq_sum`, `Fin.foldl_alt_eq_sum`; `getComp_getElem_eq_array_get` deleted for
 `Tensor.getComp_getElem_eq_get`. Benchmarks rerun on the merged tree, version 4 against version 3:
 0.65 (FEM), 0.91 (P2P), within the table above; machine loaded (load average about 10).
+
+Same day, owner: the maps match `Tensor` (C3). `Matrix.lean` is now `Equiv.lean`: `equivFun` (no
+algebra), and under `CommRing`, with the new `instAddCommGroup`/`instModule`, `linearEquivFun`,
+`vecEquiv`, `matrixEquiv`. Old → new: `toVec`, `toMatrix` → `vecEquiv`, `matrixEquiv`;
+`toVec_matVecMul` → `matrixEquiv_mulVec`; `toMatrix_matMul` → `matrixEquiv_mul`; `toMatrix_inv*` and
+`toMatrix_matMul_inv` → `matrixEquiv_*`; the `*_real` forms likewise. Deleted: `toVec_injective`,
+`toMatrix_injective` (`.injective`) and the image laws `toVec_add`, `toMatrix_smul`, … (`map_add`,
+`map_smul` over a ring; `getElem_add`, `getElem_smul`, … at floats). `toMatrix_transpose`,
+`toMatrix_outer` → `matrixEquiv_transpose`, `matrixEquiv_outer`, now under `CommRing`
+(`getElem_transpose`, `getElem_outer` at floats). No `euclideanEquiv`: `STensor` has no Mathlib norm.
+`Tests/STensorA6.lean` is now `Tests/STensorFmmMigration.lean`. Version 4 against version 3 after this
+change: 0.63 (FEM); 0.95, 0.94, 0.92, 0.90, 0.92 (P2P, load average 7 to 11).

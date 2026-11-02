@@ -487,8 +487,7 @@ The `XOps`/`LawfulXOps` convention of this README has no class split here:
   `STensorOps.get_ofFn`: `getElem_ofFn*`, `getElem_const*` (`GetElem.lean`), `getElem_zero`,
   `getElem_add`, `getElem_sub`, `getElem_neg`, `getElem_smul` (and their `_nat`/`_nat₂` forms),
   `getElem_set*` (`Ops.lean`), `getElem_ofFn1`, `getElem_ofFn2` (`Notation.lean`), `getElem_outer`, `getElem_transpose`,
-  `getElem_matVecMul`, `getElem_matMul` (`LinAlg.lean`), and the image laws `toVec_add`, `toMatrix_smul`,
-  `toMatrix_transpose`, … (`Matrix.lean`). `x[i]` with `i : Nat` is the `simp` normal form at ranks 1 and 2 (as for `Array` in core) and `x[i]`
+  `getElem_matVecMul`, `getElem_matMul` (`LinAlg.lean`). `x[i]` with `i : Nat` is the `simp` normal form at ranks 1 and 2 (as for `Array` in core) and `x[i]`
   with `i : FinHTuple s` at a general shape. The `STensorOps` fields `get_ofFn`, `ofFn_get`, `get_const`
   stay as the class's laws. Rewriting: `x.get i` rewrites to `x[i]` (`get_eq_getElem`, `get_ix1`,
   `get_ix2`), `x[ix1 i]` and a `Fin` index `x[i]` to `x[(i : ℕ)]` (`getElem_ix1`, `getElem_fin`,
@@ -497,12 +496,17 @@ The `XOps`/`LawfulXOps` convention of this README has no class split here:
   rank 2 the bounds `i < m`, `j < n` of a `Nat` form are side conditions: simp proves them for
   `↑i` of a `Fin` and for literals, and needs them as arguments otherwise (`simp [hi, hj]`).
 * **The contraction laws are theorems under `CommRing`/`Field`**, so they do not apply at `Float64`:
-  `unrolledSum_eq_sum`, `dot_eq_sum`, `dot_eq_dotProduct`, `toMatrix_matMul`, `trace_eq_trace`
-  (`Sum.lean`, `Matrix.lean`), `det_eq_det` (`A.det = A.toMatrix.det`), `toMatrix_inv`,
-  `toMatrix_matMul_inv` (`Det.lean`). `toVec` and `toMatrix` are the Mathlib images
-  (`Fin n → R`, `Matrix (Fin m) (Fin n) R`).
-* **The ℝ specifications** are in `RealSpec.lean`: `dot_real`, `toVec_matVecMul_real`,
-  `toMatrix_matMul_real`, `trace_real`, `det_real`, `toMatrix_inv_real`, `inner_real`, `norm_real`
+  `unrolledSum_eq_sum`, `dot_eq_sum`, `dot_eq_dotProduct`, `matrixEquiv_mulVec`, `matrixEquiv_mul`,
+  `trace_eq_trace` (`Sum.lean`, `Equiv.lean`), `det_eq_det` (`A.det = (matrixEquiv A).det`),
+  `matrixEquiv_inv`, `matrixEquiv_matMul_inv` (`Det.lean`).
+* **The equivalences are those of `Tensor`** (`Equiv.lean`; see "Which map to use for what" above):
+  `equivFun : STensor R s ≃ (FinHTuple s → R)` needs no algebra, and under `[CommRing R]`, where
+  `STensor R s` is an `R`-module, `linearEquivFun` is the same map `R`-linearly, with its
+  `Fin`-indexed forms `vecEquiv : STensor R h(n) ≃ₗ[R] (Fin n → R)` and
+  `matrixEquiv : STensor R h(m, n) ≃ₗ[R] Matrix (Fin m) (Fin n) R`. Where `NumLean.Tensor` is also
+  open, write `STensor.equivFun` when the argument is not typed.
+* **The ℝ specifications** are in `RealSpec.lean`: `dot_real`, `matrixEquiv_mulVec_real`,
+  `matrixEquiv_mul_real`, `trace_real`, `det_real`, `matrixEquiv_inv_real`, `inner_real`, `norm_real`
   (`x.norm = ‖x.toEuclidean‖`), `rnorm_real`. They state the operation by the Mathlib one
   (`⬝ᵥ`, `*ᵥ`, `Matrix.det`, `A⁻¹`, `EuclideanSpace`). A statement about floats is a rounding bound
   against these (see [Finite-precision guarantees](#finite-precision-guarantees)), not a law of

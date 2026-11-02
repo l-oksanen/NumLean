@@ -4,18 +4,23 @@ public import NumLean.Data.STensor.LinAlg
 public import Mathlib.LinearAlgebra.Matrix.Trace
 
 /-!
-# The Mathlib images of `STensor`, and the exact contraction laws
+# Entry-coordinate equivalences of `STensor`, and the exact contraction laws
 
-`STensor.toVec x : Fin n → R` and `STensor.toMatrix A : Matrix (Fin m) (Fin n) R` are the Mathlib
-images of the small vectors and matrices, generic in `[STensorOps R Rs]` and the scalar: the
-components `x[i]` and `A[i, j]`.
+The same maps as `Tensor` (`Tensor.equivFun`, `Tensor.linearEquivFun`, `Tensor.matrixEquiv`,
+`NumLean/Data/Tensor/Algebra/Equiv.lean`), at the index types of a static shape:
 
-* The elementwise laws (`toVec_add`, `toMatrix_smul`, `toMatrix_transpose`, `toMatrix_outer`, …)
-  need only the scalar operation they mention, so they hold for floats too.
-* The exact laws of the contractions (`dot_eq_dotProduct`, `toVec_matVecMul`, `toMatrix_matMul`,
-  `trace_eq_trace`, `ddot_eq_trace`, and the sum forms `getElem_matVecMul_eq_sum`, `getElem_matMul_eq_sum`) are stated under
-  `[CommRing R]`: `unrolledSum_eq_sum` turns the unrolled sum into `∑` there. They cannot be applied
-  at `Float64`, which has no `CommRing` instance.
+* `equivFun : STensor R s ≃ (FinHTuple s → R)`, the entries `x[i]`, with inverse `ofFn`. It needs no
+  algebra, so it applies at floats;
+* under `[CommRing R]`, where `STensor R s` is an `R`-module (`instAddCommGroup`, `instModule`):
+  `linearEquivFun`, the same map `R`-linearly, and its `Fin`-indexed forms at ranks 1 and 2,
+  `vecEquiv : STensor R h(n) ≃ₗ[R] (Fin n → R)` and
+  `matrixEquiv : STensor R h(m, n) ≃ₗ[R] Matrix (Fin m) (Fin n) R`. Mathlib's `⬝ᵥ`, `*ᵥ` and `*` act
+  on these images.
+
+The exact laws of the contractions (`dot_eq_dotProduct`, `matrixEquiv_mulVec`, `matrixEquiv_mul`,
+`trace_eq_trace`, `ddot_eq_trace`, and the sum forms `getElem_matVecMul_eq_sum`,
+`getElem_matMul_eq_sum`) cannot be applied at `Float64`, which has no `CommRing` instance. The
+componentwise laws that hold at floats are the `getElem_*` laws of `Ops.lean` and `LinAlg.lean`.
 -/
 
 @[expose] public section
@@ -27,82 +32,105 @@ open scoped Matrix
 
 namespace STensor
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {m n k : Nat}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
+  {m n k : Nat}
 
-/-- The vector `x` as a function `Fin n → R`. -/
-def toVec (x : STensor R h(n)) : Fin n → R := fun i => x[i]
+/-! ### The entries -/
 
-/-- The matrix `A` as a Mathlib matrix. -/
-def toMatrix (A : STensor R h(m, n)) : Matrix (Fin m) (Fin n) R := Matrix.of fun i j => A[i, j]
+/-- The canonical equivalence of a small tensor with the function of its entries. -/
+def equivFun : STensor R s ≃ (FinHTuple s → R) where
+  toFun x := fun i => x[i]
+  invFun := ofFn
+  left_inv x := by ext i; simp
+  right_inv f := by funext i; simp
 
-@[simp] theorem toVec_apply (x : STensor R h(n)) (i : Fin n) : x.toVec i = x[(i : ℕ)] := rfl
+@[simp] theorem equivFun_apply (x : STensor R s) (i : FinHTuple s) : equivFun x i = x[i] := rfl
 
-@[simp] theorem toMatrix_apply (A : STensor R h(m, n)) (i : Fin m) (j : Fin n) :
-    A.toMatrix i j = A[(i : ℕ), (j : ℕ)] := rfl
+@[simp] theorem equivFun_symm_apply (f : FinHTuple s → R) : equivFun.symm f = ofFn f := rfl
 
-theorem toVec_injective : Function.Injective (toVec : STensor R h(n) → Fin n → R) := by
-  intro x y h
-  ext i
-  obtain ⟨v, hi⟩ := i
-  cases v with
-  | leaf i => exact congrFun h ⟨i, hi⟩
+/-! ### The module structure -/
 
-theorem toMatrix_injective : Function.Injective (toMatrix : STensor R h(m, n) → Matrix _ _ R) := by
-  intro A B h
-  ext ij
-  obtain ⟨v, hij⟩ := ij
-  cases v with
-  | prod a b =>
-    cases a with
-    | leaf i =>
-      cases b with
-      | leaf j => exact congrFun (congrFun h ⟨i, hij.1⟩) ⟨j, hij.2⟩
+instance instAddCommGroup [AddCommGroup R] : AddCommGroup (STensor R s) where
+  add_assoc x y z := by ext i; simp [add_assoc]
+  zero_add x := by ext i; simp
+  add_zero x := by ext i; simp
+  add_comm x y := by ext i; simp [add_comm]
+  neg_add_cancel x := by ext i; simp
+  sub_eq_add_neg x y := by ext i; simp [sub_eq_add_neg]
+  nsmul := nsmulRec
+  zsmul := zsmulRec
 
-/-! ### Elementwise laws -/
+instance instModule [Ring R] : Module R (STensor R s) where
+  one_smul x := by ext i; simp
+  mul_smul a b x := by ext i; simp [mul_assoc]
+  smul_zero a := by ext i; simp
+  smul_add a x y := by ext i; simp [mul_add]
+  add_smul a b x := by ext i; simp [add_mul]
+  zero_smul x := by ext i; simp
 
-section Elementwise
+/-! ### The linear equivalences -/
 
-theorem toVec_add [Add R] (x y : STensor R h(n)) : (x + y).toVec = x.toVec + y.toVec :=
-  funext fun i => by simp
+section Linear
 
-theorem toVec_sub [Sub R] (x y : STensor R h(n)) : (x - y).toVec = x.toVec - y.toVec :=
-  funext fun i => by simp
+variable [CommRing R]
 
-theorem toVec_neg [Neg R] (x : STensor R h(n)) : (-x).toVec = -x.toVec :=
-  funext fun i => by simp
+/-- The entries of a small tensor, `R`-linearly: `STensor.equivFun` as a linear equivalence. -/
+def linearEquivFun : STensor R s ≃ₗ[R] (FinHTuple s → R) :=
+  { equivFun with
+    map_add' := fun x y => funext fun i => by simp
+    map_smul' := fun a x => funext fun i => by simp }
 
-theorem toVec_smul [Mul R] (a : R) (x : STensor R h(n)) : (a • x).toVec = a • x.toVec :=
-  funext fun i => by simp
+theorem linearEquivFun_toEquiv :
+    (linearEquivFun : STensor R s ≃ₗ[R] (FinHTuple s → R)).toEquiv = equivFun := rfl
 
-theorem toVec_zero [Zero R] : (0 : STensor R h(n)).toVec = 0 :=
-  funext fun i => by simp
+@[simp] theorem linearEquivFun_apply (x : STensor R s) (i : FinHTuple s) :
+    linearEquivFun x i = x[i] := rfl
 
-theorem toMatrix_add [Add R] (A B : STensor R h(m, n)) :
-    (A + B).toMatrix = A.toMatrix + B.toMatrix :=
-  Matrix.ext fun i j => by simp
+@[simp] theorem linearEquivFun_symm_apply (f : FinHTuple s → R) :
+    linearEquivFun.symm f = ofFn f := rfl
 
-theorem toMatrix_sub [Sub R] (A B : STensor R h(m, n)) :
-    (A - B).toMatrix = A.toMatrix - B.toMatrix :=
-  Matrix.ext fun i j => by simp
+/-- The entries of a small vector as a function of `Fin n`, `R`-linearly. -/
+def vecEquiv : STensor R h(n) ≃ₗ[R] (Fin n → R) where
+  toFun x := fun i => x[(i : ℕ)]
+  map_add' x y := funext fun i => by simp
+  map_smul' a x := funext fun i => by simp
+  invFun f := ofFn fun i => f (toFin1 i)
+  left_inv x := by
+    ext ⟨v, hi⟩
+    cases v with
+    | leaf i => simp only [getElem_ofFn]; rfl
+  right_inv f := funext fun i => by simp [← getElem_ix1, toFin1_ix1]
 
-theorem toMatrix_neg [Neg R] (A : STensor R h(m, n)) : (-A).toMatrix = -A.toMatrix :=
-  Matrix.ext fun i j => by simp
+@[simp] theorem vecEquiv_apply (x : STensor R h(n)) (i : Fin n) : vecEquiv x i = x[(i : ℕ)] := rfl
 
-theorem toMatrix_smul [Mul R] (a : R) (A : STensor R h(m, n)) :
-    (a • A).toMatrix = a • A.toMatrix :=
-  Matrix.ext fun i j => by simp
+/-- The entries of a small matrix as a Mathlib matrix, `R`-linearly. -/
+def matrixEquiv : STensor R h(m, n) ≃ₗ[R] Matrix (Fin m) (Fin n) R where
+  toFun A := Matrix.of fun i j => A[(i : ℕ), (j : ℕ)]
+  map_add' A B := Matrix.ext fun i j => by simp
+  map_smul' a A := Matrix.ext fun i j => by simp
+  invFun M := ofFn fun i => M (toFin2 i).1 (toFin2 i).2
+  left_inv A := by
+    ext ⟨v, hij⟩
+    cases v with
+    | prod a b =>
+      cases a with
+      | leaf i =>
+        cases b with
+        | leaf j => simp only [getElem_ofFn]; rfl
+  right_inv M := Matrix.ext fun i j => by simp [← getElem_ix2, toFin2_ix2]
 
-theorem toMatrix_zero [Zero R] : (0 : STensor R h(m, n)).toMatrix = 0 :=
-  Matrix.ext fun i j => by simp
+@[simp] theorem matrixEquiv_apply (A : STensor R h(m, n)) (i : Fin m) (j : Fin n) :
+    matrixEquiv A i j = A[(i : ℕ), (j : ℕ)] := rfl
 
-theorem toMatrix_transpose (A : STensor R h(m, n)) : (transpose A).toMatrix = A.toMatrixᵀ :=
+theorem matrixEquiv_transpose (A : STensor R h(m, n)) :
+    matrixEquiv (transpose A) = (matrixEquiv A)ᵀ :=
   Matrix.ext fun i j => getElem_transpose A i j i.2 j.2
 
-theorem toMatrix_outer [Mul R] (u : STensor R h(m)) (v : STensor R h(n)) :
-    (outer u v).toMatrix = Matrix.vecMulVec u.toVec v.toVec :=
+theorem matrixEquiv_outer (u : STensor R h(m)) (v : STensor R h(n)) :
+    matrixEquiv (outer u v) = Matrix.vecMulVec (vecEquiv u) (vecEquiv v) :=
   Matrix.ext fun i j => (getElem_outer u v i j i.2 j.2).trans (Matrix.vecMulVec_apply ..).symm
 
-end Elementwise
+end Linear
 
 /-! ### Exact laws -/
 
@@ -114,15 +142,15 @@ theorem dot_eq_sum (x y : STensor R h(n)) :
     x.dot y = ∑ i : Fin n, x[i] * y[i] := by
   simp [dot]
 
-theorem dot_eq_dotProduct (x y : STensor R h(n)) : x.dot y = x.toVec ⬝ᵥ y.toVec := by
+theorem dot_eq_dotProduct (x y : STensor R h(n)) : x.dot y = vecEquiv x ⬝ᵥ vecEquiv y := by
   simp [dot_eq_sum, dotProduct]
 
 theorem getElem_matVecMul_eq_sum (A : STensor R h(m, n)) (v : STensor R h(n)) (i : ℕ)
     (hi : i < m) : (A.matVecMul v)[i] = ∑ j : Fin n, A[i, (j : ℕ)] * v[(j : ℕ)] :=
   (getElem_matVecMul A v i hi).trans (unrolledSum_eq_sum _)
 
-theorem toVec_matVecMul (A : STensor R h(m, n)) (v : STensor R h(n)) :
-    (A.matVecMul v).toVec = A.toMatrix *ᵥ v.toVec :=
+theorem matrixEquiv_mulVec (A : STensor R h(m, n)) (v : STensor R h(n)) :
+    vecEquiv (A.matVecMul v) = matrixEquiv A *ᵥ vecEquiv v :=
   funext fun i => getElem_matVecMul_eq_sum A v i i.2
 
 theorem getElem_matMul_eq_sum (A : STensor R h(m, k)) (B : STensor R h(k, n)) (i j : ℕ)
@@ -130,11 +158,11 @@ theorem getElem_matMul_eq_sum (A : STensor R h(m, k)) (B : STensor R h(k, n)) (i
     (A.matMul B)[i, j] = ∑ l : Fin k, A[i, (l : ℕ)] * B[(l : ℕ), j] :=
   (getElem_matMul A B i j hi hj).trans (unrolledSum_eq_sum _)
 
-theorem toMatrix_matMul (A : STensor R h(m, k)) (B : STensor R h(k, n)) :
-    (A.matMul B).toMatrix = A.toMatrix * B.toMatrix :=
+theorem matrixEquiv_mul (A : STensor R h(m, k)) (B : STensor R h(k, n)) :
+    matrixEquiv (A.matMul B) = matrixEquiv A * matrixEquiv B :=
   Matrix.ext fun i j => getElem_matMul_eq_sum A B i j i.2 j.2
 
-theorem trace_eq_trace (A : STensor R h(n, n)) : A.trace = A.toMatrix.trace := by
+theorem trace_eq_trace (A : STensor R h(n, n)) : A.trace = (matrixEquiv A).trace := by
   simp [trace, Matrix.trace]
 
 theorem ddot_eq_sum (A B : STensor R h(m, n)) :
@@ -142,7 +170,7 @@ theorem ddot_eq_sum (A B : STensor R h(m, n)) :
   simp [ddot]
 
 theorem ddot_eq_trace (A B : STensor R h(m, n)) :
-    A.ddot B = (A.toMatrixᵀ * B.toMatrix).trace := by
+    A.ddot B = ((matrixEquiv A)ᵀ * matrixEquiv B).trace := by
   rw [ddot_eq_sum, Matrix.trace, Finset.sum_comm]
   simp [Matrix.mul_apply]
 

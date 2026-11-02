@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.STensor.Det
 public import NumLean.Data.STensor.LinAlg
-public import NumLean.Data.STensor.Matrix
+public import NumLean.Data.STensor.Equiv
 public import NumLean.Data.STensor.Real
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 public import Mathlib.Analysis.InnerProductSpace.PiL2
@@ -11,10 +11,10 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 # The ℝ specifications of the `STensor` operations
 
 At the model `STensor ℝ s = (FinHTuple s → ℝ)` (`Real.lean`) the operations are the Mathlib ones
-through the images `toVec` and `toMatrix` (`Matrix.lean`): `dot` is `⬝ᵥ`, `matVecMul` is `*ᵥ`,
+through the images `vecEquiv` and `matrixEquiv` (`Equiv.lean`): `dot` is `⬝ᵥ`, `matVecMul` is `*ᵥ`,
 `matMul` is the matrix product, `trace` and `det` are `Matrix.trace` and `Matrix.det`, `inv` is
 `A⁻¹`, and the inner product and the norm are those of `EuclideanSpace ℝ (Fin n)`
-(`toEuclidean`). Most are the generic laws of `Matrix.lean` and `Det.lean` at `R = ℝ`; the point is
+(`toEuclidean`). Most are the generic laws of `Equiv.lean` and `Det.lean` at `R = ℝ`; the point is
 that the scalar operations that the contractions use (from `ROps ℝ`, with `ROps.sqrt = Real.sqrt`)
 are the ones of `CommRing ℝ`/`Field ℝ`, so the generic laws apply.
 -/
@@ -32,40 +32,40 @@ variable {m n k : Nat}
 
 /-- The vector `x : STensor ℝ h(n)` in Euclidean space. -/
 noncomputable def toEuclidean (x : STensor ℝ h(n)) : EuclideanSpace ℝ (Fin n) :=
-  WithLp.toLp 2 x.toVec
+  WithLp.toLp 2 (vecEquiv x)
 
 @[simp] theorem toEuclidean_apply (x : STensor ℝ h(n)) (i : Fin n) :
     x.toEuclidean i = x[(i : ℕ)] := rfl
 
-theorem dot_real (x y : STensor ℝ h(n)) : x.dot y = x.toVec ⬝ᵥ y.toVec :=
+theorem dot_real (x y : STensor ℝ h(n)) : x.dot y = vecEquiv x ⬝ᵥ vecEquiv y :=
   dot_eq_dotProduct x y
 
-theorem toVec_matVecMul_real (A : STensor ℝ h(m, n)) (v : STensor ℝ h(n)) :
-    (A.matVecMul v).toVec = A.toMatrix *ᵥ v.toVec :=
-  toVec_matVecMul A v
+theorem matrixEquiv_mulVec_real (A : STensor ℝ h(m, n)) (v : STensor ℝ h(n)) :
+    vecEquiv (A.matVecMul v) = matrixEquiv A *ᵥ vecEquiv v :=
+  matrixEquiv_mulVec A v
 
-theorem toMatrix_matMul_real (A : STensor ℝ h(m, k)) (B : STensor ℝ h(k, n)) :
-    (A.matMul B).toMatrix = A.toMatrix * B.toMatrix :=
-  toMatrix_matMul A B
+theorem matrixEquiv_mul_real (A : STensor ℝ h(m, k)) (B : STensor ℝ h(k, n)) :
+    matrixEquiv (A.matMul B) = matrixEquiv A * matrixEquiv B :=
+  matrixEquiv_mul A B
 
-theorem trace_real (A : STensor ℝ h(n, n)) : A.trace = A.toMatrix.trace :=
+theorem trace_real (A : STensor ℝ h(n, n)) : A.trace = (matrixEquiv A).trace :=
   trace_eq_trace A
 
-theorem det_real (A : STensor ℝ h(n, n)) : A.det = A.toMatrix.det :=
+theorem det_real (A : STensor ℝ h(n, n)) : A.det = (matrixEquiv A).det :=
   det_eq_det A
 
-theorem toMatrix_inv_real (A : STensor ℝ h(n, n)) : A.inv.toMatrix = A.toMatrix⁻¹ :=
-  toMatrix_inv A
+theorem matrixEquiv_inv_real (A : STensor ℝ h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ :=
+  matrixEquiv_inv A
 
-theorem toMatrix_matMul_inv_real (A : STensor ℝ h(n, n)) (h : A.det ≠ 0) :
-    (A.matMul A.inv).toMatrix = 1 :=
-  toMatrix_matMul_inv A h
+theorem matrixEquiv_matMul_inv_real (A : STensor ℝ h(n, n)) (h : A.det ≠ 0) :
+    matrixEquiv (A.matMul A.inv) = 1 :=
+  matrixEquiv_matMul_inv A h
 
-theorem toMatrix_inv_matMul_real (A : STensor ℝ h(n, n)) (h : A.det ≠ 0) :
-    (A.inv.matMul A).toMatrix = 1 :=
-  toMatrix_inv_matMul A h
+theorem matrixEquiv_inv_matMul_real (A : STensor ℝ h(n, n)) (h : A.det ≠ 0) :
+    matrixEquiv (A.inv.matMul A) = 1 :=
+  matrixEquiv_inv_matMul A h
 
-theorem isUnit_toMatrix_real (A : STensor ℝ h(n, n)) (h : A.det ≠ 0) : IsUnit A.toMatrix := by
+theorem isUnit_matrixEquiv_real (A : STensor ℝ h(n, n)) (h : A.det ≠ 0) : IsUnit (matrixEquiv A) := by
   rw [Matrix.isUnit_iff_isUnit_det, ← det_real]
   exact isUnit_iff_ne_zero.mpr h
 

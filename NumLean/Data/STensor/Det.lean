@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.STensor.Matrix
+public import NumLean.Data.STensor.Equiv
 public import NumLean.Data.STensor.Sum
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 
@@ -35,8 +35,8 @@ first row, `((A₀₀ M₀₀ - A₀₁ M₀₁) + A₀₂ M₀₂) - …`, each
 
 `STensor.inv A` is the adjugate times `1 / det A`, its cofactors computed by the same `detUnrolled`
 on minors read from `A`, so no minor `STensor` is built either. Its laws are under `[Field R]`:
-`toMatrix_inv` (`A.inv.toMatrix = A.toMatrix⁻¹`, with no hypothesis, as `1 / 0 = 0` and
-`Ring.inverse 0 = 0`), and `toMatrix_matMul_inv`, `toMatrix_inv_matMul` for `det A ≠ 0`. At `Float64`,
+`matrixEquiv_inv` (`matrixEquiv A.inv = (matrixEquiv A)⁻¹`, with no hypothesis, as `1 / 0 = 0` and
+`Ring.inverse 0 = 0`), and `matrixEquiv_matMul_inv`, `matrixEquiv_inv_matMul` for `det A ≠ 0`. At `Float64`,
 `h(2, 2)` and `h(3, 3)`, `inv` is straight-line code with one constructor and one division.
 -/
 
@@ -171,7 +171,7 @@ theorem detFn_eq_det : ∀ {n : Nat} (a : Fin n → Fin n → R), detFn n a = (M
     rfl
 
 /-- Under `[CommRing R]`, `det A` is the determinant of the Mathlib matrix of `A`. -/
-theorem det_eq_det (A : STensor R h(n, n)) : A.det = A.toMatrix.det := by
+theorem det_eq_det (A : STensor R h(n, n)) : A.det = (matrixEquiv A).det := by
   rw [det_eq_detFn, detFn_eq_det]
   rfl
 
@@ -193,7 +193,7 @@ theorem ite_parity_eq (i j : Nat) (r : R) :
 
 /-- Under `[Field R]`, `inv A` is the inverse of the Mathlib matrix of `A` (`0` if `A` is singular,
 like `A⁻¹`, since `1 / 0 = 0`). -/
-theorem toMatrix_inv (A : STensor R h(n, n)) : A.inv.toMatrix = A.toMatrix⁻¹ := by
+theorem matrixEquiv_inv (A : STensor R h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := by
   rw [Matrix.inv_def, Ring.inverse_eq_inv', ← det_eq_det]
   match n, A with
   | 0, A => exact Subsingleton.elim _ _
@@ -204,26 +204,26 @@ theorem toMatrix_inv (A : STensor R h(n, n)) : A.inv.toMatrix = A.toMatrix⁻¹ 
   | n + 2, A =>
     ext i j
     rw [Matrix.smul_apply, Matrix.adjugate_fin_succ_eq_det_submatrix]
-    simp only [inv, toMatrix_apply, getElem_ofFn2, Fin.is_lt, Fin.eta, detUnrolled_eq_detFn,
+    simp only [inv, matrixEquiv_apply, getElem_ofFn2, Fin.is_lt, Fin.eta, detUnrolled_eq_detFn,
       detFn_eq_det, ite_parity_eq]
     rw [smul_eq_mul, one_div]
     have : (Matrix.of fun k l => A[succAboveNat j k, succAboveNat i l]) =
-        A.toMatrix.submatrix j.succAbove i.succAbove := by
+        (matrixEquiv A).submatrix j.succAbove i.succAbove := by
       ext k l; simp [succAboveNat_eq]
     rw [this]
     ring
 
 /-- For `A` with `det A ≠ 0`, `A (inv A)` is the identity. -/
-theorem toMatrix_matMul_inv (A : STensor R h(n, n)) (h : A.det ≠ 0) :
-    (A.matMul A.inv).toMatrix = 1 := by
-  rw [toMatrix_matMul, toMatrix_inv, Matrix.mul_nonsing_inv]
+theorem matrixEquiv_matMul_inv (A : STensor R h(n, n)) (h : A.det ≠ 0) :
+    matrixEquiv (A.matMul A.inv) = 1 := by
+  rw [matrixEquiv_mul, matrixEquiv_inv, Matrix.mul_nonsing_inv]
   rw [← det_eq_det]
   exact isUnit_iff_ne_zero.mpr h
 
 /-- For `A` with `det A ≠ 0`, `(inv A) A` is the identity. -/
-theorem toMatrix_inv_matMul (A : STensor R h(n, n)) (h : A.det ≠ 0) :
-    (A.inv.matMul A).toMatrix = 1 := by
-  rw [toMatrix_matMul, toMatrix_inv, Matrix.nonsing_inv_mul]
+theorem matrixEquiv_inv_matMul (A : STensor R h(n, n)) (h : A.det ≠ 0) :
+    matrixEquiv (A.inv.matMul A) = 1 := by
+  rw [matrixEquiv_mul, matrixEquiv_inv, Matrix.nonsing_inv_mul]
   rw [← det_eq_det]
   exact isUnit_iff_ne_zero.mpr h
 

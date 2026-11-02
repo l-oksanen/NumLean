@@ -26,7 +26,7 @@ SciLeanFMM itself is not imported or edited.
 8. The gap: no `Inhabited (STensor R s)`.
 -/
 
-namespace NumLean.Tests.STensorA6
+namespace NumLean.Tests.STensorFmmMigration
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor
 
@@ -252,4 +252,4 @@ local instance : Inhabited (STensor Float h(3)) := ⟨0⟩
 
 example : (default : STensor Float h(3))[0] = 0 := rfl
 
-end NumLean.Tests.STensorA6
+end NumLean.Tests.STensorFmmMigration

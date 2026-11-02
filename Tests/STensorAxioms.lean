@@ -34,26 +34,20 @@ namespace NumLean.Tests.STensorAxioms
 
 /-! ### The Mathlib images and the exact contraction laws -/
 
-#guard_axioms NumLean.STensor.toVec_injective
-  NumLean.STensor.toMatrix_injective
-  NumLean.STensor.toVec_add
-  NumLean.STensor.toVec_sub
-  NumLean.STensor.toVec_neg
-  NumLean.STensor.toVec_smul
-  NumLean.STensor.toVec_zero
-  NumLean.STensor.toMatrix_add
-  NumLean.STensor.toMatrix_sub
-  NumLean.STensor.toMatrix_neg
-  NumLean.STensor.toMatrix_smul
-  NumLean.STensor.toMatrix_zero
-  NumLean.STensor.toMatrix_transpose
-  NumLean.STensor.toMatrix_outer
+#guard_axioms NumLean.STensor.equivFun
+  NumLean.STensor.instAddCommGroup
+  NumLean.STensor.instModule
+  NumLean.STensor.linearEquivFun
+  NumLean.STensor.vecEquiv
+  NumLean.STensor.matrixEquiv
+  NumLean.STensor.matrixEquiv_transpose
+  NumLean.STensor.matrixEquiv_outer
   NumLean.STensor.dot_eq_sum
   NumLean.STensor.dot_eq_dotProduct
   NumLean.STensor.getElem_matVecMul_eq_sum
-  NumLean.STensor.toVec_matVecMul
+  NumLean.STensor.matrixEquiv_mulVec
   NumLean.STensor.getElem_matMul_eq_sum
-  NumLean.STensor.toMatrix_matMul
+  NumLean.STensor.matrixEquiv_mul
   NumLean.STensor.trace_eq_trace
   NumLean.STensor.ddot_eq_sum
   NumLean.STensor.ddot_eq_trace
@@ -62,22 +56,22 @@ namespace NumLean.Tests.STensorAxioms
 
 #guard_axioms NumLean.STensor.detFn_eq_det
   NumLean.STensor.det_eq_det
-  NumLean.STensor.toMatrix_inv
-  NumLean.STensor.toMatrix_matMul_inv
-  NumLean.STensor.toMatrix_inv_matMul
+  NumLean.STensor.matrixEquiv_inv
+  NumLean.STensor.matrixEquiv_matMul_inv
+  NumLean.STensor.matrixEquiv_inv_matMul
 
 /-! ### The ℝ specifications -/
 
 #guard_axioms NumLean.STensor.toEuclidean_apply
   NumLean.STensor.dot_real
-  NumLean.STensor.toVec_matVecMul_real
-  NumLean.STensor.toMatrix_matMul_real
+  NumLean.STensor.matrixEquiv_mulVec_real
+  NumLean.STensor.matrixEquiv_mul_real
   NumLean.STensor.trace_real
   NumLean.STensor.det_real
-  NumLean.STensor.toMatrix_inv_real
-  NumLean.STensor.toMatrix_matMul_inv_real
-  NumLean.STensor.toMatrix_inv_matMul_real
-  NumLean.STensor.isUnit_toMatrix_real
+  NumLean.STensor.matrixEquiv_inv_real
+  NumLean.STensor.matrixEquiv_matMul_inv_real
+  NumLean.STensor.matrixEquiv_inv_matMul_real
+  NumLean.STensor.isUnit_matrixEquiv_real
   NumLean.STensor.inner_real
   NumLean.STensor.norm_real
   NumLean.STensor.rnorm_real

@@ -31,19 +31,19 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {n 
 
 example [Add R] [Sub R] [Mul R] [Zero R] [One R] (A : STensor R h(n, n)) : R := A.det
 
-example [CommRing R] (A : STensor R h(n, n)) : A.det = A.toMatrix.det := det_eq_det A
+example [CommRing R] (A : STensor R h(n, n)) : A.det = (matrixEquiv A).det := det_eq_det A
 
 example [CommRing R] (a : Fin n → Fin n → R) : detFn n a = (Matrix.of a).det := detFn_eq_det a
 
-example (A : STensor ℝ h(3, 3)) : A.det = A.toMatrix.det := det_eq_det A
+example (A : STensor ℝ h(3, 3)) : A.det = (matrixEquiv A).det := det_eq_det A
 
-example [Field R] (A : STensor R h(n, n)) : A.inv.toMatrix = A.toMatrix⁻¹ := toMatrix_inv A
+example [Field R] (A : STensor R h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := matrixEquiv_inv A
 
-example [Field R] (A : STensor R h(n, n)) (h : A.det ≠ 0) : (A.matMul A.inv).toMatrix = 1 :=
-  toMatrix_matMul_inv A h
+example [Field R] (A : STensor R h(n, n)) (h : A.det ≠ 0) : matrixEquiv (A.matMul A.inv) = 1 :=
+  matrixEquiv_matMul_inv A h
 
-example (A : STensor ℝ h(3, 3)) (h : A.det ≠ 0) : (A.inv.matMul A).toMatrix = 1 :=
-  toMatrix_inv_matMul A h
+example (A : STensor ℝ h(3, 3)) (h : A.det ≠ 0) : matrixEquiv (A.inv.matMul A) = 1 :=
+  matrixEquiv_inv_matMul A h
 
 end Generic
 
@@ -53,7 +53,7 @@ local instance : STensorOps ℚ (fun s => FinHTuple s → ℚ) where
   ofFn f := f
   const c := fun _ => c
 
-example (A : STensor ℚ h(2, 2)) : A.det = A.toMatrix.det := det_eq_det A
+example (A : STensor ℚ h(2, 2)) : A.det = (matrixEquiv A).det := det_eq_det A
 
 example (A : STensor ℚ h(2, 2)) :
     A.det = A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0] := by
@@ -64,17 +64,17 @@ example (A : STensor ℚ h(2, 2)) :
 #guard
   let A : STensor ℚ h(5, 5) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
-  A.det == 215747 && A.det == A.toMatrix.det
+  A.det == 215747 && A.det == (matrixEquiv A).det
 
 #guard
   let A : STensor ℚ h(3, 3) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
-  A.det == 1230 && A.det == A.toMatrix.det
+  A.det == 1230 && A.det == (matrixEquiv A).det
 
-example (A : STensor ℚ h(3, 3)) : A.inv.toMatrix = A.toMatrix⁻¹ := toMatrix_inv A
+example (A : STensor ℚ h(3, 3)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := matrixEquiv_inv A
 
-example (A : STensor ℚ h(2, 2)) (h : A.det ≠ 0) : (A.inv.matMul A).toMatrix = 1 :=
-  toMatrix_inv_matMul A h
+example (A : STensor ℚ h(2, 2)) (h : A.det ≠ 0) : matrixEquiv (A.inv.matMul A) = 1 :=
+  matrixEquiv_inv_matMul A h
 
 /-- `C` is the identity, entry by entry. -/
 def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=

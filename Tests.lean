@@ -18,14 +18,14 @@ public import Tests.STensorFlatRepr
 public import Tests.STensorIR
 public import Tests.STensorLinAlg
 public import Tests.STensorLinAlgExit
-public import Tests.STensorMatrix
+public import Tests.STensorEquiv
 public import Tests.STensorNotation
 public import Tests.STensorExit
 public import Tests.STensorOps
 public import Tests.STensorPacked
 public import Tests.STensorReal
 public import Tests.STensorAxioms
-public import Tests.STensorA6
+public import Tests.STensorFmmMigration
 public import Tests.STensorSet
 public import Tests.STensorSimpNF
 public import Tests.STensorSum
