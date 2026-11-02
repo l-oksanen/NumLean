@@ -424,10 +424,10 @@ section NormedReal
 
 section Scalar
 
-variable [ROps K] [ToReal K]
+variable [ROps K] [ToReal K] [LawfulROps K]
 
 private theorem toReal_star' (a : K) : toReal (star a) = toReal a := by
-  rw [ROps.star_eq]
+  rw [LawfulROps.star_eq]
 
 end Scalar
 

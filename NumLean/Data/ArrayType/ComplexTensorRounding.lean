@@ -12,7 +12,7 @@ public import NumLean.Interfaces.Rounding.RCOpsLoop
 
 `ArrayType.lawfulRoundingComplexTensorRingOps` proves `LawfulRoundingComplexTensorRingOps Ks K` for
 the generic `TensorRingOps` instance `instTensorRingOpsOfArrayType`, at every storage `Ks` of a
-complex scalar `K` (`ComplexPairOps R K`, `LawfulRoundingRCOps K`). The `Complex32` and `ℂ`
+complex scalar `K` (`LawfulRoundingRCOps K`). The `Complex32` and `ℂ`
 instances are this proof; the native `Complex64` instance fills each field from it, since its
 kernels have the generic `ArrayType` bodies as logical definitions.
 
@@ -31,7 +31,7 @@ namespace ArrayType
 open Tensor Interfaces Algebra IndexType
 
 variable {Ks : Type} {K : Type} {R : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [ROps R]
-  [ToReal R] [RCOps R K] [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairOps R K]
+  [ToReal R] [RCOps R K] [LawfulRoundingROps R] [LawfulRoundingRCOps K]
 
 /-- The norm-form rounding laws of the generic `ArrayType` kernels over a complex scalar. -/
 theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps Ks K where

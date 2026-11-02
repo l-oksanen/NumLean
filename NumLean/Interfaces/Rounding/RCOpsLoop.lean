@@ -11,7 +11,7 @@ public import NumLean.Mathlib.Rounding.Loop
 
 The accumulation loops of the complex reference kernels, `l.foldl (fun acc a => acc + t a) 0` over
 a complex scalar `K` (`RCOps R K`), act on the real and imaginary parts separately
-(`RCOps.re_foldl_add`, `RCOps.im_foldl_add`), so each part is a real loop and the bounds of
+(`LawfulRoundingRCOps.re_foldl_add`, `LawfulRoundingRCOps.im_foldl_add`), so each part is a real loop and the bounds of
 `NumLean/Mathlib/Rounding/Loop.lean` apply; the norm bounds follow by Minkowski and Cauchy–Schwarz.
 Notation as in `LawfulRoundingComplexTensorRingOps`: `z̃ := RCOps.toComplex z`,
 `u := unitRoundoff R`, `γ := Rounding.gamma u`, `μ := cmulRelErr R`, `κ := cmulAbsErr R`,
@@ -33,7 +33,6 @@ universe u v w
 variable {R : Type u} {K : Type v} [ROps R] [ToReal R] [RCOps R K] [LawfulRoundingROps R]
   [LawfulRoundingRCOps K] {α : Type w}
 
-omit [LawfulRoundingRCOps K] in
 /-- **Complex loop sum**: `‖fl(Σ tₐ) - Σ t̃ₐ‖ ≤ γ(N-1) Σ ‖t̃ₐ‖` when the result is finite. -/
 theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
     (hfin : RCOps.IsFinite (l.foldl (fun acc a => acc + t a) 0))
@@ -47,12 +46,12 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
   obtain ⟨hre, him⟩ := hfin
   have hR := LawfulRoundingROps.isRoundingModel (R := R)
   have hγ := gamma_nonneg hR.u_nonneg hn
-  rw [RCOps.re_foldl_add] at hre
-  rw [RCOps.im_foldl_add] at him
+  rw [LawfulRoundingRCOps.re_foldl_add] at hre
+  rw [LawfulRoundingRCOps.im_foldl_add] at him
   have e1 := foldl_zero_add_error_le hR l (fun a => RCOps.re (t a)) hre hn
   have e2 := foldl_zero_add_error_le hR l (fun a => RCOps.im (t a)) him hn
-  rw [← RCOps.re_foldl_add] at e1
-  rw [← RCOps.im_foldl_add] at e2
+  rw [← LawfulRoundingRCOps.re_foldl_add] at e1
+  rw [← LawfulRoundingRCOps.im_foldl_add] at e2
   refine Complex.norm_le_mul_list_sum_norm_of_abs_le _ hγ l _ ?_ ?_
   · simpa [Complex.re_list_sum] using e1
   · simpa [Complex.im_list_sum] using e2
@@ -83,8 +82,8 @@ theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
   set b := fun i => toReal (RCOps.im (p i)) with hb
   set c := fun i => toReal (RCOps.re (q i)) with hc
   set d := fun i => toReal (RCOps.im (q i)) with hd
-  rw [RCOps.re_foldl_add] at hre
-  rw [RCOps.im_foldl_add] at him
+  rw [LawfulRoundingRCOps.re_foldl_add] at hre
+  rw [LawfulRoundingRCOps.im_foldl_add] at him
   -- real part
   have e1 := foldl_zero_add_error_le_of_gamma_two hR l (fun i => RCOps.re (p i * q i))
     (fun i => a i * c i - b i * d i) (fun i => |a i * c i| + |b i * d i|) _ hK
@@ -93,8 +92,8 @@ theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
   have e2 := foldl_zero_add_error_le_of_gamma_two hR l (fun i => RCOps.im (p i * q i))
     (fun i => a i * d i + b i * c i) (fun i => |a i * d i| + |b i * c i|) _ hK
     (fun i _ => abs_add_le _ _) (fun i _ hi => im_mul_error_le (p i) (q i) hi) him hn
-  rw [← RCOps.re_foldl_add] at e1
-  rw [← RCOps.im_foldl_add] at e2
+  rw [← LawfulRoundingRCOps.re_foldl_add] at e1
+  rw [← LawfulRoundingRCOps.im_foldl_add] at e2
   set T := (l.map fun i => ‖RCOps.toComplex (p i)‖ * ‖RCOps.toComplex (q i)‖).sum
   have hT1 : (l.map fun i => |a i * c i| + |b i * d i|).sum ≤ T :=
     List.sum_le_sum fun i _ => Complex.abs_mul_add_abs_mul_le_norm_mul_norm (a i) (b i) (c i) (d i)
@@ -130,7 +129,7 @@ theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
   exact Complex.norm_mk_mul_le_sqrt_two_mul hγ hP0 hQ0 hT1 hT2
 
 /-- A term `star x * y` with a finite real or imaginary part has `im x` finite. -/
-private theorem isFinite_im_of_star_mul [ComplexPairOps R K] (x y : K)
+private theorem isFinite_im_of_star_mul (x y : K)
     (h : ROps.IsFinite (RCOps.re (star x * y)) ∨
       ROps.IsFinite (RCOps.im (star x * y))) :
     ROps.IsFinite (RCOps.im x) := by
@@ -138,12 +137,12 @@ private theorem isFinite_im_of_star_mul [ComplexPairOps R K] (x y : K)
     rcases h with h | h
     · exact (isFinite_of_isFinite_re_mul _ _ h).1.2
     · exact (isFinite_of_isFinite_im_mul _ _ h).1.2
-  rwa [ComplexPairOps.im_star, LawfulRoundingROps.isFinite_neg] at h'
+  rwa [LawfulRoundingRCOps.im_star, LawfulRoundingROps.isFinite_neg] at h'
 
 /-- **Complex loop dot product** (prototype `Cx.cdot_err`): for the terms `star xₐ * yₐ` and
 `(N + 2) u < 1`, `‖fl(Σ conj xₐ yₐ) - Σ conj x̃ₐ ỹₐ‖ ≤ √2 γ(N+1) Σ ‖x̃ₐ‖ ‖ỹₐ‖ + cdotAbsErr R N`
 when the result is finite. -/
-theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α) (x y : α → K)
+theorem norm_foldl_zero_add_star_mul_error_le (l : List α) (x y : α → K)
     (hfin : RCOps.IsFinite (dotLoop l (fun a => star (x a)) y))
     (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
     let N := l.length
@@ -157,7 +156,7 @@ theorem norm_foldl_zero_add_star_mul_error_le [ComplexPairOps R K] (l : List α)
   have hfin_x : ∀ a ∈ l, ROps.IsFinite (RCOps.im (x a)) := by
     have hre := hfin.1
     dsimp only [dotLoop] at hre
-    rw [RCOps.re_foldl_add] at hre
+    rw [LawfulRoundingRCOps.re_foldl_add] at hre
     intro a ha
     exact isFinite_im_of_star_mul _ _
       (.inl ((hR.isFinite_of_isFinite_foldl_add l _ 0 hre).2 a ha))
@@ -195,8 +194,8 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
   set loop := dotLoop l p q
   have hfin' := hfin
   obtain ⟨hre, him⟩ := hfin'
-  rw [RCOps.re_add] at hre
-  rw [RCOps.im_add] at him
+  rw [LawfulRoundingRCOps.re_add] at hre
+  rw [LawfulRoundingRCOps.im_add] at him
   have ⟨hre1, hre2⟩ := LawfulRoundingROps.isFinite_add hre
   have ⟨him1, him2⟩ := LawfulRoundingROps.isFinite_add him
   have hloop := isFinite_of_isFinite_re_mul al loop hre1

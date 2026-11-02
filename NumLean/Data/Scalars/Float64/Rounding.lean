@@ -140,6 +140,6 @@ from Lean core's logical model `Float.Model`; the compiled code calls the C oper
 already trusts to match the model. -/
 instance : LawfulRoundingROps Float64 :=
   LawfulRoundingROps.ofIEEEBinary Float64.ofScientific_error_le Float64.isFinite_pi
-    Float64.pi_error_le
+    Float64.pi_error_le (fun _ => rfl)
 
 end NumLean

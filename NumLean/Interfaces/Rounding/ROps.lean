@@ -73,6 +73,8 @@ class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop where
   toReal_one : toReal (1 : R) = 1
   isFinite_neg {a : R} : ROps.IsFinite (-a) ↔ ROps.IsFinite a
   toReal_neg {a : R} : ROps.IsFinite a → toReal (-a) = -toReal a
+  /-- `star` is the identity on a real scalar. -/
+  star_eq : ∀ x : R, star x = x
   isFinite_abs {a : R} : ROps.IsFinite (ROps.abs a) ↔ ROps.IsFinite a
   toReal_abs {a : R} : ROps.IsFinite a → toReal (ROps.abs a) = |toReal a|
   le_iff_toReal_le {a b : R} : ROps.IsFinite a → ROps.IsFinite b →
@@ -303,6 +305,7 @@ instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R]
   toReal_one := LawfulROps.toReal_one_eq
   isFinite_neg := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
   toReal_neg _ := LawfulRCOps.toReal_neg (K := R) _
+  star_eq := LawfulROps.star_eq
   isFinite_abs := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
   toReal_abs _ := LawfulROps.toReal_abs _
   le_iff_toReal_le _ _ := (LawfulROps.order_iff_toReal_order _ _).1

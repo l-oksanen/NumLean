@@ -339,6 +339,9 @@ example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
 -- The generic real action needs a complex pair, which a real scalar is not.
 #assert_no_instance ComplexPairOps Float Float
 #assert_no_instance ComplexPairOps Float32 Float32
+-- `im` of a real scalar is the constant `+0`, and `-(+0) = -0`, so `im_star` is false there.
+#assert_no_instance LawfulRoundingRCOps (R := Float) Float
+#assert_no_instance LawfulRoundingRCOps (R := Float32) Float32
 
 -- Through the products.
 #synth SMul Float (Complex64^[3] × Complex64^[2])

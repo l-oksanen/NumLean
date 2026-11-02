@@ -13,7 +13,7 @@ over `Float32`), generic in the element type `X` and the index type `I`. `Comple
 instances off the real tensors (`K = R`), where the storage instances `Tensor.instSMul`, … are the
 action. Logically they are `Buffer` loops over the `nI * nX` complex elements:
 
-* `realScal a x`: `Buffer.mapInPlace` of `make (a * re z) (a * im z)` (`RCOps.smul_eq_make`);
+* `realScal a x`: `Buffer.mapInPlace` of `make (a * re z) (a * im z)`;
 * `realAxpy a x y`: `Buffer.zipWithInPlace` of `make (re v + a * re w) (im v + a * im w)`, written
   at the bytes of `y`;
 * `realInner x y`: `∑ₖ re xₖ * re yₖ + im xₖ * im yₖ`, summed in the four lanes of the native
