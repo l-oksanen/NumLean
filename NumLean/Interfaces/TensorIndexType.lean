@@ -165,6 +165,10 @@ instance {r} {shape : HTuple Nat r} :
     simp
     exact (rfl : (toFin i).val = i.val.rowMajorIndex shape).symm
 
+/-- A tensor-shaped index type is its own tensor index type: its shape is the canonical one. -/
+instance {r} {shape : HTuple Nat r} :
+    TensorIndexType (FinHTuple shape) shape.numel r shape where
+
 /-- Default h-rank of `Fin n` is `.leaf` -/
 instance : TensorIndexType (Fin n) n .leaf (.leaf n) where
 
@@ -212,6 +216,46 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
     [IndexType I nI] [IndexType J nJ]
     [TensorIndexType I nI p shapeI] [TensorIndexType J nJ q shapeJ] :
     TensorIndexType (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
+
+/-- The flat position of `I` is the row-major offset of its tensor-shaped index. Every index type of
+this file has it (`Unit`, `Fin n`, `FinHTuple shape` and their products); it is what makes a flat
+storage of `I`-indexed values readable as the row-major storage of `shape`-indexed values (the
+zero-copy conversions of `NumLean/Data/STensor/Convert.lean`). -/
+class RowMajor (I : Type u) (n : outParam Nat) (rank : outParam Rank)
+    (shape : outParam (HTuple ℕ rank)) [IndexType I n] [TensorIndexType I n rank shape] : Prop where
+  toFin_eq_rowMajorIndex (i : I) :
+    (toFin i).1 = (TensorIndexTypeOfRank.tensorEquiv (shape := shape) i).1.rowMajorIndex shape
+
+instance {r} {shape : HTuple Nat r} : RowMajor (FinHTuple shape) shape.numel r shape where
+  toFin_eq_rowMajorIndex _ := rfl
+
+instance {n : Nat} : RowMajor (Fin n) n .leaf (.leaf n) where
+  toFin_eq_rowMajorIndex i := by
+    simp [TensorIndexTypeOfRank.tensorEquiv, FinHTuple.equivFin, IndexType.equivFin,
+      HTuple.rowMajorIndex]
+
+instance : RowMajor Unit 1 .unit h() where
+  toFin_eq_rowMajorIndex i := by
+    cases i
+    have := (toFin PUnit.unit).2
+    change (toFin PUnit.unit).1 = 0
+    omega
+
+instance {I : Type u} {J : Type v} {nI nJ : Nat}
+    {p q : HTuple.Profile} {shapeI : HTuple Nat p} {shapeJ : HTuple Nat q}
+    [IndexType I nI] [IndexType J nJ]
+    [TensorIndexType I nI p shapeI] [TensorIndexType J nJ q shapeJ]
+    [RowMajor I nI p shapeI] [RowMajor J nJ q shapeJ] :
+    RowMajor (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
+  toFin_eq_rowMajorIndex ij := by
+    cases ij with | mk i j =>
+    have hi := RowMajor.toFin_eq_rowMajorIndex (I := I) i
+    have hj := RowMajor.toFin_eq_rowMajorIndex (I := J) j
+    have hJ := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := q)
+    change (toFin j).1 + nJ * (toFin i).1 = HTuple.rowMajorIndex
+      (HTuple.prod (tensorEquiv i).1 (tensorEquiv j).1) (HTuple.prod shapeI shapeJ)
+    simp only [HTuple.rowMajorIndex]
+    rw [hi, hj, ← hJ]
 
 @[reducible] def indexTypeOfShapeIndexType : {r : Rank} → (shape : Shape r) →
     IndexType (Tensor.indexTypeOfShape shape) shape.numel

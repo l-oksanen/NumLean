@@ -426,6 +426,45 @@ theorem numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
 theorem numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
     (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
 
+/-- `numel` again, as a separate recursive copy: the fallback of `numelImpl`, which may not call
+`numel` itself (the `csimp` replaces `numel` by `numelImpl`). -/
+def numelRec {p : Profile} : HTuple Nat p → Nat
+  | .unit => 1
+  | .leaf n => n
+  | .prod l r => l.numelRec * r.numelRec
+
+theorem numelRec_eq_numel {p : Profile} (s : HTuple Nat p) : s.numelRec = s.numel := by
+  induction s with
+  | unit => rfl
+  | leaf n => rfl
+  | prod l r hl hr => simp only [numelRec, numel, hl, hr]
+
+/-- Run-time body of `numel` (by `numel_eq_numelImpl`, `@[csimp]`): non-recursive at ranks 1 and 2,
+so that `numel` of a literal shape `h(n)` or `h(m, n)` folds to a literal at compile time; the
+recursive `numel` is never inlined, and a literal shape left a call of it in a `_closed` constant
+(an element offset `i * numel s` of a tensor of small tensors). Other profiles run `numelRec`.
+
+`inline_if_reduce`, not `inline`: it is inlined only where the profile is a constructor (a literal
+shape), so at a symbolic shape `numel s` stays one call; inlined there, its case tree would sit at
+the top of every instance whose type mentions `numel s` (e.g. the length of
+`HasFlatRepr (STensor R s) Ks s.numel`) and stop the compiler from inlining the instance's
+projections. -/
+@[inline_if_reduce] def numelImpl {p : Profile} (s : HTuple Nat p) : Nat :=
+  match p, s with
+  | .leaf, .leaf n => n
+  | .prod .leaf .leaf, .prod (.leaf m) (.leaf n) => m * n
+  | .unit, s | .prod .unit _, s | .prod (.prod _ _) _, s | .prod .leaf .unit, s
+  | .prod .leaf (.prod _ _), s => s.numelRec
+
+@[csimp] theorem numel_eq_numelImpl : @numel = @numelImpl := by
+  funext p s
+  match p, s with
+  | .leaf, .leaf _ => rfl
+  | .prod .leaf .leaf, .prod (.leaf _) (.leaf _) => rfl
+  | .unit, s | .prod .unit _, s | .prod (.prod _ _) _, s | .prod .leaf .unit, s
+  | .prod .leaf (.prod _ _), s => exact (numelRec_eq_numel s).symm
+
+
 /-- Row-major stride for `0...shape`, with the rightmost coordinate innermost. -/
 @[inline] def rowMajorStride {p : Profile} (shape : HTuple Nat p) : HTuple Nat p :=
   match p, shape with

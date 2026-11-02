@@ -1,0 +1,180 @@
+module
+
+public import NumLean.Data.STensor.HasFlatRepr
+public import NumLean.Data.STensor.GetElem
+public import NumLean.Data.Tensor.HasFlatRepr
+public import NumLean.Interfaces.TensorIndexType
+
+/-!
+# Conversions between `R^[…]` and `STensor R s`
+
+A tensor `Tensor R J` indexed by a tensor index type `J` of shape `s` (`TensorIndexType J nJ r s`:
+`Fin n` for `h(n)`, `Fin m × Fin n` for `h(m, n)`, `Unit`, products, and `FinHTuple s` itself) and
+the small tensor `STensor R s` hold the same components. `J` is implicit and comes from the
+expected type or from the argument: `(x.toTensor : Float64^[3, 3])`, `STensor.ofTensor (t : Float64^[3])`.
+
+Element-wise: `STensor.toTensor` and `STensor.ofTensor` rebuild the value from its components
+(`Tensor.ofFn` of `get` at `toFinHTuple`, `STensor.ofFn` of `getElem` at `fromFinHTuple`). They are
+mutually inverse (`ofTensor_toTensor`, `toTensor_ofTensor`), generically in the scalar. At `ℝ`
+neither is the identity: the small tensor is the function model and the tensor is a packed array.
+
+Zero-copy: a tensor of tensors `(R^[s])^[n] = Tensor (Tensor R J) I` and a tensor of small tensors
+`(STensor R s)^[n] = Tensor (STensor R s) I` are both one flat storage of `nI * numel s` scalars
+(`nJ = numel s`, `card_eq_numel`), so `STensor.ofTensors` and `STensor.toTensors` only change
+the type: the result shares `.data` (`data_ofTensors`, `rfl`). The size proof is the only work.
+`Tests/STensorConvert.lean` checks the sharing with `ptrAddrUnsafe`.
+
+The elements agree: `(ofTensors t)[i] = ofTensor t[i]` and `(toTensors t)[i] = toTensor t[i]`
+(`getElem_ofTensors`, `getElem_toTensors`), for every scalar, floats included. They need the flat
+position of `J` to be the row-major offset of its tensor index (`TensorIndexType.RowMajor`, which
+every index type of `NumLean/Interfaces/TensorIndexType.lean` has), because the small tensors are
+stored row-major (`STensor.getComp_eq_getElem`) and a tensor of tensors stores `t[i][j]` at
+`toFin i * nJ + toFin j`.
+
+A fallback element read from a packed tensor, `(ofTensors t)[i]`, copies `numel s` scalars
+(`HasFlatRepr.get` returns an owning value); the whole-buffer conversion does not.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+open Tensor FinHTuple
+
+namespace STensor
+
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
+  {Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
+  {J : Type} {nJ : Nat} [IndexType J nJ] [TensorIndexType J nJ r s]
+
+/-! ### Element-wise -/
+
+/-- The tensor with the components of `x`, indexed by `J` (given by the expected type). -/
+@[inline] def toTensor (x : STensor R s) : Tensor R J :=
+  Tensor.ofFn fun j => x.get (TensorIndexType.toFinHTuple j)
+
+/-- The small tensor with the components of `t`. -/
+@[inline] def ofTensor (t : Tensor R J) : STensor R s :=
+  STensor.ofFn fun i => t[TensorIndexType.fromFinHTuple (I := J) i]
+
+@[simp] theorem getElem_toTensor (x : STensor R s) (j : J) :
+    (STensor.toTensor (J := J) x)[j] = x[TensorIndexType.toFinHTuple j] :=
+  Tensor.getElem_ofFn _ _
+
+@[simp] theorem getElem_ofTensor (t : Tensor R J) (i : FinHTuple s) :
+    (ofTensor t : STensor R s)[i] = t[TensorIndexType.fromFinHTuple (I := J) i] :=
+  STensorOps.get_ofFn _ _
+
+omit [TensorIndexType J nJ r s] in
+@[simp] theorem getElem_ofTensor_nat {n : Nat} [TensorIndexType J nJ .leaf h(n)] (t : Tensor R J)
+    (i : ℕ) (hi : i < n) :
+    (ofTensor t : STensor R h(n))[i] = t[TensorIndexType.fromFinHTuple (I := J) (ix1 ⟨i, hi⟩)] :=
+  STensorOps.get_ofFn _ _
+
+omit [TensorIndexType J nJ r s] in
+@[simp] theorem getElem_ofTensor_nat₂ {m n : Nat} [TensorIndexType J nJ (.prod .leaf .leaf) h(m, n)]
+    (t : Tensor R J) (i j : ℕ) (hi : i < m) (hj : j < n) :
+    (ofTensor t : STensor R h(m, n))[i, j] =
+      t[TensorIndexType.fromFinHTuple (I := J) (ix2 ⟨i, hi⟩ ⟨j, hj⟩)] :=
+  STensorOps.get_ofFn _ _
+
+@[simp] theorem ofTensor_toTensor (x : STensor R s) :
+    ofTensor (STensor.toTensor (J := J) x) = x := by
+  apply ext
+  intro i
+  simp
+
+@[simp] theorem toTensor_ofTensor (t : Tensor R J) :
+    STensor.toTensor (ofTensor t : STensor R s) = t := by
+  apply Tensor.ext
+  intro j
+  simp
+
+/-! ### Zero-copy -/
+
+section ZeroCopy
+
+variable {I : Type} {nI : Nat} [IndexType I nI]
+
+/-- A tensor of tensors as a tensor of small tensors: the same storage, shared. -/
+@[inline] def ofTensors (t : Tensor (Tensor R J) I) : Tensor (STensor R s) I :=
+  ⟨t.data, by
+    rw [t.size_data, flatLength_one, TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)]⟩
+
+/-- A tensor of small tensors as a tensor of tensors: the same storage, shared. -/
+@[inline] def toTensors (t : Tensor (STensor R s) I) : Tensor (Tensor R J) I :=
+  ⟨t.data, by
+    rw [t.size_data, flatLength_one, TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)]⟩
+
+@[simp] theorem data_ofTensors (t : Tensor (Tensor R J) I) :
+    (ofTensors t : Tensor (STensor R s) I).data = t.data := rfl
+
+@[simp] theorem data_toTensors (t : Tensor (STensor R s) I) :
+    (STensor.toTensors (J := J) t).data = t.data := rfl
+
+@[simp] theorem toTensors_ofTensors (t : Tensor (Tensor R J) I) :
+    STensor.toTensors (ofTensors t : Tensor (STensor R s) I) = t := rfl
+
+@[simp] theorem ofTensors_toTensors (t : Tensor (STensor R s) I) :
+    ofTensors (STensor.toTensors (J := J) t) = t := rfl
+
+/-! ### The element law -/
+
+/-- Component `k` of the small tensor stored at `i` is the stored scalar at `toFin i * numel s + k`:
+the small tensors are stored row-major. -/
+theorem get_getElem_eq_array_get (t : Tensor (STensor R s) I) (i : I) (k : Fin s.numel) :
+    t[i][unflatten k] = ArrayType.get t.data ((toFin i).1 * s.numel + k.1)
+      (t.index_lt_size i k.1 k.2) := by
+  have := HasFlatRepr.getComp_get_eq_array_get (X := STensor R s) (Ks := Ks)
+    t.data (Tensor.offset (nX := s.numel) i) k.1 (t.offset_add_width_le_size i) k.2
+  rw [getComp_eq_getElem] at this
+  exact this
+
+/-- Component `j` of the tensor stored at `i` is the stored scalar at `toFin i * nJ + toFin j`. -/
+theorem getElem_getElem_eq_array_get (t : Tensor (Tensor R J) I) (i : I) (j : J) :
+    t[i][j] = ArrayType.get t.data ((toFin i).1 * nJ + (toFin j).1)
+      (t.index_lt_size i (toFin j).1 (toFin j).2) := by
+  refine Eq.trans ?_ (Tensor.getComp_getElem_eq_get t i (toFin j).1 (toFin j).2)
+  change ArrayType.get t[i].data ((toFin j).1 * 1) _ = ArrayType.get t[i].data (toFin j).1 _
+  exact ArrayType.get_congr _ (Nat.mul_one _) _ _
+
+variable [TensorIndexType.RowMajor J nJ r s]
+
+/-- The flat position of the `J`-index of a multi-index is its row-major offset. -/
+theorem toFin_fromFinHTuple_eq_flatIndex (j : FinHTuple s) :
+    (toFin (TensorIndexType.fromFinHTuple (I := J) j)).1 = (flatIndex j).1 := by
+  rw [TensorIndexType.RowMajor.toFin_eq_rowMajorIndex (I := J), flatIndex_val]
+  exact congrArg (fun k : FinHTuple s => k.val.rowMajorIndex s)
+    (TensorIndexType.toFinHTuple_fromFinHTuple (I := J) j)
+
+/-- The element `i` of a tensor of tensors, converted, is the element `i` of its zero-copy
+conversion. -/
+theorem getElem_ofTensors (t : Tensor (Tensor R J) I) (i : I) :
+    (ofTensors t)[i] = ofTensor t[i] := by
+  have hJ : nJ = s.numel := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)
+  apply ext
+  intro j
+  have h := get_getElem_eq_array_get (Ks := Ks) (ofTensors t) i (flatIndex j)
+  rw [unflatten_flatIndex] at h
+  rw [getElem_ofTensor, getElem_getElem_eq_array_get, h]
+  exact ArrayType.get_congr _ (by rw [toFin_fromFinHTuple_eq_flatIndex, hJ]) _ _
+
+/-- The element `i` of a tensor of small tensors, converted, is the element `i` of its zero-copy
+conversion. -/
+theorem getElem_toTensors (t : Tensor (STensor R s) I) (i : I) :
+    (toTensors t : Tensor (Tensor R J) I)[i] = toTensor t[i] := by
+  have hJ : nJ = s.numel := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)
+  apply Tensor.ext
+  intro j
+  have h := get_getElem_eq_array_get (Ks := Ks) t i (flatIndex (TensorIndexType.toFinHTuple j))
+  rw [unflatten_flatIndex] at h
+  rw [getElem_toTensor, h, getElem_getElem_eq_array_get]
+  have h1 : (toFin j).1 = (flatIndex (TensorIndexType.toFinHTuple j)).1 := by
+    simpa using toFin_fromFinHTuple_eq_flatIndex (J := J) (TensorIndexType.toFinHTuple j)
+  exact ArrayType.get_congr _ (by rw [h1]; exact congrArg (fun m => (toFin i).1 * m + _) hJ) _ _
+
+end ZeroCopy
+
+end STensor
+
+end NumLean
