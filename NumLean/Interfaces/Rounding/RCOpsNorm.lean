@@ -83,7 +83,6 @@ theorem norm_mul_error_le (z w : K) (hfin : RCOps.IsFinite (z * w))
     sq_abs a, sq_abs b, sq_abs c, sq_abs d, mul_nonneg (abs_nonneg a) (abs_nonneg b),
     mul_nonneg (abs_nonneg c) (abs_nonneg d)]
 
-omit [LawfulRoundingRCOps K] in
 /-- Addition with an approximate right operand: `‖(a + b)~ - (ã + c)‖ ≤ (1 + u) ‖b̃ - c‖ + u ‖ã + c‖`
 when `a + b` is finite. -/
 theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ) (hfin : RCOps.IsFinite (a + b)) :
@@ -94,14 +93,14 @@ theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ) (hfin : RCOps.IsFi
   obtain ⟨hre, him⟩ := hfin
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   have hR := LawfulRoundingROps.isRoundingModel (R := R)
-  rw [RCOps.re_add] at hre
-  rw [RCOps.im_add] at him
+  rw [LawfulRoundingRCOps.re_add] at hre
+  rw [LawfulRoundingRCOps.im_add] at him
   have e1 := add_error_le_of_approx_right hR (a := RCOps.re b) (b := RCOps.re a) (x := c.re)
     (E := |toReal (RCOps.re b) - c.re|) le_rfl hre
   have e2 := add_error_le_of_approx_right hR (a := RCOps.im b) (b := RCOps.im a) (x := c.im)
     (E := |toReal (RCOps.im b) - c.im|) le_rfl him
-  rw [← RCOps.re_add] at e1
-  rw [← RCOps.im_add] at e2
+  rw [← LawfulRoundingRCOps.re_add] at e1
+  rw [← LawfulRoundingRCOps.im_add] at e2
   have hk := Complex.norm_le_norm_add_norm_of_abs_le
     (RCOps.toComplex (a + b) - (RCOps.toComplex a + c))
     ((1 + unitRoundoff R) * |(RCOps.toComplex b - c).re|)
@@ -113,7 +112,6 @@ theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ) (hfin : RCOps.IsFi
     (by simpa [RCOps.toComplex_re, RCOps.toComplex_im] using e2)
   rwa [Complex.norm_mk_mul_abs _ (by positivity), Complex.norm_mk_mul_abs _ hu] at hk
 
-omit [LawfulRoundingRCOps K] in
 /-- Addition with two approximate operands:
 `‖(a + b)~ - (c + d)‖ ≤ (1 + u) (‖ã - c‖ + ‖b̃ - d‖) + u ‖c + d‖` when `a + b` is finite. -/
 theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ) (hfin : RCOps.IsFinite (a + b)) :
@@ -130,8 +128,8 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ) (hfin : RCOps.IsFinite
     have := add_error_le_of_approx_both hR (a := RCOps.re a) (b := RCOps.re b) (x := c.re)
       (y := d.re) (E := |toReal (RCOps.re a) - c.re|) (F := |toReal (RCOps.re b) - d.re|)
       le_rfl le_rfl
-      (by rwa [RCOps.re_add] at hre)
-    rw [← RCOps.re_add] at this
+      (by rwa [LawfulRoundingRCOps.re_add] at hre)
+    rw [← LawfulRoundingRCOps.re_add] at this
     linarith
   have e2 : |toReal (RCOps.im (a + b)) - (c.im + d.im)| ≤
       (1 + unitRoundoff R) * |toReal (RCOps.im a) - c.im| +
@@ -139,8 +137,8 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ) (hfin : RCOps.IsFinite
     have := add_error_le_of_approx_both hR (a := RCOps.im a) (b := RCOps.im b) (x := c.im)
       (y := d.im) (E := |toReal (RCOps.im a) - c.im|) (F := |toReal (RCOps.im b) - d.im|)
       le_rfl le_rfl
-      (by rwa [RCOps.im_add] at him)
-    rw [← RCOps.im_add] at this
+      (by rwa [LawfulRoundingRCOps.im_add] at him)
+    rw [← LawfulRoundingRCOps.im_add] at this
     linarith
   have hk := Complex.norm_le_norm_add_norm_of_abs_le
     (RCOps.toComplex (a + b) - (c + d))
@@ -239,8 +237,8 @@ theorem norm_add_mul_error_le {a x y : K} (hfin : RCOps.IsFinite (y + a * x))
   have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
   have hre := hfin.1
   have him := hfin.2
-  rw [RCOps.re_add] at hre
-  rw [RCOps.im_add] at him
+  rw [LawfulRoundingRCOps.re_add] at hre
+  rw [LawfulRoundingRCOps.im_add] at him
   have h1 : ‖RCOps.toComplex (a * x) - RCOps.toComplex a * RCOps.toComplex x‖ ≤
       μ * ‖RCOps.toComplex a‖ * ‖RCOps.toComplex x‖ + κ :=
     norm_mul_error_le _ _
@@ -273,8 +271,8 @@ theorem norm_add_mul_mul_error_le {al x y a : K} (hfin : RCOps.IsFinite (a + al 
   have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
   have hre := hfin.1
   have him := hfin.2
-  rw [RCOps.re_add] at hre
-  rw [RCOps.im_add] at him
+  rw [LawfulRoundingRCOps.re_add] at hre
+  rw [LawfulRoundingRCOps.im_add] at him
   have hfin2 : RCOps.IsFinite (al * x * y) :=
     ⟨(LawfulRoundingROps.isFinite_add hre).2, (LawfulRoundingROps.isFinite_add him).2⟩
   have hfin1 := (isFinite_of_isFinite_re_mul _ _ hfin2.1).1

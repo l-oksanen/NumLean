@@ -1050,8 +1050,10 @@ theorem LawfulRoundingROps.ofIEEEBinary {F : Type} [ROps F] [IEEEBinary F]
         |toReal (OfScientific.ofScientific m s e : F) - scientificValue m s e| ≤
           unitRoundoff F * |scientificValue m s e| + underflowBound F)
     (isFinite_pi : ROps.IsFinite (ROps.pi : F))
-    (pi_error_le : |toReal (ROps.pi : F) - Real.pi| ≤ unitRoundoff F * Real.pi) :
+    (pi_error_le : |toReal (ROps.pi : F) - Real.pi| ≤ unitRoundoff F * Real.pi)
+    (star_eq : ∀ x : F, star x = x) :
     LawfulRoundingROps F where
+  star_eq := star_eq
   isRoundingModel :=
     { u_nonneg := IEEEBinary.unitRoundoff_pos.le
       η_nonneg := IEEEBinary.underflowBound_pos.le

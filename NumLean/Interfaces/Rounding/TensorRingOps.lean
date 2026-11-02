@@ -30,7 +30,7 @@ the plan), with and without FMA, provided the C kernels are compiled with `-ffp-
 At `ℝ` the instance is exact (`u = η = 0`).
 
 The sesquilinear `tensorDot` is stated without `star`: on real scalars `star` is the identity
-(`ROps.star_eq`). Complex scalars are covered by `LawfulRoundingComplexTensorRingOps`, in norm form,
+(`LawfulRoundingROps.star_eq`). Complex scalars are covered by `LawfulRoundingComplexTensorRingOps`, in norm form,
 since a complex product is not one rounding.
 -/
 

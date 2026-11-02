@@ -45,30 +45,8 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
   ctanh z := complexToRCLike (Complex.tanh (rclikeToComplex z))
   cabs z := ‖rclikeToComplex z‖
   carg z := Complex.arg (rclikeToComplex z)
-  rnorm_eq_cabs z := by
-    rw [Complex.norm_eq_sqrt_sq_add_sq, ← Real.sqrt_sq (norm_nonneg z), RCLike.norm_sq_eq_def]
-    simp [rclikeToComplex, sq]
-  smul_eq_make r z := by
-    change r • z = (algebraMap ℝ K) (r * RCLike.re z) + (algebraMap ℝ K) (r * RCLike.im z) * RCLike.I
-    rw [Algebra.smul_def, map_mul, map_mul, mul_assoc, ← mul_add]
-    exact congrArg _ (RCLike.re_add_im_ax z).symm
   re_make a b := by simp
   make_re_im := RCLike.re_add_im_ax
-  algebraMap_eq_make r := by
-    change (algebraMap ℝ K) r = (algebraMap ℝ K) r + (algebraMap ℝ K) 0 * RCLike.I
-    simp
-  star_eq_make z := by
-    change star z = (algebraMap ℝ K) (RCLike.re z) + (algebraMap ℝ K) (-RCLike.im z) * RCLike.I
-    rw [map_neg, neg_mul, ← sub_eq_add_neg]
-    exact RCLike.conj_eq_re_sub_im z
-  re_zero := map_zero RCLike.re
-  re_add := map_add RCLike.re
-  re_sub := map_sub RCLike.re
-  re_neg := map_neg RCLike.re
-  re_star := RCLike.conj_re
-  im_zero := map_zero RCLike.im
-  im_add := map_add RCLike.im
-  im_sub := map_sub RCLike.im
 
 /-- `RCOps.ofComplex` on an `RCLike` type is `complexToRCLike`: `ToReal.ofReal` is the identity
 on `ℝ`. -/
@@ -98,10 +76,13 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   I_re := inst.I_re_ax
   I_mul_I := inst.I_mul_I_ax
   re_add_im_algebraMap := inst.re_add_im_ax
-  ofReal_im := by
-    intro r
-    change RCLike.im ((algebraMap ℝ K) r + (algebraMap ℝ K) 0 * RCLike.I) = 0
-    simp [inst.ofReal_im_ax]
+  re_zero := map_zero RCLike.re
+  re_add := map_add RCLike.re
+  im_zero := map_zero RCLike.im
+  im_add := map_add RCLike.im
+  ofReal_re_algebraMap := inst.ofReal_re_ax
+  ofReal_im_algebraMap := inst.ofReal_im_ax
+  conj_re := RCLike.conj_re
   toComplex_mul z w := Complex.ext (by rw [Complex.mul_re]; exact inst.mul_re_ax z w)
     (by rw [Complex.mul_im]; exact inst.mul_im_ax z w)
   star_star := star_star
@@ -279,24 +260,13 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
   I_eq_zero := by
     change RCLike.I = 0
     exact RCLike.I_to_real
-  algebraMap_eq _ := rfl
-  smul_eq_mul _ _ := rfl
-  star_eq _ := rfl
-  cabs_eq_abs := RCOps.cabs_real
-  cexp_eq_exp := RCOps.cexp_real
-  csin_eq_sin := RCOps.csin_real
-  ccos_eq_cos := RCOps.ccos_real
-  cpow_eq_pow := RCOps.cpow_real
-  clog_eq_log := RCOps.clog_real
-  csqrt_eq_sqrt := RCOps.csqrt_real
-  ctan_eq_tan := RCOps.ctan_real
-  csinh_eq_sinh := RCOps.csinh_real
-  ccosh_eq_cosh := RCOps.ccosh_real
-  ctanh_eq_tanh := RCOps.ctanh_real
 
 noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
     LawfulROps ℝ where
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
+  algebraMap_eq _ := rfl
+  smul_eq_mul _ _ := rfl
+  star_eq _ := rfl
   toReal_bijective := Function.bijective_id
   rnorm_ofReal x := rfl
   toReal_mul _ _ := rfl
@@ -341,39 +311,39 @@ noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
 
 open scoped Bridge in
 /-- A lawful real scalar is a normed algebra over itself: the action and `algebraMap` are `*` and
-the identity (`ROps.smul_eq_mul`, `ROps.algebraMap_eq`), so the laws are the field and norm laws.
+the identity (`LawfulROps.smul_eq_mul`, `LawfulROps.algebraMap_eq`), so the laws are the field and norm laws.
 It gives `rclikeOfRCOps R` its algebra laws at `K := R`. -/
 @[hierarchy_graph]
 instance (priority := 50) instLawfulAlgebraOpsOfLawfulROps {R : Type u} [ROps R] [ToReal R]
     [LawfulROps R] : LawfulAlgebraOps R R where
-  one_smul x := (ROps.smul_eq_mul _ x).trans (one_mul x)
+  one_smul x := (LawfulROps.smul_eq_mul _ x).trans (one_mul x)
   mul_smul r s x := by
     change (AlgebraOps.toSMul (R := R) (A := R)).smul _ _ =
       (AlgebraOps.toSMul (R := R) (A := R)).smul _ ((AlgebraOps.toSMul (R := R) (A := R)).smul _ _)
-    rw [ROps.smul_eq_mul, ROps.smul_eq_mul, ROps.smul_eq_mul, mul_assoc]
-  smul_zero r := (ROps.smul_eq_mul r _).trans (mul_zero r)
+    rw [LawfulROps.smul_eq_mul, LawfulROps.smul_eq_mul, LawfulROps.smul_eq_mul, mul_assoc]
+  smul_zero r := (LawfulROps.smul_eq_mul r _).trans (mul_zero r)
   smul_add r x y := by
     change (AlgebraOps.toSMul (R := R) (A := R)).smul _ _ =
       (AlgebraOps.toSMul (R := R) (A := R)).smul _ _ +
         (AlgebraOps.toSMul (R := R) (A := R)).smul _ _
-    rw [ROps.smul_eq_mul, ROps.smul_eq_mul, ROps.smul_eq_mul, mul_add]
+    rw [LawfulROps.smul_eq_mul, LawfulROps.smul_eq_mul, LawfulROps.smul_eq_mul, mul_add]
   add_smul r s x := by
     change (AlgebraOps.toSMul (R := R) (A := R)).smul _ _ =
       (AlgebraOps.toSMul (R := R) (A := R)).smul _ _ +
         (AlgebraOps.toSMul (R := R) (A := R)).smul _ _
-    rw [ROps.smul_eq_mul, ROps.smul_eq_mul, ROps.smul_eq_mul, add_mul]
-  zero_smul x := (ROps.smul_eq_mul _ x).trans (zero_mul x)
-  algebraMap_zero := ROps.algebraMap_eq 0
-  algebraMap_one := ROps.algebraMap_eq 1
-  algebraMap_add r s := by rw [ROps.algebraMap_eq, ROps.algebraMap_eq, ROps.algebraMap_eq]
-  algebraMap_mul r s := by rw [ROps.algebraMap_eq, ROps.algebraMap_eq, ROps.algebraMap_eq]
+    rw [LawfulROps.smul_eq_mul, LawfulROps.smul_eq_mul, LawfulROps.smul_eq_mul, add_mul]
+  zero_smul x := (LawfulROps.smul_eq_mul _ x).trans (zero_mul x)
+  algebraMap_zero := LawfulROps.algebraMap_eq 0
+  algebraMap_one := LawfulROps.algebraMap_eq 1
+  algebraMap_add r s := by rw [LawfulROps.algebraMap_eq, LawfulROps.algebraMap_eq, LawfulROps.algebraMap_eq]
+  algebraMap_mul r s := by rw [LawfulROps.algebraMap_eq, LawfulROps.algebraMap_eq, LawfulROps.algebraMap_eq]
   smul_def r x := by
     change (AlgebraOps.toSMul (R := R) (A := R)).smul _ _ = _
-    rw [ROps.smul_eq_mul, ROps.algebraMap_eq]
-  smul_commutes r x := by rw [ROps.algebraMap_eq, mul_comm]
+    rw [LawfulROps.smul_eq_mul, LawfulROps.algebraMap_eq]
+  smul_commutes r x := by rw [LawfulROps.algebraMap_eq, mul_comm]
   rnorm_smul_le r x := by
     change toReal (RNorm.rnorm ((AlgebraOps.toSMul (R := R) (A := R)).smul r x)) ≤ _
-    rw [ROps.smul_eq_mul, LawfulNormedFieldOps.rnorm_mul]
+    rw [LawfulROps.smul_eq_mul, LawfulNormedFieldOps.rnorm_mul]
 
 open scoped Bridge in
 /-- The `RCLike` structure of a lawful real or complex scalar `K` over a lawful real scalar `R`,

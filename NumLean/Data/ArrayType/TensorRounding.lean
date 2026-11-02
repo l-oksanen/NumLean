@@ -17,7 +17,7 @@ with `LawfulRoundingROps R`. The `Float64`, `Float32` and `ℝ` instances are th
 
 The reductions `tensorSum` and `tensorDot` are left folds from `0` over the entries of `0...shape`
 (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`), bounded by the loop toolkit
-`NumLean/Mathlib/Rounding/Loop.lean`; `tensorDot` uses `star x = x` (`ROps.star_eq`). The loop sums
+`NumLean/Mathlib/Rounding/Loop.lean`; `tensorDot` uses `star x = x` (`LawfulRoundingROps.star_eq`). The loop sums
 over entries become the `FinHTuple` sums of the laws by `FinHTuple.sum_map_entries_ofEntry`. The
 elementwise kernels are one expression at each output position (`ArrayType.atLayout_tensor*`),
 bounded by the single-step bounds of `NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are
@@ -47,7 +47,7 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
   tensorDot_error_le {r _ _ shape} xs xmap ys ymap := by
     intro N u η γ s p hfin hn
     have e : s = _ := tensorDot_eq_foldl xs xmap ys ymap
-    simp only [e, ROps.star_eq] at hfin ⊢
+    simp only [e, LawfulRoundingROps.star_eq] at hfin ⊢
     have key := Rounding.dotLoop_error_le LawfulRoundingROps.isRoundingModel
       (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
       (fun a => ys.atLayout ymap (FinHTuple.ofEntry a)) hfin

@@ -40,7 +40,6 @@ noncomputable instance : RCOps Real Complex where
   ctanh := Complex.tanh
   cabs z := ‖z‖
   carg := Complex.arg
-  smul_eq_make r z := Complex.ext (Complex.smul_re r z) (Complex.smul_im r z)
 
 instance : ComplexPairOps Real Complex where
 

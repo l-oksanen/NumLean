@@ -3,12 +3,15 @@
   - `XOps A` means that type `A` provides the same operations as `X`
   - `XArrayOps As` means that `As` provides array bulk `X` operations
   - `XTensorOps As` means that `As` provides tensor bulk `X` operations
-  - `XOps` classes carry the data and the laws that hold for every instance, floats included. The
-    laws are stated literally (no `toReal`, no order, no exactness), with default proofs
-    `by intros; rfl`, like `ArrayType`, which has no `LawfulArrayType` (e.g. `RCOps.re_add`,
-    `ROps.star_eq`).
-  - `LawfulXOps A` classes carry only the laws that floats violate: exact arithmetic, order, and
-    anything NaN or `±∞` breaks (e.g. `LawfulRCOps.toComplex_mul`).
+  - `XOps` classes carry the data and only the laws of the data, stated literally with default
+    proofs `by intros; rfl`, like `ArrayType`, which has no `LawfulArrayType` (e.g.
+    `RCOps.re_make`, `ROps.im_eq_zero`). Laws of arithmetic functions are never fields of an
+    `XOps` class, even where they hold literally: they fix an evaluation, and signed zeros make
+    them differ between real and complex scalars.
+  - `LawfulXOps A` classes carry the arithmetic laws of an exact model, order, and anything NaN or
+    `±∞` breaks (e.g. `LawfulRCOps.toComplex_mul`). `LawfulRoundingXOps A` classes carry the
+    laws of floating-point evaluation, including the ones that hold exactly (e.g.
+    `LawfulRoundingRCOps.re_add`, `LawfulRoundingROps.star_eq`).
   - Laws that hold for every instance of a subfamily go in a small Prop mixin, e.g.
     `ComplexPairOps` (`im (make a b) = b`, true for complex pairs, false on real scalars).
   - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
@@ -629,20 +632,16 @@ It never states an algebraic identity that would pin the evaluation (associativi
 `axpy a x y = a * x + y`, `rfl` spec lemmas). There are no exact `Lawful*` arithmetic instances at
 float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage).
 
-The facts that do hold for every evaluation, floats included, are literal fields of the `XOps`
-classes with default proofs `by intros; rfl`, and are never hypotheses of a theorem:
+The laws of the data are literal fields of the `XOps` classes with default proofs `by intros; rfl`,
+and are never hypotheses of a theorem:
 
   - `RCOps` (`NumLean/Interfaces/Algebra/RCLike/Basic.lean`): `rnorm z = cabs z`,
-    `smul r z = make (r * re z) (r * im z)`, `re (make a b) = a`, `make (re z) (im z) = z`,
-    `algebraMap r = make r 0`, `star z = make (re z) (-im z)`, and `re`/`im` of `0`, `+`, `-`;
-    `re` of `neg` and `star`. `RCOps (R : outParam _) K [FieldOps R]` takes the arithmetic of `R`
-    as an instance parameter.
-  - `ROps` (`ROps R extends FieldOps R, RCOps R R`): `im x = 0`, `make x y = x`, `I = 0`,
-    `algebraMap x = x`, `smul x y = x * y`, `star x = x`, `cabs x = abs x`, and `cexp`, `csin`, ...
-    equal the real functions. `ROps.re_eq : re x = x` is a theorem.
-  - `ComplexPairOps R K`, a Prop mixin: `im (make a b) = b`, `im (-z) = -im z`,
-    `im (star z) = -im z`. They are true for complex pairs and false on real scalars, where `im` is
-    the constant `+0` and `-(+0) = -0`.
+    `re (make a b) = a`, `make (re z) (im z) = z`. `RCOps (R : outParam _) K [FieldOps R]` takes the
+    arithmetic of `R` as an instance parameter.
+  - `ROps` (`ROps R extends FieldOps R, RCOps R R`): `im x = 0`, `make x y = x`, `I = 0`.
+    `ROps.re_eq : re x = x` is a theorem.
+  - `ComplexPairOps R K`, a Prop mixin: `im (make a b) = b`. It is true for complex pairs and false
+    on real scalars, where `im` is the constant `+0`.
   - `ComplexOf R C`, a fieldless Prop marker making `C` an output of `R` (`RCOps R C` determines
     `R` from `C`, not `C` from `R`). Binder pattern: `{C : Type} [ComplexOf R C] [RCOps R C]`.
 
