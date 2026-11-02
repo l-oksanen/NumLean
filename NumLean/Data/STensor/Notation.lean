@@ -27,7 +27,7 @@ Binders follow the shape, as for `R^[…]`:
 
 The adapters destructure the multi-index (`FinHTuple.toFin1`/`toFin2`, which fold at the literal
 indices of the generated `ofFn`) and apply the body as `inline (f i j)`: the body is used once per
-component, and without the marker it is lambda-lifted (PR #11). A body that does not depend on the
+component, and without the marker it is lambda-lifted. A body that does not depend on the
 binders (`⊞ _ => c`) elaborates to `STensor.const c`: `ofFn` of a constant function does not compile at
 a covered shape (see `Ops.lean`), and every fill goes through `const`. App unexpanders print `ofFn`,
 `ofFn1` and `ofFn2` back as `⊞ …`.

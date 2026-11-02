@@ -15,7 +15,7 @@ elaborates for every `n` with only `[STensorOps R Rs]` and the scalar classes `d
 values, values at `Float` at the unrolled sizes `h(1, 1)` to `h(4, 4)` and at the fallback
 `h(5, 5)`, and the compiled code at `Float`: straight-line scalar code, with operation counts no
 worse than the hand-written closed forms `det2Closed`/`det3Closed`/`inv2Closed`/`inv3Closed`
-(PR #11's `det2`/`det3`/`inv2`/`inv3`); `inv` has the same checks, with `A.matMul A.inv` close to
+(hand-written `det2`/`det3`/`inv2`/`inv3`); `inv` has the same checks, with `A.matMul A.inv` close to
 the identity. The wrappers take their matrix borrowed (`@&`), as in `STensorLinAlg.lean`.
 -/
 
@@ -109,11 +109,11 @@ def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=
 @[noinline] def det44 (A : @& STensor Float h(4, 4)) : Float := A.det
 @[noinline] def det55 (A : @& STensor Float h(5, 5)) : Float := A.det
 
-/-- PR #11's hand-written `det2`, the comparison for `det22`. -/
+/-- A hand-written `det2`, the comparison for `det22`. -/
 @[noinline] def det2Closed (A : @& STensor Float h(2, 2)) : Float :=
   A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0]
 
-/-- PR #11's hand-written `det3`, the comparison for `det33`. -/
+/-- A hand-written `det3`, the comparison for `det33`. -/
 @[noinline] def det3Closed (A : @& STensor Float h(3, 3)) : Float :=
   A[0, 0] * (A[1, 1] * A[2, 2] - A[1, 2] * A[2, 1]) -
     A[0, 1] * (A[1, 0] * A[2, 2] - A[1, 2] * A[2, 0]) +
@@ -125,7 +125,7 @@ def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=
 @[noinline] def inv44 (A : @& STensor Float h(4, 4)) : STensor Float h(4, 4) := A.inv
 @[noinline] def inv55 (A : @& STensor Float h(5, 5)) : STensor Float h(5, 5) := A.inv
 
-/-- PR #11's hand-written `inv2`, the comparison for `inv22`. -/
+/-- A hand-written `inv2`, the comparison for `inv22`. -/
 @[noinline] def inv2Closed (A : @& STensor Float h(2, 2)) : STensor Float h(2, 2) :=
   let r := 1 / (A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0])
   let c00 := A[1, 1]
@@ -138,7 +138,7 @@ def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=
     | 1, 0 => c10 * r
     | _, _ => c11 * r
 
-/-- PR #11's hand-written `inv3`, the comparison for `inv33`. -/
+/-- A hand-written `inv3`, the comparison for `inv33`. -/
 @[noinline] def inv3Closed (A : @& STensor Float h(3, 3)) : STensor Float h(3, 3) :=
   let r := 1 / (A[0, 0] * (A[1, 1] * A[2, 2] - A[1, 2] * A[2, 1]) -
     A[0, 1] * (A[1, 0] * A[2, 2] - A[1, 2] * A[2, 0]) +

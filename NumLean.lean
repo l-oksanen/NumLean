@@ -262,6 +262,7 @@ public import NumLean.Mathlib.Analysis.Normed.AbsBounds
 public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Reference
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
+public import NumLean.Mathlib.Data.Fin.Foldl
 public import NumLean.Mathlib.Data.Int.Abs
 public import NumLean.Mathlib.Data.Int.Floor
 public import NumLean.Mathlib.Data.List.Fold

@@ -28,7 +28,7 @@ public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
   literal shape they fold, so every read is one field read. `(0 : Fin n)` and `Fin.succAbove` do not
   fold (the compiler has no `Nat.mod` folder, and `Fin.succAbove` is not inlined).
 
-At `Float`, `det` compiles to straight-line code at `h(1, 1)` to `h(4, 4)`: 2 multiplications and
+At `Float64`, `det` compiles to straight-line code at `h(1, 1)` to `h(4, 4)`: 2 multiplications and
 1 subtraction at `h(2, 2)`, 9 multiplications and 5 additions or subtractions at `h(3, 3)`, the
 counts of the closed forms (`Tests/STensorDet.lean`). Evaluation order: the expansion along the
 first row, `((A₀₀ M₀₀ - A₀₁ M₀₁) + A₀₂ M₀₂) - …`, each minor `Mᵢⱼ` expanded the same way.
@@ -36,7 +36,7 @@ first row, `((A₀₀ M₀₀ - A₀₁ M₀₁) + A₀₂ M₀₂) - …`, each
 `STensor.inv A` is the adjugate times `1 / det A`, its cofactors computed by the same `detUnrolled`
 on minors read from `A`, so no minor `STensor` is built either. Its laws are under `[Field R]`:
 `toMatrix_inv` (`A.inv.toMatrix = A.toMatrix⁻¹`, with no hypothesis, as `1 / 0 = 0` and
-`Ring.inverse 0 = 0`), and `toMatrix_matMul_inv`, `toMatrix_inv_matMul` for `det A ≠ 0`. At `Float`,
+`Ring.inverse 0 = 0`), and `toMatrix_matMul_inv`, `toMatrix_inv_matMul` for `det A ≠ 0`. At `Float64`,
 `h(2, 2)` and `h(3, 3)`, `inv` is straight-line code with one constructor and one division.
 -/
 
@@ -103,10 +103,10 @@ specialization of `detFn`. -/
 `(j, i)` (the determinant of `A` without row `j` and column `i`, signed by the parity of `i + j`)
 times `r = 1 / det A`. `r` and `-r` are computed once, and the sign picks one of them, so there is
 no negation per entry. At `n = 1` it is `1 / A₀₀`. If `det A = 0` the entries are the cofactors
-times `1 / 0` (`0` in a field, `±∞` or `NaN` at `Float`).
+times `1 / 0` (`0` in a field, `±∞` or `NaN` at `Float64`).
 
 The minors are read from `A` (`A[succAboveNat j k, succAboveNat i l]`) and expanded by
-`detUnrolled`, so at a literal size up to `h(4, 4)` the code is straight-line; at `Float` the
+`detUnrolled`, so at a literal size up to `h(4, 4)` the code is straight-line; at `Float64` the
 compiler's CSE shares the first-row minors of `det A` with the first column of the result. The
 parity test is `&&& 1`, which the compiler folds at literal indices (`% 2` does not fold). -/
 @[inline] def inv [Add R] [Sub R] [Mul R] [Neg R] [Div R] [Zero R] [One R]

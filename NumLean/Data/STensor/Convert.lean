@@ -11,7 +11,7 @@ public import NumLean.Interfaces.TensorIndexType
 A tensor `Tensor R J` indexed by a tensor index type `J` of shape `s` (`TensorIndexType J nJ r s`:
 `Fin n` for `h(n)`, `Fin m × Fin n` for `h(m, n)`, `Unit`, products, and `FinHTuple s` itself) and
 the small tensor `STensor R s` hold the same components. `J` is implicit and comes from the
-expected type or from the argument: `(x.toTensor : Float^[3, 3])`, `STensor.ofTensor (t : Float^[3])`.
+expected type or from the argument: `(x.toTensor : Float64^[3, 3])`, `STensor.ofTensor (t : Float64^[3])`.
 
 Element-wise: `STensor.toTensor` and `STensor.ofTensor` rebuild the value from its components
 (`Tensor.ofFn` of `get` at `toFinHTuple`, `STensor.ofFn` of `getElem` at `fromFinHTuple`). They are
@@ -130,17 +130,11 @@ theorem get_getElem_eq_array_get (t : Tensor (STensor R s) I) (i : I) (k : Fin s
   rw [getComp_eq_getElem] at this
   exact this
 
-/-- Flat component `j` of the tensor stored at `i` is the stored scalar at `toFin i * nJ + j`. -/
-theorem getComp_getElem_eq_array_get (t : Tensor (Tensor R J) I) (i : I) (j : Nat) (hj : j < nJ) :
-    HasFlatRepr.getComp (Ks := Ks) t[i] j hj = ArrayType.get t.data ((toFin i).1 * nJ + j)
-      (t.index_lt_size i j hj) :=
-  Tensor.getComp_getElem_eq_get t i j hj
-
 /-- Component `j` of the tensor stored at `i` is the stored scalar at `toFin i * nJ + toFin j`. -/
 theorem getElem_getElem_eq_array_get (t : Tensor (Tensor R J) I) (i : I) (j : J) :
     t[i][j] = ArrayType.get t.data ((toFin i).1 * nJ + (toFin j).1)
       (t.index_lt_size i (toFin j).1 (toFin j).2) := by
-  rw [← getComp_getElem_eq_array_get t i (toFin j).1 (toFin j).2]
+  refine Eq.trans ?_ (Tensor.getComp_getElem_eq_get t i (toFin j).1 (toFin j).2)
   change ArrayType.get t[i].data ((toFin j).1 * 1) _ = ArrayType.get t[i].data (toFin j).1 _
   exact ArrayType.get_congr _ (Nat.mul_one _) _ _
 

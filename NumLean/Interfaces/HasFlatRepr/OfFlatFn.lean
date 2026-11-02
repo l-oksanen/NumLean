@@ -12,7 +12,7 @@ fallback and the function model of `ℝ` all get their storage laws from here, o
 
 * `get` is `readFlat`: `ofFlat` of `n` loads, straight-line code when `ofFlat` is an unrolled
   constructor;
-* `set` is `writeFlat`, a `USize` loop of `ArrayType.uset` at run time (like `Tensor.writeBlock`);
+* `set` is `writeFlat`, a `USize` loop of `ArrayType.uset` at run time;
 * `push` is `pushFlatFrom`, a loop of `ArrayType.push` (no temporary buffer);
 * `replicate` and `ofFn` are one `ArrayType.ofFnBlocks`.
 

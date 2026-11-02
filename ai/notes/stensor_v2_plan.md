@@ -767,3 +767,12 @@ New test module `Tests/STensorSimpNF.lean` (imported by `Tests.lean`): `by simp`
 
 The code, the IR and the benchmarks are unchanged: only theorems, attributes and docstrings changed
 (the `sproj`/`ctor_` checks pass as before).
+
+## Merge with master (2026-11-02)
+
+Merged master at `482f424` (C3, C4). Adapted to C4's rules: `card_eq_numel`; `Float64` in
+`NumLean/Data/STensor/` and the README section (decision 5; tests and benchmarks keep `Float`, as on
+master); the generic `Fin.foldl` sums moved to `NumLean/Mathlib/Data/Fin/Foldl.lean` (rule 7) as
+`Fin.foldl_add_eq_sum`, `Fin.foldl_alt_eq_sum`; `getComp_getElem_eq_array_get` deleted for
+`Tensor.getComp_getElem_eq_get`. Benchmarks rerun on the merged tree, version 4 against version 3:
+0.65 (FEM), 0.91 (P2P), within the table above; machine loaded (load average about 10).

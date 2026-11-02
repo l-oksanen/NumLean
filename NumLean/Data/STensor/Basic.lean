@@ -52,7 +52,7 @@ class STensorOps (R : Type) (Rs : outParam ({r : Rank} → Shape r → Type)) wh
 A plain `def`, neither `abbrev` nor `@[reducible]`: instance search must key on `STensor`, so that
 the instances declared on `STensor R s` are found at a variable shape `s`. With a reducible
 definition the key unfolds to the family `Rs s`, a stuck application, and those instances were
-not found (PR #11). -/
+not found. -/
 def STensor (R : Type) {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank}
     (s : Shape r) : Type :=
   Rs s

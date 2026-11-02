@@ -29,7 +29,7 @@ in the `x[i]` form with `Nat` indices, which is the simp normal form (`GetElem.l
 from `getElem_ofFn1`/`getElem_ofFn2`, so they hold for floats too. With local bound hypotheses
 `hi`, `hj` the rank-2 ones need them as arguments (`simp [hi, hj]`).
 The sums stay `unrolledSum`: its value is `unrolledSum_eq_sum` in any
-`AddCommMonoid`, not at `Float`.
+`AddCommMonoid`, not at `Float64`.
 -/
 
 @[expose] public section

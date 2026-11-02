@@ -130,8 +130,8 @@ meta def prodT (a b : Term) : CommandElabM Term := `(NumLean.HTuple.prod $a $b)
 meta def unitT : CommandElabM Term := `(NumLean.HTuple.unit)
 
 /-- Complete, non-overlapping patterns on the shape tuple for the covered shapes, with no
-catch-all (a catch-all, or a pattern on the profile, does not reduce under reducible transparency;
-fact 3(a) of PR #11): literal sizes up to the largest covered one, then an `n + k` pattern; the
+catch-all (a catch-all, or a pattern on the profile, does not reduce under reducible transparency):
+literal sizes up to the largest covered one, then an `n + k` pattern; the
 rank-2 split is on the rows, then on the columns of the covered rows; the other profiles get one
 constructor pattern each. -/
 meta def alts (shapes : List (List Nat)) : CommandElabM (Array Alt) := do
@@ -551,7 +551,7 @@ syntax (name := generateUnrolledSums) "generate_unrolled_sums" : command
     (← `(Fin.foldl (n + $(natLit (k + 1))) (fun acc i => acc + f i) 0))
   let doc := mkDoc s!"The sum `f 0 + f 1 + …` over `Fin n`, left-associated: for `n ≤ {k}` unrolled \
     (`n - 1` additions, every application of `f` inlined at a literal index, no `0 +`), for larger \
-    `n` a `Fin.foldl` loop from `0`. At `Float` the evaluation order is the one of the code; the \
+    `n` a `Fin.foldl` loop from `0`. At `Float64` the evaluation order is the one of the code; the \
     law `unrolledSum_eq_sum` holds in any `AddCommMonoid`."
   elabCommand (← `($doc:docComment
     @[inline] def $(declIdent `NumLean.STensor `unrolledSum) {R : Type} [Add R] [Zero R]

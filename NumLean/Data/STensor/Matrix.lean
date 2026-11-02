@@ -15,7 +15,7 @@ components `x[i]` and `A[i, j]`.
 * The exact laws of the contractions (`dot_eq_dotProduct`, `toVec_matVecMul`, `toMatrix_matMul`,
   `trace_eq_trace`, `ddot_eq_trace`, and the sum forms `getElem_matVecMul_eq_sum`, `getElem_matMul_eq_sum`) are stated under
   `[CommRing R]`: `unrolledSum_eq_sum` turns the unrolled sum into `∑` there. They cannot be applied
-  at `Float`, which has no `CommRing` instance.
+  at `Float64`, which has no `CommRing` instance.
 -/
 
 @[expose] public section
