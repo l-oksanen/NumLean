@@ -9,5 +9,4 @@ public import NumLean.Data.Scalars.IEEE
 public import NumLean.Data.Scalars.DoubleDouble
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Scalars.FastLiterals
-public import NumLean.Data.Scalars.FmaNative
 @[expose] public section

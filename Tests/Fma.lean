@@ -1,15 +1,15 @@
 module
 
-public import NumLean.Data.Scalars.Float64.Fma
-public import NumLean.Data.Scalars.Float32.Fma
-public meta import NumLean.Data.Scalars.Float64.Fma
-public meta import NumLean.Data.Scalars.Float32.Fma
+public import NumLean.Data.Scalars.Float64.Basic
+public import NumLean.Data.Scalars.Float32.Basic
+public meta import NumLean.Data.Scalars.Float64.Basic
+public meta import NumLean.Data.Scalars.Float32.Basic
 
 /-!
-# Tests of `NumLean.Data.Scalars.Float{64,32}.Fma`
+# Tests of core's `Float.fma` and `Float32.fma`
 
-`exactFma` has the model function `Float.Model.UnpackedFloat.fma` as its logical body and C
-`fma`/`fmaf` as its compiled code. Three kinds of test:
+`Float.fma` and `Float32.fma` have the model function `Float.Model.UnpackedFloat.fma` as their logical body and C
+`fma`/`fmaf` as their compiled code. Three kinds of test:
 
 * the logical bodies are checked in the kernel against the bits of C `fma`/`fmaf` (`table64`,
   `table32`, generated with the C library): exact ties (round to even), a tie broken by the odd
@@ -184,14 +184,14 @@ def table32 : List (UInt32 × UInt32 × UInt32 × UInt32) := [
 def sameF64 (a b : Float) : Bool := a.toBits == b.toBits || (a.isNaN && b.isNaN)
 def sameF32 (a b : Float32) : Bool := a.toBits == b.toBits || (a.isNaN && b.isNaN)
 
-/-- One row of `table64` holds for `exactFma`. -/
+/-- One row of `table64` holds for `fma`. -/
 def row64 (r : UInt64 × UInt64 × UInt64 × UInt64) : Bool :=
-  sameF64 (Float64.exactFma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
+  sameF64 (Float.fma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
     (Float.ofBits r.2.2.2)
 
-/-- One row of `table32` holds for `exactFma`. -/
+/-- One row of `table32` holds for `fma`. -/
 def row32 (r : UInt32 × UInt32 × UInt32 × UInt32) : Bool :=
-  sameF32 (Float32.exactFma (Float32.ofBits r.1) (Float32.ofBits r.2.1) (Float32.ofBits r.2.2.1))
+  sameF32 (Float32.fma (Float32.ofBits r.1) (Float32.ofBits r.2.1) (Float32.ofBits r.2.2.1))
     (Float32.ofBits r.2.2.2)
 
 /-! ### Kernel-checked values of the logical bodies -/
@@ -206,7 +206,7 @@ theorem table32_ok : table32.all row32 = true := by decide +kernel
 
 #guard table32.all row32
 
-/-- The model bodies, spelled out: `exactFma` is compiled to C, these are not. -/
+/-- The model bodies, spelled out: `fma` is compiled to C, these are not. -/
 def modelFma64 (a b c : Float) : Float :=
   Float.ofModel (Float.Model.pack (.fma .binary64 a.toModel.unpack b.toModel.unpack
     c.toModel.unpack))
@@ -215,17 +215,17 @@ def modelFma32 (a b c : Float32) : Float32 :=
   Float32.ofModel (Float32.Model.pack (.fma .binary32 a.toModel.unpack b.toModel.unpack
     c.toModel.unpack))
 
-/-- The compiled `exactFma` and the model body agree on every operand triple of `table64`
+/-- The compiled `fma` and the model body agree on every operand triple of `table64`
 (whatever the expected column says). -/
 def tableAgrees64 : Bool :=
   table64.all fun r =>
     sameF64 (modelFma64 (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
-      (Float64.exactFma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
+      (Float.fma (Float.ofBits r.1) (Float.ofBits r.2.1) (Float.ofBits r.2.2.1))
 
 def tableAgrees32 : Bool :=
   table32.all fun r =>
     sameF32 (modelFma32 (Float32.ofBits r.1) (Float32.ofBits r.2.1) (Float32.ofBits r.2.2.1))
-      (Float32.exactFma (Float32.ofBits r.1) (Float32.ofBits r.2.1) (Float32.ofBits r.2.2.1))
+      (Float32.fma (Float32.ofBits r.1) (Float32.ofBits r.2.1) (Float32.ofBits r.2.2.1))
 
 #guard tableAgrees64
 
@@ -277,14 +277,14 @@ def operands32 (i : Nat) : Float32 × Float32 × Float32 :=
 def modelAgrees64 (n : Nat) : Bool := Id.run do
   for i in [0:n] do
     let (a, b, c) := operands64 i
-    unless sameF64 (modelFma64 a b c) (Float64.exactFma a b c) do
+    unless sameF64 (modelFma64 a b c) (Float.fma a b c) do
       return false
   return true
 
 def modelAgrees32 (n : Nat) : Bool := Id.run do
   for i in [0:n] do
     let (a, b, c) := operands32 i
-    unless sameF32 (modelFma32 a b c) (Float32.exactFma a b c) do
+    unless sameF32 (modelFma32 a b c) (Float32.fma a b c) do
       return false
   return true
 

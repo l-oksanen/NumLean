@@ -20,7 +20,7 @@ ones at `off.toNat`, so `ByteRepr.uread_eq`/`uwrite_eq` hold by `rfl`.
   payloads, the logic canonicalises them.
 * The offsets are small scalars at runtime because `off + k ≤ bs.size` (as for core's
   `lean_byte_array_fset`), so `lean_unbox` is correct. Writes copy a shared array
-  (`lean_copy_byte_array`) and mutate an exclusive one in place.
+  (`lean_sarray_ensure_exclusive`) and mutate an exclusive one in place.
 
 The allocation helpers `zeros`, `shrink`, `pushZeros`, `reserve` and the range copy `copyRange`
 (one `memcpy` between two arrays) are inline C in the same style.
@@ -88,7 +88,7 @@ is unchanged. At run time one `memcpy`, in place when `dst` is exclusive (a shar
 first, so `src` and the written array never overlap). The offsets are small scalars because of the
 bounds hypotheses. The logical body is core's `ByteArray.copySlice`, which agrees under the
 hypotheses (`size_copyRange`, `getElem?_copyRange_add`, `getElem?_copyRange_of_disjoint`). -/
-@[extern c inline "({ lean_object* b_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(#4), lean_sarray_cptr(#1) + lean_unbox(#2), lean_unbox(#5)); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(#4), lean_sarray_cptr(#1) + lean_unbox(#2), lean_unbox(#5)); b_; })"]
 def copyRange (src : @& ByteArray) (srcOff : @& Nat) (dst : ByteArray) (dstOff len : @& Nat)
     (_hsrc : srcOff + len ≤ src.size) (_hdst : dstOff + len ≤ dst.size) : ByteArray :=
   src.copySlice srcOff dst dstOff len
@@ -97,7 +97,7 @@ def copyRange (src : @& ByteArray) (srcOff : @& Nat) (dst : ByteArray) (dstOff l
 by the `len` blocks at block `srcOff` of `src`. The same `memcpy`; the three products with `n` are
 formed on unboxed scalars in the C (the bounds make the offsets small scalars), not as `Nat`
 multiplications, each with an overflow check, in the generated code of every caller. -/
-@[extern c inline "({ lean_object* b_ = (#4); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); size_t n_ = lean_unbox(#1); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(#5) * n_, lean_sarray_cptr(#2) + lean_unbox(#3) * n_, lean_unbox(#6) * n_); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#4); b_ = lean_sarray_ensure_exclusive(b_); size_t n_ = lean_unbox(#1); __builtin_memcpy(lean_sarray_cptr(b_) + lean_unbox(#5) * n_, lean_sarray_cptr(#2) + lean_unbox(#3) * n_, lean_unbox(#6) * n_); b_; })"]
 def copyRangeBlocks (n : @& Nat) (src : @& ByteArray) (srcOff : @& Nat) (dst : ByteArray)
     (dstOff len : @& Nat) (_hsrc : srcOff * n + len * n ≤ src.size)
     (_hdst : dstOff * n + len * n ≤ dst.size) : ByteArray :=
@@ -146,7 +146,7 @@ unsafe opaque ltSizeDiv (bs : @& ByteArray) (i : @& Nat) (n : USize) : Bool
 def readUInt16 (bs : @& ByteArray) (off : @& Nat) (h : off + 2 ≤ bs.size) : UInt16 :=
   UInt16.ofNat (readLE bs off 2 h)
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint16_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 2); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint16_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 2); b_; })"]
 def writeUInt16 (bs : ByteArray) (off : @& Nat) (x : UInt16) (h : off + 2 ≤ bs.size) : ByteArray :=
   writeLE bs off 2 (x.toNat) h
 
@@ -154,7 +154,7 @@ def writeUInt16 (bs : ByteArray) (off : @& Nat) (x : UInt16) (h : off + 2 ≤ bs
 def ureadUInt16 (bs : @& ByteArray) (off : USize) (h : off.toNat + 2 ≤ bs.size) : UInt16 :=
   readUInt16 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint16_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 2); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint16_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 2); b_; })"]
 def uwriteUInt16 (bs : ByteArray) (off : USize) (x : UInt16) (h : off.toNat + 2 ≤ bs.size) :
     ByteArray :=
   writeUInt16 bs off.toNat x h
@@ -165,7 +165,7 @@ def uwriteUInt16 (bs : ByteArray) (off : USize) (x : UInt16) (h : off.toNat + 2 
 def readUInt32 (bs : @& ByteArray) (off : @& Nat) (h : off + 4 ≤ bs.size) : UInt32 :=
   UInt32.ofNat (readLE bs off 4 h)
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint32_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint32_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def writeUInt32 (bs : ByteArray) (off : @& Nat) (x : UInt32) (h : off + 4 ≤ bs.size) : ByteArray :=
   writeLE bs off 4 (x.toNat) h
 
@@ -173,7 +173,7 @@ def writeUInt32 (bs : ByteArray) (off : @& Nat) (x : UInt32) (h : off + 4 ≤ bs
 def ureadUInt32 (bs : @& ByteArray) (off : USize) (h : off.toNat + 4 ≤ bs.size) : UInt32 :=
   readUInt32 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint32_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint32_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def uwriteUInt32 (bs : ByteArray) (off : USize) (x : UInt32) (h : off.toNat + 4 ≤ bs.size) :
     ByteArray :=
   writeUInt32 bs off.toNat x h
@@ -184,7 +184,7 @@ def uwriteUInt32 (bs : ByteArray) (off : USize) (x : UInt32) (h : off.toNat + 4 
 def readUInt64 (bs : @& ByteArray) (off : @& Nat) (h : off + 8 ≤ bs.size) : UInt64 :=
   UInt64.ofNat (readLE bs off 8 h)
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint64_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint64_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def writeUInt64 (bs : ByteArray) (off : @& Nat) (x : UInt64) (h : off + 8 ≤ bs.size) : ByteArray :=
   writeLE bs off 8 (x.toNat) h
 
@@ -192,7 +192,7 @@ def writeUInt64 (bs : ByteArray) (off : @& Nat) (x : UInt64) (h : off + 8 ≤ bs
 def ureadUInt64 (bs : @& ByteArray) (off : USize) (h : off.toNat + 8 ≤ bs.size) : UInt64 :=
   readUInt64 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint64_t v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint64_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def uwriteUInt64 (bs : ByteArray) (off : USize) (x : UInt64) (h : off.toNat + 8 ≤ bs.size) :
     ByteArray :=
   writeUInt64 bs off.toNat x h
@@ -203,7 +203,7 @@ def uwriteUInt64 (bs : ByteArray) (off : USize) (x : UInt64) (h : off.toNat + 8 
 def readFloat32 (bs : @& ByteArray) (off : @& Nat) (h : off + 4 ≤ bs.size) : Float32 :=
   Float32.ofBits (UInt32.ofNat (readLE bs off 4 h))
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); float v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); float v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def writeFloat32 (bs : ByteArray) (off : @& Nat) (x : Float32) (h : off + 4 ≤ bs.size) : ByteArray :=
   writeLE bs off 4 (x.toBits.toNat) h
 
@@ -211,7 +211,7 @@ def writeFloat32 (bs : ByteArray) (off : @& Nat) (x : Float32) (h : off + 4 ≤ 
 def ureadFloat32 (bs : @& ByteArray) (off : USize) (h : off.toNat + 4 ≤ bs.size) : Float32 :=
   readFloat32 bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); float v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); float v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def uwriteFloat32 (bs : ByteArray) (off : USize) (x : Float32) (h : off.toNat + 4 ≤ bs.size) :
     ByteArray :=
   writeFloat32 bs off.toNat x h
@@ -222,7 +222,7 @@ def uwriteFloat32 (bs : ByteArray) (off : USize) (x : Float32) (h : off.toNat + 
 def readFloat (bs : @& ByteArray) (off : @& Nat) (h : off + 8 ≤ bs.size) : Float :=
   Float.ofBits (UInt64.ofNat (readLE bs off 8 h))
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); double v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); double v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def writeFloat (bs : ByteArray) (off : @& Nat) (x : Float) (h : off + 8 ≤ bs.size) : ByteArray :=
   writeLE bs off 8 (x.toBits.toNat) h
 
@@ -230,7 +230,7 @@ def writeFloat (bs : ByteArray) (off : @& Nat) (x : Float) (h : off + 8 ≤ bs.s
 def ureadFloat (bs : @& ByteArray) (off : USize) (h : off.toNat + 8 ≤ bs.size) : Float :=
   readFloat bs off.toNat h
 
-@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); double v_ = (#3); if (!lean_is_exclusive(b_)) b_ = lean_copy_byte_array(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
+@[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); double v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def uwriteFloat (bs : ByteArray) (off : USize) (x : Float) (h : off.toNat + 8 ≤ bs.size) :
     ByteArray :=
   writeFloat bs off.toNat x h

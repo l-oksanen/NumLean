@@ -17,7 +17,7 @@ package «NumLean» where
   leanOptions := #[
     ⟨`backward.do.legacy, false⟩
   ]
-  -- `-mfma` lets clang compile `fma`/`fmaf` (`NumLean.Native.fma`) to an inline `vfmadd`; without it
+  -- `-mfma` lets clang compile `fma`/`fmaf` (`Float.fma`, `Float32.fma`) to an inline `vfmadd`; without it
   -- the x86-64 baseline has no FMA3 and the code calls libm, which is correct but slower.
   -- `-ffp-contract=off` is required together with it, so that clang never fuses an `a * b + c` of
   -- Lean code into an FMA: that would change the rounding the proofs assume (rule 5 of the
@@ -27,7 +27,7 @@ package «NumLean» where
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4.git" @ "v4.34.1"
+  "https://github.com/leanprover-community/mathlib4.git" @ "v4.35.0"
 
 target libNumLeanNative pkg : Dynlib := do
   let cFiles ← collectCFiles (pkg.dir / "c")
@@ -48,9 +48,6 @@ lean_lib NumLeanAll where
 
 lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
-  precompileModules := true
-
-lean_lib NumLean.Data.Scalars.FmaNative where
   precompileModules := true
 
 lean_lib NumLean.Data.ByteRepr.Native where

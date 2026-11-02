@@ -36,7 +36,7 @@ moreLeancArgs = ["-mfma", "-ffp-contract=off"]
 ```
 
 (`moreLeancArgs` is a field of Lake's `LeanConfig`, shared by package, `lean_lib` and `lean_exe`
-configurations in Lake v4.34.1, so it can also go on individual `lean_lib`/`lean_exe` targets.)
+configurations in Lake v4.35.0, so it can also go on individual `lean_lib`/`lean_exe` targets.)
 
   - Without `-mfma` the code is still correct, but `fma`/`fmaf` is a call to libm, which is slower;
     with it, clang emits an inline `vfmadd`.
@@ -326,14 +326,10 @@ assumption that makes it sound. The ones that reinterpret or trust:
     bits in the kernel and compares the compiled path and the model at run time. A proved
     replacement (bit manipulation on `toBits` with `@[csimp]`) was measured and rejected by rule 7
     for both formats: it is 1.05–1.9× slower than the C call (plan note, Phase 3 benchmark).
-  - `Float64.exactFma`/`Float32.exactFma` (`NumLean/Data/Scalars/Float64/Fma.lean`,
-    `Float32/Fma.lean`): the fused multiply-add `a * b + c` rounded once. The logical body is the
-    model function `Float.Model.UnpackedFloat.fma` (`NumLean/Data/Scalars/IEEE/Fma.lean`: core has
-    no FMA, so the exact product-sum of the unpacked arguments is rounded once to nearest even), the
-    compiled code is the C library's `fma`/`fmaf` (bound directly by
-    `@[extern "fma"]`/`@[extern "fmaf"]` in the precompiled module
-    `NumLean/Data/Scalars/FmaNative.lean`) through `implemented_by`. The C standard requires `fma`
-    to be correctly rounded, which is what the body says; that agreement is the one assumption.
+  - Core's `Float.fma`/`Float32.fma`: the fused multiply-add `a * b + c` rounded once. The logical
+    body is core's model function `Float.Model.UnpackedFloat.fma`, the compiled code is the C
+    library's `fma`/`fmaf` (`@[extern]` in core). The C standard requires `fma` to be correctly
+    rounded, which is what the body says; that agreement is the one assumption.
     `Tests/Fma.lean` pins the body to the C bits in the kernel on a table of hard cases (ties,
     cancellation, subnormals, overflow, signed zeros, `∞ * 0`, `NaN`) and compares the two at run
     time on random operands. FMA is a field `IEEEBinary.fma` of the IEEE layer, not of `ROps`: see
@@ -599,8 +595,8 @@ this is the summary.
     numeric `u`/`η` equations, the shape of core's `ofScientific` (`ofScientific_error_le` is one
     application of `IEEEBinary.ofScientific_error_le_of_table`; each row of the table of powers of
     ten is `IEEEBinary.toReal_of_unpack_eq_pow_ten`) and the bits of `π`. The per-type
-    `exactFloor`, `exactCeil`, `exactRound`, `floorInt` and `exactFma` are one line each,
-    `IEEEBinary.ofUnpacked₁`/`ofUnpacked₃` with `Float64.unpack`/`pack`
+    `exactFloor`, `exactCeil`, `exactRound` and `floorInt` are one line each,
+    `IEEEBinary.ofUnpacked₁` with `Float64.unpack`/`pack`
     (`Float32.unpack`/`pack`), and `ROps.cellIndex` is `IEEEBinary.cellIndex` applied to the
     format's primitives.
   - `γ k = k u / (1 - k u)` is `NumLean.Rounding.gamma u k`
@@ -775,8 +771,8 @@ on the layer (`scaleB`: exact scaling by `2^k`, with the constant `twoPow F k` o
 and mantissa fields (`Float64.toReal_ofBits`: `toReal (Float.ofBits b) = bitsValue64 b`);
 `IEEE/ErrorFree.lean` has the error-free transformations `fastTwoSum`, `twoSum`, `twoProd` and the
 magic-number rounding `roundToIntMagic` with their exactness theorems (proved over `ℝ` in
-`Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the model function `UnpackedFloat.fma`
-(core has none) with its specification `fma_spec`; `IEEE/Binary.lean` is the layer `IEEEBinary` and
+`Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the specification `fma_spec` of core's
+model function `UnpackedFloat.fma`; `IEEE/Binary.lean` is the layer `IEEEBinary` and
 the laws of `Float64` and `Float32` proved from it once; `IEEE/Floor.lean` has the model functions
 `floorToIntegral`/`ceilToIntegral`/ `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with
 their exactness; `IEEE/Pack.lean` has `toNat_one_append` and imports Batteries'
@@ -812,14 +808,14 @@ their exactness; `IEEE/Pack.lean` has `toNat_one_append` and imports Batteries'
   - The compiled code calls the C operators. Lean already trusts them to agree with that model; this
     library adds no assumption there.
   - The tier-3 functions are assumptions, as above.
-  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round` and `fma`/`fmaf`,
+  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round` and core's extern `fma`/`fmaf`,
     see [`unsafe` views and trusted run-time code](#unsafe-views-and-trusted-run-time-code).
   - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
 
 ### Fused multiply-add
 
 `IEEEBinary.fma a b c` (a field of the layer `NumLean/Data/Scalars/IEEE/Binary.lean`; instances
-`Float64.exactFma`, `Float32.exactFma`) is `a * b + c` rounded once. **Placement:** a field of
+`Float.fma`, `Float32.fma`) is `a * b + c` rounded once. **Placement:** a field of
 `IEEEBinary`, neither of `ROps` nor a class `FMAOps` of its own. Its only law is the single rounding
 of the exact value, a statement about the model: the literal equation `fma a b c = a * b + c` is
 false for floats (so it is not an `XOps` law, which holds for every instance) and nothing that

@@ -137,6 +137,7 @@ theorem isFinite_fma_of_abs_le {a b c : F} (ha : ROps.IsFinite a) (hb : ROps.IsF
     ((isFinite_iff b).1 hb) ((isFinite_iff c).1 hc)
   obtain ⟨-, -, -, -, hn⟩ := hs.2 hrf
   rw [← toReal_def a, ← toReal_def b, ← toReal_def c] at hn
-  exact (isFinite_of_isNearestFloat hs.1 hrf (unpack_fma a b c) hn h).1
+  exact (isFinite_of_isNearestFloat (hs.1 (unpack_isCanonical a) (unpack_isCanonical b)) hrf
+    (unpack_fma a b c) hn h).1
 
 end NumLean.IEEEBinary

@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interfaces.Order
 public import NumLean.Data.Prod.OrderInit
-public import Mathlib.Data.Prod.Lex
+public import Mathlib.Order.Prod.Lex.Basic
 
 @[expose] public section
 

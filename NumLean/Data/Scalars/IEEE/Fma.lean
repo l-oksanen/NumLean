@@ -4,26 +4,19 @@ public import NumLean.Data.Scalars.IEEE.Ops
 @[expose] public section
 
 /-!
-# Fused multiply-add in `Float.Model`
+# The specification of fused multiply-add in `Float.Model`
 
-Core's model has no fused multiply-add, so this file defines it: `UnpackedFloat.fma spec x y z` is
-the exact `x * y + z` of the unpacked arguments, rounded **once** to nearest even.
+Core's `UnpackedFloat.fma spec x y z` is the exact `x * y + z` of the unpacked arguments, rounded
+**once** to nearest even. Signed zeros follow `add`: the sum of two zeros of one sign keeps the
+sign, otherwise `+0`, and an exact cancellation gives `+0`.
 
-* `mulExact` is `mul` without the rounding: the product of two finite floats keeps the full
-  mantissa `m₁ * m₂` at the exponent `e₁ + e₂` (a non-canonical `UnpackedFloat.finite`, which the
-  constructor allows); the special cases (`NaN`, `±∞`, signed zeros, `∞ * 0 = NaN`) are those of
-  `mul`.
-* `fma` adds `z` to it with `add`, which aligns the two mantissas as integers and rounds once
-  (`normalize`); the one case where `add` returns the unrounded product, a zero `z`, rounds the
-  product with `round`. Signed zeros follow `add`: the sum of two zeros of one sign keeps the sign,
-  otherwise `+0`, and an exact cancellation gives `+0`.
-
-For a canonical `z` (the factors need not be canonical: their product is exact) `fma_spec` proves:
-the result is canonical; a finite result has finite arguments; the result is a nearest float of the
-exact value `v = toReal x * toReal y + toReal z` (`NumLean.Rounding.IsNearestFloat`, ties in any
-way), and so it is within `u |v| + η` of it (the standard model with the underflow term of `*`, as
-for `mul`). For finite arguments the result is finite (`isFinite_fma_of_isFinite`, before
-packing, so without overflow).
+For a canonical `z`, `fma_spec` proves: a finite result has finite arguments, and it is a nearest
+float of the exact value `v = toReal x * toReal y + toReal z` (`NumLean.Rounding.IsNearestFloat`,
+ties in any way), and so it is within `u |v| + η` of it (the standard model with the underflow term
+of `*`, as for `mul`). The result is canonical for canonical factors: core rounds the product of a
+zero `z` with `roundWithAccuracy`, which never lowers an exponent, so `.finite s 1 0 _ * .finite s 1
+0 _ + 0` keeps the short mantissa `1`. For finite arguments the result is finite
+(`isFinite_fma_of_isFinite`, before packing, so without overflow).
 -/
 
 namespace Float.Model.UnpackedFloat
@@ -31,28 +24,6 @@ namespace Float.Model.UnpackedFloat
 open NumLean.Rounding
 
 variable {spec : Format}
-
-/-- The product of two floats without rounding: `mul` with the mantissas of two finite floats
-multiplied exactly. -/
-def mulExact : UnpackedFloat → UnpackedFloat → UnpackedFloat
-  | .notANumber, _ => .notANumber
-  | _, .notANumber => .notANumber
-  | .infinity sign₁, .infinity sign₂ => .infinity (sign₁ * sign₂)
-  | .infinity sign₁, .finite sign₂ .. => .infinity (sign₁ * sign₂)
-  | .finite sign₁ .., .infinity sign₂ => .infinity (sign₁ * sign₂)
-  | .infinity _, .zero _ => .notANumber
-  | .zero _, .infinity _ => .notANumber
-  | .finite sign₁ .., .zero sign₂ => .zero (sign₁ * sign₂)
-  | .zero sign₁, .finite sign₂ .. => .zero (sign₁ * sign₂)
-  | .zero sign₁, .zero sign₂ => .zero (sign₁ * sign₂)
-  | .finite s₁ m₁ e₁ h₁, .finite s₂ m₂ e₂ h₂ =>
-    .finite (s₁ * s₂) (m₁ * m₂) (e₁ + e₂) (Nat.mul_pos h₁ h₂)
-
-/-- Fused multiply-add: the exact `x * y + z` rounded once, round to nearest even. -/
-def fma (spec : Format) (x y z : UnpackedFloat) : UnpackedFloat :=
-  match mulExact x y, z with
-  | .finite s m e _, .zero _ => UnpackedFloat.round spec s m e
-  | p, z => UnpackedFloat.add spec p z
 
 /-! ## Rounding at any exponent
 
@@ -137,48 +108,59 @@ theorem normalize_any (M : ℤ) (e : ℤ) (zs : Sign) :
 
 /-! ## The specification -/
 
-theorem isFinite_mulExact_iff (x y : UnpackedFloat) :
-    (mulExact x y).IsFinite ↔ x.IsFinite ∧ y.IsFinite := by
-  cases x <;> cases y <;> simp [mulExact, IsFinite, isFinite]
-
-theorem toReal_mulExact (x y : UnpackedFloat) :
-    toReal (mulExact x y) = toReal x * toReal y := by
-  cases x <;> cases y <;> simp [mulExact, toReal, Sign.toReal_mul]
+private theorem toReal_mul_finite (s₁ : Sign) (m₁ : ℕ) (e₁ : ℤ) (h₁ : 0 < m₁) (s₂ : Sign) (m₂ : ℕ)
+    (e₂ : ℤ) (h₂ : 0 < m₂) :
+    toReal (.finite s₁ m₁ e₁ h₁) * toReal (.finite s₂ m₂ e₂ h₂)
+      = (s₁ * s₂).toReal * (((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂)) := by
+  simp only [toReal, Sign.toReal_mul]
   rw [zpow_add₀ (by norm_num)]
+  push_cast
   ring
-
-/-- A finite sum has finite operands, with no assumption on the operands. -/
-theorem isFinite_of_isFinite_add_any (x y : UnpackedFloat)
-    (h : (UnpackedFloat.add spec x y).IsFinite) : x.IsFinite ∧ y.IsFinite := by
-  cases x <;> cases y <;> simp [UnpackedFloat.add, IsFinite, isFinite] at h ⊢
-  rename_i s₁ s₂
-  by_cases hs : s₁ = s₂ <;> simp [hs] at h
 
 /-- A finite `fma` has finite operands. -/
 theorem isFinite_of_isFinite_fma (x y z : UnpackedFloat) (h : (fma spec x y z).IsFinite) :
     x.IsFinite ∧ y.IsFinite ∧ z.IsFinite := by
-  obtain ⟨hpf, hzf⟩ : (mulExact x y).IsFinite ∧ z.IsFinite := by
-    revert h
-    unfold fma
-    generalize mulExact x y = p
-    intro h
-    cases p <;> cases z <;>
-      first
-      | exact isFinite_of_isFinite_add_any _ _ h
-      | simp [IsFinite, isFinite]
-  exact ⟨((isFinite_mulExact_iff x y).1 hpf).1, ((isFinite_mulExact_iff x y).1 hpf).2, hzf⟩
+  cases x <;> cases y <;> cases z <;> simp only [fma] at h <;> (try split at h) <;>
+    simp_all [IsFinite, isFinite]
 
 /-- Finite operands give a finite `fma` (before packing, so without overflow). -/
 theorem isFinite_fma_of_isFinite (x y z : UnpackedFloat) (hx : x.IsFinite) (hy : y.IsFinite)
     (hz : z.IsFinite) : (fma spec x y z).IsFinite := by
-  have hpf := (isFinite_mulExact_iff x y).2 ⟨hx, hy⟩
-  unfold fma
-  generalize mulExact x y = p at hpf
-  cases p <;> cases z <;> first
-    | (simp [IsFinite, isFinite] at hpf; done)
-    | (simp [IsFinite, isFinite] at hz; done)
-    | exact isFinite_add_of_isFinite _ _ hpf hz
-    | exact (round_any _ _ _ ‹_›).2.1
+  cases x with
+  | notANumber => simp [IsFinite, isFinite] at hx
+  | infinity _ => simp [IsFinite, isFinite] at hx
+  | zero s₁ =>
+    cases y with
+    | notANumber => simp [IsFinite, isFinite] at hy
+    | infinity _ => simp [IsFinite, isFinite] at hy
+    | zero s₂ =>
+      cases z with
+      | notANumber => simp [IsFinite, isFinite] at hz
+      | infinity _ => simp [IsFinite, isFinite] at hz
+      | zero s₃ => simp only [fma]; split <;> rfl
+      | finite _ _ _ _ => rfl
+    | finite _ _ _ _ =>
+      cases z with
+      | notANumber => simp [IsFinite, isFinite] at hz
+      | infinity _ => simp [IsFinite, isFinite] at hz
+      | zero s₃ => simp only [fma]; split <;> rfl
+      | finite _ _ _ _ => rfl
+  | finite s₁ m₁ e₁ h₁ =>
+    cases y with
+    | notANumber => simp [IsFinite, isFinite] at hy
+    | infinity _ => simp [IsFinite, isFinite] at hy
+    | zero s₂ =>
+      cases z with
+      | notANumber => simp [IsFinite, isFinite] at hz
+      | infinity _ => simp [IsFinite, isFinite] at hz
+      | zero s₃ => simp only [fma]; split <;> rfl
+      | finite _ _ _ _ => rfl
+    | finite s₂ m₂ e₂ h₂ =>
+      cases z with
+      | notANumber => simp [IsFinite, isFinite] at hz
+      | infinity _ => simp [IsFinite, isFinite] at hz
+      | zero s₃ => exact isFinite_roundWithAccuracy _ _ _ _ _
+      | finite s₃ m₃ e₃ h₃ => exact isFinite_normalize _ _ _
 
 /-- Aligning two finite floats at the smaller exponent: the integer sum of the shifted mantissas
 times `2^min` is the exact sum. -/
@@ -190,6 +172,61 @@ theorem aligned_sum_value (s₁ : Sign) (m₁ : ℕ) (e₁ : ℤ) (s₂ : Sign) 
   rw [add_mul, mul_assoc, mul_assoc, shift_val _ _ _ (min_le_left _ _),
     shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
 
+/-- The product of two canonical floats is at or below the target exponent of its mantissa. -/
+private theorem product_exponent_le {s₁ s₂ : Sign} {m₁ m₂ : ℕ} {e₁ e₂ : ℤ} {h₁ : 0 < m₁}
+    {h₂ : 0 < m₂} (hx : IsCanonical spec (.finite s₁ m₁ e₁ h₁))
+    (hy : IsCanonical spec (.finite s₂ m₂ e₂ h₂)) :
+    e₁ + e₂ ≤ spec.targetExponent (totalExponent (m₁ * m₂) (e₁ + e₂)) := by
+  have hneg := Format.minExponent_neg spec
+  rw [Format.targetExponent_eq, totalExponent_eq]
+  have hlog : ∀ m n : ℕ, 0 < m → 0 < n → 2 ^ (spec.mantissaBits - 1) ≤ m →
+      spec.mantissaBits - 1 ≤ (m * n).log2 := by
+    intro m n hm hn hle
+    rw [Nat.le_log2 (Nat.mul_pos hm hn).ne']
+    exact hle.trans (Nat.le_mul_of_pos_right _ hn)
+  have hp : 1 ≤ spec.mantissaBits := by simp [Format.mantissaBits]
+  rcases hx.2.2 with h1 | h1
+  · have := hlog _ _ h₁ h₂ h1
+    omega
+  rcases hy.2.2 with h2 | h2
+  · have := hlog _ _ h₂ h₁ h2
+    rw [Nat.mul_comm] at this
+    omega
+  · omega
+
+/-- `roundWithAccuracy` of an exact positive mantissa at any exponent: a nearest float of the
+exact value, within `u |v| + η` of it. Above the target exponent no bit is dropped and the result
+is the exact value, with the mantissa as given. -/
+private theorem roundWithAccuracy_exact_any (s : Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) :
+    |toReal (roundWithAccuracy spec s m e .exact) - s.toReal * (m * 2 ^ e)|
+      ≤ spec.unitRoundoff * (m * 2 ^ e) + spec.underflowBound ∧
+    IsNearestFloat spec.mantissaBits spec.minExponent (s.toReal * (m * 2 ^ e))
+      (toReal (roundWithAccuracy spec s m e .exact)) := by
+  by_cases he : e ≤ spec.targetExponent (totalExponent m e)
+  · have hs : (e - spec.targetExponent (totalExponent m e)).toNat = 0 := by omega
+    have hr : UnpackedFloat.round spec s m e = roundWithAccuracy spec s m e .exact := by
+      simp [UnpackedFloat.round, decreaseExponent, hs]
+    have := round_any (spec := spec) s m e hm
+    rw [hr] at this
+    exact this.2.2
+  · have he' := not_le.mp he
+    have hr := roundWithAccuracy_exact_of_targetExponent_lt spec s m e hm he'
+    have hval : toReal (.finite s m e hm) = s.toReal * (m * 2 ^ e) := by
+      simp only [toReal]; ring
+    rw [hr, hval, sub_self, abs_zero]
+    refine ⟨by have := Format.underflowBound_nonneg spec; positivity, ?_⟩
+    rw [Format.targetExponent_eq, totalExponent_eq] at he'
+    obtain ⟨he₁, he₂⟩ := max_lt_iff.mp he'
+    apply isNearestFloat_self
+    refine ⟨s.apply m, e, he₂.le, ?_, ?_⟩
+    · have hl := (Nat.log2_eq_iff hm.ne').mp rfl
+      have hab : |s.apply m| = (m : ℤ) := by cases s <;> simp [Sign.apply]
+      rw [hab]
+      have hlt : m < 2 ^ spec.mantissaBits :=
+        lt_of_lt_of_le hl.2 (Nat.pow_le_pow_right (by norm_num) (by omega))
+      exact_mod_cast hlt
+    · rw [Sign.cast_apply]; ring
+
 /-- A canonical float that is the exact value is its own nearest float. -/
 private theorem abs_sub_le_and_isNearestFloat_of_toReal_eq {r : UnpackedFloat} {v : ℝ} (hr : IsCanonical spec r) (h : toReal r = v) :
     |toReal r - v| ≤ spec.unitRoundoff * |v| + spec.underflowBound ∧
@@ -197,72 +234,59 @@ private theorem abs_sub_le_and_isNearestFloat_of_toReal_eq {r : UnpackedFloat} {
   subst h
   exact ⟨by rw [sub_self, abs_zero]; positivity, isNearestFloat_self (isBinaryFloat_toReal hr)⟩
 
-/-- **`fma` of finite operands, `z` canonical** (the factors `x`, `y` need not be: their product
-is exact): the result is canonical, within `u |v| + η` of the exact `v = x * y + z`, and a nearest
-float of `v`. -/
+/-- **`fma` of finite operands, `z` canonical**: the result is within `u |v| + η` of the exact
+`v = x * y + z` and a nearest float of `v`, and it is canonical for canonical factors. -/
 theorem fma_finite_spec (x y z : UnpackedFloat) (hz : IsCanonical spec z) (fx : x.IsFinite)
     (fy : y.IsFinite) (fz : z.IsFinite) :
-    IsCanonical spec (fma spec x y z) ∧
+    (IsCanonical spec x → IsCanonical spec y → IsCanonical spec (fma spec x y z)) ∧
     |toReal (fma spec x y z) - (toReal x * toReal y + toReal z)|
       ≤ spec.unitRoundoff * |toReal x * toReal y + toReal z| + spec.underflowBound ∧
     IsNearestFloat spec.mantissaBits spec.minExponent (toReal x * toReal y + toReal z)
       (toReal (fma spec x y z)) := by
-  have hpf := (isFinite_mulExact_iff x y).2 ⟨fx, fy⟩
-  have hmv := toReal_mulExact x y
-  rw [← hmv]
-  unfold fma
-  revert hpf
-  generalize mulExact x y = p
-  intro hpf
-  cases p with
-  | notANumber => simp [IsFinite, isFinite] at hpf
-  | infinity sp => simp [IsFinite, isFinite] at hpf
-  | zero sp =>
-    cases z with
-    | notANumber => simp [IsFinite, isFinite] at fz
-    | infinity sz => simp [IsFinite, isFinite] at fz
-    | zero sz =>
-      have hc : IsCanonical spec (UnpackedFloat.add spec (.zero sp) (.zero sz)) := by
-        simp only [UnpackedFloat.add]; split <;> trivial
-      have hv : toReal (UnpackedFloat.add spec (.zero sp) (.zero sz)) =
-          toReal (.zero sp) + toReal (.zero sz) := by
-        simp only [UnpackedFloat.add]; split <;> simp [toReal]
-      exact ⟨hc, abs_sub_le_and_isNearestFloat_of_toReal_eq hc hv⟩
-    | finite sz mz ez hmz =>
-      have hv : toReal (.zero sp) + toReal (.finite sz mz ez hmz) = toReal (.finite sz mz ez hmz) := by
-        simp [toReal]
-      show IsCanonical spec (.finite sz mz ez hmz) ∧ _
-      rw [hv]
-      exact ⟨hz, abs_sub_le_and_isNearestFloat_of_toReal_eq hz rfl⟩
-  | finite sp mp ep hmp =>
-    cases z with
-    | notANumber => simp [IsFinite, isFinite] at fz
-    | infinity sz => simp [IsFinite, isFinite] at fz
-    | zero sz =>
-      have hv : toReal (.finite sp mp ep hmp) + toReal (.zero sz) =
-          sp.toReal * (mp * 2 ^ ep) := by
-        simp [toReal, mul_assoc]
-      have := round_any (spec := spec) sp mp ep hmp
-      have habs : |sp.toReal * (mp * 2 ^ ep : ℝ)| = mp * 2 ^ ep := by
-        rw [abs_mul, Sign.abs_toReal, one_mul, abs_of_nonneg (by positivity)]
-      show IsCanonical spec (UnpackedFloat.round spec sp mp ep) ∧ _
-      rw [hv, habs]
-      exact ⟨this.1, this.2.2.1, this.2.2.2⟩
-    | finite sz mz ez hmz =>
-      have hv := aligned_sum_value sp mp ep sz mz ez
-      have := normalize_any (spec := spec)
-        (sp.apply ↑(decreaseExponent mp ep (min ep ez)).1 +
-          sz.apply ↑(decreaseExponent mz ez (min ep ez)).1) (min ep ez) .positive
-      show IsCanonical spec (UnpackedFloat.normalize spec _ _ .positive) ∧ _
+  cases x <;> cases y <;> cases z <;> try first
+    | (simp [IsFinite, isFinite] at fx; done)
+    | (simp [IsFinite, isFinite] at fy; done)
+    | (simp [IsFinite, isFinite] at fz; done)
+  case finite.finite.finite s₁ m₁ e₁ h₁ s₂ m₂ e₂ h₂ s₃ m₃ e₃ h₃ =>
+    have hv := aligned_sum_value (s₁ * s₂) (m₁ * m₂) (e₁ + e₂) s₃ m₃ e₃
+    have := normalize_any (spec := spec)
+      ((s₁ * s₂).apply ↑(decreaseExponent (m₁ * m₂) (e₁ + e₂) (min (e₁ + e₂) e₃)).1 +
+        s₃.apply ↑(decreaseExponent m₃ e₃ (min (e₁ + e₂) e₃)).1) (min (e₁ + e₂) e₃) .positive
+    have hsum : toReal (.finite s₁ m₁ e₁ h₁) * toReal (.finite s₂ m₂ e₂ h₂)
+        + toReal (.finite s₃ m₃ e₃ h₃)
+        = (((s₁ * s₂).apply ↑(decreaseExponent (m₁ * m₂) (e₁ + e₂) (min (e₁ + e₂) e₃)).1 +
+          s₃.apply ↑(decreaseExponent m₃ e₃ (min (e₁ + e₂) e₃)).1 : ℤ) : ℝ)
+            * 2 ^ (min (e₁ + e₂) e₃) := by
+      rw [hv, toReal_mul_finite]
       simp only [toReal]
-      rw [← hv]
-      exact ⟨this.1, this.2.2⟩
+      ring
+    rw [hsum]
+    exact ⟨fun _ _ => this.1, this.2.2⟩
+  case finite.finite.zero s₁ m₁ e₁ h₁ s₂ m₂ e₂ h₂ s₃ =>
+    have hprod := Nat.mul_pos h₁ h₂
+    have hv : toReal (.finite s₁ m₁ e₁ h₁) * toReal (.finite s₂ m₂ e₂ h₂) + toReal (.zero s₃)
+        = (s₁ * s₂).toReal * (((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂)) := by
+      rw [toReal_mul_finite]; simp [toReal]
+    have habs : |(s₁ * s₂).toReal * (((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂))|
+        = ((m₁ * m₂ : ℕ) : ℝ) * 2 ^ (e₁ + e₂) := by
+      rw [abs_mul, Sign.abs_toReal, one_mul, abs_of_nonneg (by positivity)]
+    have hany := roundWithAccuracy_exact_any (spec := spec) (s₁ * s₂) (m₁ * m₂) (e₁ + e₂) hprod
+    rw [hv, habs]
+    refine ⟨fun hx hy => ?_, hany⟩
+    exact roundWithAccuracy_isCanonical spec _ _ _ .exact _
+      (ExtendedMantissa.approximates_exact _) (product_exponent_le hx hy)
+  all_goals
+    simp only [fma]
+    first
+    | exact ⟨fun _ _ => hz, abs_sub_le_and_isNearestFloat_of_toReal_eq hz (by simp [toReal])⟩
+    | (split <;> exact ⟨fun _ _ => trivial,
+        abs_sub_le_and_isNearestFloat_of_toReal_eq (r := .zero _) trivial (by simp [toReal])⟩)
 
-/-- **Specification of `fma`** (`z` canonical): the result is canonical, and if it is finite
-then the operands are, and the result is a nearest float of the exact `x * y + z`, within
-`u |x * y + z| + η` of it. -/
+/-- **Specification of `fma`** (`z` canonical): the result is canonical for canonical factors, and
+if it is finite then the operands are, and the result is a nearest float of the exact `x * y + z`,
+within `u |x * y + z| + η` of it. -/
 theorem fma_spec (x y z : UnpackedFloat) (hz : IsCanonical spec z) :
-    IsCanonical spec (fma spec x y z) ∧
+    (IsCanonical spec x → IsCanonical spec y → IsCanonical spec (fma spec x y z)) ∧
     ((fma spec x y z).IsFinite → x.IsFinite ∧ y.IsFinite ∧ z.IsFinite ∧
       |toReal (fma spec x y z) - (toReal x * toReal y + toReal z)|
         ≤ spec.unitRoundoff * |toReal x * toReal y + toReal z| + spec.underflowBound ∧
@@ -273,7 +297,7 @@ theorem fma_spec (x y z : UnpackedFloat) (hz : IsCanonical spec z) :
     obtain ⟨hc, hb, hn⟩ := fma_finite_spec x y z hz fx fy fz
     exact ⟨hc, fun _ => ⟨fx, fy, fz, hb, hn⟩⟩
   · have hnf : ¬ (fma spec x y z).IsFinite := fun h => hf (isFinite_of_isFinite_fma x y z h)
-    refine ⟨?_, fun h => absurd h hnf⟩
+    refine ⟨fun _ _ => ?_, fun h => absurd h hnf⟩
     cases hr : fma spec x y z with
     | notANumber => trivial
     | infinity s => trivial

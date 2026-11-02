@@ -259,9 +259,7 @@ theorem isFinite_add_of_isFinite (x y : UnpackedFloat) (hx : x.IsFinite) (hy : y
     | (simp only [UnpackedFloat.add]
        first
        | exact isFinite_normalize _ _ _
-       | exact isFinite_roundWithAccuracy _ _ _ _ _
        | assumption
-       | rfl
        | (split <;> rfl))
 
 theorem add_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
@@ -459,7 +457,6 @@ theorem isFinite_mul_of_isFinite (x y : UnpackedFloat) (hx : x.IsFinite) (hy : y
     | (simp [IsFinite, isFinite] at hy; done)
     | (simp only [UnpackedFloat.mul]
        first
-       | exact isFinite_normalize _ _ _
        | exact isFinite_roundWithAccuracy _ _ _ _ _
        | assumption)
 

@@ -222,7 +222,7 @@ def buildBench (name : String) (n runs : Nat) (build : Nat → Buffer Float) : I
   report s!"{name} n={n}" runs (stop - start) acc
 
 /-- `a` is a run-time argument and `r` is converted with `UInt64.toFloat` on purpose: in Lean
-v4.34.1 `Float.ofScientific` (float literals) and `Float.ofNat`/`Nat.toFloat` are implemented in
+v4.35.0 `Float.ofScientific` (float literals) and `Float.ofNat`/`Nat.toFloat` are implemented in
 Lean through `Float.Model`, about 100 ns per call, and a literal that specialisation substitutes
 into a loop is recomputed at every element. -/
 def runInit (n runs : Nat) (a : Float) : IO Unit := do
