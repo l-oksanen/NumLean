@@ -36,7 +36,7 @@ example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := rf
 example : (inferInstance : SMul ℝ ℝ) = (Algebra.toSMul : SMul ℝ ℝ) := by
   with_reducible_and_instances rfl
 
--- the standalone instance in `Data/Scalars/Real.lean` vs the parent of `RealModelOps`
+-- the standalone instance in `Data/Scalars/Real/HasFlatRepr.lean` vs the parent of `RealModelOps`
 example : (inferInstance : HasDefaultFlatRepr ℝ (Array ℝ)) =
     (RealModelOps.toHasDefaultFlatRepr : HasDefaultFlatRepr ℝ (Array ℝ)) := rfl
 example : (inferInstance : HasDefaultFlatRepr ℝ (Array ℝ)) =
@@ -88,9 +88,9 @@ set_option maxHeartbeats 1800 in
 example : Axpy R R := inferInstance
 end Abstract
 
-example : (RealModelOps.toAxpy : Axpy Float Float) = instAxpyFloat := by
+example : (RealModelOps.toAxpy : Axpy Float Float) = instAxpyFloat64 := by
   with_reducible_and_instances rfl
-example : (inferInstance : Axpy Float Float) = instAxpyFloat := by
+example : (inferInstance : Axpy Float Float) = instAxpyFloat64 := by
   with_reducible_and_instances rfl
 example : (RealModelOps.toAxpy : Axpy ℝ ℝ) = instAxpyReal := by
   with_reducible_and_instances rfl
@@ -107,5 +107,32 @@ example : (inferInstance : HasDefaultFlatRepr Float32 (Buffer Float32)) =
 example : LawfulAxpy ℂ ℂ := inferInstance
 
 end AxpyParent
+
+/-! ## Instances on `Tensor R (Fin 10)` for a generic real model -/
+
+section GenericModel
+
+variable {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R]
+
+example : AddGroupOps (Tensor R (Fin 10)) := by infer_instance
+
+example : SMul R (Tensor R (Fin 10)) := by infer_instance
+
+open scoped Bridge in
+example : AddGroup (Tensor R (Fin 10 × Fin 10)) := by infer_instance
+
+open scoped Bridge in
+noncomputable
+example : NormedAddCommGroup (Tensor R (Fin 10)) := by infer_instance
+
+open scoped Bridge in
+noncomputable
+example : NormedSpace R (Tensor R (Fin 10)) := by infer_instance
+
+open scoped Bridge in
+noncomputable
+example : NormedAddCommGroup R := by infer_instance
+
+end GenericModel
 
 end NumLean.Tests.RealModel

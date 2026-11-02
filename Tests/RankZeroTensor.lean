@@ -31,9 +31,7 @@ example : HTuple.colMajorUnflatten (h() : Shape hp()) 0 = h() := rfl
 
 example : HTuple.Range.card (h() : Shape hp()) h() = 1 := rfl
 
-example : HTuple.Range.toList (h() : Shape hp()) h() = [h()] := rfl
-
-example : foldHTuple (r := (h() : HTuple Nat hp())...h()) 0
+example : HTuple.Range.fold (r := (h() : HTuple Nat hp())...h()) 0
     (fun _ _ count => count + 1) = 1 := rfl
 
 example (i : FinHTuple (h() : Shape hp())) : i.val = h() := by

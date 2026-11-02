@@ -4,7 +4,7 @@ import NumLean
 Loops over short rows of a `Buffer Float`: `for_all_fast` / `for_all` over `lo...hi` with run-time
 bounds, against a hand-written tail-recursive loop.
 
-Phase 2 (Gap 4) of `ai/notes/gaps_g2b_plan.md` specialises `forAllInRcoNativeLoop` on the unpacked
+Phase 2 (Gap 4) of `ai/notes/gaps_g2b_plan.md` specialises `foldRcoNativeLoop` on the unpacked
 bounds; this file is run before and after. The grid is `rows × w` cells (about 10⁶ cells per pass,
 `rows = 10⁶ / w`), `w ∈ {8, 16, 128}`, and each row `r` is the range `r * w ... r * w + w`. The
 width is a run-time value (a command-line argument, default list `8 16 128`) read through a
@@ -36,7 +36,7 @@ Run it pinned to an idle odd P-core thread:
 (default: 16 trials, `w = 8 16 128`).
 -/
 
-open NumLean Meta.ForAll
+open NumLean
 
 namespace Benchmarks.ShortRowBenchmark
 

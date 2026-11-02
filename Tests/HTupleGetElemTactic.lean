@@ -165,4 +165,10 @@ example : (f i : Nat) < n := by  get_elem_tactic
 
 end ExamplesFromWild
 
+example : h(2) ∈ h(0)...h(10) := by
+  get_elem_tactic
+
+example (n : Nat) (h : n > 10) : h(n - 2) ∈ h(n - 3)...h(n) := by
+  get_elem_tactic
+
 end NumLean.HTuple.Range.Tests

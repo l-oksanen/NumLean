@@ -14,7 +14,7 @@ noncomputable example (x : ℝ) : ROps.acos x = Real.arccos x := rfl
 noncomputable example (x : ℝ) : ROps.atan x = Real.arctan x := rfl
 noncomputable example (y x : ℝ) : ROps.atan2 y x = realAtan2 y x := rfl
 example (y x : ℝ) (hx : 0 < x) : ROps.atan2 y x = Real.arctan (y / x) :=
-  realAtan2.of_pos hx
+  realAtan2_of_pos hx
 noncomputable example (x : ℝ) : ROps.asin x = Real.arcsin x := rfl
 
 /-- Chebyshev nodes `cos ((2i+1) π / 2n)`, written for a generic scalar. -/

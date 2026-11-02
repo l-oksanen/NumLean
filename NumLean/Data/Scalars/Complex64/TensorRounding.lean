@@ -21,15 +21,6 @@ with `-ffp-contract=off` (rule 5 of the rounding plan).
 namespace NumLean
 
 instance : LawfulRoundingComplexTensorRingOps (Buffer Complex64) Complex64 :=
-  have h := ArrayType.lawfulRoundingComplexTensorRingOps (Ks := Buffer Complex64) (K := Complex64)
-  { tensorSum_error_le := h.tensorSum_error_le
-    tensorDot_error_le := h.tensorDot_error_le
-    tensorScal_error_le := h.tensorScal_error_le
-    tensorMul_error_le := h.tensorMul_error_le
-    tensorAxpy_error_le := h.tensorAxpy_error_le
-    tensorAxpySelf_error_le := h.tensorAxpySelf_error_le
-    tensorGer_error_le := h.tensorGer_error_le
-    tensorGemv_error_le := h.tensorGemv_error_le
-    tensorGemm_error_le := h.tensorGemm_error_le }
+  ArrayType.lawfulRoundingComplexTensorRingOps (Ks := Buffer Complex64) (K := Complex64)
 
 end NumLean

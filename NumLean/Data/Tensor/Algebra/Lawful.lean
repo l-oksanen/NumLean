@@ -4,14 +4,25 @@ public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Interfaces.Module.Lawful
+public import NumLean.Interfaces.Algebra.Module
 public import NumLean.Interfaces.HasFlatRepr.Lawful
 public import NumLean.Interfaces.UntypedIndex
 public import NumLean.Interfaces.Algebra.Ring.Lawful
+public import NumLean.Interfaces.Algebra.RNorm.Lawful
+public import NumLean.Mathlib.AdjointSpace.Basic
 public import Mathlib.Analysis.Normed.Lp.PiLp
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 @[expose] public section
+
+/-!
+# Lawful tensor algebra
+
+The laws of the tensor operations in exact arithmetic (`getElem_zero`, `getElem_add`, …), the norm
+and inner-product formulas through the flat scalars (`norm_def`, `norm_toRn`, `norm_toRn_sq`,
+`norm_eq_sqrt_sum`, `inner_eq_sum_star`, each stated once), and the instances `instLawfulRNorm` and
+`instLawfulRNormInner`.
+-/
 
 namespace NumLean.Tensor
 
@@ -21,12 +32,6 @@ open Tensor
 variable {X : Type u} {I : Type v}
   {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [IndexType I nI]
-
-/-- Two tensors of the same type have storages of the same size. -/
-theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
-    (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data := by
-  rw [y.size_data]; rw [x.size_data] at hk; exact hk
-
 
 @[simp]
 theorem getElem_zero [Zero K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (i : I) :
@@ -67,17 +72,6 @@ theorem get_data_zero (k : Nat) (hk : k < ArrayType.size (0 : Tensor X I).data) 
   simp [zero_def]
 
 end ZeroData
-
-section Flat
-
-variable [HasDefaultFlatRepr K Ks]
-
-/-- Element `k` of the storage is entry `k` of the flat view. -/
-theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
-    ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
-  (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
-
-end Flat
 
 section DataOps
 
@@ -236,16 +230,14 @@ instance instAddMonoid : AddCommMonoid (Tensor X I) := Bridge.instAddCommMonoidO
 instance instAddCommGroup : AddCommGroup (Tensor X I) := Bridge.instAddCommGroupOfOps
 
 open scoped Bridge in
-/-- The sesquilinear `dot` as a sum over the flat data: `⟪x, y⟫ = ∑ₖ star xₖ * yₖ`. -/
+/-- The sesquilinear `dot` as a sum over the flat coordinates:
+`⟪x, y⟫ = ∑ₖ star xₖ * yₖ`. -/
 theorem dot_eq_sum_data (x y : Tensor X I) :
     x.dot (R := K) y =
-      ∑ k : Fin (nI * nX), star (ArrayType.get x.data k.1 (x.lt_size_data k.2)) *
-        ArrayType.get y.data k.1 (y.lt_size_data k.2) := by
-  rw [dot, TensorRingOps.tensorDot_eq_sum']
+      ∑ k : Fin (nI * nX), star (flatEquiv x k) * flatEquiv y k := by
+  rw [dot, TensorRingOps.tensorDot_id_eq_sum]
   refine Finset.sum_congr rfl fun k _ => ?_
-  simp only [get_data_eq_getElem_flat]
-  simp [FinHTuple.equivFin, FinHTuple.leafEquiv, IndexType.fromFin]
-  rfl
+  rw [flatEquiv_apply x k, flatEquiv_apply y k]
 
 end LawfulRing
 
@@ -290,9 +282,9 @@ The scalar `K` is a lawful NumLean scalar over a lawful real scalar `R`
 one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat representation.
 `NormedAddCommGroup` and `CompleteSpace` are generic in `K`. Mathlib's `NormedSpace K`/
 `InnerProductSpace K` need Mathlib's view of `K` as a normed field/`RCLike`, given in two ways:
-* a NumLean real scalar `K` (`[ROps K] …`): `Bridge.instNormedFieldOfOps`/`inferRCLike K`.
+* a NumLean real scalar `K` (`[ROps K] …`): `Bridge.instNormedFieldOfOps`/`rclikeOfRCOps K`.
   At `K := ℝ`, `Bridge.instNormedFieldOfOps` (hence the norm and `NormedSpace`) is Mathlib's own
-  instance at instance transparency, and so is `inferRCLike ℝ` (`ToReal.ofReal` is the identity on
+  instance at instance transparency, and so is `rclikeOfRCOps ℝ` (`ToReal.ofReal` is the identity on
   `ℝ`); at `ℝ` the `InnerProductSpace` found is `instInnerProductSpaceRCLike`;
 * a Mathlib `[RCLike K]` (`ℝ`, `ℂ`): Mathlib's instance itself. A bridged `RCLike ℂ` would not do:
   its metric `‖z - w‖` is not definitionally Mathlib's `dist` on `ℂ`, so `InnerProductSpace ℂ`
@@ -312,33 +304,6 @@ private theorem reK_star_mul_self (a : K) :
   rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im, LawfulRCOps.rnorm_sq_eq_def]
   ring
 
-omit [LawfulROps R] in
-private theorem star_zero' : star (0 : K) = 0 := by
-  open scoped Bridge in
-  have h := LawfulRCOps.star_add (R := R) (0 : K) 0
-  rw [add_zero] at h
-  exact left_eq_add.mp h
-
-omit [LawfulROps R] in
-open scoped Bridge in
-private theorem star_sum' {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
-    star (∑ k ∈ s, f k) = ∑ k ∈ s, star (f k) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [star_zero']
-  | insert a s ha ih =>
-    rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.star_add, ih]
-
-omit [LawfulROps R] in
-open scoped Bridge in
-private theorem reK_sum {n : Nat} (s : Finset (Fin n)) (f : Fin n → K) :
-    toReal (RCOps.re (R := R) (∑ k ∈ s, f k)) = ∑ k ∈ s, toReal (RCOps.re (R := R) (f k)) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [LawfulRCOps.re_zero]
-  | insert a s ha ih =>
-    rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.re_add, ih]
-
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
 omit [LawfulROps R] in
@@ -346,47 +311,48 @@ open scoped Bridge in
 /-- Conjugate symmetry of the sesquilinear `dot`: `star ⟪y, x⟫ = ⟪x, y⟫`. -/
 theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
   change star (y.dot x) = x.dot y
-  rw [dot_eq_sum_data, dot_eq_sum_data, star_sum']
-  apply Finset.sum_congr rfl
-  intro k _
-  rw [LawfulRCOps.star_mul, LawfulRCOps.star_star, mul_comm]
+  rw [dot_eq_sum_data, dot_eq_sum_data]
+  refine (map_sum (LawfulRCOps.starAddMonoidHom (R := R) (K := K)) _ _).trans
+    (Finset.sum_congr rfl fun k _ => ?_)
+  rw [LawfulRCOps.starAddMonoidHom_apply, LawfulRCOps.star_mul, LawfulRCOps.star_star, mul_comm]
 
 omit [LawfulROps R] in
 open scoped Bridge in
-theorem inner_add_left' (x y z : Tensor X I) :
+theorem dot_add_left (x y z : Tensor X I) :
     inner K (x + y) z = inner K x z + inner K y z := by
   change (x + y).dot z = x.dot z + y.dot z
   rw [dot_eq_sum_data, dot_eq_sum_data, dot_eq_sum_data, ← Finset.sum_add_distrib]
   apply Finset.sum_congr rfl
   intro k _
+  simp only [flatEquiv_apply_get]
   rw [get_data_add, LawfulRCOps.star_add, add_mul]
 
 omit [LawfulROps R] in
 open scoped Bridge in
-theorem inner_smul_left' (a : K) (x y : Tensor X I) :
+theorem dot_smul_left (a : K) (x y : Tensor X I) :
     inner K (a • x) y = star a * inner K x y := by
   change (a • x).dot y = star a * x.dot y
   rw [dot_eq_sum_data, dot_eq_sum_data, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro k _
+  simp only [flatEquiv_apply_get]
   rw [get_data_smul, LawfulRCOps.star_mul, mul_comm (star _) (star a), mul_assoc]
 
 omit [LawfulROps R] in
-/-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat data. -/
-theorem toReal_re_inner_self (x : Tensor X I) :
+open scoped Bridge in
+/-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat coordinates. -/
+private theorem toReal_re_inner_self (x : Tensor X I) :
     toReal (RCOps.re (R := R) (inner K x x)) =
-      ∑ k : Fin (nI * nX),
-        toReal (RNorm.rnorm (R := R) (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2 := by
+      ∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2 := by
   change toReal (RCOps.re (R := R) (x.dot x)) = _
-  rw [dot_eq_sum_data, reK_sum]
-  simp only [reK_star_mul_self]
+  rw [dot_eq_sum_data]
+  exact (map_sum (LawfulRCOps.reAddMonoidHom (R := R) (K := K)) _ _).trans
+    (Finset.sum_congr rfl fun k _ => reK_star_mul_self _)
 
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
-theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
+private theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
     toReal (RNorm.rnorm (R := R) x) =
-      Real.sqrt
-        (∑ k : Fin (nI * nX),
-          toReal (RNorm.rnorm (R := R) (ArrayType.get x.data k.1 (x.lt_size_data k.2))) ^ 2) := by
+      Real.sqrt (∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2) := by
   rw [rnorm_def, LawfulROps.toReal_sqrt]
   exact congrArg Real.sqrt (toReal_re_inner_self x)
 
@@ -421,10 +387,6 @@ noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) 
 
 theorem norm_def (x : Tensor X I) : ‖x‖ = toReal (RNorm.rnorm (R := R) x) := rfl
 
-theorem norm_eq_sqrt_re_dot (x : Tensor X I) :
-    ‖x‖ = Real.sqrt (toReal (RCOps.re (R := R) (K := K) (x.dot (R := K) x))) := by
-  rw [norm_def, rnorm_def, LawfulROps.toReal_sqrt]
-
 /-- `‖x‖² = re ⟪x, x⟫`. -/
 theorem norm_sq_eq_toReal_re_inner (x : Tensor X I) :
     ‖x‖ ^ 2 = toReal (RCOps.re (R := R) (inner K x x)) := by
@@ -433,7 +395,7 @@ theorem norm_sq_eq_toReal_re_inner (x : Tensor X I) :
 
 open scoped Bridge in
 /-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `toReal (rnorm a)` of `K`. -/
-theorem norm_smul' (a : K) (x : Tensor X I) :
+theorem norm_smul_eq (a : K) (x : Tensor X I) :
     ‖a • x‖ = toReal (RNorm.rnorm (R := R) a) * ‖x‖ := by
   rw [norm_def, norm_def, ← norm_toLp_flatEquiv, ← norm_toLp_flatEquiv, flatEquiv_smul,
     WithLp.toLp_smul, norm_smul]
@@ -454,10 +416,6 @@ instance instCompleteSpace : CompleteSpace (Tensor X I) :=
         rfl }
   e.completeSpace
 
-omit [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
-  [LawfulTensorRingOps Ks K] in
-theorem inner_eq_dot (x y : Tensor X I) : inner K x y = x.dot y := rfl
-
 end Normed
 
 /-! #### `NormedSpace`/`InnerProductSpace` over a NumLean real scalar -/
@@ -470,25 +428,6 @@ variable [ROps K] [ToReal K]
 
 private theorem toReal_star' (a : K) : toReal (star a) = toReal a := by
   rw [ROps.star_eq]
-
-section LawfulScalar
-
-variable [LawfulROps K]
-
-private theorem toReal_ofReal' (r : ℝ) : toReal (ToReal.ofReal r : K) = r :=
-  LawfulROps.toReal_ofReal r
-
-/-- `‖a‖ = |toReal a|` for the norm of the scalar itself. -/
-private theorem toReal_rnorm_scalar (a : K) : toReal (RNorm.rnorm a) = |toReal a| := by
-  have hsq := LawfulRCOps.rnorm_sq_eq_def (R := K) a
-  rw [LawfulROps.re_eq, LawfulROps.im_eq_zero] at hsq
-  have hnn : 0 ≤ toReal (RNorm.rnorm a) := by
-    let _ := Bridge.instNormedFieldOfOps (R := K) (K := K)
-    exact norm_nonneg a
-  rw [← Real.sqrt_sq hnn, hsq, ← Real.sqrt_sq_eq_abs]
-  simp [sq]
-
-end LawfulScalar
 
 end Scalar
 
@@ -519,24 +458,12 @@ theorem toReal_inner (x y : Tensor X I) :
     toReal (inner K x y) = inner ℝ (toRn x) (toRn y) := by
   change toReal (x.dot y) = _
   rw [dot_eq_sum_data]
-  have hmap : ∀ {n : Nat} (s : Finset (Fin n)) (f : Fin n → K),
-      toReal (∑ i ∈ s, f i) = ∑ i ∈ s, toReal (f i) := by
-    intro n s f
-    classical
-    induction s using Finset.induction_on with
-    | empty => simp [LawfulRCOps.toReal_zero (K := K)]
-    | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, LawfulRCOps.toReal_add (K := K), ih]
-  rw [hmap]
+  refine (map_sum (LawfulROps.toRealHom (R := K)) _ _).trans ?_
+  simp only [LawfulROps.toRealHom_apply]
   simp only [PiLp.inner_apply, toRn_apply, LawfulROps.toReal_mul, toReal_star']
   apply Finset.sum_congr rfl
   intro k _
   simp [mul_comm]
-
-theorem norm_eq_sqrt_dot (x : Tensor X I) : ‖x‖ = Real.sqrt (toReal (x.dot (R := K) x)) := by
-  have h : toReal (x.dot (R := K) x) = ‖x‖ ^ 2 := by
-    rw [norm_sq_eq_toReal_re_inner, LawfulROps.re_eq]
-    rfl
-  rw [h, Real.sqrt_sq (norm_nonneg _)]
 
 /-- The tensor norm in flat coordinates. -/
 theorem norm_toRn (x : Tensor X I) : ‖toRn x‖ = ‖x‖ := by
@@ -569,23 +496,23 @@ noncomputable instance instNormedSpace :
   { (Bridge.instModuleOfOps : Module K (Tensor X I)) with
     norm_smul_le := by
       intro a x
-      rw [norm_smul']
+      rw [norm_smul_eq]
       rfl }
 
 open scoped Bridge in
 /-- `InnerProductSpace K` with `inner := dot` (`toInner` is the `VMul.lean` instance) and
-`K`'s `RCLike` structure `inferRCLike K`. At `K := ℝ` this is Mathlib's `RCLike ℝ` at instance
+`K`'s `RCLike` structure `rclikeOfRCOps K`. At `K := ℝ` this is Mathlib's `RCLike ℝ` at instance
 transparency (`ToReal.ofReal` is the identity on `ℝ`); at `ℝ` the instance found is
 `instInnerProductSpaceRCLike`. -/
 noncomputable instance instInnerProductSpace :
-    @InnerProductSpace K (Tensor X I) (inferRCLike K) _ :=
-  -- The laws are elaborated before `inferRCLike K` is in scope (with it, `RCOps ?R K` and `Zero K`
-  -- would also be found through `RCLike K`).
+    @InnerProductSpace K (Tensor X I) (rclikeOfRCOps K) _ :=
+  -- The laws are elaborated before `rclikeOfRCOps K` is in scope (with it, `RCOps ?R K` and
+  -- `Zero K` would also be found through `RCLike K`).
   have norm_sq := norm_sq_eq_toReal_re_inner (R := K) (X := X) (I := I) (Ks := Ks)
   have conj_symm := star_inner (R := K) (X := X) (I := I) (Ks := Ks)
-  have add_left := inner_add_left' (R := K) (X := X) (I := I) (Ks := Ks)
-  have smul_left := inner_smul_left' (R := K) (X := X) (I := I) (Ks := Ks)
-  letI := inferRCLike K
+  have add_left := dot_add_left (R := K) (X := X) (I := I) (Ks := Ks)
+  have smul_left := dot_smul_left (R := K) (X := X) (I := I) (Ks := Ks)
+  letI := rclikeOfRCOps K
   { (instNormedSpace : NormedSpace K (Tensor X I)) with
     toInner := instInnerTensor
     norm_sq_eq_re_inner := norm_sq
@@ -610,7 +537,7 @@ noncomputable instance instNormedSpaceRCLike : NormedSpace K (Tensor X I) :=
   { (instModule : Module K (Tensor X I)) with
     norm_smul_le := by
       intro a x
-      rw [norm_smul']
+      rw [norm_smul_eq]
       rfl }
 
 /-- `InnerProductSpace K` over a Mathlib `RCLike K` (e.g. `ℂ^[I]`), `inner := dot`. -/
@@ -619,8 +546,8 @@ noncomputable instance instInnerProductSpaceRCLike : InnerProductSpace K (Tensor
     toInner := instInnerTensor
     norm_sq_eq_re_inner := norm_sq_eq_toReal_re_inner
     conj_inner_symm := star_inner
-    add_left := inner_add_left'
-    smul_left := fun x y r => inner_smul_left' r x y }
+    add_left := dot_add_left
+    smul_left := fun x y r => dot_smul_left r x y }
 
 /-- `⟪x, y⟫ = ∑ᵢ ⟪xᵢ, yᵢ⟫` for entries `X` with an inner product compatible with the flat
 representation. -/
@@ -637,6 +564,33 @@ theorem inner_eq_sum_inner [NormedAddCommGroup X] [InnerProductSpace K X]
   simp only [getComp_getElem_eq_get]
   rfl
 
+/-- At every `RCLike` storage scalar the NumLean norm of a tensor is its Mathlib norm (`toReal` is
+the identity on `ℝ`). -/
+private theorem rnorm_eq_norm (x : Tensor X I) : RNorm.rnorm x = ‖x‖ := rfl
+
+/-- Tensors over an `RCLike` storage scalar `K` (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`,
+`ℂ^[I]`): `rnorm` is the Mathlib norm.
+
+The arguments `Module ℝ (Tensor X I)` and `IsScalarTower ℝ K (Tensor X I)` are there because a
+generic `RCLike K` gives no `SMul ℝ (Tensor X I)`; the real scalars act through them. At `ℝ` they
+are the tensor's own `Module ℝ`, at `ℂ` they are Mathlib's `Module.complexToReal` with its scalar
+tower. -/
+instance instLawfulRNorm [Module ℝ (Tensor X I)] [IsScalarTower ℝ K (Tensor X I)] :
+    LawfulRNorm (Tensor X I) where
+  rnorm_add_le u v := by simp only [rnorm_eq_norm]; exact norm_add_le u v
+  rnorm_smul c v := by
+    simp only [rnorm_eq_norm]
+    rw [← algebraMap_smul K c v, norm_smul, RCLike.algebraMap_eq_ofReal, RCLike.norm_ofReal]
+  continuous_rnorm := by
+    have : (RNorm.rnorm : Tensor X I → ℝ) = fun w => ‖w‖ := funext rnorm_eq_norm
+    rw [this]; exact continuous_norm
+
+/-- `rnorm` is the Hilbert norm of the tensor inner product (`AdjointSpace K (Tensor X I)` comes
+from `instInnerProductSpaceRCLike` through the generic instance
+`NumLean.instAdjointSpaceOfInnerProductSpace`). -/
+instance instLawfulRNormInner : LawfulRNormInner K (Tensor X I) where
+  rnorm_eq_norm₂ v := (norm₂_eq_norm (𝕜 := K) v).symm
+
 end NormedRCLike
 
 /-- `⟪x, y⟫ = ∑ᵢ star xᵢ * yᵢ` for a tensor of `RCLike` scalars (e.g. `ℂ^[I]`). -/
@@ -648,13 +602,6 @@ theorem inner_eq_sum_star {𝕜 : Type} {𝕜s : Type} [RCLike 𝕜] [HasDefault
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [RCLike.inner_apply, mul_comm]
   rfl
-
-theorem norm_getElem_sq_eq_sum_getComp [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X]
-    [HasFlatRepr.LawfulInner X Ks] (x : Tensor X I) (i : I) :
-    ‖x[i]‖ ^ 2 = ∑ j : Fin nX, ‖x.getComp i j.1 j.2‖ ^ 2 := by
-  rw [@InnerProductSpace.norm_sq_eq_re_inner K X _ _ _ (x[i])]
-  rw [@HasFlatRepr.LawfulInner.inner_eq_sum X Ks K nX _ _ _ _ _ (x[i]) (x[i])]
-  simp [map_sum, RCLike.conj_mul, Tensor.getComp, getComp_getElem_eq_get]
 
 section NormedX
 

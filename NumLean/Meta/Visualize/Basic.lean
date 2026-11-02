@@ -2,6 +2,8 @@ module
 
 public import Lean.Server.Rpc.Basic
 public import ProofWidgets.Component.Basic
+public import NumLean.Meta.Visualize.JavaScript
+public meta import NumLean.Meta.Visualize.JavaScript
 
 @[expose] public section
 
@@ -20,37 +22,17 @@ class Visualizable (α : Type u) (vis : outParam (Type v)) where
 
 namespace Visualize
 
-def javascript : String :=
-  (include_str ".." / ".." / ".." / "js" / "visualize.js") ++ "\n/* numlean-visualize-v50 */"
-
-meta def javascriptMeta : String :=
-  (include_str ".." / ".." / ".." / "js" / "visualize.js") ++ "\n/* numlean-visualize-v50 */"
-
 @[widget_module]
 meta def Component : ProofWidgets.Component Json where
-  javascript := javascriptMeta
-
-def str (s : String) : Json := Json.str s
-
-def obj (fields : List (String × Json)) : Json := Json.mkObj fields
+  javascript := javascript
 
 end Visualize
-
-namespace Visualizer
-
-def toRpc {α : Type u} [v : Visualizer α] (x : α) : StateM RpcObjectStore Json :=
-  v.encodeProps x
-
-def javascriptFor {α : Type u} [Visualizer α] (_x : α) : String :=
-  Visualizer.javascript (α := α)
-
-end Visualizer
 
 namespace Visualizable
 
 def toRpc {α : Type u} {vis : Type v} [Visualizable α vis] [Visualizer vis]
     (x : α) : StateM RpcObjectStore Json :=
-  Visualizer.toRpc (Visualizable.toVis (vis := vis) x)
+  Visualizer.encodeProps (Visualizable.toVis (vis := vis) x)
 
 def javascriptFor {α : Type u} {vis : Type v} [Visualizable α vis] [Visualizer vis]
     (_x : α) : String :=

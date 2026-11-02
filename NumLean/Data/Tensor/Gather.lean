@@ -22,15 +22,18 @@ def gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) : Tensor X 
   ofFlat (TensorType.copyGather (width := nX) xs.flat map)
 
 @[simp]
-theorem gather_access {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) (i : Fin m) :
+theorem getElem_gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) (i : Fin m) :
     (gather xs map)[i] = xs[map.get i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro component hcomponent
   rw [getComp_getElem_eq_get, getComp_getElem_eq_get]
   have h := TensorType.getElem_copyGather (Ks := Ks) (width := nX) xs.flat map i
     ⟨component, hcomponent⟩
-  rw [Tensor.getElem_eq_arrayType_get, Tensor.getElem_eq_arrayType_get] at h
-  exact h
+  have hk : (map.get i : Nat) * nX + component < ArrayType.size xs.data := by
+    rw [xs.size_data]
+    exact Nat.mul_add_lt_mul_of_lt_of_lt_right (map.get i).2 hcomponent
+  rw [← get_data_eq_getElem_flat xs _ hk] at h
+  exact (get_data_eq_getElem_flat _ _ _).trans h
 
 end Tensor
 end NumLean

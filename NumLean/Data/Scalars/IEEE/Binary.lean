@@ -17,7 +17,7 @@ public import NumLean.Mathlib.Rounding.Gamma
 a fixed `format`, read through Lean core's format-generic model `Float.Model.UnpackedFloat`: every
 value unpacks to the unpacking of a bit pattern of the format, and every operation of `ROps` used by
 the rounding laws, and the fused multiply-add `fma`, is `unpack ∘ pack ∘ UnpackedFloat.op` of the unpacked arguments. The fields are the
-definitional facts that hold by `rfl` at `Float` and `Float32`; every law about the rounding of the
+definitional facts that hold by `rfl` at `Float64` and `Float32`; every law about the rounding of the
 operations (the standard model, the exact operations, the constants, the rounding family) is proved
 once from them, in the namespace `NumLean.IEEEBinary`.
 
@@ -60,10 +60,10 @@ open Float.Model
 
 /-- The values of `F` are IEEE 754 binary floats of the format `format`, read through Lean core's
 model `Float.Model.UnpackedFloat` (round to nearest even). The fields are the definitional facts
-(`rfl` at `Float` and `Float32`) that the rounding laws are proved from once, in the namespace
+(`rfl` at `Float64` and `Float32`) that the rounding laws are proved from once, in the namespace
 `NumLean.IEEEBinary`. The fields are generic in `format`; no field is an algebraic identity. -/
 class IEEEBinary (F : Type) [ROps F] where
-  /-- The binary format of `F` (`.binary64` for `Float`, `.binary32` for `Float32`). -/
+  /-- The binary format of `F` (`.binary64` for `Float64`, `.binary32` for `Float32`). -/
   format : Format
   /-- The unpacked float of a value. -/
   unpack : F → UnpackedFloat
@@ -158,20 +158,14 @@ class IEEEBinary (F : Type) [ROps F] where
   /-- `ROps.cellIndex x n` is `0` below `1` (and for NaN), the truncation to `UInt64` on
   `[1, 2 ^ 63)`, the exact floor above, and `n` at `+∞`, clamped to `n`. -/
   cellIndex_def (x : F) (n : ℕ) : ROps.cellIndex x n =
-    if 1 ≤ x then
-      if x < two63 then
-        ⟨min (unpack x).toUInt64.toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-      else if ROps.isFinite x then
-        ⟨min (ROps.floorInt x).toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-      else ⟨n, Nat.lt_succ_self n⟩
-    else ⟨0, Nat.succ_pos n⟩
+    IEEEBinary.cellIndex (fun x => (unpack x).toUInt64) ROps.isFinite ROps.floorInt two63 x n
 
 /-- The exact real value of an IEEE binary float: the value of its unpacked float, `0` for NaN and
 `±∞`.
 
 A low-priority instance rather than a per-type one, so that the lemmas of the layer are stated
-against the very instance that instance search finds at `Float` and `Float32`, and `rw` with them
-matches. It is diamond-free, because `Float` and `Float32` have no other `ToReal` instance, and
+against the very instance that instance search finds at `Float64` and `Float32`, and `rw` with them
+matches. It is diamond-free, because `Float64` and `Float32` have no other `ToReal` instance, and
 cheap: the direct `ℝ` instance is tried first. -/
 noncomputable instance (priority := low) IEEEBinary.instToReal {F : Type} [ROps F] [IEEEBinary F] :
     ToReal F :=
@@ -382,15 +376,64 @@ The converse, `toReal_add_of_isBinaryFloat` (and `sub`, `mul`): if the exact res
 the grid that does not exceed `maxFinite F` in magnitude, the operation returns it exactly and
 finitely. -/
 
-/-- The number `p` of significand bits of `F` (`53` for `Float`, `24` for `Float32`). -/
+/-- The number `p` of significand bits of `F` (`53` for `Float64`, `24` for `Float32`). -/
 abbrev precision (F : Type) [ROps F] [IEEEBinary F] : ℕ := (format F).mantissaBits
 
 /-- The smallest exponent `emin` of `F`: its floats are `M · 2^e` with `e ≥ emin`
-(`-1074` for `Float`, `-149` for `Float32`). -/
+(`-1074` for `Float64`, `-149` for `Float32`). -/
 abbrev emin (F : Type) [ROps F] [IEEEBinary F] : ℤ := (format F).minExponent
 
 /-- The largest finite value of `F`, `(2^p - 1) · 2^maxExponent`. -/
 noncomputable abbrev maxFinite (F : Type) [ROps F] [IEEEBinary F] : ℝ := (format F).maxFinite
+
+/-- The precision is at least `1`. -/
+theorem one_le_precision (F : Type) [ROps F] [IEEEBinary F] : 1 ≤ precision F := by
+  have := Float.Model.Format.two_le_mantissaBits (format F)
+  show 1 ≤ (format F).mantissaBits
+  omega
+
+/-- The precision is at least `2`. -/
+theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
+  Float.Model.Format.two_le_mantissaBits (format F)
+
+/-- `u = 2^(-p)`. -/
+theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
+  rw [unitRoundoff_eq]; rfl
+
+/-- `u ≤ 2^(-k)` for `k ≤ p`. -/
+theorem unitRoundoff_le_two_zpow_neg {k : ℕ} (h : k ≤ precision F) :
+    unitRoundoff F ≤ 2 ^ (-(k : ℤ)) := by
+  rw [unitRoundoff_eq_zpow]
+  exact zpow_le_zpow_right₀ (by norm_num) (by omega)
+
+/-- `maxFinite F` is nonnegative. -/
+theorem maxFinite_nonneg : 0 ≤ maxFinite F := by
+  have : (1 : ℝ) ≤ 2 ^ (format F).mantissaBits := one_le_pow₀ (by norm_num)
+  exact mul_nonneg (by linarith) (zpow_pos (by norm_num) _).le
+
+/-- Every float of `F` is at most `maxFinite F` in magnitude (`NaN` and `±∞` read as `0`). -/
+theorem abs_toReal_le_maxFinite (x : F) : |toReal x| ≤ maxFinite F := by
+  have hmax := maxFinite_nonneg (F := F)
+  obtain ⟨b, hb⟩ := exists_unpack_eq x
+  rw [toReal_def]
+  cases hu : unpack x with
+  | notANumber => simpa [UnpackedFloat.toReal] using hmax
+  | infinity s => simpa [UnpackedFloat.toReal] using hmax
+  | zero s => simpa [UnpackedFloat.toReal] using hmax
+  | finite s m e hm =>
+    have hc := unpack_isCanonical x
+    rw [hu] at hc
+    have hfit := fitsExponentRange_of_unpack_eq_finite (format F) b (hb ▸ hu)
+    rw [fitsExponentRange_iff] at hfit
+    have hm' : (m : ℝ) ≤ 2 ^ (format F).mantissaBits - 1 := by
+      have : m + 1 ≤ 2 ^ (format F).mantissaBits := hc.2.1
+      have : ((m + 1 : ℕ) : ℝ) ≤ ((2 ^ (format F).mantissaBits : ℕ) : ℝ) := by exact_mod_cast this
+      push_cast at this
+      linarith
+    have he : (2 : ℝ) ^ e ≤ 2 ^ (format F).maxExponent := zpow_le_zpow_right₀ (by norm_num) hfit
+    simp only [UnpackedFloat.toReal, abs_mul, Sign.abs_toReal, one_mul, Nat.abs_cast,
+      abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) e)]
+    exact mul_le_mul hm' he (zpow_pos (by norm_num) _).le (by linarith)
 
 /-- The exact value of every `x : F` is a float of the binary grid of `F`. -/
 theorem isBinaryFloat_toReal (x : F) :
@@ -624,7 +667,7 @@ theorem isNaN_eq_false_of_isFinite {a : F} (h : ROps.IsFinite a) : ROps.isNaN a 
   generalize unpack a = x at h
   cases x <;> simp_all [UnpackedFloat.IsFinite, UnpackedFloat.isFinite, UnpackedFloat.isNaN]
 
-theorem zero_add_exact {a : F} (h : ROps.IsFinite (0 + a)) : toReal (0 + a) = toReal a := by
+theorem toReal_zero_add {a : F} (h : ROps.IsFinite (0 + a)) : toReal (0 + a) = toReal a := by
   rw [isFinite_iff, unpack_add, unpack_zero] at h
   rw [toReal_def, toReal_def, unpack_add, unpack_zero]
   cases hx : unpack a with
@@ -656,7 +699,7 @@ theorem isFinite_neg {a : F} : ROps.IsFinite (-a) ↔ ROps.IsFinite a := by
     rw [IEEEBinary.unpack_pack_resign hx (-s)]
     rfl
 
-theorem neg_exact {a : F} (h : ROps.IsFinite a) : toReal (-a) = -toReal a := by
+theorem toReal_neg {a : F} (h : ROps.IsFinite a) : toReal (-a) = -toReal a := by
   rw [toReal_def, toReal_def, unpack_neg]
   rw [isFinite_iff] at h
   cases hx : unpack a with
@@ -683,7 +726,7 @@ theorem isFinite_abs {a : F} : ROps.IsFinite (ROps.abs a) ↔ ROps.IsFinite a :=
     rw [IEEEBinary.unpack_pack_resign hx .positive]
     rfl
 
-theorem abs_exact {a : F} (h : ROps.IsFinite a) : toReal (ROps.abs a) = |toReal a| := by
+theorem toReal_abs {a : F} (h : ROps.IsFinite a) : toReal (ROps.abs a) = |toReal a| := by
   rw [toReal_def, toReal_def, unpack_abs]
   rw [isFinite_iff] at h
   cases hx : unpack a with
@@ -725,7 +768,7 @@ theorem isFinite_max {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
   rw [max_eq_of_isFinite hb]
   split <;> assumption
 
-theorem max_exact {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+theorem toReal_max {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     toReal (ROps.max a b) = max (toReal a) (toReal b) := by
   rw [max_eq_of_isFinite hb]
   split
@@ -738,7 +781,7 @@ theorem isFinite_min {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
   rw [min_eq_of_isFinite hb]
   split <;> assumption
 
-theorem min_exact {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
+theorem toReal_min {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     toReal (ROps.min a b) = min (toReal a) (toReal b) := by
   rw [min_eq_of_isFinite hb]
   split
@@ -772,7 +815,7 @@ theorem isFinite_floor {x : F} : ROps.IsFinite (ROps.floor x) ↔ ROps.IsFinite 
   rw [isFinite_iff, isFinite_iff, unpack_floor_eq,
     isFinite_floorToIntegral _ (unpack_isCanonical x)]
 
-theorem floor_exact {x : F} (_hx : ROps.IsFinite x) :
+theorem toReal_floor {x : F} (_hx : ROps.IsFinite x) :
     toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ) := by
   simp only [toReal_def]
   rw [unpack_floor_eq, toReal_floorToIntegral _ (unpack_isCanonical x)]
@@ -781,7 +824,7 @@ theorem isFinite_ceil {x : F} : ROps.IsFinite (ROps.ceil x) ↔ ROps.IsFinite x 
   rw [isFinite_iff, isFinite_iff, unpack_ceil_eq,
     isFinite_ceilToIntegral _ (unpack_isCanonical x)]
 
-theorem ceil_exact {x : F} (_hx : ROps.IsFinite x) :
+theorem toReal_ceil {x : F} (_hx : ROps.IsFinite x) :
     toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ) := by
   simp only [toReal_def]
   rw [unpack_ceil_eq, toReal_ceilToIntegral _ (unpack_isCanonical x)]
@@ -790,14 +833,14 @@ theorem isFinite_round {x : F} : ROps.IsFinite (ROps.round x) ↔ ROps.IsFinite 
   rw [isFinite_iff, isFinite_iff, unpack_round_eq,
     isFinite_roundToIntegral _ (unpack_isCanonical x)]
 
-theorem round_exact {x : F} (_hx : ROps.IsFinite x) :
+theorem toReal_round {x : F} (_hx : ROps.IsFinite x) :
     toReal (ROps.round x) = (realRound (toReal x) : ℝ) := by
   simp only [toReal_def]
   rw [unpack_round_eq, toReal_roundToIntegral _ (unpack_isCanonical x)]
   unfold realRound
   split_ifs <;> simp
 
-theorem sub_floor_exact {x : F} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
+theorem toReal_sub_floor {x : F} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
     toReal (x - ROps.floor x) = toReal x - (⌊toReal x⌋ : ℝ) := by
   have hxf : (unpack x).IsFinite := (isFinite_iff x).mp hx
   have h0' : 0 ≤ (unpack x).toReal := h0
@@ -807,14 +850,15 @@ theorem sub_floor_exact {x : F} (hx : ROps.IsFinite x) (h0 : 0 ≤ toReal x) :
       (fitsExponentRange_zero (F := F)),
     toReal_sub_floorToIntegral _ (unpack_isCanonical x) hxf h0']
 
-theorem floorInt_exact {x : F} (_hx : ROps.IsFinite x) : ROps.floorInt x = ⌊toReal x⌋ := by
+theorem floorInt_eq_floor_toReal {x : F} (_hx : ROps.IsFinite x) : ROps.floorInt x = ⌊toReal x⌋ := by
   rw [floorInt_eq]
   exact floorInt_eq_floor _
 
-theorem cellIndex_exact {x : F} {n : ℕ} (hx : ROps.IsFinite x) :
+theorem cellIndex_eq {x : F} {n : ℕ} (hx : ROps.IsFinite x) :
     (((ROps.cellIndex x n : Fin (n + 1)) : ℕ) : ℤ) = max 0 (min ⌊toReal x⌋ (n : ℤ)) := by
-  have hfl : ROps.floorInt x = ⌊toReal x⌋ := floorInt_exact hx
+  have hfl : ROps.floorInt x = ⌊toReal x⌋ := floorInt_eq_floor_toReal hx
   rw [cellIndex_def]
+  unfold IEEEBinary.cellIndex
   by_cases h1 : 1 ≤ x
   · have h1' : 1 ≤ toReal x := by
       have := (le_iff_toReal_le isFinite_one hx).mp h1
@@ -851,18 +895,44 @@ theorem cellIndex_of_isNaN {x : F} {n : ℕ} (h : ROps.isNaN x = true) :
     rw [le_iff, hu, unpack_one] at h1
     simp [UnpackedFloat.le, UnpackedFloat.compare] at h1
   rw [cellIndex_def]
+  unfold IEEEBinary.cellIndex
   simp only [h1, ↓reduceIte]
 
 /-! ## Decimal literals
 
-The format-generic part of the laws of `ofScientific`: the exact values of the table entries and of
-small naturals, and the error of both paths of core's `ofScientific`. The per-type laws
-(`Float.ofScientific_error_le`, ...) only unfold the type's `ofScientific` and apply these. -/
+The format-generic part of the laws of `ofScientific` and of the constants: the exact values of the
+table entries and of small naturals, and the error of both paths of core's `ofScientific`
+(`ofScientific_error_le_of_table`). The per-type laws (`Float64.ofScientific_error_le`, ...) only
+state the shape of the type's `ofScientific` and apply it; `π` is `toReal_of_unpack_eq_finite` and
+`abs_toReal_sub_le_of_unpack_eq` with the per-type `unpack` equation and numeric bound. -/
 
 theorem toReal_of_unpack_eq_finite {x : F} {M : ℕ} {E : ℤ} {hM : 0 < M}
     (hx : unpack x = .finite .positive M E hM) : ROps.IsFinite x ∧ toReal x = M * 2 ^ E := by
   rw [isFinite_iff, toReal_def, hx]
   exact ⟨rfl, by simp [UnpackedFloat.toReal, Sign.toReal]⟩
+
+/-- The mantissa of `10 ^ e` normalized to `p` bits: `10 ^ e * 2 ^ (p - 1) / 2 ^ L`, where `L` is
+the binary logarithm of `10 ^ e`. -/
+def pow10Mantissa (p e : ℕ) : ℕ := 10 ^ e * 2 ^ (p - 1) / 2 ^ Nat.log2 (10 ^ e)
+
+/-- The exponent of `10 ^ e` normalized to `p` bits: `L - (p - 1)` (see `pow10Mantissa`). -/
+def pow10Exponent (p e : ℕ) : ℤ := (Nat.log2 (10 ^ e) : ℤ) - ((p - 1 : ℕ) : ℤ)
+
+/-- `10 ^ e` is exact in `F` if `x` unpacks to its normalized form `pow10Mantissa * 2 ^
+pow10Exponent`, and the division in `pow10Mantissa` is exact. The table entries of a type's
+`ofScientific` are of this form; `rfl` proves `hx` and `decide` proves `hdiv`. -/
+theorem toReal_of_unpack_eq_pow_ten {x : F} {e : ℕ}
+    {hM : 0 < pow10Mantissa (precision F) e}
+    (hx : unpack x = .finite .positive (pow10Mantissa (precision F) e)
+      (pow10Exponent (precision F) e) hM)
+    (hdiv : 2 ^ Nat.log2 (10 ^ e) ∣ 10 ^ e * 2 ^ (precision F - 1)) :
+    ROps.IsFinite x ∧ toReal x = 10 ^ e := by
+  refine (toReal_of_unpack_eq_finite hx).imp_right fun hv => hv.trans ?_
+  have h1 : (pow10Mantissa (precision F) e : ℝ) * 2 ^ Nat.log2 (10 ^ e) =
+      10 ^ e * 2 ^ ((format F).mantissaBits - 1) := by
+    exact_mod_cast Nat.div_mul_cancel hdiv
+  rw [pow10Exponent, zpow_sub₀ (by norm_num), zpow_natCast, zpow_natCast, ← mul_div_assoc, h1]
+  field_simp
 
 /-- The natural numbers below `2 ^ p` are exact in `F`. -/
 theorem toReal_of_unpack_eq_ofNat {x : F} {n : ℕ}
@@ -876,7 +946,7 @@ theorem toReal_of_unpack_eq_ofNat {x : F} {n : ℕ}
       subst h; simp; omega
     · exact (Nat.log2_lt h.ne').mpr hn
   rw [isFinite_iff, toReal_def, hx']
-  exact ⟨isFinite_ofNat n, ofNat_exact n hlog⟩
+  exact ⟨isFinite_ofNat n, toReal_ofNat n hlog⟩
 
 /-- The fast path of core's `ofScientific`: both `x = m` and `y = 10 ^ e` are exact, and the result
 is one rounded multiplication or division. -/
@@ -921,6 +991,49 @@ theorem ofScientific_slow_error_le {x : F} {m e : ℕ} {s : Bool}
   rw [unitRoundoff_eq, underflowBound_eq, he]
   exact this
 
+/-- The error law of a decimal literal, from the shape of the type's `ofScientific` `f` (core's
+`Float.ofScientific`, `Float32.ofScientific`).
+
+* `hfast`: for `m < 2 ^ P` and `e ≤ E`, `f m s e` is the quotient or product of `ofN m` (a
+  conversion of `m : UInt64`) and the table entry `pow e`;
+* `hslow`: otherwise `f m s e` unpacks like the model's `ofScientific`;
+* `hofN`: `ofN` is the model's exact conversion of a natural number;
+* `hpow`: the table entries `pow e`, `e ≤ E`, are exactly `10 ^ e`;
+* `P` is at most the number of mantissa bits (so `m` is exact) and at most `64`. -/
+theorem ofScientific_error_le_of_table {P E : ℕ} {f : ℕ → Bool → ℕ → F} {ofN : UInt64 → F}
+    {pow : ℕ → F} (hP : P ≤ precision F) (hP64 : P ≤ 64)
+    (hofN : ∀ n : UInt64, unpack (ofN n) = UnpackedFloat.unpack (format F)
+      (UnpackedFloat.pack (format F) (UnpackedFloat.ofNat (format F) n.toNat)))
+    (hpow : ∀ e ≤ E, ROps.IsFinite (pow e) ∧ toReal (pow e) = 10 ^ e)
+    (hfast : ∀ (m : ℕ) (s : Bool) (e : ℕ), m < 2 ^ P → e ≤ E →
+      f m s e = if s then ofN m.toUInt64 / pow e else ofN m.toUInt64 * pow e)
+    (hslow : ∀ (m : ℕ) (s : Bool) (e : ℕ), ¬ (m < 2 ^ P ∧ e ≤ E) →
+      unpack (f m s e) = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F)
+        (UnpackedFloat.ofScientific (format F) m
+          (if s then Int.negOfNat e else Int.ofNat e))))
+    {m : ℕ} {s : Bool} {e : ℕ} (h : ROps.IsFinite (f m s e)) :
+    |toReal (f m s e) - scientificValue m s e| ≤
+      unitRoundoff F * |scientificValue m s e| + underflowBound F := by
+  by_cases hfa : m < 2 ^ P ∧ e ≤ E
+  · rw [hfast m s e hfa.1 hfa.2] at h ⊢
+    have hm64 : m < 2 ^ 64 := lt_of_lt_of_le hfa.1 (Nat.pow_le_pow_right (by norm_num) hP64)
+    have hn' : m.toUInt64.toNat = m := by
+      simp only [Nat.toUInt64]; exact Nat.mod_eq_of_lt hm64
+    have hu := hofN m.toUInt64
+    rw [hn'] at hu
+    have hx := toReal_of_unpack_eq_ofNat (x := ofN m.toUInt64) (n := m) hu
+      (lt_of_lt_of_le hfa.1 (Nat.pow_le_pow_right (by norm_num) hP))
+    obtain ⟨hyf, hyv⟩ := hpow e hfa.2
+    exact ofScientific_fast_error_le hx.1 hx.2 hyf hyv h
+  · exact ofScientific_slow_error_le (hslow m s e hfa) h
+
+/-- A value that unpacks to the positive finite `M * 2 ^ E` is within `b` of `r` if `M * 2 ^ E`
+is. For `π` and the other constants of a type, whose `unpack` equation is `rfl`. -/
+theorem abs_toReal_sub_le_of_unpack_eq {x : F} {M : ℕ} {E : ℤ} {hM : 0 < M} {r b : ℝ}
+    (hx : unpack x = .finite .positive M E hM) (h : |(M : ℝ) * 2 ^ E - r| ≤ b) :
+    |toReal x - r| ≤ b := by
+  rwa [(toReal_of_unpack_eq_finite hx).2]
+
 end IEEEBinary
 
 /-! ## `LawfulRoundingROps` from the layer -/
@@ -950,29 +1063,29 @@ theorem LawfulRoundingROps.ofIEEEBinary {F : Type} [ROps F] [IEEEBinary F]
       mul_error_le := IEEEBinary.mul_error_le
       div_error_le := IEEEBinary.div_error_le
       toReal_zero := IEEEBinary.toReal_zero
-      zero_add_exact := IEEEBinary.zero_add_exact }
+      toReal_zero_add := IEEEBinary.toReal_zero_add }
   isFinite_sqrt := IEEEBinary.isFinite_sqrt
   sqrt_error_le := IEEEBinary.sqrt_error_le
   toReal_one := IEEEBinary.toReal_one
   isFinite_neg := IEEEBinary.isFinite_neg
-  neg_exact := IEEEBinary.neg_exact
+  toReal_neg := IEEEBinary.toReal_neg
   isFinite_abs := IEEEBinary.isFinite_abs
-  abs_exact := IEEEBinary.abs_exact
+  toReal_abs := IEEEBinary.toReal_abs
   le_iff_toReal_le := IEEEBinary.le_iff_toReal_le
   lt_iff_toReal_lt := IEEEBinary.lt_iff_toReal_lt
   isFinite_max := IEEEBinary.isFinite_max
-  max_exact := IEEEBinary.max_exact
+  toReal_max := IEEEBinary.toReal_max
   isFinite_min := IEEEBinary.isFinite_min
-  min_exact := IEEEBinary.min_exact
+  toReal_min := IEEEBinary.toReal_min
   isFinite_floor := IEEEBinary.isFinite_floor
-  floor_exact := IEEEBinary.floor_exact
+  toReal_floor := IEEEBinary.toReal_floor
   isFinite_ceil := IEEEBinary.isFinite_ceil
-  ceil_exact := IEEEBinary.ceil_exact
+  toReal_ceil := IEEEBinary.toReal_ceil
   isFinite_round := IEEEBinary.isFinite_round
-  round_exact := IEEEBinary.round_exact
-  sub_floor_exact := IEEEBinary.sub_floor_exact
-  floorInt_exact := IEEEBinary.floorInt_exact
-  cellIndex_exact := IEEEBinary.cellIndex_exact
+  toReal_round := IEEEBinary.toReal_round
+  toReal_sub_floor := IEEEBinary.toReal_sub_floor
+  floorInt_eq := IEEEBinary.floorInt_eq_floor_toReal
+  cellIndex_eq := IEEEBinary.cellIndex_eq
   cellIndex_of_isNaN := IEEEBinary.cellIndex_of_isNaN
   ofScientific_error_le := ofScientific_error_le
   isFinite_pi := isFinite_pi

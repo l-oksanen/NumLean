@@ -111,7 +111,7 @@ theorem exists_approximates_sqrtCore (m : ℕ) (e : ℤ) (hm : 0 < m) :
       · rwa [h] at htg2
       · rw [h] at htg2; omega
     rw [totalExponent_eq] at hD
-    have hl := Nat.log2_bounds hm.ne'
+    have hl := (Nat.log2_eq_iff hm.ne').mp rfl
     have hkb : 2 * spec.mantissaBits - 2 ≤ m.log2 + k := by omega
     have hM : 2 ^ (spec.mantissaBits - 1) * 2 ^ (spec.mantissaBits - 1) ≤ m <<< k := by
       rw [Nat.shiftLeft_eq, ← pow_add]

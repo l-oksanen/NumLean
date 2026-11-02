@@ -16,9 +16,9 @@ real result, as in the prototype `LeanRounding/BLAS.lean`.
 
 Each field names its constants with `let`: `N` the number of summed terms, `u := unitRoundoff R`,
 `η := underflowBound R`, `γ := Rounding.gamma u`. Operands are read through their layouts with
-`Tensor.atLayout` (`xs.atLayout xmap j` is `xs[xmap j]`), and exact sums run over
-`j : Fin N` through `fromFin`, as in `TensorRingOps.tensorSum_eq_sum'`. Outputs are stated at the
-positions of the output layout (`ymap i`, `amap (i.prod j)`, `cmap (i.prod j)`); entries outside
+`Tensor.atLayout` (`xs.atLayout xmap j` is `xs[xmap j]`), and exact sums run over the index tuples
+`j : FinHTuple shape`, as in `TensorRingOps.tensorSum_eq_sum`. Outputs are stated at the positions of
+the output layout (`ymap i`, `amap (i.prod j)`, `cmap (i.prod j)`); entries outside
 the layout are not stated. Every field assumes that the **computed value is finite**
 (`ROps.IsFinite`) and, where `γ k` appears, `Rounding.GammaValid u k`. The underflow terms are
 `Rounding.loopUnderflow u η N = (1 + γ(N-1)) N η` for the dot product and
@@ -53,7 +53,7 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     let s := TensorRingOps.tensorSum (Ks := Ks) xs xmap
     let x := fun j : FinHTuple shape => toReal (xs.atLayout xmap j)
     ROps.IsFinite s → Rounding.GammaValid u (N - 1) →
-    |toReal s - ∑ j : Fin N, x (fromFin j)| ≤ γ (N - 1) * ∑ j : Fin N, |x (fromFin j)|
+    |toReal s - ∑ j : FinHTuple shape, x j| ≤ γ (N - 1) * ∑ j : FinHTuple shape, |x j|
 
   /-- `|fl(Σ xⱼ yⱼ) - Σ xⱼ yⱼ| ≤ γ N Σ |xⱼ yⱼ| + loopUnderflow u η N`. -/
   tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
@@ -66,8 +66,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     let s := TensorRingOps.tensorDot (Ks := Ks) xs xmap ys ymap
     let p := fun j : FinHTuple shape => toReal (xs.atLayout xmap j) * toReal (ys.atLayout ymap j)
     ROps.IsFinite s → Rounding.GammaValid u N →
-    |toReal s - ∑ j : Fin N, p (fromFin j)| ≤
-      γ N * ∑ j : Fin N, |p (fromFin j)| + Rounding.loopUnderflow u η N
+    |toReal s - ∑ j : FinHTuple shape, p j| ≤
+      γ N * ∑ j : FinHTuple shape, |p j| + Rounding.loopUnderflow u η N
 
   /-- `|fl(a xᵢ) - a xᵢ| ≤ u |a xᵢ| + η` at the scaled entries. -/
   tensorScal_error_le {r : Rank} {n : Nat} {shape : Shape r} (a : R)
@@ -157,8 +157,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     let βy := toReal beta * toReal (y.atLayout ymap i)
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    |toReal out - (toReal alpha * ∑ j : Fin N, p (fromFin j) + βy)| ≤
-      γ (N + 2) * (|toReal alpha| * ∑ j : Fin N, |p (fromFin j)| + |βy|) +
+    |toReal out - (toReal alpha * ∑ j : FinHTuple cols, p j + βy)| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βy|) +
         Rounding.gemvUnderflow u η N |toReal alpha|
 
   /-- The `tensorGemv_error_le` bound entrywise for `C ← α A B + β C`, with `N = ks.numel`. -/
@@ -179,8 +179,8 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
       toReal (A.atLayout amap (i.prod k)) * toReal (B.atLayout bmap (k.prod j))
     let βc := toReal beta * toReal (C.atLayout cmap (i.prod j))
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    |toReal out - (toReal alpha * ∑ k : Fin N, p (fromFin k) + βc)| ≤
-      γ (N + 2) * (|toReal alpha| * ∑ k : Fin N, |p (fromFin k)| + |βc|) +
+    |toReal out - (toReal alpha * ∑ k : FinHTuple ks, p k + βc)| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha|
 
 namespace LawfulRoundingTensorRingOps

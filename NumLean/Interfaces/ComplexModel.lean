@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.RealModel
 public import NumLean.Data.Tensor.Notation
+public import NumLean.Data.Tensor.Algebra.Lawful
 
 @[expose] public section
 
@@ -62,15 +63,5 @@ class LawfulComplexModelOps {R : outParam Type} {Rs : outParam Type} [RealModelO
     (K : Type) {Ks : outParam Type} [ComplexModelOps R K Ks] [ToReal R] : Prop extends
     LawfulRCOps K,
     LawfulTensorRingOps Ks K
-
-section Examples
-
-variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
-
-example (m n : Nat) : Type := K^[m, n]
-
-example (n : Nat) : Axpy K (K^[n]) := inferInstance
-
-end Examples
 
 end NumLean

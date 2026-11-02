@@ -44,6 +44,18 @@ abbrev Layout.id {p : Rank} (shape : Shape p) :
     Layout shape shape :=
   FinHTupleMap.id shape
 
+theorem Layout.injective_id {p : Rank} (shape : Shape p) : (Layout.id shape).Injective :=
+  FinHTupleMap.injective_id shape
+
+@[simp]
+theorem Layout.mem_rangeNat_id {n idx : Nat} (h : idx < n) : idx ∈ (Layout.id h(n)).rangeNat :=
+  ⟨⟨h(idx), by simpa using h⟩, by simp⟩
+
+@[simp]
+theorem Layout.rangeNatInv_id {n idx : Nat} (h : idx ∈ (Layout.id h(n)).rangeNat) :
+    (((Layout.id h(n)).rangeNatInv idx h).val : Nat) = idx := by
+  simpa using (Layout.id h(n)).eval_rangeNatInv idx h
+
 abbrev Layout.point (shape : Shape p) (x : Shape p) (h : x <ₑ shape := by get_elem_tactic) :
     Layout h(1) shape :=
   FinHTupleMap.point shape x
@@ -61,6 +73,18 @@ abbrev Layout.contiguous1D {len n : Nat} (off : Nat) (h : off + len ≤ n) :
 @[simp]
 theorem Layout.rowMajor_leaf_eq_id (n : Nat) : Layout.rowMajor h(n) = Layout.id h(n) := rfl
 
+/-- Append the offset and then the strides of a layout to `acc`, in row-major axis order: the
+descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
+@[inline] def Layout.pushTo {p q : Rank} {src : Shape p} {dst : Shape q} (l : Layout src dst)
+    (acc : Array Nat) : Array Nat :=
+  l.stride.pushAllTo (l.offset.pushTo acc)
+
+/-- The offset of a layout as a `USize`, for the run-time strided kernels
+(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`). -/
+@[inline] def Layout.offsetUSize {p : Rank} {src : Shape p} {n : Nat} (map : Layout src h(n)) :
+    USize :=
+  map.offset.toScalar.toUSize
+
 /-- A compact layout covers its one-dimensional destination exactly once.
 
 This is the layout-level form of a dense tensor view: the tensor domain has the same number of
@@ -68,22 +92,6 @@ entries as the backing one-dimensional storage and the layout is a bijection ont
 abbrev Layout.Compact {p : Rank} {shape : Shape p} {n : Nat}
     (map : Layout shape h(n)) : Prop :=
   map.Bijective
-
-theorem Layout.Compact.injective {p : Rank} {shape : Shape p} {n : Nat}
-    {map : Layout shape h(n)} (hmap : map.Compact) : map.Injective :=
-  hmap.1
-
--- todo: this should produce `Layout cols (rows.prod cols)` !
-abbrev Layout.row {p q : Rank} (rows : Shape p) (cols : Shape q)
-    (row : Index p) (hrow : row <ₑ rows := by get_elem_tactic) :
-    Layout (h(1).prod cols) (rows.prod cols) :=
-  (point rows row).pair (id cols)
-
--- todo: this should produce `Layout rows (rows.prod cols)` !
-abbrev Layout.col {p q : Rank} (rows : Shape p) (cols : Shape q)
-    (col : Index q) (hrow : col <ₑ cols := by get_elem_tactic) :
-    Layout (rows.prod h(1)) (rows.prod cols) :=
-  (id rows).pair (point cols col)
 
 end Tensor
 end NumLean

@@ -30,13 +30,6 @@ namespace Buffer
 
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 
-/-- Distinct elements occupy disjoint byte ranges. -/
-theorem mul_add_le_or {i k : Nat} (n : Nat) (h : k ≠ i) :
-    k * n + n ≤ i * n ∨ i * n + n ≤ k * n := by
-  rcases Nat.lt_or_gt_of_ne h with hk | hk
-  · exact Or.inl (mul_add_le_mul n hk)
-  · exact Or.inr (mul_add_le_mul n hk)
-
 omit [NeZero n] in
 /-- Writing the same element at the same index respects `Rel`. -/
 theorem rel_write {a b : ByteArray} (hab : Rel K a b) (i : Nat) (x : K)
@@ -48,7 +41,7 @@ theorem rel_write {a b : ByteArray} (hab : Rel K a b) (i : Nat) (x : K)
   by_cases hki : k = i
   · subst hki
     rw [read_write, read_write]
-  · have hd := mul_add_le_or n hki
+  · have hd := Nat.mul_add_le_or_mul_add_le_of_ne n hki
     rw [read_write_of_disjoint (W := K) _ _ hd, read_write_of_disjoint (W := K) _ _ hd]
     exact hab.2 k hka' hkb'
 
@@ -60,7 +53,7 @@ protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteAr
 /-- Replace element `i` by `x`. -/
 @[inline] def set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) : Buffer K :=
   liftIdx (ι := Nat × K) Prod.fst
-    (fun bs p h => ofByteArray (writeElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
+    (fun bs p h => ofByteArray (writeElem bs p.1 p.2 (Nat.mul_add_le_of_lt_div h)))
     (fun _ _ hab p _ _ => Quot.sound (rel_write hab p.1 p.2 _ _)) xs (i, x) h
 
 /-- `set!` at run time: one scalar bounds test (`Bytes.ltSizeDiv`) and the unchecked write, in place
@@ -85,7 +78,7 @@ exclusive. -/
 /-- Replace element `i` by `x`, with a `USize` index. -/
 @[inline] def uset (xs : Buffer K) (i : USize) (x : K) (h : i.toNat < xs.size) : Buffer K :=
   liftIdx (ι := USize × K) (fun p => p.1.toNat)
-    (fun bs p h => ofByteArray (uwriteElem bs p.1 p.2 (mul_add_le_of_lt_div h)))
+    (fun bs p h => ofByteArray (uwriteElem bs p.1 p.2 (Nat.mul_add_le_of_lt_div h)))
     (fun _ _ hab p _ _ => Quot.sound (by
       simp only [uwriteElem_eq]
       exact rel_write hab p.1.toNat p.2 _ _)) xs (i, x) h
@@ -93,13 +86,13 @@ exclusive. -/
 theorem set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
     (h : i < (ofByteArray bs : Buffer K).size) :
     (ofByteArray bs : Buffer K).set i x h =
-      ofByteArray (write bs (i * n) x (mul_add_le_of_lt_div h)) :=
+      ofByteArray (write bs (i * n) x (Nat.mul_add_le_of_lt_div h)) :=
   rfl
 
 theorem uset_ofByteArray (bs : ByteArray) (i : USize) (x : K)
     (h : i.toNat < (ofByteArray bs : Buffer K).size) :
     (ofByteArray bs : Buffer K).uset i x h =
-      ofByteArray (uwriteElem bs i x (mul_add_le_of_lt_div h)) :=
+      ofByteArray (uwriteElem bs i x (Nat.mul_add_le_of_lt_div h)) :=
   rfl
 
 /-- Exchange elements `i` and `j`: both are read, then both are written. -/
@@ -150,7 +143,7 @@ theorem get_set_ne (xs : Buffer K) (i j : Nat) (x : K) (h : i < xs.size) (hij : 
     (hj : j < (xs.set i x h).size) :
     (xs.set i x h).get j hj = xs.get j (by simpa using hj) := by
   induction xs using Buffer.ind with | _ bs => ?_
-  exact read_write_of_disjoint (W := K) _ _ (mul_add_le_or n hij)
+  exact read_write_of_disjoint (W := K) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n hij)
 
 theorem toArray_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
     (xs.set i x h).toArray = xs.toArray.set i x (by simpa using h) := by
@@ -183,13 +176,6 @@ theorem toArray_swap (xs : Buffer K) (i j : Nat) (hi : i < xs.size) (hj : j < xs
 The representing bytes may have trailing bytes after the last whole element, so `push` and
 `append` first cut them off (`trimBytes`, in place for an exclusive array). -/
 
-omit [NeZero n] in
-/-- Reading at equal offsets gives equal values. -/
-theorem read_eq_of_offset_eq {bs : ByteArray} {off off' : Nat} (e : off = off')
-    (h : off + n ≤ bs.size) (h' : off' + n ≤ bs.size) :
-    (read bs off h : K) = read bs off' h' := by
-  subst e; rfl
-
 /-- The bytes of the whole elements of `bs`, i.e. its first `bs.size / n * n` bytes. -/
 @[inline] def trimBytes (n : Nat) (bs : ByteArray) : ByteArray :=
   Bytes.shrink bs (bs.size / n * n) (Nat.div_mul_le_self _ _)
@@ -201,9 +187,9 @@ theorem read_eq_of_offset_eq {bs : ByteArray} {off off' : Nat} (e : off = off')
 omit [NeZero n] in
 theorem read_trimBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n)
     (h : i * n + n ≤ (trimBytes n bs).size) :
-    (read (trimBytes n bs) (i * n) h : K) = read bs (i * n) (mul_add_le_of_lt_div hi) :=
+    (read (trimBytes n bs) (i * n) h : K) = read bs (i * n) (Nat.mul_add_le_of_lt_div hi) :=
   read_congr fun _ _ hj =>
-    Bytes.getElem?_shrink _ _ _ (Nat.lt_of_lt_of_le hj (mul_add_le_mul n hi))
+    Bytes.getElem?_shrink _ _ _ (Nat.lt_of_lt_of_le hj (Nat.mul_add_le_mul_of_lt n hi))
 
 /-- `bs` cut to its whole elements, followed by `x`. -/
 @[inline] def pushBytes (bs : ByteArray) (x : K) : ByteArray :=
@@ -222,8 +208,8 @@ theorem size_pushBytes_div (bs : ByteArray) (x : K) :
 omit [NeZero n] in
 theorem read_pushBytes_lt (bs : ByteArray) (x : K) {i : Nat} (hi : i < bs.size / n)
     (h : i * n + n ≤ (pushBytes bs x).size) :
-    (read (pushBytes bs x) (i * n) h : K) = read bs (i * n) (mul_add_le_of_lt_div hi) := by
-  have hle := mul_add_le_mul n hi
+    (read (pushBytes bs x) (i * n) h : K) = read bs (i * n) (Nat.mul_add_le_of_lt_div hi) := by
+  have hle := Nat.mul_add_le_mul_of_lt n hi
   have hd : i * n + n ≤ (trimBytes n bs).size := by simpa using hle
   refine (read_write_of_disjoint (W := K) (bs := Bytes.pushZeros (trimBytes n bs) n)
     (off := bs.size / n * n) (by simp) (by rw [Bytes.size_pushZeros]; omega)
@@ -236,7 +222,7 @@ omit [NeZero n] in
 theorem read_pushBytes_eq (bs : ByteArray) (x : K) {i : Nat} (hi : i = bs.size / n)
     (h : i * n + n ≤ (pushBytes bs x).size) :
     (read (pushBytes bs x) (i * n) h : K) = x := by
-  refine (read_eq_of_offset_eq (off' := bs.size / n * n) (by rw [hi]) h (by simp)).trans ?_
+  refine (ByteRepr.read_eq_of_offset_eq (off' := bs.size / n * n) (by rw [hi]) h (by simp)).trans ?_
   exact read_write
 
 /-- Append `x`. Amortised `O(1)`: the bytes grow in place when the buffer is exclusive. -/
@@ -277,9 +263,9 @@ theorem size_popBytes_div (bs : ByteArray) : (popBytes n bs).size / n = bs.size 
 omit [NeZero n] in
 theorem read_popBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n - 1)
     (h : i * n + n ≤ (popBytes n bs).size) :
-    (read (popBytes n bs) (i * n) h : K) = read bs (i * n) (mul_add_le_of_lt_div (by omega)) :=
+    (read (popBytes n bs) (i * n) h : K) = read bs (i * n) (Nat.mul_add_le_of_lt_div (by omega)) :=
   read_congr fun _ _ hj =>
-    Bytes.getElem?_shrink _ _ _ (Nat.lt_of_lt_of_le hj (mul_add_le_mul n hi))
+    Bytes.getElem?_shrink _ _ _ (Nat.lt_of_lt_of_le hj (Nat.mul_add_le_mul_of_lt n hi))
 
 /-- Remove the last element (nothing if empty). In place when the buffer is exclusive. -/
 @[inline] def pop (xs : Buffer K) : Buffer K :=
@@ -307,8 +293,8 @@ theorem size_appendBytes_div (a b : ByteArray) :
 omit [NeZero n] in
 theorem read_appendBytes_left (a b : ByteArray) {i : Nat} (hi : i < a.size / n)
     (h : i * n + n ≤ (appendBytes n a b).size) :
-    (read (appendBytes n a b) (i * n) h : K) = read a (i * n) (mul_add_le_of_lt_div hi) := by
-  have hd : i * n + n ≤ (trimBytes n a).size := by simpa using mul_add_le_mul n hi
+    (read (appendBytes n a b) (i * n) h : K) = read a (i * n) (Nat.mul_add_le_of_lt_div hi) := by
+  have hd : i * n + n ≤ (trimBytes n a).size := by simpa using Nat.mul_add_le_mul_of_lt n hi
   refine (read_congr (bs' := trimBytes n a) (h' := hd) fun j _ hj =>
     ByteArray.getElem?_append_left _ _ (by omega)).trans ?_
   exact read_trimBytes a hi hd
@@ -317,9 +303,9 @@ omit [NeZero n] in
 theorem read_appendBytes_right (a b : ByteArray) {i : Nat} (hi₁ : a.size / n ≤ i)
     (hi₂ : i - a.size / n < b.size / n) (h : i * n + n ≤ (appendBytes n a b).size) :
     (read (appendBytes n a b) (i * n) h : K) =
-      read b ((i - a.size / n) * n) (mul_add_le_of_lt_div hi₂) := by
+      read b ((i - a.size / n) * n) (Nat.mul_add_le_of_lt_div hi₂) := by
   have hd : (i - a.size / n) * n + n ≤ (trimBytes n b).size := by
-    simpa using mul_add_le_mul n hi₂
+    simpa using Nat.mul_add_le_mul_of_lt n hi₂
   have hoff : i * n = (trimBytes n a).size + (i - a.size / n) * n := by
     rw [size_trimBytes, ← Nat.add_mul, Nat.add_sub_cancel' hi₁]
   refine (read_congr_offset (bs' := trimBytes n b) (h' := hd) fun j _ => ?_).trans ?_
@@ -360,25 +346,28 @@ theorem append_ofByteArray (a b : ByteArray) :
 
 /-! ### Range copy -/
 
-/-- `len` elements starting at `off` end within the bytes of `s / n` elements. -/
-theorem add_mul_le_of_le_div {off len s : Nat} (n : Nat) (h : off + len ≤ s / n) :
-    off * n + len * n ≤ s := by
-  rw [← Nat.add_mul]
-  exact Nat.le_trans (Nat.mul_le_mul_right n h) (Nat.div_mul_le_self _ _)
-
 /-- `dst` with the `len` elements at `dstOff` replaced by the `len` elements of `src` at `srcOff`:
-the byte copy of `len * n` bytes from `srcOff * n` to `dstOff * n`. -/
+the byte copy of `len * n` bytes from `srcOff * n` to `dstOff * n`
+(`Bytes.copyRangeBlocks`). -/
 @[inline] def copyRangeBytes (n : Nat) (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
     ByteArray :=
-  Bytes.copyRange src (srcOff * n) dst (dstOff * n) (len * n) (add_mul_le_of_le_div n hsrc)
-    (add_mul_le_of_le_div n hdst)
+  Bytes.copyRangeBlocks n src srcOff dst dstOff len (Nat.add_mul_le_of_le_div n hsrc)
+    (Nat.add_mul_le_of_le_div n hdst)
+
+omit [NeZero n] in
+theorem copyRangeBytes_eq (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+    (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
+    copyRangeBytes n src srcOff dst dstOff len hsrc hdst =
+      Bytes.copyRange src (srcOff * n) dst (dstOff * n) (len * n)
+        (Nat.add_mul_le_of_le_div n hsrc) (Nat.add_mul_le_of_le_div n hdst) :=
+  rfl
 
 omit [NeZero n] in
 @[simp] theorem size_copyRangeBytes (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
-    (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size = dst.size :=
-  Bytes.size_copyRange ..
+    (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size = dst.size := by
+  rw [copyRangeBytes_eq]; exact Bytes.size_copyRange ..
 
 omit [NeZero n] in
 /-- An element in the copied range is the corresponding element of `src`. -/
@@ -388,7 +377,7 @@ theorem read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteA
     (h : i * n + n ≤ (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size) :
     (read (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) (i * n) h : K) =
       read src ((i - dstOff + srcOff) * n)
-        (mul_add_le_of_lt_div (show i - dstOff + srcOff < src.size / n by omega)) := by
+        (Nat.mul_add_le_of_lt_div (show i - dstOff + srcOff < src.size / n by omega)) := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hi₁
   have hk : k < len := by omega
   refine read_congr_offset fun j hj => ?_
@@ -398,7 +387,7 @@ theorem read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteA
   have e₁ : (dstOff + k) * n + j = dstOff * n + (k * n + j) := by rw [Nat.add_mul, Nat.add_assoc]
   have e₂ : (dstOff + k - dstOff + srcOff) * n + j = srcOff * n + (k * n + j) := by
     rw [Nat.add_sub_cancel_left, Nat.add_mul, Nat.add_comm (k * n), Nat.add_assoc]
-  rw [e₁, e₂]
+  rw [e₁, e₂, copyRangeBytes_eq]
   exact Bytes.getElem?_copyRange_add _ _ _ _ _ _ _ hkj
 
 omit [NeZero n] in
@@ -408,10 +397,12 @@ theorem read_copyRangeBytes_of_not_mem (src : ByteArray) (srcOff : Nat) (dst : B
     {i : Nat} (hi : i < dstOff ∨ dstOff + len ≤ i) (hid : i < dst.size / n)
     (h : i * n + n ≤ (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size) :
     (read (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) (i * n) h : K) =
-      read dst (i * n) (mul_add_le_of_lt_div hid) := by
-  refine read_congr fun j hj₁ hj₂ => Bytes.getElem?_copyRange_of_disjoint _ _ _ _ _ _ _ ?_
+      read dst (i * n) (Nat.mul_add_le_of_lt_div hid) := by
+  refine read_congr fun j hj₁ hj₂ => ?_
+  rw [copyRangeBytes_eq]
+  refine Bytes.getElem?_copyRange_of_disjoint _ _ _ _ _ _ _ ?_
   rcases hi with hi | hi
-  · have := mul_add_le_mul n hi
+  · have := Nat.mul_add_le_mul_of_lt n hi
     omega
   · have := Nat.mul_le_mul_right n hi
     rw [Nat.add_mul] at this
@@ -469,11 +460,6 @@ theorem copyRange_ofByteArray (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (ofByteArray src : Buffer K).copyRange srcOff (ofByteArray dst) dstOff len hsrc hdst =
       ofByteArray (copyRangeBytes n src srcOff dst dstOff len hsrc hdst) :=
   rfl
-
-theorem toNat_add_one_of_lt {i m : USize} (h : i < m) : (i + 1).toNat = i.toNat + 1 := by
-  have hi' : i.toNat < m.toNat := USize.lt_iff_toNat_lt.mp h
-  rw [USize.toNat_add, USize.toNat_one]
-  exact Nat.mod_eq_of_lt (by have := m.toNat_lt_two_pow_numBits; omega)
 
 /-! ### Laws of the size-changing operations -/
 

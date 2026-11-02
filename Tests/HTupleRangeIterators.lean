@@ -51,7 +51,7 @@ def d := h(0,0)...h(3,5)
         ok := ok && (-1 ≤ i ∧ i < 2) && (2 ≤ j ∧ j < 5)
       return ok) = true
 
-#guard (HTuple.Range.toList (0 : HTuple Nat Rank2) h(2, 3)).length = 6
+#guard HTuple.Range.card (0 : HTuple Nat Rank2) h(2, 3) = 6
 
 
 end Tests.HTupleRangeIterators

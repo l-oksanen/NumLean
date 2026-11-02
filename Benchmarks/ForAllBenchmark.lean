@@ -3,7 +3,7 @@ import NumLean.Data.ByteRepr.Scalars
 import NumLean.Meta.ForAll
 import NumLean.Data.Tensor.Shape
 
-open NumLean NumLean.Tensor Meta.ForAll
+open NumLean NumLean.Tensor
 
 namespace Benchmarks.ForAllBenchmark
 

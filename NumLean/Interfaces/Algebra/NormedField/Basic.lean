@@ -9,26 +9,11 @@ public import NumLean.Interfaces.ToReal
 
 namespace NumLean
 
-@[hierarchy_graph algebra_ops]
-class NormedFieldOps (R : outParam (Type u)) (K : Type v) extends
-    NormedRingOps R K, FieldOps K
-
-attribute [instance 200] NormedFieldOps.toNormedRingOps NormedFieldOps.toFieldOps
-
+/-- The norm laws of a field: the ring tier `LawfulNormedRingOps` with a multiplicative norm. -/
 @[hierarchy_graph algebra_lawful]
-class LawfulNormedFieldOps {R : outParam (Type u)} (K : Type v) [NormedFieldOps R K]
-    [ToReal R] : Prop extends LawfulFieldOps K where
-  rnorm_zero : toReal (RNorm.rnorm (0 : K)) = 0
-  rnorm_neg : ∀ x : K, toReal (RNorm.rnorm (-x)) =
-    toReal (RNorm.rnorm x)
-  rnorm_add_le : ∀ x y : K, toReal (RNorm.rnorm (x + y)) ≤
-    toReal (RNorm.rnorm x) +
-      toReal (RNorm.rnorm y)
-  eq_zero_of_rnorm_eq_zero : ∀ x : K, toReal (RNorm.rnorm x) = 0 → x = 0
+class LawfulNormedFieldOps {R : outParam (Type u)} (K : Type v) [RNorm K R] [FieldOps K]
+    [ToReal R] : Prop extends LawfulNormedRingOps K, LawfulFieldOps K where
   rnorm_mul : ∀ a b : K, toReal (RNorm.rnorm (a * b)) =
-    toReal (RNorm.rnorm a) *
-      toReal (RNorm.rnorm b)
-
-instance (priority := 50) [RNorm K R] [FieldOps K] : NormedFieldOps R K where
+    toReal (RNorm.rnorm a) * toReal (RNorm.rnorm b)
 
 end NumLean

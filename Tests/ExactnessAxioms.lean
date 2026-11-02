@@ -99,7 +99,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.IEEEBinary.fma_error_le
   NumLean.IEEEBinary.isNearestFloat_fma
   NumLean.IEEEBinary.toReal_fma_of_isBinaryFloat
-  NumLean.instIEEEBinaryFloat
+  NumLean.instIEEEBinaryFloat64
   NumLean.instIEEEBinaryFloat32
 
 /-! ### Exact scaling by `2^k` (`IEEE/Binary.lean`, `IEEE/Exact.lean`) -/
@@ -147,13 +147,13 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.IEEEBinary.toReal_ofBits
   NumLean.bitsValue_binary64
   NumLean.bitsValue_binary32
-  NumLean.toReal_float_ofBits
-  NumLean.toReal_float32_ofBits
+  NumLean.Float64.toReal_ofBits
+  NumLean.Float32.toReal_ofBits
 
 /-! ## Phase 2: double-double -/
 
-#guard_axioms NumLean.DoubleDouble.toReal_ofF
-  NumLean.DoubleDouble.isNormalized_ofF
+#guard_axioms NumLean.DoubleDouble.toReal_ofFloat
+  NumLean.DoubleDouble.isNormalized_ofFloat
   NumLean.DoubleDouble.IsNormalized.abs_lo_le
   NumLean.DoubleDouble.normalize_spec
   NumLean.DoubleDouble.IsNormalized.abs_lo_le_two_zpow

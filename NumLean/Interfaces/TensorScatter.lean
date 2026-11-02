@@ -28,18 +28,5 @@ class LawfulTensorScatterAddOps (Ks : Type) (K : Type)
     (TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap).toVector =
       Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap
 
-namespace TensorScatterAddOps
-
-variable {Ks : Type} {K : Type} [Add K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
-  [TensorScatterAddOps Ks K] [LawfulTensorScatterAddOps Ks K]
-
-/-- A lawful implementation refines exactly to the ordered Vector fold. -/
-theorem toVector_tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
-    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
-    (tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap).toVector =
-      Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap :=
-  LawfulTensorScatterAddOps.toVector_tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap
-
-end TensorScatterAddOps
+attribute [simp] LawfulTensorScatterAddOps.toVector_tensorScatterAdd
 end NumLean

@@ -1,13 +1,13 @@
 module
 
 public import NumLean.Interfaces.TensorType
-public import NumLean.Data.ArrayType.Impl.TensorType
+public import NumLean.Data.ArrayType.StridedTensorType
 
 /-!
 # `TensorType` for every `ArrayType`
 
 The data-moving tensor operations only read and write elements, so one instance serves every
-storage `Ks` of scalars `K` (`Buffer Float`, `Array ℝ`, …) and is lawful for all of them.
+storage `Ks` of scalars `K` (`Buffer Float64`, `Array ℝ`, …) and is lawful for all of them.
 
 * `copyGather` builds its result block by block with `ArrayType.ofFnBlocks` (no fill): the block
   value is the source block `srcMap.get i`, the components are read from `src`.
@@ -16,7 +16,7 @@ storage `Ks` of scalars `K` (`Buffer Float`, `Array ℝ`, …) and is lawful for
   `Tensor.ofVector`; their laws are `Tensor.toVector_ofVector`.
 
 Every operation runs as an `unsafe` `USize` loop over `ArrayType.uget`/`uset`
-(`NumLean/Data/ArrayType/Impl/TensorType.lean`), attached with `@[implemented_by]`. `copySlice` of two
+(`NumLean/Data/ArrayType/StridedTensorType.lean`), attached with `@[implemented_by]`. `copySlice` of two
 contiguous layouts (every axis of extent `≠ 1` has the product of the later extents as its stride) is
 instead one `ArrayType.copyRange`, a single `memcpy` for `Buffer`; the loop is the general case.
 -/
@@ -31,11 +31,6 @@ open Tensor
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
 
-/-- Entry `i` of a tensor of scalars is element `i` of its storage. -/
-theorem _root_.NumLean.Tensor.getElem_eq_arrayType_get {n : Nat} (xs : Tensor K (Fin n)) (i : Nat)
-    (h : i < n) : xs[i]'h = ArrayType.get xs.data i (by rw [xs.size_data, Nat.mul_one]; exact h) :=
-  ArrayType.get_congr xs.data (Nat.mul_one i) _ _
-
 /-- Block `i` of the result is block `srcMap.get i` of `src`: one `ofFnBlocks`, nothing is filled
 first. -/
 @[implemented_by copyGatherImpl]
@@ -43,7 +38,7 @@ def copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
   { data := ArrayType.ofFnBlocks m width srcMap.get fun b j =>
       ArrayType.get src.data (b.1 * width + j.1) (by
-        rw [src.size_data, Nat.mul_one]; exact blockComponent_lt b.2 j.2)
+        rw [src.size_data, Nat.mul_one]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right b.2 j.2)
     size_data := by simp }
 
 theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
@@ -55,9 +50,12 @@ theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     ⟨⟨k / width, Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hk)⟩,
       ⟨k % width, Nat.mod_lt _ hw⟩, (Nat.div_add_mod' k width).symm⟩
   rw [Vector.getElem_copyGather, ← getElem_nat_eq_getElem_toVector,
-    ← getElem_nat_eq_getElem_toVector, Tensor.getElem_eq_arrayType_get,
-    Tensor.getElem_eq_arrayType_get]
-  exact ArrayType.get_ofFnBlocks ..
+    ← getElem_nat_eq_getElem_toVector]
+  have hd : ↑b * width + ↑c < ArrayType.size (copyGather src srcMap).data := by
+    rw [Tensor.size_data]; simpa using hk
+  exact (get_data_eq_getElem_flat (copyGather src srcMap) _ hd).symm.trans
+    ((ArrayType.get_ofFnBlocks m width srcMap.get _ b c hd).trans
+      (get_data_eq_getElem_flat src _ _))
 
 /-- `dst[dstMap i] := src[srcMap i]` for every `i` of the shape: the `for_all` loop of
 `Vector.copySlice`. -/

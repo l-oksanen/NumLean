@@ -39,12 +39,12 @@ example : (runtimeVector 2).bind (fun xs => xs.toTensor? (I := Fin 2)) = some (v
 /-- The data law also applies to arrays constructed from runtime packed storage, rather than
 only to arrays originating from a `Tensor`. -/
 example (n : Nat) (xs : Tensor.NDArray Real) (hxs : runtimeVector n = some xs) :
-    (∃ t : Tensor Real (Fin n), t.toNDArray = xs ∧ n = t.size) ∧
-      (xs.withTensor h(n) (fun t => t.size)).isSome := by
+    (∃ t : Tensor Real (Fin n), t.toNDArray = xs ∧ n = ArrayType.size t.data) ∧
+      (xs.withTensor h(n) (fun t => ArrayType.size t.data)).isSome := by
   unfold runtimeVector at hxs
   rw [Tensor.NDArray.mk?_eq_some _ _ _ (size_vector n)] at hxs
   have hxs := Option.some.inj hxs
-  have hkernel : xs.withTensor h(n) (fun t => t.size) = some n := by
+  have hkernel : xs.withTensor h(n) (fun t => ArrayType.size t.data) = some n := by
     rw [← hxs]
     let ys : Tensor.NDArray Real :=
       { rank := hp(•), shape := h(n), data := (vector n).data, size_data := size_vector n }
@@ -52,11 +52,12 @@ example (n : Nat) (xs : Tensor.NDArray Real) (hxs : runtimeVector n = some xs) :
         ys.toTensor? (I := Fin n) = some (vector n) :=
       Tensor.NDArray.toTensor?_mk_self (X := Real) (I := Fin n) (vector n).data (size_vector n)
     calc
-      ys.withTensor h(n) (fun t => t.size) = some ((fun t => t.size) (vector n)) :=
-        Tensor.NDArray.withTensor_eq_some _ h(n) (fun t => t.size) (vector n) ht
-      _ = some n := by simp [Tensor.size]
+      ys.withTensor h(n) (fun t => ArrayType.size t.data) =
+          some ((fun t => ArrayType.size t.data) (vector n)) :=
+        Tensor.NDArray.withTensor_eq_some _ h(n) (fun t => ArrayType.size t.data) (vector n) ht
+      _ = some n := by simp [(vector n).size_data]
   have hdata :=
-    Tensor.NDArray.withTensor_eq_some_data xs h(n) (fun t => t.size) n hkernel
+    Tensor.NDArray.withTensor_eq_some_data xs h(n) (fun t => ArrayType.size t.data) n hkernel
   constructor
   · exact hdata
   · rw [Tensor.NDArray.withTensor_isSome_iff]
@@ -112,8 +113,8 @@ example : (selectedShape false).withTensor h(2) vectorKernel = some 8 := by
 
 def empty : Tensor Real (Tensor.indexTypeOfShape h(0)) := Tensor.replicate 1
 
-example : empty.toNDArray.withTensor h(0) (fun xs => xs.size) = some 0 := by
-  let k : Tensor Real (Tensor.indexTypeOfShape h(0)) → Nat := fun xs => xs.size
+example : empty.toNDArray.withTensor h(0) (fun xs => ArrayType.size xs.data) = some 0 := by
+  let k : Tensor Real (Tensor.indexTypeOfShape h(0)) → Nat := fun xs => ArrayType.size xs.data
   change empty.toNDArray.withTensor h(0) k = some 0
   unfold Tensor.NDArray.withTensor
   rw [Tensor.toTensor?_toNDArray]

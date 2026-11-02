@@ -11,23 +11,6 @@ namespace NumLean
 
 open HTuple
 
-@[simp]
-theorem HTuple.numel_leaf (n : Nat) : (h(n) : HTuple Nat .leaf).numel = n := rfl
-
-@[simp]
-theorem HTuple.numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
-
-@[simp]
-theorem HTuple.numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
-    (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
-
-theorem HTuple.numel_eq_range_card_zero {p : Profile} (ns : HTuple Nat p) :
-    ns.numel = HTuple.Range.card 0 ns := by
-  induction ns with
-  | unit => rfl
-  | leaf n => rfl
-  | prod ns ms hns hms => simp [HTuple.numel, hns, hms]
-
 /-- A bounded hierarchical tuple of natural numbers, analogous to `Fin n`. -/
 structure FinHTuple {p : Profile} (ns : HTuple Nat p) where
   val : HTuple Nat p
@@ -169,7 +152,7 @@ def fintype {p : Profile} (ns : HTuple Nat p) : Fintype (FinHTuple ns) :=
 instance {p : Profile} {ns : HTuple Nat p} : Fintype (FinHTuple ns) :=
   fintype ns
 
-theorem card_eq_htuple_card {p : Profile} (ns : HTuple Nat p) :
+theorem card_eq_numel {p : Profile} (ns : HTuple Nat p) :
     Fintype.card (FinHTuple ns) = ns.numel := by
   simpa using Fintype.card_congr (equivFin ns)
 
@@ -197,7 +180,7 @@ theorem equivFin_val_eq_linearIndex_zero {p : Profile} (ns : HTuple Nat p)
         simp [equivFin, prodEquiv, finProdFinEquiv, HTuple.Range.linearIndex]
         rw [hns (⟨i, h.1⟩ : FinHTuple ns),
           hms (⟨j, h.2⟩ : FinHTuple ms),
-          HTuple.numel_eq_range_card_zero ms]
+          HTuple.Range.numel_eq_range_card_zero ms]
         simp [HTuple.Range.linearIndex, HTuple.Range.card, HTuple.rowMajorIndex]
 
 theorem val_mem_zero_shape {p : Profile} {ns : HTuple Nat p} (i : FinHTuple ns) :
@@ -213,7 +196,7 @@ theorem val_mem_zero_shape {p : Profile} {ns : HTuple Nat p} (i : FinHTuple ns) 
 `FinHTuple ns`. -/
 def equivZeroRange {p : Profile} (ns : HTuple Nat p) :
     {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ FinHTuple ns where
-  toFun idx := ⟨idx.1, (HTuple.Range.mem_iff_le_lt.1 idx.2).2⟩
+  toFun idx := ⟨idx.1, (HTuple.Range.lt_of_mem_zero_range idx.2)⟩
   invFun idx := ⟨idx.val, val_mem_zero_shape idx⟩
   left_inv := by
     intro idx
@@ -224,11 +207,6 @@ def equivZeroRange {p : Profile} (ns : HTuple Nat p) :
     apply ext
     rfl
 
-/-- Row-major equivalence between the zero-origin tuple range `0...ns` and flat finite indices. -/
-def zeroRangeEquivFlatFin {p : Profile} (ns : HTuple Nat p) :
-    {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ Fin ns.numel :=
-  (equivZeroRange ns).trans (equivFin ns)
-
 @[coe]
 def toFin {n} (i : FinHTuple h(n)) : Fin n :=
   leafEquiv n i
@@ -236,16 +214,6 @@ def toFin {n} (i : FinHTuple h(n)) : Fin n :=
 @[coe]
 def toNat {n} (i : FinHTuple h(n)) : Nat :=
   leafEquiv n i
-
-@[simp, norm_cast]
-theorem coe_coe (i : FinHTuple h(n)) : i.toFin.val = i.toNat := by rfl
-
-@[simp, norm_cast]
-theorem coe_toFin_nat (i : FinHTuple h(n)) : ((i.toFin : Nat) = (i : Nat)) := by
-  cases i with
-  | mk val h =>
-      cases val
-      rfl
 
 @[simp]
 theorem toNat_eq_val_toScalar (i : FinHTuple h(n)) : i.toNat = i.val.toScalar := by
@@ -279,10 +247,6 @@ theorem ofFin_toFin {n} (i : FinHTuple h(n)) : ofFin i.toFin = i := by
   simpa [ofFin, toFin] using (leafEquiv n).left_inv i
 
 @[simp]
-theorem ofNatLt_toNat {n} (i : Nat) (hi : i < n) : (ofNatLt i hi : FinHTuple h(n)).toNat = i := by
-  rfl
-
-@[simp]
 theorem ofNatLt_val_toScalar {n} (i : Nat) (hi : i < n) :
     (ofNatLt i hi : FinHTuple h(n)).val.toScalar = i := by
   rfl
@@ -294,31 +258,7 @@ instance : Coe (FinHTuple (.leaf n)) (Fin n) := ⟨fun i => i.toFin⟩
 instance : CoeOut (FinHTuple (.leaf n)) Nat := ⟨fun i => i.toNat⟩
 
 @[simp]
-theorem coe_eq_toNat (i : FinHTuple h(n)) : (i : Nat) = i.toNat := by
-  cases i with
-  | mk val h =>
-      cases val
-      rfl
-
-@[simp]
 theorem coe_eq_val_toScalar (i : FinHTuple h(n)) : (i : Nat) = i.val.toScalar := by
-  cases i with
-  | mk val h =>
-      cases val
-      rfl
-
-@[simp]
-theorem coe_ofNatLt {n} (i : Nat) (hi : i < n) : ((ofNatLt i hi : FinHTuple h(n)) : Nat) = i := by
-  change (ofNatLt i hi).val.toScalar = i
-  rfl
-
-@[simp]
-theorem coe_val_ofNatLt {n} (i : Nat) (hi : i < n) :
-    (((ofNatLt i hi : FinHTuple h(n)).val : HTuple Nat .leaf) : Nat) = i := by
-  rfl
-
-@[simp, norm_cast]
-theorem coe_toFin_nat' (i : FinHTuple h(n)) : (((i : Fin n) : Nat) = (i : Nat)) := by
   cases i with
   | mk val h =>
       cases val

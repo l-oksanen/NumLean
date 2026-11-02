@@ -25,7 +25,7 @@ def dot (x y : Tensor X I) : R :=
 instance instInnerTensor : Inner R (Tensor X I) where
   inner x y := x.dot y
 
-theorem dot_def (x y : Tensor X I) :
+private theorem dot_def (x y : Tensor X I) :
     Inner.inner R x y
     =
     let map := Layout.id h(nI * nX)
@@ -42,7 +42,7 @@ variable {X : Type u} {I : Type v}
 
 variable
   {J nJ} [IndexType J nJ]
-  {K nK} [IndexType K nK]
+  {L nL} [IndexType L nL]
 
 
 def vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) : Tensor R J :=
@@ -68,14 +68,14 @@ instance : VMul (Tensor R (I × J)) (Tensor R J) (Tensor R I) where
   vmul A y := matVecMul A y
 
 
-def matMul (A : Tensor R (I × J)) (B : Tensor R (J × K))  : Tensor R (I × K) :=
+def matMul (A : Tensor R (I × J)) (B : Tensor R (J × L))  : Tensor R (I × L) :=
   let amap := Layout.rowMajor h(nI, nJ)
-  let bmap := Layout.rowMajor h(nJ, nK)
-  let cmap := Layout.rowMajor h(nI, nK)
+  let bmap := Layout.rowMajor h(nJ, nL)
+  let cmap := Layout.rowMajor h(nI, nL)
   ofFlat (tensorGemm (1 : R) 0
     A.flat (amap.cast h(nI, nJ) _)
-    B.flat (bmap.cast h(nJ, nK) _)
-    (Tensor.replicate (I := Fin (nI * nK * 1)) (0 : R)) (cmap.cast h(nI, nK) _) (by grind))
+    B.flat (bmap.cast h(nJ, nL) _)
+    (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R)) (cmap.cast h(nI, nL) _) (by grind))
 
-instance : VMul (Tensor R (I × J)) (Tensor R (J × K)) (Tensor R (I × K)) where
+instance : VMul (Tensor R (I × J)) (Tensor R (J × L)) (Tensor R (I × L)) where
   vmul A B := matMul A B

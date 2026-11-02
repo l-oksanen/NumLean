@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Data.Tensor.Algebra.Lawful
-public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
+public import NumLean.Data.Scalars.Real.HasFlatRepr
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.Tensor.Algebra.VMul
 
@@ -27,8 +27,8 @@ The bundled, `K`-linear versions of the canonical entry map `Tensor.equivFun` (`
 All are indexed by the tensor's own index types, so Mathlib's `*ᵥ`, `dotProduct` and `*` act on
 their images. `toRealVec_eq_linearEquivFun` and `toRealMatrix_eq_matrixEquiv` relate the exact real
 image of `ToRn.lean` to them. The `Fin`-indexed entry lemmas of `matVecMul`, `vecMatMul` and
-`matMul` (`getElem_matVecMul_fin`, …) and the flat-layout lemmas of section `IndexLemmas` are the
-index calculations behind the `mulVec`/`vecMul`/`mul` lemmas.
+`matMul` (`getElem_matVecMul_fin`, …) are the index calculations behind the `mulVec`/`vecMul`/`mul`
+lemmas.
 -/
 
 namespace NumLean.Tensor
@@ -222,24 +222,6 @@ end EuclideanEquiv
 
 
 
-section FlatScalar
-
-variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-
-/-- Entry `i` of a tensor of scalars regrouped from its flat view. -/
-theorem getElem_ofFlat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
-    (T : Tensor R (Fin (n * 1))) (i : I') :
-    (ofFlat (X := R) (I := I') T)[i] = T[(toFin i).1]'(by have := (toFin i).2; omega) :=
-  rfl
-
-/-- Entry `i` of a tensor of scalars is entry `toFin i` of its flat view. -/
-theorem getElem_eq_getElem_flat_scalar {I' : Type*} {n : Nat} [IndexType I' n]
-    (A : Tensor R I') (i : I') :
-    A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
-  rfl
-
-end FlatScalar
-
 section MatrixEquiv
 
 variable
@@ -256,7 +238,9 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] * x[fromFin (I := J) j] := by
   classical
   simp only [VMul.vmul, matVecMul]
-  rw [getElem_ofFlat_scalar, get_tensorGemv]
+  rw [getElem_eq_getElem_flat]
+  simp only [flat_ofFlat]
+  rw [get_tensorGemv]
   simp only [IndexType.toFin_fromFin]
   have h : i.1 ∈ ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNat :=
     mem_rangeNat_cast_id_leaf nI i
@@ -264,14 +248,11 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
   have h' : ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNatInv i.1 h =
       ⟨i.1, by get_elem_tactic⟩ := rangeNatInv_cast_id_leaf nI i h
   simp [h']
-  change (∑ x_1 ∈ (entries ((0 : HTuple Nat .leaf)...h(nJ))).toFinset, _) = _
-  rw [FinHTuple.sum_zeroRange_eq_fin]
-  simp only [HTuple.numel_leaf]
-  apply Finset.sum_congr rfl
-  intro j _
-  rw [getElem_eq_getElem_flat_scalar A, getElem_eq_getElem_flat_scalar x]
+  symm
+  refine Fintype.sum_equiv (FinHTuple.equivFin h(nJ)).symm _ _ fun (j : Fin nJ) => ?_
+  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
   simp [IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap, FinHTupleMap.cast,
-    FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod, HTuple.rowMajorIndex,
+    FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
     HTuple.leaf_toScalar, toFin, FinHTuple.equivFin, FinHTuple.leafEquiv]
   rfl
 
@@ -281,7 +262,9 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
       ∑ i : Fin nI, x[fromFin (I := I) i] * A[fromFin (I := I) i, fromFin (I := J) j] := by
   classical
   simp only [VMul.vmul, vecMatMul]
-  rw [getElem_ofFlat_scalar, get_tensorGemv]
+  rw [getElem_eq_getElem_flat]
+  simp only [flat_ofFlat]
+  rw [get_tensorGemv]
   simp only [IndexType.toFin_fromFin]
   have h : j.1 ∈ ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNat :=
     mem_rangeNat_cast_id_leaf nJ j
@@ -289,15 +272,12 @@ private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
   have h' : ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNatInv j.1 h =
       ⟨j.1, by get_elem_tactic⟩ := rangeNatInv_cast_id_leaf nJ j h
   simp [h']
-  change (∑ x_1 ∈ (entries ((0 : HTuple Nat .leaf)...h(nI))).toFinset, _) = _
-  rw [FinHTuple.sum_zeroRange_eq_fin]
-  simp only [HTuple.numel_leaf]
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [getElem_eq_getElem_flat_scalar A, getElem_eq_getElem_flat_scalar x]
+  symm
+  refine Fintype.sum_equiv (FinHTuple.equivFin h(nI)).symm _ _ fun (i : Fin nI) => ?_
+  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
   simp [IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
     FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
-    HTuple.colMajorIndex, HTuple.leaf_toScalar, toFin,
+    HTuple.leaf_toScalar, toFin,
     FinHTuple.equivFin, FinHTuple.leafEquiv]
   rw [mul_comm]
   rfl
@@ -308,19 +288,21 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] *
         B[fromFin (I := J) j, fromFin (I := L) k] := by
   simp only [VMul.vmul, matMul]
-  rw [getElem_ofFlat_scalar, TensorRingOps.get_tensorGemm']
+  rw [getElem_eq_getElem_flat]
+  simp only [flat_ofFlat]
+  rw [TensorRingOps.get_tensorGemm]
   simp only [one_mul, zero_mul, add_zero]
   have hmem : (IndexType.toFin (I := I × L) (fromFin (I := I) i, fromFin (I := L) k)).1 ∈
       (rowMajorCast2D nI nL).rangeNat := by
     simpa [Nat.mul_one] using rowMajorCast2D_mem_toFin (I := I) (J := L) i k
   rw [dite_eq_left hmem, rowMajorCast2D_rangeNatInv_toFin (I := I) (J := L) i k hmem]
-  apply Finset.sum_congr rfl
-  intro j _
-  rw [getElem_eq_getElem_flat_scalar A, getElem_eq_getElem_flat_scalar B]
+  symm
+  refine Fintype.sum_equiv (FinHTuple.equivFin h(nJ)).symm _ _ fun (j : Fin nJ) => ?_
+  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   simp only [HTuple.getElem_leaf]
   congr 2
-  · exact (rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)
-  · exact (rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)
+  · exact ((rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)).symm
+  · exact ((rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)).symm
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
 theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
@@ -328,7 +310,7 @@ theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
   have h := getElem_matVecMul_fin A x (IndexType.toFin i)
   simp only [IndexType.fromFin_toFin] at h
   rw [h]
-  exact Equiv.sum_comp (IndexType.equivFin (I := J)).symm fun j => A[i, j] * x[j]
+  exact IndexType.sum_fromFin fun j => A[i, j] * x[j]
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. -/
 theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
@@ -336,7 +318,7 @@ theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
   have h := getElem_vecMatMul_fin x A (IndexType.toFin j)
   simp only [IndexType.fromFin_toFin] at h
   rw [h]
-  exact Equiv.sum_comp (IndexType.equivFin (I := I)).symm fun i => x[i] * A[i, j]
+  exact IndexType.sum_fromFin fun i => x[i] * A[i, j]
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. -/
 theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
@@ -344,7 +326,7 @@ theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (
   have h := getElem_matMul_fin A B (IndexType.toFin i) (IndexType.toFin l)
   simp only [IndexType.fromFin_toFin] at h
   rw [h]
-  exact Equiv.sum_comp (IndexType.equivFin (I := J)).symm fun j => A[i, j] * B[j, l]
+  exact IndexType.sum_fromFin fun j => A[i, j] * B[j, l]
 
 @[simp]
 theorem matrixEquiv_mulVec (A : Tensor R (I × J)) (x : Tensor R J) :
@@ -365,100 +347,6 @@ theorem matrixEquiv_mul (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
   simp [getElem_matMul, Matrix.mul_apply]
 
 end MatrixEquiv
-
-section IndexLemmas
-
-open IndexType
-
-/-! ### Flat entries at the layouts of `matVecMul` and `matMul`
-
-The exact index lemmas that read the flat entries of the `tensorGemv`/`tensorGemm` calls of
-`matVecMul` and `matMul` as tensor entries. -/
-
-variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-  {I J L : Type} {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL]
-
-/-- The flat entry of a vector at a layout into `h(nI * 1)` whose value at `j` is `k` is the
-entry `fromFin k`. -/
-theorem getElem_flat_of_layout_eq {r : Rank} {shape : Shape r} (x : Tensor R I)
-    (xmap : Layout shape h(nI * 1)) (j : FinHTuple shape) (k : Fin nI)
-    (hk : (xmap j.val : Nat) = k.val) :
-    x.flat[(xmap j.val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
-      x[fromFin (I := I) k] := by
-  rw [getElem_eq_getElem_flat_scalar x]
-  apply getElem_nat_congr
-  simpa [toFin_fromFin] using hk
-
-/-- The flat entry `j` of a vector of scalars, `j : Fin (nI * 1)`, is the entry `fromFin j`. -/
-theorem getElem_flat_cast (x : Tensor R I) (j : Fin nI) :
-    x.flat[Fin.cast (Nat.mul_one nI).symm j] = x[fromFin (I := I) j] := by
-  rw [getElem_eq_getElem_flat_scalar x, getElem_fin_eq_getElem_nat]
-  apply getElem_nat_congr
-  simp [toFin_fromFin]
-
-/-- The flat view of a vector at the vector layout of `matVecMul` (the identity on `h(nJ)`, cast
-to `h(nJ * 1)`) is the entry `fromFin j`. -/
-theorem getElem_flat_layout_id_cast (x : Tensor R J) (j : Fin nJ) :
-    x.flat[(((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
-        (fromFin (I := FinHTuple h(nJ)) j).val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
-      x[fromFin (I := J) j] :=
-  getElem_flat_of_layout_eq x _ _ j (by
-    simp [FinHTuple.fromFin_leaf, FinHTupleMap.cast, Layout.id, FinHTupleMap.id, HTuple.toScalar])
-
-/-- The flat view of a matrix at the matrix layout of `matVecMul` (row-major on `h(nI, nJ)`, cast
-to `h(nI * nJ * 1)`) is the entry `(fromFin i, fromFin j)`. -/
-theorem getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : Fin nI) (j : Fin nJ) :
-    A.flat[(((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (fromFin (I := FinHTuple h(nJ)) j)).val :
-          Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
-      A[fromFin (I := I) i, fromFin (I := J) j] := by
-  rw [getElem_eq_getElem_flat_scalar A]
-  apply getElem_nat_congr
-  simp [FinHTuple.fromFin_leaf, toFin_fromFin, toFin_prod, Layout.rowMajor,
-    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
-    HTuple.leaf_toScalar, FinHTuple.prod]
-
-section
-
-variable [RingOps R] [Star R] [TensorRingOps Rs R]
-
-/-- Entry `fromFin i` of `A *ᵥ x` is entry `⟨h(i), _⟩` of the `tensorGemv` call of `matVecMul`,
-at its output layout. -/
-theorem getElem_matVecMul_eq_tensorGemv (A : Tensor R (I × J)) (x : Tensor R J) (i : Fin nI) :
-    (A *ᵥ x)[fromFin (I := I) i] =
-      (tensorGemv (Ks := Rs) (K := R) (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
-        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
-        (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
-        (by grind))[(((Layout.id h(nI)).cast h(nI) h(nI * 1))
-          (⟨h(i.1), i.2⟩ : FinHTuple h(nI)).val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-  simp only [VMul.vmul, matVecMul]
-  rw [getElem_ofFlat_scalar]
-  apply getElem_nat_congr
-  simp [toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id, HTuple.toScalar]
-
-/-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry `⟨h(i), _⟩.prod ⟨h(k), _⟩` of the
-`tensorGemm` call of `matMul`, at its output layout. -/
-theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : Fin nI) (k : Fin nL) :
-    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k] =
-      (tensorGemm (Ks := Rs) (K := R) (1 : R) 0 (is := h(nI)) (js := h(nL)) (ks := h(nJ))
-        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1))
-        (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R))
-        ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-        (by grind))[(((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-          ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nL))).val :
-            Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
-  simp only [VMul.vmul, matMul]
-  rw [getElem_ofFlat_scalar]
-  apply getElem_nat_congr
-  simp [toFin_fromFin, toFin_prod, Layout.rowMajor,
-    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
-    HTuple.leaf_toScalar, FinHTuple.prod]
-
-end
-
-end IndexLemmas
 
 section RealImage
 

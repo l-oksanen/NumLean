@@ -8,30 +8,18 @@ public import NumLean.Mathlib.Rounding.Approx
 
 The accumulation loop `let mut acc := 0; for a in l do acc := acc + h a` of the reference kernel
 bodies is `l.foldl (fun acc a => acc + h a) 0`. Its first addition `0 + h a₀` is exact (the
-field `zero_add_exact` of the rounding model, `0 + a`), so the loop is a summation tree of depth
+field `toReal_zero_add` of the rounding model, `0 + a`), so the loop is a summation tree of depth
 `l.length - 1` and the bounds of `Approx` and `SumOrders` apply. This is a port of the prototype
 `LeanRounding/BLAS.lean` (`loopSum_err`, `sum_err`, `dot_err`) and `Complex.lean` (`loop_two_err`)
-from `Fin n` to an arbitrary list `l`.
+from `Fin n` to an arbitrary list `l`. The `Fin n` forms `finFoldl_zero_add_error_le_of_approx` and
+`IsRoundingModel.isFinite_of_isFinite_finFoldl_add` (a `Fin.foldl` loop, `∑ i` sums) are derived
+from the list versions.
 
 The statements are pure real analysis: no NumLean types, only an interpretation `toReal`, a
 finiteness predicate and a rounding model `IsRoundingModel`.
 -/
 
 namespace NumLean.Rounding
-
-namespace SumTree
-
-variable {α : Type*}
-
-theorem All_sequential {p : α → Prop} {t : SumTree α} (ht : t.All p) {xs : List α}
-    (hxs : ∀ a ∈ xs, p a) : (sequential t xs).All p := by
-  induction xs generalizing t with
-  | nil => exact ht
-  | cons a as ih =>
-    exact ih (t := node t (leaf a)) ⟨ht, hxs a (List.mem_cons_self ..)⟩
-      (fun b hb => hxs b (List.mem_cons_of_mem _ hb))
-
-end SumTree
 
 section Loop
 
@@ -90,23 +78,24 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
       rfl
     have hdepth : t.depth = as.length := by
       simp [t, SumTree.depth_sequential, SumTree.depth]
-    have hleaves : ∀ K : α → ℝ, t.sumLeaves (fun o => o.elim (K a₀) K)
+    have hleaves : ∀ K : α → ℝ, t.eval (fun o => o.elim (K a₀) K)
         = ((a₀ :: as).map K).sum := by
       intro K
-      simp [t, SumTree.sumLeaves_sequential, SumTree.sumLeaves, List.map_map, Function.comp_def]
+      simp [t, SumTree.eval_eq_sum_leaves, SumTree.leaves_sequential, SumTree.leaves,
+        List.map_map, Function.comp_def]
     rw [← heval] at hfin ⊢
     have hleaf' : t.All fun o => IsFinite (F o) → |toReal (F o) - G o| ≤ E o := by
-      refine SumTree.All_sequential (t := .leaf none) ?_ ?_
+      refine SumTree.all_sequential (t := .leaf none) ?_ ?_
       · intro hf
         show |toReal (0 + h a₀) - g a₀| ≤ ε a₀
-        rw [hR.zero_add_exact hf]
+        rw [hR.toReal_zero_add hf]
         exact hleaf a₀ (List.mem_cons_self ..) (hR.isFinite_add hf).2
       · intro o ho
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ho
         exact hleaf a (List.mem_cons_of_mem _ ha)
     have := SumTree.eval_error_le_of_approx hR G E t hleaf' hfin (by rw [hdepth]; exact hn)
     rw [hdepth, hleaves g, hleaves ε] at this
-    have e3 : t.sumLeaves (fun o => |G o| + E o) = ((a₀ :: as).map fun a => |g a| + ε a).sum := by
+    have e3 : t.eval (fun o => |G o| + E o) = ((a₀ :: as).map fun a => |g a| + ε a).sum := by
       have := hleaves (fun a => |g a| + ε a)
       rw [← this]
       congr 1
@@ -114,6 +103,31 @@ theorem foldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite 
       cases o <;> rfl
     rw [e3] at this
     exact this
+
+/-- `Fin.foldl` form of `IsRoundingModel.isFinite_of_isFinite_foldl_add`: a finite loop result
+`Fin.foldl n (fun s i => s + h i) init` has a finite initial value and finite terms. -/
+theorem IsRoundingModel.isFinite_of_isFinite_finFoldl_add
+    (hR : IsRoundingModel toReal IsFinite u η) {n : ℕ} (h : Fin n → R) (init : R)
+    (hfin : IsFinite (Fin.foldl n (fun s i => s + h i) init)) :
+    IsFinite init ∧ ∀ i, IsFinite (h i) := by
+  rw [Fin.foldl_eq_finRange_foldl] at hfin
+  obtain ⟨h1, h2⟩ := hR.isFinite_of_isFinite_foldl_add (List.finRange n) h init hfin
+  exact ⟨h1, fun i => h2 i (List.mem_finRange i)⟩
+
+/-- **`Fin.foldl` loop summation of approximate terms.** If each computed term `h i` approximates
+`g i` within `ε i`, the loop `acc := 0; acc := acc + h i` over `Fin n` approximates `Σ g i` within
+`γ_{n-1} Σ (|g i| + ε i) + Σ ε i`. The `Fin n` form of `foldl_zero_add_error_le_of_approx`. -/
+theorem finFoldl_zero_add_error_le_of_approx (hR : IsRoundingModel toReal IsFinite u η)
+    {n : ℕ} (h : Fin n → R) (g ε : Fin n → ℝ)
+    (hleaf : ∀ i, IsFinite (h i) → |toReal (h i) - g i| ≤ ε i)
+    (hfin : IsFinite (Fin.foldl n (fun s i => s + h i) 0))
+    (hn : GammaValid u (n - 1)) :
+    |toReal (Fin.foldl n (fun s i => s + h i) 0) - ∑ i, g i|
+      ≤ gamma u (n - 1) * ∑ i, (|g i| + ε i) + ∑ i, ε i := by
+  rw [Fin.foldl_eq_finRange_foldl] at hfin ⊢
+  have := foldl_zero_add_error_le_of_approx hR (List.finRange n) h g ε
+    (fun i _ => hleaf i) hfin (by simpa using hn)
+  simpa [Fin.sum_univ_def] using this
 
 /-- **Loop summation of exact terms.** `|fl(Σ h a) - Σ h a| ≤ γ_{N-1} Σ |h a|`. -/
 theorem foldl_zero_add_error_le (hR : IsRoundingModel toReal IsFinite u η)
@@ -128,15 +142,17 @@ theorem foldl_zero_add_error_le (hR : IsRoundingModel toReal IsFinite u η)
 
 /-- **Loop dot product.** For the terms `p a * q a`, `N = l.length` and `GammaValid u N`:
 `|fl(Σ pₐ qₐ) - Σ pₐ qₐ| ≤ γ_N Σ |pₐ qₐ| + (1 + γ_{N-1}) N η`. -/
-theorem foldl_zero_add_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
+theorem dotLoop_error_le (hR : IsRoundingModel toReal IsFinite u η)
     (l : List α) (p q : α → R)
     (hfin : IsFinite (dotLoop l p q))
     (hn : GammaValid u l.length) :
     let N := l.length
     let γ := gamma u N
-    |toReal (dotLoop l p q) - (l.map fun a => toReal (p a) * toReal (q a)).sum|
-      ≤ γ * (l.map fun a => |toReal (p a) * toReal (q a)|).sum + loopUnderflow u η N := by
-  intro N γ
+    let S := (l.map fun a => toReal (p a) * toReal (q a)).sum
+    let T := (l.map fun a => |toReal (p a) * toReal (q a)|).sum
+    |toReal (dotLoop l p q) - S| ≤ γ * T + loopUnderflow u η N := by
+  intro N γ S T
+  simp only [S, T]
   have hu := hR.u_nonneg
   have hη := hR.η_nonneg
   have hn' : GammaValid u (l.length - 1) := GammaValid.mono hu (by omega) hn
@@ -230,11 +246,10 @@ bounds `m₀` and every `yᵢ`, and equals `m₀` or some `yᵢ`. -/
 theorem foldl_max_spec (hfin : ∀ {a b : R}, IsFinite a → IsFinite b → IsFinite (mx a b))
     (hexact : ∀ {a b : R}, IsFinite a → IsFinite b → toReal (mx a b) = max (toReal a) (toReal b))
     {n : ℕ} (y : Fin n → R) (hy : ∀ i, IsFinite (y i)) (m₀ : R) (h₀ : IsFinite m₀) :
-    IsFinite (Fin.foldl n (fun m i => mx m (y i)) m₀) ∧
-      toReal m₀ ≤ toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) ∧
-      (∀ i, toReal (y i) ≤ toReal (Fin.foldl n (fun m i => mx m (y i)) m₀)) ∧
-      (toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) = toReal m₀ ∨
-        ∃ i, toReal (Fin.foldl n (fun m i => mx m (y i)) m₀) = toReal (y i)) := by
+    let m := Fin.foldl n (fun m i => mx m (y i)) m₀
+    IsFinite m ∧ toReal m₀ ≤ toReal m ∧ (∀ i, toReal (y i) ≤ toReal m) ∧
+      (toReal m = toReal m₀ ∨ ∃ i, toReal m = toReal (y i)) := by
+  dsimp only
   induction n generalizing m₀ with
   | zero => simp [Fin.foldl_zero, h₀]
   | succ n ih =>

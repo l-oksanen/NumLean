@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.Float32.Basic
+public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.IEEE.OfRat
 public import NumLean.Interfaces.Algebra.RNorm
@@ -21,19 +21,16 @@ instance : NatCast Float32 where
 instance : IntCast Float32 where
   intCast n := n.toFloat32
 
-/-- Correctly rounded `ℚ → Float32` (round to nearest, ties to even); see `ratToUnpackedFloat`.
-Rounds once, directly to `binary32` (no double rounding through `Float`). -/
+/-- Correctly rounded `ℚ → Float32` (round to nearest, ties to even); see `UnpackedFloat.ofRat`.
+Rounds once, directly to `binary32` (no double rounding through `Float64`). -/
 def Float32.ofRat (q : ℚ) : Float32 :=
-  Float32.ofModel (Float32.Model.pack (ratToUnpackedFloat Float.Model.Format.binary32 q))
-
-def ratToFloat32 (q : ℚ) : Float32 :=
-  Float32.ofRat q
+  Float32.ofModel (Float32.Model.pack (Float.Model.UnpackedFloat.ofRat Float.Model.Format.binary32 q))
 
 instance : NNRatCast Float32 where
-  nnratCast q := ratToFloat32 q.1
+  nnratCast q := Float32.ofRat q.1
 
 instance : RatCast Float32 where
-  ratCast := ratToFloat32
+  ratCast := Float32.ofRat
 
 instance : NatPow Float32 where
   pow x n := x ^ n.toFloat32
@@ -85,7 +82,6 @@ instance : RCOps Float32 Float32 where
   csin := Float32.sin
   ccos := Float32.cos
   cpow := Float32.pow
-  machinePrec := 1.1920929e-7
   -- the complex functions act on reals: the real functions (NaN where the real one is; the `ℝ`
   -- model gives Mathlib's values, the real part of the complex function, there)
   clog := Float32.log
@@ -109,7 +105,7 @@ instance : ROps Float32 where
   ceil := NumLean.Float32.exactCeil
   round := NumLean.Float32.exactRound
   floorInt := NumLean.Float32.floorInt
-  cellIndex := NumLean.Float32.cellIndex
+  cellIndex := IEEEBinary.cellIndex _root_.Float32.toUInt64 _root_.Float32.isFinite NumLean.Float32.floorInt NumLean.Float32.two63
   -- `2⁻¹⁴⁹`
   minSubnormal := Float32.ofBits 1
   acos := Float32.acos
@@ -137,8 +133,8 @@ instance : ROps Float32 where
   isNaN := Float32.isNaN
   isFinite := Float32.isFinite
   isInf := Float32.isInf
+  machinePrec := 1.1920929e-7
 
-instance : Axpy Float32 Float32 where
-  axpy a x y := a * x + y
+instance : Axpy Float32 Float32 := Axpy.ofSMulAdd Float32 Float32
 
 end NumLean

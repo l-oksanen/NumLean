@@ -2,7 +2,10 @@ module
 
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Interfaces.Algebra
-public import NumLean.Interfaces.Module
+public import NumLean.Interfaces.Algebra.Module
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.Analysis.RCLike.Basic
 
 @[expose] public section
 
@@ -66,12 +69,12 @@ class LawfulSMul (R : Type u) (X : Type v) (Ks : Type w) {K : Type z} {nX : Nat}
 
 class LawfulAddMonoidOps (X : Type v) (Ks : Type w) {K : Type z}
     {nX : Nat} [ArrayType Ks K] [HasFlatRepr X Ks nX]
-    [RingOps K] [AddMonoidOps X] [SMul K X] [LawfulModuleOps K X] : Prop extends
+    [RingOps K] [AddMonoidOps X] [SMul K X] : Prop extends
     LawfulZero X Ks, LawfulAdd X Ks, LawfulSMul K X Ks
 
 class LawfulAddGroupOps (X : Type v) (Ks : Type w) {K : Type z}
     {nX : Nat} [ArrayType Ks K] [HasFlatRepr X Ks nX]
-    [RingOps K] [AddGroupOps X] [SMul K X] [LawfulModuleOps K X] : Prop
+    [RingOps K] [AddGroupOps X] [SMul K X] : Prop
     extends LawfulAddMonoidOps X Ks, LawfulSub X Ks, LawfulNeg X Ks
 
 class LawfulPowNat (X : Type u) (Ks : Type v) {K : Type w} {nX : Nat}
@@ -132,9 +135,9 @@ instance [Div R] : LawfulDiv R Rs where
 instance {S : Type w} [SMul S R] : LawfulSMul S R Rs where
   getComp_smul := by intros; rfl
 
-instance [RingOps R] [LawfulModuleOps R R] : LawfulAddMonoidOps R Rs where
+instance [RingOps R] : LawfulAddMonoidOps R Rs where
 
-instance [RingOps R] [LawfulModuleOps R R] : LawfulAddGroupOps R Rs where
+instance [RingOps R] : LawfulAddGroupOps R Rs where
 
 instance [NatPow R] : LawfulPowNat R Rs where
   getComp_pow_nat := by intros; rfl

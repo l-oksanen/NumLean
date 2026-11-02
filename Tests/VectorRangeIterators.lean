@@ -1,28 +1,32 @@
 module
 
 public import NumLean.Data.Vector
-public meta import NumLean.Data.Vector.RangeIterator
+public import NumLean.Data.HTuple.RangeIterator
+public meta import NumLean.Data.HTuple.Basic
+public meta import NumLean.Data.HTuple.RangeIterator
 
 @[expose] public section
+
+/-! Vector ranges (`Vector.Range`) were removed in favour of HTuple ranges, so this file keeps the
+Vector order examples and checks the rank-3 range and its `.enum` over `HTuple Nat`. -/
 
 open NumLean
 
 namespace Tests.VectorRangeIterators
 
-def v0 : Vector Nat 3 := Vector.ofFn fun _ => 0
-def v2 : Vector Nat 3 := Vector.ofFn fun _ => 2
+abbrev Rank3 := HTuple.Profile.prod .leaf (.prod .leaf .leaf)
 
 #guard (Id.run do
-    let mut acc := []
-    for i in v0...v2 do
-      acc := i.toList :: acc
-    pure acc.reverse).length = 8
+    let mut n := 0
+    for _ in (0 : HTuple Nat Rank3)...h(2, 2, 2) do
+      n := n + 1
+    pure n) = 8
 
 #guard (Id.run do
-    let mut acc := []
-    for out in (v0...v2).enum do
-      acc := (out.1, out.2.toList) :: acc
-    pure acc.reverse).length = 8
+    let mut n := 0
+    for _ in ((0 : HTuple Nat Rank3)...h(2, 2, 2)).enum do
+      n := n + 1
+    pure n) = 8
 
 example : (Vector.ofFn (fun _ : Fin 3 => 0) : Vector Nat 3) ≤ₑ Vector.ofFn (fun _ : Fin 3 => 1) := by
   intro i
@@ -36,7 +40,7 @@ example : (Vector.ofFn (fun i : Fin 2 => i.1) : Vector Nat 2) ≤ˡ Vector.ofFn 
   left
   rfl
 
-example : (Vector.ofFn (fun i : Fin 2 => i.1) : Vector Nat 2) ≤ₗ Vector.ofFn (fun i : Fin 2 => i.1) := by
+example : (Vector.ofFn (fun i : Fin 2 => i.1) : Vector Nat 2) ≤ᶜ Vector.ofFn (fun i : Fin 2 => i.1) := by
   left
   rfl
 

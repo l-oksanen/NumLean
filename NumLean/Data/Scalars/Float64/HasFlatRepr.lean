@@ -11,8 +11,8 @@ public import NumLean.Data.ArrayType.TensorScatter
 
 namespace NumLean
 
-/-- Tensors of `Float` are stored in packed `Buffer Float`. Their `TensorType`, `TensorRingOps` and
+/-- Tensors of `Float64` are stored in packed `Buffer Float64`. Their `TensorType`, `TensorRingOps` and
 `TensorScatterAddOps` are the generic `ArrayType` instances, specialised at this storage. -/
-instance : HasDefaultFlatRepr Float (Buffer Float) where
+instance : HasDefaultFlatRepr Float64 (Buffer Float64) where
 
 end NumLean

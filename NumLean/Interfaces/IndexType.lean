@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Idx
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.Fintype.Prod
 public import Mathlib.Data.Fintype.Sum
 public import Mathlib.Logic.Equiv.Fin.Basic
@@ -11,19 +12,14 @@ namespace NumLean
 
 open Function
 
-/-- Attach size to a type. -/
-class Size (α : Type u) (n : outParam Nat)
-
 /--
-Type `I` is isomorphic to `Idx n` (and hence to `Fin n`).
+Type `I` is isomorphic to `Fin n`.
 
-`toIdx`/`fromIdx` are the primitive conversions, computed natively on `UInt64` — no `Nat`
-arithmetic. They are required to be mutually inverse only when `n < 2 ^ 64`; for larger `n` the
-type `Idx n` cannot represent every index (there are only `2 ^ 64` machine integers), so the
-functions are allowed to be junk there. This is why `left_inv` and `right_inv` both carry the
-hypothesis `n < 2 ^ 64`, and it lets `Idx n` itself be an `IndexType` with no side condition.
+`toFin`/`fromFin` are the conversions, and `left_inv`/`right_inv` say they are mutually inverse,
+for every `n` and without further hypotheses. `Idx n` (the `UInt64`-based index of
+`NumLean.Data.Idx`) is an `IndexType` the same way.
 -/
-class IndexType (I : Type*) (n : outParam Nat) extends Fintype I, Size I n where
+class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
   toFin : I → Fin n
   fromFin : Fin n → I
 
@@ -52,6 +48,15 @@ def equivFin : I ≃ Fin n where
   left_inv := IndexType.left_inv
   right_inv := IndexType.right_inv
 
+/-- A sum over `Fin n` at the coordinates `fromFin j` is the sum over `I`. -/
+theorem sum_fromFin {α : Type*} [AddCommMonoid α] (f : I → α) :
+    ∑ j : Fin n, f (fromFin j) = ∑ i : I, f i :=
+  Equiv.sum_comp (equivFin (I := I)).symm f
+
+/-- The index type has `n` elements. -/
+theorem card_eq : Fintype.card I = n :=
+  (Fintype.card_congr (equivFin (I := I))).trans (Fintype.card_fin n)
+
 /-- The full enumeration of `I` by `fromFin` over all of `Fin n` is complete. -/
 theorem enum_complete [DecidableEq I] :
     (Finset.univ : Finset I) = (List.ofFn (fun i : Fin n => fromFin i)).toFinset := by
@@ -74,7 +79,6 @@ def ofEquiv {J : Type*} (I : Type*) {n} [IndexType I n] (e : I ≃ J) : IndexTyp
     dsimp only
     rw [Equiv.symm_apply_apply]
     exact IndexType.toFin_fromFin i
-  toSize := ⟨⟩
 
 end IndexType
 
@@ -92,21 +96,18 @@ instance : IndexType Empty 0 where
   fromFin i := i.elim0
   left_inv := fun x => x.elim
   right_inv := fun i => i.elim0
-  toSize := ⟨⟩
 
 instance : IndexType Unit 1 where
   toFin _ := 0
   fromFin _ := ()
   left_inv := fun _ => Subsingleton.elim _ _
   right_inv := fun _ => Subsingleton.elim _ _
-  toSize := ⟨⟩
 
 instance : IndexType (Fin n) n where
   toFin x := x
   fromFin i := i
   left_inv := fun _ => rfl
   right_inv := fun _ => rfl
-  toSize := ⟨⟩
 
 /-- `false ↦ 0`, `true ↦ 1` (the order of `finTwoEquiv`, see `toFin_bool`), written out so that
 compiled code does not go through the `Equiv`. -/
@@ -116,7 +117,6 @@ instance : IndexType Bool 2 where
   fromFin i := i.1 == 1
   left_inv := by decide
   right_inv := by decide
-  toSize := ⟨⟩
 
 theorem toFin_bool (b : Bool) : (toFin b : Fin 2) = finTwoEquiv.symm b := by
   revert b; decide
@@ -145,7 +145,6 @@ instance instProd {I J nI nJ} [IndexType I nI] [IndexType J nJ] : IndexType (I �
     change finProdFinEquiv (toFin (fromFin (finProdFinEquiv.symm i).1 : I),
       toFin (fromFin (finProdFinEquiv.symm i).2 : J)) = i
     rw [IndexType.toFin_fromFin, IndexType.toFin_fromFin, Equiv.apply_symm_apply]
-  toSize := ⟨⟩
 
 /-- The product instance's flat index is `finProdFinEquiv` of the factors' indices. -/
 theorem toFin_prod {I J nI nJ} [IndexType I nI] [IndexType J nJ] (a : I) (b : J) :
@@ -178,7 +177,6 @@ instance instSum {α β} [IndexType α m] [IndexType β n] : IndexType (α ⊕ �
     · simp only [h, ↓reduceDIte, IndexType.toFin_fromFin]
     · simp only [h, ↓reduceDIte, IndexType.toFin_fromFin]
       ext; simp; omega
-  toSize := ⟨⟩
 
 theorem toFin_sum {α β} [IndexType α m] [IndexType β n] (x : α ⊕ β) :
     toFin x = finSumFinEquiv (Sum.map toFin toFin x) := by

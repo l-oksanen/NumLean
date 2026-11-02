@@ -26,7 +26,7 @@ This file shows how a kernel uses the exactness toolkit:
   hypotheses are on `toReal` values and finiteness (plan rule 3): no overflow and no underflow of
   `k L`, and `x` within a factor `4/3` of `k L` in the sense of `hclose`.
 * The `#guard`s instantiate it at `Float` and check, in exact rational arithmetic read off the
-  bits (`NumLean.ofBits64`; its meaning is `toReal_float_ofBits`), the hypotheses and the
+  bits (`NumLean.bitsValue64`; its meaning is `Float64.toReal_ofBits`), the hypotheses and the
   conclusion on pseudo-random rows and on rows next to the ties `(m + 1/2) ln 2`, and that the naive
   `x - k * L` is not exact.
 -/
@@ -114,7 +114,7 @@ theorem reduce_spec {x k L : F} (hx : ROps.IsFinite x) (hk : ROps.IsFinite k)
   obtain ⟨hrf, hrv⟩ := hr
   refine ⟨hrf, isFinite_neg.2 hef, ?_⟩
   show toReal (x - (twoProd k L).1) + toReal (-(twoProd k L).2) = _
-  rw [hrv, neg_exact hef]
+  rw [hrv, toReal_neg hef]
   linarith
 
 end Generic
@@ -134,7 +134,7 @@ def reduceF (x : Float) : Float × Float × Float :=
 
 /-! ### Checks in exact rational arithmetic, read off the bits -/
 
-def rat (x : Float) : Rat := ofBits64 x.toBits
+def rat (x : Float) : Rat := bitsValue64 x.toBits
 
 def ratAbs (x : Rat) : Rat := if x < 0 then -x else x
 

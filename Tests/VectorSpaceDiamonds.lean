@@ -97,8 +97,7 @@ example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
 example : (inferInstance : RNorm (Complex64^[3] × Complex64^[2]) Float) =
     (inferInstance : NormedAddGroupOps Float (Complex64^[3] × Complex64^[2])).toRNorm := by
   with_reducible_and_instances rfl
-example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
-    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) = instRNormProd := by
   with_reducible_and_instances rfl
 
 end ProdRNormPaths
@@ -141,8 +140,11 @@ section ProdLawful
 #synth LawfulNormedRingOps (ℝ × ℝ)
 #synth LawfulNormedRingOps ((ℝ × ℝ) × ℝ)
 
-example : (inferInstance : RNorm (ℝ × ℝ) ℝ) =
-    (inferInstance : NormedRingOps ℝ (ℝ × ℝ)).toRNorm := by with_reducible_and_instances rfl
+example : (inferInstance : RNorm (ℝ × ℝ) ℝ) = instRNormProd := by with_reducible_and_instances rfl
+
+-- the ring ops under the ring-tier norm laws are the `Prod` ones, not Mathlib's `CommRing` ones
+example : (inferInstance : RingOps (ℝ × ℝ)).toAdd = (inferInstance : Add (ℝ × ℝ)) := by
+  with_reducible_and_instances rfl
 
 end ProdLawful
 
@@ -155,31 +157,11 @@ end ProdLawful
 
 section ProdInnerNorm
 
-theorem tensor_toReal_rnorm_sq_real (a : ℝ^[3]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℝ) a
+example (x : ℝ^[3] × ℝ^[2]) : RNorm.rnorm x = norm₂ ℝ x :=
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℝ) x
 
-theorem tensor_toReal_rnorm_sq_real' (a : ℝ^[2]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℝ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℝ) a
-
-theorem tensor_toReal_rnorm_sq_complex (a : ℂ^[3]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℂ) a
-
-theorem tensor_toReal_rnorm_sq_complex' (a : ℂ^[2]) :
-    toReal (RNorm.rnorm a) ^ 2 = RCLike.re (inner ℂ a a) := by
-  exact Tensor.norm_sq_eq_toReal_re_inner (K := ℂ) a
-
-example (x : ℝ^[3] × ℝ^[2]) :
-    toReal (RNorm.rnorm x) ^ 2 =
-      RCLike.re (inner ℝ x x) :=
-  toReal_rnorm_prod_sq (𝕜 := ℝ) tensor_toReal_rnorm_sq_real tensor_toReal_rnorm_sq_real' x
-
-example (x : ℂ^[3] × ℂ^[2]) :
-    toReal (RNorm.rnorm x) ^ 2 =
-      RCLike.re (inner ℂ x x) :=
-  toReal_rnorm_prod_sq (𝕜 := ℂ) tensor_toReal_rnorm_sq_complex tensor_toReal_rnorm_sq_complex' x
+example (x : ℂ^[3] × ℂ^[2]) : RNorm.rnorm x = norm₂ ℂ x :=
+  LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
 end ProdInnerNorm
 
@@ -301,24 +283,26 @@ section RealOnComplexScalars
 #synth Axpy Float32 Complex32
 #synth Inner Float32 Complex32
 
-example : (inferInstance : RCOps Float Complex64).toNormedAlgebraOps.toSMul =
-    instSMulFloatComplex64 := by with_reducible_and_instances rfl
+example : (inferInstance : RCOps Float Complex64).toAlgebraOps.toSMul =
+    instSMulFloat64Complex64 := by with_reducible_and_instances rfl
 
-example : (inferInstance : RCOps Float32 Complex32).toNormedAlgebraOps.toSMul =
+example : (inferInstance : RCOps Float32 Complex32).toAlgebraOps.toSMul =
     instSMulFloat32Complex32 := by with_reducible_and_instances rfl
 
-example : (inferInstance : RCOps ℝ ℂ).toNormedAlgebraOps.toSMul =
+example : (inferInstance : RCOps ℝ ℂ).toAlgebraOps.toSMul =
     (Algebra.toSMul : SMul ℝ ℂ) := by with_reducible_and_instances rfl
 
-example : NormedAlgebraOps.algebraMap (R := ℝ) (A := ℂ) = ⇑(algebraMap ℝ ℂ) := by
+example : AlgebraOps.algebraMap (R := ℝ) (A := ℂ) = ⇑(algebraMap ℝ ℂ) := by
   with_reducible_and_instances rfl
 
 end RealOnComplexScalars
 
 /-! ### Real action on `Complex64` tensors
 
-`Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the new real action and the storage
-instance. On `Float^[3]` the real action does not apply: the storage is not `Buffer Complex64`. -/
+`Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the real action
+(`Data/Tensor/Algebra/RealAction.lean`, run natively by the `Complex64` instances of
+`Complex64/RealAction.lean`) and the storage instance. On `Float^[3]` the real action does not
+apply: the storage is not `Buffer Complex64`. -/
 
 section RealOnComplexTensors
 
@@ -327,12 +311,17 @@ section RealOnComplexTensors
 #synth Inner Float (Complex64^[3])
 #synth SMul Complex64 (Complex64^[3])
 
-example : (inferInstance : SMul Float (Complex64^[3])) = Tensor.instSMulFloatComplex64 := by
+example : (inferInstance : SMul Float (Complex64^[3])) = Tensor.instSMulRealComplex64 := by
   with_reducible_and_instances rfl
-example : (inferInstance : Axpy Float (Complex64^[3])) = Tensor.instAxpyFloatComplex64 := by
+example : (inferInstance : Axpy Float (Complex64^[3])) = Tensor.instAxpyRealComplex64 := by
   with_reducible_and_instances rfl
-example : (inferInstance : Inner Float (Complex64^[3])) = Tensor.instInnerFloatComplex64 := by
+example : (inferInstance : Inner Float (Complex64^[3])) = Tensor.instInnerRealComplex64 := by
   with_reducible_and_instances rfl
+-- The native instances are the generic ones, definitionally.
+example : (Tensor.instSMulRealComplex64 : SMul Float (Complex64^[3])) = Tensor.instSMulReal := rfl
+example : (Tensor.instAxpyRealComplex64 : Axpy Float (Complex64^[3])) = Tensor.instAxpyReal := rfl
+example : (Tensor.instInnerRealComplex64 : Inner Float (Complex64^[3])) = Tensor.instInnerReal :=
+  rfl
 example : (inferInstance : SMul Complex64 (Complex64^[3])) = Tensor.instSMul := by
   with_reducible_and_instances rfl
 example : (inferInstance : Inner Complex64 (Complex64^[3])) = Tensor.instInnerTensor := by
@@ -347,6 +336,9 @@ example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
 
 -- The real action needs `Buffer Complex64` storage, which `Float` does not have.
 #assert_no_instance HasDefaultFlatRepr Float (Buffer Complex64)
+-- The generic real action needs a complex pair, which a real scalar is not.
+#assert_no_instance ComplexPairOps Float Float
+#assert_no_instance ComplexPairOps Float32 Float32
 
 -- Through the products.
 #synth SMul Float (Complex64^[3] × Complex64^[2])
@@ -355,22 +347,20 @@ example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
 
 /-! ### Real action on `Complex32` tensors
 
-`Complex32^[3]` has one `SMul Float32` (the real action of `Complex32/RealAction.lean`) and one
-`SMul Complex32` (the storage-generic tensor instance), as `Complex64^[3]` above. -/
+`Complex32^[3]` has one `SMul Float32` (the generic real action of
+`Data/Tensor/Algebra/RealAction.lean`) and one `SMul Complex32` (the storage-generic tensor
+instance), as `Complex64^[3]` above. -/
 
 #synth SMul Float32 (Complex32^[3])
 #synth Axpy Float32 (Complex32^[3])
 #synth Inner Float32 (Complex32^[3])
 #synth SMul Complex32 (Complex32^[3])
 
-example : (inferInstance : SMul Float32 (Complex32^[3])) =
-    Tensor.instSMulFloat32Complex32Tensor := by
+example : (inferInstance : SMul Float32 (Complex32^[3])) = Tensor.instSMulReal := by
   with_reducible_and_instances rfl
-example : (inferInstance : Axpy Float32 (Complex32^[3])) =
-    Tensor.instAxpyFloat32Complex32Tensor := by
+example : (inferInstance : Axpy Float32 (Complex32^[3])) = Tensor.instAxpyReal := by
   with_reducible_and_instances rfl
-example : (inferInstance : Inner Float32 (Complex32^[3])) =
-    Tensor.instInnerFloat32Complex32Tensor := by
+example : (inferInstance : Inner Float32 (Complex32^[3])) = Tensor.instInnerReal := by
   with_reducible_and_instances rfl
 example : (inferInstance : SMul Complex32 (Complex32^[3])) = Tensor.instSMul := by
   with_reducible_and_instances rfl
@@ -410,5 +400,105 @@ theorem complexTensor_real_inner_eq_re (x y : ℂ^[3]) :
 end LocalRestriction
 
 end ComplexLevel
+
+/-! ## `HTuple` regression checks (moved from the library) -/
+
+section HTupleRegression
+
+universe u
+
+open HTuple
+
+-- Regression test: the inherited integer scalar action on `HTuple` is definitionally the
+-- pointwise action supplied by its additive group structure.
+example {α : Type u} [AddCommGroup α] {p : Profile} :
+    (inferInstance : SMul Int (HTuple α p)) = ZSMul.toSMul := rfl
+
+-- Regression test: powers on `HTuple` use the shared pointwise `map` implementation.
+example {α : Type u} [Monoid α] {p : Profile} :
+    ((fun n (a : HTuple α p) => a ^ n) : Nat → HTuple α p → HTuple α p) = HTuple.npow := rfl
+
+end HTupleRegression
+
+/-! ## Scalar instance paths at `ℝ` and `ℂ`
+
+Every path to one operation on a Mathlib scalar agrees at instance transparency: the ops-derived
+instances (`ROps`, `RCOps`, `AddMonoidOps`, …) and Mathlib's own. -/
+
+section ScalarPaths
+
+open Interfaces.Algebra
+
+-- `RNorm ℂ ℝ`
+example : (inferInstance : RNorm ℂ ℝ) = (inferInstance : RCOps ℝ ℂ).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℂ ℝ) = (instRCOpsOfRCLike (K := ℂ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℂ ℝ) =
+    (instNormedAddMonoidOpsOfNormedAddCommGroup (E := ℂ)).toRNorm := by
+  with_reducible_and_instances rfl
+
+-- `RNorm ℝ ℝ` and `FieldOps ℝ` (the paths the bundled normed field used to combine)
+example : (inferInstance : RNorm ℝ ℝ) = (inferInstance : ROps ℝ).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℝ ℝ) = (instRCOpsOfRCLike (K := ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : RNorm ℝ ℝ) =
+    (instNormedAddMonoidOpsOfNormedAddCommGroup (E := ℝ)).toRNorm := by
+  with_reducible_and_instances rfl
+example : (inferInstance : FieldOps ℝ) = (inferInstance : ROps ℝ).toFieldOps := by
+  with_reducible_and_instances rfl
+example : (inferInstance : FieldOps ℝ) = (instRCOpsOfRCLike (K := ℝ)).toFieldOps := by
+  with_reducible_and_instances rfl
+example : (inferInstance : FieldOps ℝ) = instFieldOpsOfField := by
+  with_reducible_and_instances rfl
+
+-- `LE ℝ`, `LT ℝ`: `#synth LE ℝ` finds `Real.instLE` first; it and `ROps.instLE` agree at instance
+-- transparency
+example : (inferInstance : LE ℝ) = ROps.instLE (R := ℝ) := by
+  with_reducible_and_instances rfl
+example : (inferInstance : LE ℝ) = Real.instLE := by
+  with_reducible_and_instances rfl
+example : (inferInstance : LT ℝ) = ROps.instLT (R := ℝ) := by
+  with_reducible_and_instances rfl
+example : (inferInstance : LT ℝ) = Real.instLT := by
+  with_reducible_and_instances rfl
+
+-- `NatPow ℝ`, `Pow ℝ ℤ`, `SMul ℕ ℝ`, `SMul ℤ ℝ`
+example : (@instPowNat ℝ instNatPowOfMonoidOps : Pow ℝ ℕ) = NPow.toPow := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Pow ℝ ℕ) = NPow.toPow := by
+  with_reducible_and_instances rfl
+example : (instPowIntOfGroupOps : Pow ℝ ℤ) = ZPow.toPow := by
+  with_reducible_and_instances rfl
+example : (inferInstance : Pow ℝ ℤ) = ZPow.toPow := by
+  with_reducible_and_instances rfl
+example : (instSMulNatOfAddMonoidOps : SMul ℕ ℝ) = NSMul.toSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : SMul ℕ ℝ) = NSMul.toSMul := by
+  with_reducible_and_instances rfl
+example : (instSMulIntOfAddGroupOps : SMul ℤ ℝ) = ZSMul.toSMul := by
+  with_reducible_and_instances rfl
+example : (inferInstance : SMul ℤ ℝ) = ZSMul.toSMul := by
+  with_reducible_and_instances rfl
+
+-- `HasFlatRepr.LawfulAddMonoidOps`, `HasFlatRepr.LawfulAddGroupOps` at `Float64` with
+-- `Buffer Float64` (the scalar instances of `Interfaces/HasFlatRepr/Lawful.lean`)
+example : HasFlatRepr.LawfulAddMonoidOps Float64 (Buffer Float64) := inferInstance
+example : HasFlatRepr.LawfulAddGroupOps Float64 (Buffer Float64) := inferInstance
+
+end ScalarPaths
+
+/-! ## `UInt8` takes `OfNat` and `NatCast` from core -/
+
+section UInt8Core
+
+example : (inferInstance : OfNat UInt8 3) = UInt8.instOfNat := rfl
+
+open UInt8.CommRing in
+example : (inferInstance : NatCast UInt8) = (CommRing.toRing : Ring UInt8).toNatCast := by
+  with_reducible_and_instances rfl
+
+end UInt8Core
 
 end NumLean.Tests.VectorSpaceDiamonds

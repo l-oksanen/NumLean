@@ -2,6 +2,7 @@ module
 
 public import Lean.Elab.Deriving.Util
 public import Mathlib.Tactic.ProxyType
+public import Mathlib.Algebra.Group.TransferInstance
 public meta import Mathlib.Tactic.ProxyType
 public meta import NumLean.Meta.ExposedProxyType
 public import NumLean.Interfaces.Algebra.Equiv
@@ -38,37 +39,44 @@ meta def checkNoPropFields (indVal : InductiveVal) : CommandElabM Unit := do
   if ← liftTermElabM <| hasPropField indVal then
     throwError "deriving algebra ops does not support structures with proof fields"
 
+/-- The instance `className T` obtained from the proxy type of `T`. `ofEquivName` is Mathlib's
+transfer `Equiv.add`, … (`mathlib := true`, applied to `T ≃ proxy`) or NumLean's `ofEquiv` for the
+`…Ops` classes (applied to `proxy ≃ T`). -/
 meta def mkInstanceCmd
-    (className ofEquivName : Name) (indVal : InductiveVal) : TermElabM Command := do
+    (className ofEquivName : Name) (indVal : InductiveVal) (mathlib : Bool := false) :
+    TermElabM Command := do
   let argNames ← mkInductArgNames indVal
   let binders ← mkImplicitBinders argNames
   let instBinders : Array (TSyntax ``Parser.Term.instBinder) :=
     (← mkInstImplicitBinders className indVal argNames).map fun stx => ⟨stx⟩
   let indType ← mkInductiveApp indVal argNames
   let proxyEquivName := indVal.name.mkStr "proxyTypeEquiv"
+  let equiv ←
+    if mathlib then `(term| (proxy_equiv% $indType).symm) else `(term| proxy_equiv% $indType)
   `(command|
     instance $binders:implicitBinder* $instBinders:instBinder* : $(mkCIdent className) $indType :=
-      ($(mkCIdent ofEquivName) (proxy_equiv% $indType)) rewrite_by
+      ($(mkCIdent ofEquivName) $equiv) rewrite_by
         dsimp only [$(mkCIdent ofEquivName):ident, $(mkCIdent proxyEquivName):ident,
-          Equiv.coe_fn_symm_mk, Equiv.coe_fn_mk]
+          Equiv.coe_fn_symm_mk, Equiv.coe_fn_mk, Equiv.symm_symm, Equiv.invFun_as_coe,
+          Equiv.toFun_as_coe]
         simp only [Sigma.mk_zero_mk, Sigma.mk_one_mk, Sigma.mk_add_mk, Sigma.mk_sub_mk,
           Sigma.neg_mk, Sigma.mk_mul_mk, Sigma.mk_div_mk, Sigma.inv_mk,
           Sigma.nat_smul_mk, Sigma.int_smul_mk, Sigma.mk_npow, Sigma.mk_zpow])
 
 meta def mkAddGroupOpsCmds (indVal : InductiveVal) : TermElabM (Array Command) := do
   return #[]
-    |>.push (← mkInstanceCmd ``Add ``Add.ofEquiv indVal)
-    |>.push (← mkInstanceCmd ``Sub ``Sub.ofEquiv indVal)
-    |>.push (← mkInstanceCmd ``Neg ``Neg.ofEquiv indVal)
-    |>.push (← mkInstanceCmd ``Zero ``Zero.ofEquiv indVal)
+    |>.push (← mkInstanceCmd ``Add ``Equiv.add indVal (mathlib := true))
+    |>.push (← mkInstanceCmd ``Sub ``Equiv.sub indVal (mathlib := true))
+    |>.push (← mkInstanceCmd ``Neg ``Equiv.Neg indVal (mathlib := true))
+    |>.push (← mkInstanceCmd ``Zero ``Equiv.zero indVal (mathlib := true))
     |>.push (← mkInstanceCmd ``AddGroupOps ``AddGroupOps.ofEquiv indVal)
 
 meta def mkGroupOpsCmds (indVal : InductiveVal) : TermElabM (Array Command) := do
   return #[]
-    |>.push (← mkInstanceCmd ``Mul ``Mul.ofEquiv indVal)
-    |>.push (← mkInstanceCmd ``Div ``Div.ofEquiv indVal)
-    |>.push (← mkInstanceCmd ``Inv ``Inv.ofEquiv indVal)
-    |>.push (← mkInstanceCmd ``One ``One.ofEquiv indVal)
+    |>.push (← mkInstanceCmd ``Mul ``Equiv.mul indVal (mathlib := true))
+    |>.push (← mkInstanceCmd ``Div ``Equiv.div indVal (mathlib := true))
+    |>.push (← mkInstanceCmd ``Inv ``Equiv.Inv indVal (mathlib := true))
+    |>.push (← mkInstanceCmd ``One ``Equiv.one indVal (mathlib := true))
     |>.push (← mkInstanceCmd ``GroupOps ``GroupOps.ofEquiv indVal)
 
 meta def mkOpsInstances

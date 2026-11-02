@@ -1,14 +1,28 @@
 module
 
-public import Mathlib.Tactic
+public import Mathlib.Tactic.GCongr
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Ring
 
 @[expose] public section
 
-/-! Discusting AI generated tactic that is proving inequalities like `i * nX + j < nI * nX` that
-show up all the time.
+/-!
+# `tbounds`: index bounds of flat tensor access
 
-The spec of this tactic is effectivelly the test file `Tests/TBounds.lean` which states all the
-inequalities we want to prove. -/
+The `tbounds` tactic proves the `Nat` inequalities that flat tensor indexing produces, for example
+`i * nX + j < nI * nX` (row-major offsets of rank 2 to 4), their strided forms
+`xoff + i * xinc < xn`, and the same goals when the index is a member of a `Std.Rco Nat` range.
+It first tries `omega`, then the lemmas of `NumLean.TBounds` (`row_lt`, `row_next_le`, `row3_lt`,
+`row4_lt`, `stride_lt`, `stride_lt_rco`, ...), and finally adds products of the bounds in the
+context and calls `ring_nf at *; nlinarith`. The goal `True` (a tensor indexed by a type with the
+trivial domain) is closed at once.
+
+`tbounds` is registered as a `get_elem_tactic_extensible` rule, so `xs[i]` over a tensor needs no
+explicit bound proof. `tbounds using i, j` adds `Fin.isLt` facts for the given `Fin` terms.
+
+The specification of the tactic is the test file `Tests/TBounds.lean`, which states all the
+inequalities it must prove.
+-/
 
 open Lean Elab Tactic Meta
 

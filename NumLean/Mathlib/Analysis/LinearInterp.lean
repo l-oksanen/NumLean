@@ -11,11 +11,13 @@ Pure-`ℝ` toolkit for the 1-D linear interpolation algorithm: nodes `f : Fin (n
 unit spacing and a coordinate `s ∈ [0, n]`.
 
 * The cell of `s` is `Fin.clamp ⌊s⌋₊ n`, the real image of the cell index law
-  `ROps.cellIndex_eq`; the next node of `k` is `Fin.clamp (k + 1) n`. On `[0, n]` the cell index is
-  `⌊s⌋₊` (`Real.val_clamp_floor`).
+  `LawfulRoundingROps.cellIndex_eq_clamp_floor`; the next node of `k` is `Fin.clamp (k + 1) n`. On
+  `[0, n]` the cell index is `⌊s⌋₊` (`Real.val_clamp_floor`).
 * `Real.linearInterp f s = f k + (s - k) (f (k + 1) - f k)` with `k = Fin.clamp ⌊s⌋₊ n` (and the
   last node its own successor) is the continuous piecewise-linear interpolant
   (`Real.linearInterp_natCast`, and `Real.linearInterp_eq_of_mem_cell` on each closed cell).
+* `Real.abs_linearInterp_sub_le_of_mem_cell`: within one cell `[j, j + 1]` the interpolant is
+  `L`-Lipschitz when the slope `f (j + 1) - f j` is at most `L` in magnitude.
 * `Real.linearInterp_lipschitzOnWith`: with consecutive differences at most `L`, the interpolant is
   `L`-Lipschitz on `[0, n]`, so a cell flip near a node costs only `L |s - σ|`.
 * `Real.abs_linearInterp_le_of_le`: the bound `M + L` of the two terms, used by the float bound.
@@ -79,6 +81,23 @@ theorem linearInterp_eq_of_mem_cell (f : Fin (n + 1) → ℝ) (j : Fin n) {s : �
     simp only [Fin.val_succ, Nat.cast_add, Nat.cast_one] at this
     rw [this]; ring
 
+/-- Within one cell `[j, j + 1]` the interpolant is `L`-Lipschitz when the slope
+`f (j + 1) - f j` is at most `L` in magnitude. -/
+theorem abs_linearInterp_sub_le_of_mem_cell (f : Fin (n + 1) → ℝ) {L : ℝ} (j : Fin n)
+    (hL : |f j.succ - f j.castSucc| ≤ L) {σ s : ℝ} (h1 : ((j : ℕ) : ℝ) ≤ σ) (hσs : σ ≤ s)
+    (h2 : s ≤ (j : ℕ) + 1) : |linearInterp f s - linearInterp f σ| ≤ L * (s - σ) := by
+  rw [linearInterp_eq_of_mem_cell f j (h1.trans hσs) h2,
+    linearInterp_eq_of_mem_cell f j h1 (hσs.trans h2)]
+  calc |f j.castSucc + (s - (j : ℕ)) * (f j.succ - f j.castSucc) -
+          (f j.castSucc + (σ - (j : ℕ)) * (f j.succ - f j.castSucc))|
+      = (s - σ) * |f j.succ - f j.castSucc| := by
+        rw [show f j.castSucc + (s - (j : ℕ)) * (f j.succ - f j.castSucc) -
+            (f j.castSucc + (σ - (j : ℕ)) * (f j.succ - f j.castSucc)) =
+            (s - σ) * (f j.succ - f j.castSucc) by ring, abs_mul,
+          abs_of_nonneg (by linarith)]
+    _ ≤ (s - σ) * L := mul_le_mul_of_nonneg_left hL (by linarith)
+    _ = L * (s - σ) := mul_comm _ _
+
 /-- The Lipschitz bound for `0 ≤ σ ≤ s ≤ k ≤ n`, by induction on `k`: cells are chained through
 the nodes, where the interpolant is continuous. -/
 private theorem abs_linearInterp_sub_le_of_le_nat (f : Fin (n + 1) → ℝ) {L : ℝ}
@@ -96,34 +115,13 @@ private theorem abs_linearInterp_sub_le_of_le_nat (f : Fin (n + 1) → ℝ) {L :
     by_cases hsk : s ≤ k
     · exact ih (by omega) σ s hσ hσs hsk
     let j : Fin n := ⟨k, by omega⟩
-    have hcell : ∀ t : ℝ, (k : ℝ) ≤ t → t ≤ (k : ℝ) + 1 →
-        linearInterp f t = f j.castSucc + (t - k) * (f j.succ - f j.castSucc) :=
-      fun t h1 h2 => linearInterp_eq_of_mem_cell f j h1 h2
     push_cast at hs
     by_cases hσk : (k : ℝ) ≤ σ
-    · rw [hcell s (by linarith) hs, hcell σ hσk (by linarith)]
-      calc |f j.castSucc + (s - k) * (f j.succ - f j.castSucc) -
-              (f j.castSucc + (σ - k) * (f j.succ - f j.castSucc))|
-          = (s - σ) * |f j.succ - f j.castSucc| := by
-            rw [show f j.castSucc + (s - k) * (f j.succ - f j.castSucc) -
-                (f j.castSucc + (σ - k) * (f j.succ - f j.castSucc)) =
-                (s - σ) * (f j.succ - f j.castSucc) by ring, abs_mul,
-              abs_of_nonneg (by linarith)]
-        _ ≤ (s - σ) * L := mul_le_mul_of_nonneg_left (hL j) (by linarith)
-        _ = L * (s - σ) := mul_comm _ _
+    · exact abs_linearInterp_sub_le_of_mem_cell f j (hL j) hσk hσs hs
     · rw [not_le] at hsk hσk
       have h1 := ih (by omega) σ k hσ hσk.le le_rfl
-      have h2 : |linearInterp f s - linearInterp f k| ≤ L * (s - k) := by
-        rw [hcell s hsk.le hs, hcell k le_rfl (by linarith)]
-        calc |f j.castSucc + (s - k) * (f j.succ - f j.castSucc) -
-                (f j.castSucc + (k - k) * (f j.succ - f j.castSucc))|
-            = (s - k) * |f j.succ - f j.castSucc| := by
-              rw [show f j.castSucc + (s - k) * (f j.succ - f j.castSucc) -
-                  (f j.castSucc + (k - k) * (f j.succ - f j.castSucc)) =
-                  (s - k) * (f j.succ - f j.castSucc) by ring, abs_mul,
-                abs_of_nonneg (by linarith)]
-          _ ≤ (s - k) * L := mul_le_mul_of_nonneg_left (hL j) (by linarith)
-          _ = L * (s - k) := mul_comm _ _
+      have h2 : |linearInterp f s - linearInterp f k| ≤ L * (s - k) :=
+        abs_linearInterp_sub_le_of_mem_cell f j (hL j) le_rfl hsk.le hs
       calc |linearInterp f s - linearInterp f σ|
           ≤ |linearInterp f s - linearInterp f k| +
               |linearInterp f k - linearInterp f σ| := abs_sub_le _ _ _

@@ -191,7 +191,7 @@ theorem aligned_sum_value (s₁ : Sign) (m₁ : ℕ) (e₁ : ℤ) (s₂ : Sign) 
     shift_val _ _ _ (min_le_right _ _), mul_assoc, mul_assoc]
 
 /-- A canonical float that is the exact value is its own nearest float. -/
-theorem conclude_exact {r : UnpackedFloat} {v : ℝ} (hr : IsCanonical spec r) (h : toReal r = v) :
+private theorem abs_sub_le_and_isNearestFloat_of_toReal_eq {r : UnpackedFloat} {v : ℝ} (hr : IsCanonical spec r) (h : toReal r = v) :
     |toReal r - v| ≤ spec.unitRoundoff * |v| + spec.underflowBound ∧
     IsNearestFloat spec.mantissaBits spec.minExponent v (toReal r) := by
   subst h
@@ -227,13 +227,13 @@ theorem fma_finite_spec (x y z : UnpackedFloat) (hz : IsCanonical spec z) (fx : 
       have hv : toReal (UnpackedFloat.add spec (.zero sp) (.zero sz)) =
           toReal (.zero sp) + toReal (.zero sz) := by
         simp only [UnpackedFloat.add]; split <;> simp [toReal]
-      exact ⟨hc, conclude_exact hc hv⟩
+      exact ⟨hc, abs_sub_le_and_isNearestFloat_of_toReal_eq hc hv⟩
     | finite sz mz ez hmz =>
       have hv : toReal (.zero sp) + toReal (.finite sz mz ez hmz) = toReal (.finite sz mz ez hmz) := by
         simp [toReal]
       show IsCanonical spec (.finite sz mz ez hmz) ∧ _
       rw [hv]
-      exact ⟨hz, conclude_exact hz rfl⟩
+      exact ⟨hz, abs_sub_le_and_isNearestFloat_of_toReal_eq hz rfl⟩
   | finite sp mp ep hmp =>
     cases z with
     | notANumber => simp [IsFinite, isFinite] at fz

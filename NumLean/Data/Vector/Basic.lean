@@ -15,6 +15,6 @@ instance : SetElem (Vector α n) Nat α (fun _ i => i < n) where
 
 instance : LawfulSetElem (Vector α n) Nat where
   getElem_setElem_eq := by intros; simp [setElem]
-  getElem_setElem_neq := by intros; simp_all [setElem]
+  getElem_setElem_ne := by intros; simp_all [setElem]
 
 namespace Vector

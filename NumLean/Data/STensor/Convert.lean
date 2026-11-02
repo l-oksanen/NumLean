@@ -20,7 +20,7 @@ neither is the identity: the small tensor is the function model and the tensor i
 
 Zero-copy: a tensor of tensors `(R^[s])^[n] = Tensor (Tensor R J) I` and a tensor of small tensors
 `(STensor R s)^[n] = Tensor (STensor R s) I` are both one flat storage of `nI * numel s` scalars
-(`nJ = numel s`, `size_eq_shape_size`), so `STensor.ofTensors` and `STensor.toTensors` only change
+(`nJ = numel s`, `card_eq_numel`), so `STensor.ofTensors` and `STensor.toTensors` only change
 the type: the result shares `.data` (`data_ofTensors`, `rfl`). The size proof is the only work.
 `Tests/STensorConvert.lean` checks the sharing with `ptrAddrUnsafe`.
 
@@ -99,12 +99,12 @@ variable {I : Type} {nI : Nat} [IndexType I nI]
 /-- A tensor of tensors as a tensor of small tensors: the same storage, shared. -/
 @[inline] def ofTensors (t : Tensor (Tensor R J) I) : Tensor (STensor R s) I :=
   ⟨t.data, by
-    rw [t.size_data, flatLength_one, TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := r)]⟩
+    rw [t.size_data, flatLength_one, TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)]⟩
 
 /-- A tensor of small tensors as a tensor of tensors: the same storage, shared. -/
 @[inline] def toTensors (t : Tensor (STensor R s) I) : Tensor (Tensor R J) I :=
   ⟨t.data, by
-    rw [t.size_data, flatLength_one, TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := r)]⟩
+    rw [t.size_data, flatLength_one, TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)]⟩
 
 @[simp] theorem data_ofTensors (t : Tensor (Tensor R J) I) :
     (ofTensors t : Tensor (STensor R s) I).data = t.data := rfl
@@ -157,7 +157,7 @@ theorem toFin_fromFinHTuple_eq_flatIndex (j : FinHTuple s) :
 conversion. -/
 theorem getElem_ofTensors (t : Tensor (Tensor R J) I) (i : I) :
     (ofTensors t)[i] = ofTensor t[i] := by
-  have hJ : nJ = s.numel := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := r)
+  have hJ : nJ = s.numel := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)
   apply ext
   intro j
   have h := get_getElem_eq_array_get (Ks := Ks) (ofTensors t) i (flatIndex j)
@@ -169,7 +169,7 @@ theorem getElem_ofTensors (t : Tensor (Tensor R J) I) (i : I) :
 conversion. -/
 theorem getElem_toTensors (t : Tensor (STensor R s) I) (i : I) :
     (toTensors t : Tensor (Tensor R J) I)[i] = toTensor t[i] := by
-  have hJ : nJ = s.numel := TensorIndexTypeOfRank.size_eq_shape_size (I := J) (rank := r)
+  have hJ : nJ = s.numel := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)
   apply Tensor.ext
   intro j
   have h := get_getElem_eq_array_get (Ks := Ks) t i (flatIndex (TensorIndexType.toFinHTuple j))

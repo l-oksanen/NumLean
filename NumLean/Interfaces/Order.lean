@@ -5,54 +5,69 @@ public import Mathlib.Order.Defs.LinearOrder
 public import Mathlib.Data.Nat.Basic
 public import Mathlib.Data.Int.Basic
 public import Mathlib.Data.UInt
+public import NumLean.Data.Scalars.Float64.Basic
 
 @[expose] public section
 
 namespace NumLean
 
 /-- Wrapper selecting NumLean's lexicographic order as the standard order on a type. -/
+@[ext]
 structure LexOrder (α : Type u) where
   val : α
   deriving DecidableEq, Repr
 
 /-- Wrapper selecting NumLean's colexicographic order as the standard order on a type. -/
+@[ext]
 structure ColexOrder (α : Type u) where
   val : α
   deriving DecidableEq, Repr
 
 /-- Wrapper selecting NumLean's elementwise order as the standard order on a type. -/
+@[ext]
 structure ElementwiseOrder (α : Type u) where
   val : α
   deriving DecidableEq, Repr
+
+/-- Transfer a linear order along an injective projection `val`, so that `x ≤ y` unfolds to
+`val x ≤ val y`. -/
+@[reducible]
+def linearOrderOfVal {W : Type u → Type u} {α : Type u} [LinearOrder α] (val : W α → α)
+    (inj : ∀ x y, val x = val y → x = y) : LinearOrder (W α) where
+  le x y := val x ≤ val y
+  lt x y := val x < val y
+  le_refl x := le_rfl
+  le_trans x y z hxy hyz := le_trans hxy hyz
+  lt_iff_le_not_ge x y := lt_iff_le_not_ge
+  le_antisymm x y hxy hyx := inj x y (le_antisymm hxy hyx)
+  le_total x y := le_total (val x) (val y)
+  toDecidableLE x y := inferInstanceAs (Decidable (val x ≤ val y))
+  toDecidableLT x y := inferInstanceAs (Decidable (val x < val y))
+
+/-- Transfer a strict order along a projection `val`. -/
+@[reducible]
+def ltOfVal {W : Type u → Type u} {α : Type u} [LT α] (val : W α → α) : LT (W α) where
+  lt x y := val x < val y
+
+/-- Transfer a non-strict order along a projection `val`. -/
+@[reducible]
+def leOfVal {W : Type u → Type u} {α : Type u} [LE α] (val : W α → α) : LE (W α) where
+  le x y := val x ≤ val y
 
 namespace LexOrder
 
 /-- Transfer an existing linear order to the lexicographic-order wrapper. -/
 @[reducible]
-def linearOrderOf [LinearOrder α] : LinearOrder (LexOrder α) where
-  le x y := x.val ≤ y.val
-  lt x y := x.val < y.val
-  le_refl x := le_rfl
-  le_trans x y z hxy hyz := le_trans hxy hyz
-  lt_iff_le_not_ge x y := lt_iff_le_not_ge
-  le_antisymm x y hxy hyx := by
-    cases x
-    cases y
-    simp only [mk.injEq]
-    exact le_antisymm hxy hyx
-  le_total x y := le_total x.val y.val
-  toDecidableLE x y := inferInstanceAs (Decidable (x.val ≤ y.val))
-  toDecidableLT x y := inferInstanceAs (Decidable (x.val < y.val))
+def linearOrderOf [LinearOrder α] : LinearOrder (LexOrder α) :=
+  linearOrderOfVal (W := LexOrder) val fun _ _ h => LexOrder.ext h
 
 /-- Transfer an existing strict order to the lexicographic-order wrapper. -/
 @[reducible]
-def ltOf [LT α] : LT (LexOrder α) where
-  lt x y := x.val < y.val
+def ltOf [LT α] : LT (LexOrder α) := ltOfVal (W := LexOrder) val
 
 /-- Transfer an existing non-strict order to the lexicographic-order wrapper. -/
 @[reducible]
-def leOf [LE α] : LE (LexOrder α) where
-  le x y := x.val ≤ y.val
+def leOf [LE α] : LE (LexOrder α) := leOfVal (W := LexOrder) val
 
 end LexOrder
 
@@ -60,30 +75,16 @@ namespace ColexOrder
 
 /-- Transfer an existing linear order to the colexicographic-order wrapper. -/
 @[reducible]
-def linearOrderOf [LinearOrder α] : LinearOrder (ColexOrder α) where
-  le x y := x.val ≤ y.val
-  lt x y := x.val < y.val
-  le_refl x := le_rfl
-  le_trans x y z hxy hyz := le_trans hxy hyz
-  lt_iff_le_not_ge x y := lt_iff_le_not_ge
-  le_antisymm x y hxy hyx := by
-    cases x
-    cases y
-    simp only [mk.injEq]
-    exact le_antisymm hxy hyx
-  le_total x y := le_total x.val y.val
-  toDecidableLE x y := inferInstanceAs (Decidable (x.val ≤ y.val))
-  toDecidableLT x y := inferInstanceAs (Decidable (x.val < y.val))
+def linearOrderOf [LinearOrder α] : LinearOrder (ColexOrder α) :=
+  linearOrderOfVal (W := ColexOrder) val fun _ _ h => ColexOrder.ext h
 
 /-- Transfer an existing strict order to the colexicographic-order wrapper. -/
 @[reducible]
-def ltOf [LT α] : LT (ColexOrder α) where
-  lt x y := x.val < y.val
+def ltOf [LT α] : LT (ColexOrder α) := ltOfVal (W := ColexOrder) val
 
 /-- Transfer an existing non-strict order to the colexicographic-order wrapper. -/
 @[reducible]
-def leOf [LE α] : LE (ColexOrder α) where
-  le x y := x.val ≤ y.val
+def leOf [LE α] : LE (ColexOrder α) := leOfVal (W := ColexOrder) val
 
 end ColexOrder
 
@@ -91,30 +92,16 @@ namespace ElementwiseOrder
 
 /-- Transfer an existing linear order to the elementwise-order wrapper. -/
 @[reducible]
-def linearOrderOf [LinearOrder α] : LinearOrder (ElementwiseOrder α) where
-  le x y := x.val ≤ y.val
-  lt x y := x.val < y.val
-  le_refl x := le_rfl
-  le_trans x y z hxy hyz := le_trans hxy hyz
-  lt_iff_le_not_ge x y := lt_iff_le_not_ge
-  le_antisymm x y hxy hyx := by
-    cases x
-    cases y
-    simp only [mk.injEq]
-    exact le_antisymm hxy hyx
-  le_total x y := le_total x.val y.val
-  toDecidableLE x y := inferInstanceAs (Decidable (x.val ≤ y.val))
-  toDecidableLT x y := inferInstanceAs (Decidable (x.val < y.val))
+def linearOrderOf [LinearOrder α] : LinearOrder (ElementwiseOrder α) :=
+  linearOrderOfVal (W := ElementwiseOrder) val fun _ _ h => ElementwiseOrder.ext h
 
 /-- Transfer an existing strict order to the elementwise-order wrapper. -/
 @[reducible]
-def ltOf [LT α] : LT (ElementwiseOrder α) where
-  lt x y := x.val < y.val
+def ltOf [LT α] : LT (ElementwiseOrder α) := ltOfVal (W := ElementwiseOrder) val
 
 /-- Transfer an existing non-strict order to the elementwise-order wrapper. -/
 @[reducible]
-def leOf [LE α] : LE (ElementwiseOrder α) where
-  le x y := x.val ≤ y.val
+def leOf [LE α] : LE (ElementwiseOrder α) := leOfVal (W := ElementwiseOrder) val
 
 end ElementwiseOrder
 
@@ -124,15 +111,24 @@ def lexLE {α} [LE (LexOrder α)] (x y : α) : Prop := LexOrder.mk x ≤ LexOrde
 def colexLT {α} [LT (ColexOrder α)] (x y : α) : Prop := ColexOrder.mk x < ColexOrder.mk y
 def colexLE {α} [LE (ColexOrder α)] (x y : α) : Prop := ColexOrder.mk x ≤ ColexOrder.mk y
 
+/-- `x <ₑ y`: the `<` of the `LT (ElementwiseOrder α)` instance, for `HTuple` and `Vector` the
+strict elementwise order (every entry strictly smaller).
+
+It is **not** the `<` of `Preorder (ElementwiseOrder _)`: that one is `≤ ∧ ¬ ≥`, as the `Preorder`
+class requires. Mathlib's strict-order lemmas on the wrapper are about that `<`; `<ₑ` always
+resolves to the `LT` instance, and only the `≤` lemmas apply to `≤ₑ`. -/
 def elementwiseLT {α} [LT (ElementwiseOrder α)] (x y : α) : Prop :=
     ElementwiseOrder.mk x < ElementwiseOrder.mk y
+/-- `x ≤ₑ y`: the `≤` of `ElementwiseOrder α`, for `HTuple` and `Vector` every entry `≤`. It is the
+`≤` of `Preorder (ElementwiseOrder _)`. -/
 def elementwiseLE {α} [LE (ElementwiseOrder α)] (x y : α) : Prop :=
     ElementwiseOrder.mk x ≤ ElementwiseOrder.mk y
 
 infix:50 " <ˡ " => lexLT
 infix:50 " ≤ˡ " => lexLE
-infix:50 " <ₗ " => colexLT
-infix:50 " ≤ₗ " => colexLE
+infix:50 " <ᶜ " => colexLT
+infix:50 " ≤ᶜ " => colexLE
+-- `<ₑ` is `elementwiseLT`, not the `<` of `Preorder (ElementwiseOrder _)` (`≤ ∧ ¬ ≥`); see there.
 infix:50 " <ₑ " => elementwiseLT
 infix:50 " ≤ₑ " => elementwiseLE
 
@@ -149,11 +145,11 @@ theorem lexLE_iff_mk_le {α} [LE (LexOrder α)] (a b : α) :
 
 @[grind =]
 theorem colexLT_iff_mk_lt {α} [LT (ColexOrder α)] (a b : α) :
-    (a <ₗ b) ↔ (ColexOrder.mk a < ColexOrder.mk b) := by trivial
+    (a <ᶜ b) ↔ (ColexOrder.mk a < ColexOrder.mk b) := by trivial
 
 @[grind =]
 theorem colexLE_iff_mk_le {α} [LE (ColexOrder α)] (a b : α) :
-    (a ≤ₗ b) ↔ (ColexOrder.mk a ≤ ColexOrder.mk b) := by trivial
+    (a ≤ᶜ b) ↔ (ColexOrder.mk a ≤ ColexOrder.mk b) := by trivial
 
 @[grind =]
 theorem elementwiseLT_iff_mk_lt {α} [LT (ElementwiseOrder α)] (a b : α) :
@@ -165,156 +161,41 @@ theorem elementwiseLE_iff_mk_le {α} [LE (ElementwiseOrder α)] (a b : α) :
 
 section CoreScalarInstances
 
-instance : LinearOrder (LexOrder Nat) := LexOrder.linearOrderOf
-instance : LinearOrder (ColexOrder Nat) := ColexOrder.linearOrderOf
-instance : LinearOrder (ElementwiseOrder Nat) := ElementwiseOrder.linearOrderOf
+-- The instances are generated for each scalar type and wrapper (not by a global `[LT α] : LT
+-- (LexOrder α)`, which would overlap the structured `LexOrder (Vector α n)`, `LexOrder (α × β)`
+-- and HTuple instances).
+set_option hygiene false in
+/-- `LinearOrder` of the three order wrappers of the given types. -/
+local macro "wrapper_linear_orders " ts:ident* : command => do
+  let cmds ← ts.mapM fun t => `(
+    instance : LinearOrder (LexOrder $t) := LexOrder.linearOrderOf
+    instance : LinearOrder (ColexOrder $t) := ColexOrder.linearOrderOf
+    instance : LinearOrder (ElementwiseOrder $t) := ElementwiseOrder.linearOrderOf)
+  return ⟨Lean.mkNullNode (cmds.map (·.raw))⟩
 
-instance : LinearOrder (LexOrder Int) := LexOrder.linearOrderOf
-instance : LinearOrder (ColexOrder Int) := ColexOrder.linearOrderOf
-instance : LinearOrder (ElementwiseOrder Int) := ElementwiseOrder.linearOrderOf
+set_option hygiene false in
+/-- `LT`, `LE`, `DecidableLT` and `DecidableLE` of the three order wrappers of the given types. -/
+local macro "wrapper_orders " ts:ident* : command => do
+  let cmds ← ts.mapM fun t => `(
+    instance : LT (LexOrder $t) := LexOrder.ltOf
+    instance : LE (LexOrder $t) := LexOrder.leOf
+    instance : DecidableLT (LexOrder $t) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
+    instance : DecidableLE (LexOrder $t) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
+    instance : LT (ColexOrder $t) := ColexOrder.ltOf
+    instance : LE (ColexOrder $t) := ColexOrder.leOf
+    instance : DecidableLT (ColexOrder $t) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
+    instance : DecidableLE (ColexOrder $t) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
+    instance : LT (ElementwiseOrder $t) := ElementwiseOrder.ltOf
+    instance : LE (ElementwiseOrder $t) := ElementwiseOrder.leOf
+    instance : DecidableLT (ElementwiseOrder $t) :=
+      fun x y => inferInstanceAs (Decidable (x.val < y.val))
+    instance : DecidableLE (ElementwiseOrder $t) :=
+      fun x y => inferInstanceAs (Decidable (x.val ≤ y.val)))
+  return ⟨Lean.mkNullNode (cmds.map (·.raw))⟩
 
-instance : LT (LexOrder UInt8) := LexOrder.ltOf
-instance : LE (LexOrder UInt8) := LexOrder.leOf
-instance : DecidableLT (LexOrder UInt8) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder UInt8) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder UInt8) := ColexOrder.ltOf
-instance : LE (ColexOrder UInt8) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder UInt8) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder UInt8) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder UInt8) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder UInt8) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder UInt8) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder UInt8) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
+wrapper_linear_orders Nat Int
 
-instance : LT (LexOrder UInt16) := LexOrder.ltOf
-instance : LE (LexOrder UInt16) := LexOrder.leOf
-instance : DecidableLT (LexOrder UInt16) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder UInt16) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder UInt16) := ColexOrder.ltOf
-instance : LE (ColexOrder UInt16) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder UInt16) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder UInt16) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder UInt16) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder UInt16) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder UInt16) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder UInt16) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder UInt32) := LexOrder.ltOf
-instance : LE (LexOrder UInt32) := LexOrder.leOf
-instance : DecidableLT (LexOrder UInt32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder UInt32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder UInt32) := ColexOrder.ltOf
-instance : LE (ColexOrder UInt32) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder UInt32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder UInt32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder UInt32) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder UInt32) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder UInt32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder UInt32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder UInt64) := LexOrder.ltOf
-instance : LE (LexOrder UInt64) := LexOrder.leOf
-instance : DecidableLT (LexOrder UInt64) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder UInt64) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder UInt64) := ColexOrder.ltOf
-instance : LE (ColexOrder UInt64) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder UInt64) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder UInt64) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder UInt64) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder UInt64) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder UInt64) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder UInt64) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder USize) := LexOrder.ltOf
-instance : LE (LexOrder USize) := LexOrder.leOf
-instance : DecidableLT (LexOrder USize) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder USize) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder USize) := ColexOrder.ltOf
-instance : LE (ColexOrder USize) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder USize) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder USize) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder USize) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder USize) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder USize) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder USize) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder Int8) := LexOrder.ltOf
-instance : LE (LexOrder Int8) := LexOrder.leOf
-instance : DecidableLT (LexOrder Int8) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder Int8) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder Int8) := ColexOrder.ltOf
-instance : LE (ColexOrder Int8) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder Int8) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder Int8) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder Int8) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder Int8) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder Int8) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder Int8) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder Int16) := LexOrder.ltOf
-instance : LE (LexOrder Int16) := LexOrder.leOf
-instance : DecidableLT (LexOrder Int16) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder Int16) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder Int16) := ColexOrder.ltOf
-instance : LE (ColexOrder Int16) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder Int16) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder Int16) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder Int16) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder Int16) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder Int16) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder Int16) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder Int32) := LexOrder.ltOf
-instance : LE (LexOrder Int32) := LexOrder.leOf
-instance : DecidableLT (LexOrder Int32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder Int32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder Int32) := ColexOrder.ltOf
-instance : LE (ColexOrder Int32) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder Int32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder Int32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder Int32) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder Int32) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder Int32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder Int32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder Int64) := LexOrder.ltOf
-instance : LE (LexOrder Int64) := LexOrder.leOf
-instance : DecidableLT (LexOrder Int64) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder Int64) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder Int64) := ColexOrder.ltOf
-instance : LE (ColexOrder Int64) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder Int64) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder Int64) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder Int64) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder Int64) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder Int64) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder Int64) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder Float) := LexOrder.ltOf
-instance : LE (LexOrder Float) := LexOrder.leOf
-instance : DecidableLT (LexOrder Float) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder Float) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder Float) := ColexOrder.ltOf
-instance : LE (ColexOrder Float) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder Float) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder Float) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder Float) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder Float) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder Float) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder Float) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-
-instance : LT (LexOrder Float32) := LexOrder.ltOf
-instance : LE (LexOrder Float32) := LexOrder.leOf
-instance : DecidableLT (LexOrder Float32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (LexOrder Float32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ColexOrder Float32) := ColexOrder.ltOf
-instance : LE (ColexOrder Float32) := ColexOrder.leOf
-instance : DecidableLT (ColexOrder Float32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ColexOrder Float32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
-instance : LT (ElementwiseOrder Float32) := ElementwiseOrder.ltOf
-instance : LE (ElementwiseOrder Float32) := ElementwiseOrder.leOf
-instance : DecidableLT (ElementwiseOrder Float32) := fun x y => inferInstanceAs (Decidable (x.val < y.val))
-instance : DecidableLE (ElementwiseOrder Float32) := fun x y => inferInstanceAs (Decidable (x.val ≤ y.val))
+wrapper_orders UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 Float64 Float32
 
 end CoreScalarInstances
 
@@ -331,38 +212,5 @@ instance : CoeOut (ElementwiseOrder α) α where
   coe x := x.val
 
 end ElementwiseOrder
-
-namespace List
-
-/-- Strict lexicographic order on lists. -/
-def lexLT [LT α] : List α → List α → Prop
-  | [], [] => False
-  | [], _ :: _ => True
-  | _ :: _, [] => False
-  | x :: xs, y :: ys => x < y ∨ (x = y ∧ lexLT xs ys)
-
-/-- Non-strict lexicographic order on lists. -/
-def lexLE [LT α] (xs ys : List α) : Prop :=
-  xs = ys ∨ lexLT xs ys
-
-/-- Strict colexicographic order on lists. -/
-def colexLT [LT α] (xs ys : List α) : Prop :=
-  lexLT xs.reverse ys.reverse
-
-/-- Non-strict colexicographic order on lists. -/
-def colexLE [LT α] (xs ys : List α) : Prop :=
-  xs = ys ∨ colexLT xs ys
-
-/-- Strict elementwise order on lists. -/
-inductive elementwiseLT [LT α] : List α → List α → Prop where
-  | nil : elementwiseLT [] []
-  | cons {x y : α} {xs ys : List α} : x < y → elementwiseLT xs ys → elementwiseLT (x :: xs) (y :: ys)
-
-/-- Non-strict elementwise order on lists. -/
-inductive elementwiseLE [LE α] : List α → List α → Prop where
-  | nil : elementwiseLE [] []
-  | cons {x y : α} {xs ys : List α} : x ≤ y → elementwiseLE xs ys → elementwiseLE (x :: xs) (y :: ys)
-
-end List
 
 end NumLean

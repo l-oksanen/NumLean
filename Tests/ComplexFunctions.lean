@@ -42,7 +42,7 @@ noncomputable example (z : ℂ) : RCOps.clog (R := ℝ) z = Complex.log z := rfl
 noncomputable example (z : ℂ) : RCOps.csqrt (R := ℝ) z = complexSqrt z := rfl
 example (z : ℂ) : RCOps.cabs (R := ℝ) z = ‖z‖ := rfl
 example (z : ℂ) : RCOps.carg (R := ℝ) z = Complex.arg z := rfl
-example (z : ℂ) : complexSqrt z * complexSqrt z = z := complexSqrt.mul_self z
+example (z : ℂ) : complexSqrt z * complexSqrt z = z := complexSqrt_mul_self z
 
 example (x : ℝ) : RCOps.clog (R := ℝ) x = Real.log x := RCOps.clog_real x
 example (x : ℝ) : RCOps.csqrt (R := ℝ) x = Real.sqrt x := RCOps.csqrt_real x

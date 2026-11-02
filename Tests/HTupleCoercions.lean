@@ -169,7 +169,7 @@ example (i : FinHTuple shape) : i.val ∈ ((0 : HTuple Nat p)...shape) :=
   FinHTuple.val_mem_zero_shape i
 
 example : Fintype.card (FinHTuple shape) = shape.numel :=
-  FinHTuple.card_eq_htuple_card shape
+  FinHTuple.card_eq_numel shape
 
 end FinHTupleGeneral
 

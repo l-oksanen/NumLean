@@ -7,12 +7,12 @@ public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 /-!
 # Error-free transformations: Fast2Sum, TwoSum, TwoProduct
 
-Generic in `[ROps F] [IEEEBinary F]`, so they hold for `Float` and `Float32` alike. Each returns a
+Generic in `[ROps F] [IEEEBinary F]`, so they hold for `Float64` and `Float32` alike. Each returns a
 pair `(s, t)` of floats whose real values satisfy `toReal s + toReal t = toReal a + toReal b`
 (resp. `toReal a * toReal b`) **exactly**, with `s` the rounded result and `t` its rounding error,
 and `|toReal t| ≤ u |toReal s|` for the unit roundoff `u = unitRoundoff F`. The algorithms are
 the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.fma`). They are
-`@[inline]`, so that at `Float`/`Float32` the pair is not allocated and the floats are not boxed
+`@[inline]`, so that at `Float64`/`Float32` the pair is not allocated and the floats are not boxed
 (`Benchmarks/FmaBenchmark.lean`: a call of the generic function is about 7 times slower).
 
 * `fastTwoSum a b` (Dekker, 3 operations): `s = a + b`, `z = s - a`, `t = b - z`. Needs
@@ -34,17 +34,6 @@ the size of the result is needed. The proofs are in the pure-ℝ grid vocabulary
 namespace NumLean.IEEEBinary
 
 variable {F : Type} [ROps F] [IEEEBinary F]
-
-theorem one_le_precision (F : Type) [ROps F] [IEEEBinary F] : 1 ≤ precision F := by
-  have := Float.Model.Format.two_le_mantissaBits (format F)
-  show 1 ≤ (format F).mantissaBits
-  omega
-
-theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
-  Float.Model.Format.two_le_mantissaBits (format F)
-
-theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
-  rw [unitRoundoff_eq]; rfl
 
 /-- **Fast2Sum** (Dekker): `s = a + b`, `t = b - ((a + b) - a)`. -/
 @[inline] def fastTwoSum (a b : F) : F × F :=
@@ -231,7 +220,7 @@ theorem twoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     exact hn.abs_sub_add_le hp hga hgb
 
 /-- The smallest product whose rounding error `twoProd` computes exactly, `2^(emin + 2 p - 1)`
-(`2⁻⁹⁶⁹` for `Float`). Below it the error of a product can fall between the subnormals, so it is
+(`2⁻⁹⁶⁹` for `Float64`). Below it the error of a product can fall between the subnormals, so it is
 not a float; `underflowBound F` (`2^(emin - 1)`) is far too small a threshold: the factors'
 exponents have to add up to at least `emin`, and that is guaranteed by the size of the product,
 not by its being above half the least subnormal. -/
@@ -266,7 +255,7 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
       exact ⟨Rounding.isBinaryFloat_zero, by positivity⟩
     · exact hn.isBinaryFloat_mul_sub hp hga hgb h1
   have hnegf : ROps.IsFinite (-(a * b)) := isFinite_neg.2 hpf
-  have hnegv : toReal (-(a * b)) = -toReal (a * b) := neg_exact hpf
+  have hnegv : toReal (-(a * b)) = -toReal (a * b) := toReal_neg hpf
   have habs : |toReal a * toReal b - toReal (a * b)| ≤ |toReal a * toReal b| := by
     have := hn.2 0 Rounding.isBinaryFloat_zero
     rw [abs_sub_comm] at this
@@ -287,7 +276,7 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
 `|x| ≤ 2^(p-2)` the sum `x + c` lies in `[2^(p-1), 2^p]`, where the floats are exactly the
 integers: the addition rounds `x` to an integer, and the subtraction of `c` is exact (Sterbenz). -/
 
-/-- The magic constant `c = 1.5 · 2^(p-1)` (`6755399441055744` for `Float`, `12582912` for
+/-- The magic constant `c = 1.5 · 2^(p-1)` (`6755399441055744` for `Float64`, `12582912` for
 `Float32`): `2^(p-1) + 2^(p-2)`, a sum of two exact powers of two. Compute it once outside a loop. -/
 def magicConstant (F : Type) [ROps F] [IEEEBinary F] : F :=
   twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2)
@@ -311,9 +300,7 @@ theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange
     ROps.IsFinite (roundToIntMagic x) ∧ ∃ n : ℤ, toReal (roundToIntMagic x) = n ∧
       |(n : ℝ)| ≤ 2 ^ ((precision F : ℤ) - 2) ∧
       ∀ m : ℤ, |(n : ℝ) - toReal x| ≤ |(m : ℝ) - toReal x| := by
-  have hpk : 2 ≤ precision F := by
-    have := Float.Model.Format.two_le_mantissaBits (format F)
-    exact this
+  have hpk := two_le_precision F
   obtain ⟨k, hk⟩ : ∃ k : ℕ, precision F = k + 2 := ⟨precision F - 2, by omega⟩
   have hP : (precision F : ℤ) = k + 2 := by rw [hk]; push_cast; ring
   have hem : emin F < 0 := Float.Model.Format.minExponent_neg (format F)
@@ -386,14 +373,14 @@ theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange
     rw [hst.2, hcv, hn1]
   · rw [hP, show (k : ℤ) + 2 - 2 = ((k : ℕ) : ℤ) by ring, zpow_natCast]; exact hn2
 
-/-- Off the ties, `roundToIntMagic` is `⌊x + 1/2⌋`, the same integer as the library's rounding
+/-- Off the ties, `roundToIntMagic` is Mathlib's `round`, the same integer as the library's rounding
 `ROps.round` (ties away from zero) and as C `round`/`rint`. -/
 theorem toReal_roundToIntMagic_of_not_tie {x : F} (hx : ROps.IsFinite x)
     (h2p : TwoPowInRange F (precision F)) (hrange : |toReal x| ≤ 2 ^ ((precision F : ℤ) - 2))
     (hnt : ∀ m : ℤ, toReal x ≠ m + 1 / 2) :
-    toReal (roundToIntMagic x) = ((⌊toReal x + 1 / 2⌋ : ℤ) : ℝ) := by
+    toReal (roundToIntMagic x) = round (toReal x) := by
   obtain ⟨-, n, hn, -, hnear⟩ := roundToIntMagic_spec hx h2p hrange
-  rw [hn]
+  rw [hn, round_eq]
   set m0 : ℤ := ⌊toReal x + 1 / 2⌋ with hm0
   have h1 : (m0 : ℝ) ≤ toReal x + 1 / 2 := Int.floor_le _
   have h2 : toReal x + 1 / 2 < m0 + 1 := Int.lt_floor_add_one _
