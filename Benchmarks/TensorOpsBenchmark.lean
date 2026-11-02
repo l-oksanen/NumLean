@@ -14,8 +14,8 @@ for views (`InjectiveView` `+`, `View.dot`, `*ᵥ` of views); they use `Tensor.o
 
 Every row is a loop of `reps` repetitions, timed `trials` times; the output of a repetition is the
 input of the next, so updates are in place. Inputs are built outside the timed region. Scalar
-constants come from `runtimeOne` (a value the compiler cannot see): in Lean v4.34.1 a literal that
-is substituted into a loop used to cost ~100 ns per element. The matrices are Householder
+constants come from `runtimeOne` (a value the compiler cannot see): in Lean v4.35.0 a literal that
+is substituted into a loop costs ~100 ns per element without `FastLiterals`. The matrices are Householder
 reflections `I - 2 v vᵀ` (`v = ±1/√n`), which keep the threaded vector/matrix at constant norm.
 
 Run with `lake exe tensorOpsBenchmark`; the table has the median and the minimum over the trials

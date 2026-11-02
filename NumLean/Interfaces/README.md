@@ -36,7 +36,7 @@ moreLeancArgs = ["-mfma", "-ffp-contract=off"]
 ```
 
 (`moreLeancArgs` is a field of Lake's `LeanConfig`, shared by package, `lean_lib` and `lean_exe`
-configurations in Lake v4.34.1, so it can also go on individual `lean_lib`/`lean_exe` targets.)
+configurations in Lake v4.35.0, so it can also go on individual `lean_lib`/`lean_exe` targets.)
 
   - Without `-mfma` the code is still correct, but `fma`/`fmaf` is a call to libm, which is slower;
     with it, clang emits an inline `vfmadd`.
