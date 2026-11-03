@@ -1,22 +1,28 @@
 # Geometry gaps: step 0 of SciLeanGeometry (2026-11-02)
 
 What the SciLeanGeometry predicate plan (`g1_predicates_plan.md`, in that repository) needs from
-NumLean: generic cross product and permanent, elementwise min/max, exact scalars (`ℚ` and Shewchuk
-expansions) as `STensor` scalars, and a reusable code-generation check and C-baseline harness. Source
-of the decisions: `~/Documents/PersonalManager/projects/SciLeanGeometry.md`.
+NumLean: generic cross product and permanent, elementwise min/max, exact scalars (`ℚ` and
+`AdaptiveFloat`, Shewchuk's floating-point expansions) as `STensor` scalars, and a reusable
+code-generation check and C-baseline harness. Source of the decisions: `~/Documents/PersonalManager/projects/SciLeanGeometry.md`.
 
 Base: master at or after `c294301` (STensor v2, C3, C4 merged). Never `lake update`, never `lake clean`,
 never build Mathlib (it is cached).
 
-## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`)
+## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phase 1
+
+The facts below were checked on master before Phase 1; lines changed by Phase 1 say so, and
+`### Phase 1 decisions` records the names.
 
 - `RingOps ℚ` and `LawfulRingOps ℚ` **already exist** (through Mathlib's field instance). Do not add
-  them. `ToReal ℚ` does not exist.
+  them. `ToReal ℚ` did not exist; Phase 1 added it (`instToRealRat`, `toReal_rat` in
+  `NumLean/Interfaces/ToReal.lean`).
 - `STensor.det` (`Data/STensor/Det.lean`) needs only `Add Sub Mul Zero One`, is generic in `n`, and
-  compiles to straight-line code up to `h(4, 4)`. `STensor.dot` exists. There is no cross product and
-  no elementwise min/max.
-- `STensorOps` instances: `ℝ`, `Float32`, `Float64`. `STensor.Packed` is the fallback storage of the
-  generated families and already has the laws of `read`/`ofFn`.
+  compiles to straight-line code up to `h(4, 4)`. `STensor.dot` exists. Phase 1 added the cross product
+  (`Data/STensor/Cross.lean`), `perm` (`Perm.lean`) and elementwise `min`/`max`/`abs`
+  (`Elementwise.lean`).
+- `STensorOps` instances: `ℝ`, `Float32`, `Float64`, and (Phase 1) `ℚ` through `instSTensorOpsRat`.
+  `STensor.Packed` is the fallback storage of the generated families and already has the laws of
+  `read`/`ofFn`.
 - EFTs (`Data/Scalars/IEEE/ErrorFree.lean`), generic in `[ROps F] [IEEEBinary F]`. `twoSum_spec` needs
   finiteness and the margin `2 |a|, 2 |b| ≤ maxFinite F`, no underflow hypothesis. `twoProd_spec` needs
   `a b = 0` or `exactProductBound F ≤ |a b|`, where `exactProductBound F = 2 ^ (emin F + 2 p - 1)`, so
@@ -32,12 +38,12 @@ never build Mathlib (it is cached).
 1. **Generic, specializations proved.** Generic in the dimension and in the scalar. A specific
    dimension is a proved specialization of the generic definition, not a second definition. As `det`,
    not `det2`/`det3`.
-2. **One recipe for exact scalars.** `ℚ` and `Expansion F` get their `STensorOps` from one definition
+2. **One recipe for exact scalars.** `ℚ` and `AdaptiveFloat F` get their `STensorOps` from one definition
    (packed storage at every shape), not two copies. No generic instance on all scalars: the family is
    an `outParam`, and a fallback would be incoherent with the float families.
-3. **Expansions have no `LawfulRingOps`.** Representations are not unique, and exactness is conditional
+3. **`AdaptiveFloat` has no `LawfulRingOps`.** Representations are not unique, and exactness is conditional
    on the range. The exact statement is about `eval`, under the predicate of Phase 4. Do not state
-   ring identities on `Expansion F`.
+   ring identities on `AdaptiveFloat F`.
 4. **Float facts.** Order-independent facts only, except the named exact algorithms (`twoSum`,
    `twoProd`, Grow-Expansion), whose exact evaluation is what `-ffp-contract=off` is for. No identities
    on `+`/`*` at `F`.
@@ -51,8 +57,14 @@ never build Mathlib (it is cached).
    bound functions rather than inline arithmetic.
 8. **No moves without a table.** A moved or renamed declaration is changed everywhere, with no alias,
    and recorded in `### Removed names`.
+9. **No `expansion` in names** (owner, 2026-11-03). Shewchuk's floating-point expansion is the type
+   `AdaptiveFloat F`, with namespace `AdaptiveFloat` (`grow`, `eval`, `sign`, `Within`, `ofFloat`), module
+   `NumLean/Data/Scalars/AdaptiveFloat/` and docs under that name; the word clashes with too many other
+   things. Name Shewchuk's expansions once in the module docstring so the concept stays searchable. Where
+   a phase heading says `Expansion`, read `AdaptiveFloat`; Shewchuk's algorithm names (Grow-Expansion,
+   Scale-Expansion) stay as references to the paper.
 
-## Phase 1: Small tensor operations, exact scalars
+## Phase 1: Small tensor operations, exact scalars [done]
 
 - **Cross product, generic.** The generalized cross product of `n` vectors in dimension `n + 1`: the
   vector of signed cofactors of the `n × (n + 1)` matrix, computed by the same `detUnrolled` minors as
@@ -84,22 +96,39 @@ of binary `cross`, `perm` at `h(3, 3)`, `min` at `Float64` pass; axiom check sta
 
 ### Phase 1 decisions
 
-Recorded after the phase was implemented (names as written; no name was moved or removed).
+Phase 1 is done: every item above is delivered and the exit criterion holds. Names as written; no name
+was moved or removed (the only removals are the two test-local `ℚ` `STensorOps` instances, replaced by
+the global one).
 
 - **Cross.** The binary form is `cross₃` (`STensor R h(3)`), and `cross` takes `STensor R h(n, n + 1)`;
   both are applications of the one definition `crossFn`. The cofactor sign is `(-1)^(n + j)`, with
   `w` as the last row of the matrix in `dot_cross`; for `n ≥ 2` the odd sign is realized by swapping
-  two columns of the minor (`swapFirstTwo`), so there is no `Float.neg` (one at `n = 1`).
+  two columns of the minor (`swapFirstTwo`), so there is no `Float.neg` (one at `n = 1`). The
+  statement vocabulary is `snocRow A w` (the rows of `A`, then `w`) and `row A i` (row `i` as a vector):
+  `dot_cross : (cross A).dot w = (snocRow A w).det` under `[CommRing R]`, and
+  `dot_cross_row : (cross A).dot (row A i) = 0`.
 - **Permanent.** `perm` shares `detUnrolled` through `addAsSub` (`+` as the `Sub` of the Laplace
   recursion), so `permFn` is `detFn` at that `Sub`. A `sum` parameter on `detStep` was rejected: it
-  would change `det`'s definitions and their laws for no gain. `Matrix.permanent_succ_row_zero` is
-  in `NumLean/Mathlib/LinearAlgebra/Matrix/Permanent.lean`.
+  would change `det`'s definitions and their laws for no gain. `Matrix.permanent_succ_row_zero` and
+  `RingHom.map_permanent` (declared as `_root_.RingHom.map_permanent`, like Mathlib's
+  `RingHom.map_det`) are in `NumLean/Mathlib/LinearAlgebra/Matrix/Permanent.lean`.
 - **`min`/`max`/`abs`** use `ROps`, since only those carry `toReal_min`/`toReal_max` at floats and
   core's `Min Float` is not NaN-propagating; so they do not apply at `ℚ`, which has no `ROps`.
 - **Exact family.** `ℚ` has no `ByteRepr`, so it stores in `Array ℚ` (`instSTensorOpsRat`, from the
   one definition `packedOps`).
+- **Bridge to `ℝ`** (`NumLean/Data/STensor/Map.lean`). `STensor.map f x` is the componentwise map
+  between families (`protected`), and `STensor.toReal` is `x.map ToReal.toReal` (also `protected`).
+  The generic commutation lemmas `map_det`, `map_perm`, `map_dot` and `map_cross` are stated under
+  `f : R →+* S` between `CommRing`s, with `matrixEquiv_map` and `vecEquiv_map` behind them;
+  `matrixEquiv_map` is stated with `Matrix.map`, because `RingHom.mapMatrix` is square-only. The `ℚ`
+  corollaries are one line each: `toReal_det`, `toReal_perm`, `toReal_dot`, `toReal_cross`.
 - **`toRat`.** `IEEEBinary.toRat` reuses `bitsValue` (no new decoder) and `cast_toRat` holds with no
   finiteness hypothesis (`0` for NaN and `±∞`, like `toReal`); it is slow, for tests and cold paths.
+- **Open items for later phases.** `NumLean/Interfaces/README.md` (around the exact-scalars remark) still
+  says a test needing `ℚ` declares a module-local `STensorOps ℚ`; that is false now (`instSTensorOpsRat`),
+  and Phase 5's docs item corrects it. The IR helper `countIn` is copied across the IR tests, and the
+  test-local `hilbert` in two test files; Phase 2's IR API absorbs `countIn`. `Tests/STensorAxioms.lean`
+  pins the Phase 1 laws with `#guard_axioms`; later phases add theirs there.
 
 ## Phase 2: The code-generation check library
 
@@ -133,19 +162,19 @@ and passes on the FMA and double-double loops; a test covers `assertHotPath`; on
 
 Shewchuk, *Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates* (1997),
 §2.4–2.6. Baseline and reading only; no external dependency. Module
-`NumLean/Data/Scalars/Expansion/`, next to `DoubleDouble/`, generic in `[ROps F] [IEEEBinary F]`.
+`NumLean/Data/Scalars/AdaptiveFloat/`, next to `DoubleDouble/`, generic in `[ROps F] [IEEEBinary F]`.
 
-- `Expansion F`: packed components (`Buffer F`, or a storage parameter if `F` needs it), increasing
+- `AdaptiveFloat F`: packed components (`Buffer F`, or a storage parameter if `F` needs it), increasing
   magnitude, **zeros eliminated**.
-- `eval : Expansion F → ℝ`, the exact sum of `toReal` of the components.
+- `eval : AdaptiveFloat F → ℝ`, the exact sum of `toReal` of the components.
 - `Nonoverlapping`, stated on reals in the grid vocabulary: every component is a multiple of some
   `2 ^ k` with `|previous component| < 2 ^ k`. A `Prop`, and a computable check for tests.
-- `Expansion.ofFloat`, `Expansion.grow e b` (Grow-Expansion, one `twoSum` per component).
+- `AdaptiveFloat.ofFloat`, `AdaptiveFloat.grow e b` (Grow-Expansion, one `twoSum` per component).
 - **The main theorem of the phase** (Shewchuk Theorem 10): `grow` preserves `eval + toReal b` exactly and
   `Nonoverlapping`, with zeros eliminated, under the `twoSum` margins. Only nonoverlapping: nothing that
   needs round-to-even (rule "ties in any way" above).
 - **Sign theorem:** with `Nonoverlapping`, the partial sum below a component is smaller than it, so
-  `sign (eval e) = sign (last component)`, and `eval e = 0` iff `e` is empty. `Expansion.sign` is that
+  `sign (eval e) = sign (last component)`, and `eval e = 0` iff `e` is empty. `AdaptiveFloat.sign` is that
   read, returning Mathlib's `SignType`.
 
 This is the hard proof of the plan. Everything in Phase 4 is built on `grow`, so that one proof carries
@@ -162,7 +191,7 @@ wide-exponent and cancelling inputs, comparing `eval` through `toRat` with `ℚ`
   Fast-Expansion-Sum or Scale-Expansion: those need strong nonoverlap and round-to-even or their own
   proofs. They are later optimizations if the numbers ask for them. Add `compress` only if Phase 5's
   numbers ask for it.
-- **The validity predicate.** `Expansion.Within (U g : ℤ) e`: finite components, `Nonoverlapping`, every
+- **The validity predicate.** `AdaptiveFloat.Within (U g : ℤ) e`: finite components, `Nonoverlapping`, every
   component on the grid `2 ^ g`, magnitude sum at most `2 ^ U`. The grid is what makes `twoProd` exact:
   a nonzero product on the grid `2 ^ (g₁ + g₂)` is at least `2 ^ (g₁ + g₂)`, a magnitude condition
   `twoProd_spec` accepts.
@@ -177,26 +206,28 @@ wide-exponent and cancelling inputs, comparing `eval` through `toRat` with `ℚ`
   with a given term count. This lives in NumLean because it is the hypothesis of the exact scalar.
   G1 builds on it. At `Float64`, `D g ≥ -969` and `D (U + 1) + slack ≤ 1022`: for example `g = -190`,
   `U = 190` supports `D ≤ 5`, so every normal float with `2 ^ (-138) ≤ |x| ≤ 2 ^ 190` and zero are valid.
-- **Scalar instances.** `Add Sub Neg Mul Zero One` on `Expansion F`, `ToReal (Expansion F)` with
-  `toReal = eval`, `RingOps (Expansion F)` if its data fields are cheap to give (record the decision if
-  not; `det` does not need it). `STensorOps (Expansion F)` from the recipe of Phase 1.
-- **Exact determinant.** For `A : STensor (Expansion F) h(n, n)` with entries `Within U g` and the side
+- **Scalar instances.** `Add Sub Neg Mul Zero One` on `AdaptiveFloat F`, `ToReal (AdaptiveFloat F)` with
+  `toReal = eval`, `RingOps (AdaptiveFloat F)` if its data fields are cheap to give (record the decision if
+  not; `det` does not need it). `STensorOps (AdaptiveFloat F)` from the recipe of Phase 1.
+- **Exact determinant.** For `A : STensor (AdaptiveFloat F) h(n, n)` with entries `Within U g` and the side
   conditions at degree `n`: `eval (det A) = Matrix.det (matrixEquiv A).map eval`, proved by induction on
   the Laplace recursion `detFn`, once, for every `n`. Same for `perm` if it costs nothing extra.
 
-**Exit criterion:** the theorems above with standard axioms; `det` at `Expansion Float64` of `h(2, 2)` to
+**Exit criterion:** the theorems above with standard axioms; `det` at `AdaptiveFloat Float64` of `h(2, 2)` to
 `h(5, 5)` agrees with `det` at `ℚ` through `toRat` on random, near-singular and exactly singular integer
-and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices give the empty expansion.
+and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices give the empty `AdaptiveFloat`.
 
 ## Phase 5: Numbers and documentation
 
-- **Benchmark `det` at `Expansion Float64`** against `det` at `ℚ`, `h(2, 2)` to `h(4, 4)`, worst case and
+- **Benchmark `det` at `AdaptiveFloat Float64`** against `det` at `ℚ`, `h(2, 2)` to `h(4, 4)`, worst case and
   typical, reporting component counts. Report only; G1 sets the budgets.
 - **Decide `compress`** and the faster sums on those numbers. Add `compress` if component counts blow up
   in the `h(4, 4)` case, with `eval` and `Nonoverlapping` preserved. Otherwise record why not.
-- **Docs.** `NumLean/Interfaces/README.md`: exact scalars, why `Expansion` has no lawful ring. Module docs
+- **Docs.** `NumLean/Interfaces/README.md`: exact scalars, why `AdaptiveFloat` has no lawful ring; correct
+  the remark (around lines 470-471) that a test needing `ℚ` declares a module-local `STensorOps ℚ`, now
+  false (`instSTensorOpsRat`). Module docs
   with the map of theorems. `### Removed names` table. § For SciLeanGeometry G1: the final names of
-  everything the G1 plan uses (`cross`, `perm`, `abs`, `toReal`, `toRat`, `Expansion.*`, `InputRange`,
+  everything the G1 plan uses (`cross`, `perm`, `abs`, `toReal`, `toRat`, `AdaptiveFloat.*`, `InputRange`,
   `ValidInput`, `SupportsDegree`, `assertHotPath`, `codegen_check.py`, `c_baseline.sh`).
 
 **Exit criterion:** `lake build NumLeanAll Tests` and `lake exe tests` pass with no new warnings; no
