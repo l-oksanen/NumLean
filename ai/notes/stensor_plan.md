@@ -1,5 +1,7 @@
 # Small static tensors `STensor` (2026-10-23)
 
+Workflow-archived: 2026-11-03, PR #11 closed unmerged; replaced by `stensor_v2_plan.md`, merged. Reference only.
+
 Owner decision of 2026-10-23 (Tomáš): an independent NumLean plan (no dependency on the cleanup
 lane C2 → G1 → C3 → C4), its own PR. It generalizes and closes SciLeanFMM's gap A6
 (`~/scilean/SciLeanFMM/NUMLEAN_GAPS.md`, row A6: `VecOf R dim V`, the local `Float3`); read that
