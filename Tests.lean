@@ -18,6 +18,7 @@ public import Tests.STensorFlatRepr
 public import Tests.STensorIR
 public import Tests.STensorLinAlg
 public import Tests.STensorLinAlgExit
+public import Tests.STensorElementwise
 public import Tests.STensorEquiv
 public import Tests.STensorExact
 public import Tests.STensorNotation
