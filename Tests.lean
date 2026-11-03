@@ -23,6 +23,7 @@ public import Tests.STensorExact
 public import Tests.STensorNotation
 public import Tests.STensorExit
 public import Tests.STensorOps
+public import Tests.STensorPerm
 public import Tests.STensorPacked
 public import Tests.STensorReal
 public import Tests.STensorAxioms

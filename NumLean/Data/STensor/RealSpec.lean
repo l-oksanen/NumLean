@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.STensor.Det
+public import NumLean.Data.STensor.Perm
 public import NumLean.Data.STensor.LinAlg
 public import NumLean.Data.STensor.Equiv
 public import NumLean.Data.STensor.Real
@@ -53,6 +54,9 @@ theorem trace_real (A : STensor ℝ h(n, n)) : A.trace = (matrixEquiv A).trace :
 
 theorem det_real (A : STensor ℝ h(n, n)) : A.det = (matrixEquiv A).det :=
   det_eq_det A
+
+theorem perm_real (A : STensor ℝ h(n, n)) : A.perm = (matrixEquiv A).permanent :=
+  perm_eq_permanent A
 
 theorem matrixEquiv_inv_real (A : STensor ℝ h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ :=
   matrixEquiv_inv A
