@@ -76,4 +76,36 @@ namespace NumLean.Tests.STensorAxioms
   NumLean.STensor.norm_real
   NumLean.STensor.rnorm_real
 
+/-! ### Phase 1 of `ai/notes/geometry_gaps_plan.md`: cross, permanent, elementwise, exact scalars -/
+
+#guard_axioms Matrix.permanent_succ_row_zero
+  NumLean.STensor.perm_eq_permanent
+  NumLean.STensor.perm_eq_sum_prod
+
+#guard_axioms NumLean.STensor.getElem_min
+  NumLean.STensor.getElem_max
+  NumLean.STensor.getElem_abs
+  NumLean.STensor.toReal_getElem_min
+  NumLean.STensor.toReal_getElem_max
+  NumLean.STensor.toReal_getElem_abs
+
+#guard_axioms NumLean.STensor.cofactorFn_eq
+  NumLean.STensor.dot_cross
+  NumLean.STensor.dot_cross_row
+  NumLean.STensor.vecEquiv_cross₃
+  NumLean.STensor.cross₃_eq_cross
+
+#guard_axioms NumLean.STensor.packedOps
+  NumLean.STensor.map_det
+  NumLean.STensor.map_perm
+  NumLean.STensor.map_dot
+  NumLean.STensor.map_cross
+  NumLean.STensor.toReal_det
+  NumLean.STensor.toReal_perm
+  NumLean.STensor.toReal_dot
+  NumLean.STensor.toReal_cross
+
+#guard_axioms NumLean.IEEEBinary.toRat
+  NumLean.IEEEBinary.cast_toRat
+
 end NumLean.Tests.STensorAxioms

@@ -82,6 +82,25 @@ never build Mathlib (it is cached).
 `h(3, 3)` and `h(5, 5)` at `ℚ` and checks exact values; `cross` matches `det` at `ℚ` and `ℝ`; IR checks
 of binary `cross`, `perm` at `h(3, 3)`, `min` at `Float64` pass; axiom check standard only.
 
+### Phase 1 decisions
+
+Recorded after the phase was implemented (names as written; no name was moved or removed).
+
+- **Cross.** The binary form is `cross₃` (`STensor R h(3)`), and `cross` takes `STensor R h(n, n + 1)`;
+  both are applications of the one definition `crossFn`. The cofactor sign is `(-1)^(n + j)`, with
+  `w` as the last row of the matrix in `dot_cross`; for `n ≥ 2` the odd sign is realized by swapping
+  two columns of the minor (`swapFirstTwo`), so there is no `Float.neg` (one at `n = 1`).
+- **Permanent.** `perm` shares `detUnrolled` through `addAsSub` (`+` as the `Sub` of the Laplace
+  recursion), so `permFn` is `detFn` at that `Sub`. A `sum` parameter on `detStep` was rejected: it
+  would change `det`'s definitions and their laws for no gain. `Matrix.permanent_succ_row_zero` is
+  in `NumLean/Mathlib/LinearAlgebra/Matrix/Permanent.lean`.
+- **`min`/`max`/`abs`** use `ROps`, since only those carry `toReal_min`/`toReal_max` at floats and
+  core's `Min Float` is not NaN-propagating; so they do not apply at `ℚ`, which has no `ROps`.
+- **Exact family.** `ℚ` has no `ByteRepr`, so it stores in `Array ℚ` (`instSTensorOpsRat`, from the
+  one definition `packedOps`).
+- **`toRat`.** `IEEEBinary.toRat` reuses `bitsValue` (no new decoder) and `cast_toRat` holds with no
+  finiteness hypothesis (`0` for NaN and `±∞`, like `toReal`); it is slow, for tests and cold paths.
+
 ## Phase 2: The code-generation check library
 
 - **IR API.** Move `Tests/STensorIR.lean` to a public module (proposed
