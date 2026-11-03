@@ -116,6 +116,7 @@ public import NumLean.Data.STensor
 public import NumLean.Data.STensor.Basic
 public import NumLean.Data.STensor.Convert
 public import NumLean.Data.STensor.Det
+public import NumLean.Data.STensor.Exact
 public import NumLean.Data.STensor.Float32
 public import NumLean.Data.STensor.Float64
 public import NumLean.Data.STensor.Generate

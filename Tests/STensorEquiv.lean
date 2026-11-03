@@ -9,7 +9,7 @@ public meta import NumLean
 /-!
 Checks of the equivalences `STensor.equivFun`, `vecEquiv`, `matrixEquiv` and the exact laws of the
 contractions (`NumLean/Data/STensor/Equiv.lean`): the laws applied at a generic `CommRing`, at `ℝ`,
-and at a local family of `ℚ` (the function model, as for `ℝ`) with concrete values; `equivFun` at
+and at `ℚ` (the packed family) with concrete values; `equivFun` at
 `Float`, which has no `CommRing`.
 -/
 
@@ -17,12 +17,6 @@ namespace NumLean.Tests.STensorEquiv
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor
 open scoped Matrix
-
-/-- The function model of `ℚ`, for computable checks. -/
-local instance : STensorOps ℚ (fun s => FinHTuple s → ℚ) where
-  get x i := x i
-  ofFn f := f
-  const c := fun _ => c
 
 /-! ### Exact laws -/
 
