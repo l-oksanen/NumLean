@@ -96,6 +96,36 @@ theorem getElem_cross (A : STensor R h(n, n + 1)) (j : ℕ) (hj : j < n + 1) :
 
 end Components
 
+/-! ### Rows and appended rows -/
+
+section Rows
+
+variable {m : Nat}
+
+/-- The matrix with the rows of `A` and then the row `w`. -/
+@[inline] def snocRow (A : STensor R h(m, n)) (w : STensor R h(n)) : STensor R h(m + 1, n) :=
+  ⊞ i j => if h : i.val < m then A[i.val, j.val] else w[j.val]
+
+/-- The row `i` of `A`, as a vector. -/
+@[inline] def row (A : STensor R h(m, n)) (i : Fin m) : STensor R h(n) :=
+  ⊞ j => A[i.val, j.val]
+
+@[simp] theorem getElem_row (A : STensor R h(m, n)) (i : Fin m) (j : ℕ) (hj : j < n) :
+    (row A i)[j] = A[i.val, j] :=
+  getElem_ofFn1 _ _ _
+
+@[simp] theorem getElem_snocRow_last (A : STensor R h(m, n)) (w : STensor R h(n)) (j : ℕ)
+    (hj : j < n) : (snocRow A w)[m, j] = w[j] := by
+  rw [snocRow, getElem_ofFn2 _ _ _ (Nat.lt_succ_self m) hj]
+  simp
+
+@[simp] theorem getElem_snocRow_castSucc (A : STensor R h(m, n)) (w : STensor R h(n)) (i j : ℕ)
+    (hi : i < m) (hj : j < n) : (snocRow A w)[i, j] = A[i, j] := by
+  rw [snocRow, getElem_ofFn2 _ _ _ (by omega) hj]
+  simp [hi]
+
+end Rows
+
 /-! ### Exact laws -/
 
 section Exact
@@ -137,6 +167,41 @@ theorem cofactorFn_eq (n : Nat) (a : Fin n → Fin (n + 1) → R) (j : Fin (n + 
       simp only [swapFirstTwo_eq]
       convert this using 2
       all_goals first | rfl | simp
+
+@[simp] theorem matrixEquiv_snocRow_last (A : STensor R h(n, m)) (w : STensor R h(m)) (j : Fin m) :
+    matrixEquiv (snocRow A w) (Fin.last n) j = w[(j : ℕ)] := by
+  simp [matrixEquiv_apply]
+
+@[simp] theorem matrixEquiv_snocRow_castSucc (A : STensor R h(n, m)) (w : STensor R h(m))
+    (i : Fin n) (j : Fin m) :
+    matrixEquiv (snocRow A w) i.castSucc j = A[(i : ℕ), (j : ℕ)] := by
+  simp [matrixEquiv_apply]
+
+/-- `dot (cross A) w` is the determinant of the matrix with the rows of `A` and `w` last. -/
+theorem dot_cross (A : STensor R h(n, n + 1)) (w : STensor R h(n + 1)) :
+    (cross A).dot w = (snocRow A w).det := by
+  rw [dot_eq_sum, det_eq_det, Matrix.det_succ_row _ (Fin.last n)]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  have hsub : (matrixEquiv (snocRow A w)).submatrix (Fin.last n).succAbove j.succAbove =
+      (Matrix.of fun (i : Fin n) (k : Fin (n + 1)) => A[(i : ℕ), (k : ℕ)]).submatrix id
+        j.succAbove := by
+    ext i k
+    simp only [Matrix.submatrix_apply, id, Matrix.of_apply, matrixEquiv_apply,
+      Fin.succAbove_last]
+    exact getElem_snocRow_castSucc A w _ _ i.isLt (j.succAbove k).isLt
+  rw [hsub, matrixEquiv_snocRow_last]
+  simp only [Fin.val_last, getElem_fin]
+  rw [getElem_cross _ _ j.isLt, cofactorFn_eq]
+  simp only [Fin.eta, getElem_fin₂]
+  ring
+
+/-- `cross A` is orthogonal to every row of `A`. -/
+theorem dot_cross_row (A : STensor R h(n, n + 1)) (i : Fin n) : (cross A).dot (row A i) = 0 := by
+  rw [dot_cross, det_eq_det]
+  refine Matrix.det_zero_of_row_eq (i := i.castSucc) (j := Fin.last n)
+    (Fin.castSucc_lt_last i).ne ?_
+  funext k
+  rw [matrixEquiv_snocRow_castSucc, matrixEquiv_snocRow_last, getElem_row _ _ _ k.isLt]
 
 /-- At `n = 2`, `cross₃` is Mathlib's `⨯₃`. -/
 theorem vecEquiv_cross₃ (u v : STensor R h(3)) :

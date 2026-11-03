@@ -44,6 +44,18 @@ example [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R] (u v : STensor R h(3)) 
     cross₃ u v = cross (⊞ i j => if i.val = 0 then u[j.val] else v[j.val] : STensor R h(2, 3)) :=
   cross₃_eq_cross u v
 
+example [CommRing R] (A : STensor R h(n, n + 1)) (w : STensor R h(n + 1)) :
+    (cross A).dot w = (snocRow A w).det := dot_cross A w
+
+example [CommRing R] (A : STensor R h(n, n + 1)) (i : Fin n) : (cross A).dot (row A i) = 0 :=
+  dot_cross_row A i
+
+example (A : STensor ℝ h(3, 4)) (w : STensor ℝ h(4)) :
+    (cross A).dot w = (matrixEquiv (snocRow A w)).det := by
+  rw [dot_cross, det_real]
+
+example (A : STensor ℝ h(3, 4)) (i : Fin 3) : (cross A).dot (row A i) = 0 := dot_cross_row A i
+
 end Generic
 
 /-! ### Values at `ℚ` -/
@@ -61,26 +73,22 @@ end Generic
   c[0] == 3 && c[1] == 0 && c[2] == -1 &&
     vecEquiv c == vecEquiv u ⨯₃ vecEquiv v
 
-/-- `A` with the row `w` appended. -/
-def stack {n : Nat} (A : STensor ℚ h(n, n + 1)) (w : STensor ℚ h(n + 1)) :
-    STensor ℚ h(n + 1, n + 1) :=
-  ⊞ i j => if h : i.val < n then A[i.val, j.val] else w[j.val]
-
 /-- `dot (cross A) w` is the determinant of `A` with `w` as the last row, and `cross A` is
 orthogonal to every row of `A`. -/
 def crossChecks {n : Nat} (A : STensor ℚ h(n, n + 1)) (w : STensor ℚ h(n + 1)) : Bool :=
-  (A.cross.dot w == (stack A w).det) &&
-    (List.finRange n).all fun i => A.cross.dot (⊞ j => A[i.val, j.val] : STensor ℚ h(n + 1)) == 0
+  (A.cross.dot w == (snocRow A w).det) &&
+    (List.finRange n).all fun i => A.cross.dot (row A i) == 0
 
-#guard crossChecks (⊞ i j => (i.val + 2 * j.val + 1 : ℚ) : STensor ℚ h(1, 2)) (⊞ j => (j.val + 3 : ℚ))
-#guard crossChecks (⊞ i j => (i.val * j.val + 2 * j.val + 1 : ℚ) : STensor ℚ h(2, 3))
-  (⊞ j => (j.val * j.val + 3 : ℚ))
+#guard crossChecks (⊞ i j => (i.val + 2 * j.val + 1) / 3 : STensor ℚ h(1, 2))
+  (⊞ j => (j.val + 3) / 7)
+#guard crossChecks (⊞ i j => (i.val * j.val + 2 * j.val + 1) / 5 : STensor ℚ h(2, 3))
+  (⊞ j => (j.val * j.val + 3) / 4)
 #guard crossChecks
-  (⊞ i j => (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
-    : STensor ℚ h(3, 4)) (⊞ j => (j.val + 5 : ℚ))
+  (⊞ i j => (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0)
+    / 6 : STensor ℚ h(3, 4)) (⊞ j => (j.val + 5) / 9)
 #guard crossChecks
-  (⊞ i j => (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
-    : STensor ℚ h(4, 5)) (⊞ j => (j.val * j.val + 5 : ℚ))
+  (⊞ i j => (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0)
+    / 11 : STensor ℚ h(4, 5)) (⊞ j => (j.val * j.val + 5) / 13)
 
 /-! ### Compiled code at `Float` -/
 
