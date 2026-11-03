@@ -67,4 +67,24 @@ example (x y : STensor Float64 h(3)) (i : ℕ) (hi : i < 3) (hx : ROps.IsFinite 
 -- the image of an exact `ℚ` tensor has the casts as components
 example (A : STensor ℚ h(2, 2)) : A.toReal[1, 0] = ((A[1, 0] : ℚ) : ℝ) := by simp
 
+/-! ### `IEEEBinary.toRat` -/
+
+section ToRat
+
+open IEEEBinary
+
+#guard toRat (Float.ofBits 0x3FE0000000000000) == 1 / 2
+#guard toRat (Float.ofBits 0xBFF4000000000000) == -5 / 4
+#guard toRat (Float.ofBits 1) == (2 : ℚ) ^ (-1074 : ℤ)
+#guard toRat (Float.ofBits 0x7FEFFFFFFFFFFFFF) == ((2 : ℚ) ^ 53 - 1) * (2 : ℚ) ^ 971
+#guard toRat (Float.ofBits 0x7FF0000000000000) == 0
+#guard toRat (Float.ofBits 0x7FF8000000000000) == 0
+#guard toRat (Float.ofBits 0x8000000000000000) == 0
+#guard toRat (Float32.ofBits 0x3FC00000) == 3 / 2
+
+example (x : Float64) : ((toRat x : ℚ) : ℝ) = toReal x := cast_toRat x
+example (x : Float32) : ((toRat x : ℚ) : ℝ) = toReal x := cast_toRat x
+
+end ToRat
+
 end NumLean.Tests.STensorExact
