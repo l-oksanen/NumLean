@@ -17,5 +17,6 @@ public import NumLean.Data.STensor.Float64
 public import NumLean.Data.STensor.LinAlg
 public import NumLean.Data.STensor.Equiv
 public import NumLean.Data.STensor.Det
+public import NumLean.Data.STensor.Cross
 public import NumLean.Data.STensor.Perm
 public import NumLean.Data.STensor.RealSpec

@@ -116,6 +116,7 @@ public import NumLean.Data.STensor
 public import NumLean.Data.STensor.Basic
 public import NumLean.Data.STensor.Convert
 public import NumLean.Data.STensor.Det
+public import NumLean.Data.STensor.Cross
 public import NumLean.Data.STensor.Elementwise
 public import NumLean.Data.STensor.Perm
 public import NumLean.Data.STensor.Exact
