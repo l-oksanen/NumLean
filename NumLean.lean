@@ -120,6 +120,7 @@ public import NumLean.Data.STensor.Cross
 public import NumLean.Data.STensor.Elementwise
 public import NumLean.Data.STensor.Perm
 public import NumLean.Data.STensor.Exact
+public import NumLean.Data.STensor.Map
 public import NumLean.Data.STensor.Float32
 public import NumLean.Data.STensor.Float64
 public import NumLean.Data.STensor.Generate

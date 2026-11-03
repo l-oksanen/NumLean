@@ -33,4 +33,38 @@ def detFloat : Float64 :=
 
 #guard detFloat == 3
 
+/-! ### The bridge to `ℝ` (`NumLean/Data/STensor/Map.lean`) -/
+
+section Bridge
+
+variable {R S : Type} {Rs Ss : {r : Rank} → Shape r → Type} [STensorOps R Rs] [STensorOps S Ss]
+  [CommRing R] [CommRing S] (f : R →+* S) {n : Nat}
+
+example (A : STensor R h(n, n)) : f A.det = (A.map f).det := map_det f A
+example (A : STensor R h(n, n)) : f A.perm = (A.map f).perm := map_perm f A
+example (x y : STensor R h(n)) : f (x.dot y) = (x.map f).dot (y.map f) := map_dot f x y
+example (A : STensor R h(n, n + 1)) : (cross A).map f = cross (A.map f) := map_cross f A
+
+end Bridge
+
+example (A : STensor ℚ h(n, n)) : toReal A.det = A.toReal.det := toReal_det A
+example (A : STensor ℚ h(n, n)) : toReal A.perm = A.toReal.perm := toReal_perm A
+example (x y : STensor ℚ h(n)) : toReal (x.dot y) = x.toReal.dot y.toReal := toReal_dot x y
+example (A : STensor ℚ h(n, n + 1)) : (cross A).toReal = cross A.toReal := toReal_cross A
+
+example (x : STensor ℝ h(3)) : x.toReal = x := toReal_real x
+
+example (x : STensor Float64 h(3)) (i : FinHTuple h(3)) : x.toReal[i] = toReal x[i] :=
+  getElem_toReal x i
+
+example (x : STensor Float64 h(3)) (i : ℕ) (hi : i < 3) : x.toReal[i] = toReal x[i] := by simp
+
+example (x y : STensor Float64 h(3)) (i : ℕ) (hi : i < 3) (hx : ROps.IsFinite x[i])
+    (hy : ROps.IsFinite y[i]) : (x.min y).toReal[i] = min (toReal x[i]) (toReal y[i]) := by
+  rw [getElem_toReal_nat _ _ hi]
+  exact toReal_getElem_min x y _ hx hy
+
+-- the image of an exact `ℚ` tensor has the casts as components
+example (A : STensor ℚ h(2, 2)) : A.toReal[1, 0] = ((A[1, 0] : ℚ) : ℝ) := by simp
+
 end NumLean.Tests.STensorExact

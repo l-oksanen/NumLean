@@ -5,6 +5,7 @@ public import NumLean.Data.STensor.Real
 public import NumLean.Data.STensor.Sum
 public import NumLean.Data.STensor.Packed
 public import NumLean.Data.STensor.Exact
+public import NumLean.Data.STensor.Map
 public import NumLean.Data.STensor.Generate
 public import NumLean.Data.STensor.GetElem
 public import NumLean.Data.STensor.Ops
