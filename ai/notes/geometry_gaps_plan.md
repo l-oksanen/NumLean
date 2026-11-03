@@ -1,0 +1,190 @@
+# Geometry gaps: step 0 of SciLeanGeometry (2026-11-02)
+
+What the SciLeanGeometry predicate plan (`g1_predicates_plan.md`, in that repository) needs from
+NumLean: generic cross product and permanent, elementwise min/max, exact scalars (`ℚ` and Shewchuk
+expansions) as `STensor` scalars, and a reusable code-generation check and C-baseline harness. Source
+of the decisions: `~/Documents/PersonalManager/projects/SciLeanGeometry.md`.
+
+Base: master at or after `c294301` (STensor v2, C3, C4 merged). Never `lake update`, never `lake clean`,
+never build Mathlib (it is cached).
+
+## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`)
+
+- `RingOps ℚ` and `LawfulRingOps ℚ` **already exist** (through Mathlib's field instance). Do not add
+  them. `ToReal ℚ` does not exist.
+- `STensor.det` (`Data/STensor/Det.lean`) needs only `Add Sub Mul Zero One`, is generic in `n`, and
+  compiles to straight-line code up to `h(4, 4)`. `STensor.dot` exists. There is no cross product and
+  no elementwise min/max.
+- `STensorOps` instances: `ℝ`, `Float32`, `Float64`. `STensor.Packed` is the fallback storage of the
+  generated families and already has the laws of `read`/`ofFn`.
+- EFTs (`Data/Scalars/IEEE/ErrorFree.lean`), generic in `[ROps F] [IEEEBinary F]`. `twoSum_spec` needs
+  finiteness and the margin `2 |a|, 2 |b| ≤ maxFinite F`, no underflow hypothesis. `twoProd_spec` needs
+  `a b = 0` or `exactProductBound F ≤ |a b|`, where `exactProductBound F = 2 ^ (emin F + 2 p - 1)`, so
+  `2 ^ (-969)` at `Float64`. The grid vocabulary is `Mathlib/Rounding/ErrorFreeGrid.lean`.
+- The rounding model breaks ties in any way (`IsNearestFloat`), so nothing here may assume
+  round-to-even.
+- IR checks: `Tests/STensorIR.lean`, test-only. C and machine-code checks: `Benchmarks/fmaCodeCheck.py`,
+  `Benchmarks/doubleDoubleLoopCheck.py`, each hard-wired to its benchmarks. Pinned, load-gated runs:
+  `Benchmarks/fmaBenchmark.sh`, `Benchmarks/doubleDoubleBenchmark.sh`.
+
+## Design rules (fixed)
+
+1. **Generic, specializations proved.** Generic in the dimension and in the scalar. A specific
+   dimension is a proved specialization of the generic definition, not a second definition. As `det`,
+   not `det2`/`det3`.
+2. **One recipe for exact scalars.** `ℚ` and `Expansion F` get their `STensorOps` from one definition
+   (packed storage at every shape), not two copies. No generic instance on all scalars: the family is
+   an `outParam`, and a fallback would be incoherent with the float families.
+3. **Expansions have no `LawfulRingOps`.** Representations are not unique, and exactness is conditional
+   on the range. The exact statement is about `eval`, under the predicate of Phase 4. Do not state
+   ring identities on `Expansion F`.
+4. **Float facts.** Order-independent facts only, except the named exact algorithms (`twoSum`,
+   `twoProd`, Grow-Expansion), whose exact evaluation is what `-ffp-contract=off` is for. No identities
+   on `+`/`*` at `F`.
+5. **Run time.** No new boxing on the `Float64` path. The exact path may allocate but uses packed
+   storage (`Buffer F`, not `Array F`). Check the generated C of every new hot operation.
+6. **Reuse before define.** Search NumLean and Mathlib for each helper first (`Fin.foldl` sums,
+   `unrolledAltSum`, `SignType`, `crossProduct`, 2^k scaling, a float-to-`ℚ` map). Duplicates are
+   defects.
+7. **Statements.** Named binders before the colon, shared binders in `variable`, full types in APIs,
+   `x[i]`/`x[i, j]` with `Nat` indices as the simp normal form, `IsFinite x` rather than `= true`, named
+   bound functions rather than inline arithmetic.
+8. **No moves without a table.** A moved or renamed declaration is changed everywhere, with no alias,
+   and recorded in `### Removed names`.
+
+## Phase 1: Small tensor operations, exact scalars
+
+- **Cross product, generic.** The generalized cross product of `n` vectors in dimension `n + 1`: the
+  vector of signed cofactors of the `n × (n + 1)` matrix, computed by the same `detUnrolled` minors as
+  `det`, built on the component function so no minor `STensor` exists. Laws:
+  `dot (cross v) w = det` of the matrix with rows `v` and `w`, under `[CommRing R]`, and orthogonality
+  to each `v i`. Specialization: the binary form at `n = 2` equals Mathlib's `⨯₃` through `vecEquiv`,
+  and at `Float64` is straight-line code (6 multiplications, 3 subtractions, one constructor, no
+  closure), checked in the IR. The planner picks the name of the binary form; it must not create a
+  second definition.
+- **Permanent, generic.** `STensor.perm`: the Laplace recursion of `det` with every sign `+`, sharing
+  the unrolling mechanism (`detFn`/`detStep`) rather than copying it, straight-line up to `h(4, 4)`.
+  Law: at `ℝ` it is `∑ σ, ∏ i, A i (σ i)` (Mathlib's `Matrix.permanent` if available). It is the
+  magnitude a determinant filter needs. Also elementwise `STensor.abs`.
+- **Elementwise `min`, `max`.** On `STensor R s`, written once through `ofFn` with `[Min R]`/`[Max R]`
+  or `ROps.min`/`ROps.max`, whichever the scalars actually provide. `@[simp]` laws in `x[i]` form. At
+  floats, the finiteness and `toReal` facts from the exact `toReal_min`/`toReal_max`. NaN behaviour
+  documented, not changed.
+- **Exact family.** One definition of `STensorOps R (fun s => STensor.Packed Ks s.numel)` from
+  `[ArrayType Ks R]`, using the `Packed` laws; instance at `ℚ`. `ToReal ℚ` (the cast, with `ofReal`
+  through `ToReal.invFunOfZero`).
+- **The bridge to `ℝ`.** `STensor.toReal` componentwise (reuse what `Convert.lean` has), and `det`,
+  `perm`, `dot`, `cross` commute with a map preserving the ring operations
+  (`toReal (det A) = det (A.toReal)` at `ℚ`, from one generic lemma). A correctly dyadic
+  `toRat : F → ℚ` with `(toRat x : ℝ) = toReal x` for finite `x`, unless it already exists.
+
+**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; a test computes `det` of
+`h(3, 3)` and `h(5, 5)` at `ℚ` and checks exact values; `cross` matches `det` at `ℚ` and `ℝ`; IR checks
+of binary `cross`, `perm` at `h(3, 3)`, `min` at `Float64` pass; axiom check standard only.
+
+## Phase 2: The code-generation check library
+
+- **IR API.** Move `Tests/STensorIR.lean` to a public module (proposed
+  `NumLean/Meta/CodegenCheck.lean`), importable downstream. Port its users; no alias. Keep
+  `assertIRHas`, `assertIRLacks`, the `family` and `boxed` options. Add one named preset,
+  `assertHotPath decl (allow := […])`, for the standard list: no `ctor_`, no `lean_alloc*`, no
+  `box`/`unbox` of a float, no `app`/`pap`, no `Nat` arithmetic, with the listed cold calls allowed.
+- **C API.** One script `scripts/codegen_check.py` replacing the hard-wired parts of
+  `Benchmarks/fmaCodeCheck.py` and `Benchmarks/doubleDoubleLoopCheck.py` (both become configurations
+  of it, or are deleted): input a generated `.c` and a spec (function-name regexes, forbidden calls,
+  allowed cold calls). It checks: forbidden calls per function, allocation-free fast path, no libm
+  `fma` call when `-mfma` is set, no fused instruction in machine code where the C has no `fma`. Exit
+  code non-zero with the function and the offending line. Python stdlib only, run with `python3 -I`.
+- **C-baseline harness.** `scripts/c_baseline.sh`, generalized from `Benchmarks/fmaBenchmark.sh`: pinned
+  core, idle and load gate, alternating sides per round. Takes a Lean executable and a C executable
+  speaking one line format (`kernel`, `n`, `ns_per_op`); C compiled with the flags Lean uses for C
+  plus `-mfma -ffp-contract=off`. Reports the ratio per kernel, compares it with a budget file
+  (`kernel`, `max_ratio`, `reason`), and appends one JSON line per run to `perf/kernels/<bench>.jsonl`.
+  A budget failure is a non-zero exit; **it is never run from the workflow checks**, since parallel
+  builds skew timings, and a phase records a run made on an idle machine or says it did not make one.
+- **Worked example.** The STensor FEM and P2P benchmarks and the existing FMA benchmarks go through the
+  harness and the C checker, so the library is exercised on real kernels before anything depends on it.
+- **Docs.** One page `ai/skills/lean-performance/codegen-checks.md` (or the existing skill's layout): how
+  a downstream package uses all three, including the required `-mfma -ffp-contract=off`.
+
+**Exit criterion:** the moved IR tests pass; the C checker fails on a deliberately bad fixture function
+and passes on the FMA and double-double loops; a test covers `assertHotPath`; one harness run recorded.
+
+## Phase 3: Expansions, the invariant and Grow-Expansion
+
+Shewchuk, *Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates* (1997),
+§2.4–2.6. Baseline and reading only; no external dependency. Module
+`NumLean/Data/Scalars/Expansion/`, next to `DoubleDouble/`, generic in `[ROps F] [IEEEBinary F]`.
+
+- `Expansion F`: packed components (`Buffer F`, or a storage parameter if `F` needs it), increasing
+  magnitude, **zeros eliminated**.
+- `eval : Expansion F → ℝ`, the exact sum of `toReal` of the components.
+- `Nonoverlapping`, stated on reals in the grid vocabulary: every component is a multiple of some
+  `2 ^ k` with `|previous component| < 2 ^ k`. A `Prop`, and a computable check for tests.
+- `Expansion.ofFloat`, `Expansion.grow e b` (Grow-Expansion, one `twoSum` per component).
+- **The main theorem of the phase** (Shewchuk Theorem 10): `grow` preserves `eval + toReal b` exactly and
+  `Nonoverlapping`, with zeros eliminated, under the `twoSum` margins. Only nonoverlapping: nothing that
+  needs round-to-even (rule "ties in any way" above).
+- **Sign theorem:** with `Nonoverlapping`, the partial sum below a component is smaller than it, so
+  `sign (eval e) = sign (last component)`, and `eval e = 0` iff `e` is empty. `Expansion.sign` is that
+  read, returning Mathlib's `SignType`.
+
+This is the hard proof of the plan. Everything in Phase 4 is built on `grow`, so that one proof carries
+the whole invariant. If a step fails twice on the theorem, split it (nonoverlap of the error term,
+carry bound, zero elimination) rather than weakening the statement.
+
+**Exit criterion:** `grow` and sign theorems proved with standard axioms; a property test runs on random,
+wide-exponent and cancelling inputs, comparing `eval` through `toRat` with `ℚ`.
+
+## Phase 4: Expansion arithmetic as an `STensor` scalar
+
+- **Operations, all composed from `grow`.** `sum e f` (grow each component of `f`), `neg`, `sub`,
+  `scale e b` (`twoProd` per component, grow both parts), `mul e f` (sum of scales). Deliberately not
+  Fast-Expansion-Sum or Scale-Expansion: those need strong nonoverlap and round-to-even or their own
+  proofs. They are later optimizations if the numbers ask for them. Add `compress` only if Phase 5's
+  numbers ask for it.
+- **The validity predicate.** `Expansion.Within (U g : ℤ) e`: finite components, `Nonoverlapping`, every
+  component on the grid `2 ^ g`, magnitude sum at most `2 ^ U`. The grid is what makes `twoProd` exact:
+  a nonzero product on the grid `2 ^ (g₁ + g₂)` is at least `2 ^ (g₁ + g₂)`, a magnitude condition
+  `twoProd_spec` accepts.
+- **Graded exactness theorems:**
+  - `eval (sum e f) = eval e + eval f` in `Within (max U₁ U₂ + 1) (min g₁ g₂)`, if that fits the margin.
+  - `eval (mul e f) = eval e * eval f` in `Within (U₁ + U₂) (g₁ + g₂)`, if
+    `exactProductBound`-side `emin F + 2 p - 1 ≤ g₁ + g₂` and `U₁ + U₂` fits the margin. Name the side
+    conditions; do not leave them as raw arithmetic in each statement.
+- **`InputRange`.** `structure InputRange where gridExp, magExp : ℤ`;
+  `ValidInput r x := IsFinite x ∧ |toReal x| ≤ 2 ^ r.magExp ∧ toReal x ∈ 2 ^ r.gridExp ℤ`; a computable
+  check with its `iff`; `InputRange.SupportsDegree r F D`, the condition for a degree-`D` polynomial
+  with a given term count. This lives in NumLean because it is the hypothesis of the exact scalar.
+  G1 builds on it. At `Float64`, `D g ≥ -969` and `D (U + 1) + slack ≤ 1022`: for example `g = -190`,
+  `U = 190` supports `D ≤ 5`, so every normal float with `2 ^ (-138) ≤ |x| ≤ 2 ^ 190` and zero are valid.
+- **Scalar instances.** `Add Sub Neg Mul Zero One` on `Expansion F`, `ToReal (Expansion F)` with
+  `toReal = eval`, `RingOps (Expansion F)` if its data fields are cheap to give (record the decision if
+  not; `det` does not need it). `STensorOps (Expansion F)` from the recipe of Phase 1.
+- **Exact determinant.** For `A : STensor (Expansion F) h(n, n)` with entries `Within U g` and the side
+  conditions at degree `n`: `eval (det A) = Matrix.det (matrixEquiv A).map eval`, proved by induction on
+  the Laplace recursion `detFn`, once, for every `n`. Same for `perm` if it costs nothing extra.
+
+**Exit criterion:** the theorems above with standard axioms; `det` at `Expansion Float64` of `h(2, 2)` to
+`h(5, 5)` agrees with `det` at `ℚ` through `toRat` on random, near-singular and exactly singular integer
+and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices give the empty expansion.
+
+## Phase 5: Numbers and documentation
+
+- **Benchmark `det` at `Expansion Float64`** against `det` at `ℚ`, `h(2, 2)` to `h(4, 4)`, worst case and
+  typical, reporting component counts. Report only; G1 sets the budgets.
+- **Decide `compress`** and the faster sums on those numbers. Add `compress` if component counts blow up
+  in the `h(4, 4)` case, with `eval` and `Nonoverlapping` preserved. Otherwise record why not.
+- **Docs.** `NumLean/Interfaces/README.md`: exact scalars, why `Expansion` has no lawful ring. Module docs
+  with the map of theorems. `### Removed names` table. § For SciLeanGeometry G1: the final names of
+  everything the G1 plan uses (`cross`, `perm`, `abs`, `toReal`, `toRat`, `Expansion.*`, `InputRange`,
+  `ValidInput`, `SupportsDegree`, `assertHotPath`, `codegen_check.py`, `c_baseline.sh`).
+
+**Exit criterion:** `lake build NumLeanAll Tests` and `lake exe tests` pass with no new warnings; no
+`sorry`/`axiom`/`native_decide`; numbers recorded here; § For SciLeanGeometry G1 complete.
+
+## After the merge (not part of this plan)
+
+Push master to GitHub through `scripts/scilean-git.sh`. G1 pins that commit. The speed center's report
+(`PersonalManager/scripts/speedcenter/`) learns to read `perf/kernels/*.jsonl`: the manager does that,
+it is outside this repository.
