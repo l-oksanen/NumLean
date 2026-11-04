@@ -204,6 +204,82 @@ theorem sum_growList {q : F} {xs : List F} (hq : ROps.IsFinite q)
       rw [hrest, List.map_cons, List.sum_cons]
       linarith
 
+/-! ### The invariant -/
+
+/-- **The invariant of Grow-Expansion** (the core of Shewchuk's Theorem 10): `growList q xs` is
+nonoverlapping, and its first output lies on a grid above `ℓ`.
+
+`ℓ` is the magnitude of the last output so far (`0` at the start) and `K` a grid of the carry `q`
+above `ℓ`. The head hypothesis says the same of the next component. Only nonoverlapping is used:
+no tie rule and no hypothesis on `precision F`. -/
+theorem nonoverlapping_growList {q : F} {xs : List F} {ℓ : ℝ} {K : ℤ}
+    (hq : ROps.IsFinite q) (hxs : Rounding.Nonoverlapping (xs.map toReal))
+    (hm : 2 * growBound q xs ≤ maxFinite F)
+    (hqK : Rounding.OnGrid K (toReal q)) (hℓK : ℓ < 2 ^ K)
+    (hhead : ∀ x ∈ xs.head?, ∃ k : ℤ, Rounding.OnGrid k (toReal x) ∧ ℓ < 2 ^ k) :
+    let out := (growList q xs).map toReal
+    Rounding.Nonoverlapping out ∧ ∀ y ∈ out.head?, ∃ k : ℤ, Rounding.OnGrid k y ∧ ℓ < 2 ^ k := by
+  induction xs generalizing q ℓ K with
+  | nil =>
+    intro out
+    by_cases h : isNonzero q
+    · have hout : out = [toReal q] := by simp [out, growList, h]
+      rw [hout]
+      exact ⟨.singleton ((isNonzero_iff hq).1 h), by simpa using ⟨K, hqK, hℓK⟩⟩
+    · have hout : out = [] := by simp [out, growList, h]
+      rw [hout]
+      exact ⟨.nil, by simp⟩
+  | cons x xs ih =>
+    intro out
+    rw [List.map_cons] at hxs
+    have hx0 : toReal x ≠ 0 := hxs.ne_zero _ (by simp)
+    have hx := isFinite_of_toReal_ne_zero hx0
+    obtain ⟨hs, ht, -, hm'⟩ := growStep hq hx hm
+    obtain ⟨hA, hB⟩ := growBound_margins hm
+    obtain ⟨k₀, hxk₀, hℓk₀⟩ := hhead x (by simp)
+    -- anything at most `|x|` is below the grid of the next component
+    have hnext : ∀ ℓ' : ℝ, ℓ' ≤ |toReal x| →
+        ∀ x' ∈ xs.head?, ∃ k : ℤ, Rounding.OnGrid k (toReal x') ∧ ℓ' < 2 ^ k := by
+      intro ℓ' hℓ' x' hx'
+      cases xs with
+      | nil => simp at hx'
+      | cons z zs =>
+        obtain rfl : z = x' := by simpa using hx'
+        obtain ⟨k, hk, hlt⟩ := (Rounding.nonoverlapping_cons_cons_iff.1 hxs).2.1
+        exact ⟨k, hk, hℓ'.trans_lt hlt⟩
+    have hℓx : ℓ ≤ |toReal x| := hℓk₀.le.trans (hxk₀.two_zpow_le_abs hx0)
+    -- `q`, `x`, and so `s`, `t`, are on the grid `K'`, which is above `ℓ`
+    have hℓK' : ℓ < 2 ^ min K k₀ := by
+      rcases min_choice K k₀ with h | h <;> rw [h] <;> assumption
+    obtain ⟨hsK', htK'⟩ := onGrid_twoSum hq hx hA hB (hqK.mono (min_le_left K k₀))
+      (hxk₀.mono (min_le_right K k₀))
+    by_cases htn : isNonzero (twoSum q x).2
+    · -- `t` is kept
+      have hout : out = toReal (twoSum q x).2 :: (growList (twoSum q x).1 xs).map toReal := by
+        simp [out, growList, htn]
+      obtain ⟨K'', hsK'', htK''⟩ := belowGrid_twoSum hq hx hA hB
+      obtain ⟨hrest, hrestHead⟩ := ih hs hxs.tail hm' hsK'' htK''
+        (hnext _ (abs_snd_twoSum_le_right hq hx hA hB))
+      rw [hout]
+      refine ⟨⟨?_, ?_⟩, ?_⟩
+      · intro y hy
+        rcases List.mem_cons.1 hy with rfl | hy
+        · exact (isNonzero_iff ht).1 htn
+        · exact hrest.ne_zero y hy
+      · cases hl : (growList (twoSum q x).1 xs).map toReal with
+        | nil => exact List.isChain_singleton _
+        | cons y l =>
+          rw [hl] at hrest hrestHead
+          exact List.isChain_cons_cons.2 ⟨hrestHead y (by simp), hrest.isChain⟩
+      · intro y hy
+        obtain rfl : toReal (twoSum q x).2 = y := by simpa using hy
+        exact ⟨_, htK', hℓK'⟩
+    · -- `t` is dropped
+      have hout : out = (growList (twoSum q x).1 xs).map toReal := by
+        simp [out, growList, htn]
+      rw [hout]
+      exact ih hs hxs.tail hm' hsK' hℓK' (hnext _ hℓx)
+
 end AdaptiveFloat
 
 end NumLean
