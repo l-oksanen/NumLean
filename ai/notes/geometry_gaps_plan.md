@@ -165,6 +165,42 @@ and passes on the FMA and double-double loops; a test covers `assertHotPath`; on
   `Lean.Compiler.IR.CompilerM`, so downstream packages need no Mathlib. `countIn` (default `family := true`,
   `boxed := false`) replaces the eight test-local copies.
 
+- **C-baseline harness** (`scripts/c_baseline.sh`, `Benchmarks/CBaseline/c_baseline.h`; usage in the script
+  header). `scripts/c_baseline.sh --bench NAME --lean 'CMD' (--c 'CMD' | --c-src FILE.c) --budget FILE
+  [--rounds 8] [--cpu 11] [--out perf/kernels/NAME.jsonl]`. It is never run from workflow checks or tests
+  of a phase (parallel builds skew timings); the self-test `Tests/CodegenFixtures/run.sh` uses fake sides
+  and makes no measurement of value. A line with `gated: false` that a phase quotes must be flagged as
+  ungated here, and the owner re-runs it on an idle machine when the numbers must be relied on.
+  - *C side.* `--c-src` is compiled with `leanc -O3 -DNDEBUG -mfma -ffp-contract=off -o OUT FILE.c -lm`
+    in a temporary directory outside the repository (never `.lake`). `leanc` is the toolchain's clang
+    (23.1; the system clang is 18.1.3) with Lean's flags, but has no libc headers, so
+    `Benchmarks/CBaseline/c_baseline.h` declares `printf`, `dprintf`, `malloc`, `free`, `strtoul`,
+    `clock_gettime`, `fma`, `fmaf`, `sqrt` by hand and provides `now_ns()` and
+    `print_line(kernel, n, ns_per_op)`.
+  - *Line format.* Each side prints on stdout only lines `kernel n ns_per_op` (three whitespace-separated
+    fields; `kernel` in `[A-Za-z0-9_.-]+`, `n` a positive integer, `ns_per_op` a decimal number);
+    everything else goes to stderr. Any other stdout line, a non-zero exit status, an empty stdout, a
+    repeated (`kernel`, `n`), or a set of (`kernel`, `n`) that differs between the sides or the rounds is
+    an error.
+  - *Budget format.* Lines `kernel max_ratio reason...` (`max_ratio` a positive number, the reason
+    required); blank lines and `#` comments are allowed. A measured kernel without a budget line, or a
+    budget line without a measurement, is an error.
+  - *Rounds.* An even number of rounds (an odd one is an error), the sides alternate: Lean first on even
+    rounds, C first on odd rounds, each pinned with `taskset -c CPU`. Before a round the gate waits for
+    both threads of the core of CPU to be at most `GATE_BUSY` (default 3) percent busy over 3 s of
+    `/proc/stat` and the 1-minute load below `GATE_LOAD` (default 6), for at most `GATE_TRIES` (default
+    40) tries 10 s apart; `GATE_TRIES=0` skips the gate. A round whose gate never opens runs anyway,
+    ungated. The per-kernel result is the median over the rounds of the per-round ratio lean/c, with the
+    median ns of each side.
+  - *Exit codes.* 0: every kernel within its `max_ratio`. 1: a budget failed; the JSON line is still
+    appended, with `ok: false`. 2: bad usage or bad output (including budget mismatches); nothing is
+    appended.
+  - *JSON line* appended to `--out` (default `perf/kernels/NAME.jsonl`, directory created): `time` (UTC),
+    `bench`, `commit`, `dirty`, `gated` (true exactly when every round passed the gate), `rounds`,
+    `rounds_gated`, `cpu`, `load_max` (largest 1-minute load seen at a gate), `c_flags` (empty for
+    `--c`), `lean_cmd`, `c_cmd` (for `--c-src` the compile command with `OUT` for the executable), `ok`,
+    and `kernels`: objects `kernel`, `n`, `lean_ns`, `c_ns`, `ratio`, `max_ratio`, `ok`.
+
 #### Removed names
 
 | Old | New |

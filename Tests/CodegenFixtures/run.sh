@@ -5,7 +5,12 @@
 # a missing file and an invalid spec exit 2. Machine-code checks: `fused.c` is compiled with `leanc -c`
 # into a temporary directory; `-mfma -ffp-contract=off` passes, `-mfma -ffp-contract=fast` fails
 # check (c) naming `plain_mul_add`, no `-mfma` fails check (a) naming `uses_fma`; a missing object and
-# a missing `objdump` exit 2.
+# a missing `objdump` exit 2. Harness (`scripts/c_baseline.sh`) with the fake sides fake_lean.sh and
+# fake_c.c (ratios 2.0 and 1.5), `--rounds 2 --cpu 0`, `--out` in the temporary directory: within
+# budget exits 0 and appends a valid JSON line; `GATE_TRIES=0` gives `gated: false`; an always-open gate
+# (`GATE_BUSY=101 GATE_LOAD=100000 GATE_TRIES=1`) gives `gated: true`; over budget exits 1 and still
+# appends; a malformed line, a changed set of kernels, a missing or incomplete budget and odd rounds
+# exit 2 and append nothing. Nothing under `perf/kernels` is written.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 check=(python3 -I scripts/codegen_check.py)
@@ -69,5 +74,50 @@ else
   PATH=/nonexistent "$(command -v python3)" -I scripts/codegen_check.py --spec $fix/fused.spec.json \
     --object "$tmp/ok.o" >/dev/null 2>&1; expect "missing objdump" 2 $?
 fi
+
+# The harness, with fake sides.
+touch "$tmp/stamp"
+base=(scripts/c_baseline.sh --bench fake --lean "bash $fix/fake_lean.sh" --c-src $fix/fake_c.c
+      --budget $fix/fake.budget --rounds 2 --cpu 0)
+jfield() { python3 -I -c 'import json,sys; print(json.loads(open(sys.argv[1]).read().splitlines()[-1])[sys.argv[2]])' "$1" "$2"; }
+
+out="$tmp/h1.jsonl"
+GATE_TRIES=0 "${base[@]}" --out "$out" >"$tmp/h1.log" 2>&1; expect "harness: within budget" 0 $?
+python3 -I -m json.tool "$out" >/dev/null 2>&1; expect "harness: the line is valid JSON" 0 $?
+[ "$(jfield "$out" gated)" = False ] && echo "ok: GATE_TRIES=0 is gated: false" || { echo "FAIL: GATE_TRIES=0 gated"; fail=1; }
+[ "$(jfield "$out" ok)" = True ] && echo "ok: ok: true" || { echo "FAIL: ok"; fail=1; }
+contains "harness: ratio of axpy" "$(cat "$tmp/h1.log")" 'axpy .*ratio +2\.000'
+contains "harness: ratio of dot" "$(cat "$tmp/h1.log")" 'dot .*ratio +1\.500'
+GATE_TRIES=0 "${base[@]}" --out "$out" >/dev/null 2>&1
+[ "$(wc -l <"$out")" -eq 2 ] && echo "ok: second run appends a second line" || { echo "FAIL: append"; fail=1; }
+
+out="$tmp/h2/sub/gated.jsonl"
+GATE_BUSY=101 GATE_LOAD=100000 GATE_TRIES=1 "${base[@]}" --out "$out" >/dev/null 2>&1; expect "harness: open gate" 0 $?
+[ "$(jfield "$out" gated)" = True ] && [ "$(jfield "$out" rounds_gated)" = 2 ] \
+  && echo "ok: open gate gives gated: true" || { echo "FAIL: gated true"; fail=1; }
+
+out="$tmp/h3.jsonl"
+printf 'axpy 1.5 too tight\ndot 2.0 fine\n' >"$tmp/tight.budget"
+GATE_TRIES=0 "${base[@]}" --budget "$tmp/tight.budget" --out "$out" >"$tmp/h3.log" 2>&1; expect "harness: over budget" 1 $?
+[ "$(wc -l <"$out")" -eq 1 ] && [ "$(jfield "$out" ok)" = False ] \
+  && echo "ok: over budget still appends, ok: false" || { echo "FAIL: over budget line"; fail=1; }
+contains "harness: names the kernel over budget" "$(cat "$tmp/h3.log")" 'axpy .*OVER BUDGET \(too tight\)'
+
+bad() { # description, then the arguments after the common ones (the output file must stay absent)
+  local d=$1; shift; rm -f "$tmp/bad.jsonl"
+  GATE_TRIES=0 "$@" --out "$tmp/bad.jsonl" >/dev/null 2>&1; expect "harness: $d" 2 $?
+  [ ! -e "$tmp/bad.jsonl" ] && echo "ok: harness: $d appends nothing" || { echo "FAIL: $d appended"; fail=1; }
+}
+bad "malformed stdout line" env FAKE_MODE=bad "${base[@]}"
+bad "different set of kernels" env FAKE_MODE=keys "${base[@]}"
+bad "missing budget file" "${base[@]}" --budget "$tmp/absent.budget"
+printf 'axpy 3.0 only one\n' >"$tmp/short.budget"
+bad "kernel without budget" "${base[@]}" --budget "$tmp/short.budget"
+printf 'axpy 3.0 a\ndot 3.0 b\nextra 3.0 c\n' >"$tmp/extra.budget"
+bad "budget without measurement" "${base[@]}" --budget "$tmp/extra.budget"
+bad "odd rounds" "${base[@]}" --rounds 3
+
+[ -z "$(find perf/kernels -newer "$tmp/stamp" 2>/dev/null)" ] && echo "ok: nothing written under perf/kernels" \
+  || { echo "FAIL: perf/kernels was written"; fail=1; }
 
 exit $fail
