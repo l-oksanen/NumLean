@@ -196,7 +196,7 @@ and passes on the FMA and double-double loops; a test covers `assertHotPath`; on
     appended, with `ok: false`. 2: bad usage or bad output (including budget mismatches); nothing is
     appended.
   - *JSON line* appended to `--out` (default `perf/kernels/NAME.jsonl`, directory created): `time` (UTC),
-    `bench`, `commit`, `dirty`, `gated` (true exactly when every round passed the gate), `rounds`,
+    `bench`, `commit`, `dirty` (true when the tree differs from HEAD outside `perf/kernels/`), `gated` (true exactly when every round passed the gate), `rounds`,
     `rounds_gated`, `cpu`, `load_max` (largest 1-minute load seen at a gate), `c_flags` (empty for
     `--c`), `lean_cmd`, `c_cmd` (for `--c-src` the compile command with `OUT` for the executable), `ok`,
     and `kernels`: objects `kernel`, `n`, `lean_ns`, `c_ns`, `ratio`, `max_ratio`, `ok`.

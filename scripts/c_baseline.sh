@@ -35,7 +35,8 @@
 # budget, or a budget without a measurement, is an error. One JSON line is appended to `--out`:
 #   time, bench, commit, dirty, gated, rounds, rounds_gated, cpu, load_max, c_flags, lean_cmd, c_cmd,
 #   ok, kernels: [{kernel, n, lean_ns, c_ns, ratio, max_ratio, ok}]
-# `gated` is true exactly when every round passed the gate. `c_flags` is empty for `--c`.
+# `gated` is true exactly when every round passed the gate. `c_flags` is empty for `--c`. `dirty` is
+# true when the working tree differs from HEAD outside `perf/kernels/` (the records themselves do not count).
 #
 # Exit code: 0 all kernels within budget; 1 a budget failed (the line is still appended, `ok` false);
 # 2 bad usage or bad output (no line appended).
@@ -224,7 +225,8 @@ kernels=$(awk -F'\t' '{ printf "%s{\"kernel\":\"%s\",\"n\":%s,\"lean_ns\":%s,\"c
   (NR > 1 ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ? "true" : "false") }' "$tmp/result.tsv")
 all_ok=true; awk -F'\t' '$7 == 0 { exit 1 }' "$tmp/result.tsv" || all_ok=false
 commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
-dirty=false; [ -n "$(git status --porcelain 2>/dev/null)" ] && dirty=true
+# dirty: the tree differs from HEAD outside perf/kernels/ (records appended by earlier runs do not count).
+dirty=false; [ -n "$(git status --porcelain -- ':(top)' ':(top,exclude)perf/kernels' 2>/dev/null)" ] && dirty=true
 gated_json=false; [ "$rounds_gated" -eq "$rounds" ] && gated_json=true
 line=$(printf '{"time":"%s","bench":"%s","commit":"%s","dirty":%s,"gated":%s,"rounds":%d,"rounds_gated":%d,"cpu":%d,"load_max":%s,"c_flags":"%s","lean_cmd":"%s","c_cmd":"%s","ok":%s,"kernels":[%s]}' \
   "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$bench" "$commit" "$dirty" "$gated_json" "$rounds" "$rounds_gated" "$cpu" \

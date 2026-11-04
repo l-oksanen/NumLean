@@ -133,11 +133,14 @@ the fixtures that must fail are in `Tests/CodegenFixtures/` (`bash Tests/Codegen
 
 ```
 scripts/c_baseline.sh --bench stensor_p2p \
-  --lean '.lake/build/bin/stensorP2PBenchmark --lines' \
+  --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/stensorP2PBenchmark --lines' \
   --c-src Benchmarks/CBaseline/stensor_p2p.c \
   --budget Benchmarks/CBaseline/stensor_p2p.budget [--rounds 8] [--cpu 11] [--out perf/kernels/stensor_p2p.jsonl]
 ```
 
+* The Lean executables link NumLean's native library dynamically, so the Lean side's command must put the
+  directory holding `libNumLeanNative.so` on `LD_LIBRARY_PATH` (`.lake/build/lib` in this repository), as
+  in the example; without it the executable exits 127.
 * `--lean 'CMD'` and `--c 'CMD'` (an executable already built) or `--c-src FILE.c` (compiled with
   `leanc -O3 -DNDEBUG -mfma -ffp-contract=off ... -lm` in a temporary directory). `leanc` has no libc
   headers, so the C source includes `Benchmarks/CBaseline/c_baseline.h` (prototypes, `now_ns`,
@@ -152,7 +155,8 @@ scripts/c_baseline.sh --bench stensor_p2p \
   `GATE_TRIES` (default 40, 10 s apart); `GATE_TRIES=0` skips the gate.
 * **Record.** One JSON line is appended to `--out` (default `perf/kernels/NAME.jsonl`): `time, bench,
   commit, dirty, gated, rounds, rounds_gated, cpu, load_max, c_flags, lean_cmd, c_cmd, ok,
-  kernels: [{kernel, n, lean_ns, c_ns, ratio, max_ratio, ok}]`.
+  kernels: [{kernel, n, lean_ns, c_ns, ratio, max_ratio, ok}]`. `dirty` is true when the working tree
+  differs from HEAD outside `perf/kernels/` (the records appended by earlier runs do not count).
 * **Exit code.** 0 within budget; 1 a budget failed (the line is still appended with `ok: false`);
   2 bad usage or bad output (nothing appended).
 
