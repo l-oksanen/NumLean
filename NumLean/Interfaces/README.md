@@ -319,9 +319,10 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/Tensor/Algebra/RealAction.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`,
     `NumLean/Data/Scalars/Complex64/NativeTensorAlgebra.lean` and
     `NumLean/Data/Scalars/AdaptiveFloat/Grow.lean` (`AdaptiveFloat.growImpl`: the run-time body of
-    `AdaptiveFloat.grow` takes `mu.toNat = e.comps.size` for `mu = e.comps.size.toUSize` as true,
-    because a buffer has fewer than `USize.size` elements; the loop `grow.loop` itself is the
-    verified one, `toList_grow`).
+    `AdaptiveFloat.grow`, and `AdaptiveFloat.foldCompsImpl`: that of `AdaptiveFloat.foldComps`;
+    both take `mu.toNat = e.comps.size` for `mu = e.comps.size.toUSize` as true, because a buffer
+    has fewer than `USize.size` elements; the loops `grow.loop` and `foldComps.loop` themselves
+    are the verified ones, `toList_grow` and `foldComps_eq_foldl`).
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and
     the `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic

@@ -58,6 +58,21 @@ open NumLean
 #guard (((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).grow (-1.0)).evalRat ==
   IEEEBinary.toRat (1e-30 : Float)
 
+/-! `foldComps` reads the components in order: the rational sum is `evalRat`, and a fold that
+conses gives the reversed list. -/
+
+#guard let e := ((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).grow 1e-60
+  e.size == 3 &&
+  e.foldComps (fun s x => s + IEEEBinary.toRat x) 0 == e.evalRat &&
+  e.foldComps (fun l x => IEEEBinary.toRat x :: l) [] == (e.toList.map IEEEBinary.toRat).reverse &&
+  e.foldComps (fun k _ => k + 1) 0 == 3
+#guard let e := ((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-10).grow 1e-20
+  e.size == 3 &&
+  e.foldComps (fun s x => s + IEEEBinary.toRat x) 0 == e.evalRat &&
+  e.foldComps (fun l x => IEEEBinary.toRat x :: l) [] == (e.toList.map IEEEBinary.toRat).reverse &&
+  e.foldComps (fun k _ => k + 1) 0 == 3
+#guard (AdaptiveFloat.empty : AdaptiveFloat Float).foldComps (fun k _ => k + 1) 0 == 0
+
 #guard ((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).size == 2
 #guard ((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).evalRat ==
   1 + IEEEBinary.toRat (1e-30 : Float32)

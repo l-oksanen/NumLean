@@ -108,6 +108,76 @@ theorem toList_grow (e : AdaptiveFloat F) (b : F) : (grow e b).toList = growList
     simp
   · simp [toList]
 
+/-! ### `foldComps`: the run-time loop over the components -/
+
+section FoldComps
+
+omit [ROps F] [IEEEBinary F]
+
+variable {β : Type}
+
+/-- The loop of `foldComps` over the components `i, i + 1, …, mu - 1` of `e`, with accumulator
+`acc`: a `USize` loop reading `e.uget i _`, no conversion of the payload. -/
+@[specialize] def foldComps.loop (g : β → F → β) (e : Buffer F) (mu : USize)
+    (hmu : mu.toNat = e.size) (i : USize) (acc : β) : β :=
+  if hi : i < mu then
+    have hi' : i.toNat < e.size := hmu ▸ USize.lt_iff_toNat_lt.mp hi
+    foldComps.loop g e mu hmu (i + 1) (g acc (e.uget i hi'))
+  else acc
+termination_by e.size - i.toNat
+decreasing_by have := USize.toNat_add_one_of_lt hi; omega
+
+/-- `foldComps.loop` is `List.foldl` on the components from `i` on. -/
+theorem foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size)
+    (i : USize) (acc : β) :
+    foldComps.loop g e mu hmu i acc = (e.toArray.toList.drop i.toNat).foldl g acc := by
+  fun_induction foldComps.loop g e mu hmu i acc with
+  | case1 i acc hi hi' ih =>
+    have hlen : i.toNat < e.toArray.toList.length := by simpa using hi'
+    have hdrop : e.toArray.toList.drop i.toNat =
+        e.uget i hi' :: e.toArray.toList.drop (i + 1).toNat := by
+      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.uget_eq_get,
+        Buffer.get_eq_getElem_toArray]
+      simp only [Array.getElem_toList]
+    rw [ih, hdrop, List.foldl_cons]
+  | case2 i acc hi =>
+    have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
+    rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat))]
+    rfl
+
+/-- `foldComps` with the bound `e.comps.size < USize.size` checked: the verified loop. Otherwise
+(no allocation holds that many components) the spec fallback. -/
+@[inline] def foldCompsCore (g : β → F → β) (init : β) (e : AdaptiveFloat F) : β :=
+  if hm : e.comps.size < USize.size then
+    foldComps.loop g e.comps (USize.ofNatLT _ hm) (USize.toNat_ofNatLT ..) 0 init
+  else
+    e.toList.foldl g init
+
+/-- Run-time body of `foldComps`, attached with `@[implemented_by]`: the same loop with the bound
+`e.comps.size.toUSize`. Sound for the reason given at `growImpl`: a buffer has fewer than
+`USize.size` elements, and `lcProof` is the equation `mu.toNat = e.size` that the spec branch of
+`foldCompsCore` has checked. -/
+@[inline] unsafe def foldCompsImpl (g : β → F → β) (init : β) (e : AdaptiveFloat F) : β :=
+  foldComps.loop g e.comps e.comps.size.toUSize lcProof 0 init
+
+/-- The left fold of `g` over the components of `e`, in order, without converting the payload to a
+list or an array. The one run-time loop that the operations of `AdaptiveFloat` use to read all
+components (`foldComps_eq_foldl`). -/
+@[implemented_by foldCompsImpl] def foldComps (g : β → F → β) (init : β) (e : AdaptiveFloat F) :
+    β :=
+  foldCompsCore g init e
+
+/-- `foldComps` is the left fold over `toList`, for all arguments. -/
+theorem foldComps_eq_foldl (g : β → F → β) (init : β) (e : AdaptiveFloat F) :
+    foldComps g init e = e.toList.foldl g init := by
+  unfold foldComps foldCompsCore
+  split_ifs with hm
+  · rw [foldComps_loop_eq]
+    simp [toList]
+  · rfl
+
+end FoldComps
+
 /-! ### The carry bound and exactness -/
 
 /-- The bound on every carry and component of the loop `growList q xs`:
