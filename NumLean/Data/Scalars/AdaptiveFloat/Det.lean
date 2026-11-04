@@ -3,6 +3,7 @@ module
 public import NumLean.Data.Scalars.AdaptiveFloat.InputRange
 public import NumLean.Data.Scalars.AdaptiveFloat.Scalar
 public import NumLean.Data.STensor.Map
+public import NumLean.Data.STensor.Perm
 @[expose] public section
 
 /-!
@@ -15,8 +16,14 @@ induction on the Laplace recursion `STensor.detFn`.
 * `altSum_spec`: the alternating sum of `k + 1` values `Within T g` is `Within (T + 2 k) g`, with the
   exact value. By `STensor.unrolledAltSum_induction`, because `AdaptiveFloat F` is not a ring and
   `unrolledAltSum_eq_sum` does not apply.
+* `sumAll_spec`: the same for the sum with every sign `+` (`STensor.unrolledSum`), with the grading
+  `Within (T + 2 k) g`.
+* `laplaceTerm_spec`: the side conditions of one term `a 0 j * minor j` of the Laplace expansion,
+  shared by `detFn_spec` and `permFn_spec`.
 * `detFn_spec`: the recursion, on component functions. The grading is
   `Within (r.detMagExp k) (k g)`, with `detMagExp k = k U + k² - 1` (`detMagExp_succ`).
+* `permFn_spec`: the same recursion for the permanent (every sign `+`), under the same
+  `SupportsDegree` (the same grading and step count), `within_perm`, `eval_perm`, `nonoverlapping_perm`.
 * `within_det`, `eval_det`, `nonoverlapping_det`, `sign_det`, `size_det_eq_zero_iff`: the theorems on
   `STensor`. The value is stated through the image `A.toReal` in `ℝ`, because `matrixEquiv` needs a
   `CommRing`. An exactly singular matrix gives the empty value.
@@ -74,7 +81,99 @@ theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     rw [Finset.sum_range_succ, ← hx.2, hG, ← sub_eq_add_neg]
     exact hse
 
+/-- **The sum is exact and graded.** The sum `f 0 + f 1 + …` of `k + 1` values `Within T g` is
+`Within (T + 2 k) g`, under the same side conditions as `altSum_spec`. By
+`STensor.unrolledAltSum_induction` at `STensor.addAsSub`, as `unrolledAltSum` there is
+`unrolledSum` (`STensor.unrolledAltSum_addAsSub`). -/
+theorem sumAll_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
+    (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
+    (hk : ∀ j, GrowBudget F (f j).size) :
+    Within (T + 2 * k) g (STensor.unrolledSum f) ∧
+      (STensor.unrolledSum f).eval = ∑ j : Fin (k + 1), (f j).eval := by
+  let G : ℕ → ℝ := fun i => if h : i < k + 1 then (f ⟨i, h⟩).eval else 0
+  have hsum : ∑ j : Fin (k + 1), (f j).eval = ∑ i ∈ Finset.range (k + 1), G i := by
+    rw [← Fin.sum_univ_eq_sum_range]
+    exact Finset.sum_congr rfl fun j _ => by
+      simp only [G, j.isLt, ↓reduceDIte, Fin.eta]
+  have hexp : ∀ j : ℕ, max (T + 2 * (j : ℤ)) T + 2 = T + 2 * ((j + 1 : ℕ) : ℤ) := fun j => by
+    rw [max_eq_left (by omega)]
+    push_cast
+    ring
+  rw [hsum, ← STensor.unrolledAltSum_addAsSub]
+  let _ : Sub (AdaptiveFloat F) := STensor.addAsSub
+  have step : ∀ (j : ℕ) (hj : j + 1 < k + 1) (x : AdaptiveFloat F),
+      (Within (T + 2 * (j : ℤ)) g x ∧ x.eval = ∑ i ∈ Finset.range (j + 1), G i) →
+      (Within (T + 2 * ((j + 1 : ℕ) : ℤ)) g (sum x (f ⟨j + 1, hj⟩)) ∧
+        (sum x (f ⟨j + 1, hj⟩)).eval = ∑ i ∈ Finset.range (j + 1 + 1), G i) := by
+    intro j hj x hx
+    have hfit : FitsMargin F (max (T + 2 * (j : ℤ)) T + 2) :=
+      hV.mono (by rw [hexp]; omega)
+    obtain ⟨hs, hse⟩ := sum_spec hx.1 (hf ⟨j + 1, hj⟩) hfit (hk _)
+    rw [hexp, min_self] at hs
+    refine ⟨hs, ?_⟩
+    have hG : G (j + 1) = (f ⟨j + 1, hj⟩).eval := by
+      simp only [G, hj, ↓reduceDIte]
+    rw [Finset.sum_range_succ, ← hx.2, hG]
+    exact hse
+  refine STensor.unrolledAltSum_induction
+    (motive := fun j x => Within (T + 2 * (j : ℤ)) g x ∧ x.eval = ∑ i ∈ Finset.range (j + 1), G i)
+    f (zero_add_eq _) ⟨by simpa using hf 0, by simp [G]⟩ ?_ ?_
+  · intro j hj x hx _
+    exact step j hj x hx
+  · intro j hj x hx _
+    exact step j hj x hx
+
 variable {r : InputRange}
+
+/-- **One term of the Laplace expansion**: if the entries are `Within r.magExp r.gridExp`, the minor
+is `Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and `r.SupportsDegree F (m + 2)`, then the
+term `a 0 j * minor` is `Within (r.magExp + r.detMagExp (m + 1) + 1) ((m + 2) * r.gridExp)` with
+value the product of the values, and it is within the budget of `grow` calls of the sum of the
+terms. The side conditions are derived here once, for the determinant and the permanent. -/
+theorem laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
+    (a : Fin (m + 1 + 1) → Fin (m + 1 + 1) → AdaptiveFloat F)
+    (ha : ∀ i j, Within r.magExp r.gridExp (a i j))
+    (minor : Fin (m + 1 + 1) → AdaptiveFloat F)
+    (hminor : ∀ j, Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) (minor j))
+    (j : Fin (m + 1 + 1)) :
+    Within (r.magExp + r.detMagExp (m + 1) + 1) (((m + 1 + 1 : ℕ) : ℤ) * r.gridExp)
+        (a 0 j * minor j) ∧
+      (a 0 j * minor j).eval = (a 0 j).eval * (minor j).eval ∧
+      GrowBudget F (a 0 j * minor j).size := by
+  have hU := hr.mag_nonneg
+  have hg := hr.grid_nonpos
+  let S := r.detSize (m + 1 + 1)
+  have hT : r.magExp + r.detMagExp (m + 1) + 1 + 2 * ((m + 1 : ℕ) : ℤ) =
+      r.detMagExp (m + 1 + 1) := (r.detMagExp_succ (m + 1)).symm
+  have hTle : r.magExp + r.detMagExp (m + 1) + 1 ≤ r.detMagExp (m + 1 + 1) := by
+    rw [← hT]; omega
+  have hgrid : r.gridExp + ((m + 1 : ℕ) : ℤ) * r.gridExp = ((m + 1 + 1 : ℕ) : ℤ) * r.gridExp := by
+    push_cast; ring
+  have hexact : ProductExact F (r.gridExp + ((m + 1 : ℕ) : ℤ) * r.gridExp) := by
+    rw [hgrid]; exact hr.productExact
+  have hfit : FitsMargin F (r.magExp + r.detMagExp (m + 1) + 1) := hr.fitsMargin.mono hTle
+  -- the sizes of the operands of `mul`
+  have hentry : (a 0 j).size ≤ S := by
+    have h1 : Within (r.detMagExp 1) ((1 : ℕ) * r.gridExp) (a 0 j) := by
+      rw [InputRange.detMagExp_one]; simpa using ha 0 j
+    exact (InputRange.size_le_detSize h1).trans (InputRange.detSize_mono hU hg (by omega))
+  have hminorSize : (minor j).size ≤ S :=
+    (InputRange.size_le_detSize (hminor j)).trans (InputRange.detSize_mono hU hg (by omega))
+  have hbudget : GrowBudget F (4 * (a 0 j).size * (minor j).size + 1) := by
+    refine hr.growBudget.mono ?_
+    have := Nat.mul_le_mul hentry hminorSize
+    have hS : r.detSize (m + 1 + 1) = S := rfl
+    rw [hS]
+    nlinarith
+  have h := mul_spec (ha 0 j) (hminor j) hexact hfit hbudget
+  rw [hgrid] at h
+  refine ⟨h.1, h.2, ?_⟩
+  refine hr.growBudget.mono ?_
+  have h' : (a 0 j * minor j).size ≤ r.detSize (m + 1 + 1) :=
+    InputRange.size_le_detSize (h.1.mono hTle le_rfl)
+  have hS : r.detSize (m + 1 + 1) = S := rfl
+  rw [hS] at h' ⊢
+  nlinarith
 
 /-- **The Laplace recursion is exact and graded**, for every size: if the entries `a i j` are
 `Within r.magExp r.gridExp` and `r.SupportsDegree F (m + 1)`, then `detFn (m + 1) a` is
@@ -94,60 +193,60 @@ theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     exact ⟨by simpa using ha 0 0, by simp [Matrix.det_unique]⟩
   | succ m ih =>
     intro d
-    have hU := hr.mag_nonneg
-    have hg := hr.grid_nonpos
-    let S := r.detSize (m + 1 + 1)
-    let T : ℤ := r.magExp + r.detMagExp (m + 1) + 1
-    have hT : T + 2 * ((m + 1 : ℕ) : ℤ) = r.detMagExp (m + 1 + 1) :=
-      (r.detMagExp_succ (m + 1)).symm
-    have hTle : T ≤ r.detMagExp (m + 1 + 1) := by rw [← hT]; omega
-    have hgrid : r.gridExp + ((m + 1 : ℕ) : ℤ) * r.gridExp = ((m + 1 + 1 : ℕ) : ℤ) * r.gridExp := by
-      push_cast; ring
-    have hexact : ProductExact F (r.gridExp + ((m + 1 : ℕ) : ℤ) * r.gridExp) := by
-      rw [hgrid]; exact hr.productExact
-    have hfit : FitsMargin F (r.magExp + r.detMagExp (m + 1) + 1) := hr.fitsMargin.mono hTle
+    have hT : r.magExp + r.detMagExp (m + 1) + 1 + 2 * ((m + 1 : ℕ) : ℤ) =
+        r.detMagExp (m + 1 + 1) := (r.detMagExp_succ (m + 1)).symm
     -- the minors, by the induction hypothesis
     let minor (j : Fin (m + 1 + 1)) : AdaptiveFloat F :=
       STensor.detFn (m + 1) fun i k => a i.succ (j.succAbove k)
     have hminor (j : Fin (m + 1 + 1)) := ih hr.pred (fun i k => a i.succ (j.succAbove k))
       (fun i k => ha _ _)
-    -- the sizes of the operands of `mul`
-    have hentry (i j : Fin (m + 1 + 1)) : (a i j).size ≤ S := by
-      have h1 : Within (r.detMagExp 1) ((1 : ℕ) * r.gridExp) (a i j) := by
-        rw [InputRange.detMagExp_one]; simpa using ha i j
-      exact (InputRange.size_le_detSize h1).trans (InputRange.detSize_mono hU hg (by omega))
-    have hminorSize (j : Fin (m + 1 + 1)) : (minor j).size ≤ S :=
-      (InputRange.size_le_detSize (hminor j).1).trans (InputRange.detSize_mono hU hg (by omega))
-    have hbudget (j : Fin (m + 1 + 1)) :
-        GrowBudget F (4 * (a 0 j).size * (minor j).size + 1) := by
-      refine hr.growBudget.mono ?_
-      have := Nat.mul_le_mul (hentry 0 j) (hminorSize j)
-      have hS : r.detSize (m + 1 + 1) = S := rfl
-      rw [hS]
-      nlinarith
     -- the terms of the alternating sum
     let term (j : Fin (m + 1 + 1)) : AdaptiveFloat F := a 0 j * minor j
-    have hterm (j : Fin (m + 1 + 1)) :
-        Within T (((m + 1 + 1 : ℕ) : ℤ) * r.gridExp) (term j) ∧
-          (term j).eval = (a 0 j).eval * (minor j).eval := by
-      have h := mul_spec (ha 0 j) (hminor j).1 hexact hfit (hbudget j)
-      rw [hgrid] at h
-      exact h
-    have htermSize (j : Fin (m + 1 + 1)) : GrowBudget F (term j).size := by
-      refine hr.growBudget.mono ?_
-      have h := InputRange.size_le_detSize ((hterm j).1.mono hTle le_rfl)
-      have hS : r.detSize (m + 1 + 1) = S := rfl
-      rw [hS] at h ⊢
-      nlinarith
+    have hterm (j : Fin (m + 1 + 1)) := laplaceTerm_spec hr a ha minor (fun j => (hminor j).1) j
     have hd : d = STensor.unrolledAltSum term := rfl
     obtain ⟨hw, hv⟩ := altSum_spec term (fun j => (hterm j).1)
-      (by rw [hT]; exact hr.fitsMargin) htermSize
+      (by rw [hT]; exact hr.fitsMargin) (fun j => (hterm j).2.2)
     rw [hT] at hw
     rw [hd]
     refine ⟨hw, ?_⟩
     rw [hv, Matrix.det_succ_row_zero]
     refine Finset.sum_congr rfl fun j _ => ?_
-    rw [(hterm j).2, (hminor j).2, mul_assoc]
+    rw [(hterm j).2.1, (hminor j).2, mul_assoc]
+    rfl
+
+/-- **The permanent recursion is exact and graded**, for every size, under the same conditions as
+`detFn_spec`: every sign is `+`, so the grading and the step count are those of the determinant. -/
+theorem permFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
+    (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
+    (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
+    let d := STensor.permFn (m + 1) a
+    Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) d ∧
+      d.eval = (Matrix.of fun i j => (a i j).eval).permanent := by
+  induction m with
+  | zero =>
+    intro d
+    have hd : d = a 0 0 := rfl
+    rw [hd, InputRange.detMagExp_one]
+    exact ⟨by simpa using ha 0 0, by simp [Matrix.permanent_unique]⟩
+  | succ m ih =>
+    intro d
+    have hT : r.magExp + r.detMagExp (m + 1) + 1 + 2 * ((m + 1 : ℕ) : ℤ) =
+        r.detMagExp (m + 1 + 1) := (r.detMagExp_succ (m + 1)).symm
+    let minor (j : Fin (m + 1 + 1)) : AdaptiveFloat F :=
+      STensor.permFn (m + 1) fun i k => a i.succ (j.succAbove k)
+    have hminor (j : Fin (m + 1 + 1)) := ih hr.pred (fun i k => a i.succ (j.succAbove k))
+      (fun i k => ha _ _)
+    let term (j : Fin (m + 1 + 1)) : AdaptiveFloat F := a 0 j * minor j
+    have hterm (j : Fin (m + 1 + 1)) := laplaceTerm_spec hr a ha minor (fun j => (hminor j).1) j
+    have hd : d = STensor.unrolledSum term := STensor.permFn_add_two a
+    obtain ⟨hw, hv⟩ := sumAll_spec term (fun j => (hterm j).1)
+      (by rw [hT]; exact hr.fitsMargin) (fun j => (hterm j).2.2)
+    rw [hT] at hw
+    rw [hd]
+    refine ⟨hw, ?_⟩
+    rw [hv, Matrix.permanent_succ_row_zero]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [(hterm j).2.1, (hminor j).2]
     rfl
 
 /-- The entries of `A` are `Within r.magExp r.gridExp`: the hypothesis of the exact determinant. -/
@@ -196,6 +295,37 @@ theorem sign_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
 theorem size_det_eq_zero_iff (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     A.det.size = 0 ↔ (STensor.matrixEquiv A.toReal).det = 0 := by
   rw [← eval_det hA hr, eval_eq_zero_iff (nonoverlapping_det hA hr)]
+
+/-- **The grading of the exact permanent**: for `n ≥ 1`, `perm A` is
+`Within (r.detMagExp n) (n * r.gridExp)`. At `n = 0`, `perm A = 1`, which is not on that range. -/
+theorem within_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
+    Within (r.detMagExp n) (n * r.gridExp) A.perm := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  rw [STensor.perm_eq_permFn]
+  exact (permFn_spec hr _ fun i j => hA i j i.2 j.2).1
+
+/-- **The exact permanent**: the value of `perm A` is the permanent of the image of `A` in `ℝ`, for
+every `n`. -/
+theorem eval_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.perm.eval = (STensor.matrixEquiv A.toReal).permanent := by
+  rw [STensor.perm_eq_permFn]
+  cases n with
+  | zero =>
+    show (1 : AdaptiveFloat F).eval = _
+    rw [eval_one]
+    simp [Matrix.permanent_isEmpty]
+  | succ m =>
+    rw [(permFn_spec hr (fun i j => A[(i, j)]) fun i j => hA i j i.2 j.2).2]
+    congr 1
+
+/-- The components of `perm A` are nonoverlapping, for every `n`. -/
+theorem nonoverlapping_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.perm.Nonoverlapping := by
+  cases n with
+  | zero =>
+    rw [STensor.perm_eq_permFn]
+    exact nonoverlapping_one
+  | succ m => exact (within_perm hA hr (by omega)).nonoverlapping
 
 end AdaptiveFloat
 

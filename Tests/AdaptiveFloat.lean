@@ -593,6 +593,29 @@ private def entry (i j : ℕ) : ℤ := ((i * 3 + j * 5 + i * j) % 7 : ℕ) - 2 +
   let B : STensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
   A.perm.evalRat == B.perm
 
+-- `perm` at `h(2, 2)`, `h(4, 4)`, `Float32`, and dyadic entries with a nonzero error term
+#guard
+  let A : STensor (AdaptiveFloat Float) h(2, 2) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : STensor ℚ h(2, 2) := ⊞ i j => (entry i j : ℚ)
+  A.perm.evalRat == B.perm && A.perm.isNonoverlapping
+
+#guard
+  let A : STensor (AdaptiveFloat Float) h(4, 4) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : STensor ℚ h(4, 4) := ⊞ i j => (entry i j : ℚ)
+  A.perm.evalRat == B.perm && A.perm.isNonoverlapping
+
+#guard
+  let A : STensor (AdaptiveFloat Float32) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float32)
+  let B : STensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
+  A.perm.evalRat == B.perm && A.perm.isNonoverlapping
+
+#guard
+  let A : STensor (AdaptiveFloat Float) h(3, 3) :=
+    ⊞ i j => AdaptiveFloat.ofFloat ((entry i j : Float) / 1024 + 0.1)
+  let B : STensor ℚ h(3, 3) :=
+    ⊞ i j => IEEEBinary.toRat ((entry i j : Float) / 1024 + 0.1)
+  A.perm.evalRat == B.perm && A.perm.isNonoverlapping && 1 < A.perm.size
+
 end DetTests
 
 end NumLean.Tests.AdaptiveFloat
