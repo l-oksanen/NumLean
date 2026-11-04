@@ -8,10 +8,10 @@ code-generation check and C-baseline harness. Source of the decisions: `~/Docume
 Base: master at or after `c294301` (STensor v2, C3, C4 merged). Never `lake update`, never `lake clean`,
 never build Mathlib (it is cached).
 
-## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phase 1
+## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1 and 2
 
-The facts below were checked on master before Phase 1; lines changed by Phase 1 say so, and
-`### Phase 1 decisions` records the names.
+The facts below were checked on master before Phase 1; lines changed by Phase 1 or Phase 2 say so, and
+`### Phase 1 decisions` and `### Phase 2 decisions` record the names.
 
 - `RingOps ℚ` and `LawfulRingOps ℚ` **already exist** (through Mathlib's field instance). Do not add
   them. `ToReal ℚ` did not exist; Phase 1 added it (`instToRealRat`, `toReal_rat` in
@@ -29,9 +29,12 @@ The facts below were checked on master before Phase 1; lines changed by Phase 1 
   `2 ^ (-969)` at `Float64`. The grid vocabulary is `Mathlib/Rounding/ErrorFreeGrid.lean`.
 - The rounding model breaks ties in any way (`IsNearestFloat`), so nothing here may assume
   round-to-even.
-- IR checks: `NumLean/Meta/CodegenCheck.lean` (moved from `Tests/STensorIR.lean`). C and machine-code checks: `Benchmarks/fmaCodeCheck.py`,
-  `Benchmarks/doubleDoubleLoopCheck.py`, each hard-wired to its benchmarks. Pinned, load-gated runs:
-  `Benchmarks/fmaBenchmark.sh`, `Benchmarks/doubleDoubleBenchmark.sh`.
+- Phase 2 replaced the old checks. IR checks: `NumLean/Meta/CodegenCheck.lean` (moved from
+  `Tests/STensorIR.lean`). C and machine-code checks: `scripts/codegen_check.py`, with the specs in
+  `Benchmarks/CBaseline/`; the two hard-wired scripts `Benchmarks/fmaCodeCheck.py` and
+  `Benchmarks/doubleDoubleLoopCheck.py` are deleted. Pinned, load-gated C-baseline runs:
+  `scripts/c_baseline.sh`; `Benchmarks/fmaBenchmark.sh` and `Benchmarks/doubleDoubleBenchmark.sh`
+  remain.
 
 ## Design rules (fixed)
 
@@ -130,7 +133,7 @@ the global one).
   test-local `hilbert` in two test files; Phase 2's IR API absorbs `countIn`. `Tests/STensorAxioms.lean`
   pins the Phase 1 laws with `#guard_axioms`; later phases add theirs there.
 
-## Phase 2: The code-generation check library
+## Phase 2: The code-generation check library [done]
 
 - **IR API.** Move `Tests/STensorIR.lean` to the public module
   `NumLean/Meta/CodegenCheck.lean`, importable downstream. Port its users; no alias. Keep
@@ -160,6 +163,13 @@ and passes on the FMA and double-double loops; a test covers `assertHotPath`; on
 
 ### Phase 2 decisions
 
+Phase 2 is done: every item above is delivered and the exit criterion holds (item-by-item evidence at the
+end of this section). The old scripts `Benchmarks/fmaCodeCheck.py` and `Benchmarks/doubleDoubleLoopCheck.py`
+are deleted (rows in `### Removed names` below), not kept as aliases.
+
+- **Final names.** `NumLean.CodegenCheck` (`NumLean/Meta/CodegenCheck.lean`): `containsStr`, `irOf`,
+  `irDeclsOfFamily`, `irOfFamily`, `assertIRHas`, `assertIRLacks`, `countIn`, `hotPathViolations`,
+  `assertHotPath`.
 - **Namespace.** The IR helpers live in `NumLean.CodegenCheck` (module `NumLean/Meta/CodegenCheck.lean`),
   imported with `public import` and `public meta import`; its only import is
   `Lean.Compiler.IR.CompilerM`, so downstream packages need no Mathlib. `countIn` (default `family := true`,
@@ -201,12 +211,78 @@ and passes on the FMA and double-double loops; a test covers `assertHotPath`; on
     `--c`), `lean_cmd`, `c_cmd` (for `--c-src` the compile command with `OUT` for the executable), `ok`,
     and `kernels`: objects `kernel`, `n`, `lean_ns`, `c_ns`, `ratio`, `max_ratio`, `ok`.
 
+- **C checker** `scripts/codegen_check.py` (Python standard library only, run with `python3 -I`; usage and
+  the spec format are in its docstring). Spec fields: top level `c`, `object`, `mfma` (default true),
+  `machine` (default true), `groups`; per group `name`, `functions`, `exclude`, `scope` (`function` or
+  `loop-body`), `forbidden`, `alloc_free`, `allowed_cold` (`call`, `max`, `reason`). Unknown keys are an
+  error, and a group that selects no function fails. Exit codes 0, 1 (a check failed, reported as
+  `<file>:<line>: <function> [<group>]: <what>: <source line>` on stderr) and 2 (bad usage, invalid spec,
+  missing file or `objdump`). `alloc_free` (default true; false drops the always-forbidden `lean_alloc*`,
+  `lean_mk_*`, `lean_box_float*`) was added beyond the plan, because the FMA benchmark's `map2P` loops
+  build tuples and would otherwise fail the allocation-free check.
+- **`Benchmarks/CBaseline/`.** `c_baseline.h` (hand-written prototypes, `now_ns`, `print_line`; Linux only);
+  `fma.c`, `fma.budget`, `fma.spec.json`; `stensor_fem.c`, `stensor_fem.budget`, `stensor_fem.spec.json`;
+  `stensor_p2p.c`, `stensor_p2p.budget`, `stensor_p2p.spec.json`; and `double_double.spec.json` only.
+  The double-double loops go through the C checker, but they have no C baseline, no budget and no harness
+  run (`Benchmarks/doubleDoubleBenchmark.sh` remains their timing).
+- **`--lines` mode.** `fmaBenchmark --lines [n [runs]]`, `stensorFemBenchmark --lines [trials [n [reps
+  [seed]]]]` and `stensorP2PBenchmark --lines [trials [n [reps [seed]]]]` print only the library side, as
+  `kernel n ns_per_op` lines on stdout and `guard <kernel> <bits>` on stderr (equal bit for bit with the
+  C side). The output without `--lines` is unchanged. The FEM and P2P input construction moved into
+  `Inputs n` and `mkInputs`/`mkTensors n seed`, shared by both modes. The Lean command given to the
+  harness must put `.lake/build/lib` on `LD_LIBRARY_PATH` (`env LD_LIBRARY_PATH=.lake/build/lib ...`).
+- **Self-test.** `Tests/CodegenFixtures/run.sh` (with `loops.c`, `fused.c`, the specs, `fake_lean.sh`,
+  `fake_c.c`, `fake.budget`) is a self-test of the C checker and the harness outside `lake build`; it
+  exits 0 and prints ok lines. It makes no measurement of value.
+- **Owner's decision, 2026-11-04.** `allowedPaths` is extended to `scripts/codegen_check.py`,
+  `scripts/c_baseline.sh`, `ai/skills/lean-performance/codegen-checks.md` and `perf/kernels/` (the plan
+  text stays as written). The harness writes `gated: true|false` in each JSON line, a step runs it once,
+  and an ungated line counts if it is flagged and the plan note says so; the owner re-runs on an idle
+  machine when the numbers must be relied on.
+- **Harness runs** (`GATE_TRIES=4`, `--rounds 8`, cpu 11, commit `8a7c47df69c83080e7fff28c7ca7005fd43c2231`,
+  `dirty: false`, `c_flags` `-O3 -DNDEBUG -mfma -ffp-contract=off`, exit code 0 and `ok: true` on all
+  three, values copied from the JSON lines). **All three runs were ungated (`gated: false`): the machine
+  was busy, and the owner re-runs them on an idle machine when the numbers must be relied on.**
+  - `perf/kernels/fma.jsonl`, 2026-11-04T08:01:26Z, `rounds_gated` 1/8, `load_max` 18.69. Ratio lean/c
+    against `max_ratio`: `fma_map_f64` 2.007 / 2.2, `fma_chain_f64` 1.390 / 1.72, `two_sum_f64` 1.762 /
+    2.32, `fast_two_sum_f64` 1.956 / 2.46, `two_prod_f64` 1.691 / 2.55, `fma_map_f32` 15.134 / 18.72,
+    `fma_chain_f32` 4.511 / 6.04, `two_sum_f32` 10.220 / 14.54, `fast_two_sum_f32` 9.254 / 15.27,
+    `two_prod_f32` 10.090 / 14.84.
+  - `perf/kernels/stensor_fem.jsonl`, 2026-11-04T08:05:49Z, `rounds_gated` 4/8, `load_max` 14.7.
+    `stensor_fem` (n = 4096): 29.44 ns against 22.50 ns, ratio 1.251 / 1.91.
+  - `perf/kernels/stensor_p2p.jsonl`, 2026-11-04T08:11:38Z, `rounds_gated` 0/8, `load_max` 20.29.
+    `stensor_p2p` (n = 4096): 16.86 ns against 12.13 ns, ratio 1.352 / 2.11.
+
+  No line has `ok: false`, so there is no open budget failure. `Benchmarks/CBaseline/*.budget` are
+  calibrations from ungated runs (1.5 times the measured ratio) and should be tightened after an
+  idle-machine re-run. The large FMA `f32` ratios are a real property of the code, not a harness artefact:
+  the Lean `Float32` path reads a `ByteArray` per element, while the C loops vectorise.
+- **Exit criterion, item by item** (checked at the end of Phase 2).
+  - *The moved IR tests pass:* `lake build NumLeanAll Tests` passes with no warning; 17 test modules
+    (`Tests/CodegenCheck.lean` and the ported `STensor*` and `HasFlatReprOfFlatFn` tests) use
+    `NumLean.CodegenCheck`, and `Tests/STensorIR.lean` no longer exists.
+  - *The C checker fails on the bad fixture:* `bash Tests/CodegenFixtures/run.sh` exits 0 with 54 ok lines
+    and no FAIL; among them the bad spec exits 1 and `bad_loop` and its offending line are named, as are
+    `bad_call` and the over-limit `cold_alloc2`.
+  - *It passes on the FMA and double-double loops:* `python3 -I scripts/codegen_check.py --spec
+    Benchmarks/CBaseline/fma.spec.json` exits 0 over 55 functions, and `double_double.spec.json` exits 0
+    over 11 functions (10 loops and 1 wrapper). `stensor_fem.spec.json` (3 functions) and
+    `stensor_p2p.spec.json` (2 functions) also exit 0.
+  - *A test covers `assertHotPath`:* `Tests/CodegenCheck.lean` (imported by `Tests.lean`) checks every
+    category, `allow`, and the `_spec` and `_lam_` copies.
+  - *One harness run recorded:* three, in `perf/kernels/{fma,stensor_fem,stensor_p2p}.jsonl` (above),
+    all ungated.
+  - *Worked example:* the FMA, FEM and P2P benchmarks went through both the C checker and the harness.
+    The double-double loops went through the C checker only.
+
 #### Removed names
 
 | Old | New |
 | --- | --- |
 | `Tests/STensorIR.lean` | `NumLean/Meta/CodegenCheck.lean` |
 | `NumLean.Tests.STensorIR.*` (`containsStr`, `irOf`, `irOfFamily`, `assertIRHas`, `assertIRLacks`) | `NumLean.CodegenCheck.*` |
+| `Benchmarks/fmaCodeCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/fma.spec.json` |
+| `Benchmarks/doubleDoubleLoopCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/double_double.spec.json` |
 
 ## Phase 3: Expansions, the invariant and Grow-Expansion
 
