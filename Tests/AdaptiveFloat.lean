@@ -372,6 +372,38 @@ private def gF64 : AdaptiveFloat Float := (AdaptiveFloat.ofFloat (1.0 : Float)).
 #guard (AdaptiveFloat.scale fF64 (1.0 : Float)).toList.map IEEEBinary.toRat == fF64.toList.map IEEEBinary.toRat
 #guard (AdaptiveFloat.scale fF64 (3.0 : Float)).size ≤ 2 * fF64.size
 #guard (AdaptiveFloat.sum (AdaptiveFloat.scale eF64 (0.1 : Float)) (AdaptiveFloat.scale eF64 (-0.1 : Float))).size == 0
+
+-- `mul`: exact value and invariant on multi-component operands
+#guard (AdaptiveFloat.mul eF64 fF64).evalRat == eF64.evalRat * fF64.evalRat
+#guard (AdaptiveFloat.mul eF64 fF64).isNonoverlapping
+#guard (AdaptiveFloat.mul eF64 fF64).size ≤ 2 * eF64.size * fF64.size
+#guard (AdaptiveFloat.mul fF64 eF64).evalRat == fF64.evalRat * eF64.evalRat
+#guard (AdaptiveFloat.mul fF64 eF64).isNonoverlapping
+#guard (AdaptiveFloat.mul fF64 eF64).size ≤ 2 * fF64.size * eF64.size
+#guard (AdaptiveFloat.mul eF64 gF64).evalRat == eF64.evalRat * gF64.evalRat
+#guard (AdaptiveFloat.mul eF64 gF64).isNonoverlapping
+#guard (AdaptiveFloat.mul eF64 gF64).size ≤ 2 * eF64.size * gF64.size
+#guard (AdaptiveFloat.mul fF64 fF64).evalRat == fF64.evalRat * fF64.evalRat
+#guard (AdaptiveFloat.mul fF64 fF64).isNonoverlapping
+#guard (AdaptiveFloat.mul fF64 fF64).size ≤ 2 * fF64.size * fF64.size
+#guard (AdaptiveFloat.mul fF64 gF64).evalRat == fF64.evalRat * gF64.evalRat
+#guard (AdaptiveFloat.mul fF64 gF64).isNonoverlapping
+#guard (AdaptiveFloat.mul fF64 gF64).size ≤ 2 * fF64.size * gF64.size
+-- empty operands
+#guard (AdaptiveFloat.mul (AdaptiveFloat.empty : AdaptiveFloat Float) fF64).size == 0
+#guard (AdaptiveFloat.mul fF64 (AdaptiveFloat.empty : AdaptiveFloat Float)).size == 0
+#guard (AdaptiveFloat.mul (AdaptiveFloat.empty : AdaptiveFloat Float) (AdaptiveFloat.empty : AdaptiveFloat Float)).size == 0
+#guard (AdaptiveFloat.mul (AdaptiveFloat.empty : AdaptiveFloat Float) fF64).evalRat == 0
+#guard (AdaptiveFloat.mul fF64 (AdaptiveFloat.empty : AdaptiveFloat Float)).isNonoverlapping
+-- unit and cancellation
+#guard (AdaptiveFloat.mul fF64 (AdaptiveFloat.ofFloat (1.0 : Float))).toList.map IEEEBinary.toRat == fF64.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.mul fF64 (AdaptiveFloat.sub eF64 eF64)).size == 0
+#guard (AdaptiveFloat.sub (AdaptiveFloat.mul eF64 fF64) (AdaptiveFloat.mul fF64 eF64)).size == 0
+-- a product that cancels nothing: four partial products, four components
+#guard let a := (AdaptiveFloat.ofFloat (1.0 : Float)).grow (Float.scaleB 1.0 (-60))
+  let b := (AdaptiveFloat.ofFloat (1.0 : Float)).grow (Float.scaleB 1.0 (-200))
+  let m := AdaptiveFloat.mul a b
+  m.size == 4 && m.isNonoverlapping && m.evalRat == a.evalRat * b.evalRat
 end SumNegSubFloat
 
 section SumNegSubFloat32
@@ -439,6 +471,38 @@ private def gF32 : AdaptiveFloat Float32 := (AdaptiveFloat.ofFloat (1.0 : Float3
 #guard (AdaptiveFloat.scale fF32 (1.0 : Float32)).toList.map IEEEBinary.toRat == fF32.toList.map IEEEBinary.toRat
 #guard (AdaptiveFloat.scale fF32 (3.0 : Float32)).size ≤ 2 * fF32.size
 #guard (AdaptiveFloat.sum (AdaptiveFloat.scale eF32 (0.1 : Float32)) (AdaptiveFloat.scale eF32 (-0.1 : Float32))).size == 0
+
+-- `mul`: exact value and invariant on multi-component operands
+#guard (AdaptiveFloat.mul eF32 fF32).evalRat == eF32.evalRat * fF32.evalRat
+#guard (AdaptiveFloat.mul eF32 fF32).isNonoverlapping
+#guard (AdaptiveFloat.mul eF32 fF32).size ≤ 2 * eF32.size * fF32.size
+#guard (AdaptiveFloat.mul fF32 eF32).evalRat == fF32.evalRat * eF32.evalRat
+#guard (AdaptiveFloat.mul fF32 eF32).isNonoverlapping
+#guard (AdaptiveFloat.mul fF32 eF32).size ≤ 2 * fF32.size * eF32.size
+#guard (AdaptiveFloat.mul eF32 gF32).evalRat == eF32.evalRat * gF32.evalRat
+#guard (AdaptiveFloat.mul eF32 gF32).isNonoverlapping
+#guard (AdaptiveFloat.mul eF32 gF32).size ≤ 2 * eF32.size * gF32.size
+#guard (AdaptiveFloat.mul fF32 fF32).evalRat == fF32.evalRat * fF32.evalRat
+#guard (AdaptiveFloat.mul fF32 fF32).isNonoverlapping
+#guard (AdaptiveFloat.mul fF32 fF32).size ≤ 2 * fF32.size * fF32.size
+#guard (AdaptiveFloat.mul fF32 gF32).evalRat == fF32.evalRat * gF32.evalRat
+#guard (AdaptiveFloat.mul fF32 gF32).isNonoverlapping
+#guard (AdaptiveFloat.mul fF32 gF32).size ≤ 2 * fF32.size * gF32.size
+-- empty operands
+#guard (AdaptiveFloat.mul (AdaptiveFloat.empty : AdaptiveFloat Float32) fF32).size == 0
+#guard (AdaptiveFloat.mul fF32 (AdaptiveFloat.empty : AdaptiveFloat Float32)).size == 0
+#guard (AdaptiveFloat.mul (AdaptiveFloat.empty : AdaptiveFloat Float32) (AdaptiveFloat.empty : AdaptiveFloat Float32)).size == 0
+#guard (AdaptiveFloat.mul (AdaptiveFloat.empty : AdaptiveFloat Float32) fF32).evalRat == 0
+#guard (AdaptiveFloat.mul fF32 (AdaptiveFloat.empty : AdaptiveFloat Float32)).isNonoverlapping
+-- unit and cancellation
+#guard (AdaptiveFloat.mul fF32 (AdaptiveFloat.ofFloat (1.0 : Float32))).toList.map IEEEBinary.toRat == fF32.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.mul fF32 (AdaptiveFloat.sub eF32 eF32)).size == 0
+#guard (AdaptiveFloat.sub (AdaptiveFloat.mul eF32 fF32) (AdaptiveFloat.mul fF32 eF32)).size == 0
+-- a product that cancels nothing: four partial products, four components
+#guard let a := (AdaptiveFloat.ofFloat (1.0 : Float32)).grow (Float32.scaleB 1.0 (-30))
+  let b := (AdaptiveFloat.ofFloat (1.0 : Float32)).grow (Float32.scaleB 1.0 (-60))
+  let m := AdaptiveFloat.mul a b
+  m.size == 4 && m.isNonoverlapping && m.evalRat == a.evalRat * b.evalRat
 end SumNegSubFloat32
 
 /-! `magSum (grow e b)` can exceed `magSum e + |b|` (a tie rounds up and leaves a negative error):
