@@ -10,10 +10,15 @@ public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
 
 /-!
-# Tests of `NumLean.Data.Scalars.AdaptiveFloat` (`Basic`)
+# Tests of `NumLean.Data.Scalars.AdaptiveFloat` (`Basic`, `Grow`, `Sign`, `Check`)
 
 `ofFloat a` has one component for a nonzero `a` (a subnormal included) and none for `0.0` and
 `-0.0`; `grow` adds a float exactly (`1 + 1e-30` has two components, `x + (-x)` none). The exact value, read through `evalRat`, is the value of `a`. At `Float` and `Float32`.
+
+Property test of `grow` against `ℚ` (last section): rows of `grow` steps on mid-range, wide-exponent
+(subnormals up to the margin) and cancelling inputs; after every step `evalRat`, `isNonoverlapping`,
+`size = 0 ↔ evalRat = 0` and `sign` are compared with an independent `ℚ` accumulator of `toRat`,
+with counting guards against vacuity.
 -/
 
 @[expose] public section
@@ -103,5 +108,183 @@ open NumLean
 #guard !(⟨Buffer.ofArray #[(0.0 : Float32), 1.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
 #guard !(⟨Buffer.ofArray #[(0.5 : Float32), -0.0, 1.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
 #guard (((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow 3.0).isNonoverlapping
+
+/-! ## Property test of `grow` against `ℚ`
+
+A row folds `grow` over a sequence of inputs from `empty`, next to an independent `ℚ` accumulator
+of `toRat` of the inputs. A row stops when `GrowMargin` fails, decided in `ℚ` with the exact
+`maxFinite` of the format. After every `grow` the following are compared, all through `evalRat`
+and `toRat`, never through float arithmetic: `evalRat (grow e b) = evalRat e + toRat b` and equals
+the accumulator; `isNonoverlapping (grow e b)`; `size = 0` iff `evalRat = 0`; `sign` is
+`SignType.sign` of `evalRat`.
+
+Families: `mid` (exponents in the middle of the range), `wide` (exponent fields over the whole
+finite range, subnormals and exponents up to the margin included), `cancelAll` (random inputs, then
+their negations in a rotated order, so that the value collapses to exactly `0` and the result is
+empty) and `cancelComps` (random inputs, then negations of current components). Counting guards
+check that the test is not vacuous: rows reaching the empty value, rows with at least 8 components,
+rows with a subnormal component, steps where an error term was eliminated, and an upper limit on
+the rows that the margin stopped.
+-/
+
+/-- A float format for the property test. `mkF x f` has the sign and fraction bits of `x` and the
+exponent field `f`; `midField` is an exponent field in the middle of the range; fields below
+`nExp` are all finite and within the margin of a row of a dozen inputs (up to the margin). -/
+structure Kit (F : Type) where
+  mx : ℚ
+  minNormal : ℚ
+  nExp : Nat
+  mkF : UInt64 → Nat → F
+  midField : UInt64 → Nat
+
+def kit64 : Kit Float where
+  mx := (2 ^ 53 - 1) * 2 ^ 971
+  minNormal := 1 / 2 ^ 1022
+  nExp := 2046
+  mkF x f := Float.ofBits ((x &&& (0x800FFFFFFFFFFFFF : UInt64)) ||| (f.toUInt64 <<< 52))
+  midField r := 1007 + (r >>> 59).toNat
+
+def kit32 : Kit Float32 where
+  mx := (2 ^ 24 - 1) * 2 ^ 104
+  minNormal := 1 / 2 ^ 126
+  nExp := 254
+  mkF x f := Float32.ofBits (((x >>> 11).toUInt32 &&& (0x807FFFFF : UInt32)) ||| (f.toUInt32 <<< 23))
+  midField r := 115 + (r >>> 60).toNat
+
+/-- A pseudo-random bit pattern (a mixed LCG). -/
+def sample (i : Nat) : UInt64 :=
+  let s := (i.toUInt64 + 1) * 6364136223846793005 + 1442695040888963407
+  let s := (s ^^^ (s >>> 29)) * 0xBF58476D1CE4E5B9
+  s ^^^ (s >>> 32)
+
+/-- What a row reports. -/
+structure RowOut where
+  /-- every comparison held -/
+  ok : Bool := true
+  /-- the margin stopped the row -/
+  stopped : Bool := false
+  /-- the value was empty after some step -/
+  reachedEmpty : Bool := false
+  /-- the largest number of components -/
+  maxSize : Nat := 0
+  /-- a component was subnormal after some step -/
+  subnormal : Bool := false
+  /-- steps where `grow` returned fewer than `size + 1` components (an error term or the sum was
+  eliminated) -/
+  elims : Nat := 0
+
+section Run
+
+variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
+
+/-- `ℚ` sign. -/
+def ratSign (q : ℚ) : SignType := SignType.sign q
+
+/-- One row: `gen e hist j` is the input at step `j`, given the current value and the inputs so far
+(the latest first). -/
+def runRow (kit : Kit F) (gen : AdaptiveFloat F → List F → Nat → F) (len : Nat) : RowOut :=
+  Id.run do
+    let mut e : AdaptiveFloat F := AdaptiveFloat.empty
+    let mut v : ℚ := 0
+    let mut acc : ℚ := 0
+    let mut hist : List F := []
+    let mut out : RowOut := {}
+    for j in [0:len] do
+      let b := gen e hist j
+      let comps := e.toList.map IEEEBinary.toRat
+      -- `GrowMargin e b`, in `ℚ`
+      if !(2 * (|IEEEBinary.toRat b| + 2 * (comps.map (|·|)).sum) ≤ kit.mx) then
+        out := { out with stopped := true }
+        break
+      let e' := e.grow b
+      let v' := e'.evalRat
+      acc := acc + IEEEBinary.toRat b
+      let ok := v' == v + IEEEBinary.toRat b && v' == acc && e'.isNonoverlapping &&
+        ((e'.size == 0) == (v' == 0)) && e'.sign == ratSign v'
+      let comps' := e'.toList.map IEEEBinary.toRat
+      out := { out with
+        ok := out.ok && ok
+        reachedEmpty := out.reachedEmpty || e'.size == 0
+        maxSize := max out.maxSize e'.size
+        subnormal := out.subnormal || comps'.any (fun c => |c| < kit.minNormal)
+        elims := out.elims + (if e'.size < e.size + 1 then 1 else 0) }
+      e := e'
+      v := v'
+      hist := b :: hist
+    return out
+
+end Run
+
+/-- Totals over the rows of a family. -/
+structure Tally where
+  rows : Nat := 0
+  bad : Nat := 0
+  stopped : Nat := 0
+  empty : Nat := 0
+  big : Nat := 0
+  subnormal : Nat := 0
+  elims : Nat := 0
+
+def Tally.add (t : Tally) (r : RowOut) : Tally :=
+  { rows := t.rows + 1
+    bad := t.bad + (if r.ok then 0 else 1)
+    stopped := t.stopped + (if r.stopped then 1 else 0)
+    empty := t.empty + (if r.reachedEmpty then 1 else 0)
+    big := t.big + (if 8 ≤ r.maxSize then 1 else 0)
+    subnormal := t.subnormal + (if r.subnormal then 1 else 0)
+    elims := t.elims + r.elims }
+
+section Families
+
+variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
+
+/-- Inputs of row `i`: the random bits of step `j`. -/
+def bits (i j k : Nat) : UInt64 := sample (3 * (i * 64 + j) + k)
+
+def midIn (kit : Kit F) (i j : Nat) : F := kit.mkF (bits i j 0) (kit.midField (bits i j 1))
+
+def wideIn (kit : Kit F) (i j : Nat) : F := kit.mkF (bits i j 0) ((bits i j 1 >>> 8).toNat % kit.nExp)
+
+def midRow (kit : Kit F) (i : Nat) : RowOut := runRow kit (fun _ _ j => midIn kit i j) 12
+
+def wideRow (kit : Kit F) (i : Nat) : RowOut := runRow kit (fun _ _ j => wideIn kit i j) 12
+
+/-- Random inputs (mid or wide), then their negations in an order rotated by `i`. -/
+def cancelAllRow (kit : Kit F) (i : Nat) : RowOut :=
+  let K := 4 + i % 4
+  runRow kit (fun _ hist j =>
+    if j < K then (if i % 2 == 0 then midIn kit i j else wideIn kit i j)
+    else -(hist.reverse.getD ((j - K + i) % K) (midIn kit i j))) (2 * K)
+
+/-- Random inputs, then negations of random current components. -/
+def cancelCompsRow (kit : Kit F) (i : Nat) : RowOut :=
+  let K := 3 + i % 4
+  runRow kit (fun e _ j =>
+    if j < K || e.size == 0 then midIn kit i j
+    else -(e.toList.getD ((bits i j 2).toNat % e.size) (midIn kit i j))) (K + 8)
+
+def tally (rows : Nat) (row : Nat → RowOut) : Tally :=
+  (List.range rows).foldl (fun t i => t.add (row i)) {}
+
+end Families
+
+#guard let t := tally 300 (midRow kit64)
+  t.bad == 0 && t.stopped == 0 && 200 ≤ t.elims
+#guard let t := tally 300 (midRow kit32)
+  t.bad == 0 && t.stopped == 0 && 200 ≤ t.elims
+#guard let t := tally 600 (wideRow kit64)
+  t.bad == 0 && 1 ≤ t.stopped && t.stopped * 4 ≤ t.rows && t.rows ≤ 2 * t.big &&
+    10 ≤ t.subnormal && 50 ≤ t.elims
+#guard let t := tally 600 (wideRow kit32)
+  t.bad == 0 && 1 ≤ t.stopped && t.stopped * 4 ≤ t.rows && t.rows ≤ 2 * t.big &&
+    10 ≤ t.subnormal && 50 ≤ t.elims
+#guard let t := tally 300 (cancelAllRow kit64)
+  t.bad == 0 && t.stopped * 4 ≤ t.rows && t.rows ≤ 2 * t.empty && 100 ≤ t.elims
+#guard let t := tally 300 (cancelAllRow kit32)
+  t.bad == 0 && t.stopped * 4 ≤ t.rows && t.rows ≤ 2 * t.empty && 100 ≤ t.elims
+#guard let t := tally 300 (cancelCompsRow kit64)
+  t.bad == 0 && t.stopped == 0 && 20 ≤ t.empty && 100 ≤ t.elims
+#guard let t := tally 300 (cancelCompsRow kit32)
+  t.bad == 0 && t.stopped == 0 && 20 ≤ t.empty && 100 ≤ t.elims
 
 end NumLean.Tests.AdaptiveFloat
