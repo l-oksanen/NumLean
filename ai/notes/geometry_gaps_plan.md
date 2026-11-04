@@ -299,7 +299,7 @@ are deleted (rows in `### Removed names` below), not kept as aliases.
 | `Benchmarks/fmaCodeCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/fma.spec.json` |
 | `Benchmarks/doubleDoubleLoopCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/double_double.spec.json` |
 
-## Phase 3: Expansions, the invariant and Grow-Expansion
+## Phase 3: Expansions, the invariant and Grow-Expansion [done]
 
 Shewchuk, *Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates* (1997),
 §2.4–2.6. Baseline and reading only; no external dependency. Module
@@ -324,6 +324,64 @@ carry bound, zero elimination) rather than weakening the statement.
 
 **Exit criterion:** `grow` and sign theorems proved with standard axioms; a property test runs on random,
 wide-exponent and cancelling inputs, comparing `eval` through `toRat` with `ℚ`.
+
+### Phase 3 decisions
+
+Phase 3 is done: every item above is delivered and the exit criterion holds (evidence at the end of this
+section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appears only in docstrings.
+
+- **Final names and modules.**
+  - `NumLean/Mathlib/Rounding/Nonoverlapping.lean` (`NumLean.Rounding`): `OnGrid`, `BelowGrid`, `magSum`,
+    `Nonoverlapping` (structure: `ne_zero`, `isChain`), the grid lemmas (`OnGrid.add/sub/mono/two_zpow_le_abs`,
+    `IsBinaryFloat.onGrid_emin`, `BelowGrid.abs_lt_abs`), `IsNearestFloat.onGrid`,
+    `IsNearestFloat.belowGrid_of_add`, and the list facts `Nonoverlapping.magSum_lt_abs`, `abs_sum_lt_abs`,
+    `sign_sum_append`, `sum_eq_zero_iff`, `belowGrid_cast_iff`, `nonoverlapping_map_cast_iff`.
+  - `NumLean/Data/Scalars/IEEE/ErrorFree.lean`: `twoSum_isNearestFloat`, `abs_snd_twoSum_le_left/right`,
+    `abs_fst_twoSum_le`, `onGrid_twoSum`, `belowGrid_twoSum` (hypotheses of `twoSum_spec`, no tie rule).
+  - `NumLean/Data/Scalars/AdaptiveFloat/` (`NumLean.AdaptiveFloat`): `Basic` (the type, `values`, `eval`,
+    `magSum`, `Nonoverlapping`, `evalRat`, `cast_evalRat`, `isNonzero`, `ofFloat`), `Grow` (`growList`,
+    `grow.loop`, `grow`, `toList_grow`, `growBound`, `GrowMargin`, `growStep`, `sum_growList`,
+    `nonoverlapping_growList`, `eval_grow`, `nonoverlapping_grow`, `grow_spec`), `Sign` (`sign`,
+    `sign_eq_sign_eval`, `eval_eq_zero_iff`), `Check` (`isNonoverlapping`, `isNonoverlapping_iff`).
+- **The type.** `AdaptiveFloat F` is a `Buffer F` under `[ByteRepr F n] [NeZero n]`: no storage parameter
+  and no bundled invariant (`Nonoverlapping` is a separate `Prop`).
+- **Zero elimination is part of `Nonoverlapping`** (`ne_zero`): `0` is on every grid, so a zero component
+  would break the chain's meaning. Finiteness of the components follows from it, because `toReal` is `0`
+  off finite values (`Nonoverlapping.isFinite`), so the "finite components" of Phase 4's `Within` is implied.
+- **The margin** is `GrowMargin e b`: `2 * (|b| + 2 * magSum e) ≤ maxFinite F` (`growMargin_iff`). It makes
+  every `twoSum` of the loop meet the margins of `twoSum_spec`. No hypothesis on `precision F` and no
+  round-to-even is needed.
+- **The zero test** is through `<` (`isNonzero x = decide (x < 0) || decide (0 < x)`), because `IEEEBinary`
+  has no law for `==`; `-0` counts as zero.
+- **`grow` is a safe loop**: a `USize` loop (`grow.loop`) whose only unverified part behind
+  `implemented_by` is the bound `e.comps.size.toUSize` (`growCore` is the model, with a fallback branch for
+  sizes `≥ USize.size`). `toList_grow` holds for all `e`, `b`.
+- **The computable check** `isNonoverlapping` uses `Int.log 2 |x| + 1` on rationals rather than
+  `padicValRat`; `isNonoverlapping_iff` has no hypothesis.
+- **Code generation** (`Tests/AdaptiveFloatIR.lean`, `Benchmarks/CBaseline/adaptive_float.spec.json`):
+  `assertHotPath ``growF64` with `allow` = `Nat.shiftRight`, `Nat.add` (entry, once), `Nat.div`, `Nat.mul`
+  (`Buffer.push` offset work), `ByteArray.emptyWithCapacity` (entry, once); nothing about float box/unbox,
+  `app`, `pap` or `ctor_`; `twoSum` is inlined (`assertIRLacks`). The C checker
+  (`python3 -I scripts/codegen_check.py --spec Benchmarks/CBaseline/adaptive_float.spec.json`) selects 4
+  functions, all `ok`, exit 0. `scripts/c_baseline.sh` was not run for `grow`.
+- **Open items for Phase 4.**
+  - Grid preservation by `grow` is not stated (`onGrid_twoSum` is the lemma for it).
+  - For the carry only `|Q| ≤ |b| + 2 * magSum e` is known, so `magSum (grow e b)` can exceed
+    `magSum e + |b|`; Phase 4's bound for `Within (max U₁ U₂ + 1)` has to be derived from it.
+- **Exit criterion, item by item.**
+  - *`grow` and sign theorems with standard axioms:* `Tests/STensorAxioms.lean` has `#guard_axioms` for
+    `grow_spec`, `eval_grow`, `nonoverlapping_grow`, `toList_grow`, `sign_eq_sign_eval`, `eval_eq_zero_iff`,
+    `cast_evalRat`, `isNonoverlapping_iff`, `eval_ofFloat`, `nonoverlapping_ofFloat`,
+    `IsNearestFloat.onGrid`, `IsNearestFloat.belowGrid_of_add`, `Nonoverlapping.sign_sum_append`,
+    `onGrid_twoSum`, `belowGrid_twoSum`; they are silent.
+  - *The property test:* `Tests/AdaptiveFloat.lean`, at `Float` and `Float32`, four families folding `grow`
+    from `empty` against an independent `ℚ` accumulator of `toRat`: `mid` (300 rows), `wide` (600 rows,
+    exponents over the whole finite range, subnormals, stops on `GrowMargin`), `cancelAll` (300 rows, inputs
+    then all negations, value collapses to empty) and `cancelComps` (300 rows, negations of current
+    components). After every step it checks `evalRat`, `isNonoverlapping`, `size = 0 ↔ evalRat = 0` and
+    `sign`, with `bad == 0` in each family and counting guards that the families are not vacuous.
+  - *Build:* `lake build NumLeanAll Tests` was run at the end of this phase: it passes (3907 jobs) with no
+    warning or error lines. None of the proof escapes that the project forbids was introduced.
 
 ## Phase 4: Expansion arithmetic as an `STensor` scalar
 

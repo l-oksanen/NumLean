@@ -108,4 +108,20 @@ namespace NumLean.Tests.STensorAxioms
 #guard_axioms NumLean.IEEEBinary.toRat
   NumLean.IEEEBinary.cast_toRat
 
+#guard_axioms NumLean.AdaptiveFloat.grow_spec
+  NumLean.AdaptiveFloat.eval_grow
+  NumLean.AdaptiveFloat.nonoverlapping_grow
+  NumLean.AdaptiveFloat.toList_grow
+  NumLean.AdaptiveFloat.sign_eq_sign_eval
+  NumLean.AdaptiveFloat.eval_eq_zero_iff
+  NumLean.AdaptiveFloat.cast_evalRat
+  NumLean.AdaptiveFloat.isNonoverlapping_iff
+  NumLean.AdaptiveFloat.eval_ofFloat
+  NumLean.AdaptiveFloat.nonoverlapping_ofFloat
+  NumLean.Rounding.IsNearestFloat.onGrid
+  NumLean.Rounding.IsNearestFloat.belowGrid_of_add
+  NumLean.Rounding.Nonoverlapping.sign_sum_append
+  NumLean.IEEEBinary.onGrid_twoSum
+  NumLean.IEEEBinary.belowGrid_twoSum
+
 end NumLean.Tests.STensorAxioms
