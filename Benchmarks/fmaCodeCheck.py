@@ -19,7 +19,8 @@ number of `call`s (or tail `jmp`s) to `fma`/`fmaf` in its machine code. It fails
       clang fused an `a * b + c` of Lean code, which changes the rounding the proofs assume).
 
 A function without a symbol in the object (inlined by clang) is reported as `(inlined)`: not a failure.
-The check of the C bodies for allocations and boxing is `Benchmarks/doubleDoubleLoopCheck.py`.
+The check of the C bodies for allocations and boxing is `scripts/codegen_check.py` with
+`Benchmarks/CBaseline/double_double.spec.json`.
 """
 import os
 import re

@@ -1,0 +1,31 @@
+{
+  "c": "Tests/CodegenFixtures/loops.c",
+  "groups": [
+    {
+      "name": "clean loop",
+      "functions": [
+        "^lp_Fixture_good_loop$",
+        "^lp_Fixture_wrapper$"
+      ],
+      "scope": "loop-body",
+      "forbidden": [
+        "lean_apply*",
+        "lean_inc*"
+      ]
+    },
+    {
+      "name": "one cold allocation",
+      "functions": [
+        "^lp_Fixture_cold_alloc$"
+      ],
+      "scope": "loop-body",
+      "allowed_cold": [
+        {
+          "call": "lean_alloc_ctor",
+          "max": 1,
+          "reason": "fixture: one cold allocation"
+        }
+      ]
+    }
+  ]
+}
