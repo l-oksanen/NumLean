@@ -115,6 +115,15 @@ theorem GrowBudget.growFactor_pow_le {k : ℕ} (h : GrowBudget F k) : growFactor
   show (1 + x) ^ k ≤ 2
   nlinarith
 
+/-- The magnitude bound of a `sum`: `2 (2 ^ U₁ + 2 ^ U₂) ≤ 2 ^ (max U₁ U₂ + 2)`. -/
+theorem two_mul_zpow_add_zpow_le {U₁ U₂ : ℤ} :
+    2 * ((2 : ℝ) ^ U₁ + 2 ^ U₂) ≤ 2 ^ (max U₁ U₂ + 2) := by
+  have h1 : (2 : ℝ) ^ U₁ ≤ 2 ^ max U₁ U₂ := zpow_le_zpow_right₀ (by norm_num) (le_max_left _ _)
+  have h2 : (2 : ℝ) ^ U₂ ≤ 2 ^ max U₁ U₂ := zpow_le_zpow_right₀ (by norm_num) (le_max_right _ _)
+  rw [zpow_add₀ two_ne_zero]
+  norm_num
+  linarith
+
 end SideConditions
 
 section Within

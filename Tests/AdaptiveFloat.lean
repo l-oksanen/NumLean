@@ -305,6 +305,78 @@ end Families
 #guard let t := tally 300 (cancelCompsRow kit32)
   t.bad == 0 && t.stopped == 0 && 20 ≤ t.empty && 100 ≤ t.elims
 
+/-! `sum`, `neg`, `sub`: the exact value, the invariant, cancellation, empty operands. -/
+
+section SumNegSubFloat
+
+private def eF64 : AdaptiveFloat Float := ((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30)
+private def fF64 : AdaptiveFloat Float := ((AdaptiveFloat.ofFloat (1.5 : Float)).grow 1e-20).grow 1e-45
+/-- overlapping with `eF64`: the components of `fF64` are in between those of `eF64` -/
+private def gF64 : AdaptiveFloat Float := (AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30
+
+#guard eF64.size == 2 && fF64.size == 3 && gF64.size == 2
+#guard (AdaptiveFloat.sum eF64 fF64).evalRat == eF64.evalRat + fF64.evalRat
+#guard (AdaptiveFloat.sum eF64 fF64).isNonoverlapping
+#guard (AdaptiveFloat.sum eF64 gF64).evalRat == eF64.evalRat + gF64.evalRat
+#guard (AdaptiveFloat.sum eF64 gF64).isNonoverlapping
+#guard (AdaptiveFloat.neg fF64).evalRat == -fF64.evalRat
+#guard (AdaptiveFloat.neg fF64).size == fF64.size && (AdaptiveFloat.neg fF64).isNonoverlapping
+#guard (AdaptiveFloat.neg (AdaptiveFloat.neg fF64)).toList.map IEEEBinary.toRat ==
+  fF64.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.neg (AdaptiveFloat.empty : AdaptiveFloat Float)).size == 0
+#guard (AdaptiveFloat.sub eF64 fF64).evalRat == eF64.evalRat - fF64.evalRat
+#guard (AdaptiveFloat.sub eF64 fF64).isNonoverlapping
+-- cancelling
+#guard (AdaptiveFloat.sum eF64 (AdaptiveFloat.neg eF64)).size == 0
+#guard (AdaptiveFloat.sum fF64 (AdaptiveFloat.neg fF64)).size == 0
+#guard (AdaptiveFloat.sub fF64 fF64).size == 0
+#guard (AdaptiveFloat.sub (AdaptiveFloat.sum eF64 fF64) fF64).evalRat == eF64.evalRat
+#guard (AdaptiveFloat.sub (AdaptiveFloat.sum eF64 fF64) fF64).isNonoverlapping
+-- empty operands
+#guard (AdaptiveFloat.sum (AdaptiveFloat.empty : AdaptiveFloat Float) fF64).toList.map
+    IEEEBinary.toRat == fF64.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.sum eF64 (AdaptiveFloat.empty : AdaptiveFloat Float)).toList.map
+    IEEEBinary.toRat == eF64.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.sum (AdaptiveFloat.empty : AdaptiveFloat Float) AdaptiveFloat.empty).size == 0
+#guard (AdaptiveFloat.sub (AdaptiveFloat.empty : AdaptiveFloat Float) fF64).evalRat == -fF64.evalRat
+
+end SumNegSubFloat
+
+section SumNegSubFloat32
+
+private def eF32 : AdaptiveFloat Float32 := ((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-10)
+private def fF32 : AdaptiveFloat Float32 := ((AdaptiveFloat.ofFloat (1.5 : Float32)).grow 1e-6).grow 1e-15
+/-- overlapping with `eF32`: the components of `fF32` are in between those of `eF32` -/
+private def gF32 : AdaptiveFloat Float32 := (AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-10
+
+#guard eF32.size == 2 && fF32.size == 3 && gF32.size == 2
+#guard (AdaptiveFloat.sum eF32 fF32).evalRat == eF32.evalRat + fF32.evalRat
+#guard (AdaptiveFloat.sum eF32 fF32).isNonoverlapping
+#guard (AdaptiveFloat.sum eF32 gF32).evalRat == eF32.evalRat + gF32.evalRat
+#guard (AdaptiveFloat.sum eF32 gF32).isNonoverlapping
+#guard (AdaptiveFloat.neg fF32).evalRat == -fF32.evalRat
+#guard (AdaptiveFloat.neg fF32).size == fF32.size && (AdaptiveFloat.neg fF32).isNonoverlapping
+#guard (AdaptiveFloat.neg (AdaptiveFloat.neg fF32)).toList.map IEEEBinary.toRat ==
+  fF32.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.neg (AdaptiveFloat.empty : AdaptiveFloat Float32)).size == 0
+#guard (AdaptiveFloat.sub eF32 fF32).evalRat == eF32.evalRat - fF32.evalRat
+#guard (AdaptiveFloat.sub eF32 fF32).isNonoverlapping
+-- cancelling
+#guard (AdaptiveFloat.sum eF32 (AdaptiveFloat.neg eF32)).size == 0
+#guard (AdaptiveFloat.sum fF32 (AdaptiveFloat.neg fF32)).size == 0
+#guard (AdaptiveFloat.sub fF32 fF32).size == 0
+#guard (AdaptiveFloat.sub (AdaptiveFloat.sum eF32 fF32) fF32).evalRat == eF32.evalRat
+#guard (AdaptiveFloat.sub (AdaptiveFloat.sum eF32 fF32) fF32).isNonoverlapping
+-- empty operands
+#guard (AdaptiveFloat.sum (AdaptiveFloat.empty : AdaptiveFloat Float32) fF32).toList.map
+    IEEEBinary.toRat == fF32.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.sum eF32 (AdaptiveFloat.empty : AdaptiveFloat Float32)).toList.map
+    IEEEBinary.toRat == eF32.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.sum (AdaptiveFloat.empty : AdaptiveFloat Float32) AdaptiveFloat.empty).size == 0
+#guard (AdaptiveFloat.sub (AdaptiveFloat.empty : AdaptiveFloat Float32) fF32).evalRat == -fF32.evalRat
+
+end SumNegSubFloat32
+
 /-! `magSum (grow e b)` can exceed `magSum e + |b|` (a tie rounds up and leaves a negative error):
 `1 + (1 - 2^-53)` is `[-2^-53, 2]` with magnitude sum `2 + 2^-53`, while both operands have
 magnitude sum at most `1`. -/

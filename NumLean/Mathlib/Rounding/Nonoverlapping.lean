@@ -304,6 +304,29 @@ theorem nonoverlapping_map_cast_iff (l : List ℚ) :
       intro a b l₁ l₂ hl
       exact (belowGrid_cast_iff (hc hl).1).2 (hc hl).2
 
+theorem BelowGrid.neg_left (h : BelowGrid x y) : BelowGrid (-x) y := by
+  simpa [BelowGrid] using h
+
+theorem BelowGrid.neg_right (h : BelowGrid x y) : BelowGrid x (-y) := by
+  obtain ⟨k, hk, hx⟩ := h
+  exact ⟨k, hk.neg, hx⟩
+
+/-- Negating every component keeps the list nonoverlapping. -/
+theorem Nonoverlapping.map_neg {l : List ℝ} (h : Nonoverlapping l) :
+    Nonoverlapping (l.map (fun x => -x)) := by
+  refine ⟨?_, ?_⟩
+  · intro x hx
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx
+    simpa using h.ne_zero y hy
+  · refine (List.isChain_map (fun x : ℝ => -x)).2 ?_
+    exact h.isChain.imp fun a b hab => hab.neg_left.neg_right
+
+/-- Negating every component keeps the magnitude sum. -/
+theorem magSum_map_neg (l : List ℝ) : magSum (l.map (fun x => -x)) = magSum l := by
+  induction l with
+  | nil => simp
+  | cons a l ih => simp [magSum_cons, ih]
+
 /-- **A nonoverlapping list on a grid with bounded magnitude sum is short**: if the first component
 is on the grid `2 ^ g` and the magnitude sum is at most `2 ^ U`, there are at most `U - g + 1`
 components. Each component is at least `2 ^ g`, and the next one is on a strictly coarser grid
