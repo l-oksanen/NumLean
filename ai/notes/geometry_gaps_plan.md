@@ -8,10 +8,10 @@ code-generation check and C-baseline harness. Source of the decisions: `~/Docume
 Base: master at or after `c294301` (STensor v2, C3, C4 merged). Never `lake update`, never `lake clean`,
 never build Mathlib (it is cached).
 
-## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1 and 2
+## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1, 2 and 3
 
-The facts below were checked on master before Phase 1; lines changed by Phase 1 or Phase 2 say so, and
-`### Phase 1 decisions` and `### Phase 2 decisions` record the names.
+The facts below were checked on master before Phase 1; lines changed by Phase 1, 2 or 3 say so, and
+`### Phase 1 decisions`, `### Phase 2 decisions` and `### Phase 3 decisions` record the names.
 
 - `RingOps ℚ` and `LawfulRingOps ℚ` **already exist** (through Mathlib's field instance). Do not add
   them. `ToReal ℚ` did not exist; Phase 1 added it (`instToRealRat`, `toReal_rat` in
@@ -27,6 +27,11 @@ The facts below were checked on master before Phase 1; lines changed by Phase 1 
   finiteness and the margin `2 |a|, 2 |b| ≤ maxFinite F`, no underflow hypothesis. `twoProd_spec` needs
   `a b = 0` or `exactProductBound F ≤ |a b|`, where `exactProductBound F = 2 ^ (emin F + 2 p - 1)`, so
   `2 ^ (-969)` at `Float64`. The grid vocabulary is `Mathlib/Rounding/ErrorFreeGrid.lean`.
+- Phase 3 added `AdaptiveFloat F` (`NumLean/Data/Scalars/AdaptiveFloat/`) with `ofFloat`, `grow`, `eval`,
+  `sign`, `Nonoverlapping`, the computable `isNonoverlapping`, and `grow_spec` (Shewchuk's Theorem 10, proved
+  without a tie rule). The grid vocabulary (`OnGrid`, `BelowGrid`, `magSum`, `Nonoverlapping`) is in
+  `Mathlib/Rounding/Nonoverlapping.lean`. Phase 4 builds on these; its `sum` grading is blocked on an
+  owner decision and its `mul` grading is unchecked (see `### Phase 3 decisions`, open items).
 - The rounding model breaks ties in any way (`IsNearestFloat`), so nothing here may assume
   round-to-even.
 - Phase 2 replaced the old checks. IR checks: `NumLean/Meta/CodegenCheck.lean` (moved from
@@ -362,8 +367,13 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
   `assertHotPath ``growF64` with `allow` = `Nat.shiftRight`, `Nat.add` (entry, once), `Nat.div`, `Nat.mul`
   (`Buffer.push` offset work), `ByteArray.emptyWithCapacity` (entry, once); nothing about float box/unbox,
   `app`, `pap` or `ctor_`; `twoSum` is inlined (`assertIRLacks`). The C checker
-  (`python3 -I scripts/codegen_check.py --spec Benchmarks/CBaseline/adaptive_float.spec.json`) selects 4
-  functions, all `ok`, exit 0. `scripts/c_baseline.sh` was not run for `grow`.
+  (`python3 -I scripts/codegen_check.py --spec Benchmarks/CBaseline/adaptive_float.spec.json`) selected 4
+  functions, all `ok`, exit 0, when s7 ran it; the gate reviewer could not run it (permission denied), so
+  the C check of `grow` rests on the s7 report and has not been repeated. `scripts/c_baseline.sh` was not
+  run for `grow`.
+- **Trusted code.** `growImpl` takes `mu.toNat = e.comps.size` (`mu = e.comps.size.toUSize`) as true through
+  `lcProof`, because a buffer has fewer than `USize.size` elements; it is listed in the `lcProof` inventory
+  of `NumLean/Interfaces/README.md` (fifteen files). The loop `grow.loop` is the verified part.
 - **Open items for Phase 4.**
   - Grid preservation by `grow` is not stated (`onGrid_twoSum` is the lemma for it).
   - **`magSum (grow e b) ≤ magSum e + |b|` is false.** At `Float64`, `e = ofFloat 1.0` and
@@ -372,12 +382,18 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
     `2 + 2^-53 > 2^1`. The cause is a tie that rounds up to `2`, leaving a negative error term. It is
     pinned by a `#guard` in `Tests/AdaptiveFloat.lean`. So the `sum` grading of Phase 4 (`Within`'s condition,
     magnitude sum at most `2 ^ U`, with exponent `max U₁ U₂ + 1`) **cannot be proved as written**: it needs an
-    owner-approved change to the exponent or to the magnitude condition. This note does not edit the Phase 4
-    section.
+    owner-approved change to the exponent or to the magnitude condition. The Phase 4 theorem statements are
+    unchanged; the section carries a `Blocked` remark.
   - **The one bound available today** is `magSum (grow e b) ≤ 3 * magSum e + |b|`: every dropped or kept error
     term has `|t| ≤ |x|` (`abs_snd_twoSum_le_right`) and the last carry has `|q| ≤ |b| + 2 * magSum e`
     (`growBound`, `abs_fst_twoSum_le`), with the exact sum from `sum_growList`. It is not yet stated in Lean.
     Iterated over the components of `f`, it costs a factor of 3 per component.
+  - **The `mul` grading may have the same problem** (`Within (U₁ + U₂)` on the magnitude sum of a sum of
+    scales built from `grow`); it was not checked. Check it before Phase 4 states it.
+  - **Owner decision needed when Phase 4 starts:** change the exponent of the `sum` grading or the
+    magnitude condition of `Within`. The options are the owner's; nothing here supports a particular
+    exponent, and the factor 3 per component above rules out a fixed small increment for a multi-component
+    `f` without a new argument. Do not start the `sum` and `mul` theorems before this is settled.
 - **Exit criterion, item by item.**
   - *`grow` and sign theorems with standard axioms:* `Tests/STensorAxioms.lean` has `#guard_axioms` for
     `grow_spec`, `eval_grow`, `nonoverlapping_grow`, `toList_grow`, `sign_eq_sign_eval`, `eval_eq_zero_iff`,
@@ -404,7 +420,10 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
   component on the grid `2 ^ g`, magnitude sum at most `2 ^ U`. The grid is what makes `twoProd` exact:
   a nonzero product on the grid `2 ^ (g₁ + g₂)` is at least `2 ^ (g₁ + g₂)`, a magnitude condition
   `twoProd_spec` accepts.
-- **Graded exactness theorems:**
+- **Graded exactness theorems.** Blocked until the owner settles the `Within` magnitude condition and the
+  exponent of the `sum` grading: `magSum (grow e b) ≤ magSum e + |b|` is false (counterexample in `### Phase 3
+  decisions`), so the `sum` grading cannot be proved as written. The `mul` grading is unchecked and must be
+  checked before Phase 4 states it.
   - `eval (sum e f) = eval e + eval f` in `Within (max U₁ U₂ + 1) (min g₁ g₂)`, if that fits the margin.
   - `eval (mul e f) = eval e * eval f` in `Within (U₁ + U₂) (g₁ + g₂)`, if
     `exactProductBound`-side `emin F + 2 p - 1 ≤ g₁ + g₂` and `U₁ + U₂` fits the margin. Name the side
