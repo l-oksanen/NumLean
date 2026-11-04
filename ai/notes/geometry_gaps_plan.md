@@ -571,6 +571,78 @@ and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices
 **Exit criterion:** `lake build NumLeanAll Tests` and `lake exe tests` pass with no new warnings; no
 `sorry`/`axiom`/`native_decide`; numbers recorded here; § For SciLeanGeometry G1 complete.
 
+### Phase 5 numbers
+
+Command (commit `144aaa8`, defaults: 64 matrices per family, 20 passes, 11 trials, seed 1):
+`env LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/adaptiveFloatDetBenchmark`
+
+**Gated.** Before the run I waited with the gate of `scripts/c_baseline.sh` (both threads of the core of
+cpu 11, i.e. cpu 10-11, at most 3 percent busy over 3 s, 1-minute load below 6): tries 0, 1, 2 had
+load 6.78, 6.27, 5.26 with both threads at 0 percent; the gate opened at try 2. Load at the start of the
+run `5.26 9.88 8.15`, at its end `4.92 9.65 8.10`. The run printed `all checks passed` and exited 0.
+Component counts are deterministic; only the two timing columns depend on load.
+
+```
+family        n  M    szmin  szmean   szmax  refmean  refmax regmean  regmax detSize limit  AF ns/det   Q ns/det    Q/AF
+int10         2  64   1      1.00     1      1.00     1      1.00     1      24      4      141.21      608.15      4.31
+int10         3  64   1      1.00     1      1.00     1      1.00     1      39      24     625.90      2819.69     4.51
+int10         4  64   1      1.00     1      1.00     1      1.00     1      56      192    1780.64     9711.88     5.45
+dyad30        2  64   1      2.34     3      1.92     2      1.92     2      64      4      196.03      1186.40     6.05
+dyad30        3  64   2      2.56     3      2.00     2      2.00     2      99      24     1168.44     6556.68     5.61
+dyad30        4  64   3      4.19     6      3.00     3      3.00     3      136     192    5132.51     24264.58    4.73
+full53        2  64   2      2.41     3      2.08     3      2.03     3      110     4      205.10      2192.16     10.69
+full53        3  64   3      4.11     5      3.02     4      3.00     3      168     24     1492.41     10895.43    7.30
+full53        4  64   4      6.52     8      4.02     5      4.00     4      228     192    8180.62     35742.38    4.37
+wide          2  64   3      3.97     4      4.17     9      3.70     4      764     4      208.26      2153.15     10.34
+wide          3  64   9      14.97    19     10.19    15     9.69     14     1149    24     3301.86     11334.52    3.43
+wide          4  64   25     40.45    59     15.92    21     15.66    20     1536    192    35880.53    40309.30    1.12
+nearFull      2  64   2      2.00     2      1.00     1      1.00     1      110     4      194.13      2256.47     11.62
+nearFull      3  64   2      3.27     5      2.06     3      2.00     2      168     24     1473.56     10554.55    7.16
+nearFull      4  64   3      5.31     7      3.00     3      3.00     3      228     192    8101.93     35494.05    4.38
+nearWide      2  64   2      2.00     2      1.00     1      1.00     1      764     4      188.84      2124.91     11.25
+nearWide      3  64   3      6.47     11     4.55     11     3.75     4      1149    24     3145.87     11135.77    3.54
+nearWide      4  64   10     26.11    43     10.22    16     9.86     15     1536    192    34553.46    39864.91    1.15
+singularWide  2  64   0      0.00     0      0.00     0      0.00     0      764     4      168.04      2042.22     12.15
+singularWide  3  64   0      0.00     0      0.00     0      0.00     0      1149    24     2821.89     10866.76    3.85
+singularWide  4  64   0      0.00     0      0.00     0      0.00     0      1536    192    33019.51    39632.95    1.20
+```
+
+`size` = components of the exact determinant (min, mean, max); `ref` = 53-bit windows greedily covering the
+numerator's set bits (not a proved minimum); `reg` = size after regrowing largest first; `detSize` =
+`InputRange.detSize`; `limit` = structural limit 4, 24, 192; timings in ns per `det` plus sign, `Q/AF` above 1
+means `AdaptiveFloat` is faster.
+
+### Phase 5 decisions
+
+**Blow-up criterion for `compress`** (the plan left it open): on some family at `h(4, 4)`, the mean `size`
+exceeds 4 times the mean reference count, or the largest `size` exceeds 96 (half of the structural limit 192).
+
+**Applied to the `h(4, 4)` rows.** Largest mean ratio `size/ref`: `wide` 40.45 / 15.92 = 2.54, `nearWide`
+26.11 / 10.22 = 2.55, the others at most 1.77 (`dyad30` 4.19 / 3.00 = 1.40, `full53` 6.52 / 4.02 = 1.62,
+`nearFull` 5.31 / 3.00 = 1.77); all below 4. Largest `size`: `wide` 59, `nearWide` 43, below 96.
+The criterion is not met.
+
+**`compress` is not added.** Reasons, each against the numbers:
+- The worst measured size is 59 components against 192 (structural limit) and `detSize` 1536 (components
+  are bounded by the bit range, not by `detSize`); the worst mean ratio to the reference is 2.55.
+- `AdaptiveFloat.sign` reads one component, so a predicate needs no compression of its result.
+- `STensor.det` goes through the generic `+` and `*`, so a standalone `compress` would not shrink the minors
+  without changing `sum` or `mul` and their gradings.
+- If a later number asks for it, largest-first regrowth `growAll empty e.toList.reverse` (the regrown
+  column: mean 15.66, max 20 on `wide` at `h(4, 4)`, close to the reference) has `eval` and `Nonoverlapping`
+  from `growAll_spec`.
+- These numbers cover float entries in determinant shapes only; G2's higher-degree expressions must measure
+  their own.
+
+**Faster sums (Fast-Expansion-Sum, Scale-Expansion) are not added.** `AdaptiveFloat` is already faster than
+`ℚ` on every family: `Q/AF` between 1.12 (`wide`, `h(4, 4)`) and 12.15; sizes are at most 59 at `h(4, 4)`.
+Plan rule 'ties in any way' applies: they need strong nonoverlap and round-to-even, or their own proofs.
+G1's measurement phase owns the budgets of the exact path.
+
+**Open item for the owner.** The margin over `ℚ` is thin on the wide-range `h(4, 4)` families (`wide` 1.12,
+`nearWide` 1.15, `singularWide` 1.20, one gated run); `AdaptiveFloat` is not slower, but nothing was done
+about it.
+
 ## For SciLeanGeometry G1
 
 Phase 5 completes this section with the final names. Already fixed:
