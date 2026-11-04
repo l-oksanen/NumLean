@@ -340,6 +340,38 @@ private def gF64 : AdaptiveFloat Float := (AdaptiveFloat.ofFloat (1.0 : Float)).
 #guard (AdaptiveFloat.sum (AdaptiveFloat.empty : AdaptiveFloat Float) AdaptiveFloat.empty).size == 0
 #guard (AdaptiveFloat.sub (AdaptiveFloat.empty : AdaptiveFloat Float) fF64).evalRat == -fF64.evalRat
 
+
+-- `scale`: exact value and invariant; the products with `0.1` are inexact (`twoProd` has a nonzero second part)
+#guard (AdaptiveFloat.scale eF64 (0.1 : Float)).evalRat == eF64.evalRat * IEEEBinary.toRat (0.1 : Float)
+#guard (AdaptiveFloat.scale eF64 (0.1 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF64 (0.1 : Float)).evalRat == fF64.evalRat * IEEEBinary.toRat (0.1 : Float)
+#guard (AdaptiveFloat.scale fF64 (0.1 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF64 (0.1 : Float)).evalRat == gF64.evalRat * IEEEBinary.toRat (0.1 : Float)
+#guard (AdaptiveFloat.scale gF64 (0.1 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale eF64 (-3.0 : Float)).evalRat == eF64.evalRat * IEEEBinary.toRat (-3.0 : Float)
+#guard (AdaptiveFloat.scale eF64 (-3.0 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF64 (-3.0 : Float)).evalRat == fF64.evalRat * IEEEBinary.toRat (-3.0 : Float)
+#guard (AdaptiveFloat.scale fF64 (-3.0 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF64 (-3.0 : Float)).evalRat == gF64.evalRat * IEEEBinary.toRat (-3.0 : Float)
+#guard (AdaptiveFloat.scale gF64 (-3.0 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale eF64 (1234.5678 : Float)).evalRat == eF64.evalRat * IEEEBinary.toRat (1234.5678 : Float)
+#guard (AdaptiveFloat.scale eF64 (1234.5678 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF64 (1234.5678 : Float)).evalRat == fF64.evalRat * IEEEBinary.toRat (1234.5678 : Float)
+#guard (AdaptiveFloat.scale fF64 (1234.5678 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF64 (1234.5678 : Float)).evalRat == gF64.evalRat * IEEEBinary.toRat (1234.5678 : Float)
+#guard (AdaptiveFloat.scale gF64 (1234.5678 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale eF64 (1e-3 : Float)).evalRat == eF64.evalRat * IEEEBinary.toRat (1e-3 : Float)
+#guard (AdaptiveFloat.scale eF64 (1e-3 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF64 (1e-3 : Float)).evalRat == fF64.evalRat * IEEEBinary.toRat (1e-3 : Float)
+#guard (AdaptiveFloat.scale fF64 (1e-3 : Float)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF64 (1e-3 : Float)).evalRat == gF64.evalRat * IEEEBinary.toRat (1e-3 : Float)
+#guard (AdaptiveFloat.scale gF64 (1e-3 : Float)).isNonoverlapping
+#guard (IEEEBinary.twoProd (1.0000001 : Float) (0.1 : Float)).2 != 0
+#guard (AdaptiveFloat.scale fF64 (0.0 : Float)).size == 0
+#guard (AdaptiveFloat.scale (AdaptiveFloat.empty : AdaptiveFloat Float) (0.1 : Float)).size == 0
+#guard (AdaptiveFloat.scale fF64 (1.0 : Float)).toList.map IEEEBinary.toRat == fF64.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.scale fF64 (3.0 : Float)).size ≤ 2 * fF64.size
+#guard (AdaptiveFloat.sum (AdaptiveFloat.scale eF64 (0.1 : Float)) (AdaptiveFloat.scale eF64 (-0.1 : Float))).size == 0
 end SumNegSubFloat
 
 section SumNegSubFloat32
@@ -375,6 +407,38 @@ private def gF32 : AdaptiveFloat Float32 := (AdaptiveFloat.ofFloat (1.0 : Float3
 #guard (AdaptiveFloat.sum (AdaptiveFloat.empty : AdaptiveFloat Float32) AdaptiveFloat.empty).size == 0
 #guard (AdaptiveFloat.sub (AdaptiveFloat.empty : AdaptiveFloat Float32) fF32).evalRat == -fF32.evalRat
 
+
+-- `scale`: exact value and invariant; the products with `0.1` are inexact (`twoProd` has a nonzero second part)
+#guard (AdaptiveFloat.scale eF32 (0.1 : Float32)).evalRat == eF32.evalRat * IEEEBinary.toRat (0.1 : Float32)
+#guard (AdaptiveFloat.scale eF32 (0.1 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF32 (0.1 : Float32)).evalRat == fF32.evalRat * IEEEBinary.toRat (0.1 : Float32)
+#guard (AdaptiveFloat.scale fF32 (0.1 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF32 (0.1 : Float32)).evalRat == gF32.evalRat * IEEEBinary.toRat (0.1 : Float32)
+#guard (AdaptiveFloat.scale gF32 (0.1 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale eF32 (-3.0 : Float32)).evalRat == eF32.evalRat * IEEEBinary.toRat (-3.0 : Float32)
+#guard (AdaptiveFloat.scale eF32 (-3.0 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF32 (-3.0 : Float32)).evalRat == fF32.evalRat * IEEEBinary.toRat (-3.0 : Float32)
+#guard (AdaptiveFloat.scale fF32 (-3.0 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF32 (-3.0 : Float32)).evalRat == gF32.evalRat * IEEEBinary.toRat (-3.0 : Float32)
+#guard (AdaptiveFloat.scale gF32 (-3.0 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale eF32 (1234.5678 : Float32)).evalRat == eF32.evalRat * IEEEBinary.toRat (1234.5678 : Float32)
+#guard (AdaptiveFloat.scale eF32 (1234.5678 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF32 (1234.5678 : Float32)).evalRat == fF32.evalRat * IEEEBinary.toRat (1234.5678 : Float32)
+#guard (AdaptiveFloat.scale fF32 (1234.5678 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF32 (1234.5678 : Float32)).evalRat == gF32.evalRat * IEEEBinary.toRat (1234.5678 : Float32)
+#guard (AdaptiveFloat.scale gF32 (1234.5678 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale eF32 (1e-3 : Float32)).evalRat == eF32.evalRat * IEEEBinary.toRat (1e-3 : Float32)
+#guard (AdaptiveFloat.scale eF32 (1e-3 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale fF32 (1e-3 : Float32)).evalRat == fF32.evalRat * IEEEBinary.toRat (1e-3 : Float32)
+#guard (AdaptiveFloat.scale fF32 (1e-3 : Float32)).isNonoverlapping
+#guard (AdaptiveFloat.scale gF32 (1e-3 : Float32)).evalRat == gF32.evalRat * IEEEBinary.toRat (1e-3 : Float32)
+#guard (AdaptiveFloat.scale gF32 (1e-3 : Float32)).isNonoverlapping
+#guard (IEEEBinary.twoProd (1.0000001 : Float32) (0.1 : Float32)).2 != 0
+#guard (AdaptiveFloat.scale fF32 (0.0 : Float32)).size == 0
+#guard (AdaptiveFloat.scale (AdaptiveFloat.empty : AdaptiveFloat Float32) (0.1 : Float32)).size == 0
+#guard (AdaptiveFloat.scale fF32 (1.0 : Float32)).toList.map IEEEBinary.toRat == fF32.toList.map IEEEBinary.toRat
+#guard (AdaptiveFloat.scale fF32 (3.0 : Float32)).size ≤ 2 * fF32.size
+#guard (AdaptiveFloat.sum (AdaptiveFloat.scale eF32 (0.1 : Float32)) (AdaptiveFloat.scale eF32 (-0.1 : Float32))).size == 0
 end SumNegSubFloat32
 
 /-! `magSum (grow e b)` can exceed `magSum e + |b|` (a tie rounds up and leaves a negative error):

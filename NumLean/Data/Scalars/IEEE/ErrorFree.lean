@@ -335,6 +335,27 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     rw [hev, hnegv, unitRoundoff_eq_zpow, ← sub_eq_add_neg, abs_sub_comm]
     exact hrel
 
+/-- **TwoProd stays on the product grid.** Under the hypotheses of `twoProd_spec`, if `a` is a
+multiple of `2 ^ k` and `b` of `2 ^ k'`, both parts of `twoProd a b` are multiples of
+`2 ^ (k + k')`: the product is rounded to a nearest float (`IsNearestFloat.onGrid`), and the error
+is `a b - p`. -/
+theorem onGrid_twoProd {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hover : |toReal a * toReal b| ≤ maxFinite F)
+    (hunder : toReal a * toReal b = 0 ∨ exactProductBound F ≤ |toReal a * toReal b|)
+    {k k' : ℤ} (hak : Rounding.OnGrid k (toReal a)) (hbk : Rounding.OnGrid k' (toReal b)) :
+    Rounding.OnGrid (k + k') (toReal (twoProd a b).1) ∧
+      Rounding.OnGrid (k + k') (toReal (twoProd a b).2) := by
+  obtain ⟨-, -, hsum, -⟩ := twoProd_spec ha hb hover hunder
+  have hpf : ROps.IsFinite (a * b) := isFinite_mul_of_abs_le ha hb hover
+  have hp : Rounding.OnGrid (k + k') (toReal (a * b)) :=
+    (isNearestFloat_mul hpf).onGrid (one_le_precision F) (hak.mul hbk)
+  refine ⟨hp, ?_⟩
+  have h2 : toReal (twoProd a b).2 = toReal a * toReal b - toReal (a * b) := by
+    have : toReal (a * b) + toReal (twoProd a b).2 = toReal a * toReal b := hsum
+    linarith
+  rw [h2]
+  exact (hak.mul hbk).sub hp
+
 /-! ## Rounding to an integer with the magic number
 
 `roundToIntMagic x = (x + c) - c` with `c = 1.5 · 2^(p-1) = 2^(p-1) + 2^(p-2)`. For

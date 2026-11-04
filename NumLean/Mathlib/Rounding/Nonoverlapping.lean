@@ -49,6 +49,13 @@ theorem OnGrid.sub (hx : OnGrid k x) (hy : OnGrid k y) : OnGrid k (x - y) := by
   obtain ⟨L, rfl⟩ := hy
   exact ⟨K - L, by push_cast; ring⟩
 
+/-- The product of a multiple of `2 ^ k` and a multiple of `2 ^ k'` is a multiple of
+`2 ^ (k + k')`. -/
+theorem OnGrid.mul {k' : ℤ} (hx : OnGrid k x) (hy : OnGrid k' y) : OnGrid (k + k') (x * y) := by
+  obtain ⟨K, rfl⟩ := hx
+  obtain ⟨L, rfl⟩ := hy
+  exact ⟨K * L, by rw [zpow_add₀ two_ne_zero]; push_cast; ring⟩
+
 theorem OnGrid.mono (h : k' ≤ k) (hx : OnGrid k x) : OnGrid k' x := by
   obtain ⟨K, rfl⟩ := hx
   exact ⟨_, int_mul_two_zpow_eq_of_le K h⟩
@@ -76,6 +83,16 @@ theorem magSum_nonneg (l : List ℝ) : 0 ≤ magSum l := by
   induction l with
   | nil => simp
   | cons a l ih => rw [magSum_cons]; positivity
+
+/-- Each element of a list is at most the magnitude sum. -/
+theorem abs_le_magSum_of_mem {l : List ℝ} (hx : x ∈ l) : |x| ≤ magSum l := by
+  induction l with
+  | nil => simp at hx
+  | cons a l ih =>
+    rw [magSum_cons]
+    rcases List.mem_cons.1 hx with rfl | hx
+    · linarith [magSum_nonneg l]
+    · linarith [ih hx, abs_nonneg a]
 
 theorem Nonoverlapping.nil : Nonoverlapping [] := ⟨by simp, List.isChain_nil⟩
 
