@@ -202,6 +202,9 @@ def runRow (kit : Kit F) (gen : AdaptiveFloat F → List F → Nat → F) (len :
       let ok := v' == v + IEEEBinary.toRat b && v' == acc && e'.isNonoverlapping &&
         ((e'.size == 0) == (v' == 0)) && e'.sign == ratSign v'
       let comps' := e'.toList.map IEEEBinary.toRat
+      -- `magSum (grow e b) ≤ (1 + 8 / 2 ^ p) (magSum e + |b|)`, in `ℚ`
+      let ok := ok && ((comps'.map (|·|)).sum ≤
+        (1 + 8 / 2 ^ IEEEBinary.precision F) * ((comps.map (|·|)).sum + |IEEEBinary.toRat b|))
       out := { out with
         ok := out.ok && ok
         reachedEmpty := out.reachedEmpty || e'.size == 0
@@ -293,5 +296,11 @@ magnitude sum at most `1`. -/
 
 #guard ((AdaptiveFloat.ofFloat (1.0 : Float)).grow (Float.ofBits 0x3FEFFFFFFFFFFFFF)).toList.map
     IEEEBinary.toRat == [-(1 / 2 ^ 53), 2]
+
+-- `magSum_grow_le` on that example: `2 + 2^-53 ≤ (1 + 8 / 2^53) (1 + 1)`.
+#guard let e := (AdaptiveFloat.ofFloat (1.0 : Float)).grow (Float.ofBits 0x3FEFFFFFFFFFFFFF)
+  (e.toList.map IEEEBinary.toRat |>.map (|·|) |>.sum) ≤
+    (1 + 8 / 2 ^ IEEEBinary.precision Float64) *
+      (1 + |IEEEBinary.toRat (Float.ofBits 0x3FEFFFFFFFFFFFFF)|)
 
 end NumLean.Tests.AdaptiveFloat

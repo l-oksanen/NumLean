@@ -316,6 +316,143 @@ theorem grow_spec {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : RO
     (hm : GrowMargin e b) : (grow e b).Nonoverlapping ∧ (grow e b).eval = e.eval + toReal b :=
   ⟨nonoverlapping_grow he hb hm, eval_grow he hb hm⟩
 
+/-! ### The magnitude bound -/
+
+/-- The growth factor of the magnitude sum in `grow`: `1 + 2 ^ (3 - p) = 1 + 8 u`. -/
+noncomputable abbrev growFactor (F : Type) [ROps F] [IEEEBinary F] : ℝ :=
+  1 + 2 ^ (3 - (precision F : ℤ))
+
+theorem growFactor_eq : growFactor F = 1 + 8 * unitRoundoff F := by
+  rw [growFactor, unitRoundoff_eq_zpow, sub_eq_add_neg, zpow_add₀ two_ne_zero]
+  norm_num
+
+theorem one_le_growFactor : 1 ≤ growFactor F := by
+  rw [growFactor_eq]
+  have := unitRoundoff_pos (F := F)
+  linarith
+
+/-- The loop of `grow`, tracked through the magnitude sum. `S` is the magnitude sum of the errors
+output so far and `A` is `|b|` plus the magnitudes of the components consumed so far: the output
+magnitude sum plus `S` stays within `1 + 8 u` times `A` plus the rest. The invariant `S ≤ 4 u A`
+holds because each error kept is at most `u |s|` and, being above the grid of the earlier errors,
+at least their sum. -/
+theorem magSum_growList_add_le {q : F} {xs : List F} {S A : ℝ} {K : ℤ}
+    (hq : ROps.IsFinite q) (hxs : Rounding.Nonoverlapping (xs.map toReal))
+    (hm : 2 * growBound q xs ≤ maxFinite F)
+    (hqK : Rounding.OnGrid K (toReal q)) (hSK : S < 2 ^ K)
+    (hhead : ∀ x ∈ xs.head?, ∃ k : ℤ, Rounding.OnGrid k (toReal x) ∧ S < 2 ^ k)
+    (hS0 : 0 ≤ S) (hS : S ≤ 4 * unitRoundoff F * A) (hqA : |toReal q| ≤ A + S) :
+    Rounding.magSum ((growList q xs).map toReal) + S ≤
+      (1 + 8 * unitRoundoff F) * (A + Rounding.magSum (xs.map toReal)) := by
+  have hu : 0 < unitRoundoff F := unitRoundoff_pos
+  have hu4 : unitRoundoff F ≤ 1 / 4 := by
+    have := unitRoundoff_le_two_zpow_neg (F := F) (k := 2) (two_le_precision F)
+    norm_num at this ⊢
+    simpa using this
+  induction xs generalizing q S A K with
+  | nil =>
+    have hA : 0 ≤ A := by
+      by_contra h
+      push Not at h
+      nlinarith
+    simp only [List.map_nil, Rounding.magSum_nil, add_zero]
+    unfold growList
+    split_ifs
+    · simp only [List.map_cons, List.map_nil, Rounding.magSum_cons, Rounding.magSum_nil, add_zero]
+      nlinarith
+    · simp only [List.map_nil, Rounding.magSum_nil, zero_add]
+      nlinarith
+  | cons x xs ih =>
+    rw [List.map_cons] at hxs
+    have hx0 : toReal x ≠ 0 := hxs.ne_zero _ (by simp)
+    have hx := isFinite_of_toReal_ne_zero hx0
+    obtain ⟨hs, ht, hsum, hm'⟩ := growStep hq hx hm
+    obtain ⟨hA, hB⟩ := growBound_margins hm
+    obtain ⟨-, -, -, htu⟩ := twoSum_spec hq hx hA hB
+    obtain ⟨k₀, hxk₀, hSk₀⟩ := hhead x (by simp)
+    have hSK' : S < 2 ^ min K k₀ := by
+      rcases min_choice K k₀ with h | h <;> rw [h] <;> assumption
+    obtain ⟨hsK', htK'⟩ := onGrid_twoSum hq hx hA hB (hqK.mono (min_le_left K k₀))
+      (hxk₀.mono (min_le_right K k₀))
+    have hgrid : ∀ {k : ℤ} {z : ℝ}, ∀ x' ∈ xs.head?, z ≤ |toReal x| →
+        (∃ k : ℤ, Rounding.OnGrid k (toReal x') ∧ |toReal x| < 2 ^ k) := by
+      intro _ _ x' hx' _
+      cases xs with
+      | nil => simp at hx'
+      | cons z zs =>
+        obtain rfl : z = x' := by simpa using hx'
+        exact (Rounding.nonoverlapping_cons_cons_iff.1 hxs).2.1
+    have hxabs := abs_nonneg (toReal x)
+    have hsq : |toReal (twoSum q x).1| ≤ |toReal q| + |toReal x| + |toReal (twoSum q x).2| := by
+      have : toReal (twoSum q x).1 = toReal q + toReal x - toReal (twoSum q x).2 := by linarith
+      rw [this]
+      refine (abs_sub _ _).trans ?_
+      linarith [abs_add_le (toReal q) (toReal x)]
+    by_cases htn : isNonzero (twoSum q x).2
+    · have ht0 : toReal (twoSum q x).2 ≠ 0 := (isNonzero_iff ht).1 htn
+      have hSlt : S < |toReal (twoSum q x).2| :=
+        hSK'.trans_le (htK'.two_zpow_le_abs ht0)
+      obtain ⟨K'', hsK'', htK''⟩ := belowGrid_twoSum hq hx hA hB
+      have htabs := abs_nonneg (toReal (twoSum q x).2)
+      have hsabs : |toReal (twoSum q x).1| ≤
+          (A + |toReal x|) + (S + |toReal (twoSum q x).2|) := by linarith
+      have hS' : S + |toReal (twoSum q x).2| ≤ 4 * unitRoundoff F * (A + |toReal x|) := by
+        have h1 : S + |toReal (twoSum q x).2| ≤ 2 * (unitRoundoff F * |toReal (twoSum q x).1|) := by
+          linarith
+        have h2 : unitRoundoff F * |toReal (twoSum q x).1| ≤
+            unitRoundoff F * ((A + |toReal x|) + (S + |toReal (twoSum q x).2|)) :=
+          mul_le_mul_of_nonneg_left hsabs hu.le
+        nlinarith
+      have h' := ih (q := (twoSum q x).1) (S := S + |toReal (twoSum q x).2|)
+        (A := A + |toReal x|) (K := K'') hs hxs.tail hm' hsK''
+        (by have := Rounding.abs_add_lt_two_zpow htK' ht0 htK'' hSK'; linarith)
+        (by
+          intro x' hx'
+          obtain ⟨k, hk, hlt⟩ := hgrid (k := 0) (z := 0) x' hx' hxabs
+          refine ⟨k, hk, ?_⟩
+          have := Rounding.abs_add_lt_two_zpow htK' ht0
+            ((abs_snd_twoSum_le_right hq hx hA hB).trans_lt hlt) hSK'
+          linarith)
+        (by linarith) hS' hsabs
+      have hout : (growList q (x :: xs)).map toReal =
+          toReal (twoSum q x).2 :: (growList (twoSum q x).1 xs).map toReal := by
+        simp [growList, htn]
+      rw [hout, Rounding.magSum_cons, List.map_cons, Rounding.magSum_cons]
+      nlinarith
+    · have ht0 : toReal (twoSum q x).2 = 0 := by
+        by_contra h0
+        exact htn ((isNonzero_iff ht).2 h0)
+      rw [ht0, abs_zero] at hsq
+      have h' := ih (q := (twoSum q x).1) (S := S)
+        (A := A + |toReal x|) (K := min K k₀) hs hxs.tail hm' hsK' hSK'
+        (by
+          intro x' hx'
+          obtain ⟨k, hk, hlt⟩ := hgrid (k := 0) (z := 0) x' hx' hxabs
+          exact ⟨k, hk, (hSk₀.trans_le (hxk₀.two_zpow_le_abs hx0)).trans hlt⟩)
+        hS0 (by nlinarith) (by linarith)
+      have hout : (growList q (x :: xs)).map toReal =
+          (growList (twoSum q x).1 xs).map toReal := by
+        simp [growList, htn]
+      rw [hout, List.map_cons, Rounding.magSum_cons]
+      nlinarith
+
+/-- **The magnitude bound of `grow`**: `magSum (grow e b) ≤ (1 + 2 ^ (3 - p)) (magSum e + |b|)`. -/
+theorem magSum_grow_le {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
+    (hb : ROps.IsFinite b) (hm : GrowMargin e b) :
+    (grow e b).magSum ≤ growFactor F * (e.magSum + |toReal b|) := by
+  have hgrid : ∀ x : F, Rounding.OnGrid (emin F) (toReal x) := fun x =>
+    (isBinaryFloat_toReal x).onGrid_emin
+  have hpos : (0 : ℝ) < 2 ^ emin F := zpow_pos (by norm_num) _
+  have h := magSum_growList_add_le (S := 0) (A := |toReal b|) (K := emin F) hb he hm (hgrid b) hpos
+    (fun x _ => ⟨emin F, hgrid x, hpos⟩) le_rfl
+    (by have := unitRoundoff_pos (F := F); positivity) (by simp)
+  rw [growFactor_eq]
+  unfold magSum values
+  rw [toList_grow]
+  simp only [add_zero] at h
+  calc _ ≤ _ := h
+    _ = _ := by rw [add_comm (|toReal b|)]
+
 end AdaptiveFloat
 
 end NumLean
