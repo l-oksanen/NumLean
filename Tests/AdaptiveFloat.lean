@@ -62,4 +62,24 @@ open NumLean
 #guard (((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow (-1.0)).evalRat ==
   IEEEBinary.toRat (1e-30 : Float32)
 
+/-! `sign` -/
+
+#guard (AdaptiveFloat.ofFloat (2.5 : Float)).sign == 1
+#guard (AdaptiveFloat.ofFloat (-2.5 : Float)).sign == -1
+#guard (AdaptiveFloat.ofFloat (-0.0 : Float)).sign == 0
+#guard (AdaptiveFloat.empty : AdaptiveFloat Float).sign == 0
+#guard ((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).sign == 1
+#guard ((AdaptiveFloat.ofFloat (-1.0 : Float)).grow 1e-30).sign == -1
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).grow (-1.0)).sign == 1
+#guard ((((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).grow (-1.0)).grow (-1e-30)).sign == 0
+
+#guard (AdaptiveFloat.ofFloat (2.5 : Float32)).sign == 1
+#guard (AdaptiveFloat.ofFloat (-2.5 : Float32)).sign == -1
+#guard (AdaptiveFloat.ofFloat (-0.0 : Float32)).sign == 0
+#guard (AdaptiveFloat.empty : AdaptiveFloat Float32).sign == 0
+#guard ((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).sign == 1
+#guard ((AdaptiveFloat.ofFloat (-1.0 : Float32)).grow 1e-30).sign == -1
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow (-1.0)).sign == 1
+#guard ((((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow (-1.0)).grow (-1e-30)).sign == 0
+
 end NumLean.Tests.AdaptiveFloat
