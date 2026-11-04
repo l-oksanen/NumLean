@@ -1,10 +1,16 @@
 module
 
 public import NumLean.Data.Scalars.AdaptiveFloat
+public import NumLean.Data.STensor.Notation
+public import NumLean.Data.STensor.Det
+public import NumLean.Data.STensor.Perm
 public import NumLean.Data.Scalars.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
 public meta import NumLean.Data.Scalars.AdaptiveFloat
+public meta import NumLean.Data.STensor.Notation
+public meta import NumLean.Data.STensor.Det
+public meta import NumLean.Data.STensor.Perm
 public meta import NumLean.Data.Scalars.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
@@ -561,5 +567,32 @@ magnitude sum at most `1`. -/
   (e.toList.map IEEEBinary.toRat |>.map (|·|) |>.sum) ≤
     (1 + 8 / 2 ^ IEEEBinary.precision Float64) *
       (1 + |IEEEBinary.toRat (Float.ofBits 0x3FEFFFFFFFFFFFFF)|)
+
+/-! ### `det` at `STensor (AdaptiveFloat Float) h(n, n)` (`Scalar.lean`)
+
+Integer matrices, compared through `evalRat` with the determinant at `ℚ`. -/
+
+section DetTests
+
+open NumLean.Tensor NumLean.FinHTuple NumLean.STensor
+
+private def entry (i j : ℕ) : ℤ := ((i * 3 + j * 5 + i * j) % 7 : ℕ) - 2 + if i == j then 3 else 0
+
+#guard
+  let A : STensor (AdaptiveFloat Float) h(2, 2) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : STensor ℚ h(2, 2) := ⊞ i j => (entry i j : ℚ)
+  A.det.evalRat == B.det && A.det.isNonoverlapping
+
+#guard
+  let A : STensor (AdaptiveFloat Float) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : STensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
+  A.det.evalRat == B.det && A.det.isNonoverlapping
+
+#guard
+  let A : STensor (AdaptiveFloat Float) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : STensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
+  A.perm.evalRat == B.perm
+
+end DetTests
 
 end NumLean.Tests.AdaptiveFloat

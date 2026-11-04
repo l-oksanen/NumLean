@@ -103,4 +103,19 @@ run_meta do
   assertHotPath ``negF64 (allow := ["Nat.shiftRight", "Nat.mul"])
   assertIRLacks ``negF64 ["AdaptiveFloat.neg "] (family := true)
 
+/-! The determinant of a `3 × 3` matrix of `AdaptiveFloat Float64`: the operations `+ - *` of
+`Scalar.lean` specialise to the loops above, so no float is boxed in the family. -/
+
+@[noinline] def detF64₃ (A : @& STensor (AdaptiveFloat Float64) h(3, 3)) : AdaptiveFloat Float64 :=
+  A.det
+
+run_meta do
+  -- the determinant allocates the entries' buffers (constructors, `Nat` sizes), but no float is
+  -- boxed or unboxed anywhere in its family
+  let vs ← hotPathViolations ``detF64₃
+  let bad := vs.filter fun v => (v.splitOn "of a float").length > 1
+  unless bad.isEmpty do throwError "detF64₃: a float is boxed:\n{bad}"
+  -- not vacuous: the specialised loops of the scalar operations are in the family
+  assertIRHas ``detF64₃ ["foldComps.loop"] (family := true)
+
 end NumLean.Tests.AdaptiveFloatIR

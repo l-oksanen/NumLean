@@ -19,9 +19,9 @@ This is `AdaptiveFloat.Nonoverlapping`, the predicate `Rounding.Nonoverlapping` 
 values of the components. It gives the sign theorem: the sign of the sum is the sign of the last
 component, and the sum is `0` iff there are no components.
 
-Generic in `[ROps F] [IEEEBinary F]`, so it holds for `Float64` and `Float32` alike. By plan rule 6
-`AdaptiveFloat F` gets no `ROps`, law-class or notation instances; the operations are plain
-functions.
+Generic in `[ROps F] [IEEEBinary F]`, so it holds for `Float64` and `Float32` alike. `AdaptiveFloat F`
+has `+ - *` and the other scalar instances through `Scalar.lean`, but no `ROps` and no lawful
+ring: the operations are exact only on values satisfying `Within`.
 
 * `toList`, `values`: the specification views of the components (never used at run time).
 * `eval`, `magSum`: the exact sum and the sum of magnitudes.
