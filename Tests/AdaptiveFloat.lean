@@ -537,6 +537,18 @@ private def r190 : InputRange := ⟨-190, 190⟩
 #guard !(InputRange.mk (-20) 20).isValidInput (3000000.0 : Float32)
 #guard !(InputRange.mk (-20) 20).isValidInput ((1.0 : Float32) / 0.0)
 
+/-! `InputRange.SupportsDegree`: at `Float64`, `g = -190`, `U = 190` supports the determinants up to
+degree `5` (`detMagExp 5 = 974`, `974 + 2 < 1024 + 53`) and not degree `6` (`detMagExp 6 = 1175`). -/
+
+example : (InputRange.mk (-190) 190).SupportsDegree Float64 5 := by decide
+example : ¬ (InputRange.mk (-190) 190).SupportsDegree Float64 6 := by decide
+example : (InputRange.mk (-190) 190).SupportsDegree Float64 1 := by decide
+example : (InputRange.mk (-190) 190).detMagExp 5 = 974 := by decide
+example : (InputRange.mk (-190) 190).detSize 5 = 1925 := by decide
+-- the sign conditions of the structure
+example : ¬ (InputRange.mk 1 190).SupportsDegree Float64 2 := by decide
+example : ¬ (InputRange.mk (-190) (-1)).SupportsDegree Float64 2 := by decide
+
 /-! `magSum (grow e b)` can exceed `magSum e + |b|` (a tie rounds up and leaves a negative error):
 `1 + (1 - 2^-53)` is `[-2^-53, 2]` with magnitude sum `2 + 2^-53`, while both operands have
 magnitude sum at most `1`. -/
