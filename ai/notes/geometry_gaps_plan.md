@@ -8,11 +8,12 @@ code-generation check and C-baseline harness. Source of the decisions: `~/Docume
 Base: master at or after `c294301` (STensor v2, C3, C4 merged). Never `lake update`, never `lake clean`,
 never build Mathlib (it is cached).
 
-## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1 to 4
+## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1 to 5
 
 The facts below were checked on master before Phase 1; lines changed by Phase 1, 2, 3 or 4 say so, and
 `### Phase 1 decisions`, `### Phase 2 decisions`, `### Phase 3 decisions` and `### Phase 4 decisions`
-record the names.
+record the names. Phase 5 added the benchmark (`Benchmarks/AdaptiveFloatDetBenchmark.lean`) and
+documentation, and no library API.
 
 - `RingOps ℚ` and `LawfulRingOps ℚ` **already exist** (through Mathlib's field instance). Do not add
   them. `ToReal ℚ` did not exist; Phase 1 added it (`instToRealRat`, `toReal_rat` in
@@ -548,7 +549,7 @@ and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices
     exist to check that the audit flags them. No declaration name contains `expansion` (rule 9); the word
     occurs in docstrings only.
 
-## Phase 5: Numbers and documentation
+## Phase 5: Numbers and documentation [done]
 
 - **Benchmark `det` at `AdaptiveFloat Float64`** against `det` at `ℚ`, `h(2, 2)` to `h(4, 4)`, worst case and
   typical, reporting component counts. Report only; G1 sets the budgets.
@@ -635,6 +636,34 @@ G1's measurement phase owns the budgets of the exact path.
 **Open item for the owner.** The margin over `ℚ` is thin on the wide-range `h(4, 4)` families (`wide` 1.12,
 `nearWide` 1.15, `singularWide` 1.20, one gated run); `AdaptiveFloat` is not slower, but nothing was done
 about it.
+
+**Exit criterion, item by item.**
+
+- *`lake build NumLeanAll Tests`*: `Build completed successfully (3914 jobs).` No `warning` line in the
+  output (the modules were already built, so this is the replay of the final tree, not a fresh compile of
+  Mathlib; no warning was added by Phase 5).
+- *`lake exe tests`*: exit 0, 271 lines of output ending in `tests done!`; no line contains `fail` or `error`.
+- *C checker on the adaptive-float kernels*: after `lake build Tests`,
+  `python3 -I scripts/codegen_check.py --spec Benchmarks/CBaseline/adaptive_float.spec.json` exits 0 (every
+  listed function `ok`, e.g. `adaptive float neg/scale/mul at Float64`). This closes the open item of Phase 4,
+  which was not rerun at its gate.
+- *No proof escapes*: a search of `NumLean`, `Tests` and `Benchmarks` for the escape keywords (the
+  placeholder-proof term, the postulate declaration, and the native-code decision tactic) finds hits only in
+  `Tests/Audit.lean` and `Tests/ExactnessAxioms.lean`, the negative tests that check the audit flags them
+  (a witness theorem proved by the native-code decision tactic, and docstrings).
+- *Numbers recorded*: `### Phase 5 numbers`, a gated run; decisions above.
+- *`## For SciLeanGeometry G1` complete*: the final names and the translation notes are there.
+
+**What stays open.**
+
+- `ai/skills/lean-performance/SKILL.md` has no pointer to `codegen-checks.md` (the path is outside the
+  allowed paths of this plan).
+- No `scripts/c_baseline.sh` run of the `AdaptiveFloat` kernels: there is no C side, and the budgets are G1's.
+- The `### Phase 5 numbers` run was gated, so its timings need no rerun for gating; the three Phase 2
+  records in `perf/kernels/` are ungated, and the owner reruns them on an idle machine when they must be relied on.
+- The downstream commands of Phase 2 (a C check or harness run from another package) are untested.
+- That `assertHotPath (allow := ["ctor_"])` also lifts a `reset` instruction is judged from the code only,
+  untested.
 
 ### Removed names
 
