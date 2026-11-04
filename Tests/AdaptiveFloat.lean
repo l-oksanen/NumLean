@@ -13,7 +13,7 @@ public meta import NumLean.Data.Scalars.Float32.Rounding
 # Tests of `NumLean.Data.Scalars.AdaptiveFloat` (`Basic`)
 
 `ofFloat a` has one component for a nonzero `a` (a subnormal included) and none for `0.0` and
-`-0.0`; its exact value, read through `evalRat`, is the value of `a`. At `Float` and `Float32`.
+`-0.0`; `grow` adds a float exactly (`1 + 1e-30` has two components, `x + (-x)` none). The exact value, read through `evalRat`, is the value of `a`. At `Float` and `Float32`.
 -/
 
 @[expose] public section
@@ -41,5 +41,25 @@ open NumLean
 #guard (AdaptiveFloat.ofFloat (Float32.ofBits 1)).size == 1
 #guard (AdaptiveFloat.ofFloat (Float32.ofBits 1)).evalRat == 1 / 2 ^ 149
 #guard (AdaptiveFloat.ofFloat (-(Float32.ofBits 1))).evalRat == -(1 / 2 ^ 149)
+
+/-! `grow` -/
+
+#guard ((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).size == 2
+#guard ((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).evalRat ==
+  1 + IEEEBinary.toRat (1e-30 : Float)
+#guard ((AdaptiveFloat.ofFloat (1.5 : Float)).grow (-1.5)).size == 0
+#guard ((AdaptiveFloat.ofFloat (1.5 : Float)).grow (-1.5)).evalRat == 0
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).grow (-1.0)).size == 1
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).grow (-1.0)).evalRat ==
+  IEEEBinary.toRat (1e-30 : Float)
+
+#guard ((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).size == 2
+#guard ((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).evalRat ==
+  1 + IEEEBinary.toRat (1e-30 : Float32)
+#guard ((AdaptiveFloat.ofFloat (1.5 : Float32)).grow (-1.5)).size == 0
+#guard ((AdaptiveFloat.ofFloat (1.5 : Float32)).grow (-1.5)).evalRat == 0
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow (-1.0)).size == 1
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow (-1.0)).evalRat ==
+  IEEEBinary.toRat (1e-30 : Float32)
 
 end NumLean.Tests.AdaptiveFloat

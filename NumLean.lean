@@ -68,6 +68,7 @@ public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.TensorRounding
 public import NumLean.Data.Scalars.AdaptiveFloat
 public import NumLean.Data.Scalars.AdaptiveFloat.Basic
+public import NumLean.Data.Scalars.AdaptiveFloat.Grow
 public import NumLean.Data.Scalars.DoubleDouble
 public import NumLean.Data.Scalars.DoubleDouble.Add
 public import NumLean.Data.Scalars.DoubleDouble.Basic
