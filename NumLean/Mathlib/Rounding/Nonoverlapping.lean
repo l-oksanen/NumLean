@@ -254,47 +254,55 @@ theorem Nonoverlapping.sum_eq_zero_iff {l : List ℝ} (h : Nonoverlapping l) :
       exact absurd (sign_eq_zero_iff.1 this.symm) hy
   · rintro rfl; rfl
 
+/-- `OnGrid` of a rational is decidable: `y` is a multiple of `2 ^ k` iff `y / 2 ^ k` is an
+integer. -/
+theorem onGrid_cast_iff {y : ℚ} {k : ℤ} : OnGrid k (y : ℝ) ↔ (y / 2 ^ k).den = 1 := by
+  have h2 : (0 : ℚ) < 2 ^ k := zpow_pos (by norm_num) _
+  rw [Rat.den_eq_one_iff]
+  constructor
+  · rintro ⟨K, hK⟩
+    have hJq : y = K * 2 ^ k := by
+      refine Rat.cast_injective (α := ℝ) ?_
+      push_cast
+      exact hK
+    have hdiv : y / 2 ^ k = (K : ℚ) := by
+      rw [hJq]; field_simp
+    rw [hdiv]
+    simp
+  · intro h
+    refine ⟨(y / 2 ^ k).num, ?_⟩
+    have : y = (y / 2 ^ k).num * 2 ^ k := by
+      rw [h]; field_simp
+    have h3 := congrArg (Rat.cast : ℚ → ℝ) this
+    push_cast at h3
+    exact h3
+
 /-- `BelowGrid` of two rationals is decidable: `|x| < 2^k` forces `k ≥ Int.log 2 |x| + 1`, so `y`
 is on the coarsest allowed grid iff `y / 2 ^ (Int.log 2 |x| + 1)` is an integer. -/
 theorem belowGrid_cast_iff {x y : ℚ} (hx : x ≠ 0) :
     BelowGrid (x : ℝ) (y : ℝ) ↔ (y / 2 ^ (Int.log 2 |x| + 1)).den = 1 := by
   have hxa : 0 < |x| := abs_pos.2 hx
-  have h2 : (0 : ℚ) < 2 ^ (Int.log 2 |x| + 1) := zpow_pos (by norm_num) _
   have hlt : |x| < 2 ^ (Int.log 2 |x| + 1) := by
     simpa using Int.lt_zpow_succ_log_self (b := 2) (by norm_num) |x|
   have hle : (2 : ℚ) ^ Int.log 2 |x| ≤ |x| := by
     simpa using Int.zpow_log_le_self (b := 2) (r := |x|) (by norm_num) hxa
-  rw [Rat.den_eq_one_iff]
+  rw [← onGrid_cast_iff]
   constructor
-  · rintro ⟨k, ⟨K, hK⟩, hk⟩
+  · rintro ⟨k, hk, hlk⟩
     have hxk : (2 : ℝ) ^ Int.log 2 |x| < 2 ^ k := by
-      have : ((2 : ℚ) ^ Int.log 2 |x| : ℚ) ≤ |x| := hle
-      have h' : (((2 : ℚ) ^ Int.log 2 |x| : ℚ) : ℝ) ≤ ((|x| : ℚ) : ℝ) := by exact_mod_cast this
+      have h' : (((2 : ℚ) ^ Int.log 2 |x| : ℚ) : ℝ) ≤ ((|x| : ℚ) : ℝ) := by exact_mod_cast hle
       push_cast at h'
-      exact lt_of_le_of_lt h' hk
+      exact lt_of_le_of_lt h' hlk
     have hm : Int.log 2 |x| + 1 ≤ k := by
       have := (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 hxk
       omega
-    obtain ⟨J, hJ⟩ := OnGrid.mono hm ⟨K, hK⟩
-    have hJq : y = J * 2 ^ (Int.log 2 |x| + 1) := by
-      refine Rat.cast_injective (α := ℝ) ?_
-      push_cast
-      exact hJ
-    have hdiv : y / 2 ^ (Int.log 2 |x| + 1) = (J : ℚ) := by
-      rw [hJq]; field_simp
-    rw [hdiv]
-    simp
+    exact hk.mono hm
   · intro h
-    refine ⟨Int.log 2 |x| + 1, ⟨(y / 2 ^ (Int.log 2 |x| + 1)).num, ?_⟩, ?_⟩
-    · have : y = (y / 2 ^ (Int.log 2 |x| + 1)).num * 2 ^ (Int.log 2 |x| + 1) := by
-        rw [h]; field_simp
-      have h3 := congrArg (Rat.cast : ℚ → ℝ) this
-      push_cast at h3
-      exact h3
-    · have h' : (|x| : ℚ) < 2 ^ (Int.log 2 |x| + 1) := hlt
-      have h'' : ((|x| : ℚ) : ℝ) < (((2 : ℚ) ^ (Int.log 2 |x| + 1) : ℚ) : ℝ) := by exact_mod_cast h'
-      push_cast at h''
-      exact h''
+    refine ⟨Int.log 2 |x| + 1, h, ?_⟩
+    have h' : (|x| : ℚ) < 2 ^ (Int.log 2 |x| + 1) := hlt
+    have h'' : ((|x| : ℚ) : ℝ) < (((2 : ℚ) ^ (Int.log 2 |x| + 1) : ℚ) : ℝ) := by exact_mod_cast h'
+    push_cast at h''
+    exact h''
 
 /-- `Nonoverlapping` of a list of rationals, as a computable condition (`belowGrid_cast_iff`). -/
 theorem nonoverlapping_map_cast_iff (l : List ℚ) :

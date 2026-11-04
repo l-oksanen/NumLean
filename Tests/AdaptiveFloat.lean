@@ -505,6 +505,38 @@ private def gF32 : AdaptiveFloat Float32 := (AdaptiveFloat.ofFloat (1.0 : Float3
   m.size == 4 && m.isNonoverlapping && m.evalRat == a.evalRat * b.evalRat
 end SumNegSubFloat32
 
+/-! `InputRange.isValidInput`: finite, magnitude at most `2 ^ 190`, a multiple of `2 ^ (-190)`. The
+floats `2 ^ 190 = 0x4BD0000000000000`, `2 ^ (-138) = 0x3750000000000000`,
+`2 ^ (-191) = 0x3400000000000000`. -/
+
+private def r190 : InputRange := ⟨-190, 190⟩
+
+#guard r190.isValidInput (0.0 : Float)
+#guard r190.isValidInput (-0.0 : Float)
+#guard r190.isValidInput (1.0 : Float)
+#guard r190.isValidInput (-1.5 : Float)
+#guard r190.isValidInput (Float.ofBits 0x4BD0000000000000)
+#guard !r190.isValidInput (Float.ofBits 0x4BD0000000000001)
+#guard !r190.isValidInput (Float.ofBits 0xCBD0000000000001)
+#guard !r190.isValidInput ((0.0 : Float) / 0.0)
+#guard !r190.isValidInput ((1.0 : Float) / 0.0)
+#guard !r190.isValidInput ((-1.0 : Float) / 0.0)
+-- off the grid: `2 ^ (-191)` and the least subnormal are below it (while `0.1 = M * 2 ^ (-56)` is on it)
+#guard r190.isValidInput (0.1 : Float)
+#guard !r190.isValidInput (Float.ofBits 0x3400000000000000)
+#guard !r190.isValidInput (Float.ofBits 1)
+-- the boundary `2 ^ (-138)` of the normal floats that are always valid
+#guard r190.isValidInput (Float.ofBits 0x3750000000000000)
+#guard r190.isValidInput (Float.ofBits 0x3750000000000001)
+#guard r190.isValidInput (Float.ofBits 0x3760000000000001)
+#guard !r190.isValidInput (Float.ofBits 0x374FFFFFFFFFFFFF)
+-- `Float32`: multiples of `2 ^ (-20)` up to `2 ^ 20`
+#guard (InputRange.mk (-20) 20).isValidInput (1.0 : Float32)
+#guard (InputRange.mk (-20) 20).isValidInput (0.0 : Float32)
+#guard !(InputRange.mk (-20) 20).isValidInput (0.1 : Float32)
+#guard !(InputRange.mk (-20) 20).isValidInput (3000000.0 : Float32)
+#guard !(InputRange.mk (-20) 20).isValidInput ((1.0 : Float32) / 0.0)
+
 /-! `magSum (grow e b)` can exceed `magSum e + |b|` (a tie rounds up and leaves a negative error):
 `1 + (1 - 2^-53)` is `[-2^-53, 2]` with magnitude sum `2 + 2^-53`, while both operands have
 magnitude sum at most `1`. -/
