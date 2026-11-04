@@ -82,4 +82,26 @@ open NumLean
 #guard (((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow (-1.0)).sign == 1
 #guard ((((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow (-1.0)).grow (-1e-30)).sign == 0
 
+/-! `isNonoverlapping` -/
+
+#guard (AdaptiveFloat.empty : AdaptiveFloat Float).isNonoverlapping
+#guard (AdaptiveFloat.ofFloat (1.5 : Float)).isNonoverlapping
+#guard (⟨Buffer.ofArray #[(0.5 : Float), 1.0]⟩ : AdaptiveFloat Float).isNonoverlapping
+#guard (⟨Buffer.ofArray #[(1e-30 : Float), 1.0, 8.0]⟩ : AdaptiveFloat Float).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(1.0 : Float), 3.0]⟩ : AdaptiveFloat Float).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(1.0 : Float), 1.0]⟩ : AdaptiveFloat Float).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(0.0 : Float), 1.0]⟩ : AdaptiveFloat Float).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(0.5 : Float), -0.0, 1.0]⟩ : AdaptiveFloat Float).isNonoverlapping
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float)).grow 1e-30).grow 3.0).isNonoverlapping
+
+#guard (AdaptiveFloat.empty : AdaptiveFloat Float32).isNonoverlapping
+#guard (AdaptiveFloat.ofFloat (1.5 : Float32)).isNonoverlapping
+#guard (⟨Buffer.ofArray #[(0.5 : Float32), 1.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
+#guard (⟨Buffer.ofArray #[(1e-30 : Float32), 1.0, 8.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(1.0 : Float32), 3.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(1.0 : Float32), 1.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(0.0 : Float32), 1.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
+#guard !(⟨Buffer.ofArray #[(0.5 : Float32), -0.0, 1.0]⟩ : AdaptiveFloat Float32).isNonoverlapping
+#guard (((AdaptiveFloat.ofFloat (1.0 : Float32)).grow 1e-30).grow 3.0).isNonoverlapping
+
 end NumLean.Tests.AdaptiveFloat
