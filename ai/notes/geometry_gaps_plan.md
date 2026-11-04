@@ -30,8 +30,8 @@ The facts below were checked on master before Phase 1; lines changed by Phase 1,
 - Phase 3 added `AdaptiveFloat F` (`NumLean/Data/Scalars/AdaptiveFloat/`) with `ofFloat`, `grow`, `eval`,
   `sign`, `Nonoverlapping`, the computable `isNonoverlapping`, and `grow_spec` (Shewchuk's Theorem 10, proved
   without a tie rule). The grid vocabulary (`OnGrid`, `BelowGrid`, `magSum`, `Nonoverlapping`) is in
-  `Mathlib/Rounding/Nonoverlapping.lean`. Phase 4 builds on these; its `sum` grading is blocked on an
-  owner decision and its `mul` grading is unchecked (see `### Phase 3 decisions`, open items).
+  `Mathlib/Rounding/Nonoverlapping.lean`. Phase 4 builds on these; the owner settled the gradings on
+  2026-11-04, see `## Phase 4`.
 - The rounding model breaks ties in any way (`IsNearestFloat`), so nothing here may assume
   round-to-even.
 - Phase 2 replaced the old checks. IR checks: `NumLean/Meta/CodegenCheck.lean` (moved from
@@ -384,6 +384,7 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
     magnitude sum at most `2 ^ U`, with exponent `max U₁ U₂ + 1`) **cannot be proved as written**: it needs an
     owner-approved change to the exponent or to the magnitude condition. The Phase 4 theorem statements are
     unchanged; the section carries a `Blocked` remark.
+    *Settled by the owner's decision of 2026-11-04, recorded in `## Phase 4`; the bound is `magSum_grow_le`.*
   - **The one bound available today** is `magSum (grow e b) ≤ 3 * magSum e + |b|`: every dropped or kept error
     term has `|t| ≤ |x|` (`abs_snd_twoSum_le_right`) and the last carry has `|q| ≤ |b| + 2 * magSum e`
     (`growBound`, `abs_fst_twoSum_le`), with the exact sum from `sum_growList`. It is not yet stated in Lean.
@@ -415,31 +416,42 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
   `scale e b` (`twoProd` per component, grow both parts), `mul e f` (sum of scales). Deliberately not
   Fast-Expansion-Sum or Scale-Expansion: those need strong nonoverlap and round-to-even or their own
   proofs. They are later optimizations if the numbers ask for them. Add `compress` only if Phase 5's
-  numbers ask for it.
+  numbers ask for it. `sum empty f = f` is a fast path of `sum`, because the loop of `unrolledAltSum` at
+  `n ≥ 17` starts with `0 + f 0` and the formula `n U + n² - 1` needs no extra `+2` there. All loops over
+  components go through one helper `foldComps`, so no new `lcProof` file appears.
 - **The validity predicate.** `AdaptiveFloat.Within (U g : ℤ) e`: finite components, `Nonoverlapping`, every
   component on the grid `2 ^ g`, magnitude sum at most `2 ^ U`. The grid is what makes `twoProd` exact:
   a nonzero product on the grid `2 ^ (g₁ + g₂)` is at least `2 ^ (g₁ + g₂)`, a magnitude condition
   `twoProd_spec` accepts.
-- **Graded exactness theorems.** Blocked until the owner settles the `Within` magnitude condition and the
-  exponent of the `sum` grading: `magSum (grow e b) ≤ magSum e + |b|` is false (counterexample in `### Phase 3
-  decisions`), so the `sum` grading cannot be proved as written. The `mul` grading is unchecked and must be
-  checked before Phase 4 states it.
-  - `eval (sum e f) = eval e + eval f` in `Within (max U₁ U₂ + 1) (min g₁ g₂)`, if that fits the margin.
-  - `eval (mul e f) = eval e * eval f` in `Within (U₁ + U₂) (g₁ + g₂)`, if
-    `exactProductBound`-side `emin F + 2 p - 1 ≤ g₁ + g₂` and `U₁ + U₂` fits the margin. Name the side
-    conditions; do not leave them as raw arithmetic in each statement.
+- **Graded exactness theorems.** Owner's decision 2026-11-04, option A: `Within` keeps `magSum e ≤ 2 ^ U` and
+  the exponents change. Option B is rejected (about 3 bits gained at the worst case do not justify the extra
+  statement cost). The basis is `magSum_grow_le`, with `growFactor F = 1 + 2 ^ (3 - p)`. The one named side
+  condition on the count is `GrowBudget F k`: at most `2 ^ (p - 4)` `grow` calls per operation, so
+  `growFactor F ^ k ≤ 2`. Then:
+  - `eval (sum e f) = eval e + eval f` in `Within (max U₁ U₂ + 2) (min g₁ g₂)`, under
+    `FitsMargin F (max U₁ U₂ + 2)` and `GrowBudget F f.size`.
+  - `eval (mul e f) = eval e * eval f` in `Within (U₁ + U₂ + 1) (g₁ + g₂)`, under `ProductExact F (g₁ + g₂)`,
+    `FitsMargin F (U₁ + U₂ + 1)` and `GrowBudget F (4 * e.size * f.size + 1)`. `mul` makes at most
+    `4 |e| |f|` calls; the `+ 1` pays for the split of a product, `|h| + |l| ≤ growFactor F * |a b|`.
+  - Definitions: `ProductExact F g := emin F + 2 p - 1 ≤ g`; `FitsMargin F V := V + 2 < maxExponent + p`
+    (so `2 ^ (V + 2) ≤ maxFinite F`); `GrowBudget F k := 16 * k ≤ 2 ^ p`.
 - **`InputRange`.** `structure InputRange where gridExp, magExp : ℤ`;
   `ValidInput r x := IsFinite x ∧ |toReal x| ≤ 2 ^ r.magExp ∧ toReal x ∈ 2 ^ r.gridExp ℤ`; a computable
-  check with its `iff`; `InputRange.SupportsDegree r F D`, the condition for a degree-`D` polynomial
-  with a given term count. This lives in NumLean because it is the hypothesis of the exact scalar.
-  G1 builds on it. At `Float64`, `D g ≥ -969` and `D (U + 1) + slack ≤ 1022`: for example `g = -190`,
-  `U = 190` supports `D ≤ 5`, so every normal float with `2 ^ (-138) ≤ |x| ≤ 2 ^ 190` and zero are valid.
+  check with its `iff`. `InputRange.SupportsDegree r F n` is the condition for an `n × n` determinant:
+  grading `detMagExp r n = n U + n² - 1`, grid `n g`, with `0 ≤ U`, `g ≤ 0`, `ProductExact F (n g)`,
+  `FitsMargin F (n U + n² - 1)` and `GrowBudget F (4 S² + 1)`, where `S = detSize r n = n (U - g) + n²`
+  bounds the component count. At `Float64`: `n g ≥ -969` and `n U + n² - 1 ≤ 1021`; `g = -190`, `U = 190`
+  supports `n ≤ 5` and not `n = 6`, so every normal float with `2 ^ (-138) ≤ |x| ≤ 2 ^ 190` and zero are
+  valid. This formula holds for determinant shapes only. This lives in NumLean because it is the hypothesis
+  of the exact scalar. G1 builds on it.
 - **Scalar instances.** `Add Sub Neg Mul Zero One` on `AdaptiveFloat F`, `ToReal (AdaptiveFloat F)` with
   `toReal = eval`, `RingOps (AdaptiveFloat F)` if its data fields are cheap to give (record the decision if
   not; `det` does not need it). `STensorOps (AdaptiveFloat F)` from the recipe of Phase 1.
-- **Exact determinant.** For `A : STensor (AdaptiveFloat F) h(n, n)` with entries `Within U g` and the side
-  conditions at degree `n`: `eval (det A) = Matrix.det (matrixEquiv A).map eval`, proved by induction on
-  the Laplace recursion `detFn`, once, for every `n`. Same for `perm` if it costs nothing extra.
+- **Exact determinant.** `matrixEquiv` needs `CommRing`, so the statement goes through the image in `ℝ`: for
+  `A : STensor (AdaptiveFloat F) h(n, n)` with entries `Within U g` and `r.SupportsDegree F n`,
+  `eval (det A) = Matrix.det (matrixEquiv A.toReal)`, and for `1 ≤ n`, `Within (n U + n² - 1) (n g) (det A)`.
+  Proved by induction on the Laplace recursion `detFn`, once, for every `n`. Same for `perm` if it costs
+  nothing extra.
 
 **Exit criterion:** the theorems above with standard axioms; `det` at `AdaptiveFloat Float64` of `h(2, 2)` to
 `h(5, 5)` agrees with `det` at `ℚ` through `toRat` on random, near-singular and exactly singular integer
@@ -460,6 +472,15 @@ and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices
 
 **Exit criterion:** `lake build NumLeanAll Tests` and `lake exe tests` pass with no new warnings; no
 `sorry`/`axiom`/`native_decide`; numbers recorded here; § For SciLeanGeometry G1 complete.
+
+## For SciLeanGeometry G1
+
+Phase 5 completes this section with the final names. Already fixed:
+
+- The formula `n U + n² - 1` of `InputRange.SupportsDegree` holds for determinant shapes only, so G2 grades
+  its own expression trees.
+- The manager's estimate on its shapes: `orient3` on 4 TPI points is `27 U + 146`, with range `U - g` about
+  68. This is not proved.
 
 ## After the merge (not part of this plan)
 
