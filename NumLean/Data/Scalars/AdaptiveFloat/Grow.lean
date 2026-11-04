@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.AdaptiveFloat.Basic
+public import NumLean.Data.Scalars.AdaptiveFloat.Sign
 @[expose] public section
 
 /-!
@@ -315,6 +316,70 @@ nearest float. -/
 theorem grow_spec {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
     (hm : GrowMargin e b) : (grow e b).Nonoverlapping ∧ (grow e b).eval = e.eval + toReal b :=
   ⟨nonoverlapping_grow he hb hm, eval_grow he hb hm⟩
+
+/-! ### Size and grid -/
+
+omit [IEEEBinary F] in
+theorem length_growList_le (q : F) (xs : List F) : (growList q xs).length ≤ xs.length + 1 := by
+  induction xs generalizing q with
+  | nil =>
+    unfold growList
+    split_ifs <;> simp
+  | cons x xs ih =>
+    unfold growList
+    simp only
+    split_ifs
+    · have := ih (IEEEBinary.twoSum q x).1
+      simp only [List.length_cons]
+      omega
+    · have := ih (IEEEBinary.twoSum q x).1
+      simp only [List.length_cons]
+      omega
+
+omit [IEEEBinary F] in
+/-- `grow` adds at most one component. -/
+theorem size_grow_le (e : AdaptiveFloat F) (b : F) : (grow e b).size ≤ e.size + 1 := by
+  have h := length_growList_le b e.toList
+  rw [← toList_grow, length_toList, length_toList] at h
+  exact h
+
+/-- Everything `growList` outputs is on the grid of the inputs. -/
+theorem onGrid_growList {q : F} {xs : List F} {k : ℤ} (hq : ROps.IsFinite q)
+    (hxs : ∀ x ∈ xs, ROps.IsFinite x) (hm : 2 * growBound q xs ≤ maxFinite F)
+    (hqk : Rounding.OnGrid k (toReal q)) (hxk : ∀ x ∈ xs, Rounding.OnGrid k (toReal x)) :
+    ∀ y ∈ growList q xs, Rounding.OnGrid k (toReal y) := by
+  induction xs generalizing q with
+  | nil =>
+    intro y hy
+    unfold growList at hy
+    split_ifs at hy
+    · rw [List.mem_singleton.1 hy]; exact hqk
+    · simp at hy
+  | cons x xs ih =>
+    intro y hy
+    obtain ⟨hs, ht, -, hm'⟩ := growStep hq (hxs x (by simp)) hm
+    obtain ⟨hA, hB⟩ := growBound_margins hm
+    obtain ⟨hsk, htk⟩ := onGrid_twoSum hq (hxs x (by simp)) hA hB hqk (hxk x (by simp))
+    have hrest := ih hs (fun z hz => hxs z (List.mem_cons_of_mem _ hz)) hm' hsk
+      (fun z hz => hxk z (List.mem_cons_of_mem _ hz))
+    unfold growList at hy
+    simp only at hy
+    split_ifs at hy
+    · rcases List.mem_cons.1 hy with rfl | hy
+      · exact htk
+      · exact hrest y hy
+    · exact hrest y hy
+
+/-- `grow` keeps a common grid: if `e` and `b` are on `2 ^ k`, so is `grow e b`. -/
+theorem onGrid_grow {e : AdaptiveFloat F} {b : F} {k : ℤ} (he : e.Nonoverlapping)
+    (hb : ROps.IsFinite b) (hm : GrowMargin e b) (heg : ∀ x ∈ e.values, Rounding.OnGrid k x)
+    (hbg : Rounding.OnGrid k (toReal b)) : ∀ x ∈ (grow e b).values, Rounding.OnGrid k x := by
+  intro x hx
+  unfold values at hx
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx
+  rw [toList_grow] at hy
+  exact onGrid_growList hb (fun z hz => he.isFinite hz) hm hbg
+    (fun z hz => heg _ (List.mem_map_of_mem hz)) y hy
 
 /-! ### The magnitude bound -/
 

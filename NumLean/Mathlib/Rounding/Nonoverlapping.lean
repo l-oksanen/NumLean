@@ -304,4 +304,32 @@ theorem nonoverlapping_map_cast_iff (l : List ℚ) :
       intro a b l₁ l₂ hl
       exact (belowGrid_cast_iff (hc hl).1).2 (hc hl).2
 
+/-- **A nonoverlapping list on a grid with bounded magnitude sum is short**: if the first component
+is on the grid `2 ^ g` and the magnitude sum is at most `2 ^ U`, there are at most `U - g + 1`
+components. Each component is at least `2 ^ g`, and the next one is on a strictly coarser grid
+(`2 ^ g ≤ |x| < 2 ^ k`). -/
+theorem Nonoverlapping.length_le {l : List ℝ} {g U : ℤ} (hl : Nonoverlapping l)
+    (hg : ∀ x ∈ l.head?, OnGrid g x) (hU : magSum l ≤ 2 ^ U) : l.length ≤ (U - g + 1).toNat := by
+  induction l generalizing g with
+  | nil => simp
+  | cons x l ih =>
+    have hx0 : x ≠ 0 := hl.ne_zero x (by simp)
+    have hxg := (hg x (by simp)).two_zpow_le_abs hx0
+    have hxU : |x| ≤ 2 ^ U := by
+      rw [magSum_cons] at hU
+      linarith [magSum_nonneg l]
+    have hgU : g ≤ U :=
+      (zpow_le_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 (hxg.trans hxU)
+    cases l with
+    | nil => simp; omega
+    | cons y t =>
+      obtain ⟨-, ⟨k, hk, hlt⟩, htail⟩ := nonoverlapping_cons_cons_iff.1 hl
+      have hgk : g < k :=
+        (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 (hxg.trans_lt hlt)
+      have := ih (g := k) htail (by simpa using hk) (by
+        rw [magSum_cons] at hU
+        linarith [abs_nonneg x])
+      simp only [List.length_cons] at this ⊢
+      omega
+
 end NumLean.Rounding

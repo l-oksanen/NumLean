@@ -140,6 +140,13 @@ theorem Within.mono {U U' g g' : ℤ} {e : AdaptiveFloat F} (hU : U ≤ U') (hg 
   onGrid x hx := (h.onGrid x hx).mono hg
   magSum_le := h.magSum_le.trans (zpow_le_zpow_right₀ (by norm_num) hU)
 
+/-- A value `Within U g` has at most `U - g + 1` components. -/
+theorem Within.size_le {U g : ℤ} {e : AdaptiveFloat F} (h : Within U g e) :
+    e.size ≤ (U - g + 1).toNat := by
+  have := Rounding.Nonoverlapping.length_le h.nonoverlapping
+    (fun x hx => h.onGrid x (List.mem_of_mem_head? hx)) h.magSum_le
+  simpa [values, size, ← length_toList] using this
+
 theorem within_empty {U g : ℤ} : Within U g (empty : AdaptiveFloat F) where
   nonoverlapping := nonoverlapping_empty
   onGrid x hx := by simp [values] at hx
