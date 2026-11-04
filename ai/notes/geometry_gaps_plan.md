@@ -234,6 +234,21 @@ are deleted (rows in `### Removed names` below), not kept as aliases.
 - **Self-test.** `Tests/CodegenFixtures/run.sh` (with `loops.c`, `fused.c`, the specs, `fake_lean.sh`,
   `fake_c.c`, `fake.budget`) is a self-test of the C checker and the harness outside `lake build`; it
   exits 0 and prints ok lines. It makes no measurement of value.
+- **Docs page** `ai/skills/lean-performance/codegen-checks.md` (linked from `NumLean/Interfaces/README.md`):
+  a complete module snippet for the IR API (compiled with `lake env lean`), the spec format, the harness and
+  the required `-mfma -ffp-contract=off`. Downstream use: the scripts are at
+  `.lake/packages/NumLean/scripts/` (`python3 -I .lake/packages/NumLean/scripts/codegen_check.py ...`,
+  `.lake/packages/NumLean/scripts/c_baseline.sh ...`), run from the downstream package's root. `--spec`,
+  `--c`, `--object`, `--budget`, `--c-src`, `--out` and the spec's `c` are relative to the working
+  directory, so `c` is the downstream package's own `.lake/build/ir/...c` and records land in its
+  `perf/kernels/`. `--c-src` finds `c_baseline.h` from the script's own location, so a downstream C file
+  only needs `#include "c_baseline.h"`. The shared library of the Lean side is under NumLean's own build
+  directory (`LD_LIBRARY_PATH=.lake/packages/NumLean/.lake/build/lib`). **The downstream commands are
+  untested** (no downstream package was built in Phase 2); the first real use, by SciLeanGeometry, must
+  confirm them and fix the page.
+- **Open points, not blocking.** `ai/skills/lean-performance/SKILL.md` has no pointer to the docs page yet.
+  Whether `assertHotPath (allow := ["ctor_"])` also lifts a `reset` instruction was judged from the code only
+  and is not tested; test it when a kernel needs it.
 - **Owner's decision, 2026-11-04.** `allowedPaths` is extended to `scripts/codegen_check.py`,
   `scripts/c_baseline.sh`, `ai/skills/lean-performance/codegen-checks.md` and `perf/kernels/` (the plan
   text stays as written). The harness writes `gated: true|false` in each JSON line, a step runs it once,
