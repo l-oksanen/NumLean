@@ -133,4 +133,102 @@ theorem IsNearestFloat.belowGrid_of_add (hp : 1 ≤ p) {r t : ℝ} (ht : IsBinar
   exact lt_of_le_of_lt (h.abs_le_two_zpow_of_abs_lt hp ht hE2)
     (zpow_lt_zpow_right₀ (by norm_num) (by omega))
 
+/-- Adding a quantity below the last bit `2^k'` of a nonzero `z` with `|z| < 2^k` stays below `2^k`. -/
+theorem abs_add_lt_two_zpow {z s : ℝ} {k' k : ℤ} (hz : OnGrid k' z) (h0 : z ≠ 0)
+    (hzk : |z| < 2 ^ k) (hs : s < 2 ^ k') : |z| + s < 2 ^ k := by
+  have h2 : (0 : ℝ) < 2 ^ k' := zpow_pos (by norm_num) _
+  have hle := hz.two_zpow_le_abs h0
+  have hkk : k' < k := (zpow_lt_zpow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).1 (hle.trans_lt hzk)
+  obtain ⟨N, rfl⟩ := hz
+  obtain ⟨d, hd⟩ : ∃ d : ℕ, k = k' + d := ⟨(k - k').toNat, by omega⟩
+  have hN : |(N : ℝ)| < 2 ^ d := by
+    rw [abs_mul, abs_of_pos h2, hd, zpow_add₀ two_ne_zero, zpow_natCast] at hzk
+    rw [mul_comm] at hzk
+    exact lt_of_mul_lt_mul_left hzk h2.le
+  have hN' : |N| + 1 ≤ 2 ^ d := by
+    have : |N| < 2 ^ d := by exact_mod_cast hN
+    omega
+  have hN'' : |(N : ℝ)| + 1 ≤ 2 ^ d := by exact_mod_cast hN'
+  calc |(N : ℝ) * 2 ^ k'| + s < |(N : ℝ) * 2 ^ k'| + 2 ^ k' := by linarith
+    _ = (|(N : ℝ)| + 1) * 2 ^ k' := by rw [abs_mul, abs_of_pos h2]; ring
+    _ ≤ 2 ^ d * 2 ^ k' := mul_le_mul_of_nonneg_right hN'' h2.le
+    _ = 2 ^ k := by rw [hd, zpow_add₀ two_ne_zero, zpow_natCast]; ring
+
+/-- The sum of magnitudes of all but the last component is below the last bit of the last one. -/
+theorem Nonoverlapping.exists_magSum_lt {l : List ℝ} {z y : ℝ} (h : Nonoverlapping (l ++ [z, y])) :
+    ∃ k, OnGrid k y ∧ magSum (l ++ [z]) < 2 ^ k := by
+  induction l using List.reverseRecOn generalizing z y with
+  | nil =>
+    obtain ⟨k, hk, hz⟩ := (nonoverlapping_cons_cons_iff.1 (by simpa using h)).2.1
+    exact ⟨k, hk, by simpa [magSum] using hz⟩
+  | append_singleton l a ih =>
+    have h' : Nonoverlapping (l ++ [a, z, y]) := by simpa using h
+    have hz0 : z ≠ 0 := by
+      refine h.ne_zero z ?_
+      simp
+    have hpre : Nonoverlapping (l ++ [a, z]) := by
+      refine Nonoverlapping.of_append_left (l' := [y]) ?_
+      simpa using h
+    obtain ⟨k0, hk0, hm⟩ := ih hpre
+    have hb : BelowGrid z y := by
+      have htail : Nonoverlapping ([a, z, y]) := by
+        refine ⟨fun x hx => h'.ne_zero x (by simp at hx ⊢; tauto), ?_⟩
+        exact h'.isChain.right_of_append
+      exact (nonoverlapping_cons_cons_iff.1 htail.tail).2.1
+    obtain ⟨k, hk, hzk⟩ := hb
+    refine ⟨k, hk, ?_⟩
+    have := abs_add_lt_two_zpow hk0 hz0 hzk hm
+    rw [magSum_append (l ++ [a]) [z]]
+    have hz : magSum [z] = |z| := by simp [magSum]
+    rw [hz]; linarith
+
+theorem Nonoverlapping.magSum_lt_abs {l : List ℝ} {y : ℝ} (h : Nonoverlapping (l ++ [y])) :
+    magSum l < |y| := by
+  have hy : y ≠ 0 := h.ne_zero y (by simp)
+  rcases List.eq_nil_or_concat l with rfl | ⟨l', z, rfl⟩
+  · simpa using abs_pos.2 hy
+  · simp only [List.concat_eq_append] at h ⊢
+    obtain ⟨k, hk, hm⟩ := Nonoverlapping.exists_magSum_lt (l := l') (z := z) (y := y)
+      (by simpa using h)
+    exact hm.trans_le (hk.two_zpow_le_abs hy)
+
+theorem abs_list_sum_le_magSum (l : List ℝ) : |l.sum| ≤ magSum l := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    rw [magSum_cons, List.sum_cons]
+    exact (abs_add_le _ _).trans (by linarith)
+
+/-- The partial sum below a component is smaller than it. -/
+theorem Nonoverlapping.abs_sum_lt_abs {l : List ℝ} {y : ℝ} (h : Nonoverlapping (l ++ [y])) :
+    |l.sum| < |y| :=
+  (abs_list_sum_le_magSum l).trans_lt h.magSum_lt_abs
+
+/-- The sign of a nonoverlapping sum is the sign of its last component. -/
+theorem Nonoverlapping.sign_sum_append {l : List ℝ} {y : ℝ} (h : Nonoverlapping (l ++ [y])) :
+    SignType.sign (l ++ [y]).sum = SignType.sign y := by
+  have hy : y ≠ 0 := h.ne_zero y (by simp)
+  have hlt := h.abs_sum_lt_abs
+  rw [List.sum_append, List.sum_singleton]
+  rcases hy.lt_or_gt with hneg | hpos
+  · rw [abs_of_neg hneg] at hlt
+    rw [sign_neg hneg, sign_neg]
+    linarith [(abs_lt.1 hlt).2]
+  · rw [abs_of_pos hpos] at hlt
+    rw [sign_pos hpos, sign_pos]
+    linarith [(abs_lt.1 hlt).1]
+
+theorem Nonoverlapping.sum_eq_zero_iff {l : List ℝ} (h : Nonoverlapping l) :
+    l.sum = 0 ↔ l = [] := by
+  constructor
+  · intro hs
+    rcases List.eq_nil_or_concat l with rfl | ⟨l', y, rfl⟩
+    · rfl
+    · simp only [List.concat_eq_append] at h hs
+      have := h.sign_sum_append
+      rw [hs, sign_zero] at this
+      have hy : y ≠ 0 := h.ne_zero y (by simp)
+      exact absurd (sign_eq_zero_iff.1 this.symm) hy
+  · rintro rfl; rfl
+
 end NumLean.Rounding
