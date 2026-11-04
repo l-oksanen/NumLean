@@ -9,6 +9,26 @@ another Lake package that depends on NumLean; nothing here needs Mathlib.
 | C checker | the generated `.c` and its object (forbidden calls, `fma`, fused instructions) | `scripts/codegen_check.py` |
 | C-baseline harness | the speed of the Lean executable against hand-written C | `scripts/c_baseline.sh` |
 
+## Paths from a downstream package
+
+The two scripts and `Benchmarks/CBaseline/c_baseline.h` ship inside the `require`d package, so a
+downstream package finds them under `.lake/packages/NumLean/` (the directory is the name of the
+`require`: `lakefile.lean` declares `package «NumLean»`). Run both from the **downstream package's
+root**:
+
+```
+python3 -I .lake/packages/NumLean/scripts/codegen_check.py --spec my.spec.json
+.lake/packages/NumLean/scripts/c_baseline.sh --bench my_kernel ...
+```
+
+The commands in sections 2 and 3 are written for this repository's root, where the scripts are under
+`scripts/`; downstream, replace `scripts/` by `.lake/packages/NumLean/scripts/`. Every path you pass
+(`--spec`, `--c`, `--object`, `--budget`, `--c-src`, `--out`, and the spec's `c`) is relative to the
+working directory, that is, to the downstream package: the generated C is the package's own
+`.lake/build/ir/<Module path>.c`, and the harness appends its record to the package's own
+`perf/kernels/`. The native library is NumLean's, so the directory for `LD_LIBRARY_PATH` is
+`.lake/packages/NumLean/.lake/build/lib` (section 3).
+
 ## 0. Required flags
 
 Every package that compiles NumLean's generic code (specialisations are compiled in the calling
@@ -85,8 +105,10 @@ in the **current module**. So:
 python3 -I scripts/codegen_check.py --spec Benchmarks/CBaseline/stensor_p2p.spec.json [--c FILE.c] [--object FILE.o]
 ```
 
-Run from the package root after building the module: the `.c` is `.lake/build/ir/<Module path>.c`, the
-object is `<c>.o.export` (else `.o.noexport`). Standard library only, plus `objdump` for the machine
+Run from the package root after building the module (downstream, with the script path of the section
+above, `.lake/packages/NumLean/scripts/codegen_check.py`; `--spec`, `--c`, `--object` and the spec's `c`
+are relative to the working directory): the `.c` is `.lake/build/ir/<Module path>.c` of the package being
+checked, the object is `<c>.o.export` (else `.o.noexport`). Standard library only, plus `objdump` for the machine
 checks. It compiles and runs nothing. The spec is JSON (the complete field list is the docstring of the
 script):
 
@@ -138,13 +160,25 @@ scripts/c_baseline.sh --bench stensor_p2p \
   --budget Benchmarks/CBaseline/stensor_p2p.budget [--rounds 8] [--cpu 11] [--out perf/kernels/stensor_p2p.jsonl]
 ```
 
+From a downstream package's root the same run is (the C source, the budget and the record are the
+package's own files):
+
+```
+.lake/packages/NumLean/scripts/c_baseline.sh --bench my_kernel \
+  --lean 'env LD_LIBRARY_PATH=.lake/packages/NumLean/.lake/build/lib .lake/build/bin/myBenchmark --lines' \
+  --c-src c/my_kernel.c --budget my_kernel.budget
+```
+
 * The Lean executables link NumLean's native library dynamically, so the Lean side's command must put the
-  directory holding `libNumLeanNative.so` on `LD_LIBRARY_PATH` (`.lake/build/lib` in this repository), as
-  in the example; without it the executable exits 127.
+  directory holding `libNumLeanNative.so` on `LD_LIBRARY_PATH`, as in the example; without it the
+  executable exits 127. In this repository that is `.lake/build/lib`; in a downstream package the library
+  is built under NumLean's own build directory (`pkg.sharedLibDir`), so it is
+  `.lake/packages/NumLean/.lake/build/lib`.
 * `--lean 'CMD'` and `--c 'CMD'` (an executable already built) or `--c-src FILE.c` (compiled with
   `leanc -O3 -DNDEBUG -mfma -ffp-contract=off ... -lm` in a temporary directory). `leanc` has no libc
-  headers, so the C source includes `Benchmarks/CBaseline/c_baseline.h` (prototypes, `now_ns`,
-  `print_line`; Linux only; added to the include path by `--c-src`).
+  headers, so the C source includes `c_baseline.h` (prototypes, `now_ns`, `print_line`; Linux only). `--c-src`
+  finds it from the script's own location (`$here/../Benchmarks/CBaseline`), so a downstream C file only
+  needs `#include "c_baseline.h"`, with no path to NumLean.
 * **Line format.** Each side prints on stdout only lines `kernel n ns_per_op`; everything else goes to
   stderr (the benchmarks print a `guard <kernel> <bits>` checksum there, equal on both sides).
 * **Budget file.** Lines `kernel max_ratio reason...` (the reason is required; `#` comments allowed).
