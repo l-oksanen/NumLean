@@ -1,0 +1,10 @@
+{
+  "c": "Tests/CodegenFixtures/fused.c",
+  "groups": [
+    {
+      "name": "fused",
+      "functions": ["^plain_mul_add$", "^uses_fma$"],
+      "scope": "function"
+    }
+  ]
+}

@@ -3,8 +3,8 @@
   "groups": [
     {
       "name": "double-double element loops",
-      "functions": ["^lp_NumLean_Benchmarks_DoubleDoubleBenchmark_.*spec__"],
-      "exclude": ["boxed"],
+      "functions": ["Benchmarks_DoubleDoubleBenchmark_.*runAll_spec__"],
+      "exclude": ["_boxed$"],
       "scope": "loop-body",
       "forbidden": ["lean_unbox_float*", "lean_apply*", "lean_ctor_get*", "lean_inc*"]
     }

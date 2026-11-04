@@ -1,0 +1,12 @@
+{
+  "c": ".lake/build/ir/Benchmarks/FmaBenchmark.c",
+  "groups": [
+    {
+      "name": "fma element loops",
+      "functions": ["Benchmarks_FmaBenchmark_.*runAll_spec__"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "alloc_free": false
+    }
+  ]
+}
