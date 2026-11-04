@@ -10,8 +10,9 @@ never build Mathlib (it is cached).
 
 ## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1 to 4
 
-The facts below were checked on master before Phase 1; lines changed by Phase 1, 2 or 3 say so, and
-`### Phase 1 decisions`, `### Phase 2 decisions` and `### Phase 3 decisions` record the names.
+The facts below were checked on master before Phase 1; lines changed by Phase 1, 2, 3 or 4 say so, and
+`### Phase 1 decisions`, `### Phase 2 decisions`, `### Phase 3 decisions` and `### Phase 4 decisions`
+record the names.
 
 - `RingOps ℚ` and `LawfulRingOps ℚ` **already exist** (through Mathlib's field instance). Do not add
   them. `ToReal ℚ` did not exist; Phase 1 added it (`instToRealRat`, `toReal_rat` in
@@ -20,7 +21,9 @@ The facts below were checked on master before Phase 1; lines changed by Phase 1,
   compiles to straight-line code up to `h(4, 4)`. `STensor.dot` exists. Phase 1 added the cross product
   (`Data/STensor/Cross.lean`), `perm` (`Perm.lean`) and elementwise `min`/`max`/`abs`
   (`Elementwise.lean`).
-- `STensorOps` instances: `ℝ`, `Float32`, `Float64`, and (Phase 1) `ℚ` through `instSTensorOpsRat`.
+- `STensorOps` instances: `ℝ`, `Float32`, `Float64`, (Phase 1) `ℚ` through `instSTensorOpsRat`, and
+  (Phase 4) `AdaptiveFloat F` through `instSTensorOpsAdaptiveFloat`
+  (`STensor.packedOps (Array (AdaptiveFloat F))`).
   `STensor.Packed` is the fallback storage of the generated families and already has the laws of
   `read`/`ofFn`.
 - EFTs (`Data/Scalars/IEEE/ErrorFree.lean`), generic in `[ROps F] [IEEEBinary F]`. `twoSum_spec` needs
@@ -32,6 +35,9 @@ The facts below were checked on master before Phase 1; lines changed by Phase 1,
   without a tie rule). The grid vocabulary (`OnGrid`, `BelowGrid`, `magSum`, `Nonoverlapping`) is in
   `Mathlib/Rounding/Nonoverlapping.lean`. Phase 4 builds on these; the owner settled the gradings on
   2026-11-04, see `## Phase 4`.
+- Phase 4 added `sum`, `neg`, `sub`, `scale`, `mul`, `Within` (with `ProductExact`, `FitsMargin`,
+  `GrowBudget`), `InputRange` with `SupportsDegree`, the scalar instances on `AdaptiveFloat F`, and the exact
+  `det` and `perm` for every `n`; see `### Phase 4 decisions`.
 - The rounding model breaks ties in any way (`IsNearestFloat`), so nothing here may assume
   round-to-even.
 - Phase 2 replaced the old checks. IR checks: `NumLean/Meta/CodegenCheck.lean` (moved from
@@ -467,8 +473,9 @@ and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices
     `GrowBudget F k` (each decidable), `Within.size_le`, `within_empty`, `within_ofFloat`.
   - `Sum.lean`: `growAll`, `growAll_spec`, `sum`, `neg`, `sub`, `sum_bound`, `sum_spec`, `neg_spec`, `sub_spec`.
   - `Mul.lean`: `scale`, `scale_spec`, `mul`, `mul_bound`, `mul_spec`.
-  - `InputRange.lean`: `InputRange`, `ValidInput`, `isValidInput` with `isValidInput_iff`,
-    `within_ofFloat_of_validInput`, `detMagExp`, `detSize`, `SupportsDegree`.
+  - `InputRange.lean`: `InputRange`, `ValidInput`, `isValidInput` with `isValidInput_iff`, `detMagExp`,
+    `detSize`, `SupportsDegree`, all in the namespace `NumLean.InputRange` (not `NumLean.AdaptiveFloat`); only
+    `within_ofFloat_of_validInput` is in `NumLean.AdaptiveFloat`.
   - `Scalar.lean`: the instances `Zero One Add Neg Sub Mul`, `ToReal`, `NatCast`, `RingOps`, and
     `STensorOps (AdaptiveFloat F)` (`STensor.packedOps (Array (AdaptiveFloat F))`).
   - `Det.lean`: `altSum_spec`, `sumAll_spec`, `laplaceTerm_spec`, `detFn_spec`, `permFn_spec`,
@@ -517,6 +524,12 @@ and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices
     ranges.
   - README: exact scalars, why there is no lawful ring (the text of `Scalar.lean`), the `instSTensorOpsRat`
     remark, and the final-names list of `## For SciLeanGeometry G1`.
+  - Fix the module docstring of `Sum.lean`: it describes only `growAll`, not `sum`, `neg`, `sub` and their
+    theorems.
+  - Fix the comment near `Tests/AdaptiveFloat.lean:547` (the `SupportsDegree` examples): the margin is
+    `974 + 2 < maxExponent + p = 971 + 53 = 1024`, not `1024 + 53`; the `decide` proofs are unaffected.
+  - Run `scripts/codegen_check.py --spec Benchmarks/CBaseline/adaptive_float.spec.json` again (not rerun at
+    the gate, the command was denied; the C-level check of the Phase 4 kernels rests on the run of step 10).
 - **Exit criterion, item by item.**
   - *The theorems with standard axioms:* `Tests/STensorAxioms.lean` has `#guard_axioms` for
     `magSum_grow_le`, `growAll_spec`, `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`, `mul_spec`,
@@ -537,10 +550,10 @@ and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices
   - *Exact singular matrices give the empty value:* the singular families have `size = 0` and a zero `ℚ`
     determinant in every row (counting guards).
   - *Build:* `lake build NumLeanAll Tests` passes (3914 jobs) with no warning or error lines. A search of
-    `NumLean` and `Tests` finds none of the forbidden proof escapes (the five of plan rule 9's list) added
-    by this phase; the only occurrences are the negative tests of `Tests/Audit.lean` and
-    `Tests/ExactnessAxioms.lean`, which exist to check that the audit flags them. No declaration name contains `expansion` (plan rule 9); the word occurs in
-    docstrings only.
+    `NumLean` and `Tests` finds none of the proof escapes that the program rejects added by this phase; the
+    only occurrences are the negative tests of `Tests/Audit.lean` and `Tests/ExactnessAxioms.lean`, which
+    exist to check that the audit flags them. No declaration name contains `expansion` (rule 9); the word
+    occurs in docstrings only.
 
 ## Phase 5: Numbers and documentation
 
