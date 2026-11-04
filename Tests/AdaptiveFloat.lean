@@ -568,6 +568,27 @@ magnitude sum at most `1`. -/
     (1 + 8 / 2 ^ IEEEBinary.precision Float64) *
       (1 + |IEEEBinary.toRat (Float.ofBits 0x3FEFFFFFFFFFFFFF)|)
 
+/-! The two examples of `### Exact scalars` in `NumLean/Interfaces/README.md` (why `AdaptiveFloat`
+has no lawful ring).
+
+*The representation is not unique.* `[-2^-53, 2]` (above) and `[2^-53, 2 - 2^-52]` are both
+nonoverlapping and both have the value `2 - 2^-53`, with different components: equality of the
+type is not equality of the value. -/
+
+#guard let e : AdaptiveFloat Float := ⟨Buffer.ofArray #[Float.ofBits 0xBCA0000000000000, 2.0]⟩
+  let f : AdaptiveFloat Float :=
+    ⟨Buffer.ofArray #[Float.ofBits 0x3CA0000000000000, Float.ofBits 0x3FFFFFFFFFFFFFFF]⟩
+  e.isNonoverlapping && f.isNonoverlapping && e.evalRat == f.evalRat &&
+    e.evalRat == 2 - 1 / 2 ^ 53 && e.toList.map IEEEBinary.toRat != f.toList.map IEEEBinary.toRat
+
+/-! *The operations are exact only on `Within` values.* `2^-600 * 2^-600 = 2^-1200` is below the
+smallest subnormal `2^-1074`: the entries are valid, but `ProductExact` fails for them
+(`g₁ + g₂ = -1200`), so `mul` returns the empty value and `evalRat` of the product is not the product
+of the `evalRat`s. -/
+
+#guard let a := AdaptiveFloat.ofFloat (Float.ofBits 0x1A70000000000000)
+  a.evalRat == 1 / 2 ^ 600 && (AdaptiveFloat.mul a a).evalRat != a.evalRat * a.evalRat
+
 /-! ### `det` at `STensor (AdaptiveFloat Float) h(n, n)` (`Scalar.lean`)
 
 Integer matrices, compared through `evalRat` with the determinant at `ℚ`. -/
