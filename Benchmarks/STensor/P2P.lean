@@ -43,6 +43,14 @@ checksummed. The versions are timed alternately within each trial (`timeRotating
 Run it pinned to an idle P-core thread:
 `LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorP2PBenchmark [trials [n [reps]]]`
 (default: 11 trials, `n = 4096` points, 3 repetitions).
+
+`stensorP2PBenchmark --lines [trials [n [reps [seed]]]]` is the machine-readable mode read by
+`scripts/c_baseline.sh`: it times only version 4 (`V4.run`) and prints on stdout exactly one line
+`stensor_p2p n ns_per_op` (ns per (target, source) pair, `n * leaf * NNear` pairs per repetition, the
+minimum over the trials) and nothing else there; the checksum of the output goes to stderr as
+`guard stensor_p2p <bits>`. The seed of the inputs is the argument `seed` (default 1), read at run
+time, not the clock. The C baseline `Benchmarks/CBaseline/stensor_p2p.c` has the same arguments,
+generates the same inputs, runs the same arithmetic and prints the same line and guard.
 -/
 
 open NumLean NumLean.Tensor
@@ -287,16 +295,16 @@ unsafe def sameBufferUnsafe (a b : Buffer Float) : Bool := ptrAddrUnsafe a == pt
 
 @[implemented_by sameBufferUnsafe] opaque sameBuffer (a b : Buffer Float) : Bool
 
-def main (args : List String) : IO Unit := do
-  let trials := (args[0]? >>= String.toNat?).getD 11
-  let n := (args[1]? >>= String.toNat?).getD 4096
-  let reps := (args[2]? >>= String.toNat?).getD 3
-  let loadStart ← loadavg
-  IO.println s!"stensorP2PBenchmark: n = {n} points, leaf = {leaf}, {NNear} near leaves, {reps} \
-    repetitions, {trials} trials"
-  IO.println s!"load at start: {loadStart}"
-  -- inputs (outside the timed region; the seed comes from the clock, so nothing is a constant)
-  let seed := (← IO.monoNanosNow).toUInt64 % 1000 + 1
+/-- The inputs of the timed region: the points as `F3` (versions 2, 3), as `Float^[3]` (version 1)
+and as `STensor Float h(3)` (version 4, version 1's buffer, asserted), and the charges. -/
+structure Inputs (n : Nat) where
+  P3 : Tensor F3 (Fin n)
+  P1 : Tensor (Float^[3]) (Fin n)
+  Q : Tensor Float (Fin n)
+  P4 : Tensor (STensor Float h(3)) (Fin n)
+
+/-- The inputs for `n` points from `seed`. -/
+def mkTensors (n : Nat) (seed : UInt64) : IO (Inputs n) := do
   let (pts, qs) := mkInputs n seed
   let some P3 := (if h : ArrayType.size pts = n * 3 then
       some (⟨pts, h⟩ : Tensor F3 (Fin n)) else none)
@@ -311,6 +319,34 @@ def main (args : List String) : IO Unit := do
   let P4 : Tensor (STensor Float h(3)) (Fin n) := STensor.ofTensors P1
   unless sameBuffer P4.data P1.data do
     throw <| IO.userError "STensor.ofTensors copied the point buffer"
+  return { P3, P1, Q, P4 }
+
+/-- `--lines [trials [n [reps [seed]]]]`: version 4 alone, one line on stdout. -/
+def mainLines (args : List String) : IO Unit := do
+  let trials := (args[0]? >>= String.toNat?).getD 11
+  let n := (args[1]? >>= String.toNat?).getD 4096
+  let reps := (args[2]? >>= String.toNat?).getD 3
+  let seed := (args[3]? >>= String.toNat?).getD 1
+  let inp ← mkTensors n seed.toUInt64
+  let out0 : Buffer Float := Buffer.ofArray (Array.replicate (4 * n) 0)
+  let (ns, outs) ← timeRotating reps trials #[out0] #[V4.run inp.P4 inp.Q]
+  IO.println s!"stensor_p2p {n} {ns[0]! / Float.ofNat (n * leaf * NNear)}"
+  IO.eprintln s!"guard stensor_p2p {(checksum outs[0]!).toBits}"
+
+def main (args : List String) : IO Unit := do
+  if args.head? == some "--lines" then
+    mainLines args.tail
+    return
+  let trials := (args[0]? >>= String.toNat?).getD 11
+  let n := (args[1]? >>= String.toNat?).getD 4096
+  let reps := (args[2]? >>= String.toNat?).getD 3
+  let loadStart ← loadavg
+  IO.println s!"stensorP2PBenchmark: n = {n} points, leaf = {leaf}, {NNear} near leaves, {reps} \
+    repetitions, {trials} trials"
+  IO.println s!"load at start: {loadStart}"
+  -- inputs (outside the timed region; the seed comes from the clock, so nothing is a constant)
+  let seed := (← IO.monoNanosNow).toUInt64 % 1000 + 1
+  let { P3, P1, Q, P4 } ← mkTensors n seed
   let out0 : Buffer Float := Buffer.ofArray (Array.replicate (4 * n) 0)
   let steps : Array (Buffer Float → Buffer Float) :=
     #[V1.run P1 Q, V2.run P3 Q, V3.run P3 Q, V4.run P4 Q]
