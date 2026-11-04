@@ -2,9 +2,9 @@ module
 
 public import NumLean
 public import Mathlib.Basic.Real.Basic
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
@@ -18,7 +18,7 @@ sign `+`, and no `Float.sub`.
 
 namespace NumLean.Tests.STensorPerm
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! ### Generic code and laws -/
 
@@ -64,10 +64,6 @@ def hilbert {n : Nat} : STensor ℚ h(n, n) := ⊞ i j => 1 / (i.val + j.val + 1
 @[noinline] def perm33 (A : @& STensor Float h(3, 3)) : Float := A.perm
 @[noinline] def perm44 (A : @& STensor Float h(4, 4)) : Float := A.perm
 @[noinline] def perm55 (A : @& STensor Float h(5, 5)) : Float := A.perm
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 run_meta do
   for d in [``perm11, ``perm22, ``perm33, ``perm44] do

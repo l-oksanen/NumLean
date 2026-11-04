@@ -16,7 +16,6 @@ public import Tests.STensorCross
 public import Tests.STensorDet
 public import Tests.STensorFamily
 public import Tests.STensorFlatRepr
-public import Tests.STensorIR
 public import Tests.STensorLinAlg
 public import Tests.STensorLinAlgExit
 public import Tests.STensorElementwise

@@ -560,7 +560,7 @@ per shape or scalar.
   undetermined and `x[i]` does not elaborate.
 * Write `STensor.dot` (or `x.dot y`) where `NumLean.Tensor` is open: the unqualified `dot` is
   ambiguous with `Tensor.dot` when the arguments are not typed.
-* IR tests (`Tests/STensorIR.lean`, `assertIRHas`/`assertIRLacks`) use `@[noinline]` wrappers whose
+* IR tests (`NumLean/Meta/CodegenCheck.lean`, `assertIRHas`/`assertIRLacks`) use `@[noinline]` wrappers whose
   tensor arguments are borrowed (`@&`): with an owned tensor the compiler reuses it when it is
   unshared and adds an `isShared` `case`, so the counts would not be those of the operation.
 

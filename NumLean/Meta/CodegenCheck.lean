@@ -2,11 +2,29 @@ module
 
 public meta import Lean.Compiler.IR.CompilerM
 
-/-! Meta helpers for the STensor IR checks: read the final IR of a declaration and assert that it
-mentions, or does not mention, given needles. Used from `run_meta` in the style of
-`Tests/ScalarCompareCompiler.lean`. -/
+/-!
+# Code-generation checks on the Lean IR
 
-namespace NumLean.Tests.STensorIR
+Meta helpers to read the final IR of a declaration (what the compiler hands to the C emitter) and to
+assert that it mentions, or does not mention, given needles. Downstream packages import
+`NumLean.Meta.CodegenCheck` (both `import` and `meta import`, since the helpers run at elaboration
+time) and call them from `run_meta`:
+
+```
+run_meta do
+  assertIRLacks ``myKernel ["ctor_", "box", "app ", "pap "] (family := true) (boxed := false)
+  assertIRHas ``myKernel ["Float.mul"]
+```
+
+* `irOf decl` is the IR text of `decl`; `irOfFamily decl` adds the `_spec`, `_redArg` and `_lam_`
+  copies of the current module (and the `_boxed` wrappers if `boxed`).
+* `assertIRHas` and `assertIRLacks` take the needles and the options `family` and `boxed`.
+* `countIn` counts the occurrences of a needle, to pin operation counts.
+
+Wrap the code under test in a `@[noinline]` definition so that its IR is not inlined away.
+-/
+
+namespace NumLean.CodegenCheck
 
 open Lean
 
@@ -48,4 +66,11 @@ public meta def assertIRLacks (decl : Name) (needles : List String) (family := f
   for s in needles do
     if containsStr ir s then throwError "IR of {decl} mentions `{s}`:\n{ir}"
 
-end NumLean.Tests.STensorIR
+/-- The number of occurrences of `needle` in the IR of `decl` (its family if `family`, without
+`_boxed` wrappers unless `boxed`). -/
+public meta def countIn (decl : Name) (needle : String) (family := true) (boxed := false) :
+    CoreM Nat := do
+  let ir ← if family then irOfFamily decl boxed else irOf decl
+  return (ir.splitOn needle).length - 1
+
+end NumLean.CodegenCheck

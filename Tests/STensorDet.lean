@@ -2,9 +2,9 @@ module
 
 public import NumLean
 public import Mathlib.Basic.Real.Basic
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
@@ -21,7 +21,7 @@ the identity. The wrappers take their matrix borrowed (`@&`), as in `STensorLinA
 
 namespace NumLean.Tests.STensorDet
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! ### Generic code and laws -/
 
@@ -156,10 +156,6 @@ def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=
     | _, 0 => c20 * r
     | _, 1 => c21 * r
     | _, _ => c22 * r
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 /-- `(Float.mul, Float.add + Float.sub)` in the IR of the family of `decl`. -/
 meta def opCounts (decl : Lean.Name) : Lean.CoreM (Nat × Nat) := do

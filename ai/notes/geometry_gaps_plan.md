@@ -29,7 +29,7 @@ The facts below were checked on master before Phase 1; lines changed by Phase 1 
   `2 ^ (-969)` at `Float64`. The grid vocabulary is `Mathlib/Rounding/ErrorFreeGrid.lean`.
 - The rounding model breaks ties in any way (`IsNearestFloat`), so nothing here may assume
   round-to-even.
-- IR checks: `Tests/STensorIR.lean`, test-only. C and machine-code checks: `Benchmarks/fmaCodeCheck.py`,
+- IR checks: `NumLean/Meta/CodegenCheck.lean` (moved from `Tests/STensorIR.lean`). C and machine-code checks: `Benchmarks/fmaCodeCheck.py`,
   `Benchmarks/doubleDoubleLoopCheck.py`, each hard-wired to its benchmarks. Pinned, load-gated runs:
   `Benchmarks/fmaBenchmark.sh`, `Benchmarks/doubleDoubleBenchmark.sh`.
 
@@ -132,8 +132,8 @@ the global one).
 
 ## Phase 2: The code-generation check library
 
-- **IR API.** Move `Tests/STensorIR.lean` to a public module (proposed
-  `NumLean/Meta/CodegenCheck.lean`), importable downstream. Port its users; no alias. Keep
+- **IR API.** Move `Tests/STensorIR.lean` to the public module
+  `NumLean/Meta/CodegenCheck.lean`, importable downstream. Port its users; no alias. Keep
   `assertIRHas`, `assertIRLacks`, the `family` and `boxed` options. Add one named preset,
   `assertHotPath decl (allow := […])`, for the standard list: no `ctor_`, no `lean_alloc*`, no
   `box`/`unbox` of a float, no `app`/`pap`, no `Nat` arithmetic, with the listed cold calls allowed.
@@ -157,6 +157,20 @@ the global one).
 
 **Exit criterion:** the moved IR tests pass; the C checker fails on a deliberately bad fixture function
 and passes on the FMA and double-double loops; a test covers `assertHotPath`; one harness run recorded.
+
+### Phase 2 decisions
+
+- **Namespace.** The IR helpers live in `NumLean.CodegenCheck` (module `NumLean/Meta/CodegenCheck.lean`),
+  imported with `public import` and `public meta import`; its only import is
+  `Lean.Compiler.IR.CompilerM`, so downstream packages need no Mathlib. `countIn` (default `family := true`,
+  `boxed := false`) replaces the eight test-local copies.
+
+#### Removed names
+
+| Old | New |
+| --- | --- |
+| `Tests/STensorIR.lean` | `NumLean/Meta/CodegenCheck.lean` |
+| `NumLean.Tests.STensorIR.*` (`containsStr`, `irOf`, `irOfFamily`, `assertIRHas`, `assertIRLacks`) | `NumLean.CodegenCheck.*` |
 
 ## Phase 3: Expansions, the invariant and Grow-Expansion
 

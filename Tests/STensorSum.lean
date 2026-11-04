@@ -1,15 +1,15 @@
 module
 
 public import NumLean
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
 namespace NumLean.Tests.STensorSum
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! `STensor.unrolledSum` and `STensor.unrolledAltSum` (`NumLean/Data/STensor/Sum.lean`): values at
 `Float` for `n = 0, 1, 3, 16, 20` (the unrolled and the looped cases), the laws at `ℝ` and `ℤ`,
@@ -77,10 +77,6 @@ example (n : Nat) (f : Fin n → ℤ) :
   unrolledAltSum fun (i : Fin 2) => x[i] * y[i]
 @[noinline] def altDot3 (x y : STensor Float h(3)) : Float :=
   unrolledAltSum fun (i : Fin 3) => x[i] * y[i]
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 run_meta do
   -- `(declaration, additions, subtractions, multiplications)`

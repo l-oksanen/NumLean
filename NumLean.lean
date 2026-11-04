@@ -288,6 +288,7 @@ public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Rounding.SumOrders
 public import NumLean.Mathlib.Rounding.SumTree
 public import NumLean.Meta
+public import NumLean.Meta.CodegenCheck
 public import NumLean.Meta.Deriving.Algebra
 public import NumLean.Meta.ExposedProxyType
 public import NumLean.Meta.ForAll

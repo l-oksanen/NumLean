@@ -2,9 +2,9 @@ module
 
 public import NumLean
 public import Mathlib.Basic.Real.Basic
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
@@ -18,7 +18,7 @@ constructor, with no `Float.neg`; there is no IR claim at the fallback `h(4, 5)`
 
 namespace NumLean.Tests.STensorCross
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 open scoped Matrix
 
 /-! ### Generic code and laws -/
@@ -96,10 +96,6 @@ def crossChecks {n : Nat} (A : STensor ℚ h(n, n + 1)) (w : STensor ℚ h(n + 1
 @[noinline] def cross23 (A : @& STensor Float h(2, 3)) : STensor Float h(3) := A.cross
 @[noinline] def cross34 (A : @& STensor Float h(3, 4)) : STensor Float h(4) := A.cross
 @[noinline] def crossBinary (u v : @& STensor Float h(3)) : STensor Float h(3) := cross₃ u v
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 /-- `(Float.mul, Float.add, Float.sub, Float.neg, ctor_)` in the IR of the family of `decl`. -/
 meta def counts (decl : Lean.Name) : Lean.CoreM (Nat × Nat × Nat × Nat × Nat) := do

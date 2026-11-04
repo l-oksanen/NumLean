@@ -2,8 +2,8 @@ module
 
 public import NumLean.Data.STensor.Packed
 public import NumLean.Data.Buffer
-public import Tests.STensorIR
-public meta import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean.Meta.CodegenCheck
 public meta import NumLean.Data.STensor.Packed
 public meta import NumLean.Data.Buffer
 
@@ -16,7 +16,7 @@ Checks of `STensor.Packed` (`NumLean/Data/STensor/Packed.lean`): reads of a `Pac
 
 namespace NumLean.Tests.STensorPacked
 
-open NumLean STensor Tensor
+open NumLean STensor Tensor NumLean.CodegenCheck
 
 abbrev P := Packed (Buffer Float) 25
 
@@ -46,7 +46,7 @@ example (x : Packed (Buffer Float) (HTuple.numel h(5, 5))) :
 @[noinline] def readLit (x : P) : Float := x.read ⟨7, by decide⟩
 
 run_meta do
-  STensorIR.assertIRHas ``readLit ["ureadFloat"]
-  STensorIR.assertIRLacks ``readLit ["ctor_", "box", "app ", "pap "]
+  assertIRHas ``readLit ["ureadFloat"]
+  assertIRLacks ``readLit ["ctor_", "box", "app ", "pap "]
 
 end NumLean.Tests.STensorPacked

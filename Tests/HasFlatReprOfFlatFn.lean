@@ -1,15 +1,15 @@
 module
 
 public import NumLean
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
 namespace NumLean.Tests.HasFlatReprOfFlatFn
 
-open NumLean NumLean.Tensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.CodegenCheck
 
 /-! `HasFlatRepr.ofFlatFn` on a three-field `Float` structure whose `ofFlat` is unrolled (every
 application of the component function is `inline`, with a literal index). The phantom parameter

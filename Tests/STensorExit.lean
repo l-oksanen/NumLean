@@ -1,15 +1,15 @@
 module
 
 public import NumLean
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
 namespace NumLean.Tests.STensorExit
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! The Phase 1 exit test of `ai/notes/stensor_v2_plan.md`, through the public API only: shape-generic
 code that needs nothing but `STensorOps` and the scalar operations it uses, and the compiled code of
