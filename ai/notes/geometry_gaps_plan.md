@@ -301,14 +301,7 @@ are deleted (rows in `### Removed names` below), not kept as aliases.
   - *Worked example:* the FMA, FEM and P2P benchmarks went through both the C checker and the harness.
     The double-double loops went through the C checker only.
 
-#### Removed names
-
-| Old | New |
-| --- | --- |
-| `Tests/STensorIR.lean` | `NumLean/Meta/CodegenCheck.lean` |
-| `NumLean.Tests.STensorIR.*` (`containsStr`, `irOf`, `irOfFamily`, `assertIRHas`, `assertIRLacks`) | `NumLean.CodegenCheck.*` |
-| `Benchmarks/fmaCodeCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/fma.spec.json` |
-| `Benchmarks/doubleDoubleLoopCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/double_double.spec.json` |
+The removed names of this phase are in the plan-wide `### Removed names` (before `## For SciLeanGeometry G1`).
 
 ## Phase 3: Expansions, the invariant and Grow-Expansion [done]
 
@@ -643,14 +636,69 @@ G1's measurement phase owns the budgets of the exact path.
 `nearWide` 1.15, `singularWide` 1.20, one gated run); `AdaptiveFloat` is not slower, but nothing was done
 about it.
 
+### Removed names
+
+Checked against `git diff --name-status --diff-filter=DR 2cce0a1 HEAD` (`2cce0a1` is the commit before
+Phase 1: three files deleted, no renames) and against `git diff 2cce0a1 HEAD -- NumLean` (no declaration
+removed). No `NumLean/` declaration was moved or removed: everything below is in `Tests/`,
+`Benchmarks/` or is a new name that replaces a test-local copy.
+
+| Old | New |
+| --- | --- |
+| `Tests/STensorIR.lean` | `NumLean/Meta/CodegenCheck.lean` |
+| `NumLean.Tests.STensorIR.*` (`containsStr`, `irOf`, `irOfFamily`, `assertIRHas`, `assertIRLacks`) | `NumLean.CodegenCheck.*` |
+| `Benchmarks/fmaCodeCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/fma.spec.json` |
+| `Benchmarks/doubleDoubleLoopCheck.py` | `scripts/codegen_check.py` with `Benchmarks/CBaseline/double_double.spec.json` |
+| test-local `local instance : STensorOps ℚ (fun s => FinHTuple s → ℚ)` (`Tests/STensorDet.lean`, `Tests/STensorEquiv.lean`) | `NumLean.STensor.instSTensorOpsRat` (in `NumLean/Data/STensor/Exact.lean`) |
+| test-local `meta def countIn` (`Tests/STensorDet.lean`, `STensorLinAlg.lean`, `STensorLinAlgExit.lean`, `STensorSet.lean`, `STensorSum.lean`) | `NumLean.CodegenCheck.countIn` |
+
 ## For SciLeanGeometry G1
 
-Phase 5 completes this section with the final names. Already fixed:
+The final names (all resolved with `#check` against the tree of Phase 5). Already fixed:
 
 - The formula `n U + n² - 1` of `InputRange.SupportsDegree` holds for determinant shapes only, so G2 grades
   its own expression trees.
 - The manager's estimate on its shapes: `orient3` on 4 TPI points is `27 U + 146`, with range `U - g` about
   68. This is not proved.
+
+**Final names.** All are in `namespace NumLean`; the prefixes below are relative to it.
+
+- *Tensor operations* (`STensor.`): `cross`, `cross₃`, `dot_cross`, `dot_cross_row`, `vecEquiv_cross₃`,
+  `snocRow`, `row`, `perm`, `perm_eq_sum_prod`, `perm_eq_permanent`, `det`, `dot`, `matrixEquiv`,
+  `vecEquiv`, `toEuclidean`; the protected elementwise `STensor.min`, `max`, `abs` with `getElem_min`,
+  `getElem_max`, `getElem_abs` (and the `_nat`, `_nat₂` forms) and the float facts `isFinite_getElem_min`,
+  `toReal_getElem_min` (likewise `max`, `abs`).
+- *Bridge to `ℝ` and `ℚ`*: `STensor.map`, `STensor.toReal`, `STensor.map_det`, `STensor.toReal_det`,
+  `STensor.toReal_perm`, `STensor.toReal_dot`, `STensor.toReal_cross`, `IEEEBinary.toRat`,
+  `IEEEBinary.cast_toRat`, `instToRealRat`, `STensor.instSTensorOpsRat`.
+- *`AdaptiveFloat.`*: the type `AdaptiveFloat F`, `ofFloat`, `eval`, `evalRat`, `cast_evalRat`, `size`,
+  `sign`, `sign_eq_sign_eval`, `eval_eq_zero_iff`, `grow`, `grow_spec`, `sum`, `neg`, `sub`, `scale`, `mul`
+  with `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`, `mul_spec`; the predicates `Nonoverlapping`,
+  `isNonoverlapping` (slow check), `Within`, `ProductExact`, `FitsMargin`, `GrowBudget`, `EntriesWithin`;
+  `within_ofFloat_of_validInput`; the determinant `within_det`, `eval_det`, `nonoverlapping_det`,
+  `sign_det`, `size_det_eq_zero_iff` and the permanent `within_perm`, `eval_perm`, `nonoverlapping_perm`.
+- *`InputRange`*: the structure with fields `gridExp` and `magExp` (so a range is `⟨g, U⟩`),
+  `InputRange.ValidInput`, `isValidInput`, `isValidInput_iff`, `validInput_zero`,
+  `validInput_of_two_zpow_le_abs`, `detMagExp`, `detSize`, `SupportsDegree`, `supportsDegree_iff`.
+- *Checks*: `NumLean.CodegenCheck.assertHotPath`, `hotPathViolations`, `assertIRHas`, `assertIRLacks`,
+  `countIn` (`NumLean/Meta/CodegenCheck.lean`); `scripts/codegen_check.py`, `scripts/c_baseline.sh`,
+  `Benchmarks/CBaseline/c_baseline.h`, `ai/skills/lean-performance/codegen-checks.md`. The downstream
+  commands (a C check or harness run from another package) are untested.
+- *Float kernels G1 mentions*: `IEEEBinary.fastTwoSum`, `IEEEBinary.twoSum`, `IEEEBinary.twoProd`, the
+  `fma` field of the class `IEEEBinary`, `IEEEBinary.twoPow`, `IEEEBinary.scaleB`,
+  `Rounding.IsRoundingModel`, `Rounding.gamma`.
+
+**What the G1 note must translate** (`~/Documents/PersonalManager/notes/scileangeometry_g1_predicates_plan.md`,
+outside this repository):
+
+- `Expansion F` and `Expansion.sign` are `AdaptiveFloat F` and `AdaptiveFloat.sign`.
+- `InputRange.standard` and `ValidPoint` do not exist here; they are G1's own, on `InputRange.ValidInput`.
+  `SupportsDegree` at `⟨-190, 190⟩` holds up to degree 5 and is closed by `decide`, as in
+  `Tests/AdaptiveFloatDet.lean`.
+- The toolchain is v4.35.0, not the v4.34.1 of that note.
+- `min`, `max`, `abs` need `ROps`, so they do not apply at `ℚ`.
+- `-mfma -ffp-contract=off` is required on every target.
+- The measured costs are in `### Phase 5 numbers`; the budgets are G1's.
 
 ## After the merge (not part of this plan)
 
