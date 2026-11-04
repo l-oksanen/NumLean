@@ -71,6 +71,11 @@ theorem magSum_cons (x : ℝ) (l : List ℝ) : magSum (x :: l) = |x| + magSum l 
 theorem magSum_append (l l' : List ℝ) : magSum (l ++ l') = magSum l + magSum l' := by
   simp [magSum]
 
+theorem magSum_nonneg (l : List ℝ) : 0 ≤ magSum l := by
+  induction l with
+  | nil => simp
+  | cons a l ih => rw [magSum_cons]; positivity
+
 theorem Nonoverlapping.nil : Nonoverlapping [] := ⟨by simp, List.isChain_nil⟩
 
 theorem Nonoverlapping.singleton (h : x ≠ 0) : Nonoverlapping [x] :=
