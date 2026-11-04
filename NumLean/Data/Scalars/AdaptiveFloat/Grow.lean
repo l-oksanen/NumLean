@@ -29,7 +29,8 @@ namespace AdaptiveFloat
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 
 /-- The list model of `grow`: Grow-Expansion of `q` into the list, dropping zero errors. -/
-def growList (q : F) : List F → List F
+def growList (q : F) (xs : List F) : List F :=
+  match xs with
   | [] => if isNonzero q then [q] else []
   | x :: xs =>
     let st := IEEEBinary.twoSum q x
