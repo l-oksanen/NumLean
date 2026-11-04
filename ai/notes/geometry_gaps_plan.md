@@ -664,6 +664,11 @@ about it.
 - The downstream commands of Phase 2 (a C check or harness run from another package) are untested.
 - That `assertHotPath (allow := ["ctor_"])` also lifts a `reset` instruction is judged from the code only,
   untested.
+- The opening of `### Exact scalars` in `NumLean/Interfaces/README.md` says both scalars make `cross` exact;
+  at `AdaptiveFloat` only `det` and `perm` have theorems and tests, `cross` has neither (it is generic in
+  `Add Sub Mul`, so it runs, but nothing states its exactness). Either add the statement or narrow the sentence.
+- The gate reran the build only; the benchmark binary and `lake exe tests` were not rerun there (the recorded
+  exit 0 of `lake exe tests` stands, later changes touched the plan note only).
 
 ### Removed names
 
