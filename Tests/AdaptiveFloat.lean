@@ -287,4 +287,11 @@ end Families
 #guard let t := tally 300 (cancelCompsRow kit32)
   t.bad == 0 && t.stopped == 0 && 20 ≤ t.empty && 100 ≤ t.elims
 
+/-! `magSum (grow e b)` can exceed `magSum e + |b|` (a tie rounds up and leaves a negative error):
+`1 + (1 - 2^-53)` is `[-2^-53, 2]` with magnitude sum `2 + 2^-53`, while both operands have
+magnitude sum at most `1`. -/
+
+#guard ((AdaptiveFloat.ofFloat (1.0 : Float)).grow (Float.ofBits 0x3FEFFFFFFFFFFFFF)).toList.map
+    IEEEBinary.toRat == [-(1 / 2 ^ 53), 2]
+
 end NumLean.Tests.AdaptiveFloat

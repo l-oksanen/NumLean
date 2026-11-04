@@ -366,8 +366,18 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
   functions, all `ok`, exit 0. `scripts/c_baseline.sh` was not run for `grow`.
 - **Open items for Phase 4.**
   - Grid preservation by `grow` is not stated (`onGrid_twoSum` is the lemma for it).
-  - For the carry only `|Q| ≤ |b| + 2 * magSum e` is known, so `magSum (grow e b)` can exceed
-    `magSum e + |b|`; Phase 4's bound for `Within (max U₁ U₂ + 1)` has to be derived from it.
+  - **`magSum (grow e b) ≤ magSum e + |b|` is false.** At `Float64`, `e = ofFloat 1.0` and
+    `b = Float.ofBits 0x3FEFFFFFFFFFFFFF = 1 - 2^-53`: both have magnitude sum at most `2^0`, and
+    `grow e b` is `[-2^-53, 2]`, nonoverlapping with the exact value `2 - 2^-53`, but its magnitude sum is
+    `2 + 2^-53 > 2^1`. The cause is a tie that rounds up to `2`, leaving a negative error term. It is
+    pinned by a `#guard` in `Tests/AdaptiveFloat.lean`. So the `sum` grading of Phase 4 (`Within`'s condition,
+    magnitude sum at most `2 ^ U`, with exponent `max U₁ U₂ + 1`) **cannot be proved as written**: it needs an
+    owner-approved change to the exponent or to the magnitude condition. This note does not edit the Phase 4
+    section.
+  - **The one bound available today** is `magSum (grow e b) ≤ 3 * magSum e + |b|`: every dropped or kept error
+    term has `|t| ≤ |x|` (`abs_snd_twoSum_le_right`) and the last carry has `|q| ≤ |b| + 2 * magSum e`
+    (`growBound`, `abs_fst_twoSum_le`), with the exact sum from `sum_growList`. It is not yet stated in Lean.
+    Iterated over the components of `f`, it costs a factor of 3 per component.
 - **Exit criterion, item by item.**
   - *`grow` and sign theorems with standard axioms:* `Tests/STensorAxioms.lean` has `#guard_axioms` for
     `grow_spec`, `eval_grow`, `nonoverlapping_grow`, `toList_grow`, `sign_eq_sign_eval`, `eval_eq_zero_iff`,
