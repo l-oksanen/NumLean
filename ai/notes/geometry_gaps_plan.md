@@ -8,7 +8,7 @@ code-generation check and C-baseline harness. Source of the decisions: `~/Docume
 Base: master at or after `c294301` (STensor v2, C3, C4 merged). Never `lake update`, never `lake clean`,
 never build Mathlib (it is cached).
 
-## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1, 2 and 3
+## Checked on master, 2026-11-03 (Lean `v4.35.0`, `e72a442`), updated after Phases 1 to 4
 
 The facts below were checked on master before Phase 1; lines changed by Phase 1, 2 or 3 say so, and
 `### Phase 1 decisions`, `### Phase 2 decisions` and `### Phase 3 decisions` record the names.
@@ -410,7 +410,7 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
   - *Build:* `lake build NumLeanAll Tests` was run at the end of this phase: it passes (3907 jobs) with no
     warning or error lines. None of the proof escapes that the project forbids was introduced.
 
-## Phase 4: Expansion arithmetic as an `STensor` scalar
+## Phase 4: Expansion arithmetic as an `STensor` scalar [done]
 
 - **Operations, all composed from `grow`.** `sum e f` (grow each component of `f`), `neg`, `sub`,
   `scale e b` (`twoProd` per component, grow both parts), `mul e f` (sum of scales). Deliberately not
@@ -456,6 +456,91 @@ section). No name contains `expansion` (plan rule 9); Shewchuk's expansion appea
 **Exit criterion:** the theorems above with standard axioms; `det` at `AdaptiveFloat Float64` of `h(2, 2)` to
 `h(5, 5)` agrees with `det` at `ℚ` through `toRat` on random, near-singular and exactly singular integer
 and dyadic matrices; `ofFloat`, `sum`, `mul` round-trip; exact singular matrices give the empty `AdaptiveFloat`.
+
+### Phase 4 decisions
+
+- **Modules and names** (`NumLean/Data/Scalars/AdaptiveFloat/`, namespace `NumLean.AdaptiveFloat` unless said).
+  - `Grow.lean`: `growFactor F = 1 + 2 ^ (3 - p)`, `growFactor_eq`, `magSum_grow_le`, `size_grow_le`,
+    `onGrid_grow`, and `foldComps` (the one run-time loop over the packed components) with
+    `foldComps_eq_foldl`.
+  - `Within.lean`: `Within U g e`, the side conditions `ProductExact F g`, `FitsMargin F V`,
+    `GrowBudget F k` (each decidable), `Within.size_le`, `within_empty`, `within_ofFloat`.
+  - `Sum.lean`: `growAll`, `growAll_spec`, `sum`, `neg`, `sub`, `sum_bound`, `sum_spec`, `neg_spec`, `sub_spec`.
+  - `Mul.lean`: `scale`, `scale_spec`, `mul`, `mul_bound`, `mul_spec`.
+  - `InputRange.lean`: `InputRange`, `ValidInput`, `isValidInput` with `isValidInput_iff`,
+    `within_ofFloat_of_validInput`, `detMagExp`, `detSize`, `SupportsDegree`.
+  - `Scalar.lean`: the instances `Zero One Add Neg Sub Mul`, `ToReal`, `NatCast`, `RingOps`, and
+    `STensorOps (AdaptiveFloat F)` (`STensor.packedOps (Array (AdaptiveFloat F))`).
+  - `Det.lean`: `altSum_spec`, `sumAll_spec`, `laplaceTerm_spec`, `detFn_spec`, `permFn_spec`,
+    `EntriesWithin`, and on `STensor`: `within_det`, `eval_det`, `nonoverlapping_det`, `sign_det`,
+    `size_det_eq_zero_iff`, `within_perm`, `eval_perm`, `nonoverlapping_perm`.
+  - Elsewhere: `STensor.unrolledAltSum_induction` (`Data/STensor/Sum.lean`), `IEEEBinary.onGrid_twoProd`
+    (`IEEE/ErrorFree.lean`), `Rounding.Nonoverlapping.length_le`, `Rounding.OnGrid.mul`,
+    `Rounding.onGrid_cast_iff` and the negation lemmas (`Mathlib/Rounding/Nonoverlapping.lean`).
+- **The owner's decision, option A (2026-11-04).** `Within` keeps `magSum e ≤ 2 ^ U`; the exponents change to
+  `Within (max U₁ U₂ + 2) (min g₁ g₂)` for `sum` and `Within (U₁ + U₂ + 1) (g₁ + g₂)` for `mul`. Option B was
+  rejected. `mul` makes at most `4 |e| |f|` `grow` calls, and the `+ 1` of its budget pays for the split of a
+  product.
+- **`magSum_grow_le`:** `magSum (grow e b) ≤ growFactor F * (magSum e + |b|)`. Proved by an invariant on the
+  list model `growList` (induction generalizing the carry `q`, the sum `S` of the magnitudes kept so far and
+  the bounds): the sum of the error terms kept plus `|q|` stays below `growFactor` times the magnitudes
+  consumed, since each error term is at most `u |q'|` with `u = unitRoundoff F` (`growFactor_eq`:
+  `1 + 8 u`).
+- **Named side conditions:** `ProductExact F g := emin F + 2 p - 1 ≤ g`;
+  `FitsMargin F V := V + 2 < maxExponent + p`; `GrowBudget F k := 16 * k ≤ 2 ^ p` (so
+  `growFactor F ^ k ≤ 2`, `GrowBudget.growFactor_pow_le`). No raw arithmetic appears in a statement.
+- **`sum`'s fast path** `if e.size = 0 then f else foldComps grow e f`: the loop of `unrolledAltSum` at
+  `n ≥ 17` starts with `0 + f 0`, which without the fast path would copy `f` component by component, and
+  the grading `n U + n² - 1` of `det` needs no extra `+2` for that step. `zero_add_eq` is the matching law,
+  and `unrolledAltSum_induction` takes it as its hypothesis `hzero`.
+- **`foldComps`** is the only new `lcProof` site (`foldCompsImpl`, `mu.toNat = e.comps.size`). It is in
+  `Grow.lean`, which was already in the inventory, so the file list of `NumLean/Interfaces/README.md` is
+  unchanged (the README names `foldCompsImpl`). `sum`, `neg`, `scale` and `mul` add none.
+- **`RingOps (AdaptiveFloat F)`:** the data fields are given by Mathlib's recursors (`Nat.binCast`,
+  `nsmulRec`, `npowRec`, `zsmulRec`, `Int.castDef`); the class has no laws. There is no `LawfulRingOps` and
+  no ring identity: the operations are exact only on `Within` values.
+- **The determinant statement goes through `matrixEquiv A.toReal`** (`eval_det : A.det.eval =
+  (matrixEquiv A.toReal).det`), because `matrixEquiv` needs `CommRing`, which `AdaptiveFloat F` is not.
+  `within_det` gives `Within (n U + n² - 1) (n g)` for `1 ≤ n`.
+- **Code generation.** Run: the IR checks of `Tests/AdaptiveFloatIR.lean` for `growF64`, `sumF64`, `negF64`,
+  `scaleF64`, `mulF64` (`assertHotPath` with minimal, commented allow lists, plus non-vacuity checks) and
+  `detF64₃` (no float box or unbox in its family); and `python3 -I scripts/codegen_check.py --spec
+  Benchmarks/CBaseline/adaptive_float.spec.json`, which exited 0 (groups for grow, sum, neg, scale, mul).
+  Not run in this phase: `scripts/c_baseline.sh`, no machine-code timing, and no IR hot-path check of the
+  whole `det` (it allocates the entries).
+- **`SupportsDegree` is for determinant shapes only.** The formula `n U + n² - 1` is the grading of the
+  Laplace expansion; other expression trees grade themselves. See `## For SciLeanGeometry G1`.
+- **Open items for Phase 5.**
+  - Numbers: component counts and timings of `det` at `AdaptiveFloat Float64`, `h(2, 2)` to `h(4, 4)`.
+  - Decide `compress` and the faster sums on those numbers.
+  - The `Float64` range of `SupportsDegree` is small (`n ≤ 5` at `g = -190`, `U = 190`); G1 sets its own
+    ranges.
+  - README: exact scalars, why there is no lawful ring (the text of `Scalar.lean`), the `instSTensorOpsRat`
+    remark, and the final-names list of `## For SciLeanGeometry G1`.
+- **Exit criterion, item by item.**
+  - *The theorems with standard axioms:* `Tests/STensorAxioms.lean` has `#guard_axioms` for
+    `magSum_grow_le`, `growAll_spec`, `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`, `mul_spec`,
+    `foldComps_eq_foldl`, `onGrid_grow`, `Within.size_le`, `detFn_spec`, `within_det`, `eval_det`,
+    `nonoverlapping_det`, `sign_det`, `size_det_eq_zero_iff`, `within_perm`, `eval_perm`,
+    `unrolledAltSum_induction`, `onGrid_twoProd`, `isValidInput_iff`, `within_ofFloat_of_validInput`; they are
+    silent.
+  - *`det` against `ℚ`:* `Tests/AdaptiveFloatDet.lean` (imported by `Tests.lean`) compares `det` at
+    `STensor (AdaptiveFloat Float) h(n, n)`, n = 2..5, with `det` at `ℚ` of the `toRat` of the entries,
+    through `evalRat`: random integer (20 rows per size), random dyadic (20), wide-exponent entries in
+    `⟨-190, 190⟩` (8), near-singular (integer, dyadic, wide) and exactly singular (repeated row, zero row,
+    a linear combination of rows). After each row it checks `isValidInput` of the inputs, `isNonoverlapping`,
+    `sign`, `size = 0 ↔ value = 0`, the magnitude bound `2 ^ detMagExp` and the grid `2 ^ (n g)`, with
+    counting guards that the families are not vacuous.
+  - *Round trips:* the same module checks `ofFloat` on 200 random floats and special values, and `sum`,
+    `sub`, `mul` against `ℚ` on 40 pairs of multi-component expansions; `sub e e` and `sum e (neg e)` have
+    size 0.
+  - *Exact singular matrices give the empty value:* the singular families have `size = 0` and a zero `ℚ`
+    determinant in every row (counting guards).
+  - *Build:* `lake build NumLeanAll Tests` passes (3914 jobs) with no warning or error lines. A search of
+    `NumLean` and `Tests` finds none of the forbidden proof escapes (the five of plan rule 9's list) added
+    by this phase; the only occurrences are the negative tests of `Tests/Audit.lean` and
+    `Tests/ExactnessAxioms.lean`, which exist to check that the audit flags them. No declaration name contains `expansion` (plan rule 9); the word occurs in
+    docstrings only.
 
 ## Phase 5: Numbers and documentation
 

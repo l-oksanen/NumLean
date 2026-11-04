@@ -124,4 +124,27 @@ namespace NumLean.Tests.STensorAxioms
   NumLean.IEEEBinary.onGrid_twoSum
   NumLean.IEEEBinary.belowGrid_twoSum
 
+#guard_axioms NumLean.AdaptiveFloat.magSum_grow_le
+  NumLean.AdaptiveFloat.growAll_spec
+  NumLean.AdaptiveFloat.sum_spec
+  NumLean.AdaptiveFloat.neg_spec
+  NumLean.AdaptiveFloat.sub_spec
+  NumLean.AdaptiveFloat.scale_spec
+  NumLean.AdaptiveFloat.mul_spec
+  NumLean.AdaptiveFloat.foldComps_eq_foldl
+  NumLean.AdaptiveFloat.onGrid_grow
+  NumLean.AdaptiveFloat.Within.size_le
+  NumLean.AdaptiveFloat.detFn_spec
+  NumLean.AdaptiveFloat.within_det
+  NumLean.AdaptiveFloat.eval_det
+  NumLean.AdaptiveFloat.nonoverlapping_det
+  NumLean.AdaptiveFloat.sign_det
+  NumLean.AdaptiveFloat.size_det_eq_zero_iff
+  NumLean.AdaptiveFloat.within_perm
+  NumLean.AdaptiveFloat.eval_perm
+  NumLean.STensor.unrolledAltSum_induction
+  NumLean.IEEEBinary.onGrid_twoProd
+  NumLean.InputRange.isValidInput_iff
+  NumLean.AdaptiveFloat.within_ofFloat_of_validInput
+
 end NumLean.Tests.STensorAxioms
