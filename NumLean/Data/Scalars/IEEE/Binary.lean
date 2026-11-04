@@ -183,6 +183,14 @@ theorem isFinite_iff (x : F) : ROps.IsFinite x ↔ (unpack x).IsFinite := by
   rw [ROps.IsFinite, isFinite_eq]
   rfl
 
+/-- A float of nonzero real value is finite: `toReal` is `0` off the finite values. -/
+theorem isFinite_of_toReal_ne_zero {x : F} (h : toReal x ≠ 0) : ROps.IsFinite x := by
+  rw [isFinite_iff]
+  rw [toReal_def] at h
+  cases hx : unpack x with
+  | finite s m e hm => trivial
+  | _ => rw [hx] at h; exact absurd rfl h
+
 theorem unpack_isCanonical (x : F) : IsCanonical (format F) (unpack x) := by
   obtain ⟨b, hb⟩ := exists_unpack_eq x
   rw [hb]
