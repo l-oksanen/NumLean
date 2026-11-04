@@ -95,4 +95,42 @@ theorem Nonoverlapping.of_append_left {l l' : List ℝ} (h : Nonoverlapping (l +
     Nonoverlapping l :=
   ⟨fun x hx => h.ne_zero x (List.mem_append_left _ hx), h.isChain.left_of_append⟩
 
+/-- Nearest-float rounding keeps a grid: a real on the grid `2^k` rounds to a real on the grid `2^k`.
+No tie rule is used. -/
+theorem IsNearestFloat.onGrid (hp : 1 ≤ p) {v r : ℝ} {k : ℤ} (h : IsNearestFloat p emin v r)
+    (hv : OnGrid k v) : OnGrid k r := by
+  by_cases hk : k < emin
+  · exact (h.isBinaryFloat.onGrid_emin).mono hk.le
+  replace hk : emin ≤ k := not_lt.1 hk
+  obtain ⟨K, rfl⟩ := hv
+  by_cases hs : |(K : ℝ) * 2 ^ k| ≤ 2 ^ ((p : ℤ) + k)
+  · have hF := isBinaryFloat_int_mul_two_zpow_of_abs_le hp (abs_int_le_of_abs_mul_le hs) hk
+    rw [h.eq_of_isBinaryFloat hF]
+    exact ⟨K, rfl⟩
+  · replace hs := not_le.1 hs
+    have hf : IsBinaryFloat p emin ((2 : ℝ) ^ ((p : ℤ) + k)) :=
+      isBinaryFloat_two_zpow hp (by omega)
+    have h2 : (0 : ℝ) < 2 ^ ((p : ℤ) + k) := zpow_pos (by norm_num) _
+    have hr : (2 : ℝ) ^ ((p : ℤ) + k) ≤ |r| := by
+      have := h.le_abs_of_le_abs hf (by rw [abs_of_pos h2]; exact hs.le)
+      rwa [abs_of_pos h2] at this
+    obtain ⟨L, hL⟩ := h.isBinaryFloat.exists_eq_int_mul_of_le_abs hr
+    refine OnGrid.mono (k := k + 1) (by omega) ⟨L, ?_⟩
+    rw [hL]; congr 2; ring
+
+/-- A nearest float `r` of `r + t`, for a float `t`, has `t` below the last bit of `r`. -/
+theorem IsNearestFloat.belowGrid_of_add (hp : 1 ≤ p) {r t : ℝ} (ht : IsBinaryFloat p emin t)
+    (h : IsNearestFloat p emin (r + t) r) : BelowGrid t r := by
+  by_cases ht0 : t = 0
+  · subst ht0
+    exact ⟨emin, h.isBinaryFloat.onGrid_emin, by simpa using zpow_pos (by norm_num : (0 : ℝ) < 2) emin⟩
+  have hr0 : r ≠ 0 := by
+    rintro rfl
+    exact ht0 (by simpa using (h.eq_of_isBinaryFloat (by simpa using ht)).symm)
+  obtain ⟨E, hE1, hE2⟩ := exists_mem_Ico_zpow (abs_pos.2 hr0) (by norm_num : (1 : ℝ) < 2)
+  obtain ⟨K, hK⟩ := h.isBinaryFloat.exists_eq_int_mul_of_le_abs hE1
+  refine ⟨E + 1 - p, ⟨K, hK⟩, ?_⟩
+  exact lt_of_le_of_lt (h.abs_le_two_zpow_of_abs_lt hp ht hE2)
+    (zpow_lt_zpow_right₀ (by norm_num) (by omega))
+
 end NumLean.Rounding
