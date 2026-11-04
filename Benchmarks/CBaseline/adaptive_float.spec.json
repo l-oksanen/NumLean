@@ -1,0 +1,14 @@
+{
+  "c": ".lake/build/ir/Tests/AdaptiveFloatIR.c",
+  "machine": false,
+  "groups": [
+    {
+      "name": "adaptive float grow at Float64",
+      "functions": ["AdaptiveFloatIR_growF64"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "alloc_free": false,
+      "forbidden": ["lean_box_float*", "lean_unbox_float*", "lean_apply*"]
+    }
+  ]
+}

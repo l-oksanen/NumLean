@@ -43,6 +43,7 @@ public import Tests.CopySliceContiguous
 public import Tests.CodyWaite
 public import Tests.ElementwiseOrderPreorder
 public import Tests.AdaptiveFloat
+public import Tests.AdaptiveFloatIR
 public import Tests.DoubleDouble
 public import Tests.ExactFloor
 public import Tests.ExactnessAxioms
