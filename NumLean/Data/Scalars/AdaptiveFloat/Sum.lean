@@ -4,7 +4,7 @@ public import NumLean.Data.Scalars.AdaptiveFloat.Within
 @[expose] public section
 
 /-!
-# The fold of `grow` over a list
+# The fold of `grow`, and `sum`, `neg`, `sub`
 
 `growAll e l` grows `e` by the floats of `l`, one `grow` each. It is the list model of the
 operations built from `grow` (`sum`, `scale`, `mul`); it is for proofs only.
@@ -14,6 +14,15 @@ and the components of `e` are on the grid `2 ^ g`, and the worst-case magnitude 
 `l.length` calls, `growFactor F ^ l.length * (e.magSum + magSum l)`, fits `2 ^ V` with
 `FitsMargin F V`, then the result is nonoverlapping, on the same grid, exact, within that bound,
 and has at most `e.size + l.length` components.
+
+* `sum e f` grows every component of `f` into `e`; the fast path `sum empty f = f`
+  (`sum_empty_left`) avoids copying the first term of an unrolled sum.
+* `neg e` negates every component, in place when the buffer is not shared (`size_neg`,
+  `toList_neg`); `sub e f` is `sum e (neg f)`.
+* `sum_bound`: `sum e f` satisfies `SumSpec` (nonoverlapping, on the grid, exact) under a bound
+  `growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V`, the form `mul` uses.
+* `sum_spec`, `neg_spec`, `sub_spec`: under `Within` hypotheses and the side conditions of `Within`,
+  the result is `Within` the graded bound and its value is the sum, negation, difference of the values.
 -/
 
 namespace NumLean

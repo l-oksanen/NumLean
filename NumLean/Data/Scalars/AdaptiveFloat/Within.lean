@@ -6,7 +6,7 @@ public import NumLean.Data.Scalars.AdaptiveFloat.Grow
 /-!
 # The validity predicate `Within` and its side conditions
 
-The exact arithmetic of `AdaptiveFloat F` (Phase 4) holds for values that are bounded in
+The exact arithmetic of `AdaptiveFloat F` holds for values that are bounded in
 magnitude and live on a grid. This file defines that predicate and the three named side conditions
 the graded theorems use, so that no statement carries raw exponent arithmetic.
 

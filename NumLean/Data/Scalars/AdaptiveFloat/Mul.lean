@@ -4,7 +4,7 @@ public import NumLean.Data.Scalars.AdaptiveFloat.Sum
 @[expose] public section
 
 /-!
-# Scaling and multiplying expansions
+# Scaling and multiplying adaptive floats
 
 `scale e b` multiplies every component of `e` by `b` with `twoProd` and grows both parts into an
 accumulator: `2 * e.size` calls of `grow`. It is composed from `grow` only, so its proof is

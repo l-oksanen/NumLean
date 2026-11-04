@@ -544,7 +544,7 @@ private def r190 : InputRange := ⟨-190, 190⟩
 #guard !(InputRange.mk (-20) 20).isValidInput ((1.0 : Float32) / 0.0)
 
 /-! `InputRange.SupportsDegree`: at `Float64`, `g = -190`, `U = 190` supports the determinants up to
-degree `5` (`detMagExp 5 = 974`, `974 + 2 < 1024 + 53`) and not degree `6` (`detMagExp 6 = 1175`). -/
+degree `5` (`detMagExp 5 = 974`, `974 + 2 < maxExponent + p = 971 + 53 = 1024`) and not degree `6` (`detMagExp 6 = 1175`). -/
 
 example : (InputRange.mk (-190) 190).SupportsDegree Float64 5 := by decide
 example : ¬ (InputRange.mk (-190) 190).SupportsDegree Float64 6 := by decide

@@ -9,7 +9,7 @@ public import NumLean.Data.Scalars.IEEE.OfBits
 
 An `InputRange` is a grid exponent `g` and a magnitude exponent `U`. An input float `x` is valid for
 it (`ValidInput`) when it is finite, `|x| ≤ 2 ^ U` and `x` is a multiple of `2 ^ g`. A valid input
-is `AdaptiveFloat.Within U g` as an expansion (`within_ofFloat_of_validInput`), which is the
+is `AdaptiveFloat.Within U g` as an adaptive float (`within_ofFloat_of_validInput`), which is the
 hypothesis of the graded exactness theorems.
 
 * `InputRange.isValidInput r x`: the check in exact rational arithmetic (`isValidInput_iff`). Slow
@@ -180,7 +180,7 @@ namespace AdaptiveFloat
 
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 
-/-- A valid input is `Within r.magExp r.gridExp` as an expansion. -/
+/-- A valid input is `Within r.magExp r.gridExp` as an adaptive float. -/
 theorem within_ofFloat_of_validInput {r : InputRange} {x : F} (h : r.ValidInput x) :
     Within r.magExp r.gridExp (ofFloat x) :=
   within_ofFloat h.1 h.2.1 h.2.2
