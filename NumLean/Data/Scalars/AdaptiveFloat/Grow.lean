@@ -16,6 +16,8 @@ the last `q` is output when it is nonzero.
 * `grow.loop` is the run-time loop over the packed components, a `USize` loop in the style of
   `Buffer.ofUFn.loop`.
 * `toList_grow : (grow e b).toList = growList b e.toList` holds for all `e` and `b`.
+* `grow_spec` (Theorem 10): for a nonoverlapping `e`, a finite `b` and `GrowMargin e b`, `grow e b`
+  is nonoverlapping and has value `e.eval + toReal b` (`eval_grow`, `nonoverlapping_grow`).
 -/
 
 namespace NumLean
@@ -279,6 +281,39 @@ theorem nonoverlapping_growList {q : F} {xs : List F} {ℓ : ℝ} {K : ℤ}
         simp [out, growList, htn]
       rw [hout]
       exact ih hs hxs.tail hm' hsK' hℓK' (hnext _ hℓx)
+
+/-! ### The main theorem -/
+
+/-- `grow` is exact: `(grow e b).eval = e.eval + toReal b`, if `e` is nonoverlapping and `b` is
+finite, with no overflow (`GrowMargin`). -/
+theorem eval_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
+    (hm : GrowMargin e b) : (grow e b).eval = e.eval + toReal b := by
+  have h := sum_growList hb (fun x hx => he.isFinite hx) hm
+  unfold eval values
+  rw [toList_grow, h]
+  simp [add_comm]
+
+/-- `grow` keeps the invariant: the result is nonoverlapping, with zeros eliminated. -/
+theorem nonoverlapping_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
+    (hb : ROps.IsFinite b) (hm : GrowMargin e b) : (grow e b).Nonoverlapping := by
+  have hgrid : ∀ x : F, Rounding.OnGrid (emin F) (toReal x) := fun x =>
+    (isBinaryFloat_toReal x).onGrid_emin
+  have hpos : (0 : ℝ) < 2 ^ emin F := zpow_pos (by norm_num) _
+  have h := (nonoverlapping_growList (ℓ := 0) (K := emin F) hb he hm (hgrid b) hpos
+    (fun x _ => ⟨emin F, hgrid x, hpos⟩)).1
+  unfold Nonoverlapping values
+  rwa [toList_grow]
+
+/-- **Grow-Expansion is exact and keeps the invariant** (Shewchuk 1997, Theorem 10). If `e` is
+nonoverlapping, `b` is finite and nothing overflows (`GrowMargin e b`), then `grow e b` is
+nonoverlapping and its value is exactly `e.eval + toReal b`. Zeros are eliminated (the field
+`Rounding.Nonoverlapping.ne_zero`), and increasing magnitude follows from the chain
+(`Rounding.BelowGrid.abs_lt_abs`). No round-to-even and no
+hypothesis on `precision F` is needed: the proof only uses that the `twoSum` rounding is to a
+nearest float. -/
+theorem grow_spec {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
+    (hm : GrowMargin e b) : (grow e b).Nonoverlapping ∧ (grow e b).eval = e.eval + toReal b :=
+  ⟨nonoverlapping_grow he hb hm, eval_grow he hb hm⟩
 
 end AdaptiveFloat
 
