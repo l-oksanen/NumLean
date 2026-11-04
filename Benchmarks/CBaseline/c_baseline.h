@@ -32,6 +32,7 @@ int printf(const char *, ...);
 int dprintf(int, const char *, ...);
 void *malloc(size_t);
 void free(void *);
+void *memcpy(void *, const void *, size_t);
 unsigned long strtoul(const char *, char **, int);
 
 struct timespec {

@@ -3,7 +3,7 @@
   "groups": [
     {
       "name": "fma element loops",
-      "functions": ["Benchmarks_FmaBenchmark_.*runAll_spec__"],
+      "functions": ["Benchmarks_FmaBenchmark_.*run(All|Lines)_spec__"],
       "exclude": ["_boxed$"],
       "scope": "function",
       "alloc_free": false

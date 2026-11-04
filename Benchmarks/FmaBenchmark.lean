@@ -23,6 +23,14 @@ Rows (per element):
 
 Run with `lake exe fmaBenchmark [n] [runs] [order]`; `order` (0 or 1) selects which side runs first
 in the first run. `Benchmarks/fmaBenchmark.sh` runs it pinned and gated.
+
+`fmaBenchmark --lines [n [runs]]` is the machine-readable mode read by `scripts/c_baseline.sh`: it
+runs only the library side of each row (`fma`, `twoSum`, `fastTwoSum`, `twoProd`), without its
+comparison side, and prints on stdout exactly one line `kernel n ns_per_op` per kernel (the minimum
+over `runs` of the time of one pass, per element) and nothing else there. The checksum of the last
+run of each kernel goes to stderr as `guard <kernel> <bits>` (`Float.toBits`). The C baseline
+`Benchmarks/CBaseline/fma.c` generates the same data, does the same operations and prints the same
+kernels and guards; run by hand with the same arguments the guards must be equal.
 -/
 
 open NumLean
@@ -239,7 +247,71 @@ def runAll (a b c : FloatArray) (runs order : Nat) : IO Unit := do
     (fun t => pure (csF64 (map2P twoProdI ga gb setF64 z64 z64 n).2 t))
     (fun t => pure (csF64 (map2P (IEEEBinary.twoProd (F := Float)) ga gb setF64 z64 z64 n).2 t))
 
+/-! ## The machine-readable mode `--lines` -/
+
+/-- `ns / n` as a decimal with six digits, computed on integers. -/
+def fmtNsPerOp (ns n : Nat) : String :=
+  let micro := ns * 1000000 / n
+  let frac := toString (micro % 1000000)
+  s!"{micro / 1000000}.{"".pushn '0' (6 - frac.length)}{frac}"
+
+/-- Time the library side `lib` alone: one untimed warm-up pass (token 0), then `runs` timed passes
+(tokens `1 … runs`). Prints `name n ns_per_op` (minimum over the runs) on stdout and the checksum of the
+last pass on stderr. -/
+def timeLine (name : String) (n runs : Nat) (lib : Nat → IO Float) : IO Unit := do
+  let mut guard ← lib 0
+  let mut best : Nat := 0
+  for run in [0:runs] do
+    let t0 ← IO.monoNanosNow
+    guard ← lib (run + 1)
+    let t1 ← IO.monoNanosNow
+    best := if run == 0 then t1 - t0 else min best (t1 - t0)
+  IO.println s!"{name} {n} {fmtNsPerOp best n}"
+  IO.eprintln s!"guard {name} {guard.toBits}"
+
+/-- The library side of every row of `runAll`, for `--lines`. -/
+def runLines (a b c : FloatArray) (runs : Nat) : IO Unit := do
+  let n := a.size
+  let a32 := packF32 a
+  let b32 := packF32 b
+  let c32 := packF32 c
+  let z64 := zerosF64 n
+  let z32 := Bytes.zeros (4 * n)
+  let ga := getF64 a
+  let gb := getF64 b
+  let gc := getF64 c
+  let ga' := getF32 a32
+  let gb' := getF32 b32
+  let gc' := getF32 c32
+  timeLine "fma_map_f64" n runs
+    (fun t => pure (csF64 (map3 (IEEEBinary.fma (F := Float)) ga gb gc setF64 z64 n) t))
+  timeLine "fma_map_f32" n runs
+    (fun t => pure (csF32 (map3 (IEEEBinary.fma (F := Float32)) ga' gb' gc' setF32 z32 n) t))
+  timeLine "fma_chain_f64" n runs
+    (fun t => pure (chain (IEEEBinary.fma (F := Float)) ga gb 0.0 n + t.toFloat * 1e-9))
+  timeLine "fma_chain_f32" n runs
+    (fun t => pure ((chain (IEEEBinary.fma (F := Float32)) ga' gb' (0.0 : Float32) n).toFloat
+      + t.toFloat * 1e-9))
+  timeLine "two_sum_f64" n runs
+    (fun t => pure (csF64 (map2P (IEEEBinary.twoSum (F := Float)) ga gb setF64 z64 z64 n).2 t))
+  timeLine "two_sum_f32" n runs
+    (fun t => pure (csF32 (map2P (IEEEBinary.twoSum (F := Float32)) ga' gb' setF32 z32 z32 n).2 t))
+  timeLine "fast_two_sum_f64" n runs
+    (fun t => pure (csF64 (map2P (IEEEBinary.fastTwoSum (F := Float)) ga gb setF64 z64 z64 n).2 t))
+  timeLine "fast_two_sum_f32" n runs
+    (fun t => pure (csF32 (map2P (IEEEBinary.fastTwoSum (F := Float32)) ga' gb' setF32 z32 z32 n).2 t))
+  timeLine "two_prod_f64" n runs
+    (fun t => pure (csF64 (map2P (IEEEBinary.twoProd (F := Float)) ga gb setF64 z64 z64 n).2 t))
+  timeLine "two_prod_f32" n runs
+    (fun t => pure (csF32 (map2P (IEEEBinary.twoProd (F := Float32)) ga' gb' setF32 z32 z32 n).2 t))
+
 def run (args : List String) : IO Unit := do
+  if args.head? == some "--lines" then
+    let n := (args.getD 1 "1000000").toNat!
+    let runs := (args.getD 2 "16").toNat!
+    let (a, b, c) := makeData n
+    runLines a b c runs
+    return
   let n := (args.getD 0 "1000000").toNat!
   let runs := (args.getD 1 "16").toNat!
   let order := (args.getD 2 "0").toNat!
