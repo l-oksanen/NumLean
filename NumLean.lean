@@ -71,6 +71,7 @@ public import NumLean.Data.Scalars.AdaptiveFloat.Basic
 public import NumLean.Data.Scalars.AdaptiveFloat.Check
 public import NumLean.Data.Scalars.AdaptiveFloat.Grow
 public import NumLean.Data.Scalars.AdaptiveFloat.Sign
+public import NumLean.Data.Scalars.AdaptiveFloat.Within
 public import NumLean.Data.Scalars.DoubleDouble
 public import NumLean.Data.Scalars.DoubleDouble.Add
 public import NumLean.Data.Scalars.DoubleDouble.Basic
