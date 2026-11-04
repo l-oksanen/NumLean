@@ -285,6 +285,7 @@ public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.Loop
 public import NumLean.Mathlib.Rounding.Model
+public import NumLean.Mathlib.Rounding.Nonoverlapping
 public import NumLean.Mathlib.Rounding.SumOrders
 public import NumLean.Mathlib.Rounding.SumTree
 public import NumLean.Meta
