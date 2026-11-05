@@ -2,16 +2,16 @@ module
 
 public import NumLean
 public import Mathlib.Basic.Real.Basic
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
 /-!
 Checks of `STensor.det` and `STensor.inv` (`NumLean/Data/STensor/Det.lean`): generic code
 elaborates for every `n` with only `[STensorOps R Rs]` and the scalar classes `det` uses,
-`det_eq_det` applies at a generic `CommRing`, at `ℝ` and at a local family of `ℚ` with concrete
+`det_eq_det` applies at a generic `CommRing`, at `ℝ` and at `ℚ` with concrete
 values, values at `Float` at the unrolled sizes `h(1, 1)` to `h(4, 4)` and at the fallback
 `h(5, 5)`, and the compiled code at `Float`: straight-line scalar code, with operation counts no
 worse than the hand-written closed forms `det2Closed`/`det3Closed`/`inv2Closed`/`inv3Closed`
@@ -21,7 +21,7 @@ the identity. The wrappers take their matrix borrowed (`@&`), as in `STensorLinA
 
 namespace NumLean.Tests.STensorDet
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! ### Generic code and laws -/
 
@@ -46,12 +46,6 @@ example (A : STensor ℝ h(3, 3)) (h : A.det ≠ 0) : matrixEquiv (A.inv.matMul 
   matrixEquiv_inv_matMul A h
 
 end Generic
-
-/-- The function model of `ℚ`, for computable checks. -/
-local instance : STensorOps ℚ (fun s => FinHTuple s → ℚ) where
-  get x i := x i
-  ofFn f := f
-  const c := fun _ => c
 
 example (A : STensor ℚ h(2, 2)) : A.det = (matrixEquiv A).det := det_eq_det A
 
@@ -162,10 +156,6 @@ def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=
     | _, 0 => c20 * r
     | _, 1 => c21 * r
     | _, _ => c22 * r
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 /-- `(Float.mul, Float.add + Float.sub)` in the IR of the family of `decl`. -/
 meta def opCounts (decl : Lean.Name) : Lean.CoreM (Nat × Nat) := do

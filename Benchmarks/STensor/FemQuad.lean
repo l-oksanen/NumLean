@@ -50,6 +50,14 @@ timed alternately within each trial (`timeRotating`), the minimum over the trial
 Run it pinned to an idle odd P-core thread:
 `LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorFemBenchmark [trials [n [reps]]]`
 (default: 11 trials, `n = 4096` elements, 20 repetitions).
+
+`stensorFemBenchmark --lines [trials [n [reps [seed]]]]` is the machine-readable mode read by
+`scripts/c_baseline.sh`: it times only version 4 (`V4.run`, the `STensor` API) and prints on stdout
+exactly one line `stensor_fem n ns_per_op` (ns per (element, quadrature point) pair, the minimum over
+the trials) and nothing else there; the checksum of the output goes to stderr as
+`guard stensor_fem <bits>`. The seed of the inputs is the argument `seed` (default 1), read at run
+time, not the clock. The C baseline `Benchmarks/CBaseline/stensor_fem.c` has the same arguments,
+generates the same inputs, runs version 3's arithmetic and prints the same line and guard.
 -/
 
 open NumLean NumLean.Tensor
@@ -320,7 +328,54 @@ end V4
 
 /-! ### Driver -/
 
+/-- The inputs of the timed region: version 1's gradients and weights as arrays, and version 4's
+views (`X` over the node buffer, the reference gradients `D` and the weights `w`). -/
+structure Inputs (n : Nat) where
+  xs : Buffer Float
+  tab : Buffer Float
+  dN : Array (Float^[3])
+  ws : Array Float
+  X : Tensor (STensor Float h(4, 3)) (Fin n)
+  D : Tensor (STensor Float h(4, 3)) (Fin Q)
+  w : Float^[Q]
+
+/-- The inputs for `n` elements from `seed`; the nodes as a tensor over `xs` (the same buffer),
+the table split into the reference gradients (a tensor of `Q` matrices `4 × 3`) and the weights. -/
+def mkInputs (n : Nat) (seed : UInt64) : IO (Inputs n) := do
+  let xs := mkNodes n seed
+  let tab := mkTable
+  let dN : Array (Float^[3]) := Id.run do
+    let mut a := #[]
+    for k in [0:4 * Q] do
+      a := a.push (⊞ (i : Fin 3) => tab.get! (3 * k + i.val))
+    return a
+  let ws : Array Float := (List.range Q).toArray.map fun q => tab.get! (48 + q)
+  let some X := (if h : ArrayType.size xs = n * 12 then
+      some (⟨xs, h⟩ : Tensor (STensor Float h(4, 3)) (Fin n)) else none)
+    | throw (IO.userError "node buffer of the wrong size")
+  let tabD : Buffer Float := Buffer.ofArray ((List.range (12 * Q)).toArray.map tab.get!)
+  let some D := (if h : ArrayType.size tabD = Q * 12 then
+      some (⟨tabD, h⟩ : Tensor (STensor Float h(4, 3)) (Fin Q)) else none)
+    | throw (IO.userError "table of the wrong size")
+  let w : Float^[Q] := ⊞ (q : Fin Q) => ws[q.val]!
+  return { xs, tab, dN, ws, X, D, w }
+
+/-- `--lines [trials [n [reps [seed]]]]`: version 4 alone, one line on stdout. -/
+def mainLines (args : List String) : IO Unit := do
+  let trials := (args[0]? >>= String.toNat?).getD 11
+  let n := (args[1]? >>= String.toNat?).getD 4096
+  let reps := (args[2]? >>= String.toNat?).getD 20
+  let seed := (args[3]? >>= String.toNat?).getD 1
+  let inp ← mkInputs n seed.toUInt64
+  let out0 : Buffer Float := Buffer.ofArray (Array.replicate (12 * n) 0)
+  let (ns, outs) ← timeRotating reps trials #[out0] #[V4.run inp.X inp.D inp.w]
+  IO.println s!"stensor_fem {n} {ns[0]! / Float.ofNat (n * Q)}"
+  IO.eprintln s!"guard stensor_fem {(checksum outs[0]!).toBits}"
+
 def main (args : List String) : IO Unit := do
+  if args.head? == some "--lines" then
+    mainLines args.tail
+    return
   let trials := (args[0]? >>= String.toNat?).getD 11
   let n := (args[1]? >>= String.toNat?).getD 4096
   let reps := (args[2]? >>= String.toNat?).getD 20
@@ -330,24 +385,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"load at start: {loadStart}"
   -- inputs (outside the timed region; the seed comes from the clock, so nothing is a constant)
   let seed := (← IO.monoNanosNow).toUInt64 % 1000 + 1
-  let xs := mkNodes n seed
-  let tab := mkTable
-  let dN : Array (Float^[3]) := Id.run do
-    let mut a := #[]
-    for k in [0:4 * Q] do
-      a := a.push (⊞ (i : Fin 3) => tab.get! (3 * k + i.val))
-    return a
-  let ws : Array Float := (List.range Q).toArray.map fun q => tab.get! (48 + q)
-  -- version 4: the nodes as a tensor over `xs` (the same buffer), the table split into the
-  -- reference gradients (a tensor of `Q` matrices `4 × 3`) and the weights
-  let some X := (if h : ArrayType.size xs = n * 12 then
-      some (⟨xs, h⟩ : Tensor (STensor Float h(4, 3)) (Fin n)) else none)
-    | throw (IO.userError "node buffer of the wrong size")
-  let tabD : Buffer Float := Buffer.ofArray ((List.range (12 * Q)).toArray.map tab.get!)
-  let some D := (if h : ArrayType.size tabD = Q * 12 then
-      some (⟨tabD, h⟩ : Tensor (STensor Float h(4, 3)) (Fin Q)) else none)
-    | throw (IO.userError "table of the wrong size")
-  let w : Float^[Q] := ⊞ (q : Fin Q) => ws[q.val]!
+  let { xs, tab, dN, ws, X, D, w } ← mkInputs n seed
   let out0 : Buffer Float := Buffer.ofArray (Array.replicate (12 * n) 0)
   let steps : Array (Buffer Float → Buffer Float) :=
     #[V1.run xs dN ws n, V2.run xs tab n, V3.run xs tab n, V4.run X D w]

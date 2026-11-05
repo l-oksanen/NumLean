@@ -1,15 +1,15 @@
 module
 
 public import NumLean
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
 namespace NumLean.Tests.STensorFlatRepr
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! `HasFlatRepr` of `STensor R s` (`NumLean/Data/STensor/HasFlatRepr.lean`): the one instance is
 found at a variable shape; the storage operations of a `Tensor` of small tensors (`ofFn`, element

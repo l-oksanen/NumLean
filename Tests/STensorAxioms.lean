@@ -76,4 +76,75 @@ namespace NumLean.Tests.STensorAxioms
   NumLean.STensor.norm_real
   NumLean.STensor.rnorm_real
 
+/-! ### Phase 1 of `ai/notes/geometry_gaps_plan.md`: cross, permanent, elementwise, exact scalars -/
+
+#guard_axioms Matrix.permanent_succ_row_zero
+  NumLean.STensor.perm_eq_permanent
+  NumLean.STensor.perm_eq_sum_prod
+
+#guard_axioms NumLean.STensor.getElem_min
+  NumLean.STensor.getElem_max
+  NumLean.STensor.getElem_abs
+  NumLean.STensor.toReal_getElem_min
+  NumLean.STensor.toReal_getElem_max
+  NumLean.STensor.toReal_getElem_abs
+
+#guard_axioms NumLean.STensor.cofactorFn_eq
+  NumLean.STensor.dot_cross
+  NumLean.STensor.dot_cross_row
+  NumLean.STensor.vecEquiv_cross₃
+  NumLean.STensor.cross₃_eq_cross
+
+#guard_axioms NumLean.STensor.packedOps
+  NumLean.STensor.map_det
+  NumLean.STensor.map_perm
+  NumLean.STensor.map_dot
+  NumLean.STensor.map_cross
+  NumLean.STensor.toReal_det
+  NumLean.STensor.toReal_perm
+  NumLean.STensor.toReal_dot
+  NumLean.STensor.toReal_cross
+
+#guard_axioms NumLean.IEEEBinary.toRat
+  NumLean.IEEEBinary.cast_toRat
+
+#guard_axioms NumLean.AdaptiveFloat.grow_spec
+  NumLean.AdaptiveFloat.eval_grow
+  NumLean.AdaptiveFloat.nonoverlapping_grow
+  NumLean.AdaptiveFloat.toList_grow
+  NumLean.AdaptiveFloat.sign_eq_sign_eval
+  NumLean.AdaptiveFloat.eval_eq_zero_iff
+  NumLean.AdaptiveFloat.cast_evalRat
+  NumLean.AdaptiveFloat.isNonoverlapping_iff
+  NumLean.AdaptiveFloat.eval_ofFloat
+  NumLean.AdaptiveFloat.nonoverlapping_ofFloat
+  NumLean.Rounding.IsNearestFloat.onGrid
+  NumLean.Rounding.IsNearestFloat.belowGrid_of_add
+  NumLean.Rounding.Nonoverlapping.sign_sum_append
+  NumLean.IEEEBinary.onGrid_twoSum
+  NumLean.IEEEBinary.belowGrid_twoSum
+
+#guard_axioms NumLean.AdaptiveFloat.magSum_grow_le
+  NumLean.AdaptiveFloat.growAll_spec
+  NumLean.AdaptiveFloat.sum_spec
+  NumLean.AdaptiveFloat.neg_spec
+  NumLean.AdaptiveFloat.sub_spec
+  NumLean.AdaptiveFloat.scale_spec
+  NumLean.AdaptiveFloat.mul_spec
+  NumLean.AdaptiveFloat.foldComps_eq_foldl
+  NumLean.AdaptiveFloat.onGrid_grow
+  NumLean.AdaptiveFloat.Within.size_le
+  NumLean.AdaptiveFloat.detFn_spec
+  NumLean.AdaptiveFloat.within_det
+  NumLean.AdaptiveFloat.eval_det
+  NumLean.AdaptiveFloat.nonoverlapping_det
+  NumLean.AdaptiveFloat.sign_det
+  NumLean.AdaptiveFloat.size_det_eq_zero_iff
+  NumLean.AdaptiveFloat.within_perm
+  NumLean.AdaptiveFloat.eval_perm
+  NumLean.STensor.unrolledAltSum_induction
+  NumLean.IEEEBinary.onGrid_twoProd
+  NumLean.InputRange.isValidInput_iff
+  NumLean.AdaptiveFloat.within_ofFloat_of_validInput
+
 end NumLean.Tests.STensorAxioms

@@ -1,0 +1,37 @@
+{
+  "c": "Tests/CodegenFixtures/loops.c",
+  "machine": false,
+  "groups": [
+    {
+      "name": "allocating loop",
+      "functions": [
+        "^lp_Fixture_bad_loop$"
+      ],
+      "scope": "loop-body"
+    },
+    {
+      "name": "forbidden call",
+      "functions": [
+        "^lp_Fixture_bad_call$"
+      ],
+      "scope": "loop-body",
+      "forbidden": [
+        "lean_apply*"
+      ]
+    },
+    {
+      "name": "two cold allocations",
+      "functions": [
+        "^lp_Fixture_cold_alloc2$"
+      ],
+      "scope": "loop-body",
+      "allowed_cold": [
+        {
+          "call": "lean_alloc_ctor",
+          "max": 1,
+          "reason": "fixture: only one is allowed"
+        }
+      ]
+    }
+  ]
+}

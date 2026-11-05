@@ -45,6 +45,11 @@ noncomputable def ToReal.invFunOfZero {R : Type u} [Zero R] (toReal : R → ℝ)
   toReal_ofReal h x := @Function.invFun_eq R ℝ ⟨0⟩ toReal x (h x)
   ofReal_toReal h x := @Function.leftInverse_invFun R ℝ ⟨0⟩ toReal h x
 
+/-- The cast `ℚ → ℝ`, with `ofReal` an arbitrary preimage. -/
+noncomputable instance instToRealRat : ToReal ℚ := ToReal.invFunOfZero fun q : ℚ => (q : ℝ)
+
+@[simp] theorem toReal_rat (q : ℚ) : toReal q = (q : ℝ) := rfl
+
 @[simp] theorem ToReal.ofReal_real (x : ℝ) : (ToReal.ofReal x : ℝ) = x := rfl
 
 end NumLean

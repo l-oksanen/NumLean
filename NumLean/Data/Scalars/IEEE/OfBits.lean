@@ -18,6 +18,10 @@ the sign bit `s`, the exponent field `E` (`eb` bits) and the mantissa field `m` 
 * `toReal_unpack`: the exact value of core's `UnpackedFloat.unpack spec b` is `bitsValue spec b`.
 * `IEEEBinary.toReal_ofBits`: generic in the format, `toReal (ofBits b) = bitsValue (format F) b`
   for every `IEEEBinary` type, in particular `toReal (Float.ofBits b)` and `Float32.ofBits`.
+* `IEEEBinary.toRat`: the exact rational value of any `IEEEBinary` float (`0` at `NaN`, `±∞`), the
+  bit-pattern reader applied to the packed unpacked float; `IEEEBinary.cast_toRat`:
+  `(toRat x : ℝ) = toReal x` with no finiteness hypothesis. Slow (rational arithmetic): tests and
+  cold paths only.
 * `bitsValue64 : UInt64 → ℚ`, `bitsValue32 : UInt32 → ℚ`: the same value for `.binary64`/`.binary32`
   from the integer `b.toNat` (sign `b / 2^63`, exponent `b / 2^52 % 2^11`, mantissa `b % 2^52`),
   as one would write it for a coefficient given by its bits; `Float64.toReal_ofBits` and
@@ -145,6 +149,18 @@ theorem IEEEBinary.toReal_ofBits {F : Type} [ROps F] [IEEEBinary F]
     (b : BitVec (IEEEBinary.format F).numBits) :
     toReal (IEEEBinary.ofBits b : F) = (bitsValue (IEEEBinary.format F) b : ℝ) := by
   rw [IEEEBinary.toReal_def, IEEEBinary.unpack_ofBits, toReal_unpack]
+
+/-- The exact rational value of `x`; `0` for NaN and `±∞`, like `toReal`. It is the value of the bit
+pattern read back from the unpacked float, so no new decoder: about 13 µs per conversion, interpreted
+(one rational addition). It is for tests and cold paths only. -/
+def IEEEBinary.toRat {F : Type} [ROps F] [IEEEBinary F] (x : F) : ℚ :=
+  UnpackedFloat.bitsValue (IEEEBinary.format F)
+    (UnpackedFloat.pack (IEEEBinary.format F) (IEEEBinary.unpack x))
+
+/-- `toRat` is `toReal` through the cast `ℚ → ℝ`, for every `x`, finite or not. -/
+theorem IEEEBinary.cast_toRat {F : Type} [ROps F] [IEEEBinary F] (x : F) :
+    ((IEEEBinary.toRat x : ℚ) : ℝ) = toReal x := by
+  rw [toRat, ← UnpackedFloat.toReal_unpack, IEEEBinary.unpack_pack_unpack, IEEEBinary.toReal_def]
 
 /-- The value of a `binary64` bit pattern from its integer: sign `b / 2^63`, exponent field
 `b / 2^52 % 2^11`, mantissa field `b % 2^52`. Zero and subnormals (`E = 0`) are `m · 2^(-1074)`,

@@ -2,8 +2,8 @@ module
 
 public import NumLean.Data.STensor
 public import NumLean.Data.Buffer
-public import Tests.STensorIR
-public meta import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean.Meta.CodegenCheck
 public meta import NumLean.Data.STensor
 public meta import NumLean.Data.Buffer
 
@@ -19,7 +19,7 @@ indices they fold to one field read and one constructor.
 
 namespace NumLean.Tests.STensorFamily
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 open Lean Elab Command
 
 /-! ### The covered shapes -/

@@ -1,0 +1,46 @@
+{
+  "c": ".lake/build/ir/Tests/AdaptiveFloatIR.c",
+  "machine": false,
+  "groups": [
+    {
+      "name": "adaptive float grow at Float64",
+      "functions": ["AdaptiveFloatIR_growF64"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "alloc_free": false,
+      "forbidden": ["lean_box_float*", "lean_unbox_float*", "lean_apply*"]
+    },
+    {
+      "name": "adaptive float sum at Float64",
+      "functions": ["AdaptiveFloatIR_sumF64"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "alloc_free": false,
+      "forbidden": ["lean_box_float*", "lean_unbox_float*", "lean_apply*"]
+    },
+    {
+      "name": "adaptive float neg at Float64",
+      "functions": ["AdaptiveFloatIR_negF64"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "alloc_free": false,
+      "forbidden": ["lean_box_float*", "lean_unbox_float*", "lean_apply*"]
+    },
+    {
+      "name": "adaptive float scale at Float64",
+      "functions": ["AdaptiveFloatIR_scaleF64"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "alloc_free": false,
+      "forbidden": ["lean_box_float*", "lean_unbox_float*", "lean_apply*"]
+    },
+    {
+      "name": "adaptive float mul at Float64",
+      "functions": ["AdaptiveFloatIR_mulF64"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "alloc_free": false,
+      "forbidden": ["lean_box_float*", "lean_unbox_float*", "lean_apply*"]
+    }
+  ]
+}

@@ -2,8 +2,8 @@ module
 
 public import NumLean.Data.STensor
 public import Mathlib.Basic.Real.Basic
-public import Tests.STensorIR
-public meta import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean.Meta.CodegenCheck
 public meta import NumLean.Data.STensor
 
 @[expose] public section
@@ -17,7 +17,7 @@ and literal indices the generic code compiles to straight-line code.
 
 namespace NumLean.Tests.STensorOps
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! ### Generic code -/
 

@@ -1,16 +1,16 @@
 module
 
 public import NumLean
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
 /-!
 # The Phase 2 exit test of `ai/notes/stensor_v2_plan.md`
 
-Through the public API only (`import NumLean`) and the IR helpers of `Tests/STensorIR.lean`.
+Through the public API only (`import NumLean`) and the IR helpers of `NumLean/Meta/CodegenCheck.lean`.
 
 1. `axpyMv`, written once as `A.matVecMul (x + a • y)` with only `[STensorOps R Rs]` and the scalar
    classes it uses, elaborates at a variable `m n`. It carries `@[inline]`: without it the
@@ -26,7 +26,7 @@ Through the public API only (`import NumLean`) and the IR helpers of `Tests/STen
 
 namespace NumLean.Tests.STensorLinAlgExit
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 section Generic
 
@@ -92,10 +92,6 @@ abbrev M3 := STensor Float h(3, 3)
 @[noinline] def inv3 (A : @& M3) : M3 := A.inv
 @[noinline] def axpyMv2 (a : Float) (A : @& M2) (x y : @& V2) : V2 := axpyMv a A x y
 @[noinline] def axpyMv3 (a : Float) (A : @& M3) (x y : @& V3) : V3 := axpyMv a A x y
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 /-- `ctor_`, `Float.mul`, `Float.add`, `Float.sub`, `Float.neg`, `Float.div`, `Float.sqrt`. -/
 meta def counts (decl : Lean.Name) : Lean.CoreM (List Nat) :=

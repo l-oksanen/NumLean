@@ -2,9 +2,9 @@ module
 
 public import NumLean
 public import Mathlib.Basic.Real.Basic
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
@@ -18,7 +18,7 @@ tensors borrowed (`@&`), so that the compiler does not reuse an argument (see `S
 
 namespace NumLean.Tests.STensorLinAlg
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! ### Generic code -/
 
@@ -93,10 +93,6 @@ example (x y : STensor ℝ h(4)) : dot x y = ∑ i : Fin 4, x[i] * y[i] := by
 @[noinline] def transpose33 (A : @& STensor Float h(3, 3)) : STensor Float h(3, 3) := A.transpose
 @[noinline] def trace33 (A : @& STensor Float h(3, 3)) : Float := A.trace
 @[noinline] def ddot33 (A B : @& STensor Float h(3, 3)) : Float := ddot A B
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 run_meta do
   -- `(declaration, ctor_, Float.mul, Float.add)`

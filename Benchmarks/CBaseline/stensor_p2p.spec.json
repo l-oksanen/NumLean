@@ -1,0 +1,16 @@
+{
+  "c": ".lake/build/ir/Benchmarks/STensor/P2P.c",
+  "groups": [
+    {
+      "name": "stensor p2p v4 loops",
+      "functions": ["^lp_NumLean_Benchmarks_STensor_P2P_V4_near$", "^lp_NumLean_Benchmarks_STensor_P2P_V4_go$"],
+      "exclude": ["_boxed$"],
+      "scope": "function",
+      "forbidden": ["lean_apply*", "lean_alloc_closure", "lean_unbox_float*"],
+      "allowed_cold": [
+        {"call": "lean_alloc_ctor", "max": 1,
+         "reason": "reuse-failure branch of the gradient accumulator"}
+      ]
+    }
+  ]
+}

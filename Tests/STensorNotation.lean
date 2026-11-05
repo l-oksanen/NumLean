@@ -1,15 +1,15 @@
 module
 
 public import NumLean
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
 namespace NumLean.Tests.STensorNotation
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! The `⊞` builder at an expected `STensor R s` (`NumLean/Data/STensor/Notation.lean`): what it
 builds, that the `Tensor` builder is unchanged, how it prints, and its compiled code. -/

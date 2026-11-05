@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Scalars.IEEE.Exact
 public import NumLean.Mathlib.Rounding.ErrorFreeGrid
+public import NumLean.Mathlib.Rounding.Nonoverlapping
 @[expose] public section
 
 /-!
@@ -22,6 +23,8 @@ the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.
 * `twoSum a b` (Knuth, 6 operations, branch free): `s = a + b`, `a' = s - b`, `b' = s - a'`,
   `t = (a - a') + (b - b')`. No hypothesis on the order of `a`, `b`. Of its six operations only the
   first two (`s` and `a'`) round; the other four are exact.
+  On the grid (no tie rule): `|t| ≤ min |a| |b|`, `|s| ≤ |a| + 2 |b|`, a common grid `2^k ℤ` of
+  `a`, `b` is kept (`onGrid_twoSum`), and `t` lies below the last bit of `s` (`belowGrid_twoSum`).
 * `twoProd a b` (FMA based): `p = a * b`, `e = fma a b (-p)`.
 
 The hypotheses are on `toReal` values (plan rule 3): operands finite; no overflow; for `twoProd`
@@ -219,6 +222,68 @@ theorem twoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     rw [htv, hsum, unitRoundoff_eq_zpow, ← abs_neg, neg_sub]
     exact hn.abs_sub_add_le hp hga hgb
 
+/-- The first component of `twoSum` is a nearest float of the exact sum (no tie rule), and the
+second one is a float with `s + t = a + b`: the facts of `twoSum_spec` in the form that the grid
+lemmas take. -/
+theorem twoSum_isNearestFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
+    Rounding.IsNearestFloat (precision F) (emin F) (toReal a + toReal b)
+        (toReal (twoSum a b).1) ∧
+      Rounding.IsBinaryFloat (precision F) (emin F) (toReal (twoSum a b).2) ∧
+      toReal (twoSum a b).1 + toReal (twoSum a b).2 = toReal a + toReal b := by
+  obtain ⟨hs, ht, hst, -⟩ := twoSum_spec ha hb hA hB
+  exact ⟨isNearestFloat_add hs, isBinaryFloat_toReal _, hst⟩
+
+/-- The error of `twoSum` is at most `|a|`. -/
+theorem abs_snd_twoSum_le_left {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
+    |toReal (twoSum a b).2| ≤ |toReal a| := by
+  obtain ⟨hn, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
+  have := (hn.abs_sub_add_le_min (isBinaryFloat_toReal a) (isBinaryFloat_toReal b)).trans
+    (min_le_left _ _)
+  rwa [show toReal (twoSum a b).1 - (toReal a + toReal b) = -toReal (twoSum a b).2 by
+    linarith, abs_neg] at this
+
+/-- The error of `twoSum` is at most `|b|`. -/
+theorem abs_snd_twoSum_le_right {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
+    |toReal (twoSum a b).2| ≤ |toReal b| := by
+  obtain ⟨hn, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
+  have := (hn.abs_sub_add_le_min (isBinaryFloat_toReal a) (isBinaryFloat_toReal b)).trans
+    (min_le_right _ _)
+  rwa [show toReal (twoSum a b).1 - (toReal a + toReal b) = -toReal (twoSum a b).2 by
+    linarith, abs_neg] at this
+
+/-- The sum of `twoSum` is at most `|a| + 2 |b|` (the carry bound). -/
+theorem abs_fst_twoSum_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
+    |toReal (twoSum a b).1| ≤ |toReal a| + 2 * |toReal b| := by
+  obtain ⟨-, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
+  have h1 := abs_snd_twoSum_le_right ha hb hA hB
+  have h2 : toReal (twoSum a b).1 = toReal a + toReal b - toReal (twoSum a b).2 := by linarith
+  rw [h2]
+  refine (abs_sub _ _).trans ?_
+  linarith [abs_add_le (toReal a) (toReal b)]
+
+/-- `twoSum` keeps a common grid `2^k ℤ` of the operands. -/
+theorem onGrid_twoSum {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) {k : ℤ}
+    (hak : Rounding.OnGrid k (toReal a)) (hbk : Rounding.OnGrid k (toReal b)) :
+    Rounding.OnGrid k (toReal (twoSum a b).1) ∧ Rounding.OnGrid k (toReal (twoSum a b).2) := by
+  obtain ⟨hn, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
+  have h1 := hn.onGrid (one_le_precision F) (hak.add hbk)
+  refine ⟨h1, ?_⟩
+  rw [show toReal (twoSum a b).2 = (toReal a + toReal b) - toReal (twoSum a b).1 by linarith]
+  exact (hak.add hbk).sub h1
+
+/-- The error of `twoSum` lies below the last bit of its sum. -/
+theorem belowGrid_twoSum {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
+    Rounding.BelowGrid (toReal (twoSum a b).2) (toReal (twoSum a b).1) := by
+  obtain ⟨hn, ht, hst⟩ := twoSum_isNearestFloat ha hb hA hB
+  rw [← hst] at hn
+  exact hn.belowGrid_of_add (one_le_precision F) ht
+
 /-- The smallest product whose rounding error `twoProd` computes exactly, `2^(emin + 2 p - 1)`
 (`2⁻⁹⁶⁹` for `Float64`). Below it the error of a product can fall between the subnormals, so it is
 not a float; `underflowBound F` (`2^(emin - 1)`) is far too small a threshold: the factors'
@@ -269,6 +334,27 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
   · show |toReal (fma a b (-(a * b)))| ≤ unitRoundoff F * |toReal (a * b)|
     rw [hev, hnegv, unitRoundoff_eq_zpow, ← sub_eq_add_neg, abs_sub_comm]
     exact hrel
+
+/-- **TwoProd stays on the product grid.** Under the hypotheses of `twoProd_spec`, if `a` is a
+multiple of `2 ^ k` and `b` of `2 ^ k'`, both parts of `twoProd a b` are multiples of
+`2 ^ (k + k')`: the product is rounded to a nearest float (`IsNearestFloat.onGrid`), and the error
+is `a b - p`. -/
+theorem onGrid_twoProd {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+    (hover : |toReal a * toReal b| ≤ maxFinite F)
+    (hunder : toReal a * toReal b = 0 ∨ exactProductBound F ≤ |toReal a * toReal b|)
+    {k k' : ℤ} (hak : Rounding.OnGrid k (toReal a)) (hbk : Rounding.OnGrid k' (toReal b)) :
+    Rounding.OnGrid (k + k') (toReal (twoProd a b).1) ∧
+      Rounding.OnGrid (k + k') (toReal (twoProd a b).2) := by
+  obtain ⟨-, -, hsum, -⟩ := twoProd_spec ha hb hover hunder
+  have hpf : ROps.IsFinite (a * b) := isFinite_mul_of_abs_le ha hb hover
+  have hp : Rounding.OnGrid (k + k') (toReal (a * b)) :=
+    (isNearestFloat_mul hpf).onGrid (one_le_precision F) (hak.mul hbk)
+  refine ⟨hp, ?_⟩
+  have h2 : toReal (twoProd a b).2 = toReal a * toReal b - toReal (a * b) := by
+    have : toReal (a * b) + toReal (twoProd a b).2 = toReal a * toReal b := hsum
+    linarith
+  rw [h2]
+  exact (hak.mul hbk).sub hp
 
 /-! ## Rounding to an integer with the magic number
 

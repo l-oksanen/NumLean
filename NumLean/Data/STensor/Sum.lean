@@ -88,6 +88,52 @@ theorem unrolledAltSum_eq_sum_of_le [CommRing R] :
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 17 := ⟨n - 17, by omega⟩
     exact Fin.foldl_alt_eq_sum _ _
 
+/-- The induction principle of `unrolledAltSum`: the value after the `k`-th term is the value after
+the `(k - 1)`-st term plus (`k` even) or minus (`k` odd) the `k`-th term, and the first is `f 0`.
+
+It holds in any `[Add R] [Sub R] [Zero R]`, with no law, because `unrolledAltSum_eq_sum` needs
+`CommRing`, which `AdaptiveFloat` is not. The hypothesis `hzero` is needed because the unrolled
+alternatives (`n + 1 ≤ 16`) have no `0 +`, while the loop (`n + 1 ≥ 17`) starts with `0 + f 0`. -/
+theorem unrolledAltSum_induction [Add R] [Sub R] [Zero R] {motive : ℕ → R → Prop} {n : ℕ}
+    (f : Fin (n + 1) → R) (hzero : (0 : R) + f 0 = f 0) (h0 : motive 0 (f 0))
+    (hadd : ∀ (k : ℕ) (hk : k + 1 < n + 1) (x : R), motive k x → (k + 1) % 2 = 0 →
+      motive (k + 1) (x + f ⟨k + 1, hk⟩))
+    (hsub : ∀ (k : ℕ) (hk : k + 1 < n + 1) (x : R), motive k x → (k + 1) % 2 = 1 →
+      motive (k + 1) (x - f ⟨k + 1, hk⟩)) :
+    motive n (unrolledAltSum f) := by
+  by_cases h : n + 1 ≤ 16
+  · induction n with
+    | zero => exact h0
+    | succ n ih =>
+      rw [unrolledAltSum_castSucc (by omega) (by omega) f]
+      have := ih (fun i => f i.castSucc) hzero h0
+        (fun k hk x hx he => hadd k (by omega) x hx he)
+        (fun k hk x hx he => hsub k (by omega) x hx he) (by omega)
+      split_ifs with hp
+      · exact hadd n (by omega) _ this hp
+      · exact hsub n (by omega) _ this (by omega)
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 16 := ⟨n - 16, by omega⟩
+    simp only [unrolledAltSum]
+    have key : ∀ (j : ℕ) (hj : j < m + 17),
+        motive j (Fin.foldl (j + 1)
+          (fun acc (i : Fin (j + 1)) => if i.val % 2 == 0 then acc + f ⟨i.val, by omega⟩
+            else acc - f ⟨i.val, by omega⟩) 0) := by
+      intro j hj
+      induction j with
+      | zero =>
+        simp only [Fin.foldl_succ_last, Fin.foldl_zero]
+        simp only [Fin.val_last, Nat.zero_mod, beq_self_eq_true, ite_true]
+        show motive 0 (0 + f 0)
+        rw [hzero]; exact h0
+      | succ j ih =>
+        rw [Fin.foldl_succ_last]
+        have := ih (by omega)
+        simp only [Fin.val_castSucc, Fin.val_last] at *
+        split_ifs with hp
+        · exact hadd j (by omega) _ this (by simpa using hp)
+        · exact hsub j (by omega) _ this (by simpa using hp)
+    exact key (m + 16) (by omega)
+
 end STensor
 
 end NumLean

@@ -1,0 +1,14 @@
+# kernel max_ratio reason
+# Budget of the library side of `fmaBenchmark --lines` against Benchmarks/CBaseline/fma.c (median over 8 rounds
+# of lean/c). Calibration run of 2026-11-04 with --out in a temporary file; see ai/notes/geometry_gaps_plan.md.
+# max_ratio is 1.5 times the measured ratio. A run on an idle machine may tighten it.
+fma_map_f64 2.2 calibration (ungated: load 7.69 > 6, 8 rounds): measured 1.470, 1.5x
+fma_map_f32 18.72 calibration (ungated: load 7.69 > 6, 8 rounds): measured 12.478, 1.5x
+fma_chain_f64 1.72 calibration (ungated: load 7.69 > 6, 8 rounds): measured 1.146, 1.5x
+fma_chain_f32 6.04 calibration (ungated: load 7.69 > 6, 8 rounds): measured 4.027, 1.5x
+two_sum_f64 2.32 calibration (ungated: load 7.69 > 6, 8 rounds): measured 1.546, 1.5x
+two_sum_f32 14.54 calibration (ungated: load 7.69 > 6, 8 rounds): measured 9.696, 1.5x
+fast_two_sum_f64 2.46 calibration (ungated: load 7.69 > 6, 8 rounds): measured 1.637, 1.5x
+fast_two_sum_f32 15.27 calibration (ungated: load 7.69 > 6, 8 rounds): measured 10.180, 1.5x
+two_prod_f64 2.55 calibration (ungated: load 7.69 > 6, 8 rounds): measured 1.700, 1.5x
+two_prod_f32 14.84 calibration (ungated: load 7.69 > 6, 8 rounds): measured 9.892, 1.5x

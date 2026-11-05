@@ -2,9 +2,9 @@ module
 
 public import NumLean
 public import Mathlib.Basic.Real.Basic
-public import Tests.STensorIR
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
-public meta import Tests.STensorIR
+public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
@@ -21,7 +21,7 @@ code but not straight-line; `setOwnedV3` checks that variant for one constructor
 
 namespace NumLean.Tests.STensorSet
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.Tests.STensorIR
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
 
 /-! ### Laws -/
 
@@ -67,10 +67,6 @@ end Laws
 @[noinline] def setRunM22 (x : @& STensor Float h(2, 2)) (i j : Fin 2) (v : Float) :
     STensor Float h(2, 2) :=
   x.set (ix2 i j) v
-
-/-- The number of occurrences of `needle` in the IR of the family of `decl`. -/
-meta def countIn (decl : Lean.Name) (needle : String) : Lean.CoreM Nat := do
-  return ((← irOfFamily decl (boxed := false)).splitOn needle).length - 1
 
 run_meta do
   for d in [``setV2, ``setV3, ``setM22, ``setM33] do
