@@ -180,6 +180,16 @@ inside the loop and no closure call per element.
   (`Tests/TensorKernelCoherence.lean`): `RealModelOps.toTensorKernelOps` is `instTensorKernelOpsBuffer` at
   `Buffer Float64`/`Buffer Float32` and `instTensorKernelOpsOfArrayType` at `Array ℝ`, all by `rfl`; the lawful
   classes resolve by `inferInstance`. No other test regressed.
+- IR check (`Tests/TensorKernelIR.lean`, `NumLean/Meta/CodegenCheck.lean`): `x.map fun v => 2 * ROps.sin v + ROps.exp v`
+  at `Float64^[1024]`, owned and borrowed argument, passed with no change to the kernel modules. The family has no
+  `KernelExpr`, no `app`/`pap`, no float box/unbox; `f` is specialized into three loops (`mapStrided` fallback,
+  `Buffer.mapUIdx.loop` in place, `Buffer.ofUFn.loop` for a shared input), each calling `Float.sin`/`Float.exp`
+  directly. The dispatch (`layoutCount`, `layoutContiguous`, offset) is a few `USize` comparisons on the closed
+  `Layout.id` object, once per call. Allowed by `assertHotPath`: `Nat.shiftRight` and `Nat.mul` only, one each per call in
+  the function body (byte size to element count and back, sizing the fresh buffer of the shared case), never in a loop
+  (the test counts them). `Tensor.mapSum` of `fun v => ROps.exp (v - m)` needs no allowance. The borrowed variant uses
+  the swapped lambda `exp v + 2 * sin v`: the family of a declaration is found by name, and the compiler shares a
+  specialization between functions with the same lambda, so an identical lambda would put the loops in the other family.
 
 ## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs
 

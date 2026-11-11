@@ -104,6 +104,7 @@ public import Tests.TBounds
 public import Tests.ToReal
 public import Tests.TensorKernelBuffer
 public import Tests.TensorKernelCoherence
+public import Tests.TensorKernelIR
 public import Tests.TensorKernelLayouts
 public import Tests.TensorMap
 public import Tests.TensorKernel
