@@ -139,7 +139,7 @@ error: could not synthesize default value for parameter '_h' using tactics
 ---
 error: compile_kernel: unsupported term
   if vars 0 < 0 then -vars 0 else vars 0
-Supported: the input variables, numeric literals, `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
 -/
 #guard_msgs in
 example := compiledClosed₁ fun v : Float64 => 2 * (if v < 0 then -v else v)
@@ -161,5 +161,107 @@ def litTree : KernelExpr Float32 1 0 :=
 /-- info: 'NumLean.Tests.KernelExpr.litTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms litTree
+
+/-! ### Parameters (captured scalars) -/
+
+/-- The tree and the parameters that `compile_kernel` finds for a unary function `f`. -/
+def compiled₁ {K : Type} [ROps K] (f : K → K) {nparam : Nat} {k : KernelExpr K 1 nparam}
+    {params : Fin nparam → K} (_h : IsKernel₁ k params f := by compile_kernel) :
+    KernelExpr K 1 nparam × (Fin nparam → K) := (k, params)
+
+/-- The tree and the parameters that `compile_kernel` finds for a binary function `f`. -/
+def compiled₂ {K : Type} [ROps K] (f : K → K → K) {nparam : Nat} {k : KernelExpr K 2 nparam}
+    {params : Fin nparam → K} (_h : IsKernel₂ k params f := by compile_kernel) :
+    KernelExpr K 2 nparam × (Fin nparam → K) := (k, params)
+
+/-- A captured shift. -/
+def shift : Float64 := 0.25
+
+/-- A captured scale. -/
+def scale : Float64 := 3
+
+/-- `fun v => ROps.exp (v - shift) / scale`: two parameters, in the order `shift, scale`. -/
+def expShiftScale := compiled₁ fun v : Float64 => ROps.exp (v - shift) / scale
+
+#guard expShiftScale.1.toCExpr KernelCNames.cFloat64 == "(exp((v0 - p0)) / p1)"
+
+example : expShiftScale.2 = ![shift, scale] := rfl
+
+#guard expShiftScale.1.eval ![1] expShiftScale.2 == ROps.exp (1 - shift) / scale
+
+/-- The same with `m` and `s` bound by an outer `fun`. -/
+example (m s : Float64) :
+    (compiled₁ fun v : Float64 => ROps.exp (v - m) / s) =
+      (.div (.exp (.sub (.var 0) (.param 0))) (.param 1), ![m, s]) := rfl
+
+/-- At `ℝ`. -/
+example (m s : ℝ) :
+    (compiled₁ fun v : ℝ => ROps.exp (v - m) / s).1 =
+      .div (.exp (.sub (.var 0) (.param 0))) (.param 1) := rfl
+
+example (m s : ℝ) : (compiled₁ fun v : ℝ => ROps.exp (v - m) / s).2 = ![m, s] := rfl
+
+/-- A binary function with one parameter. -/
+def maxScaled := compiled₂ fun a b : Float64 => ROps.max a (b * scale)
+
+#guard maxScaled.1.toCExpr KernelCNames.cFloat64 == "fmax(v0, (v1 * p0))"
+
+example : maxScaled.2 = ![scale] := rfl
+
+example (c : Float32) :
+    (compiled₂ fun a b : Float32 => ROps.max a (b * c)) =
+      (.max (.var 0) (.mul (.var 1) (.param 0)), ![c]) := rfl
+
+/-- A maximal closed subterm is one parameter: `2 * c`, not `lit 2` times `c`. -/
+example (c : Float64) :
+    (compiled₁ fun v : Float64 => v * (2 * c)) = (.mul (.var 0) (.param 0), ![2 * c]) := rfl
+
+example (m : Float64) :
+    (compiled₁ fun v : Float64 => v + ROps.exp m) = (.add (.var 0) (.param 0), ![ROps.exp m]) :=
+  rfl
+
+/-- A repeated capture is one parameter. -/
+example (m : ℝ) :
+    (compiled₁ fun v : ℝ => m * v + m) = (.add (.mul (.param 0) (.var 0)) (.param 0), ![m]) :=
+  rfl
+
+/-- Literals stay literals next to parameters. -/
+example (m : Float32) :
+    (compiled₁ fun v : Float32 => -2.5 * (v - m) + 1) =
+      (.add (.mul (.lit (-2.5)) (.sub (.var 0) (.param 0))) (.lit 1), ![m]) := rfl
+
+/-- A closed function gives `![]`. -/
+example : (compiled₁ fun v : Float64 => ROps.sin v).2 = ![] := rfl
+
+-- A captured scalar missing from explicitly given parameters is an error.
+/--
+error: could not synthesize default value for parameter '_h' using tactics
+---
+error: compile_kernel: unsupported term
+  scale
+It does not depend on the inputs and is not among the parameters
+  ![]
+Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+-/
+#guard_msgs in
+example := compiledClosed₁ fun v : Float64 => v * scale
+
+/-- `compile_kernel` proves `IsKernel₁` with a given tree and given parameters. -/
+theorem expShiftScale_isKernel₁ :
+    IsKernel₁ (.div (.exp (.sub (.var 0) (.param 0))) (.param 1) : KernelExpr Float64 1 2)
+      ![shift, scale] (fun v : Float64 => ROps.exp (v - shift) / scale) := by
+  compile_kernel
+
+/-- info: 'NumLean.Tests.KernelExpr.expShiftScale_isKernel₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms expShiftScale_isKernel₁
+
+/-- info: 'NumLean.Tests.KernelExpr.expShiftScale' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms expShiftScale
+
+/-- info: 'NumLean.Tests.KernelExpr.maxScaled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms maxScaled
 
 end NumLean.Tests.KernelExpr

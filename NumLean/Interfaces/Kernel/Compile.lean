@@ -4,7 +4,7 @@ public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
 
 /-!
-# Rule theorems of `compile_kernel`
+# The `compile_kernel` tactic and its rules
 
 One `@[compile_kernel]` theorem for `var` and for each of the 13 operation constructors of
 `KernelExpr`. A rule says: if the subtrees evaluate to `x` and `y`, then the tree built from them
@@ -14,8 +14,14 @@ the term `e`.
 
 There are no theorem rules for `lit` and `param`: their conclusion `(lit c).eval vars params = c`
 would match every term, so they are rule procedures (meta rules that check the term).
-`compileLit` (above the theorem rules) turns a numeric literal into `lit`, and `compileUnsupported`
-(below every other rule) reports the innermost subterm that no rule handled.
+In order of priority:
+* `compileCollectParams` sets `params` (and `nparam`) on the root goal when they are metavariables;
+* `compileLit` turns a numeric literal into `lit`;
+* `compileParam` turns a term without the inputs that is among `params` into `param i`;
+* the theorem rules;
+* `compileUnsupported` reports the innermost subterm that no rule handled.
+
+The theorem rules and `compileParam` are matched at `.reducible` transparency.
 
 The tactic `compile_kernel` runs the ruleset; it is meant as a default argument,
 `(h : IsKernel₁ k params f := by compile_kernel)`.
@@ -124,6 +130,92 @@ meta def isKernelLiteral (e : Lean.Expr) : Bool :=
 meta section
 
 open Lean Meta in
+/-- The parameters of the kernel term `e : K` with input vector `vars` (rule 3 of the plan),
+appended to `acc`: walking `e` left to right, the maximal subterms that do not contain `vars` and
+are not literals (`isKernelLiteral`). The walk descends only into arguments of type `K` (not into
+type or instance arguments, nor under binders) and stops at a collected subterm; a subterm already
+in `acc` (syntactically) is not added again. -/
+partial def collectParams (K : Expr) (vars : FVarId) (e : Expr) (acc : Array Expr) :
+    MetaM (Array Expr) := do
+  let e := e.consumeMData
+  if !e.containsFVar vars && !e.hasLooseBVars then
+    if isKernelLiteral e || acc.contains e then
+      return acc
+    return acc.push e
+  unless e.isApp do
+    return acc
+  let mut acc := acc
+  for arg in e.getAppArgs do
+    if !arg.hasLooseBVars && (← withReducible <| isDefEq (← inferType arg) K) then
+      acc ← collectParams K vars arg acc
+  return acc
+
+open Lean in
+/-- The entries `[t₀, …, tₙ₋₁]` of a vector written `![t₀, …, tₙ₋₁]` (`Matrix.vecCons`, ending in
+`Matrix.vecEmpty`), or `none` if `e` is not of that form. -/
+partial def vecEntries? (e : Expr) : Option (List Expr) :=
+  let e := e.consumeMData
+  if e.isAppOfArity ``Matrix.vecEmpty 1 then
+    some []
+  else if e.isAppOfArity ``Matrix.vecCons 4 then
+    (e.appFn!.appArg! :: ·) <$> vecEntries? e.appArg!
+  else
+    none
+
+open Lean Meta in
+/-- The collection rule: on the root goal, while `params` is still a metavariable, sets `params` to
+`![t₀, …, tₙ₋₁]`, the parameters of the term (`collectParams`), and `nparam` to their count. It
+never proves the goal (it returns `none`), so the other rules run next; it runs first. -/
+@[compile_kernel (high + 2)]
+ruleproc compileCollectParams , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
+    (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
+    k.eval vars params = e :=
+  fun _ _ => do
+    let params ← instantiateMVars params
+    unless params.isMVar do
+      return none
+    let .fvar varsId ← instantiateMVars vars | return none
+    let e ← Core.betaReduce (← instantiateMVars e)
+    let ps ← collectParams K varsId e #[]
+    let n := mkNatLit ps.size
+    unless ← isDefEq nparam n do
+      throwError "compile_kernel: the term captures {ps.size} scalars{indentD (MessageData.joinSep
+        (ps.toList.map fun p => m!"{p}") ", ")}\nbut the number of parameters is {nparam}"
+    let mut vec ← mkAppOptM ``Matrix.vecEmpty #[K]
+    for p in ps.reverse do
+      vec ← mkAppM ``Matrix.vecCons #[p, vec]
+    unless ← isDefEq params vec do
+      throwError "compile_kernel: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
+    return none
+
+open Lean Meta in
+/-- The parameter rule: a term `e` that does not contain the inputs and is not a literal is the
+parameter `param i`, where `params` is `![…]` with `e` at index `i` (compared syntactically).
+The proof is `Eq.refl`: `(param i).eval vars params` reduces to `params i`, which is `e`. If `e` is
+not among the parameters it returns `none`, so the theorem rules (or the error) handle it. -/
+@[compile_kernel (default + 1)]
+ruleproc compileParam , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
+    (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
+    k.eval vars params = e :=
+  fun _ goal => do
+    let .fvar varsId ← instantiateMVars vars | return none
+    let e ← Core.betaReduce (← instantiateMVars e)
+    if e.containsFVar varsId || e.hasLooseBVars || isKernelLiteral e then
+      return none
+    let some entries := vecEntries? (← instantiateMVars params) | return none
+    let some i := entries.idxOf? e | return none
+    let nparam ← instantiateMVars nparam
+    let idx ← mkNumeral (mkApp (mkConst ``Fin) nparam) i
+    let paramTree := mkApp4 (mkConst ``KernelExpr.param) K nvar nparam idx
+    unless ← isDefEq k paramTree do
+      return none
+    let goal ← instantiateMVars goal
+    let some (_, lhs, _) := goal.eq? | return none
+    unless ← withDefault <| isDefEq lhs e do
+      return none
+    return some (← mkExpectedTypeHint (← mkEqRefl e) goal)
+
+open Lean Meta in
 /-- The literal rule: if `e` is a numeric literal (`isKernelLiteral`), the tree is `lit e`, by
 `eval_lit`. It runs before the theorem rules, so that `-2.5` becomes one literal and not
 `neg (lit 2.5)`. -/
@@ -150,13 +242,21 @@ ruleproc compileUnsupported , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fi
     (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
     k.eval vars params = e :=
   fun _ _ => do
-    let e := (← instantiateMVars e).headBeta
+    let e ← Core.betaReduce (← instantiateMVars e)
     let k ← instantiateMVars k
-    let mismatch := if k.isMVar then m!"" else m!"\nor it does not match the given tree{indentExpr k}"
-    throwError "compile_kernel: unsupported term{indentExpr e}{mismatch}\n\
-      Supported: the input variables, numeric literals, `+`, `-`, `*`, `/`, unary `-`, \
-      `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and \
-      `ROps.max`."
+    let closed := match (← instantiateMVars vars) with
+      | .fvar varsId => !e.containsFVar varsId && !e.hasLooseBVars
+      | _ => false
+    let reason ←
+      if closed then
+        pure m!"\nIt does not depend on the inputs and is not among the parameters\
+          {indentExpr (← instantiateMVars params)}"
+      else if k.isMVar then pure m!""
+      else pure m!"\nor it does not match the given tree{indentExpr k}"
+    throwError "compile_kernel: unsupported term{indentExpr e}{reason}\n\
+      Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, \
+      `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, \
+      `ROps.cos`, `ROps.min` and `ROps.max`."
 
 end
 
@@ -173,8 +273,9 @@ The rules of `ai/notes/kernel_map_plan.md` apply:
    negation, each one `lit`), `+`, `-`, `*`, `/`, unary `-`, and `ROps.abs`, `sqrt`, `exp`, `log`,
    `sin`, `cos`, `min`, `max`, each giving the constructor of that operation;
 2. the tree is indexed by the arity, so it is well formed by construction;
-3. captured scalars are to become parameters; the parameter rule is not added yet, so for now a
-   captured scalar is an unsupported term;
+3. captured scalars become parameters: when `params` is a metavariable, it is set to
+   `![t₀, …, tₙ₋₁]`, the maximal subterms without the inputs that are not literals, deduplicated, in
+   order of first occurrence, and `nparam` to their count; each `tᵢ` compiles to `param i`;
 4. the rules are structural, one per operation, so the proof holds at `Float64` by unfolding; on any
    other term the tactic fails with `compile_kernel: unsupported term` and the innermost
    unsupported subterm.

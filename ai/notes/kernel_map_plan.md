@@ -83,6 +83,22 @@ Base: master at or after `ce79220`. Never `lake update`, never `lake clean`, nev
 **Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; the tests above pass; axiom check
 standard only on `IsKernel` proofs produced by the tactic.
 
+**Settled in Phase 1 (record):**
+- Modules: `NumLean/Interfaces/Kernel/{Expr,CExpr,Register,Compile}.lean`. Callers import
+  `NumLean/Interfaces/Kernel.lean` (or `NumLean`), never `Compile` alone: its `public meta import` of `Compile` is
+  what lets the rule procedures run in the caller's module. `Register` holds only `register_ruleset compile_kernel`.
+- `lit (c : K)` holds the scalar itself; `KernelCNames.cFloat64`/`cFloat32` print it as an exact C99 hex constant
+  (`0x1.4p+1`, `f` suffix at `Float32`; `INFINITY`, `NAN`, signed zero handled).
+- Literals are recognised syntactically (`KernelExpr.isKernelLiteral`): `OfNat.ofNat` and `OfScientific.ofScientific`
+  with raw literals, and their negation, so `-2.5` is one `lit`.
+- Parameters: on the root goal, the maximal subterms of type `K` without the inputs that are not literals, walked
+  left to right through arguments of type `K` only, deduplicated syntactically, in order of first occurrence;
+  `params := ![…]`, `nparam` their count. `fun v => v * (2 * c)` has the one parameter `2 * c`.
+- Rule priorities: parameter collection (`high + 2`, never closes a goal) > literal (`high`) > parameter
+  (`default + 1`) > the structural theorems (`default`) > the unsupported-term error (`0`), which names the innermost
+  unhandled subterm (or says that a closed term is not among given parameters). Matching is at `.reducible`
+  transparency; the tactic runs `apply_rulesets (maxDepth := 1000) (assumption := false)`.
+
 ## Phase 2: `TensorKernelOps` in `RealModelOps`, the user API
 
 - The class per rule 6 with `tensorMap` (one input), `tensorZip` (two inputs), `tensorMapMax`, `tensorMapSum`;
