@@ -4,9 +4,9 @@ public import NumLean
 public meta import NumLean.Data.Scalars.Float64.RealModel
 public meta import NumLean.Interfaces.Kernel.Expr
 public meta import NumLean.Interfaces.Kernel.CExpr
-public import NumLean.Interfaces.Kernel.Compile
 public meta import NumLean.Data.Scalars.Float64.Kernel
 public meta import NumLean.Data.Scalars.Float32.Kernel
+public meta import NumLean.Data.Scalars.Float32.Algebra
 
 @[expose] public section
 
@@ -79,14 +79,13 @@ example : IsKernel₂ (.max (.var 0) (.abs (.var 1)) : KernelExpr Float32 2 0) !
     (fun a b : Float32 => ROps.max a (ROps.abs b)) := by
   apply_rulesets [compile_kernel]
 
-/-- The tree the `compile_kernel` ruleset finds for a closed unary function `f` (no literals, no
-captured scalars). -/
+/-- The tree that `compile_kernel` finds for a closed unary function `f` (no captured scalars). -/
 def compiledClosed₁ {K : Type} [ROps K] (f : K → K) {k : KernelExpr K 1 0}
-    (_h : IsKernel₁ k ![] f := by apply_rulesets [compile_kernel]) : KernelExpr K 1 0 := k
+    (_h : IsKernel₁ k ![] f := by compile_kernel) : KernelExpr K 1 0 := k
 
-/-- The tree the `compile_kernel` ruleset finds for a closed binary function `f`. -/
+/-- The tree that `compile_kernel` finds for a closed binary function `f`. -/
 def compiledClosed₂ {K : Type} [ROps K] (f : K → K → K) {k : KernelExpr K 2 0}
-    (_h : IsKernel₂ k ![] f := by apply_rulesets [compile_kernel]) : KernelExpr K 2 0 := k
+    (_h : IsKernel₂ k ![] f := by compile_kernel) : KernelExpr K 2 0 := k
 
 example : compiledClosed₁ (fun v : Float64 => ROps.sin v + ROps.exp v) =
     .add (.sin (.var 0)) (.exp (.var 0)) := rfl
@@ -107,5 +106,60 @@ example : compiledClosed₂ (fun a b : Float64 => ROps.min a b / (a + b)) =
 
 example : compiledClosed₂ (fun a b : ℝ => ROps.max a (ROps.abs b) * (a - b)) =
     .mul (.max (.var 0) (.abs (.var 1))) (.sub (.var 0) (.var 1)) := rfl
+
+/-! ### The `compile_kernel` tactic: literals and errors -/
+
+#guard (compiledClosed₁ fun v : Float64 => 2 * ROps.sin v + ROps.exp v).toCExpr
+    KernelCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
+
+-- `OfNat`, decimal, negative and zero literals at `Float32`; `-3` is one literal.
+#guard (compiledClosed₁ fun v : Float32 => 0.5 * v * v - 1.25 * v + (-3) / (v + 2.75) + 0).toCExpr
+    KernelCNames.cFloat32 ==
+  "(((((0x1p-1f * v0) * v0) - (0x1.4p+0f * v0)) + ((-0x1.8p+1f) / (v0 + 0x1.6p+1f))) + 0x0p+0f)"
+
+example : compiledClosed₁ (fun v : Float64 => -2.5 * v) = .mul (.lit (-2.5)) (.var 0) := rfl
+
+example : compiledClosed₁ (fun v : ℝ => 2 * v + 2.5) = .add (.mul (.lit 2) (.var 0)) (.lit 2.5) :=
+  rfl
+
+example : compiledClosed₂ (fun a b : ℝ => ROps.max a (-2.5 * b) - 0) =
+    .sub (.max (.var 0) (.mul (.lit (-2.5)) (.var 1))) (.lit 0) := rfl
+
+/-- The unsupported `if` makes `compile_kernel` fail (and it does not close the goal by `h`). -/
+example (k : KernelExpr Float64 1 0)
+    (h : IsKernel₁ k ![] fun v : Float64 => if v < 0 then -v else v) :
+    IsKernel₁ k ![] fun v : Float64 => if v < 0 then -v else v := by
+  fail_if_success compile_kernel
+  exact h
+
+/- The error names the `if` subterm, with the input `v` shown as `vars 0` (the form `IsKernel₁`
+gives it). -/
+/--
+error: could not synthesize default value for parameter '_h' using tactics
+---
+error: compile_kernel: unsupported term
+  if vars 0 < 0 then -vars 0 else vars 0
+Supported: the input variables, numeric literals, `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+-/
+#guard_msgs in
+example := compiledClosed₁ fun v : Float64 => 2 * (if v < 0 then -v else v)
+
+/-- `compile_kernel` proves `IsKernel₁` for a given tree. -/
+theorem sinExpTree_isKernel₁ :
+    IsKernel₁ (.add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0)) : KernelExpr Float64 1 0) ![]
+      (fun v : Float64 => 2 * ROps.sin v + ROps.exp v) := by
+  compile_kernel
+
+/-- A tree found by the default argument of `compiledClosed₁`. -/
+def litTree : KernelExpr Float32 1 0 :=
+  compiledClosed₁ fun v : Float32 => 0.5 * v * v - 1.25 * v + (-3) / (v + 2.75) + 0
+
+/-- info: 'NumLean.Tests.KernelExpr.sinExpTree_isKernel₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms sinExpTree_isKernel₁
+
+/-- info: 'NumLean.Tests.KernelExpr.litTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms litTree
 
 end NumLean.Tests.KernelExpr
