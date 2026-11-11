@@ -67,6 +67,34 @@ theorem getElem_tensorScal [Mul K] (a : K)
   simp [tensorScal, hxmap]
 
 
+@[simp]
+theorem getElem_tensorMap (f : K → K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (hxmap : xmap.Injective) (idx : Nat) (hidx : idx < n) :
+    (tensorMap f xs xmap hxmap)[idx]
+    =
+    if _hi : idx ∈ xmap.rangeNat then
+      f xs[idx]
+    else
+      xs[idx] := by
+  simp [tensorMap, hxmap]
+
+
+@[simp]
+theorem getElem_tensorZip (f : K → K → K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (hxmap : xmap.Injective)
+    (ys : Vector K m) (ymap : Layout shape h(m))
+    (idx : Nat) (hidx : idx < n) :
+    (tensorZip f xs xmap hxmap ys ymap)[idx]
+    =
+    if hi : idx ∈ xmap.rangeNat then
+      f xs[idx] ys[ymap (xmap.rangeNatInv idx hi)]
+    else
+      xs[idx] := by
+  simp [tensorZip, hxmap]
+
+
 theorem tensorDot_eq_sum [AddCommMonoid K] [Mul K] [Star K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m)) :
@@ -235,6 +263,26 @@ theorem getElem_tensorScal_eval [Mul K] (a : K)
   have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
   rw [getElem_tensorScal]
   simp only [hmem, ↓reduceDIte]
+  rfl
+
+theorem getElem_tensorMap_eval (f : K → K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (hxmap : xmap.Injective) (i : FinHTuple shape) :
+    (tensorMap f xs xmap hxmap)[(xmap i : Nat)] = f xs[xmap i] := by
+  have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
+  rw [getElem_tensorMap]
+  simp only [hmem, ↓reduceDIte]
+  rfl
+
+theorem getElem_tensorZip_eval (f : K → K → K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (hxmap : xmap.Injective)
+    (ys : Vector K m) (ymap : Layout shape h(m)) (i : FinHTuple shape) :
+    (tensorZip f xs xmap hxmap ys ymap)[(xmap i : Nat)] = f xs[xmap i] ys[ymap i] := by
+  have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
+  rw [getElem_tensorZip]
+  simp only [hmem, ↓reduceDIte]
+  simp only [FinHTupleMap.rangeNatInv_eval _ _ hxmap]
   rfl
 
 theorem getElem_tensorMul_eval [Mul K]

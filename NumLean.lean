@@ -266,6 +266,7 @@ public import NumLean.Interfaces.Rounding.TensorRingOps
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType
+public import NumLean.Interfaces.TensorKernel
 public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorType
 public import NumLean.Interfaces.ToReal

@@ -144,6 +144,26 @@ against `Tensor.ofFn` (bit-equal); IR check (`NumLean/Meta/CodegenCheck.lean`) t
 Phase 1 example compiles to a loop calling the specialized `f`, with no `KernelExpr` value built per call
 inside the loop and no closure call per element.
 
+**Settled in Phase 2 (record):**
+- The name is kept: `TensorKernelOps`, `LawfulTensorKernelOps` (same pattern as `TensorRingOps`/`LawfulTensorRingOps`),
+  in `NumLean/Interfaces/TensorKernel.lean` (imports only `Data.Tensor.Basic`, `Interfaces.Kernel.Expr` and the
+  Vector TensorAlgebra lemmas, not `Interfaces.Kernel`). The class has no laws; it is
+  `@[hierarchy_graph algebra_ops]`, the lawful class `algebra_lawful`.
+- Specifications: `Vector.tensorMap`, `Vector.tensorZip` in `Data/Vector/TensorAlgebra/Core.lean`, with
+  `getElem_tensorMap`, `getElem_tensorZip` and their `_eval` forms in `Lemmas.lean`.
+- The four methods, each with `(f) (k : KernelExpr K nvar nparam) (params : Fin nparam → K) (hk : IsKernel₁/₂ k params f)`:
+  - `tensorMap f k params hk xs xmap hxmap : Tensor K (Fin n)`, `xmap : Layout shape h(n)` injective;
+  - `tensorZip f k params hk xs xmap hxmap ys ymap : Tensor K (Fin n)`, `ymap : Layout shape h(m)`;
+  - `tensorMapMax f k params hk xs xmap : K`, `xmap : Layout h(m + 1) h(n)`;
+  - `tensorMapSum f k params hk xs xmap : K`, `xmap : Layout shape h(n)`.
+- Zip writes into the first operand (`xs`, through the injective `xmap`), as `Buffer.zipWithInPlace`; the entries
+  outside `xmap` are unchanged.
+- Max is on a rank-1 layout of `m + 1` entries (nonempty without a hypothesis, ordered for the fold); law
+  `tensorMapMax_eq_foldl`: `Fin.foldl m (fun acc i => ROps.max acc (f (xs.atLayout xmap (FinHTuple.ofFin i.succ))))
+  (f (xs.atLayout xmap (FinHTuple.ofFin 0)))`, as `Tensor.maxEntry`.
+- Sum law `tensorMapSum_eq_vector_tensorSum`: `Vector.tensorSum (xs.toVector.map f) xmap`, no new float law.
+- The laws mention `f` only, never `eval`; a device instance is not lawful (its `exp`/`sin` differ from the host's).
+
 ## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs
 
 - Rewrite `Tensor.maxEntry`, `sumExpSub`, `logSumExp`, `softmax` on `mapMax`/`mapSum`/`map`; their existing
