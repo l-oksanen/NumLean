@@ -77,6 +77,7 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
+public import Tests.KernelExpr
 public import Tests.LawfulRNorm
 public import Tests.LayoutWalkKernels
 public import Tests.SliceRangeOps

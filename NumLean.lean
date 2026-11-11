@@ -246,6 +246,8 @@ public import NumLean.Interfaces.HasFlatRepr.OfFlatFn
 public import NumLean.Interfaces.HasFlatRepr.Prod
 public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
+public import NumLean.Interfaces.Kernel
+public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.Rounding
