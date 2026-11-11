@@ -106,6 +106,8 @@ public import Tests.TensorKernelBuffer
 public import Tests.TensorKernelCoherence
 public import Tests.TensorKernelLayouts
 public import Tests.TensorMap
+public import Tests.TensorKernel
+public import Tests.TensorMapImport
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
 public import Tests.TensorReshape
