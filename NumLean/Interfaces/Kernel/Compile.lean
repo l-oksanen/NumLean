@@ -129,6 +129,8 @@ meta def isKernelLiteral (e : Lean.Expr) : Bool :=
 
 meta section
 
+open Qq
+
 open Lean Meta in
 /-- The parameters of the kernel term `e : K` with input vector `vars` (rule 3 of the plan),
 appended to `acc`: walking `e` left to right, the maximal subterms that do not contain `vars` and
@@ -149,18 +151,6 @@ partial def collectParams (K : Expr) (vars : FVarId) (e : Expr) (acc : Array Exp
     if !arg.hasLooseBVars && (← withReducible <| isDefEq (← inferType arg) K) then
       acc ← collectParams K vars arg acc
   return acc
-
-open Lean in
-/-- The entries `[t₀, …, tₙ₋₁]` of a vector written `![t₀, …, tₙ₋₁]` (`Matrix.vecCons`, ending in
-`Matrix.vecEmpty`), or `none` if `e` is not of that form. -/
-partial def vecEntries? (e : Expr) : Option (List Expr) :=
-  let e := e.consumeMData
-  if e.isAppOfArity ``Matrix.vecEmpty 1 then
-    some []
-  else if e.isAppOfArity ``Matrix.vecCons 4 then
-    (e.appFn!.appArg! :: ·) <$> vecEntries? e.appArg!
-  else
-    none
 
 open Lean Meta in
 /-- The collection rule: on the root goal, while `params` is still a metavariable, sets `params` to
@@ -202,7 +192,10 @@ ruleproc compileParam , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar
     let e ← Core.betaReduce (← instantiateMVars e)
     if e.containsFVar varsId || e.hasLooseBVars || isKernelLiteral e then
       return none
-    let some entries := vecEntries? (← instantiateMVars params) | return none
+    let (entries, _, tail) ←
+      Matrix.matchVecConsPrefix (nparam : Q(Nat)) (← instantiateMVars params)
+    unless (← whnfR tail).isAppOf ``Matrix.vecEmpty do
+      return none
     let some i := entries.idxOf? e | return none
     let nparam ← instantiateMVars nparam
     let idx ← mkNumeral (mkApp (mkConst ``Fin) nparam) i
