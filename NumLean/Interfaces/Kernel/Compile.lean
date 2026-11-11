@@ -257,6 +257,67 @@ end NumLean.KernelExpr
 
 namespace NumLean
 
+open Lean Meta Elab Tactic in
+/-- The positions of `nparam`, `k` and `params` among the arguments of a goal
+`IsKernel k params f` (`IsKernel₁`, `IsKernel₂`), and the number of arguments; `none` for any
+other goal. -/
+meta def compileKernelGoalArgs? (goalType : Expr) : Option (Nat × Nat × Nat × Nat) :=
+  match goalType.getAppFn.constName? with
+  | some ``IsKernel => some (3, 4, 5, 7)
+  | some ``IsKernel₁ => some (2, 3, 4, 6)
+  | some ``IsKernel₂ => some (2, 3, 4, 6)
+  | _ => none
+
+open Lean Meta Elab Tactic in
+/-- Runs the `compile_kernel` ruleset on the main goal.
+
+The goal is `IsKernel k params f` (or `IsKernel₁`, `IsKernel₂`) where `nparam`, `k` and `params` are
+usually metavariables of the default argument's application. When the application sits under a
+binder that the elaborator closed before running the tactic (a `fun c =>`, a `do` loop, a `have`),
+these metavariables have been replaced by applied ones, `?k' c`, and the rules cannot assign them:
+`?k' c =?= KernelExpr.var ?i` fails because `?i` lives in the goal's context, which has `c`.
+So the search runs on fresh metavariables created in the goal's local context, for each of the three
+that is a metavariable or an applied one; the original ones are then unified with the closed results
+(`?k' c =?= var 0` is a pattern), and the goal is assigned with its own type as a hint
+(`mkExpectedTypeHint`). Any other goal is passed to the ruleset as it is. -/
+meta def evalCompileKernel : TacticM Unit := withMainContext do
+  let goal ← getMainGoal
+  let goalType ← instantiateMVars (← goal.getType)
+  let search : TacticM Unit := evalTactic (← `(tactic|
+    apply_rulesets (maxDepth := 1000) (assumption := false) [$(mkIdent `compile_kernel):ident]))
+  let some (iN, iK, iP, nargs) := compileKernelGoalArgs? goalType
+    | search
+  let args := goalType.getAppArgs
+  unless args.size == nargs do
+    search
+    return
+  let flexible (e : Expr) : Bool := e.getAppFn.isMVar
+  let nparam := args[iN]!
+  let k := args[iK]!
+  let params := args[iP]!
+  let nparam' ← if flexible nparam then mkFreshExprMVar (mkConst ``Nat) else pure nparam
+  let kType ← whnfR (← instantiateMVars (← inferType k))
+  let k' ← if flexible k then
+      mkFreshExprMVar (mkAppN kType.getAppFn (kType.getAppArgs.set! 2 nparam'))
+    else pure k
+  let K := args[0]!
+  let params' ← if flexible params then
+      mkFreshExprMVar (← mkArrow (mkApp (mkConst ``Fin) nparam') K)
+    else pure params
+  let newType := mkAppN goalType.getAppFn
+    (((args.set! iN nparam').set! iK k').set! iP params')
+  let newGoal ← mkFreshExprSyntheticOpaqueMVar newType (← goal.getTag)
+  setGoals [newGoal.mvarId!]
+  search
+  unless ← isDefEq nparam nparam' <&&> isDefEq k k' <&&> isDefEq params params' do
+    throwError "compile_kernel: cannot assign the kernel{indentExpr (← instantiateMVars k')}
+      with the parameters{indentExpr (← instantiateMVars params')}
+to the goal{indentExpr goalType}"
+  let proof ← instantiateMVars newGoal
+  let proof := if proof.isAppOfArity ``id 2 then proof.appArg! else proof
+  goal.assign (← mkExpectedTypeHint proof (← instantiateMVars goalType))
+  setGoals []
+
 /-- Proves `IsKernel k params f` (or `IsKernel₁`, `IsKernel₂`) by the `compile_kernel` ruleset,
 finding the tree `k` when it is a metavariable. Meant as a default argument,
 `(h : IsKernel₁ k params f := by compile_kernel)`.
@@ -273,11 +334,18 @@ The rules of `ai/notes/kernel_map_plan.md` apply:
    other term the tactic fails with `compile_kernel: unsupported term` and the innermost
    unsupported subterm.
 
+It works under binders introduced inside the term: `fun c => x.map fun v => v * c`, the body of a
+`do` loop, the bodies of `have` and `let`, an applied `fun s => …`. A captured variable bound there
+is one parameter (`![c]`, `![s]`, tree `div (var 0) (param 0)` for `fun v => v / s`); the proof has
+the goal's type `IsKernel₁ k params f` (not the unfolded `∀ vars, …`). One exception in the
+*elaborated term*: a `let`-bound scalar `let s := t + t` is compiled as `param 0` with `s` in the
+search, but the elaborator writes the parameter vector with the value, `![t + t]` (the implicit
+arguments `k` and `params` live outside the `let` when the tactic runs, so the unifier substitutes
+the value); `have s := t + t` keeps `![s]`.
+
 It runs with `maxDepth := 1000` (the default 50 would cap the nesting depth of `f`) and without
 closing goals by local hypotheses. The caller's module must import `NumLean.Interfaces.Kernel` or
 `NumLean`, which meta-import the rule procedures. -/
-macro "compile_kernel" : tactic =>
-  `(tactic| apply_rulesets (maxDepth := 1000) (assumption := false)
-    [$(Lean.mkIdent `compile_kernel):ident])
+elab "compile_kernel" : tactic => evalCompileKernel
 
 end NumLean

@@ -123,4 +123,97 @@ def sampleMat64 : Float64^[2, 3] := ⊞[[0.5, -1.25, 3.0], [0.0, 7.5, 2.25]]
   (Fin.foldl 6 (fun s j =>
     s + ROps.exp (sampleMat64[(IndexType.fromFin j : Fin 2 × Fin 3)] - 1.5)) (0 : Float64)).toBits
 
+/-! ### Under binders, with `let`/`have`-bound captures
+
+`compile_kernel` runs after the elaborator has closed the binders of the body (`fun`, `do` loops,
+`have`, `let`); these forms used to fail with `unsupported term vars 0` or, for a `let`-bound
+capture, `unsupported term t`. -/
+
+def sample8 : Float64^[8] := ⊞[0.5, -1.25, 3.0, 0.0, 7.5, -0.0, 2.25, -4.0]
+
+/-- Under a `fun` of the body: `c` is one parameter. -/
+def mapUnderFun (x : Float64^[8]) : Float64 → Float64^[8] :=
+  fun c => x.map fun v => v * c
+
+/-- In the body of a `do` loop. -/
+def mapInLoop (c : Float64) (x : Float64^[8]) : Float64^[8] := Id.run do
+  let mut y := x
+  for _ in [0:3] do
+    y := y.map fun v => v * c
+  return y
+
+/-- In `have` bodies, capturing the `have`-bound sum. -/
+def mapHaves (x : Float64^[8]) : Float64^[8] :=
+  have e := x.map fun v => ROps.exp v
+  have s := e.mapSum fun v => v
+  e.map fun v => v / s
+
+/-- Under an applied `fun`. -/
+def mapAppliedFun (t : Float64) (x : Float64^[8]) : Float64^[8] :=
+  (fun s => x.map fun v => v / s) (t + t)
+
+/-- A `let`-bound capture is one parameter (`nparam := 1` is checked). -/
+def mapLetCapture (t : Float64) (x : Float64^[8]) : Float64^[8] :=
+  let s := t + t
+  x.map (nparam := 1) fun v => v / s
+
+/-- A `let`-bound reduction captured by the map. -/
+def mapLetMax (x : Float64^[8]) : Float64^[8] :=
+  let m := x.maxEntry
+  x.map (nparam := 1) fun v => ROps.exp (v - m)
+
+/-- The bits of the entries, for bit-equality checks. -/
+def bits8 (y : Float64^[8]) : Array UInt64 := y.toVector.toArray.map Float.toBits
+
+#guard bits8 (mapUnderFun sample8 1.5) ==
+  bits8 (Tensor.ofFn fun i => sample8[i] * 1.5)
+#guard bits8 (mapInLoop 1.5 sample8) ==
+  bits8 (Tensor.ofFn fun i => sample8[i] * 1.5 * 1.5 * 1.5)
+#guard bits8 (mapHaves sample8) ==
+  (let e : Float64^[8] := Tensor.ofFn fun i => ROps.exp sample8[i]
+   let s := Fin.foldl 8 (fun s i => s + e[i]) 0
+   bits8 (Tensor.ofFn fun i => e[i] / s))
+#guard bits8 (mapAppliedFun 0.75 sample8) ==
+  bits8 (Tensor.ofFn fun i => sample8[i] / (0.75 + 0.75))
+#guard bits8 (mapLetCapture 0.75 sample8) ==
+  bits8 (Tensor.ofFn fun i => sample8[i] / (0.75 + 0.75))
+#guard bits8 (mapLetMax sample8) ==
+  bits8 (Tensor.ofFn fun i => ROps.exp (sample8[i] - sample8.maxEntry))
+
+/-! The `softmax` shape on a generic scalar and storage: `let`-bound `m` and `s` are captured. -/
+
+section Generic
+
+variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [TensorKernelOps Rs R]
+
+/-- `softmax` written with `mapMax`, `map` and `mapSum`. -/
+def softmaxShape {n : Nat} (x : Tensor R (Fin (n + 1))) : Tensor R (Fin (n + 1)) :=
+  let m := x.mapMax fun v => v
+  let e := x.map fun v => ROps.exp (v - m)
+  let s := e.mapSum fun v => v
+  e.map fun v => v / s
+
+end Generic
+
+#guard bits8 (softmaxShape sample8) ==
+  (let m := sample8.maxEntry
+   let e : Float64^[8] := Tensor.ofFn fun i => ROps.exp (sample8[i] - m)
+   let s := Fin.foldl 8 (fun s i => s + e[i]) 0
+   bits8 (Tensor.ofFn fun i => e[i] / s))
+
+/-- The proof filled by `compile_kernel` has the type `IsKernel₁ k params f`, so the laws rewrite
+after `unfold` (it used to have the unfolded `∀ vars, …` type, and `rw` failed). -/
+example (x : Float64^[5]) :
+    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] := by
+  unfold maxFloat64
+  rw [Tensor.mapMax_eq_foldl]
+
+example (x : Float64^[5]) :
+    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] := by
+  simp only [maxFloat64, Tensor.mapMax_eq_foldl]
+
+example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i] * c := by
+  unfold mapUnderFun
+  rw [Tensor.getElem_map]
+
 end NumLean.Tests.TensorMap

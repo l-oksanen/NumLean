@@ -234,6 +234,40 @@ inside the loop and no closure call per element.
 **Exit criterion:** builds, tests green, budgets met or the miss explained and accepted by the owner; docs and
 downstream notes written.
 
+**Settled in Phase 3 (record):**
+- `compile_kernel` under binders (s1). Cause: a default-argument tactic runs at the end of the declaration's
+  elaboration, after `fun`, `do`-loop, `have` and `let` binders of the body have been closed by
+  `mkLambdaFVars`/`mkLetFVars`. Closing a binder `c` replaces the natural metavariables `?k`, `?params`, `?nparam` of
+  the `Tensor.map` application (whose context had `c`) by applied ones `?k' c` (`MetavarContext.elimMVarDeps`), while
+  the tactic's goal keeps its context with `c`. The rules then failed on `?k' c =?= KernelExpr.var ?i`: `?i` is created
+  in the goal's context, which has `c`, so it cannot appear in the assignment of `?k'`. Fix: `compile_kernel` is now an
+  elaborator (`NumLean.evalCompileKernel`, `Interfaces/Kernel/Compile.lean`), no longer a macro: on a goal
+  `IsKernel`/`IsKernel₁`/`IsKernel₂` it replaces each of `nparam`, `k`, `params` that is a metavariable or an applied
+  one by a fresh metavariable of the goal's local context, runs `apply_rulesets (maxDepth := 1000) (assumption := false)
+  [compile_kernel]` on that goal, then unifies the original ones with the closed results (`?k' c =?= div (var 0)
+  (param 0)` is a pattern). The rules, priorities and error messages are unchanged; given trees and given parameters
+  are kept as they are.
+- `let`-bound captures (s1). Cause: same; with `let s := t + t`, `?params'` is created outside the `let` (natural
+  metavariables are not applied to let variables, `MetavarContext.mkMVarApp`), so assigning it `![s]` substituted the
+  value (`![t + t]`), while the body still said `s`; `compileParam` did not find `s`, `compile_add` unfolded it and `t`
+  was unsupported. With the fresh metavariables the search sees `![s]`: `s` is one parameter, tree
+  `div (var 0) (param 0)`. **Form of the parameter in the elaborated term:** a `have`-bound or `fun`-bound scalar stays
+  the variable (`![s]`, `![c]`); a `let`-bound one becomes its value (`![t + t]`, `![x.maxEntry]`). Keeping `![s]` for
+  `let` is impossible without an API change: `params` is an implicit argument (natural metavariable) of the
+  application, which lives outside the `let` by the time any tactic runs (`elabLetDeclAux` does not synthesize the
+  body's pending tactic blocks before `mkLetFVars`). Host instances ignore `params` (the compiler drops it); a device
+  instance would evaluate the value again, so code meant for a device should bind captured reductions with `have`
+  (`softmax`: `have m := x.mapMax …`).
+- The proof's type (s1). `apply_rulesets` telescopes the goal and assigned the proof of the unfolded type
+  `∀ vars, k.eval vars params = …`; after `unfold d`, `rw [Tensor.mapMax_eq_foldl]` failed (not type correct at
+  reducible transparency). `apply_rulesets` (`Tactic/ApplyRuleSets/Elab.lean`) and `compile_kernel` now assign the goal
+  with `mkExpectedTypeHint proof goalType`, so the proof has type `IsKernel₁ k params f`.
+- Tests: `Tests/TensorMap.lean` (a `fun` body, a `do` loop, `have` bodies, an applied `fun`, `let`-bound `t + t` and
+  `x.maxEntry` with `nparam := 1`, the generic `softmax` shape, all bit-equal at `Float64` to `Tensor.ofFn` formulas;
+  `rw`/`simp only` with the laws after `unfold`), `Tests/KernelExpr.lean` (`lamTree`, `letTree`, `haveTree`: C string
+  `(v0 / p0)`, the `fun` form `![c]` and the `let` form `![t + t]` pinned by `rfl`; a direct `IsKernel₁` goal under a
+  binder; `#print` pins of the dependencies).
+
 ## Out of scope
 
 Element index and array reads (gathers, stencils), `ifLt`, casts, complex scalars, fusion across separate calls,

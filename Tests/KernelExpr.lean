@@ -246,6 +246,48 @@ Supported: the input variables, numeric literals, captured scalars (parameters),
 #guard_msgs in
 example := compiledClosed₁ fun v : Float64 => v * scale
 
+/-! ### Captures bound inside the term
+
+The tactic runs after the elaborator has closed the binders of the body, so these used to fail
+with `unsupported term vars 0` (`fun`) or `unsupported term t` (`let`). -/
+
+/-- A scalar bound by a `fun` inside the body is one parameter. -/
+def lamTree : Float64 → KernelExpr Float64 1 1 × (Fin 1 → Float64) :=
+  fun c => compiled₁ fun v : Float64 => v / c
+
+#guard (lamTree 2).1.toCExpr KernelCNames.cFloat64 == "(v0 / p0)"
+
+example (c : Float64) : lamTree c = (.div (.var 0) (.param 0), ![c]) := rfl
+
+/-- A `let`-bound scalar is one parameter: the search sees `s` (tree `div (var 0) (param 0)`), the
+elaborated parameter vector is its value `![t + t]` (see the docstring of `compile_kernel`). -/
+def letTree (t : Float64) : KernelExpr Float64 1 1 × (Fin 1 → Float64) :=
+  let s := t + t
+  compiled₁ fun v : Float64 => v / s
+
+#guard (letTree 2).1.toCExpr KernelCNames.cFloat64 == "(v0 / p0)"
+
+example (t : Float64) : letTree t = (.div (.var 0) (.param 0), ![t + t]) := rfl
+
+/-- A `have`-bound scalar is one parameter, kept as the variable `![s]`. -/
+def haveTree (t : Float64) : KernelExpr Float64 1 1 × (Fin 1 → Float64) :=
+  have s := t + t
+  compiled₁ fun v : Float64 => ROps.exp (v - s)
+
+#guard (haveTree 2).1.toCExpr KernelCNames.cFloat64 == "exp((v0 - p0))"
+
+/-- A direct `IsKernel₁` goal under a `fun` binder, with the tree and the parameters inferred. -/
+example : ∀ c : ℝ, ∃ k : KernelExpr ℝ 1 1, ∃ params, IsKernel₁ k params fun v => c * v + 1 :=
+  fun _ => ⟨_, _, by compile_kernel⟩
+
+/-- info: 'NumLean.Tests.KernelExpr.lamTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms lamTree
+
+/-- info: 'NumLean.Tests.KernelExpr.letTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms letTree
+
 /-- `compile_kernel` proves `IsKernel₁` with a given tree and given parameters. -/
 theorem expShiftScale_isKernel₁ :
     IsKernel₁ (.div (.exp (.sub (.var 0) (.param 0))) (.param 1) : KernelExpr Float64 1 2)
