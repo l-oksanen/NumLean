@@ -216,16 +216,16 @@ inside the loop and no closure call per element.
   the one lawful class that holds on every storage, floats included. Phase 3 must keep that section true if it touches the
   loops.
 
-## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs
+## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs [done]
 
-- Rewrite `Tensor.maxEntry`, `sumExpSub`, `logSumExp`, `softmax` on `mapMax`/`mapSum`/`map` (`mapMax` is on `Fin (n + 1)`;
+- [x] Rewrite `Tensor.maxEntry`, `sumExpSub`, `logSumExp`, `softmax` on `mapMax`/`mapSum`/`map` (`mapMax` is on `Fin (n + 1)`;
   `Data/Tensor/Map.lean` does not import `MaxEntry`, so `maxEntry` may import `Map`, not the reverse); their existing
   theorems keep their statements (proofs adapt via the Phase 2 laws). `softmax` computes `exp` once per element
   if a two-pass form is possible without changing its value; otherwise record why not.
-- Benchmark (`Benchmarks/`), idle machine, gated as `scripts/c_baseline.sh` does: host `Tensor.map` of the Phase 1
+- [x] Benchmark (`Benchmarks/`), idle machine, gated as `scripts/c_baseline.sh` does: host `Tensor.map` of the Phase 1
   example vs a hand-written `Buffer.mapInPlace` loop, budget ≤ 1.1×; `logSumExp`/`softmax` at n = 10³, 10⁶, budget
   ≤ 1.05× of the current master versions (should be faster). Numbers recorded in this note, flagged if ungated.
-- Docs: a short section in the manual/README_AI on writing element-wise code (`map`, not `ofFn fun i => f x[i]`),
+- [x] Docs: a short section in the manual/README_AI on writing element-wise code (`map`, not `ofFn fun i => f x[i]`),
   what `compile_kernel` accepts, and the error on unsupported terms. Downstream notes for NumLeanOpenCL (the
   device instance prints `toCExpr` and caches per tree, where "per tree" means keyed on the printed `toCExpr` string, not on a
   `KernelExpr` value (no `BEq`/`Hashable`, see Phase 1); leaves mean the device's `exp`/`sin`, which are not
@@ -271,11 +271,12 @@ downstream notes written.
   three theorems (`isFinite_maxEntry`, `toReal_le_toReal_maxEntry`, `exists_toReal_maxEntry_eq`) and the new
   `maxEntry_eq_foldl` need `[TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]`; the propositions are unchanged.
   Consequently `logSumExp`/`softmax` take `[TensorKernelOps Rs R]` and the max-shifted bound theorems of
-  `Algorithms/LogSumExp.lean` also `[LawfulTensorKernelOps Rs R]`; `sumExp`, `sumExpSub`, `logSumExpNaive`,
-  `softmaxNaive` and their theorems keep their signatures. `Tests/TensorKernel.lean` compares `mapMax` with the explicit
+  `Algorithms/LogSumExp.lean` also `[LawfulTensorKernelOps Rs R]`; `sumExp`, `logSumExpNaive`, `softmaxNaive` and
+  their theorems keep their signatures (`sumExpSub` gets `[TensorKernelOps Rs R]` in s3). `Tests/TensorKernel.lean` compares `mapMax` with the explicit
   `Fin.foldl` of the mapped tensor (no longer with `maxEntry`); `Tests/LogSumExp.lean` pins `maxEntry` bit-equal to the
   `Fin.foldl` formula at `Float64` and `Float32`.
-- `sumExpSub` and `softmax` on the new API (s3). `sumExpSub x m := x.mapSum fun v => exp (v - m)`; `softmax` is
+- `sumExpSub` and `softmax` on the new API (s3). `sumExpSub x m := x.mapSum fun v => exp (v - m)` (needs
+  `[TensorKernelOps Rs R]`; the theorems about it keep their statements); `softmax` is
   `have m := x.maxEntry; have e := x.map fun v => exp (v - m); have s := e.mapSum fun v => v; e.map fun v => v / s`
   (`have`, not `let`, so that the captured `m`, `s` stay kernel parameters, see the `let` note above). The exp-once
   form was possible with an unchanged value: `e[i] = exp (x[i] - m)` is the same float as the old per-entry
@@ -291,6 +292,10 @@ downstream notes written.
   bullet of the run-time fast paths and from the `logSumExp`/`softmax` bullet. Its quoted `compile_kernel` error is the
   `#guard_msgs` pin of `Tests/KernelExpr.lean` (the `if` case); the point-free forms are pinned in `Tests/TensorMap.lean`. The
   trust section ('`unsafe` views and trusted run-time code') stays true: Phase 3 changes no loop.
+- Benchmark (s4, s5). `Benchmarks/KernelMapBenchmark.lean` (`lean_exe kernelMapBenchmark`, `--lines new|ref`), budget
+  file `Benchmarks/CBaseline/kernel_map.budget` (`map_owned` 1.1, `map_shared` 1.1, `logsumexp` 1.05, `softmax` 1.05),
+  run by `scripts/c_baseline.sh --bench kernel_map`. Inputs are built per call by a noinline builder with a run-time
+  salt outside the timed region; the `guard` checksums go to stderr. Numbers below.
 
 **Phase 3 numbers** (`perf/kernels/kernel_map.jsonl`, last record). Run of 2026-11-11 23:23 UTC (`scripts/c_baseline.sh --bench kernel_map`,
 `kernelMapBenchmark --lines new` against `--lines ref`, 8 rounds, pinned to cpu 11), commit `c9023b47a046`, `dirty` false,
