@@ -125,21 +125,21 @@ standard only on `IsKernel` proofs produced by the tactic.
   `vars 0`, not `v`. A method's default argument is `by compile_kernel`; the callers' module must import
   `NumLean.Interfaces.Kernel` (see the first item).
 
-## Phase 2: `TensorKernelOps` in `RealModelOps`, the user API
+## Phase 2: `TensorKernelOps` in `RealModelOps`, the user API [done]
 
-- The class per rule 6 with `tensorMap` (one input), `tensorZip` (two inputs), `tensorMapMax`, `tensorMapSum`;
+- [x] The class per rule 6 with `tensorMap` (one input), `tensorZip` (two inputs), `tensorMapMax`, `tensorMapSum`;
   layouts as in `TensorRingOps`; `LawfulTensorKernelOps` stating each against `f` (rules 5, 7).
-- Generic host instance: a loop that calls `f` directly (no `getElem` through the index type, no tree), built on
+- [x] Generic host instance: a loop that calls `f` directly (no `getElem` through the index type, no tree), built on
   `Buffer.map`/`mapInPlace` where the layout is contiguous; its lawful instance proved.
-- `RealModelOps` and `LawfulRealModelOps` extend the new classes; `Float64`, `Float32`, `ℝ` instances updated
+- [x] `RealModelOps` and `LawfulRealModelOps` extend the new classes; `Float64`, `Float32`, `ℝ` instances updated
   (expected: nothing to write beyond the generic instance; check coherence of the `low` priority).
-- User API on `Tensor K I`: `Tensor.map f (x)`, `Tensor.zipWith f x y`, `Tensor.mapMax f x` (on `I` with a
-  nonempty proof or `Fin (n + 1)`, as `maxEntry`), `Tensor.mapSum f x`, each with the kernel and proof as
+- [x] User API on `Tensor K I`: `Tensor.map f (x)`, `Tensor.zipWith f x y`, `Tensor.mapMax f x` (on `Fin (n + 1)`),
+  `Tensor.mapSum f x`, each with the kernel and proof as
   implicit/default arguments filled by `compile_kernel`. `@[simp] getElem_map`, `getElem_zipWith`, and the
   `mapMax`/`mapSum` laws in `x[i]` form. Check first whether `Tensor.map` already exists under another name;
-  reuse it.
+  reuse it (it did not exist).
 
-**Exit criterion:** builds with no new warnings; tests of the four operations at `Float64` and `Float32`
+**Exit criterion (met):** builds with no new warnings; tests of the four operations at `Float64` and `Float32`
 against `Tensor.ofFn` (bit-equal); IR check (`NumLean/Meta/CodegenCheck.lean`) that the host `Tensor.map` of the
 Phase 1 example compiles to a loop calling the specialized `f`, with no `KernelExpr` value built per call
 inside the loop and no closure call per element.
@@ -190,10 +190,36 @@ inside the loop and no closure call per element.
   (the test counts them). `Tensor.mapSum` of `fun v => ROps.exp (v - m)` needs no allowance. The borrowed variant uses
   the swapped lambda `exp v + 2 * sin v`: the family of a declaration is found by name, and the compiler shares a
   specialization between functions with the same lambda, so an identical lambda would put the loops in the other family.
+- User API in `NumLean/Data/Tensor/Map.lean` (imports `Interfaces.TensorKernel`, `Interfaces.Kernel` (public),
+  `Data.Tensor.Basic`, `Data.Tensor.Reshape`, not `MaxEntry`; in `NumLean.lean`). `Tensor.map f x`, `Tensor.zipWith f x y`
+  and `Tensor.mapSum f x` on `Tensor K I` with `I` finite use `x.reindex (J := Fin nI) rfl`, the class method at
+  `Layout.id h(nI)` and `reindex` back; `Tensor.mapMax f x` is on `Fin (n + 1)` only (class method at `Layout.id h(n + 1)`;
+  no nonempty-`I` form yet). The kernel `k`, `params` and `hk` are default arguments filled by `compile_kernel`; callers
+  import `NumLean.Interfaces.Kernel` or `NumLean`. No `Tensor.map` existed before. `zipWith` writes into `x`'s storage
+  (see the zip item above). `mapMax` is NaN-propagating like `ROps.max` and folds in the order of `Tensor.maxEntry`.
+- Laws of the user API, all under `[LawfulTensorKernelOps Ks K]`: `@[simp] getElem_map : (x.map f hk)[i] = f x[i]`,
+  `@[simp] getElem_zipWith : (x.zipWith f y hk)[i] = f x[i] y[i]`, `map_eq_ofFn`, `zipWith_eq_ofFn`,
+  `mapMax_eq_foldl`, `mapSum_eq_foldl` (over `fromFin` indices) and `mapSum_eq_foldl_fin` (`Fin n`), all in `x[i]` form.
+  Class-level helpers in namespace `TensorKernelOps`: `get_tensorMap`, `get_tensorZip` (`@[simp]`), `get_tensorMap_id`,
+  `get_tensorZip_id` (`@[simp mid+1]`). New project lemmas: `Tensor.atLayout_id_ofFin` (`Data/Tensor/Basic.lean`),
+  `Vector.tensorSum_id_eq_foldl` (`Data/Vector/TensorAlgebra/Foldl.lean`; use `Fold.fold_nat_eq_fin_foldl.{0, 0}` with
+  explicit universes).
+- Tests: `Tests/TensorMap.lean` (elaboration with the kernel inferred at `Float64`, `Float32`, `ℝ`, matrix type, one
+  captured parameter; simp/law examples; bit-equality `#guard`s), `Tests/TensorKernel.lean` (n = 100, special values
+  `0, -0, ±inf, NaN`, all four operations, shared input unchanged, 2-D case), `Tests/TensorKernelLayouts.lean` (generic
+  instance against an offset-list reference), `Tests/TensorKernelBuffer.lean` (fast path and fallbacks),
+  `Tests/TensorKernelCoherence.lean`, `Tests/TensorMapImport.lean` (importing only `Data.Tensor.Map` plus the `Float64`/`ℝ`
+  `RealModel` modules suffices), `Tests/TensorKernelIR.lean`. All imported by `Tests.lean`.
+- `NumLean/Interfaces/README.md` records the trust assumption: the `implemented_by` bodies of the kernel loops (two new
+  `lcProof` files, seventeen in total) are the trusted refinement of the lawful instances, which hold for compiled code
+  only if the loops compute `f` entry by entry and reduce in the order of the specifications; `LawfulTensorKernelOps` is
+  the one lawful class that holds on every storage, floats included. Phase 3 must keep that section true if it touches the
+  loops.
 
 ## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs
 
-- Rewrite `Tensor.maxEntry`, `sumExpSub`, `logSumExp`, `softmax` on `mapMax`/`mapSum`/`map`; their existing
+- Rewrite `Tensor.maxEntry`, `sumExpSub`, `logSumExp`, `softmax` on `mapMax`/`mapSum`/`map` (`mapMax` is on `Fin (n + 1)`;
+  `Data/Tensor/Map.lean` does not import `MaxEntry`, so `maxEntry` may import `Map`, not the reverse); their existing
   theorems keep their statements (proofs adapt via the Phase 2 laws). `softmax` computes `exp` once per element
   if a two-pass form is possible without changing its value; otherwise record why not.
 - Benchmark (`Benchmarks/`), idle machine, gated as `scripts/c_baseline.sh` does: host `Tensor.map` of the Phase 1
