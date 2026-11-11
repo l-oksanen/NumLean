@@ -3,6 +3,9 @@ module
 public import NumLean
 public meta import NumLean.Data.Scalars.Float64.RealModel
 public meta import NumLean.Interfaces.Kernel.Expr
+public meta import NumLean.Interfaces.Kernel.CExpr
+public meta import NumLean.Data.Scalars.Float64.Kernel
+public meta import NumLean.Data.Scalars.Float32.Kernel
 
 @[expose] public section
 
@@ -28,5 +31,39 @@ example (c : ℝ) :
   rw [isKernel₂_iff]
   intro a b
   simp
+
+/-! ### Hexadecimal floating constants -/
+
+#guard Float64.toCHexLiteral 2 == "0x1p+1"
+#guard Float64.toCHexLiteral 0.5 == "0x1p-1"
+#guard Float64.toCHexLiteral 0.1 == "0x1.999999999999ap-4"
+#guard Float64.toCHexLiteral (-2.5) == "(-0x1.4p+1)"
+#guard Float64.toCHexLiteral 0 == "0x0p+0"
+#guard Float64.toCHexLiteral (-0.0) == "(-0x0p+0)"
+#guard Float64.toCHexLiteral (Float.ofBits 1) == "0x0.0000000000001p-1022"
+#guard Float64.toCHexLiteral (Float.ofBits 0x7FEFFFFFFFFFFFFF) == "0x1.fffffffffffffp+1023"
+#guard Float64.toCHexLiteral (1.0 / 0.0) == "INFINITY"
+#guard Float64.toCHexLiteral (-1.0 / 0.0) == "(-INFINITY)"
+#guard Float64.toCHexLiteral (0.0 / 0.0) == "NAN"
+
+#guard Float32.toCHexLiteral 0.1 == "0x1.99999ap-4f"
+#guard Float32.toCHexLiteral 2.5 == "0x1.4p+1f"
+#guard Float32.toCHexLiteral (Float32.ofBits 1) == "0x0.000002p-126f"
+#guard Float32.toCHexLiteral 0 == "0x0p+0f"
+
+/-! ### Printed trees -/
+
+#guard sinExpTree.toCExpr KernelCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
+
+#guard (KernelExpr.max (.var 0) (.mul (.var 1) (.param 0)) : KernelExpr Float32 2 1).toCExpr
+    KernelCNames.cFloat32 == "fmaxf(v0, (v1 * p0))"
+
+/-- A tree using every constructor. -/
+def allTree : KernelExpr Float64 2 1 :=
+  .min (.max (.add (.var 0) (.param 0)) (.sub (.var 1) (.lit 0.5)))
+    (.abs (.sqrt (.exp (.log (.sin (.cos (.neg (.div (.mul (.var 0) (.var 1)) (.lit 2)))))))))
+
+#guard allTree.toCExpr KernelCNames.cFloat64 ==
+  "fmin(fmax((v0 + p0), (v1 - 0x1p-1)), fabs(sqrt(exp(log(sin(cos((-((v0 * v1) / 0x1p+1)))))))))"
 
 end NumLean.Tests.KernelExpr
