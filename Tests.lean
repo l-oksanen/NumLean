@@ -102,6 +102,7 @@ public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
 public import Tests.ToReal
+public import Tests.TensorKernelBuffer
 public import Tests.TensorKernelLayouts
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation

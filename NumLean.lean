@@ -15,6 +15,7 @@ public import NumLean.Data.Buffer.ArrayType
 public import NumLean.Data.Buffer.Basic
 public import NumLean.Data.Buffer.InPlace
 public import NumLean.Data.Buffer.Ops
+public import NumLean.Data.Buffer.TensorKernel
 public import NumLean.Data.ByteRepr
 public import NumLean.Data.ByteRepr.Lemmas
 public import NumLean.Data.ByteRepr.Native

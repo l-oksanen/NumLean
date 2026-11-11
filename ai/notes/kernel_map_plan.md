@@ -163,6 +163,17 @@ inside the loop and no closure call per element.
   (f (xs.atLayout xmap (FinHTuple.ofFin 0)))`, as `Tensor.maxEntry`.
 - Sum law `tensorMapSum_eq_vector_tensorSum`: `Vector.tensorSum (xs.toVector.map f) xmap`, no new float law.
 - The laws mention `f` only, never `eval`; a device instance is not lawful (its `exp`/`sin` differ from the host's).
+- Two instances. The generic `instTensorKernelOpsOfArrayType` (`Data/ArrayType/TensorKernel.lean`, `priority := low`)
+  runs the strided walk loops of `Data/ArrayType/StridedTensorKernel.lean`; `instLawfulTensorKernelOpsOfArrayType`
+  holds on every storage, floats included (the loops compute `f` in the order of the specification). The `Buffer`
+  instance `instTensorKernelOpsBuffer` (`Data/Buffer/TensorKernel.lean`, default priority, not in the `Data/Buffer.lean`
+  umbrella: import cycle with the scalar `HasFlatRepr` modules) has the same logical definitions (`Buffer.tensorMap`
+  `:= ArrayType.tensorMap`, by `rfl`) and differs at run time only: when `layoutCount r shape == n.toUSize`,
+  `layoutContiguous r shape xmap.stride` and `xmap.offsetUSize == 0` (zip: both layouts, `m = n`), map is
+  `Buffer.mapInPlace f xs.data` and zip `Buffer.zipWithInPlace f xs.data ys.data`, which update an exclusive input in
+  place and write a shared one into fresh uninitialised memory instead of copying it first; every other layout runs the
+  generic walk loops. `tensorMapMax`/`tensorMapSum` are the generic ones (reductions write nothing).
+  `instLawfulTensorKernelOpsBuffer` reuses the generic proofs.
 
 ## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs
 
