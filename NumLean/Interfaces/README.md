@@ -180,7 +180,8 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     builds its `HTuple` nodes in the caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean`
     (`lake build blas1FixedCostBenchmark`); the tables are in `ai/notes/gaps_g1_plan.md` § Phase 3
     decisions (s1–s5).
-  - **Element-wise kernels.** `TensorKernelOps` (`Tensor.map`, `zipWith`, `mapMax`, `mapSum`) runs
+  - **Element-wise kernels** (how to write them: [Element-wise code](#element-wise-code-tensormap)).
+    `TensorKernelOps` (`Tensor.map`, `zipWith`, `mapMax`, `mapSum`) runs
     on the same walks: `NumLean/Data/ArrayType/StridedTensorKernel.lean` has the loops
     `mapStrided`, `zipStrided`, `mapSumStrided` and `mapMaxStrided`, `@[specialize]`d on the
     callback so that `f` is inlined (no closure, no float boxed, no `KernelExpr`:
@@ -375,6 +376,61 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `Tests/TensorKernelBuffer.lean` and `Tests/TensorKernel.lean`, which compare the compiled
     results bit for bit with the specifications, and by `Tests/TensorKernelIR.lean` (no tree, no
     closure, no boxing in the loops).
+
+## Element-wise code: `Tensor.map`
+
+Write `x.map f`, `x.zipWith f y`, `x.mapMax f` (on `Fin (n + 1)`) and `x.mapSum f`
+(`NumLean/Data/Tensor/Map.lean`), not `Tensor.ofFn fun i => f x[i]`: the function runs as one loop
+over the storage (one kernel on a device storage) and not as an index computation and a read per
+entry, and the result is written into the storage of `x` when `x` is not shared. `mapMax` and
+`mapSum` reduce without building the mapped tensor; `maxEntry x = x.mapMax fun v => v`.
+
+```lean
+-- NumLean/Algorithms/LogSumExp.lean
+def softmax {n : ℕ} (x : R^[n + 1]) : R^[n + 1] :=
+  have m := x.maxEntry
+  have e := x.map fun v => ROps.exp (v - m)
+  have s := e.mapSum fun v => v
+  e.map fun v => v / s
+```
+
+`exp` runs once per entry, and the result is one max, two maps and one sum. Callers import
+`NumLean.Interfaces.Kernel` or `NumLean` (the rule procedures of `compile_kernel` must be
+meta-imported).
+
+**What `compile_kernel` accepts.** The kernel `k`, its parameters and the proof that `k` computes `f` are
+implicit and default arguments filled by the tactic `compile_kernel`
+(`NumLean/Interfaces/Kernel/Compile.lean`). The body of `f` may use the input variables, numeric
+literals, captured scalars, `+`, `-`, `*`, `/`, unary `-`, and `ROps.abs`, `ROps.sqrt`, `ROps.exp`,
+`ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min`, `ROps.max`; the point-free form `x.map ROps.exp` works. A
+captured scalar (bound by a `fun`, a `let` or a `have`, or an outer variable) becomes a kernel parameter,
+whatever its value, so `x.map fun v => ROps.exp (v - m) / s` needs nothing else. The matching is
+structural: there is no reassociation or simplification, `f` is the tree as written (`a + b + c` is
+`(a + b) + c`). With a `let`-bound scalar the elaborated parameter is its value, not the variable; for
+code that may run on a device bind a captured reduction with `have`, as `softmax` does.
+
+**Unsupported terms.** Anything else (an `if`, a comparison, an index, an array read, a cast) is an error at the call, with the innermost unsupported subterm (the
+input `v` shows as `vars 0`); for `x.map fun v => 2 * (if v < 0 then -v else v)`:
+
+```
+error: compile_kernel: unsupported term
+  if vars 0 < 0 then -vars 0 else vars 0
+Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+```
+
+(pinned by `Tests/KernelExpr.lean`). Write such a function with `ROps.abs`/`min`/`max` or as a loop.
+
+**Laws.** `Tensor.getElem_map` (`(x.map f)[i] = f x[i]`, `@[simp]`), `getElem_zipWith`, `map_eq_ofFn`,
+`zipWith_eq_ofFn`, `mapMax_eq_foldl` (the left fold of `ROps.max` from `f x[0]`, as `maxEntry_eq_foldl`),
+`mapSum_eq_foldl` and `mapSum_eq_foldl_fin` (the left fold of `+` from `0`) need
+`[LawfulTensorKernelOps Rs R]`. They mention `f` only, never the kernel: the proofs reason about `f`
+as a function, and `compile_kernel` only has to make the kernel agree with it (`IsKernel₁ k params f`).
+
+**Host and device.** The generic instance, for every `ArrayType` storage such as `Buffer`, runs `f` itself in a specialized loop and
+ignores `k` and the parameters: no `KernelExpr`, no closure, no boxed float (`Tests/TensorKernelIR.lean`);
+it is lawful (`LawfulTensorKernelOps`), bit for bit. A device storage prints `k`
+(`KernelExpr.toCExpr`) as one kernel and passes the parameters as arguments; whether its instance is
+lawful depends on its `exp`, `sin`, ... being the ones of `ROps`.
 
 ## Coordinates
 
@@ -836,7 +892,9 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
   - `logSumExp` and `softmax` are example algorithms, not operations
     (`NumLean/Algorithms/LogSumExp.lean`, namespace `NumLean.Tensor`: `x.logSumExp`, `x.softmax`,
     with `x : R^[n + 1]`). They are max-shifted, with `Tensor.maxEntry`
-    (`NumLean/Data/Tensor/MaxEntry.lean`). The naive versions `logSumExpNaive` and `softmaxNaive`
+    (`NumLean/Data/Tensor/MaxEntry.lean`), and written on `Tensor.map`, `mapSum` and `mapMax`
+    (they need `[TensorKernelOps Rs R]`, the bounds also `[LawfulTensorKernelOps Rs R]`; see
+    [Element-wise code](#element-wise-code-tensormap)). The naive versions `logSumExpNaive` and `softmaxNaive`
     (`x : R^[n]`) are there too. The bounds `logSumExp_error_le`, `softmax_error_le`,
     `logSumExp_error_le_of_huge_spread`, `softmax_error_le_of_huge_spread`,
     `logSumExpNaive_error_le` and `softmaxNaive_error_le` take `[ElementaryFnAccuracy R]` (tier 3).

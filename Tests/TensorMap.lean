@@ -216,4 +216,18 @@ example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i
   unfold mapUnderFun
   rw [Tensor.getElem_map]
 
+/-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the README section on
+element-wise code). -/
+def mapPointFree (x : Float64^[5]) : Float64^[5] := x.map ROps.exp
+
+def zipPointFree (x y : Float64^[5]) : Float64^[5] := x.zipWith ROps.max y
+
+example (x : Float64^[5]) (i : Fin 5) : (mapPointFree x)[i] = ROps.exp x[i] := by
+  unfold mapPointFree
+  rw [Tensor.getElem_map]
+
+example (x y : Float64^[5]) (i : Fin 5) : (zipPointFree x y)[i] = ROps.max x[i] y[i] := by
+  unfold zipPointFree
+  rw [Tensor.getElem_zipWith]
+
 end NumLean.Tests.TensorMap

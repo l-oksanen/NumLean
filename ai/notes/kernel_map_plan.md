@@ -286,6 +286,11 @@ downstream notes written.
   `logSumExpNaive` and `softmaxNaive` are not in the phase's list and stay loops/`ofFn` as they were. `logSumExp` keeps
   its body. `Tests/LogSumExp.lean` pins `logSumExp` and all entries of `softmax` bit-equal (`NaN` by `isNaN`) to the old
   inline formulas at `Float64` and `Float32`, on a finite input and on ones with `0, -0, ±∞, NaN` (`max = -∞` too).
+- Docs (s6). The manual is SciLeanDocs, another repository, and there is no README_AI here, so the in-repo manual is
+  `NumLean/Interfaces/README.md`: the section `## Element-wise code: `Tensor.map``, linked from the 'Element-wise kernels'
+  bullet of the run-time fast paths and from the `logSumExp`/`softmax` bullet. Its quoted `compile_kernel` error is the
+  `#guard_msgs` pin of `Tests/KernelExpr.lean` (the `if` case); the point-free forms are pinned in `Tests/TensorMap.lean`. The
+  trust section ('`unsafe` views and trusted run-time code') stays true: Phase 3 changes no loop.
 
 **Phase 3 numbers** (`perf/kernels/kernel_map.jsonl`, last record). Run of 2026-11-11 23:23 UTC (`scripts/c_baseline.sh --bench kernel_map`,
 `kernelMapBenchmark --lines new` against `--lines ref`, 8 rounds, pinned to cpu 11), commit `c9023b47a046`, `dirty` false,
@@ -308,6 +313,27 @@ definitions (`logsumexp`, `softmax`; `Master` in `Benchmarks/KernelMapBenchmark.
 of the result) are equal between the sides. `logSumExp` is faster than master, probably because the host `mapSum`/`mapMax` loops are
 the strided `USize` loops of Phase 2 and not `Fin.foldl` with an index computation per entry; `softmax` is faster because
 `exp` is computed once per entry (in the first map, the sum only adds) against twice in master (`sumExpSub` and the `ofFn`).
+
+## Downstream notes
+
+- **NumLeanOpenCL (O9).** The device instance prints `KernelExpr.toCExpr` with its own `KernelCNames` and caches
+  compiled kernels keyed on the printed string, never on a `KernelExpr` value (no `BEq`/`Hashable`: `Float` `==`
+  identifies `-0` and `0`, and `NaN` is unequal to itself). Its leaves mean the device's `exp`/`sin`, which are not
+  correctly rounded, so a `LawfulTensorKernelOps` instance for it is out of scope there. `softmax` is now one max, two
+  maps and one sum (4 launches, instead of 6999 at n = 1000). The parameters (`![m, s]`) are kernel arguments; bind captured
+  reductions with `have`, not `let` (see 'Settled in Phase 3').
+- **LeanAD.** G15: `Tensor.exp` is `x.map ROps.exp`. G29: `softmax` computed `exp` twice per entry; it computes it once
+  now. Fusion across separate calls stays out of scope.
+- **Sympert S4, real case.** `x.mapMax ROps.abs` with `mapMax_eq_foldl` gives the max-abs on `Fin (n + 1)`; the complex
+  and the nonempty-`I` forms come later.
+- **For the NumLean chapter of the SciLeanDocs manual** (paste): *Element-wise code. Write `x.map f`, `x.zipWith f y`,
+  `x.mapMax f` (on `Fin (n + 1)`) and `x.mapSum f` instead of `Tensor.ofFn fun i => f x[i]`: the function runs as one loop
+  over the storage (one kernel on a device storage), and the result reuses the storage of `x` when `x` is not shared. The
+  kernel is found by the tactic `compile_kernel` from the body of `f`: input variables, numeric literals, captured scalars
+  (they become parameters), `+ - * /`, unary `-`, and `ROps.abs/sqrt/exp/log/sin/cos/min/max`, matched structurally, with
+  no reassociation; any other term is an error that names the unsupported subterm. The laws (`getElem_map`, `map_eq_ofFn`,
+  `mapMax_eq_foldl`, `mapSum_eq_foldl`) mention `f` only. See the section 'Element-wise code: `Tensor.map`' of
+  `NumLean/Interfaces/README.md`.*
 
 ## Out of scope
 
