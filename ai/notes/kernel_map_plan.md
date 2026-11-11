@@ -1,0 +1,124 @@
+# Kernel map and reduce: `TensorKernelOps` and `compile_kernel` (2026-11-11)
+
+Element-wise maps and map-reductions over tensors that a backend can run as **one** kernel. The user writes
+`x.map fun v => 2 * ROps.sin v + ROps.exp v`; a default-argument tactic `compile_kernel` turns the lambda into a
+small expression tree with a proof that the tree computes the lambda. A host storage runs the lambda as a tight
+loop and ignores the tree; a device storage (NumLeanOpenCL, separate plan) prints the tree as one kernel.
+Source of the decisions: `~/Documents/PersonalManager/projects/NumLeanGaps.md` § 2 (gap S6 = NumLeanOpenCL O9 =
+SciLean N8; also LeanAD G15/G29, Sympert S4 for the real case).
+
+Base: master at or after `ce79220`. Never `lake update`, never `lake clean`, never build Mathlib (it is cached).
+
+## Checked on master, 2026-11-11 (`ce79220`)
+
+- `RealModelOps R Rs` (`NumLean/Interfaces/RealModel.lean:18`) extends `ROps R`, `ArrayType Rs R`,
+  `HasDefaultFlatRepr R Rs`, `TensorType Rs`, `TensorRingOps Rs R`, `Axpy R R`. Instances: `Float64`
+  (`Data/Scalars/Float64/RealModel.lean`), `Float32` (`Data/Scalars/Float32/RealModel.lean`), `ℝ`
+  (`Data/Scalars/Real/RealModel.lean`, noncomputable, `Array ℝ`). `LawfulRealModelOps` follows it.
+- `TensorRingOps Ks K` (`NumLean/Interfaces/TensorAlgebra.lean:27`) is the pattern to copy: storage-level
+  methods on `Tensor K (Fin n)` with a `Layout shape h(n)` per operand, no laws; `LawfulTensorRingOps` (line 100)
+  states each method against the vector body; the generic instance is
+  `instTensorRingOpsOfArrayType` (`Data/ArrayType/TensorAlgebra.lean:280`, `priority := low`).
+- `apply_rulesets` lives in `NumLean/Tactic/ApplyRuleSets/` (`Attr`, `Core`, `Elab`, `RuleProc`, `Types`):
+  `register_ruleset`, `@[<ruleset> prio]` on theorems, `ruleproc` for meta rules. Nothing in core uses it yet.
+- Prior work, archived (read with `git show <branch>:<path>`, do not check out):
+  - NumLean `archive/experimental`: `NumLean/Experimental/Data/KernelExpr/{Basic,HasKernelExpr,Register}.lean`.
+    Typed `KernelExpr R t` (real/nat/int, element index, array reads, casts, `ifLt`), `WellFormed`, `eval`,
+    `HasKernelExpr x i ctx e kernel` on `FloatArray`, ruleset `compile_kernel_expr`, ruleprocs for literals and
+    captured arrays.
+  - NumLeanOpenCL `archive/prototype`: the same for `Float32`, and `Data/Float32Array/Map.lean`
+    `mapFinIdx … (_hkernel : ∀ x i h, HasKernelExpr x i ctx (f i x h) kernel := by apply_rulesets [compile_kernel_expr])`.
+- Element-wise code today: `Tensor.ofFn fun i => f x[i]`, or `Buffer.map`/`mapInPlace`/`zipWithInPlace`
+  (`Data/Buffer/InPlace.lean:488-566`) at the buffer level. `Tensor.maxEntry` (`Data/Tensor/MaxEntry.lean:29`,
+  `Fin.foldl` of `ROps.max` on `n + 1` entries), `sumExpSub`, `logSumExp`, `softmax`
+  (`Algorithms/LogSumExp.lean:98-107`) are written per element; on `CLBuffer` that is O(n) launches
+  (6999 for `softmax` at n = 1000, NumLeanOpenCL `NUMLEAN_GAPS.md` § "A vectorized element-wise `map` hook").
+
+## Design rules (fixed)
+
+1. **Baby version.** Expressions are one-liners over the element value: real scalar only. Constructors:
+   `var` (the i-th input element), `param` (a captured scalar), `lit`, `add`, `sub`, `mul`, `div`, `neg`, `abs`,
+   `sqrt`, `exp`, `log`, `sin`, `cos`, `min`, `max`, each meaning the `ROps` operation. No element index, no array
+   reads, no `ifLt`, no casts, no complex scalars (the archived versions have the first four; later plans).
+2. **Indexed by arity, total.** `KernelExpr (K : Type) (nvar nparam : Nat)`, `var : Fin nvar → …`,
+   `param : Fin nparam → …`; `eval (k) (vars : Fin nvar → K) (params : Fin nparam → K) : K` is total, no
+   `WellFormed` predicate.
+3. **Captured scalars are parameters.** `compile_kernel` turns every maximal subterm of type `K` that does not
+   mention the bound variables and is not a literal into a `param`, collected in order. `fun v => ROps.exp (v - m) / s`
+   compiles to one tree with two parameters, so a backend compiles it once and passes `m`, `s` as arguments.
+4. **Structural only, exact on floats.** Each rule matches one `ROps` operation and its constructor. No `ring_nf`,
+   no reassociation, no `2 * x ↦ x + x`; the proof `∀ vars, k.eval vars params = f vars` holds at `Float64` by
+   unfolding. Unsupported terms fail elaboration with an error that names the subterm. No silent fallback to a
+   per-element path.
+5. **Methods take the function and the tree.** `TensorKernelOps` methods take `f`, `k`, `params` and the proof.
+   Host instances run `f` (specialized, no tree interpretation); device instances use `k`. Laws (`Lawful*`) are
+   stated about `f` only, so they never mention `eval`.
+6. **One class, inside `RealModelOps`.** `class TensorKernelOps (Ks : Type) (K : Type) [ROps K] [ArrayType Ks K]
+   [HasDefaultFlatRepr K Ks]`, methods on `Tensor K (Fin n)` with layouts, no laws, like `TensorRingOps`;
+   `LawfulTensorKernelOps` beside it; a generic `priority := low` instance on every `ArrayType` (the host loop);
+   `RealModelOps` extends `TensorKernelOps Rs R`, `LawfulRealModelOps` extends the lawful class. Name may change
+   in Phase 2 only to follow the existing naming of `TensorRingOps`; record it.
+7. **Reductions: max and sum only.** Map-then-reduce over one input. `max` on `n + 1` entries, law = `Fin.foldl`
+   of `ROps.max` over `f` (as `Tensor.maxEntry`); `sum` law = `tensorSum` of the mapped tensor (no new float law).
+8. **Full types, no abbrevs** for the callback and method types; reuse `Buffer.map`/`mapInPlace` and the layout
+   machinery of `TensorRingOps` rather than new loops.
+
+## Phase 1: `KernelExpr` and `compile_kernel`
+
+- `NumLean/Interfaces/Kernel/Expr.lean` (planner may adjust the path): `KernelExpr K nvar nparam` per rules 1–2,
+  `eval`, `@[simp]` eval equations, `KernelExpr.toCExpr : KernelExpr K nvar nparam → String` printing a C/OpenCL
+  expression with `v0…`, `p0…` names and the scalar's function names supplied by a small argument (reference
+  printer for the device backend and for tests).
+- `IsKernel` (one definition, any arity): `∀ vars, k.eval vars params = f vars`, with `f : (Fin nvar → K) → K`
+  and convenience forms for `nvar = 1, 2` that take `K → K` and `K → K → K`.
+- `compile_kernel` tactic: a ruleset `compile_kernel` on `apply_rulesets`, one rule theorem per constructor
+  (revive and simplify the archived rules, dropping index/array/cast cases), a `ruleproc` for literals
+  (`OfNat`, `OfScientific` at `Float64`/`Float32`/`ℝ`), and the parameter rule of rule 3. Macro `compile_kernel`
+  for use as a default argument.
+- Tests (`Tests/KernelExpr.lean`): `fun v => 2 * ROps.sin v + ROps.exp v`; `fun v => ROps.exp (v - m) / s` gives two
+  parameters in order `m, s`; a binary `fun a b => ROps.max a (b * c)`; a literal-heavy example at `Float32`;
+  the printed C expressions as `#guard` strings; one `fail_if_success` showing the error on an unsupported term
+  (for example `if v < 0 then … else …`).
+
+**Exit criterion:** `lake build NumLeanAll Tests` passes with no new warnings; the tests above pass; axiom check
+standard only on `IsKernel` proofs produced by the tactic.
+
+## Phase 2: `TensorKernelOps` in `RealModelOps`, the user API
+
+- The class per rule 6 with `tensorMap` (one input), `tensorZip` (two inputs), `tensorMapMax`, `tensorMapSum`;
+  layouts as in `TensorRingOps`; `LawfulTensorKernelOps` stating each against `f` (rules 5, 7).
+- Generic host instance: a loop that calls `f` directly (no `getElem` through the index type, no tree), built on
+  `Buffer.map`/`mapInPlace` where the layout is contiguous; its lawful instance proved.
+- `RealModelOps` and `LawfulRealModelOps` extend the new classes; `Float64`, `Float32`, `ℝ` instances updated
+  (expected: nothing to write beyond the generic instance; check coherence of the `low` priority).
+- User API on `Tensor K I`: `Tensor.map f (x)`, `Tensor.zipWith f x y`, `Tensor.mapMax f x` (on `I` with a
+  nonempty proof or `Fin (n + 1)`, as `maxEntry`), `Tensor.mapSum f x`, each with the kernel and proof as
+  implicit/default arguments filled by `compile_kernel`. `@[simp] getElem_map`, `getElem_zipWith`, and the
+  `mapMax`/`mapSum` laws in `x[i]` form. Check first whether `Tensor.map` already exists under another name;
+  reuse it.
+
+**Exit criterion:** builds with no new warnings; tests of the four operations at `Float64` and `Float32`
+against `Tensor.ofFn` (bit-equal); IR check (`NumLean/Meta/CodegenCheck.lean`) that the host `Tensor.map` of the
+Phase 1 example compiles to a loop calling the specialized `f`, with no `KernelExpr` value built per call
+inside the loop and no closure call per element.
+
+## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs
+
+- Rewrite `Tensor.maxEntry`, `sumExpSub`, `logSumExp`, `softmax` on `mapMax`/`mapSum`/`map`; their existing
+  theorems keep their statements (proofs adapt via the Phase 2 laws). `softmax` computes `exp` once per element
+  if a two-pass form is possible without changing its value; otherwise record why not.
+- Benchmark (`Benchmarks/`), idle machine, gated as `scripts/c_baseline.sh` does: host `Tensor.map` of the Phase 1
+  example vs a hand-written `Buffer.mapInPlace` loop, budget ≤ 1.1×; `logSumExp`/`softmax` at n = 10³, 10⁶, budget
+  ≤ 1.05× of the current master versions (should be faster). Numbers recorded in this note, flagged if ungated.
+- Docs: a short section in the manual/README_AI on writing element-wise code (`map`, not `ofFn fun i => f x[i]`),
+  what `compile_kernel` accepts, and the error on unsupported terms. Downstream notes for NumLeanOpenCL (the
+  device instance prints `toCExpr` and caches per tree; leaves mean the device's `exp`/`sin`, which are not
+  correctly rounded, so its lawful instance is out of scope there), LeanAD (G15, G29), Sympert (S4, real case).
+
+**Exit criterion:** builds, tests green, budgets met or the miss explained and accepted by the owner; docs and
+downstream notes written.
+
+## Out of scope
+
+Element index and array reads (gathers, stencils), `ifLt`, casts, complex scalars, fusion across separate calls,
+the OpenCL instance itself (NumLeanOpenCL plan after this one), GEMM gaps S1–S5 and the gather gap S7.
