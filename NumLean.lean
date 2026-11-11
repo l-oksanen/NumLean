@@ -174,6 +174,7 @@ public import NumLean.Data.Tensor.Index
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Tensor.LayoutWalk
 public import NumLean.Data.Tensor.Lookup
+public import NumLean.Data.Tensor.Map
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation
