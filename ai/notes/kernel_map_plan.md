@@ -287,6 +287,28 @@ downstream notes written.
   its body. `Tests/LogSumExp.lean` pins `logSumExp` and all entries of `softmax` bit-equal (`NaN` by `isNaN`) to the old
   inline formulas at `Float64` and `Float32`, on a finite input and on ones with `0, -0, ±∞, NaN` (`max = -∞` too).
 
+**Phase 3 numbers** (`perf/kernels/kernel_map.jsonl`, last record). Run of 2026-11-11 23:23 UTC (`scripts/c_baseline.sh --bench kernel_map`,
+`kernelMapBenchmark --lines new` against `--lines ref`, 8 rounds, pinned to cpu 11), commit `c9023b47a046`, `dirty` false,
+**`gated: true`** (`rounds_gated` 8 of 8, `load_max` 2.81), so the numbers are not flagged ungated. ns per entry,
+median over the rounds; ratio is the median of the per-round ratios new/ref. All budgets are met.
+
+| kernel | n | new ns | ref ns | ratio | budget | ok |
+|---|---|---|---|---|---|---|
+| `map_owned` | 1000 | 10.018 | 10.014 | 1.014 | 1.1 | yes |
+| `map_shared` | 1000 | 10.045 | 10.458 | 0.970 | 1.1 | yes |
+| `logsumexp` | 1000 | 5.297 | 6.319 | 0.838 | 1.05 | yes |
+| `softmax` | 1000 | 7.100 | 9.938 | 0.707 | 1.05 | yes |
+| `map_owned` | 10⁶ | 10.713 | 10.827 | 0.991 | 1.1 | yes |
+| `map_shared` | 10⁶ | 11.105 | 11.301 | 0.978 | 1.1 | yes |
+| `logsumexp` | 10⁶ | 5.669 | 6.277 | 0.905 | 1.05 | yes |
+| `softmax` | 10⁶ | 7.365 | 10.151 | 0.727 | 1.05 | yes |
+
+`ref` is a hand-written `Buffer.mapInPlace` (`map_owned`), `Buffer.map` (`map_shared`) and the verbatim `94ed94b` master
+definitions (`logsumexp`, `softmax`; `Master` in `Benchmarks/KernelMapBenchmark.lean`). The guards (checksums of every entry
+of the result) are equal between the sides. `logSumExp` is faster than master, probably because the host `mapSum`/`mapMax` loops are
+the strided `USize` loops of Phase 2 and not `Fin.foldl` with an index computation per entry; `softmax` is faster because
+`exp` is computed once per entry (in the first map, the sum only adds) against twice in master (`sumExpSub` and the `ofFn`).
+
 ## Out of scope
 
 Element index and array reads (gathers, stencils), `ifLt`, casts, complex scalars, fusion across separate calls,
