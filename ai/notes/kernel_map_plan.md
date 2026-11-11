@@ -63,7 +63,7 @@ Base: master at or after `ce79220`. Never `lake update`, never `lake clean`, nev
 8. **Full types, no abbrevs** for the callback and method types; reuse `Buffer.map`/`mapInPlace` and the layout
    machinery of `TensorRingOps` rather than new loops.
 
-## Phase 1: `KernelExpr` and `compile_kernel`
+## Phase 1: `KernelExpr` and `compile_kernel` [done]
 
 - `NumLean/Interfaces/Kernel/Expr.lean` (planner may adjust the path): `KernelExpr K nvar nparam` per rules 1–2,
   `eval`, `@[simp]` eval equations, `KernelExpr.toCExpr : KernelExpr K nvar nparam → String` printing a C/OpenCL
@@ -98,6 +98,32 @@ standard only on `IsKernel` proofs produced by the tactic.
   (`default + 1`) > the structural theorems (`default`) > the unsupported-term error (`0`), which names the innermost
   unhandled subterm (or says that a closed term is not among given parameters). Matching is at `.reducible`
   transparency; the tactic runs `apply_rulesets (maxDepth := 1000) (assumption := false)`.
+- `KernelExpr K nvar nparam` has 16 constructors (`var param lit add sub mul div neg abs sqrt exp log sin cos min max`),
+  `deriving Repr` only, no `BEq`/`Hashable` on purpose: `Float` `==` identifies `-0` and `0` and makes NaN unequal
+  to itself, so a cache of compiled kernels (the device backend) must key on the printed `toCExpr` string, never on
+  the tree. `eval` is
+  structural with `@[simp]` `rfl` lemmas `eval_var … eval_max`. `IsKernel`, `IsKernel₁`, `IsKernel₂` are plain `def`s
+  (not `abbrev`), with `IsKernel.eval_eq`, `isKernel₁_iff`, `isKernel₂_iff`. `toCExpr` is fully parenthesised and
+  names inputs `v{i}`, parameters `p{i}`; the name tables are `KernelCNames` (`cFloat64`, `cFloat32`, in
+  `Data/Scalars/Float{64,32}/Kernel.lean`).
+- One rule theorem per constructor except `lit` and `param`: `compile_var`, `compile_add … compile_max` in
+  `Compile.lean`, tagged `@[compile_kernel]`. `apply_rulesets` unfolds `IsKernel₁`/`IsKernel₂` by itself, so the
+  macro needs no `unfold`. The tactic works with the tree given (checks it) or left as a default argument (infers it);
+  the parameter vector is likewise given or inferred. Rule 3 inserts the parameters at the root goal, where `params`
+  is still a metavariable; if `nparam` is fixed to another number it fails with an error saying so.
+- `compileParam` decodes the given `params` with Mathlib's `Matrix.matchVecConsPrefix` (requires the tail to be
+  `Matrix.vecEmpty`); no NumLean decoder exists. The vector is built by hand from `Matrix.vecCons`/`vecEmpty`:
+  `PiFin.mkLiteralQ` produced kernel type mismatches here, so do not switch to it without a reason.
+- Tests (`Tests/KernelExpr.lean`, helpers `compiledClosed₁/₂`, `compiled₁/₂`) cover every item of the list above, the
+  parameter cases (shared parameter, `2 * c`, `ROps.exp m`, nested bound scalars, `![]`), `#guard_msgs` pins of both
+  errors, and `#print axioms` pins (`[propext, Classical.choice, Quot.sound]`) of tactic-produced proofs and trees.
+  `Tests/KernelCompileImport.lean` checks that importing only `NumLean.Interfaces.Kernel` plus the scalar instance
+  modules suffices at `ℝ` and `Float64`. A test module that runs a `#guard` needs a `public meta import` of every
+  module whose definitions it evaluates (for example the scalar's `RealModel`/`Algebra`, `Kernel.Expr`,
+  `Kernel.CExpr`, `Float{64,32}/Kernel`).
+- For Phase 2: the tactic's goals arrive as `IsKernel₁`'s unfolded form, so the error message shows the input as
+  `vars 0`, not `v`. A method's default argument is `by compile_kernel`; the callers' module must import
+  `NumLean.Interfaces.Kernel` (see the first item).
 
 ## Phase 2: `TensorKernelOps` in `RealModelOps`, the user API
 
@@ -128,7 +154,8 @@ inside the loop and no closure call per element.
   ≤ 1.05× of the current master versions (should be faster). Numbers recorded in this note, flagged if ungated.
 - Docs: a short section in the manual/README_AI on writing element-wise code (`map`, not `ofFn fun i => f x[i]`),
   what `compile_kernel` accepts, and the error on unsupported terms. Downstream notes for NumLeanOpenCL (the
-  device instance prints `toCExpr` and caches per tree; leaves mean the device's `exp`/`sin`, which are not
+  device instance prints `toCExpr` and caches per tree, where "per tree" means keyed on the printed `toCExpr` string, not on a
+  `KernelExpr` value (no `BEq`/`Hashable`, see Phase 1); leaves mean the device's `exp`/`sin`, which are not
   correctly rounded, so its lawful instance is out of scope there), LeanAD (G15, G29), Sympert (S4, real case).
 
 **Exit criterion:** builds, tests green, budgets met or the miss explained and accepted by the owner; docs and
