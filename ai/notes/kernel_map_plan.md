@@ -267,6 +267,14 @@ downstream notes written.
   `rw`/`simp only` with the laws after `unfold`), `Tests/KernelExpr.lean` (`lamTree`, `letTree`, `haveTree`: C string
   `(v0 / p0)`, the `fun` form `![c]` and the `let` form `![t + t]` pinned by `rfl`; a direct `IsKernel₁` goal under a
   binder; `#print` pins of the dependencies).
+- `maxEntry` on `mapMax` (s2). `Tensor.maxEntry x := x.mapMax fun v => v` now needs `[TensorKernelOps Rs R]`, and its
+  three theorems (`isFinite_maxEntry`, `toReal_le_toReal_maxEntry`, `exists_toReal_maxEntry_eq`) and the new
+  `maxEntry_eq_foldl` need `[TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]`; the propositions are unchanged.
+  Consequently `logSumExp`/`softmax` take `[TensorKernelOps Rs R]` and the max-shifted bound theorems of
+  `Algorithms/LogSumExp.lean` also `[LawfulTensorKernelOps Rs R]`; `sumExp`, `sumExpSub`, `logSumExpNaive`,
+  `softmaxNaive` and their theorems keep their signatures. `Tests/TensorKernel.lean` compares `mapMax` with the explicit
+  `Fin.foldl` of the mapped tensor (no longer with `maxEntry`); `Tests/LogSumExp.lean` pins `maxEntry` bit-equal to the
+  `Fin.foldl` formula at `Float64` and `Float32`.
 
 ## Out of scope
 

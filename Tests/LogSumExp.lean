@@ -5,6 +5,13 @@ public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Algorithms.LogSumExp
 public meta import NumLean
+public meta import NumLean.Data.Tensor.MaxEntry
+public import NumLean.Data.Scalars.Float32.RealModel
+public meta import NumLean.Data.Scalars.Float32.RealModel
+public import NumLean.Data.Scalars.Float32.Algebra
+public meta import NumLean.Data.Scalars.Float32.Algebra
+public import NumLean.Data.Scalars.Float32.HasFlatRepr
+public meta import NumLean.Data.Scalars.Float32.HasFlatRepr
 
 @[expose] public section
 
@@ -39,6 +46,41 @@ example {n : ℕ} (x : Float64^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite
 example {n : ℕ} (x : Float64^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] :=
   exists_toReal_maxEntry_eq x hx
+
+/-! `maxEntry` is the `Fin.foldl` of `ROps.max` over the entries, bit for bit, also on `0`, `-0`, `±∞`
+and `NaN` entries. -/
+
+def special64 (shift : Float64) : Float64^[100] :=
+  Tensor.ofFn fun i =>
+    match i.val % 10 with
+    | 0 => 0.0 | 1 => -0.0 | 2 => 1.0 / 0.0 | 3 => -1.0 / 0.0 | 4 => 0.0 / 0.0
+    | 5 => 1.5 | 6 => -2.25 | 7 => 3.0 | 8 => shift | _ => -0.0
+
+def special32 (shift : Float32) : Float32^[100] :=
+  Tensor.ofFn fun i =>
+    match i.val % 10 with
+    | 0 => 0.0 | 1 => -0.0 | 2 => 1.0 / 0.0 | 3 => -1.0 / 0.0 | 4 => 0.0 / 0.0
+    | 5 => 1.5 | 6 => -2.25 | 7 => 3.0 | 8 => shift | _ => -0.0
+
+def Float64.maxEntryFoldl (y : Float64^[100]) : Float64 :=
+  Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]
+
+def Float32.maxEntryFoldl (y : Float32^[100]) : Float32 :=
+  Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]
+
+/-- Finite entries only. -/
+def finite64 : Float64^[100] :=
+  Tensor.ofFn fun i => Float.sin (i.val.toFloat * 0.37) * 3.0 - 0.0
+
+def finite32 : Float32^[100] :=
+  Tensor.ofFn fun i => Float32.sin (i.val.toFloat32 * 0.37) * 3.0 - 0.0
+
+#guard (special64 2.0).maxEntry.toBits == (Float64.maxEntryFoldl (special64 2.0)).toBits
+#guard (special64 2.0).maxEntry.isNaN
+#guard finite64.maxEntry.toBits == (Float64.maxEntryFoldl finite64).toBits
+#guard (special32 2.0).maxEntry.toBits == (Float32.maxEntryFoldl (special32 2.0)).toBits
+#guard (special32 2.0).maxEntry.isNaN
+#guard finite32.maxEntry.toBits == (Float32.maxEntryFoldl finite32).toBits
 
 /-- info: 2.407606 -/
 #guard_msgs in

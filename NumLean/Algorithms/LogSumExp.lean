@@ -98,6 +98,8 @@ def softmaxNaive {n : ℕ} (x : R^[n]) : R^[n] :=
 @[inline] def sumExpSub {n : ℕ} (x : R^[n + 1]) (m : R) : R :=
   Fin.foldl (n + 1) (fun s i => s + ROps.exp (x[i] - m)) 0
 
+variable [TensorKernelOps Rs R]
+
 /-- Max-shifted `logsumexp`: `m + log (Σ exp (xᵢ - m))` with `m = max xᵢ`. -/
 def logSumExp {n : ℕ} (x : R^[n + 1]) : R :=
   let m := x.maxEntry
@@ -460,7 +462,8 @@ namespace LogSumExp
 open NumLean.LogSumExp
 
 variable {R : Type} [ROps R] [ToReal R] [ElementaryFnAccuracy R] [LawfulRoundingROps R]
-variable {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n : ℕ} (x : R^[n + 1])
+variable {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [TensorKernelOps Rs R]
+  [LawfulTensorKernelOps Rs R] {n : ℕ} (x : R^[n + 1])
 
 omit [ElementaryFnAccuracy R] in
 /-- `S' = Σ exp (xᵢ - m) ≥ 1`, `m = max xᵢ`: the term at the maximum is `1`. -/
@@ -476,7 +479,7 @@ theorem one_le_sum_exp_sub_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i
   exact Finset.single_le_sum (f := fun i => Real.exp (toRealVec x i - toReal m))
     (fun i _ => (Real.exp_pos _).le) (Finset.mem_univ i₀)
 
-omit [ElementaryFnAccuracy R] in
+omit [ElementaryFnAccuracy R] [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] in
 /-- A finite shifted sum has finite shifted terms. -/
 theorem isFinite_exp_sub_of_isFinite_sumExpSub (m : R) (hs : ROps.IsFinite (x.sumExpSub m))
     (i : Fin (n + 1)) : ROps.IsFinite (ROps.exp (x[i] - m)) :=
@@ -656,7 +659,7 @@ theorem logSumExp_error_le_of_sum_error_le (θ : ℝ) (hθ0 : 0 ≤ θ)
   have hδ0 : 0 ≤ δ := div_nonneg hθ0 (by linarith)
   nlinarith [abs_nonneg (l - Real.log S')]
 
-omit [ElementaryFnAccuracy R] in
+omit [ElementaryFnAccuracy R] [LawfulTensorKernelOps Rs R] in
 /-- **`softmax` from a bound on the shifted sum** (prototype `softmaxShift_core`): with `m`, `S'`
 as above, `Eᵢ = exp (xᵢ - m)` and `pᵢ = Real.softmax (toRealVec x) i`, from `θ < 1`, `S' ≥ 1`,
 `|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'` and a term bound `|êᵢ - Eᵢ| ≤ α Eᵢ + β`,
@@ -725,6 +728,7 @@ end Bounds
 section ShiftedBounds
 
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
+  [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]
   [LawfulRoundingROps R] [ElementaryFnAccuracy R] {n : ℕ} (x : R^[n + 1])
 
 /-- **Max-shifted `logsumexp`, uniform version** (prototype `lseShift_err`): no assumption on the

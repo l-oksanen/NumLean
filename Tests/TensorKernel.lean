@@ -48,7 +48,8 @@ def checks64 (x y : Float64^[100]) : Bool :=
   bits64 (mapB64 1.5 2.0 x) == bits64 (Tensor.ofFn (I := Fin 100) fun i => ROps.exp (x[i] - 1.5) / 2.0) &&
   bits64 (zip64 0.75 x y) == bits64 (Tensor.ofFn (I := Fin 100) fun i => ROps.max x[i] (y[i] * 0.75)) &&
   (max64 x).toBits ==
-    (((Tensor.ofFn fun i => ROps.sin x[i] + x[i] : Float64^[100]) : Tensor Float64 (Fin (99 + 1))).maxEntry).toBits &&
+    (let y : Float64^[100] := Tensor.ofFn fun i => ROps.sin x[i] + x[i]
+     (Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]).toBits) &&
   (sum64 x).toBits ==
     (Fin.foldl 100 (fun s i =>
       s + (Tensor.ofFn fun i => ROps.exp (x[i] * 0.01) : Float64^[100])[i]) (0 : Float64)).toBits
@@ -103,7 +104,8 @@ def checks32 (x y : Float32^[100]) : Bool :=
   bits32 (mapB32 1.5 2.0 x) == bits32 (Tensor.ofFn (I := Fin 100) fun i => ROps.exp (x[i] - 1.5) / 2.0) &&
   bits32 (zip32 0.75 x y) == bits32 (Tensor.ofFn (I := Fin 100) fun i => ROps.max x[i] (y[i] * 0.75)) &&
   (max32 x).toBits ==
-    (((Tensor.ofFn fun i => ROps.sin x[i] + x[i] : Float32^[100]) : Tensor Float32 (Fin (99 + 1))).maxEntry).toBits &&
+    (let y : Float32^[100] := Tensor.ofFn fun i => ROps.sin x[i] + x[i]
+     (Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]).toBits) &&
   (sum32 x).toBits ==
     (Fin.foldl 100 (fun s i =>
       s + (Tensor.ofFn fun i => ROps.exp (x[i] * 0.01) : Float32^[100])[i]) (0 : Float32)).toBits
