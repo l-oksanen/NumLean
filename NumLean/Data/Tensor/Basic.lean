@@ -244,6 +244,13 @@ theorem atLayout_id (xs : Tensor X (Fin n)) (i : FinHTuple h(n)) :
   rw [hval]
   exact h
 
+/-- At the identity layout, the entry at the tuple `FinHTuple.ofFin i` is the entry `xs[i]`. -/
+@[simp]
+theorem atLayout_id_ofFin (xs : Tensor X (Fin n)) (i : Fin n) :
+    xs.atLayout (Layout.id h(n)) (FinHTuple.ofFin i) = xs[i] := by
+  rw [atLayout_id]
+  simp [FinHTuple.ofFin]
+
 /-- **Reindexing at the identity layout.** A sum over the tuples of `h(n)` of entries read at the
 identity layout `Layout.id h(n)` is the sum over `Fin n` of the entries. With
 `FinHTuple.sum_fromFin` it turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over
