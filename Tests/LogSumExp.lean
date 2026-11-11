@@ -82,6 +82,53 @@ def finite32 : Float32^[100] :=
 #guard (special32 2.0).maxEntry.isNaN
 #guard finite32.maxEntry.toBits == (Float32.maxEntryFoldl finite32).toBits
 
+/-! `logSumExp` and `softmax` (one `mapMax`, `mapSum` and two `map`s) are bit-equal to the formulas they
+replace: the `Fin.foldl` max, the `Fin.foldl` sum of `exp (xᵢ - m)` and `Tensor.ofFn` of the quotient.
+`NaN`s are compared by `isNaN`. -/
+
+section Old
+
+variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+def oldMax (y : R^[100]) : R := Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]
+
+def oldSumExpSub (y : R^[100]) (m : R) : R := Fin.foldl 100 (fun s i => s + ROps.exp (y[i] - m)) 0
+
+def oldLogSumExp (y : R^[100]) : R :=
+  let m := oldMax y
+  m + ROps.log (oldSumExpSub y m)
+
+def oldSoftmax (y : R^[100]) : R^[100] :=
+  let m := oldMax y
+  let s := oldSumExpSub y m
+  Tensor.ofFn fun i => ROps.exp (y[i] - m) / s
+
+end Old
+
+def same64 (a b : Float64) : Bool := a.toBits == b.toBits || (a.isNaN && b.isNaN)
+
+def same32 (a b : Float32) : Bool := a.toBits == b.toBits || (a.isNaN && b.isNaN)
+
+def lseSoftmax64 (y : Float64^[100]) : Bool :=
+  same64 y.logSumExp (oldLogSumExp y) &&
+    (List.finRange 100).all fun i => same64 y.softmax[i] (oldSoftmax y)[i]
+
+def lseSoftmax32 (y : Float32^[100]) : Bool :=
+  same32 y.logSumExp (oldLogSumExp y) &&
+    (List.finRange 100).all fun i => same32 y.softmax[i] (oldSoftmax y)[i]
+
+#guard lseSoftmax64 finite64
+#guard lseSoftmax64 (special64 2.0)
+#guard lseSoftmax64 (special64 (-1.0 / 0.0))
+#guard lseSoftmax32 finite32
+#guard lseSoftmax32 (special32 2.0)
+#guard lseSoftmax32 (special32 (-1.0 / 0.0))
+-- the guards are not vacuous: the finite input has a finite `logSumExp` and a non-trivial `softmax`
+#guard finite64.logSumExp.isFinite && finite64.softmax[(3 : Fin 100)] != finite64.softmax[(4 : Fin 100)]
+#guard finite32.logSumExp.isFinite && finite32.softmax[(3 : Fin 100)] != finite32.softmax[(4 : Fin 100)]
+#guard (special64 2.0).logSumExp.isNaN
+#guard (special32 2.0).logSumExp.isNaN
+
 /-- info: 2.407606 -/
 #guard_msgs in
 #eval logSumExpNaive (⊞[0.0, 1, 2] : Float64^[3])

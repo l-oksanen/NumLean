@@ -275,6 +275,17 @@ downstream notes written.
   `softmaxNaive` and their theorems keep their signatures. `Tests/TensorKernel.lean` compares `mapMax` with the explicit
   `Fin.foldl` of the mapped tensor (no longer with `maxEntry`); `Tests/LogSumExp.lean` pins `maxEntry` bit-equal to the
   `Fin.foldl` formula at `Float64` and `Float32`.
+- `sumExpSub` and `softmax` on the new API (s3). `sumExpSub x m := x.mapSum fun v => exp (v - m)`; `softmax` is
+  `have m := x.maxEntry; have e := x.map fun v => exp (v - m); have s := e.mapSum fun v => v; e.map fun v => v / s`
+  (`have`, not `let`, so that the captured `m`, `s` stay kernel parameters, see the `let` note above). The exp-once
+  form was possible with an unchanged value: `e[i] = exp (x[i] - m)` is the same float as the old per-entry
+  `exp (x[i] - m)` (`getElem_map`), and `e.mapSum id` folds the terms `0 + e[0] + …` in the order and from the start of
+  `sumExpSub x m` (`mapSum_eq_foldl_fin`), so `s` is the same float, and `e[i] / s` is the old quotient. Proved as
+  `sumExpSub_eq_foldl` and `getElem_softmax`; the theorems of `LogSumExp.lean` keep their statements and adapt by
+  rewriting with them (`omit [LawfulTensorKernelOps Rs R]` dropped where a proof now needs it). `sumExp`,
+  `logSumExpNaive` and `softmaxNaive` are not in the phase's list and stay loops/`ofFn` as they were. `logSumExp` keeps
+  its body. `Tests/LogSumExp.lean` pins `logSumExp` and all entries of `softmax` bit-equal (`NaN` by `isNaN`) to the old
+  inline formulas at `Float64` and `Float32`, on a finite input and on ones with `0, -0, ±∞, NaN` (`max = -∞` too).
 
 ## Out of scope
 

@@ -49,6 +49,14 @@ The stable algorithms on `R^[n+1]` (port of the prototype `LeanRounding/SoftmaxS
 then `logSumExp x = fl(m + fl(log s))` and `softmax x i = fl(eᵢ / s)`. They are the default
 `logSumExp` and `softmax`; the unshifted ones are `logSumExpNaive` and `softmaxNaive`.
 
+They are written on the element-wise API of `Tensor.map`: the shifted sum `sumExpSub` is one
+`mapSum`, and `softmax` maps `exp (xᵢ - m)` once into `e`, sums `e` with one `mapSum` and divides
+with a second `map` (in place into `e`), so `exp` is computed once per entry. The sum is still the
+left-to-right loop `Fin.foldl` from `0` over the terms `exp (xᵢ - m)` (`sumExpSub_eq_foldl`), and
+`softmax x i = exp (xᵢ - m) / sumExpSub x m` (`getElem_softmax`), so the bounds are those of the
+loops. The unshifted `sumExp`, `logSumExpNaive` and `softmaxNaive` keep their loops. The shifted
+functions need `[TensorKernelOps Rs R]`, their bounds also `[LawfulTensorKernelOps Rs R]`.
+
 `exp` of a slightly perturbed non-positive argument is within `u` (absolute) of the exact value,
 and `S' = Σ exp (xᵢ - m) ≥ 1`, so all errors are relative to `S'` and no overflow can occur.
 The statements name their constants with `let` as above: `m = x.maxEntry`,
@@ -94,24 +102,47 @@ def softmaxNaive {n : ℕ} (x : R^[n]) : R^[n] :=
   let s := sumExp x
   Tensor.ofFn fun i => ROps.exp x[i] / s
 
-/-- The sum of the shifted exponentials `exp (xᵢ - m)`: a left-to-right loop from `0`. -/
-@[inline] def sumExpSub {n : ℕ} (x : R^[n + 1]) (m : R) : R :=
-  Fin.foldl (n + 1) (fun s i => s + ROps.exp (x[i] - m)) 0
-
 variable [TensorKernelOps Rs R]
+
+/-- The sum of the shifted exponentials `exp (xᵢ - m)`: one `mapSum`, a left-to-right loop from `0`
+(`sumExpSub_eq_foldl`). -/
+@[inline] def sumExpSub {n : ℕ} (x : R^[n + 1]) (m : R) : R :=
+  x.mapSum fun v => ROps.exp (v - m)
 
 /-- Max-shifted `logsumexp`: `m + log (Σ exp (xᵢ - m))` with `m = max xᵢ`. -/
 def logSumExp {n : ℕ} (x : R^[n + 1]) : R :=
   let m := x.maxEntry
   m + ROps.log (sumExpSub x m)
 
-/-- Max-shifted `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. -/
+/-- Max-shifted `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. It computes `exp`
+once per entry: `e` is the mapped tensor `exp (xᵢ - m)`, `s` its sum and the result `e` divided by
+`s`, written in place into `e`. The captured scalars are bound by `have`, so that they are kernel
+parameters. The value is that of `getElem_softmax`. -/
 def softmax {n : ℕ} (x : R^[n + 1]) : R^[n + 1] :=
-  let m := x.maxEntry
-  let s := sumExpSub x m
-  Tensor.ofFn fun i => ROps.exp (x[i] - m) / s
+  have m := x.maxEntry
+  have e := x.map fun v => ROps.exp (v - m)
+  have s := e.mapSum fun v => v
+  e.map fun v => v / s
 
 end Def
+
+section Spec
+
+variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [TensorKernelOps Rs R]
+  [LawfulTensorKernelOps Rs R] {n : ℕ} (x : R^[n + 1])
+
+/-- `sumExpSub` is the left-to-right loop from `0` over the shifted exponentials. -/
+theorem sumExpSub_eq_foldl (m : R) :
+    x.sumExpSub m = Fin.foldl (n + 1) (fun s i => s + ROps.exp (x[i] - m)) 0 :=
+  mapSum_eq_foldl_fin _ x _
+
+/-- The entries of `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. The sum of the
+mapped tensor `e` is the loop of `sumExpSub`, as `e[i] = exp (xᵢ - m)`. -/
+theorem getElem_softmax (i : Fin (n + 1)) :
+    x.softmax[i] = ROps.exp (x[i] - x.maxEntry) / x.sumExpSub x.maxEntry := by
+  simp only [softmax, getElem_map, mapSum_eq_foldl_fin, sumExpSub_eq_foldl]
+
+end Spec
 
 end NumLean.Tensor
 
@@ -479,11 +510,12 @@ theorem one_le_sum_exp_sub_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i
   exact Finset.single_le_sum (f := fun i => Real.exp (toRealVec x i - toReal m))
     (fun i _ => (Real.exp_pos _).le) (Finset.mem_univ i₀)
 
-omit [ElementaryFnAccuracy R] [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] in
+omit [ElementaryFnAccuracy R] in
 /-- A finite shifted sum has finite shifted terms. -/
 theorem isFinite_exp_sub_of_isFinite_sumExpSub (m : R) (hs : ROps.IsFinite (x.sumExpSub m))
-    (i : Fin (n + 1)) : ROps.IsFinite (ROps.exp (x[i] - m)) :=
-  ((LawfulRoundingROps.isRoundingModel (R := R)).isFinite_of_isFinite_finFoldl_add
+    (i : Fin (n + 1)) : ROps.IsFinite (ROps.exp (x[i] - m)) := by
+  rw [sumExpSub_eq_foldl] at hs
+  exact ((LawfulRoundingROps.isRoundingModel (R := R)).isFinite_of_isFinite_finFoldl_add
     (fun i : Fin (n + 1) => ROps.exp (x[i] - m)) 0 hs).2 i
 
 /-- **The shifted sum, uniform version** (prototype `sumShift_err`): with `m = max xᵢ`,
@@ -498,6 +530,8 @@ theorem sumExpSub_error_le_of_huge_spread
     let θ := sumRelErrorOfHugeSpread R (n + 1)
     1 ≤ S' ∧ |toReal (x.sumExpSub m) - S'| ≤ θ * S' := by
   intro m S' θ
+  rw [sumExpSub_eq_foldl x x.maxEntry] at hs
+  rw [sumExpSub_eq_foldl x m]
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   have hle := toReal_le_toReal_maxEntry x hx
@@ -539,6 +573,8 @@ theorem sumExpSub_error_le {A : ℝ} (hA0 : 0 ≤ A)
     let θ := sumRelError R (n + 1) A
     1 ≤ S' ∧ |toReal (x.sumExpSub m) - S'| ≤ θ * S' := by
   intro m S' θ
+  rw [sumExpSub_eq_foldl x x.maxEntry] at hs
+  rw [sumExpSub_eq_foldl x m]
   have hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i] := fun i =>
     (LawfulRoundingROps.isFinite_sub (hd i)).1
   have hle := toReal_le_toReal_maxEntry x hx
@@ -659,7 +695,7 @@ theorem logSumExp_error_le_of_sum_error_le (θ : ℝ) (hθ0 : 0 ≤ θ)
   have hδ0 : 0 ≤ δ := div_nonneg hθ0 (by linarith)
   nlinarith [abs_nonneg (l - Real.log S')]
 
-omit [ElementaryFnAccuracy R] [LawfulTensorKernelOps Rs R] in
+omit [ElementaryFnAccuracy R] in
 /-- **`softmax` from a bound on the shifted sum** (prototype `softmaxShift_core`): with `m`, `S'`
 as above, `Eᵢ = exp (xᵢ - m)` and `pᵢ = Real.softmax (toRealVec x) i`, from `θ < 1`, `S' ≥ 1`,
 `|fl(Σ exp (xᵢ - m)) - S'| ≤ θ S'` and a term bound `|êᵢ - Eᵢ| ≤ α Eᵢ + β`,
@@ -680,8 +716,8 @@ theorem softmax_error_le_of_sum_error_le (θ α β : ℝ) (hθ0 : 0 ≤ θ) (hα
   have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
   set ŝ := toReal (x.sumExpSub m)
   have hS : 0 < S' := by linarith
-  have hent : x.softmax[i] = ROps.exp (x[i] - m) / x.sumExpSub m := by
-    simp [softmax, m]
+  have hent : x.softmax[i] = ROps.exp (x[i] - m) / x.sumExpSub m :=
+    getElem_softmax x i
   rw [hent] at hfin ⊢
   have hp : p = E / S' := (Real.softmax_sub_const (toRealVec x) (toReal m) i).symm
   have hE : 0 < E := Real.exp_pos _
