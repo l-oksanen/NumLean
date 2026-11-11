@@ -250,7 +250,9 @@ public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
 public import NumLean.Interfaces.Kernel
 public import NumLean.Interfaces.Kernel.CExpr
+public import NumLean.Interfaces.Kernel.Compile
 public import NumLean.Interfaces.Kernel.Expr
+public import NumLean.Interfaces.Kernel.Register
 public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.Rounding
