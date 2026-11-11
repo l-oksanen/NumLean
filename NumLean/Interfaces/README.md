@@ -132,7 +132,12 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     (`instLawfulTensorRingOpsArray`); the float storages have rounding-error laws
     (`LawfulRoundingTensorRingOps`/`LawfulRoundingComplexTensorRingOps`: a-priori bounds valid for
     every summation order and only when compiled with `-ffp-contract=off`) and still no exact
-    lawful instance. See [Finite-precision guarantees](#finite-precision-guarantees).
+    lawful instance. `LawfulTensorKernelOps` is the exception: it holds on every storage, floats
+    included (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`), because
+    its laws only fix the evaluation order (`f` entry by entry, the sum as `Vector.tensorSum`, the
+    maximum as a left `Fin.foldl`) and add no arithmetic law; the order is a trusted property of the
+    run-time loops, see [Run-time fast paths](#run-time-fast-paths). See
+    [Finite-precision guarantees](#finite-precision-guarantees).
 
 ### Run-time fast paths
 
@@ -175,6 +180,12 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     builds its `HTuple` nodes in the caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean`
     (`lake build blas1FixedCostBenchmark`); the tables are in `ai/notes/gaps_g1_plan.md` § Phase 3
     decisions (s1–s5).
+  - **Element-wise kernels.** `TensorKernelOps` (`Tensor.map`, `zipWith`, `mapMax`, `mapSum`) runs
+    on the same walks: `NumLean/Data/ArrayType/StridedTensorKernel.lean` has the loops
+    `mapStrided`, `zipStrided`, `mapSumStrided` and `mapMaxStrided`, `@[specialize]`d on the
+    callback so that `f` is inlined (no closure, no float boxed, no `KernelExpr`:
+    `Tests/TensorKernelIR.lean`). At `Buffer`, a layout that is the whole storage in order runs
+    `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Data/Buffer/TensorKernel.lean`).
   - **Real action on complex tensors.** `r • x`, `Axpy.axpy r x y` and `inner R x y` with a real
     `r : R` are written once, generically over `[RCOps R K] [ComplexPairOps R K]` on `Buffer K`
     storage (`Tensor.realScal`, `realAxpy`, `realInner`,
@@ -302,13 +313,18 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - `Bytes.allocUninit`, `Bytes.unshareUninit` (uninitialised bytes; the caller writes every byte
     before reading), `Bytes.unboxIndex` and `Bytes.ltSizeDiv` (index unboxing after a size check),
     all in `NumLean/Data/ByteRepr/Native.lean`.
-  - The `lcProof` bodies (`grep -rl lcProof NumLean` lists exactly the fifteen files below, besides
+  - The `lcProof` bodies (`grep -rl lcProof NumLean` lists exactly the seventeen files below, besides
     this README): `USize` offsets and indices, and sizes, are taken as in bounds. In
     `NumLean/Interfaces/ByteRepr.lean` (`ureadElemImpl`/`uwriteElemImpl`, the product `Impl`s),
     `NumLean/Data/Buffer/Basic.lean`, `NumLean/Data/Buffer/InPlace.lean`,
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
-    `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`, `NumLean/Data/ArrayType/TensorScatter.lean`,
-    `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Tensor/HasFlatRepr.lean`,
+    `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
+    `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
+    `mapSumStrided`/`mapMaxStrided` loops and the `tensor*Impl` bodies of `TensorKernelOps`; see the
+    assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
+    `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
+    (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
+    to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
     `NumLean/Interfaces/HasFlatRepr/OfFlatFn.lean` (`HasFlatRepr.writeFlatImpl`: the block writer of
     `HasFlatRepr.ofFlatFn`, a `USize` loop of `ArrayType.uset` that takes `j < n` and the block as in
     bounds; `HasFlatRepr.readFlatImpl`: `n` `ArrayType.uget`s at an offset taken as in bounds),
@@ -345,6 +361,20 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
+  - The `implemented_by` bodies of `TensorKernelOps` (`ArrayType.tensorMap`, `tensorZip`,
+    `tensorMapMax`, `tensorMapSum`, `Buffer.tensorMap`, `Buffer.tensorZip`) are the trusted
+    refinement of `instLawfulTensorKernelOpsOfArrayType` and `instLawfulTensorKernelOpsBuffer`,
+    and through them of `LawfulRealModelOps` at `Float64` and `Float32`. These state exact float
+    equalities: `tensorMapSum = Vector.tensorSum (xs.toVector.map f) xmap` and the left
+    `Fin.foldl` of `ROps.max`. They hold for the compiled code only on the assumption that the
+    strided loops and the `Buffer.mapInPlace`/`zipWithInPlace` fast path compute `f` entry by
+    entry, and the reductions in the order of the `Vector.tensorSum`/`Fin.foldl` specifications
+    (`walk1`/`walk2` visit the index space in the order of the `Fold.fold` over `0...shape`, and
+    the accumulators are folded left to right from one `0` or from the first entry). Nothing in
+    the logic checks this; it is pinned by `Tests/TensorKernelLayouts.lean`,
+    `Tests/TensorKernelBuffer.lean` and `Tests/TensorKernel.lean`, which compare the compiled
+    results bit for bit with the specifications, and by `Tests/TensorKernelIR.lean` (no tree, no
+    closure, no boxing in the loops).
 
 ## Coordinates
 
