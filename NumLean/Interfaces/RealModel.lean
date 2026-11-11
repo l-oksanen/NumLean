@@ -6,6 +6,7 @@ public import NumLean.Interfaces.Algebra.RCLike.Lawful
 public import NumLean.Interfaces.Algebra.Axpy
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interfaces.TensorKernel
 public import NumLean.Interfaces.TensorType
 
 @[expose] public section
@@ -22,10 +23,12 @@ class RealModelOps (R : Type) (Rs : outParam Type) extends
   HasDefaultFlatRepr R Rs,
   TensorType Rs,
   TensorRingOps Rs R,
+  TensorKernelOps Rs R,
   Axpy R R
 
 
 class LawfulRealModelOps (R : Type) {Rs : outParam Type}
     [RealModelOps R Rs] [ToReal R] : Prop extends
     LawfulROps R,
-    LawfulTensorRingOps Rs R
+    LawfulTensorRingOps Rs R,
+    LawfulTensorKernelOps Rs R

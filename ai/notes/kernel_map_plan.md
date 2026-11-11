@@ -174,6 +174,12 @@ inside the loop and no closure call per element.
   place and write a shared one into fresh uninitialised memory instead of copying it first; every other layout runs the
   generic walk loops. `tensorMapMax`/`tensorMapSum` are the generic ones (reductions write nothing).
   `instLawfulTensorKernelOpsBuffer` reuses the generic proofs.
+- `RealModelOps` extends `TensorKernelOps Rs R` (after `TensorRingOps`), `LawfulRealModelOps` extends
+  `LawfulTensorKernelOps Rs R`. The `Float64`/`Float32`/`ℝ` instances write no kernel field: the import of
+  `Data/Buffer/TensorKernel` (resp. `Data/ArrayType/TensorKernel`) is enough. Coherence of the `low` priority
+  (`Tests/TensorKernelCoherence.lean`): `RealModelOps.toTensorKernelOps` is `instTensorKernelOpsBuffer` at
+  `Buffer Float64`/`Buffer Float32` and `instTensorKernelOpsOfArrayType` at `Array ℝ`, all by `rfl`; the lawful
+  classes resolve by `inferInstance`. No other test regressed.
 
 ## Phase 3: `maxEntry`, `logSumExp`, `softmax` on the new API, numbers, docs
 
