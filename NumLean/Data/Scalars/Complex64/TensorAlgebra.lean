@@ -27,27 +27,29 @@ def tensorDot {r : Rank} {m n : Nat} {shape : Shape r}
     (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) : Complex64 :=
   ArrayType.tensorDot xs xmap ys ymap
 
-/-- `y[ymap i] := alpha * ∑ⱼ A[amap (i, j)] * x[xmap j] + beta * y[ymap i]`, run natively. -/
+/-- `y[ymap i] := alpha * ∑ⱼ op(A)[amap (i, j)] * x[xmap j] + beta * y[ymap i]` (`op` conjugates
+when `conjA`; `beta = none` overwrites `y` without reading it), run natively. -/
 @[implemented_by tensorGemvNative]
 def tensorGemv {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : Complex64)
+    (conjA : Bool) (alpha : Complex64) (beta : Option Complex64)
     (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor Complex64 (Fin yn)) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) : Tensor Complex64 (Fin yn) :=
-  ArrayType.tensorGemv alpha beta A amap x xmap y ymap hymap
+  ArrayType.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
 
-/-- `C[cmap (i, j)] := alpha * ∑ₖ A[amap (i, k)] * B[bmap (k, j)] + beta * C[cmap (i, j)]`, run
-natively. -/
+/-- For every batch index `b`, `C[cmap (b, i, j)] := alpha * ∑ₖ op(A)[amap (b, i, k)] *
+op(B)[bmap (b, k, j)] + beta * C[cmap (b, i, j)]` (`op` conjugates when `conjA`/`conjB`;
+`beta = none` overwrites `C` without reading it), run natively. -/
 @[implemented_by tensorGemmNative]
-def tensorGemm {an bn cn : Nat} {ri rj rk : Rank}
-    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (alpha beta : Complex64)
-    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod is ks) h(an))
-    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
-    (C : Tensor Complex64 (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+def tensorGemm {an bn cn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : Complex64) (beta : Option Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor Complex64 (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
     (hcmap : cmap.Injective) : Tensor Complex64 (Fin cn) :=
-  ArrayType.tensorGemm alpha beta A amap B bmap C cmap hcmap
+  ArrayType.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
 
 end Complex64
 

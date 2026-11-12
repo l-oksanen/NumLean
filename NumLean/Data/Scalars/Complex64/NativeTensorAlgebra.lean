@@ -12,7 +12,8 @@ public import NumLean.Data.ArrayType.StridedTensorType
 (`Buffer.unsafeToByteArray`, no copy) and the results are rebuilt with `Buffer.ofByteArray`; the
 kernels keep the sizes, which the size proofs take on trust (`lcProof`). They accept the same
 layouts as the generic loops (arbitrary ranks of every index group, offsets, arbitrary strides
-including `0`) and evaluate in the order of the `Vector` specifications. -/
+including `0`, a batch group for `gemm`), take the conjugation flags and `beta : Option Complex64`
+(`none`: the destination is not read), and evaluate in the order of the `Vector` specifications. -/
 
 @[expose] public section
 
@@ -40,14 +41,15 @@ unsafe def tensorDotNative {r : Rank} {m n : Nat} {shape : Shape r}
 
 /-- Run-time body of `tensorGemv`, attached with `@[implemented_by]`: it passes the `ByteArray`s
 of the buffers (`Buffer.unsafeToByteArray`, no copy) to the C kernel `Native.gemv` with a
-descriptor of the shapes, offsets and strides. Trusts that the kernel keeps the size and
-layout of the storage and reads only 16-byte `Complex64` elements inside the layouts, which
-are in bounds by their types. The result bytes are wrapped by `tensorOfData`
-(`Buffer.ofByteArray`), which trusts that the size of `y` is kept. The kernel only computes
-on the decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray`
-does not reach the logic. -/
+descriptor of the shapes, offsets and strides. `conjA` is passed as is; `beta` becomes
+`hasBeta := beta.isSome` and the parts of `β` (`0` for `none`, which the kernel ignores and does
+not read `y`). Trusts that the kernel keeps the size and layout of the storage and reads only
+16-byte `Complex64` elements inside the layouts, which are in bounds by their types. The result
+bytes are wrapped by `tensorOfData` (`Buffer.ofByteArray`), which trusts that the size of `y` is
+kept. The kernel only computes on the decoded `re`/`im` values, so the NaN-payload caveat of
+`Buffer.unsafeToByteArray` does not reach the logic. -/
 unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : Complex64)
+    (conjA : Bool) (alpha : Complex64) (beta : Option Complex64)
     (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor Complex64 (Fin yn)) (ymap : Layout rows h(yn))
@@ -57,32 +59,38 @@ unsafe def tensorGemvNative {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {c
   let desc := amap.pushTo desc
   let desc := xmap.pushTo desc
   let desc := ymap.pushTo desc
-  ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemv alpha.re alpha.im beta.re beta.im desc
+  let β := beta.getD ⟨0, 0⟩
+  ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemv conjA beta.isSome
+    alpha.re alpha.im β.re β.im desc
     (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray x.data)
     (Buffer.unsafeToByteArray y.data)))
 
 /-- Run-time body of `tensorGemm`, attached with `@[implemented_by]`: it passes the `ByteArray`s
 of the buffers (`Buffer.unsafeToByteArray`, no copy) to the C kernel `Native.gemm` with a
-descriptor of the shapes, offsets and strides. Trusts that the kernel keeps the size and
-layout of the storage and reads only 16-byte `Complex64` elements inside the layouts, which
-are in bounds by their types. The result bytes are wrapped by `tensorOfData`
-(`Buffer.ofByteArray`), which trusts that the size of `C` is kept. The kernel only computes
-on the decoded `re`/`im` values, so the NaN-payload caveat of `Buffer.unsafeToByteArray`
-does not reach the logic. -/
-unsafe def tensorGemmNative {an bn cn : Nat} {ri rj rk : Rank}
-    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (alpha beta : Complex64)
-    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod is ks) h(an))
-    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
-    (C : Tensor Complex64 (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+descriptor of the ranks, the shapes `bs`, `is`, `js`, `ks` and the three layouts
+(`Layout.pushTo`: offset, then the strides in the order of the source, batch first). `conjA`,
+`conjB` are passed as is; `beta` becomes `hasBeta := beta.isSome` and the parts of `β` (`0` for
+`none`, which the kernel ignores and does not read `C`). Trusts that the kernel keeps the size and
+layout of the storage and reads only 16-byte `Complex64` elements inside the layouts, which are in
+bounds by their types. The result bytes are wrapped by `tensorOfData` (`Buffer.ofByteArray`), which
+trusts that the size of `C` is kept. The kernel only computes on the decoded `re`/`im` values, so
+the NaN-payload caveat of `Buffer.unsafeToByteArray` does not reach the logic. -/
+unsafe def tensorGemmNative {an bn cn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : Complex64) (beta : Option Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor Complex64 (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
     (_hcmap : cmap.Injective) : Tensor Complex64 (Fin cn) :=
-  let desc := Array.emptyWithCapacity (6 + 3 * (ri.size + rj.size + rk.size))
-    |>.push ri.size |>.push rj.size |>.push rk.size
-  let desc := ks.pushTo (js.pushTo (is.pushTo desc))
+  let desc := Array.emptyWithCapacity (7 + 4 * rb.size + 3 * (ri.size + rj.size + rk.size))
+    |>.push rb.size |>.push ri.size |>.push rj.size |>.push rk.size
+  let desc := ks.pushTo (js.pushTo (is.pushTo (bs.pushTo desc)))
   let desc := amap.pushTo desc
   let desc := bmap.pushTo desc
   let desc := cmap.pushTo desc
-  ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemm alpha.re alpha.im beta.re beta.im desc
+  let β := beta.getD ⟨0, 0⟩
+  ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemm conjA conjB beta.isSome
+    alpha.re alpha.im β.re β.im desc
     (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray B.data)
     (Buffer.unsafeToByteArray C.data)))
 
