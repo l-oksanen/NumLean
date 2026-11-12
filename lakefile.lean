@@ -66,6 +66,11 @@ lean_exe kernelMapBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe gemmBatchConjBenchmark where
+  root := `Benchmarks.GemmBatchConjBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe bufferBenchmark where
   root := `Benchmarks.BufferBenchmark
   supportInterpreter := true
