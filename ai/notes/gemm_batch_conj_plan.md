@@ -535,6 +535,101 @@ two sides on this shared machine, which also runs other workflows.
 
 **Exit criterion:** docs and notes written; builds.
 
+### Phase 5 decisions
+
+- Where the documentation went (`NumLean/Interfaces/README.md`): the section
+  `## Matrix products: batch, conjugation, fresh outputs` (before `## Element-wise code: Tensor.map`, linked from the
+  Algebra bullet of `### Layers`) has the `tensorGemm`/`tensorGemv` signature with the batch and the flags, `beta :
+  Option`, the fresh-output methods, the laws and the user API (`batchMatMul`, the shared forms, `conjTransposeMatMul`,
+  `matMulConjTranspose`, the `View` forms), with examples quoted from `Tests/BatchConjMatMul.lean`. The subsection
+  `### Complex element-wise code: Tensor.cmap` (end of the element-wise section) has the complex kernels, with the
+  examples quoted from `Tests/ComplexTensorMap.lean` and the error quoted from `Tests/ComplexKernelExpr.lean`. The stale
+  GEMM passages (identity views, BLAS-1 fast path, exact sums, rounding fields, trusted run-time code) and the Algebra
+  and element-wise kernel bullets were updated in the same files.
+- Trust bullet corrected: the README said that the `implemented_by` bodies of the kernel classes are the trusted
+  refinement of "`LawfulRealModelOps` at `Float64` and `Float32`". There is no such instance (`grep -rn
+  LawfulRealModelOps NumLean`: `instLawfulRealModelOpsReal` at `ℝ` and `instLawfulComplexModelOpsComplex` at `ℂ`, both in
+  `Data/Scalars/Real/RealModel.lean`). The text now says that the model classes take their kernel laws from the kernel
+  instances: `LawfulRealModelOps` through its parent `LawfulTensorKernelOps` and `LawfulComplexModelOps` through its
+  parent `LawfulComplexTensorKernelOps`; the pins `Tests/ComplexTensorMap.lean` and `Tests/ComplexTensorKernelIR.lean`
+  are named. The `lcProof` file count (17 besides the README) was re-checked and unchanged.
+- The downstream repositories (NumLeanOpenCL, SciLeanFMM, SciLeanAMR, Sympert, NumLeanAD) were read, with the commits and
+  line numbers of the next section, and not changed.
+
+## Downstream notes
+
+Checked against the sources on 2026-11-12; no downstream repository was modified.
+
+- **NumLeanOpenCL** (`~/scilean/NumLeanOpenCL`, master `e70f0e3`). Needs a port, not part of this plan.
+  - `instTensorRingOpsCLBuffer` (`NumLeanOpenCL/Data/Ring/Instances.lean:38`) sets `tensorGemv := CLScalar.tensorGemv`
+    and `tensorGemm := CLScalar.tensorGemm` (kernels in `Data/Ring/Gemv.lean`, `Data/Ring/Gemm.lean`; the specification
+    `Spec/Gemv.lean`, `OpenCL.Spec.tensorGemv`): they must take the new signatures. The batch is one more grid dimension
+    (or folded into the row group); `conjA`/`conjB` are applied in the operand load, with no per-element branch (as the C
+    kernel of NumLean applies `conj` while packing); `none` must not read `C`. The `some β` entry is `alpha * acc + β * c`,
+    the `none` entry `alpha * acc`, with `acc` the left fold from `0` (`Vector.tensorGemm`).
+  - The instance must also add the fields `tensorGemvNew` and `tensorGemmNew` (both, not only gemm). They allocate the
+    device output privately: there is no `ArrayType.uninit` (rule 3), and the output is the dense row-major tensor with
+    entry `b i j` at `toFin (b.prod (i.prod j))`.
+  - Its rounding instances (`Data/Ring/Rounding.lean:333-347`: `LawfulRoundingTensorRingOps` at `CLBuffer Float32` and
+    `CLBuffer Float64`, `LawfulRoundingComplexTensorRingOps` at `CLBuffer Complex32` and `CLBuffer Complex64`, built by
+    `CLScalar.lawfulRoundingTensorRingOps`/`lawfulRoundingComplexTensorRingOps`, whose proofs state `tensorGemm` at lines
+    187 and 276) need the changed `tensorGemv_error_le`/`tensorGemm_error_le` and the new
+    `tensorGemvNew_error_le`/`tensorGemmNew_error_le`.
+  - Its tests build calls of `ArrayType.tensorGemm`/`TensorRingOps.tensorGemm`/`tensorGemv`, which have the new
+    signature: `Tests/OpenCLTests/RingGemm.lean`, `RingGemv.lean`, `RingMatrix.lean`, `RingInstance.lean`, `FMA.lean`.
+  - Its gap (O11 in this plan; the section "`matVecMul`/`matMul` allocate and fill a zero output" of its
+    `NUMLEAN_GAPS.md`) is closed by the `New` methods: `matMul`, `matVecMul` and `vecMatMul` no longer fill. The
+    suggested `tensorGemvNew`/`tensorGemmNew` were added with the contract "`alpha * acc`". On the signed zero raised
+    there: `none` gives `alpha * acc` exactly; at `alpha = 1` (`matMul`) the fold starts from `+0`, so `acc` is never `-0`
+    and the bits are those of the old `some 0` product (phase 2). The suggested class-level `ArrayType.uninit` was not
+    added (owner decision, rule 3).
+  - Complex kernel printer: when the device `ComplexTensorKernelOps` instance is written (after the O9 device
+    `TensorKernelOps`), it prints the two-sorted tree (`ComplexKernelExpr`/`RealKernelExpr`) with its own OpenCL printer,
+    not `ComplexKernelExpr.toCExpr`: the C99 spelling uses complex `*`/`/`, which are not componentwise on `double2`.
+    Real parameters `p{i}` and complex parameters `q{i}` are kernel arguments, and the kernel cache is keyed on the printed
+    string, never on a tree value (no `BEq`/`Hashable`). For a lawful device instance the device complex `*`, `/` and
+    `cabs` would have to be NumLean's `Complex64` formulas; otherwise lawfulness is out of scope, as for `exp`/`sin`.
+- **SciLeanFMM** (`~/scilean/SciLeanFMM`, master `f0e4c85`) and **SciLeanAMR** (`~/scilean/SciLeanAMR`, master `05b7b6e`).
+  Their own sources have no `tensorGemm`/`tensorGemv` call (grep over `*.lean`, excluding `.lake*` and `.agentcall`: no
+  hit in either; the hits are the vendored NumLean). FMM uses `*ᵥ` and `Tensor.getElem_matVecMul`/`getElem_matMul`
+  (`SciLeanFMM/Spec/Laplace2D/TensorSpec.lean:28,34`), whose statements are unchanged, so it needs no port and gets the
+  no-fill products for free; AMR does not use the products at all. A direct call added later follows the rule: `.unitBatch`
+  layouts, `false false`, `some beta`; `tensorGemmNew`/`tensorGemvNew` for a fresh output; `none` for a dead destination.
+  AMR's request for an uninitialised array (`NUMLEAN_GAPS.md` section 12, item 1, `FloatArray.uninit`) is not served by
+  this plan: only GEMM outputs skip the fill. Its status table already records 12.1 as fixed through `Buffer.uninit`.
+- **Sympert** (U2 on branch `forge/plan/api-kernels-plan`, worktree
+  `~/Documents/sympert/.agentcall/api-kernels-plan-phase-4`; `NUMLEAN_GAPS.md`, "Phase 3 index"; read with `git -C
+  ~/Documents/sympert show forge/plan/api-kernels-plan:NUMLEAN_GAPS.md`). It can drop:
+  - (a) `Impl.conj` (3 calls: `imData`, `ofRealData`, `tensorAxpy`) before `gemmTInto`. Replace with the flag
+    (`tensorGemm true false …`) or `Tensor.conjTransposeMatMul`/`View.conjTransposeMatMul`.
+  - (b1) one GEMM per k′. Replace with one `tensorGemm` with `bs = h(nk)`: the Gram matrices `D[k′]ᴴ D[k′]` and the
+    contraction `Y · D_{k′}` (`gemmRightInto`, `gemmLeftTInto`) become one call each. Caveat (its s6 section): `D[k′] =
+    R_{k′}ᴴ T_{k′}` has a different `m` per k′, so `D` itself needs the rotations stacked or padded, or a grouped batched
+    product, which is (b2)/(f) and out of scope here.
+  - (c) `Impl.maxAbs` (5 calls, a host loop, 3 temporaries, rounded squares). Replace with `x.cmapMax fun z =>
+    RCOps.cabs z` (`cmapMax_eq_foldl`): exact `cabs`, defined on `Fin (n + 1)`, so the caller handles the empty case.
+  - (d) the zero tensor / `beta = 0` of `gemmMid` (`Sympert/Internal/Impl/Kernels.lean`, "into a zero tensor (one fill,
+    gap (d))"). Replace with `tensorGemm … none` into an existing destination, or a `New` product; `Tensor.matMul` and
+    `View.matMul` no longer fill.
+  - The direct calls to port: `Sympert/Internal/Impl/Kernels.lean` lines 271, 284, 307, 320, 333
+    (`TensorRingOps.tensorGemm (Ks := Cs) 1 0 …` in `gemmTInto`, `gemmTSliceInto`, `gemmRightInto`, `gemmLeftTInto`,
+    `gemmMid`: it becomes `false false 1 (some 0 | none) …` with batch layouts), and `Sympert/Internal/Spec/Kernels.lean`
+    `get_gemm_at` (line 188) and `get_gemm_outside` (line 215), which rewrite with `TensorRingOps.get_tensorGemm`: the
+    statement now has the batch index, `starIf` and the `Option` match.
+  - (b2), (e), (f) remain for the gather plan.
+- **LeanAD G33** (`~/Documents/NumLeanAD/ai/notes/numlean_gaps.md`, section G33; the rule in
+  `NumLeanAD/Rules/NumLean/VecFwd.lean`, "`*ᵥ`: the forward derivative per column", which applies `matMul` per column and
+  reassembles with `ofCols`). `C[i, l, m] = Σ_j A[i, j, m] B[j, l]` and `Σ_j A[i, j] B[j, l, m]` are one
+  `tensorGemm`/`tensorGemmNew` with `bs = h(nM)` and the constant operand shared (batch stride 0), or one
+  `View.batchMatMul` with a broadcast view; this replaces the per-column `matMul` and `ofCols`. Output order:
+  `tensorGemmNew`/`View.batchMatMul` put the batch first (`M × I × L`); the `(I × L) × M` order of G33 needs
+  `tensorGemm … none` with that `cmap` into an existing buffer. Also, by the layout arithmetic (strides, not run): with
+  one operand shared the product needs no batch. In `Σ_j A[i, j] B[j, l, m]` the pair `(l, m)` is a column group
+  `js = h(nL, nM)` of `B` (strides `M`, `1`, inner stride `L · M`), so it is one unbatched `tensorGemmNew` whose
+  row-major output is exactly `[I, L, M]`; in `Σ_j A[i, j, m] B[j, l]` the pair `(i, m)` is a row group `is = h(nI, nM)`
+  (strides `J · M`, `1`, inner stride `M`), whose row-major output is `[I, M, L]`. The sparse half of G33
+  (`SparseVector`) is not covered.
+
 ## Out of scope
 
 Batch chosen through a lookup map (S2), resident gather (S7), segmented gather (Sympert f): the gather plan after
