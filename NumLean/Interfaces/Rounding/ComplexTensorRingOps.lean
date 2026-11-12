@@ -26,7 +26,9 @@ are what these two rules give when composed along the kernels.
 
 Every field assumes that the computed value is finite (`RCOps.IsFinite`). Operands are read
 through their layouts (`Tensor.atLayout`) and sums run over the index tuples `FinHTuple shape`,
-as in `LawfulRoundingTensorRingOps`; `tensorDot` is sesquilinear (`∑ conj xⱼ * yⱼ`).
+as in `LawfulRoundingTensorRingOps`; `tensorDot` is sesquilinear (`∑ conj xⱼ * yⱼ`). The
+conjugation flags of `tensorGemv`/`tensorGemm` appear in the exact values as `starIf` on the
+represented entries (exact conjugation, the same norms), and `beta = none` as `β' = 0`.
 -/
 
 namespace NumLean
@@ -148,11 +150,15 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
       ((1 + u) * (1 + μ) ^ 2 - 1) * ‖α'‖ * ‖x'‖ * ‖y'‖ + u * ‖A'‖ +
         (1 + u) * ((1 + μ) * ‖y'‖ + 1) * κ
 
-  /-- `‖fl(α Σⱼ Aᵢⱼ xⱼ + β yᵢ) - (α Σⱼ Aᵢⱼ xⱼ + β yᵢ)‖
-  ≤ ((1+u)(1+μ)(1+√2 γ(N+1)) - 1) ‖α‖ Σⱼ ‖Aᵢⱼ‖ ‖xⱼ‖ + ((1+u)(1+μ) - 1) ‖β‖ ‖yᵢ‖
-  + (1+u)((1+μ) ‖α‖ cdotAbsErr R N + 2κ)`, `N = cols.numel`. -/
+  /-- `‖fl(α Σⱼ op(A)ᵢⱼ xⱼ + β yᵢ) - (α Σⱼ op(A)ᵢⱼ xⱼ + β yᵢ)‖
+  ≤ ((1+u)(1+μ)(1+√2 γ(N+1)) - 1) ‖α‖ Σⱼ ‖op(A)ᵢⱼ‖ ‖xⱼ‖ + ((1+u)(1+μ) - 1) ‖β‖ ‖yᵢ‖
+  + (1+u)((1+μ) ‖α‖ cdotAbsErr R N + 2κ)`, `N = cols.numel`.
+
+  `op(A)ᵢⱼ = starIf conjA Aᵢⱼ`: the conjugation is exact, so the exact value has the conjugated
+  entries of `A`, with the same norms. `beta = none` is the value `β = 0`: `y` is not read and the
+  `β yᵢ` terms vanish. -/
   tensorGemv_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : K)
+    (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
@@ -162,11 +168,11 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (TensorRingOps.tensorGemv (Ks := Ks) alpha beta A amap x xmap y ymap hymap).atLayout
-      ymap i
+    let out := (TensorRingOps.tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap
+      hymap).atLayout ymap i
     let α' := RCOps.toComplex alpha
-    let β' := RCOps.toComplex beta
-    let A' := fun j : FinHTuple cols => RCOps.toComplex (A.atLayout amap (i.prod j))
+    let β' := (beta.map RCOps.toComplex).getD 0
+    let A' := fun j : FinHTuple cols => starIf conjA (RCOps.toComplex (A.atLayout amap (i.prod j)))
     let x' := fun j : FinHTuple cols => RCOps.toComplex (x.atLayout xmap j)
     let y' := RCOps.toComplex (y.atLayout ymap i)
     RCOps.IsFinite out → Rounding.GammaValid u (N + 2) →
@@ -176,26 +182,33 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
         ((1 + u) * (1 + μ) - 1) * ‖β'‖ * ‖y'‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ)
 
-  /-- The `tensorGemv_error_le` bound entrywise for `C ← α A B + β C`, with `N = ks.numel`. -/
-  tensorGemm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {js : Shape rj}
-    {ks : Shape rk}
-    (alpha beta : K)
-    (A : Tensor K (Fin an)) (amap : Layout (.prod is ks) h(an))
-    (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
-    (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn))
-    (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js) :
+  /-- The `tensorGemv_error_le` bound entrywise for the batched
+  `C[b] ← α op(A[b]) op(B[b]) + β C[b]`, with `N = ks.numel`, at the batch index `b`.
+
+  The batch entries are independent: the entry at `b` involves only the operands at `b`.
+  `op(X) = starIf conjX X` entrywise: the conjugation is exact, so the exact value has the
+  conjugated entries, with the same norms. `beta = none` is the value `β = 0`: `C` is not read. -/
+  tensorGemm_error_le {an bn cn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri}
+    {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
+    (hcmap : cmap.Injective) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
     let N := ks.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (TensorRingOps.tensorGemm (Ks := Ks) alpha beta A amap B bmap C cmap hcmap).atLayout
-      cmap (i.prod j)
+    let out := (TensorRingOps.tensorGemm (Ks := Ks) conjA conjB alpha beta A amap B bmap C cmap
+      hcmap).atLayout cmap (b.prod (i.prod j))
     let α' := RCOps.toComplex alpha
-    let β' := RCOps.toComplex beta
-    let A' := fun k : FinHTuple ks => RCOps.toComplex (A.atLayout amap (i.prod k))
-    let B' := fun k : FinHTuple ks => RCOps.toComplex (B.atLayout bmap (k.prod j))
-    let C' := RCOps.toComplex (C.atLayout cmap (i.prod j))
+    let β' := (beta.map RCOps.toComplex).getD 0
+    let A' := fun k : FinHTuple ks =>
+      starIf conjA (RCOps.toComplex (A.atLayout amap (b.prod (i.prod k))))
+    let B' := fun k : FinHTuple ks =>
+      starIf conjB (RCOps.toComplex (B.atLayout bmap (b.prod (k.prod j))))
+    let C' := RCOps.toComplex (C.atLayout cmap (b.prod (i.prod j)))
     RCOps.IsFinite out → Rounding.GammaValid u (N + 2) →
     ‖RCOps.toComplex out - (α' * ∑ k : FinHTuple ks, A' k * B' k + β' * C')‖ ≤
       ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
