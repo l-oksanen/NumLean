@@ -138,7 +138,10 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     included (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`), because
     its laws only fix the evaluation order (`f` entry by entry, the sum as `Vector.tensorSum`, the
     maximum as a left `Fin.foldl`) and add no arithmetic law; the order is a trusted property of the
-    run-time loops, see [Run-time fast paths](#run-time-fast-paths). The matrix products
+    run-time loops, see [Run-time fast paths](#run-time-fast-paths). `LawfulComplexTensorKernelOps`
+    (the complex maps, with a real result for the reductions) is the same: lawful on every storage,
+    floats included (`instLawfulComplexTensorKernelOpsOfArrayType`), because it only fixes the
+    evaluation order; see [Complex element-wise code](#complex-element-wise-code-tensorcmap). The matrix products
     (`tensorGemm` with its batch group and conjugation flags, the fresh-output `tensorGemmNew`, and
     the user functions on top of them) are in [Matrix products](#matrix-products-batch-conjugation-fresh-outputs).
     See [Finite-precision guarantees](#finite-precision-guarantees).
@@ -199,7 +202,11 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `mapStrided`, `zipStrided`, `mapSumStrided` and `mapMaxStrided`, `@[specialize]`d on the
     callback so that `f` is inlined (no closure, no float boxed, no `KernelExpr`:
     `Tests/TensorKernelIR.lean`). At `Buffer`, a layout that is the whole storage in order runs
-    `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Data/Buffer/TensorKernel.lean`).
+    `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Data/Buffer/TensorKernel.lean`). The complex
+    kernels (`ComplexTensorKernelOps`: `Tensor.cmap`, `czipWith`, `cmapMax`, `cmapSum`) run on the
+    same loops, relaxed to need only `ArrayType` (`mapStrided`, `zipStrided`) and a real sum or
+    maximum (`mapSumStrided`, `mapMaxStrided`); see [Complex element-wise
+    code](#complex-element-wise-code-tensorcmap).
   - **Real action on complex tensors.** `r • x`, `Axpy.axpy r x y` and `inner R x y` with a real
     `r : R` are written once, generically over `[RCOps R K] [ComplexPairOps R K]` on `Buffer K`
     storage (`Tensor.realScal`, `realAxpy`, `realInner`,
@@ -393,8 +400,12 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `ComplexTensorKernelOps` (`ArrayType.complexTensorMap`, `complexTensorZip`,
     `complexTensorMapMax`, `complexTensorMapSum`) are the trusted refinement of
     `instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer` and
-    `instLawfulComplexTensorKernelOpsOfArrayType`, and through the real ones of
-    `LawfulRealModelOps` at `Float64` and `Float32`. These state exact float
+    `instLawfulComplexTensorKernelOpsOfArrayType`. The model classes take their kernel laws from
+    these instances: `LawfulRealModelOps` through its parent `LawfulTensorKernelOps` and
+    `LawfulComplexModelOps` through its parent `LawfulComplexTensorKernelOps`. (The instances of
+    the two lawful model classes themselves are only at `ℝ` and `ℂ`,
+    `Data/Scalars/Real/RealModel.lean`; the float storages have the kernel instances and no lawful
+    model instance.) These state exact float
     equalities: `tensorMapSum = Vector.tensorSum (xs.toVector.map f) xmap` (for the complex
     instance in the real scalar, from `(0 : R)`) and the left `Fin.foldl` of `ROps.max`. They hold for the compiled code only on the assumption that the
     strided loops and the `Buffer.mapInPlace`/`zipWithInPlace` fast path compute `f` entry by
@@ -404,8 +415,10 @@ assumption that makes it sound. The ones that reinterpret or trust:
     the logic checks this; it is pinned by `Tests/TensorKernelLayouts.lean`,
     `Tests/ComplexTensorKernelLayouts.lean`, `Tests/TensorKernelBuffer.lean` and
     `Tests/TensorKernel.lean`, which compare the compiled
-    results bit for bit with the specifications, and by `Tests/TensorKernelIR.lean` (no tree, no
-    closure, no boxing in the loops).
+    results bit for bit with the specifications, by `Tests/ComplexTensorMap.lean` (the complex
+    maps, the maximum modulus and the Frobenius sum, bit-equal to `Tensor.ofFn`/`Fin.foldl`
+    references), and by `Tests/TensorKernelIR.lean` and `Tests/ComplexTensorKernelIR.lean` (no
+    tree, no closure, no boxing in the loops; the one leftover of the complex one is below).
 
 ## Matrix products: batch, conjugation, fresh outputs
 
@@ -567,6 +580,81 @@ ignores `k` and the parameters: no `KernelExpr`, no closure, no boxed float (`Te
 it is lawful (`LawfulTensorKernelOps`), bit for bit. A device storage prints `k`
 (`KernelExpr.toCExpr`) as one kernel and passes the parameters as arguments; whether its instance is
 lawful depends on its `exp`, `sin`, ... being the ones of `ROps`.
+
+### Complex element-wise code: `Tensor.cmap`
+
+The complex kernels (`NumLean/Data/Tensor/ComplexMap.lean`) are written the same way, with a `c`
+prefix: `x.cmap f` and `x.czipWith f y` map complex entries to complex entries, `x.cmapMax f` (on
+`Fin (n + 1)`, as `mapMax`) and `x.cmapSum f` take `f : K → R` and return the real scalar `R`
+without building the mapped tensor. The maximum modulus of a complex tensor and its squared
+Frobenius norm are one call each (`maxAbsC64`, `frobC64` of `Tests/ComplexTensorMap.lean`, quoted
+verbatim, there checked bit for bit against `Fin.foldl` references):
+
+```lean
+def maxAbsC64 (x : Complex64^[4]) : Float64 :=
+  x.cmapMax fun z => RCOps.cabs z
+
+def frobC64 (x : Complex64^[4]) : Float64 :=
+  x.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
+```
+
+The `c` prefix is there because the real `map`, `zipWith`, `mapMax` and `mapSum` are bound to
+`ROps K` and `KernelExpr` (one scalar type), and a function like `cabs : K → R` crosses between two
+types; one name could not serve both without changing the real API.
+
+**What `compile_kernel` accepts.** A complex kernel is a tree of two sorts
+(`NumLean/Interfaces/Kernel/ComplexExpr.lean`): `ComplexKernelExpr R K nvar nrparam ncparam` for
+values of `K` (inputs, `+ - * /`, unary `-`, `conj`, literals, and `make` from two real trees) and
+`RealKernelExpr R K nvar nrparam ncparam` for values of `R` (the real operations of `KernelExpr`,
+and the crossings `re`, `im`, `cabs` of a complex subtree). There is no real input variable: every
+input is complex, and its real part is `RCOps.re z`. The matching is structural, as for real
+kernels. `RCOps.cexp` and the other complex elementary functions are not supported; the error is
+pinned by `Tests/ComplexKernelExpr.lean`, and quoted verbatim from its `#guard_msgs` (for
+`fun z : Complex64 => z + RCOps.cexp z`):
+
+```
+error: could not synthesize default value for parameter '_hk' using tactics
+---
+error: compile_kernel: unsupported complex term
+  RCOps.cexp (vars 0)
+Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `star`, `RCOps.make`, `RCOps.re`, `RCOps.im`, `RCOps.cabs`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+```
+
+The projection `Complex64.re` is not accepted for `RCOps.re` (also pinned there: `unsupported real
+term` at `(vars 0).re`): write `RCOps.re z`. Captured scalars of either sort become parameters, a
+real one in `rparams` and a complex one in `cparams`, whatever their values. A closed compound is
+one parameter of its own type: `RCOps.cabs c` is one real parameter (and `c` is not collected),
+`RCOps.make s t` one complex parameter. A `have`-bound scalar stays a variable in the parameter
+vector and a `let`-bound one is replaced by its value, as for real kernels; kernels compile under
+`fun c =>` and `do` loops.
+
+**Laws.** `Tensor.getElem_cmap` and `getElem_czipWith` (`@[simp]`: `(x.cmap f)[i] = f x[i]`),
+`cmap_eq_ofFn`, `czipWith_eq_ofFn`, `cmapMax_eq_foldl` (the left fold of `ROps.max` from
+`f x[0]`), `cmapSum_eq_foldl` and `cmapSum_eq_foldl_fin` (the left fold of `+`
+in `R` from `0`) need `[LawfulComplexTensorKernelOps Ks K]`. As for the real kernels they mention
+`f` only, never the tree: `compile_kernel` only has to make the kernel agree with `f`.
+
+**Classes.** `ComplexTensorKernelOps Ks K` (`NumLean/Interfaces/ComplexTensorKernel.lean`, over
+`[RCOps R K] [ArrayType Ks K]`) has the methods `tensorMap` and `tensorZip` (complex to complex)
+and `tensorMapMax` and `tensorMapSum` (complex to `R`); each takes `f`, the tree and the two
+parameter vectors. The generic host instance `instComplexTensorKernelOpsOfArrayType` and its
+lawful instance `instLawfulComplexTensorKernelOpsOfArrayType` are in
+`NumLean/Data/ArrayType/ComplexTensorKernel.lean`. `ComplexModelOps` extends
+`ComplexTensorKernelOps` and `LawfulComplexModelOps` extends `LawfulComplexTensorKernelOps`;
+`Complex64`, `Complex32` and `ℂ` write no kernel field and get the kernels from the generic
+instance.
+
+**Host and device.** The host runs `f` in the shared strided loops `mapStrided`, `zipStrided`,
+`mapSumStrided` and `mapMaxStrided` (`NumLean/Data/ArrayType/StridedTensorKernel.lean`) and ignores
+the tree: no closure, no tree and no boxed float in the loop (`Tests/ComplexTensorKernelIR.lean`,
+an IR check in the build). Known leftover of the generic path: `Complex64.abs` is not inlined, so
+`cmapMax` of `cabs` builds one `Complex64` constructor per element (the pin allows exactly that
+one); the `cmapSum` loop is clean. A device prints the trees. The reference printer is
+`ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` (`Kernel/ComplexCExpr.lean`): C99
+`<complex.h>` spelling, with the names of the operations from a `ComplexKernelCNames` (the tables
+`ComplexKernelCNames.cComplex64` and `cComplex32`, in `Data/Scalars/Complex64/Kernel.lean` and
+`Complex32/Kernel.lean`). A backend without complex types (OpenCL C) prints its own expression
+from the trees.
 
 ## Coordinates
 
