@@ -448,6 +448,58 @@ doc. The result is wrapped by `tensorOfData`, which trusts that the size of `C` 
     | true, false => gemmWithBeta star (fun b => b) alpha beta A amap B bmap C.data cmap
     | true, true => gemmWithBeta star star alpha beta A amap B bmap C.data cmap
 
+/-- Run-time body of `ArrayType.tensorGemvNew` (`alpha * op(A) x` into a fresh dense output, `op(A)`
+conjugated when `conjA`), attached with `@[implemented_by]`. The flag is resolved here, once per
+call, into the operand map. The result is allocated once, empty, with capacity `rows.numel`; the
+loops are `gemvRun` at the row-major layout of `rows` with `store := push`, so no zero fill and no
+read of the destination.
+
+Trusted, as in `layoutGatherImpl`: the walks visit the rows `i` in row-major order (outer axes
+first, the last leaf innermost) and push once per row, so the `k`-th push is entry `k`, which is the
+entry at the row-major flat index `k` of the output layout. An empty row shape pushes nothing, so
+the size of the result is `rows.numel` (`tensorOfData`). -/
+@[inline] unsafe def tensorGemvNewImpl {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
+    {cols : Shape rc} (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) : Tensor K (Fin rows.numel) :=
+  let dst : Ks := ArrayType.emptyWithCapacity rows.numel
+  let ymap := FinHTupleMap.rowMajorMap rows
+  tensorOfData <|
+    match conjA with
+    | false =>
+      gemvRun (fun a => a) (fun y _ s => ArrayType.push y s) alpha A amap x xmap dst ymap
+    | true => gemvRun star (fun y _ s => ArrayType.push y s) alpha A amap x xmap dst ymap
+
+/-- Run-time body of `ArrayType.tensorGemmNew` (`alpha * op(A[b]) op(B[b])` for every batch index
+`b`, into a fresh dense output), attached with `@[implemented_by]`. The flags are resolved here,
+once per call, into the operand maps. The result is allocated once, empty, with capacity
+`(bs.prod (is.prod js)).numel`; the loops are `gemmRun` at the row-major layout of
+`bs.prod (is.prod js)` with `store := push`, so no zero fill and no read of the destination.
+
+Trusted, as in `layoutGatherImpl`: the walks visit `(b, i, j)` in row-major order (the batch
+outermost, outer axes first, the last leaf innermost) and push once per entry, so the `k`-th push is
+entry `k`, which is the entry at the row-major flat index `k` of the output layout. An empty shape
+(any extent `0` in `bs`, `is` or `js`) pushes nothing, so the size of the result is
+`(bs.prod (is.prod js)).numel` (`tensorOfData`); an empty `ks` still pushes `0`s. -/
+@[inline] unsafe def tensorGemmNewImpl {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    Tensor K (Fin (bs.prod (is.prod js)).numel) :=
+  let dst : Ks := ArrayType.emptyWithCapacity (bs.prod (is.prod js)).numel
+  let cmap := FinHTupleMap.rowMajorMap (bs.prod (is.prod js))
+  tensorOfData <|
+    match conjA, conjB with
+    | false, false =>
+      gemmRun (fun a => a) (fun b => b) (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
+    | false, true =>
+      gemmRun (fun a => a) star (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
+    | true, false =>
+      gemmRun star (fun b => b) (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
+    | true, true =>
+      gemmRun star star (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
+
 end Wrappers
 
 end ArrayType

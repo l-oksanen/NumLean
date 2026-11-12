@@ -271,7 +271,7 @@ theorem tensorGemm_conj_eq [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
 
 /-- The fresh-output `tensorGemv` equals `tensorGemv` at `none` into any destination `y` with the
 row-major layout: the destination is never read and the layout covers every entry. -/
-theorem tensorGemvNew_eq_tensorGemv [AddCommMonoid K] [Mul K] [Star K] {an xn : Nat}
+theorem tensorGemvNew_eq_tensorGemv [Add K] [Mul K] [Zero K] [Star K] {an xn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (conjA : Bool) (alpha : K)
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
@@ -283,13 +283,14 @@ theorem tensorGemvNew_eq_tensorGemv [AddCommMonoid K] [Mul K] [Star K] {an xn : 
   apply Vector.ext
   intro idx hidx
   have h := FinHTupleMap.mem_rangeNat_rowMajorMap rows hidx
-  unfold tensorGemvNew
-  rw [getElem_tensorGemv, getElem_tensorGemv]
+  unfold tensorGemvNew tensorGemv
+  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap rows),
+    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap rows)]
   simp only [h, ↓reduceDIte]
 
 /-- The fresh-output `tensorGemm` equals `tensorGemm` at `none` into any destination `C` with the
 row-major layout: the destination is never read and the layout covers every entry. -/
-theorem tensorGemmNew_eq_tensorGemm [AddCommMonoid K] [Mul K] [Star K] {an bn : Nat}
+theorem tensorGemmNew_eq_tensorGemm [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
     {rb ri rj rk : Rank}
     {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (conjA conjB : Bool) (alpha : K)
@@ -304,8 +305,9 @@ theorem tensorGemmNew_eq_tensorGemm [AddCommMonoid K] [Mul K] [Star K] {an bn : 
   apply Vector.ext
   intro idx hidx
   have h := FinHTupleMap.mem_rangeNat_rowMajorMap (bs.prod (is.prod js)) hidx
-  unfold tensorGemmNew
-  rw [getElem_tensorGemm, getElem_tensorGemm]
+  unfold tensorGemmNew tensorGemm
+  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap _),
+    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap _)]
   simp only [h, ↓reduceDIte]
 
 /-- Entry `i` of `tensorGemvNew`, at the flat row-major index of `i`. -/

@@ -123,6 +123,28 @@ def tensorGemm [Star K] {an bn cn : Nat} {rb ri rj rk : Rank}
   ofVector (Vector.tensorGemm conjA conjB alpha beta A.toVector amap B.toVector bmap C.toVector
     cmap hcmap)
 
+/-- Matrix vector product into a fresh dense output, `alpha * op(A) x` in the row-major order of
+`rows`: `Vector.tensorGemvNew`. The run-time body allocates the result once and pushes the entries
+in that order, with no zero fill. -/
+@[implemented_by tensorGemvNewImpl]
+def tensorGemvNew [Star K] {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) : Tensor K (Fin rows.numel) :=
+  ofVector (Vector.tensorGemvNew conjA alpha A.toVector amap x.toVector xmap)
+
+/-- Batched matrix product into a fresh dense output, `alpha * op(A[b]) op(B[b])` in the row-major
+order of `(b, i, j)`: `Vector.tensorGemmNew`. The run-time body allocates the result once and pushes
+the entries in that order, with no zero fill. -/
+@[implemented_by tensorGemmNewImpl]
+def tensorGemmNew [Star K] {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    Tensor K (Fin (bs.prod (is.prod js)).numel) :=
+  ofVector (Vector.tensorGemmNew conjA conjB alpha A.toVector amap B.toVector bmap)
+
 /-! ### Refinement equations -/
 
 theorem tensorSum_eq_vector_tensorSum {r : Rank} {n : Nat} {shape : Shape r}
@@ -189,6 +211,53 @@ theorem toVector_tensorGemm [Star K] {an bn cn : Nat} {rb ri rj rk : Rank}
       Vector.tensorGemm conjA conjB alpha beta A.toVector amap B.toVector bmap C.toVector cmap
         hcmap :=
   toVector_ofVector _
+
+theorem toVector_tensorGemvNew [Star K] {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
+    {cols : Shape rc} (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
+    (tensorGemvNew conjA alpha A amap x xmap).toVector =
+      Vector.tensorGemvNew conjA alpha A.toVector amap x.toVector xmap :=
+  toVector_ofVector _
+
+theorem toVector_tensorGemmNew [Star K] {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    (tensorGemmNew conjA conjB alpha A amap B bmap).toVector =
+      Vector.tensorGemmNew conjA conjB alpha A.toVector amap B.toVector bmap :=
+  toVector_ofVector _
+
+/-- The fresh-output `tensorGemv` is `tensorGemv` at `none` into any destination `y` with the
+row-major layout. -/
+theorem tensorGemvNew_eq_tensorGemv [Star K] {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
+    {cols : Shape rc} (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (y : Tensor K (Fin rows.numel)) :
+    tensorGemvNew conjA alpha A amap x xmap =
+      tensorGemv conjA alpha none A amap x xmap y
+        (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows) := by
+  apply Tensor.toVector_injective
+  rw [toVector_tensorGemvNew, toVector_tensorGemv]
+  exact Vector.tensorGemvNew_eq_tensorGemv conjA alpha A.toVector amap x.toVector xmap y.toVector
+
+/-- The fresh-output `tensorGemm` is `tensorGemm` at `none` into any destination `C` with the
+row-major layout. -/
+theorem tensorGemmNew_eq_tensorGemm [Star K] {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor K (Fin (bs.prod (is.prod js)).numel)) :
+    tensorGemmNew conjA conjB alpha A amap B bmap =
+      tensorGemm conjA conjB alpha none A amap B bmap C
+        (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
+        (FinHTupleMap.injective_rowMajorMap _) := by
+  apply Tensor.toVector_injective
+  rw [toVector_tensorGemmNew, toVector_tensorGemm]
+  exact Vector.tensorGemmNew_eq_tensorGemm conjA conjB alpha A.toVector amap B.toVector bmap
+    C.toVector
 
 /-! ### The kernels at layout positions
 

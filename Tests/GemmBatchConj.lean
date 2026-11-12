@@ -16,6 +16,10 @@ parts of a `Complex64`) against
 * the `false, false` call on operands with `star` applied first (conjugation flags);
 * the `false, false` call (real scalars ignore the flags);
 * the `some 0` call on a zero destination (`beta := none` on a destination filled with `NaN`).
+* the fresh-output `ArrayType.tensorGemmNew`/`tensorGemvNew` (generic loops, one allocation, entries
+  pushed in walk order) against `ArrayType.tensorGemm`/`tensorGemv … none` on a `NaN` destination at
+  the row-major layout of the output, and against `Vector.tensorGemmNew`/`tensorGemvNew`, for every
+  flag combination, including outputs with an extent-0 axis and an empty `k` group.
 
 The batched cases cover a rank-1 and a rank-2 batch shape, row-major and transposed operands,
 a shared operand (batch stride 0) and sizes that reach the native panel path (`nj ≥ 4`). -/
@@ -187,6 +191,38 @@ def gemmCase (S : TestScalar Ks K) (name : String) {rb ri rj rk : Rank}
   check s!"{nm}: none, flags" <|
     tBits S (cls true false none A0 B0 Cnan) == tBits S (cls false false (some 0) (starIfT true A0) B0 Czero)
 
+/-- One fresh-output GEMM configuration: `ArrayType.tensorGemmNew` for every flag combination against
+`ArrayType.tensorGemm … none` on a `NaN` destination at the row-major layout of the output, and
+against the `Vector` reference model. -/
+def gemmNewCase (S : TestScalar Ks K) (name : String) {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (A : LayoutOf (.prod bs (.prod is ks))) (B : LayoutOf (.prod bs (.prod ks js))) : IO Unit := do
+  let A0 := S.tensor A.1 1
+  let B0 := S.tensor B.1 2
+  let alpha : K := (S.tensor 1 4).toVector[0]
+  let cmap := FinHTupleMap.rowMajorMap (bs.prod (is.prod js))
+  let hc := FinHTupleMap.injective_rowMajorMap (bs.prod (is.prod js))
+  let Cnan : Tensor K (Fin (bs.prod (is.prod js)).numel) := Tensor.ofFn fun _ => S.nan
+  let nm := s!"GEMM new {name}"
+  for cA in [false, true] do
+    for cB in [false, true] do
+      let new := ArrayType.tensorGemmNew (Ks := Ks) cA cB alpha A0 A.2 B0 B.2
+      let viaNone := ArrayType.tensorGemm (Ks := Ks) cA cB alpha none A0 A.2 B0 B.2 Cnan cmap hc
+      let ref := NumLean.Vector.tensorGemmNew cA cB alpha A0.toVector A.2 B0.toVector B.2
+      check s!"{nm}: new = none on NaN {cA} {cB}" <| tBits S new == tBits S viaNone
+      check s!"{nm}: new = reference {cA} {cB}" <| tBits S new == vBits S ref
+      check s!"{nm}: new has no NaN {cA} {cB}" <| !(new.toVector.toArray.any S.isNaN)
+
+/-- The fresh-output GEMM configurations for one batch shape and one matrix size. -/
+def gemmNewSuite (S : TestScalar Ks K) (label : String) {rb ri rj rk : Rank}
+    (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk) : IO Unit := do
+  gemmNewCase S s!"{label} rm·rm" (rmOp (bs.prod (is.prod ks))) (rmOp (bs.prod (ks.prod js)))
+  gemmNewCase S s!"{label} tr·rm" (trOp bs is ks) (rmOp (bs.prod (ks.prod js)))
+  gemmNewCase S s!"{label} rm·tr" (rmOp (bs.prod (is.prod ks))) (trOp bs ks js)
+  gemmNewCase S s!"{label} tr·tr" (trOp bs is ks) (trOp bs ks js)
+  gemmNewCase S s!"{label} rm·shared" (rmOp (bs.prod (is.prod ks))) (sharedOp bs (ks.prod js))
+  gemmNewCase S s!"{label} shared·rm" (sharedOp bs (is.prod ks)) (rmOp (bs.prod (ks.prod js)))
+
 /-- The GEMM configurations for one batch shape and one matrix size. -/
 def gemmSuite (S : TestScalar Ks K) (label : String) {rb ri rj rk : Rank}
     (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk) : IO Unit := do
@@ -245,6 +281,34 @@ def gemvCase (S : TestScalar Ks K) (name : String) {ra rc : Rank} {rows : Shape 
   check s!"{nm}: none, flag" <|
     tBits S (cls true none A0 ynan) == tBits S (cls false (some 0) (starIfT true A0) yzero)
 
+/-- One fresh-output GEMV configuration: `ArrayType.tensorGemvNew` for both flags against
+`ArrayType.tensorGemv … none` on a `NaN` destination at the row-major layout of `rows`, and against
+the `Vector` reference model. -/
+def gemvNewCase (S : TestScalar Ks K) (name : String) {ra rc : Rank} {rows : Shape ra}
+    {cols : Shape rc} (A : LayoutOf (.prod rows cols)) (x : LayoutOf cols) : IO Unit := do
+  let A0 := S.tensor A.1 1
+  let x0 := S.tensor x.1 2
+  let alpha : K := (S.tensor 1 4).toVector[0]
+  let ymap := FinHTupleMap.rowMajorMap rows
+  let hy := FinHTupleMap.injective_rowMajorMap rows
+  let ynan : Tensor K (Fin rows.numel) := Tensor.ofFn fun _ => S.nan
+  let nm := s!"GEMV new {name}"
+  for cA in [false, true] do
+    let new := ArrayType.tensorGemvNew (Ks := Ks) cA alpha A0 A.2 x0 x.2
+    let viaNone := ArrayType.tensorGemv (Ks := Ks) cA alpha none A0 A.2 x0 x.2 ynan ymap hy
+    let ref := NumLean.Vector.tensorGemvNew cA alpha A0.toVector A.2 x0.toVector x.2
+    check s!"{nm}: new = none on NaN {cA}" <| tBits S new == tBits S viaNone
+    check s!"{nm}: new = reference {cA}" <| tBits S new == vBits S ref
+    check s!"{nm}: new has no NaN {cA}" <| !(new.toVector.toArray.any S.isNaN)
+
+def gemvNewSuite (S : TestScalar Ks K) (label : String) (nr nc : Nat) : IO Unit := do
+  let rows : Shape .leaf := h(nr)
+  let cols : Shape .leaf := h(nc)
+  gemvNewCase S s!"{label} rm" (rmOp (rows.prod cols)) (rmOp cols)
+  gemvNewCase S s!"{label} tr" (trMat rows cols) (rmOp cols)
+  gemvNewCase S s!"{label} strided" (rmOp (rows.prod cols))
+    ⟨2 * nc + 1, FinHTupleMap.strided1D (len := nc) (n := 2 * nc + 1) 1 2 (by omega)⟩
+
 def gemvSuite (S : TestScalar Ks K) (label : String) (nr nc : Nat) : IO Unit := do
   let rows : Shape .leaf := h(nr)
   let cols : Shape .leaf := h(nc)
@@ -268,6 +332,23 @@ def runScalar (S : TestScalar Ks K) (label : String) : IO Unit := do
   gemmSuite S s!"{label} rank-2 shapes" h(2) h(2, 3) h(3, 2) h(2, 2)
   for (nr, nc) in [(7, 13), (2, 5), (11, 3)] do
     gemvSuite S s!"{label} {nr}x{nc}" nr nc
+  -- fresh output
+  for (ni, nj, nk) in [(3, 5, 7), (1, 4, 3), (5, 9, 6), (2, 13, 70)] do
+    let tag := s!"{label} {ni}x{nj}x{nk}"
+    gemmNewSuite S s!"{tag} batch h(3)" h(3) h(ni) h(nj) h(nk)
+    gemmNewSuite S s!"{tag} batch h(2,3)" h(2, 3) h(ni) h(nj) h(nk)
+  gemmNewSuite S s!"{label} rank-0 batch" h() h(3) h(5) h(7)
+  gemmNewSuite S s!"{label} rank-2 shapes" h(2) h(2, 3) h(3, 2) h(2, 2)
+  -- an extent-0 axis in the output (batch, rows, columns) and an empty `k` group
+  gemmNewSuite S s!"{label} empty batch" h(0) h(3) h(4) h(5)
+  gemmNewSuite S s!"{label} empty rows" h(2) h(0) h(4) h(5)
+  gemmNewSuite S s!"{label} empty cols" h(2) h(3) h(0) h(5)
+  gemmNewSuite S s!"{label} empty rank-0 batch cols" h() h(3) h(0) h(5)
+  gemmNewSuite S s!"{label} empty k" h(2) h(3) h(4) h(0)
+  gemmNewSuite S s!"{label} empty k rank-0 batch" h() h(3) h(4) h(0)
+  gemmNewSuite S s!"{label} empty k and rows" h(2) h(0) h(4) h(0)
+  for (nr, nc) in [(7, 13), (2, 5), (11, 3), (0, 4), (3, 0), (0, 0)] do
+    gemvNewSuite S s!"{label} {nr}x{nc}" nr nc
 
 end Generic
 
