@@ -221,18 +221,21 @@ run the `tests` executable, the runtime result rests on the step reports (`tests
 - Expected bit-equality with master: the old `matMul` filled `0` and ran `some 0`, i.e. `s + 0 * c` with `c = +0`. A
   fold from `+0` is never `-0`, so `s + 0 * 0 = s`, and the new product (`none`) returns the same bits.
 
-## Phase 3: User API: batched and conjugated products
+## Phase 3: User API: batched and conjugated products [done]
 
-- User-facing operations on `Tensor` (and `View` where `matMul` exists): batched matrix product over a leading
+- [x] User-facing operations on `Tensor` (and `View` where `matMul` exists): batched matrix product over a leading
   batch axis, with one operand shared; conjugate-transpose products (`Aᴴ B`, `A Bᴴ`). Check `VMul.lean`,
   `View.lean`, `ViewMatMul.lean` for existing names and extend them before adding new ones. `@[simp]` entry
   lemmas in `x[b, i, j]` form.
-- Benchmark (`Benchmarks/`, gated by `scripts/c_baseline.sh`, idle machine): Sympert's shapes (nBand = 50,
+- [x] Tests (`Tests/BatchConjMatMul.lean`): exact `simp` examples, and bit-for-bit run-time checks at `Float` and
+  `Complex64` over batch 0/1/3, inner dimension 0, strided and transposed views.
+- [x] Benchmark (`Benchmarks/`, gated by `scripts/c_baseline.sh`, idle machine): Sympert's shapes (nBand = 50,
   nG = 2000, batch 64, `Complex64` and `Float64`). Budgets: batched GEMM ≤ 1.0× a loop of single GEMMs over the
   same data (should be faster at small sizes); conjugated GEMM ≤ 1.05× plain GEMM (vs ≈ 1.11× for conj pass +
   GEMM today); `matMul` ≤ master. Numbers recorded in this note, flagged if ungated.
 
-**Exit criterion:** builds, tests, budgets met or the miss explained and accepted by the owner.
+**Exit criterion:** builds, tests, budgets met or the miss explained and accepted by the owner. **Met**: the six
+misses of the gated run 4 are accepted by the owner (see `### Phase 3 results`).
 
 ### Phase 3 decisions
 
@@ -256,6 +259,26 @@ Reasons:
 - A shared operand is a layout with batch stride 0. On `View`, a shared operand is a view whose layout
   ignores the batch coordinate, so there is a single `View.batchMatMul`.
 - The entry lemmas are exact (`LawfulTensorRingOps`), like `getElem_matMul`.
+
+Settled details:
+
+- Each operation is one `tensorGemmNew` call (no loop, replication, conjugation pass or copy). The conjugate
+  products set the flag on the transposed operand (`true false`, `false true`) and read it through
+  `Layout.colMajor` (`Tensor`) or the swapped view layout (`View`), with `.unitBatch` layouts. The shared
+  operands use `…comp (FinHTupleMap.sndMap h(nS) _)`; the lemma `FinHTupleMap.eval_comp_sndMap` is in
+  `FinHTupleMap.lean`.
+- Entry lemmas: `getElem_batchMatMul`, `getElem_batchMatMulSharedLeft`, `getElem_batchMatMulSharedRight`,
+  `getElem_conjTransposeMatMul`, `getElem_matMulConjTranspose` (all `@[simp]`, in `BatchConjMatMul.lean`),
+  `matrixEquiv_conjTransposeMatMul`, `matrixEquiv_matMulConjTranspose`; on views (`ViewMatMul.lean`)
+  `getElem_*_toView` and `*_toView` for all three products. Private helpers `getElem_gemmOut_fin` and
+  `getElem_gemmOutUnit_fin` give an entry of any cast GEMM output, generic in layouts and flags.
+- Write `star (A[j, i])` with parentheses: `star A[j, i]` does not parse (the argument is read as the core
+  single-index `A[j]`). Write sums as `∑ j : Fin 4` / `∑ j : J` so the index type is determined.
+- `BatchConjMatMul.lean` has `{I J L S : Type*}` (not `Type`) so that the lemmas apply to view index types.
+- Index goals over shared or unit-batch layouts need `simp only [FinHTuple.prod, FinHTupleMap.eval_comp_sndMap]`
+  (resp. `FinHTupleMap.eval_unitBatch`) before the main `simp`.
+- Tests compare bit for bit (same left fold over `j` from `0`, `star` exact); the benchmark's harness is
+  copied from `KernelMapBenchmark`, shapes passed as run-time arguments.
 
 ### Phase 3 results
 
@@ -357,6 +380,7 @@ extra work on the new side.
 
 **Phase 3 met (owner's decision, 2026-11-12 17:20):** the owner accepts all six budget misses of the
 gated run 4 listed above; no further benchmark runs and no kernel changes for them.
+Later phases do not re-run this benchmark for these lines.
 
 #### Runs 1 to 3 (superseded by run 4)
 
