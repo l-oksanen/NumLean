@@ -280,6 +280,7 @@ public import NumLean.Mathlib.AdjointSpace.Adjoint
 public import NumLean.Mathlib.AdjointSpace.Basic
 public import NumLean.Mathlib.AdjointSpace.Calculus
 public import NumLean.Mathlib.AdjointSpace.Submodule
+public import NumLean.Mathlib.Algebra.Star.StarIf
 public import NumLean.Mathlib.Analysis.Backward
 public import NumLean.Mathlib.Analysis.Complex.ListSum
 public import NumLean.Mathlib.Analysis.LinearInterp

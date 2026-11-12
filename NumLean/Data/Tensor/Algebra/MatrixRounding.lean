@@ -111,7 +111,7 @@ variable [RingOps R] [Star R] [TensorRingOps Rs R]
 at its output layout. -/
 private theorem getElem_matVecMul_eq_tensorGemv (A : Tensor R (I × J)) (x : Tensor R J) (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
-      (tensorGemv (Ks := Rs) (K := R) (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
+      (tensorGemv (Ks := Rs) (K := R) false (1 : R) (some 0) (rows := h(nI)) (cols := h(nJ))
         A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
         x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
         (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
@@ -123,22 +123,32 @@ private theorem getElem_matVecMul_eq_tensorGemv (A : Tensor R (I × J)) (x : Ten
   apply getElem_nat_congr
   simp [toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id, HTuple.toScalar]
 
-/-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry `⟨h(i), _⟩.prod ⟨h(k), _⟩` of the
-`tensorGemm` call of `matMul`, at its output layout. -/
+/-- A layout read through the rank-0 batch axis ignores the batch tuple. -/
+private theorem eval_unitBatch_prod {p q : HTuple.Profile} {src : HTuple Nat p}
+    {dst : HTuple Nat q} (f : FinHTupleMap src dst) (b : FinHTuple h()) (x : FinHTuple src) :
+    f.unitBatch (b.prod x).val = f x.val :=
+  FinHTupleMap.eval_unitBatch f _
+
+/-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry `⟨h(), _⟩.prod (⟨h(i), _⟩.prod ⟨h(k), _⟩)`
+(the rank-0 batch, then the row and column) of the `tensorGemm` call of `matMul`, at its output
+layout. -/
 private theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : Fin nI) (k : Fin nL) :
     (A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k] =
-      (tensorGemm (Ks := Rs) (K := R) (1 : R) 0 (is := h(nI)) (js := h(nL)) (ks := h(nJ))
-        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1))
+      (tensorGemm (Ks := Rs) (K := R) false false (1 : R) (some 0) (is := h(nI)) (js := h(nL))
+        (ks := h(nJ))
+        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).unitBatch
+        B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
         (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R))
-        ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-        (by grind))[(((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-          ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nL))).val :
+        ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1)).unitBatch
+        (by grind))[((((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1)).unitBatch)
+          ((⟨h(), trivial⟩ : FinHTuple h()).prod
+            ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nL)))).val :
             Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
   simp only [VMul.vmul, matMul]
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat]
   apply getElem_nat_congr
+  simp only [eval_unitBatch_prod]
   simp [toFin_fromFin, toFin_prod, Layout.rowMajor,
     FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
     HTuple.leaf_toScalar, FinHTuple.prod]
@@ -263,7 +273,7 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
           ∑ j : Fin nJ,
             |toReal (A[fromFin (I := I) i, fromFin (I := J) j])| * |toReal (x[fromFin (I := J) j])| +
         Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 := by
-  have hlaw := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Rs) (R := R) (1 : R) 0
+  have hlaw := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Rs) (R := R) false (1 : R) (some 0)
     (rows := h(nI)) (cols := h(nJ))
     A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
     x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
@@ -272,7 +282,8 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
   simp only [atLayout_def] at hlaw
   rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin] at hlaw
   rw [← getElem_matVecMul_eq_tensorGemv] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
+  simp only [Option.map_some, Option.getD_some, LawfulRoundingROps.toReal_one,
+    LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
   convert hlaw using 3
   · exact Finset.sum_congr rfl fun j _ => by
       rw [getElem_flat_rowMajor_cast]
@@ -426,17 +437,19 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
           ∑ j : Fin nJ, |toReal (A[fromFin (I := I) i, fromFin (I := J) j])| *
             |toReal (B[fromFin (I := J) j, fromFin (I := L) k])| +
         Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 := by
-  have hlaw := LawfulRoundingTensorRingOps.tensorGemm_error_le (Ks := Rs) (R := R) (1 : R) 0
-    (is := h(nI)) (js := h(nL)) (ks := h(nJ))
-    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-    B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1))
+  have hlaw := LawfulRoundingTensorRingOps.tensorGemm_error_le (Ks := Rs) (R := R) false false (1 : R)
+    (some 0) (is := h(nI)) (js := h(nL)) (ks := h(nJ))
+    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).unitBatch
+    B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
     (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R))
-    ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-    (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [atLayout_def, ← getElem_matMul_eq_tensorGemm]) hn
+    ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1)).unitBatch
+    (by grind) ⟨h(), trivial⟩ ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [atLayout_def, ← getElem_matMul_eq_tensorGemm]) hn
   simp only [atLayout_def] at hlaw
   rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin] at hlaw
   rw [← getElem_matMul_eq_tensorGemm] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
+  simp only [Option.map_some, Option.getD_some, LawfulRoundingROps.toReal_one,
+    LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero,
+    eval_unitBatch_prod] at hlaw
   convert hlaw using 3
   · exact Finset.sum_congr rfl fun j _ => by
       rw [getElem_flat_rowMajor_cast]
