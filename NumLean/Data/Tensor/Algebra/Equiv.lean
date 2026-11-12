@@ -65,6 +65,15 @@ private theorem rowMajorCast2D_mem_toFin {I J m n} [IndexType I m] [IndexType J 
       HTupleMap.eval_rowMajorMap]⟩
   simpa [Nat.mul_one, hidx] using hmem
 
+private theorem rowMajorCast2D_injective (m n : Nat) : (rowMajorCast2D m n).Injective := by
+  intro a b hab
+  apply FinHTupleMap.injective_rowMajorMap h(m, n)
+  apply FinHTuple.ext
+  apply HTuple.toScalar_injective
+  have hval := congrArg FinHTuple.val hab
+  simpa [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
+    FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap] using hval
+
 private theorem rowMajorCast2D_rangeNatInv_toFin {I J m n} [IndexType I m] [IndexType J n]
     (i : Fin m) (j : Fin n)
     (hmem : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 ∈
@@ -72,14 +81,7 @@ private theorem rowMajorCast2D_rangeNatInv_toFin {I J m n} [IndexType I m] [Inde
     (rowMajorCast2D m n).rangeNatInv
         ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem =
       (⟨h(i.1, j.1), by simp [i.2, j.2]⟩ : FinHTuple h(m, n)) := by
-  have hdst : (rowMajorCast2D m n).Injective := by
-    intro a b hab
-    apply FinHTupleMap.injective_rowMajorMap h(m, n)
-    apply FinHTuple.ext
-    apply HTuple.toScalar_injective
-    have hval := congrArg FinHTuple.val hab
-    simpa [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
-      FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap] using hval
+  have hdst := rowMajorCast2D_injective m n
   apply hdst
   apply FinHTuple.ext
   apply HTuple.toScalar_injective
@@ -232,6 +234,10 @@ variable
     {J nJ} [IndexType J nJ]
     {L nL} [IndexType L nL]
 
+private theorem prodEquiv_prod {p q : HTuple.Profile} {ns : HTuple Nat p} {ms : HTuple Nat q}
+    (a : FinHTuple ns) (b : FinHTuple ms) :
+    FinHTuple.prodEquiv ns ms (a.prod b) = (a, b) := rfl
+
 private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
@@ -291,15 +297,21 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat]
   rw [TensorRingOps.get_tensorGemm]
-  simp only [one_mul, zero_mul, add_zero]
+  simp only [starIf_false, one_mul]
   have hmem : (IndexType.toFin (I := I × L) (fromFin (I := I) i, fromFin (I := L) k)).1 ∈
       (rowMajorCast2D nI nL).rangeNat := by
     simpa [Nat.mul_one] using rowMajorCast2D_mem_toFin (I := I) (J := L) i k
-  rw [dite_eq_left hmem, rowMajorCast2D_rangeNatInv_toFin (I := I) (J := L) i k hmem]
+  have hmem' : (IndexType.toFin (I := I × L) (fromFin (I := I) i, fromFin (I := L) k)).1 ∈
+      (rowMajorCast2D nI nL).unitBatch.rangeNat := by
+    rwa [FinHTupleMap.rangeNat_unitBatch]
+  rw [dite_eq_left hmem',
+    FinHTupleMap.rangeNatInv_unitBatch _ (rowMajorCast2D_injective nI nL) _ hmem' hmem,
+    rowMajorCast2D_rangeNatInv_toFin (I := I) (J := L) i k hmem]
+  simp only [zero_mul, add_zero]
   symm
   refine Fintype.sum_equiv (FinHTuple.equivFin h(nJ)).symm _ _ fun (j : Fin nJ) => ?_
   rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
-  simp only [HTuple.getElem_leaf]
+  simp only [HTuple.getElem_leaf, prodEquiv_prod, FinHTupleMap.eval_unitBatch]
   congr 2
   · exact ((rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)).symm
   · exact ((rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)).symm

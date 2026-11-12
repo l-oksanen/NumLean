@@ -50,7 +50,7 @@ def vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) : Tensor R J :=
     Layout.colMajor h(nJ, nI) |>.cast _ _ rfl (by simp; ring)
   let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
   let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  ofFlat (tensorGemv (1 : R) 0 (rows := h(nJ)) (cols := h(nI))
+  ofFlat (tensorGemv false (1 : R) (some 0) (rows := h(nJ)) (cols := h(nI))
     A.flat amap x.flat xmap (Tensor.replicate (I := Fin (nJ * 1)) (0 : R)) ymap (by grind))
 
 instance : VMul (Tensor R I) (Tensor R (I × J)) (Tensor R J) where
@@ -61,7 +61,7 @@ def matVecMul (A : Tensor R (I × J)) (y : Tensor R J)  : Tensor R I :=
   let amap : Layout h(nI, nJ) h(nI * nJ * 1) := Layout.rowMajor h(nI, nJ) |>.cast _ _
   let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
   let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  ofFlat (tensorGemv (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
+  ofFlat (tensorGemv false (1 : R) (some 0) (rows := h(nI)) (cols := h(nJ))
     A.flat amap y.flat ymap (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) xmap (by grind))
 
 instance : VMul (Tensor R (I × J)) (Tensor R J) (Tensor R I) where
@@ -69,13 +69,12 @@ instance : VMul (Tensor R (I × J)) (Tensor R J) (Tensor R I) where
 
 
 def matMul (A : Tensor R (I × J)) (B : Tensor R (J × L))  : Tensor R (I × L) :=
-  let amap := Layout.rowMajor h(nI, nJ)
-  let bmap := Layout.rowMajor h(nJ, nL)
-  let cmap := Layout.rowMajor h(nI, nL)
-  ofFlat (tensorGemm (1 : R) 0
-    A.flat (amap.cast h(nI, nJ) _)
-    B.flat (bmap.cast h(nJ, nL) _)
-    (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R)) (cmap.cast h(nI, nL) _) (by grind))
+  let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).unitBatch
+  let bmap := ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) _).unitBatch
+  let cmap := ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) _).unitBatch
+  ofFlat (tensorGemm false false (1 : R) (some 0)
+    A.flat amap B.flat bmap
+    (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R)) cmap (by grind))
 
 instance : VMul (Tensor R (I × J)) (Tensor R (J × L)) (Tensor R (I × L)) where
   vmul A B := matMul A B
