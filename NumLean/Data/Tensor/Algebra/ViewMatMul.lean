@@ -159,9 +159,19 @@ theorem getElem_matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i
         FinHTuple (ishape.prod lshape)) : Nat) = (toFin (i, l)).1 := by
     refine (eval_id_linearize_prod _ _).trans ?_
     simp [toFin, ha, hb, ← hl]
-  rw [dite_eq_left (FinHTupleMap.mem_rangeNat_of_eval_eq _ _ hw)]
-  simp only [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hw]
-  simp only [one_mul, getElem_nat_replicate, add_zero]
+  -- the same through the rank-0 batch axis in front
+  have hw' : ((((Layout.id (ishape.prod lshape)).linearizeRowMajor).cast (ishape.prod lshape)
+      h(nI * nL * 1) rfl (by simp [← hi, ← hl]) : Layout (ishape.prod lshape) h(nI * nL * 1)).unitBatch
+      ((⟨h(), trivial⟩ : FinHTuple h()).prod (a.prod b)) : Nat) = (toFin (i, l)).1 := by
+    rw [FinHTupleMap.eval_unitBatch]
+    exact hw
+  rw [dite_eq_left (FinHTupleMap.mem_rangeNat_of_eval_eq _ _ hw')]
+  simp only [FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (by grind) _ hw']
+  have pe : ∀ {p q : HTuple.Profile} {ns : HTuple Nat p} {ms : HTuple Nat q}
+      (x : FinHTuple ns) (y : FinHTuple ms), FinHTuple.prodEquiv ns ms (x.prod y) = (x, y) :=
+    fun _ _ => rfl
+  simp only [pe, starIf_false, one_mul, mul_zero, getElem_nat_replicate, add_zero,
+    FinHTupleMap.eval_unitBatch]
   -- reindex the sum over the tuples of `jshape` by `J`
   rw [← FinHTuple.sum_fromFin jshape]
   have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := jrank)

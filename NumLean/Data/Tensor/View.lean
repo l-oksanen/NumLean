@@ -289,7 +289,7 @@ def vecMatMulAdd (x : View R I IX) (A : View R (I × J) IA) (y : InjectiveView R
   have hix := TensorIndexTypeOfRank.card_eq_numel (I := IX) (rank:= ixrank)
   have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
   have hiy := TensorIndexTypeOfRank.card_eq_numel (I := IY) (rank:= iyrank)
-  let data := TensorRingOps.tensorGemv (1 : R) 1
+  let data := TensorRingOps.tensorGemv false (1 : R) (some 1)
     A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
     x.data.flat (xmap.cast _ _ rfl (by simp [← hix]))
     y.data.flat (ymap.cast _ _ rfl (by simp [← hiy])) (by grind)
@@ -342,7 +342,7 @@ def matVecMulAdd (A : View R (I × J) IA) (y : View R J IY) (x : InjectiveView R
   have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
   have hiy := TensorIndexTypeOfRank.card_eq_numel (I := IY) (rank:= iyrank)
   have hix := TensorIndexTypeOfRank.card_eq_numel (I := IX) (rank:= ixrank)
-  let data := TensorRingOps.tensorGemv (1 : R) 1
+  let data := TensorRingOps.tensorGemv false (1 : R) (some 1)
     A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
     y.data.flat (ymap.cast _ _ rfl (by simp [← hiy]))
     x.data.flat (xmap.cast _ _ rfl (by simp [← hix])) (by grind)
@@ -396,10 +396,10 @@ def matMulAdd (A : View R (I × J) IA) (B : View R (J × L) IB) (C : InjectiveVi
   have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
   have hib := TensorIndexTypeOfRank.card_eq_numel (I := IB) (rank:= ibrank)
   have hic := TensorIndexTypeOfRank.card_eq_numel (I := IC) (rank:= icrank)
-  let data := TensorRingOps.tensorGemm (1 : R) 1
-    A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
-    B.data.flat (bmap.cast _ _ rfl (by simp [← hib]))
-    C.data.flat (cmap.cast _ _ rfl (by simp [← hic])) (by grind)
+  let data := TensorRingOps.tensorGemm false false (1 : R) (some 1)
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia])).unitBatch
+    B.data.flat (bmap.cast _ _ rfl (by simp [← hib])).unitBatch
+    C.data.flat (cmap.cast _ _ rfl (by simp [← hic])).unitBatch (by grind)
   { data := Tensor.ofFlat data, layout := C.layout, injective := C.injective }
 
 end InjectiveView
