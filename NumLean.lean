@@ -258,6 +258,7 @@ public import NumLean.Interfaces.IndexType
 public import NumLean.Interfaces.Kernel
 public import NumLean.Interfaces.Kernel.CExpr
 public import NumLean.Interfaces.Kernel.ComplexCExpr
+public import NumLean.Interfaces.Kernel.ComplexCompile
 public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Compile
 public import NumLean.Interfaces.Kernel.Expr

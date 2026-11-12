@@ -450,6 +450,14 @@ two sides on this shared machine, which also runs other workflows.
   `re`, `im`, `cabs`, `conj`. Tables: `ComplexKernelCNames.cComplex64` (`Complex64/Kernel.lean`: `CMPLX`, `creal`,
   `cimag`, `cabs`, `conj`) and `cComplex32` (`Complex32/Kernel.lean`: `CMPLXF`, `crealf`, `cimagf`, `cabsf`,
   `conjf`); literals `CMPLX(<hex re>, <hex im>)`.
+- **`compile_kernel` rules** (`Kernel/ComplexCompile.lean`, in the existing `compile_kernel` ruleset, meta-imported
+  by the `Kernel.lean` bundle): theorem rules `ComplexKernelExpr.compile_<constructor>` (`var add sub mul div neg
+  conj make`) and `RealKernelExpr.compile_<constructor>` (`add` … `max`, `re im cabs`); rule procedures
+  `ComplexKernelExpr.compileLit`/`RealKernelExpr.compileLit` (priority `high`, `KernelExpr.isKernelLiteral`, the
+  literal's sort is the goal's) and `…compileUnsupported` (priority `0`, error `compile_kernel: unsupported complex
+  term` / `unsupported real term`). The goals are `IsComplexKernel₁/₂`, `IsRealKernel₁` with the parameter vectors
+  given; a given tree must be written out (a named tree `def` is not unfolded at reducible transparency). The
+  projection `Complex64.re` is not accepted for `RCOps.re`.
 
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.
