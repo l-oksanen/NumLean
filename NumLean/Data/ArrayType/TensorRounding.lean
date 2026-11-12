@@ -21,7 +21,9 @@ The reductions `tensorSum` and `tensorDot` are left folds from `0` over the entr
 over entries become the `FinHTuple` sums of the laws by `FinHTuple.sum_map_entries_ofEntry`. The
 elementwise kernels are one expression at each output position (`ArrayType.atLayout_tensor*`),
 bounded by the single-step bounds of `NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are
-an affine loop (`Rounding.affine_foldl_mul_error_le`).
+an affine loop (`Rounding.affine_foldl_mul_error_le`), or the scaled loop
+`Rounding.scaled_foldl_mul_error_le` for `beta = none`. The conjugation flags are rewritten away with
+`star x = x` (`tensorGemv_conj_eq`, `tensorGemm_conj_eq`: the flags change nothing at a real scalar).
 -/
 
 namespace NumLean
@@ -80,30 +82,90 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
     have e : out = _ := atLayout_tensorGer alpha x xmap y ymap A amap hamap i j
     rw [e] at hfin ⊢
     exact LawfulRoundingROps.isRoundingModel.add_mul_mul_error_le hfin hu
-  tensorGemv_error_le {_ _ _ _ rc _ cols} alpha beta A amap x xmap y ymap hymap i := by
-    intro N u η γ out p βy hfin hn
-    have e : out = _ := atLayout_tensorGemv alpha beta A amap x xmap y ymap hymap i
+  tensorGemv_error_le {_ _ _ _ rc _ cols} conjA alpha beta A amap x xmap y ymap hymap i := by
+    intro N u η γ out p β βy hfin hn
+    have e : out = _ := atLayout_tensorGemv conjA alpha beta A amap x xmap y ymap hymap i
     rw [e] at hfin ⊢
-    have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
-      (NumLean.entries ((0 : Shape rc)...cols))
-      (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
-      (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha beta (y.atLayout ymap i)
-      hfin (by rwa [FinHTuple.length_entries_zeroRange])
-    dsimp only at key
-    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry cols p,
-      FinHTuple.sum_map_entries_ofEntry cols (fun j => |p j|)] at key
-  tensorGemm_error_le {_ _ _ _ _ rk _ _ ks} alpha beta A amap B bmap C cmap hcmap i j := by
-    intro N u η γ out p βc hfin hn
-    have e : out = _ := atLayout_tensorGemm alpha beta A amap B bmap C cmap hcmap i j
+    simp only [starIf, LawfulRoundingROps.star_eq, ite_self] at hfin ⊢
+    have hn' : Rounding.GammaValid u ((NumLean.entries ((0 : Shape rc)...cols)).length + 2) := by
+      rwa [FinHTuple.length_entries_zeroRange]
+    cases beta with
+    | none =>
+      have key := Rounding.scaled_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+        (NumLean.entries ((0 : Shape rc)...cols))
+        (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
+        (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha hfin hn'
+      dsimp only at key
+      simp only [β, βy, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero]
+      rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry cols p,
+        FinHTuple.sum_map_entries_ofEntry cols (fun j => |p j|)] at key
+    | some be =>
+      have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+        (NumLean.entries ((0 : Shape rc)...cols))
+        (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
+        (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha be (y.atLayout ymap i)
+        hfin hn'
+      dsimp only at key
+      simp only [β, βy, Option.map_some, Option.getD_some]
+      rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry cols p,
+        FinHTuple.sum_map_entries_ofEntry cols (fun j => |p j|)] at key
+  tensorGemm_error_le {_ _ _ _ _ _ rk _ _ _ ks} conjA conjB alpha beta A amap B bmap C cmap hcmap
+      b i j := by
+    intro N u η γ out p β βc hfin hn
+    have e : out = _ :=
+      atLayout_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap b i j
     rw [e] at hfin ⊢
-    have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
-      (NumLean.entries ((0 : Shape rk)...ks))
-      (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
-      (fun a => B.atLayout bmap ((FinHTuple.ofEntry a).prod j)) alpha beta (C.atLayout cmap (i.prod j))
-      hfin (by rwa [FinHTuple.length_entries_zeroRange])
-    dsimp only at key
-    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks p,
-      FinHTuple.sum_map_entries_ofEntry ks (fun j => |p j|)] at key
+    simp only [starIf, LawfulRoundingROps.star_eq, ite_self] at hfin ⊢
+    have hn' : Rounding.GammaValid u ((NumLean.entries ((0 : Shape rk)...ks)).length + 2) := by
+      rwa [FinHTuple.length_entries_zeroRange]
+    cases beta with
+    | none =>
+      have key := Rounding.scaled_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+        (NumLean.entries ((0 : Shape rk)...ks))
+        (fun a => A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a))))
+        (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha hfin hn'
+      dsimp only at key
+      simp only [β, βc, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero]
+      rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks p,
+        FinHTuple.sum_map_entries_ofEntry ks (fun j => |p j|)] at key
+    | some be =>
+      have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+        (NumLean.entries ((0 : Shape rk)...ks))
+        (fun a => A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a))))
+        (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha be
+        (C.atLayout cmap (b.prod (i.prod j))) hfin hn'
+      dsimp only at key
+      simp only [β, βc, Option.map_some, Option.getD_some]
+      rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks p,
+        FinHTuple.sum_map_entries_ofEntry ks (fun j => |p j|)] at key
+
+/-! ### The conjugation flags at real scalars -/
+
+/-- At a real scalar `star` is the identity, so the conjugation flags of `tensorGemv` change
+nothing. -/
+theorem tensorGemv_conj_eq {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : R) (beta : Option R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor R (Fin yn)) (ymap : Layout rows h(yn)) (hymap : ymap.Injective) :
+    tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap hymap =
+      tensorGemv (Ks := Ks) false alpha beta A amap x xmap y ymap hymap := by
+  simp only [tensorGemv, Vector.tensorGemv, starIf, LawfulRoundingROps.star_eq, ite_self,
+    Bool.false_eq_true]
+
+/-- At a real scalar `star` is the identity, so the conjugation flags of `tensorGemm` change
+nothing. -/
+theorem tensorGemm_conj_eq {an bn cn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : R) (beta : Option R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor R (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor R (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
+    (hcmap : cmap.Injective) :
+    tensorGemm (Ks := Ks) conjA conjB alpha beta A amap B bmap C cmap hcmap =
+      tensorGemm (Ks := Ks) false false alpha beta A amap B bmap C cmap hcmap := by
+  simp only [tensorGemm, Vector.tensorGemm, starIf, LawfulRoundingROps.star_eq, ite_self,
+    Bool.false_eq_true]
 
 end ArrayType
 
