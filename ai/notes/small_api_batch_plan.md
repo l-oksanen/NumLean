@@ -1,0 +1,101 @@
+# Small API and lemma batch from downstream gaps (2026-11-13)
+
+A batch of small, independent items that downstream projects (LeanAD, Sympert, SciLeanFMM, NumLeanOpenCL, SciLean)
+recorded as NumLean gaps. Each item is small, and together they remove local workarounds downstream. Source:
+`~/Documents/PersonalManager/projects/NumLeanGaps.md` (IDs below are the downstream ones: AD G* = LeanAD
+`~/Documents/NumLeanAD/ai/notes/numlean_gaps.md`, Y* = Sympert `NUMLEAN_GAPS.md`, A* = SciLeanFMM `NUMLEAN_GAPS.md`,
+O* = NumLeanOpenCL `NUMLEAN_GAPS.md`, N* = SciLean `ai/notes/design.md` §12). Read the source entry of an item before
+working on it; it has the wanted signature and the workaround.
+
+Base: master at or after `9d140b8` (GEMM plan, PR #23). Never `lake update`, never `lake clean`, never build
+Mathlib (it is cached).
+
+## Design rules (fixed)
+
+1. **No owner decisions in this plan.** The owner is not available. An item that turns out to need a design
+   decision (a new class field, a change to an existing class's laws, a choice between two reasonable APIs with
+   downstream impact) is **dropped**: write one line under `## Deferred` in this note with the reason, and move on.
+   Never stop the run for a decision on an item of this plan.
+2. **Check before adding.** Search NumLean (and Mathlib, Batteries) for an existing definition or lemma under
+   another name before adding one. If it exists, record the name under `## Already present` and add nothing,
+   or at most a `@[simp]` attribute or an alias if the source entry shows the name is undiscoverable.
+3. **Exact laws only in the lawful tier.** Laws that floats violate (zero laws: `0 * NaN` is NaN; algebraic
+   identities of `logSumExp`) go under the `Lawful*` classes, never as unconditional `@[simp]` lemmas at a
+   generic scalar. Order-independent float facts only.
+4. **Normal forms.** `x[i]` with a `Nat` index is the simp normal form: entry lemmas are stated as `x[i]` and
+   accessors simp *to* `getElem`. Statements readable (see the project rules).
+5. **Names** follow `NumLean/Interfaces/README.md` and the existing names of the same kind (e.g. how
+   `Tensor.matMul`, `View.sum`, `STensor.transpose`, `STensor.outer` are named). The STensor versions are the
+   model for the Tensor versions where both should exist.
+6. **No downstream edits.** Record under `## Downstream cleanup` which downstream `GAP(...)` markers or local
+   workarounds each item makes removable (file and line from the source entry).
+
+## Phase 1: Tensor operations
+
+- **`Tensor.sum`** (AD G1 = G21): sum of all entries through `tensorSum`, with its law against the fold
+  (`sum_eq_sum` at `ℝ` against `Finset.sum`, in the lawful tier). Mixed `View` versions only if trivial.
+- **`Tensor.outer`** (AD G13) through `tensorGer`/`tensorGemm`, `getElem_outer`.
+- **`Tensor.transpose`** (AD G14) of `Tensor R (I × J)`, `getElem_transpose`, as a layout (no copy) if the
+  existing `View` machinery allows; otherwise a copy and a note.
+- **`Tensor.minEntry`** next to `maxEntry` (AD G2), with the same law shape; argmin/argmax only if trivial.
+- **`Tensor.ofArray`/`toArray`** (AD G3) with a size proof, `getElem_ofArray`, `toArray_ofArray`; via
+  `Buffer.ofArray`.
+- **`Tensor.head`/`last`** on `Fin (n + 1)` (O12a); **`Tensor.asView`** or the coercion chain that removes
+  `.toView.toView` (O12b).
+- **`LookupMap.ofFn`** from `Fin m → Fin n` with `get_ofFn` (Y4); `identity` as a special case if it fits.
+- **`Buffer.extract`** with `size_extract`, `toArray_extract` (O1).
+- **`HasDefaultFlatRepr (X × Y)`** generic instance from the components (O3 = N21); the copies in `Tests/Gather.lean`
+  are then removed.
+- **`ToString`/`Repr Complex32`** (O2), as for `Complex64`; **`Inhabited (STensor R s)`** (A8; the test in
+  `Tests/STensorFmmMigration.lean` that asserts its absence is updated).
+
+**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; a test per item (bit-equal against
+`Tensor.ofFn`/fold references at `Float64`); axiom check standard only.
+
+## Phase 2: Lemmas and simp
+
+- **Zero laws** (AD G30): `matMul`/`matVecMul` with a zero operand, `dot` with zero, `axpy a x 0`; lawful tier only.
+- **`getElem_set`, `getElem_set_ne`, `getElem_extract`** for views (AD G25).
+- **Curry/uncurry** (N19 = Y5): `getElem_curry`, `getElem_uncurry`, `curry_uncurry`, `uncurry_curry` in
+  `Data/Tensor/Reshape.lean`.
+- **`getElem_ofFn` on curried `⊞`** (Y3) so `(⊞ G n => f G n)[(G, n)]` simps to `f G n`; and **`flatLength_one`**
+  (A7): find what relies on its `@[simp]`, drop the attribute if possible, otherwise make `getElem_ofFn` fire on
+  tensors of tensors another way. Test with the downstream examples from the source entries.
+- **Broadcast layout ∘ `cast`** eval lemma (Y6).
+- **`Module.Finite`/`FiniteDimensional K (K^[I])`** and `finrank` (N26 = AD G17), from `linearEquivFun` or the
+  existing equivalence.
+- **`STensor.toEuclidean_sub`** (A9) and siblings (`add`, `smul`, `neg`) if missing.
+- **Exact `logSumExp`/`softmax` lemmas** under `LawfulROps` (AD G16): `logSumExp_eq` and `softmax_eq` against the
+  ℝ definitions in `NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.lean`, through the kernel-map laws of PR #22.
+- **`for_all_fast` simp set** (AD G24): the `Id` bind/pure unfolding so a `for_all_fast` body reduces by `simp`.
+
+**Exit criterion:** builds with no new warnings; each lemma used once in a test (or in a proof that replaces a
+manual step); axiom check standard only.
+
+## Phase 3: Ergonomics and documentation
+
+- **`⊞` silent fallback** (Y1): when the curried form fails, report its error instead of retrying as a tuple
+  binder (or report both); test with the source example.
+- **Mixed `Fin`/ℕ index tuples** (AD G7): `x[i, 0, j]` with `i j : Fin _`; the reflexive `UntypedIndex I I` instance
+  or whatever the source entry shows is missing.
+- **`rclikeOfRCOps` reducibility** (AD G20): `@[instance_reducible]` instead of `@[reducible]` if the `rfl` check at
+  `ℝ` still passes; otherwise defer.
+- **`Fin`-binding `for_all_fast`** (AD G23), if a small macro over the existing loop suffices; otherwise defer.
+- **Docstrings**: the in-place exclusivity contract on the `Add/Sub/SMul/Axpy` instances (O12d), and the note that
+  pure device expressions may be hoisted (O12e) next to `ArrayType`.
+- This note: `## Already present`, `## Deferred`, `## Downstream cleanup` complete.
+
+**Exit criterion:** builds with no new warnings; tests for the elaboration items (`#guard_msgs` on the `⊞` error);
+the three sections of this note written.
+
+## Out of scope
+
+New `ROps` fields (`sign`, `sigmoid`, `lgamma`), `Dual`, `AdjointSpace` unification, proxy packing (AD G4, G6, G8,
+G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factorizations (N9), the USize index work
+(AD G27), build-time `#eval` of tensors (Y2). Downstream repositories.
+
+## Already present
+
+## Deferred
+
+## Downstream cleanup
