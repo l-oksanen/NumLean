@@ -363,6 +363,45 @@ theorem atLayout_tensorGemm [Star K] {an bn cn : Nat} {rb ri rj rk : Rank}
     Vector.getElem_tensorGemm_eq_foldl]
   rfl
 
+/-- The entry `i` of `tensorGemvNew`, at the row-major flat position `toFin i`: `alpha` times the
+left fold from `0` over the entries of `0...cols`, as in `atLayout_tensorGemv` at `beta = none`. -/
+theorem get_tensorGemvNew_eq_foldl [Star K] {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
+    {cols : Shape rc} (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    (tensorGemvNew conjA alpha A amap x xmap)[IndexType.toFin i] =
+      alpha * (NumLean.entries ((0 : Shape rc)...cols)).foldl
+        (fun acc a => acc + starIf conjA (A.atLayout amap (i.prod (FinHTuple.ofEntry a))) *
+          x.atLayout xmap (FinHTuple.ofEntry a)) 0 := by
+  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
+    toVector_tensorGemvNew]
+  have h := Vector.getElem_tensorGemvNew_eq_foldl conjA alpha A.toVector amap x.toVector xmap i
+  simp only [atLayout_eq_getElem_toVector, TensorRingOps.val_toFin_finHTuple]
+  simp only [FinHTupleMap.eval_rowMajorMap] at h
+  exact h
+
+/-- The entry `(b, i, j)` of `tensorGemmNew`, at the row-major flat position
+`toFin (b.prod (i.prod j))`: `alpha` times the left fold from `0` over the entries of `0...ks`, as in
+`atLayout_tensorGemm` at `beta = none`. -/
+theorem get_tensorGemmNew_eq_foldl [Star K] {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    (tensorGemmNew conjA conjB alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))] =
+      alpha * (NumLean.entries ((0 : Shape rk)...ks)).foldl
+        (fun acc a => acc +
+          starIf conjA (A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a)))) *
+          starIf conjB (B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j)))) 0 := by
+  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
+    toVector_tensorGemmNew]
+  have h := Vector.getElem_tensorGemmNew_eq_foldl conjA conjB alpha A.toVector amap B.toVector
+    bmap b i j
+  simp only [atLayout_eq_getElem_toVector, TensorRingOps.val_toFin_finHTuple]
+  simp only [FinHTupleMap.eval_rowMajorMap] at h
+  exact h
+
 end ArrayType
 
 open Interfaces Algebra in

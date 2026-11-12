@@ -194,6 +194,44 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha|
 
+  /-- `tensorGemv_error_le` for the fresh-output `tensorGemvNew`, at the row-major position
+  `toFin i` of the output: `β = 0`, no destination. -/
+  tensorGemvNew_error_le {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    let N := cols.numel
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u
+    let out := (TensorRingOps.tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap)[toFin i]
+    let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
+    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    |toReal out - toReal alpha * ∑ j : FinHTuple cols, p j| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j|) +
+        Rounding.gemvUnderflow u η N |toReal alpha|
+
+  /-- `tensorGemm_error_le` for the fresh-output `tensorGemmNew`, at the row-major position
+  `toFin (b.prod (i.prod j))` of the output: `β = 0`, no destination. -/
+  tensorGemmNew_error_le {an bn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri}
+    {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor R (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    let N := ks.numel
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u
+    let out := (TensorRingOps.tensorGemmNew (Ks := Ks) conjA conjB alpha A amap B bmap)[
+      toFin (b.prod (i.prod j))]
+    let p := fun k : FinHTuple ks =>
+      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
+    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
+        Rounding.gemvUnderflow u η N |toReal alpha|
+
 namespace LawfulRoundingTensorRingOps
 
 variable {Ks : Type} {R : Type} [ROps R] [ToReal R] [ArrayType Ks R] [HasDefaultFlatRepr R Ks]

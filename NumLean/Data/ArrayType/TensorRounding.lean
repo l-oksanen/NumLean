@@ -138,6 +138,34 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
       simp only [β, βc, Option.map_some, Option.getD_some]
       rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks p,
         FinHTuple.sum_map_entries_ofEntry ks (fun j => |p j|)] at key
+  tensorGemvNew_error_le {_ _ _ rc _ cols} conjA alpha A amap x xmap i := by
+    intro N u η γ out p hfin hn
+    have e : out = _ := get_tensorGemvNew_eq_foldl conjA alpha A amap x xmap i
+    rw [e] at hfin ⊢
+    simp only [starIf, LawfulRoundingROps.star_eq, ite_self] at hfin ⊢
+    have hn' : Rounding.GammaValid u ((NumLean.entries ((0 : Shape rc)...cols)).length + 2) := by
+      rwa [FinHTuple.length_entries_zeroRange]
+    have key := Rounding.scaled_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+      (NumLean.entries ((0 : Shape rc)...cols))
+      (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
+      (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha hfin hn'
+    dsimp only at key
+    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry cols p,
+      FinHTuple.sum_map_entries_ofEntry cols (fun j => |p j|)] at key
+  tensorGemmNew_error_le {_ _ _ _ _ rk _ _ _ ks} conjA conjB alpha A amap B bmap b i j := by
+    intro N u η γ out p hfin hn
+    have e : out = _ := get_tensorGemmNew_eq_foldl conjA conjB alpha A amap B bmap b i j
+    rw [e] at hfin ⊢
+    simp only [starIf, LawfulRoundingROps.star_eq, ite_self] at hfin ⊢
+    have hn' : Rounding.GammaValid u ((NumLean.entries ((0 : Shape rk)...ks)).length + 2) := by
+      rwa [FinHTuple.length_entries_zeroRange]
+    have key := Rounding.scaled_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
+      (NumLean.entries ((0 : Shape rk)...ks))
+      (fun a => A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a))))
+      (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha hfin hn'
+    dsimp only at key
+    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks p,
+      FinHTuple.sum_map_entries_ofEntry ks (fun j => |p j|)] at key
 
 /-! ### The conjugation flags at real scalars -/
 
@@ -170,6 +198,33 @@ theorem tensorGemm_conj_eq {an bn cn : Nat} {rb ri rj rk : Rank}
   simp only [toVector_tensorGemm]
   exact Vector.tensorGemm_conj_eq LawfulRoundingROps.star_eq conjA conjB alpha beta A.toVector
     amap B.toVector bmap C.toVector cmap hcmap
+
+/-- At a real scalar `star` is the identity, so the conjugation flag of `tensorGemvNew` changes
+nothing. -/
+theorem tensorGemvNew_conj_eq {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn)) :
+    tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap =
+      tensorGemvNew (Ks := Ks) false alpha A amap x xmap := by
+  apply Tensor.toVector_injective
+  simp only [toVector_tensorGemvNew]
+  exact Vector.tensorGemvNew_conj_eq LawfulRoundingROps.star_eq conjA alpha A.toVector amap
+    x.toVector xmap
+
+/-- At a real scalar `star` is the identity, so the conjugation flags of `tensorGemmNew` change
+nothing. -/
+theorem tensorGemmNew_conj_eq {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor R (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    tensorGemmNew (Ks := Ks) conjA conjB alpha A amap B bmap =
+      tensorGemmNew (Ks := Ks) false false alpha A amap B bmap := by
+  apply Tensor.toVector_injective
+  simp only [toVector_tensorGemmNew]
+  exact Vector.tensorGemmNew_conj_eq LawfulRoundingROps.star_eq conjA conjB alpha A.toVector amap
+    B.toVector bmap
 
 end ArrayType
 

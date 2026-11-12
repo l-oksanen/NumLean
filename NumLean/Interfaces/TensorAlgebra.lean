@@ -248,7 +248,7 @@ section RingOps
 variable [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K]
   [LawfulTensorRingOps Ks K]
 
-private theorem val_toFin_finHTuple {rk : Rank} {shape : Shape rk} (i : FinHTuple shape) :
+theorem val_toFin_finHTuple {rk : Rank} {shape : Shape rk} (i : FinHTuple shape) :
     ((toFin i : Fin shape.numel) : Nat) = i.val.rowMajorIndex shape :=
   rfl
 

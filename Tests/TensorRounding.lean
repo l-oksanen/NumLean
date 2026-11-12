@@ -123,6 +123,51 @@ example {n : Nat} (xs ys : Tensor Float (Fin n))
     (hn : Rounding.GammaValid (unitRoundoff Float) n) :=
   LawfulRoundingTensorRingOps.tensorDot_id_error_le (Ks := Buffer Float) (R := Float) xs ys hfin hn
 
+/-- The fresh-output `tensorGemvNew` at `Buffer Float`: the entry `i` of the output (read at
+`toFin i`) errs like `tensorGemv` at `beta = none`. -/
+example {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc} (conjA : Bool)
+    (alpha : Float) (A : Tensor Float (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor Float (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows)
+    (hfin : ROps.IsFinite
+      ((TensorRingOps.tensorGemvNew (Ks := Buffer Float) conjA alpha A amap x xmap)[toFin i]))
+    (hn : Rounding.GammaValid (unitRoundoff Float) (cols.numel + 2)) :=
+  LawfulRoundingTensorRingOps.tensorGemvNew_error_le (Ks := Buffer Float) (R := Float)
+    conjA alpha A amap x xmap i hfin hn
+
+/-- The fresh-output `tensorGemmNew` at `Buffer Float`, at the entry `(b, i, j)`. -/
+example {an bn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj}
+    {ks : Shape rk} (conjA conjB : Bool) (alpha : Float)
+    (A : Tensor Float (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor Float (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js)
+    (hfin : ROps.IsFinite ((TensorRingOps.tensorGemmNew (Ks := Buffer Float) conjA conjB alpha
+      A amap B bmap)[toFin (b.prod (i.prod j))]))
+    (hn : Rounding.GammaValid (unitRoundoff Float) (ks.numel + 2)) :=
+  LawfulRoundingTensorRingOps.tensorGemmNew_error_le (Ks := Buffer Float) (R := Float)
+    conjA conjB alpha A amap B bmap b i j hfin hn
+
+/-- The fresh-output `tensorGemvNew` at `Buffer Complex64`, in norm form without `β` terms. -/
+example {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc} (conjA : Bool)
+    (alpha : Complex64) (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows)
+    (hfin : RCOps.IsFinite
+      ((TensorRingOps.tensorGemvNew (Ks := Buffer Complex64) conjA alpha A amap x xmap)[toFin i]))
+    (hn : Rounding.GammaValid (unitRoundoff Float) (cols.numel + 2)) :=
+  LawfulRoundingComplexTensorRingOps.tensorGemvNew_error_le (Ks := Buffer Complex64)
+    (K := Complex64) conjA alpha A amap x xmap i hfin hn
+
+/-- The fresh-output `tensorGemmNew` at `Buffer Complex64`, at the entry `(b, i, j)`. -/
+example {an bn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj}
+    {ks : Shape rk} (conjA conjB : Bool) (alpha : Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js)
+    (hfin : RCOps.IsFinite ((TensorRingOps.tensorGemmNew (Ks := Buffer Complex64) conjA conjB
+      alpha A amap B bmap)[toFin (b.prod (i.prod j))]))
+    (hn : Rounding.GammaValid (unitRoundoff Float) (ks.numel + 2)) :=
+  LawfulRoundingComplexTensorRingOps.tensorGemmNew_error_le (Ks := Buffer Complex64)
+    (K := Complex64) conjA conjB alpha A amap B bmap b i j hfin hn
+
 /-- The `rnorm` of a `Float` tensor with the constants filled in (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`):
 `rnorm x = sqrt (re ⟪x, x⟫)` errs by at most `((1 + u)(1 + 2 γ_N) - 1) ‖x‖ + (1 + u) √D + η` with
 `D = 2 * Rounding.loopUnderflow u η N`, `N = nI * nX` the number of scalar components. -/

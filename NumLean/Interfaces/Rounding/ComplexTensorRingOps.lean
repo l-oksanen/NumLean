@@ -216,6 +216,53 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
         ((1 + u) * (1 + μ) - 1) * ‖β'‖ * ‖C'‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ)
 
+  /-- `tensorGemv_error_le` for the fresh-output `tensorGemvNew`, at the row-major position
+  `toFin i` of the output: `β = 0`, no destination, so no `β'` terms. -/
+  tensorGemvNew_error_le {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    let N := cols.numel
+    let u := unitRoundoff R
+    let γ := Rounding.gamma u
+    let μ := cmulRelErr R
+    let κ := cmulAbsErr R
+    let out := (TensorRingOps.tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap)[toFin i]
+    let α' := RCOps.toComplex alpha
+    let A' := fun j : FinHTuple cols => starIf conjA (RCOps.toComplex (A.atLayout amap (i.prod j)))
+    let x' := fun j : FinHTuple cols => RCOps.toComplex (x.atLayout xmap j)
+    RCOps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    ‖RCOps.toComplex out - α' * ∑ j : FinHTuple cols, A' j * x' j‖ ≤
+      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
+          ∑ j : FinHTuple cols, ‖A' j‖ * ‖x' j‖ +
+        (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ)
+
+  /-- `tensorGemm_error_le` for the fresh-output `tensorGemmNew`, at the row-major position
+  `toFin (b.prod (i.prod j))` of the output: `β = 0`, no destination, so no `β'` terms. -/
+  tensorGemmNew_error_le {an bn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri}
+    {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    let N := ks.numel
+    let u := unitRoundoff R
+    let γ := Rounding.gamma u
+    let μ := cmulRelErr R
+    let κ := cmulAbsErr R
+    let out := (TensorRingOps.tensorGemmNew (Ks := Ks) conjA conjB alpha A amap B bmap)[
+      toFin (b.prod (i.prod j))]
+    let α' := RCOps.toComplex alpha
+    let A' := fun k : FinHTuple ks =>
+      starIf conjA (RCOps.toComplex (A.atLayout amap (b.prod (i.prod k))))
+    let B' := fun k : FinHTuple ks =>
+      starIf conjB (RCOps.toComplex (B.atLayout bmap (b.prod (k.prod j))))
+    RCOps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    ‖RCOps.toComplex out - α' * ∑ k : FinHTuple ks, A' k * B' k‖ ≤
+      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
+          ∑ k : FinHTuple ks, ‖A' k‖ * ‖B' k‖ +
+        (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ)
+
 namespace LawfulRoundingComplexTensorRingOps
 
 variable {Ks : Type} {K : Type} {R : outParam Type} [ROps R] [ToReal R] [RCOps R K] [ArrayType Ks K]
