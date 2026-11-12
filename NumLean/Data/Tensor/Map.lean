@@ -75,12 +75,12 @@ variable [LawfulTensorKernelOps Ks K] {nparam : Nat}
 
 omit [ROps K] [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] in
 /-- The entry `i` of a tensor reindexed from `Fin nI` is the entry `toFin i`. -/
-private theorem getElem_reindex_of_fin (y : Tensor K (Fin nI)) (i : I) :
+theorem getElem_reindex_of_fin (y : Tensor K (Fin nI)) (i : I) :
     (y.reindex (I := Fin nI) (J := I) rfl)[i] = y[IndexType.toFin i] := rfl
 
 omit [ROps K] [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] in
 /-- The entry `j` of `x` reindexed to `Fin nI` is the entry `fromFin j`. -/
-private theorem getElem_reindex_to_fin (x : Tensor K I) (j : Fin nI) :
+theorem getElem_reindex_to_fin (x : Tensor K I) (j : Fin nI) :
     (x.reindex (J := Fin nI) rfl)[j] = x[(IndexType.fromFin j : I)] := by
   simp only [getElem_eq_get, get]
   congr 1

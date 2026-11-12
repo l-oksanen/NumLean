@@ -36,6 +36,7 @@ public import Tests.STensorSum
 public import Tests.ComplexFunctions
 public import Tests.ComplexKernelExpr
 public import Tests.ComplexTensorKernelCoherence
+public import Tests.ComplexTensorMap
 public import Tests.ComplexTensorKernelLayouts
 public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor

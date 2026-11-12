@@ -481,6 +481,15 @@ two sides on this shared machine, which also runs other workflows.
   a `have`-bound scalar stays a variable in the vector (`![s]`), a `let`-bound one is replaced by its value
   (`![t + t]`).
 
+- **User API names** (rule 6; `NumLean/Data/Tensor/ComplexMap.lean`): `Tensor.cmap`, `Tensor.czipWith`,
+  `Tensor.cmapMax`, `Tensor.cmapSum`, with the `c` prefix of `RCOps.cexp`/`cabs`. `cmap`/`czipWith` are
+  complex→complex; `cmapMax`/`cmapSum` take `f : K → R` and return `R`. Reason: the real
+  `Tensor.map`/`zipWith`/`mapMax`/`mapSum` are bound to `ROps K` and `KernelExpr`, and one name cannot serve
+  both without changing the real API. Laws under `LawfulComplexTensorKernelOps`: `getElem_cmap`,
+  `getElem_czipWith` (simp), `cmap_eq_ofFn`, `czipWith_eq_ofFn`, `cmapMax_eq_foldl`, `cmapSum_eq_foldl`,
+  `cmapSum_eq_foldl_fin`. The maximum modulus of S4 is `x.cmapMax fun z => RCOps.cabs z`. The reindex
+  helpers `Tensor.getElem_reindex_of_fin`/`getElem_reindex_to_fin` of `Map.lean` are now public and shared.
+
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.
 
