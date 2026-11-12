@@ -299,12 +299,20 @@ end InjectiveView
 
 namespace View
 
+/-- `x *ᵥ A` into a fresh dense tensor: `tensorGemvNew` at `α = 1` on the layouts of the operands
+(those of `InjectiveView.vecMatMulAdd`), with no destination to fill first. -/
 def vecMatMul (x : View R I IX) (A : View R (I × J) IA) : Tensor R J :=
-  let dst : InjectiveView R J J :=
-    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nJ * 1)) (0 : R))
-      layout := .id jshape
-      injective := by grind }
-  (InjectiveView.vecMatMulAdd x A dst).data
+  let xmap := x.layout.linearizeRowMajor
+  let swap : Layout (jshape.prod ishape) (ishape.prod jshape) :=
+    (FinHTupleMap.sndMap jshape ishape).prod (FinHTupleMap.fstMap jshape ishape)
+  let amap := (A.layout.comp swap).linearizeRowMajor
+  have hix := TensorIndexTypeOfRank.card_eq_numel (I := IX) (rank:= ixrank)
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank:= jrank)
+  let data := TensorRingOps.tensorGemvNew false (1 : R)
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
+    x.data.flat (xmap.cast _ _ rfl (by simp [← hix]))
+  Tensor.ofFlat (data.reindex (J := Fin (nJ * 1)) (hj.symm.trans (Nat.mul_one nJ).symm))
 
 -- View / View: vector matrix product
 instance : VMul (View R I IX) (View R (I × J) IA) (Tensor R J) where
@@ -352,12 +360,18 @@ end InjectiveView
 
 namespace View
 
+/-- `A *ᵥ y` into a fresh dense tensor: `tensorGemvNew` at `α = 1` on the layouts of the operands
+(those of `InjectiveView.matVecMulAdd`), with no destination to fill first. -/
 def matVecMul (A : View R (I × J) IA) (y : View R J IY) : Tensor R I :=
-  let dst : InjectiveView R I I :=
-    { data := Tensor.ofFlat (Tensor.replicate (I := Fin (nI * 1)) (0 : R))
-      layout := .id ishape
-      injective := by grind }
-  (InjectiveView.matVecMulAdd A y dst).data
+  let amap := A.layout.linearizeRowMajor
+  let ymap := y.layout.linearizeRowMajor
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hiy := TensorIndexTypeOfRank.card_eq_numel (I := IY) (rank:= iyrank)
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank:= irank)
+  let data := TensorRingOps.tensorGemvNew false (1 : R)
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
+    y.data.flat (ymap.cast _ _ rfl (by simp [← hiy]))
+  Tensor.ofFlat (data.reindex (J := Fin (nI * 1)) (hi.symm.trans (Nat.mul_one nI).symm))
 
 -- View / View: matrix vector product
 instance : VMul (View R (I × J) IA) (View R J IY) (Tensor R I) where
@@ -406,12 +420,20 @@ end InjectiveView
 
 namespace View
 
+/-- `A *ᵥ B` into a fresh dense tensor: `tensorGemmNew` at `α = 1` on the layouts of the operands
+(those of `InjectiveView.matMulAdd`, behind the rank-0 batch axis), with no destination to fill
+first. -/
 def matMul (A : View R (I × J) IA) (B : View R (J × L) IB) : Tensor R (I × L) :=
-  let dst : InjectiveView R (I × L) (I × L) :=
-    { data := Tensor.ofFlat (Tensor.replicate (I := Fin ((nI * nL) * 1)) (0 : R))
-      layout := .id (ishape.prod lshape)
-      injective := by grind }
-  (InjectiveView.matMulAdd A B dst).data
+  let amap := A.layout.linearizeRowMajor
+  let bmap := B.layout.linearizeRowMajor
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hib := TensorIndexTypeOfRank.card_eq_numel (I := IB) (rank:= ibrank)
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank:= irank)
+  have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank:= lrank)
+  let data := TensorRingOps.tensorGemmNew false false (1 : R)
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia])).unitBatch
+    B.data.flat (bmap.cast _ _ rfl (by simp [← hib])).unitBatch
+  Tensor.ofFlat (data.reindex (J := Fin (nI * nL * 1)) (by simp [HTuple.numel, ← hi, ← hl]))
 
 -- View / View: matrix matrix product
 instance : VMul (View R (I × J) IA) (View R (J × L) IB) (Tensor R (I × L)) where
