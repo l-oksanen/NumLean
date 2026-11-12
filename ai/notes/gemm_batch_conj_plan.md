@@ -16,6 +16,8 @@ Mathlib (it is cached).
 
 ## Checked on master, 2026-11-12 (`b38be9f`)
 
+(State before phase 1: `tensorGemm`/`tensorGemv` below have the old signature, see `### Phase 1 decisions` for the current one.)
+
 - `TensorRingOps Ks K` (`NumLean/Interfaces/TensorAlgebra.lean:27`): `tensorGemm alpha beta A amap B bmap C cmap
   hcmap` with `amap : Layout (.prod is ks) h(an)`, `bmap : Layout (.prod ks js) h(bn)`,
   `cmap : Layout (.prod is js) h(cn)`, `cmap.Injective`; `tensorGemv` likewise over `(.prod rows cols)`.
@@ -72,24 +74,27 @@ Mathlib (it is cached).
    library code. Names follow the naming rules of `NumLean/Interfaces/README.md`; record the chosen user-facing
    names in the plan note.
 
-## Phase 1: Batch group and conjugation flags in `tensorGemm`
+## Phase 1: Batch group and conjugation flags in `tensorGemm` [done]
 Workflow-step-build: changed
 
-- New `tensorGemm` signature (rules 1, 2, and `beta : Option K` of rule 3) in `TensorRingOps`, `Vector.tensorGemm` and its lemmas,
+- [x] New `tensorGemm` signature (rules 1, 2, and `beta : Option K` of rule 3) in `TensorRingOps`, `Vector.tensorGemm` and its lemmas,
   `LawfulTensorRingOps.toVector_tensorGemm`, `get_tensorGemm`, `get_tensorGemm_rowMajor`; `conjA` on `tensorGemv`.
-- Instances: generic, strided, native Complex64 (the C kernel loops the batch outside the panel loop and applies
+- [x] Instances: generic, strided, native Complex64 (the C kernel loops the batch outside the panel loop and applies
   `conj` while packing; one exported function, not one per flag combination unless measured faster).
-- Rounding laws (rule 4) for the batched, conjugated form.
-- Every NumLean caller passes the rank-0 batch, `false, false` and `some beta`; behaviour unchanged.
-- Tests: batched against a loop of single GEMMs (bit-equal at `Float64` and `Complex64`, since each entry is the
+- [x] Rounding laws (rule 4) for the batched, conjugated form.
+- [x] Every NumLean caller passes the rank-0 batch, `false, false` and `some beta`; behaviour unchanged.
+- [x] Tests (`Tests/GemmBatchConj.lean`, plus the ported old tests): batched against a loop of single GEMMs (bit-equal at `Float64` and `Complex64`, since each entry is the
   same fold); shared operand by a stride-0 layout; conjugated operands against `star` applied first; real scalars
   ignore the flags; `beta := none` overwrites a destination filled with NaN and gives the same result as `some 0` on a zero destination.
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings, tests above pass, axiom check standard only.
+**Met** (gate passed): the build is clean, every test passes (run in the Lean server with the native library loaded), axioms standard.
 
 ### Phase 1 decisions
 
-- Argument order (`Vector.tensorGemm`, and the same in `TensorRingOps.tensorGemm`):
+Done; the code is the reference, these are the settled names and conventions.
+
+- Argument order (`Vector.tensorGemm`, and the same in `TensorRingOps.tensorGemm`, `ArrayType.tensorGemm`):
   `tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap`, with `beta : Option K`;
   `tensorGemv conjA alpha beta A amap x xmap y ymap hymap`. `[Star K]` joins the scalar
   classes of both.
@@ -98,12 +103,41 @@ Workflow-step-build: changed
   entry is `b.prod (i.prod j)`. The rank-0 batch (`bs = h()`, the unit shape) is what an unbatched caller passes.
 - Entry of `Vector.tensorGemm`: `s := alpha * fold over k of starIf conjA a * starIf conjB b`, then
   `match beta with | some β => s + β * Cij | none => s`. `getElem_tensorGemm` (sum form) and
-  `getElem_tensorGemm_eq_foldl` (left fold, at `cmap (b.prod (i.prod j))`) state this.
-- Helper names planned for this phase: `starIf` (`NumLean/Mathlib/Algebra/Star/StarIf.lean`, done
-  in step s1; its import into `NumLean.lean` comes at the end of the phase), `FinHTupleMap.unitBatch`
-  (turns a layout over `.prod is ks` into one over `.prod .unit (.prod is ks)`, the rank-0 batch for callers),
-  `Tensor.walk3` (the three-operand walk of a batched product), and the C entry flags (`conjA`, `conjB` and the
-  batch extents passed to the one exported `numlean_complex64_tensor_gemm`).
+  `getElem_tensorGemm_eq_foldl` (left fold from `zero`, at `cmap (b.prod (i.prod j))`) state this; `none` leaves `C` unread.
+  `get_tensorGemm`/`atLayout_tensorGemm` take the entry `b i j`; `get_tensorGemm_rowMajor` takes `b : FinHTuple bs`.
+- Helpers (all exist):
+  - `starIf (c : Bool) : K → K` (`NumLean/Mathlib/Algebra/Star/StarIf.lean`, simp lemmas `starIf_false`, `starIf_true`;
+    imported in `NumLean.lean`).
+  - `FinHTupleMap.unitBatch` (a layout over `.prod is ks` becomes one over `.prod .unit (.prod is ks)`; lemmas
+    `eval_unitBatch`, `injective_unitBatch`, `rangeNat_unitBatch`, `rangeNatInv_unitBatch`). Callers write
+    `(layout).unitBatch` and get injectivity by `grind`.
+  - `Tensor.walk3` (with `walk3Rec`, `walk3Then`) in `Data/Tensor/LayoutWalk.lean`: three-layout profile-specialized walk.
+  - Strided generic loops: `gemmBatchStrided`, `gemmRowsStrided`, `gemmRun`/`gemmWithBeta`, `gemvRun`/`gemvWithBeta`.
+    `conjA`/`conjB` and `beta` are dispatched once per call (operand map `fun a => a` or `star`; update
+    `fun s c => s + β * c` or `fun s _ => s`), never per element.
+  - Native Complex64: one exported function each, `numlean_complex64_tensor_gemm(conjA, conjB, hasBeta, alpha, beta, desc, A, B, C)`
+    and `..._gemv(conjA, hasBeta, …)`; the descriptor lists the batch shape first and each layout's offset and strides
+    `batch, rows, cols` (documented at the entry point). The batch loop is outermost, conjA/conjB are applied while
+    packing/reading through macro-instantiated loops (no per-element branch), `none` uses `ax_store` (no read of `C`).
+    Bit-equal to the generic loops in all scratch cases. `-ffp-contract=off` stays.
+- Flags lemma (rule 2), at three levels, with `hstar : ∀ x : K, star x = x` as first explicit argument (no `TrivialStar` class):
+  `Vector.tensorGemv_conj_eq`/`tensorGemm_conj_eq` (`Lemmas.lean`), `TensorRingOps.tensorGemv_conj_eq`/`tensorGemm_conj_eq`
+  (under `LawfulTensorRingOps`; `TensorAlgebra.lean`), `ArrayType.tensorGemv_conj_eq`/`tensorGemm_conj_eq`
+  (`TensorRounding.lean`, via `LawfulRoundingROps.star_eq`). An instance that ignores the flags at a real scalar discharges
+  its `toVector_*` law with the `Vector` lemma.
+- Rounding laws (rule 4): `LawfulRoundingTensorRingOps.tensorGemv_error_le`/`tensorGemm_error_le` and the complex
+  `ComplexTensorRingOps` fields take the flags, `beta : Option`, and for gemm the entry `b i j`. The exact value has no `star`
+  (real) or `starIf` on the operands (complex, same norms); `β := (beta.map toReal).getD 0`; the bound form is today's.
+  New toolkit lemmas: `Rounding.scaled_foldl_mul_error_le`, `norm_scaled_foldl_mul_error_le` (the `none` case),
+  `isFinite_im_of_starIf_mul`, `isFinite_im_of_isFinite_dotLoop_starIf`, `LawfulRoundingRCOps.toComplex_starIf`.
+- Callers: `matMul`, `View.matMulAdd` and `MatrixRounding` pass `false false (1 : R) (some 0 | some 1)` with `unitBatch` layouts;
+  `matVecMul`/`vecMatMul` pass `false (1 : R) (some 0)`. Public statements of the products did not change. `matMul` still
+  allocates `replicate 0` as the destination (the fill is removed in phase 2).
+- Tests: `Tests/GemmBatchConj.lean` (`NumLean.Tests.GemmBatchConj.run`, called from `main`); test-local layout builders
+  `slice`, `rmOp`, `trOp`, `sharedOp` (shared = batch stride 0) there. Note for tests of `beta := none`: entries of `y`/`C`
+  outside the selected layout are not written, so the destination must be dense for a no-NaN check.
+- Leftovers for later phases: the generic Complex64 path still boxes its accumulator (the native instance is the fast path);
+  downstream repositories (NumLeanOpenCL, SciLeanFMM, SciLeanAMR) still use the old signature, see phase 5.
 
 ## Phase 2: GEMM and GEMV without the zero fill
 
