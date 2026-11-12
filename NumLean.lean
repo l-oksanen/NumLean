@@ -56,6 +56,7 @@ public import NumLean.Data.Scalars.Complex32.Algebra
 public import NumLean.Data.Scalars.Complex32.Basic
 public import NumLean.Data.Scalars.Complex32.ComplexModel
 public import NumLean.Data.Scalars.Complex32.HasFlatRepr
+public import NumLean.Data.Scalars.Complex32.Kernel
 public import NumLean.Data.Scalars.Complex32.Rounding
 public import NumLean.Data.Scalars.Complex32.TensorRounding
 public import NumLean.Data.Scalars.Complex64
@@ -63,6 +64,7 @@ public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Data.Scalars.Complex64.ComplexModel
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
+public import NumLean.Data.Scalars.Complex64.Kernel
 public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 public import NumLean.Data.Scalars.Complex64.RealAction
@@ -255,6 +257,7 @@ public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
 public import NumLean.Interfaces.Kernel
 public import NumLean.Interfaces.Kernel.CExpr
+public import NumLean.Interfaces.Kernel.ComplexCExpr
 public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Compile
 public import NumLean.Interfaces.Kernel.Expr

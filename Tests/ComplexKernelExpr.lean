@@ -4,6 +4,9 @@ public import NumLean
 public meta import NumLean.Data.Scalars.Float64.RealModel
 public meta import NumLean.Interfaces.Kernel.ComplexExpr
 public meta import NumLean.Data.Scalars.Complex64.Algebra
+public meta import NumLean.Data.Scalars.Complex64.Kernel
+public meta import NumLean.Data.Scalars.Complex32.Kernel
+public meta import NumLean.Interfaces.Kernel.ComplexCExpr
 
 @[expose] public section
 
@@ -57,5 +60,30 @@ example (s : ℝ) :
   rw [isRealKernel₁_iff]
   intro v
   simp
+
+/-! ### C printer -/
+
+#guard cabsTree.toCExpr ComplexKernelCNames.cComplex64 == "cabs(v0)"
+#guard normSqTree.toCExpr ComplexKernelCNames.cComplex64 ==
+  "((creal(v0) * creal(v0)) + (cimag(v0) * cimag(v0)))"
+#guard mulConjTree.toCExpr ComplexKernelCNames.cComplex64 == "((v0 * q0) + conj(v0))"
+#guard makeTree.toCExpr ComplexKernelCNames.cComplex64 ==
+  "CMPLX((creal(v0) * p0), (cimag(v0) * creal(q0)))"
+
+/-- A complex literal and a real literal. -/
+def litTree : ComplexKernelExpr Float64 Complex64 1 0 0 :=
+  .mul (.lit ⟨2, 0⟩) (.make (.lit 1) (.neg (.im (.var 0))))
+
+#guard litTree.toCExpr ComplexKernelCNames.cComplex64 ==
+  "(CMPLX(0x1p+1, 0x0p+0) * CMPLX(0x1p+0, (-cimag(v0))))"
+
+/-- A `Complex32` tree. -/
+def tree32 : ComplexKernelExpr Float32 Complex32 1 0 0 :=
+  .add (.conj (.var 0)) (.make (.cabs (.var 0)) (.lit 1))
+
+#guard tree32.toCExpr ComplexKernelCNames.cComplex32 ==
+  "(conjf(v0) + CMPLXF(cabsf(v0), 0x1p+0f))"
+#guard (ComplexKernelExpr.lit ⟨0.5, 2⟩ : ComplexKernelExpr Float32 Complex32 0 0 0).toCExpr
+    ComplexKernelCNames.cComplex32 == "CMPLXF(0x1p-1f, 0x1p+1f)"
 
 end NumLean.Tests.ComplexKernelExpr

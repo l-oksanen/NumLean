@@ -444,6 +444,12 @@ two sides on this shared machine, which also runs other workflows.
 - **Crossing simp lemmas** are stated with the constructor spelled out
   (`(RealKernelExpr.re a).eval … = RCOps.re (a.eval …)`), because `a.re` does not resolve on a
   `ComplexKernelExpr`.
+- **C printer** (`Kernel/ComplexCExpr.lean`): `ComplexKernelExpr.toCExpr`/`RealKernelExpr.toCExpr k names`, fully
+  parenthesised, C99 `<complex.h>` spelling (reference only; OpenCL C prints its own). Names: input `v{i}`, real
+  parameter `p{i}`, complex parameter `q{i}`. `ComplexKernelCNames R K` has `real : KernelCNames R`, `lit`, `make`,
+  `re`, `im`, `cabs`, `conj`. Tables: `ComplexKernelCNames.cComplex64` (`Complex64/Kernel.lean`: `CMPLX`, `creal`,
+  `cimag`, `cabs`, `conj`) and `cComplex32` (`Complex32/Kernel.lean`: `CMPLXF`, `crealf`, `cimagf`, `cabsf`,
+  `conjf`); literals `CMPLX(<hex re>, <hex im>)`.
 
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.
