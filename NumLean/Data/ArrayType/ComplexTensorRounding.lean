@@ -19,9 +19,13 @@ kernels have the generic `ArrayType` bodies as logical definitions.
 The sum and dot are left folds (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`)
 bounded by the complex loop lemmas of `RCOpsLoop`; the elementwise kernels are one expression at
 each output position (`ArrayType.atLayout_tensor*`), bounded by the scalar norm lemmas of
-`RCOpsNorm`; the gemv/gemm entries are `ArrayType.atLayout_tensorGemv`/`atLayout_tensorGemm`
-and `LawfulRoundingRCOps.norm_affine_foldl_mul_error_le`. `tensorDot` is sesquilinear, with exact
-value `∑ conj x̃ⱼ ỹⱼ`.
+`RCOpsNorm`; the gemv/gemm entries are `ArrayType.atLayout_tensorGemv`/`atLayout_tensorGemm` and
+`LawfulRoundingRCOps.norm_affine_foldl_mul_error_le` (`beta = some β`) or
+`LawfulRoundingRCOps.norm_scaled_foldl_mul_error_le` (`beta = none`), applied to the conjugated
+operands `starIf conjA ∘ A`, `starIf conjB ∘ B`; the represented sums are rewritten with
+`LawfulRoundingRCOps.toComplex_starIf`, whose finiteness hypotheses follow from the finite output
+(`LawfulRoundingRCOps.isFinite_im_of_isFinite_dotLoop_starIf`). `tensorDot` is sesquilinear, with
+exact value `∑ conj x̃ⱼ ỹⱼ`.
 -/
 
 namespace NumLean
@@ -32,6 +36,76 @@ open Tensor Interfaces Algebra IndexType
 
 variable {Ks : Type} {K : Type} {R : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [ROps R]
   [ToReal R] [RCOps R K] [LawfulRoundingROps R] [LawfulRoundingRCOps K]
+
+/-- The value at one output position of `tensorGemv`/`tensorGemm` (`ArrayType.atLayout_tensorGemv`,
+`ArrayType.atLayout_tensorGemm`): `α * (Σ op(pₐ) op(qₐ))` from the loop over `l`, plus `β * c` when
+`beta = some β`, with `op = starIf` of the flag. Its norm-form bound, against the conjugated exact
+value, from `norm_affine_foldl_mul_error_le` (`some`) or `norm_scaled_foldl_mul_error_le` (`none`,
+where `β' = 0`); the conjugation is exact since the finite output makes every imaginary part
+finite. -/
+private theorem norm_starIf_entry_error_le {α : Type} (l : List α) (cA cB : Bool) (p q : α → K)
+    (alpha : K) (beta : Option K) (c out : K)
+    (hout : out =
+      let s := alpha * l.foldl (fun acc a => acc + starIf cA (p a) * starIf cB (q a)) 0
+      match beta with
+      | some β => s + β * c
+      | none => s)
+    (hfin : RCOps.IsFinite out) (hn : Rounding.GammaValid (unitRoundoff R) (l.length + 2)) :
+    let N := l.length
+    let u := unitRoundoff R
+    let γ := Rounding.gamma u
+    let μ := cmulRelErr R
+    let κ := cmulAbsErr R
+    let α' := RCOps.toComplex alpha
+    let β' := (beta.map RCOps.toComplex).getD 0
+    let p' := fun a => starIf cA (RCOps.toComplex (p a))
+    let q' := fun a => starIf cB (RCOps.toComplex (q a))
+    let c' := RCOps.toComplex c
+    ‖RCOps.toComplex out - (α' * (l.map fun a => p' a * q' a).sum + β' * c')‖ ≤
+      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
+          (l.map fun a => ‖p' a‖ * ‖q' a‖).sum +
+        ((1 + u) * (1 + μ) - 1) * ‖β'‖ * ‖c'‖ +
+        (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ) := by
+  intro N u γ μ κ α' β' p' q' c'
+  have hsums :
+      RCOps.IsFinite (Rounding.dotLoop l (fun a => starIf cA (p a)) (fun a => starIf cB (q a))) →
+      (l.map fun a => RCOps.toComplex (starIf cA (p a)) * RCOps.toComplex (starIf cB (q a))).sum =
+          (l.map fun a => p' a * q' a).sum ∧
+        (l.map fun a =>
+            ‖RCOps.toComplex (starIf cA (p a))‖ * ‖RCOps.toComplex (starIf cB (q a))‖).sum =
+          (l.map fun a => ‖p' a‖ * ‖q' a‖).sum := by
+    intro hloop
+    have hf := LawfulRoundingRCOps.isFinite_im_of_isFinite_dotLoop_starIf l cA cB p q hloop
+    constructor <;> refine congrArg List.sum (List.map_congr_left fun a ha => ?_) <;>
+      rw [LawfulRoundingRCOps.toComplex_starIf _ _ (hf a ha).1,
+        LawfulRoundingRCOps.toComplex_starIf _ _ (hf a ha).2]
+  subst hout
+  cases beta with
+  | some β =>
+    have hloop : RCOps.IsFinite
+        (Rounding.dotLoop l (fun a => starIf cA (p a)) (fun a => starIf cB (q a))) := by
+      have hre := hfin.1
+      dsimp only at hre
+      rw [LawfulRoundingRCOps.re_add] at hre
+      exact (LawfulRoundingRCOps.isFinite_of_isFinite_re_mul _ _
+        (LawfulRoundingROps.isFinite_add hre).1).2
+    have key := LawfulRoundingRCOps.norm_affine_foldl_mul_error_le l (fun a => starIf cA (p a))
+      (fun a => starIf cB (q a)) alpha β c hfin hn
+    dsimp only at key
+    obtain ⟨e1, e2⟩ := hsums hloop
+    rw [e1, e2] at key
+    exact key
+  | none =>
+    have hloop := (LawfulRoundingRCOps.isFinite_of_isFinite_re_mul alpha
+      (Rounding.dotLoop l (fun a => starIf cA (p a)) (fun a => starIf cB (q a))) hfin.1).2
+    have key := LawfulRoundingRCOps.norm_scaled_foldl_mul_error_le l (fun a => starIf cA (p a))
+      (fun a => starIf cB (q a)) alpha hfin hn
+    dsimp only at key
+    obtain ⟨e1, e2⟩ := hsums hloop
+    rw [e1, e2] at key
+    have hβ : β' = 0 := rfl
+    simp only [hβ, zero_mul, mul_zero, _root_.norm_zero, add_zero]
+    exact key
 
 /-- The norm-form rounding laws of the generic `ArrayType` kernels over a complex scalar. -/
 theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps Ks K where
@@ -82,29 +156,53 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
     have e : out = _ := atLayout_tensorGer alpha x xmap y ymap A amap hamap i j
     rw [e] at hfin ⊢
     exact LawfulRoundingRCOps.norm_add_mul_mul_error_le hfin hu2
-  tensorGemv_error_le {_ _ _ _ rc _ cols} alpha beta A amap x xmap y ymap hymap i := by
+  tensorGemv_error_le {_ _ _ _ rc _ cols} conjA alpha beta A amap x xmap y ymap hymap i := by
     intro N u γ μ κ out α' β' A' x' y' hfin hn
-    have e : out = _ := atLayout_tensorGemv alpha beta A amap x xmap y ymap hymap i
-    rw [e] at hfin ⊢
-    have key := LawfulRoundingRCOps.norm_affine_foldl_mul_error_le
-      (NumLean.entries ((0 : Shape rc)...cols))
+    have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rc)...cols)) conjA false
       (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
-      (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha beta (y.atLayout ymap i)
-      hfin (by rwa [FinHTuple.length_entries_zeroRange])
-    dsimp only at key
+      (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha beta (y.atLayout ymap i) out
+      (atLayout_tensorGemv conjA alpha beta A amap x xmap y ymap hymap i) hfin
+      (by rwa [FinHTuple.length_entries_zeroRange])
+    simp only [starIf_false] at key
     rwa [FinHTuple.length_entries_zeroRange,
       FinHTuple.sum_map_entries_ofEntry cols (fun j => A' j * x' j),
       FinHTuple.sum_map_entries_ofEntry cols (fun j => ‖A' j‖ * ‖x' j‖)] at key
-  tensorGemm_error_le {_ _ _ _ _ rk _ _ ks} alpha beta A amap B bmap C cmap hcmap i j := by
+  tensorGemm_error_le {_ _ _ _ _ _ rk _ _ _ ks} conjA conjB alpha beta A amap B bmap C cmap hcmap
+      b i j := by
     intro N u γ μ κ out α' β' A' B' C' hfin hn
-    have e : out = _ := atLayout_tensorGemm alpha beta A amap B bmap C cmap hcmap i j
-    rw [e] at hfin ⊢
-    have key := LawfulRoundingRCOps.norm_affine_foldl_mul_error_le
-      (NumLean.entries ((0 : Shape rk)...ks))
-      (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
-      (fun a => B.atLayout bmap ((FinHTuple.ofEntry a).prod j)) alpha beta
-      (C.atLayout cmap (i.prod j)) hfin (by rwa [FinHTuple.length_entries_zeroRange])
+    have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rk)...ks)) conjA conjB
+      (fun a => A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a))))
+      (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha beta
+      (C.atLayout cmap (b.prod (i.prod j))) out
+      (atLayout_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap b i j) hfin
+      (by rwa [FinHTuple.length_entries_zeroRange])
     dsimp only at key
+    rwa [FinHTuple.length_entries_zeroRange,
+      FinHTuple.sum_map_entries_ofEntry ks (fun k => A' k * B' k),
+      FinHTuple.sum_map_entries_ofEntry ks (fun k => ‖A' k‖ * ‖B' k‖)] at key
+  tensorGemvNew_error_le {_ _ _ rc _ cols} conjA alpha A amap x xmap i := by
+    intro N u γ μ κ out α' A' x' hfin hn
+    have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rc)...cols)) conjA false
+      (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
+      (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha none 0 out
+      (get_tensorGemvNew_eq_foldl conjA alpha A amap x xmap i) hfin
+      (by rwa [FinHTuple.length_entries_zeroRange])
+    simp only [starIf_false] at key
+    simp only [Option.map_none, Option.getD_none, zero_mul, add_zero, _root_.norm_zero,
+      mul_zero] at key
+    rwa [FinHTuple.length_entries_zeroRange,
+      FinHTuple.sum_map_entries_ofEntry cols (fun j => A' j * x' j),
+      FinHTuple.sum_map_entries_ofEntry cols (fun j => ‖A' j‖ * ‖x' j‖)] at key
+  tensorGemmNew_error_le {_ _ _ _ _ rk _ _ _ ks} conjA conjB alpha A amap B bmap b i j := by
+    intro N u γ μ κ out α' A' B' hfin hn
+    have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rk)...ks)) conjA conjB
+      (fun a => A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a))))
+      (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha none 0 out
+      (get_tensorGemmNew_eq_foldl conjA conjB alpha A amap B bmap b i j) hfin
+      (by rwa [FinHTuple.length_entries_zeroRange])
+    dsimp only at key
+    simp only [Option.map_none, Option.getD_none, zero_mul, add_zero, _root_.norm_zero,
+      mul_zero] at key
     rwa [FinHTuple.length_entries_zeroRange,
       FinHTuple.sum_map_entries_ofEntry ks (fun k => A' k * B' k),
       FinHTuple.sum_map_entries_ofEntry ks (fun k => ‖A' k‖ * ‖B' k‖)] at key

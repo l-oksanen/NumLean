@@ -18,8 +18,8 @@ Each field names its constants with `let`: `N` the number of summed terms, `u :=
 `η := underflowBound R`, `γ := Rounding.gamma u`. Operands are read through their layouts with
 `Tensor.atLayout` (`xs.atLayout xmap j` is `xs[xmap j]`), and exact sums run over the index tuples
 `j : FinHTuple shape`, as in `TensorRingOps.tensorSum_eq_sum`. Outputs are stated at the positions of
-the output layout (`ymap i`, `amap (i.prod j)`, `cmap (i.prod j)`); entries outside
-the layout are not stated. Every field assumes that the **computed value is finite**
+the output layout (`ymap i`, `amap (i.prod j)`, `cmap (b.prod (i.prod j))` with the batch index
+`b`); entries outside the layout are not stated. Every field assumes that the **computed value is finite**
 (`ROps.IsFinite`) and, where `γ k` appears, `Rounding.GammaValid u k`. The underflow terms are
 `Rounding.loopUnderflow u η N = (1 + γ(N-1)) N η` for the dot product and
 `Rounding.gemvUnderflow u η N |α| = ((1+u)² (1+γ(N-1)) |α| N + 2 (1+u)) η` for `gemv`/`gemm`.
@@ -29,8 +29,9 @@ has depth at most `N - 1`, so the bounds with `γ (N - 1)` hold for every summat
 the plan), with and without FMA, provided the C kernels are compiled with `-ffp-contract=off`.
 At `ℝ` the instance is exact (`u = η = 0`).
 
-The sesquilinear `tensorDot` is stated without `star`: on real scalars `star` is the identity
-(`LawfulRoundingROps.star_eq`). Complex scalars are covered by `LawfulRoundingComplexTensorRingOps`, in norm form,
+The sesquilinear `tensorDot` and the conjugation flags of `tensorGemv`/`tensorGemm` are stated
+without `star`: on real scalars `star` is the identity (`LawfulRoundingROps.star_eq`). A `beta = none`
+call has the value `β = 0`. Complex scalars are covered by `LawfulRoundingComplexTensorRingOps`, in norm form,
 since a complex product is not one rounding.
 -/
 
@@ -141,9 +142,12 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
       γ 3 * (|αxy| + |a|) + (1 + u) * ((1 + u) * |toReal (y.atLayout ymap j)| + 1) * η
 
   /-- `|fl(α Σⱼ Aᵢⱼ xⱼ + β yᵢ) - (α Σⱼ Aᵢⱼ xⱼ + β yᵢ)|
-  ≤ γ(N+2) (|α| Σⱼ |Aᵢⱼ xⱼ| + |β yᵢ|) + gemvUnderflow u η N |α|`, `N = cols.numel`. -/
+  ≤ γ(N+2) (|α| Σⱼ |Aᵢⱼ xⱼ| + |β yᵢ|) + gemvUnderflow u η N |α|`, `N = cols.numel`.
+
+  The conjugation flag changes nothing on a real scalar (`star = id`), so the exact value carries no
+  `star`. `beta = none` is the value `β = 0`: `y` is not read and the `β yᵢ` term is absent. -/
   tensorGemv_error_le {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : R)
+    (conjA : Bool) (alpha : R) (beta : Option R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor R (Fin yn)) (ymap : Layout rows h(yn))
@@ -152,35 +156,80 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (TensorRingOps.tensorGemv (Ks := Ks) alpha beta A amap x xmap y ymap hymap).atLayout
-      ymap i
+    let out := (TensorRingOps.tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap
+      hymap).atLayout ymap i
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
-    let βy := toReal beta * toReal (y.atLayout ymap i)
+    let β := (beta.map toReal).getD 0
+    let βy := β * toReal (y.atLayout ymap i)
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
     |toReal out - (toReal alpha * ∑ j : FinHTuple cols, p j + βy)| ≤
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βy|) +
         Rounding.gemvUnderflow u η N |toReal alpha|
 
-  /-- The `tensorGemv_error_le` bound entrywise for `C ← α A B + β C`, with `N = ks.numel`. -/
-  tensorGemm_error_le {an bn cn : Nat} {ri rj rk : Rank} {is : Shape ri} {js : Shape rj}
-    {ks : Shape rk}
-    (alpha beta : R)
-    (A : Tensor R (Fin an)) (amap : Layout (.prod is ks) h(an))
-    (B : Tensor R (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
-    (C : Tensor R (Fin cn)) (cmap : Layout (.prod is js) h(cn))
-    (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js) :
+  /-- The `tensorGemv_error_le` bound entrywise for the batched
+  `C[b] ← α A[b] B[b] + β C[b]`, with `N = ks.numel`, at the batch index `b`.
+
+  The batch entries are independent: the entry at `b` involves only the operands at `b`. The
+  conjugation flags change nothing on a real scalar (`star = id`), so the exact value carries no
+  `star`. `beta = none` is the value `β = 0`: `C` is not read. -/
+  tensorGemm_error_le {an bn cn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri}
+    {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : R) (beta : Option R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor R (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor R (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
+    (hcmap : cmap.Injective) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
     let N := ks.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (TensorRingOps.tensorGemm (Ks := Ks) alpha beta A amap B bmap C cmap hcmap).atLayout
-      cmap (i.prod j)
+    let out := (TensorRingOps.tensorGemm (Ks := Ks) conjA conjB alpha beta A amap B bmap C cmap
+      hcmap).atLayout cmap (b.prod (i.prod j))
     let p := fun k : FinHTuple ks =>
-      toReal (A.atLayout amap (i.prod k)) * toReal (B.atLayout bmap (k.prod j))
-    let βc := toReal beta * toReal (C.atLayout cmap (i.prod j))
+      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
+    let β := (beta.map toReal).getD 0
+    let βc := β * toReal (C.atLayout cmap (b.prod (i.prod j)))
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
     |toReal out - (toReal alpha * ∑ k : FinHTuple ks, p k + βc)| ≤
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
+        Rounding.gemvUnderflow u η N |toReal alpha|
+
+  /-- `tensorGemv_error_le` for the fresh-output `tensorGemvNew`, at the row-major position
+  `toFin i` of the output: `β = 0`, no destination. -/
+  tensorGemvNew_error_le {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    let N := cols.numel
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u
+    let out := (TensorRingOps.tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap)[toFin i]
+    let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
+    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    |toReal out - toReal alpha * ∑ j : FinHTuple cols, p j| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j|) +
+        Rounding.gemvUnderflow u η N |toReal alpha|
+
+  /-- `tensorGemm_error_le` for the fresh-output `tensorGemmNew`, at the row-major position
+  `toFin (b.prod (i.prod j))` of the output: `β = 0`, no destination. -/
+  tensorGemmNew_error_le {an bn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri}
+    {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : R)
+    (A : Tensor R (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor R (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    let N := ks.numel
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u
+    let out := (TensorRingOps.tensorGemmNew (Ks := Ks) conjA conjB alpha A amap B bmap)[
+      toFin (b.prod (i.prod j))]
+    let p := fun k : FinHTuple ks =>
+      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
+    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
         Rounding.gemvUnderflow u η N |toReal alpha|
 
 namespace LawfulRoundingTensorRingOps

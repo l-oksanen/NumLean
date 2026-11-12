@@ -34,11 +34,19 @@ public import Tests.STensorSet
 public import Tests.STensorSimpNF
 public import Tests.STensorSum
 public import Tests.ComplexFunctions
+public import Tests.ComplexKernelExpr
+public import Tests.ComplexTensorKernelCoherence
+public import Tests.ComplexTensorKernelIR
+public import Tests.ComplexTensorKernel
+public import Tests.ComplexTensorMap
+public import Tests.ComplexTensorKernelLayouts
 public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
 public import Tests.ComplexPow
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
+public import Tests.GemmBatchConj
+public import Tests.BatchConjMatMul
 public import Tests.CopySliceContiguous
 public import Tests.CodyWaite
 public import Tests.ElementwiseOrderPreorder
@@ -120,6 +128,7 @@ public import Tests.ComplexOf
 public import Tests.Rounding
 public import Tests.TensorRounding
 public import Tests.VectorSpaceDiamonds
+public import Tests.MatMulNoFill
 public import Tests.ViewMatMul
 public import Tests.Visualize
 
@@ -129,11 +138,14 @@ def main : IO Unit := do
   NumLean.Tests.Complex64Buffer.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
+  NumLean.Tests.GemmBatchConj.run
+  NumLean.Tests.BatchConjMatMul.run
   NumLean.Tests.RankZeroKernels.run
   NumLean.Tests.LayoutWalkKernels.run
   NumLean.Tests.SliceRangeOps.run
   NumLean.Tests.CopySliceContiguous.run
   NumLean.Tests.Float64TensorAlgebraEval.run
+  NumLean.Tests.MatMulNoFill.run
   NumLean.Tests.ViewMatMul.run
   NumLean.Tests.Axpy.run
   NumLean.Tests.IntegerTensors.run

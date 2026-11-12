@@ -233,6 +233,14 @@ theorem eval_snd {r : HTuple.Profile} {dst' : HTuple Nat r}
     f.snd i = (f i).snd := by
   simp [snd, eval]
 
+/-- A map composed with the projection `sndMap` ignores the first (batch) coordinate: the layout
+`g.comp (sndMap bs m)` has stride `0` along `bs`. -/
+@[simp]
+theorem eval_comp_sndMap {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
+    (g : FinHTupleMap mid dst) (bs : HTuple Nat p) (b : HTuple Nat p) (x : HTuple Nat q) :
+    (g.comp (sndMap bs mid)) (HTuple.prod b x) = g x := by
+  simp [sndMap, eval_snd, eval_comp]
+
 /-- Pair two bounded affine maps with the same source. -/
 def prod {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src dst) (g : FinHTupleMap src dst') :
@@ -247,6 +255,25 @@ theorem eval_prod {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src dst) (g : FinHTupleMap src dst') (i : HTuple Nat p) :
     f.prod g i = HTuple.prod (f i) (g i) := by
   simp [prod, eval]
+
+/-- `f` read through a rank-0 batch axis in front: the layout of an unbatched call of `tensorGemm`.
+It has the offset of `f` and the strides `.prod .unit f.stride`; the batch axis has no entries to
+index, so evaluation just ignores it. -/
+def unitBatch (f : FinHTupleMap src dst) : FinHTupleMap (HTuple.prod h() src) dst where
+  toHTupleMap := ⟨f.offset, HTuple.prod h() f.stride⟩
+  inBounds := by
+    intro i hi
+    cases i with | prod b i =>
+    cases b
+    have := f.inBounds i hi.2
+    simpa [HTupleMap.eval, HTuple.dot, HTuple.dotWith] using this
+
+@[simp]
+theorem eval_unitBatch (f : FinHTupleMap src dst) (i : HTuple Nat (.prod .unit p)) :
+    f.unitBatch i = f i.snd := by
+  cases i with | prod b i =>
+  cases b
+  simp [unitBatch, eval, HTupleMap.eval, HTuple.dot, HTuple.dotWith]
 
 /-- Pair two bounded affine maps with independent sources. -/
 def pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
@@ -380,6 +407,22 @@ theorem injective_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple N
   apply hg
   apply FinHTuple.ext
   simpa using congrArg FinHTuple.val h
+
+@[grind ←]
+theorem injective_unitBatch {f : FinHTupleMap src dst} (hf : f.Injective) :
+    f.unitBatch.Injective := by
+  rintro ⟨i, hi⟩ ⟨j, hj⟩ h
+  cases i with | prod bi i' =>
+  cases j with | prod bj j' =>
+  cases bi; cases bj
+  have : f.evalFin ⟨i', hi.2⟩ = f.evalFin ⟨j', hj.2⟩ := by
+    apply FinHTuple.ext
+    have := congrArg FinHTuple.val h
+    simpa [evalFin] using this
+  have := congrArg FinHTuple.val (hf this)
+  simp only at this
+  subst this
+  rfl
 
 @[grind ←]
 theorem injective_of_fst {r : HTuple.Profile} {dst' : HTuple Nat r}
@@ -773,10 +816,34 @@ theorem rangeNatInv_eq_of_eval_eq (f : FinHTupleMap src h(m)) (hf : f.Injective)
     f.rangeNatInv k hmem = t := by
   subst hk; exact f.rangeNatInv_eval t hf
 
+@[simp]
+theorem rangeNat_unitBatch {m} (f : FinHTupleMap src h(m)) :
+    f.unitBatch.rangeNat = f.rangeNat := by
+  ext k
+  constructor
+  · rintro ⟨⟨v, hv⟩, hk⟩
+    cases v with | prod b i =>
+    exact ⟨⟨i, hv.2⟩, by simpa using hk⟩
+  · rintro ⟨⟨i, hi⟩, hk⟩
+    exact ⟨⟨.prod h() i, ⟨trivial, hi⟩⟩, by simpa using hk⟩
+
+theorem rangeNatInv_unitBatch {m} (f : FinHTupleMap src h(m)) (hf : f.Injective) (idx : Nat)
+    (h : idx ∈ f.unitBatch.rangeNat) (h' : idx ∈ f.rangeNat) :
+    f.unitBatch.rangeNatInv idx h =
+      (⟨h(), trivial⟩ : FinHTuple h()).prod (f.rangeNatInv idx h') := by
+  apply rangeNatInv_eq_of_eval_eq _ (injective_unitBatch hf)
+  simpa [FinHTuple.prod] using f.eval_rangeNatInv idx h'
+
 theorem mem_rangeNat_rowMajorIndex (shape : HTuple Nat p) (i : HTuple Nat p)
     (hi : i <ₑ shape) :
     i.rowMajorIndex shape ∈ (rowMajorMap shape).rangeNat := by
   exact ⟨⟨i, hi⟩, by simp⟩
+
+/-- The row-major map is onto `0...shape.numel`: every in-bounds flat index is in its range. -/
+theorem mem_rangeNat_rowMajorMap (shape : HTuple Nat p) {idx : Nat} (hidx : idx < shape.numel) :
+    idx ∈ (rowMajorMap shape).rangeNat := by
+  obtain ⟨i, hi⟩ := (bijective_rowMajorMap shape).2 (⟨h(idx), by simpa using hidx⟩ : FinHTuple h(shape.numel))
+  exact mem_rangeNat_of_eval_eq _ i (by simpa [evalFin] using congrArg (fun t => t.val.toScalar) hi)
 
 @[simp]
 theorem rangeNatInv_rowMajorMap (shape : HTuple Nat p) (i : FinHTuple shape) :

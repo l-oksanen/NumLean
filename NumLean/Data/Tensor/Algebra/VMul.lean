@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Basic
+public import NumLean.Data.Tensor.Reshape
 public import NumLean.Interfaces.Algebra.MatrixOps
 public import NumLean.Interfaces.TensorAlgebra
 
@@ -43,15 +44,15 @@ variable {X : Type u} {I : Type v}
 variable
   {J nJ} [IndexType J nJ]
   {L nL} [IndexType L nL]
+  {S nS} [IndexType S nS]
 
 
 def vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) : Tensor R J :=
   let amap : Layout h(nJ, nI) h(nI * nJ * 1) :=
     Layout.colMajor h(nJ, nI) |>.cast _ _ rfl (by simp; ring)
   let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
-  let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  ofFlat (tensorGemv (1 : R) 0 (rows := h(nJ)) (cols := h(nI))
-    A.flat amap x.flat xmap (Tensor.replicate (I := Fin (nJ * 1)) (0 : R)) ymap (by grind))
+  ofFlat ((tensorGemvNew false (1 : R) A.flat amap x.flat xmap).reindex
+    (J := Fin (nJ * 1)) (Nat.mul_one nJ).symm)
 
 instance : VMul (Tensor R I) (Tensor R (I × J)) (Tensor R J) where
   vmul x A := vecMatMul x A
@@ -59,23 +60,63 @@ instance : VMul (Tensor R I) (Tensor R (I × J)) (Tensor R J) where
 
 def matVecMul (A : Tensor R (I × J)) (y : Tensor R J)  : Tensor R I :=
   let amap : Layout h(nI, nJ) h(nI * nJ * 1) := Layout.rowMajor h(nI, nJ) |>.cast _ _
-  let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
   let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  ofFlat (tensorGemv (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
-    A.flat amap y.flat ymap (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) xmap (by grind))
+  ofFlat ((tensorGemvNew false (1 : R) A.flat amap y.flat ymap).reindex
+    (J := Fin (nI * 1)) (Nat.mul_one nI).symm)
 
 instance : VMul (Tensor R (I × J)) (Tensor R J) (Tensor R I) where
   vmul A y := matVecMul A y
 
 
 def matMul (A : Tensor R (I × J)) (B : Tensor R (J × L))  : Tensor R (I × L) :=
-  let amap := Layout.rowMajor h(nI, nJ)
-  let bmap := Layout.rowMajor h(nJ, nL)
-  let cmap := Layout.rowMajor h(nI, nL)
-  ofFlat (tensorGemm (1 : R) 0
-    A.flat (amap.cast h(nI, nJ) _)
-    B.flat (bmap.cast h(nJ, nL) _)
-    (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R)) (cmap.cast h(nI, nL) _) (by grind))
+  let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).unitBatch
+  let bmap := ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) _).unitBatch
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nI * nL * 1)) ((Nat.one_mul _).trans (Nat.mul_one _).symm))
 
 instance : VMul (Tensor R (I × J)) (Tensor R (J × L)) (Tensor R (I × L)) where
   vmul A B := matMul A B
+
+/-- The batched matrix product: slice `s` of the result is `A[s] *ᵥ B[s]`. -/
+def batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) : Tensor R (S × I × L) :=
+  let amap := (Layout.rowMajor h(nS, nI, nJ)).cast h(nS, nI, nJ) _
+  let bmap := (Layout.rowMajor h(nS, nJ, nL)).cast h(nS, nJ, nL) _
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))
+
+/-- The conjugate-transpose product `Aᴴ B`: entry `(i, l)` is `∑ j, star A[j, i] * B[j, l]`.
+`A` is read through a column-major layout, which is the transpose of its row-major storage, and
+conjugated inside the kernel. -/
+def conjTransposeMatMul (A : Tensor R (J × I)) (B : Tensor R (J × L)) : Tensor R (I × L) :=
+  let amap := ((Layout.colMajor h(nI, nJ)).cast h(nI, nJ) h(nJ * nI * 1) rfl
+    (by simp [HTuple.numel]; ring)).unitBatch
+  let bmap := ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) _).unitBatch
+  ofFlat ((tensorGemmNew true false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nI * nL * 1)) ((Nat.one_mul _).trans (Nat.mul_one _).symm))
+
+/-- The product `A Bᴴ`: entry `(i, l)` is `∑ j, A[i, j] * star B[l, j]`. `B` is read through a
+column-major layout, which is the transpose of its row-major storage, and conjugated inside the
+kernel. -/
+def matMulConjTranspose (A : Tensor R (I × J)) (B : Tensor R (L × J)) : Tensor R (I × L) :=
+  let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).unitBatch
+  let bmap := ((Layout.colMajor h(nJ, nL)).cast h(nJ, nL) h(nL * nJ * 1) rfl
+    (by simp [HTuple.numel]; ring)).unitBatch
+  ofFlat ((tensorGemmNew false true (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nI * nL * 1)) ((Nat.one_mul _).trans (Nat.mul_one _).symm))
+
+/-- Slice `s` of the result is `A *ᵥ B[s]`; `A` is shared by every batch entry. -/
+def batchMatMulSharedLeft (A : Tensor R (I × J)) (B : Tensor R (S × J × L)) : Tensor R (S × I × L) :=
+  let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).comp
+    (FinHTupleMap.sndMap h(nS) h(nI, nJ))
+  let bmap := (Layout.rowMajor h(nS, nJ, nL)).cast h(nS, nJ, nL) _
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))
+
+/-- Slice `s` of the result is `A[s] *ᵥ B`; `B` is shared by every batch entry. -/
+def batchMatMulSharedRight (A : Tensor R (S × I × J)) (B : Tensor R (J × L)) :
+    Tensor R (S × I × L) :=
+  let amap := (Layout.rowMajor h(nS, nI, nJ)).cast h(nS, nI, nJ) _
+  let bmap := ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) _).comp
+    (FinHTupleMap.sndMap h(nS) h(nJ, nL))
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))

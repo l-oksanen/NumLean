@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Interfaces.RealModel
+public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.Algebra.Lawful
 
@@ -12,7 +13,8 @@ namespace NumLean
 complex counterpart of `RealModelOps R Rs`. It bundles the scalar operations `RCOps R K`, the
 unsized `ArrayType` storage `Ks` of `K`, which is also the default storage of `K`
 (`HasDefaultFlatRepr K Ks`, so that `K^[m, n]` can be stated), and the data-moving and algebraic
-tensor operations on it, including `Axpy K K`.
+tensor operations on it, including `Axpy K K` and the element-wise kernels `ComplexTensorKernelOps`
+(complex maps, and reductions with a real result).
 
 The real scalar's model `RealModelOps R Rs` is an instance argument and not a parent, so `R`'s
 arithmetic (`FieldOps R`, the argument of `RCOps R K`) has the single path
@@ -26,6 +28,7 @@ class ComplexModelOps (R : outParam Type) {Rs : outParam Type} [RealModelOps R R
   HasDefaultFlatRepr K Ks,
   TensorType Ks,
   TensorRingOps Ks K,
+  ComplexTensorKernelOps Ks K,
   Axpy K K where
   /-- The real embedding of a storage: element `i` is `make xs[i] 0` (imaginary parts zero). One
   pass, no fill. -/
@@ -62,6 +65,7 @@ attribute [simp] ComplexModelOps.size_ofRealData ComplexModelOps.get_ofRealData
 class LawfulComplexModelOps {R : outParam Type} {Rs : outParam Type} [RealModelOps R Rs]
     (K : Type) {Ks : outParam Type} [ComplexModelOps R K Ks] [ToReal R] : Prop extends
     LawfulRCOps K,
-    LawfulTensorRingOps Ks K
+    LawfulTensorRingOps Ks K,
+    LawfulComplexTensorKernelOps Ks K
 
 end NumLean

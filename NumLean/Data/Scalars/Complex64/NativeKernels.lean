@@ -37,21 +37,29 @@ deriving Inhabited
 @[extern "numlean_complex64_tensor_dot"]
 opaque dot (desc : @& Array Nat) (xs ys : @& ByteArray) : RawComplex64
 
-/-- `y[rows] := alpha * A[rows, cols] · x[cols] + beta * y[rows]`.
+/-- `y[rows] := alpha * op(A)[rows, cols] · x[cols] + beta * y[rows]`, where `op(A)` is `A`, or
+`A` with every entry conjugated when `conjA` is set. With `hasBeta = false` the update is
+`alpha * op(A)[rows, cols] · x[cols]`, `y` is not read and `betaRe`, `betaIm` are ignored.
 
 `desc = [ra, rc, rows (ra), cols (rc), aOff, aRowStrides (ra), aColStrides (rc), xOff,
 xStrides (rc), yOff, yStrides (ra)]`. -/
 @[extern "numlean_complex64_tensor_gemv"]
-opaque gemv (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
+opaque gemv (conjA hasBeta : Bool) (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
     (A x : @& ByteArray) (y : ByteArray) : ByteArray
 
-/-- `C[is, js] := alpha * A[is, ks] · B[ks, js] + beta * C[is, js]`.
+/-- For every batch index `b` of `bs`:
+`C[b, is, js] := alpha * op(A)[b, is, ks] · op(B)[b, ks, js] + beta * C[b, is, js]`, where
+`op(X)` is `X`, or `X` with every entry conjugated when its flag (`conjA`, `conjB`) is set. With
+`hasBeta = false` the update is `alpha * op(A)[b, is, ks] · op(B)[b, ks, js]`, `C` is not read and
+`betaRe`, `betaIm` are ignored. The batch is the outermost loop.
 
-`desc = [ri, rj, rk, is (ri), js (rj), ks (rk), aOff, aIStrides (ri), aKStrides (rk), bOff,
-bKStrides (rk), bJStrides (rj), cOff, cIStrides (ri), cJStrides (rj)]`. -/
+`desc = [rb, ri, rj, rk, bs (rb), is (ri), js (rj), ks (rk), aOff, aBStrides (rb), aIStrides (ri),
+aKStrides (rk), bOff, bBStrides (rb), bKStrides (rk), bJStrides (rj), cOff, cBStrides (rb),
+cIStrides (ri), cJStrides (rj)]`: each layout's offset and strides in the order of its source
+`bs × (is × ks)`, `bs × (ks × js)`, `bs × (is × js)`, as `Layout.pushTo` writes them. -/
 @[extern "numlean_complex64_tensor_gemm"]
-opaque gemm (alphaRe alphaIm betaRe betaIm : Float) (desc : @& Array Nat)
-    (A B : @& ByteArray) (C : ByteArray) : ByteArray
+opaque gemm (conjA conjB hasBeta : Bool) (alphaRe alphaIm betaRe betaIm : Float)
+    (desc : @& Array Nat) (A B : @& ByteArray) (C : ByteArray) : ByteArray
 
 /-- `a * xs[k]` for the first `2n` doubles `k` of the interleaved `re, im` bytes (`n` complex
 elements): the real action of `a` on a `Buffer Complex64`.  Reuses `xs` when it is exclusive. -/

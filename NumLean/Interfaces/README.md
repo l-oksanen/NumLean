@@ -123,7 +123,9 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `Algebra/Lawful.lean`. `x[i] := row` on a tensor of tensors is one `ArrayType.copyRange` of the
     row into the storage. A `View` product at identity views is the `Tensor` product
     (`View.vecMatMul_toView`, `matVecMul_toView`, `matMul_toView` in
-    `Algebra/ViewMatMul.lean`), in exact arithmetic only: the float storages have no such
+    `Algebra/ViewMatMul.lean`), and likewise `View.batchMatMul_toView`,
+    `conjTransposeMatMul_toView` and `matMulConjTranspose_toView` for the batched and the
+    conjugate-transpose products; in exact arithmetic only: the float storages have no such
     equation, because the kernel classes carry no laws.
   - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`,
     `ComplexModelOps`) is stated on `Tensor`. Every `ArrayType` gets generic low-priority instances
@@ -136,8 +138,13 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     included (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`), because
     its laws only fix the evaluation order (`f` entry by entry, the sum as `Vector.tensorSum`, the
     maximum as a left `Fin.foldl`) and add no arithmetic law; the order is a trusted property of the
-    run-time loops, see [Run-time fast paths](#run-time-fast-paths). See
-    [Finite-precision guarantees](#finite-precision-guarantees).
+    run-time loops, see [Run-time fast paths](#run-time-fast-paths). `LawfulComplexTensorKernelOps`
+    (the complex maps, with a real result for the reductions) is the same: lawful on every storage,
+    floats included (`instLawfulComplexTensorKernelOpsOfArrayType`), because it only fixes the
+    evaluation order; see [Complex element-wise code](#complex-element-wise-code-tensorcmap). The matrix products
+    (`tensorGemm` with its batch group and conjugation flags, the fresh-output `tensorGemmNew`, and
+    the user functions on top of them) are in [Matrix products](#matrix-products-batch-conjugation-fresh-outputs).
+    See [Finite-precision guarantees](#finite-precision-guarantees).
 
 ### Run-time fast paths
 
@@ -170,14 +177,23 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `dot`/`inner`) flatten to the rank-1 `Layout.id`, so a call is the read of the identity layout
     and one call of the strided `USize` kernel: no heap object per call (5 before). The fixed cost
     went from ≈ 100 ns to 1.4–3.7 ns at `n = 2`, and the L-BFGS direction at `Float64^[2]` from
-    9.0× to 1.24× of flat loops. gemv, ger and gemm nest `walk2` in their row and column bodies
-    (`gemvRowsStrided`, `gerRowsStrided`, `gemmRowsStrided`, `gemmColsStrided`, `mulAddWalk`), and
-    `layoutGatherImpl` (`View.extract`) runs `walk1` with `gatherStrided`, pushing onto a result
-    allocated with its final capacity. Known leftovers: the native `Complex64` dot, gemv and gemm
-    still build a descriptor `Array Nat` per call (`HTuple.pushTo`, `HTuple.pushAllTo` and
+    9.0× to 1.24× of flat loops. gemv and ger nest `walk2` in their row and column bodies
+    (`gemvRowsStrided`, `gerRowsStrided`, `mulAddWalk`). gemm walks its batch group with
+    `Tensor.walk3` over the three layouts, outermost (`gemmBatchStrided`; a rank-0 batch is one
+    entry), and per batch entry nests `walk2` in `gemmRowsStrided` and `gemmColsStrided`. The
+    conjugation flags and `beta` are resolved once per call, in the wrapper, into the operand maps
+    (`fun a => a` or `star`) and the entry store, which are specialization arguments of the loops:
+    no branch on a flag and no closure call per element. The fresh outputs
+    (`tensorGemvNew`/`tensorGemmNew`) push each entry in walk order onto an array allocated with
+    its final capacity, so they have no fill pass. `layoutGatherImpl` (`View.extract`) runs `walk1`
+    with `gatherStrided`, pushing onto a result allocated with its final capacity. Known
+    leftovers: the native `Complex64` dot, gemv and gemm (and their fresh-output forms) still build
+    a descriptor `Array Nat` per call (`HTuple.pushTo`, `HTuple.pushAllTo` and
     `Tensor.Layout.pushTo`, `NumLean/Data/HTuple/Basic.lean`, `NumLean/Data/Tensor/Layout.lean`;
-    their call structure is the one measured in plan note s19a); a run-time shape of rank ≥ 2
-    builds its `HTuple` nodes in the caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean`
+    their call structure is the one measured in plan note s19a; for gemm the batch shape now comes
+    first in it); the generic `Complex64` gemm path (the instance for any `ArrayType` storage)
+    boxes its accumulator, the native instance on `Buffer Complex64` is the fast path; a run-time
+    shape of rank ≥ 2 builds its `HTuple` nodes in the caller. Bench: `Benchmarks/Blas1FixedCostBenchmark.lean`
     (`lake build blas1FixedCostBenchmark`); the tables are in `ai/notes/gaps_g1_plan.md` § Phase 3
     decisions (s1–s5).
   - **Element-wise kernels** (how to write them: [Element-wise code](#element-wise-code-tensormap)).
@@ -186,7 +202,11 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `mapStrided`, `zipStrided`, `mapSumStrided` and `mapMaxStrided`, `@[specialize]`d on the
     callback so that `f` is inlined (no closure, no float boxed, no `KernelExpr`:
     `Tests/TensorKernelIR.lean`). At `Buffer`, a layout that is the whole storage in order runs
-    `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Data/Buffer/TensorKernel.lean`).
+    `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Data/Buffer/TensorKernel.lean`). The complex
+    kernels (`ComplexTensorKernelOps`: `Tensor.cmap`, `czipWith`, `cmapMax`, `cmapSum`) run on the
+    same loops, relaxed to need only `ArrayType` (`mapStrided`, `zipStrided`) and a real sum or
+    maximum (`mapSumStrided`, `mapMaxStrided`); see [Complex element-wise
+    code](#complex-element-wise-code-tensorcmap).
   - **Real action on complex tensors.** `r • x`, `Axpy.axpy r x y` and `inner R x y` with a real
     `r : R` are written once, generically over `[RCOps R K] [ComplexPairOps R K]` on `Buffer K`
     storage (`Tensor.realScal`, `realAxpy`, `realInner`,
@@ -223,9 +243,12 @@ run-time functions are the `map`/`map₂` one-liners.
 
 The exact lemmas of the tensor kernels sum over the index type, not over `Fin shape.numel`:
 `tensorSum_eq_sum` is `∑ i : FinHTuple shape, xs[xmap i]`, `tensorDot_eq_sum` is
-`∑ i : FinHTuple shape, star xs[xmap i] * ys[ymap i]`, and `get_tensorGemv` and `get_tensorGemm`
-sum over `FinHTuple cols` and `FinHTuple ks`, with the output index read through
-`ymap.rangeNatInv idx h` (`Vector/TensorAlgebra/Lemmas.lean`, `Interfaces/TensorAlgebra.lean`). The
+`∑ i : FinHTuple shape, star xs[xmap i] * ys[ymap i]`, and `get_tensorGemv` sums over
+`FinHTuple cols` with the output index read through `ymap.rangeNatInv idx h`. `get_tensorGemm`
+reads the output index through `cmap.rangeNatInv idx h`, splits it into the batch `b` and the entry
+`(i, j)` by `FinHTuple.prodEquiv`, sums over `FinHTuple ks`, and reads a flagged operand with
+`starIf` (`Vector/TensorAlgebra/Lemmas.lean`, `Interfaces/TensorAlgebra.lean`; see
+[Matrix products](#matrix-products-batch-conjugation-fresh-outputs)). The
 same holds for the summing fields of the rounding classes. Only `tensorDot_id_eq_sum` and
 `tensorDot_id_error_le`, which are stated at the identity layout, and the matrix forms against
 Mathlib's `*ᵥ`, `*` and `dotProduct` sum over `Fin N`; `FinHTuple.sum_fromFin` and
@@ -321,8 +344,9 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
-    `mapSumStrided`/`mapMaxStrided` loops and the `tensor*Impl` bodies of `TensorKernelOps`; see the
-    assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
+    `mapSumStrided`/`mapMaxStrided` loops, shared by the real and the complex instance, and the
+    `tensor*Impl` bodies of `TensorKernelOps` and `complexTensor*Impl` bodies of
+    `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
     `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
@@ -340,6 +364,15 @@ assumption that makes it sound. The ones that reinterpret or trust:
     both take `mu.toNat = e.comps.size` for `mu = e.comps.size.toUSize` as true, because a buffer
     has fewer than `USize.size` elements; the loops `grow.loop` and `foldComps.loop` themselves
     are the verified ones, `toList_grow` and `foldComps_eq_foldl`).
+  - The native `Complex64` fresh outputs `Complex64.tensorGemvNew` and `Complex64.tensorGemmNew`
+    (`@[implemented_by tensorGemvNewNative]`/`tensorGemmNewNative`,
+    `NumLean/Data/Scalars/Complex64/NativeTensorAlgebra.lean`): the C kernel runs on a private
+    `Bytes.allocUninit (n * 16)` with `hasBeta = false` and the row-major output layout. The
+    assumption: the kernel stores every output entry (also at inner dimension 0) and reads none,
+    the row-major layout covers all `n` entries, and the fresh array is exclusive (so the kernel
+    does not copy it), hence no uninitialised byte is read and every byte is written. Pinned by
+    `Tests/GemmBatchConj.lean` and `Tests/MatMulNoFill.lean` (bit-equality with the generic path
+    and the references, and the IR check: one allocation, no fill).
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and
     the `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic
@@ -363,19 +396,135 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
   - The `implemented_by` bodies of `TensorKernelOps` (`ArrayType.tensorMap`, `tensorZip`,
-    `tensorMapMax`, `tensorMapSum`, `Buffer.tensorMap`, `Buffer.tensorZip`) are the trusted
-    refinement of `instLawfulTensorKernelOpsOfArrayType` and `instLawfulTensorKernelOpsBuffer`,
-    and through them of `LawfulRealModelOps` at `Float64` and `Float32`. These state exact float
-    equalities: `tensorMapSum = Vector.tensorSum (xs.toVector.map f) xmap` and the left
-    `Fin.foldl` of `ROps.max`. They hold for the compiled code only on the assumption that the
+    `tensorMapMax`, `tensorMapSum`, `Buffer.tensorMap`, `Buffer.tensorZip`) and of
+    `ComplexTensorKernelOps` (`ArrayType.complexTensorMap`, `complexTensorZip`,
+    `complexTensorMapMax`, `complexTensorMapSum`) are the trusted refinement of
+    `instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer` and
+    `instLawfulComplexTensorKernelOpsOfArrayType`. The model classes take their kernel laws from
+    these instances: `LawfulRealModelOps` through its parent `LawfulTensorKernelOps` and
+    `LawfulComplexModelOps` through its parent `LawfulComplexTensorKernelOps`. (The instances of
+    the two lawful model classes themselves are only at `ℝ` and `ℂ`,
+    `Data/Scalars/Real/RealModel.lean`; the float storages have the kernel instances and no lawful
+    model instance.) These state exact float
+    equalities: `tensorMapSum = Vector.tensorSum (xs.toVector.map f) xmap` (for the complex
+    instance in the real scalar, from `(0 : R)`) and the left `Fin.foldl` of `ROps.max`. They hold for the compiled code only on the assumption that the
     strided loops and the `Buffer.mapInPlace`/`zipWithInPlace` fast path compute `f` entry by
     entry, and the reductions in the order of the `Vector.tensorSum`/`Fin.foldl` specifications
     (`walk1`/`walk2` visit the index space in the order of the `Fold.fold` over `0...shape`, and
     the accumulators are folded left to right from one `0` or from the first entry). Nothing in
     the logic checks this; it is pinned by `Tests/TensorKernelLayouts.lean`,
-    `Tests/TensorKernelBuffer.lean` and `Tests/TensorKernel.lean`, which compare the compiled
-    results bit for bit with the specifications, and by `Tests/TensorKernelIR.lean` (no tree, no
-    closure, no boxing in the loops).
+    `Tests/ComplexTensorKernelLayouts.lean`, `Tests/TensorKernelBuffer.lean` and
+    `Tests/TensorKernel.lean`, which compare the compiled
+    results bit for bit with the specifications, by `Tests/ComplexTensorMap.lean` (the complex
+    maps, the maximum modulus and the Frobenius sum, bit-equal to `Tensor.ofFn`/`Fin.foldl`
+    references), and by `Tests/TensorKernelIR.lean` and `Tests/ComplexTensorKernelIR.lean` (no
+    tree, no closure, no boxing in the loops; the one leftover of the complex one is below).
+
+## Matrix products: batch, conjugation, fresh outputs
+
+The class method is `TensorRingOps.tensorGemm` (`NumLean/Interfaces/TensorAlgebra.lean`); the user
+functions on `Tensor` and `View` are each one call of a method of the class.
+
+**The signature.** Abridged (the class has the implicit sizes and ranks):
+
+```
+tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
+  -- conjA conjB : Bool,  alpha : K,  beta : Option K
+  -- amap : Layout (.prod bs (.prod is ks)) h(an)
+  -- bmap : Layout (.prod bs (.prod ks js)) h(bn)
+  -- cmap : Layout (.prod bs (.prod is js)) h(cn),   hcmap : cmap.Injective
+tensorGemv conjA alpha beta A amap x xmap y ymap hymap
+```
+
+The batch `bs` is the first factor of the source of every layout, and an entry of the product is
+indexed by `b.prod (i.prod j)`. An unbatched call is the rank-0 batch: a layout over `.prod is ks`
+becomes one over `.prod .unit (.prod is ks)` by `(layout).unitBatch` (`FinHTupleMap.unitBatch`),
+and injectivity of `cmap` is `by grind`. A shared operand is a layout that ignores the batch
+coordinate (stride `0`): the layout of the matrix composed with `FinHTupleMap.sndMap h(nS) _`, with
+`FinHTupleMap.eval_comp_sndMap` for the index goals. There is no loop of single products in
+library code.
+
+**Conjugation is a flag of the operand.** `conjA`/`conjB` make the spec read `starIf conjA a`
+(`NumLean/Mathlib/Algebra/Star/StarIf.lean`: `star a` when the flag is set, `a` otherwise).
+Transposition is not a flag: it stays a matter of the layout (a column-major layout reads the
+transpose). At real scalars the flags change nothing, which is stated as `tensorGemm_conj_eq`,
+`tensorGemv_conj_eq` and their `New` forms `tensorGemmNew_conj_eq`, `tensorGemvNew_conj_eq`, with
+`hstar : ∀ x, star x = x` as the first argument, at three levels: `Vector.*` (the specification),
+`TensorRingOps.*` (under `LawfulTensorRingOps`) and `ArrayType.*` (from `LawfulRoundingROps.star_eq`).
+An instance at a real scalar may ignore the flags and discharge its law with the `Vector` lemma.
+
+**`beta : Option K`.** `some β` is `alpha • (A B) + β • C`. `none` makes `C` a destination only: it
+is not read, every entry selected by `cmap` is overwritten with `alpha • (A B)`, and the entries
+outside `cmap` are untouched. There is no run-time test `beta = 0`: it would need `DecidableEq K`
+and its meaning at `-0` is unclear; the caller who wants no read of `C` says `none`.
+
+**Fresh outputs.** `tensorGemvNew conjA alpha A amap x xmap : Tensor K (Fin rows.numel)` and
+`tensorGemmNew conjA conjB alpha A amap B bmap : Tensor K (Fin (bs.prod (is.prod js)).numel)`
+return the dense row-major tensor of the product, with entry `b i j` at `toFin (b.prod (i.prod j))`
+(`TensorRingOps.get_tensorGemmNew`, `get_tensorGemvNew`, both `@[simp]`). There is no output layout
+and no destination: a transposed output comes from the operands, `Cᵀ = Bᵀ Aᵀ` (swap the operands
+and transpose their layouts, read the result row-major). `tensorGemmNew_eq_tensorGemm` and
+`tensorGemvNew_eq_tensorGemv` say that the fresh product is the `none` product into any placeholder
+destination. There is no public `ArrayType.uninit`: an uninitialised tensor cannot be a value, so
+each instance allocates privately and the output never escapes before it is complete. The generic
+instance allocates with `ArrayType.emptyWithCapacity` and pushes each entry in walk order (the
+`k`-th push is entry `k`); the native `Complex64` instance runs the C kernel with `hasBeta = false`
+on `Bytes.allocUninit` (see [`unsafe` views and trusted run-time
+code](#unsafe-views-and-trusted-run-time-code)).
+
+**Laws.** The exact laws are fields of `LawfulTensorRingOps`: `toVector_tensorGemm`,
+`toVector_tensorGemv`, `toVector_tensorGemmNew`, `toVector_tensorGemvNew`, each against the
+`Vector` specification (`Vector.tensorGemm` and so on, `NumLean/Data/Vector/TensorAlgebra/Core.lean`).
+The entry lemmas are `get_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
+`b i j` formula, else `C[idx]`) and `get_tensorGemm_rowMajor` (at the row-major layouts of the
+three operands, for `b : FinHTuple bs`, `i`, `j`, read at `toFin (b.prod (i.prod j))`). The rounding fields are in [What is
+covered](#what-is-covered).
+
+**The user API** (`NumLean/Data/Tensor/Algebra/VMul.lean`, `NumLean/Data/Tensor/View.lean`).
+`matMul`, `matVecMul` and `vecMatMul` (the `*ᵥ` instances) go through the `New` methods, so there
+is no zero fill before the product. The new functions are:
+
+  - `Tensor.batchMatMul` (`A : S × I × J`, `B : S × J × L`: slice `s` is `A[s] *ᵥ B[s]`),
+    `Tensor.batchMatMulSharedLeft` (`A : I × J` shared) and `Tensor.batchMatMulSharedRight`
+    (`B : J × L` shared);
+  - `Tensor.conjTransposeMatMul` (`Aᴴ B`, `A : J × I`) and `Tensor.matMulConjTranspose` (`A Bᴴ`,
+    `B : L × J`): the flag is set on the operand that is read through the transposed layout;
+  - `View.batchMatMul` (a broadcast view, one whose layout ignores the batch coordinate, is the
+    shared operand, so there is one function for the shared forms), `View.conjTransposeMatMul` and
+    `View.matMulConjTranspose`.
+
+Each is one `tensorGemmNew` call: no loop, replication, conjugation pass or copy. Their entry
+lemmas are `@[simp]` and in `x[s, i, l]` form (`NumLean/Data/Tensor/Algebra/BatchConjMatMul.lean`:
+`getElem_batchMatMul`, `getElem_batchMatMulSharedLeft`, `getElem_batchMatMulSharedRight`,
+`getElem_conjTransposeMatMul`, `getElem_matMulConjTranspose`), with
+`matrixEquiv_conjTransposeMatMul` and `matrixEquiv_matMulConjTranspose` against Mathlib's `ᴴ` and
+`*`; the `View` products at identity views are `View.batchMatMul_toView`,
+`conjTransposeMatMul_toView`, `matMulConjTranspose_toView`. Write `star (A[j, i])` with
+parentheses: `star A[j, i]` does not parse (the argument is read as the core single-index
+`A[j]`), and write sums as `∑ j : Fin 4` so that the index type is determined. The examples below
+are quoted verbatim from `Tests/BatchConjMatMul.lean`, which also compares every product bit for
+bit at run time with its definition, at `Float` and at `Complex64`:
+
+```lean
+example (A : ℝ^[2, 3, 4]) (B : ℝ^[2, 4, 5]) (s : Fin 2) (i : Fin 3) (l : Fin 5) :
+    (A.batchMatMul B)[s, i, l] = ∑ j : Fin 4, A[s, i, j] * B[s, j, l] := by simp
+
+example (A : ℂ^[4, 3]) (B : ℂ^[4, 5]) (i : Fin 3) (l : Fin 5) :
+    (A.conjTransposeMatMul B)[i, l] = ∑ j : Fin 4, star (A[j, i]) * B[j, l] := by simp
+
+open Matrix in
+example (A : ℂ^[3, 4]) (B : ℂ^[5, 4]) :
+    matrixEquiv (A.matMulConjTranspose B) = matrixEquiv A * (matrixEquiv B)ᴴ := by simp
+
+example (A : ℝ^[2, 3, 4]) (B : ℝ^[2, 4, 5]) :
+    View.batchMatMul A.toView.toView B.toView.toView = A.batchMatMul B :=
+  View.batchMatMul_toView A B
+```
+
+These are named functions and not `*ᵥ` instances because `Tensor R (S × I × J)` is also the matrix
+`Tensor R (S × (I × J))`, whose `*ᵥ` already has a meaning (`Interfaces/Algebra/MatrixOps.lean`).
+There is no lazy `ᴴ` wrapper type: tensors have no transpose, conjugation is the flag of the
+operand and transposition is a layout.
 
 ## Element-wise code: `Tensor.map`
 
@@ -431,6 +580,81 @@ ignores `k` and the parameters: no `KernelExpr`, no closure, no boxed float (`Te
 it is lawful (`LawfulTensorKernelOps`), bit for bit. A device storage prints `k`
 (`KernelExpr.toCExpr`) as one kernel and passes the parameters as arguments; whether its instance is
 lawful depends on its `exp`, `sin`, ... being the ones of `ROps`.
+
+### Complex element-wise code: `Tensor.cmap`
+
+The complex kernels (`NumLean/Data/Tensor/ComplexMap.lean`) are written the same way, with a `c`
+prefix: `x.cmap f` and `x.czipWith f y` map complex entries to complex entries, `x.cmapMax f` (on
+`Fin (n + 1)`, as `mapMax`) and `x.cmapSum f` take `f : K → R` and return the real scalar `R`
+without building the mapped tensor. The maximum modulus of a complex tensor and its squared
+Frobenius norm are one call each (`maxAbsC64`, `frobC64` of `Tests/ComplexTensorMap.lean`, quoted
+verbatim, there checked bit for bit against `Fin.foldl` references):
+
+```lean
+def maxAbsC64 (x : Complex64^[4]) : Float64 :=
+  x.cmapMax fun z => RCOps.cabs z
+
+def frobC64 (x : Complex64^[4]) : Float64 :=
+  x.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
+```
+
+The `c` prefix is there because the real `map`, `zipWith`, `mapMax` and `mapSum` are bound to
+`ROps K` and `KernelExpr` (one scalar type), and a function like `cabs : K → R` crosses between two
+types; one name could not serve both without changing the real API.
+
+**What `compile_kernel` accepts.** A complex kernel is a tree of two sorts
+(`NumLean/Interfaces/Kernel/ComplexExpr.lean`): `ComplexKernelExpr R K nvar nrparam ncparam` for
+values of `K` (inputs, `+ - * /`, unary `-`, `conj`, literals, and `make` from two real trees) and
+`RealKernelExpr R K nvar nrparam ncparam` for values of `R` (the real operations of `KernelExpr`,
+and the crossings `re`, `im`, `cabs` of a complex subtree). There is no real input variable: every
+input is complex, and its real part is `RCOps.re z`. The matching is structural, as for real
+kernels. `RCOps.cexp` and the other complex elementary functions are not supported; the error is
+pinned by `Tests/ComplexKernelExpr.lean`, and quoted verbatim from its `#guard_msgs` (for
+`fun z : Complex64 => z + RCOps.cexp z`):
+
+```
+error: could not synthesize default value for parameter '_hk' using tactics
+---
+error: compile_kernel: unsupported complex term
+  RCOps.cexp (vars 0)
+Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `star`, `RCOps.make`, `RCOps.re`, `RCOps.im`, `RCOps.cabs`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+```
+
+The projection `Complex64.re` is not accepted for `RCOps.re` (also pinned there: `unsupported real
+term` at `(vars 0).re`): write `RCOps.re z`. Captured scalars of either sort become parameters, a
+real one in `rparams` and a complex one in `cparams`, whatever their values. A closed compound is
+one parameter of its own type: `RCOps.cabs c` is one real parameter (and `c` is not collected),
+`RCOps.make s t` one complex parameter. A `have`-bound scalar stays a variable in the parameter
+vector and a `let`-bound one is replaced by its value, as for real kernels; kernels compile under
+`fun c =>` and `do` loops.
+
+**Laws.** `Tensor.getElem_cmap` and `getElem_czipWith` (`@[simp]`: `(x.cmap f)[i] = f x[i]`),
+`cmap_eq_ofFn`, `czipWith_eq_ofFn`, `cmapMax_eq_foldl` (the left fold of `ROps.max` from
+`f x[0]`), `cmapSum_eq_foldl` and `cmapSum_eq_foldl_fin` (the left fold of `+`
+in `R` from `0`) need `[LawfulComplexTensorKernelOps Ks K]`. As for the real kernels they mention
+`f` only, never the tree: `compile_kernel` only has to make the kernel agree with `f`.
+
+**Classes.** `ComplexTensorKernelOps Ks K` (`NumLean/Interfaces/ComplexTensorKernel.lean`, over
+`[RCOps R K] [ArrayType Ks K]`) has the methods `tensorMap` and `tensorZip` (complex to complex)
+and `tensorMapMax` and `tensorMapSum` (complex to `R`); each takes `f`, the tree and the two
+parameter vectors. The generic host instance `instComplexTensorKernelOpsOfArrayType` and its
+lawful instance `instLawfulComplexTensorKernelOpsOfArrayType` are in
+`NumLean/Data/ArrayType/ComplexTensorKernel.lean`. `ComplexModelOps` extends
+`ComplexTensorKernelOps` and `LawfulComplexModelOps` extends `LawfulComplexTensorKernelOps`;
+`Complex64`, `Complex32` and `ℂ` write no kernel field and get the kernels from the generic
+instance.
+
+**Host and device.** The host runs `f` in the shared strided loops `mapStrided`, `zipStrided`,
+`mapSumStrided` and `mapMaxStrided` (`NumLean/Data/ArrayType/StridedTensorKernel.lean`) and ignores
+the tree: no closure, no tree and no boxed float in the loop (`Tests/ComplexTensorKernelIR.lean`,
+an IR check in the build). Known leftover of the generic path: `Complex64.abs` is not inlined, so
+`cmapMax` of `cabs` builds one `Complex64` constructor per element (the pin allows exactly that
+one); the `cmapSum` loop is clean. A device prints the trees. The reference printer is
+`ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` (`Kernel/ComplexCExpr.lean`): C99
+`<complex.h>` spelling, with the names of the operations from a `ComplexKernelCNames` (the tables
+`ComplexKernelCNames.cComplex64` and `cComplex32`, in `Data/Scalars/Complex64/Kernel.lean` and
+`Complex32/Kernel.lean`). A backend without complex types (OpenCL C) prints its own expression
+from the trees.
 
 ## Coordinates
 
@@ -863,7 +1087,14 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
       - `tensorAxpy` (and `tensorAxpySelf`): `γ 2 (|a xᵢ| + |yᵢ|) + (1 + u) η`;
       - `tensorGer`: `γ 3 (|α xᵢ yⱼ| + |Aᵢⱼ|) + …η`;
       - `tensorGemv` and `tensorGemm`: `γ(N+2) (|α| Σⱼ |Aᵢⱼ xⱼ| + |β yᵢ|) +
-        gemvUnderflow u η N |α|`.
+        gemvUnderflow u η N |α|`. They take the conjugation flags and `beta : Option`, with
+        `β := (beta.map toReal).getD 0`; the gemm is stated at the entry `b i j` of the batch, and
+        the exact value has no `star` (the flags change nothing at a real scalar; the complex
+        fields write `starIf` on the operands, with the same norms);
+      - `tensorGemvNew` and `tensorGemmNew`: the same bound with `β = 0` and no destination
+        (fields `tensorGemvNew_error_le`/`tensorGemmNew_error_le`, read at `toFin`, the
+        row-major position of the entry), present in both `LawfulRoundingTensorRingOps` and
+        `LawfulRoundingComplexTensorRingOps`.
     Each field names its constants with `let` and reads the entries with `Tensor.atLayout`. All of
     them are proved once, for every storage, by `ArrayType.lawfulRoundingTensorRingOps` and
     `ArrayType.lawfulRoundingComplexTensorRingOps`.

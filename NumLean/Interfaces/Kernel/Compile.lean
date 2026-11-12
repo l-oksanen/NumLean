@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
 
@@ -15,7 +16,9 @@ the term `e`.
 There are no theorem rules for `lit` and `param`: their conclusion `(lit c).eval vars params = c`
 would match every term, so they are rule procedures (meta rules that check the term).
 In order of priority:
-* `compileCollectParams` sets `params` (and `nparam`) on the root goal when they are metavariables;
+* `compileCollectParams` sets `params` (and `nparam`) on the root goal when they are metavariables
+  (`collectParamsOfTypes`, `assignParamVector`, shared with the complex rules of
+  `Kernel/ComplexCompile.lean`);
 * `compileLit` turns a numeric literal into `lit`;
 * `compileParam` turns a term without the inputs that is among `params` into `param i`;
 * the theorem rules;
@@ -132,50 +135,76 @@ meta section
 open Qq
 
 open Lean Meta in
-/-- The parameters of the kernel term `e : K` with input vector `vars` (rule 3 of the plan),
-appended to `acc`: walking `e` left to right, the maximal subterms that do not contain `vars` and
-are not literals (`isKernelLiteral`). The walk descends only into arguments of type `K` (not into
-type or instance arguments, nor under binders) and stops at a collected subterm; a subterm already
-in `acc` (syntactically) is not added again. -/
-partial def collectParams (K : Expr) (vars : FVarId) (e : Expr) (acc : Array Expr) :
-    MetaM (Array Expr) := do
+/-- The parameters of a kernel term `e` with input vector `vars` (rule 3 of the plan), sorted by
+type: `types` lists the scalar types of the kernel (`#[K]` for `KernelExpr K`, `#[R, K]` for a
+complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
+The parameters are the maximal subterms, walking `e` left to right, that do not contain `vars`
+and are not literals (`isKernelLiteral`); each is appended to the array of its type. The walk
+descends only into arguments whose type is one of `types` (at reducible transparency; not into type
+or instance arguments, nor under binders) and stops at a collected subterm; a subterm already in
+its array (syntactically) is not added again. An argument whose type is several of `types` goes to
+the first. -/
+partial def collectParamsOfTypes (types : Array Expr) (vars : FVarId) (e : Expr) (i : Nat)
+    (acc : Array (Array Expr)) : MetaM (Array (Array Expr)) := do
   let e := e.consumeMData
   if !e.containsFVar vars && !e.hasLooseBVars then
-    if isKernelLiteral e || acc.contains e then
+    if isKernelLiteral e || acc[i]!.contains e then
       return acc
-    return acc.push e
+    return acc.modify i (·.push e)
   unless e.isApp do
     return acc
   let mut acc := acc
   for arg in e.getAppArgs do
-    if !arg.hasLooseBVars && (← withReducible <| isDefEq (← inferType arg) K) then
-      acc ← collectParams K vars arg acc
+    unless arg.hasLooseBVars do
+      let argType ← inferType arg
+      if let some j ← types.findIdxM? (fun T => withReducible <| isDefEq argType T) then
+        acc ← collectParamsOfTypes types vars arg j acc
   return acc
 
 open Lean Meta in
+/-- The parameters of the kernel term `e : K` with input vector `vars` (rule 3 of the plan),
+appended to `acc`: `collectParamsOfTypes` with the one type `K`. -/
+def collectParams (K : Expr) (vars : FVarId) (e : Expr) (acc : Array Expr) :
+    MetaM (Array Expr) := do
+  return (← collectParamsOfTypes #[K] vars e 0 #[acc])[0]!
+
+open Lean Meta in
+/-- Sets the parameter vector `params : Fin nparam → K` to `![t₀, …, tₙ₋₁]`, the collected
+parameters `ps`, and `nparam` to their count, if `params` is still a metavariable (otherwise does
+nothing). Fails if `nparam` is fixed to another number; `kind` (`""`, `"real "`, `"complex "`) names
+the vector in the error. -/
+def assignParamVector (K nparam params : Expr) (ps : Array Expr) (kind : String := "") :
+    MetaM Unit := do
+  let params ← instantiateMVars params
+  unless params.isMVar do
+    return
+  let n := mkNatLit ps.size
+  unless ← isDefEq nparam n do
+    throwError "compile_kernel: the term captures {ps.size} {kind}scalars{indentD
+      (MessageData.joinSep (ps.toList.map fun p => m!"{p}") ", ")}\nbut the number of {kind}\
+      parameters is {← instantiateMVars nparam}"
+  let mut vec ← mkAppOptM ``Matrix.vecEmpty #[K]
+  for p in ps.reverse do
+    vec ← mkAppM ``Matrix.vecCons #[p, vec]
+  unless ← isDefEq params vec do
+    throwError "compile_kernel: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
+
+open Lean Meta in
 /-- The collection rule: on the root goal, while `params` is still a metavariable, sets `params` to
-`![t₀, …, tₙ₋₁]`, the parameters of the term (`collectParams`), and `nparam` to their count. It
-never proves the goal (it returns `none`), so the other rules run next; it runs first. -/
+`![t₀, …, tₙ₋₁]`, the parameters of the term (`collectParams`), and `nparam` to their count
+(`assignParamVector`). It never proves the goal (it returns `none`), so the other rules run next;
+it runs first. -/
 @[compile_kernel (high + 2)]
 ruleproc compileCollectParams , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
     (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
     k.eval vars params = e :=
   fun _ _ => do
-    let params ← instantiateMVars params
-    unless params.isMVar do
+    unless (← instantiateMVars params).isMVar do
       return none
     let .fvar varsId ← instantiateMVars vars | return none
     let e ← Core.betaReduce (← instantiateMVars e)
     let ps ← collectParams K varsId e #[]
-    let n := mkNatLit ps.size
-    unless ← isDefEq nparam n do
-      throwError "compile_kernel: the term captures {ps.size} scalars{indentD (MessageData.joinSep
-        (ps.toList.map fun p => m!"{p}") ", ")}\nbut the number of parameters is {nparam}"
-    let mut vec ← mkAppOptM ``Matrix.vecEmpty #[K]
-    for p in ps.reverse do
-      vec ← mkAppM ``Matrix.vecCons #[p, vec]
-    unless ← isDefEq params vec do
-      throwError "compile_kernel: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
+    assignParamVector K nparam params ps
     return none
 
 open Lean Meta in
@@ -257,61 +286,93 @@ end NumLean.KernelExpr
 
 namespace NumLean
 
+/-- Where the parameter data sit among the arguments of a `compile_kernel` goal: the number of
+arguments `nargs`, the position `tree` of the tree, and one entry per parameter vector. -/
+structure CompileKernelGoalArgs where
+  /-- The number of arguments of the goal's predicate. -/
+  nargs : Nat
+  /-- The position of the tree `k`. -/
+  tree : Nat
+  /-- Per parameter vector `params : Fin nparam → T`: the positions of `nparam`, of `params` and
+  of the scalar type `T` among the goal's arguments, and the position of `nparam` among the
+  arguments of the tree's type. -/
+  vectors : Array (Nat × Nat × Nat × Nat)
+
 open Lean Meta Elab Tactic in
-/-- The positions of `nparam`, `k` and `params` among the arguments of a goal
-`IsKernel k params f` (`IsKernel₁`, `IsKernel₂`), and the number of arguments; `none` for any
-other goal. -/
-meta def compileKernelGoalArgs? (goalType : Expr) : Option (Nat × Nat × Nat × Nat) :=
+/-- The positions of the counts, the tree and the parameter vectors among the arguments of a
+`compile_kernel` goal: `IsKernel k params f` (`IsKernel₁`, `IsKernel₂`), one vector, or
+`IsComplexKernel k rparams cparams f` (`IsComplexKernel₁`, `IsComplexKernel₂`, `IsRealKernel`,
+`IsRealKernel₁`), a real and a complex vector; `none` for any other goal. -/
+meta def compileKernelGoalArgs? (goalType : Expr) : Option CompileKernelGoalArgs :=
   match goalType.getAppFn.constName? with
-  | some ``IsKernel => some (3, 4, 5, 7)
-  | some ``IsKernel₁ => some (2, 3, 4, 6)
-  | some ``IsKernel₂ => some (2, 3, 4, 6)
+  -- `@IsKernel K _ nvar nparam k params f`
+  | some ``IsKernel => some { nargs := 7, tree := 4, vectors := #[(3, 5, 0, 2)] }
+  -- `@IsKernel₁ K _ nparam k params f`
+  | some ``IsKernel₁ | some ``IsKernel₂ =>
+    some { nargs := 6, tree := 3, vectors := #[(2, 4, 0, 2)] }
+  -- `@IsComplexKernel R K _ _ nvar nrparam ncparam k rparams cparams f`
+  | some ``IsComplexKernel | some ``IsRealKernel =>
+    some { nargs := 11, tree := 7, vectors := #[(5, 8, 0, 3), (6, 9, 1, 4)] }
+  -- `@IsComplexKernel₁ R K _ _ nrparam ncparam k rparams cparams f`
+  | some ``IsComplexKernel₁ | some ``IsComplexKernel₂ | some ``IsRealKernel₁ =>
+    some { nargs := 10, tree := 6, vectors := #[(4, 7, 0, 3), (5, 8, 1, 4)] }
   | _ => none
 
 open Lean Meta Elab Tactic in
 /-- Runs the `compile_kernel` ruleset on the main goal.
 
-The goal is `IsKernel k params f` (or `IsKernel₁`, `IsKernel₂`) where `nparam`, `k` and `params` are
-usually metavariables of the default argument's application. When the application sits under a
-binder that the elaborator closed before running the tactic (a `fun c =>`, a `do` loop, a `have`),
-these metavariables have been replaced by applied ones, `?k' c`, and the rules cannot assign them:
-`?k' c =?= KernelExpr.var ?i` fails because `?i` lives in the goal's context, which has `c`.
-So the search runs on fresh metavariables created in the goal's local context, for each of the three
-that is a metavariable or an applied one; the original ones are then unified with the closed results
-(`?k' c =?= var 0` is a pattern), and the goal is assigned with its own type as a hint
-(`mkExpectedTypeHint`). Any other goal is passed to the ruleset as it is. -/
+The goal is `IsKernel k params f` (or `IsKernel₁`, `IsKernel₂`), or one of the complex predicates
+`IsComplexKernel k rparams cparams f` (`IsComplexKernel₁`, `IsComplexKernel₂`, `IsRealKernel`,
+`IsRealKernel₁`), where the counts (`nparam`, or `nrparam` and `ncparam`), `k` and the parameter
+vectors are usually metavariables of the default argument's application. When the application sits
+under a binder that the elaborator closed before running the tactic (a `fun c =>`, a `do` loop, a
+`have`), these metavariables have been replaced by applied ones, `?k' c`, and the rules cannot
+assign them: `?k' c =?= KernelExpr.var ?i` fails because `?i` lives in the goal's context, which has
+`c`. So the search runs on fresh metavariables created in the goal's local context, for each count,
+the tree and each vector that is a metavariable or an applied one (the positions come from
+`compileKernelGoalArgs?`; the fresh tree's type has the fresh counts); the original ones are then
+unified with the closed results (`?k' c =?= var 0` is a pattern), and the goal is assigned with its
+own type as a hint (`mkExpectedTypeHint`). Any other goal is passed to the ruleset as it is. -/
 meta def evalCompileKernel : TacticM Unit := withMainContext do
   let goal ← getMainGoal
   let goalType ← instantiateMVars (← goal.getType)
   let search : TacticM Unit := evalTactic (← `(tactic|
     apply_rulesets (maxDepth := 1000) (assumption := false) [$(mkIdent `compile_kernel):ident]))
-  let some (iN, iK, iP, nargs) := compileKernelGoalArgs? goalType
+  let some shape := compileKernelGoalArgs? goalType
     | search
   let args := goalType.getAppArgs
-  unless args.size == nargs do
+  unless args.size == shape.nargs do
     search
     return
   let flexible (e : Expr) : Bool := e.getAppFn.isMVar
-  let nparam := args[iN]!
-  let k := args[iK]!
-  let params := args[iP]!
-  let nparam' ← if flexible nparam then mkFreshExprMVar (mkConst ``Nat) else pure nparam
+  let counts := shape.vectors.map fun (iN, _, _, _) => args[iN]!
+  let counts' ← counts.mapM fun n =>
+    if flexible n then mkFreshExprMVar (mkConst ``Nat) else pure n
+  let k := args[shape.tree]!
   let kType ← whnfR (← instantiateMVars (← inferType k))
-  let k' ← if flexible k then
-      mkFreshExprMVar (mkAppN kType.getAppFn (kType.getAppArgs.set! 2 nparam'))
-    else pure k
-  let K := args[0]!
-  let params' ← if flexible params then
-      mkFreshExprMVar (← mkArrow (mkApp (mkConst ``Fin) nparam') K)
-    else pure params
-  let newType := mkAppN goalType.getAppFn
-    (((args.set! iN nparam').set! iK k').set! iP params')
+  let mut kTypeArgs := kType.getAppArgs
+  for (_, _, _, iT) in shape.vectors, n' in counts' do
+    kTypeArgs := kTypeArgs.set! iT n'
+  let k' ← if flexible k then mkFreshExprMVar (mkAppN kType.getAppFn kTypeArgs) else pure k
+  let params := shape.vectors.map fun (_, iP, _, _) => args[iP]!
+  let mut params' := #[]
+  for (_, _, iS, _) in shape.vectors, n' in counts', p in params do
+    params' := params'.push (← if flexible p then
+      mkFreshExprMVar (← mkArrow (mkApp (mkConst ``Fin) n') args[iS]!) else pure p)
+  let mut newArgs := args.set! shape.tree k'
+  for (iN, iP, _, _) in shape.vectors, n' in counts', p' in params' do
+    newArgs := (newArgs.set! iN n').set! iP p'
+  let newType := mkAppN goalType.getAppFn newArgs
   let newGoal ← mkFreshExprSyntheticOpaqueMVar newType (← goal.getTag)
   setGoals [newGoal.mvarId!]
   search
-  unless ← isDefEq nparam nparam' <&&> isDefEq k k' <&&> isDefEq params params' do
+  let unified ← (counts.zip counts').allM (fun (n, n') => isDefEq n n') <&&> isDefEq k k' <&&>
+    (params.zip params').allM (fun (p, p') => isDefEq p p')
+  unless unified do
+    let paramsMsg := MessageData.joinSep
+      ((← params'.mapM instantiateMVars).toList.map indentExpr) m!""
     throwError "compile_kernel: cannot assign the kernel{indentExpr (← instantiateMVars k')}
-      with the parameters{indentExpr (← instantiateMVars params')}
+      with the parameters{paramsMsg}
 to the goal{indentExpr goalType}"
   let proof ← instantiateMVars newGoal
   let proof := if proof.isAppOfArity ``id 2 then proof.appArg! else proof
@@ -342,6 +403,11 @@ the goal's type `IsKernel₁ k params f` (not the unfolded `∀ vars, …`). One
 search, but the elaborator writes the parameter vector with the value, `![t + t]` (the implicit
 arguments `k` and `params` live outside the `let` when the tactic runs, so the unifier substitutes
 the value); `have s := t + t` keeps `![s]`.
+
+It proves the complex predicates `IsComplexKernel₁ k rparams cparams f` (`IsComplexKernel`,
+`IsComplexKernel₂`, `IsRealKernel`, `IsRealKernel₁`) the same way, with the rules of
+`Kernel/ComplexCompile.lean`, under the same binders; a captured scalar goes to `rparams` or
+`cparams` by its type.
 
 It runs with `maxDepth := 1000` (the default 50 would cap the nesting depth of `f`) and without
 closing goals by local hypotheses. The caller's module must import `NumLean.Interfaces.Kernel` or

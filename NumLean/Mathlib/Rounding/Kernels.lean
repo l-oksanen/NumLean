@@ -12,7 +12,9 @@ model, ported from the prototype `LeanRounding/BLAS.lean`:
 * `IsRoundingModel.add_mul_error_le`: `axpy`, `y + a * x`, error `γ₂ (|a x| + |y|) + (1 + u) η`;
 * `IsRoundingModel.add_mul_mul_error_le`: `ger`, `A + α * x * y`, error `γ₃ (…) + …`;
 * `affine_foldl_mul_error_le`: the entry `α * (Σ pₐ qₐ) + β * y` of `gemv`/`gemm`, error
-  `γ_{N+2} (|α| Σ |pₐ qₐ| + |β y|) + …`.
+  `γ_{N+2} (|α| Σ |pₐ qₐ| + |β y|) + …`;
+* `scaled_foldl_mul_error_le`: the entry `α * (Σ pₐ qₐ)` without the `β y` term, the same bound
+  without `|β y|`.
 
 Pure real analysis, against `IsRoundingModel`.
 -/
@@ -135,5 +137,53 @@ theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
     nlinarith [mul_nonneg hc hS]
   nlinarith [mul_nonneg hc hS, mul_le_mul_of_nonneg_left hαa (sub_nonneg.mpr
     (by nlinarith : (1 : ℝ) ≤ (1 + u) ^ 2)), mul_nonneg (sub_nonneg.mpr hg2') hB]
+
+/-- **`gemv`/`gemm` entry without `β`**: `α * (Σ pₐ qₐ)`, the sum a left-to-right loop from `0`.
+It is `affine_foldl_mul_error_le` with the `β y` term dropped. -/
+theorem scaled_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
+    (l : List α) (p q : α → R) (al : R)
+    (hfin : IsFinite (al * dotLoop l p q))
+    (hn : GammaValid u (l.length + 2)) :
+    let N := l.length
+    let γ := gamma u (N + 2)
+    let S := (l.map fun a => toReal (p a) * toReal (q a)).sum
+    let T := (l.map fun a => |toReal (p a) * toReal (q a)|).sum
+    |toReal (al * dotLoop l p q) - toReal al * S|
+      ≤ γ * (|toReal al| * T) + gemvUnderflow u η N |toReal al| := by
+  dsimp only
+  have hu := hR.u_nonneg
+  have hη := hR.η_nonneg
+  have hn0 : GammaValid u l.length := GammaValid.mono hu (by omega) hn
+  have hd := dotLoop_error_le hR l p q (hR.isFinite_mul hfin).2 hn0
+  have := mul_error_le_of_approx_right hR hd hfin
+  set T := (l.map fun a => |toReal (p a) * toReal (q a)|).sum with hTdef
+  set a := (l.map fun a => toReal (p a) * toReal (q a)).sum with hadef
+  have haT : |a| ≤ T := by
+    rw [hadef, hTdef]
+    simpa [List.map_map, Function.comp_def] using
+      List.le_sum_of_subadditive (abs : ℝ → ℝ) abs_zero.le abs_add_le
+        (l.map fun a => toReal (p a) * toReal (q a))
+  have hT : 0 ≤ T := le_trans (abs_nonneg _) haT
+  have hg2 := gamma_add_two (k := l.length) hu hn
+  have hg0 := gamma_nonneg hu hn0
+  have hαa : |toReal al * a| ≤ |toReal al| * T := by
+    rw [abs_mul]; exact mul_le_mul_of_nonneg_left haT (abs_nonneg _)
+  unfold gemvUnderflow
+  unfold loopUnderflow at this
+  refine this.trans ?_
+  set c := |toReal al|
+  have hc : 0 ≤ c := abs_nonneg _
+  set g := gamma u (l.length - 1)
+  set G := gamma u l.length
+  have hg : 0 ≤ g := gamma_nonneg hu (GammaValid.mono hu (by omega) hn)
+  have hN : (0 : ℝ) ≤ l.length := Nat.cast_nonneg _
+  have hη2 : 0 ≤ (1 + u) * c * (1 + g) * l.length * η := by positivity
+  have h1 : (1 + u) * c * (G * T) + u * (c * T) ≤ gamma u (l.length + 2) * (c * T) := by
+    have : (1 + u) * G + u ≤ gamma u (l.length + 2) := by nlinarith [mul_nonneg hu hg0]
+    nlinarith [mul_nonneg hc hT]
+  have h2 : (1 + u) * c * ((1 + g) * l.length * η) + η
+      ≤ ((1 + u) ^ 2 * (1 + g) * c * l.length + 2 * (1 + u)) * η := by
+    nlinarith [mul_nonneg hη2 hu, mul_nonneg hu hη]
+  nlinarith [mul_le_mul_of_nonneg_left hαa hu]
 
 end NumLean.Rounding

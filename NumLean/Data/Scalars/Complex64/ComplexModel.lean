@@ -4,6 +4,7 @@ public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Float64.RealModel
+public import NumLean.Data.ArrayType.ComplexTensorKernel
 public import NumLean.Interfaces.ComplexModel
 
 @[expose] public section

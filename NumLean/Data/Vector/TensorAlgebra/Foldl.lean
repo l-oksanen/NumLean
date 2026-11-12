@@ -59,19 +59,21 @@ theorem tensorDot_eq_foldl [Add K] [Mul K] [Zero K] [Star K]
   change Fold.fold (0...shape) 0 (fun i _hi acc => acc + star xs[xmap i] * ys[ymap i]) = _
   rw [LawfulFold.fold_eq_foldl]
 
-theorem getElem_tensorGemv_eq_foldl [Add K] [Mul K] [Zero K] {an xn yn : Nat}
+theorem getElem_tensorGemv_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an xn yn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : K)
+    (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
     (x : Vector K xn) (xmap : Layout cols h(xn))
     (y : Vector K yn) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) (i : FinHTuple rows) :
-    (tensorGemv alpha beta A amap x xmap y ymap hymap)[(ymap i : Nat)]
+    (tensorGemv conjA alpha beta A amap x xmap y ymap hymap)[(ymap i : Nat)]
     =
-    alpha * (NumLean.entries (0...cols)).foldl
+    let s := alpha * (NumLean.entries (0...cols)).foldl
       (fun acc j =>
-        acc + A[amap (i.prod (FinHTuple.ofEntry j))] * x[xmap (FinHTuple.ofEntry j)]) 0
-    + beta * y[ymap i] := by
+        acc + starIf conjA A[amap (i.prod (FinHTuple.ofEntry j))] * x[xmap (FinHTuple.ofEntry j)]) 0
+    match beta with
+    | some β => s + β * y[ymap i]
+    | none => s := by
   have hmem : (ymap i : Nat) ∈ ymap.rangeNat := by simp
   rw [tensorGemv, Tensor.Layout.getElem_map _ _ _ hymap]
   simp only [hmem, ↓reduceDIte]
@@ -79,27 +81,60 @@ theorem getElem_tensorGemv_eq_foldl [Add K] [Mul K] [Zero K] {an xn yn : Nat}
   rw [LawfulFold.fold_eq_foldl]
   rfl
 
-theorem getElem_tensorGemm_eq_foldl [Add K] [Mul K] [Zero K] {an bn cn : Nat}
-    {ri rj rk : Rank}
-    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (alpha beta : K)
-    (A : Vector K an) (amap : Layout (.prod is ks) h(an))
-    (B : Vector K bn) (bmap : Layout (.prod ks js) h(bn))
-    (C : Vector K cn) (cmap : Layout (.prod is js) h(cn))
-    (hcmap : cmap.Injective) (i : FinHTuple is) (j : FinHTuple js) :
-    (tensorGemm alpha beta A amap B bmap C cmap hcmap)[(cmap (i.prod j) : Nat)]
+theorem getElem_tensorGemm_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Vector K cn) (cmap : Layout (.prod bs (.prod is js)) h(cn))
+    (hcmap : cmap.Injective) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    (tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap)[(cmap (b.prod (i.prod j)) : Nat)]
     =
-    alpha * (NumLean.entries (0...ks)).foldl
+    let s := alpha * (NumLean.entries (0...ks)).foldl
       (fun acc k =>
-        acc + A[amap (i.prod (FinHTuple.ofEntry k))] * B[bmap ((FinHTuple.ofEntry k).prod j)]) 0
-    + beta * C[cmap (i.prod j)] := by
-  have hmem : (cmap (i.prod j) : Nat) ∈ cmap.rangeNat := by simp
+        acc + starIf conjA A[amap (b.prod (i.prod (FinHTuple.ofEntry k)))] *
+          starIf conjB B[bmap (b.prod ((FinHTuple.ofEntry k).prod j))]) 0
+    match beta with
+    | some β => s + β * C[cmap (b.prod (i.prod j))]
+    | none => s := by
+  have hmem : (cmap (b.prod (i.prod j)) : Nat) ∈ cmap.rangeNat := by simp
   rw [tensorGemm, Tensor.Layout.getElem_map _ _ _ hcmap]
   simp only [hmem, ↓reduceDIte]
   rw [FinHTupleMap.rangeNatInv_eval _ _ hcmap]
   dsimp only [FinHTuple.prod]
   simp only [LawfulFold.fold_eq_foldl]
   rfl
+
+theorem getElem_tensorGemvNew_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an xn : Nat}
+    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    (tensorGemvNew conjA alpha A amap x xmap)[(FinHTupleMap.rowMajorMap rows i : Nat)]
+    =
+    alpha * (NumLean.entries (0...cols)).foldl
+      (fun acc j =>
+        acc + starIf conjA A[amap (i.prod (FinHTuple.ofEntry j))] * x[xmap (FinHTuple.ofEntry j)]) 0 :=
+  getElem_tensorGemv_eq_foldl conjA alpha none A amap x xmap _ _
+    (FinHTupleMap.injective_rowMajorMap rows) i
+
+theorem getElem_tensorGemmNew_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    (tensorGemmNew conjA conjB alpha A amap B bmap)[(FinHTupleMap.rowMajorMap
+      (bs.prod (is.prod js)) (b.prod (i.prod j)) : Nat)]
+    =
+    alpha * (NumLean.entries (0...ks)).foldl
+      (fun acc k =>
+        acc + starIf conjA A[amap (b.prod (i.prod (FinHTuple.ofEntry k)))] *
+          starIf conjB B[bmap (b.prod ((FinHTuple.ofEntry k).prod j))]) 0 :=
+  getElem_tensorGemm_eq_foldl conjA conjB alpha none A amap B bmap _ _
+    (FinHTupleMap.injective_rowMajorMap _) b i j
 
 end Vector
 

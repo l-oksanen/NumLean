@@ -11,11 +11,17 @@ and strides are in complex elements.
 
 Every kernel reproduces the evaluation order of the Lean reference model exactly: every sum runs
 over its logical indices in row-major (`for_all`) order (independent output elements may be
-computed in another order: GEMM goes panel by panel), the accumulator starts at `0 + 0i`, every
-term is `acc + a * b` with `(a, b) * (c, d) = (a*c - b*d, a*d + b*c)` and the update is
-`alpha * acc + beta * y`.  The standalone dot is sesquilinear: its terms are `acc + conj(a) * b`
-with `conj(a, b) = (a, -b)` negated first, exactly as the reference `star a * b`.  GEMV and GEMM
-are bilinear.  Compile without FP contraction (`-ffp-contract=off`) to keep it so.
+computed in another order: GEMM goes batch entry by batch entry and, within one, panel by panel),
+the accumulator starts at `0 + 0i`, every term is `acc + a * b` with
+`(a, b) * (c, d) = (a*c - b*d, a*d + b*c)` and the update is `alpha * acc + beta * y`, or
+`alpha * acc` without reading `y` when the call has no `beta` (`hasBeta == 0`, the reference
+`beta = none`).  A conjugated operand (`conj(a, b) = (a, -b)`, the reference `star`) is negated
+before the product: the standalone dot always conjugates its first argument (sesquilinear), GEMV
+and GEMM conjugate A and B when their flags `conjA`, `conjB` are set.  The negation is exact, so
+the products are those of the reference `starIf conjA a * starIf conjB b`.  The flags are
+resolved outside the element loops: each innermost loop exists in one variant per flag value
+(macros instantiated once per variant), selected before the loop starts.  Compile without FP
+contraction (`-ffp-contract=off`) to keep the order.
 
 The rounding theorems (`LawfulRoundingTensorRingOps`, `LawfulRoundingComplexTensorRingOps`), which
 the native kernels inherit through their Lean logical bodies, depend on compiling without FP
@@ -97,19 +103,20 @@ static lean_obj_res mk_complex64(double re, double im) {
 
 static inline double *doubles(lean_obj_arg a) { return (double *)lean_sarray_cptr(a); }
 
-/* acc += sum over the row-major multi-index of `shape` (axes `dim..`) of x[i] * y[i], or of
-conj(x[i]) * y[i] when `conj` is set (the imaginary part of x is negated before the product, as
-in the reference `star x * y`). */
+/* acc += sum over the row-major multi-index of `shape` (axes `dim..`) of x'[i] * y'[i], where
+x' is x, or conj(x) when `conjX` is set, and y' likewise with `conjY` (the imaginary part is
+negated before the product, as in the reference `star x * y`). */
 static void dot_rec(size_t dim, const dims *shape,
                     const double *x, size_t xOff, const size_t *xStr,
                     const double *y, size_t yOff, const size_t *yStr,
-                    int conj, double *accRe, double *accIm) {
+                    int conjX, int conjY, double *accRe, double *accIm) {
     size_t rank = shape->rank;
     if (rank == 0) {
         const double *a = x + 2 * xOff, *b = y + 2 * yOff;
-        double aRe = a[0], aIm = conj ? -a[1] : a[1];
-        double pRe = aRe * b[0] - aIm * b[1];
-        double pIm = aRe * b[1] + aIm * b[0];
+        double aRe = a[0], aIm = conjX ? -a[1] : a[1];
+        double bRe = b[0], bIm = conjY ? -b[1] : b[1];
+        double pRe = aRe * bRe - aIm * bIm;
+        double pIm = aRe * bIm + aIm * bRe;
         *accRe = *accRe + pRe;
         *accIm = *accIm + pIm;
         return;
@@ -118,7 +125,7 @@ static void dot_rec(size_t dim, const dims *shape,
     size_t xs = xStr[dim], ys = yStr[dim];
     if (dim + 1 < rank) {
         for (size_t i = 0; i < n; ++i) {
-            dot_rec(dim + 1, shape, x, xOff + i * xs, xStr, y, yOff + i * ys, yStr, conj,
+            dot_rec(dim + 1, shape, x, xOff + i * xs, xStr, y, yOff + i * ys, yStr, conjX, conjY,
                     accRe, accIm);
         }
         return;
@@ -126,9 +133,9 @@ static void dot_rec(size_t dim, const dims *shape,
     double re = *accRe, im = *accIm;
     const double *a = x + 2 * xOff, *b = y + 2 * yOff;
     size_t xs2 = 2 * xs, ys2 = 2 * ys;
-#define NUMLEAN_C64_DOT_LOOP(LOAD_AIM) do { \
+#define NUMLEAN_C64_DOT_LOOP(LOAD_AIM, LOAD_BIM) do { \
         for (size_t i = 0; i < n; ++i) { \
-            double aRe = a[0], aIm = LOAD_AIM, bRe = b[0], bIm = b[1]; \
+            double aRe = a[0], aIm = LOAD_AIM, bRe = b[0], bIm = LOAD_BIM; \
             double pRe = aRe * bRe - aIm * bIm; \
             double pIm = aRe * bIm + aIm * bRe; \
             re = re + pRe; \
@@ -137,31 +144,35 @@ static void dot_rec(size_t dim, const dims *shape,
             b += ys2; \
         } \
     } while (0)
-    if (conj) {
-        NUMLEAN_C64_DOT_LOOP(-a[1]);
+    if (conjX) {
+        if (conjY) NUMLEAN_C64_DOT_LOOP(-a[1], -b[1]);
+        else NUMLEAN_C64_DOT_LOOP(-a[1], b[1]);
     } else {
-        NUMLEAN_C64_DOT_LOOP(a[1]);
+        if (conjY) NUMLEAN_C64_DOT_LOOP(a[1], -b[1]);
+        else NUMLEAN_C64_DOT_LOOP(a[1], b[1]);
     }
 #undef NUMLEAN_C64_DOT_LOOP
     *accRe = re;
     *accIm = im;
 }
 
-/* Four dots sharing one operand: acc_k += sum_i v[vOff_k + i.vStr] * s[sOff + i.sStr], k < 4.
-Each accumulator sees exactly the sequence of `dot_rec`; the four independent dependency chains
-only add instruction-level parallelism.  `v * s` equals `s * v` bitwise (IEEE `*` and `+` are
-commutative), so the shared operand may be either factor of the reference product. */
+/* Four dots sharing one operand: acc_k += sum_i v'[vOff_k + i.vStr] * s[sOff + i.sStr], k < 4,
+where v' is v, or conj(v) when `conjV` is set.  Each accumulator sees exactly the sequence of
+`dot_rec`; the four independent dependency chains only add instruction-level parallelism.
+`v * s` equals `s * v` bitwise (IEEE `*` and `+` are commutative), so the shared operand may be
+either factor of the reference product. */
 static void dot4_rec(size_t dim, const dims *shape,
                      const double *v, const size_t vOff[4], const size_t *vStr,
                      const double *s, size_t sOff, const size_t *sStr,
-                     double re[4], double im[4]) {
+                     int conjV, double re[4], double im[4]) {
     size_t rank = shape->rank;
     if (rank == 0) {
         const double *b = s + 2 * sOff;
         for (int k = 0; k < 4; ++k) {
             const double *a = v + 2 * vOff[k];
-            double pRe = a[0] * b[0] - a[1] * b[1];
-            double pIm = a[0] * b[1] + a[1] * b[0];
+            double aRe = a[0], aIm = conjV ? -a[1] : a[1];
+            double pRe = aRe * b[0] - aIm * b[1];
+            double pIm = aRe * b[1] + aIm * b[0];
             re[k] = re[k] + pRe;
             im[k] = im[k] + pIm;
         }
@@ -172,7 +183,7 @@ static void dot4_rec(size_t dim, const dims *shape,
     if (dim + 1 < rank) {
         for (size_t i = 0; i < n; ++i) {
             size_t off[4] = {vOff[0] + i * vs, vOff[1] + i * vs, vOff[2] + i * vs, vOff[3] + i * vs};
-            dot4_rec(dim + 1, shape, v, off, vStr, s, sOff + i * ss, sStr, re, im);
+            dot4_rec(dim + 1, shape, v, off, vStr, s, sOff + i * ss, sStr, conjV, re, im);
         }
         return;
     }
@@ -182,39 +193,47 @@ static void dot4_rec(size_t dim, const dims *shape,
     const double *a2 = v + 2 * vOff[2], *a3 = v + 2 * vOff[3];
     const double *b = s + 2 * sOff;
     size_t vs2 = 2 * vs, ss2 = 2 * ss;
-    for (size_t i = 0; i < n; ++i) {
-        double bRe = b[0], bIm = b[1];
-#define NUMLEAN_C64_STEP(A, RE, IM) do { \
-            double aRe = (A)[0], aIm = (A)[1]; \
+/* SIGN is `-` (conjugated v) or `+` (a no-op on a double). */
+#define NUMLEAN_C64_STEP(A, RE, IM, SIGN) do { \
+            double aRe = (A)[0], aIm = SIGN (A)[1]; \
             double pRe = aRe * bRe - aIm * bIm; \
             double pIm = aRe * bIm + aIm * bRe; \
             RE = RE + pRe; \
             IM = IM + pIm; \
         } while (0)
-        NUMLEAN_C64_STEP(a0, re0, im0);
-        NUMLEAN_C64_STEP(a1, re1, im1);
-        NUMLEAN_C64_STEP(a2, re2, im2);
-        NUMLEAN_C64_STEP(a3, re3, im3);
+#define NUMLEAN_C64_DOT4_LOOP(SIGN) do { \
+        for (size_t i = 0; i < n; ++i) { \
+            double bRe = b[0], bIm = b[1]; \
+            NUMLEAN_C64_STEP(a0, re0, im0, SIGN); \
+            NUMLEAN_C64_STEP(a1, re1, im1, SIGN); \
+            NUMLEAN_C64_STEP(a2, re2, im2, SIGN); \
+            NUMLEAN_C64_STEP(a3, re3, im3, SIGN); \
+            a0 += vs2; a1 += vs2; a2 += vs2; a3 += vs2; \
+            b += ss2; \
+        } \
+    } while (0)
+    if (conjV) NUMLEAN_C64_DOT4_LOOP(-);
+    else NUMLEAN_C64_DOT4_LOOP(+);
+#undef NUMLEAN_C64_DOT4_LOOP
 #undef NUMLEAN_C64_STEP
-        a0 += vs2; a1 += vs2; a2 += vs2; a3 += vs2;
-        b += ss2;
-    }
     re[0] = re0; re[1] = re1; re[2] = re2; re[3] = re3;
     im[0] = im0; im[1] = im1; im[2] = im2; im[3] = im3;
 }
 
 /* Copies the four vectors `v[vOff_k + i.vStr]`, k < 4, to `*dst` in the row-major order of the
 multi-index `i` of `shape` (axes `dim..`): per index the four complex entries, 8 doubles, one after
-the other.  Advances `*dst` past what was written. */
+the other, each conjugated (imaginary part negated) when `conj` is set.  Advances `*dst` past what
+was written. */
 static void pack4_rec(size_t dim, const dims *shape,
-                      const double *v, const size_t vOff[4], const size_t *vStr, double **dst) {
+                      const double *v, const size_t vOff[4], const size_t *vStr, int conj,
+                      double **dst) {
     size_t rank = shape->rank;
     double *p = *dst;
     if (rank == 0) {
         for (int k = 0; k < 4; ++k) {
             const double *a = v + 2 * vOff[k];
             p[2 * k] = a[0];
-            p[2 * k + 1] = a[1];
+            p[2 * k + 1] = conj ? -a[1] : a[1];
         }
         *dst = p + 8;
         return;
@@ -224,37 +243,45 @@ static void pack4_rec(size_t dim, const dims *shape,
     if (dim + 1 < rank) {
         for (size_t i = 0; i < n; ++i) {
             size_t off[4] = {vOff[0] + i * vs, vOff[1] + i * vs, vOff[2] + i * vs, vOff[3] + i * vs};
-            pack4_rec(dim + 1, shape, v, off, vStr, dst);
+            pack4_rec(dim + 1, shape, v, off, vStr, conj, dst);
         }
         return;
     }
     const double *a0 = v + 2 * vOff[0], *a1 = v + 2 * vOff[1];
     const double *a2 = v + 2 * vOff[2], *a3 = v + 2 * vOff[3];
     size_t vs2 = 2 * vs;
-    for (size_t i = 0; i < n; ++i) {
-        p[0] = a0[0]; p[1] = a0[1]; p[2] = a1[0]; p[3] = a1[1];
-        p[4] = a2[0]; p[5] = a2[1]; p[6] = a3[0]; p[7] = a3[1];
-        p += 8;
-        a0 += vs2; a1 += vs2; a2 += vs2; a3 += vs2;
-    }
+/* SIGN is `-` (conjugated) or `+` (a no-op on a double). */
+#define NUMLEAN_C64_PACK_LOOP(SIGN) do { \
+        for (size_t i = 0; i < n; ++i) { \
+            p[0] = a0[0]; p[1] = SIGN a0[1]; p[2] = a1[0]; p[3] = SIGN a1[1]; \
+            p[4] = a2[0]; p[5] = SIGN a2[1]; p[6] = a3[0]; p[7] = SIGN a3[1]; \
+            p += 8; \
+            a0 += vs2; a1 += vs2; a2 += vs2; a3 += vs2; \
+        } \
+    } while (0)
+    if (conj) NUMLEAN_C64_PACK_LOOP(-);
+    else NUMLEAN_C64_PACK_LOOP(+);
+#undef NUMLEAN_C64_PACK_LOOP
     *dst = p;
 }
 
-/* `dot4_rec` with the four vectors packed by `pack4_rec` over the same `shape`: the entries are
-read from `*src` in the order they were packed (row-major), and `*src` is advanced past them.  The
-terms, their order and the accumulators are those of `dot4_rec`, so the results are bitwise the
-same. */
+/* `dot4_rec` with the four vectors packed by `pack4_rec` over the same `shape` (already
+conjugated there if needed): the entries are read from `*src` in the order they were packed
+(row-major), and `*src` is advanced past them.  The shared operand `s` is conjugated when `conjS`
+is set.  The terms, their order and the accumulators are those of `dot4_rec`, so the results are
+bitwise the same. */
 static void dot4p_rec(size_t dim, const dims *shape, const double **src,
-                      const double *s, size_t sOff, const size_t *sStr,
+                      const double *s, size_t sOff, const size_t *sStr, int conjS,
                       double re[4], double im[4]) {
     size_t rank = shape->rank;
     if (rank == 0) {
         const double *b = s + 2 * sOff;
+        double bRe = b[0], bIm = conjS ? -b[1] : b[1];
         const double *p = *src;
         for (int k = 0; k < 4; ++k) {
             const double *a = p + 2 * k;
-            double pRe = a[0] * b[0] - a[1] * b[1];
-            double pIm = a[0] * b[1] + a[1] * b[0];
+            double pRe = a[0] * bRe - a[1] * bIm;
+            double pIm = a[0] * bIm + a[1] * bRe;
             re[k] = re[k] + pRe;
             im[k] = im[k] + pIm;
         }
@@ -265,7 +292,7 @@ static void dot4p_rec(size_t dim, const dims *shape, const double **src,
     size_t ss = sStr[dim];
     if (dim + 1 < rank) {
         for (size_t i = 0; i < n; ++i) {
-            dot4p_rec(dim + 1, shape, src, s, sOff + i * ss, sStr, re, im);
+            dot4p_rec(dim + 1, shape, src, s, sOff + i * ss, sStr, conjS, re, im);
         }
         return;
     }
@@ -274,8 +301,6 @@ static void dot4p_rec(size_t dim, const dims *shape, const double **src,
     const double *p = *src;
     const double *b = s + 2 * sOff;
     size_t ss2 = 2 * ss;
-    for (size_t i = 0; i < n; ++i) {
-        double bRe = b[0], bIm = b[1];
 #define NUMLEAN_C64_STEP(A, RE, IM) do { \
             double aRe = (A)[0], aIm = (A)[1]; \
             double pRe = aRe * bRe - aIm * bIm; \
@@ -283,14 +308,21 @@ static void dot4p_rec(size_t dim, const dims *shape, const double **src,
             RE = RE + pRe; \
             IM = IM + pIm; \
         } while (0)
-        NUMLEAN_C64_STEP(p, re0, im0);
-        NUMLEAN_C64_STEP(p + 2, re1, im1);
-        NUMLEAN_C64_STEP(p + 4, re2, im2);
-        NUMLEAN_C64_STEP(p + 6, re3, im3);
+#define NUMLEAN_C64_DOT4P_LOOP(LOAD_BIM) do { \
+        for (size_t i = 0; i < n; ++i) { \
+            double bRe = b[0], bIm = LOAD_BIM; \
+            NUMLEAN_C64_STEP(p, re0, im0); \
+            NUMLEAN_C64_STEP(p + 2, re1, im1); \
+            NUMLEAN_C64_STEP(p + 4, re2, im2); \
+            NUMLEAN_C64_STEP(p + 6, re3, im3); \
+            p += 8; \
+            b += ss2; \
+        } \
+    } while (0)
+    if (conjS) NUMLEAN_C64_DOT4P_LOOP(-b[1]);
+    else NUMLEAN_C64_DOT4P_LOOP(b[1]);
+#undef NUMLEAN_C64_DOT4P_LOOP
 #undef NUMLEAN_C64_STEP
-        p += 8;
-        b += ss2;
-    }
     *src = p;
     re[0] = re0; re[1] = re1; re[2] = re2; re[3] = re3;
     im[0] = im0; im[1] = im1; im[2] = im2; im[3] = im3;
@@ -308,6 +340,22 @@ static inline void axpby_store(double alphaRe, double alphaIm, double betaRe, do
     yp[1] = aIm + bIm;
 }
 
+/* y = alpha * acc at the pair `yp`, without reading it (the reference `beta = none`). */
+static inline void ax_store(double alphaRe, double alphaIm, double accRe, double accIm,
+                            double *yp) {
+    yp[0] = alphaRe * accRe - alphaIm * accIm;
+    yp[1] = alphaRe * accIm + alphaIm * accRe;
+}
+
+/* The update of one output entry: `axpby_store` when the call has a `beta`, `ax_store` (no read
+of `yp`) otherwise.  The branch is per output entry, outside the loops over the summed index. */
+static inline void update_store(int hasBeta, double alphaRe, double alphaIm,
+                                double betaRe, double betaIm,
+                                double accRe, double accIm, double *yp) {
+    if (hasBeta) axpby_store(alphaRe, alphaIm, betaRe, betaIm, accRe, accIm, yp);
+    else ax_store(alphaRe, alphaIm, accRe, accIm, yp);
+}
+
 /* Descriptor: `[r, shape (r), xOff, xStrides (r), yOff, yStrides (r)]`. */
 LEAN_EXPORT lean_obj_res numlean_complex64_tensor_dot(
         b_lean_obj_arg desc_arr, b_lean_obj_arg xs, b_lean_obj_arg ys) {
@@ -321,16 +369,19 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_dot(
     const size_t *yStr = desc_take(&d, r);
     double re = 0.0, im = 0.0;
     dot_rec(0, &shape, doubles(xs), xOff, xStr,
-            doubles(ys), yOff, yStr, 1, &re, &im);
+            doubles(ys), yOff, yStr, 1, 0, &re, &im);
     desc_free(&d);
     return mk_complex64(re, im);
 }
 
-/* y[rows] = alpha * (A[rows, cols] . x[cols]) + beta * y[rows]
+/* y[rows] = alpha * (op(A)[rows, cols] . x[cols]) + beta * y[rows], where op(A) is A or, when
+`conjA` is set, conj(A) entrywise.  With `hasBeta == 0` the update is `alpha * (..)` and y is not
+read (`betaRe`, `betaIm` are ignored).
 
 Descriptor: `[ra, rc, rows (ra), cols (rc), aOff, aRowStrides (ra), aColStrides (rc),
 xOff, xStrides (rc), yOff, yStrides (ra)]`. */
 LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemv(
+        uint8_t conjA, uint8_t hasBeta,
         double alphaRe, double alphaIm, double betaRe, double betaIm,
         b_lean_obj_arg desc_arr, b_lean_obj_arg A, b_lean_obj_arg x, lean_obj_arg y) {
     desc_reader d;
@@ -355,99 +406,123 @@ LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemv(
         size_t aBase[4];
         double re[4] = {0.0, 0.0, 0.0, 0.0}, im[4] = {0.0, 0.0, 0.0, 0.0};
         for (int k = 0; k < 4; ++k) aBase[k] = aOff + offset_of_linear(&rows, aRowStr, i + k);
-        dot4_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, re, im);
+        dot4_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, conjA, re, im);
         for (int k = 0; k < 4; ++k) {
             size_t yIdx = yOff + offset_of_linear(&rows, yStr, i + k);
-            axpby_store(alphaRe, alphaIm, betaRe, betaIm, re[k], im[k], yp + 2 * yIdx);
+            update_store(hasBeta, alphaRe, alphaIm, betaRe, betaIm, re[k], im[k], yp + 2 * yIdx);
         }
     }
     for (; i < nRows; ++i) {
         size_t aBase = aOff + offset_of_linear(&rows, aRowStr, i);
         size_t yIdx = yOff + offset_of_linear(&rows, yStr, i);
         double re = 0.0, im = 0.0;
-        dot_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, 0, &re, &im);
-        axpby_store(alphaRe, alphaIm, betaRe, betaIm, re, im, yp + 2 * yIdx);
+        dot_rec(0, &cols, ap, aBase, aColStr, xp, xOff, xStr, conjA, 0, &re, &im);
+        update_store(hasBeta, alphaRe, alphaIm, betaRe, betaIm, re, im, yp + 2 * yIdx);
     }
     desc_free(&d);
     return y;
 }
 
-/* C[is, js] = alpha * (A[is, ks] . B[ks, js]) + beta * C[is, js]
+/* For every batch index b of bs:
+C[b, is, js] = alpha * (op(A)[b, is, ks] . op(B)[b, ks, js]) + beta * C[b, is, js], where op(X) is
+X or, when its flag (`conjA`, `conjB`) is set, conj(X) entrywise.  With `hasBeta == 0` the update
+is `alpha * (..)` and C is not read (`betaRe`, `betaIm` are ignored).
 
-Descriptor: `[ri, rj, rk, is (ri), js (rj), ks (rk), aOff, aIStrides (ri), aKStrides (rk),
-bOff, bKStrides (rk), bJStrides (rj), cOff, cIStrides (ri), cJStrides (rj)]`.
+Descriptor: `[rb, ri, rj, rk, bs (rb), is (ri), js (rj), ks (rk),
+aOff, aBStrides (rb), aIStrides (ri), aKStrides (rk),
+bOff, bBStrides (rb), bKStrides (rk), bJStrides (rj),
+cOff, cBStrides (rb), cIStrides (ri), cJStrides (rj)]`: the ranks, the four shapes, and then the
+offset and the strides of each layout in the order of its source `bs × (is × ks)`,
+`bs × (ks × js)`, `bs × (is × js)`, as `Layout.pushTo` writes them.  A rank-0 batch (`rb = 0`) is
+one entry; an operand shared by the batch has batch strides 0.
 
-The columns of B are taken four at a time (a panel).  Each panel is first copied into a
-contiguous scratch buffer (`pack4_rec`, 64 bytes per `k`; on the stack for short `ks`), and the
-loop over the rows `is` then reads it sequentially, as BLAS packs its operands.  Unpacked, the
-inner loop walks B down its columns: for a row-major B every step is one row further (4 KB for 256
-columns), so it touches a new page per step and its speed depended on the TLB, i.e. on whether
-B's memory happened to be backed by huge pages.  Every output element is still the sum over `ks`
-in row-major order from `0 + 0i` with the same terms (`dot4p_rec` is `dot4_rec`), so the results
-are bitwise those of the unpacked kernel; only the order in which output elements are computed
-changes (panels outermost).  The last `nJ mod 4` columns are not packed. */
+The batch is the outermost loop: each entry `b` (row-major over `bs`, via `offset_of_linear` with
+each operand's batch strides) runs the panel algorithm below with the offsets of its entry.  The
+columns of B are taken four at a time (a panel).  Each panel is first copied into a contiguous
+scratch buffer (`pack4_rec`, 64 bytes per `k`; on the stack for short `ks`, otherwise allocated
+once per call), conjugated there when `conjB` is set, and the loop over the rows `is` then reads it
+sequentially, as BLAS packs its operands; A is conjugated where it is read (`dot4p_rec`).
+Unpacked, the inner loop walks B down its columns: for a row-major B every step is one row further
+(4 KB for 256 columns), so it touches a new page per step and its speed depended on the TLB, i.e.
+on whether B's memory happened to be backed by huge pages.  Every output element is still the sum
+over `ks` in row-major order from `0 + 0i` with the same terms (`dot4p_rec` is `dot4_rec`), so the
+results are bitwise those of the unpacked kernel; only the order in which output elements are
+computed changes (batch entries, then panels outermost).  The last `nJ mod 4` columns are not
+packed (`dot_rec`, with both flags). */
 LEAN_EXPORT lean_obj_res numlean_complex64_tensor_gemm(
+        uint8_t conjA, uint8_t conjB, uint8_t hasBeta,
         double alphaRe, double alphaIm, double betaRe, double betaIm,
         b_lean_obj_arg desc_arr, b_lean_obj_arg A, b_lean_obj_arg B, lean_obj_arg C) {
     desc_reader d;
     desc_init(&d, desc_arr);
-    size_t ri = desc_next(&d), rj = desc_next(&d), rk = desc_next(&d);
+    size_t rb = desc_next(&d), ri = desc_next(&d), rj = desc_next(&d), rk = desc_next(&d);
+    dims bs = desc_dims(&d, rb);
     dims is = desc_dims(&d, ri);
     dims js = desc_dims(&d, rj);
     dims ks = desc_dims(&d, rk);
     size_t aOff = desc_next(&d);
+    const size_t *aBStr = desc_take(&d, rb);
     const size_t *aIStr = desc_take(&d, ri);
     const size_t *aKStr = desc_take(&d, rk);
     size_t bOff = desc_next(&d);
+    const size_t *bBStr = desc_take(&d, rb);
     const size_t *bKStr = desc_take(&d, rk);
     const size_t *bJStr = desc_take(&d, rj);
     size_t cOff = desc_next(&d);
+    const size_t *cBStr = desc_take(&d, rb);
     const size_t *cIStr = desc_take(&d, ri);
     const size_t *cJStr = desc_take(&d, rj);
     C = lean_sarray_ensure_exclusive(C);
     double *cp = doubles(C);
     const double *ap = doubles(A);
     const double *bp = doubles(B);
+    size_t nB = numel_of(&bs);
     size_t nI = numel_of(&is), nJ = numel_of(&js), nK = numel_of(&ks);
     _Alignas(64) double panelBuf[8 * NUMLEAN_C64_STACK_PANEL];
     double *panel = panelBuf;
-    if (nJ >= 4 && nK > NUMLEAN_C64_STACK_PANEL) {
+    if (nB > 0 && nJ >= 4 && nK > NUMLEAN_C64_STACK_PANEL) {
         panel = (double *)aligned_alloc(64, nK * 8 * sizeof(double));
         if (panel == NULL) lean_internal_panic_out_of_memory();
     }
-    size_t j = 0;
-    for (; j + 4 <= nJ; j += 4) {
-        size_t bBase[4], cCol[4];
-        for (int k = 0; k < 4; ++k) {
-            bBase[k] = bOff + offset_of_linear(&js, bJStr, j + k);
-            cCol[k] = offset_of_linear(&js, cJStr, j + k);
-        }
-        double *dst = panel;
-        pack4_rec(0, &ks, bp, bBase, bKStr, &dst);
-        for (size_t i = 0; i < nI; ++i) {
-            size_t aBase = aOff + offset_of_linear(&is, aIStr, i);
-            size_t cRow = cOff + offset_of_linear(&is, cIStr, i);
-            double re[4] = {0.0, 0.0, 0.0, 0.0}, im[4] = {0.0, 0.0, 0.0, 0.0};
-            const double *src = panel;
-            dot4p_rec(0, &ks, &src, ap, aBase, aKStr, re, im);
+    for (size_t b = 0; b < nB; ++b) {
+        size_t aEnt = aOff + offset_of_linear(&bs, aBStr, b);
+        size_t bEnt = bOff + offset_of_linear(&bs, bBStr, b);
+        size_t cEnt = cOff + offset_of_linear(&bs, cBStr, b);
+        size_t j = 0;
+        for (; j + 4 <= nJ; j += 4) {
+            size_t bBase[4], cCol[4];
             for (int k = 0; k < 4; ++k) {
-                axpby_store(alphaRe, alphaIm, betaRe, betaIm, re[k], im[k],
-                            cp + 2 * (cRow + cCol[k]));
+                bBase[k] = bEnt + offset_of_linear(&js, bJStr, j + k);
+                cCol[k] = offset_of_linear(&js, cJStr, j + k);
+            }
+            double *dst = panel;
+            pack4_rec(0, &ks, bp, bBase, bKStr, conjB, &dst);
+            for (size_t i = 0; i < nI; ++i) {
+                size_t aBase = aEnt + offset_of_linear(&is, aIStr, i);
+                size_t cRow = cEnt + offset_of_linear(&is, cIStr, i);
+                double re[4] = {0.0, 0.0, 0.0, 0.0}, im[4] = {0.0, 0.0, 0.0, 0.0};
+                const double *src = panel;
+                dot4p_rec(0, &ks, &src, ap, aBase, aKStr, conjA, re, im);
+                for (int k = 0; k < 4; ++k) {
+                    update_store(hasBeta, alphaRe, alphaIm, betaRe, betaIm, re[k], im[k],
+                                 cp + 2 * (cRow + cCol[k]));
+                }
+            }
+        }
+        for (; j < nJ; ++j) {
+            size_t bBase = bEnt + offset_of_linear(&js, bJStr, j);
+            size_t cCol = offset_of_linear(&js, cJStr, j);
+            for (size_t i = 0; i < nI; ++i) {
+                size_t aBase = aEnt + offset_of_linear(&is, aIStr, i);
+                size_t cRow = cEnt + offset_of_linear(&is, cIStr, i);
+                double re = 0.0, im = 0.0;
+                dot_rec(0, &ks, ap, aBase, aKStr, bp, bBase, bKStr, conjA, conjB, &re, &im);
+                update_store(hasBeta, alphaRe, alphaIm, betaRe, betaIm, re, im,
+                             cp + 2 * (cRow + cCol));
             }
         }
     }
     if (panel != panelBuf) free(panel);
-    for (; j < nJ; ++j) {
-        size_t bBase = bOff + offset_of_linear(&js, bJStr, j);
-        size_t cCol = offset_of_linear(&js, cJStr, j);
-        for (size_t i = 0; i < nI; ++i) {
-            size_t aBase = aOff + offset_of_linear(&is, aIStr, i);
-            size_t cRow = cOff + offset_of_linear(&is, cIStr, i);
-            double re = 0.0, im = 0.0;
-            dot_rec(0, &ks, ap, aBase, aKStr, bp, bBase, bKStr, 0, &re, &im);
-            axpby_store(alphaRe, alphaIm, betaRe, betaIm, re, im, cp + 2 * (cRow + cCol));
-        }
-    }
     desc_free(&d);
     return C;
 }

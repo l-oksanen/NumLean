@@ -6,8 +6,8 @@ public import NumLean.Meta.ForAll
 /-!
 # Profile-specialized traversal of the index space of a layout
 
-`walk1` and `walk2` run over the index space of a shape with one and with two layouts (strides into
-flat storage) for the `unsafe` tensor kernels behind `@[implemented_by]`
+`walk1`, `walk2` and `walk3` run over the index space of a shape with one, two and three layouts
+(strides into flat storage) for the `unsafe` tensor kernels behind `@[implemented_by]`
 (`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`). They recurse on the profile (`Rank`), not on an
 axis number, and read the extents and strides straight from the `HTuple`s: no `Vector`, no `Array`.
 
@@ -26,10 +26,10 @@ axis number, and read the extents and strides straight from the `HTuple`s: no `V
 * **Count and contiguity.** `layoutCount` and `layoutContiguous` are profile recursions of the same
   kind (no vector): the product of the extents, and whether the strides are those of a row-major
   walk of the shape (the test of `copySlice` for one `memcpy`).
-* **Inline entry.** `walk1`/`walk2` are `@[inline]` and do the first `match`, so at rank 1 the
-  caller passes the extent and the stride straight to `body` and the `.leaf n` node of a run-time
-  shape is never built. The recursion is `walk1Rec`/`walk1Then` and `walk2Rec`/`walk2Then` (a
-  function of a mutual block is never inlined).
+* **Inline entry.** `walk1`/`walk2`/`walk3` are `@[inline]` and do the first `match`, so at rank 1
+  the caller passes the extent and the stride straight to `body` and the `.leaf n` node of a run-time
+  shape is never built. The recursion is `walk1Rec`/`walk1Then`, `walk2Rec`/`walk2Then` and
+  `walk3Rec`/`walk3Then` (a function of a mutual block is never inlined).
 -/
 
 @[expose] public section
@@ -131,6 +131,66 @@ end
     body xOff xs.toScalar.toUSize yOff ys.toScalar.toUSize n.toUSize acc
   | .prod l r, .prod shapeL shapeR, .prod xStridesL xStridesR, .prod yStridesL yStridesR =>
     walk2Then body l r shapeL shapeR xStridesL xStridesR yStridesL yStridesR xOff yOff acc
+
+/-! ### Three layouts -/
+
+mutual
+
+/-- All indices of `shape` through three layouts, the last leaf through
+`body xOff xStride yOff yStride zOff zStride count acc`. -/
+@[specialize body p] unsafe def walk3Rec {β : Type}
+    (body : USize → USize → USize → USize → USize → USize → USize → β → β)
+    (p : Rank) (shape : Shape p) (xStrides yStrides zStrides : HTuple (HTuple Nat .leaf) p)
+    (xOff yOff zOff : USize) (acc : β) : β :=
+  match p, shape, xStrides, yStrides, zStrides with
+  | .unit, _, _, _, _ => body xOff 0 yOff 0 zOff 0 1 acc
+  | .leaf, .leaf n, .leaf xs, .leaf ys, .leaf zs =>
+    body xOff xs.toScalar.toUSize yOff ys.toScalar.toUSize zOff zs.toScalar.toUSize n.toUSize acc
+  | .prod l r, .prod shapeL shapeR, .prod xStridesL xStridesR, .prod yStridesL yStridesR,
+      .prod zStridesL zStridesR =>
+    walk3Then body l r shapeL shapeR xStridesL xStridesR yStridesL yStridesR zStridesL zStridesR
+      xOff yOff zOff acc
+
+/-- For each index of `shape` (outer), all indices of `shapeQ` through `walk3Rec`. -/
+@[specialize body p q] unsafe def walk3Then {β : Type}
+    (body : USize → USize → USize → USize → USize → USize → USize → β → β)
+    (p q : Rank) (shape : Shape p) (shapeQ : Shape q)
+    (xStrides : HTuple (HTuple Nat .leaf) p) (xStridesQ : HTuple (HTuple Nat .leaf) q)
+    (yStrides : HTuple (HTuple Nat .leaf) p) (yStridesQ : HTuple (HTuple Nat .leaf) q)
+    (zStrides : HTuple (HTuple Nat .leaf) p) (zStridesQ : HTuple (HTuple Nat .leaf) q)
+    (xOff yOff zOff : USize) (acc : β) : β :=
+  match p, shape, xStrides, yStrides, zStrides with
+  | .unit, _, _, _, _ => walk3Rec body q shapeQ xStridesQ yStridesQ zStridesQ xOff yOff zOff acc
+  | .leaf, .leaf n, .leaf xs, .leaf ys, .leaf zs => Id.run do
+    let xs := xs.toScalar.toUSize
+    let ys := ys.toScalar.toUSize
+    let zs := zs.toScalar.toUSize
+    let mut acc := acc
+    for_all i in 0...n.toUSize do
+      acc := walk3Rec body q shapeQ xStridesQ yStridesQ zStridesQ
+        (xOff + i * xs) (yOff + i * ys) (zOff + i * zs) acc
+    return acc
+  | .prod a b, .prod shapeA shapeB, .prod xStridesA xStridesB, .prod yStridesA yStridesB,
+      .prod zStridesA zStridesB =>
+    walk3Then body a (.prod b q) shapeA (.prod shapeB shapeQ) xStridesA
+      (.prod xStridesB xStridesQ) yStridesA (.prod yStridesB yStridesQ) zStridesA
+      (.prod zStridesB zStridesQ) xOff yOff zOff acc
+
+end
+
+/-- `walk3Rec` with its first `match` inlined into the caller. -/
+@[inline] unsafe def walk3 {β : Type}
+    (body : USize → USize → USize → USize → USize → USize → USize → β → β)
+    (p : Rank) (shape : Shape p) (xStrides yStrides zStrides : HTuple (HTuple Nat .leaf) p)
+    (xOff yOff zOff : USize) (acc : β) : β :=
+  match p, shape, xStrides, yStrides, zStrides with
+  | .unit, _, _, _, _ => body xOff 0 yOff 0 zOff 0 1 acc
+  | .leaf, .leaf n, .leaf xs, .leaf ys, .leaf zs =>
+    body xOff xs.toScalar.toUSize yOff ys.toScalar.toUSize zOff zs.toScalar.toUSize n.toUSize acc
+  | .prod l r, .prod shapeL shapeR, .prod xStridesL xStridesR, .prod yStridesL yStridesR,
+      .prod zStridesL zStridesR =>
+    walk3Then body l r shapeL shapeR xStridesL xStridesR yStridesL yStridesR zStridesL zStridesR
+      xOff yOff zOff acc
 
 /-! ### Count and contiguity -/
 

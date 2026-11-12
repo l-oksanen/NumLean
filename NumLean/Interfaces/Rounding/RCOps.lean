@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.Rounding.ROps
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Loop
+public import NumLean.Mathlib.Algebra.Star.StarIf
 
 @[expose] public section
 
@@ -133,6 +134,14 @@ theorem toComplex_star (z : K) (h : ROps.IsFinite (RCOps.im z)) :
   apply Complex.ext
   · simp [re_star]
   · simp [im_star, LawfulRoundingROps.toReal_neg h]
+
+/-- A value with finite imaginary part represents its conditional conjugate: the operand of a
+GEMM with conjugation flag `c` represents `starIf c z̃` (on `ℂ`, `star` is `conj`). -/
+theorem toComplex_starIf (c : Bool) (z : K) (h : ROps.IsFinite (RCOps.im z)) :
+    RCOps.toComplex (starIf c z) = starIf c (RCOps.toComplex z) := by
+  cases c
+  · rfl
+  · simp only [starIf_true, toComplex_star z h, starRingEnd_apply]
 
 end LawfulRoundingRCOps
 

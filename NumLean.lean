@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.ArrayType
+public import NumLean.Data.ArrayType.ComplexTensorKernel
 public import NumLean.Data.ArrayType.ComplexTensorRounding
 public import NumLean.Data.ArrayType.StridedTensorAlgebra
 public import NumLean.Data.ArrayType.StridedTensorKernel
@@ -56,6 +57,7 @@ public import NumLean.Data.Scalars.Complex32.Algebra
 public import NumLean.Data.Scalars.Complex32.Basic
 public import NumLean.Data.Scalars.Complex32.ComplexModel
 public import NumLean.Data.Scalars.Complex32.HasFlatRepr
+public import NumLean.Data.Scalars.Complex32.Kernel
 public import NumLean.Data.Scalars.Complex32.Rounding
 public import NumLean.Data.Scalars.Complex32.TensorRounding
 public import NumLean.Data.Scalars.Complex64
@@ -63,6 +65,7 @@ public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.Basic
 public import NumLean.Data.Scalars.Complex64.ComplexModel
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
+public import NumLean.Data.Scalars.Complex64.Kernel
 public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 public import NumLean.Data.Scalars.Complex64.RealAction
@@ -155,6 +158,7 @@ public import NumLean.Data.Tensor
 public import NumLean.Data.Tensor.Algebra
 public import NumLean.Data.Tensor.Algebra.ComplexModel
 public import NumLean.Data.Tensor.Algebra.Equiv
+public import NumLean.Data.Tensor.Algebra.BatchConjMatMul
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
@@ -174,6 +178,7 @@ public import NumLean.Data.Tensor.Index
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Tensor.LayoutWalk
 public import NumLean.Data.Tensor.Lookup
+public import NumLean.Data.Tensor.ComplexMap
 public import NumLean.Data.Tensor.Map
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.NDArray
@@ -231,6 +236,7 @@ public import NumLean.Interfaces.Algebra.Ring.Basic
 public import NumLean.Interfaces.Algebra.Ring.Lawful
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.ComplexModel
+public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.CopyInto
 public import NumLean.Interfaces.ByteRepr
 public import NumLean.Interfaces.Fold
@@ -254,6 +260,9 @@ public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
 public import NumLean.Interfaces.Kernel
 public import NumLean.Interfaces.Kernel.CExpr
+public import NumLean.Interfaces.Kernel.ComplexCExpr
+public import NumLean.Interfaces.Kernel.ComplexCompile
+public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Compile
 public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
@@ -280,6 +289,7 @@ public import NumLean.Mathlib.AdjointSpace.Adjoint
 public import NumLean.Mathlib.AdjointSpace.Basic
 public import NumLean.Mathlib.AdjointSpace.Calculus
 public import NumLean.Mathlib.AdjointSpace.Submodule
+public import NumLean.Mathlib.Algebra.Star.StarIf
 public import NumLean.Mathlib.Analysis.Backward
 public import NumLean.Mathlib.Analysis.Complex.ListSum
 public import NumLean.Mathlib.Analysis.LinearInterp

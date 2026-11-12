@@ -21,8 +21,8 @@ Mathlib specifications `A.mulVec x` and `A * B` apply to them. The matrix–vect
 error theorems below are stated against these.
 
 `Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) N 1` is the underflow term of the
-`tensorGemv`/`tensorGemm` law at `α = 1`, `β = 0` (`matVecMul` and `matMul` are those kernels with
-`y = replicate 0`).
+`tensorGemvNew`/`tensorGemmNew` law at `α = 1` (`matVecMul` and `matMul` are those fresh-output
+kernels, which have no destination and no `β`).
 
 `matVecMul_error_le` is the entrywise bound of `A *ᵥ x` against `A.toRealMatrix *ᵥ x.toRealVec`
 (prototype `Matrix.matvec_err`), from the gemv law through the private `matVecMul_entry_error_le`,
@@ -33,9 +33,9 @@ by `IndexType.sum_fromFin` and `IndexType.card_eq`. The statements name their co
 `ε := Rounding.gemvUnderflow u η N 1`; `|A|` is the entrywise absolute value
 (`Matrix.EntrywiseOrder`, `open scoped Matrix.EntrywiseOrder`) and Euclidean norms are the `ℓ²`
 norms of `toLp 2 v : EuclideanSpace ℝ I`. The private index lemmas of section `IndexLemmas`
-(`getElem_matVecMul_eq_tensorGemv`, `getElem_matMul_eq_tensorGemm` and the flat-entry lemmas
-`getElem_flat_cast`, `getElem_flat_layout_id_cast`, `getElem_flat_rowMajor_cast`) read the law's flat
-entries at the layouts of `matVecMul` and `matMul` as tensor entries. `matMul_error_le` is the
+(`getElem_matVecMul_eq_tensorGemvNew`, `getElem_matMul_eq_tensorGemmNew` and the flat-entry
+lemmas `getElem_flat_cast`, `getElem_flat_layout_id_cast`, `getElem_flat_rowMajor_cast`) read the
+law's entries at the layouts of `matVecMul` and `matMul` as tensor entries. `matMul_error_le` is the
 entrywise bound of `A *ᵥ B` against `A.toRealMatrix * B.toRealMatrix` (prototype `matmul_err`), from
 the gemm law through `matMul_entry_error_le`.
 
@@ -57,8 +57,9 @@ open TensorRingOps
 
 /-! ### Flat entries at the layouts of `matVecMul` and `matMul`
 
-The exact index lemmas that read the flat entries of the `tensorGemv`/`tensorGemm` calls of
-`matVecMul` and `matMul` as tensor entries. -/
+The exact index lemmas that read the flat entries of the `tensorGemvNew`/`tensorGemmNew` calls of
+`matVecMul` and `matMul` (operands at their layouts, output at its row-major position) as tensor
+entries. -/
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {I J L : Type} {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL]
@@ -107,41 +108,45 @@ section
 
 variable [RingOps R] [Star R] [TensorRingOps Rs R]
 
-/-- Entry `fromFin i` of `A *ᵥ x` is entry `⟨h(i), _⟩` of the `tensorGemv` call of `matVecMul`,
-at its output layout. -/
-private theorem getElem_matVecMul_eq_tensorGemv (A : Tensor R (I × J)) (x : Tensor R J) (i : Fin nI) :
+/-- Entry `fromFin i` of `A *ᵥ x` is entry `toFin ⟨h(i), _⟩` (the row-major position of the row)
+of the `tensorGemvNew` call of `matVecMul`. -/
+private theorem getElem_matVecMul_eq_tensorGemvNew (A : Tensor R (I × J)) (x : Tensor R J)
+    (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
-      (tensorGemv (Ks := Rs) (K := R) (1 : R) 0 (rows := h(nI)) (cols := h(nJ))
+      (tensorGemvNew (Ks := Rs) (K := R) false (1 : R) (rows := h(nI)) (cols := h(nJ))
         A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
-        (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
-        (by grind))[(((Layout.id h(nI)).cast h(nI) h(nI * 1))
-          (⟨h(i.1), i.2⟩ : FinHTuple h(nI)).val : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+        x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)))[
+          toFin (⟨h(i.1), i.2⟩ : FinHTuple h(nI))] := by
   simp only [VMul.vmul, matVecMul]
-  rw [getElem_eq_getElem_flat]
+  rw [getElem_eq_getElem_flat, Tensor.getElem_fin_eq_getElem_nat]
   simp only [flat_ofFlat]
-  apply getElem_nat_congr
-  simp [toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id, HTuple.toScalar]
+  exact getElem_nat_congr _ (by simp [toFin_fromFin]; rfl) _
+    (Nat.lt_of_lt_of_eq (toFin _).2 (Nat.mul_one nI).symm)
 
-/-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry `⟨h(i), _⟩.prod ⟨h(k), _⟩` of the
-`tensorGemm` call of `matMul`, at its output layout. -/
-private theorem getElem_matMul_eq_tensorGemm (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : Fin nI) (k : Fin nL) :
+/-- A layout read through the rank-0 batch axis ignores the batch tuple. -/
+private theorem eval_unitBatch_prod {p q : HTuple.Profile} {src : HTuple Nat p}
+    {dst : HTuple Nat q} (f : FinHTupleMap src dst) (b : FinHTuple h()) (x : FinHTuple src) :
+    f.unitBatch (b.prod x).val = f x.val :=
+  FinHTupleMap.eval_unitBatch f _
+
+/-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry
+`toFin (⟨h(), _⟩.prod (⟨h(i), _⟩.prod ⟨h(k), _⟩))` (the rank-0 batch, then the row and column, at
+their row-major position) of the `tensorGemmNew` call of `matMul`. -/
+private theorem getElem_matMul_eq_tensorGemmNew (A : Tensor R (I × J)) (B : Tensor R (J × L))
+    (i : Fin nI) (k : Fin nL) :
     (A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k] =
-      (tensorGemm (Ks := Rs) (K := R) (1 : R) 0 (is := h(nI)) (js := h(nL)) (ks := h(nJ))
-        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-        B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1))
-        (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R))
-        ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-        (by grind))[(((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-          ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nL))).val :
-            Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := by
+      (tensorGemmNew (Ks := Rs) (K := R) false false (1 : R) (is := h(nI)) (js := h(nL))
+        (ks := h(nJ))
+        A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).unitBatch
+        B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch)[toFin
+          ((⟨h(), trivial⟩ : FinHTuple h()).prod
+            ((⟨h(i.1), i.2⟩ : FinHTuple h(nI)).prod (⟨h(k.1), k.2⟩ : FinHTuple h(nL))))] := by
   simp only [VMul.vmul, matMul]
-  rw [getElem_eq_getElem_flat]
+  rw [getElem_eq_getElem_flat, Tensor.getElem_fin_eq_getElem_nat]
   simp only [flat_ofFlat]
-  apply getElem_nat_congr
-  simp [toFin_fromFin, toFin_prod, Layout.rowMajor,
-    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
-    HTuple.leaf_toScalar, FinHTuple.prod]
+  refine getElem_nat_congr _ ?_ _ (Nat.lt_of_lt_of_eq (toFin _).2 (by simp [HTuple.numel]))
+  rw [TensorRingOps.val_toFin_finHTuple]
+  simp [toFin_fromFin, toFin_prod, FinHTuple.prod, HTuple.rowMajorIndex]
 
 end
 
@@ -251,7 +256,7 @@ variable [ROps R] [TensorRingOps Rs R]
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
-/-- The `tensorGemv` law at `α = 1`, `β = 0` for entry `i` of `A *ᵥ x`, with the sums over
+/-- The `tensorGemvNew` law at `α = 1` for entry `i` of `A *ᵥ x`, with the sums over
 `Fin nJ` of the tensor entries. -/
 private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     (x : Tensor R J) (i : Fin nI) (hfin : ROps.IsFinite ((A *ᵥ x)[fromFin (I := I) i]))
@@ -263,16 +268,15 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
           ∑ j : Fin nJ,
             |toReal (A[fromFin (I := I) i, fromFin (I := J) j])| * |toReal (x[fromFin (I := J) j])| +
         Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 := by
-  have hlaw := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Rs) (R := R) (1 : R) 0
-    (rows := h(nI)) (cols := h(nJ))
+  have hlaw := LawfulRoundingTensorRingOps.tensorGemvNew_error_le (Ks := Rs) (R := R) false
+    (1 : R) (rows := h(nI)) (cols := h(nJ))
     A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
     x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
-    (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) ((Layout.id h(nI)).cast h(nI) h(nI * 1))
-    (by grind) ⟨h(i.1), i.2⟩ (by rwa [atLayout_def, ← getElem_matVecMul_eq_tensorGemv]) hn
+    ⟨h(i.1), i.2⟩ (by rwa [← getElem_matVecMul_eq_tensorGemvNew]) hn
   simp only [atLayout_def] at hlaw
   rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin] at hlaw
-  rw [← getElem_matVecMul_eq_tensorGemv] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
+  rw [← getElem_matVecMul_eq_tensorGemvNew] at hlaw
+  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one] at hlaw
   convert hlaw using 3
   · exact Finset.sum_congr rfl fun j _ => by
       rw [getElem_flat_rowMajor_cast]
@@ -286,8 +290,8 @@ open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- Entrywise error of `A *ᵥ x` against Mathlib's `toRealMatrix A *ᵥ toRealVec x` (prototype
 `Matrix.matvec_err`): `|fl(A x)ᵢ - (A x)ᵢ| ≤ γ(N+2) (|A| |x|)ᵢ + gemvUnderflow u η N 1`, `N = nJ`.
-The constant is `γ(N+2)`, not `γN`, because `matVecMul` is `tensorGemv 1 0` with
-`y = replicate 0`. -/
+The constant is `γ(N+2)`, not `γN`, because `matVecMul` is `tensorGemvNew` at `α = 1`, whose law
+(`tensorGemvNew_error_le`) keeps the `γ(N+2)` of the general `tensorGemv` law. -/
 theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
@@ -413,7 +417,7 @@ variable [ROps R] [TensorRingOps Rs R]
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
-/-- The `tensorGemm` law at `α = 1`, `β = 0` for entry `(i, k)` of `A *ᵥ B`, with the sums over
+/-- The `tensorGemmNew` law at `α = 1` for entry `(i, k)` of `A *ᵥ B`, with the sums over
 `Fin nJ` of the tensor entries. -/
 private theorem matMul_entry_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × L)) (i : Fin nI) (k : Fin nL)
@@ -426,17 +430,15 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
           ∑ j : Fin nJ, |toReal (A[fromFin (I := I) i, fromFin (I := J) j])| *
             |toReal (B[fromFin (I := J) j, fromFin (I := L) k])| +
         Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 := by
-  have hlaw := LawfulRoundingTensorRingOps.tensorGemm_error_le (Ks := Rs) (R := R) (1 : R) 0
-    (is := h(nI)) (js := h(nL)) (ks := h(nJ))
-    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
-    B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1))
-    (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R))
-    ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) h(nI * nL * 1))
-    (by grind) ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [atLayout_def, ← getElem_matMul_eq_tensorGemm]) hn
+  have hlaw := LawfulRoundingTensorRingOps.tensorGemmNew_error_le (Ks := Rs) (R := R) false false
+    (1 : R) (is := h(nI)) (js := h(nL)) (ks := h(nJ))
+    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).unitBatch
+    B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
+    ⟨h(), trivial⟩ ⟨h(i.1), i.2⟩ ⟨h(k.1), k.2⟩ (by rwa [← getElem_matMul_eq_tensorGemmNew]) hn
   simp only [atLayout_def] at hlaw
   rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin] at hlaw
-  rw [← getElem_matMul_eq_tensorGemm] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, LawfulRoundingROps.toReal_zero, zero_mul, add_zero, one_mul, abs_one, abs_zero] at hlaw
+  rw [← getElem_matMul_eq_tensorGemmNew] at hlaw
+  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, eval_unitBatch_prod] at hlaw
   convert hlaw using 3
   · exact Finset.sum_congr rfl fun j _ => by
       rw [getElem_flat_rowMajor_cast]
@@ -450,7 +452,8 @@ open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- Entrywise error of `A *ᵥ B` against Mathlib's `toRealMatrix A * toRealMatrix B` (prototype
 `matmul_err`): `|fl(A B)ᵢₖ - (A B)ᵢₖ| ≤ γ(N+2) (|A| |B|)ᵢₖ + gemvUnderflow u η N 1`, `N = nJ`.
-`matMul` is `tensorGemm 1 0` with `C = replicate 0`, hence `γ(N+2)`. -/
+`matMul` is `tensorGemmNew` at `α = 1`, whose law (`tensorGemmNew_error_le`) keeps the `γ(N+2)` of
+the general `tensorGemm` law. -/
 theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
