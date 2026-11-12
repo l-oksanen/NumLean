@@ -35,6 +35,7 @@ public import Tests.STensorSimpNF
 public import Tests.STensorSum
 public import Tests.ComplexFunctions
 public import Tests.ComplexKernelExpr
+public import Tests.ComplexTensorKernelLayouts
 public import Tests.Complex64Buffer
 public import Tests.Complex32Tensor
 public import Tests.ComplexPow

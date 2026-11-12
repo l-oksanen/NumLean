@@ -321,8 +321,9 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
-    `mapSumStrided`/`mapMaxStrided` loops and the `tensor*Impl` bodies of `TensorKernelOps`; see the
-    assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
+    `mapSumStrided`/`mapMaxStrided` loops, shared by the real and the complex instance, and the
+    `tensor*Impl` bodies of `TensorKernelOps` and `complexTensor*Impl` bodies of
+    `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
     `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
@@ -363,17 +364,21 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
   - The `implemented_by` bodies of `TensorKernelOps` (`ArrayType.tensorMap`, `tensorZip`,
-    `tensorMapMax`, `tensorMapSum`, `Buffer.tensorMap`, `Buffer.tensorZip`) are the trusted
-    refinement of `instLawfulTensorKernelOpsOfArrayType` and `instLawfulTensorKernelOpsBuffer`,
-    and through them of `LawfulRealModelOps` at `Float64` and `Float32`. These state exact float
-    equalities: `tensorMapSum = Vector.tensorSum (xs.toVector.map f) xmap` and the left
-    `Fin.foldl` of `ROps.max`. They hold for the compiled code only on the assumption that the
+    `tensorMapMax`, `tensorMapSum`, `Buffer.tensorMap`, `Buffer.tensorZip`) and of
+    `ComplexTensorKernelOps` (`ArrayType.complexTensorMap`, `complexTensorZip`,
+    `complexTensorMapMax`, `complexTensorMapSum`) are the trusted refinement of
+    `instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer` and
+    `instLawfulComplexTensorKernelOpsOfArrayType`, and through the real ones of
+    `LawfulRealModelOps` at `Float64` and `Float32`. These state exact float
+    equalities: `tensorMapSum = Vector.tensorSum (xs.toVector.map f) xmap` (for the complex
+    instance in the real scalar, from `(0 : R)`) and the left `Fin.foldl` of `ROps.max`. They hold for the compiled code only on the assumption that the
     strided loops and the `Buffer.mapInPlace`/`zipWithInPlace` fast path compute `f` entry by
     entry, and the reductions in the order of the `Vector.tensorSum`/`Fin.foldl` specifications
     (`walk1`/`walk2` visit the index space in the order of the `Fold.fold` over `0...shape`, and
     the accumulators are folded left to right from one `0` or from the first entry). Nothing in
     the logic checks this; it is pinned by `Tests/TensorKernelLayouts.lean`,
-    `Tests/TensorKernelBuffer.lean` and `Tests/TensorKernel.lean`, which compare the compiled
+    `Tests/ComplexTensorKernelLayouts.lean`, `Tests/TensorKernelBuffer.lean` and
+    `Tests/TensorKernel.lean`, which compare the compiled
     results bit for bit with the specifications, and by `Tests/TensorKernelIR.lean` (no tree, no
     closure, no boxing in the loops).
 

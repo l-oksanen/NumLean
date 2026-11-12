@@ -1,14 +1,18 @@
 module
 
 public import NumLean.Interfaces.TensorKernel
+public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.Tensor.LayoutWalk
 
 /-!
-# Run-time bodies of the generic `TensorKernelOps` instance
+# Run-time bodies of the generic `TensorKernelOps` and `ComplexTensorKernelOps` instances
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
-logical definitions in `NumLean/Data/ArrayType/TensorKernel.lean`. They are written like the loops
+logical definitions in `NumLean/Data/ArrayType/TensorKernel.lean` (real scalars) and
+`NumLean/Data/ArrayType/ComplexTensorKernel.lean` (complex scalars, real-valued reductions). The
+loops are shared: `mapStrided`/`zipStrided` need only `ArrayType`, and the reductions are over any
+result type `R` with `Add`/`ROps`. They are written like the loops
 of `NumLean/Data/ArrayType/StridedTensorAlgebra.lean` (`scalStrided`, `mulStrided`, `sumStrided`),
 with the callback `f` in place of the fixed arithmetic:
 
@@ -34,7 +38,7 @@ set_option backward.do.legacy false
 
 section Loops
 
-variable {Ks : Type} {K : Type} [ArrayType Ks K] [ROps K]
+variable {Ks : Type} {K : Type} [ArrayType Ks K]
 
 /-- `xs[idx] := f xs[idx]` for `count` strided elements. -/
 @[specialize] unsafe def mapStrided (f : K → K) (xs : Ks) (idx stride count : USize) : Ks :=
@@ -55,8 +59,8 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [ROps K]
       (yIdx + yStride) yStride (count - 1)
 
 /-- `acc + f xs[idx] + f xs[idx + stride] + …` (`count` terms, left to right). -/
-@[specialize] unsafe def mapSumStrided (f : K → K) (xs : Ks) (idx stride count : USize)
-    (acc : K) : K :=
+@[specialize] unsafe def mapSumStrided {R : Type} [Add R] (f : K → R) (xs : Ks)
+    (idx stride count : USize) (acc : R) : R :=
   if count == 0 then
     acc
   else
@@ -64,8 +68,8 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [ROps K]
       (acc + f (ArrayType.uget xs idx lcProof))
 
 /-- `max (max acc (f xs[idx])) (f xs[idx + stride]) …` (`count` terms, left to right, `ROps.max`). -/
-@[specialize] unsafe def mapMaxStrided (f : K → K) (xs : Ks) (idx stride count : USize)
-    (acc : K) : K :=
+@[specialize] unsafe def mapMaxStrided {R : Type} [ROps R] (f : K → R) (xs : Ks)
+    (idx stride count : USize) (acc : R) : R :=
   if count == 0 then
     acc
   else
@@ -129,6 +133,66 @@ layout), attached with `@[implemented_by]`. It starts at `f` of the first entry 
       (f (ArrayType.uget xs.data off lcProof))
 
 end Wrappers
+
+/-! ### Wrappers for complex scalars
+
+The same bodies for `ComplexTensorKernelOps`: the tree and its two parameter vectors are ignored,
+the map and zip go from `K` to `K`, the reductions from `K` to the real scalar `R`, and the sum
+starts from `(0 : R)`. -/
+
+section ComplexWrappers
+
+variable {Ks : Type} {K : Type} {R : Type} [ROps R] [RCOps R K] [ArrayType Ks K]
+  [HasDefaultFlatRepr K Ks]
+
+/-- Run-time body of `ArrayType.complexTensorMap`, attached with `@[implemented_by]`; as
+`tensorMapImpl`. -/
+@[inline] unsafe def complexTensorMapImpl {nrparam ncparam : Nat} (f : K → K)
+    (_k : ComplexKernelExpr R K 1 nrparam ncparam) (_rparams : Fin nrparam → R)
+    (_cparams : Fin ncparam → K) (_hk : IsComplexKernel₁ _k _rparams _cparams f) {r : Rank}
+    {n : Nat} {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (_hxmap : xmap.Injective) : Tensor K (Fin n) :=
+  tensorOfData <|
+    walk1 (fun idx stride count xData => mapStrided f xData idx stride count)
+      r shape xmap.stride xmap.offsetUSize xs.data
+
+/-- Run-time body of `ArrayType.complexTensorZip`, attached with `@[implemented_by]`; as
+`tensorZipImpl`. -/
+@[inline] unsafe def complexTensorZipImpl {nrparam ncparam : Nat} (f : K → K → K)
+    (_k : ComplexKernelExpr R K 2 nrparam ncparam) (_rparams : Fin nrparam → R)
+    (_cparams : Fin ncparam → K) (_hk : IsComplexKernel₂ _k _rparams _cparams f) {r : Rank}
+    {m n : Nat} {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (_hxmap : xmap.Injective) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
+    Tensor K (Fin n) :=
+  tensorOfData <|
+    walk2
+      (fun xIdx xStride yIdx yStride count xData =>
+        zipStrided f xData xIdx xStride ys.data yIdx yStride count)
+      r shape xmap.stride ymap.stride xmap.offsetUSize ymap.offsetUSize xs.data
+
+/-- Run-time body of `ArrayType.complexTensorMapSum` (sum in `R` of the real-valued `f` of the
+entries of a layout), attached with `@[implemented_by]`; as `tensorMapSumImpl`. -/
+@[inline] unsafe def complexTensorMapSumImpl {nrparam ncparam : Nat} (f : K → R)
+    (_k : RealKernelExpr R K 1 nrparam ncparam) (_rparams : Fin nrparam → R)
+    (_cparams : Fin ncparam → K) (_hk : IsRealKernel₁ _k _rparams _cparams f) {r : Rank}
+    {n : Nat} {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : R :=
+  walk1 (fun off stride count acc => mapSumStrided f xs.data off stride count acc)
+    r shape xmap.stride xmap.offsetUSize (0 : R)
+
+/-- Run-time body of `ArrayType.complexTensorMapMax` (maximum in `R` of the real-valued `f` over
+`m + 1` entries of a rank-1 layout), attached with `@[implemented_by]`; as `tensorMapMaxImpl`. -/
+@[inline] unsafe def complexTensorMapMaxImpl {nrparam ncparam : Nat} (f : K → R)
+    (_k : RealKernelExpr R K 1 nrparam ncparam) (_rparams : Fin nrparam → R)
+    (_cparams : Fin ncparam → K) (_hk : IsRealKernel₁ _k _rparams _cparams f) {m n : Nat}
+    (xs : Tensor K (Fin n)) (xmap : Layout h(m + 1) h(n)) : R :=
+  match xmap.stride with
+  | .leaf s =>
+    let off := xmap.offsetUSize
+    let stride := s.toScalar.toUSize
+    mapMaxStrided f xs.data (off + stride) stride m.toUSize
+      (f (ArrayType.uget xs.data off lcProof))
+
+end ComplexWrappers
 
 end ArrayType
 
