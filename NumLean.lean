@@ -155,6 +155,7 @@ public import NumLean.Data.Tensor
 public import NumLean.Data.Tensor.Algebra
 public import NumLean.Data.Tensor.Algebra.ComplexModel
 public import NumLean.Data.Tensor.Algebra.Equiv
+public import NumLean.Data.Tensor.Algebra.BatchConjMatMul
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn

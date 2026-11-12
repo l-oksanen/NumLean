@@ -234,6 +234,29 @@ run the `tests` executable, the runtime result rests on the step reports (`tests
 
 **Exit criterion:** builds, tests, budgets met or the miss explained and accepted by the owner.
 
+### Phase 3 decisions
+
+Names (rule 6), all in `NumLean/Data/Tensor/Algebra/VMul.lean` unless noted:
+
+- `Tensor.batchMatMul`: `A : S × I × J`, `B : S × J × L`, slice `s` of the result is `A[s] *ᵥ B[s]`; one
+  `tensorGemmNew` call with batch shape `h(nS)`. Entry lemma `getElem_batchMatMul`
+  (`BatchConjMatMul.lean`).
+- `Tensor.batchMatMulSharedLeft`: `A : I × J` shared, `B : S × J × L`.
+- `Tensor.batchMatMulSharedRight`: `A : S × I × J`, `B : J × L` shared.
+- `Tensor.conjTransposeMatMul`: `Aᴴ B`, with `A : J × I`.
+- `Tensor.matMulConjTranspose`: `A Bᴴ`, with `B : L × J`.
+- `View.batchMatMul`, `View.conjTransposeMatMul`, `View.matMulConjTranspose`.
+
+Reasons:
+
+- Named functions, not `*ᵥ` instances: `Tensor R (S × I × J)` is also the matrix `Tensor R (S × (I × J))`,
+  whose `*ᵥ` already has a meaning (`Interfaces/Algebra/MatrixOps.lean`).
+- No lazy `ᴴ` wrapper type: tensors have no transpose. Conjugation is the `conjA`/`conjB` flag of
+  `tensorGemmNew`, and transposition is a layout.
+- A shared operand is a layout with batch stride 0. On `View`, a shared operand is a view whose layout
+  ignores the batch coordinate, so there is a single `View.batchMatMul`.
+- The entry lemmas are exact (`LawfulTensorRingOps`), like `getElem_matMul`.
+
 ## Phase 4: Complex kernels (S4)
 
 - The two-sorted complex kernel expression (rule 5), its `eval`, the C-expression printer for complex sorts

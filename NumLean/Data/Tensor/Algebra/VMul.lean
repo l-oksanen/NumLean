@@ -44,6 +44,7 @@ variable {X : Type u} {I : Type v}
 variable
   {J nJ} [IndexType J nJ]
   {L nL} [IndexType L nL]
+  {S nS} [IndexType S nS]
 
 
 def vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) : Tensor R J :=
@@ -75,3 +76,10 @@ def matMul (A : Tensor R (I × J)) (B : Tensor R (J × L))  : Tensor R (I × L) 
 
 instance : VMul (Tensor R (I × J)) (Tensor R (J × L)) (Tensor R (I × L)) where
   vmul A B := matMul A B
+
+/-- The batched matrix product: slice `s` of the result is `A[s] *ᵥ B[s]`. -/
+def batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) : Tensor R (S × I × L) :=
+  let amap := (Layout.rowMajor h(nS, nI, nJ)).cast h(nS, nI, nJ) _
+  let bmap := (Layout.rowMajor h(nS, nJ, nL)).cast h(nS, nJ, nL) _
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))

@@ -6,5 +6,6 @@ public import NumLean.Data.Tensor.Algebra.RealAction
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Data.Tensor.Algebra.VMul
+public import NumLean.Data.Tensor.Algebra.BatchConjMatMul
 
 @[expose] public section
