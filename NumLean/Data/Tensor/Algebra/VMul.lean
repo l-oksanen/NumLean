@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Basic
+public import NumLean.Data.Tensor.Reshape
 public import NumLean.Interfaces.Algebra.MatrixOps
 public import NumLean.Interfaces.TensorAlgebra
 
@@ -49,9 +50,8 @@ def vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) : Tensor R J :=
   let amap : Layout h(nJ, nI) h(nI * nJ * 1) :=
     Layout.colMajor h(nJ, nI) |>.cast _ _ rfl (by simp; ring)
   let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
-  let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  ofFlat (tensorGemv false (1 : R) (some 0) (rows := h(nJ)) (cols := h(nI))
-    A.flat amap x.flat xmap (Tensor.replicate (I := Fin (nJ * 1)) (0 : R)) ymap (by grind))
+  ofFlat ((tensorGemvNew false (1 : R) A.flat amap x.flat xmap).reindex
+    (J := Fin (nJ * 1)) (Nat.mul_one nJ).symm)
 
 instance : VMul (Tensor R I) (Tensor R (I × J)) (Tensor R J) where
   vmul x A := vecMatMul x A
@@ -59,10 +59,9 @@ instance : VMul (Tensor R I) (Tensor R (I × J)) (Tensor R J) where
 
 def matVecMul (A : Tensor R (I × J)) (y : Tensor R J)  : Tensor R I :=
   let amap : Layout h(nI, nJ) h(nI * nJ * 1) := Layout.rowMajor h(nI, nJ) |>.cast _ _
-  let xmap : Layout h(nI) h(nI * 1) := (Layout.id h(nI)).cast h(nI) h(nI * 1)
   let ymap : Layout h(nJ) h(nJ * 1) := (Layout.id h(nJ)).cast h(nJ) h(nJ * 1)
-  ofFlat (tensorGemv false (1 : R) (some 0) (rows := h(nI)) (cols := h(nJ))
-    A.flat amap y.flat ymap (Tensor.replicate (I := Fin (nI * 1)) (0 : R)) xmap (by grind))
+  ofFlat ((tensorGemvNew false (1 : R) A.flat amap y.flat ymap).reindex
+    (J := Fin (nI * 1)) (Nat.mul_one nI).symm)
 
 instance : VMul (Tensor R (I × J)) (Tensor R J) (Tensor R I) where
   vmul A y := matVecMul A y
@@ -71,10 +70,8 @@ instance : VMul (Tensor R (I × J)) (Tensor R J) (Tensor R I) where
 def matMul (A : Tensor R (I × J)) (B : Tensor R (J × L))  : Tensor R (I × L) :=
   let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).unitBatch
   let bmap := ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) _).unitBatch
-  let cmap := ((Layout.rowMajor h(nI, nL)).cast h(nI, nL) _).unitBatch
-  ofFlat (tensorGemm false false (1 : R) (some 0)
-    A.flat amap B.flat bmap
-    (Tensor.replicate (I := Fin (nI * nL * 1)) (0 : R)) cmap (by grind))
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nI * nL * 1)) ((Nat.one_mul _).trans (Nat.mul_one _).symm))
 
 instance : VMul (Tensor R (I × J)) (Tensor R (J × L)) (Tensor R (I × L)) where
   vmul A B := matMul A B

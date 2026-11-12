@@ -35,94 +35,6 @@ namespace NumLean.Tensor
 
 open TensorRingOps
 
-private theorem mem_rangeNat_cast_id_leaf (n : Nat) (i : Fin n) :
-    (i : Nat) ∈ ((Layout.id h(n)).cast h(n) h(n * 1)).rangeNat := by
-  refine ⟨⟨h(i.1), i.2⟩, ?_⟩
-  simp [Layout.id, FinHTupleMap.cast, FinHTupleMap.id, HTuple.toScalar]
-
-private theorem rangeNatInv_cast_id_leaf (n : Nat) (i : Fin n)
-    (hmem : (i : Nat) ∈ ((Layout.id h(n)).cast h(n) h(n * 1)).rangeNat) :
-    ((Layout.id h(n)).cast h(n) h(n * 1)).rangeNatInv (i : Nat) hmem =
-      (⟨h(i.1), i.2⟩ : FinHTuple h(n)) := by
-  apply FinHTuple.ext
-  apply HTuple.toScalar_injective
-  have heval := ((Layout.id h(n)).cast h(n) h(n * 1)).eval_rangeNatInv (i : Nat) hmem
-  simpa [Layout.id, FinHTupleMap.cast, FinHTupleMap.id, HTuple.toScalar] using heval
-
-private abbrev rowMajorCast2D (m n : Nat) : Layout h(m, n) h(m * n * 1) :=
-  FinHTupleMap.cast (Layout.rowMajor h(m, n)) h(m, n) h(m * n * 1) (by simp) (by simp)
-
-private theorem rowMajorCast2D_mem_toFin {I J m n} [IndexType I m] [IndexType J n]
-    (i : Fin m) (j : Fin n) :
-    (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 * 1 ∈
-      (rowMajorCast2D m n).rangeNat := by
-  have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
-      (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin]
-  have hmem : (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) ∈
-      (rowMajorCast2D m n).rangeNat := ⟨⟨h(i.1, j.1), by simp [i.2, j.2]⟩, by
-    simp [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.rowMajorMap,
-      HTupleMap.eval_rowMajorMap]⟩
-  simpa [Nat.mul_one, hidx] using hmem
-
-private theorem rowMajorCast2D_injective (m n : Nat) : (rowMajorCast2D m n).Injective := by
-  intro a b hab
-  apply FinHTupleMap.injective_rowMajorMap h(m, n)
-  apply FinHTuple.ext
-  apply HTuple.toScalar_injective
-  have hval := congrArg FinHTuple.val hab
-  simpa [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
-    FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap] using hval
-
-private theorem rowMajorCast2D_rangeNatInv_toFin {I J m n} [IndexType I m] [IndexType J n]
-    (i : Fin m) (j : Fin n)
-    (hmem : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 ∈
-      (rowMajorCast2D m n).rangeNat) :
-    (rowMajorCast2D m n).rangeNatInv
-        ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem =
-      (⟨h(i.1, j.1), by simp [i.2, j.2]⟩ : FinHTuple h(m, n)) := by
-  have hdst := rowMajorCast2D_injective m n
-  apply hdst
-  apply FinHTuple.ext
-  apply HTuple.toScalar_injective
-  have hidx : (IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1 =
-      (h(i.1, j.1) : HTuple Nat (.prod .leaf .leaf)).rowMajorIndex h(m, n) := by
-    simp [toFin, IndexType.toFin_fromFin]
-  have hlhs := (rowMajorCast2D m n).eval_rangeNatInv
-    ((IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)).1) hmem
-  have hrhs : (((rowMajorCast2D m n) (h(i.1, j.1)) : HTuple Nat .leaf).toScalar) =
-      ↑(IndexType.toFin (I := I × J) (fromFin (I := I) i, fromFin (I := J) j)) := by
-    rw [hidx]
-    simp [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.rowMajorMap]
-  simpa [FinHTupleMap.evalFin] using hlhs.trans hrhs.symm
-
-private theorem rowMajorCast2D_left_offset {I J m n} [IndexType I m] [IndexType J n]
-    (i : Fin m) (j : Fin n) :
-    (((rowMajorCast2D m n)
-        (h(i.1).prod (fromFin (I := FinHTuple h(n)) j).val) : HTuple Nat .leaf).toScalar) =
-      offset (nX := 1) (fromFin (I := I) i, fromFin (I := J) j) := by
-  have hjidx : (fromFin (I := FinHTuple h(n)) j).val.rowMajorIndex h(n) = j.1 := by
-    rcases j with ⟨j, hj⟩
-    rfl
-  simpa [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
-    FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
-    offset, toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val,
-    HTuple.rowMajorIndex] using hjidx
-
-private theorem rowMajorCast2D_right_offset {I J m n} [IndexType I m] [IndexType J n]
-    (i : Fin m) (j : Fin n) :
-    (((rowMajorCast2D m n)
-        ((fromFin (I := FinHTuple h(m)) i).val.prod h(j.1)) : HTuple Nat .leaf).toScalar) =
-      offset (nX := 1) (fromFin (I := I) i, fromFin (I := J) j) := by
-  have hiidx : (fromFin (I := FinHTuple h(m)) i).val.rowMajorIndex h(m) = i.1 := by
-    rcases i with ⟨i, hi⟩
-    rfl
-  simpa [rowMajorCast2D, Layout.rowMajor, FinHTupleMap.cast, FinHTupleMap.eval,
-    FinHTupleMap.evalFin, FinHTupleMap.rowMajorMap, HTupleMap.eval_rowMajorMap,
-    offset, toFin, IndexType.toFin_fromFin, finProdFinEquiv_apply_val,
-    HTuple.rowMajorIndex] using (Or.inl hiidx : _ ∨ n = 0)
-
-
 section Euclidean
 
 variable {X : Type u} {I : Type v}
@@ -234,59 +146,55 @@ variable
     {J nJ} [IndexType J nJ]
     {L nL} [IndexType L nL]
 
-private theorem prodEquiv_prod {p q : HTuple.Profile} {ns : HTuple Nat p} {ms : HTuple Nat q}
-    (a : FinHTuple ns) (b : FinHTuple ms) :
-    FinHTuple.prodEquiv ns ms (a.prod b) = (a, b) := rfl
-
 private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
     (i : Fin nI) :
     (A *ᵥ x)[fromFin (I := I) i] =
       ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] * x[fromFin (I := J) j] := by
-  classical
   simp only [VMul.vmul, matVecMul]
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat]
-  rw [get_tensorGemv]
-  simp only [IndexType.toFin_fromFin]
-  have h : i.1 ∈ ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNat :=
-    mem_rangeNat_cast_id_leaf nI i
-  rw [dite_eq_left h]
-  have h' : ((Layout.id h(nI)).cast h(nI) h(nI * 1)).rangeNatInv i.1 h =
-      ⟨i.1, by get_elem_tactic⟩ := rangeNatInv_cast_id_leaf nI i h
-  simp [h']
-  symm
-  refine Fintype.sum_equiv (FinHTuple.equivFin h(nJ)).symm _ _ fun (j : Fin nJ) => ?_
-  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
-  simp [IndexType.toFin_fromFin, Layout.rowMajor, FinHTupleMap.rowMajorMap, FinHTupleMap.cast,
-    FinHTupleMap.eval, HTupleMap.eval_rowMajorMap, HTuple.numel_prod,
-    HTuple.leaf_toScalar, toFin, FinHTuple.equivFin, FinHTuple.leafEquiv]
-  rfl
+  have h := get_tensorGemvNew (Ks := Rs) false (1 : R) A.flat
+    ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)) x.flat
+    ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)) (⟨h(i.1), i.2⟩ : FinHTuple h(nI))
+  rw [Tensor.getElem_fin_eq_getElem_nat] at h
+  refine Eq.trans (getElem_nat_congr _ ?_ _ ?_) (h.trans ?_)
+  · simp [IndexType.toFin_fromFin]; rfl
+  · simp
+  simp only [starIf_false, one_mul]
+  rw [← IndexType.sum_fromFin (I := FinHTuple h(nJ)) (n := nJ)]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
+  congr 1 <;> apply getElem_nat_congr
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+      HTuple.leaf_toScalar, FinHTuple.prod]
+  · simp [IndexType.toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
+      HTuple.toScalar]
 
 private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
     (j : Fin nJ) :
     (x *ᵥ A)[fromFin (I := J) j] =
       ∑ i : Fin nI, x[fromFin (I := I) i] * A[fromFin (I := I) i, fromFin (I := J) j] := by
-  classical
   simp only [VMul.vmul, vecMatMul]
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat]
-  rw [get_tensorGemv]
-  simp only [IndexType.toFin_fromFin]
-  have h : j.1 ∈ ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNat :=
-    mem_rangeNat_cast_id_leaf nJ j
-  rw [dite_eq_left h]
-  have h' : ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)).rangeNatInv j.1 h =
-      ⟨j.1, by get_elem_tactic⟩ := rangeNatInv_cast_id_leaf nJ j h
-  simp [h']
-  symm
-  refine Fintype.sum_equiv (FinHTuple.equivFin h(nI)).symm _ _ fun (i : Fin nI) => ?_
-  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
-  simp [IndexType.toFin_fromFin, Layout.colMajor, FinHTupleMap.colMajorMap,
-    FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.numel_prod,
-    HTuple.leaf_toScalar, toFin,
-    FinHTuple.equivFin, FinHTuple.leafEquiv]
-  rw [mul_comm]
-  rfl
+  have h := get_tensorGemvNew (Ks := Rs) false (1 : R) A.flat
+    ((Layout.colMajor h(nJ, nI)).cast h(nJ, nI) h(nI * nJ * 1) rfl (by simp; ring)) x.flat
+    ((Layout.id h(nI)).cast h(nI) h(nI * 1)) (⟨h(j.1), j.2⟩ : FinHTuple h(nJ))
+  rw [Tensor.getElem_fin_eq_getElem_nat] at h
+  refine Eq.trans (getElem_nat_congr _ ?_ _ ?_) (h.trans ?_)
+  · simp [IndexType.toFin_fromFin]; rfl
+  · simp
+  simp only [starIf_false, one_mul]
+  rw [← IndexType.sum_fromFin (I := FinHTuple h(nI)) (n := nI)]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat x, mul_comm]
+  congr 1 <;> apply getElem_nat_congr
+  · simp [IndexType.toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
+      HTuple.toScalar]
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.colMajor,
+      FinHTupleMap.colMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap,
+      HTuple.leaf_toScalar, FinHTuple.prod, HTuple.colMajorIndex]
 
 private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : Fin nI) (k : Fin nL) :
@@ -296,25 +204,27 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L
   simp only [VMul.vmul, matMul]
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat]
-  rw [TensorRingOps.get_tensorGemm]
-  simp only [starIf_false, one_mul]
-  have hmem : (IndexType.toFin (I := I × L) (fromFin (I := I) i, fromFin (I := L) k)).1 ∈
-      (rowMajorCast2D nI nL).rangeNat := by
-    simpa [Nat.mul_one] using rowMajorCast2D_mem_toFin (I := I) (J := L) i k
-  have hmem' : (IndexType.toFin (I := I × L) (fromFin (I := I) i, fromFin (I := L) k)).1 ∈
-      (rowMajorCast2D nI nL).unitBatch.rangeNat := by
-    rwa [FinHTupleMap.rangeNat_unitBatch]
-  rw [dite_eq_left hmem',
-    FinHTupleMap.rangeNatInv_unitBatch _ (rowMajorCast2D_injective nI nL) _ hmem' hmem,
-    rowMajorCast2D_rangeNatInv_toFin (I := I) (J := L) i k hmem]
-  simp only [zero_mul, add_zero]
-  symm
-  refine Fintype.sum_equiv (FinHTuple.equivFin h(nJ)).symm _ _ fun (j : Fin nJ) => ?_
-  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
-  simp only [HTuple.getElem_leaf, prodEquiv_prod, FinHTupleMap.eval_unitBatch]
-  congr 2
-  · exact ((rowMajorCast2D_left_offset (I := I) (J := J) i j).trans (Nat.mul_one _)).symm
-  · exact ((rowMajorCast2D_right_offset (I := J) (J := L) j k).trans (Nat.mul_one _)).symm
+  have h := get_tensorGemmNew (Ks := Rs) false false (1 : R)
+    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).unitBatch
+    B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
+    (⟨h(), trivial⟩ : FinHTuple h()) (⟨h(i.1), i.2⟩ : FinHTuple h(nI))
+    (⟨h(k.1), k.2⟩ : FinHTuple h(nL))
+  rw [Tensor.getElem_fin_eq_getElem_nat] at h
+  refine Eq.trans (getElem_nat_congr _ ?_ _ ?_) (h.trans ?_)
+  · rw [val_toFin_finHTuple]
+    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, FinHTuple.prod, HTuple.rowMajorIndex]
+  · exact Nat.lt_of_lt_of_eq (toFin _).2 (by simp [HTuple.numel])
+  simp only [starIf_false, one_mul, FinHTupleMap.eval_unitBatch]
+  rw [← IndexType.sum_fromFin (I := FinHTuple h(nJ)) (n := nJ)]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
+  congr 1 <;> apply getElem_nat_congr
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+      HTuple.leaf_toScalar, FinHTuple.prod]
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+      HTuple.leaf_toScalar, FinHTuple.prod]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
 theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
