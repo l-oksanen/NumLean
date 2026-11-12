@@ -132,22 +132,25 @@ Done; the code is the reference, these are the settled names and conventions.
   `isFinite_im_of_starIf_mul`, `isFinite_im_of_isFinite_dotLoop_starIf`, `LawfulRoundingRCOps.toComplex_starIf`.
 - Callers: `matMul`, `View.matMulAdd` and `MatrixRounding` pass `false false (1 : R) (some 0 | some 1)` with `unitBatch` layouts;
   `matVecMul`/`vecMatMul` pass `false (1 : R) (some 0)`. Public statements of the products did not change. `matMul` still
-  allocates `replicate 0` as the destination (the fill is removed in phase 2).
+  allocated `replicate 0` as the destination (removed in phase 2).
 - Tests: `Tests/GemmBatchConj.lean` (`NumLean.Tests.GemmBatchConj.run`, called from `main`); test-local layout builders
   `slice`, `rmOp`, `trOp`, `sharedOp` (shared = batch stride 0) there. Note for tests of `beta := none`: entries of `y`/`C`
   outside the selected layout are not written, so the destination must be dense for a no-NaN check.
 - Leftovers for later phases: the generic Complex64 path still boxes its accumulator (the native instance is the fast path);
   downstream repositories (NumLeanOpenCL, SciLeanFMM, SciLeanAMR) still use the old signature, see phase 5.
 
-## Phase 2: GEMM and GEMV without the zero fill
+## Phase 2: GEMM and GEMV without the zero fill [done]
 
-- `tensorGemmNew`, `tensorGemvNew` (rule 3) in `TensorRingOps` with their laws; instances (generic, strided,
+- [x] `tensorGemmNew`, `tensorGemvNew` (rule 3) in `TensorRingOps` with their laws; instances (generic, strided,
   native Complex64), each allocating privately.
-- `matMul`, `matVecMul`, `View.matMul` and the other callers that allocate a zero output use them.
-- IR or allocation check: `matMul` at `Float64` performs no fill pass (one allocation, no write before the GEMM).
+- [x] `matMul`, `matVecMul`, `View.matMul` and the other callers that allocate a zero output use them.
+- [x] IR or allocation check: `matMul` at `Float64` performs no fill pass (one allocation, no write before the GEMM).
 
 **Exit criterion:** builds with no new warnings; `matMul`/`matVecMul` results bit-equal to master on the tests;
 the check above passes.
+**Met** (gate passed): the build is clean, axioms standard, the IR check is a `run_meta` (passes with the build). Caveats: the
+bit-equality references re-run master's formulas in the current tree, not master's own build; the gate reviewer could not
+run the `tests` executable, the runtime result rests on the step reports (`tests done!`).
 
 ### Phase 2 decisions
 
@@ -178,8 +181,30 @@ the check above passes.
   `gemmColsStrided`, `gemmRowsStrided`, `gemmBatchStrided`), so a `some β` store is `uset y i (s + β * uget y i)` and a
   `none` store `uset y i s`. At a compile-time constant shape the compiler lifts `emptyWithCapacity` into a shared
   closed constant (the first push copies it), as it does in `layoutGatherImpl`; a runtime shape is not affected.
-- The native Complex64 instance runs the existing kernel on `Bytes.allocUninit` with `hasBeta = false`, so there is no C
-  change. (Until that step the instance uses the generic `ArrayType.*`.)
+- The native Complex64 instance (`Complex64.tensorGemvNew`/`tensorGemmNew`, `@[implemented_by …Native]`, logical body
+  `ArrayType.*New`; `NativeTensorAlgebra.lean`) runs the existing kernel on a private `Bytes.allocUninit (n * 16)` with
+  `hasBeta = false` and the output layout `rowMajorMap` (via `Layout.pushTo`), wrapped by `tensorOfData`; no C change.
+  Trust: the kernel stores every output entry (also at inner dimension 0) and reads none; the row-major layout covers all `n`
+  entries; the fresh array is exclusive. `instTensorRingOpsOfArrayType`, `instLawfulTensorRingOpsArray` and
+  `instTensorRingOpsBufferComplex64` fill the new fields.
+- Rounding proofs: `ArrayType.lawfulRoundingTensorRingOps`/`lawfulRoundingComplexTensorRingOps` prove the `New` laws
+  directly from the fold entry lemmas `ArrayType.get_tensorGemvNew_eq_foldl`/`get_tensorGemmNew_eq_foldl` (read at `toFin`),
+  not through `tensorGemmNew_eq_tensorGemm`. The `Vector` lemmas `*New_eq_tensorGemv/Gemm` need only `[Add K] [Mul K] [Zero K]
+  [Star K]` (ArrayType scalars are `RingOps`). `TensorRingOps.val_toFin_finHTuple` is now public;
+  `FinHTupleMap.mem_rangeNat_rowMajorMap` is new.
+- Callers: `matMul`/`matVecMul`/`vecMatMul` (`VMul.lean`) call `tensorGemmNew false false (1 : R)` (`unitBatch` row-major
+  operands) and `tensorGemvNew false (1 : R)` (`vecMatMul` keeps its column-major `amap`); `View.matMul`/`matVecMul`/
+  `vecMatMul` call the class methods directly on the layouts of the `InjectiveView.*Add` forms (untouched). No `replicate` is
+  left in any product, and no other NumLean caller allocates a zero output. The size is cast with `Tensor.reindex`
+  (`Nat.mul_one`/`Nat.one_mul`, `card_eq_numel`). `Equiv.lean`, `MatrixRounding.lean`, `ViewMatMul.lean` are re-proved through
+  `get_tensorGemvNew`/`get_tensorGemmNew` with their public statements unchanged (the `γ(N+2)` of the general law stays).
+- Downstream: the two new class fields (and the changed laws) are an intended API break for instances outside NumLean
+  (NumLeanOpenCL); see phase 5.
+- Tests: `Tests/GemmBatchConj.lean` (fresh-output checks at generic `Float64`/`Complex64`, class level at `Buffer Float` and
+  native `Buffer Complex64`, bit-equal to the `none` call on a NaN destination and to the `Vector` reference, all flags and
+  layouts, empty cases; sizes with `nj ≥ 4`, `nj % 4 ≠ 0`); `Tests/MatMulNoFill.lean` also compares the six products
+  bit for bit with master's formulas at `Float64`, `Float32`, `Complex64` over 12 sizes (inner dimension 0, empty outputs);
+  `Tests/TensorRounding.lean` has the four rounding examples.
 - IR check: `Tests/MatMulNoFill.lean`, a `run_meta` with `NumLean.CodegenCheck` on `matMulF64` (`A *ᵥ B` at `Float64`, sizes
   as arguments so that `emptyWithCapacity` is not hoisted into a shared closed constant) and the control
   `masterMatMulF64` (the master formula: `tensorGemm … (some 0)` on `Tensor.replicate 0`). Both are defined before
