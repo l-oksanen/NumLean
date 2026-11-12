@@ -23,7 +23,7 @@ section BatchMatMul
 
 variable {Rs : Type} {R : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
     [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
-    {I J L S : Type} {nI nJ nL nS : Nat}
+    {I J L S : Type*} {nI nJ nL nS : Nat}
     [IndexType I nI] [IndexType J nJ] [IndexType L nL] [IndexType S nS]
 
 /-- Entry `(s, i, l)` of the output of a `tensorGemmNew` call, cast to `Tensor R (S × I × L)` as in

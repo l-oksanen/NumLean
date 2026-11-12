@@ -435,6 +435,25 @@ def matMul (A : View R (I × J) IA) (B : View R (J × L) IB) : Tensor R (I × L)
     B.data.flat (bmap.cast _ _ rfl (by simp [← hib])).unitBatch
   Tensor.ofFlat (data.reindex (J := Fin (nI * nL * 1)) (by simp [HTuple.numel, ← hi, ← hl]))
 
+/-- The batched product of views into a fresh dense tensor: slice `s` is `A[s] *ᵥ B[s]`. A shared
+operand is a view whose layout ignores the batch coordinate. One `tensorGemmNew` on the linearized
+layouts of the operands, whose source `sshape.prod (ishape.prod jshape)` is already the batched
+source (batch, rows, inner) of the kernel. -/
+def batchMatMul {S : Type*} {nS srank sshape} [IndexType S nS] [TensorIndexType S nS srank sshape]
+    (A : View R (S × I × J) IA) (B : View R (S × J × L) IB) : Tensor R (S × I × L) :=
+  let amap := A.layout.linearizeRowMajor
+  let bmap := B.layout.linearizeRowMajor
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hib := TensorIndexTypeOfRank.card_eq_numel (I := IB) (rank:= ibrank)
+  have hs := TensorIndexTypeOfRank.card_eq_numel (I := S) (rank:= srank)
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank:= irank)
+  have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank:= lrank)
+  let data := TensorRingOps.tensorGemmNew false false (1 : R)
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia]))
+    B.data.flat (bmap.cast _ _ rfl (by simp [← hib]))
+  Tensor.ofFlat
+    (data.reindex (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel, ← hs, ← hi, ← hl]))
+
 -- View / View: matrix matrix product
 instance : VMul (View R (I × J) IA) (View R (J × L) IB) (Tensor R (I × L)) where
   vmul A B := matMul A B

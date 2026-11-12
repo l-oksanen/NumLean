@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Tensor.View
 public import NumLean.Data.Tensor.Algebra.Equiv
+public import NumLean.Data.Tensor.Algebra.BatchConjMatMul
 
 @[expose] public section
 
@@ -9,7 +10,8 @@ public import NumLean.Data.Tensor.Algebra.Equiv
 # View products at `toView` operands
 
 The `View` products `View.vecMatMul` and `View.matVecMul` run the fresh-output gemv kernel
-`tensorGemvNew`, and `View.matMul` the fresh-output gemm kernel `tensorGemmNew`, at `α = 1` on the
+`tensorGemvNew`, and `View.matMul` and `View.batchMatMul` the fresh-output gemm kernel
+`tensorGemmNew`, at `α = 1` on the
 layouts of their operands (`Data/Tensor/View.lean`). At the identity views
 `x.toView.toView` of tensors they are the `Tensor` products, in exact arithmetic (`[CommRing R]`
 with `LawfulTensorRingOps`):
@@ -19,7 +21,11 @@ with `LawfulTensorRingOps`):
 * `vecMatMul_toView : View.vecMatMul x.toView.toView A.toView.toView = x *ᵥ A`,
   `matVecMul_toView : View.matVecMul A.toView.toView y.toView.toView = A *ᵥ y` and
   `matMul_toView : View.matMul A.toView.toView B.toView.toView = A *ᵥ B`, from the entry formulas
-  and `getElem_vecMatMul`/`getElem_matVecMul`/`getElem_matMul` (`Equiv.lean`).
+  and `getElem_vecMatMul`/`getElem_matVecMul`/`getElem_matMul` (`Equiv.lean`);
+* `getElem_batchMatMul_toView`: the entry formula `∑ j, A[s, i, j] * B[s, j, l]` of the batched
+  product `View.batchMatMul`, and `batchMatMul_toView : View.batchMatMul A.toView.toView
+  B.toView.toView = A.batchMatMul B`, from it and `getElem_batchMatMul`
+  (`BatchConjMatMul.lean`).
 
 The `Tensor` products (`Algebra/VMul.lean`) call the same kernels, but on their own operand
 layouts (cast row- and column-major layouts instead of the linearized view layouts), which agree
@@ -175,5 +181,57 @@ theorem matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
   rw [getElem_matMul_toView, getElem_matMul]
 
 end MatMul
+
+section BatchMatMul
+
+variable {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
+  {S : Type*} {nS srank sshape} [IndexType S nS] [TensorIndexType S nS srank sshape]
+
+/-- Entry `(s, i, l)` of the `View` product `View.batchMatMul` at identity views is
+`∑ j, A[s, i, j] * B[s, j, l]`. -/
+theorem getElem_batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L))
+    (s : S) (i : I) (l : L) :
+    (View.batchMatMul A.toView.toView B.toView.toView)[s, i, l] =
+      ∑ j : J, A[s, i, j] * B[s, j, l] := by
+  have hs := TensorIndexTypeOfRank.card_eq_numel (I := S) (rank := srank)
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
+  have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank := lrank)
+  rw [getElem_eq_getElem_flat]
+  simp only [View.batchMatMul, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  -- the output entry is the one at the row-major position of the tuples of `s`, `i` and `l`
+  obtain ⟨c, hc⟩ : ∃ c : FinHTuple sshape, c.val.rowMajorIndex sshape = (toFin s).1 :=
+    ⟨fromFin (Fin.cast hs (toFin s)), by simp⟩
+  obtain ⟨a, ha⟩ : ∃ a : FinHTuple ishape, a.val.rowMajorIndex ishape = (toFin i).1 :=
+    ⟨fromFin (Fin.cast hi (toFin i)), by simp⟩
+  obtain ⟨b, hb⟩ : ∃ b : FinHTuple lshape, b.val.rowMajorIndex lshape = (toFin l).1 :=
+    ⟨fromFin (Fin.cast hl (toFin l)), by simp⟩
+  have hw :
+      (toFin (s, i, l)).1 = (toFin (c.prod (a.prod b)) : Nat) := by
+    rw [val_toFin_finHTuple]
+    simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, ha, hb, hc, ← hl, ← hi, HTuple.numel]
+  rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, get_tensorGemmNew]
+  simp only [starIf_false, one_mul]
+  -- reindex the sum over the tuples of `jshape` by `J`
+  rw [← FinHTuple.sum_fromFin jshape]
+  have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := jrank)
+  rw [← IndexType.sum_fromFin (fun j => A[(s, i, j)] * B[(s, j, l)]), ← Fin.sum_congr' _ hj]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
+  congr 1
+  · apply getElem_nat_congr
+    refine (eval_id_linearize_prod _ _).trans ?_
+    simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, ha, hc, ← hj, ← hi, HTuple.numel]
+  · apply getElem_nat_congr
+    refine (eval_id_linearize_prod _ _).trans ?_
+    simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, hb, hc, ← hl, ← hj, HTuple.numel]
+
+/-- At identity views, `View.batchMatMul` is the `Tensor` batched product. -/
+theorem batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) :
+    View.batchMatMul A.toView.toView B.toView.toView = A.batchMatMul B := by
+  ext ⟨s, i, l⟩
+  rw [getElem_batchMatMul_toView]
+  exact (getElem_batchMatMul A B s i l).symm
+
+end BatchMatMul
 
 end NumLean.Tensor.View
