@@ -14,20 +14,31 @@ logical definitions in `NumLean/Data/ArrayType/TensorAlgebra.lean`. They port th
 * Offsets and strides are `USize`; bounds are `lcProof` (the layouts are in bounds, and arrays
   have fewer than `USize.size` elements at run time).
 * The last axis is a count-down loop advancing the offsets by their strides (`…Strided`). The
-  axes before it are run by `Tensor.walk1`/`walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`), which
-  recurse on the profile and read the shape and the strides straight from the layout's `HTuple`s:
-  at a literal profile the recursion unrolls and no array is built, and at rank 1 the call is the
-  strided kernel alone. The matrix kernels nest the walks: `tensorGemv` walks the row group and,
-  per row, the column group (`gemvRowsStrided`); `tensorGer` the rows and, per row, the columns
-  (`gerRowsStrided`); `tensorGemm` the rows, per row the columns (`gemmRowsStrided`) and per entry
-  the `k` group (`gemmColsStrided`). Each nested walk is inside the body of the outer one, and the
-  helper that holds it is specialized on the inner profile.
+  axes before it are run by `Tensor.walk1`/`walk2`/`walk3`
+  (`NumLean/Data/Tensor/LayoutWalk.lean`), which recurse on the profile and read the shape and the
+  strides straight from the layout's `HTuple`s: at a literal profile the recursion unrolls and no
+  array is built, and at rank 1 the call is the strided kernel alone. The matrix kernels nest the
+  walks: `tensorGemv` walks the row group and, per row, the column group (`gemvRowsStrided`);
+  `tensorGer` the rows and, per row, the columns (`gerRowsStrided`); `tensorGemm` the batch group
+  with `walk3` over the three layouts (outermost), per batch entry the rows (`gemmBatchStrided`),
+  per row the columns (`gemmRowsStrided`) and per entry the `k` group (`gemmColsStrided`). Each
+  nested walk is inside the body of the outer one, and the helper that holds it is specialized on
+  the inner profile.
+* The batch group of `tensorGemm` is the first factor of the three layouts; a rank-0 batch
+  (`.unit`) is one entry, and an operand shared by the batch has batch stride `0`.
+* The flags of `tensorGemv`/`tensorGemm` are resolved once per call, outside all loops: `conjA`,
+  `conjB` by a `match` in the wrapper into the operand maps (`fun a => a` or `star`), `beta` by
+  `gemvWithBeta`/`gemmWithBeta` into the entry update (`fun s c => s + β * c` for `some β`,
+  `fun s _ => s` for `none`, which does not read the destination). The maps and the update are
+  specialization arguments of the loops, so each combination has its own loops with no branch on a
+  flag and no closure call per element.
 * The walks have the order of the logical `for_all` loops (outer axes first, the last leaf
   innermost), so reductions add in the same order and give the same floating-point results.
 * Each element is combined exactly as in the `Vector` specification (`yᵢ + a * xᵢ`, `acc + star xᵢ
-  * yᵢ`, …). Scalar constants (the `0` of the accumulators, `alpha`, `beta`, `alpha * xᵢ` of
-  `tensorGer`) are computed by the wrappers or per row and passed in, never written as literals
-  inside the loops.
+  * yᵢ`, `alpha * acc + β * cᵢⱼ` with `acc` folded left from `0` over `opA a * opB b`, …), so the
+  results are bit-identical to it. Scalar constants (the `0` of the accumulators, `alpha`, `β`,
+  `alpha * xᵢ` of `tensorGer`) are computed by the wrappers or per row and passed in, never written
+  as literals inside the loops.
 * Everything is `@[specialize]` (loops) or `@[inline]` (wrappers), so at a concrete storage the
   element access is its inline `uget`/`uset` and the arithmetic its scalar operations.
 -/
@@ -64,15 +75,17 @@ variable {Ks : Type} {K : Type} [ArrayType Ks K] [RingOps K]
     dotStrided xs (xIdx + xStride) xStride ys (yIdx + yStride) yStride (count - 1)
       (acc + star (ArrayType.uget xs xIdx lcProof) * ArrayType.uget ys yIdx lcProof)
 
-/-- `acc + as[aIdx] * xs[xIdx] + …` (`count` terms, left to right, no `star`): the inner sums of
-`tensorGemv` and `tensorGemm`. -/
-@[specialize] unsafe def mulAddStrided (as : Ks) (aIdx aStride : USize)
+/-- `acc + opA as[aIdx] * opB xs[xIdx] + …` (`count` terms, left to right): the inner sums of
+`tensorGemv` and `tensorGemm`. `opA`/`opB` are the operand maps chosen by the conjugation flags
+(`fun a => a` or `star`); they are specialization arguments, so at a call with literal maps the loop
+has no closure call. -/
+@[specialize] unsafe def mulAddStrided (opA opB : K → K) (as : Ks) (aIdx aStride : USize)
     (xs : Ks) (xIdx xStride : USize) (count : USize) (acc : K) : K :=
   if count == 0 then
     acc
   else
-    mulAddStrided as (aIdx + aStride) aStride xs (xIdx + xStride) xStride (count - 1)
-      (acc + ArrayType.uget as aIdx lcProof * ArrayType.uget xs xIdx lcProof)
+    mulAddStrided opA opB as (aIdx + aStride) aStride xs (xIdx + xStride) xStride (count - 1)
+      (acc + opA (ArrayType.uget as aIdx lcProof) * opB (ArrayType.uget xs xIdx lcProof))
 
 /-! ### Element-wise updates -/
 
@@ -119,31 +132,40 @@ destination elements are disjoint, so reading the updated `data` reads the origi
 
 The row group is walked by `walk2` in the wrappers; its body (`…RowsStrided`) runs `count` rows
 and walks the column group of each row with a nested `walk2` (and, for `tensorGemm`, the `k`
-group of each entry with a third). The nested walks are in the bodies, so each is specialized on
-its own profile (`@[specialize rc]` etc.). -/
+group of each entry with a third). The batch group of `tensorGemm` is walked by `walk3` outside
+all of them, and its body (`gemmBatchStrided`) runs `count` batch entries. The nested walks are in
+the bodies, so each is specialized on its own profile (`@[specialize rc]` etc.).
 
-/-- `acc + ∑ as[a] * xs[x]` over `shape` through two layouts, outer axes first: the inner sums of
-`tensorGemv` and `tensorGemm`. -/
-@[inline] unsafe def mulAddWalk {r : Rank} (shape : Shape r)
+The conjugation flags and `beta` are resolved by the wrappers before any loop starts, into the
+operand maps `opA opB : K → K` (`fun a => a` or `star`) and the entry update
+`update : K → K → K` (`fun s c => s + β * c` for `some β`, `fun s _ => s` for `none`). They are
+specialization arguments of every loop below, so each of the flag combinations gets its own loops
+with the maps inlined: no branch on a flag and no closure call per element. -/
+
+/-- `acc + ∑ opA as[a] * opB xs[x]` over `shape` through two layouts, outer axes first: the inner
+sums of `tensorGemv` and `tensorGemm`. -/
+@[inline] unsafe def mulAddWalk {r : Rank} (opA opB : K → K) (shape : Shape r)
     (as : Ks) (aOff : USize) (aStrides : HTuple (HTuple Nat .leaf) r)
     (xs : Ks) (xOff : USize) (xStrides : HTuple (HTuple Nat .leaf) r) (acc : K) : K :=
   walk2 (fun aIdx aStride xIdx xStride count acc =>
-      mulAddStrided as aIdx aStride xs xIdx xStride count acc)
+      mulAddStrided opA opB as aIdx aStride xs xIdx xStride count acc)
     r shape aStrides xStrides aOff xOff acc
 
-/-- `count` rows of `tensorGemv` along the last row axis: `y[yIdx] := alpha * (∑ⱼ A[aIdx + …] *
-x[…]) + beta * y[yIdx]`, the inner sum over the column group `cols` starting from `zero`. -/
-@[specialize rc] unsafe def gemvRowsStrided {rc : Rank} (cols : Shape rc)
-    (aColStrides xStrides : HTuple (HTuple Nat .leaf) rc) (alpha beta zero : K)
+/-- `count` rows of `tensorGemv` along the last row axis:
+`y[yIdx] := update (alpha * (∑ⱼ opA A[aIdx + …] * x[…])) y[yIdx]`, the inner sum over the column
+group `cols` starting from `zero`. -/
+@[specialize rc opA update] unsafe def gemvRowsStrided {rc : Rank} (opA : K → K)
+    (update : K → K → K) (cols : Shape rc)
+    (aColStrides xStrides : HTuple (HTuple Nat .leaf) rc) (alpha zero : K)
     (A : Ks) (aIdx aRowStride : USize) (x : Ks) (xOff : USize)
     (y : Ks) (yIdx yStride : USize) (count : USize) : Ks :=
   if count == 0 then
     y
   else
-    let acc := mulAddWalk cols A aIdx aColStrides x xOff xStrides zero
-    let v := alpha * acc + beta * ArrayType.uget y yIdx lcProof
-    gemvRowsStrided cols aColStrides xStrides alpha beta zero A (aIdx + aRowStride) aRowStride
-      x xOff (ArrayType.uset y yIdx v lcProof) (yIdx + yStride) yStride (count - 1)
+    let acc := mulAddWalk opA (fun b => b) cols A aIdx aColStrides x xOff xStrides zero
+    let v := update (alpha * acc) (ArrayType.uget y yIdx lcProof)
+    gemvRowsStrided opA update cols aColStrides xStrides alpha zero A (aIdx + aRowStride)
+      aRowStride x xOff (ArrayType.uset y yIdx v lcProof) (yIdx + yStride) yStride (count - 1)
 
 /-- `count` rows of `tensorGer` along the last row axis: the row factor `ax = alpha * x[xIdx]`
 once per row, then the column group `cols` of the row through `axpyStrided`. -/
@@ -162,44 +184,142 @@ once per row, then the column group `cols` of the row through `axpyStrided`. -/
       A (aIdx + aRowStride) aRowStride (count - 1)
 
 /-- `count` columns `j` of one row of `tensorGemm` along the last column axis:
-`C[cIdx] := alpha * (∑ₖ A[aOff + …] * B[bIdx + …]) + beta * C[cIdx]`, the sum over the `k`
-group `ks` starting from `zero`. -/
-@[specialize rk] unsafe def gemmColsStrided {rk : Rank} (ks : Shape rk)
-    (aKStrides bKStrides : HTuple (HTuple Nat .leaf) rk) (alpha beta zero : K)
+`C[cIdx] := update (alpha * (∑ₖ opA A[aOff + …] * opB B[bIdx + …])) C[cIdx]`, the sum over the
+`k` group `ks` starting from `zero`. -/
+@[specialize rk opA opB update] unsafe def gemmColsStrided {rk : Rank} (opA opB : K → K)
+    (update : K → K → K) (ks : Shape rk)
+    (aKStrides bKStrides : HTuple (HTuple Nat .leaf) rk) (alpha zero : K)
     (A : Ks) (aOff : USize) (B : Ks) (bIdx bJStride : USize)
     (C : Ks) (cIdx cJStride : USize) (count : USize) : Ks :=
   if count == 0 then
     C
   else
-    let acc := mulAddWalk ks A aOff aKStrides B bIdx bKStrides zero
-    let v := alpha * acc + beta * ArrayType.uget C cIdx lcProof
-    gemmColsStrided ks aKStrides bKStrides alpha beta zero A aOff B (bIdx + bJStride) bJStride
-      (ArrayType.uset C cIdx v lcProof) (cIdx + cJStride) cJStride (count - 1)
+    let acc := mulAddWalk opA opB ks A aOff aKStrides B bIdx bKStrides zero
+    let v := update (alpha * acc) (ArrayType.uget C cIdx lcProof)
+    gemmColsStrided opA opB update ks aKStrides bKStrides alpha zero A aOff B (bIdx + bJStride)
+      bJStride (ArrayType.uset C cIdx v lcProof) (cIdx + cJStride) cJStride (count - 1)
 
-/-- `count` rows of `tensorGemm` along the last row axis: the column group `js` of each row
-through `gemmColsStrided`. -/
-@[specialize rj rk] unsafe def gemmRowsStrided {rj rk : Rank} (js : Shape rj) (ks : Shape rk)
+/-- `count` rows of one batch entry of `tensorGemm` along the last row axis: the column group
+`js` of each row through `gemmColsStrided`. `bOff` is the offset of the batch entry in `B`. -/
+@[specialize rj rk opA opB update] unsafe def gemmRowsStrided {rj rk : Rank} (opA opB : K → K)
+    (update : K → K → K) (js : Shape rj) (ks : Shape rk)
     (bJStrides cJStrides : HTuple (HTuple Nat .leaf) rj)
-    (aKStrides bKStrides : HTuple (HTuple Nat .leaf) rk) (alpha beta zero : K)
+    (aKStrides bKStrides : HTuple (HTuple Nat .leaf) rk) (alpha zero : K)
     (A : Ks) (aIdx aIStride : USize) (B : Ks) (bOff : USize)
     (C : Ks) (cIdx cIStride : USize) (count : USize) : Ks :=
   if count == 0 then
     C
   else
     let C := walk2 (fun bIdx bJStride cIdx cJStride count C =>
-        gemmColsStrided ks aKStrides bKStrides alpha beta zero A aIdx B bIdx bJStride
+        gemmColsStrided opA opB update ks aKStrides bKStrides alpha zero A aIdx B bIdx bJStride
           C cIdx cJStride count)
       rj js bJStrides cJStrides bOff cIdx C
-    gemmRowsStrided js ks bJStrides cJStrides aKStrides bKStrides alpha beta zero
+    gemmRowsStrided opA opB update js ks bJStrides cJStrides aKStrides bKStrides alpha zero
       A (aIdx + aIStride) aIStride B bOff C (cIdx + cIStride) cIStride (count - 1)
 
+/-- `count` batch entries of `tensorGemm` along the last batch axis, the offsets of `A`, `B` and
+`C` advancing by their batch strides (`0` for an operand shared by the batch). Each entry walks
+its row group `is` through `gemmRowsStrided`. -/
+@[specialize ri rj rk opA opB update] unsafe def gemmBatchStrided {ri rj rk : Rank}
+    (opA opB : K → K) (update : K → K → K) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
+    (aIStrides cIStrides : HTuple (HTuple Nat .leaf) ri)
+    (bJStrides cJStrides : HTuple (HTuple Nat .leaf) rj)
+    (aKStrides bKStrides : HTuple (HTuple Nat .leaf) rk) (alpha zero : K)
+    (A : Ks) (aIdx aStride : USize) (B : Ks) (bIdx bStride : USize)
+    (C : Ks) (cIdx cStride : USize) (count : USize) : Ks :=
+  if count == 0 then
+    C
+  else
+    let C := walk2 (fun aIdx aIStride cIdx cIStride count C =>
+        gemmRowsStrided opA opB update js ks bJStrides cJStrides aKStrides bKStrides alpha zero
+          A aIdx aIStride B bIdx C cIdx cIStride count)
+      ri is aIStrides cIStrides aIdx cIdx C
+    gemmBatchStrided opA opB update is js ks aIStrides cIStrides bJStrides cJStrides
+      aKStrides bKStrides alpha zero A (aIdx + aStride) aStride B (bIdx + bStride) bStride
+      C (cIdx + cStride) cStride (count - 1)
+
 end Loops
+
+/-! ### Matrix products with resolved flags
+
+`gemvRun`/`gemmRun` run the loops for given operand maps and update; `gemvWithBeta`/`gemmWithBeta`
+resolve `beta` into the update. Both are `@[inline]`, so the `match` of each wrapper reaches the
+loops with literal maps. -/
+
+section Products
+
+variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K]
+
+/-- The loops of `tensorGemv` for the operand map `opA` and the entry update `update`, on the data
+of `y`. -/
+@[inline] unsafe def gemvRun {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (opA : K → K) (update : K → K → K) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) : Ks :=
+  let zero : K := 0
+  let aColStrides := amap.stride.snd
+  let xOff := xmap.offsetUSize
+  walk2
+    (fun aIdx aRowStride yIdx yStride count yData =>
+      gemvRowsStrided opA update cols aColStrides xmap.stride alpha zero A.data aIdx aRowStride
+        x.data xOff yData yIdx yStride count)
+    ra rows amap.stride.fst ymap.stride amap.offsetUSize ymap.offsetUSize y.data
+
+/-- `gemvRun` with the update of `beta`: `fun s c => s + β * c` for `some β`, `fun s _ => s` (the
+destination is not read) for `none`. -/
+@[inline] unsafe def gemvWithBeta {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
+    {cols : Shape rc} (opA : K → K) (alpha : K) (beta : Option K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) : Ks :=
+  match beta with
+  | some β => gemvRun opA (fun s c => s + β * c) alpha A amap x xmap y ymap
+  | none => gemvRun opA (fun s _ => s) alpha A amap x xmap y ymap
+
+/-- The loops of `tensorGemm` for the operand maps `opA`, `opB` and the entry update `update`, on
+the data of `C`: `walk3` over the batch group `bs` (the first factor of the three layouts), each
+batch entry through `gemmBatchStrided`. A rank-0 batch is one entry. -/
+@[inline] unsafe def gemmRun {an bn cn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (opA opB : K → K) (update : K → K → K) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn)) : Ks :=
+  let zero : K := 0
+  let aIStrides := amap.stride.snd.fst
+  let aKStrides := amap.stride.snd.snd
+  let bKStrides := bmap.stride.snd.fst
+  let bJStrides := bmap.stride.snd.snd
+  let cIStrides := cmap.stride.snd.fst
+  let cJStrides := cmap.stride.snd.snd
+  walk3
+    (fun aIdx aStride bIdx bStride cIdx cStride count cData =>
+      gemmBatchStrided opA opB update is js ks aIStrides cIStrides bJStrides cJStrides
+        aKStrides bKStrides alpha zero A.data aIdx aStride B.data bIdx bStride
+        cData cIdx cStride count)
+    rb bs amap.stride.fst bmap.stride.fst cmap.stride.fst
+    amap.offsetUSize bmap.offsetUSize cmap.offsetUSize C.data
+
+/-- `gemmRun` with the update of `beta`: `fun s c => s + β * c` for `some β`, `fun s _ => s` (the
+destination is not read) for `none`. -/
+@[inline] unsafe def gemmWithBeta {an bn cn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (opA opB : K → K) (alpha : K) (beta : Option K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn)) : Ks :=
+  match beta with
+  | some β => gemmRun opA opB (fun s c => s + β * c) alpha A amap B bmap C cmap
+  | none => gemmRun opA opB (fun s _ => s) alpha A amap B bmap C cmap
+
+end Products
 
 /-! ### Wrappers with the signatures of the logical definitions -/
 
 section Wrappers
 
-variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K]
+variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] [Star K]
 
 /-- Run-time body of `ArrayType.tensorSum` (sum of the elements of a layout), attached with
 `@[implemented_by]`. The layouts are read by `walk1`; offsets, strides and bounds are as in the
@@ -247,7 +367,7 @@ module doc. The result is wrapped by `tensorOfData`, which trusts that the size 
 /-- Run-time body of `ArrayType.tensorDot` (inner product of two layouts), attached with
 `@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
 module doc. -/
-@[inline] unsafe def tensorDotImpl [Star K] {r : Rank} {m n : Nat} {shape : Shape r}
+@[inline] unsafe def tensorDotImpl {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : K :=
   walk2
@@ -268,25 +388,21 @@ module doc. The result is wrapped by `tensorOfData`, which trusts that the size 
     r shape xmap.stride ymap.stride xmap.offsetUSize ymap.offsetUSize
     ys.data
 
-/-- Run-time body of `ArrayType.tensorGemv` (`beta • y + alpha • A x`), attached with
-`@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
-the module doc. The result is wrapped by `tensorOfData`, which trusts that the size of
-`y` is kept. -/
+/-- Run-time body of `ArrayType.tensorGemv` (`y ← alpha * op(A) x + beta * y`, `op(A)` conjugated
+when `conjA`), attached with `@[implemented_by]`. The flag is resolved here, once per call, into the
+operand map (`fun a => a` or `star`), and `beta` into the entry update by `gemvWithBeta`, before any
+loop starts; the loops are `gemvRun`. Offsets, strides and bounds are as in the module doc. The
+result is wrapped by `tensorOfData`, which trusts that the size of `y` is kept. -/
 @[inline] unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
-    {cols : Shape rc} (alpha beta : K)
+    {cols : Shape rc} (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Tensor K (Fin yn) :=
-  let zero : K := 0
-  let aColStrides := amap.stride.snd
-  let xOff := xmap.offsetUSize
-  tensorOfData <| walk2
-    (fun aIdx aRowStride yIdx yStride count yData =>
-      gemvRowsStrided cols aColStrides xmap.stride alpha beta zero A.data aIdx aRowStride
-        x.data xOff yData yIdx yStride count)
-    ra rows amap.stride.fst ymap.stride amap.offsetUSize
-    ymap.offsetUSize y.data
+  tensorOfData <|
+    match conjA with
+    | false => gemvWithBeta (fun a => a) alpha beta A amap x xmap y ymap
+    | true => gemvWithBeta star alpha beta A amap x xmap y ymap
 
 /-- Run-time body of `ArrayType.tensorGer` (rank-one update of `A`), attached with
 `@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
@@ -307,29 +423,25 @@ the module doc. The result is wrapped by `tensorOfData`, which trusts that the s
     rr rows xmap.stride amap.stride.fst xmap.offsetUSize
     amap.offsetUSize A.data
 
-/-- Run-time body of `ArrayType.tensorGemm` (`beta • C + alpha • A B`), attached with
-`@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
-the module doc. The result is wrapped by `tensorOfData`, which trusts that the size of
-`C` is kept. -/
-@[inline] unsafe def tensorGemmImpl {an bn cn : Nat} {ri rj rk : Rank}
-    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (alpha beta : K)
-    (A : Tensor K (Fin an)) (amap : Layout (.prod is ks) h(an))
-    (B : Tensor K (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
-    (C : Tensor K (Fin cn)) (cmap : Layout (.prod is js) h(cn))
+/-- Run-time body of `ArrayType.tensorGemm` (`C[b] ← alpha * op(A[b]) op(B[b]) + beta * C[b]` for
+every batch index `b`, `op` conjugating when `conjA`/`conjB`), attached with `@[implemented_by]`.
+The flags are resolved here, once per call, into the operand maps (`fun a => a` or `star`), and
+`beta` into the entry update by `gemmWithBeta`, before any loop starts; the loops are `gemmRun`
+(the batch group outermost, through `walk3`). Offsets, strides and bounds are as in the module
+doc. The result is wrapped by `tensorOfData`, which trusts that the size of `C` is kept. -/
+@[inline] unsafe def tensorGemmImpl {an bn cn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
     (_hcmap : cmap.Injective) : Tensor K (Fin cn) :=
-  let zero : K := 0
-  let aKStrides := amap.stride.snd
-  let bKStrides := bmap.stride.fst
-  let bJStrides := bmap.stride.snd
-  let cJStrides := cmap.stride.snd
-  let bOff := bmap.offsetUSize
-  tensorOfData <| walk2
-    (fun aIdx aIStride cIdx cIStride count cData =>
-      gemmRowsStrided js ks bJStrides cJStrides aKStrides bKStrides alpha beta zero
-        A.data aIdx aIStride B.data bOff cData cIdx cIStride count)
-    ri is amap.stride.fst cmap.stride.fst amap.offsetUSize
-    cmap.offsetUSize C.data
+  tensorOfData <|
+    match conjA, conjB with
+    | false, false => gemmWithBeta (fun a => a) (fun b => b) alpha beta A amap B bmap C cmap
+    | false, true => gemmWithBeta (fun a => a) star alpha beta A amap B bmap C cmap
+    | true, false => gemmWithBeta star (fun b => b) alpha beta A amap B bmap C cmap
+    | true, true => gemmWithBeta star star alpha beta A amap B bmap C cmap
 
 end Wrappers
 
