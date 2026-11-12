@@ -45,6 +45,25 @@ def tensorScal [Mul K] (a : K)
   Layout.map xmap xs fun _ xi => a * xi
 
 
+/-- Apply `f` to the entries of `xs` selected by the injective layout `xmap`; the other entries are
+unchanged. -/
+def tensorMap (f : K → K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (_hxmap : xmap.Injective) : Vector K n :=
+  Layout.map xmap xs fun _ xi => f xi
+
+
+/-- Replace the entries of `xs` selected by the injective layout `xmap` by `f xᵢ yᵢ`, where `yᵢ` is
+the entry of `ys` at the same logical index under `ymap`. The first operand is the destination, as
+in `Buffer.zipWithInPlace`. -/
+def tensorZip (f : K → K → K)
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (_hxmap : xmap.Injective)
+    (ys : Vector K m) (ymap : Layout shape h(m)) : Vector K n :=
+  Layout.map xmap xs fun i xi => f xi (getElem ys (ymap i : Nat) (by
+    simpa using ymap.eval_toScalar_lt i.val i.isLt))
+
+
 /-- Sesquilinear dot product `∑ᵢ star xᵢ * yᵢ`: conjugate-linear in the **first** argument
 (Mathlib's `Inner` convention), so on a complex scalar it is the Hermitian inner product. On a real
 scalar `star` is the identity. -/

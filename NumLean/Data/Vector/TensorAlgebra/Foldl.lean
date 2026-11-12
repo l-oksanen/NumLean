@@ -36,6 +36,18 @@ theorem tensorSum_eq_foldl [Add K] [Zero K]
   change Fold.fold (0...shape) 0 (fun i _hi acc => acc + xs[xmap i]) = _
   rw [LawfulFold.fold_eq_foldl]
 
+/-- At the identity layout of `h(n)`, `tensorSum` is the left fold over `Fin n` of the entries. -/
+theorem tensorSum_id_eq_foldl [Add K] [Zero K] (xs : Vector K n) :
+    tensorSum xs (Layout.id h(n)) = Fin.foldl n (fun acc i => acc + xs[i]) 0 := by
+  rw [tensorSum]
+  change Fold.fold (0...n : Std.Rco Nat) 0 _ = _
+  rw [Fold.fold_nat_eq_fin_foldl.{0, 0}]
+  show Fin.foldl n _ 0 = _
+  congr 1
+  funext acc i
+  simp [Fold.FinRangeView.fromFin, Fold.finViewNat]
+  rfl
+
 theorem tensorDot_eq_foldl [Add K] [Mul K] [Zero K] [Star K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m)) :

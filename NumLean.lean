@@ -3,8 +3,10 @@ module
 public import NumLean.Data.ArrayType
 public import NumLean.Data.ArrayType.ComplexTensorRounding
 public import NumLean.Data.ArrayType.StridedTensorAlgebra
+public import NumLean.Data.ArrayType.StridedTensorKernel
 public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
+public import NumLean.Data.ArrayType.TensorKernel
 public import NumLean.Data.ArrayType.TensorRounding
 public import NumLean.Data.ArrayType.TensorScatter
 public import NumLean.Data.ArrayType.TensorType
@@ -13,6 +15,7 @@ public import NumLean.Data.Buffer.ArrayType
 public import NumLean.Data.Buffer.Basic
 public import NumLean.Data.Buffer.InPlace
 public import NumLean.Data.Buffer.Ops
+public import NumLean.Data.Buffer.TensorKernel
 public import NumLean.Data.ByteRepr
 public import NumLean.Data.ByteRepr.Lemmas
 public import NumLean.Data.ByteRepr.Native
@@ -87,6 +90,7 @@ public import NumLean.Data.Scalars.Float32.Algebra
 public import NumLean.Data.Scalars.Float32.Basic
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float32.HasFlatRepr
+public import NumLean.Data.Scalars.Float32.Kernel
 public import NumLean.Data.Scalars.Float32.RealModel
 public import NumLean.Data.Scalars.Float32.Rounding
 public import NumLean.Data.Scalars.Float32.TensorRounding
@@ -95,6 +99,7 @@ public import NumLean.Data.Scalars.Float64.Algebra
 public import NumLean.Data.Scalars.Float64.Basic
 public import NumLean.Data.Scalars.Float64.Floor
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
+public import NumLean.Data.Scalars.Float64.Kernel
 public import NumLean.Data.Scalars.Float64.RealModel
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float64.TensorRounding
@@ -169,6 +174,7 @@ public import NumLean.Data.Tensor.Index
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Tensor.LayoutWalk
 public import NumLean.Data.Tensor.Lookup
+public import NumLean.Data.Tensor.Map
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation
@@ -246,6 +252,11 @@ public import NumLean.Interfaces.HasFlatRepr.OfFlatFn
 public import NumLean.Interfaces.HasFlatRepr.Prod
 public import NumLean.Interfaces.HasFlatRepr.Sigma
 public import NumLean.Interfaces.IndexType
+public import NumLean.Interfaces.Kernel
+public import NumLean.Interfaces.Kernel.CExpr
+public import NumLean.Interfaces.Kernel.Compile
+public import NumLean.Interfaces.Kernel.Expr
+public import NumLean.Interfaces.Kernel.Register
 public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.Rounding
@@ -259,6 +270,7 @@ public import NumLean.Interfaces.Rounding.TensorRingOps
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType
+public import NumLean.Interfaces.TensorKernel
 public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorType
 public import NumLean.Interfaces.ToReal

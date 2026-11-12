@@ -61,6 +61,11 @@ lean_exe floatArrayTensorBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe kernelMapBenchmark where
+  root := `Benchmarks.KernelMapBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe bufferBenchmark where
   root := `Benchmarks.BufferBenchmark
   supportInterpreter := true

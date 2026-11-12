@@ -77,6 +77,8 @@ public import Tests.OrderInstances
 public import Tests.NDArray
 public import Tests.NestedTensorElaboration
 public import Tests.InverseTrig
+public import Tests.KernelCompileImport
+public import Tests.KernelExpr
 public import Tests.LawfulRNorm
 public import Tests.LayoutWalkKernels
 public import Tests.SliceRangeOps
@@ -100,6 +102,13 @@ public import Tests.ScalarCompareCompiler
 public import Tests.ScalarRoundingEval
 public import Tests.TBounds
 public import Tests.ToReal
+public import Tests.TensorKernelBuffer
+public import Tests.TensorKernelCoherence
+public import Tests.TensorKernelIR
+public import Tests.TensorKernelLayouts
+public import Tests.TensorMap
+public import Tests.TensorKernel
+public import Tests.TensorMapImport
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
 public import Tests.TensorReshape

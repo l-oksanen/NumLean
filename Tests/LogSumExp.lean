@@ -5,6 +5,13 @@ public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Algorithms.LogSumExp
 public meta import NumLean
+public meta import NumLean.Data.Tensor.MaxEntry
+public import NumLean.Data.Scalars.Float32.RealModel
+public meta import NumLean.Data.Scalars.Float32.RealModel
+public import NumLean.Data.Scalars.Float32.Algebra
+public meta import NumLean.Data.Scalars.Float32.Algebra
+public import NumLean.Data.Scalars.Float32.HasFlatRepr
+public meta import NumLean.Data.Scalars.Float32.HasFlatRepr
 
 @[expose] public section
 
@@ -39,6 +46,88 @@ example {n : ℕ} (x : Float64^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite
 example {n : ℕ} (x : Float64^[n + 1]) (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] :=
   exists_toReal_maxEntry_eq x hx
+
+/-! `maxEntry` is the `Fin.foldl` of `ROps.max` over the entries, bit for bit, also on `0`, `-0`, `±∞`
+and `NaN` entries. -/
+
+def special64 (shift : Float64) : Float64^[100] :=
+  Tensor.ofFn fun i =>
+    match i.val % 10 with
+    | 0 => 0.0 | 1 => -0.0 | 2 => 1.0 / 0.0 | 3 => -1.0 / 0.0 | 4 => 0.0 / 0.0
+    | 5 => 1.5 | 6 => -2.25 | 7 => 3.0 | 8 => shift | _ => -0.0
+
+def special32 (shift : Float32) : Float32^[100] :=
+  Tensor.ofFn fun i =>
+    match i.val % 10 with
+    | 0 => 0.0 | 1 => -0.0 | 2 => 1.0 / 0.0 | 3 => -1.0 / 0.0 | 4 => 0.0 / 0.0
+    | 5 => 1.5 | 6 => -2.25 | 7 => 3.0 | 8 => shift | _ => -0.0
+
+def Float64.maxEntryFoldl (y : Float64^[100]) : Float64 :=
+  Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]
+
+def Float32.maxEntryFoldl (y : Float32^[100]) : Float32 :=
+  Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]
+
+/-- Finite entries only. -/
+def finite64 : Float64^[100] :=
+  Tensor.ofFn fun i => Float.sin (i.val.toFloat * 0.37) * 3.0 - 0.0
+
+def finite32 : Float32^[100] :=
+  Tensor.ofFn fun i => Float32.sin (i.val.toFloat32 * 0.37) * 3.0 - 0.0
+
+#guard (special64 2.0).maxEntry.toBits == (Float64.maxEntryFoldl (special64 2.0)).toBits
+#guard (special64 2.0).maxEntry.isNaN
+#guard finite64.maxEntry.toBits == (Float64.maxEntryFoldl finite64).toBits
+#guard (special32 2.0).maxEntry.toBits == (Float32.maxEntryFoldl (special32 2.0)).toBits
+#guard (special32 2.0).maxEntry.isNaN
+#guard finite32.maxEntry.toBits == (Float32.maxEntryFoldl finite32).toBits
+
+/-! `logSumExp` and `softmax` (one `mapMax`, `mapSum` and two `map`s) are bit-equal to the formulas they
+replace: the `Fin.foldl` max, the `Fin.foldl` sum of `exp (xᵢ - m)` and `Tensor.ofFn` of the quotient.
+`NaN`s are compared by `isNaN`. -/
+
+section Old
+
+variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+def oldMax (y : R^[100]) : R := Fin.foldl 99 (fun m i => ROps.max m y[i.succ]) y[0]
+
+def oldSumExpSub (y : R^[100]) (m : R) : R := Fin.foldl 100 (fun s i => s + ROps.exp (y[i] - m)) 0
+
+def oldLogSumExp (y : R^[100]) : R :=
+  let m := oldMax y
+  m + ROps.log (oldSumExpSub y m)
+
+def oldSoftmax (y : R^[100]) : R^[100] :=
+  let m := oldMax y
+  let s := oldSumExpSub y m
+  Tensor.ofFn fun i => ROps.exp (y[i] - m) / s
+
+end Old
+
+def same64 (a b : Float64) : Bool := a.toBits == b.toBits || (a.isNaN && b.isNaN)
+
+def same32 (a b : Float32) : Bool := a.toBits == b.toBits || (a.isNaN && b.isNaN)
+
+def lseSoftmax64 (y : Float64^[100]) : Bool :=
+  same64 y.logSumExp (oldLogSumExp y) &&
+    (List.finRange 100).all fun i => same64 y.softmax[i] (oldSoftmax y)[i]
+
+def lseSoftmax32 (y : Float32^[100]) : Bool :=
+  same32 y.logSumExp (oldLogSumExp y) &&
+    (List.finRange 100).all fun i => same32 y.softmax[i] (oldSoftmax y)[i]
+
+#guard lseSoftmax64 finite64
+#guard lseSoftmax64 (special64 2.0)
+#guard lseSoftmax64 (special64 (-1.0 / 0.0))
+#guard lseSoftmax32 finite32
+#guard lseSoftmax32 (special32 2.0)
+#guard lseSoftmax32 (special32 (-1.0 / 0.0))
+-- the guards are not vacuous: the finite input has a finite `logSumExp` and a non-trivial `softmax`
+#guard finite64.logSumExp.isFinite && finite64.softmax[(3 : Fin 100)] != finite64.softmax[(4 : Fin 100)]
+#guard finite32.logSumExp.isFinite && finite32.softmax[(3 : Fin 100)] != finite32.softmax[(4 : Fin 100)]
+#guard (special64 2.0).logSumExp.isNaN
+#guard (special32 2.0).logSumExp.isNaN
 
 /-- info: 2.407606 -/
 #guard_msgs in
