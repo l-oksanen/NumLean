@@ -32,6 +32,13 @@ private theorem dot_def (x y : Tensor X I) :
     let map := Layout.id h(nI * nX)
     tensorDot x.flat map y.flat map := by rfl
 
+/-- The sum of all entries of a tensor of scalars: one `tensorSum` over the storage, which on the
+host storages runs as a left fold from `0` (`sumStrided`). The exact law is
+`Tensor.sum_eq_sum`. Floats have no exact law (the rounding bounds of `tensorSum` apply); for a
+fold law at floats use `x.mapSum fun v => v`. -/
+def sum (x : Tensor R I) : R :=
+  tensorSum (x.reindex (J := Fin nI) rfl) (Layout.id h(nI))
+
 end Dot
 
 

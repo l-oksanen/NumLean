@@ -119,6 +119,7 @@ public import Tests.TensorKernel
 public import Tests.TensorMapImport
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
+public import Tests.TensorReductions
 public import Tests.TensorReshape
 public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance

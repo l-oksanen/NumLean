@@ -96,6 +96,14 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Already present
 
+- `View.sum` (views): the sum of the entries of a view; `Tensor.sum` does not equate with it (no mixed
+  version, the layout of a view is not definitionally the identity).
+- `x.mapSum fun v => v` (`Tensor.mapSum`): a sum with a fold law at floats (`mapSum_eq_foldl`).
+
 ## Deferred
 
 ## Downstream cleanup
+
+- LeanAD `NumLeanAD/Rules/NumLean/Replicate.lean` (`dot_replicate_one`, l. 79: the adjoint of `replicate`
+  written as `dy.dot (replicate 1)`) can use `dy.sum` with `Tensor.sum_eq_sum`; also `NumLeanADGradBench.sum` in
+  `Benchmarks/NumLeanADGradBench/Common.lean`, where it sums the entries of a tensor (AD G1 = G21).
