@@ -206,4 +206,136 @@ def compiledMakeTree : ComplexKernelExpr Float64 Complex64 1 0 0 :=
 #guard_msgs in
 #print axioms compiledMakeTree
 
+/-! ### Parameters (captured scalars) -/
+
+/-- The complex tree and the parameters that `compile_kernel` finds for a unary function `f`. -/
+def compiledC₁ {R K : Type} [ROps R] [RCOps R K] (f : K → K) {nrparam ncparam : Nat}
+    {k : ComplexKernelExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
+    {cparams : Fin ncparam → K} (_hk : IsComplexKernel₁ k rparams cparams f := by compile_kernel) :
+    ComplexKernelExpr R K 1 nrparam ncparam × (Fin nrparam → R) × (Fin ncparam → K) :=
+  (k, rparams, cparams)
+
+/-- The complex tree and the parameters that `compile_kernel` finds for a binary function `f`. -/
+def compiledC₂ {R K : Type} [ROps R] [RCOps R K] (f : K → K → K) {nrparam ncparam : Nat}
+    {k : ComplexKernelExpr R K 2 nrparam ncparam} {rparams : Fin nrparam → R}
+    {cparams : Fin ncparam → K} (_hk : IsComplexKernel₂ k rparams cparams f := by compile_kernel) :
+    ComplexKernelExpr R K 2 nrparam ncparam × (Fin nrparam → R) × (Fin ncparam → K) :=
+  (k, rparams, cparams)
+
+/-- The real tree and the parameters that `compile_kernel` finds for a real-valued function `f`. -/
+def compiledR₁ {R K : Type} [ROps R] [RCOps R K] (f : K → R) {nrparam ncparam : Nat}
+    {k : RealKernelExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
+    {cparams : Fin ncparam → K} (_hk : IsRealKernel₁ k rparams cparams f := by compile_kernel) :
+    RealKernelExpr R K 1 nrparam ncparam × (Fin nrparam → R) × (Fin ncparam → K) :=
+  (k, rparams, cparams)
+
+/-- A captured complex scalar. -/
+def c₀ : Complex64 := ⟨3, -1⟩
+
+/-- A captured real scalar. -/
+def s₀ : Float64 := 2
+
+/-- A second captured real scalar. -/
+def t₀ : Float64 := 0.5
+
+/-- `z * c + star z`: one complex parameter. -/
+def mulConjCompiled := compiledC₁ fun z : Complex64 => z * c₀ + star z
+
+example : mulConjCompiled = (.add (.mul (.var 0) (.param 0)) (.conj (.var 0)), ![], ![c₀]) := rfl
+
+#guard mulConjCompiled.1.toCExpr ComplexKernelCNames.cComplex64 == "((v0 * q0) + conj(v0))"
+#guard mulConjCompiled.1.eval ![⟨1, 2⟩] mulConjCompiled.2.1 mulConjCompiled.2.2 ==
+  (⟨6, 3⟩ : Complex64)
+
+/-- The same with `c` a variable of the example. -/
+example (c : Complex64) :
+    (compiledC₁ fun z : Complex64 => z * c + star z) =
+      (.add (.mul (.var 0) (.param 0)) (.conj (.var 0)), ![], ![c]) := rfl
+
+/-- `make (re z * s) (im z)`: one real parameter. -/
+example (s : Float64) :
+    (compiledC₁ fun z : Complex64 => RCOps.make (RCOps.re z * s) (RCOps.im z)) =
+      (.make (.mul (.re (.var 0)) (.param 0)) (.im (.var 0)), ![s], ![]) := rfl
+
+#guard (compiledC₁ fun z : Complex64 => RCOps.make (RCOps.re z * s₀) (RCOps.im z)).1.toCExpr
+    ComplexKernelCNames.cComplex64 == "CMPLX((creal(v0) * p0), cimag(v0))"
+
+/-- Both kinds at once, each vector in order of first occurrence: `t, s` real, `c, d` complex. -/
+example (c d : Complex64) (s t : Float64) :
+    (compiledC₂ fun z w : Complex64 =>
+        z * c + RCOps.make (t * RCOps.re w) s - w * d + RCOps.make s (RCOps.im z * t) * c) =
+      (.add (.sub (.add (.mul (.var 0) (.param 0))
+            (.make (.mul (.param 0) (.re (.var 1))) (.param 1)))
+          (.mul (.var 1) (.param 1)))
+        (.mul (.make (.param 1) (.mul (.im (.var 0)) (.param 0))) (.param 0)), ![t, s], ![c, d]) :=
+  rfl
+
+#guard (compiledC₂ fun z w : Complex64 =>
+    z * c₀ + RCOps.make (t₀ * RCOps.re w) s₀).1.toCExpr ComplexKernelCNames.cComplex64 ==
+  "((v0 * q0) + CMPLX((p0 * creal(v1)), p1))"
+
+/-- A shared parameter used twice is one parameter. -/
+example (s : Float64) :
+    (compiledR₁ fun z : Complex64 => RCOps.re z * s + RCOps.im z * s) =
+      (.add (.mul (.re (.var 0)) (.param 0)) (.mul (.im (.var 0)) (.param 0)), ![s], ![]) := rfl
+
+/-- The closed compound `RCOps.cabs c` is one real parameter (the walk stops at it, so `c` is not
+a complex parameter). -/
+example (c : Complex64) :
+    (compiledR₁ fun z : Complex64 => RCOps.cabs z / RCOps.cabs c) =
+      (.div (.cabs (.var 0)) (.param 0), ![RCOps.cabs c], ![]) := rfl
+
+/-- The closed `RCOps.make s t` is one complex parameter. -/
+example (s t : Float64) :
+    (compiledC₁ fun z : Complex64 => z * RCOps.make s t) =
+      (.mul (.var 0) (.param 0), ![], ![RCOps.make s t]) := rfl
+
+#guard (compiledC₁ fun z : Complex64 => z * RCOps.make s₀ t₀).1.toCExpr
+    ComplexKernelCNames.cComplex64 == "(v0 * q0)"
+
+/-- Literals are not parameters. -/
+example (c : Complex64) :
+    (compiledC₁ fun z : Complex64 => 2 * z * c + RCOps.make (-1) (0.5 * RCOps.im z)) =
+      (.add (.mul (.mul (.lit 2) (.var 0)) (.param 0))
+        (.make (.lit (-1)) (.mul (.lit 0.5) (.im (.var 0)))), ![], ![c]) := rfl
+
+/-- A closed compound of literals is one parameter, like any other closed term. -/
+example :
+    (compiledC₁ fun z : Complex64 => z * RCOps.make 0.5 (-1)) =
+      (.mul (.var 0) (.param 0), ![], ![RCOps.make 0.5 (-1)]) := rfl
+
+/-- At `ℂ`. -/
+example (c : ℂ) (s : ℝ) :
+    (compiledC₁ fun z : ℂ => z * c - RCOps.make s (RCOps.re z)) =
+      (.sub (.mul (.var 0) (.param 0)) (.make (.param 0) (.re (.var 0))), ![s], ![c]) := rfl
+
+/- A count fixed to another number is an error. -/
+/--
+error: could not synthesize default value for parameter '_hk' using tactics
+---
+error: compile_kernel: the term captures 1 complex scalars
+  c₀
+but the number of complex parameters is 2
+-/
+#guard_msgs in
+example := compiledC₁ (ncparam := 2) fun z : Complex64 => z * c₀ + star z
+
+/--
+error: could not synthesize default value for parameter '_hk' using tactics
+---
+error: compile_kernel: the term captures 2 real scalars
+  s₀, t₀
+but the number of real parameters is 1
+-/
+#guard_msgs in
+example := compiledC₁ (nrparam := 1) fun z : Complex64 => RCOps.make (RCOps.re z * s₀) t₀
+
+/-- A tree with parameters found by the default argument of `compiledC₂`. -/
+def compiledParamTree :=
+  compiledC₂ fun z w : Complex64 => z * c₀ + RCOps.make (t₀ * RCOps.re w) s₀
+
+/-- info: 'NumLean.Tests.ComplexKernelExpr.compiledParamTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compiledParamTree
+
 end NumLean.Tests.ComplexKernelExpr

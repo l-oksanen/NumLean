@@ -458,6 +458,22 @@ two sides on this shared machine, which also runs other workflows.
   term` / `unsupported real term`). The goals are `IsComplexKernel₁/₂`, `IsRealKernel₁` with the parameter vectors
   given; a given tree must be written out (a named tree `def` is not unfolded at reducible transparency). The
   projection `Complex64.re` is not accepted for `RCOps.re`.
+- **Captured scalars (parameters) of complex kernels** (`Kernel/ComplexCompile.lean`): a collection rule per sort,
+  `ComplexKernelExpr.compileCollectParams`/`RealKernelExpr.compileCollectParams` (priority `high + 2`, never closes
+  the goal). On the root goal, while `rparams` or `cparams` is a metavariable, it sets them as follows. The walk goes
+  left to right through arguments of type `R` or `K` only (not under binders, not into type or instance arguments).
+  Every maximal subterm without the inputs that is not a literal goes to the vector of its type: `R` → `rparams`,
+  `K` → `cparams`. Each vector is deduplicated syntactically, in order of first occurrence, and `nrparam`/`ncparam`
+  get the counts. A closed compound is one parameter of its own type: `RCOps.cabs c` is one real parameter (and `c` is
+  not collected), and `RCOps.make s t` is one complex parameter. A count fixed to another number fails with
+  `compile_kernel: the term captures n real|complex scalars … but the number of real|complex parameters is m`. The
+  walk is the real one generalized to a list of types (`KernelExpr.collectParamsOfTypes`; `collectParams` is its
+  one-type case), and the vector assignment is shared (`KernelExpr.assignParamVector`). A parameter rule per sort,
+  `…compileParam` (priority `default + 1`), turns a closed non-literal term found in its sort's vector into
+  `param i`, proved by `Eq.refl`. **Limitation:** `evalCompileKernel`'s binder handling (fresh metavariables for
+  default arguments under a `fun c =>`) covers only `IsKernel*` goals. A complex default argument under such a binder
+  fails, so the user API step must extend `compileKernelGoalArgs?` to the complex predicates (two counts, two
+  vectors).
 
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.

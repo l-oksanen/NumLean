@@ -15,7 +15,9 @@ the term `e`.
 There are no theorem rules for `lit` and `param`: their conclusion `(lit c).eval vars params = c`
 would match every term, so they are rule procedures (meta rules that check the term).
 In order of priority:
-* `compileCollectParams` sets `params` (and `nparam`) on the root goal when they are metavariables;
+* `compileCollectParams` sets `params` (and `nparam`) on the root goal when they are metavariables
+  (`collectParamsOfTypes`, `assignParamVector`, shared with the complex rules of
+  `Kernel/ComplexCompile.lean`);
 * `compileLit` turns a numeric literal into `lit`;
 * `compileParam` turns a term without the inputs that is among `params` into `param i`;
 * the theorem rules;
@@ -132,50 +134,76 @@ meta section
 open Qq
 
 open Lean Meta in
-/-- The parameters of the kernel term `e : K` with input vector `vars` (rule 3 of the plan),
-appended to `acc`: walking `e` left to right, the maximal subterms that do not contain `vars` and
-are not literals (`isKernelLiteral`). The walk descends only into arguments of type `K` (not into
-type or instance arguments, nor under binders) and stops at a collected subterm; a subterm already
-in `acc` (syntactically) is not added again. -/
-partial def collectParams (K : Expr) (vars : FVarId) (e : Expr) (acc : Array Expr) :
-    MetaM (Array Expr) := do
+/-- The parameters of a kernel term `e` with input vector `vars` (rule 3 of the plan), sorted by
+type: `types` lists the scalar types of the kernel (`#[K]` for `KernelExpr K`, `#[R, K]` for a
+complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
+The parameters are the maximal subterms, walking `e` left to right, that do not contain `vars`
+and are not literals (`isKernelLiteral`); each is appended to the array of its type. The walk
+descends only into arguments whose type is one of `types` (at reducible transparency; not into type
+or instance arguments, nor under binders) and stops at a collected subterm; a subterm already in its array
+(syntactically) is not added again. An argument whose type is several of `types` goes to the
+first. -/
+partial def collectParamsOfTypes (types : Array Expr) (vars : FVarId) (e : Expr) (i : Nat)
+    (acc : Array (Array Expr)) : MetaM (Array (Array Expr)) := do
   let e := e.consumeMData
   if !e.containsFVar vars && !e.hasLooseBVars then
-    if isKernelLiteral e || acc.contains e then
+    if isKernelLiteral e || acc[i]!.contains e then
       return acc
-    return acc.push e
+    return acc.modify i (·.push e)
   unless e.isApp do
     return acc
   let mut acc := acc
   for arg in e.getAppArgs do
-    if !arg.hasLooseBVars && (← withReducible <| isDefEq (← inferType arg) K) then
-      acc ← collectParams K vars arg acc
+    unless arg.hasLooseBVars do
+      let argType ← inferType arg
+      if let some j ← types.findIdxM? (fun T => withReducible <| isDefEq argType T) then
+        acc ← collectParamsOfTypes types vars arg j acc
   return acc
 
 open Lean Meta in
+/-- The parameters of the kernel term `e : K` with input vector `vars` (rule 3 of the plan),
+appended to `acc`: `collectParamsOfTypes` with the one type `K`. -/
+def collectParams (K : Expr) (vars : FVarId) (e : Expr) (acc : Array Expr) :
+    MetaM (Array Expr) := do
+  return (← collectParamsOfTypes #[K] vars e 0 #[acc])[0]!
+
+open Lean Meta in
+/-- Sets the parameter vector `params : Fin nparam → K` to `![t₀, …, tₙ₋₁]`, the collected
+parameters `ps`, and `nparam` to their count, if `params` is still a metavariable (otherwise does
+nothing). Fails if `nparam` is fixed to another number; `kind` (`""`, `"real "`, `"complex "`) names
+the vector in the error. -/
+def assignParamVector (K nparam params : Expr) (ps : Array Expr) (kind : String := "") :
+    MetaM Unit := do
+  let params ← instantiateMVars params
+  unless params.isMVar do
+    return
+  let n := mkNatLit ps.size
+  unless ← isDefEq nparam n do
+    throwError "compile_kernel: the term captures {ps.size} {kind}scalars{indentD
+      (MessageData.joinSep (ps.toList.map fun p => m!"{p}") ", ")}\nbut the number of {kind}\
+      parameters is {← instantiateMVars nparam}"
+  let mut vec ← mkAppOptM ``Matrix.vecEmpty #[K]
+  for p in ps.reverse do
+    vec ← mkAppM ``Matrix.vecCons #[p, vec]
+  unless ← isDefEq params vec do
+    throwError "compile_kernel: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
+
+open Lean Meta in
 /-- The collection rule: on the root goal, while `params` is still a metavariable, sets `params` to
-`![t₀, …, tₙ₋₁]`, the parameters of the term (`collectParams`), and `nparam` to their count. It
-never proves the goal (it returns `none`), so the other rules run next; it runs first. -/
+`![t₀, …, tₙ₋₁]`, the parameters of the term (`collectParams`), and `nparam` to their count
+(`assignParamVector`). It never proves the goal (it returns `none`), so the other rules run next;
+it runs first. -/
 @[compile_kernel (high + 2)]
 ruleproc compileCollectParams , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
     (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
     k.eval vars params = e :=
   fun _ _ => do
-    let params ← instantiateMVars params
-    unless params.isMVar do
+    unless (← instantiateMVars params).isMVar do
       return none
     let .fvar varsId ← instantiateMVars vars | return none
     let e ← Core.betaReduce (← instantiateMVars e)
     let ps ← collectParams K varsId e #[]
-    let n := mkNatLit ps.size
-    unless ← isDefEq nparam n do
-      throwError "compile_kernel: the term captures {ps.size} scalars{indentD (MessageData.joinSep
-        (ps.toList.map fun p => m!"{p}") ", ")}\nbut the number of parameters is {nparam}"
-    let mut vec ← mkAppOptM ``Matrix.vecEmpty #[K]
-    for p in ps.reverse do
-      vec ← mkAppM ``Matrix.vecCons #[p, vec]
-    unless ← isDefEq params vec do
-      throwError "compile_kernel: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
+    assignParamVector K nparam params ps
     return none
 
 open Lean Meta in
