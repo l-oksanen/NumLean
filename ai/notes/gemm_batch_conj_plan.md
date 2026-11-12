@@ -423,6 +423,28 @@ two sides on this shared machine, which also runs other workflows.
 - Tests at `Complex64`: max-|·| and Frobenius-norm-squared (`mapSum (fun z => re z * re z + im z * im z)`)
   against `Tensor.ofFn`/`Fin.foldl` references (bit-equal).
 
+### Phase 4 decisions
+
+- **Expression types** (`NumLean/Interfaces/Kernel/ComplexExpr.lean`, one `mutual` block):
+  `ComplexKernelExpr (R K : Type) (nvar nrparam ncparam : Nat)` and
+  `RealKernelExpr (R K : Type) (nvar nrparam ncparam : Nat)`. `nvar` complex inputs, `nrparam` real
+  parameters, `ncparam` complex parameters. `deriving Repr`; no `BEq`/`Hashable` (as `KernelExpr`).
+- **`ComplexKernelExpr` constructors:** `var (i : Fin nvar)`, `param (i : Fin ncparam)`, `lit (c : K)`,
+  `add`, `sub`, `mul`, `div`, `neg`, `conj`, and the crossing `make (a b : RealKernelExpr …)`.
+- **`RealKernelExpr` constructors:** `param (i : Fin nrparam)`, `lit (c : R)`, `add sub mul div neg abs sqrt
+  exp log sin cos min max`, and the crossings `re`, `im`, `cabs` (one `ComplexKernelExpr` subtree each).
+  **There is no real `var`**: every input is complex and its real part is `re (var i)`.
+- **Evaluation:** `ComplexKernelExpr.eval k vars rparams cparams : K` and `RealKernelExpr.eval … : R`
+  (`[ROps R] [RCOps R K]`), a mutual structural pair with `rfl` simp lemmas `eval_<constructor>` in each
+  namespace; `conj ↦ star`, `make ↦ RCOps.make`, `re/im/cabs ↦ RCOps.re/im/cabs`.
+- **Predicates** (plain `def`s): `IsComplexKernel`, `IsComplexKernel₁` (`f : K → K`), `IsComplexKernel₂`
+  (`f : K → K → K`), `IsRealKernel` (`f : (Fin nvar → K) → R`), `IsRealKernel₁` (`f : K → R`), with
+  `isComplexKernel₁_iff`, `isComplexKernel₂_iff`, `isRealKernel₁_iff` in the `![v]` form, and
+  `IsComplexKernel.eval_eq`, `IsRealKernel.eval_eq`. Parameters are passed as `(rparams) (cparams)`.
+- **Crossing simp lemmas** are stated with the constructor spelled out
+  (`(RealKernelExpr.re a).eval … = RCOps.re (a.eval …)`), because `a.re` does not resolve on a
+  `ComplexKernelExpr`.
+
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.
 
