@@ -233,6 +233,14 @@ theorem eval_snd {r : HTuple.Profile} {dst' : HTuple Nat r}
     f.snd i = (f i).snd := by
   simp [snd, eval]
 
+/-- A map composed with the projection `sndMap` ignores the first (batch) coordinate: the layout
+`g.comp (sndMap bs m)` has stride `0` along `bs`. -/
+@[simp]
+theorem eval_comp_sndMap {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
+    (g : FinHTupleMap mid dst) (bs : HTuple Nat p) (b : HTuple Nat p) (x : HTuple Nat q) :
+    (g.comp (sndMap bs mid)) (HTuple.prod b x) = g x := by
+  simp [sndMap, eval_snd, eval_comp]
+
 /-- Pair two bounded affine maps with the same source. -/
 def prod {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src dst) (g : FinHTupleMap src dst') :

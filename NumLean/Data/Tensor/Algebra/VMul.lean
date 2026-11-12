@@ -83,3 +83,20 @@ def batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) : Tens
   let bmap := (Layout.rowMajor h(nS, nJ, nL)).cast h(nS, nJ, nL) _
   ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
     (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))
+
+/-- Slice `s` of the result is `A *ᵥ B[s]`; `A` is shared by every batch entry. -/
+def batchMatMulSharedLeft (A : Tensor R (I × J)) (B : Tensor R (S × J × L)) : Tensor R (S × I × L) :=
+  let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).comp
+    (FinHTupleMap.sndMap h(nS) h(nI, nJ))
+  let bmap := (Layout.rowMajor h(nS, nJ, nL)).cast h(nS, nJ, nL) _
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))
+
+/-- Slice `s` of the result is `A[s] *ᵥ B`; `B` is shared by every batch entry. -/
+def batchMatMulSharedRight (A : Tensor R (S × I × J)) (B : Tensor R (J × L)) :
+    Tensor R (S × I × L) :=
+  let amap := (Layout.rowMajor h(nS, nI, nJ)).cast h(nS, nI, nJ) _
+  let bmap := ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) _).comp
+    (FinHTupleMap.sndMap h(nS) h(nJ, nL))
+  ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))

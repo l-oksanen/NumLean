@@ -82,6 +82,68 @@ theorem getElem_batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J �
   rw [h]
   exact IndexType.sum_fromFin fun j => A[s, i, j] * B[s, j, l]
 
+private theorem getElem_batchMatMulSharedLeft_fin (A : Tensor R (I × J))
+    (B : Tensor R (S × J × L)) (s : Fin nS) (i : Fin nI) (l : Fin nL) :
+    (batchMatMulSharedLeft A B)[fromFin (I := S) s, fromFin (I := I) i, fromFin (I := L) l] =
+      ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] *
+        B[fromFin (I := S) s, fromFin (I := J) j, fromFin (I := L) l] := by
+  unfold batchMatMulSharedLeft
+  rw [getElem_gemmOut_fin]
+  simp only [starIf_false, one_mul]
+  rw [← IndexType.sum_fromFin (I := FinHTuple h(nJ)) (n := nJ)]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
+  congr 1 <;> apply getElem_nat_congr
+  · simp only [FinHTuple.prod, FinHTupleMap.eval_comp_sndMap]
+    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+      HTuple.leaf_toScalar]
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+      HTuple.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
+
+/-- Entry `(s, i, l)` of `batchMatMulSharedLeft A B` is `∑ j, A[i, j] * B[s, j, l]`. -/
+@[simp]
+theorem getElem_batchMatMulSharedLeft (A : Tensor R (I × J)) (B : Tensor R (S × J × L))
+    (s : S) (i : I) (l : L) :
+    (batchMatMulSharedLeft A B)[s, i, l] = ∑ j : J, A[i, j] * B[s, j, l] := by
+  have h := getElem_batchMatMulSharedLeft_fin A B (IndexType.toFin s) (IndexType.toFin i)
+    (IndexType.toFin l)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact IndexType.sum_fromFin fun j => A[i, j] * B[s, j, l]
+
+private theorem getElem_batchMatMulSharedRight_fin (A : Tensor R (S × I × J))
+    (B : Tensor R (J × L)) (s : Fin nS) (i : Fin nI) (l : Fin nL) :
+    (batchMatMulSharedRight A B)[fromFin (I := S) s, fromFin (I := I) i, fromFin (I := L) l] =
+      ∑ j : Fin nJ, A[fromFin (I := S) s, fromFin (I := I) i, fromFin (I := J) j] *
+        B[fromFin (I := J) j, fromFin (I := L) l] := by
+  unfold batchMatMulSharedRight
+  rw [getElem_gemmOut_fin]
+  simp only [starIf_false, one_mul]
+  rw [← IndexType.sum_fromFin (I := FinHTuple h(nJ)) (n := nJ)]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
+  congr 1 <;> apply getElem_nat_congr
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+      HTuple.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
+  · simp only [FinHTuple.prod, FinHTupleMap.eval_comp_sndMap]
+    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
+      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+      HTuple.leaf_toScalar]
+
+/-- Entry `(s, i, l)` of `batchMatMulSharedRight A B` is `∑ j, A[s, i, j] * B[j, l]`. -/
+@[simp]
+theorem getElem_batchMatMulSharedRight (A : Tensor R (S × I × J)) (B : Tensor R (J × L))
+    (s : S) (i : I) (l : L) :
+    (batchMatMulSharedRight A B)[s, i, l] = ∑ j : J, A[s, i, j] * B[j, l] := by
+  have h := getElem_batchMatMulSharedRight_fin A B (IndexType.toFin s) (IndexType.toFin i)
+    (IndexType.toFin l)
+  simp only [IndexType.fromFin_toFin] at h
+  rw [h]
+  exact IndexType.sum_fromFin fun j => A[s, i, j] * B[j, l]
+
 end BatchMatMul
 
 end NumLean.Tensor
