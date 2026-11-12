@@ -113,8 +113,8 @@ Done; the code is the reference, these are the settled names and conventions.
     `(layout).unitBatch` and get injectivity by `grind`.
   - `Tensor.walk3` (with `walk3Rec`, `walk3Then`) in `Data/Tensor/LayoutWalk.lean`: three-layout profile-specialized walk.
   - Strided generic loops: `gemmBatchStrided`, `gemmRowsStrided`, `gemmRun`/`gemmWithBeta`, `gemvRun`/`gemvWithBeta`.
-    `conjA`/`conjB` and `beta` are dispatched once per call (operand map `fun a => a` or `star`; update
-    `fun s c => s + β * c` or `fun s _ => s`), never per element.
+    `conjA`/`conjB` and `beta` are dispatched once per call (operand map `fun a => a` or `star`; store
+    `uset y i (s + β * uget y i)` or `uset y i s`, since phase 2), never per element.
   - Native Complex64: one exported function each, `numlean_complex64_tensor_gemm(conjA, conjB, hasBeta, alpha, beta, desc, A, B, C)`
     and `..._gemv(conjA, hasBeta, …)`; the descriptor lists the batch shape first and each layout's offset and strides
     `batch, rows, cols` (documented at the entry point). The batch loop is outermost, conjA/conjB are applied while
@@ -148,6 +148,40 @@ Done; the code is the reference, these are the settled names and conventions.
 
 **Exit criterion:** builds with no new warnings; `matMul`/`matVecMul` results bit-equal to master on the tests;
 the check above passes.
+
+### Phase 2 decisions
+
+- Signatures (`TensorRingOps`, `ArrayType`, and the `Vector` specs, same argument order):
+  `tensorGemvNew conjA alpha A amap x xmap : Tensor K (Fin rows.numel)` and
+  `tensorGemmNew conjA conjB alpha A amap B bmap : Tensor K (Fin (bs.prod (is.prod js)).numel)`, with
+  `amap : Layout (.prod rows cols) h(an)`, `xmap : Layout cols h(xn)`, and for gemm the batch layouts of
+  `tensorGemm`. The output is the dense row-major tensor of the product: entry `b i j` sits at
+  `toFin (b.prod (i.prod j))` (`get_tensorGemmNew`, `get_tensorGemvNew`, both `@[simp]`).
+- No output layout, no destination: with an output layout the generic instance could not tell a dense output (push
+  in walk order) from a strided one (it would have to fill first), and a transposed output is a layout matter of the
+  operands, `Cᵀ = Bᵀ Aᵀ`: the caller swaps and transposes `A` and `B` and reads the result row-major. The output is
+  allocated inside the instance and never escapes before it is complete.
+- Callers have operands whose output size is stated differently (`m * n` against `(h(m, n)).numel`): they cast the size
+  with a zero-cost `Tensor.reindex` or a `{ data, size_data }` rebuild, not with a copy.
+- The specs are the `none` product on a placeholder destination at `rowMajorMap` (`Vector.tensorGemvNew` is
+  `Vector.tensorGemv … none … (Vector.replicate _ 0) (rowMajorMap rows)`); `Vector.tensorGemvNew_eq_tensorGemv`,
+  `tensorGemmNew_eq_tensorGemm` state that the placeholder is irrelevant, at the three levels (`Vector`, `ArrayType`,
+  `TensorRingOps` under `LawfulTensorRingOps`), as do the entry lemmas and `tensorGemvNew_conj_eq`/`tensorGemmNew_conj_eq`.
+- Law placement: the exact laws are the `LawfulTensorRingOps` fields `toVector_tensorGemvNew`/`toVector_tensorGemmNew`
+  (against `Vector.tensorGemvNew`/`tensorGemmNew`). The rounding laws are fields `tensorGemvNew_error_le`/
+  `tensorGemmNew_error_le` in both rounding classes (`LawfulRoundingTensorRingOps`, `ComplexTensorRingOps`), in today's
+  bound form with `β = 0`, no destination.
+- The generic instance (`ArrayType.tensorGemvNewImpl`/`tensorGemmNewImpl`) allocates once with
+  `ArrayType.emptyWithCapacity` of the output numel and pushes each entry in walk order (`gemvRun`/`gemmRun` with
+  `store := fun y _ s => ArrayType.push y s` at the row-major output layout): the `k`-th push is entry `k`. The loops
+  are the loops of `tensorGemm`; the `store` argument replaced the `update` argument of phase 1 (`gemvRowsStrided`,
+  `gemmColsStrided`, `gemmRowsStrided`, `gemmBatchStrided`), so a `some β` store is `uset y i (s + β * uget y i)` and a
+  `none` store `uset y i s`. At a compile-time constant shape the compiler lifts `emptyWithCapacity` into a shared
+  closed constant (the first push copies it), as it does in `layoutGatherImpl`; a runtime shape is not affected.
+- The native Complex64 instance runs the existing kernel on `Bytes.allocUninit` with `hasBeta = false`, so there is no C
+  change. (Until that step the instance uses the generic `ArrayType.*`.)
+- Expected bit-equality with master: the old `matMul` filled `0` and ran `some 0`, i.e. `s + 0 * c` with `c = +0`. A
+  fold from `+0` is never `-0`, so `s + 0 * 0 = s`, and the new product (`none`) returns the same bits.
 
 ## Phase 3: User API: batched and conjugated products
 

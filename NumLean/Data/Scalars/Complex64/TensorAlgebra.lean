@@ -65,5 +65,7 @@ instance instTensorRingOpsBufferComplex64 : TensorRingOps (Buffer Complex64) Com
   tensorGemv := Complex64.tensorGemv
   tensorGer := ArrayType.tensorGer
   tensorGemm := Complex64.tensorGemm
+  tensorGemvNew := ArrayType.tensorGemvNew
+  tensorGemmNew := ArrayType.tensorGemmNew
 
 end NumLean

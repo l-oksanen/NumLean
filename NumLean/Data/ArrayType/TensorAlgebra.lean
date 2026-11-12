@@ -379,6 +379,8 @@ instance (priority := low) instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [
   tensorGemv := ArrayType.tensorGemv
   tensorGer := ArrayType.tensorGer
   tensorGemm := ArrayType.tensorGemm
+  tensorGemvNew := ArrayType.tensorGemvNew
+  tensorGemmNew := ArrayType.tensorGemmNew
 
 open Interfaces Algebra in
 /-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no exact lawful
@@ -394,5 +396,7 @@ instance instLawfulTensorRingOpsArray {K : Type} [HasDefaultFlatRepr K (Array K)
   toVector_tensorGemv := ArrayType.toVector_tensorGemv
   toVector_tensorGer := ArrayType.toVector_tensorGer
   toVector_tensorGemm := ArrayType.toVector_tensorGemm
+  toVector_tensorGemvNew := ArrayType.toVector_tensorGemvNew
+  toVector_tensorGemmNew := ArrayType.toVector_tensorGemmNew
 
 end NumLean

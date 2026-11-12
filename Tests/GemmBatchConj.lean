@@ -17,7 +17,7 @@ parts of a `Complex64`) against
 * the `false, false` call (real scalars ignore the flags);
 * the `some 0` call on a zero destination (`beta := none` on a destination filled with `NaN`).
 * the fresh-output `ArrayType.tensorGemmNew`/`tensorGemvNew` (generic loops, one allocation, entries
-  pushed in walk order) against `ArrayType.tensorGemm`/`tensorGemv … none` on a `NaN` destination at
+  pushed in walk order) and `TensorRingOps.tensorGemmNew`/`tensorGemvNew` against `ArrayType.tensorGemm`/`tensorGemv … none` on a `NaN` destination at
   the row-major layout of the output, and against `Vector.tensorGemmNew`/`tensorGemvNew`, for every
   flag combination, including outputs with an extent-0 axis and an empty `k` group.
 
@@ -212,6 +212,12 @@ def gemmNewCase (S : TestScalar Ks K) (name : String) {rb ri rj rk : Rank}
       check s!"{nm}: new = none on NaN {cA} {cB}" <| tBits S new == tBits S viaNone
       check s!"{nm}: new = reference {cA} {cB}" <| tBits S new == vBits S ref
       check s!"{nm}: new has no NaN {cA} {cB}" <| !(new.toVector.toArray.any S.isNaN)
+      -- the class operation (the native kernel at `Buffer Complex64`)
+      let cls := TensorRingOps.tensorGemmNew (Ks := Ks) cA cB alpha A0 A.2 B0 B.2
+      let clsNone := TensorRingOps.tensorGemm (Ks := Ks) cA cB alpha none A0 A.2 B0 B.2 Cnan cmap hc
+      check s!"{nm}: class new = class none on NaN {cA} {cB}" <| tBits S cls == tBits S clsNone
+      check s!"{nm}: class new = reference {cA} {cB}" <| tBits S cls == vBits S ref
+      check s!"{nm}: class new = generic new {cA} {cB}" <| tBits S cls == tBits S new
 
 /-- The fresh-output GEMM configurations for one batch shape and one matrix size. -/
 def gemmNewSuite (S : TestScalar Ks K) (label : String) {rb ri rj rk : Rank}
@@ -300,6 +306,12 @@ def gemvNewCase (S : TestScalar Ks K) (name : String) {ra rc : Rank} {rows : Sha
     check s!"{nm}: new = none on NaN {cA}" <| tBits S new == tBits S viaNone
     check s!"{nm}: new = reference {cA}" <| tBits S new == vBits S ref
     check s!"{nm}: new has no NaN {cA}" <| !(new.toVector.toArray.any S.isNaN)
+    -- the class operation (the native kernel at `Buffer Complex64`)
+    let cls := TensorRingOps.tensorGemvNew (Ks := Ks) cA alpha A0 A.2 x0 x.2
+    let clsNone := TensorRingOps.tensorGemv (Ks := Ks) cA alpha none A0 A.2 x0 x.2 ynan ymap hy
+    check s!"{nm}: class new = class none on NaN {cA}" <| tBits S cls == tBits S clsNone
+    check s!"{nm}: class new = reference {cA}" <| tBits S cls == vBits S ref
+    check s!"{nm}: class new = generic new {cA}" <| tBits S cls == tBits S new
 
 def gemvNewSuite (S : TestScalar Ks K) (label : String) (nr nc : Nat) : IO Unit := do
   let rows : Shape .leaf := h(nr)
