@@ -257,6 +257,82 @@ Reasons:
   ignores the batch coordinate, so there is a single `View.batchMatMul`.
 - The entry lemmas are exact (`LawfulTensorRingOps`), like `getElem_matMul`.
 
+### Phase 3 results
+
+`scripts/c_baseline.sh --bench gemm_batch_conj` (`Benchmarks/GemmBatchConjBenchmark.lean`, budget
+`Benchmarks/CBaseline/gemm_batch_conj.budget`), commit `d3842f1`, 8 rounds, at
+Sympert's shapes (nBand = 50, nG = 2000, batch 64). Ratio is new/ref (median over the rounds of the
+per-round ratio); times are ms per call. `perf/kernels/gemm_batch_conj.jsonl` has three lines:
+
+| run | cpu | `gated` | `rounds_gated` | max load | note |
+|-----|-----|---------|----------------|----------|------|
+| 1   | 11  | false (**UNGATED**) | 4 of 8 | 2.23 | sibling thread cpu10 5–12% busy in 4 rounds |
+| 2   | 11  | false (**UNGATED**) | 3 of 8 | 4.89 | other jobs on the machine; scattered |
+| 3   | 1   | **true**            | 8 of 8 | 3.82 | the idle core pair 0/1, `GATE_TRIES=12` |
+
+Run 3 (gated) and, for the re-runs, the ratios of the ungated runs 1 and 2:
+
+| kernel | n | new ms | ref ms | ratio (run 3) | budget | ok | ratio run 1 (ungated) | ratio run 2 (ungated) |
+|--------|---|--------|--------|---------------|--------|----|-----------------------|-----------------------|
+| `bmm_small_f64` | 1 | 3.350 | 4.007 | 0.945 | 1.0 | yes | 0.904 | 1.691 |
+| `bmm_large_f64` | 1 | 222.366 | 250.361 | 0.958 | 1.0 | yes | 1.009 | 1.233 |
+| `conj_tn_f64` | 1 | 4.476 | 4.741 | 0.953 | 1.05 | yes | 1.019 | 0.998 |
+| `conj_nt_f64` | 1 | 2.357 | 2.346 | 1.024 | 1.05 | yes | 1.040 | 1.167 |
+| `matmul_f64` | 1 | 3.938 | 3.510 | 1.127 | 1.0 | **no** | 1.064 | 1.051 |
+| `matmul_thin_f64` | 1 | 2.366 | 2.187 | 1.103 | 1.0 | **no** | 0.956 | 1.198 |
+| `bmm_small_c64` | 1 | 6.657 | 6.170 | 0.953 | 1.0 | yes | 0.985 | 0.987 |
+| `bmm_large_c64` | 1 | 271.251 | 271.325 | 1.001 | 1.0 | **no** | 1.082 | 0.837 |
+| `conj_tn_c64` | 1 | 4.359 | 3.629 | 1.065 | 1.05 | **no** | 1.030 | 1.024 |
+| `conj_nt_c64` | 1 | 3.970 | 4.056 | 0.936 | 1.05 | yes | 1.095 | 1.051 |
+| `matmul_c64` | 1 | 3.891 | 4.165 | 0.969 | 1.0 | yes | 1.041 | 1.041 |
+| `matmul_thin_c64` | 1 | 3.850 | 4.540 | 0.824 | 1.0 | yes | 0.969 | 1.082 |
+
+The guards of the two modes are equal for all 12 kernels (checked in the smoke run of s7).
+
+**The harness noise.** A control run of the same executable against itself (`--lines new` on both
+sides, same core 1, 8 of 8 rounds gated; not recorded in `perf/kernels/`) gave ratios of
+0.88 to 1.085 for kernels whose two sides are identical: `bmm_small_f64` 1.085, `matmul_f64` 1.053,
+`bmm_large_f64` 1.025, `matmul_thin_c64` 0.881, the other eight within 0.98 to 1.012. A single
+ratio within about ±5 % (±10 % for the small f64 kernels) is therefore not a difference between the
+two sides on this shared machine, which also runs other workflows.
+
+**Verdicts.**
+
+* *Batched ≤ 1.0× a loop of single GEMMs.* Met at the small size: `bmm_small` 0.945 (`f64`) and
+  0.953 (`c64`) in the gated run, i.e. faster, as the plan expected. At the large size `bmm_large_f64`
+  is 0.958 and `bmm_large_c64` 1.001 (a tie, 0.1 % over the budget, inside the control's ±2.5 %); the
+  ungated runs range from 0.837 to 1.233 on these two. Met up to noise; nothing slower than the loop
+  is measurable. The new side allocates its output in each call and the ref reuses a destination,
+  which is in the ref's favour.
+* *Conjugated ≤ 1.05× plain GEMM (against ≈ 1.11× for a conj pass + GEMM before).* The ref here is
+  the plain GEMM on a copy with `star` applied outside the timed region, so the ratio is that of the
+  conjugation flag alone. Gated run: 0.953 and 1.024 at `f64`, 0.936 at `c64` `conj_nt`, and **1.065
+  at `c64` `conj_tn`**, over the budget. The same kernel is 1.030 and 1.024 in the two ungated runs
+  and 0.981 in the control, so the median of the three runs is 1.030; a re-run on an idle machine is
+  needed to settle whether 1.065 is noise. The ≈ 1.11× of the old conj pass + GEMM was not
+  re-measured here, only quoted from the plan. The flag costs at most a few percent in every run.
+* *`matMul` ≤ master.* The gated run gives `matmul_f64` 1.127 and `matmul_thin_f64` 1.103, **over
+  the budget**, with 1.064/1.051 and 0.956/1.198 in the ungated runs; `matmul_c64` 0.969,
+  `matmul_thin_c64` 0.824 (1.041/1.041 and 0.969/1.082 ungated). `matmul_f64` is over in all three
+  runs, by 5 to 13 %, while the control gives 1.053 for identical code, so most of that is harness
+  noise, but a real difference of a few percent at `f64` is not excluded by these runs. The
+  explanation for the owner, from the generated C of the benchmark (`lean -c`): at `Float` all three
+  GEMM families (`tensorGemm … (some 0)` of the master formula and of the loop of single GEMMs, and
+  `tensorGemmNew` of the new products) call one and the same specialized `mulAddStrided`, the dot
+  loop over `k`, so the inner loop is literally the same code; they differ only in how the entry of
+  the output is written: the master loop reads the destination (`beta * c`, `beta = 0`) and writes it
+  after a zero-fill pass of the destination, the `tensorGemmNew` loop only writes. The new path does
+  less work per output entry, and nothing in the wrappers (`Tensor.matMul`, `batchMatMul`,
+  `conjTransposeMatMul`, `matMulConjTranspose`) is unspecialized: each is a specialized copy in the
+  benchmark, with no closure call or boxing in the loops. No wrapper was changed.
+
+**Not decided here.** Strictly, four of the twelve budget lines are over in the gated run
+(`matmul_f64`, `matmul_thin_f64`, `bmm_large_c64`, `conj_tn_c64`), by amounts that the control shows to be of the size of the harness noise on this
+machine, except possibly `matmul_f64` and `conj_tn_c64`. The owner accepts the misses as noise or
+asks for a re-run of `gemm_batch_conj` on an idle machine (the other jobs on this machine keep the
+default core 11 busy; run 3 used `--cpu 1`). No fix to the strided loops, the C kernel or the class
+methods is proposed: the IR shows no extra work on the new side.
+
 ## Phase 4: Complex kernels (S4)
 
 - The two-sorted complex kernel expression (rule 5), its `eval`, the C-expression printer for complex sorts
