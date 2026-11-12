@@ -102,8 +102,18 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Deferred
 
+- argmin/argmax of a vector tensor: needs an index-returning kernel field in `TensorKernelOps` (rule 1).
+- AD's `Fin.maxOps`/`Fin.minOps`: not in this plan.
+
 ## Downstream cleanup
 
 - LeanAD `NumLeanAD/Rules/NumLean/Replicate.lean` (`dot_replicate_one`, l. 79: the adjoint of `replicate`
   written as `dy.dot (replicate 1)`) can use `dy.sum` with `Tensor.sum_eq_sum`; also `NumLeanADGradBench.sum` in
   `Benchmarks/NumLeanADGradBench/Common.lean`, where it sums the entries of a tensor (AD G1 = G21).
+- LeanAD GradBench `kmeans`: the hand-written `Fin.foldl k (fun m j => ROps.min m (d i j.succ)) (d i 0)`
+  becomes `minEntry` when the distances are a tensor (AD G2).
+
+## Phase 1 decisions
+
+- `Tensor.minEntry` is the negated max kernel (`-(x.mapMax fun v => -v)`), because rule 1 excludes a min field
+  in `TensorKernelOps`.

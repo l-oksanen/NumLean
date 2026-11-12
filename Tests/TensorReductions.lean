@@ -27,6 +27,37 @@ def mat32 : Float32^[2, 3] := ⊞[[0.1, 0.2, 0.3], [1e16, -1e16, 0.7]]
 #guard mat32.sum.toBits ==
   (Fin.foldl 6 (fun s j => s + mat32[(IndexType.fromFin j : Fin 2 × Fin 3)]) 0).toBits
 
+/-! `minEntry` (`NumLean/Data/Tensor/MaxEntry.lean`) is the negated max kernel on negated entries. At
+floats it is bit for bit the left fold of `ROps.min` from the first entry: samples with negative
+entries, a `+0`/`-0` tie in both orders and an infinity. A `NaN` entry propagates. -/
+
+def min64 (x : Float64^[6]) : Bool :=
+  x.minEntry.toBits == (Fin.foldl 5 (fun m i => ROps.min m x[i.succ]) x[0]).toBits
+def min32 (x : Float32^[6]) : Bool :=
+  x.minEntry.toBits == (Fin.foldl 5 (fun m i => ROps.min m x[i.succ]) x[0]).toBits
+
+#guard min64 ⊞[3.5, -1.25, 7.0, -2.5, 0.1, 4.0]
+#guard min64 ⊞[0.0, -0.0, 1.0, 0.0, 2.0, -0.0]
+#guard min64 ⊞[-0.0, 0.0, 1.0, -0.0, 2.0, 0.0]
+#guard min64 ⊞[0.0, -0.0, 0.0, -0.0, 0.0, -0.0]
+#guard min64 ⊞[-0.0, 0.0, -0.0, 0.0, -0.0, 0.0]
+#guard min64 ⊞[1.0, 1.0 / 0.0, -1.0 / 0.0, 2.0, 1.0 / 0.0, 3.0]
+#guard min64 ⊞[1.0, 1.0 / 0.0, 2.0, 1.0 / 0.0, 3.0, 1.0 / 0.0]
+#guard (⊞[3.5, 0.0 / 0.0, 7.0, -2.5, 0.1, 4.0] : Float64^[6]).minEntry.isNaN
+#guard (⊞[3.5, 1.0, 7.0, -2.5, 0.1, 0.0 / 0.0] : Float64^[6]).minEntry.isNaN
+#guard min32 ⊞[3.5, -1.25, 7.0, -2.5, 0.1, 4.0]
+#guard min32 ⊞[0.0, -0.0, 1.0, 0.0, 2.0, -0.0]
+#guard min32 ⊞[-0.0, 0.0, 1.0, -0.0, 2.0, 0.0]
+#guard min32 ⊞[0.0, -0.0, 0.0, -0.0, 0.0, -0.0]
+#guard min32 ⊞[-0.0, 0.0, -0.0, 0.0, -0.0, 0.0]
+#guard min32 ⊞[1.0, 1.0 / 0.0, -1.0 / 0.0, 2.0, 1.0 / 0.0, 3.0]
+#guard min32 ⊞[1.0, 1.0 / 0.0, 2.0, 1.0 / 0.0, 3.0, 1.0 / 0.0]
+#guard (⊞[3.5, 0.0 / 0.0, 7.0, -2.5, 0.1, 4.0] : Float32^[6]).minEntry.isNaN
+#guard (⊞[3.5, 1.0, 7.0, -2.5, 0.1, 0.0 / 0.0] : Float32^[6]).minEntry.isNaN
+
+example (x : ℝ^[3]) : x.minEntry = Fin.foldl 2 (fun m i => ROps.min m x[i.succ]) x[0] :=
+  Tensor.minEntry_eq_foldl x
+
 example (x : ℝ^[3]) : x.sum = ∑ i : Fin 3, x[i] := Tensor.sum_eq_sum x
 
 end NumLean.Tests.TensorReductions

@@ -532,7 +532,9 @@ Write `x.map f`, `x.zipWith f y`, `x.mapMax f` (on `Fin (n + 1)`) and `x.mapSum 
 (`NumLean/Data/Tensor/Map.lean`), not `Tensor.ofFn fun i => f x[i]`: the function runs as one loop
 over the storage (one kernel on a device storage) and not as an index computation and a read per
 entry, and the result is written into the storage of `x` when `x` is not shared. `mapMax` and
-`mapSum` reduce without building the mapped tensor; `maxEntry x = x.mapMax fun v => v`.
+`mapSum` reduce without building the mapped tensor; `maxEntry x = x.mapMax fun v => v`, and
+`minEntry x = -(x.mapMax fun v => -v)` (no min kernel: the max kernel on negated entries, bit for bit the
+`ROps.min` fold at floats).
 
 ```lean
 -- NumLean/Algorithms/LogSumExp.lean
