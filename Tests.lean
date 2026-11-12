@@ -40,6 +40,7 @@ public import Tests.ComplexPow
 public import Tests.Complex64TensorAlgebraEval
 public import Tests.Complex64NativeKernels
 public import Tests.GemmBatchConj
+public import Tests.BatchConjMatMul
 public import Tests.CopySliceContiguous
 public import Tests.CodyWaite
 public import Tests.ElementwiseOrderPreorder
@@ -132,6 +133,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
   NumLean.Tests.GemmBatchConj.run
+  NumLean.Tests.BatchConjMatMul.run
   NumLean.Tests.RankZeroKernels.run
   NumLean.Tests.LayoutWalkKernels.run
   NumLean.Tests.SliceRangeOps.run
