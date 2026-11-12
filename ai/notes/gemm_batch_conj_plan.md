@@ -260,17 +260,109 @@ Reasons:
 ### Phase 3 results
 
 `scripts/c_baseline.sh --bench gemm_batch_conj` (`Benchmarks/GemmBatchConjBenchmark.lean`, budget
-`Benchmarks/CBaseline/gemm_batch_conj.budget`), commit `d3842f1`, 8 rounds, at
-Sympert's shapes (nBand = 50, nG = 2000, batch 64). Ratio is new/ref (median over the rounds of the
-per-round ratio); times are ms per call. `perf/kernels/gemm_batch_conj.jsonl` has three lines:
+`Benchmarks/CBaseline/gemm_batch_conj.budget`) at Sympert's shapes (nBand = 50, nG = 2000, batch 64).
+Ratio is new/ref (median over the rounds of the per-round ratio); times are ms per call (median over
+the rounds of the per-round minimum). `perf/kernels/gemm_batch_conj.jsonl` has four lines, runs 1 to
+3 for commit `d3842f1` and run 4 for commit `887c153` (no code differs between the two: `887c153`
+only adds this note; the benchmark executable was up to date, `lake build gemmBatchConjBenchmark`
+had nothing to rebuild):
 
 | run | cpu | `gated` | `rounds_gated` | max load | note |
 |-----|-----|---------|----------------|----------|------|
-| 1   | 11  | false (**UNGATED**) | 4 of 8 | 2.23 | sibling thread cpu10 5–12% busy in 4 rounds |
-| 2   | 11  | false (**UNGATED**) | 3 of 8 | 4.89 | other jobs on the machine; scattered |
-| 3   | 1   | **true**            | 8 of 8 | 3.82 | the idle core pair 0/1, `GATE_TRIES=12` |
+| 1   | 11  | false (**UNGATED**) | 4 of 8  | 2.23 | sibling thread cpu10 5–12% busy in 4 rounds; **superseded by run 4** |
+| 2   | 11  | false (**UNGATED**) | 3 of 8  | 4.89 | other jobs on the machine; **superseded by run 4** |
+| 3   | 1   | true                | 8 of 8  | 3.82 | the idle core pair 0/1, `GATE_TRIES=12`; **superseded by run 4** |
+| 4   | 1   | **true**            | 16 of 16 | 5.35 | the idle core pair 0/1 (checked: cpu0 and cpu1 at 0 to 2 % in every gate; cpu 11 was not used, its sibling is shared with other jobs), `GATE_TRIES=40`, 16 rounds; the load was 5.35 at the first gate and 1.3 to 2.2 in the later rounds (all below `GATE_LOAD` 6). **The run the budgets are judged on.** |
 
-Run 3 (gated) and, for the re-runs, the ratios of the ungated runs 1 and 2:
+No code was changed for run 4 (no wrapper, strided loop, C kernel or class method).
+
+**Run 4** (gated, 16 of 16 rounds, cpu 1), with the ratios of the control run on the same core
+immediately after it (`--lines new` against `--lines new`, same 16 gated rounds, `gated` true, max
+load 5.82, written to a file outside `perf/kernels/`):
+
+| kernel | n | new ms | ref ms | ratio | budget | ok | control ratio (identical code) |
+|--------|---|--------|--------|-------|--------|----|-------------------------------|
+| `bmm_small_f64` | 1 | 2.929 | 2.742 | 1.009 | 1.0 | **no** | 1.012 |
+| `bmm_large_f64` | 1 | 217.322 | 196.408 | 1.124 | 1.0 | **no** | 0.992 |
+| `conj_tn_f64` | 1 | 3.731 | 3.702 | 1.006 | 1.05 | yes | 0.974 |
+| `conj_nt_f64` | 1 | 1.869 | 1.917 | 0.987 | 1.05 | yes | 0.976 |
+| `matmul_f64` | 1 | 2.976 | 2.947 | 1.012 | 1.0 | **no** | 0.972 |
+| `matmul_thin_f64` | 1 | 1.877 | 1.972 | 0.966 | 1.0 | yes | 0.995 |
+| `bmm_small_c64` | 1 | 5.368 | 5.715 | 0.953 | 1.0 | yes | 0.997 |
+| `bmm_large_c64` | 1 | 217.451 | 213.819 | 1.015 | 1.0 | **no** | 1.003 |
+| `conj_tn_c64` | 1 | 3.650 | 3.432 | 1.067 | 1.05 | **no** | 0.998 |
+| `conj_nt_c64` | 1 | 3.361 | 3.360 | 1.002 | 1.05 | yes | 0.972 |
+| `matmul_c64` | 1 | 3.303 | 3.213 | 1.022 | 1.0 | **no** | 1.005 |
+| `matmul_thin_c64` | 1 | 3.332 | 4.064 | 0.827 | 1.0 | yes | 1.006 |
+
+Six of twelve lines are over their budget in this run (the script's exit code is 1, `ok` is false in
+the record). The guards of the two modes are equal for all 12 kernels (checked in the smoke run of
+s7).
+
+**The harness noise (run 4's control).** The control, identical code on both sides, gave ratios from
+0.972 to 1.012 over the twelve kernels (`bmm_small_f64` 1.012, `conj_nt_c64` 0.972, `matmul_f64`
+0.972, `bmm_large_f64` 0.992): on this idle core, noise on a single ratio is about ±3 %. A ratio
+that is within about 3 % of the budget cannot be told from a tie with this harness. This is much
+tighter than the ±5 to ±10 % of the control of run 3 (below), which ran while other jobs used the
+machine.
+
+**Verdicts** (on run 4; the ratios of runs 1 to 3 are in the superseded table below).
+
+* *Batched ≤ 1.0× a loop of single GEMMs.* Over the budget in three of the four lines, but only one is
+  beyond the noise of the control. `bmm_small_f64` 1.009 (control 1.012) and `bmm_large_c64` 1.015
+  (control 1.003) are ties within the noise; `bmm_small_c64` is 0.953, faster than the loop, as the
+  plan expected. **`bmm_large_f64` is 1.124, 12 % over, against a control of 0.992**, so this one is
+  not noise of this run. It is not stable between runs either: 0.958 in the gated run 3 (new 222.4
+  ms, ref 250.4 ms), 1.009 and 1.233 in the ungated runs 1 and 2; the ref side took 196 ms in
+  run 4 and 250 ms in run 3 on the same core, the new side 217 ms and 222 ms, so the two gated
+  runs differ in how fast the ref ran, not the new side. The new side allocates its output in each
+  call and the ref reuses a destination allocated outside the timed region (first-touch of 64 · nI ·
+  nL entries per call), which is a plausible contribution at the large size, but this was not tested
+  here.
+* *Conjugated ≤ 1.05× plain GEMM (against ≈ 1.11× for a conj pass + GEMM before).* The ref here is
+  the plain GEMM on a copy with `star` applied outside the timed region, so the ratio is that of the
+  conjugation flag alone. Within budget: `conj_tn_f64` 1.006, `conj_nt_f64` 0.987, `conj_nt_c64`
+  1.002. **Over: `conj_tn_c64` 1.067** (control 0.998, so not noise); it is also 1.065 in the gated
+  run 3 and 1.030 and 1.024 in the ungated runs. The conjugation flag at `Complex64` in the `Aᴴ B`
+  form costs about 6 to 7 % in the gated runs and at most a few percent in all the others; the
+  ≈ 1.11× of the old conj pass + GEMM was not re-measured here, only quoted from the plan, and the
+  flag is below it in every gated run. The note has no codegen explanation for the extra cost of the
+  `conj_tn_c64` line beyond the flag itself: the IR check of s8 (below) only shows that no wrapper
+  adds work.
+* *`matMul` ≤ master.* `matmul_f64` 1.012 (control 0.972) and `matmul_c64` 1.022 (control 1.005)
+  are over the budget by 1 to 2 %, inside the ±3 % noise of the control: ties. `matmul_thin_f64`
+  0.966 and `matmul_thin_c64` 0.827 are within budget. Run 3 had `matmul_f64` 1.127 and
+  `matmul_thin_f64` 1.103; neither repeats on the idle run 4 (1.012 and 0.966), so those two were
+  most likely noise of the shared machine. The explanation for the owner, from the generated C of the
+  benchmark (`lean -c`), unchanged: at `Float` all three
+  GEMM families (`tensorGemm … (some 0)` of the master formula and of the loop of single GEMMs, and
+  `tensorGemmNew` of the new products) call one and the same specialized `mulAddStrided`, the dot
+  loop over `k`, so the inner loop is literally the same code; they differ only in how the entry of
+  the output is written: the master loop reads the destination (`beta * c`, `beta = 0`) and writes it
+  after a zero-fill pass of the destination, the `tensorGemmNew` loop only writes. The new path does
+  less work per output entry, and nothing in the wrappers (`Tensor.matMul`, `batchMatMul`,
+  `conjTransposeMatMul`, `matMulConjTranspose`) is unspecialized: each is a specialized copy in the
+  benchmark, with no closure call or boxing in the loops. No wrapper was changed.
+
+**Over budget.** Strictly, six of the twelve budget lines are over in the gated idle run 4:
+`bmm_small_f64` 1.009, `bmm_large_f64` 1.124, `matmul_f64` 1.012, `bmm_large_c64` 1.015,
+`conj_tn_c64` 1.067 and `matmul_c64` 1.022. Their control ratios are 1.012, 0.992, 0.972, 1.003,
+0.998 and 1.005. Four of them (`bmm_small_f64`, `matmul_f64`, `bmm_large_c64`, `matmul_c64`) are
+within about 2 % of the budget, inside the ±3 % noise of the control; for them the codegen
+explanation above applies (same inner loop, the new side writes each output entry without a
+read or a zero fill), and the measurement shows no difference. Two are beyond the control:
+`bmm_large_f64` (1.124, unstable: 0.958 in run 3) and `conj_tn_c64` (1.067, repeatable in the gated
+runs: 1.065 and 1.067, 0.015 and 0.017 above its budget of 1.05). A change to a strided loop, the C kernel or a class method is not proposed, because the IR shows no
+extra work on the new side.
+
+**Phase 3 met (owner's decision, 2026-11-12 17:20):** the owner accepts all six budget misses of the
+gated run 4 listed above; no further benchmark runs and no kernel changes for them.
+
+#### Runs 1 to 3 (superseded by run 4)
+
+Kept for the record. Run 3 was gated, runs 1 and 2 were ungated.
+
+Run 3 (gated) and the ratios of the ungated runs 1 and 2:
 
 | kernel | n | new ms | ref ms | ratio (run 3) | budget | ok | ratio run 1 (ungated) | ratio run 2 (ungated) |
 |--------|---|--------|--------|---------------|--------|----|-----------------------|-----------------------|
@@ -287,51 +379,12 @@ Run 3 (gated) and, for the re-runs, the ratios of the ungated runs 1 and 2:
 | `matmul_c64` | 1 | 3.891 | 4.165 | 0.969 | 1.0 | yes | 1.041 | 1.041 |
 | `matmul_thin_c64` | 1 | 3.850 | 4.540 | 0.824 | 1.0 | yes | 0.969 | 1.082 |
 
-The guards of the two modes are equal for all 12 kernels (checked in the smoke run of s7).
-
-**The harness noise.** A control run of the same executable against itself (`--lines new` on both
+**The harness noise of run 3.** A control run of the same executable against itself (`--lines new` on both
 sides, same core 1, 8 of 8 rounds gated; not recorded in `perf/kernels/`) gave ratios of
 0.88 to 1.085 for kernels whose two sides are identical: `bmm_small_f64` 1.085, `matmul_f64` 1.053,
 `bmm_large_f64` 1.025, `matmul_thin_c64` 0.881, the other eight within 0.98 to 1.012. A single
 ratio within about ±5 % (±10 % for the small f64 kernels) is therefore not a difference between the
 two sides on this shared machine, which also runs other workflows.
-
-**Verdicts.**
-
-* *Batched ≤ 1.0× a loop of single GEMMs.* Met at the small size: `bmm_small` 0.945 (`f64`) and
-  0.953 (`c64`) in the gated run, i.e. faster, as the plan expected. At the large size `bmm_large_f64`
-  is 0.958 and `bmm_large_c64` 1.001 (a tie, 0.1 % over the budget, inside the control's ±2.5 %); the
-  ungated runs range from 0.837 to 1.233 on these two. Met up to noise; nothing slower than the loop
-  is measurable. The new side allocates its output in each call and the ref reuses a destination,
-  which is in the ref's favour.
-* *Conjugated ≤ 1.05× plain GEMM (against ≈ 1.11× for a conj pass + GEMM before).* The ref here is
-  the plain GEMM on a copy with `star` applied outside the timed region, so the ratio is that of the
-  conjugation flag alone. Gated run: 0.953 and 1.024 at `f64`, 0.936 at `c64` `conj_nt`, and **1.065
-  at `c64` `conj_tn`**, over the budget. The same kernel is 1.030 and 1.024 in the two ungated runs
-  and 0.981 in the control, so the median of the three runs is 1.030; a re-run on an idle machine is
-  needed to settle whether 1.065 is noise. The ≈ 1.11× of the old conj pass + GEMM was not
-  re-measured here, only quoted from the plan. The flag costs at most a few percent in every run.
-* *`matMul` ≤ master.* The gated run gives `matmul_f64` 1.127 and `matmul_thin_f64` 1.103, **over
-  the budget**, with 1.064/1.051 and 0.956/1.198 in the ungated runs; `matmul_c64` 0.969,
-  `matmul_thin_c64` 0.824 (1.041/1.041 and 0.969/1.082 ungated). `matmul_f64` is over in all three
-  runs, by 5 to 13 %, while the control gives 1.053 for identical code, so most of that is harness
-  noise, but a real difference of a few percent at `f64` is not excluded by these runs. The
-  explanation for the owner, from the generated C of the benchmark (`lean -c`): at `Float` all three
-  GEMM families (`tensorGemm … (some 0)` of the master formula and of the loop of single GEMMs, and
-  `tensorGemmNew` of the new products) call one and the same specialized `mulAddStrided`, the dot
-  loop over `k`, so the inner loop is literally the same code; they differ only in how the entry of
-  the output is written: the master loop reads the destination (`beta * c`, `beta = 0`) and writes it
-  after a zero-fill pass of the destination, the `tensorGemmNew` loop only writes. The new path does
-  less work per output entry, and nothing in the wrappers (`Tensor.matMul`, `batchMatMul`,
-  `conjTransposeMatMul`, `matMulConjTranspose`) is unspecialized: each is a specialized copy in the
-  benchmark, with no closure call or boxing in the loops. No wrapper was changed.
-
-**Not decided here.** Strictly, four of the twelve budget lines are over in the gated run
-(`matmul_f64`, `matmul_thin_f64`, `bmm_large_c64`, `conj_tn_c64`), by amounts that the control shows to be of the size of the harness noise on this
-machine, except possibly `matmul_f64` and `conj_tn_c64`. The owner accepts the misses as noise or
-asks for a re-run of `gemm_batch_conj` on an idle machine (the other jobs on this machine keep the
-default core 11 busy; run 3 used `--cpu 1`). No fix to the strided loops, the C kernel or the class
-methods is proposed: the IR shows no extra work on the new side.
 
 ## Phase 4: Complex kernels (S4)
 
