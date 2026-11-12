@@ -73,9 +73,9 @@ def benchGemv (n reps : Nat) : IO Unit := do
   let vmap := FinHTupleMap.rowMajorMap h(n)
   let hy := FinHTupleMap.injective_rowMajorMap h(n)
   let (tImpl, yImpl) ← timeLoop reps y fun y =>
-    ArrayType.tensorGemv alpha beta A amap x vmap y vmap hy
+    ArrayType.tensorGemv false alpha (some beta) A amap x vmap y vmap hy
   let (tNative, yNative) ← timeLoop reps y fun y =>
-    Complex64.tensorGemv alpha beta A amap x vmap y vmap hy
+    Complex64.tensorGemv false alpha (some beta) A amap x vmap y vmap hy
   IO.println s!"GEMV {n}x{n}: Lean impl {fmt tImpl}, native {fmt tNative}, \
     speedup {(tImpl / tNative * 10).round / 10}x (checksums {checksum yImpl} / {checksum yNative})"
 
@@ -86,9 +86,11 @@ def benchGemm (n reps : Nat) : IO Unit := do
   let map := FinHTupleMap.rowMajorMap h(n, n)
   let hc := FinHTupleMap.injective_rowMajorMap h(n, n)
   let (tImpl, cImpl) ← timeLoop reps C fun C =>
-    ArrayType.tensorGemm alpha beta A map B map C map hc
+    ArrayType.tensorGemm false false alpha (some beta) A map.unitBatch B map.unitBatch C map.unitBatch
+      (FinHTupleMap.injective_unitBatch hc)
   let (tNative, cNative) ← timeLoop reps C fun C =>
-    Complex64.tensorGemm alpha beta A map B map C map hc
+    Complex64.tensorGemm false false alpha (some beta) A map.unitBatch B map.unitBatch C map.unitBatch
+      (FinHTupleMap.injective_unitBatch hc)
   IO.println s!"GEMM {n}x{n}: Lean impl {fmt tImpl}, native {fmt tNative}, \
     speedup {(tImpl / tNative * 10).round / 10}x (checksums {checksum cImpl} / {checksum cNative})"
 

@@ -62,28 +62,38 @@ def dotCase {r : Rank} {m n : Nat} {shape : Shape r} (name : String)
   check s!"dot {name}" d
   return d
 
+/-- `A` conjugated (`conjA`) and `beta := none` are options of the case, `false`/`some beta` by
+default. -/
 def gemvCase {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (name : String)
     (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor Complex64 (Fin yn)) (ymap : Layout rows h(yn))
-    (hymap : ymap.Injective) : IO Float := do
-  let native := Complex64.tensorGemv alpha beta A amap x xmap y ymap hymap
-  let ref := NumLean.Vector.tensorGemv alpha beta A.toVector amap x.toVector xmap y.toVector ymap hymap
-  let impl := ArrayType.tensorGemv alpha beta A amap x xmap y ymap hymap
+    (hymap : ymap.Injective) (conjA : Bool := false) (bo : Option Complex64 := some beta) :
+    IO Float := do
+  let native := Complex64.tensorGemv conjA alpha bo A amap x xmap y ymap hymap
+  let ref := NumLean.Vector.tensorGemv conjA alpha bo A.toVector amap x.toVector xmap y.toVector ymap hymap
+  let impl := ArrayType.tensorGemv conjA alpha bo A amap x xmap y ymap hymap
   let d := max (vecDiff native ref) (vecDiff native impl.toVector)
   check s!"GEMV {name}" d
   return d
 
+/-- Unbatched layouts, given a rank-0 batch through `unitBatch`; `conjA`, `conjB` and
+`beta := none` are options of the case, `false`/`some beta` by default. -/
 def gemmCase {an bn cn : Nat} {ri rj rk : Rank}
     {is : Shape ri} {js : Shape rj} {ks : Shape rk} (name : String)
     (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod is ks) h(an))
     (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod ks js) h(bn))
     (C : Tensor Complex64 (Fin cn)) (cmap : Layout (.prod is js) h(cn))
-    (hcmap : cmap.Injective) : IO Float := do
-  let native := Complex64.tensorGemm alpha beta A amap B bmap C cmap hcmap
-  let ref := NumLean.Vector.tensorGemm alpha beta A.toVector amap B.toVector bmap C.toVector cmap hcmap
-  let impl := ArrayType.tensorGemm alpha beta A amap B bmap C cmap hcmap
+    (hcmap : cmap.Injective) (conjA conjB : Bool := false) (bo : Option Complex64 := some beta) :
+    IO Float := do
+  let hc := FinHTupleMap.injective_unitBatch hcmap
+  let native := Complex64.tensorGemm conjA conjB alpha bo A amap.unitBatch B bmap.unitBatch C
+    cmap.unitBatch hc
+  let ref := NumLean.Vector.tensorGemm conjA conjB alpha bo A.toVector amap.unitBatch
+    B.toVector bmap.unitBatch C.toVector cmap.unitBatch hc
+  let impl := ArrayType.tensorGemm conjA conjB alpha bo A amap.unitBatch B bmap.unitBatch C
+    cmap.unitBatch hc
   let d := max (vecDiff native ref) (vecDiff native impl.toVector)
   check s!"GEMM {name}" d
   return d
@@ -93,7 +103,7 @@ def sharedOutputUnchanged : Bool :=
   let A := mkVec 4 1
   let x := mkVec 2 2
   let y := mkVec 2 3
-  let y' := Complex64.tensorGemv alpha beta A (FinHTupleMap.rowMajorMap h(2, 2))
+  let y' := Complex64.tensorGemv false alpha (some beta) A (FinHTupleMap.rowMajorMap h(2, 2))
     x (FinHTupleMap.rowMajorMap h(2)) y (FinHTupleMap.rowMajorMap h(2))
     (FinHTupleMap.injective_rowMajorMap _)
   vecDiff y (mkVec 2 3).toVector == 0 && vecDiff y' y.toVector != 0
@@ -178,6 +188,38 @@ def runKernels : IO Unit := do
     (mkVec 210 46) (FinHTupleMap.rowMajorMap (h(3).prod h(7, 10)))
     (mkVec 350 47) (FinHTupleMap.rowMajorMap (h(7, 10).prod h(5)))
     (mkVec 15 48) (FinHTupleMap.rowMajorMap h(3, 5)) (FinHTupleMap.injective_rowMajorMap _))
+  -- conjugated operands and `beta := none` (`C` is not read)
+  maxDiff := max maxDiff (← gemvCase "conjA 7x13"
+    (mkVec 91 60) (FinHTupleMap.rowMajorMap h(7, 13))
+    (mkVec 13 61) (FinHTupleMap.rowMajorMap h(13))
+    (mkVec 7 62) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _)
+    (conjA := true))
+  maxDiff := max maxDiff (← gemvCase "beta none 7x13"
+    (mkVec 91 63) (FinHTupleMap.rowMajorMap h(7, 13))
+    (mkVec 13 64) (FinHTupleMap.rowMajorMap h(13))
+    (mkVec 7 65) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _)
+    (bo := none))
+  maxDiff := max maxDiff (← gemvCase "conjA, beta none, transposed 10x4"
+    (mkVec 40 66) (FinHTupleMap.colMajorMap h(10, 4))
+    (mkVec 4 67) (FinHTupleMap.rowMajorMap h(4))
+    (mkVec 10 68) (FinHTupleMap.rowMajorMap h(10)) (FinHTupleMap.injective_rowMajorMap _)
+    (conjA := true) (bo := none))
+  for (ca, cb) in [(true, false), (false, true), (true, true)] do
+    maxDiff := max maxDiff (← gemmCase s!"conj {ca} {cb} 5x7x3"
+      (mkVec 35 69) (FinHTupleMap.rowMajorMap h(5, 7))
+      (mkVec 21 70) (FinHTupleMap.colMajorMap h(7, 3))
+      (mkVec 15 71) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _)
+      ca cb)
+    maxDiff := max maxDiff (← gemmCase s!"conj {ca} {cb}, beta none, 3x70x9"
+      (mkVec 210 72) (FinHTupleMap.rowMajorMap h(3, 70))
+      (mkVec 630 73) (FinHTupleMap.colMajorMap h(70, 9))
+      (mkVec 27 74) (FinHTupleMap.rowMajorMap h(3, 9)) (FinHTupleMap.injective_rowMajorMap _)
+      ca cb none)
+  maxDiff := max maxDiff (← gemmCase "beta none 5x7x3"
+    (mkVec 35 75) (FinHTupleMap.rowMajorMap h(5, 7))
+    (mkVec 21 76) (FinHTupleMap.rowMajorMap h(7, 3))
+    (mkVec 15 77) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _)
+    false false none)
   unless sharedOutputUnchanged do
     throw <| IO.userError "Complex64 native kernel test failed: shared output buffer was mutated"
   IO.println s!"Complex64 native kernels: max relative diff {maxDiff} (bit-exact: {maxDiff == 0}), tolerance 4 * 2^-52"

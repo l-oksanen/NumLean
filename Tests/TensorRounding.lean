@@ -39,11 +39,11 @@ theorem Float.tensorGemv_err {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {
     (y : Tensor Float (Fin yn)) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) (i : FinHTuple rows)
     (hfin : ROps.IsFinite ((TensorRingOps.tensorGemv (Ks := Buffer Float) (K := Float)
-      alpha beta A amap x xmap y ymap
+      false alpha (some beta) A amap x xmap y ymap
       hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
     (hn : (((cols.numel + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     |toReal ((TensorRingOps.tensorGemv (Ks := Buffer Float) (K := Float)
-          alpha beta A amap x xmap y ymap
+          false alpha (some beta) A amap x xmap y ymap
           hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
         (toReal alpha *
             (∑ j : FinHTuple cols,
@@ -59,7 +59,7 @@ theorem Float.tensorGemv_err {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (cols.numel - 1)) *
             |toReal alpha| * cols.numel + 2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Buffer Float) (R := Float)
-    alpha beta A amap x xmap y ymap hymap i hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
+    false alpha (some beta) A amap x xmap y ymap hymap i hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
   rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
 /-- `tensorDot` on `Buffer Float` with the constants filled in. -/
