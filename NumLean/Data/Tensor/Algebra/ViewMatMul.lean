@@ -25,7 +25,13 @@ with `LawfulTensorRingOps`):
 * `getElem_batchMatMul_toView`: the entry formula `∑ j, A[s, i, j] * B[s, j, l]` of the batched
   product `View.batchMatMul`, and `batchMatMul_toView : View.batchMatMul A.toView.toView
   B.toView.toView = A.batchMatMul B`, from it and `getElem_batchMatMul`
-  (`BatchConjMatMul.lean`).
+  (`BatchConjMatMul.lean`);
+* `getElem_conjTransposeMatMul_toView`, `getElem_matMulConjTranspose_toView`: the entry formulas
+  `∑ j, star A[j, i] * B[j, l]` and `∑ j, A[i, j] * star B[l, j]` of `View.conjTransposeMatMul`
+  and `View.matMulConjTranspose`, which read the transposed operand through the swap of its two
+  axes with the conjugation flag of the kernel, and `conjTransposeMatMul_toView`,
+  `matMulConjTranspose_toView`, the equations with the `Tensor` products
+  (`getElem_conjTransposeMatMul`, `getElem_matMulConjTranspose`).
 
 The `Tensor` products (`Algebra/VMul.lean`) call the same kernels, but on their own operand
 layouts (cast row- and column-major layouts instead of the linearized view layouts), which agree
@@ -233,5 +239,85 @@ theorem batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S × J ×
   exact (getElem_batchMatMul A B s i l).symm
 
 end BatchMatMul
+
+section ConjTransposeMatMul
+
+variable {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
+
+/-- Entry `(i, l)` of the `View` product `Aᴴ B` at identity views is `∑ j, star A[j, i] * B[j, l]`. -/
+theorem getElem_conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R (J × L))
+    (i : I) (l : L) :
+    (View.conjTransposeMatMul A.toView.toView B.toView.toView)[i, l] =
+      ∑ j : J, star (A[j, i]) * B[j, l] := by
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
+  have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank := lrank)
+  rw [getElem_eq_getElem_flat]
+  simp only [View.conjTransposeMatMul, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  obtain ⟨a, ha⟩ : ∃ a : FinHTuple ishape, a.val.rowMajorIndex ishape = (toFin i).1 :=
+    ⟨fromFin (Fin.cast hi (toFin i)), by simp⟩
+  obtain ⟨b, hb⟩ : ∃ b : FinHTuple lshape, b.val.rowMajorIndex lshape = (toFin l).1 :=
+    ⟨fromFin (Fin.cast hl (toFin l)), by simp⟩
+  have hw :
+      (toFin (i, l)).1 = (toFin ((⟨h(), trivial⟩ : FinHTuple h()).prod (a.prod b)) : Nat) := by
+    rw [val_toFin_finHTuple]
+    simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, ha, hb, ← hl]
+  rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, get_tensorGemmNew]
+  simp only [starIf_true, starIf_false, one_mul, FinHTupleMap.eval_unitBatch]
+  rw [← FinHTuple.sum_fromFin jshape]
+  have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := jrank)
+  rw [← IndexType.sum_fromFin (fun j => star (A[(j, i)]) * B[(j, l)]), ← Fin.sum_congr' _ hj]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
+  refine congrArg₂ (· * ·) (congrArg star ?_) ?_ <;> apply getElem_nat_congr
+  · refine (eval_id_comp_swap_linearize _ _).trans ?_
+    simp [toFin, ha, ← hi]
+  · refine (eval_id_linearize_prod _ _).trans ?_
+    simp [toFin, hb, ← hl]
+
+/-- Entry `(i, l)` of the `View` product `A Bᴴ` at identity views is `∑ j, A[i, j] * star B[l, j]`. -/
+theorem getElem_matMulConjTranspose_toView (A : Tensor R (I × J)) (B : Tensor R (L × J))
+    (i : I) (l : L) :
+    (View.matMulConjTranspose A.toView.toView B.toView.toView)[i, l] =
+      ∑ j : J, A[i, j] * star (B[l, j]) := by
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
+  have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank := lrank)
+  rw [getElem_eq_getElem_flat]
+  simp only [View.matMulConjTranspose, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  obtain ⟨a, ha⟩ : ∃ a : FinHTuple ishape, a.val.rowMajorIndex ishape = (toFin i).1 :=
+    ⟨fromFin (Fin.cast hi (toFin i)), by simp⟩
+  obtain ⟨b, hb⟩ : ∃ b : FinHTuple lshape, b.val.rowMajorIndex lshape = (toFin l).1 :=
+    ⟨fromFin (Fin.cast hl (toFin l)), by simp⟩
+  have hw :
+      (toFin (i, l)).1 = (toFin ((⟨h(), trivial⟩ : FinHTuple h()).prod (a.prod b)) : Nat) := by
+    rw [val_toFin_finHTuple]
+    simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, ha, hb, ← hl]
+  rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, get_tensorGemmNew]
+  simp only [starIf_true, starIf_false, one_mul, FinHTupleMap.eval_unitBatch]
+  rw [← FinHTuple.sum_fromFin jshape]
+  have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := jrank)
+  rw [← IndexType.sum_fromFin (fun j => A[(i, j)] * star (B[(l, j)])), ← Fin.sum_congr' _ hj]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
+  refine congrArg₂ (· * ·) ?_ (congrArg star ?_) <;> apply getElem_nat_congr
+  · refine (eval_id_linearize_prod _ _).trans ?_
+    simp [toFin, ha, ← hj]
+  · refine (eval_id_comp_swap_linearize _ _).trans ?_
+    simp [toFin, hb, ← hj]
+
+/-- At identity views, the `View` product `Aᴴ B` is the `Tensor` product. -/
+theorem conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R (J × L)) :
+    View.conjTransposeMatMul A.toView.toView B.toView.toView = A.conjTransposeMatMul B := by
+  ext ⟨i, l⟩
+  rw [getElem_conjTransposeMatMul_toView]
+  exact (getElem_conjTransposeMatMul A B i l).symm
+
+/-- At identity views, the `View` product `A Bᴴ` is the `Tensor` product. -/
+theorem matMulConjTranspose_toView (A : Tensor R (I × J)) (B : Tensor R (L × J)) :
+    View.matMulConjTranspose A.toView.toView B.toView.toView = A.matMulConjTranspose B := by
+  ext ⟨i, l⟩
+  rw [getElem_matMulConjTranspose_toView]
+  exact (getElem_matMulConjTranspose A B i l).symm
+
+end ConjTransposeMatMul
 
 end NumLean.Tensor.View

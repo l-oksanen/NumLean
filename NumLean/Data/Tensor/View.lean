@@ -435,6 +435,40 @@ def matMul (A : View R (I × J) IA) (B : View R (J × L) IB) : Tensor R (I × L)
     B.data.flat (bmap.cast _ _ rfl (by simp [← hib])).unitBatch
   Tensor.ofFlat (data.reindex (J := Fin (nI * nL * 1)) (by simp [HTuple.numel, ← hi, ← hl]))
 
+/-- `Aᴴ B` of views into a fresh dense tensor: entry `(i, l)` is `∑ j, star A[j, i] * B[j, l]`.
+One `tensorGemmNew` with the conjugation flag on `A`, whose layout is read through the swap of its
+two axes, as `View.vecMatMul` reads its matrix. -/
+def conjTransposeMatMul (A : View R (J × I) IA) (B : View R (J × L) IB) : Tensor R (I × L) :=
+  let swap : Layout (ishape.prod jshape) (jshape.prod ishape) :=
+    (FinHTupleMap.sndMap ishape jshape).prod (FinHTupleMap.fstMap ishape jshape)
+  let amap := (A.layout.comp swap).linearizeRowMajor
+  let bmap := B.layout.linearizeRowMajor
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hib := TensorIndexTypeOfRank.card_eq_numel (I := IB) (rank:= ibrank)
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank:= irank)
+  have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank:= lrank)
+  let data := TensorRingOps.tensorGemmNew true false (1 : R)
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia])).unitBatch
+    B.data.flat (bmap.cast _ _ rfl (by simp [← hib])).unitBatch
+  Tensor.ofFlat (data.reindex (J := Fin (nI * nL * 1)) (by simp [HTuple.numel, ← hi, ← hl]))
+
+/-- `A Bᴴ` of views into a fresh dense tensor: entry `(i, l)` is `∑ j, A[i, j] * star B[l, j]`.
+One `tensorGemmNew` with the conjugation flag on `B`, whose layout is read through the swap of its
+two axes. -/
+def matMulConjTranspose (A : View R (I × J) IA) (B : View R (L × J) IB) : Tensor R (I × L) :=
+  let swap : Layout (jshape.prod lshape) (lshape.prod jshape) :=
+    (FinHTupleMap.sndMap jshape lshape).prod (FinHTupleMap.fstMap jshape lshape)
+  let amap := A.layout.linearizeRowMajor
+  let bmap := (B.layout.comp swap).linearizeRowMajor
+  have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
+  have hib := TensorIndexTypeOfRank.card_eq_numel (I := IB) (rank:= ibrank)
+  have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank:= irank)
+  have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank:= lrank)
+  let data := TensorRingOps.tensorGemmNew false true (1 : R)
+    A.data.flat (amap.cast _ _ rfl (by simp [← hia])).unitBatch
+    B.data.flat (bmap.cast _ _ rfl (by simp [← hib])).unitBatch
+  Tensor.ofFlat (data.reindex (J := Fin (nI * nL * 1)) (by simp [HTuple.numel, ← hi, ← hl]))
+
 /-- The batched product of views into a fresh dense tensor: slice `s` is `A[s] *ᵥ B[s]`. A shared
 operand is a view whose layout ignores the batch coordinate. One `tensorGemmNew` on the linearized
 layouts of the operands, whose source `sshape.prod (ishape.prod jshape)` is already the batched
