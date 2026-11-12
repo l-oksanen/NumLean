@@ -180,6 +180,19 @@ the check above passes.
   closed constant (the first push copies it), as it does in `layoutGatherImpl`; a runtime shape is not affected.
 - The native Complex64 instance runs the existing kernel on `Bytes.allocUninit` with `hasBeta = false`, so there is no C
   change. (Until that step the instance uses the generic `ArrayType.*`.)
+- IR check: `Tests/MatMulNoFill.lean`, a `run_meta` with `NumLean.CodegenCheck` on `matMulF64` (`A *ᵥ B` at `Float64`, sizes
+  as arguments so that `emptyWithCapacity` is not hoisted into a shared closed constant) and the control
+  `masterMatMulF64` (the master formula: `tensorGemm … (some 0)` on `Tensor.replicate 0`). Both are defined before
+  `sizeCase`/`suite`, so the compiler's specializations are created under their names (the family of a declaration is
+  found by name; a specialization already made for an earlier `*ᵥ` in the module is reused under that name instead), and
+  the control is not named `matMulF64…` for the same reason (the family of `matMulF64` is the names containing it). It
+  asserts: (1) the family of `matMulF64` has `gemmBatchStrided`/`gemmRowsStrided`/`gemmColsStrided`/`mulAddStrided` with
+  `Float.mul`/`Float.add`; (2) it has none of `replicate`, `ofUFn`, `allocUninit`, `unshareUninit` (the control's fill);
+  (3) exactly one `ByteArray.emptyWithCapacity` and no other array allocation (`mkEmpty`, `Array.emptyWithCapacity`);
+  the loops (specializations of the four loop names) pass `assertHotPath` with only the `Nat.shiftRight`/`Nat.mul`/`Bytes`
+  push operations allowed, and the family has no `pap`/`app`; (4) the control's family contains `Tensor.replicate`,
+  `Buffer.ofUFn.loop` and `Bytes.allocUninit` and no `emptyWithCapacity`, so the needles of (2) are not stale. Pointing
+  the assertion of (2) at the control makes the build fail on `replicate`.
 - Expected bit-equality with master: the old `matMul` filled `0` and ran `some 0`, i.e. `s + 0 * c` with `c = +0`. A
   fold from `+0` is never `-0`, so `s + 0 * 0 = s`, and the new product (`none`) returns the same bits.
 

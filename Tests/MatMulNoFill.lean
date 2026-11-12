@@ -1,7 +1,9 @@
 module
 
 public import NumLean
+public import NumLean.Meta.CodegenCheck
 public meta import NumLean
+public meta import NumLean.Meta.CodegenCheck
 
 /-! `*ᵥ` without the zero fill, bit for bit against the formulas of the previous implementation.
 
@@ -25,6 +27,70 @@ namespace NumLean.Tests.MatMulNoFill
 set_option backward.do.legacy false
 
 open NumLean Tensor TensorRingOps
+
+/-! ### IR: one allocation, no fill pass
+
+The final IR of `matMul` at `Float64` (checked on the module that defines the wrapper, with
+`NumLean.CodegenCheck`), against a control with the formula of the previous implementation. -/
+
+section IR
+
+open NumLean.CodegenCheck
+
+/-- `A *ᵥ B` at `Float64`, with the sizes as arguments so that no constant is hoisted out of the
+function (a closed `emptyWithCapacity` would be a shared constant, copied by its first push). -/
+@[noinline] def matMulF64 (n k m : Nat) (A : @& Float64^[n, k]) (B : @& Float64^[k, m]) :
+    Float64^[n, m] :=
+  A *ᵥ B
+
+/-- The control: the formula of the previous implementation, `tensorGemm … (some 0)` on
+`Tensor.replicate 0`, which fills the destination with zeros before the GEMM. -/
+@[noinline] def masterMatMulF64 (n k m : Nat) (A : @& Float64^[n, k]) (B : @& Float64^[k, m]) :
+    Float64^[n, m] :=
+  let amap := ((Layout.rowMajor h(n, k)).cast h(n, k) _).unitBatch
+  let bmap := ((Layout.rowMajor h(k, m)).cast h(k, m) _).unitBatch
+  let cmap := ((Layout.rowMajor h(n, m)).cast h(n, m) _).unitBatch
+  ofFlat (tensorGemm (Ks := Buffer Float) false false (1 : Float) (some 0)
+    A.flat amap B.flat bmap (Tensor.replicate (I := Fin (n * m * 1)) (0 : Float)) cmap
+    (by grind))
+
+run_meta do
+  -- 1. The GEMM loops are specialized into the family of `matMulF64` (the compiler emitted
+  -- `…gemmBatchStrided._at_…matMulF64.spec_…`), with the scalar operations inlined.
+  assertIRHas ``matMulF64
+    ["gemmBatchStrided", "gemmRowsStrided", "gemmColsStrided", "mulAddStrided", "Float.mul",
+     "Float.add"] (family := true) (boxed := false)
+  -- 2. No fill: nothing of what the control's fill is made of (`Tensor.replicate`, the
+  -- `Buffer.ofUFn.loop` that writes the zeros, the uninitialised allocation it fills).
+  assertIRLacks ``matMulF64 ["replicate", "ofUFn", "allocUninit", "unshareUninit"]
+    (family := true) (boxed := false)
+  -- 3. One allocation of the result: the single `emptyWithCapacity` of the output, and no other
+  -- array allocation; the entries are pushed, in the loops, by `Bytes.shrink`/`pushZeros`/`writeFloat`.
+  unless (← countIn ``matMulF64 "ByteArray.emptyWithCapacity") == 1 do
+    throwError "matMulF64: expected exactly one ByteArray.emptyWithCapacity in the family"
+  assertIRLacks ``matMulF64 ["mkEmpty", ":= Array.emptyWithCapacity", "Array.mkArray", "FloatArray"]
+    (family := true) (boxed := false)
+  -- The loops: no closure call, no boxing, no allocation (the pushes only touch the exclusive
+  -- result; `Nat` arithmetic of a push is the size in elements, `Nat.shiftRight`/`Nat.mul`).
+  assertIRLacks ``matMulF64 ["pap ", "app "] (family := true) (boxed := false)
+  for d in ← irDeclsOfFamily ``matMulF64 (boxed := false) (closed := false) do
+    let n := d.name.toString
+    if ["gemmBatchStrided", "gemmRowsStrided", "gemmColsStrided", "mulAddStrided"].any
+        (containsStr n) then
+      assertHotPath d.name (allow := ["Nat.shiftRight", "Nat.mul", "Bytes.shrink",
+        "Bytes.pushZeros", "Bytes.writeFloat", "ByteArray.size"]) (family := false)
+
+run_meta do
+  -- 4. The control has the fill (so the needles of 2 are not stale) and no `emptyWithCapacity`:
+  -- it allocates the zero destination with `Tensor.replicate` and writes the result in place.
+  assertIRHas ``masterMatMulF64 ["Tensor.replicate", "Buffer.ofUFn.loop", "Bytes.allocUninit"]
+    (family := true) (boxed := false)
+  unless (← countIn ``masterMatMulF64 "ByteArray.emptyWithCapacity") == 0 do
+    throwError "masterMatMulF64: unexpected ByteArray.emptyWithCapacity"
+  assertIRHas ``masterMatMulF64 ["gemmBatchStrided", "gemmColsStrided"] (family := true)
+    (boxed := false)
+
+end IR
 
 /-- Deterministic pseudo-random values in `[-1, 1)`. -/
 def rand (seed i : Nat) : Float :=
