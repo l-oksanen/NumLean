@@ -84,6 +84,26 @@ def batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) : Tens
   ofFlat ((tensorGemmNew false false (1 : R) A.flat amap B.flat bmap).reindex
     (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel]))
 
+/-- The conjugate-transpose product `Aᴴ B`: entry `(i, l)` is `∑ j, star A[j, i] * B[j, l]`.
+`A` is read through a column-major layout, which is the transpose of its row-major storage, and
+conjugated inside the kernel. -/
+def conjTransposeMatMul (A : Tensor R (J × I)) (B : Tensor R (J × L)) : Tensor R (I × L) :=
+  let amap := ((Layout.colMajor h(nI, nJ)).cast h(nI, nJ) h(nJ * nI * 1) rfl
+    (by simp [HTuple.numel]; ring)).unitBatch
+  let bmap := ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) _).unitBatch
+  ofFlat ((tensorGemmNew true false (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nI * nL * 1)) ((Nat.one_mul _).trans (Nat.mul_one _).symm))
+
+/-- The product `A Bᴴ`: entry `(i, l)` is `∑ j, A[i, j] * star B[l, j]`. `B` is read through a
+column-major layout, which is the transpose of its row-major storage, and conjugated inside the
+kernel. -/
+def matMulConjTranspose (A : Tensor R (I × J)) (B : Tensor R (L × J)) : Tensor R (I × L) :=
+  let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).unitBatch
+  let bmap := ((Layout.colMajor h(nJ, nL)).cast h(nJ, nL) h(nL * nJ * 1) rfl
+    (by simp [HTuple.numel]; ring)).unitBatch
+  ofFlat ((tensorGemmNew false true (1 : R) A.flat amap B.flat bmap).reindex
+    (J := Fin (nI * nL * 1)) ((Nat.one_mul _).trans (Nat.mul_one _).symm))
+
 /-- Slice `s` of the result is `A *ᵥ B[s]`; `A` is shared by every batch entry. -/
 def batchMatMulSharedLeft (A : Tensor R (I × J)) (B : Tensor R (S × J × L)) : Tensor R (S × I × L) :=
   let amap := ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) _).comp
