@@ -269,6 +269,101 @@ theorem tensorGemm_conj_eq [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
     tensorGemm false false alpha beta A amap B bmap C cmap hcmap := by
   simp only [tensorGemm, starIf, hstar, ite_self, Bool.false_eq_true]
 
+/-- The fresh-output `tensorGemv` equals `tensorGemv` at `none` into any destination `y` with the
+row-major layout: the destination is never read and the layout covers every entry. -/
+theorem tensorGemvNew_eq_tensorGemv [AddCommMonoid K] [Mul K] [Star K] {an xn : Nat}
+    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) (y : Vector K rows.numel) :
+    tensorGemvNew conjA alpha A amap x xmap
+    =
+    tensorGemv conjA alpha none A amap x xmap y
+      (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows) := by
+  apply Vector.ext
+  intro idx hidx
+  have h := FinHTupleMap.mem_rangeNat_rowMajorMap rows hidx
+  unfold tensorGemvNew
+  rw [getElem_tensorGemv, getElem_tensorGemv]
+  simp only [h, ↓reduceDIte]
+
+/-- The fresh-output `tensorGemm` equals `tensorGemm` at `none` into any destination `C` with the
+row-major layout: the destination is never read and the layout covers every entry. -/
+theorem tensorGemmNew_eq_tensorGemm [AddCommMonoid K] [Mul K] [Star K] {an bn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Vector K (bs.prod (is.prod js)).numel) :
+    tensorGemmNew conjA conjB alpha A amap B bmap
+    =
+    tensorGemm conjA conjB alpha none A amap B bmap C
+      (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
+      (FinHTupleMap.injective_rowMajorMap _) := by
+  apply Vector.ext
+  intro idx hidx
+  have h := FinHTupleMap.mem_rangeNat_rowMajorMap (bs.prod (is.prod js)) hidx
+  unfold tensorGemmNew
+  rw [getElem_tensorGemm, getElem_tensorGemm]
+  simp only [h, ↓reduceDIte]
+
+/-- Entry `i` of `tensorGemvNew`, at the flat row-major index of `i`. -/
+theorem getElem_tensorGemvNew [AddCommMonoid K] [Mul K] [Star K] {an xn : Nat}
+    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    (tensorGemvNew conjA alpha A amap x xmap)[(FinHTupleMap.rowMajorMap rows i : Nat)]
+    =
+    alpha * ∑ j : FinHTuple cols, starIf conjA A[amap (i.prod j)] * x[xmap j] := by
+  unfold tensorGemvNew
+  rw [getElem_tensorGemv]
+  simp only [FinHTupleMap.mem_rangeNat_eval, ↓reduceDIte,
+    FinHTupleMap.rangeNatInv_eval _ _ (FinHTupleMap.injective_rowMajorMap rows)]
+
+/-- Entry `(b, i, j)` of `tensorGemmNew`, at the flat row-major index of `(b, i, j)`. -/
+theorem getElem_tensorGemmNew [AddCommMonoid K] [Mul K] [Star K] {an bn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    (tensorGemmNew conjA conjB alpha A amap B bmap)[(FinHTupleMap.rowMajorMap
+      (bs.prod (is.prod js)) (b.prod (i.prod j)) : Nat)]
+    =
+    alpha * ∑ k : FinHTuple ks,
+      starIf conjA A[amap (b.prod (i.prod k))] * starIf conjB B[bmap (b.prod (k.prod j))] := by
+  unfold tensorGemmNew
+  rw [getElem_tensorGemm]
+  simp only [FinHTupleMap.mem_rangeNat_eval, ↓reduceDIte,
+    FinHTupleMap.rangeNatInv_eval _ _ (FinHTupleMap.injective_rowMajorMap _)]
+  rfl
+
+/-- At a scalar with `star x = x` the conjugation flag of `tensorGemvNew` changes nothing. -/
+theorem tensorGemvNew_conj_eq [Add K] [Mul K] [Zero K] [Star K] {an xn : Nat}
+    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (hstar : ∀ x : K, star x = x) (conjA : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) :
+    tensorGemvNew conjA alpha A amap x xmap
+    =
+    tensorGemvNew false alpha A amap x xmap := by
+  simp only [tensorGemvNew, tensorGemv_conj_eq hstar conjA]
+
+/-- At a scalar with `star x = x` the conjugation flags of `tensorGemmNew` change nothing. -/
+theorem tensorGemmNew_conj_eq [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (hstar : ∀ x : K, star x = x) (conjA conjB : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    tensorGemmNew conjA conjB alpha A amap B bmap
+    =
+    tensorGemmNew false false alpha A amap B bmap := by
+  simp only [tensorGemmNew, tensorGemm_conj_eq hstar conjA conjB]
+
 /-! ## Elementwise kernels at tuple indices
 
 `getElem_tensor*_eval` read a kernel's output at `ymap i`, the application

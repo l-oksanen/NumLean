@@ -106,6 +106,36 @@ theorem getElem_tensorGemm_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn cn 
   simp only [LawfulFold.fold_eq_foldl]
   rfl
 
+theorem getElem_tensorGemvNew_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an xn : Nat}
+    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    (tensorGemvNew conjA alpha A amap x xmap)[(FinHTupleMap.rowMajorMap rows i : Nat)]
+    =
+    alpha * (NumLean.entries (0...cols)).foldl
+      (fun acc j =>
+        acc + starIf conjA A[amap (i.prod (FinHTuple.ofEntry j))] * x[xmap (FinHTuple.ofEntry j)]) 0 :=
+  getElem_tensorGemv_eq_foldl conjA alpha none A amap x xmap _ _
+    (FinHTupleMap.injective_rowMajorMap rows) i
+
+theorem getElem_tensorGemmNew_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    (tensorGemmNew conjA conjB alpha A amap B bmap)[(FinHTupleMap.rowMajorMap
+      (bs.prod (is.prod js)) (b.prod (i.prod j)) : Nat)]
+    =
+    alpha * (NumLean.entries (0...ks)).foldl
+      (fun acc k =>
+        acc + starIf conjA A[amap (b.prod (i.prod (FinHTuple.ofEntry k)))] *
+          starIf conjB B[bmap (b.prod ((FinHTuple.ofEntry k).prod j))]) 0 :=
+  getElem_tensorGemm_eq_foldl conjA conjB alpha none A amap B bmap _ _
+    (FinHTupleMap.injective_rowMajorMap _) b i j
+
 end Vector
 
 end NumLean

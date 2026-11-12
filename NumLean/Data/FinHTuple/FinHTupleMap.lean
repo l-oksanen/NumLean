@@ -831,6 +831,12 @@ theorem mem_rangeNat_rowMajorIndex (shape : HTuple Nat p) (i : HTuple Nat p)
     i.rowMajorIndex shape ∈ (rowMajorMap shape).rangeNat := by
   exact ⟨⟨i, hi⟩, by simp⟩
 
+/-- The row-major map is onto `0...shape.numel`: every in-bounds flat index is in its range. -/
+theorem mem_rangeNat_rowMajorMap (shape : HTuple Nat p) {idx : Nat} (hidx : idx < shape.numel) :
+    idx ∈ (rowMajorMap shape).rangeNat := by
+  obtain ⟨i, hi⟩ := (bijective_rowMajorMap shape).2 (⟨h(idx), by simpa using hidx⟩ : FinHTuple h(shape.numel))
+  exact mem_rangeNat_of_eval_eq _ i (by simpa [evalFin] using congrArg (fun t => t.val.toScalar) hi)
+
 @[simp]
 theorem rangeNatInv_rowMajorMap (shape : HTuple Nat p) (i : FinHTuple shape) :
     (rowMajorMap shape).rangeNatInv (i.val.rowMajorIndex shape)

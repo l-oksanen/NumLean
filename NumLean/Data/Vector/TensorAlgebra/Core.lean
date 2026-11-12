@@ -176,3 +176,36 @@ def tensorGemm [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
         match beta with
         | some β => s + β * Cij
         | none => s
+
+
+/-- Matrix vector multiplication into a fresh dense output: the result is the row-major tensor of
+`alpha * op(A) x` over `rows`, where `op(A)` is `A` with every entry replaced by `star a` when `conjA`
+is set. Entry `i` (in the row-major order of `i`) is `alpha * ∑ⱼ op(A)ᵢⱼ xⱼ`.
+
+The `Vector.replicate _ 0` is a placeholder for the destination of `tensorGemv`: with `beta = none`
+it is not read, and the row-major layout covers every entry, so every entry is overwritten. -/
+def tensorGemvNew [Add K] [Mul K] [Zero K] [Star K] {an xn : Nat}
+    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) : Vector K rows.numel :=
+  tensorGemv conjA alpha none A amap x xmap (Vector.replicate _ 0)
+    (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows)
+
+
+/-- Batched matrix matrix multiplication into a fresh dense output: the result is the row-major
+tensor over `(b, i, j)` whose entry `b i j` is `alpha * ∑ₖ op(A[b])ᵢₖ op(B[b])ₖⱼ`, where `op` replaces
+every entry by its `star` when the flag `conjA`, `conjB` of the operand is set.
+
+The `Vector.replicate _ 0` is a placeholder for the destination of `tensorGemm`: with `beta = none`
+it is not read, and the row-major layout covers every entry, so every entry is overwritten. -/
+def tensorGemmNew [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    Vector K (bs.prod (is.prod js)).numel :=
+  tensorGemm conjA conjB alpha none A amap B bmap (Vector.replicate _ 0)
+    (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
+    (FinHTupleMap.injective_rowMajorMap _)
