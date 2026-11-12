@@ -150,8 +150,10 @@ theorem tensorGemv_conj_eq {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {co
     (y : Tensor R (Fin yn)) (ymap : Layout rows h(yn)) (hymap : ymap.Injective) :
     tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap hymap =
       tensorGemv (Ks := Ks) false alpha beta A amap x xmap y ymap hymap := by
-  simp only [tensorGemv, Vector.tensorGemv, starIf, LawfulRoundingROps.star_eq, ite_self,
-    Bool.false_eq_true]
+  apply Tensor.toVector_injective
+  simp only [toVector_tensorGemv]
+  exact Vector.tensorGemv_conj_eq LawfulRoundingROps.star_eq conjA alpha beta A.toVector amap
+    x.toVector xmap y.toVector ymap hymap
 
 /-- At a real scalar `star` is the identity, so the conjugation flags of `tensorGemm` change
 nothing. -/
@@ -164,8 +166,10 @@ theorem tensorGemm_conj_eq {an bn cn : Nat} {rb ri rj rk : Rank}
     (hcmap : cmap.Injective) :
     tensorGemm (Ks := Ks) conjA conjB alpha beta A amap B bmap C cmap hcmap =
       tensorGemm (Ks := Ks) false false alpha beta A amap B bmap C cmap hcmap := by
-  simp only [tensorGemm, Vector.tensorGemm, starIf, LawfulRoundingROps.star_eq, ite_self,
-    Bool.false_eq_true]
+  apply Tensor.toVector_injective
+  simp only [toVector_tensorGemm]
+  exact Vector.tensorGemm_conj_eq LawfulRoundingROps.star_eq conjA conjB alpha beta A.toVector
+    amap B.toVector bmap C.toVector cmap hcmap
 
 end ArrayType
 

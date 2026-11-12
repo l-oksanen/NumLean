@@ -342,6 +342,37 @@ theorem get_tensorGer_rowMajor
   simp only [hij]
   rfl
 
+/-- At a scalar with `star x = x` the conjugation flag of `tensorGemv` changes nothing. -/
+theorem tensorGemv_conj_eq {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (hstar : ∀ x : K, star x = x) (conjA : Bool) (alpha : K) (beta : Option K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
+    (hymap : ymap.Injective) :
+    tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap hymap
+    =
+    tensorGemv (Ks := Ks) false alpha beta A amap x xmap y ymap hymap := by
+  apply Tensor.toVector_injective
+  rw [LawfulTensorRingOps.toVector_tensorGemv, LawfulTensorRingOps.toVector_tensorGemv]
+  exact Vector.tensorGemv_conj_eq hstar conjA alpha beta A.toVector amap x.toVector xmap
+    y.toVector ymap hymap
+
+/-- At a scalar with `star x = x` the conjugation flags of `tensorGemm` change nothing. -/
+theorem tensorGemm_conj_eq {an bn cn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (hstar : ∀ x : K, star x = x) (conjA conjB : Bool) (alpha : K) (beta : Option K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Tensor K (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
+    (hcmap : cmap.Injective) :
+    tensorGemm (Ks := Ks) conjA conjB alpha beta A amap B bmap C cmap hcmap
+    =
+    tensorGemm (Ks := Ks) false false alpha beta A amap B bmap C cmap hcmap := by
+  apply Tensor.toVector_injective
+  rw [LawfulTensorRingOps.toVector_tensorGemm, LawfulTensorRingOps.toVector_tensorGemm]
+  exact Vector.tensorGemm_conj_eq hstar conjA conjB alpha beta A.toVector amap B.toVector bmap
+    C.toVector cmap hcmap
+
 end RingOps
 
 section CommRing
