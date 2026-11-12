@@ -490,6 +490,20 @@ two sides on this shared machine, which also runs other workflows.
   `cmapSum_eq_foldl_fin`. The maximum modulus of S4 is `x.cmapMax fun z => RCOps.cabs z`. The reindex
   helpers `Tensor.getElem_reindex_of_fin`/`getElem_reindex_to_fin` of `Map.lean` are now public and shared.
 
+- **IR check (exit criterion)** (`Tests/ComplexTensorKernelIR.lean`, `run_meta` assertions in the build): the host
+  `x.cmapMax fun z => RCOps.cabs z` at `Complex64^[1024]` is the specialized `mapMaxStrided` loop
+  (`Float.isNaN`/`Float.decLt` of `ROps.max`, one direct `Complex64.abs` call per element): no `app`, no
+  `pap`, no `KernelExpr`/`ComplexKernelExpr`/`RealKernelExpr` in the family, so there is no closure call per
+  element. `x.cmapSum fun z => re z * re z + im z * im z` is the specialized `mapSumStrided` loop with
+  `Float.mul`/`Float.add` only and passes the whole `assertHotPath` preset. **Leftover of the generic path**:
+  `Complex64.abs` is not inlined, so `cmapMax` builds one `Complex64` constructor
+  (`ctor_0.0.16[NumLean.Complex64.mk]`, from the two `ureadFloat`s, `dec`ed after the call) per element, as the
+  boxed accumulator of Phase 1 was a leftover of the generic path; `@[unbox]` has no effect in Lean 4.35.
+  `assertHotPath` on `maxAbsC64` is pinned with `allow := ["ctor_0.0.16[NumLean.Complex64.mk]"]` and the
+  test checks these are exactly the two violations (one before the loop, one in it). No change to the scalar
+  definitions in this phase; inlining `Complex64.abs` (or specializing it to its two float arguments) would
+  remove it.
+
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.
 
