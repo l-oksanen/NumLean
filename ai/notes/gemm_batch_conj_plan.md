@@ -87,6 +87,24 @@ Workflow-step-build: changed
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings, tests above pass, axiom check standard only.
 
+### Phase 1 decisions
+
+- Argument order (`Vector.tensorGemm`, and the same in `TensorRingOps.tensorGemm`):
+  `tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap`, with `beta : Option K`;
+  `tensorGemv conjA alpha beta A amap x xmap y ymap hymap`. `[Star K]` joins the scalar
+  classes of both.
+- The batch is the first factor of every layout source: `amap : Layout (.prod bs (.prod is ks))`,
+  `bmap : Layout (.prod bs (.prod ks js))`, `cmap : Layout (.prod bs (.prod is js))`. The index of an
+  entry is `b.prod (i.prod j)`. The rank-0 batch (`bs = h()`, the unit shape) is what an unbatched caller passes.
+- Entry of `Vector.tensorGemm`: `s := alpha * fold over k of starIf conjA a * starIf conjB b`, then
+  `match beta with | some β => s + β * Cij | none => s`. `getElem_tensorGemm` (sum form) and
+  `getElem_tensorGemm_eq_foldl` (left fold, at `cmap (b.prod (i.prod j))`) state this.
+- Helper names planned for this phase: `starIf` (`NumLean/Mathlib/Algebra/Star/StarIf.lean`, done
+  in step s1; its import into `NumLean.lean` comes at the end of the phase), `FinHTupleMap.unitBatch`
+  (turns a layout over `.prod is ks` into one over `.prod .unit (.prod is ks)`, the rank-0 batch for callers),
+  `Tensor.walk3` (the three-operand walk of a batched product), and the C entry flags (`conjA`, `conjB` and the
+  batch extents passed to the one exported `numlean_complex64_tensor_gemm`).
+
 ## Phase 2: GEMM and GEMV without the zero fill
 
 - `tensorGemmNew`, `tensorGemvNew` (rule 3) in `TensorRingOps` with their laws; instances (generic, strided,

@@ -4,6 +4,7 @@ public import NumLean.Data.Vector.LayoutMap
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Interfaces.Fold.Lemmas
 public import NumLean.Meta.ForAll
+public import NumLean.Mathlib.Algebra.Star.StarIf
 
 @[expose] public section
 
@@ -106,22 +107,26 @@ def tensorInv [Inv K]
   Layout.map xmap xs fun _ xi => xi⁻¹
 
 
-/-- Matrix vector multiplication. -/
-def tensorGemv [Add K] [Mul K] [Zero K] {an xn yn : Nat}
+/-- Matrix vector multiplication `y ← alpha * op(A) x + beta * y`, where `op(A)` is `A` with every
+entry replaced by `star a` when `conjA` is set. With `beta = none`, `y` is a destination only: it is
+not read and every selected entry is overwritten with `alpha * op(A) x`. -/
+def tensorGemv [Add K] [Mul K] [Zero K] [Star K] {an xn yn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : K)
+    (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
     (x : Vector K xn) (xmap : Layout cols h(xn))
     (y : Vector K yn) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Vector K yn :=
   Layout.map ymap y fun i yi =>
-    alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
-      acc + getElem A (amap (i.val.prod j) : Nat) (by
+    let s := alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
+      acc + starIf conjA (getElem A (amap (i.val.prod j) : Nat) (by
         apply amap.eval_toScalar_lt
-        exact ⟨i.isLt, (HTuple.Range.lt_of_mem_zero_range _hj)⟩) *
+        exact ⟨i.isLt, (HTuple.Range.lt_of_mem_zero_range _hj)⟩)) *
         getElem x (xmap j : Nat) (by
           exact xmap.eval_toScalar_lt_of_mem j _hj))
-    + beta * yi
+    match beta with
+    | some β => s + β * yi
+    | none => s
 
 
 /-- Add an outer product of two vectors to a matrix. -/
@@ -141,23 +146,33 @@ def tensorGer [Add K] [Mul K] {an xn yn : Nat}
             exact ymap.eval_toScalar_lt j _hij.2)
 
 
-/-- Matrix matrix multiplication -/
-def tensorGemm [Add K] [Mul K] [Zero K] {an bn cn : Nat}
-    {ri rj rk : Rank}
-    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (alpha beta : K)
-    (A : Vector K an) (amap : Layout (.prod is ks) h(an))
-    (B : Vector K bn) (bmap : Layout (.prod ks js) h(bn))
-    (C : Vector K cn) (cmap : Layout (.prod is js) h(cn))
+/-- Batched matrix matrix multiplication
+`C[b] ← alpha * op(A[b]) op(B[b]) + beta * C[b]` for every batch index `b` of `bs`.
+
+The batch is the first factor of the source of all three layouts. A layout that ignores the batch
+axis (batch stride `0`) marks an operand shared by all batch entries; `cmap` is injective. A
+conjugation flag `conjA`, `conjB` reads `star a` for the entries of that operand. With
+`beta = none`, `C` is a destination only: it is not read and every selected entry is overwritten
+with `alpha * op(A[b]) op(B[b])`. Each entry is the same left fold over `ks` as in the unbatched
+product. -/
+def tensorGemm [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Vector K cn) (cmap : Layout (.prod bs (.prod is js)) h(cn))
     (_hcmap : cmap.Injective) : Vector K cn :=
-  Layout.map cmap C fun ij Cij =>
-    match ij with
-    | ⟨.prod i j, _hij⟩ =>
-        alpha * (Fold.fold (0...ks) 0 fun k _hk acc =>
-          acc + getElem A (amap (i.prod k) : Nat) (by
+  Layout.map cmap C fun bij Cij =>
+    match bij with
+    | ⟨.prod b (.prod i j), _hij⟩ =>
+        let s := alpha * (Fold.fold (0...ks) 0 fun k _hk acc =>
+          acc + starIf conjA (getElem A (amap (b.prod (i.prod k)) : Nat) (by
             apply amap.eval_toScalar_lt
-            exact ⟨_hij.1, (HTuple.Range.lt_of_mem_zero_range _hk)⟩) *
-            getElem B (bmap (k.prod j) : Nat) (by
+            exact ⟨_hij.1, _hij.2.1, (HTuple.Range.lt_of_mem_zero_range _hk)⟩)) *
+            starIf conjB (getElem B (bmap (b.prod (k.prod j)) : Nat) (by
               apply bmap.eval_toScalar_lt
-              exact ⟨(HTuple.Range.lt_of_mem_zero_range _hk), _hij.2⟩))
-        + beta * Cij
+              exact ⟨_hij.1, (HTuple.Range.lt_of_mem_zero_range _hk), _hij.2.2⟩)))
+        match beta with
+        | some β => s + β * Cij
+        | none => s

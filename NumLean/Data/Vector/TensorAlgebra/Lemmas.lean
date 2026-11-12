@@ -149,27 +149,32 @@ theorem getElem_tensorInv [Inv K]
 
 
 @[simp]
-theorem getElem_tensorGemv [AddCommMonoid K] [Mul K] {an xn yn : Nat}
+theorem getElem_tensorGemv [AddCommMonoid K] [Mul K] [Star K] {an xn yn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (alpha beta : K)
+    (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
     (x : Vector K xn) (xmap : Layout cols h(xn))
     (y : Vector K yn) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) (idx : Nat) (hidx : idx < yn) :
-    (tensorGemv alpha beta A amap x xmap y ymap hymap)[idx]
+    (tensorGemv conjA alpha beta A amap x xmap y ymap hymap)[idx]
     =
     if h : idx ∈ ymap.rangeNat then
       let i := ymap.rangeNatInv idx h
-      alpha * ∑ j : FinHTuple cols, A[amap (i.prod j)] * x[xmap j] + beta * y[idx]
+      let s := alpha * ∑ j : FinHTuple cols, starIf conjA A[amap (i.prod j)] * x[xmap j]
+      match beta with
+      | some β => s + β * y[idx]
+      | none => s
     else
       y[idx] := by
   rw [tensorGemv, Tensor.Layout.getElem_map _ _ _ hymap]
   by_cases h : idx ∈ ymap.rangeNat
   · simp only [h, ↓reduceDIte]
     rw [Fold.fold_eq_sum, zero_add]
-    exact congrArg (fun s => alpha * s + beta * y[idx])
-      (FinHTuple.sum_entries_zeroRange cols
-        (fun j => A[amap ((ymap.rangeNatInv idx h).prod j)] * x[xmap j]))
+    have hs := FinHTuple.sum_entries_zeroRange cols
+        (fun j => starIf conjA A[amap ((ymap.rangeNatInv idx h).prod j)] * x[xmap j])
+    cases beta with
+    | none => exact congrArg (alpha * ·) hs
+    | some β => exact congrArg (fun s => alpha * s + β * y[idx]) hs
   · simp only [h, ↓reduceDIte]
 
 
@@ -199,33 +204,42 @@ theorem getElem_tensorGer [Add K] [Mul K] {an xn yn : Nat}
 
 
 @[simp]
-theorem getElem_tensorGemm [AddCommMonoid K] [Mul K] {an bn cn : Nat}
-    {ri rj rk : Rank}
-    {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (alpha beta : K)
-    (A : Vector K an) (amap : Layout (.prod is ks) h(an))
-    (B : Vector K bn) (bmap : Layout (.prod ks js) h(bn))
-    (C : Vector K cn) (cmap : Layout (.prod is js) h(cn))
+theorem getElem_tensorGemm [AddCommMonoid K] [Mul K] [Star K] {an bn cn : Nat}
+    {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+    (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : Vector K cn) (cmap : Layout (.prod bs (.prod is js)) h(cn))
     (hcmap : cmap.Injective) (idx : Nat) (hidx : idx < cn) :
-    (tensorGemm alpha beta A amap B bmap C cmap hcmap)[idx]
+    (tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap)[idx]
     =
     if h : idx ∈ cmap.rangeNat then
-      let (i, j) := FinHTuple.prodEquiv is js (cmap.rangeNatInv idx h)
-      alpha * ∑ k : FinHTuple ks, A[amap (i.prod k)] * B[bmap (k.prod j)] + beta * C[idx]
+      let (b, ij) := FinHTuple.prodEquiv bs (is.prod js) (cmap.rangeNatInv idx h)
+      let (i, j) := FinHTuple.prodEquiv is js ij
+      let s := alpha * ∑ k : FinHTuple ks,
+        starIf conjA A[amap (b.prod (i.prod k))] * starIf conjB B[bmap (b.prod (k.prod j))]
+      match beta with
+      | some β => s + β * C[idx]
+      | none => s
     else
       C[idx] := by
   rw [tensorGemm, Tensor.Layout.getElem_map _ _ _ hcmap]
   by_cases h : idx ∈ cmap.rangeNat
   · simp only [h, ↓reduceDIte]
-    generalize cmap.rangeNatInv idx h = ij
-    rcases ij with ⟨val, hij⟩
-    cases val with | prod i j =>
-    simp only [FinHTuple.prodEquiv_apply]
-    rw [Fold.fold_eq_sum, zero_add]
-    exact congrArg (fun s => alpha * s + beta * C[idx])
-      (FinHTuple.sum_entries_zeroRange ks
-        (fun k => A[amap ((⟨i, hij.1⟩ : FinHTuple is).prod k)] *
-          B[bmap (k.prod (⟨j, hij.2⟩ : FinHTuple js))]))
+    generalize cmap.rangeNatInv idx h = bij
+    rcases bij with ⟨val, hij⟩
+    cases val with | prod b ij =>
+    cases ij with | prod i j =>
+    have hs := FinHTuple.sum_entries_zeroRange ks
+        (fun k => starIf conjA A[amap ((⟨b, hij.1⟩ : FinHTuple bs).prod
+            ((⟨i, hij.2.1⟩ : FinHTuple is).prod k))] *
+          starIf conjB B[bmap ((⟨b, hij.1⟩ : FinHTuple bs).prod
+            (k.prod (⟨j, hij.2.2⟩ : FinHTuple js)))])
+    simp only []
+    cases beta with
+    | none => rw [Fold.fold_eq_sum, zero_add]; exact congrArg (alpha * ·) hs
+    | some β => rw [Fold.fold_eq_sum, zero_add]; exact congrArg (fun s => alpha * s + β * C[idx]) hs
   · simp only [h, ↓reduceDIte]
 
 /-! ## Elementwise kernels at tuple indices
