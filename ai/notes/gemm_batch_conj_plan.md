@@ -523,17 +523,18 @@ two sides on this shared machine, which also runs other workflows.
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.
 
-## Phase 5: Documentation and downstream notes
+## Phase 5: Documentation and downstream notes [done]
 
-- Interfaces README: the new `tensorGemm` signature (batch, flags), the no-fill methods, complex kernels.
+- [x] Interfaces README: the new `tensorGemm` signature (batch, flags), the no-fill methods, complex kernels.
   Also: the trust bullet in `NumLean/Interfaces/README.md` names only the real model classes as depending on the
   trusted `implemented_by` bodies; add `LawfulComplexModelOps` (now through `LawfulComplexTensorKernelOps`).
-- Downstream notes in this plan note: **NumLeanOpenCL** must update its `TensorRingOps` instance to the new
-  signature (batch = one more grid dimension, conj in the load) and add `tensorGemmNew`, plus the complex kernel
-  printer; **SciLeanFMM**, **SciLeanAMR** call sites (rank-0 batch, `false, false`, `some beta`); **Sympert** can drop
-  workarounds (a), (b1), (c), (d); **LeanAD** G33.
+- [x] Downstream notes in this plan note (section `## Downstream notes`): **NumLeanOpenCL** must update its
+  `TensorRingOps` instance to the new signature (batch = one more grid dimension, conj in the load) and add
+  `tensorGemmNew`, plus the complex kernel printer; **SciLeanFMM**, **SciLeanAMR** call sites (rank-0 batch,
+  `false, false`, `some beta`); **Sympert** can drop workarounds (a), (b1), (c), (d); **LeanAD** G33.
 
 **Exit criterion:** docs and notes written; builds.
+**Met**: `lake build NumLeanAll Tests` passed (3954 jobs); only Markdown changed.
 
 ### Phase 5 decisions
 
