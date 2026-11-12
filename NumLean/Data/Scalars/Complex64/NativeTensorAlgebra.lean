@@ -4,10 +4,12 @@ public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.ArrayType.StridedTensorType
+public import NumLean.Data.ByteRepr.Native
 
 /-! # Native `Complex64` tensor kernels on `Buffer Complex64`
 
-`dot`, `gemv` and `gemm` dispatch to the C kernels in `c/complex64_tensor_ops.c` (bound in
+`dot`, `gemv` and `gemm`, and the fresh-output `gemvNew` and `gemmNew` (on a privately allocated
+uninitialised buffer, `hasBeta := false`), dispatch to the C kernels in `c/complex64_tensor_ops.c` (bound in
 `Complex64.NativeKernels`). The data is passed as the buffers' `ByteArray`s
 (`Buffer.unsafeToByteArray`, no copy) and the results are rebuilt with `Buffer.ofByteArray`; the
 kernels keep the sizes, which the size proofs take on trust (`lcProof`). They accept the same
@@ -93,6 +95,60 @@ unsafe def tensorGemmNative {an bn cn : Nat} {rb ri rj rk : Rank}
     alpha.re alpha.im β.re β.im desc
     (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray B.data)
     (Buffer.unsafeToByteArray C.data)))
+
+/-- Run-time body of `tensorGemvNew`, attached with `@[implemented_by]`: the kernel `Native.gemv`
+with `hasBeta := false` (the parts of `β` are `0`) on a privately allocated output of `rows.numel`
+elements, `Bytes.allocUninit (rows.numel * 16)`, with the output layout `rowMajorMap rows`. The
+descriptor is built as in `tensorGemvNative`. The result bytes are wrapped by `tensorOfData`
+(`Buffer.ofByteArray`).
+
+Trusts, besides what `tensorGemvNative` trusts: with `hasBeta = 0` the kernel stores every entry of
+the output layout (`ax_store`) and reads none (`update_store` does not read `y`), and the row-major
+layout of `rows` covers all `rows.numel` elements, so no uninitialised byte is ever read and every
+byte is written. An empty output is zero bytes. The fresh array is exclusive, so
+`lean_sarray_ensure_exclusive` in the kernel does not copy. -/
+unsafe def tensorGemvNewNative {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn)) :
+    Tensor Complex64 (Fin rows.numel) :=
+  let desc := Array.emptyWithCapacity (5 + 3 * (ra.size + rc.size)) |>.push ra.size |>.push rc.size
+  let desc := cols.pushTo (rows.pushTo desc)
+  let desc := amap.pushTo desc
+  let desc := xmap.pushTo desc
+  let desc := Layout.pushTo (FinHTupleMap.rowMajorMap rows) desc
+  ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemv conjA false
+    alpha.re alpha.im 0 0 desc
+    (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray x.data)
+    (Bytes.allocUninit (rows.numel * 16))))
+
+/-- Run-time body of `tensorGemmNew`, attached with `@[implemented_by]`: the kernel `Native.gemm`
+with `hasBeta := false` (the parts of `β` are `0`) on a privately allocated output of
+`(bs.prod (is.prod js)).numel` elements, `Bytes.allocUninit (n * 16)`, with the output layout
+`rowMajorMap (bs.prod (is.prod js))`. The descriptor is built as in `tensorGemmNative`. The result
+bytes are wrapped by `tensorOfData` (`Buffer.ofByteArray`).
+
+Trusts, besides what `tensorGemmNative` trusts: with `hasBeta = 0` the kernel stores every entry of
+the output layout (`ax_store`) and reads none (`update_store` does not read `C`), and the row-major
+layout covers all `n` elements, so no uninitialised byte is ever read and every byte is written. An
+empty output is zero bytes. The fresh array is exclusive, so `lean_sarray_ensure_exclusive` in the
+kernel does not copy. -/
+unsafe def tensorGemmNewNative {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    Tensor Complex64 (Fin (bs.prod (is.prod js)).numel) :=
+  let desc := Array.emptyWithCapacity (7 + 4 * rb.size + 3 * (ri.size + rj.size + rk.size))
+    |>.push rb.size |>.push ri.size |>.push rj.size |>.push rk.size
+  let desc := ks.pushTo (js.pushTo (is.pushTo (bs.pushTo desc)))
+  let desc := amap.pushTo desc
+  let desc := bmap.pushTo desc
+  let desc := Layout.pushTo (FinHTupleMap.rowMajorMap (bs.prod (is.prod js))) desc
+  ArrayType.tensorOfData (Buffer.ofByteArray (Native.gemm conjA conjB false
+    alpha.re alpha.im 0 0 desc
+    (Buffer.unsafeToByteArray A.data) (Buffer.unsafeToByteArray B.data)
+    (Bytes.allocUninit ((bs.prod (is.prod js)).numel * 16))))
 
 end Complex64
 end NumLean

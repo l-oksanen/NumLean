@@ -17,7 +17,8 @@ parts of a `Complex64`) against
 * the `false, false` call (real scalars ignore the flags);
 * the `some 0` call on a zero destination (`beta := none` on a destination filled with `NaN`).
 * the fresh-output `ArrayType.tensorGemmNew`/`tensorGemvNew` (generic loops, one allocation, entries
-  pushed in walk order) and `TensorRingOps.tensorGemmNew`/`tensorGemvNew` against `ArrayType.tensorGemm`/`tensorGemv … none` on a `NaN` destination at
+  pushed in walk order) and `TensorRingOps.tensorGemmNew`/`tensorGemvNew` (at `Buffer Complex64` the
+  native kernel on a privately allocated uninitialised buffer, bit-equal to the generic loops) against `ArrayType.tensorGemm`/`tensorGemv … none` on a `NaN` destination at
   the row-major layout of the output, and against `Vector.tensorGemmNew`/`tensorGemvNew`, for every
   flag combination, including outputs with an extent-0 axis and an empty `k` group.
 
@@ -345,7 +346,8 @@ def runScalar (S : TestScalar Ks K) (label : String) : IO Unit := do
   for (nr, nc) in [(7, 13), (2, 5), (11, 3)] do
     gemvSuite S s!"{label} {nr}x{nc}" nr nc
   -- fresh output
-  for (ni, nj, nk) in [(3, 5, 7), (1, 4, 3), (5, 9, 6), (2, 13, 70)] do
+  -- (`nj ≥ 4` reaches the native panel path; `nj % 4 ≠ 0` its remainder columns)
+  for (ni, nj, nk) in [(3, 5, 7), (1, 4, 3), (5, 9, 6), (2, 13, 70), (6, 6, 5), (3, 7, 1), (9, 4, 2)] do
     let tag := s!"{label} {ni}x{nj}x{nk}"
     gemmNewSuite S s!"{tag} batch h(3)" h(3) h(ni) h(nj) h(nk)
     gemmNewSuite S s!"{tag} batch h(2,3)" h(2, 3) h(ni) h(nj) h(nk)

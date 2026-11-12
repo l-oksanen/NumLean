@@ -130,4 +130,25 @@ example {r : Rank} {m n : Nat} {shape : Shape r}
       xs xmap ys ymap = Complex64.tensorDot xs xmap ys ymap := by
   with_reducible_and_instances rfl
 
+open Tensor in
+example {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    @TensorRingOps.tensorGemmNew (Buffer Complex64) Complex64 _ _ _ _ inferInstance an bn
+      rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap =
+    Complex64.tensorGemmNew conjA conjB alpha A amap B bmap := by
+  with_reducible_and_instances rfl
+
+open Tensor in
+example {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn)) :
+    @TensorRingOps.tensorGemvNew (Buffer Complex64) Complex64 _ _ _ _ inferInstance an xn
+      ra rc rows cols conjA alpha A amap x xmap =
+    Complex64.tensorGemvNew conjA alpha A amap x xmap := by
+  with_reducible_and_instances rfl
+
 end NumLean.Tests.Complex64TensorAlgebraEval

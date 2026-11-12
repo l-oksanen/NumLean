@@ -7,7 +7,7 @@ public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 /-! # `TensorRingOps` on `Buffer Complex64` with the native kernels
 
 The generic `ArrayType` instance (`instTensorRingOpsOfArrayType`, low priority) with `tensorDot`,
-`tensorGemv` and `tensorGemm` replaced by the C kernels of `c/complex64_tensor_ops.c`: their
+`tensorGemv`, `tensorGemm`, `tensorGemvNew` and `tensorGemmNew` replaced by the C kernels of `c/complex64_tensor_ops.c`: their
 logical bodies are the generic ones, their run-time bodies the native wrappers of
 `Complex64/NativeTensorAlgebra.lean`. `TensorType` and `TensorScatterAddOps` are the generic
 instances. Float64-backed storage has no exact lawful instance, only the rounding-error laws
@@ -51,10 +51,32 @@ def tensorGemm {an bn cn : Nat} {rb ri rj rk : Rank}
     (hcmap : cmap.Injective) : Tensor Complex64 (Fin cn) :=
   ArrayType.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
 
+/-- `alpha * op(A) x` into a fresh dense row-major output over `rows`, run natively on a privately
+allocated uninitialised buffer (`hasBeta = false`: every entry is stored, none is read). -/
+@[implemented_by tensorGemvNewNative]
+def tensorGemvNew {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+    (conjA : Bool) (alpha : Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn)) :
+    Tensor Complex64 (Fin rows.numel) :=
+  ArrayType.tensorGemvNew conjA alpha A amap x xmap
+
+/-- For every batch index `b`, `alpha * op(A[b]) op(B[b])` into a fresh dense row-major output over
+`(b, i, j)`, run natively on a privately allocated uninitialised buffer (`hasBeta = false`: every
+entry is stored, none is read). -/
+@[implemented_by tensorGemmNewNative]
+def tensorGemmNew {an bn : Nat} {rb ri rj rk : Rank}
+    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    (conjA conjB : Bool) (alpha : Complex64)
+    (A : Tensor Complex64 (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    Tensor Complex64 (Fin (bs.prod (is.prod js)).numel) :=
+  ArrayType.tensorGemmNew conjA conjB alpha A amap B bmap
+
 end Complex64
 
-/-- The tensor algebra of `Complex64` tensors: the generic loops, with the native `dot`, `gemv`
-and `gemm`. Default priority, so it is chosen over the low-priority generic instance. -/
+/-- The tensor algebra of `Complex64` tensors: the generic loops, with the native `dot`, `gemv`,
+`gemm`, `gemvNew` and `gemmNew`. Default priority, so it is chosen over the low-priority generic instance. -/
 instance instTensorRingOpsBufferComplex64 : TensorRingOps (Buffer Complex64) Complex64 where
   tensorSum := ArrayType.tensorSum
   tensorAxpy := ArrayType.tensorAxpy
@@ -65,7 +87,7 @@ instance instTensorRingOpsBufferComplex64 : TensorRingOps (Buffer Complex64) Com
   tensorGemv := Complex64.tensorGemv
   tensorGer := ArrayType.tensorGer
   tensorGemm := Complex64.tensorGemm
-  tensorGemvNew := ArrayType.tensorGemvNew
-  tensorGemmNew := ArrayType.tensorGemmNew
+  tensorGemvNew := Complex64.tensorGemvNew
+  tensorGemmNew := Complex64.tensorGemmNew
 
 end NumLean
