@@ -34,9 +34,8 @@ The goal's sort is the type of the tree, so a rule of one sort never applies to 
 (the conclusions have different `eval` heads). The theorem rules are matched at `.reducible`
 transparency, the parameters are compared syntactically.
 
-The binder handling of `compile_kernel` (`evalCompileKernel`) covers only the `IsKernel` goals:
-a complex kernel's default argument must not sit under a binder that the elaborator closes before
-running the tactic (a `fun c =>`, a `do` loop, a `have`).
+`compile_kernel` (`evalCompileKernel`) also handles these goals under binders the elaborator has
+closed (a `fun c =>`, a `do` loop, `have`, `let`), as for `IsKernel`.
 
 Callers need the `meta` import of this module, which `NumLean.Interfaces.Kernel` provides (see
 `Kernel/Compile.lean`).

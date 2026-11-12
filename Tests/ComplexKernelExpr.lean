@@ -338,4 +338,114 @@ def compiledParamTree :=
 #guard_msgs in
 #print axioms compiledParamTree
 
+/-! ### Captures bound inside the term
+
+`compile_kernel` runs after the elaborator has closed the binders of the body (`fun`, `do` loops,
+`have`, `let`); it works there on fresh metavariables for the two counts, the tree and the two
+vectors (`evalCompileKernel`). -/
+
+/-- The value of a compiled unary complex kernel `r` at `v`. -/
+def evalC₁ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
+    (r : ComplexKernelExpr R K 1 nrparam ncparam × (Fin nrparam → R) × (Fin ncparam → K))
+    (v : K) : K :=
+  r.1.eval ![v] r.2.1 r.2.2
+
+/-- A complex scalar bound by a `fun` inside the body is one complex parameter. -/
+def lamC : Complex64 →
+    ComplexKernelExpr Float64 Complex64 1 0 1 × (Fin 0 → Float64) × (Fin 1 → Complex64) :=
+  fun c => compiledC₁ fun z : Complex64 => z * c
+
+example (c : Complex64) : lamC c = (.mul (.var 0) (.param 0), ![], ![c]) := rfl
+
+#guard (lamC ⟨3, -1⟩).1.toCExpr ComplexKernelCNames.cComplex64 == "(v0 * q0)"
+
+/-- Under a `fun` with the counts free too: a complex and a real scalar of the `fun`. -/
+def lamString : Complex64 → Float64 → String :=
+  fun c s => (compiledC₁ fun z : Complex64 => z * c + RCOps.make s (RCOps.im z)).1.toCExpr
+    ComplexKernelCNames.cComplex64
+
+#guard lamString ⟨3, -1⟩ 2 == "((v0 * q0) + CMPLX(p0, cimag(v0)))"
+
+/-- The real sort under a `fun`. -/
+def lamR : Float64 →
+    RealKernelExpr Float64 Complex64 1 1 0 × (Fin 1 → Float64) × (Fin 0 → Complex64) :=
+  fun s => compiledR₁ fun z : Complex64 => RCOps.cabs z * s
+
+example (s : Float64) : lamR s = (.mul (.cabs (.var 0)) (.param 0), ![s], ![]) := rfl
+
+/-- A binary kernel under a `fun`. -/
+example :
+    (fun c : Complex64 => compiledC₂ fun z w : Complex64 => z * star w + c) =
+      fun c => (.add (.mul (.var 0) (.conj (.var 1))) (.param 0), ![], ![c]) := rfl
+
+/-- In the body of a `do` loop. -/
+def mulConjInLoop (c z : Complex64) : Complex64 := Id.run do
+  let mut y := z
+  for _ in [0:3] do
+    y := evalC₁ (compiledC₁ fun v : Complex64 => v * c + star v) y
+  return y
+
+#guard mulConjInLoop ⟨1, 2⟩ ⟨0.5, -1⟩ ==
+  (let f := fun v : Complex64 => v * ⟨1, 2⟩ + star v
+   f (f (f ⟨0.5, -1⟩)))
+
+/-- `have`-bound scalars of each sort are parameters, kept as the variables (`![s]`, `![c]`). -/
+def haveTree (w : Complex64) :
+    ComplexKernelExpr Float64 Complex64 1 1 1 × (Fin 1 → Float64) × (Fin 1 → Complex64) :=
+  have c := w * w
+  have s := RCOps.cabs w
+  compiledC₁ fun z : Complex64 => z * c + RCOps.make s (RCOps.im z)
+
+#guard (haveTree ⟨3, 4⟩).1.toCExpr ComplexKernelCNames.cComplex64 ==
+  "((v0 * q0) + CMPLX(p0, cimag(v0)))"
+
+example (w : Complex64) :
+    haveTree w = (.add (.mul (.var 0) (.param 0)) (.make (.param 0) (.im (.var 0))),
+      ![RCOps.cabs w], ![w * w]) := rfl
+
+#guard evalC₁ (haveTree ⟨3, 4⟩) ⟨1, 1⟩ == (⟨1, 1⟩ * (⟨3, 4⟩ * ⟨3, 4⟩) + ⟨5, 1⟩ : Complex64)
+
+/-- `let`-bound scalars of each sort are parameters: the search sees `s` and `c` (tree
+`add (mul (var 0) (param 0)) (make (param 0) (im (var 0)))`), but, as for real kernels (see the
+docstring of `compile_kernel`), the elaborated vectors hold their values, `![t + t]` and
+`![w * w]`. -/
+def letTree (t : Float64) (w : Complex64) :
+    ComplexKernelExpr Float64 Complex64 1 1 1 × (Fin 1 → Float64) × (Fin 1 → Complex64) :=
+  let s := t + t
+  let c := w * w
+  compiledC₁ fun z : Complex64 => z * c + RCOps.make s (RCOps.im z)
+
+#guard (letTree 2 ⟨3, 4⟩).1.toCExpr ComplexKernelCNames.cComplex64 ==
+  "((v0 * q0) + CMPLX(p0, cimag(v0)))"
+
+example (t : Float64) (w : Complex64) :
+    letTree t w = (.add (.mul (.var 0) (.param 0)) (.make (.param 0) (.im (.var 0))),
+      ![t + t], ![w * w]) := rfl
+
+/-- Under an applied `fun`. -/
+def appliedFun (t : Float64) (w : Complex64) : Complex64 → Complex64 :=
+  evalC₁ ((fun s c => compiledC₁ fun z : Complex64 =>
+    RCOps.make (RCOps.re z * s) (RCOps.im z) * c) (t + t) (w * w))
+
+#guard appliedFun 0.75 ⟨1, -2⟩ ⟨3, 4⟩ ==
+  (RCOps.make (RCOps.re (⟨3, 4⟩ : Complex64) * (0.75 + 0.75)) 4 * (⟨1, -2⟩ * ⟨1, -2⟩) : Complex64)
+
+/-- A direct `IsComplexKernel₁` goal under a `fun` binder at `ℂ`, tree and parameters inferred. -/
+example : ∀ c : ℂ, ∀ s : ℝ, ∃ k : ComplexKernelExpr ℝ ℂ 1 1 1, ∃ rparams cparams,
+    IsComplexKernel₁ k rparams cparams fun z => c * z + RCOps.make s (RCOps.re z) :=
+  fun _ _ => ⟨_, _, _, by compile_kernel⟩
+
+/-- A direct `IsRealKernel₁` goal under a `fun` binder at `ℂ`. -/
+example : ∀ c : ℂ, ∃ k : RealKernelExpr ℝ ℂ 1 0 1, ∃ rparams cparams,
+    IsRealKernel₁ k rparams cparams fun z => RCOps.re (z * c) :=
+  fun _ => ⟨_, _, _, by compile_kernel⟩
+
+/-- info: 'NumLean.Tests.ComplexKernelExpr.lamC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms lamC
+
+/-- info: 'NumLean.Tests.ComplexKernelExpr.letTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms letTree
+
 end NumLean.Tests.ComplexKernelExpr

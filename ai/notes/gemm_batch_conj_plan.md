@@ -470,10 +470,16 @@ two sides on this shared machine, which also runs other workflows.
   walk is the real one generalized to a list of types (`KernelExpr.collectParamsOfTypes`; `collectParams` is its
   one-type case), and the vector assignment is shared (`KernelExpr.assignParamVector`). A parameter rule per sort,
   `…compileParam` (priority `default + 1`), turns a closed non-literal term found in its sort's vector into
-  `param i`, proved by `Eq.refl`. **Limitation:** `evalCompileKernel`'s binder handling (fresh metavariables for
-  default arguments under a `fun c =>`) covers only `IsKernel*` goals. A complex default argument under such a binder
-  fails, so the user API step must extend `compileKernelGoalArgs?` to the complex predicates (two counts, two
-  vectors).
+  `param i`, proved by `Eq.refl`. See the next item for binders.
+- **Binders** (`evalCompileKernel`, `Kernel/Compile.lean`): `compileKernelGoalArgs?` returns a
+  `CompileKernelGoalArgs` (number of arguments, tree position, and per parameter vector the positions of its count,
+  vector, scalar type, and of the count in the tree's type) for `IsKernel*` (one vector) and `IsComplexKernel`,
+  `IsComplexKernel₁/₂`, `IsRealKernel`, `IsRealKernel₁` (two vectors). Each of the counts, the tree and the vectors
+  that is a metavariable or an applied one (`?k' c`, under a binder closed by the elaborator) is replaced by a fresh
+  metavariable in the goal's context; after the search the originals are unified with the results. So complex
+  kernels compile under `fun c =>`, `do` loops, `have`, `let` and applied `fun s => …`, with the real kernels' forms:
+  a `have`-bound scalar stays a variable in the vector (`![s]`), a `let`-bound one is replaced by its value
+  (`![t + t]`).
 
 **Exit criterion:** builds with no new warnings; tests pass; IR check that the host `mapMax` of `cabs` at
 `Complex64` is a loop with no closure call per element.
