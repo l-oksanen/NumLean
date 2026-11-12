@@ -410,17 +410,17 @@ sides, same core 1, 8 of 8 rounds gated; not recorded in `perf/kernels/`) gave r
 ratio within about ±5 % (±10 % for the small f64 kernels) is therefore not a difference between the
 two sides on this shared machine, which also runs other workflows.
 
-## Phase 4: Complex kernels (S4)
+## Phase 4: Complex kernels (S4) [done]
 
-- The two-sorted complex kernel expression (rule 5), its `eval`, the C-expression printer for complex sorts
+- [x] The two-sorted complex kernel expression (rule 5), its `eval`, the C-expression printer for complex sorts
   (as `CExpr.lean` does for real), and `compile_kernel` rules for the complex constructors and crossings
   (structural only; captured scalars of either sort become parameters).
-- `ComplexTensorKernelOps Ks K` with complex→complex map and zip, and map-reduce with a **real** result (max, sum);
+- [x] `ComplexTensorKernelOps Ks K` with complex→complex map and zip, and map-reduce with a **real** result (max, sum);
   `Lawful*` counterpart; generic host instance; `ComplexModelOps` extends it; instances at `Complex64`, `Complex32`,
   `ℂ` through the generic one.
-- User API as for real (`Tensor.map`, `zipWith`, `mapMax`, `mapSum`, overloaded or named per the existing
+- [x] User API as for real (`Tensor.map`, `zipWith`, `mapMax`, `mapSum`, overloaded or named per the existing
   naming); `x.mapMax (fun z => RCOps.cabs z)` is the max-|·| of S4, with its law in `x[i]` form.
-- Tests at `Complex64`: max-|·| and Frobenius-norm-squared (`mapSum (fun z => re z * re z + im z * im z)`)
+- [x] Tests at `Complex64`: max-|·| and Frobenius-norm-squared (`mapSum (fun z => re z * re z + im z * im z)`)
   against `Tensor.ofFn`/`Fin.foldl` references (bit-equal).
 
 ### Phase 4 decisions
@@ -481,6 +481,22 @@ two sides on this shared machine, which also runs other workflows.
   a `have`-bound scalar stays a variable in the vector (`![s]`), a `let`-bound one is replaced by its value
   (`![t + t]`).
 
+- **Classes and instances** (`NumLean/Interfaces/ComplexTensorKernel.lean`, modelled on `TensorKernel.lean`):
+  `ComplexTensorKernelOps Ks K` (`{R : outParam Type} [ROps R] [RCOps R K] [ArrayType Ks K]`) with methods
+  `tensorMap`, `tensorZip` (complex→complex) and `tensorMapMax`, `tensorMapSum` (complex→`R`), each taking `f`, the
+  tree and the two parameter vectors `rparams`/`cparams`; `LawfulComplexTensorKernelOps` states
+  `toVector_tensorMap`, `toVector_tensorZip`, `tensorMapMax_eq_foldl`, `tensorMapSum_eq_vector_tensorSum` on `f` only.
+  Entry lemmas in `ComplexTensorKernelOps`: `get_tensorMap`, `get_tensorZip` (simp), `get_tensorMap_id`,
+  `get_tensorZip_id`. Generic host instance `instComplexTensorKernelOpsOfArrayType` (priority low) and
+  `instLawfulComplexTensorKernelOpsOfArrayType` in `Data/ArrayType/ComplexTensorKernel.lean`
+  (`ArrayType.complexTensorMap/Zip/MapMax/MapSum`, `@[implemented_by]` unsafe `complexTensor*Impl` wrappers in
+  `StridedTensorKernel.lean`). The shared strided loops there were relaxed: `mapStrided`/`zipStrided` need only
+  `ArrayType`, `mapSumStrided {R} [Add R]` (sum from `0 : R`), `mapMaxStrided {R} [ROps R]`. `ComplexModelOps`
+  extends `ComplexTensorKernelOps Ks K` and `LawfulComplexModelOps` extends `LawfulComplexTensorKernelOps Ks K`; the
+  `Complex64`, `Complex32` and `ℂ` instances write no kernel field and get it from the generic instance (rfl
+  coherence tests in `Tests/ComplexTensorKernelCoherence.lean`). `cmapMax` is defined for `Fin (n + 1)` indices only,
+  as `mapMax`.
+
 - **User API names** (rule 6; `NumLean/Data/Tensor/ComplexMap.lean`): `Tensor.cmap`, `Tensor.czipWith`,
   `Tensor.cmapMax`, `Tensor.cmapSum`, with the `c` prefix of `RCOps.cexp`/`cabs`. `cmap`/`czipWith` are
   complex→complex; `cmapMax`/`cmapSum` take `f : K → R` and return `R`. Reason: the real
@@ -510,6 +526,8 @@ two sides on this shared machine, which also runs other workflows.
 ## Phase 5: Documentation and downstream notes
 
 - Interfaces README: the new `tensorGemm` signature (batch, flags), the no-fill methods, complex kernels.
+  Also: the trust bullet in `NumLean/Interfaces/README.md` names only the real model classes as depending on the
+  trusted `implemented_by` bodies; add `LawfulComplexModelOps` (now through `LawfulComplexTensorKernelOps`).
 - Downstream notes in this plan note: **NumLeanOpenCL** must update its `TensorRingOps` instance to the new
   signature (batch = one more grid dimension, conj in the load) and add `tensorGemmNew`, plus the complex kernel
   printer; **SciLeanFMM**, **SciLeanAMR** call sites (rank-0 batch, `false, false`, `some beta`); **Sympert** can drop
