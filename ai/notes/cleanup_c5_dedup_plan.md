@@ -101,6 +101,29 @@ Mathlib (it is cached).
   `Layout.swap` (in `Layout.lean`) replaces the inline swap layout in `View.lean` (4), `ViewMatMul.lean`, `Transpose.lean`
   (`swapLayout` deleted; `Tests/ViewEntries.lean` used it and now writes `Layout.swap h(n) h(m)`; note the argument order is
   reversed: `swapLayout m n = Layout.swap h(n) h(m)`), and in 7 test files and the benchmark.
+  **Done** (s10): `View.linearLayout` (`@[inline]`, next to `flatLayout`) replaces the 21 operand casts of
+  `InjectiveView.vecMatMulAdd`/`matVecMulAdd`/`matMulAdd` and `View.vecMatMul`/`matVecMul`/`matMul`/
+  `conjTransposeMatMul`/`matMulConjTranspose`/`batchMatMul` (`cast _ _ rfl` in `View.lean`: 24 → 4: `flatLayout`,
+  `linearLayout`, `View.sum`, `InjectiveView.fill`); the swapped operands are `linearLayout` of the view
+  `⟨A.data, A.layout.comp (Layout.swap …)⟩`; the `let …map` and `have h… := card_eq_numel` lines of the operands are gone,
+  the output `reindex` keeps its. New `@[grind ←] InjectiveView.injective_linearLayout` (the disjointness side conditions of
+  `matMulAdd` etc. were proved by `grind` through the unfolded cast). `ViewMatMul.lean`: `View.linearLayout` is added
+  to the `simp only [View.…]` unfoldings; the `have h… := card_eq_numel` lines there stay, all are used by `Fin.cast`/
+  `Fin.sum_congr'`/`simp [← h…]`; `eval_id_comp_swap_linearize`/`eval_id_linearize_prod` stay (a `val_linearLayout`
+  would not shorten the proofs). Theorem statements are unchanged. Benchmark after `linearLayout` (c1, c2, c3; median / min
+  µs, same binary and flags as s9; the machine was loaded, load average 3–5, so again the noise is up to 2x, but all rows
+  lie inside the s9 spread b1…a2 and c1 is below b1 on every row):
+
+  | row | c1 | c2 | c3 |
+  |---|---|---|---|
+  | `Float  inj.view + strided` | 89 / 85 | 78 / 76 | 72 / 70 |
+  | `Float  strided + strided` | 75 / 71 | 81 / 79 | 71 / 70 |
+  | `Float  View.dot strided` | 1981 / 1712 | 2387 / 2005 | 5380 / 1754 |
+  | `Float  View.dot transp.` | 1600 / 1365 | 2646 / 2173 | 2519 / 2086 |
+  | `Float  View mat*ᵥvec strided` | 9.9 / 9.8 | 16.9 / 16.8 | 12.1 / 12.1 |
+  | `Float  View mat*ᵥvec transp.` | 14.1 / 13.8 | 24.0 / 23.9 | 17.3 / 17.3 |
+  | `Float  View mat*ᵥmat strided` | 2311 / 2309 | 4077 / 4070 | 2956 / 2945 |
+  | `Float  View mat*ᵥmat transp.` | 2629 / 2625 | 4919 / 4614 | 3507 / 3361 |
 - **HTuple range membership** (H4, H5): `Range.Valid` against `mem_prod_iff`/`mem_leaf_iff` and the 3-line block
   pasted 7 times; `mem_iff_le_lt` = `mem_rco_iff`; `zero_elementwiseLE_nat` twice; `val_mem_zero_shape`; `ofEntry`
   against `equivZeroRange`.
@@ -205,3 +228,10 @@ kernel-map and GEMM benchmarks within noise (numbers recorded).
 
 **Exit criterion:** builds with no new warnings; tests unchanged; `Tests/BridgeRoundTrip.lean` unchanged; axiom
 check standard only.
+
+## Not unified
+
+- **`View.sum` and `InjectiveView.fill`** (`View.lean`): their casts have the target `h(n * nX)` and linearise
+  `x.layout.prod cmap` (with the constant layout `cmap` of the component) resp. `Layout.id (jshape.prod h(nX))`. The only
+  helpers, `linearLayout` (target `h(nI * 1)`) and `flatLayout` (`x.layout.pair (.id h(nX))`), are different layouts;
+  expressing either site through them changes the layout (or needs a new equation) and makes the code longer.

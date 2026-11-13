@@ -83,7 +83,7 @@ theorem getElem_vecMatMul_toView (x : Tensor R I) (A : Tensor R (I × J)) (j : J
     (View.vecMatMul x.toView.toView A.toView.toView)[j] = ∑ i : I, x[i] * A[i, j] := by
   have hj := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := jrank)
   rw [getElem_eq_getElem_flat]
-  simp only [View.vecMatMul, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  simp only [View.vecMatMul, View.linearLayout, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
   -- the output entry is the one at the row-major position of the tuple of `j`
   rw [getElem_nat_congr _ (by simp : (toFin j).1 =
       (toFin (fromFin (I := FinHTuple jshape) (Fin.cast hj (toFin j))) : Nat)) _ (toFin _).2,
@@ -113,7 +113,7 @@ theorem getElem_matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) (i : I
     (View.matVecMul A.toView.toView y.toView.toView)[i] = ∑ j : J, A[i, j] * y[j] := by
   have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
   rw [getElem_eq_getElem_flat]
-  simp only [View.matVecMul, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  simp only [View.matVecMul, View.linearLayout, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
   -- the output entry is the one at the row-major position of the tuple of `i`
   rw [getElem_nat_congr _ (by simp : (toFin i).1 =
       (toFin (fromFin (I := FinHTuple ishape) (Fin.cast hi (toFin i))) : Nat)) _ (toFin _).2,
@@ -148,7 +148,7 @@ theorem getElem_matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i
   have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
   have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank := lrank)
   rw [getElem_eq_getElem_flat]
-  simp only [View.matMul, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  simp only [View.matMul, View.linearLayout, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
   -- the output entry is the one at the row-major position of the rank-0 batch tuple and the
   -- tuples of `i` and `l`
   obtain ⟨a, ha⟩ : ∃ a : FinHTuple ishape, a.val.rowMajorIndex ishape = (toFin i).1 :=
@@ -198,7 +198,7 @@ theorem getElem_batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S
   have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
   have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank := lrank)
   rw [getElem_eq_getElem_flat]
-  simp only [View.batchMatMul, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  simp only [View.batchMatMul, View.linearLayout, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
   -- the output entry is the one at the row-major position of the tuples of `s`, `i` and `l`
   obtain ⟨c, hc⟩ : ∃ c : FinHTuple sshape, c.val.rowMajorIndex sshape = (toFin s).1 :=
     ⟨fromFin (Fin.cast hs (toFin s)), by simp⟩
@@ -247,7 +247,7 @@ theorem getElem_conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R
   have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
   have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank := lrank)
   rw [getElem_eq_getElem_flat]
-  simp only [View.conjTransposeMatMul, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  simp only [View.conjTransposeMatMul, View.linearLayout, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
   obtain ⟨a, ha⟩ : ∃ a : FinHTuple ishape, a.val.rowMajorIndex ishape = (toFin i).1 :=
     ⟨fromFin (Fin.cast hi (toFin i)), by simp⟩
   obtain ⟨b, hb⟩ : ∃ b : FinHTuple lshape, b.val.rowMajorIndex lshape = (toFin l).1 :=
@@ -277,7 +277,7 @@ theorem getElem_matMulConjTranspose_toView (A : Tensor R (I × J)) (B : Tensor R
   have hi := TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)
   have hl := TensorIndexTypeOfRank.card_eq_numel (I := L) (rank := lrank)
   rw [getElem_eq_getElem_flat]
-  simp only [View.matMulConjTranspose, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
+  simp only [View.matMulConjTranspose, View.linearLayout, Tensor.toView, flat_ofFlat, getElem_nat_reindex]
   obtain ⟨a, ha⟩ : ∃ a : FinHTuple ishape, a.val.rowMajorIndex ishape = (toFin i).1 :=
     ⟨fromFin (Fin.cast hi (toFin i)), by simp⟩
   obtain ⟨b, hb⟩ : ∃ b : FinHTuple lshape, b.val.rowMajorIndex lshape = (toFin l).1 :=
