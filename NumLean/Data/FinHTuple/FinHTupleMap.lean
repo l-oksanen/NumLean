@@ -338,8 +338,8 @@ theorem eval_point (shape : HTuple Nat p) (x : HTuple Nat .leaf) (y : HTuple Nat
 
 def cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     (f : FinHTupleMap src dst) (src') (dst')
-    (hsrc : src' = src := by simp)
-    (hdst : dst' = dst := by simp) :
+    (hsrc : src' = src := by exact show _ by simp)
+    (hdst : dst' = dst := by exact show _ by simp) :
     FinHTupleMap src' dst' where
   toHTupleMap := f.toHTupleMap
   inBounds := by
@@ -353,6 +353,15 @@ theorem eval_cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     (hsrc : src' = src) (hdst : dst' = dst) (i : HTuple Nat p) :
     f.cast src' dst' hsrc hdst i = f i := by
   simp [cast, eval]
+
+/-- A cast row-major layout evaluates to the row-major index. A pre-simp (`↓`) lemma: plain `simp`
+would first rewrite `shape.numel` inside the arguments of the cast, after which `eval_cast` and
+`eval_rowMajorMap` no longer match the stated `dst'`. -/
+@[simp ↓]
+theorem eval_cast_rowMajorMap {p} (shape : HTuple Nat p) (src' dst')
+    (hsrc : src' = shape) (hdst : dst' = h(shape.numel)) (i : HTuple Nat p) :
+    ((rowMajorMap shape).cast src' dst' hsrc hdst) i = h(i.rowMajorIndex shape) := by
+  rw [eval_cast, eval_rowMajorMap]
 
 /-- Same as `f.cast src' dst'` but you do not have to specify `src'` and `dst'`. The original
 `src` and `dst` are put into simp-normal form. -/

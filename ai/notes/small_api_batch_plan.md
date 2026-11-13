@@ -120,6 +120,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- Sympert `Sympert/Internal/Spec/Kernels.lean` l. 107–118 (`eval_denseRows`, `eval_bcastRows` with
+  `refine (FinHTupleMap.eval_cast _ _ _ _ _ _).trans ?_`) can be `simp` (Y6).
 - Sympert `Sympert/Internal/Spec/Kernels.lean` l. 40–54 (local `getElem_curry`, `getElem_uncurry`) is removable: use
   `Tensor.getElem_curry`/`Tensor.getElem_uncurry` (Y5); SciLean N19 has no live site.
 - Sympert `Sympert/Internal/Spec/Gauge.lean` (Phase 4, s5) drops `simp only [Function.HasUncurry.uncurry, id_eq,
@@ -187,3 +189,11 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   `getElem_ofFn` and `getElem_replicate` stay plain `@[simp]`. No proof in `NumLeanAll`/`Tests` relied on the
   attribute, so none had to name the lemma (the explicit `rw [flatLength_one]` in `STensor/Convert.lean` is unchanged).
   `Tests/FlatLength.lean` proves the nested `getElem_ofFn` examples, also an entry of an entry, by plain `simp`.
+- **Y6 (`cast` layouts)**: the default proofs `hsrc`, `hdst` of `FinHTupleMap.cast` and `HTupleMap.cast` are now
+  `by exact show _ by simp`, so they elaborate to terms of exactly the stated equations (before, `hdst` had type
+  `h(m*nJ*1) = h(m*nJ)` where `h(h(m, nJ).numel)` was stated, and `rw [eval_cast]` failed). New pre-simp lemma
+  `FinHTupleMap.eval_cast_rowMajorMap` (`@[simp ↓]`), because plain `simp` rewrites `numel` inside the cast arguments
+  first. With it the 12 `simp [... Layout.rowMajor, FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval,
+  HTupleMap.eval_rowMajorMap ...]` calls in `Equiv.lean`, `BatchConjMatMul.lean` and `MatrixRounding.lean` had those five
+  arguments unused (linter) and lost them; no other proof depended on the old proof terms. `simpCast` is unchanged
+  (its `conv_rhs` default proof has no such problem); no `fstMap`/`sndMap` `↓` lemma was needed.

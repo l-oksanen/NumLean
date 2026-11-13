@@ -66,6 +66,7 @@ public import Tests.Float64TensorAlgebraFailures
 public import Tests.FastLiterals
 public import Tests.FloatLiterals
 public import Tests.FlatLength
+public import Tests.LayoutCast
 public import Tests.FloatTensor
 public import Tests.FoldEmbedding
 public import Tests.FoldFin

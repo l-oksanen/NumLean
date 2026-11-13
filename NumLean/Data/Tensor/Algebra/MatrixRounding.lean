@@ -100,8 +100,7 @@ private theorem getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : Fin nI) 
       A[fromFin (I := I) i, fromFin (I := J) j] := by
   rw [getElem_eq_getElem_flat A]
   apply getElem_nat_congr
-  simp [FinHTuple.fromFin_leaf, toFin_fromFin, toFin_prod, Layout.rowMajor,
-    FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  simp [FinHTuple.fromFin_leaf, toFin_fromFin, toFin_prod,
     HTuple.leaf_toScalar, FinHTuple.prod]
 
 section

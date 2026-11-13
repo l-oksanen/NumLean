@@ -64,11 +64,9 @@ private theorem getElem_batchMatMul_fin (A : Tensor R (S × I × J)) (B : Tensor
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
 
 /-- Entry `(s, i, l)` of `batchMatMul A B` is `∑ j, A[s, i, j] * B[s, j, l]`. -/
@@ -95,11 +93,9 @@ private theorem getElem_batchMatMulSharedLeft_fin (A : Tensor R (I × J))
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   congr 1 <;> apply getElem_nat_congr
   · simp only [FinHTuple.prod, FinHTupleMap.eval_comp_sndMap]
-    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+    simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar]
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
 
 /-- Entry `(s, i, l)` of `batchMatMulSharedLeft A B` is `∑ j, A[i, j] * B[s, j, l]`. -/
@@ -125,12 +121,10 @@ private theorem getElem_batchMatMulSharedRight_fin (A : Tensor R (S × I × J))
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
   · simp only [FinHTuple.prod, FinHTupleMap.eval_comp_sndMap]
-    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+    simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar]
 
 /-- Entry `(s, i, l)` of `batchMatMulSharedRight A B` is `∑ j, A[s, i, j] * B[j, l]`. -/
@@ -187,8 +181,7 @@ private theorem getElem_conjTransposeMatMul_fin (A : Tensor R (J × I)) (B : Ten
         FinHTupleMap.colMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap,
         HTuple.leaf_toScalar, HTuple.colMajorIndex]
   · simp only [FinHTuple.prod, FinHTupleMap.eval_unitBatch]
-    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-        FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+    simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
         HTuple.leaf_toScalar]
 
 /-- Entry `(i, l)` of `Aᴴ B` is `∑ j, star (A[j, i]) * B[j, l]`. -/
@@ -214,8 +207,7 @@ private theorem getElem_matMulConjTranspose_fin (A : Tensor R (I × J)) (B : Ten
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   refine congrArg₂ (· * ·) ?_ (congrArg star ?_) <;> apply getElem_nat_congr
   · simp only [FinHTuple.prod, FinHTupleMap.eval_unitBatch]
-    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-        FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+    simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
         HTuple.leaf_toScalar]
   · simp only [FinHTuple.prod, FinHTupleMap.eval_unitBatch]
     simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.colMajor,

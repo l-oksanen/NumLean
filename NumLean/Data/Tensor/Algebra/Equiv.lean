@@ -180,8 +180,7 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
   congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod]
   · simp [IndexType.toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
       HTuple.toScalar]
@@ -234,11 +233,9 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod]
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
