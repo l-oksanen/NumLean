@@ -80,6 +80,12 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
 - **`AdjointSpace.fderivInnerCLM` (S15):** kept. It appears in the statement of `AdjointSpace.hasFDerivAt_inner`,
   as Mathlib's `fderivInnerCLM` does in `HasFDerivAt.inner`; removing it would put
   `isBoundedBilinearMap_inner.deriv` into a public statement, against the readability rule.
+- **Orphan modules:** four imported from their umbrellas (`Prod.Algebra.LawfulRNorm` from `Data/Prod.lean`;
+  `Tensor.Algebra.ComplexModel` and `Tensor.Algebra.ScalarOf` from `Data/Tensor/Algebra.lean`; `Tensor.CopyInto`
+  from `Data/Tensor.lean`), the rest already under the root or outside the item (the six aggregators and
+  `NumLean.Mathlib.Rounding` are imported by the root; the nine modules imported only by Tests or Benchmarks are
+  imported by modules; `Complex32.Kernel`/`Complex64.Kernel` are kept by decision 1 and left to the layout plan's
+  Phase 7). No orphan module is dead, so none is deleted.
 - **`Rcc` membership (`instMembershipRccHTuple`, `mem_rcc_iff`) (H10):** no user, but the finding does not name
   it, so it stays with `Rco`.
 
