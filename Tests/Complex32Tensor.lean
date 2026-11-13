@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 @[expose] public section
 
@@ -24,8 +26,7 @@ namespace NumLean.Tests.Complex32Tensor
 
 open NumLean
 
-def check (name : String) (ok : Bool) : IO Unit :=
-  unless ok do throw (IO.userError s!"Complex32 tensor check failed: {name}")
+open NumLean.Tests.Util
 
 /-- Small-integer values, for which every operation below is exact. -/
 def smallInt (seed i : Nat) : Float32 :=

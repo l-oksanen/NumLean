@@ -500,34 +500,6 @@ instance instMembershipRcoHTuple {α : Type u} [LE α] [LT α] {p : Profile} :
     Membership (HTuple α p) (Std.Rco (HTuple α p)) where
   mem r idx := r.lower ≤ₑ idx ∧ idx <ₑ r.upper
 
-instance instMembershipRciHTuple {α : Type u} [LE α] {p : Profile} :
-    Membership (HTuple α p) (Std.Rci (HTuple α p)) where
-  mem r idx := r.lower ≤ₑ idx
-
-instance instMembershipRocHTuple {α : Type u} [LT α] [LE α] {p : Profile} :
-    Membership (HTuple α p) (Std.Roc (HTuple α p)) where
-  mem r idx := r.lower <ₑ idx ∧ idx ≤ₑ r.upper
-
-instance instMembershipRooHTuple {α : Type u} [LT α] {p : Profile} :
-    Membership (HTuple α p) (Std.Roo (HTuple α p)) where
-  mem r idx := r.lower <ₑ idx ∧ idx <ₑ r.upper
-
-instance instMembershipRoiHTuple {α : Type u} [LT α] {p : Profile} :
-    Membership (HTuple α p) (Std.Roi (HTuple α p)) where
-  mem r idx := r.lower <ₑ idx
-
-instance instMembershipRicHTuple {α : Type u} [LE α] {p : Profile} :
-    Membership (HTuple α p) (Std.Ric (HTuple α p)) where
-  mem r idx := idx ≤ₑ r.upper
-
-instance instMembershipRioHTuple {α : Type u} [LT α] {p : Profile} :
-    Membership (HTuple α p) (Std.Rio (HTuple α p)) where
-  mem r idx := idx <ₑ r.upper
-
-instance instMembershipRiiHTuple {α : Type u} {p : Profile} :
-    Membership (HTuple α p) (Std.Rii (HTuple α p)) where
-  mem _ _ := True
-
 @[grind =, grind_htuple_order =]
 theorem mem_iff_le_lt {p : Profile} [LT α] [LE α]
     {idx : HTuple α p} {lo hi : HTuple α p} :
@@ -592,40 +564,6 @@ theorem mem_zero_prod_iff {p q : Profile}
         idx₀ ∈ ((0 : HTuple Nat p)...hi₀) ∧
           idx₁ ∈ ((0 : HTuple Nat q)...hi₁) := by
   simp
-
-@[grind =, grind_htuple_order =]
-theorem mem_rci_iff {p : Profile} [LE α]
-    {idx : HTuple α p} {lo : HTuple α p} :
-    idx ∈ (lo...*) ↔ lo ≤ₑ idx := Iff.rfl
-
-@[grind =, grind_htuple_order =]
-theorem mem_roc_iff {p : Profile} [LT α] [LE α]
-    {idx : HTuple α p} {lo hi : HTuple α p} :
-    idx ∈ (lo<...=hi) ↔ lo <ₑ idx ∧ idx ≤ₑ hi := Iff.rfl
-
-@[grind =, grind_htuple_order =]
-theorem mem_roo_iff {p : Profile} [LT α]
-    {idx : HTuple α p} {lo hi : HTuple α p} :
-    idx ∈ (lo<...hi) ↔ lo <ₑ idx ∧ idx <ₑ hi := Iff.rfl
-
-@[grind =, grind_htuple_order =]
-theorem mem_roi_iff {p : Profile} [LT α]
-    {idx : HTuple α p} {lo : HTuple α p} :
-    idx ∈ (lo<...*) ↔ lo <ₑ idx := Iff.rfl
-
-@[grind =, grind_htuple_order =]
-theorem mem_ric_iff {p : Profile} [LE α]
-    {idx : HTuple α p} {hi : HTuple α p} :
-    idx ∈ (*...=hi) ↔ idx ≤ₑ hi := Iff.rfl
-
-@[grind =, grind_htuple_order =]
-theorem mem_rio_iff {p : Profile} [LT α]
-    {idx : HTuple α p} {hi : HTuple α p} :
-    idx ∈ (*...hi) ↔ idx <ₑ hi := Iff.rfl
-
-@[grind =, grind_htuple_order =]
-theorem mem_rii_iff {p : Profile} {idx : HTuple α p} :
-    idx ∈ (*...* : Std.Rii (HTuple α p)) ↔ True := Iff.rfl
 
 theorem mem_rco_mono {α : Type u} [Preorder α] {p : Profile}
     {lo hi lo' hi' idx : HTuple α p} :

@@ -64,9 +64,6 @@ theorem within_zero {U g : ℤ} : Within U g (0 : AdaptiveFloat F) := within_emp
 theorem nonoverlapping_one : (1 : AdaptiveFloat F).Nonoverlapping :=
   nonoverlapping_ofFloat isFinite_one
 
-theorem within_one : Within 0 0 (1 : AdaptiveFloat F) :=
-  within_ofFloat isFinite_one (by simp [toReal_one]) (by rw [toReal_one]; exact ⟨1, by simp⟩)
-
 omit [IEEEBinary F] in
 theorem zero_add_eq (f : AdaptiveFloat F) : (0 : AdaptiveFloat F) + f = f := sum_empty_left f
 

@@ -29,16 +29,8 @@ class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
 
   card_eq_numel : n = shape.numel
 
-  layout : Layout shape h(n)
-  compact_layout : layout.Compact
-
   -- Tensor-shaped view of this flat index type.
   tensorEquiv : I ≃ FinHTuple shape
-
-  /-- The `IndexType` flat position is the dense tensor offset for the configured axis order. -/
-  layout_eval_tensorEquiv_eq_toFin (i : I) :
-    layout (tensorEquiv i).1 = (toFin i).1
-
 
 /-- `I` is a tensor index type whose rank and shape are `outParam`s, inferred from `I` (its canonical
 rank). It extends `TensorIndexTypeOfRank`, which takes the rank as an input. -/
@@ -75,25 +67,12 @@ end API
 /-- `Unit` is the canonical scalar-tensor index: rank zero has one entry. -/
 instance : TensorIndexTypeOfRank Unit 1 .unit h() where
   card_eq_numel := rfl
-  layout := Layout.rowMajor h()
-  compact_layout := FinHTupleMap.bijective_rowMajorMap h()
   tensorEquiv := (IndexType.equivFin (I := Unit)).trans (FinHTuple.equivFin h()).symm
-  layout_eval_tensorEquiv_eq_toFin := by
-    intro i
-    cases i
-    change (FinHTupleMap.rowMajorMap h())
-      ((FinHTuple.equivFin h()).symm ⟨0, by simp⟩) = h(0)
-    rw [FinHTupleMap.eval_rowMajorMap]
-    rfl
 
 /-- Any index type is tensor index type of rank 1. -/
 instance {I nI} [IndexType I nI] : TensorIndexTypeOfRank I nI .leaf (.leaf nI) where
   card_eq_numel := by rfl
-  layout := .id nI
-  compact_layout := FinHTupleMap.bijective_id h(nI)
   tensorEquiv := (IndexType.equivFin (I := I)).trans (FinHTuple.equivFin h(nI)).symm
-  layout_eval_tensorEquiv_eq_toFin := by
-    intro i; simp [FinHTuple.equivFin, IndexType.equivFin]
 
 /-- Bounded tuples are flat-indexed row-major. `toFin` is computed by `HTuple.rowMajorIndex`
 (equal to `FinHTuple.equivFin`, see `finHTuple_toFin_eq_equivFin`) so that compiled code does not
@@ -154,16 +133,7 @@ instance {r} {shape : HTuple Nat r} :
     @TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape
       (finHTupleIndexType (r := r) (shape := shape)) where
   card_eq_numel := by simp
-  layout := (FinHTupleMap.id shape).linearizeRowMajor
-  compact_layout := by
-    exact FinHTupleMap.bijective_comp (FinHTupleMap.rowMajorMap shape)
-      (FinHTupleMap.id shape) (FinHTupleMap.bijective_rowMajorMap shape)
-      (FinHTupleMap.bijective_id shape)
   tensorEquiv := Equiv.refl _
-  layout_eval_tensorEquiv_eq_toFin := by
-    intro i
-    simp
-    exact (rfl : (toFin i).val = i.val.rowMajorIndex shape).symm
 
 /-- A tensor-shaped index type is its own tensor index type: its shape is the canonical one. -/
 instance {r} {shape : HTuple Nat r} :
@@ -184,32 +154,7 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
     TensorIndexTypeOfRank (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
   card_eq_numel := by
     simp [HTuple.numel, card_eq_numel (I:=I) (rank := p), card_eq_numel (I:=J) (rank := q)]
-  layout :=
-    (Layout.rowMajor (h(nI).prod h(nJ))).comp
-      ((layout I).pair (layout J))
-  compact_layout := by
-    exact FinHTupleMap.bijective_comp (Layout.rowMajor (HTuple.prod h(nI) h(nJ)))
-      ((layout I).pair (layout J))
-      (FinHTupleMap.bijective_rowMajorMap (HTuple.prod h(nI) h(nJ)))
-      (FinHTupleMap.bijective_pair (compact_layout (I := I) (rank := p))
-        (compact_layout (I := J) (rank := q)))
   tensorEquiv := (Equiv.prodCongr tensorEquiv tensorEquiv).trans (FinHTuple.prodEquiv _ _).symm
-  layout_eval_tensorEquiv_eq_toFin := by
-    intro ij
-    cases ij with | mk i j =>
-    have hi := layout_eval_tensorEquiv_eq_toFin (I := I) (rank := p) i
-    have hj := layout_eval_tensorEquiv_eq_toFin (I := J) (rank := q) j
-    change (layout I).eval (tensorEquiv i).val = h((toFin i).val) at hi
-    change (layout J).eval (tensorEquiv j).val = h((toFin j).val) at hj
-    have hprod : (toFin (i, j) : Fin (nI * nJ)) = finProdFinEquiv (toFin i, toFin j) := rfl
-    rw [hprod]
-    simp [FinHTuple.prodEquiv, FinHTupleMap.eval, FinHTupleMap.pair,
-      FinHTupleMap.comp, FinHTupleMap.prod, FinHTupleMap.fstMap, FinHTupleMap.sndMap,
-      FinHTupleMap.id, FinHTupleMap.fst, FinHTupleMap.snd, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap]
-    dsimp only [FinHTupleMap.eval] at hi hj ⊢
-    rw [hi, hj]
-    rfl
 
 instance {I : Type u} {J : Type v} {nI nJ : Nat}
     {p q : HTuple.Profile} {shapeI : HTuple Nat p} {shapeJ : HTuple Nat q}
@@ -272,9 +217,7 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
         (left.numel * right.numel)
       exact inferInstance
 
-instance indexTypeOfShape_indexType {r} (shape : Shape r) :
-    IndexType (Tensor.indexTypeOfShape shape) shape.numel :=
-  indexTypeOfShapeIndexType shape
+attribute [instance] indexTypeOfShapeIndexType
 
 /-- The recursively computed index type of any shape carries its canonical tensor layout.
 
@@ -300,10 +243,7 @@ the resulting index type is still available without requiring its profile to be 
         (left.numel * right.numel) (.prod _ _) (.prod left right)
       exact inferInstance
 
-instance indexTypeOfShape_tensorIndexType {r} (shape : Shape r) :
-    TensorIndexType (Tensor.indexTypeOfShape shape) shape.numel r shape :=
-  let _ := indexTypeOfShapeIndexType shape
-  indexTypeOfShapeTensorIndexType shape
+attribute [instance] indexTypeOfShapeTensorIndexType
 
 end TensorIndexType
 

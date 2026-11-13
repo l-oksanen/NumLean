@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! The BLAS-1 kernels on the profile-specialized traversal (`Tensor.walk1`/`walk2`,
 `NumLean/Data/Tensor/LayoutWalk.lean`): `ArrayType.tensorSum`, `tensorDot`, `tensorAxpy`,
@@ -29,31 +31,12 @@ namespace NumLean.Tests.LayoutWalkKernels
 set_option backward.do.legacy false
 
 open NumLean Tensor
-
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"layout walk kernel test failed: {name}"
-
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
-
-def mkFloat (n seed : Nat) : Tensor Float (Fin n) :=
-  Tensor.ofFn fun i => rand seed i.val
+open NumLean.Tests.Util
 
 def mkComplex (n seed : Nat) : Tensor Complex64 (Fin n) :=
   Tensor.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩
 
 /-! ### Layouts -/
-
-/-- `i ↦ off + i * inc` on `h(len)` inside `h(n)`. -/
-abbrev s1 (len n off inc : Nat) (h : off + len * inc ≤ n ∧ inc ≠ 0 := by decide) :
-    Layout h(len) h(n) :=
-  FinHTupleMap.strided1D off inc h
-
-theorem injective_s1 {len n off inc : Nat} (h : off + len * inc ≤ n ∧ inc ≠ 0) :
-    (s1 len n off inc h).Injective :=
-  FinHTupleMap.injective_strided1D off inc h
 
 /-- Even and odd positions of a stride-2 walk do not meet. -/
 theorem disjoint_s1 {len n : Nat} (h₀ : 0 + len * 2 ≤ n ∧ 2 ≠ 0) (h₁ : 1 + len * 2 ≤ n ∧ 2 ≠ 0) :
@@ -62,14 +45,6 @@ theorem disjoint_s1 {len n : Nat} (h₀ : 0 + len * 2 ≤ n ∧ 2 ≠ 0) (h₁ :
   intro ⟨.leaf i, _⟩ ⟨.leaf j, _⟩ hij
   simp [s1] at hij
   omega
-
-/-- `() ↦ off` on the rank-0 shape. -/
-def at0 (n off : Nat) (h : off < n := by omega) : Layout h() h(n) :=
-  FinHTupleMap.const h() h(n) h(off) (by simpa using h)
-
-theorem injective_rank0 {n : Nat} (f : Layout h() h(n)) : f.Injective := by
-  intro ⟨.unit, _⟩ ⟨.unit, _⟩ _
-  rfl
 
 theorem disjoint_at0 {n a b : Nat} (ha : a < n) (hb : b < n) (hab : a ≠ b) :
     Disjoint (at0 n a ha).range (at0 n b hb).range := by
@@ -117,12 +92,6 @@ def gather {r : Rank} {shape : Shape r} {n : Nat} (src : Tensor K (Fin n))
   Tensor.ofFn fun k =>
     let idx : FinHTuple shape := fromFin (I := FinHTuple shape) k
     src.get ⟨(map idx.val : HTuple Nat .leaf).toScalar, map.eval_toScalar_lt_fin idx⟩
-
-/-- Reference for the gather: the flat offsets of a layout with offset `off` and the axes
-`(extent, stride)` in row-major order (leaves left to right, outer axes first). -/
-def refOffsets (off : Nat) : List (Nat × Nat) → List Nat
-  | [] => [off]
-  | (e, s) :: axes => (List.range e).flatMap fun i => refOffsets (off + i * s) axes
 
 /-- `gather x map` (the run-time `layoutGatherImpl`) against `refOffsets` read off `x`. -/
 def checkGather {r : Rank} {shape : Shape r} {n : Nat} (label : String) (x : Tensor K (Fin n))

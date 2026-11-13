@@ -46,20 +46,6 @@ structure IsRoundingModel {R : Type*} [Add R] [Sub R] [Mul R] [Div R] [Zero R]
   /-- Adding to `0` is exact: the first addition of a loop `acc := 0; acc := acc + h a` is. -/
   toReal_zero_add {a : R} : IsFinite (0 + a) → toReal (0 + a) = toReal a
 
-/-- Exact arithmetic: `ℝ` with `u = η = 0`. -/
-theorem IsRoundingModel.real : IsRoundingModel (fun x : ℝ => x) (fun _ => True) 0 0 where
-  u_nonneg := le_rfl
-  η_nonneg := le_rfl
-  isFinite_add _ := ⟨trivial, trivial⟩
-  isFinite_sub _ := ⟨trivial, trivial⟩
-  isFinite_mul _ := ⟨trivial, trivial⟩
-  add_error_le _ := by simp
-  sub_error_le _ := by simp
-  mul_error_le _ := by simp
-  div_error_le _ _ _ := by simp
-  toReal_zero := rfl
-  toReal_zero_add _ := by simp
-
 /-- Relative-error form of an error bound (Higham's `fl(x op y) = (x op y)(1 + δ)`). -/
 theorem exists_eq_mul_one_add_of_abs_sub_le {x y u : ℝ} (hu : 0 ≤ u) (h : |x - y| ≤ u * |y|) :
     ∃ δ, |δ| ≤ u ∧ x = y * (1 + δ) := by

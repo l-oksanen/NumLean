@@ -86,7 +86,6 @@ theorem not_le_toScalar_of_mem {n : Nat} (f : FinHTupleMap src h(n)) (i : HTuple
 
 grind_pattern not_le_toScalar_of_mem =>
   i ∈ ((0 : HTuple Nat p)...src), n ≤ (f i : HTuple Nat .leaf).toScalar
-attribute [get_tensor_elem =>] not_le_toScalar_of_mem
 
 macro_rules
   | `(tactic| get_tensor_elem_tactic) =>
@@ -170,26 +169,6 @@ theorem eval_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap mid dst) (f : FinHTupleMap src mid) (i : HTuple Nat p) :
     g.comp f i = g (f i) := by
   simp [comp, eval]
-
-/-- Compose bounded affine maps when the dot map is known to land in the outer source. -/
-def compCast {mid outerSrc : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
-    (g : FinHTupleMap outerSrc dst) (f : FinHTupleMap src mid)
-    (hcast : ∀ i : HTuple Nat p, i <ₑ src → f.toHTupleMap.eval i <ₑ outerSrc) :
-    FinHTupleMap src dst where
-  toHTupleMap := HTupleMap.comp g.toHTupleMap f.toHTupleMap
-  inBounds := by
-    intro i hi
-    rw [HTupleMap.eval_comp]
-    exact g.inBounds (f.toHTupleMap.eval i) (hcast i hi)
-
-@[simp]
-theorem eval_compCast {mid outerSrc : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
-    (g : FinHTupleMap outerSrc dst) (f : FinHTupleMap src mid)
-    (hcast : ∀ i : HTuple Nat p, i <ₑ src → f.toHTupleMap.eval i <ₑ outerSrc)
-    (i : HTuple Nat p) :
-    g.compCast f hcast i = g (f i) := by
-  simp [compCast, eval]
-
 
 /-- Project the left component of the bounded destination. -/
 def fst {r : HTuple.Profile} {dst' : HTuple Nat r}
@@ -362,14 +341,6 @@ theorem eval_cast_rowMajorMap {p} (shape : HTuple Nat p) (src' dst')
     (hsrc : src' = shape) (hdst : dst' = h(shape.numel)) (i : HTuple Nat p) :
     ((rowMajorMap shape).cast src' dst' hsrc hdst) i = h(i.rowMajorIndex shape) := by
   rw [eval_cast, eval_rowMajorMap]
-
-/-- Same as `f.cast src' dst'` but you do not have to specify `src'` and `dst'`. The original
-`src` and `dst` are put into simp-normal form. -/
-abbrev simpCast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
-    (f : FinHTupleMap src dst) {src'} {dst'}
-    (hsrc : src' = src := by (conv_rhs => simp))
-    (hdst : dst' = dst := by (conv_rhs => simp)) :
-    FinHTupleMap src' dst' := f.cast src' dst' hsrc hdst
 
 /-- A bounded map has no collisions on its bounded domain. -/
 def Injective (f : FinHTupleMap src dst) : Prop :=
@@ -794,17 +765,6 @@ theorem rangeNatInv_lt_src (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.ra
     (f.rangeNatInv i h).val <ₑ src :=
   (f.rangeNatInv i h).isLt
 
-open Function in
-theorem invFun_evalFin_lt_src [Nonempty (FinHTuple src)]
-    (f : FinHTupleMap src dst) (i : FinHTuple dst) :
-    (invFun f.evalFin i).val <ₑ src :=
-  (invFun f.evalFin i).isLt
-
-open Function in
-theorem eval_invFun (f : FinHTupleMap src dst) (i : HTuple Nat q) (h : i ∈ Set.range f) :
-    f (invFun f i) = i := by
-  apply Function.invFun_eq h
-
 theorem eval_rangeNatInv (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) :
     (f (f.rangeNatInv i h) : Nat) = i := by
   exact Classical.choose_spec h
@@ -865,19 +825,6 @@ theorem rangeNatInv_rowMajorIndex (shape : HTuple Nat p) (i : HTuple Nat p)
     (rowMajorMap shape).rangeNatInv (i.rowMajorIndex shape)
       (mem_rangeNat_rowMajorIndex shape i hi) = ⟨i, hi⟩ := by
   simpa using (rangeNatInv_rowMajorMap shape (⟨i, hi⟩ : FinHTuple shape))
-
-theorem mem_rangeNat_rowMajorIndex_of_eq (shape : HTuple Nat p) (i : HTuple Nat p)
-    (hi : i <ₑ shape) {idx : Nat} (hidx : idx = i.rowMajorIndex shape) :
-    idx ∈ (rowMajorMap shape).rangeNat := by
-  subst idx
-  exact mem_rangeNat_rowMajorIndex shape i hi
-
-theorem rangeNatInv_rowMajorIndex_of_eq (shape : HTuple Nat p) (i : HTuple Nat p)
-    (hi : i <ₑ shape) {idx : Nat} (hidx : idx = i.rowMajorIndex shape)
-    (hmem : idx ∈ (rowMajorMap shape).rangeNat) :
-    (rowMajorMap shape).rangeNatInv idx hmem = ⟨i, hi⟩ := by
-  subst idx
-  simpa using rangeNatInv_rowMajorIndex shape i hi
 
 open Function in
 theorem indexFun_invFun_eq {m} {f : FinHTupleMap src h(m)} [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]

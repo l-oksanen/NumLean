@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public import Tests.Util
 
 @[expose] public section
 
@@ -33,9 +34,7 @@ def all32 : Bool :=
   (List.range 13).all fun n =>
     z32 ^ n == powRef z32 n && z32 ^ (-(n : Int)) == (powRef z32 n)⁻¹ && z32 ^ (n : Int) == powRef z32 n
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"complex power test failed: {name}"
+open NumLean.Tests.Util
 
 def run : IO Unit := do
   check "Complex64 z ^ n, z ^ (-n) against repeated multiplication" all64

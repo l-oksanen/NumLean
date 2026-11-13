@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 @[expose] public section
 
@@ -13,15 +15,13 @@ operations agree with the route through the complex scalar (`algebraMap r : Comp
 namespace NumLean.Tests.RealOnComplexEval
 
 open NumLean
+open NumLean.Tests.Util
 
 def c64s : List Complex64 := [⟨1, 2⟩, ⟨-3, 0.5⟩, ⟨0, 0⟩, ⟨4, -8⟩]
 def f64s : List Float := [0, 1, -2, 0.25, 3]
 
 def c32s : List Complex32 := [⟨1, 2⟩, ⟨-3, 0.5⟩, ⟨0, 0⟩, ⟨4, -8⟩]
 def f32s : List Float32 := [0, 1, -2, 0.25, 3]
-
-def check (name : String) (ok : Bool) : IO Unit :=
-  unless ok do throw (IO.userError s!"real-on-complex check failed: {name}")
 
 def run : IO Unit := do
   check "c64 axpy" <|
@@ -51,11 +51,6 @@ route through `algebraMap r : Complex64` (`Tensor.instSMul`, `Tensor.instAxpy`,
 exactly on small-integer data and within a relative tolerance on pseudo-random data. -/
 
 local instance : Inhabited Complex64 := ⟨0⟩
-
-/-- Deterministic pseudo-random values in `[-1, 1)`. -/
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
 
 /-- Small-integer values, for which every operation below is exact. -/
 def smallInt (seed i : Nat) : Float :=

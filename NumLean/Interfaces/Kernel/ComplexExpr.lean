@@ -319,14 +319,6 @@ def IsRealKernel₁ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
 
 variable {rparams : Fin nrparam → R} {cparams : Fin ncparam → K}
 
-theorem IsComplexKernel.eval_eq {k : ComplexKernelExpr R K nvar nrparam ncparam}
-    {f : (Fin nvar → K) → K} (h : IsComplexKernel k rparams cparams f)
-    (vars : Fin nvar → K) : k.eval vars rparams cparams = f vars := h vars
-
-theorem IsRealKernel.eval_eq {k : RealKernelExpr R K nvar nrparam ncparam}
-    {f : (Fin nvar → K) → R} (h : IsRealKernel k rparams cparams f)
-    (vars : Fin nvar → K) : k.eval vars rparams cparams = f vars := h vars
-
 theorem isComplexKernel₁_iff {k : ComplexKernelExpr R K 1 nrparam ncparam} {f : K → K} :
     IsComplexKernel₁ k rparams cparams f ↔ ∀ v, k.eval ![v] rparams cparams = f v := by
   constructor
@@ -336,16 +328,6 @@ theorem isComplexKernel₁_iff {k : ComplexKernelExpr R K 1 nrparam ncparam} {f 
     have : vars = ![vars 0] := by ext i; fin_cases i; rfl
     rw [this]
     exact h _
-
-theorem isComplexKernel₂_iff {k : ComplexKernelExpr R K 2 nrparam ncparam} {f : K → K → K} :
-    IsComplexKernel₂ k rparams cparams f ↔ ∀ a b, k.eval ![a, b] rparams cparams = f a b := by
-  constructor
-  · intro h a b
-    exact h ![a, b]
-  · intro h vars
-    have : vars = ![vars 0, vars 1] := by ext i; fin_cases i <;> rfl
-    rw [this]
-    exact h _ _
 
 theorem isRealKernel₁_iff {k : RealKernelExpr R K 1 nrparam ncparam} {f : K → R} :
     IsRealKernel₁ k rparams cparams f ↔ ∀ v, k.eval ![v] rparams cparams = f v := by

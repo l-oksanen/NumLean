@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public import Tests.Util
 
 @[expose] public section
 
@@ -51,9 +52,7 @@ example (x : ℝ) : RCOps.ctanh (R := ℝ) x = Real.tanh x := RCOps.ctanh_real x
 example (x : ℝ) : RCOps.cabs (R := ℝ) x = |x| := RCOps.cabs_real x
 example (x : ℝ) : RCOps.carg (R := ℝ) x = if x < 0 then Real.pi else 0 := RCOps.carg_real x
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"ComplexFunctions eval failed: {name}"
+open NumLean.Tests.Util
 
 /-- Runtime checks at a complex float type `K` over `R`. `ofF` converts `Float` constants, `tol`
 is the relative tolerance, `big` a value whose square overflows `R`. -/

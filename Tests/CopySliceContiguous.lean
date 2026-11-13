@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! `TensorType.copySlice` of contiguous and non-contiguous layouts against the reference
 `Vector.copySlice`, at `Buffer Float`, `Buffer Int32` and `Buffer Complex64`.
@@ -21,6 +23,7 @@ namespace NumLean.Tests.CopySliceContiguous
 set_option backward.do.legacy false
 
 open NumLean Tensor
+open NumLean.Tests.Util
 
 /-- A row-major block of `shape` at offset `off` of `M` elements. -/
 def blockMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel ≤ M) :
@@ -69,18 +72,6 @@ def broadcast4 (off : Nat) (h : off < 20 := by omega) : Layout h(4) h(20) where
     cases i with | leaf a =>
     simp [HTupleMap.eval, HTuple.dot, HTuple.dotWith]
     omega
-
-/-- Rank 0: the single index maps to `off`. -/
-def at0 (n off : Nat) (h : off < n := by omega) : Layout h() h(n) :=
-  FinHTupleMap.const h() h(n) h(off) (by simpa using h)
-
-theorem injective_rank0 {n : Nat} (f : Layout h() h(n)) : f.Injective := by
-  intro ⟨.unit, _⟩ ⟨.unit, _⟩ _
-  rfl
-
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"copySlice test failed: {name}"
 
 section Generic
 

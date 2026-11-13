@@ -153,13 +153,9 @@ lean_exe tests where
   root := `Tests
   moreLinkLibs := #[libNumLeanNative]
 
-lean_lib Tests.TensorIndexRangeIterators where
-
-lean_lib Tests.TensorIndexIteratorCompiler where
-
 lean_lib Tests.HTupleRangeIterators where
 
-lean_lib Tests.VectorRangeIterators where
+lean_lib Tests.HTupleRangeRank3 where
 
 lean_lib Tests.TupleOrderNotation where
 

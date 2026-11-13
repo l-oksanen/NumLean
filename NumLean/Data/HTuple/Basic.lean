@@ -391,13 +391,6 @@ theorem setElem_leaf [SetElem cont idx elem dom]
   | .unit, .unit, .unit => .unit
   | .prod _ _, .prod a₀ a₁, .prod b₀ b₁ => .prod (map₂ f a₀ b₀) (map₂ f a₁ b₁)
 
-/-- Fold a hierarchical tuple using one operation for leaves and one for products. -/
-@[inline, specialize] def fold [Zero β] (leaf : α → β) (prod : β → β → β) :
-    {p : Profile} → HTuple α p → β
-  | .unit, .unit => 0
-  | .leaf, .leaf value => leaf value
-  | .prod _ _, .prod fst snd => prod (fold leaf prod fst) (fold leaf prod snd)
-
 /-- Sum a leafwise operation over two hierarchical tuples of the same profile. -/
 @[inline, specialize] def dotWith [Zero γ] [Add γ]
     (f : α → β → γ) : {p : Profile} → HTuple α p → HTuple β p → γ
@@ -618,9 +611,6 @@ theorem toList_injective {p : Profile} :
         simpa [toList, length_toList x₀, length_toList y₀] using hd
       exact congrArg₂ HTuple.prod (hp h₀) (hq h₁)
 
-/-- Remove `Profile` from the type. Useful if you need to store `HTuple` in `Array` or `List` -/
-def eraseProfile {α p} (x : HTuple α p) : (p' : HTuple.Profile) × HTuple α p' := ⟨p, x⟩
-
 /-- Left projection from a product-profile tuple. -/
 @[inline] def fst {p q : Profile} : HTuple α (.prod p q) → HTuple α p
   | .prod x _ => x
@@ -813,10 +803,6 @@ end Index
   | .leaf, .leaf _, .leaf, value => .leaf value
   | .prod _ _, .prod fst snd, .left i, value => .prod (fst.set i value) snd
   | .prod _ _, .prod fst snd, .right i, value => .prod fst (snd.set i value)
-
-/-- Modify a leaf selected by `HTuple.Index`. -/
-@[inline, specialize] def modify {p : Profile} (x : HTuple α p) (i : Index p) (f : α → α) : HTuple α p :=
-  x.set i (f (x.get i))
 
 @[simp]
 theorem get_leaf (value : α) : get (.leaf value) .leaf = value := rfl

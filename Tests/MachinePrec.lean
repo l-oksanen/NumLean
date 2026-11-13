@@ -5,6 +5,8 @@ public meta import NumLean.Data.Scalars.Float32.Algebra
 public meta import NumLean.Data.Scalars.Complex64.Algebra
 public meta import NumLean.Data.Scalars.Complex32.Algebra
 public meta import NumLean.Data.Scalars.Real.Algebra
+public import Tests.Util
+public meta import Tests.Util
 
 @[expose] public section
 
@@ -15,9 +17,7 @@ open NumLean
 -- exact models have zero machine precision
 example : (ROps.machinePrec (R := ℝ)) = 0 := rfl
 
-def check (name : String) (ok : Bool) : IO Unit :=
-  unless ok do
-    throw <| IO.userError s!"MachinePrec eval failed: {name}"
+open NumLean.Tests.Util
 
 def run : IO Unit := do
   let e64 : Float := ROps.machinePrec (R := Float)

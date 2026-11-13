@@ -123,13 +123,6 @@ theorem eval_cast [Zero J] [Add J] [SMul I J]
   cases hq
   rfl
 
-/-- Same as `f.cast p' q'` but infers `p'` and `q'` from the expected type after simp-normalizing
-the original profiles. -/
-abbrev simpCast {p q : HTuple.Profile} (f : HTupleMap K p q) {p' q' : HTuple.Profile}
-    (hp : p' = p := by (conv_rhs => simp))
-    (hq : q' = q := by (conv_rhs => simp)) : HTupleMap K p' q' :=
-  f.cast p' q' hp hq
-
 /-- Row-major affine linearization map from `0...shape` into a flat natural coordinate. -/
 def rowMajorMap (shape : HTuple Nat q) : HTupleMap Nat q .leaf where
   offset := .leaf 0
@@ -163,22 +156,6 @@ theorem eval_colMajorMap_lt_card {shape : HTuple Nat q} {i : HTuple Nat q}
     (hi : i <ₑ shape) : colMajorMap shape i <ₑ h(shape.numel) := by
   rw [eval_colMajorMap]
   simpa using HTuple.colMajorIndex_lt_numel hi
-
-/-- Move a nested output coefficient profile into the output profile. -/
-def joinEquiv (I : Type u) (r p q : HTuple.Profile) :
-    HTupleMap (HTuple I r) p q ≃ HTupleMap I p (r.tmul q) where
-  toFun f :=
-    { offset := f.offset.join
-      stride := f.stride.map HTuple.join }
-  invFun f :=
-    { offset := f.offset.split
-      stride := f.stride.map HTuple.split }
-  left_inv f := by
-    cases f
-    simp
-  right_inv f := by
-    cases f
-    simp
 
 end HTupleMap
 

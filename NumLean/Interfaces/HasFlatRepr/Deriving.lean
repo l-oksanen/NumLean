@@ -152,10 +152,6 @@ meta def mkConcreteHasFlatReprLength (x k : Expr) : TermElabM Expr := do
     return n
   throwError "could not infer concrete HasFlatRepr length for{indentExpr x}"
 
-meta def mkFieldLengthSum (fieldTypes : Array Expr) (ks k : Expr) : TermElabM Expr := do
-  let ns ← fieldTypes.mapM fun fieldType => mkHasFlatReprLength fieldType ks k
-  sumNatExprs ns
-
 meta def mkFieldLengthSumWithBase
     (fieldTypes : Array Expr) (base baseN ks k : Expr) : TermElabM Expr := do
   let ns ← fieldTypes.mapM fun fieldType => do

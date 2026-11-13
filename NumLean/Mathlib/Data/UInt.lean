@@ -9,8 +9,7 @@ public import Mathlib.Logic.Equiv.Defs
 
 * `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`: `i + 1` does not wrap when `i < upper`.
 * `USize.toNat_add_of_lt_size`: `a + b` does not wrap when `a.toNat + b.toNat < USize.size`.
-* `UInt64.equivFin`, `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`,
-  `UInt64.mod_toUInt64_eq_self`: generic `UInt64` facts used by the `Idx` encodings.
+* `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`, `UInt64.mod_toUInt64_eq_self`: generic `UInt64` facts.
 -/
 
 theorem UInt64.toNat_add_one_of_lt {i upper : UInt64} (h : i < upper) :
@@ -40,13 +39,6 @@ theorem USize.toNat_add_one_of_lt {i upper : USize} (h : i < upper) :
 theorem USize.toNat_add_of_lt_size {a b : USize} (h : a.toNat + b.toNat < USize.size) :
     (a + b).toNat = a.toNat + b.toNat := by
   rw [USize.toNat_add]; exact Nat.mod_eq_of_lt h
-
-/-- `UInt64` is in computable bijection with `Fin UInt64.size`. -/
-def UInt64.equivFin : UInt64 ≃ Fin UInt64.size where
-  toFun := UInt64.toFin
-  invFun := UInt64.ofFin
-  left_inv := UInt64.ofFin_toFin
-  right_inv := UInt64.toFin_ofFin
 
 /-- Reducing a `UInt64` modulo a positive `Nat` always lands below that `Nat`. -/
 theorem UInt64.toNat_mod_toUInt64_lt (x : UInt64) {k : Nat} (hk : 0 < k) :

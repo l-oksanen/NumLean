@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! Native `Complex64` dot/GEMV/GEMM kernels (`c/complex64_tensor_ops.c`) against the `Vector`
 reference model (`NumLean.Vector.tensorDot/Gemv/Gemm`, the model of the `Lawful*` instances) and
@@ -19,13 +21,9 @@ namespace NumLean.Tests.Complex64NativeKernels
 set_option backward.do.legacy false
 
 open NumLean Tensor
+open NumLean.Tests.Util
 
 local instance : Inhabited Complex64 := ⟨0⟩
-
-/-- Deterministic pseudo-random values in `[-1, 1)`. -/
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
 
 def mkVec (n seed : Nat) : Tensor Complex64 (Fin n) :=
   Tensor.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩

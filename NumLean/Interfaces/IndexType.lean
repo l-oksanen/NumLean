@@ -1,6 +1,5 @@
 module
 
-public import NumLean.Data.Idx
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.Fintype.Prod
 public import Mathlib.Data.Fintype.Sum
@@ -16,8 +15,7 @@ open Function
 Type `I` is isomorphic to `Fin n`.
 
 `toFin`/`fromFin` are the conversions, and `left_inv`/`right_inv` say they are mutually inverse,
-for every `n` and without further hypotheses. `Idx n` (the `UInt64`-based index of
-`NumLean.Data.Idx`) is an `IndexType` the same way.
+for every `n` and without further hypotheses.
 -/
 class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
   toFin : I → Fin n
@@ -56,15 +54,6 @@ theorem sum_fromFin {α : Type*} [AddCommMonoid α] (f : I → α) :
 /-- The index type has `n` elements. -/
 theorem card_eq : Fintype.card I = n :=
   (Fintype.card_congr (equivFin (I := I))).trans (Fintype.card_fin n)
-
-/-- The full enumeration of `I` by `fromFin` over all of `Fin n` is complete. -/
-theorem enum_complete [DecidableEq I] :
-    (Finset.univ : Finset I) = (List.ofFn (fun i : Fin n => fromFin i)).toFinset := by
-  symm
-  rw [Finset.eq_univ_iff_forall]
-  intro x
-  rw [List.mem_toFinset, List.mem_ofFn]
-  exact ⟨toFin x, by simp⟩
 
 /-- Transport an `IndexType` structure along an equivalence `e : I ≃ J`. -/
 @[reducible]

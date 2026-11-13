@@ -7,12 +7,12 @@ public meta import NumLean.Data.HTuple.RangeIterator
 
 @[expose] public section
 
-/-! Vector ranges (`Vector.Range`) were removed in favour of HTuple ranges, so this file keeps the
-Vector order examples and checks the rank-3 range and its `.enum` over `HTuple Nat`. -/
+/-! The rank-3 `HTuple` range `(0 : HTuple Nat Rank3)...h(2, 2, 2)` and its `.enum` (iteration counts),
+and the `Vector` order notation examples (`≤ₑ`, `<ₑ`, `≤ˡ`, `≤ᶜ`). -/
 
 open NumLean
 
-namespace Tests.VectorRangeIterators
+namespace Tests.HTupleRangeRank3
 
 abbrev Rank3 := HTuple.Profile.prod .leaf (.prod .leaf .leaf)
 
@@ -44,4 +44,4 @@ example : (Vector.ofFn (fun i : Fin 2 => i.1) : Vector Nat 2) ≤ᶜ Vector.ofFn
   left
   rfl
 
-end Tests.VectorRangeIterators
+end Tests.HTupleRangeRank3

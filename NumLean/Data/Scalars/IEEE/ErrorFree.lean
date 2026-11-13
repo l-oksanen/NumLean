@@ -234,16 +234,6 @@ theorem twoSum_isNearestFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFini
   obtain ⟨hs, ht, hst, -⟩ := twoSum_spec ha hb hA hB
   exact ⟨isNearestFloat_add hs, isBinaryFloat_toReal _, hst⟩
 
-/-- The error of `twoSum` is at most `|a|`. -/
-theorem abs_snd_twoSum_le_left {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
-    |toReal (twoSum a b).2| ≤ |toReal a| := by
-  obtain ⟨hn, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
-  have := (hn.abs_sub_add_le_min (isBinaryFloat_toReal a) (isBinaryFloat_toReal b)).trans
-    (min_le_left _ _)
-  rwa [show toReal (twoSum a b).1 - (toReal a + toReal b) = -toReal (twoSum a b).2 by
-    linarith, abs_neg] at this
-
 /-- The error of `twoSum` is at most `|b|`. -/
 theorem abs_snd_twoSum_le_right {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :

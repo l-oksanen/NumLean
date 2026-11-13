@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public import Tests.Util
 
 @[expose] public section
 
@@ -22,9 +23,7 @@ def chebNodes {R : Type} [ROps R] (n : Nat) : Array R :=
   (Array.range n).map fun (i : Nat) =>
     ROps.cos ((2 * (Nat.cast i : R) + 1) * ROps.pi / (2 * (Nat.cast n : R)))
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"InverseTrig eval failed: {name}"
+open NumLean.Tests.Util
 
 def closeF (a b : Float) : Bool := Float.abs (a - b) < 1e-12
 def closeF32 (a b : Float32) : Bool := Float32.abs (a - b) < 1e-5

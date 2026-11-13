@@ -151,21 +151,6 @@ theorem fold_nat_eq_fin_foldl {β : Type u} (lo hi : Nat) (init : β)
         init :=
   (finViewNat lo hi).fold_eq_fin_foldl init f
 
-/-- Entry-indexed finite view of an Int range.
-
-This is already enough to rewrite an Int range fold to `Fin.foldl`.  A later refinement should expose
-the closed-form size `(hi - lo).toNat` and `fromFin i = lo + i`. -/
-def finViewInt (lo hi : Int) : FinRangeView (lo...hi : Std.Rco Int) :=
-  FinRangeView.ofEntries
-
-theorem fold_int_eq_fin_foldl {β : Type u} (lo hi : Int) (init : β)
-    (f : (i : Int) → i ∈ (lo...hi : Std.Rco Int) → β → β) :
-    Fold.fold (lo...hi : Std.Rco Int) init f =
-      Fin.foldl (finViewInt lo hi).size
-        (fun acc i => f ((finViewInt lo hi).fromFin i) ((finViewInt lo hi).mem_fromFin i) acc)
-        init :=
-  (finViewInt lo hi).fold_eq_fin_foldl init f
-
 /-- Fallback conversion of any lawful fold to `Fin.foldl` by indexing its concrete `entries` list.
 
 Prefer a range-specific theorem when available, since those usually expose simpler `fromFin` maps. -/

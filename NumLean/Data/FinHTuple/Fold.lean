@@ -110,29 +110,4 @@ end EntriesZeroRange
 
 end FinHTuple
 
-namespace Fold
-
-/-- Entry-indexed finite view of a zero-origin HTuple range.
-
-This gives an immediate ordered bridge from `Fold.fold (0...shape)` to `Fin.foldl`.  The view is
-entry-indexed; a later refinement should expose the closed-form row-major map
-`(FinHTuple.equivFin shape).symm`. -/
-def finViewZeroHTuple {p : HTuple.Profile} (shape : HTuple Nat p)
-    [DecidableEq {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...shape)}] :
-    Fold.FinRangeView ((0 : HTuple Nat p)...shape) :=
-  Fold.FinRangeView.ofEntries
-
-theorem fold_zeroHTuple_eq_fin_foldl {p : HTuple.Profile} (shape : HTuple Nat p)
-    [DecidableEq {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...shape)}]
-    {β : Type u} (init : β)
-    (f : (idx : HTuple Nat p) → idx ∈ ((0 : HTuple Nat p)...shape) → β → β) :
-    Fold.fold ((0 : HTuple Nat p)...shape) init f =
-      Fin.foldl (finViewZeroHTuple shape).size
-        (fun acc i => f ((finViewZeroHTuple shape).fromFin i)
-          ((finViewZeroHTuple shape).mem_fromFin i) acc)
-        init :=
-  (finViewZeroHTuple shape).fold_eq_fin_foldl init f
-
-end Fold
-
 end NumLean

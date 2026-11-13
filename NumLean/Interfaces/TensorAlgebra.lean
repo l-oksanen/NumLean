@@ -365,29 +365,6 @@ theorem get_tensorMul_id
     ys[idx] * xs[idx] := by
   simp [hidx]
 
-/-- `tensorGer` at the row-major layouts, read at the row-major flat positions of the tuples. -/
-theorem get_tensorGer_rowMajor
-    {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
-    (alpha : K)
-    (x : Tensor K (Fin rows.numel)) (y : Tensor K (Fin cols.numel))
-    (A : Tensor K (Fin (rows.prod cols).numel))
-    (i : FinHTuple rows) (j : FinHTuple cols) :
-    (tensorGer (Ks := Ks) alpha
-      x (FinHTupleMap.rowMajorMap rows)
-      y (FinHTupleMap.rowMajorMap cols)
-      A (FinHTupleMap.rowMajorMap (rows.prod cols))
-      (FinHTupleMap.injective_rowMajorMap (rows.prod cols)))[toFin (i.prod j)]
-    =
-    A[toFin (i.prod j)] + alpha * x[toFin i] * y[toFin j] := by
-  rw [Tensor.getElem_fin_eq_getElem_nat, get_tensorGer _ _ _ _ _ _ _ _ _ (toFin (i.prod j)).2]
-  have hmem := FinHTupleMap.mem_rangeNat_rowMajorIndex (rows.prod cols) (i.prod j).val
-    (i.prod j).isLt
-  simp only [val_toFin_finHTuple, hmem, ↓reduceDIte, FinHTupleMap.rangeNatInv_rowMajorMap,
-    Tensor.getElem_fin_eq_getElem_nat, FinHTupleMap.eval_rowMajorMap]
-  have hij : FinHTuple.prodEquiv rows cols (i.prod j) = (i, j) := rfl
-  simp only [hij]
-  rfl
-
 /-- At a scalar with `star x = x` the conjugation flag of `tensorGemv` changes nothing. -/
 theorem tensorGemv_conj_eq {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (hstar : ∀ x : K, star x = x) (conjA : Bool) (alpha : K) (beta : Option K)
@@ -555,61 +532,6 @@ theorem get_tensorGemm {an bn cn : Nat}
       (cmap := cmap) (hcmap := hcmap) idx hidx)
   simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] at h ⊢
   convert h using 0
-
-/-- `tensorGemv` at the row-major layouts, read at the row-major flat position of the tuple. -/
-theorem get_tensorGemv_rowMajor
-    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : K) (beta : Option K)
-    (A : Tensor K (Fin (rows.prod cols).numel))
-    (x : Tensor K (Fin cols.numel)) (y : Tensor K (Fin rows.numel))
-    (i : FinHTuple rows) :
-    (tensorGemv (Ks := Ks) conjA alpha beta
-      A (FinHTupleMap.rowMajorMap (rows.prod cols))
-      x (FinHTupleMap.rowMajorMap cols)
-      y (FinHTupleMap.rowMajorMap rows)
-      (FinHTupleMap.injective_rowMajorMap rows))[toFin i]
-    =
-    let s := alpha * ∑ j : FinHTuple cols, starIf conjA A[toFin (i.prod j)] * x[toFin j]
-    match beta with
-    | some β => s + β * y[toFin i]
-    | none => s := by
-  rw [Tensor.getElem_fin_eq_getElem_nat, get_tensorGemv _ _ _ _ _ _ _ _ _ _ _ (toFin i).2]
-  have hmem := FinHTupleMap.mem_rangeNat_rowMajorIndex rows i.val i.isLt
-  simp only [val_toFin_finHTuple, hmem, ↓reduceDIte, FinHTupleMap.rangeNatInv_rowMajorMap,
-    Tensor.getElem_fin_eq_getElem_nat, FinHTupleMap.eval_rowMajorMap]
-  rfl
-
-/-- `tensorGemm` at the row-major layouts, read at the row-major flat position of the tuple
-`b.prod (i.prod j)`. -/
-theorem get_tensorGemm_rowMajor
-    {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K) (beta : Option K)
-    (A : Tensor K (Fin (bs.prod (is.prod ks)).numel))
-    (B : Tensor K (Fin (bs.prod (ks.prod js)).numel))
-    (C : Tensor K (Fin (bs.prod (is.prod js)).numel))
-    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
-    (tensorGemm (Ks := Ks) conjA conjB alpha beta
-      A (FinHTupleMap.rowMajorMap (bs.prod (is.prod ks)))
-      B (FinHTupleMap.rowMajorMap (bs.prod (ks.prod js)))
-      C (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
-      (FinHTupleMap.injective_rowMajorMap (bs.prod (is.prod js))))[toFin (b.prod (i.prod j))]
-    =
-    let s := alpha * ∑ k : FinHTuple ks,
-      starIf conjA A[toFin (b.prod (i.prod k))] * starIf conjB B[toFin (b.prod (k.prod j))]
-    match beta with
-    | some β => s + β * C[toFin (b.prod (i.prod j))]
-    | none => s := by
-  rw [Tensor.getElem_fin_eq_getElem_nat,
-    get_tensorGemm _ _ _ _ _ _ _ _ _ _ _ _ (toFin (b.prod (i.prod j))).2]
-  have hmem := FinHTupleMap.mem_rangeNat_rowMajorIndex (bs.prod (is.prod js))
-    (b.prod (i.prod j)).val (b.prod (i.prod j)).isLt
-  simp only [val_toFin_finHTuple, hmem, ↓reduceDIte, FinHTupleMap.rangeNatInv_rowMajorMap,
-    Tensor.getElem_fin_eq_getElem_nat, FinHTupleMap.eval_rowMajorMap]
-  have hbij : FinHTuple.prodEquiv bs (is.prod js) (b.prod (i.prod j)) = (b, i.prod j) := rfl
-  have hij : FinHTuple.prodEquiv is js (i.prod j) = (i, j) := rfl
-  simp only [hbij, hij]
-  rfl
 
 /-- Entry `i` of `tensorGemvNew`, read at the row-major flat position of the tuple. -/
 @[simp]

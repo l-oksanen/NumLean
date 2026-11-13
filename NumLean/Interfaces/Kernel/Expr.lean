@@ -159,9 +159,6 @@ def IsKernel₂ {K : Type} [ROps K] {nparam : Nat} (k : KernelExpr K 2 nparam)
 variable {K : Type} [ROps K] {nvar nparam : Nat} {k : KernelExpr K nvar nparam}
   {params : Fin nparam → K}
 
-theorem IsKernel.eval_eq {f : (Fin nvar → K) → K} (h : IsKernel k params f)
-    (vars : Fin nvar → K) : k.eval vars params = f vars := h vars
-
 theorem isKernel₁_iff {k : KernelExpr K 1 nparam} {f : K → K} :
     IsKernel₁ k params f ↔ ∀ v, k.eval ![v] params = f v := by
   constructor

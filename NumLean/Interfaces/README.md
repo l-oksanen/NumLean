@@ -280,8 +280,7 @@ index, and `Nat.lt_of_mem_zero_div`, an entry of a block range is below its boun
 `Mathlib/Data/Nat/Block.lean`; the stack-safe decision of a bounded `∀` by `Nat.all`
 (`Nat.all_eq_true_iff_forall_fin`, `Nat.decideForallFin`) is in `Mathlib/Data/Nat/All.lean`; the
 no-wrap-around lemmas for `UInt64`/`USize` addition and the generic `UInt64` facts
-(`UInt64.equivFin`, `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`,
-`UInt64.mod_toUInt64_eq_self`) are in `Mathlib/Data/UInt.lean`; the `HEq`
+(`UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`, `UInt64.mod_toUInt64_eq_self`) are in `Mathlib/Data/UInt.lean`; the `HEq`
 descent lemmas used by `Buffer.liftIdx`/`liftSize` are in `Mathlib/Logic/HEq.lean`; the entrywise
 order on real matrices is in `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`; the order
 independence of a left fold (`List.foldl_eq_of_perm_of_pairwise_commutes`, its `_distinct` form and
@@ -475,9 +474,8 @@ code](#unsafe-views-and-trusted-run-time-code)).
 **Laws.** The exact laws are fields of `LawfulTensorRingOps`: `toVector_tensorGemm`,
 `toVector_tensorGemv`, `toVector_tensorGemmNew`, `toVector_tensorGemvNew`, each against the
 `Vector` specification (`Vector.tensorGemm` and so on, `NumLean/Data/Vector/TensorAlgebra/Core.lean`).
-The entry lemmas are `get_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
-`b i j` formula, else `C[idx]`) and `get_tensorGemm_rowMajor` (at the row-major layouts of the
-three operands, for `b : FinHTuple bs`, `i`, `j`, read at `toFin (b.prod (i.prod j))`). The rounding fields are in [What is
+The entry lemma is `get_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
+`b i j` formula, else `C[idx]`). The rounding fields are in [What is
 covered](#what-is-covered).
 
 **The user API** (`NumLean/Data/Tensor/Algebra/VMul.lean`, `NumLean/Data/Tensor/View.lean`).

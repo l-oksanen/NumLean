@@ -6,6 +6,8 @@ public import NumLean.Data.Scalars.Real.Algebra
 public meta import NumLean.Data.Scalars.Complex64.Algebra
 public meta import NumLean.Data.Scalars.Float32.Algebra
 public meta import NumLean.Data.Scalars.Real.Algebra
+public import Tests.Util
+public meta import Tests.Util
 
 @[expose] public section
 
@@ -122,9 +124,7 @@ example : ROps.round (-5 / 2 : ℝ) = -3 := by
 example : round (-5 / 2 : ℝ) = -2 := by
   norm_num [round]
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"Scalar rounding eval failed: {name}"
+open NumLean.Tests.Util
 
 def run : IO Unit := do
   check "Float" floatChecks

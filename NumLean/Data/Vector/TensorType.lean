@@ -40,26 +40,6 @@ def copySliceSelf
   Layout.map₂ dstMap srcMap data fun _ _ src => src
 
 
-/-- Swap a slice of `xs` with a slice of `ys` i.e. `xs[xmap i]` and `ys[ymap i]` exchange their
-values for every `i`.
-
-This is the reference implementation of `TensorType.swapSlice`. -/
-def swapSlice
-    (xs : Vector α m) (xmap : Layout shape h(m))
-    (ys : Vector α n) (ymap : Layout shape h(n))
-    (_hxmap : xmap.Injective) (_hymap : ymap.Injective) :
-    Vector α m × Vector α n := Id.run do
-  let mut xs := xs
-  let mut ys := ys
-  for_all i in 0...shape do
-    let ix := xmap i
-    let iy := ymap i
-    let x := xs[ix]
-    let y := ys[iy]
-    xs[ix] := y
-    ys[iy] := x
-  return (xs, ys)
-
 /-- Swap two disjoint slices of the same vector i.e. `data[map i]` and `data[map' i]` exchange
 their values for every `i`.
 

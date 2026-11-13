@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! `TensorKernelOps (Buffer K) K` (`NumLean/Data/Buffer/TensorKernel.lean`) at `Buffer Float` and
 `Buffer Float32`, called through the class (`TensorKernelOps.tensorMap`/`tensorZip`):
@@ -21,25 +23,10 @@ namespace NumLean.Tests.TensorKernelBuffer
 set_option backward.do.legacy false
 
 open NumLean Tensor
-
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
-
-def mkFloat (n seed : Nat) : Tensor Float (Fin n) :=
-  Tensor.ofFn fun i => rand seed i.val
+open NumLean.Tests.Util
 
 def mkFloat32 (n seed : Nat) : Tensor Float32 (Fin n) :=
   Tensor.ofFn fun i => (rand seed i.val).toFloat32
-
-/-- `i ↦ off + i * inc` on `h(len)` inside `h(n)`. -/
-abbrev s1 (len n off inc : Nat) (h : off + len * inc ≤ n ∧ inc ≠ 0 := by decide) :
-    Layout h(len) h(n) :=
-  FinHTupleMap.strided1D off inc h
-
-theorem injective_s1 {len n off inc : Nat} (h : off + len * inc ≤ n ∧ inc ≠ 0) :
-    (s1 len n off inc h).Injective :=
-  FinHTupleMap.injective_strided1D off inc h
 
 /-! ### Kernels -/
 

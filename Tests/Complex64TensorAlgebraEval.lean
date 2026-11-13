@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public import Tests.Util
 
 @[expose] public section
 
@@ -19,9 +20,7 @@ def matrix22 (a00 a01 a10 a11 : Complex64) : Complex64^[2, 2] :=
 def matrix23 (a00 a01 a02 a10 a11 a12 : Complex64) : Complex64^[2, 3] :=
   Tensor.ofVector (I := Fin 2 × Fin 3) #v[a00, a01, a02, a10, a11, a12]
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"Complex64 tensor algebra test failed: {name}"
+open NumLean.Tests.Util
 
 def x : Complex64^[2] := vector2 (c 1 2) (c 3 4)
 def y : Complex64^[2] := vector2 (c 5 6) (c 7 8)
