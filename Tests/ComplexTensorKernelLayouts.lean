@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! The generic `ComplexTensorKernelOps` instance (`ArrayType.complexTensorMap`, `complexTensorZip`,
 `complexTensorMapMax`, `complexTensorMapSum`, `NumLean/Data/ArrayType/ComplexTensorKernel.lean`) at
@@ -25,24 +27,12 @@ namespace NumLean.Tests.ComplexTensorKernelLayouts
 set_option backward.do.legacy false
 
 open NumLean Tensor
-
-def rand (seed i : Nat) : Float64 :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
+open NumLean.Tests.Util
 
 def mkC (n seed : Nat) : Tensor Complex64 (Fin n) :=
   Tensor.ofFn fun i => ⟨rand seed i.val, rand (seed + 17) i.val⟩
 
 /-! ### Layouts -/
-
-/-- `i ↦ off + i * inc` on `h(len)` inside `h(n)`. -/
-abbrev s1 (len n off inc : Nat) (h : off + len * inc ≤ n ∧ inc ≠ 0 := by decide) :
-    Layout h(len) h(n) :=
-  FinHTupleMap.strided1D off inc h
-
-theorem injective_s1 {len n off inc : Nat} (h : off + len * inc ≤ n ∧ inc ≠ 0) :
-    (s1 len n off inc h).Injective :=
-  FinHTupleMap.injective_strided1D off inc h
 
 /-- Rank 2, column-major (transposed) layout of the `3 × 4` index space. -/
 abbrev colT : Layout h(3, 4) h(3 * 4) := FinHTupleMap.colMajorMap h(3, 4)
@@ -60,15 +50,6 @@ abbrev srcT : Layout h(3, 4) h(5 * 6) :=
   (FinHTupleMap.colMajorMap h(5, 6)).comp ((s1 3 5 1 1).pair (s1 4 6 2 1))
 
 /-! ### References -/
-
-/-- The flat offsets of a layout with offset `off` and the axes `(extent, stride)` in row-major
-axis order, outer axes first. -/
-def refOffsets (off : Nat) : List (Nat × Nat) → List Nat
-  | [] => [off]
-  | (e, s) :: axes => (List.range e).flatMap fun i => refOffsets (off + i * s) axes
-
-def offsets {r : Rank} {shape : Shape r} {n : Nat} (map : Layout shape h(n)) : List Nat :=
-  refOffsets map.offset.toScalar (shape.toList.zip (map.stride.toList.map (·.toScalar)))
 
 /-- The bits of the real and imaginary parts of the entries. -/
 def bitsOf {n : Nat} (x : Tensor Complex64 (Fin n)) : Array (UInt64 × UInt64) :=

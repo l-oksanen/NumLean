@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! SciLeanAMR's range operations (axpy, xpay, scal, dot and squared norm on `[lo, hi)` of a
 `Float^[n]`) done with slice views, `x[lo:hi]&`, and the existing `TensorRingOps` operations; no
@@ -32,14 +34,11 @@ namespace NumLean.Tests.SliceRangeOps
 set_option backward.do.legacy false
 
 open NumLean Tensor
+open NumLean.Tests.Util
 
 def check (name : String) (ok : Bool) : IO Unit := do
   unless ok do
     throw <| IO.userError s!"slice range ops test failed: {name}"
-
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
 
 def mk (n seed : Nat) : Float^[n] :=
   Tensor.ofFn fun i => rand seed i.val

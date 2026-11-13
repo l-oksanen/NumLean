@@ -3,6 +3,8 @@ module
 public import NumLean
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 public meta import NumLean.Meta.CodegenCheck
 
 /-! `*ᵥ` without the zero fill, bit for bit against the formulas of the previous implementation.
@@ -27,6 +29,7 @@ namespace NumLean.Tests.MatMulNoFill
 set_option backward.do.legacy false
 
 open NumLean Tensor TensorRingOps
+open NumLean.Tests.Util
 
 /-! ### IR: one allocation, no fill pass
 
@@ -91,11 +94,6 @@ run_meta do
     (boxed := false)
 
 end IR
-
-/-- Deterministic pseudo-random values in `[-1, 1)`. -/
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
 
 def check (name : String) (ok : Bool) : IO Unit := do
   unless ok do

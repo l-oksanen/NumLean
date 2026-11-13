@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! Rank-0 index groups in the `@[implemented_by]` kernels of the generic `ArrayType` instances
 (at `Buffer Float`) and of the native-backed `Complex64` instance, and in the generic
@@ -20,18 +22,11 @@ namespace NumLean.Tests.RankZeroKernels
 set_option backward.do.legacy false
 
 open NumLean Tensor
-
-theorem injective_rank0 {n : Nat} (f : Layout h() h(n)) : f.Injective := by
-  intro ⟨.unit, _⟩ ⟨.unit, _⟩ _
-  rfl
+open NumLean.Tests.Util
 
 theorem injective_rank00 {n : Nat} (f : Layout (h().prod h()) h(n)) : f.Injective := by
   intro ⟨.prod .unit .unit, _⟩ ⟨.prod .unit .unit, _⟩ _
   rfl
-
-/-- `() ↦ off` on the rank-0 shape. -/
-def at0 (n off : Nat) (h : off < n := by omega) : Layout h() h(n) :=
-  FinHTupleMap.const h() h(n) h(off) (by simpa using h)
 
 /-- `i ↦ off + i` on the one-element rank-1 shape. -/
 def at1 (n off : Nat) (h : off < n := by omega) : Layout h(1) h(n) :=
@@ -40,10 +35,6 @@ def at1 (n off : Nat) (h : off < n := by omega) : Layout h(1) h(n) :=
 def check (name : String) (ok : Bool) : IO Unit := do
   unless ok do
     throw <| IO.userError s!"rank-0 kernel test failed: {name}"
-
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
 
 section Generic
 
@@ -182,9 +173,6 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
       (FinHTupleMap.injective_rowMajorMap _))
 
 end Generic
-
-def mkFloat (n seed : Nat) : Tensor Float (Fin n) :=
-  Tensor.ofFn fun i => rand seed i.val
 
 def mkComplex (n seed : Nat) : Tensor Complex64 (Fin n) :=
   Tensor.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩

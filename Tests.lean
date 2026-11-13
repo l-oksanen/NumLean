@@ -138,6 +138,7 @@ public import Tests.ViewMatMul
 public import Tests.ViewEntries
 public import Tests.Visualize
 public import Tests.ComplexRepr
+public import Tests.Util
 
 @[expose] public section
 

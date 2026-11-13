@@ -2,6 +2,7 @@ module
 
 public import NumLean
 public import Tests.GemmBatchConj
+public import Tests.Util
 
 @[expose] public section
 
@@ -87,12 +88,12 @@ structure Scalar (Ks K : Type) [ArrayType Ks K] [HasDefaultFlatRepr K Ks] where
   real : Bool
 
 def floatScalar : Scalar (Buffer Float) Float where
-  elem seed k := GemmBatchConj.rand seed k
+  elem seed k := Util.rand seed k
   bits x := [x.toBits]
   real := true
 
 def complexScalar : Scalar (Buffer Complex64) Complex64 where
-  elem seed k := ⟨GemmBatchConj.rand seed (2 * k), GemmBatchConj.rand seed (2 * k + 1)⟩
+  elem seed k := ⟨Util.rand seed (2 * k), Util.rand seed (2 * k + 1)⟩
   bits z := [z.re.toBits, z.im.toBits]
   real := false
 

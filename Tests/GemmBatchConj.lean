@@ -2,6 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
+public import Tests.Util
+public meta import Tests.Util
 
 /-! Batched, conjugated and `beta := none` GEMM/GEMV, bit for bit.
 
@@ -32,11 +34,7 @@ namespace NumLean.Tests.GemmBatchConj
 set_option backward.do.legacy false
 
 open NumLean Tensor
-
-/-- Deterministic pseudo-random values in `[-1, 1)`. -/
-def rand (seed i : Nat) : Float :=
-  let h := (seed * 2654435761 + i * 40503 + 12345) * 2246822519 % 1000003
-  h.toFloat / 500001.5 - 1.0
+open NumLean.Tests.Util
 
 def check (name : String) (ok : Bool) : IO Unit := do
   unless ok do
