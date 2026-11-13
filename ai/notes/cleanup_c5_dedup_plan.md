@@ -263,6 +263,16 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   kept. The module docstring of `TensorRounding.lean` and the README paragraph on conjugation flags now name only
   the two levels `Vector.*` and `TensorRingOps.*`.
 - **A6** the real rounding proof repeats one 12-line block six times; the complex twin already has the helper.
+  **Done** (s6): one private `ArrayType.gemvEntry_error_le` in `Data/ArrayType/TensorRounding.lean` (over the
+  summation shape `ks`, entry functions `p q : FinHTuple ks → R`, flags `cA cB`, `alpha`, `beta : Option R`, `c`,
+  `out` and the fold equation `hout`; `none` is the scaled loop, `some` the affine loop; the conclusion is the
+  `FinHTuple`-sum bound of the class fields). `tensorGemv_error_le`, `tensorGemm_error_le` are one `exact` of it,
+  `tensorGemvNew_error_le`, `tensorGemmNew_error_le` the `beta = none` call plus one `simpa`; no
+  `scaled_foldl_mul_error_le`/`affine_foldl_mul_error_le` call is left in the fields. Statements of the class and
+  of `lawfulRoundingTensorRingOps` unchanged. `TensorRounding.lean` 172 -> 162 lines (the six 12-line blocks are
+  gone, the helper with its docstring is 53 lines). Elaboration (`lake env lean -Dprofiler=true`, machine load 9-11,
+  so rough): tactic execution 1.17 s -> 0.36-0.51 s, simp 285 ms -> 110-185 ms, typeclass inference 471 ms ->
+  200-270 ms; faster, not slower.
 - **A12** *run-time, unsafe*. The native `Complex64` wrappers repeat the descriptor code for gemv/gemvNew and
   gemm/gemmNew: one descriptor builder. The GEMM benchmark at `Complex64` before and after.
 - **A13** `StridedTensorAlgebra.lean`: the conjugation dispatch written twice becomes one function. *Run-time*.
