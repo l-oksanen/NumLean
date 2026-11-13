@@ -5,7 +5,10 @@ declaration is in the right file; this note makes the files read well: documenta
 signatures without repeated binder blocks. **No behaviour change, no renames, no moves.**
 
 The inventory is `ai/notes/cleanup_c5_findings.md` (entries S1, S12, S20, K10, A5, A19, G15, G16, H13, H18, H21,
-T5, T17, A10). File paths there are from before the layout plan: find the declarations by name.
+T5, T17, A10). File paths there are from before the layout plan (which moved every module into the topic-first,
+three-tier layout): find the declarations by name. The naming convention is in `NumLean/README.md` and the rest of
+the old `Interfaces/README.md` in `ai/notes/interfaces_readme_old.md`; where Phase 1 below says
+`NumLean/Interfaces/README.md`, it means these two.
 
 Base: master with `cleanup_c5_layout_plan.md` merged. Never `lake update`, never `lake clean`, never build Mathlib.
 

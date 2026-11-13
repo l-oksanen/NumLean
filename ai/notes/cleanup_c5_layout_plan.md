@@ -1,202 +1,270 @@
-# Cleanup C5d: file layout (2026-11-13)
+# Cleanup C5d: topic-first layout in three tiers (2026-11-13)
 
-Fourth of five C5 cleanup plans (order and purpose: see `cleanup_c5_removal_plan.md`). This note moves
-declarations into files whose names say what they hold, so that a human who opens a folder sees what the library
-offers. **It moves text. It changes no declaration name, no statement, no proof and no behaviour.**
+Fourth of five C5 cleanup plans (order and purpose: see `cleanup_c5_removal_plan.md`). This note reorganizes the
+whole library so that a human who opens a folder sees what the library offers there, and nothing else.
+**No behaviour change. No public declaration is renamed, and no public statement changes.**
 
-The inventory is `ai/notes/cleanup_c5_findings.md`. Each of its sections K, A, T, G, S, H ends with a
-**"Proposed target layout"** tree: that tree is the target of the matching phase below, with the corrections
-listed there. Line numbers are as of `612b185` and have drifted; go by declaration names.
+Today the top level is `Interfaces/` (classes) against `Data/` (instances and implementations). The two turn into
+each other, one topic is spread over up to five directories, and definitions drown in theorems (1,900 definitions
+against 2,400 theorems, no `Internal/` directory anywhere). The new layout is by topic, and every topic has
+three tiers.
 
-Base: master with `cleanup_c5_names_plan.md` merged. No other plan runs on NumLean while this one does (every
-other branch would conflict with the moves). Never `lake update`, never `lake clean`, never build Mathlib.
+The inventory is `ai/notes/cleanup_c5_findings.md`. Its "Proposed target layout" trees were written for the old
+top level: use them for **how to cut a file** (which declarations belong together), not for where files go. Line
+numbers there have drifted; go by declaration names.
 
-## Layout rules (fixed)
+Base: master with `cleanup_c5_names_plan.md` merged. No other plan runs on NumLean while this one does. Never
+`lake update`, never `lake clean`, never build Mathlib.
 
-1. **A human file shows what is offered.** `Topic.lean` holds the definitions (real definitions, not comments
-   that point elsewhere), `TopicSpec.lean` the statements a user cites. Long proofs, loop invariants, unsafe
-   run-time bodies and proof toolkits go under an `Internal/` directory next to them. `Internal/` is hidden from
-   the reader only: it stays importable and reusable.
-2. **Size.** A human file has one topic and at most about 300 lines; no file outside `Internal/` and outside
-   generated code stays over 400. Do not create files under about 40 lines unless they are a class of their
-   own; merge fragments of one topic.
-3. **Layers.** `Interfaces/` holds classes, their notation and laws derived from the class alone. Instances for
-   concrete types and implementations go to `Data/`. Pure mathematics with no NumLean type goes to
-   `NumLean/Mathlib/` under the path Mathlib would use. Tactic and elaborator code goes to `Tactic/` or `Meta/`.
-   A generic layer never imports its instances.
-4. **Moves with the tool.** Whole files move with `NumLean/scripts/mv` (it fixes the imports). A split is: new
-   file, cut and paste of whole declarations in their original order, imports. `variable` lines, `open`s,
-   `namespace`s and attributes travel with the declarations so that every elaborated declaration is unchanged.
-5. **No shims.** No re-export file left at an old path. Downstream imports only `NumLean`, except
-   `NumLean.Data.Scalars.IEEE.ErrorFree` and `NumLean.Mathlib.Rounding.ErrorFreeGrid` (SciLean): if one of these
-   two paths changes, record it under `## Downstream imports`.
-6. **Umbrellas are generated.** After each phase run `scripts/fix-imports.sh` (repaired in the removal plan):
-   every umbrella lists exactly the modules of its directory, and `NumLean.lean`/`NumLeanAll.lean` reach every
-   module that is not test-only.
-7. **Every new or moved-into file starts with a module docstring** of two to five lines: what the file offers
-   and, for an `Internal/` file, which human file it serves. No history ("moved from", "was in").
-8. **Kept by owner decision** (decision 1 of the removal plan): profile refinement, the `.enum` iterator,
-   `Fold/{Commute,RangeEquiv,Embedding,Filter}`, `BijectiveView`, `HasFlatRepr.Lawful*`, the C printers, the
-   `*_real` statements, `AdjointSpace/Submodule`. They move with their topic (the trees say where "if kept").
-   The target trees were written before the decisions: where a tree says "deleted" for one of these, it stays.
-9. **Not in scope:** generic bodies for the complex scalar functions (`Data/Scalars/Complex/Functions.lean` in
-   the S tree), the View-product redefinition, the kernel-tree merge, any rename of a declaration. A name the
-   tree changes (a file's declarations renamed, not only moved) is skipped and recorded under `## Names left`.
-10. A move that cannot be made without changing a declaration (an import cycle, a `private` used across the
-    cut, a `variable` that would change a signature) is solved by placing the cut elsewhere; if no cut works,
-    the file stays whole and is recorded under `## Not split`.
+## Owner decisions (2026-11-13, fixed)
 
-Each phase records in this note the tree it produced (directory listing with one line per file).
+1. **Three tiers in every topic folder.**
+   - **Tier 1, read:** `X.lean`. Classes, types, definitions, notation, and the headline statements: the ones that
+     belong in the documentation of the thing (what it computes, its defining law, how accurate it is). One topic
+     per file, at most about 300 lines. A reader who reads only tier 1 knows what NumLean offers.
+   - **Tier 2, lemma library:** `XLemmas.lean` next to `X.lean` (a directory `XLemmas/` if it would exceed about
+     500 lines). Public lemmas used by name or by `simp`: entry lemmas, algebra lemmas, derived laws, instances
+     that are routine. Found by search, not read through.
+   - **Tier 3, `Internal/`:** proofs, loop bodies and invariants, unsafe run-time code, proof toolkits, model
+     theory, generators, per-type binding tables. Importable and reusable; not for reading.
+2. **Top level by topic** (the tree below). `Interfaces/` and `Data/` disappear.
+3. **All rounding material is in `Rounding/`**, so that the rest of the library reads as exact-arithmetic code.
+   **All of today's `Data/Scalars/IEEE/` is internal** (`Rounding/Internal/IEEE/`), the class `IEEEBinary`
+   included: it exists to prove things about `Float32`/`Float64`.
+4. **`Interface/` means one thing:** the contract between `Tensor` and an implementation of storage and
+   compute (the host CPU one here, NumLeanOpenCL elsewhere). The test for a class: would the author of an
+   implementation have to provide or read it? Algebra classes, scalar classes, index and loop classes are not
+   in it.
+5. Kept code (decision 1 of the removal plan) moves with its topic, into tier 2 or 3.
 
-## Phase 1: Layers
+## Target tree
 
-Workflow-step-build: changed
+Tier-1 files are listed by name; `…Lemmas` and `Internal/` exist wherever needed and are named only where the
+content is not obvious.
 
-- **Instances out of `Interfaces/`** (T3, S13, S5): the `Array` instance of `ArrayType`
-  (`Interfaces/ArrayType.lean`) → `Data/ArrayType/Array.lean`; the product instance, `Uninitialized` and `roundUp`
-  of `Interfaces/ByteRepr.lean` → `Data/ByteRepr/`; the scalar/unit/prod/sigma instances of `HasFlatRepr` →
-  `Interfaces/HasFlatRepr/Instances/` as in the T tree; the instances in `Interfaces/IndexType.lean` and
-  `Interfaces/TensorIndexType.lean` → `…/Instances.lean`; the order instances for the 12 scalar types
-  (`Interfaces/Order.lean`) → `Data/Scalars/Order.lean`; the ℝ instances of `RCLike/Lawful.lean` →
-  `Data/Scalars/Real/`.
-- **Classes out of `Data/`**: `IndexTypeOfShape` (`Data/Tensor/Reshape.lean`) → `Interfaces/TensorIndexType.lean`.
-- **Tactic code** (K15, H12): `Interfaces/Kernel/{Register,Compile,ComplexCompile}` stay under
-  `Interfaces/Kernel/Compile/` as in the K tree (they are part of the kernel interface) but split by K3;
-  `get_tensor_elem_tactic` and its `macro_rules`, spread over three `Data` files, → `Tactic/GetTensorElem.lean`.
-- **`Data/Sigma.lean`** (H15) → `Meta/Deriving/Algebra/SigmaOps.lean`.
-- **Generic layer imports instances** (S4, G8): `IEEE/OfBits.lean` keeps the generic part, the `Float64`/`Float32`
-  parts go to `Float64/OfBits.lean`, `Float32/OfBits.lean`; `AdaptiveFloat/{Scalar,Det}` stop importing STensor:
-  every `STensorOps` instance lives under `Data/STensor/Scalars/`, the exact-determinant theorems under
-  `Data/STensor/`.
+```
+NumLean/
+  README.md      naming convention (today's Interfaces/README.md) + this layout rule
+  Algebra/       Group  Ring  Field  Module (LawfulModuleOps, Axpy)  Normed (RNorm, Normed*Ops, AlgebraOps,
+                 LawfulRNorm, LawfulRNormInner)  VMul
+                 tier 2: Bridge/{Group,Ring,Field,Normed,Algebra} (Mathlib ↔ Ops), Instances/Prod, Equiv
+  Scalar/        RCOps  ROps  ScalarOf  ToReal  Model (RealModelOps, ComplexModelOps)
+                 Float64  Float32  Complex64  Complex32  Real      one file each: the type and its instances
+                 Integers  DoubleDouble  AdaptiveFloat             type, operations, headline statements
+                 tier 2: RCOpsLemmas, ROpsLemmas, Bridge/RCLike, AdaptiveFloat/{InputRange,Within,…} statements
+                 Internal/: Float64/ Float32/ Complex64/ Complex32/ (binding tables, floor, C names, natives,
+                 storage instances), FastLiterals, DoubleDouble/, AdaptiveFloat/
+  Rounding/      Scalar (LawfulRoundingROps, LawfulRoundingRCOps, unitRoundoff)
+                 ElementaryFn (ElementaryFn, ElementaryFnAccuracy)
+                 ErrorFree (fastTwoSum, twoSum, twoProd, fma, roundToIntMagic: definitions + exactness)
+                 Instances (Float64, Float32, Complex64, Complex32, ℝ, ℂ satisfy the contract)
+                 Summation (sequential and pairwise bounds)
+                 Interface (LawfulRoundingTensorRingOps and the complex one)
+                 Tensor (bounds for dot, norm, matVecMul, matMul)
+                 Algorithms (logSumExp/softmax error bounds)
+                 tier 2: ScalarLemmas, TensorLemmas
+                 Internal/: IEEE/** , ComplexScalarBounds, ComplexLoopBounds, Host (the ArrayType proofs),
+                 Products, per-scalar instance proofs
+  Index/         IndexType  HTuple (Profile, HTuple, h(..) notation)  FinHTuple  Shape (Rank, Shape, Index,
+                 TensorIndexType)  Layout (FinHTupleMap, HTupleMap, Tensor.Layout constructors)
+                 Range  Order (LexOrder, ColexOrder, ElementwiseOrder)  UntypedIndex
+                 tier 2: HTupleLemmas, HTuple/{Ops,Algebra,Refines}, LayoutLemmas, RangeLemmas, Instances
+                 Internal/: row/column-major bijections, FinHTupleMap injectivity and ranges, Pretty
+  Loop/          Fold (Fold, FoldEntries, LawfulFold)  Range (RcoNativeStep, FinRangeView)
+                 ForAll (ForAllIn', for_all / for_all_fast)  HTupleRange (foldRange, ForInProfile, .enum)
+                 tier 2: FoldLemmas (scatter statements), RangeIso
+                 Internal/: Commute, Embedding, Filter, RcoNative proofs, HTuple and Prod fold instances
+  Storage/       ByteRepr  HasFlatRepr  Buffer  SetElem  CopyInto
+                 tier 2: ByteReprLemmas, BufferLemmas, HasFlatRepr/{Lawful,Equiv,Instances}
+                 Internal/: native accessors, buffer loops and invariants, OfFlatFn, product encoding, deriving
+  Interface/     ArrayType  TensorType  TensorScatter  TensorAlgebra (TensorRingOps, LawfulTensorRingOps)
+                 TensorKernel  ComplexTensorKernel
+                 Spec/      TensorType TensorScatter TensorAlgebra TensorKernel: the Vector reference
+                            definitions the laws are stated against (tier 1: they define the semantics)
+                 Host.lean  which host instances exist and what they run on
+                 tier 2: ArrayTypeLemmas, TensorAlgebraLemmas (entry lemmas), Spec/…Lemmas
+                 Host/Internal/: Array instance, strided loops, LayoutWalk, Buffer kernels, Complex64 natives
+  Kernel/        Expr  ComplexExpr  Compile (the `compile_kernel` tactic: syntax and documentation)
+                 tier 2: CExpr, ComplexCExpr (C printers)
+                 Internal/: Compile/{Meta,Rules,ComplexRules}, Register
+  Tensor/        Basic  Notation  Convert  View  Reshape  Transpose  Append  Gather  Scatter  Map  MaxEntry
+                 Ragged  Bucket  NDArray
+                 Algebra/   Ops  Products  ViewProducts  Equiv  Normed  ToRn  RealImag
+                 tier 2: BasicLemmas, ViewLemmas, MapLemmas, Algebra/{ProductsLemmas,Module,ViewProductsLemmas}
+                 Internal/: flat access, notation elaborators, ProductEntries, view entries, certificates,
+                 readBlock, RealAction
+  STensor/       Basic  Notation  Ops  Elementwise  Map  LinAlg  Det  Perm  Cross  Convert  Equiv
+                 tier 2: GetElemLemmas, LinAlgLemmas, DetLemmas, CrossLemmas, RealSpec, Module
+                 Internal/: Generate, Packed, Sum, HasFlatRepr, Scalars/ (one STensorOps instance each),
+                 AdaptiveFloatDet
+  Algorithms/    LinearInterp  LogSumExp      tier 2: LogSumExpLemmas      Internal/
+  Mathlib/       unchanged (pure mathematics, Mathlib paths)
+  Meta/  Tactic/ unchanged, plus the tactic code now spread over Data/ (get_tensor_elem) and Data/Sigma
+```
 
-**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; no file under `Interfaces/` declares an
-instance for a concrete scalar or container type (search; the exceptions, if any, are listed with the reason);
-tests, IR tests and `scripts/codegen_check.py` unchanged.
+## Rules
 
-## Phase 2: Scalars, IEEE layer, algebra classes
+1. **What goes in tier 1.** Definitions a user calls or a class a user or implementer reads, with their
+   docstrings; notation; and per definition at most the statements that characterize it. A theorem is tier 1
+   only if removing it would leave the reader not knowing what the definition means or guarantees. When in
+   doubt, tier 2. A tier-1 file that would exceed about 300 lines is cut by topic, not by moving definitions to
+   tier 2.
+2. **Proofs out of tier 1.** A tier-1 theorem whose proof is longer than about 10 lines keeps its statement and
+   docstring in the tier-1 file with the proof `:= Internal.<name> …`; the proof lives under `Internal/` as a
+   theorem of the same name in namespace `NumLean.Internal.<original namespace>`. Short proofs stay inline. Tier-2
+   files keep their proofs inline unless the file exceeds about 500 lines, then the long ones go the same way.
+   No other new declarations.
+3. **Definitions with run-time bodies.** The logical definition (what it means) is tier 1; an
+   `@[implemented_by]`/`@[extern]`/unsafe body is under `Internal/`. Generated code is unchanged: IR tests and
+   `scripts/codegen_check.py` pass unchanged.
+4. **Instances.** An instance that a reader should know exists (a scalar satisfies a contract; `Tensor` is a
+   module) is listed in tier 1, one line, with its construction in tier 2 or 3. Routine instances are tier 2.
+5. **Imports follow the tree, not the tiers:** any file may import `Internal/` files. A topic may depend on topics
+   that are conceptually below it; `Rounding/` is a topic, not a level (its scalar part is below
+   `Scalar/DoubleDouble`, its tensor part above `Tensor/`). No import cycles are solved by merging tiers.
+6. **Moves with the tool.** Whole files move with `NumLean/scripts/mv` (it fixes the imports). A split is: new
+   file, cut and paste of whole declarations in order; `variable` lines, `open`s, `namespace`s and attributes
+   travel with them so that every elaborated public declaration is unchanged (rule 2 excepted).
+7. **No shims**, no re-export files at old paths. Downstream imports only `NumLean`, except SciLean's
+   `NumLean.Data.Scalars.IEEE.ErrorFree` and `NumLean.Mathlib.Rounding.ErrorFreeGrid`: the first becomes
+   `NumLean.Rounding.ErrorFree`; record it under `## Downstream imports`.
+8. **Module docstrings.** Every tier-1 file starts with what it offers and where its lemmas are. Every tier-2 and
+   tier-3 file says in one or two lines what it holds and which tier-1 file it serves. No history.
+9. **Umbrellas are generated** (`scripts/fix-imports.sh`). Each topic has `Topic.lean` importing its tiers 1 and 2;
+   `NumLean.lean` imports the topics.
+10. **Not in scope:** renames of declarations, changes of statements, the design experiments left for later (see
+    the dedup plan), new lemmas. A cut that cannot be made without changing a public declaration is placed
+    elsewhere; if none works, record it under `## Not split`.
+11. Each phase records in this note the tree it produced, with tier-1 line counts per file.
 
-Workflow-step-build: changed
-
-Target: the S tree and the scalar part of the G tree. Corrections: no `Complex/Functions.lean` (rule 9); the
-`CNames.lean` files already exist (names plan).
-
-- `IEEE/Binary.lean` (1106 lines) → the class (about 180 lines) and `Constants`, `StandardModel`, `Grid`, `TwoPow`,
-  `Fma`, `ExactOps`, `RoundingFamily`, `Literals`; `IEEE/Model/` for everything in namespace
-  `Float.Model.UnpackedFloat` (S3).
-- `roundToIntMagic` out of `IEEE/ErrorFree.lean` into `IEEE/RoundToInt.lean`; the `twoProd` facts of
-  `AdaptiveFloat/Mul.lean` into `ErrorFree.lean`; `isNonzero`/`signOf` → `IEEE/Compare.lean` (G13).
-- `RCLike/Basic.lean` (550) → `RCOps.lean`, `ROps.lean`, `ScalarOf.lean` (S5).
-- `Interfaces/Algebra/**`: 26 files → the flat files of the S tree (`Group`, `Ring`, `Field`, `Module`, `Axpy`,
-  `VMul` (was `MatrixOps`), `Equiv`, `Normed`, `AlgebraOps`, `RNormLawful`, `RCOps`, `ROps`, `ScalarOf`,
-  `Bridge/*`): a class file holds the `XOps` and `LawfulXOps` classes, `Bridge/X.lean` the Mathlib instances
-  (S6). `Rounding/Elem.lean` → `ElementaryFn.lean`.
-- `Data/Scalars/Real/{ComplexModel,RealModel}` do not match their contents → `Real/` and `Complex/` as in the tree
-  (S14). Per-scalar `HasFlatRepr` + model files → `Storage.lean` (S17).
-- `AdaptiveFloat/Grow.lean` (593), `Mul.lean` (488): definitions and statements, at most about 150 lines each, with
-  `Internal/{GrowList,ScaleParts,MulFold}` (G9). `DoubleDouble/Mul.lean` likewise (G12).
-
-**Exit criterion:** as Phase 1; no file over 400 lines under `Data/Scalars/` and `Interfaces/Algebra/` outside
-`Internal/` and `IEEE/Model/`; the tree recorded.
-
-## Phase 3: HTuple, FinHTuple, Fold, Meta, Algorithms
-
-Workflow-step-build: changed
-
-Target: the H tree. Corrections: `Refines.lean`, `Range/Enum.lean`, `RangeEquiv`, `Commute`, `Embedding`, `Filter`
-exist (rule 8); `Data/Idx.lean` is gone (removal plan); `Prod/Order.lean` is as the names plan left it.
-
-- `HTuple/Basic.lean` (958) → `Profile`, `Basic`, `Notation`, `Index`, `Layout` + `LayoutSpec`; `Order.lean` (671) →
-  `Order`, `Range` and `Range/{ForIn,Fold,ForAllIn,Enum}`; long inductions under `HTuple/Internal/` (H10).
-- `FinHTupleMap.lean` (902) → structure and eval lemmas, `FinHTupleMap/Injective.lean`, `FinHTupleMap/Range.lean`
-  (H9).
-- `Interfaces/Fold/Lemmas.lean` → `Scatter.lean`; the scatter proof under `Fold/Internal/` (H17).
-- `Algorithms/LogSumExp.lean` (924) → definitions (about 130 lines), `LogSumExpSpec.lean`,
-  `Internal/LogSumExp/{Naive,Shifted}.lean` (H13).
-- `Meta/HierarchyGraph`, `Meta/Visualize` as in the tree, if the split needs no change of declarations.
-
-**Exit criterion:** as Phase 1; no file over 400 lines in these directories outside `Internal/`; the tree
-recorded.
-
-## Phase 4: Tensor data and storage
-
-Workflow-step-build: changed
-
-Target: the T tree. Corrections: `BijectiveView` and `HasFlatRepr/Lawful.lean` stay with their content (rule 8).
-
-- `Buffer/InPlace.lean` (896) + `Buffer/Ops.lean` (640) → `Set`, `Grow`, `CopyRange`, `OfFn`, `Map`, `OfFnBlocks` with
-  the loops and their invariants under `Buffer/Internal/` (T5).
-- `Tensor/Basic.lean` (493) → `Basic` (about 200 lines), `Flat`, `Convert`, `AtLayout` (T2). `Tensor/{Rank,Index}` →
-  `Shape.lean`; `Lookup` + `Gather` → `Gather.lean` (T14).
-- `Tensor/View.lean` (664) → `View/{Basic,Copy,Linear,MatMul}` (T1, A9).
-- `Notation.lean` (362) + `SliceNotation.lean` (333) → `Notation/…`; the `x[i, j]` macros now in
-  `Interfaces/SetElem.lean` go there (T11).
-- `Bucket.lean` (429), `NDArray.lean` (313): statements in the human file, proofs under `Tensor/Internal/`; the 20
-  declarations written `NDArray.foo` after `end NDArray` go inside the namespace (T9, T12; the elaborated names do
-  not change).
-- `Tensor/LayoutWalk.lean` and `ArrayType/StridedTensorType.lean` are unsafe run-time bodies →
-  `ArrayType/Internal/` (T8). `Vector/TensorType*` are reference specifications → `Vector/Spec/` (T13).
-
-**Exit criterion:** as Phase 1; no file over 400 lines under `Data/Tensor/`, `Data/Buffer/`, `Data/ArrayType/`,
-`Data/Vector/` outside `Internal/`; the tree recorded.
-
-## Phase 5: Tensor algebra and kernels
+## Phase 1: `Rounding/` (pilot)
 
 Workflow-step-build: changed
 
-Target: the A and K trees. Corrections: `ArrayType/ComplexTensorKernel.lean` is already gone and
-`Internal/ProductEntries.lean` exists (dedup plan); `CExpr.lean`/`ComplexCExpr.lean` stay (rule 8); entry lemmas
-are already named `getElem_…` (names plan).
+The messiest topic first; its result is the model for the others.
 
-- `Interfaces/TensorAlgebra.lean` (666) → the two classes (about 240 lines) + `TensorAlgebra/Entries.lean`;
-  `val_toFin_finHTuple` goes next to `finHTuple_toFin_eq_equivFin` in `Interfaces/TensorIndexType.lean` under its
-  present name (A4; its rename is recorded under `## Names left`).
-- `Tensor/Algebra/Lawful.lean` (659) → `Module.lean`, `Normed.lean`, `ToRn.lean` (A11).
-- `Tensor/Algebra/VMul.lean` → `Products.lean` + `ProductsSpec.lean`; `Equiv.lean` keeps only the equivalences;
-  `BatchConjMatMul.lean` dissolves into the two; `Rounding.lean` → `NormRounding.lean`, `MatrixRounding.lean` →
-  `ProductsRounding.lean`, `ComplexModel.lean` → `RealImag.lean`; the View products as in the tree (A10, A15).
-- `Vector/TensorAlgebra/{Core,Lemmas}` → `Vector/TensorAlgebra.lean` (definitions) + `TensorAlgebra/Entries.lean`
-  (A14). `Interfaces/Rounding/{RCOpsNorm,RCOpsLoop}` are proof toolkits →
-  `Rounding/Internal/Complex{Scalar,Loop}Bounds.lean` (A17).
-- `Complex64/TensorAlgebra.lean` + `NativeTensorAlgebra.lean` → one file (A12).
-- `Kernel/Compile.lean` (417) → `Compile/{Meta,Rules,ComplexRules,Tactic}`; the real file no longer imports the
-  complex predicates (K3). `Tensor/{Map,ComplexMap,MaxEntry}` → `Topic` + `TopicSpec` (+ `Internal/MaxEntry`)
-  (K4, K8). `StridedTensorKernel.lean` imports only what it uses (K9).
+- Sources: `Interfaces/Rounding/` (1.8k lines), `Data/Scalars/IEEE/` (5.2k), the per-scalar `Rounding.lean` and
+  `TensorRounding.lean`, `Data/ArrayType/{TensorRounding,ComplexTensorRounding}`,
+  `Data/Tensor/Algebra/{Rounding,MatrixRounding}`, the error bounds of `Algorithms/LogSumExp.lean`.
+  `Mathlib/Rounding/` stays.
+- Tier 1 as in the tree, eight files. `Scalar.lean` holds the two classes and `unitRoundoff`; the 26 derived
+  theorems now in `Interfaces/Rounding/ROps.lean` go to `ScalarLemmas.lean` except the ones that state the standard
+  model. `ErrorFree.lean` holds the definitions and one exactness statement each; `roundToIntMagic` with them.
+  `Instances.lean` has one line per scalar. `Tensor.lean` and `Algorithms.lean` are statements with proofs by rule 2.
+- `IEEE/**` moves as a whole to `Rounding/Internal/IEEE/`; its internal reorganization (findings S3, S9, G13: split
+  of `Binary.lean`, `Model/`) happens there, with the 400-line limit not applied to it.
+- Whatever the rest of the library needs from IEEE without caring about rounding (`IsFinite`, literals,
+  `floorInt`, `ofBits`) is found by the build: such a definition goes to `Scalar/` tier 1 or
+  `Scalar/Internal/`, and only its rounding facts stay here. List these under `## IEEE pieces used outside rounding`.
+- Until the later phases run, the rest of the library stays under `Interfaces/` and `Data/` and imports the new
+  paths.
 
-**Exit criterion:** as Phase 1; no file over 400 lines under `Data/Tensor/Algebra/`, `Interfaces/Kernel/`,
-`Interfaces/Rounding/` outside `Internal/`; the kernel-map and GEMM benchmarks build and run; the tree recorded.
+**Planned stop:** after this phase the run stops with a decision question for the owner: "Is `NumLean/Rounding/`
+what you want to see?", with the tree and the tier-1 line counts. Later phases follow the answer.
 
-## Phase 6: STensor
+**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; tests, IR tests and
+`scripts/codegen_check.py` unchanged; tier 1 of `Rounding/` at most about 1,000 lines in total and no file over
+300; outside `Rounding/` no declaration has `Rounding` or an error bound in its statement (search; exceptions
+listed); the tree recorded.
+
+## Phase 2: `Algebra/` and `Scalar/`
 
 Workflow-step-build: changed
 
-Target: the STensor part of the G tree. Corrections: the nine `*_real` statements stay in `RealSpec.lean`
-(rule 8).
+- `Interfaces/Algebra/**` (26 files) → `Algebra/` tier 1 as in the tree: a class file holds the `XOps` and
+  `LawfulXOps` classes; the Mathlib bridges (today's `*/Lawful.lean`) → `Algebra/Bridge/` (findings S6).
+  `Data/Prod/Algebra/*` → `Algebra/Instances/Prod.lean`. `Interfaces/Algebra/README.md` → `Algebra/README.md`.
+- `Interfaces/Algebra/RCLike/Basic.lean` (550) → `Scalar/{RCOps,ROps,ScalarOf}.lean` + lemma files;
+  `RCLike/Lawful.lean` → `Scalar/Bridge/RCLike.lean`, its ℝ instances to `Scalar/Real.lean` (S5).
+  `Interfaces/{ToReal,RealModel,ComplexModel}` → `Scalar/`.
+- Concrete scalars: `Scalar/Float64.lean` etc. show the type and list its instances; `Algebra.lean` tables,
+  `Basic`, `Floor`, `CNames`, storage instances, native kernels → `Scalar/Internal/<Scalar>/` (S14, S17).
+- `DoubleDouble`, `AdaptiveFloat`: tier 1 one file each (type, operations, the specification statements);
+  `InputRange`, `Within` and the other statement files tier 2; `Grow`, `Mul`, `Sum`, `Sign`, `Check` bodies and
+  proofs under `Scalar/Internal/` (G9, G12). `AdaptiveFloat/{Scalar,Det}` no longer import STensor (G8): the
+  STensor parts wait for Phase 6 in place.
 
-- Topic files as in the tree: `Module`, `LinAlgSpec`, `DetSpec`, `Inv`, `CrossSpec`, `packedOps` into `Packed`, the
-  ℚ instance into `Scalars/Rat` (G7). `Index.lean` holds the index helpers and the bridge lemmas of the dedup plan
-  (G4).
-- `Generate.lean` (577) keeps the family generator; the flat-writer generator goes next to its one user
-  (`HasFlatRepr.lean`), the unrolled-sum generator next to `Sum.lean` (G6).
-- The dated profiling table in `STensor/Float64.lean` is the docs plan's.
+**Exit criterion:** as Phase 1 without the rounding search; no tier-1 file over 300 lines in the two folders; the
+tree recorded.
 
-**Exit criterion:** as Phase 1; no file over 400 lines under `Data/STensor/` except `Generate.lean` if the
-generator cannot be cut; the STensor tests and IR tests unchanged; the tree recorded.
+## Phase 3: `Index/` and `Loop/`
 
-## Phase 7: Tests, umbrellas, file map
+Workflow-step-build: changed
 
-- **`Tests/`** (R4): the 138 flat files go into directories by area (`Tests/Tensor/`, `Tests/STensor/`,
-  `Tests/Kernel/`, `Tests/Scalars/`, `Tests/HTuple/`, `Tests/Fold/`, `Tests/Notation/`, `Tests/IR/`, …) with
-  `scripts/mv`; `lakefile.lean` and `Tests.lean` follow; `lake test` runs the same tests as before (compare the
-  list).
-- **Umbrellas** (K13, A15, T15, H16, S19): generated for every directory (rule 6); the hand-kept ones that
-  disagree with their directory are replaced. A module that is deliberately in no umbrella is listed in the
-  script with the reason.
-- **File map**: `AGENTS.md` at the repository root gets the final tree, one line per directory and per human
-  file (generated from the module docstrings where possible). The README files do not get file maps.
-- This note: `## Not split`, `## Names left`, `## Downstream imports`, and the counts (files over 400 lines,
-  files under 40 lines, before and after).
+- `Data/HTuple/**`, `Data/FinHTuple/**`, `Data/Prod/{Order,Fold}`, `Interfaces/{IndexType,TensorIndexType,Order,
+  UntypedIndex}`, `Data/Tensor/{Rank,Shape,Index,Layout}` → `Index/` (findings H9, H10, T3, T14). Tier 1 is eight
+  files for about 6k lines of source: `HTuple/Basic.lean` (958) gives `HTuple.lean` (profile, type, notation,
+  the operations a user calls) and lemma files; the row/column-major bijection proofs, `FinHTupleMap` injectivity
+  and range proofs go to `Index/Internal/`.
+- `Interfaces/Fold/**`, `Data/HTuple/{Fold,ForAllIn,RangeIterator}`, `Data/Prod/Fold`, `Data/FinHTuple/Fold`,
+  `Meta/ForAll/Notation` → `Loop/` as in the tree (H17). The kept fold theory is `Loop/Internal/`.
+
+**Exit criterion:** as Phase 2 for these two folders.
+
+## Phase 4: `Storage/` and `Interface/`
+
+Workflow-step-build: changed
+
+- `Interfaces/ByteRepr.lean`, `Data/ByteRepr/**`, `Interfaces/HasFlatRepr/**`, `Data/Buffer/**` (without its tensor
+  kernels), `Interfaces/{SetElem,CopyInto}` → `Storage/`. `Buffer/InPlace.lean` (896) and `Ops.lean` (640): the
+  operations with signatures and docstrings in `Buffer.lean`, their lemmas in `BufferLemmas`, loops and invariants
+  in `Storage/Internal/` (T5, T10, T16).
+- `Interfaces/{ArrayType,TensorType,TensorScatter,TensorAlgebra,TensorKernel,ComplexTensorKernel}` →
+  `Interface/`; the 55 theorems of `ArrayType.lean` and the entry lemmas of `TensorAlgebra.lean` → tier 2 (A4).
+- `Data/Vector/{TensorType*,TensorScatter,TensorAlgebra/**,LayoutMap}` → `Interface/Spec/` (A14, T13);
+  `Data/Vector/{Ops,Algebra}` → `NumLean/Mathlib/` or `Algebra/Instances/` by content.
+- `Data/ArrayType/**` (without the rounding files), `Data/Tensor/LayoutWalk.lean`, `Data/Buffer/{ArrayType,
+  TensorKernel}`, the `Array` instance, `Data/Scalars/Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}` →
+  `Interface/Host/Internal/`; `Interface/Host.lean` lists the instances (T8, A12).
+
+**Exit criterion:** as Phase 2; `Interface/` tier 1 is readable by an implementer without opening `Internal/`
+(every class method has a docstring or a law that refers to `Interface/Spec/`).
+
+## Phase 5: `Kernel/` and `Tensor/`
+
+Workflow-step-build: changed
+
+- `Interfaces/Kernel/**` → `Kernel/` (K3, K15).
+- `Data/Tensor/**` → `Tensor/` as in the tree (T1, T2, T9, T11, T12, A9, A10, A11, K4, K8): `Basic.lean` (494) →
+  `Basic` (about 200 lines), `Convert`, lemmas, `Internal/Flat`; `View.lean` (665) → `View`, `Algebra/ViewProducts`,
+  lemmas; `Algebra/Lawful.lean` (660) → `Algebra/Normed` (the instances one should know) + `Algebra/Module` (tier
+  2); `VMul.lean` → `Algebra/Products`; `Equiv.lean` keeps the equivalences; `BatchConjMatMul`, `ViewMatMul` →
+  lemma files and `Internal/`; `Map` + `ComplexMap` → `Map.lean`; notation elaborators → `Tensor/Internal/Notation/`
+  with `Notation.lean` documenting the syntax.
+- `Interfaces/` and `Data/` are empty after this phase except STensor and what Phase 6 moves; delete what is
+  empty.
+
+**Exit criterion:** as Phase 2; the kernel-map and GEMM benchmarks build and run.
+
+## Phase 6: `STensor/` and `Algorithms/`
+
+Workflow-step-build: changed
+
+- `Data/STensor/**` → `STensor/` as in the tree (G4, G6, G7, G8): the per-scalar `STensorOps` instances under
+  `STensor/Internal/Scalars/`, `AdaptiveFloat` determinant theorems as statements in `DetLemmas` with proofs in
+  `Internal/AdaptiveFloatDet`.
+- `Algorithms/LogSumExp.lean` (925) → definitions and exact-arithmetic statements in `LogSumExp.lean`, lemmas,
+  `Internal/`; its error bounds are already in `Rounding/Algorithms.lean` (H13).
+- `Data/Sigma.lean` → `Meta/Deriving/Algebra/SigmaOps.lean`; `get_tensor_elem` tactic code → `Tactic/` (H12, H15).
+- `NumLean/Interfaces/` and `NumLean/Data/` no longer exist.
+
+**Exit criterion:** as Phase 2; STensor tests and IR tests unchanged.
+
+## Phase 7: Tests, umbrellas, map, check
+
+- **`Tests/`** (R4): directories that mirror the topics (`Tests/Rounding/`, `Tests/Tensor/`, …, `Tests/IR/`), with
+  `scripts/mv`; `lakefile.lean` and `Tests.lean` follow; `lake test` runs the same tests as before.
+- **Umbrellas** generated for every topic (rule 9).
+- **`NumLean/README.md`**: the naming convention moves here from `Interfaces/README.md` together with one page on
+  the layout (the three tiers, the meaning of each top-level folder). The rest of the old README is the docs
+  plan's; until then it is kept as `ai/notes/interfaces_readme_old.md`.
+- **`AGENTS.md`**: the tree, one line per folder and per tier-1 file, generated from module docstrings.
+- **`scripts/lint-layout.sh`**: reports tier-1 files over 300 lines, tier-2 files over 500, and files outside
+  `Internal/` and `Mathlib/` with a proof longer than 25 lines. It prints a report and does not fail the build.
+- This note: `## Not split`, `## Downstream imports`, `## IEEE pieces used outside rounding`, and the table "topic:
+  tier-1 files, tier-1 lines, tier-2 lines, internal lines".
 
 **Exit criterion:** `lake build NumLeanAll Tests` and `lake test` with no new warnings; benchmarks build;
-`scripts/fix-imports.sh` leaves the tree unchanged; no file over 400 lines outside `Internal/`, `IEEE/Model/` and
-the recorded exceptions; the downstream repositories still build against this branch with only the import
-changes of `## Downstream imports` (gate snapshot), or the reason they cannot be checked is recorded.
+`scripts/fix-imports.sh` leaves the tree unchanged; tier 1 of the whole library at most about 15,000 lines;
+the downstream repositories build against this branch with only the import change of rule 7 (gate snapshot), or
+the reason they cannot be checked is recorded.
