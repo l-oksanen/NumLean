@@ -44,6 +44,15 @@ Mathlib (it is cached).
 5. **Statements do not change** except where an item says so. Proofs may be replaced by a call to the shared
    lemma.
 6. Each phase records in this note what was unified, the lines removed, and `## Not unified`.
+7. **New modules.** Add the `import` line to `NumLean.lean` (and to a hand-kept aggregate such as
+   `Data/Tensor.lean`, `Data/Tensor/Algebra.lean`) by hand: running `scripts/fix-imports.sh` after adding a file
+   reorders the whole of `NumLean.lean`, so revert that and keep the one line; a re-run must then leave the tree
+   unchanged.
+8. **Shared run-time dispatch takes its function argument inline.** A shared helper that receives a lambda used
+   in several branches (like `gemvDispatch`/`gemmDispatch`) is `@[macro_inline]`, not `@[inline]`: with `@[inline]`
+   the lambda stays a local closure and the generic loops lose their specialisation (25-60x on the `ref` rows of
+   `gemmBatchConjBenchmark`), and the IR tests do not see it. Benchmark the generic (`ref`) rows, not only the
+   kernels, for such an item.
 
 ## Phase 1: Facts proved in several areas [done]
 
