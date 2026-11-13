@@ -26,9 +26,9 @@ kernels, which have no destination and no `β`).
 
 `matVecMul_error_le` is the entrywise bound of `A *ᵥ x` against `A.toRealMatrix *ᵥ x.toRealVec`
 (prototype `Matrix.matvec_err`), from the gemv law through the private `matVecMul_entry_error_le`,
-which states it with sums over `Fin nJ` of the tensor entries at the `fromFin` coordinate of the
-summed index (likewise `dot_entry_error_le` and `matMul_entry_error_le`); the public results are
-`I`-indexed and reindex by `IndexType.sum_fromFin` and `IndexType.card_eq`. The statements name
+which states it with sums over `J` of the tensor entries (the law's sum over `FinHTuple h(nJ)`
+reindexed by `FinHTuple.sum_ofIndex`; likewise `matMul_entry_error_le`, while `dot_entry_error_le`
+sums over `Fin nI` and is reindexed by `IndexType.sum_fromFin`). The statements name
 their constants with `let`: `N` the summed length, `u`, `η`, `γ := Rounding.gamma u (N + 2)` and
 `ε := Rounding.gemvUnderflow u η N 1`; `|A|` is the entrywise absolute value
 (`Matrix.EntrywiseOrder`, `open scoped Matrix.EntrywiseOrder`) and Euclidean norms are the `ℓ²`
@@ -156,15 +156,13 @@ variable [ROps R] [TensorRingOps Rs R]
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
-/-- The `tensorGemvNew` law at `α = 1` for entry `i` of `A *ᵥ x`, with the sums over
-`Fin nJ` of the tensor entries. -/
+/-- The `tensorGemvNew` law at `α = 1` for entry `i` of `A *ᵥ x`, with the sums over `J` of the
+tensor entries. -/
 private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     (x : Tensor R J) (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
-    |toReal (A *ᵥ x)[i] -
-        ∑ j : Fin nJ, toReal (A[i, fromFin (I := J) j]) * toReal (x[fromFin (I := J) j])| ≤
-      Rounding.gamma (unitRoundoff R) (nJ + 2) *
-          ∑ j : Fin nJ, |toReal (A[i, fromFin (I := J) j])| * |toReal (x[fromFin (I := J) j])| +
+    |toReal (A *ᵥ x)[i] - ∑ j : J, toReal (A[i, j]) * toReal (x[j])| ≤
+      Rounding.gamma (unitRoundoff R) (nJ + 2) * ∑ j : J, |toReal (A[i, j])| * |toReal (x[j])| +
         Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 := by
   have hout : (A *ᵥ x)[i] = _ :=
     getElem_gemvOut (Rs := Rs) false (1 : R)
@@ -174,19 +172,12 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     (1 : R) (rows := h(nI)) (cols := h(nJ))
     A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
     x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
-    ⟨h((toFin i).1), (toFin i).2⟩ (by rwa [← hout]) hn
+    (FinHTuple.ofIndex i) (by rwa [← hout]) hn
   simp only [atLayout_def] at hlaw
-  rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin, ← hout] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one] at hlaw
-  convert hlaw using 3
-  · exact Finset.sum_congr rfl fun j _ => by
-      rw [getElem_flat_rowMajor_cast, fromFin_toFin]
-      erw [getElem_flat_id_cast]
-  all_goals try rfl
-  exact Finset.sum_congr rfl fun j _ => by
-    erw [getElem_flat_rowMajor_cast]
-    rw [fromFin_toFin, abs_mul]
-    erw [getElem_flat_id_cast]
+  rw [← FinHTuple.sum_ofIndex (I := J), ← FinHTuple.sum_ofIndex (I := J), ← hout] at hlaw
+  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, getElem_flat_rowMajor_cast,
+    getElem_flat_id_cast, abs_mul] at hlaw
+  exact hlaw
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
@@ -206,8 +197,6 @@ theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
       γ * (|A.toRealMatrix| *ᵥ |x.toRealVec|) i + ε := by
   dsimp only
   have h := matVecMul_entry_error_le A x i hfin hn
-  rw [IndexType.sum_fromFin fun j => toReal (A[i, j]) * toReal (x[j]),
-    IndexType.sum_fromFin fun j => |toReal (A[i, j])| * |toReal (x[j])|] at h
   simpa [Matrix.mulVec, dotProduct] using h
 
 open Matrix in
@@ -318,16 +307,13 @@ variable [ROps R] [TensorRingOps Rs R]
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
-/-- The `tensorGemmNew` law at `α = 1` for entry `(i, k)` of `A *ᵥ B`, with the sums over
-`Fin nJ` of the tensor entries. -/
+/-- The `tensorGemmNew` law at `α = 1` for entry `(i, k)` of `A *ᵥ B`, with the sums over `J` of
+the tensor entries. -/
 private theorem matMul_entry_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × L)) (i : I) (k : L) (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
-    |toReal ((A *ᵥ B)[i, k]) -
-        ∑ j : Fin nJ, toReal (A[i, fromFin (I := J) j]) * toReal (B[fromFin (I := J) j, k])| ≤
-      Rounding.gamma (unitRoundoff R) (nJ + 2) *
-          ∑ j : Fin nJ, |toReal (A[i, fromFin (I := J) j])| *
-            |toReal (B[fromFin (I := J) j, k])| +
+    |toReal ((A *ᵥ B)[i, k]) - ∑ j : J, toReal (A[i, j]) * toReal (B[j, k])| ≤
+      Rounding.gamma (unitRoundoff R) (nJ + 2) * ∑ j : J, |toReal (A[i, j])| * |toReal (B[j, k])| +
         Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 := by
   have hout : (A *ᵥ B)[i, k] = _ :=
     getElem_gemmOutUnit (Rs := Rs) false false (1 : R)
@@ -337,19 +323,15 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
     (1 : R) (is := h(nI)) (js := h(nL)) (ks := h(nJ))
     A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).unitBatch
     B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
-    ⟨h(), trivial⟩ ⟨h((toFin i).1), (toFin i).2⟩ ⟨h((toFin k).1), (toFin k).2⟩
-    (by rwa [← hout]) hn
+    ⟨h(), trivial⟩ (FinHTuple.ofIndex i) (FinHTuple.ofIndex k) (by rwa [← hout]) hn
   simp only [atLayout_def] at hlaw
-  rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin, ← hout] at hlaw
+  rw [← FinHTuple.sum_ofIndex (I := J), ← FinHTuple.sum_ofIndex (I := J), ← hout] at hlaw
   simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, FinHTupleMap.eval_unitBatch] at hlaw
   convert hlaw using 3
-  · exact Finset.sum_congr rfl fun j _ => by
-      erw [getElem_flat_rowMajor_cast, getElem_flat_rowMajor_cast B j (toFin k)]
-      rw [fromFin_toFin, fromFin_toFin]
   all_goals try rfl
-  exact Finset.sum_congr rfl fun j _ => by
-    erw [getElem_flat_rowMajor_cast, getElem_flat_rowMajor_cast B j (toFin k)]
-    rw [fromFin_toFin, fromFin_toFin, abs_mul]
+  all_goals refine Finset.sum_congr rfl fun j _ => ?_
+  all_goals erw [getElem_flat_rowMajor_cast A i j, getElem_flat_rowMajor_cast B j k]
+  rw [abs_mul]
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
@@ -370,8 +352,6 @@ theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
       γ * (|A.toRealMatrix| * |B.toRealMatrix|) i k + ε := by
   dsimp only
   have h := matMul_entry_error_le A B i k hfin hn
-  rw [IndexType.sum_fromFin fun j => toReal (A[i, j]) * toReal (B[j, k]),
-    IndexType.sum_fromFin fun j => |toReal (A[i, j])| * |toReal (B[j, k])|] at h
   simpa [Matrix.mul_apply] using h
 
 section Sup

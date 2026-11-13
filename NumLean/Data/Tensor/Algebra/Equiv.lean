@@ -27,9 +27,10 @@ The bundled, `K`-linear versions of the canonical entry map `Tensor.equivFun` (`
 
 All are indexed by the tensor's own index types, so Mathlib's `*ᵥ`, `dotProduct` and `*` act on
 their images. `toRealVec_eq_linearEquivFun` and `toRealMatrix_eq_matrixEquiv` relate the exact real
-image of `ToRn.lean` to them. The `Fin`-indexed entry lemmas of `matVecMul`, `vecMatMul` and
-`matMul` (`getElem_matVecMul_fin`, …) are the index calculations behind the `mulVec`/`vecMul`/`mul`
-lemmas.
+image of `ToRn.lean` to them. The entry lemmas `getElem_matVecMul`, `getElem_vecMatMul` and
+`getElem_matMul` behind the `mulVec`/`vecMul`/`mul` lemmas read the kernel through
+`getElem_gemvOut_eq_sum`/`getElem_gemmOutUnit_eq_sum` and the operand reads of
+`Algebra/Internal/ProductEntries.lean`.
 -/
 
 namespace NumLean.Tensor
@@ -162,106 +163,29 @@ variable
     {J nJ} [IndexType J nJ]
     {L nL} [IndexType L nL]
 
-private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
-    (i : Fin nI) :
-    (A *ᵥ x)[fromFin (I := I) i] =
-      ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] * x[fromFin (I := J) j] := by
-  simp only [VMul.vmul, matVecMul]
-  rw [getElem_eq_getElem_flat]
-  simp only [flat_ofFlat]
-  have h := get_tensorGemvNew (Ks := Rs) false (1 : R) A.flat
-    ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)) x.flat
-    ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)) (⟨h(i.1), i.2⟩ : FinHTuple h(nI))
-  rw [Tensor.getElem_fin_eq_getElem_nat] at h
-  refine Eq.trans (getElem_nat_congr _ ?_ _ ?_) (h.trans ?_)
-  · simp [IndexType.toFin_fromFin]; rfl
-  · simp
-  simp only [starIf_false, one_mul]
-  rw [← IndexType.sum_fromFin (I := FinHTuple h(nJ)) (n := nJ)]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
-  congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
-      HTuple.leaf_toScalar, FinHTuple.prod]
-  · simp [IndexType.toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
-      HTuple.toScalar]
-
-private theorem getElem_vecMatMul_fin (x : Tensor R I) (A : Tensor R (I × J))
-    (j : Fin nJ) :
-    (x *ᵥ A)[fromFin (I := J) j] =
-      ∑ i : Fin nI, x[fromFin (I := I) i] * A[fromFin (I := I) i, fromFin (I := J) j] := by
-  simp only [VMul.vmul, vecMatMul]
-  rw [getElem_eq_getElem_flat]
-  simp only [flat_ofFlat]
-  have h := get_tensorGemvNew (Ks := Rs) false (1 : R) A.flat
-    ((Layout.colMajor h(nJ, nI)).cast h(nJ, nI) h(nI * nJ * 1) rfl (by simp; ring)) x.flat
-    ((Layout.id h(nI)).cast h(nI) h(nI * 1)) (⟨h(j.1), j.2⟩ : FinHTuple h(nJ))
-  rw [Tensor.getElem_fin_eq_getElem_nat] at h
-  refine Eq.trans (getElem_nat_congr _ ?_ _ ?_) (h.trans ?_)
-  · simp [IndexType.toFin_fromFin]; rfl
-  · simp
-  simp only [starIf_false, one_mul]
-  rw [← IndexType.sum_fromFin (I := FinHTuple h(nI)) (n := nI)]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat x, mul_comm]
-  congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
-      HTuple.toScalar]
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.colMajor,
-      FinHTupleMap.colMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_colMajorMap,
-      HTuple.leaf_toScalar, FinHTuple.prod, HTuple.colMajorIndex]
-
-private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L))
-    (i : Fin nI) (k : Fin nL) :
-    (A *ᵥ B)[fromFin (I := I) i, fromFin (I := L) k] =
-      ∑ j : Fin nJ, A[fromFin (I := I) i, fromFin (I := J) j] *
-        B[fromFin (I := J) j, fromFin (I := L) k] := by
-  simp only [VMul.vmul, matMul]
-  rw [getElem_eq_getElem_flat]
-  simp only [flat_ofFlat]
-  have h := get_tensorGemmNew (Ks := Rs) false false (1 : R)
-    A.flat ((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).unitBatch
-    B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
-    (⟨h(), trivial⟩ : FinHTuple h()) (⟨h(i.1), i.2⟩ : FinHTuple h(nI))
-    (⟨h(k.1), k.2⟩ : FinHTuple h(nL))
-  rw [Tensor.getElem_fin_eq_getElem_nat] at h
-  refine Eq.trans (getElem_nat_congr _ ?_ _ ?_) (h.trans ?_)
-  · rw [val_toFin_finHTuple]
-    simp [IndexType.toFin_fromFin, IndexType.toFin_prod, FinHTuple.prod, HTuple.rowMajorIndex]
-  · exact Nat.lt_of_lt_of_eq (toFin _).2 (by simp [HTuple.numel])
-  simp only [starIf_false, one_mul, FinHTupleMap.eval_unitBatch]
-  rw [← IndexType.sum_fromFin (I := FinHTuple h(nJ)) (n := nJ)]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
-  congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
-      HTuple.leaf_toScalar, FinHTuple.prod]
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
-      HTuple.leaf_toScalar, FinHTuple.prod]
-
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
 theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
-  have h := getElem_matVecMul_fin A x (IndexType.toFin i)
-  simp only [IndexType.fromFin_toFin] at h
-  rw [h]
-  exact IndexType.sum_fromFin fun j => A[i, j] * x[j]
+  simp only [VMul.vmul, matVecMul]
+  rw [getElem_gemvOut_eq_sum (J := J)]
+  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_rowMajor_cast,
+    getElem_flat_id_cast]
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. -/
 theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
-  have h := getElem_vecMatMul_fin x A (IndexType.toFin j)
-  simp only [IndexType.fromFin_toFin] at h
-  rw [h]
-  exact IndexType.sum_fromFin fun i => x[i] * A[i, j]
+  simp only [VMul.vmul, vecMatMul]
+  rw [getElem_gemvOut_eq_sum (J := I)]
+  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_colMajor_cast,
+    getElem_flat_id_cast]
+  exact Finset.sum_congr rfl fun i _ => mul_comm _ _
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. -/
 theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
-  have h := getElem_matMul_fin A B (IndexType.toFin i) (IndexType.toFin l)
-  simp only [IndexType.fromFin_toFin] at h
-  rw [h]
-  exact IndexType.sum_fromFin fun j => A[i, j] * B[j, l]
+  simp only [VMul.vmul, matMul]
+  rw [getElem_gemmOutUnit_eq_sum (J := J)]
+  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_rowMajor_cast]
 
 @[simp]
 theorem matVecMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R J) = 0 := by

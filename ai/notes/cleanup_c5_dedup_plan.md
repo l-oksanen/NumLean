@@ -267,6 +267,24 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   lose their `fromFin_toFin` step) and call `getElem_gemvOut`/`getElem_gemmOutUnit`. File 530 -> 437 lines, new
   module 162 lines (most of it the general statements, the column-major read and `getElem_gemmOut`, which the
   remaining users `Equiv.lean`, `BatchConjMatMul.lean` take up in part 2). Public statements unchanged.
+  **Done** (s11): the ten private `_fin` lemmas are gone (`Equiv.lean`: `getElem_matVecMul_fin`,
+  `getElem_vecMatMul_fin`, `getElem_matMul_fin`; `BatchConjMatMul.lean`: `getElem_gemmOut_fin`,
+  `getElem_gemmOutUnit_fin` and the five product `_fin` lemmas) with their 4-line wrappers. Each public entry lemma
+  is now one `rw` of a shared exact entry and one `simp only` with the operand reads, e.g. `rw [batchMatMul,
+  getElem_gemmOut_eq_sum (J := J)]; simp only [starIf_false, one_mul, HTuple.getElem_leaf,
+  getElem_flat_batchRowMajor_cast]`. New vocabulary: `FinHTuple.ofIndex i` (an `abbrev` for the one-entry tuple
+  `⟨h((toFin i).1), (toFin i).2⟩`) and `FinHTuple.sum_ofIndex` (sum over `FinHTuple h(n)` = sum over `I`) in
+  `Interfaces/TensorIndexType.lean`, next to `FinHTuple.fromFin_leaf`/`sum_fromFin`. `ProductEntries.lean` gains
+  the exact entries `getElem_gemvOut_eq_sum`, `getElem_gemmOutUnit_eq_sum` (it takes the unbatched layouts, so
+  `eval_unitBatch` is absorbed), `getElem_gemmOut_eq_sum` (under `[CommRing R] [LawfulTensorRingOps Rs R]`) and
+  the reads `getElem_flat_batchRowMajor_cast`, `getElem_flat_sharedRowMajor_cast`. The reads now take tensor
+  indices (`i : I`, `j : J`), so the `fromFin_toFin` steps and `getElem_flat_of_layout_eq` are gone, and
+  `MatrixRounding`'s private `matVecMul_entry_error_le`/`matMul_entry_error_le` sum over `J` (their public proofs
+  lose the `IndexType.sum_fromFin` rewrite). Lines: `Equiv.lean` 358 -> 282, `BatchConjMatMul.lean` 245 -> 94,
+  `MatrixRounding.lean` 437 -> 417, `ProductEntries.lean` 162 -> 241, `TensorIndexType.lean` +16; net -129.
+  Public statements and `@[simp]` attributes unchanged; `Tests/BatchConjMatMul.lean`, `Tests/ViewMatMul.lean`
+  unchanged and pass. `ViewMatMul.lean` (View products at linearized view layouts, not the cast layouts) is
+  not touched by A1.
 - **A3** by decision 4 above.
   **Done** (s5): deleted `ArrayType.tensorGemv_conj_eq`, `tensorGemm_conj_eq`, `tensorGemvNew_conj_eq`,
   `tensorGemmNew_conj_eq` (59 lines of `Data/ArrayType/TensorRounding.lean`, with the section heading) and
