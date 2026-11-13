@@ -334,14 +334,6 @@ def raggedBucket (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
   ⟨bucket.1, by
     simp [toRagged, Ragged.segmentCount, bucketed.valid.offsets_size]⟩
 
-/-- Every position in a bucket's ragged CSR segment has that bucket's source key. -/
-theorem toRagged_segment_key (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
-    (bucket : Fin nBuckets) (position : Fin n)
-    (h : (bucketed.toRagged xs).start (bucketed.raggedBucket xs bucket) ≤ position ∧
-      position < (bucketed.toRagged xs).finish (bucketed.raggedBucket xs bucket)) :
-    keyAt bucketed.keys bucketed.permutation position = bucket :=
-  (bucketed.valid.offset_span_iff bucket position).mp h
-
 end Bucketed
 
 /-- All source keys are valid bucket indices. -/

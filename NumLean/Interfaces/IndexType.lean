@@ -55,15 +55,6 @@ theorem sum_fromFin {α : Type*} [AddCommMonoid α] (f : I → α) :
 theorem card_eq : Fintype.card I = n :=
   (Fintype.card_congr (equivFin (I := I))).trans (Fintype.card_fin n)
 
-/-- The full enumeration of `I` by `fromFin` over all of `Fin n` is complete. -/
-theorem enum_complete [DecidableEq I] :
-    (Finset.univ : Finset I) = (List.ofFn (fun i : Fin n => fromFin i)).toFinset := by
-  symm
-  rw [Finset.eq_univ_iff_forall]
-  intro x
-  rw [List.mem_toFinset, List.mem_ofFn]
-  exact ⟨toFin x, by simp⟩
-
 /-- Transport an `IndexType` structure along an equivalence `e : I ≃ J`. -/
 @[reducible]
 def ofEquiv {J : Type*} (I : Type*) {n} [IndexType I n] (e : I ≃ J) : IndexType J n where

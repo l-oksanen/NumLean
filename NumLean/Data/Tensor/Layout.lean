@@ -56,10 +56,6 @@ theorem Layout.rangeNatInv_id {n idx : Nat} (h : idx ∈ (Layout.id h(n)).rangeN
     (((Layout.id h(n)).rangeNatInv idx h).val : Nat) = idx := by
   simpa using (Layout.id h(n)).eval_rangeNatInv idx h
 
-abbrev Layout.point (shape : Shape p) (x : Shape p) (h : x <ₑ shape := by get_elem_tactic) :
-    Layout h(1) shape :=
-  FinHTupleMap.point shape x
-
 abbrev Layout.rowMajor {p : Rank} (shape : Shape p) : Layout shape h(shape.numel) :=
   FinHTupleMap.rowMajorMap shape
 
@@ -69,9 +65,6 @@ abbrev Layout.colMajor {p : Rank} (shape : Shape p) : Layout shape h(shape.numel
 abbrev Layout.contiguous1D {len n : Nat} (off : Nat) (h : off + len ≤ n) :
     Layout h(len) h(n) :=
   FinHTupleMap.contiguous1D off h
-
-@[simp]
-theorem Layout.rowMajor_leaf_eq_id (n : Nat) : Layout.rowMajor h(n) = Layout.id h(n) := rfl
 
 /-- Append the offset and then the strides of a layout to `acc`, in row-major axis order: the
 descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/

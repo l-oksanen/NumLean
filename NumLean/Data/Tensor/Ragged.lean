@@ -135,15 +135,6 @@ def segmentIndex (xs : Ragged X nValues) (i : Fin xs.segmentCount)
   ⟨xs.start i + j.1,
     Nat.lt_of_lt_of_le (Nat.add_lt_add_left j.2 _) (xs.start_add_segmentLength_le i)⟩
 
-theorem segmentIndex_in_range (xs : Ragged X nValues) (i : Fin xs.segmentCount)
-    (j : Fin (xs.segmentLength i)) :
-    xs.start i ≤ (xs.segmentIndex i j).1 ∧ (xs.segmentIndex i j).1 < xs.finish i := by
-  constructor
-  · simp [segmentIndex]
-  · change xs.start i + j.1 < xs.finish i
-    rw [← xs.start_add_segmentLength i]
-    exact Nat.add_lt_add_left j.2 _
-
 /-- A zero-copy contiguous view of one CSR segment. -/
 def segment (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
     Tensor.View X (Fin (xs.segmentLength i)) (Fin nValues) where

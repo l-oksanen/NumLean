@@ -36,9 +36,4 @@ instance instCopyInto : CopyInto (Tensor X I) where
   copyInto_eq x dst := by
     refine Eq.trans (congrArg ofFlat (copySlice_id_eq x.flat dst.flat)) (ofFlat_flat x)
 
-theorem copyInto_def (x dst : Tensor X I) :
-    CopyInto.copyInto x dst =
-      ofFlat (TensorType.copySlice x.flat (Layout.id h(nI * nX)) dst.flat (Layout.id h(nI * nX))
-        (Layout.injective_id _)) := rfl
-
 end NumLean.Tensor

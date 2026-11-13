@@ -453,9 +453,6 @@ theorem data_uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) 
     (xs.uset i x h).data = ArrayType.set xs.data i.toNat x (by rw [xs.size_data]; exact h) := by
   simp [uset]
 
-theorem size_uset_data (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
-    ArrayType.size (xs.uset i x h).data = nI * nX := (xs.uset i x h).size_data
-
 theorem uget_uset_eq (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
     (xs.uset i x h).uget i h = x := by
   simp [uget, uset]
@@ -473,13 +470,6 @@ variable [HasDefaultFlatRepr K Ks]
 theorem uget_eq_getElem_flat (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
     xs.uget i h = (flat xs)[(⟨i.toNat, h⟩ : Fin (nI * nX))] := by
   rw [getElem_flat, uget_eq]
-
-theorem flat_uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
-    flat (xs.uset i x h) = set (flat xs) (⟨i.toNat, h⟩ : Fin (nI * nX)) x := by
-  have hoff : offset (nX := 1) (⟨i.toNat, h⟩ : Fin (nI * nX)) = i.toNat := by
-    simp [offset, IndexType.toFin]
-  simp only [flat, set, uset, Tensor.mk.injEq, hoff]
-  exact ArrayType.uset_eq (Ks := Ks) xs.data i x _
 
 end Flat
 

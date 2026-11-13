@@ -74,6 +74,9 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
 ## Kept after check
 
 - **`HTuple.basis`, `HTuple.getAddMonoidHom` (H10):** used; see `## Findings that were wrong`.
+- **`View.sum` (T7):** kept. PR #25 did not add it (it exists since 2026-06-30), but `ai/notes/small_api_batch_plan.md`
+  lists it under `## Already present` as the answer for views to downstream request AD G1, and its rule 5 cites it
+  as a naming model.
 - **`Rcc` membership (`instMembershipRccHTuple`, `mem_rcc_iff`) (H10):** no user, but the finding does not name
   it, so it stays with `Rco`.
 

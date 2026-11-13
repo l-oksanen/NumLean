@@ -58,13 +58,6 @@ class TensorType (Ks : Type) {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K K
     =
     Vector.copySliceSelf data.toVector srcMap dstMap hdst h
 
-  -- right now we don't have a good infrastracture to reason about it easily so we postpone
-  -- requiring it for now
-  -- swapSlice {m n : Nat} {r : HTuple.Profile} {shape : HTuple Nat r}
-  --   (xs : Ks m) (xmap : FinHTupleMap shape h(m))
-  --   (ys : Ks n) (ymap : FinHTupleMap shape h(n))
-  --   (hxmap : xmap.Injective) (hymap : ymap.Injective) : Ks m × Ks n
-
   /-- Swap two slices in `data`. -/
   swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
     (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
