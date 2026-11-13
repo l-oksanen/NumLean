@@ -19,4 +19,10 @@ definitionally equal to it. The rounding laws of `Complex64` are in `Complex64/R
 instance (priority := high) instOfScientificComplex64 : OfScientific Complex64 :=
   ⟨fun m s e => ⟨OfScientific.ofScientific m s e, 0⟩⟩
 
+/-- `(re, im)`, the same format as `CLComplex32` of NumLeanOpenCL. -/
+instance : ToString Complex64 := ⟨fun z => s!"({z.re}, {z.im})"⟩
+
+instance : Repr Complex64 where
+  reprPrec z _ := "⟨" ++ repr z.re ++ ", " ++ repr z.im ++ "⟩"
+
 end NumLean

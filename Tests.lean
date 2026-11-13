@@ -134,6 +134,7 @@ public import Tests.VectorSpaceDiamonds
 public import Tests.MatMulNoFill
 public import Tests.ViewMatMul
 public import Tests.Visualize
+public import Tests.ComplexRepr
 
 @[expose] public section
 

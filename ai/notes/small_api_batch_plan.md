@@ -128,6 +128,7 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Phase 1 decisions
 
+- `ToString`/`Repr` were added to `Complex64` too: it had neither, so `Complex32` and `Complex64` get identical instances (O2).
 - `Tensor.minEntry` is the negated max kernel (`-(x.mapMax fun v => -v)`), because rule 1 excludes a min field
   in `TensorKernelOps`.
 - `Tensor.transpose` is a copy by one gather (`View.extract` of the swap view, the `USize`-stride
@@ -139,3 +140,7 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - NumLeanOpenCL `Tests/OpenCLTests/TensorNested.lean` l. 25 (`HasDefaultFlatRepr (Float32 × Float32) (Buffer Float32)`)
   is removable; l. 22 (`(CL Float32 × CL Float32) (CLBuffer Float32)`) is removable once `CL Float32` has the
   default storage `CLBuffer Float32`; SciLean N21 (O3).
+- NumLeanOpenCL `NumLeanOpenCL/Data/Scalar/Basic.lean` l. 230–233: the `ToString`/`Repr` of `CLComplex32` may
+  format through `Complex32`'s (O2).
+- SciLeanFMM `SciLeanFMM/Impl/CellPoint.lean` l. 131 (`instInhabitedSTensor`, `GAP(A8)`) is removable; the
+  `## For SciLeanFMM A6` section of the STensor plan note is outdated (A8).

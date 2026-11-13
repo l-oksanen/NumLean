@@ -49,6 +49,8 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r 
 instance instZero [Zero R] : Zero (STensor R s) where
   zero := const 0
 
+instance instInhabited [Zero R] : Inhabited (STensor R s) := ⟨0⟩
+
 instance instAdd [Add R] : Add (STensor R s) where
   add x y := ofFn fun i => x.get i + y.get i
 
