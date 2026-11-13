@@ -132,6 +132,10 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- LeanAD `NumLeanAD.finOfMem` (`NumLeanAD/Rules/NumLean/ForAllIn.lean` l. 58) and the `let i := finOfMem i h` of
+  the primals (`Benchmarks/NumLeanADGradBench/Common.lean`, `Llsq.lean`, `KMeans.lean`, `Lstm.lean`, `Ht.lean`,
+  `Det.lean`, `Ba.lean`) become `for_all_fast (i : Fin n) in 0...n do`. The body then starts with
+  `let i : Fin n := ⟨j, h.2⟩` (AD G23).
 - LeanAD `NumLeanAD.rclikeOfOps` (`NumLeanAD/Rules/NumLean/Basic.lean` l. 37, the `@[instance_reducible]`
   wrapper) is removable: use `letI := rclikeOfRCOps R` (AD G20).
 - LeanAD `Benchmarks/NumLeanADGradBench/Lstm.lean` l. 40–42 (`abbrev weight : Fin 2`, `forget : Fin 4`, …) and

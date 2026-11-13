@@ -52,13 +52,21 @@ where
 
 /-- `for_all [h :] x in xs do body`: loop without `break` and `return` over `xs`, with the mutable
 variables of the loop as the state. It elaborates to `Fold.fold` (`Interfaces/Fold/Basic.lean`), so
-the loop is lawful through `LawfulFold`. -/
+the loop is lawful through `LawfulFold`.
+
+The binder may be `(i : Fin n)`: `for_all (i : Fin n) in 0...n do body` is the loop over the `Nat`
+range `0...n` (the range must be a `Nat` range with upper bound `n`), whose body starts with
+`let i : Fin n := ⟨j, h.2⟩`; the name `h` of the membership proof is `h :` if given. -/
 syntax (name := doForAll)
   "for_all " optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq : doElem
 
 /-- `for_all_fast [h :] x in xs do body`: like `for_all`, but elaborates to `ForAllIn'.forAllIn'`
 (`Interfaces/Fold/ForAllIn.lean`), whose state type is a class parameter, so a state of several
-mutable variables (an `MProd`) runs an arity loop with unboxed components. -/
+mutable variables (an `MProd`) runs an arity loop with unboxed components.
+
+The binder may be `(i : Fin n)`: `for_all_fast (i : Fin n) in 0...n do body` is the loop over the
+`Nat` range `0...n` (the range must be a `Nat` range with upper bound `n`), whose body starts with
+`let i : Fin n := ⟨j, h.2⟩`; the name `h` of the membership proof is `h :` if given. -/
 syntax (name := doForAllFast)
   "for_all_fast " optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq : doElem
 
@@ -75,10 +83,27 @@ meta def expandForAllPattern (pattern : Term) (body : TSyntax ``Lean.Parser.Term
     let x ← Term.mkFreshIdent pattern
     pure (x, ← `(doSeq| match $x:term with | $pattern => $body))
 
+/-- The binder `(i : Fin n)` of `for_all`/`for_all_fast`: the loop runs over a `Nat` index `j` with
+the membership proof `h'` (`h` if given, a fresh name otherwise), and `i` is `⟨j, h'.2⟩ : Fin n`,
+`h'.2 : j < upper` being the upper half of the `Std.Rco` membership. The body becomes a nested
+`do`, so that its mutable variables stay reassignable. Returns `j`, `h'` and the new body. -/
+meta def expandForAllFinBinder (h? : Option Ident) (i : Ident) (n : Term)
+    (body : TSyntax ``Lean.Parser.Term.doSeq) :
+    MacroM (Ident × Ident × TSyntax ``Lean.Parser.Term.doSeq) := do
+  let j : Ident := ⟨← `(j)⟩
+  let h' ← match h? with
+    | some h => pure h
+    | none => pure ⟨← `(h)⟩
+  pure (j, h', ← `(doSeq| let $i:ident : Fin $n := ⟨$j, ($h').2⟩
+                          do $body))
+
 @[macro doForAll] meta def expandDoForAll : Macro := fun stx => do
   match stx with
   | `(doForAll| for_all $[$_ : ]? $_:ident in $_ do $_) =>
       Macro.throwUnsupported
+  | `(doForAll| for_all $[$h? : ]? ($i:ident : Fin $n) in $xs do $body) =>
+      let (j, h', body) ← expandForAllFinBinder h? i n body
+      `(doElem| for_all $h' : $j:ident in $xs do $body)
   | `(doForAll| for_all $[$h? : ]? $pattern in $xs do $body) =>
       let (x, body) ← expandForAllPattern pattern body
       `(doElem| for_all $[$h? : ]? $x:ident in $xs do $body)
@@ -88,6 +113,9 @@ meta def expandForAllPattern (pattern : Term) (body : TSyntax ``Lean.Parser.Term
   match stx with
   | `(doForAllFast| for_all_fast $[$_ : ]? $_:ident in $_ do $_) =>
       Macro.throwUnsupported
+  | `(doForAllFast| for_all_fast $[$h? : ]? ($i:ident : Fin $n) in $xs do $body) =>
+      let (j, h', body) ← expandForAllFinBinder h? i n body
+      `(doElem| for_all_fast $h' : $j:ident in $xs do $body)
   | `(doForAllFast| for_all_fast $[$h? : ]? $pattern in $xs do $body) =>
       let (x, body) ← expandForAllPattern pattern body
       `(doElem| for_all_fast $[$h? : ]? $x:ident in $xs do $body)

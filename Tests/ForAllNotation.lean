@@ -623,4 +623,67 @@ example (n m : Nat) : nested n m = ForAllIn'.forAllIn' (0...n) 0 (fun i _ acc =>
 
 end Simp
 
+/-! ### Fin binder -/
+
+section FinBinder
+
+def finRevSum (n : Nat) : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast (i : Fin n) in 0...n do
+    acc := acc + i.rev.val
+  return acc
+
+#guard finRevSum 5 = 10
+#guard finRevSum 0 = 0
+
+def finSum (n : Nat) : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast (i : Fin n) in 0...n do
+    acc := acc + i.val
+  return acc
+
+#guard finSum 5 = 10
+
+def finTwoVar (n : Nat) : Nat × Nat := Id.run do
+  let mut s : Nat := 0
+  let mut c : Nat := 0
+  for_all_fast (i : Fin n) in 0...n do
+    s := s + i.rev.val
+    c := c + 1
+  return (s, c)
+
+#guard finTwoVar 4 = (6, 4)
+
+def finNamed (n : Nat) : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast h : (i : Fin n) in 0...n do
+    have : i.val < n := h.2
+    acc := acc + i.val + 1
+  return acc
+
+#guard finNamed 4 = 10
+
+def finForAll (n : Nat) : Nat := Id.run do
+  let mut acc := 0
+  for_all (i : Fin n) in 0...n do
+    acc := acc + i.rev.val
+  return acc
+
+#guard finForAll 5 = 10
+
+def finNested (n m : Nat) : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast (i : Fin n) in 0...n do
+    for_all_fast (j : Fin m) in 0...m do
+      acc := acc + i.val * j.val
+  return acc
+
+#guard finNested 3 4 = 18
+
+example (n : Nat) :
+    finSum n = ForAllIn'.forAllIn' (0...n) 0 (fun j (h : j ∈ (0...n)) acc => acc + (⟨j, h.2⟩ : Fin n).val) := by
+  simp [finSum]
+
+end FinBinder
+
 end Tests.ForAllNotation
