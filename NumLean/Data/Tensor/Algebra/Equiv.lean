@@ -250,6 +250,30 @@ theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (
   rw [h]
   exact IndexType.sum_fromFin fun j => A[i, j] * B[j, l]
 
+@[simp]
+theorem matVecMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R J) = 0 := by
+  ext i; simp [getElem_matVecMul]
+
+@[simp]
+theorem matVecMul_zero_left (x : Tensor R J) : (0 : Tensor R (I × J)) *ᵥ x = 0 := by
+  ext i; simp [getElem_matVecMul]
+
+@[simp]
+theorem vecMatMul_zero_right (x : Tensor R I) : x *ᵥ (0 : Tensor R (I × J)) = 0 := by
+  ext j; simp [getElem_vecMatMul]
+
+@[simp]
+theorem vecMatMul_zero_left (A : Tensor R (I × J)) : (0 : Tensor R I) *ᵥ A = 0 := by
+  ext j; simp [getElem_vecMatMul]
+
+@[simp]
+theorem matMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R (J × L)) = 0 := by
+  refine Tensor.ext fun (i, l) => ?_; simp [getElem_matMul]
+
+@[simp]
+theorem matMul_zero_left (B : Tensor R (J × L)) : (0 : Tensor R (I × J)) *ᵥ B = 0 := by
+  refine Tensor.ext fun (i, l) => ?_; simp [getElem_matMul]
+
 /-- The sum of all entries of a tensor is the `Finset` sum of its entries. -/
 theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
   unfold Tensor.sum

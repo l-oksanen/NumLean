@@ -111,6 +111,7 @@ public import Tests.ScalarRoundingEval
 public import Tests.TBounds
 public import Tests.ToReal
 public import Tests.TensorKernelBuffer
+public import Tests.TensorAlgebraLemmas
 public import Tests.TensorKernelCoherence
 public import Tests.TensorKernelIR
 public import Tests.TensorKernelLayouts

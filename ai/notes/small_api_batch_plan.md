@@ -120,6 +120,9 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- LeanAD local zero laws `matVecMul_zero_right/left` (`NumLeanAD/Rules/NumLean/MatVecMul.lean` l. 121, 126),
+  `vecMatMul_zero_right/left` (`VecMatMul.lean` l. 99, 104), `matMul_zero_right/left` (`MatMul.lean` l. 116, 121)
+  and `dot_zero_right/left` (`Dot.lean` l. 104, 109) become `attribute [data_synth_simp] Tensor.…` (AD G30).
 - LeanAD `NumLeanAD/Rules/NumLean/Replicate.lean` (`dot_replicate_one`, l. 79: the adjoint of `replicate`
   written as `dy.dot (replicate 1)`) can use `dy.sum` with `Tensor.sum_eq_sum`; also `NumLeanADGradBench.sum` in
   `Benchmarks/NumLeanADGradBench/Common.lean`, where it sums the entries of a tensor (AD G1 = G21).
