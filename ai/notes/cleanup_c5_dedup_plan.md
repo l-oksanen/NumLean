@@ -585,6 +585,12 @@ bodies and the native descriptor bytes are unchanged.
   The notation tests are unchanged and pass.
 - **H9** three parallel inverses in `FinHTupleMap` (`rangeNatInv`, `invFun evalFin`, `invFun indexFun`): one
   definition, the others stated through it or removed. *Run-time* if `rangeNatInv` is compiled: check.
+  **Done** (s4): deleted `FinHTupleMap.indexFun_invFun_eq` (a restatement of `Function.invFun_eq` with an unused
+  hypothesis; no downstream user); `invFun_indexFun_eq_rangeNatInv` (statement unchanged) uses `Function.invFun_eq`
+  directly. `Fold.fold_layout_ext` (`Vector/LayoutMap.lean`) takes `himap'` from `map.indexFun_injective hmap`
+  instead of its 9-line hand proof. The `invFun evalFin` pair was already removed by the removal plan; `invFun
+  indexFun` stays as the `Fold.fold_ext` statement needs it, stated through `rangeNatInv`. 2 lines added, 16 removed.
+  Not run-time: `rangeNatInv` is a `noncomputable def` (`Classical.choose`), never compiled, so no benchmark.
 - **H19** the `for_all`/`for_all_fast` front end is doubled: one parser and one macro with a flag
   (`Tests/ForAllNotation.lean` unchanged).
 
