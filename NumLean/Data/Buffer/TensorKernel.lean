@@ -22,7 +22,8 @@ uninitialised memory instead of copying `xs` first and overwriting the copy. Eve
 the strided walk loops of `NumLean/Data/ArrayType/StridedTensorKernel.lean`, which update `xs.data`
 (a copy if `xs` is shared) element by element.
 
-The reductions write nothing, so `tensorMapMax` and `tensorMapSum` reuse the generic ones.
+The reductions write nothing, so `tensorMapMax` and `tensorMapSum` reuse the generic ones. The
+instance is a table that drops the kernel tree, its parameters and the proof, as the generic ones do.
 
 The module is not part of the `NumLean/Data/Buffer.lean` umbrella: the scalar `HasFlatRepr` modules
 import that umbrella, and this module needs `ROps` and the tensor layer, which would be an import
@@ -41,50 +42,43 @@ variable {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K] [HasDefaultF
 
 /-- Run-time body of `Buffer.tensorMap`. If the layout is the whole storage in order, it is
 `Buffer.mapInPlace`; otherwise `ArrayType.tensorMapImpl`. -/
-@[inline] unsafe def tensorMapImpl {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₁ k params f) {r : Rank} {n : Nat}
-    {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) : Tensor K (Fin n) :=
+@[inline] unsafe def tensorMapImpl (f : K → K) {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
+    Tensor K (Fin n) :=
   if layoutCount r shape == n.toUSize && layoutContiguous r shape xmap.stride
       && xmap.offsetUSize == 0 then
     ArrayType.tensorOfData (Buffer.mapInPlace f xs.data)
   else
-    ArrayType.tensorMapImpl f k params hk xs xmap hxmap
+    ArrayType.tensorMapImpl f xs xmap hxmap
 
 /-- Run-time body of `Buffer.tensorZip`. If both layouts are the whole storage (of the same size)
 in order, it is `Buffer.zipWithInPlace`; otherwise `ArrayType.tensorZipImpl`. -/
-@[inline] unsafe def tensorZipImpl {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₂ k params f) {r : Rank} {m n : Nat}
-    {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
-    Tensor K (Fin n) :=
+@[inline] unsafe def tensorZipImpl (f : K → K → K) {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
   if layoutCount r shape == n.toUSize && layoutCount r shape == m.toUSize
       && layoutContiguous r shape xmap.stride && xmap.offsetUSize == 0
       && layoutContiguous r shape ymap.stride && ymap.offsetUSize == 0 then
     ArrayType.tensorOfData (Buffer.zipWithInPlace f xs.data ys.data lcProof)
   else
-    ArrayType.tensorZipImpl f k params hk xs xmap hxmap ys ymap
+    ArrayType.tensorZipImpl f xs xmap hxmap ys ymap
 
 /-- `f` on the entries of `xs` selected by the injective layout `xmap`. The logical body is
 `ArrayType.tensorMap`; at run time a layout that is the whole storage in order runs
 `Buffer.mapInPlace`. -/
 @[implemented_by tensorMapImpl]
-def tensorMap {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₁ k params f) {r : Rank} {n : Nat}
-    {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) : Tensor K (Fin n) :=
-  ArrayType.tensorMap f k params hk xs xmap hxmap
+def tensorMap (f : K → K) {r : Rank} {n : Nat} {shape : Shape r} (xs : Tensor K (Fin n))
+    (xmap : Layout shape h(n)) (hxmap : xmap.Injective) : Tensor K (Fin n) :=
+  ArrayType.tensorMap f xs xmap hxmap
 
 /-- `f xᵢ yᵢ` into the entries of `xs` selected by the injective layout `xmap`. The logical body is
 `ArrayType.tensorZip`; at run time two layouts that are the whole storage in order run
 `Buffer.zipWithInPlace`. -/
 @[implemented_by tensorZipImpl]
-def tensorZip {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₂ k params f) {r : Rank} {m n : Nat}
-    {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
-    Tensor K (Fin n) :=
-  ArrayType.tensorZip f k params hk xs xmap hxmap ys ymap
+def tensorZip (f : K → K → K) {r : Rank} {m n : Nat} {shape : Shape r} (xs : Tensor K (Fin n))
+    (xmap : Layout shape h(n)) (hxmap : xmap.Injective) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
+  ArrayType.tensorZip f xs xmap hxmap ys ymap
 
 end Buffer
 
@@ -93,10 +87,10 @@ case runs `Buffer.mapInPlace`/`zipWithInPlace` (see the module doc). Default pri
 over the generic `low` instance. -/
 instance instTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K]
     [HasDefaultFlatRepr K (Buffer K)] : TensorKernelOps (Buffer K) K where
-  tensorMap := Buffer.tensorMap
-  tensorZip := Buffer.tensorZip
-  tensorMapMax := ArrayType.tensorMapMax
-  tensorMapSum := ArrayType.tensorMapSum
+  tensorMap f _ _ _ := Buffer.tensorMap f
+  tensorZip f _ _ _ := Buffer.tensorZip f
+  tensorMapMax f _ _ _ := ArrayType.tensorMapMax f
+  tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
 
 /-- Lawful on every `Buffer`, floats included: the generic laws (the methods equal the generic ones
 by `rfl`). -/

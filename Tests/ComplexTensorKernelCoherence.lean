@@ -5,7 +5,7 @@ public meta import NumLean
 
 /-! `ComplexModelOps` extends `ComplexTensorKernelOps`, and the instances at `Complex64`,
 `Complex32` and `ℂ` fill it with the generic instance of
-`NumLean/Data/ArrayType/ComplexTensorKernel.lean` (no kernel field is written in them): the
+`NumLean/Data/ArrayType/TensorKernel.lean` (no kernel field is written in them): the
 projection of the model is the generic instance (`rfl`), and the lawful class resolves. -/
 
 @[expose] public section

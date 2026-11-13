@@ -343,9 +343,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
-    `mapSumStrided`/`mapMaxStrided` loops, shared by the real and the complex instance, and the
-    `tensor*Impl` bodies of `TensorKernelOps` and `complexTensor*Impl` bodies of
-    `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
+    `mapSumStrided`/`mapMaxStrided` loops and the four `tensor*Impl` bodies, one set shared by
+    `TensorKernelOps` and `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
     `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
@@ -394,10 +393,9 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
-  - The `implemented_by` bodies of `TensorKernelOps` (`ArrayType.tensorMap`, `tensorZip`,
-    `tensorMapMax`, `tensorMapSum`, `Buffer.tensorMap`, `Buffer.tensorZip`) and of
-    `ComplexTensorKernelOps` (`ArrayType.complexTensorMap`, `complexTensorZip`,
-    `complexTensorMapMax`, `complexTensorMapSum`) are the trusted refinement of
+  - The `implemented_by` bodies of `TensorKernelOps` and `ComplexTensorKernelOps`
+    (`ArrayType.tensorMap`, `tensorZip`, `tensorMapMax`, `tensorMapSum`, one kernel-free set for
+    both classes, and `Buffer.tensorMap`, `Buffer.tensorZip`) are the trusted refinement of
     `instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer` and
     `instLawfulComplexTensorKernelOpsOfArrayType`. The model classes take their kernel laws from
     these instances: `LawfulRealModelOps` through its parent `LawfulTensorKernelOps` and
@@ -639,7 +637,8 @@ in `R` from `0`) need `[LawfulComplexTensorKernelOps Ks K]`. As for the real ker
 and `tensorMapMax` and `tensorMapSum` (complex to `R`); each takes `f`, the tree and the two
 parameter vectors. The generic host instance `instComplexTensorKernelOpsOfArrayType` and its
 lawful instance `instLawfulComplexTensorKernelOpsOfArrayType` are in
-`NumLean/Data/ArrayType/ComplexTensorKernel.lean`. `ComplexModelOps` extends
+`NumLean/Data/ArrayType/TensorKernel.lean`, tables over the same kernel-free `ArrayType.tensorMap`,
+`tensorZip`, `tensorMapMax` and `tensorMapSum` as the real instance (the reductions at `R`). `ComplexModelOps` extends
 `ComplexTensorKernelOps` and `LawfulComplexModelOps` extends `LawfulComplexTensorKernelOps`;
 `Complex64`, `Complex32` and `ℂ` write no kernel field and get the kernels from the generic
 instance.

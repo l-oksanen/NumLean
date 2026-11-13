@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Data.ArrayType
-public import NumLean.Data.ArrayType.ComplexTensorKernel
 public import NumLean.Data.ArrayType.ComplexTensorRounding
 public import NumLean.Data.ArrayType.StridedTensorAlgebra
 public import NumLean.Data.ArrayType.StridedTensorKernel

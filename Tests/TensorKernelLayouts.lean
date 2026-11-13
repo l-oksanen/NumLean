@@ -105,7 +105,7 @@ theorem hk2 : IsKernel₂ k2 ![] f2 := by
 def mapCase {r : Rank} {shape : Shape r} {n : Nat} (xmap : Layout shape h(n))
     (hx : xmap.Injective) : Bool :=
   let x : Tensor Float (Fin n) := mkFloat n 1
-  let out := ArrayType.tensorMap (Ks := Buffer Float) f1 k1 ![] hk1 x xmap hx
+  let out := ArrayType.tensorMap (Ks := Buffer Float) f1 x xmap hx
   let xa := x.toVector.toArray
   let expected := (offsets xmap).foldl (fun acc o => acc.set! o (f1 xa[o]!)) xa
   bitsOf out == bitsOfVec (Vector.tensorMap f1 x.toVector xmap hx)
@@ -116,7 +116,7 @@ def zipCase {r : Rank} {shape : Shape r} {n m : Nat} (xmap : Layout shape h(n))
     (hx : xmap.Injective) (ymap : Layout shape h(m)) : Bool :=
   let x : Tensor Float (Fin n) := mkFloat n 1
   let y : Tensor Float (Fin m) := mkFloat m 2
-  let out := ArrayType.tensorZip (Ks := Buffer Float) f2 k2 ![] hk2 x xmap hx y ymap
+  let out := ArrayType.tensorZip (Ks := Buffer Float) f2 x xmap hx y ymap
   let xa := x.toVector.toArray
   let ya := y.toVector.toArray
   let expected := ((offsets xmap).zip (offsets ymap)).foldl
@@ -127,7 +127,7 @@ def zipCase {r : Rank} {shape : Shape r} {n m : Nat} (xmap : Layout shape h(n))
 /-- `tensorMapSum` over a layout. -/
 def sumCase {r : Rank} {shape : Shape r} {n : Nat} (xmap : Layout shape h(n)) : Bool :=
   let x : Tensor Float (Fin n) := mkFloat n 3
-  let out := ArrayType.tensorMapSum (Ks := Buffer Float) f1 k1 ![] hk1 x xmap
+  let out := ArrayType.tensorMapSum (Ks := Buffer Float) f1 x xmap
   let xa := x.toVector.toArray
   let expected := (offsets xmap).foldl (fun acc o => acc + f1 xa[o]!) 0
   out.toBits == (Vector.tensorSum (x.toVector.map f1) xmap).toBits
@@ -136,7 +136,7 @@ def sumCase {r : Rank} {shape : Shape r} {n : Nat} (xmap : Layout shape h(n)) : 
 /-- `tensorMapMax` over a rank-1 layout of `m + 1` entries. -/
 def maxCase {m n : Nat} (xmap : Layout h(m + 1) h(n)) : Bool :=
   let x : Tensor Float (Fin n) := mkFloat n 4
-  let out := ArrayType.tensorMapMax (Ks := Buffer Float) f1 k1 ![] hk1 x xmap
+  let out := ArrayType.tensorMapMax (Ks := Buffer Float) f1 x xmap
   let xa := x.toVector.toArray
   let spec := Fin.foldl m
     (fun acc i => ROps.max acc (f1 (x.atLayout xmap (FinHTuple.ofFin i.succ))))

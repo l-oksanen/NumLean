@@ -193,6 +193,39 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   `Data/ArrayType/ComplexTensorKernel.lean` is deleted. `Tests/TensorKernelIR.lean` and
   `Tests/ComplexTensorKernelIR.lean` unchanged. The in-place fast path for complex buffers is **not** added (a
   performance change).
+  **Done** (s3): `ArrayType.tensorMap`, `tensorZip`, `tensorMapMax {R} [ROps R]`, `tensorMapSum {R} [Add R] [Zero R]`
+  in `Data/ArrayType/TensorKernel.lean` are kernel-free and scalar-generic (one `@[implemented_by]` each), with one
+  set of four `tensor*Impl` wrappers in `StridedTensorKernel.lean`; `instTensorKernelOpsOfArrayType` and
+  `instComplexTensorKernelOpsOfArrayType` (and their lawful instances) are tables over them in the same file, and
+  `instTensorKernelOpsBuffer` is a table over `Buffer.tensorMap/Zip`. `Data/ArrayType/ComplexTensorKernel.lean` is
+  deleted. Public names that disappeared: `ArrayType.complexTensorMap`, `complexTensorZip`, `complexTensorMapMax`,
+  `complexTensorMapSum`, `complexTensorMapImpl`, `complexTensorZipImpl`, `complexTensorMapMaxImpl`,
+  `complexTensorMapSumImpl`; `ArrayType.tensorMap/tensorZip/tensorMapMax/tensorMapSum` (and their `*Impl`) and
+  `Buffer.tensorMap/tensorZip` (and their `*Impl`) lost their tree arguments `k params hk`. Lines of the four files
+  (`TensorKernel`, `ComplexTensorKernel`, `StridedTensorKernel`, `Buffer/TensorKernel`): 497 -> 348.
+  `Tests/TensorKernelIR.lean` and `Tests/ComplexTensorKernelIR.lean` unchanged and passing, `lake build NumLeanAll
+  Tests` with no warnings, `lake test` passes.
+  Benchmark `kernelMapBenchmark` (`scripts/c_baseline.sh --bench kernel_map`, 8 rounds, pinned to cpu 11; ns per
+  entry, ratio = new/ref, median over the rounds; `ref` is the hand-written loop of the same binary). Before: load
+  average 1.6-1.9 at the gated rounds, but rounds 0-1 ungated (load 5-7, another job on the machine); after: all 8
+  rounds gated, load 1.4-1.7 (4.6 in the last one).
+
+  | kernel (n)         | before new | before ref | before ratio | after new | after ref | after ratio | budget |
+  |--------------------|-----------:|-----------:|-------------:|----------:|----------:|------------:|-------:|
+  | map_owned (1000)   | 13.06      | 11.90      | 0.945        | 13.69     | 12.22     | 0.958       | 1.1    |
+  | map_shared (1000)  | 13.33      | 17.04      | 0.882        | 15.05     | 12.35     | 0.917       | 1.1    |
+  | logsumexp (1000)   | 8.71       | 9.53       | 0.892        | 8.16      | 7.39      | 0.944       | 1.05   |
+  | softmax (1000)     | 10.37      | 17.40      | 0.675        | 8.90      | 13.34     | 0.701       | 1.05   |
+  | map_owned (10^6)   | 16.26      | 20.43      | 0.829        | 13.25     | 14.70     | 0.995       | 1.1    |
+  | map_shared (10^6)  | 16.55      | 20.37      | 0.849        | 15.27     | 13.60     | 1.008       | 1.1    |
+  | logsumexp (10^6)   | 8.87       | 11.42      | 0.793        | 7.12      | 7.84      | 0.851       | 1.05   |
+  | softmax (10^6)     | 10.27      | 15.70      | 0.697        | 8.29      | 10.90     | 0.745       | 1.05   |
+
+  All after ratios are inside the budget. The absolute ns of both sides move by 10-30% between the two runs (the
+  `ref` side too, which this change does not touch: the before `ref` values at 1000 entries lie between 11.9 and
+  17.0, so the machine noise is of that size); the `new` side did not get slower beyond it (`new` ns at 10^6: 16.3 ->
+  13.2, 16.6 -> 15.3, 8.9 -> 7.1, 10.3 -> 8.3). Records: `/tmp/kmb_before.jsonl`, `/tmp/kmb_after.jsonl` (not kept
+  in `perf/kernels/`).
 - **K2** the `compile_kernel` rule procedures written three times: shared helpers `kernelParam?`, `kernelLit?`,
   `throwKernelUnsupported`, `collectKernelParams` in one meta module (rule 4 for the error texts).
   **Done** (s2): new meta module `NumLean/Interfaces/Kernel/CompileMeta.lean` (namespace `NumLean.KernelExpr`) with

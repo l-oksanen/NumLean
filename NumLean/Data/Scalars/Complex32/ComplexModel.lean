@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Scalars.Complex32.HasFlatRepr
 public import NumLean.Data.Scalars.Complex32.Algebra
 public import NumLean.Data.Scalars.Float32.RealModel
-public import NumLean.Data.ArrayType.ComplexTensorKernel
+public import NumLean.Data.ArrayType.TensorKernel
 public import NumLean.Interfaces.ComplexModel
 
 @[expose] public section
