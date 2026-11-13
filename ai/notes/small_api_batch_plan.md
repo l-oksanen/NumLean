@@ -122,6 +122,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- LeanAD `NumLeanAD/Rules/NumLean/ForAllIn.lean` (`Id.bind_eq_apply`, `Id.pure_eq_val`,
+  `attribute [for_all_simp] Id.run`) can rely on NumLean's `simp` for the `Id` wrappers (AD G24).
 - LeanAD `NumLeanAD/Rules/NumLean/LogSumExp.lean` (`Tensor.sumExp_eq_sum`, `logSumExp_eq_log_sumExp`,
   `softmax_eq`) can use `Tensor.toReal_sumExpSub`, `Tensor.logSumExp_eq` and `Tensor.softmax_eq` (AD G16).
 - Sympert `Sympert/Internal/Spec/Kernels.lean` l. 107–118 (`eval_denseRows`, `eval_bcastRows` with
@@ -191,6 +193,11 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Phase 2 decisions
 
+- **`for_all_fast` simp set** (AD G24): no named `for_all_simp` set. Core's `Id.run_bind`/`Id.run_pure` already
+  remove the `Id` wrappers; the one residue is `Id.run (ForAllIn'.forAllIn' …)`, removed by the `@[simp]` lemma
+  `ForAllIn'.run_forAllIn'`. A `for_all_simp` attribute is registered by NumLeanAD
+  (`SimpAttr.lean` l. 43), so a second registration would break its build, and a global `Id.run x = x` would
+  strip the `Id.run` that `Id.run_bind`/`Id.run_pure` need.
 - **A7 (`flatLength_one`)**: route 1, the attribute is dropped (`Tensor.flatLength_one` is a plain theorem);
   `getElem_ofFn` and `getElem_replicate` stay plain `@[simp]`. No proof in `NumLeanAll`/`Tests` relied on the
   attribute, so none had to name the lemma (the explicit `rw [flatLength_one]` in `STensor/Convert.lean` is unchanged).

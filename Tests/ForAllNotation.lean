@@ -577,4 +577,50 @@ section FoldBounds
 
 end FoldBounds
 
+/-! ### Plain `simp` reduces a block to the bare loop -/
+
+section Simp
+
+def oneVar (n : Nat) : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast i in 0...n do
+    acc := acc + i
+  return acc
+
+example (n : Nat) :
+    oneVar n = ForAllIn'.forAllIn' (0...n) 0 (fun i _ acc => acc + i) := by
+  simp [oneVar]
+
+example (n : Nat) :
+    oneVar n = (LawfulForAllIn'.entries (β := ℕ) (0...n)).unattach.foldl (· + ·) 0 := by
+  simp [oneVar]
+  rw [LawfulForAllIn'.forAllIn'_eq_foldl]
+  simp only [List.unattach, List.foldl_map]
+
+def twoVar (n : Nat) : Nat × Nat := Id.run do
+  let mut s : Nat := 0
+  let mut c : Nat := 0
+  for_all_fast i in 0...n do
+    s := s + i
+    c := c + 1
+  return (s, c)
+
+example (n : Nat) : twoVar n = (
+    (ForAllIn'.forAllIn' (0...n) (MProd.mk (0 : ℕ) (0 : ℕ)) (fun i _ (r : MProd ℕ ℕ) => MProd.mk (r.1 + i) (r.2 + 1))).1,
+    (ForAllIn'.forAllIn' (0...n) (MProd.mk (0 : ℕ) (0 : ℕ)) (fun i _ (r : MProd ℕ ℕ) => MProd.mk (r.1 + i) (r.2 + 1))).2) := by
+  simp [twoVar]
+
+def nested (n m : Nat) : Nat := Id.run do
+  let mut acc := 0
+  for_all_fast i in 0...n do
+    for_all_fast j in 0...m do
+      acc := acc + i * j
+  return acc
+
+example (n m : Nat) : nested n m = ForAllIn'.forAllIn' (0...n) 0 (fun i _ acc =>
+    ForAllIn'.forAllIn' (0...m) acc (fun j _ acc => acc + i * j)) := by
+  simp [nested]
+
+end Simp
+
 end Tests.ForAllNotation
