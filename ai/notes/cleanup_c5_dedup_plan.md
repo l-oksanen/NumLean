@@ -531,6 +531,12 @@ bodies and the native descriptor bytes are unchanged.
 
 - **T2** four bound helpers for one fact in `Data/Tensor/Basic.lean`; the `uget`/`uset` lemmas re-prove
   `lt_size_data`.
+  **Done** (s1): `Tensor.lt_size_data` moved before `offset_add_width_le_size`/`get` in `Tensor/Basic.lean`;
+  `offset_add_width_le_nI_mul` and `index_lt_size` deleted (their uses call `Nat.mul_add_le_mul_of_lt` /
+  `Nat.mul_add_lt_mul_of_lt_of_lt_right` through `lt_size_data`, also in `STensor/Convert.lean`); the inline
+  `rw [xs.size_data]; exact h` proofs in `getElem_flat`, `uget`, `uset`, `uget_eq`, `data_uset` are `xs.lt_size_data h`
+  (proof terms only, compiled code unchanged); `lt_size_data_of` is a one-line corollary. Public names removed:
+  `Tensor.offset_add_width_le_nI_mul`, `Tensor.index_lt_size` (no downstream users).
 - **T9** `Bucket.Certificate` and `LinearCertificate` repeat 12 fields: the second extends or contains the first.
   The paragraph pasted in four files stays in one.
 - **T11** two shape trees in the notation code (`ShapeTree`, `IndexShape`) become one; trivial wrappers go.
@@ -594,3 +600,7 @@ check standard only.
   `x.layout.prod cmap` (with the constant layout `cmap` of the component) resp. `Layout.id (jshape.prod h(nX))`. The only
   helpers, `linearLayout` (target `h(nI * 1)`) and `flatLayout` (`x.layout.pair (.id h(nX))`), are different layouts;
   expressing either site through them changes the layout (or needs a new equation) and makes the code longer.
+
+- **`Tensor.lt_size_data_of`** (`Data/Tensor/Basic.lean`): now the one-line `y.lt_size_data (x.size_data ▸ hk)`; its 8
+  uses are proof arguments in statements of `Data/Tensor/Algebra/Lawful.lean`, and inlining it would make each longer.
+  Kept.

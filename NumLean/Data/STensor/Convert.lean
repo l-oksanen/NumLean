@@ -124,7 +124,7 @@ variable {I : Type} {nI : Nat} [IndexType I nI]
 the small tensors are stored row-major. -/
 theorem get_getElem_eq_array_get (t : Tensor (STensor R s) I) (i : I) (k : Fin s.numel) :
     t[i][unflatten k] = ArrayType.get t.data ((toFin i).1 * s.numel + k.1)
-      (t.index_lt_size i k.1 k.2) := by
+      (t.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 k.2)) := by
   have := HasFlatRepr.getComp_get_eq_array_get (X := STensor R s) (Ks := Ks)
     t.data (Tensor.offset (nX := s.numel) i) k.1 (t.offset_add_width_le_size i) k.2
   rw [getComp_eq_getElem] at this
@@ -133,7 +133,7 @@ theorem get_getElem_eq_array_get (t : Tensor (STensor R s) I) (i : I) (k : Fin s
 /-- Component `j` of the tensor stored at `i` is the stored scalar at `toFin i * nJ + toFin j`. -/
 theorem getElem_getElem_eq_array_get (t : Tensor (Tensor R J) I) (i : I) (j : J) :
     t[i][j] = ArrayType.get t.data ((toFin i).1 * nJ + (toFin j).1)
-      (t.index_lt_size i (toFin j).1 (toFin j).2) := by
+      (t.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 (toFin j).2)) := by
   refine Eq.trans ?_ (Tensor.getComp_getElem_eq_get t i (toFin j).1 (toFin j).2)
   change ArrayType.get t[i].data ((toFin j).1 * 1) _ = ArrayType.get t[i].data (toFin j).1 _
   exact ArrayType.get_congr _ (Nat.mul_one _) _ _
