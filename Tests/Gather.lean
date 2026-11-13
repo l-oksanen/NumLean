@@ -67,7 +67,7 @@ def idView : View Float (Fin 3 × Fin 4) (Fin 3 × Fin 4) := mat.mkView (Layout.
 
 /-- The transpose of `mat`: `(j, i) ↦ mat (i, j)`. -/
 def transposeView : View Float (Fin 4 × Fin 3) (Fin 3 × Fin 4) :=
-  mat.mkView ((FinHTupleMap.sndMap h(4) h(3)).prod (FinHTupleMap.fstMap h(4) h(3)))
+  mat.mkView (Layout.swap h(4) h(3))
 
 /-- Rows `1, 3` and columns `2, 4, 6` of `big`: `(i, j) ↦ big (1 + 2 i, 2 + 2 j)`. -/
 def stridedLayout : Layout h(2, 3) h(6, 10) :=
@@ -97,7 +97,7 @@ def cbig : Tensor Complex64 (Fin 6 × Fin 10) := Tensor.ofFn fun p => cplx p.1.v
 def cstridedView : View Complex64 (Fin 2 × Fin 3) (Fin 6 × Fin 10) := cbig.mkView stridedLayout
 
 def ctransposeView : View Complex64 (Fin 10 × Fin 6) (Fin 6 × Fin 10) :=
-  cbig.mkView ((FinHTupleMap.sndMap h(10) h(6)).prod (FinHTupleMap.fstMap h(10) h(6)))
+  cbig.mkView (Layout.swap h(10) h(6))
 
 #guard agrees cstridedView.extract (fun i j => cplx (1 + 2 * i.val) (2 + 2 * j.val))
   (fun a b => a.re == b.re && a.im == b.im)
@@ -114,7 +114,7 @@ def pstridedView : View (Float × Float) (Fin 2 × Fin 3) (Fin 6 × Fin 10) :=
   pbig.mkView stridedLayout
 
 def ptransposeView : View (Float × Float) (Fin 10 × Fin 6) (Fin 6 × Fin 10) :=
-  pbig.mkView ((FinHTupleMap.sndMap h(10) h(6)).prod (FinHTupleMap.fstMap h(10) h(6)))
+  pbig.mkView (Layout.swap h(10) h(6))
 
 #guard agrees pstridedView.extract
   (fun i j => (entry (1 + 2 * i.val) (2 + 2 * j.val), entry (2 + 2 * j.val) (1 + 2 * i.val)))

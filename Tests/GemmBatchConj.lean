@@ -72,7 +72,7 @@ def trOp {pb pr pc : Rank} (bs : Shape pb) (rows : Shape pr) (cols : Shape pc) :
   ⟨(bs.prod (cols.prod rows)).numel,
     (FinHTupleMap.rowMajorMap (bs.prod (cols.prod rows))).comp
       ((FinHTupleMap.id bs).pair
-        ((FinHTupleMap.sndMap rows cols).prod (FinHTupleMap.fstMap rows cols)))⟩
+        (Layout.swap rows cols))⟩
 
 /-- The same row-major matrix for every batch entry (batch stride 0). -/
 def sharedOp {pb pm : Rank} (bs : Shape pb) (m : Shape pm) : LayoutOf (bs.prod m) :=
@@ -82,7 +82,7 @@ def sharedOp {pb pm : Rank} (bs : Shape pb) (m : Shape pm) : LayoutOf (bs.prod m
 def trMat {pr pc : Rank} (rows : Shape pr) (cols : Shape pc) : LayoutOf (rows.prod cols) :=
   ⟨(cols.prod rows).numel,
     (FinHTupleMap.rowMajorMap (cols.prod rows)).comp
-      ((FinHTupleMap.sndMap rows cols).prod (FinHTupleMap.fstMap rows cols))⟩
+      (Layout.swap rows cols)⟩
 
 /-- The layout of batch entry `b`, seen through a rank-0 batch. -/
 def slice {pb ps : Rank} {bs : Shape pb} {s : Shape ps} {n : Nat}

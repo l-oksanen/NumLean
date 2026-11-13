@@ -78,5 +78,10 @@ descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
     USize :=
   map.offset.toScalar.toUSize
 
+/-- The swap layout: the tuple `(t, s)` of `t.prod s` is read at `(s, t)` of `s.prod t`, so a view
+through it is the transpose. -/
+abbrev Layout.swap {p q : Rank} (s : Shape p) (t : Shape q) : Layout (s.prod t) (t.prod s) :=
+  (FinHTupleMap.sndMap s t).prod (FinHTupleMap.fstMap s t)
+
 end Tensor
 end NumLean

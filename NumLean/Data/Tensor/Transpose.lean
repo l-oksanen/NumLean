@@ -27,11 +27,6 @@ namespace NumLean.Tensor
 variable {R : Type} {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {I : Type*} {nI : ℕ} [IndexType I nI] {J : Type*} {nJ : ℕ} [IndexType J nJ]
 
-/-- The layout of the transpose: the tuple `(j, i)` of `h(n, m)` is read at `(i, j)` of `h(m, n)`.
--/
-abbrev swapLayout (m n : ℕ) : Layout h(n, m) h(m, n) :=
-  (FinHTupleMap.sndMap h(n) h(m)).prod (FinHTupleMap.fstMap h(n) h(m))
-
 /-- The transpose of a matrix: entry `(j, i)` is `A[i, j]` (`getElem_transpose`).
 
 It is a copy by one gather: `View.extract` of the swap view of `A` (reindexed to
@@ -39,7 +34,7 @@ It is a copy by one gather: `View.extract` of the swap view of `A` (reindexed to
 layout. Products with a transposed operand need no copy: use `Tensor.conjTransposeMatMul` or
 `Tensor.matMulConjTranspose`, or the swap view with the `View` products. -/
 def transpose (A : Tensor R (I × J)) : Tensor R (J × I) :=
-  ((A.reindex (J := Fin nI × Fin nJ) rfl).mkView (swapLayout nI nJ)
+  ((A.reindex (J := Fin nI × Fin nJ) rfl).mkView (Layout.swap h(nJ) h(nI))
     (J := Fin nJ × Fin nI)).extract.reindex rfl
 
 section Lemmas
@@ -49,7 +44,7 @@ omit [HasDefaultFlatRepr R Rs] in
 @[simp]
 theorem index_mkView_swapLayout {X : Type*} {nX : ℕ} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
     {m n : ℕ} (B : Tensor X (Fin m × Fin n)) (a : Fin n) (b : Fin m) :
-    (B.mkView (swapLayout m n) (J := Fin n × Fin m)).index (a, b) = (b, a) := by
+    (B.mkView (Layout.swap h(n) h(m)) (J := Fin n × Fin m)).index (a, b) = (b, a) := by
   simp only [View.index, Tensor.mkView, TensorIndexType.fromFinHTuple, Equiv.symm_apply_eq]
   apply FinHTuple.ext
   simp [FinHTupleMap.evalFin_val, TensorIndexType.toFinHTuple, TensorIndexTypeOfRank.tensorEquiv,

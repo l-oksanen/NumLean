@@ -176,7 +176,7 @@ theorem injective_stridedLayout (n : Nat) : (stridedLayout n).Injective :=
 
 /-- The transpose: `(j, i) ↦ (i, j)`. -/
 def transposeLayout (n : Nat) : Tensor.Layout h(n, n) h(n, n) :=
-  (FinHTupleMap.sndMap h(n) h(n)).prod (FinHTupleMap.fstMap h(n) h(n))
+  Tensor.Layout.swap h(n) h(n)
 
 /-- A `2n × 2n` matrix whose even rows and columns are `householder n` and whose other entries are
 cheap values: `stridedLayout n` selects the reflection, so threaded vectors keep their norm. -/

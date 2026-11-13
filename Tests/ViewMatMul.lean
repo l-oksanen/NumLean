@@ -83,7 +83,7 @@ def base43 : Float^[4, 3] := Tensor.ofFn fun ji : Fin 4 × Fin 3 => small (ji.1.
 
 /-- The transpose of `base43`, `(i, j) ↦ base43[j, i]`. -/
 def transposed : View Float (Fin 3 × Fin 4) (Fin 4 × Fin 3) :=
-  base43.mkView ((FinHTupleMap.sndMap h(3) h(4)).prod (FinHTupleMap.fstMap h(3) h(4)))
+  base43.mkView (Layout.swap h(3) h(4))
 
 /-- A `6 × 10` matrix whose rows `0, 2, 4` and columns `1, 3, 5, 7` are read through a view. -/
 def big : Float^[6, 10] := Tensor.ofFn fun ij : Fin 6 × Fin 10 => small ij.1.val ij.2.val

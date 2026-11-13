@@ -168,7 +168,7 @@ def zeroDst (I : Type) {nI irank ishape} [IndexType I nI] [TensorIndexType I nI 
 /-- The transpose of an `n × m` matrix as a view `(i, j) ↦ base[j, i]`. -/
 def transposedView {m n : Nat} (base : Tensor K (Fin n × Fin m)) :
     View K (Fin m × Fin n) (Fin n × Fin m) :=
-  base.mkView ((FinHTupleMap.sndMap h(m) h(n)).prod (FinHTupleMap.fstMap h(m) h(n)))
+  base.mkView (Layout.swap h(m) h(n))
 
 /-- All the products of one size `(m, n, p)`: `A : m × n`, `B : n × p`, `x : n` (matVec) and
 `z : m` (vecMat). -/

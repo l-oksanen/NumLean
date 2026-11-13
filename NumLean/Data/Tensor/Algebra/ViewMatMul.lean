@@ -53,7 +53,7 @@ variable {irank : Rank} {ishape : Shape irank} {jrank : Rank} {jshape : Shape jr
 summation index `s` it reads the row-major position of `(s, t)`. -/
 private theorem eval_id_comp_swap_linearize (t : HTuple Nat jrank) (s : HTuple Nat irank) :
     ((((Layout.id (ishape.prod jshape)).comp
-        ((FinHTupleMap.sndMap jshape ishape).prod (FinHTupleMap.fstMap jshape ishape))).linearizeRowMajor
+        (Layout.swap jshape ishape)).linearizeRowMajor
         (t.prod s) : HTuple Nat .leaf) : Nat) =
       t.rowMajorIndex jshape + jshape.numel * s.rowMajorIndex ishape := by
   simp only [FinHTupleMap.linearizeRowMajor, FinHTupleMap.eval_comp, FinHTupleMap.eval_prod,

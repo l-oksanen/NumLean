@@ -438,7 +438,7 @@ def vecMatMulAdd (x : View R I IX) (A : View R (I × J) IA) (y : InjectiveView R
     InjectiveView R J IY :=
   let xmap := x.layout.linearizeRowMajor
   let swap : Layout (jshape.prod ishape) (ishape.prod jshape) :=
-    (FinHTupleMap.sndMap jshape ishape).prod (FinHTupleMap.fstMap jshape ishape)
+    Layout.swap jshape ishape
   let amap := (A.layout.comp swap).linearizeRowMajor
   let ymap := y.layout.linearizeRowMajor
   have hix := TensorIndexTypeOfRank.card_eq_numel (I := IX) (rank:= ixrank)
@@ -459,7 +459,7 @@ namespace View
 def vecMatMul (x : View R I IX) (A : View R (I × J) IA) : Tensor R J :=
   let xmap := x.layout.linearizeRowMajor
   let swap : Layout (jshape.prod ishape) (ishape.prod jshape) :=
-    (FinHTupleMap.sndMap jshape ishape).prod (FinHTupleMap.fstMap jshape ishape)
+    Layout.swap jshape ishape
   let amap := (A.layout.comp swap).linearizeRowMajor
   have hix := TensorIndexTypeOfRank.card_eq_numel (I := IX) (rank:= ixrank)
   have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
@@ -595,7 +595,7 @@ One `tensorGemmNew` with the conjugation flag on `A`, whose layout is read throu
 two axes, as `View.vecMatMul` reads its matrix. -/
 def conjTransposeMatMul (A : View R (J × I) IA) (B : View R (J × L) IB) : Tensor R (I × L) :=
   let swap : Layout (ishape.prod jshape) (jshape.prod ishape) :=
-    (FinHTupleMap.sndMap ishape jshape).prod (FinHTupleMap.fstMap ishape jshape)
+    Layout.swap ishape jshape
   let amap := (A.layout.comp swap).linearizeRowMajor
   let bmap := B.layout.linearizeRowMajor
   have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)
@@ -612,7 +612,7 @@ One `tensorGemmNew` with the conjugation flag on `B`, whose layout is read throu
 two axes. -/
 def matMulConjTranspose (A : View R (I × J) IA) (B : View R (L × J) IB) : Tensor R (I × L) :=
   let swap : Layout (jshape.prod lshape) (lshape.prod jshape) :=
-    (FinHTupleMap.sndMap jshape lshape).prod (FinHTupleMap.fstMap jshape lshape)
+    Layout.swap jshape lshape
   let amap := A.layout.linearizeRowMajor
   let bmap := (B.layout.comp swap).linearizeRowMajor
   have hia := TensorIndexTypeOfRank.card_eq_numel (I := IA) (rank:= iarank)

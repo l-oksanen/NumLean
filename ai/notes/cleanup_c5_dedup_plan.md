@@ -82,6 +82,25 @@ Mathlib (it is cached).
   `ViewMatMul.lean`) becomes `View.linearLayout`; the swap layout written inline (5 library sites, 13 in tests)
   becomes `Layout.swap`; one spelling (`asView`) for the identity view. *Run-time*: the view products are
   compiled; `Benchmarks` for the view matrix products before and after.
+  **Done** (s9, view benchmark): `tensorOpsBenchmark`, median / min in µs, before (b1, b2) and after (a1, a2) `Layout.swap`.
+  The machine was loaded by other builds, so the noise between two runs of one binary is up to 2x; `Layout.swap` is an
+  `abbrev`, so the compiled code is unchanged. The runs drift upward with the load (b2 is already about 1.5x b1, and the
+  `mat*ᵥmat` rows of a2 are 2x), so these numbers do not separate the change from the noise; a rerun on an idle machine
+  is the real check.
+
+  | row | b1 | b2 | a1 | a2 |
+  |---|---|---|---|---|
+  | `Float  inj.view + strided` | 247 / 216 | 282 / 256 | 306 / 287 | 285 / 252 |
+  | `Float  strided + strided` | 179 / 178 | 282 / 253 | 306 / 294 | 226 / 181 |
+  | `Float  View.dot strided` | 2692 / 2248 | 5363 / 2906 | 5642 / 5177 | 5135 / 4017 |
+  | `Float  View.dot transp.` | 2378 / 2104 | 5630 / 4188 | 5901 / 5090 | 4625 / 4009 |
+  | `Float  View mat*ᵥvec strided` | 15 / 15 | 18 / 17 | 25 / 25 | 40 / 38 |
+  | `Float  View mat*ᵥvec transp.` | 21 / 21 | 24 / 24 | 49 / 36 | 55 / 55 |
+  | `Float  View mat*ᵥmat strided` | 3415 / 3251 | 4084 / 3836 | 4577 / 4106 | 8169 / 8153 |
+  | `Float  View mat*ᵥmat transp.` | 3667 / 3491 | 4316 / 4194 | 4346 / 4095 | 10576 / 9994 |
+  `Layout.swap` (in `Layout.lean`) replaces the inline swap layout in `View.lean` (4), `ViewMatMul.lean`, `Transpose.lean`
+  (`swapLayout` deleted; `Tests/ViewEntries.lean` used it and now writes `Layout.swap h(n) h(m)`; note the argument order is
+  reversed: `swapLayout m n = Layout.swap h(n) h(m)`), and in 7 test files and the benchmark.
 - **HTuple range membership** (H4, H5): `Range.Valid` against `mem_prod_iff`/`mem_leaf_iff` and the 3-line block
   pasted 7 times; `mem_iff_le_lt` = `mem_rco_iff`; `zero_elementwiseLE_nat` twice; `val_mem_zero_shape`; `ofEntry`
   against `equivZeroRange`.

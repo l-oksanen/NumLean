@@ -177,19 +177,19 @@ def tensorCase (S : Scalar Ks K) (nS nI nJ nL : Nat) : IO Unit := do
       (A3.matMulConjTranspose Bt)
   -- a transposed `mkView` operand against the product of the extracted values
   let VT : View K (Fin nJ × Fin nI) (Fin nI × Fin nJ) :=
-    A3.mkView ((FinHTupleMap.sndMap h(nJ) h(nI)).prod (FinHTupleMap.fstMap h(nJ) h(nI)))
+    A3.mkView (Layout.swap h(nJ) h(nI))
   check s!"View.conjTransposeMatMul transposed view {nm}" <|
     bitsEq S (View.conjTransposeMatMul VT AB.toView.toView)
       (VT.extract.conjTransposeMatMul AB)
   let VT' : View K (Fin nI × Fin nJ) (Fin nJ × Fin nI) :=
-    At.mkView ((FinHTupleMap.sndMap h(nI) h(nJ)).prod (FinHTupleMap.fstMap h(nI) h(nJ)))
+    At.mkView (Layout.swap h(nI) h(nJ))
   check s!"View.matMulConjTranspose transposed view {nm}" <|
     bitsEq S (View.matMulConjTranspose VT' Bt.toView.toView) (VT'.extract.matMulConjTranspose Bt)
   -- a batch of transposed matrices
   let BT := rand3 S 9 nS nJ nI
   let VB : View K (Fin nS × Fin nI × Fin nJ) (Fin nS × Fin nJ × Fin nI) :=
     BT.mkView ((FinHTupleMap.id h(nS)).pair
-      ((FinHTupleMap.sndMap h(nI) h(nJ)).prod (FinHTupleMap.fstMap h(nI) h(nJ))))
+      (Layout.swap h(nI) h(nJ)))
   check s!"View.batchMatMul transposed batch {nm}" <|
     bitsEq S (View.batchMatMul VB B.toView.toView) (VB.extract.batchMatMul B)
   -- a broadcast view against the shared products
