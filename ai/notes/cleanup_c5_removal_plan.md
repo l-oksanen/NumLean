@@ -83,30 +83,47 @@ per-suite failure prefixes (e.g. `Axpy eval failed: <name>`) are unified into `t
 the failure text only; passing output is unchanged. `Complex64NativeKernels` and `HasFlatReprOfFlatFn` keep
 their own `check` (different signature).
 
-## Phase 1: Repository hygiene
+## Phase 1: Repository hygiene [done]
 
 - **Lakefile** (R1): remove `lean_lib Tests.TensorIndexRangeIterators` and `Tests.TensorIndexIteratorCompiler`
-  (no source file). Every remaining target in `lakefile.lean` has its source.
+  (no source file). Every remaining target in `lakefile.lean` has its source. **Done** (every `lean_lib` and
+  `lean_exe` root was checked against a source path).
 - **Root clutter** (R2): delete the tracked `Pasted image.png`, `ProbeRowMajor.lean` (imports a module that does
-  not exist) and `importignore` (both entries stale; check first that no script reads it).
+  not exist) and `importignore` (both entries stale; check first that no script reads it). **Done**; nothing
+  read `importignore`.
 - **`scripts/fix-imports.sh`** (R2, H16): as it is, it would overwrite `NumLean/Meta/HierarchyGraph.lean` (a real
   module) and write a `NumLeanExperimental.lean`. Make it generate exactly the umbrella files that are umbrellas
   today, skip every file with content of its own, and leave the tree unchanged when run on a clean checkout
-  (run it and check `git status`). The layout plan relies on it.
+  (run it and check `git status`). The layout plan relies on it. **Done**; rules in `## Umbrella script`. The
+  no-op run on a clean tree was verified by the step (script exits 0, second run changes nothing, about 2 s), not
+  re-run by the gate: the layout plan re-checks it when it first uses the script.
 - **Benchmarks** (R5): build `FloatArrayTensorBenchmark` and `ForAllBenchmark`. Fix a break that is a rename or an
-  import; delete a benchmark whose subject no longer exists; record what was done.
+  import; delete a benchmark whose subject no longer exists; record what was done. **Done**: both build, nothing
+  changed (R5 is stale, see `## Findings that were wrong`).
 - **Test helpers** (R4, K12): one `Tests/Util.lean` with the shared helpers (`rand`, `check`, `refOffsets` and the
   others the K12 entry lists); the copies in the test files are removed. A helper with a different body under
-  the same name keeps its own name. Test outputs unchanged.
+  the same name keeps its own name. Test outputs unchanged. **Done**: `Tests/Util.lean` (namespace
+  `NumLean.Tests.Util`, imported by `Tests.lean`) holds `rand`, `mkFloat`, `s1`, `injective_s1`, `at0`,
+  `injective_rank0`, `refOffsets`, `offsets`, `check`. Test files `open NumLean.Tests.Util` and import it
+  (`public import`, plus `public meta import` where they have one). Helpers with a different body keep their
+  local definition (`mkFloat` in `CopySliceContiguous`, `offsets` in `Bucket`/`Ragged`, `bitsOf`/`bitsOfVec`,
+  `mkFloat32`, `injective_rank00`); a name in a file's own namespace wins over the opened `Util`. The qualified
+  `GemmBatchConj.rand` in `BatchConjMatMul` became `Util.rand`. Left for the dedup plan (K12 does not list them):
+  `blockMap`/`injective_blockMap` (identical in `LayoutWalkKernels` and `CopySliceContiguous`) and `srcT`
+  (identical in the two `*TensorKernelLayouts` tests). See `## Test helper check`.
 - `Tests/VectorRangeIterators.lean` tests HTuple iteration and is named after a deleted iterator: rename it by
-  its subject (`scripts/mv`).
-- **README** (R6): fix the typo in `README.md`. Its content is the docs plan's.
+  its subject (`scripts/mv`). **Done**: now `Tests/HTupleRangeRank3.lean` (namespace `Tests.HTupleRangeRank3`;
+  lakefile entry, `Tests.lean` import and docstring updated).
+- **README** (R6): fix the typo in `README.md`. Its content is the docs plan's. **Done** (`aimling` → `aiming`).
 
 Not in this phase: the untracked files and the editor backups of R3 (they exist only in the owner's checkout);
 the directory layout of `Tests/` (layout plan).
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; the benchmarks named above build or are
 deleted with a recorded reason; `scripts/fix-imports.sh` leaves a clean tree clean.
+
+**Status: all items done; the gate built `NumLeanAll Tests floatArrayTensorBenchmark forAllBenchmark` with no
+warnings or errors.** `lake test` last ran after s5 (ends with `tests done!`); s6 only renamed a file.
 
 ## Phase 2: Dead code
 
