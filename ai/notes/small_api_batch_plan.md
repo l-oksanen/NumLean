@@ -62,24 +62,34 @@ Mathlib (it is cached).
 **Exit criterion (met):** `lake build NumLeanAll Tests` with no new warnings; a test per item (bit-equal against
 `Tensor.ofFn`/fold references at `Float64`); axiom check standard only.
 
-## Phase 2: Lemmas and simp
+## Phase 2: Lemmas and simp [done]
 
 - **Zero laws** (AD G30): `matMul`/`matVecMul` with a zero operand, `dot` with zero, `axpy a x 0`; lawful tier only.
+  **Done**: nine `@[simp]` laws, `matVecMul_zero_right/left`, `vecMatMul_zero_right/left`, `matMul_zero_right/left`
+  (`Equiv.lean`, `MatrixEquiv`), `axpy_zero`, `dot_zero_right`, `dot_zero_left` (`Lawful.lean`); `dot_zero_left` also needs
+  `LawfulRCOps` (`star 0 = 0`).
 - **`getElem_set`, `getElem_set_ne`, `getElem_extract`** for views (AD G25).
+  **Done** (`View.index`, `View.getElem_extract`, `InjectiveView.getElem_set`/`getElem_set_ne`; see Phase 2 decisions).
 - **Curry/uncurry** (N19 = Y5): `getElem_curry`, `getElem_uncurry`, `curry_uncurry`, `uncurry_curry` in
   `Data/Tensor/Reshape.lean`.
+  **Done**: `Tensor.getElem_curry`, `getElem_uncurry`, `curry_uncurry`, `uncurry_curry`, all `@[simp]`, for any element type.
 - **`getElem_ofFn` on curried `⊞`** (Y3) so `(⊞ G n => f G n)[(G, n)]` simps to `f G n`; and **`flatLength_one`**
   (A7): find what relies on its `@[simp]`, drop the attribute if possible, otherwise make `getElem_ofFn` fire on
   tensors of tensors another way. Test with the downstream examples from the source entries.
-- **Broadcast layout ∘ `cast`** eval lemma (Y6).
+  **Done**: `Function.HasUncurry.uncurry_apply_pair`/`uncurry_apply_base` (`NumLean/Mathlib/Logic/Function/HasUncurry.lean`),
+  and `flatLength_one` is no longer `[simp]`.
+- **Broadcast layout ∘ `cast`** eval lemma (Y6). **Done** (`FinHTupleMap.eval_cast_rowMajorMap`).
 - **`Module.Finite`/`FiniteDimensional K (K^[I])`** and `finrank` (N26 = AD G17), from `linearEquivFun` or the
   existing equivalence.
-- **`STensor.toEuclidean_sub`** (A9) and siblings (`add`, `smul`, `neg`) if missing.
+  **Done**: `Tensor.instModuleFinite`, `Tensor.instModuleFree`, `Tensor.finrank_eq`, `Tensor.finrank_scalar` (`Equiv.lean`).
+- **`STensor.toEuclidean_sub`** (A9) and siblings (`add`, `smul`, `neg`) if missing. **Done**: `toEuclidean_zero/add/sub/neg/smul`
+  (`RealSpec.lean`, `@[simp]`).
 - **Exact `logSumExp`/`softmax` lemmas** under `LawfulROps` (AD G16): `logSumExp_eq` and `softmax_eq` against the
   ℝ definitions in `NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.lean`, through the kernel-map laws of PR #22.
-- **`for_all_fast` simp set** (AD G24): the `Id` bind/pure unfolding so a `for_all_fast` body reduces by `simp`.
+  **Done**: `toReal_sumExpSub`, `logSumExp_eq`, `softmax_eq` (`Algorithms/LogSumExp.lean`, section `Exact`).
+- **`for_all_fast` simp set** (AD G24): the `Id` bind/pure unfolding so a `for_all_fast` body reduces by `simp`. **Done** (`ForAllIn'.run_forAllIn'`).
 
-**Exit criterion:** builds with no new warnings; each lemma used once in a test (or in a proof that replaces a
+**Exit criterion (met):** builds with no new warnings; each lemma used once in a test (or in a proof that replaces a
 manual step); axiom check standard only.
 
 ## Phase 3: Ergonomics and documentation
@@ -191,7 +201,7 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - Tests compare `toBits` against `Tensor.ofFn`/fold references; samples for `outer` avoid zero entries, since a
   kernel accumulating from 0 turns a `-0` product into `+0`.
 
-## Phase 2 decisions
+## Phase 2 decisions [done]
 
 - **`for_all_fast` simp set** (AD G24): no named `for_all_simp` set. Core's `Id.run_bind`/`Id.run_pure` already
   remove the `Id` wrappers; the one residue is `Id.run (ForAllIn'.forAllIn' …)`, removed by the `@[simp]` lemma
@@ -219,3 +229,21 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   `InjectiveView.getElem_set` (`(dst.set src).data[dst.toView.index j] = src.data[src.index j]`) and
   `getElem_set_ne` (an index `i` that no `dst.toView.index j` hits is unchanged) need `RowMajor` only on the data
   index types (`I`, and `L` for `getElem_set`), not on `J`; no `layout_set` lemma was needed.
+- **Zero laws (AD G30)**: `dot_zero_right` is in the `LawfulRing` section, `dot_zero_left` in the `Normed` section
+  (`star 0 = 0` from `LawfulRCOps.starAddMonoidHom`); the six product laws sit with the `MatrixEquiv` section of
+  `Equiv.lean`. All `@[simp]`, none at a generic float scalar (rule 3).
+- **`toEuclidean_*` (A9)**: five `@[simp]` lemmas after `toEuclidean_apply`, each `ext i; simp`; the FMM distance
+  `(a - b).norm = ‖a.toEuclidean - b.toEuclidean‖` is tested.
+- **`Module.Finite`/`finrank` (N26)**: `Tensor.finrank_eq` and `Tensor.finrank_scalar` (`finrank ℝ (ℝ^[I]) = nI`, simp).
+  The instances are noted in the `linearEquivFun` bullet of `Interfaces/README.md`. A nested `ℝ^[3]` entry type has no
+  `HasFlatRepr.LawfulAdd` instance, so `finrank_eq` is tested at `X = ℝ`.
+- **`↿` (Y3)**: the two `@[simp]` rfl lemmas live in their own module `NumLean/Mathlib/Logic/Function/HasUncurry.lean`
+  (imported by `Data/Tensor/Notation.lean`); the base lemma is needed (removing it breaks `Tests.TensorNotation`).
+- **Curry (N19 = Y5)**: `getElem_curry` is proved by `HasFlatRepr.ext` and `getComp_getElem_eq_get` (offset arithmetic by
+  `IndexType.toFin_prod`, `ring`); `getElem_uncurry` follows from it and `curry_uncurry`.
+- **Exact `logSumExp`/`softmax` (AD G16)**: assumptions `[LawfulROps R] [LawfulTensorKernelOps Rs R]`, no accuracy
+  assumption and no property of `maxEntry`; statements are `toReal x.logSumExp = Real.logSumExp (toRealVec x)` and
+  `toReal (x.softmax[i]) = Real.softmax (toRealVec x) i`.
+- **`for_all_fast` (AD G24)**: `simp` reduces a block to the bare `ForAllIn'.forAllIn'` loop; the `List.foldl` form needs
+  `simp` and then `rw [LawfulForAllIn'.forAllIn'_eq_foldl]` (inside `simp` the law fires under `Id.run` first, and the
+  leftover `Id.run (List.foldl …)` is not removed).
