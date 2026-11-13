@@ -198,6 +198,9 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
 - **K4** `Tensor/Map.lean` and `Tensor/ComplexMap.lean`: the 7 theorems with identical proofs, and the same one
   level down in the two class files, are stated once at `Vector` level and used from both.
 - **K6** the five copies of the `is*Kernel*_iff` proof: one lemma or one tactic block.
+  **Done** (s1): the four remaining `_iff` proofs are one line each, `simp only [Is…Kernel…, Fin.forall_fin_succ_pi,
+  Fin.forall_fin_zero_pi]; rfl`, using Mathlib's `Fin.forall_fin_succ_pi` / `Fin.forall_fin_zero_pi` (no new lemma);
+  the fifth copy (`isComplexKernel₂_iff`) had already gone in the removal plan.
 - **A1** the entry of a cast GEMM/GEMV output, proved three to four times in `Equiv.lean`, `BatchConjMatMul.lean`,
   `MatrixRounding.lean`, `ViewMatMul.lean`: one `Data/Tensor/Algebra/Internal/ProductEntries.lean` (output
   position for `i : I`, operand reads), all private users call it.
