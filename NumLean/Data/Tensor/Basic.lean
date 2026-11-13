@@ -59,7 +59,9 @@ def get (xs : Tensor X I) (i : I) : X :=
 instance : GetElem (Tensor X I) I X (fun _ _ => True) where
   getElem xs i _ := get xs i
 
-instance [UntypedIndex I I' dom] : GetElem (Tensor X I) I' X (fun _ i' => dom i') where
+-- low priority: a fully typed index must resolve to the direct instance above, not to this one
+-- through the reflexive `UntypedIndex I I`
+instance (priority := low) [UntypedIndex I I' dom] : GetElem (Tensor X I) I' X (fun _ i' => dom i') where
   getElem xs i' h := getElem xs ((UntypedIndex.equiv (idx := I)).invFun ⟨i',h⟩) .intro
 
 /-- The first entry of a tensor of length `n + 1`, without a bound hypothesis: for generic code
@@ -104,7 +106,8 @@ instance : SetElem (Tensor X I) I X (fun _ _ => True) where
   setElem xs i x _ := set xs i x
   setElem_valid := by intros; simp
 
-instance {I' dom} [ui : UntypedIndex I I' dom] : SetElem (Tensor X I) I' X (fun _ i' => dom i') where
+-- low priority: a fully typed index must resolve to the direct instance above (see `GetElem`)
+instance (priority := low) {I' dom} [ui : UntypedIndex I I' dom] : SetElem (Tensor X I) I' X (fun _ i' => dom i') where
   setElem xs i x h := setElem xs (ui.equiv.invFun ⟨i,h⟩) x
   setElem_valid := by intros; simp
 

@@ -132,6 +132,10 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- LeanAD `Benchmarks/NumLeanADGradBench/Lstm.lean` l. 40–42 (`abbrev weight : Fin 2`, `forget : Fin 4`, …) and
+  `Ht.lean` l. 222 (`(0 : Fin 25)`) can use plain numerals where no AD rule has to match the read. A mixed read
+  `x[i, 0, j]` elaborates through the untyped `GetElem` instance, which the LeanAD rules do not match (its
+  E-entry at `numlean_gaps.md` l. 879) (AD G7).
 - Sympert `NUMLEAN_GAPS.md` (the `⊞` fallback entry) is resolved: a failing curried `⊞` reports the curried
   reading's errors. In `Sympert/Internal/Impl/Unfold.lean` l. 132–133 the binder annotations of `g`
   (`⊞ (iq : Fin qo.nq) …`) can go where the nested `fun (m' : Fin states.nBand)` keeps its type (Y1).
