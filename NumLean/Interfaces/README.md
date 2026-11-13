@@ -280,8 +280,7 @@ index, and `Nat.lt_of_mem_zero_div`, an entry of a block range is below its boun
 `Mathlib/Data/Nat/Block.lean`; the stack-safe decision of a bounded `∀` by `Nat.all`
 (`Nat.all_eq_true_iff_forall_fin`, `Nat.decideForallFin`) is in `Mathlib/Data/Nat/All.lean`; the
 no-wrap-around lemmas for `UInt64`/`USize` addition and the generic `UInt64` facts
-(`UInt64.equivFin`, `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`,
-`UInt64.mod_toUInt64_eq_self`) are in `Mathlib/Data/UInt.lean`; the `HEq`
+(`UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`, `UInt64.mod_toUInt64_eq_self`) are in `Mathlib/Data/UInt.lean`; the `HEq`
 descent lemmas used by `Buffer.liftIdx`/`liftSize` are in `Mathlib/Logic/HEq.lean`; the entrywise
 order on real matrices is in `Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`; the order
 independence of a left fold (`List.foldl_eq_of_perm_of_pairwise_commutes`, its `_distinct` form and

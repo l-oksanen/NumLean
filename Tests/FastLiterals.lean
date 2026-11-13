@@ -14,6 +14,7 @@ public meta import NumLean.Data.Scalars.Complex32.Algebra
 namespace NumLean.Tests.FastLiterals
 
 open NumLean Interfaces.Algebra FastLiterals
+open scoped NNRat
 
 /-! ### Bit-exact against core
 
@@ -86,6 +87,21 @@ example : (0.5 : ℝ) = 1 / 2 := by norm_num
 example (x : ℝ) : 0.5 * x + 0.5 * x = x := by ring
 example (x : ℝ) (h : 0.5 < x) : 0.25 < x := by linarith
 example : (0.5 : ℂ) + 0.5 = 1 := by norm_num
+
+/-! Rational casts and decimal literals at `ℝ` through the NumLean hierarchy are Mathlib's
+(generic `[ROps R]` code gets `OfScientific R` from Mathlib's `NNRatCast.toOfScientific`), so
+specs stated with literals are unaffected by the choice of path. -/
+
+example (q : ℚ) :
+    @Rat.cast ℝ (Interfaces.Algebra.FieldOps.toRatCast (K := ℝ)) q = (q : ℝ) := rfl
+
+example (q : ℚ≥0) :
+    @NNRat.cast ℝ (Interfaces.Algebra.FieldOps.toNNRatCast (K := ℝ)) q = (q : ℝ) := rfl
+
+example (m : ℕ) (s : Bool) (e : ℕ) :
+    @OfScientific.ofScientific ℝ
+        (@NNRatCast.toOfScientific ℝ (Interfaces.Algebra.FieldOps.toNNRatCast (K := ℝ))) m s e =
+      (OfScientific.ofScientific m s e : ℝ) := rfl
 
 /-! The instances agree with core's at instance transparency (no diamond). -/
 example : (instOfScientificFloatFast : OfScientific Float) = instOfScientificFloat := by

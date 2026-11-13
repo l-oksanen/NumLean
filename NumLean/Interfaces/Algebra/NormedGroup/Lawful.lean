@@ -24,11 +24,6 @@ instance (priority := 50) instLawfulNormedAddGroupOpsOfNormedAddCommGroup {E : T
   rnorm_add_le := norm_add_le
   eq_zero_of_rnorm_eq_zero _ h := norm_eq_zero.mp h
 
-/-- On a Mathlib normed group the NumLean norm is the Mathlib norm, definitionally. -/
-theorem norm_eq_toReal_rnorm {E : Type v} [NormedAddCommGroup E] (x : E) :
-    ‖x‖ = toReal (RNorm.rnorm x) :=
-  rfl
-
 namespace Bridge
 
 open Interfaces.Algebra

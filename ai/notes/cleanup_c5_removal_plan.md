@@ -77,6 +77,9 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
 - **`View.sum` (T7):** kept. PR #25 did not add it (it exists since 2026-06-30), but `ai/notes/small_api_batch_plan.md`
   lists it under `## Already present` as the answer for views to downstream request AD G1, and its rule 5 cites it
   as a naming model.
+- **`AdjointSpace.fderivInnerCLM` (S15):** kept. It appears in the statement of `AdjointSpace.hasFDerivAt_inner`,
+  as Mathlib's `fderivInnerCLM` does in `HasFDerivAt.inner`; removing it would put
+  `isBoundedBilinearMap_inner.deriv` into a public statement, against the readability rule.
 - **`Rcc` membership (`instMembershipRccHTuple`, `mem_rcc_iff`) (H10):** no user, but the finding does not name
   it, so it stays with `Rco`.
 
