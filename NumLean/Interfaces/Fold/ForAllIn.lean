@@ -148,7 +148,7 @@ macro "rco_native_mprod_loop " k:num : command => do
         [LawfulRcoNativeStep α] :
         LawfulForAllIn' (Std.Rco α) α $stateTy inferInstance where
       entries := rcoNativeEntries
-      mem_entries h := mem_rcoNativeEntries h
+      mem_entries h := LawfulRcoNativeStep.mem_entries h
       forAllIn'_eq_foldl xs init f :=
         ($thm xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) $(projs `init)* f).trans
           (foldRcoNativeLoop_eq_foldl xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) _ f))
@@ -164,7 +164,7 @@ macro "rco_native_mprod_loop " k:num : command => do
     [LawfulRcoNativeStep α] :
     LawfulForAllIn' (Std.Rco α) α β inferInstance where
   entries := rcoNativeEntries
-  mem_entries h := mem_rcoNativeEntries h
+  mem_entries h := LawfulRcoNativeStep.mem_entries h
   forAllIn'_eq_foldl xs init f :=
     foldRcoNativeLoop_eq_foldl xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
 

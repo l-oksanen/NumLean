@@ -122,12 +122,6 @@ private theorem getElem_matVecMul_eq_tensorGemvNew (A : Tensor R (I × J)) (x : 
   exact getElem_nat_congr _ (by simp [toFin_fromFin]; rfl) _
     (Nat.lt_of_lt_of_eq (toFin _).2 (Nat.mul_one nI).symm)
 
-/-- A layout read through the rank-0 batch axis ignores the batch tuple. -/
-private theorem eval_unitBatch_prod {p q : HTuple.Profile} {src : HTuple Nat p}
-    {dst : HTuple Nat q} (f : FinHTupleMap src dst) (b : FinHTuple h()) (x : FinHTuple src) :
-    f.unitBatch (b.prod x).val = f x.val :=
-  FinHTupleMap.eval_unitBatch f _
-
 /-- Entry `(fromFin i, fromFin k)` of `A *ᵥ B` is entry
 `toFin (⟨h(), _⟩.prod (⟨h(i), _⟩.prod ⟨h(k), _⟩))` (the rank-0 batch, then the row and column, at
 their row-major position) of the `tensorGemmNew` call of `matMul`. -/
@@ -282,7 +276,8 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
       exact congrArg _ (congrArg toReal (getElem_flat_layout_id_cast x j)).symm
   all_goals try rfl
   exact Finset.sum_congr rfl fun j _ => by
-    rw [getElem_flat_rowMajor_cast, abs_mul]
+    erw [getElem_flat_rowMajor_cast]
+    rw [abs_mul]
     exact congrArg _ (congrArg (|toReal ·|) (getElem_flat_layout_id_cast x j)).symm
 
 open Matrix in
@@ -437,14 +432,15 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
   simp only [atLayout_def] at hlaw
   rw [← FinHTuple.sum_fromFin, ← FinHTuple.sum_fromFin] at hlaw
   rw [← getElem_matMul_eq_tensorGemmNew] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, eval_unitBatch_prod] at hlaw
+  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, FinHTupleMap.eval_unitBatch] at hlaw
   convert hlaw using 3
   · exact Finset.sum_congr rfl fun j _ => by
-      rw [getElem_flat_rowMajor_cast]
+      erw [getElem_flat_rowMajor_cast]
       exact congrArg _ (congrArg toReal (getElem_flat_rowMajor_cast B j k)).symm
   all_goals try rfl
   exact Finset.sum_congr rfl fun j _ => by
-    rw [getElem_flat_rowMajor_cast, abs_mul]
+    erw [getElem_flat_rowMajor_cast]
+    rw [abs_mul]
     exact congrArg _ (congrArg (|toReal ·|) (getElem_flat_rowMajor_cast B j k)).symm
 
 open Matrix in

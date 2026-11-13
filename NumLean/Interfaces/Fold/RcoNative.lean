@@ -61,11 +61,6 @@ class LawfulRcoNativeStep (α : Type u) [LE α] [LT α] [DecidableLT α]
     ⟨a, h⟩ ∈ rcoNativeEntries xs
   entries_nodup : ∀ xs : Std.Rco α, (rcoNativeEntries xs).Nodup
 
-theorem mem_rcoNativeEntries {α : Type u} [LE α] [LT α] [DecidableLT α]
-    [RcoNativeStep α] [LawfulRcoNativeStep α] {xs : Std.Rco α} {j : α} (hj : j ∈ xs) :
-    ⟨j, hj⟩ ∈ rcoNativeEntries xs := by
-  exact LawfulRcoNativeStep.mem_entries hj
-
 @[always_inline, inline, specialize] def foldRcoNativeLoop {α : Type u} {β : Type v}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
     (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
@@ -112,7 +107,7 @@ instance (priority := low) instLawfulFoldRcoNative {α : Type u}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] [LawfulRcoNativeStep α] :
     LawfulFold (Std.Rco α) α inferInstance where
   mem_entries {xs} {a} h := by
-    exact mem_rcoNativeEntries h
+    exact LawfulRcoNativeStep.mem_entries h
   entries_nodup xs := by
     exact LawfulRcoNativeStep.entries_nodup xs
   fold_eq_foldl xs init f := by

@@ -97,6 +97,13 @@ Mathlib (it is cached).
   `rnorm_eq_norm`, `mem_rcoNativeEntries` (= `LawfulRcoNativeStep.mem_entries`), `Pretty.joinSep`
   (= `String.intercalate`); the scalar lemmas `neg_neg_exact`, `min_eq_neg_max_neg` of `MaxEntry.lean` move next
   to `LawfulROps`.
+  **Done** (s8): deleted the private `eval_unitBatch_prod` (`FinHTupleMap.eval_unitBatch` is used), `toReal_star'`
+  (`LawfulROps.star_eq`) and the private `rnorm_eq_norm` of `Lawful.lean` (the sides are defeq; `STensor.rnorm_eq_norm`
+  is a different declaration and stays), `mem_rcoNativeEntries` (`LawfulRcoNativeStep.mem_entries`) and
+  `FinHTuple.Pretty.joinSep` (`String.intercalate`). Public names removed: `mem_rcoNativeEntries`,
+  `FinHTuple.Pretty.joinSep`. `neg_neg_exact` became Mathlib's `neg_neg` under `open scoped Bridge` (rule 1, reuse
+  before define), not a moved lemma; `min_eq_neg_max_neg` moved to `LawfulROps.min_eq_neg_max_neg` in
+  `Interfaces/Algebra/RCLike/Basic.lean`.
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; each fact above has one statement in the
 library (search for the old names: none left); the view benchmark within noise.

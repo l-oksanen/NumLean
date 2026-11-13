@@ -14,10 +14,6 @@ inductive Orientation where
   | row
   | col
 
-def joinSep (sep : String) : List String → String
-  | [] => ""
-  | x :: xs => xs.foldl (fun acc y => acc ++ sep ++ y) x
-
 def bracket (s : String) : String :=
   "[" ++ s ++ "]"
 
@@ -32,7 +28,7 @@ partial def lines {A : Type u} [ToString A] : {p : HTuple.Profile} →
     (shape : HTuple Nat p) → (FinHTuple shape → A) → Orientation → Array String
   | .unit, .unit, f, _ => #[bracket (toString (f ⟨.unit, True.intro⟩))]
   | .leaf, .leaf n, f, .row =>
-      #[bracket (joinSep "," (leafValues n f))]
+      #[bracket (String.intercalate "," (leafValues n f))]
   | .leaf, .leaf n, f, .col =>
       let values := leafValues n f
       if values.isEmpty then
@@ -81,7 +77,7 @@ where
   mergeRow (blocks : Array (Array String)) : Array String :=
     let height := blocks.foldl (fun h block => max h block.size) 0
     (List.range height).toArray.map fun r =>
-      joinSep " " <| blocks.toList.map fun block =>
+      String.intercalate " " <| blocks.toList.map fun block =>
         if h : r < block.size then block[r] else ""
 
   isSingleRowMatrix : {p q : HTuple.Profile} → HTuple Nat p → HTuple Nat q → Bool
@@ -96,7 +92,7 @@ For a product shape `HTuple.prod s s'`, the left shape chooses the block positio
 is the recursively rendered right shape. -/
 def printTensor {A : Type u} [ToString A] {p : HTuple.Profile}
     (shape : HTuple Nat p) (f : FinHTuple shape → A) : String :=
-  Pretty.joinSep "\n" (Pretty.lines shape f .row).toList
+  String.intercalate "\n" (Pretty.lines shape f .row).toList
 
 end FinHTuple
 
