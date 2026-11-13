@@ -181,7 +181,7 @@ Workflow-step-build: changed
   `Basic`, `Floor`, `CNames`, storage instances, native kernels → `Scalar/Internal/<Scalar>/` (S14, S17).
 - `DoubleDouble`, `AdaptiveFloat`: tier 1 one file each (type, operations, the specification statements);
   `InputRange`, `Within` and the other statement files tier 2; `Grow`, `Mul`, `Sum`, `Sign`, `Check` bodies and
-  proofs under `Scalar/Internal/` (G9, G12). `AdaptiveFloat/{Scalar,Det}` no longer import STensor (G8): the
+  proofs under `Scalar/Internal/` (G9, G12). `AdaptiveFloat/{Scalar,Det}` no longer import `SmallTensor` (G8): the
   small-tensor parts wait for Phase 6 in place.
 
 **Exit criterion:** as Phase 1 without the rounding search; no tier-1 file over 300 lines in the two folders; the
@@ -231,7 +231,7 @@ Workflow-step-build: changed
   2); `VMul.lean` → `Algebra/Products`; `Equiv.lean` keeps the equivalences; `BatchConjMatMul`, `ViewMatMul` →
   lemma files and `Internal/`; `Map` + `ComplexMap` → `Map.lean`; notation elaborators → `Tensor/Internal/Notation/`
   with `Notation.lean` documenting the syntax.
-- `Interfaces/` and `Data/` are empty after this phase except STensor and what Phase 6 moves; delete what is
+- `Interfaces/` and `Data/` are empty after this phase except `SmallTensor` and what Phase 6 moves; delete what is
   empty.
 
 **Exit criterion:** as Phase 2; the kernel-map and GEMM benchmarks build and run.
