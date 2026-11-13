@@ -4,7 +4,6 @@ public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.Kernel
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Data.Tensor.Map
 public import NumLean.Data.Vector.TensorAlgebra.Foldl
 
 /-!

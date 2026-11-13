@@ -47,11 +47,6 @@ section Helpers
 
 variable {R : Type} {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
 
-/-- Entry `k` of a reindexed vector of scalars is entry `k` of the vector. -/
-private theorem getElem_nat_reindex {m n : Nat} (t : Tensor R (Fin m)) (h : m = n) (k : Nat)
-    (hk : k < n) : (t.reindex (J := Fin n) h)[k]'hk = t[k]'(h ▸ hk) :=
-  rfl
-
 variable {irank : Rank} {ishape : Shape irank} {jrank : Rank} {jshape : Shape jrank}
 
 /-- The matrix layout of `View.vecMatMul` at an identity view: for the result index `t` and the

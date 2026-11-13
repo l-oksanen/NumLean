@@ -67,6 +67,11 @@ Mathlib (it is cached).
   inline sites in `Buffer/InPlace.lean` and `Buffer/Ops.lean` are one call each.
 - **Entry of a reindexed tensor** (K5, A16): `getElem_reindex`, `getElem_reindex_of_fin`, `getElem_reindex_to_fin`
   and the private `getElem_nat_reindex` of `ViewMatMul.lean`: one family in `Data/Tensor/Reshape.lean`, no copy.
+  **Done** (s5): `getElem_reindex_of_fin`, `getElem_reindex_to_fin` (now `getElem_reindex x rfl j`) moved from `Map.lean`
+  to `Reshape.lean` for every element type `X`, next to `getElem_reindex`; the private `getElem_nat_reindex` of
+  `ViewMatMul.lean` is deleted and `Tensor.getElem_nat_reindex` (`rfl`, any `X`) is the one public statement in
+  `Reshape.lean`. The name `getElem_nat_reindex` therefore still exists: the old-name search must look for the
+  private copy, not the name. `ComplexMap.lean` no longer imports `Map.lean` (nothing else needed it).
 - **`|l.sum| ≤ (l.map |·|).sum`** (S10), proved six times: `List.abs_sum_map_le` and `List.norm_sum_map_le`
   under `NumLean/Mathlib/Data/List/` (or the Mathlib lemma, if one exists).
   **Done** (s4): `List.abs_sum_map_le` and `List.norm_sum_map_le` in `NumLean/Mathlib/Data/List/Sum.lean` (Mathlib has
