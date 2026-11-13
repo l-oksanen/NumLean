@@ -71,6 +71,11 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
    `LC_ALL=C`, and a module that had a `public meta import` keeps it. On a clean checkout the script changes
    nothing.
 
+## Findings that were wrong
+
+- **R5 (benchmarks do not compile): stale.** `lake build floatArrayTensorBenchmark forAllBenchmark` succeeds at
+  this commit with no warnings; no code was changed and neither benchmark was deleted.
+
 ## Phase 1: Repository hygiene
 
 - **Lakefile** (R1): remove `lean_lib Tests.TensorIndexRangeIterators` and `Tests.TensorIndexIteratorCompiler`
