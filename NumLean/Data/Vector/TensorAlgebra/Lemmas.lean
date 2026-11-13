@@ -122,33 +122,6 @@ theorem getElem_tensorMul [Mul K]
 
 
 @[simp]
-theorem getElem_tensorDiv [Div K]
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (ys : Vector K m) (ymap : Layout shape h(m))
-    (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
-    (tensorDiv xs xmap ys ymap hymap)[idx]
-    =
-    if hi : idx ∈ ymap.rangeNat then
-      ys[idx] / xs[xmap (ymap.rangeNatInv idx hi)]
-    else
-      ys[idx] := by
-  simp [tensorDiv, hymap]
-
-
-@[simp]
-theorem getElem_tensorInv [Inv K]
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) (idx : Nat) (hidx : idx < n) :
-    (tensorInv xs xmap hxmap)[idx]
-    =
-    if _hi : idx ∈ xmap.rangeNat then
-      (xs[idx])⁻¹
-    else
-      xs[idx] := by
-  simp [tensorInv, hxmap]
-
-
-@[simp]
 theorem getElem_tensorGemv [AddCommMonoid K] [Mul K] [Star K] {an xn yn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (conjA : Bool) (alpha : K) (beta : Option K)

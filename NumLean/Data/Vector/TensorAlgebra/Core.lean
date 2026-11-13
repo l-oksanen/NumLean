@@ -85,28 +85,6 @@ def tensorMul [Mul K]
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
-def tensorProd [Mul K] [One K]
-    (xs : Vector K n) (xmap : Layout shape h(n)) : K := Id.run do
-  let mut acc := 1
-  for_all i in 0...shape do
-    acc := acc * xs[xmap i]
-  return acc
-
-
-def tensorDiv [Div K]
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (ys : Vector K m) (ymap : Layout shape h(m))
-    (_hymap : ymap.Injective) : Vector K m :=
-  Layout.map ymap ys fun i yi => yi / getElem xs (xmap i : Nat) (by
-    simpa using xmap.eval_toScalar_lt i.val i.isLt)
-
-
-def tensorInv [Inv K]
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (_hxmap : xmap.Injective) : Vector K n :=
-  Layout.map xmap xs fun _ xi => xi⁻¹
-
-
 /-- Matrix vector multiplication `y ← alpha * op(A) x + beta * y`, where `op(A)` is `A` with every
 entry replaced by `star a` when `conjA` is set. With `beta = none`, `y` is a destination only: it is
 not read and every selected entry is overwritten with `alpha * op(A) x`. -/

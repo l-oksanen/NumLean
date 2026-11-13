@@ -475,9 +475,8 @@ code](#unsafe-views-and-trusted-run-time-code)).
 **Laws.** The exact laws are fields of `LawfulTensorRingOps`: `toVector_tensorGemm`,
 `toVector_tensorGemv`, `toVector_tensorGemmNew`, `toVector_tensorGemvNew`, each against the
 `Vector` specification (`Vector.tensorGemm` and so on, `NumLean/Data/Vector/TensorAlgebra/Core.lean`).
-The entry lemmas are `get_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
-`b i j` formula, else `C[idx]`) and `get_tensorGemm_rowMajor` (at the row-major layouts of the
-three operands, for `b : FinHTuple bs`, `i`, `j`, read at `toFin (b.prod (i.prod j))`). The rounding fields are in [What is
+The entry lemma is `get_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
+`b i j` formula, else `C[idx]`). The rounding fields are in [What is
 covered](#what-is-covered).
 
 **The user API** (`NumLean/Data/Tensor/Algebra/VMul.lean`, `NumLean/Data/Tensor/View.lean`).

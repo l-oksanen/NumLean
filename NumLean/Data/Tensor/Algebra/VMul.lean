@@ -26,12 +26,6 @@ def dot (x y : Tensor X I) : R :=
 instance instInnerTensor : Inner R (Tensor X I) where
   inner x y := x.dot y
 
-private theorem dot_def (x y : Tensor X I) :
-    Inner.inner R x y
-    =
-    let map := Layout.id h(nI * nX)
-    tensorDot x.flat map y.flat map := by rfl
-
 /-- The sum of all entries of a tensor of scalars: one `tensorSum` over the storage, which on the
 host storages runs as a left fold from `0` (`sumStrided`). The exact law is
 `Tensor.sum_eq_sum`. Floats have no exact law (the rounding bounds of `tensorSum` apply); for a
