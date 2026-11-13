@@ -45,10 +45,9 @@ theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     (srcMap : Tensor.LookupMap m n) :
     (copyGather src srcMap).toVector = Vector.copyGather src.toVector srcMap := by
   ext k hk
-  have hw : 0 < width := Nat.pos_of_ne_zero fun h => by simp [h] at hk
   obtain ⟨b, c, rfl⟩ : ∃ b : Fin m, ∃ c : Fin width, k = b.1 * width + c.1 :=
-    ⟨⟨k / width, Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hk)⟩,
-      ⟨k % width, Nat.mod_lt _ hw⟩, (Nat.div_add_mod' k width).symm⟩
+    ⟨⟨k / width, Nat.div_lt_of_lt_mul_comm hk⟩,
+      ⟨k % width, Nat.mod_lt_of_lt_mul hk⟩, (Nat.div_add_mod' k width).symm⟩
   rw [Vector.getElem_copyGather, ← getElem_nat_eq_getElem_toVector,
     ← getElem_nat_eq_getElem_toVector]
   have hd : ↑b * width + ↑c < ArrayType.size (copyGather src srcMap).data := by

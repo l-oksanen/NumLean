@@ -149,10 +149,8 @@ theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
   simp only [mk.injEq]
   apply HasFlatRepr.array_ext (nX := nX) xs ys hxs hys
   intro k j hk hj
-  have hnX : 0 < nX := Nat.lt_of_le_of_lt (Nat.zero_le j) hj
-  have hi : k < nI := by
-    have : (k + 1) * nX ≤ nI * nX := by rw [Nat.succ_mul]; exact hk
-    exact Nat.lt_of_succ_le (Nat.le_of_mul_le_mul_right this hnX)
+  have hi : k < nI := Nat.lt_of_mul_lt_mul_right
+    (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (Nat.zero_lt_of_lt hj)) hk)
   have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x j hj)
     (h (IndexType.fromFin ⟨k, hi⟩))
   simpa [IndexType.toFin_fromFin, offset] using hcomp

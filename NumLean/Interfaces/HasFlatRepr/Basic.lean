@@ -164,22 +164,16 @@ theorem array_ext {n : Nat} (xs ys : Ks) (hxs : ArrayType.size xs = n * nX)
         ArrayType.get ys (i * nX + j) (block_lt_of_le hys hi hj)) : xs = ys := by
   apply ArrayType.ext (hxs.trans hys.symm)
   intro k hk
-  by_cases hnX : nX = 0
-  · simp [hnX, hxs] at hk
-  · have hnXpos : 0 < nX := Nat.pos_of_ne_zero hnX
-    have hi : k / nX < n := by
-      rw [Nat.div_lt_iff_lt_mul hnXpos]
-      rw [hxs] at hk
-      simpa [Nat.mul_comm] using hk
-    have hj : k % nX < nX := Nat.mod_lt k hnXpos
-    have hblock : (k / nX) * nX + nX ≤ n * nX := by
-      tbounds
-    have hk' : (k / nX) * nX + k % nX = k := by
-      rw [Nat.mul_comm]; exact Nat.div_add_mod k nX
-    have := h (k / nX) (k % nX) hblock hj
-    rw [ArrayType.get_congr xs hk'.symm hk,
-      ArrayType.get_congr ys hk'.symm (hxs.trans hys.symm ▸ hk)]
-    exact this
+  rw [hxs] at hk
+  have hi : k / nX < n := Nat.div_lt_of_lt_mul_comm hk
+  have hj : k % nX < nX := Nat.mod_lt_of_lt_mul hk
+  have hblock : (k / nX) * nX + nX ≤ n * nX := by
+    tbounds
+  have hk' : (k / nX) * nX + k % nX = k := Nat.div_add_mod' k nX
+  have := h (k / nX) (k % nX) hblock hj
+  rw [ArrayType.get_congr xs hk'.symm (hxs ▸ hk),
+    ArrayType.get_congr ys hk'.symm (hys ▸ hk)]
+  exact this
 
 @[simp]
 theorem getComp_setComp_eq (x : X) (i : Nat) (xi : K) (h : i < nX) :

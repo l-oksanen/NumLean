@@ -406,10 +406,8 @@ theorem getElem_set_ne [HasDefaultFlatRepr R Rs] [TensorType Rs]
     have hb : b < nX := ht.2
     have heq' : (toFin (dst.toView.index j)).1 * nX + b = (toFin i).1 * nX + c :=
       hpos.symm.trans heq
-    have hnX : 0 < nX := Nat.lt_of_le_of_lt (Nat.zero_le c) hc
     have hblock := congrArg (· / nX) heq'
-    simp only [Nat.mul_comm _ nX, Nat.mul_add_div hnX, Nat.div_eq_of_lt hb,
-      Nat.div_eq_of_lt hc, Nat.add_zero] at hblock
+    simp only [Nat.mul_add_div_of_lt hb, Nat.mul_add_div_of_lt hc] at hblock
     exact hi j ((IndexType.equivFin (I := I)).injective (Fin.ext hblock))
   simp only [TensorType.getElem_copySlice, hmem, ↓reduceDIte]
 

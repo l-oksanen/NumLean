@@ -16,14 +16,8 @@ This is the specification-level reference implementation of `TensorType.copyGath
 def copyGather {K : Type u} {m n width : Nat}
     (src : Vector K (n * width)) (map : LookupMap m n) : Vector K (m * width) :=
   Vector.ofFn fun i =>
-    have hwidth : 0 < width := Nat.pos_of_ne_zero (by
-      intro hzero
-      have hsize : m * width = 0 := by simp [hzero]
-      exact Fin.elim0 (Fin.cast hsize i))
-    let block : Fin m := ⟨i.1 / width, by
-      rw [Nat.div_lt_iff_lt_mul hwidth]
-      exact i.2⟩
-    let component : Fin width := ⟨i.1 % width, Nat.mod_lt _ hwidth⟩
+    let block : Fin m := ⟨i.1 / width, Nat.div_lt_of_lt_mul_comm i.2⟩
+    let component : Fin width := ⟨i.1 % width, Nat.mod_lt_of_lt_mul i.2⟩
     getElem src (map.get block * width + component.1)
       (Nat.mul_add_lt_mul_of_lt_of_lt_right (map.get block).2 component.2)
 
@@ -36,13 +30,10 @@ theorem getElem_copyGather {K : Type u} {m n width : Nat}
         Nat.mul_add_lt_mul_of_lt_of_lt_right (map.get block).2 component.2) := by
   rw [copyGather, Vector.getElem_ofFn]
   dsimp
-  have hwidth : 0 < width := Nat.zero_lt_of_lt component.2
-  have hdiv : (block.1 * width + component.1) / width = block.1 := by
-    rw [Nat.mul_comm block.1 width, Nat.mul_add_div hwidth]
-    simp [Nat.div_eq_of_lt component.2]
-  have hmod : (block.1 * width + component.1) % width = component.1 := by
-    rw [Nat.mul_comm block.1 width, Nat.mul_add_mod]
-    simp [Nat.mod_eq_of_lt component.2]
+  have hdiv : (block.1 * width + component.1) / width = block.1 :=
+    Nat.mul_add_div_of_lt component.2
+  have hmod : (block.1 * width + component.1) % width = component.1 :=
+    Nat.mul_add_mod_of_lt component.2
   simp [hdiv, hmod]
   rfl
 

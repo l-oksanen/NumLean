@@ -52,6 +52,13 @@ Mathlib (it is cached).
   missing there and not in Mathlib). Delete `STensor.mul_add_lt`, `TBounds.row_lt`, `TBounds.row_next_le`,
   `HasFlatRepr.block_add_lt`/`block_add_le`, the inline calculations in `Data/HTuple/Order.lean`, and the inline
   div/mod sites T6 lists. `TBounds` names that the `tbounds` tactic looks up by name stay as the tactic needs.
+  **Done** (s1): added `Nat.mul_add_div_of_lt` to `Block.lean` (the `/` twin of core's `Nat.mul_add_mod_of_lt`);
+  the inline div/mod proofs of `flatten_block_index`, `Vector.copyGather`, `getElem_copyGather`,
+  `toVector_copyGather`, `HasFlatRepr.array_ext` (its `nX = 0` split is gone), `Tensor.ext` and
+  `InjectiveView.getElem_set_ne` now use `mul_add_div_of_lt`, `mul_add_mod_of_lt`, `div_lt_of_lt_mul_comm`,
+  `mod_lt_of_lt_mul`, `Nat.div_add_mod'` (30 lines added, 46 removed in the six files). `Nat.exists_block_decomp`
+  (proposed in T6) was not added: the three existing lemmas give the split. The `Idx.lean` sites of H6 no longer
+  exist (deleted in a3e08a7). The deletions of the other names in this bullet are for later steps.
 - **Entry of a reindexed tensor** (K5, A16): `getElem_reindex`, `getElem_reindex_of_fin`, `getElem_reindex_to_fin`
   and the private `getElem_nat_reindex` of `ViewMatMul.lean`: one family in `Data/Tensor/Reshape.lean`, no copy.
 - **`|l.sum| ≤ (l.map |·|).sum`** (S10), proved six times: `List.abs_sum_map_le` and `List.norm_sum_map_le`
