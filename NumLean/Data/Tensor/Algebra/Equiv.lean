@@ -271,6 +271,24 @@ theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
   rw [Tensor.getElem_fin_eq_getElem_nat] at h
   refine Eq.trans (getElem_nat_congr _ (layout_id_fromFin nI j) _ j.2) h
 
+/-- Entry `(i, j)` of `x.outer y` is `x[i] * y[j]`. -/
+theorem getElem_outer (x : Tensor R I) (y : Tensor R J) (i : I) (j : J) :
+    (x.outer y)[i, j] = x[i] * y[j] := by
+  unfold Tensor.outer
+  refine (getElem_matMul _ _ i j).trans ?_
+  rw [Fin.sum_univ_one, getElem_reindex, getElem_reindex]
+  have hx : ∀ h, (IndexType.fromFin (Fin.cast h (IndexType.toFin (i, (0 : Fin 1)))) : I) = i :=
+    fun h => by
+      have : Fin.cast h (IndexType.toFin (i, (0 : Fin 1))) = IndexType.toFin i := by
+        ext; simp [IndexType.toFin_prod, finProdFinEquiv]
+      rw [this, IndexType.fromFin_toFin]
+  have hy : ∀ h, (IndexType.fromFin (Fin.cast h (IndexType.toFin ((0 : Fin 1), j))) : J) = j :=
+    fun h => by
+      have : Fin.cast h (IndexType.toFin ((0 : Fin 1), j)) = IndexType.toFin j := by
+        ext; simp [IndexType.toFin_prod, finProdFinEquiv]
+      rw [this, IndexType.fromFin_toFin]
+  rw [hx, hy]
+
 @[simp]
 theorem matrixEquiv_mulVec (A : Tensor R (I × J)) (x : Tensor R J) :
     linearEquivFun (A *ᵥ x) = (matrixEquiv A).mulVec (linearEquivFun x) := by

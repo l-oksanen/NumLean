@@ -112,6 +112,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   `Benchmarks/NumLeanADGradBench/Common.lean`, where it sums the entries of a tensor (AD G1 = G21).
 - LeanAD GradBench `kmeans`: the hand-written `Fin.foldl k (fun m j => ROps.min m (d i j.succ)) (d i 0)`
   becomes `minEntry` when the distances are a tensor (AD G2).
+- LeanAD `NumLeanAD/Rules/NumLean/MatVecMul.lean` (l. 109, `Tensor.ofFn fun ij : I × J => dy[ij.1] * x[ij.2]`)
+  becomes `dy.outer x`, and the `vecMatMul` pullback `x ⊗ dy` likewise (AD G13).
 
 ## Phase 1 decisions
 

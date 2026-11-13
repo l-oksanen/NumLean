@@ -84,6 +84,15 @@ def matMul (A : Tensor R (I × J)) (B : Tensor R (J × L))  : Tensor R (I × L) 
 instance : VMul (Tensor R (I × J)) (Tensor R (J × L)) (Tensor R (I × L)) where
   vmul A B := matMul A B
 
+/-- The outer product: entry `(i, j)` is `x[i] * y[j]` (`Tensor.getElem_outer`).
+
+It is the product of the column `x` and the row `y` over an inner axis of length `1`: one
+`tensorGemmNew` into a fresh output, through `matMul`. This avoids the zero fill that
+`tensorGer` into `0` would need; the two `reindex`es only change the index type, not the storage. -/
+def outer (x : Tensor R I) (y : Tensor R J) : Tensor R (I × J) :=
+  matMul (x.reindex (J := I × Fin 1) (Nat.mul_one nI).symm)
+    (y.reindex (J := Fin 1 × J) (Nat.one_mul nJ).symm)
+
 /-- The batched matrix product: slice `s` of the result is `A[s] *ᵥ B[s]`. -/
 def batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) : Tensor R (S × I × L) :=
   let amap := (Layout.rowMajor h(nS, nI, nJ)).cast h(nS, nI, nJ) _

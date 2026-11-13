@@ -68,6 +68,14 @@ def uncurry [IndexType I nI] [IndexType J nJ]
 @[simp] theorem data_reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) :
     (x.reindex (J := J) h).data = x.data := rfl
 
+/-- The entry `j` of `x.reindex h` is the entry of `x` at the same flat position: `fromFin` of
+`toFin j`, cast along `h : nI = nJ`. -/
+theorem getElem_reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) (j : J) :
+    (x.reindex (J := J) h)[j] = x[(IndexType.fromFin (Fin.cast h.symm (IndexType.toFin j)) : I)] := by
+  simp only [getElem_eq_get, get]
+  congr 1
+  simp [offset, IndexType.toFin_fromFin]
+
 @[simp] theorem data_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) :
     x.curry.data = x.data := rfl
 
