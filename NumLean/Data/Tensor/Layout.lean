@@ -85,13 +85,5 @@ descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
     USize :=
   map.offset.toScalar.toUSize
 
-/-- A compact layout covers its one-dimensional destination exactly once.
-
-This is the layout-level form of a dense tensor view: the tensor domain has the same number of
-entries as the backing one-dimensional storage and the layout is a bijection onto that storage. -/
-abbrev Layout.Compact {p : Rank} {shape : Shape p} {n : Nat}
-    (map : Layout shape h(n)) : Prop :=
-  map.Bijective
-
 end Tensor
 end NumLean
