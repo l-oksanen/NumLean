@@ -185,7 +185,7 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
 `Nat.mul_add_div_of_lt`, `List.abs_sum_map_le`, `List.norm_sum_map_le`, `LawfulROps.min_eq_neg_max_neg`,
 `Tensor.Layout.swap`, `View.linearLayout`, `Tensor.getElem_nat_reindex`.
 
-## Phase 2: Kernels and tensor algebra
+## Phase 2: Kernels and tensor algebra [done]
 
 - **K1** *run-time*. The host kernel bodies exist twice with identical code (`ArrayType.tensorMap…` and
   `ArrayType.complexTensorMap…`; the 8 `*Impl` wrappers are pairwise identical): one kernel-free set in
@@ -402,6 +402,121 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
 
 **Exit criterion:** builds with no new warnings; tests, IR tests and `scripts/codegen_check.py` unchanged; the
 kernel-map and GEMM benchmarks within noise (numbers recorded).
+
+**Status (Phase 2 done):** `lake build NumLeanAll Tests` succeeds (3964 jobs) with no warnings; `lake test` exits 0
+(including `Complex64NativeKernels`, `GemmBatchConj`, `Complex64TensorAlgebraEval`); `bash
+Tests/CodegenFixtures/run.sh` exits 0; `git diff --stat 330a1f5 -- 'Tests/*IR.lean' scripts/codegen_check.py
+Benchmarks/CBaseline` is empty (every IR test, the codegen check and the C baselines are unchanged since the end of
+Phase 1); `lake build` of every `lean_exe` benchmark target except `tests` (22 targets) succeeds, and none needed a fix.
+The whole-word search of NumLean, Tests and Benchmarks for the removed names (below, the six `ArrayType.*_conj_eq` /
+`*New_eq_*`, the ten private `_fin` lemmas, the six private index lemmas of `MatrixRounding`, `complexKernelParam?`,
+`KernelExpr.collectParams`, `ArrayType.ComplexTensorKernel`) is empty, except the names `tensorGemv_conj_eq`,
+`tensorGemm_conj_eq`, `tensorGemvNew_conj_eq`, `tensorGemmNew_conj_eq`, `tensorGemvNew_eq_tensorGemv`,
+`tensorGemmNew_eq_tensorGemm`, which still exist at the two levels kept by decision 4 (`Vector.*` in
+`Data/Vector/TensorAlgebra/Lemmas.lean`, `TensorRingOps.*` in `Interfaces/TensorAlgebra.lean`) and are named in the
+README paragraph on conjugation flags. The same search, read-only, in SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR,
+SciLeanGeometry, NumLeanOpenCL, NumLeanSparse, NumLeanSpecialFunctions and ~/Documents/sympert (sources `*.lean`,
+`*.md`, `*.sh`, `*.py`, without `.lake*`, `.agentcall`, `.git`) found no use of a removed name (and none of
+`ArrayType.tensorMap/Zip/MapMax/MapSum` or `Buffer.tensorMap/Zip`, whose tree arguments went away): the only text hit
+is a mention of `Tensor.getElem_vecMatMul_fin` in a plan note of SciLeanFEM, which is a private lemma of the pinned
+NumLean (it was private at `330a1f5` too), not a use. So no removed name is restored. Hits in `.agentcall` logs and in
+copies of NumLean under the downstream `.lake*`/`.agentcall` directories are older NumLean versions, not users.
+
+*Lines:* `git diff --stat 330a1f5 -- NumLean Tests Benchmarks scripts` is 36 files, 1093 insertions, 1397 deletions
+(304 net removed), including the three new modules `Interfaces/Kernel/CompileMeta.lean` (177 lines),
+`Data/Tensor/KernelEntries.lean` (67) and `Data/Tensor/Algebra/Internal/ProductEntries.lean` (241), and the deleted
+`Data/ArrayType/ComplexTensorKernel.lean` (96). Per item: K1 four files 497 -> 348; K2 805 -> 812 (the code is
+shorter, the docstrings of the shared helpers are new); K4 about +56 (the new module is mostly statements and
+docstrings; the duplicated proofs are gone); K6 -24 (2 insertions, 14 deletions in each of `Expr.lean` and
+`ComplexExpr.lean`); A1 net -75 over six files (the four users lose 334, ProductEntries is 241, and `ViewMatMul.lean`
+is about even); A3 -89; A6 172 -> 162; A12 154 -> 159; A13 507 -> 514; A20 70 -> 36. Items A12 and A13 are
+run-time items and grew slightly, since the shared function has its own docstring; the gain is one place for the
+conjugation dispatch and one for the native descriptor.
+
+*Benchmarks* (the numbers are those of the `**Done**` lines of K1, A13 and A12 above; the machine was shared, so the
+noise was up to a factor 2-3 for single runs, and from A13 on the tables are minimum and median over alternating
+runs of the old and new binaries). All rows are within the noise, and every `kernel_map` ratio is inside its budget.
+K1, `kernelMapBenchmark` (`scripts/c_baseline.sh --bench kernel_map`, 8 rounds, ratio new/ref):
+
+| kernel (n)         | before new | before ref | before ratio | after new | after ref | after ratio | budget |
+|--------------------|-----------:|-----------:|-------------:|----------:|----------:|------------:|-------:|
+| map_owned (1000)   | 13.06      | 11.90      | 0.945        | 13.69     | 12.22     | 0.958       | 1.1    |
+| map_shared (1000)  | 13.33      | 17.04      | 0.882        | 15.05     | 12.35     | 0.917       | 1.1    |
+| logsumexp (1000)   | 8.71       | 9.53       | 0.892        | 8.16      | 7.39      | 0.944       | 1.05   |
+| softmax (1000)     | 10.37      | 17.40      | 0.675        | 8.90      | 13.34     | 0.701       | 1.05   |
+| map_owned (10^6)   | 16.26      | 20.43      | 0.829        | 13.25     | 14.70     | 0.995       | 1.1    |
+| map_shared (10^6)  | 16.55      | 20.37      | 0.849        | 15.27     | 13.60     | 1.008       | 1.1    |
+| logsumexp (10^6)   | 8.87       | 11.42      | 0.793        | 7.12      | 7.84      | 0.851       | 1.05   |
+| softmax (10^6)     | 10.27      | 15.70      | 0.697        | 8.29      | 10.90     | 0.745       | 1.05   |
+
+A12, `gemmBatchConjBenchmark --lines new` `_c64` kernels and the native rows of `complex64GemvBenchmark`:
+
+| kernel                | before min | before med | after min | after med |
+|-----------------------|-----------:|-----------:|----------:|----------:|
+| bmm_small_c64 (ms)    | 6.3        | 10.9       | 6.15      | 10.6      |
+| bmm_large_c64 (ms)    | 207        | 398        | 233       | 301       |
+| conj_tn_c64 (ms)      | 5.24       | 11         | 3.58      | 5.48      |
+| conj_nt_c64 (ms)      | 4.17       | 8.07       | 4.03      | 5.5       |
+| matmul_c64 (ms)       | 3.3        | 7.02       | 3.65      | 5.96      |
+| matmul_thin_c64 (ms)  | 3.46       | 8.34       | 3.41      | 6.55      |
+| native GEMV 1x1 (µs)  | 0.148      | 0.304      | 0.105     | 0.225     |
+| native GEMV 10x10     | 0.264      | 0.551      | 0.226     | 0.463     |
+| native GEMV 32x32     | 1.19       | 2.21       | 1.02      | 1.51      |
+| native GEMV 256x256   | 57.8       | 96.9       | 51.9      | 82.3      |
+| native GEMM 10x10     | 1.87       | 2.72       | 1.82      | 3.01      |
+| native GEMM 32x32     | 29.5       | 35.3       | 32.4      | 73        |
+| native GEMM 256x256   | 14800      | 17800      | 15300     | 26000     |
+
+A13, `gemmBatchConjBenchmark --lines new` `_f64` kernels and the generic rows of `complex64GemvBenchmark`:
+
+| kernel                    | before min | before med | after min | after med |
+|---------------------------|-----------:|-----------:|----------:|----------:|
+| bmm_small_f64 (ms)        | 2.59       | 3.36       | 2.70      | 3.30      |
+| bmm_large_f64 (ms)        | 160.3      | 263.0      | 163.1     | 203.4     |
+| conj_tn_f64 (ms)          | 3.12       | 3.98       | 3.23      | 3.90      |
+| conj_nt_f64 (ms)          | 1.63       | 2.11       | 1.68      | 2.02      |
+| matmul_f64 (ms)           | 2.60       | 3.06       | 2.66      | 3.15      |
+| matmul_thin_f64 (ms)      | 1.65       | 2.22       | 1.51      | 2.19      |
+| c64 GEMV 1x1 (ns)         | 34.7       | 43.6       | 37.5      | 46.4      |
+| c64 GEMV 10x10 (ns)       | 340        | 461        | 329       | 572       |
+| c64 GEMV 32x32 (µs)       | 2.96       | 3.46       | 2.40      | 3.61      |
+| c64 GEMV 256x256 (µs)     | 147.6      | 213.4      | 107.8     | 139.1     |
+| c64 GEMM 10x10 (µs)       | 4.07       | 5.39       | 3.21      | 4.32      |
+| c64 GEMM 32x32 (µs)       | 96.7       | 130.6      | 90.6      | 108.5     |
+| c64 GEMM 256x256 (ms)     | 38.2       | 49.5       | 31.7      | 48.0      |
+
+One real regression was caught and fixed on the way: in A13 the first version of `gemvDispatch`/`gemmDispatch` used
+`@[inline]`; the build and every IR test passed, but the `ref` rows of `gemmBatchConjBenchmark` (generic
+`tensorGemm`/`tensorGemmNew`) went from 3-7 ms to 140-160 ms because the lambda argument stayed a local function used
+in four branches. `@[macro_inline]` restored the speed, and the docstring says why. The IR tests do not cover this
+call path.
+
+*`## Not unified`:* the only entry of this phase is the K4 one (the max fact and the four `getElem_map`-family twins),
+in the section at the end of this note. K1, K2, K6, A1 (all four files, including `ViewMatMul.lean`), A3, A6, A12,
+A13 and A20 were done as planned. The step-notes of A1 record that `ViewMatMul.lean` ended about even in lines.
+
+**Public names that disappeared** (for the downstream table of the final phase): `ArrayType.complexTensorMap`,
+`complexTensorZip`, `complexTensorMapMax`, `complexTensorMapSum`, `complexTensorMapImpl`, `complexTensorZipImpl`,
+`complexTensorMapMaxImpl`, `complexTensorMapSumImpl`; `KernelExpr.collectParams`, `complexKernelParam?`,
+`throwComplexKernelUnsupported`, `collectComplexKernelParams`; `ArrayType.tensorGemv_conj_eq`,
+`tensorGemm_conj_eq`, `tensorGemvNew_conj_eq`, `tensorGemmNew_conj_eq`, `tensorGemvNew_eq_tensorGemv`,
+`tensorGemmNew_eq_tensorGemm`; the module `NumLean.Data.ArrayType.ComplexTensorKernel`. Private lemmas gone (no
+downstream user possible): the ten `_fin` lemmas of `Equiv.lean` and `BatchConjMatMul.lean` and the `IndexLemmas`
+section of `MatrixRounding.lean`. **Signature changed** (the tree arguments `k params hk` removed): `ArrayType.tensorMap`,
+`tensorZip`, `tensorMapMax`, `tensorMapSum` (the last two are generic in the result type `R`) and their `*Impl`,
+`Buffer.tensorMap`, `Buffer.tensorZip` and their `*Impl`; the class methods of `TensorKernelOps` and
+`ComplexTensorKernelOps` are unchanged. **Moved, same name:** `instComplexTensorKernelOpsOfArrayType`,
+`instLawfulComplexTensorKernelOpsOfArrayType` (`ArrayType/ComplexTensorKernel.lean` -> `ArrayType/TensorKernel.lean`);
+`KernelExpr.isKernelLiteral`, `collectParamsOfTypes`, `assignParamVector` (`Kernel/Compile.lean` ->
+`Kernel/CompileMeta.lean`). **New:** `KernelExpr.kernelParam?`, `kernelLit?`, `throwKernelUnsupported`,
+`collectKernelParams`, `complexKernelSupported`; `Tensor.getElem_of_toVector_eq_tensorMap`,
+`getElem_of_toVector_eq_tensorZip`, `tensorSum_map_reindex_eq_foldl`; `Tensor.getElem_gemvOut`, `getElem_gemmOutUnit`,
+`getElem_gemmOut`, `getElem_gemvOut_eq_sum`, `getElem_gemmOutUnit_eq_sum`, `getElem_gemmOut_eq_sum`,
+`getElem_flat_cast`, `getElem_flat_id_cast`, `getElem_flat_rowMajor_cast`, `getElem_flat_colMajor_cast`,
+`getElem_flat_batchRowMajor_cast`, `getElem_flat_sharedRowMajor_cast`; `FinHTuple.ofIndex`, `FinHTuple.sum_ofIndex`;
+`ArrayType.gemvDispatch`, `gemmDispatch`; `Complex64.gemvNativeOn`, `gemmNativeOn`. Behaviour: the generic gemv/gemm
+bodies and the native descriptor bytes are unchanged.
+
 
 ## Phase 3: Tensor data, HTuple, Meta
 
