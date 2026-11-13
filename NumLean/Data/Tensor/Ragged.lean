@@ -20,11 +20,8 @@ structure OffsetsValid (nValues : Nat) (offsets : Buffer UInt64) : Prop where
   getNat!_le_getNat! : ∀ i : Fin (offsets.size - 1), offsets.getNat! i ≤ offsets.getNat! (i + 1)
   getNat!_le : ∀ i : Fin offsets.size, offsets.getNat! i ≤ nValues
 
-/-- The compiler does not specialise the body of an `instance` declaration, which would leave the
-`Buffer.getNat!` of the checker generic (a boxed `UInt64` and a call per element), so the decision
-procedure is a `def` and the instance only names it. The bounded `∀`s are decided by the `Nat.all`
-loop (`Nat.decideForallFin`), not by core's `Nat.decidableForallFin`, which calls the test through
-a closure. -/
+/-- The decision procedure of the instance of the same name, as a `def` (see
+`LookupMap.decideValid`). -/
 def decideOffsetsValid (nValues : Nat) (offsets : Buffer UInt64) :
     Decidable (OffsetsValid nValues offsets) :=
   haveI := Nat.decideForallFin (offsets.size - 1) fun i =>

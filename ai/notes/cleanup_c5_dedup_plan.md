@@ -539,6 +539,32 @@ bodies and the native descriptor bytes are unchanged.
   `Tensor.offset_add_width_le_nI_mul`, `Tensor.index_lt_size` (no downstream users).
 - **T9** `Bucket.Certificate` and `LinearCertificate` repeat 12 fields: the second extends or contains the first.
   The paragraph pasted in four files stays in one.
+  **Done** (s2): new `Bucketed.Tables` (`@[mk_iff]`, so `Bucketed.tables_iff`), `Bucketed.decideTables` and the
+  instance `Bucketed.tablesDecidable`, in `Tensor/Bucket.lean`; `Certificate` and `LinearCertificate` now
+  `extends Tables` and keep only their own four fields (`bucketed.valid.offsets_size` still works through the
+  parent); `decideCertificate`/`decideLinearCertificate` start with `haveI := decideTables …`;
+  `LinearCertificate.toCertificate` is `{ h.toTables with sorted := …, … }`. The generated
+  `certificate_iff`/`linearCertificate_iff` are now `Tables … ∧ …` (no downstream user). The paragraph
+  "does not specialise the body of an instance" stays only in `LookupMap.decideValid`; the copies in `Ragged.lean`
+  and `Bucket.lean` are one line pointing to it. Diff of `Bucket.lean` + `Ragged.lean`: 51 lines added, 65 removed
+  (net −14). `Tests/Bucket.lean`, `Tests/BucketScatter.lean` unchanged.
+  Run-time check (compiled decision procedures): `trace.compiler.ir.result` of `decideTables` and
+  `decideLinearCertificate` shows the `Nat.allTR.loop` specialisations reading the buffers with
+  `Bytes.ltSizeDiv` / `Bytes.ureadUInt64` directly: no `Buffer.getNat!`, no closure (`pap`/`ap`) in the IR.
+  Benchmark `bucketBenchmark` (N=1000000, buckets=4096), before = binary of the commit before s2, after = this
+  change, 10 alternating runs each, `taskset -c 11`, ns per unit (best of 8 trials inside each run). The machine
+  was shared and loaded (load average 8–18 during the runs), so single runs vary by a factor of two; the
+  min over the 10 runs is the meaningful column.
+
+  | row                  | before min | before median | after min | after median |
+  |----------------------|-----------:|--------------:|----------:|-------------:|
+  | `bucket?` (whole)    |     110.99 |        140.93 |    107.20 |       140.46 |
+  | `Bucketed.mkLinear?` |      93.28 |        120.24 |     73.22 |       117.29 |
+  | `LookupMap.mk?`      |       3.94 |          4.77 |      3.96 |         5.08 |
+  | `Ragged.mk?`         |      10.78 |         12.90 |     11.27 |        13.88 |
+
+  All rows are within noise (`LookupMap.mk?` and `Ragged.mk?` are not touched by the change and move by the
+  same amount as the others).
 - **T11** two shape trees in the notation code (`ShapeTree`, `IndexShape`) become one; trivial wrappers go.
   The notation tests (`Tests/TensorNotation.lean`, `#guard_msgs`) unchanged.
 - **H9** three parallel inverses in `FinHTupleMap` (`rangeNatInv`, `invFun evalFin`, `invFun indexFun`): one
