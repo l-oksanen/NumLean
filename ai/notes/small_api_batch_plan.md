@@ -123,6 +123,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - LeanAD `Benchmarks/NumLeanADGradBench/Json.lean` l. 72–145 (`vectorOf`, `matrixOf`, `matrixOfFlat`, `tensor3Of`
   build with `Tensor.ofFn fun i => a[i]'…`; `toArray`, `toArrayMat`, `toArrayIdx` read back with `Array.ofFn`) can
   use `Tensor.ofArray`/`Tensor.toArray` (AD G3).
+- NumLeanOpenCL `NumLeanOpenCL/Data/CLBuffer/Copy.lean` (l. 47, the logical body of `CLBuffer.extract` and its law
+  `toArray_toBuffer_extract`) become `Buffer.extract`/`Buffer.toArray_extract` (O1).
 
 ## Phase 1 decisions
 
