@@ -13,6 +13,7 @@ public import NumLean.Data.Tensor.CopyInto
 public import NumLean.Data.Tensor.Gather
 public import NumLean.Data.Tensor.HasFlatRepr
 public import NumLean.Data.Tensor.Index
+public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.Notation

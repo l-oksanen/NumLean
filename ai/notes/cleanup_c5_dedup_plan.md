@@ -238,6 +238,14 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   (`#guard_msgs` in `Tests/KernelExpr.lean`, `Tests/ComplexKernelExpr.lean` unchanged and passing).
 - **K4** `Tensor/Map.lean` and `Tensor/ComplexMap.lean`: the 7 theorems with identical proofs, and the same one
   level down in the two class files, are stated once at `Vector` level and used from both.
+  **Done** (s4): new `NumLean/Data/Tensor/KernelEntries.lean` with `Tensor.getElem_of_toVector_eq_tensorMap`,
+  `Tensor.getElem_of_toVector_eq_tensorZip` and `Tensor.tensorSum_map_reindex_eq_foldl`. The four class-level
+  `get_tensorMap`/`get_tensorZip` (`TensorKernelOps`, `ComplexTensorKernelOps`) are now `exact` of the first two
+  applied to the class law, and `mapSum_eq_foldl`/`cmapSum_eq_foldl` are `rw [law]; exact` of the third. Lines:
+  the five touched files lose 27 and gain 16 (net -11), the new module has 67 lines, of which about 25 are proofs
+  and the rest statements and docstrings, so the total grew by about 56 lines; the duplicated proofs (two 5-line blocks twice, one 6-line block twice) are gone. All statements are
+  unchanged. `NumLean.lean` and the hand-kept `Data/Tensor.lean` list the module; `scripts/fix-imports.sh` leaves
+  the tree unchanged.
 - **K6** the five copies of the `is*Kernel*_iff` proof: one lemma or one tactic block.
   **Done** (s1): the four remaining `_iff` proofs are one line each, `simp only [Is…Kernel…, Fin.forall_fin_succ_pi,
   Fin.forall_fin_zero_pi]; rfl`, using Mathlib's `Fin.forall_fin_succ_pi` / `Fin.forall_fin_zero_pi` (no new lemma);
@@ -309,6 +317,14 @@ kernel-map and GEMM benchmarks within noise (numbers recorded).
 check standard only.
 
 ## Not unified
+
+- **K4, the max fact and the `getElem_map`/`getElem_cmap`/`getElem_zipWith`/`getElem_czipWith` twins**
+  (`Data/Tensor/Map.lean`, `ComplexMap.lean`): the proof of `mapMax_eq_foldl`/`cmapMax_eq_foldl` after the class
+  law is `simp only [Tensor.atLayout_id_ofFin]; rfl`, two lines; a shared lemma for it needs a statement of 5 lines
+  and its call is as long as the two lines it replaces. The four `getElem_*` twins are `unfold; rw [getElem_reindex_of_fin,
+  getElem_fin_eq_getElem_nat, <class>.get_tensor…_id]; rfl`: the only differing part is the class lemma, and a shared
+  statement would have to take the `Fin`-level map as a hypothesis (an `Equiv`-shaped `reindex` round trip), which is
+  longer than the 4-line proofs. Skipped.
 
 - **`View.sum` and `InjectiveView.fill`** (`View.lean`): their casts have the target `h(n * nX)` and linearise
   `x.layout.prod cmap` (with the constant layout `cmap` of the component) resp. `Layout.id (jshape.prod h(nX))`. The only

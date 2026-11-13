@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Basic
+public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 
@@ -153,10 +154,8 @@ theorem get_tensorMap {nrparam ncparam : Nat} (f : K → K)
       f xs[idx]
     else
       xs[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulComplexTensorKernelOps.toVector_tensorMap]
-  simpa only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
-    (Vector.getElem_tensorMap (f := f) (xs := xs.toVector) (xmap := xmap)
-      (hxmap := hxmap) idx hidx)
+  exact Tensor.getElem_of_toVector_eq_tensorMap
+    (LawfulComplexTensorKernelOps.toVector_tensorMap ..) idx hidx
 
 @[simp]
 theorem get_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
@@ -171,10 +170,8 @@ theorem get_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
       f xs[idx] ys[ymap (xmap.rangeNatInv idx hi)]
     else
       xs[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulComplexTensorKernelOps.toVector_tensorZip]
-  simpa only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
-    (Vector.getElem_tensorZip (f := f) (xs := xs.toVector) (xmap := xmap)
-      (hxmap := hxmap) (ys := ys.toVector) (ymap := ymap) idx hidx)
+  exact Tensor.getElem_of_toVector_eq_tensorZip
+    (LawfulComplexTensorKernelOps.toVector_tensorZip ..) idx hidx
 
 @[simp mid+1]
 theorem get_tensorMap_id {nrparam ncparam : Nat} (f : K → K)
