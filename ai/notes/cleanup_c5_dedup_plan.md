@@ -155,7 +155,9 @@ Mathlib (it is cached).
   `FinHTuple.Pretty.joinSep` (`String.intercalate`). Public names removed: `mem_rcoNativeEntries`,
   `FinHTuple.Pretty.joinSep`. `neg_neg_exact` became Mathlib's `neg_neg` under `open scoped Bridge` (rule 1, reuse
   before define), not a moved lemma; `min_eq_neg_max_neg` moved to `LawfulROps.min_eq_neg_max_neg` in
-  `Interfaces/Algebra/RCLike/Basic.lean`.
+  `Interfaces/Algebra/RCLike/Basic.lean`. Side effects: `instLawfulRNorm.rnorm_add_le` is the term
+  `norm_add_le (E := Tensor X I) u v`; the emptied `section Scalar` of `Lawful.lean` is removed; the two
+  `getElem_flat_rowMajor_cast` rewrites after `eval_unitBatch` in `MatrixRounding.lean` need `erw`.
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; each fact above has one statement in the
 library (search for the old names: none left); the view benchmark within noise.
