@@ -124,6 +124,11 @@ Mathlib (it is cached).
   | `Float  View mat*ᵥvec transp.` | 14.1 / 13.8 | 24.0 / 23.9 | 17.3 / 17.3 |
   | `Float  View mat*ᵥmat strided` | 2311 / 2309 | 4077 / 4070 | 2956 / 2945 |
   | `Float  View mat*ᵥmat transp.` | 2629 / 2625 | 4919 / 4614 | 3507 / 3361 |
+  **Done** (s11): `x.toView.toView` is written `x.asView` everywhere (87 sites in `View.lean`, `ViewMatMul.lean`, six test
+  and benchmark files and one `Interfaces/README.md` example); only the definition of `Tensor.asView` keeps the old
+  spelling, and its docstring says so. The `*_toView` theorem names stay. Six `simp only [View.…]` unfoldings in
+  `ViewMatMul.lean` and `index_toView` got `Tensor.asView` in their simp sets. `asView` is an abbrev, so compiled code
+  is unchanged.
 - **HTuple range membership** (H4, H5): `Range.Valid` against `mem_prod_iff`/`mem_leaf_iff` and the 3-line block
   pasted 7 times; `mem_iff_le_lt` = `mem_rco_iff`; `zero_elementwiseLE_nat` twice; `val_mem_zero_shape`; `ofEntry`
   against `equivZeroRange`.

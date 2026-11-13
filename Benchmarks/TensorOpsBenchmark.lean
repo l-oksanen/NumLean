@@ -279,18 +279,18 @@ def benchViews (n reps nm repsMat : Nat) (one : Float) : IO Unit := do
   let x := stridedHouseholder n one
   let xT := transposedHouseholder n
   measure "Float  View.dot strided" n reps 0.0 (fun t => t * 0.0 + x.dot y + one) id
-  measure "Float  View.dot transp." n reps 0.0 (fun t => t * 0.0 + xT.dot ((householder n).toView.toView) + one) id
+  measure "Float  View.dot transp." n reps 0.0 (fun t => t * 0.0 + xT.dot ((householder n).asView) + one) id
   -- `*ᵥ`
   let v := mkFloat n one
-  measure "Float  View mat*ᵥvec strided" n reps v (fun z => (stridedHouseholder n one *ᵥ z.toView.toView : Float^[n]))
+  measure "Float  View mat*ᵥvec strided" n reps v (fun z => (stridedHouseholder n one *ᵥ z.asView : Float^[n]))
     sumFloat
-  measure "Float  View mat*ᵥvec transp." n reps v (fun z => (transposedHouseholder n *ᵥ z.toView.toView : Float^[n]))
+  measure "Float  View mat*ᵥvec transp." n reps v (fun z => (transposedHouseholder n *ᵥ z.asView : Float^[n]))
     sumFloat
   let Z : Float^[nm, nm] := Tensor.ofFn fun (ij : Fin nm × Fin nm) => value (ij.1.val * nm + ij.2.val) one
   measure "Float  View mat*ᵥmat strided" nm repsMat Z
-    (fun Z => (stridedHouseholder nm one *ᵥ Z.toView.toView : Float^[nm, nm])) sumMatrix
+    (fun Z => (stridedHouseholder nm one *ᵥ Z.asView : Float^[nm, nm])) sumMatrix
   measure "Float  View mat*ᵥmat transp." nm repsMat Z
-    (fun Z => (transposedHouseholder nm *ᵥ Z.toView.toView : Float^[nm, nm])) sumMatrix
+    (fun Z => (transposedHouseholder nm *ᵥ Z.asView : Float^[nm, nm])) sumMatrix
 
 end Benchmarks.TensorOpsBenchmark
 

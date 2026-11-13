@@ -21,10 +21,10 @@ open NumLean Tensor
 
 /-! ## Identity view -/
 
-example (x : ℝ^[3, 4]) (i : Fin 3 × Fin 4) : x.toView.toView.extract[i] = x[i] := by
+example (x : ℝ^[3, 4]) (i : Fin 3 × Fin 4) : x.asView.extract[i] = x[i] := by
   simp
 
-example (x : ℝ^[3, 4]) (i : Fin 3 × Fin 4) : x.toView.toView.index i = i :=
+example (x : ℝ^[3, 4]) (i : Fin 3 × Fin 4) : x.asView.index i = i :=
   View.index_toView x i
 
 /-- A general element type: entries are themselves tensors. -/
@@ -33,7 +33,7 @@ example {n : ℕ} (x : Tensor (ℝ^[2]) (Fin n × Fin 3)) (i : Fin n × Fin 3) :
   simp
 
 example {n : ℕ} (x : Tensor (ℝ^[2]) (Fin n)) (i : Fin n) (k : Fin 2) :
-    x.toView.toView.extract[i][k] = x[i][k] := by
+    x.asView.extract[i][k] = x[i][k] := by
   rw [View.getElem_extract, View.index_toView, View.data_toView]
 
 /-! ## Swap view -/

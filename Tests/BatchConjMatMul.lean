@@ -63,15 +63,15 @@ example (A : ℂ^[3, 4]) (B : ℂ^[5, 4]) :
     matrixEquiv (A.matMulConjTranspose B) = matrixEquiv A * (matrixEquiv B)ᴴ := by simp
 
 example (A : ℝ^[2, 3, 4]) (B : ℝ^[2, 4, 5]) :
-    View.batchMatMul A.toView.toView B.toView.toView = A.batchMatMul B :=
+    View.batchMatMul A.asView B.asView = A.batchMatMul B :=
   View.batchMatMul_toView A B
 
 example (A : ℂ^[4, 3]) (B : ℂ^[4, 5]) :
-    View.conjTransposeMatMul A.toView.toView B.toView.toView = A.conjTransposeMatMul B :=
+    View.conjTransposeMatMul A.asView B.asView = A.conjTransposeMatMul B :=
   View.conjTransposeMatMul_toView A B
 
 example (A : ℂ^[3, 4]) (B : ℂ^[5, 4]) :
-    View.matMulConjTranspose A.toView.toView B.toView.toView = A.matMulConjTranspose B :=
+    View.matMulConjTranspose A.asView B.asView = A.matMulConjTranspose B :=
   View.matMulConjTranspose_toView A B
 
 /-! ### Run time -/
@@ -168,39 +168,39 @@ def tensorCase (S : Scalar Ks K) (nS nI nJ nL : Nat) : IO Unit := do
       bitsEq S (A3.matMulConjTranspose Bt) ((A3 *ᵥ transp Bt : Tensor K (Fin nI × Fin nL)))
   -- the View products at `toView` operands
   check s!"View.batchMatMul toView {nm}" <|
-    bitsEq S (View.batchMatMul A.toView.toView B.toView.toView) C
+    bitsEq S (View.batchMatMul A.asView B.asView) C
   check s!"View.conjTransposeMatMul toView {nm}" <|
-    bitsEq S (View.conjTransposeMatMul At.toView.toView AB.toView.toView)
+    bitsEq S (View.conjTransposeMatMul At.asView AB.asView)
       (At.conjTransposeMatMul AB)
   check s!"View.matMulConjTranspose toView {nm}" <|
-    bitsEq S (View.matMulConjTranspose A3.toView.toView Bt.toView.toView)
+    bitsEq S (View.matMulConjTranspose A3.asView Bt.asView)
       (A3.matMulConjTranspose Bt)
   -- a transposed `mkView` operand against the product of the extracted values
   let VT : View K (Fin nJ × Fin nI) (Fin nI × Fin nJ) :=
     A3.mkView (Layout.swap h(nJ) h(nI))
   check s!"View.conjTransposeMatMul transposed view {nm}" <|
-    bitsEq S (View.conjTransposeMatMul VT AB.toView.toView)
+    bitsEq S (View.conjTransposeMatMul VT AB.asView)
       (VT.extract.conjTransposeMatMul AB)
   let VT' : View K (Fin nI × Fin nJ) (Fin nJ × Fin nI) :=
     At.mkView (Layout.swap h(nI) h(nJ))
   check s!"View.matMulConjTranspose transposed view {nm}" <|
-    bitsEq S (View.matMulConjTranspose VT' Bt.toView.toView) (VT'.extract.matMulConjTranspose Bt)
+    bitsEq S (View.matMulConjTranspose VT' Bt.asView) (VT'.extract.matMulConjTranspose Bt)
   -- a batch of transposed matrices
   let BT := rand3 S 9 nS nJ nI
   let VB : View K (Fin nS × Fin nI × Fin nJ) (Fin nS × Fin nJ × Fin nI) :=
     BT.mkView ((FinHTupleMap.id h(nS)).pair
       (Layout.swap h(nI) h(nJ)))
   check s!"View.batchMatMul transposed batch {nm}" <|
-    bitsEq S (View.batchMatMul VB B.toView.toView) (VB.extract.batchMatMul B)
+    bitsEq S (View.batchMatMul VB B.asView) (VB.extract.batchMatMul B)
   -- a broadcast view against the shared products
   let VL : View K (Fin nS × Fin nI × Fin nJ) (Fin nI × Fin nJ) :=
     A2.mkView (FinHTupleMap.sndMap h(nS) h(nI, nJ))
   check s!"View.batchMatMul broadcast left {nm}" <|
-    bitsEq S (View.batchMatMul VL B.toView.toView) (A2.batchMatMulSharedLeft B)
+    bitsEq S (View.batchMatMul VL B.asView) (A2.batchMatMulSharedLeft B)
   let VR : View K (Fin nS × Fin nJ × Fin nL) (Fin nJ × Fin nL) :=
     B2.mkView (FinHTupleMap.sndMap h(nS) h(nJ, nL))
   check s!"View.batchMatMul broadcast right {nm}" <|
-    bitsEq S (View.batchMatMul A.toView.toView VR) (A.batchMatMulSharedRight B2)
+    bitsEq S (View.batchMatMul A.asView VR) (A.batchMatMulSharedRight B2)
 
 /-- Strided operands: `(i, j) ↦ big[2 i, 1 + 2 j]` and a batch of them. -/
 def stridedCase (S : Scalar Ks K) : IO Unit := do
@@ -211,9 +211,9 @@ def stridedCase (S : Scalar Ks K) : IO Unit := do
   let B35 := rand2 S 11 3 5
   let B54 := rand2 S 12 5 4
   check "View.conjTransposeMatMul strided" <|
-    bitsEq S (View.conjTransposeMatMul sV B35.toView.toView) (sV.extract.conjTransposeMatMul B35)
+    bitsEq S (View.conjTransposeMatMul sV B35.asView) (sV.extract.conjTransposeMatMul B35)
   check "View.matMulConjTranspose strided" <|
-    bitsEq S (View.matMulConjTranspose sV B54.toView.toView) (sV.extract.matMulConjTranspose B54)
+    bitsEq S (View.matMulConjTranspose sV B54.asView) (sV.extract.matMulConjTranspose B54)
   let big3 := rand3 S 13 2 6 10
   let bV : View K (Fin 2 × Fin 3 × Fin 4) (Fin 2 × Fin 6 × Fin 10) :=
     big3.mkView ((FinHTupleMap.id h(2)).pair
@@ -221,7 +221,7 @@ def stridedCase (S : Scalar Ks K) : IO Unit := do
         (FinHTupleMap.strided1D 1 2 (by omega) : FinHTupleMap h(4) h(10))))
   let B245 := rand3 S 14 2 4 5
   check "View.batchMatMul strided" <|
-    bitsEq S (View.batchMatMul bV B245.toView.toView) (bV.extract.batchMatMul B245)
+    bitsEq S (View.batchMatMul bV B245.asView) (bV.extract.batchMatMul B245)
 
 /-- All the cases at one scalar. -/
 def runScalar (S : Scalar Ks K) : IO Unit := do

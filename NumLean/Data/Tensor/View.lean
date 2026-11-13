@@ -198,8 +198,8 @@ def _root_.NumLean.Tensor.toView (x : Tensor X I) : BijectiveView X I I where
 
 /-- The identity view of a tensor as a plain `View`, for an argument whose expected type is a `View`
 with metavariables, where the coercion from `BijectiveView` does not fire
-(`InjectiveView.set dst t.toView` fails; `t.asView` works). It is an `abbrev`, so the lemmas stated
-with `.toView.toView` apply unchanged. -/
+(`InjectiveView.set dst t.toView` fails; `t.asView` works). It is an `abbrev`, so compiled code is the
+same as for `x.toView.toView`; it is the one spelling of the identity view in lemmas and uses. -/
 abbrev _root_.NumLean.Tensor.asView (x : Tensor X I) : View X I I := x.toView.toView
 
 def _root_.NumLean.Tensor.mkView (x : Tensor X I)
@@ -223,7 +223,7 @@ instance : HAdd (InjectiveView X J I) (InjectiveView X J L) (InjectiveView X J I
   hAdd x y := HAdd.hAdd x (y.toView : View X J L)
 
 instance : HAdd (InjectiveView X J I) (Tensor X J) (InjectiveView X J I) where
-  hAdd x y := HAdd.hAdd x (y.toView.toView : View X J J)
+  hAdd x y := HAdd.hAdd x (y.asView : View X J J)
 
 @[simp]
 theorem InjectiveView.add_toView (x : InjectiveView X J I) (y : InjectiveView X J L) :
@@ -231,7 +231,7 @@ theorem InjectiveView.add_toView (x : InjectiveView X J I) (y : InjectiveView X 
 
 @[simp]
 theorem InjectiveView.add_tensor_toView (x : InjectiveView X J I) (y : Tensor X J) :
-  x + y = x + y.toView.toView := rfl
+  x + y = x + y.asView := rfl
 
 
 instance : HSub (InjectiveView X J I) (View X J L) (InjectiveView X J I) where
@@ -244,7 +244,7 @@ instance : HSub (InjectiveView X J I) (InjectiveView X J L) (InjectiveView X J I
   hSub x y := x - y.toView
 
 instance : HSub (InjectiveView X J I) (Tensor X J) (InjectiveView X J I) where
-  hSub x y := x - y.toView.toView
+  hSub x y := x - y.asView
 
 @[simp]
 theorem InjectiveView.sub_toView (x : InjectiveView X J I) (y : InjectiveView X J L) :
@@ -252,7 +252,7 @@ theorem InjectiveView.sub_toView (x : InjectiveView X J I) (y : InjectiveView X 
 
 @[simp]
 theorem InjectiveView.sub_tensor_toView (x : InjectiveView X J I) (y : Tensor X J) :
-  x - y = x - y.toView.toView := rfl
+  x - y = x - y.asView := rfl
 
 
 instance : Neg (InjectiveView X J I) where
@@ -313,7 +313,7 @@ def index (v : View X J I) (j : J) : I :=
 
 /-- The data of the identity view of `x` is `x`. -/
 @[simp]
-theorem data_toView (x : Tensor X I) : x.toView.toView.data = x := rfl
+theorem data_toView (x : Tensor X I) : x.asView.data = x := rfl
 
 /-- The data of a view made by `Tensor.mkView` is the tensor it was made from. -/
 @[simp]
@@ -323,8 +323,8 @@ theorem data_mkView (x : Tensor X I) {r} {shape : Shape r} (layout : Layout shap
 
 /-- The identity view of a tensor reads entry `i` at index `i`. -/
 @[simp]
-theorem index_toView (x : Tensor X I) (i : I) : x.toView.toView.index i = i := by
-  simp only [index, Tensor.toView, FinHTupleMap.evalFin, FinHTupleMap.id_eval]
+theorem index_toView (x : Tensor X I) (i : I) : x.asView.index i = i := by
+  simp only [index, Tensor.asView, Tensor.toView, FinHTupleMap.evalFin, FinHTupleMap.id_eval]
   exact TensorIndexType.fromFinHTuple_toFinHTuple i
 
 /-- The tuple of `jshape.prod h(nX)` at the flat position of component `c` of entry `j` is the
@@ -480,11 +480,11 @@ instance : VMul (View R I IX) (View R (I × J) IA) (Tensor R J) where
 
 -- Tensor / View: vector matrix product
 instance : VMul (Tensor R I) (View R (I × J) IA) (Tensor R J) where
-  vmul x A := vecMatMul x.toView.toView A
+  vmul x A := vecMatMul x.asView A
 
 -- View / Tensor: vector matrix product
 instance : VMul (View R I IX) (Tensor R (I × J)) (Tensor R J) where
-  vmul x A := vecMatMul x A.toView.toView
+  vmul x A := vecMatMul x A.asView
 
 end View
 
@@ -529,11 +529,11 @@ instance : VMul (View R (I × J) IA) (View R J IY) (Tensor R I) where
 
 -- View / Tensor: matrix vector product
 instance : VMul (View R (I × J) IA) (Tensor R J) (Tensor R I) where
-  vmul A y := matVecMul A y.toView.toView
+  vmul A y := matVecMul A y.asView
 
 -- Tensor / View: matrix vector product
 instance : VMul (Tensor R (I × J)) (View R J IY) (Tensor R I) where
-  vmul A y := matVecMul A.toView.toView y
+  vmul A y := matVecMul A.asView y
 
 end View
 
@@ -620,11 +620,11 @@ instance : VMul (View R (I × J) IA) (View R (J × L) IB) (Tensor R (I × L)) wh
 
 -- Tensor / View: matrix matrix product
 instance : VMul (Tensor R (I × J)) (View R (J × L) IB) (Tensor R (I × L)) where
-  vmul A B := matMul A.toView.toView B
+  vmul A B := matMul A.asView B
 
 -- View / Tensor: matrix matrix product
 instance : VMul (View R (I × J) IA) (Tensor R (J × L)) (Tensor R (I × L)) where
-  vmul A B := matMul A B.toView.toView
+  vmul A B := matMul A B.asView
 
 end View
 

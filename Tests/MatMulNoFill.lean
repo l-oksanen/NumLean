@@ -185,33 +185,33 @@ def sizeCase (S : TestScalar Ks K) (m n p : Nat) : IO Unit := do
   check s!"{nm} vecMatMul" <| bitsOf S (z *ᵥ A) == bitsOf S (refVecMatMul z A)
   -- View products on `toView` operands against the `Add` forms on a zero destination
   check s!"{nm} View.matMul" <|
-    bitsOf S (View.matMul A.toView.toView B.toView.toView)
-      == bitsOf S (InjectiveView.matMulAdd A.toView.toView B.toView.toView
+    bitsOf S (View.matMul A.asView B.asView)
+      == bitsOf S (InjectiveView.matMulAdd A.asView B.asView
            (zeroDst (K := K) (Fin m × Fin p))).data
   check s!"{nm} View.matVecMul" <|
-    bitsOf S (View.matVecMul A.toView.toView y.toView.toView)
-      == bitsOf S (InjectiveView.matVecMulAdd A.toView.toView y.toView.toView
+    bitsOf S (View.matVecMul A.asView y.asView)
+      == bitsOf S (InjectiveView.matVecMulAdd A.asView y.asView
            (zeroDst (K := K) (Fin m))).data
   check s!"{nm} View.vecMatMul" <|
-    bitsOf S (View.vecMatMul z.toView.toView A.toView.toView)
-      == bitsOf S (InjectiveView.vecMatMulAdd z.toView.toView A.toView.toView
+    bitsOf S (View.vecMatMul z.asView A.asView)
+      == bitsOf S (InjectiveView.vecMatMulAdd z.asView A.asView
            (zeroDst (K := K) (Fin n))).data
   -- the View products agree with the Tensor products on identity views
   check s!"{nm} View.matMul = matMul" <|
-    bitsOf S (View.matMul A.toView.toView B.toView.toView) == bitsOf S (A *ᵥ B)
+    bitsOf S (View.matMul A.asView B.asView) == bitsOf S (A *ᵥ B)
   -- a transposed (non-identity) view as the matrix operand
   let T := transposedView (K := K) (m := m) (n := n) At
   check s!"{nm} View.matMul transposed" <|
-    bitsOf S (View.matMul T B.toView.toView)
-      == bitsOf S (InjectiveView.matMulAdd T B.toView.toView
+    bitsOf S (View.matMul T B.asView)
+      == bitsOf S (InjectiveView.matMulAdd T B.asView
            (zeroDst (K := K) (Fin m × Fin p))).data
   check s!"{nm} View.matVecMul transposed" <|
-    bitsOf S (View.matVecMul T y.toView.toView)
-      == bitsOf S (InjectiveView.matVecMulAdd T y.toView.toView
+    bitsOf S (View.matVecMul T y.asView)
+      == bitsOf S (InjectiveView.matVecMulAdd T y.asView
            (zeroDst (K := K) (Fin m))).data
   check s!"{nm} View.vecMatMul transposed" <|
-    bitsOf S (View.vecMatMul z.toView.toView T)
-      == bitsOf S (InjectiveView.vecMatMulAdd z.toView.toView T
+    bitsOf S (View.vecMatMul z.asView T)
+      == bitsOf S (InjectiveView.vecMatMulAdd z.asView T
            (zeroDst (K := K) (Fin n))).data
 
 /-- Every size: `nL ≥ 4` with `nL mod 4 ≠ 0`, inner dimension `0`, empty output dimensions. -/

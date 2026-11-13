@@ -63,6 +63,6 @@ def mvX : Float64^[2] := ⊞[0.5, -1.5]
 def mvB : Float64^[3, 2] := ⊞[[0.0, 0.0], [0.0, 0.0], [9.0, 9.0]]
 
 #guard (Tensor.InjectiveView.set (mvB[2, :]&) (Tensor.matVecMul mvA mvX).asView).data.toArray.map Float.toBits ==
-  (Tensor.InjectiveView.set (mvB[2, :]&) (Tensor.matVecMul mvA mvX).toView.toView).data.toArray.map Float.toBits
+  (Tensor.InjectiveView.set (mvB[2, :]&) (Tensor.matVecMul mvA mvX).asView).data.toArray.map Float.toBits
 
 end NumLean.Tests.TensorAccess

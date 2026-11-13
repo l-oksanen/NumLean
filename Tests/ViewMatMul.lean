@@ -25,30 +25,30 @@ open NumLean.Tests.Util
 /-! ### Exact arithmetic: the equalities at `ℝ` -/
 
 example (x : ℝ^[3]) (A : ℝ^[3, 4]) :
-    View.vecMatMul x.toView.toView A.toView.toView = x *ᵥ A :=
+    View.vecMatMul x.asView A.asView = x *ᵥ A :=
   View.vecMatMul_toView x A
 
 example (A : ℝ^[3, 4]) (y : ℝ^[4]) :
-    View.matVecMul A.toView.toView y.toView.toView = A *ᵥ y :=
+    View.matVecMul A.asView y.asView = A *ᵥ y :=
   View.matVecMul_toView A y
 
 example (A : ℝ^[3, 4]) (B : ℝ^[4, 2]) :
-    View.matMul A.toView.toView B.toView.toView = A *ᵥ B :=
+    View.matMul A.asView B.asView = A *ᵥ B :=
   View.matMul_toView A B
 
 /-- A vector indexed by the rank-2 type `Fin 2 × Fin 3`. -/
 example (x : ℝ^[2, 3]) (A : Tensor ℝ ((Fin 2 × Fin 3) × Fin 4)) :
-    View.vecMatMul x.toView.toView A.toView.toView = x *ᵥ A :=
+    View.vecMatMul x.asView A.asView = x *ᵥ A :=
   View.vecMatMul_toView x A
 
 /-- The mixed instances are the `View` products at `toView`, so the same theorems apply. -/
-example (x : ℝ^[3]) (A : ℝ^[3, 4]) : (x *ᵥ A.toView.toView : ℝ^[4]) = x *ᵥ A :=
+example (x : ℝ^[3]) (A : ℝ^[3, 4]) : (x *ᵥ A.asView : ℝ^[4]) = x *ᵥ A :=
   View.vecMatMul_toView x A
 
-example (A : ℝ^[3, 4]) (y : ℝ^[4]) : (A.toView.toView *ᵥ y : ℝ^[3]) = A *ᵥ y :=
+example (A : ℝ^[3, 4]) (y : ℝ^[4]) : (A.asView *ᵥ y : ℝ^[3]) = A *ᵥ y :=
   View.matVecMul_toView A y
 
-example (A : ℝ^[3, 4]) (B : ℝ^[4, 2]) : (A *ᵥ B.toView.toView : ℝ^[3, 2]) = A *ᵥ B :=
+example (A : ℝ^[3, 4]) (B : ℝ^[4, 2]) : (A *ᵥ B.asView : ℝ^[3, 2]) = A *ᵥ B :=
   View.matMul_toView A B
 
 /-! ### Run time: `Float` tensors with small integer entries -/
@@ -97,21 +97,21 @@ def run : IO Unit := do
   -- vector · matrix: the four operand forms against the Tensor product
   let xA : Float^[4] := x3 *ᵥ A34
   check "vecMat Tensor/Tensor" <| entriesEq xA (refVecMat x3 A34)
-  check "vecMat View/View" <| entriesEq (x3.toView.toView *ᵥ A34.toView.toView) xA
-  check "vecMat Tensor/View" <| entriesEq (x3 *ᵥ A34.toView.toView) xA
-  check "vecMat View/Tensor" <| entriesEq (x3.toView.toView *ᵥ A34) xA
+  check "vecMat View/View" <| entriesEq (x3.asView *ᵥ A34.asView) xA
+  check "vecMat Tensor/View" <| entriesEq (x3 *ᵥ A34.asView) xA
+  check "vecMat View/Tensor" <| entriesEq (x3.asView *ᵥ A34) xA
   -- matrix · vector
   let Ay : Float^[3] := A34 *ᵥ y4
   check "matVec Tensor/Tensor" <| entriesEq Ay (refMatVec A34 y4)
-  check "matVec View/View" <| entriesEq (A34.toView.toView *ᵥ y4.toView.toView) Ay
-  check "matVec Tensor/View" <| entriesEq (A34 *ᵥ y4.toView.toView) Ay
-  check "matVec View/Tensor" <| entriesEq (A34.toView.toView *ᵥ y4) Ay
+  check "matVec View/View" <| entriesEq (A34.asView *ᵥ y4.asView) Ay
+  check "matVec Tensor/View" <| entriesEq (A34 *ᵥ y4.asView) Ay
+  check "matVec View/Tensor" <| entriesEq (A34.asView *ᵥ y4) Ay
   -- matrix · matrix
   let AB : Float^[3, 2] := A34 *ᵥ B42
   check "matMul Tensor/Tensor" <| entriesEq AB (refMatMul A34 B42)
-  check "matMul View/View" <| entriesEq (A34.toView.toView *ᵥ B42.toView.toView) AB
-  check "matMul Tensor/View" <| entriesEq (A34 *ᵥ B42.toView.toView) AB
-  check "matMul View/Tensor" <| entriesEq (A34.toView.toView *ᵥ B42) AB
+  check "matMul View/View" <| entriesEq (A34.asView *ᵥ B42.asView) AB
+  check "matMul Tensor/View" <| entriesEq (A34 *ᵥ B42.asView) AB
+  check "matMul View/Tensor" <| entriesEq (A34.asView *ᵥ B42) AB
   -- transposed and strided views against the product of their extracted values
   check "transposed matVec View/Tensor" <|
     entriesEq (transposed *ᵥ y4) (transposed.extract *ᵥ y4)
@@ -120,10 +120,10 @@ def run : IO Unit := do
   check "transposed matMul View/Tensor" <|
     entriesEq (transposed *ᵥ B42) (transposed.extract *ᵥ B42)
   check "strided matVec View/View" <|
-    entriesEq (strided *ᵥ y4.toView.toView) (strided.extract *ᵥ y4)
+    entriesEq (strided *ᵥ y4.asView) (strided.extract *ᵥ y4)
   check "strided matMul Tensor/View" <|
     entriesEq (C23 *ᵥ strided) (C23 *ᵥ strided.extract)
   check "strided vecMat View/View" <|
-    entriesEq (x3.toView.toView *ᵥ strided) (x3 *ᵥ strided.extract)
+    entriesEq (x3.asView *ᵥ strided) (x3 *ᵥ strided.extract)
 
 end NumLean.Tests.ViewMatMul

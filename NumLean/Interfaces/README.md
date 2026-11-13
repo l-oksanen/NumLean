@@ -515,7 +515,7 @@ example (A : ℂ^[3, 4]) (B : ℂ^[5, 4]) :
     matrixEquiv (A.matMulConjTranspose B) = matrixEquiv A * (matrixEquiv B)ᴴ := by simp
 
 example (A : ℝ^[2, 3, 4]) (B : ℝ^[2, 4, 5]) :
-    View.batchMatMul A.toView.toView B.toView.toView = A.batchMatMul B :=
+    View.batchMatMul A.asView B.asView = A.batchMatMul B :=
   View.batchMatMul_toView A B
 ```
 
