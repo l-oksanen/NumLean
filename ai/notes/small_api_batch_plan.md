@@ -120,6 +120,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- SciLeanFMM `SciLeanFMM/Spec/Laplace2D/FlatField.lean` l. 47–48 (`exact Tensor.getElem_ofFn _ _`, `GAP(A7)`) can
+  be `simp` (A7: `flatLength_one` is no longer `[simp]`).
 - LeanAD `NumLeanAD/Rules/NumLean/MatVecMul.lean` l. 46 (`Tensor.finiteDimensional`, used as `haveI` in
   `MatMul.lean` l. 71–72, 219) and SciLean `LinearAlgebra/Internal/Spec/Norm.lean`
   (`instFiniteDimensionalTensorReal`, `finrank_tensor_real`, `GAP(N26)`) are removable (N26 = AD G17): use
@@ -173,3 +175,10 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   `Float64 × Float32` has none.
 - Tests compare `toBits` against `Tensor.ofFn`/fold references; samples for `outer` avoid zero entries, since a
   kernel accumulating from 0 turns a `-0` product into `+0`.
+
+## Phase 2 decisions
+
+- **A7 (`flatLength_one`)**: route 1, the attribute is dropped (`Tensor.flatLength_one` is a plain theorem);
+  `getElem_ofFn` and `getElem_replicate` stay plain `@[simp]`. No proof in `NumLeanAll`/`Tests` relied on the
+  attribute, so none had to name the lemma (the explicit `rw [flatLength_one]` in `STensor/Convert.lean` is unchanged).
+  `Tests/FlatLength.lean` proves the nested `getElem_ofFn` examples, also an entry of an entry, by plain `simp`.

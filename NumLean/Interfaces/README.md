@@ -107,7 +107,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
   - **`HasFlatRepr X Ks nX`** (`NumLean/Interfaces/HasFlatRepr/`): `X` is `nX` scalars of the
     storage, with `nX` static. At a tensor the length is the normalized `Tensor.flatLength nI nX`
     (`NumLean/Data/Tensor/HasFlatRepr.lean`), defined as `nI` for scalar elements (`nX = 1`) and
-    `nI * nX` otherwise (`flatLength_one` is `[simp]`; `flatLength_eq_mul` is not). So
+    `nI * nX` otherwise (neither `flatLength_one` nor `flatLength_eq_mul` is `[simp]`: a simp rewrite of `flatLength nJ 1` in the instance index would stop the entry lemmas `Tensor.getElem_ofFn`, … from matching on tensors of tensors). So
     `Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I] × Float64^[J] ↦ nI + nJ`,
     and numerals evaluate. A nested `Tensor (Float64^[J]) I` has length `flatLength nI nJ`, equal to
     `nI * nJ` by `flatLength_eq_mul` and not by `rfl`. A length written `n * 1` no longer matches in

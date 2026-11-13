@@ -58,4 +58,27 @@ example (f : (Float^[I] × Float^[J]) → Float^[nI + nJ, nI + nJ]) (x : Float^[
 
 end Generic
 
+/-! ## Entries of tensors of tensors
+
+`flatLength_one` is not `[simp]`, so `simp` does not rewrite the instance index
+`flatLength nJ 1` and `Tensor.getElem_ofFn` still matches. -/
+
+section Nested
+
+variable {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+example (f : I → ℝ^[J]) (i : I) : (Tensor.ofFn f : Tensor (ℝ^[J]) I)[i] = f i := by simp
+
+example (f : Fin 4 → Float^[2]) (i : Fin 4) :
+    (Tensor.ofFn f : Tensor (Float^[2]) (Fin 4))[i] = f i := by simp
+
+/-- An entry of an entry. -/
+example (f : I → ℝ^[J]) (i : I) (j : J) :
+    (Tensor.ofFn f : Tensor (ℝ^[J]) I)[i][j] = (f i)[j] := by simp
+
+example (f : Fin 4 → Float^[2]) (i : Fin 4) (j : Fin 2) :
+    (Tensor.ofFn f : Tensor (Float^[2]) (Fin 4))[i][j] = (f i)[j] := by simp
+
+end Nested
+
 end NumLean.Tests.FlatLength
