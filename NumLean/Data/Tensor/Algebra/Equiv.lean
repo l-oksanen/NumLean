@@ -250,16 +250,6 @@ theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (
   rw [h]
   exact IndexType.sum_fromFin fun j => A[i, j] * B[j, l]
 
-omit [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R] in
-/-- The entry `j` of `x` reindexed to `Fin nI` is the entry `fromFin j` (`getElem_reindex_to_fin`
-of `Map.lean`, at an index type of any universe). -/
-private theorem getElem_reindex_to_fin' (x : Tensor R I) (j : Fin nI) :
-    (x.reindex (J := Fin nI) rfl)[j] = x[(IndexType.fromFin j : I)] := by
-  simp only [getElem_eq_get, get]
-  congr 1
-  simp [offset, IndexType.toFin_fromFin]
-  rfl
-
 /-- The sum of all entries of a tensor is the `Finset` sum of its entries. -/
 theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
   unfold Tensor.sum
@@ -267,7 +257,9 @@ theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
       (fun i : FinHTuple h(nI) => (x.reindex (J := Fin nI) rfl)[Layout.id h(nI) i.val]),
     ← IndexType.sum_fromFin (I := I) (n := nI) (fun i => x[i])]
   refine Finset.sum_congr rfl fun j _ => ?_
-  have h := getElem_reindex_to_fin' x j
+  have h : (x.reindex (J := Fin nI) rfl)[j] = x[(IndexType.fromFin j : I)] := by
+    rw [Tensor.getElem_reindex]
+    simp [IndexType.toFin]
   rw [Tensor.getElem_fin_eq_getElem_nat] at h
   refine Eq.trans (getElem_nat_congr _ (layout_id_fromFin nI j) _ j.2) h
 
