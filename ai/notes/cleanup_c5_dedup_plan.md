@@ -1,0 +1,154 @@
+# Cleanup C5b: one copy of each helper and proof (2026-11-13)
+
+Second of five C5 cleanup plans (order and purpose: see `cleanup_c5_removal_plan.md`). This note removes
+duplication: the same fact proved in several places, the same body written for the real and the complex case,
+the same helper under several names. **It adds no features, changes no behaviour and renames no public
+declaration** (public renames are `cleanup_c5_names_plan.md`; file moves and splits are
+`cleanup_c5_layout_plan.md`).
+
+The inventory is `ai/notes/cleanup_c5_findings.md` (line numbers as of `612b185`; the removal plan has shifted
+some). Read the finding before working on it, and **verify it**. A finding that turns out wrong, or whose
+unification makes the code longer or a proof slower, is recorded under `## Not unified` with the reason and
+skipped.
+
+Base: master with `cleanup_c5_removal_plan.md` merged. Never `lake update`, never `lake clean`, never build
+Mathlib (it is cached).
+
+## Owner decisions (2026-11-13)
+
+1. The declarations kept by decision 1 of `cleanup_c5_removal_plan.md` stay as they are.
+2. **Out of scope, left for later** (design experiments with their own benchmark gates): the Tensor products
+   defined as the View products (A2), one kernel expression tree instead of two (K14), `Buffer.ofUFn.loop` through
+   `mapUIdx.loop` (T5), generic bodies for the `Complex64`/`Complex32` functions (S2).
+3. Per-type scalar binding tables stay plain: no macro, no builder (as in C4).
+
+Manager defaults (the owner asked for a recommendation and has not confirmed; stop with a decision question if
+one turns out wrong):
+
+4. **`*_conj_eq` and `*New_eq_*` (A3): the class level is the API.** The statements in
+   `Interfaces/TensorAlgebra.lean` (namespace `TensorRingOps`) stay and stay documented. The `Vector.*` statements
+   stay as their proof support. The `ArrayType.*` copies (`Data/ArrayType/TensorRounding.lean`,
+   `Data/ArrayType/TensorAlgebra.lean`) are deleted if each is an instance of the class statement or has no user;
+   one that a float instance needs and the class statement cannot give stays, with a docstring saying so.
+
+## Rules
+
+1. **Reuse before define.** Before adding a shared helper, search NumLean, Mathlib and Batteries for it under
+   another name. A new helper goes where the fact belongs (pure `Nat`/`List`/`Fin` facts under
+   `NumLean/Mathlib/…` with a Mathlib-style name), not next to its first user.
+2. **The general statement stays, the copies go.** Use sites call the shared lemma directly; no alias and no
+   wrapper kept under an old private name. A public name that disappears and has a downstream user (search the
+   downstream repositories, read-only) is kept as the one statement instead.
+3. **Run-time code.** Items marked *run-time* change code that is compiled. For them the IR tests
+   (`Tests/*IR.lean`), `scripts/codegen_check.py` and the listed benchmark must show no regression; quote the
+   benchmark numbers before and after in the phase record. Bodies behind `implemented_by` stay behaviourally
+   identical.
+4. **Pinned text.** Error messages and generated code checked by `#guard_msgs` stay byte-identical.
+5. **Statements do not change** except where an item says so. Proofs may be replaced by a call to the shared
+   lemma.
+6. Each phase records in this note what was unified, the lines removed, and `## Not unified`.
+
+## Phase 1: Facts proved in several areas
+
+- **Block index arithmetic** (T6, G3, H6): `i * n + j < m * n`, `(i * w + j) / w = i`, `(i * w + j) % w = j`
+  and their bound variants have one home, `NumLean/Mathlib/Data/Nat/Block.lean` (it exists; add only what is
+  missing there and not in Mathlib). Delete `STensor.mul_add_lt`, `TBounds.row_lt`, `TBounds.row_next_le`,
+  `HasFlatRepr.block_add_lt`/`block_add_le`, the inline calculations in `Data/HTuple/Order.lean`, and the inline
+  div/mod sites T6 lists. `TBounds` names that the `tbounds` tactic looks up by name stay as the tactic needs.
+- **Entry of a reindexed tensor** (K5, A16): `getElem_reindex`, `getElem_reindex_of_fin`, `getElem_reindex_to_fin`
+  and the private `getElem_nat_reindex` of `ViewMatMul.lean`: one family in `Data/Tensor/Reshape.lean`, no copy.
+- **`|l.sum| ≤ (l.map |·|).sum`** (S10), proved six times: `List.abs_sum_map_le` and `List.norm_sum_map_le`
+  under `NumLean/Mathlib/Data/List/` (or the Mathlib lemma, if one exists).
+- **Views of a tensor** (T1, A9): the `card_eq_numel` cast block (24 times in `View.lean`, 17 in
+  `ViewMatMul.lean`) becomes `View.linearLayout`; the swap layout written inline (5 library sites, 13 in tests)
+  becomes `Layout.swap`; one spelling (`asView`) for the identity view. *Run-time*: the view products are
+  compiled; `Benchmarks` for the view matrix products before and after.
+- **HTuple range membership** (H4, H5): `Range.Valid` against `mem_prod_iff`/`mem_leaf_iff` and the 3-line block
+  pasted 7 times; `mem_iff_le_lt` = `mem_rco_iff`; `zero_elementwiseLE_nat` twice; `val_mem_zero_shape`; `ofEntry`
+  against `equivZeroRange`.
+- **Small restatements** (A16, H17, K8): `eval_unitBatch_prod` (= `FinHTupleMap.eval_unitBatch`), `toReal_star'`,
+  `rnorm_eq_norm`, `mem_rcoNativeEntries` (= `LawfulRcoNativeStep.mem_entries`), `Pretty.joinSep`
+  (= `String.intercalate`); the scalar lemmas `neg_neg_exact`, `min_eq_neg_max_neg` of `MaxEntry.lean` move next
+  to `LawfulROps`.
+
+**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; each fact above has one statement in the
+library (search for the old names: none left); the view benchmark within noise.
+
+## Phase 2: Kernels and tensor algebra
+
+- **K1** *run-time*. The host kernel bodies exist twice with identical code (`ArrayType.tensorMap…` and
+  `ArrayType.complexTensorMap…`; the 8 `*Impl` wrappers are pairwise identical): one kernel-free set in
+  `Data/ArrayType/TensorKernel.lean`, the two class instances become tables over it,
+  `Data/ArrayType/ComplexTensorKernel.lean` is deleted. `Tests/TensorKernelIR.lean` and
+  `Tests/ComplexTensorKernelIR.lean` unchanged. The in-place fast path for complex buffers is **not** added (a
+  performance change).
+- **K2** the `compile_kernel` rule procedures written three times: shared helpers `kernelParam?`, `kernelLit?`,
+  `throwKernelUnsupported`, `collectKernelParams` in one meta module (rule 4 for the error texts).
+- **K4** `Tensor/Map.lean` and `Tensor/ComplexMap.lean`: the 7 theorems with identical proofs, and the same one
+  level down in the two class files, are stated once at `Vector` level and used from both.
+- **K6** the five copies of the `is*Kernel*_iff` proof: one lemma or one tactic block.
+- **A1** the entry of a cast GEMM/GEMV output, proved three to four times in `Equiv.lean`, `BatchConjMatMul.lean`,
+  `MatrixRounding.lean`, `ViewMatMul.lean`: one `Data/Tensor/Algebra/Internal/ProductEntries.lean` (output
+  position for `i : I`, operand reads), all private users call it.
+- **A3** by default 4 above.
+- **A6** the real rounding proof repeats one 12-line block six times; the complex twin already has the helper.
+- **A12** *run-time, unsafe*. The native `Complex64` wrappers repeat the descriptor code for gemv/gemvNew and
+  gemm/gemmNew: one descriptor builder. The GEMM benchmark at `Complex64` before and after.
+- **A13** `StridedTensorAlgebra.lean`: the conjugation dispatch written twice becomes one function. *Run-time*.
+- **A20** `Data/Prod/Algebra/Ring.lean` proves 18 fields by hand where `Group.lean` uses the bridge.
+
+**Exit criterion:** builds with no new warnings; tests, IR tests and `scripts/codegen_check.py` unchanged; the
+kernel-map and GEMM benchmarks within noise (numbers recorded).
+
+## Phase 3: Tensor data, HTuple, Meta
+
+- **T2** four bound helpers for one fact in `Data/Tensor/Basic.lean`; the `uget`/`uset` lemmas re-prove
+  `lt_size_data`.
+- **T9** `Bucket.Certificate` and `LinearCertificate` repeat 12 fields: the second extends or contains the first.
+  The paragraph pasted in four files stays in one.
+- **T11** two shape trees in the notation code (`ShapeTree`, `IndexShape`) become one; trivial wrappers go.
+  The notation tests (`Tests/TensorNotation.lean`, `#guard_msgs`) unchanged.
+- **H9** three parallel inverses in `FinHTupleMap` (`rangeNatInv`, `invFun evalFin`, `invFun indexFun`): one
+  definition, the others stated through it or removed. *Run-time* if `rangeNatInv` is compiled: check.
+- **H19** the `for_all`/`for_all_fast` front end is doubled: one parser and one macro with a flag
+  (`Tests/ForAllNotation.lean` unchanged).
+
+**Exit criterion:** as Phase 2, without the benchmarks unless a *run-time* item applied.
+
+## Phase 4: STensor, AdaptiveFloat, DoubleDouble
+
+- **G1** five copies of one result-spec structure (`GrowAllSpec`, `SumSpec`, `ScaleSpec`, `MulInvariant`,
+  `MulSpec`): one `ExactResult`.
+- **G2** the `det` and `perm` proofs at `AdaptiveFloat` are copy-paste pairs: one signed-fold lemma and
+  `laplaceFn_spec`. `sumAll_spec` stays (SciLeanGeometry uses it).
+- **G4** rank-1/2 index helpers in three vocabularies (`FinHTuple.ofFin/toFin`, `ix1`, `toFin1/toFin2`,
+  `flatIndex/unflatten`) without bridge lemmas: the four bridge lemmas, and proofs go through them. The compiled
+  bodies stay as they are (codegen).
+- **G6** `STensor/Generate.lean`: `genConstLemma` is the rank-1 branch of `genShapeLemma`; the three law blocks
+  share a skeleton; the fallback branches spell out `packedOps` by hand. The generated declarations stay
+  identical (compare `#print` of a generated family before and after, or the IR tests).
+- **G10** micro-proofs repeated 3–4 times in `AdaptiveFloat` (`unitRoundoff ≤ 1/4`, empty expansion,
+  not-nonzero ⇒ 0): named lemmas.
+- **G11** "multiple of 2^k" in two vocabularies: `OnGrid` is the one; the 15 statements with raw existentials are
+  restated with it (their meaning does not change; this is the exception to rule 5).
+- **G12** `u_pow_le` twice; the 185 lines of pure-ℝ bookkeeping of `DoubleDouble/Mul.lean` move next to `Add`'s
+  in `NumLean/Mathlib/Rounding/DoubleWord.lean`.
+
+**Exit criterion:** as Phase 2; the STensor benchmarks within noise if G6 changed the generator.
+
+## Phase 5: Scalars and rounding theory
+
+- **S4** `IEEE/OfBits.lean`: two 24-line proofs differ in constants: one generic lemma over `IEEEBinary`,
+  instantiated twice. (The import of `Float64`/`Float32` into the generic layer is the layout plan's.)
+- **S8** the bridge instances re-list every parent field (`instLawfulFieldOpsOfField`: 36 fields, 7 new): `__ :=`
+  for the Prop-valued `Lawful*` instances. The data-carrying `Bridge.inst…OfOps` instances stay as they are
+  (their defeq is tested in `Tests/BridgeRoundTrip.lean`).
+- **S9** `IEEE/Binary.lean`: four proof families identical modulo add/sub/mul: one lemma per family over the
+  operation.
+- **S11** the `affine_…` and `scaled_…` bounds share 15 lines of setup: a shared setup lemma (they are not
+  derivable from each other; both statements stay).
+- This note: totals, `## Not unified`, and the public names that disappeared (for the downstream table of the
+  names plan).
+
+**Exit criterion:** builds with no new warnings; tests unchanged; `Tests/BridgeRoundTrip.lean` unchanged; axiom
+check standard only.

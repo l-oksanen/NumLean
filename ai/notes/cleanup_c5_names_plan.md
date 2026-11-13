@@ -1,0 +1,98 @@
+# Cleanup C5c: names (2026-11-13)
+
+Third of five C5 cleanup plans (order and purpose: see `cleanup_c5_removal_plan.md`). This note changes public
+names, once, before downstream projects port to the kernel stack and the new GEMM API. **No behaviour change, no
+new declarations, no file moves** (those are `cleanup_c5_layout_plan.md`).
+
+The inventory is `ai/notes/cleanup_c5_findings.md`. Naming rules: `NumLean/Interfaces/README.md` (lines 1–18),
+Mathlib's theorem naming, dot notation, no history words.
+
+Base: master with `cleanup_c5_dedup_plan.md` merged. Never `lake update`, never `lake clean`, never build Mathlib.
+
+## Owner decisions (2026-11-13)
+
+The owner asked for a recommendation on all of them and **has not confirmed**; these are the manager's defaults.
+Stop with a decision question if a default turns out wrong while working.
+
+1. **`get_tensor*` → `getElem_tensor*`** (A8): statements about `x[idx]` are named `getElem_…`, as in core and
+   Mathlib and as the `Vector.*` level already does. Includes `TensorKernelOps.get_tensorMap`, `get_tensorZip`,
+   `get_tensorMap_id` and the complex twins.
+2. **`tensorGemvNew`/`tensorGemmNew` keep their names** (A7; 290 occurrences, and no clearly better name). The
+   class docstring says in its first sentence that `New` means "writes into a fresh output".
+3. **Group/Ring/Field classes move from `NumLean.Interfaces.Algebra` into `NumLean`** (S7), where every other
+   class is. The `export` and the `open Interfaces.Algebra` lines go.
+4. **`Scalars/*/Kernel.lean` → `CNames.lean`** (they hold the C name tables; "kernel" names three unrelated things,
+   K11).
+5. **The global lexicographic `LT`/`LE` on `α × β` are removed** (H14; decision V-(a) of C4, not carried out).
+   The orders on products are the explicit ones: `<ˡ`/`≤ˡ` (`LexOrder`), `<ᶜ`/`≤ᶜ` (`ColexOrder`) and the
+   elementwise order; Mathlib's `Prod.instLE` is pointwise and disagrees with the installed instance. The order
+   of the linearization of an `IndexType` is stated as `toFin i < toFin j`.
+
+## Rules
+
+1. **Rename, no alias.** No `@[deprecated]` alias and no shim; downstream is fixed by hand at its next pin bump
+   from the table of Phase 4.
+2. One rename family per step, done with search-and-replace over `NumLean/`, `Tests/`, `Benchmarks/` and the
+   README files, then built. Docstrings and comments follow the new name.
+3. Statements, proofs and generated code do not change (tests, IR tests, `scripts/codegen_check.py` unchanged).
+4. A name not listed here that is found to break the naming rules is recorded under `## More names` for the
+   owner, not renamed.
+
+## Phase 1: Entry lemmas and small names
+
+Workflow-step-build: changed
+
+- Default 1: `get_tensor*` → `getElem_tensor*` at the class and `ArrayType` levels (about 75 occurrences), and
+  the kernel twins. The four spellings A8 lists become one scheme: `getElem_tensorX` at an index,
+  `getElem_tensorX_eval` at `ymap i`; `atLayout_tensorX` stays where the statement is about `atLayout`.
+- Default 2: the docstring.
+- Default 4: `Scalars/*/Kernel.lean` → `CNames.lean` (`scripts/mv`).
+- Test files named after something else than their subject (K11: `Tests/TensorKernel.lean` tests `Tensor.map`,
+  and the others the entry lists): `scripts/mv` to the subject's name; `lakefile.lean` and `Tests.lean` follow.
+- Small names: `twoProd_hunder`; `mul_aux_0…3` (G12) get names that say what they state; `instROpsOfRCLikeReal`;
+  `Fin.equivZeroRange` and `FinHTuple.equivZeroRange` have opposite directions under one name (H5): the names
+  show the direction; `DoubleDouble.toReal` and `AdaptiveFloat.eval` are the same notion (G12): one name; binder
+  names `R Rs` and `K Ks` used for the same roles in the kernel files (K8): one convention per role.
+
+**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; no occurrence of an old name in the
+repository (search, `ai/notes/` excepted); tests unchanged.
+
+## Phase 2: Algebra classes in namespace `NumLean`
+
+Workflow-step-build: changed
+
+- Default 3: the 15 classes of `Interfaces/Algebra/{Group,Ring,Field}` are declared in `NumLean`; the `export` in
+  `Interfaces/Algebra.lean` and every `open Interfaces.Algebra` (57 files mention the namespace) go; qualified
+  names such as `NumLean.Interfaces.Algebra.LawfulMonoidOps.mul_comm` become `LawfulMonoidOps.mul_comm`.
+- Check for clashes with Mathlib names that become visible once the namespace is flat (`NumLean.Algebra…`,
+  instance names). A clash that needs more than a local qualification: stop with a decision question.
+- Instance names that carried the namespace (`instAddGroupOpsProd`, `instAxpyProd`, …) keep their last component.
+
+**Exit criterion:** builds with no new warnings; `Interfaces.Algebra` occurs nowhere as a namespace; tests
+unchanged; `Tests/BridgeRoundTrip.lean` unchanged.
+
+## Phase 3: Orders on products
+
+- Default 5: remove `instLT`, `instLE` on `α × β` and `lt_mk`, `le_mk` from `Data/Prod/Order.lean`. Every use
+  site of `<`/`≤` on a product that meant the lexicographic order says so (`<ˡ`, `≤ˡ`); one that meant the
+  position in the linearization uses `toFin`.
+- The module docstring of `Data/Prod/Order.lean` says which orders exist and that none is the default; the
+  "WARNING: importing this file installs…" comment goes.
+- **Stop rule:** if more than about 30 use sites need a change, or a run-time path (a loop bound, a `Decidable`
+  instance in compiled code) depends on the removed instances, stop with a decision question and the list of
+  sites before changing them.
+
+**Exit criterion:** builds with no new warnings; `example : LT (ℕ × ℕ)` resolves to Mathlib's or core's instance
+only (a test states which); tests and IR tests unchanged.
+
+## Phase 4: Downstream table
+
+- `## Downstream renames` in this note: every public name changed by this plan and by the removal and dedup plans
+  (old → new, or "removed, use …"), in a form that can be applied with search-and-replace. For Phase 2 the
+  24 downstream lines of S7 are listed with their files (SciLeanFEM, SciLean; from the finding, rechecked by a
+  read-only search of the downstream repositories).
+- `NumLean/Interfaces/README.md`: the names it lists follow (the README's restructuring is the docs plan's).
+- No downstream edits in this plan.
+
+**Exit criterion:** the table is complete (every old name of the table is absent from NumLean; every new name
+exists).

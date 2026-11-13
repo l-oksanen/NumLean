@@ -1,0 +1,109 @@
+# Cleanup C5a: repository hygiene and dead code (2026-11-13)
+
+First of five C5 cleanup plans, one PR each, run in this order:
+`cleanup_c5_removal_plan.md` (this note) → `cleanup_c5_dedup_plan.md` → `cleanup_c5_names_plan.md` →
+`cleanup_c5_layout_plan.md` → `cleanup_c5_docs_plan.md`.
+
+C5 makes the code clean and readable for a human: it removes what is dead, keeps one copy of each helper and
+proof, and puts every declaration in a file whose name says what it holds. **It adds no features and changes no
+behaviour.** This note removes the dead parts first, so that the searches of the later plans are honest.
+
+The inventory is `ai/notes/cleanup_c5_findings.md` (IDs `R…`, `K…`, `A…`, `T…`, `G…`, `S…`, `H…`; line numbers as
+of `612b185`). Read the finding before working on it, and **verify it**: the reviewers built nothing, and "unused"
+there means a textual search. A finding that turns out wrong is recorded under `## Findings that were wrong` in
+this note and skipped, not forced through.
+
+Base: master at or after `612b185`. Never `lake update`, never `lake clean`, never build Mathlib (it is cached).
+
+## Owner decisions (2026-11-13, fixed)
+
+1. **Kept, although nothing uses them today** (the owner expects future use). Do not delete, shrink or move to
+   tests:
+   - profile refinement: `Profile.Refines`, `coarsenMap`, `refineMap`, the heterogeneous `SMul`,
+     `instModuleRefined` (H1);
+   - the `.enum` HTuple iterator and `Data/RangeEnum.lean` (H3);
+   - the fold theory: `Fold/Commute`, `Fold/RangeEquiv`, `Fold/Embedding`, `Fold/Filter`,
+     `ListPairwiseCommutesDistinct` (H8);
+   - `BijectiveView` and `HasFlatRepr.Lawful{OfNat,PowNat,PowInt,Inv,Mul,Div,Star}` (T7);
+   - the C printers `toCExpr` and the `KernelCNames` tables (K7);
+   - the nine `*_real` statements in `STensor/RealSpec.lean` (G5);
+   - `Mathlib/AdjointSpace/Submodule.lean` (S15).
+2. **Everything else in this note is removed only if the check below passes.** In doubt, keep the declaration
+   and record it under `## Kept after check`.
+
+## Rules
+
+1. **Check before deleting.** For every declaration: search `NumLean/`, `Tests/`, `Benchmarks/` and the downstream
+   repositories (read-only: `~/scilean/{SciLean,SciLeanFEM,SciLeanFMM,SciLeanAMR,SciLeanGeometry,NumLeanOpenCL}`,
+   `~/Documents/sympert`) for the name (also the last name component, for dot notation), and
+   check its attributes. A declaration that is `@[simp]`, `@[grind]`, an instance, or in a rule set is used
+   implicitly: delete it only if the full build and the tests pass without it and no proof got longer.
+2. **Delete, do not comment out.** No archive copies; git history keeps the code. Remove the imports and the
+   umbrella entries of a deleted file.
+3. **No replacement code.** If removing a declaration needs more than a one-line change at a use site, it is not
+   dead: keep it and record it.
+4. **No behaviour change.** No change to generated code of anything that stays. The tests and
+   `scripts/codegen_check.py` pass unchanged.
+5. **No downstream edits.** A removed public name that a downstream snapshot uses is a wrong finding (rule 1).
+
+## Phase 1: Repository hygiene
+
+- **Lakefile** (R1): remove `lean_lib Tests.TensorIndexRangeIterators` and `Tests.TensorIndexIteratorCompiler`
+  (no source file). Every remaining target in `lakefile.lean` has its source.
+- **Root clutter** (R2): delete the tracked `Pasted image.png`, `ProbeRowMajor.lean` (imports a module that does
+  not exist) and `importignore` (both entries stale; check first that no script reads it).
+- **`scripts/fix-imports.sh`** (R2, H16): as it is, it would overwrite `NumLean/Meta/HierarchyGraph.lean` (a real
+  module) and write a `NumLeanExperimental.lean`. Make it generate exactly the umbrella files that are umbrellas
+  today, skip every file with content of its own, and leave the tree unchanged when run on a clean checkout
+  (run it and check `git status`). The layout plan relies on it.
+- **Benchmarks** (R5): build `FloatArrayTensorBenchmark` and `ForAllBenchmark`. Fix a break that is a rename or an
+  import; delete a benchmark whose subject no longer exists; record what was done.
+- **Test helpers** (R4, K12): one `Tests/Util.lean` with the shared helpers (`rand`, `check`, `refOffsets` and the
+  others the K12 entry lists); the copies in the test files are removed. A helper with a different body under
+  the same name keeps its own name. Test outputs unchanged.
+- `Tests/VectorRangeIterators.lean` tests HTuple iteration and is named after a deleted iterator: rename it by
+  its subject (`scripts/mv`).
+- **README** (R6): fix the typo in `README.md`. Its content is the docs plan's.
+
+Not in this phase: the untracked files and the editor backups of R3 (they exist only in the owner's checkout);
+the directory layout of `Tests/` (layout plan).
+
+**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; the benchmarks named above build or are
+deleted with a recorded reason; `scripts/fix-imports.sh` leaves a clean tree clean.
+
+## Phase 2: Dead code
+
+Each item passes rule 1 or is recorded under `## Kept after check`.
+
+- **H2** `Data/Idx.lean` (330 lines; no user, no `IndexType` instance): delete with its imports in
+  `Interfaces/IndexType.lean` and `Data/Tensor/Lookup.lean`. `Benchmarks/BucketBenchmark` has its own local `Idx`
+  and stays.
+- **H7** `finViewInt`, `finViewRcoProd`, `finViewZeroHTuple` and their three theorems (aliases of
+  `FinRangeView.ofEntries`); their tests use `ofEntries`.
+- **H11** the grind attributes `get_tensor_elem` and `grind_prod_order` (tagged, never consumed) and
+  `Data/Prod/OrderInit.lean`. The `grind =` tags on the same lemmas stay.
+- **H9, H10** `FinHTupleMap.compCast`, `simpCast`, `HTupleMap.joinEquiv`, `invFun_evalFin_lt_src`, `eval_invFun`,
+  `mem_rangeNat_rowMajorIndex_of_eq`, `rangeNatInv_rowMajorIndex_of_eq`; `HTuple.fold`, `modify`, `eraseProfile`,
+  `basis`, `getAddMonoidHom`; the six unused range `Membership` kinds.
+- **T4** the fields `layout`, `compact_layout`, `layout_eval_tensorEquiv_eq_toFin` of `TensorIndexTypeOfRank` and
+  `Layout.Compact` (used only to build themselves). Of the twin names `indexTypeOfShapeIndexType` /
+  `indexTypeOfShape_indexType` one stays.
+- **T7** (the part not kept by decision 1): `Layout.point`, `Layout.rowMajor_leaf_eq_id`, `Vector.swapSlice` and
+  the commented-out field in `Interfaces/TensorType.lean`, `IndexType.enum_complete`, `mkFieldLengthSum`,
+  `Bucketed.toRagged_segment_key`, `Ragged.segmentIndex_in_range`, `Tensor.copyInto_def`, `flat_uset`,
+  `size_uset_data`. `View.sum`: keep if PR #25 added it on request (check `small_api_batch_plan.md`).
+- **A3** `get_tensorGer_rowMajor`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor`; the private `VMul.dot_def`;
+  `Vector.tensorProd`, `tensorDiv`, `tensorInv` with `getElem_tensorDiv`, `getElem_tensorInv`. Remove their
+  mentions in `NumLean/Interfaces/README.md`. (The `*_conj_eq` levels are the dedup plan's.)
+- **K6** `IsKernel.eval_eq`, `IsComplexKernel.eval_eq`, `IsRealKernel.eval_eq`, `isComplexKernel₂_iff`.
+- **G14** `STensor.get_real`, `ofFn_real`, `const_real` (`STensor/Real.lean`; they are not among the nine kept
+  statements of G5), the four `getElem_*_eq_get` variants, `growBound_nonneg`,
+  `isFinite_of_mem_growList`, `within_one`, `abs_snd_twoSum_le_left`, `SumTree.numLeaves`.
+- **S15** `ratCast_fieldOps_real` and its two siblings become `example`s in a test; `UInt64.equivFin`,
+  `IsRoundingModel.real`, `norm_eq_toReal_rnorm`, `AdjointSpace.fderivInnerCLM`.
+- **Orphan modules**: the modules the H entry "Orphan modules" lists that no umbrella and no module imports,
+  except those kept by decision 1: import them from the right umbrella if they are live, delete them if dead.
+- This note: `## Kept after check`, `## Findings that were wrong`, and the number of lines removed.
+
+**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; tests and `scripts/codegen_check.py`
+unchanged; no removed name occurs in a downstream repository (search); the three sections of this note written.
