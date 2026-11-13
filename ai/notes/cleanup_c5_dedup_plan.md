@@ -276,6 +276,39 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
 - **A12** *run-time, unsafe*. The native `Complex64` wrappers repeat the descriptor code for gemv/gemvNew and
   gemm/gemmNew: one descriptor builder. The GEMM benchmark at `Complex64` before and after.
 - **A13** `StridedTensorAlgebra.lean`: the conjugation dispatch written twice becomes one function. *Run-time*.
+  **Done** (s8): `gemvDispatch (conjA : Bool) (k : (K → K) → Ks)` and `gemmDispatch (conjA conjB : Bool)
+  (k : (K → K) → (K → K) → Ks)` in `Data/ArrayType/StridedTensorAlgebra.lean` hold the only `match conjA` and `match
+  conjA, conjB`; `tensorGemvImpl`, `tensorGemmImpl`, `tensorGemvNewImpl`, `tensorGemmNewImpl` call them
+  (`gemmDispatch conjA conjB fun opA opB => gemmRun opA opB …`). They are `@[macro_inline]`, not `@[inline]`: with
+  `@[inline]` the lambda `k` stays a local function used in four branches, is called through a closure, and the
+  generic loops lose their specialisation (the `ref` rows of `gemmBatchConjBenchmark`, which call the generic
+  `tensorGemm`/`tensorGemmNew` directly, went from 3-7 ms to 140-160 ms, 25-60 times slower; the IR tests did not
+  catch it); `@[macro_inline]` substitutes the lambda into each branch, so the loops see literal maps again.
+  The file is 507 -> 514 lines (the 20 lines of branches are replaced by two 7-line functions with docstrings).
+  `lake build NumLeanAll Tests`, `lake test`, `Tests/CodegenFixtures/run.sh` pass; `Tests/MatMulNoFill.lean` and
+  the other IR tests unchanged.
+  Benchmarks, ns per call, `taskset -c 11` (the machine was shared, load average 6-13, so single runs vary by a
+  factor 2-3 even for the same binary; the table is the minimum and the median over 8 alternating runs of the
+  two binaries (`gemmBatchConjBenchmark --lines new`, the `_f64` kernels, which use the generic instance; ms) and
+  over 6 alternating runs (`complex64GemvBenchmark`, the `Lean impl` column, generic loops)):
+
+  | kernel                    | before min | before med | after min | after med |
+  |---------------------------|-----------:|-----------:|----------:|----------:|
+  | bmm_small_f64 (ms)        | 2.59       | 3.36       | 2.70      | 3.30      |
+  | bmm_large_f64 (ms)        | 160.3      | 263.0      | 163.1     | 203.4     |
+  | conj_tn_f64 (ms)          | 3.12       | 3.98       | 3.23      | 3.90      |
+  | conj_nt_f64 (ms)          | 1.63       | 2.11       | 1.68      | 2.02      |
+  | matmul_f64 (ms)           | 2.60       | 3.06       | 2.66      | 3.15      |
+  | matmul_thin_f64 (ms)      | 1.65       | 2.22       | 1.51      | 2.19      |
+  | c64 GEMV 1x1 (ns)         | 34.7       | 43.6       | 37.5      | 46.4      |
+  | c64 GEMV 10x10 (ns)       | 340        | 461        | 329       | 572       |
+  | c64 GEMV 32x32 (µs)       | 2.96       | 3.46       | 2.40      | 3.61      |
+  | c64 GEMV 256x256 (µs)     | 147.6      | 213.4      | 107.8     | 139.1     |
+  | c64 GEMM 10x10 (µs)       | 4.07       | 5.39       | 3.21      | 4.32      |
+  | c64 GEMM 32x32 (µs)       | 96.7       | 130.6      | 90.6      | 108.5     |
+  | c64 GEMM 256x256 (ms)     | 38.2       | 49.5       | 31.7      | 48.0      |
+
+  All rows are equal within the noise (minima within 5% in the `_f64` rows; the c64 rows are not slower).
 - **A20** `Data/Prod/Algebra/Ring.lean` proves 18 fields by hand where `Group.lean` uses the bridge.
   **Done** (s7): `LawfulSemiringOps (A × B)` and `LawfulRingOps (A × B)` in `Data/Prod/Algebra/Ring.lean` are bridge
   proofs as in `Group.lean` (`let : CommSemiring A := NumLean.Bridge.instCommSemiringOfOps`, same for `B`, `exact

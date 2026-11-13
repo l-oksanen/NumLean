@@ -242,8 +242,9 @@ end Loops
 /-! ### Matrix products with resolved flags
 
 `gemvRun`/`gemmRun` run the loops for given operand maps and entry store, on the destination
-storage `yData`/`cData` with its layout; `gemvWithBeta`/`gemmWithBeta` resolve `beta` into the store. Both are `@[inline]`, so the `match` of each wrapper reaches the
-loops with literal maps. -/
+storage `yData`/`cData` with its layout; `gemvWithBeta`/`gemmWithBeta` resolve `beta` into the store.
+Both are `@[inline]`, so the `match` of `gemvDispatch`/`gemmDispatch` reaches the loops with literal
+maps. -/
 
 section Products
 
@@ -326,6 +327,26 @@ section Wrappers
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] [Star K]
 
+/-- The flag of a conjugated operand, resolved once per call: `k` is run with the operand map
+`fun a => a` (`conjA = false`) or `star` (`conjA = true`). `@[macro_inline]`, so that with a literal
+`k` each branch reaches the loops with a literal map, which `gemvRun` specialises on. (With
+`@[inline]` the compiler keeps `k` as a local function used in several branches, calls it through a
+closure, and the loops lose their specialisation: 20-60 times slower.) -/
+@[macro_inline] unsafe def gemvDispatch (conjA : Bool) (k : (K → K) → Ks) : Ks :=
+  match conjA with
+  | false => k (fun a => a)
+  | true => k star
+
+/-- `gemvDispatch` for the two operands of a product: `k` is run with the operand maps of the four
+flag pairs, `fun a => a` or `star` for each. -/
+@[macro_inline] unsafe def gemmDispatch (conjA conjB : Bool) (k : (K → K) → (K → K) → Ks) :
+    Ks :=
+  match conjA, conjB with
+  | false, false => k (fun a => a) (fun b => b)
+  | false, true => k (fun a => a) star
+  | true, false => k star (fun b => b)
+  | true, true => k star star
+
 /-- Run-time body of `ArrayType.tensorSum` (sum of the elements of a layout), attached with
 `@[implemented_by]`. The layouts are read by `walk1`; offsets, strides and bounds are as in the
 module doc. -/
@@ -394,8 +415,8 @@ module doc. The result is wrapped by `tensorOfData`, which trusts that the size 
     ys.data
 
 /-- Run-time body of `ArrayType.tensorGemv` (`y ← alpha * op(A) x + beta * y`, `op(A)` conjugated
-when `conjA`), attached with `@[implemented_by]`. The flag is resolved here, once per call, into the
-operand map (`fun a => a` or `star`), and `beta` into the entry store by `gemvWithBeta`, before any
+when `conjA`), attached with `@[implemented_by]`. The flag is resolved once per call by
+`gemvDispatch` into the operand map, and `beta` into the entry store by `gemvWithBeta`, before any
 loop starts; the loops are `gemvRun`. Offsets, strides and bounds are as in the module doc. The
 result is wrapped by `tensorOfData`, which trusts that the size of `y` is kept. -/
 @[inline] unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
@@ -405,9 +426,7 @@ result is wrapped by `tensorOfData`, which trusts that the size of `y` is kept. 
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
     (_hymap : ymap.Injective) : Tensor K (Fin yn) :=
   tensorOfData <|
-    match conjA with
-    | false => gemvWithBeta (fun a => a) alpha beta A amap x xmap y.data ymap
-    | true => gemvWithBeta star alpha beta A amap x xmap y.data ymap
+    gemvDispatch conjA fun opA => gemvWithBeta opA alpha beta A amap x xmap y.data ymap
 
 /-- Run-time body of `ArrayType.tensorGer` (rank-one update of `A`), attached with
 `@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
@@ -430,7 +449,7 @@ the module doc. The result is wrapped by `tensorOfData`, which trusts that the s
 
 /-- Run-time body of `ArrayType.tensorGemm` (`C[b] ← alpha * op(A[b]) op(B[b]) + beta * C[b]` for
 every batch index `b`, `op` conjugating when `conjA`/`conjB`), attached with `@[implemented_by]`.
-The flags are resolved here, once per call, into the operand maps (`fun a => a` or `star`), and
+The flags are resolved once per call by `gemmDispatch` into the operand maps, and
 `beta` into the entry store by `gemmWithBeta`, before any loop starts; the loops are `gemmRun`
 (the batch group outermost, through `walk3`). Offsets, strides and bounds are as in the module
 doc. The result is wrapped by `tensorOfData`, which trusts that the size of `C` is kept. -/
@@ -442,15 +461,12 @@ doc. The result is wrapped by `tensorOfData`, which trusts that the size of `C` 
     (C : Tensor K (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
     (_hcmap : cmap.Injective) : Tensor K (Fin cn) :=
   tensorOfData <|
-    match conjA, conjB with
-    | false, false => gemmWithBeta (fun a => a) (fun b => b) alpha beta A amap B bmap C.data cmap
-    | false, true => gemmWithBeta (fun a => a) star alpha beta A amap B bmap C.data cmap
-    | true, false => gemmWithBeta star (fun b => b) alpha beta A amap B bmap C.data cmap
-    | true, true => gemmWithBeta star star alpha beta A amap B bmap C.data cmap
+    gemmDispatch conjA conjB fun opA opB =>
+      gemmWithBeta opA opB alpha beta A amap B bmap C.data cmap
 
 /-- Run-time body of `ArrayType.tensorGemvNew` (`alpha * op(A) x` into a fresh dense output, `op(A)`
-conjugated when `conjA`), attached with `@[implemented_by]`. The flag is resolved here, once per
-call, into the operand map. The result is allocated once, empty, with capacity `rows.numel`; the
+conjugated when `conjA`), attached with `@[implemented_by]`. The flag is resolved once per call by
+`gemvDispatch` into the operand map. The result is allocated once, empty, with capacity `rows.numel`; the
 loops are `gemvRun` at the row-major layout of `rows` with `store := push`, so no zero fill and no
 read of the destination.
 
@@ -465,14 +481,12 @@ the size of the result is `rows.numel` (`tensorOfData`). -/
   let dst : Ks := ArrayType.emptyWithCapacity rows.numel
   let ymap := FinHTupleMap.rowMajorMap rows
   tensorOfData <|
-    match conjA with
-    | false =>
-      gemvRun (fun a => a) (fun y _ s => ArrayType.push y s) alpha A amap x xmap dst ymap
-    | true => gemvRun star (fun y _ s => ArrayType.push y s) alpha A amap x xmap dst ymap
+    gemvDispatch conjA fun opA =>
+      gemvRun opA (fun y _ s => ArrayType.push y s) alpha A amap x xmap dst ymap
 
 /-- Run-time body of `ArrayType.tensorGemmNew` (`alpha * op(A[b]) op(B[b])` for every batch index
-`b`, into a fresh dense output), attached with `@[implemented_by]`. The flags are resolved here,
-once per call, into the operand maps. The result is allocated once, empty, with capacity
+`b`, into a fresh dense output), attached with `@[implemented_by]`. The flags are resolved once per
+call by `gemmDispatch` into the operand maps. The result is allocated once, empty, with capacity
 `(bs.prod (is.prod js)).numel`; the loops are `gemmRun` at the row-major layout of
 `bs.prod (is.prod js)` with `store := push`, so no zero fill and no read of the destination.
 
@@ -490,15 +504,8 @@ entry `k`, which is the entry at the row-major flat index `k` of the output layo
   let dst : Ks := ArrayType.emptyWithCapacity (bs.prod (is.prod js)).numel
   let cmap := FinHTupleMap.rowMajorMap (bs.prod (is.prod js))
   tensorOfData <|
-    match conjA, conjB with
-    | false, false =>
-      gemmRun (fun a => a) (fun b => b) (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
-    | false, true =>
-      gemmRun (fun a => a) star (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
-    | true, false =>
-      gemmRun star (fun b => b) (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
-    | true, true =>
-      gemmRun star star (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
+    gemmDispatch conjA conjB fun opA opB =>
+      gemmRun opA opB (fun c _ s => ArrayType.push c s) alpha A amap B bmap dst cmap
 
 end Wrappers
 
