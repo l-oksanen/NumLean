@@ -527,7 +527,7 @@ section of `MatrixRounding.lean`. **Signature changed** (the tree arguments `k p
 bodies and the native descriptor bytes are unchanged.
 
 
-## Phase 3: Tensor data, HTuple, Meta
+## Phase 3: Tensor data, HTuple, Meta [done]
 
 - **T2** four bound helpers for one fact in `Data/Tensor/Basic.lean`; the `uget`/`uset` lemmas re-prove
   `lt_size_data`.
@@ -605,6 +605,48 @@ bodies and the native descriptor bytes are unchanged.
   loops (`for_all_fast` with `Nat`, `MProd` of two `USize`, `(i : Fin n)` binder and proof name, pattern binder;
   `for_all` with `(i : Fin n)` and an `MProd`) is identical before and after. `blas1FixedCostBenchmark` and
   `shortRowBenchmark` still build.
+
+**Status (Phase 3 done):** `lake build NumLeanAll Tests` succeeds (3965 jobs) with no warnings; `lake test` exits 0;
+`bash Tests/CodegenFixtures/run.sh` exits 0; `git diff --stat eefc4d8 -- 'Tests/*IR.lean' scripts/codegen_check.py
+Benchmarks/CBaseline` is empty (every IR test, the codegen check and the C baselines are unchanged since the end of
+Phase 2). The only test change since `eefc4d8` is the new `Tests/TensorSliceFallback.lean` (39 lines, pins the two
+fallback errors of the slice notation before T11) and its import line in `Tests.lean`; `Tests/ForAllNotation.lean`,
+`Tests/TensorNotation.lean`, `Tests/Bucket.lean`, `Tests/BucketScatter.lean` are unchanged. `lake build` of every
+`lean_exe` target except `tests` (22 targets) succeeds with no warnings, and none needed a fix. The whole-word search
+of NumLean, Tests and Benchmarks for the removed names (below, plus the 12 field declarations that `LinearCertificate`
+repeated, which now occur once, in `Bucketed.Tables`) is empty. The same search, read-only, in SciLean, SciLeanFEM,
+SciLeanFMM, SciLeanAMR, SciLeanGeometry, NumLeanOpenCL, NumLeanSparse, NumLeanSpecialFunctions, SciLeanPPL and
+~/Documents/sympert (`*.lean`, `*.md`, without `.lake*`, `.agentcall`, `.git`) found no use of a removed name, and no
+use of `Bucketed.certificate_iff`/`linearCertificate_iff`. So no removed name is restored.
+
+*Lines:* `git diff --stat eefc4d8 -- NumLean Tests Benchmarks` is 10 files, 182 insertions, 283 deletions (101 net
+removed), including the new test `Tests/TensorSliceFallback.lean` (39 lines). Per item: T2 -7 (`Basic.lean` and
+`Convert.lean`: 15 added, 22 removed); T9 -14 (`Bucket.lean` + `Ragged.lean`: 51 added, 65 removed); T11 -87 in
+`NumLean` (49 added, 136 removed) plus the 39-line test; H9 -14 (2 added, 16 removed); H19 -17 (26 added, 43 removed).
+
+*Run-time:* only T9 (the compiled decision procedures). IR of `decideTables` and `decideLinearCertificate` reads the
+buffers directly (`Bytes.ltSizeDiv`, `Bytes.ureadUInt64`), no `Buffer.getNat!`, no closure. `bucketBenchmark`, min of 10
+alternating runs, ns per unit, before -> after: `bucket?` 111.0 -> 107.2, `Bucketed.mkLinear?` 93.3 -> 73.2,
+`LookupMap.mk?` 3.94 -> 3.96, `Ragged.mk?` 10.8 -> 11.3; all within noise on a loaded machine (table in the T9 record).
+T2 changes proof terms only; H9's `rangeNatInv` is `noncomputable`; H19 and T11 are elaboration-time only (`#print`
+of the elaborated loops identical).
+
+*`## Not unified`:* the only entry of this phase is `Tensor.lt_size_data_of` (T2), in the section at the end of this
+note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the slice-notation fallback never succeeds
+(left as is, a feature).
+
+**Public names that disappeared** (for the downstream table of the final phase): `Tensor.offset_add_width_le_nI_mul`,
+`Tensor.index_lt_size`; `FinHTupleMap.indexFun_invFun_eq`; in the notation meta code `ShapeTree`,
+`ShapeTree.toTerm`, `ShapeTree.ofIndexShape`, `shapeTreeOfIndexType?`, `sourceShapeTreeOf`, `profileOfExpr?`,
+`elabKnownRank`, `leafHTupleStx`, `prodHTupleStx`, `SliceNotation.mkNatLit`, `SliceOut.profile`,
+`Notation.getExpectedTensorType` (private); the `for_all_fast` front end `doForAllFast`, `expandDoForAllFast`,
+`inferForAllFastControlInfo`, `elabDoForAllFast` (the surface syntax `for_all_fast` is unchanged).
+**New:** `Bucketed.Tables`, `Bucketed.tables_iff`, `Bucketed.decideTables`, `Bucketed.tablesDecidable`,
+`Bucketed.Certificate.toTables`, `Bucketed.LinearCertificate.toTables`; `IndexShape.toTerm`; `forAllKeywordString`,
+`forAllKeyword`. `Tensor.lt_size_data` moved earlier in its file (same name). **Changed shape:**
+`Bucketed.certificate_iff` and `linearCertificate_iff` are now `Tables … ∧ …`; `Bucketed.Certificate` and
+`LinearCertificate` `extends Tables` (field names and projections like `valid.offsets_size` unchanged);
+`buildSlice` takes an `IndexShape` and runs in `TermElabM`.
 
 **Exit criterion:** as Phase 2, without the benchmarks unless a *run-time* item applied.
 
