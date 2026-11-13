@@ -32,6 +32,12 @@ example : LookupMap.mk? 2 2 (Buffer.ofArray #[0, 2]) = none := by
 example : (LookupMap.identity 3 three_lt_two_pow_64).get 2 = 2 := by simp
 example : (LookupMap.identity 3 three_lt_two_pow_64).table.size = 3 := by simp
 
+/-- A non-identity map: `get_ofFn` by `simp`. -/
+example : (LookupMap.ofFn 4 3 (fun i => ⟨(2 * i.1) % 3, by omega⟩) (by norm_num)).get 2 = ⟨1, by omega⟩ := by
+  simp
+
+example (f : Fin 4 → Fin 3) (i : Fin 4) : (LookupMap.ofFn 4 3 f (by norm_num)).get i = f i := by simp
+
 def checkedMapPasses : Bool :=
   (LookupMap.mk? 3 5 validTable).isSome &&
     !(LookupMap.mk? 2 3 (Buffer.ofArray #[0])).isSome &&

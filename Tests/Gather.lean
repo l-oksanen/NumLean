@@ -123,4 +123,11 @@ def ptransposeView : View (Float × Float) (Fin 10 × Fin 6) (Fin 6 × Fin 10) :
 #guard agrees ptransposeView.extract (fun j i => (entry i.val j.val, entry j.val i.val))
   (fun a b => a.1 == b.1 && a.2 == b.2)
 
+/-- `gather` through `LookupMap.ofFn` is bit-equal to `Tensor.ofFn fun i => x[f i]`. -/
+def gatherF : Fin 4 → Fin 3 := fun i => ⟨(2 * i.1) % 3, by omega⟩
+def gatherX : Float64^[3] := ⊞[0.1, -0.0, 7.5]
+
+#guard (Tensor.gather gatherX (LookupMap.ofFn 4 3 gatherF (by norm_num))).toVector.toArray.map Float.toBits ==
+  (Tensor.ofFn fun i : Fin 4 => gatherX[gatherF i] : Float64^[4]).toVector.toArray.map Float.toBits
+
 end NumLean.Tests.Gather
