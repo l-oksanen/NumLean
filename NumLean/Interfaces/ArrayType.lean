@@ -24,6 +24,13 @@ The operations are the ones that have a fast `USize`/in-place implementation in 
 `copyRange` (replace a run of elements by a run of another storage: one `memcpy` for `Buffer`),
 `ofFn` and the blockwise `ofFnBlocks`. `uset`, `set` and the other updates (`copyRange` included) are
 in place when the storage is exclusive.
+
+Storage and tensor operations are pure functions, so the compiler may evaluate a closed expression
+wherever it likes: it may hoist it out of a monadic action (`pure (x + y)` inside a measured region
+is computed before it), or evaluate a constant expression once at initialisation. A backend with
+observable side effects (counters, queue profiling) must route the operands through the monad, for
+example an `IO.Ref`, to fix the evaluation point. In-place updates happen only when the value is
+exclusive at its last use.
 -/
 
 namespace NumLean

@@ -132,6 +132,9 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- NumLeanOpenCL `NUMLEAN_GAPS.md`, the entries on the operators' exclusivity contract and on hoisted pure
+  expressions, are resolved by the docstrings of `Tensor.instAdd`/`instSub`/`instSMul`/`instAxpy`/`instNeg` and the
+  `ArrayType` module docstring. The `IO.Ref` routing of its tests stays (O12d, O12e).
 - LeanAD `NumLeanAD.finOfMem` (`NumLeanAD/Rules/NumLean/ForAllIn.lean` l. 58) and the `let i := finOfMem i h` of
   the primals (`Benchmarks/NumLeanADGradBench/Common.lean`, `Llsq.lean`, `KMeans.lean`, `Lstm.lean`, `Ht.lean`,
   `Det.lean`, `Ba.lean`) become `for_all_fast (i : Fin n) in 0...n do`. The body then starts with
