@@ -93,9 +93,9 @@ NumLean/
                  tier 2: BasicLemmas, ViewLemmas, MapLemmas, Algebra/{ProductsLemmas,Module,ViewProductsLemmas}
                  Internal/: flat access, notation elaborators, ProductEntries, view entries, certificates,
                  readBlock, RealAction
-  STensor/       Basic  Notation  Ops  Elementwise  Map  LinAlg  Det  Perm  Cross  Convert  Equiv
+  SmallTensor/   Basic  Notation  Ops  Elementwise  Map  LinAlg  Det  Perm  Cross  Convert  Equiv
                  tier 2: GetElemLemmas, LinAlgLemmas, DetLemmas, CrossLemmas, RealSpec, Module
-                 Internal/: Generate, Packed, Sum, HasFlatRepr, Scalars/ (one STensorOps instance each),
+                 Internal/: Generate, Packed, Sum, HasFlatRepr, Scalars/ (one SmallTensorOps instance each),
                  AdaptiveFloatDet
   Algorithms/    LinearInterp  LogSumExp      tier 2: LogSumExpLemmas      Internal/
   Mathlib/       unchanged (pure mathematics, Mathlib paths)
@@ -182,7 +182,7 @@ Workflow-step-build: changed
 - `DoubleDouble`, `AdaptiveFloat`: tier 1 one file each (type, operations, the specification statements);
   `InputRange`, `Within` and the other statement files tier 2; `Grow`, `Mul`, `Sum`, `Sign`, `Check` bodies and
   proofs under `Scalar/Internal/` (G9, G12). `AdaptiveFloat/{Scalar,Det}` no longer import STensor (G8): the
-  STensor parts wait for Phase 6 in place.
+  small-tensor parts wait for Phase 6 in place.
 
 **Exit criterion:** as Phase 1 without the rounding search; no tier-1 file over 300 lines in the two folders; the
 tree recorded.
@@ -236,19 +236,19 @@ Workflow-step-build: changed
 
 **Exit criterion:** as Phase 2; the kernel-map and GEMM benchmarks build and run.
 
-## Phase 6: `STensor/` and `Algorithms/`
+## Phase 6: `SmallTensor/` and `Algorithms/`
 
 Workflow-step-build: changed
 
-- `Data/STensor/**` → `STensor/` as in the tree (G4, G6, G7, G8): the per-scalar `STensorOps` instances under
-  `STensor/Internal/Scalars/`, `AdaptiveFloat` determinant theorems as statements in `DetLemmas` with proofs in
+- `Data/SmallTensor/**` (the former `STensor`, renamed by the names plan) → `SmallTensor/` as in the tree (G4, G6,
+  G7, G8): the per-scalar `SmallTensorOps` instances under `SmallTensor/Internal/Scalars/`, `AdaptiveFloat` determinant theorems as statements in `DetLemmas` with proofs in
   `Internal/AdaptiveFloatDet`.
 - `Algorithms/LogSumExp.lean` (925) → definitions and exact-arithmetic statements in `LogSumExp.lean`, lemmas,
   `Internal/`; its error bounds are already in `Rounding/Algorithms.lean` (H13).
 - `Data/Sigma.lean` → `Meta/Deriving/Algebra/SigmaOps.lean`; `get_tensor_elem` tactic code → `Tactic/` (H12, H15).
 - `NumLean/Interfaces/` and `NumLean/Data/` no longer exist.
 
-**Exit criterion:** as Phase 2; STensor tests and IR tests unchanged.
+**Exit criterion:** as Phase 2; small-tensor tests and IR tests unchanged.
 
 ## Phase 7: Tests, umbrellas, map, check
 

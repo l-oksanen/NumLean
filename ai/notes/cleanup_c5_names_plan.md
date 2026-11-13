@@ -27,10 +27,14 @@ Recommended by the manager and confirmed by the owner. Stop with a decision ques
    elementwise order; Mathlib's `Prod.instLE` is pointwise and disagrees with the installed instance. The order
    of the linearization of an `IndexType` is stated as `toFin i < toFin j`.
 
+6. **`STensor` → `SmallTensor`** (owner, 2026-11-13): "S" reads as "sparse", and sparse tensors are planned (they
+   will get spelled-out names of their own). "Small" needs no explanation; "static" would. `STensorOps` →
+   `SmallTensorOps`, and every identifier, file and directory that carries the name follows.
+
 ## Rules
 
 1. **Rename, no alias.** No `@[deprecated]` alias and no shim; downstream is fixed by hand at its next pin bump
-   from the table of Phase 4.
+   from the table of Phase 5.
 2. One rename family per step, done with search-and-replace over `NumLean/`, `Tests/`, `Benchmarks/` and the
    README files, then built. Docstrings and comments follow the new name.
 3. Statements, proofs and generated code do not change (tests, IR tests, `scripts/codegen_check.py` unchanged).
@@ -84,10 +88,27 @@ unchanged; `Tests/BridgeRoundTrip.lean` unchanged.
 **Exit criterion:** builds with no new warnings; `example : LT (ℕ × ℕ)` resolves to Mathlib's or core's instance
 only (a test states which); tests and IR tests unchanged.
 
-## Phase 4: Downstream table
+## Phase 4: `STensor` → `SmallTensor`
+
+Workflow-step-build: changed
+
+- Decision 6: the type `STensor` → `SmallTensor`, the class `STensorOps` → `SmallTensorOps`, and with them every
+  declaration, namespace, instance name, macro and attribute that contains the name (`generate_stensor_family` →
+  `generate_small_tensor_family`, `Tests/STensor*.lean` → `Tests/SmallTensor*.lean`, `Data/STensor/` →
+  `Data/SmallTensor/`, with `scripts/mv`). In running text "STensor" becomes "small tensor" or `SmallTensor`.
+- Names where `STensor` is one component among others keep their shape: `STensor.matrixEquiv` →
+  `SmallTensor.matrixEquiv`, `toSTensor` → `toSmallTensor`.
+- About 1,400 occurrences in 61 files. Generated code is unchanged up to symbol names: the IR tests' expected
+  output is updated for the names only, and the diff of each such file is names only.
+
+**Exit criterion:** builds with no new warnings; `STensor` occurs nowhere in the repository outside `ai/notes/`
+(search, case-sensitive, also `stensor`); tests pass; STensor benchmarks build.
+
+## Phase 5: Downstream table
 
 - `## Downstream renames` in this note: every public name changed by this plan and by the removal and dedup plans
-  (old → new, or "removed, use …"), in a form that can be applied with search-and-replace. For Phase 2 the
+  (old → new, or "removed, use …"), in a form that can be applied with search-and-replace. `STensor` → `SmallTensor` is one line of the
+  table (about 1,400 occurrences each in SciLeanFMM and SciLeanAMR, 8 in SciLeanFEM). For Phase 2 the
   24 downstream lines of S7 are listed with their files (SciLeanFEM, SciLean; from the finding, rechecked by a
   read-only search of the downstream repositories).
 - `NumLean/Interfaces/README.md`: the names it lists follow (the README's restructuring is the docs plan's).
