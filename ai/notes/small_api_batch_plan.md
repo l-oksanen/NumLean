@@ -136,3 +136,6 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   `x[0]'hn` element reads of its end-to-end tests become `x.head` where the length is `n + 1` (O12a, O12b).
 - Sympert `Impl.packRows`/`RowMap.ofVector` (the proofs copied from `LookupMap.identity`, with the per-element
   fallback in `gatherRows`) become `LookupMap.ofFn` (Y4).
+- NumLeanOpenCL `Tests/OpenCLTests/TensorNested.lean` l. 25 (`HasDefaultFlatRepr (Float32 × Float32) (Buffer Float32)`)
+  is removable; l. 22 (`(CL Float32 × CL Float32) (CLBuffer Float32)`) is removable once `CL Float32` has the
+  default storage `CLBuffer Float32`; SciLean N21 (O3).
