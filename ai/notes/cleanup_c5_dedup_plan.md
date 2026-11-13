@@ -284,7 +284,24 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   `MatrixRounding.lean` 437 -> 417, `ProductEntries.lean` 162 -> 241, `TensorIndexType.lean` +16; net -129.
   Public statements and `@[simp]` attributes unchanged; `Tests/BatchConjMatMul.lean`, `Tests/ViewMatMul.lean`
   unchanged and pass. `ViewMatMul.lean` (View products at linearized view layouts, not the cast layouts) is
-  not touched by A1.
+  handled in s12.
+  **Done** (s12): `ViewMatMul.lean` has one private section `ViewEntries`: `rowMajorTuple i` (an `abbrev`, the
+  tuple of the canonical shape `ishape` at `Fin.cast card_eq_numel (toFin i)`), `numel_eq I` (`ishape.numel = nI`,
+  for `simp`), `sum_rowMajorTuple` (sum over the tuples of `jshape` = sum over `J`) and the output positions with
+  the exact law and the sum over `J`: `getElem_viewGemvOut_eq_sum`, `getElem_viewGemmOutUnit_eq_sum` (unbatched
+  layouts, `eval_unitBatch` inside), `getElem_viewGemmOut_eq_sum`. The gemv form was shared too, so all six
+  `getElem_*_toView` proofs call them: the four `obtain ⟨a, ha⟩ … ⟨b, hb⟩ … hw` blocks, the two gemv
+  `getElem_nat_congr (by simp : …)` steps and the six `sum_fromFin`/`Fin.sum_congr'` reindexings are gone
+  (`grep -c 'obtain ⟨a, ha⟩'` is 0); each proof is now `simp only [View.…]; rw [getElem_view…_eq_sum (J := J)]`,
+  one `simp only` and the two operand reads. They stay private in `ViewMatMul.lean` because they need the
+  `TensorIndexType` shapes and the View layouts. The six theorems (statements included) went from 166 to 70
+  lines; the section with its docstrings adds 97, so the file went from 318 to 323 lines. That is about even, so the gain is one place
+  for the index arithmetic, not lines. Statements of the `*_toView` theorems unchanged; `Tests/ViewMatMul.lean`
+  unchanged and passes.
+  **A1 total** (`git diff --stat 80bb98b`, the commit before s10): `Equiv.lean` 357 -> 282, `BatchConjMatMul.lean`
+  245 -> 94, `MatrixRounding.lean` 530 -> 417, `ViewMatMul.lean` 318 -> 323 (-334 lines over the four), plus the new
+  `Internal/ProductEntries.lean` (241) and `Interfaces/TensorIndexType.lean` +16 (`FinHTuple.ofIndex`,
+  `sum_ofIndex`) and two import lines: 479 insertions, 554 deletions, net -75.
 - **A3** by decision 4 above.
   **Done** (s5): deleted `ArrayType.tensorGemv_conj_eq`, `tensorGemm_conj_eq`, `tensorGemvNew_conj_eq`,
   `tensorGemmNew_conj_eq` (59 lines of `Data/ArrayType/TensorRounding.lean`, with the section heading) and
