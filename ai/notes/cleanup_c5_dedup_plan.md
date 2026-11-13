@@ -85,6 +85,10 @@ Mathlib (it is cached).
 - **HTuple range membership** (H4, H5): `Range.Valid` against `mem_prod_iff`/`mem_leaf_iff` and the 3-line block
   pasted 7 times; `mem_iff_le_lt` = `mem_rco_iff`; `zero_elementwiseLE_nat` twice; `val_mem_zero_shape`; `ofEntry`
   against `equivZeroRange`.
+  **Done** (s6): deleted `HTuple.Range.Valid`, `valid_iff_le_lt` and `mem_iff_Valid` (no downstream use); `mem_zero_prod`
+  is `mem_zero_prod_iff.2 ⟨_, _⟩`; the pasted blocks in `ForAllIn.lean`/`Fold.lean`/`RangeIterator.lean` are
+  `mem_prod_iff.2 ⟨_, _⟩`, the leaf uses `mem_leaf_iff`, the unit uses `mem_iff_le_lt.2 ⟨True.intro, True.intro⟩`.
+  `Enum.Valid` (`RangeIterator.lean`, the `Enum` membership) is a different predicate and stays.
 - **Small restatements** (A16, H17, K8): `eval_unitBatch_prod` (= `FinHTupleMap.eval_unitBatch`), `toReal_star'`,
   `rnorm_eq_norm`, `mem_rcoNativeEntries` (= `LawfulRcoNativeStep.mem_entries`), `Pretty.joinSep`
   (= `String.intercalate`); the scalar lemmas `neg_neg_exact`, `min_eq_neg_max_neg` of `MaxEntry.lean` move next

@@ -21,53 +21,13 @@ private theorem sub_zero_nat {p : Profile} (x : HTuple Nat p) : x - 0 = x := by
 
 namespace Range
 
-/-- Pointwise membership for half-open hierarchical tuple ranges. -/
-@[inline] def Valid {α : Type u} [LE α] [LT α] : {p : Profile} →
-    HTuple α p → HTuple α p → HTuple α p → Prop
-  | .leaf, .leaf lo, .leaf hi, .leaf idx => idx ∈ (lo...hi)
-  | .unit, .unit, .unit, .unit => True
-  | .prod _ _, .prod lo₀ lo₁, .prod hi₀ hi₁, .prod idx₀ idx₁ =>
-      Valid lo₀ hi₀ idx₀ ∧ Valid lo₁ hi₁ idx₁
-
-theorem valid_iff_le_lt {p : Profile} [LE α] [LT α]
-    {lo hi idx : HTuple α p} :
-    Valid lo hi idx ↔ lo ≤ₑ idx ∧ idx <ₑ hi := by
-  induction p with
-  | unit =>
-      cases lo
-      cases hi
-      cases idx
-      exact ⟨fun _ => ⟨True.intro, True.intro⟩, fun _ => True.intro⟩
-  | leaf =>
-      cases lo with | leaf lo =>
-      cases hi with | leaf hi =>
-      cases idx with | leaf idx =>
-      rw [HTuple.elementwiseLE_leaf, HTuple.elementwiseLT_leaf]
-      change (idx ∈ (lo...hi)) ↔ lo ≤ idx ∧ idx < hi
-      exact Std.Rco.mem_iff
-  | prod p q hp hq =>
-      cases lo with | prod lo₀ lo₁ =>
-      cases hi with | prod hi₀ hi₁ =>
-      cases idx with | prod idx₀ idx₁ =>
-      change (Valid lo₀ hi₀ idx₀ ∧ Valid lo₁ hi₁ idx₁) ↔
-        (.prod lo₀ lo₁ : HTuple α (.prod p q)) ≤ₑ .prod idx₀ idx₁ ∧
-          (.prod idx₀ idx₁ : HTuple α (.prod p q)) <ₑ .prod hi₀ hi₁
-      rw [hp, hq, HTuple.elementwiseLE_prod, HTuple.elementwiseLT_prod]
-      tauto
-
-theorem mem_iff_Valid {p : Profile} [LE α] [LT α]
-    {idx : HTuple α p} {lo hi : HTuple α p} :
-    idx ∈ (lo...hi) ↔ Valid lo hi idx := by
-  rw [mem_iff_le_lt, valid_iff_le_lt]
-
 /-- Product of two zero-origin range members is a member of the zero-origin product range. -/
 theorem mem_zero_prod {p q : Profile} {idx₀ : HTuple Nat p} {idx₁ : HTuple Nat q}
     {hi₀ : HTuple Nat p} {hi₁ : HTuple Nat q}
     (hidx₀ : idx₀ ∈ ((0 : HTuple Nat p)...hi₀))
     (hidx₁ : idx₁ ∈ ((0 : HTuple Nat q)...hi₁)) :
     idx₀.prod idx₁ ∈ ((0 : HTuple Nat (.prod p q))...(hi₀.prod hi₁)) := by
-  rw [mem_iff_Valid] at hidx₀ hidx₁ ⊢
-  exact ⟨hidx₀, hidx₁⟩
+  exact mem_zero_prod_iff.2 ⟨hidx₀, hidx₁⟩
 
 /-- Cardinality of a half-open natural tuple range. -/
 @[inline] def card : {p : Profile} → HTuple Nat p → HTuple Nat p → Nat

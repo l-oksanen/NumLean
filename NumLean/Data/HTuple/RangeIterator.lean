@@ -57,13 +57,13 @@ attribute [always_inline, inline, specialize] ForInProfile.forInRangeStep
 @[always_inline, inline] instance : ForInProfile .unit where
   forInRangeStep r init f :=
     match r with
-    | ⟨.unit, .unit⟩ => f .unit (mem_iff_Valid.2 True.intro) init
+    | ⟨.unit, .unit⟩ => f .unit (mem_iff_le_lt.2 ⟨True.intro, True.intro⟩) init
 
 @[always_inline, inline] instance : ForInProfile .leaf where
   forInRangeStep r init f :=
     match r with
     | ⟨.leaf lo, .leaf hi⟩ =>
-        forInLeafStep lo hi init fun idx hidx acc => f (.leaf idx) (mem_iff_Valid.2 hidx) acc
+        forInLeafStep lo hi init fun idx hidx acc => f (.leaf idx) (mem_leaf_iff.2 hidx) acc
 
 @[always_inline, inline] instance {p q : Profile} [ForInProfile p] [ForInProfile q] :
     ForInProfile (.prod p q) where
@@ -75,7 +75,7 @@ attribute [always_inline, inline, specialize] ForInProfile.forInRangeStep
         ForInProfile.forInRangeStep r₀ init fun idx₀ hidx₀ acc =>
           ForInProfile.forInRangeStep r₁ acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
-              (mem_iff_Valid.2 ⟨mem_iff_Valid.1 hidx₀, mem_iff_Valid.1 hidx₁⟩) acc
+              (mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
 
 @[always_inline, inline, specialize] def forInRange
     {p : Profile} [ForInProfile p]
@@ -106,7 +106,7 @@ attribute [always_inline, inline, specialize] FoldProfile.foldRange
 @[always_inline, inline] instance : FoldProfile .unit where
   foldRange r init f :=
     match r with
-    | ⟨.unit, .unit⟩ => f .unit (mem_iff_Valid.2 True.intro) init
+    | ⟨.unit, .unit⟩ => f .unit (mem_iff_le_lt.2 ⟨True.intro, True.intro⟩) init
 
 @[always_inline, inline] instance : FoldProfile .leaf where
   foldRange r init f :=
@@ -114,7 +114,7 @@ attribute [always_inline, inline, specialize] FoldProfile.foldRange
     | ⟨.leaf lo, .leaf hi⟩ => Id.run do
         let mut acc := init
         for hidx : idx in lo...hi do
-          acc := f (.leaf idx) (mem_iff_Valid.2 hidx) acc
+          acc := f (.leaf idx) (mem_leaf_iff.2 hidx) acc
         return acc
 
 @[always_inline, inline] instance {p q : Profile} [FoldProfile p] [FoldProfile q] :
@@ -127,7 +127,7 @@ attribute [always_inline, inline, specialize] FoldProfile.foldRange
         FoldProfile.foldRange r₀ init fun idx₀ hidx₀ acc =>
           FoldProfile.foldRange r₁ acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
-              (mem_iff_Valid.2 ⟨mem_iff_Valid.1 hidx₀, mem_iff_Valid.1 hidx₁⟩) acc
+              (mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
 
 @[always_inline, inline, specialize] def foldRange
     {p : Profile} [FoldProfile p] {β : Type v}
@@ -165,7 +165,7 @@ attribute [inline, specialize] EnumForInProfile.forInEnum
   forInEnum r init f :=
     match r with
     | ⟨.unit, .unit⟩ => do
-        let step ← f (0, .unit) ⟨mem_iff_Valid.2 True.intro, rfl⟩ init
+        let step ← f (0, .unit) ⟨mem_iff_le_lt.2 ⟨True.intro, True.intro⟩, rfl⟩ init
         match step with
         | .done acc => pure acc
         | .yield acc => pure acc
@@ -177,7 +177,7 @@ attribute [inline, specialize] EnumForInProfile.forInEnum
         ForIn'.forIn' (m := _) (ρ := Std.Rco Nat) (α := Nat) (lo...hi) init
           fun idx hidx acc =>
             let out : Nat × HTuple Nat .leaf := (idx - lo, .leaf idx)
-            f out ⟨mem_iff_Valid.2 hidx, rfl⟩ acc
+            f out ⟨mem_leaf_iff.2 hidx, rfl⟩ acc
 
 @[inline] instance {p q : Profile} [EnumForInProfile p] [EnumForInProfile q] :
     EnumForInProfile (.prod p q) where
@@ -200,7 +200,7 @@ attribute [inline, specialize] EnumForInProfile.forInEnum
                     let out : Nat × HTuple Nat (.prod p q) :=
                       (linearIndex (.prod lo₀ lo₁) (.prod hi₀ hi₁) idx, idx)
                     let hidx : idx ∈ ((HTuple.prod lo₀ lo₁)...(HTuple.prod hi₀ hi₁)) :=
-                      mem_iff_Valid.2 ⟨mem_iff_Valid.1 hout₀.1, mem_iff_Valid.1 hout₁.1⟩
+                      mem_prod_iff.2 ⟨hout₀.1, hout₁.1⟩
                     let step ← f out ⟨hidx, rfl⟩ acc
                     match step with
                     | .done acc => pure (ForInStep.done (ForInStep.done acc))
