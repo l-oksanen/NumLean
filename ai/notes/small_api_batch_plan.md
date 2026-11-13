@@ -120,6 +120,9 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - LeanAD `NumLeanAD/Rules/NumLean/MatMul.lean` (`Tensor.ofFn fun ji => A[ji.2, ji.1]`) becomes `A.transpose`
   (`Tensor.getElem_transpose`), or, where the transpose feeds a product, one GEMM through
   `conjTransposeMatMul`/`matMulConjTranspose` with no copy (AD G14).
+- LeanAD `Benchmarks/NumLeanADGradBench/Json.lean` l. 72–145 (`vectorOf`, `matrixOf`, `matrixOfFlat`, `tensor3Of`
+  build with `Tensor.ofFn fun i => a[i]'…`; `toArray`, `toArrayMat`, `toArrayIdx` read back with `Array.ofFn`) can
+  use `Tensor.ofArray`/`Tensor.toArray` (AD G3).
 
 ## Phase 1 decisions
 

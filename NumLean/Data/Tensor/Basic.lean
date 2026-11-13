@@ -318,6 +318,41 @@ theorem getElem_eq_getElem_flat (A : Tensor R I') (i : I') :
     A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
   rfl
 
+/-- The tensor of scalars whose storage is the array `a` (`ArrayType.ofArray`; at `Buffer` this is
+`Buffer.ofArray`). The entries are taken in the order of `IndexType.toFin`, i.e. row-major for
+products: entry `i` is `a[toFin i]` (`getElem_ofArray`). -/
+@[inline]
+def ofArray (a : Array R) (h : a.size = n) : Tensor R I' :=
+  { data := ArrayType.ofArray a
+    size_data := by rw [ArrayType.size_eq, ArrayType.toArray_ofArray, h, Nat.mul_one] }
+
+/-- The scalars of a tensor in storage order (`ArrayType.toArray`); the inverse of `ofArray`. -/
+@[inline]
+def toArray (x : Tensor R I') : Array R := ArrayType.toArray x.data
+
+@[simp]
+theorem size_toArray (x : Tensor R I') : x.toArray.size = n := by
+  have := x.size_data
+  rw [ArrayType.size_eq, Nat.mul_one] at this
+  exact this
+
+@[simp]
+theorem toArray_ofArray (a : Array R) (h : a.size = n) :
+    (ofArray a h : Tensor R I').toArray = a :=
+  ArrayType.toArray_ofArray a
+
+@[simp]
+theorem ofArray_toArray (x : Tensor R I') : ofArray x.toArray (size_toArray x) = x := by
+  cases x
+  simp [ofArray, toArray, ArrayType.ofArray_toArray]
+
+@[simp]
+theorem getElem_ofArray (a : Array R) (h : a.size = n) (i : I') :
+    (ofArray a h : Tensor R I')[i] = a[(toFin i : ℕ)] := by
+  simp only [getElem_eq_get, get]
+  refine (ArrayType.get_eq (ArrayType.ofArray a) (offset (nX := 1) i) _).trans ?_
+  simp [ArrayType.toArray_ofArray, offset]
+
 end ScalarFlat
 
 /-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
