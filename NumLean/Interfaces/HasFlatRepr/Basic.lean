@@ -28,17 +28,6 @@ theorem lt_of_lt_add {i nX s t : Nat} (hs : t = s + nX) (hi : i < s) : i < t := 
 theorem add_lt_of_size_eq {i nX s t : Nat} (hs : t = s + nX) (hi : i < nX) : s + i < t := by
   omega
 
-theorem block_add_lt {i j n nX t : Nat} (hs : t = n * nX) (hi : i < n) (hj : j < nX) :
-    i * nX + j < t := by
-  subst hs
-  exact Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj
-
-theorem block_add_le {i n nX t : Nat} (hs : t = n * nX) (hi : i < n) : i * nX + nX ≤ t := by
-  subst hs
-  have := Nat.mul_le_mul_right nX hi
-  rw [Nat.succ_mul] at this
-  exact this
-
 theorem block_lt_of_le {i j n nX s : Nat} (hxs : s = n * nX) (hi : i * nX + nX ≤ n * nX)
     (hj : j < nX) : i * nX + j < s := by omega
 
@@ -106,7 +95,8 @@ class HasFlatRepr (X : Type u) (Ks : Type v) (nX : outParam Nat)
   size_replicate (n : Nat) (x : X) : ArrayType.size (replicate n x) = n * nX
   array_get_replicate (n : Nat) (x : X) (i j : Nat) (hi : i < n) (hj : j < nX) :
     ArrayType.get (replicate n x) (i * nX + j)
-        (HasFlatRepr.block_add_lt (size_replicate n x) hi hj) =
+        (HasFlatRepr.lt_of_size_eq (size_replicate n x)
+          (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj)) =
       getComp x j hj
 
   /-- The storage of `f 0, …, f (n - 1)`, built without a fill. `f i` is evaluated once per
@@ -114,7 +104,8 @@ class HasFlatRepr (X : Type u) (Ks : Type v) (nX : outParam Nat)
   ofFn (n : Nat) (f : Fin n → X) : Ks
   size_ofFn (n : Nat) (f : Fin n → X) : ArrayType.size (ofFn n f) = n * nX
   array_get_ofFn (n : Nat) (f : Fin n → X) (i j : Nat) (hi : i < n) (hj : j < nX) :
-    ArrayType.get (ofFn n f) (i * nX + j) (HasFlatRepr.block_add_lt (size_ofFn n f) hi hj) =
+    ArrayType.get (ofFn n f) (i * nX + j) (HasFlatRepr.lt_of_size_eq (size_ofFn n f)
+        (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj)) =
       getComp (f ⟨i, hi⟩) j hj
 
 /-- The default flat storage for `X`. -/
@@ -281,11 +272,11 @@ theorem sub_add_le_size {ks ls : Ks} {off : Nat} (hoff : ArrayType.size ks ≤ o
 
 theorem block_le_size_replicate (n : Nat) (x : X) {i : Nat} (hi : i < n) :
     i * nX + nX ≤ ArrayType.size (replicate (Ks := Ks) n x) :=
-  block_add_le (size_replicate n x) hi
+  (Nat.mul_add_le_mul_of_lt nX hi).trans_eq (size_replicate n x).symm
 
 theorem block_le_size_ofFn (n : Nat) (f : Fin n → X) {i : Nat} (hi : i < n) :
     i * nX + nX ≤ ArrayType.size (ofFn (Ks := Ks) n f) :=
-  block_add_le (size_ofFn n f) hi
+  (Nat.mul_add_le_mul_of_lt nX hi).trans_eq (size_ofFn n f).symm
 
 @[simp]
 theorem get_set_eq (ks : Ks) (off : Nat) (x : X) (hoff : off + nX ≤ ArrayType.size ks) :

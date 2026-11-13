@@ -424,9 +424,7 @@ theorem read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteA
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hi₁
   have hk : k < len := by omega
   refine read_congr_offset fun j hj => ?_
-  have hkj : k * n + j < len * n :=
-    Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj _)
-      (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hk)
+  have hkj : k * n + j < len * n := Nat.mul_add_lt_mul_of_lt_of_lt_right hk hj
   have e₁ : (dstOff + k) * n + j = dstOff * n + (k * n + j) := by rw [Nat.add_mul, Nat.add_assoc]
   have e₂ : (dstOff + k - dstOff + srcOff) * n + j = srcOff * n + (k * n + j) := by
     rw [Nat.add_sub_cancel_left, Nat.add_mul, Nat.add_comm (k * n), Nat.add_assoc]

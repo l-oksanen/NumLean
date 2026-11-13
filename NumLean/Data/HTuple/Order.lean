@@ -127,16 +127,9 @@ theorem rowMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
       have hidx₀ : i₀.rowMajorIndex shape₀ < shape₀.numel := hp hi.1
       have hidx₁ : i₁.rowMajorIndex shape₁ < shape₁.numel := hq hi.2
       simp [rowMajorIndex, numel]
-      calc
-        i₁.rowMajorIndex shape₁ + shape₁.numel * i₀.rowMajorIndex shape₀
-            < shape₁.numel + shape₁.numel * i₀.rowMajorIndex shape₀ := by
-              exact Nat.add_lt_add_right hidx₁ _
-        _ = shape₁.numel * (i₀.rowMajorIndex shape₀ + 1) := by
-              rw [Nat.mul_succ, Nat.add_comm]
-        _ ≤ shape₁.numel * shape₀.numel := by
-              exact Nat.mul_le_mul_left _ (Nat.succ_le_of_lt hidx₀)
-        _ = shape₀.numel * shape₁.numel := by
-              rw [Nat.mul_comm]
+      have h := Nat.mul_add_lt_mul_of_lt_of_lt_right hidx₀ hidx₁
+      rw [Nat.add_comm, Nat.mul_comm shape₁.numel]
+      exact h
 
 /-- Column-major indices of bounded coordinates are bounded by the shape's cardinality. -/
 theorem colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
@@ -156,14 +149,9 @@ theorem colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
       have hidx₀ : i₀.colMajorIndex shape₀ < shape₀.numel := hp hi.1
       have hidx₁ : i₁.colMajorIndex shape₁ < shape₁.numel := hq hi.2
       simp [colMajorIndex, numel]
-      calc
-        i₀.colMajorIndex shape₀ + shape₀.numel * i₁.colMajorIndex shape₁
-            < shape₀.numel + shape₀.numel * i₁.colMajorIndex shape₁ := by
-              exact Nat.add_lt_add_right hidx₀ _
-        _ = shape₀.numel * (i₁.colMajorIndex shape₁ + 1) := by
-              rw [Nat.mul_succ, Nat.add_comm]
-        _ ≤ shape₀.numel * shape₁.numel := by
-               exact Nat.mul_le_mul_left _ (Nat.succ_le_of_lt hidx₁)
+      have h := Nat.mul_add_lt_mul_of_lt_of_lt_right hidx₁ hidx₀
+      rw [Nat.add_comm, Nat.mul_comm shape₀.numel, Nat.mul_comm shape₀.numel]
+      exact h
 
 theorem rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : rowMajorUnflatten shape i <ₑ shape := by

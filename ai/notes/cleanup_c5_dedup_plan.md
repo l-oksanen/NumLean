@@ -62,6 +62,9 @@ Mathlib (it is cached).
   **Done** (s2): deleted `TBounds.row_lt`, `TBounds.row_next_le` and `STensor.mul_add_lt`; `row3_*`/`row4_*`, the
   `tbounds` tactic and the STensor generator and `flatIndex` use `Nat.mul_add_lt_mul_of_lt_of_lt_right` and
   `Nat.mul_add_le_mul_of_lt` (TBounds.lean and Generate.lean import `Block.lean`).
+  **Done** (s3): deleted `HasFlatRepr.block_add_lt`/`block_add_le` (class fields and `block_le_size_*` call the `Nat`
+  lemmas through `lt_of_size_eq`); the `calc`s of `rowMajorIndex_lt_numel`, `colMajorIndex_lt_numel` and the three
+  inline sites in `Buffer/InPlace.lean` and `Buffer/Ops.lean` are one call each.
 - **Entry of a reindexed tensor** (K5, A16): `getElem_reindex`, `getElem_reindex_of_fin`, `getElem_reindex_to_fin`
   and the private `getElem_nat_reindex` of `ViewMatMul.lean`: one family in `Data/Tensor/Reshape.lean`, no copy.
 - **`|l.sum| ≤ (l.map |·|).sum`** (S10), proved six times: `List.abs_sum_map_le` and `List.norm_sum_map_le`
