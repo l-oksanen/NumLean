@@ -190,6 +190,7 @@ public import NumLean.Data.Tensor.Reshape
 public import NumLean.Data.Tensor.Scatter
 public import NumLean.Data.Tensor.Shape
 public import NumLean.Data.Tensor.SliceNotation
+public import NumLean.Data.Tensor.Transpose
 public import NumLean.Data.Tensor.View
 public import NumLean.Data.Vector
 public import NumLean.Data.Vector.Algebra

@@ -99,6 +99,9 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - `View.sum` (views): the sum of the entries of a view; `Tensor.sum` does not equate with it (no mixed
   version, the layout of a view is not definitionally the identity).
 - `x.mapSum fun v => v` (`Tensor.mapSum`): a sum with a fold law at floats (`mapSum_eq_foldl`).
+- `Tensor.conjTransposeMatMul` (`Aᴴ B`) and `Tensor.matMulConjTranspose` (`A Bᴴ`): one GEMM that reads the
+  transposed operand through its layout, no copy; `star` is the identity at a lawful real scalar, so at `ℝ` they
+  are the products with a transposed operand (AD G14).
 
 ## Deferred
 
@@ -114,8 +117,13 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   becomes `minEntry` when the distances are a tensor (AD G2).
 - LeanAD `NumLeanAD/Rules/NumLean/MatVecMul.lean` (l. 109, `Tensor.ofFn fun ij : I × J => dy[ij.1] * x[ij.2]`)
   becomes `dy.outer x`, and the `vecMatMul` pullback `x ⊗ dy` likewise (AD G13).
+- LeanAD `NumLeanAD/Rules/NumLean/MatMul.lean` (`Tensor.ofFn fun ji => A[ji.2, ji.1]`) becomes `A.transpose`
+  (`Tensor.getElem_transpose`), or, where the transpose feeds a product, one GEMM through
+  `conjTransposeMatMul`/`matMulConjTranspose` with no copy (AD G14).
 
 ## Phase 1 decisions
 
 - `Tensor.minEntry` is the negated max kernel (`-(x.mapMax fun v => -v)`), because rule 1 excludes a min field
   in `TensorKernelOps`.
+- `Tensor.transpose` is a copy by one gather (`View.extract` of the swap view, the `USize`-stride
+  `layoutGatherImpl`), not a no-copy view: a `View` has no entry access, so it could not carry `getElem_transpose`.
