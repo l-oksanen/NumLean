@@ -25,7 +25,7 @@ rank: `x.get i` rewrites to `x[i]` (`get_eq_getElem`, `get_ix1`, `get_ix2`), the
 `getElem_fin`, `getElem_fin₂`, the analogues of core's `Fin.getElem_fin`, which does not apply to
 this module's own `Fin` instances). The component laws are stated in that form (`getElem_ofFn`,
 `getElem_const` and their `Nat` forms here, the operations in `Ops.lean`, `Notation.lean`, …). The
-theorems `getElem_eq_get`, `getElem_fin_eq_get`, … unfold the instances, for `rw`.
+theorem `getElem_eq_get` unfolds the instance, for `rw`.
 
 At rank 2 the `Nat` forms take the bounds as two hypotheses `hi : i < m`, `hj : j < n`. They are
 side conditions of the rewrite (the bound of `x[i, j]` is one proof of the conjunction, from which
@@ -67,18 +67,6 @@ variable {r : Rank} {s : Shape r}
 /-! ### Unfolding the instances (for `rw`) -/
 
 theorem getElem_eq_get (x : STensor R s) (i : FinHTuple s) : x[i] = x.get i := rfl
-
-theorem getElem_fin_eq_get {n : Nat} (x : STensor R h(n)) (i : Fin n) :
-    x[i] = x.get (ix1 i) := rfl
-
-theorem getElem_nat_eq_get {n : Nat} (x : STensor R h(n)) (i : Nat) (h : i < n) :
-    x[i] = x.get (ix1 ⟨i, h⟩) := rfl
-
-theorem getElem_fin₂_eq_get {m n : Nat} (x : STensor R h(m, n)) (i : Fin m) (j : Fin n) :
-    x[i, j] = x.get (ix2 i j) := rfl
-
-theorem getElem_nat₂_eq_get {m n : Nat} (x : STensor R h(m, n)) (i j : Nat) (h : i < m ∧ j < n) :
-    x[i, j] = x.get (ix2 ⟨i, h.1⟩ ⟨j, h.2⟩) := rfl
 
 /-! ### The normal form `x[i]` -/
 

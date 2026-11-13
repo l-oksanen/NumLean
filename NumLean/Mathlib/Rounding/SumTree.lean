@@ -40,11 +40,6 @@ def depth : SumTree α → ℕ
   | leaf _ => 0
   | node l r => max l.depth r.depth + 1
 
-/-- Number of leaves. -/
-def numLeaves : SumTree α → ℕ
-  | leaf _ => 1
-  | node l r => l.numLeaves + r.numLeaves
-
 /-- `p` holds at every leaf. -/
 def All (p : α → Prop) : SumTree α → Prop
   | leaf a => p a
@@ -65,11 +60,6 @@ theorem eval_eq_sum_leaves {M : Type*} [AddCommMonoid M] (g : α → M) (t : Sum
   induction t with
   | leaf a => simp [eval, leaves]
   | node l r ihl ihr => simp [eval, leaves, ihl, ihr]
-
-theorem numLeaves_eq (t : SumTree α) : t.numLeaves = t.leaves.length := by
-  induction t with
-  | leaf a => simp [numLeaves, leaves]
-  | node l r ihl ihr => simp [numLeaves, leaves, ihl, ihr]
 
 /-- `p` holds at every leaf iff it holds for every element of `leaves`. -/
 theorem all_iff_forall_mem_leaves {p : α → Prop} (t : SumTree α) :

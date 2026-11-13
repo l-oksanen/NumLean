@@ -194,11 +194,6 @@ def GrowMargin (e : AdaptiveFloat F) (b : F) : Prop :=
 theorem growMargin_iff {e : AdaptiveFloat F} {b : F} :
     GrowMargin e b ↔ 2 * (|toReal b| + 2 * e.magSum) ≤ maxFinite F := Iff.rfl
 
-theorem growBound_nonneg (q : F) (xs : List F) : 0 ≤ growBound q xs := by
-  unfold growBound
-  have := Rounding.magSum_nonneg (xs.map toReal)
-  positivity
-
 /-- The margins of one step of the loop. -/
 theorem growBound_margins {q x : F} {xs : List F} (h : 2 * growBound q (x :: xs) ≤ maxFinite F) :
     2 * |toReal q| ≤ maxFinite F ∧ 2 * |toReal x| ≤ maxFinite F := by
@@ -228,28 +223,6 @@ theorem growStep {q x : F} {xs : List F} (hq : ROps.IsFinite q) (hx : ROps.IsFin
   obtain ⟨hA, hB⟩ := growBound_margins hm
   obtain ⟨hs, ht, hsum, -⟩ := twoSum_spec hq hx hA hB
   exact ⟨hs, ht, hsum, (by linarith [growBound_fst_twoSum_le (xs := xs) hq hx hA hB])⟩
-
-/-- Every element of `growList q xs` is finite. -/
-theorem isFinite_of_mem_growList {q : F} {xs : List F} (hq : ROps.IsFinite q)
-    (hxs : ∀ x ∈ xs, ROps.IsFinite x) (hm : 2 * growBound q xs ≤ maxFinite F) :
-    ∀ y ∈ growList q xs, ROps.IsFinite y := by
-  induction xs generalizing q with
-  | nil =>
-    intro y hy
-    unfold growList at hy
-    split_ifs at hy
-    · rw [List.mem_singleton.1 hy]; exact hq
-    · simp at hy
-  | cons x xs ih =>
-    intro y hy
-    obtain ⟨hs, ht, -, hm'⟩ := growStep hq (hxs x (by simp)) hm
-    unfold growList at hy
-    simp only at hy
-    split_ifs at hy
-    · rcases List.mem_cons.1 hy with rfl | hy
-      · exact ht
-      · exact ih hs (fun z hz => hxs z (List.mem_cons_of_mem _ hz)) hm' y hy
-    · exact ih hs (fun z hz => hxs z (List.mem_cons_of_mem _ hz)) hm' y hy
 
 /-- `growList` is exact: it sums to `toReal q` plus the sum of the list. -/
 theorem sum_growList {q : F} {xs : List F} (hq : ROps.IsFinite q)
