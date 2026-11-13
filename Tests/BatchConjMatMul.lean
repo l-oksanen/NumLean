@@ -76,9 +76,7 @@ example (A : ℂ^[3, 4]) (B : ℂ^[5, 4]) :
 
 /-! ### Run time -/
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"batch/conj matmul test failed: {name}"
+open NumLean.Tests.Util
 
 /-- The scalar type of a run: pseudo-random entries, the bit patterns of a scalar, and whether
 `star` is the identity. -/

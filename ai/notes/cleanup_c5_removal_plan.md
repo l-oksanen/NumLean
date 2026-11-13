@@ -76,6 +76,13 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
 - **R5 (benchmarks do not compile): stale.** `lake build floatArrayTensorBenchmark forAllBenchmark` succeeds at
   this commit with no warnings; no code was changed and neither benchmark was deleted.
 
+## Test helper `check`
+
+The 22 per-file copies of `check (name : String) (ok : Bool)` are replaced by `NumLean.Tests.Util.check`. The
+per-suite failure prefixes (e.g. `Axpy eval failed: <name>`) are unified into `test failed: <name>`. This changes
+the failure text only; passing output is unchanged. `Complex64NativeKernels` and `HasFlatReprOfFlatFn` keep
+their own `check` (different signature).
+
 ## Phase 1: Repository hygiene
 
 - **Lakefile** (R1): remove `lean_lib Tests.TensorIndexRangeIterators` and `Tests.TensorIndexIteratorCompiler`

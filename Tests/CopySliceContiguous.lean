@@ -73,10 +73,6 @@ def broadcast4 (off : Nat) (h : off < 20 := by omega) : Layout h(4) h(20) where
     simp [HTupleMap.eval, HTuple.dot, HTuple.dotWith]
     omega
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"copySlice test failed: {name}"
-
 section Generic
 
 variable {Ks K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [TensorType Ks] [BEq K]

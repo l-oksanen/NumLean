@@ -4,6 +4,8 @@ public import NumLean
 public meta import NumLean.Data.Scalars.Float64.RealModel
 public meta import NumLean.Data.Tensor.Algebra.Ops
 public meta import NumLean.Data.Tensor.Algebra.Lawful
+public import Tests.Util
+public meta import Tests.Util
 
 @[expose] public section
 
@@ -67,9 +69,7 @@ example {R X : Type} [SMul R X] [Add X] : @LawfulAxpy R X _ _ (Axpy.ofSMulAdd R 
 def flat4 (x : Float^[4]) : Array Float :=
   #[x[0], x[1], x[2], x[3]]
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"Axpy eval failed: {name}"
+open NumLean.Tests.Util
 
 def run : IO Unit := do
   let x : Float^[4] := ⊞[1.0, 2, 3, 4]

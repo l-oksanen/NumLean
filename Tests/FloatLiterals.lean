@@ -3,6 +3,8 @@ module
 public import NumLean
 public meta import NumLean.Data.Scalars.Float32.Algebra
 public meta import NumLean.Data.Scalars.Complex64.Algebra
+public import Tests.Util
+public meta import Tests.Util
 
 @[expose] public section
 
@@ -158,9 +160,7 @@ def bits64 (q : ℚ) : UInt64 := (q : Float).toBits
 
 def bits32 (q : ℚ) : UInt32 := (q : Float32).toBits
 
-def check (name : String) (ok : Bool) : IO Unit :=
-  unless ok do
-    throw <| IO.userError s!"FloatLiterals eval failed: {name}"
+open NumLean.Tests.Util
 
 def run : IO Unit := do
   for c in decCases do

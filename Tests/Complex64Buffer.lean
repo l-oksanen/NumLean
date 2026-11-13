@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Tensor.Basic
+public import Tests.Util
 
 /-! Packed `Complex64` storage: `Buffer Complex64` stores interleaved `re, im` doubles, 16 bytes
 per element.  The `ArrayType` operations (`replicate`, `set`, `swap`, `push`, `pop`, `append`) are
@@ -58,9 +59,7 @@ def hasElems (xs : B) (ys : Array Complex64) : Bool :=
         (xs.get i h).re == ys[i]!.re && (xs.get i h).im == ys[i]!.im
       else false
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"Complex64 packed-operation test failed: {name}"
+open NumLean.Tests.Util
 
 def setD (xs : B) (i : Nat) (x : Complex64) : B :=
   if h : i < xs.size then xs.set i x h else xs

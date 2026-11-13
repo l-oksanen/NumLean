@@ -95,10 +95,6 @@ run_meta do
 
 end IR
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"*ᵥ without zero fill test failed: {name}"
-
 /-- A scalar type of a test run: its pseudo-random values and bit patterns. -/
 structure TestScalar (Ks K : Type) [ArrayType Ks K] [HasDefaultFlatRepr K Ks] where
   val : (seed i : Nat) → K

@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public import Tests.Util
 
 @[expose] public section
 
@@ -28,9 +29,7 @@ example (x : ℝ) : ROps.isNaN x = false := rfl
 example (x : ℝ) : ROps.IsFinite x := rfl
 example (x : ℝ) : ROps.isInf x = false := rfl
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"RealFunctions eval failed: {name}"
+open NumLean.Tests.Util
 
 /-- Generic checks at a float type, tolerance `tol`. -/
 def runAt {R : Type} [ROps R] [ToString R] (tag : String) (tol : R) : IO Unit := do

@@ -32,10 +32,6 @@ theorem injective_rank00 {n : Nat} (f : Layout (h().prod h()) h(n)) : f.Injectiv
 def at1 (n off : Nat) (h : off < n := by omega) : Layout h(1) h(n) :=
   FinHTupleMap.strided1D off 1 (by omega)
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"rank-0 kernel test failed: {name}"
-
 section Generic
 
 variable {Ks K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K] [Star K]

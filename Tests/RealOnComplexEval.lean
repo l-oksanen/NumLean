@@ -23,9 +23,6 @@ def f64s : List Float := [0, 1, -2, 0.25, 3]
 def c32s : List Complex32 := [⟨1, 2⟩, ⟨-3, 0.5⟩, ⟨0, 0⟩, ⟨4, -8⟩]
 def f32s : List Float32 := [0, 1, -2, 0.25, 3]
 
-def check (name : String) (ok : Bool) : IO Unit :=
-  unless ok do throw (IO.userError s!"real-on-complex check failed: {name}")
-
 def run : IO Unit := do
   check "c64 axpy" <|
     f64s.all fun a => c64s.all fun x => c64s.all fun y =>

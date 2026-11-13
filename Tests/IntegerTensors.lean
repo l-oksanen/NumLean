@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Tensor.Basic
+public import Tests.Util
 
 /-!
 Integer tensors on packed `Buffer T`: `Tensor.ofFn`, `x[i]`, `x[i] := v` and `Tensor.replicate` at
@@ -15,8 +16,7 @@ namespace NumLean.Tests.IntegerTensors
 
 open NumLean
 
-def check (name : String) (ok : Bool) : IO Unit :=
-  unless ok do throw (IO.userError s!"integer tensor check failed: {name}")
+open NumLean.Tests.Util
 
 /-- `ofFn`, element reads, an element update on a shared tensor, and `replicate`. -/
 def tensorChecks {T : Type} {m : Nat} [ByteRepr T m] [NeZero m] [HasDefaultFlatRepr T (Buffer T)]

@@ -47,4 +47,8 @@ def refOffsets (off : Nat) : List (Nat × Nat) → List Nat
 def offsets {r : Rank} {shape : Shape r} {n : Nat} (map : Layout shape h(n)) : List Nat :=
   refOffsets map.offset.toScalar (shape.toList.zip (map.stride.toList.map (·.toScalar)))
 
+/-- Fails the test with `test failed: <name>` unless `ok` holds. -/
+def check (name : String) (ok : Bool) : IO Unit := do
+  unless ok do throw <| IO.userError s!"test failed: {name}"
+
 end NumLean.Tests.Util

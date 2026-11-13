@@ -36,10 +36,6 @@ set_option backward.do.legacy false
 open NumLean Tensor
 open NumLean.Tests.Util
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"GEMM batch/conj test failed: {name}"
-
 /-- The scalar type of a test run: random tensors, the bit patterns of a scalar, a `NaN`, and
 whether `star` is the identity. -/
 structure TestScalar (Ks K : Type) [ArrayType Ks K] [HasDefaultFlatRepr K Ks] where

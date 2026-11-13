@@ -36,10 +36,6 @@ set_option backward.do.legacy false
 open NumLean Tensor
 open NumLean.Tests.Util
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"slice range ops test failed: {name}"
-
 def mk (n seed : Nat) : Float^[n] :=
   Tensor.ofFn fun i => rand seed i.val
 

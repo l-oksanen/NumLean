@@ -6,6 +6,8 @@ public meta import NumLean.Data.Scalars.Float64.Algebra
 public meta import NumLean.Data.Scalars.Float64.RealModel
 public meta import NumLean.Data.Tensor.Algebra.Ops
 public meta import NumLean.Data.Tensor.Algebra.VMul
+public import Tests.Util
+public meta import Tests.Util
 
 @[expose] public section
 
@@ -24,9 +26,7 @@ def flat2 (x : Float^[2]) : Array Float :=
 def flat22 (x : Float^[2, 2]) : Array Float :=
   #[x[0, 0], x[0, 1], x[1, 0], x[1, 1]]
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"Float64 tensor algebra eval failed: {name}"
+open NumLean.Tests.Util
 
 def stridedViewAdd : Float^[6, 10] :=
   let A : Float^[6, 10] := 0

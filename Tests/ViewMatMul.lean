@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public import Tests.Util
 
 @[expose] public section
 
@@ -19,9 +20,7 @@ namespace NumLean.Tests.ViewMatMul
 
 open NumLean NumLean.Tensor
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"View *ᵥ test failed: {name}"
+open NumLean.Tests.Util
 
 /-! ### Exact arithmetic: the equalities at `ℝ` -/
 

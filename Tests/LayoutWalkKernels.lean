@@ -33,10 +33,6 @@ set_option backward.do.legacy false
 open NumLean Tensor
 open NumLean.Tests.Util
 
-def check (name : String) (ok : Bool) : IO Unit := do
-  unless ok do
-    throw <| IO.userError s!"layout walk kernel test failed: {name}"
-
 def mkComplex (n seed : Nat) : Tensor Complex64 (Fin n) :=
   Tensor.ofFn fun i => ⟨rand seed (2 * i.val), rand seed (2 * i.val + 1)⟩
 
