@@ -14,16 +14,13 @@ skipped.
 Base: master with `cleanup_c5_removal_plan.md` merged. Never `lake update`, never `lake clean`, never build
 Mathlib (it is cached).
 
-## Owner decisions (2026-11-13)
+## Owner decisions (2026-11-13, fixed)
 
 1. The declarations kept by decision 1 of `cleanup_c5_removal_plan.md` stay as they are.
 2. **Out of scope, left for later** (design experiments with their own benchmark gates): the Tensor products
    defined as the View products (A2), one kernel expression tree instead of two (K14), `Buffer.ofUFn.loop` through
    `mapUIdx.loop` (T5), generic bodies for the `Complex64`/`Complex32` functions (S2).
 3. Per-type scalar binding tables stay plain: no macro, no builder (as in C4).
-
-Manager defaults (the owner asked for a recommendation and has not confirmed; stop with a decision question if
-one turns out wrong):
 
 4. **`*_conj_eq` and `*New_eq_*` (A3): the class level is the API.** The statements in
    `Interfaces/TensorAlgebra.lean` (namespace `TensorRingOps`) stay and stay documented. The `Vector.*` statements
@@ -90,7 +87,7 @@ library (search for the old names: none left); the view benchmark within noise.
 - **A1** the entry of a cast GEMM/GEMV output, proved three to four times in `Equiv.lean`, `BatchConjMatMul.lean`,
   `MatrixRounding.lean`, `ViewMatMul.lean`: one `Data/Tensor/Algebra/Internal/ProductEntries.lean` (output
   position for `i : I`, operand reads), all private users call it.
-- **A3** by default 4 above.
+- **A3** by decision 4 above.
 - **A6** the real rounding proof repeats one 12-line block six times; the complex twin already has the helper.
 - **A12** *run-time, unsafe*. The native `Complex64` wrappers repeat the descriptor code for gemv/gemvNew and
   gemm/gemmNew: one descriptor builder. The GEMM benchmark at `Complex64` before and after.

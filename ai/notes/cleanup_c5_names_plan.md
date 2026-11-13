@@ -9,10 +9,9 @@ Mathlib's theorem naming, dot notation, no history words.
 
 Base: master with `cleanup_c5_dedup_plan.md` merged. Never `lake update`, never `lake clean`, never build Mathlib.
 
-## Owner decisions (2026-11-13)
+## Owner decisions (2026-11-13, fixed)
 
-The owner asked for a recommendation on all of them and **has not confirmed**; these are the manager's defaults.
-Stop with a decision question if a default turns out wrong while working.
+Recommended by the manager and confirmed by the owner. Stop with a decision question only where a phase says so.
 
 1. **`get_tensor*` → `getElem_tensor*`** (A8): statements about `x[idx]` are named `getElem_…`, as in core and
    Mathlib and as the `Vector.*` level already does. Includes `TensorKernelOps.get_tensorMap`, `get_tensorZip`,
@@ -42,11 +41,11 @@ Stop with a decision question if a default turns out wrong while working.
 
 Workflow-step-build: changed
 
-- Default 1: `get_tensor*` → `getElem_tensor*` at the class and `ArrayType` levels (about 75 occurrences), and
+- Decision 1: `get_tensor*` → `getElem_tensor*` at the class and `ArrayType` levels (about 75 occurrences), and
   the kernel twins. The four spellings A8 lists become one scheme: `getElem_tensorX` at an index,
   `getElem_tensorX_eval` at `ymap i`; `atLayout_tensorX` stays where the statement is about `atLayout`.
-- Default 2: the docstring.
-- Default 4: `Scalars/*/Kernel.lean` → `CNames.lean` (`scripts/mv`).
+- Decision 2: the docstring.
+- Decision 4: `Scalars/*/Kernel.lean` → `CNames.lean` (`scripts/mv`).
 - Test files named after something else than their subject (K11: `Tests/TensorKernel.lean` tests `Tensor.map`,
   and the others the entry lists): `scripts/mv` to the subject's name; `lakefile.lean` and `Tests.lean` follow.
 - Small names: `twoProd_hunder`; `mul_aux_0…3` (G12) get names that say what they state; `instROpsOfRCLikeReal`;
@@ -61,7 +60,7 @@ repository (search, `ai/notes/` excepted); tests unchanged.
 
 Workflow-step-build: changed
 
-- Default 3: the 15 classes of `Interfaces/Algebra/{Group,Ring,Field}` are declared in `NumLean`; the `export` in
+- Decision 3: the 15 classes of `Interfaces/Algebra/{Group,Ring,Field}` are declared in `NumLean`; the `export` in
   `Interfaces/Algebra.lean` and every `open Interfaces.Algebra` (57 files mention the namespace) go; qualified
   names such as `NumLean.Interfaces.Algebra.LawfulMonoidOps.mul_comm` become `LawfulMonoidOps.mul_comm`.
 - Check for clashes with Mathlib names that become visible once the namespace is flat (`NumLean.Algebra…`,
@@ -73,7 +72,7 @@ unchanged; `Tests/BridgeRoundTrip.lean` unchanged.
 
 ## Phase 3: Orders on products
 
-- Default 5: remove `instLT`, `instLE` on `α × β` and `lt_mk`, `le_mk` from `Data/Prod/Order.lean`. Every use
+- Decision 5: remove `instLT`, `instLE` on `α × β` and `lt_mk`, `le_mk` from `Data/Prod/Order.lean`. Every use
   site of `<`/`≤` on a product that meant the lexicographic order says so (`<ˡ`, `≤ˡ`); one that meant the
   position in the linearization uses `toFin`.
 - The module docstring of `Data/Prod/Order.lean` says which orders exist and that none is the default; the
