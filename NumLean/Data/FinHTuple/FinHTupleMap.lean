@@ -618,7 +618,7 @@ theorem indexFun_injective {m} {f : FinHTupleMap src h(m)} (hf : f.Injective) :
     apply hf
     apply FinHTuple.ext
     apply HTuple.toScalar_injective
-    simpa [FinHTuple.equivZeroRange, indexFun] using hij
+    simpa [FinHTuple.equivZeroRange, FinHTuple.ofEntry, indexFun] using hij
   exact congrArg FinHTuple.val hfin
 
 theorem mem_rangeNat_iff_mem_range_indexFun {m}

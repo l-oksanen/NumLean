@@ -89,6 +89,10 @@ Mathlib (it is cached).
   is `mem_zero_prod_iff.2 ⟨_, _⟩`; the pasted blocks in `ForAllIn.lean`/`Fold.lean`/`RangeIterator.lean` are
   `mem_prod_iff.2 ⟨_, _⟩`, the leaf uses `mem_leaf_iff`, the unit uses `mem_iff_le_lt.2 ⟨True.intro, True.intro⟩`.
   `Enum.Valid` (`RangeIterator.lean`, the `Enum` membership) is a different predicate and stays.
+  **Done** (s7): deleted `HTuple.Range.mem_rco_iff` (public name removed; `mem_iff_le_lt` stays) and the private
+  `zero_elementwiseLE_nat` (`mem_zero_iff_lt` uses `HTuple.elementwiseLE_zero_nat`); `val_mem_zero_shape` keeps its
+  statement with the one-line proof `mem_zero_iff_lt.2 i.isLt`; `FinHTuple.ofEntry` moved from `Fold.lean` to
+  `Basic.lean` (same name and body) and `equivZeroRange.toFun := ofEntry`.
 - **Small restatements** (A16, H17, K8): `eval_unitBatch_prod` (= `FinHTupleMap.eval_unitBatch`), `toReal_star'`,
   `rnorm_eq_norm`, `mem_rcoNativeEntries` (= `LawfulRcoNativeStep.mem_entries`), `Pretty.joinSep`
   (= `String.intercalate`); the scalar lemmas `neg_neg_exact`, `min_eq_neg_max_neg` of `MaxEntry.lean` move next

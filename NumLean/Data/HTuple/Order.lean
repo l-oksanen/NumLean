@@ -502,23 +502,11 @@ theorem mem_rcc_iff {p : Profile} [LE α]
     {idx : HTuple α p} {lo hi : HTuple α p} :
     idx ∈ (lo...=hi) ↔ lo ≤ₑ idx ∧ idx ≤ₑ hi := Iff.rfl
 
-@[grind =, grind_htuple_order =]
-theorem mem_rco_iff {p : Profile} [LT α] [LE α]
-    {idx : HTuple α p} {lo hi : HTuple α p} :
-    idx ∈ (lo...hi) ↔ lo ≤ₑ idx ∧ idx <ₑ hi := Iff.rfl
-
-private theorem zero_elementwiseLE_nat : {p : Profile} → (idx : HTuple Nat p) →
-    (0 : HTuple Nat p) ≤ₑ idx
-  | .unit, .unit => True.intro
-  | .leaf, .leaf idx => Nat.zero_le idx
-  | .prod _ _, .prod idx₀ idx₁ =>
-      ⟨zero_elementwiseLE_nat idx₀, zero_elementwiseLE_nat idx₁⟩
-
 @[simp, grind =, grind_htuple_order =]
 theorem mem_zero_iff_lt {p : Profile} {idx shape : HTuple Nat p} :
     idx ∈ ((0 : HTuple Nat p)...shape) ↔ idx <ₑ shape := by
   rw [mem_iff_le_lt]
-  exact ⟨fun h => h.2, fun h => ⟨zero_elementwiseLE_nat idx, h⟩⟩
+  exact ⟨fun h => h.2, fun h => ⟨elementwiseLE_zero_nat idx, h⟩⟩
 
 @[simp, grind =, grind_htuple_order =]
 theorem mem_leaf_iff {α : Type u} [LE α] [LT α] {idx lo hi : α} :

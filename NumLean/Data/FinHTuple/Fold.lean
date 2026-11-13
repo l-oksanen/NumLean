@@ -62,17 +62,11 @@ private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommM
     | mk idx hmem =>
         have hfin : (equivFin ns).symm (e ⟨idx, hmem⟩) = equivZeroRange ns ⟨idx, hmem⟩ := by
           simp [e, zeroRangeEquivFin]
-        simp [hfin, equivZeroRange]
+        simp [hfin, equivZeroRange, ofEntry]
 
 section EntriesZeroRange
 
 open Classical
-
-/-- An entry of the enumeration `entries (0...ns)` as a bounded tuple. -/
-@[inline]
-def ofEntry {p : HTuple.Profile} {ns : HTuple Nat p}
-    (j : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)}) : FinHTuple ns :=
-  ⟨j.1, (HTuple.Range.lt_of_mem_zero_range j.2)⟩
 
 private theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
     (ns : HTuple Nat p) (g : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
