@@ -23,7 +23,7 @@ elementwise kernels are one expression at each output position (`ArrayType.atLay
 bounded by the single-step bounds of `NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are
 an affine loop (`Rounding.affine_foldl_mul_error_le`), or the scaled loop
 `Rounding.scaled_foldl_mul_error_le` for `beta = none`. The conjugation flags are rewritten away with
-`star x = x` (`tensorGemv_conj_eq`, `tensorGemm_conj_eq`: the flags change nothing at a real scalar).
+`simp only [starIf, LawfulRoundingROps.star_eq, ite_self]`.
 -/
 
 namespace NumLean
@@ -166,65 +166,6 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
     dsimp only at key
     rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks p,
       FinHTuple.sum_map_entries_ofEntry ks (fun j => |p j|)] at key
-
-/-! ### The conjugation flags at real scalars -/
-
-/-- At a real scalar `star` is the identity, so the conjugation flags of `tensorGemv` change
-nothing. -/
-theorem tensorGemv_conj_eq {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : R) (beta : Option R)
-    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn))
-    (y : Tensor R (Fin yn)) (ymap : Layout rows h(yn)) (hymap : ymap.Injective) :
-    tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap hymap =
-      tensorGemv (Ks := Ks) false alpha beta A amap x xmap y ymap hymap := by
-  apply Tensor.toVector_injective
-  simp only [toVector_tensorGemv]
-  exact Vector.tensorGemv_conj_eq LawfulRoundingROps.star_eq conjA alpha beta A.toVector amap
-    x.toVector xmap y.toVector ymap hymap
-
-/-- At a real scalar `star` is the identity, so the conjugation flags of `tensorGemm` change
-nothing. -/
-theorem tensorGemm_conj_eq {an bn cn : Nat} {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : R) (beta : Option R)
-    (A : Tensor R (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : Tensor R (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : Tensor R (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
-    (hcmap : cmap.Injective) :
-    tensorGemm (Ks := Ks) conjA conjB alpha beta A amap B bmap C cmap hcmap =
-      tensorGemm (Ks := Ks) false false alpha beta A amap B bmap C cmap hcmap := by
-  apply Tensor.toVector_injective
-  simp only [toVector_tensorGemm]
-  exact Vector.tensorGemm_conj_eq LawfulRoundingROps.star_eq conjA conjB alpha beta A.toVector
-    amap B.toVector bmap C.toVector cmap hcmap
-
-/-- At a real scalar `star` is the identity, so the conjugation flag of `tensorGemvNew` changes
-nothing. -/
-theorem tensorGemvNew_conj_eq {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : R)
-    (A : Tensor R (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn)) :
-    tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap =
-      tensorGemvNew (Ks := Ks) false alpha A amap x xmap := by
-  apply Tensor.toVector_injective
-  simp only [toVector_tensorGemvNew]
-  exact Vector.tensorGemvNew_conj_eq LawfulRoundingROps.star_eq conjA alpha A.toVector amap
-    x.toVector xmap
-
-/-- At a real scalar `star` is the identity, so the conjugation flags of `tensorGemmNew` change
-nothing. -/
-theorem tensorGemmNew_conj_eq {an bn : Nat} {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : R)
-    (A : Tensor R (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : Tensor R (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    tensorGemmNew (Ks := Ks) conjA conjB alpha A amap B bmap =
-      tensorGemmNew (Ks := Ks) false false alpha A amap B bmap := by
-  apply Tensor.toVector_injective
-  simp only [toVector_tensorGemmNew]
-  exact Vector.tensorGemmNew_conj_eq LawfulRoundingROps.star_eq conjA conjB alpha A.toVector amap
-    B.toVector bmap
 
 end ArrayType
 

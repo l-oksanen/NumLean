@@ -254,6 +254,14 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   `MatrixRounding.lean`, `ViewMatMul.lean`: one `Data/Tensor/Algebra/Internal/ProductEntries.lean` (output
   position for `i : I`, operand reads), all private users call it.
 - **A3** by decision 4 above.
+  **Done** (s5): deleted `ArrayType.tensorGemv_conj_eq`, `tensorGemm_conj_eq`, `tensorGemvNew_conj_eq`,
+  `tensorGemmNew_conj_eq` (59 lines of `Data/ArrayType/TensorRounding.lean`, with the section heading) and
+  `ArrayType.tensorGemvNew_eq_tensorGemv`, `tensorGemmNew_eq_tensorGemm` (30 lines of
+  `Data/ArrayType/TensorAlgebra.lean`). The whole-word search over NumLean, Tests, Benchmarks, SciLean, SciLeanFEM,
+  SciLeanFMM, SciLeanAMR, SciLeanGeometry, NumLeanOpenCL, NumLeanSparse, NumLeanSpecialFunctions and
+  ~/Documents/sympert found no user outside the `Vector.*` / `TensorRingOps.*` statements themselves, so none was
+  kept. The module docstring of `TensorRounding.lean` and the README paragraph on conjugation flags now name only
+  the two levels `Vector.*` and `TensorRingOps.*`.
 - **A6** the real rounding proof repeats one 12-line block six times; the complex twin already has the helper.
 - **A12** *run-time, unsafe*. The native `Complex64` wrappers repeat the descriptor code for gemv/gemvNew and
   gemm/gemmNew: one descriptor builder. The GEMM benchmark at `Complex64` before and after.

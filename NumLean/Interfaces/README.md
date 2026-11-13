@@ -446,8 +446,8 @@ library code.
 Transposition is not a flag: it stays a matter of the layout (a column-major layout reads the
 transpose). At real scalars the flags change nothing, which is stated as `tensorGemm_conj_eq`,
 `tensorGemv_conj_eq` and their `New` forms `tensorGemmNew_conj_eq`, `tensorGemvNew_conj_eq`, with
-`hstar : ∀ x, star x = x` as the first argument, at three levels: `Vector.*` (the specification),
-`TensorRingOps.*` (under `LawfulTensorRingOps`) and `ArrayType.*` (from `LawfulRoundingROps.star_eq`).
+`hstar : ∀ x, star x = x` as the first argument, at two levels: `Vector.*` (the specification) and
+`TensorRingOps.*` (under `LawfulTensorRingOps`).
 An instance at a real scalar may ignore the flags and discharge its law with the `Vector` lemma.
 
 **`beta : Option K`.** `some β` is `alpha • (A B) + β • C`. `none` makes `C` a destination only: it
