@@ -155,7 +155,7 @@ lean_exe tests where
 
 lean_lib Tests.HTupleRangeIterators where
 
-lean_lib Tests.VectorRangeIterators where
+lean_lib Tests.HTupleRangeRank3 where
 
 lean_lib Tests.TupleOrderNotation where
 

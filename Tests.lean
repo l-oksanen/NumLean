@@ -127,7 +127,7 @@ public import Tests.TensorReductions
 public import Tests.TensorReshape
 public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
-public import Tests.VectorRangeIterators
+public import Tests.HTupleRangeRank3
 public import Tests.RealOnComplexEval
 public import Tests.ComplexOf
 public import Tests.Rounding
