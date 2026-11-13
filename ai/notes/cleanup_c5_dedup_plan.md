@@ -253,6 +253,20 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
 - **A1** the entry of a cast GEMM/GEMV output, proved three to four times in `Equiv.lean`, `BatchConjMatMul.lean`,
   `MatrixRounding.lean`, `ViewMatMul.lean`: one `Data/Tensor/Algebra/Internal/ProductEntries.lean` (output
   position for `i : I`, operand reads), all private users call it.
+  **Done** (s10): new `NumLean/Data/Tensor/Algebra/Internal/ProductEntries.lean` (imports `VMul.lean`, imported
+  by `Equiv.lean` and the hand-kept `Data/Tensor/Algebra.lean`; no ring law, the output positions take only
+  `[RingOps R] [Star R] [TensorRingOps Rs R]`). Public names: the output positions `Tensor.getElem_gemvOut`,
+  `getElem_gemmOutUnit`, `getElem_gemmOut` (entry `i`, `(i, l)`, `(s, i, l)` of the cast output, for indices of
+  the tensor's own index types, equals the kernel output at the leaf tuples of `toFin i`, …; then
+  `get_tensorGemvNew`/`get_tensorGemmNew` or the rounding laws apply) and the operand reads
+  `getElem_flat_cast`, `getElem_flat_id_cast`, `getElem_flat_rowMajor_cast`, `getElem_flat_colMajor_cast`
+  (`Fin` indices, the summation index as `fromFin`). `MatrixRounding.lean` loses its `IndexLemmas` section (the six
+  private lemmas `getElem_flat_of_layout_eq`, `getElem_flat_cast`, `getElem_flat_layout_id_cast`,
+  `getElem_flat_rowMajor_cast`, `getElem_matVecMul_eq_tensorGemvNew`, `getElem_matMul_eq_tensorGemmNew`, 94
+  lines); its private `matVecMul_entry_error_le`/`matMul_entry_error_le` now take `i : I` (so the public proofs
+  lose their `fromFin_toFin` step) and call `getElem_gemvOut`/`getElem_gemmOutUnit`. File 530 -> 437 lines, new
+  module 162 lines (most of it the general statements, the column-major read and `getElem_gemmOut`, which the
+  remaining users `Equiv.lean`, `BatchConjMatMul.lean` take up in part 2). Public statements unchanged.
 - **A3** by decision 4 above.
   **Done** (s5): deleted `ArrayType.tensorGemv_conj_eq`, `tensorGemm_conj_eq`, `tensorGemvNew_conj_eq`,
   `tensorGemmNew_conj_eq` (59 lines of `Data/ArrayType/TensorRounding.lean`, with the section heading) and
