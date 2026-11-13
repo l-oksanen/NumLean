@@ -275,6 +275,39 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   200-270 ms; faster, not slower.
 - **A12** *run-time, unsafe*. The native `Complex64` wrappers repeat the descriptor code for gemv/gemvNew and
   gemm/gemmNew: one descriptor builder. The GEMM benchmark at `Complex64` before and after.
+  **Done** (s9): `Complex64.gemvNativeOn` and `gemmNativeOn` in `Data/Scalars/Complex64/NativeTensorAlgebra.lean`
+  build the descriptor and make the `Native.gemv`/`Native.gemm` call once per kernel, on the destination bytes and
+  layout they are given and `beta : Option Complex64` (`hasBeta := beta.isSome`, `β := beta.getD ⟨0, 0⟩`, the
+  generic backend's `gemvRun`/`gemmRun` pattern); the four wrappers are 2-5 lines (`Native` ones pass
+  `Buffer.unsafeToByteArray y.data` and `ymap`, the `New` ones `none`, `Bytes.allocUninit (n * 16)` and
+  `rowMajorMap …`). Descriptor order and capacity, flags and β parts are those of the old code, and the trust
+  paragraphs stay on the four wrappers. The file is 154 -> 159 lines (two builders with docstrings replace the
+  four copies of the descriptor code). `lake build NumLeanAll Tests` (no warnings) and `lake test` pass, including
+  `Complex64NativeKernels`, `GemmBatchConj`, `Complex64TensorAlgebraEval`; the `guard` lines of
+  `gemmBatchConjBenchmark --lines new` and `--lines ref` are equal, and equal to those of the binary before the
+  change.
+  Benchmarks, `taskset -c 11`, min and median over 6 alternating runs of the two binaries (machine load 5-8, shared:
+  single runs vary by a factor 2 for the same binary; `gemmBatchConjBenchmark --lines new`, `_c64` kernels, native
+  instance, and the `native` column of `complex64GemvBenchmark`):
+
+  | kernel                | before min | before med | after min | after med |
+  |-----------------------|-----------:|-----------:|----------:|----------:|
+  | bmm_small_c64 (ms)    | 6.3        | 10.9       | 6.15      | 10.6      |
+  | bmm_large_c64 (ms)    | 207        | 398        | 233       | 301       |
+  | conj_tn_c64 (ms)      | 5.24       | 11         | 3.58      | 5.48      |
+  | conj_nt_c64 (ms)      | 4.17       | 8.07       | 4.03      | 5.5       |
+  | matmul_c64 (ms)       | 3.3        | 7.02       | 3.65      | 5.96      |
+  | matmul_thin_c64 (ms)  | 3.46       | 8.34       | 3.41      | 6.55      |
+  | native GEMV 1x1 (µs)  | 0.148      | 0.304      | 0.105     | 0.225     |
+  | native GEMV 10x10     | 0.264      | 0.551      | 0.226     | 0.463     |
+  | native GEMV 32x32     | 1.19       | 2.21       | 1.02      | 1.51      |
+  | native GEMV 256x256   | 57.8       | 96.9       | 51.9      | 82.3      |
+  | native GEMM 10x10     | 1.87       | 2.72       | 1.82      | 3.01      |
+  | native GEMM 32x32     | 29.5       | 35.3       | 32.4      | 73        |
+  | native GEMM 256x256   | 14800      | 17800      | 15300     | 26000     |
+
+  All rows are within the run-to-run noise (the largest minimum change, `bmm_large_c64` 207 -> 233 ms, is inside the
+  spread of the before runs, 207-398 ms).
 - **A13** `StridedTensorAlgebra.lean`: the conjugation dispatch written twice becomes one function. *Run-time*.
   **Done** (s8): `gemvDispatch (conjA : Bool) (k : (K → K) → Ks)` and `gemmDispatch (conjA conjB : Bool)
   (k : (K → K) → (K → K) → Ks)` in `Data/ArrayType/StridedTensorAlgebra.lean` hold the only `match conjA` and `match
