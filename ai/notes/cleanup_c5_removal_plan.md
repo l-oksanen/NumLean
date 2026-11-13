@@ -46,6 +46,31 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
    `scripts/codegen_check.py` pass unchanged.
 5. **No downstream edits.** A removed public name that a downstream snapshot uses is a wrong finding (rule 1).
 
+## Umbrella script
+
+`scripts/fix-imports.sh` regenerates the import lists of the umbrella modules and nothing else (no
+`importignore`, no `NumLeanExperimental.lean`, no `NumLeanAll.lean`, no `Tests.lean`).
+
+1. **Umbrellas** are the root `NumLean.lean` (imports every module under `NumLean/`, recursively) and every
+   `NumLean/**/Foo.lean` with a sibling directory `Foo/` (imports the direct `Foo/*.lean` modules, plus,
+   recursively, the modules of every subdirectory `Foo/Bar/` that has no `Foo/Bar.lean`: the nearest umbrella
+   imports them).
+2. **Module detection:** a file is a module if its first line outside a leading comment is `module`; only
+   modules are imported.
+3. **Content of its own:** after removing comments, a file with anything besides `module`, import lines and
+   `@[expose] public section` is skipped and reported on stderr (at HEAD `Meta/HierarchyGraph.lean`,
+   `Data/Vector/TensorType.lean`, `Interfaces/Algebra.lean`, `Interfaces/Algebra/RNorm.lean`).
+4. **Hand-kept umbrellas:** the `HAND_KEPT` array of the script lists umbrellas whose imports deliberately
+   differ from their directory, each with a reason. The script skips and reports them. At HEAD: `Meta`,
+   `Tactic/ApplyRuleSets`, `Data/{HTuple,ArrayType,Tensor,Vector,Prod,Buffer,ByteRepr}`, `Data/Tensor/Algebra`,
+   `Data/Scalars/{Complex32,Complex64}`, `Meta/{ForAll,Visualize}`, `Interfaces/Fold` (`Buffer` omits
+   `Buffer.TensorKernel`: import cycle). **Layout Phase 7 replaces them and empties the list.**
+5. **Writing:** if an umbrella's set of imported modules equals the generated set, the file is left byte for
+   byte unchanged (this keeps unsorted but correct umbrellas, docstrings and the `public meta import`s of
+   `Interfaces/Kernel.lean`). Otherwise only the import lines are replaced by the generated list, sorted with
+   `LC_ALL=C`, and a module that had a `public meta import` keeps it. On a clean checkout the script changes
+   nothing.
+
 ## Phase 1: Repository hygiene
 
 - **Lakefile** (R1): remove `lean_lib Tests.TensorIndexRangeIterators` and `Tests.TensorIndexIteratorCompiler`
