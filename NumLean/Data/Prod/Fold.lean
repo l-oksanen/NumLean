@@ -128,28 +128,6 @@ instance (priority := low) instLawfulFoldRcoProd :
           (xs.lower.2...xs.upper.2 : Std.Rco β)).foldl (fun acc a => f a.1 a.2 acc) init
     simp [prodEntries, List.foldl_flatMap, List.foldl_map, prodEntry]
 
-/-- Entry-indexed finite view of a product range.
-
-This is order-correct for the row-major product fold.  A later refinement can expose a closed-form
-`fromFin` via `finProdFinEquiv` and finite views of both factors. -/
-noncomputable def finViewRcoProd
-    (lo hi : α × β)
-    [DecidableEq {x : α × β // x ∈ (lo...hi : Std.Rco (α × β))}] :
-    Fold.FinRangeView (lo...hi : Std.Rco (α × β)) :=
-  Fold.FinRangeView.ofEntries
-
-theorem fold_rco_prod_eq_fin_foldl {γ : Type w}
-    (lo hi : α × β)
-    [DecidableEq {x : α × β // x ∈ (lo...hi : Std.Rco (α × β))}]
-    (init : γ)
-    (f : (x : α × β) → x ∈ (lo...hi : Std.Rco (α × β)) → γ → γ) :
-    Fold.fold (lo...hi : Std.Rco (α × β)) init f =
-      Fin.foldl (finViewRcoProd lo hi).size
-        (fun acc i => f ((finViewRcoProd lo hi).fromFin i)
-          ((finViewRcoProd lo hi).mem_fromFin i) acc)
-        init :=
-  (finViewRcoProd lo hi).fold_eq_fin_foldl init f
-
 end Fold
 
 end NumLean

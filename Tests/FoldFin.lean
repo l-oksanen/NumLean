@@ -94,11 +94,12 @@ example (n : Nat) :
 example (lo hi : Int) (init : β)
     (f : (i : Int) → i ∈ (lo...hi : Std.Rco Int) → β → β) :
     Fold.fold (lo...hi : Std.Rco Int) init f =
-      Fin.foldl (Fold.finViewInt lo hi).size
-        (fun acc i => f ((Fold.finViewInt lo hi).fromFin i)
-          ((Fold.finViewInt lo hi).mem_fromFin i) acc)
-        init := by
-  rw [Fold.fold_int_eq_fin_foldl]
+      Fin.foldl (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int))).size
+        (fun acc i => f
+          ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int))).fromFin i)
+          ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int))).mem_fromFin i) acc)
+        init :=
+  Fold.fold_eq_fin_foldl_of_entries (xs := (lo...hi : Std.Rco Int)) init f
 
 example (lo hi : Nat) (init : β)
     (f : (i : Nat) → i ∈ (lo...hi : Std.Rco Nat) → β → β) :
@@ -113,26 +114,26 @@ example (lo hi : Nat) (init : β)
   exact Fold.fold_eq_fin_foldl_of_entries (xs := (lo...hi : Std.Rco Nat)) init f
 
 example (lo hi : Nat × Nat) (init : β)
-    (f : (x : Nat × Nat) → x ∈ (lo...hi : Std.Rco (Nat × Nat)) → β → β) :
+    (f : (x : Nat × Nat) → x ∈ (lo...hi : Std.Rco (Nat × Nat)) → β → β)
+    [DecidableEq {x : Nat × Nat // x ∈ (lo...hi : Std.Rco (Nat × Nat))}] :
     Fold.fold (lo...hi : Std.Rco (Nat × Nat)) init f =
-      Fin.foldl (Fold.finViewRcoProd lo hi).size
-        (fun acc i => f ((Fold.finViewRcoProd lo hi).fromFin i)
-          ((Fold.finViewRcoProd lo hi).mem_fromFin i) acc)
-        init := by
-  let view := Fold.finViewRcoProd lo hi
-  change Fold.fold (lo...hi : Std.Rco (Nat × Nat)) init f =
-    Fin.foldl view.size (fun acc i => f (view.fromFin i) (view.mem_fromFin i) acc) init
-  exact Fold.fold_rco_prod_eq_fin_foldl lo hi init f
+      Fin.foldl (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco (Nat × Nat)))).size
+        (fun acc i => f
+          ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco (Nat × Nat)))).fromFin i)
+          ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco (Nat × Nat)))).mem_fromFin i) acc)
+        init :=
+  Fold.fold_eq_fin_foldl_of_entries (xs := (lo...hi : Std.Rco (Nat × Nat))) init f
 
 example {p : HTuple.Profile} (shape : HTuple Nat p) (init : β)
     (f : (idx : HTuple Nat p) → idx ∈ ((0 : HTuple Nat p)...shape) → β → β)
     [DecidableEq {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...shape)}] :
     Fold.fold ((0 : HTuple Nat p)...shape) init f =
-      Fin.foldl (Fold.finViewZeroHTuple shape).size
-        (fun acc i => f ((Fold.finViewZeroHTuple shape).fromFin i)
-          ((Fold.finViewZeroHTuple shape).mem_fromFin i) acc)
-        init := by
-  rw [Fold.fold_zeroHTuple_eq_fin_foldl]
+      Fin.foldl (Fold.FinRangeView.ofEntries (xs := ((0 : HTuple Nat p)...shape))).size
+        (fun acc i => f
+          ((Fold.FinRangeView.ofEntries (xs := ((0 : HTuple Nat p)...shape))).fromFin i)
+          ((Fold.FinRangeView.ofEntries (xs := ((0 : HTuple Nat p)...shape))).mem_fromFin i) acc)
+        init :=
+  Fold.fold_eq_fin_foldl_of_entries (xs := ((0 : HTuple Nat p)...shape)) init f
 
 example {p q : HTuple.Profile}
     (lo₀ hi₀ : HTuple Nat p) (lo₁ hi₁ : HTuple Nat q) (init : β)
