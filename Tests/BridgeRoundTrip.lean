@@ -209,6 +209,11 @@ noncomputable example {R : Type u} [ROps R] [ToReal R] [LawfulROps R] : RCLike R
 example : rclikeOfRCOps ℝ = (inferInstance : RCLike ℝ) := by
   with_reducible_and_instances rfl
 
+open Lean Meta Elab Command in
+run_meta do
+  unless (← getReducibilityStatus ``NumLean.rclikeOfRCOps) == .instanceReducible do
+    throwError "rclikeOfRCOps must be @[instance_reducible]"
+
 end RCLike
 
 /-! ## Prod
