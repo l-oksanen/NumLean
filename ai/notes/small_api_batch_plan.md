@@ -120,6 +120,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- Sympert `Sympert/Internal/Spec/Kernels.lean` l. 40–54 (local `getElem_curry`, `getElem_uncurry`) is removable: use
+  `Tensor.getElem_curry`/`Tensor.getElem_uncurry` (Y5); SciLean N19 has no live site.
 - Sympert `Sympert/Internal/Spec/Gauge.lean` (Phase 4, s5) drops `simp only [Function.HasUncurry.uncurry, id_eq,
   Fin.getElem_fin, Vector.getElem_ofFn]` after `rw [Tensor.getElem_ofFn]`: plain `simp` with
   `Function.HasUncurry.uncurry_apply_pair`/`_base` evaluates `(⊞ G n => f G n)[(G, n)]` (Y3).
