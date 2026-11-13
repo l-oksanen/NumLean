@@ -132,6 +132,9 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- Sympert `NUMLEAN_GAPS.md` (the `⊞` fallback entry) is resolved: a failing curried `⊞` reports the curried
+  reading's errors. In `Sympert/Internal/Impl/Unfold.lean` l. 132–133 the binder annotations of `g`
+  (`⊞ (iq : Fin qo.nq) …`) can go where the nested `fun (m' : Fin states.nBand)` keeps its type (Y1).
 - LeanAD `NumLeanAD/Rules/NumLean/ForAllIn.lean` (`Id.bind_eq_apply`, `Id.pure_eq_val`,
   `attribute [for_all_simp] Id.run`) can rely on NumLean's `simp` for the `Id` wrappers (AD G24).
 - LeanAD `NumLeanAD/Rules/NumLean/LogSumExp.lean` (`Tensor.sumExp_eq_sum`, `logSumExp_eq_log_sumExp`,

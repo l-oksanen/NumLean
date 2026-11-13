@@ -150,28 +150,55 @@ private meta def uncurryIfNeeded (fn : Expr) : MetaM Expr := do
   else
     mkAppM ``Function.HasUncurry.uncurry #[fn]
 
+/-- Elaborates `⊞ x y => body`. With several binders and a known tensor type, the curried reading
+(`fun x y => body`) is tried first, then the tuple reading (`fun (xy : I) => body`, e.g.
+`⊞ ((i, j) : Fin 5 × Fin 5) => …`). If neither elaborates, the errors of the *curried* reading are
+reported, not those of the tuple one. -/
 @[term_elab tensorOfFnNotationParser]
 meta def elabTensorOfFnNotation : TermElab := fun stx expectedType? => do
   let `(term| ⊞ $bs:funBinder* => $body:term) := stx
     | throwUnsupportedSyntax
   let fStx ← `(term| fun $bs* => $body)
-  let outStx ←
+  let outStx? : Option Term ←
     match ← getExpectedTensorType expectedType? with
     | some (X, I) => do
         let curriedF ← curriedFunctionTypeOfIndex I X
         let directF ← mkArrow I X
-        let fn ←
+        let fn? : Option Expr ←
           if bs.size = 1 then
-            elabTermAndSynthesize fStx (some directF)
+            pure (some (← elabTermAndSynthesize fStx (some directF)))
           else
+            let saved ← saveState
+            -- a reading that leaves metavariables (e.g. an untyped nested binder) fails
+            let elabReading (fnType : Expr) : TermElabM Expr := withoutErrToSorry do
+              let fn ← elabTermAndSynthesize fStx (some fnType)
+              if fn.hasExprMVar then throwError "⊞: the function is not fully elaborated"
+              pure fn
             try
-              elabTermAndSynthesize fStx (some curriedF)
+              pure (some (← elabReading curriedF))
             catch _ =>
-              elabTermAndSynthesize fStx (some directF)
-        mkTensorOfFnStxOf X I (← uncurryIfNeeded fn)
+              saved.restore
+              try
+                pure (some (← elabReading directF))
+              catch _ =>
+                -- neither reading elaborates: report the errors of the curried one, and stop there
+                -- (the tuple type must not appear in follow-up errors about `Tensor.ofFn`)
+                saved.restore
+                let fn ← elabTermAndSynthesize fStx (some curriedF)
+                discard <| logUnassignedUsingErrorInfos (← getMVars fn)
+                pure none
+        match fn? with
+        | some fn => pure (some (← mkTensorOfFnStxOf X I (← uncurryIfNeeded fn)))
+        | none => pure none
     | none => do
-        mkTensorOfFnStx (← uncurryIfNeeded (← elabTermAndSynthesize fStx none))
-  elabTermEnsuringType outStx expectedType?
+        pure (some (← mkTensorOfFnStx (← uncurryIfNeeded (← elabTermAndSynthesize fStx none))))
+  match outStx? with
+  | some outStx => elabTermEnsuringType outStx expectedType?
+  | none =>
+    if ← MonadLog.hasErrors then
+      mkSorry (← expectedType?.getDM mkFreshTypeMVar) (synthetic := true)
+    else
+      throwError "⊞: could not elaborate the function"
 
 private meta def elabLeaves (leaves : Array Term) (expectedElemType? : Option Expr) : TermElabM (Array Expr × Expr) := do
   if h : leaves.size = 0 then

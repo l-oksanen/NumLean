@@ -11,6 +11,47 @@ open NumLean
 
 namespace Tests.TensorNotation
 
+/-! ### Errors of curried `⊞` -/
+
+section CurriedErrors
+
+/-- A local function with an implicit size, as in Sympert's `Unfold.lean`. -/
+def bandSum {n : ℕ} (a b : ℕ) (f : Fin n → Float) : Float :=
+  (List.finRange n).foldl (fun s m => s + f m) (Float.ofNat (a + b))
+
+-- The nested binder `m'` has no type: the errors are those of the curried reading (context
+-- `i j : Fin n`), not of the index tuple `Fin n × Fin n`.
+/--
+error: don't know how to synthesize implicit argument `n`
+  @bandSum (?m.40 i j) 0 3 fun m' => y[(i, j)] * Float.ofNat ↑m'
+context:
+n : ℕ
+y : Float^[n, n]
+i j : Fin n
+⊢ ℕ
+---
+error: don't know how to synthesize implicit argument `n`
+  @Fin.val (?m.40 i j) m'
+context:
+n : ℕ
+y : Float^[n, n]
+i j : Fin n
+m' : Fin (?m.40 i j)
+⊢ ℕ
+---
+error: Failed to infer type of binder `m'`
+-/
+#guard_msgs in
+example {n : ℕ} (y : Float^[n, n]) : Float^[n, n] :=
+  ⊞ i j => bandSum 0 3 fun m' => y[i, j] * Float.ofNat m'.val
+
+-- with the nested binder annotated it elaborates
+example {n : ℕ} (y : Float^[n, n]) : Float^[n, n] :=
+  ⊞ i j => bandSum 0 3 fun (m' : Fin n) => y[i, j] * Float.ofNat m'.val
+
+end CurriedErrors
+
+
 variable (X : Type u)  {Ks K nX nI} [ArrayType Ks K] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
   (I : Type v) [IndexType I nI]
   (J : Type v) [IndexType J nJ]
@@ -323,6 +364,7 @@ example (v : Fin 2 → Vector Float 3) (G : Fin 2) (n : Fin 3) :
     (⊞ G n => (v G)[n] : Float^[2, 3])[G, n] = (v G)[n] := by simp
 
 end OfFnEntries
+
 
 
 end Tests.TensorNotation
