@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Data.Buffer.InPlace
-public import NumLean.Data.Idx
 public import NumLean.Mathlib.Data.Nat.All
 
 @[expose] public section

@@ -1,6 +1,5 @@
 module
 
-public import NumLean.Data.Idx
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.Fintype.Prod
 public import Mathlib.Data.Fintype.Sum
@@ -16,8 +15,7 @@ open Function
 Type `I` is isomorphic to `Fin n`.
 
 `toFin`/`fromFin` are the conversions, and `left_inv`/`right_inv` say they are mutually inverse,
-for every `n` and without further hypotheses. `Idx n` (the `UInt64`-based index of
-`NumLean.Data.Idx`) is an `IndexType` the same way.
+for every `n` and without further hypotheses.
 -/
 class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
   toFin : I → Fin n

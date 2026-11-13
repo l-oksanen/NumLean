@@ -10,7 +10,7 @@ public import Mathlib.Logic.Equiv.Defs
 * `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`: `i + 1` does not wrap when `i < upper`.
 * `USize.toNat_add_of_lt_size`: `a + b` does not wrap when `a.toNat + b.toNat < USize.size`.
 * `UInt64.equivFin`, `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`,
-  `UInt64.mod_toUInt64_eq_self`: generic `UInt64` facts used by the `Idx` encodings.
+  `UInt64.mod_toUInt64_eq_self`: generic `UInt64` facts.
 -/
 
 theorem UInt64.toNat_add_one_of_lt {i upper : UInt64} (h : i < upper) :
