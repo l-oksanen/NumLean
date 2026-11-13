@@ -30,26 +30,36 @@ Mathlib (it is cached).
 6. **No downstream edits.** Record under `## Downstream cleanup` which downstream `GAP(...)` markers or local
    workarounds each item makes removable (file and line from the source entry).
 
-## Phase 1: Tensor operations
+## Phase 1: Tensor operations [done]
 
 - **`Tensor.sum`** (AD G1 = G21): sum of all entries through `tensorSum`, with its law against the fold
   (`sum_eq_sum` at `ℝ` against `Finset.sum`, in the lawful tier). Mixed `View` versions only if trivial.
+  **Done** (`Tensor.sum` in `VMul.lean`, `sum_eq_sum` in `Equiv.lean`; no mixed version).
 - **`Tensor.outer`** (AD G13) through `tensorGer`/`tensorGemm`, `getElem_outer`.
+  **Done**: `Tensor.outer` is `matMul` of the two operands reindexed to `I × Fin 1` and `Fin 1 × J`, one
+  `tensorGemmNew` into a fresh output; `getElem_outer`, and the general `Tensor.getElem_reindex` (`Reshape.lean`).
 - **`Tensor.transpose`** (AD G14) of `Tensor R (I × J)`, `getElem_transpose`, as a layout (no copy) if the
-  existing `View` machinery allows; otherwise a copy and a note.
+  existing `View` machinery allows; otherwise a copy and a note. **Done as a copy** (see Phase 1 decisions):
+  `Transpose.lean`, `Tensor.swapLayout`, `getElem_transpose`, `transpose_transpose`.
 - **`Tensor.minEntry`** next to `maxEntry` (AD G2), with the same law shape; argmin/argmax only if trivial.
+  **Done** (`minEntry_eq_foldl` and the `LawfulRoundingROps` laws); argmin/argmax deferred.
 - **`Tensor.ofArray`/`toArray`** (AD G3) with a size proof, `getElem_ofArray`, `toArray_ofArray`; via
-  `Buffer.ofArray`.
+  `Buffer.ofArray`. **Done**, through `ArrayType.ofArray`/`toArray` of the
+  storage (`Basic.lean`, section `ScalarFlat`; `size_toArray`, `getElem_ofArray`; entries in `IndexType.toFin` order).
 - **`Tensor.head`/`last`** on `Fin (n + 1)` (O12a); **`Tensor.asView`** or the coercion chain that removes
-  `.toView.toView` (O12b).
+  `.toView.toView` (O12b). **Done**: `head`/`last` with simp lemmas `head_eq_getElem`/`last_eq_getElem`;
+  `abbrev Tensor.asView`.
 - **`LookupMap.ofFn`** from `Fin m → Fin n` with `get_ofFn` (Y4); `identity` as a special case if it fits.
-- **`Buffer.extract`** with `size_extract`, `toArray_extract` (O1).
+  **Done**: `identity n hn := ofFn n n id hn`.
+- **`Buffer.extract`** with `size_extract`, `toArray_extract` (O1). **Done** (one `ByteArray.extract` lifted through
+  the quotient; `get_extract` too).
 - **`HasDefaultFlatRepr (X × Y)`** generic instance from the components (O3 = N21); the copies in `Tests/Gather.lean`
-  are then removed.
+  are then removed. **Done** (`Interfaces/HasFlatRepr/Prod.lean`).
 - **`ToString`/`Repr Complex32`** (O2), as for `Complex64`; **`Inhabited (STensor R s)`** (A8; the test in
   `Tests/STensorFmmMigration.lean` that asserts its absence is updated).
+  **Done** (`Complex64` got both instances too; `Inhabited` is `⟨0⟩`).
 
-**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; a test per item (bit-equal against
+**Exit criterion (met):** `lake build NumLeanAll Tests` with no new warnings; a test per item (bit-equal against
 `Tensor.ofFn`/fold references at `Float64`); axiom check standard only.
 
 ## Phase 2: Lemmas and simp
@@ -137,10 +147,20 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - SciLeanFMM `SciLeanFMM/Impl/CellPoint.lean` l. 131 (`instInhabitedSTensor`, `GAP(A8)`) is removable; the
   `## For SciLeanFMM A6` section of the STensor plan note is outdated (A8).
 
-## Phase 1 decisions
+## Phase 1 decisions [done]
 
 - `ToString`/`Repr` were added to `Complex64` too: it had neither, so `Complex32` and `Complex64` get identical instances (O2).
 - `Tensor.minEntry` is the negated max kernel (`-(x.mapMax fun v => -v)`), because rule 1 excludes a min field
   in `TensorKernelOps`.
 - `Tensor.transpose` is a copy by one gather (`View.extract` of the swap view, the `USize`-stride
   `layoutGatherImpl`), not a no-copy view: a `View` has no entry access, so it could not carry `getElem_transpose`.
+- `Tensor.ofArray a h` takes `h : a.size = n` (`n` the flat length); `getElem_ofArray` reads `a[(toFin i : ℕ)]`. There
+  is no global `@[simp] toFin_fin`: it broke the `rfl`-closed proofs of `getElem_reindex_to_fin` (`Map.lean`) and of
+  the `Transpose.lean` entry lemmas ("no goals"), so goals at `Fin` use `simp [IndexType.toFin]`; adding it means
+  fixing those proofs.
+- No bound-free `LookupMap.ofFn?` was added; `Tensor.transpose` needs only `ArrayType` and `HasDefaultFlatRepr R Rs`,
+  and no `View.getElem_extract` was added (it stays in Phase 2).
+- `HasDefaultFlatRepr (X × Y) Ks` needs both components on the same storage `Ks` (an `outParam`), so
+  `Float64 × Float32` has none.
+- Tests compare `toBits` against `Tensor.ofFn`/fold references; samples for `outer` avoid zero entries, since a
+  kernel accumulating from 0 turns a `-0` product into `+0`.
