@@ -122,6 +122,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- LeanAD `NumLeanAD/Rules/NumLean/LogSumExp.lean` (`Tensor.sumExp_eq_sum`, `logSumExp_eq_log_sumExp`,
+  `softmax_eq`) can use `Tensor.toReal_sumExpSub`, `Tensor.logSumExp_eq` and `Tensor.softmax_eq` (AD G16).
 - Sympert `Sympert/Internal/Spec/Kernels.lean` l. 107–118 (`eval_denseRows`, `eval_bcastRows` with
   `refine (FinHTupleMap.eval_cast _ _ _ _ _ _).trans ?_`) can be `simp` (Y6).
 - Sympert `Sympert/Internal/Spec/Kernels.lean` l. 40–54 (local `getElem_curry`, `getElem_uncurry`) is removable: use

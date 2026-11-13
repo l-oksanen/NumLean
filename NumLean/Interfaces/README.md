@@ -1136,6 +1136,11 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
     They compare with the real reference functions `Real.logSumExp (toRealVec x)` and
     `Real.softmax (toRealVec x) i` (`NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.lean`, which
     has `Real.logSumExp_sub_const`, `Real.softmax_sub_const` and the other lemmas about them).
+    At an exact `R` (`[LawfulROps R]`, `[LawfulTensorKernelOps Rs R]`, no accuracy assumption) the values
+    are the reference ones: `logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x)` and
+    `softmax_eq : toReal x.softmax[i] = Real.softmax (toRealVec x) i`, from
+    `toReal_sumExpSub : toReal (x.sumExpSub m) = ∑ i, Real.exp (toRealVec x i - toReal m)`; the shift
+    `m = x.maxEntry` cancels, so no property of `maxEntry` is used.
   - 1-D linear interpolation is `Tensor.linearInterp` (`NumLean/Algorithms/LinearInterp.lean`,
     `f : R^[n + 1]`): the clamped `ROps.cellIndex`, the exact fractional part `s - floor s`, and
     `linearInterp_error_le` (`γ 3 (M + L) + (1 + u) η`) and `linearInterp_error_le_of_perturb`
