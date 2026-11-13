@@ -277,6 +277,13 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   gemm/gemmNew: one descriptor builder. The GEMM benchmark at `Complex64` before and after.
 - **A13** `StridedTensorAlgebra.lean`: the conjugation dispatch written twice becomes one function. *Run-time*.
 - **A20** `Data/Prod/Algebra/Ring.lean` proves 18 fields by hand where `Group.lean` uses the bridge.
+  **Done** (s7): `LawfulSemiringOps (A × B)` and `LawfulRingOps (A × B)` in `Data/Prod/Algebra/Ring.lean` are bridge
+  proofs as in `Group.lean` (`let : CommSemiring A := NumLean.Bridge.instCommSemiringOfOps`, same for `B`, `exact
+  instLawfulSemiringOpsOfCommSemiring`; `instCommRingOfOps` and `instLawfulRingOpsOfCommRing` for the ring). The
+  hand-written product data (`SemiringOps`, `RingOps`) is definitionally the data the bridge derives from Mathlib's
+  `Prod` instances (the `exact` elaborates unchanged), so the data instances stay as they were. 70 -> 36 lines
+  (34 removed); `set_option linter.unusedSimpArgs false` is gone, nothing needs it. Statements and
+  `Tests/BridgeRoundTrip.lean` unchanged.
 
 **Exit criterion:** builds with no new warnings; tests, IR tests and `scripts/codegen_check.py` unchanged; the
 kernel-map and GEMM benchmarks within noise (numbers recorded).
