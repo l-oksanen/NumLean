@@ -567,6 +567,22 @@ bodies and the native descriptor bytes are unchanged.
   same amount as the others).
 - **T11** two shape trees in the notation code (`ShapeTree`, `IndexShape`) become one; trivial wrappers go.
   The notation tests (`Tests/TensorNotation.lean`, `#guard_msgs`) unchanged.
+  **Done** (s3): `SliceNotation.lean` uses `NumLean.Tensor.IndexShape` (`NotationMeta.lean`) directly. Removed:
+  `ShapeTree` (and its `Inhabited`), `ShapeTree.toTerm`, `ShapeTree.ofIndexShape`, `shapeTreeOfIndexType?`,
+  `sourceShapeTreeOf`, `profileOfExpr?`, `elabKnownRank`, `leafHTupleStx`, `prodHTupleStx`, `SliceNotation.mkNatLit`
+  (core `Syntax.mkNatLit`), `SliceOut.profile`, and `Notation.getExpectedTensorType` (`expectedType?.bindM (tensorType? ·)`).
+  New: `IndexShape.toTerm : IndexShape → TermElabM Term` (the `HTuple.unit/leaf/prod` syntax). `buildSlice` takes
+  the `IndexShape` and runs in `TermElabM` (leaf dimensions through `Term.exprToSyntax`, the `MacroM` helpers
+  through `liftMacroM`); the two `internal error: expected … source shape` branches and the `sourceProfile`
+  argument are gone, the user-facing error strings are unchanged. Diff of the three `NumLean` files: 49 lines
+  added, 136 removed (net −87). The `none` branch of `elabTensorSliceNotation` keeps the two `synthInstance` calls
+  and the `could not recover tensor shape` error; the reconstruction behind them is gone.
+  Observation (pinned by the new `Tests/TensorSliceFallback.lean`, written and passing before the refactor): the
+  fallback never succeeds. `mkAppM ``TensorIndexType #[I, nI]` is a partial application, so `w[1:2, 0]&` for
+  `w : Tensor Float (FinHTuple h(3, 4))` fails with `failed to synthesize TensorIndexType (FinHTuple h(3, 4)) …`,
+  and `indexShape?` never returns `.unit` (`whnf Unit` is `PUnit`), so `z[[]]&` for `z : Tensor Float Unit` fails
+  with `failed to synthesize TensorIndexType Unit 1`. Making such slices work is a feature, not this plan.
+  The notation tests are unchanged and pass.
 - **H9** three parallel inverses in `FinHTupleMap` (`rangeNatInv`, `invFun evalFin`, `invFun indexFun`): one
   definition, the others stated through it or removed. *Run-time* if `rangeNatInv` is compiled: check.
 - **H19** the `for_all`/`for_all_fast` front end is doubled: one parser and one macro with a flag
