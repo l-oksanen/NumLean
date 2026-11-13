@@ -303,3 +303,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   `elabDoForAllCore` is unchanged. The range must be a `Nat` range with upper bound `n`.
 - **O12d/e**: the exclusivity contract lives in the docstrings of the `Tensor` operator instances and of
   `instSMulReal`/`instAxpyReal`; the hoisting of pure expressions in the module docstring of `ArrayType`.
+- **Caveats**: the `#guard_msgs` of `### Errors of curried ⊞` pins the metavariable number (`?m.40`), so it may need
+  re-pinning when elaboration changes. The `(i : Fin n)` case of `for_all[_fast]` takes over the old type-ascription
+  pattern over collections of `Fin n` (unused in the repository). The new test sections of `Tests/TensorNotation.lean`
+  sit before the file's `variable` block: with it in scope one `x[k, 1, j]` read hit a `whnf` heartbeat timeout in
+  one run (cause not found, not reproduced at the gate).
