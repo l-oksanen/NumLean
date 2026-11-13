@@ -45,7 +45,7 @@ it is `i.val.rowMajorIndex s`. -/
   match r, s, i with
   | .leaf, .leaf _, ⟨.leaf i, h⟩ => ⟨i, h⟩
   | .prod .leaf .leaf, .prod (.leaf _) (.leaf n), ⟨.prod (.leaf i) (.leaf j), h⟩ =>
-    ⟨i * n + j, mul_add_lt h.1 h.2⟩
+    ⟨i * n + j, Nat.mul_add_lt_mul_of_lt_of_lt_right h.1 h.2⟩
   -- the other profiles, one complete non-overlapping pattern each
   | .unit, s, i | .prod .unit _, s, i | .prod (.prod _ _) _, s, i | .prod .leaf .unit, s, i
   | .prod .leaf (.prod _ _), s, i =>

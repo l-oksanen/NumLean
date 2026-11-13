@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.STensor.Basic
+public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Data.STensor.Packed
 public meta import Lean.Elab.Command
 
@@ -62,11 +63,6 @@ constant function does not compile at a covered shape.
 namespace NumLean
 
 namespace STensor
-
-/-- The row-major offset of `(i, j)` in an `m × n` matrix is in range. -/
-theorem mul_add_lt {i j m n : Nat} (hi : i < m) (hj : j < n) : i * n + j < m * n :=
-  Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj _)
-    (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi)
 
 namespace Generate
 
@@ -249,7 +245,7 @@ meta def genShapeLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElab
     elabCommand (← `($doc:docComment
       theorem $lemmaId (f : NumLean.FinHTuple $shape → $scalar) :
           ∀ (i : Fin $(natLit m)) (j : Fin $(natLit n)),
-            $tGet ($tOfFn f) ⟨i.val * $(natLit n) + j.val, NumLean.STensor.mul_add_lt i.2 j.2⟩ =
+            $tGet ($tOfFn f) ⟨i.val * $(natLit n) + j.val, Nat.mul_add_lt_mul_of_lt_of_lt_right i.2 j.2⟩ =
               f (NumLean.FinHTuple.ix2 i j)
         $ms:matchAlt*))
   | _ =>
@@ -309,7 +305,7 @@ meta def genGet (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Uni
       `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i => match i with
           | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
             $(mkCIdent (ns ++ structName [m, n] ++ `get)) x
-              ⟨i * $(natLit n) + j, NumLean.STensor.mul_add_lt h.1 h.2⟩)
+              ⟨i * $(natLit n) + j, Nat.mul_add_lt_mul_of_lt_of_lt_right h.1 h.2⟩)
     | _ =>
       `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i =>
           NumLean.STensor.Packed.read x
@@ -412,7 +408,7 @@ meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
       `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i => match i with
           | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
             $(mkCIdent (ns ++ structName [m, n] ++ `get_const)) c
-              ⟨i * $(natLit n) + j, NumLean.STensor.mul_add_lt h.1 h.2⟩)
+              ⟨i * $(natLit n) + j, Nat.mul_add_lt_mul_of_lt_of_lt_right h.1 h.2⟩)
     | _ =>
       `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i =>
           NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) (fun _ => c) i)

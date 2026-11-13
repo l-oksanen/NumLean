@@ -59,6 +59,9 @@ Mathlib (it is cached).
   `mod_lt_of_lt_mul`, `Nat.div_add_mod'` (30 lines added, 46 removed in the six files). `Nat.exists_block_decomp`
   (proposed in T6) was not added: the three existing lemmas give the split. The `Idx.lean` sites of H6 no longer
   exist (deleted in a3e08a7). The deletions of the other names in this bullet are for later steps.
+  **Done** (s2): deleted `TBounds.row_lt`, `TBounds.row_next_le` and `STensor.mul_add_lt`; `row3_*`/`row4_*`, the
+  `tbounds` tactic and the STensor generator and `flatIndex` use `Nat.mul_add_lt_mul_of_lt_of_lt_right` and
+  `Nat.mul_add_le_mul_of_lt` (TBounds.lean and Generate.lean import `Block.lean`).
 - **Entry of a reindexed tensor** (K5, A16): `getElem_reindex`, `getElem_reindex_of_fin`, `getElem_reindex_to_fin`
   and the private `getElem_nat_reindex` of `ViewMatMul.lean`: one family in `Data/Tensor/Reshape.lean`, no copy.
 - **`|l.sum| ≤ (l.map |·|).sum`** (S10), proved six times: `List.abs_sum_map_le` and `List.norm_sum_map_le`
