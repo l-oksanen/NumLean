@@ -272,9 +272,12 @@ section Entries
 /-! ### Entries of a view
 
 `View.index v j` is the index of `v.data` that entry `j` of the view reads, and
-`View.getElem_extract` says that entry `j` of the copy `v.extract` is `v.data[v.index j]`. The
-lemma needs both index types to be flat-indexed row-major (`TensorIndexType.RowMajor`), because
-`View.flatLayout` linearizes the view row-major while `toFin` follows the index type's own layout.
+`View.getElem_extract` says that entry `j` of the copy `v.extract` is `v.data[v.index j]`. Writing
+`src` into an injective view `dst` puts `src.data[src.index j]` at `dst.toView.index j`
+(`InjectiveView.getElem_set`) and leaves every index that `dst` does not read unchanged
+(`InjectiveView.getElem_set_ne`). The lemmas need the index types to be flat-indexed row-major
+(`TensorIndexType.RowMajor`), because `View.flatLayout` linearizes the view row-major while `toFin`
+follows the index type's own layout.
 -/
 
 variable
@@ -282,6 +285,7 @@ variable
     {X : Type*} {nX} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
     {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
     {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+    {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
 
 namespace View
 
@@ -322,6 +326,19 @@ private theorem val_fromFin_flatPosition [TensorIndexType.RowMajor J nJ jrank js
     ring
   rw [hkt, IndexType.fromFin_toFin]
 
+/-- The flat layout of a view maps component `c` of entry `j` to the flat position of component `c`
+of the entry `v.index j` of `v.data`, when `I` is flat-indexed row-major. -/
+private theorem flatLayout_eval_prod [TensorIndexType.RowMajor I nI irank ishape] (v : View X J I)
+    (j : J) (c : ℕ) :
+    (v.flatLayout (.prod (TensorIndexType.toFinHTuple j).val h(c)) : Nat)
+      = (toFin (v.index j)).1 * nX + c := by
+  simp only [flatLayout, FinHTupleMap.eval_cast, FinHTupleMap.linearizeRowMajor,
+    FinHTupleMap.eval_comp, FinHTupleMap.eval_pair, FinHTupleMap.id_eval,
+    FinHTupleMap.eval_rowMajorMap]
+  simp [HTuple.rowMajorIndex, index, TensorIndexType.RowMajor.toFin_eq_rowMajorIndex (I := I),
+    TensorIndexType.fromFinHTuple, FinHTupleMap.evalFin_val]
+  ring
+
 /-- Entry `j` of the copy `v.extract` of a view is the entry of `v.data` at `v.index j`. Both index
 types must be flat-indexed row-major (`TensorIndexType.RowMajor`: `Unit`, `Fin n`, `FinHTuple`
 and their products). -/
@@ -337,15 +354,66 @@ theorem getElem_extract [HasDefaultFlatRepr R Rs] [TensorIndexType.RowMajor J nJ
   rw [getElem_nat_eq_getElem_toVector, getElem_toVector, getElem_ofFn, ← getElem_eq_get,
     getElem_fin_eq_getElem_nat]
   apply getElem_nat_congr
-  simp only [flatLayout, FinHTupleMap.eval_cast, FinHTupleMap.linearizeRowMajor,
-    FinHTupleMap.eval_comp, FinHTupleMap.eval_pair, FinHTupleMap.id_eval,
-    FinHTupleMap.eval_rowMajorMap]
-  rw [val_fromFin_flatPosition j c hc _ (by simp; rfl)]
-  simp [HTuple.rowMajorIndex, index, TensorIndexType.RowMajor.toFin_eq_rowMajorIndex (I := I),
-    TensorIndexType.fromFinHTuple, FinHTupleMap.evalFin_val]
-  ring
+  dsimp only
+  rw [val_fromFin_flatPosition j c hc _ (by simp; rfl), flatLayout_eval_prod]
 
 end View
+
+namespace InjectiveView
+
+/-- Writing `src` into the injective view `dst` puts entry `j` of `src` at the index of `dst.data`
+that entry `j` of `dst` reads. `I` and `L` must be flat-indexed row-major
+(`TensorIndexType.RowMajor`). -/
+@[simp]
+theorem getElem_set [HasDefaultFlatRepr R Rs] [TensorType Rs]
+    [TensorIndexType.RowMajor I nI irank ishape] [TensorIndexType.RowMajor L nL lrank lshape]
+    (dst : InjectiveView X J I) (src : View X J L) (j : J) :
+    (dst.set src).data[dst.toView.index j] = src.data[src.index j] := by
+  apply HasFlatRepr.ext (Ks := Rs)
+  intro c hc
+  rw [getComp_getElem_eq_get, getComp_getElem_eq_get, get_data_eq_getElem_flat,
+    get_data_eq_getElem_flat]
+  let t : FinHTuple (jshape.prod h(nX)) :=
+    ⟨.prod (TensorIndexType.toFinHTuple j).val h(c), ⟨(TensorIndexType.toFinHTuple j).2, hc⟩⟩
+  have hdst := View.flatLayout_eval_prod dst.toView j c
+  have hsrc := View.flatLayout_eval_prod src j c
+  simp only [set, flat_ofFlat]
+  have hmem := FinHTupleMap.mem_rangeNat_of_eval_eq _ t hdst
+  simp only [TensorType.getElem_copySlice, hmem, ↓reduceDIte,
+    FinHTupleMap.rangeNatInv_eq_of_eval_eq _ dst.injective_flatLayout t hdst]
+  exact getElem_nat_congr _ hsrc _ _
+
+/-- Writing into the injective view `dst` leaves every index of `dst.data` that no entry of `dst`
+reads unchanged. `I` must be flat-indexed row-major (`TensorIndexType.RowMajor`). -/
+@[simp]
+theorem getElem_set_ne [HasDefaultFlatRepr R Rs] [TensorType Rs]
+    [TensorIndexType.RowMajor I nI irank ishape]
+    (dst : InjectiveView X J I) (src : View X J L) (i : I)
+    (hi : ∀ j : J, dst.toView.index j ≠ i) :
+    (dst.set src).data[i] = dst.data[i] := by
+  apply HasFlatRepr.ext (Ks := Rs)
+  intro c hc
+  rw [getComp_getElem_eq_get, getComp_getElem_eq_get, get_data_eq_getElem_flat,
+    get_data_eq_getElem_flat]
+  simp only [set, flat_ofFlat]
+  have hmem : (toFin i).1 * nX + c ∉ dst.toView.flatLayout.rangeNat := by
+    rintro ⟨⟨t, ht⟩, heq⟩
+    cases t with | prod a b => cases b with | leaf b =>
+    let j : J := TensorIndexType.fromFinHTuple ⟨a, ht.1⟩
+    have hj : (TensorIndexType.toFinHTuple j).val = a := by simp [j]
+    have hpos := View.flatLayout_eval_prod dst.toView j b
+    rw [hj] at hpos
+    have hb : b < nX := ht.2
+    have heq' : (toFin (dst.toView.index j)).1 * nX + b = (toFin i).1 * nX + c :=
+      hpos.symm.trans heq
+    have hnX : 0 < nX := Nat.lt_of_le_of_lt (Nat.zero_le c) hc
+    have hblock := congrArg (· / nX) heq'
+    simp only [Nat.mul_comm _ nX, Nat.mul_add_div hnX, Nat.div_eq_of_lt hb,
+      Nat.div_eq_of_lt hc, Nat.add_zero] at hblock
+    exact hi j ((IndexType.equivFin (I := I)).injective (Fin.ext hblock))
+  simp only [TensorType.getElem_copySlice, hmem, ↓reduceDIte]
+
+end InjectiveView
 
 end Entries
 

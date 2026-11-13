@@ -112,6 +112,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - `Tensor.conjTransposeMatMul` (`Aᴴ B`) and `Tensor.matMulConjTranspose` (`A Bᴴ`): one GEMM that reads the
   transposed operand through its layout, no copy; `star` is the identity at a lawful real scalar, so at `ℝ` they
   are the products with a transposed operand (AD G14).
+- `Tensor.getElem_set_eq`/`Tensor.getElem_set_ne`: they cover a tensor of tensors written entry by entry with
+  `set` (the slab alternative of AD G25, no view needed).
 
 ## Deferred
 
@@ -164,6 +166,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   format through `Complex32`'s (O2).
 - SciLeanFMM `SciLeanFMM/Impl/CellPoint.lean` l. 131 (`instInhabitedSTensor`, `GAP(A8)`) is removable; the
   `## For SciLeanFMM A6` section of the STensor plan note is outdated (A8).
+- LeanAD `TapeStack` (`NumLeanAD/Rules/NumLean/Tape/Stack.lean`) can keep its stack in a view, with
+  `InjectiveView.getElem_set`/`getElem_set_ne` and `View.getElem_extract` as its laws (AD G25).
 
 ## Phase 1 decisions [done]
 
@@ -203,3 +207,6 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   linearizes row-major. With the `rfl` simp lemmas `View.data_toView`, `View.data_mkView` and
   `Tensor.index_mkView_swapLayout`, the identity and swap views evaluate by `simp`; `getElem_transpose` is now proved
   from `getElem_extract` (the three private flat-offset lemmas of `Transpose.lean` are gone).
+  `InjectiveView.getElem_set` (`(dst.set src).data[dst.toView.index j] = src.data[src.index j]`) and
+  `getElem_set_ne` (an index `i` that no `dst.toView.index j` hits is unchanged) need `RowMajor` only on the data
+  index types (`I`, and `L` for `getElem_set`), not on `J`; no `layout_set` lemma was needed.
