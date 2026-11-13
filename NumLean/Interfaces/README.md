@@ -677,7 +677,9 @@ the before/after listing is in `ai/notes/tensor_equivalences_plan.md`):
   - `linearEquivFun`, `matrixEquiv`: `equivFun` as a `K`-linear equivalence; `matrixEquiv` curries
     it to `Matrix I J X`. Instance arguments: `CommRing K`, `Star K`, `TensorRingOps Ks K`,
     `LawfulTensorRingOps Ks K`; `AddCommMonoid X`, `Module K X`, `LawfulAdd`, `LawfulSMul`. File:
-    `Algebra/Equiv.lean`.
+    `Algebra/Equiv.lean`. Through `linearEquivFun`, `Tensor X I` is `Module.Finite`/`Module.Free` over `K`
+    when `X` is (so `FiniteDimensional` over a field), with `finrank_eq` (`nI * finrank K X`) and the simp
+    lemma `finrank_scalar` (`finrank K (Tensor K I) = nI`).
   - `toEuclidean`, `euclideanEquiv`: `toLp 2 ∘ equivFun`; the isometric linear equivalence
     `Tensor X I ≃ₗᵢ[K] EuclideanSpace X I`, with
     `norm_toEuclidean : ‖x.toEuclidean‖ = ‖x‖`. Instance arguments: none for `toEuclidean`;

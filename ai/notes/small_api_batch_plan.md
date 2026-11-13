@@ -120,6 +120,10 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- LeanAD `NumLeanAD/Rules/NumLean/MatVecMul.lean` l. 46 (`Tensor.finiteDimensional`, used as `haveI` in
+  `MatMul.lean` l. 71–72, 219) and SciLean `LinearAlgebra/Internal/Spec/Norm.lean`
+  (`instFiniteDimensionalTensorReal`, `finrank_tensor_real`, `GAP(N26)`) are removable (N26 = AD G17): use
+  the `Module.Finite` instance and `Tensor.finrank_scalar`.
 - SciLeanFMM `SciLeanFMM/Impl/Real.lean` l. 17–20 (local `toEuclidean_sub`, `GAP(A9)`) is removable: use
   `STensor.toEuclidean_sub` (A9).
 - LeanAD local zero laws `matVecMul_zero_right/left` (`NumLeanAD/Rules/NumLean/MatVecMul.lean` l. 121, 126),

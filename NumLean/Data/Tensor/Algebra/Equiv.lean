@@ -78,6 +78,21 @@ theorem linearEquivFun_apply (x : Tensor X I) (i : I) :
 theorem linearEquivFun_symm_apply (f : I → X) :
     linearEquivFun.symm f = Tensor.ofFn f := rfl
 
+instance instModuleFinite [Module.Finite K X] : Module.Finite K (Tensor X I) :=
+  Module.Finite.equiv linearEquivFun.symm
+
+instance instModuleFree [Module.Free K X] : Module.Free K (Tensor X I) :=
+  Module.Free.of_equiv linearEquivFun.symm
+
+/-- The dimension of `Tensor X I` is `nI` times that of `X`. -/
+theorem finrank_eq [StrongRankCondition K] [Module.Free K X] [Module.Finite K X] :
+    Module.finrank K (Tensor X I) = nI * Module.finrank K X := by
+  rw [linearEquivFun.finrank_eq, Module.finrank_pi_fintype]; simp [IndexType.card_eq]
+
+@[simp]
+theorem finrank_scalar [StrongRankCondition K] : Module.finrank K (Tensor K I) = nI := by
+  rw [finrank_eq, Module.finrank_self, mul_one]
+
 /-- `toEuclidean` is `linearEquivFun` read in `ℓ²(I, X)`. -/
 theorem toEuclidean_eq_toLp_linearEquivFun (x : Tensor X I) :
     x.toEuclidean = WithLp.toLp 2 (linearEquivFun x) := rfl
