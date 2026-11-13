@@ -71,10 +71,21 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
    `LC_ALL=C`, and a module that had a `public meta import` keeps it. On a clean checkout the script changes
    nothing.
 
+## Kept after check
+
+- **`HTuple.basis`, `HTuple.getAddMonoidHom` (H10):** used; see `## Findings that were wrong`.
+- **`Rcc` membership (`instMembershipRccHTuple`, `mem_rcc_iff`) (H10):** no user, but the finding does not name
+  it, so it stays with `Rco`.
+
 ## Findings that were wrong
 
 - **R5 (benchmarks do not compile): stale.** `lake build floatArrayTensorBenchmark forAllBenchmark` succeeds at
   this commit with no warnings; no code was changed and neither benchmark was deleted.
+- **H10 (`basis`, `getAddMonoidHom` unused): wrong.** `HTuple.basis` is used by `get_basis` and `get_basisTuple`
+  and by the simp proofs of `dot_basisTuple`/`map_dot_basisTuple`; `HTuple.getAddMonoidHom` is used by
+  `instModule` and `get_sum` (`HTuple/Algebra.lean`). Both stay.
+- **H10 ("six unused range `Membership` kinds"): the finding names seven.** `Rci`, `Roc`, `Roo`, `Roi`, `Ric`,
+  `Rio`, `Rii` were deleted with their `mem_r*_iff` lemmas.
 
 ## Test helper `check`
 
