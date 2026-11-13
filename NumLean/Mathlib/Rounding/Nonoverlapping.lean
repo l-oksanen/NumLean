@@ -2,6 +2,7 @@ module
 
 public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 public import Mathlib.Data.Int.Log
+public import NumLean.Mathlib.Data.List.Sum
 @[expose] public section
 
 /-!
@@ -216,11 +217,7 @@ theorem Nonoverlapping.magSum_lt_abs {l : List ℝ} {y : ℝ} (h : Nonoverlappin
     exact hm.trans_le (hk.two_zpow_le_abs hy)
 
 theorem abs_list_sum_le_magSum (l : List ℝ) : |l.sum| ≤ magSum l := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    rw [magSum_cons, List.sum_cons]
-    exact (abs_add_le _ _).trans (by linarith)
+  simpa [magSum] using List.abs_sum_map_le l id
 
 /-- The partial sum below a component is smaller than it. -/
 theorem Nonoverlapping.abs_sum_lt_abs {l : List ℝ} {y : ℝ} (h : Nonoverlapping (l ++ [y])) :

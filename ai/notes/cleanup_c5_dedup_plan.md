@@ -69,6 +69,10 @@ Mathlib (it is cached).
   and the private `getElem_nat_reindex` of `ViewMatMul.lean`: one family in `Data/Tensor/Reshape.lean`, no copy.
 - **`|l.sum| ≤ (l.map |·|).sum`** (S10), proved six times: `List.abs_sum_map_le` and `List.norm_sum_map_le`
   under `NumLean/Mathlib/Data/List/` (or the Mathlib lemma, if one exists).
+  **Done** (s4): `List.abs_sum_map_le` and `List.norm_sum_map_le` in `NumLean/Mathlib/Data/List/Sum.lean` (Mathlib has
+  no List form); used in `Kernels.lean` (2), `SumTree.lean`, `Nonoverlapping.lean` and `RCOpsLoop.lean` (2), the
+  only users of `List.le_sum_of_subadditive` left are the two lemmas. `abs_eval_le` and `abs_list_sum_le_magSum`
+  stay as one-line corollaries in their own vocabulary.
 - **Views of a tensor** (T1, A9): the `card_eq_numel` cast block (24 times in `View.lean`, 17 in
   `ViewMatMul.lean`) becomes `View.linearLayout`; the swap layout written inline (5 library sites, 13 in tests)
   becomes `Layout.swap`; one spelling (`asView`) for the identity view. *Run-time*: the view products are

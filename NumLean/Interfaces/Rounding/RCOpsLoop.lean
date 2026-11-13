@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Rounding.RCOpsNorm
 public import NumLean.Mathlib.Analysis.Complex.ListSum
+public import NumLean.Mathlib.Data.List.Sum
 public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
@@ -226,10 +227,8 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
   have hloop := isFinite_of_isFinite_re_mul al loop hre1
   set E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
   have hST : ‖S‖ ≤ T := by
-    have h := List.le_sum_of_subadditive (norm : ℂ → ℝ) norm_zero.le norm_add_le
-      (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a))
-    rw [List.map_map] at h
-    refine h.trans (le_of_eq ?_)
+    refine (List.norm_sum_map_le l fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).trans
+      (le_of_eq ?_)
     exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
   -- the loop
   have hD : ‖RCOps.toComplex loop - S‖ ≤ E := norm_dotLoop_error_le l p q hloop.2 hn
@@ -300,10 +299,8 @@ theorem norm_scaled_foldl_mul_error_le (l : List α) (p q : α → K) (al : K)
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp hx
     positivity
   have hST : ‖S‖ ≤ T := by
-    have h := List.le_sum_of_subadditive (norm : ℂ → ℝ) norm_zero.le norm_add_le
-      (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a))
-    rw [List.map_map] at h
-    refine h.trans (le_of_eq ?_)
+    refine (List.norm_sum_map_le l fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).trans
+      (le_of_eq ?_)
     exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
   set E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
   have hloop := isFinite_of_isFinite_re_mul al (dotLoop l p q) hfin.1

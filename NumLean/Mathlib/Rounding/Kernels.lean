@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Mathlib.Rounding.Loop
+public import NumLean.Mathlib.Data.List.Sum
 @[expose] public section
 
 /-!
@@ -113,11 +114,7 @@ theorem affine_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
   have := affine_error_le_of_approx hR hd hfin
   set S := (l.map fun a => |toReal (p a) * toReal (q a)|).sum with hSdef
   set a := (l.map fun a => toReal (p a) * toReal (q a)).sum with hadef
-  have haS : |a| ≤ S := by
-    rw [hadef, hSdef]
-    simpa [List.map_map, Function.comp_def] using
-      List.le_sum_of_subadditive (abs : ℝ → ℝ) abs_zero.le abs_add_le
-        (l.map fun a => toReal (p a) * toReal (q a))
+  have haS : |a| ≤ S := List.abs_sum_map_le l _
   have hS : 0 ≤ S := le_trans (abs_nonneg _) haS
   have hg2 := gamma_add_two (k := l.length) hu hn
   have hg0 := gamma_nonneg hu hn0
@@ -158,11 +155,7 @@ theorem scaled_foldl_mul_error_le (hR : IsRoundingModel toReal IsFinite u η)
   have := mul_error_le_of_approx_right hR hd hfin
   set T := (l.map fun a => |toReal (p a) * toReal (q a)|).sum with hTdef
   set a := (l.map fun a => toReal (p a) * toReal (q a)).sum with hadef
-  have haT : |a| ≤ T := by
-    rw [hadef, hTdef]
-    simpa [List.map_map, Function.comp_def] using
-      List.le_sum_of_subadditive (abs : ℝ → ℝ) abs_zero.le abs_add_le
-        (l.map fun a => toReal (p a) * toReal (q a))
+  have haT : |a| ≤ T := List.abs_sum_map_le l _
   have hT : 0 ≤ T := le_trans (abs_nonneg _) haT
   have hg2 := gamma_add_two (k := l.length) hu hn
   have hg0 := gamma_nonneg hu hn0

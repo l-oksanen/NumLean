@@ -300,6 +300,7 @@ public import NumLean.Mathlib.Data.Fin.Foldl
 public import NumLean.Mathlib.Data.Int.Abs
 public import NumLean.Mathlib.Data.Int.Floor
 public import NumLean.Mathlib.Data.List.Fold
+public import NumLean.Mathlib.Data.List.Sum
 public import NumLean.Mathlib.Data.Nat.All
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Mathlib.Data.Nat.Log2
