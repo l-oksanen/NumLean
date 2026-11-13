@@ -92,21 +92,31 @@ Mathlib (it is cached).
 **Exit criterion (met):** builds with no new warnings; each lemma used once in a test (or in a proof that replaces a
 manual step); axiom check standard only.
 
-## Phase 3: Ergonomics and documentation
+## Phase 3: Ergonomics and documentation [done]
 
 - **`⊞` silent fallback** (Y1): when the curried form fails, report its error instead of retrying as a tuple
   binder (or report both); test with the source example.
+  **Done**: `⊞` with several binders follows `elabSTensorOfFnNotation`; `Tests/TensorNotation.lean`, section
+  `### Errors of curried ⊞` (`bandSum`, `#guard_msgs` on the failing curried `⊞`).
 - **Mixed `Fin`/ℕ index tuples** (AD G7): `x[i, 0, j]` with `i j : Fin _`; the reflexive `UntypedIndex I I` instance
   or whatever the source entry shows is missing.
+  **Done**: `UntypedIndex.instRefl` (low priority) and low-priority untyped `GetElem`/`SetElem` of `Tensor`;
+  `Tests/TensorNotation.lean`, section `### Mixed Fin/ℕ index tuples`.
 - **`rclikeOfRCOps` reducibility** (AD G20): `@[instance_reducible]` instead of `@[reducible]` if the `rfl` check at
   `ℝ` still passes; otherwise defer.
+  **Done**: `rclikeOfRCOps` is `@[instance_reducible]`; the `rfl` checks are unchanged and
+  `Tests/BridgeRoundTrip.lean` (section `RCLike`) pins the status with a `run_meta`.
 - **`Fin`-binding `for_all_fast`** (AD G23), if a small macro over the existing loop suffices; otherwise defer.
+  **Done**: `for_all[_fast] [h :] (i : Fin n) in 0...n do …` (`expandForAllFinBinder` in `Meta/ForAll/Notation.lean`);
+  `Tests/ForAllNotation.lean`, section `### Fin binder`.
 - **Docstrings**: the in-place exclusivity contract on the `Add/Sub/SMul/Axpy` instances (O12d), and the note that
   pure device expressions may be hoisted (O12e) next to `ArrayType`.
-- This note: `## Already present`, `## Deferred`, `## Downstream cleanup` complete.
+  **Done**: docstrings on `Tensor.instAdd`/`instSub`/`instSMul`/`instAxpy`/`instNeg`, `instSMulReal`/`instAxpyReal`,
+  and a paragraph in the `ArrayType` module docstring.
+- This note: `## Already present`, `## Deferred`, `## Downstream cleanup` complete. **Done.**
 
-**Exit criterion:** builds with no new warnings; tests for the elaboration items (`#guard_msgs` on the `⊞` error);
-the three sections of this note written.
+**Exit criterion (met):** builds with no new warnings; tests for the elaboration items (`#guard_msgs` on the `⊞`
+error); the three sections of this note written.
 
 ## Out of scope
 
@@ -124,11 +134,25 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   are the products with a transposed operand (AD G14).
 - `Tensor.getElem_set_eq`/`Tensor.getElem_set_ne`: they cover a tensor of tensors written entry by entry with
   `set` (the slab alternative of AD G25, no view needed).
+- `Fin.equivZeroRange n : Fin n ≃ {i // i ∈ 0...n}` (`NumLean/Interfaces/Fold/RcoNative.lean`): the equivalence
+  behind the `Fin n` binder of `for_all_fast` (AD G23); no new one was needed.
+- The in-place comment of `Tensor.instAdd` (reversed operands, the left operand is usually a temporary) and the
+  `instAxpyReal` docstring (mutates `y`) already stated part of the exclusivity contract (O12d); they are now
+  docstrings with the full contract.
 
 ## Deferred
 
 - argmin/argmax of a vector tensor: needs an index-returning kernel field in `TensorKernelOps` (rule 1).
 - AD's `Fin.maxOps`/`Fin.minOps`: not in this plan.
+- No-copy `Tensor.transpose`: `Tensor.transpose` is a copy (Phase 1 decisions); the no-copy path is
+  `conjTransposeMatMul`/`matMulConjTranspose` for products (AD G14).
+- `HasDefaultFlatRepr (Float64 × Float32)`: the product instance needs both components to have the same default
+  storage (O3).
+- `HasFlatRepr.LawfulAdd` for nested `ℝ^[3]` entries: no instance, so `Tensor.finrank_eq` is tested at `X = ℝ`
+  (N26).
+- A global `@[simp] toFin_fin`: not added.
+- A simp lemma for mixed `Fin`/ℕ reads `x[i, 0, j]`: they are `rfl`-equal to the typed reads but go through the
+  untyped `GetElem` instance, which has none (AD G7).
 
 ## Downstream cleanup
 
@@ -263,3 +287,19 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 - **`for_all_fast` (AD G24)**: `simp` reduces a block to the bare `ForAllIn'.forAllIn'` loop; the `List.foldl` form needs
   `simp` and then `rw [LawfulForAllIn'.forAllIn'_eq_foldl]` (inside `simp` the law fires under `Id.run` first, and the
   leftover `Id.run (List.foldl …)` is not removed).
+
+## Phase 3 decisions [done]
+
+- **`⊞` fallback (Y1)**: the pattern of the STensor elaborator (`elabSTensorOfFnNotation`) was reused: the curried
+  reading is tried first, then the tuple reading, each under `withoutErrToSorry` and failing on leftover
+  metavariables; if both fail the curried reading is elaborated with error recovery, so its errors are reported.
+- **Mixed index tuples (AD G7)**: `UntypedIndex.instRefl` (`UntypedIndex I I (fun _ => True)`) is low priority, and
+  the untyped `GetElem`/`SetElem` instances of `Tensor` are low priority too, so fully typed reads keep the direct
+  `Tensor.instGetElemTrue` and its simp lemmas. Mixed reads are `rfl`-equal to typed ones but have no simp lemma.
+- **`rclikeOfRCOps` (AD G20)**: `@[instance_reducible]`; the `rfl` checks held unchanged (`Tests/ToReal.lean`,
+  `RNormBridge.lean`, `BridgeRoundTrip.lean`, `TensorNormedInstances.lean`, and the `letI` in
+  `Data/Tensor/Algebra/Lawful.lean`), so there is no deferral.
+- **`Fin` binder (AD G23)**: a macro over the `Nat` loop, `for_all_fast h' : j in xs do let i : Fin n := ⟨j, h'.2⟩; …`;
+  `elabDoForAllCore` is unchanged. The range must be a `Nat` range with upper bound `n`.
+- **O12d/e**: the exclusivity contract lives in the docstrings of the `Tensor` operator instances and of
+  `instSMulReal`/`instAxpyReal`; the hoisting of pure expressions in the module docstring of `ArrayType`.
