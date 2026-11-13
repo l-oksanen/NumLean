@@ -179,6 +179,12 @@ def _root_.NumLean.Tensor.toView (x : Tensor X I) : BijectiveView X I I where
   injective := by grind
   bijective := by grind
 
+/-- The identity view of a tensor as a plain `View`, for an argument whose expected type is a `View`
+with metavariables, where the coercion from `BijectiveView` does not fire
+(`InjectiveView.set dst t.toView` fails; `t.asView` works). It is an `abbrev`, so the lemmas stated
+with `.toView.toView` apply unchanged. -/
+abbrev _root_.NumLean.Tensor.asView (x : Tensor X I) : View X I I := x.toView.toView
+
 def _root_.NumLean.Tensor.mkView (x : Tensor X I)
     {r} {shape : Shape r} (layout : Layout shape ishape)
     {J} [IndexType J nJ] [IndexTypeOfShape shape J] [TensorIndexType J nJ r shape] :

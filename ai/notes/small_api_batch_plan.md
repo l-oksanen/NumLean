@@ -130,3 +130,5 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   in `TensorKernelOps`.
 - `Tensor.transpose` is a copy by one gather (`View.extract` of the swap view, the `USize`-stride
   `layoutGatherImpl`), not a no-copy view: a `View` has no entry access, so it could not carry `getElem_transpose`.
+- NumLeanOpenCL `Tests/OpenCLTests/EndToEndMatrix.lean` l. 319 and 321: `.toView.toView` becomes `.asView`; the
+  `x[0]'hn` element reads of its end-to-end tests become `x.head` where the length is `n + 1` (O12a, O12b).

@@ -62,6 +62,18 @@ instance : GetElem (Tensor X I) I X (fun _ _ => True) where
 instance [UntypedIndex I I' dom] : GetElem (Tensor X I) I' X (fun _ i' => dom i') where
   getElem xs i' h := getElem xs ((UntypedIndex.equiv (idx := I)).invFun ⟨i',h⟩) .intro
 
+/-- The first entry of a tensor of length `n + 1`, without a bound hypothesis: for generic code
+over a length `n + 1`. -/
+def head {n : Nat} (x : Tensor X (Fin (n + 1))) : X := x[0]
+
+/-- The last entry of a tensor of length `n + 1`, without a bound hypothesis: for generic code
+over a length `n + 1`. -/
+def last {n : Nat} (x : Tensor X (Fin (n + 1))) : X := x[n]
+
+@[simp] theorem head_eq_getElem {n : Nat} (x : Tensor X (Fin (n + 1))) : x.head = x[0] := rfl
+
+@[simp] theorem last_eq_getElem {n : Nat} (x : Tensor X (Fin (n + 1))) : x.last = x[n] := rfl
+
 theorem getElem_eq_get (xs : Tensor X I) (i : I) :
     xs[i] = get xs i := by
   rfl

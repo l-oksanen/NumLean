@@ -46,4 +46,23 @@ example (x : Float64^[4]) : Tensor.ofArray x.toArray (Tensor.size_toArray x) = x
 example (a : Array Float64) (h : a.size = 4) :
     (Tensor.ofArray a h : Float64^[4]).toArray = a := by simp
 
+def h1 : Float64^[1] := ⊞[-0.0]
+def h4 : Float64^[4] := ⊞[0.1, -2.5, 0.0, 7.5]
+
+#guard h1.head.toBits == h1[0].toBits
+#guard h1.last.toBits == h1[0].toBits
+#guard h4.head.toBits == h4[0].toBits
+#guard h4.last.toBits == h4[3].toBits
+
+example (x : Float64^[4]) : x.head = x[0] := by simp
+example (x : Float64^[4]) : x.last = x[3] := by simp
+
+-- `asView` where the coercion does not fire (the NumLeanOpenCL shape).
+def mvA : Float64^[2, 2] := ⊞[[1.0, 2.0], [3.0, 4.0]]
+def mvX : Float64^[2] := ⊞[0.5, -1.5]
+def mvB : Float64^[3, 2] := ⊞[[0.0, 0.0], [0.0, 0.0], [9.0, 9.0]]
+
+#guard (Tensor.InjectiveView.set (mvB[2, :]&) (Tensor.matVecMul mvA mvX).asView).data.toArray.map Float.toBits ==
+  (Tensor.InjectiveView.set (mvB[2, :]&) (Tensor.matVecMul mvA mvX).toView.toView).data.toArray.map Float.toBits
+
 end NumLean.Tests.TensorAccess
