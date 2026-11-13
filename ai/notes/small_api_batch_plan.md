@@ -120,6 +120,8 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- SciLeanFMM `SciLeanFMM/Impl/Real.lean` l. 17–20 (local `toEuclidean_sub`, `GAP(A9)`) is removable: use
+  `STensor.toEuclidean_sub` (A9).
 - LeanAD local zero laws `matVecMul_zero_right/left` (`NumLeanAD/Rules/NumLean/MatVecMul.lean` l. 121, 126),
   `vecMatMul_zero_right/left` (`VecMatMul.lean` l. 99, 104), `matMul_zero_right/left` (`MatMul.lean` l. 116, 121)
   and `dot_zero_right/left` (`Dot.lean` l. 104, 109) become `attribute [data_synth_simp] Tensor.…` (AD G30).
