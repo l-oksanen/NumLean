@@ -197,3 +197,9 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
   HTupleMap.eval_rowMajorMap ...]` calls in `Equiv.lean`, `BatchConjMatMul.lean` and `MatrixRounding.lean` had those five
   arguments unused (linter) and lost them; no other proof depended on the old proof terms. `simpCast` is unchanged
   (its `conv_rhs` default proof has no such problem); no `fstMap`/`sndMap` `↓` lemma was needed.
+- **AD G25 (view entries)**: a `View` has no entry access, so the vocabulary is `View.index v j : I`, the index of
+  `v.data` that entry `j` of the view reads (`fromFinHTuple` of the layout at `toFinHTuple j`). `View.getElem_extract`
+  (`v.extract[j] = v.data[v.index j]`) needs `TensorIndexType.RowMajor` on both index types, since `flatLayout`
+  linearizes row-major. With the `rfl` simp lemmas `View.data_toView`, `View.data_mkView` and
+  `Tensor.index_mkView_swapLayout`, the identity and swap views evaluate by `simp`; `getElem_transpose` is now proved
+  from `getElem_extract` (the three private flat-offset lemmas of `Transpose.lean` are gone).

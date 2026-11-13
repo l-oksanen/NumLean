@@ -135,6 +135,7 @@ public import Tests.TensorRounding
 public import Tests.VectorSpaceDiamonds
 public import Tests.MatMulNoFill
 public import Tests.ViewMatMul
+public import Tests.ViewEntries
 public import Tests.Visualize
 public import Tests.ComplexRepr
 
