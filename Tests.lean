@@ -66,6 +66,7 @@ public import Tests.Float64TensorAlgebraFailures
 public import Tests.FastLiterals
 public import Tests.FloatLiterals
 public import Tests.FlatLength
+public import Tests.LayoutCast
 public import Tests.FloatTensor
 public import Tests.FoldEmbedding
 public import Tests.FoldFin
@@ -111,6 +112,7 @@ public import Tests.ScalarRoundingEval
 public import Tests.TBounds
 public import Tests.ToReal
 public import Tests.TensorKernelBuffer
+public import Tests.TensorAlgebraLemmas
 public import Tests.TensorKernelCoherence
 public import Tests.TensorKernelIR
 public import Tests.TensorKernelLayouts
@@ -119,6 +121,9 @@ public import Tests.TensorKernel
 public import Tests.TensorMapImport
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation
+public import Tests.TensorAccess
+public import Tests.TensorOuterTranspose
+public import Tests.TensorReductions
 public import Tests.TensorReshape
 public import Tests.TupleOrderNotation
 public import Tests.TypeclassPerformance
@@ -130,7 +135,9 @@ public import Tests.TensorRounding
 public import Tests.VectorSpaceDiamonds
 public import Tests.MatMulNoFill
 public import Tests.ViewMatMul
+public import Tests.ViewEntries
 public import Tests.Visualize
+public import Tests.ComplexRepr
 
 @[expose] public section
 

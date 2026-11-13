@@ -1,0 +1,48 @@
+module
+
+public import NumLean
+
+@[expose] public section
+
+/-!
+Evaluating `cast` layouts (Phase 2, Y6): the default proofs `hsrc`, `hdst` of `FinHTupleMap.cast`
+elaborate to terms of exactly the stated equations, so `rw [FinHTupleMap.eval_cast]` applies, and
+`eval_cast_rowMajorMap` lets `simp` evaluate a cast row-major layout before `numel` is rewritten.
+The two layouts are Sympert's.
+-/
+
+namespace NumLean.Tests.LayoutCast
+
+open NumLean
+
+def bcastRows (m nJ : ℕ) : Tensor.Layout h(m, nJ) h(m * 1) :=
+  (FinHTupleMap.fstMap h(m) h(nJ)).cast h(m, nJ) h(m * 1)
+
+def denseRows (m nJ : ℕ) : Tensor.Layout h(m, nJ) h(m * nJ * 1) :=
+  (Tensor.Layout.rowMajor h(m, nJ)).cast h(m, nJ) h(m * nJ * 1)
+
+example (m nJ a b : ℕ) :
+    denseRows m nJ h(a, b) = (Tensor.Layout.rowMajor h(m, nJ)) h(a, b) := by
+  unfold denseRows
+  rw [FinHTupleMap.eval_cast]
+
+example (m nJ a b : ℕ) : denseRows m nJ h(a, b) = h(b + nJ * a) := by
+  unfold denseRows
+  rw [FinHTupleMap.eval_cast, FinHTupleMap.eval_rowMajorMap]
+  simp
+
+/-- The pre-simp lemma by name. -/
+example (m nJ a b : ℕ) : denseRows m nJ h(a, b) = h(b + nJ * a) := by
+  unfold denseRows
+  simp only [FinHTupleMap.eval_cast_rowMajorMap]
+  simp
+
+example (m nJ a b : ℕ) : denseRows m nJ h(a, b) = h(b + nJ * a) := by
+  unfold denseRows
+  simp
+
+example (m nJ a b : ℕ) : bcastRows m nJ h(a, b) = h(a) := by
+  unfold bcastRows
+  simp
+
+end NumLean.Tests.LayoutCast

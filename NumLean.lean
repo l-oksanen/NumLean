@@ -190,6 +190,7 @@ public import NumLean.Data.Tensor.Reshape
 public import NumLean.Data.Tensor.Scatter
 public import NumLean.Data.Tensor.Shape
 public import NumLean.Data.Tensor.SliceNotation
+public import NumLean.Data.Tensor.Transpose
 public import NumLean.Data.Tensor.View
 public import NumLean.Data.Vector
 public import NumLean.Data.Vector.Algebra
@@ -308,6 +309,7 @@ public import NumLean.Mathlib.Data.Real.Scientific
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
+public import NumLean.Mathlib.Logic.Function.HasUncurry
 public import NumLean.Mathlib.Logic.HEq
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Approx

@@ -5,6 +5,17 @@ public import Mathlib.Tactic.Ring
 
 @[expose] public section
 
+/-!
+# Reindexing, reshaping, currying
+
+`reindex` and `reshape` reinterpret the storage under another index type of the same cardinality;
+`curry` and `uncurry` view a product-index tensor `Tensor X (I × J)` as a tensor of tensors
+`Tensor (Tensor X J) I` and back, with no copy. The entry lemmas are `getElem_reindex`,
+`getElem_curry` (`x.curry[i][j] = x[(i, j)]`) and `getElem_uncurry`
+(`x.uncurry[(i, j)] = x[i][j]`), for every element type `X`; `curry_uncurry` and `uncurry_curry`
+are `rfl` and `@[simp]`.
+-/
+
 namespace NumLean
 namespace Tensor
 
@@ -68,11 +79,42 @@ def uncurry [IndexType I nI] [IndexType J nJ]
 @[simp] theorem data_reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) :
     (x.reindex (J := J) h).data = x.data := rfl
 
+/-- The entry `j` of `x.reindex h` is the entry of `x` at the same flat position: `fromFin` of
+`toFin j`, cast along `h : nI = nJ`. -/
+theorem getElem_reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) (j : J) :
+    (x.reindex (J := J) h)[j] = x[(IndexType.fromFin (Fin.cast h.symm (IndexType.toFin j)) : I)] := by
+  simp only [getElem_eq_get, get]
+  congr 1
+  simp [offset, IndexType.toFin_fromFin]
+
 @[simp] theorem data_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) :
     x.curry.data = x.data := rfl
 
 @[simp] theorem data_uncurry [IndexType I nI] [IndexType J nJ] (x : Tensor (Tensor X J) I) :
     x.uncurry.data = x.data := rfl
+
+@[simp] theorem curry_uncurry [IndexType I nI] [IndexType J nJ] (x : Tensor (Tensor X J) I) :
+    x.uncurry.curry = x := rfl
+
+@[simp] theorem uncurry_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) :
+    x.curry.uncurry = x := rfl
+
+/-- Entry `j` of row `i` of `x.curry` is the entry `(i, j)` of `x`. -/
+@[simp] theorem getElem_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) (i : I)
+    (j : J) : x.curry[i][j] = x[(i, j)] := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro c hc
+  rw [getComp_getElem_eq_get, getComp_getElem_eq_get]
+  simp only [getElem_eq_get, Tensor.get, HasFlatRepr.get, readBlock]
+  rw [ArrayType.get_ofFn]
+  refine ArrayType.get_congr _ ?_ _ _
+  simp only [offset, flatLength_eq_mul, IndexType.toFin_prod, finProdFinEquiv_apply_val]
+  ring
+
+/-- Entry `(i, j)` of `x.uncurry` is entry `j` of the entry `i` of `x`. -/
+@[simp] theorem getElem_uncurry [IndexType I nI] [IndexType J nJ] (x : Tensor (Tensor X J) I)
+    (i : I) (j : J) : x.uncurry[(i, j)] = x[i][j] := by
+  rw [← getElem_curry, curry_uncurry]
 
 end Tensor
 end NumLean

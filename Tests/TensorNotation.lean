@@ -11,6 +11,72 @@ open NumLean
 
 namespace Tests.TensorNotation
 
+/-! ### Errors of curried `⊞` -/
+
+section CurriedErrors
+
+/-- A local function with an implicit size, as in Sympert's `Unfold.lean`. -/
+def bandSum {n : ℕ} (a b : ℕ) (f : Fin n → Float) : Float :=
+  (List.finRange n).foldl (fun s m => s + f m) (Float.ofNat (a + b))
+
+-- The nested binder `m'` has no type: the errors are those of the curried reading (context
+-- `i j : Fin n`), not of the index tuple `Fin n × Fin n`.
+/--
+error: don't know how to synthesize implicit argument `n`
+  @bandSum (?m.40 i j) 0 3 fun m' => y[(i, j)] * Float.ofNat ↑m'
+context:
+n : ℕ
+y : Float^[n, n]
+i j : Fin n
+⊢ ℕ
+---
+error: don't know how to synthesize implicit argument `n`
+  @Fin.val (?m.40 i j) m'
+context:
+n : ℕ
+y : Float^[n, n]
+i j : Fin n
+m' : Fin (?m.40 i j)
+⊢ ℕ
+---
+error: Failed to infer type of binder `m'`
+-/
+#guard_msgs in
+example {n : ℕ} (y : Float^[n, n]) : Float^[n, n] :=
+  ⊞ i j => bandSum 0 3 fun m' => y[i, j] * Float.ofNat m'.val
+
+-- with the nested binder annotated it elaborates
+example {n : ℕ} (y : Float^[n, n]) : Float^[n, n] :=
+  ⊞ i j => bandSum 0 3 fun (m' : Fin n) => y[i, j] * Float.ofNat m'.val
+
+end CurriedErrors
+
+/-! ### Mixed Fin/ℕ index tuples -/
+
+section MixedIndex
+
+variable {l b : ℕ} (x : Float^[l, 2, b]) (i : Fin l) (j : Fin b)
+
+example : Float := x[i, 0, j]
+
+example : x[i, 0, j] = x[(i, (0 : Fin 2), j)] := rfl
+
+example (k : ℕ) (hk : k < l) : Float := x[k, 1, j]
+
+-- an all-`Fin` read is the typed instance, not the untyped one through the reflexive `UntypedIndex`
+example : x[i, (0 : Fin 2), j] = @getElem _ _ _ _ Tensor.instGetElemTrue x (i, 0, j) True.intro := by
+  with_reducible rfl
+
+example (v : Float) : Float^[l, 2, b] := setElem x (i, 0, j) v (by get_elem_tactic)
+
+example (v : Float) : Float^[l, 2, b] := Id.run do
+  let mut y := x
+  y[(i, 0, j)] := v
+  return y
+
+end MixedIndex
+
+
 variable (X : Type u)  {Ks K nX nI} [ArrayType Ks K] [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
   (I : Type v) [IndexType I nI]
   (J : Type v) [IndexType J nJ]
@@ -305,5 +371,26 @@ example (A : Float^[[20,30], [10,50]]) :
 
 
 end SliceNotation
+
+/-! ### Entries of curried `⊞` -/
+
+section OfFnEntries
+
+example (f : Fin 2 → Fin 3 → Float) (G : Fin 2) (n : Fin 3) :
+    (⊞ G n => f G n)[(G, n)] = f G n := by simp
+
+example (f : Fin 2 → Fin 3 → Float) (G : Fin 2) (n : Fin 3) :
+    (⊞ G n => f G n)[G, n] = f G n := by simp
+
+example (f : Fin 2 → Fin 3 → Fin 4 → Float) (a : Fin 2) (b : Fin 3) (c : Fin 4) :
+    (⊞ a b c => f a b c)[a, b, c] = f a b c := by simp
+
+example (v : Fin 2 → Vector Float 3) (G : Fin 2) (n : Fin 3) :
+    (⊞ G n => (v G)[n] : Float^[2, 3])[G, n] = (v G)[n] := by simp
+
+end OfFnEntries
+
+
+
 
 end Tests.TensorNotation

@@ -57,4 +57,15 @@ example {n : Nat} (x : STensor ℝ h(n)) : RNorm.rnorm x ^ 2 = x.dot x := by
   rw [rnorm_real, dot_real, EuclideanSpace.norm_eq, Real.sq_sqrt (by positivity)]
   simp [dotProduct, sq]
 
+example {n : Nat} : (0 : STensor ℝ h(n)).toEuclidean = 0 := by simp
+example {n : Nat} (x y : STensor ℝ h(n)) :
+    (x + y).toEuclidean = x.toEuclidean + y.toEuclidean := by simp
+example {n : Nat} (x y : STensor ℝ h(n)) :
+    (x - y).toEuclidean = x.toEuclidean - y.toEuclidean := by simp
+example {n : Nat} (x : STensor ℝ h(n)) : (-x).toEuclidean = -x.toEuclidean := by simp
+example {n : Nat} (a : ℝ) (x : STensor ℝ h(n)) : (a • x).toEuclidean = a • x.toEuclidean := by simp
+
+example {n : Nat} (a b : STensor ℝ h(n)) : (a - b).norm = ‖a.toEuclidean - b.toEuclidean‖ := by
+  rw [← STensor.toEuclidean_sub]; exact STensor.norm_real (a - b)
+
 end NumLean.Tests.STensorReal

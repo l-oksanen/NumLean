@@ -4,6 +4,7 @@ public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Algorithms.LogSumExp
+public import NumLean.Data.Scalars.Real.TensorRounding
 public meta import NumLean
 public meta import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Scalars.Float32.RealModel
@@ -279,5 +280,24 @@ example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n + 1]) (A : ℝ)
     θ < 1 →
       |toReal x.softmax[i] - p| ≤ (1 + u) * (((ε + θ) * p + η) / (1 - θ)) + u * p + η :=
   softmax_error_le x A hA0 hA hd hs i hfin hn
+
+/-! ## The exact laws at `ℝ` -/
+
+/-- `toReal_sumExpSub`, at the shift of `softmax` and `logSumExp`. -/
+example {n : ℕ} (x : ℝ^[n + 1]) :
+    toReal (x.sumExpSub x.maxEntry) = ∑ i, Real.exp (toRealVec x i - toReal x.maxEntry) :=
+  toReal_sumExpSub x x.maxEntry
+
+/-- The entries of `softmax x` sum to `1`, from `softmax_eq` and `Real.sum_softmax`. -/
+example {n : ℕ} (x : ℝ^[n + 1]) : ∑ i : Fin (n + 1), toReal (x.softmax[i]) = 1 := by
+  simp only [softmax_eq]
+  exact Real.sum_softmax (toRealVec x)
+
+/-- `exp (logSumExp x)` is the sum of the exponentials, from `logSumExp_eq` and
+`Real.exp_logSumExp`. -/
+example {n : ℕ} (x : ℝ^[n + 1]) :
+    Real.exp (toReal x.logSumExp) = ∑ i, Real.exp (toRealVec x i) := by
+  rw [logSumExp_eq]
+  exact Real.exp_logSumExp (toRealVec x)
 
 end NumLean.Tests.LogSumExp

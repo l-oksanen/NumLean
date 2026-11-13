@@ -42,6 +42,12 @@ entries, `θ = LogSumExpNaive.sumRelError R n = γₙ₋₁ (1 + b u) + b u`,
   `|fl(softmax x i) - σᵢ| ≤ (1 + u) (((b u + θ) Eᵢ S + η S + Eᵢ D) / (M S)) + u σᵢ + η`;
   without underflow a relative error of about `(b u + θ)/(1 - θ) + u`.
 
+Exact values: at an exact scalar (`[LawfulROps R]`, `[LawfulTensorKernelOps Rs R]`, no accuracy
+assumption) `toReal_sumExpSub : toReal (x.sumExpSub m) = ∑ i, exp (xᵢ - toReal m)`,
+`logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x)` and
+`softmax_eq : toReal x.softmax[i] = Real.softmax (toRealVec x) i`. The shift `m = x.maxEntry`
+cancels for every `m` (`Real.logSumExp_sub_const`, `Real.softmax_sub_const`).
+
 ## Max-shifted versions
 
 The stable algorithms on `R^[n+1]` (port of the prototype `LeanRounding/SoftmaxShift.lean`):
@@ -143,6 +149,47 @@ theorem getElem_softmax (i : Fin (n + 1)) :
   simp only [softmax, getElem_map, mapSum_eq_foldl_fin, sumExpSub_eq_foldl]
 
 end Spec
+
+section Exact
+
+variable {R Rs : Type} [ROps R] [ToReal R] [LawfulROps R] [ArrayType Rs R]
+  [HasDefaultFlatRepr R Rs] [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {n : ℕ}
+  (x : R^[n + 1])
+
+/-- `toReal` of a left-to-right sum is the sum of the `toReal`s: `toReal` is additive. -/
+private theorem toReal_foldl_add {k : ℕ} (f : Fin k → R) (a : R) :
+    toReal (Fin.foldl k (fun s i => s + f i) a) = toReal a + ∑ i, toReal (f i) := by
+  induction k generalizing a with
+  | zero => simp
+  | succ k ih =>
+    rw [Fin.foldl_succ, ih, LawfulRCOps.toReal_add (K := R), Fin.sum_univ_succ]
+    ring
+
+/-- The exact value of the shifted sum: `sumExpSub x m` is `∑ i, exp (xᵢ - m)` for any shift `m`. -/
+theorem toReal_sumExpSub (m : R) :
+    toReal (x.sumExpSub m) = ∑ i, Real.exp (toRealVec x i - toReal m) := by
+  rw [sumExpSub_eq_foldl, toReal_foldl_add, LawfulRCOps.toReal_zero (K := R), zero_add]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [LawfulROps.exp_eq_ofReal, LawfulROps.toReal_ofReal, LawfulROps.toReal_sub, toRealVec_apply]
+
+/-- `logSumExp` is exact at an exact `R`: `toReal x.logSumExp = log (Σ exp xᵢ)`. The shift
+`m = x.maxEntry` cancels for every `m`, so nothing is known about `maxEntry`. -/
+theorem logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x) := by
+  rw [logSumExp, LawfulRCOps.toReal_add (K := R), LawfulROps.log_eq_ofReal,
+    LawfulROps.toReal_ofReal, toReal_sumExpSub]
+  have h := Real.logSumExp_sub_const (toRealVec x) (toReal x.maxEntry)
+  simp only [Real.logSumExp] at h ⊢
+  linarith
+
+/-- `softmax` is exact at an exact `R`: `toReal x.softmax[i] = exp xᵢ / Σ exp xⱼ`. -/
+theorem softmax_eq (i : Fin (n + 1)) :
+    toReal (x.softmax[i]) = Real.softmax (toRealVec x) i := by
+  rw [getElem_softmax, LawfulROps.toReal_div, LawfulROps.exp_eq_ofReal,
+    LawfulROps.toReal_ofReal, LawfulROps.toReal_sub, toReal_sumExpSub,
+    ← Real.softmax_sub_const (toRealVec x) (toReal x.maxEntry) i]
+  simp [Real.softmax]
+
+end Exact
 
 end NumLean.Tensor
 

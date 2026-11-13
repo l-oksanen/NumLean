@@ -78,6 +78,21 @@ theorem linearEquivFun_apply (x : Tensor X I) (i : I) :
 theorem linearEquivFun_symm_apply (f : I → X) :
     linearEquivFun.symm f = Tensor.ofFn f := rfl
 
+instance instModuleFinite [Module.Finite K X] : Module.Finite K (Tensor X I) :=
+  Module.Finite.equiv linearEquivFun.symm
+
+instance instModuleFree [Module.Free K X] : Module.Free K (Tensor X I) :=
+  Module.Free.of_equiv linearEquivFun.symm
+
+/-- The dimension of `Tensor X I` is `nI` times that of `X`. -/
+theorem finrank_eq [StrongRankCondition K] [Module.Free K X] [Module.Finite K X] :
+    Module.finrank K (Tensor X I) = nI * Module.finrank K X := by
+  rw [linearEquivFun.finrank_eq, Module.finrank_pi_fintype]; simp [IndexType.card_eq]
+
+@[simp]
+theorem finrank_scalar [StrongRankCondition K] : Module.finrank K (Tensor K I) = nI := by
+  rw [finrank_eq, Module.finrank_self, mul_one]
+
 /-- `toEuclidean` is `linearEquivFun` read in `ℓ²(I, X)`. -/
 theorem toEuclidean_eq_toLp_linearEquivFun (x : Tensor X I) :
     x.toEuclidean = WithLp.toLp 2 (linearEquivFun x) := rfl
@@ -165,8 +180,7 @@ private theorem getElem_matVecMul_fin (A : Tensor R (I × J)) (x : Tensor R J)
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat x]
   congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod]
   · simp [IndexType.toFin_fromFin, FinHTupleMap.cast, Layout.id, FinHTupleMap.id,
       HTuple.toScalar]
@@ -219,11 +233,9 @@ private theorem getElem_matMul_fin (A : Tensor R (I × J)) (B : Tensor R (J × L
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [FinHTuple.fromFin_leaf, getElem_eq_getElem_flat A, getElem_eq_getElem_flat B]
   congr 1 <;> apply getElem_nat_congr
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod]
-  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod, Layout.rowMajor,
-      FinHTupleMap.rowMajorMap, FinHTupleMap.cast, FinHTupleMap.eval, HTupleMap.eval_rowMajorMap,
+  · simp [IndexType.toFin_fromFin, IndexType.toFin_prod,
       HTuple.leaf_toScalar, FinHTuple.prod]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
@@ -249,6 +261,61 @@ theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (
   simp only [IndexType.fromFin_toFin] at h
   rw [h]
   exact IndexType.sum_fromFin fun j => A[i, j] * B[j, l]
+
+@[simp]
+theorem matVecMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R J) = 0 := by
+  ext i; simp [getElem_matVecMul]
+
+@[simp]
+theorem matVecMul_zero_left (x : Tensor R J) : (0 : Tensor R (I × J)) *ᵥ x = 0 := by
+  ext i; simp [getElem_matVecMul]
+
+@[simp]
+theorem vecMatMul_zero_right (x : Tensor R I) : x *ᵥ (0 : Tensor R (I × J)) = 0 := by
+  ext j; simp [getElem_vecMatMul]
+
+@[simp]
+theorem vecMatMul_zero_left (A : Tensor R (I × J)) : (0 : Tensor R I) *ᵥ A = 0 := by
+  ext j; simp [getElem_vecMatMul]
+
+@[simp]
+theorem matMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R (J × L)) = 0 := by
+  refine Tensor.ext fun (i, l) => ?_; simp [getElem_matMul]
+
+@[simp]
+theorem matMul_zero_left (B : Tensor R (J × L)) : (0 : Tensor R (I × J)) *ᵥ B = 0 := by
+  refine Tensor.ext fun (i, l) => ?_; simp [getElem_matMul]
+
+/-- The sum of all entries of a tensor is the `Finset` sum of its entries. -/
+theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
+  unfold Tensor.sum
+  rw [tensorSum_eq_sum, ← IndexType.sum_fromFin (I := FinHTuple h(nI)) (n := nI)
+      (fun i : FinHTuple h(nI) => (x.reindex (J := Fin nI) rfl)[Layout.id h(nI) i.val]),
+    ← IndexType.sum_fromFin (I := I) (n := nI) (fun i => x[i])]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  have h : (x.reindex (J := Fin nI) rfl)[j] = x[(IndexType.fromFin j : I)] := by
+    rw [Tensor.getElem_reindex]
+    simp [IndexType.toFin]
+  rw [Tensor.getElem_fin_eq_getElem_nat] at h
+  refine Eq.trans (getElem_nat_congr _ (layout_id_fromFin nI j) _ j.2) h
+
+/-- Entry `(i, j)` of `x.outer y` is `x[i] * y[j]`. -/
+theorem getElem_outer (x : Tensor R I) (y : Tensor R J) (i : I) (j : J) :
+    (x.outer y)[i, j] = x[i] * y[j] := by
+  unfold Tensor.outer
+  refine (getElem_matMul _ _ i j).trans ?_
+  rw [Fin.sum_univ_one, getElem_reindex, getElem_reindex]
+  have hx : ∀ h, (IndexType.fromFin (Fin.cast h (IndexType.toFin (i, (0 : Fin 1)))) : I) = i :=
+    fun h => by
+      have : Fin.cast h (IndexType.toFin (i, (0 : Fin 1))) = IndexType.toFin i := by
+        ext; simp [IndexType.toFin_prod, finProdFinEquiv]
+      rw [this, IndexType.fromFin_toFin]
+  have hy : ∀ h, (IndexType.fromFin (Fin.cast h (IndexType.toFin ((0 : Fin 1), j))) : J) = j :=
+    fun h => by
+      have : Fin.cast h (IndexType.toFin ((0 : Fin 1), j)) = IndexType.toFin j := by
+        ext; simp [IndexType.toFin_prod, finProdFinEquiv]
+      rw [this, IndexType.fromFin_toFin]
+  rw [hx, hy]
 
 @[simp]
 theorem matrixEquiv_mulVec (A : Tensor R (I × J)) (x : Tensor R J) :

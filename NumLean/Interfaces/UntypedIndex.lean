@@ -16,6 +16,17 @@ variable [UntypedIndex I I' dom]
 
 theorem dom_equiv (i : I) : dom (equiv i) := (equiv i).2
 
+/-- The identity: an index type is its own untyped version, with no validity condition. It lets a
+product mix typed and untyped components, such as `x[i, 0, j]` with `i j : Fin _`. Low priority,
+so `Fin n` and `ℕ` components keep the instance with `(· < n)`. -/
+instance (priority := low) UntypedIndex.instRefl {I : Type u} : UntypedIndex I I (fun _ => True) where
+  equiv := {
+    toFun i := ⟨i, trivial⟩
+    invFun i := i.1
+    left_inv := by intro; rfl
+    right_inv := by intro; rfl
+  }
+
 instance : UntypedIndex (Fin n) Nat (· < n) where
   equiv := {
     toFun x := ⟨x.1, x.2⟩

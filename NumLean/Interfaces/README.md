@@ -107,7 +107,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
   - **`HasFlatRepr X Ks nX`** (`NumLean/Interfaces/HasFlatRepr/`): `X` is `nX` scalars of the
     storage, with `nX` static. At a tensor the length is the normalized `Tensor.flatLength nI nX`
     (`NumLean/Data/Tensor/HasFlatRepr.lean`), defined as `nI` for scalar elements (`nX = 1`) and
-    `nI * nX` otherwise (`flatLength_one` is `[simp]`; `flatLength_eq_mul` is not). So
+    `nI * nX` otherwise (neither `flatLength_one` nor `flatLength_eq_mul` is `[simp]`: a simp rewrite of `flatLength nJ 1` in the instance index would stop the entry lemmas `Tensor.getElem_ofFn`, … from matching on tensors of tensors). So
     `Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I] × Float64^[J] ↦ nI + nJ`,
     and numerals evaluate. A nested `Tensor (Float64^[J]) I` has length `flatLength nI nJ`, equal to
     `nI * nJ` by `flatLength_eq_mul` and not by `rfl`. A length written `n * 1` no longer matches in
@@ -532,7 +532,9 @@ Write `x.map f`, `x.zipWith f y`, `x.mapMax f` (on `Fin (n + 1)`) and `x.mapSum 
 (`NumLean/Data/Tensor/Map.lean`), not `Tensor.ofFn fun i => f x[i]`: the function runs as one loop
 over the storage (one kernel on a device storage) and not as an index computation and a read per
 entry, and the result is written into the storage of `x` when `x` is not shared. `mapMax` and
-`mapSum` reduce without building the mapped tensor; `maxEntry x = x.mapMax fun v => v`.
+`mapSum` reduce without building the mapped tensor; `maxEntry x = x.mapMax fun v => v`, and
+`minEntry x = -(x.mapMax fun v => -v)` (no min kernel: the max kernel on negated entries, bit for bit the
+`ROps.min` fold at floats).
 
 ```lean
 -- NumLean/Algorithms/LogSumExp.lean
@@ -675,7 +677,9 @@ the before/after listing is in `ai/notes/tensor_equivalences_plan.md`):
   - `linearEquivFun`, `matrixEquiv`: `equivFun` as a `K`-linear equivalence; `matrixEquiv` curries
     it to `Matrix I J X`. Instance arguments: `CommRing K`, `Star K`, `TensorRingOps Ks K`,
     `LawfulTensorRingOps Ks K`; `AddCommMonoid X`, `Module K X`, `LawfulAdd`, `LawfulSMul`. File:
-    `Algebra/Equiv.lean`.
+    `Algebra/Equiv.lean`. Through `linearEquivFun`, `Tensor X I` is `Module.Finite`/`Module.Free` over `K`
+    when `X` is (so `FiniteDimensional` over a field), with `finrank_eq` (`nI * finrank K X`) and the simp
+    lemma `finrank_scalar` (`finrank K (Tensor K I) = nI`).
   - `toEuclidean`, `euclideanEquiv`: `toLp 2 ∘ equivFun`; the isometric linear equivalence
     `Tensor X I ≃ₗᵢ[K] EuclideanSpace X I`, with
     `norm_toEuclidean : ‖x.toEuclidean‖ = ‖x‖`. Instance arguments: none for `toEuclidean`;
@@ -1132,6 +1136,11 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
     They compare with the real reference functions `Real.logSumExp (toRealVec x)` and
     `Real.softmax (toRealVec x) i` (`NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.lean`, which
     has `Real.logSumExp_sub_const`, `Real.softmax_sub_const` and the other lemmas about them).
+    At an exact `R` (`[LawfulROps R]`, `[LawfulTensorKernelOps Rs R]`, no accuracy assumption) the values
+    are the reference ones: `logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x)` and
+    `softmax_eq : toReal x.softmax[i] = Real.softmax (toRealVec x) i`, from
+    `toReal_sumExpSub : toReal (x.sumExpSub m) = ∑ i, Real.exp (toRealVec x i - toReal m)`; the shift
+    `m = x.maxEntry` cancels, so no property of `maxEntry` is used.
   - 1-D linear interpolation is `Tensor.linearInterp` (`NumLean/Algorithms/LinearInterp.lean`,
     `f : R^[n + 1]`): the clamped `ROps.cellIndex`, the exact fractional part `s - floor s`, and
     `linearInterp_error_le` (`γ 3 (M + L) + (1 + u) η`) and `linearInterp_error_le_of_perturb`

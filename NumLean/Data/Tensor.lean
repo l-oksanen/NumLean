@@ -23,5 +23,6 @@ public import NumLean.Data.Tensor.Rank
 public import NumLean.Data.Tensor.Reshape
 public import NumLean.Data.Tensor.Shape
 public import NumLean.Data.Tensor.SliceNotation
+public import NumLean.Data.Tensor.Transpose
 public import NumLean.Data.Tensor.View
 @[expose] public section

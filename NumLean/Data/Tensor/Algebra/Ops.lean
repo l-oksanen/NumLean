@@ -39,11 +39,11 @@ section Ring
 
 variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
 
+/-- `x + y` is `tensorAxpy 1 y x`: the left operand `x` is the output, updated in place when its
+storage is exclusive. The order of the operands is reversed on purpose: `x₁ + x₂ + x₃` associates
+as `(x₁ + x₂) + x₃`, so the left operand is usually a temporary. A shared operand is copied first
+(one allocation). -/
 instance instAdd : Add (Tensor X I) := ⟨fun x y =>
-  -- we on purpose reverse the order of `x` and `y`
-  -- `tensorAxpy` mutates the second argument if it can, but in expressions like
-  -- `x₁ + x₂ + x₃ + x₄` the left operand is usually temporary thus mutable. This is because
-  -- that expression is associated as `((x₁ + x₂) + x₃) + x₄` by default
   ofFlat (tensorAxpy (1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
     (Layout.injective_id _))⟩
 
@@ -52,6 +52,8 @@ theorem add_def (x y : Tensor X I) :
       ofFlat (tensorAxpy (1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
         (Layout.injective_id _)) := rfl
 
+/-- `x - y` is `tensorAxpy (-1) y x`: like `x + y`, the left operand `x` is the output, updated in
+place when its storage is exclusive; a shared operand is copied first (one allocation). -/
 instance instSub : Sub (Tensor X I) := ⟨fun x y =>
   ofFlat (tensorAxpy (-1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
     (Layout.injective_id _))⟩
@@ -61,6 +63,8 @@ theorem sub_def (x y : Tensor X I) :
       ofFlat (tensorAxpy (-1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
         (Layout.injective_id _)) := rfl
 
+/-- `a • x` is `tensorScal a x`: it updates `x` in place when its storage is exclusive; a shared `x`
+is copied first (one allocation). -/
 instance instSMul : SMul K (Tensor X I) := ⟨fun s x =>
   ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.injective_id _))⟩
 
@@ -68,6 +72,8 @@ theorem smul_def (s : K) (x : Tensor X I) :
     s • x =
       ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.injective_id _)) := rfl
 
+/-- `Axpy.axpy a x y` is `tensorAxpy a x y`: it updates `y` in place when its storage is exclusive
+(`x` is only read); a shared `y` is copied first (one allocation). -/
 instance instAxpy : Axpy K (Tensor X I) := ⟨fun a x y =>
   ofFlat (tensorAxpy a x.flat (Layout.id h(nI * nX)) y.flat (Layout.id h(nI * nX))
     (Layout.injective_id _))⟩
@@ -81,6 +87,8 @@ instance instAxpyNat : Axpy ℕ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K
 
 instance instAxpyInt : Axpy ℤ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
 
+/-- `-x` is `(-1) • x`, so it updates `x` in place when its storage is exclusive; a shared `x` is
+copied first (one allocation). -/
 instance instNeg : Neg (Tensor X I) :=
   ⟨fun x => (-1 : K) • x⟩
 

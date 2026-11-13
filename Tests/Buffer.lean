@@ -394,6 +394,35 @@ example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).getD 1 7 = 0 := by s
 example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).getD 9 7 = 7 := by simp
 example : ((Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).get! 4).toNat = 1 := by simp
 
+/-! ### `extract`
+
+`Buffer.extract` is one byte copy. Its array is `Array.extract` of the array, bit for bit at
+`Float64` (the sample has `-0` and `NaN`), also at `UInt64`: an inner range, `stop` past the size,
+`start ≥ stop`, and the whole range. -/
+
+def extractRanges : List (Nat × Nat) := [(1, 3), (0, 4), (2, 99), (3, 3), (4, 2), (7, 9), (0, 0), (0, 5)]
+
+def extractOk (eq : K → K → Bool) (vals : Array K) : Bool :=
+  extractRanges.all fun (s, e) =>
+    let r := (Buffer.ofArray vals).extract s e
+    r.size == (vals.extract s e).size &&
+      (r.toArray.size == (vals.extract s e).size) &&
+      (List.range r.toArray.size).all fun i => eq r.toArray[i]! (vals.extract s e)[i]!
+
+#guard extractOk (fun a b => a.toBits == b.toBits)
+  #[(0.5 : Float), -0.0, 0.0 / 0.0, 3.25, -7.0]
+#guard extractOk (· == ·) #[(10 : UInt64), 20, 30, 40, 50]
+#guard extractOk (· == ·) (#[] : Array UInt64)
+#guard ((Buffer.ofArray #[(10 : UInt64), 20, 30, 40, 50]).extract 1 3).toArray == #[20, 30]
+#guard ((Buffer.ofArray #[(10 : UInt64), 20, 30, 40, 50]).extract 2 99).toArray == #[30, 40, 50]
+#guard ((Buffer.ofArray #[(10 : UInt64), 20, 30, 40, 50]).extract 3 3).toArray == #[]
+#guard ((Buffer.ofArray #[(10 : UInt64), 20, 30, 40, 50]).extract 4 2).toArray == #[]
+#guard ((Buffer.ofArray #[(10 : UInt64), 20, 30, 40, 50]).extract 0 5).toArray == #[10, 20, 30, 40, 50]
+
+example (xs : Buffer Float) (s e : Nat) : (xs.extract s e).size = min e xs.size - s := by simp
+example (xs : Buffer Float) (s e : Nat) :
+    (xs.extract s e).toArray = xs.toArray.extract s e := Buffer.toArray_extract xs s e
+
 def all : List (String × Bool) :=
   [("UInt8", u8), ("UInt16", u16), ("UInt32", u32), ("UInt64", u64), ("Int8", i8),
    ("Int16", i16), ("Int32", i32), ("Int64", i64), ("Float", f64), ("Float32", f32),
@@ -402,7 +431,10 @@ def all : List (String × Bool) :=
    ("copyRange Float", copyF64), ("copyRange UInt64", copyU64), ("copyRange Int32", copyI32),
    ("copyRange Complex64", copyC64), ("copyRange shared dst", sharedCopy),
    ("copyRange loop", toL (copyLoop 3) == [1, 2, 1, 2, 1, 2]),
-   ("copyRange self", selfCopy)]
+   ("copyRange self", selfCopy),
+   ("extract Float", extractOk (fun a b => a.toBits == b.toBits)
+      #[(0.5 : Float), -0.0, 0.0 / 0.0, 3.25, -7.0]),
+   ("extract UInt64", extractOk (· == ·) #[(10 : UInt64), 20, 30, 40, 50])]
 
 def run : IO Unit := do
   for (name, ok) in all do

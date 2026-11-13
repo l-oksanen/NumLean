@@ -22,4 +22,10 @@ definitionally equal to it. The rounding laws of `Complex32` are in `Complex32/R
 instance (priority := high) instOfScientificComplex32 : OfScientific Complex32 :=
   ⟨fun m s e => ⟨OfScientific.ofScientific m s e, 0⟩⟩
 
+/-- `(re, im)`, the same format as `CLComplex32` of NumLeanOpenCL. -/
+instance : ToString Complex32 := ⟨fun z => s!"({z.re}, {z.im})"⟩
+
+instance : Repr Complex32 where
+  reprPrec z _ := "⟨" ++ repr z.re ++ ", " ++ repr z.im ++ "⟩"
+
 end NumLean

@@ -239,6 +239,18 @@ theorem dot_eq_sum_data (x y : Tensor X I) :
   refine Finset.sum_congr rfl fun k _ => ?_
   rw [flatEquiv_apply x k, flatEquiv_apply y k]
 
+open scoped Bridge in
+@[simp]
+theorem axpy_zero [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
+    [HasFlatRepr.LawfulSMul K X Ks] (a : K) (x : Tensor X I) :
+    Axpy.axpy a x (0 : Tensor X I) = a • x := by
+  rw [LawfulAxpy.axpy_eq]; apply data_ext; intros; simp
+
+open scoped Bridge in
+@[simp]
+theorem dot_zero_right (x : Tensor X I) : x.dot (R := K) (0 : Tensor X I) = 0 := by
+  rw [dot_eq_sum_data]; simp
+
 end LawfulRing
 
 end Lawful
@@ -415,6 +427,15 @@ instance instCompleteSpace : CompleteSpace (Tensor X I) :=
           norm_toLp_flatEquiv]
         rfl }
   e.completeSpace
+
+omit [LawfulROps R] in
+open scoped Bridge in
+@[simp]
+theorem dot_zero_left (y : Tensor X I) : (0 : Tensor X I).dot (R := K) y = 0 := by
+  have h : star (0 : K) = 0 := by
+    simpa [LawfulRCOps.starAddMonoidHom_apply] using
+      map_zero (LawfulRCOps.starAddMonoidHom (R := R) (K := K))
+  rw [dot_eq_sum_data]; simp [h]
 
 end Normed
 

@@ -108,7 +108,8 @@ theorem eval_prod [Zero K] [Add K] [SMul I K] (f : HTupleMap K p q) (g : HTupleM
 
 /-- Cast an affine map across definitionally/simp-equal source and destination profiles. -/
 def cast {p q : HTuple.Profile} (f : HTupleMap K p q) (p' q' : HTuple.Profile)
-    (hp : p' = p := by simp) (hq : q' = q := by simp) : HTupleMap K p' q' := by
+    (hp : p' = p := by exact show _ by simp) (hq : q' = q := by exact show _ by simp) :
+    HTupleMap K p' q' := by
   cases hp
   cases hq
   exact f

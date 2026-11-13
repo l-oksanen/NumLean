@@ -344,6 +344,49 @@ theorem append_ofByteArray (a b : ByteArray) :
     (ofByteArray a : Buffer K).append (ofByteArray b) = ofByteArray (appendBytes n a b) :=
   rfl
 
+/-- The elements `start ≤ i < stop` of `bs` (those below `bs.size / n`), as one byte copy
+(`ByteArray.extract`), with no decoding of the elements. -/
+@[inline] def extractBytes (n : Nat) (bs : ByteArray) (start stop : Nat) : ByteArray :=
+  bs.extract (start * n) (min stop (bs.size / n) * n)
+
+theorem size_extractBytes_div (bs : ByteArray) (start stop : Nat) :
+    (extractBytes n bs start stop).size / n = min stop (bs.size / n) - start := by
+  have h1 : min stop (bs.size / n) * n ≤ bs.size :=
+    Nat.le_trans (Nat.mul_le_mul_right n (Nat.min_le_right _ _)) (Nat.div_mul_le_self _ _)
+  simp only [extractBytes, ByteArray.size_extract, Nat.min_eq_left h1]
+  rw [← Nat.sub_mul, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
+
+omit [NeZero n] in
+theorem read_extractBytes (bs : ByteArray) (start stop : Nat) {i : Nat}
+    (hi : i < min stop (bs.size / n) - start)
+    (h : i * n + n ≤ (extractBytes n bs start stop).size) :
+    (read (extractBytes n bs start stop) (i * n) h : K) =
+      read bs ((start + i) * n) (Nat.mul_add_le_of_lt_div (by omega)) := by
+  refine read_congr_offset fun j hj => ?_
+  have hlt : i * n + j < (extractBytes n bs start stop).size := by omega
+  have hlt' : (start + i) * n + j < bs.size := by
+    have : (start + i) * n + n ≤ bs.size := Nat.mul_add_le_of_lt_div (by omega)
+    omega
+  rw [getElem?_pos (extractBytes n bs start stop) _ hlt, getElem?_pos bs _ hlt']
+  simp only [extractBytes, Option.some.injEq]
+  rw [ByteArray.getElem_extract]
+  congr 1
+  rw [Nat.add_mul, Nat.add_assoc]
+
+/-- The elements `start ≤ i < stop` of `xs` (those below `xs.size`): one byte copy. -/
+@[inline] def extract (xs : Buffer K) (start stop : Nat) : Buffer K :=
+  Quot.lift (fun bs => ofByteArray (extractBytes n bs start stop)) (fun a b hab => Quot.sound (by
+    have hs := hab.1
+    refine ⟨by rw [size_extractBytes_div, size_extractBytes_div, hs], fun i ha hb => ?_⟩
+    have := size_extractBytes_div (n := n) a start stop
+    have := size_extractBytes_div (n := n) b start stop
+    rw [read_extractBytes a start stop (by omega), read_extractBytes b start stop (by omega)]
+    exact hab.2 (start + i) (by omega) (by omega))) xs
+
+theorem extract_ofByteArray (bs : ByteArray) (start stop : Nat) :
+    (ofByteArray bs : Buffer K).extract start stop = ofByteArray (extractBytes n bs start stop) :=
+  rfl
+
 /-! ### Range copy -/
 
 /-- `dst` with the `len` elements at `dstOff` replaced by the `len` elements of `src` at `srcOff`:
@@ -505,6 +548,25 @@ theorem toArray_pop (xs : Buffer K) : xs.pop.toArray = xs.toArray.pop := by
   · intro i h₁ h₂
     simp only [getElem_toArray, Array.getElem_pop]
     exact get_pop _ _
+
+@[simp] theorem size_extract (xs : Buffer K) (start stop : Nat) :
+    (xs.extract start stop).size = min stop xs.size - start := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact size_extractBytes_div bs start stop
+
+theorem get_extract (xs : Buffer K) (start stop : Nat) {i : Nat}
+    (h : i < (xs.extract start stop).size) :
+    (xs.extract start stop).get i h = xs.get (start + i) (by simp at h; omega) := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact read_extractBytes bs start stop (by simpa using h) _
+
+theorem toArray_extract (xs : Buffer K) (start stop : Nat) :
+    (xs.extract start stop).toArray = xs.toArray.extract start stop := by
+  apply Array.ext
+  · simp
+  · intro i h₁ h₂
+    simp only [getElem_toArray, Array.getElem_extract]
+    exact get_extract _ _ _ _
 
 @[simp] theorem size_append (xs ys : Buffer K) : (xs.append ys).size = xs.size + ys.size := by
   induction xs using Buffer.ind with | _ a => ?_

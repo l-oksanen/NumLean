@@ -23,7 +23,7 @@ SciLeanFMM itself is not imported or edited.
 5. The hand-written `HasFlatRepr Float3 Ks 3`: the library instances.
 6. `VecOf.ofCoords`/`toCoords`: `STensor.ofTensors`/`toTensors`, sharing `.data`.
 7. `nearGo`-style scalar-state kernels: a plain loop with an `STensor` accumulator.
-8. The gap: no `Inhabited (STensor R s)`.
+8. `Inhabited (STensor R s)`: the library instance (`default = 0`).
 -/
 
 namespace NumLean.Tests.STensorFmmMigration
@@ -233,22 +233,10 @@ def P3 : Tensor (STensor Float h(3)) (Fin 3) := ofCoords pts
 
 end Kernels
 
-/-! ### 8. The gap: `Inhabited (STensor Float h(3))` is not found -/
+/-! ### 8. `Inhabited (STensor R s)` is the library instance -/
 
--- NumLean has no `Inhabited (STensor R s)`. If this fails, someone added the instance: update the
--- section `## For SciLeanFMM A6` of the plan note, FMM no longer needs its local one.
-open Lean Meta Elab Command in
-run_cmd liftTermElabM do
-  let ty ← Term.elabType (← `(Inhabited (STensor Float h(3))))
-  let found ← synthInstance? ty
-  unless found.isNone do throwError "Inhabited (STensor Float h(3)) is now found: {found}"
-  -- also at `ℝ`: `STensor` is not reducible, so Mathlib's `Pi` instance does not apply
-  let tyR ← Term.elabType (← `(Inhabited (STensor ℝ h(3))))
-  let foundR ← synthInstance? tyR
-  unless foundR.isNone do throwError "Inhabited (STensor ℝ h(3)) is now found: {foundR}"
-
--- the local instance that FMM declares until then
-local instance : Inhabited (STensor Float h(3)) := ⟨0⟩
+#synth Inhabited (STensor Float h(3))
+#synth Inhabited (STensor ℝ h(3))
 
 example : (default : STensor Float h(3))[0] = 0 := rfl
 

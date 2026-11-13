@@ -74,16 +74,31 @@ theorem get_val (map : LookupMap m n) (i : Fin m) :
 theorem get_bound (map : LookupMap m n) (i : Fin m) : (map.get i).1 < n :=
   (map.get i).2
 
-/-- The packed identity lookup table.
+/-- The packed lookup table of a function `f : Fin m → Fin n`.
 
 The bound `n < 2 ^ 64` makes every source index representable as a `UInt64`. -/
-def identity (n : Nat) (hn : n < 2 ^ 64) : LookupMap n n where
-  table := Buffer.ofFn n fun i => i.1.toUInt64
+def ofFn (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) : LookupMap m n where
+  table := Buffer.ofFn m fun i => (f i).1.toUInt64
   valid := by
     refine ⟨by simp, fun i => ?_⟩
     rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
-    rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_trans i.2 hn)]
-    exact i.2
+    rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_trans (f i).2 hn)]
+    exact (f i).2
+
+@[simp]
+theorem ofFn_table (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) :
+    (ofFn m n f hn).table = Buffer.ofFn m fun i => (f i).1.toUInt64 := rfl
+
+@[simp]
+theorem get_ofFn (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) (i : Fin m) :
+    (ofFn m n f hn).get i = f i := by
+  apply Fin.ext
+  change (Buffer.ofFn m fun i => (f i).1.toUInt64).getNat! i.1 = (f i).1
+  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
+  exact UInt64.toNat_ofNat_of_lt' (Nat.lt_trans (f i).2 hn)
+
+/-- The packed identity lookup table: `ofFn` of `id`. -/
+def identity (n : Nat) (hn : n < 2 ^ 64) : LookupMap n n := ofFn n n id hn
 
 @[simp]
 theorem identity_table (n : Nat) (hn : n < 2 ^ 64) :
@@ -91,11 +106,7 @@ theorem identity_table (n : Nat) (hn : n < 2 ^ 64) :
 
 @[simp]
 theorem get_identity (n : Nat) (hn : n < 2 ^ 64) (i : Fin n) :
-    (identity n hn).get i = i := by
-  apply Fin.ext
-  change (Buffer.ofFn n fun i => i.1.toUInt64).getNat! i.1 = i.1
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
-  exact UInt64.toNat_ofNat_of_lt' (Nat.lt_trans i.2 hn)
+    (identity n hn).get i = i := get_ofFn n n id hn i
 
 end LookupMap
 end Tensor

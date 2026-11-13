@@ -93,11 +93,14 @@ def realInner (x y : Tensor X I) : R :=
   (lanes.1 + lanes.2.1) + (lanes.2.2.1 + lanes.2.2.2)
 
 /-- `r • x` scales every real component of the interleaved data by `r`. Low priority, so the
-native `Complex64` instance (`instSMulRealComplex64`) is chosen at `Buffer Complex64`. -/
+native `Complex64` instance (`instSMulRealComplex64`) is chosen at `Buffer Complex64`. Like
+`Tensor.instSMul`, it updates `x` in place when its storage is exclusive; a shared `x` is copied
+first (one allocation). -/
 instance (priority := low) instSMulReal : SMul R (Tensor X I) :=
   ⟨realScal⟩
 
-/-- `axpy a x y = y + a • x`; like `Tensor.instAxpy` it mutates `y` when it can. -/
+/-- `axpy a x y = y + a • x`; like `Tensor.instAxpy` it updates `y` in place when its storage is
+exclusive (`x` is only read); a shared `y` is copied first (one allocation). -/
 instance (priority := low) instAxpyReal : Axpy R (Tensor X I) :=
   ⟨realAxpy⟩
 

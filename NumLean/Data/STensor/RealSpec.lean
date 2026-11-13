@@ -38,6 +38,24 @@ noncomputable def toEuclidean (x : STensor ℝ h(n)) : EuclideanSpace ℝ (Fin n
 @[simp] theorem toEuclidean_apply (x : STensor ℝ h(n)) (i : Fin n) :
     x.toEuclidean i = x[(i : ℕ)] := rfl
 
+@[simp] theorem toEuclidean_zero : (0 : STensor ℝ h(n)).toEuclidean = 0 := by
+  ext i; simp
+
+@[simp] theorem toEuclidean_add (x y : STensor ℝ h(n)) :
+    (x + y).toEuclidean = x.toEuclidean + y.toEuclidean := by
+  ext i; simp
+
+@[simp] theorem toEuclidean_sub (x y : STensor ℝ h(n)) :
+    (x - y).toEuclidean = x.toEuclidean - y.toEuclidean := by
+  ext i; simp
+
+@[simp] theorem toEuclidean_neg (x : STensor ℝ h(n)) : (-x).toEuclidean = -x.toEuclidean := by
+  ext i; simp
+
+@[simp] theorem toEuclidean_smul (a : ℝ) (x : STensor ℝ h(n)) :
+    (a • x).toEuclidean = a • x.toEuclidean := by
+  ext i; simp
+
 theorem dot_real (x y : STensor ℝ h(n)) : x.dot y = vecEquiv x ⬝ᵥ vecEquiv y :=
   dot_eq_dotProduct x y
 

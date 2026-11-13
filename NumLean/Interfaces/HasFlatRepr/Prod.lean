@@ -242,6 +242,10 @@ instance : HasFlatRepr (X × Y) Ks (nX + nY) where
     exact ArrayType.get_ofFnBlocks (Ks := Ks) n (nX + nY) f
       (prodBlock (Ks := Ks)) ⟨i, hi⟩ ⟨j, hj⟩ _
 
+/-- The default storage of a pair is the default storage of its components. `Ks` is an `outParam`,
+so both components must have the same default storage: `Float64 × Float32` gets none. -/
+instance [HasDefaultFlatRepr X Ks] [HasDefaultFlatRepr Y Ks] : HasDefaultFlatRepr (X × Y) Ks where
+
 end HasFlatRepr
 
 end NumLean

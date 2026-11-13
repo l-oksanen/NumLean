@@ -13,7 +13,6 @@ open NumLean NumLean.Tensor
 namespace NumLean.Tests.Gather
 
 instance : HasDefaultFlatRepr Nat (Array Nat) where
-instance : HasDefaultFlatRepr (Nat × Nat) (Array Nat) where
 
 def nonAffineMap : LookupMap 3 5 where
   table := Buffer.ofArray #[4, 1, 3]
@@ -105,8 +104,8 @@ def ctransposeView : View Complex64 (Fin 10 × Fin 6) (Fin 6 × Fin 10) :=
 #guard agrees ctransposeView.extract (fun j i => cplx i.val j.val)
   (fun a b => a.re == b.re && a.im == b.im)
 
-/-- Pair elements (`nX = 2`): the component axis is the last axis of the flat layout. -/
-instance : HasDefaultFlatRepr (Float × Float) (Buffer Float) where
+-- Pair elements (`nX = 2`): the component axis is the last axis of the flat layout. The default
+-- storage comes from the library instance for products.
 
 def pbig : Tensor (Float × Float) (Fin 6 × Fin 10) :=
   Tensor.ofFn fun p => (entry p.1.val p.2.val, entry p.2.val p.1.val)
@@ -122,5 +121,29 @@ def ptransposeView : View (Float × Float) (Fin 10 × Fin 6) (Fin 6 × Fin 10) :
   (fun a b => a.1 == b.1 && a.2 == b.2)
 #guard agrees ptransposeView.extract (fun j i => (entry i.val j.val, entry j.val i.val))
   (fun a b => a.1 == b.1 && a.2 == b.2)
+
+/-- `gather` through `LookupMap.ofFn` is bit-equal to `Tensor.ofFn fun i => x[f i]`. -/
+def gatherF : Fin 4 → Fin 3 := fun i => ⟨(2 * i.1) % 3, by omega⟩
+def gatherX : Float64^[3] := ⊞[0.1, -0.0, 7.5]
+
+#guard (Tensor.gather gatherX (LookupMap.ofFn 4 3 gatherF (by norm_num))).toVector.toArray.map Float.toBits ==
+  (Tensor.ofFn fun i : Fin 4 => gatherX[gatherF i] : Float64^[4]).toVector.toArray.map Float.toBits
+
+#synth HasDefaultFlatRepr (Float64 × Float64) (Buffer Float64)
+
+def pairT : Tensor (Float64 × Float64) (Fin 3) :=
+  Tensor.ofFn fun i => ((i.val.toFloat + 0.1 : Float64), (-0.0 : Float64) - i.val.toFloat)
+
+#guard (List.finRange 3).all fun i =>
+  pairT[i].1.toBits == ((i.val.toFloat + 0.1 : Float64)).toBits &&
+  pairT[i].2.toBits == ((-0.0 : Float64) - i.val.toFloat).toBits
+
+def nestedT : Tensor (Float64^[2] × Float64) (Fin 3) :=
+  Tensor.ofFn fun i => (⊞[i.val.toFloat, 0.5 * i.val.toFloat], (-0.0 : Float64) - i.val.toFloat)
+
+#guard (List.finRange 3).all fun i =>
+  nestedT[i].1[(0 : Fin 2)].toBits == (i.val.toFloat : Float64).toBits &&
+  nestedT[i].1[(1 : Fin 2)].toBits == (0.5 * i.val.toFloat : Float64).toBits &&
+  nestedT[i].2.toBits == ((-0.0 : Float64) - i.val.toFloat).toBits
 
 end NumLean.Tests.Gather

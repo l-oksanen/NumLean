@@ -26,6 +26,11 @@ pass `xs.upper rfl`. `foldRcoNativeLoop_eq_foldl` says that the base loop is `Li
 `rcoNativeEntriesFrom`, and `forAllInRcoNativeMProd{n}Loop_eq_foldRcoNativeLoop` that each arity loop is
 the base loop on the packed state; together they give the `LawfulForAllIn'` instances. HTuple ranges
 are in `Data/HTuple/ForAllIn.lean`.
+
+A `for_all_fast` block reduces by plain `simp` to the bare loop `ForAllIn'.forAllIn' xs init f`: core's
+`Id.run_bind`/`Id.run_pure` remove the `Id` wrappers and `ForAllIn'.run_forAllIn'` the last
+`Id.run`. Rewriting that loop with `LawfulForAllIn'.forAllIn'_eq_foldl` then gives `List.foldl` over the
+entries (rewrite after `simp`: inside `simp`, the law fires under `Id.run` first and leaves it).
 -/
 
 @[expose] public section
@@ -38,6 +43,14 @@ class ForAllIn' (ρ : Type u) (α : outParam (Type v)) (β : Type w)
   forAllIn' (xs : ρ) (init : β) (f : (a : α) → a ∈ xs → β → β) : β
 
 attribute [always_inline, inline, specialize] ForAllIn'.forAllIn'
+
+/-- A `for_all_fast` block leaves `Id.run (forAllIn' …)` after `simp` has removed the `Id` binds and
+pures (`Id.run_bind`, `Id.run_pure`); this removes the last `Id.run`. The state type is pinned in the
+left-hand side: `Id.run (α := β)` alone would search for a `ForAllIn' ρ α (Id β) d` instance. -/
+@[simp] theorem ForAllIn'.run_forAllIn' {ρ : Type u} {α : Type v} {β : Type w}
+    {d : Membership α ρ} [ForAllIn' ρ α β d] (xs : ρ) (init : β)
+    (f : (a : α) → a ∈ xs → β → β) :
+    Id.run (ForAllIn'.forAllIn' (β := β) xs init f) = ForAllIn'.forAllIn' xs init f := rfl
 
 /-- Reference semantics for membership-aware no-break iteration.
 

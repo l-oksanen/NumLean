@@ -61,7 +61,7 @@ def flatLength (nI : Nat) : Nat → Nat
   | 1 => nI
   | nX => nI * nX
 
-@[simp] theorem flatLength_one (n : Nat) : flatLength n 1 = n := rfl
+theorem flatLength_one (n : Nat) : flatLength n 1 = n := rfl
 
 theorem flatLength_eq_mul (nI nX : Nat) : flatLength nI nX = nI * nX := by
   unfold flatLength
