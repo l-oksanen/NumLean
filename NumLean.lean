@@ -48,7 +48,6 @@ public import NumLean.Data.Prod.Algebra.NormedRing
 public import NumLean.Data.Prod.Algebra.Ring
 public import NumLean.Data.Prod.Fold
 public import NumLean.Data.Prod.Order
-public import NumLean.Data.Prod.OrderInit
 public import NumLean.Data.RangeEnum
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.Complex32

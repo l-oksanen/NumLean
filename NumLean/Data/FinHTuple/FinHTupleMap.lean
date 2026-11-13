@@ -86,7 +86,6 @@ theorem not_le_toScalar_of_mem {n : Nat} (f : FinHTupleMap src h(n)) (i : HTuple
 
 grind_pattern not_le_toScalar_of_mem =>
   i ∈ ((0 : HTuple Nat p)...src), n ≤ (f i : HTuple Nat .leaf).toScalar
-attribute [get_tensor_elem =>] not_le_toScalar_of_mem
 
 macro_rules
   | `(tactic| get_tensor_elem_tactic) =>

@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Interfaces.Order
-public import NumLean.Data.Prod.OrderInit
 public import Mathlib.Order.Prod.Lex.Basic
 
 @[expose] public section
@@ -25,7 +24,7 @@ instance instElementwiseLT [LT (ElementwiseOrder α)] [LT (ElementwiseOrder β)]
     LT (ElementwiseOrder (α × β)) where
   lt x y := x.val.1 <ₑ y.val.1 ∧ x.val.2 <ₑ y.val.2
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem elementwiseLT_mk [LT (ElementwiseOrder α)] [LT (ElementwiseOrder β)]
     {a c : α} {b d : β} :
     (((a, b) : α × β) <ₑ (c, d)) ↔ a <ₑ c ∧ b <ₑ d := Iff.rfl
@@ -34,7 +33,7 @@ instance instElementwiseLE [LE (ElementwiseOrder α)] [LE (ElementwiseOrder β)]
     LE (ElementwiseOrder (α × β)) where
   le x y := x.val.1 ≤ₑ y.val.1 ∧ x.val.2 ≤ₑ y.val.2
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem elementwiseLE_mk [LE (ElementwiseOrder α)] [LE (ElementwiseOrder β)]
     {a c : α} {b d : β} :
     (((a, b) : α × β) ≤ₑ (c, d)) ↔ a ≤ₑ c ∧ b ≤ₑ d := Iff.rfl
@@ -42,14 +41,14 @@ theorem elementwiseLE_mk [LE (ElementwiseOrder α)] [LE (ElementwiseOrder β)]
 instance instLexLT [LT (LexOrder α)] [LT (LexOrder β)] : LT (LexOrder (α × β)) where
   lt x y := x.val.1 <ˡ y.val.1 ∨ (x.val.1 = y.val.1 ∧ x.val.2 <ˡ y.val.2)
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem lexLT_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
     (((a, b) : α × β) <ˡ (c, d)) ↔ a <ˡ c ∨ (a = c ∧ b <ˡ d) := Iff.rfl
 
 instance instLexLE [LT (LexOrder α)] [LT (LexOrder β)] : LE (LexOrder (α × β)) where
   le x y := x.val = y.val ∨ x.val <ˡ y.val
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem lexLE_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
     (((a, b) : α × β) ≤ˡ (c, d)) ↔ (a, b) = (c, d) ∨ ((a, b) : α × β) <ˡ (c, d) :=
   Iff.rfl
@@ -57,14 +56,14 @@ theorem lexLE_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
 instance instColexLT [LT (ColexOrder α)] [LT (ColexOrder β)] : LT (ColexOrder (α × β)) where
   lt x y := x.val.2 <ᶜ y.val.2 ∨ (x.val.2 = y.val.2 ∧ x.val.1 <ᶜ y.val.1)
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem colexLT_mk [LT (ColexOrder α)] [LT (ColexOrder β)] {a c : α} {b d : β} :
     (((a, b) : α × β) <ᶜ (c, d)) ↔ b <ᶜ d ∨ (b = d ∧ a <ᶜ c) := Iff.rfl
 
 instance instColexLE [LT (ColexOrder α)] [LT (ColexOrder β)] : LE (ColexOrder (α × β)) where
   le x y := x.val = y.val ∨ x.val <ᶜ y.val
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem colexLE_mk [LT (ColexOrder α)] [LT (ColexOrder β)] {a c : α} {b d : β} :
     (((a, b) : α × β) ≤ᶜ (c, d)) ↔ (a, b) = (c, d) ∨ ((a, b) : α × β) <ᶜ (c, d) :=
   Iff.rfl
@@ -102,11 +101,11 @@ instance instElementwiseOrderPreorder [Preorder (ElementwiseOrder α)] [Preorder
   le_trans _ _ _ hxy hyz := ⟨le_trans hxy.1 hyz.1, le_trans hxy.2 hyz.2⟩
   lt_iff_le_not_ge _ _ := Iff.rfl
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem lt_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
     (((a, b) : α × β) < (c, d)) ↔ a <ˡ c ∨ (a = c ∧ b <ˡ d) := Iff.rfl
 
-@[simp, grind =, grind_prod_order =]
+@[simp, grind =]
 theorem le_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
     (((a, b) : α × β) ≤ (c, d)) ↔ (a, b) = (c, d) ∨ a <ˡ c ∨ (a = c ∧ b <ˡ d) := by
   rfl
