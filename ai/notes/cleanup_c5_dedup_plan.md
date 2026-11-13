@@ -65,6 +65,11 @@ Mathlib (it is cached).
   **Done** (s3): deleted `HasFlatRepr.block_add_lt`/`block_add_le` (class fields and `block_le_size_*` call the `Nat`
   lemmas through `lt_of_size_eq`); the `calc`s of `rowMajorIndex_lt_numel`, `colMajorIndex_lt_numel` and the three
   inline sites in `Buffer/InPlace.lean` and `Buffer/Ops.lean` are one call each.
+  Gate fix: the four unflatten theorems of `Data/HTuple/Order.lean` (`rowMajorUnflatten_lt`, `colMajorUnflatten_lt`,
+  `rowMajorIndex_rowMajorUnflatten`, `colMajorIndex_colMajorUnflatten`) no longer derive the positivity of `numel` and
+  call `Nat.div_lt_iff_lt_mul`/`Nat.mod_lt`: they use `Nat.div_lt_of_lt_mul_comm`, `Nat.mod_lt_of_lt_mul` (Block.lean) and
+  core's `Nat.div_lt_of_lt_mul`; the `hdiv` of `rowMajorUnflatten_rowMajorIndex`/`colMajorUnflatten_colMajorIndex` is
+  `Nat.mul_add_div_of_lt` (no `Nat.add_mul_div_left`). `grep 'div_lt_iff_lt_mul\|add_mul_div_left'` of the file is empty.
 - **Entry of a reindexed tensor** (K5, A16): `getElem_reindex`, `getElem_reindex_of_fin`, `getElem_reindex_to_fin`
   and the private `getElem_nat_reindex` of `ViewMatMul.lean`: one family in `Data/Tensor/Reshape.lean`, no copy.
   **Done** (s5): `getElem_reindex_of_fin`, `getElem_reindex_to_fin` (now `getElem_reindex x rfl j`) moved from `Map.lean`
@@ -164,7 +169,7 @@ old names is empty, except the documented single homes: `List.le_sum_of_subaddit
 `getElem_reindex_of_fin`/`_to_fin`/`getElem_nat_reindex` in `Data/Tensor/Reshape.lean` (the private copy in
 `ViewMatMul.lean` is gone), `STensor.rnorm_eq_norm`, the theorem name `index_mkView_swapLayout`, the `Layout.swap`
 definition (the only `sndMap … fstMap`) and the `Tensor.asView` definition (the only `toView.toView`). Lines:
-`git diff --stat edbe1a6 -- NumLean Tests Benchmarks` is 50 files, 359 insertions, 544 deletions (185 net removed, with
+`git diff --stat edbe1a6 -- NumLean Tests Benchmarks` is 50 files, 376 insertions, 574 deletions (198 net removed, with
 the new `Nat.mul_add_div_of_lt`, `List.abs_sum_map_le`, `List.norm_sum_map_le`, `LawfulROps.min_eq_neg_max_neg`,
 `Layout.swap`, `View.linearLayout`). The view benchmark is in the s9/s10 tables: the machine was loaded, the noise is up
 to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the real check; the compiled code of
