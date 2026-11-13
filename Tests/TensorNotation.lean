@@ -306,4 +306,23 @@ example (A : Float^[[20,30], [10,50]]) :
 
 end SliceNotation
 
+/-! ### Entries of curried `⊞` -/
+
+section OfFnEntries
+
+example (f : Fin 2 → Fin 3 → Float) (G : Fin 2) (n : Fin 3) :
+    (⊞ G n => f G n)[(G, n)] = f G n := by simp
+
+example (f : Fin 2 → Fin 3 → Float) (G : Fin 2) (n : Fin 3) :
+    (⊞ G n => f G n)[G, n] = f G n := by simp
+
+example (f : Fin 2 → Fin 3 → Fin 4 → Float) (a : Fin 2) (b : Fin 3) (c : Fin 4) :
+    (⊞ a b c => f a b c)[a, b, c] = f a b c := by simp
+
+example (v : Fin 2 → Vector Float 3) (G : Fin 2) (n : Fin 3) :
+    (⊞ G n => (v G)[n] : Float^[2, 3])[G, n] = (v G)[n] := by simp
+
+end OfFnEntries
+
+
 end Tests.TensorNotation

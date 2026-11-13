@@ -120,6 +120,9 @@ G10, G11, G18, G26), native/blocked host GEMM, gathers (S2, S7), dense factoriza
 
 ## Downstream cleanup
 
+- Sympert `Sympert/Internal/Spec/Gauge.lean` (Phase 4, s5) drops `simp only [Function.HasUncurry.uncurry, id_eq,
+  Fin.getElem_fin, Vector.getElem_ofFn]` after `rw [Tensor.getElem_ofFn]`: plain `simp` with
+  `Function.HasUncurry.uncurry_apply_pair`/`_base` evaluates `(⊞ G n => f G n)[(G, n)]` (Y3).
 - SciLeanFMM `SciLeanFMM/Spec/Laplace2D/FlatField.lean` l. 47–48 (`exact Tensor.getElem_ofFn _ _`, `GAP(A7)`) can
   be `simp` (A7: `flatLength_one` is no longer `[simp]`).
 - LeanAD `NumLeanAD/Rules/NumLean/MatVecMul.lean` l. 46 (`Tensor.finiteDimensional`, used as `haveI` in

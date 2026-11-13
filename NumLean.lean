@@ -309,6 +309,7 @@ public import NumLean.Mathlib.Data.Real.Scientific
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
+public import NumLean.Mathlib.Logic.Function.HasUncurry
 public import NumLean.Mathlib.Logic.HEq
 public import NumLean.Mathlib.Rounding
 public import NumLean.Mathlib.Rounding.Approx
