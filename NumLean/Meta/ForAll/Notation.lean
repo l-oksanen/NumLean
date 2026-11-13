@@ -50,25 +50,21 @@ where
         withLetDecl (← tupleVar.getUserName) sndTy snd fun rest => do
           go xs rest.fvarId! sndTy (letFVars |>.push x |>.push rest)
 
-/-- `for_all [h :] x in xs do body`: loop without `break` and `return` over `xs`, with the mutable
-variables of the loop as the state. It elaborates to `Fold.fold` (`Interfaces/Fold/Basic.lean`), so
-the loop is lawful through `LawfulFold`.
+/-- The keyword of the loop: `for_all` or `for_all_fast`. -/
+syntax forAllKeyword := "for_all " <|> "for_all_fast "
+
+/-- `for_all [h :] x in xs do body` and `for_all_fast [h :] x in xs do body`: loops without `break`
+and `return` over `xs`, with the mutable variables of the loop as the state. `for_all` elaborates to
+`Fold.fold` (`Interfaces/Fold/Basic.lean`), so the loop is lawful through `LawfulFold`.
+`for_all_fast` elaborates to `ForAllIn'.forAllIn'` (`Interfaces/Fold/ForAllIn.lean`), whose state
+type is a class parameter, so a state of several mutable variables (an `MProd`) runs an arity loop
+with unboxed components.
 
 The binder may be `(i : Fin n)`: `for_all (i : Fin n) in 0...n do body` is the loop over the `Nat`
 range `0...n` (the range must be a `Nat` range with upper bound `n`), whose body starts with
 `let i : Fin n := ⟨j, h.2⟩`; the name `h` of the membership proof is `h :` if given. -/
 syntax (name := doForAll)
-  "for_all " optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq : doElem
-
-/-- `for_all_fast [h :] x in xs do body`: like `for_all`, but elaborates to `ForAllIn'.forAllIn'`
-(`Interfaces/Fold/ForAllIn.lean`), whose state type is a class parameter, so a state of several
-mutable variables (an `MProd`) runs an arity loop with unboxed components.
-
-The binder may be `(i : Fin n)`: `for_all_fast (i : Fin n) in 0...n do body` is the loop over the
-`Nat` range `0...n` (the range must be a `Nat` range with upper bound `n`), whose body starts with
-`let i : Fin n := ⟨j, h.2⟩`; the name `h` of the membership proof is `h :` if given. -/
-syntax (name := doForAllFast)
-  "for_all_fast " optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq : doElem
+  forAllKeyword optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq : doElem
 
 /-- The pattern of `for_all`/`for_all_fast` is an identifier: a hole becomes a fresh identifier, any
 other pattern a fresh identifier and a `match` at the start of the body. Returns the identifier
@@ -99,27 +95,19 @@ meta def expandForAllFinBinder (h? : Option Ident) (i : Ident) (n : Term)
 
 @[macro doForAll] meta def expandDoForAll : Macro := fun stx => do
   match stx with
-  | `(doForAll| for_all $[$_ : ]? $_:ident in $_ do $_) =>
+  | `(doForAll| $_:forAllKeyword $[$_ : ]? $_:ident in $_ do $_) =>
       Macro.throwUnsupported
-  | `(doForAll| for_all $[$h? : ]? ($i:ident : Fin $n) in $xs do $body) =>
+  | `(doForAll| $kw:forAllKeyword $[$h? : ]? ($i:ident : Fin $n) in $xs do $body) =>
       let (j, h', body) ← expandForAllFinBinder h? i n body
-      `(doElem| for_all $h' : $j:ident in $xs do $body)
-  | `(doForAll| for_all $[$h? : ]? $pattern in $xs do $body) =>
+      `(doElem| $kw:forAllKeyword $h' : $j:ident in $xs do $body)
+  | `(doForAll| $kw:forAllKeyword $[$h? : ]? $pattern in $xs do $body) =>
       let (x, body) ← expandForAllPattern pattern body
-      `(doElem| for_all $[$h? : ]? $x:ident in $xs do $body)
+      `(doElem| $kw:forAllKeyword $[$h? : ]? $x:ident in $xs do $body)
   | _ => Macro.throwUnsupported
 
-@[macro doForAllFast] meta def expandDoForAllFast : Macro := fun stx => do
-  match stx with
-  | `(doForAllFast| for_all_fast $[$_ : ]? $_:ident in $_ do $_) =>
-      Macro.throwUnsupported
-  | `(doForAllFast| for_all_fast $[$h? : ]? ($i:ident : Fin $n) in $xs do $body) =>
-      let (j, h', body) ← expandForAllFinBinder h? i n body
-      `(doElem| for_all_fast $h' : $j:ident in $xs do $body)
-  | `(doForAllFast| for_all_fast $[$h? : ]? $pattern in $xs do $body) =>
-      let (x, body) ← expandForAllPattern pattern body
-      `(doElem| for_all_fast $[$h? : ]? $x:ident in $xs do $body)
-  | _ => Macro.throwUnsupported
+/-- The keyword of a `for_all`/`for_all_fast` loop as a string, for the error messages. -/
+meta def forAllKeywordString (kw : TSyntax ``forAllKeyword) : String :=
+  ((kw.raw.getArg 0).getArg 0).getAtomVal
 
 /-- Control info of the loop body of `for_all`/`for_all_fast`, named by `keyword`: neither `break`
 nor `return` is allowed, and the loop itself has one regular exit. -/
@@ -134,13 +122,9 @@ meta def forAllControlInfo (keyword : String) (stx : Syntax)
 
 @[doElem_control_info NumLean.Meta.ForAll.doForAll]
 meta def inferForAllControlInfo : ControlInfoHandler := fun stx => do
-  let `(doForAll| for_all $[$_ : ]? $_:ident in $_ do $body) := stx | throwUnsupportedSyntax
-  forAllControlInfo "for_all" stx body
-
-@[doElem_control_info NumLean.Meta.ForAll.doForAllFast]
-meta def inferForAllFastControlInfo : ControlInfoHandler := fun stx => do
-  let `(doForAllFast| for_all_fast $[$_ : ]? $_:ident in $_ do $body) := stx | throwUnsupportedSyntax
-  forAllControlInfo "for_all_fast" stx body
+  let `(doForAll| $kw:forAllKeyword $[$_ : ]? $_:ident in $_ do $body) := stx
+    | throwUnsupportedSyntax
+  forAllControlInfo (forAllKeywordString kw) stx body
 
 /-- Elaboration of `for_all`/`for_all_fast` (named by `keyword`): the loop body becomes a function
 `fun x h state => …` of the index, the membership proof and the `MProd` of the loop's mutable
@@ -222,12 +206,11 @@ meta def elabDoForAllCore (keyword : String) (target : Name) (stx : Syntax)
   mkBindApp σ γ folded rest
 
 @[doElem_elab NumLean.Meta.ForAll.doForAll] meta def elabDoForAll : DoElab := fun stx dec => do
-  let `(doForAll| for_all $[$h? : ]? $x:ident in $xs do $body) := stx | throwUnsupportedSyntax
-  elabDoForAllCore "for_all" ``NumLean.Fold.fold stx h? x xs body dec
-
-@[doElem_elab NumLean.Meta.ForAll.doForAllFast] meta def elabDoForAllFast : DoElab := fun stx dec => do
-  let `(doForAllFast| for_all_fast $[$h? : ]? $x:ident in $xs do $body) := stx | throwUnsupportedSyntax
-  elabDoForAllCore "for_all_fast" ``NumLean.ForAllIn'.forAllIn' stx h? x xs body dec
+  let `(doForAll| $kw:forAllKeyword $[$h? : ]? $x:ident in $xs do $body) := stx
+    | throwUnsupportedSyntax
+  let keyword := forAllKeywordString kw
+  let target := if keyword == "for_all_fast" then ``NumLean.ForAllIn'.forAllIn' else ``NumLean.Fold.fold
+  elabDoForAllCore keyword target stx h? x xs body dec
 
 end Meta.ForAll
 end NumLean

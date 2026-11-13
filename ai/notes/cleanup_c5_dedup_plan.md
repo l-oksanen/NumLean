@@ -593,6 +593,18 @@ bodies and the native descriptor bytes are unchanged.
   Not run-time: `rangeNatInv` is a `noncomputable def` (`Classical.choose`), never compiled, so no benchmark.
 - **H19** the `for_all`/`for_all_fast` front end is doubled: one parser and one macro with a flag
   (`Tests/ForAllNotation.lean` unchanged).
+  **Done** (s5): `Meta/ForAll/Notation.lean` has one parser `syntax forAllKeyword := "for_all " <|> "for_all_fast "`
+  and one loop syntax `doForAll` (`forAllKeyword optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq`)
+  with one docstring for both keywords, one `expandDoForAll` (the keyword is antiquoted as `$kw:forAllKeyword` and
+  rebuilt unchanged), one control-info handler and one `elabDoForAll`, which picks `Fold.fold` or
+  `ForAllIn'.forAllIn'` from the keyword string (`forAllKeywordString`, new, the atom of the keyword node).
+  Removed: the kind `doForAllFast`, `expandDoForAllFast`, `inferForAllFastControlInfo`, `elabDoForAllFast`. Diff: 26
+  lines added, 43 removed (net −17). `Tests/ForAllNotation.lean` is unchanged and passes (its error texts name the
+  keyword, e.g. `for_all_fast` does not support `break`). `#print` (with `pp.explicit`) of `walk1Then`, `walk2Then`,
+  `walk3Then` (`LayoutWalk.lean`, `for_all`), `Vector.copySlice` (`TensorType.lean`, `for_all`) and of scratch
+  loops (`for_all_fast` with `Nat`, `MProd` of two `USize`, `(i : Fin n)` binder and proof name, pattern binder;
+  `for_all` with `(i : Fin n)` and an `MProd`) is identical before and after. `blas1FixedCostBenchmark` and
+  `shortRowBenchmark` still build.
 
 **Exit criterion:** as Phase 2, without the benchmarks unless a *run-time* item applied.
 
