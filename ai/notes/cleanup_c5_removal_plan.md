@@ -148,39 +148,53 @@ deleted with a recorded reason; `scripts/fix-imports.sh` leaves a clean tree cle
 **Status: all items done; the gate built `NumLeanAll Tests floatArrayTensorBenchmark forAllBenchmark` with no
 warnings or errors.** `lake test` last ran after s5 (ends with `tests done!`); s6 only renamed a file.
 
-## Phase 2: Dead code
+## Phase 2: Dead code [done]
 
 Each item passes rule 1 or is recorded under `## Kept after check`.
 
 - **H2** `Data/Idx.lean` (330 lines; no user, no `IndexType` instance): delete with its imports in
   `Interfaces/IndexType.lean` and `Data/Tensor/Lookup.lean`. `Benchmarks/BucketBenchmark` has its own local `Idx`
   and stays.
+  **Done**: `Data/Idx.lean` deleted with its three imports and two docstring mentions; no module needed a replacement import.
 - **H7** `finViewInt`, `finViewRcoProd`, `finViewZeroHTuple` and their three theorems (aliases of
   `FinRangeView.ofEntries`); their tests use `ofEntries`.
+  **Done**: the six declarations are gone; the three examples in `Tests/FoldFin.lean` go through `FinRangeView.ofEntries`.
 - **H11** the grind attributes `get_tensor_elem` and `grind_prod_order` (tagged, never consumed) and
   `Data/Prod/OrderInit.lean`. The `grind =` tags on the same lemmas stay.
+  **Done**: `OrderInit.lean`, both attribute registrations and all tags are gone; no proof changed.
 - **H9, H10** `FinHTupleMap.compCast`, `simpCast`, `HTupleMap.joinEquiv`, `invFun_evalFin_lt_src`, `eval_invFun`,
   `mem_rangeNat_rowMajorIndex_of_eq`, `rangeNatInv_rowMajorIndex_of_eq`; `HTuple.fold`, `modify`, `eraseProfile`,
   `basis`, `getAddMonoidHom`; the six unused range `Membership` kinds.
+  **Done**: all listed declarations removed except `basis` and `getAddMonoidHom` (used; see `## Findings that were wrong`); the seven unused range `Membership` kinds and their `mem_r*_iff` lemmas removed, `Rcc` kept.
 - **T4** the fields `layout`, `compact_layout`, `layout_eval_tensorEquiv_eq_toFin` of `TensorIndexTypeOfRank` and
   `Layout.Compact` (used only to build themselves). Of the twin names `indexTypeOfShapeIndexType` /
   `indexTypeOfShape_indexType` one stays.
+  **Done**: the three fields and `Layout.Compact` removed from `TensorIndexTypeOfRank` and its four instances; the recursive defs `indexTypeOfShapeIndexType`/`indexTypeOfShapeTensorIndexType` became the instances and the `_indexType`/`_tensorIndexType` wrappers were removed.
 - **T7** (the part not kept by decision 1): `Layout.point`, `Layout.rowMajor_leaf_eq_id`, `Vector.swapSlice` and
   the commented-out field in `Interfaces/TensorType.lean`, `IndexType.enum_complete`, `mkFieldLengthSum`,
   `Bucketed.toRagged_segment_key`, `Ragged.segmentIndex_in_range`, `Tensor.copyInto_def`, `flat_uset`,
   `size_uset_data`. `View.sum`: keep if PR #25 added it on request (check `small_api_batch_plan.md`).
+  **Done**: all listed declarations removed; `View.sum` kept (see `## Kept after check`).
 - **A3** `get_tensorGer_rowMajor`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor`; the private `VMul.dot_def`;
   `Vector.tensorProd`, `tensorDiv`, `tensorInv` with `getElem_tensorDiv`, `getElem_tensorInv`. Remove their
   mentions in `NumLean/Interfaces/README.md`. (The `*_conj_eq` levels are the dedup plan's.)
+  **Done**: all listed declarations removed; the README sentence names only `get_tensorGemm`.
 - **K6** `IsKernel.eval_eq`, `IsComplexKernel.eval_eq`, `IsRealKernel.eval_eq`, `isComplexKernel₂_iff`.
+  **Done**: the four declarations removed.
 - **G14** `STensor.get_real`, `ofFn_real`, `const_real` (`STensor/Real.lean`; they are not among the nine kept
   statements of G5), the four `getElem_*_eq_get` variants, `growBound_nonneg`,
   `isFinite_of_mem_growList`, `within_one`, `abs_snd_twoSum_le_left`, `SumTree.numLeaves`.
+  **Done**: all listed declarations removed; the `GetElem` module docstring names only `getElem_eq_get`.
 - **S15** `ratCast_fieldOps_real` and its two siblings become `example`s in a test; `UInt64.equivFin`,
   `IsRoundingModel.real`, `norm_eq_toReal_rnorm`, `AdjointSpace.fderivInnerCLM`.
+  **Done**: the three `*_fieldOps_real` statements are `example`s in `Tests/FastLiterals.lean`; `UInt64.equivFin`, `IsRoundingModel.real`, `norm_eq_toReal_rnorm` removed; `fderivInnerCLM` kept (see `## Kept after check`).
 - **Orphan modules**: the modules the H entry "Orphan modules" lists that no umbrella and no module imports,
   except those kept by decision 1: import them from the right umbrella if they are live, delete them if dead.
+  **Done**: the four live orphan leaf modules are imported from their hand-kept umbrellas and the `HAND_KEPT` reasons in `scripts/fix-imports.sh` updated; running the script leaves the tree unchanged; no orphan module was dead.
 - This note: `## Kept after check`, `## Findings that were wrong`, and the number of lines removed.
+  **Done**: Phase 2 removed 1021 lines (net −965) (`git diff --shortstat 2127841` over `NumLean/`, `NumLean.lean`, `Tests/`, which includes `NumLean/Interfaces/README.md`: 46 files, 56 insertions, 1021 deletions).
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; tests and `scripts/codegen_check.py`
 unchanged; no removed name occurs in a downstream repository (search); the three sections of this note written.
+
+**Status (Phase 2 done):** `lake build NumLeanAll Tests` succeeds (3961 jobs) with no warnings; `lake test` ends with `tests done!`; `bash Tests/CodegenFixtures/run.sh` exits 0; `scripts/codegen_check.py` and `Benchmarks/CBaseline` are unchanged since `2127841`. The downstream search (whole-word grep over the names removed in `git diff 2127841 -- NumLean`, in `SciLean`, `SciLeanFEM`, `SciLeanFMM`, `SciLeanAMR`, `SciLeanGeometry`, `NumLeanOpenCL` and `~/Documents/sympert`) has no hit; the only match for a generic word is SciLeanFEM's own local `merge`, so no declaration was restored.
