@@ -195,6 +195,14 @@ to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the r
   performance change).
 - **K2** the `compile_kernel` rule procedures written three times: shared helpers `kernelParam?`, `kernelLit?`,
   `throwKernelUnsupported`, `collectKernelParams` in one meta module (rule 4 for the error texts).
+  **Done** (s2): new meta module `NumLean/Interfaces/Kernel/CompileMeta.lean` (namespace `NumLean.KernelExpr`) with
+  `isKernelLiteral`, `collectParamsOfTypes`, `assignParamVector` (moved unchanged) and the new `kernelParam?`,
+  `kernelLit?`, `throwKernelUnsupported`, `collectKernelParams`; the 12 ruleprocs are 2-5-line calls of them (the
+  complex `Supported:` list is `complexKernelSupported` in `ComplexCompile.lean`). Deleted public meta names:
+  `KernelExpr.collectParams`, `complexKernelParam?`, `throwComplexKernelUnsupported`,
+  `collectComplexKernelParams`. Lines: `Compile.lean` + `ComplexCompile.lean` 805 -> 635, plus 177 in
+  `CompileMeta.lean` (812 in all: the code is shorter, the docstrings of the shared helpers are new). Error texts byte-identical
+  (`#guard_msgs` in `Tests/KernelExpr.lean`, `Tests/ComplexKernelExpr.lean` unchanged and passing).
 - **K4** `Tensor/Map.lean` and `Tensor/ComplexMap.lean`: the 7 theorems with identical proofs, and the same one
   level down in the two class files, are stated once at `Vector` level and used from both.
 - **K6** the five copies of the `is*Kernel*_iff` proof: one lemma or one tactic block.

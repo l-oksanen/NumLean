@@ -263,6 +263,7 @@ public import NumLean.Interfaces.Kernel.ComplexCExpr
 public import NumLean.Interfaces.Kernel.ComplexCompile
 public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Compile
+public import NumLean.Interfaces.Kernel.CompileMeta
 public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
 public import NumLean.Interfaces.Order

@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Interfaces.Kernel.CompileMeta
 public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
@@ -17,7 +18,7 @@ There are no theorem rules for `lit` and `param`: their conclusion `(lit c).eval
 would match every term, so they are rule procedures (meta rules that check the term).
 In order of priority:
 * `compileCollectParams` sets `params` (and `nparam`) on the root goal when they are metavariables
-  (`collectParamsOfTypes`, `assignParamVector`, shared with the complex rules of
+  (`collectKernelParams` of `Kernel/CompileMeta.lean`, shared with the complex rules of
   `Kernel/ComplexCompile.lean`);
 * `compileLit` turns a numeric literal into `lit`;
 * `compileParam` turns a term without the inputs that is among `params` into `param i`;
@@ -117,94 +118,19 @@ theorem compile_max {a b : KernelExpr K nvar nparam} {x y : K}
     (a.max b).eval vars params = ROps.max x y := by
   rw [eval_max, ha, hb]
 
-/-- Whether `e` is a numeric literal of a scalar type, syntactically: `OfNat.ofNat _ n _` with a
-raw natural literal `n`, `OfScientific.ofScientific _ _ m s x` with raw natural literals `m`, `x`
-and `s` one of `Bool.true`, `Bool.false`, or `Neg.neg` of one of these (so that `-2.5` is one
-literal). The test does not look at the scalar type, so it works at every `K`. -/
-meta def isKernelLiteral (e : Lean.Expr) : Bool :=
-  let isUnsigned (e : Lean.Expr) : Bool :=
-    (e.isAppOfArity ``OfNat.ofNat 3 && e.appFn!.appArg!.isRawNatLit) ||
-      (e.isAppOfArity ``OfScientific.ofScientific 5 &&
-        e.appFn!.appFn!.appArg!.isRawNatLit &&
-        (e.appFn!.appArg!.isConstOf ``Bool.true || e.appFn!.appArg!.isConstOf ``Bool.false) &&
-        e.appArg!.isRawNatLit)
-  isUnsigned e || (e.isAppOfArity ``Neg.neg 3 && isUnsigned e.appArg!)
-
 meta section
-
-open Qq
-
-open Lean Meta in
-/-- The parameters of a kernel term `e` with input vector `vars` (rule 3 of the plan), sorted by
-type: `types` lists the scalar types of the kernel (`#[K]` for `KernelExpr K`, `#[R, K]` for a
-complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
-The parameters are the maximal subterms, walking `e` left to right, that do not contain `vars`
-and are not literals (`isKernelLiteral`); each is appended to the array of its type. The walk
-descends only into arguments whose type is one of `types` (at reducible transparency; not into type
-or instance arguments, nor under binders) and stops at a collected subterm; a subterm already in
-its array (syntactically) is not added again. An argument whose type is several of `types` goes to
-the first. -/
-partial def collectParamsOfTypes (types : Array Expr) (vars : FVarId) (e : Expr) (i : Nat)
-    (acc : Array (Array Expr)) : MetaM (Array (Array Expr)) := do
-  let e := e.consumeMData
-  if !e.containsFVar vars && !e.hasLooseBVars then
-    if isKernelLiteral e || acc[i]!.contains e then
-      return acc
-    return acc.modify i (·.push e)
-  unless e.isApp do
-    return acc
-  let mut acc := acc
-  for arg in e.getAppArgs do
-    unless arg.hasLooseBVars do
-      let argType ← inferType arg
-      if let some j ← types.findIdxM? (fun T => withReducible <| isDefEq argType T) then
-        acc ← collectParamsOfTypes types vars arg j acc
-  return acc
-
-open Lean Meta in
-/-- The parameters of the kernel term `e : K` with input vector `vars` (rule 3 of the plan),
-appended to `acc`: `collectParamsOfTypes` with the one type `K`. -/
-def collectParams (K : Expr) (vars : FVarId) (e : Expr) (acc : Array Expr) :
-    MetaM (Array Expr) := do
-  return (← collectParamsOfTypes #[K] vars e 0 #[acc])[0]!
-
-open Lean Meta in
-/-- Sets the parameter vector `params : Fin nparam → K` to `![t₀, …, tₙ₋₁]`, the collected
-parameters `ps`, and `nparam` to their count, if `params` is still a metavariable (otherwise does
-nothing). Fails if `nparam` is fixed to another number; `kind` (`""`, `"real "`, `"complex "`) names
-the vector in the error. -/
-def assignParamVector (K nparam params : Expr) (ps : Array Expr) (kind : String := "") :
-    MetaM Unit := do
-  let params ← instantiateMVars params
-  unless params.isMVar do
-    return
-  let n := mkNatLit ps.size
-  unless ← isDefEq nparam n do
-    throwError "compile_kernel: the term captures {ps.size} {kind}scalars{indentD
-      (MessageData.joinSep (ps.toList.map fun p => m!"{p}") ", ")}\nbut the number of {kind}\
-      parameters is {← instantiateMVars nparam}"
-  let mut vec ← mkAppOptM ``Matrix.vecEmpty #[K]
-  for p in ps.reverse do
-    vec ← mkAppM ``Matrix.vecCons #[p, vec]
-  unless ← isDefEq params vec do
-    throwError "compile_kernel: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
 
 open Lean Meta in
 /-- The collection rule: on the root goal, while `params` is still a metavariable, sets `params` to
-`![t₀, …, tₙ₋₁]`, the parameters of the term (`collectParams`), and `nparam` to their count
-(`assignParamVector`). It never proves the goal (it returns `none`), so the other rules run next;
+`![t₀, …, tₙ₋₁]`, the parameters of the term, and `nparam` to their count
+(`collectKernelParams`). It never proves the goal (it returns `none`), so the other rules run next;
 it runs first. -/
 @[compile_kernel (high + 2)]
 ruleproc compileCollectParams , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
     (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
     k.eval vars params = e :=
   fun _ _ => do
-    unless (← instantiateMVars params).isMVar do
-      return none
-    let .fvar varsId ← instantiateMVars vars | return none
-    let e ← Core.betaReduce (← instantiateMVars e)
-    let ps ← collectParams K varsId e #[]
-    assignParamVector K nparam params ps
+    collectKernelParams #[K] #[nparam] #[params] #[""] vars e 0
     return none
 
 open Lean Meta in
@@ -216,26 +142,9 @@ not among the parameters it returns `none`, so the theorem rules (or the error) 
 ruleproc compileParam , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
     (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
     k.eval vars params = e :=
-  fun _ goal => do
-    let .fvar varsId ← instantiateMVars vars | return none
-    let e ← Core.betaReduce (← instantiateMVars e)
-    if e.containsFVar varsId || e.hasLooseBVars || isKernelLiteral e then
-      return none
-    let (entries, _, tail) ←
-      Matrix.matchVecConsPrefix (nparam : Q(Nat)) (← instantiateMVars params)
-    unless (← whnfR tail).isAppOf ``Matrix.vecEmpty do
-      return none
-    let some i := entries.idxOf? e | return none
-    let nparam ← instantiateMVars nparam
-    let idx ← mkNumeral (mkApp (mkConst ``Fin) nparam) i
-    let paramTree := mkApp4 (mkConst ``KernelExpr.param) K nvar nparam idx
-    unless ← isDefEq k paramTree do
-      return none
-    let goal ← instantiateMVars goal
-    let some (_, lhs, _) := goal.eq? | return none
-    unless ← withDefault <| isDefEq lhs e do
-      return none
-    return some (← mkExpectedTypeHint (← mkEqRefl e) goal)
+  fun _ goal =>
+    kernelParam? nparam params vars k e goal fun idx =>
+      mkApp4 (mkConst ``KernelExpr.param) K nvar nparam idx
 
 open Lean Meta in
 /-- The literal rule: if `e` is a numeric literal (`isKernelLiteral`), the tree is `lit e`, by
@@ -245,14 +154,9 @@ open Lean Meta in
 ruleproc compileLit , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
     (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
     k.eval vars params = e :=
-  fun _ _ => do
-    let e ← instantiateMVars e
-    unless isKernelLiteral e do
-      return none
-    let litTree := mkApp4 (mkConst ``KernelExpr.lit) K nvar nparam e
-    unless ← isDefEq k litTree do
-      return none
-    return some (← mkAppOptM ``KernelExpr.eval_lit #[K, none, nvar, nparam, vars, params, e])
+  fun _ _ =>
+    kernelLit? e k (mkApp4 (mkConst ``KernelExpr.lit) K nvar nparam) fun e =>
+      mkAppOptM ``KernelExpr.eval_lit #[K, none, nvar, nparam, vars, params, e]
 
 open Lean Meta in
 /-- The error rule: no other rule handled the term `e`, so `compile_kernel` fails and names it.
@@ -263,22 +167,10 @@ given rather than searched for, the error also says that the term may only diffe
 ruleproc compileUnsupported , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar → K)
     (params : Fin nparam → K) (k : KernelExpr K nvar nparam) (e : K) :
     k.eval vars params = e :=
-  fun _ _ => do
-    let e ← Core.betaReduce (← instantiateMVars e)
-    let k ← instantiateMVars k
-    let closed := match (← instantiateMVars vars) with
-      | .fvar varsId => !e.containsFVar varsId && !e.hasLooseBVars
-      | _ => false
-    let reason ←
-      if closed then
-        pure m!"\nIt does not depend on the inputs and is not among the parameters\
-          {indentExpr (← instantiateMVars params)}"
-      else if k.isMVar then pure m!""
-      else pure m!"\nor it does not match the given tree{indentExpr k}"
-    throwError "compile_kernel: unsupported term{indentExpr e}{reason}\n\
-      Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, \
-      `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, \
-      `ROps.cos`, `ROps.min` and `ROps.max`."
+  fun _ _ =>
+    throwKernelUnsupported "" "the input variables, numeric literals, captured scalars \
+      (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, \
+      `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`." vars k e #[params]
 
 end
 
