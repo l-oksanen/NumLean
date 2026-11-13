@@ -310,7 +310,7 @@ def mkTensors (n : Nat) (seed : UInt64) : IO (Inputs n) := do
       some (⟨pts, h⟩ : Tensor F3 (Fin n)) else none)
     | throw <| IO.userError "bad points"
   let some P1 := (if h : ArrayType.size pts = n * 3 then
-      some (⟨pts, by simpa using h⟩ : Tensor (Float^[3]) (Fin n)) else none)
+      some (⟨pts, by simpa [Tensor.flatLength_one] using h⟩ : Tensor (Float^[3]) (Fin n)) else none)
     | throw <| IO.userError "bad points"
   let some Q := (if h : ArrayType.size qs = n * 1 then
       some (⟨qs, h⟩ : Tensor Float (Fin n)) else none)

@@ -45,7 +45,7 @@ Mathlib (it is cached).
    lemma.
 6. Each phase records in this note what was unified, the lines removed, and `## Not unified`.
 
-## Phase 1: Facts proved in several areas
+## Phase 1: Facts proved in several areas [done]
 
 - **Block index arithmetic** (T6, G3, H6): `i * n + j < m * n`, `(i * w + j) / w = i`, `(i * w + j) % w = j`
   and their bound variants have one home, `NumLean/Mathlib/Data/Nat/Block.lean` (it exists; add only what is
@@ -154,6 +154,29 @@ Mathlib (it is cached).
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; each fact above has one statement in the
 library (search for the old names: none left); the view benchmark within noise.
+
+**Status (Phase 1 done):** `lake build NumLeanAll Tests` succeeds (3962 jobs) with no warnings; `lake build` of every
+`lean_exe` benchmark except `tests` succeeds (the old-name search found `HTuple.Range.mem_iff_Valid` still used in
+`Benchmarks/FloatArrayTensorBenchmark.lean`, which the gate does not build; it now uses `HTuple.Range.mem_zero_iff_lt`;
+the same build showed `Benchmarks/STensor/P2P.lean` broken since the `@[simp]` of `flatLength_one` was dropped in
+phase-2/s4, fixed with `simpa [Tensor.flatLength_one]`). The whole-word search of NumLean, Tests and Benchmarks for the
+old names is empty, except the documented single homes: `List.le_sum_of_subadditive` in `Data/List/Sum.lean`,
+`getElem_reindex_of_fin`/`_to_fin`/`getElem_nat_reindex` in `Data/Tensor/Reshape.lean` (the private copy in
+`ViewMatMul.lean` is gone), `STensor.rnorm_eq_norm`, the theorem name `index_mkView_swapLayout`, the `Layout.swap`
+definition (the only `sndMap … fstMap`) and the `Tensor.asView` definition (the only `toView.toView`). Lines:
+`git diff --stat edbe1a6 -- NumLean Tests Benchmarks` is 50 files, 359 insertions, 544 deletions (185 net removed, with
+the new `Nat.mul_add_div_of_lt`, `List.abs_sum_map_le`, `List.norm_sum_map_le`, `LawfulROps.min_eq_neg_max_neg`,
+`Layout.swap`, `View.linearLayout`). The view benchmark is in the s9/s10 tables: the machine was loaded, the noise is up
+to 2x, and the s10 rows lie inside the s9 spread (an idle-machine rerun is the real check; the compiled code of
+`Layout.swap` and `asView` is unchanged, `linearLayout` is `@[inline]`).
+
+**Public names that disappeared** (for the downstream table of the final phase): `HTuple.Range.Valid`,
+`HTuple.Range.valid_iff_le_lt`, `HTuple.Range.mem_iff_Valid`, `HTuple.Range.mem_rco_iff`, `STensor.mul_add_lt`,
+`TBounds.row_lt`, `TBounds.row_next_le`, `HasFlatRepr.block_add_lt`, `HasFlatRepr.block_add_le`,
+`mem_rcoNativeEntries`, `FinHTuple.Pretty.joinSep`, `Tensor.swapLayout`. Moved, same name: `FinHTuple.ofEntry`
+(`Fold.lean` → `Basic.lean`), `Tensor.getElem_reindex_of_fin`/`_to_fin` (`Map.lean` → `Reshape.lean`). New:
+`Nat.mul_add_div_of_lt`, `List.abs_sum_map_le`, `List.norm_sum_map_le`, `LawfulROps.min_eq_neg_max_neg`,
+`Tensor.Layout.swap`, `View.linearLayout`, `Tensor.getElem_nat_reindex`.
 
 ## Phase 2: Kernels and tensor algebra
 
