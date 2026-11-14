@@ -471,6 +471,18 @@ theorem toReal_of_unpack_pack_of_abs_le {x : F} {r : UnpackedFloat}
   rw [e] at hx
   exact ⟨(isFinite_iff x).2 (hx ▸ hrf), by rw [toReal_def, hx]⟩
 
+/-- A finite exact result `r` whose rounding is the nearest float to `y`, where `y` is a float of
+the grid not above `maxFinite`, is computed exactly: `x` is finite with the value `y`. -/
+private theorem toReal_of_unpack_pack_of_isBinaryFloat {x : F} {r : UnpackedFloat} {y : ℝ}
+    (hr : IsCanonical (format F) r) (hrf : r.IsFinite)
+    (hx : unpack x = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F) r))
+    (hn : Rounding.IsNearestFloat (precision F) (emin F) y r.toReal)
+    (hy : Rounding.IsBinaryFloat (precision F) (emin F) y) (hbd : |y| ≤ maxFinite F) :
+    ROps.IsFinite x ∧ toReal x = y := by
+  have hr' := hn.eq_of_isBinaryFloat hy
+  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hr hrf hx (by rw [hr']; exact hbd)
+  exact ⟨hf, he.trans hr'⟩
+
 theorem isNearestFloat_add {a b : F} (h : ROps.IsFinite (a + b)) :
     Rounding.IsNearestFloat (precision F) (emin F) (toReal a + toReal b) (toReal (a + b)) := by
   have hc := add_isCanonical (spec := format F) _ _ (unpack_isCanonical a) (unpack_isCanonical b)
@@ -500,14 +512,9 @@ theorem toReal_add_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.
     ROps.IsFinite (a + b) ∧ toReal (a + b) = toReal a + toReal b := by
   have ca := unpack_isCanonical a
   have cb := unpack_isCanonical b
-  have hc := add_isCanonical (spec := format F) _ _ ca cb
   have hrf := isFinite_add_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
-  have hn := isNearestFloat_toReal_add _ _ ca cb hrf
-  rw [← toReal_def a, ← toReal_def b] at hn
-  have hr := hn.eq_of_isBinaryFloat hy
-  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_add a b)
-    (by rw [hr]; exact hbd)
-  exact ⟨hf, he.trans hr⟩
+  exact toReal_of_unpack_pack_of_isBinaryFloat (add_isCanonical (spec := format F) _ _ ca cb) hrf
+    (unpack_add a b) (isNearestFloat_toReal_add _ _ ca cb hrf) hy hbd
 
 /-- The difference of two finite floats whose exact difference is a float of the grid, not above
 `maxFinite` in magnitude, is computed exactly. -/
@@ -517,14 +524,9 @@ theorem toReal_sub_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.
     ROps.IsFinite (a - b) ∧ toReal (a - b) = toReal a - toReal b := by
   have ca := unpack_isCanonical a
   have cb := unpack_isCanonical b
-  have hc := sub_isCanonical (spec := format F) _ _ ca cb
   have hrf := isFinite_sub_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
-  have hn := isNearestFloat_toReal_sub _ _ ca cb hrf
-  rw [← toReal_def a, ← toReal_def b] at hn
-  have hr := hn.eq_of_isBinaryFloat hy
-  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_sub a b)
-    (by rw [hr]; exact hbd)
-  exact ⟨hf, he.trans hr⟩
+  exact toReal_of_unpack_pack_of_isBinaryFloat (sub_isCanonical (spec := format F) _ _ ca cb) hrf
+    (unpack_sub a b) (isNearestFloat_toReal_sub _ _ ca cb hrf) hy hbd
 
 /-- The product of two finite floats whose exact product is a float of the grid, not above
 `maxFinite` in magnitude, is computed exactly. -/
@@ -534,14 +536,9 @@ theorem toReal_mul_of_isBinaryFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.
     ROps.IsFinite (a * b) ∧ toReal (a * b) = toReal a * toReal b := by
   have ca := unpack_isCanonical a
   have cb := unpack_isCanonical b
-  have hc := mul_isCanonical (spec := format F) _ _ ca cb
   have hrf := isFinite_mul_of_isFinite (spec := format F) _ _ ((isFinite_iff a).1 ha) ((isFinite_iff b).1 hb)
-  have hn := isNearestFloat_toReal_mul _ _ ca cb hrf
-  rw [← toReal_def a, ← toReal_def b] at hn
-  have hr := hn.eq_of_isBinaryFloat hy
-  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hc hrf (unpack_mul a b)
-    (by rw [hr]; exact hbd)
-  exact ⟨hf, he.trans hr⟩
+  exact toReal_of_unpack_pack_of_isBinaryFloat (mul_isCanonical (spec := format F) _ _ ca cb) hrf
+    (unpack_mul a b) (isNearestFloat_toReal_mul _ _ ca cb hrf) hy hbd
 
 /-! ## Powers of two
 
@@ -667,17 +664,12 @@ theorem toReal_fma_of_isBinaryFloat {a b c : F} (ha : ROps.IsFinite a) (hb : ROp
     (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a * toReal b + toReal c))
     (hbd : |toReal a * toReal b + toReal c| ≤ maxFinite F) :
     ROps.IsFinite (fma a b c) ∧ toReal (fma a b c) = toReal a * toReal b + toReal c := by
-  have hcan := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
-    (unpack_isCanonical c)).1 (unpack_isCanonical a) (unpack_isCanonical b)
+  have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
   have hrf := isFinite_fma_of_isFinite (spec := format F) _ _ _ ((isFinite_iff a).1 ha)
     ((isFinite_iff b).1 hb) ((isFinite_iff c).1 hc)
-  obtain ⟨-, -, -, -, hn⟩ := (fma_spec (spec := format F) (unpack a) (unpack b) (unpack c)
-    (unpack_isCanonical c)).2 hrf
-  rw [← toReal_def a, ← toReal_def b, ← toReal_def c] at hn
-  have hr := hn.eq_of_isBinaryFloat hy
-  obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hcan hrf (unpack_fma a b c)
-    (by rw [hr]; exact hbd)
-  exact ⟨hf, he.trans hr⟩
+  exact toReal_of_unpack_pack_of_isBinaryFloat
+    (hs.1 (unpack_isCanonical a) (unpack_isCanonical b)) hrf (unpack_fma a b c)
+    (hs.2 hrf).2.2.2.2 hy hbd
 
 /-! ## Exact operations
 

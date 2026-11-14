@@ -857,6 +857,9 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
   (`Group/Lawful.lean`, `Ring/Lawful.lean`, `Field/Lawful.lean`: 7 lines added, 72 removed). The two Group instances use `toLawfulAddMonoidOps :=`/`toLawfulMonoidOps :=` (`__ :=` is rejected there in-file); `Bridge` and data instances untouched.
 - **S9** `IEEE/Binary.lean`: four proof families identical modulo add/sub/mul: one lemma per family over the
   operation.
+  **Done** (s3, part 1): private `IEEEBinary.toReal_of_unpack_pack_of_isBinaryFloat` (over the model result `r`, so `fma` fits)
+  carries the shared tail of `toReal_{add,sub,mul,fma}_of_isBinaryFloat`; each is now 4–5 lines, statements unchanged
+  (`Binary.lean`: 22 lines added, 30 removed, net −8).
 - **S11** the `affine_…` and `scaled_…` bounds share 15 lines of setup: a shared setup lemma (they are not
   derivable from each other; both statements stay).
 - This note: totals, `## Not unified`, and the public names that disappeared (for the downstream table of the
