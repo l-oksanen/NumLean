@@ -136,8 +136,14 @@ NumLean/
     the dedup plan), new lemmas. A cut that cannot be made without changing a public declaration is placed
     elsewhere; if none works, record it under `## Not split`.
 11. Each phase records in this note the tree it produced, with tier-1 line counts per file.
+12. **No stops for decisions (owner, 2026-11-14).** Phases 2-7 run to completion without waiting for the owner.
+    Where a choice comes up (a tier-1 file over its limit, where a declaration belongs, an exception to a rule),
+    take the most conservative option consistent with the Phase 1 model (option (a)), record it under the phase's
+    decisions in this note, and go on. A tier-1 total above an estimate is not a reason to stop while every file is
+    within 300 lines. Stop only for a genuinely major problem: the build cannot be made green, or the target tree
+    cannot be followed. The owner reviews everything afterwards.
 
-## Phase 1: `Rounding/` (pilot)
+## Phase 1: `Rounding/` (pilot) [done]
 
 Workflow-step-build: changed
 
@@ -159,23 +165,28 @@ The messiest topic first; its result is the model for the others.
 - Until the later phases run, the rest of the library stays under `Interfaces/` and `Data/` and imports the new
   paths.
 
-**Planned stop:** after this phase the run stops with a decision question for the owner: "Is `NumLean/Rounding/`
-what you want to see?", with the tree and the tier-1 line counts. Later phases follow the answer.
+**Planned stop (answered):** the owner accepted `NumLean/Rounding/` as the model, option (a); see
+`### Phase 1 decisions`. Later phases follow it and do not stop again.
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; tests, IR tests and
-`scripts/codegen_check.py` unchanged; tier 1 of `Rounding/` at most about 1,000 lines in total and no file over
-300; outside `Rounding/` no declaration has `Rounding` or an error bound in its statement (search; exceptions
+`scripts/codegen_check.py` unchanged; no tier-1 file of `Rounding/` over 300 lines (the earlier 'about 1,000 lines in
+total' is superseded, see `### Phase 1 decisions`); outside `Rounding/` no declaration has `Rounding` or an error bound in its statement (search; exceptions
 listed); the tree recorded.
 
 ### Phase 1 decisions
 
+- **Owner's answer to the planned stop (decision phase-1/gate-1, 2026-11-14): option (a).** The owner reviewed
+  `NumLean/Rounding/` (PR #29) and accepts it. The layout and the 1,565-line tier 1 are the model for later phases.
+  'At most about 1,000 lines' in the exit criterion was an estimate and is superseded by the per-file limit of 300
+  lines (rule 1). The planned stop is answered and is not asked again; Phase 1 is judged against its other exit
+  criteria.
 - **`Interface` is two tier-1 files.** The tree lists one `Rounding/Interface.lean` for the classes
   `LawfulRoundingTensorRingOps` and `LawfulRoundingComplexTensorRingOps`. Together they are about 500 lines (the
   real class 235, the complex class 268), over the 300-line limit of rule 1, so they are cut by topic into
   `Rounding/Interface.lean` (real scalars, componentwise bounds) and `Rounding/ComplexInterface.lean` (complex
   scalars, norm-form bounds). The two classes differ in their constants and in the form of the statements, so
-  neither file needs the other's fields. Both `tensorDot_id_error_le` lemmas are in `Rounding/TensorLemmas.lean`
-  (tier 2). `Interfaces/Rounding/` and its umbrella are gone; importers name the specific modules.
+  neither file needs the other's fields. Both `tensorDot_id_error_le` lemmas are in `Rounding/Internal/Products.lean`
+  (see below). `Interfaces/Rounding/` and its umbrella are gone; importers name the specific modules.
 - **Rule 2 against definitions of the same file (`ErrorFree.lean`).** `Rounding/ErrorFree.lean` defines
   `fastTwoSum`, `twoSum`, `twoProd`, `exactProductBound`, `magicConstant` and `roundToIntMagic`, and states their
   exactness; `Internal/` cannot import it. So the namesakes `NumLean.Internal.IEEEBinary.<name>` in
