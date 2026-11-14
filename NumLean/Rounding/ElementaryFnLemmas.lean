@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Rounding.ElementaryFn
+public import NumLean.Scalar.ROpsLemmas
 
 @[expose] public section
 

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Basic
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.ScalarOf
 
 @[expose] public section
 

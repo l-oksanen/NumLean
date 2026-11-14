@@ -1024,7 +1024,7 @@ float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage).
 The laws of the data are literal fields of the `XOps` classes with default proofs `by intros; rfl`,
 and are never hypotheses of a theorem:
 
-  - `RCOps` (`NumLean/Interfaces/Algebra/RCLike/Basic.lean`): `rnorm z = cabs z`,
+  - `RCOps` (`NumLean/Scalar/RCOps.lean`): `rnorm z = cabs z`,
     `re (make a b) = a`, `make (re z) (im z) = z`. `RCOps (R : outParam _) K [FieldOps R]` takes the
     arithmetic of `R` as an instance parameter.
   - `ROps` (`ROps R extends FieldOps R, RCOps R R`): `im x = 0`, `make x y = x`, `I = 0`.

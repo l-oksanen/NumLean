@@ -2,7 +2,8 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Map
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.ROps
+public import NumLean.Scalar.ROpsLemmas
 
 @[expose] public section
 

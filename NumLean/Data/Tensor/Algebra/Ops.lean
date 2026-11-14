@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Interfaces.Algebra.RCLike
+public import NumLean.Scalar.RCOps
+public import NumLean.Scalar.ROps
 public import NumLean.Algebra.Module
 public import NumLean.Algebra.Bridge.Algebra
 public import NumLean.Data.Tensor.Basic

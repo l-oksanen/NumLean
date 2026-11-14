@@ -194,7 +194,7 @@ separate declarations, and each infers its scalar from `X`:
 after the scalar class come the operations of the scalar that the solver uses (`[ROps R]`,
 `[Div C]`, `[SMul R X]`, …; see `gmresStep` and `gmrescStep` in `Tests/ScalarOf.lean`).
 `RealScalarOf X R` and `ComplexScalarOf X C` are fieldless `Prop` markers with the scalar an
-`outParam`, in `NumLean/Interfaces/Algebra/RCLike/Basic.lean` next to `ComplexOf`. The instances:
+`outParam`, in `NumLean/Scalar/ScalarOf.lean` next to `ComplexOf`. The instances:
 
 - `instRealScalarOfRCOps`: every scalar `K` with `RCOps R K` is a space over its real scalar
   (`Float64 ↦ Float64`, `Complex64 ↦ Float64`, `Complex32 ↦ Float32`, `ℝ ↦ ℝ`,

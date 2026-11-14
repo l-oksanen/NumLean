@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.RCOps
+public import NumLean.Scalar.ROps
 public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Data.Real.Scientific
 public import NumLean.Mathlib.Rounding.Gamma

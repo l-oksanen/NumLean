@@ -5,7 +5,8 @@ public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Algebra.Normed
 public import NumLean.Algebra.Module
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.RCOps
+public import NumLean.Scalar.ROps
 
 @[expose] public section
 

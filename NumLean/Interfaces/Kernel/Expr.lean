@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.ROps
 public import Mathlib.Data.Fin.VecNotation
 
 /-!

@@ -1,10 +1,12 @@
 module
 
 public import NumLean.Algebra.Bridge.Normed
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.RCOps
+public import NumLean.Scalar.ROps
 public import NumLean.Data.Prod.Algebra.Group
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 public import Mathlib.Analysis.Normed.Group.Constructions
+public import NumLean.Scalar.ROpsLemmas
 
 @[expose] public section
 

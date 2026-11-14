@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.SmallTensor.Ops
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.ROps
 
 /-!
 # Elementwise `min`, `max` and `abs` on `SmallTensor`

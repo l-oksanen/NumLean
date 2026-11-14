@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.ROps
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Mathlib.Analysis.LinearInterp

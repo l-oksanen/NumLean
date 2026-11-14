@@ -4,6 +4,7 @@ public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Scalar.ToReal
 public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.InnerProductSpace.PiL2
+public import NumLean.Scalar.ROpsLemmas
 
 @[expose] public section
 

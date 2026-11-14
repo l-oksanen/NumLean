@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Algebra.Normed
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import NumLean.Scalar.ROps
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 public import NumLean.Algebra.Module
 public import NumLean.Interfaces.ArrayType

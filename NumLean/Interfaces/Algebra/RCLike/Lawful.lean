@@ -1,6 +1,14 @@
 module
 
-public import NumLean.Interfaces.Algebra.RCLike.Basic
+public import Mathlib.Analysis.RCLike.Basic
+public import NumLean.Algebra.Bridge.Algebra
+public import NumLean.Algebra.Bridge.Field
+public import NumLean.Algebra.Bridge.Normed
+public import NumLean.Scalar.RCOps
+public import NumLean.Scalar.RCOpsLemmas
+public import NumLean.Scalar.ROps
+public import NumLean.Scalar.ROpsLemmas
+public import NumLean.Scalar.ScalarOf
 
 @[expose] public section
 

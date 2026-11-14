@@ -3,6 +3,7 @@ module
 public import NumLean.Rounding.Scalar
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 public import NumLean.Mathlib.Rounding.Kernels
+public import NumLean.Scalar.ROpsLemmas
 
 @[expose] public section
 
