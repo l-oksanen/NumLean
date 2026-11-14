@@ -205,6 +205,16 @@ listed); the tree recorded.
   criterion's search (no declaration with `Rounding` or an error bound in its statement outside `Rounding/`)
   would otherwise find them. `Algorithms/LinearInterp.lean` keeps `Tensor.linearInterp`; the proofs are in
   `Rounding/Internal/LinearInterp.lean`.
+- **The `logsumexp`/`softmax` error constants are tier 2.** `Rounding/Algorithms.lean` states the six headline
+  bounds (`Tensor.logSumExpNaive_error_le`, `softmaxNaive_error_le`, `logSumExp_error_le(_of_huge_spread)`,
+  `softmax_error_le(_of_huge_spread)`). The constants they are written with (`LogSumExpNaive.sumRelError`,
+  `LogSumExp.termErrorOfHugeSpread`, `sumRelErrorOfHugeSpread`, `shiftPerturbation`, `termError`, `sumRelError`)
+  cannot be in that file: the lemmas the headline proofs use (`*_nonneg`, `Tensor.sumExp_error_le`,
+  `LogSumExp.exp_sub_error_le…`, `Tensor.LogSumExp.*`) are about them, so they must be in a file that those proofs
+  (`Rounding/Internal/LogSumExp.lean`) import. They are in `Rounding/AlgorithmsLemmas.lean` with those lemmas, and
+  `Algorithms.lean` imports it; its module docstring gives each constant's formula. The private `sumExp_facts` went
+  with its users, the naive proofs, to `Internal/LogSumExp.lean`. `Algorithms/LogSumExp.lean` keeps the six
+  functions and their `Spec` and `Exact` sections; its exact section needs no `Rounding` import.
 
 ## Phase 2: `Algebra/` and `Scalar/`
 

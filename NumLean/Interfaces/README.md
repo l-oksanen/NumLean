@@ -1132,7 +1132,8 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
     [Element-wise code](#element-wise-code-tensormap)). The naive versions `logSumExpNaive` and `softmaxNaive`
     (`x : R^[n]`) are there too. The bounds `logSumExp_error_le`, `softmax_error_le`,
     `logSumExp_error_le_of_huge_spread`, `softmax_error_le_of_huge_spread`,
-    `logSumExpNaive_error_le` and `softmaxNaive_error_le` take `[ElementaryFnAccuracy R]` (tier 3).
+    `logSumExpNaive_error_le` and `softmaxNaive_error_le` (`NumLean/Rounding/Algorithms.lean`, the
+    error constants and intermediate lemmas in `AlgorithmsLemmas.lean`) take `[ElementaryFnAccuracy R]`.
     They compare with the real reference functions `Real.logSumExp (toRealVec x)` and
     `Real.softmax (toRealVec x) i` (`NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.lean`, which
     has `Real.logSumExp_sub_const`, `Real.softmax_sub_const` and the other lemmas about them).

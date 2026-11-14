@@ -120,6 +120,7 @@ public import NumLean.Rounding.Internal.IEEE.RoundingFamily
 public import NumLean.Rounding.Internal.IEEE.StandardModel
 public import NumLean.Rounding.Internal.IEEE.TwoPow
 public import NumLean.Rounding.Algorithms
+public import NumLean.Rounding.AlgorithmsLemmas
 public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.ElementaryFn
 public import NumLean.Rounding.ElementaryFnLemmas
@@ -283,6 +284,7 @@ public import NumLean.Rounding.Internal.Float32
 public import NumLean.Rounding.Internal.Float64
 public import NumLean.Rounding.Internal.Instances
 public import NumLean.Rounding.Internal.LinearInterp
+public import NumLean.Rounding.Internal.LogSumExp
 public import NumLean.Rounding.Internal.Norm
 public import NumLean.Rounding.Internal.Products
 public import NumLean.Interfaces.SetElem
