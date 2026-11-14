@@ -866,6 +866,10 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
   derivable from each other; both statements stay).
   **Done** (s5, part 1): not unified, `Kernels.lean` unchanged (see `## Not unified`): a private `foldl_mul_setup` built and
   both theorems went through it, but the file got longer (21 lines added, 20 removed after trimming, net +1).
+  **Done** (s6, part 2): private `norm_scaled_dotLoop_error_le` in `Interfaces/Rounding/RCOpsLoop.lean` returns `‖S‖ ≤ T` and the
+  bound `μ‖α‖(T + E) + κ + ‖α‖E` on `al * dotLoop l p q` (loop finiteness, `norm_dotLoop_error_le`, `norm_mul_error_le_of_approx_right`
+  and the `‖S‖ → T` weakening occur once); `norm_affine_foldl_mul_error_le` and `norm_scaled_foldl_mul_error_le` call it, and the
+  affine closing `hm2`/`hm3` chain is one `linarith` (35 lines added, 42 removed, net −7; statements unchanged).
 - This note: totals, `## Not unified`, and the public names that disappeared (for the downstream table of the
   names plan).
 
