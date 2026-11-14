@@ -668,6 +668,11 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   Lean files of s3: +35/-38 lines; whole G1 item (s2 and s3): +76/-107.
 - **G2** the `det` and `perm` proofs at `AdaptiveFloat` are copy-paste pairs: one signed-fold lemma and
   `laplaceFn_spec`. `sumAll_spec` stays (SciLeanGeometry uses it).
+  **Done** (s4, part 1): private `AdaptiveFloat.signedFold_spec` in `Det.lean`, generic in `[Sub (AdaptiveFloat F)]`
+  and a sign `ε` with `ε ^ 2 = 1` (hypothesis `hsub`: the graded `x - y` adds `ε * y.eval`), proved once by
+  `STensor.unrolledAltSum_induction`. `altSum_spec` (`ε = -1`, `sub_spec`) and `sumAll_spec` (`ε = 1` at
+  `STensor.addAsSub`, `sum_spec`, `unrolledAltSum_addAsSub`) keep their statements and are now short. No public
+  name changed. `Det.lean` +55/-51 lines.
 - **G4** rank-1/2 index helpers in three vocabularies (`FinHTuple.ofFin/toFin`, `ix1`, `toFin1/toFin2`,
   `flatIndex/unflatten`) without bridge lemmas: the four bridge lemmas, and proofs go through them. The compiled
   bodies stay as they are (codegen).
