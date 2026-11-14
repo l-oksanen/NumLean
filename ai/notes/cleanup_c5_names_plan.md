@@ -60,6 +60,55 @@ Workflow-step-build: changed
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings; no occurrence of an old name in the
 repository (search, `ai/notes/` excepted); tests unchanged.
 
+### Done (Phase 1)
+
+Old → new (input for Phase 5):
+
+| Old | New |
+|---|---|
+| `TensorRingOps.get_tensorAxpy`, `get_tensorAxpySelf`, `get_tensorScal`, `get_tensorMul`, `get_tensorGer`, `get_tensorAxpy_id`, `get_tensorScal_id`, `get_tensorMul_id`, `get_tensorGemv`, `get_tensorGemm`, `get_tensorGemvNew`, `get_tensorGemmNew` | `TensorRingOps.getElem_tensorAxpy`, …, `getElem_tensorGemmNew` (same suffixes) |
+| `ArrayType.get_tensorGemvNew_eq_foldl`, `get_tensorGemmNew_eq_foldl` | `ArrayType.getElem_tensorGemvNew_eq_foldl`, `getElem_tensorGemmNew_eq_foldl` |
+| `TensorKernelOps.get_tensorMap`, `get_tensorZip`, `get_tensorMap_id`, `get_tensorZip_id` | `TensorKernelOps.getElem_tensorMap`, `getElem_tensorZip`, `getElem_tensorMap_id`, `getElem_tensorZip_id` |
+| `ComplexTensorKernelOps.get_tensorMap`, `get_tensorZip`, `get_tensorMap_id`, `get_tensorZip_id` | `ComplexTensorKernelOps.getElem_tensorMap`, … (same four) |
+| `NumLean.Data.Scalars.{Float64,Float32,Complex64,Complex32}.Kernel` | `NumLean.Data.Scalars.{Float64,Float32,Complex64,Complex32}.CNames` |
+| `Tests.TensorKernel`, `NumLean.Tests.TensorKernel` | `Tests.TensorMapEval`, `NumLean.Tests.TensorMapEval` |
+| `Tests.ComplexTensorKernel`, `NumLean.Tests.ComplexTensorKernel` | `Tests.ComplexTensorMapEval`, `NumLean.Tests.ComplexTensorMapEval` |
+| `AdaptiveFloat.twoProd_hunder` | `AdaptiveFloat.mul_eq_zero_or_exactProductBound_le_of_onGrid` |
+| `instROpsOfRCLikeReal`, `instLawfulROpsOfRCLikeReal` | `instROpsReal`, `instLawfulROpsReal` |
+| `FinHTuple.equivZeroRange` | `FinHTuple.zeroRangeEquiv` |
+| `DoubleDouble.toReal`, `DoubleDouble.toReal_ofFloat` | `DoubleDouble.eval`, `DoubleDouble.eval_ofFloat` |
+
+`TensorRingOps` docstring: its first sentence now says that the suffix `New` means "writes into a fresh output";
+`tensorGemvNew` and `tensorGemmNew` keep their names.
+Binders in `NumLean/Data/Tensor/MaxEntry.lean`: `R Rs` → `K Ks`.
+
+Settled choices:
+
+- `Eval` test names (`TensorMapEval`, `ComplexTensorMapEval`): these files are bit-equality run-time tests of the
+  user API, named after their subject like `Float64TensorAlgebraEval`; `TensorMap`/`ComplexTensorMap` (which test
+  `compile_kernel`) and `TensorKernel{Buffer,Coherence,IR,Layouts}` (class-level tests) keep their names.
+- `eval` rather than `toReal` for `DoubleDouble`: `AdaptiveFloat.eval` has about 80 uses, the `eval_*` family and
+  the bridge `toReal_eq_eval`, while `DoubleDouble.toReal` had no downstream users and had to be `protected` to
+  avoid shadowing `NumLean.toReal`.
+- `Fin.equivZeroRange` keeps its name: its source type is the namespace and its target is in the name, the
+  pattern of Mathlib's `Fin.equivSubtype`; `FinHTuple.zeroRangeEquiv` now matches `zeroRangeEquivFin` and
+  `zeroRangeEquivNatRange` (target in the name, source implied).
+- Binder convention in the kernel files: `K`/`Ks` is the element scalar of the tensor and its storage, `R` is the real
+  scalar (real sort of complex kernels, result of `mapMax`/`mapSum`); `MaxEntry.lean` was the only file that used
+  `R Rs` for the element scalar. Outside the kernel files `R Rs` stays the library-wide real-scalar convention.
+- `mul_aux_0…3` (G12) were already renamed in C5b Phase 4 s11, to `Rounding.dwTimesDW3_bound_tl0`, `_tl1`,
+  `_cl2`, `_cl3` and `dwTimesDW3_bound_final`; nothing was left to do here.
+
+## More names
+
+Not renamed (Rule 4, for the owner):
+
+- `Vector.getElem_tensorGemv_eq_foldl` and `Vector.getElem_tensorGemm_eq_foldl` are stated at `ymap i` /
+  `cmap (b.prod (i.prod j))` but have no `_eval`.
+- `Vector.getElem_tensorGemvNew_eq_foldl` and `Vector.getElem_tensorGemmNew_eq_foldl`
+  (`Data/Vector/TensorAlgebra/Foldl.lean`) are in the same position (`Vector` level, entry formula via a fold);
+  whether they are stated at `ymap i` was not checked.
+
 ## Phase 2: Algebra classes in namespace `NumLean`
 
 Workflow-step-build: changed
