@@ -692,6 +692,18 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
 - **G6** `STensor/Generate.lean`: `genConstLemma` is the rank-1 branch of `genShapeLemma`; the three law blocks
   share a skeleton; the fallback branches spell out `packedOps` by hand. The generated declarations stay
   identical (compare `#print` of a generated family before and after, or the IR tests).
+  **Done** (s7, part 1, meta code of `Generate.lean` only): `literalFinAlts k rhs` (the literal `Fin` alternatives
+  plus the unreachable `⟨_ + k, h⟩`) is used by `genStructure` (`get`) and `genShapeLemma` (the rank-1 `get_ofFn` and
+  `get_const`); `genConstLemma` is gone, `genShapeLemma` emits `get_ofFn` then `get_const`. `dispatchAlts as rhs`
+  (`| _, pat => rhs`) is used by `genRep`, `genGet`, `genOfFn`, `genConst`, the three blocks of `genLaws` and
+  `genFlatWriter`; `coveredIndexMatch` (the destructuring `⟨leaf i, h⟩` / `⟨prod (leaf i) (leaf j), h⟩`) and `flatFin`
+  (the offset `⟨i, h⟩` / `⟨i * n + j, …⟩`) are shared by `genGet` and the `get_ofFn`/`get_const` law blocks. The module
+  docstring lists `get_const` among the dispatched laws. Check: a scratch dump (`/tmp/g6/g6_dump.lean`, outside the
+  repository) imports `STensor.Float64`, `Float32`, `HasFlatRepr`, `Sum` and prints, for every constant under
+  `NumLean.STensor.Float64.`/`Float32.`, `writeFlatImpl`, `unrolledSum`, `unrolledAltSum` (2799 constants), the
+  name, kind, `inline` attribute, docstring and a structural hash of the type and of the value (binder names
+  including macro scopes, so a changed `_hyg` number would show). Before (HEAD, rebuilt) and after are byte-identical.
+  `Generate.lean` +99/-94 lines (the helpers and their docstrings are most of the added lines).
 - **G10** micro-proofs repeated 3–4 times in `AdaptiveFloat` (`unitRoundoff ≤ 1/4`, empty expansion,
   not-nonzero ⇒ 0): named lemmas.
   **Done** (s1): `IEEEBinary.unitRoundoff_le_one_div_four`/`_one_div_eight` (Binary.lean) replace the inline

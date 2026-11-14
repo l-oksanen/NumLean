@@ -32,10 +32,16 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
   the builder). Structure branches read one field (`T….get x ⟨i * n + j, _⟩`) and build with
   `T….ofFn`; fallback branches read through `Packed.read` at `rowMajorIndex` and build with
   `Packed.ofFn` at `rowMajorUnflatten`;
-* the dispatched laws `get_ofFn` and `ofFn_get`, by a match with the same alternatives: covered
-  branches by `T….get_ofFn` (resp. structure eta, `rfl`), fallback branches by
-  `Packed.read_rowMajorIndex_ofFn` (resp. `Packed.ofFn_read_rowMajorIndex`);
-* the instance `ns.instSTensorOps : STensorOps R @ns.Rep` with `get`, `ofFn` and the two laws.
+* the dispatched laws `get_ofFn`, `ofFn_get` and `get_const`, by a match with the same alternatives:
+  covered branches by `T….get_ofFn` (resp. structure eta, `rfl`, `T….get_const`), fallback branches
+  by `Packed.read_rowMajorIndex_ofFn` (resp. `Packed.ofFn_read_rowMajorIndex`,
+  `Packed.read_rowMajorIndex_ofFn` at the constant function);
+* the instance `ns.instSTensorOps : STensorOps R @ns.Rep` with `get`, `ofFn`, `const` and the three
+  laws.
+
+The generator code has two shared helpers: `literalFinAlts` builds the literal `Fin` alternatives
+(`get`, `get_ofFn` at rank 1, `get_const`) and `dispatchAlts` the alternatives of the shape match
+(`Rep`, `get`, `ofFn`, `const`, the laws and the flat writer).
 
 `generate_stensor_flat_writer`, run once in `NumLean/Data/STensor/HasFlatRepr.lean`, generates the
 straight-line flat writer `STensor.writeFlatImpl` with the same alternatives, generic in the scalar
@@ -178,6 +184,46 @@ meta def shapeTerm (s : List Nat) : CommandElabM Term :=
   | [m, n] => do prodT (← leafT (natLit m)) (← leafT (natLit n))
   | _ => leafT (natLit (numelOf s))
 
+/-- The alternatives of a function out of `Fin k` on literal patterns: `| ⟨i, _⟩ => rhs i` for
+`i < k`, then the explicit unreachable `| ⟨_ + k, h⟩ => absurd h (by omega)` (with 16 literal
+patterns alone the exhaustiveness check fails). -/
+meta def literalFinAlts (k : Nat) (rhs : Nat → CommandElabM Term) :
+    CommandElabM (Array (TSyntax ``Lean.Parser.Term.matchAlt)) := do
+  let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
+  for i in List.range k do
+    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | ⟨$(natLit i), _⟩ => $(← rhs i)))
+  ms.push <$> `(Lean.Parser.Term.matchAltExpr| | ⟨_ + $(natLit k), h⟩ => absurd h (by omega))
+
+/-- The alternatives of the match on the shape `r, s` of a dispatched declaration: `| _, pat => rhs`
+for every alternative of `Rep` (`alts`), `rhs` the branch given the alternative. -/
+meta def dispatchAlts (as : Array Alt) (rhs : Alt → CommandElabM Term) :
+    CommandElabM (Array (TSyntax ``Lean.Parser.Term.matchAlt)) :=
+  as.mapM fun a => do `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => $(← rhs a))
+
+/-- The row-major offset `i * n + j` (rank 2) or `i` (rank 1) of the covered multi-index `idx`, as a
+`Fin` of the numel of the shape, with the bound from `hs`, the bounds of the components of `idx`. -/
+meta def flatFin (s : List Nat) (idx hs : Array Term) : CommandElabM Term :=
+  match s with
+  | [_, n] =>
+    `(⟨$(idx[0]!) * $(natLit n) + $(idx[1]!),
+      Nat.mul_add_lt_mul_of_lt_of_lt_right $(hs[0]!) $(hs[1]!)⟩)
+  | _ => `(⟨$(idx[0]!), $(hs[0]!)⟩)
+
+/-- The destructuring of the multi-index `scrut` of a covered shape: `match scrut with
+| ⟨leaf i, h⟩ => …` at rank 1, `| ⟨prod (leaf i) (leaf j), h⟩ => …` at rank 2. `rhs` gets the
+components `#[i]` or `#[i, j]` and their bounds `#[h]` or `#[h.1, h.2]`. -/
+meta def coveredIndexMatch (s : List Nat) (scrut : Term)
+    (rhs : Array Term → Array Term → CommandElabM Term) : CommandElabM Term := do
+  let i ← `(i)
+  let j ← `(j)
+  let h ← `(h)
+  match s with
+  | [_, _] =>
+    `(match $scrut:term with
+      | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf $i) (NumLean.HTuple.leaf $j), $h⟩ =>
+        $(← rhs #[i, j] #[← `(h.1), ← `(h.2)]))
+  | _ => `(match $scrut:term with | ⟨NumLean.HTuple.leaf $i, $h⟩ => $(← rhs #[i] #[h]))
+
 /-- The structure of a covered shape, its component read `get` on literal `Fin` patterns and its
 constructor `ofFn` from a function of the multi-index. -/
 meta def genStructure (ns : Name) (scalar : Ident) (scalarName : Name) (s : List Nat) :
@@ -191,11 +237,7 @@ meta def genStructure (ns : Name) (scalar : Ident) (scalarName : Name) (s : List
     structure $(declIdent ns (structName s)) where
       ($(fields.map mkIdent)* : $scalar)))
   let xId := mkIdent `x
-  let getAlts ← fields.mapIdxM fun i f =>
-    `(Lean.Parser.Term.matchAltExpr| | ⟨$(natLit i), _⟩ => $(mkCIdent (tName ++ f)) $xId)
-  -- explicit unreachable alternative: with 16 literal patterns alone the exhaustiveness check fails
-  let getAlts := getAlts.push
-    (← `(Lean.Parser.Term.matchAltExpr| | ⟨_ + $(natLit k), h⟩ => absurd h (by omega)))
+  let getAlts ← literalFinAlts k fun i => `($(mkCIdent (tName ++ fields[i]!)) $xId)
   let doc := mkDoc s!"The component at row-major offset `k` of a `{shapeString s}` tensor."
   elabCommand (← `($doc:docComment
     @[inline] def $(declIdent ns (structName s ++ `get)) ($xId : $(mkCIdent tName)) :
@@ -220,15 +262,18 @@ meta def genStructure (ns : Name) (scalar : Ident) (scalarName : Name) (s : List
     @[inline] def $(declIdent ns (structName s ++ `const)) ($cId : $scalar) : $(mkCIdent tName) :=
       $(mkCIdent (tName ++ `mk)) $cargs*))
 
-/-- Per covered shape, `T….get_ofFn` and `T….get_const`: the flat read of the generated constructor `T….ofFn f` at
-offset `i * n + j` is `f` at that index, and the flat read of `T….const c` is `c`. Proved by a match
-on the literal indices, `rfl` per case and `omega` for the out-of-range alternatives. -/
+/-- Per covered shape, `T….get_ofFn` and then `T….get_const`: the flat read of the generated
+constructor `T….ofFn f` at offset `i * n + j` is `f` at that index, and the flat read of
+`T….const c` is `c`. Proved by a match on the literal indices, `rfl` per case and `omega` for the
+out-of-range alternatives. At rank 1 both lemmas are the flat match `rflAlts`. -/
 meta def genShapeLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElabM Unit := do
   let tName := ns ++ structName s
   let shape ← shapeTerm s
+  let k := numelOf s
   let tOfFn := mkCIdent (tName ++ `ofFn)
   let tGet := mkCIdent (tName ++ `get)
   let lemmaId := declIdent ns (structName s ++ `get_ofFn)
+  let rflAlts ← literalFinAlts k fun _ => `(rfl)
   match s with
   | [m, n] =>
     let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
@@ -249,43 +294,25 @@ meta def genShapeLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElab
               f (NumLean.FinHTuple.ix2 i j)
         $ms:matchAlt*))
   | _ =>
-    let k := numelOf s
-    let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
-    for i in List.range k do
-      ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | ⟨$(natLit i), _⟩ => rfl))
-    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr|
-      | ⟨_ + $(natLit k), h⟩ => absurd h (by omega)))
     let doc := mkDoc s!"The flat read of `ofFn f` (shape `{shapeString s}`) at offset `i` is \
       `f (ix1 i)`."
     elabCommand (← `($doc:docComment
       theorem $lemmaId (f : NumLean.FinHTuple $shape → $scalar) :
           ∀ i : Fin $(natLit k), $tGet ($tOfFn f) i = f (NumLean.FinHTuple.ix1 i)
-        $ms:matchAlt*))
-
-/-- The flat read of the generated `T….const c` (shape `s`, covered) is `c`, by a match on the
-literal offsets. -/
-meta def genConstLemma (ns : Name) (scalar : Ident) (s : List Nat) : CommandElabM Unit := do
-  let tName := ns ++ structName s
-  let k := numelOf s
-  let mut ms : Array (TSyntax ``Lean.Parser.Term.matchAlt) := #[]
-  for i in List.range k do
-    ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | ⟨$(natLit i), _⟩ => rfl))
-  ms := ms.push (← `(Lean.Parser.Term.matchAltExpr|
-    | ⟨_ + $(natLit k), h⟩ => absurd h (by omega)))
+        $rflAlts:matchAlt*))
   let doc := mkDoc s!"The flat read of `const c` (shape `{shapeString s}`) is `c`."
   elabCommand (← `($doc:docComment
     theorem $(declIdent ns (structName s ++ `get_const)) (c : $scalar) :
-        ∀ i : Fin $(natLit k), $(mkCIdent (tName ++ `get)) ($(mkCIdent (tName ++ `const)) c) i = c
-      $ms:matchAlt*))
+        ∀ i : Fin $(natLit k), $tGet ($(mkCIdent (tName ++ `const)) c) i = c
+      $rflAlts:matchAlt*))
 
 /-- The representation family: the structures at the covered shapes, the packed fallback
 elsewhere. -/
 meta def genRep (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandElabM Unit := do
-  let ms ← as.mapM fun a => do
-    let rhs ← match a.covered with
-      | some s => pure (mkCIdent (ns ++ structName s) : Term)
-      | none => `(NumLean.STensor.Packed ($storage $scalar) (NumLean.HTuple.numel $(a.pat)))
-    `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => $rhs)
+  let ms ← dispatchAlts as fun a => do
+    match a.covered with
+    | some s => pure (mkCIdent (ns ++ structName s) : Term)
+    | none => `(NumLean.STensor.Packed ($storage $scalar) (NumLean.HTuple.numel $(a.pat)))
   let doc := mkDoc s!"The representation of the small tensors of shape `s`: a structure with one \
     field per component at the covered shapes, `STensor.Packed` of `numel s` scalars elsewhere."
   elabCommand (← `($doc:docComment
@@ -296,18 +323,15 @@ meta def genRep (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandE
 /-- The component read, dispatched with the patterns of `Rep`; the match is on `r, s` and returns
 the reader, the index is destructured inside the branch. -/
 meta def genGet (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
-  let ms ← as.mapM fun a => do
+  let x ← `(x)
+  let i ← `(i)
+  let ms ← dispatchAlts as fun a => do
     match a.covered with
-    | some [n] =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i => match i with
-          | ⟨NumLean.HTuple.leaf i, h⟩ => $(mkCIdent (ns ++ structName [n] ++ `get)) x ⟨i, h⟩)
-    | some [m, n] =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i => match i with
-          | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
-            $(mkCIdent (ns ++ structName [m, n] ++ `get)) x
-              ⟨i * $(natLit n) + j, Nat.mul_add_lt_mul_of_lt_of_lt_right h.1 h.2⟩)
-    | _ =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x i =>
+    | some s =>
+      `(fun $x $i => $(← coveredIndexMatch s i fun idx hs => do
+          `($(mkCIdent (ns ++ structName s ++ `get)) $x $(← flatFin s idx hs))))
+    | none =>
+      `(fun x i =>
           NumLean.STensor.Packed.read x
             ⟨i.val.rowMajorIndex $(a.pat), NumLean.HTuple.rowMajorIndex_lt_numel i.isLt⟩)
   let doc := mkDoc "The component at a multi-index: one field read at the covered shapes, one \
@@ -320,13 +344,11 @@ meta def genGet (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Uni
 
 /-- The construction from a function of the multi-index, dispatched like `get`. -/
 meta def genOfFn (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
-  let ms ← as.mapM fun a => do
+  let ms ← dispatchAlts as fun a => do
     match a.covered with
-    | some s =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f =>
-          $(mkCIdent (ns ++ structName s ++ `ofFn)) f)
+    | some s => `(fun f => $(mkCIdent (ns ++ structName s ++ `ofFn)) f)
     | none =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f =>
+      `(fun f =>
           NumLean.STensor.Packed.ofFn fun k =>
             f ⟨NumLean.HTuple.rowMajorUnflatten $(a.pat) k,
               NumLean.HTuple.rowMajorUnflatten_lt $(a.pat) k.2⟩)
@@ -342,14 +364,10 @@ meta def genOfFn (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
 /-- The small tensor with every component `c`, dispatched like `get`: the structure's `const` at the
 covered shapes, a packed buffer of `c` elsewhere. No component function is involved. -/
 meta def genConst (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
-  let ms ← as.mapM fun a => do
+  let ms ← dispatchAlts as fun a => do
     match a.covered with
-    | some s =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c =>
-          $(mkCIdent (ns ++ structName s ++ `const)) c)
-    | none =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c =>
-          NumLean.STensor.Packed.ofFn fun _ => c)
+    | some s => `(fun c => $(mkCIdent (ns ++ structName s ++ `const)) c)
+    | none => `(fun c => NumLean.STensor.Packed.ofFn fun _ => c)
   let doc := mkDoc "The small tensor with every component `c`: the structure's `const` (the \
     constructor applied to `c` at every field) at the covered shapes, a packed buffer of `c` \
     elsewhere."
@@ -365,19 +383,16 @@ row-major laws of `Packed`. -/
 meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
   let get := mkCIdent (ns ++ `get)
   let ofFn := mkCIdent (ns ++ `ofFn)
-  let ms ← as.mapM fun a => do
+  let i ← `(i)
+  let ms ← dispatchAlts as fun a => do
     match a.covered with
-    | some [n] =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f i => match i with
-          | ⟨NumLean.HTuple.leaf i, h⟩ =>
-            $(mkCIdent (ns ++ structName [n] ++ `get_ofFn)) f ⟨i, h⟩)
-    | some [m, n] =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f i => match i with
-          | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
-            $(mkCIdent (ns ++ structName [m, n] ++ `get_ofFn)) f ⟨i, h.1⟩ ⟨j, h.2⟩)
-    | _ =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun f i =>
-          NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) f i)
+    | some s =>
+      `(fun f $i => $(← coveredIndexMatch s i fun idx hs => do
+          let lemmaId := mkCIdent (ns ++ structName s ++ `get_ofFn)
+          let args ← idx.mapIdxM fun k ik => `(⟨$ik, $(hs[k]!)⟩)
+          `($lemmaId f $args*)))
+    | none =>
+      `(fun f i => NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) f i)
   let doc := mkDoc "Reading the small tensor built from `f` gives `f`."
   elabCommand (← `($doc:docComment
     theorem $(declIdent ns `get_ofFn) {$rId : NumLean.Tensor.Rank}
@@ -385,12 +400,10 @@ meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
         ∀ (f : NumLean.FinHTuple $sId → $scalar) (i : NumLean.FinHTuple $sId),
           $get ($ofFn f) i = f i :=
       match $rId:term, $sId:term with $ms:matchAlt*))
-  let ms ← as.mapM fun a => do
+  let ms ← dispatchAlts as fun a => do
     match a.covered with
-    | some _ => `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun _ => rfl)
-    | none =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun x =>
-          NumLean.STensor.Packed.ofFn_read_rowMajorIndex $(a.pat) x)
+    | some _ => `(fun _ => rfl)
+    | none => `(fun x => NumLean.STensor.Packed.ofFn_read_rowMajorIndex $(a.pat) x)
   let doc := mkDoc "Building the small tensor from its components gives it back."
   elabCommand (← `($doc:docComment
     theorem $(declIdent ns `ofFn_get) {$rId : NumLean.Tensor.Rank}
@@ -398,20 +411,13 @@ meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
         ∀ x : $(mkCIdent (ns ++ `Rep)) $sId, $ofFn ($get x) = x :=
       match $rId:term, $sId:term with $ms:matchAlt*))
   let const := mkCIdent (ns ++ `const)
-  let ms ← as.mapM fun a => do
+  let ms ← dispatchAlts as fun a => do
     match a.covered with
-    | some [n] =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i => match i with
-          | ⟨NumLean.HTuple.leaf i, h⟩ =>
-            $(mkCIdent (ns ++ structName [n] ++ `get_const)) c ⟨i, h⟩)
-    | some [m, n] =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i => match i with
-          | ⟨NumLean.HTuple.prod (NumLean.HTuple.leaf i) (NumLean.HTuple.leaf j), h⟩ =>
-            $(mkCIdent (ns ++ structName [m, n] ++ `get_const)) c
-              ⟨i * $(natLit n) + j, Nat.mul_add_lt_mul_of_lt_of_lt_right h.1 h.2⟩)
-    | _ =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun c i =>
-          NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) (fun _ => c) i)
+    | some s =>
+      `(fun c $i => $(← coveredIndexMatch s i fun idx hs => do
+          `($(mkCIdent (ns ++ structName s ++ `get_const)) c $(← flatFin s idx hs))))
+    | none =>
+      `(fun c i => NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) (fun _ => c) i)
   let doc := mkDoc "Reading the constant small tensor gives the constant."
   elabCommand (← `($doc:docComment
     theorem $(declIdent ns `get_const) {$rId : NumLean.Tensor.Rank}
@@ -451,7 +457,6 @@ syntax (name := generateSTensorFamily) "generate_stensor_family " ident
     for s in coveredShapes do
       genStructure ns scalarId scalarName s
       genShapeLemma ns scalarId s
-      genConstLemma ns scalarId s
     let as ← alts coveredShapes
     genRep ns scalarId storageId as
     genGet ns scalarId as
@@ -471,7 +476,7 @@ meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
   let offId := mkIdent `off
   let xId := mkIdent `x
   let baseId := mkIdent `base
-  let ms ← as.mapM fun a => do
+  let ms ← dispatchAlts as fun a => do
     match a.covered with
     | some s =>
       let mut body : Term := ksId
@@ -479,11 +484,11 @@ meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
         let v ← `(NumLean.STensor.get $xId $(← literalIndex s k))
         body ← `(let $ksId:ident := NumLean.ArrayType.uset $ksId ($baseId + $(natLit k)) $v lcProof;
           $body)
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun $ksId $offId $xId =>
+      `(fun $ksId $offId $xId =>
           let $baseId:ident := Nat.toUSize $offId
           $body)
     | none =>
-      `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => fun $ksId $offId $xId =>
+      `(fun $ksId $offId $xId =>
           $(mkCIdent `NumLean.HasFlatRepr.writeFlatImpl) ($(mkCIdent `NumLean.STensor.getFlat) $xId)
             $ksId $offId (NumLean.HTuple.numel $(a.pat)))
   let doc := mkDoc "Run-time body of `STensor.writeFlat`: at the covered shapes one \
