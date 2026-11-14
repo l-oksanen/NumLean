@@ -66,7 +66,7 @@ theorem isBinaryFloat_int_mul_two_zpow_of_abs_le (hp : 1 ≤ p) {K t : ℤ} (hK 
       rw [zpow_add₀ two_ne_zero, zpow_one]; ring
 
 /-- A real on the lattice `2^emin ℤ` of magnitude below `2^(p + emin)` is a float. -/
-theorem isBinaryFloat_of_lattice_emin {v : ℝ} (hk : ∃ K : ℤ, v = K * 2 ^ emin)
+theorem isBinaryFloat_of_lattice_emin {v : ℝ} (hk : OnGrid emin v)
     (hv : |v| < 2 ^ ((p : ℤ) + emin)) : IsBinaryFloat p emin v := by
   obtain ⟨K, rfl⟩ := hk
   exact isBinaryFloat_int_mul_two_zpow (abs_int_lt_of_abs_mul_lt hv) le_rfl
@@ -98,7 +98,7 @@ theorem IsBinaryFloat.abs_lt_of_not_half {x : ℝ} (hx : IsBinaryFloat p emin x)
 /-- A float of magnitude at least `2^(p + g)` lies on the lattice `2^g ℤ`. -/
 theorem IsBinaryFloat.exists_eq_int_mul_of_two_zpow_le {r : ℝ} {g : ℤ}
     (hr : IsBinaryFloat p emin r) (h : (2 : ℝ) ^ ((p : ℤ) + g) ≤ |r|) :
-    ∃ K : ℤ, r = K * 2 ^ g := by
+    OnGrid g r := by
   obtain ⟨K, hK⟩ := hr.exists_eq_int_mul_of_le_abs h
   refine ⟨2 * K, ?_⟩
   rw [hK]
@@ -391,7 +391,7 @@ theorem IsNearestFloat.abs_le_two_zpow_of_abs_lt (hp : 1 ≤ p) {r e : ℝ} {E :
 
 /-- A float of magnitude `≥ 2^E` lies on the lattice `2^max(E+1-p, emin) ℤ`. -/
 theorem IsBinaryFloat.exists_eq_int_mul_max {x : ℝ} {E : ℤ} (hx : IsBinaryFloat p emin x)
-    (hE : (2 : ℝ) ^ E ≤ |x|) : ∃ K : ℤ, x = K * 2 ^ (max (E + 1 - (p : ℤ)) emin) := by
+    (hE : (2 : ℝ) ^ E ≤ |x|) : OnGrid (max (E + 1 - (p : ℤ)) emin) x := by
   rcases le_total emin (E + 1 - (p : ℤ)) with h | h
   · rw [max_eq_left h]; exact hx.exists_eq_int_mul_of_le_abs hE
   · rw [max_eq_right h]; exact hx.exists_eq_int_mul_two_zpow_emin

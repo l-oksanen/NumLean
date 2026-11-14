@@ -343,9 +343,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
-    `mapSumStrided`/`mapMaxStrided` loops, shared by the real and the complex instance, and the
-    `tensor*Impl` bodies of `TensorKernelOps` and `complexTensor*Impl` bodies of
-    `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
+    `mapSumStrided`/`mapMaxStrided` loops and the four `tensor*Impl` bodies, one set shared by
+    `TensorKernelOps` and `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
     `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
@@ -394,10 +393,9 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - An unsafe gather that relies on a layout being in bounds, without `lcProof`:
     `Tensor.View.extractImpl` (`NumLean/Data/Tensor/View.lean`) calls `ArrayType.layoutGatherImpl`
     with the extraction map of the view.
-  - The `implemented_by` bodies of `TensorKernelOps` (`ArrayType.tensorMap`, `tensorZip`,
-    `tensorMapMax`, `tensorMapSum`, `Buffer.tensorMap`, `Buffer.tensorZip`) and of
-    `ComplexTensorKernelOps` (`ArrayType.complexTensorMap`, `complexTensorZip`,
-    `complexTensorMapMax`, `complexTensorMapSum`) are the trusted refinement of
+  - The `implemented_by` bodies of `TensorKernelOps` and `ComplexTensorKernelOps`
+    (`ArrayType.tensorMap`, `tensorZip`, `tensorMapMax`, `tensorMapSum`, one kernel-free set for
+    both classes, and `Buffer.tensorMap`, `Buffer.tensorZip`) are the trusted refinement of
     `instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer` and
     `instLawfulComplexTensorKernelOpsOfArrayType`. The model classes take their kernel laws from
     these instances: `LawfulRealModelOps` through its parent `LawfulTensorKernelOps` and
@@ -448,8 +446,8 @@ library code.
 Transposition is not a flag: it stays a matter of the layout (a column-major layout reads the
 transpose). At real scalars the flags change nothing, which is stated as `tensorGemm_conj_eq`,
 `tensorGemv_conj_eq` and their `New` forms `tensorGemmNew_conj_eq`, `tensorGemvNew_conj_eq`, with
-`hstar : ∀ x, star x = x` as the first argument, at three levels: `Vector.*` (the specification),
-`TensorRingOps.*` (under `LawfulTensorRingOps`) and `ArrayType.*` (from `LawfulRoundingROps.star_eq`).
+`hstar : ∀ x, star x = x` as the first argument, at two levels: `Vector.*` (the specification) and
+`TensorRingOps.*` (under `LawfulTensorRingOps`).
 An instance at a real scalar may ignore the flags and discharge its law with the `Vector` lemma.
 
 **`beta : Option K`.** `some β` is `alpha • (A B) + β • C`. `none` makes `C` a destination only: it
@@ -515,7 +513,7 @@ example (A : ℂ^[3, 4]) (B : ℂ^[5, 4]) :
     matrixEquiv (A.matMulConjTranspose B) = matrixEquiv A * (matrixEquiv B)ᴴ := by simp
 
 example (A : ℝ^[2, 3, 4]) (B : ℝ^[2, 4, 5]) :
-    View.batchMatMul A.toView.toView B.toView.toView = A.batchMatMul B :=
+    View.batchMatMul A.asView B.asView = A.batchMatMul B :=
   View.batchMatMul_toView A B
 ```
 
@@ -639,7 +637,8 @@ in `R` from `0`) need `[LawfulComplexTensorKernelOps Ks K]`. As for the real ker
 and `tensorMapMax` and `tensorMapSum` (complex to `R`); each takes `f`, the tree and the two
 parameter vectors. The generic host instance `instComplexTensorKernelOpsOfArrayType` and its
 lawful instance `instLawfulComplexTensorKernelOpsOfArrayType` are in
-`NumLean/Data/ArrayType/ComplexTensorKernel.lean`. `ComplexModelOps` extends
+`NumLean/Data/ArrayType/TensorKernel.lean`, tables over the same kernel-free `ArrayType.tensorMap`,
+`tensorZip`, `tensorMapMax` and `tensorMapSum` as the real instance (the reductions at `R`). `ComplexModelOps` extends
 `ComplexTensorKernelOps` and `LawfulComplexModelOps` extends `LawfulComplexTensorKernelOps`;
 `Complex64`, `Complex32` and `ℂ` write no kernel field and get the kernels from the generic
 instance.

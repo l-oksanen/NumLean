@@ -3,8 +3,8 @@ module
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.Kernel
 public import NumLean.Data.Tensor.Basic
+public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Data.Tensor.Map
 public import NumLean.Data.Vector.TensorAlgebra.Foldl
 
 /-!
@@ -137,12 +137,8 @@ theorem cmapSum_eq_foldl {k : RealKernelExpr R K 1 nrparam ncparam} {rparams : F
     (hk : IsRealKernel₁ k rparams cparams f) :
     x.cmapSum f hk = Fin.foldl nI (fun s j => s + f x[(IndexType.fromFin j : I)]) 0 := by
   unfold cmapSum
-  rw [LawfulComplexTensorKernelOps.tensorMapSum_eq_vector_tensorSum,
-    Vector.tensorSum_id_eq_foldl]
-  congr 1
-  funext s j
-  rw [Fin.getElem_fin, Vector.getElem_map, Tensor.getElem_toVector]
-  exact congrArg (s + f ·) (getElem_reindex_to_fin x j)
+  rw [LawfulComplexTensorKernelOps.tensorMapSum_eq_vector_tensorSum]
+  exact tensorSum_map_reindex_eq_foldl f x
 
 /-- `cmapSum` over `Fin n` is the left fold of `+` over `f` of the entries, from `0`. -/
 theorem cmapSum_eq_foldl_fin {k : RealKernelExpr R K 1 nrparam ncparam}

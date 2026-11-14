@@ -61,7 +61,7 @@ def transposeView : Tensor.View Complex64 (Fin 3 × Fin 2) (Fin 2 × Fin 3) :=
   let base : Complex64^[2, 3] :=
     matrix23 (c 1 0) (c 2 0) (c 3 0) (c 4 0) (c 5 0) (c 6 0)
   let transpose : Tensor.Layout h(3, 2) h(2, 3) :=
-    (FinHTupleMap.sndMap h(3) h(2)).prod (FinHTupleMap.fstMap h(3) h(2))
+    Tensor.Layout.swap h(3) h(2)
   base.mkView transpose
 
 def transposeGemm : Complex64^[3, 2] :=

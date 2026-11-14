@@ -618,7 +618,7 @@ theorem indexFun_injective {m} {f : FinHTupleMap src h(m)} (hf : f.Injective) :
     apply hf
     apply FinHTuple.ext
     apply HTuple.toScalar_injective
-    simpa [FinHTuple.equivZeroRange, indexFun] using hij
+    simpa [FinHTuple.equivZeroRange, FinHTuple.ofEntry, indexFun] using hij
   exact congrArg FinHTuple.val hfin
 
 theorem mem_rangeNat_iff_mem_range_indexFun {m}
@@ -827,13 +827,6 @@ theorem rangeNatInv_rowMajorIndex (shape : HTuple Nat p) (i : HTuple Nat p)
   simpa using (rangeNatInv_rowMajorMap shape (⟨i, hi⟩ : FinHTuple shape))
 
 open Function in
-theorem indexFun_invFun_eq {m} {f : FinHTupleMap src h(m)} [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
-    (_hf : f.Injective)
-    {j : Nat} (hj : j ∈ Set.range f.indexFun) :
-    f.indexFun (invFun f.indexFun j) = j := by
-  exact invFun_eq hj
-
-open Function in
 theorem invFun_indexFun_eq_rangeNatInv {m}
     [Nonempty {i' // i' ∈ ((0 : HTuple Nat p)...src)}]
     (f : FinHTupleMap src h(m)) (j : Nat) (hj : j ∈ f.rangeNat) (hf : f.Injective) :
@@ -841,7 +834,7 @@ theorem invFun_indexFun_eq_rangeNatInv {m}
       ⟨(f.rangeNatInv j hj).val, FinHTuple.val_mem_zero_shape _⟩ := by
   have hset : j ∈ Set.range f.indexFun := (f.mem_rangeNat_iff_mem_range_indexFun j).1 hj
   apply indexFun_injective hf
-  rw [indexFun_invFun_eq hf hset]
+  rw [Function.invFun_eq hset]
   simpa [indexFun] using (f.eval_rangeNatInv j hj).symm
 
 end FinHTupleMap

@@ -19,7 +19,7 @@ and has at most `e.size + l.length` components.
   (`sum_empty_left`) avoids copying the first term of an unrolled sum.
 * `neg e` negates every component, in place when the buffer is not shared (`size_neg`,
   `toList_neg`); `sub e f` is `sum e (neg f)`.
-* `sum_bound`: `sum e f` satisfies `SumSpec` (nonoverlapping, on the grid, exact) under a bound
+* `sum_bound`: `sum e f` is an `ExactResult` (nonoverlapping, on the grid, exact) under a bound
   `growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V`, the form `mul` uses.
 * `sum_spec`, `neg_spec`, `sub_spec`: under `Within` hypotheses and the side conditions of `Within`,
   the result is `Within` the graded bound and its value is the sum, negation, difference of the values.
@@ -43,31 +43,20 @@ omit [IEEEBinary F] in
 @[simp] theorem growAll_cons (e : AdaptiveFloat F) (b : F) (l : List F) :
     growAll e (b :: l) = growAll (grow e b) l := rfl
 
-/-- What `growAll e l` guarantees: the result `s` is nonoverlapping, on the grid `2 ^ g`, exact,
-within the magnitude bound `growFactor F ^ l.length * (e.magSum + magSum l)`, and has at most
-`l.length` more components than `e`. -/
-structure GrowAllSpec (e : AdaptiveFloat F) (l : List F) (g : ℤ) (s : AdaptiveFloat F) :
-    Prop where
-  /-- the components of the result are nonoverlapping -/
-  nonoverlapping : s.Nonoverlapping
-  /-- the components of the result are on the grid `2 ^ g` -/
-  onGrid : ∀ x ∈ s.values, Rounding.OnGrid g x
-  /-- the value is exact -/
-  eval_eq : s.eval = e.eval + (l.map toReal).sum
-  /-- the magnitude sum grows by at most `growFactor F` per float of `l` -/
-  magSum_le : s.magSum ≤ growFactor F ^ l.length * (e.magSum + Rounding.magSum (l.map toReal))
-  /-- at most one component per float of `l` is added -/
-  size_le : s.size ≤ e.size + l.length
-
 /-- **Folding `grow` over a list is exact and bounded.** `e` is nonoverlapping, and `e` and the
 floats of `l` are finite and on the grid `2 ^ g`. If `growFactor F ^ l.length *
 (e.magSum + magSum l)` is at most `2 ^ V` with `FitsMargin F V`, then no `grow` overflows and
-`growAll e l` satisfies `GrowAllSpec`. -/
+the result is nonoverlapping, on the same grid, exact (its value is `e.eval` plus the sum of the
+floats of `l`), within the magnitude bound `growFactor F ^ l.length * (e.magSum + magSum l)`
+(`growFactor F` per float of `l`) and has at most `e.size + l.length` components (one per float of
+`l`), as `ExactResult` says. -/
 theorem growAll_spec {e : AdaptiveFloat F} {l : List F} {g V : ℤ} (he : e.Nonoverlapping)
     (heg : ∀ x ∈ e.values, Rounding.OnGrid g x) (hl : ∀ y ∈ l, ROps.IsFinite y)
     (hlg : ∀ y ∈ l, Rounding.OnGrid g (toReal y)) (hV : FitsMargin F V)
     (hbound : growFactor F ^ l.length * (e.magSum + Rounding.magSum (l.map toReal)) ≤ 2 ^ V) :
-    GrowAllSpec e l g (growAll e l) := by
+    ExactResult g (e.eval + (l.map toReal).sum)
+      (growFactor F ^ l.length * (e.magSum + Rounding.magSum (l.map toReal)))
+      (e.size + l.length) (growAll e l) := by
   induction l generalizing e with
   | nil =>
     exact ⟨he, heg, by simp, by simp, by simp⟩
@@ -174,35 +163,21 @@ theorem sum_eq_growAll {e : AdaptiveFloat F} (f : AdaptiveFloat F) (h : e.size �
 
 /-! ### The graded theorems -/
 
-/-- What `sum e f` guarantees on the grid `2 ^ g`: the result `s` is nonoverlapping, on the grid,
-exact, within the magnitude bound `growFactor F ^ f.size * (e.magSum + f.magSum)`, and has at most
-`f.size` more components than `e`. -/
-structure SumSpec (e f : AdaptiveFloat F) (g : ℤ) (s : AdaptiveFloat F) : Prop where
-  /-- the components of the result are nonoverlapping -/
-  nonoverlapping : s.Nonoverlapping
-  /-- the components of the result are on the grid `2 ^ g` -/
-  onGrid : ∀ x ∈ s.values, Rounding.OnGrid g x
-  /-- the value is exact -/
-  eval_eq : s.eval = e.eval + f.eval
-  /-- the magnitude sum grows by at most `growFactor F` per component of `f` -/
-  magSum_le : s.magSum ≤ growFactor F ^ f.size * (e.magSum + f.magSum)
-  /-- at most one component per component of `f` is added -/
-  size_le : s.size ≤ e.size + f.size
-
 /-- **The fine form of `sum`.** `e` and `f` are nonoverlapping and on the grid `2 ^ g`. If
 `growFactor F ^ f.size * (e.magSum + f.magSum)` is at most `2 ^ V` with `FitsMargin F V`, then
-`sum e f` satisfies `SumSpec`. This is the form `mul` uses. -/
+`sum e f` is nonoverlapping, on the grid, exact (value `e.eval + f.eval`), within that magnitude
+bound (`growFactor F` per component of `f`) and has at most `e.size + f.size` components (one per
+component of `f`), as `ExactResult` says. This is the form `mul` uses. -/
 theorem sum_bound {e f : AdaptiveFloat F} {g V : ℤ} (he : e.Nonoverlapping)
     (hf : f.Nonoverlapping) (heg : ∀ x ∈ e.values, Rounding.OnGrid g x)
     (hfg : ∀ x ∈ f.values, Rounding.OnGrid g x) (hV : FitsMargin F V)
     (hbound : growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V) :
-    SumSpec e f g (sum e f) := by
+    ExactResult g (e.eval + f.eval) (growFactor F ^ f.size * (e.magSum + f.magSum))
+      (e.size + f.size) (sum e f) := by
   have hlen : f.toList.length = f.size := length_toList f
   by_cases h : e.size = 0
-  · have hel : e.toList = [] := List.eq_nil_of_length_eq_zero (by rw [length_toList]; exact h)
-    have hev : e.values = [] := by simp [values, hel]
-    have he0 : e.magSum = 0 := by simp [magSum, hev]
-    have he1 : e.eval = 0 := by simp [eval, hev]
+  · have he0 : e.magSum = 0 := magSum_eq_zero_of_size_eq_zero h
+    have he1 : e.eval = 0 := eval_eq_zero_of_size_eq_zero h
     have hc : 1 ≤ growFactor F ^ f.size := one_le_pow₀ one_le_growFactor
     have hm : 0 ≤ f.magSum := Rounding.magSum_nonneg _
     have hsum : sum e f = f := by simp [sum, h]

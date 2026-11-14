@@ -52,7 +52,7 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
     match r with
     | ⟨.leaf lo, .leaf hi⟩ =>
         ForAllIn'.forAllIn' (lo...hi) init fun idx hidx acc =>
-          f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc
+          f (.leaf idx) (HTuple.Range.mem_leaf_iff.2 hidx) acc
 
 @[always_inline, inline] instance
     [ForAllIn' (Std.Rco α) α β inferInstance]
@@ -62,7 +62,7 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
     match r with
     | ⟨.leaf lo, .leaf hi⟩ =>
         (LawfulForAllIn'.entries (ρ := Std.Rco α) (α := α) (β := β) (lo...hi)).map fun idx =>
-          ⟨.leaf idx.1, HTuple.Range.mem_iff_Valid.2 idx.2⟩
+          ⟨.leaf idx.1, HTuple.Range.mem_leaf_iff.2 idx.2⟩
   mem_entries := by
     intro r idx hidx
     cases r with
@@ -71,9 +71,9 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
     cases upper with | leaf hi =>
     cases idx with | leaf idx =>
       rw [List.mem_map]
-      refine ⟨⟨idx, HTuple.Range.mem_iff_Valid.mp hidx⟩, ?_, rfl⟩
+      refine ⟨⟨idx, HTuple.Range.mem_leaf_iff.mp hidx⟩, ?_, rfl⟩
       exact LawfulForAllIn'.mem_entries (ρ := Std.Rco α) (α := α) (β := β)
-        (HTuple.Range.mem_iff_Valid.mp hidx)
+        (HTuple.Range.mem_leaf_iff.mp hidx)
   forAllInProfile_eq_foldl r init f := by
     cases r with
     | mk lower upper =>
@@ -82,9 +82,9 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
       cases upper with
       | leaf hi =>
       change ForAllIn'.forAllIn' (lo...hi) init
-        (fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc) = _
+        (fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_leaf_iff.2 hidx) acc) = _
       rw [LawfulForAllIn'.forAllIn'_eq_foldl (xs := lo...hi) (init := init)
-        (f := fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_iff_Valid.2 hidx) acc)]
+        (f := fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_leaf_iff.2 hidx) acc)]
       simp [List.foldl_map]
 
 @[always_inline, inline] instance {p q : HTuple.Profile}
@@ -98,10 +98,7 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
         ForAllInProfile.forAllInProfile r₀ init fun idx₀ hidx₀ acc =>
           ForAllInProfile.forAllInProfile r₁ acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
-              (by
-                apply HTuple.Range.mem_iff_Valid.2
-                change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
-                exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc
+              (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
 
 @[always_inline, inline] instance {p q : HTuple.Profile}
     [ForAllInProfile p α β] [ForAllInProfile q α β]
@@ -115,10 +112,7 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
         (LawfulForAllInProfile.entries (p := p) (α := α) (β := β) r₀).flatMap fun idx₀ =>
           (LawfulForAllInProfile.entries (p := q) (α := α) (β := β) r₁).map fun idx₁ =>
             ⟨.prod idx₀.1 idx₁.1,
-              by
-                apply HTuple.Range.mem_iff_Valid.2
-                change HTuple.Range.Valid lo₀ hi₀ idx₀.1 ∧ HTuple.Range.Valid lo₁ hi₁ idx₁.1
-                exact ⟨HTuple.Range.mem_iff_Valid.1 idx₀.2, HTuple.Range.mem_iff_Valid.1 idx₁.2⟩⟩
+              HTuple.Range.mem_prod_iff.2 ⟨idx₀.2, idx₁.2⟩⟩
   mem_entries := by
     intro r idx hidx
     cases r with
@@ -126,9 +120,9 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
     cases lower with | prod lo₀ lo₁ =>
     cases upper with | prod hi₀ hi₁ =>
     cases idx with | prod idx₀ idx₁ =>
-      have hvalid := HTuple.Range.mem_iff_Valid.mp hidx
-      let hidx₀ : idx₀ ∈ (lo₀...hi₀) := HTuple.Range.mem_iff_Valid.2 hvalid.1
-      let hidx₁ : idx₁ ∈ (lo₁...hi₁) := HTuple.Range.mem_iff_Valid.2 hvalid.2
+      have hvalid := HTuple.Range.mem_prod_iff.1 hidx
+      let hidx₀ : idx₀ ∈ (lo₀...hi₀) := hvalid.1
+      let hidx₁ : idx₁ ∈ (lo₁...hi₁) := hvalid.2
       simp only [List.mem_flatMap, List.mem_map]
       refine ⟨⟨idx₀, hidx₀⟩, LawfulForAllInProfile.mem_entries (p := p) (α := α) (β := β) hidx₀, ?_⟩
       refine ⟨⟨idx₁, hidx₁⟩, LawfulForAllInProfile.mem_entries (p := q) (α := α) (β := β) hidx₁, ?_⟩
@@ -144,19 +138,13 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
         (fun idx₀ hidx₀ acc =>
           ForAllInProfile.forAllInProfile (lo₁...hi₁) acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
-              (by
-                apply HTuple.Range.mem_iff_Valid.2
-                change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
-                exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc) = _
+              (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc) = _
       rw [LawfulForAllInProfile.forAllInProfile_eq_foldl
         (p := p) (α := α) (β := β) (r := lo₀...hi₀) (init := init)
         (f := fun idx₀ hidx₀ acc =>
           ForAllInProfile.forAllInProfile (lo₁...hi₁) acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
-              (by
-                apply HTuple.Range.mem_iff_Valid.2
-                change HTuple.Range.Valid lo₀ hi₀ idx₀ ∧ HTuple.Range.Valid lo₁ hi₁ idx₁
-                exact ⟨HTuple.Range.mem_iff_Valid.1 hidx₀, HTuple.Range.mem_iff_Valid.1 hidx₁⟩) acc)]
+              (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc)]
       simp [LawfulForAllInProfile.forAllInProfile_eq_foldl, List.foldl_flatMap, List.foldl_map]
 
 @[always_inline, inline] instance

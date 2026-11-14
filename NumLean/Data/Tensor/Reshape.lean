@@ -10,7 +10,8 @@ public import Mathlib.Tactic.Ring
 
 `reindex` and `reshape` reinterpret the storage under another index type of the same cardinality;
 `curry` and `uncurry` view a product-index tensor `Tensor X (I × J)` as a tensor of tensors
-`Tensor (Tensor X J) I` and back, with no copy. The entry lemmas are `getElem_reindex`,
+`Tensor (Tensor X J) I` and back, with no copy. The entry lemmas are `getElem_reindex`, `getElem_reindex_of_fin`,
+`getElem_reindex_to_fin`, `getElem_nat_reindex`,
 `getElem_curry` (`x.curry[i][j] = x[(i, j)]`) and `getElem_uncurry`
 (`x.uncurry[(i, j)] = x[i][j]`), for every element type `X`; `curry_uncurry` and `uncurry_curry`
 are `rfl` and `@[simp]`.
@@ -86,6 +87,20 @@ theorem getElem_reindex [IndexType I nI] [IndexType J nJ] (x : Tensor X I) (h : 
   simp only [getElem_eq_get, get]
   congr 1
   simp [offset, IndexType.toFin_fromFin]
+
+/-- The entry `i` of a tensor reindexed from `Fin nI` is the entry `toFin i`. -/
+theorem getElem_reindex_of_fin [IndexType I nI] (y : Tensor X (Fin nI)) (i : I) :
+    (y.reindex (I := Fin nI) (J := I) rfl)[i] = y[IndexType.toFin i] := rfl
+
+/-- The entry `j` of `x` reindexed to `Fin nI` is the entry `fromFin j`. -/
+theorem getElem_reindex_to_fin [IndexType I nI] (x : Tensor X I) (j : Fin nI) :
+    (x.reindex (J := Fin nI) rfl)[j] = x[(IndexType.fromFin j : I)] :=
+  getElem_reindex x rfl j
+
+/-- Entry `k` of a vector reindexed along `h : m = n` is entry `k` of the vector. -/
+theorem getElem_nat_reindex {m n : Nat} (t : Tensor X (Fin m)) (h : m = n) (k : Nat)
+    (hk : k < n) : (t.reindex (J := Fin n) h)[k]'hk = t[k]'(h ▸ hk) :=
+  rfl
 
 @[simp] theorem data_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) :
     x.curry.data = x.data := rfl

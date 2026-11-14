@@ -2,6 +2,7 @@ module
 
 public import NumLean.Mathlib.Rounding.Model
 public import NumLean.Mathlib.Rounding.Gamma
+public import NumLean.Mathlib.Data.List.Sum
 @[expose] public section
 
 /-!
@@ -53,7 +54,7 @@ def leaves : SumTree α → List α
 /-! ## Exact sums over trees -/
 
 /-- The sum over a tree in an additive commutative monoid (the exact sum at `ℝ`) is the list sum
-over its leaves, so Mathlib's list lemmas (`List.sum_map_add`, `List.le_sum_of_subadditive`, …)
+over its leaves, so Mathlib's list lemmas (`List.sum_map_add`, `List.abs_sum_map_le`, …)
 apply. -/
 theorem eval_eq_sum_leaves {M : Type*} [AddCommMonoid M] (g : α → M) (t : SumTree α) :
     t.eval g = (t.leaves.map g).sum := by
@@ -72,7 +73,7 @@ theorem all_iff_forall_mem_leaves {p : α → Prop} (t : SumTree α) :
 theorem abs_eval_le (g : α → ℝ) (t : SumTree α) :
     |t.eval g| ≤ t.eval (fun a => |g a|) := by
   simpa [eval_eq_sum_leaves, List.map_map, Function.comp_def] using
-    List.le_sum_of_subadditive (abs : ℝ → ℝ) abs_zero.le abs_add_le (t.leaves.map g)
+    List.abs_sum_map_le t.leaves g
 
 theorem eval_abs_nonneg (g : α → ℝ) (t : SumTree α) : 0 ≤ t.eval (fun a => |g a|) := by
   rw [eval_eq_sum_leaves]

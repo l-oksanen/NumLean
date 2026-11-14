@@ -14,6 +14,8 @@ width `w` (elements of `w` scalars, or of `w` bytes), used by the packed storage
   when `i < s / n`.
 * `Nat.mul_add_le_or_mul_add_le_of_ne`: distinct blocks are disjoint.
 * `Nat.add_mul_le_of_le_div`: `len` blocks from `off` end within `s`.
+* `Nat.mul_add_div_of_lt`: the block of the flat index `a * b + c` with `c < b` is `a` (the `/` twin of
+  core's `Nat.mul_add_mod_of_lt`).
 * `Nat.div_lt_of_lt_mul_comm`, `Nat.mod_lt_of_lt_mul`: the block and the position of a flat index
   below `n * w`.
 -/
@@ -51,6 +53,11 @@ theorem add_mul_le_of_le_div {off len s : Nat} (n : Nat) (h : off + len ≤ s / 
     off * n + len * n ≤ s := by
   rw [← Nat.add_mul]
   exact Nat.le_trans (Nat.mul_le_mul_right n h) (Nat.div_mul_le_self _ _)
+
+/-- The `/` twin of core's `Nat.mul_add_mod_of_lt`: the block of the flat index `a * b + c`, `c < b`. -/
+theorem mul_add_div_of_lt {a b c : Nat} (hc : c < b) : (a * b + c) / b = a := by
+  have hb : 0 < b := Nat.lt_of_le_of_lt (Nat.zero_le _) hc
+  rw [Nat.mul_comm, Nat.mul_add_div hb, Nat.div_eq_of_lt hc, Nat.add_zero]
 
 /-- The block of a flat index below `n * w` is below `n`. -/
 theorem div_lt_of_lt_mul_comm {n w k : Nat} (h : k < n * w) : k / w < n :=

@@ -143,6 +143,22 @@ structure Within (U g : ℤ) (e : AdaptiveFloat F) : Prop where
   /-- the magnitude sum is at most `2 ^ U` -/
   magSum_le : e.magSum ≤ (2 : ℝ) ^ U
 
+/-- What an exact operation guarantees about its result `s`: `s` is nonoverlapping, its components
+are multiples of `2 ^ g`, its value is exactly `value`, its magnitude sum is at most `bound` and it
+has at most `maxSize` components. It is the common conclusion of `growAll_spec`, `sum_bound`,
+`scale_spec` and `mul_bound`, which differ only in `g`, `value`, `bound` and `maxSize`. -/
+structure ExactResult (g : ℤ) (value bound : ℝ) (maxSize : ℕ) (s : AdaptiveFloat F) : Prop where
+  /-- the components of the result are nonoverlapping -/
+  nonoverlapping : s.Nonoverlapping
+  /-- every component of the result is a multiple of `2 ^ g` -/
+  onGrid : ∀ x ∈ s.values, Rounding.OnGrid g x
+  /-- the value of the result is exactly `value` -/
+  eval_eq : s.eval = value
+  /-- the magnitude sum of the result is at most `bound` -/
+  magSum_le : s.magSum ≤ bound
+  /-- the result has at most `maxSize` components -/
+  size_le : s.size ≤ maxSize
+
 theorem Within.mono {U U' g g' : ℤ} {e : AdaptiveFloat F} (hU : U ≤ U') (hg : g' ≤ g)
     (h : Within U g e) : Within U' g' e where
   nonoverlapping := h.nonoverlapping
@@ -159,7 +175,7 @@ theorem Within.size_le {U g : ℤ} {e : AdaptiveFloat F} (h : Within U g e) :
 theorem within_empty {U g : ℤ} : Within U g (empty : AdaptiveFloat F) where
   nonoverlapping := nonoverlapping_empty
   onGrid x hx := by simp [values] at hx
-  magSum_le := by simp [magSum, values]; positivity
+  magSum_le := by rw [magSum_empty]; positivity
 
 theorem within_ofFloat {U g : ℤ} {a : F} (ha : ROps.IsFinite a) (hU : |toReal a| ≤ (2 : ℝ) ^ U)
     (hg : Rounding.OnGrid g (toReal a)) : Within U g (ofFloat a) where

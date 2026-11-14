@@ -13,17 +13,23 @@ public import NumLean.Data.STensor.Perm
 (`EntriesWithin`) under the side conditions `r.SupportsDegree F n`, is exact, for every `n`, by one
 induction on the Laplace recursion `STensor.detFn`.
 
+* `signedFold_spec` (private): the one induction, by `STensor.unrolledAltSum_induction`, because
+  `AdaptiveFloat F` is not a ring and `unrolledAltSum_eq_sum` does not apply. It is generic in the
+  subtraction `x - y` (it adds `ε * y`, `ε ^ 2 = 1`) and in the sign `ε`.
 * `altSum_spec`: the alternating sum of `k + 1` values `Within T g` is `Within (T + 2 k) g`, with the
-  exact value. By `STensor.unrolledAltSum_induction`, because `AdaptiveFloat F` is not a ring and
-  `unrolledAltSum_eq_sum` does not apply.
+  exact value: `signedFold_spec` with `ε = -1` and `sub_spec`.
 * `sumAll_spec`: the same for the sum with every sign `+` (`STensor.unrolledSum`), with the grading
-  `Within (T + 2 k) g`.
+  `Within (T + 2 k) g`: `signedFold_spec` with `ε = 1` at `STensor.addAsSub` and `sum_spec`.
 * `laplaceTerm_spec`: the side conditions of one term `a 0 j * minor j` of the Laplace expansion,
   shared by `detFn_spec` and `permFn_spec`.
-* `detFn_spec`: the recursion, on component functions. The grading is
-  `Within (r.detMagExp k) (k g)`, with `detMagExp k = k U + k² - 1` (`detMagExp_succ`).
-* `permFn_spec`: the same recursion for the permanent (every sign `+`), under the same
-  `SupportsDegree` (the same grading and step count), `within_perm`, `eval_perm`, `nonoverlapping_perm`.
+* `laplaceFn_spec` (private): the one induction on the Laplace recursion, generic in the subtraction
+  `x - y`, the sign `ε` and the matrix function `M` of the values (row expansion as an argument).
+* `detFn_spec`: the recursion, on component functions, `laplaceFn_spec` with `ε = -1`,
+  `Matrix.det` and `altSum_spec`. The grading is `Within (r.detMagExp k) (k g)`, with
+  `detMagExp k = k U + k² - 1` (`detMagExp_succ`).
+* `permFn_spec`: the same recursion for the permanent (every sign `+`: `laplaceFn_spec` with `ε = 1`
+  at `STensor.addAsSub`, `Matrix.permanent`), under the same `SupportsDegree` (the same grading and
+  step count), `within_perm`, `eval_perm`, `nonoverlapping_perm`.
 * `within_det`, `eval_det`, `nonoverlapping_det`, `sign_det`, `size_det_eq_zero_iff`: the theorems on
   `STensor`. The value is stated through the image `A.toReal` in `ℝ`, because `matrixEquiv` needs a
   `CommRing`. An exactly singular matrix gives the empty value.
@@ -37,18 +43,25 @@ namespace AdaptiveFloat
 
 variable {F : Type} {b : ℕ} [ByteRepr F b] [NeZero b] [ROps F] [IEEEBinary F]
 
-/-- **The alternating sum is exact and graded.** The sum `f 0 - f 1 + f 2 - …` of `k + 1` values
-`Within T g` is `Within (T + 2 k) g`: each of the `k` operations adds `2` to the exponent
-(`sum_spec`, `sub_spec`), if that fits (`FitsMargin`) and each operand is within the budget of `grow`
-calls (`GrowBudget`). -/
-theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
+/-- **The signed fold is exact and graded**, for any subtraction `x - y` of `AdaptiveFloat F` that
+adds `ε * y` (with `ε ^ 2 = 1`) in the graded way of `hsub`. The fold `unrolledAltSum f` adds the
+terms `f 0, f 1, f 2, …` with the signs `+` (even index) and `-` (odd index), so its value is
+`∑ j, ε ^ j * (f j).eval` and it is `Within (T + 2 k) g` if every `f j` is `Within T g`, the margin
+fits (`FitsMargin`) and every operand is within the budget of `grow` calls (`GrowBudget`). The even
+steps are `sum_spec`; the odd steps are `hsub`. `altSum_spec` (`ε = -1`) and `sumAll_spec`
+(`ε = 1`, `STensor.addAsSub`) are its instances. -/
+private theorem signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2 = 1)
+    (hsub : ∀ (x y : AdaptiveFloat F) (U₁ U₂ g₁ g₂ : ℤ), Within U₁ g₁ x → Within U₂ g₂ y →
+      FitsMargin F (max U₁ U₂ + 2) → GrowBudget F y.size →
+      Within (max U₁ U₂ + 2) (min g₁ g₂) (x - y) ∧ (x - y).eval = x.eval + ε * y.eval)
+    {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
     Within (T + 2 * k) g (STensor.unrolledAltSum f) ∧
-      (STensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), (-1) ^ (j : ℕ) * (f j).eval := by
+      (STensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval := by
   -- the partial sums are over `range`, as the motive has no bound on its index
-  let G : ℕ → ℝ := fun i => if h : i < k + 1 then (-1) ^ i * (f ⟨i, h⟩).eval else 0
-  have hsum : ∑ j : Fin (k + 1), (-1) ^ (j : ℕ) * (f j).eval = ∑ i ∈ Finset.range (k + 1), G i := by
+  let G : ℕ → ℝ := fun i => if h : i < k + 1 then ε ^ i * (f ⟨i, h⟩).eval else 0
+  have hsum : ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval = ∑ i ∈ Finset.range (k + 1), G i := by
     rw [← Fin.sum_univ_eq_sum_range]
     exact Finset.sum_congr rfl fun j _ => by
       simp only [G, j.isLt, ↓reduceDIte, Fin.eta]
@@ -56,6 +69,12 @@ theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     rw [max_eq_left (by omega)]
     push_cast
     ring
+  have hpow_even : ∀ m : ℕ, m % 2 = 0 → ε ^ m = 1 := fun m hm => by
+    obtain ⟨t, rfl⟩ : ∃ t, m = 2 * t := ⟨m / 2, by omega⟩
+    rw [pow_mul, hε, one_pow]
+  have hpow_odd : ∀ m : ℕ, m % 2 = 1 → ε ^ m = ε := fun m hm => by
+    obtain ⟨t, rfl⟩ : ∃ t, m = 2 * t + 1 := ⟨m / 2, by omega⟩
+    rw [pow_succ, pow_mul, hε, one_pow, one_mul]
   rw [hsum]
   refine STensor.unrolledAltSum_induction
     (motive := fun j x => Within (T + 2 * (j : ℤ)) g x ∧ x.eval = ∑ i ∈ Finset.range (j + 1), G i)
@@ -67,61 +86,50 @@ theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     rw [hexp, min_self] at hs
     refine ⟨hs, ?_⟩
     have hG : G (j + 1) = (f ⟨j + 1, hj⟩).eval := by
-      simp only [G, hj, ↓reduceDIte, (Nat.even_iff.2 hpar).neg_one_pow, one_mul]
+      simp only [G, hj, ↓reduceDIte, hpow_even _ hpar, one_mul]
     rw [Finset.sum_range_succ, ← hx.2, hG]
     exact hse
   · intro j hj x hx hpar
     have hfit : FitsMargin F (max (T + 2 * (j : ℤ)) T + 2) :=
       hV.mono (by rw [hexp]; omega)
-    obtain ⟨hs, hse⟩ := sub_spec hx.1 (hf ⟨j + 1, hj⟩) hfit (hk _)
+    obtain ⟨hs, hse⟩ := hsub x _ _ _ _ _ hx.1 (hf ⟨j + 1, hj⟩) hfit (hk _)
     rw [hexp, min_self] at hs
     refine ⟨hs, ?_⟩
-    have hG : G (j + 1) = -(f ⟨j + 1, hj⟩).eval := by
-      simp only [G, hj, ↓reduceDIte, (Nat.odd_iff.2 hpar).neg_one_pow, neg_one_mul]
-    rw [Finset.sum_range_succ, ← hx.2, hG, ← sub_eq_add_neg]
+    have hG : G (j + 1) = ε * (f ⟨j + 1, hj⟩).eval := by
+      simp only [G, hj, ↓reduceDIte, hpow_odd _ hpar]
+    rw [Finset.sum_range_succ, ← hx.2, hG]
     exact hse
 
+/-- **The alternating sum is exact and graded.** The sum `f 0 - f 1 + f 2 - …` of `k + 1` values
+`Within T g` is `Within (T + 2 k) g`: each of the `k` operations adds `2` to the exponent
+(`sum_spec`, `sub_spec`), if that fits (`FitsMargin`) and each operand is within the budget of `grow`
+calls (`GrowBudget`). -/
+theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
+    (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
+    (hk : ∀ j, GrowBudget F (f j).size) :
+    Within (T + 2 * k) g (STensor.unrolledAltSum f) ∧
+      (STensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), (-1) ^ (j : ℕ) * (f j).eval :=
+  signedFold_spec (ε := -1) (by norm_num)
+    (fun x y _ _ _ _ hx hy hfit hky => by
+      obtain ⟨hs, hse⟩ := sub_spec hx hy hfit hky
+      exact ⟨hs, by rw [show x - y = sub x y from rfl, hse]; ring⟩)
+    f hf hV hk
+
 /-- **The sum is exact and graded.** The sum `f 0 + f 1 + …` of `k + 1` values `Within T g` is
-`Within (T + 2 k) g`, under the same side conditions as `altSum_spec`. By
-`STensor.unrolledAltSum_induction` at `STensor.addAsSub`, as `unrolledAltSum` there is
-`unrolledSum` (`STensor.unrolledAltSum_addAsSub`). -/
+`Within (T + 2 k) g`, under the same side conditions as `altSum_spec`. By `signedFold_spec` at
+`STensor.addAsSub`, as `unrolledAltSum` there is `unrolledSum` (`STensor.unrolledAltSum_addAsSub`). -/
 theorem sumAll_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
     Within (T + 2 * k) g (STensor.unrolledSum f) ∧
       (STensor.unrolledSum f).eval = ∑ j : Fin (k + 1), (f j).eval := by
-  let G : ℕ → ℝ := fun i => if h : i < k + 1 then (f ⟨i, h⟩).eval else 0
-  have hsum : ∑ j : Fin (k + 1), (f j).eval = ∑ i ∈ Finset.range (k + 1), G i := by
-    rw [← Fin.sum_univ_eq_sum_range]
-    exact Finset.sum_congr rfl fun j _ => by
-      simp only [G, j.isLt, ↓reduceDIte, Fin.eta]
-  have hexp : ∀ j : ℕ, max (T + 2 * (j : ℤ)) T + 2 = T + 2 * ((j + 1 : ℕ) : ℤ) := fun j => by
-    rw [max_eq_left (by omega)]
-    push_cast
-    ring
-  rw [hsum, ← STensor.unrolledAltSum_addAsSub]
-  let _ : Sub (AdaptiveFloat F) := STensor.addAsSub
-  have step : ∀ (j : ℕ) (hj : j + 1 < k + 1) (x : AdaptiveFloat F),
-      (Within (T + 2 * (j : ℤ)) g x ∧ x.eval = ∑ i ∈ Finset.range (j + 1), G i) →
-      (Within (T + 2 * ((j + 1 : ℕ) : ℤ)) g (sum x (f ⟨j + 1, hj⟩)) ∧
-        (sum x (f ⟨j + 1, hj⟩)).eval = ∑ i ∈ Finset.range (j + 1 + 1), G i) := by
-    intro j hj x hx
-    have hfit : FitsMargin F (max (T + 2 * (j : ℤ)) T + 2) :=
-      hV.mono (by rw [hexp]; omega)
-    obtain ⟨hs, hse⟩ := sum_spec hx.1 (hf ⟨j + 1, hj⟩) hfit (hk _)
-    rw [hexp, min_self] at hs
-    refine ⟨hs, ?_⟩
-    have hG : G (j + 1) = (f ⟨j + 1, hj⟩).eval := by
-      simp only [G, hj, ↓reduceDIte]
-    rw [Finset.sum_range_succ, ← hx.2, hG]
-    exact hse
-  refine STensor.unrolledAltSum_induction
-    (motive := fun j x => Within (T + 2 * (j : ℤ)) g x ∧ x.eval = ∑ i ∈ Finset.range (j + 1), G i)
-    f (zero_add_eq _) ⟨by simpa using hf 0, by simp [G]⟩ ?_ ?_
-  · intro j hj x hx _
-    exact step j hj x hx
-  · intro j hj x hx _
-    exact step j hj x hx
+  have h := @signedFold_spec F _ _ _ _ _ STensor.addAsSub 1 (by norm_num)
+    (fun x y _ _ _ _ hx hy hfit hky => by
+      obtain ⟨hs, hse⟩ := sum_spec hx hy hfit hky
+      exact ⟨hs, by rw [one_mul]; exact hse⟩)
+    k f T g hf hV hk
+  rw [STensor.unrolledAltSum_addAsSub] at h
+  simpa using h
 
 variable {r : InputRange}
 
@@ -175,22 +183,34 @@ theorem laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
   rw [hS] at h' ⊢
   nlinarith
 
-/-- **The Laplace recursion is exact and graded**, for every size: if the entries `a i j` are
-`Within r.magExp r.gridExp` and `r.SupportsDegree F (m + 1)`, then `detFn (m + 1) a` is
-`Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and its value is the determinant of the values
-of the entries. -/
-theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
+/-- **The Laplace recursion is exact and graded**, for any subtraction `x - y` of `AdaptiveFloat F`
+(the one `STensor.detFn` uses) and sign `ε`: if `hfold` is the signed-fold theorem at that
+subtraction (`altSum_spec` for `ε = -1`, `sumAll_spec` for `ε = 1`) and `M` is the matrix function
+of the values, given by its expansion along the first row, `hM2`, and `hM1` at size one, then `detFn (m + 1) a` is
+`Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and its value is `M` of the values of the
+entries. One induction on `m`, with `laplaceTerm_spec` for the terms. `detFn_spec` and `permFn_spec`
+are its two instances. -/
+private theorem laplaceFn_spec [Sub (AdaptiveFloat F)] {ε : ℝ}
+    (M : {n : ℕ} → Matrix (Fin n) (Fin n) ℝ → ℝ)
+    (hM1 : ∀ A : Matrix (Fin 1) (Fin 1) ℝ, M A = A 0 0)
+    (hM2 : ∀ {n : ℕ} (A : Matrix (Fin (n + 1 + 1)) (Fin (n + 1 + 1)) ℝ),
+      M A = ∑ j : Fin (n + 1 + 1), ε ^ (j : ℕ) * (A 0 j * M (A.submatrix Fin.succ j.succAbove)))
+    (hfold : ∀ {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ},
+      (∀ j, Within T g (f j)) → FitsMargin F (T + 2 * k) → (∀ j, GrowBudget F (f j).size) →
+      Within (T + 2 * k) g (STensor.unrolledAltSum f) ∧
+        (STensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval)
+    {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
     let d := STensor.detFn (m + 1) a
     Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) d ∧
-      d.eval = (Matrix.of fun i j => (a i j).eval).det := by
+      d.eval = M (Matrix.of fun i j => (a i j).eval) := by
   induction m with
   | zero =>
     intro d
     have hd : d = a 0 0 := rfl
     rw [hd, InputRange.detMagExp_one]
-    exact ⟨by simpa using ha 0 0, by simp [Matrix.det_unique]⟩
+    exact ⟨by simpa using ha 0 0, by rw [hM1]; rfl⟩
   | succ m ih =>
     intro d
     have hT : r.magExp + r.detMagExp (m + 1) + 1 + 2 * ((m + 1 : ℕ) : ℤ) =
@@ -200,19 +220,32 @@ theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
       STensor.detFn (m + 1) fun i k => a i.succ (j.succAbove k)
     have hminor (j : Fin (m + 1 + 1)) := ih hr.pred (fun i k => a i.succ (j.succAbove k))
       (fun i k => ha _ _)
-    -- the terms of the alternating sum
+    -- the terms of the signed sum
     let term (j : Fin (m + 1 + 1)) : AdaptiveFloat F := a 0 j * minor j
     have hterm (j : Fin (m + 1 + 1)) := laplaceTerm_spec hr a ha minor (fun j => (hminor j).1) j
     have hd : d = STensor.unrolledAltSum term := rfl
-    obtain ⟨hw, hv⟩ := altSum_spec term (fun j => (hterm j).1)
+    obtain ⟨hw, hv⟩ := hfold term (fun j => (hterm j).1)
       (by rw [hT]; exact hr.fitsMargin) (fun j => (hterm j).2.2)
     rw [hT] at hw
     rw [hd]
     refine ⟨hw, ?_⟩
-    rw [hv, Matrix.det_succ_row_zero]
+    rw [hv, hM2]
     refine Finset.sum_congr rfl fun j _ => ?_
-    rw [(hterm j).2.1, (hminor j).2, mul_assoc]
+    rw [(hterm j).2.1, (hminor j).2]
     rfl
+
+/-- **The Laplace recursion is exact and graded**, for every size: if the entries `a i j` are
+`Within r.magExp r.gridExp` and `r.SupportsDegree F (m + 1)`, then `detFn (m + 1) a` is
+`Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and its value is the determinant of the values
+of the entries. -/
+theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
+    (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
+    (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
+    let d := STensor.detFn (m + 1) a
+    Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) d ∧
+      d.eval = (Matrix.of fun i j => (a i j).eval).det :=
+  laplaceFn_spec (ε := -1) (fun A => A.det) (fun A => by simp [Matrix.det_unique])
+    (fun A => by rw [Matrix.det_succ_row_zero]; simp only [mul_assoc]) altSum_spec hr a ha
 
 /-- **The permanent recursion is exact and graded**, for every size, under the same conditions as
 `detFn_spec`: every sign is `+`, so the grading and the step count are those of the determinant. -/
@@ -221,33 +254,15 @@ theorem permFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
     let d := STensor.permFn (m + 1) a
     Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) d ∧
-      d.eval = (Matrix.of fun i j => (a i j).eval).permanent := by
-  induction m with
-  | zero =>
-    intro d
-    have hd : d = a 0 0 := rfl
-    rw [hd, InputRange.detMagExp_one]
-    exact ⟨by simpa using ha 0 0, by simp [Matrix.permanent_unique]⟩
-  | succ m ih =>
-    intro d
-    have hT : r.magExp + r.detMagExp (m + 1) + 1 + 2 * ((m + 1 : ℕ) : ℤ) =
-        r.detMagExp (m + 1 + 1) := (r.detMagExp_succ (m + 1)).symm
-    let minor (j : Fin (m + 1 + 1)) : AdaptiveFloat F :=
-      STensor.permFn (m + 1) fun i k => a i.succ (j.succAbove k)
-    have hminor (j : Fin (m + 1 + 1)) := ih hr.pred (fun i k => a i.succ (j.succAbove k))
-      (fun i k => ha _ _)
-    let term (j : Fin (m + 1 + 1)) : AdaptiveFloat F := a 0 j * minor j
-    have hterm (j : Fin (m + 1 + 1)) := laplaceTerm_spec hr a ha minor (fun j => (hminor j).1) j
-    have hd : d = STensor.unrolledSum term := STensor.permFn_add_two a
-    obtain ⟨hw, hv⟩ := sumAll_spec term (fun j => (hterm j).1)
-      (by rw [hT]; exact hr.fitsMargin) (fun j => (hterm j).2.2)
-    rw [hT] at hw
-    rw [hd]
-    refine ⟨hw, ?_⟩
-    rw [hv, Matrix.permanent_succ_row_zero]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [(hterm j).2.1, (hminor j).2]
-    rfl
+      d.eval = (Matrix.of fun i j => (a i j).eval).permanent :=
+  @laplaceFn_spec F _ _ _ _ _ r STensor.addAsSub 1 (fun A => A.permanent)
+    (fun A => by simp [Matrix.permanent_unique])
+    (fun A => by rw [Matrix.permanent_succ_row_zero]; simp)
+    (fun {k} f {T g} hf hV hk => by
+      obtain ⟨h1, h2⟩ := sumAll_spec f hf hV hk
+      rw [← STensor.unrolledAltSum_addAsSub] at h1 h2
+      simpa using ⟨h1, h2⟩)
+    m hr a ha
 
 /-- The entries of `A` are `Within r.magExp r.gridExp`: the hypothesis of the exact determinant. -/
 def EntriesWithin {n : ℕ} (r : InputRange) (A : STensor (AdaptiveFloat F) h(n, n)) : Prop :=

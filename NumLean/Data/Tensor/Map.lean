@@ -3,6 +3,7 @@ module
 public import NumLean.Interfaces.TensorKernel
 public import NumLean.Interfaces.Kernel
 public import NumLean.Data.Tensor.Basic
+public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Reshape
 public import NumLean.Data.Vector.TensorAlgebra.Foldl
 
@@ -73,20 +74,6 @@ section Lawful
 
 variable [LawfulTensorKernelOps Ks K] {nparam : Nat}
 
-omit [ROps K] [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] in
-/-- The entry `i` of a tensor reindexed from `Fin nI` is the entry `toFin i`. -/
-theorem getElem_reindex_of_fin (y : Tensor K (Fin nI)) (i : I) :
-    (y.reindex (I := Fin nI) (J := I) rfl)[i] = y[IndexType.toFin i] := rfl
-
-omit [ROps K] [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] in
-/-- The entry `j` of `x` reindexed to `Fin nI` is the entry `fromFin j`. -/
-theorem getElem_reindex_to_fin (x : Tensor K I) (j : Fin nI) :
-    (x.reindex (J := Fin nI) rfl)[j] = x[(IndexType.fromFin j : I)] := by
-  simp only [getElem_eq_get, get]
-  congr 1
-  simp [offset, IndexType.toFin_fromFin]
-  rfl
-
 @[simp]
 theorem getElem_map {k : KernelExpr K 1 nparam} {params : Fin nparam → K} (f : K → K)
     (x : Tensor K I) (hk : IsKernel₁ k params f) (i : I) :
@@ -133,11 +120,8 @@ theorem mapSum_eq_foldl {k : KernelExpr K 1 nparam} {params : Fin nparam → K} 
     (x : Tensor K I) (hk : IsKernel₁ k params f) :
     x.mapSum f hk = Fin.foldl nI (fun s j => s + f x[(IndexType.fromFin j : I)]) 0 := by
   unfold mapSum
-  rw [LawfulTensorKernelOps.tensorMapSum_eq_vector_tensorSum, Vector.tensorSum_id_eq_foldl]
-  congr 1
-  funext s j
-  rw [Fin.getElem_fin, Vector.getElem_map, Tensor.getElem_toVector]
-  exact congrArg (s + f ·) (getElem_reindex_to_fin x j)
+  rw [LawfulTensorKernelOps.tensorMapSum_eq_vector_tensorSum]
+  exact tensorSum_map_reindex_eq_foldl f x
 
 /-- `mapSum` over `Fin n` is the left fold of `+` over `f` of the entries, from `0`. -/
 theorem mapSum_eq_foldl_fin {k : KernelExpr K 1 nparam} {params : Fin nparam → K} (f : K → K)

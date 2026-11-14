@@ -229,36 +229,6 @@ theorem toVector_tensorGemmNew [Star K] {an bn : Nat} {rb ri rj rk : Rank}
       Vector.tensorGemmNew conjA conjB alpha A.toVector amap B.toVector bmap :=
   toVector_ofVector _
 
-/-- The fresh-output `tensorGemv` is `tensorGemv` at `none` into any destination `y` with the
-row-major layout. -/
-theorem tensorGemvNew_eq_tensorGemv [Star K] {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
-    {cols : Shape rc} (conjA : Bool) (alpha : K)
-    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (y : Tensor K (Fin rows.numel)) :
-    tensorGemvNew conjA alpha A amap x xmap =
-      tensorGemv conjA alpha none A amap x xmap y
-        (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows) := by
-  apply Tensor.toVector_injective
-  rw [toVector_tensorGemvNew, toVector_tensorGemv]
-  exact Vector.tensorGemvNew_eq_tensorGemv conjA alpha A.toVector amap x.toVector xmap y.toVector
-
-/-- The fresh-output `tensorGemm` is `tensorGemm` at `none` into any destination `C` with the
-row-major layout. -/
-theorem tensorGemmNew_eq_tensorGemm [Star K] {an bn : Nat} {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K)
-    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : Tensor K (Fin (bs.prod (is.prod js)).numel)) :
-    tensorGemmNew conjA conjB alpha A amap B bmap =
-      tensorGemm conjA conjB alpha none A amap B bmap C
-        (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
-        (FinHTupleMap.injective_rowMajorMap _) := by
-  apply Tensor.toVector_injective
-  rw [toVector_tensorGemmNew, toVector_tensorGemm]
-  exact Vector.tensorGemmNew_eq_tensorGemm conjA conjB alpha A.toVector amap B.toVector bmap
-    C.toVector
-
 /-! ### The kernels at layout positions
 
 The reductions are left folds from `0` over the entries of `0...shape`, and the elementwise kernels

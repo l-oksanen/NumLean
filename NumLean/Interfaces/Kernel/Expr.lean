@@ -161,22 +161,10 @@ variable {K : Type} [ROps K] {nvar nparam : Nat} {k : KernelExpr K nvar nparam}
 
 theorem isKernel₁_iff {k : KernelExpr K 1 nparam} {f : K → K} :
     IsKernel₁ k params f ↔ ∀ v, k.eval ![v] params = f v := by
-  constructor
-  · intro h v
-    exact h ![v]
-  · intro h vars
-    have : vars = ![vars 0] := by ext i; fin_cases i; rfl
-    rw [this]
-    exact h _
+  simp only [IsKernel₁, IsKernel, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 
 theorem isKernel₂_iff {k : KernelExpr K 2 nparam} {f : K → K → K} :
     IsKernel₂ k params f ↔ ∀ a b, k.eval ![a, b] params = f a b := by
-  constructor
-  · intro h a b
-    exact h ![a, b]
-  · intro h vars
-    have : vars = ![vars 0, vars 1] := by ext i; fin_cases i <;> rfl
-    rw [this]
-    exact h _ _
+  simp only [IsKernel₂, IsKernel, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 
 end NumLean

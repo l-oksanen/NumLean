@@ -73,24 +73,15 @@ section Exact
 
 variable [ToReal R] [LawfulROps R]
 
-private theorem neg_neg_exact (a : R) : - -a = a := by
-  apply LawfulROps.toReal_bijective.1
-  rw [LawfulRCOps.toReal_neg (K := R), LawfulRCOps.toReal_neg (K := R), neg_neg]
-
-/-- In the exact model, `ROps.min a b = -ROps.max (-a) (-b)`. -/
-private theorem min_eq_neg_max_neg (a b : R) : ROps.min a b = -ROps.max (-a) (-b) := by
-  apply LawfulROps.toReal_bijective.1
-  rw [LawfulRCOps.toReal_neg (K := R), LawfulROps.toReal_max, LawfulRCOps.toReal_neg (K := R),
-    LawfulRCOps.toReal_neg (K := R), LawfulROps.toReal_min, max_neg_neg, neg_neg]
-
+open scoped Bridge in
 /-- The fold of `ROps.min` is the negated fold of `ROps.max` on negated entries and start. -/
 private theorem foldl_min_eq_neg_foldl_max {m : ℕ} (y : Fin m → R) (m₀ : R) :
     Fin.foldl m (fun s i => ROps.min s (y i)) m₀ =
       -Fin.foldl m (fun s i => ROps.max s (-y i)) (-m₀) := by
   induction m generalizing m₀ with
-  | zero => simp [Fin.foldl_zero, neg_neg_exact]
+  | zero => simp [Fin.foldl_zero, neg_neg]
   | succ m ih =>
-    rw [Fin.foldl_succ, Fin.foldl_succ, ih, min_eq_neg_max_neg, neg_neg_exact]
+    rw [Fin.foldl_succ, Fin.foldl_succ, ih, LawfulROps.min_eq_neg_max_neg, neg_neg]
 
 /-- `minEntry` is the left fold of `ROps.min` over the entries, starting at the first entry
 (the same shape as `maxEntry_eq_foldl`). -/

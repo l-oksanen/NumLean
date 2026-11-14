@@ -443,15 +443,6 @@ end Normed
 
 section NormedReal
 
-section Scalar
-
-variable [ROps K] [ToReal K] [LawfulROps K]
-
-private theorem toReal_star' (a : K) : toReal (star a) = toReal a := by
-  rw [LawfulROps.star_eq]
-
-end Scalar
-
 section Map
 
 variable [ROps K] [ToReal K] [LawfulROps K] [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K]
@@ -481,7 +472,7 @@ theorem toReal_inner (x y : Tensor X I) :
   rw [dot_eq_sum_data]
   refine (map_sum (LawfulROps.toRealHom (R := K)) _ _).trans ?_
   simp only [LawfulROps.toRealHom_apply]
-  simp only [PiLp.inner_apply, toRn_apply, LawfulROps.toReal_mul, toReal_star']
+  simp only [PiLp.inner_apply, toRn_apply, LawfulROps.toReal_mul, LawfulROps.star_eq]
   apply Finset.sum_congr rfl
   intro k _
   simp [mul_comm]
@@ -585,10 +576,6 @@ theorem inner_eq_sum_inner [NormedAddCommGroup X] [InnerProductSpace K X]
   simp only [getComp_getElem_eq_get]
   rfl
 
-/-- At every `RCLike` storage scalar the NumLean norm of a tensor is its Mathlib norm (`toReal` is
-the identity on `ℝ`). -/
-private theorem rnorm_eq_norm (x : Tensor X I) : RNorm.rnorm x = ‖x‖ := rfl
-
 /-- Tensors over an `RCLike` storage scalar `K` (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`,
 `ℂ^[I]`): `rnorm` is the Mathlib norm.
 
@@ -598,12 +585,12 @@ are the tensor's own `Module ℝ`, at `ℂ` they are Mathlib's `Module.complexTo
 tower. -/
 instance instLawfulRNorm [Module ℝ (Tensor X I)] [IsScalarTower ℝ K (Tensor X I)] :
     LawfulRNorm (Tensor X I) where
-  rnorm_add_le u v := by simp only [rnorm_eq_norm]; exact norm_add_le u v
+  rnorm_add_le u v := norm_add_le (E := Tensor X I) u v
   rnorm_smul c v := by
-    simp only [rnorm_eq_norm]
+    change ‖c • v‖ = |c| * ‖v‖
     rw [← algebraMap_smul K c v, norm_smul, RCLike.algebraMap_eq_ofReal, RCLike.norm_ofReal]
   continuous_rnorm := by
-    have : (RNorm.rnorm : Tensor X I → ℝ) = fun w => ‖w‖ := funext rnorm_eq_norm
+    have : (RNorm.rnorm : Tensor X I → ℝ) = fun w => ‖w‖ := funext fun _ => rfl
     rw [this]; exact continuous_norm
 
 /-- `rnorm` is the Hilbert norm of the tensor inner product (`AdjointSpace K (Tensor X I)` comes

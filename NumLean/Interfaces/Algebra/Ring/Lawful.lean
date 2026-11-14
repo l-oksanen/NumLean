@@ -18,18 +18,8 @@ instance (priority := 50) instSemiringOpsOfCommSemiring {K : Type u}
 @[hierarchy_graph]
 instance (priority := 50) instLawfulSemiringOpsOfCommSemiring {K : Type u}
     [inst : CommSemiring K] : LawfulSemiringOps K where
-  add_assoc := inst.add_assoc
-  zero_add := inst.zero_add
-  add_zero := inst.add_zero
-  nsmul_zero := inst.nsmul_zero
-  nsmul_succ := inst.nsmul_succ
-  add_comm := inst.add_comm
-  mul_assoc := inst.mul_assoc
-  one_mul := inst.one_mul
-  mul_one := inst.mul_one
-  npow_zero := inst.npow_zero
-  npow_succ := inst.npow_succ
-  mul_comm := inst.mul_comm
+  __ := instLawfulAddMonoidOpsOfAddCommMonoid (K := K)
+  __ := instLawfulMonoidOpsOfCommMonoid (K := K)
   zero_mul := inst.zero_mul
   mul_zero := inst.mul_zero
   left_distrib := inst.left_distrib
@@ -46,29 +36,8 @@ instance (priority := 50) instRingOpsOfCommRing {K : Type u} [inst : CommRing K]
 @[hierarchy_graph]
 instance (priority := 50) instLawfulRingOpsOfCommRing {K : Type u} [inst : CommRing K] :
     LawfulRingOps K where
-  add_assoc := inst.add_assoc
-  zero_add := inst.zero_add
-  add_zero := inst.add_zero
-  nsmul_zero := inst.nsmul_zero
-  nsmul_succ := inst.nsmul_succ
-  add_comm := inst.add_comm
-  mul_assoc := inst.mul_assoc
-  one_mul := inst.one_mul
-  mul_one := inst.mul_one
-  npow_zero := inst.npow_zero
-  npow_succ := inst.npow_succ
-  mul_comm := inst.mul_comm
-  zero_mul := inst.zero_mul
-  mul_zero := inst.mul_zero
-  left_distrib := inst.left_distrib
-  right_distrib := inst.right_distrib
-  natCast_zero := inst.natCast_zero
-  natCast_succ := inst.natCast_succ
-  sub_eq_add_neg := inst.sub_eq_add_neg
-  zsmul_zero := inst.zsmul_zero'
-  zsmul_succ := inst.zsmul_succ'
-  zsmul_neg := inst.zsmul_neg'
-  neg_add_cancel := inst.neg_add_cancel
+  __ := instLawfulSemiringOpsOfCommSemiring (K := K)
+  __ := instLawfulAddGroupOpsOfAddCommGroup (K := K)
   intCast_ofNat := inst.intCast_ofNat
   intCast_negSucc := inst.intCast_negSucc
 

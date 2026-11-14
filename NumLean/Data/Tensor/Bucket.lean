@@ -23,13 +23,12 @@ the two reads are no longer merged. -/
 @[macro_inline] def keyAt (keys permutation : Buffer UInt64) (p : Nat) : Nat :=
   keys.getNat! (sourceAt permutation p)
 
-/-- The checkable certificate carried by stable bucket metadata: `permutation` maps sorted
-positions to source positions and `inverse` back, the keys are sorted along the sorted positions,
-equal keys keep their source order, and bucket `b` occupies the sorted positions
-`offsets[b] ≤ p < offsets[b + 1]`. -/
+/-- The part of a bucket certificate that both `Certificate` and `LinearCertificate` check: the
+buffers `keys`, `permutation`, `inverse` have `n` entries and `offsets` has `nBuckets + 1`, every key
+is below `nBuckets`, `permutation` (sorted position to source position) and `inverse` (back) are
+mutually inverse maps of `Fin n`, and `offsets` runs from `0` to `n`, each entry at most `n`. -/
 @[mk_iff]
-structure Certificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
-    Prop where
+structure Tables (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) : Prop where
   keys_size : keys.size = n
   permutation_size : permutation.size = n
   inverse_size : inverse.size = n
@@ -38,29 +37,47 @@ structure Certificate (nBuckets n : Nat) (keys permutation inverse offsets : Buf
   inverse_lt : ∀ i : Fin n, inverse.getNat! i < n
   inverse_permutation : ∀ p : Fin n, inverse.getNat! (sourceAt permutation p) = p
   permutation_inverse : ∀ i : Fin n, sourceAt permutation (inverse.getNat! i) = i
-  sorted : ∀ p q : Fin n, p ≤ q → keyAt keys permutation p ≤ keyAt keys permutation q
-  stable : ∀ p q : Fin n, p < q → keyAt keys permutation p = keyAt keys permutation q →
-    sourceAt permutation p < sourceAt permutation q
   offsets_size : offsets.size = nBuckets + 1
   offsets_zero : offsets.getNat! 0 = 0
   offsets_last : offsets.getNat! nBuckets = n
   offsets_le : ∀ b : Fin (nBuckets + 1), offsets.getNat! b ≤ n
-  offsets_mono : ∀ b c : Fin (nBuckets + 1), b ≤ c → offsets.getNat! b ≤ offsets.getNat! c
-  offset_span_iff : ∀ (b : Fin nBuckets) (p : Fin n),
-    (offsets.getNat! b ≤ p ∧ p < offsets.getNat! (b + 1)) ↔ keyAt keys permutation p = b
 
-/-- The compiler does not specialise the body of an `instance` declaration, which would leave the
-`Buffer.getNat!` of the checker generic (a boxed `UInt64` and a call per element), so the decision
-procedure is a `def` and the instance only names it. The bounded `∀`s are decided by the `Nat.all`
-loop (`Nat.decideForallFin`), not by core's `Nat.decidableForallFin`, which calls the test through
-a closure; in the nested `∀ p q`, the inner loop is an instance for each outer index `p`. -/
-def decideCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
-    Decidable (Certificate nBuckets n keys permutation inverse offsets) :=
+/-- The decision procedure of the instance of the same name, as a `def` (see
+`LookupMap.decideValid`). -/
+def decideTables (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+    Decidable (Tables nBuckets n keys permutation inverse offsets) :=
   haveI := Nat.decideForallFin n fun i => keys.getNat! i < nBuckets
   haveI := Nat.decideForallFin n fun p => sourceAt permutation p < n
   haveI := Nat.decideForallFin n fun i => inverse.getNat! i < n
   haveI := Nat.decideForallFin n fun p => inverse.getNat! (sourceAt permutation p) = p
   haveI := Nat.decideForallFin n fun i => sourceAt permutation (inverse.getNat! i) = i
+  haveI := Nat.decideForallFin (nBuckets + 1) fun b => offsets.getNat! b ≤ n
+  decidable_of_iff' _ (tables_iff nBuckets n keys permutation inverse offsets)
+
+instance tablesDecidable (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+    Decidable (Tables nBuckets n keys permutation inverse offsets) :=
+  decideTables nBuckets n keys permutation inverse offsets
+
+/-- The checkable certificate carried by stable bucket metadata: `permutation` maps sorted
+positions to source positions and `inverse` back, the keys are sorted along the sorted positions,
+equal keys keep their source order, and bucket `b` occupies the sorted positions
+`offsets[b] ≤ p < offsets[b + 1]`. -/
+@[mk_iff]
+structure Certificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+    Prop extends Tables nBuckets n keys permutation inverse offsets where
+  sorted : ∀ p q : Fin n, p ≤ q → keyAt keys permutation p ≤ keyAt keys permutation q
+  stable : ∀ p q : Fin n, p < q → keyAt keys permutation p = keyAt keys permutation q →
+    sourceAt permutation p < sourceAt permutation q
+  offsets_mono : ∀ b c : Fin (nBuckets + 1), b ≤ c → offsets.getNat! b ≤ offsets.getNat! c
+  offset_span_iff : ∀ (b : Fin nBuckets) (p : Fin n),
+    (offsets.getNat! b ≤ p ∧ p < offsets.getNat! (b + 1)) ↔ keyAt keys permutation p = b
+
+/-- The decision procedure of the instance of the same name, as a `def` (see
+`LookupMap.decideValid`). The bounded `∀`s are decided by the `Nat.all` loop; in the nested
+`∀ p q`, the inner loop is an instance for each outer index `p`. -/
+def decideCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+    Decidable (Certificate nBuckets n keys permutation inverse offsets) :=
+  haveI := decideTables nBuckets n keys permutation inverse offsets
   haveI : ∀ p : Fin n, Decidable (∀ q : Fin n, p ≤ q →
       keyAt keys permutation p ≤ keyAt keys permutation q) := fun _ => Nat.decideForallFin n _
   haveI := Nat.decideForallFin n fun p => ∀ q : Fin n, p ≤ q →
@@ -71,7 +88,6 @@ def decideCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buf
   haveI := Nat.decideForallFin n fun p => ∀ q : Fin n, p < q →
     keyAt keys permutation p = keyAt keys permutation q →
     sourceAt permutation p < sourceAt permutation q
-  haveI := Nat.decideForallFin (nBuckets + 1) fun b => offsets.getNat! b ≤ n
   haveI : ∀ b : Fin (nBuckets + 1), Decidable (∀ c : Fin (nBuckets + 1), b ≤ c →
       offsets.getNat! b ≤ offsets.getNat! c) := fun _ => Nat.decideForallFin (nBuckets + 1) _
   haveI := Nat.decideForallFin (nBuckets + 1) fun b => ∀ c : Fin (nBuckets + 1), b ≤ c →
@@ -131,22 +147,10 @@ adjacent offsets (`offsets_le_succ`). `boundaries` checks the keys on both sides
 the upper boundary of every bucket span. -/
 @[mk_iff]
 structure LinearCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
-    Prop where
-  keys_size : keys.size = n
-  permutation_size : permutation.size = n
-  inverse_size : inverse.size = n
-  key_lt : ∀ i : Fin n, keys.getNat! i < nBuckets
-  permutation_lt : ∀ p : Fin n, sourceAt permutation p < n
-  inverse_lt : ∀ i : Fin n, inverse.getNat! i < n
-  inverse_permutation : ∀ p : Fin n, inverse.getNat! (sourceAt permutation p) = p
-  permutation_inverse : ∀ i : Fin n, sourceAt permutation (inverse.getNat! i) = i
+    Prop extends Tables nBuckets n keys permutation inverse offsets where
   sorted_succ : ∀ p : Fin (n - 1), keyAt keys permutation p ≤ keyAt keys permutation (p + 1)
   stable_succ : ∀ p : Fin (n - 1), keyAt keys permutation p = keyAt keys permutation (p + 1) →
     sourceAt permutation p < sourceAt permutation (p + 1)
-  offsets_size : offsets.size = nBuckets + 1
-  offsets_zero : offsets.getNat! 0 = 0
-  offsets_last : offsets.getNat! nBuckets = n
-  offsets_le : ∀ b : Fin (nBuckets + 1), offsets.getNat! b ≤ n
   offsets_le_succ : ∀ b : Fin nBuckets, offsets.getNat! b ≤ offsets.getNat! (b + 1)
   boundaries : ∀ b : Fin nBuckets,
     (offsets.getNat! b = 0 ∨ keyAt keys permutation (offsets.getNat! b - 1) < b) ∧
@@ -154,19 +158,15 @@ structure LinearCertificate (nBuckets n : Nat) (keys permutation inverse offsets
     (offsets.getNat! (b + 1) = 0 ∨ keyAt keys permutation (offsets.getNat! (b + 1) - 1) ≤ b) ∧
     (offsets.getNat! (b + 1) = n ∨ b < keyAt keys permutation (offsets.getNat! (b + 1)))
 
-/-- The decision procedure of the instance of the same name, as a `def` (see `decideCertificate`).
-Every bounded `∀` is one stack-safe `Nat.all` loop. The implication of `stable_succ` is decided
+/-- The decision procedure of the instance of the same name, as a `def` (see
+`LookupMap.decideValid`). The implication of `stable_succ` is decided
 by an instance stated for each `p`: synthesised as a `DecidablePred`, its conclusion would sit
 under a `(fun a => …) p` redex that the compiler reduces only after inlining the reads, so the
 conclusion would read `permutation` again instead of reusing the reads of the premise. -/
 def decideLinearCertificate (nBuckets n : Nat)
     (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (LinearCertificate nBuckets n keys permutation inverse offsets) :=
-  haveI := Nat.decideForallFin n fun i => keys.getNat! i < nBuckets
-  haveI := Nat.decideForallFin n fun p => sourceAt permutation p < n
-  haveI := Nat.decideForallFin n fun i => inverse.getNat! i < n
-  haveI := Nat.decideForallFin n fun p => inverse.getNat! (sourceAt permutation p) = p
-  haveI := Nat.decideForallFin n fun i => sourceAt permutation (inverse.getNat! i) = i
+  haveI := decideTables nBuckets n keys permutation inverse offsets
   haveI := Nat.decideForallFin (n - 1) fun p =>
     keyAt keys permutation p ≤ keyAt keys permutation (p + 1)
   haveI : ∀ p : Fin (n - 1), Decidable (keyAt keys permutation p = keyAt keys permutation (p + 1) →
@@ -174,7 +174,6 @@ def decideLinearCertificate (nBuckets n : Nat)
   haveI := Nat.decideForallFin (n - 1) fun p =>
     keyAt keys permutation p = keyAt keys permutation (p + 1) →
     sourceAt permutation p < sourceAt permutation (p + 1)
-  haveI := Nat.decideForallFin (nBuckets + 1) fun b => offsets.getNat! b ≤ n
   haveI := Nat.decideForallFin nBuckets fun b => offsets.getNat! b ≤ offsets.getNat! (b + 1)
   haveI := Nat.decideForallFin nBuckets fun b =>
     (offsets.getNat! b = 0 ∨ keyAt keys permutation (offsets.getNat! b - 1) < b) ∧
@@ -263,24 +262,13 @@ theorem offset_span_iff (h : LinearCertificate nBuckets n keys permutation inver
 
 /-- The linear-time checks establish the certificate. -/
 theorem toCertificate (h : LinearCertificate nBuckets n keys permutation inverse offsets) :
-    Certificate nBuckets n keys permutation inverse offsets where
-  keys_size := h.keys_size
-  permutation_size := h.permutation_size
-  inverse_size := h.inverse_size
-  key_lt := h.key_lt
-  permutation_lt := h.permutation_lt
-  inverse_lt := h.inverse_lt
-  inverse_permutation := h.inverse_permutation
-  permutation_inverse := h.permutation_inverse
-  sorted p q hpq := h.keyAt_le_keyAt hpq q.2
-  stable p q hpq hkey := h.sourceAt_lt_sourceAt hpq q.2 hkey
-  offsets_size := h.offsets_size
-  offsets_zero := h.offsets_zero
-  offsets_last := h.offsets_last
-  offsets_le := h.offsets_le
-  offsets_mono b c hbc :=
-    le_of_adjacent_le (f := offsets.getNat!) (fun k _ hk => h.offsets_le_succ ⟨k, by omega⟩) hbc
-  offset_span_iff := h.offset_span_iff
+    Certificate nBuckets n keys permutation inverse offsets :=
+  { h.toTables with
+    sorted := fun p q hpq => h.keyAt_le_keyAt hpq q.2
+    stable := fun p q hpq hkey => h.sourceAt_lt_sourceAt hpq q.2 hkey
+    offsets_mono := fun b c hbc =>
+      le_of_adjacent_le (f := offsets.getNat!) (fun k _ hk => h.offsets_le_succ ⟨k, by omega⟩) hbc
+    offset_span_iff := h.offset_span_iff }
 
 end LinearCertificate
 
@@ -340,7 +328,8 @@ end Bucketed
 def KeysInRange (nBuckets : Nat) (keys : Buffer UInt64) : Prop :=
   ∀ i : Fin keys.size, keys.getNat! i < nBuckets
 
-/-- The decision procedure of the instance of the same name, as a `def` (see `decideCertificate`). -/
+/-- The decision procedure of the instance of the same name, as a `def` (see
+`LookupMap.decideValid`). -/
 def decideKeysInRange (nBuckets : Nat) (keys : Buffer UInt64) :
     Decidable (KeysInRange nBuckets keys) :=
   Nat.decideForallFin keys.size fun i => keys.getNat! i < nBuckets

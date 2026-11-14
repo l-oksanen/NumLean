@@ -699,8 +699,7 @@ value `f i` is evaluated once per block, before the inner loop. -/
   if hlt : k < mu then
     have hkm : k.toNat < m * w := hmu ▸ USize.lt_iff_toNat_lt.mp hlt
     have hi : i.toNat < m := Nat.lt_of_mul_lt_mul_right (hk ▸ hkm)
-    have hkw : k.toNat + w ≤ m * w := by
-      rw [hk, ← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hi
+    have hkw : k.toNat + w ≤ m * w := hk ▸ Nat.mul_add_le_mul_of_lt w hi
     have hmu' : m * w < USize.size := hmu ▸ mu.toNat_lt_size
     let x := f ⟨i.toNat, hi⟩
     loop f g mu hmu wu hwu (i + 1) (k + wu) (by
@@ -756,9 +755,7 @@ theorem read_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α 
         (fun h => absurd h (by simp)) _
     · have hlt' : a * w + b < k.toNat := by
         rw [hk]
-        calc a * w + b < a * w + w := by omega
-          _ = (a + 1) * w := (Nat.succ_mul ..).symm
-          _ ≤ i.toNat * w := Nat.mul_le_mul_right _ (by omega)
+        exact Nat.mul_add_lt_mul_of_lt_of_lt_right (by omega) hb
       rw [read_ofFnBlocks_inner_of_lt _ _ _ _ _ _ _ _ _ hlt' _
         (by simpa [size_ofFnBlocks_inner] using h')]
       exact hbs (by omega) _

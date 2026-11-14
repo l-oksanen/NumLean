@@ -80,9 +80,8 @@ theorem shape3_bounds {d0 d1 d2 i j k : Nat} {idx : Shape _}
     (e : idx = h(i, j, k)) (h : idx ∈ ((0 : Shape _)...h(d0, d1, d2))) :
     i < d0 ∧ j < d1 ∧ k < d2 := by
   subst e
-  have hv := HTuple.Range.mem_iff_Valid.mp h
-  exact ⟨(Std.Rco.mem_iff.mp hv.1).2, (Std.Rco.mem_iff.mp hv.2.1).2,
-    (Std.Rco.mem_iff.mp hv.2.2).2⟩
+  have hv := HTuple.Range.mem_zero_iff_lt.mp h
+  exact ⟨hv.1, hv.2.1, hv.2.2⟩
 
 
 def matmulDirect (n token : Nat) (a b : FloatArray)
@@ -118,7 +117,7 @@ def matmulHTupleRange (n token : Nat) (a b : FloatArray)
   let mut c := FloatArray.mk (Array.replicate (n * n) 0.0)
   let bias := Float.ofNat (token % 7) * 0.000001
   for h : idx in (0 : Shape (.prod .leaf .leaf))...shape do
-    match idx, HTuple.Range.mem_iff_Valid.mp h with
+    match idx, HTuple.Range.mem_zero_iff_lt.mp h with
     | .prod (.leaf i) (.leaf j), hbounds =>
       let row := i
       let col := j
@@ -127,8 +126,8 @@ def matmulHTupleRange (n token : Nat) (a b : FloatArray)
         have hkLt : k < n := by
           simp only [Membership.mem] at hk
           omega
-        have hi : row < n := (Std.Rco.mem_iff.mp hbounds.1).2
-        have hj : col < n := (Std.Rco.mem_iff.mp hbounds.2).2
+        have hi : row < n := hbounds.1
+        have hj : col < n := hbounds.2
         have haIdx : row * n + k < a.size := by
           rw [ha]
           nlinarith
@@ -408,7 +407,7 @@ def matmulHTupleRangeBuf (n token : Nat) (a b : Buffer Float)
   let mut c := Buffer.replicate (n * n) 0.0
   let bias := Float.ofNat (token % 7) * 0.000001
   for h : idx in (0 : Shape (.prod .leaf .leaf))...shape do
-    match idx, HTuple.Range.mem_iff_Valid.mp h with
+    match idx, HTuple.Range.mem_zero_iff_lt.mp h with
     | .prod (.leaf i) (.leaf j), hbounds =>
       let row := i
       let col := j
@@ -417,8 +416,8 @@ def matmulHTupleRangeBuf (n token : Nat) (a b : Buffer Float)
         have hkLt : k < n := by
           simp only [Membership.mem] at hk
           omega
-        have hi : row < n := (Std.Rco.mem_iff.mp hbounds.1).2
-        have hj : col < n := (Std.Rco.mem_iff.mp hbounds.2).2
+        have hi : row < n := hbounds.1
+        have hj : col < n := hbounds.2
         have haIdx : row * n + k < a.size := by
           rw [ha]
           nlinarith

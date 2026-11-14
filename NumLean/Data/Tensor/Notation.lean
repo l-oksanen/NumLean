@@ -111,11 +111,6 @@ private meta partial def mkFinProdType : List Nat → MetaM Expr
   | n :: ns => do
       mkAppM ``Prod #[← mkAppM ``Fin #[mkNatLit n], ← mkFinProdType ns]
 
-private meta def getExpectedTensorType (expectedType? : Option Expr) : TermElabM (Option (Expr × Expr)) := do
-  match expectedType? with
-  | none => pure none
-  | some expectedType => tensorType? expectedType
-
 private meta partial def curriedFunctionTypeOfIndex (I X : Expr) : MetaM Expr := do
   let I ← whnf I
   let fn := I.getAppFn
@@ -160,7 +155,7 @@ meta def elabTensorOfFnNotation : TermElab := fun stx expectedType? => do
     | throwUnsupportedSyntax
   let fStx ← `(term| fun $bs* => $body)
   let outStx? : Option Term ←
-    match ← getExpectedTensorType expectedType? with
+    match ← expectedType?.bindM (tensorType? ·) with
     | some (X, I) => do
         let curriedF ← curriedFunctionTypeOfIndex I X
         let directF ← mkArrow I X
@@ -236,7 +231,7 @@ private meta def mkTensorOfVectorTerm (X I : Expr) (leaves : Array Term) : TermE
 @[term_elab flatTensorLit]
 meta def elabTensorLit : TermElab := fun stx expectedType? => do
   let parsed ← parseTensorLitSyntax stx
-  let expected ← getExpectedTensorType expectedType?
+  let expected ← expectedType?.bindM (tensorType? ·)
   match expected with
   | some (_, I) =>
       match (← indexShape? I).bind IndexShape.dims? with

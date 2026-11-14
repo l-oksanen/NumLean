@@ -545,6 +545,12 @@ open scoped Bridge in
 theorem toReal_div (x y : R) : toReal (x / y) = toReal x / toReal y :=
   map_div₀ (toRealHom (R := R)) x y
 
+/-- In the exact model, `ROps.min a b = -ROps.max (-a) (-b)`. -/
+theorem min_eq_neg_max_neg (a b : R) : ROps.min a b = -ROps.max (-a) (-b) := by
+  apply toReal_injective
+  rw [LawfulRCOps.toReal_neg (K := R), toReal_max, LawfulRCOps.toReal_neg (K := R),
+    LawfulRCOps.toReal_neg (K := R), toReal_min, max_neg_neg, neg_neg]
+
 end LawfulROps
 
 end NumLean

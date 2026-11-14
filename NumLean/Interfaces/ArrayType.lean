@@ -49,11 +49,8 @@ theorem flatten_block_index {n w : Nat} {α : Type} {K : Type _} (f : Fin n → 
     (g : α → Fin w → K) (i : Fin n) (j : Fin w) :
     flatten f g ⟨i.val * w + j.val, Nat.mul_add_lt_mul_of_lt_of_lt_right i.2 j.2⟩ =
       g (f i) j := by
-  have hw : 0 < w := Nat.lt_of_le_of_lt (Nat.zero_le _) j.2
-  have h1 : (i.val * w + j.val) / w = i.val := by
-    rw [Nat.mul_comm, Nat.mul_add_div hw, Nat.div_eq_of_lt j.2, Nat.add_zero]
-  have h2 : (i.val * w + j.val) % w = j.val := by
-    rw [Nat.mul_comm, Nat.mul_add_mod]; exact Nat.mod_eq_of_lt j.2
+  have h1 : (i.val * w + j.val) / w = i.val := Nat.mul_add_div_of_lt j.2
+  have h2 : (i.val * w + j.val) % w = j.val := Nat.mul_add_mod_of_lt j.2
   simp only [flatten, h1, h2]
 
 /-- The laws of the default `ofFnBlocks` (through `ofFn (n * w)`), for an instance that has

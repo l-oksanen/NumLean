@@ -39,14 +39,7 @@ theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
     intro i hi
     exact FinHTupleMap.mem_rangeNat_lt (f := map) (by exact ⟨⟨i, by grind⟩, rfl⟩)
   have himap' : Injective (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-    intro a b hab
-    apply Subtype.ext
-    have hfin : (⟨a.1, by grind⟩ : FinHTuple shape) = ⟨b.1, by grind⟩ := by
-      apply hmap
-      apply FinHTuple.ext
-      apply HTuple.toScalar_injective
-      simpa [imap] using hab
-    exact congrArg FinHTuple.val hfin
+    exact map.indexFun_injective hmap
   have hfold := Fold.fold_ext
     (range := ((0 : HTuple Nat r)...shape))
     (imap := imap) (f := f') (init := init)

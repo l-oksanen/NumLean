@@ -2,13 +2,14 @@ module
 
 public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 public import Mathlib.Data.Int.Log
+public import NumLean.Mathlib.Data.List.Sum
 @[expose] public section
 
 /-!
 # Nonoverlapping component lists, over `ℝ`
 
 The pure real vocabulary of Shewchuk's nonoverlapping sums (1997, §2.4): `OnGrid k x` (`x` is a
-multiple of `2^k`), `BelowGrid x y` (`|x|` is below the last bit of `y`), `magSum` (the sum of the
+multiple of `2^k`; defined with its algebra in `BinaryFormat.lean`), `BelowGrid x y` (`|x|` is below the last bit of `y`), `magSum` (the sum of the
 magnitudes) and `Nonoverlapping` (a list of nonzero components in increasing magnitude, each
 one on a grid above its predecessor).
 -/
@@ -16,9 +17,6 @@ one on a grid above its predecessor).
 namespace NumLean.Rounding
 
 variable {p : ℕ} {emin : ℤ} {k k' : ℤ} {x y z : ℝ}
-
-/-- `x` is an integer multiple of `2 ^ k`. -/
-def OnGrid (k : ℤ) (x : ℝ) : Prop := ∃ K : ℤ, x = K * 2 ^ k
 
 /-- `x` lies below the last bit of `y`: `y` is a multiple of some `2 ^ k` with `|x| < 2 ^ k`. -/
 def BelowGrid (x y : ℝ) : Prop := ∃ k : ℤ, OnGrid k y ∧ |x| < 2 ^ k
@@ -32,33 +30,6 @@ belongs here because `0` is on every grid, so a zero component would break the c
 structure Nonoverlapping (l : List ℝ) : Prop where
   ne_zero : ∀ x ∈ l, x ≠ 0
   isChain : l.IsChain BelowGrid
-
-theorem OnGrid.zero : OnGrid k 0 := ⟨0, by simp⟩
-
-theorem OnGrid.neg (h : OnGrid k x) : OnGrid k (-x) := by
-  obtain ⟨K, rfl⟩ := h
-  exact ⟨-K, by push_cast; ring⟩
-
-theorem OnGrid.add (hx : OnGrid k x) (hy : OnGrid k y) : OnGrid k (x + y) := by
-  obtain ⟨K, rfl⟩ := hx
-  obtain ⟨L, rfl⟩ := hy
-  exact ⟨K + L, by push_cast; ring⟩
-
-theorem OnGrid.sub (hx : OnGrid k x) (hy : OnGrid k y) : OnGrid k (x - y) := by
-  obtain ⟨K, rfl⟩ := hx
-  obtain ⟨L, rfl⟩ := hy
-  exact ⟨K - L, by push_cast; ring⟩
-
-/-- The product of a multiple of `2 ^ k` and a multiple of `2 ^ k'` is a multiple of
-`2 ^ (k + k')`. -/
-theorem OnGrid.mul {k' : ℤ} (hx : OnGrid k x) (hy : OnGrid k' y) : OnGrid (k + k') (x * y) := by
-  obtain ⟨K, rfl⟩ := hx
-  obtain ⟨L, rfl⟩ := hy
-  exact ⟨K * L, by rw [zpow_add₀ two_ne_zero]; push_cast; ring⟩
-
-theorem OnGrid.mono (h : k' ≤ k) (hx : OnGrid k x) : OnGrid k' x := by
-  obtain ⟨K, rfl⟩ := hx
-  exact ⟨_, int_mul_two_zpow_eq_of_le K h⟩
 
 theorem OnGrid.two_zpow_le_abs (hx : OnGrid k x) (h0 : x ≠ 0) : (2 : ℝ) ^ k ≤ |x| :=
   (eq_zero_or_two_zpow_le_abs_of_lattice hx).resolve_left h0
@@ -216,11 +187,7 @@ theorem Nonoverlapping.magSum_lt_abs {l : List ℝ} {y : ℝ} (h : Nonoverlappin
     exact hm.trans_le (hk.two_zpow_le_abs hy)
 
 theorem abs_list_sum_le_magSum (l : List ℝ) : |l.sum| ≤ magSum l := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    rw [magSum_cons, List.sum_cons]
-    exact (abs_add_le _ _).trans (by linarith)
+  simpa [magSum] using List.abs_sum_map_le l id
 
 /-- The partial sum below a component is smaller than it. -/
 theorem Nonoverlapping.abs_sum_lt_abs {l : List ℝ} {y : ℝ} (h : Nonoverlapping (l ++ [y])) :

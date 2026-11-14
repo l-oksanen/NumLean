@@ -39,16 +39,13 @@ def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Shape r 
 
 def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Rank := r
 
-theorem offset_add_width_le_nI_mul (i : I) : offset (nX := nX) i + nX ≤ nI * nX :=
-  Nat.mul_add_le_mul_of_lt nX (toFin i).2
+/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
+theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
+  x.size_data ▸ hk
 
 theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
     offset (nX := nX) i + nX ≤ ArrayType.size xs.data := by
-  rw [xs.size_data]; exact offset_add_width_le_nI_mul i
-
-theorem index_lt_size (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
-    (toFin i).1 * nX + j < ArrayType.size xs.data := by
-  rw [xs.size_data]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 hj
+  rw [xs.size_data]; exact Nat.mul_add_le_mul_of_lt nX (toFin i).2
 
 /-! ### Indexing -/
 
@@ -84,14 +81,14 @@ theorem getElem_eq_get (xs : Tensor X I) (i : I) :
 theorem getElem_mk (xs : Ks) (hxs : ArrayType.size xs = nI * nX) (i : I) :
     (Tensor.mk (X:=X) (I:=I) xs hxs)[i]
     =
-    HasFlatRepr.get xs (offset (nX := nX) i) ((offset_add_width_le_nI_mul i).trans_eq hxs.symm) :=
+    HasFlatRepr.get xs (offset (nX := nX) i) ((Nat.mul_add_le_mul_of_lt nX (toFin i).2).trans_eq hxs.symm) :=
   rfl
 
 @[simp]
 theorem getComp_getElem_eq_get (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
     HasFlatRepr.getComp (Ks := Ks) xs[i] j hj
     =
-    ArrayType.get xs.data ((toFin i).1 * nX + j) (xs.index_lt_size i j hj) := by
+    ArrayType.get xs.data ((toFin i).1 * nX + j) (xs.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 hj)) := by
   rw [getElem_eq_get]
   simp [get, HasFlatRepr.getComp_get_eq_array_get, offset]
 
@@ -149,10 +146,8 @@ theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
   simp only [mk.injEq]
   apply HasFlatRepr.array_ext (nX := nX) xs ys hxs hys
   intro k j hk hj
-  have hnX : 0 < nX := Nat.lt_of_le_of_lt (Nat.zero_le j) hj
-  have hi : k < nI := by
-    have : (k + 1) * nX ≤ nI * nX := by rw [Nat.succ_mul]; exact hk
-    exact Nat.lt_of_succ_le (Nat.le_of_mul_le_mul_right this hnX)
+  have hi : k < nI := Nat.lt_of_mul_lt_mul_right
+    (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (Nat.zero_lt_of_lt hj)) hk)
   have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x j hj)
     (h (IndexType.fromFin ⟨k, hi⟩))
   simpa [IndexType.toFin_fromFin, offset] using hcomp
@@ -311,7 +306,7 @@ theorem ofFlat_flat (xs : Tensor X I) : ofFlat (flat xs) = xs := rfl
 
 /-- Component `k` of `xs` is element `k` of its storage. -/
 theorem getElem_flat (xs : Tensor X I) (k : Fin (nI * nX)) :
-    (flat xs)[(k : Fin (nI * nX))] = ArrayType.get xs.data k.1 (by rw [xs.size_data]; exact k.2) := by
+    (flat xs)[(k : Fin (nI * nX))] = ArrayType.get xs.data k.1 (xs.lt_size_data k.2) := by
   simp [getElem_eq_get, get, flat, offset, IndexType.toFin]
   rfl
 
@@ -370,10 +365,6 @@ theorem getElem_ofArray (a : Array R) (h : a.size = n) (i : I') :
 
 end ScalarFlat
 
-/-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
-theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
-  x.size_data ▸ hk
-
 /-- Two tensors are equal when their storages agree at every flat index. -/
 theorem data_ext {xs ys : Tensor X I}
     (h : ∀ (k : Nat) (hk : k < nI * nX),
@@ -431,26 +422,26 @@ theorem flatEquiv_symm_apply_data (f : Fin (nI * nX) → K) :
 
 /-- Two tensors of the same type have storages of the same size. -/
 theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
-    (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data := by
-  rw [y.size_data]; rw [x.size_data] at hk; exact hk
+    (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data :=
+  y.lt_size_data (x.size_data ▸ hk)
 
 /-- Component `i` of the storage, by a `USize` index. -/
 @[inline]
 def uget (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) : K :=
-  ArrayType.uget xs.data i (by rw [xs.size_data]; exact h)
+  ArrayType.uget xs.data i (xs.lt_size_data h)
 
 /-- Replace component `i` of the storage, by a `USize` index. -/
 @[inline]
 def uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) : Tensor X I :=
-  { data := ArrayType.uset xs.data i x (by rw [xs.size_data]; exact h)
+  { data := ArrayType.uset xs.data i x (xs.lt_size_data h)
     size_data := by rw [ArrayType.size_uset]; exact xs.size_data }
 
 theorem uget_eq (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
-    xs.uget i h = ArrayType.get xs.data i.toNat (by rw [xs.size_data]; exact h) := by
+    xs.uget i h = ArrayType.get xs.data i.toNat (xs.lt_size_data h) := by
   simp [uget]
 
 theorem data_uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
-    (xs.uset i x h).data = ArrayType.set xs.data i.toNat x (by rw [xs.size_data]; exact h) := by
+    (xs.uset i x h).data = ArrayType.set xs.data i.toNat x (xs.lt_size_data h) := by
   simp [uset]
 
 theorem uget_uset_eq (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :

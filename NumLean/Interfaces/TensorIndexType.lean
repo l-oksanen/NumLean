@@ -100,6 +100,14 @@ theorem _root_.NumLean.FinHTuple.fromFin_leaf (n : Nat) (j : Fin n) :
     fromFin (I := FinHTuple h(n)) j = ⟨h(j.1), j.2⟩ :=
   rfl
 
+/-- The one-entry tuple of an index `i : I` of an `IndexType I n`: its flat position `toFin i` as a
+leaf of `FinHTuple h(n)` (the row index the products of `Algebra/VMul.lean` pass to the kernels).
+It is `fromFin (toFin i)` (`FinHTuple.fromFin_leaf`); an `abbrev`, so that the anonymous constructor
+it stands for matches it. -/
+abbrev _root_.NumLean.FinHTuple.ofIndex {I : Type*} {n : Nat} [IndexType I n] (i : I) :
+    FinHTuple h(n) :=
+  ⟨h((toFin i).1), (toFin i).2⟩
+
 /-- The row-major index of the tuple at flat position `k` is `k`. -/
 @[simp] theorem _root_.NumLean.FinHTuple.rowMajorIndex_fromFin {r} (shape : HTuple Nat r)
     (k : Fin shape.numel) :
@@ -128,6 +136,14 @@ theorem _root_.NumLean.FinHTuple.sum_fromFin {M : Type*} [AddCommMonoid M] {r}
     (shape : HTuple Nat r) (g : FinHTuple shape → M) :
     ∑ j : Fin shape.numel, g (fromFin j) = ∑ i : FinHTuple shape, g i :=
   Fintype.sum_equiv (FinHTuple.equivFin shape).symm _ _ fun _ => rfl
+
+/-- A sum over the leaf tuples `FinHTuple h(n)` is the sum over an index type `I` with `n` elements,
+at `FinHTuple.ofIndex`. -/
+theorem _root_.NumLean.FinHTuple.sum_ofIndex {M : Type*} [AddCommMonoid M] {I : Type*} {n : Nat}
+    [IndexType I n] (f : FinHTuple h(n) → M) :
+    ∑ i : I, f (FinHTuple.ofIndex i) = ∑ k : FinHTuple h(n), f k :=
+  Fintype.sum_equiv ((IndexType.equivFin (I := I)).trans (FinHTuple.equivFin h(n)).symm) _ _
+    fun _ => rfl
 
 instance {r} {shape : HTuple Nat r} :
     @TensorIndexTypeOfRank (FinHTuple shape) shape.numel r shape

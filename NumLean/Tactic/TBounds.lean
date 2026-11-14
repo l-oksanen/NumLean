@@ -3,6 +3,7 @@ module
 public import Mathlib.Tactic.GCongr
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Ring
+public import NumLean.Mathlib.Data.Nat.Block
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ public import Mathlib.Tactic.Ring
 The `tbounds` tactic proves the `Nat` inequalities that flat tensor indexing produces, for example
 `i * nX + j < nI * nX` (row-major offsets of rank 2 to 4), their strided forms
 `xoff + i * xinc < xn`, and the same goals when the index is a member of a `Std.Rco Nat` range.
-It first tries `omega`, then the lemmas of `NumLean.TBounds` (`row_lt`, `row_next_le`, `row3_lt`,
+It first tries `omega`, then the lemmas of `NumLean.TBounds` (`row3_lt`,
 `row4_lt`, `stride_lt`, `stride_lt_rco`, ...), and finally adds products of the bounds in the
 context and calls `ring_nf at *; nlinarith`. The goal `True` (a tensor indexed by a type with the
 trivial domain) is closed at once.
@@ -30,36 +31,23 @@ namespace NumLean
 
 namespace TBounds
 
-theorem row_lt {i j nI nJ : Nat} (hi : i < nI) (hj : j < nJ) :
-    i * nJ + j < nI * nJ := by
-  calc
-    i * nJ + j < i * nJ + nJ := by gcongr
-    _ = (i + 1) * nJ := by ring
-    _ ≤ nI * nJ := by gcongr; omega
-
-theorem row_next_le {i nI nJ : Nat} (hi : i < nI) :
-    i * nJ + nJ ≤ nI * nJ := by
-  calc
-    i * nJ + nJ = (i + 1) * nJ := by ring
-    _ ≤ nI * nJ := by gcongr; omega
-
 theorem row3_lt {i j k nI nJ nK : Nat} (hi : i < nI) (hj : j < nJ) (hk : k < nK) :
     (i * nJ + j) * nK + k < (nI * nJ) * nK := by
-  exact row_lt (row_lt hi hj) hk
+  exact Nat.mul_add_lt_mul_of_lt_of_lt_right (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj) hk
 
 theorem row3_next_le {i j nI nJ nK : Nat} (hi : i < nI) (hj : j < nJ) :
     (i * nJ + j) * nK + nK ≤ (nI * nJ) * nK := by
-  exact row_next_le (nJ := nK) (row_lt hi hj)
+  exact Nat.mul_add_le_mul_of_lt nK (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj)
 
 theorem row4_lt {i j k l nI nJ nK nL : Nat}
     (hi : i < nI) (hj : j < nJ) (hk : k < nK) (hl : l < nL) :
     (((i * nJ + j) * nK + k) * nL + l) < (((nI * nJ) * nK) * nL) := by
-  exact row_lt (row3_lt hi hj hk) hl
+  exact Nat.mul_add_lt_mul_of_lt_of_lt_right (row3_lt hi hj hk) hl
 
 theorem row4_next_le {i j k nI nJ nK nL : Nat}
     (hi : i < nI) (hj : j < nJ) (hk : k < nK) :
     (((i * nJ + j) * nK + k) * nL + nL) ≤ (((nI * nJ) * nK) * nL) := by
-  exact row_next_le (nJ := nL) (row3_lt hi hj hk)
+  exact Nat.mul_add_le_mul_of_lt nL (row3_lt hi hj hk)
 
 theorem stride_lt {xoff xinc xn n i : Nat}
     (hx : xoff + n * xinc ≤ xn) (hxinc : xinc ≠ 0) (hi : i < n) :
@@ -127,8 +115,8 @@ private meta def tboundsCore (sources : Array Expr) : TacticM Unit := do
       | apply TBounds.row4_next_le <;> assumption
       | apply TBounds.row3_lt <;> assumption
       | apply TBounds.row3_next_le <;> assumption
-      | apply TBounds.row_lt <;> assumption
-      | apply TBounds.row_next_le <;> assumption
+      | apply Nat.mul_add_lt_mul_of_lt_of_lt_right <;> assumption
+      | apply Nat.mul_add_le_mul_of_lt <;> assumption
       | simp only [Std.Rco.mem_iff] at *; ring_nf; omega
       | ring_nf; omega))
     return
@@ -157,13 +145,13 @@ private meta def tboundsCore (sources : Array Expr) : TacticM Unit := do
     facts := facts.push h
   for h in hs do
     for n in ns do
-      facts := facts.push (← mkAppOptM ``TBounds.row_next_le #[none, none, some n, some h])
+      facts := facts.push (← mkAppOptM ``Nat.mul_add_le_mul_of_lt #[none, none, some n, some h])
   let hs := hs ++ finHs
   for a in [:hs.size] do
     for b in [a + 1:hs.size] do
       let h₁ := hs[a]!
       let h₂ := hs[b]!
-      facts := facts.push (← mkAppM ``TBounds.row_lt #[h₁, h₂])
+      facts := facts.push (← mkAppM ``Nat.mul_add_lt_mul_of_lt_of_lt_right #[h₁, h₂])
       for n in ns do
         facts := facts.push (← mkAppOptM ``TBounds.row3_next_le #[none, none, none, none, some n, some h₁, some h₂])
   for a in [:hs.size] do

@@ -321,22 +321,10 @@ variable {rparams : Fin nrparam → R} {cparams : Fin ncparam → K}
 
 theorem isComplexKernel₁_iff {k : ComplexKernelExpr R K 1 nrparam ncparam} {f : K → K} :
     IsComplexKernel₁ k rparams cparams f ↔ ∀ v, k.eval ![v] rparams cparams = f v := by
-  constructor
-  · intro h v
-    exact h ![v]
-  · intro h vars
-    have : vars = ![vars 0] := by ext i; fin_cases i; rfl
-    rw [this]
-    exact h _
+  simp only [IsComplexKernel₁, IsComplexKernel, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 
 theorem isRealKernel₁_iff {k : RealKernelExpr R K 1 nrparam ncparam} {f : K → R} :
     IsRealKernel₁ k rparams cparams f ↔ ∀ v, k.eval ![v] rparams cparams = f v := by
-  constructor
-  · intro h v
-    exact h ![v]
-  · intro h vars
-    have : vars = ![vars 0] := by ext i; fin_cases i; rfl
-    rw [this]
-    exact h _
+  simp only [IsRealKernel₁, IsRealKernel, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 
 end NumLean

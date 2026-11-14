@@ -88,7 +88,7 @@ theorem add_spec_of_not_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDoub
   dsimp only
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
   have hu8 : unitRoundoff F ≤ 1 / 8 :=
-    (unitRoundoff_le_two_zpow_neg (k := 3) (by omega)).trans (by norm_num)
+    unitRoundoff_le_one_div_eight (by omega)
   have hB : |toReal x.hi| + |toReal y.hi| ≤ maxFinite F := by
     have := abs_nonneg (toReal x.hi); have := abs_nonneg (toReal y.hi); linarith
   have hab := (isBinaryFloat_toReal x.hi).abs_add_abs_le_of_not_isBinaryFloat_add
@@ -162,7 +162,7 @@ theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F
   have hp1 : 1 ≤ precision F := by omega
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
   have hu8 : unitRoundoff F ≤ 1 / 8 :=
-    (unitRoundoff_le_two_zpow_neg (k := 3) (by omega)).trans (by norm_num)
+    unitRoundoff_le_one_div_eight (by omega)
   have hmax := maxFinite_nonneg (F := F)
   have hxa := abs_nonneg (toReal x.hi)
   have hyb := abs_nonneg (toReal y.hi)
@@ -204,7 +204,7 @@ theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F
   have hshB : |toReal sh| ≤ |toReal x.hi| + |toReal y.hi| := by rw [hshv]; exact abs_add_le _ _
   -- the lattice when `sh` and `th` cancel
   have hlat : |toReal sh| < 2 * |toReal th| → ∃ t : ℤ, emin F ≤ t ∧
-      (∃ K : ℤ, toReal sh = K * 2 ^ t) ∧ |toReal th| < 2 ^ (t + 1) := fun h => by
+      Rounding.OnGrid t (toReal sh) ∧ |toReal th| < 2 ^ (t + 1) := fun h => by
     rw [hshv] at h ⊢
     rw [unitRoundoff_eq_zpow] at hα hβ
     exact Rounding.accurateDWPlusDW_lattice hp (isBinaryFloat_toReal _) (isBinaryFloat_toReal _)

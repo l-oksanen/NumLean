@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interfaces.Rounding.RCOpsNorm
 public import NumLean.Mathlib.Analysis.Complex.ListSum
+public import NumLean.Mathlib.Data.List.Sum
 public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
@@ -194,6 +195,34 @@ theorem norm_foldl_zero_add_star_mul_error_le (l : List α) (x y : α → K)
       rw [toComplex_star _ (hfin_x a ha), Complex.norm_conj])
   rwa [e1, e2] at h
 
+/-- The product `α * (Σ pₐ qₐ)` of a finite loop: `‖Σ p̃ₐ q̃ₐ‖ ≤ T`, and `‖fl(α · loop) - α Σ p̃ₐ q̃ₐ‖`
+is at most `μ ‖α‖ (T + E) + κ + ‖α‖ E`, where `E` is the error bound of the loop (`norm_dotLoop_error_le`),
+`μ`, `κ` those of one complex product and `T = Σ ‖p̃ₐ‖ ‖q̃ₐ‖`. -/
+private theorem norm_scaled_dotLoop_error_le (l : List α) (p q : α → K) (al : K)
+    (hfin : RCOps.IsFinite (al * dotLoop l p q))
+    (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
+    let N := l.length
+    let γ := gamma (unitRoundoff R)
+    let μ := cmulRelErr R
+    let κ := cmulAbsErr R
+    let S := (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum
+    let T := (l.map fun a => ‖RCOps.toComplex (p a)‖ * ‖RCOps.toComplex (q a)‖).sum
+    let E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
+    ‖S‖ ≤ T ∧ ‖RCOps.toComplex (al * dotLoop l p q) - RCOps.toComplex al * S‖ ≤
+      μ * ‖RCOps.toComplex al‖ * (T + E) + κ + ‖RCOps.toComplex al‖ * E := by
+  intro N γ μ κ S T E
+  have hu : 0 ≤ unitRoundoff R := LawfulRoundingROps.unitRoundoff_nonneg
+  have hu2 : GammaValid (unitRoundoff R) 2 := GammaValid.mono hu (by omega) hn
+  have hST : ‖S‖ ≤ T := by
+    refine (List.norm_sum_map_le l fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).trans
+      (le_of_eq ?_)
+    exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
+  have hD : ‖RCOps.toComplex (dotLoop l p q) - S‖ ≤ E :=
+    norm_dotLoop_error_le l p q (isFinite_of_isFinite_re_mul al (dotLoop l p q) hfin.1).2 hn
+  refine ⟨hST, (norm_mul_error_le_of_approx_right (dotLoop l p q) al S hD hfin hu2).trans ?_⟩
+  have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
+  gcongr
+
 /-- **`gemv`/`gemm` entry**: `α * (Σ pₐ qₐ) + β * y`, the sum the loop `dotLoop l p q`, with
 `(N + 2) u < 1`, when the result is finite. The relative errors compose: `(1 + u)` for the final
 addition, `(1 + μ)` for the products with `α`, `β`, and `1 + √2 γ(N+1)` for the loop. -/
@@ -215,28 +244,15 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
   intro N u γ μ κ S T
   have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg
   have hu2 : GammaValid u 2 := GammaValid.mono hu (by omega) hn
-  have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
-  set loop := dotLoop l p q
   have hfin' := hfin
   obtain ⟨hre, him⟩ := hfin'
   rw [LawfulRoundingRCOps.re_add] at hre
   rw [LawfulRoundingRCOps.im_add] at him
   have ⟨hre1, hre2⟩ := LawfulRoundingROps.isFinite_add hre
   have ⟨him1, him2⟩ := LawfulRoundingROps.isFinite_add him
-  have hloop := isFinite_of_isFinite_re_mul al loop hre1
+  obtain ⟨hST, h1⟩ := norm_scaled_dotLoop_error_le l p q al ⟨hre1, him1⟩ hn
   set E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
-  have hST : ‖S‖ ≤ T := by
-    have h := List.le_sum_of_subadditive (norm : ℂ → ℝ) norm_zero.le norm_add_le
-      (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a))
-    rw [List.map_map] at h
-    refine h.trans (le_of_eq ?_)
-    exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
-  -- the loop
-  have hD : ‖RCOps.toComplex loop - S‖ ≤ E := norm_dotLoop_error_le l p q hloop.2 hn
-  -- the two products
-  have h1 : ‖RCOps.toComplex (al * loop) - RCOps.toComplex al * S‖ ≤
-      μ * ‖RCOps.toComplex al‖ * (‖S‖ + E) + κ + ‖RCOps.toComplex al‖ * E :=
-    norm_mul_error_le_of_approx_right loop al S hD ⟨hre1, him1⟩ hu2
+  set loop := dotLoop l p q
   have h2 : ‖RCOps.toComplex (be * y) - RCOps.toComplex be * RCOps.toComplex y‖ ≤
       μ * ‖RCOps.toComplex be‖ * ‖RCOps.toComplex y‖ + κ :=
     norm_mul_error_le be y ⟨hre2, him2⟩ hu2
@@ -254,22 +270,10 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
     rw [norm_mul, norm_mul]
     gcongr
   refine h3.trans ?_
-  have hA := norm_nonneg (RCOps.toComplex al)
-  have hm1 : μ * ‖RCOps.toComplex al‖ * (‖S‖ + E) ≤ μ * ‖RCOps.toComplex al‖ * (T + E) := by
-    gcongr
-  have hm2 : u * ‖RCOps.toComplex al * S + RCOps.toComplex be * RCOps.toComplex y‖ ≤
-      u * (‖RCOps.toComplex al‖ * T + ‖RCOps.toComplex be‖ * ‖RCOps.toComplex y‖) :=
-    mul_le_mul_of_nonneg_left h4 hu
-  have hm3 : (1 + u) *
-        (‖RCOps.toComplex (al * loop) - RCOps.toComplex al * S‖ +
-          ‖RCOps.toComplex (be * y) - RCOps.toComplex be * RCOps.toComplex y‖) ≤
-      (1 + u) * (μ * ‖RCOps.toComplex al‖ * (T + E) + κ + ‖RCOps.toComplex al‖ * E +
-        (μ * ‖RCOps.toComplex be‖ * ‖RCOps.toComplex y‖ + κ)) := by
-    gcongr
-    linarith
-  refine (add_le_add hm3 hm2).trans (le_of_eq ?_)
-  simp only [E]
-  ring
+  have hm2 := mul_le_mul_of_nonneg_left h4 hu
+  have hm3 := mul_le_mul_of_nonneg_left (add_le_add h1 h2) (by linarith : 0 ≤ 1 + u)
+  simp only [E] at hm3 ⊢
+  linarith
 
 /-- **`gemv`/`gemm` entry without `β`**: `α * (Σ pₐ qₐ)`, the sum the loop `dotLoop l p q`, with
 `(N + 2) u < 1`, when the result is finite. The bound is that of `norm_affine_foldl_mul_error_le`
@@ -299,22 +303,8 @@ theorem norm_scaled_foldl_mul_error_le (l : List α) (p q : α → K) (al : K)
   have hT : 0 ≤ T := List.sum_nonneg fun x hx => by
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp hx
     positivity
-  have hST : ‖S‖ ≤ T := by
-    have h := List.le_sum_of_subadditive (norm : ℂ → ℝ) norm_zero.le norm_add_le
-      (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a))
-    rw [List.map_map] at h
-    refine h.trans (le_of_eq ?_)
-    exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
+  obtain ⟨-, h1⟩ := norm_scaled_dotLoop_error_le l p q al hfin hn
   set E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
-  have hloop := isFinite_of_isFinite_re_mul al (dotLoop l p q) hfin.1
-  have hE : ‖RCOps.toComplex (dotLoop l p q) - S‖ ≤ E :=
-    norm_dotLoop_error_le l p q hloop.2 hn
-  have h1 : ‖RCOps.toComplex (al * dotLoop l p q) - RCOps.toComplex al * S‖ ≤
-      μ * ‖RCOps.toComplex al‖ * (‖S‖ + E) + κ + ‖RCOps.toComplex al‖ * E :=
-    norm_mul_error_le_of_approx_right (dotLoop l p q) al S hE hfin hu2
-  have hA := norm_nonneg (RCOps.toComplex al)
-  have hm : μ * ‖RCOps.toComplex al‖ * (‖S‖ + E) ≤ μ * ‖RCOps.toComplex al‖ * (T + E) := by
-    gcongr
   have h2 : 0 ≤ Real.sqrt 2 := Real.sqrt_nonneg 2
   have key :
       ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖RCOps.toComplex al‖ * T +

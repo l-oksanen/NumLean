@@ -64,6 +64,11 @@ so it folds at literal indices. -/
 @[inline] def ix1 {n : Nat} (i : Fin n) : FinHTuple h(n) :=
   ⟨.leaf i.val, HTuple.elementwiseLT_leaf.2 i.2⟩
 
+/-- The compiled rank-1 multi-index is `FinHTuple.ofFin`. -/
+theorem ix1_eq_ofFin {n : Nat} (i : Fin n) : ix1 i = FinHTuple.ofFin i := by
+  apply FinHTuple.ext
+  rfl
+
 /-- The multi-index `h(i, j)` of a matrix. -/
 @[inline] def ix2 {m n : Nat} (i : Fin m) (j : Fin n) : FinHTuple h(m, n) :=
   (ix1 i).prod (ix1 j)
