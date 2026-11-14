@@ -376,3 +376,141 @@ The case-insensitive count includes names that are not NumLean's, which the case
   SciLeanFMM `FMM.Impl.instInhabitedSTensor`, `instCellPointSTensor`, `section STensorPoint`, `keyChecksSTensor`, the file
   `STensorFmmMigration.lean`.
 - Note names kept: SciLeanFMM and NumLeanSparse mention `stensor_plan.md`/`stensor_v2_plan.md` (lowercase, unchanged).
+
+### Removal and dedup plans (C5a, C5b)
+
+Sources: `cleanup_c5_removal_plan.md` (Phase 1 and Phase 2, the `**Done**` lines) and `cleanup_c5_dedup_plan.md` (`## Totals`,
+*Removed*, and the per-phase `**Public names that disappeared**`). The removal plan gives short names only: each is resolved
+to its fully qualified name from the code before the plans (`git show 612b185:<file>`, `git diff 612b185 edbe1a6 -- NumLean`
+for the removal plan, `git diff edbe1a6 d69a530 -- NumLean` for the dedup plan; read-only), and every removed declaration
+below is absent from `NumLean`, `Tests` and `Benchmarks` at the current HEAD (checked by comparing the declaration lists of
+`612b185`, `edbe1a6`, `d69a530` and HEAD; the fields, attributes, syntax kinds and files by search). Same table format and same search as `### Names plan (C5c)`; apply these lines before the
+Names-plan renames, and before the `STensor` rule: a removed `STensor.X` is written under its old spelling, as it was when it
+was removed.
+
+The re-search (2026-11-14, ten repositories above) looked for the qualified name and for the last component (whole word). The
+removal and dedup plans found no use; the re-search finds four, all recorded in the `Downstream` column:
+`HasFlatRepr.block_add_le` (NumLeanSparse, 7 lines, a use the earlier searches did not see), `STensor.mul_add_lt`
+(NumLeanSparse, 3 code and docstring lines plus 1 prose line; one use is unqualified, inside `namespace STensor`, and is found
+only by the whole-word search `\bmul_add_lt\b`), `get_tensorGemm_rowMajor` (sympert, prose) and the moved `FinHTuple.ofEntry`
+(NumLeanOpenCL, still imported through the old module). Matches that are
+not NumLean's are not counted: SciLeanFMM's own `abbrev Idx (p : ℕ)` (`SciLeanFMM/Theory/Laplace3D/*`, not `NumLean.Idx`),
+Lean's `MessageData.joinSep` (NumLeanSpecialFunctions `Audit.lean:52`, not `FinHTuple.Pretty.joinSep`), the `swapSliceSelf`
+operations of `TensorType` (NumLeanOpenCL, not the removed `Vector.swapSlice`), SciLeanFEM's and NumLeanSpecialFunctions'
+`*_real` lemmas, `HTuple.Range.mem_iff_le_lt` (NumLeanOpenCL, which stays) and `TensorIndexTypeOfRank.tensorEquiv`
+(NumLeanSparse `Internal/Compressed/Segment.lean:87`, a field that stays). Last components such as `fold`, `modify`, `point`,
+`real`, `layout`, `merge`, `Valid`, `check` match thousands of unrelated lines, so for those rows `Downstream` is the result of
+the qualified search (`HTuple.fold`, `Layout.point`, …); a use by dot notation (`x.fold`, `i.toIdx`, `e.joinEquiv`) is found
+by the downstream build, not by a search.
+
+| Old | New | Search → replace | Downstream |
+|---|---|---|---|
+| *Removal plan, Phase 1* | | | |
+| `Tests.VectorRangeIterators` (module and namespace), `Tests.VectorRangeIterators.Rank3` | `Tests.HTupleRangeRank3`, `Tests.HTupleRangeRank3.Rank3` | `\bTests\.VectorRangeIterators\b` → `Tests.HTupleRangeRank3` (and the path `Tests/VectorRangeIterators.lean` → `Tests/HTupleRangeRank3.lean`) | — |
+| the `lean_lib` targets `Tests.TensorIndexRangeIterators`, `Tests.TensorIndexIteratorCompiler` (no source file); the root files `Pasted image.png`, `ProbeRowMajor.lean`, `importignore` | removed, no replacement | `TensorIndexRangeIterators\|TensorIndexIteratorCompiler\|ProbeRowMajor\|importignore` | — |
+| the 57 per-suite copies of the test helpers `check`, `rand`, `mkFloat`, `s1`, `injective_s1`, `at0`, `injective_rank0`, `refOffsets`, `offsets`, namely `NumLean.Tests.S.h` for `S`: `h` = Axpy: `check`; BatchConjMatMul: `check`; Complex32Tensor: `check`; Complex64Buffer: `check`; Complex64NativeKernels: `rand`; Complex64TensorAlgebraEval: `check`; ComplexFunctions: `check`; ComplexPow: `check`; ComplexTensorKernelLayouts: `injective_s1`, `offsets`, `rand`, `refOffsets`, `s1`; CopySliceContiguous: `at0`, `check`, `injective_rank0`; Float64TensorAlgebraEval: `check`; FloatLiterals: `check`; GemmBatchConj: `check`, `rand`; IntegerTensors: `check`; InverseTrig: `check`; LayoutWalkKernels: `at0`, `check`, `injective_rank0`, `injective_s1`, `mkFloat`, `rand`, `refOffsets`, `s1`; MachinePrec: `check`; MatMulNoFill: `check`, `rand`; RankZeroKernels: `at0`, `check`, `injective_rank0`, `mkFloat`, `rand`; RealFunctions: `check`; RealOnComplexEval: `check`, `rand`; ScalarRoundingEval: `check`; SliceRangeOps: `check`, `rand`; TensorKernelBuffer: `injective_s1`, `mkFloat`, `rand`, `s1`; TensorKernelLayouts: `at0`, `injective_rank0`, `injective_s1`, `mkFloat`, `offsets`, `rand`, `refOffsets`, `s1`; ViewMatMul: `check` | `NumLean.Tests.Util.h` (one copy of each; a suite whose helper had a different body keeps its own) | `NumLean\.Tests\.(?!Util\.)[A-Z]\w*\.(check\|rand\|mkFloat\|s1\|injective_s1\|at0\|injective_rank0\|refOffsets\|offsets)\b` → `NumLean.Tests.Util.$1` (test-internal) | — |
+| *Removal plan, Phase 2: H2, H7, H11* | | | |
+| `NumLean.Idx` (structure) and its four anonymous `LT`, `LE`, `BEq`, `DecidableEq` instances, `NumLean.instOfNatIdx`, `NumLean.Idx.decLt`, `NumLean.Idx.decLe`, `NumLean.Idx.coeToUSize`, `NumLean.Idx.coeToNat`, `Fin.toIdx`, `NumLean.Idx.val_inj`, `val_toIdx`, `toFin`, `toFin_val`, `toIdx_toFin`, `toFin_toIdx`, `toNat_toIdx_of_lt`, `equivFin`, `elim0`, `toNat_merge`, `merge_div`, `merge_mod`, `merge`, `divIdx`, `modIdx`, `modIdx_merge`, `divIdx_merge`, `merge_divIdx_modIdx`, `inl`, `inr`, `val_inl`, `toNat_inr`, `sub_inr`, `sumEncode`, `sumDecode`, `sumDecode_encode`, `sumEncode_decode` (all `NumLean.Idx.*`; the module `NumLean.Data.Idx`) | removed, no replacement (dead code, no `IndexType` instance) | `NumLean\.Idx\b\|\bFin\.toIdx\b\|\binstOfNatIdx\b\|Data\.Idx\b` | — (SciLeanFMM's `Idx p` in `Theory/Laplace3D/{Matrix,Symmetry}.lean` is its own `abbrev`) |
+| `NumLean.Fold.finViewInt`, `NumLean.Fold.finViewRcoProd`, `NumLean.Fold.finViewZeroHTuple` | `NumLean.Fold.FinRangeView.ofEntries (xs := <range>)` | `\bfinView(Int\|RcoProd\|ZeroHTuple)\b` → by hand (`Fold.finViewInt lo hi` → `Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int))`; the `Nat × Nat` and `HTuple` ranges need a `DecidableEq {a // a ∈ xs}` instance) | — |
+| `NumLean.Fold.fold_int_eq_fin_foldl`, `NumLean.Fold.fold_rco_prod_eq_fin_foldl`, `NumLean.Fold.fold_zeroHTuple_eq_fin_foldl` | `NumLean.Fold.fold_eq_fin_foldl_of_entries (xs := <range>)` | `\bfold_(int\|rco_prod\|zeroHTuple)_eq_fin_foldl\b` → by hand | — |
+| the grind attributes `get_tensor_elem` (`@[get_tensor_elem =>]`, `attribute [get_tensor_elem =>] not_le_toScalar_of_mem`; `register_grind_attr` of `NumLean.HTuple.Range`) and `grind_prod_order` (`@[…, grind_prod_order =]`, `register_grind_attr` in `NumLean.Data.Prod.OrderInit`); the module `NumLean.Data.Prod.OrderInit` | removed, no replacement: the lemmas keep their `grind =` tags, and nothing consumed the attributes. This is not the tactic `get_tensor_elem_tactic`, which keeps its name (nor `grind_htuple_order`) | `\bget_tensor_elem\b\|\bgrind_prod_order\b\|Prod\.OrderInit` (`\b` does not match `get_tensor_elem_tactic`: `_` is a word character) | — |
+| *Removal plan, Phase 2: H9, H10* | | | |
+| `NumLean.FinHTupleMap.compCast`, `NumLean.FinHTupleMap.eval_compCast`, `NumLean.FinHTupleMap.simpCast`, `NumLean.HTupleMap.simpCast`, `NumLean.HTupleMap.joinEquiv` (`NumLean.HTuple.joinEquiv` stays), `NumLean.FinHTupleMap.invFun_evalFin_lt_src`, `NumLean.FinHTupleMap.eval_invFun`, `NumLean.FinHTupleMap.mem_rangeNat_rowMajorIndex_of_eq`, `NumLean.FinHTupleMap.rangeNatInv_rowMajorIndex_of_eq` | removed, no replacement (dead code) | `\b(compCast\|eval_compCast\|simpCast\|invFun_evalFin_lt_src\|eval_invFun\|mem_rangeNat_rowMajorIndex_of_eq\|rangeNatInv_rowMajorIndex_of_eq)\b\|\bHTupleMap\.joinEquiv\b` | — |
+| `NumLean.HTuple.fold`, `NumLean.HTuple.modify`, `NumLean.HTuple.eraseProfile` (`HTuple.basis`, `HTuple.getAddMonoidHom`, `HTuple.Range.fold` stay) | removed, no replacement (dead code) | `\bHTuple\.(fold\|modify\|eraseProfile)\b` | — |
+| `NumLean.HTuple.Range.instMembershipRciHTuple`, `NumLean.HTuple.Range.instMembershipRocHTuple`, `NumLean.HTuple.Range.instMembershipRooHTuple`, `NumLean.HTuple.Range.instMembershipRoiHTuple`, `NumLean.HTuple.Range.instMembershipRicHTuple`, `NumLean.HTuple.Range.instMembershipRioHTuple`, `NumLean.HTuple.Range.instMembershipRiiHTuple` (the `Membership` instances for `Rci`, `Roc`, `Roo`, `Roi`, `Ric`, `Rio`, `Rii` on `HTuple`), `NumLean.HTuple.Range.mem_rci_iff`, `NumLean.HTuple.Range.mem_roc_iff`, `NumLean.HTuple.Range.mem_roo_iff`, `NumLean.HTuple.Range.mem_roi_iff`, `NumLean.HTuple.Range.mem_ric_iff`, `NumLean.HTuple.Range.mem_rio_iff`, `NumLean.HTuple.Range.mem_rii_iff` (`instMembershipRccHTuple`, `instMembershipRcoHTuple` and `mem_rcc_iff` stay) | removed, no replacement (dead code) | `\bmem_r(ci\|oc\|oo\|oi\|ic\|io\|ii)_iff\b\|\binstMembershipR(ci\|oc\|oo\|oi\|ic\|io\|ii)HTuple\b`; an `x ∈ (a<...b)`-style use of the removed ranges is not searchable (the build finds it) | — |
+| *Removal plan, Phase 2: T4, T7* | | | |
+| `NumLean.TensorIndexTypeOfRank.layout`, `NumLean.TensorIndexTypeOfRank.compact_layout`, `NumLean.TensorIndexTypeOfRank.layout_eval_tensorEquiv_eq_toFin` (the class fields; `tensorEquiv` stays), `NumLean.Tensor.Layout.Compact` | removed, no replacement (an instance no longer fills the three fields) | `\bcompact_layout\b\|\blayout_eval_tensorEquiv_eq_toFin\b\|\bLayout\.Compact\b\|\bTensorIndexTypeOfRank\.layout\b` | — (NumLeanSparse `Internal/Compressed/Segment.lean:87` mentions the kept `TensorIndexTypeOfRank.tensorEquiv`) |
+| `NumLean.TensorIndexType.indexTypeOfShape_indexType`, `NumLean.TensorIndexType.indexTypeOfShape_tensorIndexType` (the wrapper instances; the recursive defs `indexTypeOfShapeIndexType`/`indexTypeOfShapeTensorIndexType` are now the instances) | removed, no replacement (instance resolution finds the instances) | `\bindexTypeOfShape_(indexType\|tensorIndexType)\b` | — |
+| `NumLean.Tensor.Layout.point`, `NumLean.Tensor.Layout.rowMajor_leaf_eq_id`, `NumLean.Vector.swapSlice`, `NumLean.IndexType.enum_complete`, `NumLean.HasFlatRepr.Deriving.mkFieldLengthSum`, `NumLean.Tensor.Bucketed.toRagged_segment_key`, `NumLean.Tensor.Ragged.segmentIndex_in_range`, `NumLean.Tensor.copyInto_def`, `NumLean.Tensor.flat_uset`, `NumLean.Tensor.size_uset_data` (the commented-out field in `Interfaces/TensorType.lean` is not a name) | removed, no replacement (dead code) | `\bLayout\.point\b\|\browMajor_leaf_eq_id\b\|\bVector\.swapSlice\b\|\benum_complete\b\|\bmkFieldLengthSum\b\|\btoRagged_segment_key\b\|\bsegmentIndex_in_range\b\|\bcopyInto_def\b\|\bflat_uset\b\|\bsize_uset_data\b` | — (`swapSliceSelf` is another name) |
+| *Removal plan, Phase 2: A3, K6, G14, S15* | | | |
+| `NumLean.TensorRingOps.get_tensorGer_rowMajor`, `NumLean.TensorRingOps.get_tensorGemv_rowMajor`, `NumLean.TensorRingOps.get_tensorGemm_rowMajor` (the Names-plan rename `get_tensorX` → `getElem_tensorX` does not apply: they are removed; the private `Tensor.dot_def` of `VMul.lean` too) | removed, no replacement | `\bget_tensor(Ger\|Gemv\|Gemm)_rowMajor\b` | sympert: `NUMLEAN_GAPS.md:225` (prose, in a list with `View.getElem_matMul_toView`) |
+| `NumLean.Vector.tensorProd`, `NumLean.Vector.tensorDiv`, `NumLean.Vector.tensorInv`, `NumLean.Vector.getElem_tensorDiv`, `NumLean.Vector.getElem_tensorInv` | removed, no replacement (dead code) | `\bVector\.tensor(Prod\|Div\|Inv)\b\|\bgetElem_tensor(Div\|Inv)\b` | — |
+| `NumLean.IsKernel.eval_eq`, `NumLean.IsComplexKernel.eval_eq`, `NumLean.IsRealKernel.eval_eq`, `NumLean.isComplexKernel₂_iff` | removed, no replacement | `\bIs(Complex\|Real)?Kernel\.eval_eq\b\|\bisComplexKernel₂_iff\b` | — |
+| `NumLean.STensor.get_real`, `NumLean.STensor.ofFn_real`, `NumLean.STensor.const_real` (the nine `*_real` statements of `STensor/RealSpec.lean` stay) | removed, no replacement | `\bSTensor\.(get\|ofFn\|const)_real\b` (before the `STensor` rule) | — |
+| `NumLean.STensor.getElem_fin_eq_get`, `NumLean.STensor.getElem_nat_eq_get`, `NumLean.STensor.getElem_fin₂_eq_get`, `NumLean.STensor.getElem_nat₂_eq_get` (`getElem_eq_get` stays) | removed, no replacement (`getElem_eq_get`) | `\bSTensor\.getElem_(fin\|nat)₂?_eq_get\b` (before the `STensor` rule) | — |
+| `NumLean.AdaptiveFloat.growBound_nonneg`, `NumLean.AdaptiveFloat.isFinite_of_mem_growList`, `NumLean.AdaptiveFloat.within_one`, `NumLean.IEEEBinary.abs_snd_twoSum_le_left`, `NumLean.Rounding.SumTree.numLeaves`, `NumLean.Rounding.SumTree.numLeaves_eq` | removed, no replacement (dead code) | `\b(growBound_nonneg\|isFinite_of_mem_growList\|within_one\|abs_snd_twoSum_le_left\|SumTree\.numLeaves\|SumTree\.numLeaves_eq)\b` | — |
+| `NumLean.ratCast_fieldOps_real`, `NumLean.nnratCast_fieldOps_real`, `NumLean.ofScientific_fieldOps_real` | `rfl` (they are now `example`s in `Tests/FastLiterals.lean`) | `\b(ratCast\|nnratCast\|ofScientific)_fieldOps_real\b` → `rfl` | — |
+| `UInt64.equivFin`, `NumLean.Rounding.IsRoundingModel.real`, `NumLean.norm_eq_toReal_rnorm` (`AdjointSpace.fderivInnerCLM` stays) | removed, no replacement | `\bUInt64\.equivFin\b\|\bIsRoundingModel\.real\b\|\bnorm_eq_toReal_rnorm\b` | — |
+| *Dedup plan, Phase 1* | | | |
+| `NumLean.HTuple.Range.Valid`, `NumLean.HTuple.Range.valid_iff_le_lt` | removed; the membership lemmas `HTuple.Range.mem_iff_le_lt`, `mem_prod_iff`, `mem_leaf_iff` say the same | `\bRange\.Valid\b\|\bvalid_iff_le_lt\b` → by hand | — |
+| `NumLean.HTuple.Range.mem_iff_Valid` | `NumLean.HTuple.Range.mem_zero_iff_lt` | `\bmem_iff_Valid\b` → `mem_zero_iff_lt` | — |
+| `NumLean.HTuple.Range.mem_rco_iff` | `NumLean.HTuple.Range.mem_iff_le_lt` | `\bmem_rco_iff\b` → `mem_iff_le_lt` | — |
+| `NumLean.mem_rcoNativeEntries` | `NumLean.LawfulRcoNativeStep.mem_entries` (the class field, same statement) | `\bmem_rcoNativeEntries\b` → `LawfulRcoNativeStep.mem_entries` | — |
+| `NumLean.FinHTuple.Pretty.joinSep` | `String.intercalate` (same argument order: separator, list) | `\bPretty\.joinSep\b` → `String.intercalate` (not Lean's `MessageData.joinSep`) | — |
+| `NumLean.Tensor.swapLayout m n` | `NumLean.Tensor.Layout.swap h(n) h(m)` (arguments reversed, a `Shape` each) | `\bswapLayout\b` → by hand (`swapLayout m n` becomes `Layout.swap h(n) h(m)`) | — |
+| `NumLean.STensor.mul_add_lt`, `NumLean.TBounds.row_lt`, `NumLean.TBounds.row_next_le`, `NumLean.HasFlatRepr.block_add_lt` | `Nat.mul_add_lt_mul_of_lt_of_lt_right` (`i < n → j < w → i * w + j < n * w`; `block_add_lt` took `t = n * nX` first: `hs ▸ …`) | `\b(STensor\.mul_add_lt\|TBounds\.row_lt\|HasFlatRepr\.block_add_lt)\b` and `\bTBounds\.row_next_le\b` → by hand (`row_next_le` → `Nat.mul_add_le_mul_of_lt`); also the whole word `\bmul_add_lt\b` (`STensor.mul_add_lt ha hb` → `Nat.mul_add_lt_mul_of_lt_of_lt_right ha hb`): an unqualified use inside `namespace STensor` is found only by this search | NumLeanSparse: `NumLeanSparse/Internal/BlockMatrixProduct/Expand.lean:67` (`STensor.mul_add_lt ha hb`); `NumLeanSparse/Internal/BlockMatrixProduct/Layout.lean:35` (unqualified `mul_add_lt ha hb` inside `namespace STensor`) and `:30` (docstring naming `STensor.mul_add_lt`); `ai/notes/sparse_first_pass_plan.md:740` (prose, the name in a list) |
+| `NumLean.HasFlatRepr.block_add_le` (`hs : t = n * nX`, `hi : i < n` ⊢ `i * nX + nX ≤ t`) | `Nat.mul_add_le_mul_of_lt (n := nX) hi`, i.e. `Nat.mul_add_le_mul_of_lt _ hi`, after `subst hs` or as `hs ▸ …`; with `hs := rfl` the call is `Nat.mul_add_le_mul_of_lt _ hi` (checked on the statement in a scratch file) | `HasFlatRepr\.block_add_le rfl ` → `Nat.mul_add_le_mul_of_lt _ ` | NumLeanSparse: `NumLeanSparse/Internal/Gather/Kernels.lean:56`; `NumLeanSparse/Internal/SparseVector/Kernels.lean:134,136,244`; `NumLeanSparse/Internal/SparseVector/Merge.lean:84`; `NumLeanSparse/Internal/CooTensor/Kernels.lean:55,57` |
+| `NumLean.Tensor.offset_add_width_le_nI_mul`, `NumLean.Tensor.index_lt_size` (dedup Phase 3) | removed; `Tensor.lt_size_data` and the `Nat.mul_add_le_mul_of_lt`, `Nat.mul_add_lt_mul_of_lt_of_lt_right` lemmas of `Mathlib/Data/Nat/Block.lean` | `\b(offset_add_width_le_nI_mul\|Tensor\.index_lt_size)\b` → by hand | — |
+| `NumLean.FinHTupleMap.indexFun_invFun_eq` (dedup Phase 3) | `Function.invFun_eq` (Mathlib; the removed lemma restated it with an unused hypothesis) | `\bindexFun_invFun_eq\b` → by hand | — |
+| *Dedup plan, Phase 2* | | | |
+| `NumLean.ArrayType.complexTensorMap`, `complexTensorZip`, `complexTensorMapMax`, `complexTensorMapSum`, `complexTensorMapImpl`, `complexTensorZipImpl`, `complexTensorMapMaxImpl`, `complexTensorMapSumImpl` | `NumLean.ArrayType.tensorMap`, `tensorZip`, `tensorMapMax`, `tensorMapSum`, `tensorMapImpl`, `tensorZipImpl`, `tensorMapMaxImpl`, `tensorMapSumImpl` (generic in the scalar type) | `\bArrayType\.complexTensor(Map\|Zip\|MapMax\|MapSum)(Impl)?\b` → `ArrayType.tensor$1$2`, then drop the arguments `k params hk` (see the next section) | — |
+| `NumLean.KernelExpr.collectParams`, `NumLean.collectComplexKernelParams` | `NumLean.KernelExpr.collectKernelParams` (new signature: `types counts params kinds vars e sortIdx`, by hand) | `\bKernelExpr\.collectParams\b\|\bcollectComplexKernelParams\b` → `KernelExpr.collectKernelParams`, by hand | — |
+| `NumLean.complexKernelParam?`, `NumLean.throwComplexKernelUnsupported` (at `NumLean`, not `NumLean.KernelExpr`) | `NumLean.KernelExpr.kernelParam?`, `NumLean.KernelExpr.throwKernelUnsupported` (the module `NumLean.Interfaces.Kernel.CompileMeta`) | `\bcomplexKernelParam\?` → `KernelExpr.kernelParam?`; `\bthrowComplexKernelUnsupported\b` → `KernelExpr.throwKernelUnsupported` | — |
+| `NumLean.ArrayType.tensorGemv_conj_eq`, `NumLean.ArrayType.tensorGemm_conj_eq`, `NumLean.ArrayType.tensorGemvNew_conj_eq`, `NumLean.ArrayType.tensorGemmNew_conj_eq`, `NumLean.ArrayType.tensorGemvNew_eq_tensorGemv`, `NumLean.ArrayType.tensorGemmNew_eq_tensorGemm` | the statement of the same name in `NumLean.TensorRingOps` (`TensorRingOps.tensorGemv_conj_eq`, …; decision 4 of the dedup plan) | `\bArrayType\.(tensorGem[mv](New)?_conj_eq\|tensorGem[mv]New_eq_tensorGem[mv])\b` → `TensorRingOps.$1` | — |
+| *Dedup plan, Phase 3* | | | |
+| `NumLean.Tensor.SliceNotation.ShapeTree`, `ShapeTree.toTerm`, `ShapeTree.ofIndexShape`, `shapeTreeOfIndexType?`, `sourceShapeTreeOf`, `profileOfExpr?`, `elabKnownRank`, `leafHTupleStx`, `prodHTupleStx`, `mkNatLit` (use core `Syntax.mkNatLit`), the field `SliceOut.profile`; `NumLean.Tensor.getExpectedTensorType` (private) | removed, internal (meta code of the slice notation); surface syntax unchanged | `\b(ShapeTree\|shapeTreeOfIndexType\?\|sourceShapeTreeOf\|profileOfExpr\?\|elabKnownRank\|leafHTupleStx\|prodHTupleStx\|SliceOut)\b\|SliceNotation\.mkNatLit` | — |
+| `NumLean.Meta.ForAll.doForAllFast` (syntax kind), `NumLean.Meta.ForAll.expandDoForAllFast`, `NumLean.Meta.ForAll.inferForAllFastControlInfo`, `NumLean.Meta.ForAll.elabDoForAllFast` | removed, internal; the surface syntax `for_all_fast` is unchanged (`for_all` and `for_all_fast` share one parser `forAllKeyword` and one `doForAll`) | `\bdoForAllFast\b\|\b(expandDoForAllFast\|inferForAllFastControlInfo\|elabDoForAllFast)\b` | — |
+| *Dedup plan, Phase 4* | | | |
+| `NumLean.AdaptiveFloat.GrowAllSpec`, `NumLean.AdaptiveFloat.SumSpec`, `NumLean.AdaptiveFloat.ScaleSpec`, `NumLean.AdaptiveFloat.MulSpec`, `NumLean.AdaptiveFloat.MulInvariant` | `NumLean.AdaptiveFloat.ExactResult g value bound maxSize s` (same field names and order) | `\bAdaptiveFloat\.(GrowAllSpec\|SumSpec\|ScaleSpec\|MulSpec\|MulInvariant)\b` → `AdaptiveFloat.ExactResult`, then the arguments by hand | — |
+| `NumLean.STensor.Generate.genConstLemma` | removed, internal (meta code of the generator: the rank-1 branch of `genShapeLemma`); generated declarations unchanged | `\bgenConstLemma\b` (before the `STensor` rule) | — |
+
+Module lines:
+
+| Old | New | Search → replace | Downstream |
+|---|---|---|---|
+| `NumLean.Data.Idx` | removed, no replacement (see `NumLean.Idx` above) | `NumLean\.Data\.Idx\b` | — |
+| `NumLean.Data.Prod.OrderInit` | removed, no replacement | `NumLean\.Data\.Prod\.OrderInit\b` | — |
+| `NumLean.Data.ArrayType.ComplexTensorKernel` | `NumLean.Data.ArrayType.TensorKernel` | `NumLean\.Data\.ArrayType\.ComplexTensorKernel\b` → `NumLean.Data.ArrayType.TensorKernel` (an `import` line changes here, unlike Phase 2 of the Names plan; the umbrella `import NumLean` needs no change; the module `NumLean.Interfaces.ComplexTensorKernel`, the class `ComplexTensorKernelOps`, is another module and stays) | — |
+| `Tests.VectorRangeIterators` (test module) | `Tests.HTupleRangeRank3` | the row of Phase 1 above | — |
+
+*Same name, changed signature or statement* (the old text no longer type-checks; the build finds it):
+
+- `NumLean.ArrayType.tensorMap`, `tensorZip`, `tensorMapMax`, `tensorMapSum` and their `*Impl`, `NumLean.Buffer.tensorMap`,
+  `tensorZip` (and their `*Impl`): the tree arguments `k params hk` are removed; `tensorMapMax` is generic in `{R} [ROps R]` and
+  `tensorMapSum` in `{R} [Add R] [Zero R]`. The class methods of `TensorKernelOps` and `ComplexTensorKernelOps` are unchanged.
+  Downstream: — (no use in the ten repositories; NumLeanSparse mentions `TensorKernelOps` only in
+  `ai/notes/sparse_first_pass_plan.md:65`).
+- `NumLean.Tensor.Bucketed.certificate_iff` and `linearCertificate_iff` now read `Tables … ∧ …`;
+  `NumLean.Tensor.Bucketed.Certificate` and `LinearCertificate` `extends Tables` (new `Bucketed.Tables`, `tables_iff`,
+  `decideTables`; field names and projections such as `valid.offsets_size` are unchanged). Downstream: — (NumLeanSparse
+  `NUMLEAN_GAPS.md:357` names `Bucketed.Certificate` in prose only).
+- `NumLean.Tensor.SliceNotation.buildSlice` takes an `IndexShape` and runs in `TermElabM` (meta code). Downstream: —.
+- The G1 `ExactResult` conclusions: `NumLean.AdaptiveFloat.growAll_spec`, `sum_bound`, `scale_spec`, `mul_bound` conclude with
+  `ExactResult g value bound maxSize s`; `NumLean.AdaptiveFloat.mulInvariant_step`, `mulInvariant_mulFold` take `{V : ℝ}` and
+  `hacc : ExactResult (g₁ + g₂) V _ _ acc` and conclude with `ExactResult` (no `∧ … .eval = …` conjunct). Downstream: —.
+- The G11 `OnGrid` statements, same meaning (`OnGrid k x` unfolds to `∃ K : ℤ, x = K * 2 ^ k`):
+  `NumLean.Rounding.IsBinaryFloat.exists_eq_int_mul_two_zpow_emin`, `IsBinaryFloat.exists_eq_int_mul_of_le_abs`,
+  `abs_sub_le_of_lattice`, `eq_zero_or_two_zpow_le_abs_of_lattice`, `isNearestFloat_of_lattice`,
+  `isBinaryFloat_of_lattice_emin`, `IsBinaryFloat.exists_eq_int_mul_of_two_zpow_le`, `IsBinaryFloat.exists_eq_int_mul_max`,
+  `accurateDWPlusDW_lattice`, `accurateDWPlusDW_exact_of_lattice`. A caller that destructs the existential still works
+  (`OnGrid` unfolds); one that builds it with `⟨K, h⟩` works too. Downstream: NumLeanSpecialFunctions uses three of them, `exists_eq_int_mul_two_zpow_emin`,
+  `exists_eq_int_mul_of_le_abs` (both as `obtain ⟨K, hK⟩ := h.exists_eq_int_mul_…`, which still destructs) and
+  `isNearestFloat_of_lattice` (applied with `(t := …)`); this note does not build that repository, its own build decides. Files
+  under `NumLeanSpecialFunctions/NumLeanSpecialFunctions/`: `Mathlib/Rounding/DoubleRounding.lean:86`,
+  `Mathlib/Rounding/ErrorFreeGrid.lean:29`, `Mathlib/Rounding/Faithful.lean:163,196,200,214,216`,
+  `SpecialFunctions/Internal/Float32/Exp/Thresholds.lean:37`, `…/Float32/Log/Laws.lean:115,138`,
+  `…/Float64/Exp/Monotone.lean:256,257,766`, `…/Float64/Exp/Reduction.lean:331,332`, `…/Float64/Exp/Thresholds.lean:58`,
+  `…/Float64/Log/Laws.lean:98,121`, `…/Float64/Log/Poly.lean:166`, `…/Float64/Log/Reduction.lean:86`; and
+  `NumLeanSpecialFunctions/NumLeanSpecialFunctionsTests/Faithful.lean:45,91,104`.
+
+*Moved, same name* (checked with scratch files outside the repository, run with `lake env lean`, each importing the old module and
+`#check`ing the name at HEAD):
+
+| Name | Old module → new module | Does the old import still provide it? | Downstream |
+|---|---|---|---|
+| `NumLean.FinHTuple.ofEntry` | `NumLean.Data.FinHTuple.Fold` → `NumLean.Data.FinHTuple.Basic` | yes (`import NumLean.Data.FinHTuple.Fold` elaborates `#check @NumLean.FinHTuple.ofEntry`) | NumLeanOpenCL: `NumLeanOpenCL/Spec/ReduceSum.lean:131`; `NumLeanOpenCL/Spec/Reduce.lean:341,352,353`; `NumLeanOpenCL/Data/Ring/LawsReduce.lean:44,45`; `ai/notes/opencl_backend_plan.md:2537,2538` (prose); no change needed |
+| `NumLean.Tensor.getElem_reindex_of_fin`, `NumLean.Tensor.getElem_reindex_to_fin` | `NumLean.Data.Tensor.Map` → `NumLean.Data.Tensor.Reshape` (now for every element type) | yes (`import NumLean.Data.Tensor.Map`) | — |
+| `NumLean.instComplexTensorKernelOpsOfArrayType`, `NumLean.instLawfulComplexTensorKernelOpsOfArrayType` | `NumLean.Data.ArrayType.ComplexTensorKernel` (deleted) → `NumLean.Data.ArrayType.TensorKernel` | no: the module is gone; import `NumLean.Data.ArrayType.TensorKernel` (an `import NumLean` is unaffected) | — |
+| `NumLean.KernelExpr.isKernelLiteral`, `NumLean.KernelExpr.collectParamsOfTypes`, `NumLean.KernelExpr.assignParamVector` (meta) | `NumLean.Interfaces.Kernel.Compile` → `NumLean.Interfaces.Kernel.CompileMeta` | yes (`import NumLean.Interfaces.Kernel.Compile`) | — |
+| `NumLean.Rounding.OnGrid`, `OnGrid.zero`, `OnGrid.neg`, `OnGrid.add`, `OnGrid.sub`, `OnGrid.mul`, `OnGrid.mono` | `NumLean.Mathlib.Rounding.Nonoverlapping` → `NumLean.Mathlib.Rounding.BinaryFormat` | yes (`import NumLean.Mathlib.Rounding.Nonoverlapping`; `OnGrid.two_zpow_le_abs` stays in `Nonoverlapping`) | — |
+
+`NumLean.Tensor.lt_size_data` also moved, earlier in its file (same module, nothing to import).
+
+The private removals need nothing downstream: the ten `_fin` lemmas of `Equiv.lean` and `BatchConjMatMul.lean`
+(`getElem_matVecMul_fin`, `getElem_vecMatMul_fin`, `getElem_matMul_fin`, `getElem_gemmOut_fin`, …), the `IndexLemmas` section of
+`MatrixRounding.lean`, `Tensor.getExpectedTensorType` (the plan's `Notation.getExpectedTensorType`), the private
+`DoubleDouble.mulF_aux_t`/`mulF_aux_e`, `mul_aux_0..3`, `mul_aux_final` and `u_pow_le` (now the public
+`Rounding.dwTimesFP3_bound_*`, `dwTimesDW3_bound_*`), the private copy of `getElem_nat_reindex` in `ViewMatMul.lean`
+(`Tensor.getElem_nat_reindex` is now the one public statement), `VMul.dot_def`, and the private `eval_unitBatch_prod`,
+`toReal_star'`, `rnorm_eq_norm` (`SmallTensor.rnorm_eq_norm` is another declaration and stays),
+`zero_elementwiseLE_nat`, `neg_neg_exact`. They are private: no other repository can name them.
