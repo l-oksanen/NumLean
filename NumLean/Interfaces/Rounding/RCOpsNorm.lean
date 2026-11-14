@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Rounding.RCOps
+public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Mathlib.Rounding.Approx
 public import NumLean.Mathlib.Analysis.Normed.AbsBounds
 

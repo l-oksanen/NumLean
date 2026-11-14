@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Interfaces.ToReal
-public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 @[expose] public section

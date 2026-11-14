@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Rounding.Scalar
 
 @[expose] public section
 

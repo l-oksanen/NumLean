@@ -5,7 +5,7 @@ public import NumLean.Rounding.Internal.IEEE.Model.Fma
 public import NumLean.Rounding.Internal.IEEE.Model.Pack
 public import NumLean.Rounding.Internal.IEEE.Model.Compare
 public import NumLean.Rounding.Internal.IEEE.Model.Sqrt
-public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Rounding.Scalar
 
 @[expose] public section
 

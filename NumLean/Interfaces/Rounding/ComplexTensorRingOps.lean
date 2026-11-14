@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.Rounding.TensorRingOps
-public import NumLean.Interfaces.Rounding.RCOps
+public import NumLean.Rounding.Scalar
 
 @[expose] public section
 

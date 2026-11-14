@@ -970,7 +970,7 @@ this is the summary.
   - `toReal` comes from `ToReal R` (`NumLean/Interfaces/ToReal.lean`): the exact real number a value
     represents, `0` for `NaN` and `±∞`.
   - `u := unitRoundoff R = toReal machinePrec / 2` and
-    `η := underflowBound R = toReal minSubnormal / 2` (`NumLean/Interfaces/Rounding/ROps.lean`).
+    `η := underflowBound R = toReal minSubnormal / 2` (`NumLean/Rounding/Scalar.lean`).
     They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float64` (`Float64.unitRoundoff_eq_two_zpow`,
     `Float64.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at `Float32`
     (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
@@ -1004,7 +1004,7 @@ this is the summary.
     `Rounding.gemvUnderflow` (gemv and gemm), `Rounding.dotLoop` (the loop of products, with
     `Rounding.dotLoop_error_le` stating `let S` and `let T`, the exact and the absolute sum), and
     for complex scalars `cmulRelErr R = √2 γ 2`, `cmulAbsErr R = √2 (2 (1 + u) η)` and
-    `cdotAbsErr R N` (`NumLean/Interfaces/Rounding/RCOps.lean`). `Format.unitRoundoff` and
+    `cdotAbsErr R N` (`NumLean/Rounding/Scalar.lean`). `Format.unitRoundoff` and
     `Format.underflowBound` (`NumLean/Data/Scalars/IEEE/Basic.lean`) are the same constants for the
     model proofs.
 
@@ -1048,12 +1048,12 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     `toReal_floor`, `toReal_ceil`, `toReal_round`, `toReal_sub_floor`, `toReal_zero_add`,
     `floorInt_eq` and `cellIndex_eq` of `LawfulRoundingROps` (each says what `toReal` of the result
     is).
-  - Tiers 1 and 2 are the class `LawfulRoundingROps` (`NumLean/Interfaces/Rounding/ROps.lean`). Its
+  - Tiers 1 and 2 are the class `LawfulRoundingROps` (`NumLean/Rounding/Scalar.lean`). Its
     field `isRoundingModel : Rounding.IsRoundingModel toReal ROps.IsFinite ...`
     (`NumLean/Mathlib/Rounding/Model.lean`) holds the standard-model laws, `toReal 0 = 0` and the
     exactness of `0 + a`; the old names (`add_error_le`, `isFinite_add`, `toReal_zero_add`, ...) are
     theorems derived from it. Complex scalars use `LawfulRoundingRCOps`
-    (`NumLean/Interfaces/Rounding/RCOps.lean`); tensors use `LawfulRoundingTensorRingOps` and
+    (`NumLean/Rounding/Scalar.lean`); tensors use `LawfulRoundingTensorRingOps` and
     `LawfulRoundingComplexTensorRingOps` (`NumLean/Interfaces/Rounding/TensorRingOps.lean`,
     `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean`).
   - **Tier 3, the elementary functions** (`exp`, `log`, `sin`, `pow`, ...): `ElementaryFnAccuracy R`
@@ -1206,7 +1206,7 @@ their exactness; `IEEE/Pack.lean` has `toNat_one_append` and imports Batteries'
   - `ROps.floorInt` is model code, about 2 µs per element, so it stays off hot paths;
     `ROps.cellIndex` is the fast clamped index; its body is written once, as
     `IEEEBinary.cellIndex` (`IEEE/Floor.lean`), and `LawfulRoundingROps.cellIndex_eq_clamp_floor`
-    (`Interfaces/Rounding/ROps.lean`) says it is `Fin.clamp ⌊toReal x⌋₊ n` on finite `x`.
+    (`Rounding/ScalarLemmas.lean`) says it is `Fin.clamp ⌊toReal x⌋₊ n` on finite `x`.
 
 ### Trust
 

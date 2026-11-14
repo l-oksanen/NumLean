@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Rounding.Scalar
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
 

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.SmallTensor.Ops
-public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Rounding.Scalar
 
 /-!
 # Elementwise `min`, `max` and `abs` on `SmallTensor`

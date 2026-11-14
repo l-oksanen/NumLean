@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Map
-public import NumLean.Interfaces.Rounding.ROps
+public import NumLean.Rounding.Scalar
 public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
