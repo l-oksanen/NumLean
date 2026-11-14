@@ -76,7 +76,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.Rounding.IsBinaryFloat.sub_of_sterbenz
   NumLean.Rounding.isBinaryFloat_two_zpow
 
-/-! ### The bridge from `IEEEBinary` to the grid (`IEEE/Binary.lean`) -/
+/-! ### The bridge from `IEEEBinary` to the grid (`IEEE/Grid.lean`) -/
 
 #guard_axioms NumLean.IEEEBinary.isBinaryFloat_toReal
   NumLean.IEEEBinary.isNearestFloat_add
@@ -93,7 +93,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   Float.Model.UnpackedFloat.isNearestFloat_toReal_mul
   Float.Model.UnpackedFloat.isNearestFloat_toReal_roundWithAccuracy
 
-/-! ### FMA: the model function and its law (`IEEE/Model/Fma.lean`, `IEEE/Binary.lean`) -/
+/-! ### FMA: the model function and its law (`IEEE/Model/Fma.lean`, `IEEE/Fma.lean`) -/
 
 #guard_axioms Float.Model.UnpackedFloat.fma_spec
   Float.Model.UnpackedFloat.fma_finite_spec
@@ -108,7 +108,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.instIEEEBinaryFloat64
   NumLean.instIEEEBinaryFloat32
 
-/-! ### Exact scaling by `2^k` (`IEEE/Binary.lean`, `IEEE/Exact.lean`) -/
+/-! ### Exact scaling by `2^k` (`IEEE/TwoPow.lean`, `IEEE/Exact.lean`) -/
 
 #guard_axioms NumLean.IEEEBinary.toReal_twoPow
   NumLean.IEEEBinary.isFinite_twoPow

@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Rounding.Internal.IEEE.Binary
+public import NumLean.Rounding.Internal.IEEE.Literals
+public import NumLean.Rounding.Internal.IEEE.OfIEEEBinary
 public import NumLean.Data.Scalars.Float32.Algebra
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Tactic.IntervalCases
@@ -14,7 +16,7 @@ public import NumLean.Interfaces.Rounding
 `Float32` is IEEE 754 `binary32` through Lean core's logical model `Float32.Model`: the instance of
 `IEEEBinary` below, whose fields are `rfl` unfoldings of `x.toModel.unpack`. The exact value
 `toReal`, the standard model, the exact operations, the constants and the rounding family are then
-the generic ones of `NumLean.IEEEBinary` (`NumLean/Data/Scalars/IEEE/Binary.lean`), and
+the generic ones of `NumLean.IEEEBinary` (`NumLean/Rounding/Internal/IEEE/Binary.lean` and its neighbours), and
 `LawfulRoundingROps Float32` is `LawfulRoundingROps.ofIEEEBinary`.
 
 What stays here is per type: the numeric values `u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`, the decimal literals

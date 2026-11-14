@@ -1173,7 +1173,7 @@ reference functions that Mathlib lacks (`realAtan2`, `realCbrt`, `realRound`, `c
 operations, floor, `OfScientific`, `sqrt`) are in `NumLean/Data/Scalars/IEEE/`, generic in the
 format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`, the `Sign` and `Format` lemmas and the
 constants `Format.unitRoundoff`/`Format.underflowBound`. `IEEE/Exact.lean` has the exactness lemmas
-on the layer (`scaleB`: exact scaling by `2^k`, with the constant `twoPow F k` of `Binary.lean`, and
+on the layer (`scaleB`: exact scaling by `2^k`, with the constant `twoPow F k` of `TwoPow.lean`, and
 `sterbenz`); `IEEE/OfBits.lean` has `toReal (ofBits b)` as the rational read off the sign, exponent
 and mantissa fields (`Float64.toReal_ofBits`: `toReal (Float.ofBits b) = bitsValue64 b`);
 `IEEE/ErrorFree.lean` has the error-free transformations `fastTwoSum`, `twoSum`, `twoProd` and the
@@ -1276,7 +1276,7 @@ At `Float64`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `
 overflow is `|exact| ≤ maxFinite F`; an underflow hypothesis appears only where the classical
 proof needs one; format conditions such as `3 ≤ precision F` are explicit. Statements name their
 results with `let`. The full list is in the layer docstring of
-`NumLean/Data/Scalars/IEEE/Binary.lean` ("Hypotheses of the exactness lemmas").
+`NumLean/Rounding/Internal/IEEE/Grid.lean` ("Hypotheses of the exactness lemmas").
 
 **How a kernel uses them.**
 

@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Rounding.Internal.IEEE.Binary
+public import NumLean.Rounding.Internal.IEEE.Grid
+public import NumLean.Rounding.Internal.IEEE.TwoPow
 @[expose] public section
 
 /-!
@@ -8,13 +10,13 @@ public import NumLean.Rounding.Internal.IEEE.Binary
 
 Statements of the form "this operation is exact under these hypotheses", generic in
 `[ROps F] [IEEEBinary F]`, proved from the grid vocabulary of `Mathlib/Rounding/BinaryFormat.lean`
-and the transport of `Binary.lean` (`toReal_mul_of_isBinaryFloat`, …). The hypotheses are on
-`toReal` values and on finiteness (plan rule 3): no overflow is `|exact| ≤ maxFinite F`, no loss to
+and the transport of `Grid.lean` (`toReal_mul_of_isBinaryFloat`, …). The hypotheses are on
+`toReal` values and on finiteness (the conventions of `Grid.lean`): no overflow is `|exact| ≤ maxFinite F`, no loss to
 the subnormals is `minNormal F ≤ |exact|` (or a result that is zero).
 
 ## Scaling by a power of two
 
-`scaleB x k` is `x * 2^k`, with `2^k` the constant `twoPow F k` (`Binary.lean`). `toReal_scaleB`: it
+`scaleB x k` is `x * 2^k`, with `2^k` the constant `twoPow F k` (`TwoPow.lean`). `toReal_scaleB`: it
 is exact when `2^k` is a finite float (`TwoPowInRange F k`), the exact result does not exceed
 `maxFinite F`, and either `k ≥ 0` (scaling up cannot lose bits), or `x` is zero, or the result is a
 normal number (`minNormal F ≤ |toReal x * 2^k|`, so that no significant bit is shifted below

@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Rounding.Internal.IEEE.Exact
+public import NumLean.Rounding.Internal.IEEE.ExactOps
+public import NumLean.Rounding.Internal.IEEE.Fma
 public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 public import NumLean.Mathlib.Rounding.Nonoverlapping
 @[expose] public section
@@ -27,11 +29,11 @@ the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.
   `a`, `b` is kept (`onGrid_twoSum`), and `t` lies below the last bit of `s` (`belowGrid_twoSum`).
 * `twoProd a b` (FMA based): `p = a * b`, `e = fma a b (-p)`.
 
-The hypotheses are on `toReal` values (plan rule 3): operands finite; no overflow; for `twoProd`
+The hypotheses are on `toReal` values (the conventions of `Grid.lean`): operands finite; no overflow; for `twoProd`
 no underflow of the product, `exactProductBound F ≤ |a b|` (or `a b = 0`). Fast2Sum and TwoSum are
 exact **also with subnormals**: additions in the underflow range are exact, so no hypothesis on
 the size of the result is needed. The proofs are in the pure-ℝ grid vocabulary
-(`NumLean/Mathlib/Rounding/ErrorFreeGrid.lean`), transported by the bridge of `Binary.lean`.
+(`NumLean/Mathlib/Rounding/ErrorFreeGrid.lean`), transported by the bridge of `Grid.lean`.
 -/
 
 namespace NumLean.IEEEBinary
