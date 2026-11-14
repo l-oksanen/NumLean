@@ -2,8 +2,8 @@ module
 
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.SliceNotation
-public import NumLean.Data.Scalars.Float64
-public import NumLean.Data.Scalars.Float64.RealModel
+public import NumLean.Scalar.Float64
+public import NumLean.Scalar.Internal.Float64.RealModel
 
 @[expose] public section
 

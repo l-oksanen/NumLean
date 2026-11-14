@@ -313,6 +313,12 @@ tree recorded.
   `Scalar/Internal/Real/{HasFlatRepr,RealModel}.lean`.
 - `Scalar/Real.lean` cannot import the storage instances (they import it), so its module docstring
   lists them, and the rounding instances of `Rounding/Instances.lean`.
+- Concrete-scalar tier-1 files (`Scalar/Float64.lean`, `Scalar/Float32.lean`) declare nothing: the type is in
+  `Internal/<S>/Basic.lean` (phase text). They show the type in the docstring, list the instances and import
+  the internal files.
+- `Data/Scalars/FastLiterals.lean` stays until the lakefile may follow (Phase 7): it is the root of a
+  precompiled `lean_lib`.
+- `Scalar/Integers.lean` is tier 1 as a whole.
 
 ## Phase 3: `Index/` and `Loop/`
 

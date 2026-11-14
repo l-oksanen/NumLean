@@ -7,12 +7,12 @@ public import NumLean.Algorithms.LogSumExp
 public import NumLean.Rounding.Algorithms
 public meta import NumLean
 public meta import NumLean.Data.Tensor.MaxEntry
-public import NumLean.Data.Scalars.Float32.RealModel
-public meta import NumLean.Data.Scalars.Float32.RealModel
-public import NumLean.Data.Scalars.Float32.Algebra
-public meta import NumLean.Data.Scalars.Float32.Algebra
-public import NumLean.Data.Scalars.Float32.HasFlatRepr
-public meta import NumLean.Data.Scalars.Float32.HasFlatRepr
+public import NumLean.Scalar.Internal.Float32.RealModel
+public meta import NumLean.Scalar.Internal.Float32.RealModel
+public import NumLean.Scalar.Internal.Float32.Algebra
+public meta import NumLean.Scalar.Internal.Float32.Algebra
+public import NumLean.Scalar.Internal.Float32.HasFlatRepr
+public meta import NumLean.Scalar.Internal.Float32.HasFlatRepr
 
 @[expose] public section
 

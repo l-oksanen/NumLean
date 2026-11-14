@@ -1,12 +1,14 @@
 module
 
 public import NumLean.Data.Scalars.FastLiterals
-public import NumLean.Data.Scalars.Float32.Floor
+public import NumLean.Scalar.Internal.Float32.Floor
 public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Algebra.Normed
 public import NumLean.Algebra.Module
 public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.ROps
+
+/-! The casts, powers, scalar multiplications and the `RCOps`/`ROps` binding table of `Float32`. Internal to `Scalar/Float32.lean`, which lists the instances. -/
 
 @[expose] public section
 

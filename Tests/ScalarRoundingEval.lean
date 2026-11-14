@@ -1,10 +1,10 @@
 module
 
 public import NumLean.Data.Scalars.Complex64.Algebra
-public import NumLean.Data.Scalars.Float32.Algebra
+public import NumLean.Scalar.Internal.Float32.Algebra
 public import NumLean.Scalar.Real
 public meta import NumLean.Data.Scalars.Complex64.Algebra
-public meta import NumLean.Data.Scalars.Float32.Algebra
+public meta import NumLean.Scalar.Internal.Float32.Algebra
 public meta import NumLean.Scalar.Real
 public import Tests.Util
 public meta import Tests.Util

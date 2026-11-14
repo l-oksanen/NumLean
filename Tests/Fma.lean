@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Data.Scalars.Float64.Basic
-public import NumLean.Data.Scalars.Float32.Basic
-public meta import NumLean.Data.Scalars.Float64.Basic
-public meta import NumLean.Data.Scalars.Float32.Basic
+public import NumLean.Scalar.Internal.Float64.Basic
+public import NumLean.Scalar.Internal.Float32.Basic
+public meta import NumLean.Scalar.Internal.Float64.Basic
+public meta import NumLean.Scalar.Internal.Float32.Basic
 
 /-!
 # Tests of core's `Float.fma` and `Float32.fma`

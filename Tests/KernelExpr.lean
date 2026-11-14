@@ -1,12 +1,12 @@
 module
 
 public import NumLean
-public meta import NumLean.Data.Scalars.Float64.RealModel
+public meta import NumLean.Scalar.Internal.Float64.RealModel
 public meta import NumLean.Interfaces.Kernel.Expr
 public meta import NumLean.Interfaces.Kernel.CExpr
-public meta import NumLean.Data.Scalars.Float64.CNames
-public meta import NumLean.Data.Scalars.Float32.CNames
-public meta import NumLean.Data.Scalars.Float32.Algebra
+public meta import NumLean.Scalar.Internal.Float64.CNames
+public meta import NumLean.Scalar.Internal.Float32.CNames
+public meta import NumLean.Scalar.Internal.Float32.Algebra
 
 @[expose] public section
 

@@ -90,7 +90,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
   - **Packed integer arrays** are `Buffer UInt8/16/32/64` and `Buffer Int8/16/32/64`: the `ByteRepr`
     instances are in `NumLean/Data/ByteRepr/Scalars.lean`, the `ArrayType` instance is the generic
     one of `NumLean/Data/Buffer/ArrayType.lean`, and their tensors (`UInt64^[n]` and so on) come
-    through the `HasDefaultFlatRepr` instances of `NumLean/Data/Scalars/Integers.lean`. NumLean has
+    through the `HasDefaultFlatRepr` instances of `NumLean/Scalar/Integers.lean`. NumLean has
     no `*Array` scalar types of its own (`USizeArray`, `Int32Array` and `Int64Array` were removed;
     the replacements are in the removed-names table of `ai/notes/gaps_g2b_plan.md`). Indices and
     offsets are `UInt64` (plan rule 5; `UInt64.toUSize` is free on 64-bit targets):
@@ -375,7 +375,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     does not copy it), hence no uninitialised byte is read and every byte is written. Pinned by
     `Tests/GemmBatchConj.lean` and `Tests/MatMulNoFill.lean` (bit-equality with the generic path
     and the references, and the IR check: one allocation, no fill).
-  - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and
+  - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Scalar/Internal/Float64/Floor.lean`) and
     the `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic
     `NumLean/Rounding/Internal/IEEE/Model/Floor.lean`, the functions themselves in

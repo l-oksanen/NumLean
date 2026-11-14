@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Data.Scalars.Complex32.Basic
-public import NumLean.Data.Scalars.Float32.Algebra
-public import NumLean.Data.Scalars.Float32.Basic
+public import NumLean.Scalar.Internal.Float32.Algebra
+public import NumLean.Scalar.Internal.Float32.Basic
 public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.ScalarOf
 public import Mathlib.Analysis.InnerProductSpace.Defs

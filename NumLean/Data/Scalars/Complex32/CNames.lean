@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.Complex32.Basic
-public import NumLean.Data.Scalars.Float32.CNames
+public import NumLean.Scalar.Internal.Float32.CNames
 public import NumLean.Interfaces.Kernel.ComplexCExpr
 
 /-!

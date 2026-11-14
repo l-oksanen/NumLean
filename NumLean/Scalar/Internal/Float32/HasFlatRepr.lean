@@ -7,6 +7,8 @@ public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorScatter
 
+/-! `HasDefaultFlatRepr Float32` with `Buffer Float32` storage and the tensor instances at it. Internal to `Scalar/Float32.lean`, which lists the instances. -/
+
 @[expose] public section
 
 namespace NumLean

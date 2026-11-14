@@ -1,9 +1,11 @@
 module
 
-public import NumLean.Data.Scalars.Float32.HasFlatRepr
-public import NumLean.Data.Scalars.Float32.Algebra
+public import NumLean.Scalar.Internal.Float32.HasFlatRepr
+public import NumLean.Scalar.Internal.Float32.Algebra
 public import NumLean.Scalar.Model
 public import NumLean.Data.Buffer.TensorKernel
+
+/-! `RealModelOps Float32 (Buffer Float32)`. Internal to `Scalar/Float32.lean`, which lists the instances. -/
 
 @[expose] public section
 

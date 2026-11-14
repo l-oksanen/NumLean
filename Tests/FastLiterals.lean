@@ -2,8 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean.Data.Scalars.FastLiterals
-public meta import NumLean.Data.Scalars.Float64.Algebra
-public meta import NumLean.Data.Scalars.Float32.Algebra
+public meta import NumLean.Scalar.Internal.Float64.Algebra
+public meta import NumLean.Scalar.Internal.Float32.Algebra
 public meta import NumLean.Data.Scalars.Complex64.Algebra
 public meta import NumLean.Data.Scalars.Complex32.Algebra
 

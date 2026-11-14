@@ -1,14 +1,14 @@
 module
 
-public import NumLean.Data.Scalars.Float64.Algebra
-public import NumLean.Data.Scalars.Float64.Floor
-public import NumLean.Data.Scalars.Float32.Algebra
-public import NumLean.Data.Scalars.Float32.Floor
-public meta import NumLean.Data.Scalars.Float64.Floor
-public meta import NumLean.Data.Scalars.Float32.Floor
+public import NumLean.Scalar.Internal.Float64.Algebra
+public import NumLean.Scalar.Internal.Float64.Floor
+public import NumLean.Scalar.Internal.Float32.Algebra
+public import NumLean.Scalar.Internal.Float32.Floor
+public meta import NumLean.Scalar.Internal.Float64.Floor
+public meta import NumLean.Scalar.Internal.Float32.Floor
 
 /-!
-# Tests of `NumLean.Data.Scalars.Float{64,32}.Floor`
+# Tests of `NumLean.Scalar.Internal.Float{64,32}.Floor`
 
 Three kinds of test:
 

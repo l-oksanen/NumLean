@@ -5,6 +5,13 @@ public import NumLean.Data.Tensor.Basic
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Algebra.Ring
 
+/-!
+# Integer scalars
+
+`SemiringOps UInt8` and the `HasDefaultFlatRepr` instances that store tensors of the fixed-width
+integer types in packed `Buffer`s.
+-/
+
 @[expose] public section
 
 namespace NumLean

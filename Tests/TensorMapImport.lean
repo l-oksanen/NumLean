@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Map
-public import NumLean.Data.Scalars.Float64.RealModel
+public import NumLean.Scalar.Internal.Float64.RealModel
 public import NumLean.Scalar.Internal.Real.RealModel
 
 /-!

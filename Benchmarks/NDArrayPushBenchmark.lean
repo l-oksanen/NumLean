@@ -1,5 +1,5 @@
 import NumLean.Data.Tensor.NDArray
-import NumLean.Data.Scalars.Float64.HasFlatRepr
+import NumLean.Scalar.Internal.Float64.HasFlatRepr
 
 /-!
 `NDArray.push` against `ArrayType.push` on `Buffer Float` and `FloatArray.push`: build an array of

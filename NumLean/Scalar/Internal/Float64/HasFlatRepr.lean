@@ -1,11 +1,13 @@
 module
 
 public import NumLean.Data.Buffer
-public import NumLean.Data.Scalars.Float64.Basic
+public import NumLean.Scalar.Internal.Float64.Basic
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorScatter
+
+/-! `HasDefaultFlatRepr Float64` with `Buffer Float64` storage and the tensor instances at it. Internal to `Scalar/Float64.lean`, which lists the instances. -/
 
 @[expose] public section
 

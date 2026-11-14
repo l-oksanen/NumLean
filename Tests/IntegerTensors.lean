@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.Integers
+public import NumLean.Scalar.Integers
 public import NumLean.Data.Tensor.Basic
 public import Tests.Util
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.Float64
+public import NumLean.Scalar.Float64
 
 @[expose] public section
 

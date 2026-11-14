@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public meta import NumLean.Data.Scalars.Float64.RealModel
+public meta import NumLean.Scalar.Internal.Float64.RealModel
 public meta import NumLean.Interfaces.Kernel.ComplexExpr
 public meta import NumLean.Data.Scalars.Complex64.Algebra
 public meta import NumLean.Data.Scalars.Complex64.CNames

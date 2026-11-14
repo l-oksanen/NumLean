@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.ByteRepr.Native
-public import NumLean.Data.Scalars.Float64.Basic
+public import NumLean.Scalar.Internal.Float64.Basic
 public import Batteries.Data.Float.Lemmas
 
 /-!

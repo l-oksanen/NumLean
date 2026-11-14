@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.Float32
-public meta import NumLean.Data.Scalars.Float32
+public import NumLean.Scalar.Float32
+public meta import NumLean.Scalar.Float32
 public import NumLean.Data.Tensor.Algebra.Ops
 public meta import NumLean.Data.Tensor.Algebra.Ops
 

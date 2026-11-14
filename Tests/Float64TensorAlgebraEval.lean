@@ -2,8 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Model
-public meta import NumLean.Data.Scalars.Float64.Algebra
-public meta import NumLean.Data.Scalars.Float64.RealModel
+public meta import NumLean.Scalar.Internal.Float64.Algebra
+public meta import NumLean.Scalar.Internal.Float64.RealModel
 public meta import NumLean.Data.Tensor.Algebra.Ops
 public meta import NumLean.Data.Tensor.Algebra.VMul
 public import Tests.Util

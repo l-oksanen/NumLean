@@ -3,6 +3,8 @@ module
 public import Init.Data.Float.Float32
 public import Init.Data.Float.Model.Float32
 
+/-! The `NumLean.Float32` helpers (`unpack`, `pack`, `signBit`, `copySign`) on core's `Float32`. Internal to `Scalar/Float32.lean`, which lists the instances. -/
+
 @[expose] public section
 
 namespace NumLean.Float32
