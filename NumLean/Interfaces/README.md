@@ -1057,7 +1057,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     `LawfulRoundingComplexTensorRingOps` (`NumLean/Interfaces/Rounding/TensorRingOps.lean`,
     `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean`).
   - **Tier 3, the elementary functions** (`exp`, `log`, `sin`, `pow`, ...): `ElementaryFnAccuracy R`
-    (`NumLean/Interfaces/Rounding/Elem.lean`), with one `ulpBudget` per function. It is an
+    (`NumLean/Rounding/ElementaryFn.lean`), with one `ulpBudget` per function. It is an
     assumption and has no `Float64` or `Float32` instance, because core calls opaque libm. Theorems
     that use these functions take `[ElementaryFnAccuracy Float64]` as a hypothesis. `ℝ` is an
     instance with budget `0`.

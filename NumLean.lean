@@ -127,6 +127,8 @@ public import NumLean.Rounding.Internal.IEEE.OfIEEEBinary
 public import NumLean.Rounding.Internal.IEEE.RoundingFamily
 public import NumLean.Rounding.Internal.IEEE.StandardModel
 public import NumLean.Rounding.Internal.IEEE.TwoPow
+public import NumLean.Rounding.ElementaryFn
+public import NumLean.Rounding.ElementaryFnLemmas
 public import NumLean.Rounding.Scalar
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Scalar.Internal.FloatModel
@@ -281,7 +283,6 @@ public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.Rounding
 public import NumLean.Interfaces.Rounding.ComplexTensorRingOps
-public import NumLean.Interfaces.Rounding.Elem
 public import NumLean.Interfaces.Rounding.RCOpsLoop
 public import NumLean.Interfaces.Rounding.RCOpsNorm
 public import NumLean.Interfaces.Rounding.TensorRingOps

@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Data.Scalars.Real.Algebra
-public import NumLean.Interfaces.Rounding
+public import NumLean.Rounding.ElementaryFnLemmas
+public import NumLean.Rounding.ScalarLemmas
 
 @[expose] public section
 
