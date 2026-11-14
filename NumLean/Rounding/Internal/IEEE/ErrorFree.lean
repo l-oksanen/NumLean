@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.Exact
+public import NumLean.Rounding.Internal.IEEE.Exact
 public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 public import NumLean.Mathlib.Rounding.Nonoverlapping
 @[expose] public section

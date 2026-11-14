@@ -1,10 +1,10 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.Floor
-public import NumLean.Data.Scalars.IEEE.Fma
-public import NumLean.Data.Scalars.IEEE.Pack
-public import NumLean.Data.Scalars.IEEE.Compare
-public import NumLean.Data.Scalars.IEEE.Sqrt
+public import NumLean.Rounding.Internal.IEEE.Floor
+public import NumLean.Rounding.Internal.IEEE.Fma
+public import NumLean.Rounding.Internal.IEEE.Pack
+public import NumLean.Rounding.Internal.IEEE.Compare
+public import NumLean.Rounding.Internal.IEEE.Sqrt
 public import NumLean.Interfaces.Rounding.ROps
 public import NumLean.Mathlib.Rounding.Gamma
 

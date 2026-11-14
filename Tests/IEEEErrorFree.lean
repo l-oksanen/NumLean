@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.ErrorFree
-public import NumLean.Data.Scalars.IEEE.OfBits
+public import NumLean.Rounding.Internal.IEEE.ErrorFree
+public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
-public meta import NumLean.Data.Scalars.IEEE.ErrorFree
-public meta import NumLean.Data.Scalars.IEEE.OfBits
+public meta import NumLean.Rounding.Internal.IEEE.ErrorFree
+public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
 

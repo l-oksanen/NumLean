@@ -3,12 +3,12 @@ module
 public import NumLean.Data.Scalars.AdaptiveFloat
 public import NumLean.Data.SmallTensor.Notation
 public import NumLean.Data.SmallTensor.Det
-public import NumLean.Data.Scalars.IEEE.OfBits
+public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.AdaptiveFloat
 public meta import NumLean.Data.SmallTensor.Notation
 public meta import NumLean.Data.SmallTensor.Det
-public meta import NumLean.Data.Scalars.IEEE.OfBits
+public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 
 /-!

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.AdaptiveFloat.Within
-public import NumLean.Data.Scalars.IEEE.OfBits
+public import NumLean.Rounding.Internal.IEEE.OfBits
 @[expose] public section
 
 /-!

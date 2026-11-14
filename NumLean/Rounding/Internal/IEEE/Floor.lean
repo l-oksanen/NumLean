@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.OfScientific
+public import NumLean.Rounding.Internal.IEEE.OfScientific
 public import Init.Data.Float.Model.Unpacked.Round
 public import Mathlib.Data.Rat.Floor
 public import NumLean.Mathlib.Data.Int.Abs

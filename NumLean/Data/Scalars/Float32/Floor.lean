@@ -3,8 +3,8 @@ module
 public import Init.Data.Float.Float32
 public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.Float32.Basic
-public import NumLean.Data.Scalars.IEEE.Floor
-public import NumLean.Data.Scalars.IEEE.OfUnpacked
+public import NumLean.Rounding.Internal.IEEE.Floor
+public import NumLean.Rounding.Internal.IEEE.OfUnpacked
 
 /-!
 # Exact `floor`/`ceil`/`round` on `Float32`

@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.Exact
+public import NumLean.Rounding.Internal.IEEE.Exact
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
-public meta import NumLean.Data.Scalars.IEEE.Exact
+public meta import NumLean.Rounding.Internal.IEEE.Exact
 public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
 

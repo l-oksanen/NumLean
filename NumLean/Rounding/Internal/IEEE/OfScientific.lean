@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.Ops
+public import NumLean.Rounding.Internal.IEEE.Ops
 @[expose] public section
 
 /-!

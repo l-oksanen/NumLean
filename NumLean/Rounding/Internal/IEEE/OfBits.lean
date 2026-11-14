@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.Pack
-public import NumLean.Data.Scalars.IEEE.Binary
+public import NumLean.Rounding.Internal.IEEE.Pack
+public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
 @[expose] public section

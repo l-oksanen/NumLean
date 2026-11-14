@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.Binary
+public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Data.Scalars.Float32.Algebra
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Tactic.IntervalCases

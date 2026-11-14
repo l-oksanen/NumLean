@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Data.Buffer
-public import NumLean.Data.Scalars.IEEE.ErrorFree
-public import NumLean.Data.Scalars.IEEE.OfBits
+public import NumLean.Rounding.Internal.IEEE.ErrorFree
+public import NumLean.Rounding.Internal.IEEE.OfBits
 @[expose] public section
 
 /-!

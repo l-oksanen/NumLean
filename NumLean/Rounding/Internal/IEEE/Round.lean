@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.IEEE.Basic
-public import NumLean.Data.Scalars.IEEE.Mantissa
+public import NumLean.Rounding.Internal.IEEE.Basic
+public import NumLean.Rounding.Internal.IEEE.Mantissa
 public import NumLean.Mathlib.Data.Nat.Log2
 public import NumLean.Mathlib.Rounding.BinaryFormat
 @[expose] public section
