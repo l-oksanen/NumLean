@@ -1,10 +1,10 @@
 module
 
-public import NumLean.Rounding.Internal.IEEE.Floor
-public import NumLean.Rounding.Internal.IEEE.Fma
-public import NumLean.Rounding.Internal.IEEE.Pack
-public import NumLean.Rounding.Internal.IEEE.Compare
-public import NumLean.Rounding.Internal.IEEE.Sqrt
+public import NumLean.Rounding.Internal.IEEE.Model.Floor
+public import NumLean.Rounding.Internal.IEEE.Model.Fma
+public import NumLean.Rounding.Internal.IEEE.Model.Pack
+public import NumLean.Rounding.Internal.IEEE.Model.Compare
+public import NumLean.Rounding.Internal.IEEE.Model.Sqrt
 public import NumLean.Interfaces.Rounding.ROps
 public import NumLean.Mathlib.Rounding.Gamma
 
@@ -620,7 +620,7 @@ theorem toReal_twoPow {k : ℤ} (hk : TwoPowInRange F k) : toReal (twoPow F k) =
 /-! ## Fused multiply-add
 
 `IEEEBinary.fma a b c` is `a * b + c` rounded **once**: the model function
-`UnpackedFloat.fma` (`IEEE/Fma.lean`). It is a field of `IEEEBinary` and not of `ROps`: its only
+`UnpackedFloat.fma` (`IEEE/Model/Fma.lean`). It is a field of `IEEEBinary` and not of `ROps`: its only
 law is the single rounding of the exact value, a statement about the model that has no meaning at
 `ℝ` (where it would be `a * b + c`) and that no literal equation can express, so `ROps` and
 `LawfulRoundingROps` do not change, and a kernel that wants `fma` is generic in `[IEEEBinary F]`,

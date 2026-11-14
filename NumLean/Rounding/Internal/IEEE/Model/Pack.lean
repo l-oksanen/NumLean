@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Rounding.Internal.IEEE.Round
+public import NumLean.Rounding.Internal.IEEE.Model.Round
 public import Init.Data.Float.Model.Float
 public import Batteries.Data.Float.Lemmas
 @[expose] public section

@@ -93,7 +93,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   Float.Model.UnpackedFloat.isNearestFloat_toReal_mul
   Float.Model.UnpackedFloat.isNearestFloat_toReal_roundWithAccuracy
 
-/-! ### FMA: the model function and its law (`IEEE/Fma.lean`, `IEEE/Binary.lean`) -/
+/-! ### FMA: the model function and its law (`IEEE/Model/Fma.lean`, `IEEE/Binary.lean`) -/
 
 #guard_axioms Float.Model.UnpackedFloat.fma_spec
   Float.Model.UnpackedFloat.fma_finite_spec

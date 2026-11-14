@@ -11,7 +11,7 @@ public import NumLean.Scalar.Internal.FloatModel
 
 The model functions `UnpackedFloat.floorToIntegral`/`ceilToIntegral`/`roundToIntegral` and
 `floorInt`/`ceilInt`/`roundInt` are defined in `NumLean/Scalar/Internal/FloatModel.lean`, which
-this file imports; their exactness is proved in `NumLean/Rounding/Internal/IEEE/Floor.lean`. Each
+this file imports; their exactness is proved in `NumLean/Rounding/Internal/IEEE/Model/Floor.lean`. Each
 definition here is a one-line use of `IEEEBinary.ofUnpacked₁` (same file) with `Float64.unpack`/`pack` (`Float64/Basic.lean`).
 
 * `NumLean.Float64.exactFloor`, `exactCeil`, `exactRound`: logical body is the model function; the

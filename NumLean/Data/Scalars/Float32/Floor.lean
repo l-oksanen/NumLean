@@ -10,7 +10,7 @@ public import NumLean.Scalar.Internal.FloatModel
 
 `exactFloor`/`exactCeil`/`exactRound` on `Float32` are the model functions of
 `NumLean/Scalar/Internal/FloatModel.lean` in `Format.binary32` (their exactness is proved in
-`NumLean/Rounding/Internal/IEEE/Floor.lean`), each a one-line use of `IEEEBinary.ofUnpacked₁`
+`NumLean/Rounding/Internal/IEEE/Model/Floor.lean`), each a one-line use of `IEEEBinary.ofUnpacked₁`
 (same file) with `Float32.unpack`/`pack` (`Float32/Basic.lean`). The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float64`, a
 bit-manipulation path on `toBits : UInt32` that could be proved equal to the body is slower
 (`Benchmarks/FloorBenchmark.lean`, rule 7 of the rounding plan), so the C call stays.
