@@ -654,6 +654,12 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
 
 - **G1** five copies of one result-spec structure (`GrowAllSpec`, `SumSpec`, `ScaleSpec`, `MulInvariant`,
   `MulSpec`): one `ExactResult`.
+  **Done** (s2, part 1): `AdaptiveFloat.ExactResult (g) (value bound) (maxSize) (s)` in `Within.lean`, right after
+  `Within`, with the field names and order of the old structures. Removed public names:
+  `AdaptiveFloat.GrowAllSpec`, `SumSpec` (Sum), `ScaleSpec`, `MulSpec` (Mul). Changed statements (hypotheses
+  unchanged): `growAll_spec`, `sum_bound`, `scale_spec`, `mul_bound` conclude with `ExactResult` and the old
+  values/bounds/sizes spelled out as arguments; their docstrings carry the old structures' sentences.
+  `MulInvariant` stays until s3. Lean files +41/-69 lines.
 - **G2** the `det` and `perm` proofs at `AdaptiveFloat` are copy-paste pairs: one signed-fold lemma and
   `laplaceFn_spec`. `sumAll_spec` stays (SciLeanGeometry uses it).
 - **G4** rank-1/2 index helpers in three vocabularies (`FinHTuple.ofFin/toFin`, `ix1`, `toFin1/toFin2`,

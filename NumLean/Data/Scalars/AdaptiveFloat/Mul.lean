@@ -168,21 +168,6 @@ theorem magSum_scaleParts_le {l : List F} {b : F} (hb : ROps.IsFinite b)
 
 /-! ### `scale_spec` -/
 
-/-- What `scale e b` guarantees on the grid `2 ^ g`: the result `s` is nonoverlapping, on the grid,
-exact, within the magnitude bound `growFactor F ^ (2 * e.size + 1) * (e.magSum * |b|)`, and has at
-most `2 * e.size` components. -/
-structure ScaleSpec (e : AdaptiveFloat F) (b : F) (g : ℤ) (s : AdaptiveFloat F) : Prop where
-  /-- the components of the result are nonoverlapping -/
-  nonoverlapping : s.Nonoverlapping
-  /-- the components of the result are on the grid `2 ^ g` -/
-  onGrid : ∀ x ∈ s.values, Rounding.OnGrid g x
-  /-- the value is exact -/
-  eval_eq : s.eval = e.eval * toReal b
-  /-- the magnitude sum is at most `growFactor F ^ (2 * e.size + 1)` times that of the products -/
-  magSum_le : s.magSum ≤ growFactor F ^ (2 * e.size + 1) * (e.magSum * |toReal b|)
-  /-- there are at most two components per component of `e` -/
-  size_le : s.size ≤ 2 * e.size
-
 /-- **`scale` is exact and graded.** If `e` is `Within U₁ g₁`, `b` is a finite float of magnitude
 at most `2 ^ U₂` on the grid `2 ^ g₂`, the products are above the exact range
 (`ProductExact F (g₁ + g₂)`), the magnitude fits (`FitsMargin`) and the `2 * e.size + 1` calls of
@@ -192,7 +177,9 @@ at most `2 ^ U₂` on the grid `2 ^ g₂`, the products are above the exact rang
 theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
     (hb : ROps.IsFinite b) (hbU : |toReal b| ≤ 2 ^ U₂) (hbg : Rounding.OnGrid g₂ (toReal b))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
-    (hk : GrowBudget F (2 * e.size + 1)) : ScaleSpec e b (g₁ + g₂) (scale e b) := by
+    (hk : GrowBudget F (2 * e.size + 1)) :
+    ExactResult (g₁ + g₂) (e.eval * toReal b)
+      (growFactor F ^ (2 * e.size + 1) * (e.magSum * |toReal b|)) (2 * e.size) (scale e b) := by
   have hc : 1 ≤ growFactor F := one_le_growFactor
   have hcpow := hk.growFactor_pow_le
   have hmem : ∀ x ∈ e.toList, |toReal x| ≤ 2 ^ U₁ := fun x hx =>
@@ -380,26 +367,18 @@ theorem mulInvariant_mulFold {e acc : AdaptiveFloat F} {l : List F} {U₁ U₂ g
     rw [heval', heval, List.map_cons, List.sum_cons]
     ring
 
-/-- What `mul e f` guarantees on the grid `2 ^ g`: the result `s` is nonoverlapping, on the grid,
-exact, within the magnitude bound `growFactor F ^ (4 * e.size * f.size + 1) * (e.magSum * f.magSum)`,
-and has at most `2 * e.size * f.size` components. -/
-structure MulSpec (e f : AdaptiveFloat F) (g : ℤ) (s : AdaptiveFloat F) : Prop where
-  /-- the components of the result are nonoverlapping -/
-  nonoverlapping : s.Nonoverlapping
-  /-- the components of the result are on the grid `2 ^ g` -/
-  onGrid : ∀ x ∈ s.values, Rounding.OnGrid g x
-  /-- the value is exact -/
-  eval_eq : s.eval = e.eval * f.eval
-  /-- the magnitude sum is that of the products, up to the growth of the `grow` calls -/
-  magSum_le : s.magSum ≤ growFactor F ^ (4 * e.size * f.size + 1) * (e.magSum * f.magSum)
-  /-- there are at most two components per pair of components -/
-  size_le : s.size ≤ 2 * e.size * f.size
-
 /-- **The fine form of `mul`**, with the hypotheses of `mul_spec`: the sharper magnitude bound in
-terms of the actual `e.magSum` and `f.magSum`, and the number of components. -/
+terms of the actual `e.magSum` and `f.magSum`, and the number of components: `mul e f` is
+nonoverlapping, on the grid `2 ^ (g₁ + g₂)`, exact (value `e.eval * f.eval`), has magnitude sum at
+most `growFactor F ^ (4 * e.size * f.size + 1) * (e.magSum * f.magSum)` (that of the products, up to
+the growth of the `grow` calls) and at most `2 * e.size * f.size` components (two per pair of
+components), as `ExactResult` says. -/
 theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
-    (hk : GrowBudget F (4 * e.size * f.size + 1)) : MulSpec e f (g₁ + g₂) (mul e f) := by
+    (hk : GrowBudget F (4 * e.size * f.size + 1)) :
+    ExactResult (g₁ + g₂) (e.eval * f.eval)
+      (growFactor F ^ (4 * e.size * f.size + 1) * (e.magSum * f.magSum)) (2 * e.size * f.size)
+      (mul e f) := by
   have hc : 1 ≤ growFactor F := one_le_growFactor
   have hM : 0 ≤ e.magSum := Rounding.magSum_nonneg _
   have hN : 0 ≤ f.magSum := Rounding.magSum_nonneg _
