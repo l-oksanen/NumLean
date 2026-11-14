@@ -15,7 +15,7 @@ public import NumLean.Mathlib.AdjointSpace.Basic
 public import Mathlib.Analysis.Normed.Lp.PiLp
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import NumLean.Scalar.RCOpsLemmas
-public import NumLean.Interfaces.Algebra.RCLike.Lawful
+public import NumLean.Scalar.Real
 public import NumLean.Scalar.ROpsLemmas
 
 @[expose] public section

@@ -1,8 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.Real.Algebra
-public import NumLean.Data.Scalars.Real.ComplexModel
-public import NumLean.Data.Scalars.Real.HasFlatRepr
+public import NumLean.Scalar.Real
+public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Scalar.Model
 public import NumLean.Data.ArrayType.TensorKernel

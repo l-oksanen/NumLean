@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Map
 public import NumLean.Data.Scalars.Float64.RealModel
-public import NumLean.Data.Scalars.Real.RealModel
+public import NumLean.Scalar.Internal.Real.RealModel
 
 /-!
 # `Tensor.map` with only `NumLean.Data.Tensor.Map` and the scalar models imported

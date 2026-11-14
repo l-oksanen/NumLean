@@ -5,7 +5,7 @@ public import NumLean.Data.SmallTensor.Perm
 public import NumLean.Data.SmallTensor.LinAlg
 public import NumLean.Data.SmallTensor.Equiv
 public import NumLean.Data.SmallTensor.Real
-public import NumLean.Interfaces.Algebra.RCLike.Lawful
+public import NumLean.Scalar.Real
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 /-!

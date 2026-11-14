@@ -183,7 +183,7 @@ end ToReal
 
 /-! ## RCLike
 
-`RCLike/Lawful.lean`: `rclikeOfRCOps`. -/
+`Scalar/Bridge/RCLike.lean`: `rclikeOfRCOps`. -/
 
 section RCLike
 

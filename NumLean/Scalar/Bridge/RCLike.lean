@@ -10,6 +10,21 @@ public import NumLean.Scalar.ROps
 public import NumLean.Scalar.ROpsLemmas
 public import NumLean.Scalar.ScalarOf
 
+/-!
+# Mathlib bridge for the scalar classes
+
+Tier 2. Connects Mathlib's `RCLike` with `RCOps` and `LawfulRCOps` of `NumLean/Scalar/RCOps.lean`:
+the priority-50 instances `instRCOpsOfRCLike` and `instLawfulRCOpsOfRCLike`, with the translations
+`complexToRCLike` and `rclikeToComplex`. In the other direction the scoped
+`Bridge.instStarRingOfRCOps`, `Bridge.instCompleteSpaceOfRCOps` and
+`Bridge.instDenselyNormedFieldOfRCOps`, and `rclikeOfRCOps`, which builds `RCLike K` from the ops of
+a lawful real scalar `R` and a lawful scalar `K` over it. `instLawfulAlgebraOpsOfLawfulROps` makes
+a lawful real scalar a normed algebra over itself.
+
+The instances of `ℝ` and `ℂ` are in `NumLean/Scalar/Real.lean`, the lemmas on them in
+`NumLean/Scalar/RealLemmas.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean
@@ -152,170 +167,6 @@ scoped instance (priority := 30) instDenselyNormedFieldOfRCOps {K : Type v} [RCO
   lt_norm_lt := LawfulRCOps.lt_rnorm_lt
 
 end Bridge
-
-/-! The complex functions of the `ℝ` instance are the real parts of Mathlib's complex functions on
-the real line, which are the real functions (also for negative arguments: `Real.log x = log |x|`
-and `Real.sqrt x = 0` are the real parts of the principal branches). The float instances use the
-real functions directly, NaN where those are. -/
-
-theorem complexToRCLike_real (z : ℂ) : complexToRCLike (K := ℝ) z = z.re := by
-  simp [complexToRCLike, RCLike.I_to_real]
-
-theorem rclikeToComplex_real (x : ℝ) : rclikeToComplex x = (x : ℂ) := by
-  apply Complex.ext <;> simp [rclikeToComplex]
-
-namespace RCOps
-theorem cexp_real (x : ℝ) : RCOps.cexp (R := ℝ) x = Real.exp x := by
-  change complexToRCLike (Complex.exp (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_exp, Complex.ofReal_re]
-
-theorem csin_real (x : ℝ) : RCOps.csin (R := ℝ) x = Real.sin x := by
-  change complexToRCLike (Complex.sin (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_sin, Complex.ofReal_re]
-
-theorem ccos_real (x : ℝ) : RCOps.ccos (R := ℝ) x = Real.cos x := by
-  change complexToRCLike (Complex.cos (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_cos, Complex.ofReal_re]
-
-theorem cpow_real (x y : ℝ) : RCOps.cpow (R := ℝ) x y = x ^ y := by
-  change complexToRCLike (Complex.cpow (rclikeToComplex x) (rclikeToComplex y)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, rclikeToComplex_real, Real.rpow_def]
-  rfl
-
-theorem clog_real (x : ℝ) : RCOps.clog (R := ℝ) x = Real.log x := by
-  change complexToRCLike (Complex.log (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, Complex.log_ofReal_re]
-
-theorem csqrt_real (x : ℝ) : RCOps.csqrt (R := ℝ) x = Real.sqrt x := by
-  change complexToRCLike (complexSqrt (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, complexSqrt,
-    show (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) by push_cast; rfl, Complex.cpow_ofReal_re]
-  rcases lt_or_ge x 0 with hx | hx
-  · rw [Complex.arg_ofReal_of_neg hx, Real.sqrt_eq_zero'.mpr hx.le]
-    simp [show Real.pi * 2⁻¹ = Real.pi / 2 by ring]
-  · rw [Complex.arg_ofReal_of_nonneg hx, Real.sqrt_eq_rpow]
-    simp [abs_of_nonneg hx]
-
-theorem ctan_real (x : ℝ) : RCOps.ctan (R := ℝ) x = Real.tan x := by
-  change complexToRCLike (Complex.tan (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_tan, Complex.ofReal_re]
-
-theorem csinh_real (x : ℝ) : RCOps.csinh (R := ℝ) x = Real.sinh x := by
-  change complexToRCLike (Complex.sinh (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_sinh, Complex.ofReal_re]
-
-theorem ccosh_real (x : ℝ) : RCOps.ccosh (R := ℝ) x = Real.cosh x := by
-  change complexToRCLike (Complex.cosh (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_cosh, Complex.ofReal_re]
-
-theorem ctanh_real (x : ℝ) : RCOps.ctanh (R := ℝ) x = Real.tanh x := by
-  change complexToRCLike (Complex.tanh (rclikeToComplex x)) = _
-  rw [complexToRCLike_real, rclikeToComplex_real, ← Complex.ofReal_tanh, Complex.ofReal_re]
-
-theorem cabs_real (x : ℝ) : RCOps.cabs (R := ℝ) x = |x| := by
-  change ‖rclikeToComplex x‖ = _
-  rw [rclikeToComplex_real, Complex.norm_real, Real.norm_eq_abs]
-
-theorem carg_real (x : ℝ) : RCOps.carg (R := ℝ) x = if x < 0 then Real.pi else 0 := by
-  change Complex.arg (rclikeToComplex x) = _
-  rw [rclikeToComplex_real]
-  split_ifs with hx
-  · exact Complex.arg_ofReal_of_neg hx
-  · exact Complex.arg_ofReal_of_nonneg (not_lt.mp hx)
-end RCOps
-
-noncomputable instance (priority := 50) instROpsReal : ROps ℝ where
-  toRCOps := instRCOpsOfRCLike (K := ℝ)
-  exp := Real.exp
-  sin := Real.sin
-  cos := Real.cos
-  pow x y := x ^ y
-  log := Real.log
-  sqrt := Real.sqrt
-  floor x := (⌊x⌋ : ℝ)
-  ceil x := (⌈x⌉ : ℝ)
-  round x := (realRound x : ℝ)
-  floorInt := Int.floor
-  cellIndex x n := ⟨(max 0 (min ⌊x⌋ (n : ℤ))).toNat, by omega⟩
-  minSubnormal := 0
-  acos := Real.arccos
-  asin := Real.arcsin
-  atan := Real.arctan
-  atan2 := realAtan2
-  pi := Real.pi
-  tan := Real.tan
-  sinh := Real.sinh
-  cosh := Real.cosh
-  tanh := Real.tanh
-  asinh := Real.arsinh
-  acosh := Real.arcosh
-  atanh := Real.artanh
-  exp2 x := (2 : ℝ) ^ x
-  log2 := Real.logb 2
-  log10 := Real.logb 10
-  cbrt := realCbrt
-  abs x := |x|
-  max := Max.max
-  min := Min.min
-  isNaN _ := false
-  isFinite _ := true
-  isInf _ := false
-  machinePrec := 0
-  im_eq_zero _ := rfl
-  make_eq x y := by
-    change (algebraMap ℝ ℝ) x + (algebraMap ℝ ℝ) y * RCLike.I = x
-    simp [RCLike.I_to_real]
-  I_eq_zero := by
-    change RCLike.I = 0
-    exact RCLike.I_to_real
-
-noncomputable instance (priority := 50) instLawfulROpsReal :
-    LawfulROps ℝ where
-  toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
-  algebraMap_eq _ := rfl
-  smul_eq_mul _ _ := rfl
-  star_eq _ := rfl
-  toReal_bijective := Function.bijective_id
-  rnorm_ofReal x := rfl
-  toReal_mul _ _ := rfl
-  toReal_machinePrec := rfl
-  exp_eq_ofReal _ := rfl
-  sin_eq_ofReal _ := rfl
-  cos_eq_ofReal _ := rfl
-  pow_eq_ofReal _ _ := rfl
-  log_eq_ofReal _ := rfl
-  sqrt_eq_ofReal _ := rfl
-  toReal_floor _ := rfl
-  toReal_ceil _ := rfl
-  toReal_round _ := rfl
-  floorInt_eq _ := rfl
-  cellIndex_eq x n := by
-    change (((max 0 (min ⌊x⌋ (n : ℤ))).toNat : ℕ) : ℤ) = max 0 (min ⌊x⌋ (n : ℤ))
-    omega
-  toReal_minSubnormal := rfl
-  acos_eq_ofReal _ := rfl
-  asin_eq_ofReal _ := rfl
-  atan_eq_ofReal _ := rfl
-  atan2_eq_ofReal _ _ := rfl
-  pi_eq_ofReal := rfl
-  tan_eq_ofReal _ := rfl
-  sinh_eq_ofReal _ := rfl
-  cosh_eq_ofReal _ := rfl
-  tanh_eq_ofReal _ := rfl
-  asinh_eq_ofReal _ := rfl
-  acosh_eq_ofReal _ := rfl
-  atanh_eq_ofReal _ := rfl
-  exp2_eq_ofReal _ := rfl
-  log2_eq_ofReal _ := rfl
-  log10_eq_ofReal _ := rfl
-  cbrt_eq_ofReal _ := rfl
-  toReal_abs _ := rfl
-  toReal_max _ _ := rfl
-  toReal_min _ _ := rfl
-  isNaN_eq_false _ := rfl
-  isFinite _ := rfl
-  isInf_eq_false _ := rfl
-
 
 open scoped Bridge in
 /-- A lawful real scalar is a normed algebra over itself: the action and `algebraMap` are `*` and

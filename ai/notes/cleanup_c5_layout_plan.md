@@ -306,6 +306,13 @@ tree recorded.
 
 - The module bridges (`instLawfulModuleOpsOfModule`, `Bridge.instModuleOfOps`) are in
   `Algebra/Bridge/Algebra.lean`, together with the algebra bridges.
+- The ℝ and ℂ algebraic instances (`ROps ℝ`, `LawfulROps ℝ`, `RCOps ℝ ℂ`, `Axpy` at ℝ and ℂ, `LawfulRCOps ℂ`)
+  are in tier-1 `Scalar/Real.lean` itself (phase text, S5): they bind Mathlib's functions and are the
+  reference semantics of the rounded scalars.
+- The storage instances of ℝ (`HasDefaultFlatRepr`, `RealModelOps`, `ComplexModelOps`) are internal:
+  `Scalar/Internal/Real/{HasFlatRepr,RealModel}.lean`.
+- `Scalar/Real.lean` cannot import the storage instances (they import it), so its module docstring
+  lists them, and the rounding instances of `Rounding/Instances.lean`.
 
 ## Phase 3: `Index/` and `Loop/`
 

@@ -405,7 +405,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     these instances: `LawfulRealModelOps` through its parent `LawfulTensorKernelOps` and
     `LawfulComplexModelOps` through its parent `LawfulComplexTensorKernelOps`. (The instances of
     the two lawful model classes themselves are only at `ℝ` and `ℂ`,
-    `Data/Scalars/Real/RealModel.lean`; the float storages have the kernel instances and no lawful
+    `Scalar/Internal/Real/RealModel.lean`; the float storages have the kernel instances and no lawful
     model instance.) These state exact float
     equalities: `tensorMapSum = Vector.tensorSum (xs.toVector.map f) xmap` (for the complex
     instance in the real scalar, from `(0 : R)`) and the left `Fin.foldl` of `ROps.max`. They hold for the compiled code only on the assumption that the

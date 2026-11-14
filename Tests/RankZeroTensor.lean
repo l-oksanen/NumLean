@@ -2,7 +2,9 @@ module
 
 public import NumLean.Data.Tensor.Reshape
 public import NumLean.Interfaces.TensorIndexType
-public import NumLean.Data.Scalars.Real
+public import NumLean.Scalar.Real
+public import NumLean.Scalar.Internal.Real.HasFlatRepr
+public import NumLean.Scalar.Internal.Real.RealModel
 public import NumLean.Data.HTuple.Fold
 
 @[expose] public section

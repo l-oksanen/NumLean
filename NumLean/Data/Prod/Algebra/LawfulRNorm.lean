@@ -2,7 +2,7 @@ module
 
 public import NumLean.Algebra.Normed
 public import NumLean.Algebra.NormedLemmas
-public import NumLean.Interfaces.Algebra.RCLike.Lawful
+public import NumLean.Scalar.Real
 public import NumLean.Data.Prod.Algebra.NormedGroup
 public import NumLean.Mathlib.Analysis.InnerProductSpace.ProdPi
 

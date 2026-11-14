@@ -1,7 +1,9 @@
 module
 
 public import NumLean.Data.Tensor.NDArray
-public import NumLean.Data.Scalars.Real
+public import NumLean.Scalar.Real
+public import NumLean.Scalar.Internal.Real.HasFlatRepr
+public import NumLean.Scalar.Internal.Real.RealModel
 public import NumLean.Data.Scalars.Float64
 public import NumLean.Data.Tensor.Append
 public meta import NumLean.Data.Scalars.Float64

@@ -1,6 +1,8 @@
 module
 
-public import NumLean.Data.Scalars.Real
+public import NumLean.Scalar.Real
+public import NumLean.Scalar.Internal.Real.HasFlatRepr
+public import NumLean.Scalar.Internal.Real.RealModel
 public import NumLean.Data.Tensor.Ragged
 
 @[expose] public section
