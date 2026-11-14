@@ -7,7 +7,9 @@ public import NumLean.Mathlib.Analysis.Normed.AbsBounds
 @[expose] public section
 
 /-!
-# Norm bounds of complex scalar operations
+# Norm-form error bounds of complex scalar products and sums
+
+They serve `Rounding/ComplexInterface.lean` and the host proofs.
 
 From the componentwise laws of `LawfulRoundingRCOps K` (`re_mul_error_le`, `im_mul_error_le`,
 `re_add`, `im_add`) and the real model, the facts the complex kernel bounds are built from, in the
@@ -15,7 +17,7 @@ norm of `RCOps.toComplex`. Notation: `z̃ := RCOps.toComplex z`, `u := unitRound
 `μ := cmulRelErr R = √2 γ 2`, `κ := cmulAbsErr R = √2 (2 (1 + u) η)`. A value is finite
 (`RCOps.IsFinite`) when its real and imaginary parts are.
 
-* `norm_mul_error_le` (prototype `Cx.mul_err`, Higham Lemma 3.5): `‖(z * w)~ - z̃ * w̃‖ ≤ μ ‖z̃‖ ‖w̃‖ + κ`;
+* `norm_mul_error_le` (Higham Lemma 3.5): `‖(z * w)~ - z̃ * w̃‖ ≤ μ ‖z̃‖ ‖w̃‖ + κ`;
 * `norm_add_error_le_of_approx_right`, `norm_add_error_le_of_approx`: addition with approximate operands;
 * `norm_mul_error_le_of_approx`, `norm_mul_error_le_of_approx_right`: multiplication with an
   approximate operand;
@@ -35,7 +37,7 @@ universe u v
 variable {R : Type u} {K : Type v} [ROps R] [ToReal R] [RCOps R K] [LawfulRoundingROps R]
   [LawfulRoundingRCOps K]
 
-/-- **Complex multiply** (prototype `Cx.mul_err`): `‖(z * w)~ - z̃ * w̃‖ ≤ μ ‖z̃‖ ‖w̃‖ + κ`
+/-- **Complex multiply**: `‖(z * w)~ - z̃ * w̃‖ ≤ μ ‖z̃‖ ‖w̃‖ + κ`
 when `z * w` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le (z w : K) (hfin : RCOps.IsFinite (z * w))
     (hu2 : GammaValid (unitRoundoff R) 2) :

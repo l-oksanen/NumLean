@@ -3,7 +3,7 @@ module
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.Vector.TensorAlgebra.Foldl
 public import NumLean.Interfaces.Rounding.ComplexTensorRingOps
-public import NumLean.Interfaces.Rounding.RCOpsLoop
+public import NumLean.Rounding.Internal.ComplexLoopBounds
 
 @[expose] public section
 
@@ -17,9 +17,9 @@ instances are this proof; the native `Complex64` instance fills each field from 
 kernels have the generic `ArrayType` bodies as logical definitions.
 
 The sum and dot are left folds (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`)
-bounded by the complex loop lemmas of `RCOpsLoop`; the elementwise kernels are one expression at
+bounded by the complex loop lemmas of `Rounding/Internal/ComplexLoopBounds.lean`; the elementwise kernels are one expression at
 each output position (`ArrayType.atLayout_tensor*`), bounded by the scalar norm lemmas of
-`RCOpsNorm`; the gemv/gemm entries are `ArrayType.atLayout_tensorGemv`/`atLayout_tensorGemm` and
+`Rounding/Internal/ComplexScalarBounds.lean`; the gemv/gemm entries are `ArrayType.atLayout_tensorGemv`/`atLayout_tensorGemm` and
 `LawfulRoundingRCOps.norm_affine_foldl_mul_error_le` (`beta = some β`) or
 `LawfulRoundingRCOps.norm_scaled_foldl_mul_error_le` (`beta = none`), applied to the conjugated
 operands `starIf conjA ∘ A`, `starIf conjB ∘ B`; the represented sums are rewritten with

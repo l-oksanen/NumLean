@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Rounding.RCOpsNorm
+public import NumLean.Rounding.Internal.ComplexScalarBounds
 public import NumLean.Mathlib.Analysis.Complex.ListSum
 public import NumLean.Mathlib.Data.List.Sum
 public import NumLean.Mathlib.Rounding.Loop
@@ -8,7 +8,9 @@ public import NumLean.Mathlib.Rounding.Loop
 @[expose] public section
 
 /-!
-# Complex loop sums from `0` (norm form)
+# Norm-form error bounds of complex loops
+
+Dot loops, affine and scaled kernels; they serve `Rounding/ComplexInterface.lean` and the host proofs.
 
 The accumulation loops of the complex reference kernels, `l.foldl (fun acc a => acc + t a) 0` over
 a complex scalar `K` (`RCOps R K`), act on the real and imaginary parts separately
@@ -19,7 +21,7 @@ Notation as in `LawfulRoundingComplexTensorRingOps`: `z̃ := RCOps.toComplex z`,
 `N := l.length`; the loop of products is `Rounding.dotLoop l p q`.
 
 * `norm_foldl_zero_add_error_le`: complex sum, `γ(N-1) Σ ‖t̃ₐ‖`;
-* `norm_dotLoop_error_le` (prototype `Cx.cdot_err` without conjugation): product loop,
+* `norm_dotLoop_error_le`: product loop,
   `√2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + cdotAbsErr R N`;
 * `norm_foldl_zero_add_star_mul_error_le`: the same for `star xₐ * yₐ` against `Σ conj x̃ₐ ỹₐ`;
 * `norm_affine_foldl_mul_error_le`: the `gemv`/`gemm` entry `α * (Σ pₐ qₐ) + β * y`;
@@ -61,7 +63,7 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
   · simpa [Complex.re_list_sum] using e1
   · simpa [Complex.im_list_sum] using e2
 
-/-- **Complex loop product sum** (prototype `Cx.cdot_err` without conjugation): for the terms
+/-- **Complex loop product sum**: for the terms
 `p a * q a` and `(N + 2) u < 1`, `‖fl(Σ pₐ qₐ) - Σ p̃ₐ q̃ₐ‖ ≤ √2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + cdotAbsErr R N`
 when the result is finite. -/
 theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
@@ -165,7 +167,7 @@ theorem isFinite_im_of_isFinite_dotLoop_starIf (l : List α) (cA cB : Bool) (x y
   exact isFinite_im_of_starIf_mul cA cB _ _
     (.inl ((hR.isFinite_of_isFinite_foldl_add l _ 0 hre).2 a ha))
 
-/-- **Complex loop dot product** (prototype `Cx.cdot_err`): for the terms `star xₐ * yₐ` and
+/-- **Complex loop dot product**: for the terms `star xₐ * yₐ` and
 `(N + 2) u < 1`, `‖fl(Σ conj xₐ yₐ) - Σ conj x̃ₐ ỹₐ‖ ≤ √2 γ(N+1) Σ ‖x̃ₐ‖ ‖ỹₐ‖ + cdotAbsErr R N`
 when the result is finite. -/
 theorem norm_foldl_zero_add_star_mul_error_le (l : List α) (x y : α → K)

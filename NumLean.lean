@@ -283,8 +283,8 @@ public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.Rounding
 public import NumLean.Interfaces.Rounding.ComplexTensorRingOps
-public import NumLean.Interfaces.Rounding.RCOpsLoop
-public import NumLean.Interfaces.Rounding.RCOpsNorm
+public import NumLean.Rounding.Internal.ComplexLoopBounds
+public import NumLean.Rounding.Internal.ComplexScalarBounds
 public import NumLean.Interfaces.Rounding.TensorRingOps
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra

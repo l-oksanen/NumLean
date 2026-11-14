@@ -1075,7 +1075,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     `Complex64/Rounding.lean`, `Complex32/Rounding.lean`, same directory). Complex multiplication is
     given as bounds only (its real and imaginary parts are two roundings each, and the exact formula
     would fix an evaluation). The norm form is `LawfulRoundingRCOps.norm_mul_error_le`
-    (`NumLean/Interfaces/Rounding/RCOpsNorm.lean`): `‖(z * w)~ - z̃ * w̃‖ ≤ cmulRelErr R
+    (`NumLean/Rounding/Internal/ComplexScalarBounds.lean`): `‖(z * w)~ - z̃ * w̃‖ ≤ cmulRelErr R
     ‖z̃‖ ‖w̃‖ + cmulAbsErr R`.
   - `ElementaryFnAccuracy ℝ` is the only tier-3 instance.
   - Kernels, `LawfulRoundingTensorRingOps` (componentwise; instances `Buffer Float64`,
