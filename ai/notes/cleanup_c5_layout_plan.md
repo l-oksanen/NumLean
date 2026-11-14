@@ -216,6 +216,61 @@ listed); the tree recorded.
   with its users, the naive proofs, to `Internal/LogSumExp.lean`. `Algorithms/LogSumExp.lean` keeps the six
   functions and their `Spec` and `Exact` sections; its exact section needs no `Rounding` import.
 
+### Done (Phase 1)
+
+Tree of `NumLean/Rounding/` and `NumLean/Scalar/` (lines from `wc -l`; tier 1 = the contract, tier 2 =
+`*Lemmas`, tier 3 = `Internal/`):
+
+```
+Rounding/
+  Scalar.lean                 tier 1   243  unitRoundoff, underflowBound, LawfulRoundingROps, LawfulRoundingRCOps, the standard model
+  ElementaryFn.lean           tier 1   108  ElementaryFn(₂), eval, ElementaryFnAccuracy
+  ErrorFree.lean              tier 1   145  fastTwoSum, twoSum, twoProd, roundToIntMagic and one exactness statement each, fma
+  Instances.lean              tier 1   122  one instance per scalar and per tensor storage, the headline values u, η
+  Interface.lean              tier 1   235  LawfulRoundingTensorRingOps
+  ComplexInterface.lean       tier 1   268  LawfulRoundingComplexTensorRingOps
+  Tensor.lean                 tier 1   178  dot, matVecMul, matMul, rnorm bounds (statements, rule 2)
+  Algorithms.lean             tier 1   266  linearInterp, logSumExp, softmax bounds (statements, rule 2)
+  ScalarLemmas.lean           tier 2   257
+  ElementaryFnLemmas.lean     tier 2    86
+  ErrorFreeLemmas.lean        tier 2   134
+  TensorLemmas.lean           tier 2   331  variants of the tensor bounds, maxEntry/minEntry laws
+  SmallTensorLemmas.lean      tier 2    56
+  AlgorithmsLemmas.lean       tier 2   502  logsumexp/softmax error constants and lemmas
+  Internal/                   tier 3  7289  (IEEE/ 5166 with its umbrella, the rest 2123)
+    IEEE.lean                              umbrella
+    IEEE/{Binary,Constants,StandardModel,Grid,TwoPow,Fma,ExactOps,RoundingFamily,Literals,OfIEEEBinary,
+          Exact,ErrorFree,OfBits}.lean     the IEEEBinary layer
+    IEEE/Model/{Basic,Mantissa,Round,Pack,Ops,Fma,Sqrt,Compare,OfScientific,Floor}.lean   Float.Model proofs
+    Float64.lean, Float32.lean             per-type facts behind the instances
+    Instances.lean                         the complex instance proofs
+    Host.lean, ComplexHost.lean            tensor kernel laws at every ArrayType storage
+    ComplexScalarBounds.lean, ComplexLoopBounds.lean
+    Products.lean, Norm.lean               proofs of the tensor bounds (and tensorDot_id_error_le)
+    LinearInterp.lean, LogSumExp.lean      proofs of the algorithm bounds
+Scalar/
+  Internal/FloatModel.lean    tier 3   106  the Float.Model functions the ROps instances of Float64/Float32 run
+```
+
+- **Tier 1** is 1,565 lines in total, above the 'about 1,000' of the exit criterion; no file is over 300 (the
+  largest is `ComplexInterface.lean` with 268). The reason: the fields of the two tensor rounding classes, 503
+  lines in `Interface.lean` and `ComplexInterface.lean`, are tier 1 by rule 1 (they are the contract), and
+  `Algorithms.lean` (266) and `Tensor.lean` (178) hold the statements of the bounds with their docstrings. Without
+  the two classes the total is about 1,060.
+- **Tier 2** is 1,366 lines. `AlgorithmsLemmas.lean` is 502 lines, two over the tier-2 limit of 500 that
+  `scripts/lint-layout.sh` reports in Phase 7.
+- `Summation.lean` was not created. Its content would be `Rounding.foldl_add_error_le` and `pairwise_error_le` in
+  `NumLean/Mathlib/Rounding/SumOrders.lean`, which stays by the Phase 1 text, and a scalar-level restatement would
+  be a new lemma (rule 10).
+- The decisions taken in this phase are in `### Phase 1 decisions`; the IEEE pieces moved out of `Rounding/` are in
+  `## IEEE pieces used outside rounding`, and what remains outside with `Rounding` or an error bound in its
+  statement is in `## Rounding outside Rounding/`.
+- Checks run at the end of the phase: `lake build NumLeanAll Tests` with no warnings, `lake test`,
+  `bash Tests/CodegenFixtures/run.sh`, and `scripts/codegen_check.py` on the five `Benchmarks/CBaseline/*.spec.json`
+  (the modules `Benchmarks.FmaBenchmark`, `Benchmarks.DoubleDoubleBenchmark`, `Tests.AdaptiveFloatIR`,
+  `Benchmarks.SmallTensor.FemQuad` and `P2P` built first, the last two with their `:c.o.export` and
+  `:c.o.noexport` targets): all pass.
+
 ## Phase 2: `Algebra/` and `Scalar/`
 
 Workflow-step-build: changed
@@ -320,9 +375,31 @@ the reason they cannot be checked is recorded.
 
 ## Downstream imports
 
-- SciLean's `NumLean.Data.Scalars.IEEE.ErrorFree` becomes `NumLean.Rounding.ErrorFree` (Phase 1, step s11); the
-  lemmas beyond the exactness statements, e.g. `fastTwoSum_spec_of_exponent_le`, need
-  `NumLean.Rounding.ErrorFreeLemmas`.
+Phase 1 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*` and `.agentcall`) for the old modules.
+`NumLeanSpecialFunctions` is the only repository that imports them; the other repositories (`SciLean*`,
+`NumLeanSparse`, `NumLeanOpenCL`) have no import of a moved module. The old module becomes:
+
+| Old module | New module(s) | Imported by |
+|---|---|---|
+| `NumLean.Data.Scalars.IEEE.Binary` | `NumLean.Rounding.Internal.IEEE.Binary` for the class `IEEEBinary`, `instToReal` and the unpack lemmas; the rest of the old file is split by section: `…IEEE.Constants` (`toReal_zero`, `toReal_one`, `toReal_machinePrec`, `unitRoundoff_eq`, …), `…IEEE.StandardModel` (`isFinite_add`, `add_error_le`, …), `…IEEE.Grid` (`precision`, `emin`, `maxFinite`, `isBinaryFloat_toReal`, `isNearestFloat_*`, `toReal_*_of_isBinaryFloat`), `…IEEE.TwoPow` (`twoPow`, `TwoPowInRange`), `…IEEE.Fma` (the laws of `IEEEBinary.fma`), `…IEEE.ExactOps` (`neg`, `abs`, `max`, `min`, comparisons), `…IEEE.RoundingFamily` (`floor`, `ceil`, `round`, `cellIndex`), `…IEEE.Literals` (decimal literals), `…IEEE.OfIEEEBinary` (`LawfulRoundingROps.ofIEEEBinary`) | `Data/Scalars/IEEE/{Faithful,PolyEval,ConvertBinary}.lean` |
+| `NumLean.Data.Scalars.IEEE.Fma` (the model specification `fma_spec`) | `NumLean.Rounding.Internal.IEEE.Model.Fma`. The new `NumLean.Rounding.Internal.IEEE.Fma` is a different file: the laws of `IEEEBinary.fma`, from the old `Binary` | `Data/Scalars/IEEE/Convert.lean` |
+| `NumLean.Data.Scalars.IEEE.Pack` | `NumLean.Rounding.Internal.IEEE.Model.Pack` | `Data/Scalars/IEEE/Convert.lean` |
+| `NumLean.Data.Scalars.IEEE.OfBits` | `NumLean.Rounding.Internal.IEEE.OfBits` | `Data/Scalars/IEEE/OfBits.lean`, `Mathlib/PolyApprox/Kernels/{ExpCore,Log1p,Sin}.lean`, and the tests `SpecialTables`, `FloatLogAccuracy`, `FloatExpAccuracy`, `PolyApprox/Dyadic` (public and meta imports) |
+| `NumLean.Data.Scalars.IEEE.Exact` | `NumLean.Rounding.Internal.IEEE.Exact` | `Data/Scalars/IEEE/Exact.lean` |
+| `NumLean.Data.Scalars.IEEE.ErrorFree` | `NumLean.Rounding.ErrorFree` (the definitions and the exactness statements); `NumLean.Rounding.ErrorFreeLemmas` for the other lemmas, e.g. `fastTwoSum_spec_of_exponent_le` and the `twoSum` grid lemmas | `Data/Scalars/IEEE/ErrorFree.lean` |
+| `NumLean.Data.Scalars.Float64.Rounding`, `…Float32.Rounding` | `NumLean.Rounding.Instances` for the instances and the headline values `Float64.unitRoundoff_eq_two_zpow`, …; `NumLean.Rounding.Internal.Float64` / `Float32` for the per-type facts (the `IEEEBinary` instance, `ofScientific_error_le`, `isFinite_pi`, `pi_error_le`) | `Data/Scalars/Float{64,32}/{NonFinite,FloatFacts}.lean`, `Float32/Convert.lean`, `SpecialFunctions/Internal/Float64/{Exp,Log}/Basic.lean`, the tests `Faithful` and `PolyEval` |
+| `NumLean.Interfaces.Rounding.Elem` | `NumLean.Rounding.ElementaryFn` (the functions and the class `ElementaryFnAccuracy`); `NumLean.Rounding.ElementaryFnLemmas` for the nine theorems (`eval_eq_ofReal`, `exp_error_le`, …) | test `ElemLaws` |
+
+`NumLean.Rounding.Internal.IEEE` (the umbrella) imports every module of the `IEEE/` rows, so it replaces any of them
+where the split target is unclear. The other moved modules have no importer in these repositories: for completeness,
+`Interfaces.Rounding.{ROps,RCOps}` → `NumLean.Rounding.Scalar` (and `ScalarLemmas`),
+`Interfaces.Rounding.{TensorRingOps,ComplexTensorRingOps}` → `NumLean.Rounding.{Interface,ComplexInterface}`,
+`Interfaces.Rounding.{RCOpsNorm,RCOpsLoop}` → `NumLean.Rounding.Internal.{ComplexScalarBounds,ComplexLoopBounds}`,
+`Data.ArrayType.{TensorRounding,ComplexTensorRounding}` → `NumLean.Rounding.Internal.{Host,ComplexHost}`,
+`Data.Scalars.*.TensorRounding` → `NumLean.Rounding.Instances`,
+`Data.Tensor.Algebra.{Rounding,MatrixRounding}` → `NumLean.Rounding.{Tensor,TensorLemmas}`, and the error bounds of
+`Algorithms.{LinearInterp,LogSumExp}` → `NumLean.Rounding.Algorithms` (with `AlgorithmsLemmas`). The files of
+`NumLeanSpecialFunctions` have to change the import lines only; no declaration is renamed.
 
 ## IEEE pieces used outside rounding
 
@@ -335,13 +412,13 @@ facts stay in `NumLean/Rounding/Internal/IEEE/`.
 |---|---|---|---|
 | `Float.Model.UnpackedFloat.ofRat` | `IEEE/OfRat.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float64.ofRat`, `Float32.ofRat` (`Float{64,32}/Algebra.lean`) |
 | `NumLean.IEEEBinary.ofUnpacked₁` (`@[inline]`) | `IEEE/OfUnpacked.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float{64,32}.exactFloor`/`exactCeil`/`exactRound`/`floorInt` (`Float{64,32}/Floor.lean`) |
-| `Float.Model.UnpackedFloat.floorInt`, `ceilInt`, `roundInt`, `floorToIntegral`, `ceilToIntegral`, `roundToIntegral` | `IEEE/Floor.lean`, section `## The model functions` | `Scalar/Internal/FloatModel.lean` | `exactFloor`/`exactCeil`/`exactRound`/`floorInt` of `Float64` and `Float32` through `ofUnpacked₁`; exactness proofs stay in `Rounding/Internal/IEEE/Floor.lean`, which imports the new module |
-| `NumLean.IEEEBinary.cellIndex` (`@[inline]`) | `IEEE/Floor.lean` | `Scalar/Internal/FloatModel.lean` | the `cellIndex` field of the `ROps` instances of `Float64` and `Float32` (`Float{64,32}/Algebra.lean`); `IEEEBinary.cellIndex_def` (rounding) says it is `rfl` |
+| `Float.Model.UnpackedFloat.floorInt`, `ceilInt`, `roundInt`, `floorToIntegral`, `ceilToIntegral`, `roundToIntegral` | `IEEE/Model/Floor.lean`, section `## The model functions` | `Scalar/Internal/FloatModel.lean` | `exactFloor`/`exactCeil`/`exactRound`/`floorInt` of `Float64` and `Float32` through `ofUnpacked₁`; exactness proofs stay in `Rounding/Internal/IEEE/Model/Floor.lean`, which imports the new module |
+| `NumLean.IEEEBinary.cellIndex` (`@[inline]`) | `IEEE/Model/Floor.lean` | `Scalar/Internal/FloatModel.lean` | the `cellIndex` field of the `ROps` instances of `Float64` and `Float32` (`Float{64,32}/Algebra.lean`); `IEEEBinary.cellIndex_def` (rounding) says it is `rfl` |
 
 `NumLean/Data/Scalars/Float{64,32}/{Algebra,Floor}.lean` import `NumLean.Scalar.Internal.FloatModel` and no
-`NumLean.Rounding.*` module. Under `Data/Scalars/{Float64,Float32,Complex64,Complex32,Real}/` only the
-`Rounding.lean` and `TensorRounding.lean` files import `NumLean.Rounding.*` or `Interfaces.Rounding` modules; a
-later step of this phase moves them.
+`NumLean.Rounding.*` module. Under `Data/Scalars/{Float64,Float32,Complex64,Complex32,Real}/` no file imports a
+`NumLean.Rounding.*` module any more: the `Rounding.lean` and `TensorRounding.lean` files are gone, their content is
+in `Rounding/Instances.lean` and `Rounding/Internal/`.
 
 `DoubleDouble` and `AdaptiveFloat` keep importing rounding modules: `twoSum`, `twoProd` and `IEEEBinary.toRat`
 are rounding material (error-free transformations and the exact value of a float), not scalar code.
