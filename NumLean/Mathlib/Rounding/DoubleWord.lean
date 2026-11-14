@@ -311,7 +311,7 @@ private theorem accurateDWPlusDW_lattice_aux (hp : 1 ≤ p) {a b α β th : ℝ}
     (hα : IsBinaryFloat p emin α) (hβ : IsBinaryFloat p emin β)
     (hna : IsNearestFloat p emin (a + α) a) (hnb : IsNearestFloat p emin (b + β) b)
     (hba : |b| ≤ |a|) (hab : |a| ≤ 2 * |b|) (hb0 : b ≠ 0) (hth : 7 / 8 * |th| ≤ |α + β|) :
-    ∃ t : ℤ, emin ≤ t ∧ (∃ K : ℤ, a + b = K * 2 ^ t) ∧ |th| < 2 ^ (t + 1) := by
+    ∃ t : ℤ, emin ≤ t ∧ OnGrid t (a + b) ∧ |th| < 2 ^ (t + 1) := by
   obtain ⟨E, hE1, hE2⟩ := exists_mem_Ico_zpow (abs_pos.2 hb0) (by norm_num : (1 : ℝ) < 2)
   have hq : (0 : ℝ) < 2 ^ (E - (p : ℤ)) := zpow_pos (by norm_num) _
   have h2E : (2 : ℝ) ^ (E + 1 + 1) = 2 * 2 ^ (E + 1) := by
@@ -344,7 +344,7 @@ theorem accurateDWPlusDW_lattice (hp : 3 ≤ p) {a b α β th : ℝ}
     (hna : IsNearestFloat p emin (a + α) a) (hnb : IsNearestFloat p emin (b + β) b)
     (hαa : |α| ≤ 2 ^ (-(p : ℤ)) * |a|) (hβb : |β| ≤ 2 ^ (-(p : ℤ)) * |b|)
     (hth : 7 / 8 * |th| ≤ |α + β|) (hsh : |a + b| < 2 * |th|) :
-    ∃ t : ℤ, emin ≤ t ∧ (∃ K : ℤ, a + b = K * 2 ^ t) ∧ |th| < 2 ^ (t + 1) := by
+    ∃ t : ℤ, emin ≤ t ∧ OnGrid t (a + b) ∧ |th| < 2 ^ (t + 1) := by
   have hu8 : (2 : ℝ) ^ (-(p : ℤ)) ≤ 1 / 8 := by
     calc (2 : ℝ) ^ (-(p : ℤ)) ≤ 2 ^ (-3 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by omega)
       _ = 1 / 8 := by norm_num
@@ -379,7 +379,7 @@ theorem accurateDWPlusDW_lattice (hp : 3 ≤ p) {a b α β th : ℝ}
 float with `|th| < 2^(t+1)` and `|s + th| < |th|`, then `s + th` is a float; and if
 `|tl| ≤ 2^(-p) |th|`, the pair `(s + th, tl)` satisfies the exponent condition of Fast2Sum. -/
 theorem accurateDWPlusDW_exact_of_lattice (hp : 1 ≤ p) {s th tl : ℝ} {t : ℤ} (ht : emin ≤ t)
-    (hs : ∃ K : ℤ, s = K * 2 ^ t) (hth : IsBinaryFloat p emin th) (htht : |th| < 2 ^ (t + 1))
+    (hs : OnGrid t s) (hth : IsBinaryFloat p emin th) (htht : |th| < 2 ^ (t + 1))
     (hlt : |s + th| < |th|) (htl : |tl| ≤ 2 ^ (-(p : ℤ)) * |th|) :
     IsBinaryFloat p emin (s + th) ∧
       (s + th = 0 ∨ ∃ E : ℤ, (2 : ℝ) ^ E ≤ |s + th| ∧ |tl| < 2 ^ (E + 1)) := by

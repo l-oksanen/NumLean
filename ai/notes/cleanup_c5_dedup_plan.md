@@ -745,6 +745,14 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   repository (`lake build NumLeanAll Tests` succeeds); NumLeanSpecialFunctions (not built here) uses
   `exists_eq_int_mul_two_zpow_emin` and `isNearestFloat_of_lattice`, whose `OnGrid` statements unfold to the old ones. Lean files
   +53/-42 lines.
+  **Done** (s10, part 2): restated with `Rounding.OnGrid`, names unchanged, proofs unchanged: in `ErrorFreeGrid.lean`
+  `isBinaryFloat_of_lattice_emin (hk : OnGrid emin v)`, `IsBinaryFloat.exists_eq_int_mul_of_two_zpow_le : OnGrid g r`,
+  `IsBinaryFloat.exists_eq_int_mul_max : OnGrid (max (E + 1 - p) emin) x`; in `DoubleWord.lean` the private
+  `accurateDWPlusDW_lattice_aux` and `accurateDWPlusDW_lattice` (`∃ t, emin ≤ t ∧ OnGrid t (a + b) ∧ |th| < 2 ^ (t + 1)`) and
+  `accurateDWPlusDW_exact_of_lattice (hs : OnGrid t s)`; in `DoubleDouble/Add.lean` the `hlat` (`OnGrid t (toReal sh)`).
+  No caller needed a change (the existentials unfold), so none of `Nonoverlapping`, `IEEE/ErrorFree`, `IEEE/Round`,
+  `AdaptiveFloat/*` was touched. Now `def OnGrid` is the only `∃ K : ℤ, x = K * 2 ^ k` in `NumLean`. With s9, the full list
+  of restated statements is the s9 list plus the seven above. Lean files +7/-7 lines.
 - **G12** `u_pow_le` twice; the 185 lines of pure-ℝ bookkeeping of `DoubleDouble/Mul.lean` move next to `Add`'s
   in `NumLean/Mathlib/Rounding/DoubleWord.lean`.
 

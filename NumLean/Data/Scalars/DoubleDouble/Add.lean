@@ -204,7 +204,7 @@ theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F
   have hshB : |toReal sh| ≤ |toReal x.hi| + |toReal y.hi| := by rw [hshv]; exact abs_add_le _ _
   -- the lattice when `sh` and `th` cancel
   have hlat : |toReal sh| < 2 * |toReal th| → ∃ t : ℤ, emin F ≤ t ∧
-      (∃ K : ℤ, toReal sh = K * 2 ^ t) ∧ |toReal th| < 2 ^ (t + 1) := fun h => by
+      Rounding.OnGrid t (toReal sh) ∧ |toReal th| < 2 ^ (t + 1) := fun h => by
     rw [hshv] at h ⊢
     rw [unitRoundoff_eq_zpow] at hα hβ
     exact Rounding.accurateDWPlusDW_lattice hp (isBinaryFloat_toReal _) (isBinaryFloat_toReal _)
