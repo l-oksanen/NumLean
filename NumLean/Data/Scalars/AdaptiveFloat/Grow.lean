@@ -233,10 +233,7 @@ theorem sum_growList {q : F} {xs : List F} (hq : ROps.IsFinite q)
     unfold growList
     split_ifs with h
     · simp
-    · have : toReal q = 0 := by
-        by_contra h0
-        exact h ((isNonzero_iff hq).2 h0)
-      simp [this]
+    · simp [toReal_eq_zero_of_not_isNonzero hq h]
   | cons x xs ih =>
     obtain ⟨hs, ht, hsum, hm'⟩ := growStep hq (hxs x (by simp)) hm
     have hrest := ih hs (fun z hz => hxs z (List.mem_cons_of_mem _ hz)) hm'
@@ -245,9 +242,7 @@ theorem sum_growList {q : F} {xs : List F} (hq : ROps.IsFinite q)
     split_ifs with h
     · rw [List.map_cons, List.sum_cons, hrest, List.map_cons, List.sum_cons]
       linarith
-    · have : toReal (twoSum q x).2 = 0 := by
-        by_contra h0
-        exact h ((isNonzero_iff ht).2 h0)
+    · have : toReal (twoSum q x).2 = 0 := toReal_eq_zero_of_not_isNonzero ht h
       rw [hrest, List.map_cons, List.sum_cons]
       linarith
 
@@ -453,10 +448,7 @@ theorem magSum_growList_add_le {q : F} {xs : List F} {S A : ℝ} {K : ℤ}
     Rounding.magSum ((growList q xs).map toReal) + S ≤
       (1 + 8 * unitRoundoff F) * (A + Rounding.magSum (xs.map toReal)) := by
   have hu : 0 < unitRoundoff F := unitRoundoff_pos
-  have hu4 : unitRoundoff F ≤ 1 / 4 := by
-    have := unitRoundoff_le_two_zpow_neg (F := F) (k := 2) (two_le_precision F)
-    norm_num at this ⊢
-    simpa using this
+  have hu4 : unitRoundoff F ≤ 1 / 4 := unitRoundoff_le_one_div_four
   induction xs generalizing q S A K with
   | nil =>
     have hA : 0 ≤ A := by
@@ -527,9 +519,7 @@ theorem magSum_growList_add_le {q : F} {xs : List F} {S A : ℝ} {K : ℤ}
         simp [growList, htn]
       rw [hout, Rounding.magSum_cons, List.map_cons, Rounding.magSum_cons]
       nlinarith
-    · have ht0 : toReal (twoSum q x).2 = 0 := by
-        by_contra h0
-        exact htn ((isNonzero_iff ht).2 h0)
+    · have ht0 : toReal (twoSum q x).2 = 0 := toReal_eq_zero_of_not_isNonzero ht htn
       rw [ht0, abs_zero] at hsq
       have h' := ih (q := (twoSum q x).1) (S := S)
         (A := A + |toReal x|) (K := min K k₀) hs hxs.tail hm' hsK' hSK'

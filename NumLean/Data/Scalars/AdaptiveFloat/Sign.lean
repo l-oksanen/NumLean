@@ -38,6 +38,10 @@ theorem length_toList (e : AdaptiveFloat F) : e.toList.length = e.comps.size := 
   simp [toList]
 
 omit [ROps F] in
+theorem toList_eq_nil_of_size_eq_zero {e : AdaptiveFloat F} (h : e.size = 0) : e.toList = [] :=
+  List.eq_nil_of_length_eq_zero (by rw [length_toList]; exact h)
+
+omit [ROps F] in
 theorem get_eq_getElem_toList (e : AdaptiveFloat F) (i : ℕ) (h : i < e.comps.size) :
     e.comps.get i h = e.toList[i]'(by rw [length_toList]; exact h) := by
   rw [Buffer.get_eq_getElem_toArray]
@@ -59,6 +63,13 @@ theorem signOf_eq {x : F} (hx : ROps.IsFinite x) : signOf x = SignType.sign (toR
     · simp only [c, ↓reduceIte]; exact (sign_neg (h2.1 c)).symm
     · simp only [c, ↓reduceIte]
       exact (sign_eq_zero_iff.2 (by linarith [not_lt.1 (mt h1.2 a), not_lt.1 (mt h2.2 c)])).symm
+
+theorem eval_eq_zero_of_size_eq_zero {e : AdaptiveFloat F} (h : e.size = 0) : e.eval = 0 := by
+  simp [eval, values, toList_eq_nil_of_size_eq_zero h]
+
+theorem magSum_eq_zero_of_size_eq_zero {e : AdaptiveFloat F} (h : e.size = 0) :
+    e.magSum = 0 := by
+  simp [magSum, values, toList_eq_nil_of_size_eq_zero h]
 
 /-- The sign of the value is the sign of the last component. -/
 theorem sign_eq_sign_eval {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
@@ -82,8 +93,7 @@ theorem sign_eq_sign_eval {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
     rw [eval, hv]
     exact hn.sign_sum_append.symm
   · simp only [h, dite_false]
-    have : e.toList = [] := List.eq_nil_of_length_eq_zero (by rw [length_toList]; omega)
-    simp [eval, values, this]
+    rw [eval_eq_zero_of_size_eq_zero (e := e) (by unfold size; omega)]; simp
 
 /-- The value is `0` iff there are no components. -/
 theorem eval_eq_zero_iff {e : AdaptiveFloat F} (he : e.Nonoverlapping) :

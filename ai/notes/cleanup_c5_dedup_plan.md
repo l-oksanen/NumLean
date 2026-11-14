@@ -664,6 +664,13 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   identical (compare `#print` of a generated family before and after, or the IR tests).
 - **G10** micro-proofs repeated 3–4 times in `AdaptiveFloat` (`unitRoundoff ≤ 1/4`, empty expansion,
   not-nonzero ⇒ 0): named lemmas.
+  **Done** (s1): `IEEEBinary.unitRoundoff_le_one_div_four`/`_one_div_eight` (Binary.lean) replace the inline
+  `hu4`/`hu8` at Grow, AdaptiveFloat/Mul, DoubleDouble/Mul (2) and DoubleDouble/Add (2). `AdaptiveFloat.size_empty`,
+  `values_empty`, `magSum_empty` (simp, Basic), `toList_eq_nil_of_size_eq_zero`, `eval_eq_zero_of_size_eq_zero`,
+  `magSum_eq_zero_of_size_eq_zero` (Sign) replace the `empty` re-derivations in Mul (`scale_spec`, `mul_bound`),
+  Within (`within_empty`), Sum (`sum_bound`) and Sign (`sign_eq_sign_eval`). `toReal_eq_zero_of_not_isNonzero`
+  (Basic) is used at `eval_ofFloat`, two sites of `sum_growList` and the `ht0` of the magnitude lemma. 67 lines
+  added, 49 removed in the Lean files (the two lines `Sign.lean` and `Mul.lean` needed `size_empty` for `omega`).
 - **G11** "multiple of 2^k" in two vocabularies: `OnGrid` is the one; the 15 statements with raw existentials are
   restated with it (their meaning does not change; this is the exception to rule 5).
 - **G12** `u_pow_le` twice; the 185 lines of pure-ℝ bookkeeping of `DoubleDouble/Mul.lean` move next to `Add`'s

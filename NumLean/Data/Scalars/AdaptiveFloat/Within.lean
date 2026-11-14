@@ -159,7 +159,7 @@ theorem Within.size_le {U g : ℤ} {e : AdaptiveFloat F} (h : Within U g e) :
 theorem within_empty {U g : ℤ} : Within U g (empty : AdaptiveFloat F) where
   nonoverlapping := nonoverlapping_empty
   onGrid x hx := by simp [values] at hx
-  magSum_le := by simp [magSum, values]; positivity
+  magSum_le := by rw [magSum_empty]; positivity
 
 theorem within_ofFloat {U g : ℤ} {a : F} (ha : ROps.IsFinite a) (hU : |toReal a| ≤ (2 : ℝ) ^ U)
     (hg : Rounding.OnGrid g (toReal a)) : Within U g (ofFloat a) where

@@ -414,6 +414,18 @@ theorem unitRoundoff_le_two_zpow_neg {k : ℕ} (h : k ≤ precision F) :
   rw [unitRoundoff_eq_zpow]
   exact zpow_le_zpow_right₀ (by norm_num) (by omega)
 
+/-- `u ≤ 1/4`. -/
+theorem unitRoundoff_le_one_div_four : unitRoundoff F ≤ 1 / 4 := by
+  have := unitRoundoff_le_two_zpow_neg (F := F) (k := 2) (two_le_precision F)
+  norm_num at this ⊢
+  simpa using this
+
+/-- `u ≤ 1/8` once the precision is at least `3`. -/
+theorem unitRoundoff_le_one_div_eight (h : 3 ≤ precision F) : unitRoundoff F ≤ 1 / 8 := by
+  have := unitRoundoff_le_two_zpow_neg (F := F) (k := 3) h
+  norm_num at this ⊢
+  simpa using this
+
 /-- `maxFinite F` is nonnegative. -/
 theorem maxFinite_nonneg : 0 ≤ maxFinite F := by
   have : (1 : ℝ) ≤ 2 ^ (format F).mantissaBits := one_le_pow₀ (by norm_num)

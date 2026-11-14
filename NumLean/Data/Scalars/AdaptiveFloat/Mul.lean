@@ -76,10 +76,7 @@ theorem abs_fst_add_abs_snd_twoProd_le {a b : F} (ha : ROps.IsFinite a) (hb : RO
     |toReal (twoProd a b).1| + |toReal (twoProd a b).2| ≤ growFactor F * |toReal a * toReal b| := by
   obtain ⟨-, -, hsum, hrel⟩ := twoProd_spec ha hb hover hunder
   have hu : 0 < unitRoundoff F := unitRoundoff_pos
-  have hu4 : unitRoundoff F ≤ 1 / 4 := by
-    have := unitRoundoff_le_two_zpow_neg (F := F) (k := 2) (two_le_precision F)
-    norm_num at this ⊢
-    simpa using this
+  have hu4 : unitRoundoff F ≤ 1 / 4 := unitRoundoff_le_one_div_four
   set p := toReal (twoProd a b).1
   set l := toReal (twoProd a b).2
   set u := unitRoundoff F
@@ -226,8 +223,7 @@ theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he
     rw [zpow_add₀ two_ne_zero, zpow_add₀ two_ne_zero]; norm_num
   have hbound : growFactor F ^ (scaleParts e.toList b).length *
       ((empty : AdaptiveFloat F).magSum + Rounding.magSum ((scaleParts e.toList b).map toReal)) ≤ 2 ^ (U₁ + U₂ + 1) := by
-    have hem : (empty : AdaptiveFloat F).magSum = 0 := by simp [magSum, values]
-    rw [hem, zero_add, hlen, hlen']
+    rw [magSum_empty, zero_add, hlen, hlen']
     have hcp : 0 ≤ growFactor F ^ (2 * e.size) := by positivity
     calc growFactor F ^ (2 * e.size) * Rounding.magSum ((scaleParts e.toList b).map toReal)
         ≤ growFactor F ^ (2 * e.size) * (growFactor F * (e.magSum * |toReal b|)) :=
@@ -246,8 +242,7 @@ theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he
     simp [eval, values]
   · have h := hs.magSum_le
     rw [hlen, hlen'] at h
-    have hem : (empty : AdaptiveFloat F).magSum = 0 := by simp [magSum, values]
-    rw [hem, zero_add] at h
+    rw [magSum_empty, zero_add] at h
     have hcp : 0 ≤ growFactor F ^ (2 * e.size) := by positivity
     calc (scale e b).magSum
         ≤ growFactor F ^ (2 * e.size) * Rounding.magSum ((scaleParts e.toList b).map toReal) := h
@@ -256,7 +251,7 @@ theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he
       _ = _ := by ring
   · have h := hs.size_le
     rw [hlen, hlen'] at h
-    have : (empty : AdaptiveFloat F).size = 0 := by simp [size, empty]
+    rw [size_empty] at h
     omega
 
 /-! ### `mul`: the sum of the scales -/
@@ -409,19 +404,15 @@ theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : With
   have hM : 0 ≤ e.magSum := Rounding.magSum_nonneg _
   have hN : 0 ≤ f.magSum := Rounding.magSum_nonneg _
   have hlen : f.toList.length = f.size := length_toList f
-  have hemptyM : (empty : AdaptiveFloat F).magSum = 0 := by simp [magSum, values]
-  have hemptyE : (empty : AdaptiveFloat F).eval = 0 := by simp [eval, values]
-  have hemptyS : (empty : AdaptiveFloat F).size = 0 := by simp [size, empty]
   by_cases hf0 : f.size = 0
   · -- `f` is empty: the loop does not run
-    have hl : f.toList = [] := List.eq_nil_of_length_eq_zero (by rw [hlen]; exact hf0)
-    have hvals : f.values = [] := by simp [values, hl]
+    have hl : f.toList = [] := toList_eq_nil_of_size_eq_zero hf0
     have hmul : mul e f = empty := by rw [mul_eq_mulFold, hl]; rfl
     have he0 := within_empty (F := F) (U := U₁) (g := g₁ + g₂)
     rw [hmul]
-    refine ⟨he0.nonoverlapping, he0.onGrid, ?_, ?_, by omega⟩
-    · rw [hemptyE, show f.eval = 0 by simp [eval, hvals], mul_zero]
-    · rw [hemptyM]; positivity
+    refine ⟨he0.nonoverlapping, he0.onGrid, ?_, ?_, by rw [size_empty]; omega⟩
+    · rw [eval_empty, eval_eq_zero_of_size_eq_zero hf0, mul_zero]
+    · rw [magSum_empty]; positivity
   · have hpos : 1 ≤ f.size := by omega
     have hbudget : 2 * e.size ≤ 4 * e.size * f.size := by nlinarith
     have hprod : e.magSum * f.magSum ≤ 2 ^ U₁ * 2 ^ U₂ :=
@@ -435,7 +426,7 @@ theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : With
     have hS : (0 : ℝ) + Rounding.magSum (f.toList.map toReal) = f.magSum := zero_add _
     have hstart : MulInvariant e (g₁ + g₂) 0 0 (empty : AdaptiveFloat F) := by
       have he0 := within_empty (F := F) (U := U₁) (g := g₁ + g₂)
-      exact ⟨he0.nonoverlapping, he0.onGrid, by simp [hemptyM], by omega⟩
+      exact ⟨he0.nonoverlapping, he0.onGrid, by simp, by rw [size_empty]; omega⟩
     obtain ⟨hinv, heval⟩ := mulInvariant_mulFold (U₁ := U₁) (U₂ := U₂) (g₁ := g₁) (g₂ := g₂)
       (J := 0) (S := 0) (acc := empty) (l := f.toList) he
       (fun y hy => hf.nonoverlapping.isFinite hy)
@@ -452,7 +443,7 @@ theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : With
     rw [hS, zero_add, hlen] at hinv
     rw [mul_eq_mulFold]
     refine ⟨hinv.nonoverlapping, hinv.onGrid, ?_, ?_, hinv.size_le⟩
-    · rw [heval, hemptyE, zero_add]; rfl
+    · rw [heval, eval_empty, zero_add]; rfl
     · refine hinv.magSum_le.trans (mul_le_mul_of_nonneg_right ?_ (mul_nonneg hM hN))
       rw [zero_add, hlen] at hpow
       exact hpow

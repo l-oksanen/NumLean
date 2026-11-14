@@ -199,10 +199,8 @@ theorem sum_bound {e f : AdaptiveFloat F} {g V : ℤ} (he : e.Nonoverlapping)
     SumSpec e f g (sum e f) := by
   have hlen : f.toList.length = f.size := length_toList f
   by_cases h : e.size = 0
-  · have hel : e.toList = [] := List.eq_nil_of_length_eq_zero (by rw [length_toList]; exact h)
-    have hev : e.values = [] := by simp [values, hel]
-    have he0 : e.magSum = 0 := by simp [magSum, hev]
-    have he1 : e.eval = 0 := by simp [eval, hev]
+  · have he0 : e.magSum = 0 := magSum_eq_zero_of_size_eq_zero h
+    have he1 : e.eval = 0 := eval_eq_zero_of_size_eq_zero h
     have hc : 1 ≤ growFactor F ^ f.size := one_le_pow₀ one_le_growFactor
     have hm : 0 ≤ f.magSum := Rounding.magSum_nonneg _
     have hsum : sum e f = f := by simp [sum, h]

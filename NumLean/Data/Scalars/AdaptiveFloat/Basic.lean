@@ -56,6 +56,9 @@ def toList (e : AdaptiveFloat F) : List F := e.comps.toArray.toList
 @[simp] theorem toList_empty : (empty : AdaptiveFloat F).toList = [] := by
   simp [empty, toList]
 
+@[simp] theorem size_empty : (empty : AdaptiveFloat F).size = 0 := by
+  simp [size, empty]
+
 section Real
 
 variable [ROps F] [IEEEBinary F]
@@ -91,6 +94,10 @@ theorem isNonzero_iff {x : F} (hx : ROps.IsFinite x) : isNonzero x = true ↔ to
   rw [lt_iff_toReal_lt hx isFinite_zero, lt_iff_toReal_lt isFinite_zero hx, toReal_zero]
   exact ⟨fun h => h.elim ne_of_lt ne_of_gt, fun h => h.lt_or_gt⟩
 
+theorem toReal_eq_zero_of_not_isNonzero {x : F} (hx : ROps.IsFinite x)
+    (h : ¬ isNonzero x = true) : toReal x = 0 :=
+  by_contra fun h0 => h ((isNonzero_iff hx).2 h0)
+
 /-- The value with the single component `a` if `a` is nonzero, and the empty one otherwise. -/
 @[inline] def ofFloat (a : F) : AdaptiveFloat F :=
   if isNonzero a then ⟨(Buffer.emptyWithCapacity 1).push a⟩ else empty
@@ -99,8 +106,14 @@ theorem Nonoverlapping.isFinite {e : AdaptiveFloat F} (he : e.Nonoverlapping) {x
     (hx : x ∈ e.toList) : ROps.IsFinite x :=
   isFinite_of_toReal_ne_zero (he.ne_zero _ (List.mem_map_of_mem hx))
 
+@[simp] theorem values_empty : (empty : AdaptiveFloat F).values = [] := by
+  simp [values]
+
 @[simp] theorem eval_empty : (empty : AdaptiveFloat F).eval = 0 := by
-  simp [eval, values]
+  simp [eval]
+
+@[simp] theorem magSum_empty : (empty : AdaptiveFloat F).magSum = 0 := by
+  simp [magSum]
 
 theorem nonoverlapping_empty : (empty : AdaptiveFloat F).Nonoverlapping := by
   simpa [Nonoverlapping, values] using Rounding.Nonoverlapping.nil
@@ -116,10 +129,7 @@ theorem eval_ofFloat {a : F} (ha : ROps.IsFinite a) : (ofFloat a).eval = toReal 
   rw [toList_ofFloat]
   by_cases h : isNonzero a = true
   · simp [h]
-  · have : toReal a = 0 := by
-      by_contra h0
-      exact h ((isNonzero_iff ha).2 h0)
-    simp [h, this]
+  · simp [h, toReal_eq_zero_of_not_isNonzero ha h]
 
 theorem nonoverlapping_ofFloat {a : F} (ha : ROps.IsFinite a) : (ofFloat a).Nonoverlapping := by
   unfold Nonoverlapping values

@@ -138,7 +138,7 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
   have hp2 := two_le_precision F
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
   have hu4 : unitRoundoff F ≤ 1 / 4 :=
-    (unitRoundoff_le_two_zpow_neg (k := 2) (by omega)).trans (by norm_num)
+    unitRoundoff_le_one_div_four
   have hmax := maxFinite_nonneg (F := F)
   have hPmax : |toReal x.hi * toReal y| ≤ maxFinite F := by
     have := abs_nonneg (toReal x.hi * toReal y); linarith
@@ -377,7 +377,7 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
   dsimp only
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
   have hu8 : unitRoundoff F ≤ 1 / 8 :=
-    (unitRoundoff_le_two_zpow_neg (k := 3) (by omega)).trans (by norm_num)
+    unitRoundoff_le_one_div_eight (by omega)
   have hmax := maxFinite_nonneg (F := F)
   set a := x.hi with ha_def
   set α := x.lo with hα_def
