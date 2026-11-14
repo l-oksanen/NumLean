@@ -9,21 +9,23 @@ public import NumLean.Mathlib.Rounding.Loop
 @[expose] public section
 
 /-!
-# Rounding bounds of the generic `ArrayType` kernels
+# Every `ArrayType` storage satisfies `LawfulRoundingTensorRingOps`
 
 `ArrayType.lawfulRoundingTensorRingOps` proves `LawfulRoundingTensorRingOps Ks R` for the generic
 `TensorRingOps` instance `instTensorRingOpsOfArrayType`, at every storage `Ks` of a real scalar `R`
-with `LawfulRoundingROps R`. The `Float64`, `Float32` and `ℝ` instances are this proof.
+with `LawfulRoundingROps R`. It serves `Rounding/Instances.lean`: the `Float64`, `Float32` and `ℝ`
+instances are this proof.
 
 The reductions `tensorSum` and `tensorDot` are left folds from `0` over the entries of `0...shape`
 (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`), bounded by the loop toolkit
-`NumLean/Mathlib/Rounding/Loop.lean`; `tensorDot` uses `star x = x` (`LawfulRoundingROps.star_eq`). The loop sums
-over entries become the `FinHTuple` sums of the laws by `FinHTuple.sum_map_entries_ofEntry`. The
-elementwise kernels are one expression at each output position (`ArrayType.atLayout_tensor*`),
-bounded by the single-step bounds of `NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are
-an affine loop (`Rounding.affine_foldl_mul_error_le`), or the scaled loop
-`Rounding.scaled_foldl_mul_error_le` for `beta = none`, both in the one private helper
-`gemvEntry_error_le` that the four `gemv`/`gemm` fields call. The conjugation flags are rewritten away with
+`NumLean/Mathlib/Rounding/Loop.lean`; `tensorDot` uses `star x = x`
+(`LawfulRoundingROps.star_eq`). The loop sums over entries become the `FinHTuple` sums of the laws
+by `FinHTuple.sum_map_entries_ofEntry`. The elementwise kernels are one expression at each output
+position (`ArrayType.atLayout_tensor*`), bounded by the single-step bounds of
+`NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are an affine loop
+(`Rounding.affine_foldl_mul_error_le`), or the scaled loop `Rounding.scaled_foldl_mul_error_le` for
+`beta = none`, both in the one private helper `gemvEntry_error_le` that the four `gemv`/`gemm`
+fields call. The conjugation flags are rewritten away with
 `simp only [starIf, LawfulRoundingROps.star_eq, ite_self]`.
 -/
 

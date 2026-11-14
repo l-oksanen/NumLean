@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.ArrayType.ComplexTensorRounding
-public import NumLean.Data.ArrayType.TensorRounding
+public import NumLean.Rounding.Internal.ComplexHost
+public import NumLean.Rounding.Internal.Host
 public import NumLean.Data.Scalars.Real.RealModel
 public import NumLean.Data.Scalars.Real.Rounding
 

@@ -8,18 +8,19 @@ public import NumLean.Rounding.Internal.ComplexLoopBounds
 @[expose] public section
 
 /-!
-# Complex kernel bounds of the generic `ArrayType` kernels (norm form)
+# Every `ArrayType` storage satisfies `LawfulRoundingComplexTensorRingOps`
 
 `ArrayType.lawfulRoundingComplexTensorRingOps` proves `LawfulRoundingComplexTensorRingOps Ks K` for
 the generic `TensorRingOps` instance `instTensorRingOpsOfArrayType`, at every storage `Ks` of a
-complex scalar `K` (`LawfulRoundingRCOps K`). The `Complex32` and `ℂ`
-instances are this proof; the native `Complex64` instance fills each field from it, since its
-kernels have the generic `ArrayType` bodies as logical definitions.
+complex scalar `K` (`LawfulRoundingRCOps K`). It serves `Rounding/Instances.lean`: the `Complex32`
+and `ℂ` instances are this proof, and the native `Complex64` instance fills each field from it,
+since its kernels have the generic `ArrayType` bodies as logical definitions.
 
 The sum and dot are left folds (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`)
-bounded by the complex loop lemmas of `Rounding/Internal/ComplexLoopBounds.lean`; the elementwise kernels are one expression at
-each output position (`ArrayType.atLayout_tensor*`), bounded by the scalar norm lemmas of
-`Rounding/Internal/ComplexScalarBounds.lean`; the gemv/gemm entries are `ArrayType.atLayout_tensorGemv`/`atLayout_tensorGemm` and
+bounded by the complex loop lemmas of `Rounding/Internal/ComplexLoopBounds.lean`; the elementwise
+kernels are one expression at each output position (`ArrayType.atLayout_tensor*`), bounded by the
+scalar norm lemmas of `Rounding/Internal/ComplexScalarBounds.lean`; the gemv/gemm entries are
+`ArrayType.atLayout_tensorGemv`/`atLayout_tensorGemm` and
 `LawfulRoundingRCOps.norm_affine_foldl_mul_error_le` (`beta = some β`) or
 `LawfulRoundingRCOps.norm_scaled_foldl_mul_error_le` (`beta = none`), applied to the conjugated
 operands `starIf conjA ∘ A`, `starIf conjB ∘ B`; the represented sums are rewritten with
