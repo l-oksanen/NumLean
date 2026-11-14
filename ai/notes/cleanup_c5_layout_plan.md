@@ -167,6 +167,16 @@ what you want to see?", with the tree and the tier-1 line counts. Later phases f
 300; outside `Rounding/` no declaration has `Rounding` or an error bound in its statement (search; exceptions
 listed); the tree recorded.
 
+### Phase 1 decisions
+
+- **`Interface` is two tier-1 files.** The tree lists one `Rounding/Interface.lean` for the classes
+  `LawfulRoundingTensorRingOps` and `LawfulRoundingComplexTensorRingOps`. Together they are about 500 lines (the
+  real class 235, the complex class 268), over the 300-line limit of rule 1, so they are cut by topic into
+  `Rounding/Interface.lean` (real scalars, componentwise bounds) and `Rounding/ComplexInterface.lean` (complex
+  scalars, norm-form bounds). The two classes differ in their constants and in the form of the statements, so
+  neither file needs the other's fields. Both `tensorDot_id_error_le` lemmas are in `Rounding/TensorLemmas.lean`
+  (tier 2). `Interfaces/Rounding/` and its umbrella are gone; importers name the specific modules.
+
 ## Phase 2: `Algebra/` and `Scalar/`
 
 Workflow-step-build: changed

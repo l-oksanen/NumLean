@@ -167,7 +167,7 @@ Code off the hot path that needs an integer uses `floorInt : R → Int` (exact, 
 clamped `⌊x⌋` in `[0, n]` (NaN and `-∞` give `0`, `+∞` gives `n`). The exact laws are
 `LawfulROps.toReal_floor`, `toReal_ceil`, `toReal_round`, `floorInt_eq`, `cellIndex_eq`,
 `toReal_minSubnormal`. The rounding *error* laws (`unitRoundoff`, `underflowBound`, `x - floor x`,
-`ElementaryFnAccuracy`, complex multiplication) live in `NumLean/Interfaces/Rounding/`.
+`ElementaryFnAccuracy`, complex multiplication) live in `NumLean/Rounding/`.
 
 ## Vector spaces
 

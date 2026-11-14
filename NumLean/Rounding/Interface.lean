@@ -12,7 +12,8 @@ public import NumLean.Mathlib.Rounding.Kernels
 
 `LawfulRoundingTensorRingOps Ks R` states, for the `TensorRingOps Ks R` kernels over a real scalar
 `R` (`ROps R`, read through `toReal`), componentwise bounds of the computed result against the exact
-real result, as in the prototype `LeanRounding/BLAS.lean`.
+real result. The instances are listed in `NumLean/Rounding/Instances.lean`; the derived lemma
+`tensorDot_id_error_le` is in `NumLean/Rounding/TensorLemmas.lean`.
 
 Each field names its constants with `let`: `N` the number of summed terms, `u := unitRoundoff R`,
 `η := underflowBound R`, `γ := Rounding.gamma u`. Operands are read through their layouts with
@@ -25,8 +26,7 @@ the output layout (`ymap i`, `amap (i.prod j)`, `cmap (b.prod (i.prod j))` with 
 `Rounding.gemvUnderflow u η N |α| = ((1+u)² (1+γ(N-1)) |α| N + 2 (1+u)) η` for `gemv`/`gemm`.
 
 The laws hold for **every IEEE evaluation** of the kernels: a binary summation tree with `N` leaves
-has depth at most `N - 1`, so the bounds with `γ (N - 1)` hold for every summation order (rule 5 of
-the plan), with and without FMA, provided the C kernels are compiled with `-ffp-contract=off`.
+has depth at most `N - 1`, so the bounds with `γ (N - 1)` hold for every summation order, with and without FMA, provided the C kernels are compiled with `-ffp-contract=off`.
 At `ℝ` the instance is exact (`u = η = 0`).
 
 The sesquilinear `tensorDot` and the conjugation flags of `tensorGemv`/`tensorGemm` are stated
@@ -231,32 +231,5 @@ class LawfulRoundingTensorRingOps (Ks : Type) (R : Type) [ROps R] [ToReal R]
     |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
         Rounding.gemvUnderflow u η N |toReal alpha|
-
-namespace LawfulRoundingTensorRingOps
-
-variable {Ks : Type} {R : Type} [ROps R] [ToReal R] [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
-  [TensorRingOps Ks R] [LawfulRoundingTensorRingOps Ks R]
-
-/-- `tensorDot_error_le` at the identity layouts of two vectors `Tensor R (Fin N)`, with sums over
-`Fin N` of the entries:
-`|fl(Σ xₖ yₖ) - Σ xₖ yₖ| ≤ γ N Σ |xₖ yₖ| + loopUnderflow u η N`. -/
-theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor R (Fin N)) :
-    let u := unitRoundoff R
-    let η := underflowBound R
-    let γ := Rounding.gamma u
-    let s := TensorRingOps.tensorDot (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
-    let p := fun k : Fin N => toReal xs[k] * toReal ys[k]
-    ROps.IsFinite s → Rounding.GammaValid u N →
-    |toReal s - ∑ k : Fin N, p k| ≤ γ N * ∑ k : Fin N, |p k| + Rounding.loopUnderflow u η N := by
-  intro u η γ s p hfin hn
-  have hnum : (h(N) : Shape _).numel = N := by simp
-  have hd := tensorDot_error_le (Ks := Ks) (R := R) xs (Layout.id h(N)) ys (Layout.id h(N))
-    hfin (by rwa [hnum])
-  simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
-    Tensor.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
-  exact hd
-
-end LawfulRoundingTensorRingOps
 
 end NumLean

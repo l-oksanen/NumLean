@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.Vector.TensorAlgebra.Foldl
-public import NumLean.Interfaces.Rounding.TensorRingOps
+public import NumLean.Rounding.Interface
 public import NumLean.Mathlib.Rounding.Kernels
 public import NumLean.Mathlib.Rounding.Loop
 

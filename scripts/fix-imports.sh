@@ -32,7 +32,6 @@ declare -A HAND_KEPT=(
     [NumLean/Data/Prod.lean]="imports Mathlib.Analysis.InnerProductSpace.ProdPi"
     [NumLean/Data/Buffer.lean]="omits Buffer.TensorKernel: import cycle, documented in Buffer/TensorKernel.lean"
     [NumLean/Data/ByteRepr.lean]="imports Interfaces.ByteRepr from outside its directory"
-    [NumLean/Interfaces/Rounding.lean]="imports Rounding.Scalar and Rounding.ScalarLemmas from outside its directory"
     [NumLean/Data/Scalars/Complex32.lean]="omits Complex32.CNames"
     [NumLean/Data/Scalars/Complex64.lean]="omits Complex64.CNames"
     [NumLean/Meta/ForAll.lean]="the loop entry point: imports Interfaces.Fold, HTuple.Fold and HTuple.ForAllIn from outside its directory"

@@ -4,9 +4,9 @@ public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Rounding.Internal.IEEE.Literals
 public import NumLean.Rounding.Internal.IEEE.OfIEEEBinary
 public import NumLean.Data.Scalars.Float64.Algebra
+public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Tactic.IntervalCases
-public import NumLean.Interfaces.Rounding
 
 @[expose] public section
 

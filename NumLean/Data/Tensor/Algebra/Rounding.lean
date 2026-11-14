@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
-public import NumLean.Interfaces.Rounding
+public import NumLean.Rounding.TensorLemmas
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 
 @[expose] public section

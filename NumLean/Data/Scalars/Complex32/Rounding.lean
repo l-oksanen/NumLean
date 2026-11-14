@@ -1,9 +1,9 @@
 module
 
 public import NumLean.Data.Scalars.Complex32.Algebra
+public import NumLean.Rounding.Scalar
 public import NumLean.Data.Scalars.Float32.Rounding
 public import NumLean.Mathlib.Rounding.Approx
-public import NumLean.Interfaces.Rounding
 
 @[expose] public section
 

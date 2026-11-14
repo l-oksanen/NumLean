@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Rounding.TensorRingOps
+public import NumLean.Rounding.Interface
 public import NumLean.Rounding.Scalar
 
 @[expose] public section
@@ -29,6 +29,9 @@ through their layouts (`Tensor.atLayout`) and sums run over the index tuples `Fi
 as in `LawfulRoundingTensorRingOps`; `tensorDot` is sesquilinear (`∑ conj xⱼ * yⱼ`). The
 conjugation flags of `tensorGemv`/`tensorGemm` appear in the exact values as `starIf` on the
 represented entries (exact conjugation, the same norms), and `beta = none` as `β' = 0`.
+
+The instances are listed in `NumLean/Rounding/Instances.lean`; the derived lemma
+`tensorDot_id_error_le` is in `NumLean/Rounding/TensorLemmas.lean`.
 -/
 
 namespace NumLean
@@ -53,8 +56,7 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
     RCOps.IsFinite s → Rounding.GammaValid u (N - 1) →
     ‖RCOps.toComplex s - ∑ j : FinHTuple shape, x' j‖ ≤ γ (N - 1) * ∑ j : FinHTuple shape, ‖x' j‖
 
-  /-- `‖fl(Σ conj xⱼ yⱼ) - Σ conj xⱼ yⱼ‖ ≤ √2 γ(N+1) Σ ‖xⱼ‖ ‖yⱼ‖ + cdotAbsErr R N`
-  (prototype `Cx.cdot_err`). -/
+  /-- `‖fl(Σ conj xⱼ yⱼ) - Σ conj xⱼ yⱼ‖ ≤ √2 γ(N+1) Σ ‖xⱼ‖ ‖yⱼ‖ + cdotAbsErr R N`. -/
   tensorDot_error_le {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
@@ -262,35 +264,5 @@ class LawfulRoundingComplexTensorRingOps (Ks : Type) (K : Type) {R : outParam Ty
       ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
           ∑ k : FinHTuple ks, ‖A' k‖ * ‖B' k‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ)
-
-namespace LawfulRoundingComplexTensorRingOps
-
-variable {Ks : Type} {K : Type} {R : outParam Type} [ROps R] [ToReal R] [RCOps R K] [ArrayType Ks K]
-  [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulRoundingComplexTensorRingOps Ks K]
-
-/-- `tensorDot_error_le` at the identity layouts of two vectors `Tensor K (Fin N)`, with sums over
-`Fin N` of the entries: `‖fl(Σ conj xₖ yₖ) - Σ conj x̃ₖ ỹₖ‖ ≤ √2 γ(N+1) Σ ‖x̃ₖ‖ ‖ỹₖ‖ + cdotAbsErr R N`,
-where `z̃ = RCOps.toComplex z`. -/
-theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor K (Fin N)) :
-    let u := unitRoundoff R
-    let γ := Rounding.gamma u
-    let s := TensorRingOps.tensorDot (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
-    let x' := fun k : Fin N => RCOps.toComplex xs[k]
-    let y' := fun k : Fin N => RCOps.toComplex ys[k]
-    RCOps.IsFinite s → Rounding.GammaValid u (N + 2) →
-    ‖RCOps.toComplex s - ∑ k : Fin N, (starRingEnd ℂ) (x' k) * y' k‖ ≤
-      Real.sqrt 2 * γ (N + 1) * ∑ k : Fin N, ‖x' k‖ * ‖y' k‖ + cdotAbsErr R N := by
-  intro u γ s x' y' hfin hn
-  have hnum : (h(N) : Shape _).numel = N := by simp
-  have hd := tensorDot_error_le (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
-    hfin (by rwa [hnum])
-  simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b =>
-        (starRingEnd ℂ) (RCOps.toComplex a) * RCOps.toComplex b,
-    Tensor.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖,
-    hnum] at hd
-  exact hd
-
-end LawfulRoundingComplexTensorRingOps
 
 end NumLean

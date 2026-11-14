@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Notation
-public import NumLean.Interfaces.Rounding
+public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Mathlib.Analysis.LinearInterp
 
 @[expose] public section

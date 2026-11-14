@@ -1054,8 +1054,8 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     exactness of `0 + a`; the old names (`add_error_le`, `isFinite_add`, `toReal_zero_add`, ...) are
     theorems derived from it. Complex scalars use `LawfulRoundingRCOps`
     (`NumLean/Rounding/Scalar.lean`); tensors use `LawfulRoundingTensorRingOps` and
-    `LawfulRoundingComplexTensorRingOps` (`NumLean/Interfaces/Rounding/TensorRingOps.lean`,
-    `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean`).
+    `LawfulRoundingComplexTensorRingOps` (`NumLean/Rounding/Interface.lean`,
+    `NumLean/Rounding/ComplexInterface.lean`).
   - **Tier 3, the elementary functions** (`exp`, `log`, `sin`, `pow`, ...): `ElementaryFnAccuracy R`
     (`NumLean/Rounding/ElementaryFn.lean`), with one `ulpBudget` per function. It is an
     assumption and has no `Float64` or `Float32` instance, because core calls opaque libm. Theorems
@@ -1083,7 +1083,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     instances `Buffer Complex64`, `Buffer Complex32`, `Array ℂ`). The instances are in the
     `TensorRounding.lean` modules next to them (`Real/`, `Float64/`, `Float32/`, `Complex64/`,
     `Complex32/`).
-  - The real kernel fields (`NumLean/Interfaces/Rounding/TensorRingOps.lean`), `N` the number of
+  - The real kernel fields (`NumLean/Rounding/Interface.lean`), `N` the number of
     summed terms, with the leading bound of each (the class docstrings have the full statements):
       - `tensorSum`: `γ(N-1) Σ |xᵢ|`;
       - `tensorDot`: `γ N Σ |xᵢ yᵢ| + loopUnderflow u η N` (at identity layouts over `Fin N`,
@@ -1106,7 +1106,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
   - The complex bounds are in norm form with `√2 γ` constants (a complex product errs by at most
     `μ ‖·‖ ‖·‖ + κ` with `μ = cmulRelErr R`, `κ = cmulAbsErr R`; a dot product adds
     `cdotAbsErr R N`). The exact constants are in the
-    docstrings of `NumLean/Interfaces/Rounding/ComplexTensorRingOps.lean` and in the plan note.
+    docstrings of `NumLean/Rounding/ComplexInterface.lean` and in the plan note.
 
 **The norm.** `Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex`
 (`NumLean/Data/Tensor/Algebra/Rounding.lean`) bound `RNorm.rnorm x = √(x·x)` against the exact
