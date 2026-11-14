@@ -127,10 +127,10 @@ open Classical
 variable {Ks : Type} {K : Type} {r : Rank} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
   [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K]
 
-/-! Entry-wise lemmas for the lawful instances, in the style of `TensorRingOps.get_tensorScal`. -/
+/-! Entry-wise lemmas for the lawful instances, in the style of `TensorRingOps.getElem_tensorScal`. -/
 
 @[simp]
-theorem get_tensorMap {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
+theorem getElem_tensorMap {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
     (params : Fin nparam → K) (hk : IsKernel₁ k params f) {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (idx : Nat) (hidx : idx < n) :
@@ -144,7 +144,7 @@ theorem get_tensorMap {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
     (LawfulTensorKernelOps.toVector_tensorMap ..) idx hidx
 
 @[simp]
-theorem get_tensorZip {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam)
+theorem getElem_tensorZip {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam)
     (params : Fin nparam → K) (hk : IsKernel₂ k params f) {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (idx : Nat) (hidx : idx < n) :
@@ -158,7 +158,7 @@ theorem get_tensorZip {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 npa
     (LawfulTensorKernelOps.toVector_tensorZip ..) idx hidx
 
 @[simp mid+1]
-theorem get_tensorMap_id {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
+theorem getElem_tensorMap_id {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
     (params : Fin nparam → K) (hk : IsKernel₁ k params f) {n : Nat}
     (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorMap (Ks := Ks) f k params hk xs (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
@@ -167,7 +167,7 @@ theorem get_tensorMap_id {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam
   simp [hidx]
 
 @[simp mid+1]
-theorem get_tensorZip_id {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam)
+theorem getElem_tensorZip_id {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam)
     (params : Fin nparam → K) (hk : IsKernel₂ k params f) {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorZip (Ks := Ks) f k params hk xs (Layout.id h(n)) (Layout.injective_id h(n))

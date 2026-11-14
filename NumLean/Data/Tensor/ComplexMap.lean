@@ -92,7 +92,7 @@ theorem getElem_cmap {k : ComplexKernelExpr R K 1 nrparam ncparam} {rparams : Fi
     (x.cmap f hk)[i] = f x[i] := by
   unfold cmap
   rw [getElem_reindex_of_fin, Tensor.getElem_fin_eq_getElem_nat,
-    ComplexTensorKernelOps.get_tensorMap_id]
+    ComplexTensorKernelOps.getElem_tensorMap_id]
   rfl
 
 @[simp]
@@ -102,7 +102,7 @@ theorem getElem_czipWith {k : ComplexKernelExpr R K 2 nrparam ncparam}
     (x.czipWith f y hk)[i] = f x[i] y[i] := by
   unfold czipWith
   rw [getElem_reindex_of_fin, Tensor.getElem_fin_eq_getElem_nat,
-    ComplexTensorKernelOps.get_tensorZip_id]
+    ComplexTensorKernelOps.getElem_tensorZip_id]
   rfl
 
 /-- `cmap` is `Tensor.ofFn` of the function applied to the entries. -/

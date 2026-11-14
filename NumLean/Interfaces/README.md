@@ -243,8 +243,8 @@ run-time functions are the `map`/`map₂` one-liners.
 
 The exact lemmas of the tensor kernels sum over the index type, not over `Fin shape.numel`:
 `tensorSum_eq_sum` is `∑ i : FinHTuple shape, xs[xmap i]`, `tensorDot_eq_sum` is
-`∑ i : FinHTuple shape, star xs[xmap i] * ys[ymap i]`, and `get_tensorGemv` sums over
-`FinHTuple cols` with the output index read through `ymap.rangeNatInv idx h`. `get_tensorGemm`
+`∑ i : FinHTuple shape, star xs[xmap i] * ys[ymap i]`, and `getElem_tensorGemv` sums over
+`FinHTuple cols` with the output index read through `ymap.rangeNatInv idx h`. `getElem_tensorGemm`
 reads the output index through `cmap.rangeNatInv idx h`, splits it into the batch `b` and the entry
 `(i, j)` by `FinHTuple.prodEquiv`, sums over `FinHTuple ks`, and reads a flagged operand with
 `starIf` (`Vector/TensorAlgebra/Lemmas.lean`, `Interfaces/TensorAlgebra.lean`; see
@@ -458,7 +458,7 @@ and its meaning at `-0` is unclear; the caller who wants no read of `C` says `no
 **Fresh outputs.** `tensorGemvNew conjA alpha A amap x xmap : Tensor K (Fin rows.numel)` and
 `tensorGemmNew conjA conjB alpha A amap B bmap : Tensor K (Fin (bs.prod (is.prod js)).numel)`
 return the dense row-major tensor of the product, with entry `b i j` at `toFin (b.prod (i.prod j))`
-(`TensorRingOps.get_tensorGemmNew`, `get_tensorGemvNew`, both `@[simp]`). There is no output layout
+(`TensorRingOps.getElem_tensorGemmNew`, `getElem_tensorGemvNew`, both `@[simp]`). There is no output layout
 and no destination: a transposed output comes from the operands, `Cᵀ = Bᵀ Aᵀ` (swap the operands
 and transpose their layouts, read the result row-major). `tensorGemmNew_eq_tensorGemm` and
 `tensorGemvNew_eq_tensorGemv` say that the fresh product is the `none` product into any placeholder
@@ -472,7 +472,7 @@ code](#unsafe-views-and-trusted-run-time-code)).
 **Laws.** The exact laws are fields of `LawfulTensorRingOps`: `toVector_tensorGemm`,
 `toVector_tensorGemv`, `toVector_tensorGemmNew`, `toVector_tensorGemvNew`, each against the
 `Vector` specification (`Vector.tensorGemm` and so on, `NumLean/Data/Vector/TensorAlgebra/Core.lean`).
-The entry lemma is `get_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
+The entry lemma is `getElem_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
 `b i j` formula, else `C[idx]`). The rounding fields are in [What is
 covered](#what-is-covered).
 

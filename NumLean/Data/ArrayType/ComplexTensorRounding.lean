@@ -185,7 +185,7 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
     have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rc)...cols)) conjA false
       (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
       (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha none 0 out
-      (get_tensorGemvNew_eq_foldl conjA alpha A amap x xmap i) hfin
+      (getElem_tensorGemvNew_eq_foldl conjA alpha A amap x xmap i) hfin
       (by rwa [FinHTuple.length_entries_zeroRange])
     simp only [starIf_false] at key
     simp only [Option.map_none, Option.getD_none, zero_mul, add_zero, _root_.norm_zero,
@@ -198,7 +198,7 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
     have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rk)...ks)) conjA conjB
       (fun a => A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a))))
       (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha none 0 out
-      (get_tensorGemmNew_eq_foldl conjA conjB alpha A amap B bmap b i j) hfin
+      (getElem_tensorGemmNew_eq_foldl conjA conjB alpha A amap B bmap b i j) hfin
       (by rwa [FinHTuple.length_entries_zeroRange])
     dsimp only at key
     simp only [Option.map_none, Option.getD_none, zero_mul, add_zero, _root_.norm_zero,

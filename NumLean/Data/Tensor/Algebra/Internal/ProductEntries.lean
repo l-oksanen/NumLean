@@ -19,7 +19,7 @@ entry formulas (`Equiv.lean`, `BatchConjMatMul.lean`) and the rounding bounds
   `getElem_gemmOutUnit` (entry `(i, l)` of the rank-0-batch cast `tensorGemmNew` output, as in
   `matMul`, `conjTransposeMatMul`, `matMulConjTranspose`) and `getElem_gemmOut` (entry `(s, i, l)`
   of the batched cast output, as in `batchMatMul`, `batchMatMulSharedLeft/Right`); after them,
-  `get_tensorGemvNew`/`get_tensorGemmNew` (exact) or the rounding laws apply;
+  `getElem_tensorGemvNew`/`getElem_tensorGemmNew` (exact) or the rounding laws apply;
 * operand reads: `getElem_flat_cast` (a vector at `Fin.cast`), `getElem_flat_id_cast` (a vector at
   the cast identity layout), `getElem_flat_rowMajor_cast` and `getElem_flat_colMajor_cast` (a
   matrix at the cast row- and column-major layouts), `getElem_flat_batchRowMajor_cast` (a batch of
@@ -29,7 +29,7 @@ entry formulas (`Equiv.lean`, `BatchConjMatMul.lean`) and the rounding bounds
   `HTuple.getElem_leaf`;
 * exact entries, under `[CommRing R] [LawfulTensorRingOps Rs R]`: `getElem_gemvOut_eq_sum`,
   `getElem_gemmOutUnit_eq_sum` and `getElem_gemmOut_eq_sum` compose the output positions with
-  `get_tensorGemvNew`/`get_tensorGemmNew` and write the sum over the summed index type `J`, so that
+  `getElem_tensorGemvNew`/`getElem_tensorGemmNew` and write the sum over the summed index type `J`, so that
   an entry lemma of `Equiv.lean` or `BatchConjMatMul.lean` is this rewrite and one `simp only` with
   the operand reads.
 
@@ -182,7 +182,7 @@ section ExactEntries
 
 /-! ### Exact entries
 
-The output positions followed by the exact kernel laws `get_tensorGemvNew`/`get_tensorGemmNew`,
+The output positions followed by the exact kernel laws `getElem_tensorGemvNew`/`getElem_tensorGemmNew`,
 with the sum over the summed tuples `FinHTuple h(nJ)` written over the summed index type `J`
 (`FinHTuple.sum_ofIndex`). `J` does not occur on the left, so callers name it: `(J := J)`. -/
 
@@ -197,7 +197,7 @@ theorem getElem_gemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
       (J := Fin (nI * 1)) (Nat.mul_one nI).symm) : Tensor R I)[i] =
       alpha * ∑ j : J, starIf conjA A[amap ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j))] *
         x[xmap (FinHTuple.ofIndex j).val] := by
-  rw [getElem_gemvOut, get_tensorGemvNew]
+  rw [getElem_gemvOut, getElem_tensorGemvNew]
   exact congrArg (alpha * ·) (FinHTuple.sum_ofIndex (I := J) _).symm
 
 /-- Entry `(i, l)` of the cast `tensorGemmNew` output with a rank-0 batch (as in `matMul`,
@@ -212,7 +212,7 @@ theorem getElem_gemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R
       alpha * ∑ j : J,
         starIf conjA A[amap ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j))] *
           starIf conjB B[bmap ((FinHTuple.ofIndex j).prod (FinHTuple.ofIndex l))] := by
-  rw [getElem_gemmOutUnit, get_tensorGemmNew]
+  rw [getElem_gemmOutUnit, getElem_tensorGemmNew]
   simp only [FinHTupleMap.eval_unitBatch]
   exact congrArg (alpha * ·) (FinHTuple.sum_ofIndex (I := J) fun k =>
     starIf conjA A[amap ((FinHTuple.ofIndex i).prod k).val] *
@@ -233,7 +233,7 @@ theorem getElem_gemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
           ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j)))] *
         starIf conjB B[bmap ((FinHTuple.ofIndex s).prod
           ((FinHTuple.ofIndex j).prod (FinHTuple.ofIndex l)))] := by
-  rw [getElem_gemmOut, get_tensorGemmNew]
+  rw [getElem_gemmOut, getElem_tensorGemmNew]
   exact congrArg (alpha * ·) (FinHTuple.sum_ofIndex (I := J) _).symm
 
 end ExactEntries

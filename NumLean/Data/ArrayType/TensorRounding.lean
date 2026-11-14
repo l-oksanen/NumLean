@@ -148,13 +148,13 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
     intro N u η γ out p hfin hn
     have key := gemvEntry_error_le conjA false (fun j => A.atLayout amap (i.prod j))
       (fun j => x.atLayout xmap j) alpha none 0 out
-      (get_tensorGemvNew_eq_foldl conjA alpha A amap x xmap i) hfin hn
+      (getElem_tensorGemvNew_eq_foldl conjA alpha A amap x xmap i) hfin hn
     simpa only [Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
   tensorGemmNew_error_le {_ _ _ _ _ rk _ _ _ ks} conjA conjB alpha A amap B bmap b i j := by
     intro N u η γ out p hfin hn
     have key := gemvEntry_error_le conjA conjB (fun k => A.atLayout amap (b.prod (i.prod k)))
       (fun k => B.atLayout bmap (b.prod (k.prod j))) alpha none 0 out
-      (get_tensorGemmNew_eq_foldl conjA conjB alpha A amap B bmap b i j) hfin hn
+      (getElem_tensorGemmNew_eq_foldl conjA conjB alpha A amap B bmap b i j) hfin hn
     simpa only [Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
 
 end ArrayType

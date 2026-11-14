@@ -93,7 +93,7 @@ variable [LawfulTensorRingOps Ks K]
 theorem get_data_smul (a : K) (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (a • x).data) :
     ArrayType.get (a • x).data k hk = a * ArrayType.get x.data k (lt_size_data_of x hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [smul_def, flat_ofFlat, get_tensorScal_id]
+  simp only [smul_def, flat_ofFlat, getElem_tensorScal_id]
 
 @[simp]
 theorem flatEquiv_smul (a : K) (x : Tensor X I) : flatEquiv (a • x) = a • flatEquiv x := by
@@ -117,7 +117,7 @@ theorem get_data_add (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x + 
       ArrayType.get x.data k (lt_size_data_of x hk) +
         ArrayType.get y.data k (lt_size_data_of y hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [add_def, flat_ofFlat, get_tensorAxpy_id, one_mul]
+  simp only [add_def, flat_ofFlat, getElem_tensorAxpy_id, one_mul]
 
 open scoped Bridge in
 @[simp]
@@ -126,7 +126,7 @@ theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x - 
       ArrayType.get x.data k (lt_size_data_of x hk) -
         ArrayType.get y.data k (lt_size_data_of y hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [sub_def, flat_ofFlat, get_tensorAxpy_id, neg_one_mul, sub_eq_add_neg]
+  simp only [sub_def, flat_ofFlat, getElem_tensorAxpy_id, neg_one_mul, sub_eq_add_neg]
 
 open scoped Bridge in
 @[simp]
@@ -187,7 +187,7 @@ theorem get_data_axpy (a : K) (x y : Tensor X I) (k : Nat)
       a * ArrayType.get x.data k (lt_size_data_of x hk) +
         ArrayType.get y.data k (lt_size_data_of y hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [axpy_def, flat_ofFlat, get_tensorAxpy_id, add_comm]
+  simp only [axpy_def, flat_ofFlat, getElem_tensorAxpy_id, add_comm]
 
 open scoped Bridge in
 /-- The fused tensor `axpy` computes `a • x + y`; no hypothesis on `X` (entry-wise on the flat

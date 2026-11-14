@@ -335,7 +335,7 @@ theorem atLayout_tensorGemm [Star K] {an bn cn : Nat} {rb ri rj rk : Rank}
 
 /-- The entry `i` of `tensorGemvNew`, at the row-major flat position `toFin i`: `alpha` times the
 left fold from `0` over the entries of `0...cols`, as in `atLayout_tensorGemv` at `beta = none`. -/
-theorem get_tensorGemvNew_eq_foldl [Star K] {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
+theorem getElem_tensorGemvNew_eq_foldl [Star K] {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
     {cols : Shape rc} (conjA : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
@@ -353,7 +353,7 @@ theorem get_tensorGemvNew_eq_foldl [Star K] {an xn : Nat} {ra rc : Rank} {rows :
 /-- The entry `(b, i, j)` of `tensorGemmNew`, at the row-major flat position
 `toFin (b.prod (i.prod j))`: `alpha` times the left fold from `0` over the entries of `0...ks`, as in
 `atLayout_tensorGemm` at `beta = none`. -/
-theorem get_tensorGemmNew_eq_foldl [Star K] {an bn : Nat} {rb ri rj rk : Rank}
+theorem getElem_tensorGemmNew_eq_foldl [Star K] {an bn : Nat} {rb ri rj rk : Rank}
     {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (conjA conjB : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
