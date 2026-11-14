@@ -860,6 +860,8 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
   **Done** (s3, part 1): private `IEEEBinary.toReal_of_unpack_pack_of_isBinaryFloat` (over the model result `r`, so `fma` fits)
   carries the shared tail of `toReal_{add,sub,mul,fma}_of_isBinaryFloat`; each is now 4–5 lines, statements unchanged
   (`Binary.lean`: 22 lines added, 30 removed, net −8).
+  **Done** (s4, part 2): not unified, `Binary.lean` unchanged after s3 (see `## Not unified`): the transport lemma
+  `of_model₂` elaborated and built, but the nine proofs went from 36 lines to 26 plus a 15-line helper (41 lines, +5).
 - **S11** the `affine_…` and `scaled_…` bounds share 15 lines of setup: a shared setup lemma (they are not
   derivable from each other; both statements stay).
 - This note: totals, `## Not unified`, and the public names that disappeared (for the downstream table of the
@@ -869,6 +871,19 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
 check standard only.
 
 ## Not unified
+
+- **`isFinite_{add,sub,mul}`, `{add,sub,mul}_error_le`, `isNearestFloat_{add,sub,mul}`** (`IEEE/Binary.lean`): each proof is
+  `have hc := <op>_isCanonical …; obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_<op> a b) h; rw […]; exact <model lemma> …`,
+  4 lines (36 lines for the nine). A private transport lemma `of_model₂ (P) (hop) (hcan) (hP) (h) : P (unpack a) (unpack b)
+  (toReal (op a b))` over the operation `op` and the model operation `mop` builds, but the predicate `P` cannot be inferred
+  and restates the theorem's own statement at each call (with `unitRoundoff`/`underflowBound` already rewritten to the format's),
+  so a call is 3 to 4 lines: 26 lines of calls plus the 15-line helper (docstring and signature) is 41 against 36. `div_error_le`
+  does not fit either (its model lemma also takes the operand finiteness). Tried, reverted; the 4-line proofs stay.
+
+- **The `floor`/`ceil`/`round` block** (`isFinite_floor`, `toReal_floor`, `isFinite_ceil`, `toReal_ceil`, `isFinite_round`,
+  `toReal_round`, `IEEE/Binary.lean`): not add/sub/mul, and each proof is 2 to 3 lines (`rw [isFinite_iff, isFinite_iff,
+  unpack_<op>_eq, isFinite_<op>ToIntegral _ (unpack_isCanonical x)]`, resp. `simp only [toReal_def]; rw [unpack_<op>_eq,
+  toReal_<op>ToIntegral _ …]`), shorter than a shared lemma's statement. Kept.
 
 - **K4, the max fact and the `getElem_map`/`getElem_cmap`/`getElem_zipWith`/`getElem_czipWith` twins**
   (`Data/Tensor/Map.lean`, `ComplexMap.lean`): the proof of `mapMax_eq_foldl`/`cmapMax_eq_foldl` after the class
