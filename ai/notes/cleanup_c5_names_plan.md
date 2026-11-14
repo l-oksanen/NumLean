@@ -105,9 +105,9 @@ Not renamed (Rule 4, for the owner):
 
 - `Vector.getElem_tensorGemv_eq_foldl` and `Vector.getElem_tensorGemm_eq_foldl` are stated at `ymap i` /
   `cmap (b.prod (i.prod j))` but have no `_eval`.
-- `Vector.getElem_tensorGemvNew_eq_foldl` and `Vector.getElem_tensorGemmNew_eq_foldl`
-  (`Data/Vector/TensorAlgebra/Foldl.lean`) are in the same position (`Vector` level, entry formula via a fold);
-  whether they are stated at `ymap i` was not checked.
+- `Vector.getElem_tensorGemvNew_eq_foldl` and `Vector.getElem_tensorGemmNew_eq_foldl` are not listed: they are
+  stated at the row-major position of the fresh output (`FinHTupleMap.rowMajorMap …`), not at `ymap i`, like
+  `TensorRingOps.getElem_tensorGemvNew`, so they fit the scheme.
 
 ## Phase 2: Algebra classes in namespace `NumLean`
 
