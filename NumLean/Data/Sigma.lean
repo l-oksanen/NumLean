@@ -3,7 +3,9 @@ module
 public import Mathlib.Algebra.Star.Basic
 public import Mathlib.Algebra.Group.PUnit
 public import Mathlib.Algebra.Module.PUnit
-public import NumLean.Interfaces.Algebra
+public import NumLean.Algebra.Field
+public import NumLean.Algebra.Bridge.Field
+public import NumLean.Algebra.Module
 
 @[expose] public section
 

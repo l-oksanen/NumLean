@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.NormedRing.Lawful
+public import NumLean.Algebra.Bridge.Normed
 public import NumLean.Data.Prod.Algebra.NormedGroup
 public import NumLean.Data.Prod.Algebra.Ring
 public import Mathlib.Analysis.Normed.Ring.Basic

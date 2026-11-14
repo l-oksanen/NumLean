@@ -4,7 +4,7 @@ public import NumLean.Data.SmallTensor.Sum
 public import NumLean.Data.SmallTensor.Notation
 public import NumLean.Data.SmallTensor.Ops
 public import NumLean.Interfaces.Algebra.RCLike
-public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Algebra.Normed
 
 /-!
 # Contractions on `SmallTensor`, written once

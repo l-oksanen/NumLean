@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Interfaces.Algebra.RNorm.Lawful
+public import NumLean.Algebra.Normed
+public import NumLean.Algebra.NormedLemmas
 public import NumLean.Algebra.Module
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 

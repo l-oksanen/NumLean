@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Algebra.Normed
 public import NumLean.Algebra.Module
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Data.Scalars.Float64.Floor

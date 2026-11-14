@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Scalar.Internal.FloatModel
-public import NumLean.Interfaces.Algebra.RNorm
+public import NumLean.Algebra.Normed
 public import NumLean.Algebra.Module
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 

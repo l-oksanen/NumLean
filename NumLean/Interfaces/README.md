@@ -299,7 +299,7 @@ lemma API of `AdjointSpace` (`AdjointSpace.inner_add_left`, `AdjointSpace.ext_in
 imports another layer of NumLean (`Data`, `Interfaces`, `Meta`, `Tactic`, `Algorithms`): a tag such
 as `hierarchy_graph` on `AdjointSpace` is added in the layer above
 (`attribute [hierarchy_graph algebra_lawful] AdjointSpace` in
-`Interfaces/Algebra/RNorm/Lawful.lean`).
+`Algebra/Normed.lean`).
 
 ### Orders on `HTuple` and `Vector`
 
@@ -967,7 +967,7 @@ this is the summary.
 ### What is stated
 
   - A bound has the form `|toReal computed - exact| ≤ C(data, n) u + C'(data, n) η`.
-  - `toReal` comes from `ToReal R` (`NumLean/Interfaces/ToReal.lean`): the exact real number a value
+  - `toReal` comes from `ToReal R` (`NumLean/Scalar/ToReal.lean`): the exact real number a value
     represents, `0` for `NaN` and `±∞`.
   - `u := unitRoundoff R = toReal machinePrec / 2` and
     `η := underflowBound R = toReal minSubnormal / 2` (`NumLean/Rounding/Scalar.lean`).

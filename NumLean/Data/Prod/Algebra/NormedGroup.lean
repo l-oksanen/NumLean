@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.NormedGroup.Lawful
+public import NumLean.Algebra.Bridge.Normed
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Data.Prod.Algebra.Group
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt

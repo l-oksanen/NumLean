@@ -77,7 +77,7 @@ end Field
 
 /-! ## NormedGroup
 
-`NormedGroup/Lawful.lean`: the norm and the algebra of the normed group bridges come back. -/
+`Algebra/Bridge/Normed.lean` (normed group): the norm and the algebra of the normed group bridges come back. -/
 
 section NormedGroup
 
@@ -99,7 +99,7 @@ end NormedGroup
 
 /-! ## NormedRing
 
-`NormedRing/Lawful.lean`: the norm and the ring of the normed ring bridge come back. -/
+`Algebra/Bridge/Normed.lean` (normed ring): the norm and the ring of the normed ring bridge come back. -/
 
 section NormedRing
 
@@ -118,7 +118,7 @@ end NormedRing
 
 /-! ## NormedField
 
-`NormedField/Lawful.lean`: the norm and the field of the normed field bridge come back. -/
+`Algebra/Bridge/Normed.lean` (normed field): the norm and the field of the normed field bridge come back. -/
 
 section NormedField
 
@@ -137,7 +137,7 @@ end NormedField
 
 /-! ## NormedAlgebra
 
-`NormedAlgebra/Lawful.lean`: the algebra of the normed algebra bridge comes back. -/
+`Algebra/Bridge/Algebra.lean` (normed algebra): the algebra of the normed algebra bridge comes back. -/
 
 section NormedAlgebra
 

@@ -1,0 +1,151 @@
+module
+
+public import Mathlib.Analysis.Normed.Group.Defs
+public import NumLean.Algebra.Field
+public import NumLean.Algebra.Group
+public import NumLean.Algebra.Module
+public import NumLean.Algebra.Ring
+public import NumLean.Mathlib.AdjointSpace.Basic
+public import NumLean.Meta.HierarchyGraph
+public import NumLean.Scalar.ToReal
+
+/-!
+# Normed operation classes
+
+Tier 1. The real-valued norm `RNorm` and the laws that tie it to the algebraic structures. `RNorm K R`
+is the data `‖x‖ : R` of a norm, with no axioms, and `R` is the type of norm values (`Float64` for
+floats, `ℝ` for exact types). The laws are stated through `toReal`, so that rounded norms can
+satisfy them to a tolerance in other files and exact ones literally.
+
+* `LawfulRNorm` and `LawfulRNormInner`: `rnorm` is a continuous seminorm over `ℝ`, and it is the
+  Hilbert norm of an inner product. Both are `Lawful…` classes because rounded norms break them.
+* `NormedAddMonoidOps`, `NormedAddGroupOps`: the data bundles `RNorm` with the group operations of
+  `NumLean/Algebra/Group.lean`. `LawfulNormedAddGroupOps` has the norm laws of an additive group.
+* `LawfulNormedRingOps` adds submultiplicativity, and `LawfulNormedFieldOps` multiplicativity.
+* `AlgebraOps` is the data of an algebra (the action and the algebra map) and `LawfulAlgebraOps`
+  its laws, including `‖r • x‖ ≤ ‖r‖ * ‖x‖`.
+
+The lemmas on `LawfulRNorm` are in `NumLean/Algebra/NormedLemmas.lean`. The connections to
+Mathlib's `NormedAddCommGroup`, `NormedCommRing`, `NormedField` and `NormedAlgebra` are in
+`NumLean/Algebra/Bridge/Normed.lean` and `NumLean/Algebra/Bridge/Algebra.lean`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+/-- The real-valued norm of `K` with values in `R`: the data of `‖x‖` before any norm axioms. The
+laws are in `LawfulRNorm` and the `Lawful…Ops` classes of the normed algebraic structures. -/
+class RNorm (K : Type u) (R : outParam (Type v)) where
+  rnorm : K → R
+
+attribute [hierarchy_graph algebra_lawful] AdjointSpace
+
+/-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
+NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`. -/
+@[instance_reducible]
+def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
+  ⟨fun x => ‖x‖⟩
+
+/-- `RNorm.rnorm` is a continuous seminorm over `ℝ`: the triangle inequality, absolute
+homogeneity and continuity.
+
+It is a `Lawful*` class because rounded norms (`Float64`) violate these laws (design rule 1), as
+`LawfulAxpy` does for `Axpy`. The topology is a class parameter only for the continuity law.
+The laws are stated on `rnorm` and not through Mathlib's `‖·‖` because the Mathlib norm on a
+product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.
+
+Instances: `Tensor.instLawfulRNorm` covers every tensor over an `RCLike` storage scalar
+(`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`, `ℂ^[I]`), in
+`NumLean/Data/Tensor/Algebra/Lawful.lean`. `instLawfulRNormProd` covers products of lawful
+components (the L2 `instRNormProd`), in `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`. Floats have
+no instance: rounded norms break the laws. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X ℝ] : Prop where
+  rnorm_add_le : ∀ u v : X, RNorm.rnorm (u + v) ≤ RNorm.rnorm u + RNorm.rnorm v
+  rnorm_smul : ∀ (c : ℝ) (v : X), RNorm.rnorm (c • v) = |c| * RNorm.rnorm v
+  continuous_rnorm : Continuous (RNorm.rnorm : X → ℝ)
+
+/-- The computable norm is the Hilbert norm of the inner product: `rnorm v = norm₂ 𝕜 v`
+(`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (design rule 1). It is
+the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimize`).
+
+Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Data/Tensor/Algebra/Lawful.lean`, is
+generic over an `[RCLike K]` storage scalar, so it covers `ℝ^[I]`, `ℝ^[I, J]`, nested real tensors
+and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Data/Prod/Algebra/LawfulRNorm.lean`,
+covers products of components with an `AdjointSpace` inner product. Floats have no instance:
+rounded norms break the law. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulRNormInner (𝕜 : Type) (X : Type) [RCLike 𝕜] [Inner 𝕜 X] [RNorm X ℝ] : Prop where
+  rnorm_eq_norm₂ : ∀ v : X, RNorm.rnorm v = norm₂ 𝕜 v
+
+/-- The data of a normed additive monoid: an `RNorm` and the `AddMonoidOps` operations. -/
+@[hierarchy_graph algebra_ops]
+class NormedAddMonoidOps (R : outParam (Type u)) (E : Type v) extends RNorm E R,
+    AddMonoidOps E
+
+attribute [instance 200] NormedAddMonoidOps.toRNorm NormedAddMonoidOps.toAddMonoidOps
+
+/-- The data of a normed additive group: `NormedAddMonoidOps` and `AddGroupOps`. -/
+@[hierarchy_graph algebra_ops]
+class NormedAddGroupOps (R : outParam (Type u)) (E : Type v) extends
+    NormedAddMonoidOps R E, AddGroupOps E
+
+attribute [instance 200] NormedAddGroupOps.toNormedAddMonoidOps NormedAddGroupOps.toAddGroupOps
+
+/-- The laws of a norm `RNorm E R` on an additive group, stated on the unbundled ops so that the
+ring and field tiers over `[RNorm K R] [RingOps K]` can extend it. The bundle `NormedAddGroupOps`
+is the binder shorthand `[RNorm E R] [AddGroupOps E]`. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulNormedAddGroupOps {R : outParam (Type u)} (E : Type v)
+    [RNorm E R] [AddGroupOps E] [ToReal R] : Prop extends
+    LawfulAddGroupOps E where
+  rnorm_zero : toReal (RNorm.rnorm (0 : E)) = 0
+  rnorm_neg : ∀ x : E, toReal (RNorm.rnorm (-x)) =
+    toReal (RNorm.rnorm x)
+  rnorm_add_le : ∀ x y : E, toReal (RNorm.rnorm (x + y)) ≤
+    toReal (RNorm.rnorm x) + toReal (RNorm.rnorm y)
+  eq_zero_of_rnorm_eq_zero : ∀ x : E, toReal (RNorm.rnorm x) = 0 → x = 0
+
+/-- The norm laws of a ring: the group tier `LawfulNormedAddGroupOps` plus submultiplicativity. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulNormedRingOps {R : outParam (Type u)} (K : Type v) [RNorm K R] [RingOps K]
+    [ToReal R] : Prop extends LawfulNormedAddGroupOps K, LawfulRingOps K where
+  rnorm_mul_le : ∀ a b : K, toReal (RNorm.rnorm (a * b)) ≤
+    toReal (RNorm.rnorm a) * toReal (RNorm.rnorm b)
+
+/-- The norm laws of a field: the ring tier `LawfulNormedRingOps` with a multiplicative norm. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulNormedFieldOps {R : outParam (Type u)} (K : Type v) [RNorm K R] [FieldOps K]
+    [ToReal R] : Prop extends LawfulNormedRingOps K, LawfulFieldOps K where
+  rnorm_mul : ∀ a b : K, toReal (RNorm.rnorm (a * b)) =
+    toReal (RNorm.rnorm a) * toReal (RNorm.rnorm b)
+
+/-- The data of an algebra `A` over `R`: the action `R → A → A` and the algebra map `R → A`.
+There is no norm in it; the norm laws are in `LawfulAlgebraOps`. -/
+@[hierarchy_graph algebra_ops]
+class AlgebraOps (R : Type u) (A : Type v) extends SMul R A where
+  algebraMap : R → A
+
+attribute [instance 200] AlgebraOps.toSMul
+
+/-- The laws of a normed algebra `A` over a normed field `R`: the module laws of
+`LawfulModuleOps`, the algebra-map laws and `‖r • x‖ ≤ ‖r‖ * ‖x‖`. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulAlgebraOps {RR : outParam (Type u)} {RA : outParam (Type v)}
+    (R : Type w) (A : Type x) [RNorm R RR] [FieldOps R] [RNorm A RA] [RingOps A]
+    [AlgebraOps R A] [ToReal RR] [ToReal RA] : Prop extends LawfulModuleOps R A where
+  algebraMap_zero : AlgebraOps.algebraMap (R := R) (A := A) 0 = 0
+  algebraMap_one : AlgebraOps.algebraMap (R := R) (A := A) 1 = 1
+  algebraMap_add : ∀ r s : R, AlgebraOps.algebraMap (R := R) (A := A) (r + s) =
+    AlgebraOps.algebraMap r + AlgebraOps.algebraMap s
+  algebraMap_mul : ∀ r s : R, AlgebraOps.algebraMap (R := R) (A := A) (r * s) =
+    AlgebraOps.algebraMap r * AlgebraOps.algebraMap s
+  smul_def : ∀ r : R, ∀ x : A, r • x = AlgebraOps.algebraMap (R := R) (A := A) r * x
+  smul_commutes : ∀ r : R, ∀ x : A,
+    AlgebraOps.algebraMap (R := R) (A := A) r * x =
+      x * AlgebraOps.algebraMap (R := R) (A := A) r
+  rnorm_smul_le : ∀ r : R, ∀ x : A, toReal (RNorm.rnorm (r • x)) ≤
+    toReal (RNorm.rnorm r) * toReal (RNorm.rnorm x)
+
+end NumLean

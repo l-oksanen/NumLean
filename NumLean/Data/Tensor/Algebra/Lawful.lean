@@ -9,7 +9,8 @@ public import NumLean.Algebra.Bridge.Algebra
 public import NumLean.Interfaces.HasFlatRepr.Lawful
 public import NumLean.Interfaces.UntypedIndex
 public import NumLean.Algebra.Bridge.Ring
-public import NumLean.Interfaces.Algebra.RNorm.Lawful
+public import NumLean.Algebra.Normed
+public import NumLean.Algebra.NormedLemmas
 public import NumLean.Mathlib.AdjointSpace.Basic
 public import Mathlib.Analysis.Normed.Lp.PiLp
 public import Mathlib.Analysis.InnerProductSpace.PiL2

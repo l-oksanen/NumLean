@@ -11,7 +11,9 @@ public import Mathlib.Analysis.SpecialFunctions.Arsinh
 public import Mathlib.Analysis.SpecialFunctions.Arcosh
 public import Mathlib.Analysis.SpecialFunctions.Artanh
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
-public import NumLean.Interfaces.Algebra.NormedAlgebra
+public import NumLean.Algebra.Normed
+public import NumLean.Algebra.Bridge.Normed
+public import NumLean.Algebra.Bridge.Algebra
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Reference
 
 @[expose] public section

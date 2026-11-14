@@ -6,7 +6,7 @@ public import NumLean.Data.SmallTensor.Cross
 public import NumLean.Data.SmallTensor.Exact
 public import NumLean.Data.SmallTensor.Equiv
 public import NumLean.Data.SmallTensor.Real
-public import NumLean.Interfaces.ToReal
+public import NumLean.Scalar.ToReal
 
 /-!
 # Componentwise maps of `SmallTensor`, and the bridge to `ℝ`
