@@ -20,7 +20,7 @@ general index type. -/
 
 @[expose] public section
 
-namespace NumLean.Tests.ComplexTensorKernel
+namespace NumLean.Tests.ComplexTensorMapEval
 
 open NumLean
 
@@ -134,4 +134,4 @@ def checks32 (x : Complex32^[100]) : Bool :=
 #guard checks32 special32
 #guard (max32 special32).isNaN
 
-end NumLean.Tests.ComplexTensorKernel
+end NumLean.Tests.ComplexTensorMapEval

@@ -37,7 +37,7 @@ public import Tests.ComplexFunctions
 public import Tests.ComplexKernelExpr
 public import Tests.ComplexTensorKernelCoherence
 public import Tests.ComplexTensorKernelIR
-public import Tests.ComplexTensorKernel
+public import Tests.ComplexTensorMapEval
 public import Tests.ComplexTensorMap
 public import Tests.ComplexTensorKernelLayouts
 public import Tests.Complex64Buffer
@@ -117,7 +117,7 @@ public import Tests.TensorKernelCoherence
 public import Tests.TensorKernelIR
 public import Tests.TensorKernelLayouts
 public import Tests.TensorMap
-public import Tests.TensorKernel
+public import Tests.TensorMapEval
 public import Tests.TensorMapImport
 public import Tests.TensorNormedInstances
 public import Tests.TensorNotation

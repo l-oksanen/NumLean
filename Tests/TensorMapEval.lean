@@ -18,7 +18,7 @@ type. -/
 
 @[expose] public section
 
-namespace NumLean.Tests.TensorKernel
+namespace NumLean.Tests.TensorMapEval
 
 open NumLean
 
@@ -131,4 +131,4 @@ def mat32 : Float32^[3, 4] := Tensor.ofFn fun (i : Fin 3 × Fin 4) =>
   (Fin.foldl 12 (fun s j =>
     s + ROps.exp (mat32[(IndexType.fromFin j : Fin 3 × Fin 4)] - 0.5)) (0 : Float32)).toBits
 
-end NumLean.Tests.TensorKernel
+end NumLean.Tests.TensorMapEval

@@ -411,7 +411,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     the accumulators are folded left to right from one `0` or from the first entry). Nothing in
     the logic checks this; it is pinned by `Tests/TensorKernelLayouts.lean`,
     `Tests/ComplexTensorKernelLayouts.lean`, `Tests/TensorKernelBuffer.lean` and
-    `Tests/TensorKernel.lean`, which compare the compiled
+    `Tests/TensorMapEval.lean`, which compare the compiled
     results bit for bit with the specifications, by `Tests/ComplexTensorMap.lean` (the complex
     maps, the maximum modulus and the Frobenius sum, bit-equal to `Tensor.ofFn`/`Fin.foldl`
     references), and by `Tests/TensorKernelIR.lean` and `Tests/ComplexTensorKernelIR.lean` (no
