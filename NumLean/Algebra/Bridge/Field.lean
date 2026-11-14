@@ -1,7 +1,14 @@
 module
 
-public import NumLean.Interfaces.Algebra.Field.Basic
-public import NumLean.Interfaces.Algebra.Ring.Lawful
+public import NumLean.Algebra.Field
+public import NumLean.Algebra.Bridge.Ring
+
+/-!
+# Mathlib bridge for the field operation classes
+
+Connects Mathlib's `Field` and `DivisionRing` with the classes of `NumLean/Algebra/Field.lean`:
+priority-50 instances Mathlib → `…Ops`, and scoped `Bridge.inst…OfOps` instances `…Ops` → Mathlib.
+-/
 
 @[expose] public section
 

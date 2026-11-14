@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Buffer
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Interfaces.HasFlatRepr.Basic
-public import NumLean.Interfaces.Algebra.Ring.Basic
+public import NumLean.Algebra.Ring
 
 @[expose] public section
 

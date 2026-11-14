@@ -1,7 +1,15 @@
 module
 
 public import Mathlib.Algebra.Ring.Defs
-public import NumLean.Interfaces.Algebra.Group.Basic
+public import NumLean.Algebra.Group
+
+/-!
+# Ring operation classes
+
+Tier 1. The `…Ops` classes carry the data and the laws of the data that hold for every instance,
+floats included; the `Lawful…Ops` classes carry the laws that floats break (exact arithmetic).
+The connections to Mathlib's ring structures are in `NumLean/Algebra/Bridge/Ring.lean`.
+-/
 
 @[expose] public section
 

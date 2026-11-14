@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Data.Tensor.Basic
-public import NumLean.Interfaces.Algebra.Ring
+public import NumLean.Algebra.Ring
+public import NumLean.Algebra.Bridge.Ring
 public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 
 @[expose] public section

@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.SmallTensor.Exact
 public import NumLean.Data.Scalars.AdaptiveFloat.Mul
-public import NumLean.Interfaces.Algebra.Ring.Basic
+public import NumLean.Algebra.Ring
 @[expose] public section
 
 /-!

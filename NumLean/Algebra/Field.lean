@@ -2,7 +2,15 @@ module
 
 public import Mathlib.Algebra.Field.Defs
 public import Mathlib.Algebra.Order.Ring.Unbundled.Rat
-public import NumLean.Interfaces.Algebra.Ring.Basic
+public import NumLean.Algebra.Ring
+
+/-!
+# Field operation classes
+
+Tier 1. `FieldOps` carries the data and the laws of the data that hold for every instance, floats
+included; the `Lawful…Ops` classes carry the laws that floats break (exact arithmetic).
+The connections to Mathlib's field structures are in `NumLean/Algebra/Bridge/Field.lean`.
+-/
 
 @[expose] public section
 

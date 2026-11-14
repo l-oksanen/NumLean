@@ -1,7 +1,14 @@
 module
 
-public import NumLean.Interfaces.Algebra.Ring.Basic
-public import NumLean.Interfaces.Algebra.Group.Lawful
+public import NumLean.Algebra.Ring
+public import NumLean.Algebra.Bridge.Group
+
+/-!
+# Mathlib bridge for the ring operation classes
+
+Connects Mathlib's semiring and ring structures with the classes of `NumLean/Algebra/Ring.lean`:
+priority-50 instances Mathlib → `…Ops`, and scoped `Bridge.inst…OfOps` instances `…Ops` → Mathlib.
+-/
 
 @[expose] public section
 

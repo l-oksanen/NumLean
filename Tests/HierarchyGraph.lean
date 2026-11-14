@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.Field.Lawful
+public import NumLean.Algebra.Bridge.Field
 
 @[expose] public section
 

@@ -1,6 +1,14 @@
 module
 
-public import NumLean.Interfaces.Algebra.Group.Basic
+public import NumLean.Algebra.Group
+
+/-!
+# Mathlib bridge for the group operation classes
+
+Connects Mathlib's additive and multiplicative monoid and group structures with the classes of
+`NumLean/Algebra/Group.lean`: priority-50 instances Mathlib → `…Ops`, and scoped `Bridge.inst…OfOps`
+instances `…Ops` → Mathlib.
+-/
 
 @[expose] public section
 

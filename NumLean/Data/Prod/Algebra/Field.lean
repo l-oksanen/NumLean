@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.Field.Lawful
+public import NumLean.Algebra.Bridge.Field
 public import NumLean.Data.Prod.Algebra.Ring
 
 @[expose] public section

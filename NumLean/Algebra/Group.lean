@@ -3,6 +3,15 @@ module
 public import Mathlib.Algebra.Group.Defs
 public import NumLean.Meta.HierarchyGraph
 
+/-!
+# Group operation classes
+
+Tier 1. `AddMonoidOps`, `MonoidOps`, `AddGroupOps` and `GroupOps` carry the data and the laws of
+the data that hold for every instance, floats included. `LawfulAddMonoidOps`, `LawfulMonoidOps`,
+`LawfulAddGroupOps`, `LawfulDivInvMonoidOps` and `LawfulGroupOps` carry the laws that floats break.
+The connections to Mathlib's group structures are in `NumLean/Algebra/Bridge/Group.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean

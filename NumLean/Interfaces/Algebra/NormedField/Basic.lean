@@ -2,7 +2,8 @@ module
 
 public import Mathlib.Analysis.Normed.Field.Basic
 public import NumLean.Interfaces.Algebra.NormedRing
-public import NumLean.Interfaces.Algebra.Field
+public import NumLean.Algebra.Field
+public import NumLean.Algebra.Bridge.Field
 public import NumLean.Interfaces.ToReal
 
 @[expose] public section

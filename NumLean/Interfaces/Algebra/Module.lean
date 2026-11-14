@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Algebra.Ring.Lawful
+public import NumLean.Algebra.Bridge.Ring
 public import Mathlib.Algebra.Module.Basic
 
 @[expose] public section
