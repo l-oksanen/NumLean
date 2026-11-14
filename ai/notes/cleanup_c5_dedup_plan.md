@@ -650,7 +650,7 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
 
 **Exit criterion:** as Phase 2, without the benchmarks unless a *run-time* item applied.
 
-## Phase 4: STensor, AdaptiveFloat, DoubleDouble
+## Phase 4: STensor, AdaptiveFloat, DoubleDouble [done]
 
 - **G1** five copies of one result-spec structure (`GrowAllSpec`, `SumSpec`, `ScaleSpec`, `MulInvariant`,
   `MulSpec`): one `ExactResult`.
@@ -765,6 +765,82 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   `Rounding.dwTimes…`; `mulF_spec`, `mul_spec` unchanged. Lines: `Mul.lean` 528 → 359, `DoubleWord.lean` 464 → 654
   (+195/-5 and +13/-182 in the diff, the difference being the new docstrings and section header).
 
+**Status (Phase 4 done):** `lake build NumLeanAll Tests` succeeds (3965 jobs) with no warnings; `lake test` exits 0;
+`bash Tests/CodegenFixtures/run.sh` exits 0 (no `FAIL`); `git diff --stat 305701e -- 'Tests/*IR.lean'
+scripts/codegen_check.py Benchmarks/CBaseline` is empty. No file of `Tests/` or `Benchmarks/` changed in this phase
+(`git diff --stat 305701e -- NumLean Tests Benchmarks` lists 19 files, all in `NumLean/`), so `Tests/STensorAxioms.lean`,
+`Tests/AdaptiveFloatDet.lean`, `Tests/ExactnessAxioms.lean`, `Tests/DoubleDouble.lean` and the STensor tests are
+unchanged and pass. `lake build` of the 22 `lean_exe` targets other than `tests` (including `stensorFemBenchmark`,
+`stensorP2PBenchmark`, `doubleDoubleBenchmark`, `adaptiveFloatDetBenchmark`) succeeds with no warnings, and none needed
+a fix. The whole-word search of `NumLean`, `Tests` and `Benchmarks` for `GrowAllSpec`, `SumSpec`, `ScaleSpec`,
+`MulInvariant`, `MulSpec`, `genConstLemma`, `mulF_aux_t`, `mulF_aux_e`, `mul_aux_0` … `mul_aux_3`, `mul_aux_final` is
+empty; `u_pow_le` is defined once (private, `Mathlib/Rounding/DoubleWord.lean`). The same search, read-only, in SciLean,
+SciLeanFEM, SciLeanFMM, SciLeanAMR, SciLeanGeometry, NumLeanOpenCL, NumLeanSparse, NumLeanSpecialFunctions, SciLeanPPL
+and ~/Documents/sympert (`*.lean`, `*.md`, without `.lake*`, `.agentcall`, `.git`) found no use of a removed name; none
+of them uses `growAll_spec`, `sum_bound`, `scale_spec`, `mul_bound`, `mulInvariant_step`, `mulInvariant_mulFold`;
+SciLeanGeometry uses `sumAll_spec` (statement unchanged). The G11 lemmas are used only by NumLeanSpecialFunctions
+(`exists_eq_int_mul_of_le_abs` in 19 places, `exists_eq_int_mul_two_zpow_emin` in 2, `isNearestFloat_of_lattice` in 2 tests;
+it pins an older NumLean commit, so nothing is built there). The downstream forms were checked against the current
+`NumLean` in a scratch file outside both repositories (`import NumLean.Mathlib.Rounding`, with local copies of
+`two_zpow_le_sub_of_lattice` and `isBinaryFloat_one`): `obtain ⟨K, hK⟩ := h.exists_eq_int_mul_of_le_abs …`,
+`obtain ⟨K, rfl⟩ := h.exists_eq_int_mul_two_zpow_emin`, a `have ha' : ∃ K : ℤ, a = K * 2 ^ (E + 1 - p) :=
+ha.exists_eq_int_mul_of_le_abs …` against the `OnGrid` statement, `two_zpow_le_sub_of_lattice` (hypotheses
+`∃ K : ℤ, …`) applied to `exists_eq_int_mul_two_zpow_emin`, and `isNearestFloat_of_lattice (t := …) … ⟨2 ^ 52, by
+norm_num⟩` / `⟨1, by simp⟩` all elaborate (the only warnings are the unproved bodies of the two local stubs). `OnGrid` is a plain
+`def`, so they unfold. So no removed name is restored.
+
+*Lines:* `git diff --stat 305701e -- NumLean Tests Benchmarks` is 19 files, 648 insertions, 596 deletions (net +52; all
+in `NumLean/`). This phase is not a net removal: its items turn copies into one generic lemma with a docstring (G2),
+add helpers and docstrings (G6, G10, G4), and *move* 182 lines (G12) and 31 (G11). Lean lines per item (added/removed,
+summed over the steps; a file edited by several items is counted in each, so the sum is a little above the total):
+G1 +76/-107, G2 +108/-93, G4 +29/-3, G6 +123/-121 (`Generate.lean`, meta code), G10 +67/-49, G11 +60/-49, G12 +208/-187
+(`Mul.lean` 528 → 359 lines, `DoubleWord.lean` 464 → 654).
+
+*Run-time:* only G6, and its compiled output did not change: the IR of the generated `get`, `ofFn`, `const` (all 107
+IR blocks of a regenerated family, covered structures included) and of five users at the fallback shapes `h(17)` and
+`h(5, 5)` is byte-identical before and after s8; the s7 dump of the 2094 covered-shape declarations (`T…`, `Rep`, with
+their laws) is byte-identical; only the dispatched fallback branches differ at the term level, as intended
+(`STensor.packedOps` fields instead of their restatement). STensor benchmarks, `taskset -c 11`, 8 alternating runs of
+the old and new binaries, ns per unit, min / median, version 4 (the `STensor` API), old → new: `stensorFemBenchmark`
+19.76 / 22.16 → 20.77 / 24.52 (old first in each pair; with new first 24.14 / 24.77 → 19.59 / 24.83), `stensorP2PBenchmark`
+5.78 / 5.78 → 5.63 / 5.87; versions 1-3 of Fem, which do not use the generated code, move by the same few percent, so it
+is machine noise (load 7-8). The benchmarks use covered shapes only; the fallback is covered by the IR comparison. All
+other items are proof-only or meta code.
+
+*`## Not unified`:* two entries of this phase, in the section at the end of this note (the rank-2 `get_ofFn` lemma of the
+generator, and the compiled index helpers of G4). G1, G2, G6, G10, G11 and G12 were done as planned; the s8 change was
+kept.
+
+**Public names that disappeared:** `AdaptiveFloat.GrowAllSpec`, `AdaptiveFloat.SumSpec`, `AdaptiveFloat.ScaleSpec`,
+`AdaptiveFloat.MulSpec`, `AdaptiveFloat.MulInvariant`; in the generator `STensor.Generate.genConstLemma`; private, in
+`DoubleDouble/Mul.lean`: `mulF_aux_t`, `mulF_aux_e`, `u_pow_le`, `mul_aux_0`, `mul_aux_1`, `mul_aux_2`, `mul_aux_3`,
+`mul_aux_final` (the first, second and last five now public under the `dwTimes…` names below); private, in
+`DoubleWord.lean`: the three-part `u_pow_le` (now the five-part one).
+
+**Changed statements:** G1: `growAll_spec`, `sum_bound`, `scale_spec`, `mul_bound` conclude with `ExactResult g value
+bound maxSize s` instead of the old structures (hypotheses unchanged); `mulInvariant_step` and `mulInvariant_mulFold`
+take `{V : ℝ}` and `hacc : ExactResult (g₁ + g₂) V _ _ acc` and conclude with `ExactResult` at the new value, with no
+`∧ … .eval = …` conjunct. G11 (same meaning, `OnGrid k x` is `∃ K : ℤ, x = K * 2 ^ k`): `IsBinaryFloat.exists_eq_int_mul_two_zpow_emin`,
+`IsBinaryFloat.exists_eq_int_mul_of_le_abs`, `abs_sub_le_of_lattice`, `eq_zero_or_two_zpow_le_abs_of_lattice`,
+`isNearestFloat_of_lattice` (`BinaryFormat.lean`); `isBinaryFloat_of_lattice_emin`, `IsBinaryFloat.exists_eq_int_mul_of_two_zpow_le`,
+`IsBinaryFloat.exists_eq_int_mul_max` (`ErrorFreeGrid.lean`); `accurateDWPlusDW_lattice`, `accurateDWPlusDW_exact_of_lattice`
+(`DoubleWord.lean`), and the private `accurateDWPlusDW_lattice_aux`. `mulF_spec`, `mul_spec`, `altSum_spec`, `sumAll_spec`,
+`detFn_spec`, `permFn_spec` and the AdaptiveFloat `mul_spec` are unchanged.
+
+**Moved, same name:** `Rounding.OnGrid`, `OnGrid.zero`, `OnGrid.neg`, `OnGrid.add`, `OnGrid.sub`, `OnGrid.mul`,
+`OnGrid.mono`: `Mathlib/Rounding/Nonoverlapping.lean` → `Mathlib/Rounding/BinaryFormat.lean` (same namespace, so no
+caller changes). `IsBinaryFloat.onGrid_emin` and `OnGrid.two_zpow_le_abs` stay in `Nonoverlapping.lean`.
+
+**New:** `AdaptiveFloat.ExactResult`; `IEEEBinary.unitRoundoff_le_one_div_four`, `IEEEBinary.unitRoundoff_le_one_div_eight`;
+`AdaptiveFloat.size_empty`, `values_empty`, `magSum_empty` (simp), `toList_eq_nil_of_size_eq_zero`,
+`eval_eq_zero_of_size_eq_zero`, `magSum_eq_zero_of_size_eq_zero`, `toReal_eq_zero_of_not_isNonzero`;
+`FinHTuple.ix1_eq_ofFin`, `FinHTuple.toFin1_eq_toFin`, `STensor.flatIndex_eq_toFin`, `STensor.unflatten_eq_fromFin`;
+`Rounding.dwTimesFP3_bound_t`, `dwTimesFP3_bound_e`, `dwTimesDW3_bound_tl0`, `dwTimesDW3_bound_tl1`,
+`dwTimesDW3_bound_cl2`, `dwTimesDW3_bound_cl3`, `dwTimesDW3_bound_final` (from the private `mulF_aux_*`/`mul_aux_*`);
+meta code of the generator: `literalFinAlts`, `dispatchAlts`, `coveredIndexMatch`, `flatFin`, `packedOpsT`; private:
+`AdaptiveFloat.signedFold_spec`, `AdaptiveFloat.laplaceFn_spec`. The generated declarations are unchanged (the fallback
+branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields).
+
 **Exit criterion:** as Phase 2; the STensor benchmarks within noise if G6 changed the generator.
 
 ## Phase 5: Scalars and rounding theory
@@ -802,3 +878,12 @@ check standard only.
 - **`Tensor.lt_size_data_of`** (`Data/Tensor/Basic.lean`): now the one-line `y.lt_size_data (x.size_data ▸ hk)`; its 8
   uses are proof arguments in statements of `Data/Tensor/Algebra/Lawful.lean`, and inlining it would make each longer.
   Kept.
+
+- **The rank-2 `get_ofFn` lemma of the generator** (`STensor/Generate.lean`, `genShapeLemma`): its match is on a pair of
+  literal indices (`⟨i, _⟩, ⟨j, _⟩` for `i < m`, `j < n`, then two `omega` alternatives), the rank-1 and `get_const`
+  lemmas on one literal index; `literalFinAlts` builds the latter. Unifying them would make `literalFinAlts` take a
+  list of extents and produce the product of alternatives with a different unreachable pair, for one use. Kept.
+
+- **The compiled index helpers of G4** (`ix1`, `ix2`, `toFin1`, `toFin2`, `flatIndex`, `unflatten`, and the
+  `rowMajorIndex`/`HTuple.leaf` code in `STensor` bodies, the generator and `Packed`/`Exact`): the plan asks only for the
+  four bridge lemmas; the bodies are what the code generator checks (IR tests), so they stay in their three vocabularies.
