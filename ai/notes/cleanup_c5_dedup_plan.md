@@ -734,6 +734,17 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   added, 49 removed in the Lean files (the two lines `Sign.lean` and `Mul.lean` needed `size_empty` for `omega`).
 - **G11** "multiple of 2^k" in two vocabularies: `OnGrid` is the one; the 15 statements with raw existentials are
   restated with it (their meaning does not change; this is the exception to rule 5).
+  **Done** (s9, part 1): `Rounding.OnGrid` and `OnGrid.zero`, `neg`, `add`, `sub`, `mul`, `mono` moved, with their docstrings
+  and proofs, from `Rounding/Nonoverlapping.lean` to `Rounding/BinaryFormat.lean` (after `int_mul_two_zpow_eq_of_le`, in a
+  section with its own `variable {k k' : ℤ} {x y : ℝ}`); `OnGrid.two_zpow_le_abs` and `IsBinaryFloat.onGrid_emin` stay in
+  `Nonoverlapping.lean`. Restated with `OnGrid` (names and meaning unchanged, since `OnGrid k x` is `∃ K : ℤ, x = K * 2 ^ k`):
+  `IsBinaryFloat.exists_eq_int_mul_two_zpow_emin : OnGrid emin x`, `IsBinaryFloat.exists_eq_int_mul_of_le_abs : OnGrid (E + 1 - p) x`,
+  `abs_sub_le_of_lattice (hk : OnGrid t r) (hz : OnGrid t z)`, `eq_zero_or_two_zpow_le_abs_of_lattice (hs : OnGrid t s)`,
+  `isNearestFloat_of_lattice (hk : OnGrid t r)` and the internal `hz` of its proof. The proofs needed no change. The module
+  docstrings of both files and the umbrella docstring `Rounding.lean` say where `OnGrid` lives. No downstream fallout in this
+  repository (`lake build NumLeanAll Tests` succeeds); NumLeanSpecialFunctions (not built here) uses
+  `exists_eq_int_mul_two_zpow_emin` and `isNearestFloat_of_lattice`, whose `OnGrid` statements unfold to the old ones. Lean files
+  +53/-42 lines.
 - **G12** `u_pow_le` twice; the 185 lines of pure-ℝ bookkeeping of `DoubleDouble/Mul.lean` move next to `Add`'s
   in `NumLean/Mathlib/Rounding/DoubleWord.lean`.
 

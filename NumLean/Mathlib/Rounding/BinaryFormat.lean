@@ -17,12 +17,16 @@ The transport to the IEEE binary types is `NumLean.IEEEBinary.isBinaryFloat_toRe
   `emin` (`p = 53`, `emin = -1074` for binary64) and **no upper exponent bound**: overflow is the
   finiteness hypothesis at the float level. The representation is not unique; `0` and every
   subnormal are included.
+* `OnGrid k x`: `x` is an integer multiple of `2 ^ k` (`x = K * 2 ^ k` for an integer `K`), with
+  its algebra (`OnGrid.zero`, `neg`, `add`, `sub`, `mul`, `mono`). It is the one vocabulary for "multiple of
+  `2 ^ k`": the lattice lemmas below are stated with it, and `Nonoverlapping.lean` builds
+  `BelowGrid` and the nonoverlapping lists on it.
 * `IsNearestFloat p emin x r`: `r` is a float nearest to `x`, ties broken in any way. It covers
   round-to-nearest-even without stating the tie rule, and every statement proved for it holds for
   every tie-breaking rule.
 
 Basic lemmas: closure under negation and scaling by `2^k` (`k ≥ 0`), the lattice `2^emin ℤ`
-containing all floats, the lattice `2^(E+1-p) ℤ` containing the floats of magnitude `≥ 2^E`,
+containing all floats (`OnGrid emin x`), the lattice `2^(E+1-p) ℤ` containing the floats of magnitude `≥ 2^E`,
 rounding a float is the identity, monotonicity, and `isNearestFloat_of_lattice`, the criterion by
 which later files recognise a rounded value: a float lying on a lattice `2^t ℤ`, within half a
 step of `x`, where the lattice contains every float of magnitude below `|x|` (that is, `t = emin`
@@ -86,15 +90,51 @@ theorem int_mul_two_zpow_eq_of_le (M : ℤ) {e t : ℤ} (h : t ≤ e) :
   congr 2
   ring
 
+/-- `x` is an integer multiple of `2 ^ k`. -/
+def OnGrid (k : ℤ) (x : ℝ) : Prop := ∃ K : ℤ, x = K * 2 ^ k
+
+section OnGrid
+
+variable {k k' : ℤ} {x y : ℝ}
+
+theorem OnGrid.zero : OnGrid k 0 := ⟨0, by simp⟩
+
+theorem OnGrid.neg (h : OnGrid k x) : OnGrid k (-x) := by
+  obtain ⟨K, rfl⟩ := h
+  exact ⟨-K, by push_cast; ring⟩
+
+theorem OnGrid.add (hx : OnGrid k x) (hy : OnGrid k y) : OnGrid k (x + y) := by
+  obtain ⟨K, rfl⟩ := hx
+  obtain ⟨L, rfl⟩ := hy
+  exact ⟨K + L, by push_cast; ring⟩
+
+theorem OnGrid.sub (hx : OnGrid k x) (hy : OnGrid k y) : OnGrid k (x - y) := by
+  obtain ⟨K, rfl⟩ := hx
+  obtain ⟨L, rfl⟩ := hy
+  exact ⟨K - L, by push_cast; ring⟩
+
+/-- The product of a multiple of `2 ^ k` and a multiple of `2 ^ k'` is a multiple of
+`2 ^ (k + k')`. -/
+theorem OnGrid.mul {k' : ℤ} (hx : OnGrid k x) (hy : OnGrid k' y) : OnGrid (k + k') (x * y) := by
+  obtain ⟨K, rfl⟩ := hx
+  obtain ⟨L, rfl⟩ := hy
+  exact ⟨K * L, by rw [zpow_add₀ two_ne_zero]; push_cast; ring⟩
+
+theorem OnGrid.mono (h : k' ≤ k) (hx : OnGrid k x) : OnGrid k' x := by
+  obtain ⟨K, rfl⟩ := hx
+  exact ⟨_, int_mul_two_zpow_eq_of_le K h⟩
+
+end OnGrid
+
 /-- Every float lies on the lattice `2^emin ℤ`. -/
 theorem IsBinaryFloat.exists_eq_int_mul_two_zpow_emin {x : ℝ} (h : IsBinaryFloat p emin x) :
-    ∃ K : ℤ, x = K * 2 ^ emin := by
+    OnGrid emin x := by
   obtain ⟨M, e, he, -, rfl⟩ := h
   exact ⟨_, int_mul_two_zpow_eq_of_le M he⟩
 
 /-- A float of magnitude `≥ 2^E` lies on the lattice `2^(E+1-p) ℤ`. -/
 theorem IsBinaryFloat.exists_eq_int_mul_of_le_abs {x : ℝ} {E : ℤ} (h : IsBinaryFloat p emin x)
-    (hE : (2 : ℝ) ^ E ≤ |x|) : ∃ K : ℤ, x = K * 2 ^ (E + 1 - p) := by
+    (hE : (2 : ℝ) ^ E ≤ |x|) : OnGrid (E + 1 - p) x := by
   obtain ⟨M, e, he, hM, rfl⟩ := h
   have hM' : |(M : ℝ)| < 2 ^ p := by exact_mod_cast hM
   have h1 : (2 : ℝ) ^ E < 2 ^ ((p : ℤ) + e) := by
@@ -253,8 +293,8 @@ theorem IsNearestFloat.abs_sub_add_le_min {x y r : ℝ} (hx : IsBinaryFloat p em
 
 /-- On the lattice `2^t ℤ`, a point within half a step of `x` is at least as close to `x` as every
 lattice point. -/
-theorem abs_sub_le_of_lattice {x r z : ℝ} {t : ℤ} (hk : ∃ k : ℤ, r = k * 2 ^ t)
-    (hz : ∃ k : ℤ, z = k * 2 ^ t) (hd : |r - x| ≤ 2 ^ t / 2) : |r - x| ≤ |z - x| := by
+theorem abs_sub_le_of_lattice {x r z : ℝ} {t : ℤ} (hk : OnGrid t r)
+    (hz : OnGrid t z) (hd : |r - x| ≤ 2 ^ t / 2) : |r - x| ≤ |z - x| := by
   obtain ⟨k, rfl⟩ := hk
   obtain ⟨k', rfl⟩ := hz
   have h2t : (0 : ℝ) < 2 ^ t := zpow_pos (by norm_num) _
@@ -271,7 +311,7 @@ theorem abs_sub_le_of_lattice {x r z : ℝ} {t : ℤ} (hk : ∃ k : ℤ, r = k *
     linarith [abs_sub_comm ((k : ℝ) * 2 ^ t) x]
 
 /-- A nonzero multiple of `2^t` is at least `2^t` in magnitude. -/
-theorem eq_zero_or_two_zpow_le_abs_of_lattice {s : ℝ} {t : ℤ} (hs : ∃ K : ℤ, s = K * 2 ^ t) :
+theorem eq_zero_or_two_zpow_le_abs_of_lattice {s : ℝ} {t : ℤ} (hs : OnGrid t s) :
     s = 0 ∨ (2 : ℝ) ^ t ≤ |s| := by
   obtain ⟨K, rfl⟩ := hs
   by_cases hK : K = 0
@@ -285,7 +325,7 @@ theorem eq_zero_or_two_zpow_le_abs_of_lattice {s : ℝ} {t : ℤ} (hs : ∃ K : 
 the lattice contains every float below `|x|` in magnitude (`t = emin`, or `2^(t+p-1) ≤ |x|`). -/
 theorem isNearestFloat_of_lattice {x r : ℝ} {t : ℤ} (hp : 1 ≤ p) (ht : emin ≤ t)
     (hx : t = emin ∨ 2 ^ (t + p - 1) ≤ |x|) (hr : IsBinaryFloat p emin r)
-    (hk : ∃ k : ℤ, r = k * 2 ^ t) (hd : |r - x| ≤ 2 ^ t / 2) : IsNearestFloat p emin x r := by
+    (hk : OnGrid t r) (hd : |r - x| ≤ 2 ^ t / 2) : IsNearestFloat p emin x r := by
   refine ⟨hr, fun y hy => ?_⟩
   obtain ⟨M, e, he, hM, rfl⟩ := hy
   by_cases hte : t ≤ e
@@ -310,7 +350,7 @@ theorem isNearestFloat_of_lattice {x r : ℝ} {t : ℤ} (hp : 1 ≤ p) (ht : emi
       rw [← zpow_natCast, ← zpow_add₀ two_ne_zero, add_comm]
       congr 1
       omega
-    have hz : ∃ z : ℝ, (∃ k : ℤ, z = k * 2 ^ t) ∧ |z - x| = |x| - 2 ^ (t + p - 1) := by
+    have hz : ∃ z : ℝ, OnGrid t z ∧ |z - x| = |x| - 2 ^ (t + p - 1) := by
       rcases le_total 0 x with hx0 | hx0
       · refine ⟨2 ^ (t + p - 1), ⟨2 ^ (p - 1), hpow⟩, ?_⟩
         rw [abs_of_nonneg hx0] at hx' ⊢

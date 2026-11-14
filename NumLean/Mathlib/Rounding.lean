@@ -26,9 +26,10 @@ rounding model.
 * `Loop`, `Kernels`: the left-to-right loops from `0` (list lemmas and their `Fin.foldl` forms),
   `dotLoop`, `loopUnderflow`, `dotLoop_error_le`, `gemvUnderflow`.
 * `BinaryFormat`, `ErrorFreeGrid`, `DoubleWord`: the binary grid (`IsBinaryFloat`, `IsNearestFloat`,
-  the lattice lemmas), the error-free transformations and double-word addition.
-* `Nonoverlapping`: the grid vocabulary of Shewchuk's nonoverlapping sums (`OnGrid`, `BelowGrid`,
-  `magSum`, `Nonoverlapping`), nearest-float rounding on it (`IsNearestFloat.onGrid`,
+  `OnGrid` "multiple of `2 ^ k`" and its algebra, the lattice lemmas stated with it), the error-free
+  transformations and double-word addition.
+* `Nonoverlapping`: the grid vocabulary of Shewchuk's nonoverlapping sums (`BelowGrid`, `magSum`,
+  `Nonoverlapping`, on `OnGrid` of `BinaryFormat`), nearest-float rounding on it (`IsNearestFloat.onGrid`,
   `IsNearestFloat.belowGrid_of_add`) and the sign of a nonoverlapping list.
 
 The operations that use it (`logSumExp`, `softmax`, `linearInterp`) are in `NumLean/Algorithms/`.
