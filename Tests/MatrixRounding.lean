@@ -2,7 +2,6 @@ module
 
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 public import NumLean.Rounding.Instances
-public import NumLean.Rounding.Instances
 public import NumLean.Rounding.TensorLemmas
 public import NumLean.Data.Tensor.Notation
 

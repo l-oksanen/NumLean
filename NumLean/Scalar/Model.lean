@@ -1,13 +1,51 @@
 module
 
-public import NumLean.Interfaces.RealModel
-public import NumLean.Interfaces.ComplexTensorKernel
-public import NumLean.Data.Tensor.Notation
+public import NumLean.Algebra.Module
+public import NumLean.Algebra.Normed
 public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Data.Tensor.Notation
+public import NumLean.Interfaces.Algebra.RCLike.Lawful
+public import NumLean.Interfaces.ArrayType
+public import NumLean.Interfaces.ComplexTensorKernel
+public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interfaces.TensorKernel
+public import NumLean.Interfaces.TensorType
+public import NumLean.Scalar.ROps
+
+/-!
+# Scalar model bundles
+
+Tier 1. `RealModelOps R Rs` bundles a real scalar `R` with its tensor storage `Rs`: the scalar
+operations `ROps`, the unsized `ArrayType` storage, the tensor ring and kernel operations and
+`Axpy`. `ComplexModelOps R K Ks` is the complex counterpart over the real model: `RCOps R K`, the
+storage `Ks` of `K`, the tensor operations and the complex kernels. `LawfulRealModelOps` and
+`LawfulComplexModelOps` carry the laws that floats break.
+The instances are listed in `Scalar/{Float64,Float32,Complex64,Complex32,Real}.lean`.
+-/
 
 @[expose] public section
 
 namespace NumLean
+
+/-- The real scalar `R` with its tensor storage `Rs`: the unsized `ArrayType` storage, which is also
+the default storage of `R` (`HasDefaultFlatRepr R Rs`, a parent so that `TensorType Rs` and
+`Tensor R I` can be stated), and the data-moving and algebraic tensor operations on it. -/
+class RealModelOps (R : Type) (Rs : outParam Type) extends
+  ROps R,
+  -- lawful data structure operations
+  ArrayType Rs R,
+  HasDefaultFlatRepr R Rs,
+  TensorType Rs,
+  TensorRingOps Rs R,
+  TensorKernelOps Rs R,
+  Axpy R R
+
+
+class LawfulRealModelOps (R : Type) {Rs : outParam Type}
+    [RealModelOps R Rs] [ToReal R] : Prop extends
+    LawfulROps R,
+    LawfulTensorRingOps Rs R,
+    LawfulTensorKernelOps Rs R
 
 /-- The complex-like scalar `K` over the real scalar `R` with its tensor storage `Ks`: the
 complex counterpart of `RealModelOps R Rs`. It bundles the scalar operations `RCOps R K`, the

@@ -190,7 +190,6 @@ public import NumLean.Interfaces.Algebra.RCLike
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.ByteRepr
-public import NumLean.Interfaces.ComplexModel
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.CopyInto
 public import NumLean.Interfaces.Fold
@@ -222,7 +221,6 @@ public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
 public import NumLean.Interfaces.Order
-public import NumLean.Interfaces.RealModel
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType
@@ -335,6 +333,7 @@ public import NumLean.Rounding.SmallTensorLemmas
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.TensorLemmas
 public import NumLean.Scalar.Internal.FloatModel
+public import NumLean.Scalar.Model
 public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.RCOpsLemmas
 public import NumLean.Scalar.ROps

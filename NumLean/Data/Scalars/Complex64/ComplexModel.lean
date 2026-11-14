@@ -5,7 +5,7 @@ public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Float64.RealModel
 public import NumLean.Data.ArrayType.TensorKernel
-public import NumLean.Interfaces.ComplexModel
+public import NumLean.Scalar.Model
 
 @[expose] public section
 

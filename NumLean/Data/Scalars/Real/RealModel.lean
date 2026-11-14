@@ -4,9 +4,8 @@ public import NumLean.Data.Scalars.Real.Algebra
 public import NumLean.Data.Scalars.Real.ComplexModel
 public import NumLean.Data.Scalars.Real.HasFlatRepr
 public import NumLean.Data.Tensor.Algebra.Lawful
-public import NumLean.Interfaces.RealModel
+public import NumLean.Scalar.Model
 public import NumLean.Data.ArrayType.TensorKernel
-public import NumLean.Interfaces.ComplexModel
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 

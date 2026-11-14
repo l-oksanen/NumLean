@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.ComplexModel
+public import NumLean.Scalar.Model
 
 @[expose] public section
 
