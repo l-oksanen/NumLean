@@ -4,6 +4,7 @@ public import NumLean.Data.Tensor.Notation
 public import NumLean.Rounding.Instances
 public import NumLean.Mathlib.Analysis.LinearInterp
 public import NumLean.Algorithms.LinearInterp
+public import NumLean.Rounding.Algorithms
 public meta import NumLean
 
 @[expose] public section

@@ -199,6 +199,12 @@ listed); the tree recorded.
   `Internal/Norm`) use them, and `TensorLemmas.lean` holds the variants of those bounds and imports
   `Rounding/Tensor.lean`, so keeping them there is an import cycle. The two lemmas moved to
   `Internal/Products.lean` with names and statements unchanged; `TensorLemmas.lean` imports it.
+- **The LinearInterp error bounds are in `Rounding/Algorithms.lean`.** The Sources list of this phase names the
+  error bounds of `Algorithms/LogSumExp.lean` but not those of `Algorithms/LinearInterp.lean`
+  (`Tensor.linearInterp_error_le`, `linearInterp_error_le_of_perturb`). They are moved too, because the exit
+  criterion's search (no declaration with `Rounding` or an error bound in its statement outside `Rounding/`)
+  would otherwise find them. `Algorithms/LinearInterp.lean` keeps `Tensor.linearInterp`; the proofs are in
+  `Rounding/Internal/LinearInterp.lean`.
 
 ## Phase 2: `Algebra/` and `Scalar/`
 
