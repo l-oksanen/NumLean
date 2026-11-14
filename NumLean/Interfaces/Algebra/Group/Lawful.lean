@@ -47,12 +47,7 @@ instance (priority := 50) instAddGroupOpsOfAddCommGroup {K : Type u}
 @[hierarchy_graph]
 instance (priority := 50) instLawfulAddGroupOpsOfAddCommGroup {K : Type u}
     [inst : AddCommGroup K] : LawfulAddGroupOps K where
-  add_assoc := inst.add_assoc
-  zero_add := inst.zero_add
-  add_zero := inst.add_zero
-  nsmul_zero := inst.nsmul_zero
-  nsmul_succ := inst.nsmul_succ
-  add_comm := inst.add_comm
+  toLawfulAddMonoidOps := instLawfulAddMonoidOpsOfAddCommMonoid (K := K)
   sub_eq_add_neg := inst.sub_eq_add_neg
   zsmul_zero := inst.zsmul_zero'
   zsmul_succ := inst.zsmul_succ'
@@ -68,12 +63,7 @@ instance (priority := 50) instGroupOpsOfCommGroup {K : Type u} [inst : CommGroup
 @[hierarchy_graph]
 instance (priority := 50) instLawfulGroupOpsOfCommGroup {K : Type u} [inst : CommGroup K] :
     LawfulGroupOps K where
-  mul_assoc := inst.mul_assoc
-  one_mul := inst.one_mul
-  mul_one := inst.mul_one
-  npow_zero := inst.npow_zero
-  npow_succ := inst.npow_succ
-  mul_comm := inst.mul_comm
+  toLawfulMonoidOps := instLawfulMonoidOpsOfCommMonoid (K := K)
   div_eq_mul_inv := inst.div_eq_mul_inv
   zpow_zero := inst.zpow_zero'
   zpow_succ := inst.zpow_succ'

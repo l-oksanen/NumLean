@@ -852,6 +852,9 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
 - **S8** the bridge instances re-list every parent field (`instLawfulFieldOpsOfField`: 36 fields, 7 new): `__ :=`
   for the Prop-valued `Lawful*` instances. The data-carrying `Bridge.inst…OfOps` instances stay as they are
   (their defeq is tested in `Tests/BridgeRoundTrip.lean`).
+  **Done** (s2): `instLawfulAddGroupOpsOfAddCommGroup`, `instLawfulGroupOpsOfCommGroup`, `instLawfulSemiringOpsOfCommSemiring`,
+  `instLawfulRingOpsOfCommRing`, `instLawfulFieldOpsOfField` take their parents with `__ :=` and list only their own fields
+  (`Group/Lawful.lean`, `Ring/Lawful.lean`, `Field/Lawful.lean`: 7 lines added, 72 removed). The two Group instances use `toLawfulAddMonoidOps :=`/`toLawfulMonoidOps :=` (`__ :=` is rejected there in-file); `Bridge` and data instances untouched.
 - **S9** `IEEE/Binary.lean`: four proof families identical modulo add/sub/mul: one lemma per family over the
   operation.
 - **S11** the `affine_…` and `scaled_…` bounds share 15 lines of setup: a shared setup lemma (they are not
