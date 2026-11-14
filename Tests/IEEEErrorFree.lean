@@ -1,16 +1,16 @@
 module
 
-public import NumLean.Rounding.Internal.IEEE.ErrorFree
+public import NumLean.Rounding.ErrorFree
 public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
-public meta import NumLean.Rounding.Internal.IEEE.ErrorFree
+public meta import NumLean.Rounding.ErrorFree
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
 
 /-!
-# Tests of `NumLean.Data.Scalars.IEEE.ErrorFree`
+# Tests of `NumLean.Rounding.ErrorFree`
 
 `fastTwoSum`, `twoSum` and `twoProd` return a pair whose exact value is that of the exact sum
 (product): `toReal_spec` proves it for all finite operands that satisfy the hypotheses of

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Buffer
-public import NumLean.Rounding.Internal.IEEE.ErrorFree
+public import NumLean.Rounding.ErrorFree
 public import NumLean.Rounding.Internal.IEEE.OfBits
 @[expose] public section
 

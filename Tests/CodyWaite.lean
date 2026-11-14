@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Rounding.Internal.IEEE.ErrorFree
+public import NumLean.Rounding.ErrorFree
 public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
-public meta import NumLean.Rounding.Internal.IEEE.ErrorFree
+public meta import NumLean.Rounding.ErrorFree
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 

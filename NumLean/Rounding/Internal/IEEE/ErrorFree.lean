@@ -8,70 +8,31 @@ public import NumLean.Mathlib.Rounding.Nonoverlapping
 @[expose] public section
 
 /-!
-# Error-free transformations: Fast2Sum, TwoSum, TwoProduct
+# Proofs of the exactness of the error-free transformations
 
-Generic in `[ROps F] [IEEEBinary F]`, so they hold for `Float64` and `Float32` alike. Each returns a
-pair `(s, t)` of floats whose real values satisfy `toReal s + toReal t = toReal a + toReal b`
-(resp. `toReal a * toReal b`) **exactly**, with `s` the rounded result and `t` its rounding error,
-and `|toReal t| ≤ u |toReal s|` for the unit roundoff `u = unitRoundoff F`. The algorithms are
-the textbook ones and are computable (one pass of `+`, `-`, `*` and `IEEEBinary.fma`). They are
-`@[inline]`, so that at `Float64`/`Float32` the pair is not allocated and the floats are not boxed
-(`Benchmarks/FmaBenchmark.lean`: a call of the generic function is about 7 times slower).
-
-* `fastTwoSum a b` (Dekker, 3 operations): `s = a + b`, `z = s - a`, `t = b - z`. Needs
-  `|b| ≤ |a|` (`fastTwoSum_spec`), or the weaker classical exponent condition, `a = 0` or
-  `2^E ≤ |a|` and `|b| < 2^(E+1)` (`fastTwoSum_spec_of_exponent_le`), which allows `|b| > |a|` in
-  the same binade.
-* `twoSum a b` (Knuth, 6 operations, branch free): `s = a + b`, `a' = s - b`, `b' = s - a'`,
-  `t = (a - a') + (b - b')`. No hypothesis on the order of `a`, `b`. Of its six operations only the
-  first two (`s` and `a'`) round; the other four are exact.
-  On the grid (no tie rule): `|t| ≤ min |a| |b|`, `|s| ≤ |a| + 2 |b|`, a common grid `2^k ℤ` of
-  `a`, `b` is kept (`onGrid_twoSum`), and `t` lies below the last bit of `s` (`belowGrid_twoSum`).
-* `twoProd a b` (FMA based): `p = a * b`, `e = fma a b (-p)`.
-
-The hypotheses are on `toReal` values (the conventions of `Grid.lean`): operands finite; no overflow; for `twoProd`
-no underflow of the product, `exactProductBound F ≤ |a b|` (or `a b = 0`). Fast2Sum and TwoSum are
-exact **also with subnormals**: additions in the underflow range are exact, so no hypothesis on
-the size of the result is needed. The proofs are in the pure-ℝ grid vocabulary
+The proofs of the exactness statements of `NumLean/Rounding/ErrorFree.lean` (Fast2Sum, TwoSum,
+TwoProduct, magic-number rounding), each stated with the definition of that file unfolded, so that
+the tier-1 theorem is this one by definitional equality. They work in the pure-ℝ grid vocabulary
 (`NumLean/Mathlib/Rounding/ErrorFreeGrid.lean`), transported by the bridge of `Grid.lean`.
 -/
 
-namespace NumLean.IEEEBinary
+open NumLean.IEEEBinary
+
+namespace NumLean.Internal.IEEEBinary
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- **Fast2Sum** (Dekker): `s = a + b`, `t = b - ((a + b) - a)`. -/
-@[inline] def fastTwoSum (a b : F) : F × F :=
-  let s := a + b
-  let z := s - a
-  (s, b - z)
-
-/-- **TwoSum** (Knuth), no ordering of the operands. -/
-@[inline] def twoSum (a b : F) : F × F :=
-  let s := a + b
-  let a' := s - b
-  let b' := s - a'
-  (s, (a - a') + (b - b'))
-
-/-- **TwoProd** with one fused multiply-add: `p = a * b`, `e = fma a b (-p)`. -/
-@[inline] def twoProd (a b : F) : F × F :=
-  let p := a * b
-  (p, fma a b (-p))
-
-/-- **Fast2Sum under the exponent condition.** `fastTwoSum_spec` for finite `a`, `b` such that
-`a = 0` or `a` has the exponent of `b` or a larger one: `2^E ≤ |a|` and `|b| < 2^(E+1)` for some `E`
-(the classical condition `e_a ≥ e_b`; `|b| > |a|` is allowed, `a` and `b` in one binade). There is
-no overflow if `|a + b| ≤ maxFinite F`. The pair `(s, t) = fastTwoSum a b` is finite,
-`s + t = a + b` exactly and `|t| ≤ u |s|`. -/
+/-- The proof of `IEEEBinary.fastTwoSum_spec_of_exponent_le`, with `fastTwoSum` unfolded. -/
 theorem fastTwoSum_spec_of_exponent_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hexp : toReal a = 0 ∨ ∃ E : ℤ, (2 : ℝ) ^ E ≤ |toReal a| ∧ |toReal b| < 2 ^ (E + 1))
     (hover : |toReal a + toReal b| ≤ maxFinite F) :
-    let s := (fastTwoSum a b).1
-    let t := (fastTwoSum a b).2
+    let s := a + b
+    let z := s - a
+    let t := b - z
     let u := unitRoundoff F
     ROps.IsFinite s ∧ ROps.IsFinite t ∧ toReal s + toReal t = toReal a + toReal b ∧
       |toReal t| ≤ u * |toReal s| := by
-  intro s t u
+  intro s z t u
   have hp := one_le_precision F
   have hga := isBinaryFloat_toReal a
   have hgb := isBinaryFloat_toReal b
@@ -108,13 +69,12 @@ theorem fastTwoSum_spec_of_exponent_le {a b : F} (ha : ROps.IsFinite a) (hb : RO
     rw [htv, hzv, hbt, unitRoundoff_eq_zpow, ← abs_neg, neg_sub]
     exact hn.abs_sub_add_le hp hga hgb
 
-/-- **Fast2Sum is exact.** For finite `a`, `b` with `|b| ≤ |a|` and no overflow of `a + b`
-(`|a + b| ≤ maxFinite F`), the pair `(s, t) = fastTwoSum a b` is finite, `s + t = a + b` exactly,
-and `|t| ≤ u |s|`. -/
+/-- The proof of `IEEEBinary.fastTwoSum_spec`, with `fastTwoSum` unfolded. -/
 theorem fastTwoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hord : |toReal b| ≤ |toReal a|) (hover : |toReal a + toReal b| ≤ maxFinite F) :
-    let s := (fastTwoSum a b).1
-    let t := (fastTwoSum a b).2
+    let s := a + b
+    let z := s - a
+    let t := b - z
     let u := unitRoundoff F
     ROps.IsFinite s ∧ ROps.IsFinite t ∧ toReal s + toReal t = toReal a + toReal b ∧
       |toReal t| ≤ u * |toReal s| := by
@@ -124,19 +84,17 @@ theorem fastTwoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
   · obtain ⟨E, hE1, hE2⟩ := exists_mem_Ico_zpow (abs_pos.2 h0) (by norm_num : (1 : ℝ) < 2)
     exact Or.inr ⟨E, hE1, hord.trans_lt hE2⟩
 
-/-- **TwoSum is exact** (Knuth), for any order of the operands and also with subnormals.
-For finite `a`, `b` that are small enough for the intermediate values not to overflow
-(`2 |a| ≤ maxFinite F` and `2 |b| ≤ maxFinite F`), the pair `(s, t) = twoSum a b` is finite,
-`s + t = a + b` exactly and `|t| ≤ u |s|`. Only `s = a + b` and `a' = s - b` round; `b' = s - a'`,
-`a - a'`, `b - b'` and the final sum are exact. -/
+/-- The proof of `IEEEBinary.twoSum_spec`, with `twoSum` unfolded. -/
 theorem twoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
-    let s := (twoSum a b).1
-    let t := (twoSum a b).2
+    let s := a + b
+    let a' := s - b
+    let b' := s - a'
+    let t := (a - a') + (b - b')
     let u := unitRoundoff F
     ROps.IsFinite s ∧ ROps.IsFinite t ∧ toReal s + toReal t = toReal a + toReal b ∧
       |toReal t| ≤ u * |toReal s| := by
-  intro s t u
+  intro s a' b' t u
   have hp := one_le_precision F
   have hga := isBinaryFloat_toReal a
   have hgb := isBinaryFloat_toReal b
@@ -224,74 +182,13 @@ theorem twoSum_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     rw [htv, hsum, unitRoundoff_eq_zpow, ← abs_neg, neg_sub]
     exact hn.abs_sub_add_le hp hga hgb
 
-/-- The first component of `twoSum` is a nearest float of the exact sum (no tie rule), and the
-second one is a float with `s + t = a + b`: the facts of `twoSum_spec` in the form that the grid
-lemmas take. -/
-theorem twoSum_isNearestFloat {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
-    Rounding.IsNearestFloat (precision F) (emin F) (toReal a + toReal b)
-        (toReal (twoSum a b).1) ∧
-      Rounding.IsBinaryFloat (precision F) (emin F) (toReal (twoSum a b).2) ∧
-      toReal (twoSum a b).1 + toReal (twoSum a b).2 = toReal a + toReal b := by
-  obtain ⟨hs, ht, hst, -⟩ := twoSum_spec ha hb hA hB
-  exact ⟨isNearestFloat_add hs, isBinaryFloat_toReal _, hst⟩
-
-/-- The error of `twoSum` is at most `|b|`. -/
-theorem abs_snd_twoSum_le_right {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
-    |toReal (twoSum a b).2| ≤ |toReal b| := by
-  obtain ⟨hn, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
-  have := (hn.abs_sub_add_le_min (isBinaryFloat_toReal a) (isBinaryFloat_toReal b)).trans
-    (min_le_right _ _)
-  rwa [show toReal (twoSum a b).1 - (toReal a + toReal b) = -toReal (twoSum a b).2 by
-    linarith, abs_neg] at this
-
-/-- The sum of `twoSum` is at most `|a| + 2 |b|` (the carry bound). -/
-theorem abs_fst_twoSum_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
-    |toReal (twoSum a b).1| ≤ |toReal a| + 2 * |toReal b| := by
-  obtain ⟨-, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
-  have h1 := abs_snd_twoSum_le_right ha hb hA hB
-  have h2 : toReal (twoSum a b).1 = toReal a + toReal b - toReal (twoSum a b).2 := by linarith
-  rw [h2]
-  refine (abs_sub _ _).trans ?_
-  linarith [abs_add_le (toReal a) (toReal b)]
-
-/-- `twoSum` keeps a common grid `2^k ℤ` of the operands. -/
-theorem onGrid_twoSum {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) {k : ℤ}
-    (hak : Rounding.OnGrid k (toReal a)) (hbk : Rounding.OnGrid k (toReal b)) :
-    Rounding.OnGrid k (toReal (twoSum a b).1) ∧ Rounding.OnGrid k (toReal (twoSum a b).2) := by
-  obtain ⟨hn, -, hst⟩ := twoSum_isNearestFloat ha hb hA hB
-  have h1 := hn.onGrid (one_le_precision F) (hak.add hbk)
-  refine ⟨h1, ?_⟩
-  rw [show toReal (twoSum a b).2 = (toReal a + toReal b) - toReal (twoSum a b).1 by linarith]
-  exact (hak.add hbk).sub h1
-
-/-- The error of `twoSum` lies below the last bit of its sum. -/
-theorem belowGrid_twoSum {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hA : 2 * |toReal a| ≤ maxFinite F) (hB : 2 * |toReal b| ≤ maxFinite F) :
-    Rounding.BelowGrid (toReal (twoSum a b).2) (toReal (twoSum a b).1) := by
-  obtain ⟨hn, ht, hst⟩ := twoSum_isNearestFloat ha hb hA hB
-  rw [← hst] at hn
-  exact hn.belowGrid_of_add (one_le_precision F) ht
-
-/-- The smallest product whose rounding error `twoProd` computes exactly, `2^(emin + 2 p - 1)`
-(`2⁻⁹⁶⁹` for `Float64`). Below it the error of a product can fall between the subnormals, so it is
-not a float; `underflowBound F` (`2^(emin - 1)`) is far too small a threshold: the factors'
-exponents have to add up to at least `emin`, and that is guaranteed by the size of the product,
-not by its being above half the least subnormal. -/
-noncomputable abbrev exactProductBound (F : Type) [ROps F] [IEEEBinary F] : ℝ :=
-  2 ^ (emin F + 2 * (precision F : ℤ) - 1)
-
-/-- **TwoProd is exact** (one FMA). For finite `a`, `b` with no overflow of the product
-(`|a b| ≤ maxFinite F`) and no underflow of it (`a b = 0` or `exactProductBound F ≤ |a b|`), the pair
-`(p, e) = twoProd a b` is finite, `p + e = a b` exactly and `|e| ≤ u |p|`. -/
+/-- The proof of `IEEEBinary.twoProd_spec`, with `twoProd` unfolded. -/
 theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hover : |toReal a * toReal b| ≤ maxFinite F)
-    (hunder : toReal a * toReal b = 0 ∨ exactProductBound F ≤ |toReal a * toReal b|) :
-    let p := (twoProd a b).1
-    let e := (twoProd a b).2
+    (hunder : toReal a * toReal b = 0 ∨
+      2 ^ (emin F + 2 * (precision F : ℤ) - 1) ≤ |toReal a * toReal b|) :
+    let p := a * b
+    let e := fma a b (-p)
     let u := unitRoundoff F
     ROps.IsFinite p ∧ ROps.IsFinite e ∧ toReal p + toReal e = toReal a * toReal b ∧
       |toReal e| ≤ u * |toReal p| := by
@@ -327,57 +224,16 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     rw [hev, hnegv, unitRoundoff_eq_zpow, ← sub_eq_add_neg, abs_sub_comm]
     exact hrel
 
-/-- **TwoProd stays on the product grid.** Under the hypotheses of `twoProd_spec`, if `a` is a
-multiple of `2 ^ k` and `b` of `2 ^ k'`, both parts of `twoProd a b` are multiples of
-`2 ^ (k + k')`: the product is rounded to a nearest float (`IsNearestFloat.onGrid`), and the error
-is `a b - p`. -/
-theorem onGrid_twoProd {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
-    (hover : |toReal a * toReal b| ≤ maxFinite F)
-    (hunder : toReal a * toReal b = 0 ∨ exactProductBound F ≤ |toReal a * toReal b|)
-    {k k' : ℤ} (hak : Rounding.OnGrid k (toReal a)) (hbk : Rounding.OnGrid k' (toReal b)) :
-    Rounding.OnGrid (k + k') (toReal (twoProd a b).1) ∧
-      Rounding.OnGrid (k + k') (toReal (twoProd a b).2) := by
-  obtain ⟨-, -, hsum, -⟩ := twoProd_spec ha hb hover hunder
-  have hpf : ROps.IsFinite (a * b) := isFinite_mul_of_abs_le ha hb hover
-  have hp : Rounding.OnGrid (k + k') (toReal (a * b)) :=
-    (isNearestFloat_mul hpf).onGrid (one_le_precision F) (hak.mul hbk)
-  refine ⟨hp, ?_⟩
-  have h2 : toReal (twoProd a b).2 = toReal a * toReal b - toReal (a * b) := by
-    have : toReal (a * b) + toReal (twoProd a b).2 = toReal a * toReal b := hsum
-    linarith
-  rw [h2]
-  exact (hak.mul hbk).sub hp
-
-/-! ## Rounding to an integer with the magic number
-
-`roundToIntMagic x = (x + c) - c` with `c = 1.5 · 2^(p-1) = 2^(p-1) + 2^(p-2)`. For
-`|x| ≤ 2^(p-2)` the sum `x + c` lies in `[2^(p-1), 2^p]`, where the floats are exactly the
-integers: the addition rounds `x` to an integer, and the subtraction of `c` is exact (Sterbenz). -/
-
-/-- The magic constant `c = 1.5 · 2^(p-1)` (`6755399441055744` for `Float64`, `12582912` for
-`Float32`): `2^(p-1) + 2^(p-2)`, a sum of two exact powers of two. Compute it once outside a loop. -/
-def magicConstant (F : Type) [ROps F] [IEEEBinary F] : F :=
-  twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2)
-
-/-- **Round to the nearest integer with the magic number**: `(x + c) - c`. -/
-def roundToIntMagic (x : F) : F := (x + magicConstant F) - magicConstant F
-
-/-- **`roundToIntMagic` rounds to the nearest integer, exactly.** For a finite `x` with
-`|x| ≤ 2^(p-2)` (the range is sharp, see `IsNearestFloat.magic_round`), and `2^p` a finite float
-(`TwoPowInRange F p`, true for every IEEE format), the result is finite, it is an integer `n` with
-`|n| ≤ 2^(p-2)`, and **`n` is a nearest integer to `x`**: `|n - x| ≤ |m - x|` for every integer `m`.
-
-*Ties.* If `x = m + 1/2` the two integers `m`, `m + 1` are equally near and the theorem allows
-either; in IEEE arithmetic (round to nearest even) the sum is rounded to an even float, and since
-`c` is even (`p ≥ 3`) the result is the **even** one of the two (`0.5 ↦ 0`, `1.5 ↦ 2`, `2.5 ↦ 2`,
-`-0.5 ↦ 0`; checked in `Tests/IEEEErrorFree.lean`). This is the C `rint` / `roundeven`, not the
-library's `ROps.round`, which rounds ties away from zero: they agree exactly off the ties
-(`toReal_roundToIntMagic_of_not_tie`). -/
+/-- The proof of `IEEEBinary.roundToIntMagic_spec`, with `roundToIntMagic` and `magicConstant`
+unfolded. -/
 theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange F (precision F))
     (hrange : |toReal x| ≤ 2 ^ ((precision F : ℤ) - 2)) :
-    ROps.IsFinite (roundToIntMagic x) ∧ ∃ n : ℤ, toReal (roundToIntMagic x) = n ∧
+    let c := twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2)
+    let r := (x + c) - c
+    ROps.IsFinite r ∧ ∃ n : ℤ, toReal r = n ∧
       |(n : ℝ)| ≤ 2 ^ ((precision F : ℤ) - 2) ∧
       ∀ m : ℤ, |(n : ℝ) - toReal x| ≤ |(m : ℝ) - toReal x| := by
+  intro c r
   have hpk := two_le_precision F
   obtain ⟨k, hk⟩ : ∃ k : ℕ, precision F = k + 2 := ⟨precision F - 2, by omega⟩
   have hP : (precision F : ℤ) = k + 2 := by rw [hk]; push_cast; ring
@@ -408,8 +264,8 @@ theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange
     have : (format F).mantissaBits = k + 2 := hk
     rw [this]
     nlinarith
-  have hcfin : ROps.IsFinite (magicConstant F) ∧
-      toReal (magicConstant F) = 3 * 2 ^ k := by
+  have hcfin : ROps.IsFinite (c) ∧
+      toReal (c) = 3 * 2 ^ k := by
     have hy : Rounding.IsBinaryFloat (precision F) (emin F)
         (toReal (twoPow F ((precision F : ℤ) - 1)) + toReal (twoPow F ((precision F : ℤ) - 2))) := by
       rw [hv1, hv2, show 2 * (2 : ℝ) ^ k + 2 ^ k = ((3 : ℤ) : ℝ) * 2 ^ (k : ℤ) by
@@ -427,13 +283,13 @@ theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange
       rw [abs_of_nonneg (by positivity)]
       linarith)
     rw [hv1, hv2] at this
-    have hc : magicConstant F = twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2) :=
+    have hc : c = twoPow F ((precision F : ℤ) - 1) + twoPow F ((precision F : ℤ) - 2) :=
       rfl
     exact ⟨hc ▸ this.1, by rw [hc, this.2]; ring⟩
   obtain ⟨hcf, hcv⟩ := hcfin
   -- `s = x + c` rounds to an integer
   have hxb := abs_le.1 hrange
-  have hsf : ROps.IsFinite (x + magicConstant F) := by
+  have hsf : ROps.IsFinite (x + c) := by
     refine isFinite_add_of_abs_le hx hcf ?_
     rw [hcv, abs_of_nonneg (by linarith)]
     have : (2 : ℝ) ^ (k + 2) = 4 * 2 ^ k := by ring
@@ -447,36 +303,8 @@ theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange
     rw [hcv]; have : (2 : ℝ) ^ (k + 2) = 4 * 2 ^ k := by ring
     linarith)
   refine ⟨hst.1, n, ?_, ?_, hn5⟩
-  · show toReal (x + magicConstant F - magicConstant F) = n
+  · show toReal (x + c - c) = n
     rw [hst.2, hcv, hn1]
   · rw [hP, show (k : ℤ) + 2 - 2 = ((k : ℕ) : ℤ) by ring, zpow_natCast]; exact hn2
 
-/-- Off the ties, `roundToIntMagic` is Mathlib's `round`, the same integer as the library's rounding
-`ROps.round` (ties away from zero) and as C `round`/`rint`. -/
-theorem toReal_roundToIntMagic_of_not_tie {x : F} (hx : ROps.IsFinite x)
-    (h2p : TwoPowInRange F (precision F)) (hrange : |toReal x| ≤ 2 ^ ((precision F : ℤ) - 2))
-    (hnt : ∀ m : ℤ, toReal x ≠ m + 1 / 2) :
-    toReal (roundToIntMagic x) = round (toReal x) := by
-  obtain ⟨-, n, hn, -, hnear⟩ := roundToIntMagic_spec hx h2p hrange
-  rw [hn, round_eq]
-  set m0 : ℤ := ⌊toReal x + 1 / 2⌋ with hm0
-  have h1 : (m0 : ℝ) ≤ toReal x + 1 / 2 := Int.floor_le _
-  have h2 : toReal x + 1 / 2 < m0 + 1 := Int.lt_floor_add_one _
-  have h3 : (m0 : ℝ) ≠ toReal x + 1 / 2 := fun h => hnt (m0 - 1) (by push_cast; linarith)
-  have h4 : (m0 : ℝ) < toReal x + 1 / 2 := lt_of_le_of_ne h1 h3
-  have h5 := hnear m0
-  have hlt : |(m0 : ℝ) - toReal x| < 1 / 2 := by
-    rw [abs_lt]; constructor <;> linarith
-  have hn2 : |(n : ℝ) - toReal x| < 1 / 2 := lt_of_le_of_lt h5 hlt
-  have : n = m0 := by
-    by_contra hne
-    have : (1 : ℝ) ≤ |(n : ℝ) - m0| := by
-      have : (1 : ℤ) ≤ |n - m0| := Int.one_le_abs (sub_ne_zero.2 hne)
-      exact_mod_cast this
-    have : |(n : ℝ) - m0| ≤ |(n : ℝ) - toReal x| + |(m0 : ℝ) - toReal x| := by
-      calc |(n : ℝ) - m0| = |((n : ℝ) - toReal x) - ((m0 : ℝ) - toReal x)| := by congr 1; ring
-        _ ≤ _ := abs_sub _ _
-    linarith
-  rw [this]
-
-end NumLean.IEEEBinary
+end NumLean.Internal.IEEEBinary

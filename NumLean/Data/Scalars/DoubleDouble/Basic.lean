@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Rounding.Internal.IEEE.ErrorFree
+public import NumLean.Rounding.ErrorFreeLemmas
 @[expose] public section
 
 /-!

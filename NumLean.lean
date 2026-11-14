@@ -130,6 +130,8 @@ public import NumLean.Rounding.Internal.IEEE.TwoPow
 public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.ElementaryFn
 public import NumLean.Rounding.ElementaryFnLemmas
+public import NumLean.Rounding.ErrorFree
+public import NumLean.Rounding.ErrorFreeLemmas
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.Scalar
 public import NumLean.Rounding.ScalarLemmas

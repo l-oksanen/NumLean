@@ -176,6 +176,24 @@ listed); the tree recorded.
   scalars, norm-form bounds). The two classes differ in their constants and in the form of the statements, so
   neither file needs the other's fields. Both `tensorDot_id_error_le` lemmas are in `Rounding/TensorLemmas.lean`
   (tier 2). `Interfaces/Rounding/` and its umbrella are gone; importers name the specific modules.
+- **Rule 2 against definitions of the same file (`ErrorFree.lean`).** `Rounding/ErrorFree.lean` defines
+  `fastTwoSum`, `twoSum`, `twoProd`, `exactProductBound`, `magicConstant` and `roundToIntMagic`, and states their
+  exactness; `Internal/` cannot import it. So the namesakes `NumLean.Internal.IEEEBinary.<name>` in
+  `Rounding/Internal/IEEE/ErrorFree.lean` state the public theorems with those definitions unfolded: the `let`s of
+  the body instead of `(twoSum a b).1`, `(twoSum a b).2` (`let s := a + b; let a' := s - b; …`),
+  `twoPow F (p-1) + twoPow F (p-2)` instead of `magicConstant F`, the power `2 ^ (emin F + 2 p - 1)` instead of
+  `exactProductBound F`. The internal file does not mention the definitions, and each tier-1 theorem is
+  `:= Internal.IEEEBinary.<name> …`, accepted by definitional unfolding. The public statements are unchanged
+  (checked by comparing the elaborated types with the old ones). `toReal_fma_of_isBinaryFloat` moved the same way
+  from `Internal/IEEE/Fma.lean`, whose namesake `twoProd_spec` uses.
+  *Limit, for the owner's review:* this suits small non-recursive definitions, whose unfolding is short and
+  readable. A recursive or large definition cannot be unfolded in a statement; it would need the definitions in a
+  separate file (tier 1 or `Internal/`) that both the tier-1 file and its internal proofs import.
+- **G13's moves in `AdaptiveFloat`/`DoubleDouble` are not made.** The findings move `abs_fst_add_abs_snd_twoProd_le`,
+  `twoProd_hunder` (now `mul_eq_zero_or_exactProductBound_le_of_onGrid`), `isNonzero`, `signOf` and the private
+  `abs_twoSum_snd_le` next to the error-free transformations. They are declared in the `AdaptiveFloat` and `DoubleDouble` namespaces, so moving them to
+  `NumLean.IEEEBinary` would rename them (rule 10). They stay where they are; Phase 2 places them with those
+  topics.
 
 ## Phase 2: `Algebra/` and `Scalar/`
 
@@ -278,6 +296,12 @@ Workflow-step-build: changed
 `scripts/fix-imports.sh` leaves the tree unchanged; tier 1 of the whole library at most about 15,000 lines;
 the downstream repositories build against this branch with only the import change of rule 7 (gate snapshot), or
 the reason they cannot be checked is recorded.
+
+## Downstream imports
+
+- SciLean's `NumLean.Data.Scalars.IEEE.ErrorFree` becomes `NumLean.Rounding.ErrorFree` (Phase 1, step s11); the
+  lemmas beyond the exactness statements, e.g. `fastTwoSum_spec_of_exponent_le`, need
+  `NumLean.Rounding.ErrorFreeLemmas`.
 
 ## IEEE pieces used outside rounding
 

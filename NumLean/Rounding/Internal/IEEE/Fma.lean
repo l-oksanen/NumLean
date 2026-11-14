@@ -14,7 +14,9 @@ law is the single rounding of the exact value, a statement about the model that 
 `ℝ` (where it would be `a * b + c`) and that no literal equation can express, so `ROps` and
 `LawfulRoundingROps` do not change, and a kernel that wants `fma` is generic in `[IEEEBinary F]`,
 as the exactness lemmas are. The laws below have the form of `add_error_le`, plus the nearest-float
-statement `isNearestFloat_fma` that the error-free transformations are proved from.
+statement `isNearestFloat_fma` that the error-free transformations are proved from. The exactness of
+`fma` on the grid is stated in `NumLean/Rounding/ErrorFree.lean`; its proof is here, as
+`Internal.IEEEBinary.toReal_fma_of_isBinaryFloat`.
 -/
 
 namespace NumLean
@@ -57,8 +59,15 @@ theorem isNearestFloat_fma {a b c : F} (h : ROps.IsFinite (fma a b c)) :
   rw [he, toReal_def a, toReal_def b, toReal_def c]
   exact hn
 
-/-- `fma` of finite floats whose exact `a * b + c` is a float of the grid, not above `maxFinite`
-in magnitude, is computed exactly. -/
+end IEEEBinary
+
+namespace Internal.IEEEBinary
+
+open UnpackedFloat NumLean.IEEEBinary
+
+variable {F : Type} [ROps F] [IEEEBinary F]
+
+/-- The proof of `IEEEBinary.toReal_fma_of_isBinaryFloat` (`NumLean/Rounding/ErrorFree.lean`). -/
 theorem toReal_fma_of_isBinaryFloat {a b c : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hc : ROps.IsFinite c)
     (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a * toReal b + toReal c))
@@ -71,6 +80,6 @@ theorem toReal_fma_of_isBinaryFloat {a b c : F} (ha : ROps.IsFinite a) (hb : ROp
     (hs.1 (unpack_isCanonical a) (unpack_isCanonical b)) hrf (unpack_fma a b c)
     (hs.2 hrf).2.2.2.2 hy hbd
 
-end IEEEBinary
+end Internal.IEEEBinary
 
 end NumLean

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Scalars.AdaptiveFloat.Basic
 public import NumLean.Data.Scalars.AdaptiveFloat.Sign
+public import NumLean.Rounding.ErrorFreeLemmas
 @[expose] public section
 
 /-!

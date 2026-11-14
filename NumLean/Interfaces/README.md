@@ -1176,9 +1176,10 @@ constants `Format.unitRoundoff`/`Format.underflowBound`. `IEEE/Exact.lean` has t
 on the layer (`scaleB`: exact scaling by `2^k`, with the constant `twoPow F k` of `TwoPow.lean`, and
 `sterbenz`); `IEEE/OfBits.lean` has `toReal (ofBits b)` as the rational read off the sign, exponent
 and mantissa fields (`Float64.toReal_ofBits`: `toReal (Float.ofBits b) = bitsValue64 b`);
-`IEEE/ErrorFree.lean` has the error-free transformations `fastTwoSum`, `twoSum`, `twoProd` and the
-magic-number rounding `roundToIntMagic` with their exactness theorems (proved over `ℝ` in
-`Mathlib/Rounding/ErrorFreeGrid.lean`); `IEEE/Fma.lean` has the specification `fma_spec` of core's
+`NumLean/Rounding/ErrorFree.lean` has the error-free transformations `fastTwoSum`, `twoSum`,
+`twoProd` and the magic-number rounding `roundToIntMagic` with their exactness theorems (proved over
+`ℝ` in `Mathlib/Rounding/ErrorFreeGrid.lean`), its other lemmas are in `ErrorFreeLemmas.lean`;
+`IEEE/Fma.lean` has the specification `fma_spec` of core's
 model function `UnpackedFloat.fma`; `IEEE/Binary.lean` is the layer `IEEEBinary` and
 the laws of `Float64` and `Float32` proved from it once; `IEEE/Floor.lean` has the model functions
 `floorToIntegral`/`ceilToIntegral`/ `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with
@@ -1257,9 +1258,10 @@ At `Float64`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `
   - `IEEE/Exact.lean`: `scaleB` and `toReal_scaleB` (exact scaling by `2^k`), `sterbenz`, and
     `isFinite_add_of_abs_le`, `isFinite_sub_of_abs_le`, `isFinite_mul_of_abs_le` (no overflow when
     the exact value is at most `maxFinite F`).
-  - `IEEE/ErrorFree.lean`: `fastTwoSum`, `twoSum`, `twoProd` with `fastTwoSum_spec`,
-    `fastTwoSum_spec_of_exponent_le`, `twoSum_spec`, `twoProd_spec`; `roundToIntMagic` with
-    `roundToIntMagic_spec`, which rounds ties to even, unlike `ROps.round`; `two_le_precision`.
+  - `NumLean/Rounding/ErrorFree.lean`: `fastTwoSum`, `twoSum`, `twoProd` with `fastTwoSum_spec`,
+    `twoSum_spec`, `twoProd_spec`, `toReal_fma_of_isBinaryFloat`; `roundToIntMagic` with
+    `roundToIntMagic_spec`, which rounds ties to even, unlike `ROps.round`.
+    `ErrorFreeLemmas.lean` next to it: `fastTwoSum_spec_of_exponent_le` and the grid facts.
   - `IEEE/OfBits.lean`: `IEEEBinary.toReal_ofBits`, `bitsValue64`, and `Float64.toReal_ofBits`
     (`toReal (Float.ofBits b) = bitsValue64 b`), the exact value of a constant given by its bits.
   - FMA: [above](#fused-multiply-add).
