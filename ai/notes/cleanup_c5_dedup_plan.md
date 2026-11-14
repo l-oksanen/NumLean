@@ -843,7 +843,7 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
 
 **Exit criterion:** as Phase 2; the STensor benchmarks within noise if G6 changed the generator.
 
-## Phase 5: Scalars and rounding theory
+## Phase 5: Scalars and rounding theory [done]
 
 - **S4** `IEEE/OfBits.lean`: two 24-line proofs differ in constants: one generic lemma over `IEEEBinary`,
   instantiated twice. (The import of `Float64`/`Float32` into the generic layer is the layout plan's.)
@@ -875,6 +875,84 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
 
 **Exit criterion:** builds with no new warnings; tests unchanged; `Tests/BridgeRoundTrip.lean` unchanged; axiom
 check standard only.
+
+**Status (Phase 5 done):** `lake build NumLeanAll Tests` succeeds (3965 jobs) with no warnings; `lake test` exits 0;
+`git diff --stat 0dbb19d -- Tests` is empty (so `Tests/BridgeRoundTrip.lean`, `Tests/Audit.lean` and
+`Tests/ExactnessAxioms.lean` are unchanged, and both audit modules build: standard axioms only); no proof escape (the
+four banned keywords, see the Rules) is added in `git diff 0dbb19d -- NumLean`; `git diff --stat 0dbb19d -- 'Tests/*IR.lean'
+scripts/codegen_check.py Benchmarks` is empty (no run-time code changed). `lake build` of the 22 `lean_exe` targets other
+than `tests` succeeds with no warnings. No public name was removed (the removed code is private proof text), so no
+old-name search was needed.
+
+*Lines:* `git diff --stat 0dbb19d -- NumLean Tests Benchmarks` is 6 files, 94 insertions, 180 deletions (86 net removed;
+all in `NumLean/`). Per item (added/removed): S4 `OfBits.lean` +30/-36; S8 `Group/`, `Ring/`, `Field/Lawful.lean` +7/-72;
+S9 `Binary.lean` +22/-30 (only the exactness family; the other families are not unified); S11 `RCOpsLoop.lean` +35/-42
+(only the complex bounds; the real ones are not unified).
+
+*`## Not unified`:* three entries of this phase, in the section at the end of this note: the real `affine_`/`scaled_`
+bounds (S11, +1 line), the `isFinite_`/`_error_le`/`isNearestFloat_` families (S9, +5 lines), the `floor`/`ceil`/`round`
+block (S9).
+
+**Public names that disappeared:** none. **Changed statements:** none (`bitsValue_binary64/32`, `toReal_{add,sub,mul,fma}_of_isBinaryFloat`,
+`norm_{affine,scaled}_foldl_mul_error_le` and the five `instLawful…` keep their statements and names; the two Group
+instances take the parent as `toLawfulAddMonoidOps :=`/`toLawfulMonoidOps :=`, because `__ :=` is rejected there).
+**New:** `Float.Model.UnpackedFloat.bitsValue_eq_toNat`; private: `IEEEBinary.toReal_of_unpack_pack_of_isBinaryFloat`,
+`norm_scaled_dotLoop_error_le`.
+
+## Totals
+
+`git diff --stat edbe1a6 -- NumLean Tests Benchmarks scripts` is 109 files, 2375 insertions, 3012 deletions (637 net
+removed). Per phase, from the five phase records (each against the end of the previous phase; the sum is a little above
+the plan-wide total because a line edited in two phases is counted in both):
+
+| Phase | Insertions | Deletions | Net |
+|---|---|---|---|
+| 1 Facts proved in several areas | 376 | 574 | -198 |
+| 2 Kernels and tensor algebra | 1093 | 1397 | -304 |
+| 3 Tensor data, HTuple, Meta | 182 | 283 | -101 |
+| 4 STensor, AdaptiveFloat, DoubleDouble | 648 | 596 | +52 |
+| 5 Scalars and rounding theory | 94 | 180 | -86 |
+| Sum | 2393 | 3030 | -637 |
+
+**Public names that disappeared (all phases)**, for the downstream table of `cleanup_c5_names_plan.md`:
+
+*Removed* (with the replacement where the phase records give one):
+- Phase 1: `HTuple.Range.Valid`, `HTuple.Range.valid_iff_le_lt`, `HTuple.Range.mem_iff_Valid` (→ `HTuple.Range.mem_zero_iff_lt`),
+  `HTuple.Range.mem_rco_iff` (→ `mem_iff_le_lt`), `STensor.mul_add_lt`, `TBounds.row_lt`, `TBounds.row_next_le`,
+  `HasFlatRepr.block_add_lt`, `HasFlatRepr.block_add_le`, `mem_rcoNativeEntries` (→ `LawfulRcoNativeStep.mem_entries`),
+  `FinHTuple.Pretty.joinSep` (→ `String.intercalate`), `Tensor.swapLayout m n` (→ `Layout.swap h(n) h(m)`).
+- Phase 2: `ArrayType.complexTensorMap`, `complexTensorZip`, `complexTensorMapMax`, `complexTensorMapSum` and their
+  `*Impl` (→ the generic `tensorMap`, `tensorZip`, `tensorMapMax`, `tensorMapSum`); `KernelExpr.collectParams`,
+  `complexKernelParam?`, `throwComplexKernelUnsupported`, `collectComplexKernelParams` (→ `kernelParam?`,
+  `throwKernelUnsupported`, `collectKernelParams`); `ArrayType.tensorGemv_conj_eq`, `tensorGemm_conj_eq`,
+  `tensorGemvNew_conj_eq`, `tensorGemmNew_conj_eq`, `tensorGemvNew_eq_tensorGemv`, `tensorGemmNew_eq_tensorGemm`; the
+  module `NumLean.Data.ArrayType.ComplexTensorKernel`.
+- Phase 3: `Tensor.offset_add_width_le_nI_mul`, `Tensor.index_lt_size`, `FinHTupleMap.indexFun_invFun_eq`; notation meta
+  code `ShapeTree`, `ShapeTree.toTerm`, `ShapeTree.ofIndexShape`, `shapeTreeOfIndexType?`, `sourceShapeTreeOf`,
+  `profileOfExpr?`, `elabKnownRank`, `leafHTupleStx`, `prodHTupleStx`, `SliceNotation.mkNatLit`, `SliceOut.profile`;
+  `doForAllFast`, `expandDoForAllFast`, `inferForAllFastControlInfo`, `elabDoForAllFast` (surface syntax unchanged).
+- Phase 4: `AdaptiveFloat.GrowAllSpec`, `SumSpec`, `ScaleSpec`, `MulSpec`, `MulInvariant` (→ `AdaptiveFloat.ExactResult`);
+  `STensor.Generate.genConstLemma`.
+- Phase 5: none.
+- Private (no downstream user possible): the ten `_fin` lemmas of `Equiv.lean`/`BatchConjMatMul.lean`, the `IndexLemmas`
+  section of `MatrixRounding.lean`, `Notation.getExpectedTensorType`, `mulF_aux_t`, `mulF_aux_e`, `mul_aux_0..3`,
+  `mul_aux_final` (now `Rounding.dwTimesFP3_bound_*`, `dwTimesDW3_bound_*`), the three-part `u_pow_le`.
+
+*Moved, same name:* `FinHTuple.ofEntry` (`Fold.lean` → `Basic.lean`), `Tensor.getElem_reindex_of_fin`/`_to_fin`
+(`Map.lean` → `Reshape.lean`), `instComplexTensorKernelOpsOfArrayType`, `instLawfulComplexTensorKernelOpsOfArrayType`
+(→ `ArrayType/TensorKernel.lean`), `KernelExpr.isKernelLiteral`, `collectParamsOfTypes`, `assignParamVector`
+(→ `Kernel/CompileMeta.lean`), `Tensor.lt_size_data` (earlier in its file), `Rounding.OnGrid` and `OnGrid.zero/neg/add/sub/mul/mono`
+(`Nonoverlapping.lean` → `BinaryFormat.lean`).
+
+*Changed statements or signatures:* Phase 2: the tree arguments `k params hk` are removed from `ArrayType.tensorMap`,
+`tensorZip`, `tensorMapMax`, `tensorMapSum` and their `*Impl`, `Buffer.tensorMap`, `Buffer.tensorZip`. Phase 3:
+`Bucketed.certificate_iff`, `linearCertificate_iff` are `Tables … ∧ …`; `Bucketed.Certificate`, `LinearCertificate`
+`extends Tables`; `buildSlice` takes an `IndexShape`. Phase 4: `growAll_spec`, `sum_bound`, `scale_spec`, `mul_bound`,
+`mulInvariant_step`, `mulInvariant_mulFold` conclude with `ExactResult`; the G11 `OnGrid` statements
+(`IsBinaryFloat.exists_eq_int_mul_two_zpow_emin`, `exists_eq_int_mul_of_le_abs`, `abs_sub_le_of_lattice`,
+`eq_zero_or_two_zpow_le_abs_of_lattice`, `isNearestFloat_of_lattice`, `isBinaryFloat_of_lattice_emin`,
+`IsBinaryFloat.exists_eq_int_mul_of_two_zpow_le`, `exists_eq_int_mul_max`, `accurateDWPlusDW_lattice`,
+`accurateDWPlusDW_exact_of_lattice`; same meaning). Phase 5: none.
 
 ## Not unified
 
