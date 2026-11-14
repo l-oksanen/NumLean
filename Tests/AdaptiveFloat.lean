@@ -1,16 +1,16 @@
 module
 
 public import NumLean.Data.Scalars.AdaptiveFloat
-public import NumLean.Data.STensor.Notation
-public import NumLean.Data.STensor.Det
-public import NumLean.Data.STensor.Perm
+public import NumLean.Data.SmallTensor.Notation
+public import NumLean.Data.SmallTensor.Det
+public import NumLean.Data.SmallTensor.Perm
 public import NumLean.Data.Scalars.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float32.Rounding
 public meta import NumLean.Data.Scalars.AdaptiveFloat
-public meta import NumLean.Data.STensor.Notation
-public meta import NumLean.Data.STensor.Det
-public meta import NumLean.Data.STensor.Perm
+public meta import NumLean.Data.SmallTensor.Notation
+public meta import NumLean.Data.SmallTensor.Det
+public meta import NumLean.Data.SmallTensor.Perm
 public meta import NumLean.Data.Scalars.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.Float32.Rounding
@@ -589,51 +589,51 @@ of the `evalRat`s. -/
 #guard let a := AdaptiveFloat.ofFloat (Float.ofBits 0x1A70000000000000)
   a.evalRat == 1 / 2 ^ 600 && (AdaptiveFloat.mul a a).evalRat != a.evalRat * a.evalRat
 
-/-! ### `det` at `STensor (AdaptiveFloat Float) h(n, n)` (`Scalar.lean`)
+/-! ### `det` at `SmallTensor (AdaptiveFloat Float) h(n, n)` (`Scalar.lean`)
 
 Integer matrices, compared through `evalRat` with the determinant at `ℚ`. -/
 
 section DetTests
 
-open NumLean.Tensor NumLean.FinHTuple NumLean.STensor
+open NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor
 
 private def entry (i j : ℕ) : ℤ := ((i * 3 + j * 5 + i * j) % 7 : ℕ) - 2 + if i == j then 3 else 0
 
 #guard
-  let A : STensor (AdaptiveFloat Float) h(2, 2) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
-  let B : STensor ℚ h(2, 2) := ⊞ i j => (entry i j : ℚ)
+  let A : SmallTensor (AdaptiveFloat Float) h(2, 2) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : SmallTensor ℚ h(2, 2) := ⊞ i j => (entry i j : ℚ)
   A.det.evalRat == B.det && A.det.isNonoverlapping
 
 #guard
-  let A : STensor (AdaptiveFloat Float) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
-  let B : STensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
+  let A : SmallTensor (AdaptiveFloat Float) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : SmallTensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
   A.det.evalRat == B.det && A.det.isNonoverlapping
 
 #guard
-  let A : STensor (AdaptiveFloat Float) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
-  let B : STensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
+  let A : SmallTensor (AdaptiveFloat Float) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : SmallTensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
   A.perm.evalRat == B.perm
 
 -- `perm` at `h(2, 2)`, `h(4, 4)`, `Float32`, and dyadic entries with a nonzero error term
 #guard
-  let A : STensor (AdaptiveFloat Float) h(2, 2) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
-  let B : STensor ℚ h(2, 2) := ⊞ i j => (entry i j : ℚ)
+  let A : SmallTensor (AdaptiveFloat Float) h(2, 2) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : SmallTensor ℚ h(2, 2) := ⊞ i j => (entry i j : ℚ)
   A.perm.evalRat == B.perm && A.perm.isNonoverlapping
 
 #guard
-  let A : STensor (AdaptiveFloat Float) h(4, 4) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
-  let B : STensor ℚ h(4, 4) := ⊞ i j => (entry i j : ℚ)
+  let A : SmallTensor (AdaptiveFloat Float) h(4, 4) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float)
+  let B : SmallTensor ℚ h(4, 4) := ⊞ i j => (entry i j : ℚ)
   A.perm.evalRat == B.perm && A.perm.isNonoverlapping
 
 #guard
-  let A : STensor (AdaptiveFloat Float32) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float32)
-  let B : STensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
+  let A : SmallTensor (AdaptiveFloat Float32) h(3, 3) := ⊞ i j => AdaptiveFloat.ofFloat (entry i j : Float32)
+  let B : SmallTensor ℚ h(3, 3) := ⊞ i j => (entry i j : ℚ)
   A.perm.evalRat == B.perm && A.perm.isNonoverlapping
 
 #guard
-  let A : STensor (AdaptiveFloat Float) h(3, 3) :=
+  let A : SmallTensor (AdaptiveFloat Float) h(3, 3) :=
     ⊞ i j => AdaptiveFloat.ofFloat ((entry i j : Float) / 1024 + 0.1)
-  let B : STensor ℚ h(3, 3) :=
+  let B : SmallTensor ℚ h(3, 3) :=
     ⊞ i j => IEEEBinary.toRat ((entry i j : Float) / 1024 + 0.1)
   A.perm.evalRat == B.perm && A.perm.isNonoverlapping && 1 < A.perm.size
 

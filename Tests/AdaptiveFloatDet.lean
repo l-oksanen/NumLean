@@ -1,20 +1,20 @@
 module
 
 public import NumLean.Data.Scalars.AdaptiveFloat
-public import NumLean.Data.STensor.Notation
-public import NumLean.Data.STensor.Det
+public import NumLean.Data.SmallTensor.Notation
+public import NumLean.Data.SmallTensor.Det
 public import NumLean.Data.Scalars.IEEE.OfBits
 public import NumLean.Data.Scalars.Float64.Rounding
 public meta import NumLean.Data.Scalars.AdaptiveFloat
-public meta import NumLean.Data.STensor.Notation
-public meta import NumLean.Data.STensor.Det
+public meta import NumLean.Data.SmallTensor.Notation
+public meta import NumLean.Data.SmallTensor.Det
 public meta import NumLean.Data.Scalars.IEEE.OfBits
 public meta import NumLean.Data.Scalars.Float64.Rounding
 
 /-!
 # Exit tests of the exact scalar `AdaptiveFloat Float64`
 
-* `det` at `STensor (AdaptiveFloat Float) h(n, n)`, `n = 2, 3, 4, 5`, against `det` at `STensor ℚ`
+* `det` at `SmallTensor (AdaptiveFloat Float) h(n, n)`, `n = 2, 3, 4, 5`, against `det` at `SmallTensor ℚ`
   of the `IEEEBinary.toRat` of the entries, through `evalRat`, on random integer, random dyadic and
   wide entries, near-singular matrices (a row equal to another one plus a small perturbation) and
   exactly singular matrices (a repeated row, a zero row, a row that is an integer combination of two
@@ -31,7 +31,7 @@ public meta import NumLean.Data.Scalars.Float64.Rounding
 
 namespace NumLean.Tests.AdaptiveFloatDet
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor
 
 /-! ### The side conditions, by `decide` -/
 
@@ -120,8 +120,8 @@ def inputsValid (n : Nat) (r : InputRange) (g : Nat → Nat → Float) : Bool :=
 /-- `det` of the matrix `g` at `AdaptiveFloat Float` against `det` at `ℚ`: the value, the invariant,
 the sign, emptiness iff zero, and the grading of `eval_det`/`within_det` in `ℚ`. -/
 def checkDet (n : Nat) (r : InputRange) (g : Nat → Nat → Float) : RowOut :=
-  let A : STensor (AdaptiveFloat Float) h(n, n) := ⊞ i j => AdaptiveFloat.ofFloat (g i j)
-  let B : STensor ℚ h(n, n) := ⊞ i j => IEEEBinary.toRat (g i j)
+  let A : SmallTensor (AdaptiveFloat Float) h(n, n) := ⊞ i j => AdaptiveFloat.ofFloat (g i j)
+  let B : SmallTensor ℚ h(n, n) := ⊞ i j => IEEEBinary.toRat (g i j)
   let d := A.det
   let q := B.det
   let comps := d.toList.map IEEEBinary.toRat

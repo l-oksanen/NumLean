@@ -9,118 +9,118 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of `STensor.det` and `STensor.inv` (`NumLean/Data/STensor/Det.lean`): generic code
-elaborates for every `n` with only `[STensorOps R Rs]` and the scalar classes `det` uses,
+Checks of `SmallTensor.det` and `SmallTensor.inv` (`NumLean/Data/SmallTensor/Det.lean`): generic code
+elaborates for every `n` with only `[SmallTensorOps R Rs]` and the scalar classes `det` uses,
 `det_eq_det` applies at a generic `CommRing`, at `ℝ` and at `ℚ` with concrete
 values, values at `Float` at the unrolled sizes `h(1, 1)` to `h(4, 4)` and at the fallback
 `h(5, 5)`, and the compiled code at `Float`: straight-line scalar code, with operation counts no
 worse than the hand-written closed forms `det2Closed`/`det3Closed`/`inv2Closed`/`inv3Closed`
 (hand-written `det2`/`det3`/`inv2`/`inv3`); `inv` has the same checks, with `A.matMul A.inv` close to
-the identity. The wrappers take their matrix borrowed (`@&`), as in `STensorLinAlg.lean`.
+the identity. The wrappers take their matrix borrowed (`@&`), as in `SmallTensorLinAlg.lean`.
 -/
 
-namespace NumLean.Tests.STensorDet
+namespace NumLean.Tests.SmallTensorDet
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
 /-! ### Generic code and laws -/
 
 section Generic
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {n : Nat}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {n : Nat}
 
-example [Add R] [Sub R] [Mul R] [Zero R] [One R] (A : STensor R h(n, n)) : R := A.det
+example [Add R] [Sub R] [Mul R] [Zero R] [One R] (A : SmallTensor R h(n, n)) : R := A.det
 
-example [CommRing R] (A : STensor R h(n, n)) : A.det = (matrixEquiv A).det := det_eq_det A
+example [CommRing R] (A : SmallTensor R h(n, n)) : A.det = (matrixEquiv A).det := det_eq_det A
 
 example [CommRing R] (a : Fin n → Fin n → R) : detFn n a = (Matrix.of a).det := detFn_eq_det a
 
-example (A : STensor ℝ h(3, 3)) : A.det = (matrixEquiv A).det := det_eq_det A
+example (A : SmallTensor ℝ h(3, 3)) : A.det = (matrixEquiv A).det := det_eq_det A
 
-example [Field R] (A : STensor R h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := matrixEquiv_inv A
+example [Field R] (A : SmallTensor R h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := matrixEquiv_inv A
 
-example [Field R] (A : STensor R h(n, n)) (h : A.det ≠ 0) : matrixEquiv (A.matMul A.inv) = 1 :=
+example [Field R] (A : SmallTensor R h(n, n)) (h : A.det ≠ 0) : matrixEquiv (A.matMul A.inv) = 1 :=
   matrixEquiv_matMul_inv A h
 
-example (A : STensor ℝ h(3, 3)) (h : A.det ≠ 0) : matrixEquiv (A.inv.matMul A) = 1 :=
+example (A : SmallTensor ℝ h(3, 3)) (h : A.det ≠ 0) : matrixEquiv (A.inv.matMul A) = 1 :=
   matrixEquiv_inv_matMul A h
 
 end Generic
 
-example (A : STensor ℚ h(2, 2)) : A.det = (matrixEquiv A).det := det_eq_det A
+example (A : SmallTensor ℚ h(2, 2)) : A.det = (matrixEquiv A).det := det_eq_det A
 
-example (A : STensor ℚ h(2, 2)) :
+example (A : SmallTensor ℚ h(2, 2)) :
     A.det = A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0] := by
   rw [det_eq_det, Matrix.det_fin_two]
   simp
 
 -- concrete values at `ℚ`, against Mathlib's `Matrix.det`
 #guard
-  let A : STensor ℚ h(5, 5) := ⊞ i j =>
+  let A : SmallTensor ℚ h(5, 5) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
   A.det == 215747 && A.det == (matrixEquiv A).det
 
 #guard
-  let A : STensor ℚ h(3, 3) := ⊞ i j =>
+  let A : SmallTensor ℚ h(3, 3) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
   A.det == 1230 && A.det == (matrixEquiv A).det
 
-example (A : STensor ℚ h(3, 3)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := matrixEquiv_inv A
+example (A : SmallTensor ℚ h(3, 3)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := matrixEquiv_inv A
 
-example (A : STensor ℚ h(2, 2)) (h : A.det ≠ 0) : matrixEquiv (A.inv.matMul A) = 1 :=
+example (A : SmallTensor ℚ h(2, 2)) (h : A.det ≠ 0) : matrixEquiv (A.inv.matMul A) = 1 :=
   matrixEquiv_inv_matMul A h
 
 /-- `C` is the identity, entry by entry. -/
-def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=
+def isIdQ {n : Nat} (C : SmallTensor ℚ h(n, n)) : Bool :=
   (List.finRange n).all fun i => (List.finRange n).all fun j => C[i, j] == if i = j then 1 else 0
 
 #guard
-  let A : STensor ℚ h(2, 2) := ⊞ i j => (i.val * 2 + j.val + 1 : ℚ)
+  let A : SmallTensor ℚ h(2, 2) := ⊞ i j => (i.val * 2 + j.val + 1 : ℚ)
   A.inv[0, 0] == -2 && A.inv[0, 1] == 1 && A.inv[1, 0] == 3 / 2 && A.inv[1, 1] == -1 / 2 &&
     isIdQ (A.matMul A.inv) && isIdQ (A.inv.matMul A)
 
 #guard
-  let A : STensor ℚ h(3, 3) := ⊞ i j =>
+  let A : SmallTensor ℚ h(3, 3) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
   isIdQ (A.matMul A.inv) && isIdQ (A.inv.matMul A)
 
 #guard
-  let A : STensor ℚ h(5, 5) := ⊞ i j =>
+  let A : SmallTensor ℚ h(5, 5) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0 : ℚ)
   isIdQ (A.matMul A.inv) && isIdQ (A.inv.matMul A)
 
 -- a singular matrix: `inv` is `0`, like `A⁻¹`
 #guard
-  let A : STensor ℚ h(2, 2) := ⊞ i j => (i.val + j.val : ℚ)
-  let B : STensor ℚ h(2, 2) := ⊞ i j => (if i.val == 0 then 1 else 2 : ℚ) * (j.val + 1 : ℚ)
+  let A : SmallTensor ℚ h(2, 2) := ⊞ i j => (i.val + j.val : ℚ)
+  let B : SmallTensor ℚ h(2, 2) := ⊞ i j => (if i.val == 0 then 1 else 2 : ℚ) * (j.val + 1 : ℚ)
   A.det == -1 && B.det == 0 && B.inv[0, 0] == 0 && B.inv[1, 1] == 0 && B.inv[0, 1] == 0
 
 /-! ### Compiled code at `Float` -/
 
-@[noinline] def det11 (A : @& STensor Float h(1, 1)) : Float := A.det
-@[noinline] def det22 (A : @& STensor Float h(2, 2)) : Float := A.det
-@[noinline] def det33 (A : @& STensor Float h(3, 3)) : Float := A.det
-@[noinline] def det44 (A : @& STensor Float h(4, 4)) : Float := A.det
-@[noinline] def det55 (A : @& STensor Float h(5, 5)) : Float := A.det
+@[noinline] def det11 (A : @& SmallTensor Float h(1, 1)) : Float := A.det
+@[noinline] def det22 (A : @& SmallTensor Float h(2, 2)) : Float := A.det
+@[noinline] def det33 (A : @& SmallTensor Float h(3, 3)) : Float := A.det
+@[noinline] def det44 (A : @& SmallTensor Float h(4, 4)) : Float := A.det
+@[noinline] def det55 (A : @& SmallTensor Float h(5, 5)) : Float := A.det
 
 /-- A hand-written `det2`, the comparison for `det22`. -/
-@[noinline] def det2Closed (A : @& STensor Float h(2, 2)) : Float :=
+@[noinline] def det2Closed (A : @& SmallTensor Float h(2, 2)) : Float :=
   A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0]
 
 /-- A hand-written `det3`, the comparison for `det33`. -/
-@[noinline] def det3Closed (A : @& STensor Float h(3, 3)) : Float :=
+@[noinline] def det3Closed (A : @& SmallTensor Float h(3, 3)) : Float :=
   A[0, 0] * (A[1, 1] * A[2, 2] - A[1, 2] * A[2, 1]) -
     A[0, 1] * (A[1, 0] * A[2, 2] - A[1, 2] * A[2, 0]) +
     A[0, 2] * (A[1, 0] * A[2, 1] - A[1, 1] * A[2, 0])
 
-@[noinline] def inv11 (A : @& STensor Float h(1, 1)) : STensor Float h(1, 1) := A.inv
-@[noinline] def inv22 (A : @& STensor Float h(2, 2)) : STensor Float h(2, 2) := A.inv
-@[noinline] def inv33 (A : @& STensor Float h(3, 3)) : STensor Float h(3, 3) := A.inv
-@[noinline] def inv44 (A : @& STensor Float h(4, 4)) : STensor Float h(4, 4) := A.inv
-@[noinline] def inv55 (A : @& STensor Float h(5, 5)) : STensor Float h(5, 5) := A.inv
+@[noinline] def inv11 (A : @& SmallTensor Float h(1, 1)) : SmallTensor Float h(1, 1) := A.inv
+@[noinline] def inv22 (A : @& SmallTensor Float h(2, 2)) : SmallTensor Float h(2, 2) := A.inv
+@[noinline] def inv33 (A : @& SmallTensor Float h(3, 3)) : SmallTensor Float h(3, 3) := A.inv
+@[noinline] def inv44 (A : @& SmallTensor Float h(4, 4)) : SmallTensor Float h(4, 4) := A.inv
+@[noinline] def inv55 (A : @& SmallTensor Float h(5, 5)) : SmallTensor Float h(5, 5) := A.inv
 
 /-- A hand-written `inv2`, the comparison for `inv22`. -/
-@[noinline] def inv2Closed (A : @& STensor Float h(2, 2)) : STensor Float h(2, 2) :=
+@[noinline] def inv2Closed (A : @& SmallTensor Float h(2, 2)) : SmallTensor Float h(2, 2) :=
   let r := 1 / (A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0])
   let c00 := A[1, 1]
   let c01 := -A[0, 1]
@@ -133,7 +133,7 @@ def isIdQ {n : Nat} (C : STensor ℚ h(n, n)) : Bool :=
     | _, _ => c11 * r
 
 /-- A hand-written `inv3`, the comparison for `inv33`. -/
-@[noinline] def inv3Closed (A : @& STensor Float h(3, 3)) : STensor Float h(3, 3) :=
+@[noinline] def inv3Closed (A : @& SmallTensor Float h(3, 3)) : SmallTensor Float h(3, 3) :=
   let r := 1 / (A[0, 0] * (A[1, 1] * A[2, 2] - A[1, 2] * A[2, 1]) -
     A[0, 1] * (A[1, 0] * A[2, 2] - A[1, 2] * A[2, 0]) +
     A[0, 2] * (A[1, 0] * A[2, 1] - A[1, 1] * A[2, 0]))
@@ -221,12 +221,12 @@ run_meta do
 /-! ### Values at `Float` -/
 
 /-- `C` is the identity up to `1e-12` in every entry. -/
-def closeToId {n : Nat} (C : STensor Float h(n, n)) : Bool :=
+def closeToId {n : Nat} (C : SmallTensor Float h(n, n)) : Bool :=
   (List.finRange n).all fun i => (List.finRange n).all fun j =>
     (C[i, j] - if i = j then 1.0 else 0.0).abs < 1e-12
 
 /-- The test matrix of size `n`: diagonally dominant, not symmetric. -/
-def testMatrix (n : Nat) : STensor Float h(n, n) :=
+def testMatrix (n : Nat) : SmallTensor Float h(n, n) :=
   ⊞ i j => (i.val * i.val + 3 * j.val + i.val * j.val * j.val).toFloat / 10.0 +
     if i.val == j.val then 7.0 else 0.0
 
@@ -244,7 +244,7 @@ def testMatrix (n : Nat) : STensor Float h(n, n) :=
 
 -- exact values, and the same as the closed forms
 #guard
-  let A : STensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
+  let A : SmallTensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
   let B := inv22 A
   let C := inv2Closed A
   B[0, 0] == -2.0 && B[0, 1] == 1.0 && B[1, 0] == 1.5 && B[1, 1] == -0.5 &&
@@ -259,39 +259,39 @@ def testMatrix (n : Nat) : STensor Float h(n, n) :=
 
 -- unrolled sizes
 #guard
-  let A : STensor Float h(1, 1) := ⊞ _ _ => 3.0
+  let A : SmallTensor Float h(1, 1) := ⊞ _ _ => 3.0
   A.det == 3.0 && det11 A == 3.0
 
 #guard
-  let A : STensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
+  let A : SmallTensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
   A.det == -2.0 && det22 A == -2.0 && det2Closed A == -2.0
 
 #guard
-  let A : STensor Float h(3, 3) := ⊞ i j =>
+  let A : SmallTensor Float h(3, 3) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0).toFloat
-  let I : STensor Float h(3, 3) := ⊞ i j => if i.val == j.val then 1.0 else 0.0
+  let I : SmallTensor Float h(3, 3) := ⊞ i j => if i.val == j.val then 1.0 else 0.0
   A.det == 1230.0 && det33 A == 1230.0 && det3Closed A == 1230.0 && det33 I == 1.0
 
 -- the tridiagonal matrix `2, -1` has determinant `n + 1`
 #guard
-  let A : STensor Float h(4, 4) := ⊞ i j =>
+  let A : SmallTensor Float h(4, 4) := ⊞ i j =>
     if i.val == j.val then 2.0 else if i.val + 1 == j.val || j.val + 1 == i.val then -1.0 else 0.0
   A.det == 5.0 && det44 A == 5.0
 
 #guard
-  let A : STensor Float h(4, 4) := ⊞ i j =>
+  let A : SmallTensor Float h(4, 4) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0).toFloat
   det44 A == 17409.0
 
 -- the fallback, `h(5, 5)`
 #guard
-  let A : STensor Float h(5, 5) := ⊞ i j =>
+  let A : SmallTensor Float h(5, 5) := ⊞ i j =>
     if i.val == j.val then 2.0 else if i.val + 1 == j.val || j.val + 1 == i.val then -1.0 else 0.0
   A.det == 6.0 && det55 A == 6.0
 
 #guard
-  let A : STensor Float h(5, 5) := ⊞ i j =>
+  let A : SmallTensor Float h(5, 5) := ⊞ i j =>
     (i.val * i.val + 3 * j.val + i.val * j.val * j.val + if i.val == j.val then 7 else 0).toFloat
   det55 A == 215747.0
 
-end NumLean.Tests.STensorDet
+end NumLean.Tests.SmallTensorDet

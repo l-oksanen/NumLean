@@ -9,29 +9,29 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of `STensor.perm` (`NumLean/Data/STensor/Perm.lean`): generic code elaborates with only
+Checks of `SmallTensor.perm` (`NumLean/Data/SmallTensor/Perm.lean`): generic code elaborates with only
 `Add`, `Mul`, `Zero`, `One`; the laws at a generic `CommRing`, at `ℝ` and at `ℚ` with exact values
 against Mathlib's `Matrix.permanent`; and the compiled code at `Float`: straight-line scalar code
 at `h(1, 1)` to `h(4, 4)`, with the operation counts of the Laplace expansion of `det` with every
 sign `+`, and no `Float.sub`.
 -/
 
-namespace NumLean.Tests.STensorPerm
+namespace NumLean.Tests.SmallTensorPerm
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
 /-! ### Generic code and laws -/
 
 section Generic
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {n : Nat}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {n : Nat}
 
-example [Add R] [Mul R] [Zero R] [One R] (A : STensor R h(n, n)) : R := A.perm
+example [Add R] [Mul R] [Zero R] [One R] (A : SmallTensor R h(n, n)) : R := A.perm
 
-example [CommRing R] (A : STensor R h(n, n)) : A.perm = (matrixEquiv A).permanent :=
+example [CommRing R] (A : SmallTensor R h(n, n)) : A.perm = (matrixEquiv A).permanent :=
   perm_eq_permanent A
 
-example [CommRing R] (A : STensor R h(n, n)) :
+example [CommRing R] (A : SmallTensor R h(n, n)) :
     A.perm = ∑ σ : Equiv.Perm (Fin n), ∏ i : Fin n, A[(i : ℕ), (σ i : ℕ)] := perm_eq_sum_prod A
 
 example [CommRing R] (a : Fin n → Fin n → R) : permFn n a = (Matrix.of a).permanent :=
@@ -43,27 +43,27 @@ example [Add R] [Mul R] [Zero R] [One R] (a : Fin (n + 2) → Fin (n + 2) → R)
 
 end Generic
 
-example (A : STensor ℝ h(3, 3)) : A.perm = (matrixEquiv A).permanent := perm_real A
+example (A : SmallTensor ℝ h(3, 3)) : A.perm = (matrixEquiv A).permanent := perm_real A
 
 /-! ### Values at `ℚ` -/
 
 /-- The Hilbert matrix `1 / (i + j + 1)`. -/
-def hilbert {n : Nat} : STensor ℚ h(n, n) := ⊞ i j => 1 / (i.val + j.val + 1 : ℚ)
+def hilbert {n : Nat} : SmallTensor ℚ h(n, n) := ⊞ i j => 1 / (i.val + j.val + 1 : ℚ)
 
-#guard (hilbert : STensor ℚ h(1, 1)).perm == 1
-#guard (hilbert : STensor ℚ h(2, 2)).perm == 7 / 12
-#guard (hilbert : STensor ℚ h(3, 3)).perm == 647 / 2160
-#guard (hilbert : STensor ℚ h(3, 3)).perm == (matrixEquiv (hilbert : STensor ℚ h(3, 3))).permanent
-#guard (hilbert : STensor ℚ h(5, 5)).perm == (matrixEquiv (hilbert : STensor ℚ h(5, 5))).permanent
-#guard (hilbert : STensor ℚ h(5, 5)).perm == permFn 5 fun i j => 1 / (i.val + j.val + 1 : ℚ)
+#guard (hilbert : SmallTensor ℚ h(1, 1)).perm == 1
+#guard (hilbert : SmallTensor ℚ h(2, 2)).perm == 7 / 12
+#guard (hilbert : SmallTensor ℚ h(3, 3)).perm == 647 / 2160
+#guard (hilbert : SmallTensor ℚ h(3, 3)).perm == (matrixEquiv (hilbert : SmallTensor ℚ h(3, 3))).permanent
+#guard (hilbert : SmallTensor ℚ h(5, 5)).perm == (matrixEquiv (hilbert : SmallTensor ℚ h(5, 5))).permanent
+#guard (hilbert : SmallTensor ℚ h(5, 5)).perm == permFn 5 fun i j => 1 / (i.val + j.val + 1 : ℚ)
 
 /-! ### Compiled code at `Float` -/
 
-@[noinline] def perm11 (A : @& STensor Float h(1, 1)) : Float := A.perm
-@[noinline] def perm22 (A : @& STensor Float h(2, 2)) : Float := A.perm
-@[noinline] def perm33 (A : @& STensor Float h(3, 3)) : Float := A.perm
-@[noinline] def perm44 (A : @& STensor Float h(4, 4)) : Float := A.perm
-@[noinline] def perm55 (A : @& STensor Float h(5, 5)) : Float := A.perm
+@[noinline] def perm11 (A : @& SmallTensor Float h(1, 1)) : Float := A.perm
+@[noinline] def perm22 (A : @& SmallTensor Float h(2, 2)) : Float := A.perm
+@[noinline] def perm33 (A : @& SmallTensor Float h(3, 3)) : Float := A.perm
+@[noinline] def perm44 (A : @& SmallTensor Float h(4, 4)) : Float := A.perm
+@[noinline] def perm55 (A : @& SmallTensor Float h(5, 5)) : Float := A.perm
 
 run_meta do
   for d in [``perm11, ``perm22, ``perm33, ``perm44] do
@@ -81,25 +81,25 @@ run_meta do
 /-! ### Values at `Float` -/
 
 #guard
-  let A : STensor Float h(1, 1) := ⊞ _ _ => 3.0
+  let A : SmallTensor Float h(1, 1) := ⊞ _ _ => 3.0
   A.perm == 3.0 && perm11 A == 3.0
 
 #guard
-  let A : STensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
+  let A : SmallTensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
   A.perm == 1.0 * 4.0 + 2.0 * 3.0 && perm22 A == 10.0
 
 #guard
-  let A : STensor Float h(3, 3) := ⊞ i j => i.val.toFloat * 3.0 + j.val.toFloat + 1.0
+  let A : SmallTensor Float h(3, 3) := ⊞ i j => i.val.toFloat * 3.0 + j.val.toFloat + 1.0
   perm33 A == 1.0 * (5.0 * 9.0 + 6.0 * 8.0) + 2.0 * (4.0 * 9.0 + 6.0 * 7.0) +
     3.0 * (4.0 * 8.0 + 5.0 * 7.0)
 
 -- the all-ones matrix has permanent `n!`
 #guard
-  let A : STensor Float h(4, 4) := ⊞ _ _ => 1.0
+  let A : SmallTensor Float h(4, 4) := ⊞ _ _ => 1.0
   perm44 A == 24.0
 
 #guard
-  let A : STensor Float h(5, 5) := ⊞ _ _ => 1.0
+  let A : SmallTensor Float h(5, 5) := ⊞ _ _ => 1.0
   perm55 A == 120.0 && A.perm == 120.0
 
-end NumLean.Tests.STensorPerm
+end NumLean.Tests.SmallTensorPerm

@@ -1,22 +1,22 @@
 module
 
-public import NumLean.Data.STensor.Packed
+public import NumLean.Data.SmallTensor.Packed
 public import NumLean.Data.Buffer
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
-public meta import NumLean.Data.STensor.Packed
+public meta import NumLean.Data.SmallTensor.Packed
 public meta import NumLean.Data.Buffer
 
 @[expose] public section
 
 /-!
-Checks of `STensor.Packed` (`NumLean/Data/STensor/Packed.lean`): reads of a `Packed.ofFn` at
+Checks of `SmallTensor.Packed` (`NumLean/Data/SmallTensor/Packed.lean`): reads of a `Packed.ofFn` at
 `Buffer Float`, the round-trip and row-major laws at a concrete shape, and the IR of a read.
 -/
 
-namespace NumLean.Tests.STensorPacked
+namespace NumLean.Tests.SmallTensorPacked
 
-open NumLean STensor Tensor NumLean.CodegenCheck
+open NumLean SmallTensor Tensor NumLean.CodegenCheck
 
 abbrev P := Packed (Buffer Float) 25
 
@@ -49,4 +49,4 @@ run_meta do
   assertIRHas ``readLit ["ureadFloat"]
   assertIRLacks ``readLit ["ctor_", "box", "app ", "pap "]
 
-end NumLean.Tests.STensorPacked
+end NumLean.Tests.SmallTensorPacked

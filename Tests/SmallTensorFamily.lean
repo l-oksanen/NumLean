@@ -1,25 +1,25 @@
 module
 
-public import NumLean.Data.STensor
+public import NumLean.Data.SmallTensor
 public import NumLean.Data.Buffer
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
-public meta import NumLean.Data.STensor
+public meta import NumLean.Data.SmallTensor
 public meta import NumLean.Data.Buffer
 
 @[expose] public section
 
 /-!
-Checks of the generated `Float` and `Float32` families (`NumLean/Data/STensor/Float64.lean`,
-`NumLean/Data/STensor/Float32.lean`, generator `NumLean/Data/STensor/Generate.lean`): `Rep` reduces
+Checks of the generated `Float` and `Float32` families (`NumLean/Data/SmallTensor/Float64.lean`,
+`NumLean/Data/SmallTensor/Float32.lean`, generator `NumLean/Data/SmallTensor/Generate.lean`): `Rep` reduces
 to the structure at every covered shape and to the packed fallback elsewhere, the instances are
 found, the dispatched `get`/`ofFn` compute the right values and obey their laws, and at literal
 indices they fold to one field read and one constructor.
 -/
 
-namespace NumLean.Tests.STensorFamily
+namespace NumLean.Tests.SmallTensorFamily
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 open Lean Elab Command
 
 /-! ### The covered shapes -/
@@ -33,7 +33,7 @@ elab "rep_checks" : command => do
       | [m, n] =>
         `(HTuple.prod (HTuple.leaf $(Generate.natLit m)) (HTuple.leaf $(Generate.natLit n)))
       | _ => throwError "rank ≤ 2 only"
-    let t := mkCIdent (`NumLean.STensor.Float64 ++ Generate.structName s)
+    let t := mkCIdent (`NumLean.SmallTensor.Float64 ++ Generate.structName s)
     elabCommand (← `(example : Float64.Rep $shape = $t := by with_reducible rfl))
 
 rep_checks
@@ -72,21 +72,21 @@ def sample17 : Rep h(17) := Float64.ofFn fun i => (i.val.rowMajorIndex h(17)).to
 
 /-! ### The instances -/
 
-#synth STensorOps Float _
-#synth STensorOps Float32 _
+#synth SmallTensorOps Float _
+#synth SmallTensorOps Float32 _
 
-example : STensor Float h(3,3) = Float64.T3x3 := rfl
-example : STensor Float32 h(3,3) = Float32.T3x3 := rfl
-example : STensor Float h(5,5) = Packed (Buffer Float) h(5,5).numel := rfl
+example : SmallTensor Float h(3,3) = Float64.T3x3 := rfl
+example : SmallTensor Float32 h(3,3) = Float32.T3x3 := rfl
+example : SmallTensor Float h(5,5) = Packed (Buffer Float) h(5,5).numel := rfl
 
 example : True := by
   fail_if_success
-    have : STensor Float h(3,3) = Float64.T3x3 := by with_reducible rfl
+    have : SmallTensor Float h(3,3) = Float64.T3x3 := by with_reducible rfl
   trivial
 
 /-! ### Run-time round trips
 
-`(STensor.ofFn f : STensor R s)[i] = f i` at every index, through the instance, for both scalars:
+`(SmallTensor.ofFn f : SmallTensor R s)[i] = f i` at every index, through the instance, for both scalars:
 at every covered shape (generated, count-checked) and at the fallback shapes `h(5,5)` and `h(17)`. -/
 
 /-- The check at a shape of rank 1 or 2: all indices, the component function the row-major offset. -/
@@ -95,11 +95,11 @@ meta def roundTrip (R toR : Term) (s : List Nat) : CommandElabM Command := do
   match s with
   | [n] => `(#guard
       let f : FinHTuple $shape → $R := fun i => $toR (i.val.rowMajorIndex $shape)
-      let x : STensor $R $shape := STensor.ofFn f
+      let x : SmallTensor $R $shape := SmallTensor.ofFn f
       (List.finRange $(Generate.natLit n)).all fun i => x.get (ix1 i) == f (ix1 i))
   | [m, n] => `(#guard
       let f : FinHTuple $shape → $R := fun i => $toR (i.val.rowMajorIndex $shape)
-      let x : STensor $R $shape := STensor.ofFn f
+      let x : SmallTensor $R $shape := SmallTensor.ofFn f
       (List.finRange $(Generate.natLit m)).all fun i =>
         (List.finRange $(Generate.natLit n)).all fun j => x.get (ix2 i j) == f (ix2 i j))
   | _ => throwError "rank ≤ 2 only"
@@ -119,15 +119,15 @@ round_trip_checks
 /-! ### The laws, by `simp` -/
 
 example (f : FinHTuple h(3,3) → Float) (i : FinHTuple h(3,3)) :
-    (STensor.ofFn f : STensor Float h(3,3))[i] = f i := by simp
-example (x : STensor Float h(3,3)) : STensor.ofFn (fun i => x[i]) = x := by simp
+    (SmallTensor.ofFn f : SmallTensor Float h(3,3))[i] = f i := by simp
+example (x : SmallTensor Float h(3,3)) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
 example (f : FinHTuple h(5,5) → Float) (i : FinHTuple h(5,5)) :
-    (STensor.ofFn f : STensor Float h(5,5))[i] = f i := by simp
-example (x : STensor Float h(17)) : STensor.ofFn (fun i => x[i]) = x := by simp
+    (SmallTensor.ofFn f : SmallTensor Float h(5,5))[i] = f i := by simp
+example (x : SmallTensor Float h(17)) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
 example (f : FinHTuple h(2) → Float32) (i : FinHTuple h(2)) :
-    (STensor.ofFn f : STensor Float32 h(2))[i] = f i := by simp
-example (x : STensor Float32 h(4,4)) : STensor.ofFn (fun i => x[i]) = x := by simp
-example (x y : STensor Float h(3,3)) (h : ∀ i : FinHTuple h(3,3), x[i] = y[i]) : x = y := by ext i; exact h i
+    (SmallTensor.ofFn f : SmallTensor Float32 h(2))[i] = f i := by simp
+example (x : SmallTensor Float32 h(4,4)) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
+example (x y : SmallTensor Float h(3,3)) (h : ∀ i : FinHTuple h(3,3), x[i] = y[i]) : x = y := by ext i; exact h i
 
 /-- The generated laws themselves, at a symbolic shape. -/
 example {r : Rank} {s : Shape r} (f : FinHTuple s → Float) (i : FinHTuple s) :
@@ -191,4 +191,4 @@ run_meta do
   unless (ir.splitOn "ctor_").length == 2 do throwError "scaleM33f32: not one `ctor_`:\n{ir}"
   assertIRLacks ``scaleM33f32 ["_lam_"] (family := true) (boxed := false)
 
-end NumLean.Tests.STensorFamily
+end NumLean.Tests.SmallTensorFamily

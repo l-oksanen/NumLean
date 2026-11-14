@@ -8,11 +8,11 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-# The Phase 2 exit test of `ai/notes/stensor_v2_plan.md`
+# The Phase 2 exit test of the small-tensor v2 plan in `ai/notes/`
 
 Through the public API only (`import NumLean`) and the IR helpers of `NumLean/Meta/CodegenCheck.lean`.
 
-1. `axpyMv`, written once as `A.matVecMul (x + a • y)` with only `[STensorOps R Rs]` and the scalar
+1. `axpyMv`, written once as `A.matVecMul (x + a • y)` with only `[SmallTensorOps R Rs]` and the scalar
    classes it uses, elaborates at a variable `m n`. It carries `@[inline]`: without it the
    specialization to `Float` keeps `m` and `n` as parameters (only the instances are specialized)
    and the dimension-generic sum is compiled instead of the straight-line code.
@@ -21,27 +21,27 @@ Through the public API only (`import NumLean`) and the IR helpers of `NumLean/Me
    `axpyMv`) compiles to straight-line scalar code: one constructor for a tensor result and none for
    a scalar one, the exact counts of the float operations (the table `expected`), no closure, call
    through a closure, branch, `Nat` arithmetic, multi-index or loop. The wrappers take their tensors
-   borrowed (`@&`), so that the compiler does not reuse an argument (see `STensorSet.lean`).
+   borrowed (`@&`), so that the compiler does not reuse an argument (see `SmallTensorSet.lean`).
 -/
 
-namespace NumLean.Tests.STensorLinAlgExit
+namespace NumLean.Tests.SmallTensorLinAlgExit
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
 section Generic
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs]
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
   [Add R] [Mul R] [Zero R]
 
-@[inline] def axpyMv {m n} (a : R) (A : STensor R h(m, n)) (x y : STensor R h(n)) :=
+@[inline] def axpyMv {m n} (a : R) (A : SmallTensor R h(m, n)) (x y : SmallTensor R h(n)) :=
   A.matVecMul (x + a • y)
 
 end Generic
 
-abbrev V2 := STensor Float h(2)
-abbrev V3 := STensor Float h(3)
-abbrev M2 := STensor Float h(2, 2)
-abbrev M3 := STensor Float h(3, 3)
+abbrev V2 := SmallTensor Float h(2)
+abbrev V3 := SmallTensor Float h(3)
+abbrev M2 := SmallTensor Float h(2, 2)
+abbrev M3 := SmallTensor Float h(3, 3)
 
 @[noinline] def zeroV2 : V2 := 0
 @[noinline] def zeroV3 : V3 := 0
@@ -146,17 +146,17 @@ run_meta do
 /-! ### Values -/
 
 #guard
-  let x : STensor Float h(3) := ⊞ i => i.val.toFloat + 1.0
-  let y : STensor Float h(3) := ⊞ i => 2.0 * (i.val.toFloat + 1.0)
+  let x : SmallTensor Float h(3) := ⊞ i => i.val.toFloat + 1.0
+  let y : SmallTensor Float h(3) := ⊞ i => 2.0 * (i.val.toFloat + 1.0)
   let z := addV3 x y
   dot3 x y == 28.0 && norm3 x == Float.sqrt 14.0 && z[0] == 3.0 && z[2] == 9.0 &&
     (negV3 x)[1] == -2.0 && (smulV3 2.0 x)[2] == 6.0 && (setV3 x 9.0)[1] == 9.0 &&
     (setV3 x 9.0)[0] == 1.0 && (setV3 x 9.0)[2] == 3.0
 
 #guard
-  let A : STensor Float h(3, 3) :=
+  let A : SmallTensor Float h(3, 3) :=
     ⊞ i j => i.val.toFloat * 3.0 + j.val.toFloat + (if i.val == j.val then 2.0 else 1.0)
-  let v : STensor Float h(3) := ⊞ i => i.val.toFloat + 1.0
+  let v : SmallTensor Float h(3) := ⊞ i => i.val.toFloat + 1.0
   let w := matVec3 A v
   w[0] == 15.0 && w[1] == 34.0 && w[2] == 53.0 && trace3 A == 18.0 &&
     (transpose3 A)[0, 2] == A[2, 0] && (outer3 v v)[1, 2] == 6.0 &&
@@ -164,7 +164,7 @@ run_meta do
       (matMul3 (transpose3 A) A)[2, 2]
 
 #guard
-  let A : STensor Float h(3, 3) :=
+  let A : SmallTensor Float h(3, 3) :=
     ⊞ i j => if i.val == j.val then 2.0 else if i.val < j.val then 1.0 else 0.0
   let B := inv3 A
   let I := matMul3 A B
@@ -173,11 +173,11 @@ run_meta do
       Float.abs (I[i, j]! - if i == j then 1.0 else 0.0) < 1e-12
 
 #guard
-  let A : STensor Float h(2, 2) := ⊞ i j => (i.val * 2 + j.val + 1).toFloat
-  let x : STensor Float h(2) := ⊞ i => i.val.toFloat + 1.0
-  let y : STensor Float h(2) := ⊞ i => 10.0 * (i.val.toFloat + 1.0)
+  let A : SmallTensor Float h(2, 2) := ⊞ i j => (i.val * 2 + j.val + 1).toFloat
+  let x : SmallTensor Float h(2) := ⊞ i => i.val.toFloat + 1.0
+  let y : SmallTensor Float h(2) := ⊞ i => 10.0 * (i.val.toFloat + 1.0)
   let r := axpyMv2 0.5 A x y
   det2 A == -2.0 && r[0] == 30.0 && r[1] == 66.0 &&
     Float.abs ((inv2 A)[0, 0] - (-2.0)) < 1e-12
 
-end NumLean.Tests.STensorLinAlgExit
+end NumLean.Tests.SmallTensorLinAlgExit

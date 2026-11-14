@@ -9,7 +9,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of `STensor.set` (`NumLean/Data/STensor/Ops.lean`): values at `Float` at covered and fallback
+Checks of `SmallTensor.set` (`NumLean/Data/SmallTensor/Ops.lean`): values at `Float` at covered and fallback
 shapes, the laws in the `x[i]` form (generic, at `ℝ` and at `Float`), and the compiled code at
 `Float`: at a literal index and a parameter value `set` is one constructor of field reads (the
 index test folds), at a run-time index it is a comparison tree with no closure.
@@ -19,32 +19,32 @@ when it is not shared (`isShared`, a `case` and the same single constructor), wh
 code but not straight-line; `setOwnedV3` checks that variant for one constructor and no closure.
 -/
 
-namespace NumLean.Tests.STensorSet
+namespace NumLean.Tests.SmallTensorSet
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
 /-! ### Laws -/
 
 section Laws
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
 
-example (x : STensor R s) (i : FinHTuple s) (v : R) : (x.set i v)[i] = v := by simp
+example (x : SmallTensor R s) (i : FinHTuple s) (v : R) : (x.set i v)[i] = v := by simp
 
-example (x : STensor R s) (i j : FinHTuple s) (v : R) (h : j ≠ i) :
+example (x : SmallTensor R s) (i j : FinHTuple s) (v : R) (h : j ≠ i) :
     (x.set i v)[j] = x[j] := by simp [h]
 
 open Classical in
-example (x : STensor R s) (i j : FinHTuple s) (v : R) :
+example (x : SmallTensor R s) (i j : FinHTuple s) (v : R) :
     (x.set i v)[j] = if j = i then v else x[j] := getElem_set x i j v
 
-example (x : STensor ℝ h(3)) (v : ℝ) :
+example (x : SmallTensor ℝ h(3)) (v : ℝ) :
     (x.set (ix1 ⟨1, by decide⟩) v)[1] = v := by simp
 
-example (x : STensor ℝ h(3)) (v : ℝ) :
+example (x : SmallTensor ℝ h(3)) (v : ℝ) :
     (x.set (ix1 ⟨1, by decide⟩) v)[2] = x[2] := by simp
 
-example (x : STensor Float h(2, 2)) (v : Float) :
+example (x : SmallTensor Float h(2, 2)) (v : Float) :
     (x.set (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) v)[1, 0] = v := by
   simp
 
@@ -52,20 +52,20 @@ end Laws
 
 /-! ### Compiled code at `Float` -/
 
-@[noinline] def setV2 (x : @& STensor Float h(2)) (v : Float) : STensor Float h(2) :=
+@[noinline] def setV2 (x : @& SmallTensor Float h(2)) (v : Float) : SmallTensor Float h(2) :=
   x.set (ix1 ⟨1, by decide⟩) v
-@[noinline] def setV3 (x : @& STensor Float h(3)) (v : Float) : STensor Float h(3) :=
+@[noinline] def setV3 (x : @& SmallTensor Float h(3)) (v : Float) : SmallTensor Float h(3) :=
   x.set (ix1 ⟨1, by decide⟩) v
-@[noinline] def setM22 (x : @& STensor Float h(2, 2)) (v : Float) : STensor Float h(2, 2) :=
+@[noinline] def setM22 (x : @& SmallTensor Float h(2, 2)) (v : Float) : SmallTensor Float h(2, 2) :=
   x.set (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) v
-@[noinline] def setM33 (x : @& STensor Float h(3, 3)) (v : Float) : STensor Float h(3, 3) :=
+@[noinline] def setM33 (x : @& SmallTensor Float h(3, 3)) (v : Float) : SmallTensor Float h(3, 3) :=
   x.set (ix2 ⟨2, by decide⟩ ⟨1, by decide⟩) v
-@[noinline] def setOwnedV3 (x : STensor Float h(3)) (v : Float) : STensor Float h(3) :=
+@[noinline] def setOwnedV3 (x : SmallTensor Float h(3)) (v : Float) : SmallTensor Float h(3) :=
   x.set (ix1 ⟨1, by decide⟩) v
-@[noinline] def setRun3 (x : @& STensor Float h(3)) (i : Fin 3) (v : Float) : STensor Float h(3) :=
+@[noinline] def setRun3 (x : @& SmallTensor Float h(3)) (i : Fin 3) (v : Float) : SmallTensor Float h(3) :=
   x.set (ix1 i) v
-@[noinline] def setRunM22 (x : @& STensor Float h(2, 2)) (i j : Fin 2) (v : Float) :
-    STensor Float h(2, 2) :=
+@[noinline] def setRunM22 (x : @& SmallTensor Float h(2, 2)) (i j : Fin 2) (v : Float) :
+    SmallTensor Float h(2, 2) :=
   x.set (ix2 i j) v
 
 run_meta do
@@ -87,36 +87,36 @@ run_meta do
 
 -- covered shapes
 #guard
-  let x : STensor Float h(3) := ⊞ i => i.val.toFloat
+  let x : SmallTensor Float h(3) := ⊞ i => i.val.toFloat
   let y := setV3 x 9.0
   y[0] == 0.0 && y[1] == 9.0 && y[2] == 2.0 && x[1] == 1.0
 
 #guard
-  let x : STensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
+  let x : SmallTensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
   let y := setM22 x 9.0
   y[0, 0] == 0.0 && y[0, 1] == 1.0 && y[1, 0] == 9.0 && y[1, 1] == 11.0
 
 #guard
-  let x : STensor Float h(3, 3) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
+  let x : SmallTensor Float h(3, 3) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
   let y := setM33 x 9.0
   y[2, 1] == 9.0 && y[2, 0] == 20.0 && y[1, 1] == 11.0 && y[0, 2] == 2.0
 
 -- run-time indices
 #guard
-  let x : STensor Float h(3) := ⊞ i => i.val.toFloat
+  let x : SmallTensor Float h(3) := ⊞ i => i.val.toFloat
   (List.range 3).all fun k =>
     let y := setRun3 x ⟨k % 3, Nat.mod_lt _ (by decide)⟩ 9.0
     (List.range 3).all fun l => y[l]! == if l == k then 9.0 else l.toFloat
 
 -- the fallback shapes: a longer vector and a larger matrix
 #guard
-  let x : STensor Float h(20) := ⊞ i => i.val.toFloat
+  let x : SmallTensor Float h(20) := ⊞ i => i.val.toFloat
   let y := x.set (ix1 ⟨17, by decide⟩) 99.0
   y[17] == 99.0 && y[16] == 16.0 && y[18] == 18.0 && y[0] == 0.0 && x[17] == 17.0
 
 #guard
-  let x : STensor Float h(5, 5) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
+  let x : SmallTensor Float h(5, 5) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
   let y := x.set (ix2 ⟨4, by decide⟩ ⟨2, by decide⟩) 99.0
   y[4, 2] == 99.0 && y[4, 1] == 41.0 && y[3, 2] == 32.0 && y[0, 0] == 0.0 && x[4, 2] == 42.0
 
-end NumLean.Tests.STensorSet
+end NumLean.Tests.SmallTensorSet

@@ -7,11 +7,11 @@ public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
-namespace NumLean.Tests.STensorFlatRepr
+namespace NumLean.Tests.SmallTensorFlatRepr
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
-/-! `HasFlatRepr` of `STensor R s` (`NumLean/Data/STensor/HasFlatRepr.lean`): the one instance is
+/-! `HasFlatRepr` of `SmallTensor R s` (`NumLean/Data/SmallTensor/HasFlatRepr.lean`): the one instance is
 found at a variable shape; the storage operations of a `Tensor` of small tensors (`ofFn`, element
 read, `set`, `push`, `replicate`, `getComp`) store the components row-major, at `Float` (`h(3)`,
 `h(3, 3)` and the packed fallback `h(5, 5)`) and `Float32` (`h(3, 3)`); and the compiled read and
@@ -21,33 +21,33 @@ write of an element at a covered shape are straight-line code. -/
 
 section Generic
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
   {Ks : Type}
 
-example [ArrayType Ks R] : HasFlatRepr (STensor R s) Ks s.numel := inferInstance
+example [ArrayType Ks R] : HasFlatRepr (SmallTensor R s) Ks s.numel := inferInstance
 
 -- the length is an `outParam`, found by the search
-example [ArrayType Ks R] := (inferInstance : HasFlatRepr (STensor R s) Ks _)
+example [ArrayType Ks R] := (inferInstance : HasFlatRepr (SmallTensor R s) Ks _)
 
-example [ArrayType Ks R] [HasDefaultFlatRepr R Ks] : HasDefaultFlatRepr (STensor R s) Ks :=
+example [ArrayType Ks R] [HasDefaultFlatRepr R Ks] : HasDefaultFlatRepr (SmallTensor R s) Ks :=
   inferInstance
 
 example [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {I : Type} {nI : Nat} [IndexType I nI] :
-    Type := Tensor (STensor R s) I
+    Type := Tensor (SmallTensor R s) I
 
 /-- A generic element read of a tensor of small tensors. -/
-example [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {n : Nat} (t : Tensor (STensor R s) (Fin n))
+example [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {n : Nat} (t : Tensor (SmallTensor R s) (Fin n))
     (i : Fin n) (j : FinHTuple s) : R := t[i][j]
 
 /-- The flat components are the components at the row-major multi-indices. -/
-example [ArrayType Ks R] (x : STensor R s) (k : Nat) (h : k < s.numel) :
+example [ArrayType Ks R] (x : SmallTensor R s) (k : Nat) (h : k < s.numel) :
     HasFlatRepr.getComp (Ks := Ks) x k h = x[unflatten ⟨k, h⟩] := by simp
 
 end Generic
 
-example : HasFlatRepr (STensor Float h(3, 3)) (Buffer Float) 9 := inferInstance
-example : HasFlatRepr (STensor Float h(5, 5)) (Array Float) 25 := inferInstance
-example : HasDefaultFlatRepr (STensor Float32 h(3, 3)) (Buffer Float32) := inferInstance
+example : HasFlatRepr (SmallTensor Float h(3, 3)) (Buffer Float) 9 := inferInstance
+example : HasFlatRepr (SmallTensor Float h(5, 5)) (Array Float) 25 := inferInstance
+example : HasDefaultFlatRepr (SmallTensor Float32 h(3, 3)) (Buffer Float32) := inferInstance
 
 /-! ### Storage operations at one shape -/
 
@@ -58,11 +58,11 @@ set_option hygiene false in
 macro "flat_repr_tests " name:ident R:term ", " ofNat:term ", " s:term ", " k:term : command => `(
 namespace $name
 
-abbrev X := STensor $R $s
+abbrev X := SmallTensor $R $s
 
 /-- The small tensor whose row-major component `k` is `100 j + k`. -/
 def mk (j : Nat) : X :=
-  STensor.ofFn fun i => $ofNat (100 * j + i.val.rowMajorIndex $s)
+  SmallTensor.ofFn fun i => $ofNat (100 * j + i.val.rowMajorIndex $s)
 
 /-- `x` is `mk j`, read through `get` at the row-major multi-indices. -/
 def isMk (x : X) (j : Nat) : Bool :=
@@ -117,17 +117,17 @@ flat_repr_tests f32s33 Float32, (fun n => n.toUInt64.toFloat32), h(3, 3), 9
 /-! ### Compiled code: the read and the write of an element at a covered shape -/
 
 /-- The three components of element `i`: three loads and two additions. -/
-def readSum3 {n : Nat} (t : Tensor (STensor Float h(3)) (Fin n)) (i : Fin n) : Float :=
+def readSum3 {n : Nat} (t : Tensor (SmallTensor Float h(3)) (Fin n)) (i : Fin n) : Float :=
   t[i][0] + t[i][1] + t[i][2]
 
 /-- Element `i` of a tensor of vectors replaced by `x`. -/
-def writeVec3 {n : Nat} (t : Tensor (STensor Float h(3)) (Fin n)) (i : Fin n)
-    (x : STensor Float h(3)) : Tensor (STensor Float h(3)) (Fin n) :=
+def writeVec3 {n : Nat} (t : Tensor (SmallTensor Float h(3)) (Fin n)) (i : Fin n)
+    (x : SmallTensor Float h(3)) : Tensor (SmallTensor Float h(3)) (Fin n) :=
   t.set i x
 
 /-- Element `i` of a tensor of `3 × 3` matrices replaced by `x`. -/
-def writeMat33 {n : Nat} (t : Tensor (STensor Float h(3, 3)) (Fin n)) (i : Fin n)
-    (x : STensor Float h(3, 3)) : Tensor (STensor Float h(3, 3)) (Fin n) :=
+def writeMat33 {n : Nat} (t : Tensor (SmallTensor Float h(3, 3)) (Fin n)) (i : Fin n)
+    (x : SmallTensor Float h(3, 3)) : Tensor (SmallTensor Float h(3, 3)) (Fin n) :=
   t.set i x
 
 open Lean in
@@ -149,4 +149,4 @@ run_meta do
     unless count ir "NumLean.Bytes.uwriteFloat" == comps do
       throwError "{d}: not {comps} writes:\n{ir}"
 
-end NumLean.Tests.STensorFlatRepr
+end NumLean.Tests.SmallTensorFlatRepr
