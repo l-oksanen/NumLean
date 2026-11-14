@@ -8,8 +8,6 @@ public import Mathlib.Algebra.Notation.Prod
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 instance {A B : Type _} [AddMonoidOps A] [AddMonoidOps B] : AddMonoidOps (A × B) where
   nsmul n a := ⟨AddMonoidOps.nsmul n a.1, AddMonoidOps.nsmul n a.2⟩
@@ -55,6 +53,4 @@ instance {R : Type _} {A B : Type _} [SMul R A] [Add A] [Axpy R A] [LawfulAxpy R
   axpy_eq a x y := by
     refine Prod.ext ?_ ?_ <;> simp [Axpy.axpy, LawfulAxpy.axpy_eq]
 
-end Algebra
-end Interfaces
 end NumLean

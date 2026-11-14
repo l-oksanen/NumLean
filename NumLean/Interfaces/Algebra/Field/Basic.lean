@@ -7,8 +7,6 @@ public import NumLean.Interfaces.Algebra.Ring.Basic
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 /-- Field operations. Decimal literals are a field (`OfScientific K` parent) so that generic code
 uses the type's own literals (for `Float64` the fast ones of `NumLean.Data.Scalars.FastLiterals`)
@@ -45,6 +43,4 @@ class LawfulFieldOps (K : Type u) [FieldOps K] : Prop
       @OfScientific.ofScientific K NNRatCast.toOfScientific m s e := by
     intros; rfl
 
-end Algebra
-end Interfaces
 end NumLean

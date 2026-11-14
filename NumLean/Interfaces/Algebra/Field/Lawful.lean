@@ -6,8 +6,6 @@ public import NumLean.Interfaces.Algebra.Ring.Lawful
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 @[hierarchy_graph]
 instance (priority := 50) instFieldOpsOfField {K : Type u} [inst : _root_.Field K] :
@@ -35,12 +33,9 @@ instance (priority := 50) instLawfulFieldOpsOfField {K : Type u} [inst : _root_.
   ratCast_def := inst.ratCast_def
   qsmul_def := inst.qsmul_def
 
-end Algebra
-end Interfaces
 
 namespace Bridge
 
-open Interfaces.Algebra
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instFieldOfOps {K : Type u} [inst : FieldOps K]

@@ -6,8 +6,6 @@ public import NumLean.Interfaces.Algebra.Group.Lawful
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 @[hierarchy_graph]
 instance (priority := 50) instSemiringOpsOfCommSemiring {K : Type u}
@@ -41,12 +39,9 @@ instance (priority := 50) instLawfulRingOpsOfCommRing {K : Type u} [inst : CommR
   intCast_ofNat := inst.intCast_ofNat
   intCast_negSucc := inst.intCast_negSucc
 
-end Algebra
-end Interfaces
 
 namespace Bridge
 
-open Interfaces.Algebra
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instCommSemiringOfOps {K : Type u} [inst : SemiringOps K]

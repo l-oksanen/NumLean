@@ -8,8 +8,6 @@ public import Mathlib.Algebra.Ring.Prod
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 instance {A B : Type _} [SemiringOps A] [SemiringOps B] : SemiringOps (A × B) where
   nsmul n a := ⟨AddMonoidOps.nsmul n a.1, AddMonoidOps.nsmul n a.2⟩
@@ -31,6 +29,4 @@ instance {A B : Type _} [RingOps A] [LawfulRingOps A]
   let : CommRing B := NumLean.Bridge.instCommRingOfOps
   exact instLawfulRingOpsOfCommRing
 
-end Algebra
-end Interfaces
 end NumLean

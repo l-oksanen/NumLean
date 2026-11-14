@@ -6,8 +6,6 @@ public import NumLean.Meta.HierarchyGraph
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 -- These are broad fallback routes to primitive operations. Keep them below direct NumLean ops
 -- projections so existing `AddMonoidOps`/`AddGroupOps` evidence is not bypassed.
@@ -82,6 +80,4 @@ class LawfulDivInvMonoidOps (K : Type u) [GroupOps K] : Prop extends LawfulMonoi
 class LawfulGroupOps (K : Type u) [GroupOps K] : Prop extends LawfulDivInvMonoidOps K where
   inv_mul_cancel : ∀ a : K, a⁻¹ * a = 1
 
-end Algebra
-end Interfaces
 end NumLean
