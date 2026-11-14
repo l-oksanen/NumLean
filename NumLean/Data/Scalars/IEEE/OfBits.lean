@@ -24,8 +24,9 @@ the sign bit `s`, the exponent field `E` (`eb` bits) and the mantissa field `m` 
   cold paths only.
 * `bitsValue64 : UInt64 → ℚ`, `bitsValue32 : UInt32 → ℚ`: the same value for `.binary64`/`.binary32`
   from the integer `b.toNat` (sign `b / 2^63`, exponent `b / 2^52 % 2^11`, mantissa `b % 2^52`),
-  as one would write it for a coefficient given by its bits; `Float64.toReal_ofBits` and
-  `Float32.toReal_ofBits` close the trust gap: `toReal (Float.ofBits b) = bitsValue64 b`.
+  as one would write it for a coefficient given by its bits (`bitsValue_eq_toNat` reads `bitsValue`
+  of any format off `b.toNat`; `bitsValue_binary64`/`_binary32` instantiate it); `Float64.toReal_ofBits`
+  and `Float32.toReal_ofBits` close the trust gap: `toReal (Float.ofBits b) = bitsValue64 b`.
 -/
 
 namespace Float.Model.UnpackedFloat
@@ -74,6 +75,27 @@ theorem bitsValue_of_exponent_normal (b : BitVec spec.numBits)
   simp only []
   split_ifs
   rfl
+
+/-- `bitsValue` read off the integer `b.toNat`: the sign is `b / 2^(mb + eb)`, the exponent field
+`b / 2^mb % 2^eb`, the mantissa field `b % 2^mb` (`mb` mantissa bits without the implicit one, `eb`
+exponent bits). -/
+theorem bitsValue_eq_toNat (spec : Format) (b : BitVec spec.numBits) :
+    let mb := spec.mantissaBitsWithoutImplicit
+    let eb := spec.exponentBits
+    let s := b.toNat / 2 ^ (mb + eb)
+    let E := b.toNat / 2 ^ mb % 2 ^ eb
+    let m := b.toNat % 2 ^ mb
+    bitsValue spec b = (-1) ^ s * (if E = 2 ^ eb - 1 then 0
+      else if E = 0 then (m : ℚ) * 2 ^ (1 - (spec.exponentBias : ℤ) - mb)
+      else (2 ^ mb + m) * 2 ^ ((E : ℤ) - spec.exponentBias - mb)) := by
+  dsimp only
+  have hs : b.toNat / 2 ^ (spec.mantissaBitsWithoutImplicit + spec.exponentBits) % 2 ^ 1 =
+      b.toNat / 2 ^ (spec.mantissaBitsWithoutImplicit + spec.exponentBits) :=
+    Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul (by
+      rw [← pow_add]; convert b.isLt using 2; unfold Format.numBits; omega))
+  unfold bitsValue
+  simp only [unpackSign, unpackExponent, unpackMantissa, BitVec.extractLsb'_toNat,
+    Nat.shiftRight_eq_div_pow, Nat.pow_zero, Nat.div_one, hs]
 
 theorem sign_toReal_ofBitVec (v : BitVec 1) :
     (Sign.ofBitVec v).toReal = (-1 : ℝ) ^ v.toNat := by
@@ -184,24 +206,10 @@ def bitsValue32 (b : UInt32) : ℚ :=
     else ((2 : ℚ) ^ 23 + m) * (2 : ℚ) ^ ((E : ℤ) - 150))
 
 theorem bitsValue_binary64 (b : UInt64) : bitsValue Format.binary64 b.toBitVec = bitsValue64 b := by
-  have hb := b.toNat_lt
-  have hs : (unpackSign (spec := Format.binary64) b.toBitVec).toNat = b.toNat / 2 ^ 63 := by
-    simp only [unpackSign, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
-    refine Nat.mod_eq_of_lt ?_
-    show b.toNat / 2 ^ (52 + 11) < 2 ^ 1
-    omega
-  have hE : (unpackExponent (spec := Format.binary64) b.toBitVec).toNat =
-      b.toNat / 2 ^ 52 % 2 ^ 11 := by
-    simp only [unpackExponent, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
-    rfl
-  have hm : (unpackMantissa (spec := Format.binary64) b.toBitVec).toNat = b.toNat % 2 ^ 52 := by
-    simp only [unpackMantissa, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
-    simp
-  unfold bitsValue bitsValue64
-  simp only [hs, hE, hm]
-  have h3 : Format.binary64.exponentBias = 1023 := rfl
+  rw [bitsValue_eq_toNat]
   have h4 : (2 : ℕ) ^ Format.binary64.exponentBits - 1 = 2047 := by decide
-  simp only [h3, h4]
+  have h3 : Format.binary64.exponentBias = 1023 := rfl
+  simp only [UInt64.toNat_toBitVec, h3, h4, bitsValue64]
   split_ifs
   · rfl
   · congr 2
@@ -210,24 +218,10 @@ theorem bitsValue_binary64 (b : UInt64) : bitsValue Format.binary64 b.toBitVec =
     ring_nf
 
 theorem bitsValue_binary32 (b : UInt32) : bitsValue Format.binary32 b.toBitVec = bitsValue32 b := by
-  have hb := b.toNat_lt
-  have hs : (unpackSign (spec := Format.binary32) b.toBitVec).toNat = b.toNat / 2 ^ 31 := by
-    simp only [unpackSign, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
-    refine Nat.mod_eq_of_lt ?_
-    show b.toNat / 2 ^ (23 + 8) < 2 ^ 1
-    omega
-  have hE : (unpackExponent (spec := Format.binary32) b.toBitVec).toNat =
-      b.toNat / 2 ^ 23 % 2 ^ 8 := by
-    simp only [unpackExponent, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
-    rfl
-  have hm : (unpackMantissa (spec := Format.binary32) b.toBitVec).toNat = b.toNat % 2 ^ 23 := by
-    simp only [unpackMantissa, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
-    simp
-  unfold bitsValue bitsValue32
-  simp only [hs, hE, hm]
-  have h3 : Format.binary32.exponentBias = 127 := rfl
+  rw [bitsValue_eq_toNat]
   have h4 : (2 : ℕ) ^ Format.binary32.exponentBits - 1 = 255 := by decide
-  simp only [h3, h4]
+  have h3 : Format.binary32.exponentBias = 127 := rfl
+  simp only [UInt32.toNat_toBitVec, h3, h4, bitsValue32]
   split_ifs
   · rfl
   · congr 2

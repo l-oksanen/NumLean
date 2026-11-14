@@ -847,6 +847,8 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
 
 - **S4** `IEEE/OfBits.lean`: two 24-line proofs differ in constants: one generic lemma over `IEEEBinary`,
   instantiated twice. (The import of `Float64`/`Float32` into the generic layer is the layout plan's.)
+  **Done** (s1): `Float.Model.UnpackedFloat.bitsValue_eq_toNat` (any `Format`, from `b.toNat`); `bitsValue_binary64`/`_binary32`
+  are now 10-line instantiations. `OfBits.lean`: 30 lines added, 36 removed (net −6).
 - **S8** the bridge instances re-list every parent field (`instLawfulFieldOpsOfField`: 36 fields, 7 new): `__ :=`
   for the Prop-valued `Lawful*` instances. The data-carrying `Bridge.inst…OfOps` instances stay as they are
   (their defeq is tested in `Tests/BridgeRoundTrip.lean`).
