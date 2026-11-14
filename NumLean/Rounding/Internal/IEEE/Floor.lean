@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Rounding.Internal.IEEE.OfScientific
+public import NumLean.Scalar.Internal.FloatModel
 public import Init.Data.Float.Model.Unpacked.Round
 public import Mathlib.Data.Rat.Floor
 public import NumLean.Mathlib.Data.Int.Abs
@@ -10,9 +11,9 @@ public import NumLean.Mathlib.Data.Int.Floor
 /-!
 # `floor`, `ceil` and `round` in `Float.Model` are exact
 
-This file defines the model functions `UnpackedFloat.floorInt`/`ceilInt`/`roundInt` and the IEEE 754
-`roundToIntegral*` operations `floorToIntegral`, `ceilToIntegral`, `roundToIntegral`, in any
-`Format`, and proves them exact. `floorInt`/`ceilInt`/`roundInt` are the integer floor, ceiling and round-half-away-from-zero of `toReal x`, for every `x` (`toReal` is `0`
+This file proves exact the model functions `UnpackedFloat.floorInt`/`ceilInt`/`roundInt` and the
+IEEE 754 `roundToIntegral*` operations `floorToIntegral`, `ceilToIntegral`, `roundToIntegral`, in
+any `Format` (defined in `NumLean/Scalar/Internal/FloatModel.lean`). `floorInt`/`ceilInt`/`roundInt` are the integer floor, ceiling and round-half-away-from-zero of `toReal x`, for every `x` (`toReal` is `0`
 off the finite values, and so are the integers).
 
 The IEEE `roundToIntegral*` operations `floorToIntegral`, `ceilToIntegral` and `roundToIntegral`
@@ -31,45 +32,6 @@ toReal x - ⌊toReal x⌋` (`toReal_sub_floorToIntegral`).
 namespace Float.Model.UnpackedFloat
 
 variable {spec : Format}
-
-/-! ## The model functions -/
-
-/-- The integer floor `⌊x⌋` of an unpacked float; `0` for zero, `±∞` and `NaN`. -/
-def floorInt : UnpackedFloat → Int
-  | .finite s m e _ =>
-    if 0 ≤ e then s.apply m * 2 ^ e.toNat else s.apply m / (2 ^ (-e).toNat : Nat)
-  | _ => 0
-
-/-- The integer ceiling `⌈x⌉` of an unpacked float; `0` for zero, `±∞` and `NaN`. -/
-def ceilInt : UnpackedFloat → Int
-  | .finite s m e _ =>
-    if 0 ≤ e then s.apply m * 2 ^ e.toNat else -(-s.apply m / (2 ^ (-e).toNat : Nat))
-  | _ => 0
-
-/-- The integer nearest to an unpacked float, ties away from zero (C `round`); `0` for zero, `±∞`
-and `NaN`. -/
-def roundInt : UnpackedFloat → Int
-  | .finite s m e _ =>
-    if 0 ≤ e then s.apply m * 2 ^ e.toNat
-    else s.apply ((2 * m + 2 ^ (-e).toNat) / 2 ^ ((-e).toNat + 1))
-  | _ => 0
-
-/-- IEEE 754 `roundToIntegral` towards `-∞`. A finite float with a non-negative exponent is already
-integral and is returned unchanged; a zero result keeps the sign of the argument. Zero, infinities
-and `NaN` are returned unchanged. -/
-def floorToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
-  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.floorInt 0 s
-  | x => x
-
-/-- IEEE 754 `roundToIntegral` towards `+∞`; see `floorToIntegral`. -/
-def ceilToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
-  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.ceilInt 0 s
-  | x => x
-
-/-- IEEE 754 `roundToIntegral` to nearest, ties away from zero; see `floorToIntegral`. -/
-def roundToIntegral (spec : Format) : UnpackedFloat → UnpackedFloat
-  | x@(.finite s _ e _) => if 0 ≤ e then x else normalize spec x.roundInt 0 s
-  | x => x
 
 /-! ## The integer functions -/
 
@@ -631,26 +593,3 @@ theorem toNat_toUInt64_eq_floor (x : UnpackedFloat) (h1 : 1 ≤ toReal x)
       exact UInt64.toNat_ofNatClamp_of_lt hlt
 
 end Float.Model.UnpackedFloat
-
-namespace NumLean.IEEEBinary
-
-/-- The cell index `⌊x⌋` clamped to `[0, n]`, written once for every IEEE binary type: `NaN` and
-`-∞` give `0`, `+∞` gives `n`.
-
-Fast path without `Int` or the model: `NaN` or `x < 1` gives `0`; for `1 ≤ x < 2⁶³` the truncation
-`toUInt64` is the floor; beyond that `floorInt` is exact (and `+∞`, not finite, gives `n`).
-
-It takes the format primitives as arguments, and not `[ROps F]` or `[IEEEBinary F]`: the `ROps`
-instances of `Float64` and `Float32` set their field `cellIndex` from it, and `IEEEBinary F`
-requires `ROps F`. The comparisons are the order instances that core gives the float types. The
-field `IEEEBinary.cellIndex_def` says that `ROps.cellIndex` is this body, and holds by `rfl`. -/
-@[inline] def cellIndex {F : Type} [LE F] [LT F] [OfNat F 1] [DecidableLE F] [DecidableLT F]
-    (toUInt64 : F → UInt64) (isFinite : F → Bool) (floorInt : F → Int) (two63 : F)
-    (x : F) (n : Nat) : Fin (n + 1) :=
-  if 1 ≤ x then
-    if x < two63 then ⟨min (toUInt64 x).toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-    else if isFinite x then ⟨min (floorInt x).toNat n, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-    else ⟨n, Nat.lt_succ_self n⟩
-  else ⟨0, Nat.succ_pos n⟩
-
-end NumLean.IEEEBinary

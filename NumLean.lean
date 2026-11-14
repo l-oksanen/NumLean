@@ -113,13 +113,12 @@ public import NumLean.Rounding.Internal.IEEE.Fma
 public import NumLean.Rounding.Internal.IEEE.Floor
 public import NumLean.Rounding.Internal.IEEE.Mantissa
 public import NumLean.Rounding.Internal.IEEE.OfBits
-public import NumLean.Rounding.Internal.IEEE.OfRat
 public import NumLean.Rounding.Internal.IEEE.OfScientific
-public import NumLean.Rounding.Internal.IEEE.OfUnpacked
 public import NumLean.Rounding.Internal.IEEE.Ops
 public import NumLean.Rounding.Internal.IEEE.Pack
 public import NumLean.Rounding.Internal.IEEE.Round
 public import NumLean.Rounding.Internal.IEEE.Sqrt
+public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra

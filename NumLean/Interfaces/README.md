@@ -378,8 +378,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and
     the `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic
-    `NumLean/Data/Scalars/IEEE/Floor.lean`, applied with `IEEEBinary.ofUnpacked₁` of
-    `IEEE/OfUnpacked.lean`), the compiled code is C `floor`/`ceil`/`round`
+    `NumLean/Rounding/Internal/IEEE/Floor.lean`, the functions themselves in
+    `NumLean/Scalar/Internal/FloatModel.lean`, applied with `IEEEBinary.ofUnpacked₁` of the same file), the compiled code is C `floor`/`ceil`/`round`
     (`floorf`/`ceilf`/`roundf`) through `implemented_by`. IEEE rounding to an integer is exact, so
     the two agree bit for bit, signed zeros included (`ceil (-0.3) = -0`); only the `NaN` payload
     differs, and the model identifies it. `Tests/ExactFloor.lean` pins the logical bodies to the C
@@ -1183,7 +1183,7 @@ model function `UnpackedFloat.fma`; `IEEE/Binary.lean` is the layer `IEEEBinary`
 the laws of `Float64` and `Float32` proved from it once; `IEEE/Floor.lean` has the model functions
 `floorToIntegral`/`ceilToIntegral`/ `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with
 their exactness; `IEEE/Pack.lean` has `toNat_one_append` and imports Batteries'
-`pack_unpack_of_valid` (the generic core of `Float.ofBits_toBits`); `IEEE/OfRat.lean` has
+`pack_unpack_of_valid` (the generic core of `Float.ofBits_toBits`); `Scalar/Internal/FloatModel.lean` has
 `UnpackedFloat.ofRat`, the correctly rounded conversion of a rational.
 
 **Examples at `Float64`**, one constants-filled test per kernel with `u = 2⁻⁵³` and

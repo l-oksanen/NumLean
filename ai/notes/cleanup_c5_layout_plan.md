@@ -268,3 +268,25 @@ Workflow-step-build: changed
 `scripts/fix-imports.sh` leaves the tree unchanged; tier 1 of the whole library at most about 15,000 lines;
 the downstream repositories build against this branch with only the import change of rule 7 (gate snapshot), or
 the reason they cannot be checked is recorded.
+
+## IEEE pieces used outside rounding
+
+Phase 1, step s2. These `Float.Model` functions and helpers are run by the `ROps` instances of `Float64` and
+`Float32`, so they do not belong under `Rounding/`. All of them are in `NumLean/Scalar/Internal/FloatModel.lean`
+(namespaces, names, attributes and bodies unchanged, so the generated code is unchanged); their correctness
+facts stay in `NumLean/Rounding/Internal/IEEE/`.
+
+| Declaration | Old file | New file | Users |
+|---|---|---|---|
+| `Float.Model.UnpackedFloat.ofRat` | `IEEE/OfRat.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float64.ofRat`, `Float32.ofRat` (`Float{64,32}/Algebra.lean`) |
+| `NumLean.IEEEBinary.ofUnpacked₁` (`@[inline]`) | `IEEE/OfUnpacked.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float{64,32}.exactFloor`/`exactCeil`/`exactRound`/`floorInt` (`Float{64,32}/Floor.lean`) |
+| `Float.Model.UnpackedFloat.floorInt`, `ceilInt`, `roundInt`, `floorToIntegral`, `ceilToIntegral`, `roundToIntegral` | `IEEE/Floor.lean`, section `## The model functions` | `Scalar/Internal/FloatModel.lean` | `exactFloor`/`exactCeil`/`exactRound`/`floorInt` of `Float64` and `Float32` through `ofUnpacked₁`; exactness proofs stay in `Rounding/Internal/IEEE/Floor.lean`, which imports the new module |
+| `NumLean.IEEEBinary.cellIndex` (`@[inline]`) | `IEEE/Floor.lean` | `Scalar/Internal/FloatModel.lean` | the `cellIndex` field of the `ROps` instances of `Float64` and `Float32` (`Float{64,32}/Algebra.lean`); `IEEEBinary.cellIndex_def` (rounding) says it is `rfl` |
+
+`NumLean/Data/Scalars/Float{64,32}/{Algebra,Floor}.lean` import `NumLean.Scalar.Internal.FloatModel` and no
+`NumLean.Rounding.*` module. Under `Data/Scalars/{Float64,Float32,Complex64,Complex32,Real}/` only the
+`Rounding.lean` and `TensorRounding.lean` files import `NumLean.Rounding.*` or `Interfaces.Rounding` modules; a
+later step of this phase moves them.
+
+`DoubleDouble` and `AdaptiveFloat` keep importing rounding modules: `twoSum`, `twoProd` and `IEEEBinary.toRat`
+are rounding material (error-free transformations and the exact value of a float), not scalar code.

@@ -4,16 +4,15 @@ public import Init.Data.Float.Float
 public import Init.Data.Float.Model.Float
 public import Init.Data.Float.Model.Unpacked.Round
 public import NumLean.Data.Scalars.Float64.Basic
-public import NumLean.Rounding.Internal.IEEE.Floor
-public import NumLean.Rounding.Internal.IEEE.OfUnpacked
+public import NumLean.Scalar.Internal.FloatModel
 
 /-!
 # Exact `floor`/`ceil`/`round` on `Float64`
 
 The model functions `UnpackedFloat.floorToIntegral`/`ceilToIntegral`/`roundToIntegral` and
-`floorInt`/`ceilInt`/`roundInt` are in `NumLean/Data/Scalars/IEEE/Floor.lean`, which this file
-imports. Each definition here is a one-line use of `IEEEBinary.ofUnpacked₁`
-(`IEEE/OfUnpacked.lean`) with `Float64.unpack`/`pack` (`Float64/Basic.lean`).
+`floorInt`/`ceilInt`/`roundInt` are defined in `NumLean/Scalar/Internal/FloatModel.lean`, which
+this file imports; their exactness is proved in `NumLean/Rounding/Internal/IEEE/Floor.lean`. Each
+definition here is a one-line use of `IEEEBinary.ofUnpacked₁` (same file) with `Float64.unpack`/`pack` (`Float64/Basic.lean`).
 
 * `NumLean.Float64.exactFloor`, `exactCeil`, `exactRound`: logical body is the model function; the
   compiled code is C `floor`/`ceil`/`round`. This is trusted run-time code: IEEE `floor`/`ceil`/
@@ -24,7 +23,7 @@ imports. Each definition here is a one-line use of `IEEEBinary.ofUnpacked₁`
 * `NumLean.Float64.floorInt`: the exact `⌊x⌋ : Int` without saturation; `0` for NaN and `±∞`. Model
   code, off the hot path.
 * `NumLean.Float64.two63`: `2⁶³`, the bound of the fast path of `ROps.cellIndex` (the generic body
-  is `IEEEBinary.cellIndex`, `IEEE/Floor.lean`, which `Float64/Algebra.lean` instantiates).
+  is `IEEEBinary.cellIndex`, `Scalar/Internal/FloatModel.lean`, which `Float64/Algebra.lean` instantiates).
 -/
 
 @[expose] public section

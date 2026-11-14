@@ -3,15 +3,15 @@ module
 public import Init.Data.Float.Float32
 public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Scalars.Float32.Basic
-public import NumLean.Rounding.Internal.IEEE.Floor
-public import NumLean.Rounding.Internal.IEEE.OfUnpacked
+public import NumLean.Scalar.Internal.FloatModel
 
 /-!
 # Exact `floor`/`ceil`/`round` on `Float32`
 
 `exactFloor`/`exactCeil`/`exactRound` on `Float32` are the model functions of
-`NumLean/Data/Scalars/IEEE/Floor.lean` in `Format.binary32`, each a one-line use of `IEEEBinary.ofUnpacked₁`
-(`IEEE/OfUnpacked.lean`) with `Float32.unpack`/`pack` (`Float32/Basic.lean`). The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float64`, a
+`NumLean/Scalar/Internal/FloatModel.lean` in `Format.binary32` (their exactness is proved in
+`NumLean/Rounding/Internal/IEEE/Floor.lean`), each a one-line use of `IEEEBinary.ofUnpacked₁`
+(same file) with `Float32.unpack`/`pack` (`Float32/Basic.lean`). The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float64`, a
 bit-manipulation path on `toBits : UInt32` that could be proved equal to the body is slower
 (`Benchmarks/FloorBenchmark.lean`, rule 7 of the rounding plan), so the C call stays.
 -/
