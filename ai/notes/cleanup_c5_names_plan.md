@@ -233,7 +233,7 @@ the empty search.
 Build: `lake build NumLeanAll Tests smallTensorFemBenchmark smallTensorP2PBenchmark adaptiveFloatDetBenchmark`: 7652
 jobs, no errors, no warnings; `lake test` passes. A search for `STensor`/`stensor` outside `ai/notes/` finds nothing.
 
-## Phase 5: Downstream table
+## Phase 5: Downstream table [done]
 
 - `## Downstream renames` in this note: every public name changed by this plan and by the removal and dedup plans
   (old → new, or "removed, use …"), in a form that can be applied with search-and-replace. `STensor` → `SmallTensor` is one line of the
@@ -313,7 +313,7 @@ or `—` (no hit in the ten repositories).
 | `NumLean.Prod.lt_mk` | `NumLean.Prod.lexLT_mk` | `\bProd\.lt_mk\b` → `Prod.lexLT_mk` | — |
 | `NumLean.Prod.le_mk` | `NumLean.Prod.lexLE_mk` | `\bProd\.le_mk\b` → `Prod.lexLE_mk` | — |
 | *Phase 4 (apply last)* | | | |
-| `NumLean.STensor` (type and namespace, every `STensor.X`), `STensorOps` and its fields, `NumLean.STensor.Float64`/`Float32`, `instSTensorOps`, `instSTensorOpsRat`, `instSTensorOpsAdaptiveFloat`, `toSTensor`, the modules `NumLean.Data.STensor[.*]` and `Tests.STensor*` | `SmallTensor`, `SmallTensorOps`, `instSmallTensorOps`, `instSmallTensorOpsRat`, `instSmallTensorOpsAdaptiveFloat`, `toSmallTensor`, `NumLean.Data.SmallTensor[.*]`, `Tests.SmallTensor*` | `STensor` → `SmallTensor` (case-sensitive; a path `Data/STensor` → `Data/SmallTensor` is covered by the same rule) | SciLeanFMM 729, NumLeanSparse 348, SciLeanFEM 18, SciLeanGeometry 4, SciLeanAMR 0 (counts below) |
+| `NumLean.STensor` (type and namespace, every `STensor.X`), `STensorOps` and its fields, `NumLean.STensor.Float64`/`Float32`, `instSTensorOps`, `instSTensorOpsRat`, `instSTensorOpsAdaptiveFloat` (declared inside the namespaces: `NumLean.SmallTensor.Float64.instSmallTensorOps`, `NumLean.SmallTensor.Float32.instSmallTensorOps`, `NumLean.SmallTensor.instSmallTensorOpsRat`, `NumLean.SmallTensor.instSmallTensorOpsAdaptiveFloat`), `toSTensor` (no such declaration existed in `612b185` or before Phase 4; the rule is harmless), the modules `NumLean.Data.STensor[.*]` and `Tests.STensor*` | `SmallTensor`, `SmallTensorOps`, `instSmallTensorOps`, `instSmallTensorOpsRat`, `instSmallTensorOpsAdaptiveFloat`, `toSmallTensor`, `NumLean.Data.SmallTensor[.*]`, `Tests.SmallTensor*` | `STensor` → `SmallTensor` (case-sensitive; a path `Data/STensor` → `Data/SmallTensor` is covered by the same rule) | SciLeanFMM 729, NumLeanSparse 348, SciLeanFEM 18, SciLeanGeometry 4, SciLeanAMR 0 (counts below) |
 | `generate_stensor_family`, `generate_stensor_flat_writer` | `generate_small_tensor_family`, `generate_small_tensor_flat_writer` | `generate_stensor_` → `generate_small_tensor_` | NumLeanSparse: `NUMLEAN_GAPS.md` (1 line, `generate_stensor_flat_writer`) |
 | exes `stensorFemBenchmark`, `stensorP2PBenchmark`; bench and kernel labels `stensor_fem`, `stensor_p2p` | `smallTensorFemBenchmark`, `smallTensorP2PBenchmark`; `small_tensor_fem`, `small_tensor_p2p` | `stensorFemBenchmark` → `smallTensorFemBenchmark`; `stensorP2PBenchmark` → `smallTensorP2PBenchmark`; `stensor_fem` → `small_tensor_fem`; `stensor_p2p` → `small_tensor_p2p` | — |
 
@@ -514,3 +514,57 @@ The private removals need nothing downstream: the ten `_fin` lemmas of `Equiv.le
 (`Tensor.getElem_nat_reindex` is now the one public statement), `VMul.dot_def`, and the private `eval_unitBatch_prod`,
 `toReal_star'`, `rnorm_eq_norm` (`SmallTensor.rnorm_eq_norm` is another declaration and stays),
 `zero_elementwiseLE_nat`, `neg_neg_exact`. They are private: no other repository can name them.
+
+### Done (Phase 5)
+
+The table of `## Downstream renames` is checked against the compiled environment and the old tree. No NumLean source changed in
+this step.
+
+Commands (from the worktree; the scratch files stay outside the repository):
+
+- `lake env lean /tmp/c5_phase5_check.lean`: imports `NumLeanAll`, `NumLean.Data.Scalars.Complex64.NativeKernels`,
+  `NumLean.Data.ByteRepr.Native`, `NumLean.Data.Scalars.FastLiterals` and `Tests`; one `run_cmd` over `getEnv`.
+  Result: 201 old declaration names absent, 16 old namespaces/prefixes with no declaration (`NumLean.STensor`,
+  `NumLean.Interfaces.Algebra`, `NumLean.Tests.TensorKernel`, `NumLean.Tests.ComplexTensorKernel`, `NumLean.Idx`,
+  `NumLean.Tests.VectorRangeIterators`, the removed per-suite test helpers, …), 106 new names present (the 15 algebra classes at
+  `NumLean.X`, the `getElem_tensor*` family, `SmallTensor`, `SmallTensorOps`, the four `instSmallTensorOps*`, the replacements
+  of the "removed, use …" lines, the moved names), and `NumLean.SmallTensor`, `NumLean.SmallTensor.Float64`,
+  `NumLean.TensorRingOps` have declarations. No constant name contains `STensor`. 0 problems. The first run found two
+  mistakes of the scratch list, not of the table: `instComplexTensorKernelOpsOfArrayType` (moved, same name) was listed as old,
+  and the four instances live inside the namespaces `NumLean.SmallTensor.…`; the table row now says so.
+- Files: absent: `NumLean/Data/Scalars/*/Kernel.lean`, `NumLean/Data/STensor[.lean]`, `Tests/TensorKernel.lean`,
+  `Tests/ComplexTensorKernel.lean`, `Tests/VectorRangeIterators.lean`, `Tests/TensorIndexRangeIterators.lean`,
+  `Tests/TensorIndexIteratorCompiler.lean`, `NumLean/Data/Idx.lean`, `NumLean/Data/Prod/OrderInit.lean`,
+  `NumLean/Data/ArrayType/ComplexTensorKernel.lean`, `ProbeRowMajor.lean`, `importignore`, `Pasted image.png`, no
+  `Tests/STensor*`. Present: the four `CNames.lean`, `NumLean/Data/SmallTensor[.lean]`, `Tests/TensorMapEval.lean`,
+  `Tests/ComplexTensorMapEval.lean`, `Tests/HTupleRangeRank3.lean`, `Tests/Util.lean`,
+  `NumLean/Data/ArrayType/TensorKernel.lean`.
+- Grind attributes: `register_grind_attr`/`register_simp_attr` occur once in `NumLean` and `Tests`
+  (`register_grind_attr grind_htuple_order`); `get_tensor_elem` and `grind_prod_order` are not registered.
+- Completeness: every declaration (`theorem`, `lemma`, `def`, `abbrev`, `structure`, `class`, `inductive`, `instance <name>`,
+  `opaque`) of the 347 files of `NumLean/` at `612b185`, resolved to its qualified name through `namespace`/`section`/`end`,
+  was looked up in the environment (name, or with `STensor` → `SmallTensor`). 469 did not resolve: 122 are `private` (the
+  private sentence), the other 347 were matched against the table by qualified name or owner and last component. All are in the
+  table, in the Phase 2 rule (`Interfaces.Algebra.*`), or are scanner artifacts (words after `instance` or `class` in docstrings
+  and comments, the `$…` names of quoted syntax in `STensor/Generate.lean`, declarations whose namespace the scanner lost
+  but which exist at HEAD: `HTuple.*` of `Data/HTuple/Basic.lean`, `Tensor.walk1`, `walk2Rec`, `walk2Then` of `LayoutWalk.lean`,
+  `SmallTensor.*` of `STensor/Map.lean`). Nothing was added to the table.
+- READMEs: `README.md`, `NumLean/Interfaces/README.md`, `NumLean/Interfaces/Algebra/README.md`, `perf/README.md` searched for
+  every old name of the table (qualified and `Owner.last`, the `get_tensor*` regex, `STensor`/`stensor`,
+  `Interfaces.Algebra`, the old module paths): no hit except the stay-names `get_tensor_elem_tactic` (line 258) and the class
+  `ComplexTensorKernelOps` with its module `NumLean/Interfaces/ComplexTensorKernel.lean` (line 639, a module that stays). The
+  only stale name, `Complex32/Kernel.lean`, was fixed in step s1.
+- `lake build NumLeanAll Tests`: succeeds, no new warnings.
+
+Downstream commits searched: SciLean `37a44bc`, SciLeanFEM `6faac9a`, SciLeanFMM `f0e4c85`, SciLeanAMR `05b7b6e`,
+SciLeanGeometry `62df507`, NumLeanOpenCL `e70f0e3`, NumLeanSparse `ee566a1`, NumLeanSpecialFunctions `ae689d4`, SciLeanPPL
+`548b0f9`, sympert `1ddd69b`.
+
+Differences from the phase text's estimates:
+
+- `STensor` occurrences (`grep -rhoi stensor`): SciLeanFMM 729 and SciLeanAMR 0 (the text said about 1,400 each), SciLeanFEM 18
+  (text: 8; 2 are the false match `pointsTensor`), NumLeanSparse 348, SciLeanGeometry 4, the others 0.
+- S7's 24 downstream `Interfaces.Algebra` lines are SciLean 3 + SciLeanFEM 4 + NumLeanOpenCL 17; NumLeanSparse adds 2, so 26
+  lines change (the 2 NumLeanSpecialFunctions docstring lines name module paths and stay).
+- The removal and dedup plans found no downstream use; the re-search finds uses of `HasFlatRepr.block_add_le`,
+  `STensor.mul_add_lt`, `get_tensorGemm_rowMajor` and the moved `FinHTuple.ofEntry`.
