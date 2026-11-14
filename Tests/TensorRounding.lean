@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Algebra.Rounding
+public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.Instances
 
 @[expose] public section

@@ -20,7 +20,7 @@ The derived maps factor through them: `toRn x : EuclideanSpace ℝ (Fin (nI * nX
 coordinates; the inverse laws `toRn_fromRn`, `fromRn_toRn` need `LawfulROps` and are here too), and
 `toCn x : EuclideanSpace ℂ (Fin (nI * nX))` the same through `RCOps.toComplex`. They need only
 `ToReal` (and `RCOps` for `toCn`), so finite-precision bounds
-(`Data/Tensor/Algebra/Rounding.lean`) state their exact reference value with them. In the exact
+(`Rounding/Tensor.lean`) state their exact reference value with them. In the exact
 model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_smul`,
 `toRnIsometryEquiv` in `Data/Tensor/Algebra/Lawful.lean`).
 

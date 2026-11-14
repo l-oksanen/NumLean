@@ -194,6 +194,11 @@ listed); the tree recorded.
   `abs_twoSum_snd_le` next to the error-free transformations. They are declared in the `AdaptiveFloat` and `DoubleDouble` namespaces, so moving them to
   `NumLean.IEEEBinary` would rename them (rule 10). They stay where they are; Phase 2 places them with those
   topics.
+- **`tensorDot_id_error_le` lives in `Rounding/Internal/Products.lean`.** Step s9 put both lemmas in tier-2
+  `Rounding/TensorLemmas.lean`. The proofs of the tier-1 bounds in `Rounding/Tensor.lean` (`Internal/Products`,
+  `Internal/Norm`) use them, and `TensorLemmas.lean` holds the variants of those bounds and imports
+  `Rounding/Tensor.lean`, so keeping them there is an import cycle. The two lemmas moved to
+  `Internal/Products.lean` with names and statements unchanged; `TensorLemmas.lean` imports it.
 
 ## Phase 2: `Algebra/` and `Scalar/`
 

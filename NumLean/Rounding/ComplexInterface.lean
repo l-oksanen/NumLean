@@ -31,7 +31,7 @@ conjugation flags of `tensorGemv`/`tensorGemm` appear in the exact values as `st
 represented entries (exact conjugation, the same norms), and `beta = none` as `β' = 0`.
 
 The instances are listed in `NumLean/Rounding/Instances.lean`; the derived lemma
-`tensorDot_id_error_le` is in `NumLean/Rounding/TensorLemmas.lean`.
+`tensorDot_id_error_le` is in `NumLean/Rounding/Internal/Products.lean`.
 -/
 
 namespace NumLean

@@ -13,7 +13,7 @@ public import NumLean.Mathlib.Rounding.Kernels
 `LawfulRoundingTensorRingOps Ks R` states, for the `TensorRingOps Ks R` kernels over a real scalar
 `R` (`ROps R`, read through `toReal`), componentwise bounds of the computed result against the exact
 real result. The instances are listed in `NumLean/Rounding/Instances.lean`; the derived lemma
-`tensorDot_id_error_le` is in `NumLean/Rounding/TensorLemmas.lean`.
+`tensorDot_id_error_le` is in `NumLean/Rounding/Internal/Products.lean`.
 
 Each field names its constants with `let`: `N` the number of summed terms, `u := unitRoundoff R`,
 `η := underflowBound R`, `γ := Rounding.gamma u`. Operands are read through their layouts with

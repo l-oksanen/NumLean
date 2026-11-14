@@ -12,7 +12,7 @@ The fresh-output products of `Algebra/VMul.lean` (`matVecMul`, `vecMatMul`, `mat
 or `Tensor R (S × I × L)`, and pass their operands through cast row-major, column-major or identity
 layouts. This module holds the exact index facts behind their entry lemmas, so that the exact
 entry formulas (`Equiv.lean`, `BatchConjMatMul.lean`) and the rounding bounds
-(`MatrixRounding.lean`) read the kernel at the same positions:
+(`Rounding/Internal/Products.lean`) read the kernel at the same positions:
 
 * output positions, for indices of the tensor's own index types: `getElem_gemvOut` (entry `i` of
   the cast `tensorGemvNew` output is the kernel entry at the tuple `FinHTuple.ofIndex i`),
@@ -34,7 +34,7 @@ entry formulas (`Equiv.lean`, `BatchConjMatMul.lean`) and the rounding bounds
   the operand reads.
 
 Only the exact entries need a ring law: the output positions and operand reads hold at float
-scalars (`MatrixRounding.lean`).
+scalars (`Rounding/Internal/Products.lean`).
 -/
 
 namespace NumLean.Tensor

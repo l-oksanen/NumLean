@@ -128,6 +128,7 @@ public import NumLean.Rounding.Instances
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.Scalar
 public import NumLean.Rounding.ScalarLemmas
+public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.TensorLemmas
 public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Data.Scalars.Integers
@@ -168,9 +169,7 @@ public import NumLean.Data.Tensor.Algebra.Internal.ProductEntries
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
-public import NumLean.Data.Tensor.Algebra.MatrixRounding
 public import NumLean.Data.Tensor.Algebra.RealAction
-public import NumLean.Data.Tensor.Algebra.Rounding
 public import NumLean.Data.Tensor.Algebra.ScalarOf
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Data.Tensor.Algebra.ViewMatMul
@@ -282,6 +281,8 @@ public import NumLean.Rounding.Internal.ComplexScalarBounds
 public import NumLean.Rounding.Internal.Float32
 public import NumLean.Rounding.Internal.Float64
 public import NumLean.Rounding.Internal.Instances
+public import NumLean.Rounding.Internal.Norm
+public import NumLean.Rounding.Internal.Products
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType

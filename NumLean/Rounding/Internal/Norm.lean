@@ -1,38 +1,31 @@
 module
 
+public import NumLean.Rounding.Internal.Products
+public import NumLean.Rounding.Internal.ComplexScalarBounds
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
-public import NumLean.Rounding.TensorLemmas
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 
 @[expose] public section
 
 /-!
-# The tensor norm `rnorm` under rounding
+# The proof of the `rnorm` bounds
 
+The proofs of `Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex`
+(`NumLean/Rounding/Tensor.lean`), as the theorems of the same names in `NumLean.Internal.Tensor`.
 `Tensor.instRNorm` is `rnorm x = ROps.sqrt (RCOps.re (x.dot x))`, `x.dot x` the sesquilinear
-`tensorDot x.flat id x.flat id` over the `N = nI * nX` scalar components of `x`. The bound is the
-prototype `BLAS.nrm2_err`: the dot law bounds `|fl(x·x) - s|` with `s = ∑ ‖xₖ‖²`, the square root
-is correctly rounded (`sqrt_error_le`), and `LawfulRoundingROps.toReal_sqrt_sub_sqrt_le` (with
+`tensorDot x.flat id x.flat id` over the `N = nI * nX` scalar components of `x`. The dot law
+(`tensorDot_id_error_le`) bounds `|fl(x·x) - s|` with `s = ∑ ‖xₖ‖²`, the square root is correctly
+rounded (`sqrt_error_le`), and `LawfulRoundingROps.toReal_sqrt_sub_sqrt_le` (with
 `Real.abs_sqrt_sub_sqrt_le_of_perturb`) turns `|s' - s| ≤ γ s + D` into
-`|√̃s' - √s| ≤ ((1 + u)(1 + 2 γ) - 1) √s + (1 + u) √(2 D) + η`. The result is a **derived theorem**,
-not a field of the kernel law classes. The dot law is `tensorDot_id_error_le`, and the exact norm
-is `‖toRn x‖` (`‖toCn x‖` over complex scalars), the square root of the sum of squares of the
-flat coordinates (`norm_toRn_sq`).
-
-* `rnorm_error_le` (real storage scalar `R`, `LawfulRoundingTensorRingOps Ks R`; the real part of a
-  real scalar is itself, by the class law `ROps.re_eq`), with
-  `N = nI * nX`, `γ = γ_N` and `D = 2 * Rounding.loopUnderflow u η N` (`= 2 (1 + γ_{N-1}) N η`):
-  `|toReal (rnorm x) - ‖toRn x‖| ≤ ((1 + u)(1 + 2 γ) - 1) ‖toRn x‖ + (1 + u) √D + η`;
-* `rnorm_error_le_complex` (`LawfulRoundingComplexTensorRingOps Ks K`): the same against
-  `‖toCn x‖` with `γ' = √2 γ_{N+1}` for `γ` and `D = 2 cdotAbsErr R N`. The finiteness of the
-  imaginary part of `x.dot x` is a separate hypothesis: the finiteness of `rnorm x` only gives the
-  real part.
+`|√̃s' - √s| ≤ ((1 + u)(1 + 2 γ) - 1) √s + (1 + u) √(2 D) + η`. The exact norm is `‖toRn x‖`
+(`‖toCn x‖` over complex scalars), the square root of the sum of squares of the flat coordinates
+(`norm_toRn_sq`).
 -/
 
-namespace NumLean.Tensor
+namespace NumLean.Internal.Tensor
 
-open Tensor TensorRingOps IndexType
+open NumLean.Tensor TensorRingOps IndexType
 
 universe u v
 
@@ -43,10 +36,8 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
   [IndexType I nI] [ROps R] [ToReal R] [TensorRingOps Ks R] [LawfulRoundingROps R]
   [LawfulRoundingTensorRingOps Ks R]
 
-/-- **Error of `rnorm`** (prototype `BLAS.nrm2_err`), against the exact norm `‖toRn x‖` of the
-`N = nI * nX` scalar components: with `u = unitRoundoff R`, `η = underflowBound R`, `γ = γ_N` and
-`D = 2 * Rounding.loopUnderflow u η N` (`= 2 (1 + γ_{N-1}) N η`),
-`|rnorm x - ‖x‖| ≤ ((1 + u)(1 + 2 γ) - 1) ‖x‖ + (1 + u) √D + η`. -/
+
+-- Proof of `Tensor.rnorm_error_le`.
 theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
@@ -82,13 +73,8 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
   [IndexType I nI] [ROps R] [RCOps R K] [ToReal R] [TensorRingOps Ks K] [LawfulRoundingROps R]
   [LawfulRoundingComplexTensorRingOps Ks K]
 
-/-- **Error of `rnorm` over complex scalars**, against `‖toCn x‖`: with `γ' = √2 γ_{N+1}`,
-`D = 2 cdotAbsErr R N`, `u = unitRoundoff R` and `η = underflowBound R`,
-`|rnorm x - ‖x‖| ≤ ((1 + u)(1 + 2 γ') - 1) ‖x‖ + (1 + u) √D + η`.
 
-The finiteness of `rnorm x` only gives that of the real part of `x.dot x`; the imaginary part
-enters the norm of the complex error of the dot product, so its finiteness is a separate
-hypothesis `hfin_im`. -/
+-- Proof of `Tensor.rnorm_error_le_complex`.
 theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
@@ -130,4 +116,4 @@ theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rno
 
 end Complex
 
-end NumLean.Tensor
+end NumLean.Internal.Tensor

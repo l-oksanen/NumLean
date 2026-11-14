@@ -1,78 +1,233 @@
 module
 
-public import NumLean.Rounding.Interface
-public import NumLean.Rounding.ComplexInterface
-public import NumLean.Rounding.ScalarLemmas
+public import NumLean.Rounding.Tensor
+public import NumLean.Rounding.Internal.Products
+public import NumLean.Mathlib.Analysis.Backward
 
 @[expose] public section
 
 /-!
-# Lemmas on the kernel bounds of `TensorRingOps`
+# Variants of the tensor error bounds
 
-`tensorDot_id_error_le` for the classes `LawfulRoundingTensorRingOps` (`NumLean/Rounding/Interface.lean`)
-and `LawfulRoundingComplexTensorRingOps` (`NumLean/Rounding/ComplexInterface.lean`): the
-`tensorDot_error_le` bound at the identity layouts of two vectors, with the sums over `Fin N`.
+The consequences of the entrywise bounds of `NumLean/Rounding/Tensor.lean`. The norm forms:
+`matVecMul_sup_error_le` (sup norm) and `matVecMul_euclidean_error_le` (`EuclideanSpace`),
+`matMul_sup_error_le` (Mathlib's elementwise norm) and `matMul_frobenius_error_le` (Frobenius norm),
+each with the underflow term scaled by the size of the result. The backward forms `dot_backward`
+(`fl(x·y) = (x+Δx)·y + e`) and `matVecMul_backward` (`fl(Ax) = (A+ΔA)x + e`) perturb the first
+operand entrywise relatively. The Euclidean norms are the `ℓ²` norms of
+`toLp 2 v : EuclideanSpace ℝ I`.
 -/
 
-namespace NumLean
+namespace NumLean.Tensor
 
 open Tensor IndexType
 
-namespace LawfulRoundingTensorRingOps
+section Dot
 
-variable {Ks : Type} {R : Type} [ROps R] [ToReal R] [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
-  [TensorRingOps Ks R] [LawfulRoundingTensorRingOps Ks R]
+open TensorRingOps
 
-/-- `tensorDot_error_le` at the identity layouts of two vectors `Tensor R (Fin N)`, with sums over
-`Fin N` of the entries:
-`|fl(Σ xₖ yₖ) - Σ xₖ yₖ| ≤ γ N Σ |xₖ yₖ| + loopUnderflow u η N`. -/
-theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor R (Fin N)) :
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+  {I : Type} {nI : Nat} [IndexType I nI]
+
+variable [ROps R] [TensorRingOps Rs R]
+
+variable [ToReal R] [LawfulRoundingTensorRingOps Rs R]
+
+variable [LawfulRoundingROps R]
+
+open Matrix in
+/-- Backward form of `dot_error_le`: `fl(x·y) = (x + Δx)·y + e` with
+`|Δxᵢ| ≤ γ N |xᵢ|` and `|e| ≤ (1 + γ(N-1)) N η`. -/
+theorem dot_backward (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
+    (hn : Rounding.GammaValid (unitRoundoff R) nI) :
+    let N := nI
     let u := unitRoundoff R
     let η := underflowBound R
-    let γ := Rounding.gamma u
-    let s := TensorRingOps.tensorDot (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
-    let p := fun k : Fin N => toReal xs[k] * toReal ys[k]
-    ROps.IsFinite s → Rounding.GammaValid u N →
-    |toReal s - ∑ k : Fin N, p k| ≤ γ N * ∑ k : Fin N, |p k| + Rounding.loopUnderflow u η N := by
-  intro u η γ s p hfin hn
-  have hnum : (h(N) : Shape _).numel = N := by simp
-  have hd := tensorDot_error_le (Ks := Ks) (R := R) xs (Layout.id h(N)) ys (Layout.id h(N))
-    hfin (by rwa [hnum])
-  simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
-    Tensor.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
-  exact hd
+    let γ := Rounding.gamma u N
+    let ε := Rounding.loopUnderflow u η N
+    ∃ Δx : I → ℝ, (∀ i, |Δx i| ≤ γ * |x.toRealVec i|) ∧
+      ∃ e : ℝ, |e| ≤ ε ∧ toReal (x.dot y) = (x.toRealVec + Δx) ⬝ᵥ y.toRealVec + e := by
+  dsimp only
+  have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
+  have hη := LawfulRoundingROps.underflowBound_nonneg (R := R)
+  have hγ := Rounding.gamma_nonneg hu hn
+  have hD := Rounding.loopUnderflow_nonneg hu hη (Rounding.GammaValid.mono hu (Nat.sub_le nI 1) hn)
+  obtain ⟨θ, hθ, e, he, hF⟩ := Real.exists_backward_of_forward
+    (fun i => x.toRealVec i * y.toRealVec i) (toReal (x.dot y)) _ _ hγ hD
+    (by simpa [dotProduct, abs_mul] using dot_error_le x y hfin hn)
+  refine ⟨fun i => θ i * x.toRealVec i, fun i => ?_, e, he, ?_⟩
+  · rw [abs_mul]
+    exact mul_le_mul_of_nonneg_right (hθ i) (abs_nonneg _)
+  · rw [hF]
+    simp only [dotProduct, Pi.add_apply]
+    congr 1
+    exact Finset.sum_congr rfl fun i _ => by ring
 
-end LawfulRoundingTensorRingOps
+end Dot
 
-namespace LawfulRoundingComplexTensorRingOps
+section MatVecMul
 
-variable {Ks : Type} {K : Type} {R : outParam Type} [ROps R] [ToReal R] [RCOps R K] [ArrayType Ks K]
-  [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulRoundingComplexTensorRingOps Ks K]
+open TensorRingOps
 
-/-- `tensorDot_error_le` at the identity layouts of two vectors `Tensor K (Fin N)`, with sums over
-`Fin N` of the entries: `‖fl(Σ conj xₖ yₖ) - Σ conj x̃ₖ ỹₖ‖ ≤ √2 γ(N+1) Σ ‖x̃ₖ‖ ‖ỹₖ‖ + cdotAbsErr R N`,
-where `z̃ = RCOps.toComplex z`. -/
-theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor K (Fin N)) :
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+  {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
+
+variable [ROps R] [TensorRingOps Rs R]
+
+variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
+
+open Matrix in
+open scoped Matrix.EntrywiseOrder in
+/-- Sup-norm form of `matVecMul_error_le`. -/
+theorem matVecMul_sup_error_le (A : Tensor R (I × J)) (x : Tensor R J)
+    (hfin : ∀ i : I, ROps.IsFinite ((A *ᵥ x)[i]))
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
+    let N := nJ
     let u := unitRoundoff R
-    let γ := Rounding.gamma u
-    let s := TensorRingOps.tensorDot (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
-    let x' := fun k : Fin N => RCOps.toComplex xs[k]
-    let y' := fun k : Fin N => RCOps.toComplex ys[k]
-    RCOps.IsFinite s → Rounding.GammaValid u (N + 2) →
-    ‖RCOps.toComplex s - ∑ k : Fin N, (starRingEnd ℂ) (x' k) * y' k‖ ≤
-      Real.sqrt 2 * γ (N + 1) * ∑ k : Fin N, ‖x' k‖ * ‖y' k‖ + cdotAbsErr R N := by
-  intro u γ s x' y' hfin hn
-  have hnum : (h(N) : Shape _).numel = N := by simp
-  have hd := tensorDot_error_le (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
-    hfin (by rwa [hnum])
-  simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b =>
-        (starRingEnd ℂ) (RCOps.toComplex a) * RCOps.toComplex b,
-    Tensor.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖,
-    hnum] at hd
-  exact hd
+    let η := underflowBound R
+    let γ := Rounding.gamma u (N + 2)
+    let ε := Rounding.gemvUnderflow u η N 1
+    ‖(A *ᵥ x).toRealVec - A.toRealMatrix *ᵥ x.toRealVec‖ ≤
+      γ * ‖|A.toRealMatrix| *ᵥ |x.toRealVec|‖ + ε := by
+  dsimp only
+  have hγ := LawfulRoundingROps.gamma_nonneg hn
+  have hη := LawfulRoundingROps.gemvUnderflow_nonneg (N := nJ) hn (by omega)
+  have hw : 0 ≤ ‖|A.toRealMatrix| *ᵥ |x.toRealVec|‖ := norm_nonneg _
+  refine (pi_norm_le_iff_of_nonneg (by positivity)).2 fun i => ?_
+  rw [Real.norm_eq_abs, Pi.sub_apply]
+  refine (matVecMul_error_le A x i (hfin i) hn).trans ?_
+  gcongr
+  exact (Real.le_norm_self _).trans (norm_le_pi_norm _ i)
 
-end LawfulRoundingComplexTensorRingOps
+open Matrix WithLp in
+open scoped Matrix.EntrywiseOrder in
+/-- `ℓ²` form of `matVecMul_error_le`: the norms are those of
+`EuclideanSpace ℝ I`, the points `toLp 2 v`. -/
+theorem matVecMul_euclidean_error_le (A : Tensor R (I × J))
+    (x : Tensor R J)
+    (hfin : ∀ i : I, ROps.IsFinite ((A *ᵥ x)[i]))
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
+    let N := nJ
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u (N + 2)
+    let ε := Rounding.gemvUnderflow u η N 1
+    ‖toLp 2 ((A *ᵥ x).toRealVec - A.toRealMatrix *ᵥ x.toRealVec)‖ ≤
+      γ * ‖toLp 2 (|A.toRealMatrix| *ᵥ |x.toRealVec|)‖ + Real.sqrt nI * ε := by
+  dsimp only
+  have := EuclideanSpace.norm_le_of_abs_le _ _ _ _
+      (LawfulRoundingROps.gamma_nonneg hn)
+      (LawfulRoundingROps.gemvUnderflow_nonneg (N := nJ) hn (by omega))
+      (Internal.Tensor.matVecMul_abs_nonneg A x)
+      fun i => matVecMul_error_le A x i (hfin i) hn
+  rwa [IndexType.card_eq (I := I)] at this
 
-end NumLean
+open Matrix in
+open scoped Matrix.EntrywiseOrder in
+/-- Backward form of `matVecMul_error_le`: `fl(A x) = (A + ΔA) x + e`
+with `|ΔAᵢⱼ| ≤ γ(N+2) |Aᵢⱼ|` and `|eᵢ| ≤ gemvUnderflow u η N 1`, `N = nJ`. -/
+theorem matVecMul_backward (A : Tensor R (I × J)) (x : Tensor R J)
+    (hfin : ∀ i : I, ROps.IsFinite ((A *ᵥ x)[i]))
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
+    let N := nJ
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u (N + 2)
+    let ε := Rounding.gemvUnderflow u η N 1
+    ∃ ΔA : Matrix I J ℝ, (∀ i j, |ΔA i j| ≤ γ * |A.toRealMatrix i j|) ∧
+      ∃ e : I → ℝ, (∀ i, |e i| ≤ ε) ∧
+        (A *ᵥ x).toRealVec = (A.toRealMatrix + ΔA) *ᵥ x.toRealVec + e := by
+  dsimp only
+  have hγ := LawfulRoundingROps.gamma_nonneg hn
+  have hη := LawfulRoundingROps.gemvUnderflow_nonneg (N := nJ) hn (by omega)
+  have hrow : ∀ i : I, ∃ θ : J → ℝ,
+      (∀ j, |θ j| ≤ Rounding.gamma (unitRoundoff R) (nJ + 2)) ∧
+      ∃ e : ℝ, |e| ≤ Rounding.gemvUnderflow (unitRoundoff R) (underflowBound R) nJ 1 ∧
+        (A *ᵥ x).toRealVec i = ∑ j, A.toRealMatrix i j * x.toRealVec j * (1 + θ j) + e := fun i =>
+    Real.exists_backward_of_forward (fun j => A.toRealMatrix i j * x.toRealVec j) _ _ _ hγ hη
+      (by simpa [Matrix.mulVec, dotProduct, abs_mul] using matVecMul_error_le A x i (hfin i) hn)
+  choose θ hθ e he hF using hrow
+  refine ⟨Matrix.of fun i j => θ i j * A.toRealMatrix i j, fun i j => ?_, e, he, ?_⟩
+  · simp only [Matrix.of_apply]
+    rw [abs_mul]
+    exact mul_le_mul_of_nonneg_right (hθ i j) (abs_nonneg _)
+  · funext i
+    rw [hF i]
+    simp only [Matrix.mulVec, dotProduct, Pi.add_apply, Matrix.add_apply, Matrix.of_apply]
+    congr 1
+    exact Finset.sum_congr rfl fun j _ => by ring
+
+end MatVecMul
+
+section MatMul
+
+open TensorRingOps
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+  {I J L : Type} {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL]
+
+variable [ROps R] [TensorRingOps Rs R]
+
+variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
+
+section Sup
+
+open scoped Matrix.Norms.Elementwise
+
+open Matrix in
+open scoped Matrix.EntrywiseOrder in
+/-- Elementwise sup-norm form of `matMul_error_le`. -/
+theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
+    (hfin : ∀ (i : I) (k : L), ROps.IsFinite ((A *ᵥ B)[i, k]))
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
+    let N := nJ
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u (N + 2)
+    let ε := Rounding.gemvUnderflow u η N 1
+    ‖(A *ᵥ B).toRealMatrix - A.toRealMatrix * B.toRealMatrix‖ ≤
+      γ * ‖|A.toRealMatrix| * |B.toRealMatrix|‖ + ε := by
+  dsimp only
+  have hγ := LawfulRoundingROps.gamma_nonneg hn
+  have hη := LawfulRoundingROps.gemvUnderflow_nonneg (N := nJ) hn (by omega)
+  have hw : 0 ≤ ‖|A.toRealMatrix| * |B.toRealMatrix|‖ := norm_nonneg _
+  refine (Matrix.norm_le_iff (by positivity)).2 fun i k => ?_
+  rw [Real.norm_eq_abs, Matrix.sub_apply]
+  refine (matMul_error_le A B i k (hfin i k) hn).trans ?_
+  gcongr
+  exact (Real.le_norm_self _).trans (Matrix.norm_entry_le_entrywise_sup_norm _)
+
+end Sup
+
+section Frobenius
+
+open scoped Matrix.Norms.Frobenius
+
+open Matrix in
+open scoped Matrix.EntrywiseOrder in
+/-- Frobenius form of `matMul_error_le`: the Euclidean norm of the entries, the matrix analogue of
+`matVecMul_euclidean_error_le`. -/
+theorem matMul_frobenius_error_le (A : Tensor R (I × J))
+    (B : Tensor R (J × L))
+    (hfin : ∀ (i : I) (k : L), ROps.IsFinite ((A *ᵥ B)[i, k]))
+    (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
+    let N := nJ
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u (N + 2)
+    let ε := Rounding.gemvUnderflow u η N 1
+    ‖(A *ᵥ B).toRealMatrix - A.toRealMatrix * B.toRealMatrix‖ ≤
+      γ * ‖|A.toRealMatrix| * |B.toRealMatrix|‖ + Real.sqrt (nI * nL) * ε := by
+  dsimp only
+  have := Matrix.frobenius_norm_le_of_abs_le _ _ _ _
+      (LawfulRoundingROps.gamma_nonneg hn)
+      (LawfulRoundingROps.gemvUnderflow_nonneg (N := nJ) hn (by omega))
+      (Internal.Tensor.matMul_abs_nonneg A B)
+      fun i k => matMul_error_le A B i k (hfin i k) hn
+  rwa [IndexType.card_eq (I := I), IndexType.card_eq (I := L)] at this
+
+end Frobenius
+
+end MatMul
+
+end NumLean.Tensor
