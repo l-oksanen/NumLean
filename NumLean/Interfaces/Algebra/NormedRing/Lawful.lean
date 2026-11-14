@@ -12,7 +12,6 @@ instance (priority := 50) instLawfulNormedRingOpsOfNormedCommRing {K : Type v}
 
 namespace Bridge
 
-open Interfaces.Algebra
 
 scoped instance (priority := 30) instNormedCommRingOfOps {R K} [RNorm K R] [RingOps K]
     [ToReal R] [LawfulNormedRingOps K] : NormedCommRing K where
@@ -20,7 +19,7 @@ scoped instance (priority := 30) instNormedCommRingOfOps {R K} [RNorm K R] [Ring
   toMetricSpace := metricSpaceOfRNorm
   dist_eq := rnorm_sub_eq_rnorm_neg_add
   norm_mul_le := LawfulNormedRingOps.rnorm_mul_le
-  mul_comm := NumLean.Interfaces.Algebra.LawfulMonoidOps.mul_comm
+  mul_comm := LawfulMonoidOps.mul_comm
 
 end Bridge
 end NumLean

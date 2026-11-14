@@ -42,7 +42,6 @@ instance (priority := 50) instLawfulAlgebraOpsOfNormedAlgebra {K : Type u} {A : 
 
 namespace Bridge
 
-open Interfaces.Algebra
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instAlgebraOfOps {RR RA R A}

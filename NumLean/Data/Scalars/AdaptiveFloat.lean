@@ -16,7 +16,7 @@ public import NumLean.Data.Scalars.AdaptiveFloat.Within
 # Adaptive-precision floats: the map of the library
 
 `AdaptiveFloat F` is a packed, unevaluated sum of floats; the
-files below build exact `+ - *` and `STensor.det` on it, with graded exactness theorems.
+files below build exact `+ - *` and `SmallTensor.det` on it, with graded exactness theorems.
 
 * `Basic`: `AdaptiveFloat`, `eval`, `magSum`, `evalRat`, `ofFloat`, and the invariant
   `AdaptiveFloat.Nonoverlapping`.
@@ -32,7 +32,7 @@ files below build exact `+ - *` and `STensor.det` on it, with graded exactness t
 * `Mul`: `scale` and `mul` with `scale_spec` and `mul_spec`.
 * `InputRange`: `InputRange`, `ValidInput`, `isValidInput_iff`, `within_ofFloat_of_validInput`, and
   `SupportsDegree`, the side conditions for the determinant of an `n × n` matrix.
-* `Scalar`: the scalar instances, so that `STensor.det` and `STensor.perm` run at `AdaptiveFloat F`.
+* `Scalar`: the scalar instances, so that `SmallTensor.det` and `SmallTensor.perm` run at `AdaptiveFloat F`.
 * `Det`: `within_det`, `eval_det`, `nonoverlapping_det`, `sign_det`, `size_det_eq_zero_iff`, and the
   permanent's `within_perm`, `eval_perm`, `nonoverlapping_perm`.
 

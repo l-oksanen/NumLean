@@ -79,11 +79,11 @@ variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
 
 @[simp]
 theorem nsmul_eq_smul (n : Nat) (x : Tensor X I) :
-    Interfaces.Algebra.AddMonoidOps.nsmul n x = (n : K) • x := rfl
+    AddMonoidOps.nsmul n x = (n : K) • x := rfl
 
 @[simp]
 theorem zsmul_eq_smul (n : Int) (x : Tensor X I) :
-    Interfaces.Algebra.AddGroupOps.zsmul n x = (n : K) • x := rfl
+    AddGroupOps.zsmul n x = (n : K) • x := rfl
 
 section Lawful
 
@@ -93,7 +93,7 @@ variable [LawfulTensorRingOps Ks K]
 theorem get_data_smul (a : K) (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (a • x).data) :
     ArrayType.get (a • x).data k hk = a * ArrayType.get x.data k (lt_size_data_of x hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [smul_def, flat_ofFlat, get_tensorScal_id]
+  simp only [smul_def, flat_ofFlat, getElem_tensorScal_id]
 
 @[simp]
 theorem flatEquiv_smul (a : K) (x : Tensor X I) : flatEquiv (a • x) = a • flatEquiv x := by
@@ -117,7 +117,7 @@ theorem get_data_add (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x + 
       ArrayType.get x.data k (lt_size_data_of x hk) +
         ArrayType.get y.data k (lt_size_data_of y hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [add_def, flat_ofFlat, get_tensorAxpy_id, one_mul]
+  simp only [add_def, flat_ofFlat, getElem_tensorAxpy_id, one_mul]
 
 open scoped Bridge in
 @[simp]
@@ -126,7 +126,7 @@ theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x - 
       ArrayType.get x.data k (lt_size_data_of x hk) -
         ArrayType.get y.data k (lt_size_data_of y hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [sub_def, flat_ofFlat, get_tensorAxpy_id, neg_one_mul, sub_eq_add_neg]
+  simp only [sub_def, flat_ofFlat, getElem_tensorAxpy_id, neg_one_mul, sub_eq_add_neg]
 
 open scoped Bridge in
 @[simp]
@@ -187,7 +187,7 @@ theorem get_data_axpy (a : K) (x y : Tensor X I) (k : Nat)
       a * ArrayType.get x.data k (lt_size_data_of x hk) +
         ArrayType.get y.data k (lt_size_data_of y hk) := by
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [axpy_def, flat_ofFlat, get_tensorAxpy_id, add_comm]
+  simp only [axpy_def, flat_ofFlat, getElem_tensorAxpy_id, add_comm]
 
 open scoped Bridge in
 /-- The fused tensor `axpy` computes `a • x + y`; no hypothesis on `X` (entry-wise on the flat
@@ -204,7 +204,7 @@ theorem getElem_axpy [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
 
 open scoped Bridge in
 instance instLawfulAddMonoidOps :
-    @Interfaces.Algebra.LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
+    @LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
   add_assoc := by intros; apply data_ext; intros; simp [add_assoc]
   zero_add := by intros; apply data_ext; intros; simp
   add_zero := by intros; apply data_ext; intros; simp
@@ -214,7 +214,7 @@ instance instLawfulAddMonoidOps :
 
 open scoped Bridge in
 instance instLawfulAddGroupOps :
-    @Interfaces.Algebra.LawfulAddGroupOps (Tensor X I) instAddGroupOps where
+    @LawfulAddGroupOps (Tensor X I) instAddGroupOps where
   sub_eq_add_neg := by intros; apply data_ext; intros; simp [sub_eq_add_neg]
   zsmul_zero := by intros; apply data_ext; intros; simp
   zsmul_succ := by intros; apply data_ext; intros; simp [add_mul]

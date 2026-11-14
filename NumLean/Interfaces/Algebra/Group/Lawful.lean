@@ -5,8 +5,6 @@ public import NumLean.Interfaces.Algebra.Group.Basic
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 @[hierarchy_graph]
 instance (priority := 50) instAddMonoidOpsOfAddCommMonoid {K : Type u}
@@ -70,12 +68,9 @@ instance (priority := 50) instLawfulGroupOpsOfCommGroup {K : Type u} [inst : Com
   zpow_neg := inst.zpow_neg'
   inv_mul_cancel := inst.inv_mul_cancel
 
-end Algebra
-end Interfaces
 
 namespace Bridge
 
-open Interfaces.Algebra
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instAddCommMonoidOfOps {K : Type u} [inst : AddMonoidOps K]

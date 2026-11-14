@@ -6,8 +6,6 @@ public import NumLean.Interfaces.Algebra.Group.Basic
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 -- Recovering primitive operations through distributivity is a very broad fallback. Keep it below
 -- direct NumLean ops projections so `RingOps`/`SemiringOps` evidence is usable without detours.
@@ -40,6 +38,4 @@ class LawfulRingOps (K : Type u) [RingOps K] : Prop extends
   intCast_ofNat : ∀ n : Nat, (Int.cast (Int.ofNat n) : K) = Nat.cast n
   intCast_negSucc : ∀ n : Nat, (Int.cast (Int.negSucc n) : K) = -Nat.cast (n + 1)
 
-end Algebra
-end Interfaces
 end NumLean

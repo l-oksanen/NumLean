@@ -208,7 +208,7 @@ local macro "prod_routes " P:term " : " K:term ", " R:term : command => `(
     with_reducible_and_instances rfl
   example : (inferInstance : SMul ℤ $P) = ⟨(inferInstance : AddGroupOps $P).zsmul⟩ := by
     with_reducible_and_instances rfl
-  example : (inferInstance : Axpy $K $P) = @Interfaces.Algebra.instAxpyProd $K _ _ _ _ := by
+  example : (inferInstance : Axpy $K $P) = @instAxpyProd $K _ _ _ _ := by
     with_reducible_and_instances rfl
   end)
 
@@ -430,7 +430,6 @@ instances (`ROps`, `RCOps`, `AddMonoidOps`, …) and Mathlib's own. -/
 
 section ScalarPaths
 
-open Interfaces.Algebra
 
 -- `RNorm ℂ ℝ`
 example : (inferInstance : RNorm ℂ ℝ) = (inferInstance : RCOps ℝ ℂ).toRNorm := by

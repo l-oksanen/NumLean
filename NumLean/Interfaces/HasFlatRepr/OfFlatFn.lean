@@ -20,7 +20,7 @@ fallback and the function model of `ℝ` all get their storage laws from here, o
 another run-time body (a field-wise write of a generated structure, say), and
 `HasFlatRepr.ofFlatFnWithGetSet` a given `get` that equals `readFlat ofFlat` as well (a reader whose
 component function is the load itself, when `ofFlat` composes its argument with an index map, as
-`STensor.ofFlat` does: the composed loads are then not inlined into the constructor).
+`SmallTensor.ofFlat` does: the composed loads are then not inlined into the constructor).
 -/
 
 @[expose] public section

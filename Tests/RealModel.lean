@@ -14,7 +14,7 @@ tensor's Mathlib `Module` and its direct `SMul`. No `open scoped NumLean.Bridge`
 
 namespace NumLean.Tests.RealModel
 
-open NumLean NumLean.Interfaces.Algebra
+open NumLean
 
 /-! ## Scalar diamonds -/
 

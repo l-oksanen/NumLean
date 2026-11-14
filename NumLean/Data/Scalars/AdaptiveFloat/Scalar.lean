@@ -1,16 +1,16 @@
 module
 
-public import NumLean.Data.STensor.Exact
+public import NumLean.Data.SmallTensor.Exact
 public import NumLean.Data.Scalars.AdaptiveFloat.Mul
 public import NumLean.Interfaces.Algebra.Ring.Basic
 @[expose] public section
 
 /-!
-# `AdaptiveFloat F` as a scalar of `STensor`
+# `AdaptiveFloat F` as a scalar of `SmallTensor`
 
 The notation instances `0 1 + - * -` (the operations `sum`, `neg`, `sub`, `mul`), `ToReal` with
-`toReal = eval`, `RingOps` and the `STensorOps` family, so that `STensor.det` and `STensor.perm`
-run at `STensor (AdaptiveFloat F) h(n, n)`.
+`toReal = eval`, `RingOps` and the `SmallTensorOps` family, so that `SmallTensor.det` and `SmallTensor.perm`
+run at `SmallTensor (AdaptiveFloat F) h(n, n)`.
 
 `RingOps (AdaptiveFloat F)` has data fields only (the class carries no laws): the `Nat`, `Int`
 casts, `nsmul`, `npow` and `zsmul` are given by Mathlib's recursors (`Nat.binCast`, `nsmulRec`,
@@ -69,13 +69,13 @@ theorem zero_add_eq (f : AdaptiveFloat F) : (0 : AdaptiveFloat F) + f = f := sum
 
 end AdaptiveFloat
 
-namespace STensor
+namespace SmallTensor
 
 /-- Tensors of `AdaptiveFloat F`: an `Array` of packed values. -/
-instance instSTensorOpsAdaptiveFloat {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] :
-    STensorOps (AdaptiveFloat F) (fun s => STensor.Packed (Array (AdaptiveFloat F)) s.numel) :=
-  STensor.packedOps (Array (AdaptiveFloat F))
+instance instSmallTensorOpsAdaptiveFloat {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] :
+    SmallTensorOps (AdaptiveFloat F) (fun s => SmallTensor.Packed (Array (AdaptiveFloat F)) s.numel) :=
+  SmallTensor.packedOps (Array (AdaptiveFloat F))
 
-end STensor
+end SmallTensor
 
 end NumLean

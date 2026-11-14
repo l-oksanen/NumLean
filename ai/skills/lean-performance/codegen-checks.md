@@ -59,9 +59,9 @@ public import NumLean.Meta.CodegenCheck
 public meta import NumLean
 public meta import NumLean.Meta.CodegenCheck
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
-@[noinline] def dot3 (x y : @& STensor Float h(3)) : Float := dot x y
+@[noinline] def dot3 (x y : @& SmallTensor Float h(3)) : Float := dot x y
 
 run_meta do
   assertHotPath ``dot3
@@ -102,7 +102,7 @@ in the **current module**. So:
 ## 2. C checker: `scripts/codegen_check.py`
 
 ```
-python3 -I scripts/codegen_check.py --spec Benchmarks/CBaseline/stensor_p2p.spec.json [--c FILE.c] [--object FILE.o]
+python3 -I scripts/codegen_check.py --spec Benchmarks/CBaseline/small_tensor_p2p.spec.json [--c FILE.c] [--object FILE.o]
 ```
 
 Run from the package root after building the module (downstream, with the script path of the section
@@ -113,10 +113,10 @@ checks. It compiles and runs nothing. The spec is JSON (the complete field list 
 script):
 
 ```json
-{ "c": ".lake/build/ir/Benchmarks/STensor/P2P.c",
+{ "c": ".lake/build/ir/Benchmarks/SmallTensor/P2P.c",
   "groups": [
-    { "name": "stensor p2p v4 loops",
-      "functions": ["^lp_NumLean_Benchmarks_STensor_P2P_V4_near$"],
+    { "name": "small tensor p2p v4 loops",
+      "functions": ["^lp_NumLean_Benchmarks_SmallTensor_P2P_V4_near$"],
       "exclude": ["_boxed$"],
       "scope": "function",
       "forbidden": ["lean_apply*", "lean_alloc_closure", "lean_unbox_float*"],
@@ -148,16 +148,16 @@ Tests/CodegenFixtures/loops.c:48: lp_Fixture_bad_loop [allocating loop]: forbidd
 ```
 
 and stdout has one summary line per function (`... ok | C fma 0 | fused 0`; `(inlined)` for a
-function without a symbol). Worked examples: `Benchmarks/CBaseline/{fma,double_double,stensor_fem,stensor_p2p}.spec.json`;
+function without a symbol). Worked examples: `Benchmarks/CBaseline/{fma,double_double,small_tensor_fem,small_tensor_p2p}.spec.json`;
 the fixtures that must fail are in `Tests/CodegenFixtures/` (`bash Tests/CodegenFixtures/run.sh`).
 
 ## 3. C-baseline harness: `scripts/c_baseline.sh`
 
 ```
-scripts/c_baseline.sh --bench stensor_p2p \
-  --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/stensorP2PBenchmark --lines' \
-  --c-src Benchmarks/CBaseline/stensor_p2p.c \
-  --budget Benchmarks/CBaseline/stensor_p2p.budget [--rounds 8] [--cpu 11] [--out perf/kernels/stensor_p2p.jsonl]
+scripts/c_baseline.sh --bench small_tensor_p2p \
+  --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/smallTensorP2PBenchmark --lines' \
+  --c-src Benchmarks/CBaseline/small_tensor_p2p.c \
+  --budget Benchmarks/CBaseline/small_tensor_p2p.budget [--rounds 8] [--cpu 11] [--out perf/kernels/small_tensor_p2p.jsonl]
 ```
 
 From a downstream package's root the same run is (the C source, the budget and the record are the

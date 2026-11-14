@@ -1,5 +1,6 @@
 module
 
+public import NumLean
 public import NumLean.Data.Prod.Order
 public import NumLean.Data.HTuple.Order
 
@@ -19,6 +20,17 @@ example : LinearOrder (LexOrder (HTuple Nat (.prod .leaf .leaf))) := inferInstan
 example : LinearOrder (ColexOrder (HTuple Nat (.prod .leaf .leaf))) := inferInstance
 example : LE (ElementwiseOrder (HTuple Nat (.prod .leaf .leaf))) := inferInstance
 example : LT (ElementwiseOrder (HTuple Nat (.prod .leaf .leaf))) := inferInstance
+
+/-!
+NumLean installs no order on `α × β`: `<` and `≤` are Mathlib's.
+-/
+
+example : (inferInstance : LT (ℕ × ℕ)) = (Prod.instPreorder : Preorder (ℕ × ℕ)).toLT := rfl
+example : (inferInstance : LE (ℕ × ℕ)) = Prod.instLE_mathlib := rfl
+/-- info: Prod.instPreorder.toLT -/
+#guard_msgs in #synth LT (ℕ × ℕ)
+/-- info: Prod.instLE_mathlib -/
+#guard_msgs in #synth LE (ℕ × ℕ)
 
 end OrderInstances
 

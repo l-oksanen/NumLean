@@ -82,7 +82,7 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
     (hunder : toReal x.hi * toReal y = 0 ∨ productBound F ≤ |toReal x.hi * toReal y|) :
     let z := x.mulF y
     let u := unitRoundoff F
-    z.IsNormalized ∧ |z.toReal - x.toReal * toReal y| ≤ 2 * u ^ 2 / (1 - u) ^ 2 * |x.toReal * toReal y| := by
+    z.IsNormalized ∧ |z.eval - x.eval * toReal y| ≤ 2 * u ^ 2 / (1 - u) ^ 2 * |x.eval * toReal y| := by
   dsimp only
   have hp2 := two_le_precision F
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
@@ -101,7 +101,7 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
   dsimp only
   generalize (twoProd x.hi y).1 = ch at *
   generalize (twoProd x.hi y).2 = cl1 at *
-  have hxy : x.toReal * toReal y =
+  have hxy : x.eval * toReal y =
       toReal x.hi * toReal y + toReal x.lo * toReal y := by
     show (toReal x.hi + toReal x.lo) * toReal y = _
     ring
@@ -164,13 +164,13 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
       (by show |toReal ch + toReal (fma x.lo y cl1)| ≤ maxFinite F
           linarith)
     refine ⟨hn, ?_⟩
-    have hz : (normalize (⟨ch, fma x.lo y cl1⟩ : DoubleDouble F)).toReal - x.toReal * toReal y =
+    have hz : (normalize (⟨ch, fma x.lo y cl1⟩ : DoubleDouble F)).eval - x.eval * toReal y =
         toReal (fma x.lo y cl1) - (toReal x.lo * toReal y + toReal cl1) := by
       rw [hv, hxy]
       show toReal ch + toReal (fma x.lo y cl1) - _ = _
       linarith
     rw [hz]
-    have hxyP : (1 - unitRoundoff F) * |toReal x.hi * toReal y| ≤ |x.toReal * toReal y| := by
+    have hxyP : (1 - unitRoundoff F) * |toReal x.hi * toReal y| ≤ |x.eval * toReal y| := by
       rw [hxy]
       have := abs_sub (toReal x.hi * toReal y + toReal x.lo * toReal y)
         (toReal x.lo * toReal y)
@@ -204,7 +204,7 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
     (hunder : toReal x.hi * toReal y.hi = 0 ∨ productBound F ≤ |toReal x.hi * toReal y.hi|) :
     let z := x.mul y
     let u := unitRoundoff F
-    z.IsNormalized ∧ |z.toReal - x.toReal * y.toReal| ≤ 6 * u ^ 2 / (1 - 4 * u) * |x.toReal * y.toReal| := by
+    z.IsNormalized ∧ |z.eval - x.eval * y.eval| ≤ 6 * u ^ 2 / (1 - 4 * u) * |x.eval * y.eval| := by
   dsimp only
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
   have hu8 : unitRoundoff F ≤ 1 / 8 :=
@@ -234,7 +234,7 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
     calc |toReal α| * |toReal b| ≤ (unitRoundoff F * |toReal a|) * |toReal b| :=
           mul_le_mul_of_nonneg_right hlo1 (abs_nonneg _)
       _ = _ := by ring
-  have hxy : x.toReal * y.toReal =
+  have hxy : x.eval * y.eval =
       toReal a * toReal b + toReal a * toReal β + toReal α * toReal b + toReal α * toReal β := by
     show (toReal a + toReal α) * (toReal b + toReal β) = _
     ring
@@ -324,8 +324,8 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
       (by show |toReal ch + toReal (cl1 + _)| ≤ maxFinite F
           linarith)
     refine ⟨hn, ?_⟩
-    have hz : (normalize (⟨ch, cl1 + fma α b (fma a β (α * β))⟩ : DoubleDouble F)).toReal -
-        x.toReal * y.toReal = (toReal (α * β) - toReal α * toReal β) +
+    have hz : (normalize (⟨ch, cl1 + fma α b (fma a β (α * β))⟩ : DoubleDouble F)).eval -
+        x.eval * y.eval = (toReal (α * β) - toReal α * toReal β) +
           (toReal (fma a β (α * β)) - (toReal a * toReal β + toReal (α * β))) +
           (toReal (fma α b (fma a β (α * β))) -
             (toReal α * toReal b + toReal (fma a β (α * β)))) +
@@ -335,7 +335,7 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
       show toReal ch + toReal (cl1 + _) - _ = _
       linarith
     rw [hz]
-    have hxyP : (1 - unitRoundoff F) ^ 2 * |toReal a * toReal b| ≤ |x.toReal * y.toReal| := by
+    have hxyP : (1 - unitRoundoff F) ^ 2 * |toReal a * toReal b| ≤ |x.eval * y.eval| := by
       have hx1 : (1 - unitRoundoff F) * |toReal a| ≤ |toReal a + toReal α| := by
         have : |toReal a| ≤ |toReal a + toReal α| + |toReal α| := by
           calc |toReal a| = |(toReal a + toReal α) - toReal α| := by ring_nf

@@ -33,7 +33,7 @@ represented entries (exact conjugation, the same norms), and `beta = none` as `Î
 
 namespace NumLean
 
-open Tensor Interfaces Algebra IndexType
+open Tensor IndexType
 
 /-- Norm-form error bounds of the `TensorRingOps` kernels over a complex scalar `K`; see the module
 docstring. -/

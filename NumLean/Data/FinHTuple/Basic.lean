@@ -195,7 +195,7 @@ def ofEntry {p : HTuple.Profile} {ns : HTuple Nat p}
 
 /-- The zero-origin tuple range `0...ns` is exactly the subtype representation of
 `FinHTuple ns`. -/
-def equivZeroRange {p : Profile} (ns : HTuple Nat p) :
+def zeroRangeEquiv {p : Profile} (ns : HTuple Nat p) :
     {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ FinHTuple ns where
   toFun := ofEntry
   invFun idx := ⟨idx.val, val_mem_zero_shape idx⟩

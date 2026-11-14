@@ -1,0 +1,16 @@
+{
+  "c": ".lake/build/ir/Benchmarks/SmallTensor/FemQuad.c",
+  "groups": [
+    {
+      "name": "small tensor fem v4 loops",
+      "functions": ["Fin_foldl_loop___at___00Benchmarks_SmallTensor_FemQuad_V4_femQuad_spec__"],
+      "exclude": ["_boxed$", "_init_"],
+      "scope": "function",
+      "forbidden": ["lean_apply*", "lean_alloc_closure", "lean_unbox_float*"],
+      "allowed_cold": [
+        {"call": "lean_alloc_ctor", "max": 1,
+         "reason": "reuse-failure branch of the accumulator, taken at the first point of each element"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+module
+
+public import NumLean
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean
+public meta import NumLean.Meta.CodegenCheck
+
+@[expose] public section
+
+namespace NumLean.Tests.SmallTensorConvert
+
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
+
+/-! Conversions between `R^[…]` and `SmallTensor R s` (`NumLean/Data/SmallTensor/Convert.lean`): the
+element-wise `toTensor`/`ofTensor` round trips, and the zero-copy `ofTensors`/`toTensors`, which
+share the storage (checked by the address of `.data`) and read the same elements. -/
+
+/-! ### Generic statements -/
+
+section Generic
+
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
+  {Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
+  {J : Type} {nJ : Nat} [IndexType J nJ] [TensorIndexType J nJ r s]
+
+example (x : SmallTensor R s) : ofTensor (SmallTensor.toTensor (J := J) x) = x := by simp
+
+example (t : Tensor R J) : SmallTensor.toTensor (ofTensor t : SmallTensor R s) = t := by simp
+
+example (x : SmallTensor R s) (j : J) :
+    (SmallTensor.toTensor (J := J) x)[j] = x[TensorIndexType.toFinHTuple j] := by simp
+
+example (t : Tensor R J) (i : FinHTuple s) :
+    (ofTensor t : SmallTensor R s)[i] = t[TensorIndexType.fromFinHTuple (I := J) i] := by simp
+
+example {I : Type} {nI : Nat} [IndexType I nI] (t : Tensor (Tensor R J) I) :
+    (ofTensors t : Tensor (SmallTensor R s) I).data = t.data := rfl
+
+example {I : Type} {nI : Nat} [IndexType I nI] (t : Tensor (Tensor R J) I) :
+    SmallTensor.toTensors (ofTensors t : Tensor (SmallTensor R s) I) = t := toTensors_ofTensors t
+
+example {I : Type} {nI : Nat} [IndexType I nI] (t : Tensor (SmallTensor R s) I) :
+    ofTensors (SmallTensor.toTensors (J := J) t) = t := ofTensors_toTensors t
+
+-- the element law, for every scalar (floats included), with `RowMajor` found by instance search
+example [TensorIndexType.RowMajor J nJ r s] {I : Type} {nI : Nat} [IndexType I nI]
+    (t : Tensor (Tensor R J) I) (i : I) : (ofTensors t : Tensor (SmallTensor R s) I)[i] = ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example [TensorIndexType.RowMajor J nJ r s] {I : Type} {nI : Nat} [IndexType I nI]
+    (t : Tensor (SmallTensor R s) I) (i : I) :
+    (SmallTensor.toTensors t : Tensor (Tensor R J) I)[i] = toTensor t[i] :=
+  getElem_toTensors t i
+
+end Generic
+
+/-! ### The element law at a symbolic shape, `J = FinHTuple s` -/
+
+section Symbolic
+
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
+  {Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {I : Type} {nI : Nat} [IndexType I nI]
+
+example : TensorIndexType.RowMajor (FinHTuple s) s.numel r s := inferInstance
+
+example (t : Tensor (Tensor R (FinHTuple s)) I) (i : I) :
+    (ofTensors t : Tensor (SmallTensor R s) I)[i] = ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example (t : Tensor (SmallTensor R s) I) (i : I) :
+    (SmallTensor.toTensors t : Tensor (Tensor R (FinHTuple s)) I)[i] = toTensor t[i] :=
+  getElem_toTensors t i
+
+end Symbolic
+
+/-! ### The instances: `Unit`, `Fin n`, `FinHTuple`, products -/
+
+example : TensorIndexType.RowMajor Unit 1 .unit h() := inferInstance
+example (n : Nat) : TensorIndexType.RowMajor (Fin n) n .leaf h(n) := inferInstance
+example (m n : Nat) : TensorIndexType.RowMajor (Fin m × Fin n) (m * n) _ h(m, n) := inferInstance
+example (m n k : Nat) :
+    TensorIndexType.RowMajor ((Fin m × Fin n) × Fin k) (m * n * k) _ (HTuple.prod h(m, n) h(k)) :=
+  inferInstance
+
+/-! ### At `Float`, `ℝ`: the element law applied -/
+
+example (t : (Float^[3, 3])^[2]) (i : Fin 2) :
+    (SmallTensor.ofTensors t : Tensor (SmallTensor Float h(3, 3)) (Fin 2))[i] = SmallTensor.ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example (t : Tensor (SmallTensor Float h(3, 3)) (Fin 2)) (i : Fin 2) :
+    (SmallTensor.toTensors t : (Float^[3, 3])^[2])[i] = SmallTensor.toTensor t[i] :=
+  getElem_toTensors t i
+
+example (t : (ℝ^[3])^[4]) (i : Fin 4) :
+    (SmallTensor.ofTensors t : Tensor (SmallTensor ℝ h(3)) (Fin 4))[i] = SmallTensor.ofTensor t[i] :=
+  getElem_ofTensors t i
+
+example (t : Tensor (SmallTensor ℝ h(3)) (Fin 4)) (i : Fin 4) :
+    (SmallTensor.toTensors t : (ℝ^[3])^[4])[i] = SmallTensor.toTensor t[i] :=
+  getElem_toTensors t i
+
+-- the elements, read through the law (the point of it: no `Fin 3` index is needed)
+example (t : (ℝ^[3])^[4]) (i j : Fin 4) (k : Fin 3) (h : i = j) :
+    (SmallTensor.ofTensors t : Tensor (SmallTensor ℝ h(3)) (Fin 4))[i][k] = t[j][k] := by
+  subst h
+  rw [getElem_ofTensors]
+  simp [FinHTuple.ix1]
+  rfl
+
+/-! ### At `ℝ`: the round trips are used at `ℝ^[3]` -/
+
+example (x : SmallTensor ℝ h(3)) : SmallTensor.ofTensor (SmallTensor.toTensor x : ℝ^[3]) = x := by simp
+
+example (t : ℝ^[3]) : (SmallTensor.toTensor (SmallTensor.ofTensor t : SmallTensor ℝ h(3)) : ℝ^[3]) = t := by
+  simp
+
+example (x : SmallTensor ℝ h(3, 3)) :
+    SmallTensor.ofTensor (SmallTensor.toTensor x : ℝ^[3, 3]) = x := by simp
+
+example (t : ℝ^[3]) (i : Fin 3) :
+    (SmallTensor.ofTensor t : SmallTensor ℝ h(3))[i] = t[i] := by simp [FinHTuple.ix1]; rfl
+
+/-! ### `J = FinHTuple s` -/
+
+example : TensorIndexType (FinHTuple h(3, 3)) 9 _ h(3, 3) := inferInstance
+
+example (x : SmallTensor Float h(3, 3)) :
+    SmallTensor.ofTensor (SmallTensor.toTensor x : Tensor Float (FinHTuple h(3, 3))) = x :=
+  SmallTensor.ofTensor_toTensor x
+
+/-! ### Addresses -/
+
+/-- Fails unless `a` and `b` are the same object exactly when `expected`. -/
+unsafe def checkSame {α : Type} (msg : String) (expected : Bool) (a b : α) : IO Unit :=
+  unless (ptrAddrUnsafe a == ptrAddrUnsafe b) == expected do throw (IO.userError msg)
+
+/-! ### Tests of one shape
+
+`J` is the index type of the shape `s`; `ofNat : Nat → R` converts a small number exactly. Element
+`i` of a vector of tensors `t4 : (R^[s])^[4]` has component `j` equal to `100 i + (flat position of
+j)`. Not hygienic: the generated names are used by the guards. -/
+
+set_option hygiene false in
+macro "convert_tests " name:ident R:term ", " ofNat:term ", " s:term ", " J:term ", " k:term :
+    command => `(
+namespace $name
+
+abbrev X := SmallTensor $R $s
+abbrev T := Tensor $R $J
+
+/-- The tensor whose component at the flat position `q` is `100 j + q`. -/
+def mkT (j : Nat) : T := Tensor.ofFn fun a => $ofNat (100 * j + (toFin a).val)
+
+/-- The small tensor whose row-major component `q` is `100 j + q`. -/
+def mkX (j : Nat) : X := SmallTensor.ofFn fun i => $ofNat (100 * j + i.val.rowMajorIndex $s)
+
+def t4 : Tensor T (Fin 4) := Tensor.ofFn fun i => mkT i.val
+def x4 : Tensor X (Fin 4) := Tensor.ofFn fun i => mkX i.val
+
+def t4x : Tensor X (Fin 4) := SmallTensor.ofTensors t4
+def x4t : Tensor T (Fin 4) := SmallTensor.toTensors (J := $J) x4
+
+-- the same storage, in both directions
+#eval checkSame "ofTensors does not share the storage" true t4.data t4x.data
+#eval checkSame "toTensors does not share the storage" true x4.data x4t.data
+
+-- negative control: a rebuilt tensor has another buffer
+def copy4 : Tensor T (Fin 4) := Tensor.ofFn fun i => t4[i]
+#eval checkSame "a copy has the same address" false t4.data copy4.data
+#eval checkSame "a copy has the address of the conversion" false copy4.data t4x.data
+
+-- the elements agree: `(ofTensors t)[i][j] = t[i][j]`, for every `j`
+#guard (List.finRange 4).all fun i => (List.finRange $k).all fun q =>
+  let j : $J := fromFin q
+  t4x[i].get (TensorIndexType.toFinHTuple j) == t4[i][j]
+#guard (List.finRange 4).all fun i => (List.finRange $k).all fun q =>
+  let j : $J := fromFin q
+  x4t[i][j] == x4[i].get (TensorIndexType.toFinHTuple j)
+
+-- the elements are the expected ones
+#guard (List.finRange 4).all fun i => (List.finRange $k).all fun q =>
+  t4x[i].get (unflatten q) == $ofNat (100 * i.val + q.val)
+
+-- element-wise round trips
+#guard (List.finRange 4).all fun i => (List.finRange $k).all fun q =>
+  (SmallTensor.ofTensor (SmallTensor.toTensor (J := $J) x4[i]) : X).get (unflatten q) ==
+    x4[i].get (unflatten q)
+#guard (List.finRange 4).all fun i => (List.finRange $k).all fun q =>
+  let j : $J := fromFin q
+  (SmallTensor.toTensor (ofTensor t4[i] : X) : T)[j] == t4[i][j]
+#guard (List.finRange $k).all fun q =>
+  (SmallTensor.toTensor (mkX 3) : T)[(fromFin q : $J)] == (mkT 3)[(fromFin q : $J)]
+
+end $name)
+
+convert_tests f64s3 Float, Nat.toFloat, h(3), Fin 3, 3
+convert_tests f64s33 Float, Nat.toFloat, h(3, 3), Fin 3 × Fin 3, 9
+convert_tests f64s55 Float, Nat.toFloat, h(5, 5), Fin 5 × Fin 5, 25
+convert_tests f32s3 Float32, (fun n => n.toUInt64.toFloat32), h(3), Fin 3, 3
+convert_tests f64s2 Float, Nat.toFloat, h(2), Fin 2, 2
+
+/-! ### The conversion is the identity on the storage -/
+
+@[noinline] def ofTensorsV3 (t : Tensor (Tensor Float (Fin 3)) (Fin 4)) :
+    Tensor (SmallTensor Float h(3)) (Fin 4) := SmallTensor.ofTensors t
+
+@[noinline] def toTensorsM33 (t : Tensor (SmallTensor Float h(3, 3)) (Fin 2)) :
+    Tensor (Tensor Float (Fin 3 × Fin 3)) (Fin 2) := SmallTensor.toTensors t
+
+run_meta do
+  for d in [``ofTensorsV3, ``toTensorsM33] do
+    assertIRLacks d ["ctor_", "alloc", "Buffer.", "ByteArray.", "app ", "pap ", "_lam_"]
+      (family := true) (boxed := false)
+
+end NumLean.Tests.SmallTensorConvert

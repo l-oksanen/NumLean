@@ -6,8 +6,6 @@ public import NumLean.Data.Prod.Algebra.Ring
 @[expose] public section
 
 namespace NumLean
-namespace Interfaces
-namespace Algebra
 
 instance {A B : Type _} [FieldOps A] [FieldOps B] : FieldOps (A × B) where
   nnratCast q := ⟨NNRat.cast q, NNRat.cast q⟩
@@ -16,6 +14,4 @@ instance {A B : Type _} [FieldOps A] [FieldOps B] : FieldOps (A × B) where
   qsmul q a := ⟨FieldOps.qsmul q a.1, FieldOps.qsmul q a.2⟩
   ofScientific m s e := ⟨OfScientific.ofScientific m s e, OfScientific.ofScientific m s e⟩
 
-end Algebra
-end Interfaces
 end NumLean

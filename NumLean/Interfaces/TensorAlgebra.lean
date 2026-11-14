@@ -18,10 +18,11 @@ layout: the instance allocates the output itself, so it never has to fill it fir
 
 namespace NumLean
 
-open Tensor Interfaces Algebra
+open Tensor
 
 /--
-Tensor algebra operations for scalar tensors `Tensor K (Fin n)` stored in `Ks`.
+Tensor algebra operations for scalar tensors `Tensor K (Fin n)` stored in `Ks`; the suffix `New` of
+`tensorGemvNew` and `tensorGemmNew` means "writes into a fresh output".
 
 `[Star K]` is needed by `tensorDot`, which is sesquilinear (`∑ star xᵢ * yᵢ`, conjugate-linear
 in the first argument, Mathlib's `Inner` convention), and by the conjugation flags of `tensorGemv`
@@ -253,7 +254,7 @@ theorem val_toFin_finHTuple {rk : Rank} {shape : Shape rk} (i : FinHTuple shape)
   rfl
 
 @[simp]
-theorem get_tensorAxpy {m n : Nat} {shape : Shape r} (a : K)
+theorem getElem_tensorAxpy {m n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
@@ -269,7 +270,7 @@ theorem get_tensorAxpy {m n : Nat} {shape : Shape r} (a : K)
       (ys := ys.toVector) (ymap := ymap) (hymap := hymap) idx hidx)
 
 @[simp]
-theorem get_tensorAxpySelf {n : Nat} {shape : Shape r} (a : K)
+theorem getElem_tensorAxpySelf {n : Nat} {shape : Shape r} (a : K)
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (hdst : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
     (idx : Nat) (hidx : idx < n) :
@@ -285,7 +286,7 @@ theorem get_tensorAxpySelf {n : Nat} {shape : Shape r} (a : K)
       (dstMap := dstMap) (hdst := hdst) (h := h) idx hidx)
 
 @[simp]
-theorem get_tensorScal {n : Nat} {shape : Shape r} (a : K)
+theorem getElem_tensorScal {n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) (idx : Nat) (hidx : idx < n) :
     (tensorScal (Ks := Ks) a xs xmap hxmap)[idx]
@@ -300,7 +301,7 @@ theorem get_tensorScal {n : Nat} {shape : Shape r} (a : K)
       (hxmap := hxmap) idx hidx)
 
 @[simp]
-theorem get_tensorMul {m n : Nat} {shape : Shape r}
+theorem getElem_tensorMul {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
@@ -316,7 +317,7 @@ theorem get_tensorMul {m n : Nat} {shape : Shape r}
       (ys := ys.toVector) (ymap := ymap) (hymap := hymap) idx hidx)
 
 @[simp]
-theorem get_tensorGer {an xn yn : Nat}
+theorem getElem_tensorGer {an xn yn : Nat}
     {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
     (alpha : K)
     (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
@@ -337,7 +338,7 @@ theorem get_tensorGer {an xn yn : Nat}
       (hamap := hamap) idx hidx)
 
 @[simp mid+1]
-theorem get_tensorAxpy_id
+theorem getElem_tensorAxpy_id
     {n : Nat} (a : K)
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorAxpy (Ks := Ks)
@@ -347,7 +348,7 @@ theorem get_tensorAxpy_id
   simp [hidx]
 
 @[simp mid+1]
-theorem get_tensorScal_id
+theorem getElem_tensorScal_id
     {n : Nat} (a : K)
     (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorScal (Ks := Ks) a xs (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
@@ -356,7 +357,7 @@ theorem get_tensorScal_id
   simp [hidx]
 
 @[simp mid+1]
-theorem get_tensorMul_id
+theorem getElem_tensorMul_id
     {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorMul (Ks := Ks)
@@ -479,7 +480,7 @@ theorem tensorDot_eq_sum {m n : Nat} {shape : Shape r}
       (ys := ys.toVector) (ymap := ymap))
 
 @[simp]
-theorem get_tensorGemv {an xn yn : Nat}
+theorem getElem_tensorGemv {an xn yn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -505,7 +506,7 @@ theorem get_tensorGemv {an xn yn : Nat}
   convert h using 0
 
 @[simp]
-theorem get_tensorGemm {an bn cn : Nat}
+theorem getElem_tensorGemm {an bn cn : Nat}
     {rb ri rj rk : Rank}
     {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (conjA conjB : Bool) (alpha : K) (beta : Option K)
@@ -535,7 +536,7 @@ theorem get_tensorGemm {an bn cn : Nat}
 
 /-- Entry `i` of `tensorGemvNew`, read at the row-major flat position of the tuple. -/
 @[simp]
-theorem get_tensorGemvNew {an xn : Nat}
+theorem getElem_tensorGemvNew {an xn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (conjA : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -555,7 +556,7 @@ theorem get_tensorGemvNew {an xn : Nat}
 /-- Entry `(b, i, j)` of `tensorGemmNew`, read at the row-major flat position of the tuple
 `b.prod (i.prod j)`. -/
 @[simp]
-theorem get_tensorGemmNew {an bn : Nat}
+theorem getElem_tensorGemmNew {an bn : Nat}
     {rb ri rj rk : Rank}
     {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (conjA conjB : Bool) (alpha : K)

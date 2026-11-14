@@ -1,0 +1,5 @@
+# kernel max_ratio reason
+# Budget of `smallTensorP2PBenchmark --lines` (version 4, the `SmallTensor` API) against Benchmarks/CBaseline/small_tensor_p2p.c,
+# median over 8 rounds of lean/c. Calibration run of 2026-11-04 with --out in a temporary file; see
+# ai/notes/geometry_gaps_plan.md. A run on an idle machine may tighten it.
+small_tensor_p2p 2.11 calibration (ungated: load 6.3, cpu10 and cpu11 busy at every gate try, 8 rounds): measured 1.408, 1.5x

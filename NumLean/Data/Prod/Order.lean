@@ -5,17 +5,24 @@ public import Mathlib.Order.Prod.Lex.Basic
 
 @[expose] public section
 
+/-!
+# Orders on products
+
+NumLean installs no `LT` or `LE` on `α × β`: `<` and `≤` on a product are Mathlib's, the
+componentwise `≤` (`Prod.instLE_mathlib`) and the `<` of `Prod.instPreorder`.
+
+The orders on products are the explicit ones on the wrappers of `NumLean/Interfaces/Order.lean`,
+and none of them is the default:
+* lexicographic `<ˡ`/`≤ˡ` (`LexOrder (α × β)`, first component first; `lexLT_mk`, `lexLE_mk`),
+* colexicographic `<ᶜ`/`≤ᶜ` (`ColexOrder (α × β)`, second component first),
+* elementwise `<ₑ`/`≤ₑ` (`ElementwiseOrder (α × β)`, both components).
+
+The position of an index in the linearization of an `IndexType` is compared with
+`toFin i < toFin j`.
+-/
+
 namespace NumLean
 
-/-
-Project-wide product ordering convention.
-
-Within `NumLean`, product `LT` and `LE` instances use row-major lexicographic order: the
-first component is compared first, and the second component is compared only when the first
-components are equal. This is a project-wide assumption for products imported through this file;
-other product order notions are available through `Elementwise*`, `Lex*`, and `Colex*`.
-WARNING: importing this file installs these product `LT`/`LE` instances for the project.
--/
 namespace Prod
 
 variable {α : Type u} {β : Type v}
@@ -68,12 +75,6 @@ theorem colexLE_mk [LT (ColexOrder α)] [LT (ColexOrder β)] {a c : α} {b d : �
     (((a, b) : α × β) ≤ᶜ (c, d)) ↔ (a, b) = (c, d) ∨ ((a, b) : α × β) <ᶜ (c, d) :=
   Iff.rfl
 
-instance instLT [LT (LexOrder α)] [LT (LexOrder β)] : LT (α × β) where
-  lt x y := x <ˡ y
-
-instance instLE [LT (LexOrder α)] [LT (LexOrder β)] : LE (α × β) where
-  le x y := x ≤ˡ y
-
 instance instLexOrderLinearOrder [LinearOrder α] [LinearOrder β] :
     LinearOrder (LexOrder (α × β)) :=
   LinearOrder.lift' (fun x : LexOrder (α × β) => toLex x.val) (by
@@ -100,15 +101,6 @@ instance instElementwiseOrderPreorder [Preorder (ElementwiseOrder α)] [Preorder
   le_refl _ := ⟨le_rfl, le_rfl⟩
   le_trans _ _ _ hxy hyz := ⟨le_trans hxy.1 hyz.1, le_trans hxy.2 hyz.2⟩
   lt_iff_le_not_ge _ _ := Iff.rfl
-
-@[simp, grind =]
-theorem lt_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
-    (((a, b) : α × β) < (c, d)) ↔ a <ˡ c ∨ (a = c ∧ b <ˡ d) := Iff.rfl
-
-@[simp, grind =]
-theorem le_mk [LT (LexOrder α)] [LT (LexOrder β)] {a c : α} {b d : β} :
-    (((a, b) : α × β) ≤ (c, d)) ↔ (a, b) = (c, d) ∨ a <ˡ c ∨ (a = c ∧ b <ˡ d) := by
-  rfl
 
 end Prod
 

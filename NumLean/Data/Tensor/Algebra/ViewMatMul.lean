@@ -36,7 +36,7 @@ with `LawfulTensorRingOps`):
 The `Tensor` products (`Algebra/VMul.lean`) call the same kernels, but on their own operand
 layouts (cast row- and column-major layouts instead of the linearized view layouts), which agree
 with these only entrywise; the equations are therefore proved through the entry formulas
-`get_tensorGemvNew`/`get_tensorGemmNew`, in exact arithmetic. The output position and the sum over
+`getElem_tensorGemvNew`/`getElem_tensorGemmNew`, in exact arithmetic. The output position and the sum over
 the summed index type are shared by the six entry formulas (the private
 `getElem_viewGemvOut_eq_sum`, `getElem_viewGemmOutUnit_eq_sum`, `getElem_viewGemmOut_eq_sum`, at
 the tuples `rowMajorTuple i` of the canonical shapes); each proof then only reads the two operands.
@@ -125,7 +125,7 @@ private theorem getElem_viewGemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha :
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat, getElem_nat_reindex]
   rw [getElem_nat_congr _ (by simp : (toFin i).1 = (toFin (rowMajorTuple i) : Nat)) _ (toFin _).2,
-    ← getElem_fin_eq_getElem_nat, get_tensorGemvNew]
+    ← getElem_fin_eq_getElem_nat, getElem_tensorGemvNew]
   exact congrArg (alpha * ·) (sum_rowMajorTuple _).symm
 
 /-- Entry `(i, l)` of a `tensorGemmNew` output with a rank-0 batch over `ishape`, `lshape`, cast
@@ -148,7 +148,7 @@ private theorem getElem_viewGemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool
     simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, ← hl]
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat, getElem_nat_reindex]
-  rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, get_tensorGemmNew]
+  rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, getElem_tensorGemmNew]
   simp only [FinHTupleMap.eval_unitBatch, FinHTuple.prod, HTuple.snd_prod]
   exact congrArg (alpha * ·) (sum_rowMajorTuple _).symm
 
@@ -174,7 +174,7 @@ private theorem getElem_viewGemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (a
     simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, ← hl, ← hi, HTuple.numel]
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat, getElem_nat_reindex]
-  rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, get_tensorGemmNew]
+  rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, getElem_tensorGemmNew]
   exact congrArg (alpha * ·) (sum_rowMajorTuple _).symm
 
 end ViewEntries

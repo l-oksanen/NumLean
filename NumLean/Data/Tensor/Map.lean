@@ -80,7 +80,7 @@ theorem getElem_map {k : KernelExpr K 1 nparam} {params : Fin nparam → K} (f :
     (x.map f hk)[i] = f x[i] := by
   unfold map
   rw [getElem_reindex_of_fin, Tensor.getElem_fin_eq_getElem_nat,
-    TensorKernelOps.get_tensorMap_id]
+    TensorKernelOps.getElem_tensorMap_id]
   rfl
 
 @[simp]
@@ -89,7 +89,7 @@ theorem getElem_zipWith {k : KernelExpr K 2 nparam} {params : Fin nparam → K} 
     (x.zipWith f y hk)[i] = f x[i] y[i] := by
   unfold zipWith
   rw [getElem_reindex_of_fin, Tensor.getElem_fin_eq_getElem_nat,
-    TensorKernelOps.get_tensorZip_id]
+    TensorKernelOps.getElem_tensorZip_id]
   rfl
 
 /-- `map` is `Tensor.ofFn` of the function applied to the entries. -/

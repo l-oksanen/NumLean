@@ -49,7 +49,7 @@ namespace NumLean
 
 namespace ArrayType
 
-open Tensor Interfaces Algebra
+open Tensor
 
 set_option backward.do.legacy false
 

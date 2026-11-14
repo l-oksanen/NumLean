@@ -140,10 +140,10 @@ open Classical
 variable {Ks : Type} {K : Type} {R : Type} {r : Rank} [ROps R] [RCOps R K] [ArrayType Ks K]
   [HasDefaultFlatRepr K Ks] [ComplexTensorKernelOps Ks K] [LawfulComplexTensorKernelOps Ks K]
 
-/-! Entry-wise lemmas for the lawful instances, in the style of `TensorKernelOps.get_tensorMap`. -/
+/-! Entry-wise lemmas for the lawful instances, in the style of `TensorKernelOps.getElem_tensorMap`. -/
 
 @[simp]
-theorem get_tensorMap {nrparam ncparam : Nat} (f : K → K)
+theorem getElem_tensorMap {nrparam ncparam : Nat} (f : K → K)
     (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (hk : IsComplexKernel₁ k rparams cparams f) {n : Nat}
     {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
@@ -158,7 +158,7 @@ theorem get_tensorMap {nrparam ncparam : Nat} (f : K → K)
     (LawfulComplexTensorKernelOps.toVector_tensorMap ..) idx hidx
 
 @[simp]
-theorem get_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
+theorem getElem_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
     (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (hk : IsComplexKernel₂ k rparams cparams f) {m n : Nat}
     {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
@@ -174,7 +174,7 @@ theorem get_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
     (LawfulComplexTensorKernelOps.toVector_tensorZip ..) idx hidx
 
 @[simp mid+1]
-theorem get_tensorMap_id {nrparam ncparam : Nat} (f : K → K)
+theorem getElem_tensorMap_id {nrparam ncparam : Nat} (f : K → K)
     (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (hk : IsComplexKernel₁ k rparams cparams f) {n : Nat}
     (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
@@ -185,7 +185,7 @@ theorem get_tensorMap_id {nrparam ncparam : Nat} (f : K → K)
   simp [hidx]
 
 @[simp mid+1]
-theorem get_tensorZip_id {nrparam ncparam : Nat} (f : K → K → K)
+theorem getElem_tensorZip_id {nrparam ncparam : Nat} (f : K → K → K)
     (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (hk : IsComplexKernel₂ k rparams cparams f) {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :

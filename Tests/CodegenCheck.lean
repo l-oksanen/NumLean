@@ -8,7 +8,7 @@ public meta import NumLean.Meta.CodegenCheck
 /-!
 # Tests of the hot-path preset `assertHotPath`
 
-Real STensor kernels pass; each category of the preset (constructor, allocation, float box/unbox,
+Real small-tensor kernels pass; each category of the preset (constructor, allocation, float box/unbox,
 `app`/`pap`, `Nat` arithmetic) fails with its own reason on a small function made for it; `allow`
 lifts exactly the listed instruction; with `family := true` a violation in a `_spec` or `_lam_` copy
 is found.
@@ -16,13 +16,13 @@ is found.
 
 namespace NumLean.Tests.CodegenCheck
 
-open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.STensor NumLean.CodegenCheck
+open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
 /-! ### Real kernels -/
 
-@[noinline] def dot3 (x y : @& STensor Float h(3)) : Float := dot x y
-@[noinline] def det33 (A : @& STensor Float h(3, 3)) : Float := A.det
-@[noinline] def cross3 (u v : @& STensor Float h(3)) : STensor Float h(3) := cross₃ u v
+@[noinline] def dot3 (x y : @& SmallTensor Float h(3)) : Float := dot x y
+@[noinline] def det33 (A : @& SmallTensor Float h(3, 3)) : Float := A.det
+@[noinline] def cross3 (u v : @& SmallTensor Float h(3)) : SmallTensor Float h(3) := cross₃ u v
 
 run_meta do
   assertHotPath ``dot3

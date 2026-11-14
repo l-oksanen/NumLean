@@ -1,0 +1,5 @@
+# kernel max_ratio reason
+# Budget of `smallTensorFemBenchmark --lines` (version 4, the `SmallTensor` API) against Benchmarks/CBaseline/small_tensor_fem.c
+# (version 3's arithmetic), median over 8 rounds of lean/c. Calibration run of 2026-11-04 with --out in a
+# temporary file; see ai/notes/geometry_gaps_plan.md. A run on an idle machine may tighten it.
+small_tensor_fem 1.91 calibration (ungated: load 4.68, 8 rounds, a later 2-round try with the gate failed too on cpu10): measured 1.277, 1.5x
