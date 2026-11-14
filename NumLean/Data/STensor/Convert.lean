@@ -47,6 +47,19 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r 
   {Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
   {J : Type} {nJ : Nat} [IndexType J nJ] [TensorIndexType J nJ r s]
 
+/-! ### The flat index and the index type -/
+
+/-- `flatIndex` is the flat position `IndexType.toFin` of the index type `FinHTuple s`. -/
+theorem flatIndex_eq_toFin (i : FinHTuple s) : flatIndex i = IndexType.toFin i :=
+  Fin.ext (flatIndex_val i)
+
+/-- `unflatten` is `IndexType.fromFin` of the index type `FinHTuple s`. -/
+theorem unflatten_eq_fromFin (k : Fin s.numel) :
+    unflatten k = IndexType.fromFin (I := FinHTuple s) k := by
+  have h := IndexType.fromFin_toFin (I := FinHTuple s) (unflatten k)
+  rw [← flatIndex_eq_toFin, flatIndex_unflatten] at h
+  exact h.symm
+
 /-! ### Element-wise -/
 
 /-- The tensor with the components of `x`, indexed by `J` (given by the expected type). -/
@@ -143,8 +156,8 @@ variable [TensorIndexType.RowMajor J nJ r s]
 /-- The flat position of the `J`-index of a multi-index is its row-major offset. -/
 theorem toFin_fromFinHTuple_eq_flatIndex (j : FinHTuple s) :
     (toFin (TensorIndexType.fromFinHTuple (I := J) j)).1 = (flatIndex j).1 := by
-  rw [TensorIndexType.RowMajor.toFin_eq_rowMajorIndex (I := J), flatIndex_val]
-  exact congrArg (fun k : FinHTuple s => k.val.rowMajorIndex s)
+  rw [TensorIndexType.RowMajor.toFin_eq_rowMajorIndex (I := J), flatIndex_eq_toFin]
+  exact congrArg (fun k : FinHTuple s => (IndexType.toFin k).1)
     (TensorIndexType.toFinHTuple_fromFinHTuple (I := J) j)
 
 /-- The element `i` of a tensor of tensors, converted, is the element `i` of its zero-copy
@@ -170,7 +183,7 @@ theorem getElem_toTensors (t : Tensor (STensor R s) I) (i : I) :
   rw [unflatten_flatIndex] at h
   rw [getElem_toTensor, h, getElem_getElem_eq_array_get]
   have h1 : (toFin j).1 = (flatIndex (TensorIndexType.toFinHTuple j)).1 := by
-    simpa using toFin_fromFinHTuple_eq_flatIndex (J := J) (TensorIndexType.toFinHTuple j)
+    rw [← toFin_fromFinHTuple_eq_flatIndex (J := J), TensorIndexType.fromFinHTuple_toFinHTuple]
   exact ArrayType.get_congr _ (by rw [h1]; exact congrArg (fun m => (toFin i).1 * m + _) hJ) _ _
 
 end ZeroCopy

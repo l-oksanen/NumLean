@@ -683,6 +683,12 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
 - **G4** rank-1/2 index helpers in three vocabularies (`FinHTuple.ofFin/toFin`, `ix1`, `toFin1/toFin2`,
   `flatIndex/unflatten`) without bridge lemmas: the four bridge lemmas, and proofs go through them. The compiled
   bodies stay as they are (codegen).
+  **Done** (s6): `FinHTuple.ix1_eq_ofFin` (STensor/Basic), `FinHTuple.toFin1_eq_toFin` (STensor/Notation),
+  `STensor.flatIndex_eq_toFin` and `STensor.unflatten_eq_fromFin` (STensor/Convert; not `@[simp]`; no import edge
+  added). Rerouted: `toFin_fromFinHTuple_eq_flatIndex` (through `flatIndex_eq_toFin`) and the `h1` of
+  `getElem_toTensors` (through that lemma, no `simpa`). The other hits of `rowMajorIndex`/`HTuple.leaf` in
+  `STensor` are the compiled bodies, the generator and `Packed`/`Exact` (rowMajorIndex on the stored read), left
+  alone. Bodies of `ix1`, `ix2`, `toFin1`, `toFin2`, `flatIndex`, `unflatten` unchanged. Lean files +29/-3.
 - **G6** `STensor/Generate.lean`: `genConstLemma` is the rank-1 branch of `genShapeLemma`; the three law blocks
   share a skeleton; the fallback branches spell out `packedOps` by hand. The generated declarations stay
   identical (compare `#print` of a generated family before and after, or the IR tests).

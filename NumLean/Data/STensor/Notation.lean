@@ -51,6 +51,11 @@ namespace FinHTuple
 
 @[simp] theorem toFin1_ix1 {n : Nat} (i : Fin n) : toFin1 (ix1 i) = i := rfl
 
+/-- The destructuring `toFin1` is `FinHTuple.toFin`. -/
+theorem toFin1_eq_toFin {n : Nat} (i : FinHTuple h(n)) : toFin1 i = i.toFin := by
+  calc toFin1 i = toFin1 (ix1 i.toFin) := by rw [ix1_eq_ofFin, FinHTuple.ofFin_toFin]
+    _ = i.toFin := toFin1_ix1 _
+
 @[simp] theorem toFin2_ix2 {m n : Nat} (i : Fin m) (j : Fin n) : toFin2 (ix2 i j) = (i, j) := rfl
 
 end FinHTuple
