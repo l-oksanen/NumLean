@@ -1,9 +1,9 @@
-/* C baseline of `stensorP2PBenchmark --lines` (Benchmarks/STensor/P2P.lean).
+/* C baseline of `smallTensorP2PBenchmark --lines` (Benchmarks/SmallTensor/P2P.lean).
 
-   usage: stensor_p2p [--lines] [trials [n [reps [seed]]]]
+   usage: small_tensor_p2p [--lines] [trials [n [reps [seed]]]]
           (defaults 11, 4096, 3, 1, as on the Lean side)
 
-   Compiled by `scripts/c_baseline.sh --c-src Benchmarks/CBaseline/stensor_p2p.c` with `leanc -O3
+   Compiled by `scripts/c_baseline.sh --c-src Benchmarks/CBaseline/small_tensor_p2p.c` with `leanc -O3
    -DNDEBUG -mfma -ffp-contract=off`. `leanc` has no libc headers: `c_baseline.h` declares what is
    used (`sqrt` among them). There is no `fma` call here and `-ffp-contract=off` keeps every
    `a * b + c` as two roundings, as in Lean.
@@ -18,9 +18,9 @@
      pot += tt,  gx = gx - t3 dx  (and gy, gz)
    (a coincident point, r2 == 0, is skipped). `pot gx gy gz` are written at `4 t`.
 
-   Output on stdout: one line `stensor_p2p n ns_per_op`, ns per (target, source) pair, `n * leaf *
+   Output on stdout: one line `small_tensor_p2p n ns_per_op`, ns per (target, source) pair, `n * leaf *
    NNear` pairs per repetition (the skipped coincident point counts): the minimum over the trials of
-   the time of `reps` repetitions divided by `reps * pairs`. On stderr: `guard stensor_p2p <bits>`, the
+   the time of `reps` repetitions divided by `reps * pairs`. On stderr: `guard small_tensor_p2p <bits>`, the
    bits of the checksum of the output, equal to the Lean ones. As on the Lean side the inputs are built
    outside the timed region, one untimed repetition comes first, and every repetition rewrites the
    whole output. */
@@ -113,11 +113,11 @@ int main(int argc, char **argv) {
   unsigned long n = arg(argc, argv, k + 1, 4096);
   unsigned long reps = arg(argc, argv, k + 2, 3);
   uint64_t seed = arg(argc, argv, k + 3, 1);
-  if (trials == 0 || n == 0 || reps == 0) { dprintf(2, "stensor_p2p: arguments must be positive\n"); return 2; }
+  if (trials == 0 || n == 0 || reps == 0) { dprintf(2, "small_tensor_p2p: arguments must be positive\n"); return 2; }
   double *pts = malloc(3 * n * sizeof(double));
   double *qs = malloc(n * sizeof(double));
   double *out = malloc(4 * n * sizeof(double));
-  if (!pts || !qs || !out) { dprintf(2, "stensor_p2p: out of memory\n"); return 2; }
+  if (!pts || !qs || !out) { dprintf(2, "small_tensor_p2p: out of memory\n"); return 2; }
   mk_inputs(pts, qs, n, seed);
   for (unsigned long i = 0; i < 4 * n; i++) out[i] = 0.0;
   p2p(pts, qs, n, out); /* untimed */
@@ -128,11 +128,11 @@ int main(int argc, char **argv) {
     uint64_t dt = now_ns() - t0;
     if (trial == 0 || dt < best) best = dt;
   }
-  print_line("stensor_p2p", n, (double)best / (double)reps / (double)(n * LEAF * NNEAR));
+  print_line("small_tensor_p2p", n, (double)best / (double)reps / (double)(n * LEAF * NNEAR));
   double c = checksum(out, 4 * n);
   uint64_t bits;
   memcpy(&bits, &c, sizeof bits);
-  dprintf(2, "guard stensor_p2p %llu\n", (unsigned long long)bits);
+  dprintf(2, "guard small_tensor_p2p %llu\n", (unsigned long long)bits);
   free(pts); free(qs); free(out);
   return 0;
 }

@@ -1,4 +1,4 @@
-import Benchmarks.STensor.Common
+import Benchmarks.SmallTensor.Common
 
 /-!
 # `det` at `AdaptiveFloat Float64` against `det` at `ℚ`: speed and component counts
@@ -8,9 +8,9 @@ non-zero only when an untimed check fails.
 
 For each family of `n × n` matrices, `n = 2, 3, 4`, it builds `M` matrices outside the timed region,
 at both scalars (`AdaptiveFloat.ofFloat` entries and `IEEEBinary.toRat` entries), and times one pass
-over the array computing `STensor.det` and then its sign (`AdaptiveFloat.sign`, `SignType.sign` at
+over the array computing `SmallTensor.det` and then its sign (`AdaptiveFloat.sign`, `SignType.sign` at
 `ℚ`); the signs are folded into a checksum so that nothing is dead. The two sides are timed
-alternately within each trial (`Benchmarks.STensor.timeRotating`), the minimum over the trials is
+alternately within each trial (`Benchmarks.SmallTensor.timeRotating`), the minimum over the trials is
 reported, in ns per `det`. Building the entries, the `ℚ` comparison, the statistics and the
 regrowth are not timed.
 
@@ -58,7 +58,7 @@ after.
 has neither; G1 sets the budgets.
 -/
 
-open NumLean NumLean.FinHTuple NumLean.STensor
+open NumLean NumLean.FinHTuple NumLean.SmallTensor
 
 namespace Benchmarks.AdaptiveFloatDet
 
@@ -79,20 +79,20 @@ example : (InputRange.mk (-190) 190).SupportsDegree Float64 4 := by decide
 
 /-! ### Kernels at literal sizes -/
 
-@[noinline] def detAF₂ (A : @& STensor (AdaptiveFloat Float64) h(2, 2)) : AdaptiveFloat Float64 :=
+@[noinline] def detAF₂ (A : @& SmallTensor (AdaptiveFloat Float64) h(2, 2)) : AdaptiveFloat Float64 :=
   A.det
 
-@[noinline] def detAF₃ (A : @& STensor (AdaptiveFloat Float64) h(3, 3)) : AdaptiveFloat Float64 :=
+@[noinline] def detAF₃ (A : @& SmallTensor (AdaptiveFloat Float64) h(3, 3)) : AdaptiveFloat Float64 :=
   A.det
 
-@[noinline] def detAF₄ (A : @& STensor (AdaptiveFloat Float64) h(4, 4)) : AdaptiveFloat Float64 :=
+@[noinline] def detAF₄ (A : @& SmallTensor (AdaptiveFloat Float64) h(4, 4)) : AdaptiveFloat Float64 :=
   A.det
 
-@[noinline] def detQ₂ (A : @& STensor ℚ h(2, 2)) : ℚ := A.det
+@[noinline] def detQ₂ (A : @& SmallTensor ℚ h(2, 2)) : ℚ := A.det
 
-@[noinline] def detQ₃ (A : @& STensor ℚ h(3, 3)) : ℚ := A.det
+@[noinline] def detQ₃ (A : @& SmallTensor ℚ h(3, 3)) : ℚ := A.det
 
-@[noinline] def detQ₄ (A : @& STensor ℚ h(4, 4)) : ℚ := A.det
+@[noinline] def detQ₄ (A : @& SmallTensor ℚ h(4, 4)) : ℚ := A.det
 
 /-- The code of a sign in the checksum. -/
 def signCode (s : SignType) : UInt64 :=
@@ -106,12 +106,12 @@ def signCode (s : SignType) : UInt64 :=
 
 /-- The timed pass at `AdaptiveFloat Float64`: `det` and its sign of every matrix, folded into the
 checksum `acc`. -/
-def passAF {n : Nat} (kern : STensor (AdaptiveFloat Float64) h(n, n) → AdaptiveFloat Float64)
-    (As : Array (STensor (AdaptiveFloat Float64) h(n, n))) (acc : UInt64) : UInt64 :=
+def passAF {n : Nat} (kern : SmallTensor (AdaptiveFloat Float64) h(n, n) → AdaptiveFloat Float64)
+    (As : Array (SmallTensor (AdaptiveFloat Float64) h(n, n))) (acc : UInt64) : UInt64 :=
   As.foldl (fun a A => mix a (signCode (kern A).sign)) acc
 
 /-- The timed pass at `ℚ`: `det` and its sign of every matrix, folded into the checksum `acc`. -/
-def passQ {n : Nat} (kern : STensor ℚ h(n, n) → ℚ) (Bs : Array (STensor ℚ h(n, n)))
+def passQ {n : Nat} (kern : SmallTensor ℚ h(n, n) → ℚ) (Bs : Array (SmallTensor ℚ h(n, n)))
     (acc : UInt64) : UInt64 :=
   Bs.foldl (fun a B => mix a (signCode (SignType.sign (kern B)))) acc
 
@@ -251,7 +251,7 @@ def Stats.add (st : Stats) (d : AdaptiveFloat Float64) (q : ℚ) : Stats :=
 
 /-- The matrices of one family at one size, at both scalars. -/
 def build (n : Nat) (fam : Family) (count seed : Nat) :
-    Array (STensor (AdaptiveFloat Float64) h(n, n)) × Array (STensor ℚ h(n, n)) :=
+    Array (SmallTensor (AdaptiveFloat Float64) h(n, n)) × Array (SmallTensor ℚ h(n, n)) :=
   let g := fun s => fam.gen (seed * 7919 + s)
   ((Array.range count).map fun s => ⊞ i j => AdaptiveFloat.ofFloat (g s i j),
    (Array.range count).map fun s => ⊞ i j => IEEEBinary.toRat (g s i j))
@@ -262,8 +262,8 @@ def validInputs (n : Nat) (fam : Family) (g : Nat → Nat → Nat → Float) (s 
 
 /-- Runs one family at the size `n` with the kernels `kAF`, `kQ`: the untimed checks, the timing,
 and one row of the report. Returns the number of failed checks. -/
-def runCase {n : Nat} (fam : Family) (kAF : STensor (AdaptiveFloat Float64) h(n, n) → AdaptiveFloat Float64)
-    (kQ : STensor ℚ h(n, n) → ℚ) (trials count reps seed : Nat) : IO Nat := do
+def runCase {n : Nat} (fam : Family) (kAF : SmallTensor (AdaptiveFloat Float64) h(n, n) → AdaptiveFloat Float64)
+    (kQ : SmallTensor ℚ h(n, n) → ℚ) (trials count reps seed : Nat) : IO Nat := do
   let g := fun s => fam.gen (seed * 7919 + s)
   let (As, Bs) := build n fam count seed
   -- untimed: validity of the inputs, the value against `ℚ`, nonoverlap, sign, regrowth
@@ -276,15 +276,15 @@ def runCase {n : Nat} (fam : Family) (kAF : STensor (AdaptiveFloat Float64) h(n,
     | _, _ => invalid := invalid + 1
   let supports := decide (fam.range.SupportsDegree Float64 n)
   -- timed: one pass over the array per repetition, the two sides alternating
-  let (ns, sums) ← Benchmarks.STensor.timeRotating reps trials #[(0 : UInt64), 0]
+  let (ns, sums) ← Benchmarks.SmallTensor.timeRotating reps trials #[(0 : UInt64), 0]
     #[passAF kAF As, passQ kQ Bs]
   let perDet := fun (x : Float) => x / Float.ofNat (max count 1)
   let nsAF := perDet ns[0]!
   let nsQ := perDet ns[1]!
   let sameSums := sums[0]! == sums[1]!
   let bad := st.bad + invalid + (if supports then 0 else 1) + (if sameSums then 0 else 1)
-  let w := Benchmarks.STensor.padRight
-  let f := Benchmarks.STensor.fmt
+  let w := Benchmarks.SmallTensor.padRight
+  let f := Benchmarks.SmallTensor.fmt
   let r := fam.range
   IO.println s!"{w 14 fam.name}{w 3 (toString n)}{w 5 (toString count)}\
     {w 7 (toString st.size.lo)}{w 9 (f st.size.mean)}{w 7 (toString st.size.hi)}\
@@ -296,7 +296,7 @@ def runCase {n : Nat} (fam : Family) (kAF : STensor (AdaptiveFloat Float64) h(n,
 
 /-- The header of the report. -/
 def header : String :=
-  let w := Benchmarks.STensor.padRight
+  let w := Benchmarks.SmallTensor.padRight
   s!"{w 14 "family"}{w 3 "n"}{w 5 "M"}{w 7 "szmin"}{w 9 "szmean"}{w 7 "szmax"}\
     {w 9 "refmean"}{w 7 "refmax"}{w 9 "regmean"}{w 7 "regmax"}{w 8 "detSize"}{w 7 "limit"}\
     {w 12 "AF ns/det"}{w 12 "Q ns/det"}Q/AF"
@@ -308,7 +308,7 @@ def main (args : List String) : IO UInt32 := do
   let seed := (args[3]? >>= String.toNat?).getD 1
   IO.println s!"adaptiveFloatDetBenchmark: {count} matrices per family, {reps} passes per timed \
     region, {trials} trials, seed {seed}"
-  IO.println s!"load at start: {← Benchmarks.STensor.loadavg}"
+  IO.println s!"load at start: {← Benchmarks.SmallTensor.loadavg}"
   IO.println "columns: size = components of the exact det (min, mean, max); ref = 53-bit windows \
     covering the numerator's set bits (not a proved minimum); reg = size after regrowing largest \
     first; detSize = InputRange.detSize; limit = structural limit; ns per det plus sign"
@@ -318,7 +318,7 @@ def main (args : List String) : IO UInt32 := do
     bad := bad + (← runCase fam detAF₂ detQ₂ trials count reps seed)
     bad := bad + (← runCase fam detAF₃ detQ₃ trials count reps seed)
     bad := bad + (← runCase fam detAF₄ detQ₄ trials count reps seed)
-  IO.println s!"load at end: {← Benchmarks.STensor.loadavg}"
+  IO.println s!"load at end: {← Benchmarks.SmallTensor.loadavg}"
   if bad == 0 then
     IO.println "all checks passed"
     return 0

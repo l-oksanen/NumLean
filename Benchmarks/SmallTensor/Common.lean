@@ -1,8 +1,8 @@
 import NumLean
 
 /-!
-Shared helpers of the Phase 3 benchmarks of `ai/notes/stensor_v2_plan.md`, rebuilt from PR #11's
-`Benchmarks/STensor/Common.lean`:
+Shared helpers of the Phase 3 benchmarks of the small-tensor v2 plan in `ai/notes/`, rebuilt from
+PR #11's shared benchmark helpers:
 
 * hand-written `Float` structures `F3` (`x y z`) and `F9` (a 3×3 matrix, row-major `a00 … a22`)
   with `@[inline]` arithmetic, closed-form `det` and `inv`, `transpose` and `matvec`. The
@@ -18,7 +18,7 @@ Shared helpers of the Phase 3 benchmarks of `ai/notes/stensor_v2_plan.md`, rebui
 
 open NumLean
 
-namespace Benchmarks.STensor
+namespace Benchmarks.SmallTensor
 
 /-! ### `F3` -/
 
@@ -342,4 +342,4 @@ def fmt (x : Float) : String :=
   let t := (x * 100.0).round.toUInt64.toNat
   s!"{t / 100}.{if t % 100 < 10 then "0" else ""}{t % 100}"
 
-end Benchmarks.STensor
+end Benchmarks.SmallTensor

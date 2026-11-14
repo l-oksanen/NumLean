@@ -1,9 +1,9 @@
-import Benchmarks.STensor.Common
+import Benchmarks.SmallTensor.Common
 
 /-!
 FMM-style P2P kernel (direct interaction), in four versions (Phase 3 benchmark of
-`ai/notes/stensor_v2_plan.md`, rebuilt from PR #11's `Benchmarks/STensor/P2P.lean`; versions 1–3
-are PR #11's, version 4 is written on this plan's `STensor` API).
+the small-tensor v2 plan in `ai/notes/`, rebuilt from PR #11's P2P benchmark; versions 1–3
+are PR #11's, version 4 is written on this plan's `SmallTensor` API).
 
 `n` points, targets = sources, in leaves of `leaf = 32` consecutive points (the P2P rows of
 `SciLeanFMM/PERFORMANCE.md`); the near list of the leaf `L` is the `NNear = 6` leaves
@@ -29,33 +29,33 @@ Versions, with the same arithmetic in the same order, so the output buffers agre
    structure by value; inside, the loop carries the `PotGrad`;
 3. `Tensor F3 (Fin n)` read as `.x .y .z`, one tail-recursive function on the scalars
    `go o k e pot gx gy gz` (the `nearGo` form of SciLeanFMM's `Laplace3DStyles`);
-4. the `STensor` API: the points `P : Tensor (STensor Float h(3)) (Fin n)` are version 1's
-   `(Float^[3])^[n]` through `STensor.ofTensors` (the same buffer, no copy; the driver asserts it);
+4. the `SmallTensor` API: the points `P : Tensor (SmallTensor Float h(3)) (Fin n)` are version 1's
+   `(Float^[3])^[n]` through `SmallTensor.ofTensors` (the same buffer, no copy; the driver asserts it);
    version 1's tail-recursive loop over the near leaves and their sources with `z - P[k]`,
-   `d.dot d` and `g - t3 • d` on `STensor Float h(3)`; the state is `pot : Float` and
-   `g : STensor Float h(3)` (the accumulator starts at `0`), the target `z` passed as its three
-   coordinates and rebuilt as an `STensor` in the body; the four results are written at `4 t` at the
+   `d.dot d` and `g - t3 • d` on `SmallTensor Float h(3)`; the state is `pot : Float` and
+   `g : SmallTensor Float h(3)` (the accumulator starts at `0`), the target `z` passed as its three
+   coordinates and rebuilt as a `SmallTensor` in the body; the four results are written at `4 t` at the
    end of the loop, as in version 3.
 
 Inputs are built outside the timed region; the output is threaded through the repetitions and
 checksummed. The versions are timed alternately within each trial (`timeRotating`).
 
 Run it pinned to an idle P-core thread:
-`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorP2PBenchmark [trials [n [reps]]]`
+`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/smallTensorP2PBenchmark [trials [n [reps]]]`
 (default: 11 trials, `n = 4096` points, 3 repetitions).
 
-`stensorP2PBenchmark --lines [trials [n [reps [seed]]]]` is the machine-readable mode read by
+`smallTensorP2PBenchmark --lines [trials [n [reps [seed]]]]` is the machine-readable mode read by
 `scripts/c_baseline.sh`: it times only version 4 (`V4.run`) and prints on stdout exactly one line
-`stensor_p2p n ns_per_op` (ns per (target, source) pair, `n * leaf * NNear` pairs per repetition, the
+`small_tensor_p2p n ns_per_op` (ns per (target, source) pair, `n * leaf * NNear` pairs per repetition, the
 minimum over the trials) and nothing else there; the checksum of the output goes to stderr as
-`guard stensor_p2p <bits>`. The seed of the inputs is the argument `seed` (default 1), read at run
-time, not the clock. The C baseline `Benchmarks/CBaseline/stensor_p2p.c` has the same arguments,
+`guard small_tensor_p2p <bits>`. The seed of the inputs is the argument `seed` (default 1), read at run
+time, not the clock. The C baseline `Benchmarks/CBaseline/small_tensor_p2p.c` has the same arguments,
 generates the same inputs, runs the same arithmetic and prints the same line and guard.
 -/
 
 open NumLean NumLean.Tensor
 
-namespace Benchmarks.STensor.P2P
+namespace Benchmarks.SmallTensor.P2P
 
 def leaf : Nat := 32
 
@@ -244,21 +244,21 @@ def run {n : Nat} (P : Tensor F3 (Fin n)) (Q : Tensor Float (Fin n)) (out : Buff
 
 end V3
 
-/-! ### Version 4: the `STensor` API -/
+/-! ### Version 4: the `SmallTensor` API -/
 
 namespace V4
 
 /-- Version 1's loop over the near leaves (`o`) and the sources `[k, e)` of the current one, on
-`STensor Float h(3)`: `d = z - P[k]`, `r2 = d.dot d` and `g - t3 • d`. The target is passed as its
-three coordinates and rebuilt as an `STensor` in the loop body (the compiler then keeps it in
-registers; an `STensor` argument of this non-inlined function would be one allocation per target).
+`SmallTensor Float h(3)`: `d = z - P[k]`, `r2 = d.dot d` and `g - t3 • d`. The target is passed as its
+three coordinates and rebuilt as a `SmallTensor` in the loop body (the compiler then keeps it in
+registers; a `SmallTensor` argument of this non-inlined function would be one allocation per target).
 At the end the four results are written to `out` at `4 t`. -/
-partial def near {n : Nat} (P : Tensor (STensor Float h(3)) (Fin n)) (q : Float^[n])
+partial def near {n : Nat} (P : Tensor (SmallTensor Float h(3)) (Fin n)) (q : Float^[n])
     (nLeaf : Nat) (z0 z1 z2 : Float) (t o k e : Nat) (pot : Float)
-    (g : STensor Float h(3)) (out : Buffer Float) : Buffer Float :=
+    (g : SmallTensor Float h(3)) (out : Buffer Float) : Buffer Float :=
   if k < e then
     if hk : k < n then
-      let z : STensor Float h(3) := ⊞ i => match i.val with | 0 => z0 | 1 => z1 | _ => z2
+      let z : SmallTensor Float h(3) := ⊞ i => match i.val with | 0 => z0 | 1 => z1 | _ => z2
       let d := z - P[(⟨k, hk⟩ : Fin n)]
       let r2 := d.dot d
       if !(r2 == 0) then
@@ -275,14 +275,14 @@ partial def near {n : Nat} (P : Tensor (STensor Float h(3)) (Fin n)) (q : Float^
   else write4 out (4 * t) pot g[0] g[1] g[2]
 
 /-- All targets; the output is rewritten. -/
-partial def go {n : Nat} (P : Tensor (STensor Float h(3)) (Fin n)) (q : Float^[n]) (nLeaf : Nat)
+partial def go {n : Nat} (P : Tensor (SmallTensor Float h(3)) (Fin n)) (q : Float^[n]) (nLeaf : Nat)
     (t : Nat) (out : Buffer Float) : Buffer Float :=
   if ht : t < n then
     let z := P[(⟨t, ht⟩ : Fin n)]
     go P q nLeaf (t + 1) (near P q nLeaf z[0] z[1] z[2] t 0 0 0 0 0 out)
   else out
 
-def run {n : Nat} (P : Tensor (STensor Float h(3)) (Fin n)) (q : Float^[n])
+def run {n : Nat} (P : Tensor (SmallTensor Float h(3)) (Fin n)) (q : Float^[n])
     (out : Buffer Float) : Buffer Float :=
   go P q ((n + leaf - 1) / leaf) 0 out
 
@@ -296,12 +296,12 @@ unsafe def sameBufferUnsafe (a b : Buffer Float) : Bool := ptrAddrUnsafe a == pt
 @[implemented_by sameBufferUnsafe] opaque sameBuffer (a b : Buffer Float) : Bool
 
 /-- The inputs of the timed region: the points as `F3` (versions 2, 3), as `Float^[3]` (version 1)
-and as `STensor Float h(3)` (version 4, version 1's buffer, asserted), and the charges. -/
+and as `SmallTensor Float h(3)` (version 4, version 1's buffer, asserted), and the charges. -/
 structure Inputs (n : Nat) where
   P3 : Tensor F3 (Fin n)
   P1 : Tensor (Float^[3]) (Fin n)
   Q : Tensor Float (Fin n)
-  P4 : Tensor (STensor Float h(3)) (Fin n)
+  P4 : Tensor (SmallTensor Float h(3)) (Fin n)
 
 /-- The inputs for `n` points from `seed`. -/
 def mkTensors (n : Nat) (seed : UInt64) : IO (Inputs n) := do
@@ -316,9 +316,9 @@ def mkTensors (n : Nat) (seed : UInt64) : IO (Inputs n) := do
       some (⟨qs, h⟩ : Tensor Float (Fin n)) else none)
     | throw <| IO.userError "bad charges"
   -- version 4: version 1's points as a tensor of small tensors, the same buffer
-  let P4 : Tensor (STensor Float h(3)) (Fin n) := STensor.ofTensors P1
+  let P4 : Tensor (SmallTensor Float h(3)) (Fin n) := SmallTensor.ofTensors P1
   unless sameBuffer P4.data P1.data do
-    throw <| IO.userError "STensor.ofTensors copied the point buffer"
+    throw <| IO.userError "SmallTensor.ofTensors copied the point buffer"
   return { P3, P1, Q, P4 }
 
 /-- `--lines [trials [n [reps [seed]]]]`: version 4 alone, one line on stdout. -/
@@ -330,8 +330,8 @@ def mainLines (args : List String) : IO Unit := do
   let inp ← mkTensors n seed.toUInt64
   let out0 : Buffer Float := Buffer.ofArray (Array.replicate (4 * n) 0)
   let (ns, outs) ← timeRotating reps trials #[out0] #[V4.run inp.P4 inp.Q]
-  IO.println s!"stensor_p2p {n} {ns[0]! / Float.ofNat (n * leaf * NNear)}"
-  IO.eprintln s!"guard stensor_p2p {(checksum outs[0]!).toBits}"
+  IO.println s!"small_tensor_p2p {n} {ns[0]! / Float.ofNat (n * leaf * NNear)}"
+  IO.eprintln s!"guard small_tensor_p2p {(checksum outs[0]!).toBits}"
 
 def main (args : List String) : IO Unit := do
   if args.head? == some "--lines" then
@@ -341,7 +341,7 @@ def main (args : List String) : IO Unit := do
   let n := (args[1]? >>= String.toNat?).getD 4096
   let reps := (args[2]? >>= String.toNat?).getD 3
   let loadStart ← loadavg
-  IO.println s!"stensorP2PBenchmark: n = {n} points, leaf = {leaf}, {NNear} near leaves, {reps} \
+  IO.println s!"smallTensorP2PBenchmark: n = {n} points, leaf = {leaf}, {NNear} near leaves, {reps} \
     repetitions, {trials} trials"
   IO.println s!"load at start: {loadStart}"
   -- inputs (outside the timed region; the seed comes from the clock, so nothing is a constant)
@@ -354,7 +354,7 @@ def main (args : List String) : IO Unit := do
   let loadEnd ← loadavg
   let pairs := Float.ofNat (n * leaf * NNear)
   let names := #["1 (Float^[3])^[n], Float^[3] gradient", "2 F3 points, PotGrad by value",
-    "3 packed F3, scalar state", "4 STensor API (STensor h(3) points)"]
+    "3 packed F3, scalar state", "4 SmallTensor API (SmallTensor h(3) points)"]
   IO.println s!"{padRight 40 "version"}{padRight 14 "ns/pair"}{padRight 12 "vs 3"}checksum (bits)"
   for v in [0:4] do
     let c := checksum outs[v]!
@@ -364,6 +364,6 @@ def main (args : List String) : IO Unit := do
   IO.println s!"checksums equal: {same}"
   IO.println s!"load at end: {loadEnd}"
 
-end Benchmarks.STensor.P2P
+end Benchmarks.SmallTensor.P2P
 
-def main (args : List String) : IO Unit := Benchmarks.STensor.P2P.main args
+def main (args : List String) : IO Unit := Benchmarks.SmallTensor.P2P.main args

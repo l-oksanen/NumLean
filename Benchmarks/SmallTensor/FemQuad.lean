@@ -1,9 +1,9 @@
-import Benchmarks.STensor.Common
+import Benchmarks.SmallTensor.Common
 
 /-!
 FEM-style quadrature-point kernel on linear tetrahedra, in four versions (Phase 3 benchmark of
-`ai/notes/stensor_v2_plan.md`, rebuilt from PR #11's `Benchmarks/STensor/FemQuad.lean`; versions
-1–3 are PR #11's, version 4 is written on this plan's `STensor` API).
+the small-tensor v2 plan in `ai/notes/`, rebuilt from PR #11's FEM quadrature benchmark; versions
+1–3 are PR #11's, version 4 is written on this plan's `SmallTensor` API).
 
 Input: `n` elements, packed, 12 scalars each (node `a = 0 … 3` at `12 e + 3 a`, coordinates
 `x y z`), and a table of `Q = 4` quadrature points: for each point `q` the reference gradients
@@ -25,18 +25,18 @@ Versions, with the same arithmetic in the same order, so the output buffers agre
    values (`⊞ i => …`), `J` and `J⁻ᵀ` are `Float^[3,3]` values (`⊞ i j => …`) read with `J[i, j]`,
    `gₐ` is the library's `Tensor.matVecMul`, the accumulation `acc + s • g` the library's tensor
    `+` and `•`; the reference gradients are a precomputed `Array (Float^[3])`;
-2. the structures `F3`/`F9` of `Benchmarks/STensor/Common.lean` returned by value from
+2. the structures `F3`/`F9` of `Benchmarks/SmallTensor/Common.lean` returned by value from
    `@[noinline]` per-point kernels (`jacobian`, `det`, `inv`ᵀ, `matvec`, the accumulation), with the
    four accumulators carried through the point loop as `F3` structures;
 3. `F3`/`F9` read from the packed buffers with `HasFlatRepr.get`, every operation `@[inline]`, and
    the point loop's state passed as 12 scalars;
-4. the `STensor` API: `V4.femQuad` on `Tensor (STensor Float h(4, 3)) (Fin n)` (a view of the
+4. the `SmallTensor` API: `V4.femQuad` on `Tensor (SmallTensor Float h(4, 3)) (Fin n)` (a view of the
    same node buffer), with no hand-written offsets and no closed forms: `X[e]` read once per
-   element, a `Fin.foldl` over the points with an `STensor Float h(4, 3)` accumulator starting at
+   element, a `Fin.foldl` over the points with an `SmallTensor Float h(4, 3)` accumulator starting at
    `0`, per point `J = Xeᵀ Dq` (`transpose`, `matMul`), `acc + (w[q] * J.det) • Dq.matMul J.inv`
-   (the generic `det` and `inv` of `NumLean/Data/STensor/Det.lean`), and `out.set e acc` after the
+   (the generic `det` and `inv` of `NumLean/Data/SmallTensor/Det.lean`), and `out.set e acc` after the
    last point. The table is split outside the timed region into the reference gradients
-   (`Tensor (STensor Float h(4, 3)) (Fin Q)`) and the weights (`Float^[Q]`). The four `gₐ` are the
+   (`Tensor (SmallTensor Float h(4, 3)) (Fin Q)`) and the weights (`Float^[Q]`). The four `gₐ` are the
    rows of `D J⁻¹`, whose products `D a j * J⁻¹ j i` are those of version 3's `J⁻ᵀ i j * dₐ j`
    with the factors swapped; the entries of `inv` are `minor * (-r)` where version 3 has
    `cofactor * r` with `minor = -cofactor`, which IEEE gives bit for bit. The nodes of the
@@ -48,21 +48,21 @@ threaded through the repetitions (so it stays exclusive) and enters the checksum
 timed alternately within each trial (`timeRotating`), the minimum over the trials is reported.
 
 Run it pinned to an idle odd P-core thread:
-`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/stensorFemBenchmark [trials [n [reps]]]`
+`LD_LIBRARY_PATH=.lake/build/lib taskset -c 11 .lake/build/bin/smallTensorFemBenchmark [trials [n [reps]]]`
 (default: 11 trials, `n = 4096` elements, 20 repetitions).
 
-`stensorFemBenchmark --lines [trials [n [reps [seed]]]]` is the machine-readable mode read by
-`scripts/c_baseline.sh`: it times only version 4 (`V4.run`, the `STensor` API) and prints on stdout
-exactly one line `stensor_fem n ns_per_op` (ns per (element, quadrature point) pair, the minimum over
+`smallTensorFemBenchmark --lines [trials [n [reps [seed]]]]` is the machine-readable mode read by
+`scripts/c_baseline.sh`: it times only version 4 (`V4.run`, the `SmallTensor` API) and prints on stdout
+exactly one line `small_tensor_fem n ns_per_op` (ns per (element, quadrature point) pair, the minimum over
 the trials) and nothing else there; the checksum of the output goes to stderr as
-`guard stensor_fem <bits>`. The seed of the inputs is the argument `seed` (default 1), read at run
-time, not the clock. The C baseline `Benchmarks/CBaseline/stensor_fem.c` has the same arguments,
+`guard small_tensor_fem <bits>`. The seed of the inputs is the argument `seed` (default 1), read at run
+time, not the clock. The C baseline `Benchmarks/CBaseline/small_tensor_fem.c` has the same arguments,
 generates the same inputs, runs version 3's arithmetic and prints the same line and guard.
 -/
 
 open NumLean NumLean.Tensor
 
-namespace Benchmarks.STensor.FemQuad
+namespace Benchmarks.SmallTensor.FemQuad
 
 /-- Number of quadrature points. -/
 def Q : Nat := 4
@@ -298,19 +298,19 @@ where
 
 end V3
 
-/-! ### Version 4: the `STensor` API -/
+/-! ### Version 4: the `SmallTensor` API -/
 
 namespace V4
 
 /-- The element loop (`Fin.foldl n`) over the nodes `X[e]`, read once per element; the point loop
-(`Fin.foldl Q`) with an `STensor Float h(4, 3)` accumulator starting at `0`; per point the Jacobian
+(`Fin.foldl Q`) with an `SmallTensor Float h(4, 3)` accumulator starting at `0`; per point the Jacobian
 `J = Xeᵀ Dq` and `acc + (w[q] * det J) • Dq J⁻¹`; after the last point `out.set e acc`. -/
-def femQuad {n Q : Nat} (X : Tensor (STensor Float h(4, 3)) (Fin n))
-    (D : Tensor (STensor Float h(4, 3)) (Fin Q)) (w : Float^[Q])
-    (out : Tensor (STensor Float h(4, 3)) (Fin n)) : Tensor (STensor Float h(4, 3)) (Fin n) :=
+def femQuad {n Q : Nat} (X : Tensor (SmallTensor Float h(4, 3)) (Fin n))
+    (D : Tensor (SmallTensor Float h(4, 3)) (Fin Q)) (w : Float^[Q])
+    (out : Tensor (SmallTensor Float h(4, 3)) (Fin n)) : Tensor (SmallTensor Float h(4, 3)) (Fin n) :=
   Fin.foldl n (fun out e =>
     let Xe := X[e]
-    let acc := Fin.foldl Q (fun (acc : STensor Float h(4, 3)) q =>
+    let acc := Fin.foldl Q (fun (acc : SmallTensor Float h(4, 3)) q =>
       let Dq := D[q]
       let J := Xe.transpose.matMul Dq
       acc + (w[q] * J.det) • Dq.matMul J.inv) 0
@@ -319,8 +319,8 @@ def femQuad {n Q : Nat} (X : Tensor (STensor Float h(4, 3)) (Fin n))
 /-- One repetition on the buffers of versions 2 and 3: `X` is a view of `xs` (no copy), `D` and
 `w` are the two parts of the table, split outside the timed region; the output buffer is
 rewritten in place. -/
-def run {n : Nat} (X : Tensor (STensor Float h(4, 3)) (Fin n))
-    (D : Tensor (STensor Float h(4, 3)) (Fin Q)) (w : Float^[Q]) (out : Buffer Float) :
+def run {n : Nat} (X : Tensor (SmallTensor Float h(4, 3)) (Fin n))
+    (D : Tensor (SmallTensor Float h(4, 3)) (Fin Q)) (w : Float^[Q]) (out : Buffer Float) :
     Buffer Float :=
   if h : ArrayType.size out = n * 12 then (femQuad X D w ⟨out, h⟩).data else out
 
@@ -335,8 +335,8 @@ structure Inputs (n : Nat) where
   tab : Buffer Float
   dN : Array (Float^[3])
   ws : Array Float
-  X : Tensor (STensor Float h(4, 3)) (Fin n)
-  D : Tensor (STensor Float h(4, 3)) (Fin Q)
+  X : Tensor (SmallTensor Float h(4, 3)) (Fin n)
+  D : Tensor (SmallTensor Float h(4, 3)) (Fin Q)
   w : Float^[Q]
 
 /-- The inputs for `n` elements from `seed`; the nodes as a tensor over `xs` (the same buffer),
@@ -351,11 +351,11 @@ def mkInputs (n : Nat) (seed : UInt64) : IO (Inputs n) := do
     return a
   let ws : Array Float := (List.range Q).toArray.map fun q => tab.get! (48 + q)
   let some X := (if h : ArrayType.size xs = n * 12 then
-      some (⟨xs, h⟩ : Tensor (STensor Float h(4, 3)) (Fin n)) else none)
+      some (⟨xs, h⟩ : Tensor (SmallTensor Float h(4, 3)) (Fin n)) else none)
     | throw (IO.userError "node buffer of the wrong size")
   let tabD : Buffer Float := Buffer.ofArray ((List.range (12 * Q)).toArray.map tab.get!)
   let some D := (if h : ArrayType.size tabD = Q * 12 then
-      some (⟨tabD, h⟩ : Tensor (STensor Float h(4, 3)) (Fin Q)) else none)
+      some (⟨tabD, h⟩ : Tensor (SmallTensor Float h(4, 3)) (Fin Q)) else none)
     | throw (IO.userError "table of the wrong size")
   let w : Float^[Q] := ⊞ (q : Fin Q) => ws[q.val]!
   return { xs, tab, dN, ws, X, D, w }
@@ -369,8 +369,8 @@ def mainLines (args : List String) : IO Unit := do
   let inp ← mkInputs n seed.toUInt64
   let out0 : Buffer Float := Buffer.ofArray (Array.replicate (12 * n) 0)
   let (ns, outs) ← timeRotating reps trials #[out0] #[V4.run inp.X inp.D inp.w]
-  IO.println s!"stensor_fem {n} {ns[0]! / Float.ofNat (n * Q)}"
-  IO.eprintln s!"guard stensor_fem {(checksum outs[0]!).toBits}"
+  IO.println s!"small_tensor_fem {n} {ns[0]! / Float.ofNat (n * Q)}"
+  IO.eprintln s!"guard small_tensor_fem {(checksum outs[0]!).toBits}"
 
 def main (args : List String) : IO Unit := do
   if args.head? == some "--lines" then
@@ -380,7 +380,7 @@ def main (args : List String) : IO Unit := do
   let n := (args[1]? >>= String.toNat?).getD 4096
   let reps := (args[2]? >>= String.toNat?).getD 20
   let loadStart ← loadavg
-  IO.println s!"stensorFemBenchmark: n = {n} elements, Q = {Q} points, {reps} repetitions, \
+  IO.println s!"smallTensorFemBenchmark: n = {n} elements, Q = {Q} points, {reps} repetitions, \
     {trials} trials"
   IO.println s!"load at start: {loadStart}"
   -- inputs (outside the timed region; the seed comes from the clock, so nothing is a constant)
@@ -393,7 +393,7 @@ def main (args : List String) : IO Unit := do
   let loadEnd ← loadavg
   let points := Float.ofNat (n * Q)
   let names := #["1 Float^[3]/Float^[3,3]", "2 structures, by value",
-    "3 structures, packed, scalar state", "4 STensor API"]
+    "3 structures, packed, scalar state", "4 SmallTensor API"]
   IO.println s!"{padRight 38 "version"}{padRight 14 "ns/(el, pt)"}{padRight 12 "vs 3"}checksum (bits)"
   for v in [0:4] do
     let c := checksum outs[v]!
@@ -403,6 +403,6 @@ def main (args : List String) : IO Unit := do
   IO.println s!"checksums equal: {same}"
   IO.println s!"load at end: {loadEnd}"
 
-end Benchmarks.STensor.FemQuad
+end Benchmarks.SmallTensor.FemQuad
 
-def main (args : List String) : IO Unit := Benchmarks.STensor.FemQuad.main args
+def main (args : List String) : IO Unit := Benchmarks.SmallTensor.FemQuad.main args

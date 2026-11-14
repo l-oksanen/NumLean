@@ -163,15 +163,15 @@ lean_lib Tests.ForAllNotation where
 
 lean_lib Tests where
 
-lean_lib Benchmarks.STensor.Common where
+lean_lib Benchmarks.SmallTensor.Common where
 
-lean_exe stensorFemBenchmark where
-  root := `Benchmarks.STensor.FemQuad
+lean_exe smallTensorFemBenchmark where
+  root := `Benchmarks.SmallTensor.FemQuad
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
-lean_exe stensorP2PBenchmark where
-  root := `Benchmarks.STensor.P2P
+lean_exe smallTensorP2PBenchmark where
+  root := `Benchmarks.SmallTensor.P2P
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 

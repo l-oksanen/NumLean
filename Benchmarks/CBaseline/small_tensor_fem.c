@@ -1,9 +1,9 @@
-/* C baseline of `stensorFemBenchmark --lines` (Benchmarks/STensor/FemQuad.lean).
+/* C baseline of `smallTensorFemBenchmark --lines` (Benchmarks/SmallTensor/FemQuad.lean).
 
-   usage: stensor_fem [--lines] [trials [n [reps [seed]]]]
+   usage: small_tensor_fem [--lines] [trials [n [reps [seed]]]]
           (defaults 11, 4096, 20, 1, as on the Lean side)
 
-   Compiled by `scripts/c_baseline.sh --c-src Benchmarks/CBaseline/stensor_fem.c` with `leanc -O3
+   Compiled by `scripts/c_baseline.sh --c-src Benchmarks/CBaseline/small_tensor_fem.c` with `leanc -O3
    -DNDEBUG -mfma -ffp-contract=off`. `leanc` has no libc headers: `c_baseline.h` declares what is
    used. There is no `fma` call here and `-ffp-contract=off` keeps every `a * b + c` as two roundings,
    as in Lean.
@@ -19,9 +19,9 @@
      acc_a  += (w_q * det) * g_a   starting from 0,
    and after the last point the four `acc_a` are written to the packed output (12 scalars per element).
 
-   Output on stdout: one line `stensor_fem n ns_per_op`, ns per (element, quadrature point) pair, the
+   Output on stdout: one line `small_tensor_fem n ns_per_op`, ns per (element, quadrature point) pair, the
    minimum over the trials of the time of `reps` repetitions divided by `reps * n * 4`. On stderr:
-   `guard stensor_fem <bits>`, the bits of the checksum of the output: equal to the Lean ones. As on
+   `guard small_tensor_fem <bits>`, the bits of the checksum of the output: equal to the Lean ones. As on
    the Lean side the inputs are built outside the timed region, one untimed repetition comes first,
    and every repetition rewrites the whole output. */
 #include "c_baseline.h"
@@ -126,11 +126,11 @@ int main(int argc, char **argv) {
   unsigned long n = arg(argc, argv, k + 1, 4096);
   unsigned long reps = arg(argc, argv, k + 2, 20);
   uint64_t seed = arg(argc, argv, k + 3, 1);
-  if (trials == 0 || n == 0 || reps == 0) { dprintf(2, "stensor_fem: arguments must be positive\n"); return 2; }
+  if (trials == 0 || n == 0 || reps == 0) { dprintf(2, "small_tensor_fem: arguments must be positive\n"); return 2; }
   double *xs = malloc(12 * n * sizeof(double));
   double *tab = malloc(52 * sizeof(double));
   double *out = malloc(12 * n * sizeof(double));
-  if (!xs || !tab || !out) { dprintf(2, "stensor_fem: out of memory\n"); return 2; }
+  if (!xs || !tab || !out) { dprintf(2, "small_tensor_fem: out of memory\n"); return 2; }
   mk_nodes(xs, n, seed);
   mk_table(tab);
   for (unsigned long i = 0; i < 12 * n; i++) out[i] = 0.0;
@@ -142,11 +142,11 @@ int main(int argc, char **argv) {
     uint64_t dt = now_ns() - t0;
     if (trial == 0 || dt < best) best = dt;
   }
-  print_line("stensor_fem", n, (double)best / (double)reps / (double)(n * Q));
+  print_line("small_tensor_fem", n, (double)best / (double)reps / (double)(n * Q));
   double c = checksum(out, 12 * n);
   uint64_t bits;
   memcpy(&bits, &c, sizeof bits);
-  dprintf(2, "guard stensor_fem %llu\n", (unsigned long long)bits);
+  dprintf(2, "guard small_tensor_fem %llu\n", (unsigned long long)bits);
   free(xs); free(tab); free(out);
   return 0;
 }

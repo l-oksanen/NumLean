@@ -1,9 +1,9 @@
 {
-  "c": ".lake/build/ir/Benchmarks/STensor/FemQuad.c",
+  "c": ".lake/build/ir/Benchmarks/SmallTensor/FemQuad.c",
   "groups": [
     {
-      "name": "stensor fem v4 loops",
-      "functions": ["Fin_foldl_loop___at___00Benchmarks_STensor_FemQuad_V4_femQuad_spec__"],
+      "name": "small tensor fem v4 loops",
+      "functions": ["Fin_foldl_loop___at___00Benchmarks_SmallTensor_FemQuad_V4_femQuad_spec__"],
       "exclude": ["_boxed$", "_init_"],
       "scope": "function",
       "forbidden": ["lean_apply*", "lean_alloc_closure", "lean_unbox_float*"],
