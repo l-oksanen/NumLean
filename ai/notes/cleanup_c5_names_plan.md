@@ -198,6 +198,34 @@ Workflow-step-build: changed
 **Exit criterion:** builds with no new warnings; `STensor` occurs nowhere in the repository outside `ai/notes/`
 (search, case-sensitive, also `stensor`); tests pass; STensor benchmarks build.
 
+### Done (Phase 4)
+
+Old → new (input for Phase 5):
+
+- `NumLean.STensor` (type and namespace, every `STensor.X`) → `NumLean.SmallTensor`;
+- `STensorOps` (and its fields) → `SmallTensorOps`;
+- `NumLean.STensor.Float64` / `Float32` and their `instSTensorOps` → `NumLean.SmallTensor.Float64` / `Float32` and
+  `instSmallTensorOps`;
+- `instSTensorOpsRat`, `instSTensorOpsAdaptiveFloat` → `instSmallTensorOpsRat`, `instSmallTensorOpsAdaptiveFloat`;
+- `generate_stensor_family`, `generate_stensor_flat_writer` → `generate_small_tensor_family`,
+  `generate_small_tensor_flat_writer`;
+- the modules `NumLean.Data.STensor[.*]` → `NumLean.Data.SmallTensor[.*]`;
+- `Tests.STensor*` → `Tests.SmallTensor*`;
+- the exes `stensorFemBenchmark`, `stensorP2PBenchmark` → `smallTensorFemBenchmark`, `smallTensorP2PBenchmark`;
+- the bench and kernel labels `stensor_fem`, `stensor_p2p` → `small_tensor_fem`, `small_tensor_p2p`;
+- downstream rule: replace `STensor` → `SmallTensor` and `generate_stensor_` → `generate_small_tensor_`.
+
+Settled choices:
+
+- The notes `ai/notes/stensor_plan.md` and `stensor_v2_plan.md` keep their names; pointers to them from code and docs
+  read "the small-tensor v2 plan in `ai/notes/`".
+- The two perf records were renamed with their names rewritten and their numbers, times and commits kept.
+- The codegen specs were checked against the new mangled names.
+- Lines were not rewrapped.
+
+Build: `lake build NumLeanAll Tests smallTensorFemBenchmark smallTensorP2PBenchmark adaptiveFloatDetBenchmark`: 7652
+jobs, no errors, no warnings; `lake test` passes. A search for `STensor`/`stensor` outside `ai/notes/` finds nothing.
+
 ## Phase 5: Downstream table
 
 - `## Downstream renames` in this note: every public name changed by this plan and by the removal and dedup plans
