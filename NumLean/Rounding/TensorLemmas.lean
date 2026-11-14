@@ -2,7 +2,9 @@ module
 
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.Internal.Products
+public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Mathlib.Analysis.Backward
+public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
 
@@ -14,7 +16,7 @@ The consequences of the entrywise bounds of `NumLean/Rounding/Tensor.lean`. The 
 `matMul_sup_error_le` (Mathlib's elementwise norm) and `matMul_frobenius_error_le` (Frobenius norm),
 each with the underflow term scaled by the size of the result. The backward forms `dot_backward`
 (`fl(x·y) = (x+Δx)·y + e`) and `matVecMul_backward` (`fl(Ax) = (A+ΔA)x + e`) perturb the first
-operand entrywise relatively. The Euclidean norms are the `ℓ²` norms of
+operand entrywise relatively. The finite-entry laws of `Tensor.maxEntry` and `Tensor.minEntry` (`isFinite_maxEntry`, `toReal_le_toReal_maxEntry`, `exists_toReal_maxEntry_eq` and the min versions) are here too: they need `LawfulRoundingROps`. The Euclidean norms are the `ℓ²` norms of
 `toLp 2 v : EuclideanSpace ℝ I`.
 -/
 
@@ -229,5 +231,101 @@ theorem matMul_frobenius_error_le (A : Tensor R (I × J))
 end Frobenius
 
 end MatMul
+
+section MaxEntry
+
+variable {K Ks : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+  [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] {n : ℕ} (x : Tensor K (Fin (n + 1)))
+
+variable [ToReal K] [LawfulRoundingROps K]
+
+/-- `Rounding.foldl_max_spec` at `ROps.max` and the entries of a nonempty vector: the fold of
+`maxEntry` is finite, bounds every entry and is attained. -/
+private theorem maxEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ROps.IsFinite x.maxEntry ∧ toReal x[0] ≤ toReal x.maxEntry ∧
+      (∀ i : Fin n, toReal x[i.succ] ≤ toReal x.maxEntry) ∧
+      (toReal x.maxEntry = toReal x[0] ∨ ∃ i : Fin n, toReal x.maxEntry = toReal x[i.succ]) :=
+  maxEntry_eq_foldl x ▸ Rounding.foldl_max_spec (toReal := toReal) (IsFinite := (ROps.IsFinite ·))
+    LawfulRoundingROps.isFinite_max LawfulRoundingROps.toReal_max (fun i => x[i.succ])
+    (fun i => hx _) _ (hx 0)
+
+theorem isFinite_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ROps.IsFinite x.maxEntry :=
+  (maxEntry_spec x hx).1
+
+theorem toReal_le_toReal_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
+    toReal x[i] ≤ toReal x.maxEntry := by
+  obtain ⟨-, h0, hall, -⟩ := maxEntry_spec x hx
+  refine Fin.cases ?_ (fun i => ?_) i
+  · exact h0
+  · exact hall i
+
+theorem exists_toReal_maxEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] := by
+  obtain ⟨-, -, -, h⟩ := maxEntry_spec x hx
+  rcases h with h | ⟨i, hi⟩
+  · exact ⟨0, h⟩
+  · exact ⟨i.succ, hi⟩
+
+
+/-- `Rounding.foldl_max_spec` on the negated entries: `minEntry` is finite, below every entry
+and attained. -/
+private theorem minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ROps.IsFinite x.minEntry ∧ toReal x.minEntry ≤ toReal x[0] ∧
+      (∀ i : Fin n, toReal x.minEntry ≤ toReal x[i.succ]) ∧
+      (toReal x.minEntry = toReal x[0] ∨ ∃ i : Fin n, toReal x.minEntry = toReal x[i.succ]) := by
+  have hneg : ∀ i : Fin (n + 1), ROps.IsFinite (-x[i]) := fun i =>
+    LawfulRoundingROps.isFinite_neg.2 (hx i)
+  have H : ∀ F : K, F = Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) →
+      ROps.IsFinite F ∧ toReal (-x[0]) ≤ toReal F ∧
+        (∀ i : Fin n, toReal (-x[i.succ]) ≤ toReal F) ∧
+        (toReal F = toReal (-x[0]) ∨ ∃ i : Fin n, toReal F = toReal (-x[i.succ])) := by
+    intro F hF
+    subst hF
+    exact Rounding.foldl_max_spec (toReal := toReal)
+      (IsFinite := (ROps.IsFinite ·)) LawfulRoundingROps.isFinite_max
+      LawfulRoundingROps.toReal_max (fun i : Fin n => -x[i.succ]) (fun i => hneg _) _ (hneg 0)
+  have hH := H _ rfl
+  rw [minEntry_eq_neg_foldl]
+  generalize Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) = F at hH
+  obtain ⟨hf, h0, hall, hor⟩ := hH
+  have hn : ∀ i : Fin (n + 1), toReal (-x[i]) = -toReal x[i] := fun i =>
+    LawfulRoundingROps.toReal_neg (hx i)
+  have hF : toReal (-F) = -toReal F := LawfulRoundingROps.toReal_neg hf
+  have hn0 : toReal (-x[0]) = -toReal x[0] := LawfulRoundingROps.toReal_neg (hx 0)
+  rw [hn0] at h0 hor
+  refine ⟨LawfulRoundingROps.isFinite_neg.2 hf, ?_, fun i => ?_, ?_⟩
+  · rw [hF]; linarith
+  · have := hall i
+    rw [hn] at this
+    rw [hF]; linarith
+  · rcases hor with h | ⟨i, hi⟩
+    · left
+      rw [hF, h]
+      ring
+    · right
+      refine ⟨i, ?_⟩
+      rw [hF, hi, hn]
+      ring
+
+theorem isFinite_minEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ROps.IsFinite x.minEntry :=
+  (minEntry_spec x hx).1
+
+theorem toReal_minEntry_le_toReal (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
+    toReal x.minEntry ≤ toReal x[i] := by
+  obtain ⟨-, h0, hall, -⟩ := minEntry_spec x hx
+  refine Fin.cases ?_ (fun i => ?_) i
+  · exact h0
+  · exact hall i
+
+theorem exists_toReal_minEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+    ∃ i : Fin (n + 1), toReal x.minEntry = toReal x[i] := by
+  obtain ⟨-, -, -, h⟩ := minEntry_spec x hx
+  rcases h with h | ⟨i, hi⟩
+  · exact ⟨0, h⟩
+  · exact ⟨i.succ, hi⟩
+
+end MaxEntry
 
 end NumLean.Tensor

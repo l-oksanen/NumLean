@@ -130,6 +130,7 @@ public import NumLean.Rounding.Instances
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.Scalar
 public import NumLean.Rounding.ScalarLemmas
+public import NumLean.Rounding.SmallTensorLemmas
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.TensorLemmas
 public import NumLean.Scalar.Internal.FloatModel

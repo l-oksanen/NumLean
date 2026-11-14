@@ -3,6 +3,7 @@ module
 public import NumLean.Algorithms.LogSumExp
 public import NumLean.Rounding.ElementaryFnLemmas
 public import NumLean.Rounding.ScalarLemmas
+public import NumLean.Rounding.TensorLemmas
 public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section

@@ -345,3 +345,72 @@ later step of this phase moves them.
 
 `DoubleDouble` and `AdaptiveFloat` keep importing rounding modules: `twoSum`, `twoProd` and `IEEEBinary.toRat`
 are rounding material (error-free transformations and the exact value of a float), not scalar code.
+
+## Rounding outside Rounding/
+
+Exit criterion of Phase 1: outside `NumLean/Rounding/` no declaration has `Rounding` or an error bound in its
+statement. Only the type counts, not docstrings or proofs.
+
+**Search.** `lake env lean /tmp/scr/Exit.lean` (the script is below) walks the environment of `NumLean`, skips the
+modules `NumLean.Rounding.*`, and lists every constant whose type mentions `unitRoundoff`, `underflowBound`, a name
+`NumLean.Rounding.*`, `NumLean.LawfulRounding*`, `NumLean.ElementaryFnAccuracy*`, `NumLean.IEEEBinary*`,
+`cmulRelErr`, `cmulAbsErr` or `cdotAbsErr`, or whose name contains `_error_le` or ends in `_backward`. It writes
+`module :: name :: mentioned names` to `/tmp/scr/exit_hits.txt`.
+
+```lean
+import NumLean
+import Lean
+open Lean Elab Command Meta
+
+/-- constants mentioned in a type -/
+def mentions (e : Expr) : NameSet := e.foldConsts {} fun c s => s.insert c
+
+def isRoundingName (n : Name) : Bool :=
+  let s := n.toString
+  s == "NumLean.unitRoundoff" || s == "NumLean.underflowBound" ||
+  s.startsWith "NumLean.Rounding." || s.startsWith "NumLean.LawfulRounding" ||
+  s.startsWith "NumLean.ElementaryFnAccuracy" || s.startsWith "NumLean.IEEEBinary" ||
+  s.startsWith "NumLean.cmul" || s.startsWith "NumLean.cdotAbsErr"
+
+run_cmd do
+  let env ← getEnv
+  let mut hits : Array String := #[]
+  for (n, ci) in env.constants.map₁.toList do
+    if n.isInternal || n.isImplementationDetail then continue
+    if n.toString.contains '_' && (n.toString.splitOn "._").length > 1 && (n.toString.splitOn "._proof").length > 1 then continue
+    let some i := env.getModuleIdxFor? n | continue
+    let m := env.header.moduleNames[i.toNat]!.toString
+    if !m.startsWith "NumLean." || m.startsWith "NumLean.Rounding." then continue
+    let ms := mentions ci.type
+    let why := ms.toList.filter isRoundingName
+    let nm := n.toString
+    let bound := nm.endsWith "_error_le" || nm.endsWith "_backward" || (nm.splitOn "_error_le").length > 1
+    if !why.isEmpty || bound then
+      hits := hits.push s!"{m} :: {n} :: {why.take 3}"
+  let sorted := hits.qsort (· < ·)
+  IO.FS.writeFile "/tmp/scr/exit_hits.txt" ("\n".intercalate sorted.toList)
+```
+
+**Moves** (statements unchanged; each checked by comparing the stored type before and after, up to the hygiene
+names of the instance binders and the auto-generated `_proof_N` constants):
+- `Data/Tensor/MaxEntry.lean` → `Rounding/TensorLemmas.lean`: the `[LawfulRoundingROps K]` part of `MaxEntry`,
+  `Tensor.isFinite_maxEntry`, `toReal_le_toReal_maxEntry`, `exists_toReal_maxEntry_eq`, `isFinite_minEntry`,
+  `toReal_minEntry_le_toReal`, `exists_toReal_minEntry_eq` and the private `maxEntry_spec`, `minEntry_spec`. Their only
+  users are `Rounding/` (`AlgorithmsLemmas`, `Internal/LogSumExp`) and tests; the exact part of
+  `Algorithms/LogSumExp.lean` uses none of them. `MaxEntry.lean` keeps `maxEntry`, `minEntry`, their folds and the
+  exact-model laws, and no longer imports a `Rounding` module.
+- `Data/SmallTensor/Elementwise.lean` → new `Rounding/SmallTensorLemmas.lean`: `SmallTensor.isFinite_getElem_min`,
+  `toReal_getElem_min`, `isFinite_getElem_max`, `toReal_getElem_max`, `isFinite_getElem_abs`, `toReal_getElem_abs`.
+  Their users are tests only. `Elementwise.lean` no longer imports a `Rounding` module.
+
+**Exceptions** (the search lists exactly these after the moves):
+- `NumLean/Mathlib/Rounding/**` (`SumTree`, `Nonoverlapping`, `BinaryFormat`, `ErrorFreeGrid`, `SumOrders`, `Model`,
+  `Gamma`, `Approx`, `Loop`, `Kernels`, `DoubleWord`): the pure-ℝ toolkit, which stays by the Phase 1 text.
+- `NumLean/Data/Scalars/DoubleDouble/**` (`Basic`, `Add`, `Mul`) and `NumLean/Data/Scalars/AdaptiveFloat/**`
+  (`Basic`, `Check`, `Det`, `Grow`, `InputRange`, `Mul`, `Scalar`, `Sign`, `Sum`, `Within`): scalars whose
+  specification is a rounding bound (`IEEEBinary`, `unitRoundoff`, `twoSum_spec`, …). They keep importing
+  `Rounding/` (`twoSum`, `twoProd`, `IEEEBinary.toRat` are rounding material); Phase 2 places them with `Scalar/`.
+- `NumLean/Data/Tensor/Algebra/ToRn.lean`: `Tensor.toCn_apply_eq_toRn` and `Tensor.toRn_zero`. Both take
+  `[LawfulRoundingROps K]` only because it is the class that provides `toReal 0 = 0` for a real storage scalar;
+  the exact image `toRn` stays with the other `toRn` lemmas, and changing the class would change the statements.
+  Phase 2 decides whether they use a smaller class.
