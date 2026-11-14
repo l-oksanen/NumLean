@@ -182,7 +182,7 @@ for the position in the linearization); `NumLean.Prod.lt_mk`, `NumLean.Prod.le_m
 - Downstream warning: `<`/`≤` on a product of `ℕ`, `ℤ`, … still type-checks downstream but now means Mathlib's
   componentwise order. Phase 5 must flag this in the table, and downstream must search for such uses by hand.
 
-## Phase 4: `STensor` → `SmallTensor`
+## Phase 4: `STensor` → `SmallTensor` [done]
 
 Workflow-step-build: changed
 
@@ -222,6 +222,13 @@ Settled choices:
 - The two perf records were renamed with their names rewritten and their numbers, times and commits kept.
 - The codegen specs were checked against the new mangled names.
 - Lines were not rewrapped.
+- The `NumLean/Interfaces/README.md` lines for these names were updated in this phase (names, articles, the plan
+  pointer), so Phase 5's README item needs no further `SmallTensor` edit.
+
+Open (not blocking; for a later prose pass): two docstrings in `Benchmarks/SmallTensor/FemQuad.lean` (lines 35 and
+306) still say "an `SmallTensor`"; they should say "a". The per-file names-only diffs against the old files were
+not run (neither by the steps nor by the gate); the evidence is the build, the tests, the codegen spec checks and
+the empty search.
 
 Build: `lake build NumLeanAll Tests smallTensorFemBenchmark smallTensorP2PBenchmark adaptiveFloatDetBenchmark`: 7652
 jobs, no errors, no warnings; `lake test` passes. A search for `STensor`/`stensor` outside `ai/notes/` finds nothing.
