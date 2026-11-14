@@ -237,11 +237,13 @@ jobs, no errors, no warnings; `lake test` passes. A search for `STensor`/`stenso
 
 - `## Downstream renames` in this note: every public name changed by this plan and by the removal and dedup plans
   (old → new, or "removed, use …"), in a form that can be applied with search-and-replace. `STensor` → `SmallTensor` is one line of the
-  table (about 1,400 occurrences each in SciLeanFMM and SciLeanAMR, 8 in SciLeanFEM). For Phase 2 the
-  24 downstream lines of S7 are listed with their files (SciLeanFEM, SciLean; from the finding, rechecked by a
-  read-only search of the downstream repositories). The Phase 2 rule is one line: `Interfaces.Algebra.X` → `X`
-  (drop the qualifier, and delete `open … Interfaces.Algebra`); see `### Done (Phase 2)`.
-- `NumLean/Interfaces/README.md`: the names it lists follow (the README's restructuring is the docs plan's).
+  table (729 occurrences in SciLeanFMM, 348 in NumLeanSparse, 18 in SciLeanFEM, 4 in SciLeanGeometry, none elsewhere; see
+  `#### Phase 4: occurrence counts`). For Phase 2 the 26 downstream lines are listed with their files (S7's 24 in SciLean,
+  SciLeanFEM and NumLeanOpenCL, plus 2 in NumLeanSparse; the 2 NumLeanSpecialFunctions docstring lines name that repository's own
+  modules and stay). The Phase 2 rule is one line: `Interfaces.Algebra.X` → `X` (drop the qualifier, and delete
+  `open … Interfaces.Algebra`; the pasteable perl form is in the Phase 2 row of `### Names plan (C5c)`); see `### Done (Phase 2)`.
+- `NumLean/Interfaces/README.md`: the names it lists follow (the README's restructuring is the docs plan's); the one stale
+  name, `Complex32/Kernel.lean` → `Complex32/CNames.lean`, is fixed.
 - No downstream edits in this plan.
 
 **Exit criterion:** the table is complete (every old name of the table is absent from NumLean; every new name
