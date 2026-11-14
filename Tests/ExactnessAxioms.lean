@@ -158,7 +158,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
 
 /-! ## Phase 2: double-double -/
 
-#guard_axioms NumLean.DoubleDouble.toReal_ofFloat
+#guard_axioms NumLean.DoubleDouble.eval_ofFloat
   NumLean.DoubleDouble.isNormalized_ofFloat
   NumLean.DoubleDouble.IsNormalized.abs_lo_le
   NumLean.DoubleDouble.normalize_spec

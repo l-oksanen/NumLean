@@ -699,8 +699,8 @@ example : 3 ≤ IEEEBinary.precision Float32 := by
 `5 · 2⁻¹⁰⁶ / (1 - 2⁻⁵¹)`. -/
 example {x y : DoubleDouble Float} (hx : x.IsNormalized) (hy : y.IsNormalized)
     (hover : 2 * (|toReal x.hi| + |toReal y.hi|) ≤ IEEEBinary.maxFinite Float) :
-    (x.add y).IsNormalized ∧ |(x.add y).toReal - (x.toReal + y.toReal)| ≤
-      5 * 2 ^ (-106 : ℤ) / (1 - 2 ^ (-51 : ℤ)) * |x.toReal + y.toReal| := by
+    (x.add y).IsNormalized ∧ |(x.add y).eval - (x.eval + y.eval)| ≤
+      5 * 2 ^ (-106 : ℤ) / (1 - 2 ^ (-51 : ℤ)) * |x.eval + y.eval| := by
   have hp : 3 ≤ IEEEBinary.precision Float := by
     unfold IEEEBinary.precision
     decide +kernel

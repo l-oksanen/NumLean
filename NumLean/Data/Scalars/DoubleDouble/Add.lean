@@ -84,7 +84,7 @@ theorem add_spec_of_not_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDoub
     let z := x.add y
     let u := unitRoundoff F
     z.IsNormalized ∧
-      |z.toReal - (x.toReal + y.toReal)| ≤ 5 * u ^ 2 / (1 - 4 * u) * |x.toReal + y.toReal| := by
+      |z.eval - (x.eval + y.eval)| ≤ 5 * u ^ 2 / (1 - 4 * u) * |x.eval + y.eval| := by
   dsimp only
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
   have hu8 : unitRoundoff F ≤ 1 / 8 :=
@@ -139,7 +139,7 @@ theorem add_spec_of_not_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDoub
   obtain ⟨hn, hval⟩ := normalize_spec (x := ⟨vh, tl + vl⟩) hvhf hwf hord2 (hover2.trans hover)
   refine ⟨hn, ?_⟩
   rw [hval]
-  have hxy : x.toReal + y.toReal = toReal x.hi + toReal y.hi + toReal x.lo + toReal y.lo := by
+  have hxy : x.eval + y.eval = toReal x.hi + toReal y.hi + toReal x.lo + toReal y.lo := by
     show toReal x.hi + toReal x.lo + (toReal y.hi + toReal y.lo) = _
     ring
   rw [hxy]
@@ -157,7 +157,7 @@ theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F
     let z := x.add y
     let u := unitRoundoff F
     z.IsNormalized ∧
-      |z.toReal - (x.toReal + y.toReal)| ≤ 5 * u ^ 2 / (1 - 4 * u) * |x.toReal + y.toReal| := by
+      |z.eval - (x.eval + y.eval)| ≤ 5 * u ^ 2 / (1 - 4 * u) * |x.eval + y.eval| := by
   dsimp only
   have hp1 : 1 ≤ precision F := by omega
   have hu0 : 0 < unitRoundoff F := unitRoundoff_pos
@@ -235,7 +235,7 @@ theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F
       have : toReal vh = toReal (sh + (sl + th)) := rfl
       linarith
     rw [this, abs_neg]; exact he
-  have hxy : x.toReal + y.toReal = toReal sh + toReal th + toReal tl := by
+  have hxy : x.eval + y.eval = toReal sh + toReal th + toReal tl := by
     show toReal x.hi + toReal x.lo + (toReal y.hi + toReal y.lo) = _
     rw [hshv]; linarith
   have hthsh := abs_add_le (toReal sh) (toReal th)
@@ -294,7 +294,7 @@ theorem add_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
     let z := x.add y
     let u := unitRoundoff F
     z.IsNormalized ∧
-      |z.toReal - (x.toReal + y.toReal)| ≤ 5 * u ^ 2 / (1 - 4 * u) * |x.toReal + y.toReal| := by
+      |z.eval - (x.eval + y.eval)| ≤ 5 * u ^ 2 / (1 - 4 * u) * |x.eval + y.eval| := by
   by_cases hex : Rounding.IsBinaryFloat (precision F) (emin F) (toReal x.hi + toReal y.hi)
   · exact add_spec_of_isBinaryFloat hp hx hy hover hex
   · exact add_spec_of_not_isBinaryFloat hp hx hy hover hex

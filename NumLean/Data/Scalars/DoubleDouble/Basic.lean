@@ -38,27 +38,26 @@ variable {F : Type} [ROps F] [IEEEBinary F]
 /-- A float as a double-double. -/
 @[inline] def ofFloat (a : F) : DoubleDouble F := ⟨a, 0⟩
 
-/-- The exact value `hi + lo`. Protected, so that `toReal` in this namespace is `NumLean.toReal`. The
-body spells it out, because inside its own definition `toReal` is the recursive reference. -/
-protected noncomputable def toReal (x : DoubleDouble F) : ℝ :=
+/-- The exact value `hi + lo`. -/
+noncomputable def eval (x : DoubleDouble F) : ℝ :=
   NumLean.toReal x.hi + NumLean.toReal x.lo
 
 /-- Double-word number: finite parts, and `hi` is a nearest float of `hi + lo`. -/
 def IsNormalized (x : DoubleDouble F) : Prop :=
   ROps.IsFinite x.hi ∧ ROps.IsFinite x.lo ∧
-    Rounding.IsNearestFloat (precision F) (emin F) x.toReal (toReal x.hi)
+    Rounding.IsNearestFloat (precision F) (emin F) x.eval (toReal x.hi)
 
 /-- Renormalization with Fast2Sum. Needs `|lo| ≤ |hi|` (`normalize_spec`). -/
 @[inline] def normalize (x : DoubleDouble F) : DoubleDouble F :=
   let st := fastTwoSum x.hi x.lo
   ⟨st.1, st.2⟩
 
-theorem toReal_ofFloat (a : F) : (ofFloat a).toReal = toReal a := by
-  simp [ofFloat, DoubleDouble.toReal, toReal_zero]
+theorem eval_ofFloat (a : F) : (ofFloat a).eval = toReal a := by
+  simp [ofFloat, DoubleDouble.eval, toReal_zero]
 
 theorem isNormalized_ofFloat {a : F} (ha : ROps.IsFinite a) : (ofFloat a).IsNormalized := by
   refine ⟨ha, isFinite_zero, ?_⟩
-  rw [toReal_ofFloat]
+  rw [eval_ofFloat]
   exact Rounding.isNearestFloat_self (isBinaryFloat_toReal a)
 
 theorem IsNormalized.abs_lo_le {x : DoubleDouble F} (h : x.IsNormalized) :
@@ -84,20 +83,20 @@ theorem normalize_spec_of_exponent_le {x : DoubleDouble F} (hhi : ROps.IsFinite 
     (hlo : ROps.IsFinite x.lo)
     (hexp : toReal x.hi = 0 ∨
       ∃ E : ℤ, (2 : ℝ) ^ E ≤ |toReal x.hi| ∧ |toReal x.lo| < 2 ^ (E + 1))
-    (hover : |x.toReal| ≤ maxFinite F) :
-    (normalize x).IsNormalized ∧ (normalize x).toReal = x.toReal := by
+    (hover : |x.eval| ≤ maxFinite F) :
+    (normalize x).IsNormalized ∧ (normalize x).eval = x.eval := by
   obtain ⟨hs, ht, hv, -⟩ := fastTwoSum_spec_of_exponent_le hhi hlo hexp hover
   refine ⟨⟨hs, ht, ?_⟩, hv⟩
   have hn := isNearestFloat_add hs
-  have hv' : (normalize x).toReal = x.toReal := hv
-  show Rounding.IsNearestFloat _ _ (normalize x).toReal (toReal (x.hi + x.lo))
+  have hv' : (normalize x).eval = x.eval := hv
+  show Rounding.IsNearestFloat _ _ (normalize x).eval (toReal (x.hi + x.lo))
   rw [hv']
   exact hn
 
 /-- `normalize` is exact on a pair with `|lo| ≤ |hi|`, and the result is normalized. -/
 theorem normalize_spec {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi) (hlo : ROps.IsFinite x.lo)
-    (hord : |toReal x.lo| ≤ |toReal x.hi|) (hover : |x.toReal| ≤ maxFinite F) :
-    (normalize x).IsNormalized ∧ (normalize x).toReal = x.toReal := by
+    (hord : |toReal x.lo| ≤ |toReal x.hi|) (hover : |x.eval| ≤ maxFinite F) :
+    (normalize x).IsNormalized ∧ (normalize x).eval = x.eval := by
   refine normalize_spec_of_exponent_le hhi hlo ?_ hover
   by_cases h0 : toReal x.hi = 0
   · exact Or.inl h0
