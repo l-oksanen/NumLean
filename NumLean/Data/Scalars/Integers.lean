@@ -11,7 +11,7 @@ namespace NumLean
 
 attribute [instance] UInt8.natCast
 
-instance : Interfaces.Algebra.SemiringOps UInt8 where
+instance : SemiringOps UInt8 where
   nsmul n x := UInt8.ofNat (n * x.toNat)
   npow n x := UInt8.ofNat (x.toNat ^ n)
 

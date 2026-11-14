@@ -9,7 +9,7 @@ public import NumLean.Interfaces.TensorAlgebra
 
 namespace NumLean.Tensor
 
-open Interfaces.Algebra Tensor TensorRingOps
+open Tensor TensorRingOps
 
 section Dot
 variable {X : Type u} {I : Type v}

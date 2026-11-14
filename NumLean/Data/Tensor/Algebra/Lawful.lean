@@ -79,11 +79,11 @@ variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
 
 @[simp]
 theorem nsmul_eq_smul (n : Nat) (x : Tensor X I) :
-    Interfaces.Algebra.AddMonoidOps.nsmul n x = (n : K) • x := rfl
+    AddMonoidOps.nsmul n x = (n : K) • x := rfl
 
 @[simp]
 theorem zsmul_eq_smul (n : Int) (x : Tensor X I) :
-    Interfaces.Algebra.AddGroupOps.zsmul n x = (n : K) • x := rfl
+    AddGroupOps.zsmul n x = (n : K) • x := rfl
 
 section Lawful
 
@@ -204,7 +204,7 @@ theorem getElem_axpy [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
 
 open scoped Bridge in
 instance instLawfulAddMonoidOps :
-    @Interfaces.Algebra.LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
+    @LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
   add_assoc := by intros; apply data_ext; intros; simp [add_assoc]
   zero_add := by intros; apply data_ext; intros; simp
   add_zero := by intros; apply data_ext; intros; simp
@@ -214,7 +214,7 @@ instance instLawfulAddMonoidOps :
 
 open scoped Bridge in
 instance instLawfulAddGroupOps :
-    @Interfaces.Algebra.LawfulAddGroupOps (Tensor X I) instAddGroupOps where
+    @LawfulAddGroupOps (Tensor X I) instAddGroupOps where
   sub_eq_add_neg := by intros; apply data_ext; intros; simp [sub_eq_add_neg]
   zsmul_zero := by intros; apply data_ext; intros; simp
   zsmul_succ := by intros; apply data_ext; intros; simp [add_mul]

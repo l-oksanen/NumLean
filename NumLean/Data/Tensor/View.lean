@@ -68,8 +68,6 @@ structure BijectiveView (X : Type u) (J : Type v) (I : Type w)
 attribute [coe] InjectiveView.toView BijectiveView.toInjectiveView
 attribute [grind ←] InjectiveView.injective BijectiveView.bijective
 
-open Interfaces.Algebra
-
 section BasicOperations
 
 variable

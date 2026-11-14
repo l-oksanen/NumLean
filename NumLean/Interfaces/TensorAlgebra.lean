@@ -18,7 +18,7 @@ layout: the instance allocates the output itself, so it never has to fill it fir
 
 namespace NumLean
 
-open Tensor Interfaces Algebra
+open Tensor
 
 /--
 Tensor algebra operations for scalar tensors `Tensor K (Fin n)` stored in `Ks`; the suffix `New` of

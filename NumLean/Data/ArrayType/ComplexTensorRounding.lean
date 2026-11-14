@@ -32,7 +32,7 @@ namespace NumLean
 
 namespace ArrayType
 
-open Tensor Interfaces Algebra IndexType
+open Tensor IndexType
 
 variable {Ks : Type} {K : Type} {R : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [ROps R]
   [ToReal R] [RCOps R K] [LawfulRoundingROps R] [LawfulRoundingRCOps K]

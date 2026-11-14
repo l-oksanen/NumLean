@@ -23,7 +23,7 @@ universe u v
 
 section Group
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 example {K : Type u} [inst : AddCommMonoid K] :
     (instAddCommMonoidOfOps : AddCommMonoid K) = inst :=
@@ -49,7 +49,7 @@ end Group
 
 section Ring
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 example {K : Type u} [inst : CommSemiring K] :
     (instCommSemiringOfOps : CommSemiring K) = inst :=
@@ -67,7 +67,7 @@ end Ring
 
 section Field
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 example {K : Type u} [inst : _root_.Field K] :
     (instFieldOfOps : _root_.Field K) = inst :=
@@ -81,7 +81,7 @@ end Field
 
 section NormedGroup
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 -- Round trips. The metric is rebuilt from the norm, so for an arbitrary Mathlib normed group only
 -- the norm and the algebra come back definitionally; for `ℝ` the whole structure does (see
@@ -103,7 +103,7 @@ end NormedGroup
 
 section NormedRing
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 -- Round trip: the metric is rebuilt from the norm (see `instNormedAddCommGroupOfOps`).
 example {K : Type v} [inst : NormedCommRing K] :
@@ -122,7 +122,7 @@ end NormedRing
 
 section NormedField
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 -- Round trip: the metric is rebuilt from the norm (see `instNormedAddCommGroupOfOps`).
 example {K : Type v} [inst : NormedField K] :
@@ -141,7 +141,7 @@ end NormedField
 
 section NormedAlgebra
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 example {K : Type u} {A : Type v} [instK : NormedField K] [instA : NormedCommRing A]
     [inst : NormedAlgebra K A] :
@@ -163,7 +163,7 @@ end NormedAlgebra
 
 section Module
 
-open NumLean.Bridge NumLean.Interfaces.Algebra
+open NumLean.Bridge
 
 example {K : Type u} {X : Type v} [instK : CommSemiring K] [instX : AddCommMonoid X]
     [inst : Module K X] : (instModuleOfOps : Module K X) = inst :=

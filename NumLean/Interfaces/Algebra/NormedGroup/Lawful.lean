@@ -26,7 +26,6 @@ instance (priority := 50) instLawfulNormedAddGroupOpsOfNormedAddCommGroup {E : T
 
 namespace Bridge
 
-open Interfaces.Algebra
 
 /-! The Mathlib norm and metric of a NumLean normed type are *defined* from `toReal ∘ rnorm`:
 `‖x‖ := toReal (rnorm x)` and `dist x y := toReal (rnorm (x - y))`, the convention of Mathlib's `ℝ`,

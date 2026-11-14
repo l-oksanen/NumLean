@@ -39,7 +39,7 @@ scalars (`MatrixRounding.lean`).
 
 namespace NumLean.Tensor
 
-open Interfaces.Algebra Tensor IndexType TensorRingOps
+open Tensor IndexType TensorRingOps
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {I J L S : Type*} {nI nJ nL nS : Nat}

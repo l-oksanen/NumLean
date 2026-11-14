@@ -252,7 +252,6 @@ theorem underflowBound_eq_zero : underflowBound R = 0 := by
   rw [underflowBound, toReal_minSubnormal, zero_div]
 
 open scoped Bridge in
-open Interfaces.Algebra in
 /-- Decimal literals are exact in the exact model. -/
 theorem toReal_ofScientific (m : ℕ) (s : Bool) (e : ℕ) :
     toReal (OfScientific.ofScientific m s e : R) = scientificValue m s e := by

@@ -12,7 +12,6 @@ There is no separate `ModuleOps` class: the computational operation for a module
 
 namespace NumLean
 
-open Interfaces.Algebra
 
 class LawfulModuleOps (K : Type u) (X : Type v) [One K] [Mul K] [Zero K] [Add K]
     [AddMonoidOps X] [SMul K X] : Prop where

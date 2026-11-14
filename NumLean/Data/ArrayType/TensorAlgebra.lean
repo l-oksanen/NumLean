@@ -38,7 +38,7 @@ namespace NumLean
 
 namespace ArrayType
 
-open Tensor Interfaces Algebra
+open Tensor
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [RingOps K]
 
@@ -374,7 +374,6 @@ theorem getElem_tensorGemmNew_eq_foldl [Star K] {an bn : Nat} {rb ri rj rk : Ran
 
 end ArrayType
 
-open Interfaces Algebra in
 /-- The tensor algebra operations on every storage of scalars. Low priority: storage-specific
 instances (the `Complex64` native kernels) take precedence. -/
 instance (priority := low) instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
@@ -391,7 +390,6 @@ instance (priority := low) instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [
   tensorGemvNew := ArrayType.tensorGemvNew
   tensorGemmNew := ArrayType.tensorGemmNew
 
-open Interfaces Algebra in
 /-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no exact lawful
 instance for `Buffer` storages (see the rounding laws). -/
 instance instLawfulTensorRingOpsArray {K : Type} [HasDefaultFlatRepr K (Array K)] [RingOps K]

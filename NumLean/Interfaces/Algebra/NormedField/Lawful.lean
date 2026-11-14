@@ -13,7 +13,6 @@ instance (priority := 50) instLawfulNormedFieldOpsOfNormedField {K : Type v}
 
 namespace Bridge
 
-open Interfaces.Algebra
 
 @[hierarchy_graph]
 scoped instance (priority := 30) instNormedFieldOfOps {R K} [RNorm K R] [FieldOps K]

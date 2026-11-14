@@ -37,7 +37,7 @@ since a complex product is not one rounding.
 
 namespace NumLean
 
-open Tensor Interfaces Algebra IndexType
+open Tensor IndexType
 
 /-- Componentwise error bounds of the `TensorRingOps` kernels over a real scalar `R`, against the
 exact real results; see the module docstring. -/
