@@ -4,7 +4,7 @@ public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 @[expose] public section
 
 /-!
-# The error analysis of double-word addition, over `ℝ`
+# The error analysis of double-word addition and multiplication, over `ℝ`
 
 Pure real analysis for `DoubleDouble.add` (`Data/Scalars/DoubleDouble/Add.lean`), the accurate
 double-word addition `AccurateDWPlusDW` of Joldes–Muller–Popescu 2017 (Algorithm 6). For
@@ -26,6 +26,12 @@ double-word addition `AccurateDWPlusDW` of Joldes–Muller–Popescu 2017 (Algor
   `accurateDWPlusDW_lattice` (with cancellation, `|sh| < 2 |th|`, `sh` lies on a lattice `2^t ℤ`
   with `|th| < 2^(t+1)`) and `accurateDWPlusDW_exact_of_lattice` (then `sh + th` is a float and the
   last Fast2Sum satisfies the exponent condition, so the result is exact).
+
+The error bookkeeping of the double-word products `DoubleDouble.mulF` (`DWTimesFP3`, Algorithm 9) and
+`DoubleDouble.mul` (`DWTimesDW3`, Algorithm 12) of `Data/Scalars/DoubleDouble/Mul.lean` is at the end
+of the file: `dwTimesFP3_bound_t`, `dwTimesFP3_bound_e` (the two roundings of `mulF`) and
+`dwTimesDW3_bound_tl0`, `_tl1`, `_cl2`, `_cl3` (the four roundings of `mul`, one after the other) and
+`dwTimesDW3_bound_final` (the arithmetic of the last step).
 
 The rounding hypotheses are the standard model `|RN(t) - t| ≤ u |t|` of an addition, which holds
 with subnormals too, the exact identities of TwoSum and Fast2Sum, and, in the exact case, the grid
@@ -63,12 +69,15 @@ theorem IsBinaryFloat.abs_add_abs_le_of_not_isBinaryFloat_add {a b : ℝ}
 rounded addition and the exact identities of TwoSum and Fast2Sum. -/
 
 private theorem u_pow_le {u : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8) :
-    u ^ 2 ≤ 1 / 64 ∧ u ^ 3 ≤ 1 / 512 ∧ u ^ 4 ≤ 1 / 4096 := by
+    u ^ 2 ≤ 1 / 64 ∧ u ^ 3 ≤ 1 / 512 ∧ u ^ 4 ≤ 1 / 4096 ∧ u ^ 5 ≤ 1 / 32768 ∧
+      u ^ 6 ≤ 1 / 262144 := by
   have h2 := pow_le_pow_left₀ hu0.le hu8 2
   have h3 := pow_le_pow_left₀ hu0.le hu8 3
   have h4 := pow_le_pow_left₀ hu0.le hu8 4
-  norm_num at h2 h3 h4
-  exact ⟨h2, h3, h4⟩
+  have h5 := pow_le_pow_left₀ hu0.le hu8 5
+  have h6 := pow_le_pow_left₀ hu0.le hu8 6
+  norm_num at h2 h3 h4 h5 h6
+  exact ⟨h2, h3, h4, h5, h6⟩
 
 /-- The sum of the low-order terms: `|sl + th| ≤ u (4 + 3 u) A`, so `c = RN(sl + th)` cannot
 overflow (`|sl + th| ≤ |a| + |b|`). -/
@@ -141,7 +150,7 @@ theorem accurateDWPlusDW_bound_tl_vl {u a b α β sh sl th tl c vl : ℝ} (hu0 :
     (hvl : |vl| ≤ u * |sh + c|) : |tl + vl| ≤ |a| + |b| := by
   obtain ⟨-, htl', -, -⟩ := accurateDWPlusDW_bound_c hu0 hu8 hab hα hβ hsl ht htl
   obtain ⟨-, -, hshc, -⟩ := accurateDWPlusDW_bound_v hu0 hu8 hab hα hβ hs hsl ht htl hc
-  obtain ⟨h2, h3, h4⟩ := u_pow_le hu0 hu8
+  obtain ⟨h2, h3, h4, -⟩ := u_pow_le hu0 hu8
   have hA := abs_nonneg (a + b)
   have hvl' := hvl.trans (mul_le_mul_of_nonneg_left hshc hu0.le)
   have hk : 3 * u ^ 2 + u * (1 + 3 * u + u ^ 2 * (7 + 3 * u)) ≤ 1 := by nlinarith
@@ -460,5 +469,186 @@ theorem accurateDWPlusDW_bound_exact {u sh th tl vh vl w : ℝ} (hu0 : 0 < u) (h
       have : |w - (tl + vl)| ≤ 2 * u ^ 2 * A := by nlinarith
       exact mul_le_mul_of_nonneg_right this h4.le
     linarith
+
+/-! ### The error bookkeeping of `DWTimesFP3` and `DWTimesDW3`
+
+The double-word products `DoubleDouble.mulF` (JMP 2017, Algorithm 9, `DWTimesFP3`) and
+`DoubleDouble.mul` (Algorithm 12, `DWTimesDW3`) of `Data/Scalars/DoubleDouble/Mul.lean`, in ℝ.
+`P = a y` (resp. `M = |a b|`) is the exact product of the high parts, `η ≤ u³ M` the absolute
+underflow error of an FMA, `u ≤ 1/8`. With `αβ = α β`, `aβ = a β`, `αb = α b` the exact products
+and `e0 = tl0 - αβ`, `e1 = tl1 - (aβ + tl0)`, `e2 = cl2 - (αb + tl1)`, `e3 = cl3 - (cl1 + cl2)` the
+rounding errors, the lemmas bound them one after the other (each bound is needed to know that the
+next operation does not overflow). `dwTimesFP3_bound_t`, `dwTimesFP3_bound_e` are for `mulF`;
+`dwTimesDW3_bound_tl0`, `_tl1`, `_cl2`, `_cl3` and `_final` for `mul`. -/
+
+
+/-- The first step of `DWTimesFP3`: with `P = a y`, `(ch, cl1) = twoProd a y` (`ch + cl1 = P`,
+`|cl1| ≤ u |ch|`) and `|α y| ≤ u |P|`, the sum `t = α y + cl1` of the low-order FMA is small,
+`(1 - u) |t| ≤ u (2 - u) |P|`, and `ch` is within `1 ± u` of `P`. -/
+theorem dwTimesFP3_bound_t {u P αy ch cl1 : ℝ} (hu0 : 0 < u) (hu4 : u ≤ 1 / 4)
+    (hsum : ch + cl1 = P) (h1 : |cl1| ≤ u * |ch|) (h3 : |αy| ≤ u * |P|) :
+    (1 - u) * |αy + cl1| ≤ u * (2 - u) * |P| ∧ (1 - u) * |ch| ≤ |P| ∧ |P| ≤ (1 + u) * |ch| := by
+  have hch1 : (1 - u) * |ch| ≤ |P| := by
+    have : |ch| ≤ |P| + |cl1| := by
+      calc |ch| = |P - cl1| := by rw [← hsum]; ring_nf
+        _ ≤ |P| + |cl1| := abs_sub _ _
+    nlinarith [abs_nonneg ch]
+  have hch2 : |P| ≤ (1 + u) * |ch| := by
+    rw [← hsum]
+    calc |ch + cl1| ≤ |ch| + |cl1| := abs_add_le _ _
+      _ ≤ (1 + u) * |ch| := by linarith
+  refine ⟨?_, hch1, hch2⟩
+  have hcl : (1 - u) * |cl1| ≤ u * |P| := by
+    nlinarith [abs_nonneg ch, abs_nonneg cl1]
+  have := abs_add_le αy cl1
+  nlinarith [abs_nonneg P, abs_nonneg cl1, abs_nonneg αy]
+
+/-- The second step of `DWTimesFP3`: with `t = α y + cl1` and `cl3` the FMA `α y + cl1` rounded,
+`|cl3 - t| ≤ u |t| + η` and `η ≤ u³ |P|`, the error `cl3 - t` is at most `2 u² |P| / (1 - u)`
+(as `(1 - u)² |cl3 - t| ≤ 2 u² (1 - u) |P|`), `|cl3| ≤ |ch|` (the precondition of the final
+Fast2Sum) and `|ch + cl3| ≤ 2 |P|` (no overflow). -/
+theorem dwTimesFP3_bound_e {u P αy ch cl1 cl3 η : ℝ} (hu0 : 0 < u) (hu4 : u ≤ 1 / 4)
+    (hsum : ch + cl1 = P) (h1 : |cl1| ≤ u * |ch|) (h3 : |αy| ≤ u * |P|)
+    (hη : η ≤ u ^ 3 * |P|) (he : |cl3 - (αy + cl1)| ≤ u * |αy + cl1| + η) :
+    |cl3| ≤ |ch| ∧ (1 - u) ^ 2 * |cl3 - (αy + cl1)| ≤ 2 * u ^ 2 * (1 - u) * |P| ∧
+      |ch + cl3| ≤ 2 * |P| := by
+  obtain ⟨ht, hch1, hch2⟩ := dwTimesFP3_bound_t hu0 hu4 hsum h1 h3
+  have hP := abs_nonneg P
+  have hu1 : 0 < 1 - u := by linarith
+  have hu2 : u ^ 2 ≤ u / 4 := by nlinarith
+  have hu3 : u ^ 3 ≤ u ^ 2 / 4 := by nlinarith [sq_nonneg u]
+  -- `(1 - u) |e| ≤ u² (2 - u²) |P|`
+  have hE : (1 - u) * |cl3 - (αy + cl1)| ≤ 2 * u ^ 2 * |P| := by
+    have h2 : (1 - u) * |cl3 - (αy + cl1)| ≤ (1 - u) * (u * |αy + cl1| + η) :=
+      mul_le_mul_of_nonneg_left he hu1.le
+    have h4 : (1 - u) * η ≤ (1 - u) * (u ^ 3 * |P|) := mul_le_mul_of_nonneg_left hη hu1.le
+    nlinarith [mul_le_mul_of_nonneg_left ht hu0.le, mul_nonneg (pow_nonneg hu0.le 4) hP, h4]
+  have hE' : (1 - u) ^ 2 * |cl3 - (αy + cl1)| ≤ 2 * u ^ 2 * (1 - u) * |P| := by
+    nlinarith [mul_le_mul_of_nonneg_left hE hu1.le]
+  have hcl3 : (1 - u) * |cl3| ≤ (1 - u) * |αy + cl1| + 2 * u ^ 2 * |P| := by
+    have : |cl3| ≤ |αy + cl1| + |cl3 - (αy + cl1)| := by
+      calc |cl3| = |(αy + cl1) + (cl3 - (αy + cl1))| := by ring_nf
+        _ ≤ _ := abs_add_le _ _
+    nlinarith
+  have hcl3' : (1 - u) * |cl3| ≤ 9 / 16 * |P| := by nlinarith
+  have hcl3'' : |cl3| ≤ 3 / 4 * |P| := by nlinarith [abs_nonneg cl3]
+  have hche : 4 / 5 * |P| ≤ |ch| := by nlinarith [abs_nonneg ch]
+  refine ⟨by linarith, hE', ?_⟩
+  have hE6 : |cl3 - (αy + cl1)| ≤ 1 / 6 * |P| := by
+    nlinarith [abs_nonneg (cl3 - (αy + cl1)), mul_nonneg hu0.le hP]
+  have : ch + cl3 = P + αy + (cl3 - (αy + cl1)) := by rw [← hsum]; ring
+  rw [this]
+  calc |P + αy + (cl3 - (αy + cl1))| ≤ |P + αy| + |cl3 - (αy + cl1)| := abs_add_le _ _
+    _ ≤ |P| + |αy| + |cl3 - (αy + cl1)| := by linarith [abs_add_le P αy]
+    _ ≤ 2 * |P| := by nlinarith
+
+/-- The first rounding of `DWTimesDW3`, `tl0 = RN(α β)`: its error `e0` is at most `2 u³ M`, and
+`|a β + tl0| ≤ (u + u² + 2 u³) M ≤ M` (no overflow of the next FMA). -/
+theorem dwTimesDW3_bound_tl0 {u M η αβ aβ tl0 : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8) (hM : 0 ≤ M)
+    (hη : η ≤ u ^ 3 * M) (hαβ : |αβ| ≤ u ^ 2 * M) (haβ : |aβ| ≤ u * M)
+    (he0 : |tl0 - αβ| ≤ u * |αβ| + η) :
+    |tl0 - αβ| ≤ 2 * u ^ 3 * M ∧ |aβ + tl0| ≤ (u + u ^ 2 + 2 * u ^ 3) * M ∧ |aβ + tl0| ≤ M := by
+  obtain ⟨h2, h3, -⟩ := u_pow_le hu0 hu8
+  have e0 : |tl0 - αβ| ≤ 2 * u ^ 3 * M := by
+    nlinarith [mul_le_mul_of_nonneg_left hαβ hu0.le]
+  have hb : |aβ + tl0| ≤ (u + u ^ 2 + 2 * u ^ 3) * M := by
+    have h1 : |tl0| ≤ |αβ| + |tl0 - αβ| := by
+      calc |tl0| = |αβ + (tl0 - αβ)| := by ring_nf
+        _ ≤ _ := abs_add_le _ _
+    have := abs_add_le aβ tl0
+    nlinarith
+  refine ⟨e0, hb, hb.trans ?_⟩
+  exact mul_le_of_le_one_left hM (by linarith)
+
+/-- The second rounding of `DWTimesDW3`, `tl1 = fma a β tl0`: its error `e1` is at most
+`(u² + 2 u³ + 2 u⁴) M`, and `|α b + tl1| ≤ (2 u + 2 u² + 4 u³ + 2 u⁴) M ≤ M`. -/
+theorem dwTimesDW3_bound_tl1 {u M η aβ αb tl0 tl1 : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8) (hM : 0 ≤ M)
+    (hη : η ≤ u ^ 3 * M) (hαb : |αb| ≤ u * M)
+    (h0 : |aβ + tl0| ≤ (u + u ^ 2 + 2 * u ^ 3) * M)
+    (he1 : |tl1 - (aβ + tl0)| ≤ u * |aβ + tl0| + η) :
+    |tl1 - (aβ + tl0)| ≤ (u ^ 2 + 2 * u ^ 3 + 2 * u ^ 4) * M ∧
+      |αb + tl1| ≤ (2 * u + 2 * u ^ 2 + 4 * u ^ 3 + 2 * u ^ 4) * M ∧ |αb + tl1| ≤ M := by
+  obtain ⟨h2, h3, h4, h5, h6⟩ := u_pow_le hu0 hu8
+  have e1 : |tl1 - (aβ + tl0)| ≤ (u ^ 2 + 2 * u ^ 3 + 2 * u ^ 4) * M := by
+    nlinarith [mul_le_mul_of_nonneg_left h0 hu0.le]
+  have hb : |αb + tl1| ≤ (2 * u + 2 * u ^ 2 + 4 * u ^ 3 + 2 * u ^ 4) * M := by
+    have h1 : |tl1| ≤ |aβ + tl0| + |tl1 - (aβ + tl0)| := by
+      calc |tl1| = |(aβ + tl0) + (tl1 - (aβ + tl0))| := by ring_nf
+        _ ≤ _ := abs_add_le _ _
+    have := abs_add_le αb tl1
+    nlinarith
+  refine ⟨e1, hb, hb.trans ?_⟩
+  exact mul_le_of_le_one_left hM (by linarith)
+
+/-- The third rounding of `DWTimesDW3`, `cl2 = fma α b tl1`, with `|cl1| ≤ u M + η` from the
+`twoProd`: its error `e2` is at most `(2 u² + 3 u³ + 4 u⁴ + 2 u⁵) M`, and
+`|cl1 + cl2| ≤ (3 u + 4 u² + 8 u³ + 6 u⁴ + 2 u⁵) M ≤ M`. -/
+theorem dwTimesDW3_bound_cl2 {u M η αb tl1 cl1 cl2 : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8) (hM : 0 ≤ M)
+    (hη : η ≤ u ^ 3 * M) (hcl1 : |cl1| ≤ u * M + η)
+    (h1 : |αb + tl1| ≤ (2 * u + 2 * u ^ 2 + 4 * u ^ 3 + 2 * u ^ 4) * M)
+    (he2 : |cl2 - (αb + tl1)| ≤ u * |αb + tl1| + η) :
+    |cl2 - (αb + tl1)| ≤ (2 * u ^ 2 + 3 * u ^ 3 + 4 * u ^ 4 + 2 * u ^ 5) * M ∧
+      |cl1 + cl2| ≤ (3 * u + 4 * u ^ 2 + 8 * u ^ 3 + 6 * u ^ 4 + 2 * u ^ 5) * M ∧
+      |cl1 + cl2| ≤ M := by
+  obtain ⟨h2, h3, h4, h5, h6⟩ := u_pow_le hu0 hu8
+  have e2 : |cl2 - (αb + tl1)| ≤ (2 * u ^ 2 + 3 * u ^ 3 + 4 * u ^ 4 + 2 * u ^ 5) * M := by
+    nlinarith [mul_le_mul_of_nonneg_left h1 hu0.le]
+  have hb : |cl1 + cl2| ≤ (3 * u + 4 * u ^ 2 + 8 * u ^ 3 + 6 * u ^ 4 + 2 * u ^ 5) * M := by
+    have h1 : |cl2| ≤ |αb + tl1| + |cl2 - (αb + tl1)| := by
+      calc |cl2| = |(αb + tl1) + (cl2 - (αb + tl1))| := by ring_nf
+        _ ≤ _ := abs_add_le _ _
+    have := abs_add_le cl1 cl2
+    nlinarith
+  refine ⟨e2, hb, hb.trans ?_⟩
+  exact mul_le_of_le_one_left hM (by linarith)
+
+/-- The last step: the errors add up to `u² (6 + 11 u + 14 u² + 8 u³ + 2 u⁴) M`, and `cl3` is
+smaller than `ch`, with `|ch + cl3| ≤ 2 M`. -/
+theorem dwTimesDW3_bound_cl3 {u M η ch cl1 cl2 cl3 P e0 e1 e2 : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8)
+    (hM : M = |P|) (hη : η ≤ u ^ 3 * M) (hchP : |ch - P| ≤ u * M + η)
+    (b0 : |e0| ≤ 2 * u ^ 3 * M) (b1 : |e1| ≤ (u ^ 2 + 2 * u ^ 3 + 2 * u ^ 4) * M)
+    (b2 : |e2| ≤ (2 * u ^ 2 + 3 * u ^ 3 + 4 * u ^ 4 + 2 * u ^ 5) * M)
+    (h12 : |cl1 + cl2| ≤ (3 * u + 4 * u ^ 2 + 8 * u ^ 3 + 6 * u ^ 4 + 2 * u ^ 5) * M)
+    (he3 : |cl3 - (cl1 + cl2)| ≤ u * |cl1 + cl2|) :
+    |e0 + e1 + e2 + (cl3 - (cl1 + cl2))| ≤ u ^ 2 * (6 + 11 * u + 14 * u ^ 2 + 8 * u ^ 3 + 2 * u ^ 4) * M ∧
+      |cl3| ≤ |ch| ∧ |ch + cl3| ≤ 2 * M := by
+  obtain ⟨h2, h3, h4, h5, h6⟩ := u_pow_le hu0 hu8
+  have hM0 : 0 ≤ M := hM ▸ abs_nonneg P
+  have e3 : |cl3 - (cl1 + cl2)| ≤ (3 * u ^ 2 + 4 * u ^ 3 + 8 * u ^ 4 + 6 * u ^ 5 + 2 * u ^ 6) * M := by
+    nlinarith [mul_le_mul_of_nonneg_left h12 hu0.le]
+  refine ⟨?_, ?_⟩
+  · have := abs_add_le (e0 + e1 + e2) (cl3 - (cl1 + cl2))
+    have := abs_add_le (e0 + e1) e2
+    have := abs_add_le e0 e1
+    nlinarith
+  have hq1 : 3 * u + 4 * u ^ 2 + 8 * u ^ 3 + 6 * u ^ 4 + 2 * u ^ 5 ≤ 1 / 2 := by linarith
+  have hq2 : 3 * u ^ 2 + 4 * u ^ 3 + 8 * u ^ 4 + 6 * u ^ 5 + 2 * u ^ 6 ≤ 1 / 16 := by linarith
+  have hcl3 : |cl3| ≤ 9 / 16 * M := by
+    have h1 : |cl3| ≤ |cl1 + cl2| + |cl3 - (cl1 + cl2)| := by
+      calc |cl3| = |(cl1 + cl2) + (cl3 - (cl1 + cl2))| := by ring_nf
+        _ ≤ _ := abs_add_le _ _
+    nlinarith [mul_le_mul_of_nonneg_right hq1 hM0, mul_le_mul_of_nonneg_right hq2 hM0]
+  have hch : |ch| ≤ (1 + u + u ^ 3) * M ∧ (1 - u - u ^ 3) * M ≤ |ch| := by
+    have := abs_sub_abs_le_abs_sub ch P
+    have := abs_sub_abs_le_abs_sub P ch
+    rw [abs_sub_comm] at this
+    constructor <;> nlinarith
+  have hq3 : 0 ≤ (1 - u - u ^ 3 - 9 / 16) * M := mul_nonneg (by linarith) hM0
+  refine ⟨by nlinarith, ?_⟩
+  calc |ch + cl3| ≤ |ch| + |cl3| := abs_add_le _ _
+    _ ≤ 2 * M := by nlinarith [mul_nonneg hM0 (by positivity : (0 : ℝ) ≤ u ^ 3)]
+
+/-- The arithmetic of the last step of `mul_spec`: `u² (6 + 11 u + 14 u² + 8 u³ + 2 u⁴) M` is at
+most `6 u² / (1 - 4 u)` times `|xy|`, for `(1 - u)² M ≤ |xy|` and `u ≤ 1/8`. -/
+theorem dwTimesDW3_bound_final {u M E xy : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8) (hM : 0 ≤ M)
+    (hE : |E| ≤ u ^ 2 * (6 + 11 * u + 14 * u ^ 2 + 8 * u ^ 3 + 2 * u ^ 4) * M)
+    (hxy : (1 - u) ^ 2 * M ≤ |xy|) : |E| ≤ 6 * u ^ 2 / (1 - 4 * u) * |xy| := by
+  have h4 : 0 < 1 - 4 * u := by linarith
+  rw [div_mul_eq_mul_div, le_div_iff₀ h4]
+  have hpos : 0 ≤ u ^ 2 * M * (u + 36 * u ^ 2 + 48 * u ^ 3 + 30 * u ^ 4 + 8 * u ^ 5) := by positivity
+  calc |E| * (1 - 4 * u) ≤ u ^ 2 * (6 + 11 * u + 14 * u ^ 2 + 8 * u ^ 3 + 2 * u ^ 4) * M * (1 - 4 * u) :=
+        mul_le_mul_of_nonneg_right hE h4.le
+    _ ≤ 6 * u ^ 2 * ((1 - u) ^ 2 * M) := by nlinarith
+    _ ≤ 6 * u ^ 2 * |xy| := mul_le_mul_of_nonneg_left hxy (by positivity)
 
 end NumLean.Rounding

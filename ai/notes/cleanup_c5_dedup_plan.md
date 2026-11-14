@@ -755,6 +755,15 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   of restated statements is the s9 list plus the seven above. Lean files +7/-7 lines.
 - **G12** `u_pow_le` twice; the 185 lines of pure-ℝ bookkeeping of `DoubleDouble/Mul.lean` move next to `Add`'s
   in `NumLean/Mathlib/Rounding/DoubleWord.lean`.
+  **Done** (s11): the pure-ℝ lemmas of `DoubleDouble/Mul.lean` are in a new section at the end of `Rounding/DoubleWord.lean`
+  (section docstring with the `M`, `η`, `e0…e3` legend), now public with docstrings: `Rounding.dwTimesFP3_bound_t`
+  (was `mulF_aux_t`), `dwTimesFP3_bound_e` (`mulF_aux_e`), `dwTimesDW3_bound_tl0`, `_tl1`, `_cl2`, `_cl3`, `_final`
+  (`mul_aux_0`, `_1`, `_2`, `_3`, `_final`); statements unchanged. Removed: the private `mulF_aux_t`, `mulF_aux_e`,
+  `u_pow_le`, `mul_aux_0`–`mul_aux_3`, `mul_aux_final` of `Mul.lean`. There is one `private theorem u_pow_le` left, in
+  `DoubleWord.lean`, the five-part form (`u ^ 2 ≤ 1/64 ∧ … ∧ u ^ 6 ≤ 1/262144`); its two uses in the addition section destructure it
+  with `-` for the extra parts. `Mul.lean` has `public import NumLean.Mathlib.Rounding.DoubleWord` and calls
+  `Rounding.dwTimes…`; `mulF_spec`, `mul_spec` unchanged. Lines: `Mul.lean` 528 → 359, `DoubleWord.lean` 464 → 654
+  (+195/-5 and +13/-182 in the diff, the difference being the new docstrings and section header).
 
 **Exit criterion:** as Phase 2; the STensor benchmarks within noise if G6 changed the generator.
 
