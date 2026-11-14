@@ -8,6 +8,7 @@ public import NumLean.Algebra.Bridge.Ring
 public import NumLean.Algebra.Equiv
 public import NumLean.Algebra.Field
 public import NumLean.Algebra.Group
+public import NumLean.Algebra.Instances.Prod
 public import NumLean.Algebra.Module
 public import NumLean.Algebra.Normed
 public import NumLean.Algebra.NormedLemmas
@@ -51,12 +52,6 @@ public import NumLean.Data.HTuple.Order
 public import NumLean.Data.HTuple.Range
 public import NumLean.Data.HTuple.RangeIterator
 public import NumLean.Data.Prod
-public import NumLean.Data.Prod.Algebra.Field
-public import NumLean.Data.Prod.Algebra.Group
-public import NumLean.Data.Prod.Algebra.LawfulRNorm
-public import NumLean.Data.Prod.Algebra.NormedGroup
-public import NumLean.Data.Prod.Algebra.NormedRing
-public import NumLean.Data.Prod.Algebra.Ring
 public import NumLean.Data.Prod.Fold
 public import NumLean.Data.Prod.Order
 public import NumLean.Data.RangeEnum

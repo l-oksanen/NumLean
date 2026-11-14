@@ -522,7 +522,7 @@ example (A : ℝ^[2, 3, 4]) (B : ℝ^[2, 4, 5]) :
 ```
 
 These are named functions and not `*ᵥ` instances because `Tensor R (S × I × J)` is also the matrix
-`Tensor R (S × (I × J))`, whose `*ᵥ` already has a meaning (`Interfaces/Algebra/MatrixOps.lean`).
+`Tensor R (S × (I × J))`, whose `*ᵥ` already has a meaning (`Algebra/VMul.lean`).
 There is no lazy `ᴴ` wrapper type: tensors have no transpose, conjugation is the flag of the
 operand and transposition is a layout.
 

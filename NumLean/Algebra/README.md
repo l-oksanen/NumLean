@@ -39,7 +39,7 @@ just to run a program.
 ### `ToReal`
 
 Laws need to talk about the real number a value stands for. All of it is determined by one map on
-the real scalar, `class ToReal (R : Type u) where toReal : R → ℝ` (`Interfaces/ToReal.lean`);
+the real scalar, `class ToReal (R : Type u) where toReal : R → ℝ` (`Scalar/ToReal.lean`);
 for `ℝ` it is `fun x => x`. The map is noncomputable data, so it is not a field of `ROps`. Law
 classes take `[ToReal R]` as a *parameter*, never as a parent (Mathlib's mixin pattern), for three
 reasons: it is noncomputable, so it must stay out of the operations; the exact laws here and the
@@ -222,7 +222,7 @@ rotations of GMRES) takes the complex model next to the real one:
 ```
 
 after which `K^[m, n]` needs no further storage binders. `ComplexModelOps`
-(`NumLean/Interfaces/ComplexModel.lean`) extends `RCOps R K`, `ArrayType Ks K`,
+(`NumLean/Scalar/Model.lean`) extends `RCOps R K`, `ArrayType Ks K`,
 `HasDefaultFlatRepr K Ks`, `TensorType Ks`, `TensorRingOps Ks K` and `Axpy K K`. `RealModelOps R Rs`
 is an instance argument and not a parent, so there is no diamond and `FieldOps R` has a single path;
 `R`, `Rs` and `Ks` are `outParam`s, so a call site that knows `K` infers them. Instances:
@@ -315,9 +315,8 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
 `rnorm v = norm₂ 𝕜 v`. Both are `Lawful*` classes because rounded norms (`Float64`) violate
 them (convention 9).
 
-They live in `NumLean/Interfaces/Algebra/RNorm/Lawful.lean`, which the aggregator
-`NumLean/Interfaces/Algebra.lean` does not import, to avoid an import cycle through
-`AdjointSpace.Basic`. Consequences: `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`,
+They live in `NumLean/Algebra/Normed.lean` (the classes) and `NumLean/Algebra/NormedLemmas.lean`
+(the consequences), separate from `Algebra/{Group,Ring,Field,Module}.lean`. Consequences: `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`,
 `LawfulRNorm.rnorm_nonneg`.
 
 Instances (`NumLean/Data/Tensor/Algebra/Lawful.lean`): `Tensor.instLawfulRNorm` for every tensor
@@ -325,7 +324,7 @@ over an `[RCLike K]` storage scalar (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (�
 `ℂ^[I]`; its `Module ℝ` and `IsScalarTower ℝ K` arguments are the tensor's own at `ℝ` and
 Mathlib's `Module.complexToReal` at `ℂ`; `rnorm x = ‖x‖` is `rfl`), and
 `Tensor.instLawfulRNormInner`, generic over the same `[RCLike K]` storage scalar. Products
-(`NumLean/Data/Prod/Algebra/LawfulRNorm.lean`): `instLawfulRNormProd` and
+(`NumLean/Algebra/Instances/Prod.lean`): `instLawfulRNormProd` and
 `instLawfulRNormInnerProd`. Floats have none.
 
 Generic code takes them as instance arguments, never as hypotheses: `[LawfulRNorm X]` for error

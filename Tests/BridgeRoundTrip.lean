@@ -218,7 +218,7 @@ end RCLike
 
 /-! ## Prod
 
-`Data/Prod/Algebra/{Group,Ring}.lean`: the bridged structures on `A × B` agree with Mathlib's product instances. -/
+`Algebra/Instances/Prod.lean`: the bridged structures on `A × B` agree with Mathlib's product instances. -/
 
 section Prod
 
