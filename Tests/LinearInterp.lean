@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Tensor.Notation
+public import NumLean.Rounding.Instances
 public import NumLean.Mathlib.Analysis.LinearInterp
 public import NumLean.Algorithms.LinearInterp
 public meta import NumLean

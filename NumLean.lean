@@ -55,7 +55,6 @@ public import NumLean.Data.Scalars.Complex32.Basic
 public import NumLean.Data.Scalars.Complex32.CNames
 public import NumLean.Data.Scalars.Complex32.ComplexModel
 public import NumLean.Data.Scalars.Complex32.HasFlatRepr
-public import NumLean.Data.Scalars.Complex32.TensorRounding
 public import NumLean.Data.Scalars.Complex64
 public import NumLean.Data.Scalars.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.Basic
@@ -66,7 +65,6 @@ public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 public import NumLean.Data.Scalars.Complex64.RealAction
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
-public import NumLean.Data.Scalars.Complex64.TensorRounding
 public import NumLean.Data.Scalars.AdaptiveFloat
 public import NumLean.Data.Scalars.AdaptiveFloat.Basic
 public import NumLean.Data.Scalars.AdaptiveFloat.Check
@@ -90,7 +88,6 @@ public import NumLean.Data.Scalars.Float32.CNames
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float32.HasFlatRepr
 public import NumLean.Data.Scalars.Float32.RealModel
-public import NumLean.Data.Scalars.Float32.TensorRounding
 public import NumLean.Data.Scalars.Float64
 public import NumLean.Data.Scalars.Float64.Algebra
 public import NumLean.Data.Scalars.Float64.Basic
@@ -98,7 +95,6 @@ public import NumLean.Data.Scalars.Float64.CNames
 public import NumLean.Data.Scalars.Float64.Floor
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
 public import NumLean.Data.Scalars.Float64.RealModel
-public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Rounding.Internal.IEEE
 public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Rounding.Internal.IEEE.Constants
@@ -137,7 +133,6 @@ public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
-public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Data.Scalars.Real.ComplexModel
 public import NumLean.Data.Scalars.Real.HasFlatRepr
 public import NumLean.Data.Scalars.Real.RealModel

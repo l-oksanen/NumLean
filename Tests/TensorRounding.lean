@@ -1,11 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.Complex32.TensorRounding
-public import NumLean.Data.Scalars.Complex64.TensorRounding
-public import NumLean.Data.Scalars.Float32.TensorRounding
-public import NumLean.Data.Scalars.Float64.TensorRounding
-public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Data.Tensor.Algebra.Rounding
+public import NumLean.Rounding.Instances
 
 @[expose] public section
 

@@ -17,7 +17,7 @@ attribute [ext] Complex32
 `NumLean.Data.Scalars.FastLiterals`), the imaginary part zero. This replaces Mathlib's
 `NNRatCast.toOfScientific` path (a `Rat` built with a gcd, then `Float64.ofRat`), so it is not
 definitionally equal to it. The rounding laws of `Complex32` are in `Rounding/Instances.lean`
-(`LawfulRoundingRCOps`) and `Complex32/TensorRounding.lean`
+(`LawfulRoundingRCOps`) and `Rounding/Instances.lean`
 (`LawfulRoundingComplexTensorRingOps`). -/
 instance (priority := high) instOfScientificComplex32 : OfScientific Complex32 :=
   ⟨fun m s e => ⟨OfScientific.ofScientific m s e, 0⟩⟩

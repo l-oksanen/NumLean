@@ -14,7 +14,7 @@ structure Complex64 where
 `NumLean.Data.Scalars.FastLiterals`), the imaginary part zero. This replaces Mathlib's
 `NNRatCast.toOfScientific` path (a `Rat` built with a gcd, then `Float64.ofRat`), so it is not
 definitionally equal to it. The rounding laws of `Complex64` are in `Rounding/Instances.lean`
-(`LawfulRoundingRCOps`) and `Complex64/TensorRounding.lean`
+(`LawfulRoundingRCOps`) and `Rounding/Instances.lean`
 (`LawfulRoundingComplexTensorRingOps`). -/
 instance (priority := high) instOfScientificComplex64 : OfScientific Complex64 :=
   ⟨fun m s e => ⟨OfScientific.ofScientific m s e, 0⟩⟩

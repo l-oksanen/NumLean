@@ -6,5 +6,4 @@ public import NumLean.Data.Scalars.Float64.CNames
 public import NumLean.Data.Scalars.Float64.Floor
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
 public import NumLean.Data.Scalars.Float64.RealModel
-public import NumLean.Data.Scalars.Float64.TensorRounding
 @[expose] public section

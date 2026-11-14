@@ -1,7 +1,17 @@
 module
 
+public import NumLean.Data.Scalars.Complex32.HasFlatRepr
+public import NumLean.Data.Scalars.Complex64.TensorAlgebra
+public import NumLean.Data.Scalars.Float32.Algebra
+public import NumLean.Data.Scalars.Float32.HasFlatRepr
+public import NumLean.Data.Scalars.Float64.Algebra
+public import NumLean.Data.Scalars.Float64.HasFlatRepr
+public import NumLean.Data.Scalars.Float64.RealModel
+public import NumLean.Data.Scalars.Real.RealModel
+public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Rounding.Internal.Float64
 public import NumLean.Rounding.Internal.Float32
+public import NumLean.Rounding.Internal.Host
 public import NumLean.Rounding.Internal.Instances
 public import NumLean.Rounding.Internal.IEEE.OfIEEEBinary
 public import NumLean.Rounding.ElementaryFnLemmas
@@ -18,7 +28,13 @@ One instance per scalar type:
   `Internal/Float32.lean`;
 * `LawfulRoundingRCOps (R := Float64) Complex64`, `LawfulRoundingRCOps (R := Float32) Complex32` and
   `LawfulRoundingRCOps (R := ℝ) ℂ`, the theorems of `Internal/Instances.lean`;
-* `ElementaryFnAccuracy ℝ`, the exact model with a zero budget.
+* `ElementaryFnAccuracy ℝ`, the exact model with a zero budget;
+* `LawfulRoundingTensorRingOps` at `Buffer Float64`, `Buffer Float32` and `Array ℝ`, and
+  `LawfulRoundingComplexTensorRingOps` at `Buffer Complex64`, `Buffer Complex32` and `Array ℂ`, each
+  the generic proof `ArrayType.lawfulRounding…` of `Internal/Host.lean` and `Internal/ComplexHost.lean`
+  (for `Complex64`, read at the native instance). `star` is the identity on the real scalars. The
+  bounds hold for every IEEE evaluation of the kernels, in particular for the C loops compiled with
+  `-ffp-contract=off`.
 
 `LawfulRoundingROps ℝ` is the generic instance `LawfulROps.toLawfulRoundingROps`
 (`NumLean/Rounding/ScalarLemmas.lean`). The headline values `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵` at `Float64`,
@@ -26,6 +42,8 @@ One instance per scalar type:
 -/
 
 namespace NumLean
+
+open Tensor
 
 /-- `Float64` satisfies the standard model (Higham §2.2) with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`. -/
 instance : LawfulRoundingROps Float64 :=
@@ -83,5 +101,22 @@ noncomputable instance : ElementaryFnAccuracy ℝ where
     simp [unitRoundoff_real, underflowBound_real, LawfulROps.toReal_eval]
   error_le₂ f x y _ _ _ := by
     simp [unitRoundoff_real, underflowBound_real, LawfulROps.toReal_eval₂]
+
+instance : LawfulRoundingTensorRingOps (Buffer Float64) Float64 :=
+  ArrayType.lawfulRoundingTensorRingOps
+
+instance : LawfulRoundingTensorRingOps (Buffer Float32) Float32 :=
+  ArrayType.lawfulRoundingTensorRingOps
+
+instance : LawfulRoundingTensorRingOps (Array ℝ) ℝ := ArrayType.lawfulRoundingTensorRingOps
+
+instance : LawfulRoundingComplexTensorRingOps (Buffer Complex64) Complex64 :=
+  ArrayType.lawfulRoundingComplexTensorRingOps (Ks := Buffer Complex64) (K := Complex64)
+
+instance : LawfulRoundingComplexTensorRingOps (Buffer Complex32) Complex32 :=
+  ArrayType.lawfulRoundingComplexTensorRingOps
+
+instance : LawfulRoundingComplexTensorRingOps (Array ℂ) ℂ :=
+  ArrayType.lawfulRoundingComplexTensorRingOps
 
 end NumLean

@@ -1,10 +1,9 @@
 module
 
-public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Tensor.MaxEntry
+public import NumLean.Rounding.Instances
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Algorithms.LogSumExp
-public import NumLean.Data.Scalars.Real.TensorRounding
 public meta import NumLean
 public meta import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Scalars.Float32.RealModel
