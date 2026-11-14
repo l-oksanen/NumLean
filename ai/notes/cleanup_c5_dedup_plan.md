@@ -673,6 +673,13 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   `STensor.unrolledAltSum_induction`. `altSum_spec` (`ε = -1`, `sub_spec`) and `sumAll_spec` (`ε = 1` at
   `STensor.addAsSub`, `sum_spec`, `unrolledAltSum_addAsSub`) keep their statements and are now short. No public
   name changed. `Det.lean` +55/-51 lines.
+  **Done** (s5, part 2): private `AdaptiveFloat.laplaceFn_spec` in `Det.lean`, generic in the `Sub` instance of
+  `detFn`, the sign `ε` and the matrix function `M` (arguments `hM1` at size one, `hM2` the first-row expansion,
+  and `hfold`, the signed-fold theorem at that `Sub`); one induction on `m` with `laplaceTerm_spec`.
+  `detFn_spec` (`ε = -1`, `Matrix.det`, `altSum_spec`) and `permFn_spec` (`ε = 1` at `STensor.addAsSub`,
+  `Matrix.permanent`, `sumAll_spec` rewritten by `unrolledAltSum_addAsSub`) are now a term each; statements and
+  names unchanged, `Matrix.det_succ_row_zero` and `Matrix.permanent_succ_row_zero` occur once each. `Det.lean`
+  of s5: +53/-42; whole G2 item (s4 and s5): +108/-93.
 - **G4** rank-1/2 index helpers in three vocabularies (`FinHTuple.ofFin/toFin`, `ix1`, `toFin1/toFin2`,
   `flatIndex/unflatten`) without bridge lemmas: the four bridge lemmas, and proofs go through them. The compiled
   bodies stay as they are (codegen).
