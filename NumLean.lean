@@ -55,7 +55,6 @@ public import NumLean.Data.Scalars.Complex32.Basic
 public import NumLean.Data.Scalars.Complex32.CNames
 public import NumLean.Data.Scalars.Complex32.ComplexModel
 public import NumLean.Data.Scalars.Complex32.HasFlatRepr
-public import NumLean.Data.Scalars.Complex32.Rounding
 public import NumLean.Data.Scalars.Complex32.TensorRounding
 public import NumLean.Data.Scalars.Complex64
 public import NumLean.Data.Scalars.Complex64.Algebra
@@ -66,7 +65,6 @@ public import NumLean.Data.Scalars.Complex64.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 public import NumLean.Data.Scalars.Complex64.RealAction
-public import NumLean.Data.Scalars.Complex64.Rounding
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Data.Scalars.Complex64.TensorRounding
 public import NumLean.Data.Scalars.AdaptiveFloat
@@ -92,7 +90,6 @@ public import NumLean.Data.Scalars.Float32.CNames
 public import NumLean.Data.Scalars.Float32.Floor
 public import NumLean.Data.Scalars.Float32.HasFlatRepr
 public import NumLean.Data.Scalars.Float32.RealModel
-public import NumLean.Data.Scalars.Float32.Rounding
 public import NumLean.Data.Scalars.Float32.TensorRounding
 public import NumLean.Data.Scalars.Float64
 public import NumLean.Data.Scalars.Float64.Algebra
@@ -101,7 +98,6 @@ public import NumLean.Data.Scalars.Float64.CNames
 public import NumLean.Data.Scalars.Float64.Floor
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
 public import NumLean.Data.Scalars.Float64.RealModel
-public import NumLean.Data.Scalars.Float64.Rounding
 public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Rounding.Internal.IEEE
 public import NumLean.Rounding.Internal.IEEE.Binary
@@ -132,6 +128,7 @@ public import NumLean.Rounding.ElementaryFn
 public import NumLean.Rounding.ElementaryFnLemmas
 public import NumLean.Rounding.ErrorFree
 public import NumLean.Rounding.ErrorFreeLemmas
+public import NumLean.Rounding.Instances
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.Scalar
 public import NumLean.Rounding.ScalarLemmas
@@ -140,7 +137,6 @@ public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Data.Scalars.Integers
 public import NumLean.Data.Scalars.Real
 public import NumLean.Data.Scalars.Real.Algebra
-public import NumLean.Data.Scalars.Real.Rounding
 public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Data.Scalars.Real.ComplexModel
 public import NumLean.Data.Scalars.Real.HasFlatRepr
@@ -288,6 +284,9 @@ public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.RealModel
 public import NumLean.Rounding.Internal.ComplexLoopBounds
 public import NumLean.Rounding.Internal.ComplexScalarBounds
+public import NumLean.Rounding.Internal.Float32
+public import NumLean.Rounding.Internal.Float64
+public import NumLean.Rounding.Internal.Instances
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType

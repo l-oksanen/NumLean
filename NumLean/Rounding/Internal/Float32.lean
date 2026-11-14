@@ -2,7 +2,6 @@ module
 
 public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Rounding.Internal.IEEE.Literals
-public import NumLean.Rounding.Internal.IEEE.OfIEEEBinary
 public import NumLean.Data.Scalars.Float32.Algebra
 public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.Real.Pi.Bounds
@@ -11,21 +10,19 @@ public import Mathlib.Tactic.IntervalCases
 @[expose] public section
 
 /-!
-# `Float32` and the standard model
+# The per-type facts of `Float32` behind its rounding instance
 
-`Float32` is IEEE 754 `binary32` through Lean core's logical model `Float32.Model`: the instance of
-`IEEEBinary` below, whose fields are `rfl` unfoldings of `x.toModel.unpack`. The exact value
-`toReal`, the standard model, the exact operations, the constants and the rounding family are then
-the generic ones of `NumLean.IEEEBinary` (`NumLean/Rounding/Internal/IEEE/Binary.lean` and its neighbours), and
-`LawfulRoundingROps Float32` is `LawfulRoundingROps.ofIEEEBinary`.
+The `IEEEBinary` instance of `Float32` (`binary32` through core's logical model `Float32.Model`, whose fields are `rfl`
+unfoldings of the unpacking), the numeric values `u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`, and the decimal literals and `π`
+from which `LawfulRoundingROps.ofIEEEBinary` builds `LawfulRoundingROps Float32` in
+`NumLean/Rounding/Instances.lean`. The generic laws are in `NumLean/Rounding/Internal/IEEE/`.
 
-What stays here is per type: the numeric values `u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`, the decimal literals
-and `π`. For the literals, the table `Float32.exactlyRepresentablePowersOfTen` has 11 rows, each the
-normalized `10 ^ e` (`IEEEBinary.toReal_of_unpack_eq_pow_ten`, one `rfl` and one `decide` for every
-row), and `Float32.ofScientific_error_le` states the shape of core's `Float32.ofScientific` (fast path for
-`m < 2 ^ P` and `e ≤ E`, the model's `ofScientific` otherwise) for
-`IEEEBinary.ofScientific_error_le_of_table`. `π` is an `unpack` equation (`rfl`) and a numeric
-bound, over `IEEEBinary.toReal_of_unpack_eq_finite` and `IEEEBinary.abs_toReal_sub_le_of_unpack_eq`.
+For the literals, the table `Float32.exactlyRepresentablePowersOfTen` has 11 rows, each the normalized `10 ^ e`
+(`IEEEBinary.toReal_of_unpack_eq_pow_ten`, one `rfl` and one `decide` for every row), and
+`Float32.ofScientific_error_le` states the shape of core's `Float32.ofScientific` (fast path for `m < 2 ^ P` and
+`e ≤ E`, the model's `ofScientific` otherwise) for `IEEEBinary.ofScientific_error_le_of_table`. `π` is
+an `unpack` equation (`rfl`) and a numeric bound, over `IEEEBinary.toReal_of_unpack_eq_finite` and
+`IEEEBinary.abs_toReal_sub_le_of_unpack_eq`.
 -/
 
 namespace NumLean
@@ -69,7 +66,7 @@ instance : IEEEBinary Float32 where
 
 end NumLean
 
-namespace NumLean.Float32
+namespace NumLean.Internal.Float32
 
 open Float.Model Float.Model.UnpackedFloat
 
@@ -84,6 +81,12 @@ theorem underflowBound_eq_two_zpow : underflowBound Float32 = 2 ^ (-150 : ℤ) :
   rw [IEEEBinary.underflowBound_eq, Format.underflowBound, h, div_eq_iff (by norm_num),
     ← zpow_add_one₀ (by norm_num)]
   norm_num
+
+end NumLean.Internal.Float32
+
+namespace NumLean.Float32
+
+open Float.Model Float.Model.UnpackedFloat
 
 /-! ## Decimal literals and `π` -/
 
@@ -122,7 +125,7 @@ theorem isFinite_pi : ROps.IsFinite (ROps.pi : Float32) :=
 
 theorem pi_error_le :
     |toReal (ROps.pi : Float32) - Real.pi| ≤ unitRoundoff Float32 * Real.pi := by
-  rw [unitRoundoff_eq_two_zpow]
+  rw [Internal.Float32.unitRoundoff_eq_two_zpow]
   refine IEEEBinary.abs_toReal_sub_le_of_unpack_eq unpack_pi ?_
   have h1 := Real.pi_gt_d20
   have h2 := Real.pi_lt_d20
@@ -132,15 +135,3 @@ theorem pi_error_le :
 end Literals
 
 end NumLean.Float32
-
-namespace NumLean
-
-/-- `Float32` satisfies the standard model of floating-point arithmetic (Higham §2.2) with
-`u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`, for every IEEE-conforming evaluation. Proved
-from Lean core's logical model `Float32.Model`; the compiled code calls the C operators, which Lean
-already trusts to match the model. -/
-instance : LawfulRoundingROps Float32 :=
-  LawfulRoundingROps.ofIEEEBinary Float32.ofScientific_error_le Float32.isFinite_pi
-    Float32.pi_error_le (fun _ => rfl)
-
-end NumLean

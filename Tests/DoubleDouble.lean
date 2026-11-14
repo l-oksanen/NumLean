@@ -2,12 +2,10 @@ module
 
 public import NumLean.Data.Scalars.DoubleDouble
 public import NumLean.Rounding.Internal.IEEE.OfBits
-public import NumLean.Data.Scalars.Float64.Rounding
-public import NumLean.Data.Scalars.Float32.Rounding
+public import NumLean.Rounding.Instances
 public meta import NumLean.Data.Scalars.DoubleDouble
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
-public meta import NumLean.Data.Scalars.Float64.Rounding
-public meta import NumLean.Data.Scalars.Float32.Rounding
+public meta import NumLean.Rounding.Instances
 
 /-!
 # Tests of `NumLean.Data.Scalars.DoubleDouble` (`Basic`, `Add`, `Mul`)

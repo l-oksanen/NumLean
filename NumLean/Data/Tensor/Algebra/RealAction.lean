@@ -26,7 +26,7 @@ and `realInner` is the `USize` loop `realInnerLoop` over `Buffer.uget` with four
 the ones here, and its instances take priority over the generic ones (`priority := low` here).
 
 These operations have no rounding law yet (the rounding laws of the complex scalars are
-`LawfulRoundingRCOps` in `Complex64/Rounding.lean` and `Complex32/Rounding.lean`); the agreement
+`LawfulRoundingRCOps` in `Rounding/Instances.lean`); the agreement
 with the route through the complex scalar is checked on finite data in
 `Tests/RealOnComplexEval.lean` and `Tests/Complex32Tensor.lean`. -/
 

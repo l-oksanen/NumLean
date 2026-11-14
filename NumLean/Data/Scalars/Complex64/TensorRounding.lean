@@ -2,7 +2,7 @@ module
 
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
-public import NumLean.Data.Scalars.Complex64.Rounding
+public import NumLean.Rounding.Instances
 
 @[expose] public section
 

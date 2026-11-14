@@ -4,12 +4,12 @@ public import NumLean.Data.Scalars.AdaptiveFloat
 public import NumLean.Data.SmallTensor.Notation
 public import NumLean.Data.SmallTensor.Det
 public import NumLean.Rounding.Internal.IEEE.OfBits
-public import NumLean.Data.Scalars.Float64.Rounding
+public import NumLean.Rounding.Instances
 public meta import NumLean.Data.Scalars.AdaptiveFloat
 public meta import NumLean.Data.SmallTensor.Notation
 public meta import NumLean.Data.SmallTensor.Det
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
-public meta import NumLean.Data.Scalars.Float64.Rounding
+public meta import NumLean.Rounding.Instances
 
 /-!
 # Exit tests of the exact scalar `AdaptiveFloat Float64`

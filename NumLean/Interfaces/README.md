@@ -974,7 +974,7 @@ this is the summary.
     They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float64` (`Float64.unitRoundoff_eq_two_zpow`,
     `Float64.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at `Float32`
     (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
-    `NumLean/Data/Scalars/Float64/Rounding.lean` and `NumLean/Data/Scalars/Float32/Rounding.lean`.
+    `NumLean/Rounding/Instances.lean`.
   - Where the scalar instances come from. `Float64` and `Float32` are IEEE binary floats through
     core's model, stated once as the class `IEEEBinary F` (`NumLean/Data/Scalars/IEEE/Binary.lean`):
     the format, the unpacking and the definitional facts that hold by `rfl`. Every law (the standard
@@ -984,7 +984,7 @@ this is the summary.
     `LawfulRoundingROps Float64`/`Float32` are `LawfulRoundingROps.ofIEEEBinary`. Users state their
     results with `LawfulRoundingROps` (the intended API); the `IEEEBinary.*` lemmas are for code
     that works with the model. The instances `IEEEBinary Float64`/`Float32` are in
-    `Float64/Rounding.lean`/ `Float32/Rounding.lean`, which also hold what differs per type: the
+    `Rounding/Internal/Float64.lean`/`Float32.lean`, which also hold what differs per type: the
     numeric `u`/`η` equations, the shape of core's `ofScientific` (`ofScientific_error_le` is one
     application of `IEEEBinary.ofScientific_error_le_of_table`; each row of the table of powers of
     ten is `IEEEBinary.toReal_of_unpack_eq_pow_ten`) and the bits of `π`. The per-type
@@ -1066,13 +1066,12 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
 
 **Classes and instances.**
 
-  - `LawfulRoundingROps`: `ℝ`, `Float64`, `Float32` (`NumLean/Data/Scalars/Real/Rounding.lean`,
-    `Float64/Rounding.lean`, `Float32/Rounding.lean`). `Float64` and `Float32` are
+  - `LawfulRoundingROps`: `ℝ`, `Float64`, `Float32` (`NumLean/Rounding/Instances.lean`). `Float64` and `Float32` are
     `LawfulRoundingROps.ofIEEEBinary` over the layer `IEEEBinary`
-    (`NumLean/Data/Scalars/IEEE/Binary.lean`), with their `IEEEBinary` instances in the same two
-    files; their `ToReal` is the generic `IEEEBinary.instToReal`.
-  - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Real/Rounding.lean`,
-    `Complex64/Rounding.lean`, `Complex32/Rounding.lean`, same directory). Complex multiplication is
+    (`NumLean/Data/Scalars/IEEE/Binary.lean`), with their `IEEEBinary` instances in
+    `Rounding/Internal/Float64.lean` and `Float32.lean`; their `ToReal` is the generic `IEEEBinary.instToReal`.
+  - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Rounding/Instances.lean`,
+    the proofs in `Rounding/Internal/Instances.lean`). Complex multiplication is
     given as bounds only (its real and imaginary parts are two roundings each, and the exact formula
     would fix an evaluation). The norm form is `LawfulRoundingRCOps.norm_mul_error_le`
     (`NumLean/Rounding/Internal/ComplexScalarBounds.lean`): `‖(z * w)~ - z̃ * w̃‖ ≤ cmulRelErr R

@@ -2,10 +2,10 @@ module
 
 public import NumLean.Rounding.ErrorFree
 public import NumLean.Rounding.Internal.IEEE.OfBits
-public import NumLean.Data.Scalars.Float64.Rounding
+public import NumLean.Rounding.Instances
 public meta import NumLean.Rounding.ErrorFree
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
-public meta import NumLean.Data.Scalars.Float64.Rounding
+public meta import NumLean.Rounding.Instances
 
 /-!
 # Worked example: Cody–Waite reduction `x - k·L` with TwoProduct

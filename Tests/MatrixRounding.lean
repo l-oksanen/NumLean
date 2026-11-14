@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
-public import NumLean.Data.Scalars.Float32.Rounding
+public import NumLean.Rounding.Instances
 public import NumLean.Data.Scalars.Float64.TensorRounding
 public import NumLean.Data.Scalars.Real.TensorRounding
 public import NumLean.Data.Tensor.Algebra.MatrixRounding

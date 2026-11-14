@@ -3,7 +3,7 @@ module
 public import NumLean.Rounding.Internal.Host
 public import NumLean.Data.Scalars.Float64.Algebra
 public import NumLean.Data.Scalars.Float64.HasFlatRepr
-public import NumLean.Data.Scalars.Float64.Rounding
+public import NumLean.Rounding.Instances
 public import NumLean.Data.Scalars.Float64.RealModel
 
 @[expose] public section

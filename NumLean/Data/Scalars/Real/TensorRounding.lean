@@ -3,7 +3,7 @@ module
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Rounding.Internal.Host
 public import NumLean.Data.Scalars.Real.RealModel
-public import NumLean.Data.Scalars.Real.Rounding
+public import NumLean.Rounding.Instances
 
 @[expose] public section
 

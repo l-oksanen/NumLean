@@ -1,12 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.Complex32.Rounding
-public import NumLean.Data.Scalars.Complex64.Rounding
-public meta import NumLean.Data.Scalars.Float32.Rounding
-public import NumLean.Data.Scalars.Float32.Rounding
-public meta import NumLean.Data.Scalars.Float64.Rounding
-public import NumLean.Data.Scalars.Float64.Rounding
-public import NumLean.Data.Scalars.Real.Rounding
+public import NumLean.Rounding.Instances
+public meta import NumLean.Rounding.Instances
 public import NumLean.Mathlib.Rounding.SumTree
 
 @[expose] public section

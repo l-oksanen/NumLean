@@ -5,15 +5,13 @@ public import NumLean.Data.SmallTensor.Notation
 public import NumLean.Data.SmallTensor.Det
 public import NumLean.Data.SmallTensor.Perm
 public import NumLean.Rounding.Internal.IEEE.OfBits
-public import NumLean.Data.Scalars.Float64.Rounding
-public import NumLean.Data.Scalars.Float32.Rounding
+public import NumLean.Rounding.Instances
 public meta import NumLean.Data.Scalars.AdaptiveFloat
 public meta import NumLean.Data.SmallTensor.Notation
 public meta import NumLean.Data.SmallTensor.Det
 public meta import NumLean.Data.SmallTensor.Perm
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
-public meta import NumLean.Data.Scalars.Float64.Rounding
-public meta import NumLean.Data.Scalars.Float32.Rounding
+public meta import NumLean.Rounding.Instances
 
 /-!
 # Tests of `NumLean.Data.Scalars.AdaptiveFloat` (`Basic`, `Grow`, `Sign`, `Check`)
