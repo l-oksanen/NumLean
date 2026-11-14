@@ -41,7 +41,7 @@ Recommended by the manager and confirmed by the owner. Stop with a decision ques
 4. A name not listed here that is found to break the naming rules is recorded under `## More names` for the
    owner, not renamed.
 
-## Phase 1: Entry lemmas and small names
+## Phase 1: Entry lemmas and small names [done]
 
 Workflow-step-build: changed
 
@@ -84,6 +84,11 @@ Binders in `NumLean/Data/Tensor/MaxEntry.lean`: `R Rs` → `K Ks`.
 
 Settled choices:
 
+- The renamed modules are not in `lakefile.lean`; `Tests.lean`, the umbrellas (`NumLean.lean`,
+  `Scalars/Float64.lean`, `Float32.lean`), the two `KernelExpr` tests and `scripts/fix-imports.sh` (`HAND_KEPT`:
+  "omits Complex32.CNames", "omits Complex64.CNames") follow. `scripts/mv` misses `public import` lines: after a
+  move, grep for the old module name and fix those by hand.
+- `get_tensor_elem_tactic*` (the tactics) keep their names: they are tactics, not entry lemmas (the Phase 5 table does not list them).
 - `Eval` test names (`TensorMapEval`, `ComplexTensorMapEval`): these files are bit-equality run-time tests of the
   user API, named after their subject like `Float64TensorAlgebraEval`; `TensorMap`/`ComplexTensorMap` (which test
   `compile_kernel`) and `TensorKernel{Buffer,Coherence,IR,Layouts}` (class-level tests) keep their names.
