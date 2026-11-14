@@ -656,7 +656,7 @@ one); the `cmapSum` loop is clean. A device prints the trees. The reference prin
 `ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` (`Kernel/ComplexCExpr.lean`): C99
 `<complex.h>` spelling, with the names of the operations from a `ComplexKernelCNames` (the tables
 `ComplexKernelCNames.cComplex64` and `cComplex32`, in `Data/Scalars/Complex64/CNames.lean` and
-`Complex32/Kernel.lean`). A backend without complex types (OpenCL C) prints its own expression
+`Complex32/CNames.lean`). A backend without complex types (OpenCL C) prints its own expression
 from the trees.
 
 ## Coordinates

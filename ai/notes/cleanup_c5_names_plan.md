@@ -246,3 +246,133 @@ jobs, no errors, no warnings; `lake test` passes. A search for `STensor`/`stenso
 
 **Exit criterion:** the table is complete (every old name of the table is absent from NumLean; every new name
 exists).
+
+## Downstream renames
+
+Read-only search of the downstream repositories, checked on 2026-11-14; no downstream file is changed by this plan.
+
+### How to apply
+
+Repositories searched, with their HEAD commit:
+
+| Repository | HEAD |
+|---|---|
+| `~/scilean/SciLean` | `37a44bc` |
+| `~/scilean/SciLeanFEM` | `6faac9a` |
+| `~/scilean/SciLeanFMM` | `f0e4c85` |
+| `~/scilean/SciLeanAMR` | `05b7b6e` |
+| `~/scilean/SciLeanGeometry` | `62df507` |
+| `~/scilean/NumLeanOpenCL` | `e70f0e3` |
+| `~/scilean/NumLeanSparse` | `ee566a1` |
+| `~/scilean/NumLeanSpecialFunctions` | `ae689d4` |
+| `~/scilean/SciLeanPPL` | `548b0f9` |
+| `~/Documents/sympert` | `1ddd69b` |
+
+Search used (per repository `$R`; the `Downstream` column is its result for the pattern of the row):
+
+```
+grep -rnE '<pattern>' --include='*.lean' --include='*.md' --include='*.toml' \
+  --exclude-dir='.lake*' --exclude-dir=.agentcall --exclude-dir=.git "$R"
+```
+
+Order of application:
+
+1. First the lines marked "removed": fixed by hand (there is no one-to-one replacement).
+2. Then the renames, in any order.
+3. The `STensor` → `SmallTensor` rule last, because removed `STensor.X` names must be found under their old spelling.
+
+The `import` lines of `NumLean.Interfaces.Algebra.*` modules do not change: the module paths are unchanged (Phase 2 moved
+no file). Uses by dot notation (`x.toReal` on a `DoubleDouble`, `e.equivZeroRange` on a `FinHTuple` equivalence) are not
+found by a search; the downstream build finds them.
+
+### Names plan (C5c)
+
+`Search → replace` is a regex (`grep -E`/`perl`, `$1` is the first group) or a literal. `Downstream` is `repo: lines`
+or `—` (no hit in the ten repositories).
+
+| Old | New | Search → replace | Downstream |
+|---|---|---|---|
+| *Phase 1* | | | |
+| `NumLean.TensorRingOps.get_tensorX` (`X` = `Axpy`, `AxpySelf`, `Scal`, `Mul`, `Ger`, `Gemv`, `Gemm`, `GemvNew`, `GemmNew`, with the suffixes `_id`), `NumLean.ArrayType.get_tensorGemvNew_eq_foldl`, `get_tensorGemmNew_eq_foldl`, `NumLean.TensorKernelOps.get_tensorX` and `NumLean.ComplexTensorKernelOps.get_tensorX` (`X` = `Map`, `Zip`, with `_id`) | `getElem_tensorX` (same owner, same suffix) | `\bget_tensor(Axpy\|AxpySelf\|Scal\|Mul\|Ger\|Gemv\|Gemm\|GemvNew\|GemmNew\|Map\|Zip)` → `getElem_tensor$1`. The tactic `get_tensor_elem_tactic` (and `get_tensor_elem_tactic*`) keeps its name: the regex does not match it | sympert: `Sympert/Internal/Spec/Kernels.lean:12,128,152,197,222,375` (`get_tensorMul`, `get_tensorMul_id`, `get_tensorGemm`); `NUMLEAN_GAPS.md:185,210,225,226` (prose about `get_tensorGemm`, `get_tensorGemmNew`; lines 255 and 311 name `get_tensorGemmBatched`, `get_tensorGemmBatchedSel`, which are proposals and not NumLean names: the regex also matches them, leave them) |
+| `NumLean.Data.Scalars.Float64.Kernel` | `NumLean.Data.Scalars.Float64.CNames` | `Scalars\.Float64\.Kernel\b` → `Scalars.Float64.CNames` (and the path `Float64/Kernel.lean` → `Float64/CNames.lean`) | — |
+| `NumLean.Data.Scalars.Float32.Kernel` | `NumLean.Data.Scalars.Float32.CNames` | `Scalars\.Float32\.Kernel\b` → `Scalars.Float32.CNames` | — |
+| `NumLean.Data.Scalars.Complex64.Kernel` | `NumLean.Data.Scalars.Complex64.CNames` | `Scalars\.Complex64\.Kernel\b` → `Scalars.Complex64.CNames` | — |
+| `NumLean.Data.Scalars.Complex32.Kernel` | `NumLean.Data.Scalars.Complex32.CNames` | `Scalars\.Complex32\.Kernel\b` → `Scalars.Complex32.CNames` | — |
+| `Tests.TensorKernel`, `NumLean.Tests.TensorKernel` | `Tests.TensorMapEval`, `NumLean.Tests.TensorMapEval` | `\b(NumLean\.)?Tests\.TensorKernel\b` → `$1Tests.TensorMapEval` (leave `TensorKernel{Buffer,Coherence,IR,Layouts}` alone) | — |
+| `Tests.ComplexTensorKernel`, `NumLean.Tests.ComplexTensorKernel` | `Tests.ComplexTensorMapEval`, `NumLean.Tests.ComplexTensorMapEval` | `\b(NumLean\.)?Tests\.ComplexTensorKernel\b` → `$1Tests.ComplexTensorMapEval` | — |
+| `NumLean.AdaptiveFloat.twoProd_hunder` | `NumLean.AdaptiveFloat.mul_eq_zero_or_exactProductBound_le_of_onGrid` | `\btwoProd_hunder\b` → `mul_eq_zero_or_exactProductBound_le_of_onGrid` | — |
+| `NumLean.instROpsOfRCLikeReal` | `NumLean.instROpsReal` | `\binstROpsOfRCLikeReal\b` → `instROpsReal` | SciLeanFMM: `ai/notes/fmm_laplace3d_refinement_plan.md:448` (prose) |
+| `NumLean.instLawfulROpsOfRCLikeReal` | `NumLean.instLawfulROpsReal` | `\binstLawfulROpsOfRCLikeReal\b` → `instLawfulROpsReal` | — |
+| `NumLean.FinHTuple.equivZeroRange` | `NumLean.FinHTuple.zeroRangeEquiv` | `\bFinHTuple\.equivZeroRange\b` → `FinHTuple.zeroRangeEquiv`, qualified only: `Fin.equivZeroRange` keeps its name, so do not replace the bare `equivZeroRange` | — (a use as `e.equivZeroRange` is found by the build) |
+| `NumLean.DoubleDouble.toReal` | `NumLean.DoubleDouble.eval` | `\bDoubleDouble\.toReal\b` → `DoubleDouble.eval` | — (`x.toReal` on a `DoubleDouble` is found by the build; the two files that mention `DoubleDouble`, in NumLeanSpecialFunctions, do not use `toReal`) |
+| `NumLean.DoubleDouble.toReal_ofFloat` | `NumLean.DoubleDouble.eval_ofFloat` | `\bDoubleDouble\.toReal_ofFloat\b` → `DoubleDouble.eval_ofFloat` | — |
+| *Phase 2* | | | |
+| `NumLean.Interfaces.Algebra.X` for every `X` of the 15 classes `AddMonoidOps … LawfulFieldOps` and their members and theorems (`LawfulMonoidOps.mul_comm`, `AddMonoidOps.nsmul`, `AddGroupOps.zsmul`, `FieldOps.toRatCast`, the `instAddGroupOpsProd`, `instAxpyProd` instances, …) | `NumLean.X` | the qualifier, on non-`import` lines only: `perl -pi -e 's/(?<![\w.])(NumLean\.)?Interfaces\.Algebra\.(?=[A-Za-z_])/$1/g unless /^\s*(public\s+\|meta\s+)*import\b/'` (the lookbehind keeps the repo's own module paths such as `NumLeanSpecialFunctions.Interfaces.Algebra.*` out; or apply the replacement only to the 26 lines of `#### Phase 2: the downstream lines`); `open` lines, by hand or: `open NumLean.Interfaces.Algebra` → delete the line; `open NumLean NumLean.Interfaces.Algebra` → `open NumLean`; `open Tensor Interfaces.Algebra` → `open Tensor`; `open NumLean.Interfaces.Algebra (instAddGroupOpsProd instAxpyProd)` → `open NumLean (instAddGroupOpsProd instAxpyProd)`; `open NumLean.Interfaces.Algebra IndexType` → `open NumLean IndexType`; `open Interfaces.Algebra` → delete the line. `import` lines keep their module paths | the 26 lines of `#### Phase 2: the downstream lines` |
+| *Phase 3* | | | |
+| `NumLean.Prod.instLT`, `NumLean.Prod.instLE` (`<`, `≤` on `α × β` as the lexicographic order): **removed** | use `<ˡ`/`≤ˡ`, or `toFin i < toFin j` for the position in the linearization | by hand. **Warning:** `<`/`≤` on a product of `ℕ`, `ℤ`, … still type-checks but now means Mathlib's componentwise order, so the build does not find a use that meant the lexicographic order: search for `<`/`≤` on products by hand | not searchable |
+| `NumLean.Prod.lt_mk` | `NumLean.Prod.lexLT_mk` | `\bProd\.lt_mk\b` → `Prod.lexLT_mk` | — |
+| `NumLean.Prod.le_mk` | `NumLean.Prod.lexLE_mk` | `\bProd\.le_mk\b` → `Prod.lexLE_mk` | — |
+| *Phase 4 (apply last)* | | | |
+| `NumLean.STensor` (type and namespace, every `STensor.X`), `STensorOps` and its fields, `NumLean.STensor.Float64`/`Float32`, `instSTensorOps`, `instSTensorOpsRat`, `instSTensorOpsAdaptiveFloat`, `toSTensor`, the modules `NumLean.Data.STensor[.*]` and `Tests.STensor*` | `SmallTensor`, `SmallTensorOps`, `instSmallTensorOps`, `instSmallTensorOpsRat`, `instSmallTensorOpsAdaptiveFloat`, `toSmallTensor`, `NumLean.Data.SmallTensor[.*]`, `Tests.SmallTensor*` | `STensor` → `SmallTensor` (case-sensitive; a path `Data/STensor` → `Data/SmallTensor` is covered by the same rule) | SciLeanFMM 729, NumLeanSparse 348, SciLeanFEM 18, SciLeanGeometry 4, SciLeanAMR 0 (counts below) |
+| `generate_stensor_family`, `generate_stensor_flat_writer` | `generate_small_tensor_family`, `generate_small_tensor_flat_writer` | `generate_stensor_` → `generate_small_tensor_` | NumLeanSparse: `NUMLEAN_GAPS.md` (1 line, `generate_stensor_flat_writer`) |
+| exes `stensorFemBenchmark`, `stensorP2PBenchmark`; bench and kernel labels `stensor_fem`, `stensor_p2p` | `smallTensorFemBenchmark`, `smallTensorP2PBenchmark`; `small_tensor_fem`, `small_tensor_p2p` | `stensorFemBenchmark` → `smallTensorFemBenchmark`; `stensorP2PBenchmark` → `smallTensorP2PBenchmark`; `stensor_fem` → `small_tensor_fem`; `stensor_p2p` → `small_tensor_p2p` | — |
+
+The notes `ai/notes/stensor_plan.md` and `stensor_v2_plan.md` keep their names: the case-sensitive rule above does not touch
+`stensor_plan.md`/`stensor_v2_plan.md` (lowercase), but do not apply a case-insensitive replace.
+
+#### Phase 2: the downstream lines
+
+`grep -rn 'Interfaces\.Algebra'` in the ten repositories, without the `import` lines, gives 28 lines: 26 to change and 2 docstring lines
+of NumLeanSpecialFunctions (`Interfaces/Algebra/RCLike/Basic.lean:7,12`), which mention only module paths and must not be touched: `NumLeanSpecialFunctions.Interfaces.Algebra.*` are that repository's own modules, not NumLean's, and the docstring names `NumLean.Interfaces.Algebra.RCLike.Basic` as a module path. Of the 26,
+the finding's 24 are those of SciLean, SciLeanFEM and NumLeanOpenCL; NumLeanSparse (2 lines) is new.
+
+SciLean (3):
+
+- `SciLean/Quadrature/Internal/Spec/RoundingNatCast.lean:16`: `open NumLean NumLean.Interfaces.Algebra`
+- `SciLeanTests/ValuesGeneral.lean:128`: `open NumLean.Interfaces.Algebra`
+- `SciLeanTests/Generalization/Probe.lean:27`: `open NumLean.Interfaces.Algebra (instAddGroupOpsProd instAxpyProd)`
+
+SciLeanFEM (4):
+
+- `SciLeanFEM/Space/Basic.lean:223`: `  nsmul n u := ⟨Interfaces.Algebra.AddMonoidOps.nsmul n u.coeffs⟩`
+- `SciLeanFEM/Space/Basic.lean:226`: `  zsmul n u := ⟨Interfaces.Algebra.AddGroupOps.zsmul n u.coeffs⟩`
+- `SciLeanFEMTests/Impl/Space.lean:271`: `example : n • u = ⟨Interfaces.Algebra.AddMonoidOps.nsmul n u.coeffs⟩ := by`
+- `SciLeanFEMTests/Impl/Space.lean:295`: `    ⟨fun z u => ⟨Interfaces.Algebra.AddGroupOps.zsmul z u.coeffs⟩⟩ := by`
+
+NumLeanOpenCL (17; the first column is the path under `NumLeanOpenCL/` or `Tests/`):
+
+- `Tests/OpenCLTests/RingInstance.lean:79`: `open NumLean Tensor Interfaces.Algebra`
+- `Tests/OpenCLTests/ScalarAlgebra.lean:19`: `open NumLean NumLean.Interfaces.Algebra`
+- `NumLeanOpenCL/Data/Ring/Admissible.lean:37`, `Scatter.lean:34`, `Gemm.lean:31`, `Elementwise.lean:56`, `Gemv.lean:30`,
+  `Laws.lean:34`, `Reduce.lean:38`, `Basic.lean:27`, `Rounding.lean:29`, `LawsReduce.lean:29`: `open Tensor Interfaces.Algebra`
+- `NumLeanOpenCL/Data/Ring/Instances.lean:35`: `open Interfaces.Algebra`
+- `NumLeanOpenCL/Data/Scalar/Float32Algebra.lean:27`, `Complex32Algebra.lean:30`, `Complex64Algebra.lean:30`,
+  `Float64Algebra.lean:27`: `open NumLean.Interfaces.Algebra`
+
+NumLeanSparse (2):
+
+- `NumLeanSparse/Internal/SparseVector/Dot.lean:26`: `open NumLean.Interfaces.Algebra IndexType`
+- `NumLeanSparse/Internal/SparseVector/Algebra.lean:22`: `open NumLean.Interfaces.Algebra`
+
+#### Phase 4: occurrence counts
+
+`grep -rhoi stensor <repo> (same includes and excludes) | wc -l`: these replace the estimates of the phase text.
+
+| Repository | Count |
+|---|---|
+| SciLeanFMM | 729 |
+| NumLeanSparse | 348 |
+| SciLeanFEM | 18 |
+| SciLeanGeometry | 4 |
+| SciLean, SciLeanAMR, NumLeanOpenCL, NumLeanSpecialFunctions, SciLeanPPL, sympert | 0 |
+
+The case-insensitive count includes names that are not NumLean's, which the case-sensitive rule treats as follows:
+
+- `pointsTensor` in SciLeanFEM (`SciLeanFEMTests/Impl/Symbolic.lean`, 2 hits): a false match (`poin`**`tsTensor`**); the rule does not touch it.
+- Lowercase own identifiers, not touched by the case-sensitive rule (rename by hand if wanted): SciLeanFMM `stensorChildCenter`
+  (and `_eq_octChildCenter`, `_normalized`), `stensorPoints`, `stensorTree`, `stensorDecisions`, `stensorBuilt`,
+  `stensorTopDown`, `stensorRadii`, `stensorPlan`; NumLeanSparse `getElem_sum_stensor`, `Internal.getElem_sum_stensor`.
+- Own identifiers that contain `STensor` and are renamed by the rule (consistent, but they are not NumLean's):
+  SciLeanFMM `FMM.Impl.instInhabitedSTensor`, `instCellPointSTensor`, `section STensorPoint`, `keyChecksSTensor`, the file
+  `STensorFmmMigration.lean`.
+- Note names kept: SciLeanFMM and NumLeanSparse mention `stensor_plan.md`/`stensor_v2_plan.md` (lowercase, unchanged).
