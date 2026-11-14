@@ -3,7 +3,7 @@ module
 public import NumLean.Interfaces.Algebra.RNorm
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
-public import NumLean.Interfaces.Algebra.Axpy
+public import NumLean.Algebra.Module
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorKernel

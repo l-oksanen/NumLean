@@ -1,5 +1,11 @@
 module
 
+/-!
+# Matrix and vector products
+
+Tier 1. The class `VMul` and the scoped notation `*ᵥ`.
+-/
+
 @[expose] public section
 
 namespace NumLean
@@ -34,3 +40,5 @@ class VMul (α : Type u) (β : Type v) (γ : outParam (Type w)) where
   vmul : α → β → γ
 
 scoped infixr:73 " *ᵥ " => VMul.vmul
+
+end NumLean

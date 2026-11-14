@@ -4,7 +4,8 @@ public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Interfaces.Algebra.Module
+public import NumLean.Algebra.Module
+public import NumLean.Algebra.Bridge.Algebra
 public import NumLean.Interfaces.HasFlatRepr.Lawful
 public import NumLean.Interfaces.UntypedIndex
 public import NumLean.Algebra.Bridge.Ring

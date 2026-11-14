@@ -5,7 +5,7 @@ public import Mathlib.Tactic.ProxyType
 public import Mathlib.Algebra.Group.TransferInstance
 public meta import Mathlib.Tactic.ProxyType
 public meta import NumLean.Meta.ExposedProxyType
-public import NumLean.Interfaces.Algebra.Equiv
+public import NumLean.Algebra.Equiv
 public import NumLean.Data.Sigma
 public import NumLean.Meta.RewriteBy
 

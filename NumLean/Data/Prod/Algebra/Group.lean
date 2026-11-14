@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Algebra.Bridge.Group
-public import NumLean.Interfaces.Algebra.Axpy
+public import NumLean.Algebra.Module
 public import Mathlib.Algebra.Group.Prod
 public import Mathlib.Algebra.Notation.Prod
 

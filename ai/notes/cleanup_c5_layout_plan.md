@@ -302,6 +302,11 @@ Workflow-step-build: changed
 **Exit criterion:** as Phase 1 without the rounding search; no tier-1 file over 300 lines in the two folders; the
 tree recorded.
 
+### Phase 2 decisions
+
+- The module bridges (`instLawfulModuleOpsOfModule`, `Bridge.instModuleOfOps`) are in
+  `Algebra/Bridge/Algebra.lean`, together with the algebra bridges.
+
 ## Phase 3: `Index/` and `Loop/`
 
 Workflow-step-build: changed

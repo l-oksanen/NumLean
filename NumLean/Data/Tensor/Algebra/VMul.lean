@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Interfaces.Algebra.MatrixOps
+public import NumLean.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
 
 @[expose] public section

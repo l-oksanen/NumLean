@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Interfaces.Algebra.MatrixOps
+public import NumLean.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorType
 

@@ -1,11 +1,15 @@
 module
 
+public import NumLean.Algebra.Bridge.Algebra
 public import NumLean.Algebra.Bridge.Field
 public import NumLean.Algebra.Bridge.Group
 public import NumLean.Algebra.Bridge.Ring
+public import NumLean.Algebra.Equiv
 public import NumLean.Algebra.Field
 public import NumLean.Algebra.Group
+public import NumLean.Algebra.Module
 public import NumLean.Algebra.Ring
+public import NumLean.Algebra.VMul
 public import NumLean.Algorithms.LinearInterp
 public import NumLean.Algorithms.LogSumExp
 public import NumLean.Data.ArrayType
@@ -180,10 +184,6 @@ public import NumLean.Data.Vector.TensorScatter
 public import NumLean.Data.Vector.TensorType
 public import NumLean.Data.Vector.TensorType.CopyGather
 public import NumLean.Interfaces.Algebra
-public import NumLean.Interfaces.Algebra.Axpy
-public import NumLean.Interfaces.Algebra.Equiv
-public import NumLean.Interfaces.Algebra.MatrixOps
-public import NumLean.Interfaces.Algebra.Module
 public import NumLean.Interfaces.Algebra.NormedAlgebra
 public import NumLean.Interfaces.Algebra.NormedAlgebra.Basic
 public import NumLean.Interfaces.Algebra.NormedAlgebra.Lawful

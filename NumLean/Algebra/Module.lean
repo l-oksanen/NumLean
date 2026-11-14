@@ -1,10 +1,29 @@
 module
 
+public import NumLean.Algebra.Group
 public import NumLean.Meta.HierarchyGraph
+
+/-!
+# Module and fused `axpy` classes
+
+Tier 1. There is no separate `ModuleOps` class: the computational operation for a module action is
+exactly `SMul K X`. `LawfulModuleOps` records the laws of that action; `Axpy` is the fused
+`a • x + y` (data only) and `LawfulAxpy` states what it computes.
+The Mathlib `Module` bridges are in `NumLean/Algebra/Bridge/Algebra.lean`.
+-/
 
 @[expose] public section
 
 namespace NumLean
+
+class LawfulModuleOps (K : Type u) (X : Type v) [One K] [Mul K] [Zero K] [Add K]
+    [AddMonoidOps X] [SMul K X] : Prop where
+  one_smul : ∀ x : X, (1 : K) • x = x
+  mul_smul : ∀ (r s : K) (x : X), (r * s) • x = r • s • x
+  smul_zero : ∀ r : K, r • (0 : X) = 0
+  smul_add : ∀ (r : K) (x y : X), r • (x + y) = r • x + r • y
+  add_smul : ∀ (r s : K) (x : X), (r + s) • x = r • x + s • x
+  zero_smul : ∀ x : X, (0 : K) • x = 0
 
 /-- Fused `a • x + y`. Data only; `LawfulAxpy` states what it computes.
 

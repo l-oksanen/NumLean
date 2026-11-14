@@ -1,26 +1,19 @@
 module
 
-public import NumLean.Algebra.Bridge.Ring
 public import Mathlib.Algebra.Module.Basic
+public import NumLean.Algebra.Bridge.Ring
+public import NumLean.Algebra.Module
+
+/-!
+# Mathlib bridge for the module classes
+
+Connects Mathlib's `Module` with `LawfulModuleOps` of `NumLean/Algebra/Module.lean`, in both
+directions: `instLawfulModuleOpsOfModule` and the scoped `Bridge.instModuleOfOps`.
+-/
 
 @[expose] public section
 
-/-!
-There is no separate `ModuleOps` class: the computational operation for a module action is exactly
-`SMul K X`. Lawfulness of that action is recorded in `LawfulModuleOps`.
--/
-
 namespace NumLean
-
-
-class LawfulModuleOps (K : Type u) (X : Type v) [One K] [Mul K] [Zero K] [Add K]
-    [AddMonoidOps X] [SMul K X] : Prop where
-  one_smul : ∀ x : X, (1 : K) • x = x
-  mul_smul : ∀ (r s : K) (x : X), (r * s) • x = r • s • x
-  smul_zero : ∀ r : K, r • (0 : X) = 0
-  smul_add : ∀ (r : K) (x y : X), r • (x + y) = r • x + r • y
-  add_smul : ∀ (r s : K) (x : X), (r + s) • x = r • x + s • x
-  zero_smul : ∀ x : X, (0 : K) • x = 0
 
 instance (priority := 100) instLawfulModuleOpsOfModule {K : Type u} {X : Type v}
     [CommSemiring K] [AddCommMonoid X] [Module K X] : LawfulModuleOps K X where

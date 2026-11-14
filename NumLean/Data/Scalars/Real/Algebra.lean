@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm.Lawful
-public import NumLean.Interfaces.Algebra.Axpy
+public import NumLean.Algebra.Module
 public import NumLean.Interfaces.Algebra.RCLike.Lawful
 
 public import Mathlib.Analysis.RCLike.Basic

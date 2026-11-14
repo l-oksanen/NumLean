@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Interfaces.Algebra.RCLike
-public import NumLean.Interfaces.Algebra.Module
-public import NumLean.Interfaces.Algebra.Axpy
+public import NumLean.Algebra.Module
+public import NumLean.Algebra.Bridge.Algebra
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra

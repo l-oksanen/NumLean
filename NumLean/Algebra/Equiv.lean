@@ -1,7 +1,14 @@
 module
 
 public import Mathlib.Logic.Equiv.Basic
-public import NumLean.Interfaces.Algebra
+public import NumLean.Algebra.Group
+
+/-!
+# Group operations transported along an `Equiv`
+
+Tier 2. `AddGroupOps.ofEquiv` and `GroupOps.ofEquiv` build the operation classes of `Y` from those
+of `X` and an equivalence `X ≃ Y`.
+-/
 
 @[expose] public section
 

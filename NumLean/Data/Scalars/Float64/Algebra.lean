@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interfaces.Algebra.RNorm
-public import NumLean.Interfaces.Algebra.Axpy
+public import NumLean.Algebra.Module
 public import NumLean.Interfaces.Algebra.RCLike.Basic
 public import NumLean.Data.Scalars.Float64.Floor
 public import NumLean.Scalar.Internal.FloatModel

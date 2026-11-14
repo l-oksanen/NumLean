@@ -2,7 +2,8 @@ module
 
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Interfaces.Algebra
-public import NumLean.Interfaces.Algebra.Module
+public import NumLean.Algebra.Module
+public import NumLean.Algebra.Bridge.Algebra
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.RCLike.Basic
