@@ -864,6 +864,8 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
   `of_model₂` elaborated and built, but the nine proofs went from 36 lines to 26 plus a 15-line helper (41 lines, +5).
 - **S11** the `affine_…` and `scaled_…` bounds share 15 lines of setup: a shared setup lemma (they are not
   derivable from each other; both statements stay).
+  **Done** (s5, part 1): not unified, `Kernels.lean` unchanged (see `## Not unified`): a private `foldl_mul_setup` built and
+  both theorems went through it, but the file got longer (21 lines added, 20 removed after trimming, net +1).
 - This note: totals, `## Not unified`, and the public names that disappeared (for the downstream table of the
   names plan).
 
@@ -871,6 +873,14 @@ branches of `get`, `ofFn`, `const` and their laws are now the `packedOps` fields
 check standard only.
 
 ## Not unified
+
+- **`affine_foldl_mul_error_le` and `scaled_foldl_mul_error_le`** (`Mathlib/Rounding/Kernels.lean`): the shared setup is
+  `hn0`, the loop bound, `|S| ≤ T`, `0 ≤ T`, `gamma_add_two`, `gamma_nonneg` and `|al * S| ≤ |al| * T`, 9 lines in each proof
+  (the loop finiteness differs, `(hR.isFinite_mul hp).2` resp. `(hR.isFinite_mul hfin).2`). A private `foldl_mul_setup`
+  returning five conjuncts (loop error, `0 ≤ T`, `|al * S| ≤ |al| * T`, `0 ≤ γ_N`, `γ_{N+2}` bound) needs a 14-line statement
+  with a docstring and its `let`s, and each caller still has an `obtain` line, a `set` for `S`/`T` and (affine) the `hg2'`
+  line; built and fine, but 21 lines added against 20 removed (first version: 20 against 16). Tried, reverted; both
+  statements and proofs stay.
 
 - **`isFinite_{add,sub,mul}`, `{add,sub,mul}_error_le`, `isNearestFloat_{add,sub,mul}`** (`IEEE/Binary.lean`): each proof is
   `have hc := <op>_isCanonical …; obtain ⟨hf, he⟩ := toReal_of_unpack_pack hc (unpack_<op> a b) h; rw […]; exact <model lemma> …`,
