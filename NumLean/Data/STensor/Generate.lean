@@ -3,6 +3,7 @@ module
 public import NumLean.Data.STensor.Basic
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Data.STensor.Packed
+public import NumLean.Data.STensor.Exact
 public meta import Lean.Elab.Command
 
 /-!
@@ -30,12 +31,12 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
   elsewhere;
 * `@[inline] get`, `@[inline] ofFn` and `@[inline] const`, dispatched with the same match, returning the reader (resp.
   the builder). Structure branches read one field (`T….get x ⟨i * n + j, _⟩`) and build with
-  `T….ofFn`; fallback branches read through `Packed.read` at `rowMajorIndex` and build with
-  `Packed.ofFn` at `rowMajorUnflatten`;
+  `T….ofFn`; fallback branches are the fields `get`, `ofFn` and `const` of
+  `STensor.packedOps (Ks R)` (`NumLean/Data/STensor/Exact.lean`: `Packed.read` at `rowMajorIndex`,
+  `Packed.ofFn` at `rowMajorUnflatten`);
 * the dispatched laws `get_ofFn`, `ofFn_get` and `get_const`, by a match with the same alternatives:
   covered branches by `T….get_ofFn` (resp. structure eta, `rfl`, `T….get_const`), fallback branches
-  by `Packed.read_rowMajorIndex_ofFn` (resp. `Packed.ofFn_read_rowMajorIndex`,
-  `Packed.read_rowMajorIndex_ofFn` at the constant function);
+  by the fields `get_ofFn` (resp. `ofFn_get`, `get_const`) of `STensor.packedOps (Ks R)`;
 * the instance `ns.instSTensorOps : STensorOps R @ns.Rep` with `get`, `ofFn`, `const` and the three
   laws.
 
@@ -200,6 +201,11 @@ meta def dispatchAlts (as : Array Alt) (rhs : Alt → CommandElabM Term) :
     CommandElabM (Array (TSyntax ``Lean.Parser.Term.matchAlt)) :=
   as.mapM fun a => do `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => $(← rhs a))
 
+/-- `STensor.packedOps (storage scalar)`, the family of the fallback shapes: the fallback branch of
+every dispatched declaration is its field. -/
+meta def packedOpsT (scalar storage : Ident) : CommandElabM Term :=
+  `(NumLean.STensor.packedOps ($storage $scalar))
+
 /-- The row-major offset `i * n + j` (rank 2) or `i` (rank 1) of the covered multi-index `idx`, as a
 `Fin` of the numel of the shape, with the bound from `hs`, the bounds of the components of `idx`. -/
 meta def flatFin (s : List Nat) (idx hs : Array Term) : CommandElabM Term :=
@@ -322,7 +328,7 @@ meta def genRep (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandE
 
 /-- The component read, dispatched with the patterns of `Rep`; the match is on `r, s` and returns
 the reader, the index is destructured inside the branch. -/
-meta def genGet (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+meta def genGet (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandElabM Unit := do
   let x ← `(x)
   let i ← `(i)
   let ms ← dispatchAlts as fun a => do
@@ -330,10 +336,7 @@ meta def genGet (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Uni
     | some s =>
       `(fun $x $i => $(← coveredIndexMatch s i fun idx hs => do
           `($(mkCIdent (ns ++ structName s ++ `get)) $x $(← flatFin s idx hs))))
-    | none =>
-      `(fun x i =>
-          NumLean.STensor.Packed.read x
-            ⟨i.val.rowMajorIndex $(a.pat), NumLean.HTuple.rowMajorIndex_lt_numel i.isLt⟩)
+    | none => `(fun x i => $(← packedOpsT scalar storage).get x i)
   let doc := mkDoc "The component at a multi-index: one field read at the covered shapes, one \
     load at the row-major offset elsewhere."
   elabCommand (← `($doc:docComment
@@ -343,15 +346,11 @@ meta def genGet (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Uni
       match $rId:term, $sId:term with $ms:matchAlt*))
 
 /-- The construction from a function of the multi-index, dispatched like `get`. -/
-meta def genOfFn (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+meta def genOfFn (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandElabM Unit := do
   let ms ← dispatchAlts as fun a => do
     match a.covered with
     | some s => `(fun f => $(mkCIdent (ns ++ structName s ++ `ofFn)) f)
-    | none =>
-      `(fun f =>
-          NumLean.STensor.Packed.ofFn fun k =>
-            f ⟨NumLean.HTuple.rowMajorUnflatten $(a.pat) k,
-              NumLean.HTuple.rowMajorUnflatten_lt $(a.pat) k.2⟩)
+    | none => `(fun f => $(← packedOpsT scalar storage).ofFn f)
   let doc := mkDoc "The small tensor with components `f i`: the structure's `ofFn` (the constructor \
     applied to every component) at the covered shapes, a packed buffer built in row-major order \
     elsewhere."
@@ -363,11 +362,11 @@ meta def genOfFn (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
 
 /-- The small tensor with every component `c`, dispatched like `get`: the structure's `const` at the
 covered shapes, a packed buffer of `c` elsewhere. No component function is involved. -/
-meta def genConst (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+meta def genConst (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandElabM Unit := do
   let ms ← dispatchAlts as fun a => do
     match a.covered with
     | some s => `(fun c => $(mkCIdent (ns ++ structName s ++ `const)) c)
-    | none => `(fun c => NumLean.STensor.Packed.ofFn fun _ => c)
+    | none => `(fun c => $(← packedOpsT scalar storage).const c)
   let doc := mkDoc "The small tensor with every component `c`: the structure's `const` (the \
     constructor applied to `c` at every field) at the covered shapes, a packed buffer of `c` \
     elsewhere."
@@ -380,7 +379,7 @@ meta def genConst (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM U
 /-- The dispatched laws `get_ofFn`, `ofFn_get` and `get_const`, by a match with the alternatives of
 `Rep`: covered branches by the per-shape lemma (resp. structure eta), fallback branches by the
 row-major laws of `Packed`. -/
-meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Unit := do
+meta def genLaws (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandElabM Unit := do
   let get := mkCIdent (ns ++ `get)
   let ofFn := mkCIdent (ns ++ `ofFn)
   let i ← `(i)
@@ -391,8 +390,7 @@ meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
           let lemmaId := mkCIdent (ns ++ structName s ++ `get_ofFn)
           let args ← idx.mapIdxM fun k ik => `(⟨$ik, $(hs[k]!)⟩)
           `($lemmaId f $args*)))
-    | none =>
-      `(fun f i => NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) f i)
+    | none => `(fun f i => $(← packedOpsT scalar storage).get_ofFn f i)
   let doc := mkDoc "Reading the small tensor built from `f` gives `f`."
   elabCommand (← `($doc:docComment
     theorem $(declIdent ns `get_ofFn) {$rId : NumLean.Tensor.Rank}
@@ -403,7 +401,7 @@ meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
   let ms ← dispatchAlts as fun a => do
     match a.covered with
     | some _ => `(fun _ => rfl)
-    | none => `(fun x => NumLean.STensor.Packed.ofFn_read_rowMajorIndex $(a.pat) x)
+    | none => `(fun x => $(← packedOpsT scalar storage).ofFn_get x)
   let doc := mkDoc "Building the small tensor from its components gives it back."
   elabCommand (← `($doc:docComment
     theorem $(declIdent ns `ofFn_get) {$rId : NumLean.Tensor.Rank}
@@ -416,8 +414,7 @@ meta def genLaws (ns : Name) (scalar : Ident) (as : Array Alt) : CommandElabM Un
     | some s =>
       `(fun c $i => $(← coveredIndexMatch s i fun idx hs => do
           `($(mkCIdent (ns ++ structName s ++ `get_const)) c $(← flatFin s idx hs))))
-    | none =>
-      `(fun c i => NumLean.STensor.Packed.read_rowMajorIndex_ofFn $(a.pat) (fun _ => c) i)
+    | none => `(fun c i => $(← packedOpsT scalar storage).get_const c i)
   let doc := mkDoc "Reading the constant small tensor gives the constant."
   elabCommand (← `($doc:docComment
     theorem $(declIdent ns `get_const) {$rId : NumLean.Tensor.Rank}
@@ -459,10 +456,10 @@ syntax (name := generateSTensorFamily) "generate_stensor_family " ident
       genShapeLemma ns scalarId s
     let as ← alts coveredShapes
     genRep ns scalarId storageId as
-    genGet ns scalarId as
-    genOfFn ns scalarId as
-    genConst ns scalarId as
-    genLaws ns scalarId as
+    genGet ns scalarId storageId as
+    genOfFn ns scalarId storageId as
+    genConst ns scalarId storageId as
+    genLaws ns scalarId storageId as
     genInstance ns scalarId scalarName
   | _ => throwUnsupportedSyntax
 

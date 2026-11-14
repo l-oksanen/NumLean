@@ -704,6 +704,25 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   name, kind, `inline` attribute, docstring and a structural hash of the type and of the value (binder names
   including macro scopes, so a changed `_hyg` number would show). Before (HEAD, rebuilt) and after are byte-identical.
   `Generate.lean` +99/-94 lines (the helpers and their docstrings are most of the added lines).
+  **Done** (s8, part 2): the fallback branches of the generated `ns.get`, `ns.ofFn`, `ns.const` and of `ns.get_ofFn`,
+  `ns.ofFn_get`, `ns.get_const` are the fields of `STensor.packedOps (storage scalar)` (`fun x i => (packedOps …).get x i`
+  etc.; the helper `packedOpsT`); `Generate.lean` `public import`s `STensor.Exact` (no cycle: it imports only
+  `Packed` and `Basic`). Gate, all passed: (1) IR: `set_option trace.compiler.ir.result true` around a scratch
+  `generate_stensor_family Sc (scalar := Float64) (storage := Buffer)` (all 107 IR blocks: `get`, `ofFn`, `const` with their
+  `_redArg`/`_lam`/`_closed` pieces and all 32 structures) is identical before/after (`cmp`, 996 kB, empty `diff`); the IR of
+  scratch users `x[3]` at `h(17)`, `x[2, 3]`, `STensor.const c` and `STensor.ofFn …` at `h(5, 5)`, `STensor.ofFn …` at `h(17)` (12 IR
+  blocks, 332 lines) is identical. (2) The s7 dump (name, kind, inline, docstring, structural hash of type and value, 2799
+  constants): the 2094 lines of `T…` and `Rep` of both families are byte-identical; the lines that differ are only the
+  dispatched `get` (+ its matchers), `ofFn`, `const`, `get_ofFn`, `ofFn_get`, `get_const` of `Float64` and `Float32`, as
+  intended. (3) `bash Tests/CodegenFixtures/run.sh` exits 0, `lake test` passes, `lake build NumLeanAll Tests`
+  succeeds. (4) Benchmarks, `taskset -c 11`, 8 alternating runs of the old and new binaries (`stensorFemBenchmark`
+  and `stensorP2PBenchmark`, each run's min over its own 11 trials; load average 7-8, shared machine). ns per unit, min /
+  median over the 8 runs, old → new, version 4 (the `STensor` API): Fem 19.76 / 22.16 → 20.77 / 24.52 (old first in each
+  pair); a second set of 8 pairs with new first: 24.14 / 24.77 old, 19.59 / 24.83 new. P2P 5.78 / 5.78 → 5.63 / 5.87.
+  Versions 1-3, which do not touch the generated code, move by the same few percent in Fem (v3 32.56 → 34.62 in the first
+  set, 39.20 → 32.85 in the second), so the Fem differences are machine noise, ordered by which binary ran second. The
+  benchmarks use only covered shapes (`h(3)`, `h(4, 3)`), the IR gate is the one that covers the fallback. Kept.
+  `Generate.lean` of s8: +24/-27 lines.
 - **G10** micro-proofs repeated 3–4 times in `AdaptiveFloat` (`unitRoundoff ≤ 1/4`, empty expansion,
   not-nonzero ⇒ 0): named lemmas.
   **Done** (s1): `IEEEBinary.unitRoundoff_le_one_div_four`/`_one_div_eight` (Binary.lean) replace the inline
