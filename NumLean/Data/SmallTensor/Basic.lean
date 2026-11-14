@@ -4,16 +4,16 @@ public import NumLean.Data.FinHTuple.Basic
 public import NumLean.Data.Tensor.Shape
 
 /-!
-# Small tensors `STensor R s`
+# Small tensors `SmallTensor R s`
 
-`STensor R s` is the small tensor of scalars `R` and shape `s`, in the representation that the
-scalar's family `STensorOps R Rs` chooses for the shape. The class carries only storage: `get`,
+`SmallTensor R s` is the small tensor of scalars `R` and shape `s`, in the representation that the
+scalar's family `SmallTensorOps R Rs` chooses for the shape. The class carries only storage: `get`,
 `ofFn`, `const` and their three laws.
 
-The API is the wrappers `STensor.get` and `STensor.ofFn`, whose signatures mention `STensor R s`:
-with the bare fields the scalar `R` is not determined by the argument (`STensor R s` unfolds to
+The API is the wrappers `SmallTensor.get` and `SmallTensor.ofFn`, whose signatures mention `SmallTensor R s`:
+with the bare fields the scalar `R` is not determined by the argument (`SmallTensor R s` unfolds to
 `Rs s`, and `Rs` is an `outParam` of `R`, not the other way round), so
-`STensorOps.ofFn fun i => …` has a stuck instance problem. The wrappers unify `STensor R s` with
+`SmallTensorOps.ofFn fun i => …` has a stuck instance problem. The wrappers unify `SmallTensor R s` with
 the argument's type first, which assigns `R`.
 -/
 
@@ -34,7 +34,7 @@ broadcast and fill goes through `const`, which the generator emits as the struct
 The laws `get_ofFn`, `ofFn_get` and `get_const` are storage laws that hold for floats too, so they
 are fields (default proofs `by intros; rfl`, as in `ArrayType`, which has no `LawfulArrayType`).
 Nothing else belongs here: no `sum`, no fold. -/
-class STensorOps (R : Type) (Rs : outParam ({r : Rank} → Shape r → Type)) where
+class SmallTensorOps (R : Type) (Rs : outParam ({r : Rank} → Shape r → Type)) where
   /-- The component at a multi-index. -/
   get : {r : Rank} → {s : Shape r} → Rs s → FinHTuple s → R
   /-- The small tensor with the given components. -/
@@ -49,11 +49,11 @@ class STensorOps (R : Type) (Rs : outParam ({r : Rank} → Shape r → Type)) wh
 
 /-- The small tensor of scalars `R` and shape `s`.
 
-A plain `def`, neither `abbrev` nor `@[reducible]`: instance search must key on `STensor`, so that
-the instances declared on `STensor R s` are found at a variable shape `s`. With a reducible
+A plain `def`, neither `abbrev` nor `@[reducible]`: instance search must key on `SmallTensor`, so that
+the instances declared on `SmallTensor R s` are found at a variable shape `s`. With a reducible
 definition the key unfolds to the family `Rs s`, a stuck application, and those instances were
 not found. -/
-def STensor (R : Type) {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank}
+def SmallTensor (R : Type) {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank}
     (s : Shape r) : Type :=
   Rs s
 
@@ -75,26 +75,26 @@ theorem ix1_eq_ofFin {n : Nat} (i : Fin n) : ix1 i = FinHTuple.ofFin i := by
 
 end FinHTuple
 
-namespace STensor
+namespace SmallTensor
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
 
 /-- The component of `x` at the multi-index `i`. -/
-@[inline] def get (x : STensor R s) (i : FinHTuple s) : R :=
-  STensorOps.get x i
+@[inline] def get (x : SmallTensor R s) (i : FinHTuple s) : R :=
+  SmallTensorOps.get x i
 
 /-- The small tensor with components `f i`. -/
-@[inline] def ofFn (f : FinHTuple s → R) : STensor R s :=
-  STensorOps.ofFn f
+@[inline] def ofFn (f : FinHTuple s → R) : SmallTensor R s :=
+  SmallTensorOps.ofFn f
 
 /-- The small tensor with every component `c`. Use this, not `ofFn fun _ => c`, for a constant:
 at the covered shapes of a generated family the latter does not compile. -/
-@[inline] def const (c : R) : STensor R s :=
-  STensorOps.const c
+@[inline] def const (c : R) : SmallTensor R s :=
+  SmallTensorOps.const c
 
-@[simp] theorem ofFn_get (x : STensor R s) : ofFn x.get = x :=
-  STensorOps.ofFn_get x
+@[simp] theorem ofFn_get (x : SmallTensor R s) : ofFn x.get = x :=
+  SmallTensorOps.ofFn_get x
 
-end STensor
+end SmallTensor
 
 end NumLean

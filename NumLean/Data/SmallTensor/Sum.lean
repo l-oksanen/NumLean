@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Data.STensor.Generate
+public import NumLean.Data.SmallTensor.Generate
 public import NumLean.Mathlib.Data.Fin.Foldl
 
 /-!
 # Unrolled sums over `Fin n`
 
-`STensor.unrolledSum f` is `f 0 + f 1 + …` and `STensor.unrolledAltSum f` is
+`SmallTensor.unrolledSum f` is `f 0 + f 1 + …` and `SmallTensor.unrolledAltSum f` is
 `f 0 - f 1 + f 2 - …`, sums over `Fin n` that are scalar-generic and need only `Add`, `Zero` (and
 `Sub`): no `AddCommMonoid`, so they apply at `Float64`. Both are generated once by `generate_unrolled_sums`
 (`Generate.lean`).
@@ -20,16 +20,16 @@ The laws `unrolledSum_eq_sum` and `unrolledAltSum_eq_sum` state the value in `Ad
 `CommRing` (for the sign convention of `Matrix.det_succ_row_zero`); they cannot be applied at
 `Float64`, which has no such instance.
 
-As with `STensor.ofFn`, a constant summand is unsupported at `n ≥ 2`: `unrolledSum fun _ => c`
+As with `SmallTensor.ofFn`, a constant summand is unsupported at `n ≥ 2`: `unrolledSum fun _ => c`
 applies the function under an `inline` marker, which the compiler rejects once the application
-reduces to a parameter. Use `n • c` (or `STensor.const`) for those.
+reduces to a parameter. Use `n • c` (or `SmallTensor.const`) for those.
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-namespace STensor
+namespace SmallTensor
 
 generate_unrolled_sums
 
@@ -134,6 +134,6 @@ theorem unrolledAltSum_induction [Add R] [Sub R] [Zero R] {motive : ℕ → R �
         · exact hsub j (by omega) _ this (by simpa using hp)
     exact key (m + 16) (by omega)
 
-end STensor
+end SmallTensor
 
 end NumLean

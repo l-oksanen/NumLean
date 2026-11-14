@@ -2,24 +2,24 @@ module
 
 public import NumLean.Data.Scalars.AdaptiveFloat.InputRange
 public import NumLean.Data.Scalars.AdaptiveFloat.Scalar
-public import NumLean.Data.STensor.Map
-public import NumLean.Data.STensor.Perm
+public import NumLean.Data.SmallTensor.Map
+public import NumLean.Data.SmallTensor.Perm
 @[expose] public section
 
 /-!
 # The exact determinant
 
-`STensor.det` at `AdaptiveFloat F`, for a matrix whose entries are `Within r.magExp r.gridExp`
+`SmallTensor.det` at `AdaptiveFloat F`, for a matrix whose entries are `Within r.magExp r.gridExp`
 (`EntriesWithin`) under the side conditions `r.SupportsDegree F n`, is exact, for every `n`, by one
-induction on the Laplace recursion `STensor.detFn`.
+induction on the Laplace recursion `SmallTensor.detFn`.
 
-* `signedFold_spec` (private): the one induction, by `STensor.unrolledAltSum_induction`, because
+* `signedFold_spec` (private): the one induction, by `SmallTensor.unrolledAltSum_induction`, because
   `AdaptiveFloat F` is not a ring and `unrolledAltSum_eq_sum` does not apply. It is generic in the
   subtraction `x - y` (it adds `ε * y`, `ε ^ 2 = 1`) and in the sign `ε`.
 * `altSum_spec`: the alternating sum of `k + 1` values `Within T g` is `Within (T + 2 k) g`, with the
   exact value: `signedFold_spec` with `ε = -1` and `sub_spec`.
-* `sumAll_spec`: the same for the sum with every sign `+` (`STensor.unrolledSum`), with the grading
-  `Within (T + 2 k) g`: `signedFold_spec` with `ε = 1` at `STensor.addAsSub` and `sum_spec`.
+* `sumAll_spec`: the same for the sum with every sign `+` (`SmallTensor.unrolledSum`), with the grading
+  `Within (T + 2 k) g`: `signedFold_spec` with `ε = 1` at `SmallTensor.addAsSub` and `sum_spec`.
 * `laplaceTerm_spec`: the side conditions of one term `a 0 j * minor j` of the Laplace expansion,
   shared by `detFn_spec` and `permFn_spec`.
 * `laplaceFn_spec` (private): the one induction on the Laplace recursion, generic in the subtraction
@@ -28,10 +28,10 @@ induction on the Laplace recursion `STensor.detFn`.
   `Matrix.det` and `altSum_spec`. The grading is `Within (r.detMagExp k) (k g)`, with
   `detMagExp k = k U + k² - 1` (`detMagExp_succ`).
 * `permFn_spec`: the same recursion for the permanent (every sign `+`: `laplaceFn_spec` with `ε = 1`
-  at `STensor.addAsSub`, `Matrix.permanent`), under the same `SupportsDegree` (the same grading and
+  at `SmallTensor.addAsSub`, `Matrix.permanent`), under the same `SupportsDegree` (the same grading and
   step count), `within_perm`, `eval_perm`, `nonoverlapping_perm`.
 * `within_det`, `eval_det`, `nonoverlapping_det`, `sign_det`, `size_det_eq_zero_iff`: the theorems on
-  `STensor`. The value is stated through the image `A.toReal` in `ℝ`, because `matrixEquiv` needs a
+  `SmallTensor`. The value is stated through the image `A.toReal` in `ℝ`, because `matrixEquiv` needs a
   `CommRing`. An exactly singular matrix gives the empty value.
 -/
 
@@ -49,7 +49,7 @@ terms `f 0, f 1, f 2, …` with the signs `+` (even index) and `-` (odd index), 
 `∑ j, ε ^ j * (f j).eval` and it is `Within (T + 2 k) g` if every `f j` is `Within T g`, the margin
 fits (`FitsMargin`) and every operand is within the budget of `grow` calls (`GrowBudget`). The even
 steps are `sum_spec`; the odd steps are `hsub`. `altSum_spec` (`ε = -1`) and `sumAll_spec`
-(`ε = 1`, `STensor.addAsSub`) are its instances. -/
+(`ε = 1`, `SmallTensor.addAsSub`) are its instances. -/
 private theorem signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2 = 1)
     (hsub : ∀ (x y : AdaptiveFloat F) (U₁ U₂ g₁ g₂ : ℤ), Within U₁ g₁ x → Within U₂ g₂ y →
       FitsMargin F (max U₁ U₂ + 2) → GrowBudget F y.size →
@@ -57,8 +57,8 @@ private theorem signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2
     {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
-    Within (T + 2 * k) g (STensor.unrolledAltSum f) ∧
-      (STensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval := by
+    Within (T + 2 * k) g (SmallTensor.unrolledAltSum f) ∧
+      (SmallTensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval := by
   -- the partial sums are over `range`, as the motive has no bound on its index
   let G : ℕ → ℝ := fun i => if h : i < k + 1 then ε ^ i * (f ⟨i, h⟩).eval else 0
   have hsum : ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval = ∑ i ∈ Finset.range (k + 1), G i := by
@@ -76,7 +76,7 @@ private theorem signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2
     obtain ⟨t, rfl⟩ : ∃ t, m = 2 * t + 1 := ⟨m / 2, by omega⟩
     rw [pow_succ, pow_mul, hε, one_pow, one_mul]
   rw [hsum]
-  refine STensor.unrolledAltSum_induction
+  refine SmallTensor.unrolledAltSum_induction
     (motive := fun j x => Within (T + 2 * (j : ℤ)) g x ∧ x.eval = ∑ i ∈ Finset.range (j + 1), G i)
     f (zero_add_eq _) ⟨by simpa using hf 0, by simp [G]⟩ ?_ ?_
   · intro j hj x hx hpar
@@ -107,8 +107,8 @@ calls (`GrowBudget`). -/
 theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
-    Within (T + 2 * k) g (STensor.unrolledAltSum f) ∧
-      (STensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), (-1) ^ (j : ℕ) * (f j).eval :=
+    Within (T + 2 * k) g (SmallTensor.unrolledAltSum f) ∧
+      (SmallTensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), (-1) ^ (j : ℕ) * (f j).eval :=
   signedFold_spec (ε := -1) (by norm_num)
     (fun x y _ _ _ _ hx hy hfit hky => by
       obtain ⟨hs, hse⟩ := sub_spec hx hy hfit hky
@@ -117,18 +117,18 @@ theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
 
 /-- **The sum is exact and graded.** The sum `f 0 + f 1 + …` of `k + 1` values `Within T g` is
 `Within (T + 2 k) g`, under the same side conditions as `altSum_spec`. By `signedFold_spec` at
-`STensor.addAsSub`, as `unrolledAltSum` there is `unrolledSum` (`STensor.unrolledAltSum_addAsSub`). -/
+`SmallTensor.addAsSub`, as `unrolledAltSum` there is `unrolledSum` (`SmallTensor.unrolledAltSum_addAsSub`). -/
 theorem sumAll_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
-    Within (T + 2 * k) g (STensor.unrolledSum f) ∧
-      (STensor.unrolledSum f).eval = ∑ j : Fin (k + 1), (f j).eval := by
-  have h := @signedFold_spec F _ _ _ _ _ STensor.addAsSub 1 (by norm_num)
+    Within (T + 2 * k) g (SmallTensor.unrolledSum f) ∧
+      (SmallTensor.unrolledSum f).eval = ∑ j : Fin (k + 1), (f j).eval := by
+  have h := @signedFold_spec F _ _ _ _ _ SmallTensor.addAsSub 1 (by norm_num)
     (fun x y _ _ _ _ hx hy hfit hky => by
       obtain ⟨hs, hse⟩ := sum_spec hx hy hfit hky
       exact ⟨hs, by rw [one_mul]; exact hse⟩)
     k f T g hf hV hk
-  rw [STensor.unrolledAltSum_addAsSub] at h
+  rw [SmallTensor.unrolledAltSum_addAsSub] at h
   simpa using h
 
 variable {r : InputRange}
@@ -184,7 +184,7 @@ theorem laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
   nlinarith
 
 /-- **The Laplace recursion is exact and graded**, for any subtraction `x - y` of `AdaptiveFloat F`
-(the one `STensor.detFn` uses) and sign `ε`: if `hfold` is the signed-fold theorem at that
+(the one `SmallTensor.detFn` uses) and sign `ε`: if `hfold` is the signed-fold theorem at that
 subtraction (`altSum_spec` for `ε = -1`, `sumAll_spec` for `ε = 1`) and `M` is the matrix function
 of the values, given by its expansion along the first row, `hM2`, and `hM1` at size one, then `detFn (m + 1) a` is
 `Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and its value is `M` of the values of the
@@ -197,12 +197,12 @@ private theorem laplaceFn_spec [Sub (AdaptiveFloat F)] {ε : ℝ}
       M A = ∑ j : Fin (n + 1 + 1), ε ^ (j : ℕ) * (A 0 j * M (A.submatrix Fin.succ j.succAbove)))
     (hfold : ∀ {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ},
       (∀ j, Within T g (f j)) → FitsMargin F (T + 2 * k) → (∀ j, GrowBudget F (f j).size) →
-      Within (T + 2 * k) g (STensor.unrolledAltSum f) ∧
-        (STensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval)
+      Within (T + 2 * k) g (SmallTensor.unrolledAltSum f) ∧
+        (SmallTensor.unrolledAltSum f).eval = ∑ j : Fin (k + 1), ε ^ (j : ℕ) * (f j).eval)
     {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
-    let d := STensor.detFn (m + 1) a
+    let d := SmallTensor.detFn (m + 1) a
     Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) d ∧
       d.eval = M (Matrix.of fun i j => (a i j).eval) := by
   induction m with
@@ -217,13 +217,13 @@ private theorem laplaceFn_spec [Sub (AdaptiveFloat F)] {ε : ℝ}
         r.detMagExp (m + 1 + 1) := (r.detMagExp_succ (m + 1)).symm
     -- the minors, by the induction hypothesis
     let minor (j : Fin (m + 1 + 1)) : AdaptiveFloat F :=
-      STensor.detFn (m + 1) fun i k => a i.succ (j.succAbove k)
+      SmallTensor.detFn (m + 1) fun i k => a i.succ (j.succAbove k)
     have hminor (j : Fin (m + 1 + 1)) := ih hr.pred (fun i k => a i.succ (j.succAbove k))
       (fun i k => ha _ _)
     -- the terms of the signed sum
     let term (j : Fin (m + 1 + 1)) : AdaptiveFloat F := a 0 j * minor j
     have hterm (j : Fin (m + 1 + 1)) := laplaceTerm_spec hr a ha minor (fun j => (hminor j).1) j
-    have hd : d = STensor.unrolledAltSum term := rfl
+    have hd : d = SmallTensor.unrolledAltSum term := rfl
     obtain ⟨hw, hv⟩ := hfold term (fun j => (hterm j).1)
       (by rw [hT]; exact hr.fitsMargin) (fun j => (hterm j).2.2)
     rw [hT] at hw
@@ -241,7 +241,7 @@ of the entries. -/
 theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
-    let d := STensor.detFn (m + 1) a
+    let d := SmallTensor.detFn (m + 1) a
     Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) d ∧
       d.eval = (Matrix.of fun i j => (a i j).eval).det :=
   laplaceFn_spec (ε := -1) (fun A => A.det) (fun A => by simp [Matrix.det_unique])
@@ -252,37 +252,37 @@ theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
 theorem permFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
-    let d := STensor.permFn (m + 1) a
+    let d := SmallTensor.permFn (m + 1) a
     Within (r.detMagExp (m + 1)) ((m + 1 : ℕ) * r.gridExp) d ∧
       d.eval = (Matrix.of fun i j => (a i j).eval).permanent :=
-  @laplaceFn_spec F _ _ _ _ _ r STensor.addAsSub 1 (fun A => A.permanent)
+  @laplaceFn_spec F _ _ _ _ _ r SmallTensor.addAsSub 1 (fun A => A.permanent)
     (fun A => by simp [Matrix.permanent_unique])
     (fun A => by rw [Matrix.permanent_succ_row_zero]; simp)
     (fun {k} f {T g} hf hV hk => by
       obtain ⟨h1, h2⟩ := sumAll_spec f hf hV hk
-      rw [← STensor.unrolledAltSum_addAsSub] at h1 h2
+      rw [← SmallTensor.unrolledAltSum_addAsSub] at h1 h2
       simpa using ⟨h1, h2⟩)
     m hr a ha
 
 /-- The entries of `A` are `Within r.magExp r.gridExp`: the hypothesis of the exact determinant. -/
-def EntriesWithin {n : ℕ} (r : InputRange) (A : STensor (AdaptiveFloat F) h(n, n)) : Prop :=
+def EntriesWithin {n : ℕ} (r : InputRange) (A : SmallTensor (AdaptiveFloat F) h(n, n)) : Prop :=
   ∀ (i j : ℕ) (hi : i < n) (hj : j < n), Within r.magExp r.gridExp (A[i, j])
 
-variable {n : ℕ} {A : STensor (AdaptiveFloat F) h(n, n)}
+variable {n : ℕ} {A : SmallTensor (AdaptiveFloat F) h(n, n)}
 
 /-- **The grading of the exact determinant**: for `n ≥ 1`, `det A` is
 `Within (r.detMagExp n) (n * r.gridExp)`. At `n = 0`, `det A = 1`, which is not on that range. -/
 theorem within_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
     Within (r.detMagExp n) (n * r.gridExp) A.det := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  rw [STensor.det_eq_detFn]
+  rw [SmallTensor.det_eq_detFn]
   exact (detFn_spec hr _ fun i j => hA i j i.2 j.2).1
 
 /-- **The exact determinant**: the value of `det A` is the determinant of the image of `A` in `ℝ`,
 for every `n`. -/
 theorem eval_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
-    A.det.eval = (STensor.matrixEquiv A.toReal).det := by
-  rw [STensor.det_eq_detFn]
+    A.det.eval = (SmallTensor.matrixEquiv A.toReal).det := by
+  rw [SmallTensor.det_eq_detFn]
   cases n with
   | zero =>
     show (1 : AdaptiveFloat F).eval = _
@@ -297,18 +297,18 @@ theorem nonoverlapping_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) 
     A.det.Nonoverlapping := by
   cases n with
   | zero =>
-    rw [STensor.det_eq_detFn]
+    rw [SmallTensor.det_eq_detFn]
     exact nonoverlapping_one
   | succ m => exact (within_det hA hr (by omega)).nonoverlapping
 
 /-- The sign of `det A` is the exact sign of the determinant of the image of `A` in `ℝ`. -/
 theorem sign_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
-    A.det.sign = SignType.sign (STensor.matrixEquiv A.toReal).det := by
+    A.det.sign = SignType.sign (SmallTensor.matrixEquiv A.toReal).det := by
   rw [sign_eq_sign_eval (nonoverlapping_det hA hr), eval_det hA hr]
 
 /-- An exactly singular matrix, and only such a matrix, gives the empty value. -/
 theorem size_det_eq_zero_iff (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
-    A.det.size = 0 ↔ (STensor.matrixEquiv A.toReal).det = 0 := by
+    A.det.size = 0 ↔ (SmallTensor.matrixEquiv A.toReal).det = 0 := by
   rw [← eval_det hA hr, eval_eq_zero_iff (nonoverlapping_det hA hr)]
 
 /-- **The grading of the exact permanent**: for `n ≥ 1`, `perm A` is
@@ -316,14 +316,14 @@ theorem size_det_eq_zero_iff (hA : EntriesWithin r A) (hr : r.SupportsDegree F n
 theorem within_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
     Within (r.detMagExp n) (n * r.gridExp) A.perm := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  rw [STensor.perm_eq_permFn]
+  rw [SmallTensor.perm_eq_permFn]
   exact (permFn_spec hr _ fun i j => hA i j i.2 j.2).1
 
 /-- **The exact permanent**: the value of `perm A` is the permanent of the image of `A` in `ℝ`, for
 every `n`. -/
 theorem eval_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
-    A.perm.eval = (STensor.matrixEquiv A.toReal).permanent := by
-  rw [STensor.perm_eq_permFn]
+    A.perm.eval = (SmallTensor.matrixEquiv A.toReal).permanent := by
+  rw [SmallTensor.perm_eq_permFn]
   cases n with
   | zero =>
     show (1 : AdaptiveFloat F).eval = _
@@ -338,7 +338,7 @@ theorem nonoverlapping_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n)
     A.perm.Nonoverlapping := by
   cases n with
   | zero =>
-    rw [STensor.perm_eq_permFn]
+    rw [SmallTensor.perm_eq_permFn]
     exact nonoverlapping_one
   | succ m => exact (within_perm hA hr (by omega)).nonoverlapping
 

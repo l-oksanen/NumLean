@@ -1,15 +1,15 @@
 module
 
-public import NumLean.Data.STensor.Generate
-public import NumLean.Data.STensor.GetElem
+public import NumLean.Data.SmallTensor.Generate
+public import NumLean.Data.SmallTensor.GetElem
 public import NumLean.Interfaces.HasFlatRepr.OfFlatFn
 
 /-!
-# `HasFlatRepr` of `STensor R s`
+# `HasFlatRepr` of `SmallTensor R s`
 
-One instance `STensor.instHasFlatRepr : HasFlatRepr (STensor R s) Ks s.numel` for every family
-`[STensorOps R Rs]` and every storage `[ArrayType Ks R]`, declared on `STensor R s` so that it is
-found at a variable shape, and `HasDefaultFlatRepr (STensor R s) Ks` from `HasDefaultFlatRepr R Ks`.
+One instance `SmallTensor.instHasFlatRepr : HasFlatRepr (SmallTensor R s) Ks s.numel` for every family
+`[SmallTensorOps R Rs]` and every storage `[ArrayType Ks R]`, declared on `SmallTensor R s` so that it is
+found at a variable shape, and `HasDefaultFlatRepr (SmallTensor R s) Ks` from `HasDefaultFlatRepr R Ks`.
 The components are stored row-major.
 
 * The flat index `flatIndex i : Fin s.numel` is the row-major offset of the multi-index `i`, with
@@ -21,7 +21,7 @@ The components are stored row-major.
   is `ofFn` of the `USize` loads at `off + flatIndex i`, so the load is the component function that
   the generated `ofFn` inlines: one constructor of loads at a covered shape.
 * The write is `writeFlat`, logically `HasFlatRepr.writeFlat (getFlat x) ks off s.numel`; its
-  run-time body `writeFlatImpl` is generated once by `generate_stensor_flat_writer`
+  run-time body `writeFlatImpl` is generated once by `generate_small_tensor_flat_writer`
   (`Generate.lean`), generic in the scalar: straight-line `ArrayType.uset`s at a covered shape, the
   `USize` loop `HasFlatRepr.writeFlatImpl` elsewhere.
 -/
@@ -32,9 +32,9 @@ namespace NumLean
 
 open Tensor FinHTuple
 
-namespace STensor
+namespace SmallTensor
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {r : Rank} {s : Shape r}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
 
 /-! ### Flat index -/
 
@@ -75,18 +75,18 @@ it is `i.val.rowMajorIndex s`. -/
 /-! ### Flat view -/
 
 /-- The component at the row-major offset `k`. -/
-@[inline] def getFlat (x : STensor R s) (k : Fin s.numel) : R :=
+@[inline] def getFlat (x : SmallTensor R s) (k : Fin s.numel) : R :=
   x.get (unflatten k)
 
 /-- The small tensor with row-major components `f 0, f 1, …`. -/
-@[inline] def ofFlat (f : Fin s.numel → R) : STensor R s :=
+@[inline] def ofFlat (f : Fin s.numel → R) : SmallTensor R s :=
   ofFn fun i => f (flatIndex i)
 
 @[simp] theorem getFlat_ofFlat (f : Fin s.numel → R) (k : Fin s.numel) :
-    getFlat (ofFlat f : STensor R s) k = f k := by
+    getFlat (ofFlat f : SmallTensor R s) k = f k := by
   simp [getFlat, ofFlat]
 
-@[simp] theorem ofFlat_getFlat (x : STensor R s) : ofFlat (getFlat x) = x := by
+@[simp] theorem ofFlat_getFlat (x : SmallTensor R s) : ofFlat (getFlat x) = x := by
   ext i
   simp [getFlat, ofFlat]
 
@@ -103,7 +103,7 @@ because `off + numel s ≤ size ks` (`h`) and arrays have fewer than `USize.size
 `off.toUSize + (flatIndex i).toUSize` is the `Nat` offset `off + flatIndex i` and is in bounds,
 which `lcProof` supplies to `uget`. -/
 @[inline] unsafe def readFlatImpl {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat)
-    (_h : off + s.numel ≤ ArrayType.size ks) : STensor R s :=
+    (_h : off + s.numel ≤ ArrayType.size ks) : SmallTensor R s :=
   let o := off.toUSize
   ofFn fun i => ArrayType.uget ks (o + (flatIndex i).val.toUSize) lcProof
 
@@ -111,17 +111,17 @@ which `lcProof` supplies to `uget`. -/
 `readFlatImpl`. -/
 @[implemented_by readFlatImpl, inline]
 def readFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat)
-    (h : off + s.numel ≤ ArrayType.size ks) : STensor R s :=
+    (h : off + s.numel ≤ ArrayType.size ks) : SmallTensor R s :=
   HasFlatRepr.readFlat ofFlat ks off h
 
 /-! ### The straight-line writer -/
 
-generate_stensor_flat_writer
+generate_small_tensor_flat_writer
 
 /-- Write the components of `x` row-major at `off, …, off + numel s - 1` of `ks`. Run time:
 `writeFlatImpl`, one `ArrayType.uset` per component at a covered shape. -/
 @[implemented_by writeFlatImpl]
-def writeFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat) (x : STensor R s) : Ks :=
+def writeFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat) (x : SmallTensor R s) : Ks :=
   HasFlatRepr.writeFlat (getFlat x) ks off s.numel
 
 /-! ### Instances -/
@@ -129,19 +129,19 @@ def writeFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat) (x : STensor R 
 /-- The small tensors are stored flat, row-major, in any `ArrayType Ks R`:
 `HasFlatRepr.ofFlatFnWithGetSet` of the flat view, with the reader `readFlat` as `get` and the
 straight-line writer `writeFlat` as `set`. -/
-instance instHasFlatRepr {Ks : Type} [ArrayType Ks R] : HasFlatRepr (STensor R s) Ks s.numel :=
+instance instHasFlatRepr {Ks : Type} [ArrayType Ks R] : HasFlatRepr (SmallTensor R s) Ks s.numel :=
   HasFlatRepr.ofFlatFnWithGetSet Ks getFlat ofFlat getFlat_ofFlat ofFlat_getFlat
     (fun ks off h => readFlat ks off h) (fun _ _ _ => rfl)
     (fun ks off x _ => writeFlat ks off x) (fun _ _ _ _ => rfl)
 
 instance instHasDefaultFlatRepr {Ks : Type} [HasDefaultFlatRepr R Ks] :
-    HasDefaultFlatRepr (STensor R s) Ks where
+    HasDefaultFlatRepr (SmallTensor R s) Ks where
 
 /-- The flat components are the components at the row-major multi-indices. -/
-@[simp] theorem getComp_eq_getElem {Ks : Type} [ArrayType Ks R] (x : STensor R s) (k : Nat)
+@[simp] theorem getComp_eq_getElem {Ks : Type} [ArrayType Ks R] (x : SmallTensor R s) (k : Nat)
     (h : k < s.numel) : HasFlatRepr.getComp (Ks := Ks) x k h = x[unflatten ⟨k, h⟩] :=
   rfl
 
-end STensor
+end SmallTensor
 
 end NumLean

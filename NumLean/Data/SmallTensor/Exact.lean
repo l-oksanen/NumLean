@@ -1,17 +1,17 @@
 module
 
-public import NumLean.Data.STensor.Packed
-public import NumLean.Data.STensor.Basic
+public import NumLean.Data.SmallTensor.Packed
+public import NumLean.Data.SmallTensor.Basic
 
 /-!
-# The packed family of `STensorOps`, and its instance at `ℚ`
+# The packed family of `SmallTensorOps`, and its instance at `ℚ`
 
-`STensor.packedOps Ks` is the one definition of `STensorOps R (fun s => Packed Ks s.numel)` for any
+`SmallTensor.packedOps Ks` is the one definition of `SmallTensorOps R (fun s => Packed Ks s.numel)` for any
 storage `Ks` with `[ArrayType Ks R]`, built from the `Packed` laws (row-major reads and builds). It
 is a `def`, not an instance: a scalar type picks its storage by declaring an instance that unfolds
 it.
 
-`ℚ` has no `ByteRepr`, so its storage is `Array ℚ`; `instSTensorOpsRat` is the family for exact
+`ℚ` has no `ByteRepr`, so its storage is `Array ℚ`; `instSmallTensorOpsRat` is the family for exact
 rational arithmetic, used to compute and check determinants exactly.
 -/
 
@@ -21,12 +21,12 @@ namespace NumLean
 
 open Tensor
 
-namespace STensor
+namespace SmallTensor
 
 /-- The family of small tensors of scalars `R` stored in a packed `Ks`: the component at `i` is the
 entry at the row-major offset of `i`, and `ofFn` fills the storage in row-major order. -/
 @[instance_reducible] def packedOps (Ks : Type) {R : Type} [ArrayType Ks R] :
-    STensorOps R (fun s => STensor.Packed Ks s.numel) where
+    SmallTensorOps R (fun s => SmallTensor.Packed Ks s.numel) where
   get x i := Packed.read x ⟨i.val.rowMajorIndex _, HTuple.rowMajorIndex_lt_numel i.isLt⟩
   ofFn {_ s} f := Packed.ofFn fun k => f ⟨HTuple.rowMajorUnflatten s k, HTuple.rowMajorUnflatten_lt s k.2⟩
   const c := Packed.ofFn fun _ => c
@@ -35,9 +35,9 @@ entry at the row-major offset of `i`, and `ofFn` fills the storage in row-major 
   get_const c i := by simp
 
 /-- The exact rational family: `Array ℚ` storage. -/
-instance instSTensorOpsRat : STensorOps ℚ (fun s => STensor.Packed (Array ℚ) s.numel) :=
-  STensor.packedOps (Array ℚ)
+instance instSmallTensorOpsRat : SmallTensorOps ℚ (fun s => SmallTensor.Packed (Array ℚ) s.numel) :=
+  SmallTensor.packedOps (Array ℚ)
 
-end STensor
+end SmallTensor
 
 end NumLean

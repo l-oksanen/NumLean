@@ -1,19 +1,19 @@
 module
 
-public import NumLean.Data.STensor.Basic
+public import NumLean.Data.SmallTensor.Basic
 public import NumLean.Mathlib.Data.Nat.Block
-public import NumLean.Data.STensor.Packed
-public import NumLean.Data.STensor.Exact
+public import NumLean.Data.SmallTensor.Packed
+public import NumLean.Data.SmallTensor.Exact
 public meta import Lean.Elab.Command
 
 /-!
-# Generator of the per-shape representations of `STensor`
+# Generator of the per-shape representations of `SmallTensor`
 
 The covered set `coveredShapes` (rank 1 with `1 ≤ n ≤ 16`, rank 2 with `1 ≤ m, n ≤ 4`: 32 shapes)
 is the decided set of shapes that get a structure with one scalar field per component; every other
-shape is the packed fallback `STensor.Packed`. It is widened only here.
+shape is the packed fallback `SmallTensor.Packed`. It is widened only here.
 
-`generate_stensor_family ns (scalar := R) (storage := Ks)` generates, for the scalar `R` and the
+`generate_small_tensor_family ns (scalar := R) (storage := Ks)` generates, for the scalar `R` and the
 fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolute namespace `ns`:
 
 * per covered shape a structure (`T6` for `h(6)` with fields `x0 … x5`, `T2x3` for `h(2, 3)` with
@@ -27,31 +27,31 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
   `f (ix2 i j)`, by a match on the literal indices) and `T….get_const`;
 * `@[reducible] Rep : {r : Rank} → Shape r → Type`, a match on `r, s` with tuple patterns only
   (`_` for the profile, no catch-all, so it reduces under reducible transparency, also at symbolic
-  fallback shapes): the structures at the covered shapes, `STensor.Packed (Ks R) s.numel`
+  fallback shapes): the structures at the covered shapes, `SmallTensor.Packed (Ks R) s.numel`
   elsewhere;
 * `@[inline] get`, `@[inline] ofFn` and `@[inline] const`, dispatched with the same match, returning the reader (resp.
   the builder). Structure branches read one field (`T….get x ⟨i * n + j, _⟩`) and build with
   `T….ofFn`; fallback branches are the fields `get`, `ofFn` and `const` of
-  `STensor.packedOps (Ks R)` (`NumLean/Data/STensor/Exact.lean`: `Packed.read` at `rowMajorIndex`,
+  `SmallTensor.packedOps (Ks R)` (`NumLean/Data/SmallTensor/Exact.lean`: `Packed.read` at `rowMajorIndex`,
   `Packed.ofFn` at `rowMajorUnflatten`);
 * the dispatched laws `get_ofFn`, `ofFn_get` and `get_const`, by a match with the same alternatives:
   covered branches by `T….get_ofFn` (resp. structure eta, `rfl`, `T….get_const`), fallback branches
-  by the fields `get_ofFn` (resp. `ofFn_get`, `get_const`) of `STensor.packedOps (Ks R)`;
-* the instance `ns.instSTensorOps : STensorOps R @ns.Rep` with `get`, `ofFn`, `const` and the three
+  by the fields `get_ofFn` (resp. `ofFn_get`, `get_const`) of `SmallTensor.packedOps (Ks R)`;
+* the instance `ns.instSmallTensorOps : SmallTensorOps R @ns.Rep` with `get`, `ofFn`, `const` and the three
   laws.
 
 The generator code has two shared helpers: `literalFinAlts` builds the literal `Fin` alternatives
 (`get`, `get_ofFn` at rank 1, `get_const`) and `dispatchAlts` the alternatives of the shape match
 (`Rep`, `get`, `ofFn`, `const`, the laws and the flat writer).
 
-`generate_stensor_flat_writer`, run once in `NumLean/Data/STensor/HasFlatRepr.lean`, generates the
-straight-line flat writer `STensor.writeFlatImpl` with the same alternatives, generic in the scalar
-and the family (the instance `HasFlatRepr (STensor R s)` is declared once, from `STensorOps`, which
+`generate_small_tensor_flat_writer`, run once in `NumLean/Data/SmallTensor/HasFlatRepr.lean`, generates the
+straight-line flat writer `SmallTensor.writeFlatImpl` with the same alternatives, generic in the scalar
+and the family (the instance `HasFlatRepr (SmallTensor R s)` is declared once, from `SmallTensorOps`, which
 has no writer field): one `ArrayType.uset` per component at a covered shape, the `USize` loop of
 `HasFlatRepr.writeFlatImpl` elsewhere.
 
-`generate_unrolled_sums`, run once in `NumLean/Data/STensor/Sum.lean`, generates the sums over
-`Fin n` `STensor.unrolledSum` and `STensor.unrolledAltSum` (`f 0 - f 1 + f 2 - …`), generic in the
+`generate_unrolled_sums`, run once in `NumLean/Data/SmallTensor/Sum.lean`, generates the sums over
+`Fin n` `SmallTensor.unrolledSum` and `SmallTensor.unrolledAltSum` (`f 0 - f 1 + f 2 - …`), generic in the
 scalar, left-associated, unrolled up to `maxVectorLength` (the longest covered vector) and a
 `Fin.foldl` loop above.
 
@@ -69,7 +69,7 @@ constant function does not compile at a covered shape.
 
 namespace NumLean
 
-namespace STensor
+namespace SmallTensor
 
 namespace Generate
 
@@ -201,10 +201,10 @@ meta def dispatchAlts (as : Array Alt) (rhs : Alt → CommandElabM Term) :
     CommandElabM (Array (TSyntax ``Lean.Parser.Term.matchAlt)) :=
   as.mapM fun a => do `(Lean.Parser.Term.matchAltExpr| | _, $(a.pat) => $(← rhs a))
 
-/-- `STensor.packedOps (storage scalar)`, the family of the fallback shapes: the fallback branch of
+/-- `SmallTensor.packedOps (storage scalar)`, the family of the fallback shapes: the fallback branch of
 every dispatched declaration is its field. -/
 meta def packedOpsT (scalar storage : Ident) : CommandElabM Term :=
-  `(NumLean.STensor.packedOps ($storage $scalar))
+  `(NumLean.SmallTensor.packedOps ($storage $scalar))
 
 /-- The row-major offset `i * n + j` (rank 2) or `i` (rank 1) of the covered multi-index `idx`, as a
 `Fin` of the numel of the shape, with the bound from `hs`, the bounds of the components of `idx`. -/
@@ -318,9 +318,9 @@ meta def genRep (ns : Name) (scalar storage : Ident) (as : Array Alt) : CommandE
   let ms ← dispatchAlts as fun a => do
     match a.covered with
     | some s => pure (mkCIdent (ns ++ structName s) : Term)
-    | none => `(NumLean.STensor.Packed ($storage $scalar) (NumLean.HTuple.numel $(a.pat)))
+    | none => `(NumLean.SmallTensor.Packed ($storage $scalar) (NumLean.HTuple.numel $(a.pat)))
   let doc := mkDoc s!"The representation of the small tensors of shape `s`: a structure with one \
-    field per component at the covered shapes, `STensor.Packed` of `numel s` scalars elsewhere."
+    field per component at the covered shapes, `SmallTensor.Packed` of `numel s` scalars elsewhere."
   elabCommand (← `($doc:docComment
     @[reducible] def $(declIdent ns `Rep) {$rId : NumLean.Tensor.Rank}
         ($sId : NumLean.Tensor.Shape $rId) : Type :=
@@ -423,13 +423,13 @@ meta def genLaws (ns : Name) (scalar storage : Ident) (as : Array Alt) : Command
           $get ($const c : $(mkCIdent (ns ++ `Rep)) $sId) i = c :=
       match $rId:term, $sId:term with $ms:matchAlt*))
 
-/-- The instance `STensorOps R @ns.Rep`: `get`, `ofFn`, `const` and their three laws. -/
+/-- The instance `SmallTensorOps R @ns.Rep`: `get`, `ofFn`, `const` and their three laws. -/
 meta def genInstance (ns : Name) (scalar : Ident) (scalarName : Name) : CommandElabM Unit := do
   let doc := mkDoc s!"The small tensors of `{scalarName}`: the generated structures at the covered \
-    shapes, `STensor.Packed` elsewhere."
+    shapes, `SmallTensor.Packed` elsewhere."
   elabCommand (← `($doc:docComment
-    instance $(declIdent ns `instSTensorOps):ident :
-        NumLean.STensorOps $scalar @$(mkCIdent (ns ++ `Rep)) where
+    instance $(declIdent ns `instSmallTensorOps):ident :
+        NumLean.SmallTensorOps $scalar @$(mkCIdent (ns ++ `Rep)) where
       get := $(mkCIdent (ns ++ `get))
       ofFn := $(mkCIdent (ns ++ `ofFn))
       const := $(mkCIdent (ns ++ `const))
@@ -437,15 +437,15 @@ meta def genInstance (ns : Name) (scalar : Ident) (scalarName : Name) : CommandE
       ofFn_get := $(mkCIdent (ns ++ `ofFn_get))
       get_const := $(mkCIdent (ns ++ `get_const))))
 
-/-- `generate_stensor_family ns (scalar := R) (storage := Ks)`: the per-shape structures of the
+/-- `generate_small_tensor_family ns (scalar := R) (storage := Ks)`: the per-shape structures of the
 covered set with their `get`, `ofFn`, `const` and laws, the family `ns.Rep` with fallback
-`STensor.Packed (Ks R) s.numel`, the dispatched `ns.get`, `ns.ofFn`, `ns.const`, their laws
-`ns.get_ofFn`, `ns.ofFn_get` and `ns.get_const`, and the instance `ns.instSTensorOps`. `ns` is absolute. -/
-syntax (name := generateSTensorFamily) "generate_stensor_family " ident
+`SmallTensor.Packed (Ks R) s.numel`, the dispatched `ns.get`, `ns.ofFn`, `ns.const`, their laws
+`ns.get_ofFn`, `ns.ofFn_get` and `ns.get_const`, and the instance `ns.instSmallTensorOps`. `ns` is absolute. -/
+syntax (name := generateSmallTensorFamily) "generate_small_tensor_family " ident
   " (" &"scalar" " := " ident ")" " (" &"storage" " := " ident ")" : command
 
-@[command_elab generateSTensorFamily] meta def elabGenerateSTensorFamily : CommandElab
-  | `(generate_stensor_family $ns:ident (scalar := $scalar) (storage := $storage)) => do
+@[command_elab generateSmallTensorFamily] meta def elabGenerateSmallTensorFamily : CommandElab
+  | `(generate_small_tensor_family $ns:ident (scalar := $scalar) (storage := $storage)) => do
     let scalarName ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo scalar
     let storageName ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo storage
     let scalarId := mkCIdent scalarName
@@ -463,11 +463,11 @@ syntax (name := generateSTensorFamily) "generate_stensor_family " ident
     genInstance ns scalarId scalarName
   | _ => throwUnsupportedSyntax
 
-/-- The straight-line flat writer `NumLean.STensor.writeFlatImpl`, generic in the scalar and the
+/-- The straight-line flat writer `NumLean.SmallTensor.writeFlatImpl`, generic in the scalar and the
 storage, dispatched with the alternatives of `Rep`: at a covered shape one
 `ArrayType.uset ks (base + k) (x.get ix) lcProof` per component, `ix` the literal multi-index of the
 row-major offset `k` and `base` the `USize` offset (converted once); elsewhere the `USize` loop
-`HasFlatRepr.writeFlatImpl` of the flat view `STensor.getFlat x`. -/
+`HasFlatRepr.writeFlatImpl` of the flat view `SmallTensor.getFlat x`. -/
 meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
   let ksId := mkIdent `ks
   let offId := mkIdent `off
@@ -478,7 +478,7 @@ meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
     | some s =>
       let mut body : Term := ksId
       for k in (List.range (numelOf s)).reverse do
-        let v ← `(NumLean.STensor.get $xId $(← literalIndex s k))
+        let v ← `(NumLean.SmallTensor.get $xId $(← literalIndex s k))
         body ← `(let $ksId:ident := NumLean.ArrayType.uset $ksId ($baseId + $(natLit k)) $v lcProof;
           $body)
       `(fun $ksId $offId $xId =>
@@ -486,34 +486,34 @@ meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
           $body)
     | none =>
       `(fun $ksId $offId $xId =>
-          $(mkCIdent `NumLean.HasFlatRepr.writeFlatImpl) ($(mkCIdent `NumLean.STensor.getFlat) $xId)
+          $(mkCIdent `NumLean.HasFlatRepr.writeFlatImpl) ($(mkCIdent `NumLean.SmallTensor.getFlat) $xId)
             $ksId $offId (NumLean.HTuple.numel $(a.pat)))
-  let doc := mkDoc "Run-time body of `STensor.writeFlat`: at the covered shapes one \
+  let doc := mkDoc "Run-time body of `SmallTensor.writeFlat`: at the covered shapes one \
     `ArrayType.uset` per component at `off + k`, straight-line, reading `x` at the literal \
     multi-index of the row-major offset `k`; at the other shapes the `USize` loop \
     `HasFlatRepr.writeFlatImpl` of `getFlat x`.\n\n\
-    Logical definition: `STensor.writeFlat ks off x`, i.e. \
+    Logical definition: `SmallTensor.writeFlat ks off x`, i.e. \
     `HasFlatRepr.writeFlat (getFlat x) ks off s.numel`. Sound because the block \
     `off, …, off + numel s - 1` lies in range at every call (the hypothesis of `HasFlatRepr.set`) \
     and arrays have fewer than `USize.size` elements, so `base + k` is the `Nat` offset `off + k` \
     and `lcProof` discharges the bounds of `uset`; component `k` is `getFlat x k`, the component \
     at `unflatten k`, which is the literal multi-index written here."
   elabCommand (← `($doc:docComment
-    @[inline] unsafe def $(declIdent `NumLean.STensor `writeFlatImpl) {R : Type}
+    @[inline] unsafe def $(declIdent `NumLean.SmallTensor `writeFlatImpl) {R : Type}
         {Rs : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type}
-        [NumLean.STensorOps R Rs] {$rId : NumLean.Tensor.Rank} {$sId : NumLean.Tensor.Shape $rId}
+        [NumLean.SmallTensorOps R Rs] {$rId : NumLean.Tensor.Rank} {$sId : NumLean.Tensor.Shape $rId}
         {Ks : Type} [NumLean.ArrayType Ks R] :
-        Ks → Nat → NumLean.STensor R $sId → Ks :=
+        Ks → Nat → NumLean.SmallTensor R $sId → Ks :=
       match $rId:term, $sId:term with $ms:matchAlt*))
 
-/-- `generate_stensor_flat_writer`: the straight-line flat writer `NumLean.STensor.writeFlatImpl`
+/-- `generate_small_tensor_flat_writer`: the straight-line flat writer `NumLean.SmallTensor.writeFlatImpl`
 (see `genFlatWriter`), emitted once for every family (it is generic in the scalar and in
-`STensorOps`), with the alternatives of `Rep` over `coveredShapes`. Run once, in
-`NumLean/Data/STensor/HasFlatRepr.lean`, after `STensor.getFlat`. -/
-syntax (name := generateSTensorFlatWriter) "generate_stensor_flat_writer" : command
+`SmallTensorOps`), with the alternatives of `Rep` over `coveredShapes`. Run once, in
+`NumLean/Data/SmallTensor/HasFlatRepr.lean`, after `SmallTensor.getFlat`. -/
+syntax (name := generateSmallTensorFlatWriter) "generate_small_tensor_flat_writer" : command
 
-@[command_elab generateSTensorFlatWriter] meta def elabGenerateSTensorFlatWriter : CommandElab
-  | `(generate_stensor_flat_writer) => do genFlatWriter (← alts coveredShapes)
+@[command_elab generateSmallTensorFlatWriter] meta def elabGenerateSmallTensorFlatWriter : CommandElab
+  | `(generate_small_tensor_flat_writer) => do genFlatWriter (← alts coveredShapes)
   | _ => throwUnsupportedSyntax
 
 /-- The match alternatives of an unrolled sum over `Fin n`, for `n` up to `maxVectorLength`, then a
@@ -537,10 +537,10 @@ meta def unrolledAlts (sign : Nat → Bool) (loop : Term) : CommandElabM (Array 
   ms := ms.push (← `(Lean.Parser.Term.matchAltExpr| | n + $(natLit (k + 1)), f => $loop))
   return ms
 
-/-- `generate_unrolled_sums`: `NumLean.STensor.unrolledSum` and `NumLean.STensor.unrolledAltSum`,
+/-- `generate_unrolled_sums`: `NumLean.SmallTensor.unrolledSum` and `NumLean.SmallTensor.unrolledAltSum`,
 the sum `f 0 + f 1 + …` and the alternating sum `f 0 - f 1 + f 2 - …` over `Fin n`, both
 left-associated, unrolled for `n` up to `maxVectorLength` and a loop above. Run once, in
-`NumLean/Data/STensor/Sum.lean`. -/
+`NumLean/Data/SmallTensor/Sum.lean`. -/
 syntax (name := generateUnrolledSums) "generate_unrolled_sums" : command
 
 @[command_elab generateUnrolledSums] meta def elabGenerateUnrolledSums : CommandElab := fun _ => do
@@ -552,7 +552,7 @@ syntax (name := generateUnrolledSums) "generate_unrolled_sums" : command
     `n` a `Fin.foldl` loop from `0`. At `Float64` the evaluation order is the one of the code; the \
     law `unrolledSum_eq_sum` holds in any `AddCommMonoid`."
   elabCommand (← `($doc:docComment
-    @[inline] def $(declIdent `NumLean.STensor `unrolledSum) {R : Type} [Add R] [Zero R]
+    @[inline] def $(declIdent `NumLean.SmallTensor `unrolledSum) {R : Type} [Add R] [Zero R]
         {n : Nat} (f : Fin n → R) : R :=
       match n, f with $ms:matchAlt*))
   let ms ← unrolledAlts (fun i => i % 2 == 1)
@@ -564,12 +564,12 @@ syntax (name := generateUnrolledSums) "generate_unrolled_sums" : command
     the terms of even index and subtracts the others. The law `unrolledAltSum_eq_sum` holds in \
     any `CommRing`."
   elabCommand (← `($doc:docComment
-    @[inline] def $(declIdent `NumLean.STensor `unrolledAltSum) {R : Type} [Add R] [Sub R] [Zero R]
+    @[inline] def $(declIdent `NumLean.SmallTensor `unrolledAltSum) {R : Type} [Add R] [Sub R] [Zero R]
         {n : Nat} (f : Fin n → R) : R :=
       match n, f with $ms:matchAlt*))
 
 end Generate
 
-end STensor
+end SmallTensor
 
 end NumLean

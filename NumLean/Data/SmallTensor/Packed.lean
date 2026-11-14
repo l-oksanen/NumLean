@@ -1,18 +1,18 @@
 module
 
-public import NumLean.Data.STensor.Basic
+public import NumLean.Data.SmallTensor.Basic
 public import NumLean.Data.HTuple.Order
 public import NumLean.Interfaces.ArrayType
 
 /-!
-# `STensor.Packed`: a packed buffer of fixed size
+# `SmallTensor.Packed`: a packed buffer of fixed size
 
 The fallback representation of the shapes outside the covered set: `n` scalars of type `R` in a
 storage `Ks` (any `ArrayType Ks R`), the size in the type. It exists only so that the family is
 total; it has no special kernels. The size is a proof in the structure, so the type is the same
 for every shape of `n` components and a component read is one load.
 
-`Packed` has no `HasFlatRepr` instance: the flat representation is declared once on `STensor R s`.
+`Packed` has no `HasFlatRepr` instance: the flat representation is declared once on `SmallTensor R s`.
 -/
 
 @[expose] public section
@@ -21,7 +21,7 @@ namespace NumLean
 
 open Tensor
 
-namespace STensor
+namespace SmallTensor
 
 /-- `n` scalars of type `R` in the storage `Ks`. -/
 structure Packed (Ks : Type) {R : Type} [ArrayType Ks R] (n : Nat) where
@@ -102,6 +102,6 @@ theorem ofFn_read_rowMajorIndex (s : Shape r) (x : Packed Ks s.numel) :
 
 end Packed
 
-end STensor
+end SmallTensor
 
 end NumLean

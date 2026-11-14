@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Data.STensor.Det
+public import NumLean.Data.SmallTensor.Det
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 
 /-!
-# The permanent of `STensor R h(n, n)`, for every `n`
+# The permanent of `SmallTensor R h(n, n)`, for every `n`
 
-`STensor.perm A` is the Laplace expansion of `det` with every sign `+`, so
+`SmallTensor.perm A` is the Laplace expansion of `det` with every sign `+`, so
 `perm A = ∑ σ, ∏ i, A[i, σ i]` (`perm_eq_sum_prod`, `perm_eq_permanent`): the magnitude that a
 determinant filter compares the determinant with (the Leibniz sum with absolute values).
 
@@ -30,9 +30,9 @@ namespace NumLean
 
 open Tensor FinHTuple
 
-namespace STensor
+namespace SmallTensor
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {n : Nat}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {n : Nat}
 
 /-- `+` as the `Sub` of the Laplace recursion: every sign `+`. Never an instance. -/
 @[instance_reducible, inline] def addAsSub [Add R] : Sub R := ⟨fun a b => a + b⟩
@@ -43,7 +43,7 @@ def permFn [Add R] [Mul R] [Zero R] [One R] (n : Nat) (a : Fin n → Fin n → R
 
 /-- The permanent of a square matrix, by Laplace expansion along the first row with every sign
 `+`, for every `n`; `perm A = 1` at `n = 0`. -/
-@[inline] def perm [Add R] [Mul R] [Zero R] [One R] (A : STensor R h(n, n)) : R :=
+@[inline] def perm [Add R] [Mul R] [Zero R] [One R] (A : SmallTensor R h(n, n)) : R :=
   letI := addAsSub (R := R)
   detUnrolled n fun i j => A[i, j]
 
@@ -76,7 +76,7 @@ theorem permFn_add_two (a : Fin (n + 2) → Fin (n + 2) → R) :
   unfold permFn
   rw [detFn, unrolledAltSum_addAsSub]
 
-theorem perm_eq_permFn (A : STensor R h(n, n)) : A.perm = permFn n fun i j => A[i, j] :=
+theorem perm_eq_permFn (A : SmallTensor R h(n, n)) : A.perm = permFn n fun i j => A[i, j] :=
   letI := addAsSub (R := R)
   detUnrolled_eq_detFn _
 
@@ -101,18 +101,18 @@ theorem permFn_eq_permanent {n : Nat} (a : Fin n → Fin n → R) :
     rfl
 
 /-- Under `[CommRing R]`, `perm A` is the permanent of the Mathlib matrix of `A`. -/
-theorem perm_eq_permanent (A : STensor R h(n, n)) : A.perm = (matrixEquiv A).permanent := by
+theorem perm_eq_permanent (A : SmallTensor R h(n, n)) : A.perm = (matrixEquiv A).permanent := by
   rw [perm_eq_permFn, permFn_eq_permanent]
   rfl
 
 /-- Under `[CommRing R]`, `perm A` is `∑ σ, ∏ i, A[i, σ i]`. -/
-theorem perm_eq_sum_prod (A : STensor R h(n, n)) :
+theorem perm_eq_sum_prod (A : SmallTensor R h(n, n)) :
     A.perm = ∑ σ : Equiv.Perm (Fin n), ∏ i : Fin n, A[(i : ℕ), (σ i : ℕ)] := by
   rw [perm_eq_permanent, ← Matrix.permanent_transpose]
   rfl
 
 end Exact
 
-end STensor
+end SmallTensor
 
 end NumLean

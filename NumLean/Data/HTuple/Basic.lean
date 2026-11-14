@@ -440,7 +440,7 @@ recursive `numel` is never inlined, and a literal shape left a call of it in a `
 `inline_if_reduce`, not `inline`: it is inlined only where the profile is a constructor (a literal
 shape), so at a symbolic shape `numel s` stays one call; inlined there, its case tree would sit at
 the top of every instance whose type mentions `numel s` (e.g. the length of
-`HasFlatRepr (STensor R s) Ks s.numel`) and stop the compiler from inlining the instance's
+`HasFlatRepr (SmallTensor R s) Ks s.numel`) and stop the compiler from inlining the instance's
 projections. -/
 @[inline_if_reduce] def numelImpl {p : Profile} (s : HTuple Nat p) : Nat :=
   match p, s with

@@ -1,16 +1,16 @@
 module
 
-public import NumLean.Data.STensor.Equiv
-public import NumLean.Data.STensor.Sum
+public import NumLean.Data.SmallTensor.Equiv
+public import NumLean.Data.SmallTensor.Sum
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 
 /-!
-# The determinant and the inverse of `STensor R h(n, n)`, for every `n`
+# The determinant and the inverse of `SmallTensor R h(n, n)`, for every `n`
 
-`STensor.det A` is the Laplace (cofactor) expansion along the first row, generic in the family
-`[STensorOps R Rs]` and the scalar, written once, and computed on the component function
+`SmallTensor.det A` is the Laplace (cofactor) expansion along the first row, generic in the family
+`[SmallTensorOps R Rs]` and the scalar, written once, and computed on the component function
 `fun i j => A[i, j]`: a minor is the function `fun i k => a i.succ (j.succAbove k)`, so no minor
-`STensor` is ever built.
+`SmallTensor` is ever built.
 
 * `detFn n a` is the recursion on the component function `a : Fin n → Fin n → R`:
   `detFn 0 a = 1`, `detFn 1 a = a 0 0`, and
@@ -30,11 +30,11 @@ public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 
 At `Float64`, `det` compiles to straight-line code at `h(1, 1)` to `h(4, 4)`: 2 multiplications and
 1 subtraction at `h(2, 2)`, 9 multiplications and 5 additions or subtractions at `h(3, 3)`, the
-counts of the closed forms (`Tests/STensorDet.lean`). Evaluation order: the expansion along the
+counts of the closed forms (`Tests/SmallTensorDet.lean`). Evaluation order: the expansion along the
 first row, `((A₀₀ M₀₀ - A₀₁ M₀₁) + A₀₂ M₀₂) - …`, each minor `Mᵢⱼ` expanded the same way.
 
-`STensor.inv A` is the adjugate times `1 / det A`, its cofactors computed by the same `detUnrolled`
-on minors read from `A`, so no minor `STensor` is built either. Its laws are under `[Field R]`:
+`SmallTensor.inv A` is the adjugate times `1 / det A`, its cofactors computed by the same `detUnrolled`
+on minors read from `A`, so no minor `SmallTensor` is built either. Its laws are under `[Field R]`:
 `matrixEquiv_inv` (`matrixEquiv A.inv = (matrixEquiv A)⁻¹`, with no hypothesis, as `1 / 0 = 0` and
 `Ring.inverse 0 = 0`), and `matrixEquiv_matMul_inv`, `matrixEquiv_inv_matMul` for `det A ≠ 0`. At `Float64`,
 `h(2, 2)` and `h(3, 3)`, `inv` is straight-line code with one constructor and one division.
@@ -46,9 +46,9 @@ namespace NumLean
 
 open Tensor FinHTuple
 
-namespace STensor
+namespace SmallTensor
 
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [STensorOps R Rs] {n : Nat}
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {n : Nat}
 
 /-- The determinant of the matrix with components `a i j`, by Laplace expansion along the first
 row; `detFn 0 a = 1`. -/
@@ -96,7 +96,7 @@ specialization of `detFn`. -/
 
 /-- The determinant of a square matrix, by Laplace expansion along the first row, for every `n`;
 `det A = 1` at `n = 0`. -/
-@[inline] def det [Add R] [Sub R] [Mul R] [Zero R] [One R] (A : STensor R h(n, n)) : R :=
+@[inline] def det [Add R] [Sub R] [Mul R] [Zero R] [One R] (A : SmallTensor R h(n, n)) : R :=
   detUnrolled n fun i j => A[i, j]
 
 /-- The inverse of a square matrix, `adj A / det A`: the entry `(i, j)` is the cofactor of `A` at
@@ -110,7 +110,7 @@ The minors are read from `A` (`A[succAboveNat j k, succAboveNat i l]`) and expan
 compiler's CSE shares the first-row minors of `det A` with the first column of the result. The
 parity test is `&&& 1`, which the compiler folds at literal indices (`% 2` does not fold). -/
 @[inline] def inv [Add R] [Sub R] [Mul R] [Neg R] [Div R] [Zero R] [One R]
-    (A : STensor R h(n, n)) : STensor R h(n, n) :=
+    (A : SmallTensor R h(n, n)) : SmallTensor R h(n, n) :=
   match n, A with
   | 0, _ => 0
   | 1, A => const (1 / A.det)
@@ -149,7 +149,7 @@ theorem detUnrolled_eq_detFn (a : Fin n → Fin n → R) : detUnrolled n a = det
   | 4 => rw [detUnrolled_four, detStep_detFn, detStep_detFn, detStep_detFn]
   | n + 5 => rfl
 
-theorem det_eq_detFn (A : STensor R h(n, n)) : A.det = detFn n fun i j => A[i, j] :=
+theorem det_eq_detFn (A : SmallTensor R h(n, n)) : A.det = detFn n fun i j => A[i, j] :=
   detUnrolled_eq_detFn _
 
 end Dispatch
@@ -171,7 +171,7 @@ theorem detFn_eq_det : ∀ {n : Nat} (a : Fin n → Fin n → R), detFn n a = (M
     rfl
 
 /-- Under `[CommRing R]`, `det A` is the determinant of the Mathlib matrix of `A`. -/
-theorem det_eq_det (A : STensor R h(n, n)) : A.det = (matrixEquiv A).det := by
+theorem det_eq_det (A : SmallTensor R h(n, n)) : A.det = (matrixEquiv A).det := by
   rw [det_eq_detFn, detFn_eq_det]
   rfl
 
@@ -193,7 +193,7 @@ theorem ite_parity_eq (i j : Nat) (r : R) :
 
 /-- Under `[Field R]`, `inv A` is the inverse of the Mathlib matrix of `A` (`0` if `A` is singular,
 like `A⁻¹`, since `1 / 0 = 0`). -/
-theorem matrixEquiv_inv (A : STensor R h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := by
+theorem matrixEquiv_inv (A : SmallTensor R h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := by
   rw [Matrix.inv_def, Ring.inverse_eq_inv', ← det_eq_det]
   match n, A with
   | 0, A => exact Subsingleton.elim _ _
@@ -214,14 +214,14 @@ theorem matrixEquiv_inv (A : STensor R h(n, n)) : matrixEquiv A.inv = (matrixEqu
     ring
 
 /-- For `A` with `det A ≠ 0`, `A (inv A)` is the identity. -/
-theorem matrixEquiv_matMul_inv (A : STensor R h(n, n)) (h : A.det ≠ 0) :
+theorem matrixEquiv_matMul_inv (A : SmallTensor R h(n, n)) (h : A.det ≠ 0) :
     matrixEquiv (A.matMul A.inv) = 1 := by
   rw [matrixEquiv_mul, matrixEquiv_inv, Matrix.mul_nonsing_inv]
   rw [← det_eq_det]
   exact isUnit_iff_ne_zero.mpr h
 
 /-- For `A` with `det A ≠ 0`, `(inv A) A` is the identity. -/
-theorem matrixEquiv_inv_matMul (A : STensor R h(n, n)) (h : A.det ≠ 0) :
+theorem matrixEquiv_inv_matMul (A : SmallTensor R h(n, n)) (h : A.det ≠ 0) :
     matrixEquiv (A.inv.matMul A) = 1 := by
   rw [matrixEquiv_mul, matrixEquiv_inv, Matrix.nonsing_inv_mul]
   rw [← det_eq_det]
@@ -229,6 +229,6 @@ theorem matrixEquiv_inv_matMul (A : STensor R h(n, n)) (h : A.det ≠ 0) :
 
 end Inverse
 
-end STensor
+end SmallTensor
 
 end NumLean
