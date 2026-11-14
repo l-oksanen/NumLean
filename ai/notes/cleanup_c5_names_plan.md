@@ -148,7 +148,7 @@ their names (`instAxpyProd`, …); only their namespace changed.
   its 8 `open` lines, because opening a namespace that no longer exists is an error; its examples are unchanged.
 - `lake build NumLeanAll Tests`: 3965 jobs, no errors, no warnings.
 
-## Phase 3: Orders on products
+## Phase 3: Orders on products [done]
 
 - Decision 5: remove `instLT`, `instLE` on `α × β` and `lt_mk`, `le_mk` from `Data/Prod/Order.lean`. Every use
   site of `<`/`≤` on a product that meant the lexicographic order says so (`<ˡ`, `≤ˡ`); one that meant the
@@ -171,6 +171,14 @@ for the position in the linearization); `NumLean.Prod.lt_mk`, `NumLean.Prod.le_m
 - Use sites changed: none. The stop rule was not triggered; no run-time path depended on the instances.
 - Test: `Tests/OrderInstances.lean` (imports `NumLean`) pins `LT (ℕ × ℕ)` to `Prod.instPreorder.toLT` and
   `LE (ℕ × ℕ)` to `Prod.instLE_mathlib`, by `rfl` examples and `#guard_msgs` on `#synth`.
+- `Data/Prod/Order.lean` now has a module docstring: the three explicit orders (lex `<ˡ`/`≤ˡ`, colex `<ᶜ`/`≤ᶜ`,
+  elementwise `<ₑ`/`≤ₑ`), none the default, and `toFin i < toFin j` for the position in the linearization; the
+  "WARNING: importing this file installs…" comment is gone. `NumLean/Interfaces/README.md` gained one sentence saying
+  the same.
+- Checked on the compiled environment: no declaration of `NumLean.*` or `Tests.*` refers to Mathlib's
+  `Prod.instLE_mathlib`, `Prod.instPreorder` or `Prod.instPartialOrder`, so no theorem or `Decidable`/loop path
+  switched from the lexicographic to the componentwise order. IR tests untouched; no new definitions.
+- `lake build NumLeanAll Tests`: 3965 jobs, no errors, no warnings.
 - Downstream warning: `<`/`≤` on a product of `ℕ`, `ℤ`, … still type-checks downstream but now means Mathlib's
   componentwise order. Phase 5 must flag this in the table, and downstream must search for such uses by hand.
 
