@@ -114,7 +114,7 @@ Not renamed (Rule 4, for the owner):
   stated at the row-major position of the fresh output (`FinHTupleMap.rowMajorMap …`), not at `ymap i`, like
   `TensorRingOps.getElem_tensorGemvNew`, so they fit the scheme.
 
-## Phase 2: Algebra classes in namespace `NumLean`
+## Phase 2: Algebra classes in namespace `NumLean` [done]
 
 Workflow-step-build: changed
 
@@ -127,6 +127,26 @@ Workflow-step-build: changed
 
 **Exit criterion:** builds with no new warnings; `Interfaces.Algebra` occurs nowhere as a namespace; tests
 unchanged; `Tests/BridgeRoundTrip.lean` unchanged.
+
+### Done (Phase 2)
+
+Old → new (input for Phase 5): every `NumLean.Interfaces.Algebra.X` is now `NumLean.X`, for the 15 classes
+`AddMonoidOps … LawfulFieldOps` of `Interfaces/Algebra/{Group,Ring,Field}` and for their members and theorems
+(`LawfulMonoidOps.mul_comm`, `FieldOps.toRatCast`, `AddMonoidOps.nsmul`, …). The bridge and Prod instances keep
+their names (`instAxpyProd`, …); only their namespace changed.
+
+- The 9 files declare in `NumLean` directly (no `namespace Interfaces`/`Algebra`). `NumLean/Interfaces/Algebra.lean`
+  is now only the aggregator imports (no `export`, no namespace block).
+- `open Interfaces.Algebra` in all its forms (`open … in`, `open … Interfaces Algebra`) and every qualified
+  `Interfaces.Algebra.X` name are gone from `NumLean/` and `Tests/`; outside `import` module paths and `ai/notes/`
+  `Interfaces.Algebra` appears nowhere (README files included). The module paths are unchanged (no file moves).
+- Clash check: none of the 15 class names exists at the root or in Mathlib; they resolve exactly as the old `export`
+  aliases did, and the clean build rules out duplicate instance names. `NumLean.Algebra.Deriving` predates this
+  phase and is untouched.
+- Five test files changed, only in `open` lines or in a name's qualifier; no test statement changed.
+  **Exception to the exit criterion:** `Tests/BridgeRoundTrip.lean` lost the token `NumLean.Interfaces.Algebra` from
+  its 8 `open` lines, because opening a namespace that no longer exists is an error; its examples are unchanged.
+- `lake build NumLeanAll Tests`: 3965 jobs, no errors, no warnings.
 
 ## Phase 3: Orders on products
 
@@ -164,7 +184,8 @@ Workflow-step-build: changed
   (old → new, or "removed, use …"), in a form that can be applied with search-and-replace. `STensor` → `SmallTensor` is one line of the
   table (about 1,400 occurrences each in SciLeanFMM and SciLeanAMR, 8 in SciLeanFEM). For Phase 2 the
   24 downstream lines of S7 are listed with their files (SciLeanFEM, SciLean; from the finding, rechecked by a
-  read-only search of the downstream repositories).
+  read-only search of the downstream repositories). The Phase 2 rule is one line: `Interfaces.Algebra.X` → `X`
+  (drop the qualifier, and delete `open … Interfaces.Algebra`); see `### Done (Phase 2)`.
 - `NumLean/Interfaces/README.md`: the names it lists follow (the README's restructuring is the docs plan's).
 - No downstream edits in this plan.
 
