@@ -8,6 +8,8 @@ public import NumLean.Rounding.Internal.IEEE.Model.Ops
 
 `UnpackedFloat.sqrt` is correctly rounded: canonical, finite only for finite input, and within half an
 ulp of the real square root.
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

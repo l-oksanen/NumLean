@@ -24,3 +24,11 @@ public import NumLean.Rounding.Internal.IEEE.RoundingFamily
 public import NumLean.Rounding.Internal.IEEE.StandardModel
 public import NumLean.Rounding.Internal.IEEE.TwoPow
 @[expose] public section
+
+/-!
+# The IEEE layer
+
+The laws of the IEEE binary floats: the correctness proofs of core's `Float.Model` (`Model/`) and the layer
+`IEEEBinary` with its consequences (`Binary.lean` and its neighbours), which serve
+`NumLean/Rounding/Instances.lean` and `NumLean/Rounding/ErrorFree.lean`. This file imports all of them.
+-/

@@ -27,6 +27,8 @@ and `unpack`, if the exponent `0` fits.
 
 The fractional part is exact for `x ≥ 0`: `toReal (sub spec x (floorToIntegral spec x)) =
 toReal x - ⌊toReal x⌋` (`toReal_sub_floorToIntegral`).
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

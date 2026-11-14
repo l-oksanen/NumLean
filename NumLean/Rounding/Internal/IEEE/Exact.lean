@@ -21,6 +21,8 @@ is exact when `2^k` is a finite float (`TwoPowInRange F k`), the exact result do
 `maxFinite F`, and either `k ≥ 0` (scaling up cannot lose bits), or `x` is zero, or the result is a
 normal number (`minNormal F ≤ |toReal x * 2^k|`, so that no significant bit is shifted below
 `2^emin`).
+
+It serves `Rounding/ErrorFree.lean`.
 -/
 
 namespace NumLean.IEEEBinary

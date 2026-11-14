@@ -37,6 +37,7 @@ declare -A HAND_KEPT=(
     [NumLean/Meta/ForAll.lean]="the loop entry point: imports Interfaces.Fold, HTuple.Fold and HTuple.ForAllIn from outside its directory"
     [NumLean/Meta/Visualize.lean]="omits Visualize.JavaScript"
     [NumLean/Interfaces/Fold.lean]="imports Data.Prod.Fold from outside its directory"
+    [NumLean/Interfaces/Algebra.lean]="lists only Axpy, Field, Module and RNorm of its directory; Layout plan Phase 2 replaces it"
 )
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

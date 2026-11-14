@@ -13,6 +13,8 @@ table entries and of small naturals, and the error of both paths of core's `ofSc
 (`ofScientific_error_le_of_table`). The per-type laws (`Float64.ofScientific_error_le`, ...) only
 state the shape of the type's `ofScientific` and apply it; `π` is `toReal_of_unpack_eq_finite` and
 `abs_toReal_sub_le_of_unpack_eq` with the per-type `unpack` equation and numeric bound.
+
+It serves `Rounding/Instances.lean`: the per-type literal laws are applications of these.
 -/
 
 namespace NumLean

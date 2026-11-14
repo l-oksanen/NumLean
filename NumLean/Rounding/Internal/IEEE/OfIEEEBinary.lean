@@ -13,6 +13,8 @@ public import NumLean.Rounding.Internal.IEEE.RoundingFamily
 
 `LawfulRoundingROps.ofIEEEBinary` assembles the rounding laws of an IEEE binary type from the generic
 lemmas of `NumLean.IEEEBinary`.
+
+It serves `Rounding/Instances.lean`.
 -/
 
 namespace NumLean

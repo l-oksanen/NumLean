@@ -39,6 +39,8 @@ style.
 * Format conditions are explicit hypotheses: `3 ≤ precision F` (`DoubleDouble.add_spec`,
   `DoubleDouble.mul_spec`), `TwoPowInRange F k` (`toReal_scaleB`).
 * Statements name their results with `let` (`let s := (twoSum a b).1`, `let u := unitRoundoff F`).
+
+It serves `Rounding/ErrorFree.lean`.
 -/
 
 namespace NumLean

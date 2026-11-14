@@ -21,6 +21,8 @@ operations (the standard model, the exact operations, the constants, the roundin
 once from them, in the namespace `NumLean.IEEEBinary`.
 
 The exact value `toReal` of such a type is the generic instance `IEEEBinary.instToReal`.
+
+It serves `Rounding/Instances.lean`: the instances of `Float64` and `Float32` are built from it.
 -/
 
 namespace NumLean

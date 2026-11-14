@@ -6,7 +6,7 @@ public meta import NumLean.Rounding.Internal.IEEE.Exact
 public meta import NumLean.Rounding.Instances
 
 /-!
-# Tests of `NumLean.Data.Scalars.IEEE.Exact`
+# Tests of `NumLean.Rounding.Internal.IEEE.Exact`
 
 The constant `IEEEBinary.twoPow F k` is the float `2^k` for `TwoPowInRange F k` (from the smallest
 subnormal to the largest power of two), built from its bit pattern. These tests pin it to the bits

@@ -9,7 +9,7 @@ public meta import Qq
 /-!
 # Basics of the `Float.Model` correctness proofs
 
-The vocabulary shared by the files of `NumLean/Data/Scalars/IEEE/`:
+The vocabulary shared by the files of `NumLean/Rounding/Internal/IEEE/`:
 
 * `UnpackedFloat.IsFinite x` is the `Prop` form of the `Bool` test `x.isFinite`, in which the
   correctness statements about `Float.Model` are written (the scalar-level analogue is
@@ -21,6 +21,8 @@ The vocabulary shared by the files of `NumLean/Data/Scalars/IEEE/`:
   `spec.unitRoundoff` (`2⁻ᵖ`) and the underflow bound `spec.underflowBound` (half the smallest
   subnormal), with
   `Format.ofScientific_cutoff_le`, the cut-off of decimal literals to zero.
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

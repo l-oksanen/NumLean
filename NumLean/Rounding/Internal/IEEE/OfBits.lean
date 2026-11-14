@@ -27,6 +27,8 @@ the sign bit `s`, the exponent field `E` (`eb` bits) and the mantissa field `m` 
   as one would write it for a coefficient given by its bits (`bitsValue_eq_toNat` reads `bitsValue`
   of any format off `b.toNat`; `bitsValue_binary64`/`_binary32` instantiate it); `Float64.toReal_ofBits`
   and `Float32.toReal_ofBits` close the trust gap: `toReal (Float.ofBits b) = bitsValue64 b`.
+
+It serves the `IEEEBinary` layer, `Internal/IEEE/Binary.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

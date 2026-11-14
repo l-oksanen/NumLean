@@ -10,6 +10,8 @@ public import NumLean.Rounding.ElementaryFn
 `LawfulROps.eval_eq_ofReal` collects the `*_eq_ofReal` laws of `LawfulROps` through
 `ElementaryFn.eval`/`evalReal`, with the `toReal` forms, and `ElementaryFnAccuracy.*_error_le` state
 `ElementaryFnAccuracy.error_le` for the individual functions `exp`, `log`, `sin`, `cos`, `pow`.
+
+It serves `Rounding/ElementaryFn.lean`.
 -/
 
 namespace NumLean

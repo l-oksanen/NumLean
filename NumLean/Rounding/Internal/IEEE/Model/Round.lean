@@ -15,6 +15,8 @@ public import NumLean.Mathlib.Rounding.BinaryFormat
 canonical float is a float of the pure-ℝ grid `IsBinaryFloat p minExponent` (`isBinaryFloat_toReal`),
 and the result lies on the lattice `2^t ℤ` at the target exponent `t`, which contains every float of
 smaller magnitude.
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

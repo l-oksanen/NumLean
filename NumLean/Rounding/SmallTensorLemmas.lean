@@ -13,6 +13,8 @@ The finiteness and the exact value of the components of `x.min y`, `x.max y` and
 operations are exact (`toReal_min`, `toReal_max`, `toReal_abs`), for finite components
 (`isFinite_getElem_min`, `toReal_getElem_min`, the same for `max`, `isFinite_getElem_abs`,
 `toReal_getElem_abs`).
+
+It serves `NumLean/Data/SmallTensor/Elementwise.lean`.
 -/
 
 namespace NumLean

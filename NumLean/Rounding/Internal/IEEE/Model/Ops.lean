@@ -11,6 +11,8 @@ the standard model, and non-finite inputs give non-finite results (except `x / â
 is exact on mantissas of at most `p` bits (`toReal_round`, `toReal_normalize_of_natAbs_lt`), so
 `add` and `sub` are exact when the exact result is below `2^p` units of the smaller exponent
 (`toReal_sub_finite_of_abs_lt`).
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

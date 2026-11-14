@@ -17,6 +17,8 @@ of `*`, as for `mul`). The result is canonical for canonical factors: core round
 zero `z` with `roundWithAccuracy`, which never lowers an exponent, so `.finite s 1 0 _ * .finite s 1
 0 _ + 0` keeps the short mantissa `1`. For finite arguments the result is finite
 (`isFinite_fma_of_isFinite`, before packing, so without overflow).
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

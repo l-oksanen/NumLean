@@ -10,6 +10,8 @@ public import NumLean.Mathlib.Rounding.Gamma
 
 The exact values of `0`, `1`, `machinePrec`, `minSubnormal` and `two63`, the facts `unitRoundoff_eq`
 and `underflowBound_eq`, and `gammaValid_two`.
+
+It serves `Rounding/Instances.lean` (through `OfIEEEBinary.lean`).
 -/
 
 namespace NumLean

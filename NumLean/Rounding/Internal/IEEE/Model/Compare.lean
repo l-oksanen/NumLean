@@ -7,6 +7,8 @@ public import NumLean.Rounding.Internal.IEEE.Model.Ops
 # Comparisons
 
 On canonical finite floats, `UnpackedFloat.compare` agrees with the order of the real values.
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

@@ -9,6 +9,8 @@ public import NumLean.Rounding.Internal.IEEE.Binary
 
 The exact operations `neg`, `abs`, `max` and `min`, the comparisons, and `isNaN`, stated as the
 corresponding fields of `LawfulRoundingROps`.
+
+It serves `Rounding/Instances.lean` (through `OfIEEEBinary.lean`).
 -/
 
 namespace NumLean

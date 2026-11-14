@@ -10,6 +10,8 @@ public import NumLean.Rounding.Internal.IEEE.Constants
 
 The standard model of `+`, `-`, `*`, `/` and `sqrt`: finiteness and the relative error bound, from
 the model's correct rounding.
+
+It serves `Rounding/Instances.lean` (through `OfIEEEBinary.lean`).
 -/
 
 namespace NumLean

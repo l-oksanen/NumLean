@@ -320,7 +320,7 @@ the linearization is compared with `toFin i < toFin j`.
 The round trip `Float.ofBits_toBits` and `Float32.ofBits_toBits` comes from Batteries
 (`Batteries.Data.Float.Lemmas`, proved from the core `Float.Model`/`Float32.Model` through the
 generic `UnpackedFloat.pack_unpack_of_valid`); NumLean does not redeclare it. The IEEE layer
-(`NumLean/Data/Scalars/IEEE/Pack.lean`) imports `Batteries.Data.Float.Lemmas`; injectivity of
+(`NumLean/Rounding/Internal/IEEE/Model/Pack.lean`) imports `Batteries.Data.Float.Lemmas`; injectivity of
 `toBits` is Batteries' `Float.toBits_inj`/`Float32.toBits_inj`. The library depends only on
 `propext`, `Classical.choice` and `Quot.sound`; `Tests/Audit.lean` checks this for every safe
 `NumLean.*` constant at build time.
@@ -378,7 +378,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Data/Scalars/Float64/Floor.lean`) and
     the `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic
-    `NumLean/Rounding/Internal/IEEE/Floor.lean`, the functions themselves in
+    `NumLean/Rounding/Internal/IEEE/Model/Floor.lean`, the functions themselves in
     `NumLean/Scalar/Internal/FloatModel.lean`, applied with `IEEEBinary.ofUnpacked₁` of the same file), the compiled code is C `floor`/`ceil`/`round`
     (`floorf`/`ceilf`/`roundf`) through `implemented_by`. IEEE rounding to an integer is exact, so
     the two agree bit for bit, signed zeros included (`ceil (-0.3) = -0`); only the `NaN` payload
@@ -976,7 +976,7 @@ this is the summary.
     (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
     `NumLean/Rounding/Instances.lean`.
   - Where the scalar instances come from. `Float64` and `Float32` are IEEE binary floats through
-    core's model, stated once as the class `IEEEBinary F` (`NumLean/Data/Scalars/IEEE/Binary.lean`):
+    core's model, stated once as the class `IEEEBinary F` (`NumLean/Rounding/Internal/IEEE/Binary.lean`):
     the format, the unpacking and the definitional facts that hold by `rfl`. Every law (the standard
     model, the exact operations, the constants, the rounding family, `cellIndex`, the generic part
     of the decimal-literal laws) is proved once, in the namespace `NumLean.IEEEBinary`.
@@ -1005,7 +1005,7 @@ this is the summary.
     `Rounding.dotLoop_error_le` stating `let S` and `let T`, the exact and the absolute sum), and
     for complex scalars `cmulRelErr R = √2 γ 2`, `cmulAbsErr R = √2 (2 (1 + u) η)` and
     `cdotAbsErr R N` (`NumLean/Rounding/Scalar.lean`). `Format.unitRoundoff` and
-    `Format.underflowBound` (`NumLean/Data/Scalars/IEEE/Basic.lean`) are the same constants for the
+    `Format.underflowBound` (`NumLean/Rounding/Internal/IEEE/Model/Basic.lean`) are the same constants for the
     model proofs.
 
 ### Which facts are allowed (plan rule 1)
@@ -1068,7 +1068,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
 
   - `LawfulRoundingROps`: `ℝ`, `Float64`, `Float32` (`NumLean/Rounding/Instances.lean`). `Float64` and `Float32` are
     `LawfulRoundingROps.ofIEEEBinary` over the layer `IEEEBinary`
-    (`NumLean/Data/Scalars/IEEE/Binary.lean`), with their `IEEEBinary` instances in
+    (`NumLean/Rounding/Internal/IEEE/Binary.lean`), with their `IEEEBinary` instances in
     `Rounding/Internal/Float64.lean` and `Float32.lean`; their `ToReal` is the generic `IEEEBinary.instToReal`.
   - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Rounding/Instances.lean`,
     the proofs in `Rounding/Internal/Instances.lean`). Complex multiplication is
@@ -1079,9 +1079,9 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
   - `ElementaryFnAccuracy ℝ` is the only tier-3 instance.
   - Kernels, `LawfulRoundingTensorRingOps` (componentwise; instances `Buffer Float64`,
     `Buffer Float32`, exact at `Array ℝ`) and `LawfulRoundingComplexTensorRingOps` (norm form;
-    instances `Buffer Complex64`, `Buffer Complex32`, `Array ℂ`). The instances are in the
-    `TensorRounding.lean` modules next to them (`Real/`, `Float64/`, `Float32/`, `Complex64/`,
-    `Complex32/`).
+    instances `Buffer Complex64`, `Buffer Complex32`, `Array ℂ`). The instances are in
+    `NumLean/Rounding/Instances.lean`, with the proofs in `Rounding/Internal/Host.lean` and
+    `Rounding/Internal/ComplexHost.lean`.
   - The real kernel fields (`NumLean/Rounding/Interface.lean`), `N` the number of
     summed terms, with the leading bound of each (the class docstrings have the full statements):
       - `tensorSum`: `γ(N-1) Σ |xᵢ|`;
@@ -1108,7 +1108,7 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     docstrings of `NumLean/Rounding/ComplexInterface.lean` and in the plan note.
 
 **The norm.** `Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex`
-(`NumLean/Data/Tensor/Algebra/Rounding.lean`) bound `RNorm.rnorm x = √(x·x)` against the exact
+(`NumLean/Rounding/Tensor.lean`) bound `RNorm.rnorm x = √(x·x)` against the exact
 Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and `γ = gamma u N`,
 `|toReal (rnorm x) - ‖toRn x‖| ≤ ((1 + u)(1 + 2γ) - 1) ‖toRn x‖ + (1 + u) √D + η`,
 `D = 2 * Rounding.loopUnderflow u η N`; the complex form is against `‖toCn x‖`. Both end in
@@ -1117,7 +1117,8 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
 **Derived results.**
 
   - Matrix forms against Mathlib's `*ᵥ`, `*` and `dotProduct`, on `toRealVec`/`toRealMatrix`
-    (`NumLean/Data/Tensor/Algebra/MatrixRounding.lean`): `Tensor.matVecMul_error_le` (entrywise
+    (`NumLean/Rounding/Tensor.lean`, the norm and backward forms in `NumLean/Rounding/TensorLemmas.lean`):
+    `Tensor.matVecMul_error_le` (entrywise
     `γ(N+2) (|A| |x|)ᵢ + …η`), `Tensor.matVecMul_sup_error_le`,
     `Tensor.matVecMul_euclidean_error_le`, `Tensor.matMul_error_le`, `Tensor.matMul_sup_error_le`,
     `Tensor.matMul_frobenius_error_le`, `Tensor.dot_error_le`; the hypotheses are `ROps.IsFinite`
@@ -1170,8 +1171,8 @@ reference functions that Mathlib lacks (`realAtan2`, `realCbrt`, `realRound`, `c
 `Analysis/SpecialFunctions/Reference.lean`, with lemma names in the Mathlib style
 (`realAtan2_of_pos`, `realCbrt_pow_three`, `complexSqrt_mul_self`, …), and `scientificValue` is in
 `NumLean/Mathlib/Data/Real/Scientific.lean`. The `Float.Model` proofs (correct rounding of the
-operations, floor, `OfScientific`, `sqrt`) are in `NumLean/Data/Scalars/IEEE/`, generic in the
-format; `IEEE/Basic.lean` has `UnpackedFloat.IsFinite`, the `Sign` and `Format` lemmas and the
+operations, floor, `OfScientific`, `sqrt`) are in `NumLean/Rounding/Internal/IEEE/`, generic in the
+format; `IEEE/Model/Basic.lean` has `UnpackedFloat.IsFinite`, the `Sign` and `Format` lemmas and the
 constants `Format.unitRoundoff`/`Format.underflowBound`. `IEEE/Exact.lean` has the exactness lemmas
 on the layer (`scaleB`: exact scaling by `2^k`, with the constant `twoPow F k` of `TwoPow.lean`, and
 `sterbenz`); `IEEE/OfBits.lean` has `toReal (ofBits b)` as the rational read off the sign, exponent
@@ -1179,11 +1180,11 @@ and mantissa fields (`Float64.toReal_ofBits`: `toReal (Float.ofBits b) = bitsVal
 `NumLean/Rounding/ErrorFree.lean` has the error-free transformations `fastTwoSum`, `twoSum`,
 `twoProd` and the magic-number rounding `roundToIntMagic` with their exactness theorems (proved over
 `ℝ` in `Mathlib/Rounding/ErrorFreeGrid.lean`), its other lemmas are in `ErrorFreeLemmas.lean`;
-`IEEE/Fma.lean` has the specification `fma_spec` of core's
+`IEEE/Model/Fma.lean` has the specification `fma_spec` of core's
 model function `UnpackedFloat.fma`; `IEEE/Binary.lean` is the layer `IEEEBinary` and
-the laws of `Float64` and `Float32` proved from it once; `IEEE/Floor.lean` has the model functions
+the laws of `Float64` and `Float32` proved from it once; `IEEE/Model/Floor.lean` has the model functions
 `floorToIntegral`/`ceilToIntegral`/ `roundToIntegral` (and `floorInt`/`ceilInt`/`roundInt`) with
-their exactness; `IEEE/Pack.lean` has `toNat_one_append` and imports Batteries'
+their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batteries'
 `pack_unpack_of_valid` (the generic core of `Float.ofBits_toBits`); `Scalar/Internal/FloatModel.lean` has
 `UnpackedFloat.ofRat`, the correctly rounded conversion of a rational.
 
@@ -1206,7 +1207,7 @@ their exactness; `IEEE/Pack.lean` has `toNat_one_append` and imports Batteries'
   - libm accuracy: tier 3 is assumed, not proved.
   - `ROps.floorInt` is model code, about 2 µs per element, so it stays off hot paths;
     `ROps.cellIndex` is the fast clamped index; its body is written once, as
-    `IEEEBinary.cellIndex` (`IEEE/Floor.lean`), and `LawfulRoundingROps.cellIndex_eq_clamp_floor`
+    `IEEEBinary.cellIndex` (`Scalar/Internal/FloatModel.lean`), and `LawfulRoundingROps.cellIndex_eq_clamp_floor`
     (`Rounding/ScalarLemmas.lean`) says it is `Fin.clamp ⌊toReal x⌋₊ n` on finite `x`.
 
 ### Trust
@@ -1222,7 +1223,7 @@ their exactness; `IEEE/Pack.lean` has `toNat_one_append` and imports Batteries'
 
 ### Fused multiply-add
 
-`IEEEBinary.fma a b c` (a field of the layer `NumLean/Data/Scalars/IEEE/Binary.lean`; instances
+`IEEEBinary.fma a b c` (a field of the layer `NumLean/Rounding/Internal/IEEE/Binary.lean`; instances
 `Float.fma`, `Float32.fma`) is `a * b + c` rounded once. **Placement:** a field of
 `IEEEBinary`, neither of `ROps` nor a class `FMAOps` of its own. Its only law is the single rounding
 of the exact value, a statement about the model: the literal equation `fma a b c = a * b + c` is
@@ -1249,7 +1250,7 @@ At `Float64`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `
     `BinaryFormat.lean` (`IsBinaryFloat`, `IsNearestFloat`, `isNearestFloat_of_lattice`),
     `ErrorFreeGrid.lean` (the error-free facts about sums and products on the grid,
     `IsNearestFloat.magic_round`), `DoubleWord.lean` (the analysis of double-word addition).
-  - The bridge to the layer, `NumLean/Data/Scalars/IEEE/Binary.lean`, namespace
+  - The bridge to the layer, `NumLean/Rounding/Internal/IEEE/Binary.lean`, namespace
     `NumLean.IEEEBinary`: `isBinaryFloat_toReal` (every value is on the grid); `isNearestFloat_add`,
     `isNearestFloat_sub`, `isNearestFloat_mul`, `isNearestFloat_fma` (a finite result is a nearest
     float of the exact one); `toReal_add_of_isBinaryFloat`, `toReal_sub_of_isBinaryFloat`,

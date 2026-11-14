@@ -8,6 +8,8 @@ public import NumLean.Rounding.Internal.IEEE.Model.Ops
 
 `UnpackedFloat.ofScientific spec m e` (the slow path of `Float.ofScientific`) rounds `m · 10^e`
 correctly, and small integers are converted exactly.
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

@@ -11,6 +11,8 @@ public import Batteries.Data.Float.Lemmas
 `unpack` produces canonical floats, and `pack` followed by `unpack` returns a canonical float
 unchanged unless it overflows to infinity. The converse direction, `pack` after `unpack`, is in
 Batteries (`pack_unpack_of_valid`, in `Batteries.Data.Float.Lemmas`).
+
+It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
 
 namespace Float.Model.UnpackedFloat

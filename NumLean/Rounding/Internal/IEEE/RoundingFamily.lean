@@ -11,6 +11,8 @@ public import NumLean.Rounding.Internal.IEEE.ExactOps
 
 `floor`, `ceil`, `round`, `floorInt` and `cellIndex`, stated as the corresponding fields of
 `LawfulRoundingROps`.
+
+It serves `Rounding/Instances.lean` (through `OfIEEEBinary.lean`).
 -/
 
 namespace NumLean
