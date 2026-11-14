@@ -10,7 +10,7 @@ public import NumLean.Mathlib.Rounding.Loop
 /-!
 # The max and min reductions of a nonempty vector tensor
 
-`Tensor.maxEntry x` is the maximum of the entries of `x : Tensor R (Fin (n + 1))` under `ROps.max`:
+`Tensor.maxEntry x` is the maximum of the entries of `x : Tensor K (Fin (n + 1))` under `ROps.max`:
 `x.mapMax fun v => v` (`Tensor.mapMax`, `NumLean.Data.Tensor.Map`), one kernel on a device storage
 and a loop without allocation on a host storage. Like `ROps.max` it propagates `NaN`, and it folds
 from the first entry in the order of `maxEntry_eq_foldl`. For finite entries
@@ -33,13 +33,13 @@ open Tensor
 
 section Def
 
-variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-  [TensorKernelOps Rs R]
+variable {K Ks : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+  [TensorKernelOps Ks K]
 
 /-- The maximum of the entries of a nonempty vector tensor: `x.mapMax fun v => v`, one kernel on a
 device storage and a loop without allocation on a host storage, `NaN`-propagating like `ROps.max`,
 folding from the first entry in the order of `maxEntry_eq_foldl`. -/
-@[inline] def maxEntry {n : ℕ} (x : Tensor R (Fin (n + 1))) : R :=
+@[inline] def maxEntry {n : ℕ} (x : Tensor K (Fin (n + 1))) : K :=
   x.mapMax fun v => v
 
 /-- The minimum of the entries of a nonempty vector tensor: the negated maximum of the negated
@@ -47,15 +47,15 @@ entries, `-(x.mapMax fun v => -v)`. `TensorKernelOps` has no min reduction, so t
 max kernel: one kernel on a device storage and a loop without allocation on a host storage. At
 floats it is bit for bit the fold of `ROps.min` (see `minEntry_eq_foldl` for the exact model and
 `minEntry_eq_neg_foldl` for the fold of the definition). -/
-@[inline] def minEntry {n : ℕ} (x : Tensor R (Fin (n + 1))) : R :=
+@[inline] def minEntry {n : ℕ} (x : Tensor K (Fin (n + 1))) : K :=
   -(x.mapMax fun v => -v)
 
 end Def
 
 section Spec
 
-variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-  [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {n : ℕ} (x : Tensor R (Fin (n + 1)))
+variable {K Ks : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+  [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] {n : ℕ} (x : Tensor K (Fin (n + 1)))
 
 /-- `maxEntry` is the left fold of `ROps.max` over the entries, starting at the first entry. -/
 theorem maxEntry_eq_foldl :
@@ -71,11 +71,11 @@ theorem minEntry_eq_neg_foldl :
 
 section Exact
 
-variable [ToReal R] [LawfulROps R]
+variable [ToReal K] [LawfulROps K]
 
 open scoped Bridge in
 /-- The fold of `ROps.min` is the negated fold of `ROps.max` on negated entries and start. -/
-private theorem foldl_min_eq_neg_foldl_max {m : ℕ} (y : Fin m → R) (m₀ : R) :
+private theorem foldl_min_eq_neg_foldl_max {m : ℕ} (y : Fin m → K) (m₀ : K) :
     Fin.foldl m (fun s i => ROps.min s (y i)) m₀ =
       -Fin.foldl m (fun s i => ROps.max s (-y i)) (-m₀) := by
   induction m generalizing m₀ with
@@ -91,7 +91,7 @@ theorem minEntry_eq_foldl :
 
 end Exact
 
-variable [ToReal R] [LawfulRoundingROps R]
+variable [ToReal K] [LawfulRoundingROps K]
 
 /-- `Rounding.foldl_max_spec` at `ROps.max` and the entries of a nonempty vector: the fold of
 `maxEntry` is finite, bounds every entry and is attained. -/
@@ -130,7 +130,7 @@ private theorem minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
       (toReal x.minEntry = toReal x[0] ∨ ∃ i : Fin n, toReal x.minEntry = toReal x[i.succ]) := by
   have hneg : ∀ i : Fin (n + 1), ROps.IsFinite (-x[i]) := fun i =>
     LawfulRoundingROps.isFinite_neg.2 (hx i)
-  have H : ∀ F : R, F = Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) →
+  have H : ∀ F : K, F = Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) →
       ROps.IsFinite F ∧ toReal (-x[0]) ≤ toReal F ∧
         (∀ i : Fin n, toReal (-x[i.succ]) ≤ toReal F) ∧
         (toReal F = toReal (-x[0]) ∨ ∃ i : Fin n, toReal F = toReal (-x[i.succ])) := by
