@@ -13,8 +13,8 @@ nonoverlap and round-to-even.
 
 * `scaleParts e b`: the list model of the parts, `scale_eq_growAll`.
 * `abs_fst_add_abs_snd_twoProd_le`: `|p| + |l| ≤ growFactor F * |a b|` for `(p, l) = twoProd a b`.
-* `twoProd_hunder`: a product of numbers on grids with `ProductExact` is zero or above
-  `exactProductBound F`, the underflow hypothesis of `twoProd_spec`.
+* `mul_eq_zero_or_exactProductBound_le_of_onGrid`: a product of numbers on grids with
+  `ProductExact` is zero or above `exactProductBound F`, the underflow hypothesis of `twoProd_spec`.
 * `scale_spec`: the graded exactness theorem.
 
 `mul e f` sums `scale e y` over the components `y` of `f`. `mulInvariant_mulFold` is the loop over a
@@ -93,7 +93,8 @@ theorem abs_fst_add_abs_snd_twoProd_le {a b : F} (ha : ROps.IsFinite a) (hb : RO
 
 /-- A product of numbers on the grids `2 ^ g₁` and `2 ^ g₂`, with `ProductExact F (g₁ + g₂)`, is
 zero or at least `exactProductBound F`: the underflow hypothesis of `twoProd_spec`. -/
-theorem twoProd_hunder {a b : F} {g₁ g₂ : ℤ} (ha : Rounding.OnGrid g₁ (toReal a))
+theorem mul_eq_zero_or_exactProductBound_le_of_onGrid {a b : F} {g₁ g₂ : ℤ}
+    (ha : Rounding.OnGrid g₁ (toReal a))
     (hb : Rounding.OnGrid g₂ (toReal b)) (hexact : ProductExact F (g₁ + g₂)) :
     toReal a * toReal b = 0 ∨ exactProductBound F ≤ |toReal a * toReal b| := by
   by_cases h0 : toReal a * toReal b = 0
@@ -188,7 +189,8 @@ theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he
   have hP : ∀ x ∈ e.toList, TwoProdOK x b := by
     intro x hx
     have hxg : Rounding.OnGrid g₁ (toReal x) := he.onGrid _ (List.mem_map_of_mem hx)
-    refine ⟨he.nonoverlapping.isFinite hx, ?_, twoProd_hunder hxg hbg hexact⟩
+    refine ⟨he.nonoverlapping.isFinite hx, ?_,
+      mul_eq_zero_or_exactProductBound_le_of_onGrid hxg hbg hexact⟩
     have h1 : |toReal x * toReal b| ≤ 2 ^ (U₁ + U₂) := by
       rw [abs_mul, zpow_add₀ two_ne_zero]
       exact mul_le_mul (hmem x hx) hbU hb0 (by positivity)

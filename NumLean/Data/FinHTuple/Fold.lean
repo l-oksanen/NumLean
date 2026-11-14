@@ -17,7 +17,7 @@ namespace FinHTuple
 /-- Row-major equivalence between the zero-origin tuple range `0...ns` and flat finite indices. -/
 def zeroRangeEquivFin {p : HTuple.Profile} (ns : HTuple Nat p) :
     {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} ≃ Fin ns.numel :=
-  (equivZeroRange ns).trans (equivFin ns)
+  (zeroRangeEquiv ns).trans (equivFin ns)
 
 /-- Unordered range equivalence between a zero-origin tuple range and its row-major scalar range. -/
 def zeroRangeEquivNatRange {p : HTuple.Profile} (ns : HTuple Nat p) :
@@ -60,9 +60,9 @@ private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommM
   · intro idx hidx
     cases idx with
     | mk idx hmem =>
-        have hfin : (equivFin ns).symm (e ⟨idx, hmem⟩) = equivZeroRange ns ⟨idx, hmem⟩ := by
+        have hfin : (equivFin ns).symm (e ⟨idx, hmem⟩) = zeroRangeEquiv ns ⟨idx, hmem⟩ := by
           simp [e, zeroRangeEquivFin]
-        simp [hfin, equivZeroRange, ofEntry]
+        simp [hfin, zeroRangeEquiv, ofEntry]
 
 section EntriesZeroRange
 

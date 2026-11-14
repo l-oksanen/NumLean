@@ -216,7 +216,7 @@ theorem carg_real (x : ℝ) : RCOps.carg (R := ℝ) x = if x < 0 then Real.pi el
   · exact Complex.arg_ofReal_of_nonneg (not_lt.mp hx)
 end RCOps
 
-noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
+noncomputable instance (priority := 50) instROpsReal : ROps ℝ where
   toRCOps := instRCOpsOfRCLike (K := ℝ)
   exp := Real.exp
   sin := Real.sin
@@ -261,7 +261,7 @@ noncomputable instance (priority := 50) instROpsOfRCLikeReal : ROps ℝ where
     change RCLike.I = 0
     exact RCLike.I_to_real
 
-noncomputable instance (priority := 50) instLawfulROpsOfRCLikeReal :
+noncomputable instance (priority := 50) instLawfulROpsReal :
     LawfulROps ℝ where
   toLawfulRCOps := instLawfulRCOpsOfRCLike (K := ℝ)
   algebraMap_eq _ := rfl
