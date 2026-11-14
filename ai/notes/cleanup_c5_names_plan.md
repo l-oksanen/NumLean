@@ -162,6 +162,18 @@ their names (`instAxpyProd`, …); only their namespace changed.
 **Exit criterion:** builds with no new warnings; `example : LT (ℕ × ℕ)` resolves to Mathlib's or core's instance
 only (a test states which); tests and IR tests unchanged.
 
+### Done (Phase 3)
+
+Removed (input for Phase 5): `NumLean.Prod.instLT`, `NumLean.Prod.instLE` → use `<ˡ`/`≤ˡ` (or `toFin i < toFin j`
+for the position in the linearization); `NumLean.Prod.lt_mk`, `NumLean.Prod.le_mk` → `NumLean.Prod.lexLT_mk`,
+`NumLean.Prod.lexLE_mk`.
+
+- Use sites changed: none. The stop rule was not triggered; no run-time path depended on the instances.
+- Test: `Tests/OrderInstances.lean` (imports `NumLean`) pins `LT (ℕ × ℕ)` to `Prod.instPreorder.toLT` and
+  `LE (ℕ × ℕ)` to `Prod.instLE_mathlib`, by `rfl` examples and `#guard_msgs` on `#synth`.
+- Downstream warning: `<`/`≤` on a product of `ℕ`, `ℤ`, … still type-checks downstream but now means Mathlib's
+  componentwise order. Phase 5 must flag this in the table, and downstream must search for such uses by hand.
+
 ## Phase 4: `STensor` → `SmallTensor`
 
 Workflow-step-build: changed

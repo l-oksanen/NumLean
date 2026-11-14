@@ -311,6 +311,10 @@ requires, so Mathlib's strict-order lemmas on the wrapper are about that `<`. On
 apply to `≤ₑ`; for `<ₑ` use the lemmas of `NumLean/Data/HTuple/Order.lean`
 (`elementwiseLT_iff_get`, `elementwiseLT_iff_mk_lt` and the others there).
 
+On `α × β` NumLean installs no `LT`/`LE` (`<`, `≤` are Mathlib's componentwise order); the lexicographic
+and colexicographic orders are `<ˡ`/`≤ˡ` and `<ᶜ`/`≤ᶜ` (`NumLean/Data/Prod/Order.lean`), and the position in
+the linearization is compared with `toFin i < toFin j`.
+
 ### Float64 bits and postulates
 
 The round trip `Float.ofBits_toBits` and `Float32.ofBits_toBits` comes from Batteries
