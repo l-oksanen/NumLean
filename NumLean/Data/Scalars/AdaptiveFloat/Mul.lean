@@ -263,32 +263,24 @@ components of `f`, when `e` has `m` components. A step adds `2 * m`, see `mulInv
 constant `2 * m + 1` is what `scale` needs by itself. -/
 def mulExponent (m J : ℕ) : ℕ := 2 * m + 1 + 2 * m * J
 
-/-- What the accumulator `acc` of `mul` satisfies after `J` components of `f` whose magnitudes sum
-to `S`: it is nonoverlapping, on the grid `2 ^ g`, within the magnitude bound
-`growFactor F ^ mulExponent e.size J * (e.magSum * S)`, and has at most `2 * e.size * J` components. -/
-structure MulInvariant (e : AdaptiveFloat F) (g : ℤ) (J : ℕ) (S : ℝ) (acc : AdaptiveFloat F) :
-    Prop where
-  /-- the components of the accumulator are nonoverlapping -/
-  nonoverlapping : acc.Nonoverlapping
-  /-- the components of the accumulator are on the grid `2 ^ g` -/
-  onGrid : ∀ x ∈ acc.values, Rounding.OnGrid g x
-  /-- the magnitude sum is bounded by that of the products, up to the growth of the `grow` calls -/
-  magSum_le : acc.magSum ≤ growFactor F ^ mulExponent e.size J * (e.magSum * S)
-  /-- there are at most two components per pair of components -/
-  size_le : acc.size ≤ 2 * e.size * J
-
-/-- One step of the loop of `mul`, the component `y`. The hypothesis `hbound` is the invariant's
+/-- One step of the loop of `mul`, the component `y`. The accumulator `acc` has value `V` and, after
+`J` components of `f` whose magnitudes sum to `S`, it is an `ExactResult` on the grid `2 ^ (g₁ + g₂)`
+with magnitude bound `growFactor F ^ mulExponent e.size J * (e.magSum * S)` (that of the products, up
+to the growth of the `grow` calls) and at most `2 * e.size * J` components (two per pair of
+components); the conclusion is the same after `y`, with value `V + e.eval * toReal y`. The hypothesis `hbound` is the invariant's
 bound after the step, which `sum_bound` needs as its overflow margin. `sum_spec` would not do: it
 loses the constant the graded exponent of `mul` has no room for. -/
-theorem mulInvariant_step {e acc : AdaptiveFloat F} {y : F} {U₁ U₂ g₁ g₂ : ℤ} {J : ℕ} {S : ℝ}
+theorem mulInvariant_step {e acc : AdaptiveFloat F} {y : F} {U₁ U₂ g₁ g₂ : ℤ} {J : ℕ} {S V : ℝ}
     (he : Within U₁ g₁ e) (hy : ROps.IsFinite y) (hyU : |toReal y| ≤ 2 ^ U₂)
     (hyg : Rounding.OnGrid g₂ (toReal y)) (hexact : ProductExact F (g₁ + g₂))
     (hV : FitsMargin F (U₁ + U₂ + 1)) (hk : GrowBudget F (2 * e.size + 1))
-    (hacc : MulInvariant e (g₁ + g₂) J S acc)
+    (hacc : ExactResult (g₁ + g₂) V (growFactor F ^ mulExponent e.size J * (e.magSum * S))
+      (2 * e.size * J) acc)
     (hbound : growFactor F ^ mulExponent e.size (J + 1) * (e.magSum * (S + |toReal y|)) ≤
       2 ^ (U₁ + U₂ + 1)) :
-    MulInvariant e (g₁ + g₂) (J + 1) (S + |toReal y|) (sum acc (scale e y)) ∧
-      (sum acc (scale e y)).eval = acc.eval + e.eval * toReal y := by
+    ExactResult (g₁ + g₂) (V + e.eval * toReal y)
+      (growFactor F ^ mulExponent e.size (J + 1) * (e.magSum * (S + |toReal y|)))
+      (2 * e.size * (J + 1)) (sum acc (scale e y)) := by
   have hs := scale_spec he hy hyU hyg hexact hV hk
   have hc : 1 ≤ growFactor F := one_le_growFactor
   have hM : 0 ≤ e.magSum := Rounding.magSum_nonneg _
@@ -315,28 +307,31 @@ theorem mulInvariant_step {e acc : AdaptiveFloat F} {y : F} {U₁ U₂ g₁ g₂
       _ = _ := by rw [hexp, pow_add]; ring
   have hsum := sum_bound hacc.nonoverlapping hs.nonoverlapping hacc.onGrid hs.onGrid hV
     (hstep.trans hbound)
-  refine ⟨⟨hsum.nonoverlapping, hsum.onGrid, hsum.magSum_le.trans hstep, ?_⟩, ?_⟩
+  refine ⟨hsum.nonoverlapping, hsum.onGrid, ?_, hsum.magSum_le.trans hstep, ?_⟩
+  · rw [hsum.eval_eq, hs.eval_eq, hacc.eval_eq]
   · have h1 := hsum.size_le
     have h2 := hs.size_le
     have h3 := hacc.size_le
     rw [Nat.mul_succ]
     omega
-  · rw [hsum.eval_eq, hs.eval_eq]
 
 /-- The loop of `mul` over the list `l`, by induction: the invariant holds after every component,
-as long as the bound after the last one, `hbound`, fits the margin. The value is exact. -/
+as long as the bound after the last one, `hbound`, fits the margin. The value of the accumulator
+grows by `e.eval` times the sum of the components of `l`. -/
 theorem mulInvariant_mulFold {e acc : AdaptiveFloat F} {l : List F} {U₁ U₂ g₁ g₂ : ℤ} {J : ℕ}
-    {S : ℝ} (he : Within U₁ g₁ e) (hl : ∀ y ∈ l, ROps.IsFinite y)
+    {S V : ℝ} (he : Within U₁ g₁ e) (hl : ∀ y ∈ l, ROps.IsFinite y)
     (hlU : ∀ y ∈ l, |toReal y| ≤ 2 ^ U₂) (hlg : ∀ y ∈ l, Rounding.OnGrid g₂ (toReal y))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (2 * e.size + 1)) (hS : 0 ≤ S)
-    (hacc : MulInvariant e (g₁ + g₂) J S acc)
+    (hacc : ExactResult (g₁ + g₂) V (growFactor F ^ mulExponent e.size J * (e.magSum * S))
+      (2 * e.size * J) acc)
     (hbound : growFactor F ^ mulExponent e.size (J + l.length) *
       (e.magSum * (S + Rounding.magSum (l.map toReal))) ≤ 2 ^ (U₁ + U₂ + 1)) :
-    MulInvariant e (g₁ + g₂) (J + l.length) (S + Rounding.magSum (l.map toReal))
-        (mulFold e acc l) ∧
-      (mulFold e acc l).eval = acc.eval + e.eval * (l.map toReal).sum := by
-  induction l generalizing acc J S with
+    ExactResult (g₁ + g₂) (V + e.eval * (l.map toReal).sum)
+      (growFactor F ^ mulExponent e.size (J + l.length) *
+        (e.magSum * (S + Rounding.magSum (l.map toReal))))
+      (2 * e.size * (J + l.length)) (mulFold e acc l) := by
+  induction l generalizing acc J S V with
   | nil => simpa [mulFold, Rounding.magSum_nil] using hacc
   | cons y l ih =>
     have hc : 1 ≤ growFactor F := one_le_growFactor
@@ -356,15 +351,15 @@ theorem mulInvariant_mulFold {e acc : AdaptiveFloat F} {l : List F} {U₁ U₂ g
         exact Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _
       exact mul_le_mul (pow_le_pow_right₀ hc hexp) (mul_le_mul_of_nonneg_left (by linarith) hM)
         (mul_nonneg hM (add_nonneg hS hy0)) (pow_nonneg (by linarith) _)
-    obtain ⟨hinv, heval⟩ := mulInvariant_step he (hl y (by simp)) (hlU y (by simp))
+    have hinv := mulInvariant_step he (hl y (by simp)) (hlU y (by simp))
       (hlg y (by simp)) hexact hV hk hacc hfirst
-    obtain ⟨hinv', heval'⟩ := ih (fun z hz => hl z (List.mem_cons_of_mem _ hz))
+    have hinv' := ih (fun z hz => hl z (List.mem_cons_of_mem _ hz))
       (fun z hz => hlU z (List.mem_cons_of_mem _ hz))
       (fun z hz => hlg z (List.mem_cons_of_mem _ hz)) (add_nonneg hS hy0) hinv hbound
     have hfold : mulFold e acc (y :: l) = mulFold e (sum acc (scale e y)) l := rfl
     rw [hfold, hlen, hmag]
-    refine ⟨hinv', ?_⟩
-    rw [heval', heval, List.map_cons, List.sum_cons]
+    refine ⟨hinv'.nonoverlapping, hinv'.onGrid, ?_, hinv'.magSum_le, hinv'.size_le⟩
+    rw [hinv'.eval_eq, List.map_cons, List.sum_cons]
     ring
 
 /-- **The fine form of `mul`**, with the hypotheses of `mul_spec`: the sharper magnitude bound in
@@ -403,11 +398,12 @@ theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : With
     have hpow : growFactor F ^ mulExponent e.size (0 + f.toList.length) ≤
         growFactor F ^ (4 * e.size * f.size + 1) := pow_le_pow_right₀ hc hexp
     have hS : (0 : ℝ) + Rounding.magSum (f.toList.map toReal) = f.magSum := zero_add _
-    have hstart : MulInvariant e (g₁ + g₂) 0 0 (empty : AdaptiveFloat F) := by
+    have hstart : ExactResult (g₁ + g₂) 0 (growFactor F ^ mulExponent e.size 0 * (e.magSum * 0))
+        (2 * e.size * 0) (empty : AdaptiveFloat F) := by
       have he0 := within_empty (F := F) (U := U₁) (g := g₁ + g₂)
-      exact ⟨he0.nonoverlapping, he0.onGrid, by simp, by rw [size_empty]; omega⟩
-    obtain ⟨hinv, heval⟩ := mulInvariant_mulFold (U₁ := U₁) (U₂ := U₂) (g₁ := g₁) (g₂ := g₂)
-      (J := 0) (S := 0) (acc := empty) (l := f.toList) he
+      exact ⟨he0.nonoverlapping, he0.onGrid, eval_empty, by simp, by rw [size_empty]; omega⟩
+    have hinv := mulInvariant_mulFold (U₁ := U₁) (U₂ := U₂) (g₁ := g₁) (g₂ := g₂)
+      (J := 0) (S := 0) (V := 0) (acc := empty) (l := f.toList) he
       (fun y hy => hf.nonoverlapping.isFinite hy)
       (fun y hy => (Rounding.abs_le_magSum_of_mem (List.mem_map_of_mem hy)).trans hf.magSum_le)
       (fun y hy => hf.onGrid _ (List.mem_map_of_mem hy)) hexact hV (hk.mono (by omega)) le_rfl hstart
@@ -419,10 +415,11 @@ theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : With
               mul_le_mul_of_nonneg_right hpow hnn
           _ ≤ 2 * (e.magSum * f.magSum) := mul_le_mul_of_nonneg_right hcp hnn
           _ ≤ _ := by linarith)
-    rw [hS, zero_add, hlen] at hinv
+    rw [hS] at hinv
+    simp only [zero_add, hlen] at hinv
     rw [mul_eq_mulFold]
     refine ⟨hinv.nonoverlapping, hinv.onGrid, ?_, ?_, hinv.size_le⟩
-    · rw [heval, eval_empty, zero_add]; rfl
+    · rw [hinv.eval_eq]; rfl
     · refine hinv.magSum_le.trans (mul_le_mul_of_nonneg_right ?_ (mul_nonneg hM hN))
       rw [zero_add, hlen] at hpow
       exact hpow

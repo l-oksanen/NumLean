@@ -660,6 +660,12 @@ note. T9, T11, H9 and H19 were done as planned; the T11 record notes that the sl
   unchanged): `growAll_spec`, `sum_bound`, `scale_spec`, `mul_bound` conclude with `ExactResult` and the old
   values/bounds/sizes spelled out as arguments; their docstrings carry the old structures' sentences.
   `MulInvariant` stays until s3. Lean files +41/-69 lines.
+  **Done** (s3): `AdaptiveFloat.MulInvariant` (Mul.lean) removed. `mulInvariant_step` and `mulInvariant_mulFold`
+  take the accumulator's value as `{V : ℝ}` and `hacc : ExactResult (g₁ + g₂) V (growFactor F ^ mulExponent e.size J *
+  (e.magSum * S)) (2 * e.size * J) acc`; they conclude with `ExactResult` at `V + e.eval * toReal y`
+  / `V + e.eval * (l.map toReal).sum`, without the `∧ … .eval = …` conjunct. `mul_bound` starts the fold from
+  `ExactResult (g₁ + g₂) 0 _ 0 empty` and reads the five fields off the result; `mul_spec` is unchanged.
+  Lean files of s3: +35/-38 lines; whole G1 item (s2 and s3): +76/-107.
 - **G2** the `det` and `perm` proofs at `AdaptiveFloat` are copy-paste pairs: one signed-fold lemma and
   `laplaceFn_spec`. `sumAll_spec` stays (SciLeanGeometry uses it).
 - **G4** rank-1/2 index helpers in three vocabularies (`FinHTuple.ofFin/toFin`, `ix1`, `toFin1/toFin2`,
