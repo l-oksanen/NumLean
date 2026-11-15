@@ -148,7 +148,11 @@ theorem getElem_set [DecidableEq (FinHTuple s)] (x : SmallTensor R s) (i j : Fin
     (x.set i v)[j] = x[j] := by
   simp [set, mt (flatIndex_eq_iff i j).1 h]
 
-@[simp] theorem getElem_set_ix1 {n : Nat} (x : SmallTensor R h(n)) (i : Fin n) (j : ℕ) (hj : j < n)
+section SetIx
+
+variable {m n : Nat}
+
+@[simp] theorem getElem_set_ix1 (x : SmallTensor R h(n)) (i : Fin n) (j : ℕ) (hj : j < n)
     (v : R) : (x.set (ix1 i) v)[j] = if j = (i : ℕ) then v else x[j] := by
   by_cases h : j = (i : ℕ)
   · subst h
@@ -158,7 +162,7 @@ theorem getElem_set [DecidableEq (FinHTuple s)] (x : SmallTensor R s) (i j : Fin
     refine getElem_set_of_ne x (j := ix1 ⟨j, hj⟩) (fun he => h ?_) v
     simpa [FinHTuple.ext_iff, ix1] using he
 
-@[simp] theorem getElem_set_ix2 {m n : Nat} (x : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n)
+@[simp] theorem getElem_set_ix2 (x : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n)
     (k l : ℕ) (hk : k < m) (hl : l < n) (v : R) :
     (x.set (ix2 i j) v)[k, l] = if k = (i : ℕ) ∧ l = (j : ℕ) then v else x[k, l] := by
   by_cases h : k = (i : ℕ) ∧ l = (j : ℕ)
@@ -168,6 +172,8 @@ theorem getElem_set [DecidableEq (FinHTuple s)] (x : SmallTensor R s) (i j : Fin
   · simp only [h, ↓reduceIte]
     refine getElem_set_of_ne x (j := ix2 ⟨k, hk⟩ ⟨l, hl⟩) (fun he => h ?_) v
     simpa [FinHTuple.ext_iff, ix2, ix1, FinHTuple.prod] using he
+
+end SetIx
 
 end SmallTensor
 

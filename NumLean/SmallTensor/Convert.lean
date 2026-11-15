@@ -48,6 +48,7 @@ namespace SmallTensor
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
   {Ks : Type} [ArrayType Ks R] [HasDefaultFlatRepr R Ks]
   {J : Type} {nJ : Nat} [IndexType J nJ] [TensorIndexType J nJ r s]
+variable {m n : Nat}
 
 /-! ### The flat index and the index type -/
 
@@ -81,13 +82,13 @@ theorem unflatten_eq_fromFin (k : Fin s.numel) :
   SmallTensorOps.get_ofFn _ _
 
 omit [TensorIndexType J nJ r s] in
-@[simp] theorem getElem_ofTensor_nat {n : Nat} [TensorIndexType J nJ .leaf h(n)] (t : Tensor R J)
+@[simp] theorem getElem_ofTensor_nat [TensorIndexType J nJ .leaf h(n)] (t : Tensor R J)
     (i : ℕ) (hi : i < n) :
     (ofTensor t : SmallTensor R h(n))[i] = t[TensorIndexType.fromFinHTuple (I := J) (ix1 ⟨i, hi⟩)] :=
   SmallTensorOps.get_ofFn _ _
 
 omit [TensorIndexType J nJ r s] in
-@[simp] theorem getElem_ofTensor_nat₂ {m n : Nat} [TensorIndexType J nJ (.prod .leaf .leaf) h(m, n)]
+@[simp] theorem getElem_ofTensor_nat₂ [TensorIndexType J nJ (.prod .leaf .leaf) h(m, n)]
     (t : Tensor R J) (i j : ℕ) (hi : i < m) (hj : j < n) :
     (ofTensor t : SmallTensor R h(m, n))[i, j] =
       t[TensorIndexType.fromFinHTuple (I := J) (ix2 ⟨i, hi⟩ ⟨j, hj⟩)] :=

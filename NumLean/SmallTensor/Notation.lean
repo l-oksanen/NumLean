@@ -41,44 +41,47 @@ open Tensor
 
 namespace FinHTuple
 
+variable {m n : Nat}
+
 /-- The `Fin` of a rank-1 multi-index, by destructuring (it folds at a constructor). -/
-@[inline] def toFin1 {n : Nat} : FinHTuple h(n) → Fin n
+@[inline] def toFin1 : FinHTuple h(n) → Fin n
   | ⟨.leaf i, h⟩ => ⟨i, h⟩
 
 /-- The pair of `Fin`s of a rank-2 multi-index, by destructuring. -/
-@[inline] def toFin2 {m n : Nat} : FinHTuple h(m, n) → Fin m × Fin n
+@[inline] def toFin2 : FinHTuple h(m, n) → Fin m × Fin n
   | ⟨.prod (.leaf i) (.leaf j), h⟩ => (⟨i, h.1⟩, ⟨j, h.2⟩)
 
-@[simp] theorem toFin1_ix1 {n : Nat} (i : Fin n) : toFin1 (ix1 i) = i := rfl
+@[simp] theorem toFin1_ix1 (i : Fin n) : toFin1 (ix1 i) = i := rfl
 
 /-- The destructuring `toFin1` is `FinHTuple.toFin`. -/
-theorem toFin1_eq_toFin {n : Nat} (i : FinHTuple h(n)) : toFin1 i = i.toFin := by
+theorem toFin1_eq_toFin (i : FinHTuple h(n)) : toFin1 i = i.toFin := by
   calc toFin1 i = toFin1 (ix1 i.toFin) := by rw [ix1_eq_ofFin, FinHTuple.ofFin_toFin]
     _ = i.toFin := toFin1_ix1 _
 
-@[simp] theorem toFin2_ix2 {m n : Nat} (i : Fin m) (j : Fin n) : toFin2 (ix2 i j) = (i, j) := rfl
+@[simp] theorem toFin2_ix2 (i : Fin m) (j : Fin n) : toFin2 (ix2 i j) = (i, j) := rfl
 
 end FinHTuple
 
 namespace SmallTensor
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
+variable {m n : Nat}
 
 /-- The vector with components `f i`, `i : Fin n`. The application of `f` is marked `inline`:
 `f` is used once per component, and without the marker it is lambda-lifted. -/
-@[inline] def ofFn1 {n : Nat} (f : Fin n → R) : SmallTensor R h(n) :=
+@[inline] def ofFn1 (f : Fin n → R) : SmallTensor R h(n) :=
   SmallTensor.ofFn fun i => inline (f (FinHTuple.toFin1 i))
 
 /-- The matrix with entries `f i j`, `i : Fin m`, `j : Fin n`; `f` is applied under `inline`, as in
 `ofFn1`. -/
-@[inline] def ofFn2 {m n : Nat} (f : Fin m → Fin n → R) : SmallTensor R h(m, n) :=
+@[inline] def ofFn2 (f : Fin m → Fin n → R) : SmallTensor R h(m, n) :=
   SmallTensor.ofFn fun ij => match FinHTuple.toFin2 ij with | (i, j) => inline (f i j)
 
-@[simp] theorem getElem_ofFn1 {n : Nat} (f : Fin n → R) (i : ℕ) (hi : i < n) :
+@[simp] theorem getElem_ofFn1 (f : Fin n → R) (i : ℕ) (hi : i < n) :
     (ofFn1 f : SmallTensor R h(n))[i] = f ⟨i, hi⟩ :=
   SmallTensorOps.get_ofFn _ _
 
-@[simp] theorem getElem_ofFn2 {m n : Nat} (f : Fin m → Fin n → R) (i j : ℕ) (hi : i < m)
+@[simp] theorem getElem_ofFn2 (f : Fin m → Fin n → R) (i j : ℕ) (hi : i < m)
     (hj : j < n) : (ofFn2 f : SmallTensor R h(m, n))[i, j] = f ⟨i, hi⟩ ⟨j, hj⟩ :=
   SmallTensorOps.get_ofFn _ _
 

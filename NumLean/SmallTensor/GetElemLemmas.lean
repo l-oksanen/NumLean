@@ -46,19 +46,21 @@ namespace SmallTensor
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 
+variable {m n : Nat}
+
 instance {r : Rank} {s : Shape r} : GetElem (SmallTensor R s) (FinHTuple s) R (fun _ _ => True) where
   getElem x i _ := x.get i
 
-instance {n : Nat} : GetElem (SmallTensor R h(n)) (Fin n) R (fun _ _ => True) where
+instance : GetElem (SmallTensor R h(n)) (Fin n) R (fun _ _ => True) where
   getElem x i _ := x.get (ix1 i)
 
-instance {n : Nat} : GetElem (SmallTensor R h(n)) Nat R (fun _ i => i < n) where
+instance : GetElem (SmallTensor R h(n)) Nat R (fun _ i => i < n) where
   getElem x i h := x.get (ix1 ⟨i, h⟩)
 
-instance {m n : Nat} : GetElem (SmallTensor R h(m, n)) (Fin m × Fin n) R (fun _ _ => True) where
+instance : GetElem (SmallTensor R h(m, n)) (Fin m × Fin n) R (fun _ _ => True) where
   getElem x ij _ := x.get (ix2 ij.1 ij.2)
 
-instance {m n : Nat} : GetElem (SmallTensor R h(m, n)) (Nat × Nat) R
+instance : GetElem (SmallTensor R h(m, n)) (Nat × Nat) R
     (fun _ ij => ij.1 < m ∧ ij.2 < n) where
   getElem x ij h := x.get (ix2 ⟨ij.1, h.1⟩ ⟨ij.2, h.2⟩)
 
@@ -74,22 +76,22 @@ theorem getElem_eq_get (x : SmallTensor R s) (i : FinHTuple s) : x[i] = x.get i 
 
 @[simp] theorem get_eq_getElem (x : SmallTensor R s) (i : FinHTuple s) : x.get i = x[i] := rfl
 
-@[simp] theorem getElem_ix1 {n : Nat} (x : SmallTensor R h(n)) (i : Fin n) :
+@[simp] theorem getElem_ix1 (x : SmallTensor R h(n)) (i : Fin n) :
     x[ix1 i] = x[(i : ℕ)] := rfl
 
-@[simp] theorem getElem_ix2 {m n : Nat} (x : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n) :
+@[simp] theorem getElem_ix2 (x : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n) :
     x[ix2 i j] = x[(i : ℕ), (j : ℕ)] := rfl
 
-@[simp] theorem get_ix1 {n : Nat} (x : SmallTensor R h(n)) (i : Fin n) :
+@[simp] theorem get_ix1 (x : SmallTensor R h(n)) (i : Fin n) :
     x.get (ix1 i) = x[(i : ℕ)] := rfl
 
-@[simp] theorem get_ix2 {m n : Nat} (x : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n) :
+@[simp] theorem get_ix2 (x : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n) :
     x.get (ix2 i j) = x[(i : ℕ), (j : ℕ)] := rfl
 
-@[simp] theorem getElem_fin {n : Nat} (x : SmallTensor R h(n)) (i : Fin n) : x[i] = x[(i : ℕ)] := rfl
+@[simp] theorem getElem_fin (x : SmallTensor R h(n)) (i : Fin n) : x[i] = x[(i : ℕ)] := rfl
 
 /-- Also `x[i, j] = x[(i : ℕ), (j : ℕ)]` for `i : Fin m`, `j : Fin n`. -/
-@[simp] theorem getElem_fin₂ {m n : Nat} (x : SmallTensor R h(m, n)) (ij : Fin m × Fin n) :
+@[simp] theorem getElem_fin₂ (x : SmallTensor R h(m, n)) (ij : Fin m × Fin n) :
     x[ij] = x[(ij.1 : ℕ), (ij.2 : ℕ)] := rfl
 
 @[ext] theorem ext {x y : SmallTensor R s} (h : ∀ i : FinHTuple s, x[i] = y[i]) : x = y := by
@@ -104,22 +106,22 @@ theorem getElem_eq_get (x : SmallTensor R s) (i : FinHTuple s) : x[i] = x.get i 
     (ofFn f : SmallTensor R s)[i] = f i :=
   SmallTensorOps.get_ofFn f i
 
-@[simp] theorem getElem_ofFn_nat {n : Nat} (f : FinHTuple h(n) → R) (i : ℕ) (hi : i < n) :
+@[simp] theorem getElem_ofFn_nat (f : FinHTuple h(n) → R) (i : ℕ) (hi : i < n) :
     (ofFn f : SmallTensor R h(n))[i] = f (ix1 ⟨i, hi⟩) :=
   SmallTensorOps.get_ofFn f _
 
-@[simp] theorem getElem_ofFn_nat₂ {m n : Nat} (f : FinHTuple h(m, n) → R) (i j : ℕ) (hi : i < m)
+@[simp] theorem getElem_ofFn_nat₂ (f : FinHTuple h(m, n) → R) (i j : ℕ) (hi : i < m)
     (hj : j < n) : (ofFn f : SmallTensor R h(m, n))[i, j] = f (ix2 ⟨i, hi⟩ ⟨j, hj⟩) :=
   SmallTensorOps.get_ofFn f _
 
 @[simp] theorem getElem_const (c : R) (i : FinHTuple s) : (const c : SmallTensor R s)[i] = c :=
   SmallTensorOps.get_const c i
 
-@[simp] theorem getElem_const_nat {n : Nat} (c : R) (i : ℕ) (hi : i < n) :
+@[simp] theorem getElem_const_nat (c : R) (i : ℕ) (hi : i < n) :
     (const c : SmallTensor R h(n))[i] = c :=
   SmallTensorOps.get_const c _
 
-@[simp] theorem getElem_const_nat₂ {m n : Nat} (c : R) (i j : ℕ) (hi : i < m) (hj : j < n) :
+@[simp] theorem getElem_const_nat₂ (c : R) (i j : ℕ) (hi : i < m) (hj : j < n) :
     (const c : SmallTensor R h(m, n))[i, j] = c :=
   SmallTensorOps.get_const c _
 

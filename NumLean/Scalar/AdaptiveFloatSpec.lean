@@ -108,21 +108,25 @@ theorem isNonoverlapping_iff (e : AdaptiveFloat F) :
 
 /-! ### `sum`, `neg`, `sub` -/
 
+section Graded
+
+variable {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ}
+
 /-- **`sum` is exact and graded.** If `e` is `Within U₁ g₁` and `f` is `Within U₂ g₂`, `f` has at
 most `2 ^ (p - 4)` components (`GrowBudget`) and the magnitude fits (`FitsMargin`), then `sum e f`
 is `Within (max U₁ U₂ + 2) (min g₁ g₂)` and has value `e.eval + f.eval`. -/
-theorem sum_spec {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+theorem sum_spec (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
     Within (max U₁ U₂ + 2) (min g₁ g₂) (sum e f) ∧ (sum e f).eval = e.eval + f.eval :=
   Internal.AdaptiveFloat.sum_spec he hf hV hk
 
 /-- **`neg` is exact and keeps the grading.** -/
-theorem neg_spec {e : AdaptiveFloat F} {U g : ℤ} (he : Within U g e) :
+theorem neg_spec {U g : ℤ} (he : Within U g e) :
     Within U g (neg e) ∧ (neg e).eval = -e.eval :=
   Internal.AdaptiveFloat.neg_spec he
 
 /-- **`sub` is exact and graded**, with the same hypotheses and exponents as `sum_spec`. -/
-theorem sub_spec {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+theorem sub_spec (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
     Within (max U₁ U₂ + 2) (min g₁ g₂) (sub e f) ∧ (sub e f).eval = e.eval - f.eval := by
   obtain ⟨hn, hne⟩ := neg_spec hf
@@ -138,7 +142,7 @@ at most `2 ^ U₂` on the grid `2 ^ g₂`, the products are above the exact rang
 `grow` are within budget (`GrowBudget`), then `scale e b` is nonoverlapping, on the grid
 `2 ^ (g₁ + g₂)`, has value `e.eval * toReal b`, magnitude sum at most
 `growFactor F ^ (2 * e.size + 1) * (e.magSum * |toReal b|)`, and at most `2 * e.size` components. -/
-theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+theorem scale_spec {b : F} (he : Within U₁ g₁ e)
     (hb : ROps.IsFinite b) (hbU : |toReal b| ≤ 2 ^ U₂) (hbg : Rounding.OnGrid g₂ (toReal b))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (2 * e.size + 1)) :
@@ -155,11 +159,13 @@ and the `grow` calls are within budget (`GrowBudget`), then `mul e f` is
 of a product by `twoProd`, whose parts may exceed the product by a factor `growFactor F`. The `+ 1` of
 the exponent pays for the growth of the magnitude sum along the calls (`GrowBudget.growFactor_pow_le`).
 The sharper form is `mul_bound`. -/
-theorem mul_spec {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+theorem mul_spec (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (4 * e.size * f.size + 1)) :
     Within (U₁ + U₂ + 1) (g₁ + g₂) (mul e f) ∧ (mul e f).eval = e.eval * f.eval :=
   Internal.AdaptiveFloat.mul_spec he hf hexact hV hk
+
+end Graded
 
 end AdaptiveFloat
 
