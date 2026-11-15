@@ -4,7 +4,7 @@ public import NumLean.SmallTensor.Det
 public import NumLean.SmallTensor.Perm
 public import NumLean.SmallTensor.Cross
 public import NumLean.SmallTensor.Internal.Scalars.Rat
-public import NumLean.SmallTensor.Equiv
+public import NumLean.SmallTensor.LinAlgLemmas
 public import NumLean.SmallTensor.Internal.Scalars.Real
 public import NumLean.Scalar.ToReal
 

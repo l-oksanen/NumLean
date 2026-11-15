@@ -8,7 +8,7 @@ public meta import NumLean
 
 /-!
 Checks of the equivalences `SmallTensor.equivFun`, `vecEquiv`, `matrixEquiv` and the exact laws of the
-contractions (`NumLean/Data/SmallTensor/Equiv.lean`): the laws applied at a generic `CommRing`, at `ℝ`,
+contractions (`NumLean/SmallTensor/LinAlgLemmas.lean`): the laws applied at a generic `CommRing`, at `ℝ`,
 and at `ℚ` (the packed family) with concrete values; `equivFun` at
 `Float`, which has no `CommRing`.
 -/

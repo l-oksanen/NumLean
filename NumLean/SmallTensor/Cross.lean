@@ -1,7 +1,7 @@
 module
 
 public import NumLean.SmallTensor.Det
-public import NumLean.SmallTensor.Equiv
+public import NumLean.SmallTensor.LinAlgLemmas
 public import Mathlib.LinearAlgebra.CrossProduct
 
 /-!

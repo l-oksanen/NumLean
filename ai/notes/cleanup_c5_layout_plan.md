@@ -1070,6 +1070,7 @@ Workflow-step-build: changed
 - `Generate.lean` moves whole: G6's helper deduplication changes code (rule 10), and the generated code must stay identical.
 - G4's `Index.lean` is not created, because the tree has no such file: `ix1`/`ix2` stay in `Basic`, `toFin1`/`toFin2` in `Notation`, `flatIndex`/`unflatten` in `Internal/HasFlatRepr`, and the bridge lemmas would be new.
 - The `GetElem` instances are in `GetElemLemmas`, listed in the `Basic.lean` docstring.
+- `Equiv.lean` is cut by whole declarations into three modules (s5): tier-2 `Module.lean` holds `instAddCommGroup` and `instModule` (they do not use `equivFun`, so they come before it, and `Equiv` imports them); tier-1 `Equiv.lean` keeps `equivFun` and the section `Linear` and lists the two instances in its docstring (rule 4); tier-2 `LinAlgLemmas.lean` holds the section `Exact` (the sum forms and the images of `dot`, `matVecMul`, `matMul`, `trace`, `ddot` under `vecEquiv`/`matrixEquiv`) and imports `Equiv`. Every former importer of `Equiv` (`Det`, `Cross`, `Map`, `RealSpec`) imports `LinAlgLemmas`, the top of the chain, so no importer's closure loses a module (checked against `git archive HEAD`-style closures). The declaration dump of the old module equals the union of the three, apart from auxiliary names.
 
 ## Phase 7: Tests, umbrellas, map, check
 

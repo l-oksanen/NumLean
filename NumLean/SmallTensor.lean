@@ -18,7 +18,9 @@ public import NumLean.SmallTensor.Internal.Scalars.Rat
 public import NumLean.SmallTensor.Internal.Scalars.Real
 public import NumLean.SmallTensor.Internal.Sum
 public import NumLean.SmallTensor.LinAlg
+public import NumLean.SmallTensor.LinAlgLemmas
 public import NumLean.SmallTensor.Map
+public import NumLean.SmallTensor.Module
 public import NumLean.SmallTensor.Notation
 public import NumLean.SmallTensor.Ops
 public import NumLean.SmallTensor.Perm
@@ -39,6 +41,8 @@ The umbrella of the `SmallTensor` modules.
 * `Elementwise`: `min`, `max`, `abs`.
 * `Real`, `RealSpec`, `Equiv`: the model at `ℝ`, the Mathlib specifications of the operations, and
   the entry-coordinate equivalences.
+* `Module`, `LinAlgLemmas`: the `AddCommGroup` and `Module` instances, and the exact laws of the
+  contractions in terms of the equivalences of `Equiv`.
 * `Det`: the determinant and the inverse, for every `n`.
 * `Cross`: the cross product of `n` vectors in dimension `n + 1`.
 * `Perm`: the permanent, for every `n`.
