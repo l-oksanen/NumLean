@@ -152,6 +152,21 @@ every module has a module docstring (a script or a search confirms).
 
 - **s8** (module docstrings): the last two modules without one, `NumLean.lean` and `NumLean/Mathlib/Algebra/Star/StarIf.lean`, have one now: modules without a module docstring went from 2 to 0. `scripts/lint-layout.sh` has a new report part 5, 'Modules without a module docstring' (`(none)` when each module of `NumLean/` and `NumLean.lean` has one), which confirms the exit criterion; the `--agents` output is unchanged.
 
+- **Closing summary (s9).**
+  - **Search hits:** 139 (`NumLean/` 19, `Tests/` 61, `Benchmarks/` 59) → 12, all justified; re-running the command of (a) over `NumLean/`, `Tests/` and `Benchmarks/` gives exactly this list:
+    - 'used to' as ordinary English: `Mathlib/Analysis/SpecialFunctions/ExpLog.lean:11`, `Sqrt.lean:9`, `Mathlib/Logic/HEq.lean:9`, `Storage/Buffer.lean:135`, `Tensor/Reshape.lean:38` (the hit in `Index/Layout.lean` went when s3 shortened its docstring);
+    - 'no longer' describing how the code behaves: `Index/LayoutConstructors.lean:261` (the lemmas no longer match the stated `dst'`), `Tensor/Internal/BucketCertificate.lean:32` (the two reads are no longer merged by the compiler);
+    - the compiler's 'base phase': `Scalar/ROps.lean:148`;
+    - the 'stop-gap fork' heading of `Meta/ExposedProxyType.lean:8`: a fork kept until Mathlib exposes the declarations (H21 says to keep it);
+    - 'exponent gap', a quantity: `Tests/Scalar/Fma.lean:121, 178`;
+    - 'the prototype of `fma`', a C prototype: `Tests/CodegenFixtures/fused.c:2`.
+  - **Modules without a module docstring:** 2 → 0 (`NumLean.lean`, `Mathlib/Algebra/Star/StarIf.lean`); `scripts/lint-layout.sh` part 5 prints `(none)` and checks it from now on. The lint script prints no `AGENTS.md` or README line, and `--agents` matches `AGENTS.md`.
+  - **Docstrings shortened:** the strided host loops (A13, s2), 945 → 921 lines in the four files; `Rank` 22 → 4, `Shape` 25 → 4, `Index` 24 → 4, `Layout` 31 → 7, `VMul` 26 → 5, `View` 28 → 9 (s3).
+  - **Comments turned into docstrings:** the cases of s4 (about 40 declarations).
+  - **Commented-out code deleted:** `-- example : RNorm X R := inferInstance` (`TypeclassPerformance.lean`), the `Mat3` block (`HasFlatReprDeriving.lean`), the `#check`/`#eval` block (`FloatTensor.lean`), the `-- todo` (`HTupleGetElemTactic.lean`); none was left in `NumLean/`.
+  - **Diff:** `git diff f425c65 -- NumLean Tests Benchmarks` (81 files) changes only comments, docstrings, the `#` lines and reason texts of the scripts and budget files; apart from that the phase touches `scripts/lint-layout.sh` and the plan note. `AGENTS.md` is unchanged.
+  - **Exit criterion, checked:** `lake build NumLeanAll Tests` succeeds and its output has no warning line (the baseline was not rebuilt for a comparison, but the build prints none, so there are no new ones); the word-list search returns only the justified hits above; every module has a module docstring (lint part 5).
+
 ## Phase 3: Binders and statements
 
 Workflow-step-build: changed
