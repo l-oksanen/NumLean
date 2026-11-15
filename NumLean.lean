@@ -299,6 +299,7 @@ public import NumLean.Scalar.DoubleDoubleSpec
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Integers
+public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
 public import NumLean.Scalar.Internal.Complex32.Algebra
 public import NumLean.Scalar.Internal.Complex32.Basic
 public import NumLean.Scalar.Internal.Complex32.CNames

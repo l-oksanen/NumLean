@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
 public import NumLean.Data.Buffer
 public import NumLean.Rounding.ErrorFree
 public import NumLean.Rounding.Internal.IEEE.OfBits
@@ -85,18 +86,6 @@ theorem cast_evalRat (e : AdaptiveFloat F) : ((e.evalRat : ℚ) : ℝ) = e.eval 
   | nil => simp
   | cons a l ih =>
     simp only [List.map_cons, List.sum_cons, Rat.cast_add, ih, IEEEBinary.cast_toRat]
-
-/-- The run-time zero test; `-0` counts as zero. `IEEEBinary` has laws for `<` and none for `==`. -/
-@[inline] def isNonzero (x : F) : Bool := decide (x < 0) || decide (0 < x)
-
-theorem isNonzero_iff {x : F} (hx : ROps.IsFinite x) : isNonzero x = true ↔ toReal x ≠ 0 := by
-  simp only [isNonzero, Bool.or_eq_true, decide_eq_true_eq]
-  rw [lt_iff_toReal_lt hx isFinite_zero, lt_iff_toReal_lt isFinite_zero hx, toReal_zero]
-  exact ⟨fun h => h.elim ne_of_lt ne_of_gt, fun h => h.lt_or_gt⟩
-
-theorem toReal_eq_zero_of_not_isNonzero {x : F} (hx : ROps.IsFinite x)
-    (h : ¬ isNonzero x = true) : toReal x = 0 :=
-  by_contra fun h0 => h ((isNonzero_iff hx).2 h0)
 
 /-- The value with the single component `a` if `a` is nonzero, and the empty one otherwise. -/
 @[inline] def ofFloat (a : F) : AdaptiveFloat F :=

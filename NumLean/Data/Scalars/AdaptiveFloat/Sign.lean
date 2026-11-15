@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Data.Scalars.AdaptiveFloat.Basic
+public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
 @[expose] public section
 
 /-!
@@ -25,9 +26,6 @@ namespace AdaptiveFloat
 
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F]
 
-/-- The sign of a float: `1`, `-1` or `0` (also at `-0`). -/
-@[inline] def signOf (x : F) : SignType := if 0 < x then 1 else if x < 0 then -1 else 0
-
 /-- The sign of the last component, `0` if there is none: the sign of the value when the
 components are nonoverlapping (`sign_eq_sign_eval`). -/
 @[inline] def sign (e : AdaptiveFloat F) : SignType :=
@@ -50,19 +48,6 @@ theorem get_eq_getElem_toList (e : AdaptiveFloat F) (i : ℕ) (h : i < e.comps.s
 section Real
 
 variable [IEEEBinary F]
-
-theorem signOf_eq {x : F} (hx : ROps.IsFinite x) : signOf x = SignType.sign (toReal x) := by
-  have h1 := lt_iff_toReal_lt isFinite_zero hx
-  have h2 := lt_iff_toReal_lt hx isFinite_zero
-  rw [toReal_zero] at h1 h2
-  unfold signOf
-  by_cases a : 0 < x
-  · simp only [a, ↓reduceIte]; exact (sign_pos (h1.1 a)).symm
-  · simp only [a, ↓reduceIte]
-    by_cases c : x < 0
-    · simp only [c, ↓reduceIte]; exact (sign_neg (h2.1 c)).symm
-    · simp only [c, ↓reduceIte]
-      exact (sign_eq_zero_iff.2 (by linarith [not_lt.1 (mt h1.2 a), not_lt.1 (mt h2.2 c)])).symm
 
 theorem eval_eq_zero_of_size_eq_zero {e : AdaptiveFloat F} (h : e.size = 0) : e.eval = 0 := by
   simp [eval, values, toList_eq_nil_of_size_eq_zero h]

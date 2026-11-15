@@ -2,6 +2,7 @@ module
 
 public import NumLean.Data.Scalars.AdaptiveFloat.Basic
 public import NumLean.Data.Scalars.AdaptiveFloat.Sign
+public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
 public import NumLean.Rounding.ErrorFreeLemmas
 @[expose] public section
 
@@ -29,52 +30,6 @@ open IEEEBinary
 namespace AdaptiveFloat
 
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
-
-/-- The list model of `grow`: Grow-Expansion of `q` into the list, dropping zero errors. -/
-def growList (q : F) (xs : List F) : List F :=
-  match xs with
-  | [] => if isNonzero q then [q] else []
-  | x :: xs =>
-    let st := IEEEBinary.twoSum q x
-    if isNonzero st.2 then st.2 :: growList st.1 xs else growList st.1 xs
-
-/-- The loop of `grow` over the components `i, i + 1, …, mu - 1` of `e`, carrying the running sum
-`q` and the output `out`. -/
-@[specialize] def grow.loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size) (i : USize)
-    (q : F) (out : Buffer F) : Buffer F :=
-  if hi : i < mu then
-    have hi' : i.toNat < e.size := hmu ▸ USize.lt_iff_toNat_lt.mp hi
-    let st := IEEEBinary.twoSum q (e.uget i hi')
-    grow.loop e mu hmu (i + 1) st.1 (if isNonzero st.2 then out.push st.2 else out)
-  else if isNonzero q then out.push q else out
-termination_by e.size - i.toNat
-decreasing_by have := USize.toNat_add_one_of_lt hi; omega
-
-omit [IEEEBinary F] in
-/-- `grow.loop` computes `growList` on the components from `i` on, appended to `out`. -/
-theorem toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size) (i : USize)
-    (q : F) (out : Buffer F) :
-    (grow.loop e mu hmu i q out).toArray.toList =
-      out.toArray.toList ++ growList q (e.toArray.toList.drop i.toNat) := by
-  fun_induction grow.loop e mu hmu i q out with
-  | case1 i q out hi hi' st ih =>
-    have hlen : i.toNat < e.toArray.toList.length := by simpa using hi'
-    have hdrop : e.toArray.toList.drop i.toNat =
-        e.uget i hi' :: e.toArray.toList.drop (i + 1).toNat := by
-      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.uget_eq_get,
-        Buffer.get_eq_getElem_toArray]
-      simp only [Array.getElem_toList]
-    simp only [dite_eq_ite] at ih
-    rw [ih, hdrop, growList]
-    split_ifs <;> simp [Buffer.toArray_push, st]
-  | case2 i q out hi hq =>
-    have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
-    rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat)), growList]
-    simp [hq, Buffer.toArray_push]
-  | case3 i q out hi hq =>
-    have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
-    rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat)), growList]
-    simp [hq]
 
 /-- `grow` with the bound `e.comps.size < USize.size` checked: the verified loop. Otherwise (no
 allocation holds that many components) the spec fallback. -/
@@ -117,35 +72,6 @@ omit [ROps F] [IEEEBinary F]
 
 variable {β : Type}
 
-/-- The loop of `foldComps` over the components `i, i + 1, …, mu - 1` of `e`, with accumulator
-`acc`: a `USize` loop reading `e.uget i _`, no conversion of the payload. -/
-@[specialize] def foldComps.loop (g : β → F → β) (e : Buffer F) (mu : USize)
-    (hmu : mu.toNat = e.size) (i : USize) (acc : β) : β :=
-  if hi : i < mu then
-    have hi' : i.toNat < e.size := hmu ▸ USize.lt_iff_toNat_lt.mp hi
-    foldComps.loop g e mu hmu (i + 1) (g acc (e.uget i hi'))
-  else acc
-termination_by e.size - i.toNat
-decreasing_by have := USize.toNat_add_one_of_lt hi; omega
-
-/-- `foldComps.loop` is `List.foldl` on the components from `i` on. -/
-theorem foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size)
-    (i : USize) (acc : β) :
-    foldComps.loop g e mu hmu i acc = (e.toArray.toList.drop i.toNat).foldl g acc := by
-  fun_induction foldComps.loop g e mu hmu i acc with
-  | case1 i acc hi hi' ih =>
-    have hlen : i.toNat < e.toArray.toList.length := by simpa using hi'
-    have hdrop : e.toArray.toList.drop i.toNat =
-        e.uget i hi' :: e.toArray.toList.drop (i + 1).toNat := by
-      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.uget_eq_get,
-        Buffer.get_eq_getElem_toArray]
-      simp only [Array.getElem_toList]
-    rw [ih, hdrop, List.foldl_cons]
-  | case2 i acc hi =>
-    have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
-    rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat))]
-    rfl
-
 /-- `foldComps` with the bound `e.comps.size < USize.size` checked: the verified loop. Otherwise
 (no allocation holds that many components) the spec fallback. -/
 @[inline] def foldCompsCore (g : β → F → β) (init : β) (e : AdaptiveFloat F) : β :=
@@ -180,11 +106,6 @@ theorem foldComps_eq_foldl (g : β → F → β) (init : β) (e : AdaptiveFloat 
 end FoldComps
 
 /-! ### The carry bound and exactness -/
-
-/-- The bound on every carry and component of the loop `growList q xs`:
-`|q| + 2 (|x₀| + |x₁| + ⋯)`. -/
-noncomputable def growBound (q : F) (xs : List F) : ℝ :=
-  |toReal q| + 2 * Rounding.magSum (xs.map toReal)
 
 /-- No overflow in `grow e b`: twice the bound is at most `maxFinite F`. -/
 def GrowMargin (e : AdaptiveFloat F) (b : F) : Prop :=
