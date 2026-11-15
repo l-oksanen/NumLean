@@ -23,7 +23,9 @@ ones at `off.toNat`, so `ByteRepr.uread_eq`/`uwrite_eq` hold by `rfl`.
   (`lean_sarray_ensure_exclusive`) and mutate an exclusive one in place.
 
 The allocation helpers `zeros`, `shrink`, `pushZeros`, `reserve` and the range copy `copyRange`
-(one `memcpy` between two arrays) are inline C in the same style.
+(one `memcpy` between two arrays) are inline C in the same style. `copyRangeBlocks` forms the byte offsets
+and the length, which are products with the element size, on unboxed scalars inside the C, so a row-wise
+copy (the `set` of a tensor of tensors) has no `lean_nat_mul` per element.
 
 This module imports only `Init` so that it can be precompiled (`lakefile.lean`; a precompiled
 module may not import a module of the `NumLean` library) and the inline externs are available to

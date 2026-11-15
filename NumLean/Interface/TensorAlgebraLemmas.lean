@@ -11,6 +11,17 @@ The entry-wise lemmas of the tensor algebra classes of `NumLean/Interface/Tensor
 (`tensorGemv_conj_eq`, `tensorGemm_conj_eq`, `tensorGemvNew_eq_tensorGemv`, …), and, over a Mathlib
 `CommRing`, `tensorSum_eq_sum`, `tensorDot_eq_sum`, `tensorDot_id_eq_sum` and
 `getElem_tensorGemv`, `getElem_tensorGemm`, `getElem_tensorGemvNew`, `getElem_tensorGemmNew`.
+
+The exact lemmas sum over the index type `FinHTuple shape`, not over `Fin shape.numel`:
+`tensorSum_eq_sum` is `∑ i : FinHTuple shape, xs[xmap i]` and `tensorDot_eq_sum` is
+`∑ i : FinHTuple shape, star xs[xmap i] * ys[ymap i]`. `getElem_tensorGemv` sums over `FinHTuple cols`,
+with the output index read through `ymap.rangeNatInv idx h`; `getElem_tensorGemm` reads the output index
+through `cmap.rangeNatInv idx h`, splits it into the batch and the entry `(i, j)` by `FinHTuple.prodEquiv`,
+sums over `FinHTuple ks` and reads a flagged operand with `starIf`. The summing fields of the rounding
+classes are stated the same way. Only the forms at the identity layout (`tensorDot_id_eq_sum`,
+`tensorDot_id_error_le`) and the matrix forms against Mathlib's `*ᵥ`, `*` and `dotProduct` sum over
+`Fin N`; `IndexType.sum_fromFin` and `FinHTuple.sum_entries_zeroRange` move between the forms. No statement
+carries a `(by …)` bound proof: `get_tensor_elem_tactic` closes the bounds.
 -/
 
 @[expose] public section

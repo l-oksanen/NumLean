@@ -33,6 +33,11 @@ logical definitions in `NumLean/Interface/Host/Internal/TensorAlgebra.lean`. The
   uget y i)` for `some β`, `uset y i s` for `none`, which does not read the destination). The maps
   and the store are specialization arguments of the loops, so each combination has its own loops with no branch on a
   flag and no closure call per element.
+* The whole-tensor operations (`x + y`, `x - y`, `a • x`, `Axpy.axpy`, `dot`/`inner`,
+  `Tensor/Algebra/Ops.lean`) flatten both operands to the rank-1 `Layout.id`, so a call is one call of the
+  strided `USize` kernel and builds no heap object.
+* The fresh outputs (`tensorGemvNew`, `tensorGemmNew`) push each entry in walk order onto an array allocated
+  once with its final capacity, so they have no fill pass.
 * The walks have the order of the logical `for_all` loops (outer axes first, the last leaf
   innermost), so reductions add in the same order and give the same floating-point results.
 * Each element is combined exactly as in the `Vector` specification (`yᵢ + a * xᵢ`, `acc + star xᵢ

@@ -99,6 +99,9 @@ in the **current module**. So:
   (unless `boxed := true`); those are outside the preset. Allocations that are invisible in the IR
   (inside an extern such as `lean_array_push`) belong to the C checker.
 
+To look at a new fast path by hand, compile a scratch file with `lake env lean -c out.c File.lean` and read the C:
+the element loop must have no `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.
+
 ## 2. C checker: `scripts/codegen_check.py`
 
 ```
