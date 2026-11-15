@@ -160,8 +160,12 @@ theorem getElem_tensorMul_id
     ys[idx] * xs[idx] := by
   simp [hidx]
 
+section Gemv
+
+variable {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+
 /-- At a scalar with `star x = x` the conjugation flag of `tensorGemv` changes nothing. -/
-theorem tensorGemv_conj_eq {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+theorem tensorGemv_conj_eq
     (hstar : ∀ x : K, star x = x) (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
@@ -175,9 +179,41 @@ theorem tensorGemv_conj_eq {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {co
   exact Vector.tensorGemv_conj_eq hstar conjA alpha beta A.toVector amap x.toVector xmap
     y.toVector ymap hymap
 
+/-- The fresh-output `tensorGemv` is `tensorGemv` at `none` into any destination `y` with the
+row-major layout. -/
+theorem tensorGemvNew_eq_tensorGemv
+    (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (y : Tensor K (Fin rows.numel)) :
+    tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap
+    =
+    tensorGemv (Ks := Ks) conjA alpha none A amap x xmap y
+      (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows) := by
+  apply Tensor.toVector_injective
+  rw [LawfulTensorRingOps.toVector_tensorGemvNew, LawfulTensorRingOps.toVector_tensorGemv]
+  exact Vector.tensorGemvNew_eq_tensorGemv conjA alpha A.toVector amap x.toVector xmap y.toVector
+
+/-- At a scalar with `star x = x` the conjugation flag of `tensorGemvNew` changes nothing. -/
+theorem tensorGemvNew_conj_eq
+    (hstar : ∀ x : K, star x = x) (conjA : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
+    tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap
+    =
+    tensorGemvNew (Ks := Ks) false alpha A amap x xmap := by
+  apply Tensor.toVector_injective
+  rw [LawfulTensorRingOps.toVector_tensorGemvNew, LawfulTensorRingOps.toVector_tensorGemvNew]
+  exact Vector.tensorGemvNew_conj_eq hstar conjA alpha A.toVector amap x.toVector xmap
+
+end Gemv
+
+section Gemm
+
+variable {an bn cn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj}
+  {ks : Shape rk}
+
 /-- At a scalar with `star x = x` the conjugation flags of `tensorGemm` change nothing. -/
-theorem tensorGemm_conj_eq {an bn cn : Nat} {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+theorem tensorGemm_conj_eq
     (hstar : ∀ x : K, star x = x) (conjA conjB : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
@@ -191,24 +227,9 @@ theorem tensorGemm_conj_eq {an bn cn : Nat} {rb ri rj rk : Rank}
   exact Vector.tensorGemm_conj_eq hstar conjA conjB alpha beta A.toVector amap B.toVector bmap
     C.toVector cmap hcmap
 
-/-- The fresh-output `tensorGemv` is `tensorGemv` at `none` into any destination `y` with the
-row-major layout. -/
-theorem tensorGemvNew_eq_tensorGemv {an xn : Nat} {ra rc : Rank} {rows : Shape ra}
-    {cols : Shape rc} (conjA : Bool) (alpha : K)
-    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (y : Tensor K (Fin rows.numel)) :
-    tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap
-    =
-    tensorGemv (Ks := Ks) conjA alpha none A amap x xmap y
-      (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows) := by
-  apply Tensor.toVector_injective
-  rw [LawfulTensorRingOps.toVector_tensorGemvNew, LawfulTensorRingOps.toVector_tensorGemv]
-  exact Vector.tensorGemvNew_eq_tensorGemv conjA alpha A.toVector amap x.toVector xmap y.toVector
-
 /-- The fresh-output `tensorGemm` is `tensorGemm` at `none` into any destination `C` with the
 row-major layout. -/
-theorem tensorGemmNew_eq_tensorGemm {an bn : Nat} {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+theorem tensorGemmNew_eq_tensorGemm
     (conjA conjB : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
@@ -223,21 +244,8 @@ theorem tensorGemmNew_eq_tensorGemm {an bn : Nat} {rb ri rj rk : Rank}
   exact Vector.tensorGemmNew_eq_tensorGemm conjA conjB alpha A.toVector amap B.toVector bmap
     C.toVector
 
-/-- At a scalar with `star x = x` the conjugation flag of `tensorGemvNew` changes nothing. -/
-theorem tensorGemvNew_conj_eq {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (hstar : ∀ x : K, star x = x) (conjA : Bool) (alpha : K)
-    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
-    tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap
-    =
-    tensorGemvNew (Ks := Ks) false alpha A amap x xmap := by
-  apply Tensor.toVector_injective
-  rw [LawfulTensorRingOps.toVector_tensorGemvNew, LawfulTensorRingOps.toVector_tensorGemvNew]
-  exact Vector.tensorGemvNew_conj_eq hstar conjA alpha A.toVector amap x.toVector xmap
-
 /-- At a scalar with `star x = x` the conjugation flags of `tensorGemmNew` change nothing. -/
-theorem tensorGemmNew_conj_eq {an bn : Nat} {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+theorem tensorGemmNew_conj_eq
     (hstar : ∀ x : K, star x = x) (conjA conjB : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
@@ -247,6 +255,8 @@ theorem tensorGemmNew_conj_eq {an bn : Nat} {rb ri rj rk : Rank}
   apply Tensor.toVector_injective
   rw [LawfulTensorRingOps.toVector_tensorGemmNew, LawfulTensorRingOps.toVector_tensorGemmNew]
   exact Vector.tensorGemmNew_conj_eq hstar conjA conjB alpha A.toVector amap B.toVector bmap
+
+end Gemm
 
 end RingOps
 
@@ -273,10 +283,13 @@ theorem tensorDot_eq_sum {m n : Nat} {shape : Shape r}
     (Vector.tensorDot_eq_sum (xs := xs.toVector) (xmap := xmap)
       (ys := ys.toVector) (ymap := ymap))
 
+section Gemv
+
+variable {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+  (conjA : Bool) (alpha : K)
+
 @[simp]
-theorem getElem_tensorGemv {an xn yn : Nat}
-    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : K) (beta : Option K)
+theorem getElem_tensorGemv (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn))
@@ -299,11 +312,33 @@ theorem getElem_tensorGemv {an xn yn : Nat}
   simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] at h ⊢
   convert h using 0
 
+/-- Entry `i` of `tensorGemvNew`, read at the row-major flat position of the tuple. -/
 @[simp]
-theorem getElem_tensorGemm {an bn cn : Nat}
-    {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+theorem getElem_tensorGemvNew
+    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    (tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap)[toFin i]
+    =
+    alpha * ∑ j : FinHTuple cols, starIf conjA A[amap (i.prod j)] * x[xmap j] := by
+  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
+    LawfulTensorRingOps.toVector_tensorGemvNew]
+  have h := Vector.getElem_tensorGemvNew (conjA := conjA) (alpha := alpha) (A := A.toVector)
+    (amap := amap) (x := x.toVector) (xmap := xmap) i
+  simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf,
+    FinHTupleMap.eval_rowMajorMap] at h ⊢
+  simp only [val_toFin_finHTuple]
+  exact h
+
+end Gemv
+
+section Gemm
+
+variable {an bn cn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj}
+  {ks : Shape rk}
+  (conjA conjB : Bool) (alpha : K)
+
+@[simp]
+theorem getElem_tensorGemm (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : Tensor K (Fin cn)) (cmap : Layout (.prod bs (.prod is js)) h(cn))
@@ -328,32 +363,10 @@ theorem getElem_tensorGemm {an bn cn : Nat}
   simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] at h ⊢
   convert h using 0
 
-/-- Entry `i` of `tensorGemvNew`, read at the row-major flat position of the tuple. -/
-@[simp]
-theorem getElem_tensorGemvNew {an xn : Nat}
-    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : K)
-    (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
-    (tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap)[toFin i]
-    =
-    alpha * ∑ j : FinHTuple cols, starIf conjA A[amap (i.prod j)] * x[xmap j] := by
-  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
-    LawfulTensorRingOps.toVector_tensorGemvNew]
-  have h := Vector.getElem_tensorGemvNew (conjA := conjA) (alpha := alpha) (A := A.toVector)
-    (amap := amap) (x := x.toVector) (xmap := xmap) i
-  simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf,
-    FinHTupleMap.eval_rowMajorMap] at h ⊢
-  simp only [val_toFin_finHTuple]
-  exact h
-
 /-- Entry `(b, i, j)` of `tensorGemmNew`, read at the row-major flat position of the tuple
 `b.prod (i.prod j)`. -/
 @[simp]
-theorem getElem_tensorGemmNew {an bn : Nat}
-    {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K)
+theorem getElem_tensorGemmNew
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Tensor K (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
@@ -369,6 +382,8 @@ theorem getElem_tensorGemmNew {an bn : Nat}
     FinHTupleMap.eval_rowMajorMap] at h ⊢
   simp only [val_toFin_finHTuple]
   exact h
+
+end Gemm
 
 /-- **Exact `tensorDot` at the identity layouts**: the sesquilinear dot product of two vectors
 `Tensor K (Fin n)` is `∑ k, star xs[k] * ys[k]`. -/
