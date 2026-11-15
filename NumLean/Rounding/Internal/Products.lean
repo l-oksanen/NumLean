@@ -5,7 +5,7 @@ public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Tensor.Algebra.Ops
 public import NumLean.Tensor.Algebra.ToRn
-public import NumLean.Data.Tensor.Algebra.Equiv
+public import NumLean.Tensor.Algebra.ProductsLemmas
 public import NumLean.Tensor.Internal.ProductEntries
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 

@@ -37,7 +37,7 @@ model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_sm
   matrix tensor, `I`-indexed, as `I → ℝ` / `Matrix I J ℝ` (or `ℂ`), which Mathlib's `*ᵥ`,
   `dotProduct` and `*` act on, through `equivFun`; `toRealVec_eq_toRn` relates the vector to
   `toRn`. The bridges to the bundled equivalences `linearEquivFun` and `matrixEquiv` are in
-  `Data/Tensor/Algebra/Equiv.lean`;
+  `Tensor/Algebra/Equiv.lean`;
 * `|A|` for a real matrix, the entrywise absolute value, with `Matrix.abs_apply`: Mathlib has no
   entrywise lattice order on `Matrix`, so the instance `Matrix.EntrywiseOrder.instLattice`
   (`Mathlib/LinearAlgebra/Matrix/EntrywiseOrder.lean`) is *scoped*

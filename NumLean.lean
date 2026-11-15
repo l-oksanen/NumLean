@@ -45,8 +45,6 @@ public import NumLean.Data.SmallTensor.Perm
 public import NumLean.Data.SmallTensor.Real
 public import NumLean.Data.SmallTensor.RealSpec
 public import NumLean.Data.SmallTensor.Sum
-public import NumLean.Data.Tensor.Algebra.BatchConjMatMul
-public import NumLean.Data.Tensor.Algebra.Equiv
 public import NumLean.Data.Tensor.Bucket
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation
@@ -340,12 +338,14 @@ public import NumLean.Tactic.ApplyRuleSets.Elab
 public import NumLean.Tactic.ApplyRuleSets.RuleProc
 public import NumLean.Tactic.ApplyRuleSets.Types
 public import NumLean.Tactic.TBounds
+public import NumLean.Tensor.Algebra.Equiv
 public import NumLean.Tensor.Algebra.Module
 public import NumLean.Tensor.Algebra.Normed
 public import NumLean.Tensor.Algebra.NormedLemmas
 public import NumLean.Tensor.Algebra.NormedRCLike
 public import NumLean.Tensor.Algebra.Ops
 public import NumLean.Tensor.Algebra.Products
+public import NumLean.Tensor.Algebra.ProductsLemmas
 public import NumLean.Tensor.Algebra.RealImag
 public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Tensor.Algebra.ViewProducts

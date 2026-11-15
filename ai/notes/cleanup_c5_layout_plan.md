@@ -930,6 +930,13 @@ Workflow-step-build: changed
   equals that of the four, apart from the auxiliary `_proof_1` names. `Module` imports only the algebra modules, `Normed`
   the analysis ones. The importers (`Data/Tensor/Algebra/Equiv`, `Scalar/Model`, `Scalar/Internal/Real/RealModel`,
   `Tests/Axpy` with its `public meta import`) import `NormedLemmas`, the top of the chain; closures checked by script.
+- **`Equiv` and `BatchConjMatMul` cut.** `Tensor/Algebra/Equiv.lean` (tier 1, 173 lines) keeps the equivalences (`toEuclidean`,
+  `linearEquivFun`, `matrixEquiv`, `euclideanEquiv`, the real image) and no `getElem_*` product lemma. The product entry lemmas
+  (section `MatrixEquiv` of `Equiv` and all of `BatchConjMatMul`, with the `matrixEquiv_*` equations) are in tier-2
+  `Tensor/Algebra/ProductsLemmas.lean` (216 lines), attributes unchanged (A10's `@[simp]` inconsistency is not touched). The
+  'Internal/' part of `BatchConjMatMul` in the phase text is `Tensor/Internal/ProductEntries.lean`, which already holds the index
+  calculations. `Rounding/Internal/Products` and `Tensor/Algebra/ViewProductsLemmas` import `ProductsLemmas`. `Data/Tensor/Algebra/` is
+  deleted.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

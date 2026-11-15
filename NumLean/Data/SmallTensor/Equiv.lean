@@ -7,7 +7,7 @@ public import Mathlib.LinearAlgebra.Matrix.Trace
 # Entry-coordinate equivalences of `SmallTensor`, and the exact contraction laws
 
 The same maps as `Tensor` (`Tensor.equivFun`, `Tensor.linearEquivFun`, `Tensor.matrixEquiv`,
-`NumLean/Data/Tensor/Algebra/Equiv.lean`), at the index types of a static shape:
+`NumLean/Tensor/Algebra/Equiv.lean`), at the index types of a static shape:
 
 * `equivFun : SmallTensor R s ≃ (FinHTuple s → R)`, the entries `x[i]`, with inverse `ofFn`. It needs no
   algebra, so it applies at floats;

@@ -495,7 +495,7 @@ is no zero fill before the product. The new functions are:
     `View.matMulConjTranspose`.
 
 Each is one `tensorGemmNew` call: no loop, replication, conjugation pass or copy. Their entry
-lemmas are `@[simp]` and in `x[s, i, l]` form (`NumLean/Data/Tensor/Algebra/BatchConjMatMul.lean`:
+lemmas are `@[simp]` and in `x[s, i, l]` form (`NumLean/Tensor/Algebra/ProductsLemmas.lean`:
 `getElem_batchMatMul`, `getElem_batchMatMulSharedLeft`, `getElem_batchMatMulSharedRight`,
 `getElem_conjTransposeMatMul`, `getElem_matMulConjTranspose`), with
 `matrixEquiv_conjTransposeMatMul` and `matrixEquiv_matMulConjTranspose` against Mathlib's `ᴴ` and
