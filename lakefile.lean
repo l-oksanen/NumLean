@@ -23,7 +23,7 @@ package «NumLean» where
   -- Lean code into an FMA: that would change the rounding the proofs assume (rule 5 of the
   -- rounding plan; `LawfulRoundingTensorRingOps`).
   -- Binaries need an x86-64 CPU with FMA3 (Haswell or newer). Downstream packages must set the
-  -- same flags (`NumLean/Interfaces/README.md`).
+  -- same flags (section 'Using NumLean from another Lake project' of `ai/notes/interfaces_readme_old.md`).
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git

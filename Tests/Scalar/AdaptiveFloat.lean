@@ -584,7 +584,7 @@ magnitude sum at most `1`. -/
     (1 + 8 / 2 ^ IEEEBinary.precision Float64) *
       (1 + |IEEEBinary.toRat (Float.ofBits 0x3FEFFFFFFFFFFFFF)|)
 
-/-! The two examples of `### Exact scalars` in `NumLean/Interfaces/README.md` (why `AdaptiveFloat`
+/-! The two examples of `### Exact scalars` in `ai/notes/interfaces_readme_old.md` (why `AdaptiveFloat`
 has no lawful ring).
 
 *The representation is not unique.* `[-2^-53, 2]` (above) and `[2^-53, 2 - 2^-52]` are both

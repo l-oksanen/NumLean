@@ -45,7 +45,7 @@ package «my_pkg» where
   rounding bounds no longer describe the code. It is mandatory together with `-mfma`.
 
 The reasoning is in
-[`NumLean/Interfaces/README.md`](../../../NumLean/Interfaces/README.md#using-numlean-from-another-lake-project--mfma--ffp-contractoff);
+[`ai/notes/interfaces_readme_old.md`](../../notes/interfaces_readme_old.md#using-numlean-from-another-lake-project--mfma--ffp-contractoff);
 it is not repeated here. The C checker (check (c) below) and the harness (which compiles the C baseline
 with the same flags) rely on both.
 

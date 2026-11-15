@@ -1214,6 +1214,12 @@ the reason they cannot be checked is recorded.
   and `ComplexTensorKernel` +1 each, the import of `Kernel/ExprLemmas` in Phase 5; `Host` +1, the import of `NativeKernels` in
   Phase 7, s1). At the end of s5 tier 1 of the library is 14,435 lines in 103 files; the only tier-1 file over 300 lines is
   `Index/HTuple.lean` (307, as recorded in Phase 3) and the only tier-2 file over 500 is `Rounding/AlgorithmsLemmas.lean` (502).
+- **`NumLean/README.md` (s6).** It starts with the naming convention, the first 18 lines of the old `NumLean/Interfaces/README.md`
+  verbatim, followed by a layout page (the three tiers, what goes where, one line per folder). The rest of the old README is
+  `ai/notes/interfaces_readme_old.md` (the docs plan's): its first line says where the naming convention is, and the sentence that
+  named `InPlace.lean` names `NumLean/Storage/BufferBuild.lean`; nothing else changed. `NumLean/Interfaces/` no longer exists.
+  The references outside `ai/notes` point to the new places (`lakefile.lean`, `ai/skills/lean-performance/codegen-checks.md`,
+  `Tests/Scalar/AdaptiveFloat.lean`), and the root `README.md` points to `NumLean/README.md`.
 
 ## Downstream imports
 
@@ -1432,7 +1438,9 @@ Phase 7 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentca
 
 The file of `NumLeanSpecialFunctions` has to change the import line only; no declaration is renamed. Since Phase 7, s4, a
 module `NumLean.<Topic>` exists for every topic (the umbrella that imports every module of the folder): `Algebra`, `Algorithms`,
-`Index`, `Interface`, `Kernel`, `Loop`, `Mathlib`, `Meta`, `Rounding`, `Scalar`, `SmallTensor`, `Storage`, `Tactic` and `Tensor`.
+`Index`, `Interface`, `Kernel`, `Loop`, `Mathlib`, `Meta`, `Rounding`, `Scalar`, `SmallTensor`, `Storage`, `Tactic` and `Tensor`. The lakefiles of the downstream repositories (`NumLeanSpecialFunctions`, `NumLeanOpenCL`, `SciLeanDocs`,
+`SciLeanFEM`, `SciLeanFMM`) still cite `NumLean/Interfaces/README.md` for the flags `-mfma -ffp-contract=off`; that file is gone, and the
+section 'Using NumLean from another Lake project' is now in `ai/notes/interfaces_readme_old.md` (comments only, no import changes).
 
 ## IEEE pieces used outside rounding
 

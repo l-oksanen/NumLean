@@ -1,21 +1,4 @@
-# Naming convention
-
-  - `XOps A` means that type `A` provides the same operations as `X`
-  - `XArrayOps As` means that `As` provides array bulk `X` operations
-  - `XTensorOps As` means that `As` provides tensor bulk `X` operations
-  - `XOps` classes carry the data and only the laws of the data, stated literally with default
-    proofs `by intros; rfl`, like `ArrayType`, which has no `LawfulArrayType` (e.g.
-    `RCOps.re_make`, `ROps.im_eq_zero`). Laws of arithmetic functions are never fields of an
-    `XOps` class, even where they hold literally: they fix an evaluation, and signed zeros make
-    them differ between real and complex scalars.
-  - `LawfulXOps A` classes carry the arithmetic laws of an exact model, order, and anything NaN or
-    `±∞` breaks (e.g. `LawfulRCOps.toComplex_mul`). `LawfulRoundingXOps A` classes carry the
-    laws of floating-point evaluation, including the ones that hold exactly (e.g.
-    `LawfulRoundingRCOps.re_add`, `LawfulRoundingROps.star_eq`).
-  - Laws that hold for every instance of a subfamily go in a small Prop mixin, e.g.
-    `ComplexPairOps` (`im (make a b) = b`, true for complex pairs, false on real scalars).
-  - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
-    classes above.
+The naming convention is in `NumLean/README.md`; the rest of the former `NumLean/Interfaces/README.md` follows.
 
 ## Using NumLean from another Lake project: `-mfma -ffp-contract=off`
 
@@ -76,7 +59,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     payloads are invisible, so `Buffer.ext` and `Buffer.ofArray_toArray` hold for every `K`,
     `Float64` included. Quotients are erased, so at run time a `Buffer K` is a `ByteArray`. The spec
     views are `Buffer.toArray`/`Buffer.ofArray`; `Buffer.ofByteArray` is the constructor from raw
-    bytes. `InPlace.lean` has `Buffer.uninit`, `ofFn`, `mapInPlace`, `zipWithInPlace`,
+    bytes. `NumLean/Storage/BufferBuild.lean` has `Buffer.uninit`, `ofFn`, `mapInPlace`, `zipWithInPlace`,
     `ofFnBlocks` and friends: construct into uninitialised memory, never fill and then overwrite.
   - **`ArrayType Ks K`** (`NumLean/Interface/ArrayType.lean`): unsized array storage with its laws
     in the class (storage laws are about moving bits, so there is no `Ops`/`Lawful` split). All laws
