@@ -20,7 +20,10 @@ invisible, so extensionality (`Buffer.ext`) and `ofArray ∘ toArray = id` hold 
 
 Quotients are erased at run time, so a `Buffer K` is a `ByteArray`. Element access goes through
 `ByteRepr.read` / `ByteRepr.ureadElem` (`uread` at the `USize` byte offset `i * n`), inline-C memcpys
-for the scalar types and compositions of them for products and complex numbers. There is no
+for the scalar types and compositions of them for products and complex numbers. The data of a `ByteArray` is at offset 24 of an
+8-byte-aligned object, so a buffer is 8-byte aligned and never more: a kernel must not assume more (it
+peels to alignment or uses unaligned loads), and there are no shifted layouts and no external objects.
+Absolute 16/32/64-byte alignment would need a core change (aligned scalar-array allocation). There is no
 `Buffer K → ByteArray` in the logic; `Buffer.unsafeToByteArray` is the reinterpreting view.
 
 This file has the type, `Buffer.ofByteArray`, `Buffer.size`, the two lifts of a bounded access on

@@ -6,8 +6,8 @@ public import Mathlib.Analysis.InnerProductSpace.Basic
 # `Inner` on products and pi types
 
 Mathlib has `Inner` only on `WithLp 2 (E × F)` and `WithLp 2 (ι → E)`, so NumLean owns these two
-instances (design rule 4): `instInnerProd` on `E × F` and `instInnerPi` on `ι → E`, both the sum of
-the component inner products. They are written with projections, not pattern matches, so that they
+instances: `instInnerProd` on `E × F` and `instInnerPi` on `ι → E`, both the sum of the component inner
+products, with their `_def` lemmas `inner_prod_def` and `inner_pi_def`; the file imports only Mathlib. They are written with projections, not pattern matches, so that they
 unfold on variables. The binders are the weakest that state them: `[Add K]` for the product,
 `[AddCommMonoid K]` for pi.
 -/
@@ -30,7 +30,7 @@ theorem inner_prod_def {𝕜 A B : Type _} [RCLike 𝕜] [Inner 𝕜 A] [Inner �
 /-- The inner product on a pi type is the sum of the component inner products.
 
 Mathlib has an `Inner` only on `WithLp 2 (ι → E)` and none on `ι → E`, so NumLean owns this one
-(design rule 4), like `instInnerProd`. -/
+like `instInnerProd`. -/
 instance instInnerPi {K ι E : Type*} [Fintype ι] [Inner K E] [AddCommMonoid K] :
     Inner K (ι → E) where
   inner x y := ∑ i, inner K (x i) (y i)

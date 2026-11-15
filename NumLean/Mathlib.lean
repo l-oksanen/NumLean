@@ -37,6 +37,11 @@ calculus) and `Rounding/` (the pure-`ℝ` toolkit of floating-point error analys
 `NumLean/Mathlib/Rounding.lean`). The rest are the real-number and list facts that the library uses:
 `Analysis/SpecialFunctions/`, `Analysis/LinearInterp.lean`, `Data/Nat/`, `Data/Int/`, `Data/List/`,
 `Data/Vector/Algebra.lean`, …
+
+No file of this folder imports another part of NumLean: a tag such as `hierarchy_graph` on `AdjointSpace`
+is added in the layer above (`attribute [hierarchy_graph algebra_lawful] AdjointSpace` in
+`NumLean/Algebra/Normed.lean`). A fact that mentions no tensor and no buffer is stated here, not in the
+storage or tensor files.
 -/
 
 @[expose] public section
