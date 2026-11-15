@@ -37,10 +37,14 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 @[inline] def swapFirstTwo {n : Nat} (k : Fin (n + 2)) : Fin (n + 2) :=
   if k.val = 0 then ⟨1, by omega⟩ else if k.val = 1 then ⟨0, by omega⟩ else k
 
+section Cross
+
+variable [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R]
+
 /-- The signed cofactor at column `j` of the matrix with components `a i k`, `(-1)^(n + j)` times
 the determinant without column `j`. An odd sign is a swap of the first two columns of the minor
 for `n ≥ 2`, and a negation for `n = 1`. -/
-@[inline] def cofactorFn [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R]
+@[inline] def cofactorFn
     (n : Nat) (a : Fin n → Fin (n + 1) → R) (j : Fin (n + 1)) : R :=
   match n, a, j with
   | 0, _, _ => 1
@@ -54,23 +58,19 @@ for `n ≥ 2`, and a negation for `n = 1`. -/
       detUnrolled (n + 2) fun i k => inline (a i (succAboveNat j (swapFirstTwo k)))
 
 /-- The cross product of the `n` rows with components `a i j`, a vector of dimension `n + 1`. -/
-@[inline] def crossFn [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R]
+@[inline] def crossFn
     (n : Nat) (a : Fin n → Fin (n + 1) → R) : SmallTensor R h(n + 1) :=
   ⊞ j => cofactorFn n a j
 
 /-- The cross product of the `n` rows of `A`, a vector of dimension `n + 1`. -/
-@[inline] def cross [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R]
+@[inline] def cross
     (A : SmallTensor R h(n, n + 1)) : SmallTensor R h(n + 1) :=
   crossFn n fun i j => A[i, j]
 
 /-- The cross product of two vectors of dimension `3`, Mathlib's `⨯₃`: `crossFn` at `n = 2`. -/
-@[inline] def cross₃ [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R]
+@[inline] def cross₃
     (u v : SmallTensor R h(3)) : SmallTensor R h(3) :=
   crossFn 2 fun i j => if i.val = 0 then u[j] else v[j]
-
-section Components
-
-variable [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R]
 
 @[simp] theorem getElem_crossFn (a : Fin n → Fin (n + 1) → R) (j : ℕ) (hj : j < n + 1) :
     (crossFn n a)[j] = cofactorFn n a ⟨j, hj⟩ :=
@@ -80,7 +80,15 @@ theorem getElem_cross (A : SmallTensor R h(n, n + 1)) (j : ℕ) (hj : j < n + 1)
     (cross A)[j] = cofactorFn n (fun i k => A[i, k]) ⟨j, hj⟩ :=
   getElem_crossFn _ _ _
 
-end Components
+/-- The binary form is the general one at the matrix with rows `u` and `v`. -/
+theorem cross₃_eq_cross (u v : SmallTensor R h(3)) :
+    cross₃ u v = cross (⊞ i j => if i.val = 0 then u[j.val] else v[j.val] : SmallTensor R h(2, 3)) := by
+  unfold cross₃ cross
+  congr
+  funext i j
+  simp [i.isLt, j.isLt]
+
+end Cross
 
 /-! ### Rows and appended rows -/
 
@@ -111,14 +119,6 @@ variable {m : Nat}
   simp [hi]
 
 end Rows
-
-/-- The binary form is the general one at the matrix with rows `u` and `v`. -/
-theorem cross₃_eq_cross [Add R] [Sub R] [Mul R] [Neg R] [Zero R] [One R] (u v : SmallTensor R h(3)) :
-    cross₃ u v = cross (⊞ i j => if i.val = 0 then u[j.val] else v[j.val] : SmallTensor R h(2, 3)) := by
-  unfold cross₃ cross
-  congr
-  funext i j
-  simp [i.isLt, j.isLt]
 
 end SmallTensor
 

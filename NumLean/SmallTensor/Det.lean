@@ -52,15 +52,6 @@ namespace SmallTensor
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {n : Nat}
 
-/-- The determinant of the matrix with components `a i j`, by Laplace expansion along the first
-row; `detFn 0 a = 1`. -/
-def detFn [Add R] [Sub R] [Mul R] [Zero R] [One R] :
-    (n : Nat) → (Fin n → Fin n → R) → R
-  | 0, _ => 1
-  | 1, a => a 0 0
-  | n + 2, a => unrolledAltSum fun j : Fin (n + 2) =>
-      a 0 j * detFn (n + 1) (fun i k => a i.succ (j.succAbove k))
-
 /-- `Fin.succAbove` through a `Nat` comparison, which the compiler folds at literal indices. -/
 @[inline] def succAboveNat (j : Fin (n + 1)) (k : Fin n) : Fin (n + 1) :=
   if k.val < j.val then ⟨k.val, by omega⟩ else ⟨k.val + 1, by omega⟩
@@ -71,14 +62,30 @@ theorem succAboveNat_eq (j : Fin (n + 1)) (k : Fin n) : succAboveNat j k = j.suc
   · rw [Fin.succAbove_of_castSucc_lt _ _ (by simpa [Fin.lt_def] using h)]; rfl
   · rw [Fin.succAbove_of_le_castSucc _ _ (by simpa [Fin.le_def] using h)]; rfl
 
+section Laplace
+
+variable [Add R] [Sub R] [Mul R] [Zero R]
+
 /-- One Laplace step: the expansion of `a` along its first row, with `d` the determinant of the
 minors. The reads and the call of `d` are under `inline`, so that at a literal size the iterates
 of `detStep` compile to straight-line code (`detUnrolled`). -/
-@[inline] def detStep [Add R] [Sub R] [Mul R] [Zero R] {n : Nat}
+@[inline] def detStep {n : Nat}
     (d : (Fin (n + 1) → Fin (n + 1) → R) → R) (a : Fin (n + 2) → Fin (n + 2) → R) : R :=
   unrolledAltSum fun j : Fin (n + 2) =>
     inline (a ⟨0, by omega⟩ j) *
       inline (d fun i k => inline (a ⟨i.val + 1, by omega⟩ (succAboveNat j k)))
+
+section WithOne
+
+variable [One R]
+
+/-- The determinant of the matrix with components `a i j`, by Laplace expansion along the first
+row; `detFn 0 a = 1`. -/
+def detFn : (n : Nat) → (Fin n → Fin n → R) → R
+  | 0, _ => 1
+  | 1, a => a 0 0
+  | n + 2, a => unrolledAltSum fun j : Fin (n + 2) =>
+      a 0 j * detFn (n + 1) (fun i k => a i.succ (j.succAbove k))
 
 /-- `detFn n`, with the sizes `n ≤ 4` dispatched to the iterates of `detStep`, which unroll at a
 literal size. The lambdas are written out (`fun b => detStep … b`, not `detStep …`) so that the
@@ -86,8 +93,7 @@ compiler inlines them. The last pattern is `n + 5`, not `n`: the match is then a
 `cases`, which the compiler reduces at a literal `n` before it specializes; with `n` it is a chain
 of `Nat.decEq` tests, reduced only later, and every module using `det` would get an unused
 specialization of `detFn`. -/
-@[inline] def detUnrolled [Add R] [Sub R] [Mul R] [Zero R] [One R] :
-    (n : Nat) → (Fin n → Fin n → R) → R
+@[inline] def detUnrolled : (n : Nat) → (Fin n → Fin n → R) → R
   | 0, _ => 1
   | 1, a => inline (a ⟨0, by omega⟩ ⟨0, by omega⟩)
   | 2, a => detStep (fun b => inline (b ⟨0, by omega⟩ ⟨0, by omega⟩)) a
@@ -98,35 +104,10 @@ specialization of `detFn`. -/
 
 /-- The determinant of a square matrix, by Laplace expansion along the first row, for every `n`;
 `det A = 1` at `n = 0`. -/
-@[inline] def det [Add R] [Sub R] [Mul R] [Zero R] [One R] (A : SmallTensor R h(n, n)) : R :=
+@[inline] def det (A : SmallTensor R h(n, n)) : R :=
   detUnrolled n fun i j => A[i, j]
 
-/-- The inverse of a square matrix, `adj A / det A`: the entry `(i, j)` is the cofactor of `A` at
-`(j, i)` (the determinant of `A` without row `j` and column `i`, signed by the parity of `i + j`)
-times `r = 1 / det A`. `r` and `-r` are computed once, and the sign picks one of them, so there is
-no negation per entry. At `n = 1` it is `1 / A₀₀`. If `det A = 0` the entries are the cofactors
-times `1 / 0` (`0` in a field, `±∞` or `NaN` at `Float64`).
-
-The minors are read from `A` (`A[succAboveNat j k, succAboveNat i l]`) and expanded by
-`detUnrolled`, so at a literal size up to `h(4, 4)` the code is straight-line; at `Float64` the
-compiler's CSE shares the first-row minors of `det A` with the first column of the result. The
-parity test is `&&& 1`, which the compiler folds at literal indices (`% 2` does not fold). -/
-@[inline] def inv [Add R] [Sub R] [Mul R] [Neg R] [Div R] [Zero R] [One R]
-    (A : SmallTensor R h(n, n)) : SmallTensor R h(n, n) :=
-  match n, A with
-  | 0, _ => 0
-  | 1, A => const (1 / A.det)
-  | n + 2, A =>
-    let r := 1 / A.det
-    let nr := -r
-    ⊞ i j => (detUnrolled (n + 1) fun k l => A[succAboveNat j k, succAboveNat i l]) *
-      if (i.val + j.val) &&& 1 = 0 then r else nr
-
 /-! ### The dispatch is the recursion -/
-
-section Dispatch
-
-variable [Add R] [Sub R] [Mul R] [Zero R] [One R]
 
 /-- The Laplace step applied to `detFn (n + 1)` is `detFn (n + 2)`. -/
 theorem detStep_detFn : detStep (detFn (n + 1)) = (detFn (n + 2) : _ → R) := by
@@ -154,7 +135,30 @@ theorem detUnrolled_eq_detFn (a : Fin n → Fin n → R) : detUnrolled n a = det
 theorem det_eq_detFn (A : SmallTensor R h(n, n)) : A.det = detFn n fun i j => A[i, j] :=
   detUnrolled_eq_detFn _
 
-end Dispatch
+end WithOne
+
+end Laplace
+
+/-- The inverse of a square matrix, `adj A / det A`: the entry `(i, j)` is the cofactor of `A` at
+`(j, i)` (the determinant of `A` without row `j` and column `i`, signed by the parity of `i + j`)
+times `r = 1 / det A`. `r` and `-r` are computed once, and the sign picks one of them, so there is
+no negation per entry. At `n = 1` it is `1 / A₀₀`. If `det A = 0` the entries are the cofactors
+times `1 / 0` (`0` in a field, `±∞` or `NaN` at `Float64`).
+
+The minors are read from `A` (`A[succAboveNat j k, succAboveNat i l]`) and expanded by
+`detUnrolled`, so at a literal size up to `h(4, 4)` the code is straight-line; at `Float64` the
+compiler's CSE shares the first-row minors of `det A` with the first column of the result. The
+parity test is `&&& 1`, which the compiler folds at literal indices (`% 2` does not fold). -/
+@[inline] def inv [Add R] [Sub R] [Mul R] [Neg R] [Div R] [Zero R] [One R]
+    (A : SmallTensor R h(n, n)) : SmallTensor R h(n, n) :=
+  match n, A with
+  | 0, _ => 0
+  | 1, A => const (1 / A.det)
+  | n + 2, A =>
+    let r := 1 / A.det
+    let nr := -r
+    ⊞ i j => (detUnrolled (n + 1) fun k l => A[succAboveNat j k, succAboveNat i l]) *
+      if (i.val + j.val) &&& 1 = 0 then r else nr
 
 end SmallTensor
 
