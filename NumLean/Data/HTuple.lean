@@ -10,7 +10,7 @@ public import NumLean.Index.RangeLemmas
 public import NumLean.Index.HTuple.Ops
 public import NumLean.Index.HTuple.Algebra
 public import NumLean.Index.HTupleMap
-public import NumLean.Data.HTuple.RangeIterator
+public import NumLean.Loop.HTupleRange
 public import NumLean.Data.HTuple.Fold
 public import NumLean.Data.HTuple.ForAllIn
 public import NumLean.Index.HTuple.Order

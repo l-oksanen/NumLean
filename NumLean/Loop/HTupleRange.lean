@@ -5,10 +5,37 @@ public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
 public import NumLean.Index.Internal.GetElemTacticInit
 public import NumLean.Index.Internal.RowMajor
-public import NumLean.Data.RangeEnum
 public import Std.Data.Iterators.Producers.Range
 
 @[expose] public section
+
+/-!
+# Loops over `HTuple` ranges
+
+Loops over a half-open range `r : Std.Rco (HTuple α p)` of a hierarchical tuple profile `p`:
+`forInLeafStep`, the profile classes `ForInProfile` and `FoldProfile` with their structural
+instances (unit, leaf, product), `forInRange`, `foldRange` and the `ForIn'` instance
+`instForIn'RcoHTuple`, so that `for i in r do ...` runs over the tuples of `r`.
+
+`r.enum` (`Std.Rco.HasEnum`, `Std.Rco.enum`) is the indexed view: `for (k, i) in r.enum do ...`
+runs over the pairs of the row-major linear index and the tuple (`Enum`, `Enum.Valid`,
+`EnumForInProfile`, `instForIn'Enum`).
+
+The `Fold` instances on these ranges are in `NumLean/Data/HTuple/Fold.lean` and the `ForAllIn'`
+instances in `NumLean/Data/HTuple/ForAllIn.lean`.
+-/
+
+/-- Typeclass for half-open ranges that provide an explicitly indexed enumeration view. -/
+class Std.Rco.HasEnum (ρ : Type u) (ε : outParam (Type v)) where
+  enum : ρ → ε
+
+namespace Std.Rco
+
+/-- Enumerate a half-open range with whatever indexed view its element type provides. -/
+@[inline] def enum {α : Type u} (r : Std.Rco α) {ε : Type v} [HasEnum (Std.Rco α) ε] : ε :=
+  HasEnum.enum r
+
+end Std.Rco
 
 namespace NumLean
 

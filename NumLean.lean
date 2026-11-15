@@ -39,10 +39,8 @@ public import NumLean.Data.FinHTuple.Fold
 public import NumLean.Data.HTuple
 public import NumLean.Data.HTuple.Fold
 public import NumLean.Data.HTuple.ForAllIn
-public import NumLean.Data.HTuple.RangeIterator
 public import NumLean.Data.Prod
 public import NumLean.Data.Prod.Fold
-public import NumLean.Data.RangeEnum
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.AdaptiveFloat.Det
 public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
@@ -181,6 +179,7 @@ public import NumLean.Interfaces.TensorType
 public import NumLean.Loop.Fold
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Loop.ForAll
+public import NumLean.Loop.HTupleRange
 public import NumLean.Loop.Internal.Commute
 public import NumLean.Loop.Internal.Embedding
 public import NumLean.Loop.Internal.Filter

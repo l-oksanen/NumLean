@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.HTuple.RangeIterator
+public import NumLean.Loop.HTupleRange
 public import NumLean.Loop.ForAll
 public import NumLean.Loop.Internal.ForAllRcoNative
 
@@ -14,7 +14,7 @@ and `UInt64` use the same no-break loops as scalar `for_all_fast`. The `ForAllIn
 `Std.Rco (HTuple α p)` at the end of the file is what `for_all_fast` over an HTuple range finds.
 `LawfulForAllInProfile` and the `LawfulForAllIn'` instance give the fold semantics.
 
-For hot code, `HTuple.Range.FoldProfile.foldRange` (`Data/HTuple/RangeIterator.lean`) is the fast loop over an
+For hot code, `HTuple.Range.FoldProfile.foldRange` (`Loop/HTupleRange.lean`) is the fast loop over an
 HTuple range; `Fold` and this traversal are the canonical forms for proofs and generic code.
 -/
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.HTuple.RangeIterator
+public import NumLean.Loop.HTupleRange
 public import NumLean.Data.Prod.Fold
 public import NumLean.Interfaces.Fold
 

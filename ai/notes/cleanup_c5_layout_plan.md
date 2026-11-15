@@ -497,6 +497,10 @@ Workflow-step-build: changed
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).
+- **`Loop/HTupleRange.lean` stays one tier-1 file (about 260 lines), with `.enum` in it.** The profile classes
+  (`ForInProfile`, `FoldProfile`, `EnumForInProfile`) and their one-line structural instances are the loop API; moving
+  them to `Internal/` would make every user import an Internal file. `Std.Rco.HasEnum` and `Std.Rco.enum` (from
+  `Data/RangeEnum.lean`) sit before the namespace `NumLean`, in front of the `.enum` part that uses them.
 
 ## Phase 4: `Storage/` and `Interface/`
 
