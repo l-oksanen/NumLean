@@ -591,7 +591,7 @@ Loop/
   compared before and after in s5, s6, s7, s8, s9, s11 and s13; s10 and s12 rewrote importers with `sed` and checked
   them with targeted `lake build`s instead.
 
-## Phase 4: `Storage/` and `Interface/`
+## Phase 4: `Storage/` and `Interface/` [done]
 
 Workflow-step-build: changed
 
@@ -836,6 +836,9 @@ Mathlib/Data/Vector/Algebra.lean        163  the Vector algebra (from Data/Vecto
   s15, s16), took none. The import closures of all modules were compared before and after in every step that removed a
   module (s1 to s14), with the moved modules renamed and the umbrellas expanded; the only loss is the one recorded for
   `NumLean.Data.Scalars` in s14 (nothing imports it but `NumLean.lean`).
+- **Left for later phases.** `NumLean/Interfaces/README.md` line 79 still names `InPlace.lean` (now `Storage/BufferBuild.lean`);
+  Phase 7's stale-reference pass replaces it. The two precompiled roots (`Data/ByteRepr/Native.lean`,
+  `Data/Scalars/Complex64/NativeKernels.lean`) move with the lakefile in Phase 7.
 
 
 ## Phase 5: `Kernel/` and `Tensor/`
@@ -881,7 +884,8 @@ Workflow-step-build: changed
   `Internal/` and `Mathlib/` with a proof longer than 25 lines. It prints a report and does not fail the build.
 - **Stale references.** Re-run the old-path grep over `.lean`, `.md`, `.sh`, `.py`, `.json` (outside `ai/notes`) once
   the last move is done, and replace the three "design rule N" declaration docstrings of `Algebra/` by the property
-  they refer to.
+  they refer to. Known leftover from Phase 4: `NumLean/Interfaces/README.md` (line 79) still says "`InPlace.lean` has
+  `Buffer.uninit`, …"; it is now `Storage/BufferBuild.lean`.
 - This note: `## Not split`, `## Downstream imports`, `## IEEE pieces used outside rounding`, and the table "topic:
   tier-1 files, tier-1 lines, tier-2 lines, internal lines".
 
