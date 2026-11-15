@@ -446,6 +446,13 @@ Workflow-step-build: changed
   `linearIndex` are in tier-1 `Index/Range.lean`, which therefore imports `Index/HTuple/Order` (the `≤ₑ` and `<ₑ` of
   the membership). `Index/HTuple/{Ops,Algebra}.lean` no longer import `Index/Range{,Lemmas}`: they do not use
   `numel` or the row-major functions, and the import would be a cycle.
+- **`FinHTuple`.** `Index/FinHTuple.lean` (223 lines with its docstring) keeps `ext` and `val_mem_zero_shape` (the
+  tier-1 definitions `leafEquiv`, `unitEquiv`, `zeroRangeEquiv` use them); the other lemmas are in
+  `Index/FinHTupleLemmas.lean`. It imports only Index modules; the modules outside `Index/` that reached the loop
+  material through `Data/FinHTuple/Basic` (`Data/FinHTuple/{Fold,FinHTupleMap}`, `Data/SmallTensor/Basic`,
+  `Meta/GetElemSetElemLinter`) import the `Data.HTuple` umbrella directly for now. The import closures of all
+  modules, before and after, were compared: none lost a module, and no module under `Index/` reaches `Data/HTuple`,
+  `Data/FinHTuple`, `Interfaces/Fold`, `Data/Prod` or `Meta/ForAll`.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).

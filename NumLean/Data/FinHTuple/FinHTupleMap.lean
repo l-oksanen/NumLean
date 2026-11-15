@@ -1,6 +1,8 @@
 module
 
-public import NumLean.Data.FinHTuple.Basic
+public import NumLean.Index.FinHTuple
+public import NumLean.Index.FinHTupleLemmas
+public import NumLean.Data.HTuple
 
 @[expose] public section
 

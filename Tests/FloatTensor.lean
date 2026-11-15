@@ -3,7 +3,7 @@ module
 public import NumLean
 public import NumLean.Scalar.Internal.Float64.RealModel
 public meta import NumLean
--- public meta import NumLean.Data.FinHTuple.Pretty
+-- public meta import NumLean.Index.Internal.Pretty
 
 @[expose] public section
 

@@ -1,6 +1,8 @@
 module
 
-public import NumLean.Data.FinHTuple.Basic
+public import NumLean.Index.FinHTuple
+public import NumLean.Index.FinHTupleLemmas
+public import NumLean.Data.HTuple
 public import NumLean.Data.FinHTuple.FinHTupleMap
 public import NumLean.Interfaces.Fold
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
