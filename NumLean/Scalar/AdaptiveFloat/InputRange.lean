@@ -16,8 +16,11 @@ hypothesis of the graded exactness theorems.
   (`IEEEBinary.toRat`, a rational division): for validation and cold paths, like
   `AdaptiveFloat.isNonoverlapping`.
 * `SupportsDegree r F k`: the side conditions of the exact determinant of an `k × k` matrix of
-  valid inputs, decidable (`supportsDegree_iff`); `detMagExp`, `detSize` and the lemmas the
-  determinant proof uses.
+  valid inputs, decidable (`supportsDegree_iff`); `detMagExp` and `detSize` and the lemmas the
+  determinant proof uses. The magnitude exponent of the result is `detMagExp k = k U + k² - 1`, the grid
+  is `k g`, and there are at most `detSize k = k (U - g) + k²` components. This grading is for
+  determinant shapes only. At `Float64`, `g = -190`, `U = 190` supports `k ≤ 5` and not `k = 6`
+  (`Tests/Scalar/AdaptiveFloat.lean`).
 * `validInput_zero`, `validInput_of_two_zpow_le_abs`: every normal float with
   `2 ^ (g + p - 1) ≤ |x| ≤ 2 ^ U`, and zero, is valid (at `Float64`, `g = -190`, `U = 190`: every
   float with `2 ^ (-138) ≤ |x| ≤ 2 ^ 190`).

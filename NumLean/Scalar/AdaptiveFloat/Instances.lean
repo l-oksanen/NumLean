@@ -15,7 +15,18 @@ The notation instances `0 1 + - * -` (the operations `sum`, `neg`, `sub`, `mul`)
 `RingOps (AdaptiveFloat F)` has data fields only (the class carries no laws): the `Nat`, `Int`
 casts, `nsmul`, `npow` and `zsmul` are given by Mathlib's recursors (`Nat.binCast`, `nsmulRec`,
 `npowRec`, `zsmulRec`, `Int.castDef`). There is no `LawfulRingOps` and no ring identity: the
-sum is exact only on `Within` values, so the identities hold on the image `eval`, not in the type.
+sum is exact only on `Within` values, so the identities hold on the image `eval`, not in the type; the
+statements about `AdaptiveFloat` go through `eval` and the specification at `ℝ` (`eval_det` is
+`A.det.eval = (matrixEquiv A.toReal).det`, not an equation in the type). Two reasons:
+
+* *The representation is not unique*, so a ring identity cannot hold in the type: the nonoverlapping
+  values `[-2^-53, 2]` and `[2^-53, 2 - 2^-52]` (the components in order) both have the value `2 - 2^-53`,
+  with different components.
+* *The operations are exact only on `Within` values*: `mul (ofFloat 2^-600) (ofFloat 2^-600)` is outside
+  `ProductExact` (the product `2^-1200` is below the smallest subnormal `2^-1074`), so its `evalRat` is not
+  the product of the `evalRat`s.
+
+Both examples are pinned by `#guard` in `Tests/Scalar/AdaptiveFloat.lean`.
 
 The storage of a tensor of `AdaptiveFloat F` is an `Array` of packed values (the entries have
 variable size).

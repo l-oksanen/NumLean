@@ -24,7 +24,14 @@ Tier 1: what the operations of `NumLean/Scalar/AdaptiveFloat.lean` guarantee. Th
 * `isNonoverlapping_iff`: `isNonoverlapping` decides `Nonoverlapping`.
 * `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`, `mul_spec`: the graded exactness theorems. On
   values `Within U g` (nonoverlapping, on the grid `2 ^ g`, magnitude sum at most `2 ^ U`) and
-  under the side conditions, the result is exact and `Within` the graded exponents.
+  under the side conditions, the result is exact and `Within` the graded exponents: `sum_spec` gives
+  `Within (max U₁ U₂ + 2) (min g₁ g₂)` and the value `e.eval + f.eval`, `mul_spec` gives
+  `Within (U₁ + U₂ + 1) (g₁ + g₂)` and the value `e.eval * f.eval`. A computation other than a
+  determinant grades itself by composing these along its own expression tree.
+  The side conditions are named in `Within.lean`: `ProductExact F g` (a nonzero product on the grid
+  `2 ^ g` is exactly representable by `twoProd`), `FitsMargin F V` (`2 ^ (V + 2)` fits in the format) and
+  `GrowBudget F k` (at most `2 ^ (p - 4)` calls of `grow`). `grow_spec` needs no round-to-even and no
+  hypothesis on the precision: only that the rounding is to a nearest float.
 
 The proofs are the namesakes in `NumLean.Internal.AdaptiveFloat`, in
 `NumLean/Scalar/Internal/AdaptiveFloat/{Grow,Sign,Sum,Mul}.lean`; `eval_eq_zero_iff`,
