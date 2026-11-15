@@ -479,6 +479,13 @@ Workflow-step-build: changed
   imports `Index/LayoutLemmas` (so `Layout.id` and the lemmas stay in the closure of its importers). The modules
   that reached the loop material through `Data/Tensor/Layout` (`Data/Vector/{LayoutMap,TensorType,TensorScatter,
   TensorAlgebra/Core,TensorAlgebra/Lemmas}`, `Interfaces/TensorType`) import `Data.FinHTuple` directly for now.
+- **`Loop/` start.** `Loop/Fold.lean` (tier 1, whole, 50 lines) is the moved `Interfaces/Fold/Basic.lean`. `Loop/Range.lean`
+  (tier 1, 135 lines) has `RcoNativeStep`, `LawfulRcoNativeStep`, `rcoNativeEntriesFrom`, `rcoNativeEntries` and
+  `FinRangeView` with `fromFin`, `toFin`, `fold_eq_fin_foldl`, `ofEntries`; the run-time loop, the `Std.Rco` instances
+  and the scalar `RcoNativeStep` instances are in `Loop/Internal/RcoNative.lean`, the view laws, `finViewNat` and
+  `Fin.equivZeroRange` in `Loop/RangeLemmas.lean`. In the declaration dump one auxiliary proof term of
+  `instFoldRcoNative` is `_proof_2` instead of the shared `rcoNativeEntries._proof_1` (it now lives in another module);
+  no run-time code changes. The `Interfaces/Fold.lean` umbrella and the other former importers import all pieces.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).

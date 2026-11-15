@@ -1,45 +1,31 @@
 module
 
-public import NumLean.Interfaces.Fold.RcoNative
-public import NumLean.Mathlib.Data.List.Fold
-public import Mathlib.Data.List.FinRange
+public import NumLean.Loop.Range
+public import NumLean.Loop.Internal.RcoNative
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.BigOperators.Ring.Finset
-public import Batteries.Data.Fin.Fold
-public import Batteries.Data.List.Lemmas
 
 @[expose] public section
+
+/-!
+# Lemmas on finite views of ranges
+
+The laws of `Fold.FinRangeView` (`toFin_fromFin`, `fromFin_toFin`, `prod_entries_eq_fin_prod`,
+`fold_eq_fin_prod`), the view `finViewNat` of the Nat range `lo...hi` with `fold_nat_eq_fin_foldl`,
+the fallback `fold_eq_fin_foldl_of_entries`, and `Fin.equivZeroRange`. It serves `FinRangeView` in
+`NumLean/Loop/Range.lean`; it imports `Loop/Internal/RcoNative` because the Nat-range view needs the
+instances of `Std.Rco Nat`.
+-/
 
 namespace NumLean
 
 namespace Fold
 
-/-- A folded range viewed as a finite range.
-
-The executable fold still ranges over `xs`; this structure exposes a stable finite-index API for
-proofs and user-facing theorems: an equivalence of the members of `xs` with `Fin size` whose inverse
-lists the entries in order (`entries_eq`). `fromFin`, `toFin` and their laws are derived from `equiv`.
--/
-structure FinRangeView {ρ : Type u} {α : Type v} {d : Membership α ρ}
-    [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d] (xs : ρ) where
-  size : Nat
-  equiv : {a : α // a ∈ xs} ≃ Fin size
-  entries_eq : NumLean.entries xs = (List.finRange size).map equiv.symm
-
 namespace FinRangeView
 
 variable {ρ : Type u} {α : Type v} {d : Membership α ρ}
     [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d] {xs : ρ}
-
-/-- The `i`-th member of the range. -/
-def fromFin (view : FinRangeView xs) (i : Fin view.size) : α := (view.equiv.symm i).1
-
-theorem mem_fromFin (view : FinRangeView xs) (i : Fin view.size) : view.fromFin i ∈ xs :=
-  (view.equiv.symm i).2
-
-/-- The position of a member of the range. -/
-def toFin (view : FinRangeView xs) (a : α) (h : a ∈ xs) : Fin view.size := view.equiv ⟨a, h⟩
 
 @[simp]
 theorem toFin_fromFin (view : FinRangeView xs) (i : Fin view.size) :
@@ -50,18 +36,6 @@ theorem toFin_fromFin (view : FinRangeView xs) (i : Fin view.size) :
 theorem fromFin_toFin (view : FinRangeView xs) (a : α) (h : a ∈ xs) :
     view.fromFin (view.toFin a h) = a :=
   congrArg Subtype.val (view.equiv.symm_apply_apply ⟨a, h⟩)
-
-theorem fold_eq_fin_foldl {β : Type w} (view : FinRangeView xs) (init : β)
-    (f : (a : α) → a ∈ xs → β → β) :
-    Fold.fold xs init f =
-      Fin.foldl view.size
-        (fun acc i => f (view.fromFin i) (view.mem_fromFin i) acc)
-        init := by
-  rw [LawfulFold.fold_eq_foldl (xs := xs) (init := init) (f := f)]
-  rw [view.entries_eq]
-  rw [Fin.foldl_eq_foldl_finRange]
-  simp only [List.foldl_map]
-  rfl
 
 @[to_additive]
 theorem prod_entries_eq_fin_prod [DecidableEq {a : α // a ∈ xs}] [CommMonoid A]
@@ -87,27 +61,6 @@ theorem fold_eq_fin_prod [CommMonoid A] (view : FinRangeView xs) (init : A)
   rw [Fin.foldl_eq_foldl_finRange]
   rw [List.foldl_mul_eq_mul_prod]
   rw [Fin.prod_univ_def]
-
-/-- Every lawful fold has a canonical finite view by indexing into its concrete `entries` list.
-
-This is a fallback view: it is always order-correct, but `fromFin` is list-index based.  Prefer a
-domain-specific view when a simple closed form such as `lo + i` or row-major unflattening is
-available. -/
-def ofEntries [DecidableEq {a : α // a ∈ xs}] : FinRangeView xs where
-  size := (NumLean.entries xs).length
-  equiv :=
-    { toFun := fun a => ⟨(NumLean.entries xs).idxOf a, by
-        rw [List.idxOf_lt_length_iff]
-        exact LawfulFold.mem_entries (xs := xs) a.2⟩
-      invFun := fun i => (NumLean.entries xs).get i
-      left_inv := fun a =>
-        List.idxOf_get (List.idxOf_lt_length_iff.2 (LawfulFold.mem_entries (xs := xs) a.2))
-      right_inv := fun i => Fin.ext (List.get_idxOf (LawfulFold.entries_nodup (xs := xs)) i) }
-  entries_eq := by
-    let entries := NumLean.entries xs
-    change entries = (List.finRange entries.length).map fun i => entries.get i
-    simp [List.get_eq_getElem]
-
 end FinRangeView
 
 /-- Finite view of the Nat range `lo...hi`. -/
@@ -166,5 +119,23 @@ theorem fold_eq_fin_foldl_of_entries {ρ : Type u} {α : Type v}
   (FinRangeView.ofEntries (xs := xs)).fold_eq_fin_foldl init f
 
 end Fold
+
+/-- Scalar finite indices are exactly the zero-origin native range `0...n`. -/
+def _root_.Fin.equivZeroRange (n : Nat) : Fin n ≃ {i : Nat // i ∈ (0...n : Std.Rco Nat)} where
+  toFun i := ⟨i.1, by
+    rw [Std.Rco.mem_iff]
+    exact ⟨Nat.zero_le i.1, i.2⟩⟩
+  invFun i := ⟨i.1, by
+    have hmem := i.2
+    rw [Std.Rco.mem_iff] at hmem
+    exact hmem.2⟩
+  left_inv := by
+    intro i
+    apply Fin.ext
+    rfl
+  right_inv := by
+    intro i
+    apply Subtype.ext
+    rfl
 
 end NumLean

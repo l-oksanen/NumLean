@@ -55,7 +55,7 @@ syntax forAllKeyword := "for_all " <|> "for_all_fast "
 
 /-- `for_all [h :] x in xs do body` and `for_all_fast [h :] x in xs do body`: loops without `break`
 and `return` over `xs`, with the mutable variables of the loop as the state. `for_all` elaborates to
-`Fold.fold` (`Interfaces/Fold/Basic.lean`), so the loop is lawful through `LawfulFold`.
+`Fold.fold` (`Loop/Fold.lean`), so the loop is lawful through `LawfulFold`.
 `for_all_fast` elaborates to `ForAllIn'.forAllIn'` (`Interfaces/Fold/ForAllIn.lean`), whose state
 type is a class parameter, so a state of several mutable variables (an `MProd`) runs an arity loop
 with unboxed components.

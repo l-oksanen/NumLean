@@ -2,7 +2,10 @@ module
 
 public import NumLean.Index.Instances.Prod
 public import NumLean.Interfaces.Fold.RangeIso
-public import NumLean.Interfaces.Fold.Fin
+public import NumLean.Loop.Fold
+public import NumLean.Loop.Range
+public import NumLean.Loop.RangeLemmas
+public import NumLean.Loop.Internal.RcoNative
 
 @[expose] public section
 

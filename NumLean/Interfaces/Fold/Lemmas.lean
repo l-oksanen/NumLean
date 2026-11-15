@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Fold.Basic
+public import NumLean.Loop.Fold
 public import NumLean.Interfaces.Fold.Filter
 public import NumLean.Interfaces.SetElem
 public import NumLean.Mathlib.Data.List.Fold

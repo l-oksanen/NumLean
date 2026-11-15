@@ -1,6 +1,9 @@
 module
 
-public import NumLean.Interfaces.Fold.RcoNative
+public import NumLean.Loop.Fold
+public import NumLean.Loop.Range
+public import NumLean.Loop.RangeLemmas
+public import NumLean.Loop.Internal.RcoNative
 
 /-!
 # `ForAllIn'`: no-break iteration with the state type as a class parameter
@@ -18,7 +21,7 @@ compile one loop to the same code.
 
 `LawfulForAllIn'` states that `forAllIn'` is a left fold over an enumeration with membership proofs.
 
-The `Std.Rco α` instances use `RcoNativeStep α` (`Interfaces/Fold/RcoNative.lean`). Their loops take the
+The `Std.Rco α` instances use `RcoNativeStep α` (`Loop/Range.lean`). Their loops take the
 upper bound as a parameter (`upper`, with `hupper : xs.upper = upper`) and test against it, so `xs`
 occurs only in types and in the termination measure and is erased: at run time a range costs no
 allocation and the loop reads no bound from an object on each iteration. The `ForAllIn'` instances

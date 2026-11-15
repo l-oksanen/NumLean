@@ -6,6 +6,16 @@ public import Mathlib.Data.List.Nodup
 
 @[expose] public section
 
+/-!
+# Folds over a collection
+
+`FoldEntries ρ α d` is the reference enumeration `entries xs` of the members of `xs : ρ`; `Fold ρ`
+is the executable `fold xs init f` over the members of `xs` (`f` receives the proof `a ∈ xs`), and
+`LawfulFold` says that it is `List.foldl` over `entries xs` and that `entries xs` has the members of
+`xs` without duplicates. `LawfulFold` is proof-only. The folds over `Std.Rco α` are in
+`NumLean/Loop/Range.lean` and `NumLean/Loop/Internal/RcoNative.lean`.
+-/
+
 namespace NumLean
 
 class FoldEntries (ρ : Type u) (α : outParam (Type v))

@@ -1,65 +1,23 @@
 module
 
-public import NumLean.Interfaces.Fold.Basic
+public import NumLean.Loop.Range
 public import NumLean.Mathlib.Data.UInt
-
-/-!
-# Native-step ranges for `Fold`
-
-`RcoNativeStep α` gives a half-open range `xs : Std.Rco α` an executable step `next`, with a
-`measure` for termination only. `foldRcoNativeLoop` (behind `instFoldRcoNative`, hence `for_all`)
-takes the upper bound as a parameter (`upper`, with `hupper : xs.upper = upper`) and tests against
-it, so `xs` occurs only in types and in the termination measure and is erased: at run time a range
-costs no allocation and the loop reads no bound from an object on each iteration.
-
-`rcoNativeEntries` is the lawful enumeration of the same steps; `foldRcoNativeLoop_eq_foldl` says
-that the loop is `List.foldl` over `rcoNativeEntriesFrom`, which gives `instLawfulFoldRcoNative`.
-Instances for `Nat`, `Int`, `UInt64` and `USize` and their enumeration lemmas follow.
--/
 
 @[expose] public section
 
+/-!
+# Native-step ranges: the loop and its instances
+
+`foldRcoNativeLoop`, the run-time loop behind `for_all` over a `Std.Rco α`: it takes the upper bound
+as a parameter (`upper`, with `hupper : xs.upper = upper`) and tests against it, so `xs` occurs only
+in types and in the termination measure and is erased: at run time a range costs no allocation and
+the loop reads no bound from an object on each iteration. `foldRcoNativeLoop_eq_foldl` says that it
+is `List.foldl` over `rcoNativeEntriesFrom`, which gives `instLawfulFoldRcoNative`. It also has the
+`RcoNativeStep` instances for `Nat`, `Int`, `UInt64` and `USize`, `instLawfulRcoNativeStep` and the
+enumeration lemmas for `Nat`. It serves `RcoNativeStep` in `NumLean/Loop/Range.lean`.
+-/
+
 namespace NumLean
-
-/-- Native stepping support for half-open ranges.
-
-The executable loop uses `next`; `measure` and its laws are only for termination proofs. -/
-class RcoNativeStep (α : Type u) [LE α] [LT α] where
-  next : α → α
-  measure : Std.Rco α → α → Nat
-  le_refl : ∀ a : α, a ≤ a
-  lower_le_next : ∀ {xs : Std.Rco α} {i : α}, xs.lower ≤ i → i < xs.upper → xs.lower ≤ next i
-  measure_next_lt : ∀ {xs : Std.Rco α} {i : α}, i < xs.upper → measure xs (next i) < measure xs i
-  lt_next : ∀ {i j : α}, i < j → i < next i
-  next_le_of_lt : ∀ {i j : α}, i < j → next i ≤ j
-
-attribute [always_inline, inline] RcoNativeStep.next
-
-/-- Reference enumeration for native-step ranges, starting from `i`.
-
-This follows the same step relation as the executable loop. The `measure` recursion is only for
-termination and is erased from runtime code. -/
-def rcoNativeEntriesFrom {α : Type u} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
-    (xs : Std.Rco α) (i : α) (hlo : xs.lower ≤ i) : List {a : α // a ∈ xs} :=
-  if hhi : i < xs.upper then
-    ⟨i, by exact ⟨hlo, hhi⟩⟩ ::
-      rcoNativeEntriesFrom xs (RcoNativeStep.next i) (RcoNativeStep.lower_le_next hlo hhi)
-  else
-    []
-termination_by RcoNativeStep.measure xs i
-decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
-
-/-- Reference enumeration for native-step half-open ranges. -/
-def rcoNativeEntries {α : Type u} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
-    (xs : Std.Rco α) : List {a : α // a ∈ xs} :=
-  rcoNativeEntriesFrom xs xs.lower (RcoNativeStep.le_refl xs.lower)
-
-/-- Lawful native stepping support for half-open ranges. -/
-class LawfulRcoNativeStep (α : Type u) [LE α] [LT α] [DecidableLT α]
-    [RcoNativeStep α] : Prop where
-  mem_entries : ∀ {xs : Std.Rco α} {a : α}, (h : a ∈ xs) →
-    ⟨a, h⟩ ∈ rcoNativeEntries xs
-  entries_nodup : ∀ xs : Std.Rco α, (rcoNativeEntries xs).Nodup
 
 @[always_inline, inline, specialize] def foldRcoNativeLoop {α : Type u} {β : Type v}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
@@ -293,23 +251,5 @@ decreasing_by omega
 theorem rcoNativeEntries_nat_map_val (xs : Std.Rco Nat) :
     (rcoNativeEntries xs).map Subtype.val = List.range' xs.lower (xs.upper - xs.lower) := by
   exact rcoNativeEntriesFrom_nat_map_val xs xs.lower (RcoNativeStep.le_refl xs.lower)
-
-/-- Scalar finite indices are exactly the zero-origin native range `0...n`. -/
-def _root_.Fin.equivZeroRange (n : Nat) : Fin n ≃ {i : Nat // i ∈ (0...n : Std.Rco Nat)} where
-  toFun i := ⟨i.1, by
-    rw [Std.Rco.mem_iff]
-    exact ⟨Nat.zero_le i.1, i.2⟩⟩
-  invFun i := ⟨i.1, by
-    have hmem := i.2
-    rw [Std.Rco.mem_iff] at hmem
-    exact hmem.2⟩
-  left_inv := by
-    intro i
-    apply Fin.ext
-    rfl
-  right_inv := by
-    intro i
-    apply Subtype.ext
-    rfl
 
 end NumLean

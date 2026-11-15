@@ -156,15 +156,12 @@ public import NumLean.Interfaces.ByteRepr
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.CopyInto
 public import NumLean.Interfaces.Fold
-public import NumLean.Interfaces.Fold.Basic
 public import NumLean.Interfaces.Fold.Commute
 public import NumLean.Interfaces.Fold.Embedding
 public import NumLean.Interfaces.Fold.Filter
-public import NumLean.Interfaces.Fold.Fin
 public import NumLean.Interfaces.Fold.ForAllIn
 public import NumLean.Interfaces.Fold.Lemmas
 public import NumLean.Interfaces.Fold.RangeIso
-public import NumLean.Interfaces.Fold.RcoNative
 public import NumLean.Interfaces.HasFlatRepr
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Interfaces.HasFlatRepr.Deriving
@@ -187,6 +184,10 @@ public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorKernel
 public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorType
+public import NumLean.Loop.Fold
+public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range
+public import NumLean.Loop.RangeLemmas
 public import NumLean.Mathlib.AdjointSpace
 public import NumLean.Mathlib.AdjointSpace.Adjoint
 public import NumLean.Mathlib.AdjointSpace.Basic
