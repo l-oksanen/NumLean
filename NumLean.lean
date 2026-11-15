@@ -97,7 +97,6 @@ public import NumLean.Data.Tensor.ComplexMap
 public import NumLean.Data.Tensor.CopyInto
 public import NumLean.Data.Tensor.Gather
 public import NumLean.Data.Tensor.HasFlatRepr
-public import NumLean.Data.Tensor.Index
 public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Tensor.LayoutWalk
@@ -108,10 +107,8 @@ public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.NotationMeta
 public import NumLean.Data.Tensor.Ragged
-public import NumLean.Data.Tensor.Rank
 public import NumLean.Data.Tensor.Reshape
 public import NumLean.Data.Tensor.Scatter
-public import NumLean.Data.Tensor.Shape
 public import NumLean.Data.Tensor.SliceNotation
 public import NumLean.Data.Tensor.Transpose
 public import NumLean.Data.Tensor.View
@@ -139,6 +136,7 @@ public import NumLean.Index.HTupleNotation
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Index.Instances.Prod
+public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.Internal.GetElemTactic
 public import NumLean.Index.Internal.GetElemTacticInit
@@ -147,6 +145,8 @@ public import NumLean.Index.Internal.RowMajor
 public import NumLean.Index.Order
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.UntypedIndex
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.ByteRepr
@@ -181,7 +181,6 @@ public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Interfaces.TensorIndexType
 public import NumLean.Interfaces.TensorKernel
 public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorType

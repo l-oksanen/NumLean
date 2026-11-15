@@ -6,7 +6,9 @@ public import NumLean.Interfaces.Fold.Lemmas
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Interfaces.SetElem
-public import NumLean.Interfaces.TensorIndexType
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Index.UntypedIndex
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Meta.ForAll.Notation

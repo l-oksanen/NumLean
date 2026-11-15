@@ -1,7 +1,9 @@
 module
 
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Interfaces.TensorIndexType
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Scalar.Internal.Real.RealModel

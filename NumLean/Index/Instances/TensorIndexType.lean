@@ -1,69 +1,31 @@
 module
 
-public import NumLean.Data.FinHTuple
 public import NumLean.Data.Tensor.Layout
-public import NumLean.Index.IndexType
+public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.Instances.IndexType
+public import NumLean.Index.Internal.RowMajor
+public import NumLean.Index.RangeLemmas
+public import NumLean.Index.Shape
 
 @[expose] public section
+
+/-!
+# Instances of the tensor index type classes
+
+`TensorIndexTypeOfRank`, `TensorIndexType` and `RowMajor` for `Unit`, `Fin n`, `FinHTuple shape` and
+products, `IndexType (FinHTuple shape)` (`finHTupleIndexType`), `indexTypeOfShapeIndexType` and
+`indexTypeOfShapeTensorIndexType`, and the lemmas on the conversions between flat and tensor-shaped
+indices (`FinHTuple.fromFin_leaf`, `FinHTuple.ofIndex`, `FinHTuple.sum_fromFin`, …). It serves the
+classes in `NumLean/Index/Shape.lean`; it imports `Tensor.Layout` for `Tensor.layout_id_fromFin`.
+-/
 
 namespace NumLean
 
 open Tensor
 
-namespace Tensor
-
-/-- Convert a shape to its recursively structured dense index type. -/
-def indexTypeOfShape {r} (shape : Shape r) : Type :=
-  match shape with
-  | .unit => Unit
-  | .leaf n => Fin n
-  | .prod s s' => indexTypeOfShape s × indexTypeOfShape s'
-
-end Tensor
-
-/-- `I` is a tensor index type of rank `rank`, with the rank given as an input. Use it for lookups at
-a known rank (e.g. `Data/Tensor/View.lean`); `TensorIndexType` is the variant whose rank and shape
-are `outParam`s inferred from `I`. -/
-class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
-  (shape : outParam (Shape rank)) [IndexType I n] where
-
-  card_eq_numel : n = shape.numel
-
-  -- Tensor-shaped view of this flat index type.
-  tensorEquiv : I ≃ FinHTuple shape
-
-/-- `I` is a tensor index type whose rank and shape are `outParam`s, inferred from `I` (its canonical
-rank). It extends `TensorIndexTypeOfRank`, which takes the rank as an input. -/
-class TensorIndexType (I : Type u) (n : outParam Nat) (rank : outParam Rank)
-  (shape : outParam (HTuple ℕ rank)) [IndexType I n]
-    extends TensorIndexTypeOfRank I n rank shape
-
 namespace TensorIndexType
 
 open TensorIndexTypeOfRank
-
-section API
-variable {I : Type u} {n : Nat} {rank} {shape : HTuple ℕ rank}
-    [IndexType I n] [TensorIndexType I n rank shape]
-
-/-- Convert a flat index type to its tensor-shaped index. -/
-def toFinHTuple (i : I) : FinHTuple shape := tensorEquiv i
-
-/-- Convert a tensor-shaped index back to the flat index type. -/
-def fromFinHTuple (idx : FinHTuple shape) : I := tensorEquiv.symm idx
-
-@[simp]
-theorem fromFinHTuple_toFinHTuple (i : I) :
-    fromFinHTuple (toFinHTuple i) = i := by
-  simp [fromFinHTuple, toFinHTuple]
-
-@[simp]
-theorem toFinHTuple_fromFinHTuple (idx : FinHTuple shape) :
-    toFinHTuple (fromFinHTuple (I := I) idx) = idx := by
-  simp [fromFinHTuple, toFinHTuple]
-
-end API
 
 /-- `Unit` is the canonical scalar-tensor index: rank zero has one entry. -/
 instance : TensorIndexTypeOfRank Unit 1 .unit h() where
@@ -178,15 +140,6 @@ instance {I : Type u} {J : Type v} {nI nJ : Nat}
     [IndexType I nI] [IndexType J nJ]
     [TensorIndexType I nI p shapeI] [TensorIndexType J nJ q shapeJ] :
     TensorIndexType (I × J) (nI * nJ) (.prod p q) (HTuple.prod shapeI shapeJ) where
-
-/-- The flat position of `I` is the row-major offset of its tensor-shaped index. Every index type of
-this file has it (`Unit`, `Fin n`, `FinHTuple shape` and their products); it is what makes a flat
-storage of `I`-indexed values readable as the row-major storage of `shape`-indexed values (the
-zero-copy conversions of `NumLean/Data/SmallTensor/Convert.lean`). -/
-class RowMajor (I : Type u) (n : outParam Nat) (rank : outParam Rank)
-    (shape : outParam (HTuple ℕ rank)) [IndexType I n] [TensorIndexType I n rank shape] : Prop where
-  toFin_eq_rowMajorIndex (i : I) :
-    (toFin i).1 = (TensorIndexTypeOfRank.tensorEquiv (shape := shape) i).1.rowMajorIndex shape
 
 instance {r} {shape : HTuple Nat r} : RowMajor (FinHTuple shape) shape.numel r shape where
   toFin_eq_rowMajorIndex _ := rfl

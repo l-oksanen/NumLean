@@ -2,7 +2,9 @@ module
 
 public import NumLean.Data.Vector.TensorAlgebra.Core
 public import NumLean.Data.Vector.TensorType
-public import NumLean.Interfaces.TensorIndexType
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Index.Instances.TensorIndexType
 
 @[expose] public section
 

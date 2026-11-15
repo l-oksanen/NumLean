@@ -3,7 +3,9 @@ module
 public import NumLean.Data.SmallTensor.HasFlatRepr
 public import NumLean.Data.SmallTensor.GetElem
 public import NumLean.Data.Tensor.HasFlatRepr
-public import NumLean.Interfaces.TensorIndexType
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Index.Instances.TensorIndexType
 
 /-!
 # Conversions between `R^[…]` and `SmallTensor R s`
@@ -27,7 +29,7 @@ the type: the result shares `.data` (`data_ofTensors`, `rfl`). The size proof is
 The elements agree: `(ofTensors t)[i] = ofTensor t[i]` and `(toTensors t)[i] = toTensor t[i]`
 (`getElem_ofTensors`, `getElem_toTensors`), for every scalar, floats included. They need the flat
 position of `J` to be the row-major offset of its tensor index (`TensorIndexType.RowMajor`, which
-every index type of `NumLean/Interfaces/TensorIndexType.lean` has), because the small tensors are
+every index type of `NumLean/Index/Instances/TensorIndexType.lean` has), because the small tensors are
 stored row-major (`SmallTensor.getComp_eq_getElem`) and a tensor of tensors stores `t[i][j]` at
 `toFin i * nJ + toFin j`.
 

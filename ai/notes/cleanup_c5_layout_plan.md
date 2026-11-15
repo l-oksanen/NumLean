@@ -453,6 +453,13 @@ Workflow-step-build: changed
   `Meta/GetElemSetElemLinter`) import the `Data.HTuple` umbrella directly for now. The import closures of all
   modules, before and after, were compared: none lost a module, and no module under `Index/` reaches `Data/HTuple`,
   `Data/FinHTuple`, `Interfaces/Fold`, `Data/Prod` or `Meta/ForAll`.
+- **Shape.** `Index/Shape.lean` (238 lines with its docstring) merges `Data/Tensor/{Rank,Shape,Index}.lean` and the
+  class part of `Interfaces/TensorIndexType.lean`. It declares no instance (done-when): the
+  `Decidable (Shape.SameExceptLeading s t)` instance goes to `Index/ShapeLemmas.lean` with the three `Shape` lemmas,
+  and the module docstring lists the instances of `Index/Instances/TensorIndexType.lean`. `Data/Tensor/Layout`,
+  `LayoutWalk` and `SmallTensor/Basic`, which reached the loop material through `Data/Tensor/Rank`, import the
+  `Data.FinHTuple` umbrella directly for now. `Index/Instances/TensorIndexType.lean` imports `Data/Tensor/Layout`
+  (`Tensor.layout_id_fromFin`) until `Tensor.Layout` moves.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).

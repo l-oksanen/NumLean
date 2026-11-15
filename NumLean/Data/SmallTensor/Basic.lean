@@ -3,7 +3,9 @@ module
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Data.HTuple
-public import NumLean.Data.Tensor.Shape
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Data.FinHTuple
 
 /-!
 # Small tensors `SmallTensor R s`

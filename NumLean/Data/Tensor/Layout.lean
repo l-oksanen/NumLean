@@ -1,6 +1,8 @@
 module
 
-public import NumLean.Data.Tensor.Index
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Data.FinHTuple
 
 @[expose] public section
 

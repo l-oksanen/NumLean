@@ -1,6 +1,8 @@
 module
 
-public import NumLean.Data.Tensor.Shape
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Data.FinHTuple
 public import NumLean.Meta.ForAll
 
 /-!
