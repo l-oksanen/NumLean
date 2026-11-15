@@ -1238,6 +1238,127 @@ the reason they cannot be checked is recorded.
   `Foo.lean`, and a folder without one gets its tiers and file count (`tier 3, 10 files`). For this, 17 files got a docstring
   (docstring-only edits: the files of `Meta/` and `Tactic/` that had none, and `Mathlib/AdjointSpace.lean`), and the heading of
   `Loop.lean` names the topic. The order is the byte order of the paths: the files of a folder, then its subfolders.
+## Not split
+
+Rule 10: every cut that was not made because a public declaration would change (a rename, a changed statement, changed
+generated code), or because the cut would break an import chain or a tier rule. Each entry says what was left, why, and the
+phase decision that took it. The second half lists the current findings of `bash scripts/lint-layout.sh`.
+
+**Cuts, merges and moves that were not made**
+
+- **`Rounding/Summation.lean` was not created** (the tree named it). Its content would be `Rounding.foldl_add_error_le` and
+  `pairwise_error_le` in `NumLean/Mathlib/Rounding/SumOrders.lean`, which stays by the Phase 1 text, and a scalar-level
+  restatement would be a new lemma (rule 10). Phase 1, `### Done (Phase 1)`.
+- **`NumLean/Mathlib/Rounding/**` is not moved into `Rounding/`.** It is the pure-ℝ toolkit (no NumLean type), which stays by the
+  Phase 1 text; it is the first exception of `## Rounding outside Rounding/`.
+- **G13: `abs_fst_add_abs_snd_twoProd_le`, `twoProd_hunder` (now `mul_eq_zero_or_exactProductBound_le_of_onGrid`), `isNonzero`,
+  `signOf` and `abs_twoSum_snd_le` are not moved next to the error-free transformations.** They are declared in the `AdaptiveFloat`
+  and `DoubleDouble` namespaces; moving them to `NumLean.IEEEBinary` renames them (rule 10). They are in
+  `Scalar/Internal/{DoubleDouble,AdaptiveFloat}/` (Phase 1 and Phase 2 decisions, "G13").
+- **`Rounding/ErrorFree.lean`: the internal proofs state the exactness theorems with the definitions unfolded** (the `let`s of
+  `twoSum`, the powers for `magicConstant` and `exactProductBound`), because `Internal/` cannot import the tier-1 file that
+  defines them. The Phase 1 limit: this suits small non-recursive definitions only.
+- **`DoubleDouble` and `AdaptiveFloat` keep their definitions and their `*Spec` statements in separate tier-1 files**
+  (`Scalar/DoubleDouble{,Spec}.lean`, `Scalar/AdaptiveFloat{,Spec}.lean`). The recursive or large definitions (`grow`, `foldComps`,
+  `mul`) cannot be unfolded in a statement (the Phase 1 limit), so the specification theorems stay in tier 1 as
+  `:= Internal.<Topic>.<name> …` and the proofs, with namesakes in `NumLean.Internal.<Topic>`, are in
+  `Scalar/Internal/{DoubleDouble,AdaptiveFloat}/`. Phase 2 decisions, "`DoubleDouble` and `AdaptiveFloat` are two tier-1 files each".
+- **`Tensor.toCn_apply_eq_toRn` and `Tensor.toRn_zero` keep `[LawfulRoundingROps K]`** in `Tensor/Algebra/ToRn.lean`: a smaller class
+  changes their statements (rule 10). Phase 2 decisions; second exception of `## Rounding outside Rounding/`.
+- **`HTuple.Index.toFin_ofFin` keeps its proof (22 lines) in `Index/HTuple.lean`** (exception to rule 2): `equivFin` uses it and
+  `ofFin`/`toFin` are recursive, so an `Internal` theorem of the same name could not state it. It is an equation-compiler theorem
+  (arms `| pat => …`), which the proof-length heuristic of `scripts/lint-layout.sh` skips. Phase 3 decisions.
+- **`Index/HTuple.lean` has 307 lines** (22 of them its module docstring). The `h(..)`/`hp(..)` notation was cut into
+  `Index/HTupleNotation.lean` (370 → 307); the rest is the type and its operations, and moving definitions to tier 2 is against rule 1.
+  It is the only tier-1 file over 300. Phase 3 decisions, "Tier-1 count".
+- **Run-time definitions stay next to their csimp lemmas and `implemented_by` bodies, in tier 1** (exceptions to rule 3, so that the
+  generated code is unchanged): `numel` with `numelRec`, `numelRec_eq_numel`, `numelImpl` and `numel_eq_numelImpl` in
+  `Index/Range.lean` (Phase 3); `roundUp` with `roundUpImpl` and `roundUp_eq_roundUpImpl` in `Storage/ByteRepr.lean`; `getDImpl`,
+  `getBangImpl` and `getNatBangImpl` in `Storage/Buffer.lean`, because they take a `Buffer` and no `Internal/` file can come
+  between the type and them (Phase 4); `extractImpl` in `Tensor/View.lean`, directly before `extract` (Phase 5); `growImpl` in
+  `Scalar/AdaptiveFloat.lean` (Phase 2).
+- **The scalar instance `HasFlatRepr R Rs 1` stays in `Storage/HasFlatRepr.lean`** (exception to rule 4): in
+  `HasFlatRepr/Instances.lean` it would bring the product and sigma instances into the closure of every importer. Phase 4.
+- **The `macro_rules` extension of `get_tensor_elem_tactic` for `FinHTupleMap` stays in `Index/Layout.lean`**, not in
+  `Tactic/GetTensorElem.lean`: Phase 3 made it part of the tier-1 offer of `Layout`, and the default arguments of
+  `LayoutConstructors` and every importer of `Layout` need it. Phase 6 decisions.
+- **`Loop/HTupleRange.lean` stays one tier-1 file (about 260 lines)**, with `.enum`: the profile classes and their one-line
+  structural instances are the loop API, and moving them to `Internal/` would make every user import an Internal file. Phase 3.
+- **`Interface/Host/Internal/{StridedTensorAlgebra (515 lines), TensorAlgebra (410)}.lean` are not cut.** They are the walk loops of
+  the generic `TensorRingOps` instance, definitions and `unsafe` bodies next to their `implemented_by` definitions (rule 3); the
+  step moved them whole. Phase 4 decisions, "Tier-3 file over 500". Neither is tier 1 or 2, so the lint does not report them.
+- **The merge and deduplication of finding A12 are not made** for `Interface/Host/Internal/Complex64/{TensorAlgebra,
+  NativeTensorAlgebra,RealAction}.lean`: they move whole, because the merge would change declarations (rule 10). Phase 4.
+- **`Interface/Spec/TensorAlgebraFoldl.lean` is not merged into `TensorAlgebraLemmas.lean`**: the merged file would have about 530
+  lines. It stays a tier-2 file of its own and imports both lemma files. Phase 4.
+- **`Tensor/Lookup.lean` is not merged into `Tensor/Gather.lean`**: `Interface/Spec/TensorType` imports `Lookup` and `Gather`
+  imports `Interface/TensorType`, so the merge is an import cycle. Phase 5 decisions, "Single-topic tensor files".
+- **`Tensor/MapLemmas.lean`: the `Lawful` sections of `Map` and `ComplexMap` are kept as two sections** with their own `variable`
+  blocks; their proofs are not merged (rule 10). Phase 5.
+- **The tier-3 files over 300 lines are moved whole**: `Tensor/Internal/Notation/Elab.lean` (367), `Kernel/Internal/Compile/
+  ComplexRules.lean` (326) (Phase 5), `Scalar/Internal/AdaptiveFloat/{Grow (387),Mul (435)}.lean` (Phase 2: the long proofs `grow_spec`, `size_grow_le`,
+  `onGrid_grow`, `magSum_grow_le` and `mul_spec` of the `AdaptiveFloat` specification, with the list models they use; the Phase 2 record
+  calls them "the only files over 300 outside tier 1"), and `SmallTensor/Internal/Generate.lean` (578).
+  **`SmallTensor/Internal/Generate.lean` moved whole and G6's deduplication of its helpers was not made**: it changes code (rule 10),
+  and the generated code must stay identical. Phase 6 decisions.
+- **G4's `SmallTensor/Index.lean` is not created**: the tree has no such file; `ix1`/`ix2` stay in `Basic`, `toFin1`/`toFin2` in
+  `Notation`, `flatIndex`/`unflatten` in `Internal/HasFlatRepr`, and the bridge lemmas would be new. Phase 6 decisions.
+- **`Algorithms/` has no `LogSumExpLemmas.lean` and no `Internal/`**: after Phase 1, `LogSumExp.lean` is 148 lines of definitions, `Spec`
+  equations and exact statements, and `LinearInterp.lean` is 38. Its error bounds are in `Rounding/Algorithms.lean`. Phase 6 decisions.
+
+**Findings of `bash scripts/lint-layout.sh` (Phase 7, s9)**
+
+- **Tier-1 files over 300 lines: `Index/HTuple.lean` (307).** See above.
+- **Tier-2 files over 500 lines: `Rounding/AlgorithmsLemmas.lean` (502).** The six headline bounds of `Rounding/Algorithms.lean` need the
+  constants `LogSumExpNaive.sumRelError`, `LogSumExp.termErrorOfHugeSpread`, `sumRelErrorOfHugeSpread`, `shiftPerturbation`,
+  `termError`, `sumRelError` and the lemmas about them, which therefore cannot be in that file (its internal proofs import them).
+  The file is two lines over a limit that the plan states as "about 500", and cutting it would split the lemmas that share those
+  constants. Phase 1 decisions, "The `logsumexp`/`softmax` error constants are tier 2".
+- **Proofs over 25 lines outside `Internal/` and `Mathlib/`: 17, all in tier-2 files, none in tier 1.** Rule 2 keeps the proofs of
+  a tier-2 file inline unless the file exceeds about 500 lines. Each file is below that except `AlgorithmsLemmas.lean`.
+  - `Index/HTuple/Order.lean` (347 lines): `elementwiseLE_iff_get` (31), `elementwiseLT_iff_get` (31), the characterizations of the
+    elementwise orders by entries.
+  - `Index/RangeLemmas.lean` (238): `mem_rco_mono` (31), used by the `grind_htuple_order` tactic files.
+  - `Interface/Spec/LayoutMapLemmas.lean` (222): `fold_layout_ext` (34, a statement about `Fold`) and `getElem_map₂` (102), the entry law of the `Vector`
+    specification `Layout.map₂`; `Interface/Spec/TensorScatterLemmas.lean` (93): `getElem_tensorScatterAdd` (40), the
+    per-destination specification of the ordered scatter.
+  - `Loop/FoldLemmas.lean` (216): `fold_getElem_setElem_ext` (97) and `fold_ext` (27), the scatter statements of `Fold`;
+    `Loop/HTupleRangeLemmas.lean` (122): `sum_zeroRange_eq_fin` (28, private).
+  - `Rounding/AlgorithmsLemmas.lean` (502): `exp_sub_error_le` (27), `sumExpSub_error_le_of_huge_spread` (30), `sumExpSub_error_le`
+    (36), `logSumExp_error_le_of_sum_error_le` (57), `softmax_error_le_of_sum_error_le` (44): the file is the lemma library of
+    the `logsumexp` and `softmax` bounds, as above; the last two could be moved to `Rounding/Internal/` as namesake proofs (rule 2)
+    if a later pass wants the file below 500.
+  - `Rounding/TensorLemmas.lean` (331): `minEntry_spec` (33, private), the `minEntry` counterpart of `maxEntry_spec`, moved
+    whole from `Tensor/MaxEntry.lean` in Phase 1.
+  - `Scalar/AdaptiveFloat/Within.lean` (201): `GrowBudget.growFactor_pow_le` (31), a lemma on the side conditions of `Within`;
+    the file is tier 2 as a whole (Phase 2).
+  - `SmallTensor/CrossLemmas.lean` (137): `cofactorFn_eq` (30), the cofactor identity among the exact laws of `Cross` (Phase 6, s7).
+  The proof lengths are the heuristic of `scripts/lint-layout.sh` (the lines after the one that ends the statement); the longest, `getElem_map₂`
+  (102) and `fold_getElem_setElem_ext` (97), are the candidates if the owner wants long proofs out of tier 2 as well.
+
+## Tiers by topic
+
+The output of `bash scripts/lint-layout.sh` (part 4) at the end of Phase 7, s9; lines are counted with `wc -l`. The tier rules are in the
+header of the script and in `### Phase 7 decisions`.
+
+| topic | tier-1 files | tier-1 lines | tier-2 lines | internal lines |
+|---|---:|---:|---:|---:|
+| Algebra | 6 | 442 | 850 | 0 |
+| Algorithms | 2 | 186 | 0 | 0 |
+| Index | 11 | 2,068 | 2,574 | 859 |
+| Interface | 12 | 1,569 | 1,705 | 2,537 |
+| Kernel | 3 | 391 | 421 | 813 |
+| Loop | 4 | 565 | 645 | 1,413 |
+| Rounding | 8 | 1,567 | 1,368 | 7,289 |
+| Scalar | 15 | 1,634 | 1,196 | 3,457 |
+| SmallTensor | 11 | 1,458 | 843 | 1,402 |
+| Storage | 7 | 1,054 | 1,245 | 2,771 |
+| Tensor | 24 | 3,501 | 1,631 | 1,676 |
+| **total** | **103** | **14,435** | **12,478** | **22,217** |
+
+The tier-1 total of the library is 14,435 lines in 103 files: about the 14,400 expected from the Done records and under the "about
+15,000" of the exit criterion; the largest tier-1 file is `Index/HTuple.lean` (307). `Mathlib/`, `Meta/` and `Tactic/` are not tiered, and
+neither are the topic umbrellas `NumLean/<Topic>.lean`: they have 5,940, 1,613, 852 and 605 lines.
 
 ## Downstream imports
 
@@ -1255,6 +1376,7 @@ Phase 1 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*` and `.agen
 | `NumLean.Data.Scalars.IEEE.ErrorFree` | `NumLean.Rounding.ErrorFree` (the definitions and the exactness statements); `NumLean.Rounding.ErrorFreeLemmas` for the other lemmas, e.g. `fastTwoSum_spec_of_exponent_le` and the `twoSum` grid lemmas | `Data/Scalars/IEEE/ErrorFree.lean` |
 | `NumLean.Data.Scalars.Float64.Rounding`, `…Float32.Rounding` | `NumLean.Rounding.Instances` for the instances and the headline values `Float64.unitRoundoff_eq_two_zpow`, …; `NumLean.Rounding.Internal.Float64` / `Float32` for the per-type facts (the `IEEEBinary` instance, `ofScientific_error_le`, `isFinite_pi`, `pi_error_le`) | `Data/Scalars/Float{64,32}/{NonFinite,FloatFacts}.lean`, `Float32/Convert.lean`, `SpecialFunctions/Internal/Float64/{Exp,Log}/Basic.lean`, the tests `Faithful` and `PolyEval` |
 | `NumLean.Interfaces.Rounding.Elem` | `NumLean.Rounding.ElementaryFn` (the functions and the class `ElementaryFnAccuracy`); `NumLean.Rounding.ElementaryFnLemmas` for the nine theorems (`eval_eq_ofReal`, `exp_error_le`, …) | test `ElemLaws` |
+| `NumLean.Data.ArrayType.TensorRounding`, `…ComplexTensorRounding` | `NumLean.Rounding.Internal.Host`, `NumLean.Rounding.Internal.ComplexHost` | `NumLeanOpenCL/Data/Ring/Admissible.lean` (a row added in Phase 7, s9: the Phase 1 grep did not list this importer) |
 
 `NumLean.Rounding.Internal.IEEE` (the umbrella) imports every module of the `IEEE/` rows, so it replaces any of them
 where the split target is unclear. The other moved modules have no importer in these repositories: for completeness,
@@ -1278,7 +1400,7 @@ for `NumLean.Interfaces.Algebra.*`, `Interfaces.{ToReal,RealModel,ComplexModel}`
 | `NumLean.Interfaces.RealModel`, `…ComplexModel` | `NumLean.Scalar.Model` | `SciLean/Basic.lean`, `SciLeanFEM/Basic.lean` (`RealModel` only) |
 | `NumLean.Data.Scalars.Float64`, `…Float32` (umbrellas) | `NumLean.Scalar.Float64`, `NumLean.Scalar.Float32` (they import the five or six internal files) | `NumLeanOpenCL/Data/Scalar/{Basic,Basic64}.lean`, `NumLeanSparse` (`NumLeanSparseBench/Main.lean` and 30 tests) |
 | `NumLean.Data.Scalars.Complex32` (umbrella) | `NumLean.Scalar.Complex32` | `NumLeanOpenCL/Data/Scalar/Basic.lean` |
-| `NumLean.Data.Scalars.Complex64` (umbrella) | `NumLean.Scalar.Complex64`; `NumLean.Data.Scalars.Complex64` stays, with only `NativeKernels`, `NativeTensorAlgebra`, `RealAction` and `TensorAlgebra` (Phase 4), so a client that wants the tensor instances imports both | `NumLeanOpenCL/Data/Scalar/Basic64.lean` |
+| `NumLean.Data.Scalars.Complex64` (umbrella) | `NumLean.Scalar.Complex64`; the tensor-level modules `NativeKernels`, `NativeTensorAlgebra`, `RealAction` and `TensorAlgebra` stayed in the old `Data/Scalars/Complex64/` folder until Phase 4 deleted its umbrella (see the Phase 4 table), so a client that wants the tensor instances imports both `NumLean.Scalar.Complex64` and the `Interface.Host.Internal.Complex64` modules | `NumLeanOpenCL/Data/Scalar/Basic64.lean` |
 | `NumLean.Data.Scalars.Float{64,32}.Basic` | `NumLean.Scalar.Internal.Float{64,32}.Basic` (the type `Float{64,32}`) | `NumLeanSpecialFunctions/Data/Scalars/Float{64,32}/{Bits,Scale2,MagicRound}.lean` |
 | `NumLean.Data.Scalars.Real` | `NumLean.Scalar.Real`; `NumLean.Scalar.Internal.Real.{HasFlatRepr,RealModel}` for the storage and model instances | `NumLeanSparse` tests `CooTensor`, `CscMatrix`, `CsrMatrix`, `SparseVector` |
 | `NumLean.Data.Scalars.Integers` | `NumLean.Scalar.Integers` | `NumLeanSparse/Internal/CooTensor/Sort.lean`, test `SparseVector` |
@@ -1460,6 +1582,41 @@ module `NumLean.<Topic>` exists for every topic (the umbrella that imports every
 `SciLeanFEM`, `SciLeanFMM`) still cite `NumLean/Interfaces/README.md` for the flags `-mfma -ffp-contract=off`; that file is gone, and the
 section 'Using NumLean from another Lake project' is now in `ai/notes/interfaces_readme_old.md` (comments only, no import changes).
 
+The README has a new place: the naming convention and the layout page are in `NumLean/README.md`, the rest of the old
+`NumLean/Interfaces/README.md` is `ai/notes/interfaces_readme_old.md` (the docs plan's), and the file map of `NumLean/` is `AGENTS.md`
+(generated by `scripts/lint-layout.sh --agents`). The folder `NumLean/Interfaces/` no longer exists, and neither does `NumLean/Data/`. A
+downstream package imports `NumLean`, a topic umbrella `NumLean.<Topic>`, or the specific modules of the tables above. The three
+precompiled modules `NumLean.Storage.Internal.Native`, `NumLean.Scalar.Internal.FastLiterals` and
+`NumLean.Interface.Host.Internal.Complex64.NativeKernels` are in the closure of `NumLean`, and the lakefile of NumLean builds them with
+`precompileModules := true` under their new names (s1).
+
+**Resolution check (Phase 7, s9).** A read-only script (`/tmp/s9/resolve.py` with `/tmp/s9/imports.py`; kept in `/tmp`, not committed) takes
+every `import NumLean…` line (also `public import` and `public meta import`) of the `.lean` files of `~/scilean/*` except NumLean itself,
+excluding `.lake*`, `.agentcall` and `packages`. A module that exists on this branch resolves by itself. Any other import is looked up in the
+"Old module" column of the tables of Phases 1 to 7 above (the `{a,b}` and `…X` shorthands expanded, `<same name>` filled in), and it resolves
+if every `NumLean.…` module of the "New module(s)" cell exists as a file of this branch.
+
+| Repository | import lines | distinct modules | exist unchanged | resolved by a table row | unresolved |
+|---|---:|---:|---:|---:|---:|
+| `NumLeanOpenCL` | 64 | 26 | 37 | 27 | 0 |
+| `NumLeanSparse` | 81 | 20 | 22 | 59 | 0 |
+| `NumLeanSpecialFunctions` | 49 | 18 | 5 | 44 | 0 |
+| `SciLean` | 4 | 3 | 2 | 2 | 0 |
+| `SciLeanAMR` | 5 | 1 | 5 | 0 | 0 |
+| `SciLeanDocs` | 3 | 1 | 3 | 0 | 0 |
+| `SciLeanFEM` | 2 | 2 | 1 | 1 | 0 |
+| `SciLeanFMM` | 14 | 2 | 13 | 1 | 0 |
+| `SciLeanGeometry` | 5 | 2 | 5 | 0 | 0 |
+| total (`SciLeanPPL` has none) | 227 | 59 distinct overall | 93 | 134 | 0 |
+
+(The columns "exist unchanged" and "resolved" count import lines. Of the 59 distinct modules, 7 exist unchanged: `NumLean`,
+`NumLean.Mathlib.{Data.Fin.Foldl,Data.Nat.All,Rounding.Approx,Rounding.BinaryFormat,Rounding.ErrorFreeGrid}` and `NumLean.Meta.CodegenCheck`;
+52 are old modules resolved by a table row.) **Every import resolves: no unresolved import.** The check found two gaps in the tables, both
+fixed in this step: the Phase 1 table had no row for `NumLean.Data.ArrayType.{TensorRounding,ComplexTensorRounding}` (imported by
+`NumLeanOpenCL/Data/Ring/Admissible.lean`; the row is added), and the Phase 2 row of `NumLean.Data.Scalars.Complex64` still said that this
+umbrella stays, which Phase 4 undid (the row now points to the Phase 4 table). The check does not build the downstream repositories: that is
+the gate snapshot of the exit criterion, and it is outside this step.
+
 ## IEEE pieces used outside rounding
 
 Phase 1, step s2. These `Float.Model` functions and helpers are run by the `ROps` instances of `Float64` and
@@ -1483,6 +1640,24 @@ in `Rounding/Instances.lean` and `Rounding/Internal/`.
 `Scalar/AdaptiveFloat/`, `Scalar/Internal/{DoubleDouble,AdaptiveFloat}/`) keep importing rounding modules: `twoSum`,
 `twoProd` and `IEEEBinary.toRat` are rounding material (error-free transformations and the exact value of a float),
 not scalar code.
+
+**Check (Phase 7, s9): still true.** Every file named above exists: `Scalar/Internal/FloatModel.lean`,
+`Scalar/Internal/Float{64,32}/{Algebra,Floor}.lean`, `Rounding/Internal/IEEE/Model/Floor.lean`; `IEEE/OfRat.lean` and
+`IEEE/OfUnpacked.lean` are gone (`ls NumLean/Rounding/Internal/IEEE/` has `Binary Constants ErrorFree Exact ExactOps Fma Grid Literals Model OfBits
+OfIEEEBinary RoundingFamily StandardModel TwoPow`). The four declarations are in `FloatModel.lean` (`def ofRat` at line 31, `floorInt`,
+`ceilInt`, `roundInt` at 40 to 53, `floorToIntegral`, `ceilToIntegral`, `roundToIntegral` at 62 to 72, `@[inline] def ofUnpacked₁` at 83 and
+`@[inline] def cellIndex` at 97). Their users are as listed: `Float.Model.UnpackedFloat.ofRat` in `Float64/Algebra.lean:19` and
+`Float32/Algebra.lean:30`, `IEEEBinary.ofUnpacked₁` in `Float64/Floor.lean` (lines 46 to 68) and `Float32/Floor.lean` (30 to 52), and the field
+`cellIndex := IEEEBinary.cellIndex …` in `Float64/Algebra.lean:110` and `Float32/Algebra.lean:111`. The importers of
+`NumLean.Scalar.Internal.FloatModel` are those four files, `Rounding/Internal/IEEE/Model/Floor.lean` and the umbrella `Scalar.lean`
+(`grep -rln "import NumLean.Scalar.Internal.FloatModel" NumLean`). `FloatModel.lean` imports only `Init.Data.Float.Model.Unpacked.{Operations,Round}`.
+No file under `Scalar/Internal/{Float64,Float32,Complex64,Complex32,Real}/` imports a rounding module:
+`grep -rnE "import NumLean\.(Rounding|Mathlib\.Rounding)" NumLean/Scalar/Internal/{Float64,Float32,Complex64,Complex32,Real} NumLean/Scalar/Internal/FloatModel.lean`
+finds nothing (exit status 1). The rounding imports of `Scalar/` are the ones the last paragraph says: `Scalar/DoubleDouble.lean`
+(`NumLean.Rounding.ErrorFreeLemmas`), `Scalar/AdaptiveFloat/InputRange.lean` (`NumLean.Rounding.Internal.IEEE.OfBits`),
+`Scalar/Internal/AdaptiveFloat/Loops.lean` (`NumLean.Rounding.ErrorFreeLemmas`, `NumLean.Rounding.Internal.IEEE.OfBits`) and
+`Scalar/Internal/DoubleDouble/Add.lean` (`NumLean.Mathlib.Rounding.DoubleWord`); the other files of those folders reach rounding
+through these. No path of this section changed since Phase 1, so none is corrected.
 
 ## Rounding outside Rounding/
 
