@@ -1,7 +1,58 @@
 # NumLean
 
-This library is aiming to be a fully verified fragment of SciLean that focuses on numerical linear algebra and automatic differentiation.
+NumLean is a Lean 4 library of typed numerical arrays (`Tensor`, written `R^[n]`, `R^[m, n]`) over packed
+storage, with linear algebra written once for every scalar: `Float64`, `Float32`, `Complex64`, `ℝ`, `ℂ`, and others.
+At `ℝ` and `ℂ` every operation has an exact specification; at the float types it has an a-priori rounding bound.
 
-The naming convention and the layout of `NumLean/` (the three tiers and the folders) are in [`NumLean/README.md`](NumLean/README.md).
+## Example
 
-The file map of `NumLean/`, one line per folder and per tier-1 file, is [`AGENTS.md`](AGENTS.md).
+```lean
+import NumLean
+
+open NumLean
+
+/-- The squared 2-norm, written once for every scalar `R`. -/
+def sumSq {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R :=
+  x.mapSum fun v => v * v
+
+-- Run at `Float64`: `#guard` prints nothing when it holds.
+#guard sumSq (Tensor.ofFn fun i : Fin 3 => (i.val.toFloat + 1 : Float64)) == 14.0
+
+-- At `ℝ` the same function is the usual sum of squares.
+example {n : Nat} (x : ℝ^[n]) : sumSq x = ∑ i : Fin n, x[i] ^ 2 := by
+  simp [sumSq, Tensor.mapSum_eq_foldl_fin, Fin.foldl_add_eq_sum, pow_two]
+```
+
+The example is `Tests/ReadmeExample.lean` (its header also has the `meta` imports that `#guard` needs);
+`scripts/lint-layout.sh` reports when the two differ.
+
+## Build
+
+`lake build` builds the default target `NumLeanAll`; `lake build Tests` builds the tests.
+
+## Using NumLean from another Lake project
+
+Specialised code is compiled in the calling package, so add the flags to your package:
+
+```lean
+-- lakefile.lean
+package «my_pkg» where
+  moreLeancArgs := #["-mfma", "-ffp-contract=off"]
+```
+
+```toml
+# lakefile.toml
+moreLeancArgs = ["-mfma", "-ffp-contract=off"]
+```
+
+Without `-mfma`, `fma` calls libm; with it clang emits an inline `vfmadd`. `-ffp-contract=off` is mandatory with
+`-mfma`: otherwise clang may fuse an `a * b + c` into an FMA and the rounding bounds no longer describe the code.
+Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also
+go on individual `lean_lib` and `lean_exe` targets.
+
+## Documentation
+
+- [`NumLean/README.md`](NumLean/README.md): the naming convention, the layout, how the class families fit together.
+- [`NumLean/Algebra/README.md`](NumLean/Algebra/README.md): the algebra classes and the Mathlib bridges.
+- [`AGENTS.md`](AGENTS.md): the file map of `NumLean/` and the conventions.
+- [`ai/notes/manual_finite_precision.md`](ai/notes/manual_finite_precision.md): the finite-precision chapter of the manual.

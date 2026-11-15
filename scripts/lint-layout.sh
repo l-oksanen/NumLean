@@ -4,7 +4,9 @@
 #
 # Usage:
 #   scripts/lint-layout.sh           print the report (parts 1 to 4 below); one more line when
-#                                    `AGENTS.md` differs from the generated text
+#                                    `AGENTS.md` differs from the generated text, and one when the
+#                                    ```lean block of `README.md` differs from `import NumLean` and the
+#                                    body (after `@[expose] public section`) of `Tests/ReadmeExample.lean`
 #   scripts/lint-layout.sh --agents  print the content of `AGENTS.md`: `scripts/lint-layout.sh --agents > AGENTS.md`
 #                                    (the tree is generated from module docstrings; the hand-written
 #                                    `## Conventions` section is a heredoc in `agents_text()` below)
@@ -241,6 +243,19 @@ print "Not tiered: ", join(", ", map { "$_ $untiered{$_}" } sort keys %untiered)
     my $current = -f "AGENTS.md" ? slurp("AGENTS.md") : undef;
     if (!defined $current || $current ne $agents) {
         print "\nAGENTS.md is out of date: run scripts/lint-layout.sh --agents > AGENTS.md\n";
+    }
+
+    # The example of README.md is the body of Tests/ReadmeExample.lean, after its header.
+    if (-f "README.md" && -f "Tests/ReadmeExample.lean") {
+        my $readme = slurp("README.md");
+        my ($block) = $readme =~ m{^```lean\n(.*?)^```}ms;
+        my $test = slurp("Tests/ReadmeExample.lean");
+        my ($body) = $test =~ m{^\@\[expose\] public section\n\n(.*)\z}ms;
+        my $expected = defined $body ? "import NumLean\n\n" . $body : undef;
+        for my $t ($block, $expected) { $t =~ s/\s+\z// if defined $t; }
+        if (!defined $block || !defined $expected || $block ne $expected) {
+            print "\nThe lean block of README.md differs from the body of Tests/ReadmeExample.lean\n";
+        }
     }
 }
 
