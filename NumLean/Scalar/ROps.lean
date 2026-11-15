@@ -104,8 +104,14 @@ class ROps (R : Type u) extends FieldOps R, RCOps R R where
   isFinite : R → Bool
   /-- Is `x` `+∞` or `-∞`? -/
   isInf : R → Bool
-  /-- Machine precision of the real scalar (unit roundoff scale): generic code tests for zero by
-  comparing with `machinePrec * scale`, never with `0`. It is `0` for exact models like `ℝ`. -/
+  /-- Machine precision of the real scalar (unit roundoff scale; `Float64`: `2⁻⁵²`, `Float32`: `2⁻²³`).
+  Generic code decides whether a quantity is zero by comparing with `machinePrec * scale`, where `scale`
+  is the natural magnitude of the quantity (for example the norm of the inputs it was computed from):
+  never `x == 0`, and never a bare `|x| ≤ machinePrec`, which is wrong whenever the data are not of
+  size one. It is `0` for exact models like `ℝ`, so there the specifications stay exact. A complex
+  scalar `K` over `R` has no field of its own: use `ROps.machinePrec (R := R)`, so the two cannot
+  drift. The laws are `LawfulROps.toReal_machinePrec` (`0` at exact models) and
+  `LawfulRoundingROps.unitRoundoff_nonneg` (rounding models). -/
   machinePrec : R
   -- laws of the data (stated literally; the defaults are `rfl`): a real scalar
   -- is its own complex scalar with zero imaginary part, and the complex functions are the real ones
