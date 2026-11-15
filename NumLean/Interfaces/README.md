@@ -330,7 +330,7 @@ generic `UnpackedFloat.pack_unpack_of_valid`); NumLean does not redeclare it. Th
 Every `unsafe` declaration has a docstring with the logical definition it implements and the
 assumption that makes it sound. The ones that reinterpret or trust:
 
-  - `Buffer.unsafeToByteArray` (`NumLean/Data/Buffer/Basic.lean`): the bytes of a buffer without a
+  - `Buffer.unsafeToByteArray` (`NumLean/Storage/Buffer.lean`): the bytes of a buffer without a
     copy. The run time keeps `NaN` payloads and the logic does not, so only code that computes on
     the decoded values may use it (the C kernels).
   - `ArrayType.tensorOfData` (`NumLean/Data/ArrayType/StridedTensorType.lean`) and
@@ -344,7 +344,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     this README): `USize` offsets and indices, and sizes, are taken as in bounds. In
     `NumLean/Storage/Internal/ByteReprElem.lean` (`ureadElemImpl`/`uwriteElemImpl`),
     `NumLean/Storage/Internal/ByteReprProd.lean` (the product `Impl`s),
-    `NumLean/Data/Buffer/Basic.lean`, `NumLean/Data/Buffer/InPlace.lean`,
+    `NumLean/Storage/Buffer.lean`, `NumLean/Data/Buffer/InPlace.lean`,
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/

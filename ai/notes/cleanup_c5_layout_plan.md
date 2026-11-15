@@ -655,6 +655,19 @@ Workflow-step-build: changed
   not in scope in tier 1, the auxiliary proofs `HasFlatRepr.instOfNatNat._proof_N` are numbered one higher from
   `_proof_16` on (same statements), and the auxiliary lemma `GetElem.getElem.hcongr_8` is generated in
   `Storage/HasFlatRepr.lean`; every other constant of the declaration dump is identical.
+- **`Buffer` is cut by topic into three tier-1 files (rule 1).** The operations of `Data/Buffer/{Basic,Ops,InPlace}.lean`
+  are about 550 lines together, and their bodies need byte helpers that themselves need the type and `Buffer.Rel`, so one
+  `Buffer.lean` with `Internal/` files before it is not possible. `Storage/Buffer.lean` has the type, element access and
+  conversions (`Rel`, `Buffer`, `ofByteArray`, `size`, `liftIdx`, `liftSize`, `get`, `uget`, `toArray`, `ofArray`,
+  `emptyWithCapacity`, `unsafeToByteArray`, `getD`, `get!`, `getNat!`); `Storage/BufferOps.lean` the updates and
+  size-changing operations; `Storage/BufferBuild.lean` construction and maps; each has its `*Lemmas.lean` and the loops in
+  `Storage/Internal/`. `Storage/BufferLemmas.lean` has the `Inhabited` and `Repr` instances (routine, rule 4) and every
+  theorem of `Basic.lean` (nothing in `Storage/Buffer.lean` is a theorem).
+- **The run-time bodies `getDImpl`, `getBangImpl` and `getNatBangImpl` stay in `Storage/Buffer.lean`,** directly before
+  their `@[implemented_by]` definitions (an exception to rule 3, like `growImpl` in `Scalar/AdaptiveFloat.lean`): they
+  take a `Buffer` and use `unsafeToByteArray`, which this file defines, so no `Internal/` file can come between the type
+  and them.
+
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

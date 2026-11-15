@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Buffer.Basic
+public import NumLean.Storage.Buffer
+public import NumLean.Storage.BufferLemmas
 
 /-!
 # `Buffer K`: updates and size-changing operations
