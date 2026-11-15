@@ -15,12 +15,10 @@ the last `q` is output when it is nonzero.
 
 `grow`, `GrowMargin` and `growFactor` are defined in `NumLean/Scalar/AdaptiveFloat.lean`, with
 `toList_grow : (grow e b).toList = growList b e.toList`; the list model `growList` and the run-time
-loop `grow.loop` are in `NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This file proves:
-
-* `grow_spec` (Theorem 10): for a nonoverlapping `e`, a finite `b` and `GrowMargin e b`, `grow e b`
-  is nonoverlapping and has value `e.eval + toReal b` (`eval_grow`, `nonoverlapping_grow`).
-* `onGrid_grow`, `size_grow_le`: the output stays on the grid and has at most one more component.
-* `magSum_grow_le`: the magnitude sum grows by at most `growFactor F`.
+loop `grow.loop` are in `NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This file proves
+`eval_grow` and `nonoverlapping_grow`, and the namesakes in `NumLean.Internal.AdaptiveFloat` of
+`grow_spec` (Theorem 10), `size_grow_le`, `onGrid_grow` and `magSum_grow_le`, whose statements
+are in `NumLean/Scalar/AdaptiveFloatSpec.lean`.
 -/
 
 namespace NumLean
@@ -183,14 +181,9 @@ theorem nonoverlapping_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping
   unfold Nonoverlapping values
   rwa [toList_grow]
 
-/-- **Grow-Expansion is exact and keeps the invariant** (Shewchuk 1997, Theorem 10). If `e` is
-nonoverlapping, `b` is finite and nothing overflows (`GrowMargin e b`), then `grow e b` is
-nonoverlapping and its value is exactly `e.eval + toReal b`. Zeros are eliminated (the field
-`Rounding.Nonoverlapping.ne_zero`), and increasing magnitude follows from the chain
-(`Rounding.BelowGrid.abs_lt_abs`). No round-to-even and no
-hypothesis on `precision F` is needed: the proof only uses that the `twoSum` rounding is to a
-nearest float. -/
-theorem grow_spec {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
+/-- The proof of `AdaptiveFloat.grow_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.grow_spec
+    {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
     (hm : GrowMargin e b) : (grow e b).Nonoverlapping ∧ (grow e b).eval = e.eval + toReal b :=
   ⟨nonoverlapping_grow he hb hm, eval_grow he hb hm⟩
 
@@ -214,8 +207,9 @@ theorem length_growList_le (q : F) (xs : List F) : (growList q xs).length ≤ xs
       omega
 
 omit [IEEEBinary F] in
-/-- `grow` adds at most one component. -/
-theorem size_grow_le (e : AdaptiveFloat F) (b : F) : (grow e b).size ≤ e.size + 1 := by
+/-- The proof of `AdaptiveFloat.size_grow_le` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.size_grow_le
+    (e : AdaptiveFloat F) (b : F) : (grow e b).size ≤ e.size + 1 := by
   have h := length_growList_le b e.toList
   rw [← toList_grow, length_toList, length_toList] at h
   exact h
@@ -247,8 +241,9 @@ theorem onGrid_growList {q : F} {xs : List F} {k : ℤ} (hq : ROps.IsFinite q)
       · exact hrest y hy
     · exact hrest y hy
 
-/-- `grow` keeps a common grid: if `e` and `b` are on `2 ^ k`, so is `grow e b`. -/
-theorem onGrid_grow {e : AdaptiveFloat F} {b : F} {k : ℤ} (he : e.Nonoverlapping)
+/-- The proof of `AdaptiveFloat.onGrid_grow` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.onGrid_grow
+    {e : AdaptiveFloat F} {b : F} {k : ℤ} (he : e.Nonoverlapping)
     (hb : ROps.IsFinite b) (hm : GrowMargin e b) (heg : ∀ x ∈ e.values, Rounding.OnGrid k x)
     (hbg : Rounding.OnGrid k (toReal b)) : ∀ x ∈ (grow e b).values, Rounding.OnGrid k x := by
   intro x hx
@@ -369,8 +364,9 @@ theorem magSum_growList_add_le {q : F} {xs : List F} {S A : ℝ} {K : ℤ}
       rw [hout, List.map_cons, Rounding.magSum_cons]
       nlinarith
 
-/-- **The magnitude bound of `grow`**: `magSum (grow e b) ≤ (1 + 2 ^ (3 - p)) (magSum e + |b|)`. -/
-theorem magSum_grow_le {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
+/-- The proof of `AdaptiveFloat.magSum_grow_le` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.magSum_grow_le
+    {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
     (hb : ROps.IsFinite b) (hm : GrowMargin e b) :
     (grow e b).magSum ≤ growFactor F * (e.magSum + |toReal b|) := by
   have hgrid : ∀ x : F, Rounding.OnGrid (emin F) (toReal x) := fun x =>

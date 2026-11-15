@@ -17,10 +17,11 @@ nonoverlap and round-to-even.
 * `abs_fst_add_abs_snd_twoProd_le`: `|p| + |l| ≤ growFactor F * |a b|` for `(p, l) = twoProd a b`.
 * `mul_eq_zero_or_exactProductBound_le_of_onGrid`: a product of numbers on grids with
   `ProductExact` is zero or above `exactProductBound F`, the underflow hypothesis of `twoProd_spec`.
-* `scale_spec`: the graded exactness theorem.
+* `Internal.AdaptiveFloat.scale_spec`: the graded exactness theorem.
 
 `mul e f` sums `scale e y` over the components `y` of `f`. `mulInvariant_mulFold` is the loop over a
-list, `mul_bound` the fine form, `mul_spec` the graded exactness theorem. The loop goes through
+list, `mul_bound` the fine form, `Internal.AdaptiveFloat.mul_spec` the graded exactness theorem.
+The statements of `scale_spec` and `mul_spec` are in `NumLean/Scalar/AdaptiveFloatSpec.lean`. The loop goes through
 `sum_bound`, not `sum_spec`, which would lose a constant at every step.
 -/
 
@@ -165,13 +166,9 @@ theorem magSum_scaleParts_le {l : List F} {b : F} (hb : ROps.IsFinite b)
 
 /-! ### `scale_spec` -/
 
-/-- **`scale` is exact and graded.** If `e` is `Within U₁ g₁`, `b` is a finite float of magnitude
-at most `2 ^ U₂` on the grid `2 ^ g₂`, the products are above the exact range
-(`ProductExact F (g₁ + g₂)`), the magnitude fits (`FitsMargin`) and the `2 * e.size + 1` calls of
-`grow` are within budget (`GrowBudget`), then `scale e b` is nonoverlapping, on the grid
-`2 ^ (g₁ + g₂)`, has value `e.eval * toReal b`, magnitude sum at most
-`growFactor F ^ (2 * e.size + 1) * (e.magSum * |toReal b|)`, and at most `2 * e.size` components. -/
-theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+/-- The proof of `AdaptiveFloat.scale_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.scale_spec
+    {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
     (hb : ROps.IsFinite b) (hbU : |toReal b| ≤ 2 ^ U₂) (hbg : Rounding.OnGrid g₂ (toReal b))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (2 * e.size + 1)) :
@@ -271,7 +268,7 @@ theorem mulInvariant_step {e acc : AdaptiveFloat F} {y : F} {U₁ U₂ g₁ g₂
     ExactResult (g₁ + g₂) (V + e.eval * toReal y)
       (growFactor F ^ mulExponent e.size (J + 1) * (e.magSum * (S + |toReal y|)))
       (2 * e.size * (J + 1)) (sum acc (scale e y)) := by
-  have hs := scale_spec he hy hyU hyg hexact hV hk
+  have hs := Internal.AdaptiveFloat.scale_spec he hy hyU hyg hexact hV hk
   have hc : 1 ≤ growFactor F := one_le_growFactor
   have hM : 0 ≤ e.magSum := Rounding.magSum_nonneg _
   have hM' : 0 ≤ acc.magSum := Rounding.magSum_nonneg _
@@ -414,16 +411,9 @@ theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : With
       rw [zero_add, hlen] at hpow
       exact hpow
 
-/-- **`mul` is exact and graded.** If `e` is `Within U₁ g₁` and `f` is `Within U₂ g₂`, nonzero
-products are above the exact range (`ProductExact F (g₁ + g₂)`), the magnitude fits (`FitsMargin`)
-and the `grow` calls are within budget (`GrowBudget`), then `mul e f` is
-`Within (U₁ + U₂ + 1) (g₁ + g₂)` and has value `e.eval * f.eval`.
-
-`mul` makes at most `4 * e.size * f.size` calls of `grow`. The `+ 1` of the budget pays for the split
-of a product by `twoProd`, whose parts may exceed the product by a factor `growFactor F`. The `+ 1` of
-the exponent pays for the growth of the magnitude sum along the calls (`GrowBudget.growFactor_pow_le`).
-The sharper form is `mul_bound`. -/
-theorem mul_spec {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+/-- The proof of `AdaptiveFloat.mul_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.mul_spec
+    {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (4 * e.size * f.size + 1)) :
     Within (U₁ + U₂ + 1) (g₁ + g₂) (mul e f) ∧ (mul e f).eval = e.eval * f.eval := by

@@ -22,8 +22,10 @@ and has at most `e.size + l.length` components.
 * `size_neg`, `toList_neg`: `neg e` negates every component.
 * `sum_bound`: `sum e f` is an `ExactResult` (nonoverlapping, on the grid, exact) under a bound
   `growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V`, the form `mul` uses.
-* `sum_spec`, `neg_spec`, `sub_spec`: under `Within` hypotheses and the side conditions of `Within`,
-  the result is `Within` the graded bound and its value is the sum, negation, difference of the values.
+* `Internal.AdaptiveFloat.sum_spec`, `Internal.AdaptiveFloat.neg_spec`: the proofs of `sum_spec`
+  and `neg_spec` of `NumLean/Scalar/AdaptiveFloatSpec.lean` (with `sub_spec`): under `Within`
+  hypotheses and the side conditions of `Within`, the result is `Within` the graded bound and its
+  value is the sum, negation of the values.
 -/
 
 namespace NumLean
@@ -82,9 +84,9 @@ theorem growAll_spec {e : AdaptiveFloat F} {l : List F} {g V : ℤ} (he : e.Nono
       have h3 : (2 : ℝ) ^ (V + 2) = 4 * 2 ^ V := by
         rw [zpow_add₀ two_ne_zero]; norm_num; ring
       linarith
-    obtain ⟨hno, heval⟩ := grow_spec he hb hm
-    have hgrid := onGrid_grow he hb hm heg (hlg b (by simp))
-    have hmag := magSum_grow_le he hb hm
+    obtain ⟨hno, heval⟩ := Internal.AdaptiveFloat.grow_spec he hb hm
+    have hgrid := Internal.AdaptiveFloat.onGrid_grow he hb hm heg (hlg b (by simp))
+    have hmag := Internal.AdaptiveFloat.magSum_grow_le he hb hm
     have hmag0 : 0 ≤ (grow e b).magSum := Rounding.magSum_nonneg _
     have hih := ih hno hgrid (fun y hy => hl y (List.mem_cons_of_mem _ hy))
       (fun y hy => hlg y (List.mem_cons_of_mem _ hy)) (by
@@ -115,7 +117,7 @@ theorem growAll_spec {e : AdaptiveFloat F} {l : List F} {g V : ℤ} (he : e.Nono
               nlinarith
         _ = _ := by ring
     · have := hih.size_le
-      have h4 := size_grow_le e b
+      have h4 := Internal.AdaptiveFloat.size_grow_le e b
       simp only [List.length_cons]
       omega
 
@@ -185,10 +187,9 @@ theorem sum_bound {e f : AdaptiveFloat F} {g V : ℤ} (he : e.Nonoverlapping)
     rw [hlen, hS] at hmag
     exact ⟨hs.nonoverlapping, hs.onGrid, hs.eval_eq, hmag, by have := hs.size_le; omega⟩
 
-/-- **`sum` is exact and graded.** If `e` is `Within U₁ g₁` and `f` is `Within U₂ g₂`, `f` has at
-most `2 ^ (p - 4)` components (`GrowBudget`) and the magnitude fits (`FitsMargin`), then `sum e f`
-is `Within (max U₁ U₂ + 2) (min g₁ g₂)` and has value `e.eval + f.eval`. -/
-theorem sum_spec {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+/-- The proof of `AdaptiveFloat.sum_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.sum_spec
+    {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
     Within (max U₁ U₂ + 2) (min g₁ g₂) (sum e f) ∧ (sum e f).eval = e.eval + f.eval := by
   have hc := hk.growFactor_pow_le
@@ -219,8 +220,9 @@ theorem values_neg {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
   intro x hx
   exact toReal_neg (he.isFinite hx)
 
-/-- **`neg` is exact and keeps the grading.** -/
-theorem neg_spec {e : AdaptiveFloat F} {U g : ℤ} (he : Within U g e) :
+/-- The proof of `AdaptiveFloat.neg_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.neg_spec
+    {e : AdaptiveFloat F} {U g : ℤ} (he : Within U g e) :
     Within U g (neg e) ∧ (neg e).eval = -e.eval := by
   have hv := values_neg he.nonoverlapping
   refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
@@ -235,15 +237,6 @@ theorem neg_spec {e : AdaptiveFloat F} {U g : ℤ} (he : Within U g e) :
   · unfold eval
     rw [hv]
     simp [List.sum_neg]
-
-/-- **`sub` is exact and graded**, with the same hypotheses and exponents as `sum_spec`. -/
-theorem sub_spec {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
-    (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
-    Within (max U₁ U₂ + 2) (min g₁ g₂) (sub e f) ∧ (sub e f).eval = e.eval - f.eval := by
-  obtain ⟨hn, hne⟩ := neg_spec hf
-  have hk' : GrowBudget F (neg f).size := by rw [size_neg]; exact hk
-  obtain ⟨hs, hse⟩ := sum_spec he hn hV hk'
-  exact ⟨hs, by rw [sub, hse, hne]; ring⟩
 
 end AdaptiveFloat
 

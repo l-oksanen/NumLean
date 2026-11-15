@@ -286,6 +286,7 @@ public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloat.Instances
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Scalar.AdaptiveFloatLemmas
+public import NumLean.Scalar.AdaptiveFloatSpec
 public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Complex64
@@ -295,7 +296,6 @@ public import NumLean.Scalar.DoubleDoubleSpec
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Integers
-public import NumLean.Scalar.Internal.AdaptiveFloat.Check
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul

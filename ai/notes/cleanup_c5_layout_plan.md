@@ -336,6 +336,16 @@ tree recorded.
 - G13 placements: the list models `growAll`, `scaleParts`, `mulFold`, `mulExponent`, `TwoProdOK` and the
   `twoProd` facts `abs_fst_add_abs_snd_twoProd_le` and `mul_eq_zero_or_exactProductBound_le_of_onGrid` stay in
   `Scalar/Internal/AdaptiveFloat/{Sum,Mul}.lean` with the proofs that use them.
+- Tier 1 of `AdaptiveFloat` is two files, `Scalar/AdaptiveFloat.lean` (type, operations) and
+  `Scalar/AdaptiveFloatSpec.lean` (specification statements): the internal proofs need the definitions, and
+  `grow`/`foldComps`/`mul` cannot be unfolded in a statement (Phase 1 limit note).
+- Spec theorems used by internal proofs have `Internal` namesakes: `grow_spec`, `size_grow_le`, `onGrid_grow`
+  and `magSum_grow_le` (called by `growAll_spec`) are proved as `NumLean.Internal.AdaptiveFloat.*` in
+  `Internal/AdaptiveFloat/Grow.lean`, `scale_spec` (called by `mulInvariant_step`) in `Mul.lean`; the long
+  proofs `sign_eq_sign_eval`, `sum_spec`, `neg_spec` and `mul_spec` likewise in `Sign.lean`, `Sum.lean` and
+  `Mul.lean`. The namesakes are declared in place as `_root_.NumLean.Internal.AdaptiveFloat.<name>`, so their
+  binders are those of the public statement. `eval_eq_zero_iff`, `isNonoverlapping_iff` and `sub_spec` (short,
+  no internal user) moved whole; `Internal/AdaptiveFloat/Check.lean` is gone.
 
 ## Phase 3: `Index/` and `Loop/`
 

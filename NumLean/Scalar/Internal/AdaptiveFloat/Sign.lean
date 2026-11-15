@@ -12,10 +12,10 @@ component, and `eval e = 0` iff `e` has no components (Shewchuk 1997, §2.4).
 
 `AdaptiveFloat.sign e` (one read of the last component, returning Mathlib's `SignType`) is defined in
 `NumLean/Scalar/AdaptiveFloat.lean`, the float sign `signOf` in
-`NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This file proves:
-
-* `sign_eq_sign_eval`: `e.sign = SignType.sign e.eval`.
-* `eval_eq_zero_iff`: `e.eval = 0 ↔ e.size = 0`.
+`NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This file proves
+`Internal.AdaptiveFloat.sign_eq_sign_eval`, the proof of `sign_eq_sign_eval`
+(`e.sign = SignType.sign e.eval`) of `NumLean/Scalar/AdaptiveFloatSpec.lean`, where
+`eval_eq_zero_iff` (`e.eval = 0 ↔ e.size = 0`) is too.
 -/
 
 namespace NumLean
@@ -37,8 +37,9 @@ theorem magSum_eq_zero_of_size_eq_zero {e : AdaptiveFloat F} (h : e.size = 0) :
     e.magSum = 0 := by
   simp [magSum, values, toList_eq_nil_of_size_eq_zero h]
 
-/-- The sign of the value is the sign of the last component. -/
-theorem sign_eq_sign_eval {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
+/-- The proof of `AdaptiveFloat.sign_eq_sign_eval` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+theorem _root_.NumLean.Internal.AdaptiveFloat.sign_eq_sign_eval
+    {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
     e.sign = SignType.sign e.eval := by
   unfold sign
   by_cases h : 0 < e.comps.size
@@ -60,16 +61,6 @@ theorem sign_eq_sign_eval {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
     exact hn.sign_sum_append.symm
   · simp only [h, dite_false]
     rw [eval_eq_zero_of_size_eq_zero (e := e) (by unfold size; omega)]; simp
-
-/-- The value is `0` iff there are no components. -/
-theorem eval_eq_zero_iff {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
-    e.eval = 0 ↔ e.size = 0 := by
-  have h := Rounding.Nonoverlapping.sum_eq_zero_iff (l := e.values) he
-  unfold eval
-  rw [h]
-  simp only [values, List.map_eq_nil_iff]
-  rw [size, ← length_toList]
-  exact List.length_eq_zero_iff.symm
 
 end Real
 

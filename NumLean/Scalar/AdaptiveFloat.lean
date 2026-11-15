@@ -46,14 +46,15 @@ Where the rest is:
 
 * `Scalar/AdaptiveFloatLemmas.lean`: the basic lemmas (`eval_ofFloat`, `cast_evalRat`, …). The
   characterizations `toList_grow` and `foldComps_eq_foldl` are here, next to their definitions.
-* `Scalar/AdaptiveFloatSpec.lean`: the exactness theorems (`grow_spec`, `sign_eq_sign_eval`,
-  `eval_eq_zero_iff`, `isNonoverlapping_iff`, `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`,
-  `mul_spec`).
+* `Scalar/AdaptiveFloatSpec.lean`: the specification statements: `grow_spec` (exact, keeps
+  `Nonoverlapping`), `size_grow_le`, `onGrid_grow`, `magSum_grow_le` (the magnitude grows by at
+  most `growFactor F`); `sign_eq_sign_eval`, `eval_eq_zero_iff`; `isNonoverlapping_iff`; and the
+  graded exactness theorems `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`, `mul_spec`.
 * `Scalar/AdaptiveFloat/`: the side conditions, `Within` (with `ProductExact`, `FitsMargin`,
   `GrowBudget`) and `InputRange`.
 * `Scalar/AdaptiveFloat/Instances.lean`: the scalar instances (`0 1 + - *`, `ToReal`, `RingOps`).
-* `Scalar/Internal/AdaptiveFloat/`: the loops (`Loops.lean`) and the proofs of the exactness
-  theorems (`Grow`, `Sign`, `Check`, `Sum`, `Mul`).
+* `Scalar/Internal/AdaptiveFloat/`: the loops (`Loops.lean`) and the proofs of the specification
+  statements (`Grow`, `Sign`, `Sum`, `Mul`), as namesakes in `NumLean.Internal.AdaptiveFloat`.
 * `Data/Scalars/AdaptiveFloat/`: the `SmallTensorOps` instance and the determinant theorems
   (`SmallTensorOps.lean`, `Det.lean`), which wait for the `SmallTensor` move.
 -/

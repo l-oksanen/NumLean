@@ -4,7 +4,7 @@ public import NumLean.Scalar.AdaptiveFloat
 public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloat.Instances
 public import NumLean.Scalar.AdaptiveFloat.Within
-public import NumLean.Scalar.Internal.AdaptiveFloat.Check
+public import NumLean.Scalar.AdaptiveFloatSpec
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
@@ -20,7 +20,7 @@ public meta import NumLean.Scalar.AdaptiveFloat
 public meta import NumLean.Scalar.AdaptiveFloat.InputRange
 public meta import NumLean.Scalar.AdaptiveFloat.Instances
 public meta import NumLean.Scalar.AdaptiveFloat.Within
-public meta import NumLean.Scalar.Internal.AdaptiveFloat.Check
+public meta import NumLean.Scalar.AdaptiveFloatSpec
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sign
@@ -34,7 +34,7 @@ public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Rounding.Instances
 
 /-!
-# Tests of `NumLean.Scalar.AdaptiveFloat` and `NumLean.Scalar.Internal.AdaptiveFloat` (`Grow`, `Sign`, `Check`)
+# Tests of `NumLean.Scalar.AdaptiveFloat` and `NumLean.Scalar.AdaptiveFloatSpec` (`grow`, `sign`, `isNonoverlapping`)
 
 `ofFloat a` has one component for a nonzero `a` (a subnormal included) and none for `0.0` and
 `-0.0`; `grow` adds a float exactly (`1 + 1e-30` has two components, `x + (-x)` none). The exact value, read through `evalRat`, is the value of `a`. At `Float` and `Float32`.
