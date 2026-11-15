@@ -9,6 +9,24 @@ public import NumLean.Scalar.Internal.Float64.Basic
 
 @[expose] public section
 
+/-!
+# Order wrappers
+
+Wrappers that select an order on a type without changing its default one:
+* `LexOrder α`, `ColexOrder α`, `ElementwiseOrder α` (lexicographic, colexicographic and
+  elementwise comparison),
+* the builders `linearOrderOfVal`, `ltOfVal`, `leOfVal` that transport an order along the
+  projection `val`, and the per-wrapper `linearOrderOf`, `ltOf`, `leOf`,
+* the relations `lexLT`, `lexLE`, `colexLT`, `colexLE`, `elementwiseLT`, `elementwiseLE` on `α`,
+  with the notation `<ˡ ≤ˡ <ᶜ ≤ᶜ <ₑ ≤ₑ`,
+* the lemmas `lexLT_iff_mk_lt`, … `elementwiseLE_iff_mk_le` unfolding them to the wrappers,
+* the section `CoreScalarInstances`: the orders on the core scalar types (`Nat`, `Int`, the
+  fixed-width unsigned integers and the floating-point types),
+* the coercions `CoeOut (LexOrder α) α`, `CoeOut (ColexOrder α) α`, `CoeOut (ElementwiseOrder α) α`.
+
+The orders on products `α × β` are in `NumLean/Index/Instances/Prod.lean`.
+-/
+
 namespace NumLean
 
 /-- Wrapper selecting NumLean's lexicographic order as the standard order on a type. -/

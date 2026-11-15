@@ -1,75 +1,20 @@
 module
 
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Mathlib.Data.Fintype.Prod
-public import Mathlib.Data.Fintype.Sum
-public import Mathlib.Logic.Equiv.Fin.Basic
+public import NumLean.Index.IndexType
 
 @[expose] public section
+
+/-!
+# `IndexType` instances
+
+Instances of `IndexType` for `Empty`, `Unit`, `Fin n`, `Bool`, products `α × β` and sums `α ⊕ β`,
+with the conversion lemmas `toFin_bool`/`fromFin_bool`, `toFin_prod`/`fromFin_prod` and
+`toFin_sum`/`fromFin_sum`. The class is in `NumLean/Index/IndexType.lean`.
+-/
 
 namespace NumLean
 
 open Function
-
-/--
-Type `I` is isomorphic to `Fin n`.
-
-`toFin`/`fromFin` are the conversions, and `left_inv`/`right_inv` say they are mutually inverse,
-for every `n` and without further hypotheses.
--/
-class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
-  toFin : I → Fin n
-  fromFin : Fin n → I
-
-  left_inv : LeftInverse fromFin toFin
-  right_inv : RightInverse fromFin toFin
-
-
-export IndexType (toFin fromFin)
-
-namespace IndexType
-
-variable {I n} [IndexType I n]
-
-@[simp]
-theorem fromFin_toFin (i : I) : fromFin (toFin i) = i :=
-  IndexType.left_inv i
-
-@[simp]
-theorem toFin_fromFin (i : Fin n) : toFin (fromFin i : I) = i :=
-  IndexType.right_inv i
-
-/-- `I` is in bijection with `Fin n`. -/
-def equivFin : I ≃ Fin n where
-  toFun := toFin
-  invFun := fromFin
-  left_inv := IndexType.left_inv
-  right_inv := IndexType.right_inv
-
-/-- A sum over `Fin n` at the coordinates `fromFin j` is the sum over `I`. -/
-theorem sum_fromFin {α : Type*} [AddCommMonoid α] (f : I → α) :
-    ∑ j : Fin n, f (fromFin j) = ∑ i : I, f i :=
-  Equiv.sum_comp (equivFin (I := I)).symm f
-
-/-- The index type has `n` elements. -/
-theorem card_eq : Fintype.card I = n :=
-  (Fintype.card_congr (equivFin (I := I))).trans (Fintype.card_fin n)
-
-/-- Transport an `IndexType` structure along an equivalence `e : I ≃ J`. -/
-@[reducible]
-def ofEquiv {J : Type*} (I : Type*) {n} [IndexType I n] (e : I ≃ J) : IndexType J n where
-  toFintype := Fintype.ofEquiv I e
-  toFin y := toFin (e.symm y)
-  fromFin i := e (fromFin i)
-  left_inv := fun y => by
-    dsimp only
-    rw [IndexType.fromFin_toFin, Equiv.apply_symm_apply]
-  right_inv := fun i => by
-    dsimp only
-    rw [Equiv.symm_apply_apply]
-    exact IndexType.toFin_fromFin i
-
-end IndexType
 
 
 namespace IndexType

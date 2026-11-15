@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Tactic.TBounds
-public import NumLean.Interfaces.IndexType
+public import NumLean.Index.IndexType
+public import NumLean.Index.Instances.IndexType
 
 @[expose] public section
 

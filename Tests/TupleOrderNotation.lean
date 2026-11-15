@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.HTuple.Order
-public import NumLean.Interfaces.Order
+public import NumLean.Index.Order
 
 @[expose] public section
 
@@ -37,7 +37,7 @@ example : (HTuple.prod (HTuple.leaf 0) (HTuple.leaf 1) : HTuple Nat (HTuple.Prof
     HTuple.prod (HTuple.leaf 0) (HTuple.leaf 2) := by
   simp
 
-/-! Instances generated for the scalar types by `Interfaces/Order.lean`. -/
+/-! Instances generated for the scalar types by `Index/Order.lean`. -/
 
 example : DecidableLT (ColexOrder UInt16) := inferInstance
 example : DecidableLE (ElementwiseOrder Float) := inferInstance

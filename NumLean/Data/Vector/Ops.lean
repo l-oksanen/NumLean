@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Order
+public import NumLean.Index.Order
 public import NumLean.Data.Vector.Basic
 
 @[expose] public section

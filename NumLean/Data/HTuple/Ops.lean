@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.HTuple.Basic
-public import NumLean.Interfaces.Order
+public import NumLean.Index.Order
 
 @[expose] public section
 

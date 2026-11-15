@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Prod.Order
+public import NumLean.Index.Instances.Prod
 public import NumLean.Interfaces.Fold.RangeIso
 public import NumLean.Interfaces.Fold.Fin
 

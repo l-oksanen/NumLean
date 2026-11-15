@@ -53,7 +53,6 @@ public import NumLean.Data.HTuple.Range
 public import NumLean.Data.HTuple.RangeIterator
 public import NumLean.Data.Prod
 public import NumLean.Data.Prod.Fold
-public import NumLean.Data.Prod.Order
 public import NumLean.Data.RangeEnum
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.AdaptiveFloat.Det
@@ -137,6 +136,11 @@ public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 public import NumLean.Data.Vector.TensorScatter
 public import NumLean.Data.Vector.TensorType
 public import NumLean.Data.Vector.TensorType.CopyGather
+public import NumLean.Index.IndexType
+public import NumLean.Index.Instances.IndexType
+public import NumLean.Index.Instances.Prod
+public import NumLean.Index.Order
+public import NumLean.Index.UntypedIndex
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.ByteRepr
 public import NumLean.Interfaces.ComplexTensorKernel
@@ -159,7 +163,6 @@ public import NumLean.Interfaces.HasFlatRepr.Lawful
 public import NumLean.Interfaces.HasFlatRepr.OfFlatFn
 public import NumLean.Interfaces.HasFlatRepr.Prod
 public import NumLean.Interfaces.HasFlatRepr.Sigma
-public import NumLean.Interfaces.IndexType
 public import NumLean.Interfaces.Kernel
 public import NumLean.Interfaces.Kernel.CExpr
 public import NumLean.Interfaces.Kernel.Compile
@@ -169,14 +172,12 @@ public import NumLean.Interfaces.Kernel.ComplexCompile
 public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
-public import NumLean.Interfaces.Order
 public import NumLean.Interfaces.SetElem
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorIndexType
 public import NumLean.Interfaces.TensorKernel
 public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorType
-public import NumLean.Interfaces.UntypedIndex
 public import NumLean.Mathlib.AdjointSpace
 public import NumLean.Mathlib.AdjointSpace.Adjoint
 public import NumLean.Mathlib.AdjointSpace.Basic

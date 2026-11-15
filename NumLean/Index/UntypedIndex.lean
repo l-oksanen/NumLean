@@ -5,6 +5,18 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 
 @[expose] public section
 
+/-!
+# Untyped indices
+
+The class `UntypedIndex idx idx' dom`: the index type `idx` is equivalent to the subtype
+`{i : idx' // dom i}` of an untyped index type `idx'` (such as `Nat`) cut out by the validity
+condition `dom`; `dom_equiv` says that the image of an index satisfies `dom`.
+
+Instances: `Fin n` (with `(· < n)` on `Nat`), products (componentwise), and the low-priority
+reflexive instance `UntypedIndex.instRefl` (an index type is its own untyped version, with no
+condition).
+-/
+
 namespace NumLean
 
 class UntypedIndex (idx : Type u) (idx' : outParam (Type v)) (dom : outParam (idx' → Prop)) where

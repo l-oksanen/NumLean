@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Order
+public import NumLean.Index.Order
 public import Mathlib.Order.Prod.Lex.Basic
 
 @[expose] public section
@@ -11,7 +11,7 @@ public import Mathlib.Order.Prod.Lex.Basic
 NumLean installs no `LT` or `LE` on `α × β`: `<` and `≤` on a product are Mathlib's, the
 componentwise `≤` (`Prod.instLE_mathlib`) and the `<` of `Prod.instPreorder`.
 
-The orders on products are the explicit ones on the wrappers of `NumLean/Interfaces/Order.lean`,
+The orders on products are the explicit ones on the wrappers of `NumLean/Index/Order.lean`,
 and none of them is the default:
 * lexicographic `<ˡ`/`≤ˡ` (`LexOrder (α × β)`, first component first; `lexLT_mk`, `lexLE_mk`),
 * colexicographic `<ᶜ`/`≤ᶜ` (`ColexOrder (α × β)`, second component first),

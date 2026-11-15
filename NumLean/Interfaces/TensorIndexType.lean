@@ -2,7 +2,8 @@ module
 
 public import NumLean.Data.FinHTuple
 public import NumLean.Data.Tensor.Layout
-public import NumLean.Interfaces.IndexType
+public import NumLean.Index.IndexType
+public import NumLean.Index.Instances.IndexType
 
 @[expose] public section
 

@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Data.Prod.Order
+public import NumLean.Index.Instances.Prod
 public import NumLean.Data.HTuple.Order
 
 @[expose] public section

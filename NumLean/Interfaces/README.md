@@ -288,7 +288,7 @@ independence of a left fold (`List.foldl_eq_of_perm_of_pairwise_commutes`, its `
 imaginary part of a sum of complex numbers (`Complex.re_list_sum`, `Complex.im_list_sum`) are in
 `Mathlib/Analysis/Complex/ListSum.lean`; and `Real.sqrt_sq_add_sq_le`, `Real.sqrt_sq_add_sq_le_mul`
 are in `Mathlib/Analysis/SpecialFunctions/Sqrt.lean`. The public
-`IndexType.sum_fromFin` and `IndexType.card_eq` (`Interfaces/IndexType.lean`) reindex a sum or a
+`IndexType.sum_fromFin` and `IndexType.card_eq` (`Index/IndexType.lean`) reindex a sum or a
 cardinality along `fromFin`.
 
 Mathlib has an `Inner` only on `WithLp 2 (E × F)` and `WithLp 2 (ι → E)`, so NumLean owns the
@@ -303,7 +303,7 @@ as `hierarchy_graph` on `AdjointSpace` is added in the layer above
 
 ### Orders on `HTuple` and `Vector`
 
-`ElementwiseOrder`, `LexOrder` and `ColexOrder` (`NumLean/Interfaces/Order.lean`) select an order on
+`ElementwiseOrder`, `LexOrder` and `ColexOrder` (`NumLean/Index/Order.lean`) select an order on
 a type; `x <ₑ y` and `x ≤ₑ y` are `<` and `≤` of `ElementwiseOrder.mk x`. The `<ₑ` of
 `HTuple` and `Vector` is the strict elementwise order (every entry strictly smaller). The `<` of
 `Preorder (ElementwiseOrder _)` is **not** `<ₑ`: it is `≤ ∧ ¬ ≥`, as the `Preorder` class
@@ -312,7 +312,7 @@ apply to `≤ₑ`; for `<ₑ` use the lemmas of `NumLean/Data/HTuple/Order.lean`
 (`elementwiseLT_iff_get`, `elementwiseLT_iff_mk_lt` and the others there).
 
 On `α × β` NumLean installs no `LT`/`LE` (`<`, `≤` are Mathlib's componentwise order); the lexicographic
-and colexicographic orders are `<ˡ`/`≤ˡ` and `<ᶜ`/`≤ᶜ` (`NumLean/Data/Prod/Order.lean`), and the position in
+and colexicographic orders are `<ˡ`/`≤ˡ` and `<ᶜ`/`≤ᶜ` (`NumLean/Index/Instances/Prod.lean`), and the position in
 the linearization is compared with `toFin i < toFin j`.
 
 ### Float64 bits and postulates
