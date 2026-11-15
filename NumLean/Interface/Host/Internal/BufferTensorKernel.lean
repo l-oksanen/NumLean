@@ -6,12 +6,12 @@ public import NumLean.Storage.BufferBuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Data.ArrayType.TensorKernel
+public import NumLean.Interface.Host.Internal.TensorKernel
 
 /-!
 # `TensorKernelOps (Buffer K) K`
 
-The generic instance `instTensorKernelOpsOfArrayType` (`NumLean/Data/ArrayType/TensorKernel.lean`)
+The generic instance `instTensorKernelOpsOfArrayType` (`NumLean/Interface/Host/Internal/TensorKernel.lean`)
 already serves `Buffer K`; this module adds a `Buffer`-specific instance on top of it, at default
 priority so that it wins over the generic instance (`priority := low`).
 
@@ -23,7 +23,7 @@ visits the offsets `0, 1, …, n - 1` in order) the map is `Buffer.mapInPlace f 
 is `Buffer.zipWithInPlace f xs.data ys.data`, with the layout of `ys` passing the same test. These
 are in place when the input `xs` is exclusive, and otherwise read `xs` and write into fresh
 uninitialised memory instead of copying `xs` first and overwriting the copy. Every other layout runs
-the strided walk loops of `NumLean/Data/ArrayType/StridedTensorKernel.lean`, which update `xs.data`
+the strided walk loops of `NumLean/Interface/Host/Internal/StridedTensorKernel.lean`, which update `xs.data`
 (a copy if `xs` is shared) element by element.
 
 The reductions write nothing, so `tensorMapMax` and `tensorMapSum` reuse the generic ones. The

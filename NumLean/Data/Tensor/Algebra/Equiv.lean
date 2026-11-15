@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
-public import NumLean.Data.ArrayType.TensorAlgebra
+public import NumLean.Interface.Host.Internal.TensorAlgebra
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Data.Tensor.Algebra.Internal.ProductEntries
 

@@ -1,14 +1,14 @@
 module
 
 public import NumLean.Interface.TensorType
-public import NumLean.Data.Tensor.LayoutWalk
+public import NumLean.Interface.Host.Internal.LayoutWalk
 
 /-!
 # Run-time bodies of the generic `TensorType` instance
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
-logical definitions in `NumLean/Data/ArrayType/TensorType.lean`. Offsets and strides are `USize`,
-read from the layouts by `Tensor.walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`: recursion on the
+logical definitions in `NumLean/Interface/Host/Internal/TensorType.lean`. Offsets and strides are `USize`,
+read from the layouts by `Tensor.walk2` (`NumLean/Interface/Host/Internal/LayoutWalk.lean`: recursion on the
 profile, no vector), whose bodies are the strided kernels below; bounds are `lcProof`: the layouts
 are in bounds by the hypotheses of the logical definitions, and arrays have fewer than
 `USize.size` elements at run time. The loops are `@[specialize]`d, so at a concrete storage

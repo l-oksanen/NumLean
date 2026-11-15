@@ -6,7 +6,7 @@ public import Tests.Util
 public meta import Tests.Util
 
 /-! The BLAS-1 kernels on the profile-specialized traversal (`Tensor.walk1`/`walk2`,
-`NumLean/Data/Tensor/LayoutWalk.lean`): `ArrayType.tensorSum`, `tensorDot`, `tensorAxpy`,
+`NumLean/Interface/Host/Internal/LayoutWalk.lean`): `ArrayType.tensorSum`, `tensorDot`, `tensorAxpy`,
 `tensorAxpySelf`, `tensorScal` and `tensorMul`, and the data-moving kernels `copySlice`,
 `copySliceSelf`, `swapSliceSelf` and `tensorScatterAdd` (a broadcast destination: repeated
 destinations accumulate in order), together with `layoutCount` and `layoutContiguous` against a

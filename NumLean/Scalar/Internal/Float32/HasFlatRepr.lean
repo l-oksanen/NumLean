@@ -14,9 +14,9 @@ public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
-public import NumLean.Data.ArrayType.TensorType
-public import NumLean.Data.ArrayType.TensorAlgebra
-public import NumLean.Data.ArrayType.TensorScatter
+public import NumLean.Interface.Host.Internal.TensorType
+public import NumLean.Interface.Host.Internal.TensorAlgebra
+public import NumLean.Interface.Host.Internal.TensorScatter
 
 /-! `HasDefaultFlatRepr Float32` with `Buffer Float32` storage and the tensor instances at it. Internal to `Scalar/Float32.lean`, which lists the instances. -/
 

@@ -15,9 +15,9 @@ public import NumLean.Scalar.Internal.Complex32.Basic
 public import NumLean.Scalar.Internal.Complex32.Algebra
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
-public import NumLean.Data.ArrayType.TensorType
-public import NumLean.Data.ArrayType.TensorAlgebra
-public import NumLean.Data.ArrayType.TensorScatter
+public import NumLean.Interface.Host.Internal.TensorType
+public import NumLean.Interface.Host.Internal.TensorAlgebra
+public import NumLean.Interface.Host.Internal.TensorScatter
 
 /-! `HasDefaultFlatRepr Complex32 (Buffer Complex32)`. Internal to `Scalar/Complex32.lean`, which lists the instances. -/
 

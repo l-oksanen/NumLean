@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.TensorType
-public import NumLean.Data.ArrayType.StridedTensorType
+public import NumLean.Interface.Host.Internal.StridedTensorType
 
 /-!
 # `TensorType` for every `ArrayType`
@@ -16,7 +16,7 @@ storage `Ks` of scalars `K` (`Buffer Float64`, `Array ℝ`, …) and is lawful f
   `Tensor.ofVector`; their laws are `Tensor.toVector_ofVector`.
 
 Every operation runs as an `unsafe` `USize` loop over `ArrayType.uget`/`uset`
-(`NumLean/Data/ArrayType/StridedTensorType.lean`), attached with `@[implemented_by]`. `copySlice` of two
+(`NumLean/Interface/Host/Internal/StridedTensorType.lean`), attached with `@[implemented_by]`. `copySlice` of two
 contiguous layouts (every axis of extent `≠ 1` has the product of the later extents as its stride) is
 instead one `ArrayType.copyRange`, a single `memcpy` for `Buffer`; the loop is the general case.
 -/

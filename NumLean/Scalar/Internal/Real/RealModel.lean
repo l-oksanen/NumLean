@@ -4,9 +4,9 @@ public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Scalar.Model
-public import NumLean.Data.ArrayType.TensorKernel
-public import NumLean.Data.ArrayType.TensorType
-public import NumLean.Data.ArrayType.TensorAlgebra
+public import NumLean.Interface.Host.Internal.TensorKernel
+public import NumLean.Interface.Host.Internal.TensorType
+public import NumLean.Interface.Host.Internal.TensorAlgebra
 
 /-! `RealModelOps ℝ (Array ℝ)` and `ComplexModelOps` at `ℂ`. Internal to `Scalar/Real.lean`, which lists the instances. -/
 

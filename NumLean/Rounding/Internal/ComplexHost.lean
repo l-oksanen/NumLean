@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.ArrayType.TensorAlgebra
+public import NumLean.Interface.Host.Internal.TensorAlgebra
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.Internal.ComplexLoopBounds

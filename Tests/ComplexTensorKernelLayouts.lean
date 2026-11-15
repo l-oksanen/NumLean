@@ -6,7 +6,7 @@ public import Tests.Util
 public meta import Tests.Util
 
 /-! The generic `ComplexTensorKernelOps` instance (a table over `ArrayType.tensorMap`, `tensorZip`,
-`tensorMapMax`, `tensorMapSum`, `NumLean/Data/ArrayType/TensorKernel.lean`) at
+`tensorMapMax`, `tensorMapSum`, `NumLean/Interface/Host/Internal/TensorKernel.lean`) at
 `Buffer Complex64`, called through the class
 (`ComplexTensorKernelOps.tensorMap (Ks := Buffer Complex64) …`, trees by `compile_kernel`), bit for
 bit (`Float64.toBits` of `re` and `im`; of the result for the real-valued reductions) against

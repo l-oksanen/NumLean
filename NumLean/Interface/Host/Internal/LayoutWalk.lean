@@ -10,7 +10,7 @@ public import NumLean.Loop
 
 `walk1`, `walk2` and `walk3` run over the index space of a shape with one, two and three layouts
 (strides into flat storage) for the `unsafe` tensor kernels behind `@[implemented_by]`
-(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`). They recurse on the profile (`Rank`), not on an
+(`NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean`). They recurse on the profile (`Rank`), not on an
 axis number, and read the extents and strides straight from the `HTuple`s: no `Vector`, no `Array`.
 
 * **Order.** The order of the logical `for_all` loops: leaves left to right, outer axes first, a

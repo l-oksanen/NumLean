@@ -69,7 +69,7 @@ descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
   l.stride.pushAllTo (l.offset.pushTo acc)
 
 /-- The offset of a layout as a `USize`, for the run-time strided kernels
-(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`). -/
+(`NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean`). -/
 @[inline] def Layout.offsetUSize {p : Rank} {src : Shape p} {n : Nat} (map : Layout src h(n)) :
     USize :=
   map.offset.toScalar.toUSize

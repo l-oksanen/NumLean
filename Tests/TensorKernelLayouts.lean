@@ -6,7 +6,7 @@ public import Tests.Util
 public meta import Tests.Util
 
 /-! The generic `TensorKernelOps` instance (`ArrayType.tensorMap`, `tensorZip`, `tensorMapMax`,
-`tensorMapSum`, `NumLean/Data/ArrayType/TensorKernel.lean`) at `Buffer Float`, on strided layouts,
+`tensorMapSum`, `NumLean/Interface/Host/Internal/TensorKernel.lean`) at `Buffer Float`, on strided layouts,
 bit for bit (`Float.toBits`) against
 
 * the `Vector` specifications (`Vector.tensorMap`, `Vector.tensorZip`, `Vector.tensorSum` of the

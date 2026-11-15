@@ -129,7 +129,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     equation, because the kernel classes carry no laws.
   - **Algebra** (`TensorType`, `TensorRingOps`, `TensorScatterAddOps`, `RealModelOps`,
     `ComplexModelOps`) is stated on `Tensor`. Every `ArrayType` gets generic low-priority instances
-    (`NumLean/Data/ArrayType/`), and `Complex64` additionally has native kernels
+    (`NumLean/Interface/Host/Internal/`), and `Complex64` additionally has native kernels
     (`NumLean/Data/Scalars/Complex64/`). Exact lawful instances exist only at `Array` storage
     (`instLawfulTensorRingOpsArray`); the float storages have rounding-error laws
     (`LawfulRoundingTensorRingOps`/`LawfulRoundingComplexTensorRingOps`: a-priori bounds valid for
@@ -168,9 +168,9 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     axis of extent `≠ 1` has the product of the later extents as its stride) and a nonempty shape
     is one `copyRange`; the strided element loop, run by `Tensor.walk2`, is the general case.
   - **BLAS-1 fast path.** The tensor kernels behind `@[implemented_by]`
-    (`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`, `StridedTensorType.lean`,
+    (`NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean`, `StridedTensorType.lean`,
     `TensorScatter.lean`) run the index space with `Tensor.walk1` and `Tensor.walk2`
-    (`NumLean/Data/Tensor/LayoutWalk.lean`): a recursion on the profile, specialized with
+    (`NumLean/Interface/Host/Internal/LayoutWalk.lean`): a recursion on the profile, specialized with
     `@[specialize body p]`, that reads extents and strides from the `HTuple`s with no `Vector` and
     no `Array`. Each has an `@[inline]` non-recursive entry, because a function in a mutual block is
     never inlined. The whole-tensor operations (`x + y`, `x - y`, `a • x`, `Axpy.axpy`,
@@ -198,7 +198,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     decisions (s1–s5).
   - **Element-wise kernels** (how to write them: [Element-wise code](#element-wise-code-tensormap)).
     `TensorKernelOps` (`Tensor.map`, `zipWith`, `mapMax`, `mapSum`) runs
-    on the same walks: `NumLean/Data/ArrayType/StridedTensorKernel.lean` has the loops
+    on the same walks: `NumLean/Interface/Host/Internal/StridedTensorKernel.lean` has the loops
     `mapStrided`, `zipStrided`, `mapSumStrided` and `mapMaxStrided`, `@[specialize]`d on the
     callback so that `f` is inlined (no closure, no float boxed, no `KernelExpr`:
     `Tests/TensorKernelIR.lean`). At `Buffer`, a layout that is the whole storage in order runs
@@ -333,7 +333,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - `Buffer.unsafeToByteArray` (`NumLean/Storage/Buffer.lean`): the bytes of a buffer without a
     copy. The run time keeps `NaN` payloads and the logic does not, so only code that computes on
     the decoded values may use it (the C kernels).
-  - `ArrayType.tensorOfData` (`NumLean/Data/ArrayType/StridedTensorType.lean`) and
+  - `ArrayType.tensorOfData` (`NumLean/Interface/Host/Internal/StridedTensorType.lean`) and
     `Complex64.ofBytesUnchecked`, `Complex64.elemCount`
     (`NumLean/Data/Scalars/Complex64/RealAction.lean`): build a `Tensor` with
     `size_data := lcProof`; the loop or kernel behind it keeps the size.
@@ -345,11 +345,11 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Storage/Internal/ByteReprElem.lean` (`ureadElemImpl`/`uwriteElemImpl`),
     `NumLean/Storage/Internal/ByteReprProd.lean` (the product `Impl`s),
     `NumLean/Storage/Buffer.lean`, `NumLean/Storage/BufferBuild.lean`,
-    `NumLean/Data/ArrayType/StridedTensorType.lean`,
-    `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
-    `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
+    `NumLean/Interface/Host/Internal/StridedTensorType.lean`,
+    `NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean`,
+    `NumLean/Interface/Host/Internal/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
     `mapSumStrided`/`mapMaxStrided` loops and the four `tensor*Impl` bodies, one set shared by
-    `TensorKernelOps` and `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
+    `TensorKernelOps` and `ComplexTensorKernelOps`; see the assumption below), `NumLean/Interface/Host/Internal/TensorScatter.lean`,
     `NumLean/Storage/Internal/BufferOps.lean`, `NumLean/Interface/Host/Internal/BufferTensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
@@ -642,14 +642,14 @@ in `R` from `0`) need `[LawfulComplexTensorKernelOps Ks K]`. As for the real ker
 and `tensorMapMax` and `tensorMapSum` (complex to `R`); each takes `f`, the tree and the two
 parameter vectors. The generic host instance `instComplexTensorKernelOpsOfArrayType` and its
 lawful instance `instLawfulComplexTensorKernelOpsOfArrayType` are in
-`NumLean/Data/ArrayType/TensorKernel.lean`, tables over the same kernel-free `ArrayType.tensorMap`,
+`NumLean/Interface/Host/Internal/TensorKernel.lean`, tables over the same kernel-free `ArrayType.tensorMap`,
 `tensorZip`, `tensorMapMax` and `tensorMapSum` as the real instance (the reductions at `R`). `ComplexModelOps` extends
 `ComplexTensorKernelOps` and `LawfulComplexModelOps` extends `LawfulComplexTensorKernelOps`;
 `Complex64`, `Complex32` and `ℂ` write no kernel field and get the kernels from the generic
 instance.
 
 **Host and device.** The host runs `f` in the shared strided loops `mapStrided`, `zipStrided`,
-`mapSumStrided` and `mapMaxStrided` (`NumLean/Data/ArrayType/StridedTensorKernel.lean`) and ignores
+`mapSumStrided` and `mapMaxStrided` (`NumLean/Interface/Host/Internal/StridedTensorKernel.lean`) and ignores
 the tree: no closure, no tree and no boxed float in the loop (`Tests/ComplexTensorKernelIR.lean`,
 an IR check in the build). Known leftover of the generic path: `Complex64.abs` is not inlined, so
 `cmapMax` of `cabs` builds one `Complex64` constructor per element (the pin allows exactly that

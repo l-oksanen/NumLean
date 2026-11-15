@@ -16,14 +16,6 @@ public import NumLean.Algebra.Ring
 public import NumLean.Algebra.VMul
 public import NumLean.Algorithms.LinearInterp
 public import NumLean.Algorithms.LogSumExp
-public import NumLean.Data.ArrayType
-public import NumLean.Data.ArrayType.StridedTensorAlgebra
-public import NumLean.Data.ArrayType.StridedTensorKernel
-public import NumLean.Data.ArrayType.StridedTensorType
-public import NumLean.Data.ArrayType.TensorAlgebra
-public import NumLean.Data.ArrayType.TensorKernel
-public import NumLean.Data.ArrayType.TensorScatter
-public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ByteRepr.Native
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.AdaptiveFloat.Det
@@ -78,7 +70,6 @@ public import NumLean.Data.Tensor.CopyInto
 public import NumLean.Data.Tensor.Gather
 public import NumLean.Data.Tensor.HasFlatRepr
 public import NumLean.Data.Tensor.KernelEntries
-public import NumLean.Data.Tensor.LayoutWalk
 public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.Map
 public import NumLean.Data.Tensor.MaxEntry
@@ -128,6 +119,14 @@ public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
+public import NumLean.Interface.Host.Internal.LayoutWalk
+public import NumLean.Interface.Host.Internal.StridedTensorAlgebra
+public import NumLean.Interface.Host.Internal.StridedTensorKernel
+public import NumLean.Interface.Host.Internal.StridedTensorType
+public import NumLean.Interface.Host.Internal.TensorAlgebra
+public import NumLean.Interface.Host.Internal.TensorKernel
+public import NumLean.Interface.Host.Internal.TensorScatter
+public import NumLean.Interface.Host.Internal.TensorType
 public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Interface.Spec.LayoutMapLemmas
 public import NumLean.Interface.Spec.TensorAlgebra

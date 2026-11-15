@@ -2,21 +2,21 @@ module
 
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
-public import NumLean.Data.ArrayType.StridedTensorType
-public import NumLean.Data.Tensor.LayoutWalk
+public import NumLean.Interface.Host.Internal.StridedTensorType
+public import NumLean.Interface.Host.Internal.LayoutWalk
 
 /-!
 # Run-time bodies of the generic `TensorRingOps` instance
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
-logical definitions in `NumLean/Data/ArrayType/TensorAlgebra.lean`. They port the earlier
+logical definitions in `NumLean/Interface/Host/Internal/TensorAlgebra.lean`. They port the earlier
 `Float64`-specific kernels to every storage:
 
 * Offsets and strides are `USize`; bounds are `lcProof` (the layouts are in bounds, and arrays
   have fewer than `USize.size` elements at run time).
 * The last axis is a count-down loop advancing the offsets by their strides (`…Strided`). The
   axes before it are run by `Tensor.walk1`/`walk2`/`walk3`
-  (`NumLean/Data/Tensor/LayoutWalk.lean`), which recurse on the profile and read the shape and the
+  (`NumLean/Interface/Host/Internal/LayoutWalk.lean`), which recurse on the profile and read the shape and the
   strides straight from the layout's `HTuple`s: at a literal profile the recursion unrolls and no
   array is built, and at rank 1 the call is the strided kernel alone. The matrix kernels nest the
   walks: `tensorGemv` walks the row group and, per row, the column group (`gemvRowsStrided`);

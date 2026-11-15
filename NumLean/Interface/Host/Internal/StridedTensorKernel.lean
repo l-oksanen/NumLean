@@ -1,17 +1,17 @@
 module
 
-public import NumLean.Data.ArrayType.StridedTensorType
+public import NumLean.Interface.Host.Internal.StridedTensorType
 public import NumLean.Scalar.ROps
-public import NumLean.Data.Tensor.LayoutWalk
+public import NumLean.Interface.Host.Internal.LayoutWalk
 
 /-!
 # Run-time bodies of the generic `TensorKernelOps` and `ComplexTensorKernelOps` instances
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
-logical definitions in `NumLean/Data/ArrayType/TensorKernel.lean`, one set for real and complex
+logical definitions in `NumLean/Interface/Host/Internal/TensorKernel.lean`, one set for real and complex
 scalars alike (`mapStrided`/`zipStrided` need only `ArrayType`, and the reductions are over any
 result type `R` with `Add`/`ROps`, `R = K` for real scalars). They are written like the loops
-of `NumLean/Data/ArrayType/StridedTensorAlgebra.lean` (`scalStrided`, `mulStrided`, `sumStrided`),
+of `NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean` (`scalStrided`, `mulStrided`, `sumStrided`),
 with the callback `f` in place of the fixed arithmetic:
 
 * The callback `f` is called directly. The run-time bodies take no kernel tree, parameters or

@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Interface.TensorScatter
-public import NumLean.Data.ArrayType.StridedTensorType
-public import NumLean.Data.Tensor.LayoutWalk
+public import NumLean.Interface.Host.Internal.StridedTensorType
+public import NumLean.Interface.Host.Internal.LayoutWalk
 
 /-!
 # `TensorScatterAddOps` for every `ArrayType`
@@ -10,7 +10,7 @@ public import NumLean.Data.Tensor.LayoutWalk
 Ordered scatter-add: the logical definition is the `Vector` fold `Vector.tensorScatterAdd` run
 through `Tensor.toVector`/`Tensor.ofVector`. At run time it is an `unsafe` `USize`-stride loop over
 `ArrayType.uget`/`uset` (`@[implemented_by]`), a port of the earlier `Float64`-specific kernel: the
-axes before the last are run by `Tensor.walk2` (`NumLean/Data/Tensor/LayoutWalk.lean`, outer axes
+axes before the last are run by `Tensor.walk2` (`NumLean/Interface/Host/Internal/LayoutWalk.lean`, outer axes
 first), the last axis is a count-down loop advancing both offsets by their strides, so destinations that are visited several
 times are updated left to right, in the traversal order of the specification.
 

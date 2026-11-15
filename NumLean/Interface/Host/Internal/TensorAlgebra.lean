@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
-public import NumLean.Data.ArrayType.StridedTensorAlgebra
+public import NumLean.Interface.Host.Internal.StridedTensorAlgebra
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!
@@ -16,7 +16,7 @@ reductions on `Tensor.toVector`; the scalar constants `0` of the accumulators ar
 per call, outside the loops.
 
 Every operation runs as an `unsafe` `USize`-stride loop over `ArrayType.uget`/`uset`
-(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`), attached with `@[implemented_by]`; the loops
+(`NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean`), attached with `@[implemented_by]`; the loops
 visit the elements in the order of the `for_all` loops, so they add in the same order.
 
 `tensorGemm` is batched: the batch shape is the first factor of the source of all three layouts

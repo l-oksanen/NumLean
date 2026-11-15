@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Interface.TensorKernel
-public import NumLean.Data.ArrayType.StridedTensorKernel
+public import NumLean.Interface.Host.Internal.StridedTensorKernel
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
@@ -16,7 +16,7 @@ mapped vector) and the `Fin.foldl` of `ROps.max` over `f`, run through `Tensor.t
 `Tensor.ofVector`, so each refinement law is `Tensor.toVector_ofVector` or `rfl`. The reductions
 take a result type `R`: `R = K` for the real instance, the real scalar of `K` for the complex one.
 At run time each operation is an `unsafe` strided loop that calls `f` directly
-(`NumLean/Data/ArrayType/StridedTensorKernel.lean`), attached with `@[implemented_by]`.
+(`NumLean/Interface/Host/Internal/StridedTensorKernel.lean`), attached with `@[implemented_by]`.
 
 The two class instances (`instTensorKernelOpsOfArrayType`,
 `instComplexTensorKernelOpsOfArrayType`) are tables over these definitions: they drop the kernel

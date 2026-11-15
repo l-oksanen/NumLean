@@ -24,7 +24,6 @@ set -euo pipefail
 declare -A HAND_KEPT=(
     [NumLean/Meta.lean]="lists modules below the HierarchyGraph and Visualize umbrellas; omits Meta.Deriving.Algebra and Meta.ExposedProxyType"
     [NumLean/Tactic/ApplyRuleSets.lean]="imports only ApplyRuleSets.Elab, which pulls in Attr, Core, RuleProc and Types"
-    [NumLean/Data/ArrayType.lean]="omits the Kernel modules (StridedTensorKernel, TensorKernel); the rounding host proofs are Rounding/Internal/Host and Rounding/Internal/ComplexHost"
     [NumLean/Data/Tensor.lean]="lists Tensor.Algebra.* explicitly, omits Tensor.Append and Tensor.ComplexMap"
     [NumLean/Data/Tensor/Algebra.lean]="omits ViewMatMul"
     [NumLean/Meta/Visualize.lean]="omits Visualize.JavaScript"
