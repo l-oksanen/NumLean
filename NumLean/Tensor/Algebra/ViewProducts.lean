@@ -17,7 +17,9 @@ The products of views at the layouts of their operands, as the kernels `tensorGe
   `batchMatMul`: the products into a fresh dense tensor;
 * the `VMul` instances of `*ᵥ` for the pairs (view, view), (tensor, view) and (view, tensor).
 
-At the identity views of tensors they are the `Tensor` products (`Tensor/Algebra/ViewProductsLemmas.lean`).
+At the identity views of tensors they are the `Tensor` products (`Tensor/Algebra/ViewProductsLemmas.lean`),
+in exact arithmetic only: the float storages have no such equation, because the kernel classes carry no
+laws.
 -/
 
 @[expose] public section

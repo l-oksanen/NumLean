@@ -36,7 +36,11 @@ variable {X : Type u} {I : Type v}
 /-- The number of scalar components of a `Tensor X I` with `nI` indices and `nX` components per
 element: `nI * nX`, but `nI` itself when `nX = 1`, by definition. So the length of a tensor of
 scalars is `nI` (`Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I] × Float64^[J] ↦ nI + nJ`)
-and numerals evaluate. -/
+and numerals evaluate. A nested `Tensor (Float64^[J]) I` has length `flatLength nI nJ`, equal to `nI * nJ`
+by `flatLength_eq_mul` and not by `rfl`; a length written `n * 1` does not match in instance search.
+Neither `flatLength_one` nor `flatLength_eq_mul` is `@[simp]`: a simp rewrite of `flatLength nJ 1` in
+the instance index would stop the entry lemmas (`Tensor.getElem_ofFn`, …) from matching on tensors of
+tensors. The tensor's own `size_data` is `nI * nX`; `Tests/Storage/FlatLength.lean` checks the lengths. -/
 def flatLength (nI : Nat) : Nat → Nat
   | 1 => nI
   | nX => nI * nX
