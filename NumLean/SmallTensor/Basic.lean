@@ -20,6 +20,13 @@ with the bare fields the scalar `R` is not determined by the argument (`SmallTen
 `SmallTensorOps.ofFn fun i => …` has a stuck instance problem. The wrappers unify `SmallTensor R s` with
 the argument's type first, which assigns `R`.
 
+`const` is a field, and not `ofFn fun _ => c`, because the generated `ofFn` applies its component function
+under an `inline` marker, which the compiler rejects once the function is a constant (see `Ops.lean`). The
+laws are default proofs `by intros; rfl`, as for the other `XOps` classes: they hold for floats. There is
+no generic instance of `SmallTensorOps` for every scalar: `Rs` is an `outParam` of `R`, so the family is a
+function of the scalar and each scalar has its own instance. Generic code needs only
+`{Rs} [SmallTensorOps R Rs]` and the scalar classes it uses.
+
 The instances of `SmallTensor` that a reader should know, each in its file:
 
 * `SmallTensorOps` per scalar: `ℝ` (`Internal/Scalars/Real.lean`), `ℚ` (`Internal/Scalars/Rat.lean`),

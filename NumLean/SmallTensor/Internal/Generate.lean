@@ -55,6 +55,18 @@ has no writer field): one `ArrayType.uset` per component at a covered shape, the
 scalar, left-associated, unrolled up to `maxVectorLength` (the longest covered vector) and a
 `Fin.foldl` loop above.
 
+The representation is a generated structure with one scalar field per component because `@[unbox]` has no
+effect on structures with several fields: the compiler does not unbox them.
+
+A new scalar is one module: import this file, an `ArrayType Ks R` storage and the scalar's `ByteRepr`, and
+call `generate_small_tensor_family` for it (`Internal/Scalars/Float32.lean` is three lines). Everything
+generic (the operations, the instances, the laws) applies to it at once; add the scalar to the IR tests if
+its compiled code is to be checked. `coveredShapes` is the only place where the covered set is decided, and
+`maxVectorLength` is the longest covered vector, the unrolling limit of the sums.
+
+Do not raise the heartbeat limit for a generic definition: restructure it (as `ddot` goes through a row
+vector).
+
 All generated references to the scalar, the storage, the library and the generated declarations
 are fully qualified, so no namespace or `open` of the call site captures them. Every application of
 a component function is `inline (f …)`: without it the function, used several times, is
