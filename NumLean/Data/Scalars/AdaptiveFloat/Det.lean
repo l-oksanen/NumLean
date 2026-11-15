@@ -1,7 +1,8 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat.InputRange
-public import NumLean.Data.Scalars.AdaptiveFloat.Scalar
+public import NumLean.Scalar.AdaptiveFloat.InputRange
+public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
 public import NumLean.Data.SmallTensor.Map
 public import NumLean.Data.SmallTensor.Perm
 @[expose] public section

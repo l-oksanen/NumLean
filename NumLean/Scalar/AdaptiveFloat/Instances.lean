@@ -1,16 +1,18 @@
 module
 
-public import NumLean.Data.SmallTensor.Exact
-public import NumLean.Data.Scalars.AdaptiveFloat.Mul
+public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Algebra.Ring
 @[expose] public section
 
 /-!
-# `AdaptiveFloat F` as a scalar of `SmallTensor`
+# Scalar instances of `AdaptiveFloat F`
+
+Tier 2: the instances of the type `AdaptiveFloat F` of `NumLean/Scalar/AdaptiveFloat.lean`.
 
 The notation instances `0 1 + - * -` (the operations `sum`, `neg`, `sub`, `mul`), `ToReal` with
-`toReal = eval`, `RingOps` and the `SmallTensorOps` family, so that `SmallTensor.det` and `SmallTensor.perm`
-run at `SmallTensor (AdaptiveFloat F) h(n, n)`.
+`toReal = eval` and `RingOps`, so that `SmallTensor.det` and `SmallTensor.perm` run at
+`SmallTensor (AdaptiveFloat F) h(n, n)` once the `SmallTensorOps` instance of
+`NumLean/Data/Scalars/AdaptiveFloat/SmallTensorOps.lean` is in scope.
 
 `RingOps (AdaptiveFloat F)` has data fields only (the class carries no laws): the `Nat`, `Int`
 casts, `nsmul`, `npow` and `zsmul` are given by Mathlib's recursors (`Nat.binCast`, `nsmulRec`,
@@ -68,14 +70,5 @@ omit [IEEEBinary F] in
 theorem zero_add_eq (f : AdaptiveFloat F) : (0 : AdaptiveFloat F) + f = f := sum_empty_left f
 
 end AdaptiveFloat
-
-namespace SmallTensor
-
-/-- Tensors of `AdaptiveFloat F`: an `Array` of packed values. -/
-instance instSmallTensorOpsAdaptiveFloat {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] :
-    SmallTensorOps (AdaptiveFloat F) (fun s => SmallTensor.Packed (Array (AdaptiveFloat F)) s.numel) :=
-  SmallTensor.packedOps (Array (AdaptiveFloat F))
-
-end SmallTensor
 
 end NumLean

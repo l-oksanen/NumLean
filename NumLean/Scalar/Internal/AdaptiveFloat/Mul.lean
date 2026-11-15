@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat.Sum
+public import NumLean.Scalar.Internal.AdaptiveFloat.Sum
 @[expose] public section
 
 /-!

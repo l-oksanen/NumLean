@@ -329,6 +329,13 @@ tree recorded.
   `add_spec_of_*` and `mul_spec` call; `mulF_spec` and `mul_spec` are the `Internal.DoubleDouble` namesakes
   of `Internal/DoubleDouble/Mul.lean`.
 - `abs_twoSum_snd_le` is placed in `Internal/DoubleDouble/Add.lean`.
+- `InputRange` is tier 2 as a whole (`SupportsDegree`, `detMagExp` and `detSize` included).
+- The `SmallTensorOps` instance of `AdaptiveFloat F` and `Det.lean` wait in `Data/Scalars/AdaptiveFloat/`
+  (`SmallTensorOps.lean`, `Det.lean`) for Phase 6; `Scalar/AdaptiveFloat/Instances.lean` does not import
+  `SmallTensor`.
+- G13 placements: the list models `growAll`, `scaleParts`, `mulFold`, `mulExponent`, `TwoProdOK` and the
+  `twoProd` facts `abs_fst_add_abs_snd_twoProd_le` and `mul_eq_zero_or_exactProductBound_le_of_onGrid` stay in
+  `Scalar/Internal/AdaptiveFloat/{Sum,Mul}.lean` with the proofs that use them.
 
 ## Phase 3: `Index/` and `Loop/`
 

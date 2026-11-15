@@ -1,12 +1,32 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat
+public import NumLean.Scalar.AdaptiveFloat
+public import NumLean.Scalar.AdaptiveFloat.InputRange
+public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.Scalar.AdaptiveFloat.Within
+public import NumLean.Scalar.Internal.AdaptiveFloat.Check
+public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
+public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
+public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
+public import NumLean.Scalar.Internal.AdaptiveFloat.Sum
+public import NumLean.Data.Scalars.AdaptiveFloat.Det
+public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
 public import NumLean.Data.SmallTensor.Notation
 public import NumLean.Data.SmallTensor.Det
 public import NumLean.Data.SmallTensor.Perm
 public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Rounding.Instances
-public meta import NumLean.Data.Scalars.AdaptiveFloat
+public meta import NumLean.Scalar.AdaptiveFloat
+public meta import NumLean.Scalar.AdaptiveFloat.InputRange
+public meta import NumLean.Scalar.AdaptiveFloat.Instances
+public meta import NumLean.Scalar.AdaptiveFloat.Within
+public meta import NumLean.Scalar.Internal.AdaptiveFloat.Check
+public meta import NumLean.Scalar.Internal.AdaptiveFloat.Grow
+public meta import NumLean.Scalar.Internal.AdaptiveFloat.Mul
+public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sign
+public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sum
+public meta import NumLean.Data.Scalars.AdaptiveFloat.Det
+public meta import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
 public meta import NumLean.Data.SmallTensor.Notation
 public meta import NumLean.Data.SmallTensor.Det
 public meta import NumLean.Data.SmallTensor.Perm
@@ -14,7 +34,7 @@ public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Rounding.Instances
 
 /-!
-# Tests of `NumLean.Scalar.AdaptiveFloat` and `NumLean.Data.Scalars.AdaptiveFloat` (`Grow`, `Sign`, `Check`)
+# Tests of `NumLean.Scalar.AdaptiveFloat` and `NumLean.Scalar.Internal.AdaptiveFloat` (`Grow`, `Sign`, `Check`)
 
 `ofFloat a` has one component for a nonzero `a` (a subnormal included) and none for `0.0` and
 `-0.0`; `grow` adds a float exactly (`1 + 1e-30` has two components, `x + (-x)` none). The exact value, read through `evalRat`, is the value of `a`. At `Float` and `Float32`.

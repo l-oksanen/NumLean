@@ -52,11 +52,10 @@ Where the rest is:
 * `Scalar/AdaptiveFloat/`: the side conditions, `Within` (with `ProductExact`, `FitsMargin`,
   `GrowBudget`) and `InputRange`.
 * `Scalar/AdaptiveFloat/Instances.lean`: the scalar instances (`0 1 + - *`, `ToReal`, `RingOps`).
-* `Data/Scalars/AdaptiveFloat/`: the determinant parts, which wait for the `SmallTensor` move.
-
-The exactness theorems, `Within`, `InputRange` and the instances are in
-`Data/Scalars/AdaptiveFloat/{Grow,Sign,Check,Sum,Mul,Within,InputRange,Scalar}.lean` until they reach
-the files above.
+* `Scalar/Internal/AdaptiveFloat/`: the loops (`Loops.lean`) and the proofs of the exactness
+  theorems (`Grow`, `Sign`, `Check`, `Sum`, `Mul`).
+* `Data/Scalars/AdaptiveFloat/`: the `SmallTensorOps` instance and the determinant theorems
+  (`SmallTensorOps.lean`, `Det.lean`), which wait for the `SmallTensor` move.
 -/
 
 namespace NumLean

@@ -1,10 +1,12 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat.Grow
+public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 @[expose] public section
 
 /-!
 # The validity predicate `Within` and its side conditions
+
+Tier 2: statements about the type `AdaptiveFloat F` of `NumLean/Scalar/AdaptiveFloat.lean`.
 
 The exact arithmetic of `AdaptiveFloat F` holds for values that are bounded in
 magnitude and live on a grid. This file defines that predicate and the three named side conditions

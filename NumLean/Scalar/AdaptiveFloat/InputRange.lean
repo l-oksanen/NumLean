@@ -1,11 +1,13 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat.Within
+public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Rounding.Internal.IEEE.OfBits
 @[expose] public section
 
 /-!
 # Valid inputs of the exact scalar
+
+Tier 2: statements about the type `AdaptiveFloat F` of `NumLean/Scalar/AdaptiveFloat.lean`.
 
 An `InputRange` is a grid exponent `g` and a magnitude exponent `U`. An input float `x` is valid for
 it (`ValidInput`) when it is finite, `|x| ≤ 2 ^ U` and `x` is a multiple of `2 ^ g`. A valid input

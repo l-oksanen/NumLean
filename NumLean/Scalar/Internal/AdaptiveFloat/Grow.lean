@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Scalar.AdaptiveFloatLemmas
-public import NumLean.Data.Scalars.AdaptiveFloat.Sign
+public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
 @[expose] public section
 
 /-!

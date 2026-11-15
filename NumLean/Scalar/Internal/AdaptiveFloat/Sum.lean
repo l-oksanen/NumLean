@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat.Within
+public import NumLean.Scalar.AdaptiveFloat.Within
 @[expose] public section
 
 /-!
