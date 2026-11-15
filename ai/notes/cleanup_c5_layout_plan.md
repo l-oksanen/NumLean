@@ -1123,6 +1123,10 @@ Tactic/GetTensorElem.lean 37, GetTensorElemInit.lean 20      from `Index/Interna
   loops and one wrapper, fma 55, small-tensor FEM 3, P2P 2, none with a violation).
 - **Left for later phases.** `NumLean/Interfaces/README.md` is still the old layout, with the `SmallTensor` section updated to the new
   paths; Phase 7 moves it. Tests keep their names (`Tests/SmallTensor*.lean`); Phase 7 moves them into `Tests/SmallTensor/`.
+- **Docstring nits left by the gate** (comments only, for the Phase 7 stale-reference pass): `SmallTensor/RealSpec.lean` (line 17) says the
+  generic laws are in `Equiv.lean` and `Det.lean`, they are in `LinAlgLemmas.lean` and `DetLemmas.lean`; `Internal/AdaptiveFloatDet.lean`
+  (line 20) says it serves `Det.lean` and `Perm.lean`, it serves `DetLemmas.lean`; the heading of the "bridge to `ℝ`" section in
+  `Tests/SmallTensorExact.lean` (line 37) names `Map.lean`, but the `map_det`… lemmas it tests are in `MapLemmas.lean`.
 
 ## Phase 7: Tests, umbrellas, map, check
 
@@ -1136,7 +1140,7 @@ Tactic/GetTensorElem.lean 37, GetTensorElemInit.lean 20      from `Index/Interna
 - **`scripts/lint-layout.sh`**: reports tier-1 files over 300 lines, tier-2 files over 500, and files outside
   `Internal/` and `Mathlib/` with a proof longer than 25 lines. It prints a report and does not fail the build.
 - **Stale references.** Re-run the old-path grep over `.lean`, `.md`, `.sh`, `.py`, `.json` (outside `ai/notes`) once
-  the last move is done, and replace the three "design rule N" declaration docstrings of `Algebra/` by the property
+  the last move is done, fix the three Phase 6 docstring nits (`### Done (Phase 6)`), and replace the three "design rule N" declaration docstrings of `Algebra/` by the property
   they refer to. Known leftover from Phase 4: `NumLean/Interfaces/README.md` (line 79) still says "`InPlace.lean` has
   `Buffer.uninit`, …"; it is now `Storage/BufferBuild.lean`.
 - This note: `## Not split`, `## Downstream imports`, `## IEEE pieces used outside rounding`, and the table "topic:
