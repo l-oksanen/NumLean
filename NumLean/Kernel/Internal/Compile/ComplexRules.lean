@@ -2,8 +2,8 @@ module
 
 public import NumLean.Kernel.ComplexExpr
 public import NumLean.Kernel.Internal.Register
-public import NumLean.Kernel.Compile
 public import NumLean.Kernel.Internal.Compile.Meta
+public import NumLean.Kernel.Internal.Compile.Rules
 
 /-!
 # `compile_kernel` rules for complex kernels
@@ -38,11 +38,11 @@ transparency, the parameters are compared syntactically.
 `compile_kernel` (`evalCompileKernel`) also handles these goals under binders the elaborator has
 closed (a `fun c =>`, a `do` loop, `have`, `let`), as for `IsKernel`.
 
-The rule procedures are short calls of the meta helpers of `Kernel/CompileMeta.lean`, shared with
-`Kernel/Compile.lean`.
+The rule procedures are short calls of the meta helpers of `Kernel/Internal/Compile/Meta.lean`, shared with
+`Kernel/Internal/Compile/Rules.lean`.
 
 Callers need the `meta` import of this module, which `NumLean.Kernel` provides (see
-`Kernel/Compile.lean`).
+`Kernel/Internal/Compile/Rules.lean`).
 -/
 
 @[expose] public section

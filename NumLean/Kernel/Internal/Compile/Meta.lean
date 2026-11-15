@@ -5,8 +5,8 @@ public import Mathlib.Data.Fin.VecNotation
 /-!
 # Meta helpers of the `compile_kernel` rules
 
-The helpers shared by the rule procedures of `Kernel/Compile.lean` (`KernelExpr`) and
-`Kernel/ComplexCompile.lean` (`ComplexKernelExpr`, `RealKernelExpr`), so that each rule procedure is
+The helpers shared by the rule procedures of `Kernel/Internal/Compile/Rules.lean` (`KernelExpr`) and
+`Kernel/Internal/Compile/ComplexRules.lean` (`ComplexKernelExpr`, `RealKernelExpr`), so that each rule procedure is
 a short call:
 * `isKernelLiteral`: the syntactic test for a numeric literal;
 * `collectParamsOfTypes`, `assignParamVector`, `collectKernelParams`: the collection rule, which

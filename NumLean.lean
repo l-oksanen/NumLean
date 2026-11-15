@@ -147,6 +147,8 @@ public import NumLean.Kernel
 public import NumLean.Kernel.CExpr
 public import NumLean.Kernel.Compile
 public import NumLean.Kernel.Internal.Compile.Meta
+public import NumLean.Kernel.Internal.Compile.Rules
+public import NumLean.Kernel.Internal.Compile.Tactic
 public import NumLean.Kernel.ComplexCExpr
 public import NumLean.Kernel.Internal.Compile.ComplexRules
 public import NumLean.Kernel.ComplexExpr

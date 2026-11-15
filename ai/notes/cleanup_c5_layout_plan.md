@@ -863,6 +863,11 @@ Workflow-step-build: changed
   `Kernel/ComplexCExpr` (C printers). `Kernel/Internal/Register`, `Kernel/Internal/Compile/{Meta,ComplexRules}`.
   `NumLean/Kernel.lean` is the generated topic umbrella and the import entry point of `compile_kernel` (it keeps the
   `public meta import`s of `Kernel.Compile` and `Kernel.Internal.Compile.ComplexRules`).
+- **`compile_kernel` cut.** The tactic driver (`CompileKernelGoalArgs`, `compileKernelGoalArgs?`, `evalCompileKernel`) is a
+  fourth internal file `Kernel/Internal/Compile/Tactic.lean`, next to the tree's `Internal/Compile/{Meta,Rules,ComplexRules}`
+  (`Rules` holds the `KernelExpr` rules and no longer imports `ComplexExpr`); the tier-1 `Kernel/Compile.lean` holds only the
+  `compile_kernel` syntax and its documentation, and publicly imports `Tactic`, `Rules` and `ComplexRules`. The umbrella
+  `NumLean/Kernel.lean` `public meta import`s `Compile`, `Tactic`, `Rules` and `ComplexRules`.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 
