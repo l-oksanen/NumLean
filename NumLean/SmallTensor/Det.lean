@@ -1,8 +1,8 @@
 module
 
-public import NumLean.SmallTensor.LinAlgLemmas
 public import NumLean.SmallTensor.Internal.Sum
-public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
+public import NumLean.SmallTensor.Notation
+public import NumLean.SmallTensor.Ops
 
 /-!
 # The determinant and the inverse of `SmallTensor R h(n, n)`, for every `n`
@@ -15,8 +15,8 @@ public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 * `detFn n a` is the recursion on the component function `a : Fin n → Fin n → R`:
   `detFn 0 a = 1`, `detFn 1 a = a 0 0`, and
   `detFn (n + 2) a = unrolledAltSum fun j => a 0 j * detFn (n + 1) (minor of a at column j)`.
-  It is the value of `det` for every `n`, and its law is `detFn_eq_det`: under `[CommRing R]` it is
-  `Matrix.det`.
+  It is the value of `det` for every `n`, and its law is `detFn_eq_det` (`DetLemmas.lean`): under
+  `[CommRing R]` it is `Matrix.det`.
 * The compiler does not unroll the recursion at a literal `n`: a recursive declaration is inlined
   only if it is `@[inline_if_reduce]` and its argument is a constructor application, and a `Nat`
   literal is not one. So `det` goes through `detUnrolled`, a dispatch on `n` whose branches for
@@ -34,10 +34,12 @@ counts of the closed forms (`Tests/SmallTensorDet.lean`). Evaluation order: the 
 first row, `((A₀₀ M₀₀ - A₀₁ M₀₁) + A₀₂ M₀₂) - …`, each minor `Mᵢⱼ` expanded the same way.
 
 `SmallTensor.inv A` is the adjugate times `1 / det A`, its cofactors computed by the same `detUnrolled`
-on minors read from `A`, so no minor `SmallTensor` is built either. Its laws are under `[Field R]`:
+on minors read from `A`, so no minor `SmallTensor` is built either. Its laws are in `DetLemmas.lean`, under `[Field R]`:
 `matrixEquiv_inv` (`matrixEquiv A.inv = (matrixEquiv A)⁻¹`, with no hypothesis, as `1 / 0 = 0` and
 `Ring.inverse 0 = 0`), and `matrixEquiv_matMul_inv`, `matrixEquiv_inv_matMul` for `det A ≠ 0`. At `Float64`,
 `h(2, 2)` and `h(3, 3)`, `inv` is straight-line code with one constructor and one division.
+
+The exact laws of `det` (`det_eq_det`) and `inv` (`matrixEquiv_inv`) are in `DetLemmas.lean`.
 -/
 
 @[expose] public section
@@ -153,81 +155,6 @@ theorem det_eq_detFn (A : SmallTensor R h(n, n)) : A.det = detFn n fun i j => A[
   detUnrolled_eq_detFn _
 
 end Dispatch
-
-/-! ### Exact laws -/
-
-section Exact
-
-variable [CommRing R]
-
-/-- Under `[CommRing R]`, `detFn n a` is the determinant of the matrix `a`. -/
-theorem detFn_eq_det : ∀ {n : Nat} (a : Fin n → Fin n → R), detFn n a = (Matrix.of a).det
-  | 0, a => by simp [detFn]
-  | 1, a => by simp [detFn, Matrix.det_unique]
-  | n + 2, a => by
-    rw [detFn, unrolledAltSum_eq_sum, Matrix.det_succ_row_zero]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [detFn_eq_det, mul_assoc]
-    rfl
-
-/-- Under `[CommRing R]`, `det A` is the determinant of the Mathlib matrix of `A`. -/
-theorem det_eq_det (A : SmallTensor R h(n, n)) : A.det = (matrixEquiv A).det := by
-  rw [det_eq_detFn, detFn_eq_det]
-  rfl
-
-end Exact
-
-/-! ### The inverse -/
-
-section Inverse
-
-variable [Field R]
-
-/-- The sign of the cofactor at `(i, j)`, `r` or `-r` by the parity of `i + j`. -/
-theorem ite_parity_eq (i j : Nat) (r : R) :
-    (if (i + j) &&& 1 = 0 then r else -r) = (-1) ^ (j + i) * r := by
-  rw [Nat.and_one_is_mod, Nat.add_comm i j]
-  rcases Nat.even_or_odd (j + i) with h | h
-  · simp [Nat.even_iff.mp h, h.neg_one_pow]
-  · simp [Nat.odd_iff.mp h, h.neg_one_pow]
-
-/-- Under `[Field R]`, `inv A` is the inverse of the Mathlib matrix of `A` (`0` if `A` is singular,
-like `A⁻¹`, since `1 / 0 = 0`). -/
-theorem matrixEquiv_inv (A : SmallTensor R h(n, n)) : matrixEquiv A.inv = (matrixEquiv A)⁻¹ := by
-  rw [Matrix.inv_def, Ring.inverse_eq_inv', ← det_eq_det]
-  match n, A with
-  | 0, A => exact Subsingleton.elim _ _
-  | 1, A =>
-    ext i j
-    fin_cases i; fin_cases j
-    simp [inv, Matrix.adjugate_fin_one]
-  | n + 2, A =>
-    ext i j
-    rw [Matrix.smul_apply, Matrix.adjugate_fin_succ_eq_det_submatrix]
-    simp only [inv, matrixEquiv_apply, getElem_ofFn2, Fin.is_lt, Fin.eta, detUnrolled_eq_detFn,
-      detFn_eq_det, ite_parity_eq]
-    rw [smul_eq_mul, one_div]
-    have : (Matrix.of fun k l => A[succAboveNat j k, succAboveNat i l]) =
-        (matrixEquiv A).submatrix j.succAbove i.succAbove := by
-      ext k l; simp [succAboveNat_eq]
-    rw [this]
-    ring
-
-/-- For `A` with `det A ≠ 0`, `A (inv A)` is the identity. -/
-theorem matrixEquiv_matMul_inv (A : SmallTensor R h(n, n)) (h : A.det ≠ 0) :
-    matrixEquiv (A.matMul A.inv) = 1 := by
-  rw [matrixEquiv_mul, matrixEquiv_inv, Matrix.mul_nonsing_inv]
-  rw [← det_eq_det]
-  exact isUnit_iff_ne_zero.mpr h
-
-/-- For `A` with `det A ≠ 0`, `(inv A) A` is the identity. -/
-theorem matrixEquiv_inv_matMul (A : SmallTensor R h(n, n)) (h : A.det ≠ 0) :
-    matrixEquiv (A.inv.matMul A) = 1 := by
-  rw [matrixEquiv_mul, matrixEquiv_inv, Matrix.nonsing_inv_mul]
-  rw [← det_eq_det]
-  exact isUnit_iff_ne_zero.mpr h
-
-end Inverse
 
 end SmallTensor
 

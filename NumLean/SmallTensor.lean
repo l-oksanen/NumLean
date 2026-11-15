@@ -4,6 +4,7 @@ public import NumLean.SmallTensor.Basic
 public import NumLean.SmallTensor.Convert
 public import NumLean.SmallTensor.Cross
 public import NumLean.SmallTensor.Det
+public import NumLean.SmallTensor.DetLemmas
 public import NumLean.SmallTensor.Elementwise
 public import NumLean.SmallTensor.Equiv
 public import NumLean.SmallTensor.GetElemLemmas

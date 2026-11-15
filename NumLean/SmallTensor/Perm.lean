@@ -1,7 +1,6 @@
 module
 
 public import NumLean.SmallTensor.Det
-public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 
 /-!
 # The permanent of `SmallTensor R h(n, n)`, for every `n`
@@ -22,6 +21,8 @@ The value of `permFn` is the same recursion with `unrolledSum` (`permFn_add_two`
 
 Evaluation order: the expansion along the first row, `((A₀₀ M₀₀ + A₀₁ M₀₁) + A₀₂ M₀₂) + …`, each
 minor `Mᵢⱼ` expanded the same way.
+
+The exact laws, `perm_eq_permanent` and `perm_eq_sum_prod`, are in `DetLemmas.lean`.
 -/
 
 @[expose] public section
@@ -81,37 +82,6 @@ theorem perm_eq_permFn (A : SmallTensor R h(n, n)) : A.perm = permFn n fun i j =
   detUnrolled_eq_detFn _
 
 end Recursion
-
-/-! ### Exact laws -/
-
-section Exact
-
-variable [CommRing R]
-
-/-- Under `[CommRing R]`, `permFn n a` is the permanent of the matrix `a`. -/
-theorem permFn_eq_permanent {n : Nat} (a : Fin n → Fin n → R) :
-    permFn n a = (Matrix.of a).permanent :=
-  match n, a with
-  | 0, a => by simp [permFn_zero, Matrix.permanent_isEmpty]
-  | 1, a => by simp [permFn_one, Matrix.permanent_unique]
-  | n + 2, a => by
-    rw [permFn_add_two, unrolledSum_eq_sum, Matrix.permanent_succ_row_zero]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [permFn_eq_permanent]
-    rfl
-
-/-- Under `[CommRing R]`, `perm A` is the permanent of the Mathlib matrix of `A`. -/
-theorem perm_eq_permanent (A : SmallTensor R h(n, n)) : A.perm = (matrixEquiv A).permanent := by
-  rw [perm_eq_permFn, permFn_eq_permanent]
-  rfl
-
-/-- Under `[CommRing R]`, `perm A` is `∑ σ, ∏ i, A[i, σ i]`. -/
-theorem perm_eq_sum_prod (A : SmallTensor R h(n, n)) :
-    A.perm = ∑ σ : Equiv.Perm (Fin n), ∏ i : Fin n, A[(i : ℕ), (σ i : ℕ)] := by
-  rw [perm_eq_permanent, ← Matrix.permanent_transpose]
-  rfl
-
-end Exact
 
 end SmallTensor
 

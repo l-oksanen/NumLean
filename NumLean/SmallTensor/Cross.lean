@@ -1,6 +1,6 @@
 module
 
-public import NumLean.SmallTensor.Det
+public import NumLean.SmallTensor.DetLemmas
 public import NumLean.SmallTensor.LinAlgLemmas
 public import Mathlib.LinearAlgebra.CrossProduct
 

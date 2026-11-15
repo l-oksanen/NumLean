@@ -1,7 +1,6 @@
 module
 
-public import NumLean.SmallTensor.Det
-public import NumLean.SmallTensor.Perm
+public import NumLean.SmallTensor.DetLemmas
 public import NumLean.SmallTensor.LinAlg
 public import NumLean.SmallTensor.LinAlgLemmas
 public import NumLean.SmallTensor.Internal.Scalars.Real
