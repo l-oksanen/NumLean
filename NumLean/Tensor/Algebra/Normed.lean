@@ -86,7 +86,7 @@ private theorem reK_star_mul_self (a : K) :
 
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
-section BridgeDot
+section BridgeInner
 
 open scoped Bridge
 
@@ -129,18 +129,12 @@ private theorem toReal_re_inner_self (x : Tensor X I) :
   exact (map_sum (LawfulRCOps.reAddMonoidHom (R := R) (K := K)) _ _).trans
     (Finset.sum_congr rfl fun k _ => reK_star_mul_self _)
 
-end BridgeDot
-
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
 private theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
     toReal (RNorm.rnorm (R := R) x) =
       Real.sqrt (∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2) := by
   rw [rnorm_def, LawfulROps.toReal_sqrt]
   exact congrArg Real.sqrt (toReal_re_inner_self x)
-
-section BridgeNorm
-
-open scoped Bridge
 
 /-- The norm of the flat coordinates `flatEquiv x` in `ℓ²(Fin (nI * nX), K)` (bridged normed field
 `K`) is the tensor norm. -/
@@ -165,7 +159,7 @@ instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) wher
       (WithLp.toLp_injective 2).eq_iff] at h
     exact flatEquiv.injective h
 
-end BridgeNorm
+end BridgeInner
 
 /-- `‖x‖ := toReal (rnorm x)`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
 noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) :=
