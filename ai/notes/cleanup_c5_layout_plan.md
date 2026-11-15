@@ -870,7 +870,7 @@ Workflow-step-build: changed
   `NumLean/Kernel.lean` `public meta import`s `Compile`, `Tactic`, `Rules` and `ComplexRules`.
 - **Expression lemmas.** The `@[simp]` `rfl` equations `eval_*` and the `*_iff` lemmas are tier 2: `Kernel/ExprLemmas.lean`
   (16 `KernelExpr.eval_*`, `isKernel₁_iff`, `isKernel₂_iff`) and `Kernel/ComplexExprLemmas.lean` (10 + 18 `eval_*`,
-  `isComplexKernel₁_iff`, `isRealKernel₁_iff`). `Expr` (109 lines) and `ComplexExpr` (213) keep the inductives, `eval` and the
+  `isComplexKernel₁_iff`, `isRealKernel₁_iff`). `Expr` (113 lines) and `ComplexExpr` (216) keep the inductives, `eval` and the
   `Is*Kernel` predicates. The rule files, `Interface/{TensorKernel,ComplexTensorKernel}` and the tests import the lemma files.
 - **Single-topic tensor files.** `Data/Tensor/{Reshape,Append,Transpose,Gather,Scatter,Lookup,Ragged,HasFlatRepr}` moved whole to
   `Tensor/` (tier 1), `CopyInto` to `Tensor/Instances/CopyInto` (a routine instance, rule 4, as `Index/Instances/`),
@@ -881,7 +881,7 @@ Workflow-step-build: changed
   flat length of nested tensors that `Reshape`'s `curry`/`uncurry` and `SmallTensor/Convert` use. `readBlockImpl`/`readBlock`
   (an `@[implemented_by]` pair, rule 3) are in `Tensor/Internal/ReadBlock.lean`. `Tensor/Internal/` is the one tier-3 directory
   of the topic.
-- **`Data/Tensor/Basic.lean` cut.** Into `Tensor/Basic` (196 lines: structure, indexing, setting, `ext`, `replicate`, `ofFn`),
+- **`Data/Tensor/Basic.lean` cut.** Into `Tensor/Basic` (205 lines: structure, indexing, setting, `ext`, `replicate`, `ofFn`),
   `Tensor/Convert` (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`, `data_ext`, `equivFun`, `flatEquiv`),
   `Tensor/Internal/Flat` (`flat`, `ofFlat`, `uget`, `uset`, `flatEquiv_apply`) and `Tensor/BasicLemmas` (tier 2: the `head`/`last`
   simp lemmas, `LawfulSetElem`, `Inhabited` and `ToString` instances, the `Nat`/`Fin` index lemmas, the `atLayout` lemmas).
@@ -892,7 +892,7 @@ Workflow-step-build: changed
   (`getElem_set_eq`, `getElem_set_ne`). Every former importer of `Data.Tensor.Basic` now imports `Tensor.BasicLemmas` (the top of
   the chain, which keeps the closure including the instances and simp lemmas); narrowing them to `Basic` or `Convert` is left to
   the later steps that touch each file.
-- **`Data/Tensor/View.lean` cut.** Into `Tensor/View` (292 lines, tier 1: the three structures, the layouts, `extract`, `set`,
+- **`Data/Tensor/View.lean` cut.** Into `Tensor/View` (294 lines, tier 1: the three structures, the layouts, `extract`, `set`,
   `fill`, `toView`/`asView`/`mkView`, the operators, `View.dot`, `View.sum`), `Tensor/ViewLemmas` (tier 2: `index`, `data_toView`,
   `data_mkView`, `index_toView`, `getElem_extract`, `InjectiveView.getElem_set`/`getElem_set_ne` with their private helpers, and
   `InjectiveView.{add,sub}_{toView,tensor_toView}`; no later tier-1 body needs any of them) and `Tensor/Algebra/ViewProducts`
@@ -919,10 +919,10 @@ Workflow-step-build: changed
   flat-data laws of `0`, `1`, `+`, `-`, `•`, `axpy`, the instances `instLawfulModuleOps`, `instLawfulAxpy`,
   `instLawfulAddMonoidOps`, `instLawfulAddGroupOps`, `instAddMonoid`, `instAddCommGroup`, `instModule`, which the module
   docstring of the tier-1 `Ops.lean` lists one per line (rule 4), `dot_eq_sum_data`, `axpy_zero`, `dot_zero_right`,
-  `sum_fin_flat`); `Tensor/Algebra/Normed.lean` (tier 1, 283 lines: sections `Normed` and `NormedReal`, the normed,
+  `sum_fin_flat`); `Tensor/Algebra/Normed.lean` (tier 1, 291 lines: sections `Normed` and `NormedReal`, the normed,
   complete, `NormedSpace` and `InnerProductSpace` instances over a NumLean scalar, `toRn_*`, `norm_toRn`,
   `toRnIsometryEquiv`, with the private helpers; the 'Normed tier' design comment is its module docstring);
-  `Tensor/Algebra/NormedRCLike.lean` (a second tier-1 file, 122 lines, cut by topic because one normed file would have
+  `Tensor/Algebra/NormedRCLike.lean` (a second tier-1 file, 128 lines, cut by topic because one normed file would have
   about 370 lines: the instances over a Mathlib `RCLike` scalar, `instLawfulRNorm`, `instLawfulRNormInner`,
   `inner_eq_sum_inner`, `inner_eq_sum_star`, `norm_eq_sqrt_sum`); `Tensor/Algebra/NormedLemmas.lean` (tier 2: `dot_zero_left`,
   the two `toRnIsometryEquiv` simp lemmas, `dist_getElem_le_dist`, `continuous_getElem`). Instance bodies and their order
@@ -955,7 +955,7 @@ Workflow-step-build: changed
   closure is kept. `bucketBenchmark` builds and runs to completion after the cut (best of 8, N = 10⁶: `bucket?` 61.5 ns/key,
   `Bucketed.mkLinear?` 51.8 ns/key, `bucketCounts` 1.9, `bucketMaps` 7.6; no same-run baseline was taken, the earlier notes record
   `mkLinear?` between 40 and 75 ns/key on this machine depending on the clock).
-- **`NDArray` cut.** `Tensor/NDArray.lean` (147 lines, tier 1) keeps the structure, `mk?`, `emptyWithCapacity`, `pushShape`, `push`,
+- **`NDArray` cut.** `Tensor/NDArray.lean` (157 lines, tier 1) keeps the structure, `mk?`, `emptyWithCapacity`, `pushShape`, `push`,
   `append`, `toNDArray`, `NDArray.toTensor?`, `NDArray.withTensor`, `toTensor?_toNDArray` and `withTensor_eq_some`;
   `Tensor/NDArrayLemmas.lean` (tier 2) has the `@[simp]` equations, the failure and round-trip lemmas of `toTensor?`
   (`toNDArray_of_toTensor?_eq_some` with its proof inline: an `Internal` namesake would be an import cycle), the
@@ -967,6 +967,86 @@ Workflow-step-build: changed
   instances a reader should know (`Tensor/Basic` those of `BasicLemmas`, `HasFlatRepr` and `Instances/`; `Algebra/Normed` and
   `NormedRCLike` theirs), and the paragraph on the `meta` import of the rule procedures stands once, in `Kernel.lean`. The stale
   paths of the removed modules were replaced in the READMEs, tests, benchmarks and docstrings.
+- **Importers keep their closure with the top of a chain, not the narrowest module.** Every former importer of `Data.Tensor.Basic`
+  imports `Tensor.BasicLemmas`, of `Algebra.Lawful` `Tensor.Algebra.NormedLemmas`, of `Algebra.Equiv` and `BatchConjMatMul`
+  `Tensor.Algebra.ProductsLemmas`, of `Map` and `ComplexMap` `Tensor.Map` and `Tensor.MapLemmas`; narrowing is left to the later
+  phases that touch the importers (Phase 6 for `Algorithms/` and `SmallTensor/`). Tier 3 files over 300 lines were moved whole
+  (`Internal/Notation/Elab` 367, `Kernel/Internal/Compile/ComplexRules` 326); the one tier-2 file over 300 is
+  `Algebra/ViewProductsLemmas` (323, limit 500).
+- **No fix was needed in the final checks:** every command of the exit criterion passed on the first run, so no statement or
+  proof changed in the last two steps.
+
+### Done (Phase 5)
+
+Tree of `NumLean/Kernel/` and `NumLean/Tensor/` (lines from `wc -l`; tier 1 = the contract, tier 2 = lemma and instance files,
+tier 3 = `Internal/`):
+
+```
+Kernel.lean                   umbrella   38  the topic umbrella, public meta imports of the compile_kernel modules
+Kernel/
+  Expr.lean                   tier 1    113  KernelExpr, eval, IsKernel predicates
+  ComplexExpr.lean            tier 1    216  ComplexKernelExpr, RealKernelExpr, eval, IsComplexKernel predicates
+  Compile.lean                tier 1     62  the `compile_kernel` syntax and its documentation
+  CExpr 110, ComplexCExpr 88 (the C printers), ExprLemmas 84, ComplexExprLemmas 139                      tier 2
+  Internal/                   tier 3    813
+    Register 28; Compile/{Meta 177, Rules 170, ComplexRules 326, Tactic 112}
+Tensor/
+  Basic.lean                  tier 1    205  Tensor, get/set, ext, replicate, ofFn
+  Convert.lean                tier 1    155  ofVector/toVector, ofArray/toArray, atLayout, equivFun, flatEquiv
+  Reshape 135, Append 120, Transpose 72, Gather 47, Scatter 39, Lookup 125, Ragged 169, Bucket 152, NDArray 157,
+  HasFlatRepr 126, Map 139, MaxEntry 98, Notation 75 (declares nothing), View 294                         tier 1
+  Algebra/                    tier 1   1393
+    Equiv 173, Ops 151, Products 148, RealImag 44, ToRn 232, ViewProducts 226, Normed 291, NormedRCLike 128
+  BasicLemmas 95, MapLemmas 159, NDArrayLemmas 196, ViewLemmas 201                                        tier 2
+  Instances/{CopyInto 47, ScalarOf 30}                                                                    tier 2
+  Algebra/{Module 279, NormedLemmas 85, ProductsLemmas 216, ViewProductsLemmas 323}                       tier 2
+  Internal/                   tier 3   1676
+    Flat 138; KernelEntries 67; ReadBlock 44; RealAction 124; ProductEntries 241; BucketCertificate 256; BucketSort 85;
+    Notation/{Meta 86, Elab 367, Slice 268}
+```
+
+- **Tier 1** is 3,892 lines in 27 files (`Kernel/` 391 in 3, `Tensor/` 3,501 in 24; of the `Tensor/` files, `Algebra/` is 1,393
+  in 8); the largest are `Tensor/View.lean` (294) and `Tensor/Algebra/Normed.lean` (291), so no tier-1 file is over 300.
+  **Tier 2** is 2,052 lines in 14 files (`Kernel/` 421 in 4, `Tensor/` 1,631 in 10); no file is over 500. **Tier 3** is 2,489
+  lines in 15 files (`Kernel/Internal/` 813 in 5, `Tensor/Internal/` 1,676 in 10). With the umbrella `Kernel.lean` (38) it is 8,471
+  lines in 57 files.
+- **Files over 300 outside tier 1:** `Tensor/Internal/Notation/Elab.lean` (367) and `Kernel/Internal/Compile/ComplexRules.lean`
+  (326), tier 3, moved whole; `Tensor/Algebra/ViewProductsLemmas.lean` (323), tier 2, within the limit of 500 (see
+  `### Phase 5 decisions`). The cuts of this phase left in tier 1 only the exceptions recorded in `### Phase 5 decisions` (the four lemmas of
+  `Tensor/Basic.lean`, `extractImpl` in `Tensor/View.lean`); `Tensor/Map.lean` has no theorem, and the single-topic files moved whole keep
+  the lemmas that sit with their definitions.
+- **None of the source paths of the phase exists** (`Interfaces/Kernel/**`, `Data/Tensor/**`: `NumLean/Data/Tensor/` is deleted).
+  `NumLean/Interfaces/` holds only `README.md` (Phase 7 moves it); `NumLean/Data/` holds only `SmallTensor{,.lean}`, `Sigma.lean`,
+  `Scalars{,.lean}` and `ByteRepr/Native.lean`. No `.lean` file imports `NumLean.Data.Tensor*` or `NumLean.Interfaces.Kernel*`.
+- **Docstrings and paths.** Every file under `Kernel/` and `Tensor/` starts with a module docstring (before
+  `@[expose] public section`) with no plan, rule or phase vocabulary; a grep of `.lean`, `.md`, `.sh`, `.py` and `.json` outside
+  `ai/notes` and `perf` for the removed modules finds only legitimate names (`Tests.ViewMatMul`, `Tests.BatchConjMatMul`,
+  `Storage/HasFlatRepr/Lawful.lean`, `Scalar/Internal/*/ComplexModel.lean`, `Tests/ComplexModel.lean`).
+- Checks run at the end of the phase (in `.agentcall/cleanup-c5-layout-plan-phase`, commit `eab5143`): `lake build NumLeanAll
+  Tests` with no warnings (3,994 jobs); `lake test` (passes, ends with `tests done!`); `bash Tests/CodegenFixtures/run.sh`
+  (passes); `scripts/codegen_check.py` on the five `Benchmarks/CBaseline/*.spec.json` (the modules `Benchmarks.FmaBenchmark`,
+  `Benchmarks.DoubleDoubleBenchmark`, `Tests.AdaptiveFloatIR`, `Benchmarks.SmallTensor.FemQuad` and `P2P` built first, the last two
+  with their `:c.o.export` and `:c.o.noexport` targets): all five exit 0 with the counts of Phase 4 (adaptive float 19 functions,
+  double-double 10 loops and one wrapper, fma 55, small-tensor FEM 3, P2P 2, none with a violation).
+- **Kernel-map and GEMM benchmarks.** `kernelMapBenchmark` and `gemmBatchConjBenchmark` build and run with `--lines new` and
+  `--lines ref` (exit 0, lines in the `kernel n ns_per_op` format). `scripts/c_baseline.sh --rounds 8 --cpu 11` against
+  `Benchmarks/CBaseline/{kernel_map,gemm_batch_conj}.budget` (records appended to `perf/kernels/`, clean tree, all 8 rounds
+  gated, `ok: true`): `kernel_map` ratios new/ref `map_owned` 1.000 and 1.084 (n = 10³ and 10⁶, budget 1.1), `map_shared` 0.969
+  and 0.985 (1.1), `logsumexp` 0.717 and 0.814 (1.05), `softmax` 0.712 and 0.799 (1.05), `load_max` 4.12; `gemm_batch_conj` ratios
+  `bmm_small_f64` 0.898, `bmm_large_f64` 0.989, `conj_tn_f64` 0.984, `conj_nt_f64` 0.929, `matmul_f64` 0.830, `matmul_thin_f64`
+  0.800, `bmm_small_c64` 0.812, `bmm_large_c64` 0.985, `conj_tn_c64` 1.037 (budget 1.05), `conj_nt_c64` 0.967, `matmul_c64`
+  0.954, `matmul_thin_c64` 0.928 (budget 1.0 for the rest), `load_max` 11.55 (the gate passed at the start of every round; a
+  load spike inside a round is the reason to re-run on an idle machine if a ratio near its budget matters).
+- The other benchmark modules `bucketBenchmark`, `ndArrayPushBenchmark`, `tensorOpsBenchmark`, `sliceRangeOpsBenchmark`,
+  `copySliceBenchmark` and `floatArrayTensorBenchmark` build; `bucketBenchmark` and `ndArrayPushBenchmark` also ran to completion
+  after their steps (s12, s13). The declaration comparisons taken at each step (name level for s5, s6, s7, s10, s12, a full
+  dump of type and value for s9) were identical before and after, apart from auxiliary `_proof_N` names; steps that only moved
+  whole files or changed docstrings took none. The import closures of all modules were compared with a script against
+  `git archive HEAD` in every step that removed a module (s1 to s13): no module lost a module.
+- **Left for later phases.** `NumLean/Interfaces/README.md` still has its old layout and line 79 still names `InPlace.lean` (now
+  `Storage/BufferBuild.lean`); Phase 7 moves it and replaces both. The importers of the moved modules import the top of each
+  chain (see `### Phase 5 decisions`); `Data/SmallTensor/**` and `Algorithms/**` are Phase 6.
+
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 
@@ -1148,6 +1228,38 @@ modules above and these two); `Data.ArrayType.{StridedTensorType,StridedTensorAl
 `Data.Scalars.Complex64.{TensorAlgebra,NativeTensorAlgebra,RealAction}` →
 `NumLean.Interface.Host.Internal.Complex64.<same name>`. The files of the downstream repositories have to change the import
 lines only; no declaration is renamed.
+
+Phase 5 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentcall`, `packages` and NumLean itself) for
+`NumLean.Data.Tensor*` and `NumLean.Interfaces.Kernel*`. Three repositories import a module that Phase 5 moved: `NumLeanSparse`
+(18 imports in 16 files), `NumLeanOpenCL` (6 files), and `SciLeanFMM` (1); `NumLeanSpecialFunctions` and the other `SciLean*`
+repositories have no such import, and nothing imports `NumLean.Interfaces.Kernel*`. The old module becomes (to keep the closure
+of the old module, import the module marked "top"):
+
+| Old module | New module(s) | Imported by |
+|---|---|---|
+| `NumLean.Data.Tensor.Basic` | `NumLean.Tensor.Basic` (the structure, `get`/`set`, `ext`, `replicate`, `ofFn`), `NumLean.Tensor.Convert` (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`, `equivFun`, `flatEquiv`), `NumLean.Tensor.Internal.Flat` (`flat`, `uget`, `uset`) and `NumLean.Tensor.BasicLemmas` (the routine lemmas and instances; top: it imports the other three) | `NumLeanSparse/{CsrMatrix,SparseVector,CooTensor}.lean`, `NumLeanSparse/Internal/{Gather/Kernels,SparseVector/{OfDense,Kernels},Compressed/Pattern}.lean` |
+| `NumLean.Data.Tensor.Algebra.Equiv` | `NumLean.Tensor.Algebra.Equiv` (`linearEquivFun`, `matrixEquiv`, `toEuclidean`, `euclideanEquiv`) and `NumLean.Tensor.Algebra.ProductsLemmas` (the entry lemmas `getElem_matMul`, … and `matrixEquiv_mulVec`, …; top) | `NumLeanSparse/SparseMatrixProduct.lean`, `SciLeanFMM/Spec/Laplace2D/TensorSpec.lean` |
+| `NumLean.Data.Tensor.Algebra.Lawful` | `NumLean.Tensor.Algebra.Module` (the `AddCommGroup` and `Module` instances), `…Normed` (`NormedAddCommGroup`, `CompleteSpace`, `NormedSpace`, `InnerProductSpace` over a NumLean scalar), `…NormedRCLike` (the instances over a Mathlib `RCLike` scalar) and `…NormedLemmas` (top) | `NumLeanSparse/Internal/SparseVector/{Dot,Algebra}.lean` |
+| `NumLean.Data.Tensor.View` | `NumLean.Tensor.View` (the views and `extract`, `set`, the operators), `NumLean.Tensor.ViewLemmas` (`index`, `getElem_extract`, `getElem_set`, …) and `NumLean.Tensor.Algebra.ViewProducts` (`View.matMul`, …) | `NumLeanSparse/Internal/Compressed/Segment.lean` |
+| `NumLean.Data.Tensor.Append`, `…Gather`, `…Lookup`, `…Ragged`, `…Transpose`, `…HasFlatRepr`, `…Bucket` | `NumLean.Tensor.<same name>` (`Bucket` is cut: the certificates and the counting sort are in `NumLean.Tensor.Internal.Bucket{Certificate,Sort}`, which `Bucket` imports) | `Append`: `NumLeanSparse/CooTensor.lean`, `Internal/CooTensor/ToDense.lean`; `Gather`: `NumLeanSparse/Gather.lean`, `NumLeanOpenCL/Data/CLTensor/Lookup.lean`; `Lookup`: `NumLeanSparse/Internal/Gather/Kernels.lean`, `NumLeanOpenCL/Data/CLBuffer/Gather.lean`; `Ragged`: `NumLeanSparse/Internal/IndexArray/Raw.lean`; `Transpose`: `NumLeanSparse/CsrCscConversion.lean`; `HasFlatRepr`: `NumLeanOpenCL/Data/Tensor/Transfer.lean`; `Bucket`: `NumLeanSparse/Internal/CooTensor/Sort.lean` |
+| `NumLean.Data.Tensor.Notation` | `NumLean.Tensor.Notation` (declares nothing and imports all three; documents the syntax) or, for the `X^[…]`, `⊞` and `⊞[…]` elaborators alone, `NumLean.Tensor.Internal.Notation.Elab` (which imports `…Meta`) | `NumLeanOpenCL/Data/Tensor/TensorType.lean` |
+| `NumLean.Data.Tensor.SliceNotation` | `NumLean.Tensor.Notation` or `NumLean.Tensor.Internal.Notation.Slice` (the `x[a:b, i]&` elaborator; imports `…Meta` and `Tensor.View`) | `NumLeanOpenCL/Tests/OpenCLTests/{TensorTypeCounts,EndToEndMatrix}.lean` |
+
+The other moved modules have no importer in these repositories: for completeness, `Data.Tensor.{Map,ComplexMap}` →
+`NumLean.Tensor.Map` and `NumLean.Tensor.MapLemmas`; `Data.Tensor.MaxEntry` → `NumLean.Tensor.MaxEntry`;
+`Data.Tensor.{Reshape,Scatter,NDArray}` → `NumLean.Tensor.{Reshape,Scatter,NDArray}` (and `NDArrayLemmas`);
+`Data.Tensor.NotationMeta` → `NumLean.Tensor.Internal.Notation.Meta`; `Data.Tensor.CopyInto` → `NumLean.Tensor.Instances.CopyInto`;
+`Data.Tensor.KernelEntries` → `NumLean.Tensor.Internal.KernelEntries`; `Data.Tensor.Algebra.{Ops,ToRn}` →
+`NumLean.Tensor.Algebra.{Ops,ToRn}`; `…VMul` → `NumLean.Tensor.Algebra.Products`; `…ComplexModel` → `NumLean.Tensor.Algebra.RealImag`;
+`…ScalarOf` → `NumLean.Tensor.Instances.ScalarOf`; `…RealAction` → `NumLean.Tensor.Internal.RealAction`; `…ViewMatMul` →
+`NumLean.Tensor.Algebra.ViewProductsLemmas`; `…BatchConjMatMul` → `NumLean.Tensor.Algebra.ProductsLemmas`;
+`Interfaces.Kernel.{Expr,ComplexExpr,Compile,CExpr,ComplexCExpr}` → `NumLean.Kernel.<same name>` (the `eval_*` and `*_iff` lemmas of
+the first two are in `NumLean.Kernel.{Expr,ComplexExpr}Lemmas`), `Interfaces.Kernel.{Register,CompileMeta,ComplexCompile}` →
+`NumLean.Kernel.Internal.Register` and `NumLean.Kernel.Internal.Compile.{Meta,ComplexRules}` (the `KernelExpr` rules of the old
+`Compile` are in `…Internal.Compile.Rules`, the driver in `…Internal.Compile.Tactic`), and the umbrella `Interfaces.Kernel` →
+`NumLean.Kernel`, which keeps the `public meta import`s that `compile_kernel` needs in an importing module. The files of the downstream
+repositories have to change the import lines only; no declaration is renamed. The grep covered `.lean` imports only; the prose
+mentions of old paths in downstream notes are not imports.
 
 ## IEEE pieces used outside rounding
 
