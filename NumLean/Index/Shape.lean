@@ -31,55 +31,16 @@ lemmas on the leading axis (`SameExceptLeading.rank_eq`, `leading_withLeading`,
 namespace NumLean
 namespace Tensor
 
-/-- The rank structure of a tensor.
-
-`Rank` describes how tensor indices are structured. For ordinary tensors, `.leaf` is used for a
-single-axis index, while `.prod p q` combines two index structures, such as the row and column
-coordinates of a matrix.
-
-The notation `hp(...)` is syntax for building `HTuple.Profile` values: `•` means `.leaf`, commas
-build nested `.prod` nodes, and parentheses keep explicit grouping.
-
-Examples:
-- `hp(•)` is `.leaf`, rank 1, used for vectors.
-- `hp(•,•)` is `.prod .leaf .leaf`, rank 2, used for matrices.
-- `hp(•,•,•,•)` is rank 4, used for ordinary four-axis tensors.
-- `hp((•,•),(•,•))` is also rank 4, but grouped as a matrix of matrices.
-
-This plays the role usually called tensor rank, dimension count, or axis structure in libraries
-such as NumPy, PyTorch, or XLA, except NumLean keeps this structure at the type level.
-
-**Note:** This is an abbreviation for `HTuple.Profile`. Because it is an abbreviation, it inherits
-all `HTuple.Profile` notation and operations, such as `.prod` and `hp(...)`. Lean may display the
-resulting type as `HTuple.Profile` instead of `Tensor.Rank`, but the two are definitionally the
-same. -/
+/-- The rank structure of a tensor: `.leaf` is one axis, `.prod p q` combines two structures.
+`hp(•)` is a vector (rank 1), `hp(•,•)` a matrix, `hp((•,•),(•,•))` a matrix of matrices. An
+`abbrev` of `HTuple.Profile`, so its operations and notation apply, and Lean may print the unfolded
+type. -/
 abbrev Rank := HTuple.Profile
 
-/-- Shape of a tensor.
-
-`Shape p` stores the axis sizes for a tensor whose index structure is `p`. For example,
-`Shape hp(•)` is a one-dimensional length, while `Shape hp(•,•)` is a pair of sizes that can be
-read as matrix rows and columns.
-
-The notation `h(...)` builds an `HTuple` matching the profile: `h(n)` is a leaf value, commas build
-products, and nested `h(...)` terms preserve grouping. Thus `Shape hp(•,•)` is a readable spelling
-of `HTuple Nat (.prod .leaf .leaf)`.
-
-Examples:
-- `h(n) : Shape hp(•)` is the shape of a vector of length `n`.
-- `h(m,n) : Shape hp(•,•)` is the shape of an `m × n` matrix.
-- `h(b,c,y,x) : Shape hp(•,•,•,•)` is a common rank-4 tensor shape, such as
-  batch/channel/height/width.
-- `h(h(m,n), h(k,l)) : Shape hp((•,•),(•,•))` is a rank-4 shape grouped as a matrix whose rows
-  and columns are themselves two-dimensional indices.
-
-This is the NumLean analogue of a shape tuple in NumPy or PyTorch, such as `(m, n)`, except the
-rank/profile `p` is tracked in the type.
-
-**Note:** This is an abbreviation for `HTuple Nat p`. Because it is an abbreviation, it inherits
-all `HTuple` operations, such as `shape.prod shape'`, `shape.numel`, and tuple notation like
-`h(m,n)`. Lean may display the resulting type as `HTuple Nat p` instead of `Tensor.Shape p`, but
-the two are definitionally the same. -/
+/-- The axis sizes of a tensor with rank `p`, written `h(n)` for a vector, `h(m, n)` for a matrix,
+`h(h(m, n), h(k, l))` for a matrix whose rows and columns are two-dimensional. An `abbrev` of
+`HTuple Nat p`, so `shape.prod shape'`, `shape.numel` and the notation apply, and Lean may print the
+unfolded type. -/
 abbrev Shape (p : Rank) := HTuple Nat p
 
 namespace Shape
@@ -144,30 +105,10 @@ def HasLeadingAxis : Rank → Prop
 
 end Shape
 
-/-- An unbounded tensor index with rank/profile `p`.
-
-`Index p` is a tuple of natural coordinates matching the tensor rank/profile `p`. For a matrix
-profile, this is the familiar `(i, j)` coordinate; for a vector profile, it is a single coordinate.
-
-The notation is the same as for shapes: `h(i)` is a leaf coordinate, `h(i,j)` is a product of two
-coordinates, and nested `h(...)` terms mirror nested `hp(...)` profiles. The difference is semantic:
-`Shape` describes extents, while `Index` describes positions inside those extents.
-
-Examples:
-- `h(i) : Index hp(•)` is an index into a vector.
-- `h(i,j) : Index hp(•,•)` is a row/column index into a matrix.
-- `h(b,c,y,x) : Index hp(•,•,•,•)` is an index into a rank-4 tensor, such as
-  batch/channel/height/width.
-- `h(h(i,j), h(k,l)) : Index hp((•,•),(•,•))` is a rank-4 index grouped as an outer
-  two-dimensional index and an inner two-dimensional index.
-
-Bounds are supplied separately by membership in a range such as `0...shape`, or by using
-`FinHTuple shape` when a statically bounded index is needed.
-
-**Note:** This is an abbreviation for `HTuple Nat p`. Because it is an abbreviation, it inherits
-all `HTuple` operations, such as `i.prod j`, `i.fst`, `i.snd`, and tuple notation like `h(i,j)`.
-Lean may display the resulting type as `HTuple Nat p` instead of `Tensor.Index p`, but the two are
-definitionally the same. -/
+/-- An unbounded index of rank `p`: `h(i)` into a vector, `h(i, j)` into a matrix,
+`h(h(i, j), h(k, l))` into a matrix of matrices. The bounds come from a range `0...shape` or from
+`FinHTuple shape`. An `abbrev` of `HTuple Nat p`, so its operations apply, and Lean may print the
+unfolded type. -/
 abbrev Index (p : Rank) := HTuple Nat p
 
 /-- Convert a shape to its recursively structured dense index type. -/
