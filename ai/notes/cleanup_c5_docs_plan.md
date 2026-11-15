@@ -6,9 +6,9 @@ signatures without repeated binder blocks. **No behaviour change, no renames, no
 
 The inventory is `ai/notes/cleanup_c5_findings.md` (entries S1, S12, S20, K10, A5, A19, G15, G16, H13, H18, H21,
 T5, T17, A10). File paths there are from before the layout plan (which moved every module into the topic-first,
-three-tier layout): find the declarations by name. The naming convention is in `NumLean/README.md` and the rest of
-the old `Interfaces/README.md` in `ai/notes/interfaces_readme_old.md`; where Phase 1 below says
-`NumLean/Interfaces/README.md`, it means these two.
+three-tier layout): find the declarations by name. The naming convention is in `NumLean/README.md` (the former
+`NumLean/Interfaces/README.md`; its remaining text was distributed in Phase 1, and the old note
+`ai/notes/interfaces_readme_old.md` is deleted).
 
 Base: master with `cleanup_c5_layout_plan.md` merged. Never `lake update`, never `lake clean`, never build Mathlib.
 
@@ -28,7 +28,14 @@ Base: master with `cleanup_c5_layout_plan.md` merged. Never `lake update`, never
 4. Public theorem statements do not change, except that a local notation may replace a repeated long term.
 5. No downstream edits.
 
-## Phase 1: README files
+## Phase 1: README files [done]
+
+**Done.** Results: `NumLean/README.md` 115 lines, `NumLean/Algebra/README.md` 98, root `README.md` 58 (its example is
+`Tests/ReadmeExample.lean`), `ai/notes/manual_finite_precision.md` holds the finite-precision chapter, the old note is
+deleted, and `AGENTS.md` gained two hand-written sections kept by `scripts/lint-layout.sh` (`## Conventions`,
+`## Trusted run-time code`). Open points for later phases: the manual's internal links into the deleted note are
+dangling (the chapter was moved unchanged; repoint them when the manual is written); the workflow prompt still names
+`NumLean/Interfaces/README.md`, which is now `NumLean/README.md`. The record is below.
 
 - `NumLean/Interfaces/README.md` (1364 lines, S1): keep the naming convention (its first 18 lines, with the names
   as the names plan left them) and at most a page on how the `XOps`/`LawfulXOps`/`LawfulRoundingXOps` tiers fit
@@ -95,12 +102,11 @@ exists nowhere else was deleted except history (the phase record lists what was 
   - Deleted as history: none beyond what the rewrite does not repeat; no plan, phase or removed-name words remain. Deleted as name lists: the `AdjointSpace` lemma list is kept once (in `Mathlib/AdjointSpace/Basic.lean`), and the list of norm-law consequences (`LawfulRNorm.rnorm_zero`, `rnorm_neg`, `rnorm_nonneg`) and of the tests (`Tests/Tensor/LawfulRNorm.lean`, `Tests/Storage/CopyInto.lean`) is dropped. 'Programming And Proving' repeated the three-part split and the binder pattern, which `NumLean/README.md` (section 'How the class families fit together') and the new introduction give.
   - Already stated: convention 5 (`RNorm` decoupled from `Norm`, `RNorm.ofNorm` an opt-in `def`; the docstring of `RNorm.ofNorm` in `Algebra/Normed.lean`); convention 6 (`AdjointSpace` as a `Prop` mixin, `Inner` never a field, `toCore`; `Mathlib/AdjointSpace/Basic.lean`); convention 4 (the two `Inner` instances and the Mathlib reuse; `ProdPi.lean`); convention 9 (`NumLean/README.md`, 'What a float fact may say', and the rule that a law is never a hypothesis); `CopyInto` (the `copyInto_eq` field, no `LawfulCopyInto`, `byValue` opt-in; `Storage/CopyInto.lean`, the class docstring); the product `rnorm` as the L2 norm against Mathlib's max norm and the shadowed `NormedAddGroupOps` reachable by name (`Algebra/Instances/Prod.lean`).
   - Moved: conventions 1 (mixins, one instance per operation, scalar and type; `AddGroupOps X` and `RNorm X R`) to `NumLean/Algebra/Module.lean`; convention 3 (bundles fill their fields from existing instances) to `NumLean/Scalar/Model.lean`; convention 2 (no generic instance derives one scalar's operations from another's, the per-storage real-on-complex instances, `SMul ℝ (ℂ^[n])` from Mathlib, why `Inner ℝ (ℂ^[n])` is not an instance) to `NumLean/Tensor/Internal/RealAction.lean`; the Mathlib reuse and the three NumLean-owned instances of convention 4, to `NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean`; convention 5 and the lawful norm classes (the instances, floats have none), to `NumLean/Algebra/Normed.lean`; the `AdjointSpace` instances at products and pi types, `inner_top_equiv_norm`, the `protected` lemmas and why, to `NumLean/Mathlib/AdjointSpace/Basic.lean`; `toReal (rnorm x) = ‖x‖` not holding on products (`rnorm (3, 4) = 5`, `‖(3, 4)‖ = 4`), to `NumLean/Algebra/Instances/Prod.lean`; `axpy 1 x (0 • dst)` not being a replacement for `copyInto` (a NaN in `dst` survives, an extra pass) and the instances, to `NumLean/Storage/CopyInto.lean`; conventions 7 (round trips at `with_reducible_and_instances rfl`, the diamond matrix) and 8 (style) as one line each to the `## Conventions` heredoc of `scripts/lint-layout.sh`, so to `AGENTS.md`, regenerated.
-
 - Old note `ai/notes/interfaces_readme_old.md` checked (only its header line was left) and deleted. The only reference outside `ai/notes/` (`ai/skills/lean-performance/codegen-checks.md`) now points to the root `README.md` section "Using NumLean from another Lake project". Plan notes in `ai/notes/` keep their old references as history.
 - **Summary of Phase 1.** Lines before and after: root `README.md` 7 → 58; `NumLean/README.md` 76 → 115 (the naming-convention lines are unchanged: the diff has additions only); `NumLean/Algebra/README.md` 375 → 98; `ai/notes/interfaces_readme_old.md` 1,353 → deleted; `ai/notes/manual_finite_precision.md` new, 411 (the 409-line chapter plus a comment line); `AGENTS.md` 209 → 226 (two hand-written sections).
 - Categories of deleted text: benchmark numbers, known leftovers, removed-names history, plan and phase references, verbatim quotes of tests and their output.
 - Decision on the hand-written part of `AGENTS.md`: `scripts/lint-layout.sh` keeps it (`## Conventions`, `## Trusted run-time code`) and emits it when `AGENTS.md` is regenerated, so the file stays generated and is never edited by hand.
-- Exit criterion checked: `NumLean/README.md` is 115 lines and states the naming rules; the root README example is `Tests/ReadmeExample.lean` and builds; `scripts/lint-layout.sh` reports no README mismatch.
+- Exit criterion checked (the 'at most about 120 lines' of the plan applies to `NumLean/README.md`): it is 115 lines and states the naming rules; the root README example is `Tests/ReadmeExample.lean` and builds; `scripts/lint-layout.sh` reports no README mismatch.
 
 ## Phase 2: Docstrings
 
