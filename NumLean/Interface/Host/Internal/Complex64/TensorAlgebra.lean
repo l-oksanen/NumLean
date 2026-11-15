@@ -2,14 +2,14 @@ module
 
 public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
 public import NumLean.Scalar.Internal.Complex64.Algebra
-public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
+public import NumLean.Interface.Host.Internal.Complex64.NativeTensorAlgebra
 
 /-! # `TensorRingOps` on `Buffer Complex64` with the native kernels
 
 The generic `ArrayType` instance (`instTensorRingOpsOfArrayType`, low priority) with `tensorDot`,
 `tensorGemv`, `tensorGemm`, `tensorGemvNew` and `tensorGemmNew` replaced by the C kernels of `c/complex64_tensor_ops.c`: their
 logical bodies are the generic ones, their run-time bodies the native wrappers of
-`Complex64/NativeTensorAlgebra.lean`. `TensorType` and `TensorScatterAddOps` are the generic
+`Interface/Host/Internal/Complex64/NativeTensorAlgebra.lean`. `TensorType` and `TensorScatterAddOps` are the generic
 instances. Float64-backed storage has no exact lawful instance, only the rounding-error laws
 (`LawfulRoundingComplexTensorRingOps`). -/
 

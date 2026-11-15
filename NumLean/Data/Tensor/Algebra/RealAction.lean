@@ -31,7 +31,7 @@ action. Logically they are `Buffer` loops over the `nI * nX` complex elements:
 
 At run time `realScal` and `realAxpy` are these loops (in place when the destination is exclusive),
 and `realInner` is the `USize` loop `realInnerLoop` over `Buffer.uget` with four accumulators.
-`Complex64` runs its native kernels instead: `Complex64/RealAction.lean` attaches them with
+`Complex64` runs its native kernels instead: `Interface/Host/Internal/Complex64/RealAction.lean` attaches them with
 `@[implemented_by]` to `Complex64.realScal`, `realAxpy` and `realInner`, whose logical bodies are
 the ones here, and its instances take priority over the generic ones (`priority := low` here).
 

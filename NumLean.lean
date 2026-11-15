@@ -20,11 +20,7 @@ public import NumLean.Data.ByteRepr.Native
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.AdaptiveFloat.Det
 public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
-public import NumLean.Data.Scalars.Complex64
 public import NumLean.Data.Scalars.Complex64.NativeKernels
-public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
-public import NumLean.Data.Scalars.Complex64.RealAction
-public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Sigma
 public import NumLean.Data.SmallTensor
@@ -116,9 +112,13 @@ public import NumLean.Index.UntypedIndex
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.ComplexTensorKernel
+public import NumLean.Interface.Host
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
+public import NumLean.Interface.Host.Internal.Complex64.NativeTensorAlgebra
+public import NumLean.Interface.Host.Internal.Complex64.RealAction
+public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
 public import NumLean.Interface.Host.Internal.LayoutWalk
 public import NumLean.Interface.Host.Internal.StridedTensorAlgebra
 public import NumLean.Interface.Host.Internal.StridedTensorKernel

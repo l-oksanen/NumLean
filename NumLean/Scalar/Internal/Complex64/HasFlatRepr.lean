@@ -27,7 +27,7 @@ namespace NumLean
 /-- Tensors of `Complex64` are stored in packed `Buffer Complex64` (interleaved `re, im` doubles,
 16 bytes per element). Their `TensorType` and `TensorScatterAddOps` are the generic `ArrayType`
 instances; `TensorRingOps` is the generic one with the native `dot`/`gemv`/`gemm`
-(`Complex64/TensorAlgebra.lean`). -/
+(`Interface/Host/Internal/Complex64/TensorAlgebra.lean`). -/
 instance : HasDefaultFlatRepr Complex64 (Buffer Complex64) where
 
 end NumLean

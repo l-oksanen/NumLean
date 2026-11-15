@@ -725,6 +725,16 @@ Workflow-step-build: changed
   `ArrayType` and `TensorAlgebra`. `Interfaces/TensorAlgebra.lean` (590 lines) is cut at `namespace TensorRingOps`:
   `Interface/TensorAlgebra.lean` (tier 1, 241 lines: docstring, `TensorRingOps`, `LawfulTensorRingOps`) and
   `Interface/TensorAlgebraLemmas.lean` (tier 2: every lemma of the namespace). The importers of the old module import both.
+- **`Complex64` native tensor instances** `Data/Scalars/Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}.lean` move
+  as whole files to `Interface/Host/Internal/Complex64/`. The merge and deduplication of finding A12 are not made: they
+  would change declarations (rule 10). `Data/Scalars/Complex64/NativeKernels.lean` stays, being the root of the precompiled
+  `lean_lib NumLean.Data.Scalars.Complex64.NativeKernels`; the lakefile changes in Phase 7. The umbrella
+  `Data/Scalars/Complex64.lean` (which would import only `NativeKernels`) is deleted; the regenerated `Data/Scalars.lean`
+  imports `NativeKernels` directly and no longer reaches the moved modules (nothing imports `Data/Scalars.lean` but the
+  root `NumLean.lean`).
+- **`Interface/Host.lean`** is a tier-1 listing file that declares nothing: its docstring lists every host instance with its
+  storage, file and what it runs, and `scripts/fix-imports.sh` fills its imports with every `Interface/Host/Internal/**`
+  module.
 
 ## Phase 5: `Kernel/` and `Tensor/`
 
