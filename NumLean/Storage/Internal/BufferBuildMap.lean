@@ -30,14 +30,18 @@ section MapInPlace
 
 variable {L : Type} [ByteRepr L n]
 
+section Map
+
+variable {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
+
 /-- Replaces element `j` by `f j x` for `j = i, …, m - 1`, where `x : K` is read from the bytes of
 element `j` and the result `: L` is written at the same bytes. -/
-@[specialize] def mapUIdx.loop {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (mu : USize)
+@[specialize] def mapUIdx.loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) : ByteArray :=
   if hi : i < mu then
     have hi' : i.toNat < m := hmu ▸ USize.lt_iff_toNat_lt.mp hi
     have hb : i.toNat * n + n ≤ bs.size := Nat.le_trans (Nat.mul_add_le_mul_of_lt n hi') hs
-    loop f mu hmu (i + 1) (uwriteElem bs i (f i hi' (ureadElem bs i hb)) hb)
+    loop mu hmu (i + 1) (uwriteElem bs i (f i hi' (ureadElem bs i hb)) hb)
       (by rw [size_uwriteElem]; exact hs)
   else
     bs
@@ -47,7 +51,7 @@ decreasing_by
   omega
 
 omit [NeZero n] in
-theorem size_mapUIdx_loop {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (mu : USize)
+theorem size_mapUIdx_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) :
     (mapUIdx.loop f mu hmu i bs hs).size = bs.size := by
   fun_induction mapUIdx.loop with
@@ -57,7 +61,7 @@ theorem size_mapUIdx_loop {m : Nat} (f : (i : USize) → i.toNat < m → K → L
 omit [NeZero n] in
 /-- After `mapUIdx.loop` from `i`, element `k < m` is `f k` of element `k` of `orig`, if the
 elements below `i` are done and those from `i` on are still those of `orig`. -/
-theorem read_mapUIdx_loop {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (mu : USize)
+theorem read_mapUIdx_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) (orig : ByteArray)
     (ho : m * n ≤ orig.size) {k : USize} (hk : k.toNat < m)
     (hdone : ∀ (_ : k.toNat < i.toNat) (h' : k.toNat * n + n ≤ bs.size),
@@ -94,8 +98,7 @@ theorem read_mapUIdx_loop {m : Nat} (f : (i : USize) → i.toNat < m → K → L
 
 /-- `f` mapped over the elements of `bs` in place, when `bs` holds exactly `m` elements. `g` is
 the same function with `Nat` indices, used only by the spec fallback for `m ≥ USize.size`. -/
-@[inline] def mapIdxBytes {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
-    (g : Fin m → K → L) (bs : ByteArray) : Buffer L :=
+@[inline] def mapIdxBytes (bs : ByteArray) : Buffer L :=
   if hs : bs.size / n = m then
     if hm : m < USize.size then
       ofByteArray (mapUIdx.loop f (USize.ofNatLT m hm) (USize.toNat_ofNatLT (h := hm)) 0 bs
@@ -107,7 +110,7 @@ the same function with `Nat` indices, used only by the spec fallback for `m ≥ 
     ofArray #[]
 
 /-- Element `i` of `mapIdxBytes` is `g i` of element `i` of `bs`, when `f` and `g` agree. -/
-theorem read_mapIdxBytes {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
+theorem read_mapIdxBytes
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (bs : ByteArray) (hs : bs.size / n = m)
     (i : Nat) (him : i < m) :
     ∀ hi : i < (mapIdxBytes f g bs).size, (mapIdxBytes f g bs).get i hi =
@@ -137,7 +140,7 @@ theorem read_mapIdxBytes {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
     simp
 
 /-- The result of `mapIdxBytes` depends only on the buffer that `bs` represents. -/
-theorem mapIdxBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
+theorem mapIdxBytes_congr
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) {a b : ByteArray} (hab : Rel K a b) :
     mapIdxBytes f g a = mapIdxBytes f g b := by
   by_cases ha : a.size / n = m
@@ -156,10 +159,7 @@ theorem mapIdxBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K → L
       hab.2 _ (by omega) (by omega)]
   · rw [mapIdxBytes, mapIdxBytes, dite_eq_right ha, dite_eq_right fun hb => ha (hab.1.trans hb)]
 
-/-- `mapIdxInPlaceGen` without the run-time choice of memory. -/
-@[inline] def mapIdxInPlaceCore (xs : Buffer K) {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
-    (g : Fin m → K → L) (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) : Buffer L :=
-  Quot.lift (mapIdxBytes f g) (fun _ _ h => mapIdxBytes_congr f g hfg h) xs
+end Map
 
 /-- In place when `xs` is exclusive; otherwise reads `xs` and writes a fresh uninitialised buffer
 (instead of copying `xs` first). -/
@@ -172,19 +172,31 @@ theorem mapIdxBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K → L
     ofByteArray (ofUFn.loop (fun i hi => f i hi (xs.uget i lcProof)) m.toUSize lcProof 0
       (Bytes.allocUninit (m * n)) lcProof)
 
+section InPlace
+
+variable (xs : Buffer K) {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
+  (g : Fin m → K → L) (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x)
+
+/-- `mapIdxInPlaceGen` without the run-time choice of memory. -/
+@[inline] def mapIdxInPlaceCore : Buffer L :=
+  Quot.lift (mapIdxBytes f g) (fun _ _ h => mapIdxBytes_congr f g hfg h) xs
+
 /-- Replaces each element `x` at index `i` of `xs` by `f i x`, writing the `L` at the bytes of the
 `K` (same byte size `n`): in place when `xs` is exclusive. `g` is `f` with `Nat` indices (for the
 spec only). -/
-@[implemented_by mapIdxInPlaceGenImpl] def mapIdxInPlaceGen (xs : Buffer K) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
-    (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (_h : xs.size = m) : Buffer L :=
+@[implemented_by mapIdxInPlaceGenImpl] def mapIdxInPlaceGen (_h : xs.size = m) : Buffer L :=
   mapIdxInPlaceCore xs f g hfg
+
+end InPlace
+
+section InPlaceLaws
+
+variable (xs : Buffer K) {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
+  (g : Fin m → K → L) (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x)
 
 /-! #### Laws -/
 
-@[simp] theorem size_mapIdxInPlaceGen (xs : Buffer K) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
-    (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (h : xs.size = m) :
+@[simp] theorem size_mapIdxInPlaceGen (h : xs.size = m) :
     (mapIdxInPlaceGen xs f g hfg h).size = m := by
   induction xs using Buffer.ind with | _ bs => ?_
   have hs : bs.size / n = m := h
@@ -194,14 +206,14 @@ spec only). -/
   · simp [size_mapUIdx_loop, hs]
   · simp
 
-theorem get_mapIdxInPlaceGen (xs : Buffer K) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K → L) (g : Fin m → K → L)
-    (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (h : xs.size = m) (i : Nat)
+theorem get_mapIdxInPlaceGen (h : xs.size = m) (i : Nat)
     (hi : i < (mapIdxInPlaceGen xs f g hfg h).size) :
     (mapIdxInPlaceGen xs f g hfg h).get i hi =
       g ⟨i, by simpa using hi⟩ (xs.get i (by rw [h]; simpa using hi)) := by
   induction xs using Buffer.ind with | _ bs => ?_
   exact read_mapIdxBytes f g hfg bs h i _ hi
+
+end InPlaceLaws
 
 end MapInPlace
 
