@@ -19,7 +19,7 @@ with `LawfulTensorRingOps`):
 * `vecMatMul_toView : View.vecMatMul x.asView A.asView = x *ᵥ A`,
   `matVecMul_toView : View.matVecMul A.asView y.asView = A *ᵥ y` and
   `matMul_toView : View.matMul A.asView B.asView = A *ᵥ B`, from the entry formulas
-  and `getElem_vecMatMul`/`getElem_matVecMul`/`getElem_matMul` (`Equiv.lean`);
+  and `getElem_vecMatMul`/`getElem_matVecMul`/`getElem_matMul` (`ProductsLemmas.lean`);
 * `getElem_batchMatMul_toView`: the entry formula `∑ j, A[s, i, j] * B[s, j, l]` of the batched
   product `View.batchMatMul`, and `batchMatMul_toView : View.batchMatMul A.asView
   B.asView = A.batchMatMul B`, from it and `getElem_batchMatMul`

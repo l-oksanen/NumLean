@@ -343,3 +343,40 @@ explicit-argument order is what they depend on.
   docstring), from all five plans.
 
 **Exit criterion:** builds with no new warnings; tests unchanged; the totals written.
+
+### Phase 4 record
+
+- **s1: the product entry lemmas are `@[simp]`.**
+  - **Outcome.** `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul` and `getElem_outer` carry `@[simp]` in `NumLean/Tensor/Algebra/ProductsLemmas.lean`; their statements are unchanged. `getElem_vecMatMul` is included although the phase text names three lemmas: finding A10 lists it with them, the family of entry lemmas is uniform only with it, and `SmallTensor` has no `vecMatMul`, so it has no twin there.
+  - **What broke.** Nothing: `lake build NumLeanAll Tests` succeeds with no warning or error line; no proof of `NumLean/`, `Tests/` or `Benchmarks/` fails (the 20 profiled files, `Benchmarks/` included, were compiled by `lake env lean` with exit code 0 before and after).
+  - **Redundant `simp` arguments dropped** (same file): `getElem_matVecMul`, `getElem_vecMatMul` and `getElem_matMul` in `matVecMul_zero_right/left`, `vecMatMul_zero_right/left`, `matMul_zero_right/left` and in `matrixEquiv_mulVec/vecMul/mul` (`Matrix.mulVec`, `Matrix.vecMul`, `Matrix.mul_apply` and `dotProduct` stay). The module docstring now says that every entry lemma of the file is `@[simp]` (only `sum_eq_sum` is not); the stale pointer `(Equiv.lean)` in `ViewProductsLemmas.lean` names `ProductsLemmas.lean`.
+  - **Pins.** Four examples in `Tests/Tensor/TensorAlgebraLemmas.lean` prove the entry formulas of `*ᵥ` (matrix-vector, vector-matrix, matrix-matrix) and `outer` by `simp`; the heading of the file covers the entry formulas.
+  - **Timings.** `lake env lean --profile -Dprofiler.threshold=100` with the native libraries loaded (`--load-dynlib`), two runs per file, before and after, logs in `/tmp/phase4/{before,after}/`; the cells are run 1 / run 2 in ms. `simp` is the cumulative `simp` time of the profile, total the wall time of the whole `lake env lean` call (imports included). The first pass over the files is slower than the second in both series (cold file cache), which is most of the spread of the `before` columns.
+
+| File | simp before (ms) | simp after (ms) | total before (ms) | total after (ms) |
+|---|---|---|---|---|
+| `NumLean/Tensor/Algebra/ProductsLemmas.lean` | 485 / 545 | 684 / 482 | 3309 / 3183 | 4289 / 3159 |
+| `NumLean/Tensor/Algebra/ViewProductsLemmas.lean` | 506 / 762 | 703 / 658 | 6157 / 10757 | 8191 / 6931 |
+| `NumLean/Rounding/Internal/Products.lean` | 316 / 304 | 412 / 420 | 8201 / 5987 | 7433 / 6959 |
+| `NumLean/Rounding/TensorLemmas.lean` | 582 / 195 | 247 / 197 | 8312 / 3359 | 4719 / 3862 |
+| `Tests/Rounding/MatrixRounding.lean` | 191 / 99 | 145 / 120 | 7692 / 3677 | 4743 / 3930 |
+| `Tests/Tensor/BatchConjMatMul.lean` | 594 / 198 | 211 / 208 | 10700 / 4346 | 5338 / 4905 |
+| `Tests/Tensor/MatMulNoFill.lean` | 58 / 26 | 41 / 26 | 7281 / 3784 | 5506 / 4150 |
+| `Tests/Tensor/TensorAlgebraLemmas.lean` | 150 / 46 | 248 / 173 | 7287 / 3040 | 5390 / 3940 |
+| `Tests/Tensor/TensorOuterTranspose.lean` | 9 / 3 | 4 / 4 | 5760 / 2998 | 3857 / 2923 |
+| `Tests/Tensor/TensorAccess.lean` | 18 / 18 | 16 / 16 | 3779 / 3201 | 3114 / 3432 |
+| `Tests/Tensor/TensorNormedInstances.lean` | 135 / 59 | 73 / 60 | 11212 / 5953 | 6997 / 6550 |
+| `Tests/Interface/LayoutWalkKernels.lean` | 15 / 14 | 24 / 13 | 5142 / 5453 | 6764 / 6075 |
+| `Tests/Kernel/KernelExpr.lean` | 30 / 7 | 9 / 8 | 10186 / 4350 | 4810 / 5394 |
+| `Tests/SmallTensor/LinAlg.lean` | 313 / 100 | 100 / 109 | 10075 / 4083 | 4230 / 4844 |
+| `Tests/SmallTensor/Equiv.lean` | 173 / 65 | 86 / 60 | 10960 / 3661 | 4333 / 3876 |
+| `Tests/SmallTensor/Real.lean` | 90 / 35 | 44 / 34 | 7244 / 2867 | 2801 / 3044 |
+| `Tests/SmallTensor/Det.lean` | 16 / 15 | 12 / 18 | 14347 / 6071 | 5260 / 5595 |
+| `Tests/Util.lean` | 5 / 2 | 2 / 3 | 5770 / 2583 | 2247 / 2652 |
+| `Benchmarks/GemmBatchConjBenchmark.lean` | 27 / 25 | 29 / 23 | 9117 / 5772 | 5350 / 5160 |
+| `Benchmarks/SmallTensor/FemQuad.lean` | 373 / 843 | 325 / 406 | 9106 / 10317 | 5950 / 6023 |
+
+  - **Declarations over 100 ms.** The profile prints no declaration names, only the label of the tactic or phase with its time; the sequences of these lines are the same before and after, with no line slower in both `after` runs than in both `before` runs by more than 20% and 100 ms (`Rounding/Internal/Products.lean`: `eqRefl` 879/892 → 1080/944 ms, `applyRfl` 1010/1030 → 1110/898 ms, `rewriteSeq` 1350/510 → 621/554 ms; `ViewProductsLemmas.lean`: `congr` 421/636 → 605/561 ms for the first one, and the other lines within 50 ms).
+  - **A/B check of the files the table flags.** Three cells grew by more than the spread of the two runs plus 10% (`Rounding/Internal/Products.lean` `simp` 316/304 → 412/420, `Tests/Interface/LayoutWalkKernels.lean` total, `ProductsLemmas.lean` total). The `before` state was reproduced in the new build with `attribute [-simp]` on the four lemmas (for `ProductsLemmas.lean` and the pin file, the `HEAD` text), six alternating runs each, medians in ms (`simp` / total): `Rounding/Internal/Products.lean` 342 / 5752 → 380 / 5982 (the runs overlap: 283–402 against 354–418); `LayoutWalkKernels.lean` 16 / 5733 → 14 / 5777; `Rounding/TensorLemmas.lean` 190 / 3612 → 196 / 3693; `ViewProductsLemmas.lean` 450 / 5912 → 447 / 5973; `ProductsLemmas.lean` 526 / 3565 → 561 / 3346. So the three flags are noise of the first pass, not a slowdown. In `Tests/Tensor/TensorAlgebraLemmas.lean` the `simp` time grows by about 90 ms (49 → 137 ms) from the four added pin examples (about 20 ms each); the existing examples take 46–49 ms before and after.
+  - **Downstream files for the gate** (read only; tracked `.lean` files that mention a `Tensor` product, or `outer`, and call `simp`, `simpa` or `simp_all` without `only`; the list is generous, the word `outer` matches other uses, and the gate's build of the downstream snapshot confirms the change): `SciLeanFMM/SciLeanFMM/Spec/Flat/Downward.lean`, `SciLeanFMM/SciLeanFMMTests/Laplace3DOps.lean`, `NumLeanOpenCL/Tests/OpenCLTests/EndToEndMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingElementwise.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingGemv.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeKernels.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeMatrix.lean`, `NumLeanSparse/NumLeanSparse/CscMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrixLemmas.lean`, `NumLeanSparse/NumLeanSparse/Internal/CscMatrix/Coo.lean`, `NumLeanSparse/NumLeanSparse/Internal/SparseMatrixProduct/Spec.lean`, `NumLeanSparse/NumLeanSparseBench/Main.lean`, `sympert/Sympert/Internal/Impl/QOrbit.lean`. No file of `SciLean`, `SciLeanFEM`, `SciLeanAMR`, `SciLeanGeometry` or `NumLeanSpecialFunctions` is on the list beyond the known explicit uses (SciLean `FiniteDifferences/Internal/Spec/Operators.lean:355`, SciLeanFEM `Transport.lean:256`, `Tabulate.lean:713`, `Transform.lean:219`, SciLeanFMM `Laplace2D/TensorSpec.lean`), which are not listed here.
+  - **"Tests unchanged".** No existing line of `Tests/` changed; the only `Tests/` change is the four added pin examples and the widened heading of `Tests/Tensor/TensorAlgebraLemmas.lean`.
