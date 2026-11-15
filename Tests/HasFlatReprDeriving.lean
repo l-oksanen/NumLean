@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.HasFlatRepr.Deriving
+public import NumLean.Storage.Internal.HasFlatReprDeriving
 
 @[expose] public section
 

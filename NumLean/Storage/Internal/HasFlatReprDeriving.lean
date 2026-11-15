@@ -4,8 +4,18 @@ public import Lean.Elab.Deriving.Util
 public import Mathlib.Tactic.ProxyType
 public meta import Mathlib.Tactic.ProxyType
 public meta import NumLean.Meta.ExposedProxyType
-public import NumLean.Interfaces.HasFlatRepr.Equiv
-public import NumLean.Interfaces.HasFlatRepr.Sigma
+public import NumLean.Storage.HasFlatRepr.Equiv
+public import NumLean.Storage.HasFlatRepr.Instances
+
+/-!
+# `deriving HasFlatRepr`
+
+The instance `HasFlatRepr.instUnit` of `Unit` and the handler of `deriving HasFlatRepr` (the
+command `#derive_has_flat_repr`): a structure is stored as the blocks of its fields, through
+`HasFlatRepr.ofEquiv` (`NumLean/Storage/HasFlatRepr/Equiv.lean`) and the sigma instance of
+`NumLean/Storage/HasFlatRepr/Instances.lean`. It serves the class in
+`NumLean/Storage/HasFlatRepr.lean`.
+-/
 
 @[expose] public section
 

@@ -641,6 +641,20 @@ Workflow-step-build: changed
   `Init.Data.Vector.{Lemmas,OfFn,Zip}` imports; the trailing empty `namespace Vector` is dropped. `Interfaces/CopyInto.lean`
   becomes `Storage/CopyInto.lean`. Tier-1 files of `Index/` and `Loop/` import `Storage/SetElem.lean`, which imports only
   `Lean` and `Init`, so there is no cycle.
+- **`Interfaces/HasFlatRepr/` is split and moved (T10).** Tier 1 `Storage/HasFlatRepr.lean` has the bound lemmas, the
+  classes `HasFlatRepr` and `HasDefaultFlatRepr`, the `attribute [simp]` block and the scalar instance
+  `HasFlatRepr R Rs 1`; tier 2 `Storage/HasFlatReprLemmas.lean` has the other theorems of `Basic.lean`. `Lawful.lean`
+  and `Equiv.lean` move to `Storage/HasFlatRepr/`, `Sigma.lean` to `Storage/HasFlatRepr/Instances.lean`; the product
+  encoding (`Prod.lean`), `OfFlatFn.lean` and `Deriving.lean` move to `Storage/Internal/{HasFlatReprProd,OfFlatFn,
+  HasFlatReprDeriving}.lean`. `Basic.lean`, the directory and the umbrella `Interfaces/HasFlatRepr.lean` are deleted
+  (the umbrella's importer `Scalar/Internal/Real/HasFlatRepr` imports the eight new modules); importers of `Basic` import
+  `Storage/HasFlatRepr` and `Storage/HasFlatReprLemmas`, which keeps their import closure (checked by a script).
+- **Exception to rule 4: the scalar instance `HasFlatRepr R Rs 1` stays in tier 1.** Every importer of the class uses it;
+  in `HasFlatRepr/Instances.lean` it would put the product and sigma instances (`ProdFold`, `Data.Sigma`) into the closure
+  of all of them. Its `simp`-based proofs are unchanged; because the tier-2 simp lemmas (`fromVector_toVector`, …) are
+  not in scope in tier 1, the auxiliary proofs `HasFlatRepr.instOfNatNat._proof_N` are numbered one higher from
+  `_proof_16` on (same statements), and the auxiliary lemma `GetElem.getElem.hcongr_8` is generated in
+  `Storage/HasFlatRepr.lean`; every other constant of the declaration dump is identical.
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

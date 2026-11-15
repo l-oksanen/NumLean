@@ -2,7 +2,8 @@ module
 
 public import NumLean.Data.Buffer
 public import NumLean.Data.Scalars.FastLiterals
-public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Storage.HasFlatRepr
+public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorScatter

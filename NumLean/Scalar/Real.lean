@@ -25,7 +25,7 @@ and all laws not mentioning the order, `make`, `algebraMap` or the complex funct
 
 Other modules that complete the scalar `ℝ`:
 * `NumLean/Scalar/Internal/Real/HasFlatRepr.lean`: the storage `Array ℝ` and `Array ℂ` of tensors
-  (`HasDefaultFlatRepr`). It imports `Interfaces/HasFlatRepr.lean`, which `Real.lean` cannot.
+  (`HasDefaultFlatRepr`). It imports `Storage/HasFlatRepr.lean`, which `Real.lean` cannot.
 * `NumLean/Scalar/Internal/Real/RealModel.lean`: `RealModelOps ℝ (Array ℝ)` and
   `ComplexModelOps ℝ ℂ (Array ℂ)`.
 * `NumLean/Rounding/Instances.lean`: the rounding instances of `ℝ`.

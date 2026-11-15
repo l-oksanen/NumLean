@@ -3,7 +3,7 @@ module
 public import NumLean.Data.Tensor.Gather
 public import NumLean
 public meta import NumLean
-public import NumLean.Interfaces.HasFlatRepr.Prod
+public import NumLean.Storage.Internal.HasFlatReprProd
 import Mathlib.Tactic
 
 @[expose] public section

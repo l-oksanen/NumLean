@@ -104,7 +104,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     closure). Growth: `push` is amortised `O(1)`, `ArrayType.reserve` allocates the capacity up
     front, and `Buffer.set!` replaces an element in place, and returns the buffer unchanged when the
     index is out of bounds.
-  - **`HasFlatRepr X Ks nX`** (`NumLean/Interfaces/HasFlatRepr/`): `X` is `nX` scalars of the
+  - **`HasFlatRepr X Ks nX`** (`NumLean/Storage/HasFlatRepr.lean`, `NumLean/Storage/HasFlatRepr/`): `X` is `nX` scalars of the
     storage, with `nX` static. At a tensor the length is the normalized `Tensor.flatLength nI nX`
     (`NumLean/Data/Tensor/HasFlatRepr.lean`), defined as `nI` for scalar elements (`nX = 1`) and
     `nI * nX` otherwise (neither `flatLength_one` nor `flatLength_eq_mul` is `[simp]`: a simp rewrite of `flatLength nJ 1` in the instance index would stop the entry lemmas `Tensor.getElem_ofFn`, … from matching on tensors of tensors). So
@@ -353,7 +353,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
-    `NumLean/Interfaces/HasFlatRepr/OfFlatFn.lean` (`HasFlatRepr.writeFlatImpl`: the block writer of
+    `NumLean/Storage/Internal/OfFlatFn.lean` (`HasFlatRepr.writeFlatImpl`: the block writer of
     `HasFlatRepr.ofFlatFn`, a `USize` loop of `ArrayType.uset` that takes `j < n` and the block as in
     bounds; `HasFlatRepr.readFlatImpl`: `n` `ArrayType.uget`s at an offset taken as in bounds),
     `NumLean/Data/SmallTensor/HasFlatRepr.lean` (`SmallTensor.readFlatImpl`: `ofFn` of `ArrayType.uget`s at

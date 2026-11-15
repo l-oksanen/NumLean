@@ -2,7 +2,17 @@ module
 
 public import NumLean.Algebra.Instances.Prod
 public import NumLean.Loop.Internal.ProdFold
-public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Storage.HasFlatRepr
+public import NumLean.Storage.HasFlatReprLemmas
+
+/-!
+# The `HasFlatRepr` instance of products
+
+`X × Y` is stored as the block of `X` followed by the block of `Y`, `nX + nY` scalars: the helpers
+`HasFlatRepr.prodToVector`, `prodFromVector`, `prodGetComp`, `prodSetComp`, `prodGet`, `prodSet`,
+`prodPush`, `prodBlock` and `prodOfFn` with their lemmas, the instance `HasFlatRepr (X × Y) Ks (nX + nY)`
+and `HasDefaultFlatRepr (X × Y) Ks`. It serves the class in `NumLean/Storage/HasFlatRepr.lean`.
+-/
 
 @[expose] public section
 

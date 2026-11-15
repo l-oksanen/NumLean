@@ -1,0 +1,211 @@
+module
+
+public import NumLean.Interface.ArrayType
+public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.Host.Internal.Array
+
+@[expose] public section
+
+/-!
+# `HasFlatRepr`: flat scalar storage of a type
+
+`HasFlatRepr X Ks nX` says that a value of `X` is `nX` scalars of the element type `K` of an
+unsized array storage `Ks` (`ArrayType Ks K`): it converts to and from `Vector K nX` (the
+specification, with `left_inv` and `right_inv`), reads and writes its components (`getComp`,
+`setComp`), and reads, writes, appends, replicates and builds blocks of `nX` scalars in a storage
+(`get`, `set`, `push`, `replicate`, `ofFn`), with the laws about sizes and elements as fields.
+`HasDefaultFlatRepr X Ks` marks the storage `Ks` as the default of `X`. The bounds that the laws
+use (`HasFlatRepr.add_lt_of_le_of_lt`, …, `HasFlatRepr.block_lt_of_le`) are before the class, so
+that the statements carry no `by` blocks.
+
+This file has the instance of a scalar `R` (`HasFlatRepr R Rs 1`) too: every importer of the class
+uses it. The other instances and builders are in other files:
+
+* `NumLean/Storage/HasFlatReprLemmas.lean`: the lemmas of the class (`HasFlatRepr.ext`,
+  `HasFlatRepr.array_ext`, `HasFlatRepr.get_set_eq`, …);
+* `NumLean/Storage/HasFlatRepr/Lawful.lean`: the `Lawful*` classes for the arithmetic operations on
+  the components, and their instances for scalars;
+* `NumLean/Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr.ofEquiv`, an instance moved along an
+  equivalence;
+* `NumLean/Storage/HasFlatRepr/Instances.lean`: the instance of the sigma type `(_ : X) × Y`;
+* `NumLean/Storage/Internal/HasFlatReprProd.lean`: the instance of `X × Y` (the C layout of the
+  components one after the other);
+* `NumLean/Storage/Internal/OfFlatFn.lean`: `HasFlatRepr.ofFlatFn`, the instance of a type that is
+  isomorphic to `Fin n → K`;
+* `NumLean/Storage/Internal/HasFlatReprDeriving.lean`: the instance of `Unit` and the handler
+  `deriving HasFlatRepr` of structures.
+-/
+
+namespace NumLean
+
+namespace HasFlatRepr
+
+/-! Bounds of the `get`/`set` laws below, named so that the statements carry no `by` blocks. `t` is
+the size of the storage after the operation, `s` the size before. -/
+
+theorem add_lt_of_le_of_lt {off i nX s : Nat} (hoff : off + nX ≤ s) (hi : i < nX) :
+    off + i < s := by omega
+
+theorem sub_lt_of_mem_block {off i nX : Nat} (hi : off ≤ i ∧ i < off + nX) : i - off < nX := by
+  omega
+
+theorem lt_of_size_eq {i s t : Nat} (hs : t = s) (hi : i < s) : i < t := by omega
+
+theorem lt_of_mem_block {off i nX s t : Nat} (hs : t = s) (hoff : off + nX ≤ s)
+    (hi : off ≤ i ∧ i < off + nX) : i < t := by omega
+
+theorem lt_of_lt_add {i nX s t : Nat} (hs : t = s + nX) (hi : i < s) : i < t := by omega
+
+theorem add_lt_of_size_eq {i nX s t : Nat} (hs : t = s + nX) (hi : i < nX) : s + i < t := by
+  omega
+
+theorem block_lt_of_le {i j n nX s : Nat} (hxs : s = n * nX) (hi : i * nX + nX ≤ n * nX)
+    (hj : j < nX) : i * nX + j < s := by omega
+
+end HasFlatRepr
+
+/-- Type `X` has a flat scalar representation stored in the array type `Ks`.
+
+It combines the specification-level vector equivalence with operations for reading and writing
+packed scalar storage. `Ks` is unsized: the offsets of `get`/`set` are bounded by
+`ArrayType.size`, and the laws about sizes are fields. -/
+class HasFlatRepr (X : Type u) (Ks : Type v) (nX : outParam Nat)
+    {K : outParam (Type w)} [ArrayType Ks K] where
+
+  /-- Specification-level conversion to a fixed-size scalar vector. -/
+  toVector : X → Vector K nX
+  /-- Specification-level conversion from a fixed-size scalar vector. -/
+  fromVector : Vector K nX → X
+
+  left_inv : Function.LeftInverse fromVector toVector
+  right_inv : Function.RightInverse fromVector toVector
+
+  /-- Scalar coordinate projection of an `X`. -/
+  getComp (x : X) (i : Nat) (h : i < nX) : K
+  getComp_spec (x : X) (i : Nat) (h : i < nX) :
+    getComp x i h = (toVector x)[i]
+
+  setComp (x : X) (i : Nat) (xi : K) (h : i < nX) : X
+  setComp_spec (x : X) (i : Nat) (xi : K) (h : i < nX) :
+    setComp x i xi h = fromVector ((toVector x).set i xi h)
+
+  /-- Read `X` from `ks` starting at scalar offset `off`. -/
+  get (ks : Ks) (off : Nat) (h : off + nX ≤ ArrayType.size ks) : X
+  getComp_get_eq_array_get (ks : Ks) (off i : Nat)
+      (hoff : off + nX ≤ ArrayType.size ks) (hi : i < nX) :
+    getComp (get ks off hoff) i hi =
+      ArrayType.get ks (off + i) (HasFlatRepr.add_lt_of_le_of_lt hoff hi)
+
+  /-- Write `x` into `ks` starting at scalar offset `off`. -/
+  set (ks : Ks) (off : Nat) (x : X) (h : off + nX ≤ ArrayType.size ks) : Ks
+  size_set (ks : Ks) (off : Nat) (x : X) (hoff : off + nX ≤ ArrayType.size ks) :
+    ArrayType.size (set ks off x hoff) = ArrayType.size ks
+  array_get_set_eq (ks : Ks) (off i : Nat) (x : X) (hoff : off + nX ≤ ArrayType.size ks)
+      (hi : off ≤ i ∧ i < off + nX) :
+    ArrayType.get (set ks off x hoff) i
+        (HasFlatRepr.lt_of_mem_block (size_set ks off x hoff) hoff hi) =
+      getComp x (i - off) (HasFlatRepr.sub_lt_of_mem_block hi)
+  array_get_set_ne (ks : Ks) (off i : Nat) (x : X) (hoff : off + nX ≤ ArrayType.size ks)
+      (hi : i < off ∨ off + nX ≤ i) (hi' : i < ArrayType.size ks) :
+    ArrayType.get (set ks off x hoff) i (HasFlatRepr.lt_of_size_eq (size_set ks off x hoff) hi') =
+      ArrayType.get ks i hi'
+
+  /-- Append `x` to the end of `ks` as one contiguous `X` block. -/
+  push (ks : Ks) (x : X) : Ks
+  size_push (ks : Ks) (x : X) : ArrayType.size (push ks x) = ArrayType.size ks + nX
+  array_get_push_lt (ks : Ks) (x : X) (i : Nat) (hi : i < ArrayType.size ks) :
+    ArrayType.get (push ks x) i (HasFlatRepr.lt_of_lt_add (size_push ks x) hi) =
+      ArrayType.get ks i hi
+  array_get_push_eq (ks : Ks) (x : X) (i : Nat) (hi : i < nX) :
+    ArrayType.get (push ks x) (ArrayType.size ks + i)
+        (HasFlatRepr.add_lt_of_size_eq (size_push ks x) hi) =
+      getComp x i hi
+
+  /-- `n` copies of `x`, without a fill. -/
+  replicate (n : Nat) (x : X) : Ks
+  size_replicate (n : Nat) (x : X) : ArrayType.size (replicate n x) = n * nX
+  array_get_replicate (n : Nat) (x : X) (i j : Nat) (hi : i < n) (hj : j < nX) :
+    ArrayType.get (replicate n x) (i * nX + j)
+        (HasFlatRepr.lt_of_size_eq (size_replicate n x)
+          (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj)) =
+      getComp x j hj
+
+  /-- The storage of `f 0, …, f (n - 1)`, built without a fill. `f i` is evaluated once per
+  element and nothing is written twice; composite instances use `ArrayType.ofFnBlocks`. -/
+  ofFn (n : Nat) (f : Fin n → X) : Ks
+  size_ofFn (n : Nat) (f : Fin n → X) : ArrayType.size (ofFn n f) = n * nX
+  array_get_ofFn (n : Nat) (f : Fin n → X) (i j : Nat) (hi : i < n) (hj : j < nX) :
+    ArrayType.get (ofFn n f) (i * nX + j) (HasFlatRepr.lt_of_size_eq (size_ofFn n f)
+        (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj)) =
+      getComp (f ⟨i, hi⟩) j hj
+
+/-- The default flat storage for `X`. -/
+class HasDefaultFlatRepr (X : Type u) (Ks : outParam (Type v))
+
+namespace HasFlatRepr
+
+attribute [simp]
+  getComp_get_eq_array_get
+  size_set
+  array_get_set_eq
+  array_get_set_ne
+  size_push
+  array_get_push_lt
+  array_get_push_eq
+  size_replicate
+  array_get_replicate
+  size_ofFn
+  array_get_ofFn
+
+/-- A scalar is stored as itself, one element at a time. -/
+@[inline] instance {R : Type u} {Rs : Type v} [ArrayType Rs R] : HasFlatRepr R Rs 1 where
+  toVector x := #v[x]
+  fromVector x := x[0]
+  left_inv := by intro _; simp
+  right_inv := by intro _; simp; ext <;> grind
+  getComp x _ _ := x
+  getComp_spec := by intros; simp
+  setComp _ _ x _ := x
+  setComp_spec := by intros; simp; grind
+  get xs i h := ArrayType.get xs i (by omega)
+  getComp_get_eq_array_get := by
+    intros _ _ i; intros
+    have h : i = 0 := by grind
+    subst h
+    exact ArrayType.get_congr _ (by omega) _ _
+  set xs off x h := ArrayType.set xs off x (by omega)
+  size_set := by intros; simp
+  array_get_set_eq := by
+    intro xs off i x hoff hi
+    have hioff : i = off := by grind
+    subst hioff
+    simp
+  array_get_set_ne := by
+    intro xs off i x hoff hi hi'
+    have hne : off ≠ i := by
+      intro h
+      omega
+    exact ArrayType.get_set_ne _ _ _ _ _ hne _
+  push xs x := ArrayType.push xs x
+  size_push := by intros; simp
+  array_get_push_lt := by
+    intro xs x i hi
+    exact ArrayType.get_push_lt _ _ hi _
+  array_get_push_eq := by
+    intro xs x i hi
+    have hi0 : i = 0 := by grind
+    subst hi0
+    exact ArrayType.get_push_eq _ _ _
+  replicate n x := ArrayType.replicate n x
+  size_replicate := by intros; simp
+  array_get_replicate := by intros; simp
+  ofFn n f := ArrayType.ofFn n f
+  size_ofFn := by intros; simp
+  array_get_ofFn := by
+    intro n f i j hi hj
+    have hj0 : j = 0 := by grind
+    subst hj0
+    simp
+end HasFlatRepr
+
+end NumLean

@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Storage.HasFlatRepr
+public import NumLean.Storage.HasFlatReprLemmas
 
 /-!
 # `HasFlatRepr` from a flat component view

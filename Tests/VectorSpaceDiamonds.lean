@@ -485,7 +485,7 @@ example : (inferInstance : SMul ℤ ℝ) = ZSMul.toSMul := by
   with_reducible_and_instances rfl
 
 -- `HasFlatRepr.LawfulAddMonoidOps`, `HasFlatRepr.LawfulAddGroupOps` at `Float64` with
--- `Buffer Float64` (the scalar instances of `Interfaces/HasFlatRepr/Lawful.lean`)
+-- `Buffer Float64` (the scalar instances of `Storage/HasFlatRepr/Lawful.lean`)
 example : HasFlatRepr.LawfulAddMonoidOps Float64 (Buffer Float64) := inferInstance
 example : HasFlatRepr.LawfulAddGroupOps Float64 (Buffer Float64) := inferInstance
 

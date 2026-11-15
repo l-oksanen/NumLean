@@ -1,12 +1,25 @@
 module
 
-public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Storage.HasFlatRepr
+public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Algebra.Field
 public import NumLean.Algebra.Bridge.Field
 public import NumLean.Algebra.Module
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.RCLike.Basic
+
+/-!
+# Laws of `HasFlatRepr` for the arithmetic of components
+
+The classes `HasFlatRepr.LawfulZero`, `LawfulOne`, `LawfulOfNat`, `LawfulNeg`, `LawfulAdd`,
+`LawfulSub`, `LawfulMul`, `LawfulInv`, `LawfulDiv`, `LawfulSMul`, `LawfulAddMonoidOps`,
+`LawfulAddGroupOps`, `LawfulPowNat`, `LawfulPowInt`, `LawfulStar` and `LawfulInner`: the
+operations of `X` act componentwise through `getComp`. The laws hold for exact scalars, not for
+floats in general, so they are separate from the class `HasFlatRepr` of
+`NumLean/Storage/HasFlatRepr.lean`. The instances at a scalar `R` (`HasFlatRepr R Rs 1`) follow
+the classes.
+-/
 
 @[expose] public section
 

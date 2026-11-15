@@ -6,7 +6,7 @@ public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Algebra.Module
 public import NumLean.Algebra.Bridge.Algebra
-public import NumLean.Interfaces.HasFlatRepr.Lawful
+public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Index.UntypedIndex
 public import NumLean.Algebra.Bridge.Ring
 public import NumLean.Algebra.Normed

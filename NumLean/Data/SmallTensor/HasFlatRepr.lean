@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.SmallTensor.Generate
 public import NumLean.Data.SmallTensor.GetElem
-public import NumLean.Interfaces.HasFlatRepr.OfFlatFn
+public import NumLean.Storage.Internal.OfFlatFn
 
 /-!
 # `HasFlatRepr` of `SmallTensor R s`

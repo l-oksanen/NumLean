@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Bucket
-public import NumLean.Interfaces.HasFlatRepr.Prod
+public import NumLean.Storage.Internal.HasFlatReprProd
 import Mathlib.Tactic
 
 @[expose] public section

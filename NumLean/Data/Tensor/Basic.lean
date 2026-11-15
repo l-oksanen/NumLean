@@ -2,7 +2,8 @@ module
 
 public import NumLean.Index.Internal.Pretty
 public import NumLean.Loop
-public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Storage.HasFlatRepr
+public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType

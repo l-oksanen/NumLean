@@ -2,7 +2,8 @@ module
 
 public import NumLean.Data.Buffer
 public import NumLean.Data.Tensor.Basic
-public import NumLean.Interfaces.HasFlatRepr.Basic
+public import NumLean.Storage.HasFlatRepr
+public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Algebra.Ring
 
 /-!
