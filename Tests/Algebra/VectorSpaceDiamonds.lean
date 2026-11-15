@@ -6,7 +6,7 @@ public import Tests.Algebra.InstanceSearchBoundary
 @[expose] public section
 
 /-!
-Diamond tests for the vector-space operations (Phase 1).
+Diamond tests for the vector-space operations.
 -/
 
 namespace NumLean.Tests.VectorSpaceDiamonds
@@ -274,7 +274,7 @@ example : (inferInstance : Inner Complex64 (Complex64^[3] × Complex64^[2])) =
 example : (inferInstance : Inner ℝ (ℝ^[3] × ℝ^[2])) =
     @instInnerProd ℝ _ _ _ _ _ := by with_reducible_and_instances rfl
 
-/-! ## Phase 3: real-on-complex scalar operations -/
+/-! ## Real-on-complex scalar operations -/
 
 section RealOnComplexScalars
 
@@ -375,11 +375,11 @@ example : (inferInstance : Inner Complex32 (Complex32^[3])) = Tensor.instInnerTe
 
 end RealOnComplexTensors
 
-/-! ## Phase 3: the ℂ level
+/-! ## The ℂ level
 
 `SMul ℝ (ℂ^[3])` comes from Mathlib's restriction of scalars (`NormedSpace.complexToReal`).
 `Inner ℝ (ℂ^[3])` does not resolve: Mathlib makes `InnerProductSpace.complexToReal` a deliberate
-`def` (it would be a diamond with `PiLp.innerProductSpace`), and NumLean adds no instance (rule 2).
+`def` (it would be a diamond with `PiLp.innerProductSpace`), and NumLean adds no instance.
 The inner-product relation is proved with the restriction as a local instance. -/
 
 section ComplexLevel
@@ -404,7 +404,7 @@ end LocalRestriction
 
 end ComplexLevel
 
-/-! ## `HTuple` regression checks (moved from the library) -/
+/-! ## `HTuple` regression checks -/
 
 section HTupleRegression
 
@@ -440,7 +440,7 @@ example : (inferInstance : RNorm ℂ ℝ) =
     (instNormedAddMonoidOpsOfNormedAddCommGroup (E := ℂ)).toRNorm := by
   with_reducible_and_instances rfl
 
--- `RNorm ℝ ℝ` and `FieldOps ℝ` (the paths the bundled normed field used to combine)
+-- `RNorm ℝ ℝ` and `FieldOps ℝ` (the two paths that a bundled normed field combines)
 example : (inferInstance : RNorm ℝ ℝ) = (inferInstance : ROps ℝ).toRNorm := by
   with_reducible_and_instances rfl
 example : (inferInstance : RNorm ℝ ℝ) = (instRCOpsOfRCLike (K := ℝ)).toRNorm := by

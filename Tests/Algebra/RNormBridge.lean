@@ -6,7 +6,7 @@ public import Tests.Algebra.InstanceSearchBoundary
 @[expose] public section
 
 /-!
-Defeq tests for the norm bridge (hierarchy cleanup A2).
+Defeq tests for the norm bridge.
 
 `ToReal R` holds only `toReal : R → ℝ`; the Mathlib norm and metric are *built* by the
 scoped bridges in `NumLean.Bridge` as `‖x‖ := toReal (rnorm x)` and

@@ -8,7 +8,7 @@ public meta import NumLean.Meta.CodegenCheck
 /-!
 # IR of the host `Tensor.cmapMax` and `Tensor.cmapSum` at `Complex64`
 
-The exit criterion of Phase 4: the maximum modulus `x.cmapMax fun z => RCOps.cabs z` and the squared
+The maximum modulus `x.cmapMax fun z => RCOps.cabs z` and the squared
 Frobenius norm `x.cmapSum fun z => re z * re z + im z * im z` of a `Complex64^[1024]` through the
 generic host `ComplexTensorKernelOps` instance, checked on the final IR of the module that defines
 them (`NumLean.CodegenCheck`, as `Tests/IR/TensorKernelIR.lean` does for the real maps):
@@ -26,8 +26,8 @@ them (`NumLean.CodegenCheck`, as `Tests/IR/TensorKernelIR.lean` does for the rea
   (`ctor_0[NumLean.Complex64.mk]`, a heap object, freed by the `dec` after the call) once per
   element. `@[unbox]` has no effect in Lean 4.35, so the hot-path preset reports exactly this
   constructor and nothing else; it is pinned below by name. It disappears when `Complex64.abs`
-  is inlined or specialized to its two float arguments, a change of the scalar definition that this
-  phase does not make (plan note, Phase 4 decisions).
+  is inlined or specialized to its two float arguments, a change of the scalar definition that is not
+  made here.
 
 The two lambdas are different on purpose: the family of a declaration is found by name, and the
 compiler shares specializations of equal terms.

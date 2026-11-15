@@ -5,7 +5,7 @@ public import NumLean
 @[expose] public section
 
 /-!
-Evaluating `cast` layouts (Phase 2, Y6): the default proofs `hsrc`, `hdst` of `FinHTupleMap.cast`
+Evaluating `cast` layouts : the default proofs `hsrc`, `hdst` of `FinHTupleMap.cast`
 elaborate to terms of exactly the stated equations, so `rw [FinHTupleMap.eval_cast]` applies, and
 `eval_cast_rowMajorMap` lets `simp` evaluate a cast row-major layout before `numel` is rewritten.
 The two layouts are Sympert's.

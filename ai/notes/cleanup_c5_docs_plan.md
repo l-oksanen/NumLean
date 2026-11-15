@@ -144,6 +144,8 @@ every module has a module docstring (a script or a search confirms).
 
 - **s4** (comments to docstrings, `NumLean/`): the plain comments that documented a declaration are now its docstring: `instRNormProd`, the `<ₑ` notation, `isNearestFloat_of_model`, `toReal_binary_of_isBinaryFloat`, `model₂`, the seven `-- Proof of `Tensor.X`` comments of `Rounding/Internal/{LinearInterp,Norm,Products}.lean`, `instDecidableLE`/`instDecidableLT`, the two `a[i] := x` macros of `Storage/SetElem.lean`, `vecMatMulAdd`, `matVecMulAdd`, `matMulAdd` and the nine `VMul` instances of `Tensor/Algebra/ViewProducts.lean`, the two low-priority `UntypedIndex` instances of `Tensor/Basic.lean`, and the two `open scoped Bridge in` instances of `Algebra/Instances/Prod.lean`. Comments before `attribute`, `variable` and inside declarations stay. A search for comments with declarations or tactics found no commented-out code in `NumLean/`.
 
+- **s5** (`Tests/` Algebra, Audit, BatteriesCompat, IR, Index, Kernel, Mathlib, Rounding, Tactic; comments and docstrings only): plan, phase, gap and prototype words removed from the module docstrings and headings of 14 test files (headings `## Phase 3: …` and `## Phase 2: double-double` renamed to topics); the commented-out `-- example : RNorm X R := inferInstance` and the `-- todo` comment deleted; `BatteriesCompat` now states what it guards, `KernelExpr` what the captures test guards. No `#guard_msgs` expected output, string literal or name changed.
+
 ## Phase 3: Binders and statements
 
 Workflow-step-build: changed

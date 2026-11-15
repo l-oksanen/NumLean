@@ -109,8 +109,6 @@ example : Sub X := inferInstance
 set_option maxHeartbeats 600 in
 example : Neg X := inferInstance
 
--- example : RNorm X R := inferInstance
-
 end NormedAddGroupOpsProjections
 
 section NormedAddGroupOpsBridgeProjections
@@ -163,7 +161,7 @@ section NormedTensorInstances
 
 noncomputable section
 
--- The tensor norm needs a lawful NumLean real scalar and nothing on `X` (hierarchy cleanup A3).
+-- The tensor norm needs a lawful NumLean real scalar and nothing on `X`.
 variable [ROps K] [ToReal K] [LawfulROps K]
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
