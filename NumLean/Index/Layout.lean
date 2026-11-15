@@ -4,7 +4,7 @@ public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.HTupleMap
 public import NumLean.Index.Shape
-public import NumLean.Index.Internal.GetElemTactic
+public import NumLean.Tactic.GetTensorElem
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
 

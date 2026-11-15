@@ -11,7 +11,7 @@ The simp lemmas of `HTuple.numel`, `dot_map_mul_left`, the agreement of `rowMajo
 `colMajorIndex` with the dot product against their strides, the lemmas on the membership in
 `lo...hi` (`lt_of_mem_zero_range`, `mem_zero_iff_lt`, `mem_prod_iff`, `mem_rco_mono`, …) and on
 `Range.card` and `Range.linearIndex`. They are tagged `grind_htuple_order` where the tactic in
-`NumLean/Index/Internal/GetElemTactic.lean` uses them. It serves `NumLean/Index/Range.lean`.
+`NumLean/Tactic/GetTensorElem.lean` uses them. It serves `NumLean/Index/Range.lean`.
 -/
 
 @[expose] public section

@@ -1065,6 +1065,7 @@ Workflow-step-build: changed
 ### Phase 6 decisions
 
 - `Data/Sigma.lean` → `Meta/Deriving/Algebra/SigmaOps.lean` (H15): the algebra operations on `(_ : X) × Y` and the `Sigma.mk_*` simp lemmas are used only by the `deriving` handler in `Meta/Deriving/Algebra.lean`, which stays a file with content of its own (not an umbrella of the new directory).
+- `get_tensor_elem_tactic` (`Index/Internal/GetElemTactic{,Init}.lean`) → `Tactic/GetTensorElem{,Init}.lean` (H12). The `macro_rules` extension for `FinHTupleMap` stays in `Index/Layout.lean`: Phase 3 made it part of the tier-1 offer of `Layout`, and the default arguments of `LayoutConstructors` and every importer of `Layout` rely on it; moving it into `Tactic/` would make all of them import a `Tactic` module after `Layout`.
 
 ## Phase 7: Tests, umbrellas, map, check
 

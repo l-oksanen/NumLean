@@ -1,9 +1,9 @@
 module
 
 public import NumLean.Tensor.View
-public import NumLean.Index.Internal.GetElemTactic
+public import NumLean.Tactic.GetTensorElem
 public import NumLean.Index.HTuple.Order
-public import NumLean.Index.Internal.GetElemTacticInit
+public import NumLean.Tactic.GetTensorElemInit
 public import NumLean.Index.Internal.RowMajor
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas

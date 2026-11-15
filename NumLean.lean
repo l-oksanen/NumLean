@@ -60,8 +60,6 @@ public import NumLean.Index.Instances.Prod
 public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Index.Instances.Vector
 public import NumLean.Index.Internal.Descriptor
-public import NumLean.Index.Internal.GetElemTactic
-public import NumLean.Index.Internal.GetElemTacticInit
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 public import NumLean.Index.Internal.Pretty
@@ -332,6 +330,8 @@ public import NumLean.Tactic.ApplyRuleSets.Core
 public import NumLean.Tactic.ApplyRuleSets.Elab
 public import NumLean.Tactic.ApplyRuleSets.RuleProc
 public import NumLean.Tactic.ApplyRuleSets.Types
+public import NumLean.Tactic.GetTensorElem
+public import NumLean.Tactic.GetTensorElemInit
 public import NumLean.Tactic.TBounds
 public import NumLean.Tensor.Algebra.Equiv
 public import NumLean.Tensor.Algebra.Module

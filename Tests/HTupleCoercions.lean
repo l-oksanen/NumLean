@@ -12,7 +12,7 @@ public meta import NumLean.Index.HTuple.Algebra
 public meta import NumLean.Index.HTupleMap
 public meta import NumLean.Index.HTuple.Order
 public meta import NumLean.Index.Internal.RowMajor
-public meta import NumLean.Index.Internal.GetElemTactic
+public meta import NumLean.Tactic.GetTensorElem
 public meta import NumLean.Loop
 public meta import NumLean.Index.Layout
 public meta import NumLean.Index.LayoutConstructors

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Index.HTuple.Algebra
-public import NumLean.Index.Internal.GetElemTacticInit
+public import NumLean.Tactic.GetTensorElemInit
 public import Mathlib.Data.List.Lex
 
 /-!
@@ -11,7 +11,7 @@ The elementwise order on `HTuple α p` (`elementwiseLT`, `elementwiseLE`, the `E
 instances, notation `<ₑ`, `≤ₑ`), its simp lemmas at leaves, products, `0` and casts, the preorder
 `instElementwiseOrderPreorder`, the comparison with `get`, and the lexicographic and
 colexicographic linear orders. The lemmas are tagged `grind_htuple_order` for the tactic in
-`NumLean/Index/Internal/GetElemTactic.lean`. It serves the wrappers in `NumLean/Index/Order.lean`
+`NumLean/Tactic/GetTensorElem.lean`. It serves the wrappers in `NumLean/Index/Order.lean`
 and the range membership in `NumLean/Index/Range.lean`.
 -/
 

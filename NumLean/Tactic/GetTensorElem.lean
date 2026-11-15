@@ -9,7 +9,8 @@ public import NumLean.Index.RangeLemmas
 
 Proves the bounds of `xs[f i]` from `HTuple` range membership with `grind` and the lemmas tagged
 `grind_htuple_order`, and extends `get_elem_tactic_extensible` with it. The lemmas are in
-`NumLean/Index/HTuple/Order.lean` and `NumLean/Index/RangeLemmas.lean`.
+`NumLean/Index/HTuple/Order.lean` and `NumLean/Index/RangeLemmas.lean`. The `FinHTupleMap` rules that extend
+`get_tensor_elem_tactic` are in `NumLean/Index/Layout.lean`.
 -/
 
 @[expose] public section
