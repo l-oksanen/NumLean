@@ -31,17 +31,6 @@ structure Vec3 (X : Type u) where
 example {A : Type} : HasFlatRepr (Vec3 A) (Array A) 3 := inferInstance
 example {A : Type} : HasFlatRepr (Vec3 (Vec3 A)) (Array A) 9 := inferInstance
 
--- structure Mat3 (X : Type u) where
---   r0 : Vec3 X
---   r1 : Vec3 X
---   r2 : Vec3 X
--- #derive_has_flat_repr Mat3
-
--- variable (A : Type)
-
--- example : HasFlatRepr (Mat3 A) (Array A) 9 := inferInstance
--- example : HasFlatRepr (Mat3 (Vec3 A)) (Array A) 27 := inferInstance
-
 structure SizedVec3 (m : Nat) (X : Type) where
   x : X
   y : X

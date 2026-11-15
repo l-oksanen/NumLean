@@ -146,6 +146,8 @@ every module has a module docstring (a script or a search confirms).
 
 - **s5** (`Tests/` Algebra, Audit, BatteriesCompat, IR, Index, Kernel, Mathlib, Rounding, Tactic; comments and docstrings only): plan, phase, gap and prototype words removed from the module docstrings and headings of 14 test files (headings `## Phase 3: …` and `## Phase 2: double-double` renamed to topics); the commented-out `-- example : RNorm X R := inferInstance` and the `-- todo` comment deleted; `BatteriesCompat` now states what it guards, `KernelExpr` what the captures test guards. No `#guard_msgs` expected output, string literal or name changed.
 
+- **s6** (`Tests/` Scalar, SmallTensor, Storage, Tensor; comments and docstrings only): plan, phase, gap, step and date words removed from the docstrings and headings of 19 test files; `## Exit test: …` became `## Generic functions …`; the small-tensor tests say what they test (end-to-end through the public API, the forms a downstream FMM code uses). The commented-out `Mat3` block of `HasFlatReprDeriving.lean` and the commented `#check`/`#eval` block of `FloatTensor.lean` are deleted. `NestedTensorElaboration` keeps the cause in the present tense and the current costs. After this step the search over `Tests/` returns only `Scalar/Fma.lean` ('exponent gap', a quantity) and `CodegenFixtures/fused.c` ('prototype of `fma`', a C prototype). No `#guard_msgs` expected output, string literal or name changed.
+
 ## Phase 3: Binders and statements
 
 Workflow-step-build: changed

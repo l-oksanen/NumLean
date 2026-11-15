@@ -8,7 +8,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-# The Phase 2 exit test of the small-tensor v2 plan in `ai/notes/`
+# An end-to-end test of `SmallTensor` linear algebra
 
 Through the public API only (`import NumLean`) and the IR helpers of `NumLean/Meta/CodegenCheck.lean`.
 

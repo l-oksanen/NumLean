@@ -5,7 +5,7 @@ public import NumLean
 @[expose] public section
 
 /-!
-Tests for `ℝ` as a library `RealModel` (hierarchy cleanup A5).
+Tests for `ℝ` as a library `RealModel`.
 
 Diamond checks between the two ways of obtaining NumLean operations on `ℝ` (through
 `RealModelOps ℝ (Array ℝ)`, and through the global Mathlib → Ops instances), and between the

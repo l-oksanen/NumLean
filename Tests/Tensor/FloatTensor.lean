@@ -22,13 +22,6 @@ instance : HasDefaultFlatRepr Int (Array Int) where
 #guard_msgs in
 #check ⊞[-1,2,3]
 
--- #check (Float^[2])^[2]
-
--- #eval show IO Unit from do
---   for h : i in 0...2 do
---     for h : j in 0...2 do
---       IO.println (⊞[[1.0,2],[3,4]][i,j])
-
 /-- info: 2.0 • ⊞[1.0, 2, 3, 4] : Float^[4] -/
 #guard_msgs in
 #check 2.0 • ⊞[1.0,2,3,4]

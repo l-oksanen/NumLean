@@ -5,18 +5,17 @@ public import NumLean
 @[expose] public section
 
 /-!
-Regression guard for gap N14 (reported by SciLeanReborn): statements at `ℝ` mixing `GetElem` on
-nested tensors with `+`, `*` and `•` hit the deterministic whnf timeout. Each statement below is
-elaborated at the default `maxHeartbeats` (no proof needed: `def … : Prop`). The `Float` copies
-cover the generic (non-`ℝ`) path.
+Regression guard: statements at `ℝ` mixing `GetElem` on nested tensors with `+`, `*` and `•` must
+not hit the deterministic whnf timeout. Each statement below is elaborated at the default
+`maxHeartbeats` (no proof needed: `def … : Prop`). The `Float` copies cover the generic (non-`ℝ`)
+path.
 
-Cause: every `GetElem` leaf runs `get_elem_tactic`, whose most recent extension `tbounds` used to
-run a failing `omega`/`ring_nf at *; nlinarith` chain even on the trivial domain `True` before
-core's `trivial` closed it (fixed by a `True` fast path in `NumLean/Tactic/TBounds.lean`). Measured
-with `#count_heartbeats`: componentwise statement 29 065 before, ~900 after; the
-`Interp1D.eval_linear` shape 49 463 before (127 807 against the pre-cleanup NumLean, where
-`nlinarith`'s failing `ℕ`/`ℤ` instance searches also ran through the global Ops→Mathlib bridges),
-~1 150 after. The bound below (10× the current cost) guards against regressions.
+Cause: every `GetElem` leaf runs `get_elem_tactic`, whose most recent extension `tbounds` runs
+before core's `trivial`. On the trivial domain `True` it would run a failing
+`omega`/`ring_nf at *; nlinarith` chain, which the `True` fast path in `NumLean/Tactic/TBounds.lean`
+avoids. Measured with `#count_heartbeats`: the componentwise statement costs ~900 heartbeats and the
+`Interp1D.eval_linear` shape ~1 150. The bound below (10× the current cost) guards against
+regressions.
 -/
 
 set_option maxHeartbeats 10000

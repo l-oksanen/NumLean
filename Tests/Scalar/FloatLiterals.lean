@@ -8,7 +8,7 @@ public meta import Tests.Util
 
 @[expose] public section
 
-/-! Correctly rounded rational casts and decimal literals (plan B3, gap N4).
+/-! Correctly rounded rational casts and decimal literals.
 
 Expected bit patterns were generated with exact rational arithmetic (Python `fractions`, the
 binary64 ones cross-checked against `float(Fraction)`), so they are independent of Lean's model. -/
@@ -121,9 +121,9 @@ def ratCases : List RatCase := [
   ⟨"-1/10", ((-1 : ℚ) / 10), 0xBFB999999999999A, 0xBDCCCCCD⟩
 ]
 
-/-- An integer and its correctly rounded bits. `IntCast Float`/`Float32` used to wrap through
-`Int64`/`Int32`; now they are core's `Int.toFloat`/`Int.toFloat32` (the model path above `2^53`
-resp. `2^24`). -/
+/-- An integer and its correctly rounded bits. `IntCast Float`/`Float32` are
+core's `Int.toFloat`/`Int.toFloat32` (the model path above `2^53` resp. `2^24`), not a wrap through
+`Int64`/`Int32`. -/
 structure IntCase where
   name : String
   n : ℤ
@@ -148,8 +148,8 @@ def intCases : List IntCase := [
 ]
 
 /-- The 33-digit Gauss–Kronrod node written in generic code: `OfScientific R` comes from
-`FieldOps.toOfScientific` (before 2026-10-20 from `NNRatCast.toOfScientific`). Before B3 this was
-`0.0` at `Float` (numerator ≥ 2⁶³ wrapped). -/
+`FieldOps.toOfScientific`. At `Float` it is not `0.0`: the numerator is ≥ 2⁶³ and must not
+wrap. -/
 def gkNode {R : Type} [ROps R] : R := 0.991455371120812639206854697526329
 
 def gkNodeC {R K : Type} [FieldOps R] [RCOps R K] : K := 0.991455371120812639206854697526329
