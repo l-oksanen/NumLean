@@ -1128,7 +1128,7 @@ Tactic/GetTensorElem.lean 37, GetTensorElemInit.lean 20      from `Index/Interna
   (line 20) says it serves `Det.lean` and `Perm.lean`, it serves `DetLemmas.lean`; the heading of the "bridge to `ℝ`" section in
   `Tests/SmallTensorExact.lean` (line 37) names `Map.lean`, but the `map_det`… lemmas it tests are in `MapLemmas.lean`.
 
-## Phase 7: Tests, umbrellas, map, check
+## Phase 7: Tests, umbrellas, map, check [done]
 
 - **`Tests/`** (R4): directories that mirror the topics (`Tests/Rounding/`, `Tests/Tensor/`, …, `Tests/IR/`), with
   `scripts/mv`; `lakefile.lean` and `Tests.lean` follow; `lake test` runs the same tests as before.
@@ -1297,7 +1297,10 @@ Tests/
     `Benchmarks.DoubleDoubleBenchmark`, `Tests.IR.AdaptiveFloatIR` and `Benchmarks.SmallTensor.FemQuad` and `.P2P` with their `:c.o.export` and
     `:c.o.noexport` targets (3,754 jobs): all five exit 0 with the counts of Phase 6 (adaptive float 19 functions, double-double 10 loops and one
     wrapper, fma 55, small-tensor FEM 3, P2P 2, none with a violation).
-  - The phase is not marked `[done]` here: it waits for the gate review and for the downstream gate snapshot above.
+  - The phase is not marked `[done]` here: the program marks it. The gate review passed; only the downstream gate snapshot above stays open.
+- **Left for a later docs pass (gate).** `NumLean/Mathlib/Analysis/InnerProductSpace/ProdPi.lean` still says "design rule 4" three times
+  (lines 9, 22, 33). The Phase 7 item named only the `Algebra/` docstrings, so it was not touched; replace the phrase by the property it
+  refers to, as was done for `Algebra/`.
 
 ## Not split
 
