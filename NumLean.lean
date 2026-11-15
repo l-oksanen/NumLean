@@ -45,7 +45,6 @@ public import NumLean.Data.SmallTensor.Perm
 public import NumLean.Data.SmallTensor.Real
 public import NumLean.Data.SmallTensor.RealSpec
 public import NumLean.Data.SmallTensor.Sum
-public import NumLean.Data.Tensor.Bucket
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
@@ -350,11 +349,14 @@ public import NumLean.Tensor.Algebra.ViewProductsLemmas
 public import NumLean.Tensor.Append
 public import NumLean.Tensor.Basic
 public import NumLean.Tensor.BasicLemmas
+public import NumLean.Tensor.Bucket
 public import NumLean.Tensor.Convert
 public import NumLean.Tensor.Gather
 public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Tensor.Instances.CopyInto
 public import NumLean.Tensor.Instances.ScalarOf
+public import NumLean.Tensor.Internal.BucketCertificate
+public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Tensor.Internal.Flat
 public import NumLean.Tensor.Internal.KernelEntries
 public import NumLean.Tensor.Internal.Notation.Elab

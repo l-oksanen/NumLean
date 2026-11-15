@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Bucket
+public import NumLean.Tensor.Bucket
 public import NumLean.Storage.Internal.HasFlatReprProd
 import Mathlib.Tactic
 

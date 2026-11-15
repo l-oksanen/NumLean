@@ -1,8 +1,23 @@
 module
 
-public import NumLean.Tensor.Gather
-public import NumLean.Tensor.Ragged
+public import NumLean.Storage.Buffer
+public import NumLean.Mathlib.Data.Nat.All
 import Mathlib.Order.Monotone.Basic
+
+/-!
+# Certificates of stable bucket metadata
+
+The checkable certificates that `Tensor.Bucketed` (`Tensor/Bucket.lean`) carries, over packed
+`Buffer UInt64` tables:
+* `sourceAt` and `keyAt`, the two reads of the sorted position `p` (`@[macro_inline]`);
+* `Tables`, the part that both certificates check (sizes, ranges, `permutation` and `inverse`
+  mutually inverse, the shape of `offsets`);
+* `Certificate`, the global certificate (sortedness, stability, and the bucket spans), and
+  `LinearCertificate`, the same by checks on adjacent positions only, with `toCertificate`;
+* the decision procedures `decideTables`, `decideCertificate`, `decideLinearCertificate` as `def`s,
+  and the instances that call them. They are hand-assembled from `Nat.decideForallFin` loops so
+  that the generated code reads each table once; the order of the `haveI`s matters for speed.
+-/
 
 @[expose] public section
 
@@ -102,43 +117,6 @@ def decideCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buf
 instance certificateDecidable (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (Certificate nBuckets n keys permutation inverse offsets) :=
   decideCertificate nBuckets n keys permutation inverse offsets
-
-end Bucketed
-
-/-- Proof-carrying metadata for a stable bucket ordering of `n` source elements. -/
-structure Bucketed (nBuckets n : Nat) where
-  /-- The original bucket key for every source element. -/
-  keys : Buffer UInt64
-  /-- Packed map from sorted position to source position. -/
-  permutation : Buffer UInt64
-  /-- Packed inverse map from source position to sorted position. -/
-  inverse : Buffer UInt64
-  /-- CSR bucket boundaries in sorted-position space. -/
-  offsets : Buffer UInt64
-  valid : Bucketed.Certificate nBuckets n keys permutation inverse offsets
-
-namespace Bucketed
-
-/-- Check raw packed arrays before treating them as stable bucket metadata. -/
-def mk? (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
-    Option (Bucketed nBuckets n) :=
-  if h : Certificate nBuckets n keys permutation inverse offsets then
-    some { keys, permutation, inverse, offsets, valid := h }
-  else
-    none
-
-@[simp]
-theorem mk?_eq_some (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
-    (h : Certificate nBuckets n keys permutation inverse offsets) :
-    mk? nBuckets n keys permutation inverse offsets =
-      some { keys, permutation, inverse, offsets, valid := h } := by
-  simp [mk?, h]
-
-@[simp]
-theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
-    (h : ¬ Certificate nBuckets n keys permutation inverse offsets) :
-    mk? nBuckets n keys permutation inverse offsets = none := by
-  simp [mk?, h]
 
 /-- The linear-time local checks sufficient to establish a stable-bucket certificate.
 
@@ -272,139 +250,7 @@ theorem toCertificate (h : LinearCertificate nBuckets n keys permutation inverse
 
 end LinearCertificate
 
-/-- Check raw packed bucket arrays in linear time before attaching the global certificate. -/
-def mkLinear? (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
-    Option (Bucketed nBuckets n) :=
-  if h : LinearCertificate nBuckets n keys permutation inverse offsets then
-    some { keys, permutation, inverse, offsets, valid := h.toCertificate }
-  else
-    none
-
-/-- The certified packed source map from sorted positions to original positions. -/
-def sourceMap (bucketed : Bucketed nBuckets n) : LookupMap n n where
-  table := bucketed.permutation
-  valid := ⟨bucketed.valid.permutation_size, bucketed.valid.permutation_lt⟩
-
-@[simp]
-theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
-    (bucketed.sourceMap.get i).1 = sourceAt bucketed.permutation i := rfl
-
-variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
-  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
-  [HasDefaultFlatRepr K Ks] [TensorType Ks]
-
-/-- Gather source values into the packed stable bucket order. -/
-def gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Tensor X (Fin n) :=
-  Tensor.gather xs bucketed.sourceMap
-
-/-- Reading a gathered bucket position reads its packed permutation source. -/
-theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) (i : Fin n) :
-    (bucketed.gather xs)[i] = xs[bucketed.sourceMap.get i] :=
-  Tensor.getElem_gather xs bucketed.sourceMap i
-
-/-- The bucket offsets satisfy the ragged CSR validator without a second runtime check. -/
-theorem offsetsValid (bucketed : Bucketed nBuckets n) :
-    OffsetsValid n bucketed.offsets := by
-  have hsize := bucketed.valid.offsets_size
-  refine ⟨by omega, bucketed.valid.offsets_zero, fun i => ?_, fun i => ?_⟩
-  · exact bucketed.valid.offsets_mono ⟨i, by omega⟩ ⟨i + 1, by omega⟩ (Nat.le_succ _)
-  · exact bucketed.valid.offsets_le ⟨i, by omega⟩
-
-/-- The gathered values and certified CSR offsets viewed as a ragged tensor. -/
-def toRagged (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Ragged X n where
-  values := bucketed.gather xs
-  offsets := bucketed.offsets
-  valid := bucketed.offsetsValid
-
-/-- The ragged segment index corresponding to a bucket index. -/
-def raggedBucket (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
-    (bucket : Fin nBuckets) : Fin (bucketed.toRagged xs).segmentCount :=
-  ⟨bucket.1, by
-    simp [toRagged, Ragged.segmentCount, bucketed.valid.offsets_size]⟩
-
 end Bucketed
-
-/-- All source keys are valid bucket indices. -/
-def KeysInRange (nBuckets : Nat) (keys : Buffer UInt64) : Prop :=
-  ∀ i : Fin keys.size, keys.getNat! i < nBuckets
-
-/-- The decision procedure of the instance of the same name, as a `def` (see
-`LookupMap.decideValid`). -/
-def decideKeysInRange (nBuckets : Nat) (keys : Buffer UInt64) :
-    Decidable (KeysInRange nBuckets keys) :=
-  Nat.decideForallFin keys.size fun i => keys.getNat! i < nBuckets
-
-instance keysInRangeDecidable (nBuckets : Nat) (keys : Buffer UInt64) :
-    Decidable (KeysInRange nBuckets keys) :=
-  decideKeysInRange nBuckets keys
-
-/-- Count source keys into a packed bucket-count buffer. A recursion, not a `for` loop: the `for`
-version (`Std.Range` loop, same reads and writes) is 40 % slower on the `bucketCounts` row. -/
-def bucketCounts (nBuckets : Nat) (keys : Buffer UInt64) : Buffer UInt64 :=
-  let rec loop (i : Nat) (counts : Buffer UInt64) : Buffer UInt64 :=
-    if i < keys.size then
-      let key := keys.getNat! i
-      loop (i + 1) (counts.set! key (counts.get! key + 1))
-    else
-      counts
-  termination_by keys.size - i
-  decreasing_by omega
-  loop 0 (Buffer.replicate nBuckets 0)
-
-/-- Turn packed bucket counts into CSR offsets: `offsets[b + 1] = offsets[b] + counts[b]`. The
-running total is read back from the buffer, not carried as a second loop variable (a `UInt64` in a
-loop tuple is boxed). -/
-def bucketOffsets (nBuckets : Nat) (counts : Buffer UInt64) : Buffer UInt64 := Id.run do
-  let mut offsets := Buffer.replicate (nBuckets + 1) 0
-  for bucket in [0:nBuckets] do
-    offsets := offsets.set! (bucket + 1) (offsets.get! bucket + counts.get! bucket)
-  return offsets
-
-/-- Copy the first `nBuckets` CSR offsets into the packed cursor buffer. -/
-def bucketCursors (nBuckets : Nat) (offsets : Buffer UInt64) : Buffer UInt64 :=
-  offsets.copyRange 0 (Buffer.replicate nBuckets 0) 0 (min nBuckets offsets.size)
-    (by simp) (by simp)
-
-/-- Fill stable source-order permutation and inverse buffers using packed cursors. A recursion, not
-a `for` loop: the `for` version is 10 % slower on the `bucketMaps` row. -/
-def bucketMaps (keys : Buffer UInt64) (cursors : Buffer UInt64) : Buffer UInt64 × Buffer UInt64 :=
-  let rec loop (source : Nat) (cursors permutation inverse : Buffer UInt64) :
-      Buffer UInt64 × Buffer UInt64 :=
-    if source < keys.size then
-      let key := keys.getNat! source
-      let position := cursors.get! key
-      loop (source + 1) (cursors.set! key (position + 1))
-        (permutation.set! position.toNat source.toUInt64)
-        (inverse.set! source position)
-    else
-      (permutation, inverse)
-  termination_by keys.size - source
-  decreasing_by omega
-  loop 0 cursors (Buffer.replicate keys.size 0) (Buffer.replicate keys.size 0)
-
-/-- Stably bucket packed source indices by packed integer key.
-
-The kernel first validates key bounds, then uses packed count, offset, cursor, permutation, and
-inverse buffers.  The final checked constructor attaches the stable-bucketing certificate. -/
-def bucket? (nBuckets : Nat) (keys : Buffer UInt64) : Option (Bucketed nBuckets keys.size) :=
-  if _ : KeysInRange nBuckets keys then
-    let counts := bucketCounts nBuckets keys
-    let offsets := bucketOffsets nBuckets counts
-    let cursors := bucketCursors nBuckets offsets
-    let (permutation, inverse) := bucketMaps keys cursors
-    Bucketed.mkLinear? nBuckets keys.size keys permutation inverse offsets
-  else
-    none
-
-/-- A source key outside the requested bucket range makes `bucket?` reject the input. -/
-theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt64)
-    (i : Fin keys.size) (h : nBuckets ≤ keys.getNat! i) :
-    bucket? nBuckets keys = none := by
-  unfold bucket?
-  split
-  · next hRange =>
-    exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
-  · rfl
 
 end Tensor
 end NumLean

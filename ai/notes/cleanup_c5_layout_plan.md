@@ -946,6 +946,15 @@ Workflow-step-build: changed
   `NumLean.Tensor.Notation`. The library modules (`Algorithms/{LinearInterp,LogSumExp}`, `Scalar/Model`,
   `Data/SmallTensor/Notation` with its `public meta import`) and three tests import `Internal.Notation.Elab` directly, so their
   closure does not grow by the slice notation and `View`.
+- **`Bucket` cut.** `Data/Tensor/Bucket.lean` is cut by whole declarations into tier-1 `Tensor/Bucket.lean` (152 lines: `structure
+  Bucketed`, `mk?`, `mkLinear?`, `sourceMap`, `gather`, `toRagged`, `raggedBucket`, `bucket?` and their lemmas; its module docstring says
+  what the certificate guarantees), `Tensor/Internal/BucketCertificate.lean` (`sourceAt`/`keyAt` with their `macro_inline` note,
+  `Tables`, `Certificate`, `LinearCertificate` with their decision procedures and instances, `toCertificate`) and
+  `Tensor/Internal/BucketSort.lean` (`KeysInRange`, `bucketCounts`, `bucketOffsets`, `bucketCursors`, `bucketMaps`). Names,
+  attributes and bodies are unchanged. `Bucket` publicly imports `Tensor/{Gather,Ragged}` and the two internal files, so the old
+  closure is kept. `bucketBenchmark` builds and runs to completion after the cut (best of 8, N = 10⁶: `bucket?` 61.5 ns/key,
+  `Bucketed.mkLinear?` 51.8 ns/key, `bucketCounts` 1.9, `bucketMaps` 7.6; no same-run baseline was taken, the earlier notes record
+  `mkLinear?` between 40 and 75 ns/key on this machine depending on the clock).
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 
