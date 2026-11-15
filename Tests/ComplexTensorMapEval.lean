@@ -3,6 +3,7 @@ module
 public import NumLean
 public meta import NumLean
 public meta import NumLean.Kernel.ComplexExpr
+public meta import NumLean.Kernel.ComplexExprLemmas
 public meta import NumLean.Data.Tensor.ComplexMap
 public meta import NumLean.Scalar.Internal.Float64.RealModel
 public meta import NumLean.Scalar.Internal.Float64.Algebra

@@ -868,6 +868,10 @@ Workflow-step-build: changed
   (`Rules` holds the `KernelExpr` rules and no longer imports `ComplexExpr`); the tier-1 `Kernel/Compile.lean` holds only the
   `compile_kernel` syntax and its documentation, and publicly imports `Tactic`, `Rules` and `ComplexRules`. The umbrella
   `NumLean/Kernel.lean` `public meta import`s `Compile`, `Tactic`, `Rules` and `ComplexRules`.
+- **Expression lemmas.** The `@[simp]` `rfl` equations `eval_*` and the `*_iff` lemmas are tier 2: `Kernel/ExprLemmas.lean`
+  (16 `KernelExpr.eval_*`, `isKernel₁_iff`, `isKernel₂_iff`) and `Kernel/ComplexExprLemmas.lean` (10 + 18 `eval_*`,
+  `isComplexKernel₁_iff`, `isRealKernel₁_iff`). `Expr` (109 lines) and `ComplexExpr` (213) keep the inductives, `eval` and the
+  `Is*Kernel` predicates. The rule files, `Interface/{TensorKernel,ComplexTensorKernel}` and the tests import the lemma files.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

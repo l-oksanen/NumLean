@@ -5,7 +5,9 @@ public import NumLean.Kernel.Compile
 public meta import NumLean.Kernel.Compile
 public import NumLean.Kernel.ComplexCExpr
 public import NumLean.Kernel.ComplexExpr
+public import NumLean.Kernel.ComplexExprLemmas
 public import NumLean.Kernel.Expr
+public import NumLean.Kernel.ExprLemmas
 public import NumLean.Kernel.Internal.Compile.ComplexRules
 public meta import NumLean.Kernel.Internal.Compile.ComplexRules
 public import NumLean.Kernel.Internal.Compile.Meta

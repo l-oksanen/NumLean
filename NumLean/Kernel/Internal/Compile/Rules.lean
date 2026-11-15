@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Expr
+public import NumLean.Kernel.ExprLemmas
 public import NumLean.Kernel.Internal.Register
 public import NumLean.Kernel.Internal.Compile.Meta
 

@@ -87,56 +87,6 @@ def eval (k : KernelExpr K nvar nparam) (vars : Fin nvar → K) (params : Fin np
   | .min a b => ROps.min (a.eval vars params) (b.eval vars params)
   | .max a b => ROps.max (a.eval vars params) (b.eval vars params)
 
-variable (vars : Fin nvar → K) (params : Fin nparam → K)
-
-@[simp] theorem eval_var (i : Fin nvar) :
-    (var i : KernelExpr K nvar nparam).eval vars params = vars i := rfl
-
-@[simp] theorem eval_param (i : Fin nparam) :
-    (param i : KernelExpr K nvar nparam).eval vars params = params i := rfl
-
-@[simp] theorem eval_lit (c : K) :
-    (lit c : KernelExpr K nvar nparam).eval vars params = c := rfl
-
-@[simp] theorem eval_add (a b : KernelExpr K nvar nparam) :
-    (a.add b).eval vars params = a.eval vars params + b.eval vars params := rfl
-
-@[simp] theorem eval_sub (a b : KernelExpr K nvar nparam) :
-    (a.sub b).eval vars params = a.eval vars params - b.eval vars params := rfl
-
-@[simp] theorem eval_mul (a b : KernelExpr K nvar nparam) :
-    (a.mul b).eval vars params = a.eval vars params * b.eval vars params := rfl
-
-@[simp] theorem eval_div (a b : KernelExpr K nvar nparam) :
-    (a.div b).eval vars params = a.eval vars params / b.eval vars params := rfl
-
-@[simp] theorem eval_neg (a : KernelExpr K nvar nparam) :
-    a.neg.eval vars params = -a.eval vars params := rfl
-
-@[simp] theorem eval_abs (a : KernelExpr K nvar nparam) :
-    a.abs.eval vars params = ROps.abs (a.eval vars params) := rfl
-
-@[simp] theorem eval_sqrt (a : KernelExpr K nvar nparam) :
-    a.sqrt.eval vars params = ROps.sqrt (a.eval vars params) := rfl
-
-@[simp] theorem eval_exp (a : KernelExpr K nvar nparam) :
-    a.exp.eval vars params = ROps.exp (a.eval vars params) := rfl
-
-@[simp] theorem eval_log (a : KernelExpr K nvar nparam) :
-    a.log.eval vars params = ROps.log (a.eval vars params) := rfl
-
-@[simp] theorem eval_sin (a : KernelExpr K nvar nparam) :
-    a.sin.eval vars params = ROps.sin (a.eval vars params) := rfl
-
-@[simp] theorem eval_cos (a : KernelExpr K nvar nparam) :
-    a.cos.eval vars params = ROps.cos (a.eval vars params) := rfl
-
-@[simp] theorem eval_min (a b : KernelExpr K nvar nparam) :
-    (a.min b).eval vars params = ROps.min (a.eval vars params) (b.eval vars params) := rfl
-
-@[simp] theorem eval_max (a b : KernelExpr K nvar nparam) :
-    (a.max b).eval vars params = ROps.max (a.eval vars params) (b.eval vars params) := rfl
-
 end KernelExpr
 
 /-- The tree `k`, with the parameters `params`, computes the function `f` of the input elements:
@@ -155,16 +105,5 @@ def IsKernel₁ {K : Type} [ROps K] {nparam : Nat} (k : KernelExpr K 1 nparam)
 def IsKernel₂ {K : Type} [ROps K] {nparam : Nat} (k : KernelExpr K 2 nparam)
     (params : Fin nparam → K) (f : K → K → K) : Prop :=
   IsKernel k params fun vars => f (vars 0) (vars 1)
-
-variable {K : Type} [ROps K] {nvar nparam : Nat} {k : KernelExpr K nvar nparam}
-  {params : Fin nparam → K}
-
-theorem isKernel₁_iff {k : KernelExpr K 1 nparam} {f : K → K} :
-    IsKernel₁ k params f ↔ ∀ v, k.eval ![v] params = f v := by
-  simp only [IsKernel₁, IsKernel, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
-
-theorem isKernel₂_iff {k : KernelExpr K 2 nparam} {f : K → K → K} :
-    IsKernel₂ k params f ↔ ∀ a b, k.eval ![a, b] params = f a b := by
-  simp only [IsKernel₂, IsKernel, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 
 end NumLean
