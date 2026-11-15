@@ -196,6 +196,74 @@ Workflow-step-build: changed
 `scripts/codegen_check.py` unchanged; the downstream repositories build against the branch (gate snapshot) —
 explicit-argument order is what they depend on.
 
+### Phase 3 record
+
+- **Base commit of the phase:** `9c6abcd`.
+- **Signature check** (rule 3 of the phase). The script below dumps, for every public declaration of the modules in `sigModules`, an `S` line (name, universe parameters, the non-explicit binders sorted, the explicit binders in order with their names, the conclusion), an `R` line (all binders in their order, the conclusion) and, for a definition of data, a `V` line (the hash of its value, which ignores binder names). It is run from a scratch file outside the repository, e.g. `/tmp/numlean-sig/SigDump.lean`, and never committed; each step sets its `import` lines and `sigModules` to the modules it changes. Procedure, from the repository root: `lake build <modules>` before editing; `lake env lean <script> > before.txt`; edit; `lake build <modules>`; `lake env lean <script> > after.txt`; then `diff <(grep '^S ' before.txt) <(grep '^S ' after.txt)` must be empty (names, universe parameters, explicit binders in order with names, the set of the other binders, conclusions), `diff` of the `^V ` lines must be empty (the values of data definitions), and `diff` of the `^R ` lines lists the declarations whose implicit/instance order changed.
+
+  ```lean
+  import NumLean.Algorithms.LogSumExp
+  import NumLean.Rounding.Algorithms
+  import NumLean.Rounding.Internal.LogSumExp
+  open Lean Meta
+
+  /-- The modules to dump: the modules of the step. -/
+  def sigModules : List Name :=
+    [`NumLean.Algorithms.LogSumExp, `NumLean.Rounding.Algorithms, `NumLean.Rounding.Internal.LogSumExp]
+
+  /-- For every public declaration of `mod`, two lines: `S` (the non-explicit binders sorted) and
+  `R` (all binders in their order), and for a definition of data (`def`, `abbrev`, `instance`, not
+  a proof) a third, `V`, with the hash of its value. Explicit and implicit binders carry their names;
+  instance binders only their types. -/
+  def sigLines (mod : Name) : MetaM (Array String) := do
+    let env ← getEnv
+    let some idx := env.getModuleIdx? mod | throwError "module {mod} not loaded"
+    let mut out := #[]
+    for c in env.header.moduleData[idx.toNat]!.constNames do
+      if c.isInternalDetail || isPrivateName c || isAuxRecursor env c || isNoConfusion env c
+        || isRecCore env c then continue
+      let some ci := env.find? c | continue
+      let ls ← forallTelescope ci.type fun xs body => do
+        let mut expl := #[]
+        let mut other := #[]
+        let mut all := #[]
+        for x in xs do
+          let d ← x.fvarId!.getDecl
+          let ty := ((← ppExpr d.type).pretty 100000).replace "\n" " "
+          let s := match d.binderInfo with
+            | .default => s!"({d.userName} : {ty})"
+            | .instImplicit => s!"[{ty}]"
+            | .implicit => s!"\{{d.userName} : {ty}}"
+            | .strictImplicit => s!"⦃{d.userName} : {ty}⦄"
+          all := all.push s
+          if d.binderInfo.isExplicit then expl := expl.push s else other := other.push s
+        let b := ((← ppExpr body).pretty 100000).replace "\n" " "
+        return (s!"S {c} .{ci.levelParams} | {other.qsort (· < ·)} | {expl} | {b}",
+                s!"R {c} .{ci.levelParams} | {all} | {b}")
+      out := (out.push ls.1).push ls.2
+      if let .defnInfo d := ci then
+        unless ← isProp d.type do
+          out := out.push s!"V {c} {hash d.value}"
+    return out
+
+  run_meta do
+    for m in sigModules do
+      for l in (← sigLines m).qsort (· < ·) do
+        IO.println l
+  ```
+
+- **Arrangement rules** (rule 3 made precise).
+  1. A `variable` line holds binders that at least two declarations of its section use; a binder used by one declaration stays in that declaration's signature.
+  2. Explicit arguments keep their order and their names. A binder goes into `variable` only where every declaration of the section that uses it has it at the same place of its explicit order (section variables come before a declaration's own binders).
+  3. Binder names, universe parameters and the set of binders of every declaration stay as they are (the `S` lines). No `omit` and no `include`: where a `variable` would add a binder that a declaration does not use (an instance binder is added whenever the variables of its type are), cut the section smaller or regroup the declarations inside the file.
+  4. Definitions of data (`def`, `abbrev`, `instance`, `unsafe def`, `@[implemented_by]` pairs, `@[inline]`/`@[specialize]` code) keep their binder order exactly (`R` and `V` lines identical): compiled code, `@[implemented_by]` (which needs the two types to be equal) and the argument positions read by `compileKernelGoalArgs?` (`NumLean/Kernel/Internal/Compile/Tactic.lean`) depend on it. A definition whose order the `variable` lines cannot reproduce keeps its own binders.
+  5. Theorems may change the order of implicit and instance binders; every such theorem is named in the step's record line. Before changing it, search `@<name>` (with and without namespace prefix) in `NumLean/`, `Tests/`, `Benchmarks/` and the tracked files of the downstream repositories next to NumLean (`~/scilean/{SciLean,SciLeanFEM,SciLeanFMM,SciLeanAMR,SciLeanGeometry,NumLeanOpenCL}`, not `.lake*` or `.agentcall`); with a hit, keep the order. Build the modules that use a theorem whose order changed.
+  6. Class fields keep their binders: a `variable` used inside a `class` becomes a parameter of the class.
+  7. Declarations may be regrouped inside their file to form sections; nothing moves between files, nothing is renamed, no statement changes except by the local notation of rule 4 of the plan, and no file under `Tests/` changes.
+  8. New comments and section names follow rule 1 (the word-list search of the Phase 2 record keeps its 12 justified hits).
+
+- **s1: `LogSumExp` (H13).** `NumLean/Algorithms/LogSumExp.lean` 148 → 151 lines, `NumLean/Rounding/Algorithms.lean` 266 → 264, `NumLean/Rounding/Internal/LogSumExp.lean` 215 → 213. The line `variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]` (with `[ToReal R] [LawfulRoundingROps R]` in the two rounding files, and `[ElementaryFnAccuracy R]` in the internal one) was restated 8 times (3 + 3 + 2) and is now written once per file, at namespace level. In `LogSumExp.lean` the kernel instances are in a new section `Kernel` around `Spec` and `Exact`; `Spec` adds `{n} (x)`, `Exact` adds `[ToReal R] [LawfulROps R] {n} (x)`; in the two rounding files the sections add only `{n} (f) (s)`, `[ElementaryFnAccuracy R]` and the kernel instances. Check on the three modules: `S` diff empty, `V` diff empty (6 definitions), `R` diff: no definition; 9 theorems changed the order of their instance binders (the shared `[ToReal R] [LawfulRoundingROps R] [ElementaryFnAccuracy R]` now come before `[TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]`, and `[ToReal R] [LawfulROps R]` after `[ArrayType Rs R] [HasDefaultFlatRepr R Rs]`): `Tensor.toReal_sumExpSub`, `Tensor.logSumExp_eq`, `Tensor.softmax_eq`, `Tensor.logSumExp_error_le`, `Tensor.logSumExp_error_le_of_huge_spread`, `Tensor.softmax_error_le`, `Tensor.softmax_error_le_of_huge_spread`, `Internal.Tensor.softmax_error_le`, `Internal.Tensor.softmax_error_le_of_huge_spread`. None is used with `@` in `NumLean/`, `Tests/`, `Benchmarks/` or the downstream repositories; `lake build Tests.Algorithms.LogSumExp Tests.Audit` (their users) succeeds. Left in place: the `variable [TensorKernelOps Rs R]` in the middle of `Def` (it separates the definitions that do not take it from those that do, whose order is fixed by rule 4); `[ElementaryFnAccuracy R]` once in each of `NaiveBounds` and `ShiftedBounds` of `Rounding/Algorithms.lean` (one binder in two sections: a wrapping section would add a nesting level to save one line, and `Bounds` does not use it).
+
 ## Phase 4: Simp attributes of the product entries
 
 - `getElem_matMul`, `getElem_matVecMul`, `getElem_outer` are not `@[simp]` while the batch/conjugate twins and the
