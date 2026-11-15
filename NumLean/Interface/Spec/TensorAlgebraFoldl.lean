@@ -51,7 +51,11 @@ theorem tensorSum_id_eq_foldl [Add K] [Zero K] (xs : Vector K n) :
   simp [Fold.FinRangeView.fromFin, Fold.finViewNat]
   rfl
 
-theorem tensorDot_eq_foldl [Add K] [Mul K] [Zero K] [Star K]
+section Star
+
+variable [Add K] [Mul K] [Zero K] [Star K]
+
+theorem tensorDot_eq_foldl
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m)) :
     tensorDot xs xmap ys ymap
@@ -62,9 +66,12 @@ theorem tensorDot_eq_foldl [Add K] [Mul K] [Zero K] [Star K]
   change Fold.fold (0...shape) 0 (fun i _hi acc => acc + star xs[xmap i] * ys[ymap i]) = _
   rw [LawfulFold.fold_eq_foldl]
 
-theorem getElem_tensorGemv_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an xn yn : Nat}
-    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : K) (beta : Option K)
+section Gemv
+
+variable {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+  (conjA : Bool) (alpha : K)
+
+theorem getElem_tensorGemv_eq_foldl (beta : Option K)
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
     (x : Vector K xn) (xmap : Layout cols h(xn))
     (y : Vector K yn) (ymap : Layout rows h(yn))
@@ -84,10 +91,26 @@ theorem getElem_tensorGemv_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an xn yn 
   rw [LawfulFold.fold_eq_foldl]
   rfl
 
-theorem getElem_tensorGemm_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
-    {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+theorem getElem_tensorGemvNew_eq_foldl
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    (tensorGemvNew conjA alpha A amap x xmap)[(FinHTupleMap.rowMajorMap rows i : Nat)]
+    =
+    alpha * (NumLean.entries (0...cols)).foldl
+      (fun acc j =>
+        acc + starIf conjA A[amap (i.prod (FinHTuple.ofEntry j))] * x[xmap (FinHTuple.ofEntry j)]) 0 :=
+  getElem_tensorGemv_eq_foldl conjA alpha none A amap x xmap _ _
+    (FinHTupleMap.injective_rowMajorMap rows) i
+
+end Gemv
+
+section Gemm
+
+variable {an bn cn : Nat} {rb ri rj rk : Rank}
+  {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+  (conjA conjB : Bool) (alpha : K)
+
+theorem getElem_tensorGemm_eq_foldl (beta : Option K)
     (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : Vector K cn) (cmap : Layout (.prod bs (.prod is js)) h(cn))
@@ -109,23 +132,7 @@ theorem getElem_tensorGemm_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn cn 
   simp only [LawfulFold.fold_eq_foldl]
   rfl
 
-theorem getElem_tensorGemvNew_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an xn : Nat}
-    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : K)
-    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
-    (x : Vector K xn) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
-    (tensorGemvNew conjA alpha A amap x xmap)[(FinHTupleMap.rowMajorMap rows i : Nat)]
-    =
-    alpha * (NumLean.entries (0...cols)).foldl
-      (fun acc j =>
-        acc + starIf conjA A[amap (i.prod (FinHTuple.ofEntry j))] * x[xmap (FinHTuple.ofEntry j)]) 0 :=
-  getElem_tensorGemv_eq_foldl conjA alpha none A amap x xmap _ _
-    (FinHTupleMap.injective_rowMajorMap rows) i
-
-theorem getElem_tensorGemmNew_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
-    {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K)
+theorem getElem_tensorGemmNew_eq_foldl
     (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
@@ -138,6 +145,10 @@ theorem getElem_tensorGemmNew_eq_foldl [Add K] [Mul K] [Zero K] [Star K] {an bn 
           starIf conjB B[bmap (b.prod ((FinHTuple.ofEntry k).prod j))]) 0 :=
   getElem_tensorGemm_eq_foldl conjA conjB alpha none A amap B bmap _ _
     (FinHTupleMap.injective_rowMajorMap _) b i j
+
+end Gemm
+
+end Star
 
 end Vector
 

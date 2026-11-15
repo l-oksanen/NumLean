@@ -72,18 +72,6 @@ def tensorScal [Mul K] (a : K)
     (_hxmap : xmap.Injective) : Vector K n :=
   Layout.map xmap xs fun _ xi => a * xi
 
-/-- Sesquilinear dot product `∑ᵢ star xᵢ * yᵢ`: conjugate-linear in the **first** argument
-(Mathlib's `Inner` convention), so on a complex scalar it is the Hermitian inner product. On a real
-scalar `star` is the identity. -/
-def tensorDot [Add K] [Mul K] [Zero K] [Star K]
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (ys : Vector K m) (ymap : Layout shape h(m)) : K := Id.run do
-  let mut acc := 0
-  for_all i in 0...shape do
-    acc := acc + star xs[xmap i] * ys[ymap i]
-  return acc
-
-
 /-- Entrywise product into a destination: `ys[ymap i] := ys[ymap i] * xs[xmap i]` for every logical
 index `i`; the other entries of `ys` are unchanged. -/
 def tensorMul [Mul K]
@@ -92,28 +80,6 @@ def tensorMul [Mul K]
     (_hymap : ymap.Injective) : Vector K m :=
   Layout.map ymap ys fun i yi => yi * getElem xs (xmap i : Nat) (by
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
-
-
-/-- Matrix vector multiplication `y ← alpha * op(A) x + beta * y`, where `op(A)` is `A` with every
-entry replaced by `star a` when `conjA` is set. With `beta = none`, `y` is a destination only: it is
-not read and every selected entry is overwritten with `alpha * op(A) x`. -/
-def tensorGemv [Add K] [Mul K] [Zero K] [Star K] {an xn yn : Nat}
-    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : K) (beta : Option K)
-    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
-    (x : Vector K xn) (xmap : Layout cols h(xn))
-    (y : Vector K yn) (ymap : Layout rows h(yn))
-    (_hymap : ymap.Injective) : Vector K yn :=
-  Layout.map ymap y fun i yi =>
-    let s := alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
-      acc + starIf conjA (getElem A (amap (i.val.prod j) : Nat) (by
-        apply amap.eval_toScalar_lt
-        exact ⟨i.isLt, (HTuple.Range.lt_of_mem_zero_range _hj)⟩)) *
-        getElem x (xmap j : Nat) (by
-          exact xmap.eval_toScalar_lt_of_mem j _hj))
-    match beta with
-    | some β => s + β * yi
-    | none => s
 
 
 /-- Add an outer product of two vectors to a matrix. -/
@@ -133,6 +99,65 @@ def tensorGer [Add K] [Mul K] {an xn yn : Nat}
             exact ymap.eval_toScalar_lt j _hij.2)
 
 
+section Star
+
+variable [Add K] [Mul K] [Zero K] [Star K]
+
+/-- Sesquilinear dot product `∑ᵢ star xᵢ * yᵢ`: conjugate-linear in the **first** argument
+(Mathlib's `Inner` convention), so on a complex scalar it is the Hermitian inner product. On a real
+scalar `star` is the identity. -/
+def tensorDot
+    (xs : Vector K n) (xmap : Layout shape h(n))
+    (ys : Vector K m) (ymap : Layout shape h(m)) : K := Id.run do
+  let mut acc := 0
+  for_all i in 0...shape do
+    acc := acc + star xs[xmap i] * ys[ymap i]
+  return acc
+
+section Gemv
+
+variable {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
+  (conjA : Bool) (alpha : K)
+
+/-- Matrix vector multiplication `y ← alpha * op(A) x + beta * y`, where `op(A)` is `A` with every
+entry replaced by `star a` when `conjA` is set. With `beta = none`, `y` is a destination only: it is
+not read and every selected entry is overwritten with `alpha * op(A) x`. -/
+def tensorGemv (beta : Option K)
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn))
+    (y : Vector K yn) (ymap : Layout rows h(yn))
+    (_hymap : ymap.Injective) : Vector K yn :=
+  Layout.map ymap y fun i yi =>
+    let s := alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
+      acc + starIf conjA (getElem A (amap (i.val.prod j) : Nat) (by
+        apply amap.eval_toScalar_lt
+        exact ⟨i.isLt, (HTuple.Range.lt_of_mem_zero_range _hj)⟩)) *
+        getElem x (xmap j : Nat) (by
+          exact xmap.eval_toScalar_lt_of_mem j _hj))
+    match beta with
+    | some β => s + β * yi
+    | none => s
+
+/-- Matrix vector multiplication into a fresh dense output: the result is the row-major tensor of
+`alpha * op(A) x` over `rows`, where `op(A)` is `A` with every entry replaced by `star a` when `conjA`
+is set. Entry `i` (in the row-major order of `i`) is `alpha * ∑ⱼ op(A)ᵢⱼ xⱼ`.
+
+The `Vector.replicate _ 0` is a placeholder for the destination of `tensorGemv`: with `beta = none`
+it is not read, and the row-major layout covers every entry, so every entry is overwritten. -/
+def tensorGemvNew
+    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
+    (x : Vector K xn) (xmap : Layout cols h(xn)) : Vector K rows.numel :=
+  tensorGemv conjA alpha none A amap x xmap (Vector.replicate _ 0)
+    (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows)
+
+end Gemv
+
+section Gemm
+
+variable {an bn cn : Nat} {rb ri rj rk : Rank}
+  {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+  (conjA conjB : Bool) (alpha : K)
+
 /-- Batched matrix matrix multiplication
 `C[b] ← alpha * op(A[b]) op(B[b]) + beta * C[b]` for every batch index `b` of `bs`.
 
@@ -142,10 +167,7 @@ conjugation flag `conjA`, `conjB` reads `star a` for the entries of that operand
 `beta = none`, `C` is a destination only: it is not read and every selected entry is overwritten
 with `alpha * op(A[b]) op(B[b])`. Each entry is the same left fold over `ks` as in the unbatched
 product. -/
-def tensorGemm [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
-    {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K) (beta : Option K)
+def tensorGemm (beta : Option K)
     (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : Vector K cn) (cmap : Layout (.prod bs (.prod is js)) h(cn))
@@ -164,38 +186,23 @@ def tensorGemm [Add K] [Mul K] [Zero K] [Star K] {an bn cn : Nat}
         | some β => s + β * Cij
         | none => s
 
-
-/-- Matrix vector multiplication into a fresh dense output: the result is the row-major tensor of
-`alpha * op(A) x` over `rows`, where `op(A)` is `A` with every entry replaced by `star a` when `conjA`
-is set. Entry `i` (in the row-major order of `i`) is `alpha * ∑ⱼ op(A)ᵢⱼ xⱼ`.
-
-The `Vector.replicate _ 0` is a placeholder for the destination of `tensorGemv`: with `beta = none`
-it is not read, and the row-major layout covers every entry, so every entry is overwritten. -/
-def tensorGemvNew [Add K] [Mul K] [Zero K] [Star K] {an xn : Nat}
-    {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
-    (conjA : Bool) (alpha : K)
-    (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
-    (x : Vector K xn) (xmap : Layout cols h(xn)) : Vector K rows.numel :=
-  tensorGemv conjA alpha none A amap x xmap (Vector.replicate _ 0)
-    (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows)
-
-
 /-- Batched matrix matrix multiplication into a fresh dense output: the result is the row-major
 tensor over `(b, i, j)` whose entry `b i j` is `alpha * ∑ₖ op(A[b])ᵢₖ op(B[b])ₖⱼ`, where `op` replaces
 every entry by its `star` when the flag `conjA`, `conjB` of the operand is set.
 
 The `Vector.replicate _ 0` is a placeholder for the destination of `tensorGemm`: with `beta = none`
 it is not read, and the row-major layout covers every entry, so every entry is overwritten. -/
-def tensorGemmNew [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
-    {rb ri rj rk : Rank}
-    {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-    (conjA conjB : Bool) (alpha : K)
+def tensorGemmNew
     (A : Vector K an) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : Vector K bn) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     Vector K (bs.prod (is.prod js)).numel :=
   tensorGemm conjA conjB alpha none A amap B bmap (Vector.replicate _ 0)
     (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
     (FinHTupleMap.injective_rowMajorMap _)
+
+end Gemm
+
+end Star
 
 end Vector
 end NumLean
