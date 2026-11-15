@@ -47,6 +47,10 @@ Base: master with `cleanup_c5_layout_plan.md` merged. Never `lake update`, never
 **Exit criterion:** `Interfaces/README.md` at most about 120 lines; root README example builds; no information that
 exists nowhere else was deleted except history (the phase record lists what was deleted).
 
+### Phase 1 record
+
+- The chapter `## Finite-precision guarantees` moved verbatim (409 lines) from `ai/notes/interfaces_readme_old.md` to `ai/notes/manual_finite_precision.md`; its internal links to other sections are left as they were.
+
 ## Phase 2: Docstrings
 
 - **Plan and history words** (about 70 places: K10, A19, G15, S12, H13, H21, T17): "rule 3 of the plan", "Phase 4
