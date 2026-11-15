@@ -321,6 +321,14 @@ tree recorded.
 - `Scalar/Integers.lean` is tier 1 as a whole.
 - `Data/Scalars/Complex64/NativeKernels.lean` stays because of the lakefile (Phase 7); the tensor-level
   `Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}.lean` wait for Phase 4.
+- Tier 1 of `DoubleDouble` is two files, `Scalar/DoubleDouble.lean` (type, operations) and
+  `Scalar/DoubleDoubleSpec.lean` (specification statements): the internal proofs need the definitions, and
+  the statements need the proofs (Phase 1 limit note).
+- Spec theorems used by internal proofs have `Internal` namesakes: `normalize_spec` is proved in
+  `NumLean.Internal.DoubleDouble.normalize_spec` (`Internal/DoubleDouble/Add.lean`), which the proofs of
+  `add_spec_of_*` and `mul_spec` call; `mulF_spec` and `mul_spec` are the `Internal.DoubleDouble` namesakes
+  of `Internal/DoubleDouble/Mul.lean`.
+- `abs_twoSum_snd_le` is placed in `Internal/DoubleDouble/Add.lean`.
 
 ## Phase 3: `Index/` and `Loop/`
 

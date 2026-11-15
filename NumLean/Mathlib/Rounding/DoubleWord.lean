@@ -6,7 +6,7 @@ public import NumLean.Mathlib.Rounding.ErrorFreeGrid
 /-!
 # The error analysis of double-word addition and multiplication, over `ℝ`
 
-Pure real analysis for `DoubleDouble.add` (`Data/Scalars/DoubleDouble/Add.lean`), the accurate
+Pure real analysis for `DoubleDouble.add` (`Scalar/Internal/DoubleDouble/Add.lean`), the accurate
 double-word addition `AccurateDWPlusDW` of Joldes–Muller–Popescu 2017 (Algorithm 6). For
 `x = a + α` and `y = b + β`:
 
@@ -28,7 +28,7 @@ double-word addition `AccurateDWPlusDW` of Joldes–Muller–Popescu 2017 (Algor
   last Fast2Sum satisfies the exponent condition, so the result is exact).
 
 The error bookkeeping of the double-word products `DoubleDouble.mulF` (`DWTimesFP3`, Algorithm 9) and
-`DoubleDouble.mul` (`DWTimesDW3`, Algorithm 12) of `Data/Scalars/DoubleDouble/Mul.lean` is at the end
+`DoubleDouble.mul` (`DWTimesDW3`, Algorithm 12) of `Scalar/Internal/DoubleDouble/Mul.lean` is at the end
 of the file: `dwTimesFP3_bound_t`, `dwTimesFP3_bound_e` (the two roundings of `mulF`) and
 `dwTimesDW3_bound_tl0`, `_tl1`, `_cl2`, `_cl3` (the four roundings of `mul`, one after the other) and
 `dwTimesDW3_bound_final` (the arithmetic of the last step).
@@ -473,7 +473,7 @@ theorem accurateDWPlusDW_bound_exact {u sh th tl vh vl w : ℝ} (hu0 : 0 < u) (h
 /-! ### The error bookkeeping of `DWTimesFP3` and `DWTimesDW3`
 
 The double-word products `DoubleDouble.mulF` (JMP 2017, Algorithm 9, `DWTimesFP3`) and
-`DoubleDouble.mul` (Algorithm 12, `DWTimesDW3`) of `Data/Scalars/DoubleDouble/Mul.lean`, in ℝ.
+`DoubleDouble.mul` (Algorithm 12, `DWTimesDW3`) of `Scalar/Internal/DoubleDouble/Mul.lean`, in ℝ.
 `P = a y` (resp. `M = |a b|`) is the exact product of the high parts, `η ≤ u³ M` the absolute
 underflow error of an FMA, `u ≤ 1/8`. With `αβ = α β`, `aβ = a β`, `αb = α b` the exact products
 and `e0 = tl0 - αβ`, `e1 = tl1 - (aβ + tl0)`, `e2 = cl2 - (αb + tl1)`, `e3 = cl3 - (cl1 + cl2)` the

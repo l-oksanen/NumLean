@@ -1,33 +1,17 @@
 module
 
-public import NumLean.Data.Scalars.DoubleDouble.Basic
 public import NumLean.Mathlib.Rounding.DoubleWord
-@[expose] public section
+public import NumLean.Scalar.DoubleDoubleLemmas
 
 /-!
-# Double-double addition
+# Proofs for double-double addition
 
-`DoubleDouble.add x y` is the accurate `AccurateDWPlusDW` of Joldes–Muller–Popescu 2017
-(Algorithm 6), not the sloppy variant (which has no relative bound when the high parts cancel).
-With `x = ⟨a, α⟩`, `y = ⟨b, β⟩`:
+`NumLean.Internal.DoubleDouble.normalize_spec`, the proof behind `DoubleDouble.normalize_spec`,
+and the two cases of the accuracy of `DoubleDouble.add`: `add_spec_of_not_isBinaryFloat` (the sum of
+the high parts rounds) and `add_spec_of_isBinaryFloat` (it is exact); `DoubleDouble.add_spec` in
+`NumLean/Scalar/DoubleDoubleSpec.lean` combines them.
 
-* `(sh, sl) = twoSum a b`, `(th, tl) = twoSum α β` (the sums of the high and of the low parts and
-  their rounding errors),
-* `c = sl + th`, `(vh, vl) = fastTwoSum sh c`,
-* `w = tl + vl`, and the result is `normalize ⟨vh, w⟩` (Fast2Sum).
-
-**Bound** (`add_spec`). For normalized `x`, `y`, with `u = unitRoundoff F` and `3 ≤ p`, the result
-is normalized and `|z - (x + y)| ≤ 5 u² / (1 - 4 u) · |x + y|`. The hypotheses are on the exact
-values (plan rule 3):
-
-* no overflow, `hover : 2 (|a| + |b|) ≤ maxFinite F` (the intermediate values are at most
-  `2 (|a| + |b|)` in magnitude, and TwoSum needs `2 |a|, 2 |b| ≤ maxFinite F`);
-* **no underflow hypothesis**: additions are exact in the subnormal range, and the analysis uses
-  only the standard model of an addition (`add_error_le`, valid with subnormals), TwoSum, Fast2Sum
-  (also under the exponent condition, `fastTwoSum_spec_of_exponent_le`) and grid exactness
-  (Sterbenz, the half spacing of a low part, lattices).
-
-The proof has two cases (the pure-ℝ analysis is in `NumLean/Mathlib/Rounding/DoubleWord.lean`):
+The two cases (the pure-ℝ analysis is in `NumLean/Mathlib/Rounding/DoubleWord.lean`):
 
 * `add_spec_of_not_isBinaryFloat`, the sum of the high parts rounds: Sterbenz excludes opposite
   signs with `|b| / 2 ≤ |a| ≤ 2 |b|`, so `|a| + |b| ≤ 3 |a + b|`; the result is `S + ε₁ + ε₂` with
@@ -39,27 +23,42 @@ The proof has two cases (the pure-ℝ analysis is in `NumLean/Mathlib/Rounding/D
   each other and `sh` lies on the lattice of their binade; both Fast2Sums are exact under the
   exponent condition, `sh + th` is a float, and the result is exact.
 
-JMP 2017 prove `3 u² / (1 - 4 u)` for this algorithm (their worst case, tested in
-`Tests/DoubleDouble.lean`, reaches `≈ 3 u²`); the standard-model bookkeeping here is about
-`2 u²` above theirs (it does not use that the roundings of `c` and `w` partly cancel).
+The hypotheses are on the exact values: no overflow, `hover : 2 (|a| + |b|) ≤ maxFinite F` (the
+intermediate values are at most `2 (|a| + |b|)` in magnitude, and TwoSum needs
+`2 |a|, 2 |b| ≤ maxFinite F`), and no underflow hypothesis: the analysis uses only the standard
+model of an addition (`add_error_le`, valid with subnormals), TwoSum, Fast2Sum (also under the
+exponent condition, `fastTwoSum_spec_of_exponent_le`) and grid exactness (Sterbenz, the half
+spacing of a low part, lattices).
 -/
+
+@[expose] public section
 
 namespace NumLean
 
 open IEEEBinary
 
-namespace DoubleDouble
+namespace Internal.DoubleDouble
+
+open NumLean.DoubleDouble
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- Double-double plus double-double (JMP 2017, Algorithm 6, `AccurateDWPlusDW`). -/
-@[inline] def add (x y : DoubleDouble F) : DoubleDouble F :=
-  let s := twoSum x.hi y.hi
-  let t := twoSum x.lo y.lo
-  let c := s.2 + t.1
-  let v := fastTwoSum s.1 c
-  let w := t.2 + v.2
-  normalize ⟨v.1, w⟩
+/-- The proof of `DoubleDouble.normalize_spec`: `normalize` is exact on a pair with `|lo| ≤ |hi|`,
+and the result is normalized. -/
+theorem normalize_spec {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi) (hlo : ROps.IsFinite x.lo)
+    (hord : |toReal x.lo| ≤ |toReal x.hi|) (hover : |x.eval| ≤ maxFinite F) :
+    (normalize x).IsNormalized ∧ (normalize x).eval = x.eval := by
+  refine normalize_spec_of_exponent_le hhi hlo ?_ hover
+  by_cases h0 : toReal x.hi = 0
+  · exact Or.inl h0
+  · obtain ⟨E, hE1, hE2⟩ := exists_mem_Ico_zpow (abs_pos.2 h0) (by norm_num : (1 : ℝ) < 2)
+    exact Or.inr ⟨E, hE1, hord.trans_lt hE2⟩
+
+end Internal.DoubleDouble
+
+namespace DoubleDouble
+
+variable {F : Type} [ROps F] [IEEEBinary F]
 
 /-- The rounding error of the sum of a TwoSum, in the standard model. -/
 private theorem abs_twoSum_snd_le {a b : F} (hs : ROps.IsFinite (twoSum a b).1)
@@ -136,7 +135,7 @@ theorem add_spec_of_not_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDoub
   have hw := add_error_le hwf
   obtain ⟨hord2, hover2, herr⟩ :=
     Rounding.accurateDWPlusDW_bound_w hu0 hu8 hab hα hβ hs hsl ht htl hc hv hvl hw
-  obtain ⟨hn, hval⟩ := normalize_spec (x := ⟨vh, tl + vl⟩) hvhf hwf hord2 (hover2.trans hover)
+  obtain ⟨hn, hval⟩ := Internal.DoubleDouble.normalize_spec (x := ⟨vh, tl + vl⟩) hvhf hwf hord2 (hover2.trans hover)
   refine ⟨hn, ?_⟩
   rw [hval]
   have hxy : x.eval + y.eval = toReal x.hi + toReal y.hi + toReal x.lo + toReal y.lo := by
@@ -248,7 +247,7 @@ theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F
     have hwf : ROps.IsFinite (tl + vl) := isFinite_add_of_abs_le htlf hvlf htv
     obtain ⟨-, hord, hov, herr⟩ :=
       Rounding.accurateDWPlusDW_bound_exact hu0 hu8 htl hv hvl (add_error_le hwf) hnc
-    obtain ⟨hn, hval⟩ := normalize_spec (x := ⟨vh, tl + vl⟩) hvhf hwf hord
+    obtain ⟨hn, hval⟩ := Internal.DoubleDouble.normalize_spec (x := ⟨vh, tl + vl⟩) hvhf hwf hord
       (hov.trans (by linarith))
     refine ⟨hn, ?_⟩
     rw [hval, hxy]
@@ -283,21 +282,6 @@ theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F
     rw [hvhv, hwv, sub_self, abs_zero]
     have h4 : 0 < 1 - 4 * unitRoundoff F := by linarith
     positivity
-
-/-- **`add` is accurate to `5 u² / (1 - 4 u)`** (JMP 2017, Algorithm 6). For normalized
-`x = ⟨a, α⟩`, `y = ⟨b, β⟩` with no overflow (`2 (|a| + |b|) ≤ maxFinite F`) and `3 ≤ p`,
-`z = x.add y` is normalized and `|z - (x + y)| ≤ 5 u² / (1 - 4 u) · |x + y|`, for the unit
-roundoff `u = unitRoundoff F`. No underflow hypothesis. The two cases, `a + b` a float or not, are
-`add_spec_of_isBinaryFloat` and `add_spec_of_not_isBinaryFloat`. -/
-theorem add_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNormalized)
-    (hy : y.IsNormalized) (hover : 2 * (|toReal x.hi| + |toReal y.hi|) ≤ maxFinite F) :
-    let z := x.add y
-    let u := unitRoundoff F
-    z.IsNormalized ∧
-      |z.eval - (x.eval + y.eval)| ≤ 5 * u ^ 2 / (1 - 4 * u) * |x.eval + y.eval| := by
-  by_cases hex : Rounding.IsBinaryFloat (precision F) (emin F) (toReal x.hi + toReal y.hi)
-  · exact add_spec_of_isBinaryFloat hp hx hy hover hex
-  · exact add_spec_of_not_isBinaryFloat hp hx hy hover hex
 
 end DoubleDouble
 

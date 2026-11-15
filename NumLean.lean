@@ -72,10 +72,6 @@ public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 public import NumLean.Data.Scalars.Complex64.RealAction
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
-public import NumLean.Data.Scalars.DoubleDouble
-public import NumLean.Data.Scalars.DoubleDouble.Add
-public import NumLean.Data.Scalars.DoubleDouble.Basic
-public import NumLean.Data.Scalars.DoubleDouble.Mul
 public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Data.Sigma
 public import NumLean.Data.SmallTensor
@@ -297,6 +293,9 @@ public import NumLean.Rounding.TensorLemmas
 public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Complex64
+public import NumLean.Scalar.DoubleDouble
+public import NumLean.Scalar.DoubleDoubleLemmas
+public import NumLean.Scalar.DoubleDoubleSpec
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Integers
@@ -310,6 +309,8 @@ public import NumLean.Scalar.Internal.Complex64.Basic
 public import NumLean.Scalar.Internal.Complex64.CNames
 public import NumLean.Scalar.Internal.Complex64.ComplexModel
 public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
+public import NumLean.Scalar.Internal.DoubleDouble.Add
+public import NumLean.Scalar.Internal.DoubleDouble.Mul
 public import NumLean.Scalar.Internal.Float32.Algebra
 public import NumLean.Scalar.Internal.Float32.Basic
 public import NumLean.Scalar.Internal.Float32.CNames

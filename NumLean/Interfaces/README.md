@@ -1268,7 +1268,7 @@ At `Float64`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `
   - FMA: [above](#fused-multiply-add).
   - Exact scalars `ℚ` and `AdaptiveFloat F` (expansions built from `twoSum`/`twoProd`, with the exact
     `det`): [Exact scalars](#exact-scalars).
-  - `DoubleDouble F` (`NumLean/Data/Scalars/DoubleDouble/`, namespace `NumLean.DoubleDouble`): a
+  - `DoubleDouble F` (`NumLean/Scalar/DoubleDouble.lean`, namespace `NumLean.DoubleDouble`): a
     pair `hi`, `lo`, with `ofFloat`, `IsNormalized`, `normalize`, `add`, `mulF` (by a float), `mul`,
     and `add_spec`, `mulF_spec`, `mul_spec`. Relative errors `5u²/(1-4u)`, `2u²/(1-u)²`,
     `6u²/(1-4u)` for `u = unitRoundoff F`. It has no `ROps` or notation instances (plan rule 6) and

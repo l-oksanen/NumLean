@@ -4,7 +4,7 @@ import NumLean
 # Double-double benchmark (Phase 2 of the exactness toolkit)
 
 `DoubleDouble.add`, `DoubleDouble.mulF` and `DoubleDouble.mul` for `DoubleDouble Float`
-(`NumLean/Data/Scalars/DoubleDouble/`), generic in `[ROps F] [IEEEBinary F]` and `@[inline]`, here
+(`NumLean/Scalar/DoubleDouble.lean`), generic in `[ROps F] [IEEEBinary F]` and `@[inline]`, here
 specialised at `Float`. Packed storage only: the `hi` and `lo` parts live in two `FloatArray`s,
 the `Float` operand of `mulF` in a `FloatArray`, and the results are written to two `FloatArray`s;
 no `DoubleDouble` value is stored. As in `FmaBenchmark`, each row times a baseline and a candidate

@@ -1,82 +1,40 @@
 module
 
-public import NumLean.Data.Scalars.DoubleDouble.Basic
-public import NumLean.Mathlib.Rounding.DoubleWord
-@[expose] public section
+public import NumLean.Scalar.Internal.DoubleDouble.Add
 
 /-!
-# Double-double times float, and times double-double
+# Proofs for double-double multiplication
 
-`DoubleDouble.mulF x y` is `DWTimesFP3` of Joldes–Muller–Popescu 2017 (Algorithm 9): with
-`x = ⟨a, α⟩`,
+`NumLean.Internal.DoubleDouble.mulF_spec` and `NumLean.Internal.DoubleDouble.mul_spec`, the proofs
+behind `DoubleDouble.mulF_spec` and `DoubleDouble.mul_spec` of `NumLean/Scalar/DoubleDoubleSpec.lean`,
+with the same statements. The ℝ bookkeeping is `Rounding.dwTimesFP3_bound_t` and `_e` for `mulF`,
+and `Rounding.dwTimesDW3_bound_tl0`, `_tl1`, `_cl2`, `_cl3`, `_final` for `mul`, in
+`NumLean/Mathlib/Rounding/DoubleWord.lean`.
 
-* `(ch, cl1) = twoProd a y` (the product `a y` and its rounding error, one FMA),
-* `cl3 = fma α y cl1` (one FMA),
-* the result is `normalize ⟨ch, cl3⟩` (Fast2Sum).
+The hypotheses are explicit and on the exact values:
 
-**Bound** (`mulF_spec`; the ℝ bookkeeping is `Rounding.dwTimesFP3_bound_t` and `_e`). For a
-normalized `x` and finite `y`, with `u = unitRoundoff F`,
-the result is normalized and
-`|z - x y| ≤ 2 u² / (1 - u)² · |x y|`.
-The constant `≈ 2u²` is the one cited for Algorithm 9 of Joldes–Muller–Popescu (from library
-documentation, not re-derived from their text); the only gap to it is the factor `(1-u)⁻²`
-(plan note, "Phase 2 record: error constants"). The proof here needs no condition on the precision
-beyond `2 ≤ p`, and the hypotheses are explicit and on the exact values, where JMP only assume that no underflow or overflow occurs:
+* `hover : 2 |a y| ≤ maxFinite F`: the product, and the intermediate values up to the final sum
+  `ch + cl3 ≈ a y (1 + O(u))`, cannot overflow;
+* `hunder : a y = 0 ∨ productBound F ≤ |a y|`, where `productBound F = 2^(emin + 3 p - 1)` is the
+  threshold from which the absolute underflow error `η` of the low-order FMA is at most
+  `u³ |a y|`, and which implies that `twoProd` is exact (`exactProductBound F ≤ productBound F`).
 
-* `hover : 2 |a y| ≤ maxFinite F`: the product, and the intermediate values up to the final
-  sum `ch + cl3 ≈ a y (1 + O(u))`, cannot overflow;
-* `hunder : a y = 0 ∨ productBound F ≤ |a y|`, where `productBound F = 2^(emin + 3 p - 1)`
-  (`2⁻⁹¹⁶` for `Float64`, `2⁻⁷⁸` for `Float32`) is the threshold from which the absolute underflow
-  error `η` of the low-order FMA is at most `u³ |a y|`, and which implies that `twoProd` is exact
-  (`exactProductBound F ≤ productBound F`).
-
-`DoubleDouble.mul x y` is `DWTimesDW3` (Algorithm 12): `twoProd` of the high parts, the cross terms
-`α β`, `a β`, `α b` through one multiplication and two FMAs, then `cl1 + cl2` and `normalize`.
-`mul_spec` (hypotheses `3 ≤ p`, `hover`, `hunder` on the product of the high parts, as above) gives
-`|z - x y| ≤ 6 u² / (1 - 4 u) |x y|`. JMP 2017 state `5 u²` for it (Muller–Rideau 2022 improve
-it); the bookkeeping here (`Rounding.dwTimesDW3_bound_tl0`, `_tl1`, `_cl2`, `_cl3`, `_final` in
-`Mathlib/Rounding/DoubleWord.lean`, which add up the rounding errors in ℝ) gives
-`6 u² / (1 - 4 u)`, so the constant is about one `u²` above JMP and about two above Muller–Rideau
-(plan note, "Phase 2 record: error constants").
+The proof of `mulF_spec` needs no condition on the precision beyond `2 ≤ p`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 
 open IEEEBinary
 
-namespace DoubleDouble
+namespace Internal.DoubleDouble
+
+open NumLean.DoubleDouble
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- The no-underflow threshold of `mulF`: `2^(emin + 3 p - 1)`, which is `2⁻⁹¹⁶` for `Float64` and
-`2⁻⁷⁸` for `Float32`. It equals `η / u³` (`underflowBound_eq_productBound`): for `|a y|` at least
-this, the absolute underflow error `η` of the low-order rounding is at most `u³ |a y|`. -/
-noncomputable abbrev productBound (F : Type) [ROps F] [IEEEBinary F] : ℝ :=
-  2 ^ (emin F + 3 * (precision F : ℤ) - 1)
-
-theorem underflowBound_eq_productBound :
-    underflowBound F = unitRoundoff F ^ 3 * productBound F := by
-  rw [underflowBound_eq, unitRoundoff_eq_zpow, ← zpow_natCast, ← zpow_mul, ← zpow_add₀ (by norm_num)]
-  show (2 : ℝ) ^ (emin F) / 2 = _
-  have : -(precision F : ℤ) * (3 : ℕ) + (emin F + 3 * (precision F : ℤ) - 1) = emin F - 1 := by
-    push_cast; ring
-  rw [this, zpow_sub_one₀ (by norm_num), div_eq_mul_inv]
-
-theorem exactProductBound_le_productBound : exactProductBound F ≤ productBound F := by
-  have := one_le_precision F
-  exact zpow_le_zpow_right₀ (by norm_num) (by omega)
-
-theorem productBound_pos : 0 < productBound F := by positivity
-
-/-- Double-double times float (JMP 2017, Algorithm 9). -/
-@[inline] def mulF (x : DoubleDouble F) (y : F) : DoubleDouble F :=
-  let p := twoProd x.hi y
-  normalize ⟨p.1, fma x.lo y p.2⟩
-
-/-- **`mulF` is accurate to `2 u² / (1 - u)²`.** For a normalized `x = ⟨a, α⟩` and a finite `y`
-with no overflow (`2 |a y| ≤ maxFinite F`) and no underflow of the product (`a y = 0` or
-`productBound F ≤ |a y|`), `z = x.mulF y` is normalized and
-`|z - x y| ≤ 2 u² / (1 - u)² · |x y|`, for the unit roundoff `u = unitRoundoff F`. -/
+/-- The proof of `DoubleDouble.mulF_spec`. -/
 theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.IsFinite y)
     (hover : 2 * |toReal x.hi * toReal y| ≤ maxFinite F)
     (hunder : toReal x.hi * toReal y = 0 ∨ productBound F ≤ |toReal x.hi * toReal y|) :
@@ -97,7 +55,7 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
     exact mul_le_mul_of_nonneg_right hlo (abs_nonneg _)
   obtain ⟨hchf, hcl1f, hsum, hcl1⟩ := twoProd_spec hx.1 hy hPmax
     (hunder.imp_right fun h => exactProductBound_le_productBound.trans h)
-  unfold mulF
+  unfold DoubleDouble.mulF
   dsimp only
   generalize (twoProd x.hi y).1 = ch at *
   generalize (twoProd x.hi y).2 = cl1 at *
@@ -179,26 +137,7 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
     rw [div_mul_eq_mul_div, le_div_iff₀ (by nlinarith)]
     nlinarith [mul_le_mul_of_nonneg_left hxyP (by positivity : (0 : ℝ) ≤ 2 * unitRoundoff F ^ 2)]
 
-/-- Double-double times double-double (JMP 2017, Algorithm 12, `DWTimesDW3`). With `x = ⟨a, α⟩`,
-`y = ⟨b, β⟩`: `(ch, cl1) = twoProd a b`, `tl0 = α β`, `tl1 = fma a β tl0`,
-`cl2 = fma α b tl1`, `cl3 = cl1 + cl2`, and the result is `normalize ⟨ch, cl3⟩`. -/
-@[inline] def mul (x y : DoubleDouble F) : DoubleDouble F :=
-  let p := twoProd x.hi y.hi
-  let tl0 := x.lo * y.lo
-  let tl1 := fma x.hi y.lo tl0
-  let cl2 := fma x.lo y.hi tl1
-  let cl3 := p.2 + cl2
-  normalize ⟨p.1, cl3⟩
-
-/-- **`mul` is accurate to `6 u² / (1 - 4 u)`.** For normalized `x = ⟨a, α⟩`, `y = ⟨b, β⟩` with
-no overflow (`2 |a b| ≤ maxFinite F`) and no underflow of the high product (`a b = 0` or
-`productBound F ≤ |a b|`), `z = x.mul y` is normalized and
-`|z - x y| ≤ 6 u² / (1 - 4 u) · |x y|`, for the unit roundoff `u = unitRoundoff F`; `3 ≤ p` makes
-`1 - 4 u` positive and `|cl3| ≤ |ch|`.
-
-JMP 2017 state `5 u²` for this algorithm (Muller–Rideau 2022 improve it); the constant here
-(`≈ 6 u²`) is what the standard-model bookkeeping of `Rounding.dwTimesDW3_bound_tl0`–`_cl3` gives, about one `u²`
-above theirs (not re-derived from their text). -/
+/-- The proof of `DoubleDouble.mul_spec`. -/
 theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNormalized)
     (hy : y.IsNormalized) (hover : 2 * |toReal x.hi * toReal y.hi| ≤ maxFinite F)
     (hunder : toReal x.hi * toReal y.hi = 0 ∨ productBound F ≤ |toReal x.hi * toReal y.hi|) :
@@ -243,7 +182,7 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
   have hchP : |toReal (twoProd a b).1 - toReal a * toReal b| ≤
       unitRoundoff F * |toReal a * toReal b| + underflowBound F :=
     mul_error_le (a := a) (b := b) hchf
-  unfold mul
+  unfold DoubleDouble.mul
   dsimp only
   set ch := (twoProd a b).1 with hch_def
   set cl1 := (twoProd a b).2 with hcl1_def
@@ -354,6 +293,6 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
         _ ≤ _ := mul_le_mul hx1 hy1 (by positivity) (abs_nonneg _)
     exact Rounding.dwTimesDW3_bound_final hu0 hu8 hM0 hE hxyP
 
-end DoubleDouble
+end Internal.DoubleDouble
 
 end NumLean

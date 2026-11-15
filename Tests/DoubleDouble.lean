@@ -1,14 +1,16 @@
 module
 
-public import NumLean.Data.Scalars.DoubleDouble
+public import NumLean.Scalar.DoubleDouble
+public import NumLean.Scalar.DoubleDoubleLemmas
+public import NumLean.Scalar.DoubleDoubleSpec
 public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Rounding.Instances
-public meta import NumLean.Data.Scalars.DoubleDouble
+public meta import NumLean.Scalar.DoubleDouble
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Rounding.Instances
 
 /-!
-# Tests of `NumLean.Data.Scalars.DoubleDouble` (`Basic`, `Add`, `Mul`)
+# Tests of `NumLean.Scalar.DoubleDouble`, its specifications and lemmas
 
 `ofFloat` keeps the value, and `normalize` of a pair with `|lo| ≤ |hi|` keeps the exact value
 (`normalize_spec`) and returns a normalized pair: `hi + lo = hi` computed in `F` (so `hi` is a
