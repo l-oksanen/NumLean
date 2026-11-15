@@ -19,6 +19,10 @@ total; it has no special kernels. The size is a proof in the structure, so the t
 for every shape of `n` components and a component read is one load.
 
 `Packed` has no `HasFlatRepr` instance: the flat representation is declared once on `SmallTensor R s`.
+
+`SmallTensor.packedOps Ks` is the generic `SmallTensorOps` family on `Packed Ks`, built from the `Packed` laws
+(row-major reads and builds). It is a `def`, not an instance: a scalar type picks its storage by declaring an
+instance that unfolds it.
 -/
 
 @[expose] public section
@@ -107,6 +111,17 @@ theorem ofFn_read_rowMajorIndex (s : Shape r) (x : Packed Ks s.numel) :
   simp [HTuple.rowMajorIndex_rowMajorUnflatten s k.2]
 
 end Packed
+
+/-- The family of small tensors of scalars `R` stored in a packed `Ks`: the component at `i` is the
+entry at the row-major offset of `i`, and `ofFn` fills the storage in row-major order. -/
+@[instance_reducible] def packedOps (Ks : Type) {R : Type} [ArrayType Ks R] :
+    SmallTensorOps R (fun s => SmallTensor.Packed Ks s.numel) where
+  get x i := Packed.read x ⟨i.val.rowMajorIndex _, HTuple.rowMajorIndex_lt_numel i.isLt⟩
+  ofFn {_ s} f := Packed.ofFn fun k => f ⟨HTuple.rowMajorUnflatten s k, HTuple.rowMajorUnflatten_lt s k.2⟩
+  const c := Packed.ofFn fun _ => c
+  get_ofFn {_ s} f i := Packed.read_rowMajorIndex_ofFn s f i
+  ofFn_get {_ s} x := Packed.ofFn_read_rowMajorIndex s x
+  get_const c i := by simp
 
 end SmallTensor
 
