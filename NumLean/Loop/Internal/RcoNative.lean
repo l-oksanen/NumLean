@@ -3,8 +3,6 @@ module
 public import NumLean.Loop.Range
 public import NumLean.Mathlib.Data.UInt
 
-@[expose] public section
-
 /-!
 # Native-step ranges: the loop and its instances
 
@@ -16,6 +14,8 @@ is `List.foldl` over `rcoNativeEntriesFrom`, which gives `instLawfulFoldRcoNativ
 `RcoNativeStep` instances for `Nat`, `Int`, `UInt64` and `USize`, `instLawfulRcoNativeStep` and the
 enumeration lemmas for `Nat`. It serves `RcoNativeStep` in `NumLean/Loop/Range.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -7,8 +7,6 @@ public import NumLean.Index.Internal.RowMajor
 public import NumLean.Index.RangeLemmas
 public import NumLean.Index.Shape
 
-@[expose] public section
-
 /-!
 # Instances of the tensor index type classes
 
@@ -18,6 +16,8 @@ products, `IndexType (FinHTuple shape)` (`finHTupleIndexType`), `indexTypeOfShap
 indices (`FinHTuple.fromFin_leaf`, `FinHTuple.ofIndex`, `FinHTuple.sum_fromFin`, …). It serves the
 classes in `NumLean/Index/Shape.lean`; it imports `Index/Layout` and its lemmas for `Tensor.layout_id_fromFin`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

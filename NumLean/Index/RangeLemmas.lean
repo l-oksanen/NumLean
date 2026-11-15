@@ -4,8 +4,6 @@ public import NumLean.Index.HTupleNotation
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Index.Range
 
-@[expose] public section
-
 /-!
 # Lemmas on ranges of hierarchical tuples
 
@@ -15,6 +13,8 @@ The simp lemmas of `HTuple.numel`, `dot_map_mul_left`, the agreement of `rowMajo
 `Range.card` and `Range.linearIndex`. They are tagged `grind_htuple_order` where the tactic in
 `NumLean/Index/Internal/GetElemTactic.lean` uses them. It serves `NumLean/Index/Range.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

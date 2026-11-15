@@ -3,8 +3,6 @@ module
 public import NumLean.Index.Order
 public import Mathlib.Order.Prod.Lex.Basic
 
-@[expose] public section
-
 /-!
 # Orders on products
 
@@ -20,6 +18,8 @@ and none of them is the default:
 The position of an index in the linearization of an `IndexType` is compared with
 `toFin i < toFin j`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

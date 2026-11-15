@@ -2,8 +2,6 @@ module
 
 public import NumLean.Index.FinHTuple
 
-@[expose] public section
-
 /-!
 # Lemmas on bounded hierarchical tuples
 
@@ -11,6 +9,8 @@ public import NumLean.Index.FinHTuple
 `equivFin_val_eq_linearIndex_zero`, and the lemmas on `toFin`, `toNat`, `ofFin`, `ofNatLt` and the
 coercions at a leaf shape. It serves `NumLean/Index/FinHTuple.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

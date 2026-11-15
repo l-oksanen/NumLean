@@ -2,8 +2,6 @@ module
 
 public import NumLean.Index.HTuple.Ops
 
-@[expose] public section
-
 /-!
 # Algebra of `HTuple`
 
@@ -11,6 +9,8 @@ public import NumLean.Index.HTuple.Ops
 a sum over the leaves. It serves `HTuple` in `NumLean/Index/HTuple.lean`; the module structure
 across refined profiles is in `NumLean/Index/HTuple/Refines.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

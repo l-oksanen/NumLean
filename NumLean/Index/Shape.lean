@@ -4,8 +4,6 @@ public import NumLean.Index.FinHTuple
 public import NumLean.Index.IndexType
 public import NumLean.Index.Range
 
-@[expose] public section
-
 /-!
 # Tensor ranks, shapes, indices and the tensor index type classes
 
@@ -27,6 +25,8 @@ for `FinHTuple shape`, `Fin n`, `Unit` and products, `IndexType (FinHTuple shape
 lemmas on the leading axis (`SameExceptLeading.rank_eq`, `leading_withLeading`,
 `numel_withLeading_leading_add`) are in `NumLean/Index/ShapeLemmas.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 namespace Tensor

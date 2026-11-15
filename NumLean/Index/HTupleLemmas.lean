@@ -2,8 +2,6 @@ module
 
 public import NumLean.Index.HTuple
 
-@[expose] public section
-
 /-!
 # Lemmas on hierarchical tuples
 
@@ -11,6 +9,8 @@ The simp lemmas and small theorems of `HTuple.Profile` (`size_*`, `tmul_*`) and 
 `NumLean/Index/HTuple.lean`: the leaf coercions, `map`, `map₂`, `toList`, `fst`, `snd`, `get`, `set`,
 `ofFn`, `join` and `split`, and `joinEquiv`, the equivalence they give.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -5,8 +5,6 @@ public import Mathlib.Data.List.TakeDrop
 public import Mathlib.Tactic
 public import NumLean.Interfaces.SetElem
 
-@[expose] public section
-
 /-!
 # Hierarchical tuples
 
@@ -29,6 +27,8 @@ lemmas, the simp lemmas of the operations above and `joinEquiv` are in
 `NumLean/Index/HTupleLemmas.lean`; the refinement relation on profiles is in
 `NumLean/Index/HTuple/Refines.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

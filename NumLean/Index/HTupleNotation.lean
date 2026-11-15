@@ -2,8 +2,6 @@ module
 
 public import NumLean.Index.HTuple
 
-@[expose] public section
-
 /-!
 # Notation for hierarchical tuples
 
@@ -12,6 +10,8 @@ and `hp(•, (•, •))` (a `HTuple.Profile`), and the unexpanders that print `
 `HTuple.prod` and `Profile.{unit,leaf,prod}` in this notation. It serves
 `NumLean/Index/HTuple.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

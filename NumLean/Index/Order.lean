@@ -7,8 +7,6 @@ public import Mathlib.Data.Int.Basic
 public import Mathlib.Data.UInt
 public import NumLean.Scalar.Internal.Float64.Basic
 
-@[expose] public section
-
 /-!
 # Order wrappers
 
@@ -26,6 +24,8 @@ Wrappers that select an order on a type without changing its default one:
 
 The orders on products `α × β` are in `NumLean/Index/Instances/Prod.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -8,8 +8,6 @@ public import NumLean.Index.Internal.GetElemTactic
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
 
-@[expose] public section
-
 /-!
 # Bounded affine maps between hierarchical tuples
 
@@ -33,6 +31,8 @@ The constructors (`id`, `const`, `comp`, `strided1D`, `rowMajorMap`, `pair`, `ca
 `NumLean/Index/HTupleMap.lean`; the run-time descriptor `Tensor.Layout.pushTo` is in
 `NumLean/Index/Internal/Descriptor.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

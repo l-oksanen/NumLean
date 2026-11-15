@@ -3,8 +3,6 @@ module
 public import NumLean.Data.Vector.Basic
 public import NumLean.Mathlib.Data.List.Fold
 
-@[expose] public section
-
 /-!
 # Filtered folds
 
@@ -12,6 +10,8 @@ public import NumLean.Mathlib.Data.List.Fold
 reading it after folding over the entries that affect it. Internal to `Fold` in
 `NumLean/Loop/Fold.lean`.
 -/
+
+@[expose] public section
 
 namespace List
 

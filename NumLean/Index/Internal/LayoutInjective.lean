@@ -3,8 +3,6 @@ module
 public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
 
-@[expose] public section
-
 /-!
 # Injectivity and bijectivity of bounded affine maps
 
@@ -12,6 +10,8 @@ The `injective_*` and `bijective_*` theorems of the constructors of `FinHTupleMa
 lemmas). They prove statements about `FinHTupleMap.Injective` and `Bijective` of
 `NumLean/Index/Layout.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

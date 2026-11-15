@@ -2,8 +2,6 @@ module
 
 public import NumLean.Index.IndexType
 
-@[expose] public section
-
 /-!
 # `IndexType` instances
 
@@ -11,6 +9,8 @@ Instances of `IndexType` for `Empty`, `Unit`, `Fin n`, `Bool`, products `α × �
 with the conversion lemmas `toFin_bool`/`fromFin_bool`, `toFin_prod`/`fromFin_prod` and
 `toFin_sum`/`fromFin_sum`. The class is in `NumLean/Index/IndexType.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

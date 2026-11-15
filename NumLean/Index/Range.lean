@@ -2,8 +2,6 @@ module
 
 public import NumLean.Index.HTuple.Order
 
-@[expose] public section
-
 /-!
 # Ranges of hierarchical tuples
 
@@ -22,6 +20,8 @@ The simp lemmas of `numel`, the identities `rowMajorIndex_eq_dot_rowMajorStride`
 The bijection proofs of the row- and column-major index are in
 `NumLean/Index/Internal/RowMajor.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

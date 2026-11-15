@@ -11,8 +11,6 @@ public import NumLean.Interfaces.SetElem
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Mathlib.Logic.Equiv.Prod
 
-@[expose] public section
-
 /-!
 # Bounded hierarchical tuples
 
@@ -29,6 +27,8 @@ analogue of `Fin n`. It offers:
 The simp lemmas of the coercions and instances are in `NumLean/Index/FinHTupleLemmas.lean`; the
 pretty printer is in `NumLean/Index/Internal/Pretty.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

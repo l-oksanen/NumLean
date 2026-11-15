@@ -4,8 +4,6 @@ public import NumLean.Index.HTuple
 public import NumLean.Index.HTuple.Ops
 public import NumLean.Index.HTuple.Algebra
 
-@[expose] public section
-
 /-!
 # Refinement of profiles
 
@@ -17,6 +15,8 @@ Also the operations across refined profiles: `coarsenMap`, `allCoarseningsMap`, 
 `refineMap`, `refineMap₂`, `refinedSMul`, the heterogeneous `SMul (HTuple α p) (HTuple β q)` and
 `instModuleRefined` (the module structure), with their lemmas.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

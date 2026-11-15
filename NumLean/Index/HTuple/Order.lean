@@ -4,8 +4,6 @@ public import NumLean.Index.HTuple.Algebra
 public import NumLean.Index.Internal.GetElemTacticInit
 public import Mathlib.Data.List.Lex
 
-@[expose] public section
-
 /-!
 # Orders on hierarchical tuples
 
@@ -16,6 +14,8 @@ colexicographic linear orders. The lemmas are tagged `grind_htuple_order` for th
 `NumLean/Index/Internal/GetElemTactic.lean`. It serves the wrappers in `NumLean/Index/Order.lean`
 and the range membership in `NumLean/Index/Range.lean`.
 -/
+
+@[expose] public section
 
 open Lean Std PRange
 

@@ -5,8 +5,6 @@ public import Lean.Parser.Do
 public import Lean.PrettyPrinter.Delaborator
 public meta import Lean
 
-@[expose] public section
-
 /-!
 # Meta helpers of `for_all` and `for_all_fast`
 
@@ -15,6 +13,8 @@ the mutable variables), `expandForAllPattern` and `expandForAllFinBinder` (the b
 `forAllControlInfo` (no `break`, no `return`) and `elabDoForAllCore` (the elaboration of the loop
 to `Fold.fold` or `ForAllIn'.forAllIn'`). They do not mention the syntax kinds of the loops.
 -/
+
+@[expose] public section
 
 namespace NumLean
 namespace Meta.ForAll

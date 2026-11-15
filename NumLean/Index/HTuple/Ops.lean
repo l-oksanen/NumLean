@@ -5,8 +5,6 @@ public import NumLean.Index.HTupleLemmas
 public import NumLean.Index.HTupleNotation
 public import NumLean.Index.Order
 
-@[expose] public section
-
 /-!
 # Operations on `HTuple`
 
@@ -14,6 +12,8 @@ Pointwise `zero`, `one`, `add`, `mul`, `neg`, `sub`, `smul`, `basis`, `basisTupl
 instances and `simp` lemmas. They serve `HTuple` in `NumLean/Index/HTuple.lean`; the operations
 across refined profiles are in `NumLean/Index/HTuple/Refines.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -4,14 +4,14 @@ public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 
-@[expose] public section
-
 /-!
 # Lemmas on bounded affine maps and layouts
 
 The lemmas on `Tensor.Layout.id` (`injective_id`, `mem_rangeNat_id`, `rangeNatInv_id`). It serves
 `Tensor.Layout` in `NumLean/Index/Layout.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

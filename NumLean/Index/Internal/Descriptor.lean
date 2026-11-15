@@ -3,8 +3,6 @@ module
 public import NumLean.Index.HTuple
 public import NumLean.Index.Layout
 
-@[expose] public section
-
 /-!
 # Run-time descriptors of the native kernels
 
@@ -12,6 +10,8 @@ public import NumLean.Index.Layout
 offset or a tuple of strides into the flat `Array Nat` descriptor that the native kernels take. They
 serve `HTuple` in `NumLean/Index/HTuple.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

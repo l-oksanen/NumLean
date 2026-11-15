@@ -14,7 +14,7 @@ specifications use (no `CommRing`), so that rounding bounds for a left-to-right 
 
 The bridges between sums over the enumeration and sums over the index type `FinHTuple shape` are
 `FinHTuple.sum_map_entries_ofEntry` and `FinHTuple.length_entries_zeroRange`
-(`FinHTuple/Fold.lean`); the entries of the elementwise kernels at tuple indices are
+(`Loop/HTupleRangeLemmas.lean`); the entries of the elementwise kernels at tuple indices are
 `getElem_tensor*_eval` (`Lemmas.lean`).
 -/
 

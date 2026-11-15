@@ -3,14 +3,14 @@ module
 public import NumLean.Loop.Fold
 public import NumLean.Mathlib.Data.List.Fold
 
-@[expose] public section
-
 /-!
 # Commuting fold steps
 
 `ListPairwiseCommutes`, `PairwiseCommutes` and the fold-order independence they give. Internal to
 `Fold` in `NumLean/Loop/Fold.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

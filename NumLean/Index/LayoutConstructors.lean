@@ -3,8 +3,6 @@ module
 public import NumLean.Index.Layout
 public import NumLean.Index.Internal.RowMajor
 
-@[expose] public section
-
 /-!
 # Constructors of bounded affine maps
 
@@ -14,6 +12,8 @@ public import NumLean.Index.Internal.RowMajor
 `rowMajor`, `colMajor`, `contiguous1D` and `swap`. It serves `FinHTupleMap` in
 `NumLean/Index/Layout.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

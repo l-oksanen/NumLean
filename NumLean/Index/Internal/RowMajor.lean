@@ -4,8 +4,6 @@ public import NumLean.Index.HTuple.Order
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Index.Range
 
-@[expose] public section
-
 /-!
 # Bijection proofs of the row- and column-major index
 
@@ -13,6 +11,8 @@ For a shape `s` and `i <ₑ s` the index `rowMajorIndex i s` (`colMajorIndex`) i
 `rowMajorUnflatten` (`colMajorUnflatten`) is its inverse. It proves the statements about the
 numbering defined in `NumLean/Index/Range.lean`.
 -/
+
+@[expose] public section
 
 open Lean Std PRange
 

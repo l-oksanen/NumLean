@@ -3,14 +3,14 @@ module
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 
-@[expose] public section
-
 /-!
 # Pretty printing of bounded tuples
 
 Renders a function on `FinHTuple shape` as nested brackets, one level per axis, in row or column
 orientation. It serves `FinHTuple` in `NumLean/Index/FinHTuple.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

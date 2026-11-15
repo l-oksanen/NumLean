@@ -6,8 +6,6 @@ public import Mathlib.Data.List.FinRange
 public import Batteries.Data.Fin.Fold
 public import Batteries.Data.List.Lemmas
 
-@[expose] public section
-
 /-!
 # Ranges of a fold: native steps and finite views
 
@@ -24,6 +22,8 @@ for `Nat`, `Int`, `UInt64` and `USize` are in `NumLean/Loop/Internal/RcoNative.l
 `FinRangeView` (`toFin_fromFin`, `fold_eq_fin_prod`, …), the view `finViewNat` of `lo...hi` and
 `Fin.equivZeroRange` are in `NumLean/Loop/RangeLemmas.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

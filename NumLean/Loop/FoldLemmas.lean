@@ -7,14 +7,14 @@ public import NumLean.Mathlib.Data.List.Fold
 public import Mathlib.Algebra.Group.Defs
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
-@[expose] public section
-
 /-!
 # Fold lemmas
 
 Scatter statements about folds: `fold_getElem_setElem_ext`, `fold_eq_sum`, `fold_ext`. They serve
 `Fold` in `NumLean/Loop/Fold.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

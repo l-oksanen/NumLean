@@ -3,14 +3,14 @@ module
 public import NumLean.Loop.RangeIso
 public import NumLean.Mathlib.Data.List.Fold
 
-@[expose] public section
-
 /-!
 # Range embeddings
 
 `RangeEmbedding`: an injective map between folded ranges with a decidable guard, used for guarded
 folds over padded domains. Internal to `Fold` in `NumLean/Loop/Fold.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

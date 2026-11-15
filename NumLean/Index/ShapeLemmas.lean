@@ -2,8 +2,6 @@ module
 
 public import NumLean.Index.Shape
 
-@[expose] public section
-
 /-!
 # Lemmas on shapes
 
@@ -11,6 +9,8 @@ The `Decidable (Shape.SameExceptLeading s t)` instance and the lemmas on the lea
 shape: `SameExceptLeading.rank_eq`, `leading_withLeading`, `numel_withLeading_leading_add`. It serves
 `NumLean/Index/Shape.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 namespace Tensor

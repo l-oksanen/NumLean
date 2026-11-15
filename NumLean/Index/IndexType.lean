@@ -5,8 +5,6 @@ public import Mathlib.Data.Fintype.Prod
 public import Mathlib.Data.Fintype.Sum
 public import Mathlib.Logic.Equiv.Fin.Basic
 
-@[expose] public section
-
 /-!
 # `IndexType`
 
@@ -16,6 +14,8 @@ lemmas: `fromFin_toFin`, `toFin_fromFin`, `equivFin`, `sum_fromFin`, `card_eq`, 
 The instances are in `NumLean/Index/Instances/IndexType.lean`: `Empty`, `Unit`, `Fin n`, `Bool`,
 products `α × β` and sums `α ⊕ β`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

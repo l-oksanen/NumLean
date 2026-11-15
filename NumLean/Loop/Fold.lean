@@ -4,8 +4,6 @@ public import Init.Data.Range.Polymorphic.Basic
 public import Mathlib.Logic.Equiv.Defs
 public import Mathlib.Data.List.Nodup
 
-@[expose] public section
-
 /-!
 # Folds over a collection
 
@@ -15,6 +13,8 @@ is the executable `fold xs init f` over the members of `xs` (`f` receives the pr
 `xs` without duplicates. `LawfulFold` is proof-only. The folds over `Std.Rco α` are in
 `NumLean/Loop/Range.lean` and `NumLean/Loop/Internal/RcoNative.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

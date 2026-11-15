@@ -6,8 +6,6 @@ public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 
-@[expose] public section
-
 /-!
 # Lemmas on finite views of ranges
 
@@ -17,6 +15,8 @@ the fallback `fold_eq_fin_foldl_of_entries`, and `Fin.equivZeroRange`. It serves
 `NumLean/Loop/Range.lean`; it imports `Loop/Internal/RcoNative` because the Nat-range view needs the
 instances of `Std.Rco Nat`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

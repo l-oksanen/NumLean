@@ -2,8 +2,6 @@ module
 
 public import NumLean.Loop.Internal.Commute
 
-@[expose] public section
-
 /-!
 # Isomorphisms of folded ranges
 
@@ -11,6 +9,8 @@ public import NumLean.Loop.Internal.Commute
 ranges, with `refl`, `symm`, `trans` and the `fold_eq*` lemmas. It serves `Fold` in
 `NumLean/Loop/Fold.lean` and the ranges of `NumLean/Loop/Range.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -4,8 +4,6 @@ public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.Internal.LayoutInjective
 
-@[expose] public section
-
 /-!
 # The range of a bounded affine map
 
@@ -13,6 +11,8 @@ Lemmas on `FinHTupleMap.range`, `rangeNat`, `indexFun` and `rangeNatInv`: member
 disjointness of the ranges of the constructors, and the inverse `rangeNatInv`. They prove statements
 about the definitions of `NumLean/Index/Layout.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

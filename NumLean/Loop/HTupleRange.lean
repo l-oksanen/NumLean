@@ -7,8 +7,6 @@ public import NumLean.Index.Internal.GetElemTacticInit
 public import NumLean.Index.Internal.RowMajor
 public import Std.Data.Iterators.Producers.Range
 
-@[expose] public section
-
 /-!
 # Loops over `HTuple` ranges
 
@@ -28,6 +26,8 @@ profile class `ForAllInProfile` with its leaf, unit and product instances and th
 the `Fold` instances of products of ranges in `NumLean/Loop/Internal/ProdFold.lean`. The lemmas on the
 zero-origin ranges `0...ns` and `FinHTuple ns` are in `NumLean/Loop/HTupleRangeLemmas.lean`.
 -/
+
+@[expose] public section
 
 /-- Typeclass for half-open ranges that provide an explicitly indexed enumeration view. -/
 class Std.Rco.HasEnum (ρ : Type u) (ε : outParam (Type v)) where

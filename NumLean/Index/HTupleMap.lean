@@ -8,8 +8,6 @@ public import NumLean.Index.Internal.RowMajor
 public import NumLean.Index.HTuple.Algebra
 public import NumLean.Index.HTuple.Refines
 
-@[expose] public section
-
 /-!
 # Affine maps between hierarchical tuples
 
@@ -18,6 +16,8 @@ the data (offset and strides) of a tensor layout. It offers `eval`, `id`, `const
 `snd`, `prod`, `cast`, the row-major and column-major maps `rowMajorMap` and `colMajorMap`, each with
 its `eval_*` statement. The bounded version is `FinHTupleMap` in `NumLean/Index/Layout.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -3,8 +3,6 @@ module
 public import Mathlib.Logic.Equiv.Defs
 public import Mathlib.Logic.Equiv.Fin.Basic
 
-@[expose] public section
-
 /-!
 # Untyped indices
 
@@ -16,6 +14,8 @@ Instances: `Fin n` (with `(· < n)` on `Nat`), products (componentwise), and the
 reflexive instance `UntypedIndex.instRefl` (an index type is its own untyped version, with no
 condition).
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -18,4 +18,13 @@ public import NumLean.Loop.Range
 public import NumLean.Loop.RangeIso
 public import NumLean.Loop.RangeLemmas
 
+/-!
+# Loops
+
+Entry point of the loop library: the class `Fold` and its range instances (`NumLean/Loop/Fold.lean`,
+`Range.lean`, `HTupleRange.lean`) and the `for_all` / `for_all_fast` loop notation
+(`NumLean/Loop/ForAll.lean`). The lemmas are in `FoldLemmas.lean`, `RangeLemmas.lean`, `RangeIso.lean`
+and `HTupleRangeLemmas.lean`; the instances for products and `HTuple` ranges are in `Internal/`.
+-/
+
 @[expose] public section

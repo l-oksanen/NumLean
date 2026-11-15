@@ -5,8 +5,6 @@ public import NumLean.Loop.Range
 public import NumLean.Loop.RangeLemmas
 public import NumLean.Loop.Internal.RcoNative
 
-@[expose] public section
-
 /-!
 # `ForAllIn'` over native-step ranges
 
@@ -22,6 +20,8 @@ priority `(n - 1) * 100`. The loops take the upper bound as a parameter (`upper`
 erased. `foldRcoNativeLoop_eq_foldl` and the loop theorems give the `LawfulForAllIn'` instances. It
 serves `ForAllIn'` in `NumLean/Loop/ForAll.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 
