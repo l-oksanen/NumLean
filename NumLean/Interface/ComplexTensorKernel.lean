@@ -42,6 +42,8 @@ over the real scalar `R` of `K`.
 The class has no laws; `LawfulComplexTensorKernelOps` states each method against `f`. Host
 instances run `f` and ignore `k`, `rparams` and `cparams`; device instances run `k` with them and
 ignore `f`.
+The specifications are `Vector.tensorMap` and `Vector.tensorZip` in
+`NumLean/Interface/Spec/TensorKernel.lean`, and `Vector.tensorSum` for the sums. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
 @[hierarchy_graph algebra_ops]
 class ComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [ROps R] [RCOps R K]
@@ -89,6 +91,7 @@ fold of the real `ROps.max` over `f` of the entries in layout order, starting at
 (as `Tensor.maxEntry`), and `tensorMapSum` is `Vector.tensorSum` of the mapped vector in `R`, so the
 sum needs no new floating-point law. The laws hold on every host storage, floats included. A device
 instance is not lawful: its `exp`, `sin`, … are not those of the host.
+The specification is `NumLean/Interface/Spec/TensorKernel.lean`. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
 @[hierarchy_graph algebra_lawful]
 class LawfulComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [ROps R]

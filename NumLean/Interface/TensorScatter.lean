@@ -24,14 +24,22 @@ open Tensor
 /-- Implementations of ordered scatter-add on tensors of scalars `Tensor K (Fin n)` stored in `Ks`.
 
 No injectivity requirement is imposed on `dstMap`: each logical visit adds to the current
-destination payload in traversal order. -/
+destination payload in traversal order. The specification is `Vector.tensorScatterAdd` in
+`NumLean/Interface/Spec/TensorScatter.lean`; the instances are listed in
+`NumLean/Interface/Host.lean`. -/
 class TensorScatterAddOps (Ks : Type) (K : Type) [Add K] [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] where
+  /-- Add the entries of `src` selected by `srcMap` into the entries of `dst` selected by `dstMap`,
+  in traversal order of the logical shape. The specification is `Vector.tensorScatterAdd`
+  (`Interface/Spec/TensorScatter.lean`); the law is
+  `LawfulTensorScatterAddOps.toVector_tensorScatterAdd`. -/
   tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m)
 
-/-- Refinement laws for ordered scatter-add implementations. -/
+/-- Refinement laws for ordered scatter-add implementations: `tensorScatterAdd` is
+`Vector.tensorScatterAdd` (`NumLean/Interface/Spec/TensorScatter.lean`) on the `Vector` views. The
+instances are listed in `NumLean/Interface/Host.lean`. -/
 class LawfulTensorScatterAddOps (Ks : Type) (K : Type)
     [Add K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [TensorScatterAddOps Ks K] : Prop where
   toVector_tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}

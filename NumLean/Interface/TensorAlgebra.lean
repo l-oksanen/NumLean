@@ -32,6 +32,8 @@ Tensor algebra operations for scalar tensors `Tensor K (Fin n)` stored in `Ks`; 
 in the first argument, Mathlib's `Inner` convention), and by the conjugation flags of `tensorGemv`
 and `tensorGemm` (a flagged operand is read as `star a`). On real scalars `star` is the identity, so
 the flags change nothing; `tensorGer` and the other operations are bilinear.
+Each method is specified by the `Vector` function of the same name in
+`NumLean/Interface/Spec/TensorAlgebra.lean`; the laws are `LawfulTensorRingOps`. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
 @[hierarchy_graph algebra_ops]
 class TensorRingOps (Ks : Type) (K : Type)
@@ -135,6 +137,7 @@ The laws only mention the scalar operations, so the class takes `[RingOps K] [St
 instances `TensorRingOps Ks K` is built over) and no Mathlib structure: it applies verbatim to a
 NumLean scalar (`[RCOps R K]`) and, through the Mathlib→Ops bridge, to a Mathlib `[CommRing K]`
 with a `[Star K]`.
+The specification is `NumLean/Interface/Spec/TensorAlgebra.lean`. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
 @[hierarchy_graph algebra_lawful]
 class LawfulTensorRingOps (Ks : Type) (K : Type)

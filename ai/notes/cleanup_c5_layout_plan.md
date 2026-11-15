@@ -735,6 +735,13 @@ Workflow-step-build: changed
 - **`Interface/Host.lean`** is a tier-1 listing file that declares nothing: its docstring lists every host instance with its
   storage, file and what it runs, and `scripts/fix-imports.sh` fills its imports with every `Interface/Host/Internal/**`
   module.
+- **Readability of `Interface/` tier 1 (docstrings only).** Every class docstring of `Interface/*.lean` names the
+  `Interface/Spec/` file of its specification and points to `Interface/Host.lean` for the instances; `ArrayType`'s
+  specification is its own view `toArray`, so its law fields (`get_eq`, `toArray_set`, …) are stated against `toArray`
+  and not against a `Vector.*` definition. `ArrayType`'s data fields all have a docstring, as has
+  `TensorScatterAddOps.tensorScatterAdd`; every `def` of the tier-1 `Interface/Spec/` files has one. No statement in a
+  tier-1 file of `Interface/` outside `Host/` mentions a declaration of an `Internal/` module: the only mentions of
+  `Internal/` paths were in the module docstring of `ArrayType.lean`, now replaced by a pointer to `Interface/Host.lean`.
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

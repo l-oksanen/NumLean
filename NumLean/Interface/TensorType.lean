@@ -32,7 +32,10 @@ like copying or swapping tensor shaped slices.
 The operations take and return `Tensor K (Fin n)`, so the sizes stay in the signatures; the laws
 are stated against the `Vector` specifications through `Tensor.toVector`.
 
-For algebraic operations please see classes in `NumLean/Interface/TensorAlgebra.lean` -/
+The specifications are `Vector.copyGather`, `Vector.copySlice`, `Vector.copySliceSelf` and
+`Vector.swapSliceSelf` in `NumLean/Interface/Spec/TensorType.lean`; the instances are listed in
+`NumLean/Interface/Host.lean`. For algebraic operations please see the classes in
+`NumLean/Interface/TensorAlgebra.lean`. -/
 class TensorType (Ks : Type) {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] where
 
   /-- Copy contiguous element blocks selected from a packed, possibly non-affine source map.

@@ -37,6 +37,8 @@ open Tensor
 
 variable {K : Type} {m n : Nat} {r : Rank} {shape : Shape r}
 
+/-- The sum `∑ᵢ xs[xmap i]` of the entries selected by `xmap`, accumulated left to right from `0`
+in the traversal order of `shape`. -/
 def tensorSum [Add K] [Zero K]
     (xs : Vector K n) (xmap : Layout shape h(n)) : K := Id.run do
   let mut acc := 0
@@ -45,6 +47,8 @@ def tensorSum [Add K] [Zero K]
   return acc
 
 
+/-- `y ← y + a * x` through layouts: `ys[ymap i] := ys[ymap i] + a * xs[xmap i]` for every logical
+index `i` of `shape`; the other entries of `ys` are unchanged. -/
 def tensorAxpy [Add K] [Mul K] (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
@@ -53,12 +57,16 @@ def tensorAxpy [Add K] [Mul K] (a : K)
     simpa using xmap.eval_toScalar_lt i.val i.isLt)
 
 
+/-- `tensorAxpy` within one vector: `data[dstMap i] := data[dstMap i] + a * data[srcMap i]`, with
+disjoint source and destination locations. -/
 def tensorAxpySelf [Add K] [Mul K] (a : K)
     (data : Vector K n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Vector K n :=
   Layout.map₂ dstMap srcMap data fun _ x y => x + a * y
 
 
+/-- `x ← a * x` through a layout: `xs[xmap i] := a * xs[xmap i]` for every logical index `i`; the
+other entries are unchanged. -/
 def tensorScal [Mul K] (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Vector K n :=
@@ -76,6 +84,8 @@ def tensorDot [Add K] [Mul K] [Zero K] [Star K]
   return acc
 
 
+/-- Entrywise product into a destination: `ys[ymap i] := ys[ymap i] * xs[xmap i]` for every logical
+index `i`; the other entries of `ys` are unchanged. -/
 def tensorMul [Mul K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))

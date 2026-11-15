@@ -52,6 +52,11 @@ def map {C : Type u} {α : Type v} {valid : C → Nat → Prop}
 
 set_option backward.do.legacy false
 
+/-- Update exactly the entries targeted by a flat layout, from two entries.
+
+`map₂ layout layout' xs f` traverses the logical shape; at each logical index `i`, it replaces the
+physical entry `xs[layout i]` by `f i xs[layout i] xs[layout' i]`. Entries outside the range of
+`layout` are left unchanged. -/
 def map₂ {C : Type u} {α : Type v} {valid : C → Nat → Prop}
     [GetElem C Nat α valid] [SetElem C Nat α valid]
     {n : Nat} {r : Rank} {shape : Shape r}

@@ -59,9 +59,7 @@ def copySliceSelf
 /-- Swap two disjoint slices of the same vector i.e. `data[map i]` and `data[map' i]` exchange
 their values for every `i`.
 
-This is the reference implementation of `TensorType.swapSliceSelf`.
-
-todo: this is not a good implementation as it makes a copy of the data. -/
+This is the reference implementation of `TensorType.swapSliceSelf`. -/
 def swapSliceSelf
     (data : Vector α n) (map : Layout shape h(n)) (map' : Layout shape h(n))
     (_hmap : map.Injective) (_hmap' : map'.Injective) (_h : Disjoint map.range map'.range) :

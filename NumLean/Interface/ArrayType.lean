@@ -16,9 +16,8 @@ The laws are part of the class: they are about moving elements around, not about
 hold for every element type. They are stated against the specification view
 `toArray : Ks → Array K`, which together with `ofArray` is a bijection (`toArray_ofArray`,
 `ofArray_toArray`), so two storages are equal when their `toArray`s are (`ArrayType.ext_toArray`).
-Instances: `Array K` (the specification storage, used at `ℝ` and `ℂ`) in
-`NumLean/Interface/Host/Internal/Array.lean`, `Buffer K` for every `ByteRepr K` in
-`NumLean/Interface/Host/Internal/Buffer.lean`. The lemmas (`ext_toArray`, `size_set`, `get_set_eq`, …) are
+Instances: `Array K` (the specification storage, used at `ℝ` and `ℂ`) and `Buffer K` for every
+`ByteRepr K`, listed in `NumLean/Interface/Host.lean`. The lemmas (`ext_toArray`, `size_set`, `get_set_eq`, …) are
 in `NumLean/Interface/ArrayTypeLemmas.lean`.
 
 The operations are the ones that have a fast `USize`/in-place implementation in `Buffer`: `get`,
@@ -50,32 +49,46 @@ def flatten {n w : Nat} {α : Type} {K : Type _} (f : Fin n → α) (g : α → 
 
 end ArrayType
 
-/-- `Ks` stores a sequence of `K`s: operations with their laws against `toArray`. -/
+/-- `Ks` stores a sequence of `K`s: operations with their laws against `toArray`.
+
+The specification is the view `toArray : Ks → Array K` (there is no `Vector` specification file for
+this class): each operation says what it does to `toArray xs`, and its law field (`get_eq`,
+`toArray_set`, `toArray_push`, …) states it. The host instances, at `Array K` and `Buffer K`, are
+listed in `NumLean/Interface/Host.lean`. -/
 class ArrayType (Ks : Type u) (K : outParam (Type w)) where
   /-- The specification view. -/
   toArray : Ks → Array K
+  /-- The storage holding the elements of the array, in order: the inverse of `toArray`
+  (`toArray_ofArray`, `ofArray_toArray`). -/
   ofArray : Array K → Ks
   toArray_ofArray (a : Array K) : toArray (ofArray a) = a
   ofArray_toArray (xs : Ks) : ofArray (toArray xs) = xs
 
+  /-- The number of elements: the size of the view (`size_eq`). -/
   size : Ks → Nat
   size_eq (xs : Ks) : size xs = (toArray xs).size
 
+  /-- The element at index `i`: `(toArray xs)[i]` (`get_eq`). -/
   get (xs : Ks) (i : Nat) (h : i < size xs) : K
   get_eq (xs : Ks) (i : Nat) (h : i < size xs) :
     get xs i h = (toArray xs)[i]'(by have := size_eq xs; omega)
 
+  /-- `get` at a `USize` index, the fast path in compiled loops (`uget_eq`). -/
   uget (xs : Ks) (i : USize) (h : i.toNat < size xs) : K
   uget_eq (xs : Ks) (i : USize) (h : i.toNat < size xs) : uget xs i h = get xs i.toNat h
 
+  /-- `xs` with the element at `i` replaced by `x`: `(toArray xs).set i x` (`toArray_set`); in
+  place when `xs` is exclusive. -/
   set (xs : Ks) (i : Nat) (x : K) (h : i < size xs) : Ks
   toArray_set (xs : Ks) (i : Nat) (x : K) (h : i < size xs) :
     toArray (set xs i x h) = (toArray xs).set i x (by have := size_eq xs; omega)
 
+  /-- `set` at a `USize` index, the fast path in compiled loops (`uset_eq`). -/
   uset (xs : Ks) (i : USize) (x : K) (h : i.toNat < size xs) : Ks
   uset_eq (xs : Ks) (i : USize) (x : K) (h : i.toNat < size xs) :
     uset xs i x h = set xs i.toNat x h
 
+  /-- `xs` with `x` appended at the end: `(toArray xs).push x` (`toArray_push`). -/
   push (xs : Ks) (x : K) : Ks
   toArray_push (xs : Ks) (x : K) : toArray (push xs x) = (toArray xs).push x
 
@@ -83,14 +96,18 @@ class ArrayType (Ks : Type u) (K : outParam (Type w)) where
   pop (xs : Ks) : Ks
   toArray_pop (xs : Ks) : toArray (pop xs) = (toArray xs).pop
 
+  /-- The concatenation of `xs` and `ys`: `toArray xs ++ toArray ys` (`toArray_append`). -/
   append (xs ys : Ks) : Ks
   toArray_append (xs ys : Ks) : toArray (append xs ys) = toArray xs ++ toArray ys
 
+  /-- `xs` with the elements at `i` and `j` exchanged: `(toArray xs).swap i j`
+  (`toArray_swap`). -/
   swap (xs : Ks) (i j : Nat) (hi : i < size xs) (hj : j < size xs) : Ks
   toArray_swap (xs : Ks) (i j : Nat) (hi : i < size xs) (hj : j < size xs) :
     toArray (swap xs i j hi hj) =
       (toArray xs).swap i j (by have := size_eq xs; omega) (by have := size_eq xs; omega)
 
+  /-- `m` copies of `x`: `Array.replicate m x` (`toArray_replicate`); allocated without a fill. -/
   replicate (m : Nat) (x : K) : Ks
   toArray_replicate (m : Nat) (x : K) : toArray (replicate m x) = Array.replicate m x
 

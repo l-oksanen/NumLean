@@ -39,6 +39,8 @@ Element-wise maps and map-reductions for scalar tensors `Tensor K (Fin n)` store
 
 The class has no laws; `LawfulTensorKernelOps` states each method against `f`. Host instances
 run `f` and ignore `k` and `params`; device instances run `k` with `params` and ignore `f`.
+The specifications are `Vector.tensorMap` and `Vector.tensorZip` in
+`NumLean/Interface/Spec/TensorKernel.lean`, and `Vector.tensorSum` for the sums. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
 @[hierarchy_graph algebra_ops]
 class TensorKernelOps (Ks : Type) (K : Type)
@@ -82,6 +84,7 @@ the left fold of `ROps.max` over `f` of the entries in layout order, starting at
 (as `Tensor.maxEntry`), and `tensorMapSum` is `Vector.tensorSum` of the mapped vector, so the sum
 needs no new floating-point law. A device instance is not lawful: its `exp`, `sin`, … are not
 those of the host.
+The specification is `NumLean/Interface/Spec/TensorKernel.lean`. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
 @[hierarchy_graph algebra_lawful]
 class LawfulTensorKernelOps (Ks : Type) (K : Type)
