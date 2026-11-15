@@ -49,7 +49,7 @@ A marker class without fields, the complex counterpart of `RealScalarOf`; the bi
 complex solver (`gmresc`) is `{C : Type} [ComplexScalarOf X C] [Inner C X]`. There are instances
 only where `X` is complex: a real space (`Float64^[n]`, `ℝ^[n]`, `Float64`) has none, so a complex
 solver does not apply to it. `RealScalarOf X R` and `ComplexScalarOf X C` together give
-`ComplexOf R C`, by construction of the instances (checked in `Tests/ScalarOf.lean`).
+`ComplexOf R C`, by construction of the instances (checked in `Tests/Scalar/ScalarOf.lean`).
 
 Instances: the complex scalars `C` (`Complex64`, `Complex32`, `ℂ`), tensors over a complex storage
 scalar and products of complex components with the same `C`. -/

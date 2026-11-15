@@ -10,7 +10,7 @@ Round-trip and defeq checks for the bridges between the `Ops` classes and Mathli
 `NumLean.Bridge` builds the Mathlib structure (`AddCommMonoid`, `CommRing`, `NormedField`,
 `RCLike`, ...) from a lawful `Ops` instance. Each section checks that bridging a Mathlib instance
 through the `Ops` classes and back returns the original at the transparency the library promises.
-The defeq checks for `ℝ` itself are in `Tests/RNormBridge.lean`.
+The defeq checks for `ℝ` itself are in `Tests/Algebra/RNormBridge.lean`.
 -/
 
 namespace NumLean.Tests.BridgeRoundTrip
@@ -85,7 +85,7 @@ open NumLean.Bridge
 
 -- Round trips. The metric is rebuilt from the norm, so for an arbitrary Mathlib normed group only
 -- the norm and the algebra come back definitionally; for `ℝ` the whole structure does (see
--- `Tests/RNormBridge.lean`).
+-- `Tests/Algebra/RNormBridge.lean`).
 example {E : Type v} [inst : NormedAddCommGroup E] :
     (instNormedAddCommGroupOfOps (R := ℝ) : NormedAddCommGroup E).toNorm = inst.toNorm :=
   rfl

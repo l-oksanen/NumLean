@@ -30,7 +30,7 @@ functions. They are `@[inline]`, so that at `Float64`/`Float32` the pair is not 
   arguments with `2 (|a| + |b|) ≤ maxFinite F` and `3 ≤ p` the result is normalized and
   `|z - (x + y)| ≤ 5 u² / (1 - 4 u) · |x + y|` (`add_spec`; no underflow hypothesis, additions
   are exact in the subnormal range). JMP 2017 prove `3 u² / (1 - 4 u)` (their worst case, tested
-  in `Tests/DoubleDouble.lean`, reaches `≈ 3 u²`); the standard-model bookkeeping here does not use
+  in `Tests/Scalar/DoubleDouble.lean`, reaches `≈ 3 u²`); the standard-model bookkeeping here does not use
   that the roundings of `c` and `w` partly cancel, which costs about `2 u²`.
 * `mulF x y`: double-double times float, `DWTimesFP3` (Algorithm 9): `(ch, cl1) = twoProd a y`
   (one FMA), `cl3 = fma α y cl1` (one FMA) and `normalize ⟨ch, cl3⟩`. For a normalized `x` and a

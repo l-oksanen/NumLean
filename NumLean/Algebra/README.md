@@ -116,7 +116,7 @@ downstream files cannot fix this with `attribute [-instance]`. The bridges exist
 round trips next to each bridge), not for global instance search. Generic code that needs mathlib
 structure should take mathlib hypotheses directly, as `Tensor/Algebra/Module.lean` does with
 `[CommRing K]`; concrete NumLean types build their mathlib instances by applying a bridge as a term
-(`instAddCommGroup := Bridge.instAddCommGroupOfOps`). `Tests/InstanceSearchBoundary.lean` checks
+(`instAddCommGroup := Bridge.instAddCommGroupOfOps`). `Tests/Algebra/InstanceSearchBoundary.lean` checks
 that such failing searches stay fast.
 
 ## Programming And Proving
@@ -192,7 +192,7 @@ separate declarations, and each infers its scalar from `X`:
 ```
 
 after the scalar class come the operations of the scalar that the solver uses (`[ROps R]`,
-`[Div C]`, `[SMul R X]`, …; see `gmresStep` and `gmrescStep` in `Tests/ScalarOf.lean`).
+`[Div C]`, `[SMul R X]`, …; see `gmresStep` and `gmrescStep` in `Tests/Scalar/ScalarOf.lean`).
 `RealScalarOf X R` and `ComplexScalarOf X C` are fieldless `Prop` markers with the scalar an
 `outParam`, in `NumLean/Scalar/ScalarOf.lean` next to `ComplexOf`. The instances:
 
@@ -208,7 +208,7 @@ after the scalar class come the operations of the scalar that the solver uses (`
 
 A real space (`Float64^[n]`, `ℝ^[n]`, `Float64`) has no `ComplexScalarOf`, so a complex solver
 does not apply to it. The consistency `ComplexScalarOf X C` + `RealScalarOf X R` ⟹ `ComplexOf R C`
-holds by construction of the instance set and is tested (`scalarsAgree` in `Tests/ScalarOf.lean`),
+holds by construction of the instance set and is tested (`scalarsAgree` in `Tests/Scalar/ScalarOf.lean`),
 not stated: as a lemma it would be vacuous (the classes are fieldless and `ComplexOf R C` is always
 `⟨⟩`), and as an instance it would search `RealScalarOf ?X R` with `X` unknown.
 
@@ -241,7 +241,7 @@ reroute existing real-scalar instance search (`TensorRingOps Rs R` 121 → 164 h
 for a feature the model-per-scalar split does not need. So code generic in `K` needs a separate
 `[RealModelOps R Rs]` version for a real `K`.
 
-Tests: `Tests/ComplexModel.lean`; `Tests/ComplexModelDiamonds.lean` checks the parent projections
+Tests: `Tests/Scalar/ComplexModel.lean`; `Tests/Scalar/ComplexModelDiamonds.lean` checks the parent projections
 against the standalone instances and elaborates the generic signatures under
 `synthInstance.maxHeartbeats 250`.
 
@@ -273,7 +273,7 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    Mathlib makes `InnerProductSpace.complexToReal` a `def` (as an instance it would be a diamond
    with `PiLp.innerProductSpace`). Activate it locally with
    `attribute [local instance] InnerProductSpace.complexToReal`; see
-   `complexTensor_real_inner_eq_re` in `Tests/VectorSpaceDiamonds.lean`.
+   `complexTensor_real_inner_eq_re` in `Tests/Algebra/VectorSpaceDiamonds.lean`.
 3. **Model bundles fill their fields from existing instances** and never write an operation again:
    `RealModelOps.toAxpy := inferInstance` (so `Axpy R R` holds for every `[RealModelOps R Rs]`), and
    the `smul` field of `RCOps` takes the `SMul` instance of the scalar.
@@ -297,14 +297,14 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
 7. **Defeq discipline.** Round trips between two routes to the same class are checked at the
    transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`. The
    diamond matrix (every path to `Add`, `Zero`, `Neg`, `SMul K`, `SMul ℕ`, `SMul ℤ`, `Axpy K`,
-   `Inner K`, `RNorm` on the product and tensor types) is in `Tests/VectorSpaceDiamonds.lean`.
+   `Inner K`, `RNorm` on the product and tensor types) is in `Tests/Algebra/VectorSpaceDiamonds.lean`.
 8. **Style.** Full types are written out, class bundles are not `abbrev`s, `@[hierarchy_graph …]`
    stays on new classes, and the files use `module`/`public import`/`@[expose]` like their
    neighbours.
 9. **No proofs about floating-point arithmetic; laws only at `ℝ`/`ℂ`.** Kernels or the compiler
    may fuse a multiply-add or reorder operations, so not even `axpy a x y = a * x + y` is stated for
    floats. `Float64`, `Float32`, `Complex64`, `Complex32` and their tensors get data instances and
-   `#eval` checks on finite data (`Tests/RealOnComplexEval.lean`), but no `Lawful*` arithmetic
+   `#eval` checks on finite data (`Tests/Scalar/RealOnComplexEval.lean`), but no `Lawful*` arithmetic
    instances, spec lemmas or `rfl` facts about their operations. Container and indexing facts (e.g.
    `LawfulSetElem` of a tensor in `Buffer Float64`) are not arithmetic and stay.
 
@@ -343,7 +343,7 @@ instance.
 Instances: `instCopyIntoOfRCOps` (scalars), `instCopyIntoProd` (componentwise) and
 `Tensor.instCopyInto` (`NumLean/Tensor/Instances/CopyInto.lean`; every storage, one
 `TensorType.copySlice` on the identity layout, which is one `memcpy` for contiguous `Buffer`
-storage). Tests: `Tests/CopyInto.lean`.
+storage). Tests: `Tests/Storage/CopyInto.lean`.
 
 ### Products and `AdjointSpace`
 

@@ -227,7 +227,7 @@ partial def dotLoop {n : Nat} (x y : T n) (stop : USize) (hs : stop.toNat ≤ n)
 
 /-! ### Slice forms
 
-The operations of `Tests/SliceRangeOps.lean`; `lo ≤ hi` and `hi ≤ n` are in the context of the slice
+The operations of `Tests/Interface/SliceRangeOps.lean`; `lo ≤ hi` and `hi ≤ n` are in the context of the slice
 elaborator, which proves the bounds with `omega`. -/
 
 @[inline] def axpyView (n lo hi : Nat) (hlo : lo ≤ hi) (hhi : hi ≤ n) (x z : T n) : T n :=

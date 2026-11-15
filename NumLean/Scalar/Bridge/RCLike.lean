@@ -211,7 +211,7 @@ built from its ops by the bridges (`Bridge.instNormedFieldOfOps` for the normed 
 `toReal` (`LawfulROps.ofRealHom`), then `R`'s own: `r • x = (ToReal.ofReal r : R) • x`. At
 `R := ℝ` `ToReal.ofReal` is the identity, so `rclikeOfRCOps ℝ` is Mathlib's `RCLike ℝ` at instance
 transparency, and for a Mathlib `[RCLike K]` the norm, field and `re` come back (see
-`Tests/BridgeRoundTrip.lean`). `RCLike` has a `semiOutParam`, so this is not an instance.
+`Tests/Algebra/BridgeRoundTrip.lean`). `RCLike` has a `semiOutParam`, so this is not an instance.
 
 It is `@[instance_reducible]`, not `@[reducible]`: patterns and matchers that unfold reducible
 constants (Lean's `Sym` matcher) keep it folded, while instance transparency still unfolds it. -/

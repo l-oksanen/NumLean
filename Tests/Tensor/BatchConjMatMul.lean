@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import Tests.GemmBatchConj
+public import Tests.Interface.GemmBatchConj
 public import Tests.Util
 
 @[expose] public section

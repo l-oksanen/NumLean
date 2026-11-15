@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import Tests.InstanceSearchBoundary
+public import Tests.Algebra.InstanceSearchBoundary
 
 @[expose] public section
 

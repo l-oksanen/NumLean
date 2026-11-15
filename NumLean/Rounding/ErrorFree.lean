@@ -132,7 +132,7 @@ def roundToIntMagic (x : F) : F := (x + magicConstant F) - magicConstant F
 *Ties.* If `x = m + 1/2` the two integers `m`, `m + 1` are equally near and the theorem allows
 either; in IEEE arithmetic (round to nearest even) the sum is rounded to an even float, and since
 `c` is even (`p ≥ 3`) the result is the **even** one of the two (`0.5 ↦ 0`, `1.5 ↦ 2`, `2.5 ↦ 2`,
-`-0.5 ↦ 0`; checked in `Tests/IEEEErrorFree.lean`). This is the C `rint` / `roundeven`, not the
+`-0.5 ↦ 0`; checked in `Tests/Rounding/IEEEErrorFree.lean`). This is the C `rint` / `roundeven`, not the
 library's `ROps.round`, which rounds ties away from zero: they agree exactly off the ties
 (`toReal_roundToIntMagic_of_not_tie`). -/
 theorem roundToIntMagic_spec {x : F} (hx : ROps.IsFinite x) (h2p : TwoPowInRange F (precision F))

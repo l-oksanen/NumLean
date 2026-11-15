@@ -153,13 +153,13 @@ lean_exe tests where
   root := `Tests
   moreLinkLibs := #[libNumLeanNative]
 
-lean_lib Tests.HTupleRangeIterators where
+lean_lib Tests.Loop.HTupleRangeIterators where
 
-lean_lib Tests.HTupleRangeRank3 where
+lean_lib Tests.Loop.HTupleRangeRank3 where
 
-lean_lib Tests.TupleOrderNotation where
+lean_lib Tests.Index.TupleOrderNotation where
 
-lean_lib Tests.ForAllNotation where
+lean_lib Tests.Loop.ForAllNotation where
 
 lean_lib Tests where
 

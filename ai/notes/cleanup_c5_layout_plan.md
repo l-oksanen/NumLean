@@ -1172,6 +1172,13 @@ the reason they cannot be checked is recorded.
   `Tests/Kernel/`, …); `Tests/IR/` holds the tests whose subject is the generated code (`CodegenCheck`, the `*IR` and
   `*Compiler` tests). The `SmallTensor` prefix of the file names is dropped (`Tests/SmallTensor/Det.lean`); namespaces
   and `#guard_msgs` outputs are unchanged. The first half moves the tensor, small-tensor, kernel and IR tests.
+- **The rest of `Tests/` (s3).** The other tests go in the directory of their subject: `Algebra/`, `Scalar/`, `Rounding/`,
+  `Algorithms/`, `Index/`, `Loop/`, `Storage/`, `Interface/`, `Meta/`, `Tactic/`, `Mathlib/`. `Tests/Rounding.lean` is
+  `Tests/Rounding/Instances.lean`: it tests the rounding instances, and `Rounding/Rounding.lean` would repeat the directory.
+  Four files stay at the top of `Tests/`: `Util.lean` (helpers shared by several directories), `Audit.lean` (the trust audit
+  of the whole library), `BatteriesCompat.lean` (name clashes of the whole library with Batteries) and `CodegenFixtures/`
+  (the fixtures of `scripts/codegen_check.py`, not Lean). The four `lean_lib Tests.*` entries of `lakefile.lean` are
+  `Tests.Loop.{HTupleRangeIterators,HTupleRangeRank3,ForAllNotation}` and `Tests.Index.TupleOrderNotation`.
 
 ## Downstream imports
 

@@ -66,7 +66,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     (`NumLean/Storage/Internal/ByteReprScalars.lean`), `Complex64`, `Complex32`, `Uninitialized k` (`k` padding
     bytes, reads `()`), and products with C layout and explicit padding: each field sits at a
     multiple of its alignment and the size is padded to the largest alignment (`Float64 × Int8` is
-    16 bytes, `Float32 × Int8` is 8; `Tests/ByteRepr.lean`). An encoding through another type is
+    16 bytes, `Float32 × Int8` is 8; `Tests/Storage/ByteRepr.lean`). An encoding through another type is
     the builder `ByteRepr.ofEquiv to of of_to` (read `of ∘ read`, write `write ∘ to`, the laws
     proved once from `of (to x) = x`): the `IntN` instances go through `UIntN`, and
     `Complex64`/`Complex32` through the pairs `Float64 × Float64`/`Float32 × Float32` (`re` at
@@ -111,7 +111,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I] × Float64^[J] ↦ nI + nJ`,
     and numerals evaluate. A nested `Tensor (Float64^[J]) I` has length `flatLength nI nJ`, equal to
     `nI * nJ` by `flatLength_eq_mul` and not by `rfl`. A length written `n * 1` no longer matches in
-    instance search. The tensor's own `size_data` stays `nI * nX`. Test: `Tests/FlatLength.lean`.
+    instance search. The tensor's own `size_data` stays `nI * nX`. Test: `Tests/Storage/FlatLength.lean`.
   - **`Tensor X I`** (`NumLean/Tensor/Basic.lean`): `data : Ks` and `size_data : ArrayType.size
     data = nI * nX`; `K^[n]` is `Tensor K (Fin n)`. Sizes are in types only here. `Tensor.uget` and
     `Tensor.uset` are flat `USize` access to the storage. `Tensor.atLayout xs m i` is the entry
@@ -227,7 +227,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
 ### Index ranges of a flat tensor
 
 Operations on index ranges of a flat tensor are slice views `x[lo:hi]&` with the existing
-`TensorRingOps` operations (`tensorAxpy`, `tensorScal`, `tensorDot`); see `Tests/SliceRangeOps.lean`
+`TensorRingOps` operations (`tensorAxpy`, `tensorScal`, `tensorDot`); see `Tests/Interface/SliceRangeOps.lean`
 and `Benchmarks/SliceRangeOpsBenchmark.lean` for the tests and the measured cost. Fused solver
 kernels such as AMR's residual update stay in the solver.
 
@@ -374,7 +374,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     assumption: the kernel stores every output entry (also at inner dimension 0) and reads none,
     the row-major layout covers all `n` entries, and the fresh array is exclusive (so the kernel
     does not copy it), hence no uninitialised byte is read and every byte is written. Pinned by
-    `Tests/GemmBatchConj.lean` and `Tests/Tensor/MatMulNoFill.lean` (bit-equality with the generic path
+    `Tests/Interface/GemmBatchConj.lean` and `Tests/Tensor/MatMulNoFill.lean` (bit-equality with the generic path
     and the references, and the IR check: one allocation, no fill).
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Scalar/Internal/Float64/Floor.lean`) and
     the `Float32` versions (`NumLean/Scalar/Internal/Float32/Floor.lean`): the logical body is the exact model function
@@ -383,7 +383,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Scalar/Internal/FloatModel.lean`, applied with `IEEEBinary.ofUnpacked₁` of the same file), the compiled code is C `floor`/`ceil`/`round`
     (`floorf`/`ceilf`/`roundf`) through `implemented_by`. IEEE rounding to an integer is exact, so
     the two agree bit for bit, signed zeros included (`ceil (-0.3) = -0`); only the `NaN` payload
-    differs, and the model identifies it. `Tests/ExactFloor.lean` pins the logical bodies to the C
+    differs, and the model identifies it. `Tests/Scalar/ExactFloor.lean` pins the logical bodies to the C
     bits in the kernel and compares the compiled path and the model at run time. A proved
     replacement (bit manipulation on `toBits` with `@[csimp]`) was measured and rejected by rule 7
     for both formats: it is 1.05–1.9× slower than the C call (plan note, Phase 3 benchmark).
@@ -391,7 +391,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     body is core's model function `Float.Model.UnpackedFloat.fma`, the compiled code is the C
     library's `fma`/`fmaf` (`@[extern]` in core). The C standard requires `fma` to be correctly
     rounded, which is what the body says; that agreement is the one assumption.
-    `Tests/Fma.lean` pins the body to the C bits in the kernel on a table of hard cases (ties,
+    `Tests/Scalar/Fma.lean` pins the body to the C bits in the kernel on a table of hard cases (ties,
     cancellation, subnormals, overflow, signed zeros, `∞ * 0`, `NaN`) and compares the two at run
     time on random operands. FMA is a field `IEEEBinary.fma` of the IEEE layer, not of `ROps`: see
     [Fused multiply-add](#fused-multiply-add).
@@ -414,8 +414,8 @@ assumption that makes it sound. The ones that reinterpret or trust:
     entry, and the reductions in the order of the `Vector.tensorSum`/`Fin.foldl` specifications
     (`walk1`/`walk2` visit the index space in the order of the `Fold.fold` over `0...shape`, and
     the accumulators are folded left to right from one `0` or from the first entry). Nothing in
-    the logic checks this; it is pinned by `Tests/TensorKernelLayouts.lean`,
-    `Tests/ComplexTensorKernelLayouts.lean`, `Tests/TensorKernelBuffer.lean` and
+    the logic checks this; it is pinned by `Tests/Interface/TensorKernelLayouts.lean`,
+    `Tests/Interface/ComplexTensorKernelLayouts.lean`, `Tests/Interface/TensorKernelBuffer.lean` and
     `Tests/Tensor/TensorMapEval.lean`, which compare the compiled
     results bit for bit with the specifications, by `Tests/Tensor/ComplexTensorMap.lean` (the complex
     maps, the maximum modulus and the Frobenius sum, bit-equal to `Tensor.ofFn`/`Fin.foldl`
@@ -908,7 +908,7 @@ statement.
   `n × n` matrix (it is decidable): the magnitude exponent of the result is `detMagExp n =
   n U + n² - 1`, the grid is `n g`, and there are at most `detSize n = n (U - g) + n²` components.
   This formula is for determinant shapes only; another expression tree grades itself. At `Float64`
-  with `g = -190`, `U = 190` the range supports `n ≤ 5` and not `n = 6` (`Tests/AdaptiveFloat.lean`).
+  with `g = -190`, `U = 190` the range supports `n ≤ 5` and not `n = 6` (`Tests/Scalar/AdaptiveFloat.lean`).
 * **The exact determinant** (`SmallTensor/DetLemmas.lean`, the induction in `SmallTensor/Internal/AdaptiveFloatDet.lean`; the hypotheses are `EntriesWithin r A` and
   `r.SupportsDegree F n`): `within_det` (`Within (r.detMagExp n) (n * r.gridExp)` for `n ≥ 1`),
   `eval_det` (`A.det.eval = (matrixEquiv A.toReal).det`), `nonoverlapping_det`, `sign_det` (`A.det.sign`
@@ -929,7 +929,7 @@ there is no `LawfulRingOps` instance (the docstring of `NumLean/Scalar/AdaptiveF
 So the identities hold on the image `eval`, under the range hypotheses, and the statements about
 `AdaptiveFloat` go through `eval` and the specification at `ℝ`: `eval_det` is stated as
 `A.det.eval = (matrixEquiv A.toReal).det`, not as an equation in the type. Both examples are pinned
-by `#guard` in `Tests/AdaptiveFloat.lean`.
+by `#guard` in `Tests/Scalar/AdaptiveFloat.lean`.
 
 ### Using it in hot code
 
@@ -1191,9 +1191,9 @@ their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batte
 `UnpackedFloat.ofRat`, the correctly rounded conversion of a rational.
 
 **Examples at `Float64`**, one constants-filled test per kernel with `u = 2⁻⁵³` and
-`η = 2⁻¹⁰⁷⁵`, the others through the named constants: `Tests/Rounding.lean`,
-`Tests/TensorRounding.lean`, `Tests/MatrixRounding.lean`, `Tests/LogSumExp.lean`,
-`Tests/LinearInterp.lean`.
+`η = 2⁻¹⁰⁷⁵`, the others through the named constants: `Tests/Rounding/Instances.lean`,
+`Tests/Rounding/TensorRounding.lean`, `Tests/Rounding/MatrixRounding.lean`, `Tests/Algorithms/LogSumExp.lean`,
+`Tests/Algorithms/LinearInterp.lean`.
 
 **Not covered.**
 
@@ -1298,7 +1298,7 @@ results with `let`. The full list is in the layer docstring of
 **Worked example.** The first step of `exp x`: `x - k·L` with `L` the float nearest `ln 2` and `k`
 an integer-valued float. The product `k L` is not a float, so `x - k * L` loses its low bits; with
 `twoProd` the pair `(r, ρ)` is `x - k L` exactly. The definition and the theorem, from
-`Tests/CodyWaite.lean`:
+`Tests/Rounding/CodyWaite.lean`:
 
 ```lean
 /-- Cody–Waite reduction, high part. `L` is the float nearest `ln 2` and `k` an integer-valued
@@ -1324,7 +1324,7 @@ theorem reduce_spec {x k L : F} (hx : ROps.IsFinite x) (hk : ROps.IsFinite k)
   ...
 ```
 
-`Tests/CodyWaite.lean` is the compiled and checked version: it proves `reduce_spec` from
+`Tests/Rounding/CodyWaite.lean` is the compiled and checked version: it proves `reduce_spec` from
 `twoProd_spec` and `sterbenz` (or the grid lemma `IsBinaryFloat.sub_of_sterbenz` for a negative
 product), instantiates it at `Float64` with `ln2Hi = Float.ofBits 0x3FE62E42FEFA39EF` and
 `k = roundToIntMagic (x * invLn2)`, and `#guard`s in exact `ℚ`, on about 11000 rows, the
@@ -1346,7 +1346,7 @@ the section at the top).
 
 Each bound assumes that the computed result is finite (`ROps.IsFinite r`). Test it at run time
 (`ROps.IsFinite` is decided by `isFinite`, compiled to C `isfinite`) and pass the proof along.
-`safeAdd` is compiled in `Tests/Rounding.lean`, with the `#guard`s that check it:
+`safeAdd` is compiled in `Tests/Rounding/Instances.lean`, with the `#guard`s that check it:
 
 ```lean
 def safeAdd (a b : Float64) :

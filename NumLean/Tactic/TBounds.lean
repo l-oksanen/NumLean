@@ -21,7 +21,7 @@ trivial domain) is closed at once.
 `tbounds` is registered as a `get_elem_tactic_extensible` rule, so `xs[i]` over a tensor needs no
 explicit bound proof. `tbounds using i, j` adds `Fin.isLt` facts for the given `Fin` terms.
 
-The specification of the tactic is the test file `Tests/TBounds.lean`, which states all the
+The specification of the tactic is the test file `Tests/Tactic/TBounds.lean`, which states all the
 inequalities it must prove.
 -/
 

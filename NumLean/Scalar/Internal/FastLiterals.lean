@@ -16,7 +16,7 @@ This module changes compiled code only:
 * `floatOfScientificFast` & co. are `@[reducible]` with core's definitions as their logical bodies,
   and `@[extern c inline]` at run time: core's exact fast path in C, with core's code (exported
   from here as `numlean_*_slow`) for the rare other cases. Results are bit-identical to core's
-  (`Tests/FastLiterals.lean`). With literal arguments the C compiler folds them to constants.
+  (`Tests/Scalar/FastLiterals.lean`). With literal arguments the C compiler folds them to constants.
 * `@[csimp]` lemmas (all `rfl`) replace `Float.ofScientific`, `Float.ofNat`, `Nat.toFloat` and the
   `Float32` versions in code compiled after this module.
 * High-priority `OfScientific`/`OfNat` instances make literals use them (core's instances inline

@@ -1,14 +1,14 @@
 module
 
 public import NumLean
-public import Tests.ExactnessAxioms
+public import Tests.Rounding.ExactnessAxioms
 
 @[expose] public section
 
 /-!
 # Axiom guards for the tensor equivalences
 
-`#guard_axioms` (`Tests/ExactnessAxioms.lean`) fails the build if one of the constants does not
+`#guard_axioms` (`Tests/Rounding/ExactnessAxioms.lean`) fails the build if one of the constants does not
 exist or depends on a postulate other than `propext`, `Classical.choice` and `Quot.sound`, and is
 silent on success. These guards pin the named theorems of C3 Phase 2 of
 `ai/notes/tensor_equivalences_plan.md`, so that renaming or removing one of them is an error here:

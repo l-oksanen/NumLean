@@ -74,7 +74,7 @@ def c64 : Scalar (Buffer Complex64) Complex64 where
   val salt i := ⟨value salt i, value (salt + 5) (i + 3)⟩
   mix h z := mixF (mixF h z.re) z.im
 
-/-! ### The layout of a batch entry (`Tests/GemmBatchConj.lean`) -/
+/-! ### The layout of a batch entry (`Tests/Interface/GemmBatchConj.lean`) -/
 
 /-- The layout of batch entry `b`, seen through a rank-0 batch. -/
 def slice {pb ps : Rank} {bs : Shape pb} {s : Shape ps} {n : Nat}

@@ -422,7 +422,7 @@ end NestedInstanceCheck
 
 The loops read the bound as a parameter (`foldRcoNativeLoop`, `forAllInRcoNativeMProd{2,3}Loop`),
 with 1, 2 and 3 mutable variables. The functions are `@[noinline]` and take the bounds as
-arguments, so the generated C (`.lake/build/ir/Tests/ForAllNotation.c`) has loops with an unboxed
+arguments, so the generated C (`.lake/build/ir/Tests/Loop/ForAllNotation.c`) has loops with an unboxed
 `upper` and call sites without a range object. -/
 
 section RcoBounds
