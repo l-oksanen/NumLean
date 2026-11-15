@@ -676,6 +676,19 @@ Workflow-step-build: changed
   body of `swap` uses (its proof of the new bound). `Buffer.ind`, which the bodies of `swap`, `append` and `copyRange` use, is in
   `Storage/BufferLemmas.lean`. The importers `Data/Buffer/InPlace` and the umbrella `Data/Buffer.lean` import the three new files.
 
+- **`Data/Buffer/InPlace.lean` is split into `Storage/BufferBuild.lean`, `Storage/BufferBuildLemmas.lean` and three internal
+  files (T5).** Tier 1 has `toUninit`, `uninit`, `size_uninit` (the bodies of `ofUFn`, `ofFn`, `map`, `zipWith`, `replicate` and
+  `ofFnBlocks` use it; the only theorem in tier 1), `ofUFnInPlace`, `ofFnInPlace`, `ofUFn`, `ofFn`, `replicateInPlace`, the
+  in-place maps `mapUIdxInPlace`, `mapIdxInPlace`, `mapInPlace`, `zipWithInPlace`, `map`, `zipWith`, `replicate`,
+  `ofFnBlocksInPlace` and `ofFnBlocks`; tier 2 has `uninit_ext`, `size_toUninit` and the laws of these operations. The loops,
+  invariants and `unsafe` bodies (612 lines) are cut by the three topics of the step into
+  `Storage/Internal/BufferBuild.lean` (`uninitImpl` and the fill with a function of the index),
+  `Storage/Internal/BufferBuildMap.lean` (the maps that reuse the memory, `mapIdxInPlaceGen` with its two laws) and
+  `Storage/Internal/BufferBuildBlocks.lean` (the block-wise construction); no definition that tier 1 provides was needed by an
+  internal piece. The declaration dump is identical except that auxiliary `_proof_N` lemmas (the extracted `lcProof` terms of the
+  `unsafe` bodies) and `PSigma.casesOn._arg_pusher` are now generated once per module instead of once for the whole file, so the
+  numbering changes and a few more of them exist; the definitions refer to the same statements.
+
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

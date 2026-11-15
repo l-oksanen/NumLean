@@ -26,7 +26,6 @@ public import NumLean.Data.ArrayType.TensorScatter
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.Buffer
 public import NumLean.Data.Buffer.ArrayType
-public import NumLean.Data.Buffer.InPlace
 public import NumLean.Data.Buffer.TensorKernel
 public import NumLean.Data.ByteRepr.Native
 public import NumLean.Data.Scalars
@@ -330,6 +329,8 @@ public import NumLean.Scalar.RealLemmas
 public import NumLean.Scalar.ScalarOf
 public import NumLean.Scalar.ToReal
 public import NumLean.Storage.Buffer
+public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.BufferBuildLemmas
 public import NumLean.Storage.BufferLemmas
 public import NumLean.Storage.BufferOps
 public import NumLean.Storage.BufferOpsLemmas
@@ -341,6 +342,9 @@ public import NumLean.Storage.HasFlatRepr.Equiv
 public import NumLean.Storage.HasFlatRepr.Instances
 public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Storage.HasFlatReprLemmas
+public import NumLean.Storage.Internal.BufferBuild
+public import NumLean.Storage.Internal.BufferBuildBlocks
+public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferOps
 public import NumLean.Storage.Internal.ByteReprElem
 public import NumLean.Storage.Internal.ByteReprProd

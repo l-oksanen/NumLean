@@ -13,7 +13,7 @@ follows from `size_write`, `read_write`, the frame law and `read_congr` of the c
 (`Buffer.rel_write` in `NumLean/Storage/Internal/BufferOps.lean`).
 
 `push`, `pop` and `append` change the size, through the native helpers
-`Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean/Data/Buffer/InPlace.lean`): `push` is
+`Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean/Storage/BufferBuild.lean`): `push` is
 amortised `O(1)` and `pop` is in place on an exclusive buffer. `append` concatenates bytes, which
 relies on `read_congr_offset` (a read does not depend on the offset of its bytes).
 

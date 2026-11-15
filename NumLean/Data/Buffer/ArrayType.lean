@@ -1,6 +1,10 @@
 module
 
-public import NumLean.Data.Buffer.InPlace
+public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Internal.BufferBuild
+public import NumLean.Storage.Internal.BufferBuildMap
+public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Internal.Array

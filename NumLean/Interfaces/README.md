@@ -344,7 +344,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     this README): `USize` offsets and indices, and sizes, are taken as in bounds. In
     `NumLean/Storage/Internal/ByteReprElem.lean` (`ureadElemImpl`/`uwriteElemImpl`),
     `NumLean/Storage/Internal/ByteReprProd.lean` (the product `Impl`s),
-    `NumLean/Storage/Buffer.lean`, `NumLean/Data/Buffer/InPlace.lean`,
+    `NumLean/Storage/Buffer.lean`, `NumLean/Storage/BufferBuild.lean`,
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/

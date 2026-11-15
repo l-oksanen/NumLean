@@ -1,7 +1,11 @@
 module
 
 public import NumLean.Data.Buffer.ArrayType
-public import NumLean.Data.Buffer.InPlace
+public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Internal.BufferBuild
+public import NumLean.Storage.Internal.BufferBuildMap
+public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Data.ArrayType.TensorKernel
 
 /-!
