@@ -2,7 +2,7 @@ module
 
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.Internal.Products
-public import NumLean.Data.Tensor.MaxEntry
+public import NumLean.Tensor.MaxEntry
 public import NumLean.Mathlib.Analysis.Backward
 public import NumLean.Mathlib.Rounding.Loop
 

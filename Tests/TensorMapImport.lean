@@ -1,13 +1,14 @@
 module
 
-public import NumLean.Data.Tensor.Map
+public import NumLean.Tensor.Map
+public import NumLean.Tensor.MapLemmas
 public import NumLean.Scalar.Internal.Float64.RealModel
 public import NumLean.Scalar.Internal.Real.RealModel
 
 /-!
-# `Tensor.map` with only `NumLean.Data.Tensor.Map` and the scalar models imported
+# `Tensor.map` with only `NumLean.Tensor.Map` and the scalar models imported
 
-`NumLean.Data.Tensor.Map` imports `NumLean.Kernel`, so `compile_kernel` as a default
+`NumLean.Tensor.Map` imports `NumLean.Kernel`, so `compile_kernel` as a default
 argument works in a module that does not import `NumLean`.
 -/
 

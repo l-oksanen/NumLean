@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Data.Tensor.MaxEntry
+public import NumLean.Tensor.MaxEntry
 public import NumLean.Rounding.Instances
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Algorithms.LogSumExp
 public import NumLean.Rounding.Algorithms
 public meta import NumLean
-public meta import NumLean.Data.Tensor.MaxEntry
+public meta import NumLean.Tensor.MaxEntry
 public import NumLean.Scalar.Internal.Float32.RealModel
 public meta import NumLean.Scalar.Internal.Float32.RealModel
 public import NumLean.Scalar.Internal.Float32.Algebra

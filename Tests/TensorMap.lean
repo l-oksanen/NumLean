@@ -4,7 +4,7 @@ public import NumLean
 public meta import NumLean
 
 /-! The user API `Tensor.map`, `Tensor.zipWith`, `Tensor.mapMax` and `Tensor.mapSum`
-(`NumLean/Data/Tensor/Map.lean`): the kernel and its proof are inferred by `compile_kernel`, at
+(`NumLean/Tensor/Map.lean`): the kernel and its proof are inferred by `compile_kernel`, at
 `Float64`, `Float32` and `ℝ`. -/
 
 @[expose] public section

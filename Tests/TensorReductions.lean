@@ -27,7 +27,7 @@ def mat32 : Float32^[2, 3] := ⊞[[0.1, 0.2, 0.3], [1e16, -1e16, 0.7]]
 #guard mat32.sum.toBits ==
   (Fin.foldl 6 (fun s j => s + mat32[(IndexType.fromFin j : Fin 2 × Fin 3)]) 0).toBits
 
-/-! `minEntry` (`NumLean/Data/Tensor/MaxEntry.lean`) is the negated max kernel on negated entries. At
+/-! `minEntry` (`NumLean/Tensor/MaxEntry.lean`) is the negated max kernel on negated entries. At
 floats it is bit for bit the left fold of `ROps.min` from the first entry: samples with negative
 entries, a `+0`/`-0` tie in both orders and an infinity. A `NaN` entry propagates. -/
 

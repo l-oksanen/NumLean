@@ -4,7 +4,8 @@ public import NumLean
 public meta import NumLean
 public meta import NumLean.Kernel.ComplexExpr
 public meta import NumLean.Kernel.ComplexExprLemmas
-public meta import NumLean.Data.Tensor.ComplexMap
+public meta import NumLean.Tensor.Map
+public meta import NumLean.Tensor.MapLemmas
 public meta import NumLean.Scalar.Internal.Float64.RealModel
 public meta import NumLean.Scalar.Internal.Float64.Algebra
 public meta import NumLean.Scalar.Internal.Complex64.Algebra
@@ -13,7 +14,7 @@ public meta import NumLean.Scalar.Internal.Float32.Algebra
 public meta import NumLean.Scalar.Internal.Complex32.Algebra
 
 /-! Run-time tests of `Tensor.cmap`, `czipWith`, `cmapMax`, `cmapSum`
-(`NumLean/Data/Tensor/ComplexMap.lean`) at `Complex64` (and max and sum at `Complex32`): every entry
+(`NumLean/Tensor/Map.lean`) at `Complex64` (and max and sum at `Complex32`): every entry
 or result is bit-equal (`toBits` of `re` and `im`, or of the real result) to the `Tensor.ofFn` /
 `Fin.foldl` expression it replaces, on varied finite inputs (n = 100) and on inputs whose parts are
 `0`, `-0`, `±∞` and `NaN`; a shared input is unchanged; a 2-D tensor `^[3, 4]` goes through a

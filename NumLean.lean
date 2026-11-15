@@ -56,9 +56,6 @@ public import NumLean.Data.Tensor.Algebra.ScalarOf
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Data.Tensor.Bucket
-public import NumLean.Data.Tensor.ComplexMap
-public import NumLean.Data.Tensor.Map
-public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.NDArray
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.NotationMeta
@@ -364,6 +361,9 @@ public import NumLean.Tensor.Internal.Flat
 public import NumLean.Tensor.Internal.KernelEntries
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.Map
+public import NumLean.Tensor.MapLemmas
+public import NumLean.Tensor.MaxEntry
 public import NumLean.Tensor.Ragged
 public import NumLean.Tensor.Reshape
 public import NumLean.Tensor.Scatter

@@ -4,7 +4,7 @@ public import NumLean
 public meta import NumLean
 
 /-! The user API `Tensor.cmap`, `czipWith`, `cmapMax` and `cmapSum`
-(`NumLean/Data/Tensor/ComplexMap.lean`): the kernel and its proof are inferred by `compile_kernel`,
+(`NumLean/Tensor/Map.lean`): the kernel and its proof are inferred by `compile_kernel`,
 at `Complex64` and `ℂ`, with a captured scalar of each sort and inside a `fun c =>`. The maximum
 modulus and the squared Frobenius norm are stated by their laws and checked bit for bit against
 `Fin.foldl`/`Tensor.ofFn` references. -/

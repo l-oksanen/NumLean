@@ -903,6 +903,14 @@ Workflow-step-build: changed
   and go with their users): this is the reading of "`ViewMatMul` → lemma files and `Internal/`". Importers: `Ragged`, `Scatter`,
   `SliceNotation` import `Tensor.View`, `Transpose` imports `Tensor.ViewLemmas` (it uses `View.index` and `getElem_extract`),
   `ViewProductsLemmas` imports `View` and `ViewProducts`.
+- **`Map` + `ComplexMap` cut.** `Data/Tensor/Map.lean` and `Data/Tensor/ComplexMap.lean` become `Tensor/Map.lean` (tier 1, 139
+  lines: one docstring and two sections, `Real` and `Complex`, each with its `variable` block, with the eight definitions `map`,
+  `zipWith`, `mapMax`, `mapSum`, `cmap`, `czipWith`, `cmapMax`, `cmapSum` and no theorem) and `Tensor/MapLemmas.lean` (tier 2, 159
+  lines: the `Lawful` sections of both files as two sections with their own `variable` blocks; the proofs are not merged, rule 10).
+  `Map` imports `NumLean.Kernel` publicly, so `compile_kernel` works as a default argument in modules that import only it
+  (`Tests/TensorMapImport`, which now also imports `MapLemmas`, to keep the old closure). `Data/Tensor/MaxEntry.lean` moved whole to
+  `Tensor/MaxEntry.lean` (tier 1) and imports `Map` and `MapLemmas`. Importers (`Algorithms/LogSumExp`, `Rounding/TensorLemmas`,
+  four tests, including their `public meta import`s) import `Map` and `MapLemmas`, or `MaxEntry`; closures checked by script.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

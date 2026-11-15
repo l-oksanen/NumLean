@@ -20,7 +20,7 @@ print equal guards (the checksum of every entry of the result of the call with `
 | `logsumexp`  | `Tensor.logSumExp`                                     | `Master.logSumExp`                          |
 | `softmax`    | `Tensor.softmax`                                       | `Master.softmax`                            |
 
-`Master` holds verbatim copies of `maxEntry` (`NumLean/Data/Tensor/MaxEntry.lean`) and of `sumExpSub`,
+`Master` holds verbatim copies of `maxEntry` (`NumLean/Tensor/MaxEntry.lean`) and of `sumExpSub`,
 `logSumExp` and `softmax` (`NumLean/Algorithms/LogSumExp.lean`) as of commit `94ed94b`, the last
 master version before Phase 3 (`Fin.foldl` max, `Fin.foldl` sum of `exp (x[i] - m)`, `Tensor.ofFn`
 quotient).

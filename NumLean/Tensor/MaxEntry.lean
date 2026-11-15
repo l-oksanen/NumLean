@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Tensor.BasicLemmas
-public import NumLean.Data.Tensor.Map
+public import NumLean.Tensor.Map
+public import NumLean.Tensor.MapLemmas
 public import NumLean.Scalar.ROps
 public import NumLean.Scalar.ROpsLemmas
 
@@ -11,7 +12,7 @@ public import NumLean.Scalar.ROpsLemmas
 # The max and min reductions of a nonempty vector tensor
 
 `Tensor.maxEntry x` is the maximum of the entries of `x : Tensor K (Fin (n + 1))` under `ROps.max`:
-`x.mapMax fun v => v` (`Tensor.mapMax`, `NumLean.Data.Tensor.Map`), one kernel on a device storage
+`x.mapMax fun v => v` (`Tensor.mapMax`, `NumLean.Tensor.Map`), one kernel on a device storage
 and a loop without allocation on a host storage. Like `ROps.max` it propagates `NaN`, and it folds
 from the first entry in the order of `maxEntry_eq_foldl`. For finite entries
 (`LawfulRoundingROps`, whose `max` is exact) the result is finite, an upper bound of all entries
