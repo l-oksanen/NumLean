@@ -3,10 +3,9 @@ import NumLean
 /-!
 `Tensor.bucket?`, its parts, `LookupMap`/gather and `Ragged` on packed index arrays.
 
-Phase 1 of `ai/notes/gaps_g2b_plan.md` moves these to `Buffer UInt64`; this file
-is run before and after. Only the input helpers (`Idx`, `idxOfFn`, `idxSize`, `idxAt`, `mkKeys`,
-`mkTable`, `mkOffsets`) name the index array type, so the port changes only them. Inputs are built
-outside the timed region. The timed units are `@[noinline]` `IO` functions and every result is
+Only the input helpers (`Idx`, `idxOfFn`, `idxSize`, `idxAt`, `mkKeys`, `mkTable`, `mkOffsets`)
+name the index array type, so changing the storage of the indices changes only them. Inputs are
+built outside the timed region. The timed units are `@[noinline]` `IO` functions and every result is
 consumed (a size and an entry), so the work is not optimised away.
 
 Rows (`N = 10⁶` keys/elements, `4096` buckets, `M = 10⁵` segments):
@@ -17,7 +16,7 @@ Rows (`N = 10⁶` keys/elements, `4096` buckets, `M = 10⁵` segments):
   (per element);
 * `Ragged.mk?` (the `OffsetsValid` check, per offset) and a pass summing `finish i - start i` over
   all segments (per segment);
-* a reference row that the port does not touch: the sum of a core `FloatArray` of `N` elements.
+* a reference row that does not depend on the index storage: the sum of a core `FloatArray` of `N` elements.
 
 Each trial times every row once, the order rotating from trial to trial; a row reports the best of
 `trials` trials, in ns per unit.

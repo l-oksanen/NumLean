@@ -1,9 +1,8 @@
 import Benchmarks.SmallTensor.Common
 
 /-!
-FMM-style P2P kernel (direct interaction), in four versions (Phase 3 benchmark of
-the small-tensor v2 plan in `ai/notes/`, rebuilt from PR #11's P2P benchmark; versions 1–3
-are PR #11's, version 4 is written on this plan's `SmallTensor` API).
+FMM-style P2P kernel (direct interaction), in four versions (versions 1–3 use plain tensors
+and hand-written structures, version 4 the `SmallTensor` API).
 
 `n` points, targets = sources, in leaves of `leaf = 32` consecutive points (the P2P rows of
 `SciLeanFMM/PERFORMANCE.md`); the near list of the leaf `L` is the `NNear = 6` leaves
@@ -22,7 +21,7 @@ packed output (`pot gx gy gz` at `4 t`).
 `n * leaf * NNear` pairs per repetition (the skipped coincident point counts).
 
 Versions, with the same arithmetic in the same order, so the output buffers agree bit for bit:
-1. today's tensors: points `(Float^[3])^[n]`, charges `Float^[n]`, the gradient a `Float^[3]`
+1. plain tensors: points `(Float^[3])^[n]`, charges `Float^[n]`, the gradient a `Float^[3]`
    accumulator updated with the tensor `-` and `•`, the difference `z - x` a `Float^[3]` built
    with `⊞`;
 2. `F3` points (`Tensor F3 (Fin n)`), one `@[noinline]` kernel per target that returns a `PotGrad`

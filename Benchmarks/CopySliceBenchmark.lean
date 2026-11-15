@@ -3,8 +3,8 @@ import NumLean
 /-!
 `TensorType.copySlice` of contiguous and strided slices of `Float^[n]` (`Buffer Float`).
 
-Phase 2 (Gap 12.3) of `ai/notes/gaps_g2b_plan.md` turns a `copySlice` whose source and destination
-maps are contiguous into one `memcpy`; this file is run before and after.
+A `copySlice` whose source and destination maps are contiguous is one `memcpy`; the strided case
+takes the general element loop.
 
 Rows, for `N ∈ {8, 64, 1024, 65536, 10⁶}` elements (`8N` bytes), source and destination of
 `N + 272` elements (the strided source of `2N + 16`):
@@ -18,7 +18,7 @@ Rows, for `N ∈ {8, 64, 1024, 65536, 10⁶}` elements (`8N` bytes), source and 
   (source and destination streams `16` bytes apart modulo 4096, both buffers page aligned) runs at
   about 6 ns per element, 4K aliasing between the loads and the in-flight stores, and at 1.1 ns
   per element when the destination is moved by 2 KiB (checked: only the offset changed); the rows
-  at the nonzero offsets 3 → 5 are the ones the plan names, the `261` rows show the loop without
+  at the nonzero offsets 3 → 5 are the ones of interest, the `261` rows show the loop without
   that effect;
 * reference: core `ByteArray.copySlice` of the same `8N` bytes between two raw byte arrays (the
   `memcpy` floor), at the byte offsets of the row (`24 → 40`, and `24 → 2088` for the `261` rows).

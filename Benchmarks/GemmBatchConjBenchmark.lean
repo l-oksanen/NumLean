@@ -1,7 +1,7 @@
 import NumLean
 
 /-!
-# Batched and conjugated GEMM at Sympert's shapes (Phase 3 of `ai/notes/gemm_batch_conj_plan.md`)
+# Batched and conjugated GEMM at Sympert's shapes
 
 Six kernels at `Float64` (`f64`: `Float`, `Buffer Float`, the generic instance) and at `Complex64`
 (`c64`: the native instance), with nBand = 50, nG = 2000 and batch 64, in the machine-readable mode

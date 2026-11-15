@@ -1,7 +1,7 @@
 import NumLean
 
 /-!
-# Fixed cost of the BLAS-1 tensor operations, and the L-BFGS pattern (G1 plan, Phase 3, N27)
+# Fixed cost of the BLAS-1 tensor operations, and the L-BFGS pattern
 
 **(a) The four operations.** `x + y`, `a • x`, `Axpy.axpy a x y` and `inner Float x y` at
 `Float^[n]` for run-time `n ∈ {2, 16, 4096, 10^6}` and at the literal type `Float^[2]`, each paired

@@ -1,9 +1,8 @@
 import Benchmarks.SmallTensor.Common
 
 /-!
-FEM-style quadrature-point kernel on linear tetrahedra, in four versions (Phase 3 benchmark of
-the small-tensor v2 plan in `ai/notes/`, rebuilt from PR #11's FEM quadrature benchmark; versions
-1–3 are PR #11's, version 4 is written on this plan's `SmallTensor` API).
+FEM-style quadrature-point kernel on linear tetrahedra, in four versions (versions 1–3 use `Float^[3]`
+tensors and hand-written structures, version 4 the `SmallTensor` API).
 
 Input: `n` elements, packed, 12 scalars each (node `a = 0 … 3` at `12 e + 3 a`, coordinates
 `x y z`), and a table of `Q = 4` quadrature points: for each point `q` the reference gradients
@@ -21,7 +20,7 @@ Per element `e` and point `q`:
 of one repetition divided by `n · Q`.
 
 Versions, with the same arithmetic in the same order, so the output buffers agree bit for bit:
-1. today's `Float^[3]`/`Float^[3,3]`: node coordinates and the four accumulators are `Float^[3]`
+1. plain `Float^[3]`/`Float^[3,3]`: node coordinates and the four accumulators are `Float^[3]`
    values (`⊞ i => …`), `J` and `J⁻ᵀ` are `Float^[3,3]` values (`⊞ i j => …`) read with `J[i, j]`,
    `gₐ` is the library's `Tensor.matVecMul`, the accumulation `acc + s • g` the library's tensor
    `+` and `•`; the reference gradients are a precomputed `Array (Float^[3])`;

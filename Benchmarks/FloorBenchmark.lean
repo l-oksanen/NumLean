@@ -1,18 +1,18 @@
 import NumLean
 
 /-!
-# `floor`/`ceil`/`round` benchmark (rule 7 of the rounding plan)
+# `floor`/`ceil`/`round` benchmark
 
-Before Phase 3 `ROps.floor`/`ceil`/`round` returned an `Int` through `(Float.floor x).toInt64.toInt`
-(`Float32`: `.toInt32.toInt`), which saturates; they now return the rounded float (`Float.floor` and
-friends, compiled to C `floor`/`ceil`/`round`). Each row times the old body against the new
-`ROps` projection called from generic `[ROps R]` code specialised at `Float`/`Float32`; the two
+`ROps.floor`/`ceil`/`round` return the rounded float (`Float.floor` and friends, compiled to C
+`floor`/`ceil`/`round`). Each row times a body that returns an `Int` through
+`(Float.floor x).toInt64.toInt` (`Float32`: `.toInt32.toInt`), which saturates, against the `ROps`
+projection called from generic `[ROps R]` code specialised at `Float`/`Float32`; the two
 sides run alternately run by run (the `timePair` pattern of `ForAllBenchmark`) because the clock of
 a laptop core moves 1.6–3.6 GHz within one execution.
 
 Inputs: `n` pseudo-random values (xorshift) in a `FloatArray`, in two distributions. Float
-results are accumulated in a `Float` (`Float32`), integer results in an `Int64` (rule 7: a bignum
-accumulator dominates the measurement).
+results are accumulated in a `Float` (`Float32`), integer results in an `Int64` (a bignum
+accumulator on the hot path would dominate the measurement).
 
 Run with `lake exe floorBenchmark [n] [runs] [order] [rows]`; `order` (0 or 1) selects which side
 runs first in the first run, `rows = cand` runs only the candidate bit-manipulation rows. `Benchmarks/floorBenchmark.sh` runs it pinned and gated.
@@ -40,7 +40,7 @@ def makeData (n : Nat) : FloatArray × FloatArray := Id.run do
     ys := ys.push (u * 1.0e6 + 1.0)
   return (xs, ys)
 
-/-! ## Today's bodies (before Phase 3) -/
+/-! ## The `Int`-returning bodies -/
 
 @[inline] def oldFloor (x : Float) : Int := (Float.floor x).toInt64.toInt
 @[inline] def oldCeil (x : Float) : Int := (Float.ceil x).toInt64.toInt
@@ -107,7 +107,7 @@ def makeData (n : Nat) : FloatArray × FloatArray := Id.run do
     acc := acc + f (get i)
   return acc
 
-/-- Benchmark-only candidate (the prototype's `floorBitsBF`, returning a `Float`): for
+/-- Benchmark-only candidate (a bit-manipulation `floor` returning a `Float`): for
 `1 ≤ |x| < 2⁵²` the integer `q` is computed branch-free on `toBits` and converted by
 `Int64.toFloat`; everything else falls back to C `floor`. Not used by the library. -/
 @[inline] def floorBitsF (x : Float) : Float :=
@@ -141,8 +141,8 @@ carry `c` is `1` for a positive `x` with a nonzero fraction; everything else fal
     ((q ^^^ mask) - mask + c).toInt64.toFloat
   else Float.ceil x
 
-/-- Benchmark-only candidate `round` (halves away from zero, the prototype's `roundBits`
-returning a `Float`): for `1/2 ≤ |x| < 2⁵²` the magnitude is `(M + 2^(k-1)) >>> k` with
+/-- Benchmark-only candidate `round` (halves away from zero, a bit-manipulation
+`round` returning a `Float`): for `1/2 ≤ |x| < 2⁵²` the magnitude is `(M + 2^(k-1)) >>> k` with
 `k = 1075 - E ∈ [1, 53]`; everything else falls back to C `round`. Not used by the library. -/
 @[inline] def roundBitsF (x : Float) : Float :=
   let b := x.toBits
@@ -333,7 +333,7 @@ def runDist (label : String) (xs : FloatArray) (runs order : Nat) : IO Unit := d
   timePair "round   Float32" n runs order
     (fun t => pure (gi (sumIntOld oldRound32 n get32) t))
     (fun t => pure (gf (sumRoundG n get32).toFloat t))
-  -- integer use: `(ROps.floor x).toInt64` against today's body, both `Int64`
+  -- integer use: `(ROps.floor x).toInt64` against the `Int`-returning body, both `Int64`
   timePair "floor→Int64 Float  " n runs order
     (fun t => pure (gi (sumIntOld oldFloor n get) t))
     (fun t => pure (gi (sumFloorToIntG Float.toInt64 n get) t))
@@ -344,7 +344,7 @@ def runDist (label : String) (xs : FloatArray) (runs order : Nat) : IO Unit := d
   timePair "ref Float.floor direct vs ROps.floor" n runs order
     (fun t => pure (gf (sumFloat Float.floor n get) t))
     (fun t => pure (gf (sumFloorG n get) t))
-  -- informational: the exact integer floor and the clamped cell index against today's floor
+  -- informational: the exact integer floor and the clamped cell index against the `Int`-returning floor
   -- `floorInt` is model code (about 2 µs per element), so this row uses `n / 100` elements
   let nInfo := n / 100
   timePair s!"info floorInt  (vs old floor, n/100)" nInfo runs order

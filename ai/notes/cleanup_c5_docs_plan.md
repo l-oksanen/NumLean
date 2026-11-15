@@ -148,6 +148,8 @@ every module has a module docstring (a script or a search confirms).
 
 - **s6** (`Tests/` Scalar, SmallTensor, Storage, Tensor; comments and docstrings only): plan, phase, gap, step and date words removed from the docstrings and headings of 19 test files; `## Exit test: …` became `## Generic functions …`; the small-tensor tests say what they test (end-to-end through the public API, the forms a downstream FMM code uses). The commented-out `Mat3` block of `HasFlatReprDeriving.lean` and the commented `#check`/`#eval` block of `FloatTensor.lean` are deleted. `NestedTensorElaboration` keeps the cause in the present tense and the current costs. After this step the search over `Tests/` returns only `Scalar/Fma.lean` ('exponent gap', a quantity) and `CodegenFixtures/fused.c` ('prototype of `fma`', a C prototype). No `#guard_msgs` expected output, string literal or name changed.
 
+- **s7** (`Benchmarks/`; comments, docstrings, `#` lines of the scripts and budget files, and the free-text `reason` column of the budgets): plan, phase, gap, review-round, PR and date words and `ai/notes/` pointers removed from the 14 `.lean` files, the three `.sh` scripts and the five `CBaseline/*.budget` files. `FloorBenchmark` names its variants by what they compute (the `Int`-returning bodies, a bit-manipulation `floor`); `KernelMapBenchmark` describes `Master` as the `Fin.foldl` forms; the small-tensor benchmarks describe versions 1–3 and version 4 by what they use. Kernel names, `max_ratio` values, string literals and code are unchanged. After this step the word-list search over `Benchmarks/` returns nothing.
+
 ## Phase 3: Binders and statements
 
 Workflow-step-build: changed

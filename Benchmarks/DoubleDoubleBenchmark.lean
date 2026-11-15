@@ -1,7 +1,7 @@
 import NumLean
 
 /-!
-# Double-double benchmark (Phase 2 of the exactness toolkit)
+# Double-double benchmark
 
 `DoubleDouble.add`, `DoubleDouble.mulF` and `DoubleDouble.mul` for `DoubleDouble Float`
 (`NumLean/Scalar/DoubleDouble.lean`), generic in `[ROps F] [IEEEBinary F]` and `@[inline]`, here

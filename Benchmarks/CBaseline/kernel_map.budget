@@ -1,8 +1,8 @@
 # kernel max_ratio reason
 # Budget of `kernelMapBenchmark --lines new` against `kernelMapBenchmark --lines ref` (median over the rounds of
-# new/ref), see ai/notes/kernel_map_plan.md Phase 3. `ref` is the hand-written `Buffer.mapInPlace`/`Buffer.map`
-# loop for the two maps and the master (94ed94b) definitions for `logsumexp`/`softmax`.
-map_owned 1.1 ai/notes/kernel_map_plan.md Phase 3: host Tensor.map vs a hand-written Buffer.mapInPlace loop, at most 1.1x
-map_shared 1.1 ai/notes/kernel_map_plan.md Phase 3: host Tensor.map on a shared input vs Buffer.map, at most 1.1x
-logsumexp 1.05 ai/notes/kernel_map_plan.md Phase 3: logSumExp on mapMax/mapSum vs the master version, at most 1.05x
-softmax 1.05 ai/notes/kernel_map_plan.md Phase 3: softmax on map/mapSum vs the master version, at most 1.05x
+# new/ref). `ref` is the hand-written `Buffer.mapInPlace`/`Buffer.map`
+# loop for the two maps and the `Fin.foldl` definitions of `Master` for `logsumexp`/`softmax`.
+map_owned 1.1 host Tensor.map vs a hand-written Buffer.mapInPlace loop, at most 1.1x
+map_shared 1.1 host Tensor.map on a shared input vs Buffer.map, at most 1.1x
+logsumexp 1.05 logSumExp on mapMax/mapSum vs the `Fin.foldl` version, at most 1.05x
+softmax 1.05 softmax on map/mapSum vs the `Fin.foldl` version, at most 1.05x

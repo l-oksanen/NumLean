@@ -1,7 +1,7 @@
 import NumLean
 
 /-!
-# `fma` and error-free transformation benchmark (Phase 1 of the exactness toolkit)
+# `fma` and error-free transformation benchmark
 
 `IEEEBinary.fma` compiles to a call to C `fma`/`fmaf` (an inline `vfmadd` with `-mfma`, see the
 lakefile); `a * b + c` is two inline instructions. Each row times a baseline and a

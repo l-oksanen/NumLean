@@ -1,7 +1,7 @@
 import NumLean
 
 /-!
-# Slice views against hand-written loops (G1 plan, review round 1, SciLeanAMR 12.2)
+# Slice views against hand-written loops (SciLeanAMR's range operations)
 
 SciLeanAMR's range operations on `[lo, hi)` of a `Float^[n]`, done with slice views `x[lo:hi]&` and
 the existing operations, against hand-written loops that do the same arithmetic in the same order:
