@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.View
+public import NumLean.Tensor.View
 public import NumLean.Index.Internal.GetElemTactic
 public import NumLean.Index.HTuple.Order
 public import NumLean.Index.Internal.GetElemTacticInit

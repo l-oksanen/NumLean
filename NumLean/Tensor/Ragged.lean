@@ -2,7 +2,7 @@ module
 
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
-public import NumLean.Data.Tensor.View
+public import NumLean.Tensor.View
 
 @[expose] public section
 

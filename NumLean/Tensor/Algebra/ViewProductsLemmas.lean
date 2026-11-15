@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Tensor.View
+public import NumLean.Tensor.View
+public import NumLean.Tensor.Algebra.ViewProducts
 public import NumLean.Data.Tensor.Algebra.Equiv
 public import NumLean.Data.Tensor.Algebra.BatchConjMatMul
 

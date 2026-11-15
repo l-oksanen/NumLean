@@ -892,6 +892,17 @@ Workflow-step-build: changed
   (`getElem_set_eq`, `getElem_set_ne`). Every former importer of `Data.Tensor.Basic` now imports `Tensor.BasicLemmas` (the top of
   the chain, which keeps the closure including the instances and simp lemmas); narrowing them to `Basic` or `Convert` is left to
   the later steps that touch each file.
+- **`Data/Tensor/View.lean` cut.** Into `Tensor/View` (292 lines, tier 1: the three structures, the layouts, `extract`, `set`,
+  `fill`, `toView`/`asView`/`mkView`, the operators, `View.dot`, `View.sum`), `Tensor/ViewLemmas` (tier 2: `index`, `data_toView`,
+  `data_mkView`, `index_toView`, `getElem_extract`, `InjectiveView.getElem_set`/`getElem_set_ne` with their private helpers, and
+  `InjectiveView.{add,sub}_{toView,tensor_toView}`; no later tier-1 body needs any of them) and `Tensor/Algebra/ViewProducts`
+  (226 lines, tier 1: the nine matrix products of views and their `VMul` instances). `View` keeps the old import list, so every
+  importer's closure is kept (checked by a script; `ViewProducts` imports `View`). Exception to rule 3: `extractImpl` stays
+  directly before `extract` in `View.lean`, because it takes a `View` (as `Buffer.getDImpl`). `Data/Tensor/Algebra/ViewMatMul.lean`
+  moved whole to `Tensor/Algebra/ViewProductsLemmas.lean` (tier 2, 323 lines, below the limit of 500; its helpers are private
+  and go with their users): this is the reading of "`ViewMatMul` → lemma files and `Internal/`". Importers: `Ragged`, `Scatter`,
+  `SliceNotation` import `Tensor.View`, `Transpose` imports `Tensor.ViewLemmas` (it uses `View.index` and `getElem_extract`),
+  `ViewProductsLemmas` imports `View` and `ViewProducts`.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 
