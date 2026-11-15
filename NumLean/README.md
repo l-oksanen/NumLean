@@ -17,6 +17,45 @@
   - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
     classes above.
 
+# How the class families fit together
+
+* **Programs take `XOps`** (`ROps`, `RCOps`, `TensorRingOps`, …): the data and the literal laws that hold at floats.
+* **`ToReal R`** is the noncomputable `toReal : R → ℝ`. It is a parameter of the law classes, never a parent, so
+  a program never depends on it.
+* **`LawfulXOps`** is the exact model: `toReal` is a bijective homomorphism (`LawfulROps`, `LawfulRCOps`,
+  `LawfulTensorRingOps`). Instances exist at `ℝ`, `ℂ` and `Array` storage (`instLawfulTensorRingOpsArray`), never
+  at float storage.
+* **`LawfulRoundingXOps`** holds the laws of float evaluation: bounds against `toReal`, plus the operations that
+  are exact. The exact models are rounding models with `u = η = 0` (`LawfulROps.toLawfulRoundingROps`), so a
+  bound stated under `LawfulRoundingROps` covers `ℝ` as well as the floats.
+* **`LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps`** are lawful on every storage, floats included: their
+  laws only fix the evaluation order of the maps and reductions.
+* **`ElementaryFnAccuracy R`** (`exp`, `log`, `sin`, …) is an assumption a theorem takes as an instance
+  hypothesis. It has no float instance, because core calls libm; at `ℝ` its budget is `0`.
+
+| class | instances |
+|---|---|
+| `LawfulROps` | `ℝ` |
+| `LawfulRCOps` | `ℝ`, `ℂ` |
+| `LawfulTensorRingOps` | `Array` storage |
+| `LawfulRoundingROps` | `Float64`, `Float32`, and every `LawfulROps` |
+| `LawfulRoundingRCOps` | `Complex64`, `Complex32`, `ℂ` |
+| `LawfulRoundingTensorRingOps` | `Buffer Float64`, `Buffer Float32`, `Array ℝ` |
+| `LawfulRoundingComplexTensorRingOps` | `Buffer Complex64`, `Buffer Complex32`, `Array ℂ` |
+| `LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps` | every storage |
+
+**What a float fact may say.** It must hold for every IEEE evaluation, in any order, with or without FMA: bounds
+against `toReal`, the exactness of `neg`, `abs`, `max`, `min`, the comparisons, `floor`, `ceil`, `round` and
+`0 + a`, and finiteness. Never an identity that fixes the evaluation, not even `axpy a x y = a * x + y`.
+
+**Binders.** A program, an exact theorem and a bound:
+
+```lean
+def prog {R : Type} [ROps R] (x : R) : R := ...                           -- computation only
+theorem exact {R : Type} [ROps R] [ToReal R] [LawfulROps R] ...          -- exact at ℝ
+theorem bound {R : Type} [ROps R] [ToReal R] [LawfulRoundingROps R] ...  -- floats and ℝ
+```
+
 # Layout
 
 NumLean is organised by topic. A folder `NumLean/<Topic>/` holds everything the library offers on that
