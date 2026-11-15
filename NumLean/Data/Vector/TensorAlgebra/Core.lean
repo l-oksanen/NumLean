@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Vector.LayoutMap
+public import NumLean.Interface.Spec.LayoutMap
+public import NumLean.Interface.Spec.LayoutMapLemmas
 public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.LayoutLemmas

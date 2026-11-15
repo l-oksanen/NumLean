@@ -1,62 +1,25 @@
 module
 
-public import NumLean.Storage.SetElem
-public import NumLean.Data.Vector.LayoutMap
-public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
-public import NumLean.Index.LayoutLemmas
-public import NumLean.Index.Internal.Descriptor
-public import NumLean.Index.ShapeLemmas
-public import NumLean.Loop.FoldLemmas
-public import NumLean.Meta.GetElemSetElemLinter
+public import NumLean.Interface.Spec.TensorType
+public import NumLean.Interface.Spec.LayoutMapLemmas
+
+/-!
+# Lemmas of the `Vector` data-movement specifications
+
+The entries of the results of `NumLean/Interface/Spec/TensorType.lean`: `Vector.getElem_copySlice`,
+`Vector.getElem_copySliceSelf`, `Vector.getElem_swapSliceSelf` and `Vector.getElem_copyGather`.
+-/
 
 @[expose] public section
 
 set_option backward.do.legacy false
+
 namespace NumLean
 namespace Vector
 
 open Tensor
 
 variable {α : Type} {m n : Nat} {r : Rank} {shape : Shape r}
-
-/-- Copy a slice from `src` to `dst` i.e. dst[dstMap i] := src[srcMap i].
-
-This is the reference implementation of `TensorType.copySlice`. -/
-def copySlice
-    (src : Vector α n) (srcMap : Layout shape h(n))
-    (dst : Vector α m) (dstMap : Layout shape h(m))
-    (_h : dstMap.Injective) : Vector α m := Id.run do
-  let mut dst := dst
-  for_all i in 0...shape do
-    dst[dstMap i] := src[srcMap i]
-  return dst
-
-
-/-- Copy a slice of `data` onto another, disjoint slice of the same vector i.e. the result `r` has
-`r[dstMap i] = data[srcMap i]`, and `r[j] = data[j]` outside the range of `dstMap`.
-
-This is the reference implementation of `TensorType.copySliceSelf`. -/
-def copySliceSelf
-    (data : Vector α n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
-    (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Vector α n :=
-  Layout.map₂ dstMap srcMap data fun _ _ src => src
-
-
-/-- Swap two disjoint slices of the same vector i.e. `data[map i]` and `data[map' i]` exchange
-their values for every `i`.
-
-This is the reference implementation of `TensorType.swapSliceSelf`.
-
-todo: this is not a good implementation as it makes a copy of the data. -/
-def swapSliceSelf
-    (data : Vector α n) (map : Layout shape h(n)) (map' : Layout shape h(n))
-    (_hmap : map.Injective) (_hmap' : map'.Injective) (_h : Disjoint map.range map'.range) :
-    Vector α n :=
-  let data' := Layout.map₂ map' map data fun _ _ y => y
-  Layout.map₂ map map' data' fun i _ _ =>
-    data[map' i]
-
 
 set_option pp.coercions false in
 open Classical Fold in
@@ -121,3 +84,32 @@ theorem getElem_swapSliceSelf
     rw [Tensor.Layout.getElem_map₂ (layout := map') (layout' := map) (xs := data)
       (f := fun _ _ y => y) hmap' h.symm j hj]
     rfl
+
+end Vector
+end NumLean
+
+namespace NumLean
+
+open Tensor
+
+namespace Vector
+
+@[simp]
+theorem getElem_copyGather {K : Type u} {m n width : Nat}
+    (src : Vector K (n * width)) (map : LookupMap m n) (block : Fin m) (component : Fin width) :
+    (copyGather src map)[block.1 * width + component.1]'(
+      Nat.mul_add_lt_mul_of_lt_of_lt_right block.2 component.2)
+      = src[map.get block * width + component.1]'(
+        Nat.mul_add_lt_mul_of_lt_of_lt_right (map.get block).2 component.2) := by
+  rw [copyGather, Vector.getElem_ofFn]
+  dsimp
+  have hdiv : (block.1 * width + component.1) / width = block.1 :=
+    Nat.mul_add_div_of_lt component.2
+  have hmod : (block.1 * width + component.1) % width = component.1 :=
+    Nat.mul_add_mod_of_lt component.2
+  simp [hdiv, hmod]
+  rfl
+
+end Vector
+
+end NumLean

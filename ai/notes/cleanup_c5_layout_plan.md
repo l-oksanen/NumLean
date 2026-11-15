@@ -689,6 +689,19 @@ Workflow-step-build: changed
   `unsafe` bodies) and `PSigma.casesOn._arg_pusher` are now generated once per module instead of once for the whole file, so the
   numbering changes and a few more of them exist; the definitions refer to the same statements.
 
+- **The `Vector` specifications move to `Interface/Spec/` (A14, T13).** `Data/Vector/LayoutMap.lean` →
+  `Interface/Spec/LayoutMap.lean` (`Tensor.Layout.map`, `map₂`) with `LayoutMapLemmas.lean` (`Fold.fold_layout_ext`,
+  `getElem_map`, the private `ne_apply_of_disjoint_range`, `getElem_map₂`); `Data/Vector/TensorType.lean` and
+  `Data/Vector/TensorType/CopyGather.lean` → `Interface/Spec/TensorType.lean` (`copySlice`, `copySliceSelf`, `swapSliceSelf`,
+  `copyGather`) with `TensorTypeLemmas.lean`; `Data/Vector/TensorScatter.lean` → `Interface/Spec/TensorScatter.lean` (the four
+  definitions) with `TensorScatterLemmas.lean`. `LayoutMap` is a fifth `Spec/` file: the building block of the other
+  specifications (`map₂` is the body of `copySliceSelf` and `swapSliceSelf`). Importers of the old modules import the two
+  files that replace each (closure checked by a script); `Data/Vector.lean` stays hand-kept and now imports `Interface.Spec.*`
+  from outside its directory.
+  The declaration dump is identical except that the bound `destination.2 : destination.1 < m` in the statements of
+  `getElem_tensorScatterAdd` and `tensorScatterAddAt_eq_initial_add_contributionSum` is an auxiliary `_proof_N` lemma of the
+  lemma file now, not the one of `tensorScatterAddAt` (same statement; the new aux lemmas are per module).
+
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

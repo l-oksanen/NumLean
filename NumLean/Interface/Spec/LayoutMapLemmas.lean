@@ -1,15 +1,14 @@
 module
 
-public import NumLean.Storage.SetElem
-public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
-public import NumLean.Index.LayoutLemmas
-public import NumLean.Index.Internal.Descriptor
-public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Internal.Pretty
-public import NumLean.Loop.HTupleRangeLemmas
-public import NumLean.Loop.ForAll
-public import NumLean.Loop.Internal.ForAllRcoNative
+public import NumLean.Interface.Spec.LayoutMap
+
+/-!
+# Lemmas of `Tensor.Layout.map`
+
+The entries of the updates of `NumLean/Interface/Spec/LayoutMap.lean`: the fold over a layout
+(`Fold.fold_layout_ext`) and the entries of `Tensor.Layout.map` and `Tensor.Layout.map₂`
+(`Tensor.Layout.getElem_map`, `Tensor.Layout.getElem_map₂`).
+-/
 
 @[expose] public section
 
@@ -80,23 +79,6 @@ namespace Layout
 
 open Classical
 
-/-- Update exactly the entries targeted by a flat layout.
-
-`map layout xs f` traverses the logical source shape of `layout`; at each logical index `i`, it
-replaces the physical entry `xs[layout i]` by `f i xs[layout i]`. Entries outside
-`layout.rangeNat` are left unchanged. -/
-def map {C : Type u} {α : Type v} {valid : C → Nat → Prop}
-    [GetElem C Nat α valid] [SetElem C Nat α valid]
-    {n : Nat} {r : Rank} {shape : Shape r}
-    (layout : Layout shape h(n)) (xs : C)
-    (f : FinHTuple shape → α → α)
-    (hvalid : ∀ xs i, i < n → valid xs i := by intros; get_elem_tactic) : C :=
-  Fold.fold (0...shape) xs fun i hi xs =>
-    setElem xs (layout i : Nat)
-      (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩ (getElem xs (layout i : Nat)
-        (hvalid xs (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))))
-      (hvalid xs (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))
-
 @[simp]
 theorem getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     (layout : Layout shape h(n)) (xs : Vector α n) (f : FinHTuple shape → α → α)
@@ -111,20 +93,6 @@ theorem getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
       (f := fun i hi xi => f ⟨i, hi⟩ xi) (j := j) (hj := hj)
 
 set_option backward.do.legacy false
-
-def map₂ {C : Type u} {α : Type v} {valid : C → Nat → Prop}
-    [GetElem C Nat α valid] [SetElem C Nat α valid]
-    {n : Nat} {r : Rank} {shape : Shape r}
-    (layout layout' : Layout shape h(n)) (xs : C)
-    (f : FinHTuple shape → α → α → α)
-    (hvalid : ∀ xs i, i < n → valid xs i := by intros; get_elem_tactic) : C :=
-  Fold.fold (0...shape) xs fun i hi xs =>
-    let j : Nat := layout i
-    let j' : Nat := layout' i
-    let xj := getElem xs j (hvalid xs j (by simpa using layout.eval_toScalar_lt_of_mem i hi))
-    let xj' := getElem xs j' (hvalid xs j' (by simpa using layout'.eval_toScalar_lt_of_mem i hi))
-    setElem xs j (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩ xj xj')
-      (hvalid xs j (by simpa using layout.eval_toScalar_lt_of_mem i hi))
 
 private theorem ne_apply_of_disjoint_range {n : Nat} {r : Rank} {shape : Shape r}
     {layout layout' : Layout shape h(n)}
@@ -248,7 +216,6 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
               (f := fun i hi xi => f ⟨i, hi⟩ xi
                 (getElem xs (layout' i : Nat) (by simpa using layout'.eval_toScalar_lt i hi)))
               (j := j) (hj := hj))
-
 
 end Layout
 end Tensor

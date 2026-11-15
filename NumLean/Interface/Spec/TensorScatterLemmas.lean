@@ -1,14 +1,15 @@
 module
 
-public import NumLean.Storage.SetElem
-public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
-public import NumLean.Index.LayoutLemmas
-public import NumLean.Index.Internal.Descriptor
-public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Internal.Pretty
-public import NumLean.Loop
-public import NumLean.Loop.FoldLemmas
+public import NumLean.Interface.Spec.TensorScatter
+
+/-!
+# Lemmas of the `Vector` scatter-add specification
+
+The relations between the definitions of `NumLean/Interface/Spec/TensorScatter.lean`:
+`Vector.getElem_tensorScatterAdd` (an entry of the scatter-add is the per-destination fold) and
+`Vector.tensorScatterAddAt_eq_initial_add_contributionSum` (for commutative addition, the initial
+value plus the finite sum of the contributions).
+-/
 
 @[expose] public section
 
@@ -18,38 +19,6 @@ namespace Vector
 open Tensor
 
 variable {K : Type*} {m n : Nat} {r : Rank} {shape : Shape r}
-
-/-- Ordered reference scatter-add.
-
-The fold follows `for_all i in 0...shape`; repeated destination locations deliberately update
-the accumulator repeatedly, so this definition also fixes floating-point accumulation order. -/
-def tensorScatterAdd [Add K]
-    (src : Vector K n) (srcMap : Layout shape h(n))
-    (dst : Vector K m) (dstMap : Layout shape h(m)) : Vector K m :=
-  Fold.fold (0...shape) dst fun i hi acc =>
-    let source := getElem src (srcMap i : Nat) (by
-      simpa using srcMap.eval_toScalar_lt_of_mem i hi)
-    let destination := getElem acc (dstMap i : Nat) (by
-      simpa using dstMap.eval_toScalar_lt_of_mem i hi)
-    setElem acc (dstMap i : Nat) (destination + source) (by
-      simpa using dstMap.eval_toScalar_lt_of_mem i hi)
-
-/-- The source contribution selected by a logical scatter position. -/
-def tensorScatterContribution
-    (src : Vector K n) (srcMap : Layout shape h(n)) (i : FinHTuple shape) : K :=
-  src[srcMap i]
-
-/-- The ordered per-destination reference result.  This independent scalar fold starts at the
-initial destination value and adds only logical visits mapped to `destination`. -/
-def tensorScatterAddAt [Add K]
-    (src : Vector K n) (srcMap : Layout shape h(n))
-    (dst : Vector K m) (dstMap : Layout shape h(m)) (destination : Fin m) : K :=
-  Fold.fold (0...shape) dst[destination] fun i hi acc =>
-    if (dstMap i : Nat) = destination.1 then
-      acc + getElem src (srcMap i : Nat) (by
-        simpa using srcMap.eval_toScalar_lt_of_mem i hi)
-    else
-      acc
 
 /-- Per-destination specification of the ordered reference implementation. -/
 theorem getElem_tensorScatterAdd [Add K]
@@ -97,17 +66,6 @@ theorem getElem_tensorScatterAdd [Add K]
           (by simpa [range] using dstMap.eval_toScalar_lt_of_mem i.1 i.2)
           destination.2 hi
   exact hfold (NumLean.entries range) dst
-
-/-- The commutative finite-sum presentation of exactly the logical contributions routed to one
-destination.  It is intentionally separate from `tensorScatterAddAt`, whose fold order is the
-specification used for Float. -/
-noncomputable def tensorScatterContributionSum [AddCommMonoid K]
-    (src : Vector K n) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m))
-    (destination : Fin m) : K := by
-  classical
-  exact ∑ i ∈ (NumLean.entries (0...shape)).toFinset,
-    if (dstMap i.1 : Nat) = destination.1 then
-      tensorScatterContribution src srcMap ⟨i.1, (HTuple.Range.lt_of_mem_zero_range i.2)⟩ else 0
 
 open Classical in
 /-- For commutative addition, the ordered destination fold is the initial value plus the finite

@@ -6,8 +6,8 @@ public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Data.Vector.TensorType
-public import NumLean.Data.Vector.TensorType.CopyGather
+public import NumLean.Interface.Spec.TensorType
+public import NumLean.Interface.Spec.TensorTypeLemmas
 
 @[expose] public section
 

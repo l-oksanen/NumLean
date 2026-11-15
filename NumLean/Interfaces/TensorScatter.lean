@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Vector.TensorScatter
+public import NumLean.Interface.Spec.TensorScatter
+public import NumLean.Interface.Spec.TensorScatterLemmas
 public import NumLean.Data.Tensor.Basic
 
 @[expose] public section

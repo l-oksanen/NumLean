@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Data.Vector.TensorAlgebra.Core
-public import NumLean.Data.Vector.TensorType
+public import NumLean.Interface.Spec.TensorType
+public import NumLean.Interface.Spec.TensorTypeLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType
