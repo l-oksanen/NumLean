@@ -5,7 +5,7 @@ public meta import NumLean
 public import Tests.Util
 public meta import Tests.Util
 
-/-! `TensorKernelOps (Buffer K) K` (`NumLean/Data/Buffer/TensorKernel.lean`) at `Buffer Float` and
+/-! `TensorKernelOps (Buffer K) K` (`NumLean/Interface/Host/Internal/BufferTensorKernel.lean`) at `Buffer Float` and
 `Buffer Float32`, called through the class (`TensorKernelOps.tensorMap`/`tensorZip`):
 
 * a layout that is the whole storage in order (`Layout.id`, the row-major layout of a matrix: the

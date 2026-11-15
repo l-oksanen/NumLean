@@ -24,9 +24,6 @@ public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorKernel
 public import NumLean.Data.ArrayType.TensorScatter
 public import NumLean.Data.ArrayType.TensorType
-public import NumLean.Data.Buffer
-public import NumLean.Data.Buffer.ArrayType
-public import NumLean.Data.Buffer.TensorKernel
 public import NumLean.Data.ByteRepr.Native
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.AdaptiveFloat.Det
@@ -138,6 +135,8 @@ public import NumLean.Index.UntypedIndex
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Internal.Array
+public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Internal.BufferTensorKernel
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.Kernel
 public import NumLean.Interfaces.Kernel.CExpr

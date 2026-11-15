@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Buffer.ArrayType
+public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Storage.BufferBuild
 public import NumLean.Storage.BufferBuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
@@ -29,9 +29,9 @@ the strided walk loops of `NumLean/Data/ArrayType/StridedTensorKernel.lean`, whi
 The reductions write nothing, so `tensorMapMax` and `tensorMapSum` reuse the generic ones. The
 instance is a table that drops the kernel tree, its parameters and the proof, as the generic ones do.
 
-The module is not part of the `NumLean/Data/Buffer.lean` umbrella: the scalar `HasFlatRepr` modules
-import that umbrella, and this module needs `ROps` and the tensor layer, which would be an import
-cycle.
+The scalar `HasFlatRepr` modules import `NumLean/Storage/Buffer*.lean` and
+`NumLean/Interface/Host/Internal/Buffer.lean`, not this module: it needs `ROps` and the tensor
+layer, so importing it from them would be an import cycle.
 -/
 
 @[expose] public section

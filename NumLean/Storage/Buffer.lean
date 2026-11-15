@@ -35,7 +35,7 @@ The lemmas (`Buffer.ext`, `Buffer.get_ofArray`, `Buffer.toArray_ofArray`, …) a
 and `Repr` instances are in `NumLean/Storage/BufferLemmas.lean`. The updates and size-changing
 operations are in `NumLean/Storage/BufferOps.lean`, the construction and maps in
 `NumLean/Storage/BufferBuild.lean`; the `ArrayType` instance is in
-`NumLean/Data/Buffer/ArrayType.lean`.
+`NumLean/Interface/Host/Internal/Buffer.lean`.
 -/
 
 @[expose] public section

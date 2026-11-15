@@ -18,7 +18,7 @@ hold for every element type. They are stated against the specification view
 `ofArray_toArray`), so two storages are equal when their `toArray`s are (`ArrayType.ext_toArray`).
 Instances: `Array K` (the specification storage, used at `ℝ` and `ℂ`) in
 `NumLean/Interface/Host/Internal/Array.lean`, `Buffer K` for every `ByteRepr K` in
-`NumLean/Data/Buffer/ArrayType.lean`. The lemmas (`ext_toArray`, `size_set`, `get_set_eq`, …) are
+`NumLean/Interface/Host/Internal/Buffer.lean`. The lemmas (`ext_toArray`, `size_set`, `get_set_eq`, …) are
 in `NumLean/Interface/ArrayTypeLemmas.lean`.
 
 The operations are the ones that have a fast `USize`/in-place implementation in `Buffer`: `get`,

@@ -6,14 +6,34 @@ public import NumLean.Interface.Host.Internal.Array
 public meta import NumLean.Interface.ArrayType
 public meta import NumLean.Interface.ArrayTypeLemmas
 public meta import NumLean.Interface.Host.Internal.Array
-public import NumLean.Data.Buffer
-public meta import NumLean.Data.Buffer
+public import NumLean.Storage.Buffer
+public import NumLean.Storage.BufferLemmas
+public import NumLean.Storage.BufferOps
+public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Internal.BufferOps
+public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Internal.BufferBuild
+public import NumLean.Storage.Internal.BufferBuildMap
+public import NumLean.Storage.Internal.BufferBuildBlocks
+public import NumLean.Interface.Host.Internal.Buffer
+public meta import NumLean.Storage.Buffer
+public meta import NumLean.Storage.BufferLemmas
+public meta import NumLean.Storage.BufferOps
+public meta import NumLean.Storage.BufferOpsLemmas
+public meta import NumLean.Storage.Internal.BufferOps
+public meta import NumLean.Storage.BufferBuild
+public meta import NumLean.Storage.BufferBuildLemmas
+public meta import NumLean.Storage.Internal.BufferBuild
+public meta import NumLean.Storage.Internal.BufferBuildMap
+public meta import NumLean.Storage.Internal.BufferBuildBlocks
+public meta import NumLean.Interface.Host.Internal.Buffer
 
 @[expose] public section
 
 /-!
 Checks of `ArrayType` (`NumLean/Interface/ArrayType.lean`): the generic lemmas apply at an
-arbitrary storage, and the `Array K` and `Buffer K` (`NumLean/Data/Buffer/ArrayType.lean`)
+arbitrary storage, and the `Array K` and `Buffer K` (`NumLean/Interface/Host/Internal/Buffer.lean`)
 instances compute.
 -/
 

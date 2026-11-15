@@ -1,4 +1,14 @@
-import NumLean.Data.Buffer
+import NumLean.Storage.Buffer
+import NumLean.Storage.BufferLemmas
+import NumLean.Storage.BufferOps
+import NumLean.Storage.BufferOpsLemmas
+import NumLean.Storage.Internal.BufferOps
+import NumLean.Storage.BufferBuild
+import NumLean.Storage.BufferBuildLemmas
+import NumLean.Storage.Internal.BufferBuild
+import NumLean.Storage.Internal.BufferBuildMap
+import NumLean.Storage.Internal.BufferBuildBlocks
+import NumLean.Interface.Host.Internal.Buffer
 import NumLean.Storage.Internal.ByteReprScalars
 
 /-!

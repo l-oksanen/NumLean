@@ -1,11 +1,31 @@
 module
 
 public import NumLean.Data.SmallTensor.Packed
-public import NumLean.Data.Buffer
+public import NumLean.Storage.Buffer
+public import NumLean.Storage.BufferLemmas
+public import NumLean.Storage.BufferOps
+public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Internal.BufferOps
+public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Internal.BufferBuild
+public import NumLean.Storage.Internal.BufferBuildMap
+public import NumLean.Storage.Internal.BufferBuildBlocks
+public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
 public meta import NumLean.Data.SmallTensor.Packed
-public meta import NumLean.Data.Buffer
+public meta import NumLean.Storage.Buffer
+public meta import NumLean.Storage.BufferLemmas
+public meta import NumLean.Storage.BufferOps
+public meta import NumLean.Storage.BufferOpsLemmas
+public meta import NumLean.Storage.Internal.BufferOps
+public meta import NumLean.Storage.BufferBuild
+public meta import NumLean.Storage.BufferBuildLemmas
+public meta import NumLean.Storage.Internal.BufferBuild
+public meta import NumLean.Storage.Internal.BufferBuildMap
+public meta import NumLean.Storage.Internal.BufferBuildBlocks
+public meta import NumLean.Interface.Host.Internal.Buffer
 
 @[expose] public section
 

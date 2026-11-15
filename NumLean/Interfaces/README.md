@@ -71,7 +71,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     proved once from `of (to x) = x`): the `IntN` instances go through `UIntN`, and
     `Complex64`/`Complex32` through the pairs `Float64 × Float64`/`Float32 × Float32` (`re` at
     `0`, `im` at `8`/`4`).
-  - **`Buffer K`** (`NumLean/Data/Buffer/`): the quotient of `ByteArray` by `Buffer.Rel K` (same
+  - **`Buffer K`** (`NumLean/Storage/Buffer*.lean`): the quotient of `ByteArray` by `Buffer.Rel K` (same
     element count, same decoded element at every index). Padding bytes, trailing bytes and `NaN`
     payloads are invisible, so `Buffer.ext` and `Buffer.ofArray_toArray` hold for every `K`,
     `Float64` included. Quotients are erased, so at run time a `Buffer K` is a `ByteArray`. The spec
@@ -83,13 +83,13 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     are stated against `toArray`. Indices carry bound proofs: `get`/`set` take a `Nat`,
     `uget`/`uset` a `USize` (`uget_eq : uget xs i h = get xs i.toNat h`). Sizes are `Prop`s, never
     type indices. Instances: `Buffer K` for every `ByteRepr K n` with `NeZero n`
-    (`NumLean/Data/Buffer/ArrayType.lean`) and `Array K`, the specification storage that `ℝ` and
+    (`NumLean/Interface/Host/Internal/Buffer.lean`) and `Array K`, the specification storage that `ℝ` and
     `ℂ` use. Besides the access and update methods it has `reserve xs m` (room for at least `m`
     elements; the value does not change) and `copyRange` (replace a run of `dst` by a run of `src`,
     with the law `toArray_copyRange`).
   - **Packed integer arrays** are `Buffer UInt8/16/32/64` and `Buffer Int8/16/32/64`: the `ByteRepr`
     instances are in `NumLean/Storage/Internal/ByteReprScalars.lean`, the `ArrayType` instance is the generic
-    one of `NumLean/Data/Buffer/ArrayType.lean`, and their tensors (`UInt64^[n]` and so on) come
+    one of `NumLean/Interface/Host/Internal/Buffer.lean`, and their tensors (`UInt64^[n]` and so on) come
     through the `HasDefaultFlatRepr` instances of `NumLean/Scalar/Integers.lean`. NumLean has
     no `*Array` scalar types of its own (`USizeArray`, `Int32Array` and `Int64Array` were removed;
     the replacements are in the removed-names table of `ai/notes/gaps_g2b_plan.md`). Indices and
@@ -202,7 +202,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     `mapStrided`, `zipStrided`, `mapSumStrided` and `mapMaxStrided`, `@[specialize]`d on the
     callback so that `f` is inlined (no closure, no float boxed, no `KernelExpr`:
     `Tests/TensorKernelIR.lean`). At `Buffer`, a layout that is the whole storage in order runs
-    `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Data/Buffer/TensorKernel.lean`). The complex
+    `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Interface/Host/Internal/BufferTensorKernel.lean`). The complex
     kernels (`ComplexTensorKernelOps`: `Tensor.cmap`, `czipWith`, `cmapMax`, `cmapSum`) run on the
     same loops, relaxed to need only `ArrayType` (`mapStrided`, `zipStrided`) and a real sum or
     maximum (`mapSumStrided`, `mapMaxStrided`); see [Complex element-wise
@@ -350,7 +350,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
     `mapSumStrided`/`mapMaxStrided` loops and the four `tensor*Impl` bodies, one set shared by
     `TensorKernelOps` and `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
-    `NumLean/Storage/Internal/BufferOps.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
+    `NumLean/Storage/Internal/BufferOps.lean`, `NumLean/Interface/Host/Internal/BufferTensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
     `NumLean/Storage/Internal/OfFlatFn.lean` (`HasFlatRepr.writeFlatImpl`: the block writer of

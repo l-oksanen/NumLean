@@ -16,7 +16,8 @@ public import NumLean.Interface.Host.Internal.Array
 reference to the `Buffer` function (`@[inline]` definitions, themselves inline-C memcpys for the
 scalar types), so generic code against `ArrayType.uget`/`uset` specialised at `Buffer K` compiles
 to the same loop as code written against `Buffer.uget`/`Buffer.uset`. The laws are the `Buffer`
-lemmas of `Basic.lean`, `Ops.lean` and `InPlace.lean`.
+lemmas of `Storage/BufferLemmas.lean`, `Storage/BufferOpsLemmas.lean` and
+`Storage/BufferBuildLemmas.lean`.
 -/
 
 @[expose] public section
