@@ -3,6 +3,12 @@ module
 public import NumLean.SmallTensor.Det
 public import NumLean.SmallTensor.Perm
 public import NumLean.SmallTensor.LinAlgLemmas
+public import NumLean.SmallTensor.Map
+public import NumLean.SmallTensor.Internal.AdaptiveFloatDet
+public import NumLean.Scalar.AdaptiveFloat.InputRange
+public import NumLean.Scalar.AdaptiveFloatSpec
+public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 
@@ -20,6 +26,13 @@ The laws of the determinant, the inverse and the permanent of `Det.lean` and `Pe
   `matrixEquiv A`, and `∑ σ, ∏ i, A[i, σ i]`.
 
 They cannot be applied at `Float64`, which has no `CommRing` instance.
+
+At `AdaptiveFloat F` there is no `CommRing`, and the exact results are stated for the image in `ℝ`:
+for a matrix `A` with `EntriesWithin r A` (every entry `Within r.magExp r.gridExp`) under
+`r.SupportsDegree F n`, `det A` and `perm A` are nonoverlapping, `Within (r.detMagExp n) (n * r.gridExp)`
+for `n ≥ 1` (`within_det`, `within_perm`), and their values are the determinant and the permanent of
+`matrixEquiv A.toReal` (`eval_det`, `eval_perm`); `sign_det` and `size_det_eq_zero_iff` follow. The
+Laplace induction is in `Internal/AdaptiveFloatDet.lean`.
 -/
 
 @[expose] public section
@@ -140,5 +153,95 @@ theorem perm_eq_sum_prod (A : SmallTensor R h(n, n)) :
 end Exact
 
 end SmallTensor
+
+namespace AdaptiveFloat
+
+open Tensor FinHTuple
+
+/-! ### The exact determinant and permanent at `AdaptiveFloat` -/
+
+variable {F : Type} {b : ℕ} [ByteRepr F b] [NeZero b] [ROps F] [IEEEBinary F]
+
+variable {r : InputRange}
+
+/-- The entries of `A` are `Within r.magExp r.gridExp`: the hypothesis of the exact determinant. -/
+def EntriesWithin {n : ℕ} (r : InputRange) (A : SmallTensor (AdaptiveFloat F) h(n, n)) : Prop :=
+  ∀ (i j : ℕ) (hi : i < n) (hj : j < n), Within r.magExp r.gridExp (A[i, j])
+
+variable {n : ℕ} {A : SmallTensor (AdaptiveFloat F) h(n, n)}
+
+/-- **The grading of the exact determinant**: for `n ≥ 1`, `det A` is
+`Within (r.detMagExp n) (n * r.gridExp)`. At `n = 0`, `det A = 1`, which is not on that range. -/
+theorem within_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
+    Within (r.detMagExp n) (n * r.gridExp) A.det := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  rw [SmallTensor.det_eq_detFn]
+  exact (detFn_spec hr _ fun i j => hA i j i.2 j.2).1
+
+/-- **The exact determinant**: the value of `det A` is the determinant of the image of `A` in `ℝ`,
+for every `n`. -/
+theorem eval_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.det.eval = (SmallTensor.matrixEquiv A.toReal).det := by
+  rw [SmallTensor.det_eq_detFn]
+  cases n with
+  | zero =>
+    show (1 : AdaptiveFloat F).eval = _
+    rw [eval_one]
+    simp
+  | succ m =>
+    rw [(detFn_spec hr (fun i j => A[(i, j)]) fun i j => hA i j i.2 j.2).2]
+    congr 1
+
+/-- The components of `det A` are nonoverlapping, for every `n`. -/
+theorem nonoverlapping_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.det.Nonoverlapping := by
+  cases n with
+  | zero =>
+    rw [SmallTensor.det_eq_detFn]
+    exact nonoverlapping_one
+  | succ m => exact (within_det hA hr (by omega)).nonoverlapping
+
+/-- The sign of `det A` is the exact sign of the determinant of the image of `A` in `ℝ`. -/
+theorem sign_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.det.sign = SignType.sign (SmallTensor.matrixEquiv A.toReal).det := by
+  rw [sign_eq_sign_eval (nonoverlapping_det hA hr), eval_det hA hr]
+
+/-- An exactly singular matrix, and only such a matrix, gives the empty value. -/
+theorem size_det_eq_zero_iff (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.det.size = 0 ↔ (SmallTensor.matrixEquiv A.toReal).det = 0 := by
+  rw [← eval_det hA hr, eval_eq_zero_iff (nonoverlapping_det hA hr)]
+
+/-- **The grading of the exact permanent**: for `n ≥ 1`, `perm A` is
+`Within (r.detMagExp n) (n * r.gridExp)`. At `n = 0`, `perm A = 1`, which is not on that range. -/
+theorem within_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
+    Within (r.detMagExp n) (n * r.gridExp) A.perm := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  rw [SmallTensor.perm_eq_permFn]
+  exact (permFn_spec hr _ fun i j => hA i j i.2 j.2).1
+
+/-- **The exact permanent**: the value of `perm A` is the permanent of the image of `A` in `ℝ`, for
+every `n`. -/
+theorem eval_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.perm.eval = (SmallTensor.matrixEquiv A.toReal).permanent := by
+  rw [SmallTensor.perm_eq_permFn]
+  cases n with
+  | zero =>
+    show (1 : AdaptiveFloat F).eval = _
+    rw [eval_one]
+    simp [Matrix.permanent_isEmpty]
+  | succ m =>
+    rw [(permFn_spec hr (fun i j => A[(i, j)]) fun i j => hA i j i.2 j.2).2]
+    congr 1
+
+/-- The components of `perm A` are nonoverlapping, for every `n`. -/
+theorem nonoverlapping_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+    A.perm.Nonoverlapping := by
+  cases n with
+  | zero =>
+    rw [SmallTensor.perm_eq_permFn]
+    exact nonoverlapping_one
+  | succ m => exact (within_perm hA hr (by omega)).nonoverlapping
+
+end AdaptiveFloat
 
 end NumLean
