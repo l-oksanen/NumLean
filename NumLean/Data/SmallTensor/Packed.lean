@@ -6,7 +6,9 @@ public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
 public import NumLean.Index.Internal.GetElemTacticInit
 public import NumLean.Index.Internal.RowMajor
-public import NumLean.Interfaces.ArrayType
+public import NumLean.Interface.ArrayType
+public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.Host.Internal.Array
 
 /-!
 # `SmallTensor.Packed`: a packed buffer of fixed size

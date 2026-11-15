@@ -78,7 +78,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     views are `Buffer.toArray`/`Buffer.ofArray`; `Buffer.ofByteArray` is the constructor from raw
     bytes. `InPlace.lean` has `Buffer.uninit`, `ofFn`, `mapInPlace`, `zipWithInPlace`,
     `ofFnBlocks` and friends: construct into uninitialised memory, never fill and then overwrite.
-  - **`ArrayType Ks K`** (`NumLean/Interfaces/ArrayType.lean`): unsized array storage with its laws
+  - **`ArrayType Ks K`** (`NumLean/Interface/ArrayType.lean`): unsized array storage with its laws
     in the class (storage laws are about moving bits, so there is no `Ops`/`Lawful` split). All laws
     are stated against `toArray`. Indices carry bound proofs: `get`/`set` take a `Nat`,
     `uget`/`uset` a `USize` (`uget_eq : uget xs i h = get xs i.toNat h`). Sizes are `Prop`s, never

@@ -1,7 +1,9 @@
 module
 
 public import NumLean.Data.Buffer.InPlace
-public import NumLean.Interfaces.ArrayType
+public import NumLean.Interface.ArrayType
+public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.Host.Internal.Array
 
 /-!
 # `ArrayType (Buffer K) K`

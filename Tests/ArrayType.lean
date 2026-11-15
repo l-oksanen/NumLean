@@ -1,14 +1,18 @@
 module
 
-public import NumLean.Interfaces.ArrayType
-public meta import NumLean.Interfaces.ArrayType
+public import NumLean.Interface.ArrayType
+public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.Host.Internal.Array
+public meta import NumLean.Interface.ArrayType
+public meta import NumLean.Interface.ArrayTypeLemmas
+public meta import NumLean.Interface.Host.Internal.Array
 public import NumLean.Data.Buffer
 public meta import NumLean.Data.Buffer
 
 @[expose] public section
 
 /-!
-Checks of `ArrayType` (`NumLean/Interfaces/ArrayType.lean`): the generic lemmas apply at an
+Checks of `ArrayType` (`NumLean/Interface/ArrayType.lean`): the generic lemmas apply at an
 arbitrary storage, and the `Array K` and `Buffer K` (`NumLean/Data/Buffer/ArrayType.lean`)
 instances compute.
 -/

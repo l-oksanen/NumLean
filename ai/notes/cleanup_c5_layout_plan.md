@@ -610,6 +610,18 @@ Workflow-step-build: changed
 **Exit criterion:** as Phase 2; `Interface/` tier 1 is readable by an implementer without opening `Internal/`
 (every class method has a docstring or a law that refers to `Interface/Spec/`).
 
+### Phase 4 decisions
+
+- **`Interfaces/ArrayType.lean` (55 theorems) is split in three:** tier 1 `Interface/ArrayType.lean` (module docstring,
+  `ArrayType.flatten`, the class, the `attribute [simp]` block; no theorem), tier 2 `Interface/ArrayTypeLemmas.lean`, and
+  `Interface/Host/Internal/Array.lean` (the `ArrayType (Array K) K` instance). The three `copyRangeLoop` lemmas
+  (`size_copyRangeLoop`, `getElem_copyRangeLoop`, `copyRangeLoop_zero`) are the invariants of the `Array` instance's loop
+  and go with it, so 52 of the 55 theorems are tier 2 (`flatten_block_index`, `toArray_size_ofFnBlocks_default`,
+  `getElem_toArray_ofFnBlocks_default` and the `namespace ArrayType` block `toArray_injective` … `get_congr`).
+- **Importers of the old module** (`Data/SmallTensor/Packed`, `Data/Buffer/ArrayType`, `Data/Buffer/InPlace`,
+  `Data/Tensor/Basic`, `Scalar/Model`, `Interfaces/HasFlatRepr/Basic`, `Tests/ArrayType`) import all three new modules, so
+  that their import closure and the `Array` instance stay visible.
+
 ## Phase 5: `Kernel/` and `Tensor/`
 
 Workflow-step-build: changed

@@ -142,7 +142,9 @@ public import NumLean.Index.RangeLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.UntypedIndex
-public import NumLean.Interfaces.ArrayType
+public import NumLean.Interface.ArrayType
+public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interfaces.ByteRepr
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.CopyInto

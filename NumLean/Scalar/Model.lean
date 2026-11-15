@@ -5,7 +5,9 @@ public import NumLean.Algebra.Normed
 public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Scalar.Bridge.RCLike
-public import NumLean.Interfaces.ArrayType
+public import NumLean.Interface.ArrayType
+public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Interfaces.TensorKernel
