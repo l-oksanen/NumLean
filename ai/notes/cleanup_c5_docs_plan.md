@@ -108,7 +108,17 @@ exists nowhere else was deleted except history (the phase record lists what was 
 - Decision on the hand-written part of `AGENTS.md`: `scripts/lint-layout.sh` keeps it (`## Conventions`, `## Trusted run-time code`) and emits it when `AGENTS.md` is regenerated, so the file stays generated and is never edited by hand.
 - Exit criterion checked (the 'at most about 120 lines' of the plan applies to `NumLean/README.md`): it is 115 lines and states the naming rules; the root README example is `Tests/ReadmeExample.lean` and builds; `scripts/lint-layout.sh` reports no README mismatch.
 
-## Phase 2: Docstrings
+## Phase 2: Docstrings [done]
+
+**Done.** All four items below are done and the exit criterion is checked (record below): the word-list search over
+`NumLean/`, `Tests/` and `Benchmarks/` returns 12 justified hits (it started at 139), all 391 modules of `NumLean/`
+and `NumLean.lean` have a module docstring (`scripts/lint-layout.sh` part 5 checks it from now on), the A13 and
+tutorial docstrings are shortened, and the commented-out code is gone. The phase changed comments, docstrings, the
+`#` lines and reason texts of `Benchmarks/` scripts and budgets, and `scripts/lint-layout.sh`; no declaration, binder
+or instance. Hand-offs: Phase 3 must keep the word-list search clean (new comments follow rule 1; rerun the command
+of the record), and Phase 4's totals take "modules without a module docstring" as 0. Not checked, for later gates:
+warnings were compared only by the build printing none (the baseline was not rebuilt), and the "comments only" claim
+for the `.lean` diff rests on a grep of added lines, not on a comment-stripped comparison.
 
 - **Plan and history words** (about 70 places: K10, A19, G15, S12, H13, H21, T17): "rule 3 of the plan", "Phase 4
   decisions", "gap N15", "prototype `Cx.cdot_err`", "(prototype `lse_err`)", "decided 2026-10-23", the dated
@@ -153,7 +163,7 @@ every module has a module docstring (a script or a search confirms).
 - **s8** (module docstrings): the last two modules without one, `NumLean.lean` and `NumLean/Mathlib/Algebra/Star/StarIf.lean`, have one now: modules without a module docstring went from 2 to 0. `scripts/lint-layout.sh` has a new report part 5, 'Modules without a module docstring' (`(none)` when each module of `NumLean/` and `NumLean.lean` has one), which confirms the exit criterion; the `--agents` output is unchanged.
 
 - **Closing summary (s9).**
-  - **Search hits:** 139 (`NumLean/` 19, `Tests/` 61, `Benchmarks/` 59) → 12, all justified; re-running the command of (a) over `NumLean/`, `Tests/` and `Benchmarks/` gives exactly this list:
+  - **Search hits:** 139 (`NumLean/` 19, `Tests/` 61, `Benchmarks/` 59) → 12, all justified; re-running the command above over `NumLean/`, `Tests/` and `Benchmarks/` gives exactly this list:
     - 'used to' as ordinary English: `Mathlib/Analysis/SpecialFunctions/ExpLog.lean:11`, `Sqrt.lean:9`, `Mathlib/Logic/HEq.lean:9`, `Storage/Buffer.lean:135`, `Tensor/Reshape.lean:38` (the hit in `Index/Layout.lean` went when s3 shortened its docstring);
     - 'no longer' describing how the code behaves: `Index/LayoutConstructors.lean:261` (the lemmas no longer match the stated `dst'`), `Tensor/Internal/BucketCertificate.lean:32` (the two reads are no longer merged by the compiler);
     - the compiler's 'base phase': `Scalar/ROps.lean:148`;
