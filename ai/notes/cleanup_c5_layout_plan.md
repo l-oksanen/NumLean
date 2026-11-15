@@ -841,7 +841,7 @@ Mathlib/Data/Vector/Algebra.lean        163  the Vector algebra (from Data/Vecto
   `Data/Scalars/Complex64/NativeKernels.lean`) move with the lakefile in Phase 7.
 
 
-## Phase 5: `Kernel/` and `Tensor/`
+## Phase 5: `Kernel/` and `Tensor/` [done]
 
 Workflow-step-build: changed
 
