@@ -152,10 +152,14 @@ variable {Ks : Type} {K : Type} {R : Type} {r : Rank} [ROps R] [RCOps R K] [Arra
 
 /-! Entry-wise lemmas for the lawful instances, in the style of `TensorKernelOps.getElem_tensorMap`. -/
 
+section Unary
+
+variable {nrparam ncparam : Nat} (f : K → K) (k : ComplexKernelExpr R K 1 nrparam ncparam)
+  (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
+  (hk : IsComplexKernel₁ k rparams cparams f)
+
 @[simp]
-theorem getElem_tensorMap {nrparam ncparam : Nat} (f : K → K)
-    (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsComplexKernel₁ k rparams cparams f) {n : Nat}
+theorem getElem_tensorMap {n : Nat}
     {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) (idx : Nat) (hidx : idx < n) :
     (tensorMap (Ks := Ks) f k rparams cparams hk xs xmap hxmap)[idx]
@@ -167,10 +171,25 @@ theorem getElem_tensorMap {nrparam ncparam : Nat} (f : K → K)
   exact Tensor.getElem_of_toVector_eq_tensorMap
     (LawfulComplexTensorKernelOps.toVector_tensorMap ..) idx hidx
 
+@[simp mid+1]
+theorem getElem_tensorMap_id {n : Nat}
+    (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
+    (tensorMap (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n))
+      (Layout.injective_id h(n)))[idx]
+    =
+    f xs[idx] := by
+  simp [hidx]
+
+end Unary
+
+section Binary
+
+variable {nrparam ncparam : Nat} (f : K → K → K) (k : ComplexKernelExpr R K 2 nrparam ncparam)
+  (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
+  (hk : IsComplexKernel₂ k rparams cparams f)
+
 @[simp]
-theorem getElem_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
-    (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsComplexKernel₂ k rparams cparams f) {m n : Nat}
+theorem getElem_tensorZip {m n : Nat}
     {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (idx : Nat)
     (hidx : idx < n) :
@@ -184,26 +203,15 @@ theorem getElem_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
     (LawfulComplexTensorKernelOps.toVector_tensorZip ..) idx hidx
 
 @[simp mid+1]
-theorem getElem_tensorMap_id {nrparam ncparam : Nat} (f : K → K)
-    (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsComplexKernel₁ k rparams cparams f) {n : Nat}
-    (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
-    (tensorMap (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n))
-      (Layout.injective_id h(n)))[idx]
-    =
-    f xs[idx] := by
-  simp [hidx]
-
-@[simp mid+1]
-theorem getElem_tensorZip_id {nrparam ncparam : Nat} (f : K → K → K)
-    (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsComplexKernel₂ k rparams cparams f) {n : Nat}
+theorem getElem_tensorZip_id {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorZip (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n)) (Layout.injective_id h(n))
       ys (Layout.id h(n)))[idx]
     =
     f xs[idx] ys[idx] := by
   simp [hidx]
+
+end Binary
 
 end ComplexTensorKernelOps
 

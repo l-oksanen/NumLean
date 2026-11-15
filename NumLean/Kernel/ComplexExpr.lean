@@ -191,32 +191,32 @@ end
 /-- The complex tree `k`, with the parameters `rparams` and `cparams`, computes the function `f` of
 the input elements: `k.eval vars rparams cparams = f vars` for every `vars`. Kept a plain `def`
 (not an `abbrev`), like `IsKernel`. -/
-def IsComplexKernel {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat}
+def IsComplexKernel
     (k : ComplexKernelExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : (Fin nvar → K) → K) : Prop :=
   ∀ vars, k.eval vars rparams cparams = f vars
 
 /-- `IsComplexKernel` for a unary function `f : K → K` of the single input element. -/
-def IsComplexKernel₁ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
+def IsComplexKernel₁
     (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → K) : Prop :=
   IsComplexKernel k rparams cparams fun vars => f (vars 0)
 
 /-- `IsComplexKernel` for a binary function `f : K → K → K` of the two input elements. -/
-def IsComplexKernel₂ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
+def IsComplexKernel₂
     (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → K → K) : Prop :=
   IsComplexKernel k rparams cparams fun vars => f (vars 0) (vars 1)
 
 /-- The real tree `k`, with the parameters `rparams` and `cparams`, computes the real-valued
 function `f` of the (complex) input elements. -/
-def IsRealKernel {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat}
+def IsRealKernel
     (k : RealKernelExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : (Fin nvar → K) → R) : Prop :=
   ∀ vars, k.eval vars rparams cparams = f vars
 
 /-- `IsRealKernel` for a function `f : K → R` of the single input element. -/
-def IsRealKernel₁ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
+def IsRealKernel₁
     (k : RealKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → R) : Prop :=
   IsRealKernel k rparams cparams fun vars => f (vars 0)
