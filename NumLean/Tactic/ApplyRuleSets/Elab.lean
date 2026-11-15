@@ -4,6 +4,13 @@ public import NumLean.Tactic.ApplyRuleSets.Core
 public meta import NumLean.Tactic.ApplyRuleSets.Core
 public import Lean.Elab.Tactic.ElabTerm
 
+/-!
+# The syntax of `apply_rulesets`
+
+The tactic `apply_rulesets`, its configuration and its argument list (rule sets, explicit rules and
+`-` to erase one), and its elaboration. It serves `Tactic/ApplyRuleSets.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tactic.ApplyRuleSets

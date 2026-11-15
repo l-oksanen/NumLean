@@ -45,7 +45,7 @@ package «my_pkg» where
   rounding bounds no longer describe the code. It is mandatory together with `-mfma`.
 
 The reasoning is in
-[`NumLean/Interfaces/README.md`](../../../NumLean/Interfaces/README.md#using-numlean-from-another-lake-project--mfma--ffp-contractoff);
+[`ai/notes/interfaces_readme_old.md`](../../notes/interfaces_readme_old.md#using-numlean-from-another-lake-project--mfma--ffp-contractoff);
 it is not repeated here. The C checker (check (c) below) and the harness (which compiles the C baseline
 with the same flags) rely on both.
 
@@ -67,7 +67,7 @@ run_meta do
   assertHotPath ``dot3
 ```
 
-`Tests/CodegenCheck.lean` is the compiled version of this snippet (both imports are needed: the
+`Tests/IR/CodegenCheck.lean` is the compiled version of this snippet (both imports are needed: the
 helpers run at elaboration time).
 
 * `assertIRHas decl needles (family := false) (boxed := true)`: throws unless the IR text of `decl`

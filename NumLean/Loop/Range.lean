@@ -1,0 +1,134 @@
+module
+
+public import NumLean.Loop.Fold
+public import NumLean.Mathlib.Data.List.Fold
+public import Mathlib.Data.List.FinRange
+public import Batteries.Data.Fin.Fold
+public import Batteries.Data.List.Lemmas
+
+/-!
+# Ranges of a fold: native steps and finite views
+
+* The classes `RcoNativeStep α` (an executable step on `Std.Rco α`, with a measure for termination
+  only) and `LawfulRcoNativeStep`, and the reference enumeration `rcoNativeEntriesFrom`,
+  `rcoNativeEntries` that follows the same steps.
+* `Fold.FinRangeView xs`, a folded range as a finite range (an equivalence of the members of `xs`
+  with `Fin size` whose inverse lists the entries), with `fromFin`, `toFin`, `fold_eq_fin_foldl`
+  (its defining law) and the fallback view `ofEntries`.
+
+The `Fold` instances of `Std.Rco α` (`instFoldEntriesRcoNative`, `instFoldRcoNative`,
+`instLawfulFoldRcoNative`, the run-time loop `foldRcoNativeLoop`) and the `RcoNativeStep` instances
+for `Nat`, `Int`, `UInt64` and `USize` are in `NumLean/Loop/Internal/RcoNative.lean`. The laws of
+`FinRangeView` (`toFin_fromFin`, `fold_eq_fin_prod`, …), the view `finViewNat` of `lo...hi` and
+`Fin.equivZeroRange` are in `NumLean/Loop/RangeLemmas.lean`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+/-- Native stepping support for half-open ranges.
+
+The executable loop uses `next`; `measure` and its laws are only for termination proofs. -/
+class RcoNativeStep (α : Type u) [LE α] [LT α] where
+  next : α → α
+  measure : Std.Rco α → α → Nat
+  le_refl : ∀ a : α, a ≤ a
+  lower_le_next : ∀ {xs : Std.Rco α} {i : α}, xs.lower ≤ i → i < xs.upper → xs.lower ≤ next i
+  measure_next_lt : ∀ {xs : Std.Rco α} {i : α}, i < xs.upper → measure xs (next i) < measure xs i
+  lt_next : ∀ {i j : α}, i < j → i < next i
+  next_le_of_lt : ∀ {i j : α}, i < j → next i ≤ j
+
+attribute [always_inline, inline] RcoNativeStep.next
+
+/-- Reference enumeration for native-step ranges, starting from `i`.
+
+This follows the same step relation as the executable loop. The `measure` recursion is only for
+termination and is erased from runtime code. -/
+def rcoNativeEntriesFrom {α : Type u} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+    (xs : Std.Rco α) (i : α) (hlo : xs.lower ≤ i) : List {a : α // a ∈ xs} :=
+  if hhi : i < xs.upper then
+    ⟨i, by exact ⟨hlo, hhi⟩⟩ ::
+      rcoNativeEntriesFrom xs (RcoNativeStep.next i) (RcoNativeStep.lower_le_next hlo hhi)
+  else
+    []
+termination_by RcoNativeStep.measure xs i
+decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
+
+/-- Reference enumeration for native-step half-open ranges. -/
+def rcoNativeEntries {α : Type u} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+    (xs : Std.Rco α) : List {a : α // a ∈ xs} :=
+  rcoNativeEntriesFrom xs xs.lower (RcoNativeStep.le_refl xs.lower)
+
+/-- Lawful native stepping support for half-open ranges. -/
+class LawfulRcoNativeStep (α : Type u) [LE α] [LT α] [DecidableLT α]
+    [RcoNativeStep α] : Prop where
+  mem_entries : ∀ {xs : Std.Rco α} {a : α}, (h : a ∈ xs) →
+    ⟨a, h⟩ ∈ rcoNativeEntries xs
+  entries_nodup : ∀ xs : Std.Rco α, (rcoNativeEntries xs).Nodup
+
+namespace Fold
+
+/-- A folded range viewed as a finite range.
+
+The executable fold still ranges over `xs`; this structure exposes a stable finite-index API for
+proofs and user-facing theorems: an equivalence of the members of `xs` with `Fin size` whose inverse
+lists the entries in order (`entries_eq`). `fromFin`, `toFin` and their laws are derived from `equiv`.
+-/
+structure FinRangeView {ρ : Type u} {α : Type v} {d : Membership α ρ}
+    [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d] (xs : ρ) where
+  size : Nat
+  equiv : {a : α // a ∈ xs} ≃ Fin size
+  entries_eq : NumLean.entries xs = (List.finRange size).map equiv.symm
+
+namespace FinRangeView
+
+variable {ρ : Type u} {α : Type v} {d : Membership α ρ}
+    [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d] {xs : ρ}
+
+/-- The `i`-th member of the range. -/
+def fromFin (view : FinRangeView xs) (i : Fin view.size) : α := (view.equiv.symm i).1
+
+theorem mem_fromFin (view : FinRangeView xs) (i : Fin view.size) : view.fromFin i ∈ xs :=
+  (view.equiv.symm i).2
+
+/-- The position of a member of the range. -/
+def toFin (view : FinRangeView xs) (a : α) (h : a ∈ xs) : Fin view.size := view.equiv ⟨a, h⟩
+
+theorem fold_eq_fin_foldl {β : Type w} (view : FinRangeView xs) (init : β)
+    (f : (a : α) → a ∈ xs → β → β) :
+    Fold.fold xs init f =
+      Fin.foldl view.size
+        (fun acc i => f (view.fromFin i) (view.mem_fromFin i) acc)
+        init := by
+  rw [LawfulFold.fold_eq_foldl (xs := xs) (init := init) (f := f)]
+  rw [view.entries_eq]
+  rw [Fin.foldl_eq_foldl_finRange]
+  simp only [List.foldl_map]
+  rfl
+
+/-- Every lawful fold has a canonical finite view by indexing into its concrete `entries` list.
+
+This is a fallback view: it is always order-correct, but `fromFin` is list-index based.  Prefer a
+domain-specific view when a simple closed form such as `lo + i` or row-major unflattening is
+available. -/
+def ofEntries [DecidableEq {a : α // a ∈ xs}] : FinRangeView xs where
+  size := (NumLean.entries xs).length
+  equiv :=
+    { toFun := fun a => ⟨(NumLean.entries xs).idxOf a, by
+        rw [List.idxOf_lt_length_iff]
+        exact LawfulFold.mem_entries (xs := xs) a.2⟩
+      invFun := fun i => (NumLean.entries xs).get i
+      left_inv := fun a =>
+        List.idxOf_get (List.idxOf_lt_length_iff.2 (LawfulFold.mem_entries (xs := xs) a.2))
+      right_inv := fun i => Fin.ext (List.get_idxOf (LawfulFold.entries_nodup (xs := xs)) i) }
+  entries_eq := by
+    let entries := NumLean.entries xs
+    change entries = (List.finRange entries.length).map fun i => entries.get i
+    simp [List.get_eq_getElem]
+
+end FinRangeView
+
+end Fold
+
+end NumLean

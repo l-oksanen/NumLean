@@ -1,0 +1,34 @@
+module
+
+public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.Internal.LayoutInjective
+public import NumLean.Index.Internal.LayoutRange
+
+/-!
+# Lemmas on bounded affine maps and layouts
+
+The lemmas on `Tensor.Layout.id` (`injective_id`, `mem_rangeNat_id`, `rangeNatInv_id`). It serves
+`Tensor.Layout` in `NumLean/Index/Layout.lean`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace Tensor
+
+theorem Layout.injective_id {p : Rank} (shape : Shape p) : (Layout.id shape).Injective :=
+  FinHTupleMap.injective_id shape
+
+@[simp]
+theorem Layout.mem_rangeNat_id {n idx : Nat} (h : idx < n) : idx ∈ (Layout.id h(n)).rangeNat :=
+  ⟨⟨h(idx), by simpa using h⟩, by simp⟩
+
+@[simp]
+theorem Layout.rangeNatInv_id {n idx : Nat} (h : idx ∈ (Layout.id h(n)).rangeNat) :
+    (((Layout.id h(n)).rangeNatInv idx h).val : Nat) = idx := by
+  simpa using (Layout.id h(n)).eval_rangeNatInv idx h
+
+end Tensor
+
+end NumLean

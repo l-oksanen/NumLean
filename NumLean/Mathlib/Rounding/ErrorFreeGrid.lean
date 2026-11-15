@@ -8,8 +8,8 @@ public import NumLean.Mathlib.Rounding.BinaryFormat
 
 Pure real analysis, in the vocabulary of `BinaryFormat.lean` (`IsBinaryFloat`, `IsNearestFloat`,
 ties in any way, no upper exponent bound). Every statement is about reals `x y` of the grid and a
-nearest float `r` of an exact result; `Data/Scalars/IEEE/ErrorFree.lean` transports them to the
-algorithms Fast2Sum, TwoSum and TwoProduct.
+nearest float `r` of an exact result; `Rounding/Internal/IEEE/ErrorFree.lean` transports them to the
+algorithms Fast2Sum, TwoSum and TwoProduct of `Rounding/ErrorFree.lean`.
 
 * `IsNearestFloat.isBinaryFloat_sub_add`: the rounding error `(x + y) - r` of a sum is a float.
 * `IsNearestFloat.abs_sub_le_of_normal`: `|r - v| ≤ 2^(-p) |r|` when `r` is a normal number.

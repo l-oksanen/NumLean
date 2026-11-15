@@ -1,0 +1,37 @@
+module
+
+public import NumLean.Index.HTuple
+public import NumLean.Index.HTupleLemmas
+public import NumLean.Index.HTupleNotation
+public import NumLean.Index.HTuple.Refines
+public import NumLean.Index.Internal.Descriptor
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
+
+@[expose] public section
+
+namespace NumLean
+
+namespace Tests
+
+namespace HTupleProfileRefines
+
+open HTuple
+
+example : (hp(•, •)).StrictlyRefines hp(•) :=
+  inferInstance
+
+example : (hp((•, •), •)).StrictlyRefines hp(•, •) :=
+  inferInstance
+
+example {p q : HTuple.Profile} [p.StrictlyRefines q] : p.Refines q :=
+  inferInstance
+
+example (p : HTuple.Profile) : p.StrictlyRefines p → False :=
+  HTuple.Profile.not_strictlyRefines_self p
+
+end HTupleProfileRefines
+
+end Tests
+
+end NumLean

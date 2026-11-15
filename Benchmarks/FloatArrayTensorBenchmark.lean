@@ -1,8 +1,19 @@
-import NumLean.Data.Buffer
-import NumLean.Data.ByteRepr.Scalars
-import NumLean.Data.HTuple.RangeIterator
-import NumLean.Meta.ForAll
-import NumLean.Data.Tensor.Shape
+import NumLean.Storage.Buffer
+import NumLean.Storage.BufferLemmas
+import NumLean.Storage.BufferOps
+import NumLean.Storage.BufferOpsLemmas
+import NumLean.Storage.Internal.BufferOps
+import NumLean.Storage.BufferBuild
+import NumLean.Storage.BufferBuildLemmas
+import NumLean.Storage.Internal.BufferBuild
+import NumLean.Storage.Internal.BufferBuildMap
+import NumLean.Storage.Internal.BufferBuildBlocks
+import NumLean.Interface.Host.Internal.Buffer
+import NumLean.Storage.Internal.ByteReprScalars
+import NumLean.Loop.HTupleRange
+import NumLean.Loop
+import NumLean.Index.Shape
+import NumLean.Index.ShapeLemmas
 
 open NumLean NumLean.Tensor
 

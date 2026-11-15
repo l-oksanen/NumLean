@@ -3,6 +3,13 @@ module
 public import Lean
 public import Lean.Data.Json.FromToJson
 
+/-!
+# Data of the class hierarchy graph
+
+The structures `HierarchyClassNode`, `HierarchyClassEdge`, `HierarchyInstanceEdge` and `HierarchyGraph`,
+with their JSON encoding, that `Meta/HierarchyGraph.lean` fills and the widget reads.
+-/
+
 @[expose] public section
 
 namespace NumLean

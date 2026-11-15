@@ -1,0 +1,209 @@
+# NumLean: file map
+
+A map of `NumLean/`: one line for every folder and for every tier-1 file, with the files of `Meta/` and `Tactic/`
+(which are not tiered) listed like tier-1 files, and with folder lines only for `Mathlib/`, whose paths mirror
+Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.
+
+This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.
+The naming convention and the layout (the three tiers: tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives,
+tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`.
+
+## Tree
+
+- `Algebra/`: Algebra: operation classes
+  - `Algebra/Field.lean`: Field operation classes
+  - `Algebra/Group.lean`: Group operation classes
+  - `Algebra/Module.lean`: Module and fused `axpy` classes
+  - `Algebra/Normed.lean`: Normed operation classes
+  - `Algebra/Ring.lean`: Ring operation classes
+  - `Algebra/VMul.lean`: Matrix and vector products
+  - `Algebra/Bridge/`: tier 2, 5 files
+  - `Algebra/Instances/`: tier 2, 1 file
+- `Algorithms/`: Algorithms: examples written once for every scalar
+  - `Algorithms/LinearInterp.lean`: 1-D linear interpolation as an example algorithm
+  - `Algorithms/LogSumExp.lean`: `logsumexp` and `softmax` as example algorithms
+- `Index/`: Index: index types, shapes and layouts
+  - `Index/FinHTuple.lean`: Bounded hierarchical tuples
+  - `Index/HTuple.lean`: Hierarchical tuples
+  - `Index/HTupleMap.lean`: Affine maps between hierarchical tuples
+  - `Index/HTupleNotation.lean`: Notation for hierarchical tuples
+  - `Index/IndexType.lean`: `IndexType`: The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic lemmas: `fromFin_toFin`,…
+  - `Index/Layout.lean`: Bounded affine maps between hierarchical tuples
+  - `Index/LayoutConstructors.lean`: Constructors of bounded affine maps
+  - `Index/Order.lean`: Order wrappers
+  - `Index/Range.lean`: Ranges of hierarchical tuples
+  - `Index/Shape.lean`: Tensor ranks, shapes, indices and the tensor index type classes
+  - `Index/UntypedIndex.lean`: Untyped indices
+  - `Index/HTuple/`: Hierarchical tuples
+  - `Index/Instances/`: tier 2, 4 files
+  - `Index/Internal/`: tier 3, 5 files
+- `Interface/`: Interface: the tensor classes and their host implementations
+  - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
+  - `Interface/ComplexTensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of complex scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
+  - `Interface/Host.lean`: Host implementations of the `Interface/` classes
+  - `Interface/TensorAlgebra.lean`: `TensorRingOps`: tensor algebra operations
+  - `Interface/TensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of real scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
+  - `Interface/TensorScatter.lean`: `TensorScatterAddOps`: ordered scatter-add
+  - `Interface/TensorType.lean`: `TensorType`: moving data around in tensors
+  - `Interface/Host/`: Host implementations of the `Interface/` classes
+    - `Interface/Host/Internal/`: tier 3, 15 files
+      - `Interface/Host/Internal/Complex64/`: tier 3, 4 files
+  - `Interface/Spec/`: tiers 1 and 2, 11 files
+    - `Interface/Spec/LayoutMap.lean`: `Tensor.Layout.map`: the `Vector` specification of a layout update
+    - `Interface/Spec/TensorAlgebra.lean`: `Vector` specifications of the tensor algebra kernels
+    - `Interface/Spec/TensorKernel.lean`: `Vector` specifications of the kernel maps
+    - `Interface/Spec/TensorScatter.lean`: `Vector` specification of the scatter-add
+    - `Interface/Spec/TensorType.lean`: `Vector` specifications of the data movement
+- `Kernel/`: Kernel expressions
+  - `Kernel/Compile.lean`: The `compile_kernel` tactic
+  - `Kernel/ComplexExpr.lean`: Complex kernel expressions
+  - `Kernel/Expr.lean`: Kernel expressions
+  - `Kernel/Internal/`: tier 3, 5 files
+    - `Kernel/Internal/Compile/`: tier 3, 4 files
+- `Loop/`: Loops: folds, ranges and the `for_all` notation
+  - `Loop/Fold.lean`: Folds over a collection
+  - `Loop/ForAll.lean`: `for_all` and `for_all_fast`
+  - `Loop/HTupleRange.lean`: Loops over `HTuple` ranges
+  - `Loop/Range.lean`: Ranges of a fold: native steps and finite views
+  - `Loop/Internal/`: tier 3, 9 files
+- `Mathlib/`: Mathlib: results that Mathlib does not have
+  - `Mathlib/AdjointSpace/`: Adjoint spaces
+  - `Mathlib/Algebra/`: not tiered, 1 file
+    - `Mathlib/Algebra/Star/`: not tiered, 1 file
+  - `Mathlib/Analysis/`: not tiered, 8 files
+    - `Mathlib/Analysis/Complex/`: not tiered, 1 file
+    - `Mathlib/Analysis/InnerProductSpace/`: not tiered, 1 file
+    - `Mathlib/Analysis/Normed/`: not tiered, 1 file
+    - `Mathlib/Analysis/SpecialFunctions/`: not tiered, 3 files
+  - `Mathlib/Data/`: not tiered, 11 files
+    - `Mathlib/Data/Fin/`: not tiered, 1 file
+    - `Mathlib/Data/Int/`: not tiered, 2 files
+    - `Mathlib/Data/List/`: not tiered, 2 files
+    - `Mathlib/Data/Nat/`: not tiered, 3 files
+    - `Mathlib/Data/Real/`: not tiered, 1 file
+    - `Mathlib/Data/Vector/`: not tiered, 1 file
+  - `Mathlib/LinearAlgebra/`: not tiered, 2 files
+    - `Mathlib/LinearAlgebra/Matrix/`: not tiered, 2 files
+  - `Mathlib/Logic/`: not tiered, 2 files
+    - `Mathlib/Logic/Function/`: not tiered, 1 file
+  - `Mathlib/Rounding/`: The rounding toolkit, over `ℝ`
+- `Meta/`: Meta: metaprogramming helpers
+  - `Meta/CodegenCheck.lean`: Code-generation checks on the Lean IR
+  - `Meta/ExposedProxyType.lean`: A stop-gap fork of Mathlib's `ProxyType.ensureProxyEquiv`
+  - `Meta/GetElemSetElemLinter.lean`: Linter for `get` and `set` element syntax in equation lemmas
+  - `Meta/HierarchyGraph.lean`: The class hierarchy graph
+  - `Meta/RewriteBy.lean`: The `rewrite_by` term syntax
+  - `Meta/Visualize.lean`: Visualization in the infoview
+  - `Meta/Deriving/`: not tiered, 2 files
+    - `Meta/Deriving/Algebra.lean`: Deriving the algebra operation classes
+    - `Meta/Deriving/Algebra/`: Deriving the algebra operation classes
+      - `Meta/Deriving/Algebra/SigmaOps.lean`: Algebra operations on non-dependent pairs
+  - `Meta/HierarchyGraph/`: The class hierarchy graph
+    - `Meta/HierarchyGraph/Types.lean`: Data of the class hierarchy graph
+  - `Meta/Visualize/`: Visualization in the infoview
+    - `Meta/Visualize/Basic.lean`: Visualizer classes
+    - `Meta/Visualize/Command.lean`: The `#visualize` command
+    - `Meta/Visualize/JavaScript.lean`: The widget source
+    - `Meta/Visualize/Visualizers.lean`: Stock visualizers
+- `Rounding/`: Rounding: error bounds of the float scalars
+  - `Rounding/Algorithms.lean`: Error bounds of the algorithms
+  - `Rounding/ComplexInterface.lean`: Kernel bounds for `TensorRingOps` on complex scalars (norm form)
+  - `Rounding/ElementaryFn.lean`: Elementary functions and their accuracy assumption
+  - `Rounding/ErrorFree.lean`: Error-free transformations: Fast2Sum, TwoSum, TwoProduct, FMA, magic-number rounding
+  - `Rounding/Instances.lean`: The rounding instances of the scalar types
+  - `Rounding/Interface.lean`: Kernel bounds for `TensorRingOps` on real scalars
+  - `Rounding/Scalar.lean`: Rounding laws of real and complex scalars
+  - `Rounding/Tensor.lean`: Error bounds of the tensor kernels over float scalars
+  - `Rounding/Internal/`: tier 3, 35 files
+    - `Rounding/Internal/IEEE/`: The IEEE layer
+      - `Rounding/Internal/IEEE/Model/`: tier 3, 10 files
+- `Scalar/`: Scalar: scalar types and their operations
+  - `Scalar/AdaptiveFloat.lean`: Adaptive-precision floats (Shewchuk's floating-point expansions)
+  - `Scalar/AdaptiveFloatSpec.lean`: Specifications of the adaptive-float operations
+  - `Scalar/Complex32.lean`: `Complex32`: The type is `@[unbox] structure Complex32 where (re im : Float32)` with decimal literals (`Internal/Complex32/Basic.lean`).
+  - `Scalar/Complex64.lean`: `Complex64`: The type is `@[unbox] structure Complex64 where (re im : Float64)` with decimal literals (`Internal/Complex64/Basic.lean`).
+  - `Scalar/DoubleDouble.lean`: Double-double numbers
+  - `Scalar/DoubleDoubleSpec.lean`: Specifications of the double-double operations
+  - `Scalar/Float32.lean`: `Float32`: The type is core's `Float32`; the helpers `NumLean.Float32.{unpack, pack, signBit, copySign}` are in `Internal/Float32/Basic.lean`.
+  - `Scalar/Float64.lean`: `Float64`: The type is `abbrev Float64 := Float` (`Internal/Float64/Basic.lean`).
+  - `Scalar/Integers.lean`: Integer scalars
+  - `Scalar/Model.lean`: Scalar model bundles
+  - `Scalar/RCOps.lean`: Operations of a real or complex scalar
+  - `Scalar/ROps.lean`: Operations of a real scalar
+  - `Scalar/Real.lean`: The scalars `ℝ` and `ℂ`
+  - `Scalar/ScalarOf.lean`: Marker classes for the scalar of a space
+  - `Scalar/ToReal.lean`: The real value of a scalar
+  - `Scalar/AdaptiveFloat/`: Adaptive-precision floats (Shewchuk's floating-point expansions)
+  - `Scalar/Bridge/`: tier 2, 1 file
+  - `Scalar/Internal/`: tier 3, 33 files
+    - `Scalar/Internal/AdaptiveFloat/`: tier 3, 5 files
+    - `Scalar/Internal/Complex32/`: tier 3, 5 files
+    - `Scalar/Internal/Complex64/`: tier 3, 5 files
+    - `Scalar/Internal/DoubleDouble/`: tier 3, 2 files
+    - `Scalar/Internal/Float32/`: tier 3, 6 files
+    - `Scalar/Internal/Float64/`: tier 3, 6 files
+    - `Scalar/Internal/Real/`: tier 3, 2 files
+- `SmallTensor/`: `SmallTensor`: small tensors of static shape
+  - `SmallTensor/Basic.lean`: Small tensors `SmallTensor R s`
+  - `SmallTensor/Convert.lean`: Conversions between `R^[…]` and `SmallTensor R s`
+  - `SmallTensor/Cross.lean`: The cross product of `n` vectors in dimension `n + 1`
+  - `SmallTensor/Det.lean`: The determinant and the inverse of `SmallTensor R h(n, n)`, for every `n`
+  - `SmallTensor/Elementwise.lean`: Elementwise `min`, `max` and `abs` on `SmallTensor`
+  - `SmallTensor/Equiv.lean`: Entry-coordinate equivalences of `SmallTensor`
+  - `SmallTensor/LinAlg.lean`: Contractions on `SmallTensor`, written once
+  - `SmallTensor/Map.lean`: Componentwise maps of `SmallTensor`, and the bridge to `ℝ`
+  - `SmallTensor/Notation.lean`: `⊞` builder notation for `SmallTensor`
+  - `SmallTensor/Ops.lean`: Componentwise operations on `SmallTensor`
+  - `SmallTensor/Perm.lean`: The permanent of `SmallTensor R h(n, n)`, for every `n`
+  - `SmallTensor/Internal/`: tier 3, 10 files
+    - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
+- `Storage/`: Storage: packed arrays of scalars
+  - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
+  - `Storage/BufferBuild.lean`: `Buffer K`: uninitialised memory and in-place construction
+  - `Storage/BufferOps.lean`: `Buffer K`: updates and size-changing operations
+  - `Storage/ByteRepr.lean`: `ByteRepr`: fixed-size byte encodings of values
+  - `Storage/CopyInto.lean`: `CopyInto`: in-place copy
+  - `Storage/HasFlatRepr.lean`: `HasFlatRepr`: flat scalar storage of a type
+  - `Storage/SetElem.lean`: `SetElem`: functional element update
+  - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
+  - `Storage/Internal/`: tier 3, 12 files
+- `Tactic/`: Tactic: tactics of the library
+  - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
+  - `Tactic/GetTensorElem.lean`: The tactic `get_tensor_elem_tactic`
+  - `Tactic/GetTensorElemInit.lean`: The `grind_htuple_order` attribute
+  - `Tactic/TBounds.lean`: `tbounds`: index bounds of flat tensor access
+  - `Tactic/ApplyRuleSets/`: The `apply_rulesets` tactic
+    - `Tactic/ApplyRuleSets/Attr.lean`: Rule-set attributes
+    - `Tactic/ApplyRuleSets/Core.lean`: The search of `apply_rulesets`
+    - `Tactic/ApplyRuleSets/Elab.lean`: The syntax of `apply_rulesets`
+    - `Tactic/ApplyRuleSets/RuleProc.lean`: Rule procedures
+    - `Tactic/ApplyRuleSets/Types.lean`: Types of `apply_rulesets`
+- `Tensor/`: Tensor: tensors of static shape over packed storage
+  - `Tensor/Append.lean`: Growing a tensor along its leading axis
+  - `Tensor/Basic.lean`: Tensors: `Tensor X I` stores one `X` value for every index in `I` in a packed array, and reads and writes them by index: `xs[i]`, `xs.set i x`.
+  - `Tensor/Bucket.lean`: Stable bucketing of packed keys
+  - `Tensor/Convert.lean`: Converting tensors
+  - `Tensor/Gather.lean`: Gathering tensor entries through a lookup map
+  - `Tensor/HasFlatRepr.lean`: Tensors as elements of tensors
+  - `Tensor/Lookup.lean`: Packed lookup maps
+  - `Tensor/Map.lean`: Element-wise maps and map-reductions of tensors
+  - `Tensor/MaxEntry.lean`: The max and min reductions of a nonempty vector tensor
+  - `Tensor/NDArray.lean`: Tensors of runtime rank and shape
+  - `Tensor/Notation.lean`: Notation for tensors
+  - `Tensor/Ragged.lean`: Ragged tensors
+  - `Tensor/Reshape.lean`: Reindexing, reshaping, currying
+  - `Tensor/Scatter.lean`: Scatter-add of tensors
+  - `Tensor/Transpose.lean`: The transpose of a matrix tensor
+  - `Tensor/View.lean`: Views of tensors
+  - `Tensor/Algebra/`: tiers 1 and 2, 12 files
+    - `Tensor/Algebra/Equiv.lean`: Entry-coordinate equivalences of tensors
+    - `Tensor/Algebra/Normed.lean`: Normed tensors
+    - `Tensor/Algebra/NormedRCLike.lean`: Normed tensors over a Mathlib `RCLike` scalar
+    - `Tensor/Algebra/Ops.lean`: Entry-wise tensor operations
+    - `Tensor/Algebra/Products.lean`: Products of tensors
+    - `Tensor/Algebra/RealImag.lean`: Real embedding, real and imaginary parts of scalar tensors
+    - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
+    - `Tensor/Algebra/ViewProducts.lean`: Matrix products of views
+  - `Tensor/Instances/`: tier 2, 2 files
+  - `Tensor/Internal/`: tier 3, 10 files
+    - `Tensor/Internal/Notation/`: tier 3, 3 files

@@ -1,8 +1,18 @@
 module
 
-public import NumLean.Data.FinHTuple.Basic
+public import NumLean.Index.FinHTuple
+public import NumLean.Index.FinHTupleLemmas
+public import NumLean.Loop
 public import Mathlib.Tactic.DeclarationNames
 public meta import Mathlib.Tactic.DeclarationNames
+
+/-!
+# Linter for `get` and `set` element syntax in equation lemmas
+
+Warns, under the option `linter.getElemSetElemLhs`, when the left-hand side of an equation theorem
+uses `xs[i]` or `setElem` syntax that is not in simp normal form, which happens when the index has type
+`Fin n` or `HTuple ℕ hp(•)`.
+-/
 
 @[expose] public section
 

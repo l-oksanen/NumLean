@@ -1,5 +1,5 @@
 {
-  "c": ".lake/build/ir/Tests/AdaptiveFloatIR.c",
+  "c": ".lake/build/ir/Tests/IR/AdaptiveFloatIR.c",
   "machine": false,
   "groups": [
     {

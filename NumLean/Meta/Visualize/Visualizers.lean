@@ -1,7 +1,14 @@
 module
 
 public import NumLean.Meta.Visualize.Basic
-public import NumLean.Data.Scalars.Float64.Basic
+public import NumLean.Scalar.Internal.Float64.Basic
+
+/-!
+# Stock visualizers
+
+Visual data for LaTeX formulas, tensors of high rank, binary trees, grids, flows, animations and 3D
+points, with their `Visualizer` instances.
+-/
 
 @[expose] public section
 

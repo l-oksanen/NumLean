@@ -2,10 +2,16 @@
 # Regenerate the import lists of the umbrella modules of NumLean.
 #
 # Umbrellas are
-#   * the root `NumLean.lean`: imports every module under `NumLean/`, recursively;
+#   * the root `NumLean.lean`: imports the topic umbrellas, i.e. the modules of `NumLean/*.lean`
+#     (and any folder `NumLean/Foo/` without `NumLean/Foo.lean`);
 #   * every `NumLean/**/Foo.lean` with a sibling directory `Foo/`: imports the direct `Foo/*.lean`
-#     modules, plus, recursively, the modules of every subdirectory `Foo/Bar/` that has no
-#     `Foo/Bar.lean` (the nearest umbrella imports them).
+#     modules, plus, recursively, the modules of every subdirectory `Foo/Bar/` that is not stood for
+#     by an umbrella of its own. A folder `Foo/Bar/` is stood for by `Foo/Bar.lean` only if that file
+#     is a module without content of its own (an umbrella: `Interface/Host.lean`,
+#     `Rounding/Internal/IEEE.lean`, `Meta/Visualize.lean`, ...). A `Foo/Bar.lean` with content of its
+#     own (`Index/HTuple.lean`, `Storage/HasFlatRepr.lean`, ...) is imported as a module of `Foo/`, and
+#     the umbrella of `Foo/` also imports the modules of `Foo/Bar/`.
+#   So an umbrella imports every module of its folder, `Internal/` included.
 #
 # A file is a module if its first line outside a leading comment is `module`; only modules are
 # imported.
@@ -20,24 +26,8 @@
 set -euo pipefail
 
 # Umbrellas whose import list deliberately differs from their directory, with the reason. The
-# script skips and reports them. Layout plan Phase 7 replaces them; the list is then empty.
-declare -A HAND_KEPT=(
-    [NumLean/Meta.lean]="lists modules below the HierarchyGraph and Visualize umbrellas; omits Meta.Deriving.Algebra and Meta.ExposedProxyType"
-    [NumLean/Tactic/ApplyRuleSets.lean]="imports only ApplyRuleSets.Elab, which pulls in Attr, Core, RuleProc and Types"
-    [NumLean/Data/HTuple.lean]="omits HTuple.GetElemTacticInit"
-    [NumLean/Data/ArrayType.lean]="omits the Kernel and Rounding modules (ComplexTensorRounding, StridedTensorKernel, TensorKernel, TensorRounding)"
-    [NumLean/Data/Tensor.lean]="lists Tensor.Algebra.* explicitly, omits Tensor.Append and Tensor.ComplexMap"
-    [NumLean/Data/Tensor/Algebra.lean]="omits MatrixRounding, Rounding and ViewMatMul"
-    [NumLean/Data/Vector.lean]="lists Vector.TensorAlgebra.* and Vector.TensorType.CopyGather, which sit below their own umbrellas"
-    [NumLean/Data/Prod.lean]="imports Mathlib.Analysis.InnerProductSpace.ProdPi"
-    [NumLean/Data/Buffer.lean]="omits Buffer.TensorKernel: import cycle, documented in Buffer/TensorKernel.lean"
-    [NumLean/Data/ByteRepr.lean]="imports Interfaces.ByteRepr from outside its directory"
-    [NumLean/Data/Scalars/Complex32.lean]="omits Complex32.CNames"
-    [NumLean/Data/Scalars/Complex64.lean]="omits Complex64.CNames"
-    [NumLean/Meta/ForAll.lean]="the loop entry point: imports Interfaces.Fold, HTuple.Fold and HTuple.ForAllIn from outside its directory"
-    [NumLean/Meta/Visualize.lean]="omits Visualize.JavaScript"
-    [NumLean/Interfaces/Fold.lean]="imports Data.Prod.Fold from outside its directory"
-)
+# script skips and reports them. The list is empty: every umbrella imports its whole folder.
+declare -A HAND_KEPT=()
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -136,6 +126,9 @@ is_module() { [[ -n "${IS_MODULE[$1]+x}" ]]; }
 
 module_name() { local f="${1%.lean}"; echo "${f//\//.}"; }
 
+# Whether $1 is a module without content of its own, i.e. an umbrella that stands for its folder.
+is_umbrella() { is_module "$1" && scan "$1" | grep -qx 'OWN no'; }
+
 # Modules of $1 (a directory) and, recursively, of its subdirectories without own umbrella.
 nearest_modules() {
     local dir="$1" f d
@@ -144,16 +137,8 @@ nearest_modules() {
     done
     for d in "$dir"/*/; do
         d="${d%/}"
-        [[ -d "$d" && ! -f "$d.lean" ]] && nearest_modules "$d"
+        [[ -d "$d" ]] && ! is_umbrella "$d.lean" && nearest_modules "$d"
     done
-    return 0
-}
-
-all_modules() {
-    local f
-    while read -r f; do
-        is_module "$f" && module_name "$f"
-    done < <(find "$1" -type f -name '*.lean' | LC_ALL=C sort)
     return 0
 }
 
@@ -185,7 +170,7 @@ process() {
 }
 
 # Root umbrella.
-process NumLean.lean "$(all_modules NumLean)"
+process NumLean.lean "$(nearest_modules NumLean)"
 
 # Any `Foo.lean` with a sibling `Foo/` directory is a local umbrella.
 while read -r file; do

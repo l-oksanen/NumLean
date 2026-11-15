@@ -23,7 +23,7 @@ package «NumLean» where
   -- Lean code into an FMA: that would change the rounding the proofs assume (rule 5 of the
   -- rounding plan; `LawfulRoundingTensorRingOps`).
   -- Binaries need an x86-64 CPU with FMA3 (Haswell or newer). Downstream packages must set the
-  -- same flags (`NumLean/Interfaces/README.md`).
+  -- same flags (section 'Using NumLean from another Lake project' of `ai/notes/interfaces_readme_old.md`).
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git
@@ -46,14 +46,14 @@ lean_lib NumLean where
 @[default_target]
 lean_lib NumLeanAll where
 
-lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
+lean_lib NumLean.Interface.Host.Internal.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
   precompileModules := true
 
-lean_lib NumLean.Data.ByteRepr.Native where
+lean_lib NumLean.Storage.Internal.Native where
   precompileModules := true
 
-lean_lib NumLean.Data.Scalars.FastLiterals where
+lean_lib NumLean.Scalar.Internal.FastLiterals where
   precompileModules := true
 
 lean_exe floatArrayTensorBenchmark where
@@ -153,13 +153,13 @@ lean_exe tests where
   root := `Tests
   moreLinkLibs := #[libNumLeanNative]
 
-lean_lib Tests.HTupleRangeIterators where
+lean_lib Tests.Loop.HTupleRangeIterators where
 
-lean_lib Tests.HTupleRangeRank3 where
+lean_lib Tests.Loop.HTupleRangeRank3 where
 
-lean_lib Tests.TupleOrderNotation where
+lean_lib Tests.Index.TupleOrderNotation where
 
-lean_lib Tests.ForAllNotation where
+lean_lib Tests.Loop.ForAllNotation where
 
 lean_lib Tests where
 

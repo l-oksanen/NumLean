@@ -9,7 +9,7 @@ public import Mathlib.Data.Set.Basic
 /-!
 # `List.foldl` with a guarded or a multiplicative step
 
-Lemmas about `List.foldl` that the `Fold` files of `NumLean.Interfaces.Fold` use for their
+Lemmas about `List.foldl` that the `Fold` files of `NumLean.Loop` use for their
 statements about entry lists:
 
 * `List.foldl_mul_eq_mul_prod` (`List.foldl_add_eq_add_sum` by `to_additive`): a fold that
