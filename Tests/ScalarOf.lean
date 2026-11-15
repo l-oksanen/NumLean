@@ -10,7 +10,7 @@ public meta import NumLean.Scalar.Internal.Complex64.Algebra
 
 /-!
 Tests for `RealScalarOf` and `ComplexScalarOf` (`NumLean/Scalar/ScalarOf.lean`,
-`NumLean/Data/Tensor/Algebra/ScalarOf.lean`): the scalar is inferred from the space, a real space
+`NumLean/Tensor/Instances/ScalarOf.lean`): the scalar is inferred from the space, a real space
 has no complex scalar, and the two scalars of a complex space agree (`ComplexOf R C`).
 -/
 

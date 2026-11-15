@@ -911,6 +911,9 @@ Workflow-step-build: changed
   (`Tests/TensorMapImport`, which now also imports `MapLemmas`, to keep the old closure). `Data/Tensor/MaxEntry.lean` moved whole to
   `Tensor/MaxEntry.lean` (tier 1) and imports `Map` and `MapLemmas`. Importers (`Algorithms/LogSumExp`, `Rounding/TensorLemmas`,
   four tests, including their `public meta import`s) import `Map` and `MapLemmas`, or `MaxEntry`; closures checked by script.
+- **`Tensor/Algebra/` moves.** `VMul` → `Algebra/Products`, `Ops` and `ToRn` keep their names, `ComplexModel` → `Algebra/RealImag`
+  (`ofReal`, `re`, `im`). `ScalarOf` (two routine instances) is tier 2 in `Tensor/Instances/ScalarOf`; `RealAction` (the real
+  action of a complex tensor, with its `unsafe` loop) and `ProductEntries` are tier 3 in `Tensor/Internal/`.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

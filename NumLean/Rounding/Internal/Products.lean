@@ -3,10 +3,10 @@ module
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.ScalarLemmas
-public import NumLean.Data.Tensor.Algebra.Ops
-public import NumLean.Data.Tensor.Algebra.ToRn
+public import NumLean.Tensor.Algebra.Ops
+public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.Equiv
-public import NumLean.Data.Tensor.Algebra.Internal.ProductEntries
+public import NumLean.Tensor.Internal.ProductEntries
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 
 @[expose] public section
@@ -21,7 +21,7 @@ Each is the entrywise bound of `Tensor.dot`, `A *ᵥ x` or `A *ᵥ B` against th
 private `dot_entry_error_le`, `matVecMul_entry_error_le` and `matMul_entry_error_le`, which state it
 with sums over the index types of the tensor entries (the law's sum over `FinHTuple` reindexed by
 `FinHTuple.sum_ofIndex`, and `IndexType.sum_fromFin` for the dot product). The index lemmas of
-`Data/Tensor/Algebra/Internal/ProductEntries.lean` (`getElem_gemvOut`, `getElem_gemmOutUnit`, the
+`Tensor/Internal/ProductEntries.lean` (`getElem_gemvOut`, `getElem_gemmOutUnit`, the
 operand reads `getElem_flat_cast`, …) read the law's entries at the layouts of `matVecMul` and
 `matMul` as tensor entries. `matVecMul_abs_nonneg` and `matMul_abs_nonneg` are used by the norm
 forms in `NumLean/Rounding/TensorLemmas.lean`.

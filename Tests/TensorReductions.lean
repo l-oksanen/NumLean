@@ -3,7 +3,7 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! `Tensor.sum` (`NumLean/Data/Tensor/Algebra/VMul.lean`): the sum of all entries through
+/-! `Tensor.sum` (`NumLean/Tensor/Algebra/Products.lean`): the sum of all entries through
 `tensorSum`. At `Float64` and `Float32` it is bit-equal to the left fold from `0` over the entries
 (samples with inexact sums, cancellation of `1e16`), for a vector and for a `2 × 3` matrix in the
 order of `IndexType.fromFin`. At `ℝ` it is the `Finset` sum (`Tensor.sum_eq_sum`). -/

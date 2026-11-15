@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Algorithms.LinearInterp
-public import NumLean.Data.Tensor.Algebra.ToRn
+public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Mathlib.Analysis.LinearInterp
 

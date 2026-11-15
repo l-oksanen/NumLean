@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Algebra.VMul
+public import NumLean.Tensor.Algebra.Products
 
 @[expose] public section
 

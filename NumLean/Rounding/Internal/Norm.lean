@@ -2,8 +2,8 @@ module
 
 public import NumLean.Rounding.Internal.Products
 public import NumLean.Rounding.Internal.ComplexScalarBounds
-public import NumLean.Data.Tensor.Algebra.Ops
-public import NumLean.Data.Tensor.Algebra.ToRn
+public import NumLean.Tensor.Algebra.Ops
+public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 
 @[expose] public section

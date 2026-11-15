@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Algebra.Ops
+public import NumLean.Tensor.Algebra.Ops
 public import NumLean.Scalar.ToReal
 public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.InnerProductSpace.PiL2

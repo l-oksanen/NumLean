@@ -13,7 +13,7 @@ public meta import Tests.Util
 * the ring operations `+`, `-`, `-x`, `z • x`, `dot`, `*ᵥ` (generic `TensorRingOps` instance, `USize`
   loops) against the entry-wise `Complex32` operations;
 * the real action of `Float32` (`SMul`, `Axpy`, `Inner`, the generic
-  `Data/Tensor/Algebra/RealAction.lean`) against the route through the complex scalar
+  `Tensor/Internal/RealAction.lean`) against the route through the complex scalar
   `algebraMap a : Complex32`.
 
 Everything is compared exactly (`==` per component) on small-integer data, for which every

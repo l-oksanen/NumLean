@@ -3,11 +3,11 @@ module
 public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
 public import NumLean.Scalar.Internal.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.NativeKernels
-public import NumLean.Data.Tensor.Algebra.RealAction
+public import NumLean.Tensor.Internal.RealAction
 
 /-! # The native real action on `Complex64` tensors
 
-The generic real action of `Data/Tensor/Algebra/RealAction.lean` (`Tensor.realScal`, `realAxpy`,
+The generic real action of `Tensor/Internal/RealAction.lean` (`Tensor.realScal`, `realAxpy`,
 `realInner`) at `Buffer Complex64`, run by the native kernels `Native.realScal/realAxpy/realDot`
 over the interleaved `re, im` data. `Complex64.realScal`, `realAxpy` and `realInner` have the
 generic definitions as logical bodies and the kernels as `@[implemented_by]` bodies, called inline

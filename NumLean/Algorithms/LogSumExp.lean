@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Algebra.ToRn
+public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.MaxEntry
 public import NumLean.Data.Tensor.Notation

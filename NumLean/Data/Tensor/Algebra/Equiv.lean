@@ -4,8 +4,8 @@ public import NumLean.Data.Tensor.Algebra.Lawful
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Interface.Host.Internal.TensorAlgebra
-public import NumLean.Data.Tensor.Algebra.VMul
-public import NumLean.Data.Tensor.Algebra.Internal.ProductEntries
+public import NumLean.Tensor.Algebra.Products
+public import NumLean.Tensor.Internal.ProductEntries
 
 @[expose] public section
 

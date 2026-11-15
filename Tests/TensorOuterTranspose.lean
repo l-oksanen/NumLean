@@ -3,7 +3,7 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! `Tensor.outer` (`NumLean/Data/Tensor/Algebra/VMul.lean`): the outer product `x ⊗ y` with entries
+/-! `Tensor.outer` (`NumLean/Tensor/Algebra/Products.lean`): the outer product `x ⊗ y` with entries
 `x[i] * y[j]`, one fresh-output `tensorGemmNew` over an inner axis of length `1`.
 
 At `Float64` it is bit-equal to `Tensor.ofFn fun ij => x[ij.1] * y[ij.2]`. The samples have no zero

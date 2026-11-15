@@ -300,7 +300,7 @@ end RealOnComplexScalars
 /-! ### Real action on `Complex64` tensors
 
 `Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the real action
-(`Data/Tensor/Algebra/RealAction.lean`, run natively by the `Complex64` instances of
+(`Tensor/Internal/RealAction.lean`, run natively by the `Complex64` instances of
 `Interface/Host/Internal/Complex64/RealAction.lean`) and the storage instance. On `Float^[3]` the real action does not
 apply: the storage is not `Buffer Complex64`. -/
 
@@ -351,7 +351,7 @@ example : (inferInstance : Axpy Float (Float^[3])) = Tensor.instAxpy := by
 /-! ### Real action on `Complex32` tensors
 
 `Complex32^[3]` has one `SMul Float32` (the generic real action of
-`Data/Tensor/Algebra/RealAction.lean`) and one `SMul Complex32` (the storage-generic tensor
+`Tensor/Internal/RealAction.lean`) and one `SMul Complex32` (the storage-generic tensor
 instance), as `Complex64^[3]` above. -/
 
 #synth SMul Float32 (Complex32^[3])

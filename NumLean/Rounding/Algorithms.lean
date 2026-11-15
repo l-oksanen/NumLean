@@ -4,7 +4,7 @@ public import NumLean.Rounding.Internal.LinearInterp
 public import NumLean.Rounding.Internal.LogSumExp
 public import NumLean.Rounding.AlgorithmsLemmas
 public import NumLean.Rounding.ScalarLemmas
-public import NumLean.Data.Tensor.Algebra.ToRn
+public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Algorithms.LinearInterp
 
 @[expose] public section

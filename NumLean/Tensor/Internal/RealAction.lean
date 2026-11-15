@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Algebra.Ops
+public import NumLean.Tensor.Algebra.Ops
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
 public import NumLean.Storage.BufferOps

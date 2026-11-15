@@ -8,7 +8,7 @@ public import NumLean.Scalar.RCOps
 Tier 1. `ComplexOf R C`, `RealScalarOf X R` and `ComplexScalarOf X C` are fieldless classes that
 say which real or complex scalar a type is a space over, so that solvers infer their scalar from
 the space. The instances here are the scalars themselves (`RCOps R K`) and products; the instances
-for tensors are in `NumLean/Data/Tensor/Algebra/ScalarOf.lean`. The operations class `RCOps` is in
+for tensors are in `NumLean/Tensor/Instances/ScalarOf.lean`. The operations class `RCOps` is in
 `NumLean/Scalar/RCOps.lean`.
 -/
 
@@ -38,7 +38,7 @@ and infers its scalar from `X`: `{R : Type} [RealScalarOf X R] [Inner R X]`.
 
 Instances: every real or complex scalar `K` with `RCOps R K` (`Float64`, `Complex64 ↦ Float64`,
 `Float32`, `Complex32 ↦ Float32`, `ℝ`, `ℂ ↦ ℝ`, the generic scalar of a `RealModelOps R Rs`),
-tensors over a storage scalar with a real scalar (`Data/Tensor/Algebra/ScalarOf.lean`, nested
+tensors over a storage scalar with a real scalar (`Tensor/Instances/ScalarOf.lean`, nested
 tensors included) and products whose components agree on `R`. -/
 @[hierarchy_graph algebra_ops]
 class RealScalarOf (X : Type) (R : outParam Type) : Prop

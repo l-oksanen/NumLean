@@ -12,7 +12,7 @@ public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 The bounds of `Tensor.dot`, the matrix-vector product `A *ᵥ x`, the matrix product `A *ᵥ B` and the
 norm `rnorm`, for a tensor of float scalars `R` whose kernels satisfy `LawfulRoundingTensorRingOps`
 (`LawfulRoundingComplexTensorRingOps` for complex scalars). They are stated against the exact
-real images `x.toRealVec` and `A.toRealMatrix` (`Data/Tensor/Algebra/ToRn.lean`), the entrywise
+real images `x.toRealVec` and `A.toRealMatrix` (`Tensor/Algebra/ToRn.lean`), the entrywise
 exact values `toReal` as an `I → ℝ` and a `Matrix I J ℝ` indexed by the tensor's own index types, so
 that the exact Mathlib specifications `A.mulVec x` and `A * B` apply, and for `rnorm` against the
 exact norm `‖toRn x‖` (`‖toCn x‖` over complex scalars).
