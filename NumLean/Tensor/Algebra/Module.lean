@@ -109,7 +109,10 @@ section LawfulRing
 
 variable [LawfulRingOps K]
 
-open scoped Bridge in
+section BridgeLaws
+
+open scoped Bridge
+
 @[simp]
 theorem get_data_add (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x + y).data) :
     ArrayType.get (x + y).data k hk =
@@ -118,7 +121,6 @@ theorem get_data_add (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x + 
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
   simp only [add_def, flat_ofFlat, getElem_tensorAxpy_id, one_mul]
 
-open scoped Bridge in
 @[simp]
 theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x - y).data) :
     ArrayType.get (x - y).data k hk =
@@ -127,26 +129,67 @@ theorem get_data_sub (x y : Tensor X I) (k : Nat) (hk : k < ArrayType.size (x - 
   rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
   simp only [sub_def, flat_ofFlat, getElem_tensorAxpy_id, neg_one_mul, sub_eq_add_neg]
 
-open scoped Bridge in
 @[simp]
 theorem get_data_neg (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size (-x).data) :
     ArrayType.get (-x).data k hk = -ArrayType.get x.data k (lt_size_data_of x hk) := by
   simp only [neg_def, get_data_smul, neg_one_mul]
 
-open scoped Bridge in
 @[simp]
 theorem flatEquiv_add (x y : Tensor X I) : flatEquiv (x + y) = flatEquiv x + flatEquiv y := by
   funext k; simp
 
-open scoped Bridge in
 @[simp]
 theorem flatEquiv_neg (x : Tensor X I) : flatEquiv (-x) = -flatEquiv x := by
   funext k; simp
 
-open scoped Bridge in
 @[simp]
 theorem flatEquiv_sub (x y : Tensor X I) : flatEquiv (x - y) = flatEquiv x - flatEquiv y := by
   funext k; simp
+
+instance instLawfulModuleOps : LawfulModuleOps K (Tensor X I) where
+  mul_smul := by intros; apply data_ext; intros; simp [mul_assoc]
+  one_smul := by intros; apply data_ext; intros; simp
+  smul_zero := by intros; apply data_ext; intros; simp
+  smul_add := by intros; apply data_ext; intros; simp [mul_add]
+  add_smul := by intros; apply data_ext; intros; simp [add_mul]
+  zero_smul := by intros; apply data_ext; intros; simp
+
+@[simp]
+theorem get_data_axpy (a : K) (x y : Tensor X I) (k : Nat)
+    (hk : k < ArrayType.size (Axpy.axpy a x y).data) :
+    ArrayType.get (Axpy.axpy a x y).data k hk =
+      a * ArrayType.get x.data k (lt_size_data_of x hk) +
+        ArrayType.get y.data k (lt_size_data_of y hk) := by
+  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
+  simp only [axpy_def, flat_ofFlat, getElem_tensorAxpy_id, add_comm]
+
+/-- The fused tensor `axpy` computes `a • x + y`; no hypothesis on `X` (entry-wise on the flat
+data, like the other `DataOps` laws). -/
+instance instLawfulAxpy : LawfulAxpy K (Tensor X I) where
+  axpy_eq a x y := by apply data_ext; intros; simp
+
+instance instLawfulAddMonoidOps :
+    @LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
+  add_assoc := by intros; apply data_ext; intros; simp [add_assoc]
+  zero_add := by intros; apply data_ext; intros; simp
+  add_zero := by intros; apply data_ext; intros; simp
+  nsmul_zero := by intros; apply data_ext; intros; simp
+  nsmul_succ := by intros; apply data_ext; intros; simp [add_mul]
+  add_comm := by intros; apply data_ext; intros; simp [add_comm]
+
+instance instLawfulAddGroupOps :
+    @LawfulAddGroupOps (Tensor X I) instAddGroupOps where
+  sub_eq_add_neg := by intros; apply data_ext; intros; simp [sub_eq_add_neg]
+  zsmul_zero := by intros; apply data_ext; intros; simp
+  zsmul_succ := by intros; apply data_ext; intros; simp [add_mul]
+  zsmul_neg := by
+    intros; apply data_ext; intros
+    simp only [zsmul_eq_smul, get_data_smul, get_data_neg, Int.cast_negSucc, Int.ofNat_eq_natCast]
+    push_cast
+    ring
+  neg_add_cancel := by intros; apply data_ext; intros; simp
+
+end BridgeLaws
 
 @[simp]
 theorem getElem_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (xs ys : Tensor X I) (i : I) :
@@ -169,66 +212,20 @@ theorem getElem_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (xs : Tensor X I) (i : 
   intro j h
   simp [HasFlatRepr.LawfulNeg.getComp_neg]
 
-open scoped Bridge in
-instance instLawfulModuleOps : LawfulModuleOps K (Tensor X I) where
-  mul_smul := by intros; apply data_ext; intros; simp [mul_assoc]
-  one_smul := by intros; apply data_ext; intros; simp
-  smul_zero := by intros; apply data_ext; intros; simp
-  smul_add := by intros; apply data_ext; intros; simp [mul_add]
-  add_smul := by intros; apply data_ext; intros; simp [add_mul]
-  zero_smul := by intros; apply data_ext; intros; simp
+instance instAddMonoid : AddCommMonoid (Tensor X I) := Bridge.instAddCommMonoidOfOps
 
-open scoped Bridge in
-@[simp]
-theorem get_data_axpy (a : K) (x y : Tensor X I) (k : Nat)
-    (hk : k < ArrayType.size (Axpy.axpy a x y).data) :
-    ArrayType.get (Axpy.axpy a x y).data k hk =
-      a * ArrayType.get x.data k (lt_size_data_of x hk) +
-        ArrayType.get y.data k (lt_size_data_of y hk) := by
-  rw [get_data_eq_getElem_flat, get_data_eq_getElem_flat, get_data_eq_getElem_flat]
-  simp only [axpy_def, flat_ofFlat, getElem_tensorAxpy_id, add_comm]
+instance instAddCommGroup : AddCommGroup (Tensor X I) := Bridge.instAddCommGroupOfOps
 
-open scoped Bridge in
-/-- The fused tensor `axpy` computes `a • x + y`; no hypothesis on `X` (entry-wise on the flat
-data, like the other `DataOps` laws). -/
-instance instLawfulAxpy : LawfulAxpy K (Tensor X I) where
-  axpy_eq a x y := by apply data_ext; intros; simp
+section BridgeData
 
-open scoped Bridge in
+open scoped Bridge
+
 @[simp]
 theorem getElem_axpy [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
     [HasFlatRepr.LawfulSMul K X Ks] (a : K) (xs ys : Tensor X I) (i : I) :
     (Axpy.axpy a xs ys)[i] = a • xs[i] + ys[i] := by
   rw [LawfulAxpy.axpy_eq, getElem_add, getElem_smul]
 
-open scoped Bridge in
-instance instLawfulAddMonoidOps :
-    @LawfulAddMonoidOps (Tensor X I) instAddMonoidOps where
-  add_assoc := by intros; apply data_ext; intros; simp [add_assoc]
-  zero_add := by intros; apply data_ext; intros; simp
-  add_zero := by intros; apply data_ext; intros; simp
-  nsmul_zero := by intros; apply data_ext; intros; simp
-  nsmul_succ := by intros; apply data_ext; intros; simp [add_mul]
-  add_comm := by intros; apply data_ext; intros; simp [add_comm]
-
-open scoped Bridge in
-instance instLawfulAddGroupOps :
-    @LawfulAddGroupOps (Tensor X I) instAddGroupOps where
-  sub_eq_add_neg := by intros; apply data_ext; intros; simp [sub_eq_add_neg]
-  zsmul_zero := by intros; apply data_ext; intros; simp
-  zsmul_succ := by intros; apply data_ext; intros; simp [add_mul]
-  zsmul_neg := by
-    intros; apply data_ext; intros
-    simp only [zsmul_eq_smul, get_data_smul, get_data_neg, Int.cast_negSucc, Int.ofNat_eq_natCast]
-    push_cast
-    ring
-  neg_add_cancel := by intros; apply data_ext; intros; simp
-
-instance instAddMonoid : AddCommMonoid (Tensor X I) := Bridge.instAddCommMonoidOfOps
-
-instance instAddCommGroup : AddCommGroup (Tensor X I) := Bridge.instAddCommGroupOfOps
-
-open scoped Bridge in
 /-- The sesquilinear `dot` as a sum over the flat coordinates:
 `⟪x, y⟫ = ∑ₖ star xₖ * yₖ`. -/
 theorem dot_eq_sum_data (x y : Tensor X I) :
@@ -238,17 +235,17 @@ theorem dot_eq_sum_data (x y : Tensor X I) :
   refine Finset.sum_congr rfl fun k _ => ?_
   rw [flatEquiv_apply x k, flatEquiv_apply y k]
 
-open scoped Bridge in
 @[simp]
 theorem axpy_zero [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks]
     [HasFlatRepr.LawfulSMul K X Ks] (a : K) (x : Tensor X I) :
     Axpy.axpy a x (0 : Tensor X I) = a • x := by
   rw [LawfulAxpy.axpy_eq]; apply data_ext; intros; simp
 
-open scoped Bridge in
 @[simp]
 theorem dot_zero_right (x : Tensor X I) : x.dot (R := K) (0 : Tensor X I) = 0 := by
   rw [dot_eq_sum_data]; simp
+
+end BridgeData
 
 end LawfulRing
 

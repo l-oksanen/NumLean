@@ -59,7 +59,10 @@ theorem im_eq_zero (x : R) : toReal (RCOps.im x) = 0 := by
 theorem toReal_sqrt (x : R) : toReal (ROps.sqrt x) = Real.sqrt (toReal x) := by
   rw [LawfulROps.sqrt_eq_ofReal, toReal_ofReal]
 
-open scoped Bridge in
+section BridgeHom
+
+open scoped Bridge
+
 /-- `toReal` is a ring homomorphism from `R`, with the field structure of `R` from its ops
 (`Bridge`), to `ℝ`; so `toReal_one`, `toReal_sub`, `toReal_div` follow. -/
 noncomputable def toRealHom : R →+* ℝ where
@@ -73,10 +76,8 @@ noncomputable def toRealHom : R →+* ℝ where
     rw [mul_one, hx, one_mul] at h
     exact h.symm
 
-open scoped Bridge in
 theorem toRealHom_apply (x : R) : toRealHom x = toReal x := rfl
 
-open scoped Bridge in
 /-- `ToReal.ofReal` as a ring homomorphism `ℝ →+* R`, the inverse of `toRealHom`. -/
 noncomputable def ofRealHom : ℝ →+* R where
   toFun := ToReal.ofReal
@@ -87,19 +88,17 @@ noncomputable def ofRealHom : ℝ →+* R where
   map_add' x y := toReal_injective (by
     rw [LawfulRCOps.toReal_add (K := R), toReal_ofReal, toReal_ofReal, toReal_ofReal])
 
-open scoped Bridge in
 theorem ofRealHom_apply (x : ℝ) : ofRealHom x = (ToReal.ofReal x : R) := rfl
 
-open scoped Bridge in
 theorem toReal_one_eq : toReal (1 : R) = 1 := (toRealHom (R := R)).map_one
 
-open scoped Bridge in
 theorem toReal_sub (x y : R) : toReal (x - y) = toReal x - toReal y :=
   map_sub (toRealHom (R := R)) x y
 
-open scoped Bridge in
 theorem toReal_div (x y : R) : toReal (x / y) = toReal x / toReal y :=
   map_div₀ (toRealHom (R := R)) x y
+
+end BridgeHom
 
 /-- In the exact model, `ROps.min a b = -ROps.max (-a) (-b)`. -/
 theorem min_eq_neg_max_neg (a b : R) : ROps.min a b = -ROps.max (-a) (-b) := by
