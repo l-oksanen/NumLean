@@ -11,7 +11,7 @@ public meta import NumLean.Scalar.Internal.Complex32.Algebra
 @[expose] public section
 
 /-!
-Tests for `CopyInto` (`NumLean/Interfaces/CopyInto.lean`, `NumLean/Data/Tensor/CopyInto.lean`).
+Tests for `CopyInto` (`NumLean/Storage/CopyInto.lean`, `NumLean/Data/Tensor/CopyInto.lean`).
 
 The tensor instance copies through `TensorType.copySlice` on the identity layout. Checks: the
 result equals `x` entrywise whatever `dst` holds (NaN included), and a shared `dst` is unchanged

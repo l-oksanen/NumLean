@@ -331,7 +331,7 @@ Generic code takes them as instance arguments, never as hypotheses: `[LawfulRNor
 bounds stated in `rnorm`, `[LawfulRNormInner ℝ X]` where both norms are used. Tests:
 `Tests/LawfulRNorm.lean`.
 
-`CopyInto X` (`NumLean/Interfaces/CopyInto.lean`) has `copyInto x dst = x`: the result reuses
+`CopyInto X` (`NumLean/Storage/CopyInto.lean`) has `copyInto x dst = x`: the result reuses
 `dst`'s buffer when it is exclusive and never reads `dst`. `axpy 1 x (0 • dst)` is not a
 replacement: a NaN in `dst` would survive (`0 * NaN = NaN`), and it costs an extra pass.
 

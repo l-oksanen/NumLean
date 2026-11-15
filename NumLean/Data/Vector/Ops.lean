@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Index.Order
-public import NumLean.Data.Vector.Basic
+public import NumLean.Storage.SetElem
 
 @[expose] public section
 

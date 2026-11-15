@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.CopyInto
+public import NumLean.Storage.CopyInto
 public import NumLean.Interfaces.TensorType
 public import NumLean.Data.Tensor.Basic
 

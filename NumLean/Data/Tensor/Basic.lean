@@ -6,7 +6,7 @@ public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
-public import NumLean.Interfaces.SetElem
+public import NumLean.Storage.SetElem
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType

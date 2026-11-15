@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Vector.Algebra
-public import NumLean.Data.Vector.Basic
+public import NumLean.Storage.SetElem
 public import NumLean.Data.Vector.LayoutMap
 public import NumLean.Data.Vector.Ops
 public import NumLean.Data.Vector.TensorAlgebra

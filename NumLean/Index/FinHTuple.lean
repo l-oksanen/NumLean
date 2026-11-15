@@ -7,7 +7,7 @@ public import NumLean.Index.HTupleLemmas
 public import NumLean.Index.HTupleNotation
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
-public import NumLean.Interfaces.SetElem
+public import NumLean.Storage.SetElem
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Mathlib.Logic.Equiv.Prod
 

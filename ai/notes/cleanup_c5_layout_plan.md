@@ -636,6 +636,12 @@ Workflow-step-build: changed
   `Data/ByteRepr.lean` is deleted, with its `HAND_KEPT` entry; its importer `Data/Buffer/Basic` imports the modules it
   stood for, and the other importers of the moved modules import the replacements that keep their import closure.
 
+- **`Data/Vector/Basic.lean` goes to `Storage/SetElem.lean`.** Its two instances (`SetElem (Vector α n) Nat α …`,
+  `LawfulSetElem (Vector α n) Nat`) sit at the end of `Storage/SetElem.lean`, next to the `Fin n` instances, with the
+  `Init.Data.Vector.{Lemmas,OfFn,Zip}` imports; the trailing empty `namespace Vector` is dropped. `Interfaces/CopyInto.lean`
+  becomes `Storage/CopyInto.lean`. Tier-1 files of `Index/` and `Loop/` import `Storage/SetElem.lean`, which imports only
+  `Lean` and `Init`, so there is no cycle.
+
 ## Phase 5: `Kernel/` and `Tensor/`
 
 Workflow-step-build: changed

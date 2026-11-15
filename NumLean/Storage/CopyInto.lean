@@ -5,6 +5,14 @@ public import NumLean.Meta.HierarchyGraph
 
 @[expose] public section
 
+/-!
+# `CopyInto`: in-place copy
+
+`CopyInto X` provides `copyInto x dst`, which writes `x` into `dst` reusing `dst`'s buffer when it is
+unique. The law `copyInto_eq : copyInto x dst = x` is a field of the class, since it holds for every
+instance, floats included. `CopyInto.byValue` is the plain implementation.
+-/
+
 namespace NumLean
 
 /-- In-place copy: `copyInto x dst` is `x` written into `dst`.

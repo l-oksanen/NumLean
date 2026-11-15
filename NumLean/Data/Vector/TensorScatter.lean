@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Vector.Basic
+public import NumLean.Storage.SetElem
 public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.LayoutLemmas

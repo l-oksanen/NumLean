@@ -1,8 +1,27 @@
 module
 
 public import Lean
+public import Init.Data.Vector.Lemmas
+public import Init.Data.Vector.OfFn
+public import Init.Data.Vector.Zip
 
 @[expose] public section
+
+/-!
+# `SetElem`: functional element update
+
+`SetElem coll idx elem valid` is the update counterpart of `GetElem`: `setElem xs i v h` replaces the
+element at `i` by `v`, and `setElem_valid` says that validity of indices is unchanged by an update.
+`LawfulSetElem` states that a read after an update returns the new value at `i` and the old value
+elsewhere (`getElem_setElem_eq`, `getElem_setElem_ne`).
+
+* Notation: `x[i] := v` in `do` blocks (`x := setElem x i v _`, also `x[i]'h := v`), and the
+  multi-index forms `xs[i, j, k]`, `xs[i, j]?`, `xs[i, j]!`, `xs[i, j]'h`, which index with a tuple.
+* Instances: `SetElem cont (Fin n) elem` from the `Nat` instance of `cont`, and `SetElem`/`LawfulSetElem`
+  for `Vector α n` indexed by `Nat`.
+
+This file imports only `Lean` and `Init`.
+-/
 
 namespace NumLean
 
@@ -101,3 +120,11 @@ macro (priority:=high) x:ident noWs "[" i:term "]" " := " xi:term : doElem => do
 -- a[i] := x
 macro (priority:=high) x:ident noWs "[" i:term "]'" h:term " := " xi:term : doElem => do
   `(doElem| $x:ident := setElem $x $i $xi $h)
+
+instance : SetElem (Vector α n) Nat α (fun _ i => i < n) where
+  setElem xs i x h := xs.set i x h
+  setElem_valid := by intros; simp
+
+instance : LawfulSetElem (Vector α n) Nat where
+  getElem_setElem_eq := by intros; simp [setElem]
+  getElem_setElem_ne := by intros; simp_all [setElem]

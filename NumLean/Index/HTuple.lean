@@ -3,7 +3,7 @@ module
 public import Mathlib.Data.Fin.Basic
 public import Mathlib.Data.List.TakeDrop
 public import Mathlib.Tactic
-public import NumLean.Interfaces.SetElem
+public import NumLean.Storage.SetElem
 
 /-!
 # Hierarchical tuples

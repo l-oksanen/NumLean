@@ -2,7 +2,7 @@ module
 
 public import NumLean.Loop.Fold
 public import NumLean.Loop.Internal.Filter
-public import NumLean.Interfaces.SetElem
+public import NumLean.Storage.SetElem
 public import NumLean.Mathlib.Data.List.Fold
 public import Mathlib.Algebra.Group.Defs
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
