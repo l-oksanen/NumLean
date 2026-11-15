@@ -8,7 +8,7 @@ public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Data.FinHTuple
-public import NumLean.Interfaces.Fold.Lemmas
+public import NumLean.Loop.FoldLemmas
 public import NumLean.Meta.ForAll
 public import NumLean.Meta.GetElemSetElemLinter
 

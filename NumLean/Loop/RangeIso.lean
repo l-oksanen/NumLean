@@ -1,8 +1,16 @@
 module
 
-public import NumLean.Interfaces.Fold.Commute
+public import NumLean.Loop.Internal.Commute
 
 @[expose] public section
+
+/-!
+# Isomorphisms of folded ranges
+
+`Fold.RangeEquiv` (unordered) and `Fold.RangeIso` (order-preserving) between two lawful folded
+ranges, with `refl`, `symm`, `trans` and the `fold_eq*` lemmas. It serves `Fold` in
+`NumLean/Loop/Fold.lean` and the ranges of `NumLean/Loop/Range.lean`.
+-/
 
 namespace NumLean
 

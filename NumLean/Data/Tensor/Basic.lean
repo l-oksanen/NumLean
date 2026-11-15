@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.FinHTuple
 public import NumLean.Interfaces.HasFlatRepr.Basic
-public import NumLean.Interfaces.Fold.Lemmas
+public import NumLean.Loop.FoldLemmas
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Interfaces.SetElem

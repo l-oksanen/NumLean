@@ -5,6 +5,14 @@ public import NumLean.Mathlib.Data.List.Fold
 
 @[expose] public section
 
+/-!
+# Filtered folds
+
+`List.foldl_get_eq_foldl_filter_affectors_vector`: reading one coordinate after a fold equals
+reading it after folding over the entries that affect it. Internal to `Fold` in
+`NumLean/Loop/Fold.lean`.
+-/
+
 namespace List
 
 open Classical in
