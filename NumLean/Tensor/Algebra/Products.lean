@@ -6,6 +6,21 @@ public import NumLean.Algebra.VMul
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
 
+/-!
+# Products of tensors
+
+The `Tensor` operations that call the kernels of `TensorRingOps` on the flat components:
+* `Tensor.dot`, the single `Inner R (Tensor X I)` (`instInnerTensor`), and `Tensor.sum`;
+* the three `*ᵥ` products `vecMatMul`, `matVecMul`, `matMul`, each with its `VMul` instance
+  (vector–matrix, matrix–vector, matrix–matrix), `outer`, the batched products `batchMatMul`,
+  `batchMatMulSharedLeft`, `batchMatMulSharedRight`, and the conjugated products
+  `conjTransposeMatMul` and `matMulConjTranspose`.
+
+Every product writes into a fresh output (`tensorGemvNew`, `tensorGemmNew`), so no destination is
+filled first. The entry formulas (`getElem_matMul`, …) are in `Tensor/Algebra/ProductsLemmas.lean`;
+the products of views are in `Tensor/Algebra/ViewProducts.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tensor
@@ -23,7 +38,7 @@ def dot (x y : Tensor X I) : R :=
 
 /-- The single `Inner R (Tensor X I)`: the computable, sesquilinear `dot`
 (`⟪x, y⟫ = ∑ star xᵢ * yᵢ`, conjugate-linear in `x`, Mathlib's convention). The tensor norm
-(`Ops.lean`) and Mathlib's `InnerProductSpace` (`Lawful.lean`) are built from it. -/
+(`Ops.lean`) and Mathlib's `InnerProductSpace` (`Normed.lean`, `NormedRCLike.lean`) are built from it. -/
 instance instInnerTensor : Inner R (Tensor X I) where
   inner x y := x.dot y
 

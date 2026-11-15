@@ -2,8 +2,6 @@ module
 
 public import NumLean.Tensor.Algebra.NormedRCLike
 
-@[expose] public section
-
 /-!
 # Lemmas of the normed tensors
 
@@ -11,6 +9,8 @@ public import NumLean.Tensor.Algebra.NormedRCLike
 (`dist_getElem_le_dist`, `continuous_getElem`), for `Tensor/Algebra/Normed.lean` and
 `Tensor/Algebra/NormedRCLike.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

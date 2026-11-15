@@ -7,7 +7,7 @@ public import NumLean.Tensor.NDArray
 
 The `@[simp]` equations of `emptyWithCapacity`, `push` and `append`, the failure cases and the
 round trip of the checked conversion `NDArray.toTensor?`, the lemmas about `NDArray.withTensor`, and
-the compatibility of the conversion with `push` and `append` (`Growth`). Tier 2: the definitions and
+the compatibility of the conversion with `push` and `append` (`Growth`). The definitions and
 the characterising statements are in `Tensor/NDArray.lean`.
 -/
 

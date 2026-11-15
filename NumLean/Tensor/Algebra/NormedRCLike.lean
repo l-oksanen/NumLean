@@ -2,8 +2,6 @@ module
 
 public import NumLean.Tensor.Algebra.Normed
 
-@[expose] public section
-
 /-!
 # Normed tensors over a Mathlib `RCLike` scalar
 
@@ -13,7 +11,15 @@ notes of `Tensor/Algebra/Normed.lean`; at `ℝ` it is the `InnerProductSpace` fo
 `instInnerProductSpace`), the instances `instLawfulRNorm` and `instLawfulRNormInner`, and the entry
 formulas `inner_eq_sum_inner : ⟪x, y⟫ = ∑ᵢ ⟪xᵢ, yᵢ⟫`, `inner_eq_sum_star` and
 `norm_eq_sqrt_sum : ‖x‖ = √(∑ᵢ ‖xᵢ‖²)`. The other lemmas are in `Tensor/Algebra/NormedLemmas.lean`.
+
+Instances (here):
+* `instNormedSpaceRCLike`: `NormedSpace K (Tensor X I)` for a Mathlib `RCLike K`;
+* `instInnerProductSpaceRCLike`: `InnerProductSpace K (Tensor X I)`, the one found at `ℝ` and `ℂ`;
+* `instLawfulRNorm`, `instLawfulRNormInner`: the laws of `rnorm` against the scalar's norm and
+  inner product.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

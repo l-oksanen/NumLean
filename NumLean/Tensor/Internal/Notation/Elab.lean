@@ -6,6 +6,16 @@ public meta import NumLean.Tensor.Internal.Notation.Meta
 public import Lean.Elab.Term
 public import Lean.PrettyPrinter.Delaborator
 
+/-!
+# Elaborators of the tensor notation
+
+The syntax `X^[I]` (category `tensor_type_stx`, term `tensor_index%[…]`), `⊞ i => …` and the tensor
+literal `⊞[…]` (category `flat_tensor_lit_stx`) with their elaborators, and the unexpanders and
+delaborators that print `Tensor X I` as `X^[I]`, `Tensor.ofFn` as `⊞ i => …` and `Tensor.ofVector` as
+`⊞[…]`. The forms are documented, with examples, in `Tensor/Notation.lean`; the shared meta helpers
+are in `Tensor/Internal/Notation/Meta.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tensor

@@ -25,6 +25,10 @@ There is no real `var`: every input is complex and its real part is `re (var i)`
 that a tree computes a given function. Like `KernelExpr`, the trees are total by construction
 (`Fin`-indexed `var` and `param`), only real and complex scalars occur, and there are no element
 indices, array reads or `cexp`/`clog`/trigonometry.
+
+The equations of the two `eval`s at each constructor and `isComplexKernel₁_iff`,
+`isRealKernel₁_iff` are in `Kernel/ComplexExprLemmas.lean`; the tactic `compile_kernel` is in
+`Kernel/Compile.lean`.
 -/
 
 @[expose] public section

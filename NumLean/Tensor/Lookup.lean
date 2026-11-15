@@ -7,6 +7,15 @@ public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Mathlib.Data.Nat.All
 
+/-!
+# Packed lookup maps
+
+`LookupMap m n` is a packed `Buffer UInt64` table of `m` entries below `n`, checkable at run time
+(`LookupMap.Valid`, `mk?`), for the non-affine index maps (permutations, gathers) that a `Layout`
+cannot express. `get` reads an entry, `ofFn` and `identity` build tables, and `Tensor.gather`
+(`Tensor/Gather.lean`) uses a map to read a tensor.
+-/
+
 @[expose] public section
 
 namespace NumLean

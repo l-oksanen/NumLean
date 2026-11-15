@@ -4,6 +4,16 @@ public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
 public import NumLean.Tensor.View
 
+/-!
+# Ragged tensors
+
+`Ragged X nValues` is packed CSR data: the `values` of a vector tensor and a `Buffer UInt64` of
+`offsets` that `OffsetsValid` checks at run time (`mk?`). Segment `i` is the run of values from
+`start i` to `finish i`; `segment` reads it as a view of the values, and the segment lemmas (`start_le_finish`,
+`segmentLength`, …) are stated next to the definitions. `Tensor.Bucketed.toRagged`
+(`Tensor/Bucket.lean`) produces ragged tensors.
+-/
+
 @[expose] public section
 
 namespace NumLean

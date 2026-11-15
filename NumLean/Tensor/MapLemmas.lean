@@ -8,7 +8,7 @@ public import NumLean.Interface.Spec.TensorAlgebraFoldl
 /-!
 # Laws of the tensor maps
 
-The entries of `Tensor.map`, `zipWith` and of the complex `cmap`, `czipWith` (`getElem_map`,
+The laws of the maps and reductions of `Tensor/Map.lean`: the entries of `Tensor.map`, `zipWith` and of the complex `cmap`, `czipWith` (`getElem_map`,
 `getElem_zipWith`, `getElem_cmap`, `getElem_czipWith`), their equalities with `Tensor.ofFn`
 (`map_eq_ofFn`, …) and the `Fin.foldl` loops of the reductions (`mapMax_eq_foldl`,
 `mapSum_eq_foldl`, `mapSum_eq_foldl_fin` and the `cmapMax`/`cmapSum` twins), for storages with

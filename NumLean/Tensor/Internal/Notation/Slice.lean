@@ -15,6 +15,15 @@ public meta import NumLean.Index.RangeLemmas
 public meta import NumLean.Tensor.Internal.Notation.Meta
 public meta import Lean
 
+/-!
+# Elaborator of the slice notation
+
+The syntax `x[a:b, i]&` (categories `hrange_axis` and `tensor_slice_axis`, term
+`tensorSliceNotation`) and its elaborator: from the shape of the index type of `x` it builds the
+layout of the slice, and the result is `Tensor.mkView x layout` followed by `View.toInjective`. The
+axis forms are documented, with examples, in `Tensor/Notation.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean

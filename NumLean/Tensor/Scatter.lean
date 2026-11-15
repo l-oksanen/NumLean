@@ -3,6 +3,15 @@ module
 public import NumLean.Tensor.View
 public import NumLean.Interface.TensorScatter
 
+/-!
+# Scatter-add of tensors
+
+`Tensor.scatterAdd src srcMap dst dstMap` adds the entries of `src` read through `srcMap` into
+`dst` at the locations of `dstMap`; the destination layout may be non-injective, and repeated
+locations accumulate in logical traversal order (`TensorScatterAddOps`). `View.scatterAdd` is the
+same for views of vectors.
+-/
+
 @[expose] public section
 
 namespace NumLean

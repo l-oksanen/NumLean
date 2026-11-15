@@ -17,9 +17,7 @@ Importing this module gives every rule (`Kernel/Internal/Compile/Rules.lean` for
 `Kernel/Internal/Compile/ComplexRules.lean` for `ComplexKernelExpr`); the driver is in
 `Kernel/Internal/Compile/Tactic.lean`.
 
-**Callers import `NumLean.Kernel` or `NumLean`**, not this module: the rule procedures run in a
-module only if it meta-imports their module, and `NumLean.Kernel` has the `public meta import`s.
-Otherwise the tactic fails with "Invalid `meta` definition …, `compileLit` is not accessible here".
+Callers import `NumLean.Kernel` or `NumLean`, not this module (the reason is in `Kernel.lean`).
 -/
 
 @[expose] public section
@@ -30,7 +28,7 @@ namespace NumLean
 finding the tree `k` when it is a metavariable. Meant as a default argument,
 `(h : IsKernel₁ k params f := by compile_kernel)`.
 
-The rules of `ai/notes/kernel_map_plan.md` apply:
+The tactic follows these rules:
 1. the body of `f` may use the input variables, numeric literals (`OfNat`, `OfScientific`, and their
    negation, each one `lit`), `+`, `-`, `*`, `/`, unary `-`, and `ROps.abs`, `sqrt`, `exp`, `log`,
    `sin`, `cos`, `min`, `max`, each giving the constructor of that operation;
@@ -53,8 +51,8 @@ the value); `have s := t + t` keeps `![s]`.
 
 It proves the complex predicates `IsComplexKernel₁ k rparams cparams f` (`IsComplexKernel`,
 `IsComplexKernel₂`, `IsRealKernel`, `IsRealKernel₁`) the same way, with the rules of
-`Kernel/Internal/Compile/ComplexRules.lean`, under the same binders; a captured scalar goes to `rparams` or
-`cparams` by its type.
+`Kernel/Internal/Compile/ComplexRules.lean`, under the same binders; a captured scalar goes to
+`rparams` or `cparams` by its type.
 
 It runs with `maxDepth := 1000` (the default 50 would cap the nesting depth of `f`) and without
 closing goals by local hypotheses. The caller's module must import `NumLean.Kernel` or

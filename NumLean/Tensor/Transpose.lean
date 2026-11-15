@@ -2,8 +2,6 @@ module
 
 public import NumLean.Tensor.ViewLemmas
 
-@[expose] public section
-
 /-!
 # The transpose of a matrix tensor
 
@@ -21,6 +19,8 @@ at a real scalar), and the `View` products take the swap view directly.
 The laws hold on every storage, floats included: the logical body of `View.extract` only moves
 entries.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

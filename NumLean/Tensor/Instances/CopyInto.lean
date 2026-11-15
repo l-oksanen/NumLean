@@ -4,6 +4,14 @@ public import NumLean.Storage.CopyInto
 public import NumLean.Interface.TensorType
 public import NumLean.Tensor.BasicLemmas
 
+/-!
+# `CopyInto` for tensors
+
+The instance `CopyInto (Tensor X I)`: `copyInto x dst` is the identity-layout `copySlice` of the flat
+components of `x` into those of `dst` (`copySlice_id_eq`: the result does not depend on `dst`). A
+routine instance for `Tensor/Basic.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tensor

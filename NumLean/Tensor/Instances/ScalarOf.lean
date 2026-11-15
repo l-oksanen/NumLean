@@ -3,6 +3,14 @@ module
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Scalar.ScalarOf
 
+/-!
+# `RealScalarOf` and `ComplexScalarOf` for tensors
+
+The real and complex scalar of a tensor is the real and complex scalar of its storage scalar:
+`Tensor.instRealScalarOf` and `Tensor.instComplexScalarOf`, so that nested tensors reach the scalar
+at the bottom. Routine instances for `Tensor/Basic.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tensor

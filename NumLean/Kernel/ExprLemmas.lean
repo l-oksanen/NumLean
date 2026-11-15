@@ -7,7 +7,7 @@ public import NumLean.Kernel.Expr
 
 The `@[simp]` equations `KernelExpr.eval_*` (each is `rfl`: they restate the clauses of
 `KernelExpr.eval`) and the characterisations `isKernel₁_iff`, `isKernel₂_iff` of `IsKernel₁` and
-`IsKernel₂` by `![v]` and `![a, b]` inputs. Tier 2: the lemmas `simp` uses on kernel trees.
+`IsKernel₂` by `![v]` and `![a, b]` inputs. They serve `Kernel/Expr.lean`: the lemmas `simp` uses on kernel trees.
 -/
 
 @[expose] public section

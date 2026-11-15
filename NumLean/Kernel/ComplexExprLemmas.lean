@@ -7,7 +7,7 @@ public import NumLean.Kernel.ComplexExpr
 
 The `@[simp]` equations `ComplexKernelExpr.eval_*` and `RealKernelExpr.eval_*` (each is `rfl`: they
 restate the clauses of the two `eval` functions) and the characterisations `isComplexKernel₁_iff`,
-`isRealKernel₁_iff` of the unary kernel predicates by `![v]` inputs. Tier 2: the lemmas `simp` uses
+`isRealKernel₁_iff` of the unary kernel predicates by `![v]` inputs. They serve `Kernel/ComplexExpr.lean`: the lemmas `simp` uses
 on complex kernel trees.
 -/
 

@@ -28,8 +28,8 @@ cannot serve both without changing the real API.
 The kernel expression `k`, its parameters (`params`, or `rparams` and `cparams`) and the proof `hk`
 that `k` computes `f` are implicit and default arguments: the `compile_kernel` tactic
 (`NumLean.Kernel`) finds them from the lambda, so `x.map fun v => 2 * ROps.sin v + ROps.exp v`
-needs nothing else. Callers must import `NumLean.Kernel` (or `NumLean`); this module imports it
-publicly. A host storage runs `f` and ignores the kernel expression; the laws mention `f` only
+needs nothing else. This module imports `NumLean.Kernel` publicly, which provides the rules (see
+`Kernel.lean`). A host storage runs `f` and ignores the kernel expression; the laws mention `f` only
 (`LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps`).
 
 The laws are in `Tensor/MapLemmas.lean`.

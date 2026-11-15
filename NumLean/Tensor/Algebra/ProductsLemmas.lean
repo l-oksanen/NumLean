@@ -4,8 +4,6 @@ public import NumLean.Tensor.Algebra.Equiv
 public import NumLean.Tensor.Algebra.Products
 public import NumLean.Tensor.Internal.ProductEntries
 
-@[expose] public section
-
 /-!
 # Entries of the products of tensors
 
@@ -30,6 +28,8 @@ The entry lemmas of the `Tensor` products, in exact arithmetic (`CommRing R` wit
   `getElem_flat_rowMajor_cast`, `getElem_flat_colMajor_cast`) turn the summands into tensor
   entries.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

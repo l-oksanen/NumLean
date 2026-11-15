@@ -3,7 +3,7 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! Entries of a `View` (`NumLean/Data/Tensor/View.lean`): `View.index v j` is the index of `v.data`
+/-! Entries of a `View` (`NumLean/Tensor/View.lean`): `View.index v j` is the index of `v.data`
 that entry `j` of the view reads, and `View.getElem_extract` says `v.extract[j] = v.data[v.index j]`,
 for every element type, when both index types are row-major (`TensorIndexType.RowMajor`).
 `InjectiveView.getElem_set` and `InjectiveView.getElem_set_ne` describe writing through an injective

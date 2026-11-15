@@ -13,9 +13,10 @@ public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.Host.Internal.Buffer
 
-@[expose] public section
-
 /-! # The real action on complex tensors
+
+The instances that complete the entry-wise operations of `Tensor/Algebra/Ops.lean` at complex
+storages.
 
 `SMul R`, `Axpy R` and `Inner R` on every tensor stored in `Buffer K`, for a complex pair `K` over
 its real scalar `R` (`[RCOps R K] [ComplexPairOps R K]`: `Complex64` over `Float64`, `Complex32`
@@ -39,6 +40,8 @@ These operations have no rounding law yet (the rounding laws of the complex scal
 `LawfulRoundingRCOps` in `Rounding/Instances.lean`); the agreement
 with the route through the complex scalar is checked on finite data in
 `Tests/RealOnComplexEval.lean` and `Tests/Complex32Tensor.lean`. -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

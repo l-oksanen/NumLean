@@ -182,7 +182,7 @@ end Tensor
 open Tensor
 
 /-- `I` is a tensor index type of rank `rank`, with the rank given as an input. Use it for lookups at
-a known rank (e.g. `Data/Tensor/View.lean`); `TensorIndexType` is the variant whose rank and shape
+a known rank (e.g. `Tensor/View.lean`); `TensorIndexType` is the variant whose rank and shape
 are `outParam`s inferred from `I`. -/
 class TensorIndexTypeOfRank (I : Type u) (n : outParam Nat) (rank : Rank)
   (shape : outParam (Shape rank)) [IndexType I n] where

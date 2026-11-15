@@ -6,7 +6,8 @@ public meta import Lean
 /-!
 # Meta helpers shared by the tensor notations
 
-`Notation.lean` (`⊞`, tensor literals, `X^[I]`) and `SliceNotation.lean` (`x[a:b, i]&`) both read
+`Internal/Notation/Elab.lean` (`⊞`, tensor literals, `X^[I]`) and `Internal/Notation/Slice.lean`
+(`x[a:b, i]&`) both read
 a tensor type or an index type at elaboration time. The helpers they share are here once:
 
 * `isAtom` recognises an atom of a syntax tree;

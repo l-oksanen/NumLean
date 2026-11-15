@@ -4,15 +4,13 @@ public import NumLean.Tensor.View
 public import NumLean.Tensor.Algebra.ViewProducts
 public import NumLean.Tensor.Algebra.ProductsLemmas
 
-@[expose] public section
-
 /-!
 # View products at `toView` operands
 
 The `View` products `View.vecMatMul` and `View.matVecMul` run the fresh-output gemv kernel
 `tensorGemvNew`, and `View.matMul` and `View.batchMatMul` the fresh-output gemm kernel
 `tensorGemmNew`, at `α = 1` on the
-layouts of their operands (`Data/Tensor/View.lean`). At the identity views
+layouts of their operands (`Tensor/View.lean`). At the identity views
 `x.asView` of tensors they are the `Tensor` products, in exact arithmetic (`[CommRing R]`
 with `LawfulTensorRingOps`):
 
@@ -25,7 +23,7 @@ with `LawfulTensorRingOps`):
 * `getElem_batchMatMul_toView`: the entry formula `∑ j, A[s, i, j] * B[s, j, l]` of the batched
   product `View.batchMatMul`, and `batchMatMul_toView : View.batchMatMul A.asView
   B.asView = A.batchMatMul B`, from it and `getElem_batchMatMul`
-  (`BatchConjMatMul.lean`);
+  (`ProductsLemmas.lean`);
 * `getElem_conjTransposeMatMul_toView`, `getElem_matMulConjTranspose_toView`: the entry formulas
   `∑ j, star A[j, i] * B[j, l]` and `∑ j, A[i, j] * star B[l, j]` of `View.conjTransposeMatMul`
   and `View.matMulConjTranspose`, which read the transposed operand through the swap of its two
@@ -33,7 +31,7 @@ with `LawfulTensorRingOps`):
   `matMulConjTranspose_toView`, the equations with the `Tensor` products
   (`getElem_conjTransposeMatMul`, `getElem_matMulConjTranspose`).
 
-The `Tensor` products (`Algebra/VMul.lean`) call the same kernels, but on their own operand
+The `Tensor` products (`Tensor/Algebra/Products.lean`) call the same kernels, but on their own operand
 layouts (cast row- and column-major layouts instead of the linearized view layouts), which agree
 with these only entrywise; the equations are therefore proved through the entry formulas
 `getElem_tensorGemvNew`/`getElem_tensorGemmNew`, in exact arithmetic. The output position and the sum over
@@ -41,6 +39,8 @@ the summed index type are shared by the six entry formulas (the private
 `getElem_viewGemvOut_eq_sum`, `getElem_viewGemmOutUnit_eq_sum`, `getElem_viewGemmOut_eq_sum`, at
 the tuples `rowMajorTuple i` of the canonical shapes); each proof then only reads the two operands.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor.View
 

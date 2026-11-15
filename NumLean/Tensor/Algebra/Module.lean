@@ -11,8 +11,6 @@ public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Index.UntypedIndex
 public import NumLean.Algebra.Bridge.Ring
 
-@[expose] public section
-
 /-!
 # `Tensor X I` is a module
 
@@ -22,6 +20,8 @@ The exact-arithmetic laws of the entry-wise tensor operations of `Tensor/Algebra
 `instAddMonoid`, `instAddCommGroup`, `instModule` that `Ops.lean` lists, and the flat sum
 formulas `dot_eq_sum_data`, `sum_fin_flat`.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

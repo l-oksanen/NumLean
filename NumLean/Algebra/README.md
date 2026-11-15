@@ -203,7 +203,7 @@ after the scalar class come the operations of the scalar that the solver uses (`
   `Complex32`, `ℂ`);
 - `instRealScalarOfProd`, `instComplexScalarOfProd`: the components must agree on the scalar;
 - `Tensor.instRealScalarOf`, `Tensor.instComplexScalarOf`
-  (`NumLean/Data/Tensor/Algebra/ScalarOf.lean`): read from the storage scalar of the tensor, so
+  (`NumLean/Tensor/Instances/ScalarOf.lean`): read from the storage scalar of the tensor, so
   nested tensors work.
 
 A real space (`Float64^[n]`, `ℝ^[n]`, `Float64`) has no `ComplexScalarOf`, so a complex solver
@@ -232,7 +232,7 @@ is an instance argument and not a parent, so there is no diamond and `FieldOps R
 
 The model also carries the storage conversions `ComplexModelOps.ofRealData`, `reData` and `imData`
 (one pass over the storage, no boxing, no fill), and their tensor wrappers `Tensor.ofReal`,
-`Tensor.re` and `Tensor.im` (`NumLean/Data/Tensor/Algebra/ComplexModel.lean`) with the lemmas
+`Tensor.re` and `Tensor.im` (`NumLean/Tensor/Algebra/RealImag.lean`) with the lemmas
 `Tensor.getElem_ofReal`, `getElem_re` and `getElem_im`.
 
 There is **no real-case instance** `ComplexModelOps R R Rs`. It was measured to slow down and
@@ -265,7 +265,7 @@ hypothesis names its scalar, and the scalar-independent ones carry none.
    `Axpy Float64 Complex64`, `Inner Float64 Complex64`, `Axpy Float32 Complex32`,
    `Inner Float32 Complex32`; on tensors stored in `Buffer K` they are the generic
    `Tensor.instSMulReal`, `Tensor.instAxpyReal`, `Tensor.instInnerReal`
-   (`Data/Tensor/Algebra/RealAction.lean`), which need `ComplexPairOps R K` and so never apply at
+   (`Tensor/Internal/RealAction.lean`), which need `ComplexPairOps R K` and so never apply at
    `K = R`, with the native `Complex64` versions `Tensor.instSMulRealComplex64`,
    `Tensor.instAxpyRealComplex64`, `Tensor.instInnerRealComplex64` chosen first. At `ℂ` the
    instances of Mathlib are used, never a second NumLean one: `SMul ℝ (ℂ^[n])` comes from
@@ -341,7 +341,7 @@ for every instance). `CopyInto.byValue` is the plain implementation, opt-in as a
 instance.
 
 Instances: `instCopyIntoOfRCOps` (scalars), `instCopyIntoProd` (componentwise) and
-`Tensor.instCopyInto` (`NumLean/Data/Tensor/CopyInto.lean`; every storage, one
+`Tensor.instCopyInto` (`NumLean/Tensor/Instances/CopyInto.lean`; every storage, one
 `TensorType.copySlice` on the identity layout, which is one `memcpy` for contiguous `Buffer`
 storage). Tests: `Tests/CopyInto.lean`.
 

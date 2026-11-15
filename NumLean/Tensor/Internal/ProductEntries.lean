@@ -2,16 +2,14 @@ module
 
 public import NumLean.Tensor.Algebra.Products
 
-@[expose] public section
-
 /-!
 # Entries of the fresh-output products at their cast layouts
 
-The fresh-output products of `Algebra/VMul.lean` (`matVecMul`, `vecMatMul`, `matMul`, `batchMatMul`,
+The fresh-output products of `Tensor/Algebra/Products.lean` (`matVecMul`, `vecMatMul`, `matMul`, `batchMatMul`,
 …) cast the output of one `tensorGemvNew`/`tensorGemmNew` call to `Tensor R I`, `Tensor R (I × L)`
 or `Tensor R (S × I × L)`, and pass their operands through cast row-major, column-major or identity
 layouts. This module holds the exact index facts behind their entry lemmas, so that the exact
-entry formulas (`Equiv.lean`, `BatchConjMatMul.lean`) and the rounding bounds
+entry formulas (`Tensor/Algebra/ProductsLemmas.lean`) and the rounding bounds
 (`Rounding/Internal/Products.lean`) read the kernel at the same positions:
 
 * output positions, for indices of the tensor's own index types: `getElem_gemvOut` (entry `i` of
@@ -30,12 +28,14 @@ entry formulas (`Equiv.lean`, `BatchConjMatMul.lean`) and the rounding bounds
 * exact entries, under `[CommRing R] [LawfulTensorRingOps Rs R]`: `getElem_gemvOut_eq_sum`,
   `getElem_gemmOutUnit_eq_sum` and `getElem_gemmOut_eq_sum` compose the output positions with
   `getElem_tensorGemvNew`/`getElem_tensorGemmNew` and write the sum over the summed index type `J`, so that
-  an entry lemma of `Equiv.lean` or `BatchConjMatMul.lean` is this rewrite and one `simp only` with
+  an entry lemma of `ProductsLemmas.lean` is this rewrite and one `simp only` with
   the operand reads.
 
 Only the exact entries need a ring law: the output positions and operand reads hold at float
 scalars (`Rounding/Internal/Products.lean`).
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

@@ -64,7 +64,7 @@ theorem _root_.NumLean.FinHTuple.fromFin_leaf (n : Nat) (j : Fin n) :
   rfl
 
 /-- The one-entry tuple of an index `i : I` of an `IndexType I n`: its flat position `toFin i` as a
-leaf of `FinHTuple h(n)` (the row index the products of `Algebra/VMul.lean` pass to the kernels).
+leaf of `FinHTuple h(n)` (the row index the products of `Tensor/Algebra/Products.lean` pass to the kernels).
 It is `fromFin (toFin i)` (`FinHTuple.fromFin_leaf`); an `abbrev`, so that the anonymous constructor
 it stands for matches it. -/
 abbrev _root_.NumLean.FinHTuple.ofIndex {I : Type*} {n : Nat} [IndexType I n] (i : I) :

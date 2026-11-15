@@ -10,8 +10,6 @@ public import NumLean.Scalar.RCOpsLemmas
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.ROpsLemmas
 
-@[expose] public section
-
 /-!
 # Normed tensors
 
@@ -22,11 +20,19 @@ whose flat coordinates `toRnIsometryEquiv` are an isometry onto `EuclideanSpace 
 (`norm_toRn`, `dist_toRn`). The inner-product laws of `dot` (`star_inner`, `dot_add_left`,
 `dot_smul_left`) and `norm_sq_eq_toReal_re_inner`, `norm_smul_eq` are stated here. The instances
 over a Mathlib `RCLike` scalar (`ℝ`, `ℂ`) are in `Tensor/Algebra/NormedRCLike.lean`, the other
-lemmas in `Tensor/Algebra/NormedLemmas.lean`.
+lemmas in `Tensor/Algebra/NormedLemmas.lean`; the `AddCommGroup` and `Module` instances are in
+`Tensor/Algebra/Module.lean`.
+
+Instances (here):
+* `instLawfulNormedAddGroupOps`: the laws of the norm `rnorm` (`LawfulNormedAddGroupOps`);
+* `instNormedAddCommGroup`: Mathlib's normed group, with `‖x‖ = toReal (rnorm x)`;
+* `instCompleteSpace`: `Tensor X I` is complete;
+* `instNormedSpace`, `instInnerProductSpace`: `NormedSpace` and `InnerProductSpace` over a NumLean
+  real scalar.
 
 ## Design
 
-One source per class (hierarchy cleanup, rule 3): `Inner K (Tensor X I)` is the computable,
+One source per class: `Inner K (Tensor X I)` is the computable,
 sesquilinear `dot` (`Products.lean`, `⟪x, y⟫ = ∑ star xᵢ * yᵢ`), `rnorm x = sqrt (re ⟪x, x⟫)`
 (`Ops.lean`), and Mathlib's `NormedAddCommGroup`, `NormedSpace`, `InnerProductSpace` and
 `CompleteSpace` are built from them through the `NumLean.Bridge` terms: `‖x‖ = toReal (rnorm x)`
@@ -50,6 +56,8 @@ complex one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat 
   `RCLike ℂ` would not do: its metric `‖z - w‖` is not definitionally Mathlib's `dist` on `ℂ`, so
   `InnerProductSpace ℂ` stated over it is not found for Mathlib's `ℂ`.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 
@@ -174,7 +182,7 @@ theorem norm_smul_eq (a : K) (x : Tensor X I) :
   rfl
 
 open scoped Bridge in
-/-- Finite tensors over a lawful scalar are complete (gap N15): `K` is complete
+/-- Finite tensors over a lawful scalar are complete: `K` is complete
 (`LawfulRCOps.complete`), hence so is `ℓ²(Fin (nI * nX), K)`, which `Tensor X I` is isometric to
 through `flatEquiv`. -/
 instance instCompleteSpace : CompleteSpace (Tensor X I) :=
@@ -256,7 +264,7 @@ noncomputable instance instNormedSpace :
       rfl }
 
 open scoped Bridge in
-/-- `InnerProductSpace K` with `inner := dot` (`toInner` is the `VMul.lean` instance) and
+/-- `InnerProductSpace K` with `inner := dot` (`toInner` is the `Products.lean` instance) and
 `K`'s `RCLike` structure `rclikeOfRCOps K`. At `K := ℝ` this is Mathlib's `RCLike ℝ` at instance
 transparency (`ToReal.ofReal` is the identity on `ℝ`); at `ℝ` the instance found is
 `instInnerProductSpaceRCLike`. -/

@@ -3,6 +3,16 @@ module
 public import NumLean.Tensor.Append
 public import NumLean.Tensor.Reshape
 
+/-!
+# Tensors of runtime rank and shape
+
+`NDArray X` stores a rank, a shape and a packed payload whose size is the packed length of that
+shape, for data whose shape is known only at run time. `NDArray.mk?` checks raw storage against a
+shape, `push` and `append` grow it along the leading axis, and `toTensor?`, `withTensor` and
+`toNDArray` convert to and from `Tensor X I` when the shape matches. The `@[simp]` equations and the
+conversion lemmas are in `Tensor/NDArrayLemmas.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean

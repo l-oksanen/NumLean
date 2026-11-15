@@ -6,8 +6,6 @@ public import NumLean.Tensor.MapLemmas
 public import NumLean.Scalar.ROps
 public import NumLean.Scalar.ROpsLemmas
 
-@[expose] public section
-
 /-!
 # The max and min reductions of a nonempty vector tensor
 
@@ -28,6 +26,8 @@ on a device storage and a loop without allocation on a host storage. At floats
 law needs `LawfulROps`. The finite-entry laws are `isFinite_minEntry`, `toReal_minEntry_le_toReal`
 and `exists_toReal_minEntry_eq`, also in `NumLean/Rounding/TensorLemmas.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

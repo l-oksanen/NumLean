@@ -5,6 +5,8 @@ public import NumLean.Tensor.View
 /-!
 # Lemmas about views
 
+The laws of `Tensor/View.lean`:
+
 * `InjectiveView.add_toView`, `add_tensor_toView`, `sub_toView`, `sub_tensor_toView`: the `+` and `-`
   of an injective view with another view or tensor are the ones with its `View`;
 * `View.index`, the index of the data that entry `j` of a view reads, with `data_toView`,

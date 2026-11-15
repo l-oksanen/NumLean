@@ -17,6 +17,10 @@ Design rules:
   element indices, array reads, casts or complex scalars.
 * **Indexed by arity, total.** `var : Fin nvar → _` and `param : Fin nparam → _` make every tree
   well formed by construction, so `eval` is total and there is no `WellFormed` predicate.
+
+The equations of `eval` at each constructor (`eval_add`, …) and `isKernel₁_iff`, `isKernel₂_iff`
+are in `Kernel/ExprLemmas.lean`; the tactic `compile_kernel` that finds the tree of a function is in
+`Kernel/Compile.lean`.
 -/
 
 @[expose] public section

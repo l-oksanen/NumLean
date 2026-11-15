@@ -9,8 +9,6 @@ public import NumLean.Tensor.Algebra.Products
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
 
-@[expose] public section
-
 /-!
 # Entry-wise tensor operations
 
@@ -30,6 +28,8 @@ public import NumLean.Interface.TensorAlgebraLemmas
 * `instAddCommGroup : AddCommGroup (Tensor X I)`
 * `instModule : Module K (Tensor X I)`
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 
@@ -133,7 +133,7 @@ section RCOps
 variable {R : Type} [HasDefaultFlatRepr K Ks] [ROps R] [RCOps R K] [TensorRingOps Ks K]
 
 /-- `rnorm x = sqrt (re ⟪x, x⟫)` with the computable sesquilinear `Inner K (Tensor X I)` (`dot`,
-`VMul.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the
+`Products.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the
 real scalar's `ROps.sqrt`. The single source of the tensor norm: the Mathlib norm is
 `toReal (rnorm x)` (`Tensor/Algebra/Normed.lean`). -/
 instance instRNorm : RNorm (Tensor X I) R where

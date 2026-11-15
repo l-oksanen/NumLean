@@ -36,6 +36,15 @@ the equivalences `equivFun` and `flatEquiv`), the routine lemmas and instances i
 
 `getElem_eq_get`, `getElem_mk`, `getComp_getElem_eq_get` and `setElem_eq_set` are lemmas that the
 proofs below need; they stay here.
+
+Instances (here): `GetElem` and `SetElem` of a `Tensor` at its own index type `I` and, at low
+priority, at an untyped index (`UntypedIndex`). Instances elsewhere:
+* `Tensor/BasicLemmas.lean`: `LawfulSetElem (Tensor X I) I`, `Inhabited (Tensor X I)` (the tensor
+  of `default`) and `ToString (Tensor X I)`;
+* `Tensor/HasFlatRepr.lean`: `HasDefaultFlatRepr` and `HasFlatRepr` of `Tensor X I`, so that a
+  tensor is an element of a tensor;
+* `Tensor/Instances/CopyInto.lean`: `CopyInto (Tensor X I)`;
+* `Tensor/Instances/ScalarOf.lean`: `RealScalarOf` and `ComplexScalarOf` of `Tensor X I`.
 -/
 
 @[expose] public section

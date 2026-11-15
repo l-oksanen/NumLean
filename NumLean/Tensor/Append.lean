@@ -2,8 +2,6 @@ module
 
 public import NumLean.Tensor.BasicLemmas
 
-@[expose] public section
-
 /-!
 # Growing a tensor along its leading axis
 
@@ -16,6 +14,8 @@ the storage.
 The `getElem` lemmas say that the old elements keep their indices (`Fin.castSucc`,
 `Fin.castAdd`) and the new ones are at `Fin.last`, `Fin.natAdd`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 namespace Tensor

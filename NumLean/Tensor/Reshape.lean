@@ -3,8 +3,6 @@ module
 public import NumLean.Tensor.HasFlatRepr
 public import Mathlib.Tactic.Ring
 
-@[expose] public section
-
 /-!
 # Reindexing, reshaping, currying
 
@@ -16,6 +14,8 @@ public import Mathlib.Tactic.Ring
 (`x.uncurry[(i, j)] = x[i][j]`), for every element type `X`; `curry_uncurry` and `uncurry_curry`
 are `rfl` and `@[simp]`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 namespace Tensor

@@ -14,7 +14,7 @@ expression `ComplexKernelExpr`/`RealKernelExpr` (`Kernel/ComplexExpr.lean`). Wit
 `compile_kernel` proves `IsComplexKernel₁ k rparams cparams f`, `IsComplexKernel₂ …` and
 `IsRealKernel₁ …` goals and finds the tree `k` when it is a metavariable.
 
-As for `KernelExpr`, they are structural (rule 4 of `ai/notes/kernel_map_plan.md`):
+As for `KernelExpr`, they are structural (one rule per operation, as in `Kernel/Compile.lean`):
 * one `@[compile_kernel]` theorem per constructor: for the complex sort `var`, `add`, `sub`, `mul`,
   `div`, `neg`, `conj` (`star`) and the crossing `make` (`RCOps.make`, two real subtrees); for the
   real sort the `ROps` operations `add` … `max` and the crossings `re`, `im`, `cabs`
@@ -42,8 +42,7 @@ closed (a `fun c =>`, a `do` loop, `have`, `let`), as for `IsKernel`.
 The rule procedures are short calls of the meta helpers of `Kernel/Internal/Compile/Meta.lean`, shared with
 `Kernel/Internal/Compile/Rules.lean`.
 
-Callers need the `meta` import of this module, which `NumLean.Kernel` provides (see
-`Kernel/Internal/Compile/Rules.lean`).
+Callers import `NumLean.Kernel` or `NumLean`, which meta-import this module (see `Kernel.lean`).
 -/
 
 @[expose] public section

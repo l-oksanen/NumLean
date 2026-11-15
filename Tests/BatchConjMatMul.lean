@@ -10,8 +10,8 @@ public import Tests.Util
 # Batched, shared and conjugate-transpose products
 
 `Tensor.batchMatMul`, `batchMatMulSharedLeft`, `batchMatMulSharedRight`, `conjTransposeMatMul` and
-`matMulConjTranspose` (`Algebra/VMul.lean`) and the `View` products `View.batchMatMul`,
-`View.conjTransposeMatMul` and `View.matMulConjTranspose` (`Data/Tensor/View.lean`).
+`matMulConjTranspose` (`Tensor/Algebra/Products.lean`) and the `View` products `View.batchMatMul`,
+`View.conjTransposeMatMul` and `View.matMulConjTranspose` (`Tensor/View.lean`).
 
 * **Exact arithmetic** (`example`s, checked at elaboration): the entry formulas at `ℝ` and `ℂ`
   by `simp`, the `matrixEquiv` forms of the conjugate-transpose products, and the `View` equalities

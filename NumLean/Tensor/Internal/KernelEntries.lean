@@ -7,9 +7,9 @@ public import NumLean.Interface.Spec.TensorAlgebraFoldl
 /-!
 # Entries of the element-wise kernels, for every kernel class
 
-The facts that the real (`TensorKernelOps`, `Tensor.map`, `mapSum`, …) and the complex
-(`ComplexTensorKernelOps`, `Tensor.cmap`, `cmapSum`, …) kernel files both need, stated without a
-class: a tensor whose `toVector` is `Vector.tensorMap`/`Vector.tensorZip` has the entries of that
+The facts for `Tensor/MapLemmas.lean` that the real (`TensorKernelOps`, `Tensor.map`, `mapSum`, …)
+and the complex (`ComplexTensorKernelOps`, `Tensor.cmap`, `cmapSum`, …) kernel files both need,
+stated without a class: a tensor whose `toVector` is `Vector.tensorMap`/`Vector.tensorZip` has the entries of that
 vector (`getElem_of_toVector_eq_tensorMap`, `getElem_of_toVector_eq_tensorZip`), and the sum of the
 mapped vector at the identity layout of a reindexed tensor is a left fold over `Fin nI`
 (`tensorSum_map_reindex_eq_foldl`).

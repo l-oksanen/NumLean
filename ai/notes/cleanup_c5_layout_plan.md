@@ -960,6 +960,13 @@ Workflow-step-build: changed
   `Tensor/NDArrayLemmas.lean` (tier 2) has the `@[simp]` equations, the failure and round-trip lemmas of `toTensor?`
   (`toNDArray_of_toTensor?_eq_some` with its proof inline: an `Internal` namesake would be an import cycle), the
   `withTensor_*` lemmas and the `Growth` section. Importers import both.
+- **Emptied directories (end of Phase 5).** `NumLean/Data/Tensor/` and `NumLean/Interfaces/Kernel/` are gone, and no `.lean` file
+  imports `NumLean.Data.Tensor*` or `NumLean.Interfaces.Kernel*`. `NumLean/Interfaces/` holds only `README.md` (Phase 7 moves it);
+  `NumLean/Data/` holds only `SmallTensor{,.lean}`, `Sigma.lean`, `Scalars{,.lean}` and `ByteRepr/Native.lean` (Phase 6 moves what is
+  left). Every file under `Kernel/` and `Tensor/` starts with a module docstring before its section line; the tier-1 files list the
+  instances a reader should know (`Tensor/Basic` those of `BasicLemmas`, `HasFlatRepr` and `Instances/`; `Algebra/Normed` and
+  `NormedRCLike` theirs), and the paragraph on the `meta` import of the rule procedures stands once, in `Kernel.lean`. The stale
+  paths of the removed modules were replaced in the READMEs, tests, benchmarks and docstrings.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

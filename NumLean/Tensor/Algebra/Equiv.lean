@@ -7,8 +7,6 @@ public import NumLean.Interface.Host.Internal.TensorAlgebra
 public import NumLean.Tensor.Algebra.Products
 public import NumLean.Tensor.Internal.ProductEntries
 
-@[expose] public section
-
 /-!
 # Entry-coordinate equivalences of tensors
 
@@ -31,6 +29,8 @@ image of `ToRn.lean` to them. The entry lemmas of the products and the `mulVec`/
 lemmas that follow from them (`matrixEquiv_mulVec`, `matrixEquiv_vecMul`, `matrixEquiv_mul`) are in
 `Tensor/Algebra/ProductsLemmas.lean`.
 -/
+
+@[expose] public section
 
 
 namespace NumLean.Tensor

@@ -6,8 +6,6 @@ public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import NumLean.Scalar.ROpsLemmas
 
-@[expose] public section
-
 /-!
 # The exact real image `toRn` of a tensor
 
@@ -44,6 +42,8 @@ model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_sm
   (`open scoped Matrix.EntrywiseOrder`), like the norms `Matrix.Norms.*`. On `I → ℝ`
   `|v|` is Mathlib's, with `Pi.abs_apply`.
 -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

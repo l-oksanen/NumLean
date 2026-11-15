@@ -2,14 +2,14 @@ module
 
 public import NumLean.Scalar.Model
 
-@[expose] public section
-
 /-! # Real embedding, real and imaginary parts of scalar tensors
 
 `Tensor.ofReal : Tensor R I → Tensor K I`, `Tensor.re` and `Tensor.im : Tensor K I → Tensor R I`
 for a complex model `ComplexModelOps R K Ks`: the storage conversions `ofRealData`, `reData`,
 `imData` of the model on the data of the tensor (one pass, no fill), with their laws at `getElem`
 level. -/
+
+@[expose] public section
 
 namespace NumLean.Tensor
 

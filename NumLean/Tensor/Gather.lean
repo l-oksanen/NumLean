@@ -5,6 +5,14 @@ public import NumLean.Tensor.Lookup
 public import NumLean.Interface.TensorType
 public import NumLean.Interface.Host.Internal.TensorType
 
+/-!
+# Gathering tensor entries through a lookup map
+
+`Tensor.gather xs map` is the tensor whose entry `i` is `xs[map.get i]`, for a packed lookup map
+`LookupMap m n` (`Tensor/Lookup.lean`) that need not be affine. It is one `TensorType.copyGather`
+on the flat components, and `getElem_gather` is its entry law.
+-/
+
 @[expose] public section
 
 namespace NumLean

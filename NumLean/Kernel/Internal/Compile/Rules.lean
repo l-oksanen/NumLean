@@ -27,11 +27,7 @@ In order of priority:
 
 The theorem rules and `compileParam` are matched at `.reducible` transparency.
 
-**Callers need a `meta` import.** A rule procedure defined here runs in a module only if that
-module meta-imports this one, directly or through a `public meta import` of a module it imports.
-`NumLean.Kernel` (and so `NumLean`) has `public meta import` of this module, so callers
-import `NumLean.Kernel` or `NumLean`, not the tactic file alone. Otherwise the tactic fails
-with "Invalid `meta` definition …, `compileLit` is not accessible here".
+Callers import `NumLean.Kernel` or `NumLean`, which meta-import this module (see `Kernel.lean`).
 -/
 
 @[expose] public section

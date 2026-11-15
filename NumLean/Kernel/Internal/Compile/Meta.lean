@@ -41,8 +41,8 @@ meta section
 open Qq
 
 open Lean Meta in
-/-- The parameters of a kernel term `e` with input vector `vars` (rule 3 of the plan), sorted by
-type: `types` lists the scalar types of the kernel (`#[K]` for `KernelExpr K`, `#[R, K]` for a
+/-- The parameters of a kernel term `e` with input vector `vars` (the captured scalars of
+`Kernel/Compile.lean`), sorted by type: `types` lists the scalar types of the kernel (`#[K]` for `KernelExpr K`, `#[R, K]` for a
 complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
 The parameters are the maximal subterms, walking `e` left to right, that do not contain `vars`
 and are not literals (`isKernelLiteral`); each is appended to the array of its type. The walk
