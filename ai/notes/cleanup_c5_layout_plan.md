@@ -1196,6 +1196,25 @@ the reason they cannot be checked is recorded.
   regenerated; they import more modules than before, so the closure of each of these three umbrellas grew, and no module
   imports them except through `NumLean`.
 
+- **Tiers and `scripts/lint-layout.sh` (s5).** The script prints the report and exits 0 (2 on a usage error); it is not in
+  the build. The rules are in its header: the tiered topics are `Algebra`, `Scalar`, `Rounding`, `Index`, `Loop`, `Storage`,
+  `Interface`, `Kernel`, `Tensor`, `SmallTensor` and `Algorithms`; `Mathlib/`, `Meta/`, `Tactic/` and the topic umbrellas
+  are not tiered. Tier 3 is a path with an `Internal/` component. Tier 2 is a file named `*Lemmas.lean`, a file under a folder
+  `*Lemmas/`, `Bridge/` or `Instances/`, a file under a folder `Foo/` whose namesake `Foo.lean` has content of its own
+  (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`), and the eight files that are tier 2 without that naming
+  (`Algebra/Equiv`, `Loop/RangeIso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/CExpr`, `Kernel/ComplexCExpr`,
+  `Tensor/Algebra/Module`, `SmallTensor/Module`, `SmallTensor/RealSpec`). Tier 1 is every other file of a tiered topic,
+  `Interface/Spec/*` and listing files such as `Interface/Host.lean` included. Lines are counted as `wc -l`. The proof
+  length of part 3 is a heuristic (the lines after the one on which the statement ends with `:=`, up to the next non-blank
+  line at column 0), so it is a pointer to long proofs and not a measure. The tier-1 file counts agree with the
+  `### Done (Phase N)` records (103 files), and so do the line counts, apart from edits made after the records: `Rounding/`
+  1,567 (record 1,565: `Scalar` and `Interface` +1 each, docstring and path edits of Phases 2 and 4), `Scalar/` 1,634 (1,618:
+  `Integers` +11, the ten `Storage` and `Host` imports that replaced the `Data.Buffer` umbrella in Phase 4 and one more line;
+  `Model` +3, `Real` +1, `AdaptiveFloat` +1: imports and docstrings of Phases 2 to 6), `Interface/` 1,569 (1,566: `TensorKernel`
+  and `ComplexTensorKernel` +1 each, the import of `Kernel/ExprLemmas` in Phase 5; `Host` +1, the import of `NativeKernels` in
+  Phase 7, s1). At the end of s5 tier 1 of the library is 14,435 lines in 103 files; the only tier-1 file over 300 lines is
+  `Index/HTuple.lean` (307, as recorded in Phase 3) and the only tier-2 file over 500 is `Rounding/AlgorithmsLemmas.lean` (502).
+
 ## Downstream imports
 
 Phase 1 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*` and `.agentcall`) for the old modules.
