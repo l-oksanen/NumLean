@@ -1,8 +1,18 @@
 module
 
-public import NumLean.Data.HTuple.Order
+public import NumLean.Index.HTuple.Order
+public import NumLean.Index.Internal.RowMajor
+public import NumLean.Index.RangeLemmas
 
 @[expose] public section
+
+/-!
+# The tactic `get_tensor_elem_tactic`
+
+Proves the bounds of `xs[f i]` from `HTuple` range membership with `grind` and the lemmas tagged
+`grind_htuple_order`, and extends `get_elem_tactic_extensible` with it. The lemmas are in
+`NumLean/Index/HTuple/Order.lean` and `NumLean/Index/RangeLemmas.lean`.
+-/
 
 open Lean Std PRange
 

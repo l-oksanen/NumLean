@@ -1,6 +1,10 @@
 module
 
-public import NumLean.Data.HTuple.Range
+public import NumLean.Index.HTuple.Order
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
+public import NumLean.Index.Internal.GetElemTacticInit
+public import NumLean.Index.Internal.RowMajor
 public import NumLean.Data.RangeEnum
 public import Std.Data.Iterators.Producers.Range
 

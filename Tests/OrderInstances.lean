@@ -2,7 +2,11 @@ module
 
 public import NumLean
 public import NumLean.Index.Instances.Prod
-public import NumLean.Data.HTuple.Order
+public import NumLean.Index.HTuple.Order
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
+public import NumLean.Index.Internal.GetElemTacticInit
+public import NumLean.Index.Internal.RowMajor
 
 @[expose] public section
 

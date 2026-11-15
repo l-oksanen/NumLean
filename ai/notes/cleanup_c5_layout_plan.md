@@ -439,6 +439,13 @@ Workflow-step-build: changed
 - **`HTuple.pushTo`, `pushAllTo` and their `*Rec` functions** (run-time descriptor helpers of the native kernels) are in
   `Index/Internal/Descriptor.lean`; they are not part of the contract of `HTuple`.
 - **`joinEquiv`** is in `Index/HTupleLemmas.lean` (its proof uses `join_split`, `split_join`).
+- **The `grind_htuple_order` tactic files are in `Index/Internal/`** (`GetElemTacticInit.lean`, `GetElemTactic.lean`)
+  for now; Phase 6 moves the tactic code to `Tactic/`. `GetElemTactic.lean` imports `Index/HTuple/Order`,
+  `Index/RangeLemmas` (`mem_rco_mono`) and `Index/Internal/RowMajor`, so the tactic sees the same lemmas as before.
+- **Range membership.** `Range.instMembershipRcoHTuple`, `instMembershipRccHTuple`, `mem_iff_le_lt`, `card` and
+  `linearIndex` are in tier-1 `Index/Range.lean`, which therefore imports `Index/HTuple/Order` (the `≤ₑ` and `<ₑ` of
+  the membership). `Index/HTuple/{Ops,Algebra}.lean` no longer import `Index/Range{,Lemmas}`: they do not use
+  `numel` or the row-major functions, and the import would be a cycle.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).

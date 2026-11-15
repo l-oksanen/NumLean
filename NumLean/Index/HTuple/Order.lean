@@ -1,14 +1,21 @@
 module
 
 public import NumLean.Index.HTuple.Algebra
-public import NumLean.Index.HTuple.Refines
-public import NumLean.Data.HTuple.GetElemTacticInit
-public import NumLean.Index.Range
-public import NumLean.Index.RangeLemmas
-public import NumLean.Mathlib.Data.Nat.Block
+public import NumLean.Index.Internal.GetElemTacticInit
 public import Mathlib.Data.List.Lex
 
 @[expose] public section
+
+/-!
+# Orders on hierarchical tuples
+
+The elementwise order on `HTuple α p` (`elementwiseLT`, `elementwiseLE`, the `ElementwiseOrder`
+instances, notation `<ₑ`, `≤ₑ`), its simp lemmas at leaves, products, `0` and casts, the preorder
+`instElementwiseOrderPreorder`, the comparison with `get`, and the lexicographic and
+colexicographic linear orders. The lemmas are tagged `grind_htuple_order` for the tactic in
+`NumLean/Index/Internal/GetElemTactic.lean`. It serves the wrappers in `NumLean/Index/Order.lean`
+and the range membership in `NumLean/Index/Range.lean`.
+-/
 
 open Lean Std PRange
 
@@ -111,139 +118,6 @@ theorem elementwiseLT_prod [LT α] {p q : Profile}
       x₀ <ₑ y₀ ∧ x₁ <ₑ y₁ := by rfl
 
 end ElwiseSimps
-
-/-- Row-major indices of bounded coordinates are bounded by the shape's cardinality. -/
-theorem rowMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
-    (hi : i <ₑ shape) : i.rowMajorIndex shape < shape.numel := by
-  induction p with
-  | unit =>
-      cases shape
-      cases i
-      simp [rowMajorIndex, numel]
-  | leaf =>
-      cases shape with | leaf shape =>
-      cases i with | leaf i =>
-      simpa [rowMajorIndex, numel] using hi
-  | prod p q hp hq =>
-      cases shape with | prod shape₀ shape₁ =>
-      cases i with | prod i₀ i₁ =>
-      have hidx₀ : i₀.rowMajorIndex shape₀ < shape₀.numel := hp hi.1
-      have hidx₁ : i₁.rowMajorIndex shape₁ < shape₁.numel := hq hi.2
-      simp [rowMajorIndex, numel]
-      have h := Nat.mul_add_lt_mul_of_lt_of_lt_right hidx₀ hidx₁
-      rw [Nat.add_comm, Nat.mul_comm shape₁.numel]
-      exact h
-
-/-- Column-major indices of bounded coordinates are bounded by the shape's cardinality. -/
-theorem colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
-    (hi : i <ₑ shape) : i.colMajorIndex shape < shape.numel := by
-  induction p with
-  | unit =>
-      cases shape
-      cases i
-      simp [colMajorIndex, numel]
-  | leaf =>
-      cases shape with | leaf shape =>
-      cases i with | leaf i =>
-      simpa [colMajorIndex, numel] using hi
-  | prod p q hp hq =>
-      cases shape with | prod shape₀ shape₁ =>
-      cases i with | prod i₀ i₁ =>
-      have hidx₀ : i₀.colMajorIndex shape₀ < shape₀.numel := hp hi.1
-      have hidx₁ : i₁.colMajorIndex shape₁ < shape₁.numel := hq hi.2
-      simp [colMajorIndex, numel]
-      have h := Nat.mul_add_lt_mul_of_lt_of_lt_right hidx₁ hidx₀
-      rw [Nat.add_comm, Nat.mul_comm shape₀.numel, Nat.mul_comm shape₀.numel]
-      exact h
-
-theorem rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
-    (hi : i < shape.numel) : rowMajorUnflatten shape i <ₑ shape := by
-  induction shape generalizing i with
-  | unit => simp [rowMajorUnflatten]
-  | leaf n =>
-      change i < n
-      simpa [HTuple.numel] using hi
-  | prod l r hl hr =>
-      have hi' : i < l.numel * r.numel := by simpa [HTuple.numel] using hi
-      constructor
-      · exact hl (Nat.div_lt_of_lt_mul_comm hi')
-      · exact hr (Nat.mod_lt_of_lt_mul hi')
-
-theorem colMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
-    (hi : i < shape.numel) : colMajorUnflatten shape i <ₑ shape := by
-  induction shape generalizing i with
-  | unit => simp [colMajorUnflatten]
-  | leaf n =>
-      change i < n
-      simpa [HTuple.numel] using hi
-  | prod l r hl hr =>
-      have hi' : i < l.numel * r.numel := by simpa [HTuple.numel] using hi
-      constructor
-      · exact hl (Nat.mod_lt_of_lt_mul (n := r.numel) (by rwa [Nat.mul_comm]))
-      · exact hr (Nat.div_lt_of_lt_mul hi')
-
-theorem rowMajorIndex_rowMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
-    (hi : i < shape.numel) : (rowMajorUnflatten shape i).rowMajorIndex shape = i := by
-  induction shape generalizing i with
-  | unit =>
-      simp only [numel] at hi
-      simp [rowMajorUnflatten, rowMajorIndex]
-      omega
-  | leaf n => simp [rowMajorUnflatten, rowMajorIndex]
-  | prod l r hl hr =>
-      have hi' : i < l.numel * r.numel := by simpa [HTuple.numel] using hi
-      have hdiv : i / r.numel < l.numel := Nat.div_lt_of_lt_mul_comm hi'
-      have hmod : i % r.numel < r.numel := Nat.mod_lt_of_lt_mul hi'
-      simp [rowMajorUnflatten, rowMajorIndex, hl hdiv, hr hmod, Nat.mod_add_div]
-
-theorem colMajorIndex_colMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
-    (hi : i < shape.numel) : (colMajorUnflatten shape i).colMajorIndex shape = i := by
-  induction shape generalizing i with
-  | unit =>
-      simp only [numel] at hi
-      simp [colMajorUnflatten, colMajorIndex]
-      omega
-  | leaf n => simp [colMajorUnflatten, colMajorIndex]
-  | prod l r hl hr =>
-      have hi' : i < l.numel * r.numel := by simpa [HTuple.numel] using hi
-      have hmod : i % l.numel < l.numel :=
-        Nat.mod_lt_of_lt_mul (n := r.numel) (by rwa [Nat.mul_comm])
-      have hdiv : i / l.numel < r.numel := Nat.div_lt_of_lt_mul hi'
-      simp [colMajorUnflatten, colMajorIndex, hl hmod, hr hdiv, Nat.mod_add_div]
-
-theorem rowMajorUnflatten_rowMajorIndex {p : Profile} (shape i : HTuple Nat p)
-    (hi : i <ₑ shape) : rowMajorUnflatten shape (i.rowMajorIndex shape) = i := by
-  induction shape with
-  | unit =>
-      cases i
-      rfl
-  | leaf n =>
-      cases i with | leaf i => simp [rowMajorUnflatten, rowMajorIndex]
-  | prod l r hl hr =>
-      cases i with | prod il ir =>
-      have hir : ir.rowMajorIndex r < r.numel := rowMajorIndex_lt_numel hi.2
-      have hdiv : (ir.rowMajorIndex r + r.numel * il.rowMajorIndex l) / r.numel =
-          il.rowMajorIndex l := by
-        rw [Nat.add_comm, Nat.mul_comm]
-        exact Nat.mul_add_div_of_lt hir
-      simp [rowMajorUnflatten, rowMajorIndex, hdiv, Nat.mod_eq_of_lt hir, hl il hi.1, hr ir hi.2]
-
-theorem colMajorUnflatten_colMajorIndex {p : Profile} (shape i : HTuple Nat p)
-    (hi : i <ₑ shape) : colMajorUnflatten shape (i.colMajorIndex shape) = i := by
-  induction shape with
-  | unit =>
-      cases i
-      rfl
-  | leaf n =>
-      cases i with | leaf i => simp [colMajorUnflatten, colMajorIndex]
-  | prod l r hl hr =>
-      cases i with | prod il ir =>
-      have hil : il.colMajorIndex l < l.numel := colMajorIndex_lt_numel hi.1
-      have hdiv : (il.colMajorIndex l + l.numel * ir.colMajorIndex r) / l.numel =
-          ir.colMajorIndex r := by
-        rw [Nat.add_comm, Nat.mul_comm]
-        exact Nat.mul_add_div_of_lt hil
-      simp [colMajorUnflatten, colMajorIndex, hdiv, Nat.mod_eq_of_lt hil, hl il hi.1, hr ir hi.2]
 
 /-- The elementwise `≤` on tuples is a preorder. Its `<` (`x ≤ y ∧ ¬ y ≤ x`) is not the strict
 elementwise `<ₑ` of the instance above, which requires every leaf to be strictly smaller; `<ₑ` keeps
@@ -467,108 +341,6 @@ attribute [grind_htuple_order =]
   colexLE_iff_mk_le
 
 end Lexicographic
-
-namespace Range
-
-instance instMembershipRccHTuple {α : Type u} [LE α] {p : Profile} :
-    Membership (HTuple α p) (Std.Rcc (HTuple α p)) where
-  mem r idx := r.lower ≤ₑ idx ∧ idx ≤ₑ r.upper
-
-instance instMembershipRcoHTuple {α : Type u} [LE α] [LT α] {p : Profile} :
-    Membership (HTuple α p) (Std.Rco (HTuple α p)) where
-  mem r idx := r.lower ≤ₑ idx ∧ idx <ₑ r.upper
-
-@[grind =, grind_htuple_order =]
-theorem mem_iff_le_lt {p : Profile} [LT α] [LE α]
-    {idx : HTuple α p} {lo hi : HTuple α p} :
-    idx ∈ (lo...hi) ↔ lo ≤ₑ idx ∧ idx <ₑ hi := Iff.rfl
-
-theorem lt_of_mem_zero_range {p : Profile} {ns i : HTuple Nat p}
-    (h : i ∈ ((0 : HTuple Nat p)...ns)) : i <ₑ ns :=
-  (mem_iff_le_lt.mp h).2
-
-@[grind =, grind_htuple_order =]
-theorem mem_rcc_iff {p : Profile} [LE α]
-    {idx : HTuple α p} {lo hi : HTuple α p} :
-    idx ∈ (lo...=hi) ↔ lo ≤ₑ idx ∧ idx ≤ₑ hi := Iff.rfl
-
-@[simp, grind =, grind_htuple_order =]
-theorem mem_zero_iff_lt {p : Profile} {idx shape : HTuple Nat p} :
-    idx ∈ ((0 : HTuple Nat p)...shape) ↔ idx <ₑ shape := by
-  rw [mem_iff_le_lt]
-  exact ⟨fun h => h.2, fun h => ⟨elementwiseLE_zero_nat idx, h⟩⟩
-
-@[simp, grind =, grind_htuple_order =]
-theorem mem_leaf_iff {α : Type u} [LE α] [LT α] {idx lo hi : α} :
-    (HTuple.leaf idx) ∈ ((HTuple.leaf lo)...(HTuple.leaf hi) : Std.Rco (HTuple α .leaf)) ↔
-      idx ∈ (lo...hi : Std.Rco α) := by
-  rw [mem_iff_le_lt, Std.Rco.mem_iff]
-  simp
-
-@[simp, grind =, grind_htuple_order =]
-theorem mem_zero_leaf_iff {idx hi : Nat} :
-    (HTuple.leaf idx) ∈ ((0 : HTuple Nat .leaf)...(HTuple.leaf hi)) ↔ idx < hi := by
-  rw [mem_zero_iff_lt]
-  rfl
-
-@[simp, grind =, grind_htuple_order =]
-theorem mem_prod_iff {α : Type u} [LE α] [LT α] {p q : Profile}
-    {idx₀ lo₀ hi₀ : HTuple α p} {idx₁ lo₁ hi₁ : HTuple α q} :
-    (HTuple.prod idx₀ idx₁) ∈
-      ((HTuple.prod lo₀ lo₁)...(HTuple.prod hi₀ hi₁) : Std.Rco (HTuple α (.prod p q))) ↔
-        idx₀ ∈ (lo₀...hi₀ : Std.Rco (HTuple α p)) ∧
-          idx₁ ∈ (lo₁...hi₁ : Std.Rco (HTuple α q)) := by
-  rw [mem_iff_le_lt]
-  simp only [elementwiseLE_prod, elementwiseLT_prod, mem_iff_le_lt]
-  tauto
-
-@[simp, grind =, grind_htuple_order =]
-theorem mem_zero_prod_iff {p q : Profile}
-    {idx₀ hi₀ : HTuple Nat p} {idx₁ hi₁ : HTuple Nat q} :
-    (HTuple.prod idx₀ idx₁) ∈
-      ((0 : HTuple Nat (.prod p q))...(HTuple.prod hi₀ hi₁)) ↔
-        idx₀ ∈ ((0 : HTuple Nat p)...hi₀) ∧
-          idx₁ ∈ ((0 : HTuple Nat q)...hi₁) := by
-  simp
-
-theorem mem_rco_mono {α : Type u} [Preorder α] {p : Profile}
-    {lo hi lo' hi' idx : HTuple α p} :
-    idx ∈ (lo...hi) → lo' ≤ₑ lo → hi ≤ₑ hi' → idx ∈ (lo'...hi') := by
-  induction p with
-  | unit =>
-      intro _ _ _
-      cases lo
-      cases hi
-      cases lo'
-      cases hi'
-      cases idx
-      exact ⟨True.intro, True.intro⟩
-  | leaf =>
-      intro hmem hlo hhi
-      cases lo with | leaf lo =>
-      cases hi with | leaf hi =>
-      cases lo' with | leaf lo' =>
-      cases hi' with | leaf hi' =>
-      cases idx with | leaf idx =>
-      rw [HTuple.elementwiseLE_leaf] at hlo hhi
-      rw [mem_iff_le_lt, HTuple.elementwiseLE_leaf, HTuple.elementwiseLT_leaf] at hmem ⊢
-      exact ⟨_root_.le_trans hlo hmem.1, _root_.lt_of_lt_of_le hmem.2 hhi⟩
-  | prod p q hp hq =>
-      intro hmem hlo hhi
-      cases lo with | prod lo₀ lo₁ =>
-      cases hi with | prod hi₀ hi₁ =>
-      cases lo' with | prod lo₀' lo₁' =>
-      cases hi' with | prod hi₀' hi₁' =>
-      cases idx with | prod idx₀ idx₁ =>
-      rw [mem_iff_le_lt, HTuple.elementwiseLE_prod, HTuple.elementwiseLT_prod] at hmem ⊢
-      rw [HTuple.elementwiseLE_prod] at hlo hhi
-      have hleft := mem_iff_le_lt.mp (hp (mem_iff_le_lt.2 ⟨hmem.1.1, hmem.2.1⟩) hlo.1 hhi.1)
-      have hright := mem_iff_le_lt.mp (hq (mem_iff_le_lt.2 ⟨hmem.1.2, hmem.2.2⟩) hlo.2 hhi.2)
-      exact ⟨⟨hleft.1, hright.1⟩, ⟨hleft.2, hright.2⟩⟩
-
-attribute [grind_htuple_order →] Nat.lt_of_mem_zero_div
-
-end Range
 
 end HTuple
 

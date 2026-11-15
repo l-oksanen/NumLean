@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.HTuple
+public import NumLean.Index.HTuple.Order
 
 @[expose] public section
 
@@ -11,11 +11,16 @@ For a shape `s : HTuple Nat p`, the rectangle `0...s`:
 * `numel` (the number of its elements), with its run-time body `numelImpl` and `@[csimp]` lemma
   `numel_eq_numelImpl` (they stay with `numel` so that every module compiling `numel` sees it),
 * `rowMajorStride`, `rowMajorIndex`, `rowMajorUnflatten` and the column-major
-  `colMajorStride`, `colMajorIndex`, `colMajorUnflatten`.
+  `colMajorStride`, `colMajorIndex`, `colMajorUnflatten`,
+* the membership `idx ∈ (lo...hi)` and `idx ∈ (lo...=hi)` of the half-open and closed ranges of
+  `HTuple α p` (`Range.instMembershipRcoHTuple`, `Range.instMembershipRccHTuple`,
+  `Range.mem_iff_le_lt`), and for natural tuples `Range.card` and `Range.linearIndex`.
 
-The simp lemmas of `numel` and the identities `rowMajorIndex_eq_dot_rowMajorStride`,
-`colMajorIndex_eq_dot_colMajorStride` are in `NumLean/Index/RangeLemmas.lean`. The bijection proofs of
-the row- and column-major index will be in `NumLean/Index/Internal/RowMajor.lean`.
+The simp lemmas of `numel`, the identities `rowMajorIndex_eq_dot_rowMajorStride`,
+`colMajorIndex_eq_dot_colMajorStride` and the lemmas on membership (`mem_zero_iff_lt`, `mem_prod_iff`,
+`mem_rco_mono`, `card_prod`, `numel_eq_range_card_zero`, …) are in `NumLean/Index/RangeLemmas.lean`.
+The bijection proofs of the row- and column-major index are in
+`NumLean/Index/Internal/RowMajor.lean`.
 -/
 
 namespace NumLean
@@ -109,6 +114,33 @@ projections. -/
   | .leaf, .leaf _ => .leaf i
   | .prod _ _, .prod l r =>
       .prod (colMajorUnflatten l (i % l.numel)) (colMajorUnflatten r (i / l.numel))
+
+variable {α : Type u}
+
+namespace Range
+
+instance instMembershipRccHTuple {α : Type u} [LE α] {p : Profile} :
+    Membership (HTuple α p) (Std.Rcc (HTuple α p)) where
+  mem r idx := r.lower ≤ₑ idx ∧ idx ≤ₑ r.upper
+
+instance instMembershipRcoHTuple {α : Type u} [LE α] [LT α] {p : Profile} :
+    Membership (HTuple α p) (Std.Rco (HTuple α p)) where
+  mem r idx := r.lower ≤ₑ idx ∧ idx <ₑ r.upper
+
+@[grind =, grind_htuple_order =]
+theorem mem_iff_le_lt {p : Profile} [LT α] [LE α]
+    {idx : HTuple α p} {lo hi : HTuple α p} :
+    idx ∈ (lo...hi) ↔ lo ≤ₑ idx ∧ idx <ₑ hi := Iff.rfl
+
+/-- Cardinality of a half-open natural tuple range. -/
+@[inline] def card : {p : Profile} → HTuple Nat p → HTuple Nat p → Nat
+  | _, lo, hi => (hi - lo).numel
+
+/-- Row-major linear index inside a natural tuple range, with the rightmost coordinate fastest. -/
+@[inline] def linearIndex : {p : Profile} → HTuple Nat p → HTuple Nat p → HTuple Nat p → Nat
+  | _, lo, hi, idx => (idx - lo).rowMajorIndex (hi - lo)
+
+end Range
 
 end HTuple
 

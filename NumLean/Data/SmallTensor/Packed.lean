@@ -1,7 +1,11 @@
 module
 
 public import NumLean.Data.SmallTensor.Basic
-public import NumLean.Data.HTuple.Order
+public import NumLean.Index.HTuple.Order
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
+public import NumLean.Index.Internal.GetElemTacticInit
+public import NumLean.Index.Internal.RowMajor
 public import NumLean.Interfaces.ArrayType
 
 /-!

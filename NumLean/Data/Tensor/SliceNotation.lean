@@ -1,7 +1,10 @@
 module
 
 public import NumLean.Data.Tensor.View
-public import NumLean.Data.HTuple.GetElemTactic
+public import NumLean.Index.Internal.GetElemTactic
+public import NumLean.Index.HTuple.Order
+public import NumLean.Index.Internal.GetElemTacticInit
+public import NumLean.Index.Internal.RowMajor
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas
 public meta import NumLean.Index.HTupleNotation
