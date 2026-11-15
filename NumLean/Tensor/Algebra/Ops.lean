@@ -11,6 +11,26 @@ public import NumLean.Interface.TensorAlgebraLemmas
 
 @[expose] public section
 
+/-!
+# Entry-wise tensor operations
+
+`0`, `1`, `+`, `-`, `•`, `-·`, `axpy` on `Tensor X I`, computed on the flat storage through the
+`TensorRingOps` kernels of the storage scalar `K` (`zero_def`, `add_def`, …), the operation classes
+`AddMonoidOps`, `AddGroupOps`, `NormedAddMonoidOps`, `NormedAddGroupOps`, and the norm
+`rnorm x = sqrt (re ⟪x, x⟫)` (`rnorm_def`). The normed instances are in `Tensor/Algebra/Normed.lean`.
+
+`Tensor X I` is a module: in exact arithmetic (`[LawfulRingOps K] [LawfulTensorRingOps Ks K]`;
+`[CommRing K]` for `Module`), `Tensor/Algebra/Module.lean` builds, with the entry laws
+(`getElem_add`, `getElem_smul`, …):
+* `instLawfulModuleOps : LawfulModuleOps K (Tensor X I)`
+* `instLawfulAxpy : LawfulAxpy K (Tensor X I)`
+* `instLawfulAddMonoidOps : LawfulAddMonoidOps (Tensor X I)`
+* `instLawfulAddGroupOps : LawfulAddGroupOps (Tensor X I)`
+* `instAddMonoid : AddCommMonoid (Tensor X I)`
+* `instAddCommGroup : AddCommGroup (Tensor X I)`
+* `instModule : Module K (Tensor X I)`
+-/
+
 namespace NumLean.Tensor
 
 open Tensor TensorRingOps
@@ -115,7 +135,7 @@ variable {R : Type} [HasDefaultFlatRepr K Ks] [ROps R] [RCOps R K] [TensorRingOp
 /-- `rnorm x = sqrt (re ⟪x, x⟫)` with the computable sesquilinear `Inner K (Tensor X I)` (`dot`,
 `VMul.lean`; `⟪x, x⟫` is real and nonnegative) and the real part `RCOps.re`; the square root is the
 real scalar's `ROps.sqrt`. The single source of the tensor norm: the Mathlib norm is
-`toReal (rnorm x)` (`Data/Tensor/Algebra/Lawful.lean`). -/
+`toReal (rnorm x)` (`Tensor/Algebra/Normed.lean`). -/
 instance instRNorm : RNorm (Tensor X I) R where
   rnorm x := ROps.sqrt (RCOps.re (K := K) (inner K x x))
 

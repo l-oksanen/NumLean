@@ -2,7 +2,7 @@ module
 
 public import NumLean.Algebra.Module
 public import NumLean.Algebra.Normed
-public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Tensor.Algebra.NormedLemmas
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Interface.ArrayType

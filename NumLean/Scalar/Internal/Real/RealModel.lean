@@ -2,7 +2,7 @@ module
 
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
-public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Tensor.Algebra.NormedLemmas
 public import NumLean.Scalar.Model
 public import NumLean.Interface.Host.Internal.TensorKernel
 public import NumLean.Interface.Host.Internal.TensorType

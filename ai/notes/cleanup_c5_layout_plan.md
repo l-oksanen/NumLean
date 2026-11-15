@@ -914,6 +914,22 @@ Workflow-step-build: changed
 - **`Tensor/Algebra/` moves.** `VMul` → `Algebra/Products`, `Ops` and `ToRn` keep their names, `ComplexModel` → `Algebra/RealImag`
   (`ofReal`, `re`, `im`). `ScalarOf` (two routine instances) is tier 2 in `Tensor/Instances/ScalarOf`; `RealAction` (the real
   action of a complex tensor, with its `unsafe` loop) and `ProductEntries` are tier 3 in `Tensor/Internal/`.
+- **`Data/Tensor/Algebra/Lawful.lean` cut (A11).** Four ways, by whole declarations in order, the import chain
+  `Module` → `Normed` → `NormedRCLike` → `NormedLemmas`: `Tensor/Algebra/Module.lean` (tier 2, 279 lines: the entry and
+  flat-data laws of `0`, `1`, `+`, `-`, `•`, `axpy`, the instances `instLawfulModuleOps`, `instLawfulAxpy`,
+  `instLawfulAddMonoidOps`, `instLawfulAddGroupOps`, `instAddMonoid`, `instAddCommGroup`, `instModule`, which the module
+  docstring of the tier-1 `Ops.lean` lists one per line (rule 4), `dot_eq_sum_data`, `axpy_zero`, `dot_zero_right`,
+  `sum_fin_flat`); `Tensor/Algebra/Normed.lean` (tier 1, 283 lines: sections `Normed` and `NormedReal`, the normed,
+  complete, `NormedSpace` and `InnerProductSpace` instances over a NumLean scalar, `toRn_*`, `norm_toRn`,
+  `toRnIsometryEquiv`, with the private helpers; the 'Normed tier' design comment is its module docstring);
+  `Tensor/Algebra/NormedRCLike.lean` (a second tier-1 file, 122 lines, cut by topic because one normed file would have
+  about 370 lines: the instances over a Mathlib `RCLike` scalar, `instLawfulRNorm`, `instLawfulRNormInner`,
+  `inner_eq_sum_inner`, `inner_eq_sum_star`, `norm_eq_sqrt_sum`); `Tensor/Algebra/NormedLemmas.lean` (tier 2: `dot_zero_left`,
+  the two `toRnIsometryEquiv` simp lemmas, `dist_getElem_le_dist`, `continuous_getElem`). Instance bodies and their order
+  are unchanged (`instInnerProductSpaceRCLike` is still the one found at `ℝ` and `ℂ`); a declaration dump of the old module
+  equals that of the four, apart from the auxiliary `_proof_1` names. `Module` imports only the algebra modules, `Normed`
+  the analysis ones. The importers (`Data/Tensor/Algebra/Equiv`, `Scalar/Model`, `Scalar/Internal/Real/RealModel`,
+  `Tests/Axpy` with its `public meta import`) import `NormedLemmas`, the top of the chain; closures checked by script.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

@@ -6,7 +6,7 @@ public import NumLean
 
 /-!
 Tests for the `LawfulRNorm` and `LawfulRNormInner` instances at tensors
-(`NumLean/Data/Tensor/Algebra/Lawful.lean`).
+(`NumLean/Tensor/Algebra/NormedRCLike.lean`).
 -/
 
 namespace NumLean.Tests.LawfulRNormTests

@@ -3,7 +3,7 @@ module
 public import NumLean
 public meta import NumLean.Scalar.Internal.Float64.RealModel
 public meta import NumLean.Tensor.Algebra.Ops
-public meta import NumLean.Data.Tensor.Algebra.Lawful
+public meta import NumLean.Tensor.Algebra.NormedLemmas
 public import Tests.Util
 public meta import Tests.Util
 

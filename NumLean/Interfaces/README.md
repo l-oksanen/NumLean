@@ -120,7 +120,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     real images) are in [Coordinates](#coordinates). The flat API (`getElem_flat`, its converse
     `get_data_eq_getElem_flat`, `equivFun`, `flatEquiv`, `flatEquiv_apply`) is in `Basic.lean`; the
     norm and inner-product instances (`instLawfulRNorm`, `instLawfulRNormInner`) are in
-    `Algebra/Lawful.lean`. `x[i] := row` on a tensor of tensors is one `ArrayType.copyRange` of the
+    `Algebra/NormedRCLike.lean`. `x[i] := row` on a tensor of tensors is one `ArrayType.copyRange` of the
     row into the storage. A `View` product at identity views is the `Tensor` product
     (`View.vecMatMul_toView`, `matVecMul_toView`, `matMul_toView` in
     `Algebra/ViewMatMul.lean`), and likewise `View.batchMatMul_toView`,
@@ -692,7 +692,7 @@ the before/after listing is in `ai/notes/tensor_equivalences_plan.md`):
     `toRn_fromRn`, `fromRn_toRn`: `ROps K`, `LawfulROps K`). File: `Algebra/ToRn.lean`.
   - `toRnIsometryEquiv`: `toRn` as an `≃ᵢ`, with inverse `fromRn`. Instance arguments: `ROps K`,
     `ToReal K`, `LawfulROps K`, `TensorRingOps Ks K`, `LawfulTensorRingOps Ks K`. File:
-    `Algebra/Lawful.lean`.
+    `Algebra/Normed.lean`.
   - `toCn`: `toRn` through `RCOps.toComplex`, in `EuclideanSpace ℂ (Fin (nI * nX))`. Instance
     arguments: `RCOps R K`, `ToReal R`. File: `Algebra/ToRn.lean`.
   - `toRealVec`, `toRealMatrix`: the entries `toReal x[i]`, `toReal A[i, j]` as `I → ℝ` and

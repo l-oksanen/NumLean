@@ -19,8 +19,9 @@ first.
 relies on these). Instance search always takes it for `RCOps ?R ℂ` (it is tried before the generic
 `instRCOpsOfRCLike`, and an answer of the same type is never revisited), so its laws are stated
 here: with them `ℂ^[I]` gets the tensor norm, `NormedAddCommGroup`, `CompleteSpace` and, with
-Mathlib's `RCLike ℂ`, `InnerProductSpace ℂ` (`Data/Tensor/Algebra/Lawful.lean`). The map `toReal`
-and all laws not mentioning the order, `make`, `algebraMap` or the complex functions are those of
+Mathlib's `RCLike ℂ`, `InnerProductSpace ℂ` (`Tensor/Algebra/Normed.lean`, `NormedRCLike.lean`).
+The map `toReal` and all laws not mentioning the order, `make`, `algebraMap` or the complex
+functions are those of
 `instRCOpsOfRCLike`.
 
 Other modules that complete the scalar `ℝ`:

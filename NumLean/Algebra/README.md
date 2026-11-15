@@ -114,7 +114,7 @@ for a submodule `s`, …) then explores the NumLean hierarchy, often until a hea
 downstream files cannot fix this with `attribute [-instance]`. The bridges exist to show that the
 `*Ops`/`ToReal`/`Lawful*Ops` split is faithful to mathlib (see the `example … = inst := rfl`
 round trips next to each bridge), not for global instance search. Generic code that needs mathlib
-structure should take mathlib hypotheses directly, as `Data/Tensor/Algebra/Lawful.lean` does with
+structure should take mathlib hypotheses directly, as `Tensor/Algebra/Module.lean` does with
 `[CommRing K]`; concrete NumLean types build their mathlib instances by applying a bridge as a term
 (`instAddCommGroup := Bridge.instAddCommGroupOfOps`). `Tests/InstanceSearchBoundary.lean` checks
 that such failing searches stay fast.
@@ -319,7 +319,7 @@ They live in `NumLean/Algebra/Normed.lean` (the classes) and `NumLean/Algebra/No
 (the consequences), separate from `Algebra/{Group,Ring,Field,Module}.lean`. Consequences: `LawfulRNorm.rnorm_zero`, `LawfulRNorm.rnorm_neg`,
 `LawfulRNorm.rnorm_nonneg`.
 
-Instances (`NumLean/Data/Tensor/Algebra/Lawful.lean`): `Tensor.instLawfulRNorm` for every tensor
+Instances (`NumLean/Tensor/Algebra/NormedRCLike.lean`): `Tensor.instLawfulRNorm` for every tensor
 over an `[RCLike K]` storage scalar (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`,
 `ℂ^[I]`; its `Module ℝ` and `IsScalarTower ℝ K` arguments are the tensor's own at `ℝ` and
 Mathlib's `Module.complexToReal` at `ℂ`; `rnorm x = ‖x‖` is `rfl`), and

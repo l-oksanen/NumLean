@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Algebra.Lawful
+public import NumLean.Tensor.Algebra.NormedLemmas
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Interface.Host.Internal.TensorAlgebra

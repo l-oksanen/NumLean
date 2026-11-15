@@ -23,7 +23,7 @@ coordinates; the inverse laws `toRn_fromRn`, `fromRn_toRn` need `LawfulROps` and
 `ToReal` (and `RCOps` for `toCn`), so finite-precision bounds
 (`Rounding/Tensor.lean`) state their exact reference value with them. In the exact
 model `toRn` is an isometric linear bijection (`norm_toRn`, `toRn_add`, `toRn_smul`,
-`toRnIsometryEquiv` in `Data/Tensor/Algebra/Lawful.lean`).
+`toRnIsometryEquiv` in `Tensor/Algebra/Normed.lean`).
 
 * `toRn_apply` and `toCn_apply` read the coordinates of `toRn`, `toCn` off `flatEquiv`
   (`flatEquiv_apply` relates them to the entries `x.flat[k]` of the flat view);
