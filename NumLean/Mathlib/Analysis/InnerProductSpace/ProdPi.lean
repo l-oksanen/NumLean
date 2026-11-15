@@ -7,7 +7,10 @@ public import Mathlib.Analysis.InnerProductSpace.Basic
 
 Mathlib has `Inner` only on `WithLp 2 (E × F)` and `WithLp 2 (ι → E)`, so NumLean owns these two
 instances: `instInnerProd` on `E × F` and `instInnerPi` on `ι → E`, both the sum of the component inner
-products, with their `_def` lemmas `inner_prod_def` and `inner_pi_def`; the file imports only Mathlib. They are written with projections, not pattern matches, so that they
+products, with their `_def` lemmas `inner_prod_def` and `inner_pi_def`; the file imports only Mathlib. Mathlib is
+reused wherever it has an instance (`Prod`'s `Add`, `Zero`, `Neg` and `SMul`, the restriction of scalars from
+`ℂ`, `Inner ℝ ℝ`); where it has none, NumLean owns exactly one: these two and `instRNormProd`
+(`Algebra/Instances/Prod.lean`). They are written with projections, not pattern matches, so that they
 unfold on variables. The binders are the weakest that state them: `[Add K]` for the product,
 `[AddCommMonoid K]` for pi.
 -/

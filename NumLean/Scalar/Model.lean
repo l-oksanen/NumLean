@@ -25,6 +25,10 @@ storage `Ks` of `K`, the tensor operations and the complex kernels. `LawfulRealM
 `LawfulComplexModelOps` carry the laws that floats break.
 The instances are listed in `Scalar/{Float64,Float32,Complex64,Complex32,Real}.lean`.
 
+The model bundles fill their fields from existing instances and never write an operation again:
+`RealModelOps.toAxpy := inferInstance` (so `Axpy R R` holds for every `[RealModelOps R Rs]`), and the `smul`
+field of `RCOps` takes the `SMul` instance of the scalar.
+
 Code that stores complex scalars in tensors (a Hessenberg matrix `K^[k + 1, k]`, the Givens rotations of
 GMRES) takes the complex model next to the real one,
 `{R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]`, after which `K^[m, n]` needs no

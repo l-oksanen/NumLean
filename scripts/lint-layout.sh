@@ -370,6 +370,8 @@ sub agents_text {
 ## Conventions
 
 - Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
+- Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
+- Style: write full types, do not make class bundles `abbrev`s, put `\@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `\@[expose]` like the neighbouring files.
 
 ## Trusted run-time code
 

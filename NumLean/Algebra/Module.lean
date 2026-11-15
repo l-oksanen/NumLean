@@ -11,6 +11,10 @@ exactly `SMul K X`. `LawfulModuleOps` records the laws of that action; `Axpy` is
 `a • x + y` (data only) and `LawfulAxpy` states what it computes.
 The Mathlib `Module` bridges are in `NumLean/Algebra/Bridge/Algebra.lean`.
 
+The operations of a vector space `X` are mixins, one instance per (operation, scalar, type). The ones that
+depend on the scalar are `SMul K X`, `Axpy K X` and `Inner K X`; the ones that do not are `AddGroupOps X` and
+`RNorm X R`, where `R`, the real scalar, is an `outParam`. There is no further bundled data class.
+
 There is no `VectorSpaceOps` (normed-module) class that bundles the operations of a vector space. A bundle,
 including a `class abbrev`, is an ordinary structure class whose parent projections are instances, and the
 scalar is not determined by `AddGroupOps X`: with `[VSOps Float64 X] [VSOps Complex64 X]` in scope,

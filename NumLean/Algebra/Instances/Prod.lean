@@ -116,7 +116,10 @@ the ring tier `LawfulNormedRingOps` (`Algebra/Normed.lean`) extends it and adds 
 while Mathlib's `‖·‖` stays the max norm, which gives only the topology, so the two differ on products.
 The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` give a max-norm
 `NormedAddGroupOps ℝ (A × B)`. The default-priority instances below hide it from instance search;
-it is still reachable as the term `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.
+it is still reachable as the term `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`. At `ℝ × ℝ`,
+`rnorm (3, 4) = 5` but `‖(3, 4)‖ = 4`. So `toReal (rnorm x) = ‖x‖` holds on scalars and tensors but not on
+products, where `toReal (rnorm x) = ‖x‖₂` (`LawfulRNormInner.rnorm_eq_norm₂`, at the product instance and,
+for tensors, `Tensor.instLawfulRNormInner`).
 -/
 
 /- Component instances before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by the
