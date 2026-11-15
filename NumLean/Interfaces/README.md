@@ -56,14 +56,14 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
 
 ### Layers
 
-  - **`ByteRepr X n`** (`NumLean/Interfaces/ByteRepr.lean`): a static encoding of `X` in `n` bytes
+  - **`ByteRepr X n`** (`NumLean/Storage/ByteRepr.lean`): a static encoding of `X` in `n` bytes
     with an alignment `align`. `read`/`write` take a `Nat` byte offset, `uread`/`uwrite` a `USize`
     byte offset (the fast paths; `uread_eq`/`uwrite_eq` tie them to the `Nat` versions). The laws
     are `read_write` (read-after-write), `getElem?_write_of_disjoint` (frame), `size_write` and
     `read_congr_offset` (the encoding does not depend on the offset), and only in the
     read-after-write direction: there is no `write (read bs) = bs`, because padding bytes and `NaN`
     payloads are not preserved. Instances: `UInt8/16/32/64`, `Int8/16/32/64`, `Float64`, `Float32`
-    (`NumLean/Data/ByteRepr/Scalars.lean`), `Complex64`, `Complex32`, `Uninitialized k` (`k` padding
+    (`NumLean/Storage/Internal/ByteReprScalars.lean`), `Complex64`, `Complex32`, `Uninitialized k` (`k` padding
     bytes, reads `()`), and products with C layout and explicit padding: each field sits at a
     multiple of its alignment and the size is padded to the largest alignment (`Float64 × Int8` is
     16 bytes, `Float32 × Int8` is 8; `Tests/ByteRepr.lean`). An encoding through another type is
@@ -88,7 +88,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     elements; the value does not change) and `copyRange` (replace a run of `dst` by a run of `src`,
     with the law `toArray_copyRange`).
   - **Packed integer arrays** are `Buffer UInt8/16/32/64` and `Buffer Int8/16/32/64`: the `ByteRepr`
-    instances are in `NumLean/Data/ByteRepr/Scalars.lean`, the `ArrayType` instance is the generic
+    instances are in `NumLean/Storage/Internal/ByteReprScalars.lean`, the `ArrayType` instance is the generic
     one of `NumLean/Data/Buffer/ArrayType.lean`, and their tensors (`UInt64^[n]` and so on) come
     through the `HasDefaultFlatRepr` instances of `NumLean/Scalar/Integers.lean`. NumLean has
     no `*Array` scalar types of its own (`USizeArray`, `Int32Array` and `Int64Array` were removed;
@@ -340,9 +340,10 @@ assumption that makes it sound. The ones that reinterpret or trust:
   - `Bytes.allocUninit`, `Bytes.unshareUninit` (uninitialised bytes; the caller writes every byte
     before reading), `Bytes.unboxIndex` and `Bytes.ltSizeDiv` (index unboxing after a size check),
     all in `NumLean/Data/ByteRepr/Native.lean`.
-  - The `lcProof` bodies (`grep -rl lcProof NumLean` lists exactly the seventeen files below, besides
+  - The `lcProof` bodies (`grep -rl lcProof NumLean` lists exactly the eighteen files below, besides
     this README): `USize` offsets and indices, and sizes, are taken as in bounds. In
-    `NumLean/Interfaces/ByteRepr.lean` (`ureadElemImpl`/`uwriteElemImpl`, the product `Impl`s),
+    `NumLean/Storage/Internal/ByteReprElem.lean` (`ureadElemImpl`/`uwriteElemImpl`),
+    `NumLean/Storage/Internal/ByteReprProd.lean` (the product `Impl`s),
     `NumLean/Data/Buffer/Basic.lean`, `NumLean/Data/Buffer/InPlace.lean`,
     `NumLean/Data/ArrayType/StridedTensorType.lean`,
     `NumLean/Data/ArrayType/StridedTensorAlgebra.lean`,

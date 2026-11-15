@@ -29,7 +29,6 @@ declare -A HAND_KEPT=(
     [NumLean/Data/Tensor/Algebra.lean]="omits ViewMatMul"
     [NumLean/Data/Vector.lean]="lists Vector.TensorAlgebra.* and Vector.TensorType.CopyGather, which sit below their own umbrellas"
     [NumLean/Data/Buffer.lean]="omits Buffer.TensorKernel: import cycle, documented in Buffer/TensorKernel.lean"
-    [NumLean/Data/ByteRepr.lean]="imports Interfaces.ByteRepr from outside its directory"
     [NumLean/Meta/Visualize.lean]="omits Visualize.JavaScript"
 )
 

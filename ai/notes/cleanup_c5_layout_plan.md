@@ -621,6 +621,20 @@ Workflow-step-build: changed
 - **Importers of the old module** (`Data/SmallTensor/Packed`, `Data/Buffer/ArrayType`, `Data/Buffer/InPlace`,
   `Data/Tensor/Basic`, `Scalar/Model`, `Interfaces/HasFlatRepr/Basic`, `Tests/ArrayType`) import all three new modules, so
   that their import closure and the `Array` instance stay visible.
+- **`ByteRepr` is split in `Storage/`.** Tier 1 `Storage/ByteRepr.lean` has the class, `byteSize`, `alignOf`, `roundUp`
+  with `roundUpImpl` and the `@[csimp]` lemma `roundUp_eq_roundUpImpl` (the csimp stays in tier 1, like `numel`'s in
+  Phase 3, because it must be visible wherever `roundUp` is compiled), `Uninitialized` and the builder `ofEquiv`;
+  tier 2 `Storage/ByteReprLemmas.lean` has `size_uwrite`, `read_congr`, `read_eq_of_offset_eq`, `read_write_of_disjoint`
+  and the six `roundUp` lemmas. The element access that `Buffer` uses (`ureadElem`, `uwriteElem`, `readElem`, `writeElem`
+  with their `unsafe` `*Impl` bodies and three lemmas) is `Storage/Internal/ByteReprElem.lean`; the C layout of products
+  (`prodSize` … the instance `ByteRepr (X × Y)`) is `Storage/Internal/ByteReprProd.lean`; the scalar instances are
+  `Storage/Internal/ByteReprScalars.lean` (from `Data/ByteRepr/Scalars.lean`) and the lemmas of the native accessors
+  are `Storage/Internal/NativeLemmas.lean` (from `Data/ByteRepr/Lemmas.lean`). The `unsafe` bodies stay with their
+  `implemented_by` definitions, so both are internal.
+- **`Data/ByteRepr/Native.lean` stays where it is.** It is the root of the precompiled `lean_lib NumLean.Data.ByteRepr.Native`
+  (the lakefile is not changed); it moves in Phase 7, as `FastLiterals` and `NativeKernels` did in Phase 2. The umbrella
+  `Data/ByteRepr.lean` is deleted, with its `HAND_KEPT` entry; its importer `Data/Buffer/Basic` imports the modules it
+  stood for, and the other importers of the moved modules import the replacements that keep their import closure.
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

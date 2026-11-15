@@ -1,16 +1,21 @@
 module
 
-public import NumLean.Interfaces.ByteRepr
-public import NumLean.Data.ByteRepr.Lemmas
+public import NumLean.Storage.ByteRepr
+public import NumLean.Storage.ByteReprLemmas
+public import NumLean.Storage.Internal.ByteReprElem
+public import NumLean.Storage.Internal.ByteReprProd
+public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Scalar.Internal.Complex64.Basic
 public import NumLean.Scalar.Internal.Complex32.Basic
 
 /-!
 # `ByteRepr` instances for the scalar types
 
+The instances of the class `ByteRepr` of `NumLean/Storage/ByteRepr.lean` for the scalar types:
+
 * `UInt8` through core's `ByteArray.get/set` and `uget/uset`.
 * `UInt16/32/64`, `Float32`, `Float64` through the native inline-C accessors of
-  `NumLean.Data.ByteRepr.Native`, which also provide `uread`/`uwrite`.
+  `NumLean/Data/ByteRepr/Native.lean`, which also provide `uread`/`uwrite`.
 * `Int8/16/32/64` through the unsigned accessors, by `ByteRepr.ofEquiv`; `IntN.ofUIntN`/`toUIntN`
   are the identity at run time.
 * `Complex64` (`re` at `off`, `im` at `off + 8`) and `Complex32` (`re` at `off`, `im` at
@@ -21,7 +26,10 @@ public import NumLean.Scalar.Internal.Complex32.Basic
 
 For all of them the alignment is the size (a complex number aligns like its component). The
 instances are `@[inline]`, so that loops over a `Buffer` see the fields (inline-C accessors,
-literal sizes and alignments) instead of calling them through the instance structure.
+literal sizes and alignments) instead of calling them through the instance structure. The laws
+of the instance fields come from `NumLean/Storage/Internal/NativeLemmas.lean`; the pair encoding
+is in `NumLean/Storage/Internal/ByteReprProd.lean` and the element access in
+`NumLean/Storage/Internal/ByteReprElem.lean`.
 -/
 
 @[expose] public section

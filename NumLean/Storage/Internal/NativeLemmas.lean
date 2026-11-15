@@ -9,6 +9,8 @@ public import Batteries.Data.Float.Lemmas
 
 The statements are in the shape of the laws of `NumLean.ByteRepr` (`read_write`,
 `getElem?_write_of_disjoint`, `read_congr_offset`), so that every instance field is a one-liner.
+They serve the instances of `NumLean/Storage/Internal/ByteReprScalars.lean`, on the native
+accessors of `NumLean/Data/ByteRepr/Native.lean`.
 -/
 
 @[expose] public section

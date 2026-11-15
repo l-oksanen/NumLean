@@ -1,5 +1,5 @@
 import NumLean.Data.Buffer
-import NumLean.Data.ByteRepr.Scalars
+import NumLean.Storage.Internal.ByteReprScalars
 
 /-!
 Element loops on `Buffer Float` against `FloatArray`: sum and axpy `y[i] := a * x[i] + y[i]`.

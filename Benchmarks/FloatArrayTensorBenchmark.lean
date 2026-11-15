@@ -1,5 +1,5 @@
 import NumLean.Data.Buffer
-import NumLean.Data.ByteRepr.Scalars
+import NumLean.Storage.Internal.ByteReprScalars
 import NumLean.Loop.HTupleRange
 import NumLean.Loop
 import NumLean.Index.Shape

@@ -30,10 +30,7 @@ public import NumLean.Data.Buffer.Basic
 public import NumLean.Data.Buffer.InPlace
 public import NumLean.Data.Buffer.Ops
 public import NumLean.Data.Buffer.TensorKernel
-public import NumLean.Data.ByteRepr
-public import NumLean.Data.ByteRepr.Lemmas
 public import NumLean.Data.ByteRepr.Native
-public import NumLean.Data.ByteRepr.Scalars
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.AdaptiveFloat.Det
 public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
@@ -145,7 +142,6 @@ public import NumLean.Index.UntypedIndex
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Internal.Array
-public import NumLean.Interfaces.ByteRepr
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.CopyInto
 public import NumLean.Interfaces.HasFlatRepr
@@ -346,6 +342,12 @@ public import NumLean.Scalar.Real
 public import NumLean.Scalar.RealLemmas
 public import NumLean.Scalar.ScalarOf
 public import NumLean.Scalar.ToReal
+public import NumLean.Storage.ByteRepr
+public import NumLean.Storage.ByteReprLemmas
+public import NumLean.Storage.Internal.ByteReprElem
+public import NumLean.Storage.Internal.ByteReprProd
+public import NumLean.Storage.Internal.ByteReprScalars
+public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Tactic.ApplyRuleSets
 public import NumLean.Tactic.ApplyRuleSets.Attr
 public import NumLean.Tactic.ApplyRuleSets.Core

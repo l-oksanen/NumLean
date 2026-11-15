@@ -1,10 +1,13 @@
 module
 
-public import NumLean.Interfaces.ByteRepr
+public import NumLean.Storage.ByteRepr
+public import NumLean.Storage.ByteReprLemmas
+public import NumLean.Storage.Internal.ByteReprElem
+public import NumLean.Storage.Internal.ByteReprProd
 public import NumLean.Data.ByteRepr.Native
 public meta import NumLean.Data.ByteRepr.Native
-public import NumLean.Data.ByteRepr.Scalars
-public meta import NumLean.Data.ByteRepr.Scalars
+public import NumLean.Storage.Internal.ByteReprScalars
+public meta import NumLean.Storage.Internal.ByteReprScalars
 
 @[expose] public section
 
