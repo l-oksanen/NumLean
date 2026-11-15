@@ -2,6 +2,8 @@ module
 
 public import NumLean.Scalar.Internal.Float64.Basic
 
+/-! The type `Complex64`, its literals, `ToString` and `Repr`. Internal to `Scalar/Complex64.lean`, which lists the instances. -/
+
 @[expose] public section
 
 namespace NumLean

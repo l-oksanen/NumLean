@@ -4,7 +4,7 @@ public import NumLean
 public meta import NumLean
 public meta import NumLean.Data.Scalars.FastLiterals
 public meta import NumLean.Scalar.Internal.Float64.Algebra
-public meta import NumLean.Data.Scalars.Complex64.Algebra
+public meta import NumLean.Scalar.Internal.Complex64.Algebra
 
 @[expose] public section
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.Complex32.HasFlatRepr
+public import NumLean.Scalar.Internal.Complex32.HasFlatRepr
 public import NumLean.Data.Scalars.Complex64.TensorAlgebra
 public import NumLean.Scalar.Internal.Float32.Algebra
 public import NumLean.Scalar.Internal.Float32.HasFlatRepr

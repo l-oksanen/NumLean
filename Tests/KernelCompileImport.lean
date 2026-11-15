@@ -3,7 +3,7 @@ module
 public import NumLean.Interfaces.Kernel
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Float64.Algebra
-public import NumLean.Data.Scalars.Complex64.Algebra
+public import NumLean.Scalar.Internal.Complex64.Algebra
 
 /-!
 # `compile_kernel` with only `NumLean.Interfaces.Kernel` imported

@@ -1,11 +1,13 @@
 module
 
 public import NumLean.Data.Buffer
-public import NumLean.Data.Scalars.Complex64.Basic
+public import NumLean.Scalar.Internal.Complex64.Basic
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorScatter
+
+/-! `HasDefaultFlatRepr Complex64 (Buffer Complex64)`. Internal to `Scalar/Complex64.lean`, which lists the instances. -/
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Internal.Float32.Algebra
-public meta import NumLean.Data.Scalars.Complex64.Algebra
+public meta import NumLean.Scalar.Internal.Complex64.Algebra
 public import Tests.Util
 public meta import Tests.Util
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.Complex64.Basic
+public import NumLean.Scalar.Internal.Complex64.Basic
 public import NumLean.Scalar.Internal.Float64.CNames
 public import NumLean.Interfaces.Kernel.ComplexCExpr
 

@@ -1,12 +1,14 @@
 module
 
 public import NumLean.Data.Buffer
-public import NumLean.Data.Scalars.Complex32.Basic
-public import NumLean.Data.Scalars.Complex32.Algebra
+public import NumLean.Scalar.Internal.Complex32.Basic
+public import NumLean.Scalar.Internal.Complex32.Algebra
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 public import NumLean.Data.ArrayType.TensorScatter
+
+/-! `HasDefaultFlatRepr Complex32 (Buffer Complex32)`. Internal to `Scalar/Complex32.lean`, which lists the instances. -/
 
 @[expose] public section
 

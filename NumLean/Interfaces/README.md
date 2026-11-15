@@ -655,7 +655,7 @@ an IR check in the build). Known leftover of the generic path: `Complex64.abs` i
 one); the `cmapSum` loop is clean. A device prints the trees. The reference printer is
 `ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` (`Kernel/ComplexCExpr.lean`): C99
 `<complex.h>` spelling, with the names of the operations from a `ComplexKernelCNames` (the tables
-`ComplexKernelCNames.cComplex64` and `cComplex32`, in `Data/Scalars/Complex64/CNames.lean` and
+`ComplexKernelCNames.cComplex64` and `cComplex32`, in `Scalar/Internal/Complex64/CNames.lean` and
 `Complex32/CNames.lean`). A backend without complex types (OpenCL C) prints its own expression
 from the trees.
 

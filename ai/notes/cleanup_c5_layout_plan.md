@@ -319,6 +319,8 @@ tree recorded.
 - `Data/Scalars/FastLiterals.lean` stays until the lakefile may follow (Phase 7): it is the root of a
   precompiled `lean_lib`.
 - `Scalar/Integers.lean` is tier 1 as a whole.
+- `Data/Scalars/Complex64/NativeKernels.lean` stays because of the lakefile (Phase 7); the tensor-level
+  `Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}.lean` wait for Phase 4.
 
 ## Phase 3: `Index/` and `Loop/`
 

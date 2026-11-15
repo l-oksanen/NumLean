@@ -3,6 +3,8 @@ module
 public import Init.Data.Float
 public import NumLean.Data.Scalars.FastLiterals
 
+/-! The type `Complex32`, its literals, `ToString` and `Repr`. Internal to `Scalar/Complex32.lean`, which lists the instances. -/
+
 @[expose] public section
 
 namespace NumLean

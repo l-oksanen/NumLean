@@ -1,11 +1,13 @@
 module
 
-public import NumLean.Data.Scalars.Complex32.Basic
+public import NumLean.Scalar.Internal.Complex32.Basic
 public import NumLean.Scalar.Internal.Float32.Algebra
 public import NumLean.Scalar.Internal.Float32.Basic
 public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.ScalarOf
 public import Mathlib.Analysis.InnerProductSpace.Defs
+
+/-! The arithmetic, `RCOps Float32 Complex32` and the other scalar instances of `Complex32`. Internal to `Scalar/Complex32.lean`, which lists the instances. -/
 
 @[expose] public section
 

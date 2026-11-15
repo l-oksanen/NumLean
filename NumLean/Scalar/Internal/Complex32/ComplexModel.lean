@@ -1,10 +1,12 @@
 module
 
-public import NumLean.Data.Scalars.Complex32.HasFlatRepr
-public import NumLean.Data.Scalars.Complex32.Algebra
+public import NumLean.Scalar.Internal.Complex32.HasFlatRepr
+public import NumLean.Scalar.Internal.Complex32.Algebra
 public import NumLean.Scalar.Internal.Float32.RealModel
 public import NumLean.Data.ArrayType.TensorKernel
 public import NumLean.Scalar.Model
+
+/-! `ComplexModelOps Float32 Complex32 (Buffer Complex32)`. Internal to `Scalar/Complex32.lean`, which lists the instances. -/
 
 @[expose] public section
 

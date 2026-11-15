@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.Complex64.HasFlatRepr
-public import NumLean.Data.Scalars.Complex64.Algebra
+public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
+public import NumLean.Scalar.Internal.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.NativeTensorAlgebra
 
 /-! # `TensorRingOps` on `Buffer Complex64` with the native kernels

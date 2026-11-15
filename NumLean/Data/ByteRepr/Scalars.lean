@@ -2,8 +2,8 @@ module
 
 public import NumLean.Interfaces.ByteRepr
 public import NumLean.Data.ByteRepr.Lemmas
-public import NumLean.Data.Scalars.Complex64.Basic
-public import NumLean.Data.Scalars.Complex32.Basic
+public import NumLean.Scalar.Internal.Complex64.Basic
+public import NumLean.Scalar.Internal.Complex32.Basic
 
 /-!
 # `ByteRepr` instances for the scalar types
