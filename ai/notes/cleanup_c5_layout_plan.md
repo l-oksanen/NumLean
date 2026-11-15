@@ -1048,7 +1048,7 @@ Tensor/
   chain (see `### Phase 5 decisions`); `Data/SmallTensor/**` and `Algorithms/**` are Phase 6.
 
 
-## Phase 6: `SmallTensor/` and `Algorithms/`
+## Phase 6: `SmallTensor/` and `Algorithms/` [done]
 
 Workflow-step-build: changed
 
@@ -1075,6 +1075,54 @@ Workflow-step-build: changed
 - The exact laws of `Cross.lean` are cut by whole declarations into tier-2 `CrossLemmas.lean` (s7): `swapFirstTwo_eq` (a 13-line proof used only by `cofactorFn_eq`, so it comes first and leaves tier 1) and the section `Exact` (`cofactorFn_eq`, `matrixEquiv_snocRow_last`, `matrixEquiv_snocRow_castSucc`, `dot_cross`, `dot_cross_row`, `vecEquiv_cross₃`). `Cross.lean` keeps `swapFirstTwo`, `cofactorFn`, `crossFn`, `cross`, `cross₃`, the sections `Components` and `Rows` and `cross₃_eq_cross`, none of which needed a moved lemma, and imports only `Det`, `Notation`, `Ops`. `CrossLemmas` imports `Cross`, `DetLemmas`, `LinAlgLemmas` and Mathlib's `LinearAlgebra.CrossProduct`; its only former importer, `Map`, imports it.
 - `Map.lean` is cut at `### Ring homomorphisms` into tier-1 `Map.lean` (`map`, `toReal` and their `getElem` laws, `toReal_real`; imports only `Basic`, `GetElemLemmas`, `Internal/Scalars/Real`, `Scalar/ToReal`, so that `DetLemmas` can import it without a cycle, G7) and tier-2 `MapLemmas.lean` (the sections `RingHom` and `Rat`: `matrixEquiv_map`, `vecEquiv_map`, `map_det`, `map_perm`, `map_dot`, `map_cross`, `toReal_det`, `toReal_perm`, `toReal_dot`, `toReal_cross`; imports `Map`, `DetLemmas`, `CrossLemmas`, `LinAlgLemmas`, `Internal/Scalars/Rat`) (s8). The tree names no `MapLemmas`; G7 would spread these ten lemmas over `LinAlgLemmas`, `DetLemmas` and `CrossLemmas`, and one suffix cut keeps them together and in order (rule 12, conservative option). `Internal/AdaptiveFloatDet`, the only other importer of `Map`, imports `MapLemmas`.
 - `Internal/AdaptiveFloatDet.lean` is cut (s9): it keeps the Laplace induction under its names (`signedFold_spec`, `altSum_spec`, `sumAll_spec`, `laplaceTerm_spec`, `laplaceFn_spec`, `detFn_spec`, `permFn_spec`: the Phase 2 placement of G13), and imports only the tier-1 `Det`, `Perm`, `Internal/Sum`, the `Scalar/AdaptiveFloat*` modules and Mathlib; `EntriesWithin` and the eight theorems on `SmallTensor` (`within_det`, `eval_det`, `nonoverlapping_det`, `sign_det`, `size_det_eq_zero_iff`, `within_perm`, `eval_perm`, `nonoverlapping_perm`) move, statements unchanged and in namespace `NumLean.AdaptiveFloat`, to the end of `DetLemmas.lean`, which reads the phase text as "theorem statements in `DetLemmas`, proofs in `Internal/AdaptiveFloatDet`" for the induction (the corollaries are about 10 lines each and stay inline). `EntriesWithin` is a tier-2 definition, like `InputRange` in Phase 2. `DetLemmas` now imports `Internal/AdaptiveFloatDet`, tier-1 `Map` and the `AdaptiveFloat` modules; `Tests/AdaptiveFloat` and `Tests/AdaptiveFloatDet` import `DetLemmas` and `MapLemmas` instead of `Internal/AdaptiveFloatDet`, and no tier-1 `SmallTensor` file reaches `Internal/AdaptiveFloatDet` or a `Scalar/AdaptiveFloat*` module.
+- `Algorithms/` is unchanged: after Phase 1, `LogSumExp.lean` is 148 lines of definitions, `Spec` equations and exact statements (`LinearInterp.lean` is 38), so `LogSumExpLemmas` and `Algorithms/Internal/` are not created. Its error bounds are in `Rounding/Algorithms.lean` (H13), as Phase 1 decided.
+- `NumLean/Data/` still holds the precompiled `lean_lib` roots `ByteRepr/Native.lean`, `Scalars/FastLiterals.lean` and `Scalars/Complex64/NativeKernels.lean`, with the umbrella `Data/Scalars.lean`, and `NumLean/Interfaces/` holds `README.md`. They move in Phase 7 with the lakefile and the README, as Phases 2, 4 and 5 recorded; this phase may not change `lakefile.lean`. The sentence "`NumLean/Interfaces/` and `NumLean/Data/` no longer exist" of the phase text is therefore met in Phase 7.
+- Importers keep the top of each chain (`DetLemmas`, `CrossLemmas`, `MapLemmas`, `LinAlgLemmas`); they are not narrowed further, so that no importer's closure loses a module.
+
+### Done (Phase 6)
+
+Tree of `NumLean/SmallTensor/` (lines from `wc -l`; tier 1 = the contract, tier 2 = lemma files, tier 3 = `Internal/`):
+
+```
+SmallTensor.lean              umbrella   56  the topic umbrella: tiers and files
+SmallTensor/
+  Basic 115, Notation 190, Ops 174, Elementwise 90, Map 83, LinAlg 121, Det 161, Perm 88, Cross 125,
+  Convert 195, Equiv 116                                                                          tier 1  1,458
+  GetElemLemmas 133, Module 45, LinAlgLemmas 71, DetLemmas 248, CrossLemmas 137, MapLemmas 99,
+  RealSpec 110                                                                                    tier 2    843
+  Internal/                                                                                       tier 3  1,402
+    AdaptiveFloatDet 274, Generate 578, HasFlatRepr 149, Packed 129, Sum 141
+    Scalars/{AdaptiveFloat 27, Float32 24, Float64 28, Rat 27, Real 25}
+Algorithms/                   LinearInterp 38, LogSumExp 148                       unchanged, see `### Phase 6 decisions`
+Meta/Deriving/Algebra/SigmaOps.lean       132   from `Data/Sigma.lean`
+Tactic/GetTensorElem.lean 37, GetTensorElemInit.lean 20      from `Index/Internal/GetElemTactic{,Init}.lean`
+```
+
+- **Tier 1** is 1,458 lines in 11 files; the largest is `SmallTensor/Convert.lean` (195), so no tier-1 file of `SmallTensor/` or
+  `Algorithms/` is over 300. **Tier 2** is 843 lines in 7 files, **tier 3** 1,402 lines in 10 files; with the umbrella (56) it is 3,759 lines
+  in 29 files. `Algorithms/` is 186 lines in 2 files.
+- **Files over 300 outside tier 1:** only `SmallTensor/Internal/Generate.lean` (578), tier 3, moved whole (the generated code must stay
+  identical; see `### Phase 6 decisions`). The largest tier-2 files are `DetLemmas.lean` (248) and `Internal/AdaptiveFloatDet.lean` (274).
+- **Cuts of the phase.** `Equiv` into `Equiv`, `Module`, `LinAlgLemmas`; `Det` and `Perm` into the definitions and `DetLemmas`; `Cross` into
+  `Cross` and `CrossLemmas`; `Map` into `Map` and `MapLemmas`; `AdaptiveFloat/Det` into the Laplace induction (`Internal/AdaptiveFloatDet`)
+  and the statements (`DetLemmas`); `packedOps` from `Exact` into `Internal/Packed`. Declaration dumps of the old and new modules were
+  identical in every cut, apart from auxiliary `_proof_N`/`match_N`/`eq_N` names and the module names inside private names; the import
+  closures of all modules were compared with a script against `git HEAD` in s5 to s9: no module lost a module.
+- **None of the source paths of the phase exists** (`Data/SmallTensor{,.lean}`, `Data/Scalars/AdaptiveFloat{,/}`, `Data/Sigma.lean`,
+  `Index/Internal/GetElemTactic{,Init}.lean`). `NumLean/Interfaces/` holds only `README.md` and `NumLean/Data/` only `ByteRepr/Native.lean`,
+  `Scalars.lean`, `Scalars/FastLiterals.lean` and `Scalars/Complex64/NativeKernels.lean` (Phase 7 moves them with the lakefile). No `.lean`
+  file imports `NumLean.Data.SmallTensor*`, `NumLean.Data.Scalars.AdaptiveFloat*`, `NumLean.Data.Sigma` or `NumLean.Index.Internal.GetElemTactic*`.
+- **Docstrings and paths.** Every file under `SmallTensor/` starts with a module docstring (before `@[expose] public section`) with no plan,
+  rule or phase vocabulary; `Basic.lean` lists the instances with their files; a grep of `.lean`, `.md`, `.sh`, `.py` and `.json` outside
+  `ai/notes` and `perf` for the removed paths finds nothing.
+- Checks run at the end of the phase (in `.agentcall/cleanup-c5-layout-plan-phase`, on top of commit `9697eb3`): `lake build NumLeanAll Tests`
+  with no warnings (3,999 jobs); `lake test` (passes, ends with `tests done!`); `bash Tests/CodegenFixtures/run.sh` (passes);
+  `scripts/codegen_check.py` on the five `Benchmarks/CBaseline/*.spec.json` (the modules `Benchmarks.FmaBenchmark`,
+  `Benchmarks.DoubleDoubleBenchmark`, `Tests.AdaptiveFloatIR`, `Benchmarks.SmallTensor.FemQuad` and `P2P` built first, the last two with
+  their `:c.o.export` and `:c.o.noexport` targets): all five exit 0 with the counts of Phase 5 (adaptive float 19 functions, double-double 10
+  loops and one wrapper, fma 55, small-tensor FEM 3, P2P 2, none with a violation).
+- **Left for later phases.** `NumLean/Interfaces/README.md` is still the old layout, with the `SmallTensor` section updated to the new
+  paths; Phase 7 moves it. Tests keep their names (`Tests/SmallTensor*.lean`); Phase 7 moves them into `Tests/SmallTensor/`.
 
 ## Phase 7: Tests, umbrellas, map, check
 
@@ -1275,6 +1323,34 @@ the first two are in `NumLean.Kernel.{Expr,ComplexExpr}Lemmas`), `Interfaces.Ker
 repositories have to change the import lines only; no declaration is renamed. The grep covered `.lean` imports only; the prose
 mentions of old paths in downstream notes are not imports.
 
+Phase 6 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentcall`, `packages` and NumLean itself) for
+`NumLean.Data.SmallTensor*`, `NumLean.Data.Scalars.AdaptiveFloat*`, `NumLean.Data.Sigma` and `NumLean.Index.Internal.GetElemTactic*`
+(and the pre-rename `NumLean.Data.STensor*`): no repository imports any of them (`NumLeanOpenCL`, `NumLeanSparse`,
+`NumLeanSpecialFunctions`, `SciLean`, `SciLeanAMR`, `SciLeanDocs`, `SciLeanFEM`, `SciLeanFMM`, `SciLeanGeometry`, `SciLeanPPL`: 0 files each).
+The old module becomes (to keep the closure of the old module, import the module marked "top"):
+
+| Old module | New module(s) | Imported by |
+|---|---|---|
+| `NumLean.Data.SmallTensor` (umbrella) | `NumLean.SmallTensor` | none |
+| `NumLean.Data.SmallTensor.{Basic,Notation,Ops,Elementwise,LinAlg,Convert}` | `NumLean.SmallTensor.<same name>` | none |
+| `NumLean.Data.SmallTensor.GetElem` | `NumLean.SmallTensor.GetElemLemmas` (the `GetElem` instances and their simp lemmas) | none |
+| `NumLean.Data.SmallTensor.{Generate,Packed,Sum,HasFlatRepr}` | `NumLean.SmallTensor.Internal.<same name>` | none |
+| `NumLean.Data.SmallTensor.{Real,Float64,Float32}` | `NumLean.SmallTensor.Internal.Scalars.<same name>` | none |
+| `NumLean.Data.SmallTensor.Exact` | `NumLean.SmallTensor.Internal.Scalars.Rat` (`instSmallTensorOpsRat`) and `NumLean.SmallTensor.Internal.Packed` (`packedOps`) | none |
+| `NumLean.Data.SmallTensor.Equiv` | `NumLean.SmallTensor.Equiv` (`equivFun`, `linearEquivFun`, `vecEquiv`, `matrixEquiv`), `…Module` (`AddCommGroup`, `Module`) and `…LinAlgLemmas` (the exact contraction laws; top) | none |
+| `NumLean.Data.SmallTensor.Det` | `NumLean.SmallTensor.Det` (`det`, `inv`) and `…DetLemmas` (`det_eq_det`, `matrixEquiv_inv`, … and the exact `AdaptiveFloat` theorems; top) | none |
+| `NumLean.Data.SmallTensor.Perm` | `NumLean.SmallTensor.Perm` (`perm`) and `…DetLemmas` (`perm_eq_permanent`, …; top) | none |
+| `NumLean.Data.SmallTensor.Cross` | `NumLean.SmallTensor.Cross` (`cross`, `cross₃`) and `…CrossLemmas` (`cofactorFn_eq`, `dot_cross`, `vecEquiv_cross₃`; top) | none |
+| `NumLean.Data.SmallTensor.Map` | `NumLean.SmallTensor.Map` (`map`, `toReal`) and `…MapLemmas` (`map_det`, `toReal_det`, …; top) | none |
+| `NumLean.Data.SmallTensor.RealSpec` | `NumLean.SmallTensor.RealSpec` | none |
+| `NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps` | `NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat` | none |
+| `NumLean.Data.Scalars.AdaptiveFloat.Det` | `NumLean.SmallTensor.DetLemmas` (`EntriesWithin` and the eight theorems on `SmallTensor`; top) and `NumLean.SmallTensor.Internal.AdaptiveFloatDet` (the Laplace induction `detFn_spec`, `permFn_spec`, …) | none |
+| `NumLean.Data.Sigma` | `NumLean.Meta.Deriving.Algebra.SigmaOps` | none |
+| `NumLean.Index.Internal.GetElemTactic`, `…GetElemTacticInit` | `NumLean.Tactic.GetTensorElem`, `NumLean.Tactic.GetTensorElemInit` | none |
+
+`NumLean.Data.Scalars` (the umbrella) no longer imports an `AdaptiveFloat` file; only `NumLean.lean` imports it. The files of the
+downstream repositories, if one imports a moved module later, have to change the import lines only; no declaration is renamed.
+
 ## IEEE pieces used outside rounding
 
 Phase 1, step s2. These `Float.Model` functions and helpers are run by the `ROps` instances of `Float64` and
@@ -1361,10 +1437,10 @@ names of the instance binders and the auto-generated `_proof_N` constants):
   `Gamma`, `Approx`, `Loop`, `Kernels`, `DoubleWord`): the pure-ℝ toolkit, which stays by the Phase 1 text.
 - `NumLean/Scalar/DoubleDouble*.lean`, `Scalar/AdaptiveFloat*.lean`, `Scalar/AdaptiveFloat/`
   (`Within`, `InputRange`, `Instances`), `Scalar/Internal/{DoubleDouble,AdaptiveFloat}/` and
-  `NumLean/Data/Scalars/AdaptiveFloat/Det.lean`: scalars whose specification is a rounding bound (`IEEEBinary`,
+  `SmallTensor/DetLemmas.lean` (its `AdaptiveFloat` section) and `SmallTensor/Internal/AdaptiveFloatDet.lean`: scalars whose specification is a rounding bound (`IEEEBinary`,
   `unitRoundoff`, `twoSum_spec`, …). They keep importing `Rounding/` (`twoSum`, `twoProd`, `IEEEBinary.toRat` are
   rounding material); Phase 2 placed them with `Scalar/` (they were `Data/Scalars/{DoubleDouble,AdaptiveFloat}/`).
-- `NumLean/Data/Tensor/Algebra/ToRn.lean`: `Tensor.toCn_apply_eq_toRn` and `Tensor.toRn_zero`. Both take
+- `NumLean/Tensor/Algebra/ToRn.lean`: `Tensor.toCn_apply_eq_toRn` and `Tensor.toRn_zero`. Both take
   `[LawfulRoundingROps K]` only because it is the class that provides `toReal 0 = 0` for a real storage scalar;
   the exact image `toRn` stays with the other `toRn` lemmas. Phase 2 decided to keep the class: a smaller one would
   change the statements (rule 10); see `### Phase 2 decisions`.
