@@ -152,7 +152,7 @@ theorem toReal_of_unpack_pack_of_isBinaryFloat {x : F} {r : UnpackedFloat} {y : 
   obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hr hrf hx (by rw [hr']; exact hbd)
   exact ⟨hf, he.trans hr'⟩
 
--- Transport of the nearest-float statement of a model operation with exact result `r`.
+/-- Transport of the nearest-float statement of a model operation with exact result `r`. -/
 private theorem isNearestFloat_of_model {x : F} {r : UnpackedFloat} {y : ℝ}
     (hr : IsCanonical (format F) r)
     (hx : unpack x = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F) r))
@@ -163,8 +163,8 @@ private theorem isNearestFloat_of_model {x : F} {r : UnpackedFloat} {y : ℝ}
   rw [he]
   exact hn hf
 
--- Transport of the exactness of a binary model operation `op`: if the exact result `y` is a grid
--- float within `maxFinite F` and the model result is a nearest float of `y`, then `x` is `y`.
+/-- Transport of the exactness of a binary model operation `op`: if the exact result `y` is a grid
+float within `maxFinite F` and the model result is a nearest float of `y`, then `x` is `y`. -/
 private theorem toReal_binary_of_isBinaryFloat {a b x : F} {y : ℝ}
     {op : UnpackedFloat → UnpackedFloat → UnpackedFloat}
     (hcan : ∀ p q, IsCanonical (format F) p → IsCanonical (format F) q →

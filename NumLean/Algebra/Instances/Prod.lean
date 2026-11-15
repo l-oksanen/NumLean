@@ -122,8 +122,10 @@ products, where `toReal (rnorm x) = ‖x‖₂` (`LawfulRNormInner.rnorm_eq_norm
 for tensors, `Tensor.instLawfulRNormInner`).
 -/
 
-/- Component instances before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by the
-components before the `ROps R` instance is searched. -/
+/-- The `rnorm` of a pair: `sqrt (a * a + b * b)` of the `rnorm`s `a`, `b` of its components.
+
+The component instances come before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by
+the components before the `ROps R` instance is searched. -/
 instance instRNormProd {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] : RNorm (A × B) R where
   rnorm x :=
     let a := RNorm.rnorm x.1
@@ -155,9 +157,9 @@ theorem toReal_rnorm_prod {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] [ToR
   rw [LawfulROps.toReal_sqrt, LawfulRCOps.toReal_add (K := R), LawfulROps.toReal_mul,
     LawfulROps.toReal_mul, sq, sq]
 
-/- The component bounds come from the bridged normed groups, where `‖a‖ = toReal (rnorm a)` by
-`rfl`. -/
 open scoped Bridge in
+/-- The component bounds come from the bridged normed groups, where `‖a‖ = toReal (rnorm a)` by
+`rfl`. -/
 instance instLawfulNormedAddGroupOpsProd {R A B : Type _} [RNorm A R] [AddGroupOps A]
     [RNorm B R] [AddGroupOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedAddGroupOps A]
     [LawfulNormedAddGroupOps B] :
@@ -193,9 +195,9 @@ laws of the ring instances on products, and proves only `rnorm_mul_le`, which ho
 There is no `LawfulNormedFieldOps` on a product: zero divisors break `LawfulFieldOps`, and
 `rnorm_mul` fails on `(1, 0) * (0, 1)` for both the max and the L2 norm. -/
 
-/- The component bounds come from the bridged normed rings, where `‖a‖ = toReal (rnorm a)` by
-`rfl`. -/
 open scoped Bridge in
+/-- The component bounds come from the bridged normed rings, where `‖a‖ = toReal (rnorm a)` by
+`rfl`. -/
 instance instLawfulNormedRingOpsProd {R A B : Type _} [RNorm A R] [RingOps A] [RNorm B R]
     [RingOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedRingOps A]
     [LawfulNormedRingOps B] :

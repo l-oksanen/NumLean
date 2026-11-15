@@ -92,8 +92,10 @@ def get (xs : Tensor X I) (i : I) : X :=
 instance : GetElem (Tensor X I) I X (fun _ _ => True) where
   getElem xs i _ := get xs i
 
--- low priority: a fully typed index must resolve to the direct instance above, not to this one
--- through the reflexive `UntypedIndex I I`
+/-- `xs[i']` for an untyped index `i'` of `UntypedIndex I I' dom`, converted to an `I` index.
+
+Low priority: a fully typed index must resolve to the direct instance above, not to this one
+through the reflexive `UntypedIndex I I`. -/
 instance (priority := low) [UntypedIndex I I' dom] : GetElem (Tensor X I) I' X (fun _ i' => dom i') where
   getElem xs i' h := getElem xs ((UntypedIndex.equiv (idx := I)).invFun ⟨i',h⟩) .intro
 
@@ -135,7 +137,10 @@ instance : SetElem (Tensor X I) I X (fun _ _ => True) where
   setElem xs i x _ := set xs i x
   setElem_valid := by intros; simp
 
--- low priority: a fully typed index must resolve to the direct instance above (see `GetElem`)
+/-- `setElem` at an untyped index of `UntypedIndex I I' dom`, converted to an `I` index.
+
+Low priority: a fully typed index must resolve to the direct instance above (see the `GetElem`
+instance for untyped indices). -/
 instance (priority := low) {I' dom} [ui : UntypedIndex I I' dom] : SetElem (Tensor X I) I' X (fun _ i' => dom i') where
   setElem xs i x h := setElem xs (ui.equiv.invFun ⟨i,h⟩) x
   setElem_valid := by intros; simp

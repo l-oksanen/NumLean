@@ -146,7 +146,7 @@ infix:50 " <ˡ " => lexLT
 infix:50 " ≤ˡ " => lexLE
 infix:50 " <ᶜ " => colexLT
 infix:50 " ≤ᶜ " => colexLE
--- `<ₑ` is `elementwiseLT`, not the `<` of `Preorder (ElementwiseOrder _)` (`≤ ∧ ¬ ≥`); see there.
+/-- `<ₑ` is `elementwiseLT`, not the `<` of `Preorder (ElementwiseOrder _)` (`≤ ∧ ¬ ≥`); see there. -/
 infix:50 " <ₑ " => elementwiseLT
 infix:50 " ≤ₑ " => elementwiseLE
 
