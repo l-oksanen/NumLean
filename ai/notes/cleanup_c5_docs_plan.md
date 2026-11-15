@@ -177,9 +177,23 @@ every module has a module docstring (a script or a search confirms).
   - **Diff:** `git diff f425c65 -- NumLean Tests Benchmarks` (81 files) changes only comments, docstrings, the `#` lines and reason texts of the scripts and budget files; apart from that the phase touches `scripts/lint-layout.sh` and the plan note. `AGENTS.md` is unchanged.
   - **Exit criterion, checked:** `lake build NumLeanAll Tests` succeeds and its output has no warning line (the baseline was not rebuilt for a comparison, but the build prints none, so there are no new ones); the word-list search returns only the justified hits above; every module has a module docstring (lint part 5).
 
-## Phase 3: Binders and statements
+## Phase 3: Binders and statements [done]
 
 Workflow-step-build: changed
+
+**Done.** Every item below is done (steps s1 to s13 of the record) and the checks of the exit criterion pass, except
+the downstream build: `lake build NumLeanAll Tests` succeeds (4009 jobs, no warning), `lake test` ends with `tests
+done!`, the codegen checks exit 0, and `Tests/`, `Benchmarks/` and `scripts/codegen_check.py` are unchanged since
+`9c6abcd`. 13 theorems changed the order of their implicit or instance binders (listed in the record; none is a
+definition, none is used with `@`); no definition, instance or explicit argument changed. Left in place, with reasons
+in the record: the class fields (rule 6) of `Interface/TensorAlgebra.lean`, `Rounding/Interface.lean` and
+`Rounding/ComplexInterface.lean`, and the `…Impl` run-time files. Hand-offs: the downstream repositories still have to
+be built against the branch (gate snapshot); the signature check was not run against a build of the base tree for the
+whole phase but step by step on the modules of each step; the private `toReal_rnorm_eq_sqrt_sum` of
+`Tensor/Algebra/Normed.lean` now lies under `open scoped Bridge` (the script skips private declarations; it is not API
+and its users build); Phase 4 takes its line totals from the record (`NumLean/` 58297 → 58505, tier 1 14487 → 14557),
+and a phase that adds sections must not push a tier-1 file over 300 lines (lint part 1 reports it; s13 fixed
+`Tensor/Algebra/Normed.lean` for this reason).
 
 - **GEMM/GEMV signature block** (A5; retyped about 90 times in 11 files): `variable` blocks per section in the
   class file, the entry-lemma files, the `ArrayType` and `Vector` specification files and the rounding files.
