@@ -1,7 +1,6 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat.Basic
-public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
+public import NumLean.Scalar.AdaptiveFloatLemmas
 @[expose] public section
 
 /-!
@@ -11,9 +10,10 @@ For a nonoverlapping `e` the partial sum below a component is smaller than it (t
 `Rounding.Nonoverlapping.abs_sum_lt_abs`), so the sign of `eval e` is the sign of the last
 component, and `eval e = 0` iff `e` has no components (Shewchuk 1997, §2.4).
 
-* `signOf x`: the sign of a float, by the two comparisons of `F`.
-* `AdaptiveFloat.sign e`: one read of the last component, returning Mathlib's `SignType`; nothing
-  is converted to an `Array`.
+`AdaptiveFloat.sign e` (one read of the last component, returning Mathlib's `SignType`) is defined in
+`NumLean/Scalar/AdaptiveFloat.lean`, the float sign `signOf` in
+`NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This file proves:
+
 * `sign_eq_sign_eval`: `e.sign = SignType.sign e.eval`.
 * `eval_eq_zero_iff`: `e.eval = 0 ↔ e.size = 0`.
 -/
@@ -25,25 +25,6 @@ open IEEEBinary
 namespace AdaptiveFloat
 
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F]
-
-/-- The sign of the last component, `0` if there is none: the sign of the value when the
-components are nonoverlapping (`sign_eq_sign_eval`). -/
-@[inline] def sign (e : AdaptiveFloat F) : SignType :=
-  if h : 0 < e.comps.size then signOf (e.comps.get (e.comps.size - 1) (by omega)) else 0
-
-omit [ROps F] in
-theorem length_toList (e : AdaptiveFloat F) : e.toList.length = e.comps.size := by
-  simp [toList]
-
-omit [ROps F] in
-theorem toList_eq_nil_of_size_eq_zero {e : AdaptiveFloat F} (h : e.size = 0) : e.toList = [] :=
-  List.eq_nil_of_length_eq_zero (by rw [length_toList]; exact h)
-
-omit [ROps F] in
-theorem get_eq_getElem_toList (e : AdaptiveFloat F) (i : ℕ) (h : i < e.comps.size) :
-    e.comps.get i h = e.toList[i]'(by rw [length_toList]; exact h) := by
-  rw [Buffer.get_eq_getElem_toArray]
-  simp [toList]
 
 section Real
 

@@ -1,9 +1,7 @@
 module
 
-public import NumLean.Data.Scalars.AdaptiveFloat.Basic
+public import NumLean.Scalar.AdaptiveFloatLemmas
 public import NumLean.Data.Scalars.AdaptiveFloat.Sign
-public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
-public import NumLean.Rounding.ErrorFreeLemmas
 @[expose] public section
 
 /-!
@@ -15,12 +13,14 @@ Predicates*, 1997, §2.4, Theorem 10): the running sum `q` starts at `b`, each c
 gives `(q', t) = twoSum q x`, the error `t` is output when it is nonzero and `q'` continues, and
 the last `q` is output when it is nonzero.
 
-* `growList q l` is the list model, for proofs only.
-* `grow.loop` is the run-time loop over the packed components, a `USize` loop in the style of
-  `Buffer.ofUFn.loop`.
-* `toList_grow : (grow e b).toList = growList b e.toList` holds for all `e` and `b`.
+`grow`, `GrowMargin` and `growFactor` are defined in `NumLean/Scalar/AdaptiveFloat.lean`, with
+`toList_grow : (grow e b).toList = growList b e.toList`; the list model `growList` and the run-time
+loop `grow.loop` are in `NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This file proves:
+
 * `grow_spec` (Theorem 10): for a nonoverlapping `e`, a finite `b` and `GrowMargin e b`, `grow e b`
   is nonoverlapping and has value `e.eval + toReal b` (`eval_grow`, `nonoverlapping_grow`).
+* `onGrid_grow`, `size_grow_le`: the output stays on the grid and has at most one more component.
+* `magSum_grow_le`: the magnitude sum grows by at most `growFactor F`.
 -/
 
 namespace NumLean
@@ -31,90 +31,7 @@ namespace AdaptiveFloat
 
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 
-/-- `grow` with the bound `e.comps.size < USize.size` checked: the verified loop. Otherwise (no
-allocation holds that many components) the spec fallback. -/
-@[inline] def growCore (e : AdaptiveFloat F) (b : F) : AdaptiveFloat F :=
-  if hm : e.comps.size < USize.size then
-    ⟨grow.loop e.comps (USize.ofNatLT _ hm) (USize.toNat_ofNatLT ..) 0 b
-      (Buffer.emptyWithCapacity (e.comps.size + 1))⟩
-  else
-    ⟨Buffer.ofArray (growList b e.toList).toArray⟩
-
-/-- Run-time body of `grow`, attached with `@[implemented_by]`: the same loop with the bound
-`e.comps.size.toUSize`. Sound because a buffer has fewer than `USize.size` elements (its bytes
-fit in memory), so `toUSize` does not wrap, and `lcProof` is the equation `mu.toNat = e.size`
-that the spec branch of `growCore` has checked. -/
-@[inline] unsafe def growImpl (e : AdaptiveFloat F) (b : F) : AdaptiveFloat F :=
-  ⟨grow.loop e.comps e.comps.size.toUSize lcProof 0 b
-    (Buffer.emptyWithCapacity (e.comps.size + 1))⟩
-
-/-- **Grow-Expansion** (Shewchuk 1997, §2.4): `e + b` with one `twoSum` per component, zero
-errors dropped. Only the run-time bound `mu` is outside the proof: the loop itself is the verified
-one (`toList_grow`). -/
-@[implemented_by growImpl] def grow (e : AdaptiveFloat F) (b : F) : AdaptiveFloat F :=
-  growCore e b
-
-omit [IEEEBinary F] in
-/-- The components of `grow e b` are `growList b` of those of `e`, for all `e` and `b`. -/
-theorem toList_grow (e : AdaptiveFloat F) (b : F) : (grow e b).toList = growList b e.toList := by
-  unfold grow growCore
-  split_ifs with hm
-  · simp only [toList]
-    rw [toList_grow_loop]
-    simp
-  · simp [toList]
-
-/-! ### `foldComps`: the run-time loop over the components -/
-
-section FoldComps
-
-omit [ROps F] [IEEEBinary F]
-
-variable {β : Type}
-
-/-- `foldComps` with the bound `e.comps.size < USize.size` checked: the verified loop. Otherwise
-(no allocation holds that many components) the spec fallback. -/
-@[inline] def foldCompsCore (g : β → F → β) (init : β) (e : AdaptiveFloat F) : β :=
-  if hm : e.comps.size < USize.size then
-    foldComps.loop g e.comps (USize.ofNatLT _ hm) (USize.toNat_ofNatLT ..) 0 init
-  else
-    e.toList.foldl g init
-
-/-- Run-time body of `foldComps`, attached with `@[implemented_by]`: the same loop with the bound
-`e.comps.size.toUSize`. Sound for the reason given at `growImpl`: a buffer has fewer than
-`USize.size` elements, and `lcProof` is the equation `mu.toNat = e.size` that the spec branch of
-`foldCompsCore` has checked. -/
-@[inline] unsafe def foldCompsImpl (g : β → F → β) (init : β) (e : AdaptiveFloat F) : β :=
-  foldComps.loop g e.comps e.comps.size.toUSize lcProof 0 init
-
-/-- The left fold of `g` over the components of `e`, in order, without converting the payload to a
-list or an array. The one run-time loop that the operations of `AdaptiveFloat` use to read all
-components (`foldComps_eq_foldl`). -/
-@[implemented_by foldCompsImpl] def foldComps (g : β → F → β) (init : β) (e : AdaptiveFloat F) :
-    β :=
-  foldCompsCore g init e
-
-/-- `foldComps` is the left fold over `toList`, for all arguments. -/
-theorem foldComps_eq_foldl (g : β → F → β) (init : β) (e : AdaptiveFloat F) :
-    foldComps g init e = e.toList.foldl g init := by
-  unfold foldComps foldCompsCore
-  split_ifs with hm
-  · rw [foldComps_loop_eq]
-    simp [toList]
-  · rfl
-
-end FoldComps
-
 /-! ### The carry bound and exactness -/
-
-/-- No overflow in `grow e b`: twice the bound is at most `maxFinite F`. -/
-def GrowMargin (e : AdaptiveFloat F) (b : F) : Prop :=
-  2 * growBound b e.toList ≤ maxFinite F
-
-/-- `GrowMargin` is what makes every `twoSum` of the loop satisfy the margins of `twoSum_spec`
-(`2 |q| ≤ maxFinite F` and `2 |x| ≤ maxFinite F`, see `growStep`). -/
-theorem growMargin_iff {e : AdaptiveFloat F} {b : F} :
-    GrowMargin e b ↔ 2 * (|toReal b| + 2 * e.magSum) ≤ maxFinite F := Iff.rfl
 
 /-- The margins of one step of the loop. -/
 theorem growBound_margins {q x : F} {xs : List F} (h : 2 * growBound q (x :: xs) ≤ maxFinite F) :
@@ -342,10 +259,6 @@ theorem onGrid_grow {e : AdaptiveFloat F} {b : F} {k : ℤ} (he : e.Nonoverlappi
     (fun z hz => heg _ (List.mem_map_of_mem hz)) y hy
 
 /-! ### The magnitude bound -/
-
-/-- The growth factor of the magnitude sum in `grow`: `1 + 2 ^ (3 - p) = 1 + 8 u`. -/
-noncomputable abbrev growFactor (F : Type) [ROps F] [IEEEBinary F] : ℝ :=
-  1 + 2 ^ (3 - (precision F : ℤ))
 
 theorem growFactor_eq : growFactor F = 1 + 8 * unitRoundoff F := by
   rw [growFactor, unitRoundoff_eq_zpow, sub_eq_add_neg, zpow_add₀ two_ne_zero]

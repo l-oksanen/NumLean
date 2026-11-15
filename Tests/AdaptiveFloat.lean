@@ -14,7 +14,7 @@ public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Rounding.Instances
 
 /-!
-# Tests of `NumLean.Data.Scalars.AdaptiveFloat` (`Basic`, `Grow`, `Sign`, `Check`)
+# Tests of `NumLean.Scalar.AdaptiveFloat` and `NumLean.Data.Scalars.AdaptiveFloat` (`Grow`, `Sign`, `Check`)
 
 `ofFloat a` has one component for a nonzero `a` (a subnormal included) and none for `0.0` and
 `-0.0`; `grow` adds a float exactly (`1 + 1e-30` has two components, `x + (-x)` none). The exact value, read through `evalRat`, is the value of `a`. At `Float` and `Float32`.

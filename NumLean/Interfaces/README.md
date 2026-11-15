@@ -361,7 +361,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     component at `off + k` at a covered shape, the loop `HasFlatRepr.writeFlatImpl` elsewhere),
     `NumLean/Data/Tensor/Algebra/RealAction.lean`, `NumLean/Data/Scalars/Complex64/RealAction.lean`,
     `NumLean/Data/Scalars/Complex64/NativeTensorAlgebra.lean` and
-    `NumLean/Data/Scalars/AdaptiveFloat/Grow.lean` (`AdaptiveFloat.growImpl`: the run-time body of
+    `NumLean/Scalar/AdaptiveFloat.lean` (`AdaptiveFloat.growImpl`: the run-time body of
     `AdaptiveFloat.grow`, and `AdaptiveFloat.foldCompsImpl`: that of `AdaptiveFloat.foldComps`;
     both take `mu.toNat = e.comps.size` for `mu = e.comps.size.toUSize` as true, because a buffer
     has fewer than `USize.size` elements; the loops `grow.loop` and `foldComps.loop` themselves
@@ -882,7 +882,7 @@ statement.
   for every `x`, and `SmallTensor.toReal_det` (with `toReal_perm`, `toReal_dot`, `toReal_cross`,
   `Map.lean`) says that the determinant at `ℚ` has the image `Matrix.det` of the image of the
   matrix. It is slow (rational arithmetic and `Array ℚ` storage).
-* **`AdaptiveFloat F`** (`NumLean/Data/Scalars/AdaptiveFloat/`) is Shewchuk's floating-point
+* **`AdaptiveFloat F`** (`NumLean/Scalar/AdaptiveFloat.lean`, proofs in `NumLean/Data/Scalars/AdaptiveFloat/`) is Shewchuk's floating-point
   expansion: an unevaluated sum `c₀ + ⋯ + c_{m-1}` of floats, packed in a `Buffer F`, with its exact
   value `eval` (`evalRat` at `ℚ`, for tests). The operations `sum`, `neg`, `sub`, `mul` are composed
   from the Grow-Expansion step `grow` (one `twoSum` per component) and compile to loops over packed

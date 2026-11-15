@@ -15,10 +15,11 @@ and the components of `e` are on the grid `2 ^ g`, and the worst-case magnitude 
 `FitsMargin F V`, then the result is nonoverlapping, on the same grid, exact, within that bound,
 and has at most `e.size + l.length` components.
 
-* `sum e f` grows every component of `f` into `e`; the fast path `sum empty f = f`
-  (`sum_empty_left`) avoids copying the first term of an unrolled sum.
-* `neg e` negates every component, in place when the buffer is not shared (`size_neg`,
-  `toList_neg`); `sub e f` is `sum e (neg f)`.
+`sum`, `neg` and `sub` are defined in `NumLean/Scalar/AdaptiveFloat.lean`. Here:
+
+* `sum_empty_left`: the fast path `sum empty f = f`, which avoids copying the first term of an
+  unrolled sum; `sum_eq_growAll`: otherwise `sum e f` is `growAll e f.toList`.
+* `size_neg`, `toList_neg`: `neg e` negates every component.
 * `sum_bound`: `sum e f` is an `ExactResult` (nonoverlapping, on the grid, exact) under a bound
   `growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V`, the form `mul` uses.
 * `sum_spec`, `neg_spec`, `sub_spec`: under `Within` hypotheses and the side conditions of `Within`,
@@ -120,20 +121,6 @@ theorem growAll_spec {e : AdaptiveFloat F} {l : List F} {g V : ℤ} (he : e.Nono
 
 
 /-! ### `sum`, `neg`, `sub` -/
-
-/-- The sum of two values: `grow` each component of `f` into `e`.
-
-The fast path `sum empty f = f` exists because the `unrolledAltSum` loop at `n ≥ 17` starts with
-`0 + f 0`: without it the first term would be copied component by component. -/
-@[inline] def sum (e f : AdaptiveFloat F) : AdaptiveFloat F :=
-  if e.size = 0 then f else foldComps grow e f
-
-/-- The negation: every component negated, in place when the buffer is not shared. -/
-@[inline] def neg (e : AdaptiveFloat F) : AdaptiveFloat F :=
-  ⟨Buffer.mapInPlace (fun x => -x) e.comps⟩
-
-/-- The difference: `e` plus the negation of `f`. -/
-@[inline] def sub (e f : AdaptiveFloat F) : AdaptiveFloat F := sum e (neg f)
 
 omit [IEEEBinary F] in
 theorem size_neg (e : AdaptiveFloat F) : (neg e).size = e.size := by

@@ -6,6 +6,8 @@ public import NumLean.Data.Scalars.AdaptiveFloat.Sum
 /-!
 # Scaling and multiplying adaptive floats
 
+`scale` and `mul` are defined in `NumLean/Scalar/AdaptiveFloat.lean`.
+
 `scale e b` multiplies every component of `e` by `b` with `twoProd` and grows both parts into an
 accumulator: `2 * e.size` calls of `grow`. It is composed from `grow` only, so its proof is
 `growAll_spec` plus the facts about `twoProd` below. Shewchuk's Scale-Expansion would need strong
@@ -29,12 +31,6 @@ open IEEEBinary
 namespace AdaptiveFloat
 
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
-
-/-- `e * b`: `twoProd` of every component with `b`, both parts grown into the accumulator. -/
-@[inline] def scale (e : AdaptiveFloat F) (b : F) : AdaptiveFloat F :=
-  foldComps (fun acc x =>
-    let st := IEEEBinary.twoProd x b
-    grow (grow acc st.1) st.2) empty e
 
 /-- The list model of the parts `scale` grows: the two parts of `twoProd x b` for every component
 `x` of the list, in order. -/
@@ -244,14 +240,6 @@ theorem scale_spec {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he
     omega
 
 /-! ### `mul`: the sum of the scales -/
-
-/-- The product `e * f`: for every component `y` of `f`, `scale e y` is summed into the accumulator.
-
-Each component of `f` costs at most `4 * e.size` calls of `grow` (`2 * e.size` in `scale`, at most
-`2 * e.size` in `sum`), so `mul` makes at most `4 * e.size * f.size` calls; `mul_spec` budgets one
-more for the split of a product. -/
-@[inline] def mul (e f : AdaptiveFloat F) : AdaptiveFloat F :=
-  foldComps (fun acc y => sum acc (scale e y)) empty f
 
 /-- The list model of the loop of `mul`: sum `scale e y` into `acc` for every float `y` of `l`. -/
 def mulFold (e acc : AdaptiveFloat F) (l : List F) : AdaptiveFloat F :=

@@ -57,7 +57,6 @@ public import NumLean.Data.Prod.Order
 public import NumLean.Data.RangeEnum
 public import NumLean.Data.Scalars
 public import NumLean.Data.Scalars.AdaptiveFloat
-public import NumLean.Data.Scalars.AdaptiveFloat.Basic
 public import NumLean.Data.Scalars.AdaptiveFloat.Check
 public import NumLean.Data.Scalars.AdaptiveFloat.Det
 public import NumLean.Data.Scalars.AdaptiveFloat.Grow
@@ -290,6 +289,8 @@ public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Rounding.SmallTensorLemmas
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.TensorLemmas
+public import NumLean.Scalar.AdaptiveFloat
+public import NumLean.Scalar.AdaptiveFloatLemmas
 public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Complex64
