@@ -333,7 +333,7 @@ explicit-argument order is what they depend on.
     - The other H18 files (`Index/HTuple/RcoNative`, `HTuple/Algebra`, `FinHTuple`) and the `{α : Type u}` of `Index/Range.lean`, `Order.lean` and `HTuple/Order.lean` are not listed by this phase and stay.
     - The lone `open scoped Bridge in` of `Normed.lean` (`toReal_inner`), of `NormedLemmas.lean` and of `Algebra/Instances/Prod.lean` stay (single declarations).
 
-## Phase 4: Simp attributes of the product entries
+## Phase 4: Simp attributes of the product entries [done]
 
 **Done.** `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul` and `getElem_outer` are `@[simp]` like their twins:
 the build, the tests and the profiled files stayed green and not slower than noise (s1; four pin examples in
@@ -341,14 +341,21 @@ the build, the tests and the profiled files stayed green and not slower than noi
 plans are in the last section of the record: `NumLean/` goes from 55268 to 58510 lines (+3242: the removal and dedup
 plans take 1717, the layout plan adds 4589 for the new module docstrings, section headers and split files, this plan
 adds 370), from 33 to 13 files over 400 lines, and from 156 to 0 modules without a module docstring. The closing
-checks pass (record below). Hand-off to the gate: it builds the downstream snapshot against the files listed in s1
-(15 files of SciLeanFMM, NumLeanOpenCL, NumLeanSparse and sympert).
+checks pass (record below). Downstream, the gate read the files listed in s1 (rule 5: no downstream edits): no `simp`
+call of NumLeanSparse, NumLeanOpenCL or SciLeanFMM reaches a `Tensor` `*ᵥ` or `outer` term (NumLeanSparse has its own
+`CsrMatrix`/`CscMatrix` products and calls `Tensor.getElem_*` through explicit `rw`; the OpenCL hits are layout side
+goals; the `*ᵥ` uses in the FMM tests are on `Complex64`, where the `CommRing` lemmas do not apply).
+`sympert/Sympert/Internal/Impl/QOrbit.lean` was not found at the listed path and is on the list only by a broad word
+match. **Open hand-off:** the downstream projects were not built against this branch (that needs edits to their manifests),
+so the downstream build is still outstanding for both the Phase 3 binder-order changes and the Phase 4 `@[simp]`
+change; Phase 4 is the last phase, so it is left to whoever merges the branch.
 
-- `getElem_matMul`, `getElem_matVecMul`, `getElem_outer` are not `@[simp]` while the batch/conjugate twins and the
+- [x] `getElem_matMul`, `getElem_matVecMul`, `getElem_outer` are not `@[simp]` while the batch/conjugate twins and the
   STensor twins are (A10). Make the family uniform in the direction of the twins **only if** the build, the tests
   and the downstream snapshot stay green with no proof getting slower by more than noise; otherwise leave the
-  attributes and record which proofs break.
-- This note: totals for C5 (lines before and after under `NumLean/`, files over 400 lines, modules without a
+  attributes and record which proofs break. (The downstream condition was checked by reading the listed files, not by
+  a build of the downstream projects.)
+- [x] This note: totals for C5 (lines before and after under `NumLean/`, files over 400 lines, modules without a
   docstring), from all five plans.
 
 **Exit criterion:** builds with no new warnings; tests unchanged; the totals written.
@@ -387,7 +394,7 @@ checks pass (record below). Hand-off to the gate: it builds the downstream snaps
 
   - **Declarations over 100 ms.** The profile prints no declaration names, only the label of the tactic or phase with its time; the sequences of these lines are the same before and after, with no line slower in both `after` runs than in both `before` runs by more than 20% and 100 ms (`Rounding/Internal/Products.lean`: `eqRefl` 879/892 → 1080/944 ms, `applyRfl` 1010/1030 → 1110/898 ms, `rewriteSeq` 1350/510 → 621/554 ms; `ViewProductsLemmas.lean`: `congr` 421/636 → 605/561 ms for the first one, and the other lines within 50 ms).
   - **A/B check of the files the table flags.** Three cells grew by more than the spread of the two runs plus 10% (`Rounding/Internal/Products.lean` `simp` 316/304 → 412/420, `Tests/Interface/LayoutWalkKernels.lean` total, `ProductsLemmas.lean` total). The `before` state was reproduced in the new build with `attribute [-simp]` on the four lemmas (for `ProductsLemmas.lean` and the pin file, the `HEAD` text), six alternating runs each, medians in ms (`simp` / total): `Rounding/Internal/Products.lean` 342 / 5752 → 380 / 5982 (the runs overlap: 283–402 against 354–418); `LayoutWalkKernels.lean` 16 / 5733 → 14 / 5777; `Rounding/TensorLemmas.lean` 190 / 3612 → 196 / 3693; `ViewProductsLemmas.lean` 450 / 5912 → 447 / 5973; `ProductsLemmas.lean` 526 / 3565 → 561 / 3346. So the three flags are noise of the first pass, not a slowdown. In `Tests/Tensor/TensorAlgebraLemmas.lean` the `simp` time grows by about 90 ms (49 → 137 ms) from the four added pin examples (about 20 ms each); the existing examples take 46–49 ms before and after.
-  - **Downstream files for the gate** (read only; tracked `.lean` files that mention a `Tensor` product, or `outer`, and call `simp`, `simpa` or `simp_all` without `only`; the list is generous, the word `outer` matches other uses, and the gate's build of the downstream snapshot confirms the change): `SciLeanFMM/SciLeanFMM/Spec/Flat/Downward.lean`, `SciLeanFMM/SciLeanFMMTests/Laplace3DOps.lean`, `NumLeanOpenCL/Tests/OpenCLTests/EndToEndMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingElementwise.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingGemv.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeKernels.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeMatrix.lean`, `NumLeanSparse/NumLeanSparse/CscMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrixLemmas.lean`, `NumLeanSparse/NumLeanSparse/Internal/CscMatrix/Coo.lean`, `NumLeanSparse/NumLeanSparse/Internal/SparseMatrixProduct/Spec.lean`, `NumLeanSparse/NumLeanSparseBench/Main.lean`, `sympert/Sympert/Internal/Impl/QOrbit.lean`. No file of `SciLean`, `SciLeanFEM`, `SciLeanAMR`, `SciLeanGeometry` or `NumLeanSpecialFunctions` is on the list beyond the known explicit uses (SciLean `FiniteDifferences/Internal/Spec/Operators.lean:355`, SciLeanFEM `Transport.lean:256`, `Tabulate.lean:713`, `Transform.lean:219`, SciLeanFMM `Laplace2D/TensorSpec.lean`), which are not listed here.
+  - **Downstream files for the gate** (read only; tracked `.lean` files that mention a `Tensor` product, or `outer`, and call `simp`, `simpa` or `simp_all` without `only`; the list is generous, the word `outer` matches other uses, and the gate read these files and did not build the downstream projects against the branch; see the Done paragraph): `SciLeanFMM/SciLeanFMM/Spec/Flat/Downward.lean`, `SciLeanFMM/SciLeanFMMTests/Laplace3DOps.lean`, `NumLeanOpenCL/Tests/OpenCLTests/EndToEndMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingElementwise.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingGemv.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeKernels.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeMatrix.lean`, `NumLeanSparse/NumLeanSparse/CscMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrixLemmas.lean`, `NumLeanSparse/NumLeanSparse/Internal/CscMatrix/Coo.lean`, `NumLeanSparse/NumLeanSparse/Internal/SparseMatrixProduct/Spec.lean`, `NumLeanSparse/NumLeanSparseBench/Main.lean`, `sympert/Sympert/Internal/Impl/QOrbit.lean`. No file of `SciLean`, `SciLeanFEM`, `SciLeanAMR`, `SciLeanGeometry` or `NumLeanSpecialFunctions` is on the list beyond the known explicit uses (SciLean `FiniteDifferences/Internal/Spec/Operators.lean:355`, SciLeanFEM `Transport.lean:256`, `Tabulate.lean:713`, `Transform.lean:219`, SciLeanFMM `Laplace2D/TensorSpec.lean`), which are not listed here.
   - **"Tests unchanged".** No existing line of `Tests/` changed; the only `Tests/` change is the four added pin examples and the widened heading of `Tests/Tensor/TensorAlgebraLemmas.lean`.
 
 - **s2: C5 totals and closing checks.**
