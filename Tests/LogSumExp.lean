@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.MaxEntry
 public import NumLean.Rounding.Instances
-public import NumLean.Data.Tensor.Notation
+public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Algorithms.LogSumExp
 public import NumLean.Rounding.Algorithms
 public meta import NumLean

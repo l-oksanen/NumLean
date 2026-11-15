@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.MaxEntry
-public import NumLean.Data.Tensor.Notation
+public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog
 
 @[expose] public section

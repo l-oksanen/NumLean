@@ -937,6 +937,15 @@ Workflow-step-build: changed
   'Internal/' part of `BatchConjMatMul` in the phase text is `Tensor/Internal/ProductEntries.lean`, which already holds the index
   calculations. `Rounding/Internal/Products` and `Tensor/Algebra/ViewProductsLemmas` import `ProductsLemmas`. `Data/Tensor/Algebra/` is
   deleted.
+- **Notation layout.** The three notation files moved whole (only import lines changed, the import kinds are kept):
+  `Data/Tensor/NotationMeta.lean` → `Tensor/Internal/Notation/Meta.lean`, `Data/Tensor/Notation.lean` →
+  `Tensor/Internal/Notation/Elab.lean` (`X^[…]`, `⊞ x => …`, `⊞[…]`, unexpanders, delaborators) and
+  `Data/Tensor/SliceNotation.lean` → `Tensor/Internal/Notation/Slice.lean` (`x[a:b, i]&`). The elaborators keep their attributes in
+  the same file as their syntax. Tier-1 `Tensor/Notation.lean` (75 lines) declares nothing, publicly imports the three, and documents
+  every syntax form with examples from `Tests/TensorNotation` and `Tests/TensorSliceFallback`; users import
+  `NumLean.Tensor.Notation`. The library modules (`Algorithms/{LinearInterp,LogSumExp}`, `Scalar/Model`,
+  `Data/SmallTensor/Notation` with its `public meta import`) and three tests import `Internal.Notation.Elab` directly, so their
+  closure does not grow by the slice notation and `View`.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

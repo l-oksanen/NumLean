@@ -12,7 +12,7 @@ public meta import NumLean.Index.HTuple.Refines
 public meta import NumLean.Index.Internal.Descriptor
 public meta import NumLean.Index.Range
 public meta import NumLean.Index.RangeLemmas
-public meta import NumLean.Data.Tensor.NotationMeta
+public meta import NumLean.Tensor.Internal.Notation.Meta
 public meta import Lean
 
 @[expose] public section

@@ -1,7 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Notation
-public import NumLean.Data.Tensor.SliceNotation
+public import NumLean.Tensor.Notation
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Internal.Float64.RealModel
 

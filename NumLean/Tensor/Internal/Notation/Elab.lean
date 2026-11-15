@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Mathlib.Logic.Function.HasUncurry
-public meta import NumLean.Data.Tensor.NotationMeta
+public meta import NumLean.Tensor.Internal.Notation.Meta
 public import Lean.Elab.Term
 public import Lean.PrettyPrinter.Delaborator
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Notation
+public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Rounding.Instances
 public import NumLean.Mathlib.Analysis.LinearInterp
 public import NumLean.Algorithms.LinearInterp

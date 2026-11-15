@@ -2,7 +2,7 @@ module
 
 public import NumLean.Scalar.ROps
 public import NumLean.Tensor.BasicLemmas
-public import NumLean.Data.Tensor.Notation
+public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Mathlib.Analysis.LinearInterp
 
 @[expose] public section

@@ -1,15 +1,15 @@
 module
 
 public import NumLean.Data.SmallTensor.GetElem
-public import NumLean.Data.Tensor.Notation
-public meta import NumLean.Data.Tensor.Notation
+public import NumLean.Tensor.Internal.Notation.Elab
+public meta import NumLean.Tensor.Internal.Notation.Elab
 public import Lean.Elab.Term
 public import Lean.PrettyPrinter.Delaborator
 
 /-!
 # `⊞` builder notation for `SmallTensor`
 
-The `⊞ i j => body` of `NumLean/Data/Tensor/Notation.lean` builds a `Tensor` (`R^[…]`). The
+The `⊞ i j => body` of `NumLean/Tensor/Internal/Notation/Elab.lean` builds a `Tensor` (`R^[…]`). The
 elaborator below, registered for the same syntax and tried first, builds a `SmallTensor` when the
 expected type is an application of `SmallTensor` (after `instantiateMVars`, without unfolding):
 
