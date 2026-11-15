@@ -304,48 +304,109 @@ tree recorded.
 
 ### Phase 2 decisions
 
-- The module bridges (`instLawfulModuleOpsOfModule`, `Bridge.instModuleOfOps`) are in
-  `Algebra/Bridge/Algebra.lean`, together with the algebra bridges.
-- The ℝ and ℂ algebraic instances (`ROps ℝ`, `LawfulROps ℝ`, `RCOps ℝ ℂ`, `Axpy` at ℝ and ℂ, `LawfulRCOps ℂ`)
-  are in tier-1 `Scalar/Real.lean` itself (phase text, S5): they bind Mathlib's functions and are the
-  reference semantics of the rounded scalars.
-- The storage instances of ℝ (`HasDefaultFlatRepr`, `RealModelOps`, `ComplexModelOps`) are internal:
-  `Scalar/Internal/Real/{HasFlatRepr,RealModel}.lean`.
-- `Scalar/Real.lean` cannot import the storage instances (they import it), so its module docstring
-  lists them, and the rounding instances of `Rounding/Instances.lean`.
-- Concrete-scalar tier-1 files (`Scalar/Float64.lean`, `Scalar/Float32.lean`) declare nothing: the type is in
-  `Internal/<S>/Basic.lean` (phase text). They show the type in the docstring, list the instances and import
-  the internal files.
-- `Data/Scalars/FastLiterals.lean` stays until the lakefile may follow (Phase 7): it is the root of a
-  precompiled `lean_lib`.
-- `Scalar/Integers.lean` is tier 1 as a whole.
-- `Data/Scalars/Complex64/NativeKernels.lean` stays because of the lakefile (Phase 7); the tensor-level
-  `Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}.lean` wait for Phase 4.
-- Tier 1 of `DoubleDouble` is two files, `Scalar/DoubleDouble.lean` (type, operations) and
-  `Scalar/DoubleDoubleSpec.lean` (specification statements): the internal proofs need the definitions, and
-  the statements need the proofs (Phase 1 limit note).
-- Spec theorems used by internal proofs have `Internal` namesakes: `normalize_spec` is proved in
-  `NumLean.Internal.DoubleDouble.normalize_spec` (`Internal/DoubleDouble/Add.lean`), which the proofs of
-  `add_spec_of_*` and `mul_spec` call; `mulF_spec` and `mul_spec` are the `Internal.DoubleDouble` namesakes
-  of `Internal/DoubleDouble/Mul.lean`.
-- `abs_twoSum_snd_le` is placed in `Internal/DoubleDouble/Add.lean`.
-- `InputRange` is tier 2 as a whole (`SupportsDegree`, `detMagExp` and `detSize` included).
-- The `SmallTensorOps` instance of `AdaptiveFloat F` and `Det.lean` wait in `Data/Scalars/AdaptiveFloat/`
-  (`SmallTensorOps.lean`, `Det.lean`) for Phase 6; `Scalar/AdaptiveFloat/Instances.lean` does not import
-  `SmallTensor`.
-- G13 placements: the list models `growAll`, `scaleParts`, `mulFold`, `mulExponent`, `TwoProdOK` and the
-  `twoProd` facts `abs_fst_add_abs_snd_twoProd_le` and `mul_eq_zero_or_exactProductBound_le_of_onGrid` stay in
-  `Scalar/Internal/AdaptiveFloat/{Sum,Mul}.lean` with the proofs that use them.
-- Tier 1 of `AdaptiveFloat` is two files, `Scalar/AdaptiveFloat.lean` (type, operations) and
-  `Scalar/AdaptiveFloatSpec.lean` (specification statements): the internal proofs need the definitions, and
-  `grow`/`foldComps`/`mul` cannot be unfolded in a statement (Phase 1 limit note).
-- Spec theorems used by internal proofs have `Internal` namesakes: `grow_spec`, `size_grow_le`, `onGrid_grow`
-  and `magSum_grow_le` (called by `growAll_spec`) are proved as `NumLean.Internal.AdaptiveFloat.*` in
-  `Internal/AdaptiveFloat/Grow.lean`, `scale_spec` (called by `mulInvariant_step`) in `Mul.lean`; the long
-  proofs `sign_eq_sign_eval`, `sum_spec`, `neg_spec` and `mul_spec` likewise in `Sign.lean`, `Sum.lean` and
-  `Mul.lean`. The namesakes are declared in place as `_root_.NumLean.Internal.AdaptiveFloat.<name>`, so their
-  binders are those of the public statement. `eval_eq_zero_iff`, `isNonoverlapping_iff` and `sub_spec` (short,
-  no internal user) moved whole; `Internal/AdaptiveFloat/Check.lean` is gone.
+- **Bridges.** The module bridges (`instLawfulModuleOpsOfModule`, `Bridge.instModuleOfOps`) are in
+  `Algebra/Bridge/Algebra.lean`, together with the algebra bridges (`instAlgebraOpsOfNormedAlgebra`,
+  `Bridge.instAlgebraOfOps`, `Bridge.instNormedAlgebraOfOps`).
+- **`NormedLemmas`.** The three lemmas on `LawfulRNorm` (`rnorm_zero`, `rnorm_neg`, `rnorm_nonneg`) are tier-2
+  `Algebra/NormedLemmas.lean`; the classes are tier-1 `Algebra/Normed.lean`.
+- **ℝ and ℂ.** The algebraic instances of ℝ and ℂ (`ROps ℝ`, `LawfulROps ℝ`, `RCOps ℝ ℂ`, `Axpy` at ℝ and ℂ,
+  `LawfulRCOps ℂ`) are in tier-1 `Scalar/Real.lean` itself (phase text, S5): they bind Mathlib's functions and are the
+  reference semantics of the rounded scalars. The storage instances of ℝ (`HasDefaultFlatRepr`, `RealModelOps`,
+  `ComplexModelOps`) are internal, `Scalar/Internal/Real/{HasFlatRepr,RealModel}.lean`. `Real.lean` cannot import
+  them (they import it), so its module docstring lists them and the rounding instances of `Rounding/Instances.lean`.
+- **Concrete-scalar listing files.** `Scalar/{Float64,Float32,Complex64,Complex32}.lean` declare nothing: the type is
+  in `Internal/<S>/Basic.lean` (phase text). Each shows the type in its docstring, lists the instances with the file
+  that has them and imports the internal files.
+- **What stays under `Data/Scalars/`.** `FastLiterals.lean` and `Complex64/NativeKernels.lean` stay until the
+  lakefile may follow (Phase 7): they are roots of precompiled `lean_lib`s. The tensor-level
+  `Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}.lean` wait for Phase 4. `AdaptiveFloat/{SmallTensorOps,Det}.lean`
+  wait for Phase 6 (below).
+- **`Integers`.** `Scalar/Integers.lean` is tier 1 as a whole.
+- **`DoubleDouble` and `AdaptiveFloat` are two tier-1 files each**, the type with its operations
+  (`Scalar/DoubleDouble.lean`, `Scalar/AdaptiveFloat.lean`) and the specification statements
+  (`Scalar/DoubleDoubleSpec.lean`, `Scalar/AdaptiveFloatSpec.lean`): the internal proofs need the definitions, and
+  the statements need the proofs; a recursive or large definition (`grow`, `foldComps`, `mul`) cannot be unfolded in
+  a statement (Phase 1 limit note).
+- **`Internal` namesakes.** A spec theorem that an internal proof uses has its proof as a namesake in
+  `NumLean.Internal.<Topic>`, and the tier-1 theorem is `:= Internal.<Topic>.<name> …`. `DoubleDouble`:
+  `normalize_spec` (in `Internal/DoubleDouble/Add.lean`, called by `add_spec_of_*` and by `mul_spec`), `mulF_spec`,
+  `mul_spec` (`Internal/DoubleDouble/Mul.lean`). `AdaptiveFloat`: `grow_spec`, `size_grow_le`, `onGrid_grow`,
+  `magSum_grow_le` (called by `growAll_spec`), `scale_spec` (called by `mulInvariant_step`), and the long proofs
+  `sign_eq_sign_eval`, `sum_spec`, `neg_spec`, `mul_spec`, in `Internal/AdaptiveFloat/{Grow,Sign,Sum,Mul}.lean`,
+  declared in place as `_root_.NumLean.Internal.AdaptiveFloat.<name>` so that their binders are those of the public
+  statement. `eval_eq_zero_iff`, `isNonoverlapping_iff` and `sub_spec` (short, no internal user) moved whole;
+  `Internal/AdaptiveFloat/Check.lean` is gone.
+- **G13 placements.** `abs_twoSum_snd_le` is in `Internal/DoubleDouble/Add.lean`; the list models `growAll`,
+  `scaleParts`, `mulFold`, `mulExponent`, `TwoProdOK` and the `twoProd` facts `abs_fst_add_abs_snd_twoProd_le` and
+  `mul_eq_zero_or_exactProductBound_le_of_onGrid` stay in `Internal/AdaptiveFloat/{Sum,Mul}.lean` with the proofs
+  that use them; `isNonzero`, `signOf`, `growList`, `grow.loop`, `foldComps.loop` and `growBound`, which do not
+  mention the type, are in `Internal/AdaptiveFloat/Loops.lean`, below it. Names do not change (rule 10).
+- **`InputRange`** is tier 2 as a whole (`SupportsDegree`, `detMagExp` and `detSize` included).
+- **Small-tensor parts of `AdaptiveFloat`.** The `SmallTensorOps` instance (`Data/Scalars/AdaptiveFloat/SmallTensorOps.lean`)
+  and `Det.lean` wait in place for Phase 6; `Scalar/AdaptiveFloat/Instances.lean` does not import `SmallTensor`.
+- **`Tensor.toCn_apply_eq_toRn` and `Tensor.toRn_zero`** (`Data/Tensor/Algebra/ToRn.lean`) keep
+  `[LawfulRoundingROps K]`: a smaller class would change their statements (rule 10). This answers the open point of
+  `## Rounding outside Rounding/`.
+
+### Done (Phase 2)
+
+Tree of `NumLean/Algebra/` and `NumLean/Scalar/` (lines from `wc -l`; tier 1 = the contract, tier 2 = lemma and
+bridge files, tier 3 = `Internal/`):
+
+```
+Algebra/
+  Group.lean                  tier 1    92  AddMonoidOps, MonoidOps, AddGroupOps, GroupOps and their Lawful classes
+  Ring.lean                   tier 1    49  SemiringOps, RingOps and their Lawful classes
+  Field.lean                  tier 1    54  FieldOps, LawfulFieldOps
+  Module.lean                 tier 1    52  LawfulModuleOps, Axpy, LawfulAxpy
+  VMul.lean                   tier 1    44  VMul
+  Normed.lean                 tier 1   151  RNorm, LawfulRNorm(Inner), Normed*Ops, AlgebraOps and their Lawful classes
+  NormedLemmas.lean           tier 2    37
+  Equiv.lean                  tier 2    36  Group operations along an Equiv
+  Bridge/{Group 140, Ring 110, Field 67, Normed 101, Algebra 105}.lean   tier 2   Mathlib bridges, both directions
+  Instances/Prod.lean         tier 2   253  the operation classes at X × Y
+Scalar/
+  ToReal.lean                 tier 1    62  ToReal
+  RCOps.lean                  tier 1   184  RCOps, ComplexPairOps, LawfulRCOps
+  ScalarOf.lean               tier 1    75  ComplexOf, RealScalarOf, ComplexScalarOf
+  ROps.lean                   tier 1   219  ROps, IsFinite, LawfulROps
+  Model.lean                  tier 1   109  RealModelOps, ComplexModelOps and their Lawful classes
+  Real.lean                   tier 1   204  ROps ℝ, RCOps ℝ ℂ, Axpy, LawfulRCOps ℂ
+  Float64.lean                tier 1    27  listing file (declares nothing)
+  Float32.lean                tier 1    27  listing file
+  Complex64.lean              tier 1    23  listing file
+  Complex32.lean              tier 1    22  listing file
+  Integers.lean               tier 1    43  storage and SemiringOps instances of the unsigned integers
+  DoubleDouble.lean           tier 1   120  DoubleDouble, ofFloat, normalize, add, mulF, mul
+  DoubleDoubleSpec.lean       tier 1    86  normalize_spec, add_spec, mulF_spec, mul_spec
+  AdaptiveFloat.lean          tier 1   258  AdaptiveFloat, ofFloat, grow, sum, neg, sub, scale, mul, sign
+  AdaptiveFloatSpec.lean      tier 1   159  grow_spec, sum_spec, mul_spec, sign_eq_sign_eval, …
+  RCOpsLemmas.lean 60, ROpsLemmas.lean 112, RealLemmas.lean 97, DoubleDoubleLemmas.lean 83,
+  AdaptiveFloatLemmas.lean 96                                                          tier 2
+  Bridge/RCLike.lean          tier 2   281  RCLike ↔ RCOps, rclikeOfRCOps
+  AdaptiveFloat/{Within 201, InputRange 192, Instances 74}.lean                        tier 2
+  Internal/                   tier 3  3309
+    FloatModel.lean 106; Real/ 47; Float64/ 317; Float32/ 297; Complex64/ 337; Complex32/ 338
+    DoubleDouble/{Add 288, Mul 298}.lean
+    AdaptiveFloat/{Loops 147, Sign 69, Sum 243, Grow 387, Mul 435}.lean
+```
+
+- **Tier 1** is 2,060 lines in 21 files (`Algebra/` 442 in 6, `Scalar/` 1,618 in 15); the largest is
+  `Scalar/AdaptiveFloat.lean` with 258, so no tier-1 file is over 300. **Tier 2** is 2,045 lines in 17 files
+  (`Algebra/` 849, `Scalar/` 1,196). **Internal** is 3,309 lines in 32 files (`AdaptiveFloat/` 1,281,
+  `DoubleDouble/` 586, `Complex32/` 338, `Complex64/` 337, `Float64/` 317, `Float32/` 297, `FloatModel` 106,
+  `Real/` 47). `Internal/AdaptiveFloat/{Grow,Mul}.lean` (387, 435) are the only files over 300 outside tier 1.
+- **Still under `Data/Scalars/`** (914 lines in 8 files): `FastLiterals.lean` (87) and `Complex64/NativeKernels.lean`
+  (82), roots of precompiled `lean_lib`s (lakefile, Phase 7); `Complex64.lean` (14, imports the four `Complex64/` files)
+  with `Complex64/{TensorAlgebra 93, NativeTensorAlgebra 159, RealAction 104}.lean`, tensor-level, Phase 4;
+  `AdaptiveFloat/{Det 349, SmallTensorOps 26}.lean`, which import `SmallTensor`, Phase 6.
+- `Interfaces/Algebra/` is gone; its README is `Algebra/README.md`.
+- Checks run at the end of the phase: `lake build NumLeanAll Tests` with no warnings, `lake test`,
+  `bash Tests/CodegenFixtures/run.sh`, and `scripts/codegen_check.py` on the five `Benchmarks/CBaseline/*.spec.json`
+  (the modules `Benchmarks.FmaBenchmark`, `Benchmarks.DoubleDoubleBenchmark`, `Tests.AdaptiveFloatIR`,
+  `Benchmarks.SmallTensor.FemQuad` and `P2P` built first, the last two with their `:c.o.export` and
+  `:c.o.noexport` targets): all pass. The type dumps taken at each step (name, type and, for definitions, value and
+  inlining attributes) were identical before and after, apart from the `NumLean.Internal.*` namesakes.
 
 ## Phase 3: `Index/` and `Loop/`
 
@@ -457,6 +518,40 @@ where the split target is unclear. The other moved modules have no importer in t
 `Algorithms.{LinearInterp,LogSumExp}` → `NumLean.Rounding.Algorithms` (with `AlgorithmsLemmas`). The files of
 `NumLeanSpecialFunctions` have to change the import lines only; no declaration is renamed.
 
+Phase 2 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentcall`, `packages` and NumLean itself)
+for `NumLean.Interfaces.Algebra.*`, `Interfaces.{ToReal,RealModel,ComplexModel}`, `Data.Prod.Algebra.*` and
+`Data.Scalars.*`. Importers are `NumLeanSpecialFunctions`, `NumLeanOpenCL`, `NumLeanSparse`, `SciLean` and
+`SciLeanFEM`; no other repository imports a module that Phase 2 moved. The old module becomes:
+
+| Old module | New module(s) | Imported by |
+|---|---|---|
+| `NumLean.Interfaces.Algebra.RCLike.Basic` | `NumLean.Scalar.{RCOps,ROps,ScalarOf}`, and `NumLean.Scalar.{RCOpsLemmas,ROpsLemmas}` for the lemmas on `LawfulRCOps` and `LawfulROps` | `NumLeanSpecialFunctions/Interfaces/Algebra/RCLike/Basic.lean` (its docstring also names the old module path) |
+| `NumLean.Interfaces.RealModel`, `…ComplexModel` | `NumLean.Scalar.Model` | `SciLean/Basic.lean`, `SciLeanFEM/Basic.lean` (`RealModel` only) |
+| `NumLean.Data.Scalars.Float64`, `…Float32` (umbrellas) | `NumLean.Scalar.Float64`, `NumLean.Scalar.Float32` (they import the five or six internal files) | `NumLeanOpenCL/Data/Scalar/{Basic,Basic64}.lean`, `NumLeanSparse` (`NumLeanSparseBench/Main.lean` and 30 tests) |
+| `NumLean.Data.Scalars.Complex32` (umbrella) | `NumLean.Scalar.Complex32` | `NumLeanOpenCL/Data/Scalar/Basic.lean` |
+| `NumLean.Data.Scalars.Complex64` (umbrella) | `NumLean.Scalar.Complex64`; `NumLean.Data.Scalars.Complex64` stays, with only `NativeKernels`, `NativeTensorAlgebra`, `RealAction` and `TensorAlgebra` (Phase 4), so a client that wants the tensor instances imports both | `NumLeanOpenCL/Data/Scalar/Basic64.lean` |
+| `NumLean.Data.Scalars.Float{64,32}.Basic` | `NumLean.Scalar.Internal.Float{64,32}.Basic` (the type `Float{64,32}`) | `NumLeanSpecialFunctions/Data/Scalars/Float{64,32}/{Bits,Scale2,MagicRound}.lean` |
+| `NumLean.Data.Scalars.Real` | `NumLean.Scalar.Real`; `NumLean.Scalar.Internal.Real.{HasFlatRepr,RealModel}` for the storage and model instances | `NumLeanSparse` tests `CooTensor`, `CscMatrix`, `CsrMatrix`, `SparseVector` |
+| `NumLean.Data.Scalars.Integers` | `NumLean.Scalar.Integers` | `NumLeanSparse/Internal/CooTensor/Sort.lean`, test `SparseVector` |
+| `NumLean.Data.Scalars.{Float64,Float32,Complex64,Complex32}.TensorRounding` (moved in Phase 1; the Phase 1 table has no importer for it, but `NumLeanOpenCL` has one) | `NumLean.Rounding.Instances` | `NumLeanOpenCL/Data/Ring/Admissible.lean` |
+| `NumLean.Data.Scalars.FastLiterals` | unchanged (Phase 7) | `NumLeanSpecialFunctions/Data/Scalars/FastLiterals.lean` |
+
+The other moved modules have no importer in these repositories: for completeness,
+`Interfaces.Algebra.{Group,Ring,Field}` (`.Basic`, `.Lawful`) → `NumLean.Algebra.{Group,Ring,Field}` and
+`NumLean.Algebra.Bridge.{Group,Ring,Field}`; `Interfaces.Algebra.{Module,Axpy}` → `NumLean.Algebra.Module` (with
+`Algebra.Bridge.Algebra`); `Interfaces.Algebra.MatrixOps` → `NumLean.Algebra.VMul`; `Interfaces.Algebra.Equiv` →
+`NumLean.Algebra.Equiv`; `Interfaces.Algebra.{RNorm,NormedGroup,NormedRing,NormedField,NormedAlgebra}` →
+`NumLean.Algebra.{Normed,NormedLemmas}` and `NumLean.Algebra.Bridge.{Normed,Algebra}`; `Interfaces.ToReal` →
+`NumLean.Scalar.ToReal`; `Interfaces.Algebra.RCLike.Lawful` → `NumLean.Scalar.{Bridge.RCLike,Real,RealLemmas}`;
+`Data.Prod.Algebra.*` → `NumLean.Algebra.Instances.Prod`; `Data.Scalars.DoubleDouble.{Basic,Add,Mul}` →
+`NumLean.Scalar.{DoubleDouble,DoubleDoubleLemmas,DoubleDoubleSpec}` and `NumLean.Scalar.Internal.DoubleDouble.{Add,Mul}`;
+`Data.Scalars.AdaptiveFloat.{Basic,Check,Grow,Sign,Sum,Mul,Within,InputRange,Scalar}` →
+`NumLean.Scalar.{AdaptiveFloat,AdaptiveFloatLemmas,AdaptiveFloatSpec}`, `NumLean.Scalar.AdaptiveFloat.{Within,InputRange,Instances}`
+and `NumLean.Scalar.Internal.AdaptiveFloat.{Loops,Grow,Sign,Sum,Mul}`; `Data.Scalars.Float{64,32}.{Algebra,Floor,CNames,HasFlatRepr,RealModel}`
+and the `Complex{64,32}` namesakes → `NumLean.Scalar.Internal.<Scalar>.<same name>`. The `AdaptiveFloat.Det` module
+stays at `NumLean.Data.Scalars.AdaptiveFloat.Det` (with the new `…SmallTensorOps`) until Phase 6. The files of the
+downstream repositories have to change the import lines only; no declaration is renamed.
+
 ## IEEE pieces used outside rounding
 
 Phase 1, step s2. These `Float.Model` functions and helpers are run by the `ROps` instances of `Float64` and
@@ -466,18 +561,20 @@ facts stay in `NumLean/Rounding/Internal/IEEE/`.
 
 | Declaration | Old file | New file | Users |
 |---|---|---|---|
-| `Float.Model.UnpackedFloat.ofRat` | `IEEE/OfRat.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float64.ofRat`, `Float32.ofRat` (`Float{64,32}/Algebra.lean`) |
-| `NumLean.IEEEBinary.ofUnpacked₁` (`@[inline]`) | `IEEE/OfUnpacked.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float{64,32}.exactFloor`/`exactCeil`/`exactRound`/`floorInt` (`Float{64,32}/Floor.lean`) |
+| `Float.Model.UnpackedFloat.ofRat` | `IEEE/OfRat.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float64.ofRat`, `Float32.ofRat` (`Scalar/Internal/Float{64,32}/Algebra.lean`) |
+| `NumLean.IEEEBinary.ofUnpacked₁` (`@[inline]`) | `IEEE/OfUnpacked.lean` (deleted) | `Scalar/Internal/FloatModel.lean` | `Float{64,32}.exactFloor`/`exactCeil`/`exactRound`/`floorInt` (`Scalar/Internal/Float{64,32}/Floor.lean`) |
 | `Float.Model.UnpackedFloat.floorInt`, `ceilInt`, `roundInt`, `floorToIntegral`, `ceilToIntegral`, `roundToIntegral` | `IEEE/Model/Floor.lean`, section `## The model functions` | `Scalar/Internal/FloatModel.lean` | `exactFloor`/`exactCeil`/`exactRound`/`floorInt` of `Float64` and `Float32` through `ofUnpacked₁`; exactness proofs stay in `Rounding/Internal/IEEE/Model/Floor.lean`, which imports the new module |
-| `NumLean.IEEEBinary.cellIndex` (`@[inline]`) | `IEEE/Model/Floor.lean` | `Scalar/Internal/FloatModel.lean` | the `cellIndex` field of the `ROps` instances of `Float64` and `Float32` (`Float{64,32}/Algebra.lean`); `IEEEBinary.cellIndex_def` (rounding) says it is `rfl` |
+| `NumLean.IEEEBinary.cellIndex` (`@[inline]`) | `IEEE/Model/Floor.lean` | `Scalar/Internal/FloatModel.lean` | the `cellIndex` field of the `ROps` instances of `Float64` and `Float32` (`Scalar/Internal/Float{64,32}/Algebra.lean`); `IEEEBinary.cellIndex_def` (rounding) says it is `rfl` |
 
-`NumLean/Data/Scalars/Float{64,32}/{Algebra,Floor}.lean` import `NumLean.Scalar.Internal.FloatModel` and no
-`NumLean.Rounding.*` module. Under `Data/Scalars/{Float64,Float32,Complex64,Complex32,Real}/` no file imports a
+`NumLean/Scalar/Internal/Float{64,32}/{Algebra,Floor}.lean` import `NumLean.Scalar.Internal.FloatModel` and no
+`NumLean.Rounding.*` module. Under `Scalar/Internal/{Float64,Float32,Complex64,Complex32,Real}/` no file imports a
 `NumLean.Rounding.*` module any more: the `Rounding.lean` and `TensorRounding.lean` files are gone, their content is
 in `Rounding/Instances.lean` and `Rounding/Internal/`.
 
-`DoubleDouble` and `AdaptiveFloat` keep importing rounding modules: `twoSum`, `twoProd` and `IEEEBinary.toRat`
-are rounding material (error-free transformations and the exact value of a float), not scalar code.
+`DoubleDouble` and `AdaptiveFloat` (`Scalar/DoubleDouble*.lean`, `Scalar/AdaptiveFloat*.lean`,
+`Scalar/AdaptiveFloat/`, `Scalar/Internal/{DoubleDouble,AdaptiveFloat}/`) keep importing rounding modules: `twoSum`,
+`twoProd` and `IEEEBinary.toRat` are rounding material (error-free transformations and the exact value of a float),
+not scalar code.
 
 ## Rounding outside Rounding/
 
@@ -539,11 +636,12 @@ names of the instance binders and the auto-generated `_proof_N` constants):
 **Exceptions** (the search lists exactly these after the moves):
 - `NumLean/Mathlib/Rounding/**` (`SumTree`, `Nonoverlapping`, `BinaryFormat`, `ErrorFreeGrid`, `SumOrders`, `Model`,
   `Gamma`, `Approx`, `Loop`, `Kernels`, `DoubleWord`): the pure-ℝ toolkit, which stays by the Phase 1 text.
-- `NumLean/Data/Scalars/DoubleDouble/**` (`Basic`, `Add`, `Mul`) and `NumLean/Data/Scalars/AdaptiveFloat/**`
-  (`Basic`, `Check`, `Det`, `Grow`, `InputRange`, `Mul`, `Scalar`, `Sign`, `Sum`, `Within`): scalars whose
-  specification is a rounding bound (`IEEEBinary`, `unitRoundoff`, `twoSum_spec`, …). They keep importing
-  `Rounding/` (`twoSum`, `twoProd`, `IEEEBinary.toRat` are rounding material); Phase 2 places them with `Scalar/`.
+- `NumLean/Scalar/DoubleDouble*.lean`, `Scalar/AdaptiveFloat*.lean`, `Scalar/AdaptiveFloat/`
+  (`Within`, `InputRange`, `Instances`), `Scalar/Internal/{DoubleDouble,AdaptiveFloat}/` and
+  `NumLean/Data/Scalars/AdaptiveFloat/Det.lean`: scalars whose specification is a rounding bound (`IEEEBinary`,
+  `unitRoundoff`, `twoSum_spec`, …). They keep importing `Rounding/` (`twoSum`, `twoProd`, `IEEEBinary.toRat` are
+  rounding material); Phase 2 placed them with `Scalar/` (they were `Data/Scalars/{DoubleDouble,AdaptiveFloat}/`).
 - `NumLean/Data/Tensor/Algebra/ToRn.lean`: `Tensor.toCn_apply_eq_toRn` and `Tensor.toRn_zero`. Both take
   `[LawfulRoundingROps K]` only because it is the class that provides `toReal 0 = 0` for a real storage scalar;
-  the exact image `toRn` stays with the other `toRn` lemmas, and changing the class would change the statements.
-  Phase 2 decides whether they use a smaller class.
+  the exact image `toRn` stays with the other `toRn` lemmas. Phase 2 decided to keep the class: a smaller one would
+  change the statements (rule 10); see `### Phase 2 decisions`.
