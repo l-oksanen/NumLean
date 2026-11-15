@@ -2,8 +2,6 @@ module
 
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Rounding.Internal.IEEE.OfBits
-@[expose] public section
-
 /-!
 # Valid inputs of the exact scalar
 
@@ -24,6 +22,8 @@ hypothesis of the graded exactness theorems.
   `2 ^ (g + p - 1) ≤ |x| ≤ 2 ^ U`, and zero, is valid (at `Float64`, `g = -190`, `U = 190`: every
   float with `2 ^ (-138) ≤ |x| ≤ 2 ^ 190`).
 -/
+
+@[expose] public section
 
 namespace NumLean
 

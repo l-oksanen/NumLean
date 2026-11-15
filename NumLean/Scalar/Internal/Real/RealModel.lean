@@ -8,6 +8,8 @@ public import NumLean.Data.ArrayType.TensorKernel
 public import NumLean.Data.ArrayType.TensorType
 public import NumLean.Data.ArrayType.TensorAlgebra
 
+/-! `RealModelOps ℝ (Array ℝ)` and `ComplexModelOps` at `ℂ`. Internal to `Scalar/Real.lean`, which lists the instances. -/
+
 @[expose] public section
 
 namespace NumLean

@@ -2,8 +2,6 @@ module
 
 public import NumLean.Data.SmallTensor.Exact
 public import NumLean.Scalar.AdaptiveFloat.Instances
-@[expose] public section
-
 /-!
 # `AdaptiveFloat F` as a scalar of `SmallTensor`
 
@@ -11,6 +9,8 @@ The `SmallTensorOps` instance of tensors of `AdaptiveFloat F`, stored as an `Arr
 values (the entries have variable size). It waits here, separate from the scalar instances in
 `NumLean/Scalar/AdaptiveFloat/Instances.lean`, until `SmallTensor` moves.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

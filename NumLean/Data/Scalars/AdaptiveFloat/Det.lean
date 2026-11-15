@@ -6,8 +6,6 @@ public import NumLean.Scalar.AdaptiveFloat.Instances
 public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
 public import NumLean.Data.SmallTensor.Map
 public import NumLean.Data.SmallTensor.Perm
-@[expose] public section
-
 /-!
 # The exact determinant
 
@@ -36,6 +34,8 @@ induction on the Laplace recursion `SmallTensor.detFn`.
   `SmallTensor`. The value is stated through the image `A.toReal` in `ℝ`, because `matrixEquiv` needs a
   `CommRing`. An exactly singular matrix gives the empty value.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

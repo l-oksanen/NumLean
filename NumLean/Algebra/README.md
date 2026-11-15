@@ -43,7 +43,7 @@ the real scalar, `class ToReal (R : Type u) where toReal : R → ℝ` (`Scalar/T
 for `ℝ` it is `fun x => x`. The map is noncomputable data, so it is not a field of `ROps`. Law
 classes take `[ToReal R]` as a *parameter*, never as a parent (Mathlib's mixin pattern), for three
 reasons: it is noncomputable, so it must stay out of the operations; the exact laws here and the
-rounding laws of Phase 3 share the same map; and a single `ToReal ℝ` path gives no diamond at
+rounding laws share the same map; and a single `ToReal ℝ` path gives no diamond at
 `ℝ`.
 
 The exact model is "`toReal` is a bijective field/order homomorphism": `LawfulROps.toReal_bijective`

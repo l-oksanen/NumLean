@@ -2,8 +2,6 @@ module
 
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Algebra.Ring
-@[expose] public section
-
 /-!
 # Scalar instances of `AdaptiveFloat F`
 
@@ -22,6 +20,8 @@ sum is exact only on `Within` values, so the identities hold on the image `eval`
 The storage of a tensor of `AdaptiveFloat F` is an `Array` of packed values (the entries have
 variable size).
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -2,8 +2,6 @@ module
 
 public import NumLean.Scalar.AdaptiveFloatLemmas
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
-@[expose] public section
-
 /-!
 # Grow-Expansion
 
@@ -20,6 +18,8 @@ loop `grow.loop` are in `NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This
 `grow_spec` (Theorem 10), `size_grow_le`, `onGrid_grow` and `magSum_grow_le`, whose statements
 are in `NumLean/Scalar/AdaptiveFloatSpec.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

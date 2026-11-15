@@ -13,7 +13,7 @@ public import NumLean.Scalar.Internal.FloatModel
 `NumLean/Rounding/Internal/IEEE/Model/Floor.lean`), each a one-line use of `IEEEBinary.ofUnpacked₁`
 (same file) with `Float32.unpack`/`pack` (`Float32/Basic.lean`). The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float64`, a
 bit-manipulation path on `toBits : UInt32` that could be proved equal to the body is slower
-(`Benchmarks/FloorBenchmark.lean`, rule 7 of the rounding plan), so the C call stays.
+(`Benchmarks/FloorBenchmark.lean`), so the C call stays.
 -/
 
 @[expose] public section

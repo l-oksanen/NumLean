@@ -1,8 +1,6 @@
 module
 
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
-@[expose] public section
-
 /-!
 # The validity predicate `Within` and its side conditions
 
@@ -22,6 +20,8 @@ the graded theorems use, so that no statement carries raw exponent arithmetic.
 * `GrowBudget F k`: at most `2 ^ (p - 4)` `grow` calls, so that `growFactor F ^ k ≤ 2`
   (`GrowBudget.growFactor_pow_le`, `GrowBudget.mono`).
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -5,8 +5,6 @@ public import NumLean.Scalar.Internal.Complex64.Algebra
 public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Tensor.Algebra.RealAction
 
-@[expose] public section
-
 /-! # The native real action on `Complex64` tensors
 
 The generic real action of `Data/Tensor/Algebra/RealAction.lean` (`Tensor.realScal`, `realAxpy`,
@@ -16,6 +14,8 @@ generic definitions as logical bodies and the kernels as `@[implemented_by]` bod
 with the element count taken from the byte size of the storage (`elemCount`). The instances
 `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` and `instInnerRealComplex64` (default
 priority) are chosen over the low-priority generic ones, to which they are definitionally equal. -/
+
+@[expose] public section
 
 namespace NumLean
 namespace Complex64

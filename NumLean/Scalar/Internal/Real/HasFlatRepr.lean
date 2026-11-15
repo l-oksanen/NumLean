@@ -2,6 +2,8 @@ module
 
 public import NumLean.Interfaces.HasFlatRepr
 
+/-! `HasDefaultFlatRepr ℝ (Array ℝ)` and `ℂ`. Internal to `Scalar/Real.lean`, which lists the instances. -/
+
 @[expose] public section
 
 namespace NumLean

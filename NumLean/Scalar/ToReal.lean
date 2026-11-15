@@ -4,6 +4,13 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.Logic.Function.Basic
 public import NumLean.Meta.HierarchyGraph
 
+/-!
+# The real value of a scalar
+
+Tier 1. `ToReal R` is the one noncomputable map `toReal : R → ℝ` from a real scalar to the real
+number it represents. The law classes of `Algebra/` and `Scalar/` take it as a parameter.
+-/
+
 @[expose] public section
 
 namespace NumLean

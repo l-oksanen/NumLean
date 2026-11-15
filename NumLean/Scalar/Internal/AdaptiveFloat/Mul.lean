@@ -1,8 +1,6 @@
 module
 
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sum
-@[expose] public section
-
 /-!
 # Scaling and multiplying adaptive floats
 
@@ -24,6 +22,8 @@ list, `mul_bound` the fine form, `Internal.AdaptiveFloat.mul_spec` the graded ex
 The statements of `scale_spec` and `mul_spec` are in `NumLean/Scalar/AdaptiveFloatSpec.lean`. The loop goes through
 `sum_bound`, not `sum_spec`, which would lose a constant at every step.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

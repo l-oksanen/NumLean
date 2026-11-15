@@ -1,8 +1,6 @@
 module
 
 public import NumLean.Scalar.AdaptiveFloatLemmas
-@[expose] public section
-
 /-!
 # The sign of an adaptive-precision float
 
@@ -17,6 +15,8 @@ component, and `eval e = 0` iff `e` has no components (Shewchuk 1997, §2.4).
 (`e.sign = SignType.sign e.eval`) of `NumLean/Scalar/AdaptiveFloatSpec.lean`, where
 `eval_eq_zero_iff` (`e.eval = 0 ↔ e.size = 0`) is too.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

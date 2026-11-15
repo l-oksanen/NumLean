@@ -1,8 +1,6 @@
 module
 
 public import NumLean.Scalar.AdaptiveFloat.Within
-@[expose] public section
-
 /-!
 # The fold of `grow`, and `sum`, `neg`, `sub`
 
@@ -27,6 +25,8 @@ and has at most `e.size + l.length` components.
   hypotheses and the side conditions of `Within`, the result is `Within` the graded bound and its
   value is the sum, negation of the values.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

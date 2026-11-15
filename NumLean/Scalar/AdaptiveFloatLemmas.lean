@@ -1,8 +1,6 @@
 module
 
 public import NumLean.Scalar.AdaptiveFloat
-@[expose] public section
-
 /-!
 # Basic lemmas of `AdaptiveFloat`
 
@@ -11,6 +9,8 @@ value `evalRat` (`cast_evalRat`), the components of a nonoverlapping value are f
 (`Nonoverlapping.isFinite`), the list view of the packed components (`length_toList`,
 `get_eq_getElem_toList`) and the closed form of `GrowMargin` (`growMargin_iff`).
 -/
+
+@[expose] public section
 
 namespace NumLean
 

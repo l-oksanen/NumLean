@@ -6,8 +6,6 @@ public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sum
-@[expose] public section
-
 /-!
 # Specifications of the adaptive-float operations
 
@@ -32,6 +30,8 @@ The proofs are the namesakes in `NumLean.Internal.AdaptiveFloat`, in
 `NumLean/Scalar/Internal/AdaptiveFloat/{Grow,Sign,Sum,Mul}.lean`; `eval_eq_zero_iff`,
 `isNonoverlapping_iff` and `sub_spec` are proved here.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

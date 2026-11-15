@@ -1,8 +1,6 @@
 module
 
 public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
-@[expose] public section
-
 /-!
 # Adaptive-precision floats (Shewchuk's floating-point expansions)
 
@@ -58,6 +56,8 @@ Where the rest is:
 * `Data/Scalars/AdaptiveFloat/`: the `SmallTensorOps` instance and the determinant theorems
   (`SmallTensorOps.lean`, `Det.lean`), which wait for the `SmallTensor` move.
 -/
+
+@[expose] public section
 
 namespace NumLean
 
