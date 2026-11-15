@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Det
+public import NumLean.SmallTensor.Det
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 
 /-!

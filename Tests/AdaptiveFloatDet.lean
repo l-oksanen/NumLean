@@ -9,10 +9,10 @@ public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sum
-public import NumLean.Data.Scalars.AdaptiveFloat.Det
-public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
-public import NumLean.Data.SmallTensor.Notation
-public import NumLean.Data.SmallTensor.Det
+public import NumLean.SmallTensor.Internal.AdaptiveFloatDet
+public import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
+public import NumLean.SmallTensor.Notation
+public import NumLean.SmallTensor.Det
 public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Rounding.Instances
 public meta import NumLean.Scalar.AdaptiveFloat
@@ -24,10 +24,10 @@ public meta import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sign
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sum
-public meta import NumLean.Data.Scalars.AdaptiveFloat.Det
-public meta import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
-public meta import NumLean.Data.SmallTensor.Notation
-public meta import NumLean.Data.SmallTensor.Det
+public meta import NumLean.SmallTensor.Internal.AdaptiveFloatDet
+public meta import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
+public meta import NumLean.SmallTensor.Notation
+public meta import NumLean.SmallTensor.Det
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Rounding.Instances
 

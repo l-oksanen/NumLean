@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Packed
+public import NumLean.SmallTensor.Internal.Packed
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
 public import NumLean.Storage.BufferOps
@@ -14,7 +14,7 @@ public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
-public meta import NumLean.Data.SmallTensor.Packed
+public meta import NumLean.SmallTensor.Internal.Packed
 public meta import NumLean.Storage.Buffer
 public meta import NumLean.Storage.BufferLemmas
 public meta import NumLean.Storage.BufferOps

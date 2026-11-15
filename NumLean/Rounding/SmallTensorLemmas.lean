@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Elementwise
+public import NumLean.SmallTensor.Elementwise
 public import NumLean.Rounding.Scalar
 
 @[expose] public section

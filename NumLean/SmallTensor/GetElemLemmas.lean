@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Basic
+public import NumLean.SmallTensor.Basic
 
 /-!
 # Index notation for `SmallTensor`

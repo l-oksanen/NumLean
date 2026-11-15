@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Exact
+public import NumLean.SmallTensor.Internal.Scalars.Rat
 public import NumLean.Scalar.AdaptiveFloat.Instances
 /-!
 # `AdaptiveFloat F` as a scalar of `SmallTensor`

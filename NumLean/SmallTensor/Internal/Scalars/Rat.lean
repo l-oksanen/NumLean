@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.SmallTensor.Packed
-public import NumLean.Data.SmallTensor.Basic
+public import NumLean.SmallTensor.Internal.Packed
+public import NumLean.SmallTensor.Basic
 
 /-!
 # The packed family of `SmallTensorOps`, and its instance at `ℚ`

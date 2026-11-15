@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Ops
+public import NumLean.SmallTensor.Ops
 public import NumLean.Scalar.ROps
 
 /-!

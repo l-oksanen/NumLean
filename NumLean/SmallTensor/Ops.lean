@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.SmallTensor.GetElem
-public import NumLean.Data.SmallTensor.HasFlatRepr
+public import NumLean.SmallTensor.GetElemLemmas
+public import NumLean.SmallTensor.Internal.HasFlatRepr
 
 /-!
 # Componentwise operations on `SmallTensor`

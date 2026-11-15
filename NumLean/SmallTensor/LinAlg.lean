@@ -1,8 +1,8 @@
 module
 
-public import NumLean.Data.SmallTensor.Sum
-public import NumLean.Data.SmallTensor.Notation
-public import NumLean.Data.SmallTensor.Ops
+public import NumLean.SmallTensor.Internal.Sum
+public import NumLean.SmallTensor.Notation
+public import NumLean.SmallTensor.Ops
 public import NumLean.Scalar.ROps
 public import NumLean.Algebra.Normed
 

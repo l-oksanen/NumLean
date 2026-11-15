@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.SmallTensor.Equiv
-public import NumLean.Data.SmallTensor.Sum
+public import NumLean.SmallTensor.Equiv
+public import NumLean.SmallTensor.Internal.Sum
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 
 /-!

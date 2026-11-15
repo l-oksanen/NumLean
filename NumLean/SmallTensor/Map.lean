@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Data.SmallTensor.Det
-public import NumLean.Data.SmallTensor.Perm
-public import NumLean.Data.SmallTensor.Cross
-public import NumLean.Data.SmallTensor.Exact
-public import NumLean.Data.SmallTensor.Equiv
-public import NumLean.Data.SmallTensor.Real
+public import NumLean.SmallTensor.Det
+public import NumLean.SmallTensor.Perm
+public import NumLean.SmallTensor.Cross
+public import NumLean.SmallTensor.Internal.Scalars.Rat
+public import NumLean.SmallTensor.Equiv
+public import NumLean.SmallTensor.Internal.Scalars.Real
 public import NumLean.Scalar.ToReal
 
 /-!

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Generate
+public import NumLean.SmallTensor.Internal.Generate
 public import NumLean.Mathlib.Data.Fin.Foldl
 
 /-!

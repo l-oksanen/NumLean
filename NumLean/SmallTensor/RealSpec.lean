@@ -1,10 +1,10 @@
 module
 
-public import NumLean.Data.SmallTensor.Det
-public import NumLean.Data.SmallTensor.Perm
-public import NumLean.Data.SmallTensor.LinAlg
-public import NumLean.Data.SmallTensor.Equiv
-public import NumLean.Data.SmallTensor.Real
+public import NumLean.SmallTensor.Det
+public import NumLean.SmallTensor.Perm
+public import NumLean.SmallTensor.LinAlg
+public import NumLean.SmallTensor.Equiv
+public import NumLean.SmallTensor.Internal.Scalars.Real
 public import NumLean.Scalar.Real
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 

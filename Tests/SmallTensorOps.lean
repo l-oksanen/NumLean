@@ -1,10 +1,10 @@
 module
 
-public import NumLean.Data.SmallTensor
+public import NumLean.SmallTensor
 public import Mathlib.Basic.Real.Basic
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
-public meta import NumLean.Data.SmallTensor
+public meta import NumLean.SmallTensor
 
 @[expose] public section
 

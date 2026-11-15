@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Data.SmallTensor.Basic
+public import NumLean.SmallTensor.Basic
 public import NumLean.Mathlib.Data.Nat.Block
-public import NumLean.Data.SmallTensor.Packed
-public import NumLean.Data.SmallTensor.Exact
+public import NumLean.SmallTensor.Internal.Packed
+public import NumLean.SmallTensor.Internal.Scalars.Rat
 public meta import Lean.Elab.Command
 
 /-!

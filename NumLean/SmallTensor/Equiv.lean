@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.LinAlg
+public import NumLean.SmallTensor.LinAlg
 public import Mathlib.LinearAlgebra.Matrix.Trace
 
 /-!

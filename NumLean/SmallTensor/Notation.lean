@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.GetElem
+public import NumLean.SmallTensor.GetElemLemmas
 public import NumLean.Tensor.Internal.Notation.Elab
 public meta import NumLean.Tensor.Internal.Notation.Elab
 public import Lean.Elab.Term

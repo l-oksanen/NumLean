@@ -1066,6 +1066,10 @@ Workflow-step-build: changed
 
 - `Data/Sigma.lean` → `Meta/Deriving/Algebra/SigmaOps.lean` (H15): the algebra operations on `(_ : X) × Y` and the `Sigma.mk_*` simp lemmas are used only by the `deriving` handler in `Meta/Deriving/Algebra.lean`, which stays a file with content of its own (not an umbrella of the new directory).
 - `get_tensor_elem_tactic` (`Index/Internal/GetElemTactic{,Init}.lean`) → `Tactic/GetTensorElem{,Init}.lean` (H12). The `macro_rules` extension for `FinHTupleMap` stays in `Index/Layout.lean`: Phase 3 made it part of the tier-1 offer of `Layout`, and the default arguments of `LayoutConstructors` and every importer of `Layout` rely on it; moving it into `Tactic/` would make all of them import a `Tactic` module after `Layout`.
+- `Data/SmallTensor/**` and the two `AdaptiveFloat` small-tensor files move whole into `SmallTensor/` (s3). Placement: tier 1 `{Basic,Notation,Ops,Elementwise,Map,LinAlg,Det,Perm,Cross,Convert,Equiv}.lean` keep their names; tier 2 `RealSpec.lean` keeps its name and `GetElem.lean` → `GetElemLemmas.lean`; `Generate`, `Packed`, `Sum`, `HasFlatRepr` → `Internal/`; `Real`, `Float64`, `Float32` → `Internal/Scalars/`; `Exact.lean` → `Internal/Scalars/Rat.lean`; `Data/Scalars/AdaptiveFloat/SmallTensorOps.lean` → `Internal/Scalars/AdaptiveFloat.lean`; `Data/Scalars/AdaptiveFloat/Det.lean` → `Internal/AdaptiveFloatDet.lean`. `Data/Scalars.lean` now imports only `FastLiterals` and `Complex64/NativeKernels` and no longer reaches the `AdaptiveFloat` files; only `NumLean.lean` imports it.
+- `Generate.lean` moves whole: G6's helper deduplication changes code (rule 10), and the generated code must stay identical.
+- G4's `Index.lean` is not created, because the tree has no such file: `ix1`/`ix2` stay in `Basic`, `toFin1`/`toFin2` in `Notation`, `flatIndex`/`unflatten` in `Internal/HasFlatRepr`, and the bridge lemmas would be new.
+- The `GetElem` instances are in `GetElemLemmas`, listed in the `Basic.lean` docstring.
 
 ## Phase 7: Tests, umbrellas, map, check
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor.Basic
+public import NumLean.SmallTensor.Basic
 public import NumLean.Index.HTuple.Order
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas

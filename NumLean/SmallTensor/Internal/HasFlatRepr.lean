@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.SmallTensor.Generate
-public import NumLean.Data.SmallTensor.GetElem
+public import NumLean.SmallTensor.Internal.Generate
+public import NumLean.SmallTensor.GetElemLemmas
 public import NumLean.Storage.Internal.OfFlatFn
 
 /-!

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.SmallTensor
+public import NumLean.SmallTensor
 public import Mathlib.Basic.Real.Basic
 
 @[expose] public section
