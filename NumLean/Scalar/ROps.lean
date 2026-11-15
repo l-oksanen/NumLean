@@ -123,24 +123,26 @@ attribute [instance 200] ROps.toFieldOps ROps.toRCOps
 
 namespace ROps
 
+variable {R : Type u} [ROps R]
+
 /-- `x` is finite: neither infinite nor NaN (`ROps.isFinite x = true`); every value of an exact
 model is. The `Prop` form of the `Bool` test, in which the rounding laws are stated. -/
-def IsFinite {R : Type u} [ROps R] (x : R) : Prop := ROps.isFinite x = true
+def IsFinite (x : R) : Prop := ROps.isFinite x = true
 
 /-- `macro_inline` for the same reason as `instDecidableLE` below: `if IsFinite x then …` must
 specialize to the `isFinite` test (C `isfinite`) instead of an opaque instance call. -/
 @[macro_inline]
-instance {R : Type u} [ROps R] (x : R) : Decidable (IsFinite x) :=
+instance (x : R) : Decidable (IsFinite x) :=
   instDecidableEqBool (ROps.isFinite x) true
 
-@[simp] theorem isFinite_eq_true_iff {R : Type u} [ROps R] {x : R} :
+@[simp] theorem isFinite_eq_true_iff {x : R} :
     ROps.isFinite x = true ↔ IsFinite x :=
   Iff.rfl
 
-instance instLE {R : Type u} [ROps R] : LE R where
+instance instLE : LE R where
   le := RCOps.le (R := R) (K := R)
 
-instance instLT {R : Type u} [ROps R] : LT R where
+instance instLT : LT R where
   lt := RCOps.lt (R := R) (K := R)
 
 /-- Decidability of `≤` through `RCOps.decLe`.
@@ -150,13 +152,13 @@ runs, so a plain (or `@[inline]`) instance stays an opaque call and `x ≤ y` at
 both operands and applies the `decLe` closure. Expanding to the field projection when the code is
 converted to LCNF lets specialization reduce it to `Float.decLe`. -/
 @[macro_inline]
-instance instDecidableLE {R : Type u} [ROps R] : DecidableRel (· ≤ · : R → R → Prop) :=
+instance instDecidableLE : DecidableRel (· ≤ · : R → R → Prop) :=
   RCOps.decLe (R := R) (K := R)
 
 /-- Decidability of `<` through `RCOps.decLt`; `macro_inline` for the reason given at
 `instDecidableLE`. -/
 @[macro_inline]
-instance instDecidableLT {R : Type u} [ROps R] : DecidableRel (· < · : R → R → Prop) :=
+instance instDecidableLT : DecidableRel (· < · : R → R → Prop) :=
   RCOps.decLt (R := R) (K := R)
 
 end ROps

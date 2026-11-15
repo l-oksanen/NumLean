@@ -24,9 +24,13 @@ open UnpackedFloat
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
+section Range
+
+variable (F)
+
 /-- The exponents `k` for which `2^k` is a finite float of `F`: `emin F ≤ k` and
 `k < maxExponent + p`. -/
-def TwoPowInRange (F : Type) [ROps F] [IEEEBinary F] (k : ℤ) : Prop :=
+def TwoPowInRange (k : ℤ) : Prop :=
   emin F ≤ k ∧ k < (format F).maxExponent + precision F
 
 /-- The unpacked float `2^k`: the mantissa `2^(k - e)` at the exponent
@@ -37,8 +41,10 @@ def twoPowUnpacked (spec : Format) (k : ℤ) : UnpackedFloat :=
     (max (k - (spec.mantissaBits - 1 : ℕ)) spec.minExponent) (Nat.two_pow_pos _)
 
 /-- The float `2^k` (`k` in range, see `TwoPowInRange`). -/
-def twoPow (F : Type) [ROps F] [IEEEBinary F] (k : ℤ) : F :=
+def twoPow (k : ℤ) : F :=
   ofBits (UnpackedFloat.pack (format F) (twoPowUnpacked (format F) k))
+
+end Range
 
 theorem twoPowUnpacked_isCanonical {spec : Format} {k : ℤ} :
     IsCanonical spec (twoPowUnpacked spec k) := by

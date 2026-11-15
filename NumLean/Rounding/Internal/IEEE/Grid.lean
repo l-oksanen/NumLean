@@ -53,25 +53,31 @@ open UnpackedFloat
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
+section Format
+
+variable (F)
+
 /-- The number `p` of significand bits of `F` (`53` for `Float64`, `24` for `Float32`). -/
-abbrev precision (F : Type) [ROps F] [IEEEBinary F] : ℕ := (format F).mantissaBits
+abbrev precision : ℕ := (format F).mantissaBits
 
 /-- The smallest exponent `emin` of `F`: its floats are `M · 2^e` with `e ≥ emin`
 (`-1074` for `Float64`, `-149` for `Float32`). -/
-abbrev emin (F : Type) [ROps F] [IEEEBinary F] : ℤ := (format F).minExponent
+abbrev emin : ℤ := (format F).minExponent
 
 /-- The largest finite value of `F`, `(2^p - 1) · 2^maxExponent`. -/
-noncomputable abbrev maxFinite (F : Type) [ROps F] [IEEEBinary F] : ℝ := (format F).maxFinite
+noncomputable abbrev maxFinite : ℝ := (format F).maxFinite
 
 /-- The precision is at least `1`. -/
-theorem one_le_precision (F : Type) [ROps F] [IEEEBinary F] : 1 ≤ precision F := by
+theorem one_le_precision : 1 ≤ precision F := by
   have := Float.Model.Format.two_le_mantissaBits (format F)
   show 1 ≤ (format F).mantissaBits
   omega
 
 /-- The precision is at least `2`. -/
-theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
+theorem two_le_precision : 2 ≤ precision F :=
   Float.Model.Format.two_le_mantissaBits (format F)
+
+end Format
 
 /-- `u = 2^(-p)`. -/
 theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by

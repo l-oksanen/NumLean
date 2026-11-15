@@ -29,16 +29,19 @@ The instances of `ℝ` and `ℂ` are in `NumLean/Scalar/Real.lean`, the lemmas o
 
 namespace NumLean
 
-noncomputable def complexToRCLike {K : Type v} [RCLike K] (z : ℂ) : K :=
+section RCLikeBridge
+
+variable {K : Type v} [inst : RCLike K]
+
+noncomputable def complexToRCLike (z : ℂ) : K :=
   (algebraMap ℝ K) z.re + (algebraMap ℝ K) z.im * RCLike.I
 
-noncomputable def rclikeToComplex {K : Type v} [RCLike K] (z : K) : ℂ where
+noncomputable def rclikeToComplex (z : K) : ℂ where
   re := RCLike.re z
   im := RCLike.im z
 
 @[hierarchy_graph]
-noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : RCLike K] :
-    RCOps ℝ K where
+noncomputable instance (priority := 50) instRCOpsOfRCLike : RCOps ℝ K where
   beq x y := decide (x = y)
   le := RCLike.toPartialOrder.le
   lt := RCLike.toPartialOrder.lt
@@ -73,13 +76,12 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike {K : Type v} [inst : R
 
 /-- `RCOps.ofComplex` on an `RCLike` type is `complexToRCLike`: `ToReal.ofReal` is the identity
 on `ℝ`. -/
-theorem ofComplex_real_eq {K : Type v} [RCLike K] (z : ℂ) :
+theorem ofComplex_real_eq (z : ℂ) :
     RCOps.ofComplex (R := ℝ) (K := K) z = complexToRCLike z :=
   rfl
 
 @[hierarchy_graph]
-noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
-    [inst : RCLike K] : LawfulRCOps K where
+noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike : LawfulRCOps K where
   toReal_zero := rfl
   toReal_add _ _ := rfl
   toReal_neg _ := rfl
@@ -129,6 +131,8 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike {K : Type v}
   cabs_eq _ := rfl
   carg_eq _ := rfl
 
+end RCLikeBridge
+
 @[reducible]
 def partialOrderOfRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToReal R]
     [LawfulRCOps (R := R) K] : PartialOrder K where
@@ -141,13 +145,6 @@ def partialOrderOfRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToRe
 
 namespace Bridge
 
-@[hierarchy_graph]
-scoped instance (priority := 30) instStarRingOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulRCOps K] : StarRing K where
-  star_involutive := LawfulRCOps.star_star
-  star_mul := LawfulRCOps.star_mul
-  star_add := LawfulRCOps.star_add
-
 /-- `LawfulRCOps.complete` is completeness of the bridged metric
 `dist x y = toReal (rnorm (x - y))`. -/
 theorem completeSpace_of_lawfulRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToReal R]
@@ -156,15 +153,25 @@ theorem completeSpace_of_lawfulRCOps {R : Type u} {K : Type v} [FieldOps R] [RCO
   obtain ⟨a, ha⟩ := LawfulRCOps.complete (R := R) u fun ε hε => Metric.cauchySeq_iff.1 hu ε hε
   exact ⟨a, Metric.tendsto_atTop.2 ha⟩
 
+section Instances
+
+variable {K : Type v} [RCOps ℝ K] [LawfulRCOps K]
+
 @[hierarchy_graph]
-scoped instance (priority := 30) instCompleteSpaceOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulRCOps K] : CompleteSpace K :=
+scoped instance (priority := 30) instStarRingOfRCOps : StarRing K where
+  star_involutive := LawfulRCOps.star_star
+  star_mul := LawfulRCOps.star_mul
+  star_add := LawfulRCOps.star_add
+
+@[hierarchy_graph]
+scoped instance (priority := 30) instCompleteSpaceOfRCOps : CompleteSpace K :=
   completeSpace_of_lawfulRCOps (R := ℝ)
 
 @[hierarchy_graph]
-scoped instance (priority := 30) instDenselyNormedFieldOfRCOps {K : Type v} [RCOps ℝ K]
-    [LawfulRCOps K] : DenselyNormedField K where
+scoped instance (priority := 30) instDenselyNormedFieldOfRCOps : DenselyNormedField K where
   lt_norm_lt := LawfulRCOps.lt_rnorm_lt
+
+end Instances
 
 end Bridge
 

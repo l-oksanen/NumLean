@@ -166,10 +166,14 @@ namespace NumLean
 
 open Float.Model Float.Model.UnpackedFloat
 
+section Ofbits
+
+variable {F : Type} [ROps F] [IEEEBinary F]
+
 /-- **The exact value of `ofBits`**, generic in the format: for every `IEEEBinary` type, the value of
 the float with the bit pattern `b` is the rational read off the sign, exponent and mantissa fields
 (`0` for `∞` and `NaN`). -/
-theorem IEEEBinary.toReal_ofBits {F : Type} [ROps F] [IEEEBinary F]
+theorem IEEEBinary.toReal_ofBits
     (b : BitVec (IEEEBinary.format F).numBits) :
     toReal (IEEEBinary.ofBits b : F) = (bitsValue (IEEEBinary.format F) b : ℝ) := by
   rw [IEEEBinary.toReal_def, IEEEBinary.unpack_ofBits, toReal_unpack]
@@ -177,14 +181,16 @@ theorem IEEEBinary.toReal_ofBits {F : Type} [ROps F] [IEEEBinary F]
 /-- The exact rational value of `x`; `0` for NaN and `±∞`, like `toReal`. It is the value of the bit
 pattern read back from the unpacked float, so no new decoder: about 13 µs per conversion, interpreted
 (one rational addition). It is for tests and cold paths only. -/
-def IEEEBinary.toRat {F : Type} [ROps F] [IEEEBinary F] (x : F) : ℚ :=
+def IEEEBinary.toRat (x : F) : ℚ :=
   UnpackedFloat.bitsValue (IEEEBinary.format F)
     (UnpackedFloat.pack (IEEEBinary.format F) (IEEEBinary.unpack x))
 
 /-- `toRat` is `toReal` through the cast `ℚ → ℝ`, for every `x`, finite or not. -/
-theorem IEEEBinary.cast_toRat {F : Type} [ROps F] [IEEEBinary F] (x : F) :
+theorem IEEEBinary.cast_toRat (x : F) :
     ((IEEEBinary.toRat x : ℚ) : ℝ) = toReal x := by
   rw [toRat, ← UnpackedFloat.toReal_unpack, IEEEBinary.unpack_pack_unpack, IEEEBinary.toReal_def]
+
+end Ofbits
 
 /-- The value of a `binary64` bit pattern from its integer: sign `b / 2^63`, exponent field
 `b / 2^52 % 2^11`, mantissa field `b % 2^52`. Zero and subnormals (`E = 0`) are `m · 2^(-1074)`,
