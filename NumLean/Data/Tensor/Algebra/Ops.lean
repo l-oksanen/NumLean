@@ -4,7 +4,7 @@ public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.ROps
 public import NumLean.Algebra.Module
 public import NumLean.Algebra.Bridge.Algebra
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas

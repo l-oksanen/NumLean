@@ -3,7 +3,7 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! `Tensor.ofArray` and `Tensor.toArray` (`NumLean/Data/Tensor/Basic.lean`): a tensor of scalars
+/-! `Tensor.ofArray` and `Tensor.toArray` (`NumLean/Tensor/Convert.lean`): a tensor of scalars
 from a flat array of the right size (entries in the order of `IndexType.toFin`, row-major for
 products) and back. At `Float64` they are bit-equal to the `Tensor.ofFn` references and
 `toArray` returns the array bit for bit. -/

@@ -56,7 +56,6 @@ public import NumLean.Data.Tensor.Algebra.ScalarOf
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.VMul
 public import NumLean.Data.Tensor.Algebra.ViewMatMul
-public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Bucket
 public import NumLean.Data.Tensor.ComplexMap
 public import NumLean.Data.Tensor.Map
@@ -355,9 +354,13 @@ public import NumLean.Tactic.ApplyRuleSets.RuleProc
 public import NumLean.Tactic.ApplyRuleSets.Types
 public import NumLean.Tactic.TBounds
 public import NumLean.Tensor.Append
+public import NumLean.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
+public import NumLean.Tensor.Convert
 public import NumLean.Tensor.Gather
 public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Tensor.Instances.CopyInto
+public import NumLean.Tensor.Internal.Flat
 public import NumLean.Tensor.Internal.KernelEntries
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Lookup

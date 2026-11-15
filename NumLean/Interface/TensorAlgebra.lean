@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import NumLean.Algebra.Ring
 public import NumLean.Algebra.Bridge.Ring
 public import NumLean.Interface.Spec.TensorAlgebraLemmas

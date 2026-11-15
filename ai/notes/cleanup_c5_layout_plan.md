@@ -881,6 +881,17 @@ Workflow-step-build: changed
   flat length of nested tensors that `Reshape`'s `curry`/`uncurry` and `SmallTensor/Convert` use. `readBlockImpl`/`readBlock`
   (an `@[implemented_by]` pair, rule 3) are in `Tensor/Internal/ReadBlock.lean`. `Tensor/Internal/` is the one tier-3 directory
   of the topic.
+- **`Data/Tensor/Basic.lean` cut.** Into `Tensor/Basic` (196 lines: structure, indexing, setting, `ext`, `replicate`, `ofFn`),
+  `Tensor/Convert` (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`, `data_ext`, `equivFun`, `flatEquiv`),
+  `Tensor/Internal/Flat` (`flat`, `ofFlat`, `uget`, `uset`, `flatEquiv_apply`) and `Tensor/BasicLemmas` (tier 2: the `head`/`last`
+  simp lemmas, `LawfulSetElem`, `Inhabited` and `ToString` instances, the `Nat`/`Fin` index lemmas, the `atLayout` lemmas).
+  Chain: `Basic` → `Convert` → `Internal/Flat` → `BasicLemmas`. `Basic` keeps the old import list, so every importer's closure is
+  kept (checked by a script against `git archive HEAD`: no module lost a module). Exceptions (declarations a later tier-1 proof
+  needs, kept in front of it in `Basic`): `getElem_eq_get` (proofs of `getElem_replicate`, `getElem_ofFn`, `getElem_set_ne`,
+  `getElem_ofArray`), `getElem_mk` and `getComp_getElem_eq_get` (simp lemmas used by `ext` and `getElem_set_eq`), `setElem_eq_set`
+  (`getElem_set_eq`, `getElem_set_ne`). Every former importer of `Data.Tensor.Basic` now imports `Tensor.BasicLemmas` (the top of
+  the chain, which keeps the closure including the instances and simp lemmas); narrowing them to `Basic` or `Convert` is left to
+  the later steps that touch each file.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

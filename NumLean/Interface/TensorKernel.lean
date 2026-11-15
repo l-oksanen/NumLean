@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.Internal.KernelEntries
 public import NumLean.Kernel.Expr
 public import NumLean.Kernel.ExprLemmas

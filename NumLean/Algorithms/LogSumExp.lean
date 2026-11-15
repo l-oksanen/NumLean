@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Algebra.ToRn
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import NumLean.Data.Tensor.MaxEntry
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog

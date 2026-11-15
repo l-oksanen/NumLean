@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interface.Spec.TensorScatter
 public import NumLean.Interface.Spec.TensorScatterLemmas
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 
 /-!
 # `TensorScatterAddOps`: ordered scatter-add

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 
 /-!
 # Reading a block of a flat storage

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import NumLean.Data.Tensor.Map
 public import NumLean.Scalar.ROps
 public import NumLean.Scalar.ROpsLemmas

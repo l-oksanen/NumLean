@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Scalar.Integers
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import Tests.Util
 
 /-!

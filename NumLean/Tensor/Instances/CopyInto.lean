@@ -2,7 +2,7 @@ module
 
 public import NumLean.Storage.CopyInto
 public import NumLean.Interface.TensorType
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 
 @[expose] public section
 

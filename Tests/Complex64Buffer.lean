@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
-public import NumLean.Data.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import Tests.Util
 
 /-! Packed `Complex64` storage: `Buffer Complex64` stores interleaved `re, im` doubles, 16 bytes
