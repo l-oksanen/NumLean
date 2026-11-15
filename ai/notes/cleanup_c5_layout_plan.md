@@ -282,7 +282,7 @@ Scalar/
   `Benchmarks.SmallTensor.FemQuad` and `P2P` built first, the last two with their `:c.o.export` and
   `:c.o.noexport` targets): all pass.
 
-## Phase 2: `Algebra/` and `Scalar/`
+## Phase 2: `Algebra/` and `Scalar/` [done]
 
 Workflow-step-build: changed
 
@@ -401,6 +401,11 @@ Scalar/
   with `Complex64/{TensorAlgebra 93, NativeTensorAlgebra 159, RealAction 104}.lean`, tensor-level, Phase 4;
   `AdaptiveFloat/{Det 349, SmallTensorOps 26}.lean`, which import `SmallTensor`, Phase 6.
 - `Interfaces/Algebra/` is gone; its README is `Algebra/README.md`.
+- **Docstrings and paths.** Every file under `Algebra/`, `Scalar/` and `Data/Scalars/` starts with a module
+  docstring (before `@[expose] public section`) that names no plan rule or phase. A grep for the 85 `.lean` files
+  that Phase 2 deleted or renamed (since `dd469e6`) finds no stale path outside `ai/notes` and `perf`. Left for
+  Phase 7: three declaration docstrings (`Algebra/Normed.lean` twice, `Algebra/Instances/Prod.lean`) still say
+  "design rule N"; they are not module docstrings.
 - Checks run at the end of the phase: `lake build NumLeanAll Tests` with no warnings, `lake test`,
   `bash Tests/CodegenFixtures/run.sh`, and `scripts/codegen_check.py` on the five `Benchmarks/CBaseline/*.spec.json`
   (the modules `Benchmarks.FmaBenchmark`, `Benchmarks.DoubleDoubleBenchmark`, `Tests.AdaptiveFloatIR`,
@@ -482,6 +487,9 @@ Workflow-step-build: changed
 - **`AGENTS.md`**: the tree, one line per folder and per tier-1 file, generated from module docstrings.
 - **`scripts/lint-layout.sh`**: reports tier-1 files over 300 lines, tier-2 files over 500, and files outside
   `Internal/` and `Mathlib/` with a proof longer than 25 lines. It prints a report and does not fail the build.
+- **Stale references.** Re-run the old-path grep over `.lean`, `.md`, `.sh`, `.py`, `.json` (outside `ai/notes`) once
+  the last move is done, and replace the three "design rule N" declaration docstrings of `Algebra/` by the property
+  they refer to.
 - This note: `## Not split`, `## Downstream imports`, `## IEEE pieces used outside rounding`, and the table "topic:
   tier-1 files, tier-1 lines, tier-2 lines, internal lines".
 
