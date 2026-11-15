@@ -1,8 +1,19 @@
 module
 
 public import NumLean.Loop.HTupleRange
-public import NumLean.Data.Prod.Fold
-public import NumLean.Interfaces.Fold
+public import NumLean.Loop.Internal.ProdFold
+public import NumLean.Loop.FoldLemmas
+public import NumLean.Loop.Internal.Embedding
+public import NumLean.Loop.Internal.ForAllRcoNative
+
+/-!
+# `Fold` over `HTuple` ranges
+
+The `FoldEntries`, `Fold` and `LawfulFold` instances of `Std.Rco (HTuple α p)` (row-major `entries`
+and `fold`), and the lemmas that a product range folds as an outer fold over an inner one
+(`prodRangeIso`, `fold_prod_eq_outer_inner`, `fold_prod_eq_pair`). It serves the loops in
+`NumLean/Loop/HTupleRange.lean`.
+-/
 
 @[expose] public section
 

@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Meta.CodegenCheck
-public import NumLean.Meta.ForAll
 public import NumLean.Meta.GetElemSetElemLinter
 public import NumLean.Meta.HierarchyGraph
 public import NumLean.Meta.HierarchyGraph.Types

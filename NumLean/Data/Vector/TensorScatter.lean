@@ -6,9 +6,9 @@ public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Data.FinHTuple
+public import NumLean.Index.Internal.Pretty
+public import NumLean.Loop
 public import NumLean.Loop.FoldLemmas
-public import NumLean.Meta.ForAll
 
 @[expose] public section
 

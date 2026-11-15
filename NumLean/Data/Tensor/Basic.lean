@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.FinHTuple
+public import NumLean.Index.Internal.Pretty
+public import NumLean.Loop
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Index.IndexType
@@ -13,7 +14,6 @@ public import NumLean.Index.UntypedIndex
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Loop.ForAll
 public import NumLean.Loop.Internal.ForAllRcoNative
-public import NumLean.Interfaces.Fold
 public import NumLean.Tactic.TBounds
 
 @[expose] public section

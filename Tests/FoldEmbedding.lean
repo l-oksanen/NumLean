@@ -1,7 +1,6 @@
 module
 
-public import NumLean.Interfaces.Fold
-public import NumLean.Data.FinHTuple.Fold
+public import NumLean.Loop.HTupleRangeLemmas
 
 @[expose] public section
 

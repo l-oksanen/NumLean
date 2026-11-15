@@ -7,6 +7,14 @@ public import NumLean.Loop.Range
 public import NumLean.Loop.RangeLemmas
 public import NumLean.Loop.Internal.RcoNative
 
+/-!
+# `Fold` over products of ranges
+
+The membership `instMembershipRcoProd` and the `FoldEntries`, `Fold` and `LawfulFold` instances of a
+product `Std.Rco α × Std.Rco β` of ranges (`prodEntries`, `fold_rco_prod_eq_outer_inner`). It
+serves `Fold` in `NumLean/Loop/Fold.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean

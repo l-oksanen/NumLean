@@ -2,7 +2,6 @@ module
 
 public import NumLean.Data.Vector.TensorAlgebra.Core
 public import NumLean.Data.Vector.TensorType
-public import NumLean.Data.FinHTuple
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType

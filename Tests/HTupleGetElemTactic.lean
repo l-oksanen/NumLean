@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.HTuple
-public import NumLean.Data.FinHTuple
+public import NumLean.Loop
+public import NumLean.Index.Internal.Pretty
 
 @[expose] public section
 

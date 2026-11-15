@@ -3,7 +3,6 @@ module
 public import NumLean.Data.Tensor.Notation
 public import NumLean.Data.Tensor.SliceNotation
 public import NumLean.Scalar.Float64
-public import NumLean.Data.FinHTuple
 
 @[expose] public section
 

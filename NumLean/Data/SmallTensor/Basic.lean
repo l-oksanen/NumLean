@@ -2,10 +2,10 @@ module
 
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
-public import NumLean.Data.HTuple
+public import NumLean.Loop
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Data.FinHTuple
+public import NumLean.Index.Internal.Pretty
 
 /-!
 # Small tensors `SmallTensor R s`

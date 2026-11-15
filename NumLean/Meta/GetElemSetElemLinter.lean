@@ -2,7 +2,7 @@ module
 
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
-public import NumLean.Data.HTuple
+public import NumLean.Loop
 public import Mathlib.Tactic.DeclarationNames
 public meta import Mathlib.Tactic.DeclarationNames
 

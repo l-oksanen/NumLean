@@ -21,8 +21,12 @@ instances (unit, leaf, product), `forInRange`, `foldRange` and the `ForIn'` inst
 runs over the pairs of the row-major linear index and the tuple (`Enum`, `Enum.Valid`,
 `EnumForInProfile`, `instForIn'Enum`).
 
-The `Fold` instances on these ranges are in `NumLean/Data/HTuple/Fold.lean` and the `ForAllIn'`
-instances in `NumLean/Data/HTuple/ForAllIn.lean`.
+The instances on these ranges are in `Loop/Internal/`: `FoldEntries`, `Fold` and `LawfulFold` of
+`Std.Rco (HTuple α p)` (with the product-range lemmas) in `NumLean/Loop/Internal/HTupleFold.lean`; the
+profile class `ForAllInProfile` with its leaf, unit and product instances and the `ForAllIn'` and
+`LawfulForAllIn'` instances of `Std.Rco (HTuple α p)` in `NumLean/Loop/Internal/HTupleForAllIn.lean`;
+the `Fold` instances of products of ranges in `NumLean/Loop/Internal/ProdFold.lean`. The lemmas on the
+zero-origin ranges `0...ns` and `FinHTuple ns` are in `NumLean/Loop/HTupleRangeLemmas.lean`.
 -/
 
 /-- Typeclass for half-open ranges that provide an explicitly indexed enumeration view. -/

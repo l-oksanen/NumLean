@@ -1,7 +1,6 @@
 module
 
-public import NumLean.Meta.ForAll
-public import NumLean.Data.HTuple
+public import NumLean.Loop
 public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.Internal.LayoutInjective

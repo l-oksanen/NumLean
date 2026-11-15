@@ -2,14 +2,24 @@ module
 
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
-public import NumLean.Data.HTuple
+public import NumLean.Index.Internal.Descriptor
+public import NumLean.Loop.Internal.HTupleFold
+public import NumLean.Loop.Internal.HTupleForAllIn
 public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
-public import NumLean.Interfaces.Fold
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.List.Intervals
+
+/-!
+# Lemmas on zero-origin `HTuple` ranges
+
+The row-major equivalences `FinHTuple.zeroRangeEquivFin` and `zeroRangeEquivNatRange` between
+`FinHTuple ns` and the zero-origin range `0...ns`, and the sums over its entries
+(`sum_entries_zeroRange`, `sum_map_entries_ofEntry`, `length_entries_zeroRange`). It serves
+`NumLean/Loop/HTupleRange.lean` and the bounded tuples of `NumLean/Index/FinHTuple.lean`.
+-/
 
 @[expose] public section
 

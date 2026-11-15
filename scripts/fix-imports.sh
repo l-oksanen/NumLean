@@ -24,17 +24,13 @@ set -euo pipefail
 declare -A HAND_KEPT=(
     [NumLean/Meta.lean]="lists modules below the HierarchyGraph and Visualize umbrellas; omits Meta.Deriving.Algebra and Meta.ExposedProxyType"
     [NumLean/Tactic/ApplyRuleSets.lean]="imports only ApplyRuleSets.Elab, which pulls in Attr, Core, RuleProc and Types"
-    [NumLean/Data/HTuple.lean]="omits Index.Internal.GetElemTacticInit"
     [NumLean/Data/ArrayType.lean]="omits the Kernel modules (StridedTensorKernel, TensorKernel); the rounding host proofs are Rounding/Internal/Host and Rounding/Internal/ComplexHost"
     [NumLean/Data/Tensor.lean]="lists Tensor.Algebra.* explicitly, omits Tensor.Append and Tensor.ComplexMap"
     [NumLean/Data/Tensor/Algebra.lean]="omits ViewMatMul"
     [NumLean/Data/Vector.lean]="lists Vector.TensorAlgebra.* and Vector.TensorType.CopyGather, which sit below their own umbrellas"
-    [NumLean/Data/Prod.lean]="imports Mathlib.Analysis.InnerProductSpace.ProdPi"
     [NumLean/Data/Buffer.lean]="omits Buffer.TensorKernel: import cycle, documented in Buffer/TensorKernel.lean"
     [NumLean/Data/ByteRepr.lean]="imports Interfaces.ByteRepr from outside its directory"
-    [NumLean/Meta/ForAll.lean]="the loop entry point: imports Interfaces.Fold, HTuple.Fold and HTuple.ForAllIn from outside its directory"
     [NumLean/Meta/Visualize.lean]="omits Visualize.JavaScript"
-    [NumLean/Interfaces/Fold.lean]="imports Data.Prod.Fold from outside its directory"
 )
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

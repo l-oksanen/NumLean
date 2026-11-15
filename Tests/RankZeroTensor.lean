@@ -7,7 +7,6 @@ public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Scalar.Internal.Real.RealModel
-public import NumLean.Data.HTuple.Fold
 
 @[expose] public section
 

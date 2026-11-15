@@ -6,12 +6,10 @@ public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Data.FinHTuple
-public import NumLean.Data.FinHTuple.Fold
-public import NumLean.Data.HTuple.Fold
+public import NumLean.Index.Internal.Pretty
+public import NumLean.Loop.HTupleRangeLemmas
 public import NumLean.Loop.ForAll
 public import NumLean.Loop.Internal.ForAllRcoNative
-public import NumLean.Interfaces.Fold
 
 @[expose] public section
 

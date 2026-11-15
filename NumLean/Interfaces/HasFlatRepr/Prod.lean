@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Prod
+public import NumLean.Algebra.Instances.Prod
+public import NumLean.Loop.Internal.ProdFold
 public import NumLean.Interfaces.HasFlatRepr.Basic
 
 @[expose] public section

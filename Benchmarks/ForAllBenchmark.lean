@@ -1,6 +1,6 @@
 import NumLean.Data.Buffer
 import NumLean.Data.ByteRepr.Scalars
-import NumLean.Meta.ForAll
+import NumLean.Loop
 import NumLean.Index.Shape
 import NumLean.Index.ShapeLemmas
 

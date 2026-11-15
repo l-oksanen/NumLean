@@ -494,6 +494,16 @@ Workflow-step-build: changed
   helpers are `meta` and the old module got Lean's meta imports through `Interfaces.Fold`). Importers of
   `Meta/ForAll/Notation.lean` that reached the `Interfaces.Fold` umbrella through it (`Data/Tensor/Basic`,
   `Data/Vector/LayoutMap`) import `Interfaces.Fold` directly for now.
+- **`Loop/` is done (Phase 3).** `NumLean/Loop.lean` is the generated topic umbrella (rule 9: every `Loop/**` module, nothing
+  else, filled by `scripts/fix-imports.sh`). It replaces `Meta/ForAll.lean` as the loop entry point. The umbrellas
+  `Data/HTuple.lean`, `Data/FinHTuple.lean`, `Data/Prod.lean`, `Interfaces/Fold.lean` and `Meta/ForAll.lean` are
+  deleted, with their `HAND_KEPT` entries. Their importers import `NumLean.Loop` and the specific `Index/` modules.
+  The import lists were chosen by a script: it replaced each umbrella by its imports (the `Index/` modules
+  explicitly, the loop modules as `NumLean.Loop`), then dropped every added import whose removal did not change the
+  import closure (compared with the closure before the step, with the moved modules renamed). No module lost a module.
+  `Data/HTuple/{Fold,ForAllIn}`, `Data/Prod/Fold` and `Data/FinHTuple/Fold` are `Loop/Internal/{HTupleFold,
+  HTupleForAllIn,ProdFold}.lean` and the tier-2 `Loop/HTupleRangeLemmas.lean`; `Loop/HTupleRange.lean`'s docstring lists
+  their instances.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).
