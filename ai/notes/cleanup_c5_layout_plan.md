@@ -413,7 +413,7 @@ Scalar/
   `:c.o.noexport` targets): all pass. The type dumps taken at each step (name, type and, for definitions, value and
   inlining attributes) were identical before and after, apart from the `NumLean.Internal.*` namesakes.
 
-## Phase 3: `Index/` and `Loop/`
+## Phase 3: `Index/` and `Loop/` [done]
 
 Workflow-step-build: changed
 
@@ -504,6 +504,15 @@ Workflow-step-build: changed
   `Data/HTuple/{Fold,ForAllIn}`, `Data/Prod/Fold` and `Data/FinHTuple/Fold` are `Loop/Internal/{HTupleFold,
   HTupleForAllIn,ProdFold}.lean` and the tier-2 `Loop/HTupleRangeLemmas.lean`; `Loop/HTupleRange.lean`'s docstring lists
   their instances.
+- **`Index/Instances/`** holds the instances that a reader should know exist but that are routine to build (rule 4):
+  `IndexType` for `Fin`, `Unit` and products (`Instances/IndexType.lean`), the orders and operation classes at products
+  (`Instances/Prod.lean`, from `Data/Prod/Order.lean`) and the `TensorIndexType`/`RowMajor` instances
+  (`Instances/TensorIndexType.lean`, with the `Tensor.layout_id_fromFin` lemma, so it imports `Index/LayoutLemmas`).
+  The class files list them in their docstrings.
+- **Tier-1 count.** The plan estimated eight tier-1 files for `Index/`; there are 11, because the notation
+  (`HTupleNotation`), `HTupleMap` and `LayoutConstructors` were cut by topic to keep every file within about 300 lines
+  (rule 12: a total above the estimate is not a reason to stop while every file is within the limit). The only tier-1 file
+  above 300 is `Index/HTuple.lean` with 307 lines, of which 22 are its module docstring.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).
@@ -511,6 +520,71 @@ Workflow-step-build: changed
   (`ForInProfile`, `FoldProfile`, `EnumForInProfile`) and their one-line structural instances are the loop API; moving
   them to `Internal/` would make every user import an Internal file. `Std.Rco.HasEnum` and `Std.Rco.enum` (from
   `Data/RangeEnum.lean`) sit before the namespace `NumLean`, in front of the `.enum` part that uses them.
+
+### Done (Phase 3)
+
+Tree of `NumLean/Index/` and `NumLean/Loop/` (lines from `wc -l`; tier 1 = the contract, tier 2 = lemma and instance
+files, tier 3 = `Internal/`):
+
+```
+Index/
+  IndexType.lean              tier 1    84  IndexType (class), toFin/fromFin
+  Order.lean                  tier 1   234  LexOrder, ColexOrder, ElementwiseOrder, the relations and notation
+  UntypedIndex.lean           tier 1    62  UntypedIndex
+  HTuple.lean                 tier 1   307  HTuple.Profile, HTuple, decEq, map, dot, toList, Index, ofFn, get, set, join, split
+  HTupleNotation.lean         tier 1   102  the h(..) and hp(..) syntax, macros, unexpanders
+  Range.lean                  tier 1   147  numel (+ csimp), row/column-major index and stride, range membership, card, linearIndex
+  HTupleMap.lean              tier 1   176  HTupleMap and its constructors
+  FinHTuple.lean              tier 1   223  FinHTuple, equivFin, zeroRangeEquiv, toFin/ofFin at a leaf
+  Shape.lean                  tier 1   238  Tensor.Rank/Shape/Index, TensorIndexType(OfRank), RowMajor (classes)
+  Layout.lean                 tier 1   201  FinHTupleMap, eval, tactic extension, Injective, range, Tensor.Layout
+  LayoutConstructors.lean     tier 1   294  id, const, comp, strided1D, rowMajorMap, pair, cast, … and Tensor.Layout.id, swap
+  HTupleLemmas 317, RangeLemmas 238, FinHTupleLemmas 118, ShapeLemmas 48, LayoutLemmas 34    tier 2
+  HTuple/{Ops 162, Algebra 476, Order 347, Refines 319}.lean                                  tier 2
+  Instances/{IndexType 130, Prod 107, TensorIndexType 220}.lean                               tier 2
+  Internal/                   tier 3   915
+    Descriptor 79; GetElemTacticInit 20; GetElemTactic 36; RowMajor 158; Pretty 107;
+    LayoutInjective 262; LayoutRange 253
+Loop.lean                     topic umbrella (generated)  30
+Loop/
+  Fold.lean                   tier 1    50  FoldEntries, Fold, entries, LawfulFold
+  Range.lean                  tier 1   134  RcoNativeStep, LawfulRcoNativeStep, rcoNativeEntries, FinRangeView
+  ForAll.lean                 tier 1   112  ForAllIn', LawfulForAllIn', the for_all/for_all_fast syntax and handlers
+  HTupleRange.lean            tier 1   269  loops over HTuple ranges, Std.Rco.HasEnum, enum
+  FoldLemmas 216, RangeLemmas 141, RangeIso 166, HTupleRangeLemmas 122                         tier 2
+  Internal/                   tier 3  1413
+    RcoNative 255; Commute 68; Embedding 188; Filter 40; ForAllElab 180; ForAllRcoNative 138;
+    HTupleFold 235; HTupleForAllIn 165; ProdFold 144
+```
+
+- **Tier 1** is 2,633 lines in 15 files (`Index/` 2,068 in 11, `Loop/` 565 in 4); the largest are `Index/HTuple.lean` (307,
+  with a 22-line docstring) and `Index/LayoutConstructors.lean` (294), so no tier-1 file is over about 300. **Tier 2**
+  is 3,161 lines in 16 files (`Index/` 2,516 in 12, `Loop/` 645 in 4); no file is over 500. **Internal** is 2,328
+  lines in 16 files (`Index/` 915 in 7, `Loop/` 1,413 in 9); no file is over 300.
+- **Files over 300 outside tier 1:** `Index/HTuple/Algebra.lean` (476), `Index/HTuple/Order.lean` (347),
+  `Index/HTuple/Refines.lean` (319) and `Index/HTupleLemmas.lean` (317), all tier 2 and within the limit of 500.
+- **None of the source paths of the phase exists** (`Data/HTuple/**`, `Data/FinHTuple/**`, `Data/Prod/{Order,Fold}`,
+  `Data/Prod.lean`, `Data/RangeEnum.lean`, `Interfaces/{IndexType,TensorIndexType,Order,UntypedIndex}`,
+  `Interfaces/Fold/**`, `Interfaces/Fold.lean`, `Data/Tensor/{Rank,Shape,Index,Layout}`, `Meta/ForAll/**`,
+  `Meta/ForAll.lean`). No file under `Index/` imports a `Loop/` module.
+- **Docstrings and paths.** Every file under `Index/` and `Loop/` starts with a module docstring (before
+  `@[expose] public section`); a grep for the old modules finds no stale path outside `ai/notes` and `perf`. The
+  syntax kind and namespace `NumLean.Meta.ForAll` stay by the plan.
+- **Importers of `NumLean.Loop` outside `Loop/`** (the loop material they reached through the deleted umbrellas):
+  `Data/SmallTensor/Basic`, `Data/Tensor/{Basic,LayoutWalk}`, `Data/Vector/TensorScatter`,
+  `Meta/GetElemSetElemLinter`, `Tests/{ForAllNotation,HTupleGetElemTactic}`. The other modules that used an umbrella import
+  the specific `Loop/` or `Index/` modules that keep their import closure (checked by a script, see
+  `### Phase 3 decisions`).
+- Checks run at the end of the phase: `lake build NumLeanAll Tests` with no warnings (3968 jobs), `lake test`
+  (passes), `bash Tests/CodegenFixtures/run.sh` (passes), `scripts/codegen_check.py` on the five
+  `Benchmarks/CBaseline/*.spec.json` (the modules `Benchmarks.FmaBenchmark`, `Benchmarks.DoubleDoubleBenchmark`,
+  `Tests.AdaptiveFloatIR`, `Benchmarks.SmallTensor.FemQuad` and `P2P` built first, the last two with their
+  `:c.o.export` and `:c.o.noexport` targets): all five exit 0 (adaptive float 19 functions, double-double 10, fma 55,
+  small-tensor FEM 3, P2P 2, none with a violation), and `Benchmarks.ForAllBenchmark` and
+  `Benchmarks.FloatArrayTensorBenchmark` build. The declaration dumps taken at each step (name, type and, for
+  definitions, value and attributes) were identical before and after, apart from auxiliary `match_N`/`eq_N`/`_proof_N`
+  names (see `### Phase 3 decisions`); the steps s1, s3 and s10 took none, and s5 to s13 compared the import closures of
+  all modules before and after.
 
 ## Phase 4: `Storage/` and `Interface/`
 
@@ -644,6 +718,42 @@ and `NumLean.Scalar.Internal.AdaptiveFloat.{Loops,Grow,Sign,Sum,Mul}`; `Data.Sca
 and the `Complex{64,32}` namesakes → `NumLean.Scalar.Internal.<Scalar>.<same name>`. The `AdaptiveFloat.Det` module
 stays at `NumLean.Data.Scalars.AdaptiveFloat.Det` (with the new `…SmallTensorOps`) until Phase 6. The files of the
 downstream repositories have to change the import lines only; no declaration is renamed.
+
+Phase 3 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentcall`, `packages` and NumLean itself) for
+`NumLean.Data.{HTuple,FinHTuple,Prod,RangeEnum,Tensor.{Rank,Shape,Index,Layout}}`, `NumLean.Interfaces.{IndexType,
+TensorIndexType,Order,UntypedIndex,Fold}` and `NumLean.Meta.ForAll`. Only two repositories import a module that Phase 3
+moved (`NumLeanSparse` and `SciLean`, one file each); the others have no such import. The old module becomes:
+
+| Old module | New module(s) | Imported by |
+|---|---|---|
+| `NumLean.Interfaces.Fold.RcoNative` | `NumLean.Loop.Range` for the classes `RcoNativeStep`, `LawfulRcoNativeStep` and the enumeration `rcoNativeEntries`; `NumLean.Loop.Internal.RcoNative` for `foldRcoNativeLoop`, the `Std.Rco` instances and the instances of `Nat`, `Int`, `UInt64`, `USize`; `NumLean.Loop.RangeLemmas` for `Fin.equivZeroRange` | `NumLeanSparse/NumLeanSparse/Internal/IndexArray/IndexInteger.lean` |
+| `NumLean.Interfaces.Fold.ForAllIn` | `NumLean.Loop.ForAll` for the class `ForAllIn'`, `LawfulForAllIn'` and `ForAllIn'.run_forAllIn'`; `NumLean.Loop.Internal.ForAllRcoNative` for the `Std.Rco` instances and `rco_native_mprod_loop` | `SciLean/SciLean/Internal/Spec/Loop.lean` |
+
+`NumLean.Loop` (the umbrella) imports every `Loop/` module and replaces `NumLean.Interfaces.Fold` and
+`NumLean.Meta.ForAll`. The other moved modules have no importer in these repositories: for completeness,
+`Interfaces.IndexType` → `NumLean.Index.IndexType` (class) and `NumLean.Index.Instances.IndexType` (instances);
+`Interfaces.Order` → `NumLean.Index.Order`; `Interfaces.UntypedIndex` → `NumLean.Index.UntypedIndex`;
+`Data.Prod.Order` → `NumLean.Index.Instances.Prod`; `Data.HTuple.Basic` → `NumLean.Index.{HTuple,HTupleNotation,
+HTupleLemmas,Range,RangeLemmas}`, `NumLean.Index.HTuple.Refines` and `NumLean.Index.Internal.Descriptor`;
+`Data.HTuple.{Ops,Algebra}` → `NumLean.Index.HTuple.{Ops,Algebra}` (the refinement parts in `…Refines`);
+`Data.HTuple.Order` → `NumLean.Index.HTuple.Order` (with `Index.Range{,Lemmas}` for the range membership and
+`Index.Internal.RowMajor` for the row/column-major bijections); `Data.HTuple.Range` → `NumLean.Index.Range{,Lemmas}`;
+`Data.HTuple.{GetElemTactic,GetElemTacticInit}` → `NumLean.Index.Internal.{GetElemTactic,GetElemTacticInit}`;
+`Data.HTuple.HTupleMap` → `NumLean.Index.HTupleMap`; `Data.FinHTuple.Basic` → `NumLean.Index.FinHTuple{,Lemmas}`;
+`Data.FinHTuple.Pretty` → `NumLean.Index.Internal.Pretty`; `Data.FinHTuple.FinHTupleMap` → `NumLean.Index.{Layout,
+LayoutConstructors}` and `NumLean.Index.Internal.{LayoutInjective,LayoutRange}`; `Data.Tensor.{Rank,Shape,Index}` and
+`Interfaces.TensorIndexType` → `NumLean.Index.{Shape,ShapeLemmas}` and `NumLean.Index.Instances.TensorIndexType`;
+`Data.Tensor.Layout` → `NumLean.Index.{Layout,LayoutConstructors,LayoutLemmas}` and `NumLean.Index.Internal.Descriptor`
+(`Layout.pushTo`, `offsetUSize`); `Interfaces.Fold.Basic` → `NumLean.Loop.Fold`; `Interfaces.Fold.Fin` →
+`NumLean.Loop.Range` (`FinRangeView`) and `NumLean.Loop.RangeLemmas`; `Interfaces.Fold.{RangeIso,Lemmas}` →
+`NumLean.Loop.{RangeIso,FoldLemmas}`; `Interfaces.Fold.{Commute,Embedding,Filter}` →
+`NumLean.Loop.Internal.{Commute,Embedding,Filter}`; `Meta.ForAll.Notation` → `NumLean.Loop.ForAll` and
+`NumLean.Loop.Internal.ForAllElab`; `Data.HTuple.RangeIterator` and `Data.RangeEnum` → `NumLean.Loop.HTupleRange`;
+`Data.HTuple.{Fold,ForAllIn}`, `Data.Prod.Fold`, `Data.FinHTuple.Fold` → `NumLean.Loop.Internal.{HTupleFold,
+HTupleForAllIn,ProdFold}` and `NumLean.Loop.HTupleRangeLemmas`; the umbrellas `Data.HTuple`, `Data.FinHTuple` and
+`Data.Prod` → the specific `Index/` modules and `NumLean.Loop`. The two files above have to change the import lines
+only; no declaration is renamed. (`SciLean/ai/notes/design.md` also names an older path, `NumLean/Meta/ForAll/RcoNat.lean`,
+in prose; it is not an import.)
 
 ## IEEE pieces used outside rounding
 
