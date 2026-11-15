@@ -96,7 +96,6 @@ public import NumLean.Data.Tensor.CopyInto
 public import NumLean.Data.Tensor.Gather
 public import NumLean.Data.Tensor.HasFlatRepr
 public import NumLean.Data.Tensor.KernelEntries
-public import NumLean.Data.Tensor.Layout
 public import NumLean.Data.Tensor.LayoutWalk
 public import NumLean.Data.Tensor.Lookup
 public import NumLean.Data.Tensor.Map
@@ -145,6 +144,7 @@ public import NumLean.Index.Internal.Pretty
 public import NumLean.Index.Internal.RowMajor
 public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Order
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas

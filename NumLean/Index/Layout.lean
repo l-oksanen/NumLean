@@ -3,6 +3,7 @@ module
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.HTupleMap
+public import NumLean.Index.Shape
 public import NumLean.Index.Internal.GetElemTactic
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
@@ -20,11 +21,17 @@ of shape `src` inside storage of shape `dst`. It offers:
 * the predicates `Injective` (no collisions), `Bijective`, the images `range` and `rangeNat`, the
   scalar view `indexFun` and the inverse `rangeNatInv`.
 
-The constructors (`id`, `const`, `comp`, `strided1D`, `rowMajorMap`, `pair`, `cast`, …) with their
-`eval_*` lemmas are in `NumLean/Index/LayoutConstructors.lean`; the `injective_*` and `bijective_*`
-theorems are in `NumLean/Index/Internal/LayoutInjective.lean`; the lemmas on `range` and `rangeNat`
-are in `NumLean/Index/Internal/LayoutRange.lean`. The affine maps without bounds are in
-`NumLean/Index/HTupleMap.lean`.
+`Tensor.Layout src dst` is the same type for shapes `src` and `dst` (the doc of `Tensor.Layout` says
+how to read it).
+
+The constructors (`id`, `const`, `comp`, `strided1D`, `rowMajorMap`, `pair`, `cast`, … and
+`Tensor.Layout.id`, `rowMajor`, `swap`) with their `eval_*` lemmas are in
+`NumLean/Index/LayoutConstructors.lean`; the lemmas on `Layout.id` are in
+`NumLean/Index/LayoutLemmas.lean`; the `injective_*` and `bijective_*` theorems are in
+`NumLean/Index/Internal/LayoutInjective.lean`; the lemmas on `range` and `rangeNat` are in
+`NumLean/Index/Internal/LayoutRange.lean`. The affine maps without bounds are in
+`NumLean/Index/HTupleMap.lean`; the run-time descriptor `Tensor.Layout.pushTo` is in
+`NumLean/Index/Internal/Descriptor.lean`.
 -/
 
 namespace NumLean
@@ -59,6 +66,7 @@ instance : CoeFun (FinHTupleMap src dst) (fun _ => HTuple Nat p → HTuple Nat q
 instance : GetElem (FinHTupleMap src dst) (HTuple Nat p) (FinHTuple dst) (fun _ i => i <ₑ src) where
   getElem f i h := f.evalFin ⟨i, h⟩
 
+
 @[simp]
 theorem eval_mk (f : HTupleMap Nat p q) (hf : ∀ i : HTuple Nat p, i <ₑ src → f.eval i <ₑ dst)
     (x : HTuple Nat p) :
@@ -75,7 +83,6 @@ theorem getElem_val (f : FinHTupleMap src dst) (i : HTuple Nat p) (h : i <ₑ sr
 @[simp]
 theorem getElem_isLt (f : FinHTupleMap src dst) (i : HTuple Nat p) (h : i <ₑ src) :
     (f[i]'h).isLt = f.inBounds i h := rfl
-
 @[grind ←, grind_htuple_order ←]
 theorem eval_lt (f : FinHTupleMap src dst) (i : HTuple Nat p) : i <ₑ src → f i <ₑ dst := f.2 i
 
@@ -152,5 +159,43 @@ def rangeNatInv (f : FinHTupleMap src h(m)) (i : Nat) (h : i ∈ f.rangeNat) : F
 
 
 end FinHTupleMap
+
+
+namespace Tensor
+
+/-- A layout describes a map from indices of `src` shaped tensor map into `dst` shaped tensor.
+
+`Layout src dst` is used to describe views of tensor data: contiguous storage, strided slices,
+broadcasts, transposes, reshaped access patterns, or mappings from a logical tensor into a flat
+buffer. The source shape is the logical index space being traversed, and the destination shape is
+where those logical indices land.
+
+Conceptually, this is similar to a strided view descriptor in NumPy, PyTorch, BLAS, or MLIR: it
+does not store tensor data, but explains how logical coordinates map to physical coordinates.
+For example, a contiguous vector slice can be represented by a rank-1 layout `i ↦ off + i`, and
+a matrix layout can map `(i, j)` to a flat buffer location.
+
+The source and destination arguments are `Shape`s, so layout types read like maps between familiar
+shape tuples. For example, `Layout h(m,n) h(storage)` maps matrix coordinates into flat storage,
+while `Layout h(m,n) h(n,m)` maps matrix coordinates into transposed matrix coordinates.
+
+Examples:
+- `Layout h(n) h(m)` can describe a vector view of length `n` inside storage of length `m`.
+- `Layout h(m,n) h(k)` can describe a matrix stored in a flat buffer, like a BLAS leading-dimension
+  layout or row-major/column-major linearization.
+- `Layout h(m,n) h(m)` can describe reducing an `m × n` matrix along columns to a length-`m`
+  column vector.
+- `Layout h(n) h(m,n)` can describe selecting a row or column view from a matrix.
+- `Layout h(m,n) h(n,m)` can describe a transpose-like view.
+- `Layout h(b,c,h,w) h(storage)` can describe how a rank-4 tensor is packed into one-dimensional
+  storage.
+
+**Note:** This is an abbreviation for `FinHTupleMap src dst`. Because it is an abbreviation, it
+inherits all `FinHTupleMap` operations, such as `layout1.prod layout2`. Lean may display the
+resulting type as `FinHTupleMap src (dst1.prod dst2)` instead of `Tensor.Layout src (dst1.prod dst2)`,
+but the two are definitionally the same. -/
+abbrev Layout {p q : Rank} (src : Shape p) (dst : Shape q) := FinHTupleMap src dst
+
+end Tensor
 
 end NumLean

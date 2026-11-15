@@ -10,7 +10,8 @@ public import NumLean.Index.Internal.RowMajor
 
 `FinHTupleMap.id`, `const`, `strided1D`, `contiguous1D`, `comp`, `fst`, `fstMap`, `snd`, `sndMap`,
 `prod`, `unitBatch`, `pair`, `rowMajorMap`, `linearizeRowMajor`, `colMajorMap`, `linearizeColMajor`,
-`point` and `cast`, each with its `eval_*` statement. It serves `FinHTupleMap` in
+`point` and `cast`, each with its `eval_*` statement, and the same for shapes: `Tensor.Layout.id`,
+`rowMajor`, `colMajor`, `contiguous1D` and `swap`. It serves `FinHTupleMap` in
 `NumLean/Index/Layout.lean`.
 -/
 
@@ -265,5 +266,29 @@ theorem eval_cast_rowMajorMap {p} (shape : HTuple Nat p) (src' dst')
   rw [eval_cast, eval_rowMajorMap]
 
 end FinHTupleMap
+
+
+namespace Tensor
+
+abbrev Layout.id {p : Rank} (shape : Shape p) :
+    Layout shape shape :=
+  FinHTupleMap.id shape
+
+abbrev Layout.rowMajor {p : Rank} (shape : Shape p) : Layout shape h(shape.numel) :=
+  FinHTupleMap.rowMajorMap shape
+
+abbrev Layout.colMajor {p : Rank} (shape : Shape p) : Layout shape h(shape.numel) :=
+  FinHTupleMap.colMajorMap shape
+
+abbrev Layout.contiguous1D {len n : Nat} (off : Nat) (h : off + len ≤ n) :
+    Layout h(len) h(n) :=
+  FinHTupleMap.contiguous1D off h
+
+/-- The swap layout: the tuple `(t, s)` of `t.prod s` is read at `(s, t)` of `s.prod t`, so a view
+through it is the transpose. -/
+abbrev Layout.swap {p q : Rank} (s : Shape p) (t : Shape q) : Layout (s.prod t) (t.prod s) :=
+  (FinHTupleMap.sndMap s t).prod (FinHTupleMap.fstMap s t)
+
+end Tensor
 
 end NumLean

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Layout
+public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Index.Internal.RowMajor
@@ -16,7 +16,7 @@ public import NumLean.Index.Shape
 products, `IndexType (FinHTuple shape)` (`finHTupleIndexType`), `indexTypeOfShapeIndexType` and
 `indexTypeOfShapeTensorIndexType`, and the lemmas on the conversions between flat and tensor-shaped
 indices (`FinHTuple.fromFin_leaf`, `FinHTuple.ofIndex`, `FinHTuple.sum_fromFin`, …). It serves the
-classes in `NumLean/Index/Shape.lean`; it imports `Tensor.Layout` for `Tensor.layout_id_fromFin`.
+classes in `NumLean/Index/Shape.lean`; it imports `Index/Layout` and its lemmas for `Tensor.layout_id_fromFin`.
 -/
 
 namespace NumLean

@@ -469,6 +469,16 @@ Workflow-step-build: changed
   `Index/Internal/LayoutInjective.lean`, the lemmas on ranges in `Index/Internal/LayoutRange.lean`. Former importers of
   `Data/FinHTuple/FinHTupleMap.lean` import all four; `Tests/ForAllNotation` and `Tests/HTupleCoercions`, which reached
   the loop material through it, import the `Data.HTuple` umbrella directly for now.
+- **`Tensor.Layout`.** `abbrev Tensor.Layout` with its docstring is in `Index/Layout.lean` (201 lines). `Layout.id`,
+  `rowMajor`, `colMajor`, `contiguous1D` and `swap` are `FinHTupleMap` constructors: they are in
+  `Index/LayoutConstructors.lean` (294 lines), because `Index/Layout.lean` cannot import it. The three lemmas on
+  `Layout.id` are in the tier-2 `Index/LayoutLemmas.lean`, `Layout.pushTo` and `offsetUSize` in
+  `Index/Internal/Descriptor.lean` (unchanged). None of the `FinHTupleMap` simp lemmas `eval_mk`, `evalFin_val`,
+  `getElem_val`, `getElem_isLt` moves to `LayoutLemmas.lean`: the constructors (`eval_point`) and
+  `Internal/LayoutInjective.lean` use them, and both come before `LayoutLemmas.lean`. `Index/Instances/TensorIndexType.lean`
+  imports `Index/LayoutLemmas` (so `Layout.id` and the lemmas stay in the closure of its importers). The modules
+  that reached the loop material through `Data/Tensor/Layout` (`Data/Vector/{LayoutMap,TensorType,TensorScatter,
+  TensorAlgebra/Core,TensorAlgebra/Lemmas}`, `Interfaces/TensorType`) import `Data.FinHTuple` directly for now.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).

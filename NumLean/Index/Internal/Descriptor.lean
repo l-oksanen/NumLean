@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Index.HTuple
+public import NumLean.Index.Layout
 
 @[expose] public section
 
@@ -57,5 +58,22 @@ of tuples, such as the strides of an `HTupleMap` (one entry per source axis). Th
   | .prod x y => y.pushAllToRec (x.pushAllToRec acc)
 
 end HTuple
+
+
+namespace Tensor
+
+/-- Append the offset and then the strides of a layout to `acc`, in row-major axis order: the
+descriptor of the native kernels (`HTuple.pushTo`, `HTuple.pushAllTo`). -/
+@[inline] def Layout.pushTo {p q : Rank} {src : Shape p} {dst : Shape q} (l : Layout src dst)
+    (acc : Array Nat) : Array Nat :=
+  l.stride.pushAllTo (l.offset.pushTo acc)
+
+/-- The offset of a layout as a `USize`, for the run-time strided kernels
+(`NumLean/Data/ArrayType/StridedTensorAlgebra.lean`). -/
+@[inline] def Layout.offsetUSize {p : Rank} {src : Shape p} {n : Nat} (map : Layout src h(n)) :
+    USize :=
+  map.offset.toScalar.toUSize
+
+end Tensor
 
 end NumLean

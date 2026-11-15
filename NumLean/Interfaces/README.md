@@ -189,7 +189,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     with `gatherStrided`, pushing onto a result allocated with its final capacity. Known
     leftovers: the native `Complex64` dot, gemv and gemm (and their fresh-output forms) still build
     a descriptor `Array Nat` per call (`HTuple.pushTo`, `HTuple.pushAllTo` and
-    `Tensor.Layout.pushTo`, `NumLean/Index/Internal/Descriptor.lean`, `NumLean/Data/Tensor/Layout.lean`;
+    `Tensor.Layout.pushTo`, `NumLean/Index/Internal/Descriptor.lean`;
     their call structure is the one measured in plan note s19a; for gemm the batch shape now comes
     first in it); the generic `Complex64` gemm path (the instance for any `ArrayType` storage)
     boxes its accumulator, the native instance on `Buffer Complex64` is the fast path; a run-time

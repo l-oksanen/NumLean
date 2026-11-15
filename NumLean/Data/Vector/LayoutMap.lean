@@ -1,7 +1,12 @@
 module
 
 public import NumLean.Data.Vector.Basic
-public import NumLean.Data.Tensor.Layout
+public import NumLean.Index.Layout
+public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.LayoutLemmas
+public import NumLean.Index.Internal.Descriptor
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Data.FinHTuple
 public import NumLean.Data.FinHTuple.Fold
 public import NumLean.Data.HTuple.Fold
 public import NumLean.Meta.ForAll.Notation
