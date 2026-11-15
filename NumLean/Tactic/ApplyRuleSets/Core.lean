@@ -3,6 +3,13 @@ module
 public import NumLean.Tactic.ApplyRuleSets.Attr
 public meta import NumLean.Tactic.ApplyRuleSets.Attr
 
+/-!
+# The search of `apply_rulesets`
+
+Rule ordering and instantiation, the step budget and the search depth that the tactic runs under. It
+serves `Tactic/ApplyRuleSets.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tactic.ApplyRuleSets

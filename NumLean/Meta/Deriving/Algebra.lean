@@ -9,6 +9,14 @@ public import NumLean.Algebra.Equiv
 public import NumLean.Meta.Deriving.Algebra.SigmaOps
 public import NumLean.Meta.RewriteBy
 
+/-!
+# Deriving the algebra operation classes
+
+The `deriving` handlers that give a structure the operation classes of `Algebra/` (`AddGroupOps`,
+`GroupOps`, …) field by field, through Mathlib's `ProxyType`. They support non-recursive structures
+without proof fields; the operations on sigma types are in `Deriving/Algebra/SigmaOps.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean

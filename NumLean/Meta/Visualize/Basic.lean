@@ -5,6 +5,13 @@ public import ProofWidgets.Component.Basic
 public import NumLean.Meta.Visualize.JavaScript
 public meta import NumLean.Meta.Visualize.JavaScript
 
+/-!
+# Visualizer classes
+
+The classes `Visualizer` (a visual representation that knows which widget JavaScript renders it) and
+`Visualizable` (a type that has such a representation), and the widget component that displays it.
+-/
+
 @[expose] public section
 
 namespace NumLean

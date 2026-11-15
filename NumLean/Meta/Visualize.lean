@@ -4,5 +4,14 @@ public import NumLean.Meta.Visualize.Basic
 public import NumLean.Meta.Visualize.Command
 public import NumLean.Meta.Visualize.JavaScript
 public import NumLean.Meta.Visualize.Visualizers
+
+/-!
+# Visualization in the infoview
+
+`#visualize e` shows `e` in the widget of the infoview. This file imports the class `Visualizer`
+(`Visualize/Basic.lean`), the command (`Visualize/Command.lean`), the stock visualizers
+(`Visualize/Visualizers.lean`) and the widget source (`Visualize/JavaScript.lean`).
+-/
+
 @[expose] public section
 

@@ -2,6 +2,14 @@ module
 
 public import Lean
 public meta import Lean
+
+/-!
+# The `rewrite_by` term syntax
+
+The term syntax `e rewrite_by <conv sequence>` (with optional `assuming` binders) elaborates to `e`
+rewritten by the `conv` sequence, together with the proof of the equality.
+-/
+
 @[expose] public section
 
 namespace NumLean

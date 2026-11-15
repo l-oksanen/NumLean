@@ -19,7 +19,7 @@ public import NumLean.Loop.RangeIso
 public import NumLean.Loop.RangeLemmas
 
 /-!
-# Loops
+# Loops: folds, ranges and the `for_all` notation
 
 Entry point of the loop library: the class `Fold` and its range instances (`NumLean/Loop/Fold.lean`,
 `Range.lean`, `HTupleRange.lean`) and the `for_all` / `for_all_fast` loop notation

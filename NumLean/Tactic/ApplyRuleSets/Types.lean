@@ -3,6 +3,13 @@ module
 public import Lean.Elab.Tactic.Config
 public import Lean.Meta.Tactic.SolveByElim
 
+/-!
+# Types of `apply_rulesets`
+
+The configuration, the origin of a rule, the kinds of rule and the trace classes of the tactic. It serves
+`Tactic/ApplyRuleSets.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tactic.ApplyRuleSets

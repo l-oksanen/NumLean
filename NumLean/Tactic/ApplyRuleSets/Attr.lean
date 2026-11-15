@@ -3,6 +3,13 @@ module
 public import NumLean.Tactic.ApplyRuleSets.RuleProc
 public meta import NumLean.Tactic.ApplyRuleSets.RuleProc
 
+/-!
+# Rule-set attributes
+
+The environment extension that stores the rules of each rule set, the attributes that add a theorem or a
+rule procedure to a set, and the command `register_ruleset`. It serves `Tactic/ApplyRuleSets.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tactic.ApplyRuleSets

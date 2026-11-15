@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Report on the layout of NumLean (tiers, file sizes, long proofs). It prints a report and always
-# exits 0; it is not part of the build. Usage: `scripts/lint-layout.sh` (no arguments); an argument
-# other than `-h`/`--help` is a usage error (exit 2).
+# Report on the layout of NumLean (tiers, file sizes, long proofs), and generator of `AGENTS.md`.
+# It always exits 0 (except on a usage error, exit 2); it is not part of the build.
+#
+# Usage:
+#   scripts/lint-layout.sh           print the report (parts 1 to 4 below); one more line when
+#                                    `AGENTS.md` differs from the generated text
+#   scripts/lint-layout.sh --agents  print the content of `AGENTS.md`: `scripts/lint-layout.sh --agents > AGENTS.md`
 #
 # Tiers of the files of `NumLean/`.
 #
@@ -36,15 +40,31 @@
 #      output is `file:line name length`.
 #   4. The table `topic | tier-1 files | tier-1 lines | tier-2 lines | internal lines` with the totals
 #      and the tier-1 total of the library.
+#
+# `--agents` prints the file map `AGENTS.md`, in `LC_ALL=C` order, with the tier rules above:
+#   * a fixed header;
+#   * the tree of `NumLean/`: one line for every folder, subfolders and `Internal/` included, then
+#     (indented below it) the files of the folder that are listed. The text of a folder line is the
+#     description (below) of the module docstring of its umbrella or namesake `Foo.lean` (next to the
+#     folder); a folder without one gets its tiers and file count, e.g. `tier 3, 10 files`;
+#   * the listed files are the tier-1 files and all the files of the untiered `Meta/` and `Tactic/`.
+#     `Mathlib/` has folder lines only. A file line is the path and the description of the module
+#     docstring of the file;
+#   * the description of a docstring is its `#` heading, and, if the heading is a single word (a
+#     name), the heading, a colon and the first sentence of the body; it is cut to one line of at
+#     most DESC_MAX characters.
 set -euo pipefail
 
-usage() { echo "Usage: $0" >&2; }
+usage() { echo "Usage: $0 [--agents]" >&2; }
 
+mode=report
 if [[ $# -gt 0 ]]; then
     case "$1" in
         -h|--help) usage; exit 0 ;;
+        --agents) mode=agents ;;
         *) usage; exit 2 ;;
     esac
+    if [[ $# -gt 1 ]]; then usage; exit 2; fi
 fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -137,6 +157,7 @@ find({ no_chdir => 1, wanted => sub {
 } }, "NumLean");
 @files = sort @files;
 
+sub report {
 my (@over1, @over2, @proofs);
 my %count = map { $_ => { files1 => 0, lines1 => 0, lines2 => 0, lines3 => 0 } } @TOPICS;
 my %untiered;   # lines of the files that are not tiered, by topic
@@ -213,7 +234,160 @@ for my $t (sort @TOPICS) {
 printf "%-12s %12d %12d %12d %14d\n", "total", @tot{qw(files1 lines1 lines2 lines3)};
 printf "\nTier 1 of the library: %d files, %d lines.\n", $tot{files1}, $tot{lines1};
 print "Not tiered: ", join(", ", map { "$_ $untiered{$_}" } sort keys %untiered), " lines.\n";
+
+    my $agents = agents_text();
+    my $current = -f "AGENTS.md" ? slurp("AGENTS.md") : undef;
+    if (!defined $current || $current ne $agents) {
+        print "\nAGENTS.md is out of date: run scripts/lint-layout.sh --agents > AGENTS.md\n";
+    }
+}
+
+my $DESC_MAX = 150;
+
+sub slurp {
+    my ($file) = @_;
+    open(my $fh, "<:utf8", $file) or die "$file: $!";
+    local $/; my $text = <$fh> // "";
+    close $fh;
+    return $text;
+}
+
+# The inner text of the first module docstring `/-! ... -/` of FILE (nested comments counted), or undef.
+sub module_docstring {
+    my ($file) = @_;
+    my $text = slurp($file);
+    my $start = index($text, "/-!");
+    return undef if $start < 0;
+    my $pos = $start + 3; my $depth = 1;
+    while ($depth > 0) {
+        my $open = index($text, "/-", $pos);
+        my $close = index($text, "-/", $pos);
+        return undef if $close < 0;
+        if ($open >= 0 && $open < $close) { $depth++; $pos = $open + 2; }
+        else { $depth--; $pos = $close + 2; }
+    }
+    return substr($text, $start + 3, $pos - 2 - ($start + 3));
+}
+
+# The first sentence of the text T (the text up to the first full stop followed by a space).
+sub first_sentence {
+    my ($t) = @_;
+    while ($t =~ /([.!?])(?=\s|$)/g) {
+        my $end = pos($t);
+        my $before = substr($t, 0, $end);
+        next if $before =~ /(?:\be\.g|\bi\.e|\bcf|\bvs|\betc)\.$/;
+        next if $before =~ /^Tiers? [123]\.$/;
+        return $before;
+    }
+    return $t;
+}
+
+# The description of the module docstring of FILE, or undef if there is none.
+sub description {
+    my ($file) = @_;
+    my $doc = module_docstring($file);
+    return undef unless defined $doc;
+    my @lines = split(/\n/, $doc);
+    my ($heading, @body);
+    for my $l (@lines) {
+        if (!defined $heading && $l =~ /^\s*#\s+(\S.*?)\s*$/) { $heading = $1; @body = (); next; }
+        push @body, $l;
+    }
+    # the first paragraph of the body that is not a heading
+    my @para;
+    for my $l (@body) {
+        if ($l =~ /^\s*$/) { last if @para; next; }
+        next if !@para && $l =~ /^#/;
+        last if @para && $l =~ /^#/;
+        push @para, $l;
+    }
+    my $sentence = join(" ", map { s/^\s+|\s+$//gr } @para);
+    $sentence =~ s/\s+/ /g;
+    $sentence = first_sentence($sentence);
+    my $desc;
+    if (!defined $heading) { $desc = $sentence; }
+    elsif ($heading =~ /\s/) { $desc = $heading; }
+    else { $desc = $sentence ne "" ? "$heading: $sentence" : $heading; }
+    $desc =~ s/\s+/ /g;
+    if (length($desc) > $DESC_MAX) {
+        $desc = substr($desc, 0, $DESC_MAX - 1);
+        $desc =~ s/\s+\S*$//;
+        $desc .= "\x{2026}";
+    }
+    return $desc eq "" ? undef : $desc;
+}
+
+# The text of AGENTS.md.
+sub agents_text {
+    my %tier;      # path below NumLean/ => tier (0: not tiered)
+    my %listed;
+    for my $file (@files) {
+        (my $rel = $file) =~ s{^NumLean/}{};
+        $tier{$rel} = tier_of($rel);
+        my $topic = (split m{/}, $rel)[0];
+        $listed{$rel} = 1 if $tier{$rel} == 1 || ($tier{$rel} == 0 && ($topic eq "Meta" || $topic eq "Tactic") && $rel =~ m{/});
+    }
+    my %children;  # folder ("" for NumLean/) => { dirs => {name => 1}, files => [names] }
+    for my $rel (keys %tier) {
+        my @parts = split(m{/}, $rel);
+        my $name = pop @parts;
+        my $dir = "";
+        for my $part (@parts) {
+            my $sub = $dir eq "" ? $part : "$dir/$part";
+            $children{$dir}{dirs}{$sub} = 1;
+            $dir = $sub;
+        }
+        push @{ $children{$dir}{files} }, $rel;
+    }
+
+    my $out = "";
+    $out .= "# NumLean: file map\n\n";
+    $out .= "A map of `NumLean/`: one line for every folder and for every tier-1 file, with the files of `Meta/` and `Tactic/`\n";
+    $out .= "(which are not tiered) listed like tier-1 files, and with folder lines only for `Mathlib/`, whose paths mirror\n";
+    $out .= "Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.\n\n";
+    $out .= "This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.\n";
+    $out .= "The naming convention and the layout (the three tiers: tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives,\n";
+    $out .= "tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`.\n\n";
+    $out .= "## Tree\n\n";
+
+    my $walk;
+    $walk = sub {
+        my ($dir, $depth) = @_;
+        my $pad = "  " x $depth;
+        my $c = $children{$dir} or return;
+        my $in_mathlib = $dir eq "Mathlib" || index($dir, "Mathlib/") == 0;
+        for my $rel (sort grep { $listed{$_} } @{ $c->{files} // [] }) {
+            last if $in_mathlib;
+            my $d = description("NumLean/$rel");
+            $out .= $pad . "- `$rel`: " . (defined $d ? $d : "(no module docstring)") . "\n";
+        }
+        for my $sub (sort keys %{ $c->{dirs} // {} }) {
+            my ($up, $name) = $sub =~ m{^(?:(.*)/)?([^/]+)$};
+            my $namesake = "NumLean/" . (defined $up ? "$up/" : "") . "$name.lean";
+            my $d = -f $namesake ? description($namesake) : undef;
+            if (!defined $d) {
+                my (%tiers, $n);
+                for my $rel (keys %tier) {
+                    next unless index($rel, "$sub/") == 0;
+                    $tiers{ $tier{$rel} }++; $n++;
+                }
+                my @ts = sort { $a <=> $b } grep { $_ > 0 } keys %tiers;
+                my $label = !@ts ? "not tiered"
+                          : @ts == 1 ? "tier $ts[0]"
+                          : "tiers " . join(", ", @ts[0 .. $#ts - 1]) . " and $ts[-1]";
+                $d = "$label, $n file" . ($n == 1 ? "" : "s");
+            }
+            $out .= $pad . "- `$sub/`: $d\n";
+            $walk->($sub, $depth + 1);
+        }
+    };
+    $walk->("", 0);
+    return $out;
+}
+
+if (($ARGV[0] // "report") eq "agents") { print agents_text(); }
+else { report(); }
 '
 
-perl -e "$PERL_PROGRAM"
+perl -e "$PERL_PROGRAM" "$mode"
 exit 0

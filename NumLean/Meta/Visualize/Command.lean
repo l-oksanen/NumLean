@@ -7,6 +7,13 @@ public meta import Lean.Widget.UserWidget
 public import Qq
 public import NumLean.Meta.Visualize.Visualizers
 
+/-!
+# The `#visualize` command
+
+`#visualize e`, with the variants `#visualize with aspect := a / b e` and
+`#visualize with maxHeightRatio := r e`, evaluates `e` to a `Visualizable` value and shows it in the infoview.
+-/
+
 @[expose] public section
 
 namespace NumLean

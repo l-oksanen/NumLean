@@ -20,7 +20,8 @@
 # Layout
 
 NumLean is organised by topic. A folder `NumLean/<Topic>/` holds everything the library offers on that
-topic, in three tiers, and `NumLean/<Topic>.lean` imports all of it.
+topic, in three tiers, and `NumLean/<Topic>.lean` imports all of it. The file map is `AGENTS.md`, generated
+by `scripts/lint-layout.sh --agents`.
 
 ## The three tiers
 

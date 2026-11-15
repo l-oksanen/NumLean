@@ -5,6 +5,14 @@ public import NumLean.Tactic.ApplyRuleSets.Types
 public import Lean.Elab.Tactic.ElabTerm
 public meta import Lean.Elab.Command
 
+/-!
+# Rule procedures
+
+`RuleProc`, a procedure that, from the arguments of a rule and a target, returns a term or fails, the
+declarations that register one for a pattern, and the evaluation of the registered procedures. It serves
+`Tactic/ApplyRuleSets.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Tactic.ApplyRuleSets

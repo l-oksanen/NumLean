@@ -6,6 +6,14 @@ public import NumLean.Meta.Visualize.Basic
 public import NumLean.Meta.HierarchyGraph.Types
 public meta import NumLean.Meta.HierarchyGraph.Types
 
+/-!
+# The class hierarchy graph
+
+The attribute `hierarchy_graph` marks a class (with optional tags) or an instance. This file collects the
+marked declarations into a `HierarchyGraph` (`HierarchyGraph/Types.lean`): the classes, their `extends` and
+`assumes` edges and the instances between them. It is rendered by the widget of `Visualize.lean`.
+-/
+
 @[expose] public section
 
 namespace NumLean

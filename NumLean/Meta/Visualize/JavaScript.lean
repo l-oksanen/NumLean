@@ -1,5 +1,12 @@
 module
 
+/-!
+# The widget source
+
+`NumLean.Visualize.javascript`, the source of `js/visualize.js`, the widget module that renders every
+`Visualizer`.
+-/
+
 @[expose] public section
 
 namespace NumLean.Visualize
