@@ -236,7 +236,7 @@ kernels such as AMR's residual update stay in the solver.
 A layout is a `FinHTupleMap`: an offset and a stride tuple. Its evaluation at a tuple index is
 `offset + x.dot stride` (`HTupleMap.eval`, `NumLean/Data/HTuple/HTupleMap.lean`), where
 `HTuple.dot x stride = ∑ᵢ xᵢ • strideᵢ` is a recursion on the profile; `HTuple.dot_eq_sum`
-states it as a sum over the leaves (`NumLean/Data/HTuple/Algebra.lean`), and the lemmas about `dot`
+states it as a sum over the leaves (`NumLean/Index/HTuple/Algebra.lean`), and the lemmas about `dot`
 are proved from that sum. The pointwise algebra of `HTuple` (`+`, `*`, `-`, `•`, the semiring and
 module instances) is transferred along `HTuple.get`, and the `Vector` one along `Vector.toFn`; the
 run-time functions are the `map`/`map₂` one-liners.

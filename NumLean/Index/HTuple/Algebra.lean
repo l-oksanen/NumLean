@@ -1,8 +1,16 @@
 module
 
-public import NumLean.Data.HTuple.Ops
+public import NumLean.Index.HTuple.Ops
 
 @[expose] public section
+
+/-!
+# Algebra of `HTuple`
+
+`ext`, the algebraic instances (semiring, module, casts, ...) of `HTuple α p` and the dot product as
+a sum over the leaves. It serves `HTuple` in `NumLean/Index/HTuple.lean`; the module structure
+across refined profiles is in `NumLean/Index/HTuple/Refines.lean`.
+-/
 
 namespace NumLean
 
@@ -103,7 +111,7 @@ theorem get_intCast [IntCast α] {p : Profile} (n : Int) (i : Index p) :
 section Transfer
 
 /-! The pointwise algebra is transferred along the injective map `HTuple.get`, with the operations
-of `HTuple/Ops.lean` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
+of `Index/HTuple/Ops.lean` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
 pointwise
 functions defined there. -/
 
@@ -197,88 +205,6 @@ theorem natCast_eq_toScalar (n : Nat) : (n.cast : HTuple ℕ .leaf).toScalar = n
 
 @[simp]
 theorem natCast_leaf (n : Nat) : (n : HTuple Nat .leaf) = .leaf n := rfl
-
-/-- Refined module structure: a coarse scalar tuple acts on every leaf of each refined subtree. -/
-instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMonoid β] [Module α β]
-    {p q : Profile} [h : q.Refines p] : Module (HTuple α p) (HTuple β q) where
-  one_smul := by
-    intro b
-    induction h with
-    | unit => apply ext; intro i; exact nomatch i
-    | leaf q =>
-        apply ext
-        intro i
-        simp
-    | prod h₁ h₂ ih₁ ih₂ =>
-        cases b with | prod b₁ b₂ =>
-        simp [ih₁, ih₂]
-  mul_smul := by
-    intro x y b
-    induction h with
-    | unit => apply ext; intro i; exact nomatch i
-    | leaf q =>
-        cases x with | leaf x =>
-        cases y with | leaf y =>
-        apply ext
-        intro i
-        simp [mul_smul]
-    | prod h₁ h₂ ih₁ ih₂ =>
-        cases x with | prod x₁ x₂ =>
-        cases y with | prod y₁ y₂ =>
-        cases b with | prod b₁ b₂ =>
-        simp [ih₁, ih₂]
-  smul_zero := by
-    intro x
-    induction h with
-    | unit => apply ext; intro i; exact nomatch i
-    | leaf q =>
-        cases x with | leaf x =>
-        apply ext
-        intro i
-        simp
-    | prod h₁ h₂ ih₁ ih₂ =>
-        cases x with | prod x₁ x₂ =>
-        simp [ih₁, ih₂]
-  smul_add := by
-    intro x b c
-    induction h with
-    | unit => apply ext; intro i; exact nomatch i
-    | leaf q =>
-        cases x with | leaf x =>
-        apply ext
-        intro i
-        simp [smul_add]
-    | prod h₁ h₂ ih₁ ih₂ =>
-        cases x with | prod x₁ x₂ =>
-        cases b with | prod b₁ b₂ =>
-        cases c with | prod c₁ c₂ =>
-        simp [ih₁, ih₂]
-  add_smul := by
-    intro x y b
-    induction h with
-    | unit => apply ext; intro i; exact nomatch i
-    | leaf q =>
-        cases x with | leaf x =>
-        cases y with | leaf y =>
-        apply ext
-        intro i
-        simp [add_smul]
-    | prod h₁ h₂ ih₁ ih₂ =>
-        cases x with | prod x₁ x₂ =>
-        cases y with | prod y₁ y₂ =>
-        cases b with | prod b₁ b₂ =>
-        simp [ih₁, ih₂]
-  zero_smul := by
-    intro b
-    induction h with
-    | unit => apply ext; intro i; exact nomatch i
-    | leaf q =>
-        apply ext
-        intro i
-        simp
-    | prod h₁ h₂ ih₁ ih₂ =>
-        cases b with | prod b₁ b₂ =>
-        simp [ih₁, ih₂]
 
 /-- The dot product is the sum over the leaf selectors of the leafwise products. -/
 theorem dot_eq_sum {β : Type v} [AddCommMonoid β] [SMul α β] {p : Profile}

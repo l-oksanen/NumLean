@@ -7,8 +7,8 @@ public import NumLean.Index.HTuple.Refines
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
-public import NumLean.Data.HTuple.Ops
-public import NumLean.Data.HTuple.Algebra
+public import NumLean.Index.HTuple.Ops
+public import NumLean.Index.HTuple.Algebra
 public import NumLean.Data.HTuple.HTupleMap
 public import NumLean.Data.HTuple.Range
 public import NumLean.Data.HTuple.RangeIterator

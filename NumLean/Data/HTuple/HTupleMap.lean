@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Data.HTuple.Range
-public import NumLean.Data.HTuple.Algebra
+public import NumLean.Index.HTuple.Algebra
+public import NumLean.Index.HTuple.Refines
 
 @[expose] public section
 

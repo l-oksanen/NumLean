@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.HTuple.Algebra
+public import NumLean.Index.HTuple.Algebra
+public import NumLean.Index.HTuple.Refines
 public import NumLean.Data.HTuple.GetElemTacticInit
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
