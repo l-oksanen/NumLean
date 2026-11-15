@@ -350,7 +350,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `NumLean/Data/ArrayType/StridedTensorKernel.lean` (the `mapStrided`/`zipStrided`/
     `mapSumStrided`/`mapMaxStrided` loops and the four `tensor*Impl` bodies, one set shared by
     `TensorKernelOps` and `ComplexTensorKernelOps`; see the assumption below), `NumLean/Data/ArrayType/TensorScatter.lean`,
-    `NumLean/Data/Buffer/Ops.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
+    `NumLean/Storage/Internal/BufferOps.lean`, `NumLean/Data/Buffer/TensorKernel.lean`
     (`Buffer.tensorZipImpl` passes `lcProof` to `Buffer.zipWithInPlace`: both layouts are checked
     to cover `n` entries and `m = n`), `NumLean/Data/Tensor/HasFlatRepr.lean`,
     `NumLean/Storage/Internal/OfFlatFn.lean` (`HasFlatRepr.writeFlatImpl`: the block writer of

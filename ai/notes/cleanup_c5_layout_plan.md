@@ -668,6 +668,14 @@ Workflow-step-build: changed
   take a `Buffer` and use `unsafeToByteArray`, which this file defines, so no `Internal/` file can come between the type
   and them.
 
+- **`Data/Buffer/Ops.lean` is split into `Storage/BufferOps.lean`, `Storage/BufferOpsLemmas.lean` and
+  `Storage/Internal/BufferOps.lean` (T5).** The internal file has the byte helpers with their laws (`trimBytes`, `pushBytes`,
+  `popBytes`, `appendBytes`, `extractBytes`, `copyRangeBytes`, the `rel_*` lemmas) and the run-time body `setBangImpl`; tier 1 has
+  the ten operations (`set`, `set!`, `uset`, `swap`, `push`, `reserve`, `pop`, `append`, `extract`, `copyRange`) with their
+  docstrings; tier 2 has all laws and the `*_ofByteArray` equations. The only theorem in tier 1 is `set_ofByteArray`, which the
+  body of `swap` uses (its proof of the new bound). `Buffer.ind`, which the bodies of `swap`, `append` and `copyRange` use, is in
+  `Storage/BufferLemmas.lean`. The importers `Data/Buffer/InPlace` and the umbrella `Data/Buffer.lean` import the three new files.
+
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

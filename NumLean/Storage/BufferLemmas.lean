@@ -6,7 +6,8 @@ public import NumLean.Storage.Buffer
 # Lemmas of `Buffer`
 
 The `Inhabited` and `Repr` instances of `Buffer K` and the theorems about the type of
-`NumLean/Storage/Buffer.lean`: the lifts and the access on `Buffer.ofByteArray`
+`NumLean/Storage/Buffer.lean`: induction on the representing bytes (`Buffer.ind`, which the bodies
+of the operations in `NumLean/Storage/BufferOps.lean` use), the lifts and the access on `Buffer.ofByteArray`
 (`Buffer.size_ofByteArray`, `Buffer.liftIdx_ofByteArray`, `Buffer.get_ofByteArray`,
 `Buffer.uget_eq_get`), the spec view (`Buffer.size_toArray`, `Buffer.getElem_toArray`),
 extensionality (`Buffer.ext_get`, `Buffer.ext`, `Buffer.toArray_injective`), the checked access
@@ -25,6 +26,11 @@ open ByteRepr
 namespace Buffer
 
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
+
+/-- Induction on the representing byte array. -/
+protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteArray bs))
+    (xs : Buffer K) : motive xs :=
+  Quot.ind h xs
 
 @[simp] theorem size_ofByteArray (bs : ByteArray) : (ofByteArray bs : Buffer K).size = bs.size / n :=
   rfl

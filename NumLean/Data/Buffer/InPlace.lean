@@ -1,6 +1,8 @@
 module
 
-public import NumLean.Data.Buffer.Ops
+public import NumLean.Storage.BufferOps
+public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Internal.BufferOps
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Internal.Array
