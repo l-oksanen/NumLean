@@ -150,6 +150,8 @@ every module has a module docstring (a script or a search confirms).
 
 - **s7** (`Benchmarks/`; comments, docstrings, `#` lines of the scripts and budget files, and the free-text `reason` column of the budgets): plan, phase, gap, review-round, PR and date words and `ai/notes/` pointers removed from the 14 `.lean` files, the three `.sh` scripts and the five `CBaseline/*.budget` files. `FloorBenchmark` names its variants by what they compute (the `Int`-returning bodies, a bit-manipulation `floor`); `KernelMapBenchmark` describes `Master` as the `Fin.foldl` forms; the small-tensor benchmarks describe versions 1–3 and version 4 by what they use. Kernel names, `max_ratio` values, string literals and code are unchanged. After this step the word-list search over `Benchmarks/` returns nothing.
 
+- **s8** (module docstrings): the last two modules without one, `NumLean.lean` and `NumLean/Mathlib/Algebra/Star/StarIf.lean`, have one now: modules without a module docstring went from 2 to 0. `scripts/lint-layout.sh` has a new report part 5, 'Modules without a module docstring' (`(none)` when each module of `NumLean/` and `NumLean.lean` has one), which confirms the exit criterion; the `--agents` output is unchanged.
+
 ## Phase 3: Binders and statements
 
 Workflow-step-build: changed

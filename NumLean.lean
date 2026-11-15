@@ -14,4 +14,7 @@ public import NumLean.SmallTensor
 public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
+
+/-! # NumLean: typed numerical arrays and packed linear algebra with verified specifications -/
+
 @[expose] public section

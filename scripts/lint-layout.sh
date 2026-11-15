@@ -3,7 +3,7 @@
 # It always exits 0 (except on a usage error, exit 2); it is not part of the build.
 #
 # Usage:
-#   scripts/lint-layout.sh           print the report (parts 1 to 4 below); one more line when
+#   scripts/lint-layout.sh           print the report (parts 1 to 5 below); one more line when
 #                                    `AGENTS.md` differs from the generated text, and one when the
 #                                    ```lean block of `README.md` differs from `import NumLean` and the
 #                                    body (after `@[expose] public section`) of `Tests/ReadmeExample.lean`
@@ -29,7 +29,7 @@
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
 #     files) and declaration-free listing files such as `Interface/Host.lean`.
 #
-# The report has four parts. Lines are counted as `wc -l` does (the number of newlines).
+# The report has five parts. Lines are counted as `wc -l` does (the number of newlines).
 #   1. Tier-1 files over 300 lines.
 #   2. Tier-2 files over 500 lines.
 #   3. Proofs longer than 25 lines in the files of `NumLean/` outside `Internal/` and `Mathlib/`
@@ -44,6 +44,8 @@
 #      output is `file:line name length`.
 #   4. The table `topic | tier-1 files | tier-1 lines | tier-2 lines | internal lines` with the totals
 #      and the tier-1 total of the library.
+#   5. Modules without a module docstring `/-! ... -/`: every `.lean` file of `NumLean/` and
+#      `NumLean.lean`, `(none)` when each has one.
 #
 # `--agents` prints the file map `AGENTS.md`, in `LC_ALL=C` order, with the tier rules above:
 #   * a fixed header, then the hand-written `## Conventions` section (a heredoc in `agents_text()`);
@@ -238,6 +240,11 @@ for my $t (sort @TOPICS) {
 printf "%-12s %12d %12d %12d %14d\n", "total", @tot{qw(files1 lines1 lines2 lines3)};
 printf "\nTier 1 of the library: %d files, %d lines.\n", $tot{files1}, $tot{lines1};
 print "Not tiered: ", join(", ", map { "$_ $untiered{$_}" } sort keys %untiered), " lines.\n";
+
+my @undocumented = grep { !defined module_docstring($_) } ("NumLean.lean", @files);
+print "\n== 5. Modules without a module docstring ==\n";
+print @undocumented ? "" : "(none)\n";
+print "$_\n" for @undocumented;
 
     my $agents = agents_text();
     my $current = -f "AGENTS.md" ? slurp("AGENTS.md") : undef;
