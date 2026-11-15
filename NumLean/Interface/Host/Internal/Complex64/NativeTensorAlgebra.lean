@@ -2,9 +2,9 @@ module
 
 public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
 public import NumLean.Scalar.Internal.Complex64.Algebra
-public import NumLean.Data.Scalars.Complex64.NativeKernels
+public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
 public import NumLean.Interface.Host.Internal.StridedTensorType
-public import NumLean.Data.ByteRepr.Native
+public import NumLean.Storage.Internal.Native
 
 /-! # Native `Complex64` tensor kernels on `Buffer Complex64`
 

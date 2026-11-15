@@ -21,7 +21,7 @@ This file declares nothing; importing it gives `Float32` with all its instances.
 * `KernelCNames Float32`: `Internal/Float32/CNames.lean`
 * `LawfulRoundingROps Float32` and the headline values `u`, `η`: `Rounding/Instances.lean`
 * `IEEEBinary Float32`: `Rounding/Internal/Float32.lean`
-* fast literals: `Data/Scalars/FastLiterals.lean`
+* fast literals: `Internal/FastLiterals.lean`
 -/
 
 @[expose] public section

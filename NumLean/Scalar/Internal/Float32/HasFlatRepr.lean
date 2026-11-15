@@ -11,7 +11,7 @@ public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.Host.Internal.Buffer
-public import NumLean.Data.Scalars.FastLiterals
+public import NumLean.Scalar.Internal.FastLiterals
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Interface.Host.Internal.TensorType

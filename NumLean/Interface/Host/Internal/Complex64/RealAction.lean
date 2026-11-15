@@ -2,7 +2,7 @@ module
 
 public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
 public import NumLean.Scalar.Internal.Complex64.Algebra
-public import NumLean.Data.Scalars.Complex64.NativeKernels
+public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
 public import NumLean.Tensor.Internal.RealAction
 
 /-! # The native real action on `Complex64` tensors

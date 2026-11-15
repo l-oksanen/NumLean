@@ -3,6 +3,7 @@ module
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
+public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
 public import NumLean.Interface.Host.Internal.Complex64.NativeTensorAlgebra
 public import NumLean.Interface.Host.Internal.Complex64.RealAction
 public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
@@ -45,7 +46,7 @@ storage-specific instance wins). They run the strided walks of `Internal/LayoutW
 * `TensorRingOps (Buffer Complex64) Complex64`: `Internal/Complex64/TensorAlgebra.lean`; `tensorDot`,
   `tensorGemv`, `tensorGemm`, `tensorGemvNew` and `tensorGemmNew` run the C kernels of
   `c/complex64_tensor_ops.c` through `Internal/Complex64/NativeTensorAlgebra.lean` (bound in
-  `Data/Scalars/Complex64/NativeKernels.lean`); default priority over the generic `low` instance, with the
+  `Internal/Complex64/NativeKernels.lean`); default priority over the generic `low` instance, with the
   same logical bodies.
 * The real action on `Complex64` tensors (`SMul Float64`, `Axpy Float64`, `Inner Float64`):
   `Internal/Complex64/RealAction.lean`, the native `realScal`/`realAxpy`/`realDot` kernels.

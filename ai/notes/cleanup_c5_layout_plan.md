@@ -1151,6 +1151,23 @@ Tactic/GetTensorElem.lean 37, GetTensorElemInit.lean 20      from `Index/Interna
 the downstream repositories build against this branch with only the import change of rule 7 (gate snapshot), or
 the reason they cannot be checked is recorded.
 
+### Phase 7 decisions
+
+- **Precompiled roots leave `Data/` (s1).** The three `lean_lib` roots move whole and unchanged (rule 6), and the
+  `lean_lib`s of `lakefile.lean` take the new module names with their options (`precompileModules := true`;
+  `moreLinkLibs := #[libNumLeanNative]` for `NativeKernels`):
+  - `NumLean/Data/ByteRepr/Native.lean` → `NumLean/Storage/Internal/Native.lean` (next to its lemmas in
+    `Storage/Internal/NativeLemmas.lean`);
+  - `NumLean/Data/Scalars/FastLiterals.lean` → `NumLean/Scalar/Internal/FastLiterals.lean`;
+  - `NumLean/Data/Scalars/Complex64/NativeKernels.lean` → `NumLean/Interface/Host/Internal/Complex64/NativeKernels.lean`
+    (the raw bindings of `c/complex64_tensor_ops.c`; only `Host/Internal/Complex64/{NativeTensorAlgebra,RealAction}`
+    use them, so the tree puts them with those files; `Interface/Host.lean` imports it).
+  The umbrella `NumLean/Data/Scalars.lean` is deleted (only `NumLean.lean` imported it, and the root imports both of its
+  modules). `NumLean/Data/` no longer exists. The shared libraries are now
+  `libNumLean_NumLean_Storage_Internal_Native.so`, `…_Scalar_Internal_FastLiterals.so` and
+  `…_Interface_Host_Internal_Complex64_NativeKernels.so`. The import closure of every module is unchanged, apart from the three
+  renamed modules and the deleted umbrella.
+
 ## Downstream imports
 
 Phase 1 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*` and `.agentcall`) for the old modules.
@@ -1195,7 +1212,7 @@ for `NumLean.Interfaces.Algebra.*`, `Interfaces.{ToReal,RealModel,ComplexModel}`
 | `NumLean.Data.Scalars.Real` | `NumLean.Scalar.Real`; `NumLean.Scalar.Internal.Real.{HasFlatRepr,RealModel}` for the storage and model instances | `NumLeanSparse` tests `CooTensor`, `CscMatrix`, `CsrMatrix`, `SparseVector` |
 | `NumLean.Data.Scalars.Integers` | `NumLean.Scalar.Integers` | `NumLeanSparse/Internal/CooTensor/Sort.lean`, test `SparseVector` |
 | `NumLean.Data.Scalars.{Float64,Float32,Complex64,Complex32}.TensorRounding` (moved in Phase 1; the Phase 1 table has no importer for it, but `NumLeanOpenCL` has one) | `NumLean.Rounding.Instances` | `NumLeanOpenCL/Data/Ring/Admissible.lean` |
-| `NumLean.Data.Scalars.FastLiterals` | unchanged (Phase 7) | `NumLeanSpecialFunctions/Data/Scalars/FastLiterals.lean` |
+| `NumLean.Data.Scalars.FastLiterals` | `NumLean.Scalar.Internal.FastLiterals` (Phase 7, s1) | `NumLeanSpecialFunctions/Data/Scalars/FastLiterals.lean` |
 
 The other moved modules have no importer in these repositories: for completeness,
 `Interfaces.Algebra.{Group,Ring,Field}` (`.Basic`, `.Lawful`) → `NumLean.Algebra.{Group,Ring,Field}` and
@@ -1267,7 +1284,7 @@ Scalars.Complex64*}`. Three repositories import a module that Phase 4 moved: `Nu
 | `NumLean.Data.ArrayType.TensorType` | `NumLean.Interface.Host.Internal.TensorType` | `NumLeanOpenCL/Data/Tensor/TensorType.lean` |
 | `NumLean.Data.ArrayType.TensorAlgebra` | `NumLean.Interface.Host.Internal.TensorAlgebra` | `NumLeanOpenCL/Data/Ring/Basic.lean` |
 | `NumLean.Data.ArrayType.TensorScatter` | `NumLean.Interface.Host.Internal.TensorScatter` | `NumLeanOpenCL/Data/Ring/Scatter.lean` |
-| `NumLean.Data.Scalars.Complex64` (the umbrella that Phase 2 left) | `NumLean.Data.Scalars.Complex64.NativeKernels` (stays, Phase 7) and `NumLean.Interface.Host.Internal.Complex64.{TensorAlgebra,NativeTensorAlgebra,RealAction}`; `NumLean.Scalar.Complex64` for the scalar | `NumLeanOpenCL/Data/Scalar/Basic64.lean` |
+| `NumLean.Data.Scalars.Complex64` (the umbrella that Phase 2 left) | `NumLean.Interface.Host.Internal.Complex64.NativeKernels` (moved in Phase 7, s1) and `NumLean.Interface.Host.Internal.Complex64.{TensorAlgebra,NativeTensorAlgebra,RealAction}`; `NumLean.Scalar.Complex64` for the scalar | `NumLeanOpenCL/Data/Scalar/Basic64.lean` |
 | `NumLean.Interfaces.HasFlatRepr.Prod` | `NumLean.Storage.Internal.HasFlatReprProd` | `NumLeanSparse/NumLeanSparseTests/GatherRun.lean` |
 
 (The imports of `NumLean.Data.ArrayType.{TensorRounding,ComplexTensorRounding}` and `NumLean.Data.Scalars.Complex64.TensorRounding`
@@ -1354,6 +1371,19 @@ The old module becomes (to keep the closure of the old module, import the module
 
 `NumLean.Data.Scalars` (the umbrella) no longer imports an `AdaptiveFloat` file; only `NumLean.lean` imports it. The files of the
 downstream repositories, if one imports a moved module later, have to change the import lines only; no declaration is renamed.
+
+Phase 7 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentcall`, `packages` and NumLean itself) for
+`NumLean.Data.ByteRepr.Native`, `NumLean.Data.Scalars.FastLiterals`, `NumLean.Data.Scalars.Complex64.NativeKernels` and
+`NumLean.Data.Scalars` (the umbrella). Only `NumLeanSpecialFunctions` imports one of them. The old module becomes:
+
+| Old module | New module | Imported by |
+|---|---|---|
+| `NumLean.Data.ByteRepr.Native` | `NumLean.Storage.Internal.Native` | none |
+| `NumLean.Data.Scalars.FastLiterals` | `NumLean.Scalar.Internal.FastLiterals` | `NumLeanSpecialFunctions/Data/Scalars/FastLiterals.lean` |
+| `NumLean.Data.Scalars.Complex64.NativeKernels` | `NumLean.Interface.Host.Internal.Complex64.NativeKernels` | none |
+| `NumLean.Data.Scalars` (umbrella, deleted) | `NumLean.Scalar.Internal.FastLiterals` and `NumLean.Interface.Host.Internal.Complex64.NativeKernels`, the two modules it imported | none |
+
+The file of `NumLeanSpecialFunctions` has to change the import line only; no declaration is renamed.
 
 ## IEEE pieces used outside rounding
 

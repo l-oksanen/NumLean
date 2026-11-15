@@ -15,7 +15,7 @@ The instances of the class `ByteRepr` of `NumLean/Storage/ByteRepr.lean` for the
 
 * `UInt8` through core's `ByteArray.get/set` and `uget/uset`.
 * `UInt16/32/64`, `Float32`, `Float64` through the native inline-C accessors of
-  `NumLean/Data/ByteRepr/Native.lean`, which also provide `uread`/`uwrite`.
+  `NumLean/Storage/Internal/Native.lean`, which also provide `uread`/`uwrite`.
 * `Int8/16/32/64` through the unsigned accessors, by `ByteRepr.ofEquiv`; `IntN.ofUIntN`/`toUIntN`
   are the identity at run time.
 * `Complex64` (`re` at `off`, `im` at `off + 8`) and `Complex32` (`re` at `off`, `im` at

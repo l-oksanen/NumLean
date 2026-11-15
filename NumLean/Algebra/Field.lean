@@ -17,7 +17,7 @@ The connections to Mathlib's field structures are in `NumLean/Algebra/Bridge/Fie
 namespace NumLean
 
 /-- Field operations. Decimal literals are a field (`OfScientific K` parent) so that generic code
-uses the type's own literals (for `Float64` the fast ones of `NumLean.Data.Scalars.FastLiterals`)
+uses the type's own literals (for `Float64` the fast ones of `NumLean.Scalar.Internal.FastLiterals`)
 instead of Mathlib's `NNRatCast.toOfScientific`, which builds a `Rat` (with a gcd) and casts it. The
 default is Mathlib's instance itself, so at Mathlib fields (ℝ, ℂ) the two agree definitionally;
 `LawfulFieldOps.ofScientific_def` relates them in general. -/

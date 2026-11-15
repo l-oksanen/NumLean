@@ -149,7 +149,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
 ### Run-time fast paths
 
   - Element access of the scalar types is `@[extern c inline]` (`memcpy` at a computed offset, no
-    call, no boxing) in `NumLean/Data/ByteRepr/Native.lean`. Writes copy a shared array and mutate
+    call, no boxing) in `NumLean/Storage/Internal/Native.lean`. Writes copy a shared array and mutate
     an exclusive one. The module imports only `Init` and is a `precompileModules` `lean_lib`, so
     `#eval` uses the `___boxed` wrappers. Composite types (products, `Complex*`) read through their
     components' fast paths.
@@ -162,7 +162,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
   - `ArrayType.copyRange` is one inline `memcpy` for `Buffer` (in place when the destination is
     exclusive; `Array K` runs an in-place loop). The byte offsets and the length are products with
     the element size, formed on unboxed scalars by `Bytes.copyRangeBlocks`
-    (`NumLean/Data/ByteRepr/Native.lean`), so a row-wise copy such as the `set` of a tensor of
+    (`NumLean/Storage/Internal/Native.lean`), so a row-wise copy such as the `set` of a tensor of
     tensors has no `lean_nat_mul` per element. `TensorType.copySlice` with contiguous source and
     destination layouts (`Tensor.layoutContiguous`, a recursion on the profile with no vector: every
     axis of extent `≠ 1` has the product of the later extents as its stride) and a nonempty shape
@@ -339,7 +339,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `size_data := lcProof`; the loop or kernel behind it keeps the size.
   - `Bytes.allocUninit`, `Bytes.unshareUninit` (uninitialised bytes; the caller writes every byte
     before reading), `Bytes.unboxIndex` and `Bytes.ltSizeDiv` (index unboxing after a size check),
-    all in `NumLean/Data/ByteRepr/Native.lean`.
+    all in `NumLean/Storage/Internal/Native.lean`.
   - The `lcProof` bodies (`grep -rl lcProof NumLean` lists exactly the eighteen files below, besides
     this README): `USize` offsets and indices, and sizes, are taken as in bounds. In
     `NumLean/Storage/Internal/ByteReprElem.lean` (`ureadElemImpl`/`uwriteElemImpl`),

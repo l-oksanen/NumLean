@@ -2,7 +2,7 @@ module
 
 public import Init.Data.Float
 public import Init.Data.Float.Model.Float
-public import NumLean.Data.Scalars.FastLiterals
+public import NumLean.Scalar.Internal.FastLiterals
 
 /-! The type `Float64` (`abbrev Float64 := Float`). Internal to `Scalar/Float64.lean`, which lists the instances. -/
 

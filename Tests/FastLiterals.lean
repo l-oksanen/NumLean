@@ -1,13 +1,13 @@
 module
 
 public import NumLean
-public meta import NumLean.Data.Scalars.FastLiterals
+public meta import NumLean.Scalar.Internal.FastLiterals
 public meta import NumLean.Scalar.Internal.Float64.Algebra
 public meta import NumLean.Scalar.Internal.Float32.Algebra
 public meta import NumLean.Scalar.Internal.Complex64.Algebra
 public meta import NumLean.Scalar.Internal.Complex32.Algebra
 
-/-! Tests of `NumLean.Data.Scalars.FastLiterals` and of decimal literals through `FieldOps`. -/
+/-! Tests of `NumLean.Scalar.Internal.FastLiterals` and of decimal literals through `FieldOps`. -/
 
 @[expose] public section
 

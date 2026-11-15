@@ -1,7 +1,7 @@
 module
 
 public import Init.Data.Float.Float32
-public import NumLean.Data.Scalars.FastLiterals
+public import NumLean.Scalar.Internal.FastLiterals
 public import NumLean.Scalar.Internal.Float32.Basic
 public import NumLean.Scalar.Internal.FloatModel
 

@@ -16,10 +16,6 @@ public import NumLean.Algebra.Ring
 public import NumLean.Algebra.VMul
 public import NumLean.Algorithms.LinearInterp
 public import NumLean.Algorithms.LogSumExp
-public import NumLean.Data.ByteRepr.Native
-public import NumLean.Data.Scalars
-public import NumLean.Data.Scalars.Complex64.NativeKernels
-public import NumLean.Data.Scalars.FastLiterals
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.HTuple
@@ -56,6 +52,7 @@ public import NumLean.Interface.Host
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
+public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
 public import NumLean.Interface.Host.Internal.Complex64.NativeTensorAlgebra
 public import NumLean.Interface.Host.Internal.Complex64.RealAction
 public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
@@ -250,6 +247,7 @@ public import NumLean.Scalar.Internal.Complex64.ComplexModel
 public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
 public import NumLean.Scalar.Internal.DoubleDouble.Add
 public import NumLean.Scalar.Internal.DoubleDouble.Mul
+public import NumLean.Scalar.Internal.FastLiterals
 public import NumLean.Scalar.Internal.Float32.Algebra
 public import NumLean.Scalar.Internal.Float32.Basic
 public import NumLean.Scalar.Internal.Float32.CNames
@@ -326,6 +324,7 @@ public import NumLean.Storage.Internal.ByteReprProd
 public import NumLean.Storage.Internal.ByteReprScalars
 public import NumLean.Storage.Internal.HasFlatReprDeriving
 public import NumLean.Storage.Internal.HasFlatReprProd
+public import NumLean.Storage.Internal.Native
 public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Storage.Internal.OfFlatFn
 public import NumLean.Storage.SetElem

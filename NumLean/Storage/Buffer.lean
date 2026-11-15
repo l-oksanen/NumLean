@@ -4,7 +4,7 @@ public import NumLean.Storage.ByteRepr
 public import NumLean.Storage.ByteReprLemmas
 public import NumLean.Storage.Internal.ByteReprElem
 public import NumLean.Storage.Internal.ByteReprProd
-public import NumLean.Data.ByteRepr.Native
+public import NumLean.Storage.Internal.Native
 public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Storage.Internal.ByteReprScalars
 public import NumLean.Mathlib.Data.Nat.Block

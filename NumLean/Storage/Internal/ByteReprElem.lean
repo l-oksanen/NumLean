@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Storage.ByteRepr
-public import NumLean.Data.ByteRepr.Native
+public import NumLean.Storage.Internal.Native
 
 /-!
 # Element access of `ByteRepr`

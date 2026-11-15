@@ -46,14 +46,14 @@ lean_lib NumLean where
 @[default_target]
 lean_lib NumLeanAll where
 
-lean_lib NumLean.Data.Scalars.Complex64.NativeKernels where
+lean_lib NumLean.Interface.Host.Internal.Complex64.NativeKernels where
   moreLinkLibs := #[libNumLeanNative]
   precompileModules := true
 
-lean_lib NumLean.Data.ByteRepr.Native where
+lean_lib NumLean.Storage.Internal.Native where
   precompileModules := true
 
-lean_lib NumLean.Data.Scalars.FastLiterals where
+lean_lib NumLean.Scalar.Internal.FastLiterals where
   precompileModules := true
 
 lean_exe floatArrayTensorBenchmark where
