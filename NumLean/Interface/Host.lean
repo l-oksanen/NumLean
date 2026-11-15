@@ -27,7 +27,7 @@ The files are in `Interface/Host/Internal/`.
 * `ArrayType (Buffer K) K` for every `ByteRepr K`: `Internal/Buffer.lean`; every method is a direct
   `Buffer` function, `copyRange` is a `memcpy` (`Storage/BufferOps.lean`).
 
-**Generic instances** for every `ArrayType Ks K` (all of them `low` priority except `TensorType`, so that a
+**Generic instances** for every `ArrayType Ks K` (all of them `low` priority, so that a
 storage-specific instance wins). They run the strided walks of `Internal/LayoutWalk.lean`
 (`Tensor.walk1`/`walk2`/`walk3`, `layoutCount`, `layoutContiguous`) on the packed payload:
 * `TensorType Ks`: `Internal/TensorType.lean`, with the loops in `Internal/StridedTensorType.lean`.

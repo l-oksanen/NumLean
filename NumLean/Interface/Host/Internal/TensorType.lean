@@ -82,8 +82,10 @@ def swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
 
 end ArrayType
 
-/-- The data-moving tensor operations on every storage of scalars. -/
-instance {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorType Ks where
+/-- The data-moving tensor operations on every storage of scalars. Low priority, like the other generic
+instances: a storage-specific instance, such as the `TensorType` field of a `ComplexModelOps`, wins
+whatever the order of the imports. -/
+instance (priority := low) {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorType Ks where
   copyGather := ArrayType.copyGather
   toVector_copyGather := ArrayType.toVector_copyGather
   copySlice := ArrayType.copySlice

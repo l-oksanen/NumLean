@@ -639,7 +639,7 @@ Workflow-step-build: changed
 - **`Data/Vector/Basic.lean` goes to `Storage/SetElem.lean`.** Its two instances (`SetElem (Vector α n) Nat α …`,
   `LawfulSetElem (Vector α n) Nat`) sit at the end of `Storage/SetElem.lean`, next to the `Fin n` instances, with the
   `Init.Data.Vector.{Lemmas,OfFn,Zip}` imports; the trailing empty `namespace Vector` is dropped. `Interfaces/CopyInto.lean`
-  becomes `Storage/CopyInto.lean`. Tier-1 files of `Index/` and `Loop/` import `Storage/SetElem.lean`, which imports only
+  becomes `Storage/CopyInto.lean`; the theorem `setElem_fin` stays with its instance in tier 1 (a whole-file move). Tier-1 files of `Index/` and `Loop/` import `Storage/SetElem.lean`, which imports only
   `Lean` and `Init`, so there is no cycle.
 - **`Interfaces/HasFlatRepr/` is split and moved (T10).** Tier 1 `Storage/HasFlatRepr.lean` has the bound lemmas, the
   classes `HasFlatRepr` and `HasDefaultFlatRepr`, the `attribute [simp]` block and the scalar instance
@@ -742,6 +742,101 @@ Workflow-step-build: changed
   `TensorScatterAddOps.tensorScatterAdd`; every `def` of the tier-1 `Interface/Spec/` files has one. No statement in a
   tier-1 file of `Interface/` outside `Host/` mentions a declaration of an `Internal/` module: the only mentions of
   `Internal/` paths were in the module docstring of `ArrayType.lean`, now replaced by a pointer to `Interface/Host.lean`.
+- **The generic `TensorType` host instance has `low` priority (found by the final build).** After the moves, the import order
+  of `NumLean.lean` reaches `Interface/Host/Internal/TensorType.lean` after `Scalar/Model.lean`, and instance search for
+  `TensorType Ks` with a `ComplexModelOps R K Ks` in scope returned the generic instance instead of the model's field
+  `ComplexModelOps.toTensorType` (`Tests/ComplexModelDiamonds`, line 141). Before the phase the generic instance happened to be
+  registered first. It now says `(priority := low)`, like the other generic instances of `Interface/Host/Internal/`
+  (`TensorRingOps`, `TensorScatterAddOps`, `TensorKernelOps`, `ComplexTensorKernelOps`), so that a storage-specific instance wins
+  whatever the order of the imports; the docstring of `Interface/Host.lean` no longer lists `TensorType` as the exception. No
+  statement changes.
+- **Placement summary.** `Interfaces/{ByteRepr,SetElem,CopyInto}`, `Interfaces/HasFlatRepr/**`, `Data/ByteRepr/**` (except `Native`)
+  and `Data/Buffer/**` (with `Data/Vector/Basic`) → `Storage/`; `Interfaces/{ArrayType,TensorType,TensorScatter,TensorAlgebra,
+  TensorKernel,ComplexTensorKernel}` → `Interface/`; `Data/Vector/{LayoutMap,TensorType*,TensorScatter,TensorAlgebra/**}` →
+  `Interface/Spec/`; `Data/Vector/{Ops,Algebra}` → `Mathlib/Data/Vector/Algebra.lean` and `Index/Instances/Vector.lean`;
+  `Data/ArrayType/**`, `Data/Tensor/LayoutWalk`, `Data/Buffer/{ArrayType,TensorKernel}`, the `Array` instance and
+  `Data/Scalars/Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}` → `Interface/Host/Internal/`. The two precompiled
+  roots stay: `Data/ByteRepr/Native.lean` and `Data/Scalars/Complex64/NativeKernels.lean` (Phase 7).
+- **Tier-3 file over 500.** `Interface/Host/Internal/StridedTensorAlgebra.lean` (515 lines, a whole-file move) and
+  `Interface/Host/Internal/TensorAlgebra.lean` (410) are the walk loops of the generic `TensorRingOps` instance; they are not
+  cut: they are definitions and loops with `unsafe` bodies next to their `implemented_by` definitions, which stay together
+  (rule 3), and the step moved them whole. Phase 5 and 6 do not touch them.
+
+### Done (Phase 4)
+
+Tree of `NumLean/Storage/` and `NumLean/Interface/` (lines from `wc -l`; tier 1 = the contract, tier 2 = lemma and instance
+files, tier 3 = `Internal/`), with the two files that Phase 4 created outside them:
+
+```
+Storage/
+  ByteRepr.lean               tier 1   168  ByteRepr (class), byteSize, alignOf, roundUp (+ csimp), Uninitialized, ofEquiv
+  Buffer.lean                 tier 1   189  Buffer type, Rel, liftIdx/liftSize, get/uget, toArray/ofArray, getD/get!/getNat!
+  BufferOps.lean              tier 1   156  set, set!, uset, swap, push, reserve, pop, append, extract, copyRange
+  BufferBuild.lean            tier 1   155  uninit, ofFn, ofUFn, replicate, in-place and allocating maps, ofFnBlocks
+  HasFlatRepr.lean            tier 1   211  HasFlatRepr, HasDefaultFlatRepr, the scalar instance
+  SetElem.lean                tier 1   130  SetElem, LawfulSetElem and the Fin and Vector instances
+  CopyInto.lean               tier 1    45  CopyInto
+  ByteReprLemmas 90, BufferLemmas 185, BufferOpsLemmas 260, BufferBuildLemmas 219, HasFlatReprLemmas 201   tier 2
+  HasFlatRepr/{Lawful 172, Equiv 87, Instances 31}.lean                                                     tier 2
+  Internal/                   tier 3  2491
+    ByteReprElem 96; ByteReprProd 147; ByteReprScalars 140; NativeLemmas 310; BufferOps 284; BufferBuild 207;
+    BufferBuildMap 210; BufferBuildBlocks 244; HasFlatReprProd 262; HasFlatReprDeriving 292; OfFlatFn 299
+Interface/
+  ArrayType.lean              tier 1   159  ArrayType (class), flatten
+  TensorType.lean             tier 1   160  TensorType
+  TensorScatter.lean          tier 1    52  TensorScatterAddOps and its lawful class
+  TensorAlgebra.lean          tier 1   246  TensorRingOps, LawfulTensorRingOps
+  TensorKernel.lean           tier 1   185  TensorKernelOps, LawfulTensorKernelOps
+  ComplexTensorKernel.lean    tier 1   204  ComplexTensorKernelOps and its lawful class
+  Host.lean                   tier 1    57  listing of the host instances (declares nothing)
+  Spec/{LayoutMap 76, TensorType 93, TensorScatter 80, TensorAlgebra 201, TensorKernel 53}.lean                tier 1
+  ArrayTypeLemmas 293, TensorAlgebraLemmas 372                                                                tier 2
+  Spec/{LayoutMapLemmas 222, TensorTypeLemmas 115, TensorScatterLemmas 93, TensorAlgebraLemmas 393,
+        TensorKernelLemmas 73, TensorAlgebraFoldl 144}.lean                                                   tier 2
+  Host/Internal/              tier 3  2455
+    Array 121; Buffer 67; BufferTensorKernel 108; LayoutWalk 242; TensorType 98; StridedTensorType 197;
+    TensorAlgebra 410; StridedTensorAlgebra 515; TensorScatter 96; TensorKernel 113; StridedTensorKernel 132;
+    Complex64/{TensorAlgebra 93, NativeTensorAlgebra 159, RealAction 104}
+Index/Instances/Vector.lean              58  the order instances on Vector (from Data/Vector/Ops)
+Mathlib/Data/Vector/Algebra.lean        163  the Vector algebra (from Data/Vector/{Ops,Algebra}), imports only Mathlib
+```
+
+- **Tier 1** is 2,620 lines in 19 files (`Storage/` 1,054 in 7, `Interface/` 1,566 in 12, of which `Spec/` 503 in 5); the largest
+  are `Interface/TensorAlgebra.lean` (246) and `Storage/HasFlatRepr.lean` (211), so no tier-1 file is over 300. The theorems
+  in tier 1 are all recorded in `### Phase 4 decisions`: `roundUp_eq_roundUpImpl` (the `@[csimp]` lemma) in `Storage/ByteRepr.lean`,
+  `set_ofByteArray` in `Storage/BufferOps.lean`, `size_uninit` in `Storage/BufferBuild.lean`, the seven bound lemmas that the
+  class statements use in `Storage/HasFlatRepr.lean`, `setElem_fin` in `Storage/SetElem.lean` (a whole-file move), and the
+  entry lemmas of `Interface/{TensorType,TensorKernel,ComplexTensorKernel}.lean` (four each); `Interface/Spec/` tier 1 has none. **Tier 2** is 2,950 lines in 16 files (`Storage/` 1,245 in 8, `Interface/` 665 in 2,
+  `Interface/Spec/` 1,040 in 6); no file is over 500. **Tier 3** is 4,946 lines in 24 files (`Storage/Internal/` 2,491 in 11,
+  `Interface/Host/Internal/` 2,455 in 13). All of it is 10,516 lines in 59 files.
+- **Files over 300 outside tier 1:** `Interface/Spec/TensorAlgebraLemmas.lean` (393) and `Interface/TensorAlgebraLemmas.lean` (372),
+  both tier 2 and within the limit of 500; and, tier 3, `Interface/Host/Internal/StridedTensorAlgebra.lean` (515),
+  `Interface/Host/Internal/TensorAlgebra.lean` (410) and `Storage/Internal/NativeLemmas.lean` (310), moved whole
+  (see `### Phase 4 decisions`).
+- **None of the source paths of the phase exists** (`Interfaces/{ByteRepr,HasFlatRepr*,ArrayType,TensorType,TensorScatter,
+  TensorAlgebra,TensorKernel,ComplexTensorKernel,SetElem,CopyInto}`, `Data/ByteRepr{,/Lemmas,/Scalars}`, `Data/Buffer{,/**}`,
+  `Data/Vector{,/**}`, `Data/ArrayType{,/**}`, `Data/Tensor/LayoutWalk`, `Data/Scalars/Complex64{,/TensorAlgebra,
+  /NativeTensorAlgebra,/RealAction}`), except the two precompiled roots `Data/ByteRepr/Native.lean` and
+  `Data/Scalars/Complex64/NativeKernels.lean`. Of `Interfaces/` only `README.md`, `Kernel.lean` and `Kernel/` remain (Phase 5).
+- **Docstrings and paths.** Every file under `Storage/` and `Interface/` starts with a module docstring (before
+  `@[expose] public section`); a grep for the old modules finds no stale path outside `ai/notes` and `perf`.
+- Checks run at the end of the phase (in `.agentcall/cleanup-c5-layout-plan-phase`): `lake build NumLeanAll Tests` with no
+  warnings (3,979 jobs; the first run failed in `Tests/ComplexModelDiamonds`, fixed by the `low` priority of the generic
+  `TensorType` instance, see `### Phase 4 decisions`), `lake test` (passes, ends with `tests done!`), `bash
+  Tests/CodegenFixtures/run.sh` (passes), `scripts/codegen_check.py` on the five `Benchmarks/CBaseline/*.spec.json` (the modules
+  `Benchmarks.FmaBenchmark`, `Benchmarks.DoubleDoubleBenchmark`, `Tests.AdaptiveFloatIR`, `Benchmarks.SmallTensor.FemQuad` and
+  `P2P` built first, the last two with their `:c.o.export` and `:c.o.noexport` targets): all five exit 0 (adaptive float 19
+  functions, double-double 10 loops and one wrapper, fma 55, small-tensor FEM 3, P2P 2, none with a violation), and the
+  seven buffer, kernel and BLAS benchmark modules (`Benchmarks.BufferBenchmark`, `KernelMapBenchmark`,
+  `GemmBatchConjBenchmark`, `Blas1FixedCostBenchmark`, `Complex64GemvBenchmark`, `CopySliceBenchmark`, `ReserveBenchmark`)
+  build. The declaration dumps taken at each step (name, type and, for definitions, value, attributes and `@[csimp]` entries) were
+  identical before and after, apart from auxiliary `_proof_N`, `eq_N` and `_arg_pusher` constants, which are generated once per
+  module and so change names or number when a file is cut (s4, s7, s9, s10; see `### Phase 4 decisions`); s6 lost `Buffer.ind`
+  from the dump (it moved to `BufferLemmas.lean`), and the steps that only moved whole files, or only changed docstrings (s14,
+  s15, s16), took none. The import closures of all modules were compared before and after in every step that removed a
+  module (s1 to s14), with the moved modules renamed and the umbrellas expanded; the only loss is the one recorded for
+  `NumLean.Data.Scalars` in s14 (nothing imports it but `NumLean.lean`).
+
 
 ## Phase 5: `Kernel/` and `Tensor/`
 
@@ -892,6 +987,52 @@ HTupleForAllIn,ProdFold}` and `NumLean.Loop.HTupleRangeLemmas`; the umbrellas `D
 `Data.Prod` → the specific `Index/` modules and `NumLean.Loop`. The two files above have to change the import lines
 only; no declaration is renamed. (`SciLean/ai/notes/design.md` also names an older path, `NumLean/Meta/ForAll/RcoNat.lean`,
 in prose; it is not an import.)
+
+Phase 4 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentcall`, `packages` and NumLean itself) for
+`NumLean.Interfaces.{ByteRepr,HasFlatRepr*,ArrayType,TensorType,TensorScatter,TensorAlgebra,TensorKernel,
+ComplexTensorKernel,SetElem,CopyInto}` and `NumLean.Data.{ByteRepr*,Buffer*,Vector*,ArrayType*,Tensor.LayoutWalk,
+Scalars.Complex64*}`. Three repositories import a module that Phase 4 moved: `NumLeanOpenCL` (12 files), `NumLeanSparse`
+(3) and `NumLeanSpecialFunctions` (2); the others (`SciLean*`) have no such import. The old module becomes:
+
+| Old module | New module(s) | Imported by |
+|---|---|---|
+| `NumLean.Data.Buffer` (umbrella) | the ten `NumLean.Storage.{Buffer,BufferLemmas,BufferOps,BufferOpsLemmas,BufferBuild,BufferBuildLemmas}` and `NumLean.Storage.Internal.{BufferOps,BufferBuild,BufferBuildMap,BufferBuildBlocks}`, and `NumLean.Interface.Host.Internal.Buffer` for the `ArrayType (Buffer K) K` instance | `NumLeanOpenCL/Data/CLBuffer/Basic.lean`, `NumLeanSpecialFunctions/SpecialFunctions/Internal/Float64/{Exp,Log}/Table.lean` |
+| `NumLean.Data.Buffer.InPlace` | `NumLean.Storage.BufferBuild` (the operations) and `NumLean.Storage.BufferBuildLemmas` (the laws); the loops are in `NumLean.Storage.Internal.BufferBuild{,Map,Blocks}`, which `BufferBuild` imports | `NumLeanOpenCL/Data/CLBuffer/{Copy,Replicate}.lean`, `NumLeanSparse/Internal/IndexArray/Storage.lean`, `NumLeanSparse/Internal/Compressed/Kernels.lean` |
+| `NumLean.Data.Buffer.Ops` | `NumLean.Storage.BufferOps` and `NumLean.Storage.BufferOpsLemmas` (byte helpers in `NumLean.Storage.Internal.BufferOps`) | `NumLeanOpenCL/Data/CLBuffer/PushPop.lean` |
+| `NumLean.Data.Vector.TensorType` | `NumLean.Interface.Spec.TensorType` and `NumLean.Interface.Spec.TensorTypeLemmas` (`Vector.copySlice`, `copySliceSelf`, `swapSliceSelf` and their entries) | `NumLeanOpenCL/Data/CLBuffer/Layout.lean` |
+| `NumLean.Data.Vector.TensorType.CopyGather` | `NumLean.Interface.Spec.TensorType` and `NumLean.Interface.Spec.TensorTypeLemmas` (`Vector.copyGather`, `getElem_copyGather`; the file is merged into `Spec/TensorType`) | `NumLeanOpenCL/Data/CLBuffer/Gather.lean` |
+| `NumLean.Interfaces.TensorAlgebra` | `NumLean.Interface.TensorAlgebra` (the classes) and `NumLean.Interface.TensorAlgebraLemmas` (the lemmas of `TensorRingOps`) | `NumLeanOpenCL/Data/Ring/Instances.lean` |
+| `NumLean.Interfaces.TensorScatter` | `NumLean.Interface.TensorScatter` | `NumLeanOpenCL/Data/Ring/Instances.lean` |
+| `NumLean.Data.ArrayType.TensorType` | `NumLean.Interface.Host.Internal.TensorType` | `NumLeanOpenCL/Data/Tensor/TensorType.lean` |
+| `NumLean.Data.ArrayType.TensorAlgebra` | `NumLean.Interface.Host.Internal.TensorAlgebra` | `NumLeanOpenCL/Data/Ring/Basic.lean` |
+| `NumLean.Data.ArrayType.TensorScatter` | `NumLean.Interface.Host.Internal.TensorScatter` | `NumLeanOpenCL/Data/Ring/Scatter.lean` |
+| `NumLean.Data.Scalars.Complex64` (the umbrella that Phase 2 left) | `NumLean.Data.Scalars.Complex64.NativeKernels` (stays, Phase 7) and `NumLean.Interface.Host.Internal.Complex64.{TensorAlgebra,NativeTensorAlgebra,RealAction}`; `NumLean.Scalar.Complex64` for the scalar | `NumLeanOpenCL/Data/Scalar/Basic64.lean` |
+| `NumLean.Interfaces.HasFlatRepr.Prod` | `NumLean.Storage.Internal.HasFlatReprProd` | `NumLeanSparse/NumLeanSparseTests/GatherRun.lean` |
+
+(The imports of `NumLean.Data.ArrayType.{TensorRounding,ComplexTensorRounding}` and `NumLean.Data.Scalars.Complex64.TensorRounding`
+in `NumLeanOpenCL/Data/Ring/Admissible.lean` are Phase 1 rows.) The other moved modules have no importer in these
+repositories: for completeness, `Interfaces.ByteRepr` → `NumLean.Storage.{ByteRepr,ByteReprLemmas}` and
+`NumLean.Storage.Internal.{ByteReprElem,ByteReprProd}`; `Data.ByteRepr.{Lemmas,Scalars}` →
+`NumLean.Storage.Internal.{NativeLemmas,ByteReprScalars}` (`Data.ByteRepr.Native` stays, and the umbrella `Data.ByteRepr` is
+replaced by these modules); `Interfaces.HasFlatRepr.Basic` → `NumLean.Storage.{HasFlatRepr,HasFlatReprLemmas}`;
+`Interfaces.HasFlatRepr.{Lawful,Equiv,Sigma}` → `NumLean.Storage.HasFlatRepr.{Lawful,Equiv,Instances}`;
+`Interfaces.HasFlatRepr.{OfFlatFn,Deriving}` → `NumLean.Storage.Internal.{OfFlatFn,HasFlatReprDeriving}` (and the umbrella
+`Interfaces.HasFlatRepr` → all of them); `Interfaces.{SetElem,CopyInto}` → `NumLean.Storage.{SetElem,CopyInto}` (with the
+`Vector` instances of `Data.Vector.Basic`); `Data.Buffer.Basic` → `NumLean.Storage.{Buffer,BufferLemmas}`;
+`Data.Buffer.{ArrayType,TensorKernel}` → `NumLean.Interface.Host.Internal.{Buffer,BufferTensorKernel}`;
+`Interfaces.ArrayType` → `NumLean.Interface.{ArrayType,ArrayTypeLemmas}` and `NumLean.Interface.Host.Internal.Array`;
+`Interfaces.{TensorKernel,ComplexTensorKernel}` → `NumLean.Interface.{TensorKernel,ComplexTensorKernel}`;
+`Data.Vector.{LayoutMap,TensorScatter}` → `NumLean.Interface.Spec.{LayoutMap,LayoutMapLemmas}` and
+`NumLean.Interface.Spec.{TensorScatter,TensorScatterLemmas}`; `Data.Vector.TensorAlgebra.{Core,Lemmas,Foldl}` →
+`NumLean.Interface.Spec.{TensorAlgebra,TensorKernel}`, `…{TensorAlgebraLemmas,TensorKernelLemmas}` and
+`…TensorAlgebraFoldl` (the umbrella `Data.Vector.TensorAlgebra` → all five); `Data.Vector.{Ops,Algebra}` →
+`NumLean.Mathlib.Data.Vector.Algebra` and `NumLean.Index.Instances.Vector` (the umbrella `Data.Vector` → the `Interface.Spec`
+modules above and these two); `Data.ArrayType.{StridedTensorType,StridedTensorAlgebra,StridedTensorKernel,TensorKernel}` →
+`NumLean.Interface.Host.Internal.<same name>` (the umbrella `Data.ArrayType` → the five modules it stood for);
+`Data.Tensor.LayoutWalk` → `NumLean.Interface.Host.Internal.LayoutWalk`;
+`Data.Scalars.Complex64.{TensorAlgebra,NativeTensorAlgebra,RealAction}` →
+`NumLean.Interface.Host.Internal.Complex64.<same name>`. The files of the downstream repositories have to change the import
+lines only; no declaration is renamed.
 
 ## IEEE pieces used outside rounding
 
