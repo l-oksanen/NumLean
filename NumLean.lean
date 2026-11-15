@@ -278,6 +278,7 @@ public import NumLean.SmallTensor
 public import NumLean.SmallTensor.Basic
 public import NumLean.SmallTensor.Convert
 public import NumLean.SmallTensor.Cross
+public import NumLean.SmallTensor.CrossLemmas
 public import NumLean.SmallTensor.Det
 public import NumLean.SmallTensor.DetLemmas
 public import NumLean.SmallTensor.Elementwise

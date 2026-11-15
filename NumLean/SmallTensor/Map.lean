@@ -1,7 +1,7 @@
 module
 
 public import NumLean.SmallTensor.DetLemmas
-public import NumLean.SmallTensor.Cross
+public import NumLean.SmallTensor.CrossLemmas
 public import NumLean.SmallTensor.Internal.Scalars.Rat
 public import NumLean.SmallTensor.LinAlgLemmas
 public import NumLean.SmallTensor.Internal.Scalars.Real
