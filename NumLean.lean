@@ -45,7 +45,6 @@ public import NumLean.Data.SmallTensor.Perm
 public import NumLean.Data.SmallTensor.Real
 public import NumLean.Data.SmallTensor.RealSpec
 public import NumLean.Data.SmallTensor.Sum
-public import NumLean.Data.Tensor.NDArray
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.HTuple
@@ -369,6 +368,8 @@ public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.Map
 public import NumLean.Tensor.MapLemmas
 public import NumLean.Tensor.MaxEntry
+public import NumLean.Tensor.NDArray
+public import NumLean.Tensor.NDArrayLemmas
 public import NumLean.Tensor.Notation
 public import NumLean.Tensor.Ragged
 public import NumLean.Tensor.Reshape

@@ -1,4 +1,4 @@
-import NumLean.Data.Tensor.NDArray
+import NumLean.Tensor.NDArray
 import NumLean.Scalar.Internal.Float64.HasFlatRepr
 
 /-!

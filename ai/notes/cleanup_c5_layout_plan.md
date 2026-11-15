@@ -955,6 +955,11 @@ Workflow-step-build: changed
   closure is kept. `bucketBenchmark` builds and runs to completion after the cut (best of 8, N = 10⁶: `bucket?` 61.5 ns/key,
   `Bucketed.mkLinear?` 51.8 ns/key, `bucketCounts` 1.9, `bucketMaps` 7.6; no same-run baseline was taken, the earlier notes record
   `mkLinear?` between 40 and 75 ns/key on this machine depending on the clock).
+- **`NDArray` cut.** `Tensor/NDArray.lean` (147 lines, tier 1) keeps the structure, `mk?`, `emptyWithCapacity`, `pushShape`, `push`,
+  `append`, `toNDArray`, `NDArray.toTensor?`, `NDArray.withTensor`, `toTensor?_toNDArray` and `withTensor_eq_some`;
+  `Tensor/NDArrayLemmas.lean` (tier 2) has the `@[simp]` equations, the failure and round-trip lemmas of `toTensor?`
+  (`toNDArray_of_toTensor?_eq_some` with its proof inline: an `Internal` namesake would be an import cycle), the
+  `withTensor_*` lemmas and the `Growth` section. Importers import both.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 
