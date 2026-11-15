@@ -329,7 +329,7 @@ Mathlib's `Module.complexToReal` at `ℂ`; `rnorm x = ‖x‖` is `rfl`), and
 
 Generic code takes them as instance arguments, never as hypotheses: `[LawfulRNorm X]` for error
 bounds stated in `rnorm`, `[LawfulRNormInner ℝ X]` where both norms are used. Tests:
-`Tests/LawfulRNorm.lean`.
+`Tests/Tensor/LawfulRNorm.lean`.
 
 `CopyInto X` (`NumLean/Storage/CopyInto.lean`) has `copyInto x dst = x`: the result reuses
 `dst`'s buffer when it is exclusive and never reads `dst`. `axpy 1 x (0 • dst)` is not a

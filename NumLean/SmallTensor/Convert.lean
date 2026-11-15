@@ -24,7 +24,7 @@ Zero-copy: a tensor of tensors `(R^[s])^[n] = Tensor (Tensor R J) I` and a tenso
 `(SmallTensor R s)^[n] = Tensor (SmallTensor R s) I` are both one flat storage of `nI * numel s` scalars
 (`nJ = numel s`, `card_eq_numel`), so `SmallTensor.ofTensors` and `SmallTensor.toTensors` only change
 the type: the result shares `.data` (`data_ofTensors`, `rfl`). The size proof is the only work.
-`Tests/SmallTensorConvert.lean` checks the sharing with `ptrAddrUnsafe`.
+`Tests/SmallTensor/Convert.lean` checks the sharing with `ptrAddrUnsafe`.
 
 The elements agree: `(ofTensors t)[i] = ofTensor t[i]` and `(toTensors t)[i] = toTensor t[i]`
 (`getElem_ofTensors`, `getElem_toTensors`), for every scalar, floats included. They need the flat

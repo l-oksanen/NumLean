@@ -39,7 +39,7 @@ the ones here, and its instances take priority over the generic ones (`priority 
 These operations have no rounding law yet (the rounding laws of the complex scalars are
 `LawfulRoundingRCOps` in `Rounding/Instances.lean`); the agreement
 with the route through the complex scalar is checked on finite data in
-`Tests/RealOnComplexEval.lean` and `Tests/Complex32Tensor.lean`. -/
+`Tests/RealOnComplexEval.lean` and `Tests/Tensor/Complex32Tensor.lean`. -/
 
 @[expose] public section
 

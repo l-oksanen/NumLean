@@ -21,7 +21,7 @@ Through the public API only (`import NumLean`) and the IR helpers of `NumLean/Me
    `axpyMv`) compiles to straight-line scalar code: one constructor for a tensor result and none for
    a scalar one, the exact counts of the float operations (the table `expected`), no closure, call
    through a closure, branch, `Nat` arithmetic, multi-index or loop. The wrappers take their tensors
-   borrowed (`@&`), so that the compiler does not reuse an argument (see `SmallTensorSet.lean`).
+   borrowed (`@&`), so that the compiler does not reuse an argument (see `Tests/SmallTensor/Set.lean`).
 -/
 
 namespace NumLean.Tests.SmallTensorLinAlgExit

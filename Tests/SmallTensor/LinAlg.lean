@@ -13,7 +13,7 @@ Checks of the contractions of `NumLean/SmallTensor/LinAlg.lean`: generic code el
 `[SmallTensorOps R Rs]` and the scalar classes each operation uses, the component laws are `simp`
 lemmas, values at `Float` at covered and fallback shapes, and the compiled code at `Float`:
 straight-line scalar code with the operation counts of the closed form. The wrappers take their
-tensors borrowed (`@&`), so that the compiler does not reuse an argument (see `SmallTensorSet.lean`).
+tensors borrowed (`@&`), so that the compiler does not reuse an argument (see `Tests/SmallTensor/Set.lean`).
 -/
 
 namespace NumLean.Tests.SmallTensorLinAlg

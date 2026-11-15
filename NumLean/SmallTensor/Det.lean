@@ -30,7 +30,7 @@ public import NumLean.SmallTensor.Ops
 
 At `Float64`, `det` compiles to straight-line code at `h(1, 1)` to `h(4, 4)`: 2 multiplications and
 1 subtraction at `h(2, 2)`, 9 multiplications and 5 additions or subtractions at `h(3, 3)`, the
-counts of the closed forms (`Tests/SmallTensorDet.lean`). Evaluation order: the expansion along the
+counts of the closed forms (`Tests/SmallTensor/Det.lean`). Evaluation order: the expansion along the
 first row, `((A₀₀ M₀₀ - A₀₁ M₀₁) + A₀₂ M₀₂) - …`, each minor `Mᵢⱼ` expanded the same way.
 
 `SmallTensor.inv A` is the adjugate times `1 / det A`, its cofactors computed by the same `detUnrolled`

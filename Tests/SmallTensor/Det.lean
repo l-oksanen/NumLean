@@ -16,7 +16,7 @@ values, values at `Float` at the unrolled sizes `h(1, 1)` to `h(4, 4)` and at th
 `h(5, 5)`, and the compiled code at `Float`: straight-line scalar code, with operation counts no
 worse than the hand-written closed forms `det2Closed`/`det3Closed`/`inv2Closed`/`inv3Closed`
 (hand-written `det2`/`det3`/`inv2`/`inv3`); `inv` has the same checks, with `A.matMul A.inv` close to
-the identity. The wrappers take their matrix borrowed (`@&`), as in `SmallTensorLinAlg.lean`.
+the identity. The wrappers take their matrix borrowed (`@&`), as in `Tests/SmallTensor/LinAlg.lean`.
 -/
 
 namespace NumLean.Tests.SmallTensorDet

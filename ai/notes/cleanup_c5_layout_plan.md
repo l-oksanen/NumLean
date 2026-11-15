@@ -1168,6 +1168,11 @@ the reason they cannot be checked is recorded.
   `…_Interface_Host_Internal_Complex64_NativeKernels.so`. The import closure of every module is unchanged, apart from the three
   renamed modules and the deleted umbrella.
 
+- **Tests directories (s2).** A test goes in the directory of its subject's topic (`Tests/Tensor/`, `Tests/SmallTensor/`,
+  `Tests/Kernel/`, …); `Tests/IR/` holds the tests whose subject is the generated code (`CodegenCheck`, the `*IR` and
+  `*Compiler` tests). The `SmallTensor` prefix of the file names is dropped (`Tests/SmallTensor/Det.lean`); namespaces
+  and `#guard_msgs` outputs are unchanged. The first half moves the tensor, small-tensor, kernel and IR tests.
+
 ## Downstream imports
 
 Phase 1 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*` and `.agentcall`) for the old modules.

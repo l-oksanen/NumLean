@@ -9,7 +9,7 @@ public import NumLean.Tensor.Internal.Notation.Slice
 
 This file declares nothing; importing it brings the notation of `Tensor`. The syntax, its
 elaborators, unexpanders and delaborators are in `Tensor/Internal/Notation/`. The examples are
-checked in `Tests/TensorNotation.lean` and `Tests/TensorSliceFallback.lean`.
+checked in `Tests/Tensor/TensorNotation.lean` and `Tests/Tensor/TensorSliceFallback.lean`.
 
 ## The tensor type `X^[I]`
 
@@ -64,7 +64,7 @@ For example, for `A : X^[10, 8]` the term `A[2:5, 3]&` is an
 `InjectiveView X (Fin (5 - 2)) (Fin 10 × Fin 8)`, and for `A : X^[[2, 2], [2, 2]]` the term
 `A[[:, 0], [1, :]]&` is an `InjectiveView X (Fin 2 × Fin 2) ((Fin 2 × Fin 2) × (Fin 2 × Fin 2))`. A
 slice of an index type whose shape is not recovered (`FinHTuple`, for instance) reports the missing
-`TensorIndexType` instance; `Tests/TensorSliceFallback.lean` pins the error texts. The result is
+`TensorIndexType` instance; `Tests/Tensor/TensorSliceFallback.lean` pins the error texts. The result is
 `Tensor.mkView` at a layout followed by `View.toInjective`, so `(A[2, :]&).set u.asView` writes a row
 and `(A[2:5, :]&).data` recovers the tensor (`Tensor/View.lean`).
 

@@ -201,7 +201,7 @@ Numerical arrays are packed bytes with a logical array view. The design and its 
     on the same walks: `NumLean/Interface/Host/Internal/StridedTensorKernel.lean` has the loops
     `mapStrided`, `zipStrided`, `mapSumStrided` and `mapMaxStrided`, `@[specialize]`d on the
     callback so that `f` is inlined (no closure, no float boxed, no `KernelExpr`:
-    `Tests/TensorKernelIR.lean`). At `Buffer`, a layout that is the whole storage in order runs
+    `Tests/IR/TensorKernelIR.lean`). At `Buffer`, a layout that is the whole storage in order runs
     `Buffer.mapInPlace`/`zipWithInPlace` (`NumLean/Interface/Host/Internal/BufferTensorKernel.lean`). The complex
     kernels (`ComplexTensorKernelOps`: `Tensor.cmap`, `czipWith`, `cmapMax`, `cmapSum`) run on the
     same loops, relaxed to need only `ArrayType` (`mapStrided`, `zipStrided`) and a real sum or
@@ -374,7 +374,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     assumption: the kernel stores every output entry (also at inner dimension 0) and reads none,
     the row-major layout covers all `n` entries, and the fresh array is exclusive (so the kernel
     does not copy it), hence no uninitialised byte is read and every byte is written. Pinned by
-    `Tests/GemmBatchConj.lean` and `Tests/MatMulNoFill.lean` (bit-equality with the generic path
+    `Tests/GemmBatchConj.lean` and `Tests/Tensor/MatMulNoFill.lean` (bit-equality with the generic path
     and the references, and the IR check: one allocation, no fill).
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Scalar/Internal/Float64/Floor.lean`) and
     the `Float32` versions (`NumLean/Scalar/Internal/Float32/Floor.lean`): the logical body is the exact model function
@@ -416,10 +416,10 @@ assumption that makes it sound. The ones that reinterpret or trust:
     the accumulators are folded left to right from one `0` or from the first entry). Nothing in
     the logic checks this; it is pinned by `Tests/TensorKernelLayouts.lean`,
     `Tests/ComplexTensorKernelLayouts.lean`, `Tests/TensorKernelBuffer.lean` and
-    `Tests/TensorMapEval.lean`, which compare the compiled
-    results bit for bit with the specifications, by `Tests/ComplexTensorMap.lean` (the complex
+    `Tests/Tensor/TensorMapEval.lean`, which compare the compiled
+    results bit for bit with the specifications, by `Tests/Tensor/ComplexTensorMap.lean` (the complex
     maps, the maximum modulus and the Frobenius sum, bit-equal to `Tensor.ofFn`/`Fin.foldl`
-    references), and by `Tests/TensorKernelIR.lean` and `Tests/ComplexTensorKernelIR.lean` (no
+    references), and by `Tests/IR/TensorKernelIR.lean` and `Tests/IR/ComplexTensorKernelIR.lean` (no
     tree, no closure, no boxing in the loops; the one leftover of the complex one is below).
 
 ## Matrix products: batch, conjugation, fresh outputs
@@ -503,7 +503,7 @@ lemmas are `@[simp]` and in `x[s, i, l]` form (`NumLean/Tensor/Algebra/ProductsL
 `conjTransposeMatMul_toView`, `matMulConjTranspose_toView`. Write `star (A[j, i])` with
 parentheses: `star A[j, i]` does not parse (the argument is read as the core single-index
 `A[j]`), and write sums as `∑ j : Fin 4` so that the index type is determined. The examples below
-are quoted verbatim from `Tests/BatchConjMatMul.lean`, which also compares every product bit for
+are quoted verbatim from `Tests/Tensor/BatchConjMatMul.lean`, which also compares every product bit for
 bit at run time with its definition, at `Float` and at `Complex64`:
 
 ```lean
@@ -570,7 +570,7 @@ error: compile_kernel: unsupported term
 Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
 ```
 
-(pinned by `Tests/KernelExpr.lean`). Write such a function with `ROps.abs`/`min`/`max` or as a loop.
+(pinned by `Tests/Kernel/KernelExpr.lean`). Write such a function with `ROps.abs`/`min`/`max` or as a loop.
 
 **Laws.** `Tensor.getElem_map` (`(x.map f)[i] = f x[i]`, `@[simp]`), `getElem_zipWith`, `map_eq_ofFn`,
 `zipWith_eq_ofFn`, `mapMax_eq_foldl` (the left fold of `ROps.max` from `f x[0]`, as `maxEntry_eq_foldl`),
@@ -579,7 +579,7 @@ Supported: the input variables, numeric literals, captured scalars (parameters),
 as a function, and `compile_kernel` only has to make the kernel agree with it (`IsKernel₁ k params f`).
 
 **Host and device.** The generic instance, for every `ArrayType` storage such as `Buffer`, runs `f` itself in a specialized loop and
-ignores `k` and the parameters: no `KernelExpr`, no closure, no boxed float (`Tests/TensorKernelIR.lean`);
+ignores `k` and the parameters: no `KernelExpr`, no closure, no boxed float (`Tests/IR/TensorKernelIR.lean`);
 it is lawful (`LawfulTensorKernelOps`), bit for bit. A device storage prints `k`
 (`KernelExpr.toCExpr`) as one kernel and passes the parameters as arguments; whether its instance is
 lawful depends on its `exp`, `sin`, ... being the ones of `ROps`.
@@ -590,7 +590,7 @@ The complex kernels (`NumLean/Tensor/Map.lean`) are written the same way, with a
 prefix: `x.cmap f` and `x.czipWith f y` map complex entries to complex entries, `x.cmapMax f` (on
 `Fin (n + 1)`, as `mapMax`) and `x.cmapSum f` take `f : K → R` and return the real scalar `R`
 without building the mapped tensor. The maximum modulus of a complex tensor and its squared
-Frobenius norm are one call each (`maxAbsC64`, `frobC64` of `Tests/ComplexTensorMap.lean`, quoted
+Frobenius norm are one call each (`maxAbsC64`, `frobC64` of `Tests/Tensor/ComplexTensorMap.lean`, quoted
 verbatim, there checked bit for bit against `Fin.foldl` references):
 
 ```lean
@@ -612,7 +612,7 @@ values of `K` (inputs, `+ - * /`, unary `-`, `conj`, literals, and `make` from t
 and the crossings `re`, `im`, `cabs` of a complex subtree). There is no real input variable: every
 input is complex, and its real part is `RCOps.re z`. The matching is structural, as for real
 kernels. `RCOps.cexp` and the other complex elementary functions are not supported; the error is
-pinned by `Tests/ComplexKernelExpr.lean`, and quoted verbatim from its `#guard_msgs` (for
+pinned by `Tests/Kernel/ComplexKernelExpr.lean`, and quoted verbatim from its `#guard_msgs` (for
 `fun z : Complex64 => z + RCOps.cexp z`):
 
 ```
@@ -650,7 +650,7 @@ instance.
 
 **Host and device.** The host runs `f` in the shared strided loops `mapStrided`, `zipStrided`,
 `mapSumStrided` and `mapMaxStrided` (`NumLean/Interface/Host/Internal/StridedTensorKernel.lean`) and ignores
-the tree: no closure, no tree and no boxed float in the loop (`Tests/ComplexTensorKernelIR.lean`,
+the tree: no closure, no tree and no boxed float in the loop (`Tests/IR/ComplexTensorKernelIR.lean`,
 an IR check in the build). Known leftover of the generic path: `Complex64.abs` is not inlined, so
 `cmapMax` of `cabs` builds one `Complex64` constructor per element (the pin allows exactly that
 one); the `cmapSum` loop is clean. A device prints the trees. The reference printer is
@@ -724,7 +724,7 @@ Which map to use for what:
   isometry, because `Tensor X I` is a `K`-module and not an `ℝ`-module.
 
 The postulate guards of the bridges, the `matrixEquiv` product lemmas, `norm_toEuclidean` and the
-inverse of `toRnIsometryEquiv` are in `Tests/TensorEquivAxioms.lean`.
+inverse of `toRnIsometryEquiv` are in `Tests/Tensor/TensorEquivAxioms.lean`.
 
 ## Small static tensors (`SmallTensor`)
 
@@ -734,7 +734,7 @@ fields, `x[i]` at a literal `i` is one field read, `⊞` is one constructor. It 
 `J` of numerical kernels; the big arrays stay `Tensor` (`R^[n]`). The plan, the measured compiler
 facts and the results are in the small-tensor v2 plan in `ai/notes/`; the code is
 `NumLean/SmallTensor/` (tier-1 modules per topic, the exact laws in `*Lemmas.lean` files, the representations in `Internal/`, all imported by `NumLean.SmallTensor`), the tests
-are `Tests/SmallTensor*.lean`.
+are `Tests/SmallTensor/*.lean`.
 
 ### Design
 
@@ -780,7 +780,7 @@ are `Tests/SmallTensor*.lean`.
 * **Interop** (`Convert.lean`): `SmallTensor.toTensor`/`ofTensor` rebuild the value (inverse to each
   other); `SmallTensor.ofTensors`/`toTensors` turn `(Float64^[3])^[n]` into `Tensor (SmallTensor Float64 h(3))
   (Fin n)` and back **without copying**: the two share `.data` (`data_ofTensors`, `rfl`), and
-  `getElem_ofTensors` says the elements agree, for every scalar. `Tests/SmallTensorConvert.lean` checks
+  `getElem_ofTensors` says the elements agree, for every scalar. `Tests/SmallTensor/Convert.lean` checks
   the sharing with `ptrAddrUnsafe`, and the FMM benchmark asserts it.
 
 ### Instances (the families)
@@ -806,8 +806,8 @@ are `Tests/SmallTensor*.lean`.
 * **`AdaptiveFloat F`** (`instSmallTensorOpsAdaptiveFloat`, `NumLean/SmallTensor/Internal/Scalars/AdaptiveFloat.lean`):
   `packedOps (Array (AdaptiveFloat F))`; an entry is a packed expansion of variable size, so the
   entries cannot share one flat buffer of `F`.
-* **The compiled code at a covered shape** (`Tests/SmallTensorExit.lean`, `Tests/SmallTensorFamily.lean`,
-  `Tests/SmallTensorLinAlgExit.lean`; tables in the plan note, `## Phase 1 results` and
+* **The compiled code at a covered shape** (`Tests/SmallTensor/Exit.lean`, `Tests/SmallTensor/Family.lean`,
+  `Tests/SmallTensor/LinAlgExit.lean`; tables in the plan note, `## Phase 1 results` and
   `## Phase 2 results`): `x[k]` at a literal `k` is exactly one `sproj`; `ofFn`, `⊞`, `0`, `const`
   are one `ctor_` with no `_lam_`; `matVecMul` at `h(3, 3)` is 9 `mul` and 6 `add` with one
   constructor, `matMul` 27 and 18, `det` at `h(3, 3)` 9 `mul` and 5 `add`/`sub` with no
@@ -888,7 +888,7 @@ statement.
   expansion: an unevaluated sum `c₀ + ⋯ + c_{m-1}` of floats, packed in a `Buffer F`, with its exact
   value `eval` (`evalRat` at `ℚ`, for tests). The operations `sum`, `neg`, `sub`, `mul` are composed
   from the Grow-Expansion step `grow` (one `twoSum` per component) and compile to loops over packed
-  floats with no boxing (`Tests/AdaptiveFloatIR.lean`). `AdaptiveFloat F` has `+ - *`, `Zero`,
+  floats with no boxing (`Tests/IR/AdaptiveFloatIR.lean`). `AdaptiveFloat F` has `+ - *`, `Zero`,
   `One` and `ToReal` (`toReal = eval`) through `NumLean/Scalar/AdaptiveFloat/Instances.lean`, and `sign` reads the last component.
 * **The invariant** is `AdaptiveFloat.Nonoverlapping` (finite components, increasing magnitude, no
   zeros, each on a grid above the previous one), with the consequences `sign_eq_sign_eval` and
@@ -935,7 +935,7 @@ by `#guard` in `Tests/AdaptiveFloat.lean`.
 
 * Mark generic kernels `@[inline]`, so that they are compiled at the literal shapes of the caller:
   without it the specialization keeps `m` and `n` as parameters and the dimension-generic sum is
-  compiled (`axpyMv` in `Tests/SmallTensorLinAlgExit.lean`).
+  compiled (`axpyMv` in `Tests/SmallTensor/LinAlgExit.lean`).
 * Write loops with a `SmallTensor` accumulator: a tail-recursive function or `Fin.foldl`, the
   accumulator starting at `0` and updated as `acc + c • v`. When the accumulator is unshared the
   compiler updates it in place; the only allocation is on the shared path (the persistent `0` of the

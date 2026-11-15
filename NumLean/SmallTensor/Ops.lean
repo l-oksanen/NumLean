@@ -22,7 +22,7 @@ Mathlib's `Pi` instances for terms of type `SmallTensor ℝ s`.
 `SmallTensor.set x i v` replaces one component. Its index test compares the row-major offsets
 (`flatIndex`, `HasFlatRepr.lean`), so it folds at literal indices: `set` at a literal index and a
 parameter value is one constructor, with the other components read from `x`; it compiles although
-the generated `T….ofFn` marks the component function `inline` (checked in `Tests/SmallTensorSet.lean`).
+the generated `T….ofFn` marks the component function `inline` (checked in `Tests/SmallTensor/Set.lean`).
 Its laws hold for floats: `getElem_set` (`(x.set i v)[j] = if j = i then v else x[j]`, for any
 `DecidableEq (FinHTuple s)`), the `@[simp]` `getElem_set_self`, `getElem_set_of_ne`, and the `Nat`
 forms `getElem_set_ix1`, `getElem_set_ix2` (`(x.set (ix2 i j) v)[k, l]` is `v` if `k = i ∧ l = j`

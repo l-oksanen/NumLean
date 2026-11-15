@@ -100,7 +100,7 @@ private meta def tboundsCore (sources : Array Expr) : TacticM Unit := do
   -- core's `trivial`; without this check every such `GetElem` leaf ran the failing
   -- `omega`/`ring_nf at *; nlinarith` chain below first (~0.45 s each, growing with the number of
   -- hypotheses), which made statements with many leaves hit the heartbeat limit (gap N14,
-  -- `Tests/NestedTensorElaboration.lean`).
+  -- `Tests/Tensor/NestedTensorElaboration.lean`).
   if (← whnfR (← instantiateMVars (← getMainTarget))).isConstOf ``True then
     closeMainGoal `tbounds (mkConst ``True.intro)
     return

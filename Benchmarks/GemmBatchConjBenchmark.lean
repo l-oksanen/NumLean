@@ -25,7 +25,7 @@ of the call with `salt = 0`, both parts of a `Complex64`).
 | `matmul`                | `A *ᵥ B`, `[50, 2000] × [2000, 50]`              | `Master.matMul`                                                  | 1.0    |
 | `matmul_thin`           | `A *ᵥ B`, `[2000, 50] × [50, 50]`                | `Master.matMul`                                                  | 1.0    |
 
-`Master.matMul` is the formula of `masterMatMulF64` (`Tests/MatMulNoFill.lean`), the implementation
+`Master.matMul` is the formula of `masterMatMulF64` (`Tests/Tensor/MatMulNoFill.lean`), the implementation
 before the fresh-output GEMM: `tensorGemm false false 1 (some 0)` on `Tensor.replicate 0`, which
 fills the destination with zeros first; here at a generic scalar, with the same body.
 

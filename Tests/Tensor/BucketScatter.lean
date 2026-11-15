@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import Tests.Bucket
+public import Tests.Tensor.Bucket
 import Mathlib.Tactic
 
 @[expose] public section

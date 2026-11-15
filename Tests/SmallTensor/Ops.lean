@@ -138,7 +138,7 @@ run_meta do
   unless used.contains ``SmallTensor.instAdd do throwError "no SmallTensor.instAdd in {e}"
   if used.contains ``Pi.instAdd then throwError "Pi.instAdd in {e}"
 
-/-! ### `simp` normal form: `x[i]`; `get` and the `Fin` indices rewrite to it (`SmallTensorSimpNF.lean`) -/
+/-! ### `simp` normal form: `x[i]`; `get` and the `Fin` indices rewrite to it (`Tests/SmallTensor/SimpNF.lean`) -/
 
 example {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] [Add R] [Mul R]
     {r : Rank} {s : Shape r} (a : R) (x y : SmallTensor R s) (i : FinHTuple s) :

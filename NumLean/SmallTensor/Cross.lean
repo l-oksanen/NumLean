@@ -20,7 +20,7 @@ every row of `A`. At `n = 2` it is Mathlib's `⨯₃` (`vecEquiv_cross₃`, in `
 * The sign is not a negation. For `n ≥ 2` the cofactor of odd parity is the determinant of the
   minor with its first two columns swapped (`swapFirstTwo`), so the code has no `Float.neg`: at
   `Float64`, `cross₃` is 6 multiplications, 3 subtractions and one constructor, no closure
-  (`Tests/SmallTensorCross.lean`). At `n = 1` the odd cofactor is `-a 0 j'`, one `Float.neg`.
+  (`Tests/SmallTensor/Cross.lean`). At `n = 1` the odd cofactor is `-a 0 j'`, one `Float.neg`.
 -/
 
 @[expose] public section

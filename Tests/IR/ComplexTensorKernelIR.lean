@@ -11,7 +11,7 @@ public meta import NumLean.Meta.CodegenCheck
 The exit criterion of Phase 4: the maximum modulus `x.cmapMax fun z => RCOps.cabs z` and the squared
 Frobenius norm `x.cmapSum fun z => re z * re z + im z * im z` of a `Complex64^[1024]` through the
 generic host `ComplexTensorKernelOps` instance, checked on the final IR of the module that defines
-them (`NumLean.CodegenCheck`, as `Tests/TensorKernelIR.lean` does for the real maps):
+them (`NumLean.CodegenCheck`, as `Tests/IR/TensorKernelIR.lean` does for the real maps):
 
 * no `KernelExpr`, `ComplexKernelExpr` or `RealKernelExpr` value is built anywhere in the family
   (the function and its `_spec` copies): the host runs `f` and ignores the tree;

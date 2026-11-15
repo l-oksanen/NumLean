@@ -67,7 +67,7 @@ run_meta do
   assertHotPath ``dot3
 ```
 
-`Tests/CodegenCheck.lean` is the compiled version of this snippet (both imports are needed: the
+`Tests/IR/CodegenCheck.lean` is the compiled version of this snippet (both imports are needed: the
 helpers run at elaboration time).
 
 * `assertIRHas decl needles (family := false) (boxed := true)`: throws unless the IR text of `decl`
