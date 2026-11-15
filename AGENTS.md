@@ -13,6 +13,16 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 
 - Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
 
+## Trusted run-time code
+
+- Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
+- Find trusted code with `grep -rn` for `unsafe`, `implemented_by`, `lcProof` and `@[extern`.
+- The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
+- Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.
+- Tests that pin their code generation: `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`.
+- Tests that pin the native gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean`.
+- Tests that pin the C `floor`, `ceil`, `round` and `fma` against the model: `Tests/Scalar/ExactFloor.lean`, `Tests/Scalar/Fma.lean`.
+
 ## Tree
 
 - `Algebra/`: Algebra: operation classes

@@ -17,6 +17,13 @@ as the exactness lemmas are. The laws below have the form of `add_error_le`, plu
 statement `isNearestFloat_fma` that the error-free transformations are proved from. The exactness of
 `fma` on the grid is stated in `NumLean/Rounding/ErrorFree.lean`; its proof is here, as
 `Internal.IEEEBinary.toReal_fma_of_isBinaryFloat`.
+
+Trusted run-time code: at `Float64` and `Float32` the logical body is core's model function
+`UnpackedFloat.fma` and the compiled code is the C library's `fma`/`fmaf` (`@[extern]` in core). The C
+standard requires `fma` to be correctly rounded, which is what the body says; that agreement is the one
+assumption. `Tests/Scalar/Fma.lean` pins the body to the C bits in the kernel on a table of hard cases
+(ties, cancellation, subnormals, overflow, signed zeros, `∞ * 0`, `NaN`) and compares the two at run time
+on random operands.
 -/
 
 namespace NumLean

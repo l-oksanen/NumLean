@@ -30,6 +30,17 @@ instances here hold on **every** storage, floats included. The laws only say wha
 compute: `f` applied entry by entry, the maximum folded left to right from the first entry, and
 the sum in the order of `Vector.tensorSum`; the loops visit the entries in exactly that order. A
 device instance that evaluates the tree `k` is not lawful (its `exp`/`sin` differ from the host's).
+
+**Trusted.** Nothing in the logic checks that the `implemented_by` loops do what the laws say. The
+assumption is that the strided loops and the `Buffer.mapInPlace`/`zipWithInPlace` fast path compute `f`
+entry by entry, and the reductions in the order of the specifications: `Tensor.walk1`/`walk2` visit
+the index space in the order of the `Fold.fold` over `0...shape`, and the accumulators are folded left to
+right from one `0` or from the first entry. The tests that pin it compare the compiled results bit for
+bit with the specifications: `Tests/Interface/TensorKernelLayouts.lean`,
+`Tests/Interface/ComplexTensorKernelLayouts.lean`, `Tests/Interface/TensorKernelBuffer.lean`,
+`Tests/Tensor/TensorMapEval.lean` and `Tests/Tensor/ComplexTensorMap.lean` (the complex maps, the
+maximum modulus and the Frobenius sum), and `Tests/IR/TensorKernelIR.lean` and
+`Tests/IR/ComplexTensorKernelIR.lean` check that the loops have no tree, closure or boxing.
 -/
 
 @[expose] public section
@@ -81,8 +92,10 @@ instance (priority := low) instTensorKernelOpsOfArrayType {Ks : Type} {K : Type}
   tensorMapMax f _ _ _ := ArrayType.tensorMapMax f
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
 
-/-- Lawful on every storage, floats included: the loops compute `f` in the order of the
-specification (see the module doc). -/
+/-- Lawful on every storage, floats included: the laws only fix the evaluation order (`f` entry by
+entry, the sum as `Vector.tensorSum`, the maximum as a left `Fin.foldl`), and they add no arithmetic law.
+Trusted: the `implemented_by` loops of `ArrayType.tensorMap`, `tensorZip`, `tensorMapMax` and
+`tensorMapSum` run in that order, as pinned by the tests named in the module doc. -/
 instance instLawfulTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] [ROps K] : LawfulTensorKernelOps Ks K where
   toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _
@@ -100,8 +113,9 @@ instance (priority := low) instComplexTensorKernelOpsOfArrayType {Ks : Type} {K 
   tensorMapMax f _ _ _ _ := ArrayType.tensorMapMax f
   tensorMapSum f _ _ _ _ := ArrayType.tensorMapSum f
 
-/-- Lawful on every storage, floats included: the loops compute `f` in the order of the
-specification (see the module doc). -/
+/-- Lawful on every storage, floats included, for the same reason as `instLawfulTensorKernelOpsOfArrayType`
+(the maps, and the reductions with a real result, only fix the evaluation order). Trusted: the same
+`implemented_by` loops run in that order, as pinned by the tests named in the module doc. -/
 instance instLawfulComplexTensorKernelOpsOfArrayType {Ks : Type} {K : Type} {R : Type}
     [ROps R] [RCOps R K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] :
     LawfulComplexTensorKernelOps Ks K where
