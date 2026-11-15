@@ -1179,6 +1179,22 @@ the reason they cannot be checked is recorded.
   of the whole library), `BatteriesCompat.lean` (name clashes of the whole library with Batteries) and `CodegenFixtures/`
   (the fixtures of `scripts/codegen_check.py`, not Lean). The four `lean_lib Tests.*` entries of `lakefile.lean` are
   `Tests.Loop.{HTupleRangeIterators,HTupleRangeRank3,ForAllNotation}` and `Tests.Index.TupleOrderNotation`.
+- **Umbrellas (s4).** `scripts/fix-imports.sh` has no hand-kept umbrella left (`HAND_KEPT` is empty). Rule 9 is read as:
+  every folder `NumLean/Foo/` that has a module `NumLean/Foo.lean` without content of its own has an umbrella that imports
+  every module of `Foo/`, `Internal/` included, as `Loop.lean` has since Phase 3. The reason is the closure: `NumLean` keeps
+  exactly its modules (checked against `git archive HEAD` with a script: the set of modules in the closure of `NumLean` is
+  the same, 515 modules; and the closure of every module except the regenerated umbrellas is the same, once the ten new
+  umbrellas are left out). A folder `Foo/Bar/` whose `Foo/Bar.lean` has content of its own (`Index/HTuple/`,
+  `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`, `Meta/HierarchyGraph/`, `Meta/Deriving/Algebra/`) is not stood for by that
+  file, so the umbrella of `Foo/` imports its modules too; `Interface/Host.lean`, `Rounding/Internal/IEEE.lean`,
+  `Mathlib/{Rounding,AdjointSpace}.lean`, `Meta/Visualize.lean` and `Tactic/ApplyRuleSets.lean` still stand for their folders.
+  The root `NumLean.lean` imports the 14 topic umbrellas (`Algebra`, `Algorithms`, `Index`, `Interface`, `Kernel`, `Loop`,
+  `Mathlib`, `Meta`, `Rounding`, `Scalar`, `SmallTensor`, `Storage`, `Tactic`, `Tensor`) and no other module. The ten new
+  umbrellas (`NumLean/{Algebra,Algorithms,Index,Interface,Mathlib,Rounding,Scalar,Storage,Tactic,Tensor}.lean`) have a module
+  docstring and `@[expose] public section`, and `NumLean/Meta.lean` got a docstring. `Meta.lean`,
+  `Meta/Visualize.lean` (now with `JavaScript`) and `Tactic/ApplyRuleSets.lean` (now with `Attr`, `Core`, `RuleProc`, `Types`) are
+  regenerated; they import more modules than before, so the closure of each of these three umbrellas grew, and no module
+  imports them except through `NumLean`.
 
 ## Downstream imports
 
@@ -1395,7 +1411,9 @@ Phase 7 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*`, `.agentca
 | `NumLean.Data.Scalars.Complex64.NativeKernels` | `NumLean.Interface.Host.Internal.Complex64.NativeKernels` | none |
 | `NumLean.Data.Scalars` (umbrella, deleted) | `NumLean.Scalar.Internal.FastLiterals` and `NumLean.Interface.Host.Internal.Complex64.NativeKernels`, the two modules it imported | none |
 
-The file of `NumLeanSpecialFunctions` has to change the import line only; no declaration is renamed.
+The file of `NumLeanSpecialFunctions` has to change the import line only; no declaration is renamed. Since Phase 7, s4, a
+module `NumLean.<Topic>` exists for every topic (the umbrella that imports every module of the folder): `Algebra`, `Algorithms`,
+`Index`, `Interface`, `Kernel`, `Loop`, `Mathlib`, `Meta`, `Rounding`, `Scalar`, `SmallTensor`, `Storage`, `Tactic` and `Tensor`.
 
 ## IEEE pieces used outside rounding
 

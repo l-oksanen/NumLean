@@ -1,0 +1,54 @@
+module
+
+public import NumLean.Index.FinHTuple
+public import NumLean.Index.FinHTupleLemmas
+public import NumLean.Index.HTuple
+public import NumLean.Index.HTuple.Algebra
+public import NumLean.Index.HTuple.Ops
+public import NumLean.Index.HTuple.Order
+public import NumLean.Index.HTuple.Refines
+public import NumLean.Index.HTupleLemmas
+public import NumLean.Index.HTupleMap
+public import NumLean.Index.HTupleNotation
+public import NumLean.Index.IndexType
+public import NumLean.Index.Instances.IndexType
+public import NumLean.Index.Instances.Prod
+public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.Instances.Vector
+public import NumLean.Index.Internal.Descriptor
+public import NumLean.Index.Internal.LayoutInjective
+public import NumLean.Index.Internal.LayoutRange
+public import NumLean.Index.Internal.Pretty
+public import NumLean.Index.Internal.RowMajor
+public import NumLean.Index.Layout
+public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.LayoutLemmas
+public import NumLean.Index.Order
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
+public import NumLean.Index.Shape
+public import NumLean.Index.ShapeLemmas
+public import NumLean.Index.UntypedIndex
+
+/-!
+# Index: index types, shapes and layouts
+
+How tensor entries are addressed.
+
+* `IndexType.lean`, `Order.lean`, `UntypedIndex.lean`: the class of finite index types, the order
+  wrappers and the untyped indices.
+* `HTuple.lean`, `HTupleNotation.lean`, `HTupleMap.lean`, `HTuple/{Ops,Algebra,Order,Refines}.lean`:
+  hierarchical tuples (`HTuple`), their notation, their affine maps, and the refinement of profiles.
+  `FinHTuple.lean` has the bounded tuples.
+* `Range.lean`: ranges of hierarchical tuples.
+* `Shape.lean`: tensor ranks, shapes and indices and the tensor index type classes.
+* `Layout.lean`, `LayoutConstructors.lean`: bounded affine maps between tuples (the layouts of
+  strided storage).
+
+The lemmas are in `HTupleLemmas.lean`, `FinHTupleLemmas.lean`, `RangeLemmas.lean`, `ShapeLemmas.lean` and
+`LayoutLemmas.lean`. The instances for the types of core and Mathlib (`IndexType`, products, `Vector`,
+`TensorIndexType`) are in `Instances/`; the descriptors, the row-major bijections and the layout proofs
+are in `Internal/`.
+-/
+
+@[expose] public section
