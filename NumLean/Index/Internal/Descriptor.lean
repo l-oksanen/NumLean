@@ -29,7 +29,7 @@ offset into the flat `Array Nat` descriptor of the native kernels.
 
 The first level of `pushToRec` is unfolded and `@[inline]`: the native `Complex64` kernels call it
 eight times per `gemv`, and a call to a function of another module (which clang cannot inline) cost
-about 10 ns per call of a 1x1 `gemv` (plan note, Phase 7 `### s18`). -/
+about 10 ns per call of a 1x1 `gemv`. -/
 @[inline] def pushTo {p : Profile} (x : HTuple Nat p) (acc : Array Nat) : Array Nat :=
   match x with
   | .unit => acc

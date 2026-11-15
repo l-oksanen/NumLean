@@ -9,9 +9,8 @@ public import NumLean.Mathlib.Rounding.Approx
 The accumulation loop `let mut acc := 0; for a in l do acc := acc + h a` of the reference kernel
 bodies is `l.foldl (fun acc a => acc + h a) 0`. Its first addition `0 + h a₀` is exact (the
 field `toReal_zero_add` of the rounding model, `0 + a`), so the loop is a summation tree of depth
-`l.length - 1` and the bounds of `Approx` and `SumOrders` apply. This is a port of the prototype
-`LeanRounding/BLAS.lean` (`loopSum_err`, `sum_err`, `dot_err`) and `Complex.lean` (`loop_two_err`)
-from `Fin n` to an arbitrary list `l`. The `Fin n` forms `finFoldl_zero_add_error_le_of_approx` and
+`l.length - 1` and the bounds of `Approx` and `SumOrders` apply. The bounds are stated for an
+arbitrary list `l`. The `Fin n` forms `finFoldl_zero_add_error_le_of_approx` and
 `IsRoundingModel.isFinite_of_isFinite_finFoldl_add` (a `Fin.foldl` loop, `∑ i` sums) are derived
 from the list versions.
 
@@ -183,7 +182,7 @@ theorem dotLoop_error_le (hR : IsRoundingModel toReal IsFinite u η)
     nlinarith [mul_nonneg hγ hη, mul_nonneg (mul_nonneg hγ hη) (Nat.cast_nonneg l.length : (0 : ℝ) ≤ l.length),
       mul_nonneg hY (sub_nonneg.mpr hs)]
 
-/-- **Loop of terms with two roundings each** (prototype `loop_two_err`): if each term is within
+/-- **Loop of terms with two roundings each**: if each term is within
 `γ₂ Pₐ + K` of `gₐ`, `|gₐ| ≤ Pₐ`, then with `(N + 2) u < 1` the loop is within
 `γ_{N+1} Σ P + (1 + γ_{N-1}) N K` of `Σ g`. -/
 theorem foldl_zero_add_error_le_of_gamma_two (hR : IsRoundingModel toReal IsFinite u η)

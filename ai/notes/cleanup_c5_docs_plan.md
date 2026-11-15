@@ -123,6 +123,23 @@ exists nowhere else was deleted except history (the phase record lists what was 
 **Exit criterion:** builds with no new warnings; the word-list search returns only justified hits (listed);
 every module has a module docstring (a script or a search confirms).
 
+### Phase 2 record
+
+- **Word-list search** (rule 1). At the start of the phase it gives 139 hits: 19 in `NumLean/`, 61 in `Tests/`, 59 in `Benchmarks/`.
+
+  ```
+  git ls-files 'NumLean/*' 'Tests/*' 'Benchmarks/*' | xargs grep -n -E '\b([Pp]lans?|[Pp]hases?|[Pp]rototype|[Ff]ormerly|[Mm]oved (from|here)|[Pp]ort(ed)?|[Uu]sed to|[Nn]o longer|(is|are) now|[Ss]top-gap|TODO|[Tt]odo|FIXME|XXX|[Ee]xit (criterion|test)|hierarchy cleanup|review round|master version|[Tt]oday.s)\b|\b([Gg]ap|[Rr]ule|[Ss]tep) [A-Z]?[0-9]+| \((Phase [0-9]+, )?[A-Z][0-9]{1,2}\)|\b20[0-9]{2}-[0-9]{2}-[0-9]{2}\b|PR #[0-9]+|ai/notes/' | grep -v 'backward\.do\.legacy'
+  ```
+
+- **Scope decisions.**
+  - The "two to five lines, umbrellas one line" format applies to the module docstrings written in this phase. Existing module docstrings stay, including the file maps of the topic umbrellas: the layout plan wrote them and they are the only map of tier-2 and `Internal/` files (`AGENTS.md` lists only tier-1 files); `NumLean/Mathlib.lean` and `NumLean/Kernel.lean` hold rules moved there in Phase 1.
+  - `new` and `old` are not in the search (legitimate uses: `tensorGemvNew`, "the old value at `i`", the `new`/`ref` lines of the benchmarks). Each step checks them by eye in the files it touches.
+  - A measured factor that is the reason for a design choice ("20-60 times slower", "about 10x faster") may stay as that reason, without source, date or plan reference. Tables of measurements and before/after histories go.
+  - "Docstrings larger than the code" means A13 with the repeated wrapper text of the strided host loops (s2), and the tutorial docstrings of `Rank`, `Shape`, `Index`, `Layout`, `VMul` and `View` (s3). The docstrings Phase 1 filled on purpose stay (`compile_kernel`, the class docstrings of the kernel and algebra classes, `ROps.machinePrec`, `Tensor.flatLength`), and so do the payload-format docstrings of `Meta/Visualize/Visualizers.lean`.
+  - Tests and benchmarks: comments and docstrings only. Never the expected-output docstrings (`/-- info: … -/`, `/-- error: … -/`, `/-- warning: … -/`) before `#guard_msgs`, string literals, kernel names or budget values.
+
+- **s1** (`NumLean/`, comments only): plan and history words removed from `Index/Internal/Descriptor.lean` (`pushTo`), `Mathlib/Analysis/InnerProductSpace/ProdPi.lean` (`instInnerProd`), `Mathlib/Rounding/Kernels.lean`, `Loop.lean` (module docstring and `loop_two_err` docstring), `Model.lean` (names the field `isRoundingModel` of `LawfulRoundingROps`) and `Tactic/TBounds.lean`. Remaining hits in `NumLean/` are justified (ordinary "used to", "no longer", the compiler's "base phase", the `stop-gap fork` heading) or belong to s2 (`Interface/Host/Internal/StridedTensorAlgebra.lean`, `TensorScatter.lean`).
+
 ## Phase 3: Binders and statements
 
 Workflow-step-build: changed
