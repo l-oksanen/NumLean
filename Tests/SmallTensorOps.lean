@@ -9,8 +9,8 @@ public meta import NumLean.SmallTensor
 @[expose] public section
 
 /-!
-Checks of the componentwise instances of `SmallTensor` (`NumLean/Data/SmallTensor/GetElem.lean`,
-`NumLean/Data/SmallTensor/Ops.lean`): generic code elaborates with only `[SmallTensorOps R Rs]` and the
+Checks of the componentwise instances of `SmallTensor` (`NumLean/SmallTensor/GetElemLemmas.lean`,
+`NumLean/SmallTensor/Ops.lean`): generic code elaborates with only `[SmallTensorOps R Rs]` and the
 scalar operations it uses, the component laws are `simp` lemmas (in the `x[i]` form), and at `Float`
 and literal indices the generic code compiles to straight-line code.
 -/

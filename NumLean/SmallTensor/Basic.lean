@@ -19,6 +19,17 @@ with the bare fields the scalar `R` is not determined by the argument (`SmallTen
 `Rs s`, and `Rs` is an `outParam` of `R`, not the other way round), so
 `SmallTensorOps.ofFn fun i => …` has a stuck instance problem. The wrappers unify `SmallTensor R s` with
 the argument's type first, which assigns `R`.
+
+The instances of `SmallTensor` that a reader should know, each in its file:
+
+* `SmallTensorOps` per scalar: `ℝ` (`Internal/Scalars/Real.lean`), `ℚ` (`Internal/Scalars/Rat.lean`),
+  `Float64` (`Internal/Scalars/Float64.lean`), `Float32` (`Internal/Scalars/Float32.lean`) and
+  `AdaptiveFloat F` (`Internal/Scalars/AdaptiveFloat.lean`);
+* `GetElem` by `FinHTuple s`, and at ranks 1 and 2 by `Fin` and `Nat` indices (`GetElemLemmas.lean`);
+* `Zero`, `Add`, `Sub`, `Neg` and `SMul R` (`Ops.lean`);
+* `HasFlatRepr` and `HasDefaultFlatRepr` (`Internal/HasFlatRepr.lean`);
+* `AddCommGroup` and `Module R` (`Module.lean`);
+* `Inner R` and `RNorm` on vectors (`LinAlg.lean`).
 -/
 
 @[expose] public section

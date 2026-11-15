@@ -18,7 +18,7 @@ The laws of the cross product of `Cross.lean` at a `CommRing`:
   `matrixEquiv`);
 * `vecEquiv_cross₃`: at `n = 2`, `cross₃` is Mathlib's `⨯₃`.
 
-They cannot be applied at `Float64`, which has no `CommRing` instance.
+They cannot be applied at `Float64`, which has no `CommRing` instance. The file serves `Cross.lean`.
 -/
 
 @[expose] public section

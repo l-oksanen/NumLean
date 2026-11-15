@@ -25,7 +25,8 @@ The laws of the determinant, the inverse and the permanent of `Det.lean` and `Pe
 * `permFn_eq_permanent`, `perm_eq_permanent`, `perm_eq_sum_prod`: `perm A` is the permanent of
   `matrixEquiv A`, and `∑ σ, ∏ i, A[i, σ i]`.
 
-They cannot be applied at `Float64`, which has no `CommRing` instance.
+They cannot be applied at `Float64`, which has no `CommRing` instance. The file serves `Det.lean` and
+`Perm.lean`.
 
 At `AdaptiveFloat F` there is no `CommRing`, and the exact results are stated for the image in `ℝ`:
 for a matrix `A` with `EntriesWithin r A` (every entry `Within r.magExp r.gridExp`) under

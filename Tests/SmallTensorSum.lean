@@ -11,7 +11,7 @@ namespace NumLean.Tests.SmallTensorSum
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
-/-! `SmallTensor.unrolledSum` and `SmallTensor.unrolledAltSum` (`NumLean/Data/SmallTensor/Sum.lean`): values at
+/-! `SmallTensor.unrolledSum` and `SmallTensor.unrolledAltSum` (`NumLean/SmallTensor/Internal/Sum.lean`): values at
 `Float` for `n = 0, 1, 3, 16, 20` (the unrolled and the looped cases), the laws at `ℝ` and `ℤ`,
 and the compiled code of dot-product-like sums at `h(2)` and `h(3)`: exactly `n - 1` additions (resp.
 the alternating subtractions and additions), `n` multiplications, no closure, loop or `Nat`

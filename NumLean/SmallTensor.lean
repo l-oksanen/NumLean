@@ -32,21 +32,25 @@ public import NumLean.SmallTensor.RealSpec
 /-!
 # `SmallTensor`: small tensors of static shape
 
-The umbrella of the `SmallTensor` modules.
+`SmallTensor R s` is a tensor of scalars `R` and a static shape `s` that lives in registers: at a
+covered shape, a structure with one unboxed field per component, and a packed buffer elsewhere.
+The modules are in three tiers.
 
-* `Basic`, `Ops`, `Sum`, `LinAlg`: the type, its componentwise operations, unrolled sums, and
-  contractions (`dot`, `matMul`, `trace`, …), written once for every scalar family.
-* `Generate`, `Packed`, `GetElem`, `Notation`, `HasFlatRepr`, `Convert`: the per-shape
-  representations, the packed fallback, indexing, the `h(…)` notation, and the conversions to `Tensor`.
-* `Float32`, `Float64`: the instances at the float scalars.
-* `Exact`: the packed family `SmallTensor.packedOps` and the instance at `ℚ`.
-* `Map`: componentwise maps `SmallTensor.map` and the bridge `toReal` to `ℝ`.
-* `Elementwise`: `min`, `max`, `abs`.
-* `Real`, `RealSpec`, `Equiv`: the model at `ℝ`, the Mathlib specifications of the operations, and
-  the entry-coordinate equivalences.
-* `Module`, `LinAlgLemmas`: the `AddCommGroup` and `Module` instances, and the exact laws of the
-  contractions in terms of the equivalences of `Equiv`.
-* `Det`: the determinant and the inverse, for every `n`.
-* `Cross`: the cross product of `n` vectors in dimension `n + 1`.
-* `Perm`: the permanent, for every `n`.
+* **Tier 1**, the definitions and the laws that hold at floats; no tier-1 file imports a lemma file
+  except `GetElemLemmas` and `Module`:
+  * `Basic`, `Notation`, `Ops`, `Elementwise`: the type and its storage class, the `⊞` builder, the
+    componentwise operations, `min`, `max`, `abs`;
+  * `Map`, `Convert`: componentwise maps and the image `toReal` in `ℝ`, the conversions to `Tensor`;
+  * `LinAlg`, `Det`, `Perm`, `Cross`: the contractions, the determinant and inverse, the permanent
+    and the cross product, written once for every scalar family;
+  * `Equiv`: the entry-coordinate equivalences with the function and matrix types.
+* **Tier 2**, the lemmas that need a ring, a field or the model at `ℝ`, each serving a tier-1 file:
+  `GetElemLemmas` (the `GetElem` instances), `Module`, `LinAlgLemmas`, `DetLemmas` (also the exact
+  `AdaptiveFloat` determinant), `CrossLemmas`, `MapLemmas` and `RealSpec`.
+* **`Internal/`**, the representations and proofs behind them: `Generate` and `Packed` (the
+  generated per-shape structures and the packed fallback), `Sum` (unrolled sums), `HasFlatRepr`,
+  `Scalars/` (one `SmallTensorOps` instance per scalar) and `AdaptiveFloatDet` (the Laplace
+  induction).
+
+`Basic.lean` lists the instances with their files.
 -/

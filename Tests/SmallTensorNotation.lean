@@ -11,7 +11,7 @@ namespace NumLean.Tests.SmallTensorNotation
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
-/-! The `⊞` builder at an expected `SmallTensor R s` (`NumLean/Data/SmallTensor/Notation.lean`): what it
+/-! The `⊞` builder at an expected `SmallTensor R s` (`NumLean/SmallTensor/Notation.lean`): what it
 builds, that the `Tensor` builder is unchanged, how it prints, and its compiled code. -/
 
 /-! ### `⊞` at an expected `SmallTensor` -/

@@ -9,7 +9,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of `SmallTensor.det` and `SmallTensor.inv` (`NumLean/Data/SmallTensor/Det.lean`): generic code
+Checks of `SmallTensor.det` and `SmallTensor.inv` (`NumLean/SmallTensor/Det.lean`): generic code
 elaborates for every `n` with only `[SmallTensorOps R Rs]` and the scalar classes `det` uses,
 `det_eq_det` applies at a generic `CommRing`, at `ℝ` and at `ℚ` with concrete
 values, values at `Float` at the unrolled sizes `h(1, 1)` to `h(4, 4)` and at the fallback

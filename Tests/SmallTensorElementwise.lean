@@ -9,7 +9,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of the elementwise `SmallTensor.min`, `max` and `abs` (`NumLean/Data/SmallTensor/Elementwise.lean`):
+Checks of the elementwise `SmallTensor.min`, `max` and `abs` (`NumLean/SmallTensor/Elementwise.lean`):
 the component laws and the float facts at `Float64`, `Float32` and `ℝ`, values including a NaN
 input (NaN-propagating, whichever operand is NaN), and the compiled code at `Float64`:
 straight-line scalar code.

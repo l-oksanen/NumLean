@@ -6,7 +6,7 @@ public import Mathlib.Basic.Real.Basic
 @[expose] public section
 
 /-!
-Checks of the `simp` normal form of `SmallTensor` components (`NumLean/Data/SmallTensor/GetElem.lean`): `x[i]`
+Checks of the `simp` normal form of `SmallTensor` components (`NumLean/SmallTensor/GetElemLemmas.lean`): `x[i]`
 with a `Nat` index at ranks 1 and 2, and with the multi-index `FinHTuple s` at a variable shape, as
 `Array.get_eq_getElem` and `Fin.getElem_fin` in core. `x.get i`, the multi-indices `ix1 i`, `ix2 i j`
 and the `Fin` indices all rewrite to it, and the component laws are stated in it. Every example

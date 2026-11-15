@@ -9,7 +9,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of `SmallTensor.perm` (`NumLean/Data/SmallTensor/Perm.lean`): generic code elaborates with only
+Checks of `SmallTensor.perm` (`NumLean/SmallTensor/Perm.lean`): generic code elaborates with only
 `Add`, `Mul`, `Zero`, `One`; the laws at a generic `CommRing`, at `ℝ` and at `ℚ` with exact values
 against Mathlib's `Matrix.permanent`; and the compiled code at `Float`: straight-line scalar code
 at `h(1, 1)` to `h(4, 4)`, with the operation counts of the Laplace expansion of `det` with every

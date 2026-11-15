@@ -11,7 +11,7 @@ namespace NumLean.Tests.SmallTensorFlatRepr
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
-/-! `HasFlatRepr` of `SmallTensor R s` (`NumLean/Data/SmallTensor/HasFlatRepr.lean`): the one instance is
+/-! `HasFlatRepr` of `SmallTensor R s` (`NumLean/SmallTensor/Internal/HasFlatRepr.lean`): the one instance is
 found at a variable shape; the storage operations of a `Tensor` of small tensors (`ofFn`, element
 read, `set`, `push`, `replicate`, `getComp`) store the components row-major, at `Float` (`h(3)`,
 `h(3, 3)` and the packed fallback `h(5, 5)`) and `Float32` (`h(3, 3)`); and the compiled read and

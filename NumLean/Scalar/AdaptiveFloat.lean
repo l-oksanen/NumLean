@@ -53,8 +53,9 @@ Where the rest is:
 * `Scalar/AdaptiveFloat/Instances.lean`: the scalar instances (`0 1 + - *`, `ToReal`, `RingOps`).
 * `Scalar/Internal/AdaptiveFloat/`: the loops (`Loops.lean`) and the proofs of the specification
   statements (`Grow`, `Sign`, `Sum`, `Mul`), as namesakes in `NumLean.Internal.AdaptiveFloat`.
-* `Data/Scalars/AdaptiveFloat/`: the `SmallTensorOps` instance and the determinant theorems
-  (`SmallTensorOps.lean`, `Det.lean`), which wait for the `SmallTensor` move.
+* `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`, `SmallTensor/Internal/AdaptiveFloatDet.lean`,
+  `SmallTensor/DetLemmas.lean`: the `SmallTensorOps` instance, the Laplace induction and the exact
+  determinant and permanent theorems.
 -/
 
 @[expose] public section

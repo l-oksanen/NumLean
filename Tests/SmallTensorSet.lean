@@ -9,7 +9,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of `SmallTensor.set` (`NumLean/Data/SmallTensor/Ops.lean`): values at `Float` at covered and fallback
+Checks of `SmallTensor.set` (`NumLean/SmallTensor/Ops.lean`): values at `Float` at covered and fallback
 shapes, the laws in the `x[i]` form (generic, at `ℝ` and at `Float`), and the compiled code at
 `Float`: at a literal index and a parameter value `set` is one constructor of field reads (the
 index test folds), at a run-time index it is a comparison tree with no closure.

@@ -34,7 +34,7 @@ Versions, with the same arithmetic in the same order, so the output buffers agre
    same node buffer), with no hand-written offsets and no closed forms: `X[e]` read once per
    element, a `Fin.foldl` over the points with an `SmallTensor Float h(4, 3)` accumulator starting at
    `0`, per point `J = Xeᵀ Dq` (`transpose`, `matMul`), `acc + (w[q] * J.det) • Dq.matMul J.inv`
-   (the generic `det` and `inv` of `NumLean/Data/SmallTensor/Det.lean`), and `out.set e acc` after the
+   (the generic `det` and `inv` of `NumLean/SmallTensor/Det.lean`), and `out.set e acc` after the
    last point. The table is split outside the timed region into the reference gradients
    (`Tensor (SmallTensor Float h(4, 3)) (Fin Q)`) and the weights (`Float^[Q]`). The four `gₐ` are the
    rows of `D J⁻¹`, whose products `D a j * J⁻¹ j i` are those of version 3's `J⁻ᵀ i j * dₐ j`

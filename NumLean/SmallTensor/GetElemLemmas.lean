@@ -32,6 +32,8 @@ side conditions of the rewrite (the bound of `x[i, j]` is one proof of the conju
 simp does not recover `hi` and `hj`): simp proves them for `↑i` of a `Fin` and for literals, and
 needs them as arguments when they are local hypotheses (`simp [hi, hj]`). At rank 1 the bound is
 the hypothesis itself and simp takes it from the term.
+
+It serves `Basic.lean`: the `GetElem` instances of `SmallTensor` are declared here.
 -/
 
 @[expose] public section

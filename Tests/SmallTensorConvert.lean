@@ -11,7 +11,7 @@ namespace NumLean.Tests.SmallTensorConvert
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
-/-! Conversions between `R^[…]` and `SmallTensor R s` (`NumLean/Data/SmallTensor/Convert.lean`): the
+/-! Conversions between `R^[…]` and `SmallTensor R s` (`NumLean/SmallTensor/Convert.lean`): the
 element-wise `toTensor`/`ofTensor` round trips, and the zero-copy `ofTensors`/`toTensors`, which
 share the storage (checked by the address of `.data`) and read the same elements. -/
 

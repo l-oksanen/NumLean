@@ -9,7 +9,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of `SmallTensor.cross` and `SmallTensor.cross₃` (`NumLean/Data/SmallTensor/Cross.lean`): generic code
+Checks of `SmallTensor.cross` and `SmallTensor.cross₃` (`NumLean/SmallTensor/Cross.lean`): generic code
 elaborates, the component law and `vecEquiv_cross₃` hold at a generic `CommRing`, exact values at
 `ℚ` (the determinant with `w` as the last row), and the compiled code at `Float`: straight-line
 scalar code at `h(1, 2)` to `h(3, 4)`. The binary form is 6 multiplications, 3 subtractions and one

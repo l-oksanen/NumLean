@@ -227,7 +227,7 @@ end API
 /-- The flat position of `I` is the row-major offset of its tensor-shaped index. Every index type of
 this file has it (`Unit`, `Fin n`, `FinHTuple shape` and their products); it is what makes a flat
 storage of `I`-indexed values readable as the row-major storage of `shape`-indexed values (the
-zero-copy conversions of `NumLean/Data/SmallTensor/Convert.lean`). -/
+zero-copy conversions of `NumLean/SmallTensor/Convert.lean`). -/
 class RowMajor (I : Type u) (n : outParam Nat) (rank : outParam Rank)
     (shape : outParam (HTuple ℕ rank)) [IndexType I n] [TensorIndexType I n rank shape] : Prop where
   toFin_eq_rowMajorIndex (i : I) :

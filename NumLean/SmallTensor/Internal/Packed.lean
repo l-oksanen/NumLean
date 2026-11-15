@@ -22,7 +22,8 @@ for every shape of `n` components and a component read is one load.
 
 `SmallTensor.packedOps Ks` is the generic `SmallTensorOps` family on `Packed Ks`, built from the `Packed` laws
 (row-major reads and builds). It is a `def`, not an instance: a scalar type picks its storage by declaring an
-instance that unfolds it.
+instance that unfolds it. The file serves `Basic.lean`, whose `SmallTensorOps` instances at `ℚ` and
+`AdaptiveFloat F` and whose fallback shapes use it.
 -/
 
 @[expose] public section

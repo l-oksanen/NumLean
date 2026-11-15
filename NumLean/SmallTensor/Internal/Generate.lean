@@ -32,7 +32,7 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
 * `@[inline] get`, `@[inline] ofFn` and `@[inline] const`, dispatched with the same match, returning the reader (resp.
   the builder). Structure branches read one field (`T….get x ⟨i * n + j, _⟩`) and build with
   `T….ofFn`; fallback branches are the fields `get`, `ofFn` and `const` of
-  `SmallTensor.packedOps (Ks R)` (`NumLean/Data/SmallTensor/Exact.lean`: `Packed.read` at `rowMajorIndex`,
+  `SmallTensor.packedOps (Ks R)` (`NumLean/SmallTensor/Internal/Packed.lean`: `Packed.read` at `rowMajorIndex`,
   `Packed.ofFn` at `rowMajorUnflatten`);
 * the dispatched laws `get_ofFn`, `ofFn_get` and `get_const`, by a match with the same alternatives:
   covered branches by `T….get_ofFn` (resp. structure eta, `rfl`, `T….get_const`), fallback branches
@@ -44,13 +44,13 @@ The generator code has two shared helpers: `literalFinAlts` builds the literal `
 (`get`, `get_ofFn` at rank 1, `get_const`) and `dispatchAlts` the alternatives of the shape match
 (`Rep`, `get`, `ofFn`, `const`, the laws and the flat writer).
 
-`generate_small_tensor_flat_writer`, run once in `NumLean/Data/SmallTensor/HasFlatRepr.lean`, generates the
+`generate_small_tensor_flat_writer`, run once in `NumLean/SmallTensor/Internal/HasFlatRepr.lean`, generates the
 straight-line flat writer `SmallTensor.writeFlatImpl` with the same alternatives, generic in the scalar
 and the family (the instance `HasFlatRepr (SmallTensor R s)` is declared once, from `SmallTensorOps`, which
 has no writer field): one `ArrayType.uset` per component at a covered shape, the `USize` loop of
 `HasFlatRepr.writeFlatImpl` elsewhere.
 
-`generate_unrolled_sums`, run once in `NumLean/Data/SmallTensor/Sum.lean`, generates the sums over
+`generate_unrolled_sums`, run once in `NumLean/SmallTensor/Internal/Sum.lean`, generates the sums over
 `Fin n` `SmallTensor.unrolledSum` and `SmallTensor.unrolledAltSum` (`f 0 - f 1 + f 2 - …`), generic in the
 scalar, left-associated, unrolled up to `maxVectorLength` (the longest covered vector) and a
 `Fin.foldl` loop above.
@@ -63,6 +63,9 @@ and the compiler rejects the marker on a trivial structure (one field, represent
 so there it is left out. A constant is `const`, never `ofFn fun _ => c`: the compiler rejects an
 `inline` marker on an application that has reduced to a parameter or constant, so `ofFn` of a
 constant function does not compile at a covered shape.
+
+It serves `Basic.lean` (the representations) and generates the code of `Internal/Scalars/Float64.lean`,
+`Internal/Scalars/Float32.lean`, `Internal/HasFlatRepr.lean` and `Internal/Sum.lean`.
 -/
 
 @[expose] public section
@@ -75,7 +78,7 @@ namespace Generate
 
 open Lean Elab Command
 
-/-- The covered set, decided 2026-10-23: `[n]` for `1 ≤ n ≤ 16` and `[m, n]` for `1 ≤ m, n ≤ 4`
+/-- The covered set: `[n]` for `1 ≤ n ≤ 16` and `[m, n]` for `1 ≤ m, n ≤ 4`
 (32 shapes). Each gets a structure with one scalar field per component; every other shape is the
 packed fallback. This is the one list to widen. Shapes are lists of extents of rank 1 or 2,
 entries ≥ 1. -/
@@ -509,7 +512,7 @@ meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
 /-- `generate_small_tensor_flat_writer`: the straight-line flat writer `NumLean.SmallTensor.writeFlatImpl`
 (see `genFlatWriter`), emitted once for every family (it is generic in the scalar and in
 `SmallTensorOps`), with the alternatives of `Rep` over `coveredShapes`. Run once, in
-`NumLean/Data/SmallTensor/HasFlatRepr.lean`, after `SmallTensor.getFlat`. -/
+`NumLean/SmallTensor/Internal/HasFlatRepr.lean`, after `SmallTensor.getFlat`. -/
 syntax (name := generateSmallTensorFlatWriter) "generate_small_tensor_flat_writer" : command
 
 @[command_elab generateSmallTensorFlatWriter] meta def elabGenerateSmallTensorFlatWriter : CommandElab
@@ -540,7 +543,7 @@ meta def unrolledAlts (sign : Nat → Bool) (loop : Term) : CommandElabM (Array 
 /-- `generate_unrolled_sums`: `NumLean.SmallTensor.unrolledSum` and `NumLean.SmallTensor.unrolledAltSum`,
 the sum `f 0 + f 1 + …` and the alternating sum `f 0 - f 1 + f 2 - …` over `Fin n`, both
 left-associated, unrolled for `n` up to `maxVectorLength` and a loop above. Run once, in
-`NumLean/Data/SmallTensor/Sum.lean`. -/
+`NumLean/SmallTensor/Internal/Sum.lean`. -/
 syntax (name := generateUnrolledSums) "generate_unrolled_sums" : command
 
 @[command_elab generateUnrolledSums] meta def elabGenerateUnrolledSums : CommandElab := fun _ => do

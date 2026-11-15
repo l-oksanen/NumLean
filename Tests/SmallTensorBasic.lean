@@ -5,7 +5,7 @@ public import NumLean.SmallTensor
 @[expose] public section
 
 /-!
-Checks of `SmallTensor` (`NumLean/Data/SmallTensor/Basic.lean`): generic code elaborates with only
+Checks of `SmallTensor` (`NumLean/SmallTensor/Basic.lean`): generic code elaborates with only
 `[SmallTensorOps R Rs]`, the `ℝ` instance is found, and `SmallTensor` is a non-reducible `def`.
 -/
 

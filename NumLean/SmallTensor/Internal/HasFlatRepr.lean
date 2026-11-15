@@ -24,6 +24,8 @@ The components are stored row-major.
   run-time body `writeFlatImpl` is generated once by `generate_small_tensor_flat_writer`
   (`Generate.lean`), generic in the scalar: straight-line `ArrayType.uset`s at a covered shape, the
   `USize` loop `HasFlatRepr.writeFlatImpl` elsewhere.
+
+It serves `Basic.lean` and `Ops.lean`: it is the flat storage of a `SmallTensor` inside a `Tensor`.
 -/
 
 @[expose] public section

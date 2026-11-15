@@ -30,8 +30,8 @@ public meta import NumLean.Interface.Host.Internal.Buffer
 @[expose] public section
 
 /-!
-Checks of the generated `Float` and `Float32` families (`NumLean/Data/SmallTensor/Float64.lean`,
-`NumLean/Data/SmallTensor/Float32.lean`, generator `NumLean/Data/SmallTensor/Generate.lean`): `Rep` reduces
+Checks of the generated `Float` and `Float32` families (`NumLean/SmallTensor/Internal/Scalars/Float64.lean`,
+`NumLean/SmallTensor/Internal/Scalars/Float32.lean`, generator `NumLean/SmallTensor/Internal/Generate.lean`): `Rep` reduces
 to the structure at every covered shape and to the packed fallback elsewhere, the instances are
 found, the dispatched `get`/`ofFn` compute the right values and obey their laws, and at literal
 indices they fold to one field read and one constructor.

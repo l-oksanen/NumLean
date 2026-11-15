@@ -9,7 +9,7 @@ The contractions of `LinAlg.lean` (`dot`, `matVecMul`, `matMul`, `trace`, `ddot`
 their sum forms, and their images under `vecEquiv` and `matrixEquiv` of `Equiv.lean` as Mathlib's
 `⬝ᵥ`, `*ᵥ`, `*` and `Matrix.trace`. They cannot be applied at `Float64`, which has no `CommRing`
 instance; the componentwise laws that hold at floats are the `getElem_*` laws of `Ops.lean` and
-`LinAlg.lean`.
+`LinAlg.lean`. The file serves `LinAlg.lean` and `Equiv.lean`.
 -/
 
 @[expose] public section

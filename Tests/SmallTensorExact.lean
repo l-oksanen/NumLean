@@ -7,7 +7,8 @@ public meta import NumLean
 @[expose] public section
 
 /-!
-Checks of the packed family (`NumLean/Data/SmallTensor/Exact.lean`) and of `ToReal ℚ`: `det` at `ℚ` of
+Checks of the packed family (`NumLean/SmallTensor/Internal/Packed.lean`,
+`NumLean/SmallTensor/Internal/Scalars/Rat.lean`) and of `ToReal ℚ`: `det` at `ℚ` of
 the Hilbert matrices with exact values, agreement with Mathlib's `Matrix.det`, `toReal_rat`, and the
 generic recipe `SmallTensor.packedOps` at `Buffer Float64`.
 -/

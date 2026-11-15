@@ -23,6 +23,8 @@ The laws `unrolledSum_eq_sum` and `unrolledAltSum_eq_sum` state the value in `Ad
 As with `SmallTensor.ofFn`, a constant summand is unsupported at `n ≥ 2`: `unrolledSum fun _ => c`
 applies the function under an `inline` marker, which the compiler rejects once the application
 reduces to a parameter. Use `n • c` (or `SmallTensor.const`) for those.
+
+It serves `LinAlg.lean` and `Det.lean`, which sum with it.
 -/
 
 @[expose] public section

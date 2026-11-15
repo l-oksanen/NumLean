@@ -30,7 +30,7 @@ public meta import NumLean.Interface.Host.Internal.Buffer
 @[expose] public section
 
 /-!
-Checks of `SmallTensor.Packed` (`NumLean/Data/SmallTensor/Packed.lean`): reads of a `Packed.ofFn` at
+Checks of `SmallTensor.Packed` (`NumLean/SmallTensor/Internal/Packed.lean`): reads of a `Packed.ofFn` at
 `Buffer Float`, the round-trip and row-major laws at a concrete shape, and the IR of a read.
 -/
 

@@ -7,7 +7,7 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 @[expose] public section
 
 /-!
-Examples that use the ℝ specifications of `NumLean/Data/SmallTensor/RealSpec.lean`: the operations of
+Examples that use the ℝ specifications of `NumLean/SmallTensor/RealSpec.lean`: the operations of
 `SmallTensor ℝ …` rewritten to Mathlib's `⬝ᵥ`, `*ᵥ`, `Matrix.det`, `A⁻¹` and the Euclidean norm.
 -/
 

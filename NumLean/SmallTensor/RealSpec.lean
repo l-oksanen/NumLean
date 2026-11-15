@@ -17,6 +17,8 @@ through the images `vecEquiv` and `matrixEquiv` (`Equiv.lean`): `dot` is `⬝ᵥ
 (`toEuclidean`). Most are the generic laws of `Equiv.lean` and `Det.lean` at `R = ℝ`; the point is
 that the scalar operations that the contractions use (from `ROps ℝ`, with `ROps.sqrt = Real.sqrt`)
 are the ones of `CommRing ℝ`/`Field ℝ`, so the generic laws apply.
+
+It serves `Internal/Scalars/Real.lean`, the model, and `LinAlg.lean`, `Det.lean`, `Equiv.lean`.
 -/
 
 @[expose] public section

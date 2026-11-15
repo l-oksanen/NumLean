@@ -9,7 +9,7 @@ public meta import NumLean.Meta.CodegenCheck
 @[expose] public section
 
 /-!
-Checks of the contractions of `NumLean/Data/SmallTensor/LinAlg.lean`: generic code elaborates with only
+Checks of the contractions of `NumLean/SmallTensor/LinAlg.lean`: generic code elaborates with only
 `[SmallTensorOps R Rs]` and the scalar classes each operation uses, the component laws are `simp`
 lemmas, values at `Float` at covered and fallback shapes, and the compiled code at `Float`:
 straight-line scalar code with the operation counts of the closed form. The wrappers take their

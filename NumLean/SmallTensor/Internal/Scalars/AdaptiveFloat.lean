@@ -6,8 +6,9 @@ public import NumLean.Scalar.AdaptiveFloat.Instances
 # `AdaptiveFloat F` as a scalar of `SmallTensor`
 
 The `SmallTensorOps` instance of tensors of `AdaptiveFloat F`, stored as an `Array` of packed
-values (the entries have variable size). It waits here, separate from the scalar instances in
-`NumLean/Scalar/AdaptiveFloat/Instances.lean`, until `SmallTensor` moves.
+values (the entries have variable size). It is separate from the scalar instances in
+`NumLean/Scalar/AdaptiveFloat/Instances.lean`; it serves `Basic.lean`, which lists it, and is the
+instance that `DetLemmas.lean` and `Internal/AdaptiveFloatDet.lean` use.
 -/
 
 @[expose] public section
