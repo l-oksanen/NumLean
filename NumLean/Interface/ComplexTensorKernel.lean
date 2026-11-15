@@ -17,8 +17,13 @@ Every method takes the function `f` **and** a two-sorted kernel expression `k`
 `hk` that `k` computes `f` (`IsComplexKernel₁`, `IsComplexKernel₂`, `IsRealKernel₁`); the user
 normally leaves `k`, `rparams`, `cparams` and `hk` to the `compile_kernel` tactic.
 
-* A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k`.
-* A **device** instance (NumLeanOpenCL) prints `k` as one kernel and ignores `f`.
+* A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k` and the two parameter
+  vectors: no tree, no closure, no boxed float in the loop (`Tests/IR/ComplexTensorKernelIR.lean`).
+* A **device** instance (NumLeanOpenCL) prints `k` as one kernel and ignores `f`. The reference printers
+  are `ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` (`Kernel/ComplexCExpr.lean`), with the names of
+  the operations from a `ComplexKernelCNames` (`ComplexKernelCNames.cComplex64` and `cComplex32` in
+  `Scalar/Internal/Complex64/CNames.lean` and `Scalar/Internal/Complex32/CNames.lean`); a backend without
+  complex types prints its own expression from the trees.
 
 The maps and the zip go from complex to complex; the two reductions go from complex to the **real**
 scalar `R` (so `f = RCOps.cabs` gives the maximum modulus, and `f z = re z * re z + im z * im z`

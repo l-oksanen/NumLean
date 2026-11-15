@@ -26,6 +26,14 @@ that a tree computes a given function. Like `KernelExpr`, the trees are total by
 (`Fin`-indexed `var` and `param`), only real and complex scalars occur, and there are no element
 indices, array reads or `cexp`/`clog`/trigonometry.
 
+`RCOps.cexp` and the other complex elementary functions are not supported, and the projection
+`Complex64.re` is not accepted for `RCOps.re`: write `RCOps.re z`. Captured scalars of either sort become
+parameters, a real one in `rparams` and a complex one in `cparams`, whatever their values; a closed
+compound is one parameter of its own type (`RCOps.cabs c` is one real parameter, and `c` is not
+collected; `RCOps.make s t` is one complex parameter). The matching is structural, as for
+`KernelExpr`, and kernels compile under `fun c =>` and `do` (see `Kernel/Compile.lean`). The errors are
+pinned by `Tests/Kernel/ComplexKernelExpr.lean`.
+
 The equations of the two `eval`s at each constructor and `isComplexKernel₁_iff`,
 `isRealKernel₁_iff` are in `Kernel/ComplexExprLemmas.lean`; the tactic `compile_kernel` is in
 `Kernel/Compile.lean`.

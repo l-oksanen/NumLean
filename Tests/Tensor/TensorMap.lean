@@ -216,8 +216,8 @@ example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i
   unfold mapUnderFun
   rw [Tensor.getElem_map]
 
-/-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the README section on
-element-wise code). -/
+/-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the point-free form that
+`compile_kernel` accepts, see its docstring in `NumLean/Kernel/Compile.lean`). -/
 def mapPointFree (x : Float64^[5]) : Float64^[5] := x.map ROps.exp
 
 def zipPointFree (x y : Float64^[5]) : Float64^[5] := x.zipWith ROps.max y

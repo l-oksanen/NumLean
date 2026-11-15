@@ -16,8 +16,10 @@ Every method takes the function `f` **and** a kernel expression `k` with a proof
 computes `f` (`IsKernel₁`, `IsKernel₂`, see `NumLean.Kernel.Expr`); the user normally
 leaves `k`, `params` and `hk` to the `compile_kernel` tactic.
 
-* A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k`.
-* A **device** instance (NumLeanOpenCL) prints `k` as one kernel and ignores `f`.
+* A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k` and the parameters: no
+  `KernelExpr`, no closure, no boxed float in the loop (`Tests/IR/TensorKernelIR.lean`).
+* A **device** instance (NumLeanOpenCL) prints `k` (`KernelExpr.toCExpr`) as one kernel, passes the
+  parameters as arguments and ignores `f`.
 
 The laws of `LawfulTensorKernelOps` mention only `f`, never `KernelExpr.eval`, so they are the
 specification a user reasons with. A device instance is **not** lawful: its `exp`, `sin`, … are

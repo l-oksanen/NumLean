@@ -36,9 +36,12 @@ The tactic follows these rules:
 3. captured scalars become parameters: when `params` is a metavariable, it is set to
    `![t₀, …, tₙ₋₁]`, the maximal subterms without the inputs that are not literals, deduplicated, in
    order of first occurrence, and `nparam` to their count; each `tᵢ` compiles to `param i`;
-4. the rules are structural, one per operation, so the proof holds at `Float64` by unfolding; on any
-   other term the tactic fails with `compile_kernel: unsupported term` and the innermost
-   unsupported subterm.
+4. the rules are structural, one per operation, so the proof holds at `Float64` by unfolding; there is
+   no reassociation or simplification, `f` is the tree as written (`a + b + c` is `(a + b) + c`); a
+   point-free function such as `ROps.exp` works. On any other term (an `if`, a comparison, an index,
+   an array read, a cast) the tactic fails with `compile_kernel: unsupported term` and the innermost
+   unsupported subterm (the input variable shows as `vars 0`); write such a function with
+   `ROps.abs`, `min`, `max` or as a loop. The error is pinned by `Tests/Kernel/KernelExpr.lean`.
 
 It works under binders introduced inside the term: `fun c => x.map fun v => v * c`, the body of a
 `do` loop, the bodies of `have` and `let`, an applied `fun s => …`. A captured variable bound there
@@ -47,7 +50,8 @@ the goal's type `IsKernel₁ k params f` (not the unfolded `∀ vars, …`). One
 *elaborated term*: a `let`-bound scalar `let s := t + t` is compiled as `param 0` with `s` in the
 search, but the elaborator writes the parameter vector with the value, `![t + t]` (the implicit
 arguments `k` and `params` live outside the `let` when the tactic runs, so the unifier substitutes
-the value); `have s := t + t` keeps `![s]`.
+the value); `have s := t + t` keeps `![s]`. For code that may run on a device, bind a captured
+reduction with `have`, as `softmax` (`Algorithms/LogSumExp.lean`) does.
 
 It proves the complex predicates `IsComplexKernel₁ k rparams cparams f` (`IsComplexKernel`,
 `IsComplexKernel₂`, `IsRealKernel`, `IsRealKernel₁`) the same way, with the rules of
