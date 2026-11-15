@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Interfaces.Kernel.CompileMeta
-public import NumLean.Interfaces.Kernel.ComplexExpr
-public import NumLean.Interfaces.Kernel.Expr
-public import NumLean.Interfaces.Kernel.Register
+public import NumLean.Kernel.Internal.Compile.Meta
+public import NumLean.Kernel.ComplexExpr
+public import NumLean.Kernel.Expr
+public import NumLean.Kernel.Internal.Register
 
 /-!
 # The `compile_kernel` tactic and its rules
@@ -32,8 +32,8 @@ The tactic `compile_kernel` runs the ruleset; it is meant as a default argument,
 
 **Callers need a `meta` import.** A rule procedure defined here runs in a module only if that
 module meta-imports this one, directly or through a `public meta import` of a module it imports.
-`NumLean.Interfaces.Kernel` (and so `NumLean`) has `public meta import` of this module, so callers
-import `NumLean.Interfaces.Kernel` or `NumLean`, not this module alone. Otherwise the tactic fails
+`NumLean.Kernel` (and so `NumLean`) has `public meta import` of this module, so callers
+import `NumLean.Kernel` or `NumLean`, not this module alone. Otherwise the tactic fails
 with "Invalid `meta` definition …, `compileLit` is not accessible here".
 -/
 
@@ -302,7 +302,7 @@ It proves the complex predicates `IsComplexKernel₁ k rparams cparams f` (`IsCo
 `cparams` by its type.
 
 It runs with `maxDepth := 1000` (the default 50 would cap the nesting depth of `f`) and without
-closing goals by local hypotheses. The caller's module must import `NumLean.Interfaces.Kernel` or
+closing goals by local hypotheses. The caller's module must import `NumLean.Kernel` or
 `NumLean`, which meta-import the rule procedures. -/
 elab "compile_kernel" : tactic => evalCompileKernel
 

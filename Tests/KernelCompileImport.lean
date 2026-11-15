@@ -1,14 +1,14 @@
 module
 
-public import NumLean.Interfaces.Kernel
+public import NumLean.Kernel
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Float64.Algebra
 public import NumLean.Scalar.Internal.Complex64.Algebra
 
 /-!
-# `compile_kernel` with only `NumLean.Interfaces.Kernel` imported
+# `compile_kernel` with only `NumLean.Kernel` imported
 
-`NumLean.Interfaces.Kernel` meta-imports the rule procedures of `compile_kernel`, so a module that
+`NumLean.Kernel` meta-imports the rule procedures of `compile_kernel`, so a module that
 imports only it (not `NumLean`) can use the tactic as a default argument, for real and complex
 kernels. The other imports are plain imports of the `ROps ℝ`, `ROps Float64` and
 `RCOps Float64 Complex64` instances.

@@ -2,11 +2,11 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Internal.Float64.RealModel
-public meta import NumLean.Interfaces.Kernel.ComplexExpr
+public meta import NumLean.Kernel.ComplexExpr
 public meta import NumLean.Scalar.Internal.Complex64.Algebra
 public meta import NumLean.Scalar.Internal.Complex64.CNames
 public meta import NumLean.Scalar.Internal.Complex32.CNames
-public meta import NumLean.Interfaces.Kernel.ComplexCExpr
+public meta import NumLean.Kernel.ComplexCExpr
 
 @[expose] public section
 

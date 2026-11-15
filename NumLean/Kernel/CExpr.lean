@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.Kernel.Expr
+public import NumLean.Kernel.Expr
 
 /-!
 # Printing kernel expressions as C expressions

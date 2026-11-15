@@ -2,7 +2,7 @@ module
 
 public import NumLean.Scalar.Internal.Complex64.Basic
 public import NumLean.Scalar.Internal.Float64.CNames
-public import NumLean.Interfaces.Kernel.ComplexCExpr
+public import NumLean.Kernel.ComplexCExpr
 
 /-!
 # C spelling of `Complex64` kernels

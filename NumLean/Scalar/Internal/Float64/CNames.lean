@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Scalar.Internal.Float64.Basic
-public import NumLean.Interfaces.Kernel.CExpr
+public import NumLean.Kernel.CExpr
 
 /-!
 # C spelling of `Float64` kernels

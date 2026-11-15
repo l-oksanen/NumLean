@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Interfaces.Kernel.ComplexExpr
-public import NumLean.Interfaces.Kernel.Register
-public import NumLean.Interfaces.Kernel.Compile
-public import NumLean.Interfaces.Kernel.CompileMeta
+public import NumLean.Kernel.ComplexExpr
+public import NumLean.Kernel.Internal.Register
+public import NumLean.Kernel.Compile
+public import NumLean.Kernel.Internal.Compile.Meta
 
 /-!
 # `compile_kernel` rules for complex kernels
@@ -41,7 +41,7 @@ closed (a `fun c =>`, a `do` loop, `have`, `let`), as for `IsKernel`.
 The rule procedures are short calls of the meta helpers of `Kernel/CompileMeta.lean`, shared with
 `Kernel/Compile.lean`.
 
-Callers need the `meta` import of this module, which `NumLean.Interfaces.Kernel` provides (see
+Callers need the `meta` import of this module, which `NumLean.Kernel` provides (see
 `Kernel/Compile.lean`).
 -/
 

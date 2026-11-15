@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Interfaces.Kernel.CExpr
-public import NumLean.Interfaces.Kernel.ComplexExpr
+public import NumLean.Kernel.CExpr
+public import NumLean.Kernel.ComplexExpr
 
 /-!
 # Printing complex kernel expressions as C expressions

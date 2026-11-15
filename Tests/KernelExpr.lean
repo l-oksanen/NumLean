@@ -2,8 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Internal.Float64.RealModel
-public meta import NumLean.Interfaces.Kernel.Expr
-public meta import NumLean.Interfaces.Kernel.CExpr
+public meta import NumLean.Kernel.Expr
+public meta import NumLean.Kernel.CExpr
 public meta import NumLean.Scalar.Internal.Float64.CNames
 public meta import NumLean.Scalar.Internal.Float32.CNames
 public meta import NumLean.Scalar.Internal.Float32.Algebra

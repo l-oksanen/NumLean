@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.ComplexTensorKernel
-public import NumLean.Interfaces.Kernel
+public import NumLean.Kernel
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Reshape
@@ -22,8 +22,8 @@ the real API.
 
 The kernel trees (`ComplexKernelExpr`, `RealKernelExpr`), the parameters of the two sorts
 (`rparams`, `cparams`) and the proof `hk` that the tree computes `f` are implicit and default
-arguments, filled by the `compile_kernel` tactic (`NumLean.Interfaces.Kernel`). Callers must import
-`NumLean.Interfaces.Kernel` (or `NumLean`); this module imports it publicly. A host storage runs `f`
+arguments, filled by the `compile_kernel` tactic (`NumLean.Kernel`). Callers must import
+`NumLean.Kernel` (or `NumLean`); this module imports it publicly. A host storage runs `f`
 and ignores the tree; the laws mention `f` only (`LawfulComplexTensorKernelOps`).
 -/
 
@@ -37,7 +37,7 @@ variable {R K Ks I : Type} {nI : Nat} [ROps R] [RCOps R K] [ArrayType Ks K]
   [HasDefaultFlatRepr K Ks] [IndexType I nI] [ComplexTensorKernelOps Ks K]
 
 /-- `f` applied to every entry of `x`. The kernel `k`, its parameters and the proof `hk` are filled
-by `compile_kernel`, which needs `NumLean.Interfaces.Kernel` imported by the caller. Use it instead
+by `compile_kernel`, which needs `NumLean.Kernel` imported by the caller. Use it instead
 of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x` is not shared. -/
 @[inline] def cmap (f : K → K) (x : Tensor K I) {nrparam ncparam : Nat}
     {k : ComplexKernelExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
@@ -48,7 +48,7 @@ of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x
     (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, its parameters and the proof `hk` are filled
-by `compile_kernel`, which needs `NumLean.Interfaces.Kernel` imported by the caller. Use it instead
+by `compile_kernel`, which needs `NumLean.Kernel` imported by the caller. Use it instead
 of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of `x` (in place when
 `x` is not shared). -/
 @[inline] def czipWith (f : K → K → K) (x y : Tensor K I) {nrparam ncparam : Nat}
@@ -63,7 +63,7 @@ of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of
 `ROps.max (… (ROps.max (f x[0]) (f x[1])) …) (f x[n])` of the real scalar. The maximum is
 `NaN`-propagating like `ROps.max`. With `f = RCOps.cabs` it is the maximum modulus. The kernel `k`,
 its parameters and the proof `hk` are filled by `compile_kernel`, which needs
-`NumLean.Interfaces.Kernel` imported by the caller. No mapped tensor is built. -/
+`NumLean.Kernel` imported by the caller. No mapped tensor is built. -/
 @[inline] def cmapMax (f : K → R) {n : Nat} (x : Tensor K (Fin (n + 1))) {nrparam ncparam : Nat}
     {k : RealKernelExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
     {cparams : Fin ncparam → K}
@@ -72,7 +72,7 @@ its parameters and the proof `hk` are filled by `compile_kernel`, which needs
 
 /-- The sum, in the real scalar, of the real values `f x[i]` over the entries of `x`, as a left fold
 from `0` in the order of `IndexType.fromFin`. The kernel `k`, its parameters and the proof `hk` are
-filled by `compile_kernel`, which needs `NumLean.Interfaces.Kernel` imported by the caller. No
+filled by `compile_kernel`, which needs `NumLean.Kernel` imported by the caller. No
 mapped tensor is built. -/
 @[inline] def cmapSum (f : K → R) (x : Tensor K I) {nrparam ncparam : Nat}
     {k : RealKernelExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}

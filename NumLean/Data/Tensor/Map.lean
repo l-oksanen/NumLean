@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.TensorKernel
-public import NumLean.Interfaces.Kernel
+public import NumLean.Kernel
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Reshape
@@ -19,9 +19,9 @@ over the entries, computed in one pass without building the mapped tensor; their
 left-to-right sum from `0`.
 
 The kernel expression `k`, its parameters `params` and the proof `hk` that `k` computes `f` are
-implicit and default arguments: the `compile_kernel` tactic (`NumLean.Interfaces.Kernel`) finds
+implicit and default arguments: the `compile_kernel` tactic (`NumLean.Kernel`) finds
 them from the lambda, so `x.map fun v => 2 * ROps.sin v + ROps.exp v` needs nothing else. Callers
-must import `NumLean.Interfaces.Kernel` (or `NumLean`); this module imports it publicly. A host
+must import `NumLean.Kernel` (or `NumLean`); this module imports it publicly. A host
 storage runs `f` and ignores `k`; the laws mention `f` only (`LawfulTensorKernelOps`).
 -/
 
@@ -35,7 +35,7 @@ variable {K Ks I : Type} {nI : Nat} [ROps K] [ArrayType Ks K] [HasDefaultFlatRep
   [IndexType I nI] [TensorKernelOps Ks K]
 
 /-- `f` applied to every entry of `x`. The kernel `k`, `params` and the proof `hk` are filled by
-`compile_kernel`, which needs `NumLean.Interfaces.Kernel` imported by the caller. Use it instead of
+`compile_kernel`, which needs `NumLean.Kernel` imported by the caller. Use it instead of
 `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x` is not shared. -/
 @[inline] def map (f : K → K) (x : Tensor K I) {nparam : Nat} {k : KernelExpr K 1 nparam}
     {params : Fin nparam → K} (hk : IsKernel₁ k params f := by compile_kernel) : Tensor K I :=
@@ -43,7 +43,7 @@ variable {K Ks I : Type} {nI : Nat} [ROps K] [ArrayType Ks K] [HasDefaultFlatRep
     (Layout.id h(nI)) (Layout.injective_id h(nI))).reindex (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, `params` and the proof `hk` are filled by
-`compile_kernel`, which needs `NumLean.Interfaces.Kernel` imported by the caller. Use it instead of
+`compile_kernel`, which needs `NumLean.Kernel` imported by the caller. Use it instead of
 `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of `x` (in place when `x`
 is not shared). -/
 @[inline] def zipWith (f : K → K → K) (x y : Tensor K I) {nparam : Nat} {k : KernelExpr K 2 nparam}
@@ -55,7 +55,7 @@ is not shared). -/
 /-- The maximum of `f x[i]` over the entries of a nonempty `x`: the left fold
 `ROps.max (… (ROps.max (f x[0]) (f x[1])) …) (f x[n])`, in the same order as `Tensor.maxEntry`.
 The maximum is `NaN`-propagating like `ROps.max`. The kernel `k`, `params` and the proof `hk` are
-filled by `compile_kernel`, which needs `NumLean.Interfaces.Kernel` imported by the caller. Use it
+filled by `compile_kernel`, which needs `NumLean.Kernel` imported by the caller. Use it
 instead of `(x.map f).maxEntry`: no mapped tensor is built. -/
 @[inline] def mapMax (f : K → K) {n : Nat} (x : Tensor K (Fin (n + 1))) {nparam : Nat}
     {k : KernelExpr K 1 nparam} {params : Fin nparam → K}
@@ -64,7 +64,7 @@ instead of `(x.map f).maxEntry`: no mapped tensor is built. -/
 
 /-- The sum of `f x[i]` over the entries of `x`, as a left fold from `0` in the order of
 `IndexType.fromFin`. The kernel `k`, `params` and the proof `hk` are filled by `compile_kernel`,
-which needs `NumLean.Interfaces.Kernel` imported by the caller. No mapped tensor is built. -/
+which needs `NumLean.Kernel` imported by the caller. No mapped tensor is built. -/
 @[inline] def mapSum (f : K → K) (x : Tensor K I) {nparam : Nat} {k : KernelExpr K 1 nparam}
     {params : Fin nparam → K} (hk : IsKernel₁ k params f := by compile_kernel) : K :=
   TensorKernelOps.tensorMapSum (Ks := Ks) f k params hk (x.reindex (J := Fin nI) rfl)

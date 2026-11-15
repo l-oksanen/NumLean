@@ -857,6 +857,13 @@ Workflow-step-build: changed
 
 **Exit criterion:** as Phase 2; the kernel-map and GEMM benchmarks build and run.
 
+### Phase 5 decisions
+
+- **Kernel placement.** Tier 1: `Kernel/Expr`, `Kernel/ComplexExpr`, `Kernel/Compile`. Tier 2: `Kernel/CExpr`,
+  `Kernel/ComplexCExpr` (C printers). `Kernel/Internal/Register`, `Kernel/Internal/Compile/{Meta,ComplexRules}`.
+  `NumLean/Kernel.lean` is the generated topic umbrella and the import entry point of `compile_kernel` (it keeps the
+  `public meta import`s of `Kernel.Compile` and `Kernel.Internal.Compile.ComplexRules`).
+
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 
 Workflow-step-build: changed

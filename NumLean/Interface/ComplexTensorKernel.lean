@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.KernelEntries
-public import NumLean.Interfaces.Kernel.ComplexExpr
+public import NumLean.Kernel.ComplexExpr
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
@@ -12,7 +12,7 @@ Interfaces for element-wise maps and map-reductions over tensors of complex scal
 single kernel. This is the complex counterpart of `NumLean.Interface.TensorKernel`.
 
 Every method takes the function `f` **and** a two-sorted kernel expression `k`
-(`ComplexKernelExpr` or `RealKernelExpr`, see `NumLean.Interfaces.Kernel.ComplexExpr`) with a proof
+(`ComplexKernelExpr` or `RealKernelExpr`, see `NumLean.Kernel.ComplexExpr`) with a proof
 `hk` that `k` computes `f` (`IsComplexKernel₁`, `IsComplexKernel₂`, `IsRealKernel₁`); the user
 normally leaves `k`, `rparams`, `cparams` and `hk` to the `compile_kernel` tactic.
 

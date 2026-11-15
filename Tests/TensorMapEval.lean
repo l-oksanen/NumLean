@@ -2,7 +2,7 @@ module
 
 public import NumLean
 public meta import NumLean
-public meta import NumLean.Interfaces.Kernel.Expr
+public meta import NumLean.Kernel.Expr
 public meta import NumLean.Data.Tensor.Map
 public meta import NumLean.Data.Tensor.MaxEntry
 public meta import NumLean.Scalar.Internal.Float64.RealModel

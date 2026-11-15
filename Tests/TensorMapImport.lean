@@ -7,7 +7,7 @@ public import NumLean.Scalar.Internal.Real.RealModel
 /-!
 # `Tensor.map` with only `NumLean.Data.Tensor.Map` and the scalar models imported
 
-`NumLean.Data.Tensor.Map` imports `NumLean.Interfaces.Kernel`, so `compile_kernel` as a default
+`NumLean.Data.Tensor.Map` imports `NumLean.Kernel`, so `compile_kernel` as a default
 argument works in a module that does not import `NumLean`.
 -/
 

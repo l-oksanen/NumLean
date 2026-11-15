@@ -1,7 +1,7 @@
 module
 
 public import Init.Data.Float.Float32
-public import NumLean.Interfaces.Kernel.CExpr
+public import NumLean.Kernel.CExpr
 
 /-!
 # C spelling of `Float32` kernels

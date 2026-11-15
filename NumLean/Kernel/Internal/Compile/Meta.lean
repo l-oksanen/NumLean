@@ -16,7 +16,7 @@ a short call:
 * `throwKernelUnsupported`: the error of the unsupported-term rule.
 
 The module has no `compile_kernel` rule itself. Callers of the tactic import
-`NumLean.Interfaces.Kernel` (see `Kernel/Compile.lean`).
+`NumLean.Kernel` (see `Kernel/Compile.lean`).
 -/
 
 @[expose] public section
