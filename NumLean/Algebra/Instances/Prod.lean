@@ -112,7 +112,8 @@ instances have no fields: their `RNorm` parent comes from `instRNormProd` and th
 `Prod` instances of the section above. `LawfulNormedAddGroupOps (A × B)` holds the four norm laws once;
 the ring tier `LawfulNormedRingOps` (`Algebra/Normed.lean`) extends it and adds only `rnorm_mul_le`.
 
-Mathlib's `‖·‖` on `A × B` stays the max norm (design rule 5), so the two differ on products.
+`RNorm` is NumLean's computational norm, decoupled from Mathlib's `Norm`: on a product `rnorm` is the L2 norm,
+while Mathlib's `‖·‖` stays the max norm, which gives only the topology, so the two differ on products.
 The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` give a max-norm
 `NormedAddGroupOps ℝ (A × B)`. The default-priority instances below hide it from instance search;
 it is still reachable as the term `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.

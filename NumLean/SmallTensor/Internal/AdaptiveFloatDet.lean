@@ -17,7 +17,7 @@ The Laplace induction behind the exact `SmallTensor.det` and `SmallTensor.perm` 
 the theorems on `SmallTensor` (`within_det`, `eval_det`, `within_perm`, `eval_perm`, …) are in
 `DetLemmas.lean`. For entries `Within r.magExp r.gridExp` under `r.SupportsDegree F n`, the
 recursions `SmallTensor.detFn` and `SmallTensor.permFn` are exact, for every `n`, by one induction
-on the Laplace recursion. The file serves `Det.lean` and `Perm.lean`.
+on the Laplace recursion. The file serves `DetLemmas.lean`.
 
 * `signedFold_spec` (private): the one induction, by `SmallTensor.unrolledAltSum_induction`, because
   `AdaptiveFloat F` is not a ring and `unrolledAltSum_eq_sum` does not apply. It is generic in the

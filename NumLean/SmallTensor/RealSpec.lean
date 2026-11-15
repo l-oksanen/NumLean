@@ -14,7 +14,7 @@ At the model `SmallTensor ℝ s = (FinHTuple s → ℝ)` (`Real.lean`) the opera
 through the images `vecEquiv` and `matrixEquiv` (`Equiv.lean`): `dot` is `⬝ᵥ`, `matVecMul` is `*ᵥ`,
 `matMul` is the matrix product, `trace` and `det` are `Matrix.trace` and `Matrix.det`, `inv` is
 `A⁻¹`, and the inner product and the norm are those of `EuclideanSpace ℝ (Fin n)`
-(`toEuclidean`). Most are the generic laws of `Equiv.lean` and `Det.lean` at `R = ℝ`; the point is
+(`toEuclidean`). Most are the generic laws of `LinAlgLemmas.lean` and `DetLemmas.lean` at `R = ℝ`; the point is
 that the scalar operations that the contractions use (from `ROps ℝ`, with `ROps.sqrt = Real.sqrt`)
 are the ones of `CommRing ℝ`/`Field ℝ`, so the generic laws apply.
 

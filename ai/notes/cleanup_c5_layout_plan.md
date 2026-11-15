@@ -1221,6 +1221,16 @@ the reason they cannot be checked is recorded.
   The references outside `ai/notes` point to the new places (`lakefile.lean`, `ai/skills/lean-performance/codegen-checks.md`,
   `Tests/Scalar/AdaptiveFloat.lean`), and the root `README.md` points to `NumLean/README.md`.
 
+- **Stale references (s7).** Grep over `.lean`, `.md`, `.sh`, `.py`, `.json` outside `ai/notes` (git-tracked and untracked
+  files), patterns `NumLean[./](Interfaces|Data)[./]`; `(Interfaces|Data)/<old folder>` for the old folders `Algebra`,
+  `Rounding`, `Fold`, `Kernel`, `Tensor`, `Scalars`, `HTuple`, `FinHTuple`, `Prod`, `Buffer`, `Vector`, `ArrayType`,
+  `ByteRepr`, `HasFlatRepr`, `SmallTensor`, `Sigma`; `STensor`, `GetElemTactic`, `Interfaces/README`; and a check that
+  every backticked `NumLean/….lean`, `Tests/….lean`, `Benchmarks/….lean` and `c/…` path exists. Result: no stale hit. Legitimate
+  names that the patterns match: the test module `Tests.Tactic.HTupleGetElemTactic` (the test keeps its name),
+  `Data/Vector/Algebra.lean` in the docstring of `NumLean/Mathlib.lean` (a path relative to `NumLean/Mathlib/`, which exists),
+  and the placeholder `NumLean/Foo.lean` in `scripts/fix-imports.sh`. The three Phase 6 docstring nits and the three
+  "design rule N" docstrings of `Algebra/` are fixed.
+
 ## Downstream imports
 
 Phase 1 (rule 7). Read-only grep of `~/scilean/*` (excluding `.lake*` and `.agentcall`) for the old modules.
