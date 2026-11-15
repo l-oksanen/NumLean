@@ -104,7 +104,7 @@ run_meta do
   assertIRLacks ``negF64 ["AdaptiveFloat.neg "] (family := true)
 
 /-! The determinant of a `3 × 3` matrix of `AdaptiveFloat Float64`: the operations `+ - *` of
-`Scalar.lean` specialise to the loops above, so no float is boxed in the family. -/
+`Scalar/AdaptiveFloat/Instances.lean` specialise to the loops above, so no float is boxed in the family. -/
 
 @[noinline] def detF64₃ (A : @& SmallTensor (AdaptiveFloat Float64) h(3, 3)) : AdaptiveFloat Float64 :=
   A.det

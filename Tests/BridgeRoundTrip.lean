@@ -19,7 +19,7 @@ universe u v
 
 /-! ## Group
 
-`Group/Lawful.lean`: the group bridges return the original Mathlib instance. -/
+`NumLean/Algebra/Bridge/Group.lean`: the group bridges return the original Mathlib instance. -/
 
 section Group
 
@@ -45,7 +45,7 @@ end Group
 
 /-! ## Ring
 
-`Ring/Lawful.lean`: the ring bridges return the original Mathlib instance. -/
+`NumLean/Algebra/Bridge/Ring.lean`: the ring bridges return the original Mathlib instance. -/
 
 section Ring
 
@@ -63,7 +63,7 @@ end Ring
 
 /-! ## Field
 
-`Field/Lawful.lean`: the field bridge returns the original Mathlib instance. -/
+`NumLean/Algebra/Bridge/Field.lean`: the field bridge returns the original Mathlib instance. -/
 
 section Field
 
@@ -173,7 +173,7 @@ end Module
 
 /-! ## ToReal
 
-`ToReal.lean`: the `ToReal ℝ` instance is the identity at instance transparency. -/
+`NumLean/Scalar/ToReal.lean`: the `ToReal ℝ` instance is the identity at instance transparency. -/
 
 section ToReal
 

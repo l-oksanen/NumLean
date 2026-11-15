@@ -109,8 +109,8 @@ instance {A B : Type _} [FieldOps A] [FieldOps B] : FieldOps (A × B) where
 any real scalar `R` with `ROps R` (so `Float64^[3] × Float64^[2]` has a norm). `instRNormProd` is the
 single place that writes it. The `NormedAddMonoidOps R (A × B)` and `NormedAddGroupOps R (A × B)`
 instances have no fields: their `RNorm` parent comes from `instRNormProd` and the algebra from the
-`Prod` instances of `Group.lean`. `LawfulNormedAddGroupOps (A × B)` holds the four norm laws once;
-the ring tier (`NormedRing.lean`) extends it and adds only `rnorm_mul_le`.
+`Prod` instances of the section above. `LawfulNormedAddGroupOps (A × B)` holds the four norm laws once;
+the ring tier `LawfulNormedRingOps` (`Algebra/Normed.lean`) extends it and adds only `rnorm_mul_le`.
 
 Mathlib's `‖·‖` on `A × B` stays the max norm (design rule 5), so the two differ on products.
 The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` give a max-norm
@@ -183,7 +183,7 @@ instance instLawfulNormedAddGroupOpsProd {R A B : Type _} [RNorm A R] [AddGroupO
 /-! # Normed rings on a product
 
 `LawfulNormedRingOps (A × B)` extends the group tier `instLawfulNormedAddGroupOpsProd` and the ring
-laws of `Ring.lean`, and proves only `rnorm_mul_le`, which holds for the L2 norm:
+laws of the ring instances on products, and proves only `rnorm_mul_le`, which holds for the L2 norm:
 `|a₁b₁|² + |a₂b₂|² ≤ (|a₁|² + |a₂|²)(|b₁|² + |b₂|²)`.
 
 There is no `LawfulNormedFieldOps` on a product: zero divisors break `LawfulFieldOps`, and

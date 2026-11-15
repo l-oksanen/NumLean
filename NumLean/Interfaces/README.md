@@ -376,7 +376,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
     `Tests/GemmBatchConj.lean` and `Tests/MatMulNoFill.lean` (bit-equality with the generic path
     and the references, and the IR check: one allocation, no fill).
   - `Float64.exactFloor`/`exactCeil`/`exactRound` (`NumLean/Scalar/Internal/Float64/Floor.lean`) and
-    the `Float32` versions (`Float32/Floor.lean`): the logical body is the exact model function
+    the `Float32` versions (`NumLean/Scalar/Internal/Float32/Floor.lean`): the logical body is the exact model function
     (`Float.Model.UnpackedFloat.floorToIntegral` & co., defined and proved exact in the generic
     `NumLean/Rounding/Internal/IEEE/Model/Floor.lean`, the functions themselves in
     `NumLean/Scalar/Internal/FloatModel.lean`, applied with `IEEEBinary.ofUnpacked₁` of the same file), the compiled code is C `floor`/`ceil`/`round`
@@ -656,7 +656,7 @@ one); the `cmapSum` loop is clean. A device prints the trees. The reference prin
 `ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` (`Kernel/ComplexCExpr.lean`): C99
 `<complex.h>` spelling, with the names of the operations from a `ComplexKernelCNames` (the tables
 `ComplexKernelCNames.cComplex64` and `cComplex32`, in `Scalar/Internal/Complex64/CNames.lean` and
-`Complex32/CNames.lean`). A backend without complex types (OpenCL C) prints its own expression
+`Scalar/Internal/Complex32/CNames.lean`). A backend without complex types (OpenCL C) prints its own expression
 from the trees.
 
 ## Coordinates
@@ -801,7 +801,7 @@ are `Tests/SmallTensor*.lean`.
   a scalar picks its storage by declaring an instance that unfolds it.
 * **`ℚ`** (`instSmallTensorOpsRat`, `Exact.lean`): `packedOps (Array ℚ)`, since `ℚ` has no `ByteRepr`.
   Exact reference arithmetic for tests and cold paths (`### Exact scalars`).
-* **`AdaptiveFloat F`** (`instSmallTensorOpsAdaptiveFloat`, `AdaptiveFloat/Scalar.lean`):
+* **`AdaptiveFloat F`** (`instSmallTensorOpsAdaptiveFloat`, `NumLean/Data/Scalars/AdaptiveFloat/SmallTensorOps.lean`):
   `packedOps (Array (AdaptiveFloat F))`; an entry is a packed expansion of variable size, so the
   entries cannot share one flat buffer of `F`.
 * **The compiled code at a covered shape** (`Tests/SmallTensorExit.lean`, `Tests/SmallTensorFamily.lean`,
@@ -887,7 +887,7 @@ statement.
   value `eval` (`evalRat` at `ℚ`, for tests). The operations `sum`, `neg`, `sub`, `mul` are composed
   from the Grow-Expansion step `grow` (one `twoSum` per component) and compile to loops over packed
   floats with no boxing (`Tests/AdaptiveFloatIR.lean`). `AdaptiveFloat F` has `+ - *`, `Zero`,
-  `One` and `ToReal` (`toReal = eval`) through `Scalar.lean`, and `sign` reads the last component.
+  `One` and `ToReal` (`toReal = eval`) through `NumLean/Scalar/AdaptiveFloat/Instances.lean`, and `sign` reads the last component.
 * **The invariant** is `AdaptiveFloat.Nonoverlapping` (finite components, increasing magnitude, no
   zeros, each on a grid above the previous one), with the consequences `sign_eq_sign_eval` and
   `eval_eq_zero_iff` (`e.eval = 0 ↔ e.size = 0`). `Within U g e` adds that every component is a
@@ -915,7 +915,7 @@ statement.
   `h(4, 4)` are in the plan note, `### Phase 5 numbers`.
 
 **Why `AdaptiveFloat F` has no lawful ring.** `RingOps (AdaptiveFloat F)` has data fields only, and
-there is no `LawfulRingOps` instance (the docstring of `AdaptiveFloat/Scalar.lean`):
+there is no `LawfulRingOps` instance (the docstring of `NumLean/Scalar/AdaptiveFloat/Instances.lean`):
 
 * *The representation is not unique*, so a ring identity cannot hold in the type. The two
   nonoverlapping values `[-2^-53, 2]` (the components in order) and `[2^-53, 2 - 2^-52]` both have

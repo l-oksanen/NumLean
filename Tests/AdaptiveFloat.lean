@@ -607,7 +607,7 @@ of the `evalRat`s. -/
 #guard let a := AdaptiveFloat.ofFloat (Float.ofBits 0x1A70000000000000)
   a.evalRat == 1 / 2 ^ 600 && (AdaptiveFloat.mul a a).evalRat != a.evalRat * a.evalRat
 
-/-! ### `det` at `SmallTensor (AdaptiveFloat Float) h(n, n)` (`Scalar.lean`)
+/-! ### `det` at `SmallTensor (AdaptiveFloat Float) h(n, n)` (`Scalar/AdaptiveFloat/Instances.lean`, `Data/Scalars/AdaptiveFloat/SmallTensorOps.lean`)
 
 Integer matrices, compared through `evalRat` with the determinant at `ℚ`. -/
 
