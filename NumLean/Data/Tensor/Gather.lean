@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Lookup
-public import NumLean.Interfaces.TensorType
+public import NumLean.Interface.TensorType
 public import NumLean.Data.ArrayType.TensorType
 
 @[expose] public section

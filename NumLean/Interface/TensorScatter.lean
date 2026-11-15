@@ -6,6 +6,17 @@ public import NumLean.Data.Tensor.Basic
 
 @[expose] public section
 
+/-!
+# `TensorScatterAddOps`: ordered scatter-add
+
+`TensorScatterAddOps Ks K` scatter-adds a source tensor `Tensor K (Fin n)` into a destination
+`Tensor K (Fin m)` through layouts of a common shape. No injectivity is required of `dstMap`: each
+visit adds to the current destination payload, in traversal order. `LawfulTensorScatterAddOps`
+states that `Tensor.toVector` of the result is the specification `Vector.tensorScatterAdd` of
+`NumLean/Interface/Spec/TensorScatter.lean` (laws in
+`NumLean/Interface/Spec/TensorScatterLemmas.lean`); the law is a simp lemma.
+-/
+
 namespace NumLean
 
 open Tensor

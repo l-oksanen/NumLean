@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.TensorType
+public import NumLean.Interface.TensorType
 public import NumLean.Data.ArrayType.StridedTensorType
 
 /-!

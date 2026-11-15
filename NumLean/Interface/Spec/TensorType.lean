@@ -15,7 +15,7 @@ public import NumLean.Data.Tensor.Lookup
 # `Vector` specifications of the data movement
 
 The reference implementations on `Vector` of the operations of `TensorType`
-(`NumLean/Interfaces/TensorType.lean`), the semantics that the packed implementations are checked
+(`NumLean/Interface/TensorType.lean`), the semantics that the packed implementations are checked
 against: `Vector.copySlice` (`dst[dstMap i] := src[srcMap i]`), `Vector.copySliceSelf` and
 `Vector.swapSliceSelf` (a copy and a swap of two disjoint slices of one vector, through
 `Tensor.Layout.map₂` of `NumLean/Interface/Spec/LayoutMap.lean`) and `Vector.copyGather` (copy of

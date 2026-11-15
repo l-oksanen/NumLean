@@ -3,8 +3,9 @@ module
 public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.Tensor.Reshape
 public import NumLean.Algebra.VMul
-public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Interfaces.TensorType
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Interface.TensorAlgebraLemmas
+public import NumLean.Interface.TensorType
 
 @[expose] public section
 

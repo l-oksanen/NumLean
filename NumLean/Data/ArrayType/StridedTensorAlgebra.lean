@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Interface.TensorAlgebraLemmas
 public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.Tensor.LayoutWalk
 

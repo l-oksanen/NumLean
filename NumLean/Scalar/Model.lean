@@ -8,10 +8,11 @@ public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Internal.Array
-public import NumLean.Interfaces.ComplexTensorKernel
-public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Interfaces.TensorKernel
-public import NumLean.Interfaces.TensorType
+public import NumLean.Interface.ComplexTensorKernel
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Interface.TensorAlgebraLemmas
+public import NumLean.Interface.TensorKernel
+public import NumLean.Interface.TensorType
 public import NumLean.Scalar.ROps
 
 /-!

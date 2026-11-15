@@ -3,7 +3,8 @@ module
 public import NumLean.Data.Tensor.Algebra.Ops
 public import NumLean.Data.Tensor.Algebra.ToRn
 public import NumLean.Data.Tensor.Algebra.VMul
-public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Interface.TensorAlgebraLemmas
 public import NumLean.Algebra.Module
 public import NumLean.Algebra.Bridge.Algebra
 public import NumLean.Storage.HasFlatRepr.Lawful

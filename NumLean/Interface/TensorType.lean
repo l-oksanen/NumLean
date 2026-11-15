@@ -11,6 +11,18 @@ public import NumLean.Interface.Spec.TensorTypeLemmas
 
 @[expose] public section
 
+/-!
+# `TensorType`: moving data around in tensors
+
+`TensorType Ks` collects the operations of tensors of scalars `Tensor K (Fin n)` stored in `Ks`
+that copy or swap data: `copyGather` (blocks selected by a lookup map), `copySlice` (a slice of
+the source into a slice of the destination), `copySliceSelf` and `swapSliceSelf` (within one
+tensor, with disjoint source and destination locations). Each operation comes with a law that
+states its `Tensor.toVector` against the specification of `NumLean/Interface/Spec/TensorType.lean`
+(laws in `NumLean/Interface/Spec/TensorTypeLemmas.lean`). The algebraic operations are the classes
+of `NumLean/Interface/TensorAlgebra.lean`.
+-/
+
 namespace NumLean
 
 open Tensor in
@@ -20,7 +32,7 @@ like copying or swapping tensor shaped slices.
 The operations take and return `Tensor K (Fin n)`, so the sizes stay in the signatures; the laws
 are stated against the `Vector` specifications through `Tensor.toVector`.
 
-For algebraic operations please see classes in `NumLean/Interfaces/TensorAlgebra/*` -/
+For algebraic operations please see classes in `NumLean/Interface/TensorAlgebra.lean` -/
 class TensorType (Ks : Type) {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] where
 
   /-- Copy contiguous element blocks selected from a packed, possibly non-affine source map.

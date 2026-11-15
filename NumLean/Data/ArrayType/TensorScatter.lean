@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.TensorScatter
+public import NumLean.Interface.TensorScatter
 public import NumLean.Data.ArrayType.StridedTensorType
 public import NumLean.Data.Tensor.LayoutWalk
 

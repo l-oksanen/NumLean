@@ -720,6 +720,11 @@ Workflow-step-build: changed
   `ElementwiseOrder`, `LexOrder` and `ColexOrder (Vector α n)` need `Index/Order`, so they go to
   `Index/Instances/Vector.lean`, next to the orders of products in `Index/Instances/Prod.lean`. `Tests/HTupleRangeRank3`
   imports what the umbrella gave it.
+- **Tensor classes in `Interface/`.** `Interfaces/{TensorType,TensorScatter,TensorKernel,ComplexTensorKernel}.lean` are
+  whole moves to `Interface/`. Their short entry lemmas stay with them: the phase text sends to tier 2 only those of
+  `ArrayType` and `TensorAlgebra`. `Interfaces/TensorAlgebra.lean` (590 lines) is cut at `namespace TensorRingOps`:
+  `Interface/TensorAlgebra.lean` (tier 1, 241 lines: docstring, `TensorRingOps`, `LawfulTensorRingOps`) and
+  `Interface/TensorAlgebraLemmas.lean` (tier 2: every lemma of the namespace). The importers of the old module import both.
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

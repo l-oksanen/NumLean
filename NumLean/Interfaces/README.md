@@ -247,7 +247,7 @@ The exact lemmas of the tensor kernels sum over the index type, not over `Fin sh
 `FinHTuple cols` with the output index read through `ymap.rangeNatInv idx h`. `getElem_tensorGemm`
 reads the output index through `cmap.rangeNatInv idx h`, splits it into the batch `b` and the entry
 `(i, j)` by `FinHTuple.prodEquiv`, sums over `FinHTuple ks`, and reads a flagged operand with
-`starIf` (`Interface/Spec/TensorAlgebraLemmas.lean`, `Interfaces/TensorAlgebra.lean`; see
+`starIf` (`Interface/Spec/TensorAlgebraLemmas.lean`, `Interface/TensorAlgebra.lean`; see
 [Matrix products](#matrix-products-batch-conjugation-fresh-outputs)). The
 same holds for the summing fields of the rounding classes. Only `tensorDot_id_eq_sum` and
 `tensorDot_id_error_le`, which are stated at the identity layout, and the matrix forms against
@@ -424,7 +424,7 @@ assumption that makes it sound. The ones that reinterpret or trust:
 
 ## Matrix products: batch, conjugation, fresh outputs
 
-The class method is `TensorRingOps.tensorGemm` (`NumLean/Interfaces/TensorAlgebra.lean`); the user
+The class method is `TensorRingOps.tensorGemm` (`NumLean/Interface/TensorAlgebra.lean`); the user
 functions on `Tensor` and `View` are each one call of a method of the class.
 
 **The signature.** Abridged (the class has the implicit sizes and ranks):
@@ -637,7 +637,7 @@ vector and a `let`-bound one is replaced by its value, as for real kernels; kern
 in `R` from `0`) need `[LawfulComplexTensorKernelOps Ks K]`. As for the real kernels they mention
 `f` only, never the tree: `compile_kernel` only has to make the kernel agree with `f`.
 
-**Classes.** `ComplexTensorKernelOps Ks K` (`NumLean/Interfaces/ComplexTensorKernel.lean`, over
+**Classes.** `ComplexTensorKernelOps Ks K` (`NumLean/Interface/ComplexTensorKernel.lean`, over
 `[RCOps R K] [ArrayType Ks K]`) has the methods `tensorMap` and `tensorZip` (complex to complex)
 and `tensorMapMax` and `tensorMapSum` (complex to `R`); each takes `f`, the tree and the two
 parameter vectors. The generic host instance `instComplexTensorKernelOpsOfArrayType` and its

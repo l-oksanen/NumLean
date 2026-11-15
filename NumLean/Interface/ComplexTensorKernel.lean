@@ -11,7 +11,7 @@ public import NumLean.Interface.Spec.TensorKernelLemmas
 /-!
 Interfaces for element-wise maps and map-reductions over tensors of complex scalars
 `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a backend can run each one as a
-single kernel. This is the complex counterpart of `NumLean.Interfaces.TensorKernel`.
+single kernel. This is the complex counterpart of `NumLean.Interface.TensorKernel`.
 
 Every method takes the function `f` **and** a two-sorted kernel expression `k`
 (`ComplexKernelExpr` or `RealKernelExpr`, see `NumLean.Interfaces.Kernel.ComplexExpr`) with a proof

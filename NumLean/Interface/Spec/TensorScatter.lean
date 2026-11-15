@@ -18,7 +18,7 @@ public import NumLean.Loop.FoldLemmas
 fixes the floating-point accumulation order. `Vector.tensorScatterContribution` is the source entry
 of a logical position, `Vector.tensorScatterAddAt` the independent scalar fold for one destination, and
 `Vector.tensorScatterContributionSum` the commutative finite-sum presentation of the contributions of
-one destination. They are the semantics of `TensorScatter` (`NumLean/Interfaces/TensorScatter.lean`);
+one destination. They are the semantics of `TensorScatter` (`NumLean/Interface/TensorScatter.lean`);
 the lemmas relating them (`Vector.getElem_tensorScatterAdd`,
 `Vector.tensorScatterAddAt_eq_initial_add_contributionSum`) are in
 `NumLean/Interface/Spec/TensorScatterLemmas.lean`.

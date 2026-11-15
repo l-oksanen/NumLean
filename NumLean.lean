@@ -124,6 +124,7 @@ public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.UntypedIndex
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
@@ -138,7 +139,11 @@ public import NumLean.Interface.Spec.TensorScatter
 public import NumLean.Interface.Spec.TensorScatterLemmas
 public import NumLean.Interface.Spec.TensorType
 public import NumLean.Interface.Spec.TensorTypeLemmas
-public import NumLean.Interfaces.ComplexTensorKernel
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Interface.TensorAlgebraLemmas
+public import NumLean.Interface.TensorKernel
+public import NumLean.Interface.TensorScatter
+public import NumLean.Interface.TensorType
 public import NumLean.Interfaces.Kernel
 public import NumLean.Interfaces.Kernel.CExpr
 public import NumLean.Interfaces.Kernel.Compile
@@ -148,10 +153,6 @@ public import NumLean.Interfaces.Kernel.ComplexCompile
 public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interfaces.Kernel.Register
-public import NumLean.Interfaces.TensorAlgebra
-public import NumLean.Interfaces.TensorKernel
-public import NumLean.Interfaces.TensorScatter
-public import NumLean.Interfaces.TensorType
 public import NumLean.Loop
 public import NumLean.Loop.Fold
 public import NumLean.Loop.FoldLemmas

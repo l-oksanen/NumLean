@@ -14,8 +14,8 @@ public import NumLean.Loop.FoldLemmas
 `Vector.tensorMap f xs xmap` applies `f` to the entries of `xs` selected by the injective layout
 `xmap` and leaves the others unchanged; `Vector.tensorZip f xs xmap ys ymap` replaces them by
 `f xᵢ yᵢ`, where `yᵢ` is the entry of `ys` at the same logical index under `ymap`. They are the
-semantics of the kernel-map classes (`NumLean/Interfaces/TensorKernel.lean`,
-`NumLean/Interfaces/ComplexTensorKernel.lean`), through `Tensor.Layout.map` of
+semantics of the kernel-map classes (`NumLean/Interface/TensorKernel.lean`,
+`NumLean/Interface/ComplexTensorKernel.lean`), through `Tensor.Layout.map` of
 `NumLean/Interface/Spec/LayoutMap.lean`. Their entries are in
 `NumLean/Interface/Spec/TensorKernelLemmas.lean`.
 -/

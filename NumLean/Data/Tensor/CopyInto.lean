@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Storage.CopyInto
-public import NumLean.Interfaces.TensorType
+public import NumLean.Interface.TensorType
 public import NumLean.Data.Tensor.Basic
 
 @[expose] public section

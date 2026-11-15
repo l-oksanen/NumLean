@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.View
-public import NumLean.Interfaces.TensorScatter
+public import NumLean.Interface.TensorScatter
 
 @[expose] public section
 

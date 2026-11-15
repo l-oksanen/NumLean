@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interfaces.TensorKernel
+public import NumLean.Interface.TensorKernel
 public import NumLean.Interfaces.Kernel
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.KernelEntries

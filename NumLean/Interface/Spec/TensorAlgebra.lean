@@ -14,7 +14,7 @@ public import NumLean.Mathlib.Algebra.Star.StarIf
 # `Vector` specifications of the tensor algebra kernels
 
 The reference implementations on `Vector` of the operations of `TensorRingOps`
-(`NumLean/Interfaces/TensorAlgebra.lean`), addressed through layouts: `Vector.tensorSum`,
+(`NumLean/Interface/TensorAlgebra.lean`), addressed through layouts: `Vector.tensorSum`,
 `tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorDot` (sesquilinear, conjugate-linear in the first
 argument), `tensorMul`, `tensorGemv` and `tensorGemm` (with optional `beta` and conjugation flags),
 `tensorGer`, and the dense-output forms `tensorGemvNew` and `tensorGemmNew`. The reductions are left

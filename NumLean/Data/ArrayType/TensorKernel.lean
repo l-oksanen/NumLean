@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Interfaces.ComplexTensorKernel
-public import NumLean.Interfaces.TensorKernel
+public import NumLean.Interface.ComplexTensorKernel
+public import NumLean.Interface.TensorKernel
 public import NumLean.Data.ArrayType.StridedTensorKernel
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas

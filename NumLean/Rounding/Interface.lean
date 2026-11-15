@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Interfaces.TensorAlgebra
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Interface.TensorAlgebraLemmas
 public import NumLean.Rounding.Scalar
 public import NumLean.Mathlib.Rounding.Gamma
 public import NumLean.Mathlib.Rounding.Kernels
