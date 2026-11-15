@@ -4,7 +4,7 @@ public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloatSpec
 public import NumLean.Scalar.AdaptiveFloat.Instances
 public import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
-public import NumLean.SmallTensor.Map
+public import NumLean.SmallTensor.MapLemmas
 public import NumLean.SmallTensor.DetLemmas
 /-!
 # The exact determinant

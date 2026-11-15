@@ -33,7 +33,7 @@ def detFloat : Float64 :=
 
 #guard detFloat == 3
 
-/-! ### The bridge to `ℝ` (`NumLean/Data/SmallTensor/Map.lean`) -/
+/-! ### The bridge to `ℝ` (`NumLean/SmallTensor/Map.lean`) -/
 
 section Bridge
 

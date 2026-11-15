@@ -297,6 +297,7 @@ public import NumLean.SmallTensor.Internal.Sum
 public import NumLean.SmallTensor.LinAlg
 public import NumLean.SmallTensor.LinAlgLemmas
 public import NumLean.SmallTensor.Map
+public import NumLean.SmallTensor.MapLemmas
 public import NumLean.SmallTensor.Module
 public import NumLean.SmallTensor.Notation
 public import NumLean.SmallTensor.Ops
