@@ -156,7 +156,6 @@ public import NumLean.Interfaces.ByteRepr
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.CopyInto
 public import NumLean.Interfaces.Fold
-public import NumLean.Interfaces.Fold.ForAllIn
 public import NumLean.Interfaces.HasFlatRepr
 public import NumLean.Interfaces.HasFlatRepr.Basic
 public import NumLean.Interfaces.HasFlatRepr.Deriving
@@ -181,9 +180,12 @@ public import NumLean.Interfaces.TensorScatter
 public import NumLean.Interfaces.TensorType
 public import NumLean.Loop.Fold
 public import NumLean.Loop.FoldLemmas
+public import NumLean.Loop.ForAll
 public import NumLean.Loop.Internal.Commute
 public import NumLean.Loop.Internal.Embedding
 public import NumLean.Loop.Internal.Filter
+public import NumLean.Loop.Internal.ForAllElab
+public import NumLean.Loop.Internal.ForAllRcoNative
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range
 public import NumLean.Loop.RangeIso
@@ -233,7 +235,6 @@ public import NumLean.Meta.CodegenCheck
 public import NumLean.Meta.Deriving.Algebra
 public import NumLean.Meta.ExposedProxyType
 public import NumLean.Meta.ForAll
-public import NumLean.Meta.ForAll.Notation
 public import NumLean.Meta.GetElemSetElemLinter
 public import NumLean.Meta.HierarchyGraph
 public import NumLean.Meta.HierarchyGraph.Types

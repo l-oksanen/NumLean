@@ -11,7 +11,9 @@ public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Index.UntypedIndex
 public import NumLean.Interfaces.ArrayType
-public import NumLean.Meta.ForAll.Notation
+public import NumLean.Loop.ForAll
+public import NumLean.Loop.Internal.ForAllRcoNative
+public import NumLean.Interfaces.Fold
 public import NumLean.Tactic.TBounds
 
 @[expose] public section

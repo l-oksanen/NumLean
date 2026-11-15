@@ -9,7 +9,9 @@ public import NumLean.Index.ShapeLemmas
 public import NumLean.Data.FinHTuple
 public import NumLean.Data.FinHTuple.Fold
 public import NumLean.Data.HTuple.Fold
-public import NumLean.Meta.ForAll.Notation
+public import NumLean.Loop.ForAll
+public import NumLean.Loop.Internal.ForAllRcoNative
+public import NumLean.Interfaces.Fold
 
 @[expose] public section
 

@@ -486,6 +486,14 @@ Workflow-step-build: changed
   `Fin.equivZeroRange` in `Loop/RangeLemmas.lean`. In the declaration dump one auxiliary proof term of
   `instFoldRcoNative` is `_proof_2` instead of the shared `rcoNativeEntries._proof_1` (it now lives in another module);
   no run-time code changes. The `Interfaces/Fold.lean` umbrella and the other former importers import all pieces.
+- **`for_all`.** `Loop/ForAll.lean` (tier 1, 112 lines) has `ForAllIn'`, `LawfulForAllIn'`, the syntax `forAllKeyword` and
+  `doForAll` and the registered handlers; `Loop/Internal/ForAllElab.lean` has the meta helpers
+  (`mkMProdMkN`, `expandForAllPattern`, `expandForAllFinBinder`, `forAllControlInfo`, `elabDoForAllCore` and the two
+  private ones) and `Loop/Internal/ForAllRcoNative.lean` the macro `rco_native_mprod_loop`, its five uses and the
+  base `Std.Rco` instances. The cut is as in the step; `ForAllElab.lean` needs `public meta import Lean` (the
+  helpers are `meta` and the old module got Lean's meta imports through `Interfaces.Fold`). Importers of
+  `Meta/ForAll/Notation.lean` that reached the `Interfaces.Fold` umbrella through it (`Data/Tensor/Basic`,
+  `Data/Vector/LayoutMap`) import `Interfaces.Fold` directly for now.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).
