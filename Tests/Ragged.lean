@@ -3,7 +3,7 @@ module
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Scalar.Internal.Real.RealModel
-public import NumLean.Data.Tensor.Ragged
+public import NumLean.Tensor.Ragged
 
 @[expose] public section
 

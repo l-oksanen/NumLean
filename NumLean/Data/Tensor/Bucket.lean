@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.Tensor.Gather
-public import NumLean.Data.Tensor.Ragged
+public import NumLean.Tensor.Gather
+public import NumLean.Tensor.Ragged
 import Mathlib.Order.Monotone.Basic
 
 @[expose] public section

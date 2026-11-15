@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Lookup
+public import NumLean.Tensor.Lookup
 import Mathlib.Tactic
 
 @[expose] public section

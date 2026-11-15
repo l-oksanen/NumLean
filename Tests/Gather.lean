@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Gather
+public import NumLean.Tensor.Gather
 public import NumLean
 public meta import NumLean
 public import NumLean.Storage.Internal.HasFlatReprProd

@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.SmallTensor.HasFlatRepr
 public import NumLean.Data.SmallTensor.GetElem
-public import NumLean.Data.Tensor.HasFlatRepr
+public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType

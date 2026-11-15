@@ -3,8 +3,8 @@ module
 public import NumLean.Interface.TensorKernel
 public import NumLean.Kernel
 public import NumLean.Data.Tensor.Basic
-public import NumLean.Data.Tensor.KernelEntries
-public import NumLean.Data.Tensor.Reshape
+public import NumLean.Tensor.Internal.KernelEntries
+public import NumLean.Tensor.Reshape
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!

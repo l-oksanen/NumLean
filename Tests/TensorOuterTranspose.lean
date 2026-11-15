@@ -11,7 +11,7 @@ entries: if the kernel accumulates from `0`, a `-0` product comes out as `+0`, s
 zero entry are not pinned. At `ℝ` the entry law is `Tensor.getElem_outer`; `Tensor.getElem_reindex`
 is the general entry law of `reindex`.
 
-`Tensor.transpose` (`NumLean/Data/Tensor/Transpose.lean`): one `View.extract` gather of the swap
+`Tensor.transpose` (`NumLean/Tensor/Transpose.lean`): one `View.extract` gather of the swap
 view. At `Float64` it is bit-equal to `Tensor.ofFn fun ji => A[ji.2, ji.1]`, for a plain and for a
 nested row index type; `Tensor.getElem_transpose` holds at every storage, floats included. -/
 

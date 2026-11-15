@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.Host.Internal.StridedTensorType
-public import NumLean.Data.Tensor.Reshape
+public import NumLean.Tensor.Reshape
 public import NumLean.Algebra.VMul
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.HasFlatRepr
+public import NumLean.Tensor.HasFlatRepr
 public import Mathlib.Tactic.Ring
 
 @[expose] public section

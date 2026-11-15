@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Data.Tensor.Basic
-public import NumLean.Data.Tensor.Reshape
+public import NumLean.Tensor.Reshape
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!

@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Data.Tensor.Append
-public import NumLean.Data.Tensor.Reshape
+public import NumLean.Tensor.Append
+public import NumLean.Tensor.Reshape
 
 @[expose] public section
 

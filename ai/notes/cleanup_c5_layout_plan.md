@@ -872,6 +872,15 @@ Workflow-step-build: changed
   (16 `KernelExpr.eval_*`, `isKernel₁_iff`, `isKernel₂_iff`) and `Kernel/ComplexExprLemmas.lean` (10 + 18 `eval_*`,
   `isComplexKernel₁_iff`, `isRealKernel₁_iff`). `Expr` (109 lines) and `ComplexExpr` (213) keep the inductives, `eval` and the
   `Is*Kernel` predicates. The rule files, `Interface/{TensorKernel,ComplexTensorKernel}` and the tests import the lemma files.
+- **Single-topic tensor files.** `Data/Tensor/{Reshape,Append,Transpose,Gather,Scatter,Lookup,Ragged,HasFlatRepr}` moved whole to
+  `Tensor/` (tier 1), `CopyInto` to `Tensor/Instances/CopyInto` (a routine instance, rule 4, as `Index/Instances/`),
+  `KernelEntries` to `Tensor/Internal/KernelEntries` (proof toolkit of the kernel classes' entry lemmas). The two hand-kept
+  umbrellas `Data/Tensor.lean` and `Data/Tensor/Algebra.lean` are deleted with their `HAND_KEPT` entries (Phase 7 generates the
+  topic umbrellas). `Lookup.lean` stays a tier-1 file of its own: `Interface/Spec/TensorType` imports it and `Gather` imports
+  `Interface/TensorType`, so merging the two is an import cycle. `HasFlatRepr.lean` is a tier-1 file the tree does not name: the
+  flat length of nested tensors that `Reshape`'s `curry`/`uncurry` and `SmallTensor/Convert` use. `readBlockImpl`/`readBlock`
+  (an `@[implemented_by]` pair, rule 3) are in `Tensor/Internal/ReadBlock.lean`. `Tensor/Internal/` is the one tier-3 directory
+  of the topic.
 
 ## Phase 6: `SmallTensor/` and `Algorithms/`
 

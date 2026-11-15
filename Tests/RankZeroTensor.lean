@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.Reshape
+public import NumLean.Tensor.Reshape
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType

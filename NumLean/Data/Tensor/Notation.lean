@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Tensor.HasFlatRepr
+public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Mathlib.Logic.Function.HasUncurry
 public meta import NumLean.Data.Tensor.NotationMeta
 public import Lean.Elab.Term

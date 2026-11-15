@@ -5,9 +5,9 @@ public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Scalar.Internal.Real.RealModel
 public import NumLean.Scalar.Float64
-public import NumLean.Data.Tensor.Append
+public import NumLean.Tensor.Append
 public meta import NumLean.Scalar.Float64
-public meta import NumLean.Data.Tensor.Append
+public meta import NumLean.Tensor.Append
 public meta import NumLean.Data.Tensor.NDArray
 
 @[expose] public section
