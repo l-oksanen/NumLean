@@ -1,6 +1,19 @@
 module
 
-public import NumLean.Data.Vector
+public import NumLean.Mathlib.Data.Vector.Algebra
+public import NumLean.Storage.SetElem
+public import NumLean.Interface.Spec.LayoutMap
+public import NumLean.Interface.Spec.LayoutMapLemmas
+public import NumLean.Index.Instances.Vector
+public import NumLean.Interface.Spec.TensorAlgebra
+public import NumLean.Interface.Spec.TensorKernel
+public import NumLean.Interface.Spec.TensorAlgebraLemmas
+public import NumLean.Interface.Spec.TensorKernelLemmas
+public import NumLean.Interface.Spec.TensorAlgebraFoldl
+public import NumLean.Interface.Spec.TensorType
+public import NumLean.Interface.Spec.TensorTypeLemmas
+public import NumLean.Interface.Spec.TensorScatter
+public import NumLean.Interface.Spec.TensorScatterLemmas
 public import NumLean.Loop.HTupleRange
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas

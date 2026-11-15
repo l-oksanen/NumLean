@@ -713,7 +713,13 @@ Workflow-step-build: changed
   `HAND_KEPT` entry now says that it imports `Interface.Spec.*` from outside its directory.
   The declaration dump is identical except for auxiliary `_proof_N` lemmas: `tensorMap`, `tensorZip` and `getElem_tensorMap_eval`
   now have their own (they reused `tensorAxpy._proof_N` and `tensorSum_eq_sum._proof_N` within the old module); same statements.
-
+- **`Data/Vector/{Ops,Algebra}.lean` are placed by content; `Data/Vector/` and its umbrella `Data/Vector.lean` are
+  deleted.** The `One (Vector α n)` instance, `attribute [instance] Vector.instMul`, `attribute [simp] Vector.getElem_mul`,
+  `getElem_instOne` and all of `Algebra.lean` (`npow`, `toFn` and its lemmas, `toFnAddMonoidHom`, the transferred Mathlib
+  instances) go to `NumLean/Mathlib/Data/Vector/Algebra.lean`, which imports only Mathlib. The six order instances on
+  `ElementwiseOrder`, `LexOrder` and `ColexOrder (Vector α n)` need `Index/Order`, so they go to
+  `Index/Instances/Vector.lean`, next to the orders of products in `Index/Instances/Prod.lean`. `Tests/HTupleRangeRank3`
+  imports what the umbrella gave it.
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

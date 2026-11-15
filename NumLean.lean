@@ -91,9 +91,6 @@ public import NumLean.Data.Tensor.Scatter
 public import NumLean.Data.Tensor.SliceNotation
 public import NumLean.Data.Tensor.Transpose
 public import NumLean.Data.Tensor.View
-public import NumLean.Data.Vector
-public import NumLean.Data.Vector.Algebra
-public import NumLean.Data.Vector.Ops
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.HTuple
@@ -108,6 +105,7 @@ public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Index.Instances.Prod
 public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.Instances.Vector
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.Internal.GetElemTactic
 public import NumLean.Index.Internal.GetElemTacticInit
@@ -196,6 +194,7 @@ public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Mathlib.Data.Nat.Log2
 public import NumLean.Mathlib.Data.Real.Scientific
 public import NumLean.Mathlib.Data.UInt
+public import NumLean.Mathlib.Data.Vector.Algebra
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 public import NumLean.Mathlib.Logic.Function.HasUncurry

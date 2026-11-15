@@ -1,25 +1,23 @@
 module
 
 public import NumLean.Index.Order
-public import NumLean.Storage.SetElem
+public import Init.Data.Vector.Basic
+
+/-!
+# Orders on `Vector α n`
+
+The orders on `Vector α n` are the explicit ones on the wrappers of `NumLean/Index/Order.lean`,
+as for products (`NumLean/Index/Instances/Prod.lean`):
+* elementwise `<ₑ`/`≤ₑ` (`ElementwiseOrder (Vector α n)`: every entry; the `≤ₑ` is a `Preorder`),
+* lexicographic `<ˡ`/`≤ˡ` (`LexOrder (Vector α n)`, first entry first),
+* colexicographic `<ᶜ`/`≤ᶜ` (`ColexOrder (Vector α n)`, last entry first).
+-/
 
 @[expose] public section
 
 namespace Vector
 
 variable {α : Type u} {n : Nat}
-
-instance [One α] : One (Vector α n) where
-  one := Vector.replicate n 1
-
-attribute [instance] Vector.instMul
-
-attribute [simp] Vector.getElem_mul
-
-@[simp] theorem getElem_instOne [One α] (i : Nat) (h : i < n) :
-    (1 : Vector α n)[i] = 1 := by
-  change (Vector.replicate n 1)[i] = 1
-  exact Vector.getElem_replicate h
 
 /-- Elementwise strict order on vectors. -/
 instance [LT α] : LT (NumLean.ElementwiseOrder (Vector α n)) where

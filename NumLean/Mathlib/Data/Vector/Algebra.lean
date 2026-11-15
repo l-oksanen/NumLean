@@ -1,16 +1,42 @@
 module
 
-public import NumLean.Data.Vector.Ops
 public import Mathlib.Algebra.Module.Basic
 public import Mathlib.Algebra.Ring.Basic
 public import Mathlib.Algebra.Ring.Pi
 public import Mathlib.Algebra.Module.Pi
+
+/-!
+# Pointwise algebra on `Vector α n`
+
+`Vector α n` carries the pointwise operations: `One`, `Mul` (core's `Vector.instMul`, made an
+instance here), `npow`, and the algebraic structures `Semigroup`, `Monoid`, `AddCommMonoid`,
+`AddCommGroup`, `Module`, `Semiring`, `CommSemiring`, `Ring`. They are transferred along the
+injective map `Vector.toFn : Vector α n → Fin n → α`, so the compiled operations are the pointwise
+functions of `Vector`.
+
+* `Vector.getElem_mul`, `Vector.getElem_instOne`, `Vector.getElem_npow`: entries of the operations.
+* `Vector.toFn` with `toFn_injective` and the lemmas `toFn_zero`, `toFn_one`, `toFn_add`,
+  `toFn_mul`, `toFn_neg`, `toFn_sub`, `toFn_smul`, `toFn_npow`, `toFn_natCast`, `toFn_intCast`.
+* `Vector.toFnAddMonoidHom`: `toFn` as an additive monoid homomorphism.
+-/
 
 @[expose] public section
 
 namespace Vector
 
 variable {α : Type u} {R : Type v} {n : Nat}
+
+instance [One α] : One (Vector α n) where
+  one := Vector.replicate n 1
+
+attribute [instance] Vector.instMul
+
+attribute [simp] Vector.getElem_mul
+
+@[simp] theorem getElem_instOne [One α] (i : Nat) (h : i < n) :
+    (1 : Vector α n)[i] = 1 := by
+  change (Vector.replicate n 1)[i] = 1
+  exact Vector.getElem_replicate h
 
 /-- Pointwise natural powers. -/
 def npow [Pow α Nat] (k : Nat) (x : Vector α n) : Vector α n :=
@@ -55,8 +81,7 @@ section Transfer
 
 /-! The pointwise algebra is transferred along the injective map `Vector.toFn`, with the
 operations of `Vector` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
-pointwise functions. The casts are the `Nat.unaryCast` and `Int.castDef` that the structures used
-before. -/
+pointwise functions. The casts are `Nat.unaryCast` and `Int.castDef`. -/
 
 local instance instPowNat [Pow α Nat] : Pow (Vector α n) Nat := ⟨fun x k => x.npow k⟩
 
