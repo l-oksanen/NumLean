@@ -9,8 +9,10 @@ public import NumLean.Interface.Host.Internal.LayoutWalk
 # Run-time bodies of the generic `TensorRingOps` instance
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
-logical definitions in `NumLean/Interface/Host/Internal/TensorAlgebra.lean`. They port the earlier
-`Float64`-specific kernels to every storage:
+logical definitions in `NumLean/Interface/Host/Internal/TensorAlgebra.lean`; they are written once
+for every storage. Every `…Impl` wrapper is attached by `@[implemented_by]` and reads its layouts
+as described below. The wrappers that return a tensor wrap the updated storage by `tensorOfData`,
+which trusts that the size of the destination is kept:
 
 * Offsets and strides are `USize`; bounds are `lcProof` (the layouts are in bounds, and arrays
   have fewer than `USize.size` elements at run time).
@@ -27,17 +29,19 @@ logical definitions in `NumLean/Interface/Host/Internal/TensorAlgebra.lean`. The
   the inner profile.
 * The batch group of `tensorGemm` is the first factor of the three layouts; a rank-0 batch
   (`.unit`) is one entry, and an operand shared by the batch has batch stride `0`.
-* The flags of `tensorGemv`/`tensorGemm` are resolved once per call, outside all loops: `conjA`,
-  `conjB` by a `match` in the wrapper into the operand maps (`fun a => a` or `star`), `beta` by
-  `gemvWithBeta`/`gemmWithBeta` into the entry store `store : Ks → USize → K → Ks` (`uset y i (s + β *
-  uget y i)` for `some β`, `uset y i s` for `none`, which does not read the destination). The maps
-  and the store are specialization arguments of the loops, so each combination has its own loops with no branch on a
-  flag and no closure call per element.
+* The flags of `tensorGemv`/`tensorGemm` are resolved once per call, before any loop starts.
+  `conjA`, `conjB` become the operand maps `opA opB : K → K` (`fun a => a` or `star`) through the
+  `@[macro_inline]` `gemvDispatch`/`gemmDispatch`, and `beta` becomes the entry store
+  `store : Ks → USize → K → Ks` through `gemvWithBeta`/`gemmWithBeta`: `uset y i (s + β * uget y i)`
+  for `some β`, `uset y i s` for `none`, which does not read the destination. The loops are
+  `gemvRun`/`gemmRun`, with the maps and the store as specialization arguments, so each combination
+  has its own loops, with no branch on a flag and no closure call per element.
 * The whole-tensor operations (`x + y`, `x - y`, `a • x`, `Axpy.axpy`, `dot`/`inner`,
   `Tensor/Algebra/Ops.lean`) flatten both operands to the rank-1 `Layout.id`, so a call is one call of the
   strided `USize` kernel and builds no heap object.
-* The fresh outputs (`tensorGemvNew`, `tensorGemmNew`) push each entry in walk order onto an array allocated
-  once with its final capacity, so they have no fill pass.
+* The fresh outputs (`tensorGemvNew`, `tensorGemmNew`) run the same loops with `store := push` on
+  an array allocated once with its final capacity, so they have no fill pass and do not read the
+  destination.
 * The walks have the order of the logical `for_all` loops (outer axes first, the last leaf
   innermost), so reductions add in the same order and give the same floating-point results.
 * Each element is combined exactly as in the `Vector` specification (`yᵢ + a * xᵢ`, `acc + star xᵢ
@@ -142,12 +146,9 @@ group of each entry with a third). The batch group of `tensorGemm` is walked by 
 all of them, and its body (`gemmBatchStrided`) runs `count` batch entries. The nested walks are in
 the bodies, so each is specialized on its own profile (`@[specialize rc]` etc.).
 
-The conjugation flags and `beta` are resolved by the wrappers before any loop starts, into the
-operand maps `opA opB : K → K` (`fun a => a` or `star`) and the entry store
-`store : Ks → USize → K → Ks`, which writes the value `s = alpha * acc` of an entry into the
-destination at an index (`uset y i (s + β * uget y i)` for `some β`, `uset y i s` for `none`). They are
-specialization arguments of every loop below, so each of the flag combinations gets its own loops
-with the maps inlined: no branch on a flag and no closure call per element. -/
+The operand maps `opA opB` and the entry store `store`, which writes the value `s = alpha * acc` of
+an entry into the destination, are specialization arguments of every loop below (see the module
+docstring). -/
 
 /-- `acc + ∑ opA as[a] * opB xs[x]` over `shape` through two layouts, outer axes first: the inner
 sums of `tensorGemv` and `tensorGemm`. -/
@@ -249,8 +250,7 @@ end Loops
 
 `gemvRun`/`gemmRun` run the loops for given operand maps and entry store, on the destination
 storage `yData`/`cData` with its layout; `gemvWithBeta`/`gemmWithBeta` resolve `beta` into the store.
-Both are `@[inline]`, so the `match` of `gemvDispatch`/`gemmDispatch` reaches the loops with literal
-maps. -/
+Both are `@[inline]`. -/
 
 section Products
 
@@ -272,8 +272,7 @@ destination storage `yData` with the layout `ymap`. -/
         x.data xOff yData yIdx yStride count)
     ra rows amap.stride.fst ymap.stride amap.offsetUSize ymap.offsetUSize yData
 
-/-- `gemvRun` with the store of `beta`: `uset y i (s + β * uget y i)` for `some β`, `uset y i s` (the
-destination is not read) for `none`. -/
+/-- `gemvRun` with the entry store resolved from `beta`. -/
 @[inline] unsafe def gemvWithBeta {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
     {cols : Shape rc} (opA : K → K) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -309,8 +308,7 @@ batch entry through `gemmBatchStrided`. A rank-0 batch is one entry. -/
     rb bs amap.stride.fst bmap.stride.fst cmap.stride.fst
     amap.offsetUSize bmap.offsetUSize cmap.offsetUSize cData
 
-/-- `gemmRun` with the store of `beta`: `uset c i (s + β * uget c i)` for `some β`, `uset c i s` (the
-destination is not read) for `none`. -/
+/-- `gemmRun` with the entry store resolved from `beta`. -/
 @[inline] unsafe def gemmWithBeta {an bn cn : Nat} {rb ri rj rk : Rank}
     {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (opA opB : K → K) (alpha : K) (beta : Option K)
@@ -353,17 +351,14 @@ flag pairs, `fun a => a` or `star` for each. -/
   | true, false => k star (fun b => b)
   | true, true => k star star
 
-/-- Run-time body of `ArrayType.tensorSum` (sum of the elements of a layout), attached with
-`@[implemented_by]`. The layouts are read by `walk1`; offsets, strides and bounds are as in the
-module doc. -/
+/-- Run-time body of `ArrayType.tensorSum` (sum of the elements of a layout). -/
 @[inline] unsafe def tensorSumImpl {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
   walk1 (fun off stride count acc => sumStrided xs.data off stride count acc)
     r shape xmap.stride xmap.offsetUSize 0
 
-/-- Run-time body of `ArrayType.tensorAxpy` (`y + a • x` through two layouts), attached with
-`@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
-module doc. The result is wrapped by `tensorOfData`, which trusts that the size of `ys` is kept. -/
+/-- Run-time body of `ArrayType.tensorAxpy` (`y + a • x` through two layouts). `tensorOfData`
+trusts that the size of `ys` is kept. -/
 @[inline] unsafe def tensorAxpyImpl {r : Rank} {m n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -374,10 +369,9 @@ module doc. The result is wrapped by `tensorOfData`, which trusts that the size 
     r shape xmap.stride ymap.stride xmap.offsetUSize ymap.offsetUSize
     ys.data
 
-/-- Run-time body of `ArrayType.tensorAxpySelf` (axpy within one storage), attached with
-`@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
-module doc. The result is wrapped by `tensorOfData`, which trusts that the size is kept; the
-disjointness hypothesis makes the in-place updates agree with the logical function. -/
+/-- Run-time body of `ArrayType.tensorAxpySelf` (axpy within one storage). `tensorOfData` trusts
+that the size is kept; the disjointness hypothesis makes the in-place updates agree with the logical
+function. -/
 @[inline] unsafe def tensorAxpySelfImpl {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
@@ -387,18 +381,15 @@ disjointness hypothesis makes the in-place updates agree with the logical functi
     r shape srcMap.stride dstMap.stride srcMap.offsetUSize
     dstMap.offsetUSize data.data
 
-/-- Run-time body of `ArrayType.tensorScal` (scaling through a layout), attached with
-`@[implemented_by]`. The layouts are read by `walk1`; offsets, strides and bounds are as in the
-module doc. The result is wrapped by `tensorOfData`, which trusts that the size is kept. -/
+/-- Run-time body of `ArrayType.tensorScal` (scaling through a layout). `tensorOfData` trusts that
+the size is kept. -/
 @[inline] unsafe def tensorScalImpl {r : Rank} {n : Nat} {shape : Shape r} (a : K)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Tensor K (Fin n) :=
   tensorOfData <| walk1 (fun idx stride count xData => scalStrided a xData idx stride count)
     r shape xmap.stride xmap.offsetUSize xs.data
 
-/-- Run-time body of `ArrayType.tensorDot` (inner product of two layouts), attached with
-`@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
-module doc. -/
+/-- Run-time body of `ArrayType.tensorDot` (inner product of two layouts). -/
 @[inline] unsafe def tensorDotImpl {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : K :=
@@ -407,9 +398,8 @@ module doc. -/
       dotStrided xs.data xIdx xStride ys.data yIdx yStride count acc)
     r shape xmap.stride ymap.stride xmap.offsetUSize ymap.offsetUSize 0
 
-/-- Run-time body of `ArrayType.tensorMul` (pointwise product into the layout of `ys`), attached
-with `@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are as in the
-module doc. The result is wrapped by `tensorOfData`, which trusts that the size of `ys` is kept. -/
+/-- Run-time body of `ArrayType.tensorMul` (pointwise product into the layout of `ys`).
+`tensorOfData` trusts that the size of `ys` is kept. -/
 @[inline] unsafe def tensorMulImpl {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
@@ -421,10 +411,8 @@ module doc. The result is wrapped by `tensorOfData`, which trusts that the size 
     ys.data
 
 /-- Run-time body of `ArrayType.tensorGemv` (`y ← alpha * op(A) x + beta * y`, `op(A)` conjugated
-when `conjA`), attached with `@[implemented_by]`. The flag is resolved once per call by
-`gemvDispatch` into the operand map, and `beta` into the entry store by `gemvWithBeta`, before any
-loop starts; the loops are `gemvRun`. Offsets, strides and bounds are as in the module doc. The
-result is wrapped by `tensorOfData`, which trusts that the size of `y` is kept. -/
+when `conjA`), through `gemvDispatch` and `gemvWithBeta`. `tensorOfData` trusts that the size of `y`
+is kept. -/
 @[inline] unsafe def tensorGemvImpl {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra}
     {cols : Shape rc} (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -434,10 +422,8 @@ result is wrapped by `tensorOfData`, which trusts that the size of `y` is kept. 
   tensorOfData <|
     gemvDispatch conjA fun opA => gemvWithBeta opA alpha beta A amap x xmap y.data ymap
 
-/-- Run-time body of `ArrayType.tensorGer` (rank-one update of `A`), attached with
-`@[implemented_by]`. The layouts are read by nested `walk2`s; offsets, strides and bounds are as in
-the module doc. The result is wrapped by `tensorOfData`, which trusts that the size of
-`A` is kept. -/
+/-- Run-time body of `ArrayType.tensorGer` (rank-one update of `A`). `tensorOfData` trusts that the
+size of `A` is kept. -/
 @[inline] unsafe def tensorGerImpl {an xn yn : Nat} {rr rc : Rank} {rows : Shape rr}
     {cols : Shape rc} (alpha : K)
     (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
@@ -454,11 +440,8 @@ the module doc. The result is wrapped by `tensorOfData`, which trusts that the s
     amap.offsetUSize A.data
 
 /-- Run-time body of `ArrayType.tensorGemm` (`C[b] ← alpha * op(A[b]) op(B[b]) + beta * C[b]` for
-every batch index `b`, `op` conjugating when `conjA`/`conjB`), attached with `@[implemented_by]`.
-The flags are resolved once per call by `gemmDispatch` into the operand maps, and
-`beta` into the entry store by `gemmWithBeta`, before any loop starts; the loops are `gemmRun`
-(the batch group outermost, through `walk3`). Offsets, strides and bounds are as in the module
-doc. The result is wrapped by `tensorOfData`, which trusts that the size of `C` is kept. -/
+every batch index `b`, `op` conjugating when `conjA`/`conjB`), through `gemmDispatch` and
+`gemmWithBeta`. `tensorOfData` trusts that the size of `C` is kept. -/
 @[inline] unsafe def tensorGemmImpl {an bn cn : Nat} {rb ri rj rk : Rank}
     {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
     (conjA conjB : Bool) (alpha : K) (beta : Option K)
@@ -471,10 +454,8 @@ doc. The result is wrapped by `tensorOfData`, which trusts that the size of `C` 
       gemmWithBeta opA opB alpha beta A amap B bmap C.data cmap
 
 /-- Run-time body of `ArrayType.tensorGemvNew` (`alpha * op(A) x` into a fresh dense output, `op(A)`
-conjugated when `conjA`), attached with `@[implemented_by]`. The flag is resolved once per call by
-`gemvDispatch` into the operand map. The result is allocated once, empty, with capacity `rows.numel`; the
-loops are `gemvRun` at the row-major layout of `rows` with `store := push`, so no zero fill and no
-read of the destination.
+conjugated when `conjA`), through `gemvDispatch`. The result is allocated once, empty, with capacity
+`rows.numel`; the loops are `gemvRun` at the row-major layout of `rows` with `store := push`.
 
 Trusted, as in `layoutGatherImpl`: the walks visit the rows `i` in row-major order (outer axes
 first, the last leaf innermost) and push once per row, so the `k`-th push is entry `k`, which is the
@@ -491,10 +472,9 @@ the size of the result is `rows.numel` (`tensorOfData`). -/
       gemvRun opA (fun y _ s => ArrayType.push y s) alpha A amap x xmap dst ymap
 
 /-- Run-time body of `ArrayType.tensorGemmNew` (`alpha * op(A[b]) op(B[b])` for every batch index
-`b`, into a fresh dense output), attached with `@[implemented_by]`. The flags are resolved once per
-call by `gemmDispatch` into the operand maps. The result is allocated once, empty, with capacity
-`(bs.prod (is.prod js)).numel`; the loops are `gemmRun` at the row-major layout of
-`bs.prod (is.prod js)` with `store := push`, so no zero fill and no read of the destination.
+`b`, into a fresh dense output), through `gemmDispatch`. The result is allocated once, empty, with
+capacity `(bs.prod (is.prod js)).numel`; the loops are `gemmRun` at the row-major layout of
+`bs.prod (is.prod js)` with `store := push`.
 
 Trusted, as in `layoutGatherImpl`: the walks visit `(b, i, j)` in row-major order (the batch
 outermost, outer axes first, the last leaf innermost) and push once per entry, so the `k`-th push is
