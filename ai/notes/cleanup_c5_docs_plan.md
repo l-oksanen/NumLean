@@ -335,6 +335,15 @@ explicit-argument order is what they depend on.
 
 ## Phase 4: Simp attributes of the product entries
 
+**Done.** `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul` and `getElem_outer` are `@[simp]` like their twins:
+the build, the tests and the profiled files stayed green and not slower than noise (s1; four pin examples in
+`Tests/Tensor/TensorAlgebraLemmas.lean`, no other change to `Tests/` or `Benchmarks/`). The totals of the five C5
+plans are in the last section of the record: `NumLean/` goes from 55268 to 58510 lines (+3242: the removal and dedup
+plans take 1717, the layout plan adds 4589 for the new module docstrings, section headers and split files, this plan
+adds 370), from 33 to 13 files over 400 lines, and from 156 to 0 modules without a module docstring. The closing
+checks pass (record below). Hand-off to the gate: it builds the downstream snapshot against the files listed in s1
+(15 files of SciLeanFMM, NumLeanOpenCL, NumLeanSparse and sympert).
+
 - `getElem_matMul`, `getElem_matVecMul`, `getElem_outer` are not `@[simp]` while the batch/conjugate twins and the
   STensor twins are (A10). Make the family uniform in the direction of the twins **only if** the build, the tests
   and the downstream snapshot stay green with no proof getting slower by more than noise; otherwise leave the
@@ -380,3 +389,58 @@ explicit-argument order is what they depend on.
   - **A/B check of the files the table flags.** Three cells grew by more than the spread of the two runs plus 10% (`Rounding/Internal/Products.lean` `simp` 316/304 → 412/420, `Tests/Interface/LayoutWalkKernels.lean` total, `ProductsLemmas.lean` total). The `before` state was reproduced in the new build with `attribute [-simp]` on the four lemmas (for `ProductsLemmas.lean` and the pin file, the `HEAD` text), six alternating runs each, medians in ms (`simp` / total): `Rounding/Internal/Products.lean` 342 / 5752 → 380 / 5982 (the runs overlap: 283–402 against 354–418); `LayoutWalkKernels.lean` 16 / 5733 → 14 / 5777; `Rounding/TensorLemmas.lean` 190 / 3612 → 196 / 3693; `ViewProductsLemmas.lean` 450 / 5912 → 447 / 5973; `ProductsLemmas.lean` 526 / 3565 → 561 / 3346. So the three flags are noise of the first pass, not a slowdown. In `Tests/Tensor/TensorAlgebraLemmas.lean` the `simp` time grows by about 90 ms (49 → 137 ms) from the four added pin examples (about 20 ms each); the existing examples take 46–49 ms before and after.
   - **Downstream files for the gate** (read only; tracked `.lean` files that mention a `Tensor` product, or `outer`, and call `simp`, `simpa` or `simp_all` without `only`; the list is generous, the word `outer` matches other uses, and the gate's build of the downstream snapshot confirms the change): `SciLeanFMM/SciLeanFMM/Spec/Flat/Downward.lean`, `SciLeanFMM/SciLeanFMMTests/Laplace3DOps.lean`, `NumLeanOpenCL/Tests/OpenCLTests/EndToEndMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingElementwise.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingGemv.lean`, `NumLeanOpenCL/Tests/OpenCLTests/RingMatrix.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeKernels.lean`, `NumLeanOpenCL/Tests/OpenCLTests/TensorTypeMatrix.lean`, `NumLeanSparse/NumLeanSparse/CscMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrix.lean`, `NumLeanSparse/NumLeanSparse/CsrMatrixLemmas.lean`, `NumLeanSparse/NumLeanSparse/Internal/CscMatrix/Coo.lean`, `NumLeanSparse/NumLeanSparse/Internal/SparseMatrixProduct/Spec.lean`, `NumLeanSparse/NumLeanSparseBench/Main.lean`, `sympert/Sympert/Internal/Impl/QOrbit.lean`. No file of `SciLean`, `SciLeanFEM`, `SciLeanAMR`, `SciLeanGeometry` or `NumLeanSpecialFunctions` is on the list beyond the known explicit uses (SciLean `FiniteDifferences/Internal/Spec/Operators.lean:355`, SciLeanFEM `Transport.lean:256`, `Tabulate.lean:713`, `Transform.lean:219`, SciLeanFMM `Laplace2D/TensorSpec.lean`), which are not listed here.
   - **"Tests unchanged".** No existing line of `Tests/` changed; the only `Tests/` change is the four added pin examples and the widened heading of `Tests/Tensor/TensorAlgebraLemmas.lean`.
+
+- **s2: C5 totals and closing checks.**
+  - **How counted.** For each boundary commit: `.lean` files under `NumLean/` (`git ls-tree -r`), their lines (`wc -l` of `git show <commit>:<file>`), files over 400 lines, and modules without a module docstring by the test of `scripts/lint-layout.sh` part 5 (its `module_docstring` sub: a `/-! … -/` block, nested comments balanced) applied to the same text. `NumLean.lean` (root, not under `NumLean/`) is counted in "no docstring", as part 5 does, and not in files, lines or over 400. Without it the no-docstring figures are one lower up to `c2449bd` (155, 155, 155, 154, 1, 0, 0), which are the planner's figures; the test `^/-!` gives the same numbers. The planner's rough table is reproduced exactly (347/55268/33, 345/54290/33, 348/53616/31, 348/53551/31, 391/58140/12, 391/58505/13) except the no-docstring column, which includes `NumLean.lean` here. End of C5e is the working tree after s1 (`4fd2fc7`).
+
+| Boundary | Commit | Files | Lines | Over 400 | No docstring |
+|---|---|---|---|---|---|
+| C5 base | `612b185` | 347 | 55268 | 33 | 156 |
+| C5a merged | `edbe1a6` | 345 | 54290 | 33 | 156 |
+| C5b merged | `d69a530` | 348 | 53616 | 31 | 156 |
+| C5c merged | `25843c1` | 348 | 53551 | 31 | 155 |
+| C5d merged | `c2449bd` | 391 | 58140 | 12 | 2 |
+| End of C5e | after s1 | 391 | 58510 | 13 | 0 |
+
+| Plan | Lines before | Lines after | Net | Over 400 before → after | No docstring before → after |
+|---|---|---|---|---|---|
+| C5a removal | 55268 | 54290 | −978 | 33 → 33 | 156 → 156 |
+| C5b dedup | 54290 | 53616 | −674 | 33 → 31 | 156 → 156 |
+| C5c names | 53616 | 53551 | −65 | 31 → 31 | 156 → 155 |
+| C5d layout | 53551 | 58140 | +4589 | 31 → 12 | 155 → 2 |
+| C5e docs | 58140 | 58510 | +370 | 12 → 13 | 2 → 0 |
+| **C5 as a whole** | 55268 | 58510 | **+3242** | 33 → 13 | 156 → 0 |
+
+  - **C5e in parts.** 58140 → 58297 (Phases 1 and 2, `9c6abcd` is the end of Phase 2), → 58505 (Phase 3, `5afcf5f`), → 58510 (s1: the attribute lines, the shorter `simp` calls and the docstring of `ProductsLemmas.lean`; the four pins are in `Tests/`). 157 + 208 + 5 = 370.
+  - **Files over 400 lines at the end** (13):
+
+| Lines | File | At the base |
+|---|---|---|
+| 768 | `NumLean/Mathlib/Rounding/ErrorFreeGrid.lean` | 768 |
+| 654 | `NumLean/Mathlib/Rounding/DoubleWord.lean` | 464 |
+| 636 | `NumLean/Rounding/Internal/IEEE/Model/Ops.lean` | 634 |
+| 597 | `NumLean/Rounding/Internal/IEEE/Model/Floor.lean` | 656 |
+| 590 | `NumLean/SmallTensor/Internal/Generate.lean` | 577 |
+| 561 | `NumLean/Mathlib/AdjointSpace/Basic.lean` | 551 |
+| 502 | `NumLean/Rounding/AlgorithmsLemmas.lean` | (split from `Algorithms/LogSumExp.lean`, 924) |
+| 500 | `NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean` | 507 |
+| 476 | `NumLean/Index/HTuple/Algebra.lean` | 550 |
+| 441 | `NumLean/Scalar/Internal/AdaptiveFloat/Mul.lean` | 488 |
+| 441 | `NumLean/Rounding/Internal/IEEE/Model/Round.lean` | 439 |
+| 411 | `NumLean/Interface/Spec/TensorAlgebraLemmas.lean` | 451 |
+| 405 | `NumLean/Interface/Host/Internal/TensorAlgebra.lean` | 441 |
+
+  - **Files that crossed 400 during C5.** Every file of the list was over 400 at the base (under its old path, found with `git diff -M`; `AlgorithmsLemmas.lean` is the part of the former 924-line `LogSumExp.lean` that the layout plan moved to `Rounding/`), so none is new to the list except by crossing back: `NumLean/Interface/Spec/TensorAlgebraLemmas.lean` was 451 lines at the base (as `Data/Vector/TensorAlgebra/Lemmas.lean`), 424 after the names plan, 393 after the layout plan split, and is 411 now: it crossed 400 again in C5e (+18), from the `section … end` and `variable` lines of the Phase 3 binder work. The other 12 were over 400 before and after the layout plan, whose file moves and splits take the list from 31 to 12 (the dedup plan took `DoubleDouble/Mul.lean` and `Kernel/Compile.lean` below 400).
+  - **Cross-checks.**
+    - Phase 3 record, 58297 → 58505: reproduced (58297 at `9c6abcd`, 58505 at `5afcf5f`); the end of C5e is 5 lines higher, the s1 lines above.
+    - Phase 2 record, 0 modules without a docstring: reproduced (0 at `9c6abcd`, `5afcf5f` and now, `NumLean.lean` counted); at `c2449bd` it was 2 (`NumLean.lean` and `Mathlib/Algebra/Star/StarIf.lean`), as the record says.
+    - Dedup plan `## Totals`: −637 is insertions minus deletions summed over the five phase records, against `NumLean`, `Tests`, `Benchmarks` and `scripts` (109 files; `git diff --shortstat edbe1a6 d69a530 -- NumLean` alone gives 2249 − 2924 = −675). The total of `NumLean/` lines above is −674: within one line of the diff of `NumLean/`; the other 38 or so lines of the −637 are in `Tests/`, `Benchmarks/` and `scripts/` (and phase sums double-count a line edited twice, as the plan says).
+    - Layout plan tier-1 table, 14,435 lines: reproduced by `scripts/lint-layout.sh` at `c2449bd`. Part 4 prints 103 files, 14557 lines now (+122: Phases 1 and 2 +52, Phase 3 +70, matching the Phase 3 record 14487 → 14557); s1 changes no tier-1 file.
+  - **Closing checks.**
+    - `lake build NumLeanAll Tests`: succeeds ("Build completed successfully (4009 jobs)"); a case-insensitive search of the output for `warning` and `error` finds no line.
+    - `lake test`: exit 0, ends with `tests done!`.
+    - `bash Tests/CodegenFixtures/run.sh`: exit 0.
+    - Word-list search of the Phase 2 record over `NumLean/`, `Tests/` and `Benchmarks/`: the same 12 justified hits (the nine `NumLean/` ones are 'used to', 'no longer', 'base phase', 'stop-gap fork'; `Tests/Scalar/Fma.lean` 121 and 178 'exponent gap'; `Tests/CodegenFixtures/fused.c:2` 'prototype of `fma`'; `ROps.lean` moved from line 148 to 150 by Phase 3).
+    - `scripts/lint-layout.sh` output compared with the output of the same script at `5afcf5f` (checked out into a scratch directory): the only differences are the `Tensor` tier-2 lines, 1645 → 1650, and the tier-2 total, 12590 → 12595 (s1's five lines in `ProductsLemmas.lean`). Part 5 prints `(none)`; no `AGENTS.md` or README line.
+    - `scripts/lint-layout.sh --agents` matches `AGENTS.md` (`diff` is empty).
+    - `git diff --stat 5afcf5f -- Tests Benchmarks scripts/codegen_check.py`: one file, `Tests/Tensor/TensorAlgebraLemmas.lean`, 10 insertions and 1 deletion (the four pins and the heading of s1).
