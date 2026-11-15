@@ -41,7 +41,6 @@ public import NumLean.Data.FinHTuple.Fold
 public import NumLean.Data.FinHTuple.Pretty
 public import NumLean.Data.HTuple
 public import NumLean.Data.HTuple.Algebra
-public import NumLean.Data.HTuple.Basic
 public import NumLean.Data.HTuple.Fold
 public import NumLean.Data.HTuple.ForAllIn
 public import NumLean.Data.HTuple.GetElemTactic
@@ -136,10 +135,17 @@ public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 public import NumLean.Data.Vector.TensorScatter
 public import NumLean.Data.Vector.TensorType
 public import NumLean.Data.Vector.TensorType.CopyGather
+public import NumLean.Index.HTuple
+public import NumLean.Index.HTuple.Refines
+public import NumLean.Index.HTupleLemmas
+public import NumLean.Index.HTupleNotation
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Index.Instances.Prod
+public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.Order
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
 public import NumLean.Index.UntypedIndex
 public import NumLean.Interfaces.ArrayType
 public import NumLean.Interfaces.ByteRepr

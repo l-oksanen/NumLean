@@ -2,6 +2,8 @@ module
 
 public import NumLean.Data.HTuple.Algebra
 public import NumLean.Data.HTuple.GetElemTacticInit
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
 public import NumLean.Mathlib.Data.Nat.Block
 public import Mathlib.Data.List.Lex
 

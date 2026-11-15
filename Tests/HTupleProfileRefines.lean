@@ -1,6 +1,12 @@
 module
 
-public import NumLean.Data.HTuple.Basic
+public import NumLean.Index.HTuple
+public import NumLean.Index.HTupleLemmas
+public import NumLean.Index.HTupleNotation
+public import NumLean.Index.HTuple.Refines
+public import NumLean.Index.Internal.Descriptor
+public import NumLean.Index.Range
+public import NumLean.Index.RangeLemmas
 
 @[expose] public section
 

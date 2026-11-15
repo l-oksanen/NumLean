@@ -3,7 +3,13 @@ module
 public import NumLean.Meta.ForAll
 public import NumLean.Data.FinHTuple.FinHTupleMap
 import all NumLean.Data.FinHTuple.FinHTupleMap
-import all NumLean.Data.HTuple.Basic
+import all NumLean.Index.HTuple
+import all NumLean.Index.HTupleLemmas
+import all NumLean.Index.HTupleNotation
+import all NumLean.Index.HTuple.Refines
+import all NumLean.Index.Internal.Descriptor
+import all NumLean.Index.Range
+import all NumLean.Index.RangeLemmas
 
 @[expose] public section
 

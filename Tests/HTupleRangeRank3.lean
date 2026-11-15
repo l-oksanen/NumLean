@@ -2,7 +2,13 @@ module
 
 public import NumLean.Data.Vector
 public import NumLean.Data.HTuple.RangeIterator
-public meta import NumLean.Data.HTuple.Basic
+public meta import NumLean.Index.HTuple
+public meta import NumLean.Index.HTupleLemmas
+public meta import NumLean.Index.HTupleNotation
+public meta import NumLean.Index.HTuple.Refines
+public meta import NumLean.Index.Internal.Descriptor
+public meta import NumLean.Index.Range
+public meta import NumLean.Index.RangeLemmas
 public meta import NumLean.Data.HTuple.RangeIterator
 
 @[expose] public section

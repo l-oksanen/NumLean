@@ -427,6 +427,22 @@ Workflow-step-build: changed
 
 **Exit criterion:** as Phase 2 for these two folders.
 
+### Phase 3 decisions
+
+- **`numel` and its `@[csimp]` stay in tier 1 (exception to rule 2).** `Index/Range.lean` keeps `numel`, `numelRec`,
+  `numelRec_eq_numel`, `numelImpl` and `numel_eq_numelImpl` together (the `csimp` lemma has a 4-line proof, but it
+  must be visible in every module that compiles `numel`, so that generated code is unchanged). The `numel_*` simp
+  lemmas are in `Index/RangeLemmas.lean`.
+- **The `h(..)`/`hp(..)` notation is cut from `Index/HTuple.lean` into `Index/HTupleNotation.lean`.** With the notation
+  in, `Index/HTuple.lean` had 370 lines (rule 1: about 300); without it 307 (including its docstring). The notation file is tier 1 (it is
+  notation, rule 1) and every former importer of `Data/HTuple/Basic.lean` imports it.
+- **`HTuple.pushTo`, `pushAllTo` and their `*Rec` functions** (run-time descriptor helpers of the native kernels) are in
+  `Index/Internal/Descriptor.lean`; they are not part of the contract of `HTuple`.
+- **`joinEquiv`** is in `Index/HTupleLemmas.lean` (its proof uses `join_split`, `split_join`).
+- Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
+  instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
+  modules (apart from the auxiliary `match_N` and `eq_N` names).
+
 ## Phase 4: `Storage/` and `Interface/`
 
 Workflow-step-build: changed
