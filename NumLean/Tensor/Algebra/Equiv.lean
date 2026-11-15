@@ -17,9 +17,13 @@ The bundled, `K`-linear versions of the canonical entry map `Tensor.equivFun` (`
 * `matrixEquiv : Tensor X (I × J) ≃ₗ[K] Matrix I J X`, the entries `A[i, j]` of a matrix tensor
   (`matrixEquiv_apply`), built from `linearEquivFun` by currying.
 
+Through `linearEquivFun`, `Tensor X I` is `Module.Finite` and `Module.Free` over `K` when `X` is
+(so `FiniteDimensional` over a field), with `finrank_eq` (`nI * finrank K X`) and the simp lemma
+`finrank_scalar` (`finrank K (Tensor K I) = nI`).
+
 * `toEuclidean : Tensor X I → EuclideanSpace X I`, the entries as a point of `ℓ²(I, X)`, which
   needs no algebra, and `euclideanEquiv : Tensor X I ≃ₗᵢ[K] EuclideanSpace X I`, the isometric
-  linear equivalence (`‖x‖ = √(∑ᵢ ‖x[i]‖²)`), whose inverse is `euclideanEquiv.symm`.
+  linear equivalence (`norm_toEuclidean : ‖x.toEuclidean‖ = ‖x‖`, `‖x‖ = √(∑ᵢ ‖x[i]‖²)`), whose inverse is `euclideanEquiv.symm`.
   The Euclidean image of a product has no lemma of its own: rewrite with
   `toEuclidean_eq_toLp_linearEquivFun` and then `matrixEquiv_mulVec` or `matrixEquiv_vecMul`.
 
@@ -28,6 +32,15 @@ their images. `toRealVec_eq_linearEquivFun` and `toRealMatrix_eq_matrixEquiv` re
 image of `ToRn.lean` to them. The entry lemmas of the products and the `mulVec`/`vecMul`/`mul`
 lemmas that follow from them (`matrixEquiv_mulVec`, `matrixEquiv_vecMul`, `matrixEquiv_mul`) are in
 `Tensor/Algebra/ProductsLemmas.lean`.
+
+Which map to use for what:
+
+* exact reference of a bound: `‖x.toRn‖` (`‖x.toCn‖` over `ℂ`), which needs only `ToReal`;
+* BLAS references: `toRealVec`/`toRealMatrix` with Mathlib's `*ᵥ`, `⬝ᵥ` and `*`;
+* Mathlib linear algebra on the exact model: `matrixEquiv`/`linearEquivFun`;
+* `ℓ²` geometry: `euclideanEquiv`;
+* metric transport (e.g. `CompleteSpace`): `toRnIsometryEquiv` (`Tensor/Algebra/Normed.lean`). It is
+  an `≃ᵢ`, not a linear isometry, because `Tensor X I` is a `K`-module, not an `ℝ`-module.
 -/
 
 @[expose] public section
