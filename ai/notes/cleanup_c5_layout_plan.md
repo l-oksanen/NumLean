@@ -1062,6 +1062,10 @@ Workflow-step-build: changed
 
 **Exit criterion:** as Phase 2; small-tensor tests and IR tests unchanged.
 
+### Phase 6 decisions
+
+- `Data/Sigma.lean` → `Meta/Deriving/Algebra/SigmaOps.lean` (H15): the algebra operations on `(_ : X) × Y` and the `Sigma.mk_*` simp lemmas are used only by the `deriving` handler in `Meta/Deriving/Algebra.lean`, which stays a file with content of its own (not an umbrella of the new directory).
+
 ## Phase 7: Tests, umbrellas, map, check
 
 - **`Tests/`** (R4): directories that mirror the topics (`Tests/Rounding/`, `Tests/Tensor/`, …, `Tests/IR/`), with

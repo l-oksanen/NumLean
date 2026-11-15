@@ -22,7 +22,6 @@ public import NumLean.Data.Scalars.AdaptiveFloat.Det
 public import NumLean.Data.Scalars.AdaptiveFloat.SmallTensorOps
 public import NumLean.Data.Scalars.Complex64.NativeKernels
 public import NumLean.Data.Scalars.FastLiterals
-public import NumLean.Data.Sigma
 public import NumLean.Data.SmallTensor
 public import NumLean.Data.SmallTensor.Basic
 public import NumLean.Data.SmallTensor.Convert
@@ -185,6 +184,7 @@ public import NumLean.Mathlib.Rounding.SumTree
 public import NumLean.Meta
 public import NumLean.Meta.CodegenCheck
 public import NumLean.Meta.Deriving.Algebra
+public import NumLean.Meta.Deriving.Algebra.SigmaOps
 public import NumLean.Meta.ExposedProxyType
 public import NumLean.Meta.GetElemSetElemLinter
 public import NumLean.Meta.HierarchyGraph

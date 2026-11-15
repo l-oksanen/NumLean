@@ -7,6 +7,13 @@ public import NumLean.Algebra.Field
 public import NumLean.Algebra.Bridge.Field
 public import NumLean.Algebra.Module
 
+/-!
+# Algebra operations on non-dependent pairs
+
+Algebra operations on the non-dependent pair `(_ : X) × Y` and their `mk` simp lemmas, which the `deriving` handler
+of `Meta/Deriving/Algebra.lean` uses in its `simp only [Sigma.mk_zero_mk, …]`, plus the `Unit` instances.
+-/
+
 @[expose] public section
 
 namespace Sigma

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Data.Sigma
+public import NumLean.Meta.Deriving.Algebra.SigmaOps
 public import NumLean.Storage.HasFlatRepr.Equiv
 public import NumLean.Storage.Internal.HasFlatReprProd
 
