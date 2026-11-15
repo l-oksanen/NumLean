@@ -35,12 +35,10 @@ public import NumLean.Data.ByteRepr.Lemmas
 public import NumLean.Data.ByteRepr.Native
 public import NumLean.Data.ByteRepr.Scalars
 public import NumLean.Data.FinHTuple
-public import NumLean.Data.FinHTuple.FinHTupleMap
 public import NumLean.Data.FinHTuple.Fold
 public import NumLean.Data.HTuple
 public import NumLean.Data.HTuple.Fold
 public import NumLean.Data.HTuple.ForAllIn
-public import NumLean.Data.HTuple.HTupleMap
 public import NumLean.Data.HTuple.RangeIterator
 public import NumLean.Data.Prod
 public import NumLean.Data.Prod.Fold
@@ -132,6 +130,7 @@ public import NumLean.Index.HTuple.Ops
 public import NumLean.Index.HTuple.Order
 public import NumLean.Index.HTuple.Refines
 public import NumLean.Index.HTupleLemmas
+public import NumLean.Index.HTupleMap
 public import NumLean.Index.HTupleNotation
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
@@ -140,8 +139,12 @@ public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.Internal.GetElemTactic
 public import NumLean.Index.Internal.GetElemTacticInit
+public import NumLean.Index.Internal.LayoutInjective
+public import NumLean.Index.Internal.LayoutRange
 public import NumLean.Index.Internal.Pretty
 public import NumLean.Index.Internal.RowMajor
+public import NumLean.Index.Layout
+public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.Order
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas

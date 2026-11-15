@@ -10,6 +10,15 @@ public import NumLean.Index.HTuple.Refines
 
 @[expose] public section
 
+/-!
+# Affine maps between hierarchical tuples
+
+`HTupleMap D p q` is the affine map `x ↦ offset + x.dot stride` from `HTuple I p` to `HTuple D q`,
+the data (offset and strides) of a tensor layout. It offers `eval`, `id`, `const`, `comp`, `fst`,
+`snd`, `prod`, `cast`, the row-major and column-major maps `rowMajorMap` and `colMajorMap`, each with
+its `eval_*` statement. The bounded version is `FinHTupleMap` in `NumLean/Index/Layout.lean`.
+-/
+
 namespace NumLean
 
 /-- An affine map between hierarchical tuple profiles. -/

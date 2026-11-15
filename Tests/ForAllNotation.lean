@@ -1,8 +1,15 @@
 module
 
 public import NumLean.Meta.ForAll
-public import NumLean.Data.FinHTuple.FinHTupleMap
-import all NumLean.Data.FinHTuple.FinHTupleMap
+public import NumLean.Data.HTuple
+public import NumLean.Index.Layout
+public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.Internal.LayoutInjective
+public import NumLean.Index.Internal.LayoutRange
+import all NumLean.Index.Layout
+import all NumLean.Index.LayoutConstructors
+import all NumLean.Index.Internal.LayoutInjective
+import all NumLean.Index.Internal.LayoutRange
 import all NumLean.Index.HTuple
 import all NumLean.Index.HTupleLemmas
 import all NumLean.Index.HTupleNotation

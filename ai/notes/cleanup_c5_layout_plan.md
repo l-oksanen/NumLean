@@ -460,6 +460,15 @@ Workflow-step-build: changed
   `LayoutWalk` and `SmallTensor/Basic`, which reached the loop material through `Data/Tensor/Rank`, import the
   `Data.FinHTuple` umbrella directly for now. `Index/Instances/TensorIndexType.lean` imports `Data/Tensor/Layout`
   (`Tensor.layout_id_fromFin`) until `Tensor.Layout` moves.
+- **`HTupleMap` and `Layout`.** `Index/HTupleMap.lean` (tier 1, 176 lines) is the moved `Data/HTuple/HTupleMap.lean`; it is
+  separate because `HTupleMap`, `FinHTupleMap` and `Tensor.Layout` together exceed 300 lines. `Index/Layout.lean`
+  (tier 1, 156 lines) holds the structure `FinHTupleMap`, its evaluation, the `get_tensor_elem_tactic` extension and the
+  predicates (`Injective`, `Bijective`, `range`, `rangeNat`, `indexFun`, `rangeNatInv`). The constructors with their
+  `eval_*` lemmas (244 lines) would make it exceed 300 lines, so they are cut by topic into the tier-1
+  `Index/LayoutConstructors.lean` (269 lines). The `injective_*`/`bijective_*` theorems are in
+  `Index/Internal/LayoutInjective.lean`, the lemmas on ranges in `Index/Internal/LayoutRange.lean`. Former importers of
+  `Data/FinHTuple/FinHTupleMap.lean` import all four; `Tests/ForAllNotation` and `Tests/HTupleCoercions`, which reached
+  the loop material through it, import the `Data.HTuple` umbrella directly for now.
 - Split of `Data/HTuple/Basic.lean`: the type dump (name, type, value, attributes: simp, inline, reducibility,
   instance, `csimp`) of its 253 public declarations is identical to the union of the dumps of the seven new
   modules (apart from the auxiliary `match_N` and `eq_N` names).

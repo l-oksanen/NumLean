@@ -1,6 +1,10 @@
 module
 
-public meta import NumLean.Data.FinHTuple.FinHTupleMap
+public meta import NumLean.Data.HTuple
+public meta import NumLean.Index.Layout
+public meta import NumLean.Index.LayoutConstructors
+public meta import NumLean.Index.Internal.LayoutInjective
+public meta import NumLean.Index.Internal.LayoutRange
 
 @[expose] public section
 
