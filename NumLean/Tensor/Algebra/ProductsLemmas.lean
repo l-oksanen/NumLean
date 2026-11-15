@@ -17,7 +17,7 @@ The entry lemmas of the `Tensor` products, in exact arithmetic (`CommRing R` wit
 * `matVecMul_zero_right/left`, `vecMatMul_zero_right/left`, `matMul_zero_right/left`;
 * `matrixEquiv_mulVec`, `matrixEquiv_vecMul`, `matrixEquiv_mul`: the matrix images of the products
   are Mathlib's `mulVec`, `vecMul` and `*` (`Tensor/Algebra/Equiv.lean`);
-* the entries of the batched and conjugated products in the `x[b, i, j]` form
+* the entries of the batched and conjugated products in the `x[b, i, j]` form, all `@[simp]`
   (`getElem_batchMatMul`, `getElem_batchMatMulSharedLeft/Right`, `getElem_conjTransposeMatMul`,
   `getElem_matMulConjTranspose`) and the matrix images `matrixEquiv_conjTransposeMatMul` and
   `matrixEquiv_matMulConjTranspose`. The index part is shared with the other fresh-output
