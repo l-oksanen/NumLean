@@ -10,6 +10,22 @@ public import NumLean.Index.ShapeLemmas
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Mathlib.Algebra.Star.StarIf
 
+/-!
+# `Vector` specifications of the tensor algebra kernels
+
+The reference implementations on `Vector` of the operations of `TensorRingOps`
+(`NumLean/Interfaces/TensorAlgebra.lean`), addressed through layouts: `Vector.tensorSum`,
+`tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorDot` (sesquilinear, conjugate-linear in the first
+argument), `tensorMul`, `tensorGemv` and `tensorGemm` (with optional `beta` and conjugation flags),
+`tensorGer`, and the dense-output forms `tensorGemvNew` and `tensorGemmNew`. The reductions are left
+folds in the order of `for_all i in 0...shape`, which also fixes the floating-point accumulation
+order; the updates go through `Tensor.Layout.map` and `map₂` of
+`NumLean/Interface/Spec/LayoutMap.lean`. The elementwise kernel maps `Vector.tensorMap` and
+`Vector.tensorZip` are in `NumLean/Interface/Spec/TensorKernel.lean`. The entries and the sums are in
+`NumLean/Interface/Spec/TensorAlgebraLemmas.lean`, the left-fold forms in
+`NumLean/Interface/Spec/TensorAlgebraFoldl.lean`.
+-/
+
 @[expose] public section
 
 set_option backward.do.legacy false
@@ -20,7 +36,6 @@ namespace Vector
 open Tensor
 
 variable {K : Type} {m n : Nat} {r : Rank} {shape : Shape r}
-
 
 def tensorSum [Add K] [Zero K]
     (xs : Vector K n) (xmap : Layout shape h(n)) : K := Id.run do
@@ -48,26 +63,6 @@ def tensorScal [Mul K] (a : K)
     (xs : Vector K n) (xmap : Layout shape h(n))
     (_hxmap : xmap.Injective) : Vector K n :=
   Layout.map xmap xs fun _ xi => a * xi
-
-
-/-- Apply `f` to the entries of `xs` selected by the injective layout `xmap`; the other entries are
-unchanged. -/
-def tensorMap (f : K → K)
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (_hxmap : xmap.Injective) : Vector K n :=
-  Layout.map xmap xs fun _ xi => f xi
-
-
-/-- Replace the entries of `xs` selected by the injective layout `xmap` by `f xᵢ yᵢ`, where `yᵢ` is
-the entry of `ys` at the same logical index under `ymap`. The first operand is the destination, as
-in `Buffer.zipWithInPlace`. -/
-def tensorZip (f : K → K → K)
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (_hxmap : xmap.Injective)
-    (ys : Vector K m) (ymap : Layout shape h(m)) : Vector K n :=
-  Layout.map xmap xs fun i xi => f xi (getElem ys (ymap i : Nat) (by
-    simpa using ymap.eval_toScalar_lt i.val i.isLt))
-
 
 /-- Sesquilinear dot product `∑ᵢ star xᵢ * yᵢ`: conjugate-linear in the **first** argument
 (Mathlib's `Inner` convention), so on a complex scalar it is the Hermitian inner product. On a real
@@ -191,3 +186,6 @@ def tensorGemmNew [Add K] [Mul K] [Zero K] [Star K] {an bn : Nat}
   tensorGemm conjA conjB alpha none A amap B bmap (Vector.replicate _ 0)
     (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
     (FinHTupleMap.injective_rowMajorMap _)
+
+end Vector
+end NumLean

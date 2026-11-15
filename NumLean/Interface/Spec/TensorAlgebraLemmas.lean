@@ -1,11 +1,25 @@
 module
 
-public import NumLean.Data.Vector.TensorAlgebra.Core
+public import NumLean.Interface.Spec.TensorAlgebra
 public import NumLean.Interface.Spec.TensorType
 public import NumLean.Interface.Spec.TensorTypeLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType
+
+/-!
+# Lemmas of the `Vector` tensor algebra specifications
+
+The theorems about the definitions of `NumLean/Interface/Spec/TensorAlgebra.lean`: the sums as
+`Finset` sums (`Vector.tensorSum_eq_sum`, `Vector.tensorDot_eq_sum`), the entries of the updates
+(`Vector.getElem_tensorAxpy`, `getElem_tensorScal`, `getElem_tensorMul`, `getElem_tensorGemv`,
+`getElem_tensorGer`, `getElem_tensorGemm`, `getElem_tensorGemvNew`, `getElem_tensorGemmNew`), the
+agreement of the dense-output forms with the in-place ones (`Vector.tensorGemvNew_eq_tensorGemv`,
+`Vector.tensorGemmNew_eq_tensorGemm`), the independence of the conjugation flag for a self-conjugate
+scalar, and the entries at tuple indices (`Vector.getElem_tensorAxpy_eval`, …). The left-fold forms
+are in `NumLean/Interface/Spec/TensorAlgebraFoldl.lean`, the lemmas of `tensorMap` and `tensorZip` in
+`NumLean/Interface/Spec/TensorKernelLemmas.lean`.
+-/
 
 @[expose] public section
 
@@ -15,7 +29,6 @@ open Tensor Classical IndexType
 
 variable {K : Type}
 variable {m n : Nat} {r : Rank} {shape : Shape r}
-
 
 theorem tensorSum_eq_sum [AddCommMonoid K] (xs : Vector K n) (xmap : Layout shape h(n)) :
     tensorSum xs xmap
@@ -68,35 +81,6 @@ theorem getElem_tensorScal [Mul K] (a : K)
     else
       xs[idx] := by
   simp [tensorScal, hxmap]
-
-
-@[simp]
-theorem getElem_tensorMap (f : K → K)
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) (idx : Nat) (hidx : idx < n) :
-    (tensorMap f xs xmap hxmap)[idx]
-    =
-    if _hi : idx ∈ xmap.rangeNat then
-      f xs[idx]
-    else
-      xs[idx] := by
-  simp [tensorMap, hxmap]
-
-
-@[simp]
-theorem getElem_tensorZip (f : K → K → K)
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective)
-    (ys : Vector K m) (ymap : Layout shape h(m))
-    (idx : Nat) (hidx : idx < n) :
-    (tensorZip f xs xmap hxmap ys ymap)[idx]
-    =
-    if hi : idx ∈ xmap.rangeNat then
-      f xs[idx] ys[ymap (xmap.rangeNatInv idx hi)]
-    else
-      xs[idx] := by
-  simp [tensorZip, hxmap]
-
 
 theorem tensorDot_eq_sum [AddCommMonoid K] [Mul K] [Star K]
     (xs : Vector K n) (xmap : Layout shape h(n))
@@ -379,26 +363,6 @@ theorem getElem_tensorScal_eval [Mul K] (a : K)
   simp only [hmem, ↓reduceDIte]
   rfl
 
-theorem getElem_tensorMap_eval (f : K → K)
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) (i : FinHTuple shape) :
-    (tensorMap f xs xmap hxmap)[(xmap i : Nat)] = f xs[xmap i] := by
-  have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
-  rw [getElem_tensorMap]
-  simp only [hmem, ↓reduceDIte]
-  rfl
-
-theorem getElem_tensorZip_eval (f : K → K → K)
-    (xs : Vector K n) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective)
-    (ys : Vector K m) (ymap : Layout shape h(m)) (i : FinHTuple shape) :
-    (tensorZip f xs xmap hxmap ys ymap)[(xmap i : Nat)] = f xs[xmap i] ys[ymap i] := by
-  have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
-  rw [getElem_tensorZip]
-  simp only [hmem, ↓reduceDIte]
-  simp only [FinHTupleMap.rangeNatInv_eval _ _ hxmap]
-  rfl
-
 theorem getElem_tensorMul_eval [Mul K]
     (xs : Vector K n) (xmap : Layout shape h(n))
     (ys : Vector K m) (ymap : Layout shape h(m))
@@ -425,3 +389,5 @@ theorem getElem_tensorGer_eval [Add K] [Mul K] {an xn yn : Nat}
   simp only [hmem, ↓reduceDIte]
   rw [FinHTupleMap.rangeNatInv_eval _ _ hamap]
   rfl
+
+end NumLean.Vector

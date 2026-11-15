@@ -27,7 +27,7 @@ declare -A HAND_KEPT=(
     [NumLean/Data/ArrayType.lean]="omits the Kernel modules (StridedTensorKernel, TensorKernel); the rounding host proofs are Rounding/Internal/Host and Rounding/Internal/ComplexHost"
     [NumLean/Data/Tensor.lean]="lists Tensor.Algebra.* explicitly, omits Tensor.Append and Tensor.ComplexMap"
     [NumLean/Data/Tensor/Algebra.lean]="omits ViewMatMul"
-    [NumLean/Data/Vector.lean]="lists Vector.TensorAlgebra.*, which sit below their own umbrellas, and imports Interface.Spec.* from outside its directory"
+    [NumLean/Data/Vector.lean]="imports Interface.Spec.* from outside its directory"
     [NumLean/Meta/Visualize.lean]="omits Visualize.JavaScript"
 )
 

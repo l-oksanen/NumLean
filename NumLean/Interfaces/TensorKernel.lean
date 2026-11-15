@@ -3,7 +3,8 @@ module
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Interfaces.Kernel.Expr
-public import NumLean.Data.Vector.TensorAlgebra.Lemmas
+public import NumLean.Interface.Spec.TensorAlgebraLemmas
+public import NumLean.Interface.Spec.TensorKernelLemmas
 
 @[expose] public section
 

@@ -5,7 +5,7 @@ public import NumLean.Interfaces.Kernel
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Data.Vector.TensorAlgebra.Foldl
+public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!
 # Complex element-wise maps `Tensor.cmap`, `czipWith`; map-reductions `cmapMax`, `cmapSum`

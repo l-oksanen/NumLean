@@ -5,7 +5,7 @@ public import NumLean.Interfaces.Kernel
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.KernelEntries
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Data.Vector.TensorAlgebra.Foldl
+public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!
 # Element-wise maps `Tensor.map`, `Tensor.zipWith`; map-reductions `Tensor.mapMax`, `mapSum`

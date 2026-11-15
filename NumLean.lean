@@ -94,10 +94,6 @@ public import NumLean.Data.Tensor.View
 public import NumLean.Data.Vector
 public import NumLean.Data.Vector.Algebra
 public import NumLean.Data.Vector.Ops
-public import NumLean.Data.Vector.TensorAlgebra
-public import NumLean.Data.Vector.TensorAlgebra.Core
-public import NumLean.Data.Vector.TensorAlgebra.Foldl
-public import NumLean.Data.Vector.TensorAlgebra.Lemmas
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.HTuple
@@ -135,6 +131,11 @@ public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
 public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Interface.Spec.LayoutMapLemmas
+public import NumLean.Interface.Spec.TensorAlgebra
+public import NumLean.Interface.Spec.TensorAlgebraFoldl
+public import NumLean.Interface.Spec.TensorAlgebraLemmas
+public import NumLean.Interface.Spec.TensorKernel
+public import NumLean.Interface.Spec.TensorKernelLemmas
 public import NumLean.Interface.Spec.TensorScatter
 public import NumLean.Interface.Spec.TensorScatterLemmas
 public import NumLean.Interface.Spec.TensorType

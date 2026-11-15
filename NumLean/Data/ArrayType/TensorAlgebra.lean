@@ -2,13 +2,13 @@ module
 
 public import NumLean.Interfaces.TensorAlgebra
 public import NumLean.Data.ArrayType.StridedTensorAlgebra
-public import NumLean.Data.Vector.TensorAlgebra.Foldl
+public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!
 # `TensorRingOps` for every `ArrayType`
 
 One generic instance serves every storage `Ks` of scalars `K` with `[RingOps K] [Star K]`. The
-operations are the `Vector` specifications of `NumLean/Data/Vector/TensorAlgebra/Core.lean` (the
+operations are the `Vector` specifications of `NumLean/Interface/Spec/TensorAlgebra.lean` (the
 `for_all` loops) run through `Tensor.toVector`/`Tensor.ofVector`, so each refinement equation is
 `Tensor.toVector_ofVector`. The reductions `tensorSum` and `tensorDot` are the `Vector`
 reductions on `Tensor.toVector`; the scalar constants `0` of the accumulators are evaluated once

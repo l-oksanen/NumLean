@@ -247,7 +247,7 @@ The exact lemmas of the tensor kernels sum over the index type, not over `Fin sh
 `FinHTuple cols` with the output index read through `ymap.rangeNatInv idx h`. `getElem_tensorGemm`
 reads the output index through `cmap.rangeNatInv idx h`, splits it into the batch `b` and the entry
 `(i, j)` by `FinHTuple.prodEquiv`, sums over `FinHTuple ks`, and reads a flagged operand with
-`starIf` (`Vector/TensorAlgebra/Lemmas.lean`, `Interfaces/TensorAlgebra.lean`; see
+`starIf` (`Interface/Spec/TensorAlgebraLemmas.lean`, `Interfaces/TensorAlgebra.lean`; see
 [Matrix products](#matrix-products-batch-conjugation-fresh-outputs)). The
 same holds for the summing fields of the rounding classes. Only `tensorDot_id_eq_sum` and
 `tensorDot_id_error_le`, which are stated at the identity layout, and the matrix forms against
@@ -476,7 +476,7 @@ code](#unsafe-views-and-trusted-run-time-code)).
 
 **Laws.** The exact laws are fields of `LawfulTensorRingOps`: `toVector_tensorGemm`,
 `toVector_tensorGemv`, `toVector_tensorGemmNew`, `toVector_tensorGemvNew`, each against the
-`Vector` specification (`Vector.tensorGemm` and so on, `NumLean/Data/Vector/TensorAlgebra/Core.lean`).
+`Vector` specification (`Vector.tensorGemm` and so on, `NumLean/Interface/Spec/TensorAlgebra.lean`).
 The entry lemma is `getElem_tensorGemm` (at a flat index `idx`; `if idx ∈ cmap.rangeNat` then the
 `b i j` formula, else `C[idx]`). The rounding fields are in [What is
 covered](#what-is-covered).

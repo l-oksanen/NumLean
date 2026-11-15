@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Data.Vector.TensorAlgebra.Lemmas
+public import NumLean.Interface.Spec.TensorAlgebraLemmas
+public import NumLean.Interface.Spec.TensorKernelLemmas
 
 @[expose] public section
 
@@ -15,7 +16,9 @@ specifications use (no `CommRing`), so that rounding bounds for a left-to-right 
 The bridges between sums over the enumeration and sums over the index type `FinHTuple shape` are
 `FinHTuple.sum_map_entries_ofEntry` and `FinHTuple.length_entries_zeroRange`
 (`Loop/HTupleRangeLemmas.lean`); the entries of the elementwise kernels at tuple indices are
-`getElem_tensor*_eval` (`Lemmas.lean`).
+`getElem_tensor*_eval` (`NumLean/Interface/Spec/TensorAlgebraLemmas.lean` and
+`NumLean/Interface/Spec/TensorKernelLemmas.lean`). The definitions are in
+`NumLean/Interface/Spec/TensorAlgebra.lean`.
 -/
 
 namespace NumLean

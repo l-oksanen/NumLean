@@ -702,6 +702,18 @@ Workflow-step-build: changed
   `getElem_tensorScatterAdd` and `tensorScatterAddAt_eq_initial_add_contributionSum` is an auxiliary `_proof_N` lemma of the
   lemma file now, not the one of `tensorScatterAddAt` (same statement; the new aux lemmas are per module).
 
+- **`Data/Vector/TensorAlgebra/**` moves to `Interface/Spec/` (A14).** `Core.lean` is cut into `Spec/TensorAlgebra.lean` (the
+  definitions `tensorSum`, `tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorDot`, `tensorMul`, `tensorGemv`, `tensorGer`,
+  `tensorGemm`, `tensorGemvNew`, `tensorGemmNew`) and `Spec/TensorKernel.lean` (`tensorMap`, `tensorZip`, the specification of the
+  kernel-map classes); `Lemmas.lean` into `Spec/TensorAlgebraLemmas.lean` and `Spec/TensorKernelLemmas.lean` (`getElem_tensorMap`,
+  `getElem_tensorZip` and their `_eval` forms); `Foldl.lean` moves whole to `Spec/TensorAlgebraFoldl.lean`. It stays a separate
+  tier-2 file: with it, `TensorAlgebraLemmas` would have about 530 lines. `TensorAlgebraFoldl` imports both lemma files, so its
+  importers (the rounding host proofs and the tensor kernels) keep the closure of the old `Foldl`. The umbrella
+  `Data/Vector/TensorAlgebra.lean` and the directory are deleted, and `Data/Vector.lean` imports the five modules; its
+  `HAND_KEPT` entry now says that it imports `Interface.Spec.*` from outside its directory.
+  The declaration dump is identical except for auxiliary `_proof_N` lemmas: `tensorMap`, `tensorZip` and `getElem_tensorMap_eval`
+  now have their own (they reused `tensorAxpy._proof_N` and `tensorSum_eq_sum._proof_N` within the old module); same statements.
+
 
 ## Phase 5: `Kernel/` and `Tensor/`
 

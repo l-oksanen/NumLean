@@ -2,7 +2,7 @@ module
 
 public import NumLean.Data.Tensor.Basic
 public import NumLean.Data.Tensor.Reshape
-public import NumLean.Data.Vector.TensorAlgebra.Foldl
+public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!
 # Entries of the element-wise kernels, for every kernel class

@@ -3,7 +3,8 @@ module
 public import NumLean.Interfaces.ComplexTensorKernel
 public import NumLean.Interfaces.TensorKernel
 public import NumLean.Data.ArrayType.StridedTensorKernel
-public import NumLean.Data.Vector.TensorAlgebra.Lemmas
+public import NumLean.Interface.Spec.TensorAlgebraLemmas
+public import NumLean.Interface.Spec.TensorKernelLemmas
 
 /-!
 # `TensorKernelOps` and `ComplexTensorKernelOps` for every `ArrayType`
