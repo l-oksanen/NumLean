@@ -29,9 +29,6 @@ configurations in Lake v4.35.0, so it can also go on individual `lean_lib`/`lean
     x86-64 CPU with FMA3 (Haswell, 2013, or newer) and stop with an illegal instruction elsewhere.
   - The flags are for x86-64; other architectures are out of scope.
 
-How to check that a kernel compiles as intended (IR assertions, the C checker, the C-baseline
-harness) is in [`ai/skills/lean-performance/codegen-checks.md`](../../ai/skills/lean-performance/codegen-checks.md).
-
 ## Storage
 
 Numerical arrays are packed bytes with a logical array view. The design and its measurements are in

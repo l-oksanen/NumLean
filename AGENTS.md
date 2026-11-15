@@ -4,9 +4,14 @@ A map of `NumLean/`: one line for every folder and for every tier-1 file, with t
 (which are not tiered) listed like tier-1 files, and with folder lines only for `Mathlib/`, whose paths mirror
 Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.
 
-This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.
+The tree is generated from module docstrings; the hand-written sections (`## Conventions`) are kept in
+`scripts/lint-layout.sh`. This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.
 The naming convention and the layout (the three tiers: tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives,
 tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`.
+
+## Conventions
+
+- Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
 
 ## Tree
 

@@ -6,6 +6,8 @@
 #   scripts/lint-layout.sh           print the report (parts 1 to 4 below); one more line when
 #                                    `AGENTS.md` differs from the generated text
 #   scripts/lint-layout.sh --agents  print the content of `AGENTS.md`: `scripts/lint-layout.sh --agents > AGENTS.md`
+#                                    (the tree is generated from module docstrings; the hand-written
+#                                    `## Conventions` section is a heredoc in `agents_text()` below)
 #
 # Tiers of the files of `NumLean/`.
 #
@@ -42,7 +44,7 @@
 #      and the tier-1 total of the library.
 #
 # `--agents` prints the file map `AGENTS.md`, in `LC_ALL=C` order, with the tier rules above:
-#   * a fixed header;
+#   * a fixed header, then the hand-written `## Conventions` section (a heredoc in `agents_text()`);
 #   * the tree of `NumLean/`: one line for every folder, subfolders and `Internal/` included, then
 #     (indented below it) the files of the folder that are listed. The text of a folder line is the
 #     description (below) of the module docstring of its umbrella or namesake `Foo.lean` (next to the
@@ -345,9 +347,16 @@ sub agents_text {
     $out .= "A map of `NumLean/`: one line for every folder and for every tier-1 file, with the files of `Meta/` and `Tactic/`\n";
     $out .= "(which are not tiered) listed like tier-1 files, and with folder lines only for `Mathlib/`, whose paths mirror\n";
     $out .= "Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.\n\n";
-    $out .= "This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.\n";
+    $out .= "The tree is generated from module docstrings; the hand-written sections (`## Conventions`) are kept in\n";
+    $out .= "`scripts/lint-layout.sh`. This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.\n";
     $out .= "The naming convention and the layout (the three tiers: tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives,\n";
     $out .= "tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`.\n\n";
+    $out .= <<EOT;
+## Conventions
+
+- Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
+
+EOT
     $out .= "## Tree\n\n";
 
     my $walk;
