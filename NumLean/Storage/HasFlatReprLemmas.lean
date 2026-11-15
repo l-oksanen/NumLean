@@ -3,8 +3,6 @@ module
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Tactic.TBounds
 
-@[expose] public section
-
 /-!
 # Lemmas of `HasFlatRepr`
 
@@ -15,6 +13,8 @@ extensionality of values and storages (`HasFlatRepr.ext`, `HasFlatRepr.array_ext
 `HasFlatRepr.block_le_size_ofFn`) and the elements read after an update (`HasFlatRepr.get_set_eq`,
 `HasFlatRepr.get_push_lt`, `HasFlatRepr.get_ofFn`, …).
 -/
+
+@[expose] public section
 
 namespace NumLean
 

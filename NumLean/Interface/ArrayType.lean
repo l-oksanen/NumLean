@@ -2,8 +2,6 @@ module
 
 public import NumLean.Mathlib.Data.Nat.Block
 
-@[expose] public section
-
 /-!
 # `ArrayType`: unsized array storage
 
@@ -33,6 +31,8 @@ observable side effects (counters, queue profiling) must route the operands thro
 example an `IO.Ref`, to fix the evaluation point. In-place updates happen only when the value is
 exclusive at its last use.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

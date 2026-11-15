@@ -6,8 +6,6 @@ public import NumLean.Algebra.Bridge.Ring
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
-@[expose] public section
-
 /-!
 # `TensorRingOps`: tensor algebra operations
 
@@ -18,7 +16,11 @@ signatures; the laws are stated against the `Vector` specifications through `Ten
 `tensorGemvNew` and `tensorGemmNew` are the products into a fresh dense output (the row-major tensor
 of the product, entry `b i j` at `toFin (b.prod (i.prod j))`), with no destination and no output
 layout: the instance allocates the output itself, so it never has to fill it first.
+The entry-wise lemmas (`getElem_tensor*`, the conjugation and `New` lemmas, the finite-sum forms) are
+in `NumLean/Interface/TensorAlgebraLemmas.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -2,8 +2,6 @@ module
 
 public import NumLean.Storage.ByteRepr
 
-@[expose] public section
-
 /-!
 # Lemmas of `ByteRepr`
 
@@ -13,6 +11,8 @@ The theorems about the class `ByteRepr` of `NumLean/Storage/ByteRepr.lean`: the 
 (`ByteRepr.roundUp_zero_right`, `ByteRepr.le_roundUp`, `ByteRepr.roundUp_lt`,
 `ByteRepr.roundUp_le_add`, `ByteRepr.dvd_roundUp`, `ByteRepr.roundUp_of_dvd`).
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -6,8 +6,6 @@ public import NumLean.Interfaces.Kernel.Expr
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
-@[expose] public section
-
 /-!
 Interfaces for element-wise maps and map-reductions over tensors of real scalars
 `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a backend can run each one as a
@@ -29,6 +27,8 @@ operand through an injective layout (the other entries are unchanged), like `ten
 `tensorMul`. The reductions are map-then-reduce over one input; there are two: a maximum and a
 sum.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

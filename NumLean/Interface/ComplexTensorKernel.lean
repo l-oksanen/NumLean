@@ -6,8 +6,6 @@ public import NumLean.Interfaces.Kernel.ComplexExpr
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
-@[expose] public section
-
 /-!
 Interfaces for element-wise maps and map-reductions over tensors of complex scalars
 `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a backend can run each one as a
@@ -30,6 +28,8 @@ its `exp`, `sin`, … are not the host's.
 The methods take the same layouts as `TensorKernelOps`: the map and zip write into the first
 operand through an injective layout, the reductions are map-then-reduce over one input.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

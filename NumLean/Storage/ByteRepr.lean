@@ -2,8 +2,6 @@ module
 
 public import Init.Data.ByteArray
 
-@[expose] public section
-
 /-!
 # `ByteRepr`: fixed-size byte encodings of values
 
@@ -50,6 +48,8 @@ builder `ByteRepr.ofEquiv` (an encoding through a left inverse of an encoded typ
   accessors they use are in `NumLean/Data/ByteRepr/Native.lean`, with their lemmas in
   `NumLean/Storage/Internal/NativeLemmas.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

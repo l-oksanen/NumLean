@@ -2,8 +2,6 @@ module
 
 public import NumLean.Interface.ArrayType
 
-@[expose] public section
-
 /-!
 # Lemmas of `ArrayType`
 
@@ -15,6 +13,8 @@ the sizes of the updates (`ArrayType.size_set`, `ArrayType.size_push`, …) and 
 an update (`ArrayType.get_set_eq`, `ArrayType.get_push`, `ArrayType.get_copyRange`, …). The instance
 on `Array K` is in `NumLean/Interface/Host/Internal/Array.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -4,8 +4,6 @@ public import NumLean.Interface.Spec.TensorScatter
 public import NumLean.Interface.Spec.TensorScatterLemmas
 public import NumLean.Data.Tensor.Basic
 
-@[expose] public section
-
 /-!
 # `TensorScatterAddOps`: ordered scatter-add
 
@@ -16,6 +14,8 @@ states that `Tensor.toVector` of the result is the specification `Vector.tensorS
 `NumLean/Interface/Spec/TensorScatter.lean` (laws in
 `NumLean/Interface/Spec/TensorScatterLemmas.lean`); the law is a simp lemma.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

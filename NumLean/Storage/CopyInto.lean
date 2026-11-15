@@ -3,8 +3,6 @@ module
 public import NumLean.Scalar.RCOps
 public import NumLean.Meta.HierarchyGraph
 
-@[expose] public section
-
 /-!
 # `CopyInto`: in-place copy
 
@@ -12,6 +10,8 @@ public import NumLean.Meta.HierarchyGraph
 unique. The law `copyInto_eq : copyInto x dst = x` is a field of the class, since it holds for every
 instance, floats included. `CopyInto.byValue` is the plain implementation.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

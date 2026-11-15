@@ -5,8 +5,6 @@ public import Init.Data.Vector.Lemmas
 public import Init.Data.Vector.OfFn
 public import Init.Data.Vector.Zip
 
-@[expose] public section
-
 /-!
 # `SetElem`: functional element update
 
@@ -22,6 +20,8 @@ elsewhere (`getElem_setElem_eq`, `getElem_setElem_ne`).
 
 This file imports only `Lean` and `Init`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

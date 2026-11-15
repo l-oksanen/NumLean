@@ -4,8 +4,6 @@ public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Internal.Array
 
-@[expose] public section
-
 /-!
 # `HasFlatRepr`: flat scalar storage of a type
 
@@ -35,6 +33,8 @@ uses it. The other instances and builders are in other files:
 * `NumLean/Storage/Internal/HasFlatReprDeriving.lean`: the instance of `Unit` and the handler
   `deriving HasFlatRepr` of structures.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

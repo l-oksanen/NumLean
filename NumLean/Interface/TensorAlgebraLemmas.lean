@@ -2,8 +2,6 @@ module
 
 public import NumLean.Interface.TensorAlgebra
 
-@[expose] public section
-
 /-!
 # Entry lemmas of `TensorRingOps`
 
@@ -14,6 +12,8 @@ The entry-wise lemmas of the tensor algebra classes of `NumLean/Interface/Tensor
 `CommRing`, `tensorSum_eq_sum`, `tensorDot_eq_sum`, `tensorDot_id_eq_sum` and
 `getElem_tensorGemv`, `getElem_tensorGemm`, `getElem_tensorGemvNew`, `getElem_tensorGemmNew`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

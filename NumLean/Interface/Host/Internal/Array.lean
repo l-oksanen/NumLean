@@ -3,8 +3,6 @@ module
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 
-@[expose] public section
-
 /-!
 # The `ArrayType` instance of `Array`
 
@@ -15,6 +13,8 @@ public import NumLean.Interface.ArrayTypeLemmas
 `NumLean/Interface/ArrayType.lean`; the lemmas of the class are in
 `NumLean/Interface/ArrayTypeLemmas.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

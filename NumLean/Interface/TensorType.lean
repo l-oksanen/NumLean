@@ -9,8 +9,6 @@ public import NumLean.Index.ShapeLemmas
 public import NumLean.Interface.Spec.TensorType
 public import NumLean.Interface.Spec.TensorTypeLemmas
 
-@[expose] public section
-
 /-!
 # `TensorType`: moving data around in tensors
 
@@ -22,6 +20,8 @@ states its `Tensor.toVector` against the specification of `NumLean/Interface/Spe
 (laws in `NumLean/Interface/Spec/TensorTypeLemmas.lean`). The algebraic operations are the classes
 of `NumLean/Interface/TensorAlgebra.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

@@ -3,8 +3,6 @@ module
 public import NumLean.Storage.ByteRepr
 public import NumLean.Data.ByteRepr.Native
 
-@[expose] public section
-
 /-!
 # Element access of `ByteRepr`
 
@@ -15,6 +13,8 @@ index, with their `unsafe` implementations (`ByteRepr.ureadElemImpl`, …) and t
 definitions use `Nat` offsets; the implementations compute the offsets in `USize` (see the section
 below for why that is sound). It serves the class `ByteRepr` in `NumLean/Storage/ByteRepr.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

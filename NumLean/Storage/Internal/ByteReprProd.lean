@@ -3,8 +3,6 @@ module
 public import NumLean.Storage.ByteRepr
 public import NumLean.Storage.ByteReprLemmas
 
-@[expose] public section
-
 /-!
 # The `ByteRepr` encoding of products
 
@@ -16,6 +14,8 @@ the `USize` fast paths with their `unsafe` implementations (`ByteRepr.prodUread`
 `ByteRepr (X × Y)`. It serves the class `ByteRepr` in `NumLean/Storage/ByteRepr.lean`; the lemmas it
 uses are in `NumLean/Storage/ByteReprLemmas.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 

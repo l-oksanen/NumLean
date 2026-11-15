@@ -3,8 +3,6 @@ module
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
-@[expose] public section
-
 /-!
 # Loop shapes of the `Vector` tensor kernels
 
@@ -20,6 +18,8 @@ The bridges between sums over the enumeration and sums over the index type `FinH
 `NumLean/Interface/Spec/TensorKernelLemmas.lean`). The definitions are in
 `NumLean/Interface/Spec/TensorAlgebra.lean`.
 -/
+
+@[expose] public section
 
 namespace NumLean
 
