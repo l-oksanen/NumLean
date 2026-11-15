@@ -436,6 +436,9 @@ Workflow-step-build: changed
 - **The `h(..)`/`hp(..)` notation is cut from `Index/HTuple.lean` into `Index/HTupleNotation.lean`.** With the notation
   in, `Index/HTuple.lean` had 370 lines (rule 1: about 300); without it 307 (including its docstring). The notation file is tier 1 (it is
   notation, rule 1) and every former importer of `Data/HTuple/Basic.lean` imports it.
+- **`HTuple.Index.toFin_ofFin` stays in tier 1 with its proof (about 22 lines; exception to rule 2).** The tier-1
+  `equivFin` uses it, and `ofFin`/`toFin` are recursive, so an `Internal` theorem of the same name could not state it
+  (the Phase 1 limit note). It is under Phase 7's 25-line lint threshold.
 - **`HTuple.pushTo`, `pushAllTo` and their `*Rec` functions** (run-time descriptor helpers of the native kernels) are in
   `Index/Internal/Descriptor.lean`; they are not part of the contract of `HTuple`.
 - **`joinEquiv`** is in `Index/HTupleLemmas.lean` (its proof uses `join_split`, `split_join`).
@@ -583,8 +586,10 @@ Loop/
   small-tensor FEM 3, P2P 2, none with a violation), and `Benchmarks.ForAllBenchmark` and
   `Benchmarks.FloatArrayTensorBenchmark` build. The declaration dumps taken at each step (name, type and, for
   definitions, value and attributes) were identical before and after, apart from auxiliary `match_N`/`eq_N`/`_proof_N`
-  names (see `### Phase 3 decisions`); the steps s1, s3 and s10 took none, and s5 to s13 compared the import closures of
-  all modules before and after.
+  names (see `### Phase 3 decisions`); s1, s3, s10 and s12 took none (whole-file moves or whole-declaration cuts), and
+  s14 (module docstrings only) and s15 (no Lean file changed) needed none. The import closures of all modules were
+  compared before and after in s5, s6, s7, s8, s9, s11 and s13; s10 and s12 rewrote importers with `sed` and checked
+  them with targeted `lake build`s instead.
 
 ## Phase 4: `Storage/` and `Interface/`
 
