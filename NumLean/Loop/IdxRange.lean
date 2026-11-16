@@ -9,6 +9,12 @@ public import NumLean.Tactic.IdxBounds
 /-!
 # Loops over integer index ranges
 
+Two forms of `for_all`/`for_all_fast` over an integer range `a...b` hand out indices of `[lo, hi)` (the type's
+bounds and the range's are written separately and must agree): form 1 with a machine-integer binder and a fits
+proof found statically, form 2 with an `Idx` binder and one run-time check.
+
+## Form 1: `(i : Idx64 lo hi)`, `(i : Idx32 lo hi)`
+
 `for_all (i : Idx64 lo hi) in lo...hi do body` (and `for_all_fast`, and `Idx32`) is a loop with a machine
 counter that hands out the machine-integer index `i : Idx64 lo hi`:
 
@@ -32,7 +38,35 @@ The range `IdxOf.rcoInt64 lo hi` is `Int64.ofInt lo...Int64.ofInt (max lo hi)`: 
 that a range with `hi < lo` is empty even when `lo` does not fit the width (only `-2^63 ≤ lo` and
 `hi < 2^63` are required, not `lo ≤ hi`); `IdxOf.mem_rcoInt64` is the membership in `[lo, hi)`.
 
-The binder `(i : Idx lo hi)` (over `Int`) is not handled here.
+## Form 2: `(i : Idx lo hi)`
+
+`for_all (i : Idx lo hi) in a...b do body` (and `for_all_fast`) checks once, at run time, whether the range fits
+`Int64`, and runs the body, written once, at the representation that fits:
+
+```
+if hfits : -2^63 ≤ (a : Int) ∧ (b : Int) < 2^63 then
+  for_all h : j in IdxOf.rcoInt64 a b do        -- machine counter
+    let i : Idx64 lo hi := ⟨j, IdxOf.mem_rcoInt64 hfits h⟩
+    body
+else
+  for_all h : k in (a...b : Std.Rco Int) do     -- the specification-level `Int` loop
+    let i : Idx lo hi := ⟨k, h.1, h.2⟩
+    body
+```
+
+The mutable variables of the loop are updated in both branches. The contract:
+
+* the body must elaborate with `i : Idx64 lo hi` and with `i : Idx lo hi`. `x[i]`, `x[i + 1]`, `x[i - 1]` and
+  `x[i + k]` with `k : Nat` do (both types have the raw indices and the `Nat` shifts); `x[n.toInt64 - 1 - i]`
+  does not (there is no `Int64 - Idx`): it is a form-1 body;
+* the size hypothesis the machine branch supplies is `hfits`, the fits of `[a, b)`, so the bounds of reads up
+  to `b` are proved (`x[i + 1]` reads at most at `b ≤ 2^63 - 1`). A body that reads further past `b` (`x[i + 2]`
+  on `Float^[n + 2]` over `0...n`, where `i + 2` wraps at `b = 2^63 - 1`, or `x[i + k]` for a variable `k`)
+  needs a hypothesis in scope (`hn : n + 2 < 2^63`, `hk : n + k < 2^63`), and is then also a form-1 body;
+* a named membership proof (`for_all h : (i : Idx lo hi) in …`) is rejected: its type differs between the
+  branches;
+* the check is ordinary code (`Int` comparisons on the bounds, once per loop), and both branches are ordinary
+  loops: no new trusted code (the grep of "Trusted run-time code" in `AGENTS.md` is unchanged).
 -/
 
 @[expose] public section
@@ -111,6 +145,31 @@ macro_rules
               | fail $msg
           let $i:ident : $t := ⟨$j, $mem:ident $hfits $h'⟩
           do $body)
+
+/-- Form 2, the binder `(i : Idx lo hi)` of `for_all`/`for_all_fast` over `a...b`: one run-time check whether
+`[a, b)` fits `Int64`; then the loop over `IdxOf.rcoInt64 a b` with `i : Idx64 lo hi` and `hfits` in the body's
+context, else the loop over `(a...b : Std.Rco Int)` with `i : Idx lo hi`. The body is the same syntax in both
+branches. A named membership proof is rejected. Declared after the form-1 rule and `expandDoForAll`, so it is
+tried first; any other binder falls through to them. -/
+macro_rules
+  | `(doForAll| $kw:forAllKeyword $[$h? : ]? ($i:ident : $t) in $xs do $body) => do
+      let `(Idx $lo $hi) := t | Macro.throwUnsupported
+      let `($a...$b) := xs | Macro.throwUnsupported
+      if let some h := h? then
+        Macro.throwErrorAt h "a `for_all` loop with the binder `(i : Idx lo hi)` cannot name its membership \
+          proof: the loop runs over `Int64` or over `Int`, and the proof has a different type in each; the bounds \
+          of `i` are found by `get_elem_tactic` without it"
+      let j : Ident := ⟨← `(j)⟩
+      let h' : Ident := ⟨← `(h)⟩
+      let hfits := mkIdent `hfits
+      `(doElem| if $hfits:ident : -2^63 ≤ ($a : Int) ∧ ($b : Int) < 2^63 then
+          $kw:forAllKeyword $h' : $j:ident in IdxOf.rcoInt64 $a $b do
+            let $i:ident : Idx64 $lo $hi := ⟨$j, IdxOf.mem_rcoInt64 $hfits $h'⟩
+            do $body
+        else
+          $kw:forAllKeyword $h' : $j:ident in ($a...$b : Std.Rco Int) do
+            let $i:ident : Idx $lo $hi := ⟨$j, ($h').1, ($h').2⟩
+            do $body)
 
 end Meta.ForAll
 

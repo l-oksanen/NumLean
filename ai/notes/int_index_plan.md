@@ -513,6 +513,33 @@ and `Int.ofNat` of the bounds. With `for_all_fast`, mutable variables of a state
 initialised by numerals need a type annotation (`let mut count : Nat := 0`), as in the existing `for_all_fast`
 tests over `UInt64` (the `MProd` instance search runs before the numeral defaults).
 
+**s4: form 2, `for_all (i : Idx lo hi) in a...b` (`Loop/IdxRange.lean`).** Spelling:
+`for_all (i : Idx lo hi) in a...b do body` and `for_all_fast`; a named membership `h :` is rejected with an
+error (its type differs between the branches). A `macro_rules` (declared after the form-1 rule, so tried first;
+other binders fall through) expands it to a do-level
+`if hfits : -2^63 ≤ (a : Int) ∧ (b : Int) < 2^63 then` (loop over `IdxOf.rcoInt64 a b` with
+`let i : Idx64 lo hi := ⟨j, IdxOf.mem_rcoInt64 hfits h⟩`) `else` (loop over `(a...b : Std.Rco Int)`, the
+`instRcoNativeStepInt` loop and the specification-level form, with `let i : Idx lo hi := ⟨k, h.1, h.2⟩`), the
+body syntax duplicated in both branches; the check runs once per loop and the mutable variables are updated in
+both. *Contract:* the body must elaborate with `i : Idx64 lo hi` and with `i : Idx lo hi`: `x[i]`, `x[i ± 1]`,
+`x[i + k]` (`k : Nat`) typecheck at both, `x[n.toInt64 - 1 - i]` does not (a form-1 body). The machine branch
+gets only `hfits`, the fits of `[a, b)`: reads up to `b` (`x[i + 1]`, `x[i - 1]` on `Float^[Idx (-1) (n + 1)]`)
+need no hypothesis; reads further past `b` (`x[i + 2]` on `Float^[n + 2]`, `x[i + k]` for a variable `k`)
+need one in scope (`hk : n + k < 2^63`), like form 1. Tests (`Tests/Loop/IdxForAll.lean`, section `Form2`): the
+three-point stencil on `Float^[Idx (-1) (n + 1)]` and a sum of squares on `Float^[n]`, with no size hypothesis
+and no proof term, bit-for-bit equal to form 1 and to `Fin`; `for_all_fast` with two mutable variables and
+`x[i + k]`; the range `Idx (2^63) (2^63 + 3)`, which does not fit, run through the `Int` branch (`#guard`);
+`fail_if_success` on the body `x[n.toInt64 - 1 - i]` and on a named membership. IR (`Tests/IR/IdxIR.lean`,
+`reduceSqForm2`): the family has two specialised `foldRcoNativeLoop` copies; the machine one (`Int64.decLt`)
+has a `u64` counter, an unboxed `float` accumulator, passes `assertHotPath` with nothing allowed and has no
+`Int` operation; the `Int` one (`Int.decLt`, `Int.add`, `Int.toNat`) is separate. The check itself
+(`Int.decLe`/`Int.decLt` against `∓2^63`, partly folded into initialisation constants) is in the function
+body, once per call.
+
+Trusted code: `check_trusted` does not exist in this repository; the grep of "Trusted run-time code" in
+`AGENTS.md`, `grep -rn 'unsafe\|implemented_by\|lcProof\|@\[extern' NumLean`, gives 406 lines before and after
+s4 (and at s1–s3): no new trusted code.
+
 ## Phase 4: documentation and the report on replacing `Fin n`
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.

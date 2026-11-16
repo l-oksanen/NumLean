@@ -182,4 +182,52 @@ run_meta do
   for s in ["Int.toNat", "Int.sub", "Int.add", "Int64.toInt"] do
     if (← countIn decl s) != 0 then throwError "{decl}: unexpected `{s}`"
 
+/-! ### (e) Form 2: `for_all (i : Idx 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
+
+A read-only reduction on `Float64^[n]`. The body is elaborated twice, so the family has two specialised copies
+of `foldRcoNativeLoop`:
+
+* the machine copy (`Int64.decLt`, `Int64.add`): a `u64` counter, the `Float` accumulator unboxed, a read is
+  `UInt64.toNat` of the index and one `ureadFloat`; no `Int` operation, no allocation, nothing of the hot-path
+  preset;
+* the `Int` copy (`Int.decLt`, `Int.add`, `Int.toNat`), the specification-level loop taken when the range does
+  not fit `Int64`.
+
+The run-time check (`Int.decLe`/`Int.decLt` of the bounds against `∓2^63`) is in the function body, once per
+call. -/
+
+set_option backward.do.legacy false in
+/-- The sum of squares as a form-2 loop. -/
+@[noinline] def reduceSqForm2 (n : Nat) (x : @& Float64^[n]) : Float64 := Id.run do
+  let mut s : Float64 := 0
+  for_all (i : Idx 0 n) in 0...n do
+    s := s + x[i] * x[i]
+  return s
+
+run_meta do
+  let decl := ``reduceSqForm2
+  let loops := (← irDeclsOfFamily decl (boxed := false) (closed := false)).filter fun d =>
+    containsStr d.name.toString "foldRcoNativeLoop"
+  let mut machine := #[]
+  let mut intLoops := #[]
+  for d in loops do
+    let ir ← irOf d.name
+    if containsStr ir "Int64.decLt" then machine := machine.push (d.name, ir)
+    else if containsStr ir "Int.decLt" then intLoops := intLoops.push (d.name, ir)
+  -- Two separate loops: the machine copy and the `Int` copy.
+  if machine.isEmpty || intLoops.isEmpty then
+    throwError "{decl}: expected a machine loop and an Int loop in the family, got {loops.map (·.name)}"
+  for (name, _) in machine do
+    assertHotPath name (family := false)
+    assertIRLacks name intNeedles
+  let machineIR := machine.foldl (init := "") fun acc (_, ir) => acc ++ ir
+  for s in [": u64 := Int64.add", ": float := Float.add", "UInt64.toNat", "NumLean.Bytes.ureadFloat"] do
+    unless containsStr machineIR s do throwError "{decl}: the machine loop lacks `{s}`:\n{machineIR}"
+  -- The `Int` loop steps an `Int` counter and reads at `Int.toNat` of it.
+  let intIR := intLoops.foldl (init := "") fun acc (_, ir) => acc ++ ir
+  for s in ["Int.add", "Int.toNat", "NumLean.Bytes.ureadFloat"] do
+    unless containsStr intIR s do throwError "{decl}: the Int loop lacks `{s}`:\n{intIR}"
+  -- No float boxing, closure or constructor anywhere in the family.
+  assertHotPath decl
+
 end NumLean.Tests.IdxIR

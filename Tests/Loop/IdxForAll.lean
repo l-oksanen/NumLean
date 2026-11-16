@@ -245,4 +245,106 @@ def grid : Float^[5, 6] := Tensor.ofFn fun (i, j) => (i.val * 7 + j.val * j.val)
 
 end Agreement
 
+/-! ### Form 2: `for_all (i : Idx lo hi)`, one run-time check
+
+The body is written once and runs at `Idx64` when the range fits `Int64`, at `Idx` (over `Int`) otherwise. No
+size hypothesis and no proof term. -/
+
+section Form2
+
+/-- The three-point stencil, with no size hypothesis. -/
+def stencilIdx (n : Nat) (x : Float^[Idx (-1) (n + 1)]) : Float^[n] := Id.run do
+  let mut y : Float^[n] := Tensor.replicate 0
+  for_all (i : Idx 0 n) in 0...n do
+    y := setElem y i (x[i - 1] - 2 * x[i] + x[i + 1])
+  return y
+
+/-- A read-only reduction on `Float^[n]`. -/
+def sumSq (n : Nat) (x : Float^[n]) : Float := Id.run do
+  let mut s : Float := 0
+  for_all (i : Idx 0 n) in 0...n do
+    s := s + x[i] * x[i]
+  return s
+
+/-- The same in form 1, and over `Fin`. -/
+def sumSqIdx64 (n : Nat) (hn : n < 2^63) (x : Float^[n]) : Float := Id.run do
+  let mut s : Float := 0
+  for_all (i : Idx64 0 n) in 0...n do
+    s := s + x[i] * x[i]
+  return s
+
+def sumSqFin (n : Nat) (x : Float^[n]) : Float := Id.run do
+  let mut s : Float := 0
+  for_all (k : Fin n) in 0...n do
+    s := s + x[k] * x[k]
+  return s
+
+/-- `for_all_fast` with two mutable variables, and a read at `i + k` with `k : Nat`. The read is past the end
+of the range, so the machine branch needs the hypothesis `hk` (`i + k` wraps for large `k`); the `Int` branch
+needs none. -/
+def sumShiftCount (n k : Nat) (hk : n + k < 2^63) (x : Float^[Idx 0 (n + k)]) : Float × Nat := Id.run do
+  let mut s : Float := 0
+  let mut count : Nat := 0
+  for_all_fast (i : Idx 0 n) in 0...n do
+    s := s + x[i + k]
+    count := count + 1
+  return (s, count)
+
+def sumShiftCountFin (n k : Nat) (x : Float^[Idx 0 (n + k)]) : Float × Nat := Id.run do
+  let mut s : Float := 0
+  let mut count : Nat := 0
+  for_all_fast (j : Fin n) in 0...n do
+    s := s + x[((j.val + k : Nat) : Int)]
+    count := count + 1
+  return (s, count)
+
+def shifted : Float^[Idx 0 9] := Tensor.ofFn fun k => (k : Int).toNat.toFloat * 1.5 - 2
+
+#guard sameVec (stencilIdx 5 ghost) (stencil 5 (by decide) ghost)
+#guard sameVec (stencilIdx 5 ghost) (stencilFin 5 ghost)
+#guard (sumSq 7 vec7).toBits == (sumSqIdx64 7 (by decide) vec7).toBits
+#guard (sumSq 7 vec7).toBits == (sumSqFin 7 vec7).toBits
+#guard sumShiftCount 6 3 (by decide) shifted == sumShiftCountFin 6 3 shifted
+#guard (sumShiftCount 6 3 (by decide) shifted).2 == 6
+#guard sumSq 0 (Tensor.replicate 0) == 0
+
+/-- A range that does not fit `Int64`: the loop runs over `Int` at run time (the body also elaborates at
+`Idx64 (2^63) (2^63 + 3)`, a type with no value). The entries are `1, 2, 3`. -/
+def big : Float^[Idx (2^63) (2^63 + 3)] := Tensor.ofFn fun k => ((k : Int) - 2^63).toNat.toFloat + 1
+
+def sumBig : Float × Nat := Id.run do
+  let mut s : Float := 0
+  let mut count : Nat := 0
+  for_all (i : Idx (2^63) (2^63 + 3)) in (2^63)...(2^63 + 3) do
+    s := s + big[i]
+    count := count + 1
+  return (s, count)
+
+#guard sumBig = (6, 3)
+
+-- A body that elaborates at `Idx` but not at `Idx64`: `n.toInt64 - 1 - i` needs `i : Int64`. It is a form-1
+-- body. The variables are unused because the failing elaboration is discarded.
+set_option linter.unusedVariables false in
+example (n : Nat) (x : Float^[n]) : True := by
+  fail_if_success
+    have : Float := Id.run do
+      let mut s : Float := 0
+      for_all (i : Idx 0 n) in 0...n do
+        s := s + x[n.toInt64 - 1 - i]
+      return s
+  trivial
+
+-- A named membership proof is rejected.
+set_option linter.unusedVariables false in
+example (n : Nat) (x : Float^[n]) : True := by
+  fail_if_success
+    have : Float := Id.run do
+      let mut s : Float := 0
+      for_all h : (i : Idx 0 n) in 0...n do
+        s := s + x[i]
+      return s
+  trivial
+
+end Form2
+
 end NumLean.Tests.IdxForAll
