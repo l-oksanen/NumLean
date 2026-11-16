@@ -1,5 +1,7 @@
 # Special functions step 3: faithful `exp` and `log` (2026-10-23)
 
+Workflow-archived: 2026-11-16, obsolete: never run (PR #13 closed); special functions live in LeanSpecialFunctions.
+
 Step 3 of the special-functions experiment (Tomáš, 2026-10-22). Step 1 was NumLean's C2 (exactness
 toolkit, merged as PR #9); step 2 was the proved polynomial checker in `~/Documents/LeanSpecialFunctions`
 (PR #1 there, verdict **go**). Decided on 2026-10-22: LeanSpecialFunctions merges into NumLean, so this

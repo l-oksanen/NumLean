@@ -1,5 +1,7 @@
 # GradBench primal programs as NumLean examples
 
+Workflow-archived: 2026-11-16, obsolete: never run (PR #1 closed); AD work moved to NumLeanAD.
+
 Workflow-allowed-paths: Tests/GradBench/, Tests.lean
 
 ## Goal

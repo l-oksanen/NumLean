@@ -1,5 +1,7 @@
 # NumLean gaps for a verified fast multipole method
 
+Workflow-archived: 2026-11-16, finished (all phases done under the older workflow).
+
 ## Status
 
 Active plan. The driver is a verified 2D fast multipole method (FMM) in
