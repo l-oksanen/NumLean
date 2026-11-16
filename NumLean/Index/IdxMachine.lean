@@ -20,6 +20,10 @@ so a value is exactly an `Idx lo hi` that fits the width: `IdxOf.toIdx : IdxOf �
   its value (`IdxOf.instUntypedIndex`), so `A[i]` works for `i : Idx64 lo hi` on `R^[Idx lo hi]`, and for
   `i : Idx64 0 n` on `R^[n]`; the bounds are found by `idx_bounds` (`NumLean/Tactic/IdxBounds.lean`).
 
+* Arithmetic: `i + k` and `i - k` (`k : α` or `k : Nat`) are raw machine integers (`Int64`, `Int32`); the typed
+  shifts are `IdxOf.addInt64`, `subInt64`, `rev64` and the `Int32` ones, with the overflow side conditions on
+  the bounds as auto-params.
+
 The values are indices *into* tensors, not index types *of* tensors: there is no `IndexType` instance. The
 cardinality of `IdxOf Int64 lo hi` is `(hi - lo).toNat` only when `[lo, hi)` fits the width of `Int64`.
 -/
@@ -91,5 +95,126 @@ instance IdxOf.instUntypedIndex {I : Type u} {α : Type} {lo hi : Int} {dom' : �
     UntypedIndex I (IdxOf α lo hi) (fun i => dom i.val) where
   ofRaw i h := UntypedIndex.ofRaw i.val h
   ofRaw_injective hi hj h := IdxOf.ext (UntypedIndex.ofRaw_injective hi hj h)
+
+/-! ### Arithmetic
+
+As for `Idx` (`NumLean/Index/Idx.lean`), `i + k` and `i - k` are raw values, here machine integers: for
+`i : Idx64 lo hi` they are `Int64`, and the bounds of a typed result would depend on the value `k`, which
+`HAdd` cannot express (the typed shifts are `IdxOf.addInt64`, `subInt64` and `rev64`, and the `Int32` ones, in
+`IdxMachineLemmas.lean`). The right operand is a raw value `k : α` (`i.val + k`) or a `Nat` (`i.val + k.toInt64`
+at `Int64`, `i.val + k.toInt32` at `Int32`), because a numeral inside `x[·]` elaborates as `Nat`. The result
+wraps around like any machine arithmetic; the bounds of `x[i + 1]` are proved by `idx_bounds` from the
+bounds of `i` and a hypothesis on the size (`n < 2^63`). There is no `Nat - Idx64`: write `n.toInt64 - 1 - i`.
+The instances are not default instances: that captures unrelated numerals. -/
+
+instance {α : Type} {lo hi : Int} {dom : α → Prop} [UntypedIndex (Idx lo hi) α dom] [Add α] :
+    HAdd (IdxOf α lo hi) α α := ⟨fun i k => i.val + k⟩
+
+instance {α : Type} {lo hi : Int} {dom : α → Prop} [UntypedIndex (Idx lo hi) α dom] [Sub α] :
+    HSub (IdxOf α lo hi) α α := ⟨fun i k => i.val - k⟩
+
+instance {lo hi : Int} : HAdd (IdxOf Int64 lo hi) Nat Int64 := ⟨fun i k => i.val + k.toInt64⟩
+
+instance {lo hi : Int} : HSub (IdxOf Int64 lo hi) Nat Int64 := ⟨fun i k => i.val - k.toInt64⟩
+
+instance {lo hi : Int} : HAdd (IdxOf Int32 lo hi) Nat Int32 := ⟨fun i k => i.val + k.toInt32⟩
+
+instance {lo hi : Int} : HSub (IdxOf Int32 lo hi) Nat Int32 := ⟨fun i k => i.val - k.toInt32⟩
+
+namespace IdxOf
+
+/-! #### Typed shifts at `Idx64`
+
+The result of a shift is an index with shifted bounds, as for `Idx.addInt`, `Idx.subInt` and `Idx.rev`. The
+shifted bounds must fit the width, so that the machine arithmetic does not wrap: a side condition on the
+bounds and the shift, an auto-param proved by `get_elem_tactic` (`idx_bounds`) from the context, e.g.
+`hi + k.toInt ≤ 2^63` with `hi` a tensor size and the hypothesis `n < 2^63`. The shifts of an `Idx32` have
+the suffix `32`. (There is one structure `IdxOf` for both widths, so the names carry the width.) -/
+
+theorem toInt_add_int64 (a b : Int64) (h1 : -2^63 ≤ a.toInt + b.toInt) (h2 : a.toInt + b.toInt < 2^63) :
+    (a + b).toInt = a.toInt + b.toInt := by
+  rw [Int64.toInt_add]
+  exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
+
+theorem toInt_sub_int64 (a b : Int64) (h1 : -2^63 ≤ a.toInt - b.toInt) (h2 : a.toInt - b.toInt < 2^63) :
+    (a - b).toInt = a.toInt - b.toInt := by
+  rw [Int64.toInt_sub]
+  exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
+
+/-- `Int64.ofInt c - v` is the integer `c - v.toInt` when that fits the width: `c` itself may not. -/
+theorem toInt_ofInt_sub_int64 (c : Int) (v : Int64) (h1 : -2^63 ≤ c - v.toInt) (h2 : c - v.toInt < 2^63) :
+    (Int64.ofInt c - v).toInt = c - v.toInt := by
+  rw [← Int64.ofInt_toInt v, ← Int64.ofInt_sub, Int64.toInt_ofInt_of_le (by simpa using h1) (by simpa using h2)]
+  simp
+
+/-- The index `i + k` of `Idx64 (lo + k) (hi + k)`. -/
+def addInt64 {lo hi : Int} (i : Idx64 lo hi) (k : Int64)
+    (h : -2^63 ≤ lo + k.toInt ∧ hi + k.toInt ≤ 2^63 := by get_elem_tactic) :
+    Idx64 (lo + k.toInt) (hi + k.toInt) :=
+  have hi' := i.mem
+  have e : (i.val + k).toInt = i.val.toInt + k.toInt :=
+    toInt_add_int64 _ _ (by omega) (by omega)
+  ⟨i.val + k, by omega, by omega⟩
+
+/-- The index `i - k` of `Idx64 (lo - k) (hi - k)`. -/
+def subInt64 {lo hi : Int} (i : Idx64 lo hi) (k : Int64)
+    (h : -2^63 ≤ lo - k.toInt ∧ hi - k.toInt ≤ 2^63 := by get_elem_tactic) :
+    Idx64 (lo - k.toInt) (hi - k.toInt) :=
+  have hi' := i.mem
+  have e : (i.val - k).toInt = i.val.toInt - k.toInt :=
+    toInt_sub_int64 _ _ (by omega) (by omega)
+  ⟨i.val - k, by omega, by omega⟩
+
+/-- The reverse of an index, `lo + hi - 1 - i`; the analogue of `Idx.rev`. `lo + hi - 1` itself may not fit
+the width: the result does, because it is in `[lo, hi)`. -/
+def rev64 {lo hi : Int} (i : Idx64 lo hi) (h : -2^63 ≤ lo ∧ hi ≤ 2^63 := by get_elem_tactic) : Idx64 lo hi :=
+  have hi' := i.mem
+  have e : (Int64.ofInt (lo + hi - 1) - i.val).toInt = lo + hi - 1 - i.val.toInt :=
+    toInt_ofInt_sub_int64 _ _ (by omega) (by omega)
+  ⟨Int64.ofInt (lo + hi - 1) - i.val, by omega, by omega⟩
+
+theorem toInt_add_int32 (a b : Int32) (h1 : -2^31 ≤ a.toInt + b.toInt) (h2 : a.toInt + b.toInt < 2^31) :
+    (a + b).toInt = a.toInt + b.toInt := by
+  rw [Int32.toInt_add]
+  exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
+
+theorem toInt_sub_int32 (a b : Int32) (h1 : -2^31 ≤ a.toInt - b.toInt) (h2 : a.toInt - b.toInt < 2^31) :
+    (a - b).toInt = a.toInt - b.toInt := by
+  rw [Int32.toInt_sub]
+  exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
+
+/-- `Int32.ofInt c - v` is the integer `c - v.toInt` when that fits the width: `c` itself may not. -/
+theorem toInt_ofInt_sub_int32 (c : Int) (v : Int32) (h1 : -2^31 ≤ c - v.toInt) (h2 : c - v.toInt < 2^31) :
+    (Int32.ofInt c - v).toInt = c - v.toInt := by
+  rw [← Int32.ofInt_toInt v, ← Int32.ofInt_sub, Int32.toInt_ofInt_of_le (by simpa using h1) (by simpa using h2)]
+  simp
+
+/-- The index `i + k` of `Idx32 (lo + k) (hi + k)`. -/
+def addInt32 {lo hi : Int} (i : Idx32 lo hi) (k : Int32)
+    (h : -2^31 ≤ lo + k.toInt ∧ hi + k.toInt ≤ 2^31 := by get_elem_tactic) :
+    Idx32 (lo + k.toInt) (hi + k.toInt) :=
+  have hi' := i.mem
+  have e : (i.val + k).toInt = i.val.toInt + k.toInt :=
+    toInt_add_int32 _ _ (by omega) (by omega)
+  ⟨i.val + k, by omega, by omega⟩
+
+/-- The index `i - k` of `Idx32 (lo - k) (hi - k)`. -/
+def subInt32 {lo hi : Int} (i : Idx32 lo hi) (k : Int32)
+    (h : -2^31 ≤ lo - k.toInt ∧ hi - k.toInt ≤ 2^31 := by get_elem_tactic) :
+    Idx32 (lo - k.toInt) (hi - k.toInt) :=
+  have hi' := i.mem
+  have e : (i.val - k).toInt = i.val.toInt - k.toInt :=
+    toInt_sub_int32 _ _ (by omega) (by omega)
+  ⟨i.val - k, by omega, by omega⟩
+
+/-- The reverse of an index, `lo + hi - 1 - i`; the analogue of `Idx.rev`. `lo + hi - 1` itself may not fit
+the width: the result does, because it is in `[lo, hi)`. -/
+def rev32 {lo hi : Int} (i : Idx32 lo hi) (h : -2^31 ≤ lo ∧ hi ≤ 2^31 := by get_elem_tactic) : Idx32 lo hi :=
+  have hi' := i.mem
+  have e : (Int32.ofInt (lo + hi - 1) - i.val).toInt = lo + hi - 1 - i.val.toInt :=
+    toInt_ofInt_sub_int32 _ _ (by omega) (by omega)
+  ⟨Int32.ofInt (lo + hi - 1) - i.val, by omega, by omega⟩
+
+end IdxOf
 
 end NumLean

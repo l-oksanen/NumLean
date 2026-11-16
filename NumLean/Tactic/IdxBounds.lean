@@ -2,6 +2,7 @@ module
 
 public import NumLean.Index.IdxLemmas
 public import NumLean.Index.IdxMachine
+public import NumLean.Index.IdxMachineLemmas
 public import NumLean.Tactic.GetTensorElem
 public import NumLean.Tactic.TBounds
 
@@ -16,11 +17,12 @@ bound of `x[i + 1]` on `R^[n]`), from the hypotheses at hand:
 1. it fails at once, before any `simp` or `omega`, when no local of the context is an `Idx` or an `IdxOf`
    (`Idx64`, `Idx32`) and the target mentions none of `Idx`, `IdxOf`, `Int64.toInt`, `Int32.toInt`;
 2. it rewrites the raw arithmetic `i ± k` and the typed `Idx.addInt`, `Idx.subInt`, `Idx.rev` to `Int`
-   arithmetic on `Idx.val` (the `simp` lemmas of `NumLean/Index/IdxLemmas.lean`) and reduces the tuple
-   projections of product indices;
+   arithmetic on `Idx.val` (the `simp` lemmas of `NumLean/Index/IdxLemmas.lean`), the raw arithmetic `i ± k` of
+   an `Idx64` or `Idx32` to machine arithmetic on `IdxOf.val` (`IdxOf.hAdd_nat_int64` and the others of
+   `NumLean/Index/IdxMachineLemmas.lean`), and reduces the tuple projections of product indices;
 3. it adds `lo ≤ e.val` and `e.val < hi` for every local `e : Idx lo hi` and every `Idx.val e` of the
-   target, the domain `e.mem` of every local `e : IdxOf α lo hi` (for `Idx64 lo hi`,
-   `lo ≤ e.val.toInt ∧ e.val.toInt < hi`), and the range of the width, `-2^63 ≤ e.toInt` and
+   target, the domain `e.mem` of every local `e : IdxOf α lo hi` and every `IdxOf.val e` of the target, such
+   as `e = i.rev64` (for `Idx64 lo hi`, `lo ≤ e.val.toInt ∧ e.val.toInt < hi`), and the range of the width, `-2^63 ≤ e.toInt` and
    `e.toInt < 2^63` (`Int64.le_toInt`, `Int64.toInt_lt`, and the `Int32` ones), for every machine integer `e`
    of the target under a `toInt` and its operands under `+`, `-`, `*` and negation;
 4. when the target mentions `Int64.toInt` or `Int32.toInt`, it rewrites the `toInt` of machine arithmetic to
@@ -66,10 +68,12 @@ meta def idxLocals : MetaM (Array Expr) := do
       return acc.push decl.toExpr
     return acc
 
-/-- Accumulate the indices `e` of the subterms `Idx.val e` of `t` (without loose bound variables). -/
+/-- Accumulate the indices `e` of the subterms `Idx.val e` and `IdxOf.val e` of `t` (without loose bound
+variables); `e` is an `Idx` or an `IdxOf` that need not be a local, such as `i.rev64`. -/
 meta def valArgs (t : Expr) (acc : Array Expr := #[]) : Array Expr :=
   let acc :=
-    if t.isAppOfArity ``Idx.val 3 && !t.hasLooseBVars && !acc.contains t.appArg! then
+    if (t.isAppOfArity ``Idx.val 3 || t.isAppOfArity ``IdxOf.val 6) && !t.hasLooseBVars
+        && !acc.contains t.appArg! then
       acc.push t.appArg!
     else acc
   match t with
@@ -124,7 +128,8 @@ meta def idxBoundsCore : TacticM Unit := do
   if locals.isEmpty && !mentionsIdx target && !mentionsToInt target then
     throwError "idx_bounds: neither the goal nor the context mentions `Idx`"
   evalTactic (← `(tactic| try simp only [Idx.hAdd_int, Idx.hSub_int, Idx.hAdd_nat, Idx.hSub_nat,
-    Idx.val_addInt, Idx.val_subInt, Idx.val_rev, and_true, true_and]))
+    Idx.val_addInt, Idx.val_subInt, Idx.val_rev, IdxOf.hAdd_val, IdxOf.hSub_val, IdxOf.hAdd_nat_int64,
+    IdxOf.hSub_nat_int64, IdxOf.hAdd_nat_int32, IdxOf.hSub_nat_int32, and_true, true_and]))
   if (← getGoals).isEmpty then return
   let machine ← withMainContext do
     let target ← instantiateMVars (← getMainTarget)

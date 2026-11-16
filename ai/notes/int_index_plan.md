@@ -331,6 +331,24 @@ and the reverse at `Idx64 0 n` (`x[i.val ± 1]`), and the rejection of `x[i + 1]
 The size hypothesis is that of the tensor's size: `n < 2^63` for `Float^[n]` and `Float^[Idx (-1) (n + 1)]`, but
 `n + 2 < 2^63` for `Float^[n + 2]`, since `i + 2` with `i < n` overflows for `n = 2^63 - 1`.
 
+s7 (arithmetic on `Idx32`/`Idx64`, typed shifts). `i + k` and `i - k` for `i : IdxOf α lo hi` are raw machine
+integers: `HAdd/HSub (IdxOf α lo hi) α α` (generic in `[Add α]`/`[Sub α]`, `i.val + k`) and, because a numeral inside
+`x[·]` is a `Nat`, `HAdd/HSub (IdxOf Int64 lo hi) Nat Int64` (`i.val + k.toInt64`) and the `Int32` ones (`k.toInt32`);
+`#check i + 1` prints `i + 1 : Int64` (`IdxMachine.lean`, pinned by `#guard_msgs`). With a right operand `k : Int64`
+`binop%` coerces `i` to `i.val` itself. Not default instances. Simp lemmas `IdxOf.hAdd_val`, `hSub_val`, `hAdd_nat_int64`,
+`hSub_nat_int64`, `hAdd_nat_int32`, `hSub_nat_int32` (`rfl`, in `IdxMachineLemmas.lean`) are in the first `simp only` of
+`idx_bounds`, which also collects the `mem` of every `IdxOf.val e` of the target, not only of locals (so `x[i.rev64]`
+works). Typed shifts, **per width**, because `IdxOf` is one structure for both widths and core has no common `toInt`
+class (a dot-name `i.addInt` cannot be per width): `IdxOf.addInt64 i k h : Idx64 (lo + k.toInt) (hi + k.toInt)`,
+`subInt64`, `rev64` and `addInt32`, `subInt32`, `rev32`; the side conditions are auto-params proved by `get_elem_tactic`
+(`-2^63 ≤ lo + k.toInt ∧ hi + k.toInt ≤ 2^63`, `-2^63 ≤ lo ∧ hi ≤ 2^63` for `rev64`, whose `lo + hi - 1` itself need not fit),
+with the helper lemmas `toInt_add_int64`, `toInt_sub_int64`, `toInt_ofInt_sub_int64` (and `int32`). Commutation with
+`toIdx`: `IdxOf.toIdx_addInt64`, `toIdx_subInt64`, `toIdx_rev64` and the `Int32` ones, values `val_addInt64`, ….
+Known limit: a read at `x[i.addInt64 1]` on a tensor over `Idx 1 (n + 1)` is not proved by `idx_bounds`, because the
+hypothesis `0 + (1 : Int64).toInt ≤ …` keeps `(1 : Int64).toInt` as an atom (the machine `simp` runs on the goal only).
+Tests: section `IdxArithmetic` of `Tests/Index/RawIndex.lean` (stencil at `Idx64`/`Idx32`, `n.toInt64 - 1 - i` and
+`i.rev64` on `Float^[n]` and `Float^[Idx 0 n]`, no proof in any body).
+
 ## Phase 3: loops, code generation, benchmark
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is

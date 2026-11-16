@@ -457,4 +457,84 @@ end IdxInt32
 end NormalForm
 
 
+/-! ### Arithmetic on `Idx64` and the typed shifts
+
+`i + k` and `i - k` for `i : Idx64 lo hi` are raw `Int64` (`k : Nat` or `k : Int64`); the bounds of the reads
+come from `idx_bounds` and a size hypothesis in the signature, no body has a proof. -/
+
+section IdxArithmetic
+
+variable (n : Nat)
+
+/-- The Phase-1 stencil with `Idx64` indices, written with the arithmetic of the index. -/
+def stencilIdx64Arith (x : Float^[Idx (-1) (n + 1)]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
+  x[i - 1] - 2 * x[i] + x[i + 1]
+
+/-- The same with `Idx32` indices. -/
+def stencilIdx32Arith (x : Float^[Idx (-1) (n + 1)]) (i : Idx32 0 n) (hn : n < 2^31) : Float :=
+  x[i - 1] - 2 * x[i] + x[i + 1]
+
+/-- The reverse, as machine arithmetic and as `rev64`, on both kinds of tensor. -/
+def reverseIdx64Arith (x : Float^[n]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
+  x[n.toInt64 - 1 - i]
+
+def reverseIdx64ArithIdx (x : Float^[Idx 0 n]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
+  x[n.toInt64 - 1 - i]
+
+def reverseRev64 (x : Float^[n]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
+  x[i.rev64]
+
+def reverseRev64Idx (x : Float^[Idx 0 n]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
+  x[i.rev64]
+
+def reverseRev32 (x : Float^[n]) (i : Idx32 0 n) (hn : n < 2^31) : Float :=
+  x[i.rev32]
+
+variable (i : Idx64 0 n) (j : Idx32 0 n)
+
+-- `i + 1` for `i : Idx64 0 n` is an `Int64`, and `j + 1` an `Int32`.
+/-- info: i + 1 : Int64 -/
+#guard_msgs in
+#check i + 1
+
+/-- info: i - 1 : Int64 -/
+#guard_msgs in
+#check i - 1
+
+/-- info: j + 1 : Int32 -/
+#guard_msgs in
+#check j + 1
+
+example : i + 1 = i.val + (1 : Nat).toInt64 := rfl
+example (k : Int64) : i + k = i.val + k := rfl
+
+/-- The commutation of the shifts with `toIdx`. -/
+example (k : Int64) (h : -2^63 ≤ 0 + k.toInt ∧ (n : Int) + k.toInt ≤ 2^63) :
+    (i.addInt64 k h).toIdx = i.toIdx.addInt k.toInt :=
+  IdxOf.toIdx_addInt64 i k h
+
+example (k : Int64) (h : -2^63 ≤ 0 - k.toInt ∧ (n : Int) - k.toInt ≤ 2^63) :
+    (i.subInt64 k h).toIdx = i.toIdx.subInt k.toInt :=
+  IdxOf.toIdx_subInt64 i k h
+
+example (h : -2^63 ≤ 0 ∧ (n : Int) ≤ 2^63) : (i.rev64 h).toIdx = i.toIdx.rev :=
+  IdxOf.toIdx_rev64 i h
+
+example (k : Int32) (h : -2^31 ≤ 0 + k.toInt ∧ (n : Int) + k.toInt ≤ 2^31) :
+    (j.addInt32 k h).toIdx = j.toIdx.addInt k.toInt :=
+  IdxOf.toIdx_addInt32 j k h
+
+example (k : Int32) (h : -2^31 ≤ 0 - k.toInt ∧ (n : Int) - k.toInt ≤ 2^31) :
+    (j.subInt32 k h).toIdx = j.toIdx.subInt k.toInt :=
+  IdxOf.toIdx_subInt32 j k h
+
+example (h : -2^31 ≤ 0 ∧ (n : Int) ≤ 2^31) : (j.rev32 h).toIdx = j.toIdx.rev :=
+  IdxOf.toIdx_rev32 j h
+
+/-- The shifts with the bound found by the tactic from `n < 2^63`. -/
+example (hn : n < 2^63) : (i.addInt64 1).toIdx = i.toIdx.addInt (1 : Int64).toInt :=
+  IdxOf.toIdx_addInt64 i 1 (by get_elem_tactic)
+
+end IdxArithmetic
+
 end NumLean.Tests.RawIndex
