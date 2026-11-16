@@ -11,9 +11,10 @@ public import NumLean.Index.UntypedIndex
 so `R^[Idx lo hi]` and `R^[Idx (-1) (n + 1), Idx 0 m]` are tensors, and an untyped index
 (`UntypedIndex`) with raw type `Int` and the domain `lo ≤ k ∧ k < hi` (`ofRaw k h = ⟨k, h.1, h.2⟩`), so `x[k]`
 works for `k : Int`.
-An `Idx lo hi` indexes any collection indexed by `Int` through its value (`Idx.instGetElemOfInt`,
-`Idx.instSetElemOfInt`), so `x[i]` works for `i : Idx 0 n` on `R^[Idx (-1) (n + 1)]`; the bounds are found by
-`idx_bounds` (`NumLean/Tactic/IdxBounds.lean`).
+An `Idx lo hi` is a raw index into every index type that accepts raw `Int` indices, through its value
+(`Idx.instUntypedIndexIdx`, below the reflexive instance), so `x[i]` works for `i : Idx 0 n` on
+`R^[Idx (-1) (n + 1)]` and on `R^[n]`, and `x[i, j]` with components of other bounds; the bounds are found by
+`idx_bounds` (`NumLean/Tactic/IdxBounds.lean`). Raw `Nat`, `Int64` and `Int32` indices are accepted too.
 
 The length is the single generic `(hi - lo).toNat`; there is no dedicated instance for `Idx 0 ↑n` and
 no simp lemma on the length. Instance search accepts `5` for `(5 - 0).toNat` and `n` for `(↑n - 0).toNat`,
@@ -95,40 +96,21 @@ instance Idx.instUntypedIndexInt32 {lo hi : Int} :
 
 /-! ### Indexing by an `Idx` of other bounds
 
-`xs[i]` for `i : Idx lo hi` in any collection indexed by `Int`, through `i.val`: the analogue of core's
-`GetElem cont (Fin n)` from `GetElem cont Nat`, and of `SetElem cont (Fin n)` in
-`NumLean/Storage/SetElem.lean`. With the `UntypedIndex` instance above, `x[i]` for `i : Idx 0 n` reads
-`x : R^[Idx (-1) (n + 1)]`, with the bound `-1 ≤ i.val ∧ i.val < n + 1` found by `idx_bounds`.
+An `i : Idx lo hi` is a raw index into an index type `I` that accepts raw `Int` indices, through its
+value: `UntypedIndex I (Idx lo hi) (fun i => dom i.val)` from `UntypedIndex I Int dom`, with
+`ofRaw i h = ofRaw i.val h`. The `GetElem` and `SetElem` instances of `Tensor` at an untyped index then give
+`x[i]` for `i : Idx 0 n` on `R^[Idx (-1) (n + 1)]` and on `R^[m]`, and `x[i, j]` with components of other
+bounds, with the bound `-1 ≤ i.val ∧ i.val < n + 1` found by `idx_bounds`
+(`NumLean/Tactic/IdxBounds.lean`). The simp lemmas `Idx.getElem_eq_getElem_val` and
+`Idx.setElem_eq_setElem_val` that turn it into the raw `Int` read are in `Tensor/BasicLemmas.lean`.
 
-Low priority: a tensor indexed by its own index type `Idx lo hi` keeps the direct instance of `Tensor`. -/
+Priority below the reflexive instance `UntypedIndex.instRefl` (`low`): a product component whose type is the
+tensor's own `Idx lo hi` keeps the reflexive instance, with domain `True` and no bound to prove. -/
 
-/-- `xs[i]` for `i : Idx lo hi` is `xs[i.val]` in a collection indexed by `Int`. -/
-instance (priority := low) Idx.instGetElemOfInt {lo hi : Int} {coll : Type u} {elem : Type v}
-    {dom : coll → Int → Prop} [GetElem coll Int elem dom] :
-    GetElem coll (Idx lo hi) elem (fun xs i => dom xs i.val) where
-  getElem xs i h := xs[i.val]'h
-
-/-- `setElem xs i v` for `i : Idx lo hi` is `setElem xs i.val v` in a collection indexed by `Int`. -/
-instance (priority := low) Idx.instSetElemOfInt {lo hi : Int} {coll : Type u} {elem : Type v}
-    {dom : coll → Int → Prop} [SetElem coll Int elem dom] :
-    SetElem coll (Idx lo hi) elem (fun xs i => dom xs i.val) where
-  setElem xs i v h := setElem xs i.val v h
-  setElem_valid := SetElem.setElem_valid (coll := coll) (idx := Int)
-
-/-- An entry at an `Idx` of a collection indexed by `Int` is the entry at its value; the analogue of
-core's `getElem_fin`. -/
-@[simp]
-theorem Idx.getElem_eq_getElem_val {lo hi : Int} {coll : Type u} {elem : Type v}
-    {dom : coll → Int → Prop} [GetElem coll Int elem dom] (xs : coll) (i : Idx lo hi) (h : dom xs i.val) :
-    xs[i] = xs[(i : Int)]'h :=
-  rfl
-
-/-- An update at an `Idx` of a collection indexed by `Int` is the update at its value. -/
-@[simp]
-theorem Idx.setElem_eq_setElem_val {lo hi : Int} {coll : Type u} {elem : Type v}
-    {dom : coll → Int → Prop} [SetElem coll Int elem dom] (xs : coll) (i : Idx lo hi) (v : elem)
-    (h : dom xs i.val) :
-    setElem xs i v h = setElem xs (i : Int) v h :=
-  rfl
+/-- An `i : Idx lo hi` is a raw index into `I` through its value `i.val`, when `I` accepts raw `Int` indices. -/
+instance (priority := low - 1) Idx.instUntypedIndexIdx {I : Type u} {lo hi : Int} {dom : Int → Prop}
+    [UntypedIndex I Int dom] : UntypedIndex I (Idx lo hi) (fun i => dom i.val) where
+  ofRaw i h := UntypedIndex.ofRaw i.val h
+  ofRaw_injective hi hj h := Idx.ext (UntypedIndex.ofRaw_injective hi hj h)
 
 end NumLean

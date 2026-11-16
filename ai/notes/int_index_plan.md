@@ -259,6 +259,18 @@ machine was busy, so the absolute numbers are not comparable; what is comparable
 `GetElem` resolutions is the same in every file (32, 72, 119, 3) and their time is not larger (77 → 30 ms, 57 →
 22 ms, 118 → 79 ms, 5.8 → 4.5 ms). No resolution got stuck and none got slower: the encoding stays.
 
+s3 (an `Idx` of other bounds). `Idx.instGetElemOfInt`/`instSetElemOfInt` are replaced by one instance,
+`Idx.instUntypedIndexIdx : UntypedIndex I (Idx lo hi) (fun i => dom i.val)` from `[UntypedIndex I Int dom]`
+(`ofRaw i h := ofRaw i.val h`), at priority `low - 1`, below the reflexive instance (`low`): a product component of
+the tensor's own `Idx lo hi` keeps the reflexive instance with domain `True`, and a component of other bounds goes
+through `Int`. It also gives `x[i]` for `i : Idx 0 m` on `R^[m]`. `Idx.getElem_eq_getElem_val` and
+`Idx.setElem_eq_setElem_val` (simp, `rfl`) moved to `Tensor/BasicLemmas.lean` and are stated for `Tensor X I`
+with `[UntypedIndex I Int dom]`; they do not match a read at the tensor's own index type (section `DirectInstance`
+of `Tests/Index/Idx.lean` passes unchanged). The `fail_if_success` product test of `Tests/Index/Idx.lean` is
+positive now (`x[i, j]` with `i : Idx 0 n`, `j : Idx 0 m` on `Float^[Idx (-1) (n + 1), Idx 0 m]`); the remaining
+`Idx.instGetElemOfInt` mention in that file's section comment is stale (that file is edited only for that test).
+Tests: `Tests/Index/RawIndex.lean`, section `IdxRaw`.
+
 ## Phase 3: loops, code generation, benchmark
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is

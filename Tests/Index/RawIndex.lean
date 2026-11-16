@@ -121,6 +121,50 @@ example : Tensor.InjectiveView Float (Fin n) (Fin n × Fin n) := A[:, i]&
 
 end Slices
 
+/-! ### An `Idx` of other bounds as a raw index (`Idx.instUntypedIndexIdx`)
+
+`i : Idx 0 m` into a tensor over `Fin m` (through `Int`) or over an `Idx` of other bounds; a product with
+a component of other bounds and one of the tensor's own type. The bounds come from `idx_bounds`, no body has
+a proof. -/
+
+section IdxRaw
+
+variable (m n : Nat) (i : Idx 0 m) (j : Idx 0 n)
+
+/-- (b) on `Float^[m, n]`: through the raw `Int` instance of `Fin`. -/
+example (A : Float^[m, n]) : Float := A[i, j]
+example (A : Float^[m, n]) : A[i, j] = A[(i : Int), (j : Int)] := rfl
+example (A : Float^[m, n]) (v : Float) : Float^[m, n] := setElem A (i, j) v (by get_elem_tactic)
+example (x : Float^[m]) : Float := x[i]
+
+/-- (b) on `Float^[Idx 0 m, Idx 0 n]`: the direct instance (the same bounds), no bound proof. -/
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) : A[i, j] = A[(i, j)] := rfl
+
+/-- A product with one component of other bounds and one of the tensor's own type. -/
+example (A : Float^[Idx (-1) (m + 1), Idx 0 n]) : Float := A[i, j]
+example (A : Float^[Idx 0 n, Idx (-1) (m + 1)]) : Float := A[j, i]
+example (A : Float^[Idx (-1) (m + 1), Idx 0 n]) : A[i, j] = A[(i : Int), j] := rfl
+
+/-- `setElem` at such indices. -/
+example (A : Float^[Idx (-1) (m + 1), Idx 0 n]) (v : Float) : Float^[Idx (-1) (m + 1), Idx 0 n] :=
+  setElem A (i, j) v (by get_elem_tactic)
+example (x : Float^[Idx (-1) (m + 1)]) (v : Float) : Float^[Idx (-1) (m + 1)] := setElem x i v
+
+/-- `simp` turns a read or an update at an `Idx` of other bounds into the raw `Int` one. -/
+example (x : ℝ^[Idx (-1) (m + 1)]) : x[i] = x[(i : Int)] := by simp
+example (x : ℝ^[m]) : x[i] = x[(i : Int)] := by simp
+example (x : ℝ^[Idx (-1) (m + 1)]) (v : ℝ) : setElem x i v = setElem x (i : Int) v := by simp
+
+/-- The same bounds keep the reflexive instance, with domain `True`: the proof for the second component of
+`(i, j)` is `True.intro`, not a bound (a bound would be needed through `Idx.instUntypedIndexIdx`), and a read
+at the tensor's own type has domain `True` altogether. -/
+example (A : Float^[Idx (-1) (m + 1), Idx 0 n]) (h : -1 ≤ (i : Int) ∧ (i : Int) < m + 1) : Float :=
+  A[i, j]'⟨h, trivial⟩
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]'trivial
+
+end IdxRaw
+
 /-! ### The reflexive instance does not match a raw type
 
 A `Nat` read on a `Fin` tensor is the `Fin n`/`Nat` instance with the domain `k < n`, not the reflexive

@@ -11,7 +11,8 @@ The simp lemmas that unfold `head`, `last`, `getElem` and the `Inhabited`, `Lawf
 `ToString` instances of `Tensor`; the `Nat`- and `Fin`-index lemmas of `Tensor X (Fin n)`
 (`getElem_nat_eq_getElem_toVector`, …); the raw `Int` index lemmas of `Tensor X (Idx lo hi)`
 (`getElem_ofFn_int`, `getElem_replicate_int`, `getElem_setElem_int_eq`, `getElem_setElem_int_ne`, and the
-non-simp bridge `getElem_int_eq_getElem_idx`); and the reindexing lemmas of `atLayout` (`atLayout_id`,
+non-simp bridge `getElem_int_eq_getElem_idx`); the reads and updates at an `Idx` of other bounds
+(`Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`); and the reindexing lemmas of `atLayout` (`atLayout_id`,
 `sum_id_atLayout`).
 -/
 
@@ -131,6 +132,26 @@ theorem getElem_setElem_int_ne (xs : Tensor X (Idx lo hi)) (k k' : Int) (v : X)
     fun heq => hne (congrArg Idx.val heq)
 
 end Idx
+
+/-! ### An `Idx` of other bounds as a raw index
+
+`xs[i]` for `i : Idx lo hi` into a tensor over an index type `I` with raw `Int` indices (the instance
+`Idx.instUntypedIndexIdx`) is the read at the raw `Int` `i.val`. A read at the tensor's own index type is the
+direct instance, which these lemmas do not match. -/
+
+/-- An entry at an `Idx` of other bounds is the entry at its value. -/
+@[simp]
+theorem _root_.NumLean.Idx.getElem_eq_getElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
+    (xs : Tensor X I) (i : Idx lo hi) (h : dom i.val) :
+    xs[i]'h = xs[(i : Int)]'h :=
+  rfl
+
+/-- An update at an `Idx` of other bounds is the update at its value. -/
+@[simp]
+theorem _root_.NumLean.Idx.setElem_eq_setElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
+    (xs : Tensor X I) (i : Idx lo hi) (v : X) (h : dom i.val) :
+    setElem xs i v h = setElem xs (i : Int) v h :=
+  rfl
 
 open TensorIndexType in
 instance {I nI r shape} [IndexType I nI] [TensorIndexType I nI r shape] [ToString X] :

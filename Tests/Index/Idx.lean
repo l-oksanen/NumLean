@@ -290,11 +290,11 @@ example (n : Nat) (x : Float^[Idx (-1) (n + 1)]) (i : Idx 0 n) (v : Float) : Flo
 /-- An entry at an `Idx` of other bounds is the entry at its value. -/
 example (n : Nat) (x : ℝ^[Idx (-1) (n + 1)]) (i : Idx 0 n) : x[i] = x[(i : Int)] := by simp
 
-/-- A product with a typed component of other bounds does not elaborate (Phase 1): the raw type of the
-product's `UntypedIndex` is an out-parameter. The raw first component does. -/
+/-- A product with a typed component of other bounds elaborates: `i : Idx 0 n` is a raw index into `Idx (-1) (n + 1)`
+through its value, and `j : Idx 0 m` is the tensor's own type. The raw first component does too. -/
 example (n m : Nat) (x : Float^[Idx (-1) (n + 1), Idx 0 m]) (i : Idx 0 n) (j : Idx 0 m) : Float := by
-  fail_if_success exact x[i, j]
-  exact x[(i : Int), j]
+  have : x[i, j] = x[(i : Int), j] := rfl
+  exact x[i, j]
 
 end Stencil
 
