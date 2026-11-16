@@ -452,6 +452,19 @@ with the machine `simp` set, so that `(1 : Int64).toInt` is not an atom. (2) The
 **Exit criterion:** IR tests pass; benchmark table in the phase record with the ratios of rule 8 met or each
 miss explained with its cause in the IR.
 
+### Phase 3 record
+
+**s1: `RcoNativeStep` for `Int64` and `Int32`.** `instRcoNativeStepInt64` and `instRcoNativeStepInt32`
+(`Loop/Internal/RcoNative.lean`, `@[always_inline, inline]` like the `UInt64` one): `next i := i + 1`,
+`measure xs i := (xs.upper.toInt - i.toInt).toNat`; the laws come from one lemma per type,
+`int64_toInt_add_one_of_lt` / `int32_toInt_add_one_of_lt` (`i < j` gives `(i + 1).toInt = i.toInt + 1`, by
+`toInt_add` and `Int.bmod_eq_of_le`, so `i < j` excludes overflow). `LawfulRcoNativeStep`, `LawfulFold` and
+`LawfulForAllIn'` for `Std.Rco Int64`/`Int32` are found by `inferInstance` (core has `IsLinearOrder` and
+`LawfulOrderLT` for both); nothing imports `Index/*`. Tests: section `Int64`/`Int32` of
+`Tests/Loop/ForAllNotation.lean` (`for_all` and `for_all_fast`: negative-to-positive sums, empty and reversed
+ranges, a range ending at `maxValue` with no wraparound, two and three mutable variables, instance examples).
+No new trusted code.
+
 ## Phase 4: documentation and the report on replacing `Fin n`
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.

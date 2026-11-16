@@ -698,4 +698,182 @@ example (n : Nat) :
 
 end FinBinder
 
+/-! ### `Int64` ranges: a machine counter, signed bounds, no wraparound -/
+
+section Int64
+
+def sumInt64Range : Int := Id.run do
+  let mut acc : Int := 0
+  for_all _h : i in ((-3 : Int64)...(4 : Int64)) do
+    acc := acc + i.toInt
+  return acc
+
+def sumInt64RangeFast : Int := Id.run do
+  let mut acc : Int := 0
+  for_all_fast _h : i in ((-3 : Int64)...(4 : Int64)) do
+    acc := acc + i.toInt
+  return acc
+
+#guard sumInt64Range = 0
+#guard sumInt64RangeFast = 0
+
+@[noinline] def sumInt64Bounds (lo hi : Int64) : Int := Id.run do
+  let mut acc : Int := 0
+  for_all _h : i in lo...hi do
+    acc := acc + i.toInt
+  return acc
+
+@[noinline] def sumInt64BoundsFast (lo hi : Int64) : Int := Id.run do
+  let mut acc : Int := 0
+  for_all_fast _h : i in lo...hi do
+    acc := acc + i.toInt
+  return acc
+
+#guard sumInt64Bounds (-3) 4 = 0
+#guard sumInt64BoundsFast (-3) 4 = 0
+#guard sumInt64Bounds 5 5 = 0
+#guard sumInt64BoundsFast 5 5 = 0
+#guard sumInt64Bounds 5 (-5) = 0
+#guard sumInt64BoundsFast 5 (-5) = 0
+
+/-- A range ending at `Int64.maxValue` stops there: `i + 1` is not computed past the last element. -/
+@[noinline] def countInt64ToMax (lo : Int64) : Nat := Id.run do
+  let mut count : Nat := 0
+  for_all _h : _i in lo...Int64.maxValue do
+    count := count + 1
+  return count
+
+@[noinline] def countInt64ToMaxFast (lo : Int64) : Nat := Id.run do
+  let mut count : Nat := 0
+  for_all_fast _h : _i in lo...Int64.maxValue do
+    count := count + 1
+  return count
+
+#guard countInt64ToMax (Int64.maxValue - 3) = 3
+#guard countInt64ToMaxFast (Int64.maxValue - 3) = 3
+#guard countInt64ToMax Int64.maxValue = 0
+#guard countInt64ToMaxFast Int64.maxValue = 0
+
+@[noinline] def sumCountInt64Bounds (lo hi : Int64) : Int × Nat := Id.run do
+  let mut sum : Int := 0
+  let mut count : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toInt
+    count := count + 1
+  return (sum, count)
+
+@[noinline] def sumCountSquaresInt64BoundsFast (lo hi : Int64) : Int × Nat × Int := Id.run do
+  let mut sum : Int := 0
+  let mut count : Nat := 0
+  let mut squares : Int := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toInt
+    count := count + 1
+    squares := squares + i.toInt * i.toInt
+  return (sum, count, squares)
+
+#guard sumCountInt64Bounds (-3) 4 = (0, 7)
+#guard sumCountInt64Bounds 5 5 = (0, 0)
+#guard sumCountSquaresInt64BoundsFast (-3) 4 = (0, 7, 28)
+#guard sumCountSquaresInt64BoundsFast 5 5 = (0, 0, 0)
+
+example : NumLean.FoldEntries (Std.Rco Int64) Int64 inferInstance := by infer_instance
+example : NumLean.Fold (Std.Rco Int64) := by infer_instance
+example : NumLean.LawfulRcoNativeStep Int64 := by infer_instance
+example : NumLean.LawfulFold (Std.Rco Int64) Int64 inferInstance := by infer_instance
+example : NumLean.LawfulForAllIn' (Std.Rco Int64) Int64 Nat inferInstance := by infer_instance
+example : NumLean.LawfulForAllIn' (Std.Rco Int64) Int64 (MProd Nat Nat) inferInstance := by
+  infer_instance
+
+end Int64
+
+/-! ### `Int32` ranges: a machine counter, signed bounds, no wraparound -/
+
+section Int32
+
+def sumInt32Range : Int := Id.run do
+  let mut acc : Int := 0
+  for_all _h : i in ((-3 : Int32)...(4 : Int32)) do
+    acc := acc + i.toInt
+  return acc
+
+def sumInt32RangeFast : Int := Id.run do
+  let mut acc : Int := 0
+  for_all_fast _h : i in ((-3 : Int32)...(4 : Int32)) do
+    acc := acc + i.toInt
+  return acc
+
+#guard sumInt32Range = 0
+#guard sumInt32RangeFast = 0
+
+@[noinline] def sumInt32Bounds (lo hi : Int32) : Int := Id.run do
+  let mut acc : Int := 0
+  for_all _h : i in lo...hi do
+    acc := acc + i.toInt
+  return acc
+
+@[noinline] def sumInt32BoundsFast (lo hi : Int32) : Int := Id.run do
+  let mut acc : Int := 0
+  for_all_fast _h : i in lo...hi do
+    acc := acc + i.toInt
+  return acc
+
+#guard sumInt32Bounds (-3) 4 = 0
+#guard sumInt32BoundsFast (-3) 4 = 0
+#guard sumInt32Bounds 5 5 = 0
+#guard sumInt32BoundsFast 5 5 = 0
+#guard sumInt32Bounds 5 (-5) = 0
+#guard sumInt32BoundsFast 5 (-5) = 0
+
+/-- A range ending at `Int32.maxValue` stops there: `i + 1` is not computed past the last element. -/
+@[noinline] def countInt32ToMax (lo : Int32) : Nat := Id.run do
+  let mut count : Nat := 0
+  for_all _h : _i in lo...Int32.maxValue do
+    count := count + 1
+  return count
+
+@[noinline] def countInt32ToMaxFast (lo : Int32) : Nat := Id.run do
+  let mut count : Nat := 0
+  for_all_fast _h : _i in lo...Int32.maxValue do
+    count := count + 1
+  return count
+
+#guard countInt32ToMax (Int32.maxValue - 3) = 3
+#guard countInt32ToMaxFast (Int32.maxValue - 3) = 3
+#guard countInt32ToMax Int32.maxValue = 0
+#guard countInt32ToMaxFast Int32.maxValue = 0
+
+@[noinline] def sumCountInt32Bounds (lo hi : Int32) : Int × Nat := Id.run do
+  let mut sum : Int := 0
+  let mut count : Nat := 0
+  for_all _h : i in lo...hi do
+    sum := sum + i.toInt
+    count := count + 1
+  return (sum, count)
+
+@[noinline] def sumCountSquaresInt32BoundsFast (lo hi : Int32) : Int × Nat × Int := Id.run do
+  let mut sum : Int := 0
+  let mut count : Nat := 0
+  let mut squares : Int := 0
+  for_all_fast _h : i in lo...hi do
+    sum := sum + i.toInt
+    count := count + 1
+    squares := squares + i.toInt * i.toInt
+  return (sum, count, squares)
+
+#guard sumCountInt32Bounds (-3) 4 = (0, 7)
+#guard sumCountInt32Bounds 5 5 = (0, 0)
+#guard sumCountSquaresInt32BoundsFast (-3) 4 = (0, 7, 28)
+#guard sumCountSquaresInt32BoundsFast 5 5 = (0, 0, 0)
+
+example : NumLean.FoldEntries (Std.Rco Int32) Int32 inferInstance := by infer_instance
+example : NumLean.Fold (Std.Rco Int32) := by infer_instance
+example : NumLean.LawfulRcoNativeStep Int32 := by infer_instance
+example : NumLean.LawfulFold (Std.Rco Int32) Int32 inferInstance := by infer_instance
+example : NumLean.LawfulForAllIn' (Std.Rco Int32) Int32 Nat inferInstance := by infer_instance
+example : NumLean.LawfulForAllIn' (Std.Rco Int32) Int32 (MProd Nat Nat) inferInstance := by
+  infer_instance
+
+end Int32
+
 end Tests.ForAllNotation
