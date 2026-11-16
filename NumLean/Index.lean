@@ -10,6 +10,8 @@ public import NumLean.Index.HTuple.Refines
 public import NumLean.Index.HTupleLemmas
 public import NumLean.Index.HTupleMap
 public import NumLean.Index.HTupleNotation
+public import NumLean.Index.Idx
+public import NumLean.Index.IdxLemmas
 public import NumLean.Index.IndexType
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Index.Instances.Prod
@@ -40,14 +42,15 @@ How tensor entries are addressed.
 * `HTuple.lean`, `HTupleNotation.lean`, `HTupleMap.lean`, `HTuple/{Ops,Algebra,Order,Refines}.lean`:
   hierarchical tuples (`HTuple`), their notation, their affine maps, and the refinement of profiles.
   `FinHTuple.lean` has the bounded tuples.
+* `Idx.lean`: integer indices `Idx lo hi` with bounds, and their equivalence with `Fin n`.
 * `Range.lean`: ranges of hierarchical tuples.
 * `Shape.lean`: tensor ranks, shapes and indices and the tensor index type classes.
 * `Layout.lean`, `LayoutConstructors.lean`: bounded affine maps between tuples (the layouts of
   strided storage).
 
-The lemmas are in `HTupleLemmas.lean`, `FinHTupleLemmas.lean`, `RangeLemmas.lean`, `ShapeLemmas.lean` and
-`LayoutLemmas.lean`. The instances for the types of core and Mathlib (`IndexType`, products, `Vector`,
-`TensorIndexType`) are in `Instances/`; the descriptors, the row-major bijections and the layout proofs
+The lemmas are in `HTupleLemmas.lean`, `FinHTupleLemmas.lean`, `RangeLemmas.lean`, `ShapeLemmas.lean`,
+`LayoutLemmas.lean` and `IdxLemmas.lean`. The instances for the types of core and Mathlib (`IndexType`,
+products, `Vector`, `TensorIndexType`) are in `Instances/`; the descriptors, the row-major bijections and the layout proofs
 are in `Internal/`.
 -/
 

@@ -44,6 +44,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/HTuple.lean`: Hierarchical tuples
   - `Index/HTupleMap.lean`: Affine maps between hierarchical tuples
   - `Index/HTupleNotation.lean`: Notation for hierarchical tuples
+  - `Index/Idx.lean`: Idx: integer indices with bounds
   - `Index/IndexType.lean`: `IndexType`: The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic lemmas: `fromFin_toFin`,…
   - `Index/Layout.lean`: Bounded affine maps between hierarchical tuples
   - `Index/LayoutConstructors.lean`: Constructors of bounded affine maps

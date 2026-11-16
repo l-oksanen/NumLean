@@ -90,6 +90,19 @@ The specification-level index type, as an index type of tensors.
 supports the existing tensor API that is generic in the index type (construction `⊞`, `getElem`/`setElem`,
 element-wise algebra, sums) without new instances per operation; nothing existing changed.
 
+### Phase 1 record
+
+- **No `OfNat (Idx lo hi)`.** An instance could only check its bound by a type-class argument that
+  reduces `decide`, and type-class resolution does not evaluate it. Probe with
+  `class IsTrue (b : Bool)` and `instance : IsTrue true`: `IsTrue (decide ((3 : Int) < 5))` is not
+  found, and neither is `IsTrue (Nat.ble 3 5)` (both `failed to synthesize`). So literals are raw
+  indices (`x[3]`, `x[-1]`) or `Idx.ofInt 3` with the bound found by `get_elem_tactic`.
+- `Idx.lean` builds the `LinearOrder` from the `LE`, `LT`, decidability and derived `DecidableEq`
+  instances (`toDecidableEq := inferInstance`), so the `DecidableEq` reached through `LinearOrder` is
+  the derived one; `Tests/Index/Idx.lean` checks it with `with_reducible_and_instances rfl`.
+- `toString` of an `Idx` cannot be tested with `decide` (`Nat.repr` does not reduce); the test uses
+  `#eval` with `public meta import NumLean`.
+
 ## Phase 2: raw indices of several types
 
 Today `UntypedIndex (idx) (idx' : outParam) (dom : outParam)` gives each index type one raw type (`Fin n ↦ Nat`).
