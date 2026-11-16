@@ -540,6 +540,76 @@ Trusted code: `check_trusted` does not exist in this repository; the grep of "Tr
 `AGENTS.md`, `grep -rn 'unsafe\|implemented_by\|lcProof\|@\[extern' NumLean`, gives 406 lines before and after
 s4 (and at s1–s3): no new trusted code.
 
+**s6: reverse access (`Reverse access`).** Nothing is built on this; it is a measurement and a statement of what is missing.
+
+*`x[:-1:]&[i]` cannot be written today*, for three reasons. (1) The slice syntax of
+`Tensor/Internal/Notation/Slice.lean` has the axis forms `:`, `lo:`, `:hi`, `lo:hi` (and `-k` bounds, `x[-1:]&` is the
+last element, `x[:-1]&` is all but the last): no step, so `x[:-1:]&` and `x[::-1]&` do not parse (`unexpected token
+':'`), and a slice always elaborates to `FinHTupleMap.contiguous1D`. (2) A layout is a `FinHTupleMap`, an
+`HTupleMap Nat` (offset and strides in `Nat`, `Index/HTupleMap.lean`, `Index/Layout.lean`) with bounds: no negative
+stride exists. (3) `View`/`InjectiveView` (`Tensor/View.lean`) have no `GetElem`: `(x[0:n]&)[i]` fails with
+`failed to synthesize GetElem (InjectiveView ..)`; a view is read through `View.extract` (a fresh tensor) or
+`v.data[v.index i]` (`View.index`, `Tensor/ViewLemmas.lean`, the form of `View.getElem_extract`). A reverse view needs a
+signed stride (or a signed offset plus a direction) in the layout map, so that `i ↦ n - 1 - i` is `offset + i * (-1)`
+with the bounds proof still `inBounds`, and `GetElem` on views (the index through the layout, as `Tensor` does for
+`UntypedIndex`). Both are API changes, not done here.
+
+*What the nearest expressible slice-then-read costs.* `Tests/IR/IdxIR.lean` section (g) pins it. The two forms, on
+`x : Float64^[n]` with the slice `x[a:a + len]&` rebuilt at each access:
+
+- `v.data[v.index i]` (`v := (x[a:a + len]&).toView`): **no copy, but a `Layout` and a `View` are built per access**, and
+  the index is evaluated through the generic `HTupleMap.eval` on heap tuples. The IR of one access (`sliceReadIndexed`):
+
+  ```
+  let x_7 : obj := ctor_1[NumLean.HTuple.leaf] x_1;
+  let x_9 : obj := ctor_1[NumLean.HTuple.leaf] x_8;
+  let x_10 : obj := NumLean.FinHTupleMap.contiguous1D._redArg x_2;   -- the layout
+  let x_11 : obj := ctor_0[NumLean.Tensor.View.mk] x_4 x_10;          -- the view
+  let x_12 : tobj := NumLean.Tensor.View.index._at_.sliceReadIndexed.spec_0._redArg ...
+      -- toFinHTuple, HTupleMap.eval, fromFinHTuple on heap tuples
+  let x_13 : float := NumLean.Bytes.ureadFloat x_4 ...                -- the one read
+  ```
+- `(x[a:a + len]&).extract[i]`: **a copy of the whole slice per access**: `View.extract` is `gatherStrided`
+  (`ByteArray.emptyWithCapacity`, `ArrayType.gatherStrided`, `Buffer.ofUFn`), `len` entries, one allocation, and the
+  layout objects as above.
+
+Neither is optimised away: the hot-path preset is violated by both (the test asserts it). Scratch measurement (a
+`@[noinline]` sum loop of `len = n` accesses with the slice rebuilt at each one, linked against the benchmark's
+objects; ungated, load about 4, cpu 11): `v.data[v.index i]` costs **340 to 384 ns per access** (n = 2^16, 2^10), the
+`extract` form **1456 ns per access** at `n = 1024` (about 1.4 ns per copied entry, so linear in the slice), against
+**2.2 to 3.0 ns** for `x[i.rev]` and **1.0 to 1.2 ns** for `x[n.toInt64 - 1 - i]` in the same loop. So a reverse slice
+built per access is 100 to 400 times the read it replaces; built once outside the loop it would cost the `View.index`
+evaluation per access (not measured separately, it is the body of the call above).
+
+*The reverse reads that exist* (section (f) `Reverse`, on `Float64^[n]`): `x[i.rev]`, `x[n.toInt64 - 1 - i]`
+(`hn : n < 2^63`) and `x[i.rev64]`. All three: no allocation, no float boxing, no closure, one `ureadFloat`.
+`x[i.rev]` is `Nat.add` and `Nat.sub` on scalars, `x[n.toInt64 - 1 - i]` is `Int64.ofNat n` and two `Int64.sub`: no `Int`
+call. **`x[i.rev64]` does `Int` arithmetic per access**: `IdxOf.rev64` computes `Int64.ofInt (lo + hi - 1) - i.val`
+(`IdxMachine.lean`), the compiler neither inlines it nor hoists the bounds, so each read calls it:
+
+```
+def revIdx64._redArg (x_1 : tobj) (x_2 : @& tobj) (x_3 : u64) : float :=     -- x_1 = (0 : Int), x_2 = n, x_3 = i
+  let x_5 : tobj := Int.ofNat x_1;                         -- n as an Int
+  let x_6 : u64 := NumLean.IdxOf.rev64._redArg x_4 x_5 x_3;  -- a call, not inlined
+  let x_7 : tobj := UInt64.toNat x_6; ... ureadFloat ...
+def NumLean.IdxOf.rev64._redArg (x_1 : @& tobj) (x_2 : @& tobj) (x_3 : u64) : u64 :=
+  let x_4 : tobj := Int.add x_1 x_2;                        -- lo + hi
+  let x_6 : tobj := Int.sub x_4 x_5;                        -- - 1
+  let x_7 : u64 := Int64.ofInt x_6;
+  let x_8 : u64 := Int64.sub x_7 x_3;
+```
+
+The `Int`s are small scalars, so these are the inline fast paths of `lean_int_add`/`lean_int_sub` and not big-number
+code, but they are in the loop: the generated C of `Rev.idx64` calls `lp_NumLean_NumLean_IdxOf_rev64___redArg(...)` in every
+iteration. Fix, if wanted (not done, an API-level change): a `@[inline]` `rev64` with `lo + hi - 1` as a machine constant
+when `lo` and `hi` are literals or loop-invariant, or `x[n.toInt64 - 1 - i]` as the recommended spelling (the Phase 2
+stencil does so). **Benchmark** (`reverse1d_*` in `Benchmarks/IdxStencilBenchmark.lean`, `y[i] = x[n - 1 - i]`, ns per
+point, `--lines 5`, ungated): `reverse1d_fin` 3.4 / 3.2 / 3.5 / 2.4, `reverse1d_int64` 2.5 / 2.2 / 2.4 / 1.7,
+`reverse1d_idx64` 6.4 / 6.1 / 6.7 / 4.8 at `n = 2^10, 2^14, 2^18, 2^24`; ratios to the C loop (which is vectorised) 14.3 / 9.5 /
+5.8 / 2.2 (`fin`), 10.3 / 6.6 / 4.0 / 1.6 (`int64`), 27.1 / 18.3 / 11.1 / 4.4 (`idx64`). So `Idx64` with `rev64` is about 2.6
+times `x[n.toInt64 - 1 - i]` and 1.9 times `x[i.rev]` per point; the guards of the three agree with each other and with the C side.
+The budget lines are ungated calibrations (`idx_stencil.budget`).
+
 ## Phase 4: documentation and the report on replacing `Fin n`
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.

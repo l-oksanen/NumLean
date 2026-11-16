@@ -44,6 +44,10 @@ of this module (`NumLean.CodegenCheck`):
   Removing it would need a run-time offset path for `Idx` (an offset computed on the machine integer, not
   through `IndexType.toFin` on `Int`), which is a design change; it is a finding for Phase 4. The test pins
   these calls, so that a change of the path shows here.
+* (f) **`Reverse`.** The reverse reads `x[i.rev]`, `x[n.toInt64 - 1 - i]` and `x[i.rev64]` on `Float64^[n]`:
+  no allocation and no float boxing in all three; `Int` arithmetic on the bounds per read only for `rev64`.
+* (g) **Slice then read.** The nearest expressible form of `x[:-1:]&[i]` (a slice, then one read) allocates a
+  layout and a view per access, or a copy of the slice; the test pins it.
 -/
 
 namespace NumLean.Tests.IdxIR
@@ -229,5 +233,90 @@ run_meta do
     unless containsStr intIR s do throwError "{decl}: the Int loop lacks `{s}`:\n{intIR}"
   -- No float boxing, closure or constructor anywhere in the family.
   assertHotPath decl
+
+/-! ### (f) `Reverse`: the reverse read `x[n - 1 - i]` on `Float64^[n]`
+
+Three spellings of the same read: `x[i.rev]` (`Fin`), `x[n.toInt64 - 1 - i]` (`Int64`, `hn : n < 2^63`) and
+`x[i.rev64]` (`Idx64`). What holds for all three: no allocation, no float boxing, no closure, one `ureadFloat`.
+The `Int` calls differ:
+
+* `Fin`: `Nat.add` and `Nat.sub` on scalars (`n - (i + 1)`), no `Int` call;
+* `Int64`: machine arithmetic only, `Int64.ofNat n` and two `Int64.sub`, no `Int` call;
+* `Idx64`: the typed reverse `IdxOf.rev64` computes its value as `Int64.ofInt (lo + hi - 1) - i.val`, and the
+  compiler neither inlines it nor hoists the bounds, so each read does `Int.ofNat n` and, in the call of
+  `NumLean.IdxOf.rev64._redArg`, `Int.add`, `Int.sub` and `Int64.ofInt` on the bounds before the one
+  `Int64.sub`. The `Int`s are small scalars, so these are inline fast paths of `lean_int_add`/`lean_int_sub`, not
+  big-number code, but they are per access (`reverse1d_idx64` of `Benchmarks/IdxStencilBenchmark.lean` is
+  about 2 to 3 times `reverse1d_int64`). -/
+
+/-- The reverse read at a `Fin` index. -/
+@[noinline] def reverseReadFin (n : Nat) (x : @& Float64^[n]) (i : Fin n) : Float64 := x[i.rev]
+
+/-- The reverse read at an `Int64` index; the size enters as `n.toInt64`. -/
+@[noinline] def reverseReadInt64 (n : Nat) (hn : n < 2 ^ 63) (x : @& Float64^[n]) (i : Int64)
+    (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n) : Float64 :=
+  x[n.toInt64 - 1 - i]
+
+/-- The reverse read at an `Idx64` index. -/
+@[noinline] def reverseReadIdx64 (n : Nat) (hn : n ≤ 2 ^ 63) (x : @& Float64^[n]) (i : Idx64 0 n) :
+    Float64 :=
+  x[i.rev64]
+
+run_meta do
+  -- The `Fin` read: scalar `Nat` arithmetic, no `Int` call.
+  assertHotPath ``reverseReadFin (allow := ["Nat.add", "Nat.sub"])
+  assertIRHas ``reverseReadFin ["NumLean.Bytes.ureadFloat"] (family := true)
+  assertIRLacks ``reverseReadFin intNeedles (family := true)
+  unless (← countIn ``reverseReadFin "Nat.add") == 1 && (← countIn ``reverseReadFin "Nat.sub") == 1 do
+    throwError "reverseReadFin: expected one Nat.add and one Nat.sub"
+  -- The `Int64` read: machine arithmetic only, nothing of the preset, no `Int` call.
+  assertHotPath ``reverseReadInt64
+  assertIRHas ``reverseReadInt64 ["NumLean.Bytes.ureadFloat", "Int64.ofNat", "Int64.sub"] (family := true)
+  assertIRLacks ``reverseReadInt64 intNeedles (family := true)
+  unless (← countIn ``reverseReadInt64 "Int64.sub") == 2 do
+    throwError "reverseReadInt64: expected two Int64.sub"
+  -- The `Idx64` read: no allocation, no boxing (`Int` values here are scalars), but `Int` arithmetic on the
+  -- bounds, per read: `Int.ofNat n` in the caller and `Int.add`, `Int.sub`, `Int64.ofInt` in `rev64`.
+  assertHotPath ``reverseReadIdx64
+  assertIRHas ``reverseReadIdx64
+    ["NumLean.Bytes.ureadFloat", "Int.ofNat", "NumLean.IdxOf.rev64._redArg"] (family := true)
+  let rev ← irOf `NumLean.IdxOf.rev64._redArg
+  for s in ["Int.add", "Int.sub", "Int64.ofInt", "Int64.sub"] do
+    unless containsStr rev s do throwError "IdxOf.rev64._redArg: expected `{s}`:\n{rev}"
+  if containsStr rev "ctor_" || containsStr rev "box" then
+    throwError "IdxOf.rev64._redArg allocates or boxes:\n{rev}"
+
+/-! ### (g) Slice then read, the nearest expressible form of `x[:-1:]&[i]`
+
+`x[:-1:]&` is not syntax (the slice notation has `lo:hi` and no step, layouts are `FinHTupleMap` over `Nat`, so a
+stride cannot be negative, and `View`/`InjectiveView` have no `GetElem`), and `x[:-1]&` is "all but the last".
+The nearest forms are the slice of a contiguous range followed by a read of one entry:
+
+* `(x[a:a + len]&).extract[i]`: `View.extract` gathers the whole slice into a fresh tensor, one allocation and
+  `len` copied entries per access;
+* `v.data[v.index i]` with `v := (x[a:a + len]&).toView`: no copy, but each access builds a `Layout`
+  (`FinHTupleMap.contiguous1D`, two `HTuple.leaf` objects, `View.mk`) and evaluates it through the generic
+  `HTupleMap.eval` on heap tuples (`toFinHTuple`, `fromFinHTuple`).
+
+The tests pin that both have constructors on the access path, i.e. that the hot-path preset is violated. -/
+
+/-- A slice, then the gather of the whole slice, then one read. -/
+@[noinline] def sliceReadExtract (n a len : Nat) (h : a + len ≤ n) (x : @& Float64^[n])
+    (i : Fin (a + len - a)) : Float64 :=
+  (x[a:a + len]&).extract[i]
+
+/-- A slice, then one read through the layout of the view. -/
+@[noinline] def sliceReadIndexed (n a len : Nat) (h : a + len ≤ n) (x : @& Float64^[n])
+    (i : Fin (a + len - a)) : Float64 :=
+  let v := (x[a:a + len]&).toView
+  v.data[v.index i]
+
+run_meta do
+  for decl in [``sliceReadExtract, ``sliceReadIndexed] do
+    assertIRHas decl ["ctor_", "NumLean.FinHTupleMap.contiguous1D"] (family := true)
+    if (← hotPathViolations decl).isEmpty then
+      throwError "{decl}: expected allocations on the access path (the layout of the slice)"
+  assertIRHas ``sliceReadIndexed ["ctor_0[NumLean.Tensor.View.mk]", "ctor_1[NumLean.HTuple.leaf]"] (family := true)
+  assertIRHas ``sliceReadExtract ["NumLean.ArrayType.gatherStrided"] (family := true)
 
 end NumLean.Tests.IdxIR

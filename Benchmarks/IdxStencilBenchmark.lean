@@ -9,6 +9,11 @@ Stencils in four indexing styles: the benchmark of Phase 3 of `ai/notes/int_inde
   `B[i, j] = ((((A[i, j+1] + A[i+2, j+1]) + A[i+1, j]) + A[i+1, j+2]) - 4 * A[i+1, j+1])`,
   `m = n = 32, 128, 512, 2048`.
 
+* 1D reverse copy `y[i] = x[n - 1 - i]`, `x y : Float^[n]`, the same sizes as the 1D stencil, in three styles:
+  `reverse1d_fin` (`x[i.rev]`), `reverse1d_int64` (`x[n.toInt64 - 1 - i]`) and `reverse1d_idx64` (`x[i.rev64]`).
+  The reverse read of `Tests/IR/IdxIR.lean` (section `Reverse`); the reading of its numbers is the paragraph
+  `Reverse access` of the phase record.
+
 Every style has the same arithmetic in the same order, so the outputs agree bit for bit (the driver
 checks it). Styles:
 
@@ -54,8 +59,8 @@ Run it pinned to an idle P-core thread:
 
 `idxStencilBenchmark --lines [trials [seed]]` is the machine-readable mode read by `scripts/c_baseline.sh`: it
 times the styles 1 to 4 (the best of the candidates as style 1) and prints on stdout exactly the lines
-`kernel n ns_per_op` (`kernel` is `stencil1d_<style>` or `stencil2d_<style>`, `n` the size `n` or `m`, ns per
-output point) and nothing else there; the checksum of every output goes to stderr as `guard <kernel> <bits>`.
+`kernel n ns_per_op` (`kernel` is `stencil1d_<style>`, `stencil2d_<style>` or `reverse1d_<fin|int64|idx64>`, `n`
+the size `n` or `m`, ns per output point) and nothing else there; the checksum of every output goes to stderr as `guard <kernel> <bits>`.
 `Benchmarks/CBaseline/idx_stencil.c` has the same arguments and inputs and prints the same lines.
 -/
 
@@ -135,6 +140,36 @@ def idx (n : Nat) (x : Float^[n + 2]) (y : Float^[n]) : Float^[n] := Id.run do
   return y
 
 end D1
+
+/-! ### Reverse copy
+
+`y[i] = x[n - 1 - i]`, from `x : Float^[n]` into `y : Float^[n]`: the reverse read of `Tests/IR/IdxIR.lean`,
+section `Reverse`, in three styles. -/
+
+namespace Rev
+
+def fin (n : Nat) (x : Float^[n]) (y : Float^[n]) : Float^[n] := Id.run do
+  let mut y := y
+  for_all_fast (i : Fin n) in 0...n do
+    y := setElem y i x[i.rev]
+  return y
+
+def int64 (n : Nat) (hn : n < 2 ^ 63) (x : Float^[n]) (y : Float^[n]) : Float^[n] := Id.run do
+  let mut y := y
+  for_all_fast h : i in IdxOf.rcoInt64 0 (n : Int) do
+    have hb := IdxOf.mem_rcoInt64 (lo := 0) (hi := (n : Int)) (by omega) h
+    have h0 : 0 ≤ i.toInt := hb.1
+    have h1 : i.toInt < n := hb.2
+    y := setElem y i x[n.toInt64 - 1 - i]
+  return y
+
+def idx64 (n : Nat) (hn : n < 2 ^ 63) (x : Float^[n]) (y : Float^[n]) : Float^[n] := Id.run do
+  let mut y := y
+  for_all_fast (i : Idx64 0 n) in 0...n do
+    y := setElem y i x[i.rev64 (by omega)]
+  return y
+
+end Rev
 
 /-! ### 2D kernels -/
 
@@ -318,6 +353,24 @@ def run2d (m n trials : Nat) (seed : UInt64) : IO Result := do
   noFit
   throw <| IO.userError "unreachable"
 
+def tensor0 (n : Nat) (seed : UInt64) : IO (Float^[n]) := do
+  let buf := mkBuf n seed
+  if h : ArrayType.size buf = n * 1 then return ⟨buf, h⟩
+  else throw <| IO.userError "bad input size"
+
+/-- The names of the reverse-copy versions. -/
+def revVersions : Array String := #["fin", "int64", "idx64"]
+
+def runRev (n trials : Nat) (seed : UInt64) : IO Result := do
+  let x ← tensor0 n seed
+  if h63 : n < 2 ^ 63 then
+    let y0 : Float^[n] := Tensor.replicate 0
+    let steps : Array (Float^[n] → Float^[n]) := #[Rev.fin n x, Rev.int64 n h63 x, Rev.idx64 n h63 x]
+    let (ns, outs) ← timeOwned (reps n) trials (Array.replicate 3 y0) steps
+    return ⟨ns.map (· / Float.ofNat n), outs.map fun o => (checksum o.data).toBits⟩
+  noFit
+  throw <| IO.userError "unreachable"
+
 def sizes1d : List Nat := [2 ^ 10, 2 ^ 14, 2 ^ 18, 2 ^ 24]
 
 def sizes2d : List Nat := [32, 128, 512, 2048]
@@ -340,6 +393,12 @@ def mainLines (args : List String) : IO Unit := do
     for k in [0:4] do
       IO.println s!"stencil1d_{styleNames[k]!} {n} {r.ns[styleOf k]!}"
       IO.eprintln s!"guard stencil1d_{styleNames[k]!} {r.bits[styleOf k]!}"
+  for n in sizes1d do
+    let r ← runRev n trials seed
+    checkEqual s!"reverse 1d n = {n}" r
+    for k in [0:3] do
+      IO.println s!"reverse1d_{revVersions[k]!} {n} {r.ns[k]!}"
+      IO.eprintln s!"guard reverse1d_{revVersions[k]!} {r.bits[k]!}"
   for m in sizes2d do
     let r ← run2d m m trials seed
     checkEqual s!"2d m = {m}" r
@@ -347,11 +406,11 @@ def mainLines (args : List String) : IO Unit := do
       IO.println s!"stencil2d_{styleNames[k]!} {m} {r.ns[styleOf k]!}"
       IO.eprintln s!"guard stencil2d_{styleNames[k]!} {r.bits[styleOf k]!}"
 
-def table (title : String) (n : Nat) (r : Result) : IO Unit := do
+def table (title : String) (n : Nat) (r : Result) (names : Array String := versions) : IO Unit := do
   IO.println s!"{title}, size {n}: ns per output point (ratio to the fastest)"
   let mn := r.ns.foldl min r.ns[0]!
-  for v in [0:6] do
-    IO.println s!"  {padRight 8 versions[v]!}{padRight 10 (fmt r.ns[v]!)}{fmt (r.ns[v]! / mn)}"
+  for v in [0:names.size] do
+    IO.println s!"  {padRight 8 names[v]!}{padRight 10 (fmt r.ns[v]!)}{fmt (r.ns[v]! / mn)}"
   IO.println s!"  checksums equal: {r.bits.all (· == r.bits[0]!)}"
 
 def main (args : List String) : IO Unit := do
@@ -363,6 +422,8 @@ def main (args : List String) : IO Unit := do
   IO.println s!"idxStencilBenchmark: {trials} trials, load at start: {← loadavg}"
   for n in sizes1d do
     table "1D three-point" n (← run1d n trials seed)
+  for n in sizes1d do
+    table "1D reverse copy" n (← runRev n trials seed) revVersions
   for m in sizes2d do
     table "2D five-point" m (← run2d m m trials seed)
   IO.println s!"load at end: {← loadavg}"
