@@ -11,7 +11,9 @@ logical definitions in `NumLean/Interface/Host/Internal/TensorType.lean`. Offset
 read from the layouts by `Tensor.walk2` (`NumLean/Interface/Host/Internal/LayoutWalk.lean`: recursion on the
 profile, no vector), whose bodies are the strided kernels below; bounds are `lcProof`: the layouts
 are in bounds by the hypotheses of the logical definitions, and arrays have fewer than
-`USize.size` elements at run time. The loops are `@[specialize]`d, so at a concrete storage
+`USize.size` elements at run time. Every `…Impl` wrapper is attached by `@[implemented_by]`; a
+wrapper that returns a tensor wraps the updated storage by `tensorOfData`, which trusts that the
+size of the destination is kept. The loops are `@[specialize]`d, so at a concrete storage
 (`Buffer Float64`, …) the element access is the storage's inline `uget`/`uset`.
 
 `copySlice` of two contiguous layouts is not a loop: it is one `ArrayType.copyRange` (one `memcpy`
@@ -133,10 +135,8 @@ are in range, `lcProof`) and that `m` is the number of elements of `shape` (`ten
         else walk1 gather _ s st off dst
       | _, s, st => walk1 gather _ s st off dst
 
-/-- Run-time body of `ArrayType.copySlice` (copy of a layout of `src` into a layout of `dst`),
-attached with `@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are
-as in the module doc. The result is wrapped by `tensorOfData`, which trusts that the size of `dst`
-is kept.
+/-- Run-time body of `ArrayType.copySlice` (copy of a layout of `src` into a layout of `dst`).
+`tensorOfData` trusts that the size of `dst` is kept.
 
 When both layouts are contiguous (`layoutContiguous`: every axis of extent `≠ 1` has the product of
 the later extents as its stride) and the shape is not empty (`layoutCount ≠ 0`), the copy is one
@@ -166,10 +166,9 @@ contiguous one, a transpose, a broadcast source) runs `walk2` with the element l
         copyStrided src.data srcIdx srcStride dstData dstIdx dstStride count)
       r shape srcMap.stride dstMap.stride srcOff dstOff dst.data
 
-/-- Run-time body of `ArrayType.copySliceSelf` (copy between two disjoint layouts of one storage),
-attached with `@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are
-as in the module doc. The result is wrapped by `tensorOfData`, which trusts that the size is kept;
-disjointness makes the in-place copy agree with the logical function. -/
+/-- Run-time body of `ArrayType.copySliceSelf` (copy between two disjoint layouts of one storage).
+`tensorOfData` trusts that the size is kept; disjointness makes the in-place copy agree with the
+logical function. -/
 @[inline] unsafe def copySliceSelfImpl {n : Nat} {r : Rank} {shape : Shape r}
     (data : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dstMap : Layout shape h(n))
     (_hdst : dstMap.Injective) (_h : Disjoint srcMap.range dstMap.range) : Tensor K (Fin n) :=
@@ -179,10 +178,9 @@ disjointness makes the in-place copy agree with the logical function. -/
     r shape srcMap.stride dstMap.stride srcMap.offsetUSize
     dstMap.offsetUSize data.data
 
-/-- Run-time body of `ArrayType.swapSliceSelf` (swap of two disjoint layouts of one storage),
-attached with `@[implemented_by]`. The layouts are read by `walk2`; offsets, strides and bounds are
-as in the module doc. The result is wrapped by `tensorOfData`, which trusts that the size is kept;
-disjointness makes the in-place swap agree with the logical function. -/
+/-- Run-time body of `ArrayType.swapSliceSelf` (swap of two disjoint layouts of one storage).
+`tensorOfData` trusts that the size is kept; disjointness makes the in-place swap agree with the
+logical function. -/
 @[inline] unsafe def swapSliceSelfImpl {n : Nat} {r : Rank} {shape : Shape r}
     (data : Tensor K (Fin n)) (map : Layout shape h(n)) (map' : Layout shape h(n))
     (_hmap : map.Injective) (_hmap' : map'.Injective) (_h : Disjoint map.range map'.range) :

@@ -13,11 +13,11 @@ They serve `Rounding/ComplexInterface.lean` and the host proofs.
 
 From the componentwise laws of `LawfulRoundingRCOps K` (`re_mul_error_le`, `im_mul_error_le`,
 `re_add`, `im_add`) and the real model, the facts the complex kernel bounds are built from, in the
-norm of `RCOps.toComplex`. Notation: `z̃ := RCOps.toComplex z`, `u := unitRoundoff R`,
+norm of `RCOps.toComplex`. Notation: `⌜z⌝ := RCOps.toComplex z`, `u := unitRoundoff R`,
 `μ := cmulRelErr R = √2 γ 2`, `κ := cmulAbsErr R = √2 (2 (1 + u) η)`. A value is finite
 (`RCOps.IsFinite`) when its real and imaginary parts are.
 
-* `norm_mul_error_le` (Higham Lemma 3.5): `‖(z * w)~ - z̃ * w̃‖ ≤ μ ‖z̃‖ ‖w̃‖ + κ`;
+* `norm_mul_error_le` (Higham Lemma 3.5): `‖⌜z * w⌝ - ⌜z⌝ * ⌜w⌝‖ ≤ μ ‖⌜z⌝‖ ‖⌜w⌝‖ + κ`;
 * `norm_add_error_le_of_approx_right`, `norm_add_error_le_of_approx`: addition with approximate operands;
 * `norm_mul_error_le_of_approx`, `norm_mul_error_le_of_approx_right`: multiplication with an
   approximate operand;
@@ -37,14 +37,17 @@ universe u v
 variable {R : Type u} {K : Type v} [ROps R] [ToReal R] [RCOps R K] [LawfulRoundingROps R]
   [LawfulRoundingRCOps K]
 
-/-- **Complex multiply**: `‖(z * w)~ - z̃ * w̃‖ ≤ μ ‖z̃‖ ‖w̃‖ + κ`
+/-- `⌜z⌝` is the complex value `RCOps.toComplex z` of a scalar `z`. -/
+local notation:max "⌜" z "⌝" => RCOps.toComplex z
+
+/-- **Complex multiply**: `‖⌜z * w⌝ - ⌜z⌝ * ⌜w⌝‖ ≤ μ ‖⌜z⌝‖ ‖⌜w⌝‖ + κ`
 when `z * w` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le (z w : K) (hfin : RCOps.IsFinite (z * w))
     (hu2 : GammaValid (unitRoundoff R) 2) :
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    ‖RCOps.toComplex (z * w) - RCOps.toComplex z * RCOps.toComplex w‖ ≤
-      μ * ‖RCOps.toComplex z‖ * ‖RCOps.toComplex w‖ + κ := by
+    ‖⌜z * w⌝ - ⌜z⌝ * ⌜w⌝‖ ≤
+      μ * ‖⌜z⌝‖ * ‖⌜w⌝‖ + κ := by
   dsimp only
   unfold cmulRelErr cmulAbsErr
   obtain ⟨hre, him⟩ := hfin
@@ -57,7 +60,7 @@ theorem norm_mul_error_le (z w : K) (hfin : RCOps.IsFinite (z * w))
   set c := toReal (RCOps.re w); set d := toReal (RCOps.im w)
   have hK : 0 ≤ 2 * (1 + unitRoundoff R) * underflowBound R := by positivity
   have hb := Complex.norm_le_norm_add_norm_of_abs_le
-    (RCOps.toComplex (z * w) - RCOps.toComplex z * RCOps.toComplex w)
+    (⌜z * w⌝ - ⌜z⌝ * ⌜w⌝)
     (gamma (unitRoundoff R) 2 * (|a * c| + |b * d|))
     (gamma (unitRoundoff R) 2 * (|a * d| + |b * c|)) _ _ (by positivity) (by positivity) hK hK
     (by simp only [Complex.sub_re, Complex.mul_re, RCOps.toComplex_re, RCOps.toComplex_im]; exact hre')
@@ -65,7 +68,7 @@ theorem norm_mul_error_le (z w : K) (hfin : RCOps.IsFinite (z * w))
   refine hb.trans ?_
   rw [Complex.norm_mk_self hK]
   gcongr
-  have hzw : ‖RCOps.toComplex z‖ * ‖RCOps.toComplex w‖ =
+  have hzw : ‖⌜z⌝‖ * ‖⌜w⌝‖ =
       Real.sqrt ((a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2)) := by
     rw [Complex.norm_eq_sqrt_sq_add_sq, Complex.norm_eq_sqrt_sq_add_sq,
       ← Real.sqrt_mul (by positivity)]
@@ -85,12 +88,12 @@ theorem norm_mul_error_le (z w : K) (hfin : RCOps.IsFinite (z * w))
     sq_abs a, sq_abs b, sq_abs c, sq_abs d, mul_nonneg (abs_nonneg a) (abs_nonneg b),
     mul_nonneg (abs_nonneg c) (abs_nonneg d)]
 
-/-- Addition with an approximate right operand: `‖(a + b)~ - (ã + c)‖ ≤ (1 + u) ‖b̃ - c‖ + u ‖ã + c‖`
+/-- Addition with an approximate right operand: `‖⌜a + b⌝ - (⌜a⌝ + c)‖ ≤ (1 + u) ‖⌜b⌝ - c‖ + u ‖⌜a⌝ + c‖`
 when `a + b` is finite. -/
 theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ) (hfin : RCOps.IsFinite (a + b)) :
     let u := unitRoundoff R
-    ‖RCOps.toComplex (a + b) - (RCOps.toComplex a + c)‖ ≤
-      (1 + u) * ‖RCOps.toComplex b - c‖ + u * ‖RCOps.toComplex a + c‖ := by
+    ‖⌜a + b⌝ - (⌜a⌝ + c)‖ ≤
+      (1 + u) * ‖⌜b⌝ - c‖ + u * ‖⌜a⌝ + c‖ := by
   dsimp only
   obtain ⟨hre, him⟩ := hfin
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -104,22 +107,22 @@ theorem norm_add_error_le_of_approx_right (a b : K) (c : ℂ) (hfin : RCOps.IsFi
   rw [← LawfulRoundingRCOps.re_add] at e1
   rw [← LawfulRoundingRCOps.im_add] at e2
   have hk := Complex.norm_le_norm_add_norm_of_abs_le
-    (RCOps.toComplex (a + b) - (RCOps.toComplex a + c))
-    ((1 + unitRoundoff R) * |(RCOps.toComplex b - c).re|)
-    ((1 + unitRoundoff R) * |(RCOps.toComplex b - c).im|)
-    (unitRoundoff R * |(RCOps.toComplex a + c).re|)
-    (unitRoundoff R * |(RCOps.toComplex a + c).im|)
+    (⌜a + b⌝ - (⌜a⌝ + c))
+    ((1 + unitRoundoff R) * |(⌜b⌝ - c).re|)
+    ((1 + unitRoundoff R) * |(⌜b⌝ - c).im|)
+    (unitRoundoff R * |(⌜a⌝ + c).re|)
+    (unitRoundoff R * |(⌜a⌝ + c).im|)
     (by positivity) (by positivity) (by positivity) (by positivity)
     (by simpa [RCOps.toComplex_re, RCOps.toComplex_im] using e1)
     (by simpa [RCOps.toComplex_re, RCOps.toComplex_im] using e2)
   rwa [Complex.norm_mk_mul_abs _ (by positivity), Complex.norm_mk_mul_abs _ hu] at hk
 
 /-- Addition with two approximate operands:
-`‖(a + b)~ - (c + d)‖ ≤ (1 + u) (‖ã - c‖ + ‖b̃ - d‖) + u ‖c + d‖` when `a + b` is finite. -/
+`‖⌜a + b⌝ - (c + d)‖ ≤ (1 + u) (‖⌜a⌝ - c‖ + ‖⌜b⌝ - d‖) + u ‖c + d‖` when `a + b` is finite. -/
 theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ) (hfin : RCOps.IsFinite (a + b)) :
     let u := unitRoundoff R
-    ‖RCOps.toComplex (a + b) - (c + d)‖ ≤
-      (1 + u) * (‖RCOps.toComplex a - c‖ + ‖RCOps.toComplex b - d‖) + u * ‖c + d‖ := by
+    ‖⌜a + b⌝ - (c + d)‖ ≤
+      (1 + u) * (‖⌜a⌝ - c‖ + ‖⌜b⌝ - d‖) + u * ‖c + d‖ := by
   dsimp only
   obtain ⟨hre, him⟩ := hfin
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -143,84 +146,84 @@ theorem norm_add_error_le_of_approx (a b : K) (c d : ℂ) (hfin : RCOps.IsFinite
     rw [← LawfulRoundingRCOps.im_add] at this
     linarith
   have hk := Complex.norm_le_norm_add_norm_of_abs_le
-    (RCOps.toComplex (a + b) - (c + d))
-    ((1 + unitRoundoff R) * |(RCOps.toComplex a - c).re| +
-      (1 + unitRoundoff R) * |(RCOps.toComplex b - d).re|)
-    ((1 + unitRoundoff R) * |(RCOps.toComplex a - c).im| +
-      (1 + unitRoundoff R) * |(RCOps.toComplex b - d).im|)
+    (⌜a + b⌝ - (c + d))
+    ((1 + unitRoundoff R) * |(⌜a⌝ - c).re| +
+      (1 + unitRoundoff R) * |(⌜b⌝ - d).re|)
+    ((1 + unitRoundoff R) * |(⌜a⌝ - c).im| +
+      (1 + unitRoundoff R) * |(⌜b⌝ - d).im|)
     (unitRoundoff R * |(c + d).re|) (unitRoundoff R * |(c + d).im|)
     (by positivity) (by positivity) (by positivity) (by positivity)
     (by simpa [RCOps.toComplex_re, RCOps.toComplex_im] using e1)
     (by simpa [RCOps.toComplex_re, RCOps.toComplex_im] using e2)
   have hk2 := Complex.norm_le_norm_add_norm_of_abs_le
-    (⟨(1 + unitRoundoff R) * |(RCOps.toComplex a - c).re| +
-      (1 + unitRoundoff R) * |(RCOps.toComplex b - d).re|,
-      (1 + unitRoundoff R) * |(RCOps.toComplex a - c).im| +
-      (1 + unitRoundoff R) * |(RCOps.toComplex b - d).im|⟩ : ℂ)
-    ((1 + unitRoundoff R) * |(RCOps.toComplex a - c).re|)
-    ((1 + unitRoundoff R) * |(RCOps.toComplex a - c).im|)
-    ((1 + unitRoundoff R) * |(RCOps.toComplex b - d).re|)
-    ((1 + unitRoundoff R) * |(RCOps.toComplex b - d).im|)
+    (⟨(1 + unitRoundoff R) * |(⌜a⌝ - c).re| +
+      (1 + unitRoundoff R) * |(⌜b⌝ - d).re|,
+      (1 + unitRoundoff R) * |(⌜a⌝ - c).im| +
+      (1 + unitRoundoff R) * |(⌜b⌝ - d).im|⟩ : ℂ)
+    ((1 + unitRoundoff R) * |(⌜a⌝ - c).re|)
+    ((1 + unitRoundoff R) * |(⌜a⌝ - c).im|)
+    ((1 + unitRoundoff R) * |(⌜b⌝ - d).re|)
+    ((1 + unitRoundoff R) * |(⌜b⌝ - d).im|)
     (by positivity) (by positivity) (by positivity) (by positivity)
     (by rw [abs_of_nonneg (by positivity)]) (by rw [abs_of_nonneg (by positivity)])
   rw [Complex.norm_mk_mul_abs _ (by positivity), Complex.norm_mk_mul_abs _ (by positivity)] at hk2
   rw [Complex.norm_mk_mul_abs _ hu] at hk
   linarith
 
-/-- Multiplication with an approximate left operand, `‖ã - c‖ ≤ E`:
-`‖(a * b)~ - c * b̃‖ ≤ μ (‖c‖ + E) ‖b̃‖ + κ + E ‖b̃‖` when `a * b` is finite and `2 u < 1`. -/
+/-- Multiplication with an approximate left operand, `‖⌜a⌝ - c‖ ≤ E`:
+`‖⌜a * b⌝ - c * ⌜b⌝‖ ≤ μ (‖c‖ + E) ‖⌜b⌝‖ + κ + E ‖⌜b⌝‖` when `a * b` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le_of_approx (a b : K) (c : ℂ) {E : ℝ}
-    (ha : ‖RCOps.toComplex a - c‖ ≤ E) (hfin : RCOps.IsFinite (a * b))
+    (ha : ‖⌜a⌝ - c‖ ≤ E) (hfin : RCOps.IsFinite (a * b))
     (hu2 : GammaValid (unitRoundoff R) 2) :
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    ‖RCOps.toComplex (a * b) - c * RCOps.toComplex b‖ ≤
-      μ * (‖c‖ + E) * ‖RCOps.toComplex b‖ + κ + E * ‖RCOps.toComplex b‖ := by
+    ‖⌜a * b⌝ - c * ⌜b⌝‖ ≤
+      μ * (‖c‖ + E) * ‖⌜b⌝‖ + κ + E * ‖⌜b⌝‖ := by
   intro μ κ
   have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
-  have h1 : ‖RCOps.toComplex (a * b) - RCOps.toComplex a * RCOps.toComplex b‖ ≤
-      μ * ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖ + κ := norm_mul_error_le a b hfin hu2
-  have h2 : ‖RCOps.toComplex a * RCOps.toComplex b - c * RCOps.toComplex b‖ ≤
-      E * ‖RCOps.toComplex b‖ := by
+  have h1 : ‖⌜a * b⌝ - ⌜a⌝ * ⌜b⌝‖ ≤
+      μ * ‖⌜a⌝‖ * ‖⌜b⌝‖ + κ := norm_mul_error_le a b hfin hu2
+  have h2 : ‖⌜a⌝ * ⌜b⌝ - c * ⌜b⌝‖ ≤
+      E * ‖⌜b⌝‖ := by
     rw [← sub_mul, norm_mul]
     exact mul_le_mul_of_nonneg_right ha (norm_nonneg _)
-  have h3 : ‖RCOps.toComplex a‖ ≤ ‖c‖ + E := by
-    have := norm_le_insert' (RCOps.toComplex a) c
+  have h3 : ‖⌜a⌝‖ ≤ ‖c‖ + E := by
+    have := norm_le_insert' (⌜a⌝) c
     linarith
-  have h4 : μ * ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖ ≤
-      μ * (‖c‖ + E) * ‖RCOps.toComplex b‖ := by
+  have h4 : μ * ‖⌜a⌝‖ * ‖⌜b⌝‖ ≤
+      μ * (‖c‖ + E) * ‖⌜b⌝‖ := by
     gcongr
-  calc ‖RCOps.toComplex (a * b) - c * RCOps.toComplex b‖
-      ≤ ‖RCOps.toComplex (a * b) - RCOps.toComplex a * RCOps.toComplex b‖ +
-        ‖RCOps.toComplex a * RCOps.toComplex b - c * RCOps.toComplex b‖ := norm_sub_le_norm_sub_add_norm_sub _ _ _
+  calc ‖⌜a * b⌝ - c * ⌜b⌝‖
+      ≤ ‖⌜a * b⌝ - ⌜a⌝ * ⌜b⌝‖ +
+        ‖⌜a⌝ * ⌜b⌝ - c * ⌜b⌝‖ := norm_sub_le_norm_sub_add_norm_sub _ _ _
     _ ≤ _ := by linarith
 
-/-- Multiplication with an approximate right operand, `‖ã - c‖ ≤ E`:
-`‖(b * a)~ - b̃ * c‖ ≤ μ ‖b̃‖ (‖c‖ + E) + κ + ‖b̃‖ E` when `b * a` is finite and `2 u < 1`. -/
+/-- Multiplication with an approximate right operand, `‖⌜a⌝ - c‖ ≤ E`:
+`‖⌜b * a⌝ - ⌜b⌝ * c‖ ≤ μ ‖⌜b⌝‖ (‖c‖ + E) + κ + ‖⌜b⌝‖ E` when `b * a` is finite and `2 u < 1`. -/
 theorem norm_mul_error_le_of_approx_right (a b : K) (c : ℂ) {E : ℝ}
-    (ha : ‖RCOps.toComplex a - c‖ ≤ E) (hfin : RCOps.IsFinite (b * a))
+    (ha : ‖⌜a⌝ - c‖ ≤ E) (hfin : RCOps.IsFinite (b * a))
     (hu2 : GammaValid (unitRoundoff R) 2) :
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    ‖RCOps.toComplex (b * a) - RCOps.toComplex b * c‖ ≤
-      μ * ‖RCOps.toComplex b‖ * (‖c‖ + E) + κ + ‖RCOps.toComplex b‖ * E := by
+    ‖⌜b * a⌝ - ⌜b⌝ * c‖ ≤
+      μ * ‖⌜b⌝‖ * (‖c‖ + E) + κ + ‖⌜b⌝‖ * E := by
   intro μ κ
   have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
-  have h1 : ‖RCOps.toComplex (b * a) - RCOps.toComplex b * RCOps.toComplex a‖ ≤
-      μ * ‖RCOps.toComplex b‖ * ‖RCOps.toComplex a‖ + κ := norm_mul_error_le b a hfin hu2
-  have h2 : ‖RCOps.toComplex b * RCOps.toComplex a - RCOps.toComplex b * c‖ ≤
-      ‖RCOps.toComplex b‖ * E := by
+  have h1 : ‖⌜b * a⌝ - ⌜b⌝ * ⌜a⌝‖ ≤
+      μ * ‖⌜b⌝‖ * ‖⌜a⌝‖ + κ := norm_mul_error_le b a hfin hu2
+  have h2 : ‖⌜b⌝ * ⌜a⌝ - ⌜b⌝ * c‖ ≤
+      ‖⌜b⌝‖ * E := by
     rw [← mul_sub, norm_mul]
     exact mul_le_mul_of_nonneg_left ha (norm_nonneg _)
-  have h3 : ‖RCOps.toComplex a‖ ≤ ‖c‖ + E := by
-    have := norm_le_insert' (RCOps.toComplex a) c
+  have h3 : ‖⌜a⌝‖ ≤ ‖c‖ + E := by
+    have := norm_le_insert' (⌜a⌝) c
     linarith
-  have h4 : μ * ‖RCOps.toComplex b‖ * ‖RCOps.toComplex a‖ ≤
-      μ * ‖RCOps.toComplex b‖ * (‖c‖ + E) := by
+  have h4 : μ * ‖⌜b⌝‖ * ‖⌜a⌝‖ ≤
+      μ * ‖⌜b⌝‖ * (‖c‖ + E) := by
     gcongr
-  calc ‖RCOps.toComplex (b * a) - RCOps.toComplex b * c‖
-      ≤ ‖RCOps.toComplex (b * a) - RCOps.toComplex b * RCOps.toComplex a‖ +
-        ‖RCOps.toComplex b * RCOps.toComplex a - RCOps.toComplex b * c‖ := norm_sub_le_norm_sub_add_norm_sub _ _ _
+  calc ‖⌜b * a⌝ - ⌜b⌝ * c‖
+      ≤ ‖⌜b * a⌝ - ⌜b⌝ * ⌜a⌝‖ +
+        ‖⌜b⌝ * ⌜a⌝ - ⌜b⌝ * c‖ := norm_sub_le_norm_sub_add_norm_sub _ _ _
     _ ≤ _ := by linarith
 
 /-- The `axpy` entry `y + a * x`: one complex product and one addition (the complex counterpart of
@@ -230,10 +233,10 @@ theorem norm_add_mul_error_le {a x y : K} (hfin : RCOps.IsFinite (y + a * x))
     let u := unitRoundoff R
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    ‖RCOps.toComplex (y + a * x) -
-        (RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x)‖ ≤
-      ((1 + u) * (1 + μ) - 1) * ‖RCOps.toComplex a‖ * ‖RCOps.toComplex x‖ +
-        u * ‖RCOps.toComplex y‖ + (1 + u) * κ := by
+    ‖⌜y + a * x⌝ -
+        (⌜y⌝ + ⌜a⌝ * ⌜x⌝)‖ ≤
+      ((1 + u) * (1 + μ) - 1) * ‖⌜a⌝‖ * ‖⌜x⌝‖ +
+        u * ‖⌜y⌝‖ + (1 + u) * κ := by
   intro u μ κ
   have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg
   have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
@@ -241,17 +244,17 @@ theorem norm_add_mul_error_le {a x y : K} (hfin : RCOps.IsFinite (y + a * x))
   have him := hfin.2
   rw [LawfulRoundingRCOps.re_add] at hre
   rw [LawfulRoundingRCOps.im_add] at him
-  have h1 : ‖RCOps.toComplex (a * x) - RCOps.toComplex a * RCOps.toComplex x‖ ≤
-      μ * ‖RCOps.toComplex a‖ * ‖RCOps.toComplex x‖ + κ :=
+  have h1 : ‖⌜a * x⌝ - ⌜a⌝ * ⌜x⌝‖ ≤
+      μ * ‖⌜a⌝‖ * ‖⌜x⌝‖ + κ :=
     norm_mul_error_le _ _
       ⟨(LawfulRoundingROps.isFinite_add hre).2, (LawfulRoundingROps.isFinite_add him).2⟩ hu2
-  have h2 : ‖RCOps.toComplex (y + a * x) -
-        (RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x)‖ ≤
-      (1 + u) * ‖RCOps.toComplex (a * x) - RCOps.toComplex a * RCOps.toComplex x‖ +
-        u * ‖RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x‖ :=
+  have h2 : ‖⌜y + a * x⌝ -
+        (⌜y⌝ + ⌜a⌝ * ⌜x⌝)‖ ≤
+      (1 + u) * ‖⌜a * x⌝ - ⌜a⌝ * ⌜x⌝‖ +
+        u * ‖⌜y⌝ + ⌜a⌝ * ⌜x⌝‖ :=
     norm_add_error_le_of_approx_right _ _ _ hfin
-  have h3 : ‖RCOps.toComplex y + RCOps.toComplex a * RCOps.toComplex x‖ ≤
-      ‖RCOps.toComplex y‖ + ‖RCOps.toComplex a‖ * ‖RCOps.toComplex x‖ := by
+  have h3 : ‖⌜y⌝ + ⌜a⌝ * ⌜x⌝‖ ≤
+      ‖⌜y⌝‖ + ‖⌜a⌝‖ * ‖⌜x⌝‖ := by
     refine (norm_add_le _ _).trans ?_
     rw [norm_mul]
   nlinarith [mul_le_mul_of_nonneg_left h1 (by linarith : (0 : ℝ) ≤ 1 + u),
@@ -263,11 +266,11 @@ theorem norm_add_mul_mul_error_le {al x y a : K} (hfin : RCOps.IsFinite (a + al 
     let u := unitRoundoff R
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    ‖RCOps.toComplex (a + al * x * y) -
-        (RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y)‖ ≤
-      ((1 + u) * (1 + μ) ^ 2 - 1) * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ *
-          ‖RCOps.toComplex y‖ + u * ‖RCOps.toComplex a‖ +
-        (1 + u) * ((1 + μ) * ‖RCOps.toComplex y‖ + 1) * κ := by
+    ‖⌜a + al * x * y⌝ -
+        (⌜a⌝ + ⌜al⌝ * ⌜x⌝ * ⌜y⌝)‖ ≤
+      ((1 + u) * (1 + μ) ^ 2 - 1) * ‖⌜al⌝‖ * ‖⌜x⌝‖ *
+          ‖⌜y⌝‖ + u * ‖⌜a⌝‖ +
+        (1 + u) * ((1 + μ) * ‖⌜y⌝‖ + 1) * κ := by
   intro u μ κ
   have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg
   have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
@@ -278,25 +281,25 @@ theorem norm_add_mul_mul_error_le {al x y a : K} (hfin : RCOps.IsFinite (a + al 
   have hfin2 : RCOps.IsFinite (al * x * y) :=
     ⟨(LawfulRoundingROps.isFinite_add hre).2, (LawfulRoundingROps.isFinite_add him).2⟩
   have hfin1 := (isFinite_of_isFinite_re_mul _ _ hfin2.1).1
-  have h1 : ‖RCOps.toComplex (al * x) - RCOps.toComplex al * RCOps.toComplex x‖ ≤
-      μ * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ + κ :=
+  have h1 : ‖⌜al * x⌝ - ⌜al⌝ * ⌜x⌝‖ ≤
+      μ * ‖⌜al⌝‖ * ‖⌜x⌝‖ + κ :=
     norm_mul_error_le al x hfin1 hu2
-  have h2 : ‖RCOps.toComplex (al * x * y) -
-        RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ ≤
-      μ * (‖RCOps.toComplex al * RCOps.toComplex x‖ +
-          (μ * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ + κ)) * ‖RCOps.toComplex y‖ + κ +
-        (μ * ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ + κ) * ‖RCOps.toComplex y‖ :=
+  have h2 : ‖⌜al * x * y⌝ -
+        ⌜al⌝ * ⌜x⌝ * ⌜y⌝‖ ≤
+      μ * (‖⌜al⌝ * ⌜x⌝‖ +
+          (μ * ‖⌜al⌝‖ * ‖⌜x⌝‖ + κ)) * ‖⌜y⌝‖ + κ +
+        (μ * ‖⌜al⌝‖ * ‖⌜x⌝‖ + κ) * ‖⌜y⌝‖ :=
     norm_mul_error_le_of_approx _ _ _ h1 hfin2 hu2
-  have h3 : ‖RCOps.toComplex (a + al * x * y) -
-        (RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y)‖ ≤
-      (1 + u) * ‖RCOps.toComplex (al * x * y) -
-          RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ +
-        u * ‖RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ :=
+  have h3 : ‖⌜a + al * x * y⌝ -
+        (⌜a⌝ + ⌜al⌝ * ⌜x⌝ * ⌜y⌝)‖ ≤
+      (1 + u) * ‖⌜al * x * y⌝ -
+          ⌜al⌝ * ⌜x⌝ * ⌜y⌝‖ +
+        u * ‖⌜a⌝ + ⌜al⌝ * ⌜x⌝ * ⌜y⌝‖ :=
     norm_add_error_le_of_approx_right _ _ _ hfin
   rw [norm_mul] at h2
-  have h5 : ‖RCOps.toComplex a + RCOps.toComplex al * RCOps.toComplex x * RCOps.toComplex y‖ ≤
-      ‖RCOps.toComplex a‖ + ‖RCOps.toComplex al‖ * ‖RCOps.toComplex x‖ *
-        ‖RCOps.toComplex y‖ := by
+  have h5 : ‖⌜a⌝ + ⌜al⌝ * ⌜x⌝ * ⌜y⌝‖ ≤
+      ‖⌜a⌝‖ + ‖⌜al⌝‖ * ‖⌜x⌝‖ *
+        ‖⌜y⌝‖ := by
     refine (norm_add_le _ _).trans ?_
     rw [norm_mul, norm_mul]
   nlinarith [mul_le_mul_of_nonneg_left h2 (by linarith : (0 : ℝ) ≤ 1 + u),

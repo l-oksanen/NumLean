@@ -6,7 +6,7 @@ public meta import NumLean
 @[expose] public section
 
 /-!
-The storage conversions of `ComplexModelOps` on scalar tensors (Phase 2, N23): `Tensor.ofReal`,
+The storage conversions of `ComplexModelOps` on scalar tensors: `Tensor.ofReal`,
 `Tensor.re`, `Tensor.im` at `Complex64^[3]` and `Complex32^[3]` (exact on these values), and the
 `getElem` laws used at a generic complex model.
 -/
@@ -44,7 +44,7 @@ def z32 : Complex32^[3] := Tensor.ofFn fun i : Fin 3 =>
 #guard entries (Tensor.re z32) == [3.0, -1.0, 0.5]
 #guard entries (Tensor.im z32) == [-4.0, 2.0, 0.0]
 
-/-! ## Exit test: generic functions returning `K^[m, n]`, no storage binders -/
+/-! ## Generic functions returning `K^[m, n]`, no storage binders -/
 
 section Exit
 
@@ -55,9 +55,8 @@ def hessenbergLike {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModel
   Tensor.ofFn fun (i, j) => if j.1 + 1 ≥ i.1 then a * b else 0
 
 /-- The `[RealModelOps R Rs]` version for a real scalar. There is no instance
-`ComplexModelOps R R Rs` (it would change the instance path of all real code and slow it down, see
-`### Phase 2 decisions` in `ai/notes/gaps_g1_plan.md`), so generic-`K` code does not run at
-`Float` and a real version is needed. -/
+`ComplexModelOps R R Rs` (it would change the instance path of all real code and slow it down), so
+generic-`K` code does not run at `Float` and a real version is needed. -/
 def hessenbergLikeReal {R Rs : Type} [RealModelOps R Rs] (m n : Nat) (a b : R) : R^[m, n] :=
   Tensor.ofFn fun (i, j) => if j.1 + 1 ≥ i.1 then a * b else 0
 

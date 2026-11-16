@@ -6,7 +6,7 @@ public import Tests.Algebra.InstanceSearchBoundary
 @[expose] public section
 
 /-!
-Tests for the `AdjointSpace` Prop mixin (Phase 2).
+Tests for the `AdjointSpace` Prop mixin.
 -/
 
 namespace NumLean.Tests.AdjointSpaceTests
@@ -39,13 +39,13 @@ example : IsBoundedBilinearMap ℝ fun p : ℝ^[3] × ℝ^[3] => inner ℝ p.1 p
 example (f g : ℝ → ℝ^[3]) (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g) :
     ContDiff ℝ 2 fun t => inner ℝ (f t) (g t) := by fun_prop
 
-/-! ## Products: `AdjointSpace 𝕜 (E × F)` for the Phase 1 `instInnerProd` -/
+/-! ## Products: `AdjointSpace 𝕜 (E × F)` for `instInnerProd` -/
 
 #synth AdjointSpace ℝ (ℝ^[3] × ℝ^[2])
 #synth AdjointSpace ℂ (ℂ^[3] × ℂ^[2])
 #synth AdjointSpace ℝ ((ℝ^[3] × ℝ^[2]) × ℝ)
 
-/-- The `Inner` used is the single Phase 1 instance. -/
+/-- The `Inner` used is the single instance `instInnerProd`. -/
 example : @AdjointSpace ℝ (ℝ^[3] × ℝ^[2]) _ _ _ (@instInnerProd ℝ _ _ _ _ _) := inferInstance
 example : @AdjointSpace ℂ (ℂ^[3] × ℂ^[2]) _ _ _ (@instInnerProd ℂ _ _ _ _ _) := inferInstance
 

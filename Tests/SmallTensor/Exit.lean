@@ -11,7 +11,7 @@ namespace NumLean.Tests.SmallTensorExit
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
 
-/-! The Phase 1 exit test of the small-tensor v2 plan in `ai/notes/`, through the public API only: shape-generic
+/-! An end-to-end test through the public API only: shape-generic
 code that needs nothing but `SmallTensorOps` and the scalar operations it uses, and the compiled code of
 `get` and `ofFn` at `Float`, `h(2)`, `h(3)`, `h(2, 2)` and `h(3, 3)`. -/
 

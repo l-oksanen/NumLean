@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pinned, gated runs of `fmaBenchmark` (Phase 1 of ai/notes/exactness_toolkit_plan.md).
+# Pinned, gated runs of `fmaBenchmark`.
 # usage: Benchmarks/fmaBenchmark.sh OUTDIR [ROUNDS=8] [N=1000000] [RUNS=16] [CPU=11]
 # Each round waits (up to GATE_TRIES tries of about 16 s; default 40, about 10 min) until both
 # threads of the core of CPU are idle (/proc/stat over 3 s) and the 1-minute load average is

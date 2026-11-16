@@ -37,7 +37,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
   [LawfulRoundingTensorRingOps Ks R]
 
 
--- Proof of `Tensor.rnorm_error_le`.
+/-- The proof of `Tensor.rnorm_error_le` (`Rounding/Tensor.lean`). -/
 theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
@@ -74,7 +74,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
   [LawfulRoundingComplexTensorRingOps Ks K]
 
 
--- Proof of `Tensor.rnorm_error_le_complex`.
+/-- The proof of `Tensor.rnorm_error_le_complex` (`Rounding/Tensor.lean`). -/
 theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :

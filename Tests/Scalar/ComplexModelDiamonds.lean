@@ -5,12 +5,12 @@ public import NumLean
 @[expose] public section
 
 /-!
-Diamond tests for `ComplexModelOps R K Ks` (Phase 2, N23).
+Diamond tests for `ComplexModelOps R K Ks`.
 
 `ComplexModelOps` takes `RealModelOps R Rs` as an instance argument, not as a parent, so the only
 parents it shares with `RealModelOps` are reached through `FieldOps R` (one path, in
-`RealModelOps.toROps`) and, at `K = R`, through a real-case instance, which is left out (see
-`### Phase 2 decisions` in `ai/notes/gaps_g1_plan.md`). Here:
+`RealModelOps.toROps`) and, at `K = R`, through a real-case instance, which is left out (it would
+change the instance path of all real code and slow it down). Here:
 
 * at a concrete `K`, each parent read from the model equals the standalone instance, at
   `with_reducible_and_instances`;

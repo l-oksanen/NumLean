@@ -16,14 +16,14 @@ The accumulation loops of the complex reference kernels, `l.foldl (fun acc a => 
 a complex scalar `K` (`RCOps R K`), act on the real and imaginary parts separately
 (`LawfulRoundingRCOps.re_foldl_add`, `LawfulRoundingRCOps.im_foldl_add`), so each part is a real loop and the bounds of
 `NumLean/Mathlib/Rounding/Loop.lean` apply; the norm bounds follow by Minkowski and Cauchy–Schwarz.
-Notation as in `LawfulRoundingComplexTensorRingOps`: `z̃ := RCOps.toComplex z`,
+Notation as in `LawfulRoundingComplexTensorRingOps`: `⌜z⌝ := RCOps.toComplex z`,
 `u := unitRoundoff R`, `γ := Rounding.gamma u`, `μ := cmulRelErr R`, `κ := cmulAbsErr R`,
 `N := l.length`; the loop of products is `Rounding.dotLoop l p q`.
 
-* `norm_foldl_zero_add_error_le`: complex sum, `γ(N-1) Σ ‖t̃ₐ‖`;
+* `norm_foldl_zero_add_error_le`: complex sum, `γ(N-1) Σ ‖⌜tₐ⌝‖`;
 * `norm_dotLoop_error_le`: product loop,
-  `√2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + cdotAbsErr R N`;
-* `norm_foldl_zero_add_star_mul_error_le`: the same for `star xₐ * yₐ` against `Σ conj x̃ₐ ỹₐ`;
+  `√2 γ(N+1) Σ ‖⌜pₐ⌝‖ ‖⌜qₐ⌝‖ + cdotAbsErr R N`;
+* `norm_foldl_zero_add_star_mul_error_le`: the same for `star xₐ * yₐ` against `Σ conj ⌜xₐ⌝ ⌜yₐ⌝`;
 * `norm_affine_foldl_mul_error_le`: the `gemv`/`gemm` entry `α * (Σ pₐ qₐ) + β * y`;
 * `norm_scaled_foldl_mul_error_le`: the entry without `β` (`beta = none`), `α * (Σ pₐ qₐ)`;
 * `isFinite_im_of_starIf_mul`, `isFinite_im_of_isFinite_dotLoop_starIf`: a finite loop of
@@ -40,15 +40,18 @@ universe u v w
 variable {R : Type u} {K : Type v} [ROps R] [ToReal R] [RCOps R K] [LawfulRoundingROps R]
   [LawfulRoundingRCOps K] {α : Type w}
 
-/-- **Complex loop sum**: `‖fl(Σ tₐ) - Σ t̃ₐ‖ ≤ γ(N-1) Σ ‖t̃ₐ‖` when the result is finite. -/
+/-- `⌜z⌝` is the complex value `RCOps.toComplex z` of a scalar `z`. -/
+local notation:max "⌜" z "⌝" => RCOps.toComplex z
+
+/-- **Complex loop sum**: `‖fl(Σ tₐ) - Σ ⌜tₐ⌝‖ ≤ γ(N-1) Σ ‖⌜tₐ⌝‖` when the result is finite. -/
 theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
     (hfin : RCOps.IsFinite (l.foldl (fun acc a => acc + t a) 0))
     (hn : GammaValid (unitRoundoff R) (l.length - 1)) :
     let N := l.length
     let γ := gamma (unitRoundoff R)
-    ‖RCOps.toComplex (l.foldl (fun acc a => acc + t a) 0) -
-        (l.map fun a => RCOps.toComplex (t a)).sum‖ ≤
-      γ (N - 1) * (l.map fun a => ‖RCOps.toComplex (t a)‖).sum := by
+    ‖⌜l.foldl (fun acc a => acc + t a) 0⌝ -
+        (l.map fun a => ⌜t a⌝).sum‖ ≤
+      γ (N - 1) * (l.map fun a => ‖⌜t a⌝‖).sum := by
   intro N γ
   obtain ⟨hre, him⟩ := hfin
   have hR := LawfulRoundingROps.isRoundingModel (R := R)
@@ -64,15 +67,15 @@ theorem norm_foldl_zero_add_error_le (l : List α) (t : α → K)
   · simpa [Complex.im_list_sum] using e2
 
 /-- **Complex loop product sum**: for the terms
-`p a * q a` and `(N + 2) u < 1`, `‖fl(Σ pₐ qₐ) - Σ p̃ₐ q̃ₐ‖ ≤ √2 γ(N+1) Σ ‖p̃ₐ‖ ‖q̃ₐ‖ + cdotAbsErr R N`
+`p a * q a` and `(N + 2) u < 1`, `‖fl(Σ pₐ qₐ) - Σ ⌜pₐ⌝ ⌜qₐ⌝‖ ≤ √2 γ(N+1) Σ ‖⌜pₐ⌝‖ ‖⌜qₐ⌝‖ + cdotAbsErr R N`
 when the result is finite. -/
 theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
     (hfin : RCOps.IsFinite (dotLoop l p q)) (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
     let N := l.length
     let γ := gamma (unitRoundoff R)
-    let S := (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum
-    let T := (l.map fun a => ‖RCOps.toComplex (p a)‖ * ‖RCOps.toComplex (q a)‖).sum
-    ‖RCOps.toComplex (dotLoop l p q) - S‖ ≤ Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N := by
+    let S := (l.map fun a => ⌜p a⌝ * ⌜q a⌝).sum
+    let T := (l.map fun a => ‖⌜p a⌝‖ * ‖⌜q a⌝‖).sum
+    ‖⌜dotLoop l p q⌝ - S‖ ≤ Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N := by
   dsimp only
   unfold cdotAbsErr
   obtain ⟨hre, him⟩ := hfin
@@ -101,12 +104,12 @@ theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
     (fun i _ => abs_add_le _ _) (fun i _ hi => im_mul_error_le (p i) (q i) hi) him hn
   rw [← LawfulRoundingRCOps.re_foldl_add] at e1
   rw [← LawfulRoundingRCOps.im_foldl_add] at e2
-  set T := (l.map fun i => ‖RCOps.toComplex (p i)‖ * ‖RCOps.toComplex (q i)‖).sum
+  set T := (l.map fun i => ‖⌜p i⌝‖ * ‖⌜q i⌝‖).sum
   have hT1 : (l.map fun i => |a i * c i| + |b i * d i|).sum ≤ T :=
     List.sum_le_sum fun i _ => Complex.abs_mul_add_abs_mul_le_norm_mul_norm (a i) (b i) (c i) (d i)
   have hT2 : (l.map fun i => |a i * d i| + |b i * c i|).sum ≤ T :=
     List.sum_le_sum fun i _ => by
-      have hswap : ‖(⟨d i, c i⟩ : ℂ)‖ = ‖RCOps.toComplex (q i)‖ := by
+      have hswap : ‖(⟨d i, c i⟩ : ℂ)‖ = ‖⌜q i⌝‖ := by
         rw [Complex.norm_eq_sqrt_sq_add_sq, Complex.norm_eq_sqrt_sq_add_sq, add_comm]
         rfl
       rw [← hswap]
@@ -123,8 +126,8 @@ theorem norm_dotLoop_error_le (l : List α) (p q : α → K)
   set D := loopUnderflow (unitRoundoff R) (2 * (1 + unitRoundoff R) * underflowBound R) l.length
   have hK0 : 0 ≤ D := loopUnderflow_nonneg hu hK hn0
   have hcn := Complex.norm_le_norm_add_norm_of_abs_le
-    (RCOps.toComplex (dotLoop l p q) -
-      (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum)
+    (⌜dotLoop l p q⌝ -
+      (l.map fun a => ⌜p a⌝ * ⌜q a⌝).sum)
     (gamma (unitRoundoff R) (l.length + 1) * (l.map fun i => |a i * c i| + |b i * d i|).sum)
     (gamma (unitRoundoff R) (l.length + 1) * (l.map fun i => |a i * d i| + |b i * c i|).sum)
     D D (by positivity) (by positivity) hK0 hK0
@@ -168,16 +171,16 @@ theorem isFinite_im_of_isFinite_dotLoop_starIf (l : List α) (cA cB : Bool) (x y
     (.inl ((hR.isFinite_of_isFinite_foldl_add l _ 0 hre).2 a ha))
 
 /-- **Complex loop dot product**: for the terms `star xₐ * yₐ` and
-`(N + 2) u < 1`, `‖fl(Σ conj xₐ yₐ) - Σ conj x̃ₐ ỹₐ‖ ≤ √2 γ(N+1) Σ ‖x̃ₐ‖ ‖ỹₐ‖ + cdotAbsErr R N`
+`(N + 2) u < 1`, `‖fl(Σ conj xₐ yₐ) - Σ conj ⌜xₐ⌝ ⌜yₐ⌝‖ ≤ √2 γ(N+1) Σ ‖⌜xₐ⌝‖ ‖⌜yₐ⌝‖ + cdotAbsErr R N`
 when the result is finite. -/
 theorem norm_foldl_zero_add_star_mul_error_le (l : List α) (x y : α → K)
     (hfin : RCOps.IsFinite (dotLoop l (fun a => star (x a)) y))
     (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
     let N := l.length
     let γ := gamma (unitRoundoff R)
-    let S := (l.map fun a => (starRingEnd ℂ) (RCOps.toComplex (x a)) * RCOps.toComplex (y a)).sum
-    let T := (l.map fun a => ‖RCOps.toComplex (x a)‖ * ‖RCOps.toComplex (y a)‖).sum
-    ‖RCOps.toComplex (dotLoop l (fun a => star (x a)) y) - S‖ ≤
+    let S := (l.map fun a => (starRingEnd ℂ) (⌜x a⌝) * ⌜y a⌝).sum
+    let T := (l.map fun a => ‖⌜x a⌝‖ * ‖⌜y a⌝‖).sum
+    ‖⌜dotLoop l (fun a => star (x a)) y⌝ - S‖ ≤
       Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N := by
   intro N γ S T
   have hR := LawfulRoundingROps.isRoundingModel (R := R)
@@ -190,16 +193,16 @@ theorem norm_foldl_zero_add_star_mul_error_le (l : List α) (x y : α → K)
       (.inl ((hR.isFinite_of_isFinite_foldl_add l _ 0 hre).2 a ha))).1
   have h := norm_dotLoop_error_le l (fun a => star (x a)) y hfin hn
   dsimp only at h
-  have e1 : (l.map fun a => RCOps.toComplex (star (x a)) * RCOps.toComplex (y a)).sum = S :=
+  have e1 : (l.map fun a => ⌜star (x a)⌝ * ⌜y a⌝).sum = S :=
     congrArg List.sum (List.map_congr_left fun a ha => by rw [toComplex_star _ (hfin_x a ha)])
-  have e2 : (l.map fun a => ‖RCOps.toComplex (star (x a))‖ * ‖RCOps.toComplex (y a)‖).sum = T :=
+  have e2 : (l.map fun a => ‖⌜star (x a)⌝‖ * ‖⌜y a⌝‖).sum = T :=
     congrArg List.sum (List.map_congr_left fun a ha => by
       rw [toComplex_star _ (hfin_x a ha), Complex.norm_conj])
   rwa [e1, e2] at h
 
-/-- The product `α * (Σ pₐ qₐ)` of a finite loop: `‖Σ p̃ₐ q̃ₐ‖ ≤ T`, and `‖fl(α · loop) - α Σ p̃ₐ q̃ₐ‖`
+/-- The product `α * (Σ pₐ qₐ)` of a finite loop: `‖Σ ⌜pₐ⌝ ⌜qₐ⌝‖ ≤ T`, and `‖fl(α · loop) - α Σ ⌜pₐ⌝ ⌜qₐ⌝‖`
 is at most `μ ‖α‖ (T + E) + κ + ‖α‖ E`, where `E` is the error bound of the loop (`norm_dotLoop_error_le`),
-`μ`, `κ` those of one complex product and `T = Σ ‖p̃ₐ‖ ‖q̃ₐ‖`. -/
+`μ`, `κ` those of one complex product and `T = Σ ‖⌜pₐ⌝‖ ‖⌜qₐ⌝‖`. -/
 private theorem norm_scaled_dotLoop_error_le (l : List α) (p q : α → K) (al : K)
     (hfin : RCOps.IsFinite (al * dotLoop l p q))
     (hn : GammaValid (unitRoundoff R) (l.length + 2)) :
@@ -207,19 +210,19 @@ private theorem norm_scaled_dotLoop_error_le (l : List α) (p q : α → K) (al 
     let γ := gamma (unitRoundoff R)
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let S := (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum
-    let T := (l.map fun a => ‖RCOps.toComplex (p a)‖ * ‖RCOps.toComplex (q a)‖).sum
+    let S := (l.map fun a => ⌜p a⌝ * ⌜q a⌝).sum
+    let T := (l.map fun a => ‖⌜p a⌝‖ * ‖⌜q a⌝‖).sum
     let E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
-    ‖S‖ ≤ T ∧ ‖RCOps.toComplex (al * dotLoop l p q) - RCOps.toComplex al * S‖ ≤
-      μ * ‖RCOps.toComplex al‖ * (T + E) + κ + ‖RCOps.toComplex al‖ * E := by
+    ‖S‖ ≤ T ∧ ‖⌜al * dotLoop l p q⌝ - ⌜al⌝ * S‖ ≤
+      μ * ‖⌜al⌝‖ * (T + E) + κ + ‖⌜al⌝‖ * E := by
   intro N γ μ κ S T E
   have hu : 0 ≤ unitRoundoff R := LawfulRoundingROps.unitRoundoff_nonneg
   have hu2 : GammaValid (unitRoundoff R) 2 := GammaValid.mono hu (by omega) hn
   have hST : ‖S‖ ≤ T := by
-    refine (List.norm_sum_map_le l fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).trans
+    refine (List.norm_sum_map_le l fun a => ⌜p a⌝ * ⌜q a⌝).trans
       (le_of_eq ?_)
     exact congrArg List.sum (List.map_congr_left fun a _ => norm_mul _ _)
-  have hD : ‖RCOps.toComplex (dotLoop l p q) - S‖ ≤ E :=
+  have hD : ‖⌜dotLoop l p q⌝ - S‖ ≤ E :=
     norm_dotLoop_error_le l p q (isFinite_of_isFinite_re_mul al (dotLoop l p q) hfin.1).2 hn
   refine ⟨hST, (norm_mul_error_le_of_approx_right (dotLoop l p q) al S hD hfin hu2).trans ?_⟩
   have hμ : 0 ≤ μ := cmulRelErr_nonneg hu2
@@ -236,13 +239,13 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
     let γ := gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let S := (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum
-    let T := (l.map fun a => ‖RCOps.toComplex (p a)‖ * ‖RCOps.toComplex (q a)‖).sum
-    ‖RCOps.toComplex (al * dotLoop l p q + be * y) -
-        (RCOps.toComplex al * S + RCOps.toComplex be * RCOps.toComplex y)‖ ≤
-      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖RCOps.toComplex al‖ * T +
-        ((1 + u) * (1 + μ) - 1) * ‖RCOps.toComplex be‖ * ‖RCOps.toComplex y‖ +
-        (1 + u) * ((1 + μ) * ‖RCOps.toComplex al‖ * cdotAbsErr R N + 2 * κ) := by
+    let S := (l.map fun a => ⌜p a⌝ * ⌜q a⌝).sum
+    let T := (l.map fun a => ‖⌜p a⌝‖ * ‖⌜q a⌝‖).sum
+    ‖⌜al * dotLoop l p q + be * y⌝ -
+        (⌜al⌝ * S + ⌜be⌝ * ⌜y⌝)‖ ≤
+      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖⌜al⌝‖ * T +
+        ((1 + u) * (1 + μ) - 1) * ‖⌜be⌝‖ * ‖⌜y⌝‖ +
+        (1 + u) * ((1 + μ) * ‖⌜al⌝‖ * cdotAbsErr R N + 2 * κ) := by
   intro N u γ μ κ S T
   have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg
   have hu2 : GammaValid u 2 := GammaValid.mono hu (by omega) hn
@@ -255,19 +258,19 @@ theorem norm_affine_foldl_mul_error_le (l : List α) (p q : α → K) (al be y :
   obtain ⟨hST, h1⟩ := norm_scaled_dotLoop_error_le l p q al ⟨hre1, him1⟩ hn
   set E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
   set loop := dotLoop l p q
-  have h2 : ‖RCOps.toComplex (be * y) - RCOps.toComplex be * RCOps.toComplex y‖ ≤
-      μ * ‖RCOps.toComplex be‖ * ‖RCOps.toComplex y‖ + κ :=
+  have h2 : ‖⌜be * y⌝ - ⌜be⌝ * ⌜y⌝‖ ≤
+      μ * ‖⌜be⌝‖ * ‖⌜y⌝‖ + κ :=
     norm_mul_error_le be y ⟨hre2, him2⟩ hu2
   -- the addition
-  have h3 : ‖RCOps.toComplex (al * loop + be * y) -
-        (RCOps.toComplex al * S + RCOps.toComplex be * RCOps.toComplex y)‖ ≤
-      (1 + u) * (‖RCOps.toComplex (al * loop) - RCOps.toComplex al * S‖ +
-          ‖RCOps.toComplex (be * y) - RCOps.toComplex be * RCOps.toComplex y‖) +
-        u * ‖RCOps.toComplex al * S + RCOps.toComplex be * RCOps.toComplex y‖ :=
+  have h3 : ‖⌜al * loop + be * y⌝ -
+        (⌜al⌝ * S + ⌜be⌝ * ⌜y⌝)‖ ≤
+      (1 + u) * (‖⌜al * loop⌝ - ⌜al⌝ * S‖ +
+          ‖⌜be * y⌝ - ⌜be⌝ * ⌜y⌝‖) +
+        u * ‖⌜al⌝ * S + ⌜be⌝ * ⌜y⌝‖ :=
     norm_add_error_le_of_approx (al * loop) (be * y)
-      (RCOps.toComplex al * S) (RCOps.toComplex be * RCOps.toComplex y) hfin
-  have h4 : ‖RCOps.toComplex al * S + RCOps.toComplex be * RCOps.toComplex y‖ ≤
-      ‖RCOps.toComplex al‖ * T + ‖RCOps.toComplex be‖ * ‖RCOps.toComplex y‖ := by
+      (⌜al⌝ * S) (⌜be⌝ * ⌜y⌝) hfin
+  have h4 : ‖⌜al⌝ * S + ⌜be⌝ * ⌜y⌝‖ ≤
+      ‖⌜al⌝‖ * T + ‖⌜be⌝‖ * ‖⌜y⌝‖ := by
     refine (norm_add_le _ _).trans ?_
     rw [norm_mul, norm_mul]
     gcongr
@@ -288,11 +291,11 @@ theorem norm_scaled_foldl_mul_error_le (l : List α) (p q : α → K) (al : K)
     let γ := gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let S := (l.map fun a => RCOps.toComplex (p a) * RCOps.toComplex (q a)).sum
-    let T := (l.map fun a => ‖RCOps.toComplex (p a)‖ * ‖RCOps.toComplex (q a)‖).sum
-    ‖RCOps.toComplex (al * dotLoop l p q) - RCOps.toComplex al * S‖ ≤
-      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖RCOps.toComplex al‖ * T +
-        (1 + u) * ((1 + μ) * ‖RCOps.toComplex al‖ * cdotAbsErr R N + 2 * κ) := by
+    let S := (l.map fun a => ⌜p a⌝ * ⌜q a⌝).sum
+    let T := (l.map fun a => ‖⌜p a⌝‖ * ‖⌜q a⌝‖).sum
+    ‖⌜al * dotLoop l p q⌝ - ⌜al⌝ * S‖ ≤
+      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖⌜al⌝‖ * T +
+        (1 + u) * ((1 + μ) * ‖⌜al⌝‖ * cdotAbsErr R N + 2 * κ) := by
   intro N u γ μ κ S T
   have hu : 0 ≤ u := LawfulRoundingROps.unitRoundoff_nonneg
   have hu2 : GammaValid u 2 := GammaValid.mono hu (by omega) hn
@@ -309,15 +312,15 @@ theorem norm_scaled_foldl_mul_error_le (l : List α) (p q : α → K) (al : K)
   set E := Real.sqrt 2 * γ (N + 1) * T + cdotAbsErr R N
   have h2 : 0 ≤ Real.sqrt 2 := Real.sqrt_nonneg 2
   have key :
-      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖RCOps.toComplex al‖ * T +
-          (1 + u) * ((1 + μ) * ‖RCOps.toComplex al‖ * cdotAbsErr R N + 2 * κ) -
-        (μ * ‖RCOps.toComplex al‖ * (T + E) + κ + ‖RCOps.toComplex al‖ * E) =
-      u * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) * ‖RCOps.toComplex al‖ * T +
-        u * (1 + μ) * ‖RCOps.toComplex al‖ * cdotAbsErr R N + (1 + 2 * u) * κ := by
+      ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖⌜al⌝‖ * T +
+          (1 + u) * ((1 + μ) * ‖⌜al⌝‖ * cdotAbsErr R N + 2 * κ) -
+        (μ * ‖⌜al⌝‖ * (T + E) + κ + ‖⌜al⌝‖ * E) =
+      u * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) * ‖⌜al⌝‖ * T +
+        u * (1 + μ) * ‖⌜al⌝‖ * cdotAbsErr R N + (1 + 2 * u) * κ := by
     simp only [E]
     ring
-  have : 0 ≤ u * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) * ‖RCOps.toComplex al‖ * T +
-      u * (1 + μ) * ‖RCOps.toComplex al‖ * cdotAbsErr R N + (1 + 2 * u) * κ := by
+  have : 0 ≤ u * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) * ‖⌜al⌝‖ * T +
+      u * (1 + μ) * ‖⌜al⌝‖ * cdotAbsErr R N + (1 + 2 * u) * κ := by
     positivity
   linarith
 

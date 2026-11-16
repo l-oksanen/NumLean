@@ -67,9 +67,9 @@ inductive KernelExpr (K : Type) (nvar nparam : Nat) : Type where
   | max (a b : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
   deriving Repr
 
-namespace KernelExpr
-
 variable {K : Type} [ROps K] {nvar nparam : Nat}
+
+namespace KernelExpr
 
 /-- The value of the tree `k` at the input elements `vars` and the parameters `params`. -/
 def eval (k : KernelExpr K nvar nparam) (vars : Fin nvar → K) (params : Fin nparam → K) : K :=
@@ -96,17 +96,17 @@ end KernelExpr
 /-- The tree `k`, with the parameters `params`, computes the function `f` of the input elements:
 `k.eval vars params = f vars` for every `vars`. Kept a plain `def` (not an `abbrev`): the
 `compile_kernel` tactic unfolds it with `forallTelescopeReducing`. -/
-def IsKernel {K : Type} [ROps K] {nvar nparam : Nat} (k : KernelExpr K nvar nparam)
+def IsKernel (k : KernelExpr K nvar nparam)
     (params : Fin nparam → K) (f : (Fin nvar → K) → K) : Prop :=
   ∀ vars, k.eval vars params = f vars
 
 /-- `IsKernel` for a unary function `f : K → K` of the single input element. -/
-def IsKernel₁ {K : Type} [ROps K] {nparam : Nat} (k : KernelExpr K 1 nparam)
+def IsKernel₁ (k : KernelExpr K 1 nparam)
     (params : Fin nparam → K) (f : K → K) : Prop :=
   IsKernel k params fun vars => f (vars 0)
 
 /-- `IsKernel` for a binary function `f : K → K → K` of the two input elements. -/
-def IsKernel₂ {K : Type} [ROps K] {nparam : Nat} (k : KernelExpr K 2 nparam)
+def IsKernel₂ (k : KernelExpr K 2 nparam)
     (params : Fin nparam → K) (f : K → K → K) : Prop :=
   IsKernel k params fun vars => f (vars 0) (vars 1)
 

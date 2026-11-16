@@ -24,6 +24,28 @@ operations `ROps`, the unsized `ArrayType` storage, the tensor ring and kernel o
 storage `Ks` of `K`, the tensor operations and the complex kernels. `LawfulRealModelOps` and
 `LawfulComplexModelOps` carry the laws that floats break.
 The instances are listed in `Scalar/{Float64,Float32,Complex64,Complex32,Real}.lean`.
+
+The model bundles fill their fields from existing instances and never write an operation again:
+`RealModelOps.toAxpy := inferInstance` (so `Axpy R R` holds for every `[RealModelOps R Rs]`), and the `smul`
+field of `RCOps` takes the `SMul` instance of the scalar.
+
+Code that stores complex scalars in tensors (a Hessenberg matrix `K^[k + 1, k]`, the Givens rotations of
+GMRES) takes the complex model next to the real one,
+`{R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]`, after which `K^[m, n]` needs no
+further storage binders. `ComplexModelOps` extends `RCOps R K`, `ArrayType Ks K`,
+`HasDefaultFlatRepr K Ks`, `TensorType Ks`, `TensorRingOps Ks K`, `ComplexTensorKernelOps Ks K` and
+`Axpy K K`. `RealModelOps R Rs` is an instance argument and not a parent, so there is no diamond and
+`FieldOps R` has a single path; `R`, `Rs` and `Ks` are `outParam`s, so a call site that knows `K` infers
+them. Instances: `Complex64` (storage `Buffer Complex64`), `Complex32` (`Buffer Complex32`) and `ℂ`
+(`Array ℂ`, `instComplexModelOpsComplex`); `LawfulComplexModelOps` mirrors `LawfulRealModelOps` and has an
+instance at `ℂ`. Tests: `Tests/Scalar/ComplexModel.lean`; `Tests/Scalar/ComplexModelDiamonds.lean` checks
+the parent projections against the standalone instances and elaborates the generic signatures under a low
+instance-search heartbeat limit.
+
+There is **no real-case instance** `ComplexModelOps R R Rs`. It slows down and reroutes the existing
+real-scalar instance search (the new parent projections are tried before `RealModelOps.toX`), for a feature
+the model-per-scalar split does not need. So code generic in `K` needs a separate `[RealModelOps R Rs]`
+version for a real `K`.
 -/
 
 @[expose] public section

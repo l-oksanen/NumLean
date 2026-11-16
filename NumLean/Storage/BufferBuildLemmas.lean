@@ -50,17 +50,22 @@ theorem toArray_ofFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat} (f : Fin m
   · intro i h₁ h₂
     simp
 
-@[simp] theorem size_ofUFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K) (h : xs.size = m) : (ofUFnInPlace xs f h).size = m :=
+section OfUFnInPlace
+
+variable (xs : Buffer (Uninitialized n)) {m : Nat} (f : (i : USize) → i.toNat < m → K)
+  (h : xs.size = m)
+
+@[simp] theorem size_ofUFnInPlace : (ofUFnInPlace xs f h).size = m :=
   size_ofFnInPlaceGen ..
 
-@[simp] theorem get_ofUFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K) (h : xs.size = m) (i : USize)
+@[simp] theorem get_ofUFnInPlace (i : USize)
     (hi : i.toNat < (ofUFnInPlace xs f h).size) :
     (ofUFnInPlace xs f h).get i.toNat hi = f i (by simpa using hi) := by
   refine (get_ofFnInPlaceGen _ _ _ (fun j hj => by congr 1; exact (USize.ofNat_toNat (x := j)).symm)
     _ _ _).trans ?_
   congr 1; exact USize.ofNat_toNat (x := i)
+
+end OfUFnInPlace
 
 @[simp] theorem size_ofFn (m : Nat) (f : Fin m → K) : (ofFn m f).size = m :=
   size_ofFnInPlace ..
@@ -72,12 +77,18 @@ theorem toArray_ofFnInPlace (xs : Buffer (Uninitialized n)) {m : Nat} (f : Fin m
 theorem toArray_ofFn (m : Nat) (f : Fin m → K) : (ofFn m f).toArray = Array.ofFn f :=
   toArray_ofFnInPlace ..
 
-@[simp] theorem size_ofUFn (m : Nat) (f : (i : USize) → i.toNat < m → K) : (ofUFn m f).size = m :=
+section OfUFn
+
+variable (m : Nat) (f : (i : USize) → i.toNat < m → K)
+
+@[simp] theorem size_ofUFn : (ofUFn m f).size = m :=
   size_ofUFnInPlace ..
 
-@[simp] theorem get_ofUFn (m : Nat) (f : (i : USize) → i.toNat < m → K) (i : USize)
-    (hi : i.toNat < (ofUFn m f).size) : (ofUFn m f).get i.toNat hi = f i (by simpa using hi) :=
+@[simp] theorem get_ofUFn (i : USize) (hi : i.toNat < (ofUFn m f).size) :
+    (ofUFn m f).get i.toNat hi = f i (by simpa using hi) :=
   get_ofUFnInPlace ..
+
+end OfUFn
 
 @[simp] theorem size_replicateInPlace (xs : Buffer (Uninitialized n)) (x : K) :
     (replicateInPlace xs x).size = xs.size :=

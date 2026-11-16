@@ -113,11 +113,11 @@ macro (priority := high + 1) xs:term noWs "[" i:tuple_index_stx ", " is:tuple_in
   let i ← tupleIndexTerm i is
   `(getElem $xs $i $h)
 
--- a[i] := x
+/-- The `do` statement `a[i] := x` expands to `a := setElem a i x (by get_elem_tactic)`. -/
 macro (priority:=high) x:ident noWs "[" i:term "]" " := " xi:term : doElem => do
   `(doElem| $x:ident := setElem $x $i $xi (by get_elem_tactic))
 
--- a[i] := x
+/-- The `do` statement `a[i]'h := x` expands to `a := setElem a i x h`. -/
 macro (priority:=high) x:ident noWs "[" i:term "]'" h:term " := " xi:term : doElem => do
   `(doElem| $x:ident := setElem $x $i $xi $h)
 

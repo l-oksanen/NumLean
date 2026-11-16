@@ -17,7 +17,9 @@ The products of views at the layouts of their operands, as the kernels `tensorGe
   `batchMatMul`: the products into a fresh dense tensor;
 * the `VMul` instances of `*ᵥ` for the pairs (view, view), (tensor, view) and (view, tensor).
 
-At the identity views of tensors they are the `Tensor` products (`Tensor/Algebra/ViewProductsLemmas.lean`).
+At the identity views of tensors they are the `Tensor` products (`Tensor/Algebra/ViewProductsLemmas.lean`),
+in exact arithmetic only: the float storages have no such equation, because the kernel classes carry no
+laws.
 -/
 
 @[expose] public section
@@ -41,7 +43,7 @@ variable
 
 namespace InjectiveView
 
--- x *ᵥ A + y
+/-- `x *ᵥ A + y`, accumulated into the injective view `y`. -/
 def vecMatMulAdd (x : View R I IX) (A : View R (I × J) IA) (y : InjectiveView R J IY) :
     InjectiveView R J IY :=
   let At : View R (J × I) IA := ⟨A.data, A.layout.comp (Layout.swap jshape ishape)⟩
@@ -65,15 +67,15 @@ def vecMatMul (x : View R I IX) (A : View R (I × J) IA) : Tensor R J :=
     x.data.flat x.linearLayout
   Tensor.ofFlat (data.reindex (J := Fin (nJ * 1)) (hj.symm.trans (Nat.mul_one nJ).symm))
 
--- View / View: vector matrix product
+/-- View / View: vector matrix product. -/
 instance : VMul (View R I IX) (View R (I × J) IA) (Tensor R J) where
   vmul x A := vecMatMul x A
 
--- Tensor / View: vector matrix product
+/-- Tensor / View: vector matrix product. -/
 instance : VMul (Tensor R I) (View R (I × J) IA) (Tensor R J) where
   vmul x A := vecMatMul x.asView A
 
--- View / Tensor: vector matrix product
+/-- View / Tensor: vector matrix product. -/
 instance : VMul (View R I IX) (Tensor R (I × J)) (Tensor R J) where
   vmul x A := vecMatMul x A.asView
 
@@ -92,7 +94,7 @@ variable
 
 namespace InjectiveView
 
--- A *ᵥ y + x
+/-- `A *ᵥ y + x`, accumulated into the injective view `x`. -/
 def matVecMulAdd (A : View R (I × J) IA) (y : View R J IY) (x : InjectiveView R I IX) :
     InjectiveView R I IX :=
   let data := TensorRingOps.tensorGemv false (1 : R) (some 1)
@@ -114,15 +116,15 @@ def matVecMul (A : View R (I × J) IA) (y : View R J IY) : Tensor R I :=
     y.data.flat y.linearLayout
   Tensor.ofFlat (data.reindex (J := Fin (nI * 1)) (hi.symm.trans (Nat.mul_one nI).symm))
 
--- View / View: matrix vector product
+/-- View / View: matrix vector product. -/
 instance : VMul (View R (I × J) IA) (View R J IY) (Tensor R I) where
   vmul A y := matVecMul A y
 
--- View / Tensor: matrix vector product
+/-- View / Tensor: matrix vector product. -/
 instance : VMul (View R (I × J) IA) (Tensor R J) (Tensor R I) where
   vmul A y := matVecMul A y.asView
 
--- Tensor / View: matrix vector product
+/-- Tensor / View: matrix vector product. -/
 instance : VMul (Tensor R (I × J)) (View R J IY) (Tensor R I) where
   vmul A y := matVecMul A.asView y
 
@@ -142,7 +144,7 @@ variable
 
 namespace InjectiveView
 
--- A *ᵥ B + C
+/-- `A *ᵥ B + C`, accumulated into the injective view `C`. -/
 def matMulAdd (A : View R (I × J) IA) (B : View R (J × L) IB) (C : InjectiveView R (I × L) IC) :
     InjectiveView R (I × L) IC :=
   let data := TensorRingOps.tensorGemm false false (1 : R) (some 1)
@@ -205,15 +207,15 @@ def batchMatMul {S : Type*} {nS srank sshape} [IndexType S nS] [TensorIndexType 
   Tensor.ofFlat
     (data.reindex (J := Fin (nS * (nI * nL) * 1)) (by simp [HTuple.numel, ← hs, ← hi, ← hl]))
 
--- View / View: matrix matrix product
+/-- View / View: matrix matrix product. -/
 instance : VMul (View R (I × J) IA) (View R (J × L) IB) (Tensor R (I × L)) where
   vmul A B := matMul A B
 
--- Tensor / View: matrix matrix product
+/-- Tensor / View: matrix matrix product. -/
 instance : VMul (Tensor R (I × J)) (View R (J × L) IB) (Tensor R (I × L)) where
   vmul A B := matMul A.asView B
 
--- View / Tensor: matrix matrix product
+/-- View / Tensor: matrix matrix product. -/
 instance : VMul (View R (I × J) IA) (Tensor R (J × L)) (Tensor R (I × L)) where
   vmul A B := matMul A B.asView
 

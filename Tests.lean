@@ -3,6 +3,7 @@ module
 public import Tests.Mathlib.AdjointSpace
 public import Tests.Meta.AlgebraDeriving
 public import Tests.Audit
+public import Tests.ReadmeExample
 public import Tests.Interface.ArrayType
 public import Tests.Tensor.Axpy
 public import Tests.BatteriesCompat

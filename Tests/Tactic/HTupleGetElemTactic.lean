@@ -152,7 +152,6 @@ example {m n : Nat}
   have hlt := dstMap.eval_toScalar_lt_of_mem i h
   omega
 
--- todo: clean up and systematize
 theorem t4 {p} (x : HTuple ℕ p) : 0 ≤ₑ x := by grind only [grind_htuple_order]
 theorem t5 {p} {shape : HTuple ℕ p} (x : FinHTuple shape) : x.1 <ₑ shape := by grind only [grind_htuple_order]
 theorem t6 {p q} {src : HTuple ℕ p} {dst : HTuple ℕ q} (f : FinHTupleMap src dst) (i : HTuple ℕ p) (h : i <ₑ src) : f i <ₑ dst := by grind

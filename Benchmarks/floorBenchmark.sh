@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pinned, gated runs of `floorBenchmark` (rule 7 of ai/notes/rounding_plan.md).
+# Pinned, gated runs of `floorBenchmark`.
 # usage: Benchmarks/floorBenchmark.sh OUTDIR [ROUNDS=8] [N=10000000] [RUNS=16] [CPU=11] [ROWS=all]
 # (ROWS=cand runs only the candidate bit-manipulation rows.)
 # Each round waits (up to GATE_TRIES tries of about 16 s; default 40, about 10 min) until both

@@ -53,25 +53,31 @@ open UnpackedFloat
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
+section Format
+
+variable (F)
+
 /-- The number `p` of significand bits of `F` (`53` for `Float64`, `24` for `Float32`). -/
-abbrev precision (F : Type) [ROps F] [IEEEBinary F] : ℕ := (format F).mantissaBits
+abbrev precision : ℕ := (format F).mantissaBits
 
 /-- The smallest exponent `emin` of `F`: its floats are `M · 2^e` with `e ≥ emin`
 (`-1074` for `Float64`, `-149` for `Float32`). -/
-abbrev emin (F : Type) [ROps F] [IEEEBinary F] : ℤ := (format F).minExponent
+abbrev emin : ℤ := (format F).minExponent
 
 /-- The largest finite value of `F`, `(2^p - 1) · 2^maxExponent`. -/
-noncomputable abbrev maxFinite (F : Type) [ROps F] [IEEEBinary F] : ℝ := (format F).maxFinite
+noncomputable abbrev maxFinite : ℝ := (format F).maxFinite
 
 /-- The precision is at least `1`. -/
-theorem one_le_precision (F : Type) [ROps F] [IEEEBinary F] : 1 ≤ precision F := by
+theorem one_le_precision : 1 ≤ precision F := by
   have := Float.Model.Format.two_le_mantissaBits (format F)
   show 1 ≤ (format F).mantissaBits
   omega
 
 /-- The precision is at least `2`. -/
-theorem two_le_precision (F : Type) [ROps F] [IEEEBinary F] : 2 ≤ precision F :=
+theorem two_le_precision : 2 ≤ precision F :=
   Float.Model.Format.two_le_mantissaBits (format F)
+
+end Format
 
 /-- `u = 2^(-p)`. -/
 theorem unitRoundoff_eq_zpow : unitRoundoff F = 2 ^ (-(precision F : ℤ)) := by
@@ -152,7 +158,7 @@ theorem toReal_of_unpack_pack_of_isBinaryFloat {x : F} {r : UnpackedFloat} {y : 
   obtain ⟨hf, he⟩ := toReal_of_unpack_pack_of_abs_le hr hrf hx (by rw [hr']; exact hbd)
   exact ⟨hf, he.trans hr'⟩
 
--- Transport of the nearest-float statement of a model operation with exact result `r`.
+/-- Transport of the nearest-float statement of a model operation with exact result `r`. -/
 private theorem isNearestFloat_of_model {x : F} {r : UnpackedFloat} {y : ℝ}
     (hr : IsCanonical (format F) r)
     (hx : unpack x = UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F) r))
@@ -163,8 +169,8 @@ private theorem isNearestFloat_of_model {x : F} {r : UnpackedFloat} {y : ℝ}
   rw [he]
   exact hn hf
 
--- Transport of the exactness of a binary model operation `op`: if the exact result `y` is a grid
--- float within `maxFinite F` and the model result is a nearest float of `y`, then `x` is `y`.
+/-- Transport of the exactness of a binary model operation `op`: if the exact result `y` is a grid
+float within `maxFinite F` and the model result is a nearest float of `y`, then `x` is `y`. -/
 private theorem toReal_binary_of_isBinaryFloat {a b x : F} {y : ℝ}
     {op : UnpackedFloat → UnpackedFloat → UnpackedFloat}
     (hcan : ∀ p q, IsCanonical (format F) p → IsCanonical (format F) q →

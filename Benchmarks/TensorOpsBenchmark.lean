@@ -3,12 +3,11 @@ import NumLean
 /-!
 # Tensor operations on `Float^[n]`, `Float32^[n]`, `Complex64^[n]`
 
-Rule 9 of the storage plan compares every replaced storage path with its replacement, so this file
-uses only the public tensor API that survives the storage switch: `Float^[n]`, `Tensor.ofFn`,
-`x[i]`, `x[i] := v`, `x + y`, `a • x`, `Axpy.axpy a x y`, `inner Float x y`, `Tensor.matVecMul`
-and `Tensor.matMul`. The identical file is run before and after the switch.
+This file uses only the public tensor API, so that the same file runs unchanged on any storage:
+`Float^[n]`, `Tensor.ofFn`, `x[i]`, `x[i] := v`, `x + y`, `a • x`, `Axpy.axpy a x y`, `inner Float x y`, `Tensor.matVecMul`
+and `Tensor.matMul`.
 
-Phase 5 adds the rows for nested tensors (`x[i] := row` with `x : Tensor (Float^[k]) (Fin n)`) and
+The last rows are for nested tensors (`x[i] := row` with `x : Tensor (Float^[k]) (Fin n)`) and
 for views (`InjectiveView` `+`, `View.dot`, `*ᵥ` of views); they use `Tensor.ofFn`, `Tensor.toView`,
 `Tensor.mkView`, `View.toInjective`, the layout constructors, notation and instance search only.
 

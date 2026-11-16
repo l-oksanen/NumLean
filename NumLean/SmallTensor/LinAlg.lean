@@ -42,35 +42,23 @@ namespace SmallTensor
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {m n k : Nat}
 
+section Products
+
+variable [Add R] [Mul R] [Zero R]
+
 /-- The dot product `x₀ y₀ + x₁ y₁ + …`, left-associated. -/
-@[inline] def dot [Add R] [Mul R] [Zero R] (x y : SmallTensor R h(n)) : R :=
+@[inline] def dot (x y : SmallTensor R h(n)) : R :=
   unrolledSum fun (i : Fin n) => x[i] * y[i]
 
-/-- The Euclidean norm `sqrt (dot x x)`, through `ROps.sqrt`. -/
-@[inline] def norm [ROps R] (x : SmallTensor R h(n)) : R :=
-  ROps.sqrt (dot x x)
-
-/-- The outer product `u vᵀ`, `(u vᵀ)ᵢⱼ = uᵢ vⱼ`. -/
-@[inline] def outer [Mul R] (u : SmallTensor R h(m)) (v : SmallTensor R h(n)) : SmallTensor R h(m, n) :=
-  ⊞ i j => u[i] * v[j]
-
 /-- The matrix-vector product `A v`, `(A v)ᵢ = Σⱼ Aᵢⱼ vⱼ`. -/
-@[inline] def matVecMul [Add R] [Mul R] [Zero R] (A : SmallTensor R h(m, n)) (v : SmallTensor R h(n)) :
+@[inline] def matVecMul (A : SmallTensor R h(m, n)) (v : SmallTensor R h(n)) :
     SmallTensor R h(m) :=
   ⊞ i => unrolledSum fun (j : Fin n) => A[i, j] * v[j]
 
 /-- The matrix product `A B`, `(A B)ᵢⱼ = Σₗ Aᵢₗ Bₗⱼ`. -/
-@[inline] def matMul [Add R] [Mul R] [Zero R] (A : SmallTensor R h(m, k)) (B : SmallTensor R h(k, n)) :
+@[inline] def matMul (A : SmallTensor R h(m, k)) (B : SmallTensor R h(k, n)) :
     SmallTensor R h(m, n) :=
   ⊞ i j => unrolledSum fun (l : Fin k) => A[i, l] * B[l, j]
-
-/-- The transpose `Aᵀ`, `(Aᵀ)ⱼᵢ = Aᵢⱼ`. -/
-@[inline] def transpose (A : SmallTensor R h(m, n)) : SmallTensor R h(n, m) :=
-  ⊞ j i => A[i, j]
-
-/-- The trace `Σᵢ Aᵢᵢ`. -/
-@[inline] def trace [Add R] [Zero R] (A : SmallTensor R h(n, n)) : R :=
-  unrolledSum fun (i : Fin n) => A[i, i]
 
 /-- The Frobenius inner product `Σᵢⱼ Aᵢⱼ Bᵢⱼ`, the rows summed left to right.
 
@@ -79,42 +67,68 @@ inside the outer one, and inlining 18 alternatives into each of the 136 unrolled
 makes the generic definition take minutes to compile (and `maxHeartbeats` to run out). At a literal
 shape the vector is a constructor whose fields are read at once, so the compiled code is the same
 straight-line code. -/
-@[inline] def ddot [Add R] [Mul R] [Zero R] (A B : SmallTensor R h(m, n)) : R :=
+@[inline] def ddot (A B : SmallTensor R h(m, n)) : R :=
   let rows : SmallTensor R h(m) := ⊞ i => unrolledSum fun (j : Fin n) => A[i, j] * B[i, j]
   unrolledSum fun (i : Fin m) => rows[i]
 
-instance instInner [Add R] [Mul R] [Zero R] : Inner R (SmallTensor R h(n)) where
+instance instInner : Inner R (SmallTensor R h(n)) where
   inner x y := dot x y
 
-instance instRNorm [ROps R] : RNorm (SmallTensor R h(n)) R where
-  rnorm x := norm x
-
-theorem inner_eq_dot [Add R] [Mul R] [Zero R] (x y : SmallTensor R h(n)) :
+theorem inner_eq_dot (x y : SmallTensor R h(n)) :
     inner R x y = dot x y := rfl
 
-theorem rnorm_eq_norm [ROps R] (x : SmallTensor R h(n)) : RNorm.rnorm x = norm x := rfl
+@[simp] theorem getElem_matVecMul (A : SmallTensor R h(m, n))
+    (v : SmallTensor R h(n)) (i : ℕ) (hi : i < m) :
+    (A.matVecMul v)[i] = unrolledSum fun (j : Fin n) => A[i, (j : ℕ)] * v[(j : ℕ)] := by
+  simp [matVecMul]
 
-section Laws
+@[simp] theorem getElem_matMul (A : SmallTensor R h(m, k))
+    (B : SmallTensor R h(k, n)) (i j : ℕ) (hi : i < m) (hj : j < n) :
+    (A.matMul B)[i, j] = unrolledSum fun (l : Fin k) => A[i, (l : ℕ)] * B[(l : ℕ), j] := by
+  simp [matMul, hi, hj]
 
-@[simp] theorem getElem_outer [Mul R] (u : SmallTensor R h(m)) (v : SmallTensor R h(n)) (i j : ℕ)
+end Products
+
+section Norm
+
+variable [ROps R]
+
+/-- The Euclidean norm `sqrt (dot x x)`, through `ROps.sqrt`. -/
+@[inline] def norm (x : SmallTensor R h(n)) : R :=
+  ROps.sqrt (dot x x)
+
+instance instRNorm : RNorm (SmallTensor R h(n)) R where
+  rnorm x := norm x
+
+theorem rnorm_eq_norm (x : SmallTensor R h(n)) : RNorm.rnorm x = norm x := rfl
+
+end Norm
+
+section Outer
+
+variable [Mul R]
+
+/-- The outer product `u vᵀ`, `(u vᵀ)ᵢⱼ = uᵢ vⱼ`. -/
+@[inline] def outer (u : SmallTensor R h(m)) (v : SmallTensor R h(n)) : SmallTensor R h(m, n) :=
+  ⊞ i j => u[i] * v[j]
+
+@[simp] theorem getElem_outer (u : SmallTensor R h(m)) (v : SmallTensor R h(n)) (i j : ℕ)
     (hi : i < m) (hj : j < n) : (outer u v)[i, j] = u[i] * v[j] := by
   simp [outer, hi, hj]
+
+end Outer
+
+/-- The transpose `Aᵀ`, `(Aᵀ)ⱼᵢ = Aᵢⱼ`. -/
+@[inline] def transpose (A : SmallTensor R h(m, n)) : SmallTensor R h(n, m) :=
+  ⊞ j i => A[i, j]
 
 @[simp] theorem getElem_transpose (A : SmallTensor R h(m, n)) (j i : ℕ) (hj : j < n) (hi : i < m) :
     (transpose A)[j, i] = A[i, j] := by
   simp [transpose, hi, hj]
 
-@[simp] theorem getElem_matVecMul [Add R] [Mul R] [Zero R] (A : SmallTensor R h(m, n))
-    (v : SmallTensor R h(n)) (i : ℕ) (hi : i < m) :
-    (A.matVecMul v)[i] = unrolledSum fun (j : Fin n) => A[i, (j : ℕ)] * v[(j : ℕ)] := by
-  simp [matVecMul]
-
-@[simp] theorem getElem_matMul [Add R] [Mul R] [Zero R] (A : SmallTensor R h(m, k))
-    (B : SmallTensor R h(k, n)) (i j : ℕ) (hi : i < m) (hj : j < n) :
-    (A.matMul B)[i, j] = unrolledSum fun (l : Fin k) => A[i, (l : ℕ)] * B[(l : ℕ), j] := by
-  simp [matMul, hi, hj]
-
-end Laws
+/-- The trace `Σᵢ Aᵢᵢ`. -/
+@[inline] def trace [Add R] [Zero R] (A : SmallTensor R h(n, n)) : R :=
+  unrolledSum fun (i : Fin n) => A[i, i]
 
 end SmallTensor
 

@@ -57,7 +57,7 @@ noncomputable def frobC (x : ℂ^[3]) : ℝ :=
 
 /-! ### The laws -/
 
-/-- The maximum modulus (S4), in `x[i]` form. -/
+/-- The maximum modulus, in `x[i]` form. -/
 example (x : Complex64^[4]) :
     x.cmapMax (fun z => RCOps.cabs z) =
       Fin.foldl 3 (fun m i => ROps.max m (RCOps.cabs x[i.succ])) (RCOps.cabs x[0]) :=

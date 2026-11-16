@@ -126,8 +126,8 @@ def sampleMat64 : Float64^[2, 3] := ⊞[[0.5, -1.25, 3.0], [0.0, 7.5, 2.25]]
 /-! ### Under binders, with `let`/`have`-bound captures
 
 `compile_kernel` runs after the elaborator has closed the binders of the body (`fun`, `do` loops,
-`have`, `let`); these forms used to fail with `unsupported term vars 0` or, for a `let`-bound
-capture, `unsupported term t`. -/
+`have`, `let`); these forms must elaborate, including a `let`-bound capture (the errors
+`unsupported term vars 0` and `unsupported term t` must not occur). -/
 
 def sample8 : Float64^[8] := ⊞[0.5, -1.25, 3.0, 0.0, 7.5, -0.0, 2.25, -4.0]
 
@@ -202,7 +202,8 @@ end Generic
    bits8 (Tensor.ofFn fun i => e[i] / s))
 
 /-- The proof filled by `compile_kernel` has the type `IsKernel₁ k params f`, so the laws rewrite
-after `unfold` (it used to have the unfolded `∀ vars, …` type, and `rw` failed). -/
+after `unfold`, which needs the proof to have the type `IsKernel₁ k params f` and not the unfolded
+`∀ vars, …` type. -/
 example (x : Float64^[5]) :
     maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] := by
   unfold maxFloat64
@@ -216,8 +217,8 @@ example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i
   unfold mapUnderFun
   rw [Tensor.getElem_map]
 
-/-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the README section on
-element-wise code). -/
+/-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the point-free form that
+`compile_kernel` accepts, see its docstring in `NumLean/Kernel/Compile.lean`). -/
 def mapPointFree (x : Float64^[5]) : Float64^[5] := x.map ROps.exp
 
 def zipPointFree (x y : Float64^[5]) : Float64^[5] := x.zipWith ROps.max y

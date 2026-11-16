@@ -26,6 +26,14 @@ that a tree computes a given function. Like `KernelExpr`, the trees are total by
 (`Fin`-indexed `var` and `param`), only real and complex scalars occur, and there are no element
 indices, array reads or `cexp`/`clog`/trigonometry.
 
+`RCOps.cexp` and the other complex elementary functions are not supported, and the projection
+`Complex64.re` is not accepted for `RCOps.re`: write `RCOps.re z`. Captured scalars of either sort become
+parameters, a real one in `rparams` and a complex one in `cparams`, whatever their values; a closed
+compound is one parameter of its own type (`RCOps.cabs c` is one real parameter, and `c` is not
+collected; `RCOps.make s t` is one complex parameter). The matching is structural, as for
+`KernelExpr`, and kernels compile under `fun c =>` and `do` (see `Kernel/Compile.lean`). The errors are
+pinned by `Tests/Kernel/ComplexKernelExpr.lean`.
+
 The equations of the two `eval`s at each constructor and `isComplexKernel₁_iff`,
 `isRealKernel₁_iff` are in `Kernel/ComplexExprLemmas.lean`; the tactic `compile_kernel` is in
 `Kernel/Compile.lean`.
@@ -183,32 +191,32 @@ end
 /-- The complex tree `k`, with the parameters `rparams` and `cparams`, computes the function `f` of
 the input elements: `k.eval vars rparams cparams = f vars` for every `vars`. Kept a plain `def`
 (not an `abbrev`), like `IsKernel`. -/
-def IsComplexKernel {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat}
+def IsComplexKernel
     (k : ComplexKernelExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : (Fin nvar → K) → K) : Prop :=
   ∀ vars, k.eval vars rparams cparams = f vars
 
 /-- `IsComplexKernel` for a unary function `f : K → K` of the single input element. -/
-def IsComplexKernel₁ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
+def IsComplexKernel₁
     (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → K) : Prop :=
   IsComplexKernel k rparams cparams fun vars => f (vars 0)
 
 /-- `IsComplexKernel` for a binary function `f : K → K → K` of the two input elements. -/
-def IsComplexKernel₂ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
+def IsComplexKernel₂
     (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → K → K) : Prop :=
   IsComplexKernel k rparams cparams fun vars => f (vars 0) (vars 1)
 
 /-- The real tree `k`, with the parameters `rparams` and `cparams`, computes the real-valued
 function `f` of the (complex) input elements. -/
-def IsRealKernel {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat}
+def IsRealKernel
     (k : RealKernelExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : (Fin nvar → K) → R) : Prop :=
   ∀ vars, k.eval vars rparams cparams = f vars
 
 /-- `IsRealKernel` for a function `f : K → R` of the single input element. -/
-def IsRealKernel₁ {R K : Type} [ROps R] [RCOps R K] {nrparam ncparam : Nat}
+def IsRealKernel₁
     (k : RealKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → R) : Prop :=
   IsRealKernel k rparams cparams fun vars => f (vars 0)

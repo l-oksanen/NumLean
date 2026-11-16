@@ -15,7 +15,11 @@ signatures; the laws are stated against the `Vector` specifications through `Ten
 
 `tensorGemvNew` and `tensorGemmNew` are the products into a fresh dense output (the row-major tensor
 of the product, entry `b i j` at `toFin (b.prod (i.prod j))`), with no destination and no output
-layout: the instance allocates the output itself, so it never has to fill it first.
+layout: the instance allocates the output itself, so it never has to fill it first. There is no public
+`ArrayType.uninit`, because an uninitialised tensor cannot be a value: the output never escapes before it
+is complete. A transposed output comes from the operands, `Cᵀ = Bᵀ Aᵀ` (swap them, transpose their
+layouts, read the result row-major). `tensorGemmNew_eq_tensorGemm` and `tensorGemvNew_eq_tensorGemv`
+say that the fresh product is the `beta = none` product into any placeholder destination.
 The entry-wise lemmas (`getElem_tensor*`, the conjugation and `New` lemmas, the finite-sum forms) are
 in `NumLean/Interface/TensorAlgebraLemmas.lean`.
 -/
@@ -32,8 +36,12 @@ Tensor algebra operations for scalar tensors `Tensor K (Fin n)` stored in `Ks`; 
 
 `[Star K]` is needed by `tensorDot`, which is sesquilinear (`∑ star xᵢ * yᵢ`, conjugate-linear
 in the first argument, Mathlib's `Inner` convention), and by the conjugation flags of `tensorGemv`
-and `tensorGemm` (a flagged operand is read as `star a`). On real scalars `star` is the identity, so
-the flags change nothing; `tensorGer` and the other operations are bilinear.
+and `tensorGemm` (a flagged operand is read as `star a`, `starIf` of `Mathlib/Algebra/Star/StarIf.lean`).
+Transposition is not a flag: it is a matter of the layout (a column-major layout reads the transpose).
+On real scalars `star` is the identity, so the flags change nothing: `tensorGemm_conj_eq`,
+`tensorGemv_conj_eq` and their `New` forms state it, with `hstar : ∀ x, star x = x` as the first
+argument, for the `Vector` specification and under `LawfulTensorRingOps`; an instance at a real scalar
+may ignore the flags; `tensorGer` and the other operations are bilinear.
 Each method is specified by the `Vector` function of the same name in
 `NumLean/Interface/Spec/TensorAlgebra.lean`; the laws are `LawfulTensorRingOps`. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
@@ -75,7 +83,9 @@ class TensorRingOps (Ks : Type) (K : Type)
 
   /-- Matrix-vector multiplication over tensor-shaped row and column axes:
   `y ← alpha * op(A) x + beta * y`, where `op` conjugates the entries of `A` when `conjA` is set.
-  With `beta = none`, `y` is a destination only: not read, the selected entries overwritten. -/
+  With `beta = none`, `y` is a destination only: not read, the selected entries overwritten. There is
+  no run-time test `beta = 0`: it would need `DecidableEq K`, and its meaning at `-0` is unclear; a caller
+  who wants no read of `y` says `none`. -/
   tensorGemv {an xn yn : Nat}
     {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (conjA : Bool) (alpha : K) (beta : Option K)
@@ -97,8 +107,12 @@ class TensorRingOps (Ks : Type) (K : Type)
   `C[b] ← alpha * op(A[b]) op(B[b]) + beta * C[b]` for every batch index `b` of `bs`.
 
   The batch is the first factor of the source of all three layouts; a layout that ignores it
-  (stride `0`) marks a shared operand. `conjA`, `conjB` conjugate the entries of that operand.
-  With `beta = none`, `C` is a destination only: not read, the selected entries overwritten. -/
+  (stride `0`) marks a shared operand: the layout of the matrix composed with `FinHTupleMap.sndMap`
+  (`FinHTupleMap.eval_comp_sndMap` for the index goals). An unbatched call is the rank-0 batch: a layout
+  over `.prod is ks` becomes one over `.prod .unit (.prod is ks)` by `FinHTupleMap.unitBatch`. An entry
+  of the product is indexed by `b.prod (i.prod j)`. `conjA`, `conjB` conjugate the entries of that
+  operand. With `beta = none`, `C` is a destination only: not read, the selected entries overwritten;
+  there is no run-time test `beta = 0` (see `tensorGemv`). -/
   tensorGemm {an bn cn : Nat}
     {rb ri rj rk : Rank}
     {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}

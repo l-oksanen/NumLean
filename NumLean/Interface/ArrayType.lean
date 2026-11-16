@@ -10,8 +10,8 @@ value `xs : Ks` has a `size xs : Nat`, a Prop-level fact, never a type index; in
 proofs (`get xs i (h : i < size xs)`, `uget xs (i : USize) (h : i.toNat < size xs)`). Sizes that
 must be stable are stated on `Tensor`, where the size is in the type.
 
-The laws are part of the class: they are about moving elements around, not about arithmetic, and
-hold for every element type. They are stated against the specification view
+The laws are part of the class, with no `Ops`/`Lawful` split: they are about moving elements around, not
+about arithmetic, and hold for every element type. They are stated against the specification view
 `toArray : Ks → Array K`, which together with `ofArray` is a bijection (`toArray_ofArray`,
 `ofArray_toArray`), so two storages are equal when their `toArray`s are (`ArrayType.ext_toArray`).
 Instances: `Array K` (the specification storage, used at `ℝ` and `ℂ`) and `Buffer K` for every

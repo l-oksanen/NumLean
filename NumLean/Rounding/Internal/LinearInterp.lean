@@ -29,7 +29,7 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToRe
 
 variable {n : ℕ} (f : R^[n + 1]) (s : R)
 
--- Proof of `Tensor.linearInterp_error_le`.
+/-- The proof of `Tensor.linearInterp_error_le` (`Rounding/Algorithms.lean`). -/
 theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s)
     (hsn : toReal s ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hu : GammaValid (unitRoundoff R) 3) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
@@ -115,7 +115,7 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
     mul_le_mul_of_nonneg_right hfin3 (mul_nonneg hτ0 (abs_nonneg Δ)),
     mul_le_mul_of_nonneg_left hsz' hγ0, mul_nonneg hτ0 (abs_nonneg Δ), abs_nonneg A]
 
--- Proof of `Tensor.linearInterp_error_le_of_perturb`.
+/-- The proof of `Tensor.linearInterp_error_le_of_perturb` (`Rounding/Algorithms.lean`). -/
 theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
     (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ) (hσn : σ ≤ n)
     (hfin : ROps.IsFinite (linearInterp f s)) (hu : GammaValid (unitRoundoff R) 3)

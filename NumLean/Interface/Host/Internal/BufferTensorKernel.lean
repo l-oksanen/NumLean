@@ -45,7 +45,10 @@ namespace Buffer
 variable {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K] [HasDefaultFlatRepr K (Buffer K)]
 
 /-- Run-time body of `Buffer.tensorMap`. If the layout is the whole storage in order, it is
-`Buffer.mapInPlace`; otherwise `ArrayType.tensorMapImpl`. -/
+`Buffer.mapInPlace`; otherwise `ArrayType.tensorMapImpl`. Logical definition: `ArrayType.tensorMap`.
+Sound because a layout of `n` entries, contiguous from offset `0`, visits the entries `0, …, n - 1`
+in storage order, which is what `Buffer.mapInPlace` does, and the result has the size of `xs`
+(`tensorOfData`). -/
 @[inline] unsafe def tensorMapImpl (f : K → K) {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     Tensor K (Fin n) :=
@@ -56,7 +59,10 @@ variable {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K] [HasDefaultF
     ArrayType.tensorMapImpl f xs xmap hxmap
 
 /-- Run-time body of `Buffer.tensorZip`. If both layouts are the whole storage (of the same size)
-in order, it is `Buffer.zipWithInPlace`; otherwise `ArrayType.tensorZipImpl`. -/
+in order, it is `Buffer.zipWithInPlace`; otherwise `ArrayType.tensorZipImpl`. Logical definition:
+`ArrayType.tensorZip`. Sound because the test checks that both layouts cover `n` entries and `m = n`
+(`layoutCount` is both `n.toUSize` and `m.toUSize`), contiguous from offset `0`, so the `lcProof` size
+hypothesis of `Buffer.zipWithInPlace` holds and the entries pair up in storage order. -/
 @[inline] unsafe def tensorZipImpl (f : K → K → K) {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
@@ -97,7 +103,10 @@ instance instTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
 
 /-- Lawful on every `Buffer`, floats included: the generic laws (the methods equal the generic ones
-by `rfl`). -/
+by `rfl`). Trusted: the `Buffer.mapInPlace`/`zipWithInPlace` fast path of `Buffer.tensorMap` and
+`Buffer.tensorZip` computes `f` entry by entry in storage order, which is the order of the
+specification on a layout that is the whole storage in order; see the module doc of
+`NumLean/Interface/Host/Internal/TensorKernel.lean` for the tests that pin it. -/
 instance instLawfulTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb]
     [ROps K] [HasDefaultFlatRepr K (Buffer K)] : LawfulTensorKernelOps (Buffer K) K where
   toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _

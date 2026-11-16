@@ -6,8 +6,8 @@ public import NumLean.Scalar.Model
 
 `Tensor.ofReal : Tensor R I → Tensor K I`, `Tensor.re` and `Tensor.im : Tensor K I → Tensor R I`
 for a complex model `ComplexModelOps R K Ks`: the storage conversions `ofRealData`, `reData`,
-`imData` of the model on the data of the tensor (one pass, no fill), with their laws at `getElem`
-level. -/
+`imData` of the model on the data of the tensor (one pass over the storage, no boxing, no fill), with
+their laws at `getElem` level (`getElem_ofReal`, `getElem_re`, `getElem_im`). -/
 
 @[expose] public section
 

@@ -2,6 +2,13 @@ module
 
 public import Mathlib.Algebra.Star.Basic
 
+/-!
+# Conditional `star`
+
+`starIf c x` is `star x` when the flag `c` is set and `x` otherwise, with the `simp` lemmas
+`starIf_false` and `starIf_true`. It is the operand of the conjugation flag of a GEMM or GEMV.
+-/
+
 @[expose] public section
 
 namespace NumLean

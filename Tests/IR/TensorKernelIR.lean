@@ -8,12 +8,12 @@ public meta import NumLean.Meta.CodegenCheck
 /-!
 # IR of the host `Tensor.map`
 
-The Phase 1 example `fun v => 2 * ROps.sin v + ROps.exp v` through `Tensor.map` at `Float64^[1024]`
+The example `fun v => 2 * ROps.sin v + ROps.exp v` through `Tensor.map` at `Float64^[1024]`
 (and `Tensor.mapSum` of `ROps.exp (v - m)`), checked on the final IR of the module that defines the
 kernel (`NumLean.CodegenCheck`):
 
 * no `KernelExpr` value is built anywhere in the family (the function and its `_spec`/`_redArg`
-  copies): the host runs `f` and ignores the tree (plan rule 5);
+  copies): the host runs `f` and ignores the tree;
 * there is no closure application (`app`) and no partial application (`pap`), and no float is boxed
   or unboxed: `f` is specialized into the loops, which call `Float.sin`/`Float.exp` directly;
 * the layout test of `Buffer.tensorMap` (`layoutCount`, `layoutContiguous`, offset) is a few `USize`

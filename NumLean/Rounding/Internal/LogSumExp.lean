@@ -17,10 +17,10 @@ namespace NumLean.Internal.Tensor
 
 open NumLean.Tensor NumLean.Rounding
 
-section Bounds
-
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
   [LawfulRoundingROps R] [ElementaryFnAccuracy R]
+
+section Bounds
 
 /-- Facts shared by `logSumExpNaive_error_le` and `softmaxNaive_error_le`. -/
 private theorem sumExp_facts {n : ℕ} (x : R^[n]) (hx : ∀ i : Fin n, ROps.IsFinite x[i])
@@ -155,9 +155,7 @@ end Bounds
 
 section ShiftedBounds
 
-variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
-  [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]
-  [LawfulRoundingROps R] [ElementaryFnAccuracy R] {n : ℕ} (x : R^[n + 1])
+variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {n : ℕ} (x : R^[n + 1])
 
 /-- The proof of `Tensor.softmax_error_le_of_huge_spread` (`NumLean/Rounding/Algorithms.lean`). -/
 theorem softmax_error_le_of_huge_spread

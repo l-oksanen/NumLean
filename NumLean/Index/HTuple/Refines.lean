@@ -107,8 +107,10 @@ instance {p₁ p₂ q₁ q₂ : Profile} [h₁ : p₁.Refines q₁] [h₂ : p₂
 
 end Profile
 
+
+variable {α : Type u} {β : Type v} {γ : Type w}
 /-- Map a refined tuple to a coarser profile by collapsing each refined subtree. -/
-def coarsenMap {α : Type u} {β : Type v} (p : Profile) {q : Profile} (x : HTuple α q)
+def coarsenMap (p : Profile) {q : Profile} (x : HTuple α q)
     (f : {q' : Profile} → HTuple α q' → β) [h : q.Refines p] : HTuple β p :=
   match h, x with
   | .unit, .unit => .unit
@@ -116,7 +118,7 @@ def coarsenMap {α : Type u} {β : Type v} (p : Profile) {q : Profile} (x : HTup
   | .prod _ _, .prod x₁ x₂ => .prod (coarsenMap _ x₁ f) (coarsenMap _ x₂ f)
 
 /-- Apply `coarsenMap` at every coarsening of the input tuple's profile. -/
-def allCoarseningsMap {α : Type u} {β : Type v} {p : Profile} (x : HTuple α p)
+def allCoarseningsMap {p : Profile} (x : HTuple α p)
     (f : {q : Profile} → HTuple α q → β) : Array (Sigma fun q : Profile => HTuple β q) :=
   match x with
   | .unit => #[⟨.leaf, .leaf (f x)⟩, ⟨.unit, .unit⟩]
@@ -131,7 +133,7 @@ def allCoarseningsMap {α : Type u} {β : Type v} {p : Profile} (x : HTuple α p
       return xs
 
 /-- Binary version of `coarsenMap`, collapsing matching refined subtrees. -/
-def coarsenMap₂ {α : Type u} {β : Type v} {γ : Type w} (p : Profile) {q : Profile}
+def coarsenMap₂ (p : Profile) {q : Profile}
     (x : HTuple α q) (y : HTuple β q)
     (f : {q' : Profile} → HTuple α q' → HTuple β q' → γ) [h : q.Refines p] : HTuple γ p :=
   match h, x, y with
@@ -141,7 +143,7 @@ def coarsenMap₂ {α : Type u} {β : Type v} {γ : Type w} (p : Profile) {q : P
       .prod (coarsenMap₂ _ x₁ y₁ f) (coarsenMap₂ _ x₂ y₂ f)
 
 /-- Map a coarse tuple to a refined profile by broadcasting leaves over refined subtrees. -/
-def refineMap {α : Type u} {β : Type v} (q : Profile) {p : Profile} (x : HTuple α p)
+def refineMap (q : Profile) {p : Profile} (x : HTuple α p)
     (f : α → β) [h : q.Refines p] : HTuple β q :=
   match h, x with
   | .unit, .unit => .unit
@@ -149,7 +151,7 @@ def refineMap {α : Type u} {β : Type v} (q : Profile) {p : Profile} (x : HTupl
   | .prod _ _, .prod x₁ x₂ => .prod (refineMap _ x₁ f) (refineMap _ x₂ f)
 
 /-- Binary version of `refineMap`, broadcasting the left tuple over the refined right tuple. -/
-def refineMap₂ {α : Type u} {β : Type v} {γ : Type w} (q : Profile) {p : Profile}
+def refineMap₂ (q : Profile) {p : Profile}
     (x : HTuple α p) (y : HTuple β q) (f : α → β → γ) [h : q.Refines p] : HTuple γ q :=
   match h, x, y with
   | .unit, .unit, .unit => .unit
@@ -158,31 +160,31 @@ def refineMap₂ {α : Type u} {β : Type v} {γ : Type w} (q : Profile) {p : Pr
       .prod (refineMap₂ _ x₁ y₁ f) (refineMap₂ _ x₂ y₂ f)
 
 /-- Scalar multiplication where the left tuple may have a coarser profile than the right tuple. -/
-def refinedSMul {α : Type u} {β : Type v} {p q : Profile} [SMul α β]
+def refinedSMul {p q : Profile} [SMul α β]
     [q.Refines p] (x : HTuple α p) (y : HTuple β q) : HTuple β q :=
   refineMap₂ q x y (· • ·)
 
-instance {α : Type u} {β : Type v} [SMul α β] {p q : Profile} [q.Refines p] :
+instance [SMul α β] {p q : Profile} [q.Refines p] :
     SMul (HTuple α p) (HTuple β q) where
   smul := refinedSMul
 
 
 @[simp]
-theorem coarsenMap_leaf {α : Type u} {β : Type v} {q : Profile} (x : HTuple α q)
+theorem coarsenMap_leaf {q : Profile} (x : HTuple α q)
     (f : {q' : Profile} → HTuple α q' → β) [h : q.Refines .leaf] :
     coarsenMap .leaf x f = .leaf (f x) := by
   cases h
   simp [coarsenMap]
 
 @[simp]
-theorem coarsenMap_prod {α : Type u} {β : Type v} {p₁ p₂ q₁ q₂ : Profile}
+theorem coarsenMap_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α q₁) (x₂ : HTuple α q₂)
     (f : {q' : Profile} → HTuple α q' → β) :
     coarsenMap (.prod p₁ p₂) (.prod x₁ x₂) f =
       .prod (coarsenMap p₁ x₁ f) (coarsenMap p₂ x₂ f) := rfl
 
 @[simp]
-theorem coarsenMap₂_leaf {α : Type u} {β : Type v} {γ : Type w} {q : Profile}
+theorem coarsenMap₂_leaf {q : Profile}
     (x : HTuple α q) (y : HTuple β q)
     (f : {q' : Profile} → HTuple α q' → HTuple β q' → γ) [h : q.Refines .leaf] :
     coarsenMap₂ .leaf x y f = .leaf (f x y) := by
@@ -190,7 +192,7 @@ theorem coarsenMap₂_leaf {α : Type u} {β : Type v} {γ : Type w} {q : Profil
   simp [coarsenMap₂]
 
 @[simp]
-theorem coarsenMap₂_prod {α : Type u} {β : Type v} {γ : Type w} {p₁ p₂ q₁ q₂ : Profile}
+theorem coarsenMap₂_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α q₁) (x₂ : HTuple α q₂)
     (y₁ : HTuple β q₁) (y₂ : HTuple β q₂)
     (f : {q' : Profile} → HTuple α q' → HTuple β q' → γ) :
@@ -198,42 +200,42 @@ theorem coarsenMap₂_prod {α : Type u} {β : Type v} {γ : Type w} {p₁ p₂ 
       .prod (coarsenMap₂ p₁ x₁ y₁ f) (coarsenMap₂ p₂ x₂ y₂ f) := rfl
 
 @[simp]
-theorem refineMap_leaf {α : Type u} {β : Type v} {q : Profile} (x : α) (f : α → β) :
+theorem refineMap_leaf {q : Profile} (x : α) (f : α → β) :
     refineMap q (.leaf x) f = HTuple.ofFn (p := q) (fun _ => f x) := rfl
 
 @[simp]
-theorem refineMap_prod {α : Type u} {β : Type v} {p₁ p₂ q₁ q₂ : Profile}
+theorem refineMap_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α p₁) (x₂ : HTuple α p₂)
     (f : α → β) :
     refineMap (.prod q₁ q₂) (.prod x₁ x₂) f =
       .prod (refineMap q₁ x₁ f) (refineMap q₂ x₂ f) := rfl
 
 @[simp]
-theorem refineMap₂_leaf {α : Type u} {β : Type v} {γ : Type w} {q : Profile}
+theorem refineMap₂_leaf {q : Profile}
     (x : α) (y : HTuple β q) (f : α → β → γ) :
     refineMap₂ q (.leaf x) y f = y.map (f x) := rfl
 
 @[simp]
-theorem refineMap₂_prod {α : Type u} {β : Type v} {γ : Type w} {p₁ p₂ q₁ q₂ : Profile}
+theorem refineMap₂_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α p₁) (x₂ : HTuple α p₂)
     (y₁ : HTuple β q₁) (y₂ : HTuple β q₂) (f : α → β → γ) :
     refineMap₂ (.prod q₁ q₂) (.prod x₁ x₂) (.prod y₁ y₂) f =
       .prod (refineMap₂ q₁ x₁ y₁ f) (refineMap₂ q₂ x₂ y₂ f) := rfl
 
 @[simp]
-theorem smul_leaf_refined {α : Type u} {β : Type v} {q : Profile} [SMul α β]
+theorem smul_leaf_refined {q : Profile} [SMul α β]
     (x : α) (y : HTuple β q) :
     (.leaf x : HTuple α .leaf) • y = y.map (x • ·) := rfl
 
 @[simp]
-theorem smul_prod_refined {α : Type u} {β : Type v} [SMul α β]
+theorem smul_prod_refined [SMul α β]
     {p₁ p₂ q₁ q₂ : Profile} [q₁.Refines p₁] [q₂.Refines p₂]
     (x₁ : HTuple α p₁) (x₂ : HTuple α p₂) (y₁ : HTuple β q₁) (y₂ : HTuple β q₂) :
     (.prod x₁ x₂ : HTuple α (.prod p₁ p₂)) • (.prod y₁ y₂ : HTuple β (.prod q₁ q₂)) =
       .prod (x₁ • y₁) (x₂ • y₂) := rfl
 
 /-- Refined module structure: a coarse scalar tuple acts on every leaf of each refined subtree. -/
-instance instModuleRefined {α : Type u} {β : Type v} [Semiring α] [AddCommMonoid β] [Module α β]
+instance instModuleRefined [Semiring α] [AddCommMonoid β] [Module α β]
     {p q : Profile} [h : q.Refines p] : Module (HTuple α p) (HTuple β q) where
   one_smul := by
     intro b

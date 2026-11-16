@@ -13,7 +13,8 @@ public import NumLean.Scalar.Internal.FloatModel
 `NumLean/Rounding/Internal/IEEE/Model/Floor.lean`), each a one-line use of `IEEEBinary.ofUnpacked₁`
 (same file) with `Float32.unpack`/`pack` (`Float32/Basic.lean`). The compiled code is C `floorf`/`ceilf`/`roundf`; as for `Float64`, a
 bit-manipulation path on `toBits : UInt32` that could be proved equal to the body is slower
-(`Benchmarks/FloorBenchmark.lean`), so the C call stays.
+(`Benchmarks/FloorBenchmark.lean`), so the C call stays. `Tests/Scalar/ExactFloor.lean` pins the logical
+bodies to the C bits in the kernel and compares the compiled path and the model at run time.
 -/
 
 @[expose] public section

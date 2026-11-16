@@ -8,7 +8,12 @@ public import NumLean.Meta.HierarchyGraph
 
 `CopyInto X` provides `copyInto x dst`, which writes `x` into `dst` reusing `dst`'s buffer when it is
 unique. The law `copyInto_eq : copyInto x dst = x` is a field of the class, since it holds for every
-instance, floats included. `CopyInto.byValue` is the plain implementation.
+instance, floats included. `CopyInto.byValue` is the plain implementation, opt-in as a `def`. There is no
+`LawfulCopyInto`: a copy does no arithmetic. `axpy 1 x (0 • dst)` is not a replacement: a NaN in `dst` would
+survive (`0 * NaN = NaN`), and it costs an extra pass. The instances are `instCopyIntoOfRCOps` (scalars),
+`instCopyIntoProd` (componentwise) and `Tensor.instCopyInto` (`Tensor/Instances/CopyInto.lean`: every
+storage, one `TensorType.copySlice` on the identity layout, which is one `memcpy` for contiguous `Buffer`
+storage).
 -/
 
 @[expose] public section

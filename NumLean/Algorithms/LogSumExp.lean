@@ -45,9 +45,9 @@ namespace NumLean.Tensor
 
 open NumLean.Rounding
 
-section Def
-
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+section Def
 
 /-- The sum of the exponentials of the entries: a left-to-right loop from `0`. -/
 @[inline] def sumExp {n : ℕ} (x : R^[n]) : R :=
@@ -86,10 +86,13 @@ def softmax {n : ℕ} (x : R^[n + 1]) : R^[n + 1] :=
 
 end Def
 
+section Kernel
+
+variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]
+
 section Spec
 
-variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [TensorKernelOps Rs R]
-  [LawfulTensorKernelOps Rs R] {n : ℕ} (x : R^[n + 1])
+variable {n : ℕ} (x : R^[n + 1])
 
 /-- `sumExpSub` is the left-to-right loop from `0` over the shifted exponentials. -/
 theorem sumExpSub_eq_foldl (m : R) :
@@ -106,9 +109,7 @@ end Spec
 
 section Exact
 
-variable {R Rs : Type} [ROps R] [ToReal R] [LawfulROps R] [ArrayType Rs R]
-  [HasDefaultFlatRepr R Rs] [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {n : ℕ}
-  (x : R^[n + 1])
+variable [ToReal R] [LawfulROps R] {n : ℕ} (x : R^[n + 1])
 
 /-- `toReal` of a left-to-right sum is the sum of the `toReal`s: `toReal` is additive. -/
 private theorem toReal_foldl_add {k : ℕ} (f : Fin k → R) (a : R) :
@@ -144,5 +145,7 @@ theorem softmax_eq (i : Fin (n + 1)) :
   simp [Real.softmax]
 
 end Exact
+
+end Kernel
 
 end NumLean.Tensor

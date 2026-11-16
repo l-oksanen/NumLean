@@ -8,7 +8,8 @@ public import NumLean.Tensor.Internal.ProductEntries
 # Entries of the products of tensors
 
 The entry lemmas of the `Tensor` products, in exact arithmetic (`CommRing R` with
-`LawfulTensorRingOps`), and the equations that follow from them:
+`LawfulTensorRingOps`), and the equations that follow from them. Every entry lemma of the file is
+`@[simp]`, as are the zero laws and the matrix images; only `sum_eq_sum` is not. The lemmas:
 
 * `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul`, `getElem_outer`, `sum_eq_sum`: the
   entry formulas `∑ j, A[i, j] * x[j]`, …, read from the fresh-output kernels through
@@ -46,6 +47,7 @@ variable
     {L nL} [IndexType L nL]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
+@[simp]
 theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
   simp only [VMul.vmul, matVecMul]
@@ -54,6 +56,7 @@ theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
     getElem_flat_id_cast]
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. -/
+@[simp]
 theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
   simp only [VMul.vmul, vecMatMul]
@@ -63,6 +66,7 @@ theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
   exact Finset.sum_congr rfl fun i _ => mul_comm _ _
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. -/
+@[simp]
 theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
   simp only [VMul.vmul, matMul]
@@ -71,27 +75,27 @@ theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (
 
 @[simp]
 theorem matVecMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R J) = 0 := by
-  ext i; simp [getElem_matVecMul]
+  ext i; simp
 
 @[simp]
 theorem matVecMul_zero_left (x : Tensor R J) : (0 : Tensor R (I × J)) *ᵥ x = 0 := by
-  ext i; simp [getElem_matVecMul]
+  ext i; simp
 
 @[simp]
 theorem vecMatMul_zero_right (x : Tensor R I) : x *ᵥ (0 : Tensor R (I × J)) = 0 := by
-  ext j; simp [getElem_vecMatMul]
+  ext j; simp
 
 @[simp]
 theorem vecMatMul_zero_left (A : Tensor R (I × J)) : (0 : Tensor R I) *ᵥ A = 0 := by
-  ext j; simp [getElem_vecMatMul]
+  ext j; simp
 
 @[simp]
 theorem matMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R (J × L)) = 0 := by
-  refine Tensor.ext fun (i, l) => ?_; simp [getElem_matMul]
+  refine Tensor.ext fun (i, l) => ?_; simp
 
 @[simp]
 theorem matMul_zero_left (B : Tensor R (J × L)) : (0 : Tensor R (I × J)) *ᵥ B = 0 := by
-  refine Tensor.ext fun (i, l) => ?_; simp [getElem_matMul]
+  refine Tensor.ext fun (i, l) => ?_; simp
 
 /-- The sum of all entries of a tensor is the `Finset` sum of its entries. -/
 theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
@@ -107,6 +111,7 @@ theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
   refine Eq.trans (getElem_nat_congr _ (layout_id_fromFin nI j) _ j.2) h
 
 /-- Entry `(i, j)` of `x.outer y` is `x[i] * y[j]`. -/
+@[simp]
 theorem getElem_outer (x : Tensor R I) (y : Tensor R J) (i : I) (j : J) :
     (x.outer y)[i, j] = x[i] * y[j] := by
   unfold Tensor.outer
@@ -128,19 +133,19 @@ theorem getElem_outer (x : Tensor R I) (y : Tensor R J) (i : I) (j : J) :
 theorem matrixEquiv_mulVec (A : Tensor R (I × J)) (x : Tensor R J) :
     linearEquivFun (A *ᵥ x) = (matrixEquiv A).mulVec (linearEquivFun x) := by
   funext i
-  simp [getElem_matVecMul, Matrix.mulVec, dotProduct]
+  simp [Matrix.mulVec, dotProduct]
 
 @[simp]
 theorem matrixEquiv_vecMul (A : Tensor R (I × J)) (x : Tensor R I) :
     linearEquivFun (x *ᵥ A) = Matrix.vecMul (linearEquivFun x) (matrixEquiv A) := by
   funext j
-  simp [getElem_vecMatMul, Matrix.vecMul, dotProduct]
+  simp [Matrix.vecMul, dotProduct]
 
 @[simp]
 theorem matrixEquiv_mul (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
     matrixEquiv (A *ᵥ B) = matrixEquiv A * matrixEquiv B := by
   ext i l
-  simp [getElem_matMul, Matrix.mul_apply]
+  simp [Matrix.mul_apply]
 
 end MatrixEquiv
 

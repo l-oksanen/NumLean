@@ -110,7 +110,7 @@ def run : IO Unit := do
 
 #eval run
 
-/-! ## Instances and the real action (moved from the library files) -/
+/-! ## Instances and the real action -/
 
 section Instances
 

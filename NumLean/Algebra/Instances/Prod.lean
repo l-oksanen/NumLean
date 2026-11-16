@@ -116,11 +116,16 @@ the ring tier `LawfulNormedRingOps` (`Algebra/Normed.lean`) extends it and adds 
 while Mathlib's `‖·‖` stays the max norm, which gives only the topology, so the two differ on products.
 The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` give a max-norm
 `NormedAddGroupOps ℝ (A × B)`. The default-priority instances below hide it from instance search;
-it is still reachable as the term `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`.
+it is still reachable as the term `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`. At `ℝ × ℝ`,
+`rnorm (3, 4) = 5` but `‖(3, 4)‖ = 4`. So `toReal (rnorm x) = ‖x‖` holds on scalars and tensors but not on
+products, where `toReal (rnorm x) = ‖x‖₂` (`LawfulRNormInner.rnorm_eq_norm₂`, at the product instance and,
+for tensors, `Tensor.instLawfulRNormInner`).
 -/
 
-/- Component instances before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by the
-components before the `ROps R` instance is searched. -/
+/-- The `rnorm` of a pair: `sqrt (a * a + b * b)` of the `rnorm`s `a`, `b` of its components.
+
+The component instances come before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by
+the components before the `ROps R` instance is searched. -/
 instance instRNormProd {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] : RNorm (A × B) R where
   rnorm x :=
     let a := RNorm.rnorm x.1
@@ -152,9 +157,9 @@ theorem toReal_rnorm_prod {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] [ToR
   rw [LawfulROps.toReal_sqrt, LawfulRCOps.toReal_add (K := R), LawfulROps.toReal_mul,
     LawfulROps.toReal_mul, sq, sq]
 
-/- The component bounds come from the bridged normed groups, where `‖a‖ = toReal (rnorm a)` by
-`rfl`. -/
 open scoped Bridge in
+/-- The component bounds come from the bridged normed groups, where `‖a‖ = toReal (rnorm a)` by
+`rfl`. -/
 instance instLawfulNormedAddGroupOpsProd {R A B : Type _} [RNorm A R] [AddGroupOps A]
     [RNorm B R] [AddGroupOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedAddGroupOps A]
     [LawfulNormedAddGroupOps B] :
@@ -190,9 +195,9 @@ laws of the ring instances on products, and proves only `rnorm_mul_le`, which ho
 There is no `LawfulNormedFieldOps` on a product: zero divisors break `LawfulFieldOps`, and
 `rnorm_mul` fails on `(1, 0) * (0, 1)` for both the max and the L2 norm. -/
 
-/- The component bounds come from the bridged normed rings, where `‖a‖ = toReal (rnorm a)` by
-`rfl`. -/
 open scoped Bridge in
+/-- The component bounds come from the bridged normed rings, where `‖a‖ = toReal (rnorm a)` by
+`rfl`. -/
 instance instLawfulNormedRingOpsProd {R A B : Type _} [RNorm A R] [RingOps A] [RNorm B R]
     [RingOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedRingOps A]
     [LawfulNormedRingOps B] :

@@ -10,7 +10,7 @@ public import NumLean.Rounding.Instances
 
 The instances at `Buffer Float`, `Buffer Float32` and `Array ℝ`, one `Float` bound per kernel with
 the constants filled in (`tensorGemv`, `tensorDot`, the `Complex64` `tensorDot`, `rnorm`;
-`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`; prototype `Float.gemv_err`), the identity-layout dot through its named
+`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`), the identity-layout dot through its named
 constants, and the exact `ℝ` case.
 -/
 

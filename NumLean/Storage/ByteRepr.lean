@@ -39,7 +39,7 @@ builder `ByteRepr.ofEquiv` (an encoding through a left inverse of an encoded typ
   `NumLean/Storage/Internal/ByteReprElem.lean`.
 * `X × Y` is laid out like a C struct `{ X fst; Y snd; }`: `fst` at offset `0`, `snd` at
   `roundUp nX (alignOf Y)`, alignment `max aX aY`, and the size is padded to a multiple of the
-  alignment. Padding bytes are never written and never read. `X × Y × Z = X × (Y × Z)` is laid out
+  alignment (`Float64 × Int8` is 16 bytes, `Float32 × Int8` is 8; `Tests/Storage/ByteRepr.lean`). Padding bytes are never written and never read. `X × Y × Z = X × (Y × Z)` is laid out
   as the nested C struct `{ X; struct { Y; Z; } }`, with the inner struct padded to its own
   alignment. The encoding (`prodSize`, `prodRead`, `prodWrite`, the instance `ByteRepr (X × Y)`) is
   in `NumLean/Storage/Internal/ByteReprProd.lean`.

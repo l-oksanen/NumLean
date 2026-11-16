@@ -20,10 +20,9 @@ package «NumLean» where
   -- `-mfma` lets clang compile `fma`/`fmaf` (`Float.fma`, `Float32.fma`) to an inline `vfmadd`; without it
   -- the x86-64 baseline has no FMA3 and the code calls libm, which is correct but slower.
   -- `-ffp-contract=off` is required together with it, so that clang never fuses an `a * b + c` of
-  -- Lean code into an FMA: that would change the rounding the proofs assume (rule 5 of the
-  -- rounding plan; `LawfulRoundingTensorRingOps`).
+  -- Lean code into an FMA: that would change the rounding the proofs assume.
   -- Binaries need an x86-64 CPU with FMA3 (Haswell or newer). Downstream packages must set the
-  -- same flags (section 'Using NumLean from another Lake project' of `ai/notes/interfaces_readme_old.md`).
+  -- same flags (section 'Using NumLean from another Lake project' of `README.md`).
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git

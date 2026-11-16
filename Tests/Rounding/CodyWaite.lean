@@ -19,11 +19,11 @@ zeros; with an FMA it is enough to take the error of the product as a second ter
 This file shows how a kernel uses the exactness toolkit:
 
 * `reduce` is generic in `[ROps F] [IEEEBinary F]` and uses `IEEEBinary.twoProd`. It is `@[inline]`
-  because it returns a pair (the generic-inline rule of Phase 1: a pair of floats returned from a
+  because it returns a pair (a pair of floats returned from a
   non-inlined generic function is boxed).
 * `reduce_spec` is proved by composing the `_spec` theorems of the layer: `twoProd_spec` for the
   product, `sterbenz` (or its grid lemma, for a negative product) for the subtraction. Its
-  hypotheses are on `toReal` values and finiteness (plan rule 3): no overflow and no underflow of
+  hypotheses are on `toReal` values and finiteness (no lemmas about float arithmetic): no overflow and no underflow of
   `k L`, and `x` within a factor `4/3` of `k L` in the sense of `hclose`.
 * The `#guard`s instantiate it at `Float` and check, in exact rational arithmetic read off the
   bits (`NumLean.bitsValue64`; its meaning is `Float64.toReal_ofBits`), the hypotheses and the

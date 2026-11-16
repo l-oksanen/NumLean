@@ -9,10 +9,10 @@ public import Batteries
 # NumLean next to all of Batteries
 
 Regression test for name clashes: a module importing `NumLean` together with all of `Batteries`
-must build. NumLean used to declare `ByteArray.size_set` and `Float.ofBits_toBits` (and the
-`UnpackedFloat` lemmas `pack_unpack`, `Sign.toBitVec_ofBitVec`, ...) at the root, where
-`Batteries.Data.ByteArray` and `Batteries.Data.Float.Lemmas` declare names of the same kind, so every
-file importing both failed with "environment already contains". Only `Batteries` is imported here,
+must build. NumLean declares no root names that Batteries uses (`ByteArray.size_set`, `Float.ofBits_toBits`, the
+`UnpackedFloat` lemmas `pack_unpack`, `Sign.toBitVec_ofBitVec`, ...): `Batteries.Data.ByteArray` and
+`Batteries.Data.Float.Lemmas` declare names of the same kind, and a clash would make every file
+importing both fail with "environment already contains". Only `Batteries` is imported here,
 not all of `Mathlib`: only NumLean's own Mathlib modules have prebuilt objects.
 
 The bit-pattern facts (`Float.ofBits_toBits`, `Float.toBits_inj`) are Batteries'; NumLean states

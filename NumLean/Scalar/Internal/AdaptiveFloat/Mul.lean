@@ -166,9 +166,13 @@ theorem magSum_scaleParts_le {l : List F} {b : F} (hb : ROps.IsFinite b)
 
 /-! ### `scale_spec` -/
 
+section Graded
+
+variable {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ}
+
 /-- The proof of `AdaptiveFloat.scale_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.scale_spec
-    {e : AdaptiveFloat F} {b : F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+    {b : F} (he : Within U₁ g₁ e)
     (hb : ROps.IsFinite b) (hbU : |toReal b| ≤ 2 ^ U₂) (hbg : Rounding.OnGrid g₂ (toReal b))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (2 * e.size + 1)) :
@@ -257,7 +261,7 @@ to the growth of the `grow` calls) and at most `2 * e.size * J` components (two 
 components); the conclusion is the same after `y`, with value `V + e.eval * toReal y`. The hypothesis `hbound` is the invariant's
 bound after the step, which `sum_bound` needs as its overflow margin. `sum_spec` would not do: it
 loses the constant the graded exponent of `mul` has no room for. -/
-theorem mulInvariant_step {e acc : AdaptiveFloat F} {y : F} {U₁ U₂ g₁ g₂ : ℤ} {J : ℕ} {S V : ℝ}
+theorem mulInvariant_step {acc : AdaptiveFloat F} {y : F} {J : ℕ} {S V : ℝ}
     (he : Within U₁ g₁ e) (hy : ROps.IsFinite y) (hyU : |toReal y| ≤ 2 ^ U₂)
     (hyg : Rounding.OnGrid g₂ (toReal y)) (hexact : ProductExact F (g₁ + g₂))
     (hV : FitsMargin F (U₁ + U₂ + 1)) (hk : GrowBudget F (2 * e.size + 1))
@@ -305,7 +309,7 @@ theorem mulInvariant_step {e acc : AdaptiveFloat F} {y : F} {U₁ U₂ g₁ g₂
 /-- The loop of `mul` over the list `l`, by induction: the invariant holds after every component,
 as long as the bound after the last one, `hbound`, fits the margin. The value of the accumulator
 grows by `e.eval` times the sum of the components of `l`. -/
-theorem mulInvariant_mulFold {e acc : AdaptiveFloat F} {l : List F} {U₁ U₂ g₁ g₂ : ℤ} {J : ℕ}
+theorem mulInvariant_mulFold {acc : AdaptiveFloat F} {l : List F} {J : ℕ}
     {S V : ℝ} (he : Within U₁ g₁ e) (hl : ∀ y ∈ l, ROps.IsFinite y)
     (hlU : ∀ y ∈ l, |toReal y| ≤ 2 ^ U₂) (hlg : ∀ y ∈ l, Rounding.OnGrid g₂ (toReal y))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
@@ -355,7 +359,7 @@ nonoverlapping, on the grid `2 ^ (g₁ + g₂)`, exact (value `e.eval * f.eval`)
 most `growFactor F ^ (4 * e.size * f.size + 1) * (e.magSum * f.magSum)` (that of the products, up to
 the growth of the `grow` calls) and at most `2 * e.size * f.size` components (two per pair of
 components), as `ExactResult` says. -/
-theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+theorem mul_bound (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (4 * e.size * f.size + 1)) :
     ExactResult (g₁ + g₂) (e.eval * f.eval)
@@ -413,7 +417,7 @@ theorem mul_bound {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : With
 
 /-- The proof of `AdaptiveFloat.mul_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.mul_spec
-    {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+    (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (4 * e.size * f.size + 1)) :
     Within (U₁ + U₂ + 1) (g₁ + g₂) (mul e f) ∧ (mul e f).eval = e.eval * f.eval := by
@@ -429,6 +433,8 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.mul_spec
   rw [h2pow]
   calc _ ≤ 2 * (e.magSum * f.magSum) := mul_le_mul_of_nonneg_right hk.growFactor_pow_le hnn
     _ ≤ _ := by linarith
+
+end Graded
 
 end AdaptiveFloat
 

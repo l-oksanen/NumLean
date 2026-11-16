@@ -5,7 +5,7 @@ public import NumLean
 @[expose] public section
 
 /-!
-Tests for the normed tier of `Tensor X I` (hierarchy cleanup A3, rule 3; complex scalars A7).
+Tests for the normed tier of `Tensor X I` (real and complex scalars).
 
 One source per class: `Inner K (Tensor X I)` is the sesquilinear `dot`,
 `rnorm x = sqrt (re ⟪x, x⟫)`, and Mathlib's
@@ -115,7 +115,7 @@ example (i : I) : Continuous fun x : ℝ^[I] => x[i] := Tensor.continuous_getEle
 
 end RealGlobal
 
-/-! ## `ℝ` as a `RealModel` (library instances, step A5) -/
+/-! ## `ℝ` as a `RealModel` (library instances) -/
 
 section RealModel
 
@@ -170,7 +170,7 @@ example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, x[i] * x[i]) := by
 
 end RealDiamond
 
-/-! ## Generic complex scalar `K` over a real scalar `R` (step A7) -/
+/-! ## Generic complex scalar `K` over a real scalar `R` -/
 
 section GenericComplex
 
@@ -192,7 +192,7 @@ example (x : Tensor X I) : ‖x‖ ^ 2 = toReal (RCOps.re (R := R) (inner K x x)
 
 end GenericComplex
 
-/-! ## `ℂ` (step A7): Mathlib's `InnerProductSpace ℂ (ℂ^[I])`, inner product = sesquilinear `dot` -/
+/-! ## `ℂ`: Mathlib's `InnerProductSpace ℂ (ℂ^[I])`, inner product = sesquilinear `dot` -/
 
 section Complex
 

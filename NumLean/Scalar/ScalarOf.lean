@@ -10,6 +10,21 @@ say which real or complex scalar a type is a space over, so that solvers infer t
 the space. The instances here are the scalars themselves (`RCOps R K`) and products; the instances
 for tensors are in `NumLean/Tensor/Instances/ScalarOf.lean`. The operations class `RCOps` is in
 `NumLean/Scalar/RCOps.lean`.
+
+Code that is generic in a vector space `X` takes small mixins, one per operation it uses, and no bundle.
+An ODE solver needs only the real action, so complex states work too:
+`{R Rs} [RealModelOps R Rs] {X} [AddGroupOps X] [SMul R X] [Axpy R X] [RNorm X R]`. A Krylov method works
+over a real or a complex scalar, and which one is a semantic choice: on `Complex64^[n]` an operator may be
+only real-linear. So a real solver and a complex solver are separate declarations, and each infers its
+scalar from `X`: `{X R} [RealScalarOf X R] [ROps R] [AddGroupOps X] [SMul R X] [Axpy R X] [Inner R X]` and
+`{X C} [ComplexScalarOf X C] [AddGroupOps X] [SMul C X] [Axpy C X] [Inner C X]`. After the scalar class come
+the operations of the scalar that the solver uses (`[ROps R]`, `[Div C]`, `[SMul R X]`, …; see `gmresStep`
+and `gmrescStep` in `Tests/Scalar/ScalarOf.lean`). The classes are fieldless `Prop` markers with the scalar
+an `outParam`. A real space (`Float64^[n]`, `ℝ^[n]`, `Float64`) has no `ComplexScalarOf`, so a complex
+solver does not apply to it. The consistency `ComplexScalarOf X C` and `RealScalarOf X R` imply
+`ComplexOf R C` holds by construction of the instance set and is tested (`scalarsAgree` in
+`Tests/Scalar/ScalarOf.lean`), not stated: as a lemma it would be vacuous (the classes are fieldless and
+`ComplexOf R C` is always `⟨⟩`), and as an instance it would search `RealScalarOf ?X R` with `X` unknown.
 -/
 
 @[expose] public section

@@ -4,9 +4,26 @@ A map of `NumLean/`: one line for every folder and for every tier-1 file, with t
 (which are not tiered) listed like tier-1 files, and with folder lines only for `Mathlib/`, whose paths mirror
 Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.
 
-This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.
+The tree is generated from module docstrings; the hand-written sections (`## Conventions`) are kept in
+`scripts/lint-layout.sh`. This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.
 The naming convention and the layout (the three tiers: tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives,
 tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`.
+
+## Conventions
+
+- Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
+- Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
+- Style: write full types, do not make class bundles `abbrev`s, put `@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `@[expose]` like the neighbouring files.
+
+## Trusted run-time code
+
+- Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
+- Find trusted code with `grep -rn` for `unsafe`, `implemented_by`, `lcProof` and `@[extern`.
+- The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
+- Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.
+- Tests that pin their code generation: `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`.
+- Tests that pin the native gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean`.
+- Tests that pin the C `floor`, `ceil`, `round` and `fma` against the model: `Tests/Scalar/ExactFloor.lean`, `Tests/Scalar/Fma.lean`.
 
 ## Tree
 

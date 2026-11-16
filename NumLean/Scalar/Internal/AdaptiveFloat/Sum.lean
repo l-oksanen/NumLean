@@ -152,12 +152,16 @@ theorem sum_eq_growAll {e : AdaptiveFloat F} (f : AdaptiveFloat F) (h : e.size �
 
 /-! ### The graded theorems -/
 
+section Graded
+
+variable {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ}
+
 /-- **The fine form of `sum`.** `e` and `f` are nonoverlapping and on the grid `2 ^ g`. If
 `growFactor F ^ f.size * (e.magSum + f.magSum)` is at most `2 ^ V` with `FitsMargin F V`, then
 `sum e f` is nonoverlapping, on the grid, exact (value `e.eval + f.eval`), within that magnitude
 bound (`growFactor F` per component of `f`) and has at most `e.size + f.size` components (one per
 component of `f`), as `ExactResult` says. This is the form `mul` uses. -/
-theorem sum_bound {e f : AdaptiveFloat F} {g V : ℤ} (he : e.Nonoverlapping)
+theorem sum_bound {g V : ℤ} (he : e.Nonoverlapping)
     (hf : f.Nonoverlapping) (heg : ∀ x ∈ e.values, Rounding.OnGrid g x)
     (hfg : ∀ x ∈ f.values, Rounding.OnGrid g x) (hV : FitsMargin F V)
     (hbound : growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V) :
@@ -189,7 +193,7 @@ theorem sum_bound {e f : AdaptiveFloat F} {g V : ℤ} (he : e.Nonoverlapping)
 
 /-- The proof of `AdaptiveFloat.sum_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.sum_spec
-    {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ} (he : Within U₁ g₁ e)
+    (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
     Within (max U₁ U₂ + 2) (min g₁ g₂) (sum e f) ∧ (sum e f).eval = e.eval + f.eval := by
   have hc := hk.growFactor_pow_le
@@ -210,6 +214,8 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.sum_spec
     (fun x hx => (he.onGrid x hx).mono (min_le_left _ _))
     (fun x hx => (hf.onGrid x hx).mono (min_le_right _ _)) hV hbound
   exact ⟨⟨hs.nonoverlapping, hs.onGrid, hs.magSum_le.trans hbound⟩, hs.eval_eq⟩
+
+end Graded
 
 theorem values_neg {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
     (neg e).values = e.values.map (fun x => -x) := by

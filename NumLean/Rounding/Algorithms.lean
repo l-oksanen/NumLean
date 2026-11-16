@@ -84,10 +84,10 @@ namespace NumLean.Tensor
 
 open NumLean.Rounding
 
-section Bounds
-
 variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
   [LawfulRoundingROps R]
+
+section Bounds
 
 variable {n : ℕ} (f : R^[n + 1]) (s : R)
 
@@ -127,8 +127,7 @@ end Bounds
 
 section NaiveBounds
 
-variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
-  [LawfulRoundingROps R] [ElementaryFnAccuracy R]
+variable [ElementaryFnAccuracy R]
 
 /-- **`logsumexp`, unshifted**: with `S = Σ exp xᵢ`, `L = log S` (`Real.logSumExp`), `θ`, `D` as
 in `sumExp_error_le`, `M = (1 - θ) S - D > 0` and `b'` the `log` budget,
@@ -173,9 +172,8 @@ end NaiveBounds
 
 section ShiftedBounds
 
-variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
-  [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]
-  [LawfulRoundingROps R] [ElementaryFnAccuracy R] {n : ℕ} (x : R^[n + 1])
+variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] [ElementaryFnAccuracy R] {n : ℕ}
+  (x : R^[n + 1])
 
 /-- **Max-shifted `logsumexp`, uniform version**: no assumption on the spread of `x`. With
 `L = Real.logSumExp (toRealVec x)`, `b'` the `log` budget and

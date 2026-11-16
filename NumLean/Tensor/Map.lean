@@ -32,7 +32,11 @@ needs nothing else. This module imports `NumLean.Kernel` publicly, which provide
 `Kernel.lean`). A host storage runs `f` and ignores the kernel expression; the laws mention `f` only
 (`LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps`).
 
-The laws are in `Tensor/MapLemmas.lean`.
+`x.mapMax fun v => v` is `Tensor.maxEntry x` (`Tensor/MaxEntry.lean`, which also says why there is no
+min kernel: `minEntry` is the max kernel on negated entries). `softmax` (`Algorithms/LogSumExp.lean`)
+is one max, two maps and one sum, with `exp` run once per entry. The laws are in
+`Tensor/MapLemmas.lean`; they mention `f` only, never the kernel: the proofs reason about `f` as a
+function, and `compile_kernel` only has to make the kernel agree with it (`IsKernel₁ k params f`).
 -/
 
 @[expose] public section

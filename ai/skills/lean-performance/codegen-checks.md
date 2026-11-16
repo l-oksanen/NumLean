@@ -44,8 +44,8 @@ package «my_pkg» where
 * `-ffp-contract=off`: without it clang may fuse an `a * b + c` of Lean code into an FMA, and the
   rounding bounds no longer describe the code. It is mandatory together with `-mfma`.
 
-The reasoning is in
-[`ai/notes/interfaces_readme_old.md`](../../notes/interfaces_readme_old.md#using-numlean-from-another-lake-project--mfma--ffp-contractoff);
+The reasoning is in the section "Using NumLean from another Lake project" of the root
+[`README.md`](../../../README.md#using-numlean-from-another-lake-project);
 it is not repeated here. The C checker (check (c) below) and the harness (which compiles the C baseline
 with the same flags) rely on both.
 
@@ -98,6 +98,9 @@ in the **current module**. So:
 * The family excludes `_closed_` constants (they run once, at initialization) and `_boxed` wrappers
   (unless `boxed := true`); those are outside the preset. Allocations that are invisible in the IR
   (inside an extern such as `lean_array_push`) belong to the C checker.
+
+To look at a new fast path by hand, compile a scratch file with `lake env lean -c out.c File.lean` and read the C:
+the element loop must have no `lean_nat_*`, boxing, `lean_apply_*` or allocation per element.
 
 ## 2. C checker: `scripts/codegen_check.py`
 

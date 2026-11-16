@@ -37,8 +37,8 @@ theorem toReal_of_unpack_pack {x : F} {r : UnpackedFloat} (hr : IsCanonical (for
   rw [e] at h'
   exact ⟨h', by rw [toReal_def, hx, e]⟩
 
--- The common shape of the laws of a binary operation: the model result `op` of the unpacked
--- operands is canonical, finite, and has the value of `x`.
+/-- The common shape of the laws of a binary operation: the model result `op` of the unpacked
+operands is canonical, finite, and has the value of `x`. -/
 private theorem model₂ {a b x : F} {op : UnpackedFloat → UnpackedFloat → UnpackedFloat}
     {Q : Prop}
     (hcan : ∀ p q, IsCanonical (format F) p → IsCanonical (format F) q →

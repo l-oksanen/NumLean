@@ -10,8 +10,8 @@ public import Tests.Rounding.ExactnessAxioms
 
 `#guard_axioms` (`Tests/Rounding/ExactnessAxioms.lean`) fails the build if one of the constants does not
 exist or depends on a postulate other than `propext`, `Classical.choice` and `Quot.sound`, and is
-silent on success. These guards pin the named theorems of C3 Phase 2 of
-`ai/notes/tensor_equivalences_plan.md`, so that renaming or removing one of them is an error here:
+silent on success. These guards pin the named theorems of the tensor
+equivalences, so that renaming or removing one of them is an error here:
 the bridges between the coordinate maps, the `matrixEquiv` product lemmas, the Euclidean norm
 identity, and the inverse of `toRnIsometryEquiv`.
 -/

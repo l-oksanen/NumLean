@@ -1,18 +1,18 @@
 # kernel max_ratio reason
 # Budget of `gemmBatchConjBenchmark --lines new` against `gemmBatchConjBenchmark --lines ref` (median over the
-# rounds of new/ref), see ai/notes/gemm_batch_conj_plan.md Phase 3. Sympert's shapes: nBand = 50, nG = 2000,
+# rounds of new/ref). Sympert's shapes: nBand = 50, nG = 2000,
 # batch 64, at Float64 (f64) and Complex64 (c64). `ref` of `bmm_*` is a loop of 64 single GEMMs on one reused
-# destination, of `conj_*` the plain product on a copy with `star` applied, of `matmul*` the master formula
+# destination, of `conj_*` the plain product on a copy with `star` applied, of `matmul*` the zero-fill formula
 # (`tensorGemm … (some 0)` on `Tensor.replicate 0`).
-bmm_small_f64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
-bmm_small_c64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
-bmm_large_f64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
-bmm_large_c64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
-conj_tn_f64 1.05 ai/notes/gemm_batch_conj_plan.md Phase 3: conjTransposeMatMul vs the plain GEMM on the same layouts, at most 1.05x
-conj_tn_c64 1.05 ai/notes/gemm_batch_conj_plan.md Phase 3: conjTransposeMatMul vs the plain GEMM on the same layouts, at most 1.05x
-conj_nt_f64 1.05 ai/notes/gemm_batch_conj_plan.md Phase 3: matMulConjTranspose vs the plain GEMM on the same layouts, at most 1.05x
-conj_nt_c64 1.05 ai/notes/gemm_batch_conj_plan.md Phase 3: matMulConjTranspose vs the plain GEMM on the same layouts, at most 1.05x
-matmul_f64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: matMul vs the master formula (zero fill), at most 1.0x
-matmul_c64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: matMul vs the master formula (zero fill), at most 1.0x
-matmul_thin_f64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: matMul vs the master formula (zero fill), at most 1.0x
-matmul_thin_c64 1.0 ai/notes/gemm_batch_conj_plan.md Phase 3: matMul vs the master formula (zero fill), at most 1.0x
+bmm_small_f64 1.0 batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
+bmm_small_c64 1.0 batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
+bmm_large_f64 1.0 batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
+bmm_large_c64 1.0 batchMatMul vs a loop of single GEMMs over the same data, at most 1.0x
+conj_tn_f64 1.05 conjTransposeMatMul vs the plain GEMM on the same layouts, at most 1.05x
+conj_tn_c64 1.05 conjTransposeMatMul vs the plain GEMM on the same layouts, at most 1.05x
+conj_nt_f64 1.05 matMulConjTranspose vs the plain GEMM on the same layouts, at most 1.05x
+conj_nt_c64 1.05 matMulConjTranspose vs the plain GEMM on the same layouts, at most 1.05x
+matmul_f64 1.0 matMul vs the zero-fill formula, at most 1.0x
+matmul_c64 1.0 matMul vs the zero-fill formula, at most 1.0x
+matmul_thin_f64 1.0 matMul vs the zero-fill formula, at most 1.0x
+matmul_thin_c64 1.0 matMul vs the zero-fill formula, at most 1.0x

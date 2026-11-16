@@ -10,9 +10,9 @@ public meta import NumLean
 # The NumLean side of the SciLeanFMM A6 migration
 
 `SciLeanFMM`'s local vector types (`SciLeanFMM/Impl/VecOf.lean`, `Impl/Real.lean`, row A6 of
-`NUMLEAN_GAPS.md`) and their images in the `SmallTensor` API, row by row; the table is the section
-`## For SciLeanFMM A6` of the small-tensor v2 plan in `ai/notes/`. Every NumLean-side form of that table is
-elaborated here, so that a change of the API that breaks the migration shows up in this file.
+`NUMLEAN_GAPS.md`) and their images in the `SmallTensor` API, row by row: the forms a downstream
+FMM code uses. Every NumLean-side form of those rows is elaborated here, so that a change of the API
+that breaks the migration shows up in this file.
 SciLeanFMM itself is not imported or edited.
 
 1. `class VecOf R dim V`: `{Rs} [SmallTensorOps R Rs]` with `SmallTensor R h(dim)`.

@@ -16,8 +16,16 @@ The `Tensor` operations that call the kernels of `TensorRingOps` on the flat com
   `batchMatMulSharedLeft`, `batchMatMulSharedRight`, and the conjugated products
   `conjTransposeMatMul` and `matMulConjTranspose`.
 
-Every product writes into a fresh output (`tensorGemvNew`, `tensorGemmNew`), so no destination is
-filled first. The entry formulas (`getElem_matMul`, …) are in `Tensor/Algebra/ProductsLemmas.lean`;
+Every product is one `tensorGemvNew` or `tensorGemmNew` call (no loop, replication, conjugation pass or
+copy), writing into a fresh output, so no destination is filled first. The batched and conjugated
+products are named functions and not `*ᵥ` instances, because `Tensor R (S × I × J)` is also the matrix
+`Tensor R (S × (I × J))`, whose `*ᵥ` already has a meaning. There is no lazy `ᴴ` wrapper: tensors have
+no transpose, conjugation is the flag of the operand and transposition is a layout. A shared operand
+(`batchMatMulSharedLeft`, `batchMatMulSharedRight`) is a layout that ignores the batch coordinate; the
+`View` form is `View.batchMatMul` with a view whose layout ignores the batch coordinate
+(`Tensor/Algebra/ViewProducts.lean`). In statements, write
+`star (A[j, i])` with parentheses (`star A[j, i]` reads the argument as the core single-index `A[j]`) and
+annotate sums as `∑ j : Fin 4`, so that the index type is determined. The entry formulas (`getElem_matMul`, …) are in `Tensor/Algebra/ProductsLemmas.lean`;
 the products of views are in `Tensor/Algebra/ViewProducts.lean`.
 -/
 

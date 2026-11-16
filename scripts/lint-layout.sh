@@ -3,9 +3,13 @@
 # It always exits 0 (except on a usage error, exit 2); it is not part of the build.
 #
 # Usage:
-#   scripts/lint-layout.sh           print the report (parts 1 to 4 below); one more line when
-#                                    `AGENTS.md` differs from the generated text
+#   scripts/lint-layout.sh           print the report (parts 1 to 5 below); one more line when
+#                                    `AGENTS.md` differs from the generated text, and one when the
+#                                    ```lean block of `README.md` differs from `import NumLean` and the
+#                                    body (after `@[expose] public section`) of `Tests/ReadmeExample.lean`
 #   scripts/lint-layout.sh --agents  print the content of `AGENTS.md`: `scripts/lint-layout.sh --agents > AGENTS.md`
+#                                    (the tree is generated from module docstrings; the hand-written
+#                                    `## Conventions` section is a heredoc in `agents_text()` below)
 #
 # Tiers of the files of `NumLean/`.
 #
@@ -25,7 +29,7 @@
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
 #     files) and declaration-free listing files such as `Interface/Host.lean`.
 #
-# The report has four parts. Lines are counted as `wc -l` does (the number of newlines).
+# The report has five parts. Lines are counted as `wc -l` does (the number of newlines).
 #   1. Tier-1 files over 300 lines.
 #   2. Tier-2 files over 500 lines.
 #   3. Proofs longer than 25 lines in the files of `NumLean/` outside `Internal/` and `Mathlib/`
@@ -40,9 +44,11 @@
 #      output is `file:line name length`.
 #   4. The table `topic | tier-1 files | tier-1 lines | tier-2 lines | internal lines` with the totals
 #      and the tier-1 total of the library.
+#   5. Modules without a module docstring `/-! ... -/`: every `.lean` file of `NumLean/` and
+#      `NumLean.lean`, `(none)` when each has one.
 #
 # `--agents` prints the file map `AGENTS.md`, in `LC_ALL=C` order, with the tier rules above:
-#   * a fixed header;
+#   * a fixed header, then the hand-written `## Conventions` section (a heredoc in `agents_text()`);
 #   * the tree of `NumLean/`: one line for every folder, subfolders and `Internal/` included, then
 #     (indented below it) the files of the folder that are listed. The text of a folder line is the
 #     description (below) of the module docstring of its umbrella or namesake `Foo.lean` (next to the
@@ -235,10 +241,28 @@ printf "%-12s %12d %12d %12d %14d\n", "total", @tot{qw(files1 lines1 lines2 line
 printf "\nTier 1 of the library: %d files, %d lines.\n", $tot{files1}, $tot{lines1};
 print "Not tiered: ", join(", ", map { "$_ $untiered{$_}" } sort keys %untiered), " lines.\n";
 
+my @undocumented = grep { !defined module_docstring($_) } ("NumLean.lean", @files);
+print "\n== 5. Modules without a module docstring ==\n";
+print @undocumented ? "" : "(none)\n";
+print "$_\n" for @undocumented;
+
     my $agents = agents_text();
     my $current = -f "AGENTS.md" ? slurp("AGENTS.md") : undef;
     if (!defined $current || $current ne $agents) {
         print "\nAGENTS.md is out of date: run scripts/lint-layout.sh --agents > AGENTS.md\n";
+    }
+
+    # The example of README.md is the body of Tests/ReadmeExample.lean, after its header.
+    if (-f "README.md" && -f "Tests/ReadmeExample.lean") {
+        my $readme = slurp("README.md");
+        my ($block) = $readme =~ m{^```lean\n(.*?)^```}ms;
+        my $test = slurp("Tests/ReadmeExample.lean");
+        my ($body) = $test =~ m{^\@\[expose\] public section\n\n(.*)\z}ms;
+        my $expected = defined $body ? "import NumLean\n\n" . $body : undef;
+        for my $t ($block, $expected) { $t =~ s/\s+\z// if defined $t; }
+        if (!defined $block || !defined $expected || $block ne $expected) {
+            print "\nThe lean block of README.md differs from the body of Tests/ReadmeExample.lean\n";
+        }
     }
 }
 
@@ -345,9 +369,28 @@ sub agents_text {
     $out .= "A map of `NumLean/`: one line for every folder and for every tier-1 file, with the files of `Meta/` and `Tactic/`\n";
     $out .= "(which are not tiered) listed like tier-1 files, and with folder lines only for `Mathlib/`, whose paths mirror\n";
     $out .= "Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.\n\n";
-    $out .= "This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.\n";
+    $out .= "The tree is generated from module docstrings; the hand-written sections (`## Conventions`) are kept in\n";
+    $out .= "`scripts/lint-layout.sh`. This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.\n";
     $out .= "The naming convention and the layout (the three tiers: tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives,\n";
     $out .= "tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`.\n\n";
+    $out .= <<EOT;
+## Conventions
+
+- Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
+- Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
+- Style: write full types, do not make class bundles `abbrev`s, put `\@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `\@[expose]` like the neighbouring files.
+
+## Trusted run-time code
+
+- Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
+- Find trusted code with `grep -rn` for `unsafe`, `implemented_by`, `lcProof` and `\@[extern`.
+- The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
+- Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.
+- Tests that pin their code generation: `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`.
+- Tests that pin the native gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean`.
+- Tests that pin the C `floor`, `ceil`, `round` and `fma` against the model: `Tests/Scalar/ExactFloor.lean`, `Tests/Scalar/Fma.lean`.
+
+EOT
     $out .= "## Tree\n\n";
 
     my $walk;

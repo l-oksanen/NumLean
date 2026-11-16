@@ -9,10 +9,12 @@ public import NumLean.Interface.Host.Internal.LayoutWalk
 
 Ordered scatter-add: the logical definition is the `Vector` fold `Vector.tensorScatterAdd` run
 through `Tensor.toVector`/`Tensor.ofVector`. At run time it is an `unsafe` `USize`-stride loop over
-`ArrayType.uget`/`uset` (`@[implemented_by]`), a port of the earlier `Float64`-specific kernel: the
-axes before the last are run by `Tensor.walk2` (`NumLean/Interface/Host/Internal/LayoutWalk.lean`, outer axes
-first), the last axis is a count-down loop advancing both offsets by their strides, so destinations that are visited several
-times are updated left to right, in the traversal order of the specification.
+`ArrayType.uget`/`uset`: the axes before the last are run by `Tensor.walk2`
+(`NumLean/Interface/Host/Internal/LayoutWalk.lean`, outer axes first), the last axis is a count-down
+loop advancing both offsets by their strides, so destinations that are visited several times are
+updated left to right, in the traversal order of the specification. The run-time body
+`tensorScatterAddImpl` is attached by `@[implemented_by]`; it wraps the updated storage by
+`tensorOfData`, which trusts that the size of the destination is kept.
 
 Offsets and strides are `USize`, and elements are read with `ArrayType.uget`/`uset` with `lcProof`
 bounds: sound because arrays have fewer than `USize.size` elements and the offsets stay in range
@@ -51,10 +53,8 @@ end Loops
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [Add K]
 
-/-- Run-time body of `ArrayType.tensorScatterAdd` (ordered scatter-add through two layouts),
-attached with `@[implemented_by]`. The layouts are read by `walk2` (outer axes first, the last axis
-through `scatterStrided`); offsets, strides and bounds are as in the module doc. The result is
-wrapped by `tensorOfData`, which trusts that the size of `dst` is kept. -/
+/-- Run-time body of `ArrayType.tensorScatterAdd` (ordered scatter-add through two layouts).
+`tensorOfData` trusts that the size of `dst` is kept. -/
 @[inline] unsafe def tensorScatterAddImpl {m n : Nat} {r : Rank} {shape : Shape r}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m) :=

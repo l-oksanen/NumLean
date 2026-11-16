@@ -1,8 +1,7 @@
 import NumLean
 
 /-!
-Shared helpers of the Phase 3 benchmarks of the small-tensor v2 plan in `ai/notes/`, rebuilt from
-PR #11's shared benchmark helpers:
+Shared helpers of the small-tensor benchmarks:
 
 * hand-written `Float` structures `F3` (`x y z`) and `F9` (a 3×3 matrix, row-major `a00 … a22`)
   with `@[inline]` arithmetic, closed-form `det` and `inv`, `transpose` and `matvec`. The

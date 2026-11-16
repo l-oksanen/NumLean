@@ -8,7 +8,7 @@ public meta import Tests.Util
 @[expose] public section
 
 /-!
-Finite-data checks (rule 9: no lemmas about float arithmetic) that the real-on-complex scalar
+Finite-data checks (no lemmas about float arithmetic) that the real-on-complex scalar
 operations agree with the route through the complex scalar (`algebraMap r : Complex64`).
 -/
 

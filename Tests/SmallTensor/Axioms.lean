@@ -10,7 +10,7 @@ public import Tests.Rounding.ExactnessAxioms
 
 `#guard_axioms` (`Tests/Rounding/ExactnessAxioms.lean`) fails the build if one of the constants does not
 exist or depends on a postulate other than `propext`, `Classical.choice` and `Quot.sound`, and is
-silent on success. These guards pin the foundations of Phase 2 of the small-tensor v2 plan in `ai/notes/`, so
+silent on success. These guards pin the foundations of `SmallTensor`, so
 that renaming or removing one of them is an error here: the unrolled sums, the component laws of
 the operations, the Mathlib images and the exact contraction laws, the determinant and the inverse,
 and the ℝ specifications.
@@ -76,7 +76,7 @@ namespace NumLean.Tests.SmallTensorAxioms
   NumLean.SmallTensor.norm_real
   NumLean.SmallTensor.rnorm_real
 
-/-! ### Phase 1 of `ai/notes/geometry_gaps_plan.md`: cross, permanent, elementwise, exact scalars -/
+/-! ### Cross, permanent, elementwise, exact scalars -/
 
 #guard_axioms Matrix.permanent_succ_row_zero
   NumLean.SmallTensor.perm_eq_permanent

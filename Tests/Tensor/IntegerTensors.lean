@@ -49,7 +49,7 @@ def run : IO Unit := do
   check "UInt64 large entries" <|
     w[(0 : Fin 2)] == 0xFFFFFFFFFFFFFFFF && w[(1 : Fin 2)] == 0xFFFFFFFFFFFFFFFE
 
-/-! ## Instances and indexing (moved from the library files) -/
+/-! ## Instances and indexing -/
 
 example : Tensor Int32 (Fin 3) := Tensor.ofFn fun i : Fin 3 => (Int32.ofInt i.val)
 

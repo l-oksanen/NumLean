@@ -19,35 +19,37 @@ namespace NumLean
 
 namespace HTuple
 
+variable {α : Type u}
+
 /-- Pointwise zero tuple. -/
-def zero {α : Type u} [Zero α] : {p : Profile} → HTuple α p
+def zero [Zero α] : {p : Profile} → HTuple α p
   | .unit => .unit
   | .leaf => .leaf 0
   | .prod _ _ => .prod zero zero
 
 /-- Pointwise one tuple. -/
-def one {α : Type u} [One α] : {p : Profile} → HTuple α p
+def one [One α] : {p : Profile} → HTuple α p
   | .unit => .unit
   | .leaf => .leaf 1
   | .prod _ _ => .prod one one
 
 /-- Pointwise addition of hierarchical tuples. -/
-@[inline, specialize] def add {α : Type u} [Add α] {p : Profile}
+@[inline, specialize] def add [Add α] {p : Profile}
     (x y : HTuple α p) : HTuple α p :=
   map₂ (· + ·) x y
 
 /-- Pointwise multiplication of hierarchical tuples. -/
-@[inline, specialize] def mul {α : Type u} [Mul α] {p : Profile}
+@[inline, specialize] def mul [Mul α] {p : Profile}
     (x y : HTuple α p) : HTuple α p :=
   map₂ (· * ·) x y
 
 /-- Pointwise negation of hierarchical tuples. -/
-@[inline, specialize] def neg {α : Type u} [Neg α] {p : Profile}
+@[inline, specialize] def neg [Neg α] {p : Profile}
     (x : HTuple α p) : HTuple α p :=
   map (- ·) x
 
 /-- Pointwise subtraction of hierarchical tuples. -/
-@[inline, specialize] def sub {α : Type u} [Sub α] {p : Profile}
+@[inline, specialize] def sub [Sub α] {p : Profile}
     (x y : HTuple α p) : HTuple α p :=
   map₂ (· - ·) x y
 
@@ -56,95 +58,95 @@ def one {α : Type u} [One α] : {p : Profile} → HTuple α p
     (x : HTuple α p) : HTuple α p :=
   map (r • ·) x
 
-instance {α : Type u} [Zero α] {p : Profile} : Zero (HTuple α p) where
+instance [Zero α] {p : Profile} : Zero (HTuple α p) where
   zero := zero
 
-instance {α : Type u} [One α] {p : Profile} : One (HTuple α p) where
+instance [One α] {p : Profile} : One (HTuple α p) where
   one := one
 
-instance {α : Type u} [Add α] {p : Profile} : Add (HTuple α p) where
+instance [Add α] {p : Profile} : Add (HTuple α p) where
   add := add
 
-instance {α : Type u} [Mul α] {p : Profile} : Mul (HTuple α p) where
+instance [Mul α] {p : Profile} : Mul (HTuple α p) where
   mul := mul
 
-instance {α : Type u} [Neg α] {p : Profile} : Neg (HTuple α p) where
+instance [Neg α] {p : Profile} : Neg (HTuple α p) where
   neg := neg
 
-instance {α : Type u} [Sub α] {p : Profile} : Sub (HTuple α p) where
+instance [Sub α] {p : Profile} : Sub (HTuple α p) where
   sub := sub
 
 instance (priority := low) {R : Type u} {α : Type v} [SMul R α] {p : Profile} : SMul R (HTuple α p) where
   smul r x := smul r x
 
 /-- The basis tuple whose selected leaf is `1` and all other leaves are `0`. -/
-def basis {α : Type u} [Zero α] [One α] : {p : Profile} → Index p → HTuple α p
+def basis [Zero α] [One α] : {p : Profile} → Index p → HTuple α p
   | .unit, i => nomatch i
   | .leaf, .leaf => .leaf 1
   | .prod _ _, .left i => .prod (basis i) 0
   | .prod _ _, .right i => .prod 0 (basis i)
 
 /-- All basis tuples for a profile, arranged with the same profile. -/
-def basisTuple {α : Type u} [Zero α] [One α] : (p : Profile) → HTuple (HTuple α p) p
+def basisTuple [Zero α] [One α] : (p : Profile) → HTuple (HTuple α p) p
   | .unit => .unit
   | .leaf => .leaf (.leaf 1)
   | .prod left right =>
       .prod
-        (map (fun x => HTuple.prod x (0 : HTuple α right)) (basisTuple (α := α) left))
-        (map (fun x => HTuple.prod (0 : HTuple α left) x) (basisTuple (α := α) right))
+        (map (fun x => HTuple.prod x (0 : HTuple α right)) (basisTuple left))
+        (map (fun x => HTuple.prod (0 : HTuple α left) x) (basisTuple right))
 
 @[simp]
-theorem zero_unit {α : Type u} [Zero α] : (0 : HTuple α .unit) = .unit := rfl
+theorem zero_unit [Zero α] : (0 : HTuple α .unit) = .unit := rfl
 
 @[simp]
-theorem zero_leaf {α : Type u} [Zero α] : (0 : HTuple α .leaf) = .leaf 0 := rfl
+theorem zero_leaf [Zero α] : (0 : HTuple α .leaf) = .leaf 0 := rfl
 
 @[simp]
-theorem zero_prod {α : Type u} [Zero α] {p q : Profile} :
+theorem zero_prod [Zero α] {p q : Profile} :
     (0 : HTuple α (.prod p q)) = .prod (0 : HTuple α p) (0 : HTuple α q) := rfl
 
 @[simp]
-theorem one_unit {α : Type u} [One α] : (1 : HTuple α .unit) = .unit := rfl
+theorem one_unit [One α] : (1 : HTuple α .unit) = .unit := rfl
 
 @[simp]
-theorem one_leaf {α : Type u} [One α] : (1 : HTuple α .leaf) = .leaf 1 := rfl
+theorem one_leaf [One α] : (1 : HTuple α .leaf) = .leaf 1 := rfl
 
 @[simp]
-theorem one_prod {α : Type u} [One α] {p q : Profile} :
+theorem one_prod [One α] {p q : Profile} :
     (1 : HTuple α (.prod p q)) = .prod (1 : HTuple α p) (1 : HTuple α q) := rfl
 
 @[simp]
-theorem add_leaf {α : Type u} [Add α] (x y : α) :
+theorem add_leaf [Add α] (x y : α) :
     (.leaf x : HTuple α .leaf) + .leaf y = .leaf (x + y) := rfl
 
 @[simp]
-theorem add_prod {α : Type u} [Add α] {p q : Profile}
+theorem add_prod [Add α] {p q : Profile}
     (x₀ y₀ : HTuple α p) (x₁ y₁ : HTuple α q) :
     (.prod x₀ x₁ : HTuple α (.prod p q)) + .prod y₀ y₁ = .prod (x₀ + y₀) (x₁ + y₁) := rfl
 
 @[simp]
-theorem mul_leaf {α : Type u} [Mul α] (x y : α) :
+theorem mul_leaf [Mul α] (x y : α) :
     (.leaf x : HTuple α .leaf) * .leaf y = .leaf (x * y) := rfl
 
 @[simp]
-theorem mul_prod {α : Type u} [Mul α] {p q : Profile}
+theorem mul_prod [Mul α] {p q : Profile}
     (x₀ y₀ : HTuple α p) (x₁ y₁ : HTuple α q) :
     (.prod x₀ x₁ : HTuple α (.prod p q)) * .prod y₀ y₁ = .prod (x₀ * y₀) (x₁ * y₁) := rfl
 
 @[simp]
-theorem neg_leaf {α : Type u} [Neg α] (x : α) :
+theorem neg_leaf [Neg α] (x : α) :
     -(.leaf x : HTuple α .leaf) = .leaf (-x) := rfl
 
 @[simp]
-theorem neg_prod {α : Type u} [Neg α] {p q : Profile} (x₀ : HTuple α p) (x₁ : HTuple α q) :
+theorem neg_prod [Neg α] {p q : Profile} (x₀ : HTuple α p) (x₁ : HTuple α q) :
     -(.prod x₀ x₁ : HTuple α (.prod p q)) = .prod (-x₀) (-x₁) := rfl
 
 @[simp]
-theorem sub_leaf {α : Type u} [Sub α] (x y : α) :
+theorem sub_leaf [Sub α] (x y : α) :
     (.leaf x : HTuple α .leaf) - .leaf y = .leaf (x - y) := rfl
 
 @[simp]
-theorem sub_prod {α : Type u} [Sub α] {p q : Profile}
+theorem sub_prod [Sub α] {p q : Profile}
     (x₀ y₀ : HTuple α p) (x₁ y₁ : HTuple α q) :
     (.prod x₀ x₁ : HTuple α (.prod p q)) - .prod y₀ y₁ = .prod (x₀ - y₀) (x₁ - y₁) := rfl
 

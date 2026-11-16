@@ -13,8 +13,8 @@ multiplication and division (underflow). Addition and subtraction are exact in t
 so they have no `η` term; adding to `0` is exact too (`toReal_zero_add`), which makes a loop that
 starts from `0` a summation tree of depth `N - 1`.
 
-The structure is a `Prop` of hypotheses: no data and no class. Phase 3 of the rounding plan
-instantiates it from `LawfulRoundingROps`.
+The structure is a `Prop` of hypotheses: no data and no class. The field `isRoundingModel` of
+`LawfulRoundingROps` (`NumLean/Rounding/Scalar.lean`) is an instance of it.
 
 All laws are conditional on the result being finite. Non-finite values propagate through `+`, `-`
 and `*` (`isFinite_add`, …), so for expressions built from these it is enough to assume that the

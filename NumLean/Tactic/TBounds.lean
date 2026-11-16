@@ -99,7 +99,7 @@ private meta def tboundsCore (sources : Array Expr) : TacticM Unit := do
   -- `tbounds` is the most recently registered `get_elem_tactic_extensible` rule, so it runs before
   -- core's `trivial`; without this check every such `GetElem` leaf ran the failing
   -- `omega`/`ring_nf at *; nlinarith` chain below first (~0.45 s each, growing with the number of
-  -- hypotheses), which made statements with many leaves hit the heartbeat limit (gap N14,
+  -- hypotheses), which made statements with many leaves hit the heartbeat limit (see
   -- `Tests/Tensor/NestedTensorElaboration.lean`).
   if (← whnfR (← instantiateMVars (← getMainTarget))).isConstOf ``True then
     closeMainGoal `tbounds (mkConst ``True.intro)

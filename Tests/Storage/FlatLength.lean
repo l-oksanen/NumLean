@@ -5,7 +5,7 @@ public import NumLean
 @[expose] public section
 
 /-!
-The flat length of tensors is normalized (Phase 2, N25): `HasFlatRepr` gives `nI` at `Float^[I]`,
+The flat length of tensors is normalized: `HasFlatRepr` gives `nI` at `Float^[I]`,
 `nI * nJ` at `Float^[I, J]` and `nI + nJ` at `Float^[I] × Float^[J]`, not `nI * 1`,
 `nI * nJ * 1`, `nI * 1 + nJ * 1`; numerals evaluate. A nested `Tensor (Float^[J]) I` has length
 `Tensor.flatLength nI nJ`, equal to `nI * nJ` by `Tensor.flatLength_eq_mul`.

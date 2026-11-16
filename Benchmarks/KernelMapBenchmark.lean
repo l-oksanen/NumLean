@@ -1,7 +1,7 @@
 import NumLean
 
 /-!
-# `Tensor.map`, `logSumExp` and `softmax` against their pre-Phase-3 forms (Phase 3 of `ai/notes/kernel_map_plan.md`)
+# `Tensor.map`, `logSumExp` and `softmax` against reference forms
 
 Four kernels at `Float64`, at `n = 1000` and `n = 10^6` entries, in the machine-readable mode read by
 `scripts/c_baseline.sh`. The script runs any command on its `--c` side, here this executable again:
@@ -21,9 +21,8 @@ print equal guards (the checksum of every entry of the result of the call with `
 | `softmax`    | `Tensor.softmax`                                       | `Master.softmax`                            |
 
 `Master` holds verbatim copies of `maxEntry` (`NumLean/Tensor/MaxEntry.lean`) and of `sumExpSub`,
-`logSumExp` and `softmax` (`NumLean/Algorithms/LogSumExp.lean`) as of commit `94ed94b`, the last
-master version before Phase 3 (`Fin.foldl` max, `Fin.foldl` sum of `exp (x[i] - m)`, `Tensor.ofFn`
-quotient).
+`logSumExp` and `softmax` (`NumLean/Algorithms/LogSumExp.lean`) as they were written with
+`Fin.foldl` (`Fin.foldl` max, `Fin.foldl` sum of `exp (x[i] - m)`, `Tensor.ofFn` quotient).
 
 **Harness.** Every call gets a fresh input, built outside the timed region from a run-time `salt`
 (`mkInput`, `@[noinline]`): the calls are therefore neither shared nor hoistable, and `map_owned`
@@ -39,7 +38,7 @@ Run pinned to an idle core: `scripts/c_baseline.sh --bench kernel_map --lean 'en
 
 open NumLean
 
-/-! ### `Master`: the definitions of commit `94ed94b` -/
+/-! ### `Master`: the `Fin.foldl` definitions -/
 
 namespace Benchmarks.KernelMapBenchmark.Master
 

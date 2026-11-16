@@ -128,7 +128,7 @@ private theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.d
   simp only [Nat.mul_one]
 
 open Matrix in
--- Proof of `Tensor.dot_error_le`.
+/-- The proof of `Tensor.dot_error_le` (`Rounding/Tensor.lean`). -/
 theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     let N := nI
@@ -196,7 +196,7 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
--- Proof of `Tensor.matVecMul_error_le`.
+/-- The proof of `Tensor.matVecMul_error_le` (`Rounding/Tensor.lean`). -/
 theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
@@ -266,7 +266,7 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
--- Proof of `Tensor.matMul_error_le`.
+/-- The proof of `Tensor.matMul_error_le` (`Rounding/Tensor.lean`). -/
 theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))

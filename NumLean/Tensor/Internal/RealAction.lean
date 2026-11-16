@@ -36,6 +36,20 @@ and `realInner` is the `USize` loop `realInnerLoop` over `Buffer.uget` with four
 `@[implemented_by]` to `Complex64.realScal`, `realAxpy` and `realInner`, whose logical bodies are
 the ones here, and its instances take priority over the generic ones (`priority := low` here).
 
+No generic instance derives one scalar's operations from another's (restriction of scalars, or a real action
+through `algebraMap`/`re`): at `K = R` such an instance would duplicate the direct one without being
+definitionally equal to it. So the real action on complex storage is given per storage type, where the storage
+scalar is syntactically different from the real one: `Axpy Float64 Complex64`, `Inner Float64 Complex64`,
+`Axpy Float32 Complex32` and `Inner Float32 Complex32` on the scalars; on tensors in `Buffer K` the generic
+instances below, which need `ComplexPairOps R K` and so never apply at `K = R`, with the native `Complex64`
+versions `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` and `instInnerRealComplex64` chosen first.
+At `ℂ` the instances of Mathlib are used, never a second NumLean one: `SMul ℝ (ℂ^[n])` comes from
+`NormedSpace.complexToReal`. `Inner ℝ (ℂ^[n])` is deliberately not an instance, because Mathlib makes
+`InnerProductSpace.complexToReal` a `def` (as an instance it would be a diamond with
+`PiLp.innerProductSpace`); activate it locally with
+`attribute [local instance] InnerProductSpace.complexToReal` (`complexTensor_real_inner_eq_re` in
+`Tests/Algebra/VectorSpaceDiamonds.lean`).
+
 These operations have no rounding law yet (the rounding laws of the complex scalars are
 `LawfulRoundingRCOps` in `Rounding/Instances.lean`); the agreement
 with the route through the complex scalar is checked on finite data in

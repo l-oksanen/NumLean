@@ -249,8 +249,8 @@ example := compiledClosed₁ fun v : Float64 => v * scale
 
 /-! ### Captures bound inside the term
 
-The tactic runs after the elaborator has closed the binders of the body, so these used to fail
-with `unsupported term vars 0` (`fun`) or `unsupported term t` (`let`). -/
+The tactic runs after the elaborator has closed the binders of the body, so a capture bound inside the term
+must not fail with `unsupported term vars 0` (`fun`) or `unsupported term t` (`let`). -/
 
 /-- A scalar bound by a `fun` inside the body is one parameter. -/
 def lamTree : Float64 → KernelExpr Float64 1 1 × (Fin 1 → Float64) :=

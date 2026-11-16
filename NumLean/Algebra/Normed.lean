@@ -19,6 +19,12 @@ satisfy them to a tolerance in other files and exact ones literally.
 
 * `LawfulRNorm` and `LawfulRNormInner`: `rnorm` is a continuous seminorm over `ℝ`, and it is the
   Hilbert norm of an inner product. Both are `Lawful…` classes because rounded norms break them.
+  They live here and in `NormedLemmas.lean` apart from `Group`, `Ring`, `Field` and `Module`. `RNorm` is
+  NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`: it is not derived from `Norm`, and
+  `RNorm.ofNorm` is an opt-in `def`, not an instance. Floats have no `LawfulRNorm` instance, because
+  rounded norms violate the laws. The instances are `Tensor.instLawfulRNorm` and
+  `Tensor.instLawfulRNormInner` over an `[RCLike K]` storage scalar
+  (`Tensor/Algebra/NormedRCLike.lean`) and the product ones (`Algebra/Instances/Prod.lean`).
 * `NormedAddMonoidOps`, `NormedAddGroupOps`: the data bundles `RNorm` with the group operations of
   `NumLean/Algebra/Group.lean`. `LawfulNormedAddGroupOps` has the norm laws of an additive group.
 * `LawfulNormedRingOps` adds submultiplicativity, and `LawfulNormedFieldOps` multiplicativity.

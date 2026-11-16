@@ -1,0 +1,20 @@
+module
+
+public import NumLean
+public meta import NumLean
+public meta import NumLean.Scalar.Internal.Float64.RealModel
+
+@[expose] public section
+
+open NumLean
+
+/-- The squared 2-norm, written once for every scalar `R`. -/
+def sumSq {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R :=
+  x.mapSum fun v => v * v
+
+-- Run at `Float64`: `#guard` prints nothing when it holds.
+#guard sumSq (Tensor.ofFn fun i : Fin 3 => (i.val.toFloat + 1 : Float64)) == 14.0
+
+-- At `ℝ` the same function is the usual sum of squares.
+example {n : Nat} (x : ℝ^[n]) : sumSq x = ∑ i : Fin n, x[i] ^ 2 := by
+  simp [sumSq, Tensor.mapSum_eq_foldl_fin, Fin.foldl_add_eq_sum, pow_two]

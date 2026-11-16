@@ -37,7 +37,8 @@ Generic in `[ROps F] [IEEEBinary F]`, so it holds for `Float64` and `Float32` al
   `mul e f` sums `scale e y` over the components `y` of `f`.
 
 Run-time code: `grow`, `sign`, `sum`, `neg`, `sub`, `scale`, `mul`; their loops are in
-`Scalar/Internal/AdaptiveFloat/Loops.lean`. Slow checks, for tests and cold paths: `evalRat`,
+`Scalar/Internal/AdaptiveFloat/Loops.lean` and compile to loops over packed floats with no boxing
+(`Tests/IR/AdaptiveFloatIR.lean`). Slow checks, for tests and cold paths: `evalRat`,
 `isNonoverlapping`.
 
 Where the rest is:

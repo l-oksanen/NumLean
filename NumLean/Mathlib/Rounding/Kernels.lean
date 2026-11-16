@@ -8,7 +8,7 @@ public import NumLean.Mathlib.Data.List.Sum
 # Step bounds of the BLAS-like kernels
 
 The elementwise steps of the `TensorRingOps` reference bodies as statements about the rounding
-model, ported from the prototype `LeanRounding/BLAS.lean`:
+model:
 
 * `IsRoundingModel.add_mul_error_le`: `axpy`, `y + a * x`, error `γ₂ (|a x| + |y|) + (1 + u) η`;
 * `IsRoundingModel.add_mul_mul_error_le`: `ger`, `A + α * x * y`, error `γ₃ (…) + …`;

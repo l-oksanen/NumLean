@@ -20,6 +20,30 @@ with the bare fields the scalar `R` is not determined by the argument (`SmallTen
 `SmallTensorOps.ofFn fun i => …` has a stuck instance problem. The wrappers unify `SmallTensor R s` with
 the argument's type first, which assigns `R`.
 
+`const` is a field, and not `ofFn fun _ => c`, because the generated `ofFn` applies its component function
+under an `inline` marker, which the compiler rejects once the function is a constant (see `Ops.lean`). The
+laws are default proofs `by intros; rfl`, as for the other `XOps` classes: they hold for floats. There is
+no generic instance of `SmallTensorOps` for every scalar: `Rs` is an `outParam` of `R`, so the family is a
+function of the scalar and each scalar has its own instance. Generic code needs only
+`{Rs} [SmallTensorOps R Rs]` and the scalar classes it uses.
+
+Using it in hot code:
+
+* Mark generic kernels `@[inline]`, so that they are compiled at the literal shapes of the caller: without
+  it the specialization keeps the dimensions as parameters and the dimension-generic sum is compiled
+  (`axpyMv` in `Tests/SmallTensor/LinAlgExit.lean`).
+* Write loops with a `SmallTensor` accumulator, as a tail-recursive function or `Fin.foldl`, the accumulator
+  starting at `0` and updated as `acc + c • v`: when it is unshared the compiler updates it in place, and
+  the only allocation is on the shared path.
+* A value passed to a non-inlined recursive function is boxed once per call: pass its components and rebuild
+  the value with `⊞` inside.
+* Use `const c` (or `⊞ _ => c`, or `0`) for fills, never `ofFn fun _ => c`; a constant summand in
+  `unrolledSum` is unsupported for the same reason (`n • c` instead).
+* Annotate the binders of sums, `unrolledSum fun (j : Fin n) => A[i, j] * v[j]`: otherwise `n` is
+  undetermined and `x[i]` does not elaborate.
+* Write `SmallTensor.dot` (or `x.dot y`) where `NumLean.Tensor` is open: the unqualified `dot` is
+  ambiguous with `Tensor.dot` when the arguments are not typed.
+
 The instances of `SmallTensor` that a reader should know, each in its file:
 
 * `SmallTensorOps` per scalar: `ℝ` (`Internal/Scalars/Real.lean`), `ℚ` (`Internal/Scalars/Rat.lean`),

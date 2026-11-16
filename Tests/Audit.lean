@@ -25,8 +25,8 @@ What is covered and what is not:
   `Lean.collectAxioms` of an imported constant is a lookup of the list stored with its module.
 
 The check is guarded against passing vacuously: it asserts a lower bound on the number of checked
-constants and that known declarations were among them (basic ext lemmas, the Phase 1 toolkit, and
-the Phase 3–5 results: the `Float` rounding instances, `floorToIntegral` exactness, the kernel,
+constants and that known declarations were among them (basic ext lemmas, the exactness toolkit, and
+the error bounds: the `Float` rounding instances, `floorToIntegral` exactness, the kernel,
 `rnorm`, matrix, backward, `logSumExp` and interpolation bounds), and a negative test shows that the
 per-constant check flags a postulate.
 -/
@@ -74,7 +74,7 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
       ``NumLean.Rounding.SumTree.eval_error_le, ``NumLean.Rounding.gamma_add_le,
       ``Float.Model.UnpackedFloat.toReal_add_error_le,
       ``Float.Model.UnpackedFloat.toReal_ofScientific_error_le,
-      -- Phases 3–5: instances, kernel bounds, derived results.
+      -- Instances, kernel bounds, derived results.
       ``NumLean.LawfulRoundingROps.isRoundingModel, ``NumLean.instLawfulRoundingROpsFloat64,
       ``NumLean.instIEEEBinaryFloat64, ``NumLean.instIEEEBinaryFloat32,
       ``NumLean.instLawfulRoundingROpsFloat32, ``NumLean.IEEEBinary.add_error_le,

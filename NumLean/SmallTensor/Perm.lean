@@ -38,20 +38,6 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 /-- `+` as the `Sub` of the Laplace recursion: every sign `+`. Never an instance. -/
 @[instance_reducible, inline] def addAsSub [Add R] : Sub R := ⟨fun a b => a + b⟩
 
-/-- The permanent of the matrix with components `a i j`: `detFn` with every sign `+`. -/
-def permFn [Add R] [Mul R] [Zero R] [One R] (n : Nat) (a : Fin n → Fin n → R) : R :=
-  @detFn R _ addAsSub _ _ _ n a
-
-/-- The permanent of a square matrix, by Laplace expansion along the first row with every sign
-`+`, for every `n`; `perm A = 1` at `n = 0`. -/
-@[inline] def perm [Add R] [Mul R] [Zero R] [One R] (A : SmallTensor R h(n, n)) : R :=
-  letI := addAsSub (R := R)
-  detUnrolled n fun i j => A[i, j]
-
-/-! ### The recursion -/
-
-section Recursion
-
 /-- The alternating sum with every sign `+` is the sum. -/
 theorem unrolledAltSum_addAsSub [Add R] [Zero R] (f : Fin n → R) :
     @unrolledAltSum R _ addAsSub _ n f = unrolledSum f := by
@@ -63,7 +49,21 @@ theorem unrolledAltSum_addAsSub [Add R] [Zero R] (f : Fin n → R) :
     funext acc i
     split <;> rfl
 
+section Recursion
+
 variable [Add R] [Mul R] [Zero R] [One R]
+
+/-- The permanent of the matrix with components `a i j`: `detFn` with every sign `+`. -/
+def permFn (n : Nat) (a : Fin n → Fin n → R) : R :=
+  @detFn R _ addAsSub _ _ _ n a
+
+/-- The permanent of a square matrix, by Laplace expansion along the first row with every sign
+`+`, for every `n`; `perm A = 1` at `n = 0`. -/
+@[inline] def perm (A : SmallTensor R h(n, n)) : R :=
+  letI := addAsSub (R := R)
+  detUnrolled n fun i j => A[i, j]
+
+/-! ### The recursion -/
 
 theorem permFn_zero (a : Fin 0 → Fin 0 → R) : permFn 0 a = 1 := rfl
 

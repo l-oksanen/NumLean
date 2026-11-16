@@ -29,6 +29,16 @@ no data, and there is no instance deriving `Inner 𝕜 E` or `InnerProductSpace.
 every type keeps its single `Inner` instance. `AdjointSpace.toCore` repackages the laws as a
 `InnerProductSpace.Core` when a proof needs it.
 
+`AdjointSpace 𝕜 (E × F)` (`instAdjointSpaceProd`) is stated for `instInnerProd` with Mathlib's max norm,
+and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm;
+`AdjointSpace.inner_top_equiv_norm` is the equivalence of the Hilbert norm `‖x‖₂` (`norm₂ 𝕜`; local
+notation in sections that fix `𝕜`) with that norm. The inner-product algebra for a bare `AdjointSpace` is a
+minimal set of `protected` lemmas in `NumLean.AdjointSpace` (`inner_add_left`, `inner_smul_left`,
+`inner_conj_symm`, `ext_inner_right`, `real_inner_comm`, `isBoundedBilinearMap_inner`, `continuous_inner`,
+`contDiff_inner`, `hasFDerivAt_inner`, `fderiv_inner_apply`, …). They share names with Mathlib's root
+lemmas for `InnerProductSpace`, which is why they are `protected`: `open NumLean.AdjointSpace` never makes
+them ambiguous on types that have both instances (for example `ℝ^[3]`).
+
 We define the following maps:
 
 - `InnerProductSpace 𝕜 E → AdjointSpace 𝕜 E` where `norm₂ 𝕜 x = ‖x‖`.

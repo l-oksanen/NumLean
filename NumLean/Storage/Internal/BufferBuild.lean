@@ -46,12 +46,16 @@ takes the size `m * n` from the allocation, which `allocUninit` makes exact. -/
 
 /-! ### Filling with a function of the index -/
 
+section Fill
+
+variable {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : Fin m → K)
+
 /-- Writes `f j` at the elements `j = i, …, m - 1` of `bs`. -/
-@[specialize] def ofUFn.loop {m : Nat} (f : (i : USize) → i.toNat < m → K) (mu : USize)
+@[specialize] def ofUFn.loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) : ByteArray :=
   if hi : i < mu then
     have hi' : i.toNat < m := hmu ▸ USize.lt_iff_toNat_lt.mp hi
-    loop f mu hmu (i + 1)
+    loop mu hmu (i + 1)
       (uwriteElem bs i (f i hi') (Nat.le_trans (Nat.mul_add_le_mul_of_lt n hi') hs))
       (by rw [size_uwriteElem]; exact hs)
   else
@@ -62,7 +66,7 @@ decreasing_by
   omega
 
 omit [NeZero n] in
-theorem size_ofUFn_loop {m : Nat} (f : (i : USize) → i.toNat < m → K) (mu : USize)
+theorem size_ofUFn_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) :
     (ofUFn.loop f mu hmu i bs hs).size = bs.size := by
   fun_induction ofUFn.loop with
@@ -71,7 +75,7 @@ theorem size_ofUFn_loop {m : Nat} (f : (i : USize) → i.toNat < m → K) (mu : 
 
 omit [NeZero n] in
 /-- After `ofUFn.loop` from `i`, element `k < m` is `f k` if it was for `k < i`. -/
-theorem read_ofUFn_loop {m : Nat} (f : (i : USize) → i.toNat < m → K) (mu : USize)
+theorem read_ofUFn_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) {k : USize}
     (hk : k.toNat < m)
     (hbs : ∀ (_ : k.toNat < i.toNat) (h' : k.toNat * n + n ≤ bs.size),
@@ -95,8 +99,7 @@ theorem read_ofUFn_loop {m : Nat} (f : (i : USize) → i.toNat < m → K) (mu : 
 
 /-- `f` written over `bs` when `bs` holds exactly `m` elements. `g` is the same function with
 `Nat` indices, used only by the spec fallback for `m ≥ USize.size` (which no allocation can hold). -/
-@[inline] def ofFnBytes {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : Fin m → K)
-    (bs : ByteArray) : Buffer K :=
+@[inline] def ofFnBytes (bs : ByteArray) : Buffer K :=
   if hs : bs.size / n = m then
     if hm : m < USize.size then
       ofByteArray (ofUFn.loop f (USize.ofNatLT m hm) (USize.toNat_ofNatLT ..) 0 bs
@@ -107,7 +110,7 @@ theorem read_ofUFn_loop {m : Nat} (f : (i : USize) → i.toNat < m → K) (mu : 
     ofArray #[]
 
 /-- The result of `ofFnBytes` depends only on the number of elements of `bs`. -/
-theorem ofFnBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : Fin m → K)
+theorem ofFnBytes_congr
     {a b : ByteArray} (hab : a.size / n = b.size / n) : ofFnBytes f g a = ofFnBytes f g b := by
   unfold ofFnBytes
   by_cases ha : a.size / n = m
@@ -131,44 +134,8 @@ theorem ofFnBytes_congr {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : F
     · rfl
   · rw [dite_eq_right ha, dite_eq_right fun hb => ha (hab.trans hb)]
 
-/-- `ofFnInPlaceGen` without the run-time choice of memory. -/
-@[inline] def ofFnInPlaceCore (xs : Buffer (Uninitialized n)) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K) (g : Fin m → K) : Buffer K :=
-  Quot.lift (ofFnBytes f g) (fun _ _ h => ofFnBytes_congr f g h.1) xs
-
-/-- Reuses the memory of `xs` when it is exclusive, else starts from a fresh uninitialised
-allocation of the same size (the old bytes are not copied), and runs the loop directly: at run time
-`m < USize.size` and `xs` holds `m` elements, so `ofFnBytes` would take this branch (no size
-check, and no closure for the unreachable spec fallback). -/
-@[inline] unsafe def ofFnInPlaceGenImpl (xs : Buffer (Uninitialized n)) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K) (_g : Fin m → K) (_h : xs.size = m) : Buffer K :=
-  ofByteArray (ofUFn.loop f m.toUSize lcProof 0 (Bytes.unshareUninit (unsafeToByteArray xs))
-    lcProof)
-
-/-- Fills the uninitialised buffer `xs` of `m` elements with `f 0, …, f (m - 1)`, in the memory of
-`xs` when it is exclusive. `g` is `f` with `Nat` indices (for the spec only). -/
-@[implemented_by ofFnInPlaceGenImpl] def ofFnInPlaceGen (xs : Buffer (Uninitialized n)) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K) (g : Fin m → K) (_h : xs.size = m) : Buffer K :=
-  ofFnInPlaceCore xs f g
-
-theorem ofFnInPlaceGen_ofByteArray (bs : ByteArray) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K) (g : Fin m → K)
-    (h : (ofByteArray bs : Buffer (Uninitialized n)).size = m) :
-    ofFnInPlaceGen (ofByteArray bs) f g h = ofFnBytes f g bs :=
-  rfl
-
-@[simp] theorem size_ofFnInPlaceGen (xs : Buffer (Uninitialized n)) {m : Nat}
-    (f : (i : USize) → i.toNat < m → K) (g : Fin m → K) (h : xs.size = m) :
-    (ofFnInPlaceGen xs f g h).size = m := by
-  induction xs using Buffer.ind with | _ bs => ?_
-  have hs : bs.size / n = m := h
-  rw [ofFnInPlaceGen_ofByteArray, ofFnBytes, dite_eq_left hs]
-  split
-  · simp [size_ofUFn_loop, hs]
-  · simp
-
 /-- Element `i` of `ofFnBytes` is `g i`, when `f` and `g` agree. -/
-theorem get_ofFnBytes {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : Fin m → K)
+theorem get_ofFnBytes
     (hfg : ∀ i hi, f i hi = g ⟨i.toNat, hi⟩) (bs : ByteArray) (hs : bs.size / n = m) (i : Nat)
     (him : i < m) : ∀ hi : i < (ofFnBytes f g bs).size, (ofFnBytes f g bs).get i hi = g ⟨i, him⟩ := by
   by_cases hm : m < USize.size
@@ -193,14 +160,62 @@ theorem get_ofFnBytes {m : Nat} (f : (i : USize) → i.toNat < m → K) (g : Fin
     rw [get_ofArray]
     simp
 
-/-- Element `i` of `ofFnInPlaceGen` is `g i`, when `f` and `g` agree. -/
-theorem get_ofFnInPlaceGen (xs : Buffer (Uninitialized n)) {m : Nat}
+end Fill
+
+/-- Reuses the memory of `xs` when it is exclusive, else starts from a fresh uninitialised
+allocation of the same size (the old bytes are not copied), and runs the loop directly: at run time
+`m < USize.size` and `xs` holds `m` elements, so `ofFnBytes` would take this branch (no size
+check, and no closure for the unreachable spec fallback). -/
+@[inline] unsafe def ofFnInPlaceGenImpl (xs : Buffer (Uninitialized n)) {m : Nat}
+    (f : (i : USize) → i.toNat < m → K) (_g : Fin m → K) (_h : xs.size = m) : Buffer K :=
+  ofByteArray (ofUFn.loop f m.toUSize lcProof 0 (Bytes.unshareUninit (unsafeToByteArray xs))
+    lcProof)
+
+section InPlace
+
+variable (xs : Buffer (Uninitialized n)) {m : Nat} (f : (i : USize) → i.toNat < m → K)
+  (g : Fin m → K)
+
+/-- `ofFnInPlaceGen` without the run-time choice of memory. -/
+@[inline] def ofFnInPlaceCore : Buffer K :=
+  Quot.lift (ofFnBytes f g) (fun _ _ h => ofFnBytes_congr f g h.1) xs
+
+/-- Fills the uninitialised buffer `xs` of `m` elements with `f 0, …, f (m - 1)`, in the memory of
+`xs` when it is exclusive. `g` is `f` with `Nat` indices (for the spec only). -/
+@[implemented_by ofFnInPlaceGenImpl] def ofFnInPlaceGen (_h : xs.size = m) : Buffer K :=
+  ofFnInPlaceCore xs f g
+
+end InPlace
+
+theorem ofFnInPlaceGen_ofByteArray (bs : ByteArray) {m : Nat}
     (f : (i : USize) → i.toNat < m → K) (g : Fin m → K)
+    (h : (ofByteArray bs : Buffer (Uninitialized n)).size = m) :
+    ofFnInPlaceGen (ofByteArray bs) f g h = ofFnBytes f g bs :=
+  rfl
+
+section InPlaceLaws
+
+variable (xs : Buffer (Uninitialized n)) {m : Nat} (f : (i : USize) → i.toNat < m → K)
+  (g : Fin m → K)
+
+@[simp] theorem size_ofFnInPlaceGen (h : xs.size = m) :
+    (ofFnInPlaceGen xs f g h).size = m := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  have hs : bs.size / n = m := h
+  rw [ofFnInPlaceGen_ofByteArray, ofFnBytes, dite_eq_left hs]
+  split
+  · simp [size_ofUFn_loop, hs]
+  · simp
+
+/-- Element `i` of `ofFnInPlaceGen` is `g i`, when `f` and `g` agree. -/
+theorem get_ofFnInPlaceGen
     (hfg : ∀ i hi, f i hi = g ⟨i.toNat, hi⟩) (h : xs.size = m) (i : Nat)
     (hi : i < (ofFnInPlaceGen xs f g h).size) :
     (ofFnInPlaceGen xs f g h).get i hi = g ⟨i, by simpa using hi⟩ := by
   induction xs using Buffer.ind with | _ bs => ?_
   exact get_ofFnBytes f g hfg bs h i _ hi
+
+end InPlaceLaws
 
 end Buffer
 

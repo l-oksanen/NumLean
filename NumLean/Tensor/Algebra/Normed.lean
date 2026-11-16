@@ -86,8 +86,11 @@ private theorem reK_star_mul_self (a : K) :
 
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
+section BridgeInner
+
+open scoped Bridge
+
 omit [LawfulROps R] in
-open scoped Bridge in
 /-- Conjugate symmetry of the sesquilinear `dot`: `star ⟪y, x⟫ = ⟪x, y⟫`. -/
 theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
   change star (y.dot x) = x.dot y
@@ -97,7 +100,6 @@ theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
   rw [LawfulRCOps.starAddMonoidHom_apply, LawfulRCOps.star_mul, LawfulRCOps.star_star, mul_comm]
 
 omit [LawfulROps R] in
-open scoped Bridge in
 theorem dot_add_left (x y z : Tensor X I) :
     inner K (x + y) z = inner K x z + inner K y z := by
   change (x + y).dot z = x.dot z + y.dot z
@@ -108,7 +110,6 @@ theorem dot_add_left (x y z : Tensor X I) :
   rw [get_data_add, LawfulRCOps.star_add, add_mul]
 
 omit [LawfulROps R] in
-open scoped Bridge in
 theorem dot_smul_left (a : K) (x y : Tensor X I) :
     inner K (a • x) y = star a * inner K x y := by
   change (a • x).dot y = star a * x.dot y
@@ -119,7 +120,6 @@ theorem dot_smul_left (a : K) (x y : Tensor X I) :
   rw [get_data_smul, LawfulRCOps.star_mul, mul_comm (star _) (star a), mul_assoc]
 
 omit [LawfulROps R] in
-open scoped Bridge in
 /-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat coordinates. -/
 private theorem toReal_re_inner_self (x : Tensor X I) :
     toReal (RCOps.re (R := R) (inner K x x)) =
@@ -136,7 +136,6 @@ private theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
   rw [rnorm_def, LawfulROps.toReal_sqrt]
   exact congrArg Real.sqrt (toReal_re_inner_self x)
 
-open scoped Bridge in
 /-- The norm of the flat coordinates `flatEquiv x` in `ℓ²(Fin (nI * nX), K)` (bridged normed field
 `K`) is the tensor norm. -/
 private theorem norm_toLp_flatEquiv (x : Tensor X I) :
@@ -145,7 +144,6 @@ private theorem norm_toLp_flatEquiv (x : Tensor X I) :
   rw [toReal_rnorm_eq_sqrt_sum, PiLp.norm_eq_of_L2]
   rfl
 
-open scoped Bridge in
 instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) where
   rnorm_zero := by
     rw [← norm_toLp_flatEquiv, flatEquiv_zero, WithLp.toLp_zero, norm_zero]
@@ -161,6 +159,8 @@ instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) wher
       (WithLp.toLp_injective 2).eq_iff] at h
     exact flatEquiv.injective h
 
+end BridgeInner
+
 /-- `‖x‖ := toReal (rnorm x)`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
 noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) :=
   Bridge.instNormedAddCommGroupOfOps
@@ -173,7 +173,10 @@ theorem norm_sq_eq_toReal_re_inner (x : Tensor X I) :
   rw [norm_def, toReal_rnorm_eq_sqrt_sum, toReal_re_inner_self,
     Real.sq_sqrt (Finset.sum_nonneg fun _ _ => sq_nonneg _)]
 
-open scoped Bridge in
+section BridgeComplete
+
+open scoped Bridge
+
 /-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `toReal (rnorm a)` of `K`. -/
 theorem norm_smul_eq (a : K) (x : Tensor X I) :
     ‖a • x‖ = toReal (RNorm.rnorm (R := R) a) * ‖x‖ := by
@@ -181,7 +184,6 @@ theorem norm_smul_eq (a : K) (x : Tensor X I) :
     WithLp.toLp_smul, norm_smul]
   rfl
 
-open scoped Bridge in
 /-- Finite tensors over a lawful scalar are complete: `K` is complete
 (`LawfulRCOps.complete`), hence so is `ℓ²(Fin (nI * nX), K)`, which `Tensor X I` is isometric to
 through `flatEquiv`. -/
@@ -195,6 +197,8 @@ instance instCompleteSpace : CompleteSpace (Tensor X I) :=
           norm_toLp_flatEquiv]
         rfl }
   e.completeSpace
+
+end BridgeComplete
 
 end Normed
 
@@ -253,7 +257,10 @@ noncomputable def toRnIsometryEquiv : Tensor X I ≃ᵢ EuclideanSpace ℝ (Fin 
   right_inv := toRn_fromRn
   isometry_toFun := Isometry.of_dist_eq fun x y => dist_toRn x y
 
-open scoped Bridge in
+section BridgeSpaces
+
+open scoped Bridge
+
 /-- `NormedSpace K` with `K`'s bridged normed field (Mathlib's `ℝ` at `K := ℝ`). -/
 noncomputable instance instNormedSpace :
     @NormedSpace K (Tensor X I) Bridge.instNormedFieldOfOps _ :=
@@ -263,7 +270,6 @@ noncomputable instance instNormedSpace :
       rw [norm_smul_eq]
       rfl }
 
-open scoped Bridge in
 /-- `InnerProductSpace K` with `inner := dot` (`toInner` is the `Products.lean` instance) and
 `K`'s `RCLike` structure `rclikeOfRCOps K`. At `K := ℝ` this is Mathlib's `RCLike ℝ` at instance
 transparency (`ToReal.ofReal` is the identity on `ℝ`); at `ℝ` the instance found is
@@ -283,6 +289,8 @@ noncomputable instance instInnerProductSpace :
     conj_inner_symm := conj_symm
     add_left := add_left
     smul_left := fun x y r => smul_left r x y }
+
+end BridgeSpaces
 
 end Map
 
