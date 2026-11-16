@@ -162,7 +162,97 @@ The counts of the table should therefore be read as correct to within about 5 % 
 
 ## 2. Trial
 
-(to be written)
+**Question.** What do the statements and the proofs look like when `R^[n]` is `Tensor R (Idx 0 n)`, and which
+`Fin` API of Mathlib is missed? The trial is `Tests/Index/IdxTrial.lean` (builds with `lake build Tests.Index.IdxTrial`; no
+`NumLean/` file changed, no unproved goals or added axioms). Part 1, written here, is the matrix-vector product against
+Mathlib's `Matrix` and `EuclideanSpace`. Part 2 (one iterative algorithm of `Algorithms/`) is written in a later step.
+
+### 2.1 The notation
+
+```lean
+local notation:max R "^ᶻ[" n "]" => Tensor R (Idx 0 (n : Int))
+local notation:max R "^ᶻ[" m ", " n "]" => Tensor R (Idx 0 (m : Int) × Idx 0 (n : Int))
+```
+
+`R^ᶻ[n]` is a vector and `R^ᶻ[m, n]` a matrix over `Idx`; `ᶻ` is the `ℤ` of the integer index. The name `R^[…]` cannot be reused: it is
+a term elaborator over its own syntax category (`Tensor/Internal/Notation/Elab.lean`) that reads `n` as `Fin n`, and a second
+meaning would depend on which one is open. The elaboration is pinned by `#check` under `#guard_msgs`: `ℝ^ᶻ[n]` and `ℝ^ᶻ[m, n]` print as `ℝ^[Idx 0 ↑n]` and
+`ℝ^[Idx 0 ↑m, Idx 0 ↑n]` (the `Tensor` unexpander prints every index type as `X^[I]`) and are `rfl` to `Tensor ℝ (Idx 0 n)` and `Tensor ℝ (Idx 0 m × Idx 0 n)`.
+What the notation buys is small: `R^[Idx 0 m, Idx 0 n]` already works with the library notation, so the local one only drops `Idx 0` and
+inserts the cast `(n : Int)`. A replacement would not need a new tensor-type notation, only a new meaning of `R^[n]`; the cast `↑n`
+in every type is what a reader of goals would see.
+
+### 2.2 The statements side by side
+
+All at `R` generic (`[CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]`, as in `Tensor/Algebra/ProductsLemmas.lean`) unless said otherwise.
+Every `Fin` statement is an `example` at `R^[m, n]`, the `Idx` one stands under it at `R^ᶻ[m, n]`.
+
+| statement | `Fin` | `Idx 0 _` | proof |
+|---|---|---|---|
+| entries | `(A *ᵥ x)[i] = ∑ j : Fin n, A[i, j] * x[j]` | `(A *ᵥ x)[i] = ∑ j : Idx 0 n, A[i, j] * x[j]` | the same term, `getElem_matVecMul A x i` |
+| entries at a raw index | (a `Nat`, `x[i]` with `i < m` found by `get_elem_tactic`) | `(A *ᵥ x)[i]` with `i : Int`, `hi : 0 ≤ i ∧ i < m` | `getElem_matVecMul A x (Idx.ofInt i hi)` |
+| sum over `Fin` | (itself) | `∑ k : Fin n, A[i, k.toIdx] * x[k.toIdx]` | `rw [getElem_matVecMul, Idx.sum_eq_sum_fin]` |
+| sum over `Finset.Ico` | `∑ k ∈ Finset.range n, …` (not stated) | `∑ k ∈ Finset.Ico (0 : ℤ) n, if h : 0 ≤ k ∧ k < n then A[i, k] * x[k] else 0` | `rw [getElem_matVecMul, Idx.sum_eq_sum_Ico]; rfl` |
+| Mathlib specification | `linearEquivFun (A *ᵥ x) = (matrixEquiv A).mulVec (linearEquivFun x)` | the same, in `Matrix (Idx 0 m) (Idx 0 n) R` and `Idx 0 n → R` | the same term, `matrixEquiv_mulVec A x` |
+| entries of the Mathlib objects | `matrixEquiv A i j = A[i, j]`, `linearEquivFun x j = x[j]` | the same | `matrixEquiv_apply`, `linearEquivFun_apply` |
+| Euclidean form | `(A *ᵥ x).toEuclidean = toLp 2 ((matrixEquiv A).mulVec (linearEquivFun x))` | the same | `rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_mulVec]` |
+| Euclidean, Mathlib's `toEuclideanLin` (`RCLike`, so at `ℝ`) | (not stated) | `(A *ᵥ x).toEuclidean = Matrix.toEuclideanLin (matrixEquiv A) x.toEuclidean` | the same `rw`s, then `rfl` |
+| exact real image | `toRealMatrix A i j = toReal (A[i, j])`, `toRealVec x j = toReal (x[j])` | the same; `toRealMatrix A = matrixEquiv (ofFn …)` | `toRealMatrix_apply`, `toRealVec_apply`, `toRealMatrix_eq_matrixEquiv`, `toRealVec_eq_linearEquivFun` |
+| against a `Fin`-indexed `Matrix (Fin m) (Fin n) ℝ` | (that is Mathlib's own type) | `(Matrix.reindex (Idx.equivFin m) (Idx.equivFin n) (matrixEquiv A)).mulVec (linearEquivFun x ∘ (Idx.equivFin n).symm) = linearEquivFun (A *ᵥ x) ∘ (Idx.equivFin m).symm` | `funext k; simp [Matrix.mulVec, dotProduct, Idx.sum_eq_sum_fin]` |
+| the same entry by entry | | `hB : ∀ i j, B i j = A[i.toIdx, j.toIdx]` gives `B.mulVec (fun j => x[j.toIdx]) k = (A *ᵥ x)[k.toIdx]` | `simp [Matrix.mulVec, dotProduct, hB, Idx.sum_eq_sum_fin]` |
+
+The result in one sentence: **every statement and every proof that is generic in the index type is the same text at `Idx`**, because `getElem_matVecMul`,
+`matrixEquiv_mulVec`, `toEuclidean_eq_toLp_linearEquivFun` and the `toReal` lemmas take `[IndexType I nI]`. What changes is
+only where a statement has to leave the index type: the sums, and a `Fin`-indexed Mathlib object.
+
+### 2.3 The concrete 2 × 2 example
+
+`A = [[1, 2], [3, 4]]`, `x = [1, 2]`, `A x = [5, 11]`, at `ℝ` and at `Float64` (`namespace Real2x2`, `Float2x2` of the file).
+
+* `Fin 2`. The entries are `![![1, 2], ![3, 4]] i j` and `![1, 2] j`, the entry `(A *ᵥ x)[(0 : Fin 2)] = 5` is
+  `rw [getElem_matVecMul, Fin.sum_univ_two]; simp [AFin, xFin]; norm_num`. `Fin 2` has the numeral `0`, so the index is written as itself.
+* `Idx 0 2`. There is no `![…]` for `Idx`, so the entries are a function of the integer indices, `((2 * i.val + j.val + 1 : Int) : ℝ)`, with a cast
+  to `ℝ`. There is no numeral of `Idx 0 2` (Phase 1 record: no `OfNat`), so the index is a raw `Int`, `(A *ᵥ x)[(0 : Int)]`, and the statement is first moved to the typed
+  index by `getElem_int_eq_getElem_idx _ 0 ⟨by decide, by decide⟩`. Then `Idx.sum_eq_sum_Ico`, `simp [AIdx, xIdx]`, and the interval is spelled out:
+  `rw [show Finset.Ico (0 : Int) 2 = {0, 1} by decide, Finset.sum_pair (by decide)]; norm_num`. The second entry
+  goes through `Idx.sum_eq_sum_fin` and `Fin.sum_univ_two` instead (`erw`, see below), which is as short as the `Fin` proof.
+* `Float64`: `#guard (A *ᵥ x)[(0 : Int)] == 5.0` and `== 11.0` for the same tensors over `Idx 0 2`, with `Float64` entries `(2 * i.val + j.val + 1).toNat.toFloat`.
+  Nothing in the kernel call changes: `*ᵥ` is the `TensorRingOps` gemv on the flat storage, whatever the index type is.
+
+### 2.4 Which `Fin` API of Mathlib was missed, and what replaced it
+
+| `Fin` API | at `Idx 0 n` |
+|---|---|
+| `Fin.sum_univ_two` (and `Fin.sum_univ_succ`) | Not available for `Idx`; there is no `Idx.sum_univ_succ`. Replacements: (1) `Idx.sum_eq_sum_fin` first, then the `Fin` lemma, the cost being `k.toIdx` in every summand and a lemma per use; (2) `Idx.sum_eq_sum_Ico`, then `Finset.Ico` over `ℤ`: Mathlib has no simp lemma that unrolls `Finset.Ico (0 : ℤ) 2` (`Finset.sum_Ico_eq_sum_range` and `Finset.sum_Ico_succ_top` are about `ℕ`; `simp [Finset.sum_Ico_succ_top]` and `rw [Finset.sum_Ico_eq_sum_range]` both failed), so the interval is rewritten by `decide` to `{0, 1}` and `Finset.sum_pair` applied. `Fin.sum_univ_succ` was not exercised in part 1 (the recursion on the size is part 2). |
+| `![…]`, `Matrix.vecCons` | No analogue for `Idx`. The entries become a function of `i.val` with a cast (`((… : Int) : ℝ)`), or the literal is written over `Fin` and reindexed. |
+| `Matrix.of`, `Matrix (Fin m) (Fin n) ℝ` | `matrixEquiv` (generic in `I`, `J`) replaces `Matrix.of` for tensors; for a Mathlib matrix over `Fin` (`det_fin_two`, `Matrix.mulVec` lemmas about `Fin`) the matrix is reindexed along `Idx.equivFin` and the entries are read at `Fin.toIdx`. |
+| numerals of `Fin n` (`(0 : Fin 2)`) | `Idx` has no `OfNat` (Phase 1 record); the index is a raw `Int` literal and the typed form is reached by `getElem_int_eq_getElem_idx` (`fin_cases` on `Idx` was not tried). A simp normal form `x[i]` with `i : Int` (the plan, rule 5) is what makes `x[(0 : Int)]` the natural spelling. |
+| `decide` | Still works for what is decidable: `Idx` has `DecidableEq`, `Fintype` and an order, `decide` proved the bounds `0 ≤ 1 ∧ 1 < 2` and `Finset.Ico (0 : ℤ) 2 = {0, 1}`; it cannot compute a sum over `ℝ` on either side. |
+
+Two smaller costs. (1) A literal bound is `Idx 0 2` with `2 : ℤ`, not `Idx 0 ↑(2 : ℕ)`, so `rw [Idx.sum_eq_sum_fin]` does not find `∑ i : Idx 0 ↑n`; it needs `erw [Idx.sum_eq_sum_fin (n := 2)]` (the two are defeq but not syntactically equal at reducible transparency). With a variable `n` (the generic statements above) there is no problem. (2) Every `Fin`-indexed Mathlib statement has to go through
+`Fin.toIdx`/`Idx.equivFin`; the reindexed `mulVec` is one `simp` call, but it is a call per Mathlib lemma one wants to use.
+
+### 2.5 The Mathlib-bridge set (there is no `@[numlean_transfer]`)
+
+The plan speaks of the `@[numlean_transfer]` set; the attribute does not exist in NumLean (it occurs only in the plan). What the trial used instead is the set of bridge lemmas of
+`Tensor/Algebra/Equiv.lean`, `ToRn.lean`, `ProductsLemmas.lean` and `Index/IdxLemmas.lean`. Which of them needed an `Idx` counterpart or a reindexing:
+
+| lemma | used for | at `Idx 0 n` |
+|---|---|---|
+| `linearEquivFun_apply` | entries of `Idx 0 n → R` | unchanged (generic in `I`) |
+| `matrixEquiv_apply` | entries of `Matrix (Idx 0 m) (Idx 0 n) R` | unchanged |
+| `matrixEquiv_mulVec` | the Mathlib specification | unchanged |
+| `toRealVec_apply`, `toRealMatrix_apply` | the real image of the entries | unchanged |
+| `toRealVec_eq_linearEquivFun`, `toRealMatrix_eq_matrixEquiv` | the real image as `linearEquivFun`/`matrixEquiv` of the entrywise `toReal` | unchanged |
+| `toEuclidean_eq_toLp_linearEquivFun` | the Euclidean form | unchanged |
+| `Idx.sum_eq_sum_fin` | sum over `Fin` | already the `Idx` counterpart (Phase 1); used wherever a `Fin` lemma is wanted, and for the reindexed `Fin` matrix |
+| `Idx.sum_eq_sum_Ico` | sum over `Finset.Ico` | already the `Idx` counterpart (Phase 1); the summand has a `dite` for the bounds |
+
+**None of the bridge lemmas needed a new `Idx` version.** The two that touch the index type itself were added in Phase 1. The only new
+work is outside the set: a `Fin`-indexed Mathlib object is reached by reindexing along `Idx.equivFin`. A replacement of `R^[n]` would keep this set and would have to supply
+reindexing lemmas for the Mathlib results that are stated at `Fin` (`Fin.sum_univ_succ`, `Matrix.det_fin_two`, `![…]`), as many as are used.
+
+*Part 2 (an iterative algorithm of `Algorithms/` ported to `Idx`, and what its proofs miss from `Fin`) is written in a later step.*
 
 ## 3. Simp normal form
 

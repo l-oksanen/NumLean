@@ -69,6 +69,7 @@ public import Tests.Scalar.FloatLiterals
 public import Tests.Storage.FlatLength
 public import Tests.Index.LayoutCast
 public import Tests.Index.Idx
+public import Tests.Index.IdxTrial
 public import Tests.Index.RawIndex
 public import Tests.Tensor.FloatTensor
 public import Tests.Loop.FoldEmbedding

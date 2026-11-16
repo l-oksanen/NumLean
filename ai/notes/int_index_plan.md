@@ -772,6 +772,7 @@ Mathlib; the log has only the info lines of `Tests/Algebra/VectorSpaceDiamonds.l
      `EuclideanSpace`, and one iterative algorithm of `Algorithms/`), to show what statements and proofs look
      like: which `Fin` API of Mathlib was missed (`Fin.sum_univ_succ`, `![…]`, `decide`), what replaced it, how
      the `@[numlean_transfer]` set changes.
+     *(Phase 4, part 1 of the trial: `@[numlean_transfer]` does not exist in NumLean; the set actually used is the bridge lemmas `linearEquivFun_apply`, `matrixEquiv_apply`, `matrixEquiv_mulVec`, `toRealVec_apply`, `toRealMatrix_apply`, `toRealVec_eq_linearEquivFun`, `toRealMatrix_eq_matrixEquiv`, `toEuclidean_eq_toLp_linearEquivFun`, `Idx.sum_eq_sum_fin`, `Idx.sum_eq_sum_Ico`; all except the last two hold unchanged at `Idx` because they are generic in the index type, and the last two are Phase 1's `Idx` counterparts, so no new transfer lemma is needed, only reindexing along `Idx.equivFin` for Mathlib objects stated at `Fin`.)*
   3. What the simp normal form `x[i]`, `i : Int` costs: lemmas to restate, lemmas that become simpler.
      Count separately the boundary lemmas between a tensor and its `Vector`/`Array` specification (`toVector`,
      `ofFn`, kernel refinements), where an `Int` index meets a `Nat` index and a cast `(i - lo).toNat` appears.
