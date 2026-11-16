@@ -366,7 +366,104 @@ Two frictions in the proof, beyond the missing lemma:
 
 ## 3. Simp normal form
 
-(to be written)
+**Question.** If `x[i]` with `i : Int` became the simp normal form of `R^[n]` (plan, rule 5, which today holds for `Idx`-indexed tensors only), what is restated, what gets simpler, and how many lemmas sit at the boundary between a tensor and its `Vector`/`Array` specification, where an `Int` index meets a `Nat` position?
+
+**Method.** A scratch scan of the environment (`/tmp/SimpCost.lean`, source in A.6; run `lake env lean /tmp/SimpCost.lean`, about 90 s). It keeps the theorems and definitions of `NumLean` (same filter as section 1: no `NumLean/Mathlib/`, no internal names). Which theorems are `simp` lemmas comes from `getSimpTheorems` (`isLemma (.decl n)`), which are `@[grind]` lemmas from `Grind.grindExt`. For each statement it finds the `GetElem.getElem`, `NumLean.SetElem.setElem`, `getElem?` and `getElem!` applications and classifies the container (`Tensor` over `Fin`, over `Idx`, generic in the index type, `SmallTensor`, `Vector`/`Array`) and the index type (`Nat`, `Fin`, `Int`, `Int64`/`Int32`/`USize`, `FinHTuple`, products); it lists the `Fin` operations of (b) in the statement, in the body of a definition, and in the term of a proof. The TSV has 2269 rows; the counts below are computed from it by the script of A.7. The scan sees terms, not tactics: a proof that uses `Fin.cast` only inside a `simp` call is not counted.
+
+### 3.1 (a) Lemmas to restate
+
+The simp lemmas that change if `R^[n]` reads at `Int` are those that read or write a `Tensor` over `Fin n` at a `Fin` or raw `Nat` index (or through a `FinHTuple`). Of the 735 simp theorems of `NumLean`, 40 read or write a `Tensor` over `Fin`; 12 of those are already the template of Phases 1 and 2, and **28 have to be restated**. They are in 6 files:
+
+| file | simp lemmas at `Fin` tensors to restate |
+|---|---:|
+| `Interface/TensorAlgebraLemmas.lean` (`TensorRingOps.getElem_tensorGemm`, `getElem_tensorAxpy`, …) | 12 |
+| `Interface/TensorKernel.lean` (`TensorKernelOps.getElem_tensorMap`, `getElem_tensorZip`, `_id`) | 4 |
+| `Interface/ComplexTensorKernel.lean` (`ComplexTensorKernelOps.getElem_tensorMap`, …) | 4 |
+| `Interface/TensorType.lean` (`TensorType.getElem_copySlice`, `getElem_copyGather`, …) | 4 |
+| `Tensor/BasicLemmas.lean` (`head_eq_getElem`, `last_eq_getElem`, `atLayout_id_ofFin`) | 3 |
+| `Tensor/Gather.lean` (`getElem_gather`) | 1 |
+| **total** | **28** |
+
+Twenty-four of the 28 are the entry formulas of the kernel classes: mostly `x[(m i : Nat)]`, a read at the `Nat` position that a `Layout` gives. At `Idx 0 n` the position would be `((m i : Nat) : Int)`, and the formula would carry a cast (`Tensor.getElem_nat_eq_getElem_int` is the simp lemma that takes such a `Nat` read of an `Idx` tensor to the `Int` read). These are the lemmas of 1.4 (items 2 and 18), and they are (R) in section 1 for the kernel reason, not for the index reason. The other 4 are short: `Tensor.head_eq_getElem` (`x.head = x[0]`), `last_eq_getElem` (`x.last = x[n]`), `atLayout_id_ofFin`, `Tensor.getElem_gather`.
+
+**The template that exists.** The 12 simp lemmas of `Tensor/BasicLemmas.lean` section `Fin` are the normal form of a `Fin` tensor, and each has an `Idx` twin in section `Idx`. The pairs, Fin side then `Idx` side: `getElem_ofFn_nat`/`getElem_ofFn_int`, `getElem_replicate_nat`/`getElem_replicate_int`, `getElem_setElem_nat_eq`/`getElem_setElem_int_eq`, `getElem_setElem_nat_ne`/`getElem_setElem_int_ne`, `getElem_int_eq_getElem_nat`/`getElem_nat_eq_getElem_int`, `getElem_int64_eq_getElem_int_fin`/`getElem_int64_eq_getElem_int`, `getElem_int32_eq_getElem_int_fin`/`getElem_int32_eq_getElem_int`, `setElem_int_eq_setElem_nat`/`setElem_nat_eq_setElem_int`, `setElem_int64_eq_setElem_int_fin`/`setElem_int64_eq_setElem_int`, `setElem_int32_eq_setElem_int_fin`/`setElem_int32_eq_setElem_int`, and the non-simp bridges `getElem_nat_eq_getElem_fin`/`getElem_int_eq_getElem_idx`: **11 pairs already exist** (10 simp, 1 bridge). Two lemmas have no twin because `Idx` has no `USize` index (`getElem_usize_eq_getElem_nat`, `setElem_usize_eq_setElem_nat`), and one is `Fin`-only (`getElem_fin_eq_getElem_nat`).
+
+**Not simp, but restated all the same.** 88 theorems that are not simp read a `Fin` tensor at a `Fin`, `Nat` or `FinHTuple` index; they are the lemmas of the entry computations and of the rounding bounds. By file: `Tensor/Internal/ProductEntries.lean` 12, `Rounding/AlgorithmsLemmas.lean` 9, `Rounding/Algorithms.lean` 8, `Rounding/TensorLemmas.lean` 8, `Tensor/Append.lean` 6, `Tensor/BasicLemmas.lean` 6, `Rounding/Internal/LogSumExp.lean` 5, `Tensor/Internal/Flat.lean` 5, `Tensor/MapLemmas.lean` 4, then 11 files with 3 or fewer. Whether these must be restated depends on the statements, not on the normal form: a lemma that reads `x[i]` with a typed `i : Fin n` becomes `x[i]` with `i : Idx 0 n` (section 2.2, the same text), and only those that read at a raw `Nat` change. The scan does not separate the two cases for the non-simp theorems.
+
+**What does not change.** 54 simp lemmas read a container at an index `i : I` generic in the index type (`getElem_ofFn`, `getElem_add`, `getElem_map`, …): they hold at `Idx 0 n` as they are. `@[grind]` lemmas: 77 of `NumLean`, none of which reads a container by `getElem` (they are mostly order and layout lemmas of `Index/`), so the grind set is not affected. `rfl` lemmas were not counted separately.
+
+**`SmallTensor`.** 70 simp lemmas read a `SmallTensor` at a `Nat`, `Fin` or `FinHTuple` index (`SmallTensor/Ops.lean` 19, `GetElemLemmas.lean` 14, `Elementwise.lean` 9, `Map.lean` 6, `Convert.lean`, `Cross.lean`, `Equiv.lean`, `LinAlg.lean` 4 each, `CrossLemmas.lean` and `Notation.lean` 2 each, `Internal/HasFlatRepr.lean` and `RealSpec.lean` 1 each). They are not part of the cost of `R^[n] := Tensor R (Idx 0 n)`: a `SmallTensor` is indexed by a `FinHTuple` of a static shape `h(m, n)`. They would change only if the same normal form were extended to `SmallTensor`.
+
+### 3.2 (b) Lemmas that become simpler
+
+The scan looks, among the 1832 tensor declarations that are not on the `Idx` side, for `Fin.cast`, `Fin.succ`, `Fin.castSucc`, `Fin.castAdd`, `Fin.natAdd`, `Fin.last`, `Fin.clamp`, `Fin.succAbove`, `Fin.divNat`/`modNat`, `finProdFinEquiv`, `Nat` `%` and a truncating `Nat` `-` with a non-numeral subtrahend. **76 declarations use at least one**: 33 in the statement (the part a user sees), 12 in the body of a definition, 31 in the term of a proof only. The operations are of two kinds:
+
+* **Index shifts** (`succ`, `castSucc`, `castAdd`, `natAdd`, `last`, `clamp`, `succAbove`): they move an index by a constant or clamp it. With `Int` indices they are `i + 1`, `i`, `m + j`, `n`, `min (k + 1) n`, with the bound found by `omega`/`idx_bounds`. They exist because `Fin n` has no `+`: 43 declarations (statement 26 and one that mixes both kinds, body 2, proof 14).
+* **Reshapes** (`Fin.cast`, `finProdFinEquiv`, `divNat`/`modNat`, `%`): equations between sizes (`nI * 1 = nI`, `nJ * nI = nI * nJ`) and the flattening of a product index. They stay when the index is an integer, because the sizes are still `Nat` products: 29 declarations (statement 6 and the mixed one, body 5, proof 17).
+
+The truncating `Nat` subtraction in a statement (`n - 1 - i`) occurs **0 times**; there are 5 definition bodies with one (`IndexType.instSum`, `Tensor.Ragged.segmentLength`, and three in `Tensor/Internal/Notation/Slice.lean`), and none of them is an index into a tensor. The reverse access of Phase 3 (`x[n - 1 - i]`) is new code on the `Int` side and is not in this count.
+
+The statement-level declarations by file: `Tensor/Append.lean` 6, `SmallTensor/CrossLemmas.lean` 3, `SmallTensor/Internal/Sum.lean` 3, `Tensor/MaxEntry.lean` 3, `Index/Instances/IndexType.lean`, `Rounding/Algorithms.lean`, `Rounding/Internal/LinearInterp.lean`, `Rounding/TensorLemmas.lean`, `Tensor/MapLemmas.lean` 2 each, and 1 each in 8 more files.
+
+**Named examples**, with the form they would take over `Idx`:
+
+1. `Tensor.getElem_append_castAdd` and `Tensor.getElem_append_natAdd` (`Tensor/Append.lean`): `(xs.append ys)[i.castAdd n] = xs[i]` and `(xs.append ys)[j.natAdd m] = ys[j]`. Over `Idx`: `(xs.append ys)[(i : Int)] = xs[i]` and `(xs.append ys)[(m : Int) + j] = ys[j]`: `castAdd` and `natAdd` disappear, the bounds are `omega` goals. `Tensor.getElem_appendRows_castAdd` and `_natAdd` are the same for rows.
+2. `Tensor.getElem_push_last` and `Tensor.getElem_push_castSucc`: `(xs.push x)[Fin.last n] = x` becomes `(xs.push x)[(n : Int)] = x`, and `(xs.push x)[i.castSucc] = xs[i]` becomes `(xs.push x)[(i : Int)] = xs[i]`.
+3. `Tensor.maxEntry_eq_foldl` (and `minEntry_eq_foldl`, `mapMax_eq_foldl`, `cmapMax_eq_foldl`, `minEntry_eq_neg_foldl`; `Tensor/MaxEntry.lean`, `MapLemmas.lean`): `x.maxEntry = Fin.foldl n (fun m i => ROps.max m x[i.succ]) x[0]`. Over `Idx` the fold is over `0...n` with `x[k + 1]`: `Fin.succ` is `+ 1`. This is the same loop as the `sumExp` of the trial (section 2.6).
+4. `Tensor.linearInterp` (`Algorithms/LinearInterp.lean`): `f[k] + t * (f[Fin.clamp (k + 1) n] - f[k])` with `k = ROps.cellIndex s n : Fin (n + 1)`. The statement of the bounds (`Tensor.linearInterp_error_le`, `Internal.Tensor.linearInterp_error_le_of_perturb`, …) carries `Fin.succ`/`castSucc` four times. With `Int` indices: `f[min (k + 1) n]`. The law that the lawful scalar class already has, the field `cellIndex_eq` (`max 0 (min ⌊toReal x⌋ n)`), is stated in `Int`; `cellIndex_eq_clamp_floor` (`Rounding/ScalarLemmas.lean`) has to translate it to `Fin.clamp ⌊toReal x⌋₊ n` with a `Fin.ext` and `omega`, which would go away. Note that `ROps.cellIndex : R → (n : ℕ) → Fin (n + 1)` is a field of a scalar class: changing its type to `Idx 0 (n + 1)` or `Int` is an API change of `ROps`, not of a tensor lemma.
+5. `Tensor.getElem_outer` (`Tensor/Algebra/ProductsLemmas.lean`) and `Tensor.getElem_transpose` (`Tensor/Transpose.lean`) are the `Fin.cast` dance: `Fin.cast h (IndexType.toFin (i, (0 : Fin 1)))`, `finProdFinEquiv`, `Fin.divNat`/`modNat`. Their statements have no `Fin` arithmetic (`(x.outer y)[i, j] = x[i] * y[j]`); the proofs do, because `outer` goes through a `reindex` along `nI * 1 = nI`. **These do not get simpler**: the equation `nI * 1 = nI` between sizes remains. This is the case for the 29 reshape declarations.
+
+So the gain of (b) is in the shifts: 43 declarations, of which 27 (the 26 and the mixed one) have the shift in the statement. The reshapes (29) are not helped.
+
+### 3.3 (c) Boundary lemmas, counted separately
+
+The lemmas between a tensor and its flat specification are where an `Int` index meets a `Nat` position. The scan counts them by file (theorems; definitions and instances in brackets):
+
+| group of files | theorems | `Tensor` and `Vector`/`Array` in one statement | mentions `toVector`, `ofVector`, `flat`, `data`, `flatEquiv`, `equivFun` | statement with an index meeting a `Nat` position (carries the cast) |
+|---|---:|---:|---:|---:|
+| `Tensor/Convert.lean` (+7) | 15 | 5 | 14 | 3 |
+| `Tensor/Internal/Flat.lean` (+4) | 14 | 0 | 12 | 2 |
+| `Tensor/Internal/KernelEntries.lean`, `ProductEntries.lean` | 15 | 3 | 15 | 1 |
+| `Interface/Spec/*.lean` (+23) | 43 | 0 | 0 | 0 |
+| `Interface/TensorKernel.lean`, `ComplexTensorKernel.lean`, `TensorAlgebra*.lean`, `TensorScatter.lean`, `TensorType.lean` (+9) | 34 | 0 | 0 | 1 |
+| `Interface/Host/Internal/*.lean` (+123) | 32 | 17 | 13 | 0 |
+| `toVector` lemmas elsewhere (`Tensor/BasicLemmas.lean` 2, `Storage/HasFlatReprLemmas.lean` 2) | 4 | 2 | 2 | 1 |
+| **total** | **157** | **27** | **56** | **8** |
+
+(The last row: `Tensor.atLayout_eq_getElem_toVector` and `Tensor.getElem_nat_eq_getElem_toVector` read a `Fin` tensor at a `Nat` position and relate it to `toVector`; the two `HasFlatRepr` lemmas are about `fromVector`/`toVector` of the flat representation and do not mention `Tensor`. The brackets count the definitions, structures and instances of the group.)
+
+* **`Interface/Spec/*.lean` (43 theorems, 23 definitions) does not meet an `Int` index at all.** Its statements are about `Vector K n` and `Layout`s, at `Nat` positions (`Vector.tensorSum`, `getElem_tensorGemm`, …); a replacement of `R^[n]` leaves it alone. It is the spec side of the boundary.
+* **The kernel refinement laws** are the 4 constructors `LawfulTensorKernelOps.mk`, `LawfulComplexTensorKernelOps.mk`, `LawfulTensorRingOps.mk`, `LawfulTensorScatterAddOps.mk` (their fields state the kernels as `Vector` specifications of the flat data, e.g. `tensorMapSum_eq_vector_tensorSum`), and the instances `instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`, `instLawfulTensorRingOpsArray`, `instLawfulTensorScatterAddOpsArray`. They are stated at `Tensor K (Fin n)` and at flat positions: **no index appears in them**, the cast cannot be in the statement. The kernels work at a flat `Fin n`; the generic API (`Tensor.map`, `Tensor.sum`, `Tensor.matMul`, class (G) of section 1) reaches them by `reindex`, so an `Idx` tensor already goes through the same laws.
+* **The statements that carry the cast** are the eight of the last column: `Tensor.getElem_toVector`, `Tensor.getElem_ofVector`, `Tensor.getElem_ofArray` (`Tensor/Convert.lean`), `Tensor.getElem_eq_getElem_flat`, `Tensor.getElem_flat` (`Tensor/Internal/Flat.lean`), `Tensor.getElem_flat_id_cast` (`Tensor/Internal/ProductEntries.lean`), `TensorType.getElem_copyGather` (`Interface/TensorType.lean`), `Tensor.getElem_nat_eq_getElem_toVector` (`Tensor/BasicLemmas.lean`). The first five are generic in the index type (flat positions `Fin (nI * nX)` or `Fin nI`); the last three are stated at `Fin`.
+
+**The shape at `Idx` today.** `Tensor.getElem_ofVector` is stated with `IndexType.toFin`: `(Tensor.ofVector xs)[i] = xs[↑(toFin i)]` for any `I`. At `Idx 0 n` the position is rewritten by `Idx.indexType_toFin_val : ↑(toFin i) = (↑i - lo).toNat` (simp, `rfl`). Checked in a scratch file, not in the repository: for `i : Idx 0 n` and `xs : Vector X n`,
+
+```lean
+example (xs : Vector X n) (i : Idx 0 n) :
+    (Tensor.ofVector (I := Idx 0 n) xs)[i] = xs[(i.val).toNat]'_ := by
+  rw [Tensor.getElem_ofVector]; simp          -- Idx.indexType_toFin_val, then `sub_zero`
+```
+
+and the other direction, `Tensor.getElem_toVector : xs.toVector[k] = xs[fromFin ⟨k, hk⟩]`, has `Idx.val_fromFin : ↑(fromFin k) = lo + ↑↑k` as its cast: `0 + ↑k` at `lo = 0`. Going from there to the raw read `xs[(k : Int)]` takes the non-simp bridge `Tensor.getElem_int_eq_getElem_idx` and an `Idx.ext` with `simp` (a `rw [getElem_toVector, getElem_int_eq_getElem_idx]; congr 1; ext; simp` proof): the normal form keeps a typed index typed, so the two ends meet by a bridge, not by `simp` alone. **At `lo = 0` the cast is `i.toNat` in one direction and `(k : Int)` in the other**, and `(i - lo).toNat` for any other `lo`: the lemma text is unchanged because it is generic, the cost is in its use.
+`Tensor.getElem_ofFn_int : (Tensor.ofFn f)[k]'h = f ⟨k, h.1, h.2⟩` (for `f : Idx lo hi → X`) is the Idx-side form of the boundary between a function and a tensor: the `Nat` position of `Tensor.getElem_ofFn_nat` (`f ⟨k, h⟩`) becomes the integer with a pair of bounds.
+
+**How many carry the cast.** In the statements, 8 of the 157 theorems of (c). In the proofs, the 56 that mention the flat conversions go through `toFin`/`fromFin` and meet `Idx.indexType_toFin_val`/`Idx.val_fromFin` when instantiated at `Idx lo hi`; at `lo = 0` the cast is `Int.toNat`, otherwise `(i - lo).toNat`. A boundary lemma needs a restatement only if it is stated at `Fin n` (3 of the 8), and a proof only if it spells out `Fin.val`.
+
+### 3.4 (d) The cost already paid in this plan
+
+`git diff edd7fb8..HEAD -- NumLean/Tensor/BasicLemmas.lean` is **225 added lines (181 without blank lines), 1 removed (a docstring line), 28 theorems**: 26 simp lemmas and 2 non-simp bridges (`getElem_int_eq_getElem_idx`, `getElem_nat_eq_getElem_fin`). By commit: `phase-1/s6` 5 (the `Idx` section: four simp lemmas and the bridge), `phase-2/s3` 2 (`Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`), `phase-2/s4` 19 (the `Fin` normal form and the conversions of raw `Nat`, `Int64`, `Int32`, `USize` into it, both sides), `phase-2/s5` 2 (`IdxOf.getElem_eq_getElem_val`, `IdxOf.setElem_eq_setElem_val`). By family: 4 container operations (`ofFn`, `replicate`, `setElem` equal and different index) times 2 index kinds (`Fin` with `Nat`, `Idx` with `Int`) = 8 lemmas; 6 + 8 conversions of the machine and the other raw index types into the normal form (`Nat`, `Int`, `Int64`, `Int32`, `USize`, get and set); 4 for an `Idx` read through its value; 2 bridges.
+The unit price is therefore **about 8 lines (6.5 without blank lines) per lemma, 28 lemmas for the four container operations and the five raw index types**, in a file the whole library imports (the first step rebuilt everything). A further container operation that is not generic in the index type would cost one lemma per index kind (two, `Fin`/`Nat` and `Idx`/`Int`) on top of the conversions that exist; the generic lemmas (`getElem_map`, …) cost nothing.
+
+### 3.5 Summary and conclusion
+
+| | what | count |
+|---|---|---:|
+| (a) | simp lemmas that read a `Fin` tensor at a `Fin`/`Nat` index and are restated | 28 (+ 12 already done in the template, 11 `Fin`/`Idx` pairs; + 88 non-simp theorems; `SmallTensor`: 70, not part of the cost) |
+| (b) | declarations with `Fin` arithmetic that gets simpler (index shifts) | 43 of 76 (statement 26 + 1 mixed; body 2; proof 14); reshapes, not helped: 29 |
+| (c) | boundary theorems (Convert, Flat, Spec, kernel laws and instances) | 157; with the cast in the statement 8; mentioning the flat conversions 56; the 43 of `Interface/Spec` untouched |
+| (d) | normal-form lemmas added by Phases 1 and 2 | 28 theorems, 225 lines, 4 commits |
+
+The simp normal form `x[i]`, `i : Int` costs **28 restated simp lemmas (24 of them the kernel entry formulas, which are (R) for the kernel reason anyway)** against the 28 that the plan has already paid; the boundary to the `Vector` specification costs **8 statements with a cast**, because the boundary lemmas are generic in the index type and the kernel laws mention no index at all. It makes **43 declarations simpler** (`castAdd`, `natAdd`, `last`, `succ`, `clamp` become `+`, a literal and `min`), and leaves the 29 size casts of `Fin.cast`/`finProdFinEquiv` as they are.
 
 ## 4. Downstream
 
@@ -1230,3 +1327,255 @@ NumLean/Tensor/Reshape.lean
 ```
 
 </details>
+
+### A.6 The scan script of section 3 (`/tmp/SimpCost.lean`, not part of the repository)
+
+```lean
+import NumLeanAll
+open Lean Meta
+
+/-! Cost of the simp normal form `x[i]`, `i : Int`, for `R^[n] := Tensor R (Idx 0 n)`.
+Run: `lake env lean /tmp/SimpCost.lean` from the repository root. Writes `/tmp/simpcost/decls.tsv`
+(one line per `NumLean` theorem or definition that is relevant to (a), (b) or (c): module, kind, name, simp, grind,
+and the features) and prints the counts of section 3. -/
+
+def userName (n : Name) : Name := (privateToUserName? n).getD n
+
+/-- Auto-generated or internal names. -/
+def skipped (env : Environment) (nm : Name) : Bool :=
+  let u := userName nm
+  let bad := ["rec", "recOn", "casesOn", "below", "brecOn", "binductionOn", "ibelow", "noConfusion",
+    "noConfusionType", "injEq", "inj", "sizeOf_spec", "induct", "fun_cases", "eq_def", "ctorIdx",
+    "ctorElim", "ctorElimType", "congr_simp"]
+  u.isInternalDetail || isAuxRecursor env nm || isNoConfusion env nm || env.isProjectionFn nm ||
+    u.components.any fun c => match c with
+      | .str _ s => bad.contains s || s.startsWith "_" || s.startsWith "match_" ||
+          s.startsWith "eq_" || s.startsWith "proof_"
+      | _ => false
+
+def hasSub (s sub : String) : Bool := (s.splitOn sub).length > 1
+
+/-- All subterms of `e` whose head is the constant `c` (applied). -/
+partial def appsOf (c : Name) (e : Expr) : Array Expr :=
+  let here := if e.isApp && e.getAppFn.isConstOf c then #[e] else #[]
+  match e with
+  | .app f a => here ++ appsOf c f ++ appsOf c a
+  | .lam _ t b _ | .forallE _ t b _ => appsOf c t ++ appsOf c b
+  | .letE _ t v b _ => appsOf c t ++ appsOf c v ++ appsOf c b
+  | .mdata _ b | .proj _ _ b => appsOf c b
+  | _ => here
+
+def containsConst (e : Expr) (c : Name) : Bool := (e.find? (·.isConstOf c)).isSome
+
+/-- The container type `coll` of a `getElem` is a tensor-like type of `NumLean`. -/
+def isTensorColl (coll : Expr) : Bool :=
+  match coll.getAppFn with
+  | .const c _ => match c.components with
+    | `NumLean :: x :: _ => hasSub x.toString "Tensor" || hasSub x.toString "View"
+    | _ => false
+  | _ => false
+
+def isSpecColl (coll : Expr) : Bool :=
+  match coll.getAppFn with
+  | .const c _ => [`Vector, `Array, `List, `ByteArray].contains c.getRoot
+  | _ => false
+
+/-- Kind of a raw index type: `fin`, `nat`, `int`, `idx`, `mach` (`Int64`, `Int32`, `USize`),
+`htuple` (`FinHTuple`, `HTuple`), `prod`, `generic`. -/
+partial def idxKind (t : Expr) : String :=
+  if t.isAppOf ``Nat then "nat"
+  else if t.isAppOf ``Int then "int"
+  else if t.isAppOf ``Fin then "fin"
+  else if t.isAppOf `NumLean.Idx || t.isAppOf `NumLean.IdxOf then "idx"
+  else if t.isAppOf ``Int64 || t.isAppOf ``Int32 || t.isAppOf ``USize then "mach"
+  else if t.isAppOf `NumLean.FinHTuple || t.isAppOf `NumLean.HTuple then "htuple"
+  else if t.isAppOf ``Prod then
+    s!"prod({idxKind t.appFn!.appArg!},{idxKind t.appArg!})"
+  else "generic"
+
+/-- The `getElem` reads of `e`: `(container kind, index kind)`, container kind `fin` (a tensor over `Fin`),
+`idx` (over `Idx`), `generic`, `small`, `view`, `spec` (`Vector`, `Array`, ...). -/
+def readsH (head : Name) (e : Expr) : Array (String × String) :=
+  (appsOf head e).filterMap fun a =>
+    let args := a.getAppArgs
+    match args[0]?, args[1]? with
+    | some coll, some idx =>
+      if isSpecColl coll then some ("spec", idxKind idx)
+      else if isTensorColl coll then
+        let ck :=
+          if coll.getAppFn.isConstOf `NumLean.SmallTensor || hasSub coll.getAppFn.constName!.toString "SmallTensor"
+            then "small"
+          else if hasSub coll.getAppFn.constName!.toString "View" then "view"
+          else if containsConst coll `NumLean.IndexType.instFin || containsConst coll ``Fin then "fin"
+          else if containsConst coll `NumLean.Idx then "idx"
+          else "generic"
+        some (ck, idxKind idx)
+      else none
+    | _, _ => none
+
+def reads (e : Expr) := readsH ``GetElem.getElem e
+def sets (e : Expr) := readsH `NumLean.SetElem.setElem e
+def opts (e : Expr) := readsH `GetElem?.getElem? e ++ readsH `getElem! e
+
+def finArith : List Name := [``Fin.cast, ``Fin.succ, ``Fin.castSucc, ``Fin.last, ``Fin.clamp, ``Fin.castAdd,
+  ``Fin.natAdd, ``Fin.rev, ``Fin.pred, ``Fin.succAbove, ``Fin.cons, ``Fin.snoc, ``Fin.castLE, ``Fin.castLT,
+  ``Fin.divNat, ``Fin.modNat, `finProdFinEquiv, ``Fin.add, ``Fin.sub, ``Fin.mul, ``Fin.ofNat]
+
+/-- Natural-number `a % b` and truncating `a - b` with a non-numeral subtrahend. -/
+def natModSub (e : Expr) : Bool × Bool :=
+  let m := (appsOf ``HMod.hMod e).any fun a => a.getAppArgs[0]? == some (mkConst ``Nat)
+  let s := (appsOf ``HSub.hSub e).any fun a =>
+    a.getAppArgs[0]? == some (mkConst ``Nat) &&
+      match a.getAppArgs[5]? with
+      | some r => !(r.isAppOf ``OfNat.ofNat || r.isRawNatLit)
+      | none => false
+  (m, s)
+
+def isTensVocab (us : Array Name) : Bool := us.any fun u => match u.components with
+  | `NumLean :: c :: _ => hasSub c.toString "Tensor" ||
+      ["IndexType", "UntypedIndex", "FinHTuple", "FinHTupleMap"].contains c.toString
+  | _ => false
+
+def groupOf (m : Name) : String :=
+  let s := m.toString
+  if hasSub s "NumLean.Tensor.Convert" then "Tensor/Convert"
+  else if s == "NumLean.Tensor.Internal.Flat" then "Tensor/Internal/Flat"
+  else if hasSub s "NumLean.Interface.Spec." then "Interface/Spec"
+  else if s == "NumLean.Tensor.Internal.KernelEntries" || s == "NumLean.Tensor.Internal.ProductEntries" then
+    "Tensor/Internal/Entries"
+  else if ["NumLean.Interface.TensorKernel", "NumLean.Interface.ComplexTensorKernel",
+      "NumLean.Interface.TensorAlgebra", "NumLean.Interface.TensorAlgebraLemmas",
+      "NumLean.Interface.TensorScatter", "NumLean.Interface.TensorType"].contains s then "Interface/classes"
+  else if hasSub s "NumLean.Interface.Host.Internal." then "Interface/Host/Internal"
+  else ""
+
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let thms ← getSimpTheorems
+  let gst := Grind.grindExt.getState env
+  let mut out : Array String := #[]
+  for (nm, ci) in env.constants.map₁.toList do
+    let some i := env.getModuleIdxFor? nm | continue
+    let m := env.header.moduleNames[i.toNat]!
+    unless (`NumLean).isPrefixOf m do continue
+    if (`NumLean.Mathlib).isPrefixOf m then continue
+    if skipped env nm then continue
+    let kind := match ci with
+      | .defnInfo _ => "def" | .thmInfo _ => "thm" | .ctorInfo _ => "structure" | _ => "other"
+    if kind == "other" then continue
+    let ty := ci.type
+    let tyCs := ty.getUsedConstants
+    let valCs := match ci with | .defnInfo d => d.value.getUsedConstants | .thmInfo d => d.value.getUsedConstants | _ => #[]
+    let simp := thms.isLemma (.decl nm)
+    let grind := gst.ematch.contains (.decl nm)
+    let rs := reads ty
+    let rv := match ci with | .defnInfo d => reads d.value | _ => #[]
+    let ss := sets ty ++ opts ty
+    -- the tensor type itself, and the conversions to the flat specification, in the statement
+    let tensT := tyCs.contains `NumLean.Tensor
+    let toVec := tyCs.any fun u => [`NumLean.Tensor.toVector, `NumLean.Tensor.ofVector, `NumLean.Tensor.toArray,
+      `NumLean.Tensor.ofArray, `NumLean.Tensor.flat, `NumLean.Tensor.ofFlat, `NumLean.Tensor.data,
+      `NumLean.Tensor.flatEquiv, `NumLean.Tensor.equivFun].contains u
+    let intCast := tyCs.contains ``Int.toNat
+    let (md, sb) := natModSub ty
+    let (mdv, sbv) := match ci with | .defnInfo d => natModSub d.value | _ => (false, false)
+    let fa (cs : Array Name) := finArith.filter (cs.contains ·)
+    let tens := isTensVocab tyCs
+    let spec := tyCs.any fun u => [`Vector, `Array, `List, `ByteArray].contains u.getRoot
+    let finVal := tyCs.contains ``Fin.val
+    let g := groupOf m
+    let fmt (xs : Array (String × String)) :=
+      ";".intercalate (xs.toList.map fun (a, b) => s!"{a}@{b}").eraseDups
+    let idxSide := hasSub (userName nm).toString "Idx"
+    unless simp || grind || tens || g != "" do continue
+    out := out.push <| "\t".intercalate [m.toString, kind, (userName nm).toString, toString simp, toString grind,
+      fmt rs, fmt rv, ",".intercalate ((fa tyCs).map toString), ",".intercalate ((fa valCs).map toString),
+      toString md, toString sb, toString mdv, toString sbv, toString tens, toString spec, toString finVal, g,
+      toString idxSide, fmt ss, toString tensT, toString toVec, toString intCast]
+  out := out.qsort (· < ·)
+  IO.FS.createDirAll "/tmp/simpcost"
+  IO.FS.writeFile "/tmp/simpcost/decls.tsv" ("\n".intercalate out.toList ++ "\n")
+  IO.println s!"{out.size} lines written"
+```
+
+### A.7 The analysis of section 3 (`/tmp/simpcost/analyze.py`)
+
+Run `python3 -I /tmp/simpcost/analyze.py` after the script of A.6 (it reads `/tmp/simpcost/decls.tsv`). It prints every number of section 3 except the numbers of (d), which are `git diff edd7fb8..HEAD --numstat -- NumLean/Tensor/BasicLemmas.lean` and a count of the `+theorem` lines of that diff per commit (`phase-1/s6` 5, `phase-2/s3` 2, `phase-2/s4` 19, `phase-2/s5` 2).
+
+```python
+import collections
+rows = [l.rstrip('\n').split('\t') for l in open('/tmp/simpcost/decls.tsv') if l.strip()]
+# columns: 0 module, 1 kind, 2 name, 3 simp, 4 grind, 5 getElem reads (type), 6 getElem reads (value), 7 Fin arithmetic in
+# type, 8 in value/proof, 9 Nat `%` in type, 10 truncating Nat `-` in type, 11 `%` in value, 12 `-` in value, 13 tensor
+# vocabulary, 14 Vector/Array/List in type, 15 Fin.val in type, 16 group of (c), 17 name has `Idx`, 18 setElem/getElem? in
+# type, 19 `Tensor` in type, 20 toVector/flat/... in type, 21 Int.toNat in type
+short = lambda s: s.replace('NumLean.', '')
+def kinds(r): return {x for f in (5, 18) for x in r[f].split(';') if x}
+print("declarations in the scan:", len(rows))
+simp = [r for r in rows if r[1] == 'thm' and r[3] == 'true']
+grind = [r for r in rows if r[1] == 'thm' and r[4] == 'true']
+print("simp theorems:", len(simp), " grind theorems:", len(grind),
+      " grind theorems with a getElem/setElem read:", len([r for r in grind if kinds(r)]))
+
+print("\n== (a) simp lemmas that read or write a container at a Fin or raw Nat index")
+tmpl = set("""getElem_int_eq_getElem_nat getElem_int64_eq_getElem_int_fin getElem_int32_eq_getElem_int_fin
+getElem_usize_eq_getElem_nat setElem_int_eq_setElem_nat setElem_int64_eq_setElem_int_fin
+setElem_int32_eq_setElem_int_fin setElem_usize_eq_setElem_nat getElem_ofFn_nat getElem_replicate_nat
+getElem_setElem_nat_eq getElem_setElem_nat_ne""".split())
+F = [r for r in simp if any(x.startswith('fin@') for x in kinds(r))]
+Ft = [r for r in F if r[2].replace('NumLean.Tensor.', '') in tmpl]
+Fr = [r for r in F if r not in Ft]
+print("tensors over Fin: all", len(F), " already the template (Phases 1-2):", len(Ft), " to restate:", len(Fr))
+for k, v in collections.Counter(short(r[0]) for r in Fr).most_common(): print("   ", v, k)
+S = [r for r in simp if any(x.startswith('small@') for x in kinds(r))]
+print("SmallTensor: ", len(S))
+for k, v in collections.Counter(short(r[0]) for r in S).most_common(): print("   ", v, k)
+G = [r for r in simp if any(x.startswith('generic@') for x in kinds(r))]
+print("generic in the index type (unchanged):", len(G))
+F2 = [r for r in rows if r[1] == 'thm' and r[3] != 'true' and
+      any(x.startswith('fin@') and any(k in x for k in ('nat', 'fin', 'htuple')) for x in kinds(r))]
+print("not simp, tensors over Fin read at Fin/Nat/FinHTuple:", len(F2))
+for k, v in collections.Counter(short(r[0]) for r in F2).most_common(): print("   ", v, k)
+
+print("\n== (b) Fin arithmetic")
+shift = {'succ', 'castSucc', 'castAdd', 'natAdd', 'last', 'clamp', 'succAbove', 'rev', 'pred', 'cons', 'snoc',
+         'castLE', 'castLT', 'add', 'sub', 'mul', 'ofNat'}
+resh = {'cast', 'finProdFinEquiv', 'divNat', 'modNat', 'mod'}
+U = [r for r in rows if r[13] == 'true' and r[17] == 'false']
+def feats(r):
+    st = {x.split('.')[-1] for x in r[7].split(',') if x}
+    if r[9] == 'true': st.add('mod')
+    bo = {x.split('.')[-1] for x in r[8].split(',') if x}
+    if r[11] == 'true': bo.add('mod')
+    return st, bo, r[12] == 'true'
+cat = collections.defaultdict(list)
+for r in U:
+    st, bo, nsb = feats(r)
+    if st: cat['statement'].append(r)
+    elif r[1] != 'thm' and (bo or nsb): cat['body'].append(r)
+    elif r[1] == 'thm' and bo: cat['proof only'].append(r)
+print("tensor declarations scanned:", len(U), " with Fin arithmetic:", sum(len(v) for v in cat.values()))
+def kind(fs):
+    a, b = bool(fs & shift), bool(fs & resh)
+    return 'shift+reshape' if a and b else 'shift' if a else 'reshape' if b else 'truncating Nat subtraction only'
+for k, v in cat.items():
+    c = collections.Counter(kind(feats(r)[0] if k == 'statement' else feats(r)[1]) for r in v)
+    print(" ", k, len(v), dict(c))
+print("statement-level per file:", collections.Counter(short(r[0]) for r in cat['statement']).most_common())
+print("truncating Nat `-` with a non-numeral subtrahend in a statement:", len([r for r in U if r[10] == 'true']))
+print("                                                  in a definition body:", [short(r[2]) for r in U if r[12] == 'true'])
+
+print("\n== (c) boundary lemmas")
+for g in ['Tensor/Convert', 'Tensor/Internal/Flat', 'Interface/Spec', 'Tensor/Internal/Entries', 'Interface/classes',
+          'Interface/Host/Internal']:
+    Sg = [r for r in rows if r[16] == g]
+    T = [r for r in Sg if r[1] == 'thm']
+    bnd = [r for r in T if r[19] == 'true' and r[14] == 'true']
+    tv = [r for r in T if r[20] == 'true']
+    carry = [r for r in T if any(x.split('@')[0] in ('fin', 'generic', 'small') for x in kinds(r)) and
+             (any(x.startswith('spec@') for x in kinds(r)) or r[15] == 'true' or r[21] == 'true')]
+    print(f"{g:28} decls {len(Sg):4} theorems {len(T):3} | Tensor and Vector/Array in one statement {len(bnd):3} | "
+          f"mentions toVector/flat/data {len(tv):3} | statement with an index meeting a Nat position {len(carry):2}")
+extra = [r for r in rows if r[1] == 'thm' and not r[16] and 'toVector' in r[2]]
+print("toVector lemmas outside those modules:", [short(r[2]) for r in extra])
+```
