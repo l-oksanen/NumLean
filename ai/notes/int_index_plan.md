@@ -786,3 +786,58 @@ Mathlib; the log has only the info lines of `Tests/Algebra/VectorSpaceDiamonds.l
 
 **Exit criterion:** the findings note answers 1–6 with numbers; the trial file builds; no existing public statement
 changed in the whole plan (the gate checks the diff of existing files against rule 1).
+
+### Phase 4 record
+
+**What exists.**
+- `NumLean/README.md`: the section `# Integer indices` (30 lines: `Idx`, `Idx64`/`Idx32`, raw indices through
+  `UntypedIndex`, the two loop forms, the run-time advice) and the extended `Index/` and `Loop/` bullets.
+- Docstrings that carry the Phase 3 findings: `Loop.lean`, `Tensor/Basic.lean`, `Index/IdxMachine.lean` (`rev64`/`rev32`),
+  `Index/Instances/Idx.lean` (`Idx.instIndexType`). `AGENTS.md` regenerated (`scripts/lint-layout.sh --agents` gives no diff).
+- `Tests/Index/IdxTrial.lean` (in `Tests.lean`): part 1, the local notation `R^ᶻ[n]` and the matrix-vector product against `Matrix` and
+  `EuclideanSpace`; part 2, `sumExp` and `logSumExpNaive` over `Idx 0 n` with their exact values. No `NumLean/` file changed for it.
+- `ai/notes/int_index_findings.md`: the summary, sections 1 to 6, the section "Run-time findings from Phase 3", and the appendix with the
+  scan scripts. Answers: (1) 1480 of 5366 declarations mention `Fin` (G 165, M 131, R 866, X 318); (2) the trial and the missing
+  lemmas; (3) 28 simp lemmas restated, 43 declarations simpler, 157 boundary theorems of which 8 carry the cast; (4) 8648 sites,
+  about 800 raw `Nat` reads, 0 uses of `UntypedIndex` in the six repositories; (5) the class `IndexIntOps`, 56 per-width declarations
+  become 25; (6) recommendation: replace partly, flip `R^[n]` last, seven phases R1 to R7 with gate.
+
+**Open items of earlier gates (non-blocking, Phase 2 gate).**
+1. `idx_bounds` does not prove `x[i.addInt64 1]` on a tensor over `Idx 1 (n + 1)` (`(1 : Int64).toInt` stays an atom in the hypotheses
+   that typed shifts add): **still open**. Not touched in Phase 4 (documentation and report only); the fix is described in the Phase 2 gate.
+2. The section comment of `Tests/Index/Idx.lean` that named the removed `Idx.instGetElemOfInt`: **closed** in phase-4/s1
+   (`grep instGetElemOfInt` over `NumLean/` and `Tests/` finds nothing).
+
+**Rule 1 audit.** `git diff --diff-filter=M edd7fb8..HEAD` lists 17 files that existed at `edd7fb8` (585 insertions, 62 deletions in
+all); the others in `git diff --name-status edd7fb8..HEAD` are new (19 files: the `Idx*` sources, `Loop/IdxRange.lean`, `Tactic/IdxBounds.lean`,
+the tests, the benchmark and its C baseline and budget, the record `perf/kernels/idx_stencil.jsonl`, and the two notes). Each modified file:
+
+| file | +/- | why it is allowed |
+|---|---|---|
+| `NumLean/Index/UntypedIndex.lean` | +30 -47 | **the approved exception** (owner decision of 2026-11-16, Phase 2): `idx'` became an input, `equiv` and `dom_equiv` were replaced by `ofRaw` and `ofRaw_injective`; the instances `instRefl`, `Fin n` and the product instance were rewritten for it; the two `Mathlib.Logic.Equiv` imports went. The downstream check holds: no repository uses the class (findings, 4.3) |
+| `NumLean/Tensor/Basic.lean` | +6 -3 | the bodies of the two `UntypedIndex` instances of `GetElem` and `SetElem` use `ofRaw` instead of `equiv.invFun` (a consequence of the exception; the statements and instance types are the same); the rest is a docstring |
+| `NumLean/Tensor/BasicLemmas.lean` | +225 -1 | additive: 28 new theorems (26 simp lemmas and 2 bridges, findings 3.4); the one removed line is a module docstring line, reworded |
+| `NumLean/Loop/Internal/RcoNative.lean` | +68 -2 | additive: two instances and two lemmas for `Int64`/`Int32`; the two removed lines are docstrings that now also name `Int64` and `Int32` |
+| `NumLean/Loop/ForAll.lean` | +4 -1 | docstring only |
+| `NumLean/Loop/Range.lean` | +1 -1 | docstring only |
+| `NumLean/Loop.lean` | +3 -1 | one new import and docstring text |
+| `NumLean/Index.lean` | +11 -3 | new imports of the new modules and docstring text |
+| `NumLean/Tactic.lean` | +3 -0 | one new import and its docstring bullet |
+| `NumLean/README.md` | +35 -2 | documentation: the new section and two folder bullets |
+| `AGENTS.md` | +5 -1 | generated: the new modules, `Index/Instances/` 4 files to 6 |
+| `Tests.lean` | +5 -0 | five new test imports |
+| `Tests/Loop/ForAllNotation.lean` | +178 -0 | new sections only |
+| `lakefile.lean` | +5 -0 | the `lean_exe idxStencilBenchmark` |
+| `ai/notes/fmm_gaps_plan.md`, `gradbench_primals_plan.md`, `special_functions_step3_plan.md` | +2 -0 each | not part of this plan: the archive marker of commit `1e41654` ("Archive obsolete and finished plan notes"), a line each in notes about other work |
+
+No existing theorem, definition or test was removed or weakened, apart from the exception. The public declarations that existed at `edd7fb8`
+and are in these files keep their names and statements: the instances of `UntypedIndex` and of `GetElem`/`SetElem` keep their names (the
+`Fin n` one is `instUntypedIndexFinNatLt`, a name it did not have; the others are unchanged).
+
+**New files: forbidden tokens.** The files of `git diff --name-only --diff-filter=AM edd7fb8..HEAD` that are `.lean` or `.c` were searched with `grep -w`
+for the words that rule 9 and the program's check reject (the unproved-goal placeholders, the added assumptions, the native decision procedure and the
+unbounded heartbeat option): **no match** (`Tests/Index/IdxTrial.lean` included). The notes are not Lean; the findings note has no match either.
+
+**Build.** `lake build NumLeanAll Tests` passes (4022 jobs, Mathlib not rebuilt). The log has `info:` lines (the instance-name output of
+`Tests/Algebra/VectorSpaceDiamonds.lean` and `Tests/Mathlib/AdjointSpace.lean`) and no `warning` line, so there is no new warning; I did not
+diff it against a baseline log.

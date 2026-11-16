@@ -2,12 +2,29 @@
 
 Purpose: the input for Tomáš's decision on `R^[n] := Tensor R (Idx 0 n)` (today `R^[n]` is `Tensor R (Fin n)`).
 The plan is `ai/notes/int_index_plan.md` (Phase 4 lists the six questions; the sections below answer them in order).
-The note reports measurements and gives a recommendation; it changes no code. Sections 3 to 6 and the run-time
-findings are written in later steps.
+The note reports measurements and gives a recommendation; it changes no code. Sections 1 to 5 answer the first five
+questions, the section "Run-time findings from Phase 3" carries in the four findings of the Phase 3 record, and
+section 6 is the recommendation with the phases of a replacement plan.
 
 ## Summary
 
-(to be written)
+* **Recommendation (section 6): replace partly, and flip `R^[n]` last.** Only the user-facing layer (`R^[n]` and the
+  loops) moves to `Idx 0 n`; generic-in-`I` code, flat `Fin` positions, the `Vector` specifications, the `FinHTuple`
+  layouts, `SmallTensor` and Mathlib's own `Fin` objects stay. Seven phases; the first four pay off with both
+  spellings kept, so the decision to flip can be taken on their numbers.
+* **1. Inventory:** of 5366 declarations, 1480 mention `Fin`: 165 generic in the index type, 131 mechanical, 866 redesign
+  (only 170 of them state something at a `Fin` tensor; 425 are `SmallTensor`), 318 not a tensor index.
+* **2. Trial:** every statement is the `Fin` statement with `Idx 0 n`; the proofs that are generic in the index type are
+  unchanged. What is lost is `Fin` API: numerals, `![…]`, `Fin.sum_univ_succ` (6 missing lemmas, 2.9).
+* **3. Normal form:** 28 simp lemmas restated (24 are kernel entry formulas that stay with a partial replacement),
+  43 declarations simpler (shifts), 8 boundary statements with a cast; Phases 1 and 2 already paid 28 lemmas, 225 lines.
+* **4. Downstream:** 8648 `Fin`-as-index sites in six repositories, 4656 of them `R^[n]` types that keep their text;
+  about 800 raw `Nat` tensor reads; 0 uses of the class that Phase 2 changed.
+* **5. Stored indices:** one `toInt` class merges 56 per-width declarations of NumLean into 25; NumLeanSparse has
+  137 declarations in 44 files on `IndexInteger`; two-step option recommended.
+* **Run-time:** an `Idx` read does 2 `Int64.toInt` and 3 `Int.toNat`; the `Idx`-over-`Int` style is 4.2× (1D) and
+  2.1× (2D) the others; the `Nat` row-major offset puts every style at 15 to 53 times C in 2D. The replacement
+  inherits the first unless the `Idx` offset path is fixed before the flip.
 
 ## 1. Inventory
 
@@ -689,11 +706,176 @@ What the signed store gives that the unsigned one does not: the buffer of `Buffe
 
 ## 6. Recommendation
 
-(to be written)
+**Replace partly, and take the flip of `R^[n]` last.** Both spellings work today: `R^[n]` is `Tensor R (Fin n)`, and
+`R^[Idx 0 n]` is accepted by the same notation with the generic API (section 2). The question is only whether the
+default meaning of `R^[n]` flips. The phases below are ordered so that the first four are no-regret with both
+spellings kept (they fix the `Idx` run-time path, merge the per-width copies and add the missing `Idx` API), and the
+flip is the last step, taken on their numbers. If the gates of the flip fail, "keep both" is the end state and nothing
+is lost.
+
+### 6.1 The evidence in one table
+
+| section | number | what it says for the decision |
+|---|---|---|
+| 1 | 1480 of 5366 declarations mention `Fin`: G 165, M 131, R 866, X 318; R at `Fin` tensors 170, R at `FinHTuple`/`Layout`/`SmallTensor` only 696 (425 `SmallTensor`, 265 of them generated) | the generic API (G) holds at `Idx 0 n`; most of R is shape machinery that `R^[n]` does not mention |
+| 2 | statements: the same text at `Idx 0 n`; 6 lemmas missing (2.9); `Fin` numerals, `![…]`, `Fin.sum_univ_succ` have no `Idx` twin; no bridge lemma needed an `Idx` version | the cost is in what leaves the index type, not in the statements |
+| 3 | 28 simp lemmas to restate (24 of them kernel entry formulas, 4 elsewhere); 43 declarations simpler, 29 reshapes unchanged; 157 boundary theorems, 8 with the cast in the statement; 28 lemmas and 225 lines already paid in Phases 1 and 2 | the normal form is cheap where the kernels are not touched |
+| 4 | 8648 sites, 4656 of them `R^[n]` types (text unchanged), 846 `Fin` binders, 1886 written-out `Tensor X (Fin n)`; about 800 raw `Nat` tensor reads; 581 flat accesses; 0 uses of `UntypedIndex` | a flip costs binders and written-out types, not `R^[n]` itself |
+| 5 | 56 per-width declarations in 5 files become 25; NumLeanSparse: 137 declarations in 44 files on `IndexInteger` | the signed class is a gain independent of the flip |
+| run-time | `Idx` read: 2 `Int64.toInt`, 3 `Int.toNat`; 4.2× (1D) and 2.1× (2D) for `Idx` over `Int`; 15 to 53 times C in 2D for every style | the flip must not go ahead before the `Idx` offset path is fixed |
+
+Two counts of this note's own, made for this section (lexical, in `NumLean/` without `NumLean/Mathlib/`, comment-looking
+lines dropped): `R^[…]` is written on 79 lines in 28 files (many in docstrings; `Tensor/Notation.lean` 14,
+`Algorithms/LogSumExp.lean` 10), and `Tensor X (Fin …)` is written out on 465 lines in 41 files (`Interface/` 315,
+`Tensor/` 105, `Rounding/` 52). In `Tests/`: 1026 lines and 273 lines. **The kernel layer does not use the `R^[n]`
+notation.** It writes `Tensor K (Fin n)`, so redefining the notation leaves its statements as they are, and the 79
+lines are the places where the meaning of a statement would change.
+
+### 6.2 The layers
+
+| layer | verdict | why |
+|---|---|---|
+| user-facing `R^[n]` and loops (`Tensor/Notation`, `Algorithms/`, `Loop/`, the tests) | **replace**, behind the gates of 6.4 | `x[i + 1]`, `x[n - 1 - i]`, `for_all (i : Idx 0 n)` with no `castSucc`/`Fin.last`; 43 declarations simpler (3.2); statements keep their text (2.2) |
+| generic-in-`I` code: 165 (G) declarations, the generic tensor API, the bridge lemmas | **no change** | they hold at `Idx 0 n` as they are (2.5: no bridge lemma needed an `Idx` version) |
+| `Fin` flat positions, `Vector` specifications, `Fin.foldl` order specifications, `FinHTuple` layouts, the kernel classes | **keep** | `Interface/Spec/` has 43 theorems and 23 definitions that never meet an `Int` index; the kernel laws mention no index (3.3); 696 (R) declarations never mention a `Fin` tensor (1.4); the `Fin.foldl` order is what the rounding bounds are about |
+| `SmallTensor` | **keep** | 425 (R) declarations, 265 generated; its shapes are `h(m, n)`; its 70 simp lemmas read it at `FinHTuple` (3.1) |
+| Mathlib bridge | **keep `Fin` on Mathlib's side** | `EuclideanSpace ℝ (Fin N)` is a flat position, `Matrix (Fin m) (Fin n)` is Mathlib's own; 28 of 41 bridge declarations are generic, the 13 (R) go from `FinHTuple` shapes to `Matrix` and do not change; reindexing along `Idx.equivFin` for Mathlib results stated at `Fin` (2.4) |
+
+**What partial buys over total.** A total replacement would also move the kernel layer and the host strides: the 131 (M) and
+the 170 (R) at `Fin` tensors, 301 declarations, and all 28 simp lemmas of 3.1. The partial replacement leaves the 116 (R) and
+12 (M) of `Interface/` as they are (flat positions) and the 24 kernel entry formulas of 3.1. What remains is an upper bound of
+**173 declarations**: 119 (M) outside `Interface/` and 54 (R) at `Fin` tensors outside it (`Tensor` 42, `Rounding` 8,
+`Algorithms` 3, `Index` 1), and **4 simp lemmas** (`head_eq_getElem`, `last_eq_getElem`, `atLayout_id_ofFin`, `getElem_gather`).
+It is an upper bound because a declaration at a `Fin` tensor is restated only if the algorithm it is about moves to `Idx`.
+
+### 6.3 The phases of a replacement plan
+
+Order: R1, R2, R3, R4, then the gate, R5, R6; R7 runs beside R3 and R4 once R1 is done. Sizes use the counts of
+sections 1, 3, 4 and 5; the unit price of 3.4 is 8 lines per restated or new lemma.
+
+**R1. The signed integer class `IndexIntOps`** (section 5, step 1 of option (c)).
+* Scope: `Index/IndexInt.lean` (a tier-1 file) with `IndexIntOps`, `LawfulIndexIntOps` and the instances `Int32`, `Int64`, `Int`;
+  `IdxOf`, the raw `UntypedIndex` instances, `idx_bounds` and the `Tensor/BasicLemmas.lean` conversions generic over it. The field
+  `toUSize` replaces the `@[csimp]` bodies of Phase 3. `rev64`/`rev32` become one `IdxOf.rev` with an `@[inline]` body (finding (ii)).
+* Exit criterion: `lake build NumLeanAll Tests`; the existing tests (`Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`,
+  `Tests/IR/IdxIR.lean`) unchanged and passing; the IR of the raw reads unchanged (`Int64.toInt` absent at `Fin`); no new warnings.
+* Size: 56 declarations in 5 files become 25 (`IdxMachine` 16 to 8, `IdxMachineLemmas` 22 to 11, `Instances/Idx` 2 to 1,
+  `UntypedIndex` 8 to 1, `BasicLemmas` 8 to 4) and the 20 lemma names of `IdxBounds`; about 4 steps.
+* Prerequisites: none. Decision for Tomáš: the class is a NumLean tier-1 class (5.6). It changes `IdxOf` and the names of the
+  per-width lemmas, so it is an API change of Phase 2 declarations (rule 1 does not cover it).
+
+**R2. The run-time offset path of `Idx`** (findings (i), (iii)).
+* Scope: the offset `Tensor.offset` and `Idx.instIndexType.toFin` computed on `USize` or the machine integer (no `Int`); a
+  `@[csimp]` replacement of the instance as in Phase 3 s2, or a `Layout` offset on `USize` shared with `Fin` tensors; a new
+  style (5) of `Benchmarks/IdxStencilBenchmark.lean`: `Idx 0 n` tensors read at `Idx`.
+* Exit criterion: `Tests/IR/IdxIR.lean` section (c) asserts the absence of `Int64.toInt`, `Int.toNat`, `Int.sub` and `Int.ofNat` in a read of
+  `Float64^[Idx 0 m, Idx 0 n]`; style (5) within 1.10 of the `Fin` style (1) in 1D and 2D (rule 8), gated run.
+* Size: one instance, a run-time body, 2 to 4 lemmas, one IR test, one benchmark style; Phase 3 s2 (+66 lines in one file) is the reference.
+* Prerequisites: R1 for the machine-width part (`toUSize`). Decision for Tomáš if the `USize` offset needs a bound on the number
+  of entries that the logic does not have (a law of `ArrayType`, 6.5 item 3).
+
+**R3. The loop and sum API at `Idx`** (2.9, 2.10 item 1).
+* Scope: `Fold.sum_entries_rcoInt_eq_sum_idx` (the missing `Std.Rco Int` sum lemma), `Fold.finViewInt`, `Fold.fold_rcoInt_eq_sum_idx`,
+  `Fold.fold_hom`, a range loop that hands out `Idx lo hi`, and `Idx.sum_univ_succ`/`castSucc`; in `Loop/RangeLemmas.lean`, `Loop/FoldLemmas.lean`,
+  `Index/IdxLemmas.lean`.
+* Exit criterion: the trial file builds with the private helper `sum_entries_rco_eq_sum_idx` deleted and `toReal_sumExp` proved in
+  at most as many lines as the `Fin` proof (11); the `Fin.foldl` order specifications of 1.4 item 7 restated on the new loop for
+  one kernel (`Tensor.maxEntry_eq_foldl`) as the template.
+* Size: 7 declarations; at 8 lines per lemma about 60 lines, plus the `Fold` instance. Prerequisites: none.
+
+**R4. The `Fin` bridge at `Idx`** (2.4, 2.10 item 2).
+* Scope: numerals `OfNat (Idx 0 n) k` for `k < n`, a literal syntax that replaces `![…]`, and a simp set (`Idx.sum_eq_sum_fin`, `Fin.toIdx`,
+  `Idx.equivFin`) that makes a Mathlib result stated at `Fin` one `simp` call away.
+* Exit criterion: the 2 × 2 example of 2.3 proved without `erw` and without a raw `Int` index; `Matrix.det_fin_two` used at a
+  `Idx 0 2` matrix through the simp set.
+* Size: 4 to 6 declarations and one notation. Prerequisites: none. Decision for Tomáš: Phase 1 decided that `Idx` has no `OfNat`; this reverses it.
+
+**Gate before the flip.** All of: R2's style (5) in rule 8; the trial of section 2 re-run with the R3 and R4 API and no private helper; the
+count of 6.2 (173 declarations, 4 simp lemmas) re-run on the master of that day. If one fails, stop at "keep both".
+
+**R5. The flip.**
+* Scope: the meaning of `R^[n]` and `R^[m, n]` in `Tensor/Internal/Notation/Elab.lean`; the 79 lines of `NumLean/` that write the notation (28 files) respelled
+  where the statement must stay at `Fin`; the (M) and (R) declarations at `Fin` tensors outside `Interface/` restated at `Idx 0 n`;
+  `Algorithms/` and `Rounding/` ported (`sumExp`, `linearInterp` without `castSucc`); the tests (1026 lines in 48 files). This is the
+  change of the meaning of existing public statements, so it needs its own approval; the rule "no existing statement changes" of this plan ends here.
+* Exit criterion: `lake build NumLeanAll Tests`; the benchmark of Phase 3 in rule 8 with `R^[n]` as the default; the diff shows every
+  changed statement and the note lists them.
+* Size: at most 173 declarations and 4 simp lemmas (6.2), 79 notation lines, 1026 test lines. Prerequisites: R1 to R4 and the gate.
+
+**R6. The downstream migration** (section 4), after a bump of NumLean in each repository, which five of them need whatever is decided (they pin
+`68922ed0`, with `STensor`). Order, by cost and by dependency:
+1. **NumLeanSparse** (on the plan's base): 361 written-out `Tensor X (Fin nnz)` and 556 flat accesses are flat positions and stay; the work is R7.
+2. **NumLeanOpenCL**: 674 `R^[n]`, 248 written-out types, 45 `FinHTuple`, 12 `Fin` binders; the text of `R^[n]` is unchanged; it follows the (R) layer, which stays.
+3. **SciLeanAMR**: 151 written-out `Tensor R (Fin n)` and `USize` helpers, no `R^[n]`: nothing to change.
+4. **SciLeanFMM**: first the `STensor` to `SmallTensor` rename, which is needed with or without the plan; then the 1126 flat `Fin (p * p)` and 529 `SmallTensor` sites stay; its 181 `Fin` binders and 232 `Fin` reads were not sampled one by one and are the part to check.
+5. **SciLean**: 3084 `R^[n]` and 2275 generic sites keep their text; 340 `Tensor.ofFn fun i : Fin n` and 126 `∑ i : Fin n` binders become `Idx 0 n`, the specifications of `FiniteDifferences` and `Quadrature` are restated; most of the sites are in `SciLeanTests/`.
+6. **SciLeanFEM** (it depends on SciLean): 474 `R^[n]` sites keep their text; 141 `Tensor.ofFn` and 34 `∑` binders; `Fin`-typed reads of Mathlib objects stay.
+* Exit criterion of each step: the repository builds against the new NumLean with no edit of `UntypedIndex` uses (there are none, 4.3).
+* Size: about 640 binder sites in SciLean (466) and SciLeanFEM (175), plus the 181 of SciLeanFMM to check; no change to the 4656 `R^[n]` types.
+
+**R7. The NumLeanSparse merge** (section 5, step 2 of option (c)).
+* Scope: `IndexInteger` re-based on `IndexIntOps`; the `toNat`/`ofNat` fields retargeted (261 uses of the three comparison laws, 30 of `toNat_toUSize`, 25 `ofNat`, 35 `ofNatUSize`); the signed storages `i32`, `i64`, and `Bounded (2 ^ 31)` dropped from the foreign accessors, only if the IR test at `Int32`/`Int64` passes (`NumLeanSparseTests/IndexArrayIR.lean`: no box, no closure, no `Nat` arithmetic).
+* Exit criterion: NumLeanSparse builds, its IR tests are unchanged in their assertions, and its benchmark is within its budget.
+* Size: 137 declarations in 44 files mention the class; 244 binder sites in 58 files. Prerequisites: R1.
+
+### 6.4 What decides the flip, and what does not
+
+The flip is not required by anything measured. The measured gains of an `Idx 0 n` default are small and local: 43 declarations simpler and the
+loops without `castSucc`; index arithmetic already works at `R^[Idx lo hi]`. What a flip costs is concrete: the numerals and literals of `Fin`, the
+induction principles (`Fin.sum_univ_succ`, `fin_cases`) that R3 and R4 would have to rebuild, 173 declarations, and a run-time path that today is
+4.2 times slower. It is worth doing if the owner wants one integer index type for vectors and for index arithmetic across the library and the
+six repositories; it is not worth doing for the statements, which are the same text. That is why the recommendation orders the phases so that the
+first four stand without it.
+
+### 6.5 Decisions that only Tomáš can take
+
+1. Flip the default of `R^[n]` after R4 (R5, R6), or stay at "keep both".
+2. Whether `IndexIntOps` is a NumLean tier-1 class before the NumLeanSparse merge (5.6); recommended: yes, in `Index/IndexInt.lean`.
+3. Whether the `USize` offset of R2 may add a law to `ArrayType` (the entry count fits a `USize`); recommended: only if the `size_data` invariant of `Tensor` does not already give it.
+4. Whether `Idx 0 n` gets `OfNat` (R4), reversing the Phase 1 decision.
+5. Reverse access as views (finding (ii)): a signed stride in `FinHTupleMap` and `GetElem` on views would touch the 65 declarations of `Layout`/`FinHTupleMap` and the 83 strided host implementations of 1.4. It is not a prerequisite of anything above; `x[n.toInt64 - 1 - i]` and `x[i.rev]` exist. Recommended: do not do it in this plan.
 
 ## Run-time findings from Phase 3
 
-(to be written)
+The four findings of the Phase 3 record ("Findings carried into Phase 4", s2, s6, s7 of `ai/notes/int_index_plan.md`). Pointers: the IR tests
+`Tests/IR/IdxIR.lean` (section (c) `Idx` reads, (f) `Reverse`, (g) slice then read), the benchmark `Benchmarks/IdxStencilBenchmark.lean` with
+`Benchmarks/CBaseline/idx_stencil.{c,budget}`, and the record of the gated run `perf/kernels/idx_stencil.jsonl` (8 rounds, all gated,
+every kernel within its budget; ns per output point, median). Ratios below are computed from the tables of the Phase 3 record.
+
+| | finding | numbers | fix | API change? | bears on `R^[n] := Tensor R (Idx 0 n)` |
+|---|---|---|---|---|---|
+| (i) | `Int` offset of `Idx` tensors | 2 `Int64.toInt`, 3 `Int.toNat` (and `Int.sub` ×3, `Int.ofNat`) per read; `Idx` over `Int`: 7.05 to 7.46 ns against 1.63 to 1.77 (1D, 4.2×), 22.7 to 23.6 against 10.7 to 11.4 (2D, 2.1×) | run-time offset path for `Idx` | not if done by a proved `@[csimp]` body; yes if it needs a second instance or a field of `Idx` | **inherited in full** unless fixed first |
+| (ii) | reverse access | `x[:-1:]&[i]` not expressible; 340 to 384 ns per access (slice rebuilt), 1456 ns (copy, n = 1024), against 1.0 to 3.0 ns; `rev64` 3.4 to 3.6 ns against 1.3 (`n.toInt64 - 1 - i`) and 1.8 to 1.9 (`x[i.rev]`) | `@[inline]` `rev` for the `rev64` part; signed stride and `GetElem` on views for the slice | `rev64`: no; views: yes (`FinHTupleMap`, `View`) | independent of the index type |
+| (iii) | `Nat` row-major offset | 4 `lean_nat_mul`, 7 `lean_nat_add`, 6 `lean_uint64_to_nat` per 2D point; ratio to C 2.5 to 17 (1D), 15 to 53 (2D) | `USize` offset for products of `Fin`/machine indices | adds a bound on the entry count (a law of `ArrayType`) unless `size_data` gives it | independent, but R2 shares one fix with (i) |
+| (iv) | `Int64` literals | 2 `lean_uint64_once` cells per 1D iteration (`i + 1`, `i + 2`) | constants as `u64` (no NumLean-side fix is known) | no | independent; form 2's machine branch has them |
+
+**(i) The `Int` offset of `Idx`-indexed tensors.** Cause: `Idx.instIndexType` has the size `(hi - lo).toNat` and the offset
+`toFin i = (i.val - lo).toNat`, so a read at `Idx64` computes in `Int`, and a raw `Int64` index goes through `i.toInt`; `Tests/IR/IdxIR.lean`
+(`readIdx64OnIdx`) pins 2 `Int64.toInt` and 3 `Int.toNat`, against the `Fin` read (`readFinRef`) with one `Nat.mul`, one `Nat.add` and no `Int` call. Numbers: style (4)
+is 4.2 to 4.3 times the others in 1D and 2.1 times in 2D. Style (4) mixes two causes, the `Int` loop copy of the specification-level form
+(`Int.add`, `Int.toNat` per step) and this offset path; the benchmark does not separate them, so the part due to the offset
+alone is not measured (R2 adds the style that does). Fix: compute `i - lo` on a machine integer, as the offset on `USize`, and reuse it for `Layout`
+offsets (finding (iii)). It is an API change only if it needs a second `IndexType` instance or a field of `Idx`; the `@[csimp]` instance replacement of Phase 3 s2 is not.
+**Bearing:** a replaced `R^[n] := Tensor R (Idx 0 n)` makes every vector read an `Idx` read, so it inherits (i) unless the offset path is fixed first; this is
+why R2 precedes the flip and is part of its gate.
+
+**(ii) Reverse access.** `x[:-1:]&[i]` is not expressible: the slice syntax has no step, a `FinHTupleMap` has no negative stride (offset and strides are `Nat`), and `View`
+has no `GetElem`. The nearest forms allocate: a slice rebuilt per access costs 340 to 384 ns (`v.data[v.index i]`, a `Layout` and a `View` per access) and its copy 1456 ns at n = 1024 (about 1.4 ns per copied entry),
+against 1.0 to 1.2 ns for `x[n.toInt64 - 1 - i]` and 2.2 to 3.0 ns for `x[i.rev]` in the same loop. `x[i.rev64]` computes `lo + hi - 1` in `Int` per call
+(`Int.add`, `Int.sub`, `Int64.ofInt`; the compiler does not inline `IdxOf.rev64`): 3.44 to 3.63 ns per point in the copy benchmark, 2.6 times
+`x[n.toInt64 - 1 - i]` and 1.9 times `x[i.rev]`. Fixes: an `@[inline]` `rev` with the bounds as machine constants (not an API change; done in R1 with the class); for slices, a signed
+stride in `FinHTupleMap` and `GetElem` on views (an API change touching the 65 `Layout`/`FinHTupleMap` declarations and the 83 strided host implementations of 1.4). **Bearing:**
+none on the index type of `R^[n]`: at `Idx 0 n` the readable spellings are `x[i.rev]` and `x[n - 1 - i]`, and the slice form is missing at `Fin` as well.
+
+**(iii) The `Nat` row-major offset of `Tensor.get`.** Cause: the offset `(toFin i).1 * nX` of `Tensor.offset` and the row-major `toFin` are `Nat` arithmetic; in 2D the loop body has 4 `lean_nat_mul`, 7 `lean_nat_add` and 6 `lean_uint64_to_nat` per output point (the
+stride `n + 2` is recomputed in the loop body). It is the same in the three styles that agree, which is why they agree: the gaps to C are 2.5 to 17 in 1D (falling with the size, C is vectorised) and
+**14.6 to 53.3 in 2D**. Fix: an offset on `USize` for products of `Fin` and machine indices; it closes part of the gap, not all (C is vectorised and the Lean loops are scalar). It is an API change only if the `USize` offset needs
+a hypothesis the logic does not have, namely that the entry count fits a `USize`; `Tensor` has the invariant `size_data` and a `ByteArray` fits a `USize`, which may give it for the packed storages but not for a general `ArrayType`. **Bearing:** independent of the
+index type; the `Fin` styles pay it as much as `Idx`. It matters for the flip because (i) and (iii) are one fix, an `Idx` offset written once on `USize` (R2).
+
+**(iv) `Int64` literals as `lean_uint64_once` cells.** The constants `1` and `2` of `i + 1`, `i + 2` on `Int64` are `Int64.ofNat` closed terms: the generated C tests an initialisation flag
+(`lean_uint64_once`) twice per iteration of the 1D loop, next to `lean_int64_dec_lt`, four `lean_uint64_to_nat` and three `memcpy` reads. The cost is small (a predictable branch) and was not measured separately. The literal comes from core's `OfNat Int64`
+and the closed-term extraction of the compiler, so no fix in NumLean is known; I tested none. **Bearing:** independent of the replacement; form 2's machine branch over `Idx 0 n` has it, as the raw `Int64` loops do.
 
 ## Appendix: method and lists
 
