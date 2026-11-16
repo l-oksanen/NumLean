@@ -1,5 +1,7 @@
 module
 
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Data.Int.Interval
 public import NumLean.Index.Idx
 
 /-!
@@ -8,6 +10,10 @@ public import NumLean.Index.Idx
 `Idx.val_injective`, `Idx.val_ofInt`, `Idx.le_iff_val_le`, `Idx.lt_iff_val_lt`, and the lemmas of the
 equivalence with `Fin`: `Idx.val_toFin`, `Fin.val_toIdx`, `Idx.toFin_toIdx`, `Fin.toIdx_toFin`,
 `Idx.equivFin_apply`, `Idx.equivFin_symm_apply`. The definitions are in `NumLean/Index/Idx.lean`.
+
+The `Fintype (Idx lo hi)` instance is computed from `Finset.Ico lo hi` (`Idx.equivIco`); `Idx.card_eq` is
+its cardinality, and `Idx.sum_val_eq_sum_Ico`, `Idx.sum_eq_sum_Ico`, `Idx.sum_eq_sum_fin` move sums over
+`Idx lo hi` to `Finset.Ico lo hi` and to `Fin n`.
 -/
 
 @[expose] public section
@@ -63,6 +69,48 @@ theorem rev_rev (i : Idx lo hi) : i.rev.rev = i :=
 
 theorem rev_injective : Function.Injective (Idx.rev : Idx lo hi → Idx lo hi) :=
   Function.LeftInverse.injective rev_rev
+
+/-- `Idx lo hi` is the subtype of the integers of `Finset.Ico lo hi`. -/
+def equivIco (lo hi : Int) : Idx lo hi ≃ {k : Int // k ∈ Finset.Ico lo hi} where
+  toFun i := ⟨i.val, Finset.mem_Ico.2 ⟨i.lo_le, i.lt_hi⟩⟩
+  invFun k := ⟨k.1, (Finset.mem_Ico.1 k.2).1, (Finset.mem_Ico.1 k.2).2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+/-- The elements of `Idx lo hi` are those of `Finset.Ico lo hi`. -/
+instance instFintype (lo hi : Int) : Fintype (Idx lo hi) :=
+  Fintype.ofEquiv _ (equivIco lo hi).symm
+
+/-- The number of indices of `Idx lo hi` is `(hi - lo).toNat`. -/
+theorem card_eq (lo hi : Int) : Fintype.card (Idx lo hi) = (hi - lo).toNat := by
+  rw [Fintype.card_congr (equivIco lo hi), Fintype.card_coe, Int.card_Ico]
+
+section Sum
+
+variable {M : Type*} [AddCommMonoid M]
+
+/-- A sum of a function of the value over `Idx lo hi` is the sum over `Finset.Ico lo hi`. -/
+theorem sum_val_eq_sum_Ico (lo hi : Int) (g : Int → M) :
+    ∑ i : Idx lo hi, g i = ∑ k ∈ Finset.Ico lo hi, g k := by
+  rw [← Finset.sum_coe_sort (Finset.Ico lo hi) g]
+  exact Fintype.sum_equiv (equivIco lo hi) _ _ fun _ => rfl
+
+/-- A sum over `Idx lo hi` is the sum over `Finset.Ico lo hi` of the function where it is defined
+and `0` outside (which does not occur). -/
+theorem sum_eq_sum_Ico (lo hi : Int) (f : Idx lo hi → M) :
+    ∑ i : Idx lo hi, f i =
+      ∑ k ∈ Finset.Ico lo hi, if h : lo ≤ k ∧ k < hi then f ⟨k, h.1, h.2⟩ else 0 := by
+  rw [← Finset.sum_coe_sort (Finset.Ico lo hi)]
+  refine Fintype.sum_equiv (equivIco lo hi) _ _ fun i => ?_
+  have h : lo ≤ i.val ∧ i.val < hi := ⟨i.lo_le, i.lt_hi⟩
+  simp [equivIco, h]
+
+/-- A sum over `Idx 0 n` is the sum over `Fin n`. -/
+theorem sum_eq_sum_fin {n : Nat} (f : Idx 0 n → M) :
+    ∑ i : Idx 0 n, f i = ∑ k : Fin n, f k.toIdx :=
+  (Equiv.sum_comp (Idx.equivFin n).symm f).symm
+
+end Sum
 
 end Idx
 

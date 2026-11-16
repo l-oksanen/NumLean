@@ -134,4 +134,26 @@ example : (HSub.hSub i k) = (i : Int) - k := by simp only [Idx.hSub_int]
 
 end instances
 
+/-! `Fintype` and the transfer of sums. -/
+
+example : Fintype.card (Idx (-1) 3) = 4 := by decide
+example : Fintype.card (Idx (-1) 3) = 4 := by rw [Idx.card_eq]; rfl
+example : ∑ i : Idx (-1) 3, (i : Int) = 2 := by decide
+example : ∑ i : Idx (-1) 3, (i : Int) = 2 := by
+  refine (Idx.sum_val_eq_sum_Ico (-1) 3 (fun k => k)).trans ?_
+  decide
+
+section sums
+variable (lo hi : Int) (n : Nat) (g : Int → Int) (f : Idx lo hi → Int) (h : Idx 0 n → Int)
+
+example : Fintype.card (Idx lo hi) = (hi - lo).toNat := Idx.card_eq lo hi
+example : Fintype.card (Idx 0 n) = n := by rw [Idx.card_eq]; simp
+example : ∑ i : Idx lo hi, g i = ∑ k ∈ Finset.Ico lo hi, g k := Idx.sum_val_eq_sum_Ico lo hi g
+example : ∑ i : Idx lo hi, f i =
+    ∑ k ∈ Finset.Ico lo hi, if h : lo ≤ k ∧ k < hi then f ⟨k, h.1, h.2⟩ else 0 :=
+  Idx.sum_eq_sum_Ico lo hi f
+example : ∑ i : Idx 0 n, h i = ∑ k : Fin n, h k.toIdx := Idx.sum_eq_sum_fin h
+
+end sums
+
 end NumLean.Tests.Idx
