@@ -1,0 +1,161 @@
+# Integer indices: `Idx lo hi`, machine-integer indices, `Int` raw indexing (2026-11-16)
+
+Indexing in NumLean is based on `Nat`: `R^[n]` is `Tensor R (Fin n)` and a raw index is a `Nat` with `i < n`.
+Numerical code does arithmetic on indices all the time, and `Nat` is the wrong type for it: `1 - 2 = 0`, `Fin`
+addition is modular, there are no offset ranges (ghost cells, stencils centred at 0), and no unboxed index type
+for hot loops and stored indices.
+
+Direction (Tomáš, 2026-11-16): indices are integers.
+
+* `Idx lo hi`: an `i : Int` with `lo ≤ i < hi`. An index type like `Fin n`, with any lower bound.
+* `Idx32 lo hi`, `Idx64 lo hi`: the same index held in an `Int32`/`Int64`.
+* `A[i, j]` works for `i j : Int64` (with bound proofs), for `i : Idx 0 m`, `j : Idx 0 n`, and for
+  `i : Idx64 0 m`, `j : Idx64 0 n` (no proofs).
+
+This plan adds all of that **next to** the `Fin`/`Nat` indexing, and measures what replacing `Fin n` by
+`Idx 0 n` in `R^[n]` would cost. The replacement itself is not in this plan: it is a separate plan, written after
+Tomáš reads the report of Phase 4.
+
+Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mathlib.
+
+## Decisions already taken
+
+1. **`getElem` is strict.** `x[-1]` is the entry at index −1: it type checks only when the index type is
+   `Idx lo hi` with `lo ≤ -1`. No wraparound, no Python-style negative indices, no branch on the sign of an index.
+2. **Reverse access is `x[n - 1 - i]`** with integer arithmetic. Whether the slice form `x[:-1:]&[i]` compiles to
+   the same code is measured in Phase 3 and reported; nothing is built on it.
+3. **Numeral elaboration is not touched.** No change of default-instance priorities of `OfNat`. `x[0]` may
+   elaborate with a `Nat` literal and `x[-1]` with an `Int` literal; both must work.
+4. **`Fin n` and `Nat` indexing keep working unchanged in this plan.** No existing public statement changes.
+
+## Rules
+
+1. **Additive.** Existing declarations keep their names, statements and instances, with one exception: the
+   parameter modes of `UntypedIndex` (Phase 2). No downstream edits; SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR,
+   NumLeanSparse and NumLeanOpenCL must build unchanged against the result (checked in Phase 4 by reading their
+   uses of `UntypedIndex` and raw indexing, not by building them).
+2. **Generic constructions.** One definition of the index types over the integer type where the code allows it;
+   `Idx32`/`Idx64` do not get two copies of every lemma. No `abbrev` for callback or index types in APIs.
+3. **Reuse before define.** Search NumLean, Mathlib (`Int`, `Finset.Ico`, `Int.toNat`, `Int64.toInt` lemmas) and
+   core before adding a helper. `Scalar/Integers.lean` already has the packed integer arrays; `Index/Range.lean`
+   and `Loop/` already have the range and loop machinery. Extend them, do not parallel them.
+4. **Naming.** Standalone type names (`Idx`, `Idx32`, `Idx64`), dot-notation operations (`Idx.toFin`,
+   `Idx64.toIdx`), no history words. Laws that hold universally stay in the definitions' lemma files; no new
+   `Lawful*` class unless a non-lawful instance exists.
+5. **Simp normal form (this plan).** Unchanged for `Fin`-indexed tensors: accessors simp to `x[i]` with `i : Nat`.
+   For `Idx`-indexed tensors the normal form is `x[i]` with `i : Int`. A raw `Nat` index into an `Idx`-indexed
+   tensor and a raw `Int` index into a `Fin`-indexed tensor are accepted and simp to the normal form of the
+   tensor's index type. Never a simp lemma from `getElem` back to a typed accessor.
+6. **Run-time representation.** `Idx32`/`Idx64` values are unboxed in compiled code and an access through them
+   does not allocate; an IR test pins it (`ai/skills/lean-performance/codegen-checks.md`). `Idx` over `Int` is
+   the specification-level type and may be boxed.
+7. **Kernels, not flat loops.** Whole-array work stays in the tensor kernels (host/device split, batched calls).
+   Element access by integer index is for code that is index arithmetic by nature (stencils, assembly,
+   neighbour lookups, sparse patterns). The benchmark of Phase 3 measures the cost of the access, it does not
+   recommend the style for dense algebra.
+8. **Benchmark budget.** A stencil loop written with `Idx64`/`Int64` indices is within 1.10× of the same loop
+   written with the fastest indexing NumLean has today, and the ratio to the C baseline (`Benchmarks/CBaseline`)
+   is reported. A larger ratio is a finding to fix in the phase or to record with its cause, not to hide.
+9. Float facts are not involved. No `sorry`, `axiom`, `native_decide`.
+
+## Phase 1: `Idx lo hi`
+
+The specification-level index type, as an index type of tensors.
+
+- `NumLean/Index/Idx.lean`: `structure Idx (lo hi : Int)` with `val : Int`, `lo ≤ val`, `val < hi`. `DecidableEq`,
+  order, `ToString`, coercion to `Int`, `Fintype`. Construction from an `Int` with proofs by `omega`-style
+  `get_elem_tactic` obligations; `OfNat`/literal support where a bound proof can be found by `decide`/`omega`.
+- `IndexType (Idx lo hi) (hi - lo).toNat` (`toFin i = (i - lo).toNat`), `TensorIndexType` at rank one, so
+  `R^[Idx lo hi]` and products `R^[Idx (-1) (n + 1), Idx 0 m]` are tensors. Check that the instance index
+  `(hi - lo).toNat` does not block `simp`/defeq the way `flatLength 2 1` did; for literal bounds and for
+  `Idx 0 ↑n` the length must reduce to a numeral, respectively to `n`, by a simp lemma or a dedicated instance
+  (decide which in the phase and record why).
+- `Idx 0 ↑n ≃ Fin n` (`Idx.toFin`, `Fin.toIdx`), and the transfer of sums: `∑ i : Idx lo hi, f i` as
+  `∑ k ∈ Finset.Ico lo hi, …` and as the `Fin` sum.
+- Index arithmetic: `i + k`, `i - k`, `hi - 1 - i` (reverse) as functions `Idx lo hi → Idx lo' hi'` with the
+  shifted bounds, plus the forms with a proof obligation (`⟨i.val + 1, _⟩`). No modular arithmetic.
+- `UntypedIndex (Idx lo hi) Int (fun i => lo ≤ i ∧ i < hi)`, so `x[i]` works for `i : Int` with the bound proof
+  found by `get_elem_tactic` (extend it with `omega` on the two bounds if it does not already close them).
+- Tests (`Tests/Index/Idx.lean`): a 1D three-point stencil on `R^[Idx (-1) (n + 1)]` writing `R^[Idx 0 n]` with
+  `x[i - 1]`, `x[i]`, `x[i + 1]` and no explicit proof terms; `x[-1]` accepted on `Idx (-1) n` and rejected on
+  `Idx 0 n`; reverse `x[n - 1 - i]`; `getElem_ofFn`-style simp lemmas fire.
+
+**Exit criterion:** the tests above build with no explicit bound proofs in the stencil bodies; `R^[Idx lo hi]`
+supports the existing tensor API that is generic in the index type (construction `⊞`, `getElem`/`setElem`,
+element-wise algebra, sums) without new instances per operation; nothing existing changed.
+
+## Phase 2: raw indices of several types
+
+Today `UntypedIndex (idx) (idx' : outParam) (dom : outParam)` gives each index type one raw type (`Fin n ↦ Nat`).
+
+- Make `idx'` an input of `UntypedIndex` (`dom` stays an out-parameter), so one index type accepts several raw
+  types. The `GetElem`/`SetElem` instances of `Tensor` and `SmallTensor` and the product instance follow. Check
+  every use in NumLean and the elaboration of: `x[0]`, `x[i]` with `i` a metavariable-typed numeral expression,
+  `x[i, 0, j]` with mixed typed and raw components, the slice notation `x[a:b]&`. The reflexive low-priority
+  instance must not start matching raw types. If instance resolution gets stuck or slower, measure it on the
+  existing tests and report before choosing another encoding (a second class is the fallback).
+- Instances. For `Fin n`: raw `Nat` (existing), `Int`, `Int32`, `Int64`, `USize` if absent. For `Idx lo hi`: raw
+  `Int` (Phase 1), `Nat`, `Int32`, `Int64`. Domains are stated on the integer value: `lo ≤ i.toInt ∧ i.toInt < hi`.
+- Simp lemmas between raw forms, per rule 5 (`x[(k : Nat)]` on an `Idx` tensor to `x[(↑k : Int)]`,
+  `x[(i : Int64)]` to `x[i.toInt]`, …), and `getElem` of `ofFn`/`⊞`/`setElem` for each.
+- `Idx32 lo hi`, `Idx64 lo hi` (`NumLean/Index/IdxMachine.lean` or generic in the integer type, rule 2): a machine
+  integer `val` with `lo ≤ val.toInt < hi`, **bounds `lo hi : Int`**, so a value is exactly an `Idx lo hi` that
+  fits the width: `Idx64.toIdx : Idx64 lo hi → Idx lo hi` is injective and `A[i]` for `A : R^[Idx lo hi]` (and
+  for `A : R^[n]` with `lo = 0`, `hi = n`) needs no proof. They are indices *into* tensors, not index types *of*
+  tensors: no `IndexType` instance in this plan (the cardinality is that of `Idx lo hi` only when the range fits
+  the width; record what an instance would need).
+- Machine arithmetic and bounds. `i + 1 : Int64` wraps, so `x[i + 1]` needs `(i + 1).toInt = i.toInt + 1`. Provide
+  the lemmas that make this automatic from the bounds at hand (`i.toInt < hi` with `hi` itself a tensor size
+  gives no overflow for `+ 1`; general `i + k`, `i - k`, `n - 1 - i` under range hypotheses) and wire them into
+  the bound-proof tactic, so the common stencil forms need no manual proof. Shifts between `Idx64` types as in
+  Phase 1.
+- Tests (`Tests/Index/RawIndex.lean`): `A[i, j]` for `A : R^[m, n]` and for `A : R^[Idx 0 m, Idx 0 n]` with
+  (a) `i j : Int64` and hypotheses, (b) `i : Idx 0 m`, `j : Idx 0 n`, (c) `i : Idx64 0 m`, `j : Idx64 0 n`,
+  (d) `Nat` and `Int` literals; the stencil of Phase 1 with `Int64` and with `Idx64` indices.
+
+**Exit criterion:** the three forms of `A[i, j]` elaborate on both kinds of tensor; all existing tests and
+benchmarks build unchanged (no edit outside the `UntypedIndex` instances and their direct uses); stencil bodies
+with `Int64`/`Idx64` arithmetic need no manual overflow proofs for `± 1` and `n - 1 - i`.
+
+## Phase 3: loops, code generation, benchmark
+
+- Loops that hand out the new indices: `for i in` over an integer range yielding `Idx lo hi` / `Idx64 lo hi` with
+  the membership proof, and the `for_all` forms over a tensor's index range yielding `Idx64`. Extend
+  `Index/Range.lean` and `Loop/`; the `Rco` native step is reused. A range that does not fit the width is handled
+  the way sizes above `USize.size` are handled today (guarded fast path, exact fallback); no new trusted code
+  beyond the existing pattern, and `check_trusted` output is listed in the phase record if it changes.
+- IR tests (`Tests/IR/IdxIR.lean`): `Idx64`/`Idx32` unboxed; `A[i, j]` with `Idx64` indices on `Float64` tensors
+  compiles to offset arithmetic and one read, no `Int`/`Nat` big-number calls, no allocation; the loop counter is
+  a machine integer.
+- `Benchmarks/IdxStencilBenchmark.lean`: 1D three-point and 2D five-point stencils, sizes from cache-resident to
+  out-of-cache, written with (1) today's fastest NumLean indexing, (2) `Int64` raw indices, (3) `Idx64`, (4) `Idx`
+  over `Int`, against a C baseline. Budget: rule 8 for (2) and (3).
+- Measure and report (no API built on it): does `x[:-1:]&[i]` (reverse slice then access) allocate a `Layout` or
+  a view per access, and how it compares with `x[n - 1 - i]`.
+
+**Exit criterion:** IR tests pass; benchmark table in the phase record with the ratios of rule 8 met or each
+miss explained with its cause in the IR.
+
+## Phase 4: documentation and the report on replacing `Fin n`
+
+- Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.
+- `ai/notes/int_index_findings.md`, the input for the decision on `R^[n] := Tensor R (Idx 0 n)`:
+  1. Inventory by name and count: declarations of NumLean whose statement or definition mentions `Fin` as a
+     tensor index (`Tensor`, `SmallTensor`, `FinHTuple`, `Layout`, kernels, Mathlib bridge), split into
+     "generic in the index type already", "mechanical", "needs redesign".
+  2. A trial, in `Tests/Index/IdxTrial.lean` only: a local notation for `Idx 0 n`-indexed tensors, one algorithm
+     with its Mathlib specification ported to it (a matrix-vector product statement against `Matrix`/
+     `EuclideanSpace`, and one iterative algorithm of `Algorithms/`), to show what statements and proofs look
+     like: which `Fin` API of Mathlib was missed (`Fin.sum_univ_succ`, `![…]`, `decide`), what replaced it, how
+     the `@[numlean_transfer]` set changes.
+  3. What the simp normal form `x[i]`, `i : Int` costs: lemmas to restate, lemmas that become simpler.
+  4. Downstream: for each of SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR, NumLeanSparse, NumLeanOpenCL, the count
+     of `Fin`-as-tensor-index sites and raw `Nat` indexing sites (read only, from the checkouts in `~/scilean/`).
+  5. Stored indices: NumLeanSparse's `IndexInteger` is unsigned (`UInt32`/`UInt64`/`Nat`). State what a signed
+     class (`Int32`/`Int64`/`Int`) shared by index arithmetic and stored index arrays would look like, and what
+     changes at the NumLeanSparse merge. Proposal only.
+  6. A recommendation: replace, replace partly (which layers), or keep both, with the phases a replacement plan
+     would have.
+
+**Exit criterion:** the findings note answers 1–6 with numbers; the trial file builds; no existing public statement
+changed in the whole plan (the gate checks the diff of existing files against rule 1).
