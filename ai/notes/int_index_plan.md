@@ -125,11 +125,18 @@ with `Int64`/`Idx64` arithmetic need no manual overflow proofs for `± 1` and `n
 
 ## Phase 3: loops, code generation, benchmark
 
-- Loops that hand out the new indices: `for i in` over an integer range yielding `Idx lo hi` / `Idx64 lo hi` with
-  the membership proof, and the `for_all` forms over a tensor's index range yielding `Idx64`. Extend
-  `Index/Range.lean` and `Loop/`; the `Rco` native step is reused. A range that does not fit the width is handled
-  the way sizes above `USize.size` are handled today (guarded fast path, exact fallback); no new trusted code
-  beyond the existing pattern, and `check_trusted` output is listed in the phase record if it changes.
+- Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is
+  known to fit the width (`hi - lo < 2 ^ 31`, `< 2 ^ 63`). Extend `Index/Range.lean` and `Loop/`; the `Rco` native
+  step is reused. Two forms:
+  - the loop over an integer range yielding `Idx64 lo hi` (`Idx32`) takes the proof that the range fits as an
+    argument found automatically: by `decide`/`omega` for literal or statically bounded extents, from a
+    hypothesis in scope otherwise. No fallback, no run-time check;
+  - the `for_all` forms over a tensor's index range do one run-time check per loop
+    (`if h : n < 2 ^ 63 then` machine-integer loop `else` loop over `Idx`/`Int`), with the body written once,
+    generic in the index representation, and specialised in both branches. This is the guarded fast path that
+    sizes above `USize.size` have today: no new trusted code, and `check_trusted` output is listed in the phase
+    record if it changes. Check in the IR that the specialised `Int64` body is unboxed.
+  The loop over `Idx lo hi` (`Int`) exists as the specification-level form.
 - IR tests (`Tests/IR/IdxIR.lean`): `Idx64`/`Idx32` unboxed; `A[i, j]` with `Idx64` indices on `Float64` tensors
   compiles to offset arithmetic and one read, no `Int`/`Nat` big-number calls, no allocation; the loop counter is
   a machine integer.
