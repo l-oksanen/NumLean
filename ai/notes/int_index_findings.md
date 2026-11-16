@@ -467,7 +467,97 @@ The simp normal form `x[i]`, `i : Int` costs **28 restated simp lemmas (24 of th
 
 ## 4. Downstream
 
-(to be written)
+**Question.** How many sites in SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR, NumLeanSparse and NumLeanOpenCL use `Fin` as a tensor index, how many index a tensor by a raw `Nat`, and does any of them use the class `UntypedIndex` that Phase 2 changed (rule 1)? All six were read only.
+
+### 4.1 What was read
+
+The files are the `*.lean` files that git tracks at `HEAD` of each checkout (`git -C ~/scilean/<repo> ls-files '*.lean'`; extracted with `git archive HEAD`, so uncommitted files such as `SciLean/Doodle.lean` and the `.lake`, `.agentcall` and vendored trees are not read). Comments, doc comments and string literals are blanked before matching.
+
+| repo | branch @ commit | tracked `*.lean` files | lines | NumLean pinned in `lake-manifest.json` |
+|---|---|---:|---:|---|
+| SciLean | `master` @ `43c8f8e` | 287 | 87 060 | `68922ed0` (`v4.35.0`) |
+| SciLeanFEM | `master` @ `6faac9a` | 414 | 105 864 | `68922ed0` |
+| SciLeanFMM | `master` @ `424f485` | 136 | 37 714 | `68922ed0` |
+| SciLeanAMR | `master` @ `05b7b6e` | 103 | 17 994 | `68922ed0` |
+| NumLeanSparse | `master` @ `b8d7e58` | 139 | 25 286 | `edd7fb83` (the base of this plan) |
+| NumLeanOpenCL | `master` @ `e70f0e3` | 96 | 20 638 | `68922ed0` |
+
+**Two facts about the dependency.** (1) None of the six defines its own `^[` notation (`grep` for `syntax`/`notation`/`macro`/`elab` lines with `"^["`: none), so `X^[…]` is NumLean's `Tensor`; the one other meaning is `Nat.iterate`, `f^[n] x`, which the scan removes (it reads `^[…]` followed by a term as an iterate; 50 hits in SciLean, 1 in SciLeanFEM, 1 in SciLeanFMM, 3 in SciLeanAMR). SciLeanTests is a tracked directory of the SciLean repository, so it is counted. (2) Five of the six pin `68922ed0` of 2 November 2026, an ancestor of the plan's base `edd7fb8` of 16 November: the layout is `NumLean/Data/…` and the small-tensor type is still called `STensor` (SciLeanFMM writes `STensor R h(3)`, `STensorOps`; the current NumLean has no `STensor`). None of the five builds against the current master without a bump, with or without this plan; NumLeanSparse is on the plan's base. The counts below read `STensor` as `SmallTensor`.
+
+### 4.2 Categories and how they were matched
+
+The scanner is `scan.py` (appendix A.8: the regexes are in it). It is lexical, with a light resolution of binders: the type of an identifier is read from its first `x : T` binding in the `variable` lines of the file and the declaration so far.
+
+* **(a) `Fin` as a tensor index**, five kinds, counted per match:
+  * `a1` `X^[args]` with a size argument (a number, a variable of type `ℕ`, an expression `n * n`, `A.n`), but not `R^[I]` with an index-type variable `I` (`[IndexType I n]`, `I : Type`: the generic ones, counted apart as `R^[I]`, which do not change) and not `R^[Idx …]`;
+  * `a2` `Tensor X (Fin n)`, `Tensor X (Fin m × Fin n)` written out;
+  * `a3` `SmallTensor R h(…)` (and `STensor R h(…)`), and `FinHTuple`;
+  * `a4` Fin binders that make a tensor: `⊞ (i j : Fin n) =>`, `Tensor.ofFn fun i : Fin n =>`, and `∑ i : Fin n, … x[i] …`;
+  * `a5` a read `x[i]` (also `x[(i, j)]`, tuples) whose index variable is bound as `Fin` and whose container is bound with a tensor type.
+* **(a+) unresolved subscripts.** `x[i]` where the container or the index could not be resolved (a lambda binder, a field `r.weights[i]`, `x[(i, j)]` with `i` bound by `fun`). The scan cannot tell a tensor from an `Array` here, so these are kept out of (a) and (b) and sampled apart; `a[i]!` and `a[i]?` (`Array`/`List` reads) are dropped, and so is every subscript whose container is bound as `Array`, `Vector`, `List` or `Buffer`.
+* **(b) Raw `Nat` indexing**: `x[0]`, `x[i.1]`, `x[i.val]`, `x[(i : ℕ)]`, `x[k]'h` with `k` bound as `ℕ`, on a container that is a tensor or unresolved (`b-nat`, `b-nat?`); and flat accesses: `uget`, `.flat`, `Buffer.get/set/uget/uset`, `.getNat!`, `ArrayType.get/set` (`flat`), and explicit calls `getElem x i h` (`getElem`). Mentions in a `simp [..]`/`rw [..]` list and lemma names are not counted.
+* **(c)** `UntypedIndex`, `dom_equiv` (the class that changed; `ofRaw` and `.equiv` appear only with it), `Idx`, `IdxOf`, `Idx32`, `Idx64` (as NumLean names, not `Th.Idx` or a local `Idx`), and a read whose index variable is bound as `Int`, `Int64`, `Int32` or `Idx`.
+
+A site is a pattern match, not a declaration, and one text can match two kinds (`(STensor Float h(3))^[n]` is an `a1` and an `a3`); the counts are not disjoint across kinds.
+
+### 4.3 Counts
+
+Sites (and files with at least one site). `(a)` is the sum of the five kinds; `(a+)` and `(b)` are as above.
+
+| repo | (a) sites (files) | `a1` `R^[n]` | `a2` `Tensor X (Fin n)` | `a3` `SmallTensor`/`FinHTuple` | `a4` Fin binders | `a5` Fin reads | generic `R^[I]` (not counted) | (a+) unresolved (files) | (b) sites (files) | of which `Nat` | of which flat/`getElem` | (c) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SciLean | 3703 (130) | 3084 | 0 | 0 | 466 | 153 | 2275 | 1095 (66) | 257 (26) | 256 | 1 | 0 |
+| SciLeanFEM | 699 (67) | 474 | 0 | 0 | 175 | 50 | 0 | 360 (71) | 26 (9) | 25 | 1 | 0 |
+| SciLeanFMM | 2492 (73) | 424 | 1126 | 529 | 181 | 232 | 0 | 147 (25) | 548 (19) | 542 | 6 | 0 |
+| SciLeanAMR | 154 (29) | 0 | 151 | 0 | 3 | 0 | 0 | 20 (5) | 108 (15) | 101 | 7 | 0 |
+| NumLeanSparse | 611 (85) | 0 | 361 | 222 | 9 | 19 | 0 | 494 (84) | 608 (57) | 52 | 556 | 0 |
+| NumLeanOpenCL | 989 (51) | 674 | 248 | 45 | 12 | 10 | 47 | 35 (9) | 11 (5) | 1 | 10 | 0 |
+| **six repos** | **8648** | 4656 | 1886 | 796 | 846 | 464 | 2322 | 2151 | 1558 | 977 | 581 | **0** |
+
+`(c)` is 0 everywhere: **`UntypedIndex`, `dom_equiv`, `ofRaw` and every NumLean `Idx`, `Idx32`, `Idx64`, `IdxOf` occur 0 times** in the six repositories (`grep -rwE 'UntypedIndex|IdxOf|Idx64|Idx32|dom_equiv|ofRaw'` finds nothing, and `grep -P '(?<![\w.])Idx\b'` finds only SciLeanFMM's own `Idx`). `Int64` and `Int32` occur 4 times as names (2 in a test of NumLeanOpenCL that fills a matrix of that element type, 2 in a Morton-key conversion of SciLeanAMR), never as an index type. The scan's raw `(c)` hits were all false: 27 in SciLeanFMM are its own type `abbrev Idx (p : ℕ) := (n : Fin p) × Fin (2 * n + 1)` (`SciLeanFMM/Theory/Laplace3D/Matrix.lean`, also `Th.Idx`), and 7 in SciLean are `Fin`-indexed reads whose statement mentions an `i : ℤ` elsewhere (they are `a5`). **The rule-1 check holds: no downstream code depends on the class `UntypedIndex` that Phase 2 changed.** The one thing that would break them is the version they pin, which is independent of this plan.
+
+### 4.4 Sampled false positives
+
+A manual sample, drawn with a fixed seed (`sample.py`, appendix A.8) from the final scan: 20 sites for (a) and 20 for (b) per repo (all sites if fewer), 10 for the unresolved `a5` and 10 for the unresolved subscripts. Every sampled line was read with its file, and judged against the type of its container.
+
+| repo | (a) false positives | (a+) share that is a NumLean tensor read (sample) | (b) false positives |
+|---|---|---|---|
+| SciLean | 1 / 20 (a `∑ i : Fin n` over a function) | 16 / 20 | 1 / 20 (`𝓝[≠] 0`): the reads are `x[0]`, `x[1]` and `r.x[0]` on `Float^[2]` |
+| SciLeanFEM | 0 / 20 | 17 / 20 | 18 / 26 (all 26 read; `Array`/`List` fields such as `c.freeList[k]`, a JSON `getNat?`; the 8 tensor reads are `x[0]`, `x[1]` in `Gluing.lean`) |
+| SciLeanFMM | 0 / 20 (+ 12 / 12 on `STensor … h(…)`) | 17 / 20 | 0 / 20 on `b-nat?` (reads `g[0]`, `z[1]` of `STensor R h(3)`); the 3 `b-nat` hits are `Array` reads |
+| SciLeanAMR | 0 / 20 | 2 / 11 | 20 / 20 on `b-nat?` (`Key.coord[a.val]` is a `Vector`, `bricks[i]` an `Array`): no raw `Nat` tensor read; the 7 flat `uget` are right |
+| NumLeanSparse | 0 / 20 | 15 / 20 | 0 / 20 on flat `uget`/`ArrayType.get`/`getNat!`; of the 52 `Nat` hits 26 were read, all on its own `IndexArray`/`pointers`, none on a NumLean tensor |
+| NumLeanOpenCL | 0 / 20 | 15 / 15 | 2 / 11 (a string that contains `uget`, an `Array` read) |
+| **all** | **1 / 120 (0.8 %)** | **82 / 106 (77 %)** | **41 / 117 (35 %)**, dominated by the two repos whose raw `Nat` sites are `Array`/`Vector` reads (FEM, AMR) |
+
+Read the (b) column as: the `Nat` column of the table is an upper bound for SciLeanFEM (25 → about 8 tensor reads), SciLeanAMR (101 → 0), NumLeanSparse (52 → 0 on a NumLean tensor); it is accurate for SciLean (256 → about 245), SciLeanFMM (542 → about 539) and NumLeanOpenCL (1 → 0). The flat column is accurate. The scan's sampling covers each category as it stood at that time; the later change of the scan (a `getElem` regex that no longer matches `.getElem`, and the `STensor` spelling in `a3`) removed 2 false positives and added 529 `a3` hits that were checked on 12 of 12.
+
+### 4.5 The five files with the most sites per repo
+
+(a), including the Fin-typed reads at unresolved containers (`a5`), then (b):
+
+| repo | (a) | (b) |
+|---|---|---|
+| SciLean | `SciLeanTests/LinearAlgebra.lean` 638, `SciLeanTests/FiniteDifferences.lean` 222, `SciLeanTests/LinearAlgebraGeneral.lean` 192, `SciLeanTests/ODEGeneral.lean` 184, `SciLeanTests/ODE.lean` 159 | `SciLeanTests/Optimization.lean` 115, `SciLeanTests/Bench.lean` 39, `SciLean/Examples.lean` 28, `SciLeanTests/RootFinding.lean` 16, `SciLeanTests/NonFinite.lean` 11 |
+| SciLeanFEM | `SciLeanFEM/Assembly/Internal/Spec/Transport.lean` 68, `…/Assembly/Internal/Impl/Kernel.lean` 36, `…/Space/Internal/Impl/Transport.lean` 35, `…/Mesh/Internal/Impl/Geometry.lean` 33, `…/Assembly/Internal/Spec/Kernel.lean` 32 | `…/Assembly/Internal/Spec/Eliminate.lean` 10, `SciLeanFEMTests/Impl/Gluing.lean` 8, `…/Space/Internal/Impl/Transport.lean` 2, `SciLeanFEMTests/Snapshot/Tabulate.lean` 1, `…/Element/Internal/Impl/Tabulate.lean` 1 |
+| SciLeanFMM | `SciLeanFMMTests/Laplace3DStyles.lean` 274, `SciLeanFMMTests/Laplace3DOps.lean` 130, `SciLeanFMMTests/Laplace3DFMM.lean` 122, `SciLeanFMM/Impl/Laplace3D/Ops.lean` 117, `SciLeanFMM/Spec/Flat/KernelSpec.lean` 115 | `SciLeanFMMTests/Laplace3DOps.lean` 168, `SciLeanFMM/Spec/Laplace3D/KernelSpec.lean` 54, `SciLeanFMMTests/Laplace3DStyles.lean` 50, `SciLeanFMMTests/Laplace3D.lean` 44, `SciLeanFMMTests/Laplace3DFMM.lean` 42 |
+| SciLeanAMR | `SciLeanAMR/Calculus/Internal/Impl/PoissonPlan.lean` 36, `…/Field/Internal/Impl/GhostFlat.lean` 16, `…/Core/Internal/Impl/UVec.lean` 14, `SciLeanAMRBench/Main.lean` 13, `…/Interpolate/Basic.lean` 9 | (false positives, see 4.4): `…/Octree/Internal/Spec/Geometry.lean` 38, `…/Core/Internal/Spec/KeyMorton.lean` 13; the real flat accesses are in `…/Core/Internal/Impl/Flat.lean` and `UVec.lean` |
+| NumLeanSparse | `NumLeanSparse/Internal/BlockMatrixProduct/KernelsSpec.lean` 37, `…/BlockMatrixProduct/ScatterDispatch.lean` 35, `…/BlockMatrixProduct/ScatterKernelsSpec.lean` 28, `NumLeanSparseBench/Main.lean` 27, `NumLeanSparse/BlockMatrixProduct.lean` 27 | `…/Internal/CooTensor/RunsSpec.lean` 54, `…/Internal/SparseVector/ScatterSpec.lean` 49, `NumLeanSparseTests/SegmentLoop.lean` 46, `…/SparseMatrixProduct/MatrixKernelsSpec.lean` 37, `…/Compressed/CountPointersSpec.lean` 30 (flat `uget`) |
+| NumLeanOpenCL | `NumLeanOpenCL/Data/Ring/Elementwise.lean` 73, `Tests/OpenCLTests/RingElementwise.lean` 63, `…/TensorNested.lean` 57, `…/RingGemm.lean` 43, `…/TensorTransfer.lean` 42 | `Tests/OpenCLTests/TensorArrayType.lean` 5, `NumLeanOpenCL/Data/Tensor/ArrayType.lean` 2, `…/Ring/LawsReduce.lean` 2, `…/Ring/Laws.lean` 1, `Tests/OpenCLTests/CLTensor64.lean` 1 |
+
+### 4.6 What a migration would involve
+
+* **SciLean.** 3084 `R^[n]` sites and 2275 generic `R^[I]` ones in 113 files, most of them signatures and the tests (the first five files above are all under `SciLeanTests/`). If `R^[n]` simply changes its meaning, the types need no edit; the cost is in the 340 `Tensor.ofFn fun i : Fin n =>` and 126 `∑ i : Fin n` sites, whose binders become `Idx 0 n`, and in the specifications of `FiniteDifferences` and `Quadrature` (`∀ i : Fin n, u[i] = …`, `finRotate`, `Fin.cast`), which are the (R)/(M) statements of section 1. The raw reads are literals (`x[0]`, `x[1]` in `Optimization`/`RootFinding`), which elaborate at either index type.
+* **SciLeanFEM.** 474 `R^[n]` and `R^[n, P.dim]` sites with computed sizes (types unchanged), 141 `Tensor.ofFn fun i : Fin … =>` and 34 `∑ i : Fin …` binders (mostly in `Assembly`, `Mesh`, `Space/Transport`), and Fin-typed reads that meet Mathlib objects (`Matrix`, `Fin d → ℝ` coordinates of `PrismRepr`), which keep `Fin` by rule 5; the `Nat` reads are not tensor reads.
+* **SciLeanFMM.** The largest explicit-`Fin` repository: 1126 written-out `Tensor C (Fin (p * p))` (flat matrices of multipole coefficients, flat positions that stay `Fin`), 529 `STensor … h(3)` (small tensors, unaffected by the index type of `R^[n]`) and about 540 literal reads `g[0]`, `z[1]` of them; its own `Th.Idx p` is unrelated to NumLean's `Idx`. It needs the `STensor` → `SmallTensor` rename first, whatever the plan decides.
+* **SciLeanAMR.** 151 written-out `Tensor R (Fin n)` and no `R^[n]`: the code addresses tensors through `USize` helpers (`tget`, `tgetLt`, `tsetRun`, `uget`, in `Core/Internal/Impl/UVec.lean` and `Flat.lean`), so a change of the index type touches the 151 types only. The `Nat` sites of the scan are `Vector`/`Array` reads, not tensor reads.
+* **NumLeanSparse.** 361 written-out `Tensor X (Fin nnz)`, 222 `SmallTensor`/`FinHTuple` sites, and 556 flat `uget`/`ArrayType.get`/`getNat!` accesses to the stored index arrays (`IndexInteger`, `Store`), which a replacement of `R^[n]` does not touch. Its raw `Nat` reads go to its own `IndexArray`; this is the subject of section 5.
+* **NumLeanOpenCL.** 674 `R^[n]` (`(CL K)^[n]`, `Float32^[n]`), 248 written-out `Tensor K (Fin n)`, 45 `FinHTuple` and 12 Fin binders, nearly all in `Tests/OpenCLTests/` and in `Data/Ring/`; it mirrors NumLean's `Layout`/`FinHTuple` interface (`Layout shape h(n)`, `FinHTuple.sum_fromFin`), so it follows the (R) layer of section 1 rather than the index type.
+
+### 4.7 Summary
+
+The six repositories have **8648 sites** that write `Fin` as a tensor index (4656 of them `R^[n]` types that would change meaning but not text), **977 raw `Nat` reads** by the scan and about **800 after the sampled correction** (SciLean about 245, SciLeanFMM about 539, SciLeanFEM about 8, the others 0 on a NumLean tensor), **581 flat accesses** that do not depend on the index type, and **0 uses of the class that Phase 2 changed**. The cost of a replacement downstream is concentrated in the Fin binders of constructions and sums (846 sites) and in the written-out `Tensor X (Fin n)` types (1886): `R^[n]` itself is a text that can keep its spelling.
+
 
 ## 5. Stored indices
 
@@ -1578,4 +1668,282 @@ for g in ['Tensor/Convert', 'Tensor/Internal/Flat', 'Interface/Spec', 'Tensor/In
           f"mentions toVector/flat/data {len(tv):3} | statement with an index meeting a Nat position {len(carry):2}")
 extra = [r for r in rows if r[1] == 'thm' and not r[16] and 'toVector' in r[2]]
 print("toVector lemmas outside those modules:", [short(r[2]) for r in extra])
+```
+
+### A.8 The downstream scan of section 4
+
+Extract and scan (read only; the extraction writes under `/tmp/ds`, not in the repositories):
+
+```
+for r in SciLean SciLeanFEM SciLeanFMM SciLeanAMR NumLeanSparse NumLeanOpenCL; do
+  mkdir -p /tmp/ds/$r
+  git -C ~/scilean/$r archive HEAD -- '*.lean' | tar -x -C /tmp/ds/$r
+  (cd /tmp/ds && python3 -I scan.py $r --dump /tmp/ds/$r.tsv)       # counts; the TSV has category, file, line, text
+done
+python3 -I /tmp/ds/report.py                                          # the table of 4.3 and the files of 4.5
+python3 -I /tmp/ds/sample.py <repo>                                   # the sample of 4.4
+```
+
+`scan.py`:
+
+```python
+#!/usr/bin/env python3
+"""Downstream counts of Fin-as-tensor-index sites (a), raw Nat indexing sites (b) and Idx/UntypedIndex uses (c).
+Usage: python3 -I scan.py <dir-with-extracted-lean-files> [--dump out.tsv]
+The directory is `git -C ~/scilean/<repo> archive HEAD -- '*.lean' | tar -x -C <dir>`: the tracked files of HEAD."""
+import os, re, sys, collections
+
+def strip_comments(src):
+    """Blank out block comments (nested), doc comments, `--` line comments and strings, keeping line numbers."""
+    out = []; i = 0; n = len(src); depth = 0; in_str = False
+    while i < n:
+        c = src[i]
+        if depth == 0 and not in_str and src.startswith('/-', i):
+            depth = 1; out.append('  '); i += 2; continue
+        if depth > 0:
+            if src.startswith('/-', i): depth += 1; out.append('  '); i += 2; continue
+            if src.startswith('-/', i): depth -= 1; out.append('  '); i += 2; continue
+            out.append('\n' if c == '\n' else ' '); i += 1; continue
+        if not in_str and src.startswith('--', i):
+            j = src.find('\n', i); j = n if j < 0 else j
+            out.append(' ' * (j - i)); i = j; continue
+        if c == '"' and (i == 0 or src[i - 1] != '\\'):
+            in_str = not in_str; out.append(' '); i += 1; continue
+        if in_str and c != '\n':
+            out.append(' '); i += 1; continue
+        out.append(c); i += 1
+    return ''.join(out)
+
+DECL = re.compile(r'^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|public|partial|unsafe|nonrec)\s+)*'
+                  r'(?:def|theorem|lemma|example|instance|abbrev|structure|class|inductive|opaque|macro|syntax|elab|notation)\b')
+
+def chunks(lines):
+    starts = [i for i, l in enumerate(lines) if DECL.match(l)]
+    return [(s, (starts[k + 1] if k + 1 < len(starts) else len(lines))) for k, s in enumerate(starts)]
+
+def type_vars(text):
+    """identifiers bound as types or index types in `text`: `{I J : Type*}`, `[IndexType I n]`."""
+    t = set()
+    for m in re.finditer(r'((?:[\w\']+\s+)*[\w\']+)\s*:\s*(?:Type|Sort)\b', text):
+        t |= set(m.group(1).split())
+    for m in re.finditer(r'(?:IndexType|TensorIndexType|TensorIndexTypeOfRank|UntypedIndex)\s+([\w\']+)', text):
+        t.add(m.group(1))
+    return t
+
+def split_top(s, sep=','):
+    parts, depth, cur = [], 0, ''
+    for ch in s:
+        if ch in '([{⟨': depth += 1
+        elif ch in ')]}⟩': depth -= 1
+        if ch == sep and depth == 0: parts.append(cur); cur = ''
+        else: cur += ch
+    parts.append(cur)
+    return [p.strip() for p in parts]
+
+def classify_ty(ty):
+    ty = ty.strip().lstrip('(').strip()
+    if re.match(r'(ℕ|Nat)\b', ty): return 'nat'
+    if re.match(r'Fin\b', ty): return 'fin'
+    if re.match(r'(Int64|Int32|UInt64|UInt32)\b', ty): return 'mach'
+    if re.match(r'(ℤ|Int)\b', ty): return 'int'
+    if re.match(r'USize\b', ty): return 'usize'
+    if re.match(r'Idx\w*\b', ty): return 'idx'
+    if '^[' in ty or re.search(r'\b(Tensor|SmallTensor)\b', ty): return 'tensor'
+    if re.search(r'\b(Array|Vector|List|ByteArray|Buffer|Subarray)\b', ty): return 'other-container'
+    return 'other'
+
+def resolve(v, env):
+    """class of identifier `v` from its last binding `v : T` in `env` (the `variable` lines and the declaration so far)."""
+    m = re.search(r'(?<![\w.\'])(?:[\w\']+\s+)*' + re.escape(v) + r'(?![\w\'])(?:\s+[\w\']+)*\s*:\s*([^,)\]}\n:=]+)', env)
+    return classify_ty(m.group(1)) if m else None
+
+LIT = re.compile(r'^\d+$')
+def classify_index_comp(e, env):
+    e = e.strip()
+    if not e: return 'other'
+    if LIT.match(e): return 'lit'
+    if e.startswith('(') and e.endswith(')') and ',' in e[1:-1]:      # a tuple index `(i, j)`: classify the components
+        cs = [classify_index_comp(c, env) for c in split_top(e[1:-1])]
+        return 'fin' if all(c == 'fin' for c in cs) else 'unresolved'
+    if re.search(r'·', e): return 'unresolved'                          # `x[·]`: a function, the index is not visible
+    if re.search(r'\.(val|toNat|toNatClampNeg)\b|↑|\(\s*[\w\' ]+\s*:\s*(ℕ|Nat)\s*\)|\bFin\.val\b', e): return 'nat-cast'
+    m = re.fullmatch(r'([A-Za-z_][\w\']*)\.1', e)
+    if m and resolve(m.group(1), env) == 'fin': return 'nat-cast'
+    if re.search(r'\bIdx\b|\.toIdx\b', e): return 'idx'
+    ids = re.findall(r'(?<![\w.\'])[A-Za-z_][\w\']*', e)
+    ids = [x for x in ids if x not in ('fun', 'if', 'then', 'else', 'min', 'max', 'by')]
+    if re.search(r'[\w\']\s+[\w\'(]', e) and not re.fullmatch(r'[\w\'\s+\-*/%()]+', e): return 'unresolved'
+    for x in ids:
+        c = resolve(x, env)
+        if c in ('nat', 'fin', 'int', 'usize', 'mach', 'idx'): return c
+    if not ids: return 'lit'
+    return 'unresolved'
+
+def tensor_args_kind(args, tvars):
+    kinds = []
+    for a in split_top(args):
+        a = a.strip()
+        if re.match(r'^\[', a): kinds.append('nested')
+        elif re.match(r'^Idx\w*\b', a): kinds.append('idx')
+        elif re.match(r'^Fin\b', a): kinds.append('fin')
+        elif re.match(r'^[\w\']+$', a) and a in tvars: kinds.append('generic')
+        elif a in ('Unit', 'Bool'): kinds.append('generic')
+        else: kinds.append('size')
+    return kinds
+
+IDXB = re.compile(r'(?<![\w.])([\w\'.]+|\))\[')   # base before `[`, no space
+def find_brackets(line):
+    """`base[...]` subscripts on one line: (col, base, inner)."""
+    for m in IDXB.finditer(line):
+        base = m.group(1); b = m.end() - 1
+        if m.start() > 0 and line[m.start() - 1] in '!#@⊞': continue
+        if base in ('h', 'hp', 'fun'): continue
+        depth = 0; j = b
+        while j < len(line):
+            if line[j] == '[': depth += 1
+            elif line[j] == ']':
+                depth -= 1
+                if depth == 0: break
+            j += 1
+        if j >= len(line): continue
+        yield m.start(1), base, line[b + 1:j], line[j + 1:j + 2]
+
+# after `X^[n]` a term argument (`f^[n] x`, `f^[n] (x)`) means `Nat.iterate`, not a tensor type
+TERM_START = re.compile(r'^\s+(?!(?:then|else|in|with|where|from|at|using|by|deriving|extends|fun|do|if)\b)[A-Za-z0-9_(⟨]')
+def scan_file(path, rel, rec):
+    src = open(path, encoding='utf-8').read()
+    lines = strip_comments(src).split('\n')
+    vtext = ''
+    for i, l in enumerate(lines):
+        if l.startswith('variable'):
+            j = i; blk = l
+            while j + 1 < len(lines) and lines[j + 1].startswith(' ') and lines[j + 1].strip(): j += 1; blk += ' ' + lines[j]
+            vtext += ' ' + blk
+    tv_file = type_vars(vtext)
+    for (s, e) in chunks(lines):
+        tvars = tv_file | type_vars('\n'.join(lines[s:e]))
+        for ln in range(s, e):
+            line = lines[ln]
+            env = vtext + '\n' + '\n'.join(lines[s:ln + 1])
+            # ---- (a1) `X^[args]` tensor types with a size argument
+            for m in re.finditer(r'\^\[', line):
+                k = m.start(); depth = 0; j = k + 1
+                while j < len(line):
+                    if line[j] == '[': depth += 1
+                    elif line[j] == ']':
+                        depth -= 1
+                        if depth == 0: break
+                    j += 1
+                if j >= len(line) or k == 0: continue
+                left = line[k - 1]
+                if not (left.isalnum() or left in ')ℝℂ_\'' or left in '₀₁₂₃'): continue
+                if TERM_START.match(line[j + 1:]): rec('a1-iterate-fp', rel, ln, line); continue
+                kinds = tensor_args_kind(line[k + 2:j], tvars)
+                if 'idx' in kinds and 'size' not in kinds and 'fin' not in kinds: rec('c-idx-type', rel, ln, line)
+                elif 'size' in kinds or 'fin' in kinds: rec('a1', rel, ln, line)
+                else: rec('a1-generic', rel, ln, line)
+            # ---- (a2)-(a4)
+            for m in re.finditer(r'\bTensor\s+(?:[\w.\']+|\([^()]*\))\s+\(?Fin\b', line): rec('a2', rel, ln, line)
+            for m in re.finditer(r'\b(?:Small|S)Tensor\s+[\w.\']+\s+h\(', line): rec('a3', rel, ln, line)   # `STensor`: the name in the NumLean revision FMM pins
+            for m in re.finditer(r'\bFinHTuple\b', line): rec('a3-finhtuple', rel, ln, line)
+            for m in re.finditer(r'⊞\s*\(?\s*(?:[\w\']+\s+)+:\s*Fin\b', line): rec('a4-grid', rel, ln, line)
+            for m in re.finditer(r'\bTensor\.ofFn\s+(?:fun|λ)\s+\(?(?:[\w\']+\s+)+:\s*Fin\b', line): rec('a4-ofFn', rel, ln, line)
+            for m in re.finditer(r'∑\s+\(?([\w\']+(?:\s+[\w\']+)*)\s*:\s*Fin\b', line):
+                body = ' '.join(lines[ln:ln + 3])[m.end():]
+                if any(re.search(r'\[[^\]]*\b' + re.escape(v) + r'\b[^\]]*\]', body) for v in m.group(1).split()): rec('a4-sum', rel, ln, line)
+            # ---- subscripts
+            for col, base, inner, nxt in find_brackets(line):
+                if not re.match(r'^[\w\'.]+$', base) and base != ')': continue
+                if nxt in '!?': rec('sub-bang', rel, ln, line); continue   # `a[i]!`, `a[i]?`: Array/List/Vector reads
+                if inner.strip() == '' or re.match(r'^\s*(ℝ|ℂ|Float|Float32|Float64|Complex\w*|[A-Z]\w*)\s*$', inner): continue
+                comps = split_top(inner)
+                if any(re.search(r'[:…]|\.\.|&', c) for c in comps): continue
+                cls = [classify_index_comp(c, env) for c in comps]
+                bcls = None
+                if re.match(r'^[A-Za-z_][\w\']*$', base): bcls = resolve(base, env)
+                elif base.endswith('.flat'): bcls = 'flat'
+                elif base.endswith(('.data', '.toArray', '.toVector')): bcls = 'spec'
+                if bcls in ('other-container', 'spec'): rec('sub-other-container', rel, ln, line); continue
+                if bcls == 'flat' or 'usize' in cls: rec('b-flat', rel, ln, line); continue
+                if bcls == 'tensor' and any(c in ('idx', 'int', 'mach') for c in cls): rec('c-idx-read', rel, ln, line); continue
+                if all(c == 'fin' for c in cls): rec('a5-fin-read' if bcls == 'tensor' else 'a5-fin-read-unres', rel, ln, line); continue
+                if any(c in ('lit', 'nat-cast', 'nat') for c in cls):
+                    rec('b-nat' if bcls == 'tensor' else 'b-nat-unres', rel, ln, line); continue
+                rec('sub-unresolved', rel, ln, line)
+            for m in re.finditer(r'\buget\b|\.flat\b|\bBuffer\.(?:get|set|uget|uset)\w*|\.getNat!?(?![\w!])|\bArrayType\.(?:get|set)\b', line):
+                if re.search(r'\b(?:simp|simp only|simpa|dsimp|rw|erw|rewrite|unfold|simp_all|aesop|grind)\b[^\n]*\[[^\]]*$', line[:m.start()]): continue
+                if re.match(r'\s*(theorem|lemma)\b', line) and m.start() < line.find(':'): continue   # a lemma name
+                rec('b-flat-api', rel, ln, line)
+            for m in re.finditer(r'(?<![\w.])getElem\s', line):
+                if line.lstrip().startswith('getElem') and ':=' in line: continue          # an instance field
+                rec('b-getElem-call', rel, ln, line)
+            for m in re.finditer(r'\bUntypedIndex\b|\bdom_equiv\b', line): rec('c-untyped', rel, ln, line)
+            for m in re.finditer(r'(?<![\w.])(?:NumLean\.)?(?:Idx|IdxOf|Idx64|Idx32)\b', line): rec('c-idx-use', rel, ln, line)
+
+def main():
+    root = sys.argv[1]
+    sites = collections.defaultdict(list)
+    def rec(cat, rel, ln, line): sites[cat].append((rel, ln + 1, line.strip()))
+    files = 0
+    for dp, dn, fn in os.walk(root):
+        for f in sorted(fn):
+            if f.endswith('.lean'):
+                p = os.path.join(dp, f); files += 1
+                scan_file(p, os.path.relpath(p, root), rec)
+    if '--dump' in sys.argv:
+        with open(sys.argv[sys.argv.index('--dump') + 1], 'w') as o:
+            for cat, l in sorted(sites.items()):
+                for rel, ln, line in sorted(l): o.write(f'{cat}\t{rel}\t{ln}\t{line}\n')
+    return files, sites
+
+if __name__ == '__main__':
+    files, sites = main()
+    print('files', files)
+    for cat in sorted(sites):
+        print(f'{cat:24} sites {len(sites[cat]):6} files {len({r for r, _, _ in sites[cat]}):4}')
+```
+
+`report.py`:
+
+```python
+import collections, subprocess, os
+REPOS = ['SciLean', 'SciLeanFEM', 'SciLeanFMM', 'SciLeanAMR', 'NumLeanSparse', 'NumLeanOpenCL']
+A = ['a1', 'a2', 'a3', 'a3-finhtuple', 'a4-grid', 'a4-ofFn', 'a4-sum', 'a5-fin-read']
+AU = ['a5-fin-read-unres', 'sub-unresolved']
+B = ['b-nat', 'b-nat-unres', 'b-flat', 'b-flat-api', 'b-getElem-call']
+C = ['c-untyped', 'c-idx-use', 'c-idx-type', 'c-idx-read']
+def load(r): return [l.rstrip('\n').split('\t') for l in open(f'/tmp/ds/{r}.tsv')]
+def agg(rows, cats):
+    s = [r for r in rows if r[0] in cats]
+    return len(s), len({r[1] for r in s})
+print('| repo | A sites/files | by kind (a1 a2 a3 a4 a5) | unresolved subscripts | B sites/files | by kind (nat, nat?, flat, getElem) | C |')
+for r in REPOS:
+    rows = load(r)
+    a = agg(rows, A); au = agg(rows, AU); b = agg(rows, B); c = agg(rows, C)
+    ak = [len([x for x in rows if x[0] in k]) for k in (['a1'], ['a2'], ['a3', 'a3-finhtuple'], ['a4-grid', 'a4-ofFn', 'a4-sum'], ['a5-fin-read'])]
+    bk = [len([x for x in rows if x[0] in k]) for k in (['b-nat'], ['b-nat-unres'], ['b-flat', 'b-flat-api'], ['b-getElem-call'])]
+    gen = len([x for x in rows if x[0] == 'a1-generic'])
+    print(r, 'A', a, ak, 'generic R^[I]', gen, 'unres', au, 'B', b, bk, 'C', c)
+    for name, cats in (('A+AU', A + ['a5-fin-read-unres']), ('B', B)):
+        cnt = collections.Counter(x[1] for x in rows if x[0] in cats)
+        print('   top', name, cnt.most_common(5))
+```
+
+`sample.py` (the seed is `<repo>-<group>-4`):
+
+```python
+import random, sys
+GROUPS = {'A': ['a1','a2','a3','a3-finhtuple','a4-grid','a4-ofFn','a4-sum','a5-fin-read'],
+          'B': ['b-nat','b-nat-unres','b-flat','b-flat-api','b-getElem-call'],
+          'AU': ['a5-fin-read-unres'], 'U': ['sub-unresolved']}
+SIZE = {'A': 20, 'B': 20, 'AU': 10, 'U': 10}
+repo = sys.argv[1]
+rows = [l.rstrip('\n').split('\t') for l in open(f'/tmp/ds/{repo}.tsv')]
+for g, cats in GROUPS.items():
+    pool = sorted(r for r in rows if r[0] in cats)
+    rng = random.Random(f'{repo}-{g}-4')
+    pick = rng.sample(pool, min(SIZE[g], len(pool)))
+    print(f'#### {repo} {g} (pool {len(pool)})')
+    for k, r in enumerate(sorted(pick)):
+        print(f'{g}{k:02d} [{r[0]}] {r[1].split("/")[-1]}:{r[2]} | {r[3][:150]}')
 ```
