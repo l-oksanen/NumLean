@@ -33,18 +33,19 @@ Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mat
 
 ## Rules
 
-1. **Additive.** Existing declarations keep their names, statements and instances, with one exception: the
-   parameter modes of `UntypedIndex` (Phase 2). No downstream edits; SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR,
-   NumLeanSparse and NumLeanOpenCL must build unchanged against the result (checked in Phase 4 by reading their
-   uses of `UntypedIndex` and raw indexing, not by building them).
+1. **Additive.** Existing declarations keep their names, statements and instances, with one exception: the class
+   `UntypedIndex` (Phase 2, owner decision of 2026-11-16: `idx'` became an input and `equiv` was replaced by the
+   partial inverse `ofRaw`; approved for this class only, see the Phase 2 record). No downstream edits; SciLean,
+   SciLeanFEM, SciLeanFMM, SciLeanAMR, NumLeanSparse and NumLeanOpenCL must build unchanged against the result
+   (checked in Phase 4 by reading their uses of `UntypedIndex` and raw indexing, not by building them).
 2. **Generic constructions.** One definition of the index types over the integer type where the code allows it;
    `Idx32`/`Idx64` do not get two copies of every lemma. No `abbrev` for callback or index types in APIs.
 3. **Reuse before define.** Search NumLean, Mathlib (`Int`, `Finset.Ico`, `Int.toNat`, `Int64.toInt` lemmas) and
    core before adding a helper. `Scalar/Integers.lean` already has the packed integer arrays; `Index/Range.lean`
    and `Loop/` already have the range and loop machinery. Extend them, do not parallel them.
-4. **Naming.** Standalone type names (`Idx`, `Idx32`, `Idx64`), dot-notation operations (`Idx.toFin`,
-   `Idx64.toIdx`), no history words. Laws that hold universally stay in the definitions' lemma files; no new
-   `Lawful*` class unless a non-lawful instance exists.
+4. **Naming.** Standalone type names (`Idx`, `Idx32`, `Idx64`; the last two are notations for `IdxOf Int32 lo hi`,
+   `IdxOf Int64 lo hi`), dot-notation operations (`Idx.toFin`, `IdxOf.toIdx`), no history words. Laws that hold
+   universally stay in the definitions' lemma files; no new `Lawful*` class unless a non-lawful instance exists.
 5. **Simp normal form (this plan).** Unchanged for `Fin`-indexed tensors: accessors simp to `x[i]` with `i : Nat`.
    For `Idx`-indexed tensors the normal form is `x[i]` with `i : Int`. A raw `Nat` index into an `Idx`-indexed
    tensor and a raw `Int` index into a `Fin`-indexed tensor are accepted and simp to the normal form of the
@@ -63,6 +64,11 @@ Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mat
    written with the fastest indexing NumLean has today, and the ratio to the C baseline (`Benchmarks/CBaseline`)
    is reported. A larger ratio is a finding to fix in the phase or to record with its cause, not to hide.
 9. Float facts are not involved. No `sorry`, `axiom`, `native_decide`.
+10. **Overflow is a hypothesis of the signature, not of the type** (owner decision, 2026-11-16). Nothing in the logic
+    bounds a tensor size. A read like `x[i + 1]` or `x[n.toInt64 - 1 - i]` with machine-integer indices takes a
+    hypothesis such as `n < 2^63` (`2^31` at `Int32`; the tensor's own size, e.g. `n + 2 < 2^63` for `Float^[n + 2]`)
+    in the signature of the test, stencil or loop; the body has no proof term, `idx_bounds` uses the hypothesis. The
+    bound is never put into `Idx32`/`Idx64`. Phase 3 loops supply it from their range-fits proof.
 
 ## Phase 1: `Idx lo hi` [done]
 
@@ -181,9 +187,13 @@ Done (gate passed). Every item above is built and tested, or replaced by a decis
   `Nat` and change the simp behaviour of existing proofs. The stencil `(stencil n x)[i]` simplifies to
   `x[↑i - 1] - 2 * x[↑i] + x[↑i + 1]` by `simp [stencil]` (test in `Tests/Index/Idx.lean`).
 
-## Phase 2: raw indices of several types
+## Phase 2: raw indices of several types [done]
 
-Today `UntypedIndex (idx) (idx' : outParam) (dom : outParam)` gives each index type one raw type (`Fin n ↦ Nat`).
+Status: all items below are done (steps s1–s8, see the record); the names that differ from the text are in the record
+(`IdxOf.toIdx` for `Idx64.toIdx`, per-width typed shifts `addInt64`/`rev64`/… for `addInt`/`rev`, `ofRaw` for `equiv`).
+
+Before the phase, `UntypedIndex (idx) (idx' : outParam) (dom : outParam)` gave each index type one raw type
+(`Fin n ↦ Nat`).
 
 - Make `idx'` an input of `UntypedIndex` (`dom` stays an out-parameter), so one index type accepts several raw
   types. The `GetElem`/`SetElem` instances of `Tensor` and `SmallTensor` and the product instance follow. Check
@@ -402,7 +412,16 @@ benchmark changed.
 
 **Left to Phase 3.** The code of `ofRaw` for machine integers goes through `Int64.toNatClampNeg` (`Fin`) and
 `Int64.toInt` (`Idx`): whether it compiles to the plain machine read (no clamp, no big number) is for the IR tests
-of Phase 3; the loops that supply `n < 2^63`; the benchmark of the stencils.
+of Phase 3; the loops that supply `n < 2^63` (rule 10); the benchmark of the stencils. Rule 6 (unboxed indices, no
+allocation per access) is checked here only by the parameter type (`u64`); the IR test that pins it is Phase 3's.
+
+**Gate (Phase 2 passed).** Exit criterion checked against section `ExitCriterion`; `lake build NumLeanAll Tests`
+clean, `Benchmarks/ProdIndexBenchmark` elaborates. Stencils with `Idx64` arithmetic: `stencilIdx64`,
+`stencilIdx64Arith`, `reverseIdx64Arith` (`i ± 1`, `n.toInt64 - 1 - i`), and the `Int32` stencil `stencilIdx32Arith` and
+`reverseRev32` (`i.rev32`). Open, non-blocking:
+(1) `idx_bounds` does not prove `x[i.addInt64 1]` on `Idx 1 (n + 1)`; fix: also simplify the hypotheses it adds
+with the machine `simp` set, so that `(1 : Int64).toInt` is not an atom. (2) The section comment at
+`Tests/Index/Idx.lean:263` still names the removed `Idx.instGetElemOfInt`; edit it when that file is next touched.
 
 ## Phase 3: loops, code generation, benchmark
 
@@ -417,6 +436,9 @@ of Phase 3; the loops that supply `n < 2^63`; the benchmark of the stencils.
     generic in the index representation, and specialised in both branches. This is the guarded fast path that
     sizes above `USize.size` have today: no new trusted code, and `check_trusted` output is listed in the phase
     record if it changes. Check in the IR that the specialised `Int64` body is unboxed.
+  Both forms put the rule-10 size hypothesis in the body's context, so that bodies reading at `i + 1` or
+  `n.toInt64 - 1 - i` stay proof-free (the Phase 2 stencils show the form): taken from the range-fits proof in the
+  first form, from the `h : n < 2 ^ 63` of the run-time check in the second. The bound is not in the `Idx64` type.
   The loop over `Idx lo hi` (`Int`) exists as the specification-level form.
 - IR tests (`Tests/IR/IdxIR.lean`): `Idx64`/`Idx32` unboxed; `A[i, j]` with `Idx64` indices on `Float64` tensors
   compiles to offset arithmetic and one read, no `Int`/`Nat` big-number calls, no allocation; the loop counter is
