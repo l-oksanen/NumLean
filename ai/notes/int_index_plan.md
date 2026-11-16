@@ -68,7 +68,8 @@ Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mat
     bounds a tensor size. A read like `x[i + 1]` or `x[n.toInt64 - 1 - i]` with machine-integer indices takes a
     hypothesis such as `n < 2^63` (`2^31` at `Int32`; the tensor's own size, e.g. `n + 2 < 2^63` for `Float^[n + 2]`)
     in the signature of the test, stencil or loop; the body has no proof term, `idx_bounds` uses the hypothesis. The
-    bound is never put into `Idx32`/`Idx64`. Phase 3 loops supply it from their range-fits proof.
+    bound is never put into `Idx32`/`Idx64`. Phase 3 loops supply it from their range-fits proof (`hfits`); it covers
+    reads up to the end of the range, a read further past it (`x[i + 2]` on `Float^[n + 2]`) takes its own hypothesis.
 
 ## Phase 1: `Idx lo hi` [done]
 
@@ -423,7 +424,7 @@ clean, `Benchmarks/ProdIndexBenchmark` elaborates. Stencils with `Idx64` arithme
 with the machine `simp` set, so that `(1 : Int64).toInt` is not an atom. (2) The section comment at
 `Tests/Index/Idx.lean:263` still names the removed `Idx.instGetElemOfInt`; edit it when that file is next touched.
 
-## Phase 3: loops, code generation, benchmark
+## Phase 3: loops, code generation, benchmark [done]
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is
   known to fit the width (`hi - lo < 2 ^ 31`, `< 2 ^ 63`). Extend `Index/Range.lean` and `Loop/`; the `Rco` native
@@ -440,14 +441,31 @@ with the machine `simp` set, so that `(1 : Int64).toInt` is not an atom. (2) The
   `n.toInt64 - 1 - i` stay proof-free (the Phase 2 stencils show the form): taken from the range-fits proof in the
   first form, from the `h : n < 2 ^ 63` of the run-time check in the second. The bound is not in the `Idx64` type.
   The loop over `Idx lo hi` (`Int`) exists as the specification-level form.
+  *Done (s1 to s4, `Loop/IdxRange.lean`, `Loop/Internal/RcoNative.lean`).* Spelling `for_all [h :] (i : Idx64 lo hi) in a...b`
+  (`Idx32`; `for_all_fast` too) for form 1 and `for_all (i : Idx lo hi) in a...b` for form 2, the type's bounds and the
+  range's written separately. The fits Prop is `hfits : -2^63 ≤ a ∧ b < 2^63` (`2^31` at `Idx32`), visible in the body,
+  not `lo ≤ hi` (the upper bound is clamped to `max a b`). In form 2 `hfits` covers reads up to `b` only: `x[i ± 1]` on
+  `Float^[Idx (-1) (n + 1)]` needs nothing, `x[i + 2]` on `Float^[n + 2]` or `x[i + k]` needs a hypothesis in scope
+  (rule 10), and `x[n.toInt64 - 1 - i]` is a form-1 body. A named membership `h :` is rejected in form 2.
 - IR tests (`Tests/IR/IdxIR.lean`): `Idx64`/`Idx32` unboxed; `A[i, j]` with `Idx64` indices on `Float64` tensors
   compiles to offset arithmetic and one read, no `Int`/`Nat` big-number calls, no allocation; the loop counter is
   a machine integer.
+  *Done (s2, s3, s4, s6), by interpretation:* "no `Int`/`Nat` big-number calls" is met as no `Int` operation, with the row-major
+  `Nat.mul`/`Nat.add` of `Tensor.get` allowed by count against the `Fin` read (a `USize` offset would remove it; not done).
+  Reads of `Idx`-indexed tensors keep an `Int` offset (finding (i) of the record, for Phase 4).
 - `Benchmarks/IdxStencilBenchmark.lean`: 1D three-point and 2D five-point stencils, sizes from cache-resident to
   out-of-cache, written with (1) today's fastest NumLean indexing, (2) `Int64` raw indices, (3) `Idx64`, (4) `Idx`
   over `Int`, against a C baseline. Budget: rule 8 for (2) and (3).
+  *Done (s5, s7).* Style (1) is `Fin` (`fin`; `nat` and `flat` are the other candidates). Gated run, 8 rounds
+  (`perf/kernels/idx_stencil.jsonl`): rule 8 holds in every cell (at most 1.072 for (2), 1.090 for (3)); ratios to C 2.5 to 17
+  (1D), 15 to 53 (2D), caused by C vectorisation and the `Nat` offset of `Tensor.get`, recorded with the generated C.
+  Budget lines are 1.5 times the worst gated ratio.
 - Measure and report (no API built on it): does `x[:-1:]&[i]` (reverse slice then access) allocate a `Layout` or
   a view per access, and how it compares with `x[n - 1 - i]`.
+  *Done (s6).* It cannot be written (no step in the slice syntax, no negative stride, no `GetElem` on views); the nearest
+  slice-then-read builds a `Layout` and a `View` per access (340 to 384 ns) or copies the slice, against about 1.3 ns
+  (gated) for `x[n.toInt64 - 1 - i]` and 1.8 to 1.9 ns for `x[i.rev]`. `x[i.rev64]` is about 2.6 times `x[n.toInt64 - 1 - i]` and
+  1.9 times `x[i.rev]` (not inlined, `Int` arithmetic on the bounds).
 
 **Exit criterion:** IR tests pass; benchmark table in the phase record with the ratios of rule 8 met or each
 miss explained with its cause in the IR.
@@ -608,7 +626,7 @@ point, `--lines 5`, ungated): `reverse1d_fin` 3.4 / 3.2 / 3.5 / 2.4, `reverse1d_
 `reverse1d_idx64` 6.4 / 6.1 / 6.7 / 4.8 at `n = 2^10, 2^14, 2^18, 2^24`; ratios to the C loop (which is vectorised) 14.3 / 9.5 /
 5.8 / 2.2 (`fin`), 10.3 / 6.6 / 4.0 / 1.6 (`int64`), 27.1 / 18.3 / 11.1 / 4.4 (`idx64`). So `Idx64` with `rev64` is about 2.6
 times `x[n.toInt64 - 1 - i]` and 1.9 times `x[i.rev]` per point; the guards of the three agree with each other and with the C side.
-The budget lines are ungated calibrations (`idx_stencil.budget`).
+(Ungated, at s6; the budget lines were recalibrated from the gated run of s7, `idx_stencil.budget`.)
 
 **s7: the measurement, and what Phase 3 contains.**
 
@@ -674,7 +692,7 @@ Reverse copy `y[i] = x[n - 1 - i]` (s6; (1) is `x[i.rev]`, (2) `x[n.toInt64 - 1 
 
 **Rule 8 is met in every cell of the two stencils**: (2)/(1) is at most 1.072 and (3)/(1) at most 1.090 (2D, m = 32); the
 1D loops are within 1.033. There is no miss to explain for the stencils. The reverse copy is not a stencil of rule 8; its
-miss of `Idx64` (`rev64`, 1.9 times `Int64`) is the s6 finding. Style (4), `Idx` over `Int`, is 4 times (1D) and 2 times (2D)
+miss of `Idx64` (`rev64`, about 2.6 times `Int64`, 1.9 times `x[i.rev]`) is the s6 finding. Style (4), `Idx` over `Int`, is 4 times (1D) and 2 times (2D)
 the others: the `Int` loop copy (`Int.add`, `Int.toNat` per step, section (e)) and the `Int` offset path of section (c);
 it is the specification-level form and is not in rule 8.
 
@@ -717,7 +735,7 @@ arithmetic per read) and `Int64` literals as `u64` constants instead of `once` c
 path for `Idx` (design change). (ii) Reverse access (s6): `x[:-1:]&[i]` is not expressible (no step in the slice syntax, no
 negative stride in `FinHTupleMap`, no `GetElem` on views), the nearest slice-then-read allocates a `Layout` and a `View` per
 access (340 to 384 ns) or copies the slice (1456 ns at n = 1024), against 1 to 3 ns for `x[n.toInt64 - 1 - i]`/`x[i.rev]`;
-`x[i.rev64]` does `Int.add`, `Int.sub`, `Int64.ofInt` per read (1.9 times the `Int64` spelling). (iii) The two loop
+`x[i.rev64]` does `Int.add`, `Int.sub`, `Int64.ofInt` per read (about 2.6 times the `Int64` spelling, 1.9 times `x[i.rev]`). (iii) The two loop
 forms put the size hypothesis in the body as `hfits`; a read past the range (`x[i + 2]` on `Float^[n + 2]`) still needs
 its own hypothesis (s4).
 
@@ -742,6 +760,9 @@ Mathlib; the log has only the info lines of `Tests/Algebra/VectorSpaceDiamonds.l
 ## Phase 4: documentation and the report on replacing `Fin n`
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.
+- Carry in the findings of the Phase 3 record ("Findings carried into Phase 4"): the `Int` offset of `Idx`-indexed
+  tensors, reverse access (no signed stride, no `GetElem` on views, `rev64`), the `Nat` row-major offset of `Tensor.get`
+  (a `USize` offset would close part of the gap to C), and `Int64` literals as `once` cells.
 - `ai/notes/int_index_findings.md`, the input for the decision on `R^[n] := Tensor R (Idx 0 n)`:
   1. Inventory by name and count: declarations of NumLean whose statement or definition mentions `Fin` as a
      tensor index (`Tensor`, `SmallTensor`, `FinHTuple`, `Layout`, kernels, Mathlib bridge), split into
