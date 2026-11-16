@@ -28,6 +28,9 @@ Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mat
    elaborate with a `Nat` literal and `x[-1]` with an `Int` literal; both must work.
 4. **`Fin n` and `Nat` indexing keep working unchanged in this plan.** No existing public statement changes.
 
+5. **`Idx32 lo hi` and `Idx64 lo hi` have `Int` bounds.** A value is an `Idx lo hi` that fits the width; it indexes
+   tensors over `Idx lo hi` (and over `Fin n` with `lo = 0`, `hi = n`) without a proof.
+
 ## Rules
 
 1. **Additive.** Existing declarations keep their names, statements and instances, with one exception: the
