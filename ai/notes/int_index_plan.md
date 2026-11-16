@@ -271,6 +271,21 @@ positive now (`x[i, j]` with `i : Idx 0 n`, `j : Idx 0 m` on `Float^[Idx (-1) (n
 `Idx.instGetElemOfInt` mention in that file's section comment is stale (that file is edited only for that test).
 Tests: `Tests/Index/RawIndex.lean`, section `IdxRaw`.
 
+s4 (simp normal form of the raw indices, rule 5; `Tensor/BasicLemmas.lean`). Not generic over `UntypedIndex`. For
+`Tensor X (Idx lo hi)` the normal form is raw `Int`: `getElem_nat_eq_getElem_int`, `getElem_int64_eq_getElem_int`,
+`getElem_int32_eq_getElem_int` and the `setElem_…` analogues (all simp, all `rfl`); the Phase-1 lemmas then finish.
+For `Tensor X (Fin n)` the normal form is raw `Nat`: `getElem_int_eq_getElem_nat` (`k.toNat`), `getElem_int64_eq_getElem_int_fin`
+and `getElem_int32_eq_getElem_int_fin` (to `Int`, then to `Nat`), `getElem_usize_eq_getElem_nat` (`i.toNat`) and the
+`setElem_…` analogues (simp, `rfl`). **The raw-`Nat` lemmas on `Fin` tensors are simp** (`getElem_ofFn_nat`,
+`getElem_replicate_nat`, `getElem_setElem_nat_eq`, `getElem_setElem_nat_ne`); no existing proof broke, none was edited.
+`getElem_nat_eq_getElem_fin` is the non-simp bridge. `BasicLemmas.lean` now imports `Index.Instances.UntypedIndex`
+(the `Fin`/`Int` instances). Two points for users of the lemmas: simp rewrites `k.toInt.toNat` of a machine integer to
+`k.toNatClampNeg` (a core simp lemma), so that is the `Nat` of a machine read of a `Fin` tensor; and the side
+condition of `getElem_setElem_nat_ne` for a machine integer is on the integer value, not on the machine integers
+(`k.toInt ≠ k'.toInt` with `simp (disch := (simp only [Int64.toNatClampNeg]; omega))`, `k.toNat ≠ k'.toNat` for `USize`),
+because `k ≠ k'` on `Int64` does not give it without the injectivity of `toInt`. Tests: section `NormalForm` of
+`Tests/Index/RawIndex.lean`, every raw type on both kinds of tensor.
+
 ## Phase 3: loops, code generation, benchmark
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is

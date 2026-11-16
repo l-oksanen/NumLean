@@ -182,4 +182,136 @@ example : (inferInstance : UntypedIndex (Fin n) Nat (· < n)) = instUntypedIndex
 
 end Refl
 
+/-! ### Simp normal form of raw indices
+
+For each raw type on a tensor over `Fin n` (normal form: raw `Nat`) and over `Idx lo hi` (normal form: raw `Int`):
+reads of `⊞`, `Tensor.ofFn` and `replicate`, and a write read back at the same index and at another one. The
+`hne` of a machine type is stated on the integer value, which is what the side condition becomes. -/
+
+section NormalForm
+
+/-! #### `Fin n` -/
+
+section FinNat
+
+variable (n : Nat) (f : Fin n → Float) (v : Float) (x : Float^[n]) (k k' : Nat) (h : k < n) (h' : k' < n) (hne : k ≠ k')
+
+example : (⊞ i => f i)[k]'h = f ⟨k, h⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k, h⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Fin n) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp [hne]
+
+end FinNat
+
+section FinInt
+
+variable (n : Nat) (f : Fin n → Float) (v : Float) (x : Float^[n]) (k k' : Int) (h : 0 ≤ k ∧ k < n) (h' : 0 ≤ k' ∧ k' < n) (hne : k ≠ k')
+
+example : (⊞ i => f i)[k]'h = f ⟨k.toNat, by omega⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k.toNat, by omega⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Fin n) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp (disch := omega)
+
+end FinInt
+
+section FinInt64
+
+variable (n : Nat) (f : Fin n → Float) (v : Float) (x : Float^[n]) (k k' : Int64) (h : 0 ≤ k.toInt ∧ k.toInt < n) (h' : 0 ≤ k'.toInt ∧ k'.toInt < n) (hne : k.toInt ≠ k'.toInt)
+
+example : (⊞ i => f i)[k]'h = f ⟨k.toInt.toNat, by omega⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k.toInt.toNat, by omega⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Fin n) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp (disch := (simp only [Int64.toNatClampNeg]; omega))
+
+end FinInt64
+
+section FinInt32
+
+variable (n : Nat) (f : Fin n → Float) (v : Float) (x : Float^[n]) (k k' : Int32) (h : 0 ≤ k.toInt ∧ k.toInt < n) (h' : 0 ≤ k'.toInt ∧ k'.toInt < n) (hne : k.toInt ≠ k'.toInt)
+
+example : (⊞ i => f i)[k]'h = f ⟨k.toInt.toNat, by omega⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k.toInt.toNat, by omega⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Fin n) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp (disch := (simp only [Int32.toNatClampNeg]; omega))
+
+end FinInt32
+
+section FinUSize
+
+variable (n : Nat) (f : Fin n → Float) (v : Float) (x : Float^[n]) (k k' : USize) (h : k.toNat < n) (h' : k'.toNat < n) (hne : k.toNat ≠ k'.toNat)
+
+example : (⊞ i => f i)[k]'h = f ⟨k.toNat, h⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k.toNat, h⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Fin n) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp [hne]
+
+end FinUSize
+
+/-! #### `Idx lo hi` -/
+
+section IdxNat
+
+variable (lo hi : Int) (f : Idx lo hi → Float) (v : Float) (x : Float^[Idx lo hi]) (k k' : Nat) (h : lo ≤ (k : Int) ∧ (k : Int) < hi) (h' : lo ≤ (k' : Int) ∧ (k' : Int) < hi) (hne : k ≠ k')
+
+example : (⊞ i => f i)[k]'h = f ⟨k, h.1, h.2⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k, h.1, h.2⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Idx lo hi) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp [hne]
+
+end IdxNat
+
+section IdxInt
+
+variable (lo hi : Int) (f : Idx lo hi → Float) (v : Float) (x : Float^[Idx lo hi]) (k k' : Int) (h : lo ≤ k ∧ k < hi) (h' : lo ≤ k' ∧ k' < hi) (hne : k ≠ k')
+
+example : (⊞ i => f i)[k]'h = f ⟨k, h.1, h.2⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k, h.1, h.2⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Idx lo hi) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp [hne]
+
+end IdxInt
+
+section IdxInt64
+
+variable (lo hi : Int) (f : Idx lo hi → Float) (v : Float) (x : Float^[Idx lo hi]) (k k' : Int64) (h : lo ≤ k.toInt ∧ k.toInt < hi) (h' : lo ≤ k'.toInt ∧ k'.toInt < hi) (hne : k.toInt ≠ k'.toInt)
+
+example : (⊞ i => f i)[k]'h = f ⟨k.toInt, h.1, h.2⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k.toInt, h.1, h.2⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Idx lo hi) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp [hne]
+
+end IdxInt64
+
+section IdxInt32
+
+variable (lo hi : Int) (f : Idx lo hi → Float) (v : Float) (x : Float^[Idx lo hi]) (k k' : Int32) (h : lo ≤ k.toInt ∧ k.toInt < hi) (h' : lo ≤ k'.toInt ∧ k'.toInt < hi) (hne : k.toInt ≠ k'.toInt)
+
+example : (⊞ i => f i)[k]'h = f ⟨k.toInt, h.1, h.2⟩ := by simp
+example : (Tensor.ofFn f)[k]'h = f ⟨k.toInt, h.1, h.2⟩ := by simp
+example : (Tensor.replicate (X := Float) (I := Idx lo hi) v)[k]'h = v := by simp
+example : (setElem x k v h)[k]'h = v := by simp
+example : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp [hne]
+
+end IdxInt32
+
+end NormalForm
+
+
 end NumLean.Tests.RawIndex
