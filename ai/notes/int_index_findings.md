@@ -561,7 +561,131 @@ The six repositories have **8648 sites** that write `Fin` as a tensor index (465
 
 ## 5. Stored indices
 
-(to be written)
+**Question.** NumLeanSparse's `IndexInteger` is unsigned (`UInt32`, `UInt64`, `Nat`); NumLean's index arithmetic (`Idx`, `Idx64`, `Idx32`) is signed (`Int`, `Int64`, `Int32`) and written once per width. What would one signed class, shared by index arithmetic and by stored index arrays, look like, and what changes at the NumLeanSparse merge? This is a proposal; nothing was written in either repository (read only: `IndexInteger.lean`, `IndexIntegerLemmas.lean`, `Storage.lean`, `Dispatch.lean`, `Raw.lean` of NumLeanSparse at `b8d7e58`; `Index/IdxMachine.lean`, `IdxMachineLemmas.lean`, `Index/Instances/Idx.lean`, `UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Scalar/Integers.lean`, `Interface/ArrayType.lean` of NumLean).
+
+### 5.1 What exists on the two sides
+
+**NumLeanSparse.** `IndexArray n` is an array of `n` natural numbers, the quotient of the representation `IndexArray.Storage n` by equal entries (`Storage.u32 (Buffer UInt32)`, `u64 (Buffer UInt64)`, `nat (Array Nat)`); the logic speaks `Nat` entries and the storage is picked from a bound (`ofFn bound`: 32-bit words if `bound ≤ 2 ^ 31`, 64-bit if `bound ≤ 2 ^ 63`, `Nat` otherwise). `IndexInteger ι` (`Internal/IndexArray/IndexInteger.lean`, 378 lines) is the class of the three entry types, with their store, so that a kernel is written once over `[IndexInteger ι]` and specialised at each width (`Dispatch.lean`: `withStorage`, one size test, one match, one loop; the IR tests assert no boxing). The fields are: `Store`, `size`, `uget`, `toNat`, `toUSize` (truncating), `ofNat` (truncating), `ofNatUSize`, `ofUFn`, `emptyWithCapacity`, `push`, `wrap`, the three decisions `decLt`/`decLe`/`decEq`, and the laws `toNat_uget`, `lt_iff_toNat_lt`, `le_iff_toNat_le`, `toNat_inj`, `toNat_ofNat` (below `2 ^ 31`), `toNat_lt_of_toNat_ofNat_ne`, `toUSize_eq`, `uget_ofUFn`, `uget_push`, `toNat_ofNatUSize`, `size_ofUFn`, `size_push`, `size_emptyWithCapacity`. Its own docstring and `Raw.lean` already say that "below these thresholds signed and unsigned words agree": the thresholds `2 ^ 31` and `2 ^ 63` are the signed ones, because the buffers go to SuiteSparse as `int32_t`/`int64_t` unchanged (`toBuffer32 x (h : x.Bounded (2 ^ 31)) : Buffer UInt32`).
+
+**NumLean.** There is no common integer class: core's `Lean.Grind.ToInt` (v4.35.0, `Init/Grind/ToInt.lean`) is an empty class kept only for the stage0 binary, `IdxOf α lo hi` is generic in `α` through `UntypedIndex (Idx lo hi) α dom`, and everything about the width is written twice, once for `Int64` and once for `Int32` (the lemma names carry `64`/`32` and `int64`/`int32`). `Buffer Int32`, `Buffer Int64` exist (`ByteRepr`, `HasDefaultFlatRepr` in `Scalar/Integers.lean`); `Array Int` is the unpacked store.
+
+### 5.2 The class
+
+Two layers, following `NumLean/README.md`: a program (a loop, a read, `x[idx[k]]`) takes the data class; the laws sit in a `Lawful` class, with the value `toInt` as the exact model, as `toReal` is for scalars. `toInt` is a field of the data class here, not a separate parameter class, because index code computes with it (`Idx` bounds) and `Int` costs nothing at the type level.
+
+```lean
+/-- Index integers: `Int32`, `Int64`, `Int` (signed) and `UInt32`, `UInt64`, `Nat` (unsigned, kept for
+NumLeanSparse's current storages). Data and the laws that hold for every instance. -/
+@[hierarchy_graph ...]
+class IndexIntOps (ι : Type) extends LT ι, LE ι, Add ι, Sub ι, Mul ι, DecidableEq ι where
+  /-- The integers `ι` represents: `[-2^31, 2^31)`, `[-2^63, 2^63)`, `[0, 2^32)`, `[0, 2^64)`, all of `ℤ`, `ℕ`.
+  Convex, so two end points say that an interval fits. -/
+  Fits : Int → Prop
+  /-- The value. -/
+  toInt : ι → Int
+  /-- The element of value `v`; truncating, exact when `Fits v`. -/
+  ofInt : Int → ι
+  /-- A position, without a sign test: the value reduced modulo `2^64`; exact on `0 ≤ toInt x`. This is the
+  run-time body of every raw read, so no `@[csimp]` theorem per instance is needed (today
+  `instUntypedIndexFinInt64Impl` and `…Int32Impl`). -/
+  toUSize : ι → USize
+  ofUSize : USize → ι
+  decLt (x y : ι) : Decidable (x < y)   -- likewise `decLe`; `DecidableEq` is a parent
+  fits_toInt (x : ι) : Fits (toInt x)
+  toInt_ofInt (v : Int) (h : Fits v) : toInt (ofInt v) = v
+  toInt_add (a b : ι) (h : Fits (toInt a + toInt b)) : toInt (a + b) = toInt a + toInt b
+  toInt_sub (a b : ι) (h : Fits (toInt a - toInt b)) : toInt (a - b) = toInt a - toInt b
+  toInt_mul (a b : ι) (h : Fits (toInt a * toInt b)) : toInt (a * b) = toInt a * toInt b
+  toUSize_eq (x : ι) (h : 0 ≤ toInt x) : (toUSize x).toNat = (toInt x).toNat
+  lt_iff_toInt_lt (x y : ι) : x < y ↔ toInt x < toInt y        -- likewise `le`, `toInt_inj`
+  toInt_ofUSize (u : USize) (h : Fits u.toNat) : toInt (ofUSize u) = u.toNat
+
+instance : IndexIntOps Int32 := …   instance : IndexIntOps Int64 := …   instance : IndexIntOps Int := …
+instance : IndexIntOps UInt32 := …  instance : IndexIntOps UInt64 := …  instance : IndexIntOps Nat := …
+
+/-- NumLeanSparse: the store of the entries, over `ArrayType` (which has `size`, `uget`, `push`,
+`emptyWithCapacity`) plus the two operations it lacks. -/
+class IndexInteger (ι : Type) extends IndexIntOps ι where
+  Store : Type
+  [arr : ArrayType Store ι]
+  ofUFn (m : Nat) (f : (k : USize) → k.toNat < m → ι) : Store
+  size_ofUFn …  uget_ofUFn …
+  wrap {n : Nat} (s : Store) (h : ArrayType.size s = n) : IndexArray.Storage n    -- the sparse-side field
+```
+
+**What goes where.** (This is the split asked for; there is no float in the picture, so the criterion of the README is the one for `ArrayType`: a law that every instance satisfies is a field of the `Ops` class; `Lawful` is for the exact model of an instance.)
+
+| field | `IndexIntOps` (data, laws of every instance) | `LawfulIndexIntOps` (exact model) |
+|---|---|---|
+| `Fits`, `toInt`, `ofInt`, `toUSize`, `ofUSize`, `+ - *`, `<`, `≤`, `decLt`, `decLe`, `DecidableEq` | data | |
+| `fits_toInt` (the width bound `minValue ≤ toInt x`, `toInt x < 2^(w-1)`), `toInt_ofInt` (exact in range) | laws, every instance | |
+| `toUSize_eq`, `toInt_ofUSize` | laws, every instance | |
+| `toInt_add`, `toInt_sub`, `toInt_mul` without overflow | | exact arithmetic, as `LawfulROps.toReal_add`: it states that the machine type is a window of `ℤ` |
+| `lt_iff_toInt_lt`, `le_iff_toInt_le`, `toInt_inj` (comparison through `toInt`) | | exact order, as `LawfulROps` |
+| store: `size`, `uget`, `push`, `emptyWithCapacity` | in `ArrayType` already | |
+| `ofUFn`, `size_ofUFn`, `uget_ofUFn` | in `IndexInteger` (or one field `ofUFn` of `ArrayType`) | |
+
+Each `Lawful` law is a hypothesis-free statement of the window: there is no theorem that takes a law as a hypothesis. A theorem that needs "no overflow" takes the side condition (`Fits …`), as `addInt64` takes `-2^63 ≤ lo + k.toInt ∧ hi + k.toInt ≤ 2^63` today.
+
+**Instances.** `Int32`, `Int64` (`Fits v := -2^31 ≤ v ∧ v < 2^31`, resp. `2^63`; `toUSize x := x.toUInt32.toUSize`, resp. `x.toUInt64.toUSize`; store `Buffer Int32`, `Buffer Int64`), `Int` (`Fits := True`, store `Array Int`), and, if they stay, `UInt32`, `UInt64`, `Nat` (as they are today, with `toInt x := x.toNat`). `IdxOf α lo hi` and `Idx.instUntypedIndexInt*`/`instUntypedIndexFinInt*` become one instance each over `[IndexIntOps α]`, with the domain `lo ≤ toInt i ∧ toInt i < hi`.
+
+### 5.3 What it unifies in NumLean
+
+The per-width declarations that exist now (read from the sources; "pair" is one `Int64` copy and its `Int32` copy):
+
+| file | per-width declarations | what they become |
+|---|---:|---|
+| `Index/IdxMachine.lean` | 16: the four `HAdd`/`HSub (IdxOf …) Nat` instances; `toInt_add_int64/32`, `toInt_sub_int64/32`, `toInt_ofInt_sub_int64/32`; `addInt64/32`, `subInt64/32`, `rev64/32` | 8: two `HAdd`/`HSub` instances, the three `toInt_…` lemmas (corollaries of the class laws), `IdxOf.addInt`, `subInt`, `rev` (their overflow conditions become `Fits`) |
+| `Index/IdxMachineLemmas.lean` | 22: `lo_le_int64/32`, `lt_hi_int64/32`, `val_toIdx_int64/32`; `hAdd_nat_int64/32`, `hSub_nat_int64/32`; `val_`/`toIdx_` of `addInt`, `subInt`, `rev` at both widths | 11 |
+| `Index/Instances/Idx.lean` | 2: `Idx.instUntypedIndexInt64`, `…Int32` (with `Int` and `Nat`: 4) | 1 (+ `Nat`) |
+| `Index/Instances/UntypedIndex.lean` | 8: `instUntypedIndexFinInt64/32`, their `…Impl` bodies, the two `@[csimp]` theorems, `int64_toNat_toUInt64_of_toInt_nonneg`, `int32_…` | 1 instance; the four `Impl`/`csimp` declarations and the two conversion lemmas are the field `toUSize` and its law `toUSize_eq` (counted as removed) |
+| `Tensor/BasicLemmas.lean` | 8: `getElem_`/`setElem_` `int64`/`int32` at `Idx` (4) and at `Fin` (4) | 4 |
+| `Tactic/IdxBounds.lean` | a table of two triples `(toInt, le_toInt, toInt_lt)` and two lists of 10 core lemma names (`Int64.toInt_add`, …, `Nat.toInt64`) | one `fits_toInt` fact per `toInt e` subterm and the class laws as the simp set; the 20 names go |
+
+**56 declarations in five files merge into 25** (8 + 11 + 1 + 1 + 4, net −31): every pair becomes one generic declaration over `[IndexIntOps α]`, and the four `Impl`/`csimp` declarations and the two conversion lemmas of `UntypedIndex.lean` disappear into the field `toUSize` and its law. The tactic's two-entry table and its 20 lemma names become instance-driven. The `Int`, `Nat`, `USize` raw instances (`Idx.instUntypedIndex`, `…Nat`, `instUntypedIndexFinInt`, `…FinUSize`) are the same instance at another `ι`; I count them as covered, not as removed.
+
+### 5.4 Stored indices
+
+CSR/CSC pointer and index arrays as `Buffer Int32` or `Buffer Int64` (the `Storage` constructors `i32`, `i64`; the `nat` one stays at `Array Nat`/`Array Int`) with the invariant that every entry is nonnegative, a proof field of `Storage` (`∀ k, 0 ≤ toInt (data.get k)`) that is erased at run time, together with the bounds `Bounded` that exist now.
+
+`x[idx[k]]`, with `idx : IndexArray n` held as `Buffer Int32`:
+
+1. `uget` gives `i : Int32`; the kernel needs a `USize` position and the proof `i.toInt < nI`.
+2. The read goes through `UntypedIndex (Fin nI) Int32 (fun i => 0 ≤ toInt i ∧ toInt i < nI)`, whose `ofRaw i h` is `⟨(toUSize i).toNat, _⟩` with the proof `h`: the nonnegativity comes from the stored invariant (the link `hx` of `withStorage` already carries the entries and their bounds to the kernel).
+3. **Cost in the read path.** `toUSize` of an `Int32` is `x.toUInt32.toUSize`, the reinterpretation and zero extension that `UInt32.toUSize` is today: the same instructions, no sign test and no `Int`. This is the point of the Phase 3 s2 `@[csimp]` body: before it, `ofRaw` was `i.toInt.toNat` (`toNatClampNeg`), a boxed `Int`, and the proved replacement `i.toUInt64.toNat` has no sign test either. The sign test would only appear where the domain is not known, for example an `Int32` that comes from outside; it is paid once, at the entry (`ofBuffer32` checks the entries in one pass, as `IndexArray.ofArray` takes the bound in one pass today). I did not measure it: the claim is that the compiled loops are the same, and the test that would pin it is the existing `NumLeanSparseTests/IndexArrayIR.lean` run at `Int32`/`Int64` (no box, no closure, no `Nat` arithmetic).
+4. A raw `Int32` tensor index in index arithmetic (`x[i + 1]`, `x[n.toInt32 - 1 - i]`) is the same path with a bound from `idx_bounds`.
+
+What the signed store gives that the unsigned one does not: the buffer of `Buffer Int32` is the C `int32_t` array by type, with no `Bounded (2 ^ 31)` hypothesis (`toBuffer32 : Buffer UInt32` needs it today), and `idx[k] - 1`, `hi - 1 - idx[k]` do not wrap.
+
+### 5.5 What changes at the NumLeanSparse merge
+
+**Fields and laws of `IndexInteger`.** Left column: today; right: after re-basing on `IndexIntOps`. Counts: uses in NumLeanSparse (all tracked files, comments stripped, method in A.9).
+
+| today | after | uses (files) |
+|---|---|---|
+| `toNat : ι → Nat` | derived: `toNat x := (toInt x).toNat`; equal to the value on nonnegative entries (stored entries are) | `toNat` as a token 1950 (55 files), but this counts every `USize`/`UInt` `toNat`; the class one is not separable by text |
+| `lt_iff_toNat_lt`, `le_iff_toNat_le`, `toNat_inj` | `lt_iff_toInt_lt`, `le_iff_toInt_le`, `toInt_inj` (no side condition); the `toNat` forms become derived lemmas with `0 ≤ toInt` hypotheses, which the stored invariant supplies | 203 (29), 25 (11), 33 (9) |
+| `toNat_ofNat (h : v < 2 ^ 31)` and its `_uint64` (`< 2 ^ 63`), `_nat` variants | `toInt_ofInt (h : Fits v)`: one law, exact at each instance's own bound | 13 (5), 3 (3), 3 (3) |
+| `toNat_lt_of_toNat_ofNat_ne` | a corollary of `fits_toInt`: an `ofNat v` that is not exact has `v ≥ limit > toInt x` | 7 (2) |
+| `toUSize_eq` | `toUSize_eq (h : 0 ≤ toInt x)`, an extra hypothesis supplied by the invariant | 18 (8) |
+| `ofNat`, `ofNatUSize`, `toNat_ofNatUSize` with `_uint32`, `_uint64(_of_le)`, `_nat` | `ofInt`, `ofUSize`, `toInt_ofUSize (h : Fits u.toNat)` | `ofNat` 25 (5), `ofNatUSize` 35 (10), `toNat_ofNatUSize*` 5 + 9 + 2 + 9 |
+| `toNat_uget` (reading a store gives the entry of the storage that wraps it) | `toInt_uget`, stated through `toInt`; `wrap` takes the nonnegativity invariant | 10 (3) |
+| `decLt`, `decLe`, `decEq`, `Store`, `size`, `uget`, `push`, `emptyWithCapacity`, `size_push`, `size_ofUFn`, `uget_ofUFn`, `uget_push`, `toNat_toUSize` | stay (the store fields move to `ArrayType`, or stay as they are) | `size_push` 47 (9), `uget_push` 11 (4), `uget_ofUFn` 6 (3), `toNat_toUSize` 30 (21), `size_ofUFn` 8 (1) |
+
+**Size of the site set** (tracked files of NumLeanSparse at `b8d7e58`: 139 files, 1719 declarations): **137 declarations in 44 files mention `IndexInteger`** (128 as a binder `[IndexInteger ι]`, 17 through a qualified name, some both); the class appears at 244 binder sites in 58 files and 36 qualified sites in 10 files. `ofNat` occurs 25 times (5 files), `ofNatUSize` 35 (10 files), `toUSize` 759 (47 files, mostly `USize`), `UInt32` 104 (24 files) and `UInt64` 221 (35 files), `Nat.toUInt32`/`toUInt64` 67 (11 files). The 261 uses of the three comparison laws and the 30 of `toNat_toUSize` are the bulk of the proof changes, and they are mechanical re-targetings (`toNat` to `toInt`); the 25 `ofNat` sites and 35 `ofNatUSize` sites are the construction code.
+
+**The unsigned instances.** In option (c) below they remain: `UInt32`, `UInt64` and `Nat` are instances of `IndexIntOps` with `Fits` the unsigned range and `toInt x := x.toNat`; no NumLeanSparse kernel changes at the first step. The `Storage` constructors `u32`, `u64` are replaced by `i32`, `i64` only in a second step.
+
+**Compatibility with the foreign layout.** The layouts NumLeanSparse is written against are SuiteSparse's CSparse `cs` matrices, whose index type is *signed*: `cs_di` uses `int32_t` and `cs_dl` uses `int64_t` for the pointers `p` and the indices `i`. Sources, all in NumLeanSparse at `b8d7e58`: `NumLeanSparse/Internal/Compressed/Raw.lean` lines 11 to 12 ("the pointers (`int32_t` in `cs_di`, `int64_t` in `cs_dl`), the indices (the same) and the values (`double`)"); `NumLeanSparseTests/CompressedRawRun.lean` lines 9 to 10 (the C struct with the field layout of CSparse's `cs`: `nzmax, m, n, p, i, x, nz` with `int32_t` words for `cs_di` and `int64_t` for `cs_dl`; `nz = -1` for compressed columns, a signed sentinel); the C baselines `NumLeanSparseBench/c/spmv.c` lines 33 to 34 and 70 to 71 (`int64_t *PTR64, *IDX64`, `int32_t *PTR32, *IDX32`; `DEFINE_KERNELS(i32, int32_t)`, `DEFINE_KERNELS(i64, int64_t)`); `NumLeanSparse/IndexArray.lean` line 13 ("the `int32_t` and `int64_t` layouts of SuiteSparse"). No SuiteSparse is linked in the repository, so the signedness is read from the declarations and tests of NumLeanSparse and not from `cs.h`. A `Buffer Int32` is that layout by type; with `Buffer UInt32` it is that layout only below `2 ^ 31`, which is why `toBuffer32`/`toBuffer64` and the foreign accessors of `Raw.lean` carry the bounds `Bounded (2 ^ 31)`/`(2 ^ 63)`.
+
+### 5.6 Options and recommendation
+
+* **(a) Keep as is.** `IndexInteger` stays unsigned and NumLean keeps its two copies. Zero churn in NumLeanSparse; the 56 per-width declarations stay, `IdxBounds` keeps its table, a stored index meets index arithmetic only through `toNat`/`Int.ofNat` casts, and the 2 bounds hypotheses of the foreign-buffer accessors stay.
+* **(b) Signed only.** `IndexInteger` re-based on `Int32`, `Int64`, `Int`; the unsigned instances and the `u32`/`u64`/`nat` storages go. Cleanest end state; the whole of 5.5 at once (137 declarations, about 290 class sites and the comparison laws), and the `Nat` storage's exact arithmetic is replaced by `Int`.
+* **(c) Signed and unsigned, in two steps.** Step 1: add `IndexIntOps`/`LawfulIndexIntOps` to NumLean with the six instances, make `IdxOf`, the raw `UntypedIndex` instances and `IdxBounds` generic (56 to 25 declarations), and re-base `IndexInteger` on it keeping the three unsigned storages: NumLeanSparse changes only where it names `toNat`/`ofNat` fields (the table of 5.5, mechanical), no kernel or storage changes. Step 2, only if the IR test of 5.4 passes at `Int32`/`Int64`: add the signed storages `i32`, `i64`, drop `Bounded (2 ^ 31)` from the foreign accessors, retire `UInt32`/`UInt64`.
+
+**Recommendation: (c).** The merge of NumLean's per-width copies (56 declarations to 25, the `@[csimp]` bodies and the tactic table) is a gain that does not depend on NumLeanSparse at all, so step 1 can be done before the merge; step 2 is optional and gated by a compiled-code check, so no storage is changed on faith. It needs one decision from Tomáš that this note cannot take: whether `IndexIntOps` is a NumLean tier-1 class next to `Idx`/`IdxMachine` (my proposal: `Index/IndexInt.lean`) or stays in NumLeanSparse until the merge. (b) is the right end state if the unsigned storages are never wanted; (a) is the right choice if the replacement of `R^[n]` is not done, because the per-width copies then stay small and nothing downstream asks for the class.
+
 
 ## 6. Recommendation
 
@@ -1946,4 +2070,54 @@ for g, cats in GROUPS.items():
     print(f'#### {repo} {g} (pool {len(pool)})')
     for k, r in enumerate(sorted(pick)):
         print(f'{g}{k:02d} [{r[0]}] {r[1].split("/")[-1]}:{r[2]} | {r[3][:150]}')
+```
+
+### A.9 The counts of section 5
+
+The declaration counts of 5.3 are `grep -nE "^(theorem|def|instance|@\[csimp\] theorem)"` on the five files, filtered by `int64|int32|64|32` in the name (each pair is the `64` copy and its `32` copy). The NumLeanSparse counts of 5.5 are from `sparse_count.py` (it reads the tracked files at `HEAD`, extracted as in A.8, and uses `scan.py` of A.8 for the comment stripping and the declaration chunks):
+
+```python
+import os, re, sys, collections, importlib.util
+spec = importlib.util.spec_from_file_location('scan', '/tmp/ds/scan.py'); scan = importlib.util.module_from_spec(spec); spec.loader.exec_module(scan)
+root = '/tmp/ds/NumLeanSparse'      # git -C ~/scilean/NumLeanSparse archive HEAD -- '*.lean' | tar -x -C /tmp/ds/NumLeanSparse
+TOK = collections.OrderedDict([
+ ('IndexInteger (class and instance binders)', r'\bIndexInteger\b(?!\.)'),
+ ('IndexInteger.<field or lemma>', r'\bIndexInteger\.\w+'),
+ ('toNat', r'(?<![\w.])toNat\b|\.toNat\b'),
+ ('ofNat (IndexInteger.ofNat)', r'(?<![\w.])ofNat\b|IndexInteger\.ofNat\b'),
+ ('ofNatUSize', r'\bofNatUSize\b'),
+ ('toUSize', r'\btoUSize\b|\.toUSize\b'),
+ ('UInt32', r'\bUInt32\b'), ('UInt64', r'\bUInt64\b'),
+ ('USize', r'\bUSize\b'), ('Nat.toUInt32/toUInt64', r'\.toUInt(32|64)\b|Nat\.toUInt(32|64)\b'),
+])
+FIELDS = ['lt_iff_toNat_lt','le_iff_toNat_le','toNat_inj','toNat_ofNat','toNat_lt_of_toNat_ofNat_ne','toUSize_eq',
+          'toNat_ofNatUSize','toNat_uget','uget_ofUFn','uget_push','toNat_toUSize','toNat_ofNat_uint64','toNat_ofNat_nat',
+          'toNat_ofNatUSize_uint32','toNat_ofNatUSize_uint64','toNat_ofNatUSize_nat','size_ofUFn','size_push']
+sites = collections.defaultdict(lambda: [0, set()])
+decls = collections.defaultdict(set)
+alldecls = 0; declfiles = set(); fields = collections.Counter(); fieldfiles = collections.defaultdict(set)
+files = 0; lines = 0
+for dp, dn, fn in os.walk(root):
+    for f in sorted(fn):
+        if not f.endswith('.lean'): continue
+        p = os.path.join(dp, f); rel = os.path.relpath(p, root); files += 1
+        code = scan.strip_comments(open(p, encoding='utf-8').read()); L = code.split('\n'); lines += len(L)
+        for name, rx in TOK.items():
+            n = len(re.findall(rx, code))
+            if n: sites[name][0] += n; sites[name][1].add(rel)
+        for fld in FIELDS:
+            n = len(re.findall(r'(?<![\w])' + fld + r'(?![\w])', code))
+            if n: fields[fld] += n; fieldfiles[fld].add(rel)
+        for (s, e) in scan.chunks(L):
+            alldecls += 1
+            txt = '\n'.join(L[s:e])
+            for name, rx in TOK.items():
+                if re.search(rx, txt): decls[name].add((rel, s))
+            if re.search(r'\bIndexInteger\b', txt): declfiles.add(rel)
+print('files', files, 'declarations (chunks)', alldecls)
+for name in TOK: print(f'{name:45} sites {sites[name][0]:5} files {len(sites[name][1]):3} declarations {len(decls[name]):4}')
+print('declarations that mention IndexInteger:', len(decls['IndexInteger (class and instance binders)'] | decls['IndexInteger.<field or lemma>']),
+      'in', len(declfiles), 'files')
+print('fields and lemmas of IndexInteger by use:')
+for fld in FIELDS: print(f'   {fld:34} uses {fields[fld]:4} files {len(fieldfiles[fld]):3}')
 ```
