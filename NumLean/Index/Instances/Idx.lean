@@ -75,6 +75,24 @@ instance Idx.instUntypedIndex {lo hi : Int} :
   ofRaw k h := ⟨k, h.1, h.2⟩
   ofRaw_injective _ _ h := congrArg Idx.val h
 
+/-- A raw `Nat` index `k` with `lo ≤ k < hi` names the `Idx lo hi` with value `k`. -/
+instance Idx.instUntypedIndexNat {lo hi : Int} :
+    UntypedIndex (Idx lo hi) Nat (fun k => lo ≤ (k : Int) ∧ (k : Int) < hi) where
+  ofRaw k h := ⟨k, h.1, h.2⟩
+  ofRaw_injective _ _ h := by have := congrArg Idx.val h; simp only at this; omega
+
+/-- A raw `Int64` index `i` with `lo ≤ i.toInt < hi` names the `Idx lo hi` with value `i.toInt`. -/
+instance Idx.instUntypedIndexInt64 {lo hi : Int} :
+    UntypedIndex (Idx lo hi) Int64 (fun i => lo ≤ i.toInt ∧ i.toInt < hi) where
+  ofRaw i h := ⟨i.toInt, h.1, h.2⟩
+  ofRaw_injective _ _ h := Int64.toInt_inj.mp (congrArg Idx.val h)
+
+/-- A raw `Int32` index `i` with `lo ≤ i.toInt < hi` names the `Idx lo hi` with value `i.toInt`. -/
+instance Idx.instUntypedIndexInt32 {lo hi : Int} :
+    UntypedIndex (Idx lo hi) Int32 (fun i => lo ≤ i.toInt ∧ i.toInt < hi) where
+  ofRaw i h := ⟨i.toInt, h.1, h.2⟩
+  ofRaw_injective _ _ h := Int32.toInt_inj.mp (congrArg Idx.val h)
+
 /-! ### Indexing by an `Idx` of other bounds
 
 `xs[i]` for `i : Idx lo hi` in any collection indexed by `Int`, through `i.val`: the analogue of core's

@@ -6,12 +6,14 @@ module
 The class `UntypedIndex idx idx' dom`: a raw index `i : idx'` with `dom i` names an index of the
 type `idx`, by the partial inverse `ofRaw : (i : idx') → dom i → idx`, which is injective
 (`ofRaw_injective`). The raw type `idx'` is an input, so one index type can accept several raw types
-(`Fin n` reads at a `Nat`, later also at an `Int`); the validity condition `dom` is an
+(`Fin n` reads at a `Nat`, an `Int`, an `Int64`, ...); the validity condition `dom` is an
 out-parameter. There is no map back from `idx` to `idx'`: nothing reads an index through its raw form.
 
 Instances: `Fin n` (raw `Nat`, with `(· < n)`), products (componentwise), and the low-priority
 reflexive instance `UntypedIndex.instRefl` (an index type is its own raw type, with no condition).
-`Idx lo hi` (raw `Int`) is in `NumLean/Index/Instances/Idx.lean`.
+The raw integer types of `Fin n` (`Int`, `Int64`, `Int32`, `USize`) are in
+`NumLean/Index/Instances/UntypedIndex.lean`; those of `Idx lo hi` (`Int`, `Nat`, `Int64`, `Int32`) in
+`NumLean/Index/Instances/Idx.lean`.
 -/
 
 @[expose] public section

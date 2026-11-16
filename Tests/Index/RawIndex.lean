@@ -56,14 +56,61 @@ example : Float := x[-1]
 example (hk : -1 ≤ k ∧ k < n) : Float := x[k]
 example (hk : -1 ≤ k ∧ k < n) : x[k] = x[(⟨k, hk.1, hk.2⟩ : Idx (-1) n)] := rfl
 
-/-- A numeral on a tensor over `Idx 0 5` defaults to `Nat`, for which `Idx` has no instance yet (it is the same
-before and after making the raw type an input; the `Nat` instance is added next): it is pinned here and
-becomes a positive test with it. The `Int` numeral works. -/
-example (x : Float^[Idx 0 5]) : Float := by
-  fail_if_success exact x[3]
-  exact x[(3 : Int)]
+/-- `x[-1]` on an `Idx (-1) n` tensor is the `Int` read. -/
+example : x[-1] = @getElem _ Int _ (fun _ i => -1 ≤ i ∧ i < n) _ x (-1) (by omega) := rfl
+
+/-- A numeral on a tensor over `Idx 0 5` takes the `Nat` instance now. -/
+example (x : Float^[Idx 0 5]) : x[3] = @getElem _ Nat _ (fun _ k => (0 : Int) ≤ k ∧ (k : Int) < 5) _ x 3 (by omega) := rfl
 
 end IntOnIdx
+
+section Machine
+
+variable (m n : Nat)
+
+-- Raw machine integers, `Int` and `Nat` into a `Fin` tensor and into an `Idx` tensor, no proof terms in reads.
+section Int64
+variable (i j : Int64) (hi : 0 ≤ i.toInt) (hi' : i.toInt < m) (hj : 0 ≤ j.toInt) (hj' : j.toInt < n)
+example (A : Float^[m, n]) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
+example (A : Float^[m, n]) (v : Float) : Float^[m, n] := setElem A (i, j) v (by get_elem_tactic)
+example (A : Float^[m, n]) : A[i, j] = A[(i.toInt, j.toInt)] := rfl
+end Int64
+
+section Int32
+variable (i j : Int32) (hi : 0 ≤ i.toInt) (hi' : i.toInt < m) (hj : 0 ≤ j.toInt) (hj' : j.toInt < n)
+example (A : Float^[m, n]) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
+example (A : Float^[m, n]) (v : Float) : Float^[m, n] := setElem A (i, j) v (by get_elem_tactic)
+end Int32
+
+section IntRaw
+variable (i j : Int) (hi : 0 ≤ i) (hi' : i < m) (hj : 0 ≤ j) (hj' : j < n)
+example (A : Float^[m, n]) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
+example (A : Float^[m, n]) (v : Float) : Float^[m, n] := setElem A (i, j) v (by get_elem_tactic)
+end IntRaw
+
+section USize
+variable (i j : USize) (hi : i.toNat < m) (hj : j.toNat < n)
+example (A : Float^[m, n]) : Float := A[i, j]
+example (A : Float^[m, n]) (v : Float) : Float^[m, n] := setElem A (i, j) v (by get_elem_tactic)
+end USize
+
+section NatOnIdx
+variable (i j : Nat) (hi : (i : Int) < m) (hj : (j : Int) < n)
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) (v : Float) : Float^[Idx 0 m, Idx 0 n] := setElem A (i, j) v (by get_elem_tactic)
+end NatOnIdx
+
+/-- Literals. -/
+example (A : Float^[3, 4]) : Float := A[1, 2]
+example (A : Float^[3, 4]) : Float := A[(1 : Int), 2]
+example (A : Float^[Idx 0 3, Idx 0 4]) : Float := A[(1 : Int), 2]
+example (hm : 1 < m) (hn : 2 < n) (A : Float^[m, n]) : Float := A[1, 2]
+example (hm : 1 < m) (hn : 2 < n) (A : Float^[m, n]) : Float := A[(1 : Int), 2]
+
+end Machine
 
 section Slices
 

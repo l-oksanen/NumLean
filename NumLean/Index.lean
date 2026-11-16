@@ -17,6 +17,7 @@ public import NumLean.Index.Instances.Idx
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Index.Instances.Prod
 public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.Instances.UntypedIndex
 public import NumLean.Index.Instances.Vector
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.Internal.LayoutInjective
